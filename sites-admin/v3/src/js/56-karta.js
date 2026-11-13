@@ -124,13 +124,15 @@ function kartaVagSteg(c,s){
 }
 async function vyKarta(){
  const vy=$('vy'),gen=++kartaGen;
- const [ko,road,audit0,celler,styr,felko,hand,instr,bygg]=await Promise.all([
+ const [ko,road,audit0,celler,styr,felko,hand,instr,bygg,lage]=await Promise.all([
   kartaLas(()=>lasBeslutsko()),kartaLas(()=>lasRoadmap()),kartaLas(()=>lasAudit()),kartaLas(()=>lasCeller()),
   kartaLas(()=>lasVy('zeus_cell_styrning',KARTA_V3.styrning,q=>q.limit(50))),
   kartaLas(()=>lasVy('zeus_felko',KARTA_V3.felko,q=>q.order('felko_at',{ascending:false}).limit(50))),
   kartaLas(()=>lasHandelser(16)),
   kartaLas(()=>lasVy('zeus_claude_instruktioner',KARTA_V3.instr,q=>q.order('skapad_at',{ascending:false}).limit(200))),
-  kartaLas(()=>lasKartaBygg())]);
+  kartaLas(()=>lasKartaBygg()),
+  // Projektens läge (308, 59g): det som väntar på dig per cell. Okänt läge är okänt, aldrig "inget väntar".
+  kartaLas(async()=>{const m=await lasProjektLage();if(!m)throw new Error(LAGE_OKAND);return m;})]);
  const svarBild=await kartaSvarLas(ko); // Ja och Nej på frågor som väntar (56b-karta-svar.js)
  // En nyare omläsning har startat, eller ägaren har gått till en annan vy: rita ingenting och ändra inget läge.
  if(gen!==kartaGen||(aktuellRutt&&aktuellRutt.id!=='karta'))return;
@@ -140,7 +142,7 @@ async function vyKarta(){
  kartaKort={};
  const styrMap=Object.fromEntries((styr.data||[]).map(s=>[s.project_id,s]));
  const cellNamn=Object.fromEntries((celler.data||[]).map(c=>[c.project_id,String(c.namn).split(':')[0]]));
- const D={ko,road,audit,celler,styr,felko,instr,hand,cellNamn,bygg};
+ const D={ko,road,audit,celler,styr,felko,instr,hand,cellNamn,bygg,lage};
  kartaData=D;
  const projektRoadmap=r=>r.niva==='projekt'&&r.project_id?'#projekt/'+r.project_id+'/roadmap':'#zeus/roadmap';
  // En roadmaprad; en del i byggplanen visar också vem som bygger och granskar (ur byggordern).

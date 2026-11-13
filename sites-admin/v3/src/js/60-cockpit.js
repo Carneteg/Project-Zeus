@@ -445,7 +445,9 @@ function ckProjektModell(d){
   let {lage,puls}=ckPrjLage(p,jobbProjekt);
   const uppdrag=ckBild(d).byProject.get(p.project_id)||[];
   if(lage==='vantar'&&uppdrag.some(t=>t.state==='unknown'))lage='tyst';
-  const behov=d.beslut.some(b=>b.project_id===p.project_id)||uppdrag.some(t=>t.state==='waiting');
+  // Behöver dig kommer ur projektens läge (308): true, false eller null (läget är okänt, aldrig "inget").
+  const lageRadP=lageRad(p.project_id,d.lage||null);
+  const behov=lageKant(lageRadP)?lageRadP.lage==='vantar_dig':null;
   const agent=vaxelPer.get(p.project_id)||null;
   const ring=puls&&puls.delar>0?{andel:puls.klara/puls.delar,mitt:puls.klara+'/'+puls.delar,etikett:puls.klara+' av '+puls.delar+' delar klara (godkänd plan)'}
    :{andel:t===null?null:t?b/t:0,mitt:t===null?'okänt':(t?Math.round(b/t*100):0)+'%',etikett:cell?.egen_cell?cellBudgetText(cell,d.celler):cell?'Budget denna månad: '+(t===null?'okänt · kostnad '+kr(b):kr(b)+' av '+kr(t)):'Ingen budgetcell: köpt hittills '+kr(b)};
@@ -455,7 +457,7 @@ function ckProjektModell(d){
   // fasOkand: varken fasen eller en tidigare sedd fas är känd (t.ex. pausad vid första läsningen). Projektet
   // står då i IDÉ, men noden säger att fasen är okänd i stället för att låtsas att det är en idé.
   const senaste=ckSenasteFas.get(p.project_id);
-  return {p,cell,b,t,lage,puls,agent,ring,uppdrag,behov,motsagelse:lage==='arbetar'&&(arArkiverad(p)||p.status==='pausad'),sjalv:ckArSjalv(p,d.infra,d.celler),fas:ckFasIndex(p.fas,senaste),fasOkand:kand<0&&ckFasKand(senaste)<0};
+  return {p,cell,b,t,lage,puls,agent,ring,uppdrag,behov,lageRad:lageRadP,motsagelse:lage==='arbetar'&&(arArkiverad(p)||p.status==='pausad'),sjalv:ckArSjalv(p,d.infra,d.celler),fas:ckFasIndex(p.fas,senaste),fasOkand:kand<0&&ckFasKand(senaste)<0};
  });
  // De vanliga projekten: pipelinen och rubrikens antal räknar samma rader, utan självbygget.
  return {projekt,vanliga:projekt.filter(q=>!q.sjalv),sjalv:projekt.filter(q=>q.sjalv),dolda,jobbProjekt};
@@ -478,7 +480,7 @@ function ckKartaProjekt(d,m){
    const farg=q.lage==='dodad'||q.lage==='pausad'?'var(--dampad)':'var(--projekt)';
    const linjeKl=q.lage==='dodad'?'dodad':q.lage==='pausad'?'pausad':q.lage==='stillast'?'stillast':'';
    linjer+=ckLinjeSvg(id,'M'+HX+','+HY+' C'+mx+','+HY+' '+mx+','+y+' '+(x-52)+','+y,farg,linjeKl+(ckArbetar(id)&&!linjeKl?' aktiv':''));
-   const sub=q.motsagelse?'ARBETE RAPPORTERAT EFTER STOPP':(q.lage==='dodad'?'■ DÖDAD':q.lage==='stillast'?'■ STÅR STILL':q.lage==='pausad'?'■ PAUSAD':(String(q.p.fas||'').toUpperCase()+' · '+(q.lage==='arbetar'?q.uppdrag.filter(t=>t.active).length+' UPPDRAG ARBETAR':q.lage==='tyst'?'INGEN FÄRSK SIGNAL':q.behov?'BEHÖVER DIG':'VÄNTAR')))
+   const sub=q.motsagelse?'ARBETE RAPPORTERAT EFTER STOPP':(q.lage==='dodad'?'■ DÖDAD':q.lage==='stillast'?'■ STÅR STILL':q.lage==='pausad'?'■ PAUSAD':(String(q.p.fas||'').toUpperCase()+' · '+(q.lage==='arbetar'?q.uppdrag.filter(t=>t.active).length+' UPPDRAG ARBETAR':q.lage==='tyst'?'INGEN FÄRSK SIGNAL':q.behov===null?'LÄGE OKÄNT':q.behov?'BEHÖVER DIG':'VÄNTAR')))
     +(q.fasOkand&&q.lage!=='arbetar'&&q.lage!=='vantar'&&q.lage!=='tyst'?' · FAS OKÄND':'');
    noder+=ckNodSvg({id,x,y,r:46,farg,klass:(q.behov?'behov ':'')+(q.lage==='dodad'?'dodad':q.lage==='pausad'?'pausad':q.lage==='stillast'?'stillast':'')+(ckArbetar(id)&&q.lage==='arbetar'?' arbetar':''),
     namn:String(q.p.namn||'').slice(0,22),sub,subKlass:q.lage==='stillast'?'still':q.lage==='dodad'?'dod':'',
@@ -499,6 +501,13 @@ function ckKartaProjekt(d,m){
  }
  return h+linjer+noder+ckHubSvg(HX,HY,54,'Zeus Core',ckArbetsAntalText(d),76,ckBild(d).confirmedActiveCount>0&&!ckInaktuellNu())+'</svg>';
 }
+// Stationen och läget ur projektens läge (308), samma rad som Arbetsrum och Portfölj. Okänt sägs som okänt.
+function ckLageRad(q){
+ const r=q.lageRad;
+ if(!lageKant(r))return '<div class="ck-lage styr-okand" data-ck-lage="okand">'+esc(lageOkandText(r))+'</div>';
+ return '<div class="ck-lage" data-ck-lage="'+esc(r.lage)+'">'+esc(lageStationText(r))+' · <b>'+esc(lageLageText(r))+'</b>'
+  +(r.antal_vantar?' · '+esc(r.antal_vantar+(r.antal_vantar===1?' sak väntar på dig':' saker väntar på dig')):'')+'</div>';
+}
 function ckKortProjekt(d,m){
  return m.projekt.map(q=>{
   const id='prj:'+q.p.project_id,p=q.p;
@@ -511,6 +520,7 @@ function ckKortProjekt(d,m){
   return '<div class="ck-kort'+(q.lage==='stillast'?' stillast':q.lage==='pausad'?' pausad':q.lage==='dodad'?' dodad':'')+'" data-ck-k="kort:'+esc(id)+'" data-ck-nod="'+esc(id)+'" role="button" tabindex="0">'
    +'<div class="huvud"><span class="prick'+(q.lage==='arbetar'&&ckArbetar(id)?' pulserar':'')+'" style="background:var(--projekt)"></span><span class="namn" style="color:var(--projekt)">'+esc(p.namn||'')+'</span>'+badge+'</div>'
    +'<div class="uppgift">'+esc(uppgift)+'</div>'
+   +ckLageRad(q)
    +'<div class="agent-rad"><span class="aprick" style="background:'+(q.agent?ckFarg(q.agent.provider):'var(--kant)')+'"></span>'+agent+'</div>'
    +'<div class="ck-minilogg" data-ck-lista="mini:'+esc(id)+'">'+ckMiniRader(id)+'</div>'
    +(q.t===null?'<div class="dampad">Budget: okänt</div>':'<div class="ck-stapel"><i style="width:'+(q.t?Math.min(100,Math.round(q.b/q.t*100)):0)+'%;background:var(--projekt)"></i></div>')
@@ -630,6 +640,7 @@ function ckLadaHtml(d,id){
    +'<div class="cockpit-stat"><div class="l">'+esc(q.puls&&q.puls.delar>0?'Delar klara':'Intäkt verifierad')+'</div><div class="v">'+esc(q.puls&&q.puls.delar>0?q.puls.klara+' / '+q.puls.delar:kr(p.intakt_verifierad_sek))+'</div></div>'
    +'<div class="cockpit-stat bred"><div class="l">Senaste modell (växeln)</div><div class="v">'+(q.agent?'<span style="color:'+ckFarg(q.agent.provider)+'">'+esc(ckLevNamn(q.agent.provider))+'</span> · '+esc(q.agent.model||''):'Ingen observerad modell i lästa källor')+'</div></div>'
    +'</div>'
+   +'<div class="cockpit-sektion">Station och nästa steg</div>'+ckLageLada(q)
    +'<div class="cockpit-sektion">Aktuell byggorder / läge</div><div class="ck-orderkort'+(q.lage==='stillast'?' varn':'')+'">'
    +esc(q.puls?q.puls.rubrik:'Läget är okänt — projektpulsen kunde inte läsas.')+(q.puls&&q.puls.orsak?'<br>Orsak: '+esc(q.puls.orsak):'')+'</div>'
    +ckFoljArbetet(d,t=>t.projectId===pid)
@@ -647,6 +658,14 @@ function ckLadaHtml(d,id){
    +'</div>';
  }
  return '';
+}
+
+function ckLageLada(q){
+ const r=q.lageRad;
+ if(!lageKant(r))return '<p class="styr-okand" data-ck-lage="okand">'+esc(lageOkandText(r))+'</p>';
+ return '<div class="ck-orderkort'+(r.lage==='vantar_dig'||r.lage==='blockerad'?' varn':'')+'" data-ck-lage="'+esc(r.lage)+'">'+esc(lageStationText(r))+' · <b>'+esc(lageLageText(r))+'</b> · '+esc(LAGE_VEM[r.vem])
+  +'<br>Nästa steg: '+esc(r.nasta_steg)+(r.varfor?'<br>Varför: '+esc(r.varfor):'')
+  +(r.vantar_pa_dig.length?'<br>Väntar på dig: '+r.vantar_pa_dig.map(v=>'<a href="'+lageVantarHref(v)+'">'+esc(lageVantarText(v))+'</a>').join(', '):'')+'</div>'+lageMotsagelserHtml(r);
 }
 
 // ---- Modaler: riktning (live RPC), auktoritet (länkar), stoppa (länk) ----
@@ -741,7 +760,7 @@ function ckVyHtml(d){
 }
 // Signaturen avgör om skalet kan uppdateras på plats: samma flik och samma noder.
 function ckSignatur(d){
- const ids=ckFlik==='agenter'?ckAgentModell(d).lev.map(l=>l.p+l.lage):ckProjektModell(d).projekt.map(q=>q.p.project_id+q.fas+q.lage);
+ const ids=ckFlik==='agenter'?ckAgentModell(d).lev.map(l=>l.p+l.lage):ckProjektModell(d).projekt.map(q=>q.p.project_id+q.fas+q.lage+(q.behov===null?'?':q.behov?'!':''));
  return ckFlik+'|'+ckVisaArkiv+'|'+ids.join(',');
 }
 
@@ -899,8 +918,8 @@ async function vyCockpit(){
  // Sekvensnumret: en äldre läsning som blir klar efter en nyare ritar aldrig (överlappande hämtningar).
  const nr=sekvNy('cockpit');
  try{
-  const [vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,,leverantorer,korningar,agentAktivitet,infra,vaxelManad,mottaget,hem]=await Promise.all([
-   lasVaxelLogg(),lasModellBudget(),lasProjektStatus(),lasCeller(),lasMilstolparStatus(),lasFelko(),lasHandelser(30),lasBeslutsko(),lasPuls(),lasLeverantorer(),lasKorningar(),lasAgentAktivitet(),lasProjektInfra(),lasVaxelManad(),lasMottaget().catch(()=>null),lasHemBas().catch(()=>null)]);
+  const [vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,,leverantorer,korningar,agentAktivitet,infra,vaxelManad,mottaget,hem,lage]=await Promise.all([
+   lasVaxelLogg(),lasModellBudget(),lasProjektStatus(),lasCeller(),lasMilstolparStatus(),lasFelko(),lasHandelser(30),lasBeslutsko(),lasPuls(),lasLeverantorer(),lasKorningar(),lasAgentAktivitet(),lasProjektInfra(),lasVaxelManad(),lasMottaget().catch(()=>null),lasHemBas().catch(()=>null),lasProjektLage()]);
   // Ägarbesluten i kön och de som händelseloggens beslutsrader pekar på: samma läsning ger stoppvaktens frågor och larmen.
   const agarIds=[...new Set([...beslut.filter(b=>b.kalla==='agarbeslut').map(b=>b.id),...handelser.filter(h=>h&&h.typ==='beslut'&&h.kalla_id).map(h=>h.kalla_id)])];
   // Livssignalerna läses för uppdragen som körs och för körningarna som säger att de pågår.
@@ -919,7 +938,7 @@ async function vyCockpit(){
    if(ckData&&ckData[k]!=null){kallor[k]=ckData[k];gamla[k]=ckKallTid[k]||Date.now();}
   }
   if(hem)hemData=hem;
-  ckData={gamla,vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader),...kallor,jobb,mottaget,arbetsunderlag,hem};
+  ckData={gamla,vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader),...kallor,jobb,mottaget,arbetsunderlag,hem,lage};
   ckBildUppdatera(ckData);
   ckLevRader=new Map((kallor.leverantorer||[]).map(r=>[r.id,r]));
   ckLive.pagar=ckPagarIds(ckData);

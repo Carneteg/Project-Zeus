@@ -84,16 +84,20 @@ function kartaKortLage(d,D){
  return ut;
 }
 // Läget för en projektcell: rött i audit först, sedan frågor som väntar på dig, sedan gult.
+// Det som väntar på dig i cellen kommer ur projektens läge (308), samma rad som Arbetsrum och Portfölj.
+// Okänt läge är okänt: cellen blir aldrig grön med "inget väntar på dig" när läget inte kunde läsas.
 function kartaCellLage(c,D){
  const pid=c.project_id,atgarder=[{t:'Öppna cellens Styrning',h:'#projekt/'+pid+'/styrning'},{t:'Öppna Arbetsrum',h:'#projekt/'+pid+'/arbetsrum'}];
- const fragor=(D.ko.data||[]).filter(r=>r.project_id===pid).length;
+ const lr=D.lage&&!D.lage.fel?lageRad(pid,D.lage.data):undefined;
+ const fragor=lageAntalVantar(lr);
  if(fragor)atgarder.unshift({t:'Svara i beslutskön ('+fragor+' väntar)',h:'#beslut'});
  if(D.audit.fel)return {lage:{niva:'okand',text:'Audit kunde inte läsas; cellens läge är okänt.'},fel:[],atgarder};
  const rader=D.audit.data.filter(a=>a.project_id===pid),roda=rader.filter(a=>a.lage==='fel'),gula=rader.filter(a=>a.lage==='varning');
  const namn=String(c.namn).split(':')[0];
  if(roda.length){const fel=roda.map(a=>kartaAuditFel(a,namn));
   return {lage:{niva:'fel',text:'Rött: det här fungerar inte just nu. Se vad som är fel och nästa steg nedan.'},fel,atgarder:kartaUnika(atgarder.concat(fel.flatMap(f=>f.atgarder)))};}
- if(fragor)return {lage:{niva:'vantar',text:kartaAntal(fragor,'fråga om cellen väntar','frågor om cellen väntar')+' på ditt svar.'},fel:[],atgarder};
+ if(fragor===null)return {lage:{niva:'okand',text:lageOkandText(lr)+' Om något väntar på dig i cellen är okänt.'},fel:[],atgarder};
+ if(fragor)return {lage:{niva:'vantar',text:kartaAntal(fragor,'sak i cellen väntar','saker i cellen väntar')+' på dig: '+lr.vantar_pa_dig.map(lageVantarText).join('; ')+'.'},fel:[],atgarder};
  if(gula.length)return {lage:{niva:'varning',text:'Gult i audit: '+gula.map(a=>a.rubrik+': '+a.bevis).join('; ')+'.'},fel:[],atgarder};
  return {lage:{niva:'ok',text:'Inget rött i audit och inget väntar på dig.'},fel:[],atgarder};
 }

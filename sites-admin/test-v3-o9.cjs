@@ -119,7 +119,7 @@ assert.equal(ctx.ekCellAndel({ niva: 'zeus', budget_sek: null }), null, 'utan bu
   assert(!/data-svar=/.test(h), 'lådan svarar inte; svaret ges på kortet');
 }
 const kalla49 = read('v3/src/js/49-portfolj.js');
-assert(!kalla49.includes('pulsLista()+ritaPortfolj') && kalla49.split('ritaPortfolj(pfData,pulsLista())').length === 3 && /pfProjRad\(p,radFor\(p\.id\)\)\)\.join\(''\)\+'<\/div>';\n h\+=puls;/.test(kalla49), 'F4: mätrad och projektrader före pulsen');
+assert(!kalla49.includes('pulsLista()+ritaPortfolj') && kalla49.split('ritaPortfolj(pfData,pulsLista())').length === 3 && /pfProjRad\(p,radFor\(p\.id\),lageFor\(p\.id\)\)\)\.join\(''\)\+'<\/div>';\n h\+=puls;/.test(kalla49), 'F4: mätrad och projektrader före pulsen');
 const kalla41 = read('v3/src/js/41-beslut.js');
 assert(kalla41.includes('data-beslut-detalj') && kalla41.includes('mcLadaSkal()') && kalla41.includes('class="beslut-lista"'), 'Beslutskön har kortlista, Detaljer-knapp och den delade lådan');
 assert(read('v3/src/js/40-hem.js').includes('mcRaknaUpp(vy)') && read('v3/src/js/40-hem.js').includes('Svara i Beslutskön'), 'Hem räknar upp och länkar besluten till Beslutskön');

@@ -47,7 +47,13 @@ const bas = () => ({
     { id: U(83), plan_id: U(84), task_id: K4, status: 'godkand', del_nr: 1, forsok: 0, titel: 'Annat projekts del', uppdaterad_at: T, project_id: Q }],
   zeus_installningar: [{ nyckel: 'nodstopp', varde: false, standard: false, typ: 'bool', beskrivning: 'Zeus nödstopp' }],
   agent_workers: [{ id: U(50), name: 'zeus-cloud', enabled: true }],
+  // Projektens läge (308): station, nästa steg, vem och det som väntar på ägaren. Ägs av RPC:n, inte board_projects.
+  lage: [lageRad(P), lageRad(Q, { station: 'ide', nasta_steg: 'Idén bedöms innan projektet får ett mandat', varfor: null })],
 });
+const lageRad = (id, extra = {}) => ({ project_id: id, projekt: 'Alfa', station: 'bygg', lage: 'zeus_arbetar', vem: 'zeus', nasta_steg: 'Bygger del 2 av 3: Kassa', varfor: '1 av 3 delar är klara.', sedan: T, vantar_pa_dig: [], antal_vantar: 0, motsagelser: [], ...extra });
+const vantarDig = (rubrik = 'Godkänn byggplanen', kalla = 'agarbeslut', id = U(70)) => ({ kalla, id, rubrik, skapad_at: T });
+// Läget när något väntar på ägaren, som 308 ger det (ett väntande beslut går före Zeus eget arbete).
+const lageVantar = (poster = [vantarDig()], extra = {}) => lageRad(P, { lage: 'vantar_dig', vem: 'tobias', nasta_steg: 'Svara på: ' + poster[0].rubrik, varfor: 'Stationen: Bygger del 2 av 3: Kassa.', vantar_pa_dig: poster, antal_vantar: poster.length, sedan: poster[0].skapad_at, ...extra });
 
 function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, insertSvar = null, updateSvar = null } = {}) {
   const noder = new Map(), anrop = [], fragor = [], fragorDb = [], skrivningar = [];
@@ -80,6 +86,7 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, inser
     rpc: async (n, a) => {
       anrop.push([n, a]);
       if (Object.hasOwn(rpcSvar, n)) { const s = rpcSvar[n]; return typeof s === 'function' ? s(a) : s; }
+      if (n === 'zeus_projektens_lage') return data.lage ? { data: data.lage, error: null } : { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.zeus_projektens_lage' } };
       if (n === 'zeus_projekt_lagg_till') return { data: { tillagg_id: 3, project_id: a.p_projekt, request_id: a.p_request_id, kravversion: a.p_bas_version + 1, bas_version: a.p_bas_version, status: 'mottagen', ny: true }, error: null };
       return { data: null, error: { message: 'okänt anrop' } };
     },
@@ -92,6 +99,8 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, inser
 }
 const form = (typ, falt = {}, data = {}) => ({ dataset: { arbForm: typ, ...data }, querySelector: (q) => { const m = /\[name="(\w+)"\]/.exec(q); return m && Object.hasOwn(falt, m[1]) ? { value: falt[m[1]] } : null; } });
 const knapp = (atgard, data = {}) => ({ disabled: false, dataset: { arbAtgard: atgard, ...data } });
+// Skrivande RPC:er; läsningen av projektens läge (308) räknas inte.
+const skriv = (s) => s.anrop.filter(([n]) => n !== 'zeus_projektens_lage');
 const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >= 0, 'sektionen ' + id); return h.slice(i, h.indexOf('</section>', i)); };
 
 (async () => {
@@ -127,18 +136,19 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
 
   // Huvudet.
   const hv = sektion(h, 'arbHuvud');
-  assert(hv.includes('3 av 6') && hv.includes('380 kr') && hv.includes('href="#projekt/' + P + '/styrning"') && hv.includes('Zeus arbetar nu med:') && hv.includes('Bygg kassan'), 'huvud: steg, budget kvar, länk till Styrning och vad Zeus gör');
+  assert(hv.includes('Station 4 av 5 · Bygg') && hv.includes('Bygger del 2 av 3: Kassa') && hv.includes('Varför: 1 av 3 delar är klara.') && hv.includes('<dt>Vem</dt><dd>Zeus</dd>') && !hv.includes('3 av 6'), 'huvud: station, nästa steg, vem och varför ur läget (308), inte fasen');
+  assert(hv.includes('380 kr') && hv.includes('href="#projekt/' + P + '/styrning"') && hv.includes('Zeus arbetar nu med:') && hv.includes('Bygg kassan'), 'huvud: steg, budget kvar, länk till Styrning och vad Zeus gör');
   assert(!hv.includes('[BYGG]'), 'markörer tas bort ur titeln');
   // Skärmbilden: avslaget/stoppat uppdrag, ingen kö, men planen väntar på ägaren.
   {
-    const d = bas(); d.board_projects[0].waiting_on_owner = true;
+    const d = bas(); d.lage[0] = lageVantar();
     d.agent_tasks = d.agent_tasks.filter(t => t.id === K6);
     const t = setup(d); await t.ctx.vy(P); const head = sektion(t.h(), 'arbHuvud');
     assert(head.includes('Väntar på dig') && head.includes('href="#beslut"'), 'ägarbeslut visas även när inget uppdrag körs');
     assert(!head.includes('Inget körs eller väntar') && !head.includes('arb-nu-pagar'), 'ägarsvar presenteras inte som grön tomgång');
     assert(sektion(t.h(), 'arbUppdrag').includes('bara avbrutna eller avslagna uppdrag') && !sektion(t.h(), 'arbUppdrag').includes('har inga uppdrag ännu'), 'tidigare avbrutna uppdrag blir inte falskt tom historik');
     assert.equal(t.skrivningar.length, 0, 'statusrättningen återstartar inget');
-    d.board_projects[0].waiting_on_owner = false; d.zeus_byggorder = [];
+    d.lage[0] = lageRad(P); d.zeus_byggorder = [];
     const stopped = setup(d); await stopped.ctx.vy(P);
     assert(sektion(stopped.h(), 'arbHuvud').includes('Senaste uppdraget avbröts'), 'avbrutet uppdrag visas skilt från tom kö');
     d.agent_tasks[0].status = 'waiting_approval';
@@ -147,7 +157,7 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   }
   // Qodo 6712568581: ett känt ägarbeslut får inte dölja okänd uppdragsaktivitet.
   for (const partiell of [false, true]) {
-    const d = bas(); d.board_projects[0].waiting_on_owner = true;
+    const d = bas(); d.lage[0] = lageVantar();
     if (partiell) d.agent_tasks = Array.from({length: 500}, (_, i) => ({id: U(1000+i), board_project_id: P, status: 'cancelled', goal: 'Tidigare uppdrag', created_at: T}));
     const t = setup(d, partiell ? {} : {felTabell: 'agent_tasks'}); await t.ctx.vy(P);
     const head = sektion(t.h(), 'arbHuvud');
@@ -191,18 +201,38 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   assert(!/<small>\d+ · \d+ · \d+<\/small>/.test(om), 'inga tal utan etiketter');
   await s.ctx.flik('plan');
 
-  // Väntar på dig: båda siffrorna, en länk till åtgärden och ett konkret nästa steg.
+  // Väntar på dig ur läget (308): exakt beslutskön och ägarens ärenden, med länk till var man svarar.
   {
-    const d = bas(); Object.assign(d.zeus_projekt_forlopp[0], { kraver_atgard: 'Den troliga totalen är högre än budgeten.' });
+    const d = bas(); d.lage[0] = lageVantar([vantarDig(), vantarDig('Ärende: repot kan inte läsas', 'arende', U(71))]);
+    // board_projects säger något annat (gammal fas, ingen väntar-flagga, ett annat nästa steg): läget gäller.
+    d.board_projects[0].waiting_on_owner = false;
     const t = setup(d); await t.ctx.vy(P); const pl = sektion(t.h(), 'arbOmraden');
-    assert(pl.includes('data-arb-flik="plan"') && /data-arb-flik="plan"[^>]*>Plan <small>1 väntar på dig<\/small>/.test(pl), 'Plan-fliken säger vad som väntar');
-    assert(pl.includes('Väntar på dig · 1') && pl.includes('Trolig total 530 kr mot budget 500 kr'), 'rutan visar trolig total mot budget');
-    assert(pl.includes('href="#projekt/' + P + '/styrning">Höj byggbudgeten eller minska scope i Styrning →'), 'rutan leder till Styrning');
-    const nasta = /<b>Nästa steg:<\/b> ([^<]*)/.exec(pl)[1];
-    assert(nasta.startsWith('Höj byggbudgeten i Styrning') && !nasta.includes('Den troliga totalen är högre'), 'nästa steg är en åtgärd, inte samma mening: ' + nasta);
-    const d2 = bas(); Object.assign(d2.board_projects[0], { waiting_on_owner: true });
-    const t2 = setup(d2); await t2.ctx.vy(P); const pl2 = sektion(t2.h(), 'arbOmraden');
-    assert(pl2.includes('href="#beslut">Svara i beslutskön →') && pl2.includes('Nästa steg:</b> Svara på frågan i beslutskön'), 'ett ägarbeslut leder till beslutskön');
+    assert(/data-arb-flik="plan"[^>]*>Plan <small>2 väntar på dig<\/small>/.test(pl), 'Plan-fliken räknar det som väntar ur läget');
+    assert(pl.includes('Väntar på dig · 2') && pl.includes('Godkänn byggplanen') && pl.includes('href="#beslut">Svara i beslutskön →') && pl.includes('href="#cockpit">Öppna åtgärdslistan →'), 'rutan listar beslutet och ärendet med var man svarar');
+    assert(/<b>Nästa steg:<\/b> Svara på: Godkänn byggplanen/.test(pl) && !pl.includes('Bygg kassan'), 'nästa steg ur läget, inte board_projects.next_action');
+    assert(pl.includes('Station: <b>Station 4 av 5 · Bygg</b>') && !pl.includes('Fas: <b>Bygge'), 'Plan visar stationen, inte fasen');
+    const head = sektion(t.h(), 'arbHuvud');
+    assert(head.includes('<dt>Vem</dt><dd>Du</dd>') && head.includes('Projektet har också något som väntar på dig.'), 'huvudet: du agerar, och det som väntar sägs bredvid körningen');
+    const d2 = bas(); d2.lage[0] = lageVantar([vantarDig(), vantarDig('Ärende', 'arende', U(71))]); d2.agent_tasks = [];
+    const t2 = setup(d2); await t2.ctx.vy(P); const head2 = sektion(t2.h(), 'arbHuvud');
+    assert(head2.includes('Väntar på dig.</b> Godkänn byggplanen') && head2.includes('(och 1 till)') && head2.includes('href="#beslut">Svara i beslutskön →'), 'utan körning: det som väntar först i huvudet');
+    // Motsägelserna står som röda rader, en per post.
+    const m = bas(); m.lage[0] = lageRad(P, { motsagelser: ['Fasen är Bygge, men projektet har ingen godkänd byggplan.', 'Projektet är markerat som väntande på dig, men inget beslut väntar.'] });
+    const tm = setup(m); await tm.ctx.vy(P); const hm = sektion(tm.h(), 'arbHuvud');
+    assert.equal((hm.match(/class="styr-fel lage-motsagelse" role="alert">Motsägelse i data: /g) || []).length, 2, 'en röd rad per motsägelse');
+    assert(hm.includes('Motsägelse i data: Fasen är Bygge, men projektet har ingen godkänd byggplan.'), 'motsägelsens text');
+    assert(sektion(tm.h(), 'arbOmraden').includes('Motsägelse i data: Projektet är markerat som väntande'), 'motsägelserna syns också i Plan');
+    // Okänt läge (308 inte i drift): okänt, aldrig noll och aldrig "inget väntar".
+    const o = bas(); delete o.lage; o.board_projects[0].waiting_on_owner = true;
+    const to = setup(o); await to.ctx.vy(P); const ho = to.h();
+    assert(sektion(ho, 'arbHuvud').includes('Läget är okänt (308 är inte i drift eller kunde inte läsas)') && sektion(ho, 'arbHuvud').includes('<dt>Station</dt><dd><b class="styr-okand">okänd</b>'), 'okänt läge sägs i huvudet');
+    assert(sektion(ho, 'arbOmraden').includes('Läget är okänt (308') && /Plan <small>läget okänt<\/small>/.test(sektion(ho, 'arbOmraden')), 'Plan och fliken säger att läget är okänt');
+    assert(!/Inget[^<]*väntar på dig/.test(ho) && !ho.includes('Väntar på dig · 0') && !ho.includes('0 väntar på dig'), 'okänt läge är aldrig noll eller "inget väntar"');
+    assert(!ho.includes('Väntar på dig.'), 'board_projects.waiting_on_owner är inte längre källan');
+    // Ett svar som bryter kontraktet är också okänt.
+    const f = bas(); f.lage[0].station = 'bygge';
+    const tf = setup(f); await tf.ctx.vy(P);
+    assert(sektion(tf.h(), 'arbHuvud').includes('Läget är okänt (308'), 'ett svar utanför kontraktet visas aldrig');
   }
 
   // Live-styrning, agenthändelser, Up next och uppdragen.
@@ -290,9 +320,9 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   s = setup(bas()); await s.ctx.vy(P);
   assert(sektion(s.h(), 'arbLaggTill').includes('Utgår från kravversion 3') && sektion(s.h(), 'arbLaggTill').includes('Budgeten räcker inte'), 'tillägget utgår från förloppets kravversion');
   assert.equal(await s.ctx.form(form('lagg', { text: 'kort' })), false, 'för kort tillägg skickas inte');
-  assert.equal(s.anrop.length, 0);
+  assert.equal(skriv(s).length, 0);
   assert.equal(await s.ctx.form(form('lagg', { text: 'Lägg till en sida för sponsorer' })), true);
-  assert.deepEqual(s.anrop.pop(), ['zeus_projekt_lagg_till', { p_projekt: P, p_text: 'Lägg till en sida för sponsorer', p_request_id: REQ, p_bas_version: 3 }], 'tillägget med kontrollerade argument');
+  assert.deepEqual(skriv(s).pop(), ['zeus_projekt_lagg_till', { p_projekt: P, p_text: 'Lägg till en sida för sponsorer', p_request_id: REQ, p_bas_version: 3 }], 'tillägget med kontrollerade argument');
   assert(s.fragor.pop().includes('efter version 3'), 'tillägget bekräftades');
   s = setup(bas(), { rpcSvar: { zeus_projekt_lagg_till: (a) => ({ data: { tillagg_id: 3, project_id: P, request_id: U(78), kravversion: 4, bas_version: 3, status: 'mottagen', ny: true }, error: null }) } }); await s.ctx.vy(P);
   assert.equal(await s.ctx.form(form('lagg', { text: 'Lägg till en sida för sponsorer' })), false);
@@ -303,7 +333,7 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   const utanForlopp = bas(); utanForlopp.zeus_projekt_forlopp = [];
   s = setup(utanForlopp); await s.ctx.vy(P);
   assert(sektion(s.h(), 'arbLaggTill').includes('role="alert"') && !sektion(s.h(), 'arbLaggTill').includes('data-arb-form'), 'utan kravversion kan inget skickas');
-  assert(await s.ctx.form(form('lagg', { text: 'Lägg till en sida för sponsorer' })) === false && !s.anrop.length, 'och inget skickas');
+  assert(await s.ctx.form(form('lagg', { text: 'Lägg till en sida för sponsorer' })) === false && !skriv(s).length, 'och inget skickas');
 
   // ---- okänt är okänt ----
   s = setup(bas(), { felTabell: 'agent_tasks' }); await s.ctx.vy(P); h = s.h();

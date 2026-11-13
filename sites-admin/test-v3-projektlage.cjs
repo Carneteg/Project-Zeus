@@ -1,0 +1,163 @@
+// Kommandobryggan v3: projektens läge (308, projektresan etapp 1b). zeus_projektens_lage() är den enda källan
+// för station, nästa steg, vem som agerar och det som väntar på ägaren. Samma projekt ska därför visa samma
+// station och samma "väntar på dig" i Arbetsrum, Portfölj, Cockpit och Zeus just nu, även när board_projects
+// säger något annat. Ett läsfel (308 inte i drift) ger "okänt", aldrig noll eller "inget väntar". Motsägelserna
+// i data står som röda rader. Hemmets projektlista säger "Behöver dig" bara när läget är vantar_dig, aldrig för
+// pulsens "vantar" (som betyder att projektet vilar). Kör den byggda sidan i en vm med en låtsasklient.
+const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
+const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
+const html = read('v3/index.html');
+const nbsp = (s) => s.replace(/[  ]/g, ' ');
+const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastIndexOf('</script>'))
+  .replace(/^import \{ createClient \} from .*$/m, '');
+
+const U = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+const min = (m) => new Date(Date.now() - m * 60000).toISOString();
+const T = min(60);
+const P = U(1), Q = U(2), BESLUT = U(70), ARENDE = U(71);
+const lageRad = (id, namn, extra = {}) => ({ project_id: id, projekt: namn, station: 'bygg', lage: 'zeus_arbetar', vem: 'zeus', nasta_steg: 'Bygger del 2 av 3: Kassa', varfor: '1 av 3 delar är klara.', sedan: T, vantar_pa_dig: [], antal_vantar: 0, motsagelser: [], ...extra });
+// P: board_projects säger fas Bygge, inget väntar och ett eget nästa steg. Läget säger byggplan, väntar på dig.
+const LAGE_P = lageRad(P, 'Alfa', { station: 'byggplan', lage: 'vantar_dig', vem: 'tobias', nasta_steg: 'Svara på: Godkänn byggplanen', varfor: 'Stationen: Zeus tar fram ett förslag till byggplan.',
+  vantar_pa_dig: [{ kalla: 'agarbeslut', id: BESLUT, rubrik: 'Godkänn byggplanen', skapad_at: T }, { kalla: 'arende', id: ARENDE, rubrik: 'Repot kan inte läsas', skapad_at: T }], antal_vantar: 2,
+  motsagelser: ['Fasen är Bygge, men projektet har ingen godkänd byggplan.', 'Projektet är markerat som att inget väntar på dig, men 2 saker väntar.'] });
+// Q: pulsen säger "vantar" (vilar), men inget väntar på ägaren.
+const LAGE_Q = lageRad(Q, 'Beta', { station: 'mal', nasta_steg: 'Zeus tar fram nästa byggplan mot målet', varfor: '3 av 10 betalda köp' });
+const pr = (id, namn, fas) => ({ project_id: id, namn, status: 'aktiv', fas, arbetsyta: 'projekt', startad: '2026-10-01T00:00:00+00:00', dagar_sedan_start: 34, betalningar: 0, registreringar: 0, svar: 0, bevis_uppfyllt: false, bevis_forfallet: false, kop_sek: 10, kop_utan_bevis_max_sek: null, intakt_verifierad_sek: 0, intakt_forra_manaden_sek: 0, stoppkriterier: [] });
+const puls = (id, lage) => ({ project_id: id, projekt: 'x', lage, rubrik: 'Rubrik ' + lage, del_nr: null, titel: null, delar: 3, klara: 1, sedan: null, kostnad_sek: null, vantande_beslut: 0, orsak: null, senaste: [] });
+const bas = () => ({
+  board_projects: [
+    { id: P, name: 'Alfa', status: 'aktiv', phase: 'Bygge', phase_since: T, waiting_on_owner: false, next_action: 'Gammalt nästa steg ur board_projects', created_at: T },
+    { id: Q, name: 'Beta', status: 'aktiv', phase: 'Intäkt', phase_since: T, waiting_on_owner: true, next_action: 'Skriv till kunder', created_at: T },
+  ],
+  zeus_projekt_status: [pr(P, 'Alfa', 'Bygge'), pr(Q, 'Beta', 'Intäkt')],
+  zeus_cell_ekonomi: [{ niva: 'projekt', project_id: P, namn: 'Alfa', budget_sek: 500, forbrukat_manad_sek: 120, github_manad_sek: 0, forbrukat_totalt_sek: 125, intakt_verifierad_sek: 0, intakt_antagen_sek: 0, netto_sek: -125, manad_start: T },
+    { niva: 'projekt', project_id: Q, namn: 'Beta', budget_sek: 300, forbrukat_manad_sek: 20, github_manad_sek: 0, forbrukat_totalt_sek: 25, intakt_verifierad_sek: 0, intakt_antagen_sek: 0, netto_sek: -25, manad_start: T },
+    { niva: 'totalt', project_id: null, namn: 'Hela Zeus', budget_sek: 2500, forbrukat_manad_sek: 140, github_manad_sek: 0, forbrukat_totalt_sek: 150, intakt_verifierad_sek: 0, intakt_antagen_sek: 0, netto_sek: -150, manad_start: T }],
+  // Beslutskön innehåller samma beslut som läget; Q har inget i kön trots waiting_on_owner.
+  zeus_beslutsko: [{ kalla: 'agarbeslut', id: BESLUT, niva: 'projekt', project_id: P, projekt: 'Alfa', rubrik: 'Godkänn byggplanen', beskrivning: null, prioritet: 'hog', forfaller_at: null, belopp_sek: null, skapad_at: T, svar: 'zeus_agarbeslut_svara' }],
+  zeus_audit: [],
+  puls: [puls(P, 'vantar'), puls(Q, 'vantar')],
+  lage: [LAGE_P, LAGE_Q],
+});
+
+function setup(data) {
+  const noder = new Map(), rpc = [];
+  const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', className: '', dataset: {}, addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {}, removeAttribute() {} }); return noder.get(id); };
+  // En tillåtande låtsasklient: eq, in och or filtrerar; övriga filter släpps igenom.
+  const fraga = (t) => {
+    const f = []; let lim = Infinity;
+    const k = {
+      select() { return k; }, order() { return k; }, limit(n) { lim = n; return k; }, range(a, b) { lim = b - a + 1; return k; },
+      eq(c, v) { f.push((r) => r[c] === v); return k; }, in(c, v) { f.push((r) => v.includes(r[c])); return k; },
+      or(s) { f.push((r) => s.split(/,(?![^(]*\))/).some((del) => { const m = /^(\w+)\.(eq|in)\.\(?([^)]*)\)?$/.exec(del); return m && (m[2] === 'eq' ? r[m[1]] === m[3] : m[3].split(',').includes(r[m[1]])); })); return k; },
+      neq() { return k; }, not() { return k; }, gte() { return k; }, lt() { return k; }, is() { return k; }, maybeSingle: async () => ({ data: null, error: null }),
+      then(ok, nej) { const rows = (data[t] || []).filter((r) => f.every((fn) => fn(r))).slice(0, lim); return Promise.resolve({ data: rows, error: null, count: rows.length }).then(ok, nej); },
+    };
+    return k;
+  };
+  const sb = {
+    auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) },
+    from: fraga,
+    rpc: async (n) => {
+      rpc.push(n);
+      if (n === 'zeus_projekt_puls') return { data: data.puls, error: null };
+      // Utan data.lage är 308 inte i drift: funktionen saknas.
+      if (n === 'zeus_projektens_lage') return data.lage ? { data: data.lage, error: null } : { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.zeus_projektens_lage' } };
+      return { data: null, error: { message: 'okänt anrop' } };
+    },
+  };
+  const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' },
+    setInterval() {}, setTimeout() {}, clearTimeout() {}, confirm: () => false, fetch: async () => ({ ok: false }), crypto: { randomUUID: () => U(99) }, URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
+  vm.createContext(ctx);
+  vm.runInContext(kod + ';this.vyArbetsrum=vyArbetsrum;this.vyPortfolj=vyPortfolj;this.vyCockpit=vyCockpit;this.vyKarta=vyKarta;this.oppna=kartaOppnaKort;this.flik=arbValjFlik;'
+    + 'this.satt=(f)=>{ckFlik=f;ckLive.sig="";};this.ckData=()=>ckData;this.fkHem=fkHemSammanfattning;this.ckProjektModell=ckProjektModell;this.rutt=(id)=>{aktuellRutt=id?{id}:null;};', ctx);
+  return { ctx, nod, rpc, h: () => nbsp(nod('vy').innerHTML), panel: () => nbsp(nod('kartaPanel').innerHTML) };
+}
+const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >= 0, 'sektionen ' + id); return h.slice(i, h.indexOf('</section>', i)); };
+const radAv = (h, id) => { const i = h.indexOf('data-pf-projekt="' + id + '"'); assert(i >= 0, 'raden ' + id); return h.slice(i, h.indexOf('</tr>', i)); };
+const kortAv = (h, id) => { const i = h.indexOf('data-ck-k="kort:prj:' + id + '"'); assert(i >= 0, 'kortet ' + id); return h.slice(i, h.indexOf('data-ck-lista="mini:prj:' + id + '"', i)); };
+const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1).map((x) => x.slice(0, x.indexOf('</a>'))).find((x) => x.includes('<b>' + namn + '</b>')); assert(r, 'hemraden ' + namn); return r; };
+
+(async () => {
+  // ---- (a) samma station och samma "väntar på dig" i Arbetsrum, Portfölj, Cockpit och Zeus just nu ----
+  let s = setup(bas());
+  await s.ctx.vyArbetsrum(P);
+  const arb = s.h(), huvud = sektion(arb, 'arbHuvud'), plan = sektion(arb, 'arbOmraden');
+  assert(huvud.includes('Station 3 av 5 · Byggplan') && plan.includes('Station 3 av 5 · Byggplan'), 'Arbetsrum: station ur läget');
+  assert(!/<b>[^<]*Bygge[^<]*<\/b>/.test(arb) && !arb.includes('Fas: ') && !arb.includes('Gammalt nästa steg'), 'Arbetsrum: inte board_projects.phase eller next_action');
+  assert(plan.includes('Väntar på dig · 2') && plan.includes('Godkänn byggplanen') && plan.includes('Repot kan inte läsas') && /Plan <small>2 väntar på dig<\/small>/.test(plan), 'Arbetsrum: väntar på dig och flikens tal ur läget');
+  assert(plan.includes('href="#beslut">Svara i beslutskön') && plan.includes('href="#cockpit">Öppna åtgärdslistan'), 'beslut leder till beslutskön, ärenden till åtgärdslistan');
+  assert(huvud.includes('<b>Nästa steg:</b> Svara på: Godkänn byggplanen') && huvud.includes('Varför: Stationen: Zeus tar fram') && huvud.includes('<dt>Vem</dt><dd>Du</dd>'), 'Arbetsrum: nästa steg, varför och vem');
+
+  s = setup(bas());
+  await s.ctx.vyPortfolj();
+  const pf = s.h(), pfP = radAv(pf, P), pfQ = radAv(pf, Q);
+  assert(pfP.includes('data-pf-station="byggplan"><b>Byggplan</b>') && pfQ.includes('data-pf-station="mal"><b>Mål</b>'), 'Portfölj: samma station');
+  assert(pfP.includes('data-halsa="behover-dig">Väntar på dig<') && pfP.includes('Svara på: Godkänn byggplanen') && pfP.includes('pf-nasta du'), 'Portfölj: läget och nästa steg');
+  assert(pf.includes('Väntar på dig · 2') && pf.includes('<b>Alfa:</b></a> Godkänn byggplanen') && pf.includes('<b>Alfa:</b></a> Repot kan inte läsas'), 'Portfölj: samma två saker väntar');
+  assert(!pf.includes('<b>Beta:</b></a>') && pfQ.includes('data-halsa="pagar">Zeus arbetar<') && !pfQ.includes('pf-nasta du'), 'Portfölj: waiting_on_owner utan beslut är inte "väntar på dig"');
+  assert(pf.includes('faschip analys">Byggplan<'), 'Portföljens projektrad visar stationen');
+
+  s = setup(bas()); s.ctx.satt('projekt');
+  await s.ctx.vyCockpit();
+  const ck = s.h(), ckP = kortAv(ck, P), ckQ = kortAv(ck, Q);
+  assert(ckP.includes('data-ck-lage="vantar_dig">Station 3 av 5 · Byggplan · <b>Väntar på dig</b> · 2 saker väntar på dig'), 'Cockpit: samma station och samma antal');
+  assert(ckQ.includes('Station 5 av 5 · Mål · <b>Zeus arbetar</b>') && !ckQ.includes('väntar på dig'), 'Cockpit: inget väntar för Beta');
+  const modell = s.ctx.ckProjektModell(s.ctx.ckData()).projekt;
+  assert.strictEqual(modell.find((q) => q.p.project_id === P).behov, true, 'Cockpit: behov ur läget');
+  assert.strictEqual(modell.find((q) => q.p.project_id === Q).behov, false, 'Cockpit: inget behov för Beta trots waiting_on_owner');
+  assert(ck.includes('BEHÖVER DIG'), 'Cockpitkartan: Alfa behöver dig');
+
+  s = setup(bas()); await s.ctx.vyKarta(); s.ctx.oppna('cell:' + P);
+  const kp = s.panel();
+  assert(kp.includes('data-karta-lage="vantar"') && kp.includes('2 saker i cellen väntar på dig: Godkänn byggplanen; Repot kan inte läsas.') && kp.includes('Svara i beslutskön (2 väntar)'), 'Zeus just nu: samma två saker väntar');
+  s.ctx.oppna('cell:' + Q);
+  assert(s.panel().includes('data-karta-lage="ok"') && s.panel().includes('inget väntar på dig'), 'Zeus just nu: inget väntar för Beta');
+
+  // ---- (b) ett läsfel ger "okänt", aldrig noll eller "inget väntar" ----
+  for (const [namn, d] of [['308 saknas', (() => { const x = bas(); delete x.lage; return x; })()], ['fel form', (() => { const x = bas(); x.lage = [{ ...LAGE_P, antal_vantar: '2' }, LAGE_Q]; return x; })()]]) {
+    s = setup(d); await s.ctx.vyArbetsrum(P);
+    let h = s.h();
+    assert(sektion(h, 'arbHuvud').includes('Läget är okänt (308 är inte i drift eller kunde inte läsas)') && /Plan <small>läget okänt<\/small>/.test(h), namn + ': Arbetsrum säger okänt');
+    assert(!/Inget[^<]*väntar på dig/.test(h) && !h.includes('Väntar på dig · 0') && !h.includes('0 väntar'), namn + ': Arbetsrum säger aldrig att inget väntar');
+    s = setup(d); await s.ctx.vyPortfolj(); h = s.h();
+    assert(h.includes('Väntar på dig · okänt') && !h.includes('Väntar på dig · 0') && radAv(h, P).includes('data-halsa="okand">Okänt<') && radAv(h, P).includes('Station okänd'), namn + ': Portföljen säger okänt');
+    s = setup(d); s.ctx.satt('projekt'); await s.ctx.vyCockpit(); h = s.h();
+    assert(kortAv(h, P).includes('data-ck-lage="okand">Läget är okänt (308') && s.ctx.ckProjektModell(s.ctx.ckData()).projekt.every((q) => q.behov === null), namn + ': Cockpit säger okänt');
+    assert(h.includes('LÄGE OKÄNT') && !h.includes('BEHÖVER DIG'), namn + ': kartan säger läge okänt');
+    assert(fkRad(h, 'Alfa').includes('Läget okänt') && !h.includes('fk-projektlage">Behöver dig'), namn + ': hemlistan säger okänt');
+    s = setup(d); await s.ctx.vyKarta(); s.ctx.oppna('cell:' + Q);
+    assert(s.panel().includes('data-karta-lage="okand"') && !s.panel().includes('inget väntar på dig'), namn + ': Zeus just nu säger okänt, aldrig grönt');
+  }
+
+  // ---- (c) motsägelserna står som röda rader, en per post ----
+  s = setup(bas()); await s.ctx.vyArbetsrum(P);
+  const mh = sektion(s.h(), 'arbHuvud');
+  assert.equal((mh.match(/<p class="styr-fel lage-motsagelse" role="alert">Motsägelse i data: /g) || []).length, 2, 'två motsägelser, två röda rader');
+  assert(mh.includes('Motsägelse i data: Fasen är Bygge, men projektet har ingen godkänd byggplan.') && mh.includes('Motsägelse i data: Projektet är markerat som att inget väntar på dig, men 2 saker väntar.'), 'motsägelsernas text');
+  {
+    const d = bas(); d.lage = [{ ...LAGE_P, motsagelser: ['<script>x</script>'] }, LAGE_Q];
+    const t = setup(d); await t.ctx.vyArbetsrum(P);
+    assert(t.h().includes('Motsägelse i data: &lt;script&gt;x&lt;/script&gt;') && !t.h().includes('<script>x'), 'motsägelsen escapas');
+  }
+
+  // ---- (d) Hem: "Behöver dig" bara när läget är vantar_dig ----
+  s = setup(bas()); s.ctx.satt('projekt'); await s.ctx.vyCockpit();
+  let hem = nbsp(s.ctx.fkHem(s.ctx.ckData()));
+  assert(fkRad(hem, 'Alfa').includes('fk-projektlage">Behöver dig<') && fkRad(hem, 'Alfa').includes('<small>Station 3 av 5 · Byggplan</small>'), 'Alfa: vantar_dig ger Behöver dig, med stationen');
+  assert(!fkRad(hem, 'Beta').includes('Behöver dig') && fkRad(hem, 'Beta').includes('fk-projektlage">Zeus arbetar<'), 'Beta: pulsens "vantar" (vilar) är inte Behöver dig');
+  for (const lage of ['pausad', 'blockerad', 'zeus_arbetar', 'klar']) {
+    const d = bas(); d.lage = [{ ...LAGE_P, lage, vantar_pa_dig: [], antal_vantar: 0, motsagelser: [] }, LAGE_Q];
+    const t = setup(d); t.ctx.satt('projekt'); await t.ctx.vyCockpit();
+    assert(!nbsp(t.ctx.fkHem(t.ctx.ckData())).includes('Behöver dig'), lage + ' ger aldrig Behöver dig');
+  }
+
+  // ---- källan: en läsning, ett kontrakt, inga skrivningar ----
+  const src = read('v3/src/js/59g-projekt-lage.js');
+  assert.deepEqual([...src.matchAll(/sb\.rpc\('(\w+)'/g)].map((m) => m[1]), ['zeus_projektens_lage'], 'läget läses med en RPC');
+  assert(src.includes('@contract("rpc/zeus_projektens_lage.response.schema.json")') && src.includes('schemaCheck(LAGE_V3.svar,data)'), 'svaret prövas mot kontraktet');
+  assert(!/\.insert\(|\.update\(|\.delete\(|\.upsert\(/.test(src), 'läget skriver aldrig');
+  assert(JSON.parse(read('../contracts/sites-access.json')).rpc.zeus_projektens_lage === null, 'RPC:n är registrerad i sites-access');
+  assert(!read('v3/src/js/53-fasgrind.js').includes('lageRad'), 'fasgrinden följer fortfarande board_projects.phase');
+  console.log('test-v3-projektlage: ok');
+})().catch((e) => { console.error(e); process.exit(1); });

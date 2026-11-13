@@ -5,6 +5,17 @@ function fkBelopp(v){return v!==null&&v!==undefined&&v!==''&&Number.isFinite(Num
 function fkMerLankar(){
  return '<nav class="fk-mer" aria-label="Fler verktyg"><span>Mer</span><a href="#beslut">Beslutskö</a><a href="#hem">Beställningar och tidslogg</a><button type="button" class="fk-lankknapp" data-ck-nod="kp">Händelselogg</button><a href="#arkiv">Arkiv</a><a href="#zeus/utveckling">Utveckling av Zeus</a><a href="#zeus/sa-funkar">Så funkar Zeus</a></nav>';
 }
+// Projektradens läge. Behöver dig bara när projektens läge (308) säger vantar_dig; pulsens "vantar" betyder att
+// projektet vilar och är aldrig ett ägarbehov. Okänt läge sägs som okänt.
+function fkProjektLage(q){
+ const r=q.lageRad;
+ if(lageKant(r)&&r.lage==='vantar_dig')return 'Behöver dig';
+ if(q.lage==='dodad')return 'Avvecklad';
+ if(q.lage==='arbetar')return 'Arbetar';
+ if(q.lage==='tyst')return 'Ingen färsk arbetssignal';
+ if(lageKant(r))return lageLageText(r);
+ return r===null?'Saknas i läget':'Läget okänt';
+}
 function fkHemSammanfattning(d){
  const total=d.celler.find(c=>c.niva==='totalt'),m=ckProjektModell(d),hem=d.hem;
  const stopp=hem?.nodstopp;
@@ -12,7 +23,7 @@ function fkHemSammanfattning(d){
  const scheman=hem?.scheman;
  const schematext=scheman&&!scheman.fel?scheman.data.filter(s=>s.enabled).length+' aktiva scheman':'Okänt';
  const matt=(namn,varde,not)=>'<a href="#ekonomi" class="fk-matt"><span>'+namn+'</span><strong>'+esc(fkBelopp(varde))+'</strong><small>'+esc(not)+'</small></a>';
- const projekt=m.vanliga.map(q=>'<a class="fk-projektrad" href="#projekt/'+esc(q.p.project_id)+'/arbetsrum"><span class="fk-projektikon" aria-hidden="true">▦</span><span><b>'+esc(q.p.namn)+'</b><small>'+esc(q.p.fas||'Fas okänd')+'</small></span><span class="fk-projektlage">'+esc(q.lage==='arbetar'?'Arbetar':q.lage==='vantar'?'Behöver dig':q.lage==='tyst'?'Ingen färsk arbetssignal':q.p.status||'Okänt')+'</span><span aria-hidden="true">→</span></a>').join('');
+ const projekt=m.vanliga.map(q=>'<a class="fk-projektrad" href="#projekt/'+esc(q.p.project_id)+'/arbetsrum"><span class="fk-projektikon" aria-hidden="true">▦</span><span><b>'+esc(q.p.namn)+'</b><small>'+esc(lageKant(q.lageRad)?lageStationText(q.lageRad):'Station okänd')+'</small></span><span class="fk-projektlage">'+esc(fkProjektLage(q))+'</span><span aria-hidden="true">→</span></a>').join('');
  return '<div class="fk-bestall" data-ck-k="bestall">'+(hem?ritaHemBestall(hem,true):'<section class="kort"><h2>Vad ska Zeus leverera?</h2><p class="dampad" role="alert">Beställningens underlag kunde inte läsas. <a href="#hem">Öppna beställningar</a></p></section>')+'</div>'
   +'<div class="fk-matt-rad" data-ck-k="ekonomi">'+matt('Kostnad denna månad',total?.forbrukat_manad_sek,'Tak '+fkBelopp(total?.budget_sek))
   +matt('Verifierad intäkt',total?.intakt_verifierad_sek,'Sedan start')+matt('Netto',total?.netto_sek,'Sedan start')+'</div>'
