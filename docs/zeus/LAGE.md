@@ -1,5 +1,19 @@
 # Läget och planen för Zeus
 
+## #775: sena svar rättade, #725 kandidat väntar PR-plats
+
+Codex återupptog #775 efter #725 enligt Tobias ordning. Main9b45616 och
+Claudes2e20d63 är bevarade. Den senare rättar sena fel över vybyte; Codex
+kompletterar samma ruttvakt för lyckat sent Hem-svar. Nytt skärpt prov
+fångade att beslutsantalet annars ändrades1→2 efter vybyte. Sena fel och
+lyckade svar passerar nu i båda riktningarna Hem/Beslutskö.35/35 klient-
+sviter och52/52 samlade prov (45 Chromium+7 Python) är gröna utan skip.
+
+#725 har en pushad onumrerad kandidat4879369 på codex/725-textlage-retry
+med56/56 isolerade lokala SQL-prov. Ingen produktionsändring. Taket på tre
+agent-PR:er hindrar ny PR tills en befintlig avslutats. Codex äger båda
+uppföljningarna; ny CI och slutgranskning för775 återstår före merge.
+
 ## Uppföljning #775/#778/305 — 13 november
 
 Codex rättar de två P3-fynden efter Claudes ACK på #775/fae75483:

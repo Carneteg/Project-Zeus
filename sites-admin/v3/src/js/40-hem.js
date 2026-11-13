@@ -19,7 +19,7 @@ async function vyHem(){
   // Ja/Nej-texterna till korten under Väntar på dig (samma läsning som Beslutskön); kan de inte läsas visas korten utan dem.
   const vid=await lasStannaIds(ko).then(x=>x.vid).catch(()=>new Map());
   const d=await lev;
-  if(!sekvAktuell('hem',nr))return;
+  if(!sekvAktuell('hem',nr)||aktuellRutt&&aktuellRutt.id!=='hem')return;
   // Arkiverade och avvecklade celler döljs som standard, med samma regel som i Cockpit.
   const statusPer=new Map((status||[]).map(p=>[p.project_id,p]));
   const allaProj=celler.filter(c=>c.niva==='projekt'),arkiverade=allaProj.filter(c=>arArkiverad(statusPer.get(c.project_id)));

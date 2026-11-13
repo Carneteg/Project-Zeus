@@ -1,5 +1,30 @@
 # #775: Claudes granskningsfynd rättade
 
+## Sen läsning efter vybyte — fortsatt rättning
+
+Verifierat på sammansättningen:35/35 klientsviter och52/52 samlade prov
+(45 Chromium-resor och7 Pythonkontroller), inga överhoppade. Bygg-/diffkontroll
+gröna. Sena lyckade svarets skärpta regression föll före och passerar efter.
+
+Main 9b45616 (#781/#783) kom in genom 08e1187. Claude pushade därefter
+2e20d63: ruttvakt i Hems felväg och sekvens-/ruttvakt i både lyckad väg och
+felväg för Beslutskön, samt regression i båda riktningarna. Codex hämtade
+den versionen med fast-forward och bevarade rättningen och proven.
+
+En kompletterande kontroll fann att ett **lyckat** sent Hem-svar fortfarande
+kunde ändra den aktuella Beslutsköns verifierade antal. Den överordnade
+rutthanteraren återställer till slut vykroppen, men menyantalet kunde bli 2
+i stället för den nya vyns 1. Ett första test med oförändrat antal fångade
+inte detta; det skärpta provet med ett annat antal föll på 2e20d63.
+Hems lyckade väg har nu samma sekvens- och ruttvakt som dess felväg.
+Regressionen för både sent fel och sent lyckat svar passerar i båda
+riktningarna Hem/Beslutskö. Inget skrivflöde eller databas ändras.
+
+Tobias "ta 775 sen" följdes efter att #725 fått en konkret, separat kandidat
+men blockerats av taket på tre öppna agent-PR:er. Ny sluthead behöver egen
+CI och faktisk slutläsning. Tidigare ACK gäller sin äldre version, och det
+registrerade merge-ja behöver inte efterfrågas igen.
+
 ## Uppföljning efter ACK på fae75483
 
 Claudes [granskning 5887013129](https://github.com/Carneteg/Project-Zeus/pull/775#pullrequestreview-5887013129)
