@@ -70,12 +70,18 @@ export function providerErrorText(data: unknown): string | null {
   return typeof text === "string" && text.trim() ? text.slice(0, 2000) : null;
 }
 
+// Tak för kontrollprovets svar. 96 räckte inte: Kimi K3 tänker innan den svarar och slog i taket med ett avklippt
+// verktygsanrop (stop_reason max_tokens, 99 tokens ut, 2026-11-12). Ett prov kostar fortfarande bara det modellen
+// faktiskt skriver; taket styr reservationen (värsta fallet). index.ts klipper det till klassens tak, så ett
+// lägre klasstak ger ett lägre prov i stället för ett nekat (1000 var det lägsta klasstaket i drift 2026-11-13).
+export const PROBE_MAX_TOKENS = 1000;
+
 export function probeRequest(claim: RecoveryClaim): VaxelRequest {
   if (!["text", "tools"].includes(claim.capability) || ["research", "bild/media", "typat_beslut"].includes(claim.klass)) {
     throw new Error("unsupported_recovery_capability");
   }
   const nonce = claim.probe_id;
-  const request: VaxelRequest["request"] = { max_tokens: 96,
+  const request: VaxelRequest["request"] = { max_tokens: PROBE_MAX_TOKENS,
     messages: [{role: "user", content: claim.capability === "tools"
       ? `Call recovery_echo once with nonce ${nonce}. This is a synthetic capability test; no external action is executed.`
       : `Reply with exactly RECOVERY_OK:${nonce}. This is a synthetic connectivity test.`}] };
