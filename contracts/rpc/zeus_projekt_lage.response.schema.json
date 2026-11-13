@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_projekt_lage.response.v1.json",
+  "title": "RPC zeus_projekt_lage(): ett läge per projekt, en källa (308, projektresan etapp 1)",
+  "description": "En rad per projekt som inte är dödat. station: den första på standardresan (ide, baslinje, byggplan, bygg, mal) som inte är klar. lage: pausad, vantar_dig (något väntar på ägaren), blockerad (ett hinder stoppar Zeus), zeus_arbetar, klar (målet är nått). vem: den som agerar härnäst. vantar_pa_dig: exakt projektets rader i zeus_beslutsko plus ägarens öppna ärenden (kalla arende), varje post en gång. motsagelser: när board_projects säger något annat än läget; visas som fel att rätta.",
+  "type": "array",
+  "maxItems": 200,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["project_id", "projekt", "station", "lage", "vem", "nasta_steg", "varfor", "sedan", "vantar_pa_dig", "antal_vantar", "motsagelser"],
+    "properties": {
+      "project_id": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+      "projekt": {"type": "string", "maxLength": 200},
+      "station": {"enum": ["ide", "baslinje", "byggplan", "bygg", "mal"]},
+      "lage": {"enum": ["pausad", "vantar_dig", "blockerad", "zeus_arbetar", "klar"]},
+      "vem": {"enum": ["tobias", "zeus", "ingen"]},
+      "nasta_steg": {"type": "string", "minLength": 1, "maxLength": 300},
+      "varfor": {"type": ["string", "null"], "maxLength": 500},
+      "sedan": {"type": ["string", "null"]},
+      "vantar_pa_dig": {
+        "type": "array",
+        "maxItems": 200,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kalla", "id", "rubrik", "skapad_at"],
+          "properties": {
+            "kalla": {"type": "string", "minLength": 1, "maxLength": 40},
+            "id": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+            "rubrik": {"type": ["string", "null"], "maxLength": 200},
+            "skapad_at": {"type": ["string", "null"]}
+          }
+        }
+      },
+      "antal_vantar": {"type": "integer", "minimum": 0},
+      "motsagelser": {"type": "array", "maxItems": 10, "items": {"type": "string", "maxLength": 300}}
+    }
+  }
+}

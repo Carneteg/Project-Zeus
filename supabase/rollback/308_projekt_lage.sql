@@ -1,0 +1,5 @@
+-- Återställning av 308: läsfunktionen och självtestet tas bort. 308 ändrade inga tabeller, rader eller andra
+-- funktioner. Kommandobryggan visar läget som okänt utan funktionen.
+
+drop function if exists zeus_selftest_projekt_lage_308();
+drop function if exists zeus_projekt_lage();
