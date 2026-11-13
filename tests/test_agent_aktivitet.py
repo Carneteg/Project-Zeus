@@ -216,6 +216,19 @@ class Vantande(unittest.TestCase):
         with rot304(["303"], self.JA, {"303_test.sql": SQL303, "303_annan.sql": SQL303}) as d:
             self.assertEqual(v.vantande(Path(d))[0]["har_ja"], False)
 
+    def test_symlank_bredvid_filen_ar_inget_ja(self):
+        # Codex P2 (4559725093): grinden räknar också en symlänk som matchar och stoppar då.
+        with rot304(["303"], self.JA) as d:
+            mig = Path(d) / "supabase" / "migrations"
+            (mig / "303_lank.sql").symlink_to(mig / "303_test.sql")
+            self.assertEqual(v.vantande(Path(d))[0]["har_ja"], False)
+
+    def test_ensam_symlank_ar_inget_ja(self):
+        with rot304(["303"], self.JA, {"annat.txt": SQL303}) as d:
+            mig = Path(d) / "supabase" / "migrations"
+            (mig / "303_test.sql").symlink_to(mig / "annat.txt")
+            self.assertEqual(v.vantande(Path(d))[0]["har_ja"], False)
+
     def test_fel_form_pa_posten_ar_inget_ja(self):
         for post in ({"citat": "ja"}, {"datum": "12 nov", "citat": "ja"}, {"datum": "2026-11-12", "citat": " "},
                      {"datum": "2026-11-12", "citat": "ja", "sql_sha256": "F" * 64}, "ja", []):

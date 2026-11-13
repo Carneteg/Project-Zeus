@@ -180,8 +180,9 @@ def ja_giltigt(nr, post, mig):
     digest = post["sql_sha256"]
     if not isinstance(digest, str) or not SHA256.match(digest):
         return False
-    filer = [f for f in mig.glob(nr + "_*.sql") if FILNAMN.match(f.name) and f.is_file() and not f.is_symlink()]
-    if len(filer) != 1:
+    # Som grindens migrationsfil(): räkna alla namn som matchar först, pröva sedan att den enda är en vanlig fil.
+    filer = [f for f in mig.glob(nr + "_*.sql") if FILNAMN.match(f.name)]
+    if len(filer) != 1 or filer[0].is_symlink() or not filer[0].is_file():
         return False
     return hashlib.sha256(filer[0].read_bytes()).hexdigest() == digest
 
