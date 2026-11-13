@@ -58,7 +58,7 @@ class API:
         except Exception:
             raise Blocked(self.service, 'transport') from None
         # Also bound injected transports; JSON errors are not network errors.
-        if isinstance(raw, bytes) and len(raw) > maximum:
+        if isinstance(raw, (bytes, bytearray)) and len(raw) > maximum:
             raise Blocked(self.service, 'configuration', reason='for_stort_svar: svaret överskred läsgränsen',
                           kind='for_stort_svar')
         try:
@@ -880,9 +880,10 @@ def main():
         try:
             for _ in range(3):
                 result = run_underlag_one(run_id=run, rpc=rpc, github_token=underlag_token, storage=storage)
-                print(json.dumps(dict({'underlag': result.get('status')},
-                                      **({'felklass': result['felklass']} if result.get('felklass') in ('for_stort_svar', 'timeout', 'json', 'http_status') else {})),
-                                 ensure_ascii=True))
+                underlag_result = {'underlag': result.get('status')}
+                if result.get('felklass') in ('for_stort_svar', 'timeout', 'json', 'http_status'):
+                    underlag_result['felklass'] = result['felklass']
+                print(json.dumps(underlag_result, ensure_ascii=True))
                 if result['status']=='tom_ko':
                     break
         except Exception:

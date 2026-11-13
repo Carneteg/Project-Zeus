@@ -69,10 +69,12 @@ class UnderlagResponseBounds(unittest.TestCase):
         self.assertEqual((result['felklass'], sent['code']), ('http_status', 'quota'))
 
     def test_injected_transport_cannot_bypass_byte_limit(self):
-        api = provision.API('github', 'synthetic', lambda *a, **kw: (200, b'[]' * 40000))
-        with self.assertRaises(provision.Blocked) as error:
-            api.call('/repos/synthetic/demo/commits')
-        self.assertEqual(error.exception.kind, 'for_stort_svar')
+        for raw in (b'[]' * 40000, bytearray(b'[]' * 40000)):
+            with self.subTest(type=type(raw).__name__):
+                api = provision.API('github', 'synthetic', lambda *a, **kw: (200, raw))
+                with self.assertRaises(provision.Blocked) as error:
+                    api.call('/repos/synthetic/demo/commits')
+                self.assertEqual(error.exception.kind, 'for_stort_svar')
 
     def test_main_logs_safe_fixed_classification(self):
         output = io.StringIO()
