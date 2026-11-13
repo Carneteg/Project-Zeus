@@ -57,6 +57,12 @@ select set_config('zeus.drift_ja', '306 Tobias ja i supabase/migrations/DRIFT_JA
 - ärende fa21d066 ddl_vakt (1 gånger): Migration 294 kördes utan ägarens ja
 - ärende ab895bde ddl_vakt (5 gånger): Migration 295 kördes utan ägarens ja
 
+## Avläsning i drift (Claude Code, 2026-11-13 15:25 CET)
+
+- Driftkörningen 43440484887 (forbered, kor, bygg, kvitto) lyckades: version `20261113141259` / `306_underlagshinder_larm`, självtest `zeus_selftest_underlagshinder_306` 10/10 efter installationen, advisors 20/0/159/1 (oförändrat sedan 269).
+- Egen SELECT-avläsning gick inte att göra nu: Supabase MCP-servern svarar 502/503 sedan ca 14:00 CET (projektets API och management-API svarar). Avläsningen ovan bygger på workflowets egna kontroller i drift, inte på en separat läsning; den kompletteras när anslutningen fungerar igen.
+- Prov: `tests/test_migration_306.test_status_och_installning` krävde att 306 stod under `ej_i_drift`; efter kvittot står den under `i_drift`. Provet godtar nu båda lägena men aldrig båda listorna (samma rättning som för 269 i #792).
+
 ## Maskinläsbart kvitto (docs/DRIFTKVITTO.md)
 
 ```json
