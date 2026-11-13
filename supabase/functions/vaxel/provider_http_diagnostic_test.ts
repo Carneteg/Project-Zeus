@@ -123,7 +123,9 @@ Deno.test("HTTP request diagnostics reach both settlement and caller, with exist
           assert.equal(response.status, 401); assert.equal(databaseCalls, 0); assert.equal(providerCalls, 0);
           return;
         }
-        if (["missing-proof", "rotated-key", "journal-failure"].includes(scenario)) {
+        // Tobias 2026-11-13: utan färskt kvitto får modellen arbeta som obekräftad, så missing-proof går hela vägen
+        // som normal (en enda leverantörsväg, ett avslut). En rotering eller ett journalfel stoppar fortfarande.
+        if (["rotated-key", "journal-failure"].includes(scenario)) {
           assert.equal(response.status, scenario === "journal-failure" ? 500 : 409, JSON.stringify(body));
           assert.equal(providerCalls, 0); assert.equal(keyReads, 0); assert.equal(reservations, 0);
           assert.equal(patches.length, 0);
