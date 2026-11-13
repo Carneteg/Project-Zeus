@@ -264,6 +264,7 @@ m297=""
 m299=""
 m302=""
 m303=""
+fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 276 changes the historical reviewer assertions. Run all retained legacy
   # tests against275 first; apply276 before the final nightly chain below.
@@ -295,6 +296,14 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
     # försvagade varianter.
     $Q -d "$DB" -f "$DIR/larm_fore_284.sql"
     varianter284
+  fi
+  if [ "$(basename "$f")" = "304_pagar_nu.sql" ]; then
+    # 304 ersätter 221:s rapportering och spärren på agent. Fingeravtrycket före 304 läses här för
+    # återställningsprovet sist (tests/db/pagar_nu_304.sql räknar samma uttryck).
+    fore304=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$DB" -c "select md5(pg_get_functiondef(p.oid) || coalesce(p.proacl::text, '') || p.proowner::regrole::text)
+        || ':' || (select string_agg(c.conname || '=' || pg_get_constraintdef(c.oid), '|' order by c.conname) from pg_constraint c
+                    where c.conrelid = 'zeus_agent_pr'::regclass and c.contype = 'c' and pg_get_constraintdef(c.oid) like '%agent%')
+        from pg_proc p where p.oid = 'zeus_agent_pr_rapportera(jsonb)'::regprocedure")
   fi
   applicera "$f"
   if [ "$(basename "$f")" = "274_riskbaserad_kvalitet.sql" ]; then
@@ -768,5 +777,22 @@ if [ -n "$m303" ]; then
   if printf '%s\n' "$a303" | grep -q '^FEL'; then echo "303: $a303" >&2; fail=1
   elif printf '%s\n' "$a303" | grep -qx 'antal 13'; then echo "303: 13 prov (driftlikt underlag, omkörning, rollback, ny körning) ok"
   else echo "303: $a303" >&2; fail=1; fi
+fi
+# 304: källan för "Pågår nu" körs i kedjan i nummerordning (bara 221 krävs) och dess självtest ingår ovan. Här, i en
+# kastbar kopia: omklassningen vid omkörning, filtret mot installerade migrationer (supabase_migrations som stubbe
+# bara i kopian), vyn som ägaren, rollbacken mot fingeravtrycket före 304, en andra rollback och en ny körning.
+if [ -n "$fore304" ]; then
+  db304="${DB}_304_$$"
+  createdb --template="$DB" -- "$db304"
+  if a304=$(cd "$DIR" && psql -X -v ON_ERROR_STOP=1 -q -A -t -v fore304="$fore304" -d "$db304" -f "$DIR/pagar_nu_304.sql" 2>&1); then
+    dropdb -- "$db304"
+  else
+    dropdb -- "$db304"; echo "304 prov misslyckades: $a304" >&2; fail=1
+  fi
+  if printf '%s\n' "$a304" | grep -q '^FEL'; then echo "304: $a304" >&2; fail=1
+  elif printf '%s\n' "$a304" | grep -qx 'antal 13'; then echo "304: 13 prov (omklassning, filter, vy, rollback, ny körning) ok"
+  else echo "304: $a304" >&2; fail=1; fi
+else
+  echo "304: fingeravtrycket före 304 lästes inte" >&2; fail=1
 fi
 exit $fail

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zeus.contracts/views/zeus_agent_aktivitet.row.v1.json",
   "title": "Vy zeus_agent_aktivitet: byggagenternas PR-aktivitet per agent (221)",
-  "description": "Security invoker över zeus_agent_pr, så bara ägaren ser rader. En rad per agent som har minst en rapporterad PR; agenten härleds i databasen ur grenens prefix (claude/ claude_code, codex/ codex, koordinator/ kimi, zeus/ zeus_byggare, research/ research, annars annat). Rapporteras var tionde minut av .github/workflows/zeus-agentaktivitet.yml. oppna_pr = öppna och utkast; senaste_aktivitet = senaste av uppdaterad_at, senaste_commit_at och mergad_at; senaste_pr och senaste_titel hör till den PR:en; mergade_7d = mergade de senaste sju dygnen.",
+  "description": "Security invoker över zeus_agent_pr, så bara ägaren ser rader. En rad per agent som har minst en rapporterad PR; agenten härleds i databasen ur grenens prefix (claude/ claude_code, codex/ codex, koordinator/ och kimi/ kimi, zeus-drift-godkand/ drift (304), zeus/ zeus_byggare, research/ research, annars annat). Rapporteras var tionde minut av .github/workflows/zeus-agentaktivitet.yml. oppna_pr = öppna och utkast; senaste_aktivitet = senaste av uppdaterad_at, senaste_commit_at och mergad_at; senaste_pr och senaste_titel hör till den PR:en; mergade_7d = mergade de senaste sju dygnen.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -22,6 +22,7 @@
         "kimi",
         "zeus_byggare",
         "research",
+        "drift",
         "annat"
       ]
     },
