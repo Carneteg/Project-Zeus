@@ -24,7 +24,7 @@ GH = "https://api.github.com/repos/Carneteg/Project-Zeus"
 RPC = "https://zeus.example/rest/v1/rpc/zeus_agent_pr_rapportera"
 RPC_DRIFT = "https://zeus.example/rest/v1/rpc/zeus_drift_vantar_rapportera"
 LAGRADE = ("https://zeus.example/rest/v1/zeus_agent_pr?select=pr_nummer&tillstand=in.(oppen,utkast)"
-           "&order=pr_nummer&limit=200")
+           "&order=pr_nummer&limit=1000")
 NU = dt.datetime(2026, 11, 5, 12, 0, tzinfo=dt.timezone.utc)
 
 
@@ -233,9 +233,12 @@ class Vantande(unittest.TestCase):
             self.assertEqual(v.vantande(Path(d))[0]["har_ja"], False)
 
     def test_zeus_lagriskpost_ar_inte_tobias_ja(self):
-        ja = {"303": {"datum": "2026-11-12", "citat": "Zeus avgör lågrisk själv", "sql_sha256": SHA303}}
-        with rot304(["303"], ja) as d:
-            self.assertEqual(v.vantande(Path(d)), [{"nummer": "303", "har_ja": False, "sql_sha256": None}])
+        # Samma stavningar som grinden godtar (Qodo på #781): blanksteg, avslutande punkt, skiftläge.
+        for citat in ("Zeus avgör lågrisk själv", "Zeus avgör lågrisk själv.", "  zeus  AVGÖR lågrisk själv  ",
+                      "Zeus\tavgör lågrisk själv."):
+            ja = {"303": {"datum": "2026-11-12", "citat": citat, "sql_sha256": SHA303}}
+            with self.subTest(citat=citat), rot304(["303"], ja) as d:
+                self.assertEqual(v.vantande(Path(d)), [{"nummer": "303", "har_ja": False, "sql_sha256": None}])
 
     def test_fel_form_pa_posten_ar_inget_ja(self):
         for post in ({"citat": "ja"}, {"datum": "12 nov", "citat": "ja"}, {"datum": "2026-11-12", "citat": " "},
@@ -361,7 +364,7 @@ class Arbetsflode(unittest.TestCase):
         self.assertEqual(re.findall(r"^\s*ref:\s*(\S+)", kod, re.M), ["main"])
         # Varje checkout-steg har sitt eget persist-credentials: false, och varje jobb kräver main (Qodo på #777).
         steg = re.split(r"(?m)^\s*- ", kod)
-        checkouts = [t for t in steg if re.match(r"uses: actions/checkout@", t)]
+        checkouts = [t for t in steg if re.search(r"uses: actions/checkout@", t)]
         self.assertTrue(checkouts)
         for t in checkouts:
             self.assertRegex(t, r"(?m)^\s*persist-credentials: false\s*$")
@@ -405,7 +408,7 @@ class Efterkoll(unittest.TestCase):
         self.assertEqual(sorted((r["pr_nummer"], r["tillstand"]) for r in skickat), [(12, "stangd"), (31, "stangd")])
         self.assertNotIn(("GET", GH + "/pulls/31"), [(a[0], a[1]) for a in http.anrop])
 
-    def test_misslyckad_uppslagning_hoppas_over(self):
+    def test_borttagen_pr_hoppas_over(self):
         kod, http, logg = kor({
             ("GET", lista()): (200, []),
             ("GET", LAGRADE): (200, [{"pr_nummer": 12}]),
@@ -414,6 +417,32 @@ class Efterkoll(unittest.TestCase):
         })
         self.assertEqual(kod, 0, logg)
         self.assertEqual([a[3] for a in http.anrop if a[1] == RPC][0]["p_rader"], [])
+
+    def test_fel_i_uppslaget_ger_rod_korning_utan_rapport(self):
+        # Qodo på #781: ett misslyckat uppslag får inte flytta tiden för senaste rapport.
+        kod, http, logg = kor({
+            ("GET", lista()): (200, []),
+            ("GET", LAGRADE): (200, [{"pr_nummer": 12}]),
+            ("GET", GH + "/pulls/12"): (502, {"message": "Bad Gateway"}),
+        })
+        self.assertEqual(kod, 1, logg)
+        self.assertIn("PR #12 kunde inte efterkollas", logg)
+        self.assertFalse([a for a in http.anrop if a[1] == RPC])
+
+    def test_varje_lagrad_oppen_pr_kan_valjas(self):
+        # Qodo på #781: fler än MAX_EFTERKOLL stillastående PR:er får inte låsa urvalet till samma 30.
+        lagrade = [{"pr_nummer": n} for n in range(1, 101)]
+        valda = set()
+        for _ in range(30):
+            svar = {("GET", lista()): (200, []), ("GET", LAGRADE): (200, lagrade)}
+            for n in range(1, 101):
+                svar[("GET", GH + "/pulls/%d" % n)] = (200, pr(n, "codex/x", uppd="2026-11-01T10:00:00Z", state="closed"))
+            kod, http, logg = kor(svar)
+            self.assertEqual(kod, 0, logg)
+            uppslag = [a[1] for a in http.anrop if a[1].startswith(GH + "/pulls/")]
+            self.assertEqual(len(uppslag), v.MAX_EFTERKOLL)
+            valda |= set(uppslag)
+        self.assertGreater(len(valda), v.MAX_EFTERKOLL)
 
     def test_fore_221_ar_listan_tom(self):
         kod, http, logg = kor({

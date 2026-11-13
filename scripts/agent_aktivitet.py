@@ -16,6 +16,7 @@ import datetime as dt
 import hashlib
 import json
 import os
+import random
 import re
 import sys
 from pathlib import Path
@@ -32,6 +33,9 @@ MAX_VANTANDE = 50
 # PR:er som står som öppna i databasen men inte syns i fönstret (stängdes medan rapporteringen stod still)
 # slås upp en och en, högst så här många per körning (Qodo på #777).
 MAX_EFTERKOLL = 30
+# Så många lagrade öppna PR:er läses; urvalet om MAX_EFTERKOLL dras slumpvis så att varje lagrad öppen PR till slut
+# kontrolleras, också när fler än MAX_EFTERKOLL står still (Qodo på #781).
+MAX_LAGRADE = 1000
 # Driftgrindens citat för Zeus egna lågriskposter (scripts/zeus_drift_godkand.py, LAGRISK_CITAT). En sådan post
 # är inte Tobias ja och kräver dessutom klassaren, så den visas inte som godkänd här (Qodo på #777).
 LAGRISK_CITAT = "Zeus avgör lågrisk själv"
@@ -88,7 +92,7 @@ class Zeus:
     def lagrade_oppna(self):
         """PR-numren som står som öppna eller utkast i zeus_agent_pr. Före 221 (tabellen saknas) en tom lista."""
         code, svar = _req(self.url + "/rest/v1/zeus_agent_pr?select=pr_nummer&tillstand=in.(oppen,utkast)"
-                          "&order=pr_nummer&limit=200", "GET", self.h)
+                          "&order=pr_nummer&limit=%d" % MAX_LAGRADE, "GET", self.h)
         if code == 404:
             return []
         if code != 200 or not isinstance(svar, list):
@@ -191,7 +195,8 @@ def ja_giltigt(nr, post, mig):
     citat = post.get("citat")
     if not isinstance(citat, str) or not citat.strip():
         return False
-    if citat.strip() == LAGRISK_CITAT:
+    # Samma normalisering som grindens lagrisk_nummer (blanksteg, avslutande punkt, skiftläge).
+    if re.sub(r"\s+", " ", citat).strip().rstrip(".").casefold() == LAGRISK_CITAT.casefold():
         return False
     if "sql_sha256" not in post:
         return True
@@ -218,10 +223,15 @@ def kor(gh, zeus, nu=None):
     prs = hamta_prs(gh, nu)
     # En PR som stängdes utanför fönstret (t.ex. medan rapporteringen stod still) skulle annars stå kvar som öppen.
     sedda = {int(p["number"]) for p in prs}
-    for nr in [n for n in zeus.lagrade_oppna() if n not in sedda][:MAX_EFTERKOLL]:
+    kandidater = [n for n in zeus.lagrade_oppna() if n not in sedda]
+    for nr in sorted(random.sample(kandidater, min(len(kandidater), MAX_EFTERKOLL))):
         code, p = gh.get("/pulls/%d" % nr)
-        if code == 200 and isinstance(p, dict) and p.get("number") == nr:
-            prs.append(p)
+        if code == 404:
+            continue  # PR:en finns inte längre att läsa; raden lämnas som den är
+        if code != 200 or not isinstance(p, dict) or p.get("number") != nr:
+            # Fel i uppslaget: hela körningen blir röd och tiden för senaste rapport flyttas inte (Qodo på #781).
+            raise RuntimeError("PR #%d kunde inte efterkollas (HTTP %s)" % (nr, code))
+        prs.append(p)
     rader, uppslag = [], 0
     for p in prs:
         commit_at = None
