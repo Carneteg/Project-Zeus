@@ -1,5 +1,6 @@
 -- Återställning 269: zeus_utredning_avsluta, zeus_utredning_starta och zeus_utredning_svep läggs tillbaka ordagrant
--- som de är installerade i drift före 269 (pg_get_functiondef 2026-11-13, med 284:s tillägg i starta), 261:s självtest
+-- som de är installerade i drift före 269 (pg_get_functiondef 2026-11-13). 284:s tillägg i starta läggs inte in hårdkodat utan med samma block som i 269,
+-- och bara när 284 är installerad (Gemini på #786): utan 284 skulle starta annars anropa en funktion som saknas., 261:s självtest
 -- får tillbaka sitt kontrakt (de tre ändringarna i 269 baklänges) och 269:s två funktioner tas bort.
 -- Ägarfrågor som 269 redan har skapat (zeus_agarbeslut, bunt 'utredning269:<ärende>') ligger kvar: ingen data raderas.
 -- Produktion endast via ordinarie driftflöde.
@@ -132,16 +133,6 @@ begin
   select * into a from zeus_arende where id = p_arende for update;
   if a.id is null or a.status <> 'oppen' or a.klass = 'info' or a.ansvarig = 'agaren'
      or (a.klass = 'arbete' and a.ansvarig <> 'zeus') then
-    return null;
-  end if;
-  -- 284 (ägarbeslut 2026-11-11): merge- och installationslarm utreds inte automatiskt. Larmet står kvar som en
-  -- öppen loggrad (klass info), så att svepet inte väljer det igen. Ingen utredning, inget uppdrag, ingen fråga.
-  if zeus_utredning_undantagen(a.kalla) then
-    update zeus_arende
-       set klass = 'info', uppdaterad_at = now(),
-           nasta_atgard = 'Loggat larm (284): utreds inte automatiskt. Köägaren går igenom det i sitt pass.',
-           underlag = underlag || jsonb_build_object('undantag_284', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
-     where id = a.id;
     return null;
   end if;
   -- Dedupe: en pågående per ärende, en klar eller ångrad startas aldrig om, högst v_max försök.
@@ -324,5 +315,44 @@ begin
   execute v;
 end $testkontrakt$;
 
+drop function if exists zeus_selftest_utredning_till_beslut_269();
 drop function if exists zeus_utredning_agarfraga_svep_269();
 drop function if exists zeus_utredning_agarfraga_269(uuid);
+
+-- 284:s tillägg tillbaka i den återställda zeus_utredning_starta, om 284 är installerad (samma block som i 269).
+do $tillagg269_ater$
+declare
+  v_def text := pg_get_functiondef('zeus_utredning_starta(uuid,text)'::regprocedure);
+  v_ankare text := $ankare$  if a.id is null or a.status <> 'oppen' or a.klass = 'info' or a.ansvarig = 'agaren'
+     or (a.klass = 'arbete' and a.ansvarig <> 'zeus') then
+    return null;
+  end if;
+$ankare$;
+  v_tillagg text := $tillagg$  -- 284 (ägarbeslut 2026-11-11): merge- och installationslarm utreds inte automatiskt. Larmet står kvar som en
+  -- öppen loggrad (klass info), så att svepet inte väljer det igen. Ingen utredning, inget uppdrag, ingen fråga.
+  if zeus_utredning_undantagen(a.kalla) then
+    update zeus_arende
+       set klass = 'info', uppdaterad_at = now(),
+           nasta_atgard = 'Loggat larm (284): utreds inte automatiskt. Köägaren går igenom det i sitt pass.',
+           underlag = underlag || jsonb_build_object('undantag_284', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+     where id = a.id;
+    return null;
+  end if;
+$tillagg$;
+  n int;
+begin
+  if to_regprocedure('zeus_utredning_undantagen(text)') is null then
+    return;  -- 284 är inte installerad: 284 lägger själv in tillägget när den körs.
+  end if;
+  if position(v_tillagg in v_def) > 0 then
+    return;
+  end if;
+  n := (length(v_def) - length(replace(v_def, v_ankare, ''))) / length(v_ankare);
+  if n <> 1 then
+    raise exception 'återställning 269: ankarraden för 284:s tillägg finns % gånger i zeus_utredning_starta. Ingenting ändrat.', n;
+  end if;
+  execute replace(v_def, v_ankare, v_ankare || v_tillagg);
+  if position(v_tillagg in pg_get_functiondef('zeus_utredning_starta(uuid,text)'::regprocedure)) = 0 then
+    raise exception 'återställning 269: 284:s tillägg kunde inte läggas in i zeus_utredning_starta';
+  end if;
+end $tillagg269_ater$;

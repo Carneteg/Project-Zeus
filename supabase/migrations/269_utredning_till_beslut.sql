@@ -443,3 +443,51 @@ begin
   v := replace(v, 'därefter loggat med utfallet, inte hos ägaren', 'därefter en verifierad ägarfråga utan tredje försök (269)');
   execute v;
 end $testkontrakt$;
+
+-- ================================================================ självtest
+-- Driftflödet kör bara självtester som filen själv skapar (Codex på #786): 269:s egna funktioner, 284:s tillägg i
+-- starta, 261:s ändrade kontrakt, och 261:s och (om installerad) 284:s självtester efter omskrivningen.
+create or replace function zeus_selftest_utredning_till_beslut_269()
+returns table (test text, ok boolean, detalj text)
+language plpgsql security definer set search_path = public as $$
+declare
+  v_def text := pg_get_functiondef('zeus_utredning_starta(uuid,text)'::regprocedure);
+  v_rad text := 'if zeus_utredning_undantagen(a.kalla) then';
+  n bigint; nfel bigint;
+begin
+  test := '1. 269:s två funktioner finns och kan inte anropas av anon, authenticated eller service_role';
+  ok := to_regprocedure('zeus_utredning_agarfraga_269(uuid)') is not null
+        and to_regprocedure('zeus_utredning_agarfraga_svep_269()') is not null
+        and not has_function_privilege('anon', 'zeus_utredning_agarfraga_269(uuid)', 'execute')
+        and not has_function_privilege('authenticated', 'zeus_utredning_agarfraga_269(uuid)', 'execute')
+        and not has_function_privilege('service_role', 'zeus_utredning_agarfraga_269(uuid)', 'execute')
+        and not has_function_privilege('anon', 'zeus_utredning_agarfraga_svep_269()', 'execute')
+        and not has_function_privilege('authenticated', 'zeus_utredning_agarfraga_svep_269()', 'execute')
+        and not has_function_privilege('service_role', 'zeus_utredning_agarfraga_svep_269()', 'execute');
+  detalj := case when ok then 'ok' else 'en funktion saknas eller en rättighet är fel' end; return next;
+
+  test := '2. zeus_utredning_starta har 284:s tillägg exakt en gång när 284 är installerad, annars inte alls';
+  n := (length(v_def) - length(replace(v_def, v_rad, ''))) / length(v_rad);
+  ok := n = case when to_regprocedure('zeus_utredning_undantagen(text)') is null then 0 else 1 end;
+  detalj := case when ok then 'ok' else 'tillägget finns ' || n || ' gånger' end; return next;
+
+  test := '3. 261:s självtest har 269:s kontrakt (ägarfrågan i stället för loggrad)';
+  ok := position('utredning269:' in pg_get_functiondef('zeus_selftest_incidenter_261()'::regprocedure)) > 0;
+  detalj := case when ok then 'ok' else '261:s självtest har inte 269:s villkor' end; return next;
+
+  test := '4. zeus_selftest_incidenter_261 är grönt efter omskrivningen';
+  select count(*), count(*) filter (where s.ok is not true) into n, nfel from zeus_selftest_incidenter_261() s;
+  ok := n > 0 and nfel = 0;
+  detalj := case when ok then n || '/' || n else (n - nfel) || '/' || n end; return next;
+
+  test := '5. zeus_selftest_larm_utreds_inte_284 är grönt efter omskrivningen (om 284 är installerad)';
+  if to_regprocedure('zeus_selftest_larm_utreds_inte_284()') is null then
+    ok := true; detalj := '284 är inte installerad';
+  else
+    execute 'select count(*), count(*) filter (where s.ok is not true) from zeus_selftest_larm_utreds_inte_284() s' into n, nfel;
+    ok := n > 0 and nfel = 0;
+    detalj := case when ok then n || '/' || n else (n - nfel) || '/' || n end;
+  end if;
+  return next;
+end $$;
+revoke all on function zeus_selftest_utredning_till_beslut_269() from public, anon, authenticated, service_role;
