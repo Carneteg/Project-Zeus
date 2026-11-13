@@ -141,9 +141,11 @@ try:
     check('invalid action still rejected', 'okänd åtgärd' in sql(f"select zeus_felko_atgard('{task}','wrong')", fail=True))
     check('invalid action produces no retry epoch', sql('select count(*) from agent_events') == '0')
     sql((candidate/'install.sql').read_text())
+    check('request index installed', sql("select to_regclass('agent_events_moln_begaran_310') is not null") == 't')
     check('install idempotent', sql("select count(*) from pg_proc where oid='zeus_felko_atgard(uuid,text)'::regprocedure") == '1')
     sql((candidate/'rollback.sql').read_text())
     check('rollback restores original function body and ACL', sql("select md5(prosrc) from pg_proc where oid='zeus_felko_atgard(uuid,text)'::regprocedure") == original_body and sql("select proacl::text from pg_proc where oid='zeus_felko_atgard(uuid,text)'::regprocedure") == acl)
+    check('rollback removes request index and acceptance function', sql("select to_regclass('agent_events_moln_begaran_310') is null and to_regprocedure('zeus_selftest_felko_omtagning_725()') is null") == 't')
     seed(); retry()
     check('rollback restores original selection timing', sql('select count(*) from dispatched') == '0')
     report['result'] = 'passed'

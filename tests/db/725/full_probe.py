@@ -152,7 +152,10 @@ select pg_temp.check725('task linked reason',exists(select 1 from agent_events
  and data->>'orsak'='{reason}'));
 """
         check('candidate '+reason, setup+install+gate+owner+common+assertions+finish)
+    check('project event scope and fixed failure labels', setup+install+(repo/'tests/db/725/view_events.sql').read_text()+finish)
     check('candidate idempotence and exact rollback', setup+install+install+rollback+"""
+select pg_temp.check725('new request index removed',to_regclass('agent_events_moln_begaran_310') is null);
+select pg_temp.check725('new acceptance function removed',to_regprocedure('zeus_selftest_felko_omtagning_725()') is null);
 select pg_temp.check725('original RPC restored',(select md5(prosrc) from pg_proc
  where oid='zeus_felko_atgard(uuid,text)'::regprocedure)=(select rpc from catalog725));
 select pg_temp.check725('original view restored',md5(pg_get_viewdef('zeus_handelselogg'::regclass,true))=(select view from catalog725));

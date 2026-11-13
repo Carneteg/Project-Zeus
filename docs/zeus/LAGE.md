@@ -1,5 +1,22 @@
 # Läget och planen för Zeus
 
+## 310/#799: andra rättningen, nytt nativeprov blockerat
+
+Tobias beställde rekommenderad ordning. Main309-ja är integrerat utan
+förlust av beslut.276-felet reproducerades och rättades genom att begränsa
+den tidiga epoken till Zeus TEXTLÄGE. Oförändrat276-prov28/28. Projekt-
+koppling, separata nästa-körning-fel och tidsindex är byggda;58minimalprov,
+92fullkontroller och12kanoniska scenarier/89assertioner gröna lokalt.
+Frågeplan med200000brusrader använder nytt index, cirka9,5→1,4ms i provet.
+
+Gammalt310-ja gäller endast tidigare hash och är bevarat som historik;
+nytt ja krävs för rättadSQL. Full lokalCI körs med korrekt Unicode-locale.
+Nytt nativeprov blockeras av Supabase-pluginets kostnadsdialog; två
+avbrutna försök lämnade ingen provgren, återläst lista bara main.
+[Bevis och begränsningar](../reviews/725-textlage-2026-11-13/revision-2/README.md).
+Codex äger rättningen; faktisk ny Claude-läsning och införande återstår.
+
+
 ## 13 november: 725 återupptagen, K8 parkerad på ägarens order
 
 Tobias bekräftar282 avslutad och beställer725. Aktuell main67ecffc är

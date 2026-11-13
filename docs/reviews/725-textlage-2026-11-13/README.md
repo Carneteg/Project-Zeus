@@ -5,6 +5,13 @@ Tobias beställde #725 den 13 november. Codex är byggare. Bas main
 driftgodkänd. Tidigare onumrerade pass nedan är historik. Aktuellt native-
 underlag och återstående grindar står sist i dokumentet.
 
+## Aktuell andra rättning
+
+Efter Tobias nya beställning rättas276-timingen, projektkopplingen och
+index/frågeplanen. Se [revision-2](revision-2/README.md). Tidigare ja och
+nativeprov nedan gäller äldre hash6ddbd217; de är inte godkännande eller
+Supabase-bevis för den nya revisionen.
+
 ## Vad driften faktiskt visar
 
 De tre frågorna i #725 besvarades med SELECT den 13 november 07:02 UTC:

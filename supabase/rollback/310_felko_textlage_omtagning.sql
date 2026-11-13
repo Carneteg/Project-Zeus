@@ -1,14 +1,22 @@
 -- Rollback 310: återställ känd föreversion, behåll händelsehistorik.
 
-do $$ begin if to_regprocedure('public.zeus_selftest_felko_omtagning_725()') is not null and (select md5(prosrc) from pg_proc where oid=to_regprocedure('public.zeus_selftest_felko_omtagning_725()')) is distinct from '56b176fa6c2eed94dd099f43bbcbc4cd' then raise exception '725: selftest source changed; stop'; end if; end $$;
-do $$ begin if exists(select 1 from pg_proc where oid='public.zeus_felko_atgard(uuid,text)'::regprocedure and md5(prosrc) not in ('feb0e20cc204e73c77f65d8a4ccb753c','3851e8b6954c40389c9079779a58c824')) then raise exception '725: felko source changed; stop'; end if; end $$;
+do $$ begin if to_regprocedure('public.zeus_selftest_felko_omtagning_725()') is not null and (select md5(prosrc) from pg_proc where oid=to_regprocedure('public.zeus_selftest_felko_omtagning_725()')) is distinct from 'c24cd1403d895a4a1f050107f8a73599' then raise exception '725: selftest source changed; stop'; end if; end $$;
+do $$ begin if exists(select 1 from pg_proc where oid='public.zeus_felko_atgard(uuid,text)'::regprocedure and md5(prosrc) not in ('feb0e20cc204e73c77f65d8a4ccb753c','4077a0b1c756d0e5d46200d0eb590978')) then raise exception '725: felko source changed; stop'; end if; end $$;
 
 do $$ begin
  if md5(pg_get_viewdef('public.zeus_handelselogg'::regclass,true)) not in
-   ('b3ac8e2f22ea313b98b40c355aba8e23','2529a92927fd52ce37d7f99c63091905') then
+   ('b3ac8e2f22ea313b98b40c355aba8e23','9ffabac011c1e9fb64886116f6f062e7') then
   raise exception '725: event view source changed; stop';
  end if;
 end $$;
+
+do $index310$ begin
+ if to_regclass('public.agent_events_moln_begaran_310') is not null and
+  (md5(pg_get_indexdef(to_regclass('public.agent_events_moln_begaran_310'))) is distinct from
+    '45575c983e2a49eeacd1bb2d4d9bb0fc' or not coalesce((select indisvalid from pg_index where indexrelid=to_regclass('public.agent_events_moln_begaran_310')),false)) then
+  raise exception '310: unknown or invalid request-event index; stop';
+ end if;
+end $index310$;
 create or replace function zeus_felko_atgard(p_task_id uuid, p_atgard text)
 returns text language plpgsql security definer set search_path = public as $$
 begin
@@ -84,3 +92,5 @@ select k.klar_at, case when coalesce(o.project_id, t.board_project_id) is null t
  where k.klar_at is not null;
 
 drop function if exists zeus_selftest_felko_omtagning_725();
+
+drop index if exists public.agent_events_moln_begaran_310;

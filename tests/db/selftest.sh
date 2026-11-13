@@ -913,4 +913,8 @@ if [ "$(printf '%s\n' "$a309" | grep -cx 'st309:6/6')" = "2" ] && printf '%s\n' 
 else
   echo "309: $a309" >&2; fail=1
 fi
+#310: actual ordering/scope/owner behaviour and a late-epoch mutation.
+if [ -f "$REPO/supabase/migrations/310_felko_textlage_omtagning.sql" ]; then
+  $Q -d "$DB" -f "$DIR/felko_textlage_310.sql"
+fi
 exit $fail
