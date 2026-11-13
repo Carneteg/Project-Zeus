@@ -1,0 +1,30 @@
+[
+  {
+    "fil": "install.sql",
+    "nummer": null,
+    "klass": "BK-C",
+    "orsaker": [
+      "farligt: do-blocket använder cron",
+      "do-blocket anropar cron.alter_job, som inte är en känd läsfunktion",
+      "självtest: funktionen zeus_selftest_k8_nattbudget läser job, som filen inte skapar, in i en variabel eller i utdata",
+      "farligt: funktionen zeus_selftest_k8_nattbudget använder cron",
+      "filnamnet följer inte NNN_namn.sql"
+    ],
+    "sjalvtester": [
+      "zeus_selftest_k8_nattbudget"
+    ],
+    "dataandringar": []
+  },
+  {
+    "fil": "rollback.sql",
+    "nummer": null,
+    "klass": "BK-C",
+    "orsaker": [
+      "farligt: do-blocket använder cron",
+      "do-blocket anropar cron.alter_job, som inte är en känd läsfunktion",
+      "filnamnet följer inte NNN_namn.sql"
+    ],
+    "sjalvtester": [],
+    "dataandringar": []
+  }
+]

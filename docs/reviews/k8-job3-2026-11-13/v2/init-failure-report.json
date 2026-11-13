@@ -1,0 +1,18 @@
+{
+  "scope": "disposable local cluster only, synthetic function, no production execution",
+  "main": "d272f70ca6f3dbde8778b9e0389706f7629c7889",
+  "checks": [],
+  "runs": [],
+  "source_pgcron_tag": "v1.6.4",
+  "header_client_packages": "Debian PostgreSQL17.11",
+  "server": "PostgreSQL17.6 Maven artifact, en_US.UTF-8",
+  "source_forward_sha256": "ba941f7509a7a642f6d3c6aba9d60f3d786cbd62d4293de352ba3e4cd6cca631",
+  "source_rollback_sha256": "39c3a10e258cef722de28c55da9cf3ebad06781924f7f71c533f2423e2bbb569",
+  "runner": "tests/db/k8/probe.py v2",
+  "cleanup": true,
+  "primary_error": {
+    "type": "RuntimeError",
+    "message": "injected init failure before PG_VERSION"
+  },
+  "cleanup_errors": []
+}

@@ -1,5 +1,29 @@
 # Läget och planen för Zeus
 
+## K8 fortsättning på direktorder — 13 november 2026
+
+Tobias bad Codex fortsätta Nattesterna/K8 i befintliga [#778](https://github.com/Carneteg/Project-Zeus/pull/778).
+Samma gren och byggägare används; inga filer i #775/#777 ändras. Nya källor och
+prov finns i [fortsättningsunderlaget](../reviews/k8-job3-2026-11-13/v2/README.md).
+
+- En onumrerad införandekandidat innehåller bara jobb3:s kommandobyte till en
+  egen 300s-gräns och ett nytt läsande acceptansprov (4 fall, API-roller nekade).
+  Kandidaten och dess återställning är lokalt prövade: 26/26 kontroller, exakt
+  metadataåterställning, omkörning och vägran vid främmande metadata/provkropp.
+- Återanvändbara lokala verktyg ersätter inte arkivskripten. Sju felinjektioner
+  och ett bindningsprov är gröna; faktisk halvfärdig init städades med sparat
+  ursprungsfel. Schemaläggarprovet redovisas separat i fortsättningsunderlaget.
+- Nativt läskvitto visar fortfarande jobb3 med ursprungligt kommando, samma
+  schema/active/databas/användare och global120s. Natt57223 failed13nov efter120s;
+  inget nytt grönt nattkvitto eller produktionsinförande skapas av lokala prov.
+- Ingen Supabase-provgren finns. Tidigare avbrutet kostnadssteg återstartas inte.
+  Nativt isolerings-/rollbackprov, faktisk Claude-granskning av ny slutversion,
+  migrationsnumrering, giltigt ägarja och ordinarie driftflöde återstår. K8 är
+  inte klart förrän tre schemalagda molnnätter är gröna. Codex äger uppföljningen.
+
+Detta pass ändrar inte aktiv migration, DRIFT_JA, STATUS, budget, nyckel, schema,
+policy eller driftgrind. Klassning BK-C består; intern verifiering är inte ACK.
+
 ## K8: natt 13 november och granskningsunderlag
 
 Main är återläst som `d272f70c`. Nattjobb 3/run57223 misslyckades

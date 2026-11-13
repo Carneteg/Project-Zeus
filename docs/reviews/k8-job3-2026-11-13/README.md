@@ -3,6 +3,12 @@
 Veckopunkt 4. Förslag och provbevis, **ingen aktiv migration eller införandeorder**.
 Codex är byggare; Claude Code är motpart för granskning enligt ROLLER.
 
+## Fortsättning i samma PR
+
+[Ny införandekandidat och härdade provverktyg](v2/README.md) finns nu separat.
+Historiska SQL-/körningsbevis nedan är oförändrade och ska läsas som daterade.
+Ingen installation följer av den nya kandidaten.
+
 ## Problemet och förslaget
 
 Nattjobb 3 kör hela `zeus_kor_sjalvtester_natt()` i ett SELECT med global
