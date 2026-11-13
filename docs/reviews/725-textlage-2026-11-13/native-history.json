@@ -1,0 +1,235 @@
+{
+  "runs": [
+    {
+      "id": "f44f6eff-d26d-4340-b333-bcb38bb60cc5",
+      "orsak": "runtime_fel",
+      "forsok": 0,
+      "status": "misslyckad",
+      "klar_at": "2026-11-09T06:10:09.84133+00:00",
+      "task_id": "6aa78287-e0ae-44aa-8bff-1c00ee7cda42",
+      "sekunder": 249,
+      "begard_at": "2026-11-09T06:05:09.227266+00:00",
+      "startad_at": "2026-11-09T06:05:59.458908+00:00",
+      "dispatch_id": 1130,
+      "kostnad_sek": 0.4,
+      "byggorder_id": null,
+      "dispatchad_at": "2026-11-09T06:05:09.227266+00:00",
+      "github_run_id": 42570936279,
+      "ore_per_minut": 8
+    },
+    {
+      "id": "fbd8404f-0833-4331-a804-e380883d6852",
+      "orsak": "runtime_fel",
+      "forsok": 0,
+      "status": "misslyckad",
+      "klar_at": "2026-11-12T00:41:06.229467+00:00",
+      "task_id": "6aa78287-e0ae-44aa-8bff-1c00ee7cda42",
+      "sekunder": 64,
+      "begard_at": "2026-11-12T00:39:00.035916+00:00",
+      "startad_at": "2026-11-12T00:40:00.919015+00:00",
+      "dispatch_id": 1377,
+      "kostnad_sek": 0.16,
+      "byggorder_id": null,
+      "dispatchad_at": "2026-11-12T00:39:00.035916+00:00",
+      "github_run_id": 43128818667,
+      "ore_per_minut": 8
+    }
+  ],
+  "events": [
+    {
+      "at": "2026-11-09T06:02:34.347592+00:00",
+      "via": null,
+      "type": "projektanalys_begard",
+      "reason": null,
+      "sqlstate": null,
+      "korning_id": null
+    },
+    {
+      "at": "2026-11-09T06:05:09.227266+00:00",
+      "via": null,
+      "type": "moln_begard",
+      "reason": null,
+      "sqlstate": null,
+      "korning_id": "f44f6eff-d26d-4340-b333-bcb38bb60cc5"
+    },
+    {
+      "at": "2026-11-09T06:06:07.683022+00:00",
+      "via": null,
+      "type": "task_started",
+      "reason": null,
+      "sqlstate": null,
+      "korning_id": null
+    },
+    {
+      "at": "2026-11-09T06:08:13.060418+00:00",
+      "via": null,
+      "type": "agent_text_reply",
+      "reason": null,
+      "sqlstate": null,
+      "korning_id": null
+    },
+    {
+      "at": "2026-11-09T06:10:01.668873+00:00",
+      "via": null,
+      "type": "agent_max_tokens",
+      "reason": null,
+      "sqlstate": null,
+      "korning_id": null
+    },
+    {
+      "at": "2026-11-09T06:10:01.8708+00:00",
+      "via": null,
+      "type": "task_to_felko",
+      "reason": "Felet går inte att lösa genom att köra igen.",
+      "sqlstate": null,
+      "korning_id": null
+    },
+    {
+      "at": "2026-11-09T06:10:02.669444+00:00",
+      "via": null,
+      "type": "task_finished",
+      "reason": null,
+      "sqlstate": null,
+      "korning_id": null
+    },
+    {
+      "at": "2026-11-09T06:10:07.499149+00:00",
+      "via": null,
+      "type": "reports_synced",
+      "reason": null,
+      "sqlstate": null,
+      "korning_id": null
+    },
+    {
+      "at": "2026-11-09T06:10:07.951424+00:00",
+      "via": null,
+      "type": "cloud_checkpoint_saved",
+      "reason": null,
+      "sqlstate": null,
+      "korning_id": null
+    },
+    {
+      "at": "2026-11-09T06:10:08.886841+00:00",
+      "via": null,
+      "type": "cloud_run_finished",
+      "reason": null,
+      "sqlstate": null,
+      "korning_id": null
+    },
+    {
+      "at": "2026-11-10T23:30:44.043651+00:00",
+      "via": null,
+      "type": "felko_kor_igen",
+      "reason": null,
+      "sqlstate": null,
+      "korning_id": null
+    },
+    {
+      "at": "2026-11-12T00:39:00.035916+00:00",
+      "via": null,
+      "type": "moln_begard",
+      "reason": null,
+      "sqlstate": null,
+      "korning_id": "fbd8404f-0833-4331-a804-e380883d6852"
+    },
+    {
+      "at": "2026-11-12T00:40:10.628458+00:00",
+      "via": null,
+      "type": "task_started",
+      "reason": null,
+      "sqlstate": null,
+      "korning_id": null
+    },
+    {
+      "at": "2026-11-12T00:40:58.30414+00:00",
+      "via": null,
+      "type": "agent_no_action",
+      "reason": null,
+      "sqlstate": null,
+      "korning_id": null
+    },
+    {
+      "at": "2026-11-12T00:40:58.538395+00:00",
+      "via": null,
+      "type": "task_to_felko",
+      "reason": "Felet går inte att lösa genom att köra igen.",
+      "sqlstate": null,
+      "korning_id": null
+    },
+    {
+      "at": "2026-11-12T00:40:59.241632+00:00",
+      "via": null,
+      "type": "task_finished",
+      "reason": null,
+      "sqlstate": null,
+      "korning_id": null
+    },
+    {
+      "at": "2026-11-12T00:41:04.291153+00:00",
+      "via": null,
+      "type": "reports_synced",
+      "reason": null,
+      "sqlstate": null,
+      "korning_id": null
+    },
+    {
+      "at": "2026-11-12T00:41:04.676439+00:00",
+      "via": null,
+      "type": "cloud_checkpoint_saved",
+      "reason": null,
+      "sqlstate": null,
+      "korning_id": null
+    },
+    {
+      "at": "2026-11-12T00:41:05.20922+00:00",
+      "via": null,
+      "type": "cloud_run_finished",
+      "reason": null,
+      "sqlstate": null,
+      "korning_id": null
+    }
+  ],
+  "triggers": [
+    "CREATE TRIGGER agent_tasks_board_cap BEFORE INSERT ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION enforce_board_dispatch_cap()",
+    "CREATE TRIGGER zeus_237_uppdrag_baslinje BEFORE INSERT ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_uppdrag_baslinje_guard()",
+    "CREATE TRIGGER zeus_avsikt_ur_planering AFTER INSERT ON public.agent_tasks FOR EACH ROW WHEN ((new.goal ~~ '[TEXTLÄGE] [BYGGPLAN %'::text)) EXECUTE FUNCTION zeus_avsikt_ur_planering()",
+    "CREATE TRIGGER zeus_bestallning_folj_bygge AFTER INSERT ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_bestallning_folj_bygge()",
+    "CREATE TRIGGER zeus_byggdel_ur_omplanering AFTER UPDATE OF status ON public.agent_tasks FOR EACH ROW WHEN (((new.status = 'completed'::text) AND (old.status IS DISTINCT FROM new.status) AND (new.goal ~~ '[TEXTLÄGE] [OMPLANERA %'::text))) EXECUTE FUNCTION zeus_byggdel_ur_omplanering()",
+    "CREATE TRIGGER zeus_byggorder_folj_uppdrag AFTER UPDATE OF status ON public.agent_tasks FOR EACH ROW WHEN (((new.projekt_typ = 'bygg'::text) AND (new.status = ANY (ARRAY['pending'::text, 'failed'::text, 'cancelled'::text])) AND (old.status IS DISTINCT FROM new.status))) EXECUTE FUNCTION zeus_byggorder_folj_uppdrag()",
+    "CREATE TRIGGER zeus_byggplan_ur_uppdrag AFTER UPDATE OF status ON public.agent_tasks FOR EACH ROW WHEN (((new.status = 'completed'::text) AND (old.status IS DISTINCT FROM new.status) AND (new.goal ~~ '[TEXTLÄGE] [BYGGPLAN %'::text))) EXECUTE FUNCTION zeus_byggplan_ur_uppdrag()",
+    "CREATE TRIGGER zeus_datakategori_guard BEFORE INSERT OR UPDATE ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_datakategori_guard()",
+    "CREATE TRIGGER zeus_frys_board AFTER UPDATE OF status ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_frys_board()",
+    "CREATE TRIGGER zeus_frys_utlatande AFTER UPDATE OF status ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_frys_utlatande()",
+    "CREATE TRIGGER zeus_kanvas_uppdrag_klart AFTER UPDATE OF status ON public.agent_tasks FOR EACH ROW WHEN (((new.status = ANY (ARRAY['completed'::text, 'failed'::text, 'cancelled'::text, 'aborted'::text, 'done_test'::text])) AND (old.status IS DISTINCT FROM new.status))) EXECUTE FUNCTION zeus_kanvas_uppdrag_klart()",
+    "CREATE TRIGGER zeus_modellanslutning_task_guard BEFORE INSERT OR UPDATE ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_modellanslutning_task_guard()",
+    "CREATE TRIGGER zeus_modellbyte_vid_fel AFTER UPDATE ON public.agent_tasks FOR EACH ROW WHEN ((new.i_felko AND (NOT COALESCE(old.i_felko, false)) AND (new.status = 'failed'::text))) EXECUTE FUNCTION zeus_modellbyte_vid_fel()",
+    "CREATE TRIGGER zeus_moln_uppdrag_vantar AFTER INSERT OR UPDATE OF status ON public.agent_tasks FOR EACH ROW WHEN ((new.status = 'pending'::text)) EXECUTE FUNCTION zeus_moln_uppdrag_vantar()",
+    "CREATE TRIGGER zeus_projekt_paus_folj AFTER UPDATE OF status ON public.agent_tasks FOR EACH ROW WHEN (((old.status = ANY (ARRAY['claimed'::text, 'running'::text])) AND (new.status <> ALL (ARRAY['claimed'::text, 'running'::text])) AND (new.projekt_id IS NOT NULL))) EXECUTE FUNCTION zeus_projekt_paus_folj()",
+    "CREATE TRIGGER zeus_projektanalys_ur_uppdrag AFTER UPDATE OF status ON public.agent_tasks FOR EACH ROW WHEN (((new.status = 'completed'::text) AND (old.status IS DISTINCT FROM new.status) AND (new.goal ~~ '[TEXTLÄGE] [PROJEKTANALYS %'::text))) EXECUTE FUNCTION zeus_projektanalys_ur_uppdrag()",
+    "CREATE TRIGGER zeus_sjalvlakning AFTER UPDATE ON public.agent_tasks FOR EACH ROW WHEN ((new.i_felko AND (NOT COALESCE(old.i_felko, false)) AND (new.status = 'failed'::text))) EXECUTE FUNCTION zeus_sjalvlakning()",
+    "CREATE TRIGGER zeus_task_workspace_guard BEFORE INSERT OR UPDATE OF workspace_id ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_task_workspace_guard()",
+    "CREATE TRIGGER zeus_uppdrag_bestallning_guard BEFORE INSERT ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_uppdrag_bestallning_guard()",
+    "CREATE TRIGGER zeus_uppdrag_budget_guard BEFORE INSERT OR UPDATE ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_uppdrag_budget_guard()",
+    "CREATE TRIGGER zeus_uppdrag_budget_idebevakning BEFORE INSERT ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_uppdrag_idebevakning_budget()",
+    "CREATE TRIGGER zeus_uppdrag_budget_ideunderlag BEFORE INSERT ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_uppdrag_underlag_budget()",
+    "CREATE TRIGGER zeus_uppdrag_budget_z_byggorder BEFORE UPDATE ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_uppdrag_byggorder_budget()",
+    "CREATE TRIGGER zeus_uppdrag_bygg_guard BEFORE INSERT OR UPDATE ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_uppdrag_bygg_guard()",
+    "CREATE TRIGGER zeus_uppdrag_forsok_guard BEFORE UPDATE ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_uppdrag_forsok_guard()",
+    "CREATE TRIGGER zeus_uppdrag_ideunderlag_guard BEFORE INSERT OR UPDATE ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_uppdrag_ideunderlag_guard()",
+    "CREATE TRIGGER zeus_uppdrag_kostnadsvag_guard BEFORE INSERT OR UPDATE ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_uppdrag_kostnadsvag_guard()",
+    "CREATE TRIGGER zeus_uppdrag_kravversion_guard BEFORE INSERT OR UPDATE ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_uppdrag_kravversion_guard()",
+    "CREATE TRIGGER zeus_uppdrag_projekt_guard BEFORE INSERT OR UPDATE ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_uppdrag_projekt_guard()",
+    "CREATE TRIGGER zeus_uppdrag_rad_guard BEFORE INSERT OR UPDATE ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_uppdrag_rad_guard()",
+    "CREATE TRIGGER zeus_uppdrag_ratt_guard BEFORE INSERT OR UPDATE ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_uppdrag_ratt_guard()",
+    "CREATE TRIGGER zeus_uppdrag_reservation_avsluta AFTER UPDATE OF status ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_uppdrag_reservation_avsluta()",
+    "CREATE TRIGGER zeus_uppdrag_reservation_claim BEFORE UPDATE OF status ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_uppdrag_reservation_claim()",
+    "CREATE TRIGGER zeus_uppdrag_styrelse_guard BEFORE INSERT ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_styrelse_uppdrag_guard()",
+    "CREATE TRIGGER zeus_uppdrag_styrkontrakt_guard BEFORE INSERT OR UPDATE OF styrkontrakt_version, styrkontrakt_sha256 ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_uppdrag_styrkontrakt_guard()",
+    "CREATE TRIGGER zeus_uppdrag_systemkarta_guard BEFORE INSERT OR UPDATE ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_uppdrag_systemkarta_guard()",
+    "CREATE TRIGGER zeus_uppdrag_vantar_guard BEFORE INSERT OR UPDATE OF vantar_pa ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_uppdrag_vantar_guard()",
+    "CREATE TRIGGER zeus_uppdrag_vantar_steg_guard BEFORE INSERT OR UPDATE OF vantar_pa_steg ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_uppdrag_vantar_steg_guard()",
+    "CREATE TRIGGER zz_zeus_historical_governance_task_guard BEFORE UPDATE OF status ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_historical_governance_task_guard()",
+    "CREATE TRIGGER zz_zeus_retired_unknown_task_guard BEFORE UPDATE ON public.agent_tasks FOR EACH ROW EXECUTE FUNCTION zeus_retired_unknown_task_guard()"
+  ],
+  "felko_source": "CREATE OR REPLACE FUNCTION public.zeus_felko_atgard(p_task_id uuid, p_atgard text)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nbegin\n  if not public.is_admin() then\n    raise exception 'zeus_spärr: bara ägaren hanterar felkön';\n  end if;\n  if p_atgard not in ('kor_igen', 'avfarda') then\n    raise exception 'zeus_spärr: okänd åtgärd %', p_atgard;\n  end if;\n  perform set_config('zeus.uppdrag_fn', '1', true);\n  if p_atgard = 'kor_igen' then\n    update agent_tasks\n       set status = 'pending', i_felko = false, forsok = 0, nasta_forsok_at = null,\n           claimed_by = null, claimed_at = null, started_at = null, completed_at = null,\n           tidigare_kostnad_sek = coalesce(cost_sek, 0),\n           tidigare_tokens_in = coalesce(tokens_in, 0),\n           tidigare_tokens_out = coalesce(tokens_out, 0),\n           felko_orsak = felko_orsak || ' Körs igen av ägaren.'\n     where id = p_task_id and i_felko and status = 'failed';\n  else\n    update agent_tasks\n       set status = 'cancelled', i_felko = false,\n           felko_orsak = felko_orsak || ' Avfärdad av ägaren.'\n     where id = p_task_id and i_felko and status = 'failed';\n  end if;\n  if not found then\n    raise exception 'zeus_spärr: uppdraget ligger inte i felkön';\n  end if;\n  perform set_config('zeus.uppdrag_fn', '', true);\n  insert into agent_events (task_id, event_type, data)\n  values (p_task_id, 'felko_' || p_atgard, jsonb_build_object('aktor', zeus_owner_actor()));\n  return p_atgard;\nend $function$\n"
+}

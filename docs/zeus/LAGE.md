@@ -1,5 +1,23 @@
 # Läget och planen för Zeus
 
+## #725 undersökt, lokal kandidat bevarad — 13 november
+
+Tobias beställde #725 och därefter #775 som nästa punkt. Codex har läst
+driften: gamla6aa78287 fick faktiskt ny molnkörning12nov och är nu i felkön;
+ingen aktiv körning eller global spärr finns vid SELECT07:02UTC. Det
+historiska vänteläget får inte beskrivas som fortfarande pending.
+
+En kvarvarande ordningsbugg är reproducerad: pending-triggern kör före
+felko_kor_igen och ser föregående försök-0-kvitto. En onumrerad kandidat
+sparar epoken före triggern och synliggör utebliven begäran utan att ändra
+startgrindarna. 56/56 isolerade lokala SQL-prov och6/6 dokumentprov gröna.
+[Underlag, begränsningar och nästa steg](../reviews/725-textlage-2026-11-13/README.md).
+
+Tre agent-PR öppna; ingen fjärde eller aktiv migration skapas. Kandidaten
+bevaras på codex/725-textlage-retry. Codex tar #775 härnäst och återupptar
+#725:s PR/integrationsprov när plats finns. Full SQL-/Supabase-verifiering,
+Claude-granskning och införandegrindar återstår. Ingen drift ändrad.
+
 ## Kvittosynk — 2026-11-12 15:28 UTC
 
 Källor: main `7558ee5e`, faktisk GitHub-CI, skrivskyddad DB-läsning och
