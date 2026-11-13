@@ -47,6 +47,16 @@ begin
   end if;
 end $cron306$;
 
+-- Öppna larm stängs innan funktionen som stänger dem tas bort (Codex på #791): annars står de kvar under
+-- "Behöver min åtgärd nu" utan att något kan stänga dem. Stängda larm står kvar som historik.
+do $stang306$
+declare r record;
+begin
+  for r in select a.id from zeus_arende a where a.kalla = 'underlag_vakt' and a.status in ('oppen', 'pagar') order by a.skapad_at, a.id loop
+    perform zeus_arende_uppdatera(r.id, 'lost', 'Återställning av 306: larmet stängs eftersom vakten tas bort.');
+  end loop;
+end $stang306$;
+
 drop function if exists zeus_selftest_underlagshinder_306();
 drop function if exists zeus_underlag_larm_306();
 delete from zeus_installningar where nyckel = 'underlag.larm_forsok';

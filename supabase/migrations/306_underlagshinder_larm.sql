@@ -27,7 +27,7 @@
 --      öppnas inte igen för samma begäran. Ett larm stängs (lost) när kön inte längre har en felkod eller har en ny
 --      begäran. Körs varje timme (pg_cron, zeus-underlag-larm). Kommandobryggan visar öppna larm under
 --      "Behöver min åtgärd nu".
---   4. Självtest zeus_selftest_underlagshinder_306 (9 delar), helt i en subtransaktion som rullas tillbaka.
+--   4. Självtest zeus_selftest_underlagshinder_306 (10 delar), helt i en subtransaktion som rullas tillbaka.
 --
 -- Tilläggen 1 och 2 sätts in i den installerade definitionen med exakt ankartext (mönstret från 284 och 302), i
 -- stället för att hela funktionerna skrivs om: då står andra migreringars tillägg kvar. Saknas ankaret, eller finns
@@ -147,15 +147,20 @@ declare
   v_ny boolean;
   n int := 0;
 begin
-  -- Larm som inte längre gäller stängs: kön har ingen felkod längre, eller en ny begäran har ersatt den i signaturen.
+  -- Larm som inte längre gäller stängs: kön har ingen felkod längre, en ny begäran har ersatt den i signaturen,
+  -- eller projektet är pausat, inte aktivt eller avvecklat (samma villkor som när larm öppnas nedan; Codex på #791).
   -- zeus_arende_uppdatera kräver Zeus (service_role eller direkt SQL utan claims, som cron-jobbet nedan).
   for r in
-    select a.id, q.code, q.begaran, split_part(a.signatur, ':', 3) as sig_begaran
+    select a.id, q.code, q.begaran, split_part(a.signatur, ':', 3) as sig_begaran,
+           (bp.id is null or bp.status <> 'aktiv' or bp.phase in ('Pausat', 'Avvecklat') or zeus_projekt_pausar(bp.id)) as vilar
       from zeus_arende a left join zeus_projekt_underlag_ko q on q.project_id = a.project_id
+           left join board_projects bp on bp.id = a.project_id
      where a.kalla = 'underlag_vakt' and a.status in ('oppen', 'pagar')
      order by a.skapad_at, a.id
   loop
-    if r.code is null then
+    if r.vilar then
+      perform zeus_arende_uppdatera(r.id, 'lost', 'Projektet är pausat, inte aktivt eller avvecklat (306): larmet stängs.');
+    elsif r.code is null then
       perform zeus_arende_uppdatera(r.id, 'lost', 'Läsningen lyckades igen (306): underlagskön har ingen felkod.');
     elsif r.begaran::text is distinct from r.sig_begaran then
       perform zeus_arende_uppdatera(r.id, 'lost', 'Läsningen lyckades igen eller begärdes på nytt (306): larmet gällde en tidigare begäran.');
@@ -182,8 +187,13 @@ begin
     -- Ett ärende per projekt och begäran: ett stängt larm öppnas inte igen förrän en ny begäran. Ett öppet larm
     -- uppdateras (zeus_arende_oppna: beskrivning, underlag och senast_sedd_at; antal räknar körningarna), så att
     -- antalet fel och hindret i Kommandobryggan är aktuella.
-    continue when exists (select 1 from zeus_arende a where a.kalla = 'underlag_vakt' and a.signatur = v_sig
-                            and a.status not in ('oppen', 'pagar'));
+    -- Ett larm som stängdes för att projektet pausades öppnas igen när projektet är aktivt och felet består (Qodo på
+    -- #791); ett larm som stängdes av något annat skäl öppnas inte igen för samma begäran.
+    continue when not exists (select 1 from zeus_arende a where a.kalla = 'underlag_vakt' and a.signatur = v_sig
+                                and a.status in ('oppen', 'pagar'))
+              and coalesce((select coalesce(a.utfall, '') not like 'Projektet är pausat%' from zeus_arende a
+                             where a.kalla = 'underlag_vakt' and a.signatur = v_sig and a.status not in ('oppen', 'pagar')
+                             order by a.stangd_at desc nulls last, a.skapad_at desc, a.id desc limit 1), false);
     v_ny := not exists (select 1 from zeus_arende a where a.kalla = 'underlag_vakt' and a.signatur = v_sig);
     -- Klass info: en loggrad hos ägaren. zeus_utredning_starta (261, 269, 284), 269:s ägarfrågor, beteendevakten (262)
     -- och sammanfattningen tar bara arbete och incident, så larmet blir varken utredning, fråga eller nytt larm,
@@ -231,8 +241,9 @@ declare
     '6. rättigheterna och inställningen',
     '7. med bygge.planera_auto av och obekräftad baslinje frågar stoppvakten som förut',
     '8. många gamla lyckade läsningar och ett nytt fel ger inget larm',
-    '9. ett larm stängs när en ny begäran kommer och när kön inte längre har en felkod'];
-  fel text[] := array['ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', null, 'ej körd', 'ej körd', 'ej körd'];
+    '9. ett larm stängs när en ny begäran kommer och när kön inte längre har en felkod',
+    '10. ett öppet larm stängs när projektet pausas och visas igen när det återupptas med samma fel'];
+  fel text[] := array['ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', null, 'ej körd', 'ej körd', 'ej körd', 'ej körd'];
   p uuid;
   pk uuid;
   p2 uuid;
@@ -432,13 +443,46 @@ begin
       end if;
     end if;
 
-    for i in 1 .. 9 loop
+    -- 10. pausat projekt (Codex på #791): ett nytt larm för en ny begäran stängs när projektet pausas.
+    perform set_config('zeus.forstaelse_fn', '1', true);
+    update zeus_projekt_underlag_ko set begaran = begaran + 1, code = 'transport', hinder = 'nätverket svarade inte (självtest 306)'
+     where project_id = p;
+    perform set_config('zeus.forstaelse_fn', '', true);
+    perform zeus_underlag_larm_306();
+    select * into a2 from zeus_arende x where x.kalla = 'underlag_vakt' and x.project_id = p and x.status in ('oppen', 'pagar');
+    if a2.id is null then
+      fel[10] := 'inget larm att pröva pausen med';
+    else
+      perform set_config('zeus.projekt_fn', '1', true);
+      update board_projects set phase = 'Pausat' where id = p;
+      perform set_config('zeus.projekt_fn', '', true);
+      perform zeus_underlag_larm_306();
+      select * into a2 from zeus_arende x where x.id = a2.id;
+      fel[10] := case when a2.status is distinct from 'lost' or a2.utfall not like 'Projektet är pausat%'
+                      then 'larmet stängdes inte när projektet pausades: ' || coalesce(a2.status, 'saknas') end;
+      perform zeus_underlag_larm_306();
+      if exists (select 1 from zeus_arende x where x.kalla = 'underlag_vakt' and x.project_id = p and x.status in ('oppen', 'pagar')) then
+        fel[10] := coalesce(fel[10] || '; ', '') || 'ett larm öppnades medan projektet var pausat';
+      end if;
+      -- Projektet återupptas och felet består: larmet syns igen, ett enda.
+      perform set_config('zeus.projekt_fn', '1', true);
+      update board_projects set phase = 'Validering' where id = p;
+      perform set_config('zeus.projekt_fn', '', true);
+      perform zeus_underlag_larm_306();
+      perform zeus_underlag_larm_306();
+      n := (select count(*) from zeus_arende x where x.kalla = 'underlag_vakt' and x.project_id = p and x.status in ('oppen', 'pagar'));
+      if n <> 1 then
+        fel[10] := coalesce(fel[10] || '; ', '') || n || ' öppna larm när projektet återupptogs med samma fel (ska vara 1)';
+      end if;
+    end if;
+
+    for i in 1 .. 10 loop
       if i <> 6 then fel[i] := coalesce(fel[i], 'ok'); end if;
     end loop;
     raise exception 'zeus_selftest_rollback';
   exception when others then
     if sqlerrm <> 'zeus_selftest_rollback' then
-      for i in 1 .. 9 loop
+      for i in 1 .. 10 loop
         if i <> 6 and (fel[i] in ('ok', 'ej körd') or fel[i] is null) then fel[i] := 'avbröts: ' || sqlerrm; end if;
       end loop;
     end if;
@@ -463,7 +507,7 @@ begin
   end if;
   fel[6] := coalesce(fel[6], 'ok');
 
-  for i in 1 .. 9 loop
+  for i in 1 .. 10 loop
     test := namn[i]; ok := fel[i] = 'ok'; detalj := fel[i]; return next;
   end loop;
 end $$;
