@@ -231,3 +231,13 @@ och lämnar inget eget slut-ACK.310 ska inte installeras via direkt SQL.
 
 SQL-SHA256:6ddbd217ab9d2a0aae4e103d4aa423f098a7d3f50943c992bb4653e5a2192206.
 Rollback-SHA256:21a2a3b3ca85b14030f1c63745a58b1c99aae6885c0a86d45e662cbd6aef2be6.
+
+## Villkorat införandebeslut mottaget
+
+Tobias svarade ordagrant ”Godkänn med dessa villkor” på fullständiga
+SQL-/rollbackhasharna ovan, med faktisk Claude-slutgranskning och grön
+exakt CI som villkor före merge/införande. Beslutet är registrerat i
+DRIFT_JA.json för310; inget nytt ja behöver frågas för oförändrade bytes.
+Tidigare notering om saknat ja är historik. Ingen installation påstås.
+309:s senare main6debde9 är integrerad med båda STATUS-poster bevarade;
+RPC-/vy-/självtestbytes är oförändrade från det avslutade nativeprovet.

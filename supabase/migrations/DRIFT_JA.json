@@ -322,6 +322,14 @@
       "citat": "#791 ja, 306 drift ja",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-13, efter Codex slutläsning utan blockerande fynd på #791 (a794be39 och integrationshead a5d7ac14) och med hashen nedan angiven i frågan. Avgränsad till oförändrad SQL306 med nedanstående SHA256: tillägg vid exakta ankare i zeus_nasta_plan_hinder och zeus_stoppvakt, inställningen underlag.larm_forsok, zeus_underlag_larm_306 med cron zeus-underlag-larm och självtestet zeus_selftest_underlagshinder_306. Inga data raderas. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "8135b55ff16961e3f338fdc57e89bdf1198404aea58f875ef2a4eefda4b6f520"
+    },
+    "310": {
+      "datum": "2026-11-13",
+      "citat": "Godkänn med dessa villkor",
+      "kalla": "Tobias svarade i aktuell Codex-chatt på den konkreta frågan om merge och ordinarie driftinförande av310/#799 med fullständiga SQL-/rollbackhashar nedan. Villkor: faktisk Claude-slutgranskning och grön exakt CI före merge/införande. Gäller befintlig ägar-RPC, synligt start-/hinderkvitto och rollback utan dataradering. Nativebevis i docs/reviews/725-textlage-2026-11-13/native-proof-current.json; rekonstruerad datalös bas och SQL-simulerade roller redovisas öppet. Registreringen påstår ingen installation och överför inget ja från282.",
+      "sql_sha256": "6ddbd217ab9d2a0aae4e103d4aa423f098a7d3f50943c992bb4653e5a2192206",
+      "rollback_sha256": "21a2a3b3ca85b14030f1c63745a58b1c99aae6885c0a86d45e662cbd6aef2be6",
+      "pr": 799
     }
   },
   "readback_environment_audit": {

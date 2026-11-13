@@ -17,7 +17,9 @@ gammalRPC1/10, ACL/omkörning/rollback gröna;211tabellers radfingeravtryck
 oförändrade. Historisk kopia behövde fyra redan existerande produktions-
 läsgrants, RLS-policyhashar identiska; adapter och begränsningar redovisade.
 Kopian och lokala kluster är borttagna.216riktade prov gröna. Faktisk
-Claude-slutläsning, slut-CI och hashbundet införandebeslut återstår.
+Claude-slutläsning och slut-CI återstår. Tobias har därefter givit
+villkorat hashbundet införande-ja för310: ”Godkänn med dessa villkor”.
+Posten är registrerad; ingen installation före grön exakt CI/Claude-läsning.
 
 
 ## 725: full lokal integration provad,282 går före — 13 november
