@@ -165,12 +165,26 @@ function ritaInstRegister(d){
  return h+ritaInstLogg(d);
 }
 function ritaInstallningar(d){return fkInstallningar(d);}
-async function vyZeusInstallningar(){
+async function vyZeusInstallningar(fokuserad=document.activeElement){
+ const tillstand=vyTillstandTa(),rad=fokuserad?.closest?.('[data-inst]'),form=fokuserad?.closest?.('[data-inst-form]');
  const oppna=[...($('vy').querySelectorAll?.('details[open][data-inst]')||[])].map(x=>x.dataset.inst);
+ const fokus=rad?{id:rad.dataset.inst,rad:form?.dataset.instRad,kol:fokuserad.dataset?.column,submit:fokuserad.matches?.('button[type="submit"]')}:null;
+ const loggFokus=fokuserad?.closest?.('#instLogg')?fokuserad.dataset?.instAngra:null;
  instData=await lasInstallningar();
  $('vy').innerHTML=ritaInstallningar(instData);
  fkInstFiltrera(fkInstSokOrd);
- for(const id of oppna){const x=$('vy').querySelector?.('details[data-inst="'+id+'"]');if(x)x.open=true;}
+ for(const detalj of $('vy').querySelectorAll?.('[data-inst]')||[])if(oppna.includes(detalj.dataset.inst))detalj.open=true;
+ vyTillstandSatt(tillstand);
+ if(fokus){
+  const nyRad=[...($('vy').querySelectorAll?.('[data-inst]')||[])].find(x=>x.dataset.inst===fokus.id);
+  const nyForm=[...(nyRad?.querySelectorAll?.('[data-inst-form]')||[])].find(x=>x.dataset.instRad===fokus.rad);
+  const mal=fokus.kol?[...(nyForm?.querySelectorAll?.('[data-column]')||[])].find(x=>x.dataset.column===fokus.kol):fokus.submit?nyForm?.querySelector?.('button[type="submit"]'):null;
+  (mal||nyRad?.querySelector?.('summary'))?.focus?.({preventScroll:true});
+ }else if(loggFokus){
+  const mal=[...($('instLogg')?.querySelectorAll?.('[data-inst-angra]')||[])].find(x=>x.dataset.instAngra===loggFokus)||$('instLogg')?.querySelector?.('h2');
+  if(mal?.tagName==='H2')mal.setAttribute('tabindex','-1');
+  mal?.focus?.({preventScroll:true});
+ }
 }
 // ---------- skrivningar: saveSetting, removeLock och undoSetting ----------
 async function instSpara(form){
@@ -211,25 +225,25 @@ async function instSpara(form){
   const fel=!Array.isArray(data)||data.length!==1||(ny?patch.id&&data[0].id!==patch.id:(INST_PK[tabell]||[]).some(k=>!Object.hasOwn(patch,k)&&String(data[0][k])!==String(rad[k])));
   if(fel){meddela('Raden har ändrats eller åtkomst saknas. Uppdatera före nytt försök.');return false;}
   toast(INST_ANGRA_PA?'Sparad och loggad. Ångra finns i ändringsloggen.':'Sparad och loggad. Ångra väntar på migration 039.');
-  delete form.dataset.upptagen;await vyZeusInstallningar();return true;
+  delete form.dataset.upptagen;await vyZeusInstallningar(knapp);return true;
  }catch{meddela('Ändringen kunde inte bekräftas. Uppdatera sidan och kontrollera loggen före nytt försök.');return false;}
  finally{delete form.dataset.upptagen;if(knapp&&knapp.isConnected!==false)knapp.disabled=!instData?.klar;}
 }
-async function instTaBortLas(id){
+async function instTaBortLas(id,fokuserad=document.activeElement){
  const d=instData,rad=d?.tabeller.zeus_model_locks?.data?.find(r=>r.id===id);
  if(!d?.klar||!rad||!instOmfang('zeus_model_locks',rad,d.wid))return false;
  if(!confirm('Ta bort modellåset för '+rad.provider+' / '+rad.model+'? Ändringen loggas.'+(INST_ANGRA_PA?'':' Ångra är avstängd.')))return false;
  const {data,error}=await sb.from('zeus_model_locks').delete().eq('id',rad.id).eq('workspace_id',d.wid).eq('giltig_till',rad.giltig_till).select('id');
  if(error||!Array.isArray(data)||data.length!==1||data[0].id!==rad.id){toast('Låset kunde inte tas bort eller har ändrats. Uppdatera och kontrollera loggen.');return false;}
- toast('Modellåset är borttaget och loggat.');await vyZeusInstallningar();return true;
+ toast('Modellåset är borttaget och loggat.');await vyZeusInstallningar(fokuserad);return true;
 }
-async function instAngra(id){
+async function instAngra(id,fokuserad=document.activeElement){
  const d=instData,rad=d?.logg?.data?.find(r=>r.id===id),args={p_logg_id:id},s=$('instLoggStatus');
  if(!INST_ANGRA_PA||!d?.klar||!rad||!schemaCheck(INST_ANGRA_KONTRAKT.args,args))return false;
  if(!confirm('Ångra alla ändringar i transaktion '+rad.transaktion+'? Databasen kontrollerar om något har ändrats sedan dess.'))return false;
  const {data,error}=await sb.rpc('zeus_installning_angra',args);
  if(error||!schemaCheck(INST_ANGRA_KONTRAKT.svar,data)){if(s)s.textContent='Ångra avvisades eller kunde inte bekräftas. Ändringen kan redan vara ångrad eller ha ändrats igen. Uppdatera loggen.';return false;}
- toast('Ångrat: '+data.andringar+' ändringar i samma transaktion.');await vyZeusInstallningar();return true;
+ toast('Ångrat: '+data.andringar+' ändringar i samma transaktion.');await vyZeusInstallningar(fokuserad);return true;
 }
 document.addEventListener('click',e=>{
  const t=e.target.closest?.('[data-inst-tabort],[data-inst-angra]');if(!t||t.disabled)return;

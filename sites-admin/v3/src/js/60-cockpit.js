@@ -900,7 +900,7 @@ async function vyCockpit(){
  const nr=sekvNy('cockpit');
  try{
   const [vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,,leverantorer,korningar,agentAktivitet,infra,vaxelManad,mottaget,hem]=await Promise.all([
-   lasVaxelLogg(),lasModellBudget(),lasProjektStatus(),lasCeller(),lasMilstolparStatus(),lasFelko(),lasHandelser(30),lasBeslutsko(),lasPuls(),lasLeverantorer(),lasKorningar(),lasAgentAktivitet(),lasProjektInfra(),lasVaxelManad(),lasMottaget().catch(()=>null),lasHemLeverans().catch(()=>null)]);
+   lasVaxelLogg(),lasModellBudget(),lasProjektStatus(),lasCeller(),lasMilstolparStatus(),lasFelko(),lasHandelser(30),lasBeslutsko(),lasPuls(),lasLeverantorer(),lasKorningar(),lasAgentAktivitet(),lasProjektInfra(),lasVaxelManad(),lasMottaget().catch(()=>null),lasHemBas().catch(()=>null)]);
   // Ägarbesluten i kön och de som händelseloggens beslutsrader pekar på: samma läsning ger stoppvaktens frågor och larmen.
   const agarIds=[...new Set([...beslut.filter(b=>b.kalla==='agarbeslut').map(b=>b.id),...handelser.filter(h=>h&&h.typ==='beslut'&&h.kalla_id).map(h=>h.kalla_id)])];
   // Livssignalerna läses för uppdragen som körs och för körningarna som säger att de pågår.
@@ -917,7 +917,7 @@ async function vyCockpit(){
    if(kallor[k]!=null){ckKallTid[k]=Date.now();continue;}
    if(ckData&&ckData[k]!=null){kallor[k]=ckData[k];gamla[k]=ckKallTid[k]||Date.now();}
   }
-  hemData=hem;
+  if(hem)hemData=hem;
   ckData={gamla,vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader),...kallor,jobb,mottaget,arbetsunderlag,hem};
   ckBildUppdatera(ckData);
   ckLevRader=new Map((kallor.leverantorer||[]).map(r=>[r.id,r]));

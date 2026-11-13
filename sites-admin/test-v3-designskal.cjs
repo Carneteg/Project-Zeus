@@ -138,6 +138,12 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
   assert.equal(element('temaVaxlaText').textContent, 'Mörkt tema');
 
   await api.renderCockpit();
+  const previousHem = vm.runInContext('hemData',ctx);
+  vm.runInContext('this.originalHemBas=lasHemBas;lasHemBas=async()=>{throw new Error("read failed")}',ctx);
+  await api.renderCockpit();
+  assert.strictEqual(vm.runInContext('hemData',ctx), previousHem, 'failed optional read must not erase the last verified order data');
+  assert.strictEqual(api.snapshot().hem, null, 'the failed current source remains unknown in the displayed snapshot');
+  vm.runInContext('lasHemBas=this.originalHemBas',ctx);
   let rendered = element('vy').innerHTML;
   assert(rendered.includes('ck-map-panel'), 'map has one containing panel');
   assert(rendered.indexOf('ck-map-panel') < rendered.indexOf('ck-tools'), 'toolbar belongs inside panel');

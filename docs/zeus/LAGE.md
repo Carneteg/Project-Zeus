@@ -1,5 +1,28 @@
 # Läget och planen för Zeus
 
+## #775: granskningsfynd rättade på direktorder — 13 november 2026
+
+Tobias bad Codex ”gör 775”. Samma designgren/PR används. Main c2bce118
+(#777/#779) är integrerad oförändrad före rättningen. Claudes ACK på
+8dcb3d96 är historiskt och avser den versionen; nya kandidaten får egna
+kontroller och motpartsläsning före införande enligt ROLLER.
+
+- Två P2: återhämtningsknappen för obekräftad beställning ritar den aktuella
+  Zeus-vyn; Avancerat, inre inställning, sökning och fokus bevaras vid spara,
+  borttagning av modellås och ångra.
+- Fyra P3: naturlig Tab-plats för summary behålls; startsidan läser tre visade
+  underlag i stället för hela Hems sju källor, utan att ett nullsvar raderar
+  senast verifierade beställningsdata; Beslutskön får en direktlänk under Mer;
+  webbläsarresorna samlas in en gång via befintlig CI-ingång.
+- Lokalt: fyra nya webbläsarregressioner var först röda. Efter rättning är
+  35 v3-klientsviter och 38 riktiga Chromium-prov gröna (Supabase mockad).
+  Testupptäcktens negativa prov reproducerade dubbelkörningen och är nu grönt.
+  Utförligt underlag: [granskningsfixarna](../reviews/KOMMANDOBRYGGAN-775-GRANSKNINGSFIXAR-2026-11-13.md).
+
+Codex äger rättning och införandeförberedelse, Claude är motpart för den nya
+slutversionen. Ingen produktionspublicering är utförd; inga egna SQL-,
+kontrakts-, mandat-, budget-, nyckel-, policy- eller workflowändringar.
+
 ## Köavstämning och integrationsbas — 2026-11-12, fortsättningspass
 
 Main är återläst som `d272f70c` efter #776:s driftkvitto för 303 och #770:s

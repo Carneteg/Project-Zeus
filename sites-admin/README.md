@@ -42,6 +42,12 @@ node sites-admin/build.mjs --check  # CI: fel om index.html inte är aktuell
     uppladdning, analys, godkännande, och avslag som hamnar i Arkiv. I CI
     körs den med `ZEUS_KRAV_WEBBLASARE=1` så att den aldrig hoppas över.
     Byts ett id eller en knapp i idéflödet måste testet följa med.
+- **v3:s webbläsarresor:** `python -m unittest tests.test_cockpit_live -v` kör både
+  cockpitens live-prov och `ForenkladBrygga`. `tests/test_forenklad_brygga.py`
+  innehåller resornas mixin, som samlas in bara genom den kanoniska klassen i
+  `test_cockpit_live`. Ange `tests.test_cockpit_live.ForenkladBrygga` för bara
+  den förenklade bryggan. `tests/test_brygga_testupptackt.py` kontrollerar att
+  resorna körs exakt en gång även när båda modulerna anges. Inga produktionsanrop.
 - **Version:** höj `SITE_BUILD` i `src/js/14-navigation.js` och `version.json`
   tillsammans vid varje publicerad ändring.
 

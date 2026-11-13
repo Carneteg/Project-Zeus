@@ -3,7 +3,7 @@
 // Återanvänd befintliga kontraktsprövade läsningar och bekräftade skrivflöden.
 function fkBelopp(v){return v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?kr(Number(v)):'Okänt';}
 function fkMerLankar(){
- return '<nav class="fk-mer" aria-label="Fler verktyg"><span>Mer</span><a href="#hem">Beställningar och tidslogg</a><button type="button" class="fk-lankknapp" data-ck-nod="kp">Händelselogg</button><a href="#arkiv">Arkiv</a><a href="#zeus/utveckling">Utveckling av Zeus</a><a href="#zeus/sa-funkar">Så funkar Zeus</a></nav>';
+ return '<nav class="fk-mer" aria-label="Fler verktyg"><span>Mer</span><a href="#beslut">Beslutskö</a><a href="#hem">Beställningar och tidslogg</a><button type="button" class="fk-lankknapp" data-ck-nod="kp">Händelselogg</button><a href="#arkiv">Arkiv</a><a href="#zeus/utveckling">Utveckling av Zeus</a><a href="#zeus/sa-funkar">Så funkar Zeus</a></nav>';
 }
 function fkHemSammanfattning(d){
  const total=d.celler.find(c=>c.niva==='totalt'),m=ckProjektModell(d),hem=d.hem;
@@ -77,5 +77,5 @@ document.addEventListener('click',e=>{
  const sok=$('fkInstSok');if(sok){sok.value='';fkInstFiltrera('');}
  const id=knapp.getAttribute('data-fk-installning');
  const mal=id?[...vy.querySelectorAll('[data-inst]')].find(r=>r.dataset.inst===id):$('instLogg');
- if(mal){if(id)mal.open=true;mal.scrollIntoView?.({block:'start',behavior:'instant'});const fokus=mal.querySelector?.('summary,h2');if(fokus){fokus.setAttribute('tabindex','-1');fokus.focus();}}
+ if(mal){if(id)mal.open=true;mal.scrollIntoView?.({block:'start',behavior:'instant'});const fokus=mal.querySelector?.('summary,h2');if(fokus){if(fokus.tagName!=='SUMMARY')fokus.setAttribute('tabindex','-1');fokus.focus();}}
 });

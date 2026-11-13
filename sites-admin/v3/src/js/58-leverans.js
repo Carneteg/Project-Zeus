@@ -19,18 +19,25 @@ function levSteg(r){
 }
 let hemData=null,hemBestallOsaker=false,hemTidOsaker=false;
 const hemUpptagen=new Set();
+// Bara dessa tre källor visas på Zeus startsida. Historik/tidslogg läses enbart på Hem.
+async function lasHemBas(){
+ const [katalog,scheman,nodstopp]=await Promise.all([
+  las(()=>lasVy('zeus_rad_katalog',UTV_V3.radKatalog,q=>q)),
+  las(async()=>{const d=await lasTabell(sb.from('agent_schedules').select('*').order('run_at'),'Scheman');if(!d.every(arSchema))throw new Error('Scheman har oväntad form');return d;}),
+  las(async()=>{const d=await lasTabell(sb.from('zeus_installningar').select('*').eq('nyckel','nodstopp'),'Nödstoppet');if(d.length!==1||!schemaCheck(DRIFT_V3.installning,d[0])||typeof d[0].varde!=='boolean')throw new Error('Nödstoppets läge kunde inte verifieras');return d[0];})
+ ]);
+ return {katalog,scheman,nodstopp};
+}
 async function lasHemLeverans(){
  const del=(namn,schema,bygg)=>las(()=>lasVy(namn,schema,bygg));
- const [katalog,aktiva,scheman,nodstopp,bestallning,tidslogg,vecka]=await Promise.all([
-  del('zeus_rad_katalog',UTV_V3.radKatalog,q=>q),
+ const [bas,aktiva,bestallning,tidslogg,vecka]=await Promise.all([
+  lasHemBas(),
   las(async()=>{const d=await lasTabell(sb.from('agent_tasks').select('id,status').in('status',LEV_AKTIVA).limit(500),'Uppdragen');if(!d.every(t=>t&&typeof t.id==='string'&&LEV_AKTIVA.includes(t.status)))throw new Error('Uppdragen har oväntad form');return d;}),
-  las(async()=>{const d=await lasTabell(sb.from('agent_schedules').select('*').order('run_at'),'Scheman');if(!d.every(arSchema))throw new Error('Scheman har oväntad form');return d;}),
-  las(async()=>{const d=await lasTabell(sb.from('zeus_installningar').select('*').eq('nyckel','nodstopp'),'Nödstoppet');if(d.length!==1||!schemaCheck(DRIFT_V3.installning,d[0])||typeof d[0].varde!=='boolean')throw new Error('Nödstoppets läge kunde inte verifieras');return d[0];}),
   del('zeus_bestallning_status',UTV_V3.bestallning,q=>q.order('created_at',{ascending:false}).limit(100)),
   del('zeus_tidslogg',LEV_V3.tidslogg,q=>q.order('created_at',{ascending:false}).limit(20)),
   del('zeus_agartid_vecka',LEV_V3.vecka,q=>q.order('vecka',{ascending:false}).limit(4))
  ]);
- return {katalog,aktiva,scheman,nodstopp,bestallning,tidslogg,vecka};
+ return {...bas,aktiva,bestallning,tidslogg,vecka};
 }
 // Vad händer nu: tre rader. Okänt skrivs Okänt, aldrig som att inget pågår.
 function hemHanderNu(d){
@@ -166,7 +173,7 @@ document.addEventListener('click',e=>{
  const t=e.target.closest?.('[data-lev-atgard],[data-lev-godk],[data-hem-kontrollerat]');if(!t)return;
  if(t.dataset.levGodk)levGodkannande(t.dataset.id,t.dataset.levGodk);
  else if(t.dataset.levAtgard)utvAtgard(t.dataset.levAtgard,t.dataset.id,levData,vyBeslut,'beslutStatus');
- else if(t.dataset.hemKontrollerat==='bestall'){if(confirm('Har du kontrollerat förloppet? Ett nytt försök kan skapa en beställning till.')){hemBestallOsaker=false;vyHem();}}
+ else if(t.dataset.hemKontrollerat==='bestall'){if(confirm('Har du kontrollerat förloppet? Ett nytt försök kan skapa en beställning till.')){hemBestallOsaker=false;if(aktuellRutt?.id==='cockpit')vyCockpit();else if(aktuellRutt?.id==='hem')vyHem();}}
  else if(t.dataset.hemKontrollerat==='tid'){if(confirm('Har du kontrollerat om posten redan finns i tidsloggen?')){hemTidOsaker=false;vyHem();}}
 });
 document.addEventListener('submit',e=>{

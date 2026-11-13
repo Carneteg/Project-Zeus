@@ -796,11 +796,16 @@ class CockpitLive(unittest.TestCase):
                 self.assertEqual(fel, [])
 
 
-def load_tests(loader, tests, pattern):
-    # Samma befintliga CI-steg kör även ägarens nya navigations-/inställningsresa.
-    from tests import test_forenklad_brygga
-    tests.addTests(loader.loadTestsFromModule(test_forenklad_brygga))
-    return tests
+# One canonical CI/discovery entry. The journey mixin is not a second TestCase module.
+from tests.test_forenklad_brygga import ForenkladBryggaResor
+
+
+@unittest.skipUnless(HAR_PLAYWRIGHT or KRAV, "Playwright krävs")
+class ForenkladBrygga(ForenkladBryggaResor, unittest.TestCase):
+    setUpClass = classmethod(CockpitLive.setUpClass.__func__)
+    tearDownClass = classmethod(CockpitLive.tearDownClass.__func__)
+    _kontext = CockpitLive._kontext
+    _sida = CockpitLive._sida
 
 
 if __name__ == "__main__":
