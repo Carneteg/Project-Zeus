@@ -824,4 +824,42 @@ if [ "$n269" = 1 ] && [ "$(printf '%s\n' "$a269" | grep -c '^starta:')" = 3 ] \
    && [ "$(printf '%s\n' "$a269" | grep -cE '^st(261|284):')" = 6 ]; then
   echo "269: omkörning med 284, återställning och ny körning ok"
 else echo "269: $a269" >&2; fail=1; fi
+# 269 utan 284 (Codex på #786): rollbacken av 284 och sedan av 269 i en kastbar kopia. Den återställda
+# zeus_utredning_starta får inte nämna 284:s funktion, och ett riktigt anrop på ett öppet incidentärende får inte falla
+# på att den saknas.
+db269u="${DB}_269u_$$"
+createdb --template="$DB" -- "$db269u"
+if a269u=$({ cat "$REPO/supabase/rollback/284_larm_utreds_inte_automatiskt.sql"; echo;
+             cat "$REPO/supabase/rollback/269_utredning_till_beslut.sql"; echo;
+             cat <<'SQL'
+select 'utan284:' || (to_regprocedure('zeus_utredning_undantagen(text)') is null);
+select 'namner284:' || (position('zeus_utredning_undantagen' in pg_get_functiondef('zeus_utredning_starta(uuid,text)'::regprocedure)) > 0);
+begin;
+select set_config('zeus.moln_dispatch_av','1',true);
+do $starta269u$
+declare a uuid; r uuid;
+begin
+  a := zeus_arende_oppna(jsonb_build_object('klass','incident','kalla','selftest',
+    'signatur',gen_random_uuid()::text,'rubrik','Självtest: starta efter rollback utan 284',
+    'beskrivning','Syntetiskt underlag utan modelltrafik.'));
+  begin
+    r := zeus_utredning_starta(a, 'svep');
+    raise notice 'starta:ok';
+  exception when undefined_function then
+    raise exception 'starta föll på en funktion som saknas: %', sqlerrm;
+  when others then
+    raise notice 'starta:annat (%)', sqlerrm;
+  end;
+end $starta269u$;
+rollback;
+SQL
+           } | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db269u" 2>&1); then
+  dropdb -- "$db269u"
+else
+  dropdb -- "$db269u"; echo "269 utan 284: $a269u" >&2; fail=1
+fi
+if printf '%s\n' "$a269u" | grep -qx 'utan284:true' && printf '%s\n' "$a269u" | grep -qx 'namner284:false' \
+   && printf '%s\n' "$a269u" | grep -q 'starta:'; then
+  echo "269: rollback utan 284 och anrop av starta ok ($(printf '%s\n' "$a269u" | grep -o 'starta:[a-z]*' | head -1))"
+else echo "269 utan 284: $a269u" >&2; fail=1; fi
 exit $fail
