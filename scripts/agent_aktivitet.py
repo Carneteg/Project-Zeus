@@ -5,12 +5,20 @@ senaste 48 timmarna (GitHub /pulls, sorterade på updated), sätter tillståndet
 oppen) och, för öppna PR:er, head-commitens committer-datum. Raderna skickas till zeus_agent_pr_rapportera i
 omgångar om högst 100. Databasen härleder agenten ur grenen; skriptet skickar ingen agent.
 
+304: därefter de väntande driftinstallationerna. Skriptet läser supabase/migrations/STATUS.json (ej_i_drift) och
+supabase/migrations/DRIFT_JA.json (migrationer) i utcheckningen av main och skickar hela listan, en rad per nummer
+med har_ja och ja:ets sql_sha256, till zeus_drift_vantar_rapportera, som ersätter den förra listan. Finns RPC:n inte
+(304 inte i drift) hoppas steget tyst över.
+
 Skriptet ändrar ingenting i GitHub. Går något anrop fel blir körningen röd. Nycklarna loggas aldrig.
 """
 import datetime as dt
+import hashlib
 import json
 import os
+import re
 import sys
+from pathlib import Path
 import urllib.error
 import urllib.request
 
@@ -19,6 +27,12 @@ FONSTER = dt.timedelta(hours=48)
 MAX_SIDOR = 5
 MAX_COMMITUPPSLAG = 30
 OMGANG = 100
+ROT = Path(__file__).resolve().parents[1]
+MAX_VANTANDE = 50
+# Samma form som driftgrinden (scripts/zeus_drift_godkand.py: FILNAMN, las_drift_ja).
+FILNAMN = re.compile(r"^([0-9]{3})_([a-z0-9_]+)\.sql$")
+DATUM = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
 def _req(url, method="GET", headers=None, body=None):
@@ -63,6 +77,15 @@ class Zeus:
         if code != 200 or not isinstance(svar, dict):
             msg = svar.get("message") if isinstance(svar, dict) else None
             raise RuntimeError("PR:erna kunde inte rapporteras (HTTP %s): %s" % (code, msg))
+        return svar
+
+    def rapportera_drift(self, rader):
+        code, svar = _req(self.url + "/rest/v1/rpc/zeus_drift_vantar_rapportera", "POST", self.h, {"p_rader": rader})
+        if code == 404 and isinstance(svar, dict) and svar.get("code") == "PGRST202":
+            raise InteInstallerad()
+        if code != 200 or not isinstance(svar, dict):
+            msg = svar.get("message") if isinstance(svar, dict) else None
+            raise RuntimeError("de väntande installationerna kunde inte rapporteras (HTTP %s): %s" % (code, msg))
         return svar
 
 
@@ -122,6 +145,56 @@ def commit_datum(gh, sha):
     return ((c.get("commit") or {}).get("committer") or {}).get("date")
 
 
+def vantande(rot=None):
+    """Raderna för zeus_drift_vantar_rapportera: varje nummer under ej_i_drift, med Tobias ja ur DRIFT_JA.json."""
+    mig = (rot or ROT) / "supabase" / "migrations"
+    status = json.loads((mig / "STATUS.json").read_text(encoding="utf-8"))
+    ja = json.loads((mig / "DRIFT_JA.json").read_text(encoding="utf-8")).get("migrationer") or {}
+    nummer = status.get("ej_i_drift") or []
+    if not isinstance(nummer, list) or not isinstance(ja, dict):
+        raise RuntimeError("STATUS.json eller DRIFT_JA.json har fel form")
+    if len(nummer) > MAX_VANTANDE:
+        raise RuntimeError("fler än %d migrationer under ej_i_drift" % MAX_VANTANDE)
+    rader = []
+    for nr in nummer:
+        post = ja.get(nr)
+        giltigt = ja_giltigt(str(nr), post, mig)
+        sha = post.get("sql_sha256") if giltigt else None
+        rader.append({"nummer": str(nr), "har_ja": giltigt, "sql_sha256": sha if isinstance(sha, str) else None})
+    return rader
+
+
+def ja_giltigt(nr, post, mig):
+    """Sant bara om driftgrinden (las_drift_ja) skulle godta posten: ett objekt med datum och citat, och finns
+    sql_sha256 ska den vara exakt hashen av den enda filen NNN_*.sql. En nyckel som bara finns, fel form eller en
+    hash för en äldre version av SQL:en visas därför som att Tobias ja saknas (Codex P2 på #777). Grinden ändras inte."""
+    if not isinstance(post, dict):
+        return False
+    if not DATUM.match(str(post.get("datum") or "")):
+        return False
+    citat = post.get("citat")
+    if not isinstance(citat, str) or not citat.strip():
+        return False
+    if "sql_sha256" not in post:
+        return True
+    digest = post["sql_sha256"]
+    if not isinstance(digest, str) or not SHA256.match(digest):
+        return False
+    # Som grindens migrationsfil(): räkna alla namn som matchar först, pröva sedan att den enda är en vanlig fil.
+    filer = [f for f in mig.glob(nr + "_*.sql") if FILNAMN.match(f.name)]
+    if len(filer) != 1 or filer[0].is_symlink() or not filer[0].is_file():
+        return False
+    return hashlib.sha256(filer[0].read_bytes()).hexdigest() == digest
+
+
+def kor_drift(zeus, rot=None):
+    try:
+        svar = zeus.rapportera_drift(vantande(rot))
+    except InteInstallerad:
+        return "väntande installationer: zeus_drift_vantar_rapportera finns inte ännu (304 inte i drift); inget rapporterat"
+    return "%d väntande installationer rapporterade" % int(svar.get("antal", 0))
+
+
 def kor(gh, zeus, nu=None):
     nu = nu or dt.datetime.now(dt.timezone.utc)
     prs = hamta_prs(gh, nu)
@@ -148,7 +221,11 @@ def main():
         print(kor(gh, zeus))
     except InteInstallerad:
         print("agentaktiviteten: zeus_agent_pr_rapportera finns inte ännu (221 inte i drift); inget rapporterat")
-        return 0
+    except Exception as e:
+        print("agentaktiviteten: %s" % e, file=sys.stderr)
+        return 1
+    try:
+        print(kor_drift(zeus))
     except Exception as e:
         print("agentaktiviteten: %s" % e, file=sys.stderr)
         return 1
