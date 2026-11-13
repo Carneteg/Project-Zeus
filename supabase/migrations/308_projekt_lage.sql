@@ -18,7 +18,7 @@
 --
 -- Security definer (som zeus_projekt_puls, 230) eftersom läget behöver funktioner som inte är öppna för
 -- authenticated (zeus_nasta_plan_hinder, zeus_projekt_pausar; 120:s vyregel). Bara ägaren (is_admin) eller Zeus
--- (service_role, direkt SQL) får svar. Självtest zeus_selftest_projekt_lage_308 (8 delar), rullas tillbaka.
+-- (service_role, direkt SQL) får svar. Självtest zeus_selftest_projekt_lage_308 (9 delar), rullas tillbaka.
 -- Kräver 230, 237, 253, 306. Återställning: supabase/rollback/308_projekt_lage.sql.
 
 do $ordning308$
@@ -81,7 +81,9 @@ begin
         v_nasta := 'Zeus läser repot och lämnar en baslinje';
         v_varfor := 'Baslinjen beskriver var projektet står och vad som saknas mot målet.';
       end if;
-    elsif pl.id is null then
+    elsif pl.id is null
+          -- Codex på #797: en klar plan och ett nytt förslag som väntar på ägaren är byggplanstationen, inte målet.
+          or (pl.status = 'klar' and exists (select 1 from zeus_byggplaner f where f.project_id = bp.id and f.status = 'forslag')) then
       v_station := 'byggplan';
       if exists (select 1 from zeus_byggplaner f where f.project_id = bp.id and f.status = 'forslag') then
         v_lage := 'vantar_dig'; v_vem := 'tobias';
@@ -124,6 +126,14 @@ begin
                         then 'tobias' else 'zeus' end;
           v_varfor := v_stopp || ' ' || v_varfor;
         end if;
+      elsif exists (select 1 from zeus_byggorder x where x.plan_id = pl.id and x.status = 'stoppad') then
+        -- Codex på #797: en stoppad del håller tillbaka nästa (224/227); ägaren tar ställning till den.
+        select x.del_nr, x.titel into o from zeus_byggorder x where x.plan_id = pl.id and x.status = 'stoppad'
+         order by x.del_nr limit 1;
+        v_lage := 'blockerad'; v_vem := 'tobias';
+        v_nasta := 'Ta ställning till den stoppade del ' || o.del_nr || ': ' || left(o.titel, 150);
+        v_varfor := 'Zeus startar ingen ny del medan en del i planen är stoppad. '
+                    || v_klara || ' av ' || v_delar || ' delar är klara.';
       else
         v_lage := 'blockerad'; v_vem := 'zeus';
         v_nasta := 'Nästa del har ingen byggorder';
@@ -208,8 +218,9 @@ declare
     '5. motsägelser mellan board_projects och läget visas, åt båda hållen',
     '6. bara ägaren och Zeus får svar',
     '7. varje rad följer kontraktet',
-    '8. dödade projekt visas inte'];
-  fel text[] := array['ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd'];
+    '8. dödade projekt visas inte',
+    '9. ett nytt planförslag efter en klar plan och en stoppad del visas som väntande på ägaren'];
+  fel text[] := array['ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd'];
   p uuid[] := array[]::uuid[];
   v_ide uuid; v_plan uuid; v_beslut uuid; v_arende uuid; v_arende2 uuid; v_dod uuid; x uuid;
   r jsonb; rad jsonb; j int; v_saknas int; v_nod jsonb;
@@ -401,15 +412,35 @@ begin
     fel[8] := case when exists (select 1 from jsonb_array_elements(zeus_projekt_lage()) e where e ->> 'project_id' = p[1]::text)
                    then 'ett dödat projekt visas' else 'ok' end;
 
+    -- 9: p[6] har en klar plan; ett nytt förslag väntar på ägaren. p[5]:s del stoppas.
+    perform set_config('zeus.byggorder_fn', '1', true);
+    insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering)
+    values (p[6], 2, '[{"titel":"Del ett"}]'::jsonb, 5, repeat('c', 64), 'forslag', 'Prov för 308.');
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set status = 'stoppad' where project_id = p[5];
+    perform set_config('zeus.byggorder_fn', '', true);
+    r := zeus_projekt_lage();
+    fel[9] := null;
+    select e into rad from jsonb_array_elements(r) e where e ->> 'project_id' = p[6]::text;
+    if (rad ->> 'station') || '/' || (rad ->> 'lage') || '/' || (rad ->> 'vem') is distinct from 'byggplan/vantar_dig/tobias' then
+      fel[9] := 'nytt förslag gav ' || coalesce((rad ->> 'station') || '/' || (rad ->> 'lage') || '/' || (rad ->> 'vem'), 'inget');
+    end if;
+    select e into rad from jsonb_array_elements(r) e where e ->> 'project_id' = p[5]::text;
+    if (rad ->> 'lage') || '/' || (rad ->> 'vem') is distinct from 'blockerad/tobias'
+       or coalesce(rad ->> 'nasta_steg', '') not like 'Ta ställning till den stoppade del 1%' then
+      fel[9] := coalesce(fel[9] || '; ', '') || 'stoppad del gav ' || coalesce((rad ->> 'lage') || '/' || (rad ->> 'vem'), '?') || ': ' || coalesce(rad ->> 'nasta_steg', '');
+    end if;
+    fel[9] := coalesce(fel[9], 'ok');
+
     raise exception 'zeus_selftest_rollback';
   exception when others then
     if sqlerrm <> 'zeus_selftest_rollback' then
-      for j in 1 .. 8 loop
+      for j in 1 .. 9 loop
         if fel[j] in ('ok', 'ej körd') or fel[j] is null then fel[j] := 'avbröts: ' || sqlerrm; end if;
       end loop;
     end if;
   end;
-  for j in 1 .. 8 loop
+  for j in 1 .. 9 loop
     test := namn[j]; ok := fel[j] = 'ok'; detalj := fel[j]; return next;
   end loop;
 end $$;
