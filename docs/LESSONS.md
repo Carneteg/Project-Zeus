@@ -1,5 +1,11 @@
 # Lessons ledger
 
+2026-11-13, granskning av parallellitet (Claude, #450): när ett ensamhetsvillkor
+lyfts för en ny sorts körning, läs hela den gamla grindfunktionen. 172:s
+zeus_moln_hinder returnerar korning_pagar före månadstaket, så att nollställa
+just den orsaken hoppade över budgetkontrollen. Ett stopp måste också spärras
+både där ordrar skapas och där körningar väljs. Källa: #450, heads 7bd9003 och
+f0eae15.
 2026-11-11, nummerkrock K3 (Claude): ett migreringsnummer är inte säkrat förrän
 filen är pushad. Reservationen i #143 räckte inte: PR 556 tog 286 medan K3 låg
 lokalt. Pusha grenen tidigt, även utan PR när taket på tre är nått, och
@@ -1030,3 +1036,11 @@ tidsmatchande PostgREST-stack i månadsmätningen, samt senare GET200.
 Läs faktiska loggar med query_logs innan en ny behörighetsväg föreslås;
 avbrottsstället bevisar inte en enskild funktions hela körtid. Se
 [läsprovet](reviews/COCKPIT-A-LASPROV-2026-11-12.md).
+
+## 2026-11-13 — En ny fail-closed-spärr får inte gå före avstämningen av en redan gjord extern effekt
+
+Vid granskningen av #227 lades kontrollen av projektkontexten före 143:s `avstam_projektleverans`. Ett kontextfel kunde då
+sätta ett parkerat uppdrag med en redan gjord push till `failed` utan avstämning. När en ny spärr läggs före modellanropet
+ska den ligga efter de vägar som inte kör någon modell men stämmer av något som redan har hänt (push, publicering, kvitto).
+Bevisa ordningen med ett test där den nya spärren kastar ett fel medan effekten väntar, och kör testet mot koden före
+rättningen. Skriv också granskarens utlåtande i `docs/OVERLAMNING.md` samma dag: ett ACK som bara finns i chatten räknas inte.
