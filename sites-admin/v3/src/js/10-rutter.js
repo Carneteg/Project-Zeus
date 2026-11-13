@@ -5,7 +5,7 @@ const NIVAER={global:'Global',projekt:'Projekt',zeus:'Zeus · systemet'};
 const RUTTER=[
  {id:'hem',niva:'global',etikett:'Hem',beskrivning:'Beställ, se vad som väntar och hur det går för projekten.'},
  {id:'karta',niva:'global',etikett:'Zeus just nu',beskrivning:'Hur Zeus är byggt, vad som väntar på dig, vad som pågår och vad som kommer härnäst.'},
- {id:'cockpit',niva:'global',etikett:'Cockpit',beskrivning:'Zeus, agenterna och projekten. Samma karta, tydligare arbete.'},
+ {id:'cockpit',niva:'global',etikett:'Zeus',beskrivning:'Arbetet, besluten och projekten på ett ställe.'},
  {id:'beslut',niva:'global',etikett:'Beslutskö',beskrivning:'Alla beslut som väntar på dig, från projekten och från Zeus.'},
  {id:'ekonomi',niva:'global',etikett:'Ekonomi',beskrivning:'Kostnad, budget och netto, uppdelat på projekt och Zeus.'},
  {id:'arkiv',niva:'global',etikett:'Arkiv',beskrivning:'Avslagna idéer, stoppade projekt och avbrutet arbete.'},
@@ -30,9 +30,10 @@ const RUTTER=[
 const RUTT=Object.fromEntries(RUTTER.map(r=>[r.id,r]));
 const UUID='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const CELL_HASH=new RegExp('^projekt/('+UUID+')(?:/(arbetsrum|styrning|roadmap|agent|underhuven|drift))?$');
-// Hash -> {rutt, projekt}. Okända adresser leder till Hem.
+// Hash -> {rutt, projekt}. Tom adress öppnar Zeus startsida; äldre djupadresser bevaras.
 function tolkaHash(hash){
  const id=String(hash||'').replace(/^#/,'');
+ if(!id)return {rutt:RUTT.cockpit,projekt:null};
  const cell=CELL_HASH.exec(id);
  if(cell)return {rutt:RUTT['projekt/'+(cell[2]||'arbetsrum')],projekt:cell[1]};
  if(Object.hasOwn(RUTT,id)&&!RUTT[id].cell)return {rutt:RUTT[id],projekt:null};
@@ -43,21 +44,21 @@ function ruttHref(r,projekt){return '#'+(r.cell?(projekt?'projekt/'+projekt+'/'+
 // Fyra arbetsytor; detaljverktygen visas i sitt sammanhang. Alla gamla adresser finns kvar.
 function menyOmrade(r){
  if(r.niva==='projekt')return 'portfolj';
- if(r.niva==='zeus'||['hem','karta','arkiv'].includes(r.id))return 'zeus';
- return ['beslut','ekonomi'].includes(r.id)?r.id:'cockpit';
+ if(r.id==='ekonomi')return 'ekonomi';
+ if(r.niva==='zeus')return 'zeus/installningar';
+ return 'cockpit';
 }
 function ritaMeny(aktiv){
  const omrade=menyOmrade(aktiv);
- const lank=(id,namn,ikon,farg)=>'<a class="niva-'+RUTT[id].niva+' meny-val '+farg+(omrade===id?' aktiv-grupp':'')+'" href="#'+id+'"'+(aktiv.id===id?' aria-current="page"':'')+'><span class="meny-ikon" aria-hidden="true">'+ikon+'</span><span>'+namn+'</span>'+(id==='beslut'?'<span class="antal num" id="beslutAntal" hidden></span>':'')+(id==='zeus'?'<span class="meny-pil" aria-hidden="true">↗</span>':'')+'</a>';
+ const lank=(id,namn,ikon,farg)=>'<a class="niva-'+RUTT[id].niva+' meny-val '+farg+(omrade===id?' aktiv-grupp':'')+'" href="#'+id+'"'+(aktiv.id===id?' aria-current="page"':'')+'><span class="meny-ikon" aria-hidden="true">'+ikon+'</span><span>'+namn+'</span>'+(id==='cockpit'?'<span class="antal num" id="beslutAntal" hidden></span>':'')+'</a>';
  $('meny').innerHTML='<p class="meny-rubrik arbetsyta">Arbetsyta</p><div class="meny-primar">'
-  +lank('cockpit','Cockpit','◇','bla')+lank('portfolj','Projekt','▦','gron')+lank('beslut','Beslut','◇','orange')+lank('ekonomi','Ekonomi','↗','cyan')
-  +'</div><div class="meny-not"><i aria-hidden="true"></i><strong>Från idé till leverans.</strong><p>En plats för arbetet.<br>Du behåller riktningen.</p></div>'
-  +'<div class="meny-system"><p class="meny-rubrik">Systemet</p>'+lank('zeus','Zeus','ϟ','violett')+'</div>';
+  +lank('cockpit','Zeus','◎','violett')+lank('portfolj','Projekt','▦','gron')+lank('ekonomi','Ekonomi','↗','cyan')+lank('zeus/installningar','Inställningar','⚙','violett')+'</div>';
  const sekundar=$('sekunderMeny');
  if(sekundar){
   let rader=[];
   if(omrade==='portfolj')rader=RUTTER.filter(r=>r.niva==='projekt'&&(!r.cell||valtProjekt));
-  else if(omrade==='zeus')rader=RUTTER.filter(r=>r.niva==='zeus'||['hem','karta','arkiv'].includes(r.id));
+  else if(omrade==='zeus/installningar'&&aktiv.id!=='zeus/installningar')rader=RUTTER.filter(r=>r.niva==='zeus');
+  else if(omrade==='cockpit'&&aktiv.id!=='cockpit')rader=RUTTER.filter(r=>['cockpit','beslut','hem','karta','arkiv'].includes(r.id));
   sekundar.innerHTML=rader.map(r=>'<a class="niva-'+r.niva+'" href="'+ruttHref(r,valtProjekt)+'"'+(r===aktiv?' aria-current="page"':'')+'>'+esc(r.etikett)+'</a>').join('');
   sekundar.hidden=!rader.length;
  }
@@ -83,6 +84,7 @@ async function visaRutt(hash,fokus=false){
  const {rutt,projekt}=tolkaHash(hash);
  if(projekt)valtProjekt=projekt;
  ritaMeny(rutt);
+ document.body?.setAttribute?.('data-vy',rutt.id);
  const n=$('vyNiva');n.textContent=rutt.id==='cockpit'?'Kommandobryggan':NIVAER[rutt.niva];n.className='vy-niva '+rutt.niva;
  $('vyRubrik').textContent=rutt.etikett;$('vyBeskrivning').textContent=rutt.beskrivning;
  document.title=rutt.etikett+' · Kommandobryggan';
@@ -191,3 +193,14 @@ setInterval(()=>{omritningsTick++;if(aktuellRutt?.id==='cockpit'||omritningsTick
 // Fliken blir synlig igen: läs direkt i stället för att vänta upp till 20 s på gammal data.
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)omritaOmMojligt();});
 window.addEventListener('hashchange',()=>visaRutt(location.hash,true));
+
+// Samma synliga och upplästa status i alla vyer; okänt skiljs från verifierat 0.
+function satBeslutAntal(n){
+ const a=$('beslutAntal');if(!a)return;
+ const kant=Number.isInteger(n)&&n>=0;
+ const etikett=kant?n+' beslut väntar':'Beslutsantal okänt';
+ a.hidden=kant&&n===0;
+ a.textContent=kant?String(n):'?';
+ a.setAttribute?.('aria-label',etikett);
+ a.setAttribute?.('title',etikett);
+}
