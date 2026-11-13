@@ -2,14 +2,14 @@
 --
 -- I 304 är kalla_at för PR-raderna max(zeus_agent_pr.rapporterad_at). rapporterad_at flyttas bara när en PR läggs
 -- till eller ändras, så en lugn dag ser en fungerande rapportering ut som en som stått still.
--- 1. zeus_agent_pr_rapport: en rad med tiden för senaste lyckade zeus_agent_pr_rapportera. Bara ägaren läser.
--- 2. zeus_agent_pr_rapportera: 304:s kropp ordagrant plus en sista sats som sätter senast_at. Rättigheterna är
---    desamma (bara service_role). scripts/agent_aktivitet.py skickar också en tom lista, så tiden flyttas även när
---    inga PR:er uppdaterats inom fönstret.
+-- 1. zeus_agent_pr_rapport: en rad med tiden för senaste lyckade rapport. Bara ägaren läser.
+-- 2. zeus_agent_pr_rapport_klar(): sätter tiden. Bara service_role. scripts/agent_aktivitet.py anropar den först när
+--    alla omgångar till zeus_agent_pr_rapportera har lyckats, också en lugn dag utan ändrade PR:er.
+--    zeus_agent_pr_rapportera ändras inte.
 -- 3. zeus_pagar_nu: som 304, men kalla_at för PR-raderna är senast_at (finns ingen rapport än: som förut).
 -- 4. zeus_selftest_pagar_nu_305(): security invoker (byter roll), körs av postgres, rullas tillbaka.
 --
--- Kräver 304. Ingen ny security definer som authenticated kan köra. Inga rader ändras eller raderas.
+-- Kräver 304. Ingen ny security definer som authenticated kan köra. Inga befintliga rader ändras eller raderas.
 -- Ingen transaktionskontroll (driftgrinden kör filen). Återställning: supabase/rollback/305_pagar_nu_rapport.sql.
 
 do $ordning305$ begin
@@ -31,92 +31,22 @@ create policy zeus_agent_pr_rapport_agaren_laser on zeus_agent_pr_rapport for se
 revoke all on zeus_agent_pr_rapport from public, anon, authenticated, service_role;
 grant select on zeus_agent_pr_rapport to authenticated, service_role;
 
--- ================================================================ 2. rapporteringen
+-- ================================================================ 2. rapporteringen är klar
 
-create or replace function zeus_agent_pr_rapportera(p_rader jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
-declare
-  r jsonb;
-  v_nr int; v_gren text; v_agent text; v_tillstand text; v_sha text;
-  v_skapad timestamptz; v_uppd timestamptz; v_merg timestamptz; v_commit timestamptz;
-  v_ny boolean;
-  v_nya int := 0; v_uppdaterade int := 0;
+-- Anropas av scripts/agent_aktivitet.py först när alla omgångar till zeus_agent_pr_rapportera har lyckats. En körning
+-- som faller efter första omgången flyttar alltså inte tiden (Codex på #781). zeus_agent_pr_rapportera ändras inte.
+create or replace function zeus_agent_pr_rapport_klar()
+returns timestamptz language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   if zeus_request_role() <> 'service_role' then
     raise exception 'zeus_spärr: bara agentaktiviteten rapporterar';
   end if;
-  if p_rader is null or jsonb_typeof(p_rader) <> 'array' then
-    raise exception 'zeus_spärr: p_rader ska vara en lista';
-  end if;
-  if jsonb_array_length(p_rader) > 100 then
-    raise exception 'zeus_spärr: högst 100 rader per anrop';
-  end if;
-  for r in select value from jsonb_array_elements(p_rader) loop
-    if jsonb_typeof(r) <> 'object' then
-      raise exception 'zeus_spärr: varje rad ska vara ett objekt';
-    end if;
-    begin
-      v_nr := (r ->> 'pr_nummer')::int;
-      v_skapad := (r ->> 'skapad_at')::timestamptz;
-      v_uppd := (r ->> 'uppdaterad_at')::timestamptz;
-      v_merg := (r ->> 'mergad_at')::timestamptz;
-      v_commit := (r ->> 'senaste_commit_at')::timestamptz;
-    exception when others then
-      raise exception 'zeus_spärr: ogiltigt PR-nummer eller datum';
-    end;
-    if v_nr is null or v_nr <= 0 then
-      raise exception 'zeus_spärr: pr_nummer saknas';
-    end if;
-    if v_skapad is null or v_uppd is null then
-      raise exception 'zeus_spärr: skapad_at och uppdaterad_at krävs (PR #%)', v_nr;
-    end if;
-    v_gren := btrim(coalesce(r ->> 'gren', ''));
-    if length(v_gren) not between 1 and 255 then
-      raise exception 'zeus_spärr: grenen saknas eller är för lång (PR #%)', v_nr;
-    end if;
-    v_tillstand := r ->> 'tillstand';
-    if v_tillstand is null or v_tillstand not in ('oppen', 'utkast', 'mergad', 'stangd') then
-      raise exception 'zeus_spärr: okänt tillstånd (PR #%)', v_nr;
-    end if;
-    v_sha := nullif(lower(btrim(coalesce(r ->> 'head_sha', ''))), '');
-    if v_sha is not null and v_sha !~ '^[0-9a-f]{40}$' then
-      raise exception 'zeus_spärr: head_sha ska vara 40 hexadecimala tecken (PR #%)', v_nr;
-    end if;
-    -- 304: kimi/ = kimi och zeus-drift-godkand/ = drift (driftflödets kvitto-PR:er).
-    v_agent := case
-      when v_gren like 'claude/%' then 'claude_code'
-      when v_gren like 'codex/%' then 'codex'
-      when v_gren like 'koordinator/%' then 'kimi'
-      when v_gren like 'kimi/%' then 'kimi'
-      when v_gren like 'zeus-drift-godkand/%' then 'drift'
-      when v_gren like 'zeus/%' then 'zeus_byggare'
-      when v_gren like 'research/%' then 'research'
-      else 'annat' end;
-
-    v_ny := null;
-    insert into zeus_agent_pr as p (pr_nummer, agent, gren, titel, tillstand, head_sha, skapad_at, uppdaterad_at,
-                                    mergad_at, senaste_commit_at)
-    values (v_nr, v_agent, v_gren, left(coalesce(r ->> 'titel', ''), 200), v_tillstand, v_sha, v_skapad, v_uppd,
-            v_merg, v_commit)
-    on conflict (pr_nummer) do update
-      set agent = excluded.agent, gren = excluded.gren, titel = excluded.titel, tillstand = excluded.tillstand,
-          head_sha = excluded.head_sha, skapad_at = excluded.skapad_at, uppdaterad_at = excluded.uppdaterad_at,
-          mergad_at = excluded.mergad_at,
-          senaste_commit_at = coalesce(excluded.senaste_commit_at, p.senaste_commit_at),
-          rapporterad_at = now()
-      where p.uppdaterad_at < excluded.uppdaterad_at
-    returning (xmax = 0) into v_ny;
-    if v_ny then v_nya := v_nya + 1;
-    elsif v_ny is not null then v_uppdaterade := v_uppdaterade + 1;
-    end if;
-  end loop;
-  -- 305: tiden för senaste lyckade rapport, också när ingen PR ändrades.
   insert into zeus_agent_pr_rapport (id, senast_at) values (true, now())
   on conflict (id) do update set senast_at = excluded.senast_at;
-  return jsonb_build_object('nya', v_nya, 'uppdaterade', v_uppdaterade);
+  return now();
 end $$;
-revoke all on function zeus_agent_pr_rapportera(jsonb) from public, anon, authenticated, service_role;
-grant execute on function zeus_agent_pr_rapportera(jsonb) to service_role;
+revoke all on function zeus_agent_pr_rapport_klar() from public, anon, authenticated, service_role;
+grant execute on function zeus_agent_pr_rapport_klar() to service_role;
 
 -- ================================================================ 3. vyn
 
@@ -159,7 +89,7 @@ declare
   a record;
 begin
   begin
-    -- 1. En rapport utan ändrade PR:er (tom lista) sätter ändå senaste rapport.
+    -- 1. zeus_agent_pr_rapportera ensam flyttar inte tiden; zeus_agent_pr_rapport_klar sätter den.
     msg := null;
     delete from zeus_agent_pr_rapport where true;
     perform set_config('request.jwt.claims', agent_claims, true);
@@ -167,10 +97,16 @@ begin
     s := zeus_agent_pr_rapportera('[]'::jsonb);
     reset role;
     if s <> '{"nya": 0, "uppdaterade": 0}'::jsonb then msg := 'den tomma rapporten gav ' || s::text; end if;
-    if msg is null and (select senast_at from zeus_agent_pr_rapport) is distinct from now() then
-      msg := 'senaste rapport sattes inte';
+    if msg is null and exists (select 1 from zeus_agent_pr_rapport) then
+      msg := 'zeus_agent_pr_rapportera satte tiden före klar';
     end if;
-    test := 'en tom rapport sätter senaste rapport';
+    set local role service_role;
+    perform zeus_agent_pr_rapport_klar();
+    reset role;
+    if msg is null and (select senast_at from zeus_agent_pr_rapport) is distinct from now() then
+      msg := 'senaste rapport sattes inte av klar';
+    end if;
+    test := 'bara zeus_agent_pr_rapport_klar sätter senaste rapport';
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
     -- 2. Vyns kalla_at för en PR-rad är senaste rapport, också när PR:en rapporterades tidigare.
@@ -204,6 +140,9 @@ begin
        or has_function_privilege('authenticated', 'zeus_agent_pr_rapportera(jsonb)', 'execute')
        or has_function_privilege('anon', 'zeus_agent_pr_rapportera(jsonb)', 'execute')
        or not has_function_privilege('service_role', 'zeus_agent_pr_rapportera(jsonb)', 'execute')
+       or has_function_privilege('authenticated', 'zeus_agent_pr_rapport_klar()', 'execute')
+       or has_function_privilege('anon', 'zeus_agent_pr_rapport_klar()', 'execute')
+       or not has_function_privilege('service_role', 'zeus_agent_pr_rapport_klar()', 'execute')
        or not (select coalesce(reloptions, '{}') @> array['security_invoker=true'] from pg_class where oid = 'zeus_pagar_nu'::regclass) then
       msg := 'en roll har fel rättigheter';
     end if;

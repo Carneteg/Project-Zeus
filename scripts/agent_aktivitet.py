@@ -89,6 +89,16 @@ class Zeus:
             raise RuntimeError("PR:erna kunde inte rapporteras (HTTP %s): %s" % (code, msg))
         return svar
 
+    def rapport_klar(self):
+        """Tiden för senaste lyckade rapport (305). Anropas först när alla omgångar har lyckats. Före 305: inget."""
+        code, svar = _req(self.url + "/rest/v1/rpc/zeus_agent_pr_rapport_klar", "POST", self.h, {})
+        if code == 404 and isinstance(svar, dict) and svar.get("code") == "PGRST202":
+            return False
+        if code != 200:
+            msg = svar.get("message") if isinstance(svar, dict) else None
+            raise RuntimeError("tiden för senaste rapport kunde inte sättas (HTTP %s): %s" % (code, msg))
+        return True
+
     def lagrade_oppna(self):
         """PR-numren som står som öppna eller utkast i zeus_agent_pr. Före 221 (tabellen saknas) en tom lista."""
         code, svar = _req(self.url + "/rest/v1/zeus_agent_pr?select=pr_nummer&tillstand=in.(oppen,utkast)"
@@ -241,11 +251,13 @@ def kor(gh, zeus, nu=None):
             commit_at = commit_datum(gh, (p.get("head") or {}).get("sha"))
         rader.append(rad(p, commit_at))
     nya = uppdaterade = 0
-    # Också en tom lista skickas, så att tiden för senaste lyckade rapport (304) flyttas en lugn dag.
+    # Också en tom lista skickas, så att en lugn dag prövar att rapporteringen fungerar.
     for i in range(0, max(len(rader), 1), OMGANG):
         svar = zeus.rapportera(rader[i:i + OMGANG])
         nya += int(svar.get("nya", 0))
         uppdaterade += int(svar.get("uppdaterade", 0))
+    # Först när alla omgångar lyckats flyttas tiden för senaste rapport (305; Codex på #781). Ett fel ovan når hit aldrig.
+    zeus.rapport_klar()
     return "%d PR:er rapporterade: %d nya, %d uppdaterade" % (len(rader), nya, uppdaterade)
 
 

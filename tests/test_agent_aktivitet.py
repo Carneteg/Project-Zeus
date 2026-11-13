@@ -23,6 +23,7 @@ NYCKEL = "hemlig-service-nyckel-221"
 GH = "https://api.github.com/repos/Carneteg/Project-Zeus"
 RPC = "https://zeus.example/rest/v1/rpc/zeus_agent_pr_rapportera"
 RPC_DRIFT = "https://zeus.example/rest/v1/rpc/zeus_drift_vantar_rapportera"
+RPC_KLAR = "https://zeus.example/rest/v1/rpc/zeus_agent_pr_rapport_klar"
 LAGRADE = ("https://zeus.example/rest/v1/zeus_agent_pr?select=pr_nummer&tillstand=in.(oppen,utkast)"
            "&order=pr_nummer&limit=1000")
 NU = dt.datetime(2026, 11, 5, 12, 0, tzinfo=dt.timezone.utc)
@@ -54,6 +55,8 @@ class FalskHttp:
         body = json.loads(req.data) if req.data else None
         self.anrop.append((req.get_method(), req.full_url, dict(req.header_items()), body))
         status, data = self.svar[(req.get_method(), req.full_url)]
+        if isinstance(status, list):  # en följd av svar, ett per anrop
+            status, data = status.pop(0)
         if status >= 400:
             raise urllib.error.HTTPError(req.full_url, status, "fel", {}, io.BytesIO(json.dumps(data).encode()))
         return Svar(status, data)
@@ -68,7 +71,8 @@ def pr(nr, gren, uppd="2026-11-05T11:00:00Z", state="open", draft=False, merged_
 def kor(svar, rot=None):
     # 304: de väntande installationerna rapporteras efter PR:erna; utan eget svar i provet godtar RPC:n listan.
     svar = {("POST", RPC_DRIFT): (200, {"antal": 0}), ("GET", LAGRADE): (200, []),
-            ("POST", RPC): (200, {"nya": 0, "uppdaterade": 0}), **svar}
+            ("POST", RPC): (200, {"nya": 0, "uppdaterade": 0}),
+            ("POST", RPC_KLAR): (200, "2026-11-05T12:00:00+00:00"), **svar}
     http = FalskHttp(svar)
     ut, fel = io.StringIO(), io.StringIO()
     env = {"GITHUB_TOKEN": "gh-token", "SUPABASE_URL": "https://zeus.example", "SUPABASE_SERVICE_ROLE_KEY": NYCKEL}
@@ -269,8 +273,8 @@ class Vantande(unittest.TestCase):
             }, rot=Path(d))
         self.assertEqual(kod, 0, logg)
         poster = [(a[1], a[3]) for a in http.anrop if a[0] == "POST"]
-        self.assertEqual([u for u, _ in poster], [RPC, RPC_DRIFT])
-        self.assertEqual(poster[1][1], {"p_rader": [{"nummer": "303", "har_ja": True, "sql_sha256": SHA303},
+        self.assertEqual([u for u, _ in poster], [RPC, RPC_KLAR, RPC_DRIFT])
+        self.assertEqual(poster[2][1], {"p_rader": [{"nummer": "303", "har_ja": True, "sql_sha256": SHA303},
                                                     {"nummer": "304", "har_ja": False, "sql_sha256": None}]})
         self.assertEqual(http.anrop[-1][2].get("Authorization"), "Bearer " + NYCKEL)
         self.assertIn("2 väntande installationer rapporterade", logg)
@@ -390,6 +394,52 @@ class Arbetsflode(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SenasteRapport(unittest.TestCase):
+    """Codex på #781: tiden för senaste rapport flyttas först när alla omgångar har lyckats."""
+
+    def _tva_omgangar(self, andra):
+        sida1 = [pr(1000 - i, "codex/x", state="closed") for i in range(100)]
+        sida2 = [pr(800 - i, "codex/y", state="closed") for i in range(5)]
+        return kor({
+            ("GET", lista(1)): (200, sida1),
+            ("GET", lista(2)): (200, sida2),
+            ("POST", RPC): ([(200, {"nya": 100, "uppdaterade": 0}), andra], None),
+        })
+
+    def test_klar_efter_sista_omgangen(self):
+        kod, http, logg = self._tva_omgangar((200, {"nya": 5, "uppdaterade": 0}))
+        self.assertEqual(kod, 0, logg)
+        posts = [a[1] for a in http.anrop if a[0] == "POST" and a[1] in (RPC, RPC_KLAR)]
+        self.assertEqual(posts, [RPC, RPC, RPC_KLAR])
+
+    def test_fel_i_senare_omgang_satter_inte_tiden(self):
+        kod, http, logg = self._tva_omgangar((500, {"message": "fel"}))
+        self.assertEqual(kod, 1, logg)
+        self.assertEqual(len([a for a in http.anrop if a[1] == RPC]), 2)
+        self.assertFalse([a for a in http.anrop if a[1] == RPC_KLAR])
+
+    def test_tom_rapport_satter_tiden(self):
+        kod, http, logg = kor({("GET", lista()): (200, [])})
+        self.assertEqual(kod, 0, logg)
+        self.assertEqual([a[1] for a in http.anrop if a[1] in (RPC, RPC_KLAR)], [RPC, RPC_KLAR])
+
+    def test_fore_305_ar_korningen_gron(self):
+        kod, http, logg = kor({
+            ("GET", lista()): (200, []),
+            ("POST", RPC_KLAR): (404, {"code": "PGRST202", "message": "Could not find the function"}),
+        })
+        self.assertEqual(kod, 0, logg)
+
+    def test_fel_i_klar_ger_rod_korning(self):
+        kod, http, logg = kor({
+            ("GET", lista()): (200, []),
+            ("POST", RPC_KLAR): (500, {"message": "fel"}),
+        })
+        self.assertEqual(kod, 1, logg)
+        self.assertIn("tiden för senaste rapport", logg)
+        self.assertNotIn(NYCKEL, logg)
 
 
 class Efterkoll(unittest.TestCase):
