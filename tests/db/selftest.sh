@@ -910,4 +910,27 @@ if [ "$(printf '%s\n' "$a308" | grep -cx 'st308:9/9')" = "2" ] && printf '%s\n' 
 else
   echo "308: $a308" >&2; fail=1
 fi
+# 309: gamla tekniska larm blir inga ägarfrågor (Tobias 2026-11-13: "Yes to build point 2"). I en kastbar kopia:
+# självtestet, återställningen (309:s text borta ur båda funktionerna, hjälpfunktionen borttagen), en ny körning av
+# 309, en andra körning (idempotent) och självtestet igen. Båda gångerna ska alla rader vara ok.
+db309="${DB}_309_$$"
+createdb --template="$DB" -- "$db309"
+if a309=$({ echo "select 'st309:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_gamla_larm_309();";
+            cat "$REPO/supabase/rollback/309_gamla_larm_fragas_inte.sql"; echo;
+            echo "select 'efter_ater:' || (position('309' in pg_get_functiondef('zeus_beteendevakt_kor(uuid[],timestamptz)'::regprocedure)) + position('309' in pg_get_functiondef('zeus_utredning_agarfraga_269(uuid)'::regprocedure)))
+                  || ':' || (position('x.forsok = 0 loop' in pg_get_functiondef('zeus_beteendevakt_kor(uuid[],timestamptz)'::regprocedure)) > 0)
+                  || ':' || coalesce(to_regprocedure('zeus_beteende_fraga_inaktuell_309(uuid)')::text, 'borta');";
+            cat "$REPO/supabase/migrations/309_gamla_larm_fragas_inte.sql"; echo;
+            cat "$REPO/supabase/migrations/309_gamla_larm_fragas_inte.sql"; echo;
+            echo "select 'st309:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_gamla_larm_309();"; } \
+          | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db309" 2>&1); then
+  dropdb -- "$db309"
+else
+  dropdb -- "$db309"; echo "309 återställning och omkörning misslyckades: $a309" >&2; fail=1
+fi
+if [ "$(printf '%s\n' "$a309" | grep -cx 'st309:6/6')" = "2" ] && printf '%s\n' "$a309" | grep -qx 'efter_ater:0:true:borta'; then
+  echo "309: självtest 6/6, återställning till 264 och 269, omkörning och självtest 6/6 igen ok"
+else
+  echo "309: $a309" >&2; fail=1
+fi
 exit $fail
