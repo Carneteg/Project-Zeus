@@ -114,7 +114,7 @@ begin
       v_station := 'bygg';
       v_delar := coalesce(jsonb_array_length(pl.delar), 0);
       select count(distinct x.del_nr) into v_klara from zeus_byggorder x where x.plan_id = pl.id and x.status = 'godkand';
-      select x.id, x.del_nr, x.titel, x.status, x.uppdaterad_at into o from zeus_byggorder x
+      select x.id, x.del_nr, x.titel, x.status, x.uppdaterad_at, x.granskare_leverantor, x.granskare_modell into o from zeus_byggorder x
        where x.plan_id = pl.id and x.status in ('byggs', 'granskas', 'planerad')
        order by case x.status when 'granskas' then 0 when 'byggs' then 1 else 2 end, x.del_nr limit 1;
       if o.del_nr is not null then
@@ -126,6 +126,13 @@ begin
         -- En spärr som stoppvakten (206/276) känner till gör delen blockerad, inte pågående (Codex på #797).
         -- Nödstopp, avstängda molnbyggen och byggbudget är ägarens att ändra; övriga spärrar rättar Zeus.
         v_stopp := zeus_stopp_orsak(o.id);
+        -- Codex på #797: under granskning anropar Växeln granskaren, inte byggaren (core.ts). Byggarens spärrar gäller
+        -- då inte; en vald granskare som inte kan anropas gör det.
+        if o.status = 'granskas' and (v_stopp like 'Delen saknar byggare%' or v_stopp like 'Vald byggarmodell%'
+                                      or v_stopp like 'Zeus hittar ingen spärr%') then
+          v_stopp := case when o.granskare_modell is not null and not zeus_modell_anropbar(o.granskare_leverantor, o.granskare_modell)
+                          then 'Vald granskarmodell kan inte anropas av Växeln.' end;
+        end if;
         if v_stopp is not null and v_stopp not like 'Zeus hittar ingen spärr%' then
           v_lage := 'blockerad';
           v_vem := case when v_stopp like 'Nödstoppet%' or v_stopp like 'Molnbyggen%' or v_stopp like 'Byggbudgeten%'
@@ -161,6 +168,23 @@ begin
         v_nasta := 'Zeus tar fram nästa byggplan mot målet';
         v_varfor := case when m.verifierad then m.varde || ' av ' || m.mal || coalesce(' ' || m.enhet, '')
                          else 'Målet mäts inte än (okänt värde).' end;
+        -- Codex på #797: nästa plan har samma spärrar som den första (237), med samma indelning som byggplanstationen.
+        v_hinder := zeus_nasta_plan_hinder(bp.id);
+        if v_hinder like 'budget:%' then
+          v_lage := 'vantar_dig'; v_vem := 'tobias';
+          v_nasta := 'Ge projektet byggbudget för nästa plan, eller låt det vila';
+          v_varfor := btrim(substr(v_hinder, 8)) || ' ' || v_varfor;
+        elsif v_hinder like 'vantar: nödstoppet%' or v_hinder like 'vantar: Zeus planerar inte själv%'
+              or v_hinder like 'vantar: projektets baslinje%' or v_hinder like 'vantar: ägaren sa nej%' then
+          v_lage := 'blockerad'; v_vem := 'tobias';
+          v_nasta := 'Zeus kan inte ta fram nästa byggplan förrän spärren är borta';
+          v_varfor := btrim(substr(v_hinder, 8)) || '. ' || v_varfor;
+        elsif v_hinder like 'vantar: projektets underlag kunde inte läsas%' then
+          v_lage := 'blockerad';
+          v_varfor := btrim(substr(v_hinder, 8)) || '. ' || v_varfor;
+        elsif v_hinder like 'vantar:%' then
+          v_varfor := btrim(substr(v_hinder, 8)) || '. ' || v_varfor;
+        end if;
       end if;
       v_sedan := pl.klar_at;
     end if;
@@ -225,7 +249,7 @@ declare
     '6. bara ägaren och Zeus får svar',
     '7. varje rad följer kontraktet',
     '8. dödade projekt visas inte',
-    '9. ett nytt planförslag efter en klar plan och en stoppad del visas som väntande på ägaren'];
+    '9. nästa plans spärr, ett nytt planförslag efter en klar plan och en stoppad del visas för ägaren'];
   fel text[] := array['ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd'];
   p uuid[] := array[]::uuid[];
   v_ide uuid; v_plan uuid; v_beslut uuid; v_arende uuid; v_arende2 uuid; v_dod uuid; x uuid;
@@ -431,6 +455,33 @@ begin
     fel[8] := case when exists (select 1 from jsonb_array_elements(zeus_projektens_lage()) e where e ->> 'project_id' = p[1]::text)
                    then 'ett dödat projekt visas' else 'ok' end;
 
+    -- 9a: p[6] får ett mål som inte är nått; under nödstopp kan nästa plan inte tas fram (Codex på #797).
+    perform set_config('request.jwt.claims', agare, true);
+    perform zeus_projektmal_satt(p[6], 10, 'betalda_kop', 'stripe');
+    perform set_config('request.jwt.claims', '', true);
+    update zeus_installningar set varde = 'true' where nyckel = 'nodstopp';
+    select e into rad from jsonb_array_elements(zeus_projektens_lage()) e where e ->> 'project_id' = p[6]::text;
+    update zeus_installningar set varde = v_nod where nyckel = 'nodstopp';
+    fel[9] := null;
+    if (rad ->> 'station') || '/' || (rad ->> 'lage') || '/' || (rad ->> 'vem') is distinct from 'mal/blockerad/tobias'
+       or coalesce(rad ->> 'varfor', '') not like 'nödstoppet är på%' then
+      fel[9] := 'nästa plans spärr syns inte: ' || coalesce((rad ->> 'station') || '/' || (rad ->> 'lage') || '/' || (rad ->> 'vem') || ' ' || (rad ->> 'varfor'), 'inget');
+    end if;
+
+    -- 9b: p[5]:s del granskas utan vald byggare och utan granskare; byggarens spärr gäller inte under granskning.
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set status = 'granskas', bygg_leverantor = null, bygg_modell = null,
+                              granskare_leverantor = null, granskare_modell = null
+     where project_id = p[5];
+    perform set_config('zeus.byggorder_fn', '', true);
+    update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
+    update zeus_installningar set varde = 'true' where nyckel = 'bygge.molnet';
+    select e into rad from jsonb_array_elements(zeus_projektens_lage()) e where e ->> 'project_id' = p[5]::text;
+    update zeus_installningar set varde = v_nod where nyckel = 'nodstopp';
+    if (rad ->> 'lage') is distinct from 'zeus_arbetar' or coalesce(rad ->> 'nasta_steg', '') not like 'Granskar del 1%' then
+      fel[9] := coalesce(fel[9] || '; ', '') || 'granskningen gav ' || coalesce((rad ->> 'lage') || ': ' || (rad ->> 'nasta_steg') || ' / ' || coalesce(rad ->> 'varfor', ''), 'inget');
+    end if;
+
     -- 9: p[6] har en klar plan; ett nytt förslag väntar på ägaren. p[5]:s del stoppas.
     perform set_config('zeus.byggorder_fn', '1', true);
     insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering)
@@ -439,10 +490,9 @@ begin
     update zeus_byggorder set status = 'stoppad' where project_id = p[5];
     perform set_config('zeus.byggorder_fn', '', true);
     r := zeus_projektens_lage();
-    fel[9] := null;
     select e into rad from jsonb_array_elements(r) e where e ->> 'project_id' = p[6]::text;
     if (rad ->> 'station') || '/' || (rad ->> 'lage') || '/' || (rad ->> 'vem') is distinct from 'byggplan/vantar_dig/tobias' then
-      fel[9] := 'nytt förslag gav ' || coalesce((rad ->> 'station') || '/' || (rad ->> 'lage') || '/' || (rad ->> 'vem'), 'inget');
+      fel[9] := coalesce(fel[9] || '; ', '') || 'nytt förslag gav ' || coalesce((rad ->> 'station') || '/' || (rad ->> 'lage') || '/' || (rad ->> 'vem'), 'inget');
     end if;
     select e into rad from jsonb_array_elements(r) e where e ->> 'project_id' = p[5]::text;
     if (rad ->> 'lage') || '/' || (rad ->> 'vem') is distinct from 'blockerad/tobias'
