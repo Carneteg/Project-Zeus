@@ -4,7 +4,6 @@
   "title": "RPC zeus_projektens_lage(): ett läge per projekt, en källa (308, projektresan etapp 1)",
   "description": "En rad per projekt som inte är dödat. station: den första på standardresan (ide, baslinje, byggplan, bygg, mal) som inte är klar. lage: pausad, vantar_dig (något väntar på ägaren), blockerad (ett hinder stoppar Zeus), zeus_arbetar, klar (målet är nått). vem: den som agerar härnäst. vantar_pa_dig: exakt projektets rader i zeus_beslutsko plus ägarens öppna ärenden (kalla arende), varje post en gång. motsagelser: när board_projects säger något annat än läget; visas som fel att rätta.",
   "type": "array",
-  "maxItems": 200,
   "items": {
     "type": "object",
     "additionalProperties": false,
@@ -20,7 +19,6 @@
       "sedan": {"type": ["string", "null"]},
       "vantar_pa_dig": {
         "type": "array",
-        "maxItems": 200,
         "items": {
           "type": "object",
           "additionalProperties": false,
