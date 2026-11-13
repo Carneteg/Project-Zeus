@@ -1,0 +1,8 @@
+{
+  "recorded_utc": "2026-11-13T02:42:35.104259+00:00",
+  "local_server_stopped": true,
+  "cluster_and_socket_deleted": true,
+  "test_cron_jobs_deleted_with_cluster": true,
+  "downloaded_tools_and_source_deleted": true,
+  "production_touched": false
+}

@@ -1,5 +1,28 @@
 # Läget och planen för Zeus
 
+## K8: natt 13 november och granskningsunderlag
+
+Main är återläst som `d272f70c`. Nattjobb 3/run57223 misslyckades
+13 november 02:15–02:17 UTC med statement timeout efter 120 sekunder;
+0 svitkvitton sparades. Även 11 och 12 november gav timeout. Tre gröna
+nätter med molnet på är fortfarande inte verifierade.
+
+Codex har gjort ett isolerat lokalt prov med PostgreSQL 17.6 och pg_cron
+v1.6.4. Ursprungligt kommando avbröts vid 120 s; ett föreslaget kommando
+med egen 300 s-gräns klarade 130 s och avbröt 310 s-provet vid 300 s.
+Återställning, idempotens, föreversionsspärrar och parallellt annat jobb
+passerade. Alla lokala testresurser är borttagna. Se det
+[versionsbundna underlaget](../reviews/k8-job3-2026-11-13/README.md).
+Det är inte en migration eller driftorder: BK-C, motpartsläsning och
+relevanta isolerade Supabase-/rollbackprov samt giltigt ägarja och
+ordinarie driftflöde återstår före ett införande. Ingen global tidsgräns,
+produktionens cronjobb eller annat schema har ändrats.
+
+Cockpit B/C ligger kvar hos Codex i #775, head `8dcb3d96`, med fyra gröna
+kodjobb men utan faktisk Claude-kvittens. Claude äger även rättningen av
+P2-statusfyndet i #777/head `22a27ca`. Dessa kandidater ändras inte av K8:s
+underlag. Äldre daterade kvitton nedan bevaras som historik.
+
 ## Kvittosynk — 2026-11-12 15:28 UTC
 
 Källor: main `7558ee5e`, faktisk GitHub-CI, skrivskyddad DB-läsning och

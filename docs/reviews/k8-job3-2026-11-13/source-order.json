@@ -1,0 +1,53 @@
+{
+  "time_utc": "2026-11-13T01:32:41.222170+00:00",
+  "main": "d272f70ca6f3dbde8778b9e0389706f7629c7889",
+  "scope": "offline source comparison, no database functions executed",
+  "source269_present_in_native": false,
+  "native271_ledger": "20261111154400",
+  "native303_ledger": "20261112201237",
+  "checks": [
+    {
+      "function": "zeus_selftest_incidenter_261",
+      "native_md5": "4eafd3bad2371c467478a7853977c28d",
+      "expected_md5": "4eafd3bad2371c467478a7853977c28d",
+      "exact_match": true,
+      "match_after_crlf_normalization": true
+    },
+    {
+      "function": "zeus_selftest_modellval_anropbar",
+      "native_md5": "1b11e97b6228b6233c4df31f06c8a6ef",
+      "expected_md5": "1b11e97b6228b6233c4df31f06c8a6ef",
+      "exact_match": true,
+      "match_after_crlf_normalization": true
+    },
+    {
+      "function": "zeus_selftest_nya_leverantorer_225",
+      "native_md5": "f81ca9394683e1e6fc609362b9822322",
+      "expected_md5": "f81ca9394683e1e6fc609362b9822322",
+      "exact_match": true,
+      "match_after_crlf_normalization": true
+    },
+    {
+      "function": "zeus_selftest_skriva_tak",
+      "native_md5": "04fb3f02407c120274b2a856eaa3f93f",
+      "expected_md5": "04fb3f02407c120274b2a856eaa3f93f",
+      "exact_match": true,
+      "match_after_crlf_normalization": true
+    },
+    {
+      "function": "zeus_selftest_elpris_bort",
+      "native_md5": "1d90d26848741caf307980a020e2fcb2",
+      "expected_md5": "45c938a7d4a3504b63a68cf5e15bcdbd",
+      "exact_match": false,
+      "match_after_crlf_normalization": true
+    },
+    {
+      "function": "zeus_selftest_projektmal",
+      "native_md5": "e4a4e4c2251604612a90c215fa60c735",
+      "expected_md5": "abffe4b566b6e5f6286e798a2023ba58",
+      "exact_match": false,
+      "match_after_crlf_normalization": true
+    }
+  ],
+  "conclusion": "All six common body differences explained by 271 conditional269 contract, installed303 transforms, CRLF or comment. No evidence of faulty271 install from this comparison. No complete runtime/data/hardware parity claim."
+}

@@ -1,0 +1,20 @@
+{
+  "main": "d272f70ca6f3dbde8778b9e0389706f7629c7889",
+  "classification": {
+    "forward": {
+      "class": "BK-C",
+      "reasons": [
+        "farligt: do-blocket använder cron",
+        "do-blocket anropar cron.alter_job, som inte är en känd läsfunktion"
+      ]
+    },
+    "rollback": {
+      "class": "BK-C",
+      "reasons": [
+        "farligt: do-blocket använder cron",
+        "do-blocket anropar cron.alter_job, som inte är en känd läsfunktion"
+      ]
+    }
+  },
+  "scope": "static classification of proposed SQL; not an execution permission"
+}

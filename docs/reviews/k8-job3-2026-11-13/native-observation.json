@@ -1,0 +1,37 @@
+[
+  {
+    "evidence": {
+      "runs": [
+        {
+          "runid": 57223,
+          "result": "ERROR:  canceling statement due to statement timeout\nCONTEXT:  SQL function \"zeus_bygg_tokenunderlag\" statement 1\nSQL function \"zeus_modell_prognos_sek\" statement 1\nSQL function \"zeus_modell_ranking\" ",
+          "status": "failed",
+          "end_time": "2026-11-13T02:17:00.065187+00:00",
+          "start_time": "2026-11-13T02:15:00.060804+00:00"
+        },
+        {
+          "runid": 51723,
+          "result": "ERROR:  canceling statement due to statement timeout\nCONTEXT:  SQL function \"zeus_model_prices_pa\" during startup\nSQL function \"zeus_modell_prognos_sek\" statement 1\nSQL function \"zeus_modell_ranking\" ",
+          "status": "failed",
+          "end_time": "2026-11-12T02:17:00.067189+00:00",
+          "start_time": "2026-11-12T02:15:00.064226+00:00"
+        },
+        {
+          "runid": 46289,
+          "result": "ERROR:  canceling statement due to statement timeout\nCONTEXT:  SQL function \"zeus_parkerat_klart\" statement 1\nSQL function \"zeus_moln_nasta_uppdrag\" statement 1\nSQL statement \"select *             fro",
+          "status": "failed",
+          "end_time": "2026-11-11T02:17:00.066893+00:00",
+          "start_time": "2026-11-11T02:15:00.064937+00:00"
+        }
+      ],
+      "sync": "2026-11-13T00:14:56.634433+00:00",
+      "observed_at": "2026-11-13T02:22:47.33318+00:00",
+      "night_receipts": {
+        "green": 0,
+        "total": null,
+        "passed": null,
+        "suites": 0
+      }
+    }
+  }
+]

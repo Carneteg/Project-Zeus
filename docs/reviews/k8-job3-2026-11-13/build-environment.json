@@ -1,0 +1,14 @@
+{
+  "local_pgcron_source_tag": "v1.6.4",
+  "local_extension_sql_version": "1.6",
+  "native_extension_reported_version": "1.6.4",
+  "header_client_version": "17.11 Debian",
+  "server_version": "17.6 Maven",
+  "libpq_version": 170011,
+  "compiled_extension_sha256": "400a902be1f358a357c1e47724a18f93761f2cf13e96ad823b55bf38edb4242e",
+  "compiler": "gcc via PGXS; with_llvm=no; shared system libpq",
+  "network": "inherited package-manager hosts/proxy/CA; no policy change",
+  "system_install": false,
+  "production_data_copied": false,
+  "production_job_modified": false
+}

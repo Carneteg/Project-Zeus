@@ -1,0 +1,22 @@
+[
+  {
+    "url": "https://repo.maven.apache.org/maven2/io/zonky/test/postgres/embedded-postgres-binaries-linux-amd64/17.6.0/embedded-postgres-binaries-linux-amd64-17.6.0.jar",
+    "sha256": "23da5a044b4fb7a5a081a45008c95749c873305328d73f86aefd56922ce1d29d"
+  },
+  {
+    "url": "https://deb.debian.org/debian/pool/main/p/postgresql-17/libpq-dev_17.11-0+deb13u1_amd64.deb",
+    "sha256": "54c0ee29d174e4fa0cfb8d6d37af5ad7b338ee3b29d392ae189425e122aee1f5"
+  },
+  {
+    "url": "https://deb.debian.org/debian/pool/main/p/postgresql-17/postgresql-client-17_17.11-0+deb13u1_amd64.deb",
+    "sha256": "9d8558f8dd57c8e92e218a20698383575d53742ca3f9e7c2b7fe5f246d5216ae"
+  },
+  {
+    "url": "https://deb.debian.org/debian/pool/main/p/postgresql-17/postgresql-server-dev-17_17.11-0+deb13u1_amd64.deb",
+    "sha256": "59cb25f0a1def045aa334a9c025befc4a72dfc72d4a370f97d7d3f7342803d7e"
+  },
+  {
+    "url": "https://codeload.github.com/citusdata/pg_cron/tar.gz/refs/tags/v1.6.4",
+    "sha256": "52d1850ee7beb85a4cb7185731ef4e5a90d1de216709d8988324b0d02e76af61"
+  }
+]
