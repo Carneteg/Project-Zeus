@@ -85,7 +85,7 @@ CHECKSUMS = {
     "rpc/zeus_aterstall.args.schema.json": "4a5933fed97f774351318f587db4ba6bddb70bd12d91a3f4619fcaab3b63456e",
     "rpc/zeus_aterstall.response.schema.json": "64e00fccd53d0ae7fc9915a2365dd66905d67c66dab538c3be452c5772fe3128",
     "views/zeus_agent_aktivitet.row.schema.json": "b472658ab36924312c8e2aa0d77b33353e1d51eedbfb9654165e2cbce405a660",
-    "views/zeus_pagar_nu.row.schema.json": "b195f82ecdf11fce889b3c79c8e898aa2654e68566c67be28338ea05a3fc0a60",
+    "views/zeus_pagar_nu.row.schema.json": "4d1381f172aeb1dcce4761c5af3e10aa76422749684b03da4355435ef19b1353",
     "views/zeus_prognos_utfall.row.schema.json": "0c943592d89c81b50c044cc7cfdc4a9be5976c649f2cfbdd744008418565a069",
     "views/zeus_byggorder_delkostnad.row.schema.json": "976d203c59dbfb7f91540f7c999769c9a5b61bed9c4017fc4bcf6ff4524428a1",
     "rpc/zeus_projekt_export.args.schema.json": "bae3e07927051598ad91636367ea71bb70687de03f8a13bce4ed4e53b85385a8",
