@@ -808,10 +808,11 @@ m269="$REPO/supabase/migrations/269_utredning_till_beslut.sql"
 s269="select 'starta:' || md5(pg_get_functiondef('zeus_utredning_starta(uuid,text)'::regprocedure));"
 t269="select 'st261:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_incidenter_261();
 select 'st284:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_larm_utreds_inte_284();"
-if a269=$({ echo "$s269"; cat "$m269"; echo; echo "$s269"; echo "$t269";
+u269="select 'st269:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_utredning_till_beslut_269();"
+if a269=$({ echo "$s269"; cat "$m269"; echo; echo "$s269"; echo "$t269"; echo "$u269";
             cat "$REPO/supabase/rollback/269_utredning_till_beslut.sql"; echo;
             echo "select 'efter_ater:' || count(*) from pg_proc where proname like 'zeus_utredning_agarfraga%269';"; echo "$t269";
-            cat "$m269"; echo; echo "$s269"; echo "$t269"; } \
+            cat "$m269"; echo; echo "$s269"; echo "$t269"; echo "$u269"; } \
           | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db269" 2>&1); then
   dropdb -- "$db269"
 else
@@ -820,8 +821,9 @@ fi
 n269=$(printf '%s\n' "$a269" | grep '^starta:' | sort -u | wc -l)
 if [ "$n269" = 1 ] && [ "$(printf '%s\n' "$a269" | grep -c '^starta:')" = 3 ] \
    && printf '%s\n' "$a269" | grep -qx 'efter_ater:0' \
-   && [ "$(printf '%s\n' "$a269" | grep -E '^st(261|284):' | awk -F'[:/]' '$2!=$3' | wc -l)" = 0 ] \
-   && [ "$(printf '%s\n' "$a269" | grep -cE '^st(261|284):')" = 6 ]; then
+   && [ "$(printf '%s\n' "$a269" | grep -E '^st(261|284|269):' | awk -F'[:/]' '$2!=$3 || $3==0' | wc -l)" = 0 ] \
+   && [ "$(printf '%s\n' "$a269" | grep -cE '^st(261|284):')" = 6 ] \
+   && [ "$(printf '%s\n' "$a269" | grep -cx 'st269:5/5')" = 2 ]; then
   echo "269: omkörning med 284, återställning och ny körning ok"
 else echo "269: $a269" >&2; fail=1; fi
 # 269 utan 284 (Codex på #786): rollbacken av 284 och sedan av 269 i en kastbar kopia. Den återställda
@@ -847,8 +849,6 @@ begin
     raise notice 'starta:ok';
   exception when undefined_function then
     raise exception 'starta föll på en funktion som saknas: %', sqlerrm;
-  when others then
-    raise notice 'starta:annat (%)', sqlerrm;
   end;
 end $starta269u$;
 rollback;
@@ -859,7 +859,7 @@ else
   dropdb -- "$db269u"; echo "269 utan 284: $a269u" >&2; fail=1
 fi
 if printf '%s\n' "$a269u" | grep -qx 'utan284:true' && printf '%s\n' "$a269u" | grep -qx 'namner284:false' \
-   && printf '%s\n' "$a269u" | grep -q 'starta:'; then
-  echo "269: rollback utan 284 och anrop av starta ok ($(printf '%s\n' "$a269u" | grep -o 'starta:[a-z]*' | head -1))"
+   && printf '%s\n' "$a269u" | grep -q 'starta:ok'; then
+  echo "269: rollback utan 284 och anrop av starta ok"
 else echo "269 utan 284: $a269u" >&2; fail=1; fi
 exit $fail
