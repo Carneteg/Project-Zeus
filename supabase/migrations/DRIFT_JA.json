@@ -322,6 +322,12 @@
       "citat": "#791 ja, 306 drift ja",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-13, efter Codex slutläsning utan blockerande fynd på #791 (a794be39 och integrationshead a5d7ac14) och med hashen nedan angiven i frågan. Avgränsad till oförändrad SQL306 med nedanstående SHA256: tillägg vid exakta ankare i zeus_nasta_plan_hinder och zeus_stoppvakt, inställningen underlag.larm_forsok, zeus_underlag_larm_306 med cron zeus-underlag-larm och självtestet zeus_selftest_underlagshinder_306. Inga data raderas. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "8135b55ff16961e3f338fdc57e89bdf1198404aea58f875ef2a4eefda4b6f520"
+    },
+    "309": {
+      "datum": "2026-11-13",
+      "citat": "#798 ja, 309 drift ja",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-13, efter Codex granskning utan ändringskrav på #798 (ab06fb9e), grön CI på cf82c730 och med hashen nedan angiven i frågan. Avgränsad till oförändrad SQL309 med nedanstående SHA256: tillägg vid exakta ankare i zeus_beteendevakt_kor och zeus_utredning_agarfraga_269, hjälpfunktionen zeus_beteende_fraga_inaktuell_309 och självtestet zeus_selftest_gamla_larm_309. Inga data raderas och inga befintliga frågor eller ärenden ändras av migrationen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "965741346c0e66b297aa9f3dfba2b6c93ff60697bd4d0f4995db5742b189ec9d"
     }
   },
   "readback_environment_audit": {
