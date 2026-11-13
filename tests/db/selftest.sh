@@ -916,6 +916,7 @@ fi
 #310: actual ordering/scope/owner behaviour and a late-epoch mutation.
 if [ -f "$REPO/supabase/migrations/310_felko_textlage_omtagning.sql" ]; then
   $Q -d "$DB" -f "$DIR/felko_textlage_310.sql"
+fi
 # 307: återstart lägger tillbaka fasen (Tobias 2026-11-13). I en kastbar kopia: självtestet, återställningen (081:s
 # funktion ordagrant, md5 och rättigheter), en ny körning av 307, en andra körning (idempotent) och självtestet igen.
 db307="${DB}_307_$$"
