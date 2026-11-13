@@ -1,0 +1,16 @@
+{
+  "passed": true,
+  "result": "zeus_selftest_projektimport_237 21/22 | zeus_selftest_projektimport_237: 1 av 22 rader inte ok fall: \"platstaket är 8: alla får plats, ett nionde nekas\"",
+  "sql_fixture_rolled_back": true,
+  "population": {
+    "active": 3,
+    "nonself": 2,
+    "nonself_budgets": [
+      500,
+      3000
+    ],
+    "total_cap": 5000,
+    "start_slots": 8,
+    "cloud": true
+  }
+}

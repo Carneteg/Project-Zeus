@@ -1,0 +1,29 @@
+{
+  "configuration": [
+    {
+      "evidence": {
+        "settings": {
+          "exekverare.molnet": true,
+          "boardos.platser_max": 10,
+          "exekverare.via_vaxel": true,
+          "boardos.platser_fran_start": 8,
+          "budget.manadstak_totalt_sek": 5000
+        },
+        "observed_at": "2026-11-13T07:41:40.864166+00:00",
+        "delegate_md5": "05081b5aae45202c43ff95ab0ca5caed",
+        "installed282": 0,
+        "active_nonself": 2,
+        "active_projects": 3
+      }
+    }
+  ],
+  "nonself_budgets": [
+    {
+      "nonself_budgets": [
+        500,
+        3000
+      ]
+    }
+  ],
+  "scope": "SELECT only, no selftest or migration executed in production"
+}

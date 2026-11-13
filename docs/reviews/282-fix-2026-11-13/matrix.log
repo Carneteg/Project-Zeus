@@ -1,0 +1,921 @@
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 
+(1 row)
+
+                    set_config                     
+---------------------------------------------------
+ 282 lokal populationsfixtur, allt rullas tillbaka
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ aktiv
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+psql:/workspace/Project-Zeus/tests/db/projektimport_populationer_282.sql:238: NOTICE:  282: population 0, variant aktiv, session postgres, två körningar med 22 bevarade namn; fingerprint/rollback OK
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 
+(1 row)
+
+                    set_config                     
+---------------------------------------------------
+ 282 lokal populationsfixtur, allt rullas tillbaka
+(1 row)
+
+ set_config 
+------------
+ 2000
+(1 row)
+
+ set_config 
+------------
+ aktiv
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+psql:/workspace/Project-Zeus/tests/db/projektimport_populationer_282.sql:238: NOTICE:  282: population 2000, variant aktiv, session postgres, två körningar med 22 bevarade namn; fingerprint/rollback OK
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 
+(1 row)
+
+                    set_config                     
+---------------------------------------------------
+ 282 lokal populationsfixtur, allt rullas tillbaka
+(1 row)
+
+ set_config 
+------------
+ 3000
+(1 row)
+
+ set_config 
+------------
+ aktiv
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+psql:/workspace/Project-Zeus/tests/db/projektimport_populationer_282.sql:238: NOTICE:  282: population 3000, variant aktiv, session postgres, två körningar med 22 bevarade namn; fingerprint/rollback OK
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 
+(1 row)
+
+                    set_config                     
+---------------------------------------------------
+ 282 lokal populationsfixtur, allt rullas tillbaka
+(1 row)
+
+ set_config 
+------------
+ 5000
+(1 row)
+
+ set_config 
+------------
+ aktiv
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+psql:/workspace/Project-Zeus/tests/db/projektimport_populationer_282.sql:238: NOTICE:  282: population 5000, variant aktiv, session postgres, två körningar med 22 bevarade namn; fingerprint/rollback OK
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 
+(1 row)
+
+                    set_config                     
+---------------------------------------------------
+ 282 lokal populationsfixtur, allt rullas tillbaka
+(1 row)
+
+ set_config 
+------------
+ 3500
+(1 row)
+
+ set_config 
+------------
+ drift
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+psql:/workspace/Project-Zeus/tests/db/projektimport_populationer_282.sql:238: NOTICE:  282: population 3500, variant drift, session postgres, två körningar med 22 bevarade namn; fingerprint/rollback OK
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 
+(1 row)
+
+                    set_config                     
+---------------------------------------------------
+ 282 lokal populationsfixtur, allt rullas tillbaka
+(1 row)
+
+ set_config 
+------------
+ 3500
+(1 row)
+
+ set_config 
+------------
+ drift
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 1
+(1 row)
+
+psql:/workspace/Project-Zeus/tests/db/projektimport_populationer_282.sql:238: NOTICE:  282: population 3500, variant drift, session postgres, två körningar med 22 bevarade namn; fingerprint/rollback OK
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 
+(1 row)
+
+                    set_config                     
+---------------------------------------------------
+ 282 lokal populationsfixtur, allt rullas tillbaka
+(1 row)
+
+ set_config 
+------------
+ 3000
+(1 row)
+
+ set_config 
+------------
+ pausad
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+psql:/workspace/Project-Zeus/tests/db/projektimport_populationer_282.sql:238: NOTICE:  282: population 3000, variant pausad, session postgres, två körningar med 22 bevarade namn; fingerprint/rollback OK
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 
+(1 row)
+
+                    set_config                     
+---------------------------------------------------
+ 282 lokal populationsfixtur, allt rullas tillbaka
+(1 row)
+
+ set_config 
+------------
+ 3000
+(1 row)
+
+ set_config 
+------------
+ sjalv
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+psql:/workspace/Project-Zeus/tests/db/projektimport_populationer_282.sql:238: NOTICE:  282: population 3000, variant sjalv, session postgres, två körningar med 22 bevarade namn; fingerprint/rollback OK
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 
+(1 row)
+
+                    set_config                     
+---------------------------------------------------
+ 282 lokal populationsfixtur, allt rullas tillbaka
+(1 row)
+
+ set_config 
+------------
+ 3000
+(1 row)
+
+ set_config 
+------------
+ aktiv
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+psql:/workspace/Project-Zeus/tests/db/projektimport_populationer_282.sql:238: NOTICE:  282: population 3000, variant aktiv, session postgres, två körningar med 22 bevarade namn; fingerprint/rollback OK
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 
+(1 row)
+
+                    set_config                     
+---------------------------------------------------
+ 282 lokal populationsfixtur, allt rullas tillbaka
+(1 row)
+
+ set_config 
+------------
+ 3000
+(1 row)
+
+ set_config 
+------------
+ aktiv
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+psql:/workspace/Project-Zeus/tests/db/projektimport_populationer_282.sql:238: NOTICE:  282: population 3000, variant aktiv, session postgres, två körningar med 22 bevarade namn; fingerprint/rollback OK
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 
+(1 row)
+
+                    set_config                     
+---------------------------------------------------
+ 282 lokal populationsfixtur, allt rullas tillbaka
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ aktiv
+(1 row)
+
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+psql:/workspace/Project-Zeus/tests/db/projektimport_populationer_282.sql:238: NOTICE:  282: population 0, variant aktiv, session authenticator, två körningar med 22 bevarade namn; fingerprint/rollback OK
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 
+(1 row)
+
+                    set_config                     
+---------------------------------------------------
+ 282 lokal populationsfixtur, allt rullas tillbaka
+(1 row)
+
+ set_config 
+------------
+ 2000
+(1 row)
+
+ set_config 
+------------
+ aktiv
+(1 row)
+
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+psql:/workspace/Project-Zeus/tests/db/projektimport_populationer_282.sql:238: NOTICE:  282: population 2000, variant aktiv, session authenticator, två körningar med 22 bevarade namn; fingerprint/rollback OK
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 
+(1 row)
+
+                    set_config                     
+---------------------------------------------------
+ 282 lokal populationsfixtur, allt rullas tillbaka
+(1 row)
+
+ set_config 
+------------
+ 3000
+(1 row)
+
+ set_config 
+------------
+ aktiv
+(1 row)
+
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+psql:/workspace/Project-Zeus/tests/db/projektimport_populationer_282.sql:238: NOTICE:  282: population 3000, variant aktiv, session authenticator, två körningar med 22 bevarade namn; fingerprint/rollback OK
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 
+(1 row)
+
+                    set_config                     
+---------------------------------------------------
+ 282 lokal populationsfixtur, allt rullas tillbaka
+(1 row)
+
+ set_config 
+------------
+ 5000
+(1 row)
+
+ set_config 
+------------
+ aktiv
+(1 row)
+
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+psql:/workspace/Project-Zeus/tests/db/projektimport_populationer_282.sql:238: NOTICE:  282: population 5000, variant aktiv, session authenticator, två körningar med 22 bevarade namn; fingerprint/rollback OK
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 
+(1 row)
+
+                    set_config                     
+---------------------------------------------------
+ 282 lokal populationsfixtur, allt rullas tillbaka
+(1 row)
+
+ set_config 
+------------
+ 3500
+(1 row)
+
+ set_config 
+------------
+ drift
+(1 row)
+
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+psql:/workspace/Project-Zeus/tests/db/projektimport_populationer_282.sql:238: NOTICE:  282: population 3500, variant drift, session authenticator, två körningar med 22 bevarade namn; fingerprint/rollback OK
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 
+(1 row)
+
+                    set_config                     
+---------------------------------------------------
+ 282 lokal populationsfixtur, allt rullas tillbaka
+(1 row)
+
+ set_config 
+------------
+ 3500
+(1 row)
+
+ set_config 
+------------
+ drift
+(1 row)
+
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 1
+(1 row)
+
+psql:/workspace/Project-Zeus/tests/db/projektimport_populationer_282.sql:238: NOTICE:  282: population 3500, variant drift, session authenticator, två körningar med 22 bevarade namn; fingerprint/rollback OK
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 
+(1 row)
+
+                    set_config                     
+---------------------------------------------------
+ 282 lokal populationsfixtur, allt rullas tillbaka
+(1 row)
+
+ set_config 
+------------
+ 3000
+(1 row)
+
+ set_config 
+------------
+ pausad
+(1 row)
+
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+psql:/workspace/Project-Zeus/tests/db/projektimport_populationer_282.sql:238: NOTICE:  282: population 3000, variant pausad, session authenticator, två körningar med 22 bevarade namn; fingerprint/rollback OK
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 
+(1 row)
+
+                    set_config                     
+---------------------------------------------------
+ 282 lokal populationsfixtur, allt rullas tillbaka
+(1 row)
+
+ set_config 
+------------
+ 3000
+(1 row)
+
+ set_config 
+------------
+ sjalv
+(1 row)
+
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+psql:/workspace/Project-Zeus/tests/db/projektimport_populationer_282.sql:238: NOTICE:  282: population 3000, variant sjalv, session authenticator, två körningar med 22 bevarade namn; fingerprint/rollback OK
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 
+(1 row)
+
+                    set_config                     
+---------------------------------------------------
+ 282 lokal populationsfixtur, allt rullas tillbaka
+(1 row)
+
+ set_config 
+------------
+ 3000
+(1 row)
+
+ set_config 
+------------
+ aktiv
+(1 row)
+
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+psql:/workspace/Project-Zeus/tests/db/projektimport_populationer_282.sql:238: NOTICE:  282: population 3000, variant aktiv, session authenticator, två körningar med 22 bevarade namn; fingerprint/rollback OK
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 
+(1 row)
+
+                    set_config                     
+---------------------------------------------------
+ 282 lokal populationsfixtur, allt rullas tillbaka
+(1 row)
+
+ set_config 
+------------
+ 3000
+(1 row)
+
+ set_config 
+------------
+ aktiv
+(1 row)
+
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+ set_config 
+------------
+ 1
+(1 row)
+
+ set_config 
+------------
+ 0
+(1 row)
+
+psql:/workspace/Project-Zeus/tests/db/projektimport_populationer_282.sql:238: NOTICE:  282: population 3000, variant aktiv, session authenticator, två körningar med 22 bevarade namn; fingerprint/rollback OK
+psql:tests/db/projektimport_migration_282.sql:63: NOTICE:  282: endast delegatkroppen ändrad; wrapper/ACL/owner/search_path oförändrade; idempotens och exakt återställning OK

@@ -1,0 +1,19 @@
+----------------------------------------------------------------------
+Ran 140 tests in 2.283s
+
+OK
+[.env] HITTADES INTE: /workspace/Project-Zeus/.env
+       Filen ska ligga i samma mapp som worker_v1_2.py.
+       Heter den .env.txt? Slå på Filnamnstillägg i Utforskaren och byt namn till .env
+Driftkommando: stada_arbetskopior
+Driftkommando: kor_skal
+Driftkommando: hamta_kod
+Driftkommando: starta_om
+Driftkommando: status
+Driftkommando: stada_arbetskopior
+Driftkommando: testsvit
+Driftkommando: testsvit
+Driftkommando: testsvit
+Driftkommando: testsvit
+Driftkommando: testsvit
+Driftkommando: testsvit
