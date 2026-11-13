@@ -16,7 +16,7 @@
   "budget_mutation_expected": "21/22, budget case only",
   "slot_mutation_expected": "21/22, slot case only",
   "python_tests": 140,
-  "native_proof_of_changed_sql": false,
+  "native_proof_of_changed_sql": true,
   "production_changed": false,
   "new_owner_approval": false,
   "runtime_sha256": {
@@ -34,5 +34,7 @@
     ],
     "limit": 3,
     "new_pr_created": false
-  }
+  },
+  "native_proof": "native-proof.json",
+  "native_scope": "Reconstructed217+repo dependencies, unrelated271 excluded after guard rejection; real postgres session, not owner HTTP"
 }

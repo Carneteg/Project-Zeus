@@ -114,3 +114,69 @@ in med vanlig merge; enda konflikten var LAGE, där båda daterade kvittona
 bevaras. SQL-/skript-/regressionskällorna är byteidentiska mot provpaketet.
 Kandidaten lämnas nu till PR-granskning och exakt-head CI; inga godkännanden
 eller driftsteg följer av att en PR-plats har frigjorts.
+
+## Nytt nativekvitto 13 november 09:49 UTC
+
+Uppgiften ovan att nytt Supabase-prov återstår är nu ersatt av
+`native-proof.json`. Kandidatens SQL-, rollback- och skriptbytes är samma
+som på d3ca4b3; den versionens samtliga fyra obligatoriska CI-jobb är gröna
+(43399287848). Ingen Claude-slutgranskning har ännu kommit.
+
+Två egna datalösa provgrenar skapades och togs bort. Första basen stannade
+vid historisk217: 218 träffade det dokumenterade elpris-vyfelet. Repots
+skyddade recovery683 klarade torrkörning och installation;218–223 gick in.
+Automatisk godkännandegranskning avvisade därefter det breda224–234-paketet.
+Kopian raderades. Tobias godkände uttryckligen i chatten en ny datalös kopia,
+återspelning224–305, prov och borttagning inom50kr. Ingen avvisning kringgicks.
+
+Andra kopian återspelade den väntade217-basen, recovery683 och repo-
+beroendena i deklarerad ordning.271:s guard avvisade en avvikande äldre
+Inställningar-testdefinition; paketet rullades tillbaka och271 utelämnades.
+271 ändrar inte projektimportens237-delegat. Övriga beroenden gick in,
+med cron av före varje COMMIT och molndispatch av. Detta är en riktad,
+rekonstruerad nativebas med redovisad avvikelse, inte full produktionsparitet.
+
+282 installerades från exakt nya källan. Kanoniska katalogprovets assertioner
+passerade: endast delegatkroppen ändrad, bevarad metadata/wrapper/importer,
+idempotens och exakt rollback. Bara psql-direktiv, includes och lokal
+databasnamnsvakt anpassades till SQL-API och isolerad kopia.
+
+Kanoniska populationsprovets22namn, positiva/negativa assertioner och
+kontrollsummor behölls. `native-adapter.js` visar SQL-API-anpassningen:
+syntetiska board-/infra-/idé-/mandatrader skapar budgetpopulationen utan
+ägarkonto, JWT, drift-ja eller anrop som försöker passera importerens spärr.
+Public-data jämförs som fulla hashvärden; Vault enbart som radmetadata,
+aldrig hemlighetsfält. Alla uppställningar/mutationer kördes i ROLLBACK.
+
+- Sju normala populationer (inklusive driftens3aktiva/500+3000/5000/8/moln
+  på) gav22/22 två gånger, faktisk session_user postgres.
+- Gamla budgetfixturen gav0/22 två gånger. Borttagen budgetsummaspärr gav
+  exakt budgetfallet rött21/22; borttagen platsspärr exakt nionde-fallet
+  rött21/22, vardera två gånger.
+- Borttaget nytt platstakstillägg reproducerade det ursprungliga felet:
+  exakt fall20 rött21/22 med detaljen "taket är8 med9aktiva projekt", två
+  gånger. Även dessa prov återställde public-data och Vault-metadata.
+- Security/performance-advisors hade samma fyndnycklar/nivåer före/efter.
+  Inga nya fynd. Det är provbasens delta, ingen friskförklaring av drift.
+- Explicit rollback efter COMMIT återgav originaldelegat-MD5
+  05081b5aae45202c43ff95ab0ca5caed och wrapperdefinitions-MD5
+  9107706a439f9c1c76cec4118e69cd69. Slutläsning:0uppdrag,0modelloggar,
+  0molnkörningar,0aktiva cronjobb, molnet av. Därefter raderades kopian;
+  grenlistan09:49:16UTC innehöll bara main.
+
+Nativeprovet är ingen ägar-HTTP-/PostgREST-inloggning. Lokal authenticator-
+matris är separat bevis. SQL-kandidaten eller produktionsdata ändrades inte.
+Första katalogdrivaren hade JS-ersättningsfelet $$→$; syntaxfelet rullades
+tillbaka och rättades enbart i drivaren. Gamla-platstaksprovets första
+kontrollsumma tog med DDL-audit från själva mutationens uppställning; den
+flyttades före snapshot, precis som kanoniska negativprov. Utgångna
+verktygsbekräftelser gav inga prov och upprepades. Endast slututfallen ovan
+räknas som bevis.
+
+Prisverktyget angav0,01344 per timme utan valuta. Provkopiornas sammanlagda
+livslängd var under32minuter: högst0,007168 i offertens valuta för denna
+compute, faktisk fakturerad SEK-kostnad okänd. Inga betalda modellanrop.
+
+Kvar före införande: Claude läser sluthead, aktuell exakt CI, Tobias nya
+hashbundna SQL-ja och ja för C-listat driftskript, därefter ordinarie
+driftflöde med torrkörning/efterprov/kvitto. Provja:t ovan är inget drift-ja.

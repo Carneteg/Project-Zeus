@@ -1,5 +1,22 @@
 # Läget och planen för Zeus
 
+## 282: nativeprov klart, väntar slutgranskning och införandebeslut — 13 november 09:49 UTC
+
+Codex har verifierat nya282-hashen e1056c18 på egen datalös Supabase-kopia.
+Sju normala populationer gav22/22 två gånger; gamla budget-/platsfel och
+mutationer av båda runtime-spärrarna fångades exakt. Katalogparitet,
+idempotens, explicit rollback och advisors-delta passerade. Båda egna
+provkopiorna är raderade, bara main återstår. Ingen produktion ändrad.
+Historisk217-bas rekonstruerades med recovery683 och repo-beroenden;
+orelaterade271 stoppades av sin föreversionsguard och utelämnades, vilket
+redovisas i [nativekvittot](../reviews/282-fix-2026-11-13/README.md).
+
+Tobias uttryckliga provja kom efter automatisk avvisning av det breda
+återspelningspaketet; det gäller provkopian, inte drift. d3ca4b3:s fyra
+obligatoriska CI-jobb är gröna. Codex publicerar bevispaketet i #787.
+Claude-slutgranskning och nya konkreta SQL-/C-listbeslut återstår innan
+merge och ordinarie driftflöde. Codex äger282;725 följer därefter.
+
 ## 282: fallande prov identifierat och rättningskandidat — 13 november
 
 Tobias beställde282:s fixturrättning och fallnamn i driftloggens felutskrift.

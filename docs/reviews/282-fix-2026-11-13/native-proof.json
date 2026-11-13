@@ -1,0 +1,493 @@
+{
+  "date": "2026-11-13",
+  "source_head": "d3ca4b3c646e400d5d06d17a6d4a73e41f4e7251",
+  "sql_sha256": "e1056c18974119d7575ddb2b357350f319f0a49956cc7f657c2e530412d2badf",
+  "project": "zayuqwmlttzyrtlzelks",
+  "branch_id": "36170171-4c8f-4090-b160-b2654ab4e3ca",
+  "scope": "Reconstructed native Supabase baseline; historical217 + recovery683 + repo dependencies except unrelated271. Real postgres session, no owner HTTP proof.",
+  "approval": {
+    "quote": "jag godkänner",
+    "scope": "New data-free branch, replay dependencies224–305 for282 proof then delete, within50SEK"
+  },
+  "catalog": [
+    {
+      "proof": {
+        "idempotence": true,
+        "session_user": "postgres",
+        "catalog_parity": true,
+        "exact_rollback": true
+      }
+    }
+  ],
+  "drift": [
+    {
+      "proof": {
+        "runs": 2,
+        "counts": [
+          {
+            "run": 1,
+            "green": 22,
+            "total": 22
+          },
+          {
+            "run": 2,
+            "green": 22,
+            "total": 22
+          }
+        ],
+        "legacy": "0",
+        "variant": "drift",
+        "mutation": "0",
+        "population": "3500",
+        "session_user": "postgres",
+        "slot_mutation": "0",
+        "assertions_and_fingerprints": "passed"
+      }
+    }
+  ],
+  "variants": [
+    {
+      "key": "282native-aktiv-0",
+      "proof": [
+        {
+          "proof": {
+            "runs": 2,
+            "counts": [
+              {
+                "run": 1,
+                "green": 22,
+                "total": 22
+              },
+              {
+                "run": 2,
+                "green": 22,
+                "total": 22
+              }
+            ],
+            "legacy": "0",
+            "variant": "aktiv",
+            "mutation": "0",
+            "population": "0",
+            "session_user": "postgres",
+            "slot_mutation": "0",
+            "assertions_and_fingerprints": "passed"
+          }
+        }
+      ]
+    },
+    {
+      "key": "282native-aktiv-2000",
+      "proof": [
+        {
+          "proof": {
+            "runs": 2,
+            "counts": [
+              {
+                "run": 1,
+                "green": 22,
+                "total": 22
+              },
+              {
+                "run": 2,
+                "green": 22,
+                "total": 22
+              }
+            ],
+            "legacy": "0",
+            "variant": "aktiv",
+            "mutation": "0",
+            "population": "2000",
+            "session_user": "postgres",
+            "slot_mutation": "0",
+            "assertions_and_fingerprints": "passed"
+          }
+        }
+      ]
+    },
+    {
+      "key": "282native-aktiv-3000",
+      "proof": [
+        {
+          "proof": {
+            "runs": 2,
+            "counts": [
+              {
+                "run": 1,
+                "green": 22,
+                "total": 22
+              },
+              {
+                "run": 2,
+                "green": 22,
+                "total": 22
+              }
+            ],
+            "legacy": "0",
+            "variant": "aktiv",
+            "mutation": "0",
+            "population": "3000",
+            "session_user": "postgres",
+            "slot_mutation": "0",
+            "assertions_and_fingerprints": "passed"
+          }
+        }
+      ]
+    },
+    {
+      "key": "282native-aktiv-5000",
+      "proof": [
+        {
+          "proof": {
+            "runs": 2,
+            "counts": [
+              {
+                "run": 1,
+                "green": 22,
+                "total": 22
+              },
+              {
+                "run": 2,
+                "green": 22,
+                "total": 22
+              }
+            ],
+            "legacy": "0",
+            "variant": "aktiv",
+            "mutation": "0",
+            "population": "5000",
+            "session_user": "postgres",
+            "slot_mutation": "0",
+            "assertions_and_fingerprints": "passed"
+          }
+        }
+      ]
+    },
+    {
+      "key": "282native-pausad-3000",
+      "proof": [
+        {
+          "proof": {
+            "runs": 2,
+            "counts": [
+              {
+                "run": 1,
+                "green": 22,
+                "total": 22
+              },
+              {
+                "run": 2,
+                "green": 22,
+                "total": 22
+              }
+            ],
+            "legacy": "0",
+            "variant": "pausad",
+            "mutation": "0",
+            "population": "3000",
+            "session_user": "postgres",
+            "slot_mutation": "0",
+            "assertions_and_fingerprints": "passed"
+          }
+        }
+      ]
+    },
+    {
+      "key": "282native-sjalv-3000",
+      "proof": [
+        {
+          "proof": {
+            "runs": 2,
+            "counts": [
+              {
+                "run": 1,
+                "green": 22,
+                "total": 22
+              },
+              {
+                "run": 2,
+                "green": 22,
+                "total": 22
+              }
+            ],
+            "legacy": "0",
+            "variant": "sjalv",
+            "mutation": "0",
+            "population": "3000",
+            "session_user": "postgres",
+            "slot_mutation": "0",
+            "assertions_and_fingerprints": "passed"
+          }
+        }
+      ]
+    },
+    {
+      "key": "282native-negative-legacy",
+      "proof": [
+        {
+          "proof": {
+            "runs": 2,
+            "counts": [
+              {
+                "run": 1,
+                "green": 0,
+                "total": 22
+              },
+              {
+                "run": 2,
+                "green": 0,
+                "total": 22
+              }
+            ],
+            "legacy": "1",
+            "variant": "aktiv",
+            "mutation": "0",
+            "population": "3000",
+            "session_user": "postgres",
+            "slot_mutation": "0",
+            "assertions_and_fingerprints": "passed"
+          }
+        }
+      ]
+    },
+    {
+      "key": "282native-negative-budget",
+      "proof": [
+        {
+          "proof": {
+            "runs": 2,
+            "counts": [
+              {
+                "run": 1,
+                "green": 21,
+                "total": 22
+              },
+              {
+                "run": 2,
+                "green": 21,
+                "total": 22
+              }
+            ],
+            "legacy": "0",
+            "variant": "aktiv",
+            "mutation": "1",
+            "population": "3000",
+            "session_user": "postgres",
+            "slot_mutation": "0",
+            "assertions_and_fingerprints": "passed"
+          }
+        }
+      ]
+    },
+    {
+      "key": "282native-negative-slots",
+      "proof": [
+        {
+          "proof": {
+            "runs": 2,
+            "counts": [
+              {
+                "run": 1,
+                "green": 21,
+                "total": 22
+              },
+              {
+                "run": 2,
+                "green": 21,
+                "total": 22
+              }
+            ],
+            "legacy": "0",
+            "variant": "drift",
+            "mutation": "0",
+            "population": "3500",
+            "session_user": "postgres",
+            "slot_mutation": "1",
+            "assertions_and_fingerprints": "passed"
+          }
+        }
+      ]
+    },
+    {
+      "key": "282native-oldslots",
+      "proof": [
+        {
+          "proof": {
+            "runs": 2,
+            "counts": [
+              {
+                "run": 1,
+                "green": 21,
+                "total": 22
+              },
+              {
+                "run": 2,
+                "green": 21,
+                "total": 22
+              }
+            ],
+            "legacy": "0",
+            "variant": "drift",
+            "mutation": "0",
+            "population": "3500",
+            "session_user": "postgres",
+            "slot_mutation": "0",
+            "old_slot_fixture": true,
+            "assertions_and_fingerprints": "passed"
+          }
+        }
+      ]
+    }
+  ],
+  "final": [
+    {
+      "cleanup": {
+        "tasks": 0,
+        "molnet": false,
+        "cloud_runs": 0,
+        "model_logs": 0,
+        "active_cron": 0,
+        "vault_count": 1,
+        "wrapper_md5": "9107706a439f9c1c76cec4118e69cd69",
+        "delegate_md5": "05081b5aae45202c43ff95ab0ca5caed"
+      }
+    }
+  ],
+  "dependencies": [
+    "218_exekverare_pa_begaran.sql",
+    "219_prognos_och_export.sql",
+    "220_sjalvtest_platstak.sql",
+    "221_agentaktivitet.sql",
+    "222_byggorder_budget_hoj.sql",
+    "223_las_stor.sql",
+    "224_flode_utan_stopp.sql",
+    "225_nya_leverantorer.sql",
+    "226_utforska_forbedomning.sql",
+    "227_trappan_syskon.sql",
+    "228_personuppgifter_nya_leverantorer.sql",
+    "229_byggorder_budget.sql",
+    "230_nasta_steg.sql",
+    "234_installningar_sjalvtest_angra.sql",
+    "237_projektimport.sql",
+    "241_deepseek_mimo_utan_sparr.sql",
+    "243_projektkanvas.sql",
+    "244_openai_aistudio_byggare.sql",
+    "245_korningstak.sql",
+    "246_mergevakt_bk_a.sql",
+    "247_jev_typade_beslut.sql",
+    "248_nyckel_till_arbetsyta.sql",
+    "249_kostnad_och_miljofel.sql",
+    "251_nasta_atgard.sql",
+    "250_kallatkomst.sql",
+    "252_inga_smatak.sql",
+    "253_beslutsrouting.sql",
+    "255_totaltak_10000.sql",
+    "240_bygg_importerat_repo.sql",
+    "261_incidenter_utreds.sql",
+    "262_beteende.sql",
+    "263_baslinje_ryms.sql",
+    "264_reservationer_slapps.sql",
+    "265_agarens_avsikt.sql",
+    "266_incidentverktyg.sql",
+    "267_drift_laskvitto.sql",
+    "268_totaltak_sjalvtest_5000.sql",
+    "269_utredning_till_beslut.sql",
+    "270_baslinjehinder_i_beslutskon.sql",
+    "272_cockpit_atgarder.sql",
+    "273_modellanslutning_aterprov.sql",
+    "274_riskbaserad_kvalitet.sql",
+    "275_intern_verifiering.sql",
+    "277_cockpit_mergebevis.sql",
+    "278_moln_byggko_vid_korning.sql",
+    "283_audit_kallidentitet.sql",
+    "284_larm_utreds_inte_automatiskt.sql",
+    "286_automerge_mandat.sql",
+    "292_avslutat_ar_inte_godkant.sql",
+    "293_provbank.sql",
+    "300_underlag_arkiv.sql",
+    "301_provbank_nycklar.sql",
+    "304_pagar_nu.sql",
+    "305_pagar_nu_rapport.sql",
+    "276_granskare_valfri_fore_bygge.sql",
+    "279_objektivt_modellval.sql",
+    "280_providerparallelitet.sql",
+    "281_scheduler_fallthrough.sql",
+    "285_sjalvtest_budgetgrans.sql",
+    "287_startvag_for_kvitton.sql",
+    "294_startvag_287_pausad.sql",
+    "295_startvag_las.sql",
+    "297_sjalvtest_294_efter_295.sql",
+    "299_molnet_pa.sql",
+    "302_las_vantar_kort.sql",
+    "303_leverantorsborttag_516.sql"
+  ],
+  "advisors": [
+    {
+      "type": "security",
+      "before": [
+        {
+          "name": "rls_enabled_no_policy",
+          "level": "INFO"
+        },
+        {
+          "name": "authenticated_security_definer_function_executable",
+          "level": "WARN"
+        }
+      ],
+      "after": [
+        {
+          "name": "rls_enabled_no_policy",
+          "level": "INFO"
+        },
+        {
+          "name": "authenticated_security_definer_function_executable",
+          "level": "WARN"
+        }
+      ]
+    },
+    {
+      "type": "performance",
+      "before": [
+        {
+          "name": "unindexed_foreign_keys",
+          "level": "INFO"
+        },
+        {
+          "name": "unused_index",
+          "level": "INFO"
+        },
+        {
+          "name": "auth_db_connections_absolute",
+          "level": "INFO"
+        }
+      ],
+      "after": [
+        {
+          "name": "unindexed_foreign_keys",
+          "level": "INFO"
+        },
+        {
+          "name": "unused_index",
+          "level": "INFO"
+        },
+        {
+          "name": "auth_db_connections_absolute",
+          "level": "INFO"
+        }
+      ]
+    }
+  ],
+  "cleanup": {
+    "both_branches_deleted": true,
+    "only_main_remains": true,
+    "verified_at": "2026-11-13T09:49:16Z"
+  },
+  "cost": {
+    "hourly_quote": 0.01344,
+    "currency": "not supplied by tool",
+    "first_branch_lifetime_minutes_upper_bound": 8,
+    "second_branch_lifetime_minutes_upper_bound": 24,
+    "quoted_compute_upper_bound": 0.007168,
+    "actual_SEK_invoice": "unknown"
+  },
+  "production_changed": false
+}
