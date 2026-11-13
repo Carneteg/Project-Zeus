@@ -1,0 +1,27 @@
+{
+  "base": "b67e63b",
+  "source_sha256": {
+    "supabase/migrations/282_projektimport_isolerad_fixtur.sql": "e1056c18974119d7575ddb2b357350f319f0a49956cc7f657c2e530412d2badf",
+    "supabase/rollback/282_projektimport_isolerad_fixtur.sql": "2276aff397530cf5b1030c335a2939b5bdf7393f68eebd80f159b12d41b6a68f",
+    "scripts/zeus_drift_godkand.py": "e1b43a0ff45c423d0b09071ad3650dac7e35892f329d14e1554905d0f21793cc",
+    "tests/db/projektimport_populationer_282.sql": "8dbc1e1659005034090b692e9be71d4bd68a0128323db0fb3a52621f47a6c179",
+    "tests/db/projektimport_populationer_282.sh": "f29837b68476ff520047dc2af1df2a84f2426dca62a9d849d6fb13d560d96999"
+  },
+  "normal_population_session_combinations": 14,
+  "runs_per_combination": 2,
+  "cases_per_run": 22,
+  "negative_combinations": 6,
+  "negative_runs_per_combination": 2,
+  "original_fixture_expected": "0/22",
+  "budget_mutation_expected": "21/22, budget case only",
+  "slot_mutation_expected": "21/22, slot case only",
+  "python_tests": 140,
+  "native_proof_of_changed_sql": false,
+  "production_changed": false,
+  "new_owner_approval": false,
+  "runtime_sha256": {
+    "postgres.jar": "23da5a044b4fb7a5a081a45008c95749c873305328d73f86aefd56922ce1d29d",
+    "client.deb": "9d8558f8dd57c8e92e218a20698383575d53742ca3f9e7c2b7fe5f246d5216ae"
+  },
+  "local_cluster_and_downloads_removed": true
+}

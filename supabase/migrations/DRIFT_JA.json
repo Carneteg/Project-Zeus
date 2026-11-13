@@ -179,12 +179,6 @@
       "kalla": "Tobias i aktuell Codex-chatt, uttrycklig merge-/driftorder och därefter direkt bekräftelse att #698 avsåg #696 (Cockpit-kontrollen med SQL277). Ordagranna två chattsvar. Hashen hade redovisats i föregående beslutsunderlag och är oförändrad på den godkända PR:en. Orderkvitto #143/6782192279. Normal integration av aktuell main, grön slut-CI och ordinarie torrkörning, efterprov, lagrad hash och advisors före slutkvitto. Inga nycklar, budgetar, historiska nej, incidentåterstarter eller andra migrationer godkänns.",
       "sql_sha256": "43e6810c6419f14db99c535ee7540e984649858a0610ae0503bde7c58b932b79"
     },
-    "282": {
-      "datum": "2026-11-11",
-      "citat": "703 har mitt separata drift_ja",
-      "kalla": "Tobias bekräftar separat driftgodkännande för #703 i aktuell Codex-chatt. Detta är hans ordagranna nya bekräftelse; inget tidigare QA-ja omtolkas och inget okänt tidigare beslutsdatum fabriceras. Oförändrad SQL på main, ursprungligt native-/rollbackkvitto #703/6760797171; produktionstorrkörning, efterprov, lagrad hash och advisors återstår före installationskvitto. Aktuellt uppdrag återupptar673; ingen282-installation påstås av registreringen.",
-      "sql_sha256": "fc13ce37578f10ba891e74be170b6548d7eb919ebb1652816e299fe0f3773150"
-    },
     "271": {
       "datum": "2026-11-11",
       "citat": "ja till provgrenen.\nMerga och produktionsinstallation. Codex utför- Godkännt merge av 673 och drift ja för SQL271 med nämnd hash",

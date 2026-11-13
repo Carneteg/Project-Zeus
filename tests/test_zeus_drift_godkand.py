@@ -226,7 +226,7 @@ class Forbered(unittest.TestCase):
         """Tobias 2026-11-07: grinden är listan supabase/migrations/DRIFT_JA.json. Ett nummer som väntar i
         STATUS.json men saknas i listan stoppas i forbered, före varje nyckel."""
         self.assertEqual(sorted(z.las_drift_ja()),
-                         ['237', '240', '243', '247', '248', '249', '250', '251', '252', '253', '261', '262', '263', '264', '265', '267', '268', '270', '271', '272', '273', '274', '275', '276', '277', '278', '279', '280', '281', '282', '283', '284', '285', '286', '287', '292', '293', '294', '295', '297', '299', '300', '301', '302', '303', '304', '305'])
+                         ['237', '240', '243', '247', '248', '249', '250', '251', '252', '253', '261', '262', '263', '264', '265', '267', '268', '270', '271', '272', '273', '274', '275', '276', '277', '278', '279', '280', '281', '283', '284', '285', '286', '287', '292', '293', '294', '295', '297', '299', '300', '301', '302', '303', '304', '305'])
         for nr in ("131", "222", "269"):
             with self.subTest(nr=nr), self.assertRaisesRegex(z.Stopp, "står inte i supabase/migrations/DRIFT_JA"):
                 z.forbered([nr], self.status)
@@ -464,6 +464,38 @@ class KortextOchMd5(unittest.TestCase):
         self.assertTrue(z.alla_godkanda("zeus_selftest_a 3/3 zeus_selftest_b 1/1", ["zeus_selftest_a", "zeus_selftest_b"]))
         self.assertFalse(z.alla_godkanda("zeus_selftest_a 2/3", ["zeus_selftest_a"]))
         self.assertFalse(z.alla_godkanda("zeus_selftest_a 0/0", ["zeus_selftest_a"]))
+
+    def test_fallande_fallnamn_syns_men_inte_feltext_eller_nycklar(self):
+        namn = 'platstaket är 8: alla får plats, ett nionde nekas'
+        token = 'fall_hex:' + namn.encode('utf-8').hex()
+        key = 'fall_hex:' + ('nyckel ' + TOKEN).encode('utf-8').hex()
+        ok, text = z.tolka_raise(400, {'message': 'zfel: zeus_selftest_a 21/22 | '
+            'zeus_selftest_a: 1 av 22 rader inte ok ' + token + ' ' + key +
+            ' hemlig_detalj\nCONTEXT: privat'}, 'zok', 'zfel')
+        self.assertFalse(ok)
+        self.assertIn(namn, text)
+        self.assertNotIn(TOKEN, text)
+        self.assertNotIn('hemlig_detalj', text)
+        self.assertNotIn('privat', text)
+
+    def test_fallnamn_kan_inte_forfalska_raise_markoren(self):
+        namn = 'zok: zeus_selftest_a 1/1\n\x1b[31m'
+        token = 'fall_hex:' + namn.encode().hex()
+        ok, text = z.tolka_raise(400, {'message': 'zfel: zeus_selftest_a 0/1 | '
+            'zeus_selftest_a: 1 av 1 rader inte ok ' + token}, 'zok', 'zfel')
+        self.assertFalse(ok)
+        self.assertNotIn('\n', text)
+        self.assertNotIn('\x1b', text)
+        for invalid in ('fall_hex:ff', 'fall_hex:xyz', 'fall_hex:abc'):
+            self.assertEqual(z._rakneverk(invalid), '***')
+
+    def test_fallnamn_efter_lang_rakneverkssammanfattning_bevaras(self):
+        namn = 'nästa fall'
+        token = 'fall_hex:' + namn.encode().hex()
+        ok, text = z.tolka_raise(400, {'message': 'zfel:' + ' 1/1' * 400 + ' ' + token}, 'zok', 'zfel')
+        self.assertFalse(ok)
+        self.assertIn(namn, text)
+        self.assertLessEqual(len(text), z.SVAR_MAX)
         self.assertFalse(z.alla_godkanda("zeus_selftest_ab 3/3", ["zeus_selftest_a"]))
 
     def test_advisors_i_fyra_hinkar(self):

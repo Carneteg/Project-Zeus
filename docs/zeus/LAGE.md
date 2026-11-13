@@ -1,5 +1,26 @@
 # Läget och planen för Zeus
 
+## 282: fallande prov identifierat och rättningskandidat — 13 november
+
+Tobias beställde282:s fixturrättning och fallnamn i driftloggens felutskrift.
+Torrkörning43383357486 stoppade före apply med21/22. Driftläsningen visar
+3aktiva projekt (2ejZeus), budget5000, startplatser8 och molnet på;282 finns
+inte i ledgern. Fall20 började med9aktiva eftersom tidigare delprov skapade
+6egna projekt. Kandidaten pausar enbart sina egna nyskapade projekt inför
+åtta-/nio-kontrollen. Samtliga22namn/assertioner och runtime-spärrar bevaras.
+
+14normala population/session-kombinationer gav22/22 två gånger; negativa
+budget-/platstaksmutationer och gammalt fel fångas exakt.140Python-/dokumentprov gröna;
+privat delegat är enda ändrade funktion, rollback/katalogparitet passerar.
+Driftskriptets nya utskrift visar fallnamnet vid samma21/22-fel och kör
+sviten bara en gång. [Underlag och hashar](../reviews/282-fix-2026-11-13/README.md).
+
+Gamla282-ja:t är borttaget ur kandidatens DRIFT_JA.json; ingen ny hash är
+godkänd. SQL och C-listat driftskript behöver nya konkreta ägarbeslut efter
+granskning/verifiering. Ingen installation, produktionsskrivning eller betald
+körning. Codex äger beredningen; ny Claude-läsning/CI och nativeprov återstår.
+#725:s kandidat och #775:s rättningar bevaras på sina grenar.
+
 ## Kvittosynk — 2026-11-12 15:28 UTC
 
 Källor: main `7558ee5e`, faktisk GitHub-CI, skrivskyddad DB-läsning och

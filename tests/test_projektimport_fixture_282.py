@@ -16,6 +16,12 @@ MIGRATION = Path("supabase/migrations/282_projektimport_isolerad_fixtur.sql")
 
 
 class Deployment282(unittest.TestCase):
+    def test_changed_real_sql_has_no_reused_owner_approval(self):
+        approvals = json.loads((ROOT/'supabase/migrations/DRIFT_JA.json').read_text())
+        self.assertNotIn('282', approvals['migrationer'])
+        with self.assertRaisesRegex(drift.Stopp, 'Tobias ja saknas'):
+            drift.forbered(['282'], {'i_drift': ['265'], 'ej_i_drift': ['282']}, ROOT)
+
     def test_real_parser_selects_existing_full_test_and_dependency(self):
         sql = (ROOT / MIGRATION).read_text(encoding="utf-8")
         self.assertEqual(drift.sjalvtester(sql), ["zeus_selftest_projektimport_237"])
