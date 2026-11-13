@@ -103,3 +103,12 @@ select set_config('zeus.drift_ja', '304 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Avläsning i drift (Claude Code, 2026-11-13 06:20 CET, bara SELECT)
+
+- `supabase_migrations.schema_migrations`: senaste rad `20261113051559` / `304_pagar_nu`.
+- `zeus_selftest_pagar_nu_304()`: 6 av 6 delar ok.
+- `zeus_agent_pr` per agent efter omklassningen: claude_code 168, codex 86, drift 29, kimi 17, zeus_byggare 7, annat 3, research 2. Kvittogrenarna (`zeus-drift-godkand/`) och Kimis grenar (`kimi/`) är inte längre `annat`.
+- `zeus_agent_pr` senast rapporterad 2026-11-13 05:15:27 UTC: rapporteringen startades av PR-händelsen (pull_request_target) i stället för bara av schemat.
+- `zeus_drift_vantar`: 0 rader direkt efter installationen; listan fylls vid nästa rapport.
+- Supabase advisors (security): 20 INFO / 0 ERROR / 159 WARN (authenticated_security_definer_function_executable) / 1 WARN (auth_leaked_password_protection), oförändrat.
