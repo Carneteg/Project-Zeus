@@ -462,3 +462,11 @@ Root ensam skrivägare enligt #143/6730105084, bas660/de508040 och main3efbfd2. 
 ### 2026-11-12 — Kontraktet zeus_vaxel_log får status osaker (#773)
 
 Tobias 2026-11-12: "ja, SAMARBETE för osaker". `contracts/views/zeus_vaxel_log.row.schema.json` tillåter nu status `osaker` (utfall och debitering okända). Tabellens check har tillåtit värdet sedan migration 146, och modellanslutningar i avstämning bygger på sådana rader (273/279). Utan värdet avvisade Kommandobryggan hela loggen, och cockpitens systemkarta föll till "Källa otillgänglig". Ändringen är bakåtkompatibel (bara ett nytt tillåtet värde), så `VERSION` är oförändrad. Kontrollsumman i `tests/test_contracts.py` är uppdaterad och båda sidorna är ombyggda. Prov: `sites-admin/test-v3-cockpit.cjs` ritar kartan med en `osaker`-rad. Ingen SQL och ingen modellkostnad.
+
+### 2026-11-13 — Claude: granskningen av #450 antecknad i OVERLAMNING.md
+
+Tobias bad om att Claudes läsgranskning av #450 (migration 212, 2026-11-03)
+skrivs in i `docs/OVERLAMNING.md`. Bara dokumentation: ett historikavsnitt med
+de tre heads som granskades, CI på exakt SHA och utfallet (BLOCKERAD, BLOCKERAD,
+GODKÄND på `9f56650`), samt en öppen punkt med de fem P2-fynd som fortfarande
+gäller på main. Ingen kod, migration eller drift ändras.
