@@ -87,7 +87,8 @@ begin
 
     -- Stationen: den första på standardresan som inte är klar.
     select g.id, g.status, g.delar, g.beslutad_at, g.klar_at into pl from zeus_byggplaner g where g.id = zeus_byggplan_gallande(bp.id);
-    if not exists (select 1 from zeus_projektmandat d where d.project_id = bp.id) then
+    -- Codex på #797: Zeus egen cell (211) har inget mandat utan styrs av självbygget; dess station kommer ur planen.
+    if not exists (select 1 from zeus_projektmandat d where d.project_id = bp.id) and not zeus_ar_egen_cell(bp.id) then
       v_station := 'ide';
       v_lage := 'zeus_arbetar'; v_vem := 'zeus';
       v_nasta := 'Idén bedöms innan projektet får ett mandat';
@@ -254,7 +255,7 @@ declare
     '7. varje rad följer kontraktet',
     '8. dödade projekt visas inte',
     '9. nästa plans spärr, ett nytt planförslag efter en klar plan och en stoppad del visas för ägaren',
-    '10. varje svar från zeus_nasta_plan_hinder delas in rätt (budget, läsfel, ägarens spärrar, väntetider, arbete)'];
+    '10. varje svar från zeus_nasta_plan_hinder delas in rätt, och Zeus egen cell är ingen idé'];
   fel text[] := array['ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd'];
   p uuid[] := array[]::uuid[];
   v_ide uuid; v_plan uuid; v_beslut uuid; v_arende uuid; v_arende2 uuid; v_dod uuid; x uuid;
@@ -549,6 +550,12 @@ begin
         fel[10] := coalesce(fel[10] || '; ', '') || coalesce(v_hfall[j], 'inget hinder') || ' gav ' || coalesce((r ->> 'lage') || '/' || (r ->> 'vem'), '?');
       end if;
     end loop;
+    -- Zeus egen cell (211) saknar mandat men är ingen idé.
+    select e into rad from jsonb_array_elements(zeus_projektens_lage()) e
+     where e ->> 'project_id' = (select i.project_id::text from zeus_projekt_infra i where i.sjalv limit 1);
+    if rad is not null and rad ->> 'station' = 'ide' then
+      fel[10] := coalesce(fel[10] || '; ', '') || 'Zeus egen cell visas som idé';
+    end if;
     if has_function_privilege('authenticated', 'zeus_projekt_planhinder_308(text,text)', 'execute') then
       fel[10] := coalesce(fel[10] || '; ', '') || 'hjälpfunktionen kan anropas utifrån';
     end if;
