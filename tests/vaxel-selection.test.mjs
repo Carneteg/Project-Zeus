@@ -80,3 +80,19 @@ for (const scenario of ['cheaper','reversed','load','incompatible-tools','unavai
     }
   });
 }
+
+// Kommandobryggans modellfördelning måste kunna läsa det Växeln skriver (Codex P1 på #785): ett enda oläsbart
+// modellval får inte göra hela avsnittet okänt, och de nya skälen ska ha svensk text.
+test('Kommandobryggan läser objective-routing-2', async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {runInNewContext}=await import('node:vm');
+  const {SELECTION_VERSION,UNVERIFIED_REASON,UNACKNOWLEDGED_REASON,PROVBANK_REASON}=await import('../supabase/functions/vaxel/selection.ts');
+  const src=readFileSync(new URL('../sites-admin/v3/src/js/60d-modellfordelning.js',import.meta.url),'utf8');
+  const ctx={};runInNewContext(src+'\n;globalThis.__mf={mfEvent,mfReason,MF_REASON};',ctx);
+  const ev=(reason,eligible,outcome)=>({id:'e1',event_type:'modellval',created_at:'2026-11-13T07:00:00Z',task_id:null,
+    data:{version:SELECTION_VERSION,klass:'kod',candidates:[{provider:'mistral',model:'m',eligible,reason,outcome}]}});
+  assert.equal(ctx.__mf.mfEvent(ev(UNVERIFIED_REASON,true,'selected')),true);
+  assert.equal(ctx.__mf.mfEvent(ev(UNACKNOWLEDGED_REASON,false,'excluded')),true);
+  for(const r of [UNVERIFIED_REASON,UNACKNOWLEDGED_REASON,PROVBANK_REASON])assert.ok(ctx.__mf.MF_REASON[r],r);
+  assert.match(ctx.__mf.mfReason({reason:UNACKNOWLEDGED_REASON}),/Driftstörning/);
+});
