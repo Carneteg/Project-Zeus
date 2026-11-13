@@ -96,7 +96,7 @@ assert(css.includes('.karta-del .karta-ny,.karta-ny{') && css.includes('.karta-d
 assert(/:root\[data-theme="light"\]\{color-scheme:light\}/.test(tokens) && /:root\[data-theme="dark"\]\{color-scheme:dark\}/.test(tokens), 'data-theme styr color-scheme');
 const huvud = html.slice(0, html.indexOf('</head>'));
 assert(huvud.includes("localStorage.getItem('zeus.tema')") && huvud.indexOf('zeus.tema') < huvud.indexOf('id="v3-tokens"'), 'temat sätts i <head> innan sidan ritas');
-assert(html.includes('$(\'vy\').innerHTML=temaKort()+ritaInstallningar(instData);'), 'Inställningar visar Utseende först');
+assert(html.includes('$(\'vy\').innerHTML=ritaInstallningar(instData);') && html.includes('+temaKort()'), 'Utseende finns i de grupperade inställningarna från 12 november');
 {
   const vm = require('vm');
   const lagrat = {}; let fel = false;

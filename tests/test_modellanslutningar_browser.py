@@ -58,7 +58,9 @@ class ModelConnectionsBrowser(unittest.TestCase):
         cls.playwright = sync_playwright().start()
         try:
             channel = os.environ.get("ZEUS_WEBBLASARKANAL", "").strip()
-            cls.browser = cls.playwright.chromium.launch(headless=True, **({"channel": channel} if channel else {}))
+            binary = os.environ.get("ZEUS_WEBBLASARE_BINAR", "").strip()
+            cls.browser = cls.playwright.chromium.launch(headless=True,
+                **({"channel": channel} if channel else {}), **({"executable_path": binary} if binary else {}))
         except Exception as exc:
             cls.playwright.stop()
             if REQUIRED:
@@ -95,6 +97,7 @@ class ModelConnectionsBrowser(unittest.TestCase):
 
         page.route("**/*", respond)
         page.goto("https://kommandobryggan.test/v3/#cockpit")
+        page.click('#fkModeller > summary')
         page.wait_for_selector(".ma-card")
         return page, errors
 

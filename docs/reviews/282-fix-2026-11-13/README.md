@@ -108,3 +108,9 @@ Enligt [ROLLER](../../zeus/ROLLER.md) — "Högst 3 PR:er som agenter har
 öppnat får vara öppna samtidigt" — öppnas ingen fjärde. Kandidaten pushas
 på codex/282-fixture-diagnostics; PR/CI tas när en plats frigörs. Codex
 äger den uppföljningen.
+
+PR-taksblockeraren är nu hävd: #775 och #785 är mergade. Main13dc6de tas
+in med vanlig merge; enda konflikten var LAGE, där båda daterade kvittona
+bevaras. SQL-/skript-/regressionskällorna är byteidentiska mot provpaketet.
+Kandidaten lämnas nu till PR-granskning och exakt-head CI; inga godkännanden
+eller driftsteg följer av att en PR-plats har frigjorts.

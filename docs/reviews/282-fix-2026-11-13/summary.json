@@ -24,9 +24,9 @@
     "client.deb": "9d8558f8dd57c8e92e218a20698383575d53742ca3f9e7c2b7fe5f246d5216ae"
   },
   "local_cluster_and_downloads_removed": true,
-  "integrated_main": "dee2d25",
-  "integration_scope": "305 deployment receipt only; SQL/script/regression bytes unchanged",
-  "pr_blocker": {
+  "integrated_main": "13dc6de0fd7fbfb0c65c44e00ed742ab96d4f786",
+  "integration_scope": "main775/785 preserved; LAGE conflict resolved by retaining both notes; candidate runtime sources unchanged",
+  "previous_pr_blocker": {
     "open_agent_prs": [
       775,
       778,
