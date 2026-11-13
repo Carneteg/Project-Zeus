@@ -392,9 +392,6 @@ class Arbetsflode(unittest.TestCase):
         self.assertIn("python3 scripts/agent_aktivitet.py", self.text)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class SenasteRapport(unittest.TestCase):
     """Codex på #781: tiden för senaste rapport flyttas först när alla omgångar har lyckats."""
@@ -501,3 +498,7 @@ class Efterkoll(unittest.TestCase):
             ("POST", RPC): (200, {"nya": 0, "uppdaterade": 0}),
         })
         self.assertEqual(kod, 0, logg)
+
+
+if __name__ == "__main__":
+    unittest.main()
