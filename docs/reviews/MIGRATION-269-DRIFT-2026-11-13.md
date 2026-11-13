@@ -57,6 +57,15 @@ select set_config('zeus.drift_ja', '269 Tobias ja i supabase/migrations/DRIFT_JA
 - ärende fa21d066 ddl_vakt (1 gånger): Migration 294 kördes utan ägarens ja
 - ärende ab895bde ddl_vakt (5 gånger): Migration 295 kördes utan ägarens ja
 
+## Avläsning i drift (Claude Code, 2026-11-13 13:55 CET, bara SELECT)
+
+- `supabase_migrations.schema_migrations`: `20261113124843` / `269_utredning_till_beslut`.
+- `zeus_selftest_utredning_till_beslut_269()`: 5 av 5 delar ok (rad 4 och 5 kör 261:s och 284:s självtester efter omskrivningen).
+- `zeus_utredning_starta(uuid,text)` har 284:s tillägg exakt en gång; `zeus_selftest_incidenter_261()` har 269:s kontrakt (`utredning269:`).
+- Supabase advisors (security): 20 INFO / 0 ERROR / 159 WARN (authenticated_security_definer_function_executable) / 1 WARN (auth_leaked_password_protection), oförändrat; ingen träff på 269:s funktioner.
+
+Föregående försök (run 43422347132, 13:05 CET) stannade i torrkörningen med 269:s självtest 4/5 och ändrade ingenting. Orsaken var inte 269: 261:s del 2 var röd i drift eftersom Zeus Sonnet-anslutning (skriva) stod i `reconcile` efter ett osäkert anrop (HTTP 503, 10:46 CET). Tobias stämde av anropet till 0 kr (`zeus_vaxel_avstam`) och tryckte "Stäm av och pröva nu"; kontrollprovet lyckades 13:46 CET, 261 blev 16/16 i drift, och den här körningen startades med samma fil och samma hash.
+
 ## Maskinläsbart kvitto (docs/DRIFTKVITTO.md)
 
 ```json
