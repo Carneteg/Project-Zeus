@@ -15,8 +15,11 @@ kontroller och motpartsläsning före införande enligt ROLLER.
   senast verifierade beställningsdata; Beslutskön får en direktlänk under Mer;
   webbläsarresorna samlas in en gång via befintlig CI-ingång.
 - Lokalt: fyra nya webbläsarregressioner var först röda. Efter rättning är
-  35 v3-klientsviter och 38 riktiga Chromium-prov gröna (Supabase mockad).
+  35 v3-klientsviter och 42 riktiga Chromium-prov gröna (Supabase mockad).
   Testupptäcktens negativa prov reproducerade dubbelkörningen och är nu grönt.
+- Samtidiga remote80d99c88 är integrerad med båda dess nya provfall bevarade.
+  Två senaste fynd är också rättade: ett nytt oskickat utkast överlever ett
+  äldre svar, och cockpitens beslutsantal uppdateras från kön utan extra läsning.
   Utförligt underlag: [granskningsfixarna](../reviews/KOMMANDOBRYGGAN-775-GRANSKNINGSFIXAR-2026-11-13.md).
 
 Codex äger rättning och införandeförberedelse, Claude är motpart för den nya

@@ -20,9 +20,9 @@ oberoende slutgranskning. Aktuell sluthead/CI och motpartsläsning kvitteras på
 - Fyra nya webbläsarprov var röda på tidigare kod och fångade respektive
   Hem-flash, stängd panel, tabindex=-1 och onödiga historikläsningar.
 - 35/35 `sites-admin/test-v3-*.cjs` gröna.
-- 38/38 Chromium-prov, inga överhoppade:
+- 42/42 Chromium-prov, inga överhoppade:
   `tests.test_cockpit_live tests.test_forenklad_brygga tests.test_mission_control tests.test_modellanslutningar_browser`.
-  De ursprungliga resorna bevaras; fem nya scenarier tillkommer. Supabase är
+  De ursprungliga resorna bevaras; nio nya scenarier finns utöver de ursprungliga, inklusive två från det samtidiga passet. Supabase är
   mockad; inga riktiga beställningar eller inställningsskrivningar görs.
 - `tests.test_brygga_testupptackt` grönt, även med båda modulerna angivna.
 - Ljust/mörkt tema och bredder 390,761,820,1000,1280 px ingår i layoutresan.
@@ -35,6 +35,32 @@ oberoende slutgranskning. Aktuell sluthead/CI och motpartsläsning kvitteras på
 Första lokala startförsöket saknade Playwrights nedladdade browser. Därefter
 användes befintliga /usr/bin/chromium med ZEUS_WEBBLASARE_BINAR och
 ZEUS_KRAV_WEBBLASARE=1; inga browserprov räknas som godkända från startfelet.
+
+## Samtidigt pass och senaste fynd
+
+Remote hann få a003a61 och80d99c88 medan detta pass byggde på en isolerad
+arbetskopia. Första pushen av21f72ca avvisades som non-fast-forward. Ingen
+force-push gjordes. Remote är intagen i en vanlig merge; dess båda nya
+regressionsmetoder är bevarade och provade med den sammansatta klienten.
+Den överlappande panelrättningen förenas med stabil inställningsidentitet,
+scroll-/fokusåterställning och borttagning/ångra-proven i detta pass.
+
+Två ytterligare konkreta fynd från den senaste automatiska granskningen har
+verifierats självständigt och rättats på samma berörda ytor:
+
+- Ett sent lyckat beställningssvar tömmer formuläret endast om titel, text och
+  valda expertgranskningar fortfarande är samma råa utkast som skickades.
+  Ett nytt utkast som skrivits under anropet bevaras vid omritningen.
+- Cockpit uppdaterar menyns beslutsantal från den redan lästa kön. Vid läsfel
+  döljs antalet och märks okänt, i stället för att visas som0 eller gammalt.
+
+Båda regressionerna är röda på21f72ca före dessa rättningar och gröna på
+sammansättningen. Provet inväntar synligt resultat och en bildruta, inte byte
+av formulärnod: cockpitens patchning får återanvända samma DOM-nod.
+
+Den fulla sammansatta provningen gav35/35 v3-klientsviter,42/42 Chromium-prov
+och7/7 Python-prov (testupptäckt och styrdokument), inga browserprov hoppade.
+Gamla gröna CI-/review-kvitton flyttas inte till den nya slutversionen.
 
 ## Kvar före införande
 

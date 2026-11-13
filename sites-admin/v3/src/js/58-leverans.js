@@ -95,7 +95,8 @@ async function hemBestall(){
  if(!katalog||katalog.fel){meddela('Katalogen är inte verifierad. Inget skickades.');return false;}
  const tillatna=new Set(utvTillgangligaSkills(katalog.data).map(s=>s.id));
  const valda=[...($('hemBestallForm')?.querySelectorAll?.('input[name="skill"]:checked')||[])].map(x=>x.value);
- const args={p_titel:String($('hemBestallTitel')?.value||'').trim(),p_fraga:String($('hemBestallFraga')?.value||'').trim(),p_skills:valda};
+ const utkast={titel:String($('hemBestallTitel')?.value||''),fraga:String($('hemBestallFraga')?.value||'')};
+ const args={p_titel:utkast.titel.trim(),p_fraga:utkast.fraga.trim(),p_skills:valda};
  if(valda.some(id=>!tillatna.has(id))||!utvGiltig(UTV_V3.skapaArgs,args)){meddela('Titel 3–200 tecken, text 10–4 000 tecken och 1–8 expertgranskningar. Inget skickades.');return false;}
  if(!confirm('Beställ "'+args.p_titel+'" med '+valda.length+' expertgranskningar? Rådets utvärdering kostar mot Zeus budget. Inget bygge startar.'))return false;
  hemUpptagen.add('bestall');meddela('Skickar…');
@@ -103,7 +104,12 @@ async function hemBestall(){
   const {data,error}=await sb.rpc('zeus_bestallning_skapa',args);
   if(error||!schemaCheck(UTV_V3.skapaSvar,data))throw new Error();
   toast('Beställningen är skapad. Rådet utvärderar.');
-  if(aktuellRutt?.id==='cockpit'){$('hemBestallForm')?.reset?.();await vyCockpit();}
+  if(aktuellRutt?.id==='cockpit'){
+   const form=$('hemBestallForm'),nu=[...(form?.querySelectorAll?.('input[name="skill"]:checked')||[])].map(x=>x.value);
+   const samma=String($('hemBestallTitel')?.value||'')===utkast.titel&&String($('hemBestallFraga')?.value||'')===utkast.fraga&&JSON.stringify(nu)===JSON.stringify(valda);
+   if(samma)form?.reset?.();
+   await vyCockpit();
+  }
   else if(aktuellRutt?.id==='hem')await vyHem();
   return true;
  }catch{hemBestallOsaker=true;meddela('Beställningen kunde inte bekräftas. Kontrollera förloppet innan du försöker igen.');return false;}
