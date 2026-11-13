@@ -905,8 +905,8 @@ if a308=$({ echo "select 'st308:' || count(*) filter (where ok) || '/' || count(
 else
   dropdb -- "$db308"; echo "308 återställning och omkörning misslyckades: $a308" >&2; fail=1
 fi
-if [ "$(printf '%s\n' "$a308" | grep -cx 'st308:10/10')" = "2" ] && printf '%s\n' "$a308" | grep -qx 'efter_ater:0'; then
-  echo "308: självtest 10/10, återställning, omkörning och självtest 10/10 igen ok"
+if [ "$(printf '%s\n' "$a308" | grep -cx 'st308:11/11')" = "2" ] && printf '%s\n' "$a308" | grep -qx 'efter_ater:0'; then
+  echo "308: självtest 11/11, återställning, omkörning och självtest 11/11 igen ok"
 else
   echo "308: $a308" >&2; fail=1
 fi
