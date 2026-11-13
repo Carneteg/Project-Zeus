@@ -1,0 +1,358 @@
+-- Återställning 269: zeus_utredning_avsluta, zeus_utredning_starta och zeus_utredning_svep läggs tillbaka ordagrant
+-- som de är installerade i drift före 269 (pg_get_functiondef 2026-11-13). 284:s tillägg i starta läggs inte in hårdkodat utan med samma block som i 269,
+-- och bara när 284 är installerad (Gemini på #786): utan 284 skulle starta annars anropa en funktion som saknas., 261:s självtest
+-- får tillbaka sitt kontrakt (de tre ändringarna i 269 baklänges) och 269:s två funktioner tas bort.
+-- Ägarfrågor som 269 redan har skapat (zeus_agarbeslut, bunt 'utredning269:<ärende>') ligger kvar: ingen data raderas.
+-- Produktion endast via ordinarie driftflöde.
+
+CREATE OR REPLACE FUNCTION public.zeus_utredning_avsluta(p_utredning uuid, p_status text, p_atgard text, p_orsak text, p_utfall text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  u zeus_utredning;
+  a zeus_arende;
+  h record;
+  o zeus_byggorder;
+  v_max int := least(greatest(coalesce((zeus_installning('utredning.max_forsok') #>> '{}')::int, 2), 0), 3);
+  v_atgard text := coalesce(p_atgard, 'vanta');
+  v_orsak text := coalesce(p_orsak, 'teknisk');
+  v_utfall text := left(coalesce(nullif(btrim(p_utfall), ''), 'utan utfall'), 1500);
+  v_kostnad numeric;
+  v_res jsonb := '{}'::jsonb;
+begin
+  if p_status not in ('klar', 'misslyckad') then
+    raise exception 'zeus_spärr: en utredning avslutas som klar eller misslyckad';
+  end if;
+  select * into u from zeus_utredning where id = p_utredning for update;
+  if u.id is null or u.status <> 'pagar' then
+    return null;
+  end if;
+  select * into a from zeus_arende where id = u.arende_id for update;
+  -- ÄGAREN gäller bara för budget över taket, nycklar och riktning (AUTONOMI); annars är det en teknisk väntan.
+  if v_atgard = 'agaren' and v_orsak = 'teknisk' then
+    v_atgard := 'vanta';
+  end if;
+  if p_status = 'klar' and v_orsak in ('budget', 'nyckel', 'riktning') then
+    v_atgard := 'agaren';
+  end if;
+  select coalesce(sum(l.kostnad_sek), 0) into v_kostnad from zeus_vaxel_log l
+   where l.task_id = u.task_id and l.status in ('reserverad', 'klar', 'fel', 'osaker');
+  update zeus_utredning
+     set status = p_status, atgard = case when p_status = 'klar' then v_atgard end,
+         orsak = case when p_status = 'klar' then v_orsak end, utfall = v_utfall, kostnad_sek = v_kostnad, avslutad_at = now()
+   where id = u.id;
+  if a.status not in ('oppen', 'pagar') then
+    return jsonb_build_object('utredning', u.id, 'arende', a.id, 'arende_status', a.status);
+  end if;
+  if p_status = 'misslyckad' then
+    -- Uppdraget lämnar felkön: svepet räknar försöket, stoppvakten frågar inte om det.
+    perform set_config('zeus.uppdrag_fn', '1', true);
+    update agent_tasks set i_felko = false,
+           felko_orsak = left(coalesce(felko_orsak, '') || ' Utredningens försök räknat av svepet (261).', 2000)
+     where id = u.task_id and i_felko;
+    perform set_config('zeus.uppdrag_fn', '', true);
+    update zeus_arende
+       set status = 'oppen', uppdaterad_at = now(),
+           utfall = left('Utredning ' || u.forsok || ' av ' || v_max || ' misslyckades (261): ' || v_utfall, 2000),
+           nasta_atgard = case when u.forsok < v_max then 'Zeus utreder igen med ett nytt försök (261).'
+                               else 'Utredd ' || u.forsok || ' gånger utan resultat (261); står kvar som loggat ärende.' end
+     where id = a.id;
+    -- 251:s löfte: misslyckas utredningen alla gånger stannar Zeus och ställer en riktningsfråga för det som väntar
+    -- (också ett systemfel), aldrig nya försök.
+    if u.forsok >= v_max then
+      for h in select * from zeus_utredning_hall where arende_id = a.id and slappt_at is null order by id limit 1 loop
+        perform zeus_utredning_riktning(a.id, h.order_id,
+          'Zeus utredning (261) av ärendet misslyckades ' || u.forsok || ' gånger: ' || v_utfall);
+      end loop;
+    end if;
+    v_res := jsonb_build_object('arende_status', 'oppen');
+  elsif v_atgard = 'agaren' then
+    update zeus_arende
+       set status = 'oppen', ansvarig = 'agaren', uppdaterad_at = now(), utfall = left(v_utfall, 2000),
+           nasta_atgard = left('Behöver ägaren (261, ' || v_orsak || '): ' || v_utfall, 1000)
+     where id = a.id;
+    v_res := jsonb_build_object('arende_status', 'oppen', 'ansvarig', 'agaren');
+  elsif v_atgard = 'kor_igen' then
+    update zeus_arende set status = 'lost', stangd_at = now(), uppdaterad_at = now(),
+           utfall = left('Utredd (261), kör igen: ' || v_utfall, 2000)
+     where id = a.id;
+    for h in select x.id from zeus_utredning_hall x where x.arende_id = a.id and x.slappt_at is null order by x.id loop
+      perform zeus_utredning_slapp(h.id, 'utredningen: kör igen', v_utfall);
+    end loop;
+    v_res := jsonb_build_object('arende_status', 'lost', 'felko', zeus_utredning_felko(a.id, true));
+  elsif v_atgard in ('avfarda', 'stang') then
+    update zeus_arende set status = 'stangd', stangd_at = now(), uppdaterad_at = now(),
+           utfall = left('Utredd (261), ' || case when v_atgard = 'avfarda' then 'avfärdad' else 'stängd' end || ': ' || v_utfall, 2000)
+     where id = a.id;
+    -- Inget lämnas stoppat i tysthet: STÄNG släpper det som väntade (inom 251:s gränser), AVFÄRDA ger en riktningsfråga.
+    for h in select x.id, x.order_id from zeus_utredning_hall x where x.arende_id = a.id and x.slappt_at is null order by x.id loop
+      if v_atgard = 'stang' then
+        perform zeus_utredning_slapp(h.id, 'utredningen: stäng', v_utfall);
+      else
+        perform zeus_utredning_riktning(a.id, h.order_id, 'Zeus utredning (261) avfärdade ordern: ' || v_utfall);
+      end if;
+    end loop;
+    v_res := jsonb_build_object('arende_status', 'stangd',
+                                'felko', case when v_atgard = 'avfarda' then zeus_utredning_felko(a.id, false) else 0 end);
+  else
+    -- VÄNTA: orsaken är känd och rättas i Zeus först. Ärendet står öppet med utfallet; det som väntar väntar kvar.
+    update zeus_arende set status = 'oppen', uppdaterad_at = now(), utfall = left('Utredd (261), väntar på rättning: ' || v_utfall, 2000),
+           nasta_atgard = left('Rätta orsaken i Zeus och lös ärendet (zeus_utredning_klar eller zeus_arende_uppdatera): ' || v_utfall, 1000)
+     where id = a.id;
+    v_res := jsonb_build_object('arende_status', 'oppen');
+  end if;
+  insert into agent_events (task_id, event_type, data)
+  values (u.task_id, 'utredning_261_klar', jsonb_build_object('arende', a.id, 'utredning', u.id, 'status', p_status,
+                                                               'atgard', v_atgard, 'orsak', v_orsak, 'kostnad_sek', v_kostnad) || v_res);
+  return jsonb_build_object('utredning', u.id, 'arende', a.id, 'status', p_status, 'atgard', v_atgard, 'orsak', v_orsak) || v_res;
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.zeus_utredning_starta(p_arende uuid, p_via text DEFAULT 'svep'::text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  a zeus_arende;
+  v_max int := least(greatest(coalesce((zeus_installning('utredning.max_forsok') #>> '{}')::int, 2), 0), 3);
+  v_tak numeric := least(greatest(coalesce((zeus_installning('utredning.tak_sek') #>> '{}')::numeric, 20), 1), 500);
+  v_n int;
+  v_inbl jsonb;
+  v_val jsonb;
+  v_task uuid;
+  v_id uuid;
+begin
+  if zeus_incident_261_av() or coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) or v_max = 0 then
+    return null;
+  end if;
+  select * into a from zeus_arende where id = p_arende for update;
+  if a.id is null or a.status <> 'oppen' or a.klass = 'info' or a.ansvarig = 'agaren'
+     or (a.klass = 'arbete' and a.ansvarig <> 'zeus') then
+    return null;
+  end if;
+  -- Dedupe: en pågående per ärende, en klar eller ångrad startas aldrig om, högst v_max försök.
+  if exists (select 1 from zeus_utredning u where u.arende_id = a.id and u.status in ('pagar', 'klar', 'avbruten')) then
+    return null;
+  end if;
+  select count(*) into v_n from zeus_utredning u where u.arende_id = a.id;
+  if v_n >= v_max then
+    return null;
+  end if;
+  v_inbl := zeus_utredning_inblandade(a.id);
+  v_val := zeus_utredning_valj_modell(v_inbl);
+  if v_val is null then
+    -- Ingen modell kan anropas i arbetsytan zeus: en nyckel saknas (BK-C). Ingen fråga; ärendet säger det.
+    update zeus_arende
+       set ansvarig = 'agaren', uppdaterad_at = now(),
+           nasta_atgard = 'Behöver ägaren (261, nyckel): ingen modell kan anropas för utredningen i arbetsytan zeus. Lägg till en nyckel.',
+           utfall = left(coalesce(utfall || ' ', '') || 'Utredningen kunde inte starta: ingen anropbar modell (261).', 2000)
+     where id = a.id;
+    perform zeus_utredning_logga('utredning', a.project_id, 'agaren:' || a.id, 'oppen', 'agaren',
+      'Ärendet kan inte utredas: ingen modell kan anropas i arbetsytan zeus. Orsaken är en nyckel; ärendet behöver ägaren (261).',
+      jsonb_build_object('arende', a.id, 'orsak', 'nyckel', 'inblandade', v_inbl));
+    return null;
+  end if;
+  insert into agent_tasks (goal, workspace_id)
+  values (zeus_utredning_mal(a, v_n + 1, v_max), (select id from zeus_workspaces where slug = 'zeus'))
+  returning id into v_task;
+  insert into zeus_utredning (arende_id, forsok, task_id, leverantor, modell, uteslutna, avslappad, tak_sek)
+  values (a.id, v_n + 1, v_task, v_val ->> 'leverantor', v_val ->> 'modell',
+          array(select jsonb_array_elements_text(v_inbl -> 'leverantorer')), (v_val ->> 'avslappad')::boolean, v_tak)
+  returning id into v_id;
+  update zeus_arende
+     set status = 'pagar', forsok = forsok + 1, uppdaterad_at = now(),
+         nasta_atgard = left('Utredning (261) ' || (v_n + 1) || ' av ' || v_max || ' pågår med ' || (v_val ->> 'leverantor') || '/'
+                             || (v_val ->> 'modell') || ', tak ' || v_tak || ' kr.', 1000)
+   where id = a.id;
+  perform zeus_utredning_logga('utredning', a.project_id, 'utredning:' || v_id, a.status, 'pagar',
+    'Zeus utreder ärendet själv (261) med ' || (v_val ->> 'leverantor') || '/' || (v_val ->> 'modell')
+    || case when (v_val ->> 'avslappad')::boolean then ' (ingen annan leverantör kan anropas: en annan modell hos en inblandad leverantör)'
+            else ', en annan leverantör än de inblandade' end
+    || ', tak ' || v_tak || ' kr, försök ' || (v_n + 1) || ' av ' || v_max || '.',
+    jsonb_build_object('arende', a.id, 'utredning', v_id, 'task', v_task, 'leverantor', v_val ->> 'leverantor',
+                       'modell', v_val ->> 'modell', 'avslappad', (v_val ->> 'avslappad')::boolean, 'tak_sek', v_tak,
+                       'inblandade', v_inbl, 'via', p_via));
+  insert into agent_events (task_id, event_type, data)
+  values (v_task, 'utredning_261_start', jsonb_build_object('arende', a.id, 'utredning', v_id, 'leverantor', v_val ->> 'leverantor',
+                                                             'modell', v_val ->> 'modell', 'avslappad', (v_val ->> 'avslappad')::boolean,
+                                                             'tak_sek', v_tak, 'via', p_via));
+  return v_id;
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.zeus_utredning_svep()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  r record;
+  v jsonb;
+  v_stangda int := 0;
+  v_avslutade int := 0;
+  v_slappta int := 0;
+  v_startade int := 0;
+  v_timmar int := greatest(coalesce((zeus_installning('utredning.sammanfattning_timmar') #>> '{}')::int, 24), 1);
+  v_dag text := to_char(now() at time zone 'Europe/Stockholm', 'YYYY-MM-DD');
+  v_sammanf uuid;
+  v_text text;
+  v_antal int;
+begin
+  if zeus_incident_261_av() then
+    return jsonb_build_object('av', true);
+  end if;
+  -- a) Mergeärenden som GitHubs rapport (246) redan visar är i ordning stängs utan modellanrop: 246:s bedömning är
+  --    godkänd (auto_godkand), CI grön, squash av samma sha och tom C-lista, och rapporten hör till ärendet.
+  for r in
+    select a.id from zeus_arende a join zeus_merge_rapport m on m.arende_id = a.id
+     where a.kalla = 'merge_vakt' and a.status in ('oppen', 'pagar')
+       and m.auto_godkand is true  -- 246:s bedömning godkände mergen (Qodo på #625: ett underkänt underlag stängs inte)
+       and m.auto_bevis ->> 'ci' = 'gron' and m.auto_bevis -> 'squash' = 'true'::jsonb
+       and coalesce(m.auto_bevis ->> 'sha', m.sha) = m.sha
+       and jsonb_typeof(m.auto_bevis -> 'c_lista') = 'array' and jsonb_array_length(m.auto_bevis -> 'c_lista') = 0
+       and not exists (select 1 from zeus_utredning u where u.arende_id = a.id and u.status = 'pagar')
+  loop
+    update zeus_arende set status = 'stangd', stangd_at = now(), uppdaterad_at = now(),
+           utfall = 'verifierad: grön CI, ej C-listad, squash av samma sha (261, utan modellanrop)'
+     where id = r.id;
+    perform zeus_utredning_logga('utredning', null, 'stangd:' || r.id, 'oppen', 'stangd',
+      'Mergeärendet stängdes utan modellanrop: GitHubs rapport visar grön CI, squash och ingen fil i C-listan (261).',
+      jsonb_build_object('arende', r.id));
+    v_stangda := v_stangda + 1;
+  end loop;
+  -- b) Utredningar vars uppdrag har slutat.
+  for r in
+    select u.id, t.status as t_status, t.result, t.error from zeus_utredning u join agent_tasks t on t.id = u.task_id
+     where u.status = 'pagar' and t.status in ('completed', 'failed', 'cancelled', 'done_test')
+       and not (t.status = 'failed' and not t.i_felko and t.nasta_forsok_at is not null)  -- 042 försöker igen
+  loop
+    if r.t_status = 'completed' then
+      v := zeus_utredning_tolka(r.result);
+      perform zeus_utredning_avsluta(r.id, 'klar', v ->> 'atgard', v ->> 'orsak', v ->> 'sammanfattning');
+    elsif coalesce(r.error, '') ~* 'gemensamt månadstak' then
+      -- Det gemensamma månadstaket stoppade utredningen: budget över taket är ägarens, direkt (inga fler försök).
+      perform zeus_utredning_avsluta(r.id, 'klar', 'agaren', 'budget', 'Det gemensamma månadstaket stoppade utredningen: ' || r.error);
+    else
+      perform zeus_utredning_avsluta(r.id, 'misslyckad', null, null, coalesce(r.error, 'uppdraget ' || r.t_status));
+    end if;
+    v_avslutade := v_avslutade + 1;
+  end loop;
+  -- c) Ärenden som är lösta (av utredningen, Claude eller molnet) släpper det som väntade på dem, och en begärd
+  --    släppning som väntade på att uppdraget skulle sluta köras görs nu (också efter STÄNG).
+  for r in
+    select h.id from zeus_utredning_hall h join zeus_arende a on a.id = h.arende_id
+     where h.slappt_at is null
+       and ((a.status = 'lost' and h.typ <> 'riktning' and h.skapad_at <= a.stangd_at)
+            or h.slapp_begard_at is not null)  -- en begärd släppning (KÖR_IGEN, STÄNG) som väntade på uppdraget
+  loop
+    if not coalesce((zeus_utredning_slapp(r.id, coalesce((select x.slapp_begard_hur from zeus_utredning_hall x where x.id = r.id), 'ärendet är löst'),
+                       (select a.utfall from zeus_arende a join zeus_utredning_hall h on h.arende_id = a.id where h.id = r.id)) ->> 'kvar')::boolean, false) then
+      v_slappta := v_slappta + 1;
+    end if;
+  end loop;
+  -- d) Nya utredningar för öppna ärenden (högst 10 per svep).
+  for r in
+    select a.id from zeus_arende a
+     where a.status = 'oppen' and a.klass in ('incident', 'arbete') and a.ansvarig <> 'agaren'
+       and (a.klass = 'incident' or a.ansvarig = 'zeus')
+       and not exists (select 1 from zeus_utredning u where u.arende_id = a.id and u.status in ('pagar', 'klar', 'avbruten'))
+       and (select count(*) from zeus_utredning u where u.arende_id = a.id)
+           < least(greatest(coalesce((zeus_installning('utredning.max_forsok') #>> '{}')::int, 2), 0), 3)
+     order by a.skapad_at limit 10
+  loop
+    if zeus_utredning_starta(r.id, 'svep') is not null then
+      v_startade := v_startade + 1;
+    end if;
+  end loop;
+  -- e) En sammanfattning om dagen av det som står öppet äldre än gränsen. En äldre sammanfattning stängs när dagen
+  --    byter, också när inget står öppet längre (Qodo på #625); en ny läggs bara när det finns något att beskriva.
+  for r in select id from zeus_arende where kalla = 'arende_sammanfattning' and status in ('oppen', 'pagar')
+                                         and signatur <> 'sammanfattning:' || v_dag loop
+    update zeus_arende set status = 'stangd', stangd_at = now(), uppdaterad_at = now(), utfall = 'Ersatt av en nyare dag (261).'
+     where id = r.id;
+  end loop;
+  if not exists (select 1 from zeus_arende where kalla = 'arende_sammanfattning' and signatur = 'sammanfattning:' || v_dag) then
+    select count(*), string_agg('- ' || left(a.rubrik, 120) || ' (' || a.klass || ', ' || a.kalla || ', ' || a.status
+                                || case when a.ansvarig = 'agaren' then ', behöver ägaren' else '' end
+                                || coalesce(': ' || left(a.utfall, 160), '') || ')', E'\n' order by a.skapad_at)
+      into v_antal, v_text
+      from zeus_arende a
+     where a.status in ('oppen', 'pagar') and a.klass <> 'info' and a.skapad_at < now() - make_interval(hours => v_timmar);
+    if v_antal > 0 then
+      v_sammanf := zeus_arende_oppna(jsonb_build_object(
+        'klass', 'info', 'kalla', 'arende_sammanfattning', 'signatur', 'sammanfattning:' || v_dag, 'ansvarig', 'zeus',
+        'rubrik', left('Ärenden som står öppna: ' || v_antal || ' (' || v_dag || ')', 200),
+        'beskrivning', left('Sammanfattning (261) av öppna tekniska ärenden äldre än ' || v_timmar || ' timmar. Zeus utreder dem '
+                            || 'själv; de som behöver ägaren är märkta. Ingen fråga per ärende.' || E'\n' || coalesce(v_text, ''), 4000),
+        'nasta_atgard', 'Information till ägaren; inget att svara på.'));
+    end if;
+  end if;
+  return jsonb_build_object('stangda', v_stangda, 'avslutade', v_avslutade, 'slappta', v_slappta, 'startade', v_startade,
+                            'sammanfattning', v_sammanf);
+end $function$
+;
+
+do $testkontrakt$
+declare v text := pg_get_functiondef('zeus_selftest_incidenter_261()'::regprocedure);
+begin
+  if position('utredning269:' in v) = 0 then
+    return;  -- redan återställt
+  end if;
+  v := replace(v, 'from zeus_agarbeslut where status = ''vantar'' and coalesce(bunt, '''') not like ''utredning269:%''',
+                    'from zeus_agarbeslut where status = ''vantar''');
+  v := replace(v, 'or not exists(select 1 from zeus_agarbeslut where bunt = ''utredning269:'' || a and status = ''vantar'' and beslutsklass = ''affar'')',
+    'or (select nasta_atgard from zeus_arende where id = a) not like ''Utredd 2 gånger utan resultat%''');
+  v := replace(v, 'därefter en verifierad ägarfråga utan tredje försök (269)', 'därefter loggat med utfallet, inte hos ägaren');
+  if position('utredning269:' in v) > 0 then
+    raise exception 'återställning 269: 261:s självtest har kvar 269:s villkor. Ingenting ändrat.';
+  end if;
+  execute v;
+end $testkontrakt$;
+
+drop function if exists zeus_selftest_utredning_till_beslut_269();
+drop function if exists zeus_utredning_agarfraga_svep_269();
+drop function if exists zeus_utredning_agarfraga_269(uuid);
+
+-- 284:s tillägg tillbaka i den återställda zeus_utredning_starta, om 284 är installerad (samma block som i 269).
+do $tillagg269_ater$
+declare
+  v_def text := pg_get_functiondef('zeus_utredning_starta(uuid,text)'::regprocedure);
+  v_ankare text := $ankare$  if a.id is null or a.status <> 'oppen' or a.klass = 'info' or a.ansvarig = 'agaren'
+     or (a.klass = 'arbete' and a.ansvarig <> 'zeus') then
+    return null;
+  end if;
+$ankare$;
+  v_tillagg text := $tillagg$  -- 284 (ägarbeslut 2026-11-11): merge- och installationslarm utreds inte automatiskt. Larmet står kvar som en
+  -- öppen loggrad (klass info), så att svepet inte väljer det igen. Ingen utredning, inget uppdrag, ingen fråga.
+  if zeus_utredning_undantagen(a.kalla) then
+    update zeus_arende
+       set klass = 'info', uppdaterad_at = now(),
+           nasta_atgard = 'Loggat larm (284): utreds inte automatiskt. Köägaren går igenom det i sitt pass.',
+           underlag = underlag || jsonb_build_object('undantag_284', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+     where id = a.id;
+    return null;
+  end if;
+$tillagg$;
+  n int;
+begin
+  if to_regprocedure('zeus_utredning_undantagen(text)') is null then
+    return;  -- 284 är inte installerad: 284 lägger själv in tillägget när den körs.
+  end if;
+  if position(v_tillagg in v_def) > 0 then
+    return;
+  end if;
+  n := (length(v_def) - length(replace(v_def, v_ankare, ''))) / length(v_ankare);
+  if n <> 1 then
+    raise exception 'återställning 269: ankarraden för 284:s tillägg finns % gånger i zeus_utredning_starta. Ingenting ändrat.', n;
+  end if;
+  execute replace(v_def, v_ankare, v_ankare || v_tillagg);
+  if position(v_tillagg in pg_get_functiondef('zeus_utredning_starta(uuid,text)'::regprocedure)) = 0 then
+    raise exception 'återställning 269: 284:s tillägg kunde inte läggas in i zeus_utredning_starta';
+  end if;
+end $tillagg269_ater$;
