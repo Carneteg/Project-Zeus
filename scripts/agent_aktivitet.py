@@ -13,8 +13,10 @@ med har_ja och ja:ets sql_sha256, till zeus_drift_vantar_rapportera, som ersätt
 Skriptet ändrar ingenting i GitHub. Går något anrop fel blir körningen röd. Nycklarna loggas aldrig.
 """
 import datetime as dt
+import hashlib
 import json
 import os
+import re
 import sys
 from pathlib import Path
 import urllib.error
@@ -27,6 +29,10 @@ MAX_COMMITUPPSLAG = 30
 OMGANG = 100
 ROT = Path(__file__).resolve().parents[1]
 MAX_VANTANDE = 50
+# Samma form som driftgrinden (scripts/zeus_drift_godkand.py: FILNAMN, las_drift_ja).
+FILNAMN = re.compile(r"^([0-9]{3})_([a-z0-9_]+)\.sql$")
+DATUM = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
 def _req(url, method="GET", headers=None, body=None):
@@ -152,9 +158,32 @@ def vantande(rot=None):
     rader = []
     for nr in nummer:
         post = ja.get(nr)
-        sha = post.get("sql_sha256") if isinstance(post, dict) else None
-        rader.append({"nummer": str(nr), "har_ja": nr in ja, "sql_sha256": sha if isinstance(sha, str) else None})
+        giltigt = ja_giltigt(str(nr), post, mig)
+        sha = post.get("sql_sha256") if giltigt else None
+        rader.append({"nummer": str(nr), "har_ja": giltigt, "sql_sha256": sha if isinstance(sha, str) else None})
     return rader
+
+
+def ja_giltigt(nr, post, mig):
+    """Sant bara om driftgrinden (las_drift_ja) skulle godta posten: ett objekt med datum och citat, och finns
+    sql_sha256 ska den vara exakt hashen av den enda filen NNN_*.sql. En nyckel som bara finns, fel form eller en
+    hash för en äldre version av SQL:en visas därför som att Tobias ja saknas (Codex P2 på #777). Grinden ändras inte."""
+    if not isinstance(post, dict):
+        return False
+    if not DATUM.match(str(post.get("datum") or "")):
+        return False
+    citat = post.get("citat")
+    if not isinstance(citat, str) or not citat.strip():
+        return False
+    if "sql_sha256" not in post:
+        return True
+    digest = post["sql_sha256"]
+    if not isinstance(digest, str) or not SHA256.match(digest):
+        return False
+    filer = [f for f in mig.glob(nr + "_*.sql") if FILNAMN.match(f.name) and f.is_file() and not f.is_symlink()]
+    if len(filer) != 1:
+        return False
+    return hashlib.sha256(filer[0].read_bytes()).hexdigest() == digest
 
 
 def kor_drift(zeus, rot=None):

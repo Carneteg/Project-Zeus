@@ -4,6 +4,7 @@
 import datetime as dt
 import importlib.util
 import io
+import hashlib
 import json
 import re
 import tempfile
@@ -164,11 +165,17 @@ class Korning(unittest.TestCase):
         self.assertIn("221 inte i drift", logg)
         self.assertNotIn(NYCKEL, logg)
 
-def rot304(ej_i_drift, migrationer):
-    """En repo-rot med bara STATUS.json och DRIFT_JA.json, som skriptet läser dem."""
+SQL303 = b"select 303;\n"
+SHA303 = hashlib.sha256(SQL303).hexdigest()
+
+
+def rot304(ej_i_drift, migrationer, filer=None):
+    """En repo-rot med STATUS.json, DRIFT_JA.json och migrationsfiler (standard: 303_test.sql), som skriptet läser dem."""
     d = tempfile.TemporaryDirectory()
     mig = Path(d.name) / "supabase" / "migrations"
     mig.mkdir(parents=True)
+    for namn, innehall in ({"303_test.sql": SQL303} if filer is None else filer).items():
+        (mig / namn).write_bytes(innehall)
     (mig / "STATUS.json").write_text(json.dumps({"i_drift": ["221"], "ej_i_drift": ej_i_drift}), encoding="utf-8")
     (mig / "DRIFT_JA.json").write_text(json.dumps({"migrationer": migrationer}), encoding="utf-8")
     return d
@@ -178,18 +185,46 @@ class Vantande(unittest.TestCase):
     """304: väntande driftinstallationer ur STATUS.json och DRIFT_JA.json."""
 
     JA = {"221": {"datum": "2026-11-05", "citat": "ja"},
-          "303": {"datum": "2026-11-12", "citat": "303 ja", "sql_sha256": "f" * 64}}
+          "303": {"datum": "2026-11-12", "citat": "303 ja", "sql_sha256": SHA303}}
 
     def test_raderna_har_ja_och_sha_ur_drift_ja(self):
         with rot304(["131", "303", "304"], self.JA) as d:
             rader = v.vantande(Path(d))
         self.assertEqual(rader, [{"nummer": "131", "har_ja": False, "sql_sha256": None},
-                                 {"nummer": "303", "har_ja": True, "sql_sha256": "f" * 64},
+                                 {"nummer": "303", "har_ja": True, "sql_sha256": SHA303},
                                  {"nummer": "304", "har_ja": False, "sql_sha256": None}])
 
     def test_ja_utan_sha_ger_null(self):
         with rot304(["221"], self.JA) as d:
             self.assertEqual(v.vantande(Path(d)), [{"nummer": "221", "har_ja": True, "sql_sha256": None}])
+
+    # Codex P2 på #777: bara en post som driftgrinden (las_drift_ja) skulle godta räknas som Tobias ja.
+    def test_nyckel_utan_post_ar_inget_ja(self):
+        with rot304(["303"], {"303": None}) as d:
+            self.assertEqual(v.vantande(Path(d)), [{"nummer": "303", "har_ja": False, "sql_sha256": None}])
+
+    def test_ja_med_fel_sql_hash_ar_inget_ja(self):
+        ja = {"303": {"datum": "2026-11-12", "citat": "303 ja", "sql_sha256": "f" * 64}}
+        with rot304(["303"], ja) as d:
+            self.assertEqual(v.vantande(Path(d)), [{"nummer": "303", "har_ja": False, "sql_sha256": None}])
+
+    def test_ja_for_andrad_sql_ar_inget_ja(self):
+        with rot304(["303"], self.JA, {"303_test.sql": b"select 304;\n"}) as d:
+            self.assertEqual(v.vantande(Path(d))[0]["har_ja"], False)
+
+    def test_ja_med_tva_filer_ar_inget_ja(self):
+        with rot304(["303"], self.JA, {"303_test.sql": SQL303, "303_annan.sql": SQL303}) as d:
+            self.assertEqual(v.vantande(Path(d))[0]["har_ja"], False)
+
+    def test_fel_form_pa_posten_ar_inget_ja(self):
+        for post in ({"citat": "ja"}, {"datum": "12 nov", "citat": "ja"}, {"datum": "2026-11-12", "citat": " "},
+                     {"datum": "2026-11-12", "citat": "ja", "sql_sha256": "F" * 64}, "ja", []):
+            with self.subTest(post=post), rot304(["303"], {"303": post}) as d:
+                self.assertEqual(v.vantande(Path(d))[0]["har_ja"], False)
+
+    def test_giltigt_ja_med_exakt_hash(self):
+        with rot304(["303"], self.JA) as d:
+            self.assertEqual(v.vantande(Path(d)), [{"nummer": "303", "har_ja": True, "sql_sha256": SHA303}])
 
     def test_repots_filer_gar_att_lasa(self):
         rader = v.vantande()
@@ -211,7 +246,7 @@ class Vantande(unittest.TestCase):
         self.assertEqual(kod, 0, logg)
         poster = [(a[1], a[3]) for a in http.anrop if a[0] == "POST"]
         self.assertEqual([u for u, _ in poster], [RPC, RPC_DRIFT])
-        self.assertEqual(poster[1][1], {"p_rader": [{"nummer": "303", "har_ja": True, "sql_sha256": "f" * 64},
+        self.assertEqual(poster[1][1], {"p_rader": [{"nummer": "303", "har_ja": True, "sql_sha256": SHA303},
                                                     {"nummer": "304", "har_ja": False, "sql_sha256": None}]})
         self.assertEqual(http.anrop[-1][2].get("Authorization"), "Bearer " + NYCKEL)
         self.assertIn("2 väntande installationer rapporterade", logg)
