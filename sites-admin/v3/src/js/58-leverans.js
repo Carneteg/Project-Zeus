@@ -19,18 +19,25 @@ function levSteg(r){
 }
 let hemData=null,hemBestallOsaker=false,hemTidOsaker=false;
 const hemUpptagen=new Set();
+// Bara dessa tre källor visas på Zeus startsida. Historik/tidslogg läses enbart på Hem.
+async function lasHemBas(){
+ const [katalog,scheman,nodstopp]=await Promise.all([
+  las(()=>lasVy('zeus_rad_katalog',UTV_V3.radKatalog,q=>q)),
+  las(async()=>{const d=await lasTabell(sb.from('agent_schedules').select('*').order('run_at'),'Scheman');if(!d.every(arSchema))throw new Error('Scheman har oväntad form');return d;}),
+  las(async()=>{const d=await lasTabell(sb.from('zeus_installningar').select('*').eq('nyckel','nodstopp'),'Nödstoppet');if(d.length!==1||!schemaCheck(DRIFT_V3.installning,d[0])||typeof d[0].varde!=='boolean')throw new Error('Nödstoppets läge kunde inte verifieras');return d[0];})
+ ]);
+ return {katalog,scheman,nodstopp};
+}
 async function lasHemLeverans(){
  const del=(namn,schema,bygg)=>las(()=>lasVy(namn,schema,bygg));
- const [katalog,aktiva,scheman,nodstopp,bestallning,tidslogg,vecka]=await Promise.all([
-  del('zeus_rad_katalog',UTV_V3.radKatalog,q=>q),
+ const [bas,aktiva,bestallning,tidslogg,vecka]=await Promise.all([
+  lasHemBas(),
   las(async()=>{const d=await lasTabell(sb.from('agent_tasks').select('id,status').in('status',LEV_AKTIVA).limit(500),'Uppdragen');if(!d.every(t=>t&&typeof t.id==='string'&&LEV_AKTIVA.includes(t.status)))throw new Error('Uppdragen har oväntad form');return d;}),
-  las(async()=>{const d=await lasTabell(sb.from('agent_schedules').select('*').order('run_at'),'Scheman');if(!d.every(arSchema))throw new Error('Scheman har oväntad form');return d;}),
-  las(async()=>{const d=await lasTabell(sb.from('zeus_installningar').select('*').eq('nyckel','nodstopp'),'Nödstoppet');if(d.length!==1||!schemaCheck(DRIFT_V3.installning,d[0])||typeof d[0].varde!=='boolean')throw new Error('Nödstoppets läge kunde inte verifieras');return d[0];}),
   del('zeus_bestallning_status',UTV_V3.bestallning,q=>q.order('created_at',{ascending:false}).limit(100)),
   del('zeus_tidslogg',LEV_V3.tidslogg,q=>q.order('created_at',{ascending:false}).limit(20)),
   del('zeus_agartid_vecka',LEV_V3.vecka,q=>q.order('vecka',{ascending:false}).limit(4))
  ]);
- return {katalog,aktiva,scheman,nodstopp,bestallning,tidslogg,vecka};
+ return {...bas,aktiva,bestallning,tidslogg,vecka};
 }
 // Vad händer nu: tre rader. Okänt skrivs Okänt, aldrig som att inget pågår.
 function hemHanderNu(d){
@@ -43,15 +50,15 @@ function hemHanderNu(d){
 function ritaHanderNu(d){
  return '<section class="kort" id="handerNu"><h2>Vad händer nu</h2><div class="lage-rader">'+hemHanderNu(d).map(([rubrik,[text,klass],href])=>'<div class="lage-rad"><b>'+esc(rubrik)+'</b><a href="'+esc(href)+'"><span class="chip '+klass+'">'+esc(text)+'</span></a></div>').join('')+'</div></section>';
 }
-function ritaHemBestall(d){
- let h='<section class="kort" id="hemBestall"><h2>Vad ska Zeus leverera?</h2><details'+(hemBestallOsaker?' open':'')+'><summary>Beställ</summary>';
- if(d.katalog.fel)return h+'<p class="tom" role="alert">Okänt: expertgranskningarna kunde inte läsas ('+esc(d.katalog.fel)+'). Inget kan beställas förrän katalogen är verifierad.</p></details></section>';
+function ritaHemBestall(d,kompakt=false){
+ let h='<section class="kort'+(kompakt?' fk-bestall-kort':'')+'" id="hemBestall"><h2>Vad ska Zeus leverera?</h2>'+(kompakt?'':'<details'+(hemBestallOsaker?' open':'')+'><summary>Beställ</summary>');
+ if(d.katalog.fel)return h+'<p class="tom" role="alert">Okänt: expertgranskningarna kunde inte läsas ('+esc(d.katalog.fel)+'). Inget kan beställas förrän katalogen är verifierad.</p>'+(kompakt?'':'</details>')+'</section>';
  const skills=utvTillgangligaSkills(d.katalog.data).sort((a,b)=>a.namn.localeCompare(b.namn,'sv'));
- h+='<form id="hemBestallForm" class="formular">'+utvFalt('hemBestallTitel','Titel','<input maxlength="200" required>')+utvFalt('hemBestallFraga','Vad ska levereras?','<textarea maxlength="4000" required></textarea>')
+ h+='<form id="hemBestallForm" class="formular">'+utvFalt('hemBestallTitel','Titel','<input maxlength="200" placeholder="Beskriv vad du vill få gjort…" required>')+(kompakt?'<details'+(hemBestallOsaker?' open':'')+'><summary>Fortsätt med underlag och expertgranskning</summary>':'')+utvFalt('hemBestallFraga','Vad ska levereras?','<textarea maxlength="4000" required></textarea>')
   +'<fieldset class="arbetsytor"><legend>Expertgranskningar (1–8)</legend>'+(skills.length?skills.map(s=>'<label title="'+esc(s.beskrivning)+'"><input type="checkbox" name="skill" value="'+esc(s.id)+'"> '+esc(s.namn)+'</label>').join(''):'<p class="dampad">Inga expertgranskningar är tillgängliga för Zeus.</p>')+'</fieldset>'
   +'<div class="rad"><button type="submit" class="primar"'+(hemBestallOsaker||!skills.length?' disabled':'')+'>Beställ</button>'+(hemBestallOsaker?'<button type="button" data-hem-kontrollerat="bestall">Jag har kontrollerat beställningarna</button>':'')
-  +'<span class="dampad" role="status" id="hemBestallStatus">'+(hemBestallOsaker?'Förra beställningen kunde inte bekräftas. Kontrollera förloppet först.':'Rådet utvärderar först. Inget bygge startar utan ditt godkännande.')+'</span></div></form>';
- return h+'</details></section>';
+  +'<span class="dampad" role="status" id="hemBestallStatus">'+(hemBestallOsaker?'Förra beställningen kunde inte bekräftas. Kontrollera förloppet först.':'Rådet utvärderar först. Inget bygge startar utan ditt godkännande.')+'</span></div>'+(kompakt?'</details>':'')+'</form>';
+ return h+(kompakt?'':'</details>')+'</section>';
 }
 function ritaForlopp(d){
  let h='<section class="kort" id="hemForlopp"><h2>Beställning till leverans</h2><p class="dampad">'+LEV_STEG.map(esc).join(' → ')+'</p>';
@@ -88,14 +95,23 @@ async function hemBestall(){
  if(!katalog||katalog.fel){meddela('Katalogen är inte verifierad. Inget skickades.');return false;}
  const tillatna=new Set(utvTillgangligaSkills(katalog.data).map(s=>s.id));
  const valda=[...($('hemBestallForm')?.querySelectorAll?.('input[name="skill"]:checked')||[])].map(x=>x.value);
- const args={p_titel:String($('hemBestallTitel')?.value||'').trim(),p_fraga:String($('hemBestallFraga')?.value||'').trim(),p_skills:valda};
+ const utkast={titel:String($('hemBestallTitel')?.value||''),fraga:String($('hemBestallFraga')?.value||'')};
+ const args={p_titel:utkast.titel.trim(),p_fraga:utkast.fraga.trim(),p_skills:valda};
  if(valda.some(id=>!tillatna.has(id))||!utvGiltig(UTV_V3.skapaArgs,args)){meddela('Titel 3–200 tecken, text 10–4 000 tecken och 1–8 expertgranskningar. Inget skickades.');return false;}
  if(!confirm('Beställ "'+args.p_titel+'" med '+valda.length+' expertgranskningar? Rådets utvärdering kostar mot Zeus budget. Inget bygge startar.'))return false;
  hemUpptagen.add('bestall');meddela('Skickar…');
  try{
   const {data,error}=await sb.rpc('zeus_bestallning_skapa',args);
   if(error||!schemaCheck(UTV_V3.skapaSvar,data))throw new Error();
-  toast('Beställningen är skapad. Rådet utvärderar.');await vyHem();return true;
+  toast('Beställningen är skapad. Rådet utvärderar.');
+  if(aktuellRutt?.id==='cockpit'){
+   const form=$('hemBestallForm'),nu=[...(form?.querySelectorAll?.('input[name="skill"]:checked')||[])].map(x=>x.value);
+   const samma=String($('hemBestallTitel')?.value||'')===utkast.titel&&String($('hemBestallFraga')?.value||'')===utkast.fraga&&JSON.stringify(nu)===JSON.stringify(valda);
+   if(samma)form?.reset?.();
+   await vyCockpit();
+  }
+  else if(aktuellRutt?.id==='hem')await vyHem();
+  return true;
  }catch{hemBestallOsaker=true;meddela('Beställningen kunde inte bekräftas. Kontrollera förloppet innan du försöker igen.');return false;}
  finally{hemUpptagen.delete('bestall');}
 }
@@ -163,7 +179,7 @@ document.addEventListener('click',e=>{
  const t=e.target.closest?.('[data-lev-atgard],[data-lev-godk],[data-hem-kontrollerat]');if(!t)return;
  if(t.dataset.levGodk)levGodkannande(t.dataset.id,t.dataset.levGodk);
  else if(t.dataset.levAtgard)utvAtgard(t.dataset.levAtgard,t.dataset.id,levData,vyBeslut,'beslutStatus');
- else if(t.dataset.hemKontrollerat==='bestall'){if(confirm('Har du kontrollerat förloppet? Ett nytt försök kan skapa en beställning till.')){hemBestallOsaker=false;vyHem();}}
+ else if(t.dataset.hemKontrollerat==='bestall'){if(confirm('Har du kontrollerat förloppet? Ett nytt försök kan skapa en beställning till.')){hemBestallOsaker=false;if(aktuellRutt?.id==='cockpit')vyCockpit();else if(aktuellRutt?.id==='hem')vyHem();}}
  else if(t.dataset.hemKontrollerat==='tid'){if(confirm('Har du kontrollerat om posten redan finns i tidsloggen?')){hemTidOsaker=false;vyHem();}}
 });
 document.addEventListener('submit',e=>{
