@@ -10,8 +10,8 @@
 -- 1. zeus_projekt_pausa (samma signatur, svar, rättigheter, ägare och search_path):
 --    - pausen sparar fasen före pausen i zeus_projekt_paus (lage pausad, fas_fore), som 210 gör. Pausas ett projekt
 --      som redan pausar med 210 (lage pausar), behålls 210:s fas_fore och kvitto.
---    - återstarten lägger tillbaka fasen: fas_fore från zeus_projekt_paus, annars fasen före den senaste pausen i
---      zeus_overstyrningar (210), annars Validering för ett projekt som pausades före 307 utan sparad fas. (Under en
+--    - återstarten lägger tillbaka fasen: fas_fore från den aktuella pausen i zeus_projekt_paus, annars Validering för
+--      ett projekt som pausades före 307 utan sparad fas (en äldre överstyrning i 210 kan inte knytas till pausen). (Under en
 --      paus står fasen alltid på Pausat: triggern i 026 sätter den vid varje ändring.) Pausen i zeus_projekt_paus blir
 --      aktiv.
 -- 2. zeus_selftest_aterstart_fas_307 (6 delar), rullas tillbaka.
@@ -60,6 +60,12 @@ begin
     perform set_config('zeus.paus_fn', '1', true);
     if z.lage = 'pausar' then
       update zeus_projekt_paus set lage = 'pausad', pausad_at = now() where project_id = p_projekt;
+      -- Codex på #802: 210:s paus som väntade på pågående arbete tas över här; dess överstyrning får sitt kvitto
+      -- (samma form som 210:s, med av), så att den inte står utan resultat.
+      if z.overstyrning_id is not null then
+        perform zeus_overstyrning_kvitto(z.overstyrning_id, jsonb_build_object(
+          'status', 'pausad', 'pausad_at', now(), 'av', 'zeus_projekt_pausa'));
+      end if;
     else
       insert into zeus_projekt_paus (project_id, lage, fas_fore, begard_at, pausad_at)
       values (p_projekt, 'pausad', case when bp.phase in ('Pausat', 'Avvecklat') then 'Validering' else bp.phase end, now(), now())
@@ -71,11 +77,10 @@ begin
   else
     -- 307 (Tobias 2026-11-13): återstarten lägger tillbaka fasen före pausen, så att Zeus inte fortsätter räkna
     -- projektet som pausat (208).
+    -- Bara fasen som hör till den aktuella pausen läggs tillbaka. En äldre överstyrning kan inte knytas till en paus
+    -- som gjordes före 307 och kan ge en gammal fas (Codex på #802), så då blir fasen Validering.
     v_fas := coalesce(
       (select z.fas_fore where z.lage in ('pausar', 'pausad') and z.fas_fore not in ('Pausat', 'Avvecklat')),
-      (select o.fran ->> 'fas' from zeus_overstyrningar o
-        where o.project_id = p_projekt and o.kontroll = 'paus' and o.fran ->> 'fas' not in ('Pausat', 'Avvecklat')
-        order by o.id desc limit 1),
       'Validering');
     update board_projects set status = 'aktiv', phase = v_fas where id = p_projekt;
     if z.project_id is not null and z.lage <> 'aktiv' then
@@ -100,7 +105,7 @@ declare
     '2. återstarten lägger tillbaka fasen, pausen blir aktiv och Zeus räknar inte projektet som pausat',
     '3. ett projekt som pausades före 307 utan sparad fas får fasen Validering, inte Pausat',
     '4. 081:s återstart lägger tillbaka fasen efter 210:s paus, och 210:s återupptagning efter 081:s paus',
-    '5. en andra paus och återstart av samma projekt ger samma fas (raden i zeus_projekt_paus återanvänds)',
+    '5. en andra paus och återstart ger samma fas, och en 210-paus som tas över får sitt kvitto',
     '6. rättigheter, ägare och search_path som i 081'];
   fel text[] := array['ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', null];
   p uuid; p2 uuid; p3 uuid; p4 uuid;
@@ -109,6 +114,7 @@ declare
   bp board_projects;
   j jsonb;
   v6 text;
+  v_ov bigint;
   i int;
 begin
   begin
@@ -167,6 +173,17 @@ begin
     if bp.status <> 'aktiv' or bp.phase <> 'Bygge' then
       fel[4] := coalesce(fel[4] || '; ', '') || '081:s paus och 210:s återupptagning gav ' || bp.status || '/' || bp.phase;
     end if;
+    -- Codex på #802: p2 har nu gamla överstyrningar med fasen Bygge. Projektet går vidare till Lansering och pausas
+    -- utan sparad fas (som före 307); återstarten får inte lägga tillbaka den gamla fasen Bygge.
+    update board_projects set phase = 'Lansering' where id = p2;
+    perform set_config('request.jwt.claims', '', true);
+    update board_projects set status = 'pausad' where id = p2;
+    perform set_config('request.jwt.claims', agare, true);
+    perform zeus_projekt_pausa(p2, false);
+    select * into bp from board_projects where id = p2;
+    if bp.phase <> 'Validering' then
+      fel[4] := coalesce(fel[4] || '; ', '') || 'en gammal överstyrning gav fasen ' || bp.phase;
+    end if;
 
     -- 5: två varv paus och återstart på samma projekt.
     perform zeus_projekt_pausa(p4, true);
@@ -177,6 +194,15 @@ begin
     select * into bp from board_projects where id = p4;
     fel[5] := case when z.lage is distinct from 'pausad' or z.fas_fore is distinct from 'Bygge' then 'andra pausen sparade ' || coalesce(z.lage || '/' || z.fas_fore, 'ingen rad')
                    when bp.status <> 'aktiv' or bp.phase <> 'Bygge' then 'andra återstarten gav ' || bp.status || '/' || bp.phase end;
+    -- Codex på #802: en 210-paus som väntar på pågående arbete (pausar) och tas över av 081:s paus får sitt kvitto.
+    v_ov := zeus_overstyrning_logga(p4, 'paus', 'agare', null, null, jsonb_build_object('fas', 'Bygge'), '{}'::jsonb, 'Prov för 307.', null);
+    perform set_config('zeus.paus_fn', '1', true);
+    update zeus_projekt_paus set lage = 'pausar', fas_fore = 'Bygge', overstyrning_id = v_ov, upptagen_at = null where project_id = p4;
+    perform set_config('zeus.paus_fn', '', true);
+    perform zeus_projekt_pausa(p4, true);
+    if (select o.resultat ->> 'status' from zeus_overstyrningar o where o.id = v_ov) is distinct from 'pausad' then
+      fel[5] := coalesce(fel[5] || '; ', '') || 'överstyrningen fick inget kvitto när pausen togs över';
+    end if;
     perform set_config('request.jwt.claims', '', true);
 
     for i in 1 .. 5 loop fel[i] := coalesce(fel[i], 'ok'); end loop;
