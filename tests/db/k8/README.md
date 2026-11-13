@@ -25,8 +25,13 @@ The historical SQL pair is tested unchanged; it is **not** an authorized release
 
 `candidate_probe.py` uses a separate cluster on port 65434 with scheduled jobs
 disabled. It tests the staged install/rollback SQL, its read-only four-case
-acceptance test, API-role denial, idempotence, changed-source refusals and exact
-restoration. It does not prove native Supabase packaging or night acceptance.
+acceptance test, owner-only ACL (including arbitrary roles, inherited and
+dependent grants), idempotence, changed-source refusals and exact restoration.
+It also runs install/selftest/rollback with no cron schema, the actual CI
+Supabase stubs, and a cron table without alter_job. These produce an explicit
+successful skip, never a claim that the night job passed. It does not prove
+native Supabase packaging or night acceptance. The cleanup unittest above is
+part of existing CI discovery; this database probe is a manual tool.
 
 Cleanup handles partial init (including absent PG_VERSION), startup failures and
 unavailable DBs. A failed stop retains potentially live data/socket for diagnosis.

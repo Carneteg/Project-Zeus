@@ -1,0 +1,375 @@
+{
+  "scope": "disposable local cluster only, synthetic function, no production execution",
+  "main": "d272f70ca6f3dbde8778b9e0389706f7629c7889",
+  "checks": [
+    {
+      "name": "fixed local data directory",
+      "ok": true,
+      "evidence": null
+    },
+    {
+      "name": "no TCP listener",
+      "ok": true,
+      "evidence": null
+    },
+    {
+      "name": "synthetic target has existing job id3",
+      "ok": true,
+      "evidence": [
+        {
+          "jobid": 1,
+          "active": false,
+          "command": "select 1",
+          "jobname": "unrelated-fixture1",
+          "database": "postgres",
+          "nodename": "/workspace/work/k8-runtime/socket",
+          "nodeport": 65433,
+          "schedule": "0 0 1 1 *",
+          "username": "postgres"
+        },
+        {
+          "jobid": 2,
+          "active": false,
+          "command": "select 2",
+          "jobname": "unrelated-fixture2",
+          "database": "postgres",
+          "nodename": "/workspace/work/k8-runtime/socket",
+          "nodeport": 65433,
+          "schedule": "0 0 1 1 *",
+          "username": "postgres"
+        },
+        {
+          "jobid": 3,
+          "active": true,
+          "command": "select public.zeus_kor_sjalvtester_natt()",
+          "jobname": "zeus-natt-fixture",
+          "database": "postgres",
+          "nodename": "/workspace/work/k8-runtime/socket",
+          "nodeport": 65433,
+          "schedule": "15 2 * * *",
+          "username": "postgres"
+        }
+      ]
+    },
+    {
+      "name": "original command is cancelled by120s",
+      "ok": true,
+      "evidence": {
+        "runid": 1,
+        "status": "failed",
+        "seconds": 120.000354,
+        "end_time": "2026-11-13T04:58:00.005746+00:00",
+        "start_time": "2026-11-13T04:56:00.005392+00:00",
+        "return_message": "ERROR:  canceling statement due to statement timeout\nCONTEXT:  SQL statement \"SELECT pg_sleep((select sleep_seconds::double precision from public.probe_mode))\"\nPL/pgSQL function zeus_kor_sjalvtester_natt() line 4 at PERFORM\n"
+      }
+    },
+    {
+      "name": "timeout rolls back synthetic function writes",
+      "ok": true,
+      "evidence": null
+    },
+    {
+      "name": "forward changes target command only",
+      "ok": true,
+      "evidence": [
+        {
+          "jobid": 1,
+          "active": false,
+          "command": "select 1",
+          "jobname": "unrelated-fixture1",
+          "database": "postgres",
+          "nodename": "/workspace/work/k8-runtime/socket",
+          "nodeport": 65433,
+          "schedule": "0 0 1 1 *",
+          "username": "postgres"
+        },
+        {
+          "jobid": 2,
+          "active": false,
+          "command": "select 2",
+          "jobname": "unrelated-fixture2",
+          "database": "postgres",
+          "nodename": "/workspace/work/k8-runtime/socket",
+          "nodeport": 65433,
+          "schedule": "0 0 1 1 *",
+          "username": "postgres"
+        },
+        {
+          "jobid": 3,
+          "active": true,
+          "command": "set statement_timeout = '300s'; select public.zeus_kor_sjalvtester_natt()",
+          "jobname": "zeus-natt-fixture",
+          "database": "postgres",
+          "nodename": "/workspace/work/k8-runtime/socket",
+          "nodeport": 65433,
+          "schedule": "15 2 * * *",
+          "username": "postgres"
+        }
+      ]
+    },
+    {
+      "name": "forward idempotent",
+      "ok": true,
+      "evidence": null
+    },
+    {
+      "name": "independent connection keeps global120s",
+      "ok": true,
+      "evidence": null
+    },
+    {
+      "name": "forward refuses changed command",
+      "ok": true,
+      "evidence": "ERROR:  K8 job3 command changed; do not overwrite another owner\nCONTEXT:  PL/pgSQL function inline_code_block line 11 at RAISE"
+    },
+    {
+      "name": "forward refuses changed schedule",
+      "ok": true,
+      "evidence": "ERROR:  K8 job3 metadata changed; stop for a new source check\nCONTEXT:  PL/pgSQL function inline_code_block line 7 at RAISE"
+    },
+    {
+      "name": "forward refuses changed active",
+      "ok": true,
+      "evidence": "ERROR:  K8 job3 metadata changed; stop for a new source check\nCONTEXT:  PL/pgSQL function inline_code_block line 7 at RAISE"
+    },
+    {
+      "name": "forward refuses changed database",
+      "ok": true,
+      "evidence": "ERROR:  K8 job3 metadata changed; stop for a new source check\nCONTEXT:  PL/pgSQL function inline_code_block line 7 at RAISE"
+    },
+    {
+      "name": "forward refuses changed username",
+      "ok": true,
+      "evidence": "ERROR:  K8 job3 metadata changed; stop for a new source check\nCONTEXT:  PL/pgSQL function inline_code_block line 7 at RAISE"
+    },
+    {
+      "name": "forward refuses missing target",
+      "ok": true,
+      "evidence": "ERROR:  query returned no rows\nCONTEXT:  PL/pgSQL function inline_code_block line 4 at SQL statement"
+    },
+    {
+      "name": "rollback refuses changed command",
+      "ok": true,
+      "evidence": "ERROR:  K8 job3 command changed; do not overwrite another owner\nCONTEXT:  PL/pgSQL function inline_code_block line 11 at RAISE"
+    },
+    {
+      "name": "rollback refuses changed schedule",
+      "ok": true,
+      "evidence": "ERROR:  K8 job3 metadata changed; stop for a new source check\nCONTEXT:  PL/pgSQL function inline_code_block line 7 at RAISE"
+    },
+    {
+      "name": "rollback refuses changed active",
+      "ok": true,
+      "evidence": "ERROR:  K8 job3 metadata changed; stop for a new source check\nCONTEXT:  PL/pgSQL function inline_code_block line 7 at RAISE"
+    },
+    {
+      "name": "rollback refuses changed database",
+      "ok": true,
+      "evidence": "ERROR:  K8 job3 metadata changed; stop for a new source check\nCONTEXT:  PL/pgSQL function inline_code_block line 7 at RAISE"
+    },
+    {
+      "name": "rollback refuses changed username",
+      "ok": true,
+      "evidence": "ERROR:  K8 job3 metadata changed; stop for a new source check\nCONTEXT:  PL/pgSQL function inline_code_block line 7 at RAISE"
+    },
+    {
+      "name": "rollback refuses missing target",
+      "ok": true,
+      "evidence": "ERROR:  query returned no rows\nCONTEXT:  PL/pgSQL function inline_code_block line 4 at SQL statement"
+    },
+    {
+      "name": "same cron command succeeds beyond old120s",
+      "ok": true,
+      "evidence": {
+        "runid": 2,
+        "status": "succeeded",
+        "seconds": 130.074003,
+        "end_time": "2026-11-13T05:01:10.078851+00:00",
+        "start_time": "2026-11-13T04:59:00.004848+00:00",
+        "return_message": "1 row"
+      }
+    },
+    {
+      "name": "actual scheduled function sees300s",
+      "ok": true,
+      "evidence": [
+        {
+          "at": "2026-11-13T04:59:00.005951+00:00",
+          "cap": "5min",
+          "phase": "started"
+        },
+        {
+          "at": "2026-11-13T05:01:10.076846+00:00",
+          "cap": "5min",
+          "phase": "completed"
+        }
+      ]
+    },
+    {
+      "name": "parallel job retains global120s and restores exact metadata",
+      "ok": true,
+      "evidence": {
+        "scope": "synthetic local helper job1 while job3 is inside300s-bound run; no production access",
+        "before": {
+          "jobid": 1,
+          "active": false,
+          "command": "select 1",
+          "jobname": "unrelated-fixture1",
+          "database": "postgres",
+          "nodename": "/workspace/work/k8-runtime/socket",
+          "nodeport": 65433,
+          "schedule": "0 0 1 1 *",
+          "username": "postgres"
+        },
+        "observation": {
+          "at": "2026-11-13T05:03:00.004864+00:00",
+          "cap": "2min"
+        },
+        "target_at": "2026-11-13T05:03:00+00:00",
+        "delay_seconds": 0.004864,
+        "job3_still_running": true,
+        "passed": true,
+        "after": {
+          "jobid": 1,
+          "active": false,
+          "command": "select 1",
+          "jobname": "unrelated-fixture1",
+          "database": "postgres",
+          "nodename": "/workspace/work/k8-runtime/socket",
+          "nodeport": 65433,
+          "schedule": "0 0 1 1 *",
+          "username": "postgres"
+        },
+        "helper_metadata_restored": true
+      }
+    },
+    {
+      "name": "new bound is finite300s",
+      "ok": true,
+      "evidence": {
+        "runid": 3,
+        "status": "failed",
+        "seconds": 300.001596,
+        "end_time": "2026-11-13T05:07:00.00571+00:00",
+        "start_time": "2026-11-13T05:02:00.004114+00:00",
+        "return_message": "ERROR:  canceling statement due to statement timeout\nCONTEXT:  SQL statement \"SELECT pg_sleep((select sleep_seconds::double precision from public.probe_mode))\"\nPL/pgSQL function zeus_kor_sjalvtester_natt() line 4 at PERFORM\n"
+      }
+    },
+    {
+      "name": "300s cancellation also rolls back writes",
+      "ok": true,
+      "evidence": null
+    },
+    {
+      "name": "rollback restores exact original cron metadata",
+      "ok": true,
+      "evidence": null
+    },
+    {
+      "name": "rollback idempotent",
+      "ok": true,
+      "evidence": null
+    },
+    {
+      "name": "restored old command actually runs",
+      "ok": true,
+      "evidence": {
+        "runid": 5,
+        "status": "succeeded",
+        "seconds": 0.011684,
+        "end_time": "2026-11-13T05:08:00.016406+00:00",
+        "start_time": "2026-11-13T05:08:00.004722+00:00",
+        "return_message": "1 row"
+      }
+    },
+    {
+      "name": "scheduled rollback sees global120s",
+      "ok": true,
+      "evidence": [
+        {
+          "at": "2026-11-13T05:08:00.00553+00:00",
+          "cap": "2min",
+          "phase": "started"
+        },
+        {
+          "at": "2026-11-13T05:08:00.01591+00:00",
+          "cap": "2min",
+          "phase": "completed"
+        }
+      ]
+    },
+    {
+      "name": "other job rows and final target metadata preserved",
+      "ok": true,
+      "evidence": null
+    },
+    {
+      "name": "global timeout unchanged at end",
+      "ok": true,
+      "evidence": null
+    }
+  ],
+  "runs": [
+    {
+      "label": "baseline_global120",
+      "sleep_seconds": 130,
+      "fixture_schedule": "56 4 * * *",
+      "runid": 1,
+      "status": "failed",
+      "seconds": 120.000354,
+      "end_time": "2026-11-13T04:58:00.005746+00:00",
+      "start_time": "2026-11-13T04:56:00.005392+00:00",
+      "return_message": "ERROR:  canceling statement due to statement timeout\nCONTEXT:  SQL statement \"SELECT pg_sleep((select sleep_seconds::double precision from public.probe_mode))\"\nPL/pgSQL function zeus_kor_sjalvtester_natt() line 4 at PERFORM\n"
+    },
+    {
+      "label": "forward300_allows130",
+      "sleep_seconds": 130,
+      "fixture_schedule": "59 4 * * *",
+      "runid": 2,
+      "status": "succeeded",
+      "seconds": 130.074003,
+      "end_time": "2026-11-13T05:01:10.078851+00:00",
+      "start_time": "2026-11-13T04:59:00.004848+00:00",
+      "return_message": "1 row"
+    },
+    {
+      "label": "forward300_cancels310",
+      "sleep_seconds": 310,
+      "fixture_schedule": "2 5 * * *",
+      "runid": 3,
+      "status": "failed",
+      "seconds": 300.001596,
+      "end_time": "2026-11-13T05:07:00.00571+00:00",
+      "start_time": "2026-11-13T05:02:00.004114+00:00",
+      "return_message": "ERROR:  canceling statement due to statement timeout\nCONTEXT:  SQL statement \"SELECT pg_sleep((select sleep_seconds::double precision from public.probe_mode))\"\nPL/pgSQL function zeus_kor_sjalvtester_natt() line 4 at PERFORM\n"
+    },
+    {
+      "label": "rollback_restores_global120",
+      "sleep_seconds": 0.01,
+      "fixture_schedule": "8 5 * * *",
+      "runid": 5,
+      "status": "succeeded",
+      "seconds": 0.011684,
+      "end_time": "2026-11-13T05:08:00.016406+00:00",
+      "start_time": "2026-11-13T05:08:00.004722+00:00",
+      "return_message": "1 row"
+    }
+  ],
+  "source_pgcron_tag": "v1.6.4",
+  "header_client_packages": "Debian PostgreSQL17.11",
+  "server": "PostgreSQL17.6 Maven artifact, en_US.UTF-8",
+  "source_forward_sha256": "ba941f7509a7a642f6d3c6aba9d60f3d786cbd62d4293de352ba3e4cd6cca631",
+  "source_rollback_sha256": "39c3a10e258cef722de28c55da9cf3ebad06781924f7f71c533f2423e2bbb569",
+  "runner": "tests/db/k8/probe.py v2",
+  "cleanup": true,
+  "actual_environment": {
+    "server": "PostgreSQL 17.6 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit",
+    "pgcron_sql_version": "1.6",
+    "background_workers": "off",
+    "timeout": "2min",
+    "host": "/workspace/work/k8-runtime/socket"
+  },
+  "phase": "rollback_restores_global120",
+  "result": "all probe assertions passed",
+  "cleanup_errors": []
+}

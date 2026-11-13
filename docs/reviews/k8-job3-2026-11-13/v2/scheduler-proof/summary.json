@@ -1,0 +1,34 @@
+{
+  "head": "83df24ceff056cff0659f0bf6878f4e2d3890a7f",
+  "recorded_at": "2026-11-13T05:08:46.520424+00:00",
+  "scope": "internal local synthetic PostgreSQL17.6 / pg_cron v1.6.4 proof; no production changes",
+  "source_sha256": {
+    "tests/db/k8/candidate_probe.py": "96e5bdb660cd5fdeda0c2eab512edc099ea5d28156fc4fef9b482bef851864b0",
+    "tests/db/k8/parallel_probe.py": "9d6ed22ef6747640a8317080dd9be18aa3cd04ebc79d5c3a8845203c93a78848",
+    "tests/db/k8/probe.py": "b8954ff8ca743f36bde27b1c1d39dd4b545a6c16a84853410c4c3c36465df1e9",
+    "tests/db/k8/k8_cleanup.py": "6de8c29c7ae775e09fa468df110bbc70e6eaf6669f536d58405b1639a0657d22",
+    "tests/test_k8_probe_cleanup.py": "7afa7fc614296a5ef8cf55ad33a9783e83fb201c0111f17cd81a1622a0f83f0c",
+    "docs/reviews/k8-job3-2026-11-13/candidate/install.sql": "2d245582c5e2b84f04ff3cfee22fd44f61b6df232776206ea94d6daddd33c0d0",
+    "docs/reviews/k8-job3-2026-11-13/candidate/rollback.sql": "4db69a1600cd84f77b350e682ba8ae6a35b539a426d60f46fe8aa5f8e48877bd"
+  },
+  "report_sha256": {
+    "scheduler.log": "ce91bb74222840c8f0938a7b35f66e10c89727e2912a223b18a98de0603162af",
+    "parallel-report.json": "08fb7dbdd1c5446ba7a1742375f27fc7c554baae6b0e85eea20bbcf1b288d38a",
+    "candidate-report.json": "e6b4c50235344da9d0411c7f9dbb197b35f1fe4e186cbee2d8ed22804b506272",
+    "init-failure-report.json": "40c59aa2fe61579064b089ca85879cf06712b8e2520d645fa3cd0af7f9c33a28",
+    "cleanup-tests.txt": "a2b5ef8b1d61495fca0f5a7cccca8b15d94e260c59bc9edf6f04e2bdc5305311",
+    "scheduler-report.json": "59f3a76b90c586820847e6377243ea17954c3432d0a77af14797b953fe772ea0"
+  },
+  "scheduler_checks": 31,
+  "candidate_checks": 26,
+  "cleanup_tests": 7,
+  "proof_binding_tests": 1,
+  "cleanup": true,
+  "remaining": [
+    "native isolated Supabase/rollback proof",
+    "Claude review of exact head",
+    "migration numbering and explicit deployment approval",
+    "canonical drift flow",
+    "three green scheduled cloud nights"
+  ]
+}

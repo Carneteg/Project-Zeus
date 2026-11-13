@@ -33,5 +33,35 @@
         "suites": 0
       }
     }
+  },
+  {
+    "evidence": {
+      "job3": {
+        "jobid": 3,
+        "active": true,
+        "command": "select public.zeus_kor_sjalvtester_natt()",
+        "jobname": "zeus-sjalvtester",
+        "database": "postgres",
+        "nodename": "localhost",
+        "nodeport": 5432,
+        "schedule": "15 2 * * *",
+        "username": "postgres"
+      },
+      "latest_run": {
+        "jobid": 3,
+        "runid": 57223,
+        "status": "failed",
+        "command": "select public.zeus_kor_sjalvtester_natt()",
+        "job_pid": 433565,
+        "database": "postgres",
+        "end_time": "2026-11-13T02:17:00.065187+00:00",
+        "username": "postgres",
+        "start_time": "2026-11-13T02:15:00.060804+00:00",
+        "return_message": "ERROR:  canceling statement due to statement timeout\nCONTEXT:  SQL function \"zeus_bygg_tokenunderlag\" statement 1\nSQL function \"zeus_modell_prognos_sek\" statement 1\nSQL function \"zeus_modell_ranking\" statement 1\nSQL function \"zeus_granskare_kandidater\" statement 1\nSQL function \"zeus_granskare_valbar\" statement 1\nPL/pgSQL function zeus_byggorder_byggare(uuid) line 22 at RETURN\nSQL function \"zeus_moln_nasta_bygge\" statement 1\nPL/pgSQL function zeus_selftest_granskare_valfri_276() line 165 at assignment\nSQL statement \"select count(*) filter (where ok), count(*), coalesce(jsonb_agg(jsonb_build_object('test', test, 'detalj', detalj)) filter (where ok is not true), '[]') from zeus_selftest_granskare_valfri_276()\"\nPL/pgSQL function zeus_kor_sjalvtester_natt() line 15 at EXECUTE\n"
+      },
+      "observed_at": "2026-11-13T06:21:51.213678+00:00",
+      "statement_timeout": "2min",
+      "cron_use_background_workers": "off"
+    }
   }
 ]

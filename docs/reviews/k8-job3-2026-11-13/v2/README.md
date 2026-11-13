@@ -4,6 +4,50 @@ Tobias beställde fortsatt K8-arbete i Codex. Samma PR #778 och byggägare anvä
 De historiska bevisen i katalogen ovan är oförändrade. Detta är nya, separat
 identifierade prov; tidigare körningsresultat tillskrivs inte ändrade verktyg.
 
+## Rättningar efter Claudes granskning
+
+Installationen, återställningen och acceptansprovet kontrollerar både
+`cron.job` och rätt signatur för `cron.alter_job` före användning. Utan dessa
+hoppar jobbändringen över. Acceptansprovet ger då ett uttryckligt överhoppat
+fall med `ok=true`; det gör inget påstående om ett fungerande nattjobb.
+En befintlig men ändrad provkropp avvisas fortfarande före någon ändring.
+
+Alla ACL-poster utom funktionens ägare återkallas, inklusive PUBLIC,
+godtyckliga roller och vidaredelegerade rättigheter. Detta tar också bort
+standardrätter när funktionen skapas och gamla rätter vid omkörning.
+Postgres inbyggda ägar-/superuserbefogenheter ändras inte.
+
+`review-fixes-report.json` redovisar **36/36 nya lokala databasprov** med
+PostgreSQL 17.6 och pg_cron v1.6.4 (SQL-extensionversion 1.6), inklusive
+repots faktiska `tests/db/supabase_stubs.sql`, helt saknat cron-schema,
+cron-tabell utan alter_job, nya standardgrants, extra roll med medlemskap
+och vidaredelegerad grant, käll-/metadataavvisning, omkörning och rollback.
+`review-fixes-sources.json` binder körningen till källornas SHA-256.
+`review-before-report.json` och `review-before.txt` visar att samma nya prov
+faller på kandidat 401fba14 med `relation "cron.job" does not exist`.
+Alla kluster städades. En första lokal start misslyckades på statiskt länkad
+libpq; klustret städades och pg_cron länkades om mot systemets delade libpq.
+Det felet räknas inte som ett godkänt prov.
+
+`scheduler-proof/` innehåller nu den tidigare saknade rapporten med
+**31/31 schemaläggarkontroller**, primärlogg och parallellrapport, samt dess
+ursprungliga sammanfattning med käll- och rapporthashar. Det är det daterade
+beviset från 83df24c/401fba14, inte en ny körning av den ändrade kandidaten.
+Den faktiska jobbmutationen är oförändrad enligt bindningsprovet;
+de nya skydden och ACL-rättningen verifieras separat ovan. Äldre
+candidate-report.json i detta arkiv avser 26/26 på den gamla kandidaten.
+
+`../native-observation.json` innehåller också en ny SELECT-avläsning
+2026-11-13 06:21:51 UTC: `cron.use_background_workers=off`, global gräns
+`2min`, ursprungligt jobbkommando och natt57223 fortfarande failed.
+Ingen driftändring gjordes. Mekanismen för det nuvarande libpq-läget är
+belagd; en ny Supabase-provgren har inte skapats.
+
+K8 ändrar ingen aktiv migration, runtime eller workflow. Däremot körs
+`tests/test_k8_probe_cleanup.py` i befintlig CI via unittest-discovery.
+Kandidatprovet ovan körs manuellt; vanlig grön migrations-CI bevisar inte
+att den onumrerade kandidaten har körts.
+
 ## Konkret införandekandidat
 
 `../candidate/install.sql` innehåller jobbändringen och ett nytt, läsande

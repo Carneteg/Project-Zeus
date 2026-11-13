@@ -1,0 +1,19 @@
+{
+  "scope": "disposable local pg_cron; no production execution",
+  "checks": [
+    {
+      "name": "local data directory and no TCP",
+      "ok": true
+    }
+  ],
+  "sha256": {
+    "install.sql": "2d245582c5e2b84f04ff3cfee22fd44f61b6df232776206ea94d6daddd33c0d0",
+    "rollback.sql": "4db69a1600cd84f77b350e682ba8ae6a35b539a426d60f46fe8aa5f8e48877bd"
+  },
+  "primary_error": {
+    "type": "RuntimeError",
+    "message": "ERROR:  relation \"cron.job\" does not exist\nLINE 1: select *               from cron.job where jobid=3 for updat...\n                                    ^\nQUERY:  select *               from cron.job where jobid=3 for update\nCONTEXT:  PL/pgSQL function inline_code_block line 9 at SQL statement\n"
+  },
+  "cleanup_errors": [],
+  "cleanup": true
+}

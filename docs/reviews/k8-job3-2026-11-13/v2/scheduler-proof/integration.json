@@ -1,0 +1,9 @@
+{
+  "candidate_head": "401fba143c6c8449f5fc9d0905ed18c85a6e5c79",
+  "integrated_main": "c2bce1186d6fb413ccddfcfa9d13252c6ec05d2e",
+  "local_proof_source_head": "83df24ceff056cff0659f0bf6878f4e2d3890a7f",
+  "component_sources_byte_identical": true,
+  "new_ci_run": 43371865176,
+  "old_green_ci_run": 43369428124,
+  "production_changed": false
+}

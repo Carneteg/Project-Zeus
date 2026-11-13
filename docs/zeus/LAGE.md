@@ -1,5 +1,24 @@
 # Läget och planen för Zeus
 
+## K8: granskningsfynd rättade, fortsatt underlag — 13 november
+
+Codex rättar #778 efter Claudes läsning av 401fba14. Install/rollback och
+acceptansprov hoppar uttryckligen över när cron.job eller alter_job saknas.
+Alla icke-ägargrants återkallas, även okända roller och vidaredelegerade rätter.
+36/36 nya lokala databasprov är gröna, med faktisk CI-stubb och ACL-regressioner;
+den gamla kandidaten reproducerar kraschen. 8/8 verktygs-/bindningsprov och
+6/6 dokumentprov passerar. Rapporten med tidigare 31/31 schemaläggarprov
+är nu incheckad som historiskt bevis, inte som omkörning av ny kandidat.
+Se [rättningar och rapporter](../reviews/k8-job3-2026-11-13/v2/README.md).
+
+Main 580225b (#780:s driftkvitto) har tagits in som merge-commit. K8:s eget
+delta rör ingen aktiv migration, runtime eller workflow; cleanup-unittest
+körs dock i befintlig CI. Ny SELECT 06:21:51 UTC visar pg_cron bgw=off,
+global2min och oförändrat jobb3. Inget installerat, numrerat eller betalt.
+Codex äger fortsatt beredning. Ny exakt Claude-läsning och ny CI återstår,
+liksom senare införandegrindar och tre gröna molnnätter; inget drifttillstånd
+följer av rättningarna.
+
 ## K8 fortsättning på direktorder — 13 november 2026
 
 Tobias bad Codex fortsätta Nattesterna/K8 i befintliga [#778](https://github.com/Carneteg/Project-Zeus/pull/778).

@@ -6,9 +6,14 @@ do $k8_job3$
 declare r record;
 begin
   if exists (select 1 from pg_proc where oid=to_regprocedure('public.zeus_selftest_k8_nattbudget()')
-             and (md5(prosrc) <> 'f49c8c38f7f7e53973f8fb1db8c08de4'
+             and (md5(prosrc) <> '01163d5347bcc52fc03fa7e75b0d4c04'
                   or proowner <> (select oid from pg_roles where rolname='postgres'))) then
     raise exception 'K8 selftest source changed; do not overwrite another owner';
+  end if;
+  if to_regclass('cron.job') is null
+     or to_regprocedure('cron.alter_job(bigint,text,text,text,text,boolean)') is null then
+    raise notice 'K8: pg_cron saknas; jobbändringen hoppas över';
+    return;
   end if;
   select * into strict r from cron.job where jobid=3 for update;
   if r.schedule is distinct from '15 2 * * *' or r.active is distinct from true
@@ -29,6 +34,12 @@ returns table(test text, ok boolean, detalj text)
 language plpgsql security invoker set search_path = public, pg_temp as $test$
 declare r record;
 begin
+  if to_regclass('cron.job') is null
+     or to_regprocedure('cron.alter_job(bigint,text,text,text,text,boolean)') is null then
+    return query select 'pg_cron saknas: överhoppat', true,
+      'Ingen cron.job/alter_job; inget nattjobb prövat eller ändrat';
+    return;
+  end if;
   select * into r from cron.job where jobid=3;
   return query select 'jobb3 finns', r.jobid is not null, 'Befintligt jobb, inget nytt schema';
   return query select 'jobb3 kommando',
@@ -41,4 +52,19 @@ begin
     to_regprocedure('public.zeus_kor_sjalvtester_natt()') is not null,
     'Testkedjan ersätts inte och körs inte av detta prov';
 end $test$;
-revoke all on function public.zeus_selftest_k8_nattbudget() from public, anon, authenticated, service_role;
+-- CREATE OR REPLACE preserves old grants, including roles not known here.
+-- Remove every non-owner ACL entry and dependent grants, including PUBLIC.
+do $k8_acl$
+declare g record;
+begin
+  for g in
+    select distinct a.grantee
+    from pg_proc p
+    cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+    where p.oid='public.zeus_selftest_k8_nattbudget()'::regprocedure
+      and a.grantee <> p.proowner
+  loop
+    execute format('revoke all on function public.zeus_selftest_k8_nattbudget() from %s cascade',
+      case when g.grantee=0 then 'PUBLIC' else quote_ident(pg_get_userbyid(g.grantee)) end);
+  end loop;
+end $k8_acl$;

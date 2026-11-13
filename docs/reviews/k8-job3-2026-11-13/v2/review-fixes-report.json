@@ -1,0 +1,156 @@
+{
+  "scope": "disposable local pg_cron; no production execution",
+  "checks": [
+    {
+      "name": "local data directory and no TCP",
+      "ok": true
+    },
+    {
+      "name": "no cron schema install/selftest skip and rollback succeeds",
+      "ok": true
+    },
+    {
+      "name": "no cron schema leaves no function or cron table",
+      "ok": true
+    },
+    {
+      "name": "real CI stubs install/selftest skip and rollback succeeds",
+      "ok": true
+    },
+    {
+      "name": "real CI stubs leaves no function or cron table",
+      "ok": true
+    },
+    {
+      "name": "cron table without alter_job skips safely",
+      "ok": true
+    },
+    {
+      "name": "dry run accepts all four read-only tests",
+      "ok": true
+    },
+    {
+      "name": "dry run rolls back command and new test",
+      "ok": true
+    },
+    {
+      "name": "install changes command only",
+      "ok": true
+    },
+    {
+      "name": "install idempotent",
+      "ok": true
+    },
+    {
+      "name": "new selftest 4/4",
+      "ok": true
+    },
+    {
+      "name": "all API roles denied execute",
+      "ok": true
+    },
+    {
+      "name": "extra default grant and membership denied on first install",
+      "ok": true
+    },
+    {
+      "name": "new selftest is invoker with fixed search path",
+      "ok": true
+    },
+    {
+      "name": "extra role and member can execute before repair",
+      "ok": true
+    },
+    {
+      "name": "reinstall revokes arbitrary and inherited/dependent grants",
+      "ok": true
+    },
+    {
+      "name": "only owner remains in function ACL",
+      "ok": true
+    },
+    {
+      "name": "owner can still execute all four tests",
+      "ok": true
+    },
+    {
+      "name": "install refuses changed command",
+      "ok": true
+    },
+    {
+      "name": "install refuses changed schedule",
+      "ok": true
+    },
+    {
+      "name": "install refuses changed active",
+      "ok": true
+    },
+    {
+      "name": "install refuses changed database",
+      "ok": true
+    },
+    {
+      "name": "install refuses changed username",
+      "ok": true
+    },
+    {
+      "name": "install refuses missing target",
+      "ok": true
+    },
+    {
+      "name": "rollback refuses changed command",
+      "ok": true
+    },
+    {
+      "name": "rollback refuses changed schedule",
+      "ok": true
+    },
+    {
+      "name": "rollback refuses changed active",
+      "ok": true
+    },
+    {
+      "name": "rollback refuses changed database",
+      "ok": true
+    },
+    {
+      "name": "rollback refuses changed username",
+      "ok": true
+    },
+    {
+      "name": "rollback refuses missing target",
+      "ok": true
+    },
+    {
+      "name": "install refuses another selftest source",
+      "ok": true
+    },
+    {
+      "name": "rollback refuses another selftest source",
+      "ok": true
+    },
+    {
+      "name": "rollback restores exact metadata and removes new test",
+      "ok": true
+    },
+    {
+      "name": "rollback idempotent",
+      "ok": true
+    },
+    {
+      "name": "reinstall after rollback succeeds",
+      "ok": true
+    },
+    {
+      "name": "global timeout remains120s",
+      "ok": true
+    }
+  ],
+  "sha256": {
+    "install.sql": "d4e795960011babeb01064e36ef504a14cd6e3e5387a7bd05a773a9631ccd25d",
+    "rollback.sql": "2a7b46e88d5bf4365a843c58ac309afb2c21ef20b8ee73161d1456a2e545e452"
+  },
+  "result": "passed",
+  "cleanup_errors": [],
+  "cleanup": true
+}

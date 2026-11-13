@@ -1,0 +1,34 @@
+{
+  "scope": "synthetic local helper job1 while job3 is inside300s-bound run; no production access",
+  "before": {
+    "jobid": 1,
+    "active": false,
+    "command": "select 1",
+    "jobname": "unrelated-fixture1",
+    "database": "postgres",
+    "nodename": "/workspace/work/k8-runtime/socket",
+    "nodeport": 65433,
+    "schedule": "0 0 1 1 *",
+    "username": "postgres"
+  },
+  "observation": {
+    "at": "2026-11-13T05:03:00.004864+00:00",
+    "cap": "2min"
+  },
+  "target_at": "2026-11-13T05:03:00+00:00",
+  "delay_seconds": 0.004864,
+  "job3_still_running": true,
+  "passed": true,
+  "after": {
+    "jobid": 1,
+    "active": false,
+    "command": "select 1",
+    "jobname": "unrelated-fixture1",
+    "database": "postgres",
+    "nodename": "/workspace/work/k8-runtime/socket",
+    "nodeport": 65433,
+    "schedule": "0 0 1 1 *",
+    "username": "postgres"
+  },
+  "helper_metadata_restored": true
+}

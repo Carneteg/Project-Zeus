@@ -1,0 +1,5 @@
+{
+  "docs/reviews/k8-job3-2026-11-13/candidate/install.sql": "d4e795960011babeb01064e36ef504a14cd6e3e5387a7bd05a773a9631ccd25d",
+  "docs/reviews/k8-job3-2026-11-13/candidate/rollback.sql": "2a7b46e88d5bf4365a843c58ac309afb2c21ef20b8ee73161d1456a2e545e452",
+  "tests/db/k8/candidate_probe.py": "2d0cd25ddb41bddda04e6988a19ba1628470295044d3504451ef730a1010a8e4"
+}

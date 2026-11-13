@@ -4,9 +4,14 @@ do $k8_job3$
 declare r record;
 begin
   if exists (select 1 from pg_proc where oid=to_regprocedure('public.zeus_selftest_k8_nattbudget()')
-             and (md5(prosrc) <> 'f49c8c38f7f7e53973f8fb1db8c08de4'
+             and (md5(prosrc) <> '01163d5347bcc52fc03fa7e75b0d4c04'
                   or proowner <> (select oid from pg_roles where rolname='postgres'))) then
     raise exception 'K8 selftest source changed; do not overwrite another owner';
+  end if;
+  if to_regclass('cron.job') is null
+     or to_regprocedure('cron.alter_job(bigint,text,text,text,text,boolean)') is null then
+    raise notice 'K8: pg_cron saknas; jobbändringen hoppas över';
+    return;
   end if;
   select * into strict r from cron.job where jobid=3 for update;
   if r.schedule is distinct from '15 2 * * *' or r.active is distinct from true

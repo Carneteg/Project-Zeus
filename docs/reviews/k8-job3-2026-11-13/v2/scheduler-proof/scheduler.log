@@ -1,0 +1,79 @@
+waiting for server to start.... done
+server started
+PASS fixed local data directory
+PASS no TCP listener
+PASS synthetic target has existing job id3
+RUN baseline_global120 local schedule 56 4 * * * sleep 130
+RUNNING baseline_global120 1
+FINISHED baseline_global120 failed 120.000354
+PASS original command is cancelled by120s
+PASS timeout rolls back synthetic function writes
+PASS forward changes target command only
+PASS forward idempotent
+PASS independent connection keeps global120s
+PASS forward refuses changed command
+PASS forward refuses changed schedule
+PASS forward refuses changed active
+PASS forward refuses changed database
+PASS forward refuses changed username
+PASS forward refuses missing target
+PASS rollback refuses changed command
+PASS rollback refuses changed schedule
+PASS rollback refuses changed active
+PASS rollback refuses changed database
+PASS rollback refuses changed username
+PASS rollback refuses missing target
+RUN forward300_allows130 local schedule 59 4 * * * sleep 130
+RUNNING forward300_allows130 2
+FINISHED forward300_allows130 succeeded 130.074003
+PASS same cron command succeeds beyond old120s
+PASS actual scheduled function sees300s
+RUN forward300_cancels310 local schedule 2 5 * * * sleep 310
+RUNNING forward300_cancels310 3
+{
+  "scope": "synthetic local helper job1 while job3 is inside300s-bound run; no production access",
+  "before": {
+    "jobid": 1,
+    "active": false,
+    "command": "select 1",
+    "jobname": "unrelated-fixture1",
+    "database": "postgres",
+    "nodename": "/workspace/work/k8-runtime/socket",
+    "nodeport": 65433,
+    "schedule": "0 0 1 1 *",
+    "username": "postgres"
+  },
+  "observation": {
+    "at": "2026-11-13T05:03:00.004864+00:00",
+    "cap": "2min"
+  },
+  "target_at": "2026-11-13T05:03:00+00:00",
+  "delay_seconds": 0.004864,
+  "job3_still_running": true,
+  "passed": true,
+  "after": {
+    "jobid": 1,
+    "active": false,
+    "command": "select 1",
+    "jobname": "unrelated-fixture1",
+    "database": "postgres",
+    "nodename": "/workspace/work/k8-runtime/socket",
+    "nodeport": 65433,
+    "schedule": "0 0 1 1 *",
+    "username": "postgres"
+  },
+  "helper_metadata_restored": true
+}
+FINISHED forward300_cancels310 failed 300.001596
+PASS parallel job retains global120s and restores exact metadata
+PASS new bound is finite300s
+PASS 300s cancellation also rolls back writes
+PASS rollback restores exact original cron metadata
+PASS rollback idempotent
+RUN rollback_restores_global120 local schedule 8 5 * * * sleep 0.01
+FINISHED rollback_restores_global120 succeeded 0.011684
+PASS restored old command actually runs
+PASS scheduled rollback sees global120s
+PASS other job rows and final target metadata preserved
+PASS global timeout unchanged at end
+LOCAL CLUSTER CLEANUP True

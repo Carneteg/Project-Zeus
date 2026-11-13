@@ -1,0 +1,13 @@
+PASS local data directory and no TCP
+Traceback (most recent call last):
+  File "/workspace/Project-Zeus/tests/db/k8/candidate_probe.py", line 73, in <module>
+    result = sql('begin;\n'+fixture+'\n'+forward+
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/Project-Zeus/tests/db/k8/candidate_probe.py", line 43, in sql
+    raise RuntimeError(result.stderr)
+RuntimeError: ERROR:  relation "cron.job" does not exist
+LINE 1: select *               from cron.job where jobid=3 for updat...
+                                    ^
+QUERY:  select *               from cron.job where jobid=3 for update
+CONTEXT:  PL/pgSQL function inline_code_block line 9 at SQL statement
+

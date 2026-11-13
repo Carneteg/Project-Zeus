@@ -65,12 +65,29 @@ try:
     subprocess.run([str(bin_dir/'pg_ctl'),'-D',str(data),'-l',str(args.output/'postgres.log'),'-w','start'],
                    env=env,check=True,capture_output=True,timeout=30)
     check('local data directory and no TCP',sql('show data_directory')==str(data) and sql('show listen_addresses')=='')
-    sql('create extension pg_cron; create role anon; create role authenticated; create role service_role;'
+    sql('create role anon; create role authenticated; create role service_role;'
+        'create role "extra K8 role"; create role k8_member;'
+        'grant "extra K8 role" to k8_member;')
+    for label, fixture in [('no cron schema', ''), ('real CI stubs',
+        (Path(__file__).resolve().parents[1]/'supabase_stubs.sql').read_text())]:
+        result = sql('begin;\n'+fixture+'\n'+forward+
+            "\nselect count(*)=1 and bool_and(ok) and bool_and(detalj like '%inget nattjobb%') "
+            "from zeus_selftest_k8_nattbudget();\n"+rollback+
+            "\nselect to_regprocedure('public.zeus_selftest_k8_nattbudget()') is null; rollback;")
+        check(label+' install/selftest skip and rollback succeeds', result=='t\nt')
+        check(label+' leaves no function or cron table',
+            sql("select to_regprocedure('public.zeus_selftest_k8_nattbudget()') is null and to_regclass('cron.job') is null")=='t')
+    sql('create extension pg_cron;'
         "create function public.zeus_kor_sjalvtester_natt() returns text language sql as $$select 'synthetic'::text$$;"
         "select cron.schedule('other1','0 0 1 1 *','select 1');"
         "select cron.schedule('other2','0 0 1 1 *','select 2');"
         "select cron.schedule('zeus-sjalvtester','15 2 * * *','select public.zeus_kor_sjalvtester_natt()');")
     before = snapshot()
+    partial = sql('begin; alter function cron.alter_job(bigint,text,text,text,text,boolean) rename to k8_hidden_alter;\n'
+        +forward+"\nselect count(*)=1 and bool_and(ok) from zeus_selftest_k8_nattbudget();\n"
+        +rollback+'\nrollback;')
+    check('cron table without alter_job skips safely',partial=='t' and snapshot()==before)
+    sql('alter default privileges in schema public grant execute on functions to anon, authenticated, service_role, "extra K8 role";')
     dry = sql('begin;\n'+forward+"\nselect count(*)=4 and bool_and(ok) from zeus_selftest_k8_nattbudget(); rollback;")
     check('dry run accepts all four read-only tests',dry=='t')
     check('dry run rolls back command and new test',snapshot()==before and sql("select to_regprocedure('public.zeus_selftest_k8_nattbudget()') is null")=='t')
@@ -81,7 +98,15 @@ try:
     check('install idempotent',snapshot()==after)
     check('new selftest 4/4',sql('select count(*)=4 and bool_and(ok) from zeus_selftest_k8_nattbudget()')=='t')
     check('all API roles denied execute',sql("select bool_and(not has_function_privilege(r,'public.zeus_selftest_k8_nattbudget()','execute')) from unnest(array['anon','authenticated','service_role']) r")=='t')
+    check('extra default grant and membership denied on first install',sql("select bool_and(not has_function_privilege(r,'public.zeus_selftest_k8_nattbudget()','execute')) from unnest(array['extra K8 role','k8_member']) r")=='t')
     check('new selftest is invoker with fixed search path',sql("select not prosecdef and proconfig=array['search_path=public, pg_temp'] from pg_proc where oid='public.zeus_selftest_k8_nattbudget()'::regprocedure")=='t')
+    sql('grant execute on function public.zeus_selftest_k8_nattbudget() to "extra K8 role" with grant option;'
+        'set role "extra K8 role"; grant execute on function public.zeus_selftest_k8_nattbudget() to anon; reset role;')
+    check('extra role and member can execute before repair',sql("select bool_and(has_function_privilege(r,'public.zeus_selftest_k8_nattbudget()','execute')) from unnest(array['extra K8 role','k8_member','anon']) r")=='t')
+    sql(forward)
+    check('reinstall revokes arbitrary and inherited/dependent grants',sql("select bool_and(not has_function_privilege(r,'public.zeus_selftest_k8_nattbudget()','execute')) from unnest(array['extra K8 role','k8_member','anon','authenticated','service_role']) r")=='t')
+    check('only owner remains in function ACL',sql("select not exists(select 1 from pg_proc p cross join lateral aclexplode(p.proacl) a where p.oid='public.zeus_selftest_k8_nattbudget()'::regprocedure and a.grantee<>p.proowner)")=='t')
+    check('owner can still execute all four tests',sql('select count(*)=4 and bool_and(ok) from zeus_selftest_k8_nattbudget()')=='t')
     for direction, script in [('install',forward),('rollback',rollback)]:
         for field, change in [('command',"command='select 999'"),('schedule',"schedule='0 1 * * *'"),('active','active=false'),('database',"database='other'"),('username',"username='other'")]:
             error=sql('begin; update cron.job set '+change+' where jobid=3;\n'+script+'\nrollback;',fails=True)
