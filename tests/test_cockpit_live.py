@@ -800,6 +800,33 @@ class CockpitLive(unittest.TestCase):
                 self.assertEqual(fel, [])
 
 
+    def test_driftlarm_underlag_syns_i_behover_min_atgard_nu(self):
+        """306: ett öppet larm om att repot inte kan läsas syns under "Behöver min åtgärd nu"; ett stängt syns inte."""
+        p, fel = self._kontext(viewport={"width": 1280, "height": 900})
+        p.clock.install()
+        p.goto(HEM)
+        p.wait_for_selector('#ckSkal')
+        p.evaluate("""() => {
+          const D=window.__ckD,U=window.__ckU,at=new Date().toISOString();
+          D.zeus_arende=(D.zeus_arende||[]).concat([
+            {id:U(920),kalla:'underlag_vakt',status:'oppen',rubrik:'Repot kan inte läsas: Mingle',senast_sedd_at:at,
+             hinder:'nätverket svarade inte',forsok:'294'},
+            {id:U(921),kalla:'underlag_vakt',status:'stangd',rubrik:'Repot kan inte läsas: Gammalt projekt',senast_sedd_at:at,
+             hinder:'repot saknas',forsok:'40'}]);
+        }""")
+        p.clock.run_for(21000)
+        p.wait_for_timeout(200)
+        nu = p.locator('#ckAtgarder section.ck-atgard-grupp[aria-label="Behöver min åtgärd nu"]')
+        kort = nu.locator('#ck-atgard-larm-' + p.evaluate("() => window.__ckU(920)"))
+        self.assertEqual(kort.count(), 1)
+        kort.locator('summary').click()
+        text = kort.inner_text()
+        for del_ in ('Repot kan inte läsas: Mingle', 'nätverket svarade inte', '294',
+                     'Felsök läsningen av repot (workern), eller pausa projektet'):
+            self.assertIn(del_, text)
+        self.assertNotIn('Gammalt projekt', p.locator('#ckAtgarder').inner_text())
+        self.assertEqual(fel, [])
+
 # One canonical CI/discovery entry. The journey mixin is not a second TestCase module.
 from tests.test_forenklad_brygga import ForenkladBryggaResor
 

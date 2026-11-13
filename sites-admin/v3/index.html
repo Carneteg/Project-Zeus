@@ -11288,20 +11288,22 @@ async function ckLasAtgardUnderlag(timeoutMs=20000){
   catch{return {data:null,fel:name+' kunde inte läsas fullständigt'};}
   finally{clearTimeout(timer);}
  };
- const [arbete,arenden,svar,ko]=await Promise.all([
+ const [arbete,arenden,svar,ko,larm]=await Promise.all([
   read('Arbetsläget',sb.from('zeus_arbetslage').select('*').order('ordning').limit(CK_ATGARD_MAX+1),r=>r&&typeof r.nyckel==='string'&&['pr','steg'].includes(r.typ)&&typeof r.synkad_at==='string'&&typeof r.sak==='string'&&(r.typ!=='pr'||Number.isInteger(r.pr)&&r.pr>0&&['oppen','utkast','mergad','stangd'].includes(r.pr_lage)&&(ckAtgardSha(r.head_sha)||r.pr_lage==='mergad'&&r.head_sha==null))),
   read('Granskningsunderlaget',sb.from('zeus_arende').select('id,pr_nummer,status,underlag,uppdaterad_at').eq('kalla','cockpit_arbetslage').order('uppdaterad_at',{ascending:false}).limit(CK_ATGARD_MAX+1),r=>r&&ckAtgardUUID(r.id)&&ckAtgardMeta(r.underlag)),
   read('Tidigare godkännanden',sb.from('zeus_agarbeslut').select('id,typ,pr_nummer,status,bunt,fragat_av,vid_ja,vid_nej,besvarad_at').in('status',['vantar','ja']).limit(CK_ATGARD_MAX+1),r=>r&&ckAtgardUUID(r.id)&&['vantar','ja'].includes(r.status)),
-  read('Beslutskön',sb.from('zeus_beslutsko').select('*').order('skapad_at',{ascending:false}).limit(CK_ATGARD_MAX+1),r=>r&&ckAtgardUUID(r.id)&&typeof r.kalla==='string'&&typeof r.rubrik==='string')
+  read('Beslutskön',sb.from('zeus_beslutsko').select('*').order('skapad_at',{ascending:false}).limit(CK_ATGARD_MAX+1),r=>r&&ckAtgardUUID(r.id)&&typeof r.kalla==='string'&&typeof r.rubrik==='string'),
+  // 306: öppna larm om att ett projekts repo inte kan läsas. Bara rubrik, hinder och antal försök läses ur underlaget.
+  read('Driftlarmen',sb.from('zeus_arende').select('id,rubrik,status,senast_sedd_at,hinder:underlag->>hinder,forsok:underlag->>attempts').eq('kalla','underlag_vakt').in('status',['oppen','pagar']).order('senast_sedd_at',{ascending:false}).limit(CK_ATGARD_MAX+1),r=>r&&ckAtgardUUID(r.id)&&typeof r.rubrik==='string'&&['oppen','pagar'].includes(r.status))
  ]);
- return {arbete,arenden,svar,ko,lastAt:Date.now()};
+ return {arbete,arenden,svar,ko,larm,lastAt:Date.now()};
 }
 // Ko är originalvyns lästa beslutskö. Den jämförs med fulla ägarsvar och
 // arbetsläget: ett tomt lyckat svar och ett läsfel är olika fakta.
 function ckAtgardsbild(d,snapshot,now=Date.now()){
  const grupper={nu:[],vantar:[],kommande:[],lost:[]},fel=[];
  const ko=snapshot?.ko&&!snapshot.ko.fel&&Array.isArray(snapshot.ko.data)?snapshot.ko.data:null;
- for(const name of ['arbete','arenden','svar','ko'])if(!snapshot?.[name]||snapshot[name].fel||!Array.isArray(snapshot[name].data))fel.push(snapshot?.[name]?.fel||name+' saknar underlag');
+ for(const name of ['arbete','arenden','svar','ko','larm'])if(!snapshot?.[name]||snapshot[name].fel||!Array.isArray(snapshot[name].data))fel.push(snapshot?.[name]?.fel||name+' saknar underlag');
  if(snapshot&&(snapshot.lastAt>now||now-snapshot.lastAt>60000))fel.push('Cockpitens senaste avstämning är inaktuell');
  const arbete=snapshot?.arbete?.data||[],arenden=snapshot?.arenden?.data||[],svar=snapshot?.svar?.data||[];
  const koIds=new Set((ko||[]).map(b=>b.id)),brukade=new Set(),perPr=new Map();
@@ -11359,6 +11361,13 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
    konsekvens:b.beskrivning||'Beslutet väntar på handläggning.',nasta:grupp==='nu'?'Läs hela beslutsunderlaget och svara.':'Zeus stämmer av saknade kö- och arbetsrader innan du behöver svara.',
    knapp:grupp==='nu'?{text:'Öppna beslutet',url:'#beslut'}:null,projectId:ckAtgardUUID(b.project_id)?b.project_id:null,saknas:saknar,bevis:[{text:'Beslutskön · '+b.id,url:'#beslut'}],tid:b.skapad_at});
  }
+ // 306: ett läshinder som Zeus inte löser själv står här, inte bara som ett ärende i databasen.
+ for(const a of snapshot?.larm?.data||[]){
+  grupper.nu.push({id:'larm-'+a.id,rubrik:a.rubrik,ansvarig:'Du',blockerare:'Hinder: '+(a.hinder||'okänt'),
+   konsekvens:'Projektet står still. Läsningen har misslyckats '+(a.forsok??'okänt antal')+' gånger.',
+   nasta:'Felsök läsningen av repot (workern), eller pausa projektet',knapp:null,utanKnapp:'Åtgärden görs i workern eller i projektets Styrning',
+   saknas:false,bevis:[{text:'Driftlarm · '+a.id,url:null}],tid:a.senast_sedd_at});
+ }
  const count=k=>fel.length?null:grupper[k].length;
  return {grupper,fel,antal:{nu:count('nu'),vantar:count('vantar'),kommande:count('kommande')},saknade:fel.length?null:Object.values(grupper).flat().filter(x=>x.saknas).length};
 }
@@ -11370,7 +11379,7 @@ function ckAtgardKort(r){
   +'<dt>Bevis</dt><dd>'+links+'</dd></dl><p class="dampad">Kontrollerat '+esc(tid(r.tid)||'okänt')+'</p>'
   +(r.knapp?'<a class="bk-knapp ja" href="'+esc(r.knapp.url)+'"'+(r.knapp.url.startsWith('https:')?' target="_blank" rel="noopener noreferrer"':'')+'>'+esc(r.knapp.text)+'</a>'
    +(r.projectId?'<button type="button" class="bk-knapp auktoritet" data-ck-modal="auktoritet" data-pid="'+esc(r.projectId)+'">Ge auktoritet…</button><button type="button" class="bk-knapp nej" data-ck-modal="riktning" data-pid="'+esc(r.projectId)+'">Planera nästa steg</button>':'')
-   :'<span class="dampad">Ingen åtgärd från dig ännu</span>')+'</details>';
+   :'<span class="dampad">'+esc(r.utanKnapp||'Ingen åtgärd från dig ännu')+'</span>')+'</details>';
 }
 function ckAtgardHtml(d){
  const b=ckAtgardsbild(d,ckAtgardData),namn={nu:'Behöver min åtgärd nu',vantar:'Väntar på Zeus eller extern part',kommande:'Kommande beslut · underlag saknas'};
