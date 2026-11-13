@@ -49,7 +49,7 @@ import {
   type ResearchUsage, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
-import { assess, evidence, rank, SELECTION_VERSION, freshCapability, timestampMicros, PROVBANK_REASON, type Assessment } from "./selection.ts";
+import { assess, evidence, rank, SELECTION_VERSION, freshCapability, timestampMicros, PROVBANK_REASON, UNVERIFIED_REASON, type Assessment } from "./selection.ts";
 import { RECOVERY_SETTING, recoveryReason, providerResetAt, probeRequest, probeCapabilityOK, probeForm, probeStopp, sameRouteRetryMs, type RecoveryClaim } from "./recovery.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
 import { definiteProviderRefusal, providerErrorSummary, providerFailure, providerFailureReply, type ProviderFailure } from "./provider_failure.ts";
@@ -268,8 +268,17 @@ Deno.serve(async (req: Request) => {
     }
     const klass = await db(`zeus_klasser?klass=eq.${encodeURIComponent(r.klass)}&select=max_tokens_tak,aktiv`) as
       { max_tokens_tak: number; aktiv: boolean }[];
-    if (!klass.length || !klass[0].aktiv) return json(400, errorBody("ogiltigt_anrop", `klassen ${r.klass} är avstängd`, trace));
+    if (!klass.length || !klass[0].aktiv) {
+      await abortUnsentProbe("class_inactive_before_transport");
+      return json(400, errorBody("ogiltigt_anrop", `klassen ${r.klass} är avstängd`, trace));
+    }
+    // Kontrollprovet följer klassens tak (1..64000 i 038) i stället för att nekas när taket är under
+    // PROBE_MAX_TOKENS (Codex/Qodo/Gemini på #782). Nekas det ändå avbryts det som oskickat.
+    if (recoveryProbe && Number.isInteger(klass[0].max_tokens_tak) && klass[0].max_tokens_tak > 0) {
+      r.request.max_tokens = Math.min(r.request.max_tokens, klass[0].max_tokens_tak);
+    }
     if (r.request.max_tokens > klass[0].max_tokens_tak) {
+      await abortUnsentProbe("class_cap_before_transport");
       return json(400, errorBody("ogiltigt_anrop", `max_tokens ${r.request.max_tokens} är över klassens tak ${klass[0].max_tokens_tak}`, trace));
     }
 
@@ -377,7 +386,7 @@ Deno.serve(async (req: Request) => {
     const proofFresh = (route:Route): boolean => {
       if (recoveryProbe) return true;
       const a=selectionCandidates.find(x=>x.route.provider===route.provider&&x.route.model===route.model)?.assessment;
-      return a?.eligible === true && (freshCapability(a.receipt_at,new Date()) || a.reason === PROVBANK_REASON);
+      return a?.eligible === true && (freshCapability(a.receipt_at,new Date()) || a.reason === PROVBANK_REASON || a.reason === UNVERIFIED_REASON);
     };
     const saveAttemptChoice = async (route:Route|null, phase="attempt"): Promise<void> => {
       if (recoveryProbe) return;
@@ -445,7 +454,7 @@ Deno.serve(async (req: Request) => {
       if (lock && !order.length && assessed.some(x=>x.assessment.reason === "connection_unavailable")) {
         order = permitted;
       }
-      if (!order.length) return json(409,errorBody("ingen_modell","ingen kandidat har verifierad förmåga, tillgänglighet och kostnad",trace,null,hoppade));
+      if (!order.length) return json(409,errorBody("ingen_modell","ingen kandidat har förmåga, tillgänglighet och kostnad; en modell som inte har kvitterat sitt senaste arbete får inget mer (driftstörning)",trace,null,hoppade));
     }
 
     let lastError = "leverantören svarade inte";
@@ -644,6 +653,10 @@ Deno.serve(async (req: Request) => {
         const fel = mapDbError(String((e as Error).message));
         const orsak = research ? null : budgetSkip(fel, route);
         if (orsak) { await skip(route, steg, orsak); continue; }
+        // Kontrollprovet: reservationen nekades (budget eller annan spärr) innan någon leverantör anropades. Provet
+        // avbryts som oskickat, annars löper leasen ut till reconcile och kräver ägarens avstämning. SQL avgör ur
+        // loggen; ett osäkert läge (raden finns ändå) förblir låst.
+        if (recoveryProbe && anropId === null) await abortUnsentProbe("reservation_refused_before_transport");
         return json(errorStatus(fel), errorBody(fel, String((e as Error).message), trace, anropId, hoppade));
       }
 

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 let handler;
 globalThis.Deno={test,env:{get:k=>({SUPABASE_URL:'https://db.invalid',SUPABASE_SERVICE_ROLE_KEY:'test-only'})[k]},serve:h=>handler=h};
 await import('../supabase/functions/vaxel/index.ts');
-for (const scenario of ['cheaper','reversed','load','incompatible-tools','unavailable','stale','wrong-role','history-failed','audit-failed','candidate-gate-failed','expires-after-ranking','expires-after-reservation','attempt-audit-failed','missing-secret','missing-key-metadata','recovered-key-flag','key-epoch-unknown','old-key-receipt','key-rotated-after-ranking','key-microepoch-changed','bound-read-changed','key-rotated-after-reservation','all-secret-reads-fail']) {
+for (const scenario of ['cheaper','reversed','load','incompatible-tools','unavailable','stale','wrong-role','unacknowledged','history-failed','audit-failed','candidate-gate-failed','expires-after-ranking','expires-after-reservation','attempt-audit-failed','missing-secret','missing-key-metadata','recovered-key-flag','key-epoch-unknown','old-key-receipt','key-rotated-after-ranking','key-microepoch-changed','bound-read-changed','key-rotated-after-reservation','all-secret-reads-fail']) {
   test(`objective selection actual HTTP: ${scenario}`,async()=>{
     const NativeDate=Date;
     let clock=NativeDate.parse('2026-11-09T12:00:00Z');
@@ -42,6 +42,8 @@ for (const scenario of ['cheaper','reversed','load','incompatible-tools','unavai
         const provider=u.searchParams.get('provider')?.slice(3),model=u.searchParams.get('model')?.slice(3);
         if(u.searchParams.get('status')==='eq.reserverad')return Response.json(scenario==='load'&&provider==='anthropic'?[{id:'busy'}]:[]);
         if(scenario==='history-failed')return Response.json({message:'read failed'},{status:500});
+        if(scenario==='unacknowledged'&&provider==='mistral')return Response.json([{id:'failed-mistral',provider,model,workspace_id:'ws',klass:'skriva',
+          status:'fel',tokens_out:0,kostnad_sek:0,godkand:null,created_at:new Date(Date.now()-1000).toISOString()}]);
         return Response.json([{id:`proof-${provider}`,provider,model,workspace_id:'ws',klass:scenario==='wrong-role'?'granska':'skriva',
           status:'klar',tokens_out:2,kostnad_sek:0.1,godkand:true,created_at:new Date(Date.now()-(scenario==='stale'?86400000:scenario.startsWith('expires-')?86400000-1:1000)).toISOString()}]);
       }
@@ -61,17 +63,36 @@ for (const scenario of ['cheaper','reversed','load','incompatible-tools','unavai
     const body=await response.text();
     globalThis.Date=NativeDate;
     assert.ok(audit.length>=1);
-    if(['stale','wrong-role','history-failed','audit-failed','expires-after-ranking','expires-after-reservation','attempt-audit-failed','key-rotated-after-reservation','all-secret-reads-fail'].includes(scenario)) {
+    if(['history-failed','audit-failed','expires-after-ranking','expires-after-reservation','attempt-audit-failed','key-rotated-after-reservation','all-secret-reads-fail'].includes(scenario)) {
       assert.notEqual(response.status,200,body);assert.equal(calls.length,0);assert.equal(reservations.filter(x=>x.status!=='hoppad').length,['expires-after-reservation','key-rotated-after-reservation'].includes(scenario)?1:0);
       if(['expires-after-reservation','key-rotated-after-reservation'].includes(scenario))assert.ok(patches.some(p=>p.status==='fel'&&p.kostnad_sek===0&&p.fel==='availability_stopped_before_transport'));
       if(scenario==='all-secret-reads-fail'){assert.equal(audit.at(-1).data.phase,'blocked');assert.equal(audit.at(-1).data.selected,null);assert.ok(audit.at(-1).data.candidates.every(c=>!c.eligible&&c.reason==='key_read_unverified'));}
     } else {
       assert.equal(response.status,200,body);
-      assert.deepEqual(calls,[['unavailable','missing-secret','missing-key-metadata','key-epoch-unknown','old-key-receipt','key-rotated-after-ranking','key-microepoch-changed','bound-read-changed'].includes(scenario)?'claude-test':'mistral-test']);
-      const d=audit.at(-1).data;assert.equal(d.phase,'attempt');assert.equal(d.selected.provider,['unavailable','missing-secret','missing-key-metadata','key-epoch-unknown','old-key-receipt','key-rotated-after-ranking','key-microepoch-changed','bound-read-changed'].includes(scenario)?'anthropic':'mistral');
+      assert.deepEqual(calls,[['unavailable','unacknowledged','missing-secret','missing-key-metadata','key-epoch-unknown','old-key-receipt','key-rotated-after-ranking','key-microepoch-changed','bound-read-changed'].includes(scenario)?'claude-test':'mistral-test']);
+      const d=audit.at(-1).data;assert.equal(d.phase,'attempt');assert.equal(d.selected.provider,['unavailable','unacknowledged','missing-secret','missing-key-metadata','key-epoch-unknown','old-key-receipt','key-rotated-after-ranking','key-microepoch-changed','bound-read-changed'].includes(scenario)?'anthropic':'mistral');
       assert.equal(d.candidates.length,routes.length);
       if(scenario==='incompatible-tools') assert.equal(d.candidates.find(x=>x.provider==='openai').outcome,'excluded');
       if(scenario==='unavailable')assert.equal(d.candidates.find(x=>x.provider==='mistral').reason,'connection_unavailable');
+      // Tobias 2026-11-13: utan färskt kvitto får modellen arbeta som obekräftad; den som inte kvitterat får inget.
+      if(['stale','wrong-role'].includes(scenario))assert.equal(d.selected.reason,'unverified_first_call');
+      if(scenario==='unacknowledged'){const m=d.candidates.find(x=>x.provider==='mistral');assert.equal(m.reason,'unacknowledged_recent_failure');assert.equal(m.outcome,'excluded');}
     }
   });
 }
+
+// Kommandobryggans modellfördelning måste kunna läsa det Växeln skriver (Codex P1 på #785): ett enda oläsbart
+// modellval får inte göra hela avsnittet okänt, och de nya skälen ska ha svensk text.
+test('Kommandobryggan läser objective-routing-2', async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {runInNewContext}=await import('node:vm');
+  const {SELECTION_VERSION,UNVERIFIED_REASON,UNACKNOWLEDGED_REASON,PROVBANK_REASON}=await import('../supabase/functions/vaxel/selection.ts');
+  const src=readFileSync(new URL('../sites-admin/v3/src/js/60d-modellfordelning.js',import.meta.url),'utf8');
+  const ctx={};runInNewContext(src+'\n;globalThis.__mf={mfEvent,mfReason,MF_REASON};',ctx);
+  const ev=(reason,eligible,outcome)=>({id:'e1',event_type:'modellval',created_at:'2026-11-13T07:00:00Z',task_id:null,
+    data:{version:SELECTION_VERSION,klass:'kod',candidates:[{provider:'mistral',model:'m',eligible,reason,outcome}]}});
+  assert.equal(ctx.__mf.mfEvent(ev(UNVERIFIED_REASON,true,'selected')),true);
+  assert.equal(ctx.__mf.mfEvent(ev(UNACKNOWLEDGED_REASON,false,'excluded')),true);
+  for(const r of [UNVERIFIED_REASON,UNACKNOWLEDGED_REASON,PROVBANK_REASON])assert.ok(ctx.__mf.MF_REASON[r],r);
+  assert.match(ctx.__mf.mfReason({reason:UNACKNOWLEDGED_REASON}),/Driftstörning/);
+});
