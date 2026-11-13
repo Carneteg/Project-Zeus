@@ -301,6 +301,12 @@
       "citat": "merga - ja 777 och 304 ja",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-13, bekräftat med \"304 - Drift Ja är ok\", efter att #777 (Kommandobryggan E, källan för \"Pågår nu\") var granskad av Codex utan fynd på 647ff60d. Avgränsad till oförändrad SQL304 med nedanstående SHA256: agentmappningen kimi/ = kimi och zeus-drift-godkand/ = drift (spärren får drift, befintliga rader omklassas), tabellen zeus_drift_vantar med zeus_drift_vantar_rapportera (bara service_role), vyn zeus_pagar_nu (security invoker) och självtestet zeus_selftest_pagar_nu_304. Inga data raderas utom att listan över väntande installationer ersätts. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "95e8640915ac9f33eea536014b1e08ca47758bc50a859164df0c517f11b009b5"
+    },
+    "305": {
+      "datum": "2026-11-13",
+      "citat": "305 ja",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-13 efter att Codex fynd på #781 rättats och SQL:en därför fått ny hash (hans tidigare \"merga 305 och 305 ja\" gällde den äldre hashen 50fdaf11… och återanvänds inte). Avgränsad till oförändrad SQL305 med nedanstående SHA256: tabellen zeus_agent_pr_rapport (en rad med tiden för senaste lyckade rapport, RLS med ägarens läspolicy), den nya zeus_agent_pr_rapport_klar() som sätter tiden (bara service_role), vyn zeus_pagar_nu med kalla_at för PR-raderna därifrån och självtestet zeus_selftest_pagar_nu_305. zeus_agent_pr_rapportera ändras inte. Inga data raderas. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "436f0b1704a655dcf866db12acdcb20a5bd33e07d8467726c411c46050b6cf3d"
     }
   },
   "readback_environment_audit": {
