@@ -10,7 +10,9 @@ koppling, separata nästa-körning-fel och tidsindex är byggda;58minimalprov,
 Frågeplan med200000brusrader använder nytt index, cirka9,5→1,4ms i provet.
 
 Gammalt310-ja gäller endast tidigare hash och är bevarat som historik;
-nytt ja krävs för rättadSQL. Full lokalCI körs med korrekt Unicode-locale.
+nytt ja krävs för rättadSQL. Full lokalCI och tre separata samtidighetsprov
+är gröna. Main307 är integrerad; dess rollback/omkörning,310:s12/89 och
+232riktade Pythonprov är gröna. Det lokala provklustret är avvecklat.
 Nytt nativeprov blockeras av Supabase-pluginets kostnadsdialog; två
 avbrutna försök lämnade ingen provgren, återläst lista bara main.
 [Bevis och begränsningar](../reviews/725-textlage-2026-11-13/revision-2/README.md).

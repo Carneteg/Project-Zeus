@@ -49,8 +49,17 @@ en mutation som flyttar tillbaka epoken ger2/12 och återställs efteråt.
 
 Det första breda lokala försöket använde C-locale och föll i ett äldre
 143-prov eftersom Ä inte omvandlades till ä. Ingen äldre kod ändrades;
-klustret har gjorts om med CI-imagens en_US.utf8. Resultatet från hela den
-körningen redovisas separat när den är färdig.224riktade Pythonprov gröna.
+klustret gjordes om med CI-imagens en_US.utf8. Hela selftest.sh avslutades
+med exit0, inklusive nattprovens179sviter/1389kontroller. De tre separata
+samtidighetsproven (099, lärandebudget och global budget) kördes därefter
+seriellt med exit0. Efter integration av main307 verifierades dess6/6,
+rollback och omkörning, därefter310:s12/12 med89kontroller och232riktade
+Pythonprov. sh -n godkänner den integrerade testkedjan.
+
+Ett extra nattprovsförsök efter hela aktiveringskedjan var inte ett giltigt
+slutprov: dess gamla förvillkor var redan ändrade. Det kördes dessutom först
+parallellt med099 och gav en fixture-deadlock. Inget av dessa försök räknas
+som godkänt bevis. Det ordinarie fullprovet ovan körde rätt ordning och gav0.
 
 Nytt managed-Supabase-omprov är ännu inte gjort: create_branch fastnar i
 verktygets kostnadsdialog, som avbröts utan skapad resurs. Ett dokumenterat
