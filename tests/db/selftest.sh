@@ -862,4 +862,32 @@ if printf '%s\n' "$a269u" | grep -qx 'utan284:true' && printf '%s\n' "$a269u" | 
    && printf '%s\n' "$a269u" | grep -q 'starta:ok'; then
   echo "269: rollback utan 284 och anrop av starta ok"
 else echo "269 utan 284: $a269u" >&2; fail=1; fi
+# 306: läshindret i underlagskön (Tobias 2026-11-13). I en kastbar kopia: självtestet, återställningen (tilläggen
+# borta, inställningen och larmfunktionen borttagna), en ny körning av 306, en andra körning (idempotent) och
+# självtestet igen. Båda gångerna ska alla rader vara ok.
+db306="${DB}_306_$$"
+createdb --template="$DB" -- "$db306"
+if a306=$({ echo "select 'st306:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_underlagshinder_306();";
+            # Ett öppet larm före återställningen ska vara stängt efteråt (Codex på #791).
+            echo "select 'larm_id:' || zeus_arende_oppna(jsonb_build_object('klass', 'info', 'kalla', 'underlag_vakt', 'signatur', 'underlag306:prov', 'ansvarig', 'agaren', 'rubrik', 'Prov 306', 'beskrivning', 'Prov 306'));"
+            echo "select 'larm_fore:' || count(*) from zeus_arende where kalla = 'underlag_vakt' and signatur = 'underlag306:prov' and status = 'oppen';"
+            cat "$REPO/supabase/rollback/306_underlagshinder_larm.sql"; echo;
+            echo "select 'larm_efter:' || count(*) from zeus_arende where kalla = 'underlag_vakt' and status in ('oppen', 'pagar');";
+            echo "select 'efter_ater:' || (position('306 (Tobias' in pg_get_functiondef('zeus_nasta_plan_hinder(uuid)'::regprocedure)) + position('306 (Tobias' in pg_get_functiondef('zeus_stoppvakt()'::regprocedure)))
+                  || ':' || (select count(*) from zeus_installningar where nyckel = 'underlag.larm_forsok')
+                  || ':' || coalesce(to_regprocedure('zeus_underlag_larm_306()')::text, 'borta');";
+            cat "$REPO/supabase/migrations/306_underlagshinder_larm.sql"; echo;
+            cat "$REPO/supabase/migrations/306_underlagshinder_larm.sql"; echo;
+            echo "select 'st306:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_underlagshinder_306();"; } \
+          | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db306" 2>&1); then
+  dropdb -- "$db306"
+else
+  dropdb -- "$db306"; echo "306 återställning och omkörning misslyckades: $a306" >&2; fail=1
+fi
+if [ "$(printf '%s\n' "$a306" | grep -cx 'st306:10/10')" = "2" ] && printf '%s\n' "$a306" | grep -qx 'efter_ater:0:0:borta' \
+   && printf '%s\n' "$a306" | grep -qx 'larm_fore:1' && printf '%s\n' "$a306" | grep -qx 'larm_efter:0'; then
+  echo "306: självtest 10/10, öppet larm stängt av återställningen, omkörning och självtest 10/10 igen ok"
+else
+  echo "306: $a306" >&2; fail=1
+fi
 exit $fail
