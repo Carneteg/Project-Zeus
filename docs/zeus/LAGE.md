@@ -1,5 +1,18 @@
 # Läget och planen för Zeus
 
+## 725: full lokal integration provad,282 går före — 13 november
+
+Codex har på bevarad725-gren tagit in main13dc6de.280migrationsfiler
+återspelade lokalt;12scenarier med84assertioner passerade mot riktiga
+appfunktioner/tabeller/RLS med vanliga Supabase-stubbar.56/56 minimalprov
+och6styrdokumentprov också gröna. Lokala kluster och verktyg borttagna.
+[Underlag](../reviews/725-textlage-2026-11-13/README.md).
+
+Ingen725-PR/aktiv migration/drift skapad;778/786/787 fyller taket3.
+Tobias senaste ordning gäller:282 införs först.282:s nativeprov är klart
+och nya konkreta SQL-/C-skript-ja mottaget; sluthead24d0ee4 väntar CI och
+faktisk Claude-slutgranskning. Codex äger införandeuppföljningen och725.
+
 ## #725 undersökt, lokal kandidat bevarad — 13 november
 
 Tobias beställde #725 och därefter #775 som nästa punkt. Codex har läst

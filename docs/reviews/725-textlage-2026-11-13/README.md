@@ -100,3 +100,45 @@ och gällande ägar-/driftgrindar. Ingen tidigare godkänd hash återanvänds.
 
 Chatt-/CI-kostnad okänd. Ingen Supabase-gren, kostnadsreservation, betald
 modellkörning, produktionsskrivning eller installation i detta pass.
+
+## Fortsättning efter282:s prov — 13 november
+
+Tobias nya ordning är282 först,725 därefter.282:s nya nativeprov och
+hashbundna införande-ja finns i #787; faktisk slutgranskning/CI och
+driftinstallation återstår. Medan dessa grindar inväntas har725:s befintliga
+gren integrerats mot main13dc6de genom vanlig merge. Enda konflikten var
+LAGE; båda daterade kvittona bevarades. Kandidatens SQL är oförändrad.
+
+`tests/db/725/full_probe.py` har nu provat kandidaten mot **hela280-filers
+migrationskedjan**, lokal PostgreSQL17.6 med projektets vanliga Supabase-
+stubbar. Appens riktiga is_admin, roller/RLS-policyer, tabeller, pending-
+trigger, selector, scheduler och budget-/kapacitets-/nödstoppgrindar används.
+Ingen appfunktion ersattes med en stub i detta kompletterande prov.
+Resultatet i `full-report.json` är **12scenarier,84assertioner**:
+
+- Main reproducerar ingen omedelbar begäran men valbar efter avslutad RPC.
+- Kandidaten ger exakt en egen begäran och ett synligt ägarkvitto när
+  grindarna tillåter det. Kostnad/tokenhistorik och existerande RPC-kontrakt
+  består. Dispatch är avstängd genom befintlig test-GUC.
+- Molnet av, Växeln av, nödstopp, avstängd molnarbetare, annan exekverare,
+  pågående molnkörning och verkligt gemensamt budgettak stoppar begäran med
+  rätt uppdragsbundet skäl. Pausad arbetsyta visar ärligt uppdrag_ej_valt.
+- Riktig is_admin nekar ickeägare och skriver ingen epok. RLS-vyn visar
+  begäran för den simulerade ägaren och inga händelser för ickeägaren.
+- Idempotens, exakt RPC-/vyrollback och oförändrad ACL/ägare/invoker består.
+
+56/56 tidigare minimalprov kördes också om gröna på integrerad gren,
+inklusive samtidiga klick och dispatchfel. Sex styrdokumentprov, kompilering
+och diffkontroll passerade. Första fullprovets uppställning saknade INSERT
+på enbart provets temporära resultattabell för authenticated; det rättades
+i provdrivaren. Inga appbehörigheter ändrades. Endast slutrapporten räknas.
+
+Varje fullscenario rullade tillbaka både data och kandidat-DDL. Lokalt
+kluster stoppat och alla nedladdade verktyg/data borttagna. Detta är fortsatt
+**lokal simulerad JWT**, inget Supabase-native-/HTTP-ägarbevis, inget anrop
+till GitHub/modell och ingen installation. Provkopior för282 tillskrivs inte725.
+
+Tre agent-PR är öppna778/786/787. Ingen fjärde öppnas. Codex äger725 och
+fortsätter först när282 är införd och PR-plats finns. Aktiv migrationsfil,
+kanoniskt driftkompatibelt självtest, nativeprov, Claude-granskning och
+eventuella konkreta införandebeslut återstår före725:s leverans.
