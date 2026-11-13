@@ -174,6 +174,30 @@ maskinkedjan och begränsningarna står i DB-LASKVITTO-DRIFT-2026-11-08.md;
 fullständigt SQL-kvitto finns i MIGRATION-267-DRIFT-2026-11-08.md. Kvitto-PR #657
 samlar verifierat läge, STATUS och byggd karta och mergas först efter grön CI.
 
+### 2026-11-13 — Claude: fristående granskning av #227 (projektfiler, migration 162), efterhandsanteckning
+
+Granskningen gjordes 2026-10-25 på Tobias uppdrag, men utlåtandet skrevs då bara i chatten. Rättningarna står i arkivet
+(`docs/overlamningar/arkiv/2026-10-30.md`, "rättning av PR227"); här står granskarens eget utlåtande. #227 mergades
+samma dag på exakt den granskade headen `055a185`, och 162 är `i_drift` enligt STATUS.json.
+
+- **Granskning 1, head `080689e`:** inget ACK. H1, M1, M2 och L1–L3 från den tidigare granskningen var stängda. RLS,
+  Storage-policyer (privat bucket, ingen UPDATE-policy, `upsert:false`), SHA-256-kontrollen i workern, `zeus://`-referenser,
+  identisk digestbunden kontext till byggare och granskare, låsordning, tvåfasig radering och worker-paritet gav inga fynd.
+  Ett nytt fynd: **MEDIUM-1**. Projektkontexten laddades i `run_task` före `avstam_projektleverans` (143, C2 #148 R4). Ett
+  kontextfel, till exempel ett tillfälligt Storage-fel, kunde därför sätta ett parkerat uppdrag med en redan gjord push
+  till `failed` utan avstämning.
+- **Granskning 2, head `055a185`:** **ACK.** `projekt_push_vantar` läser leveransläget före kontexten. Väntar en push läses
+  ingen kontext, och avstämningen sker utan modellkörning, push eller publicering. Hittar avstämningen ändå ingen push
+  stoppas uppdraget innan någon modell körs. Ett nytt projektuppdrag utan push läser kontexten som förut. Det nya testet i
+  `tests/test_aterupptagning.py` föll mot workern från `080689e` (mutationsprov). Alla fyra CI-kontrollerna var gröna på
+  `055a185`, och lokalt gick `tests/` (606) och `cloud/` (518) igenom.
+- **Kvarstående LOW, öppen på main 2026-11-13:** misslyckas RPC-anropet i `projekt_push_vantar` räknas det som "ingen push".
+  Misslyckas sedan även kontextladdningen i samma körning blir ett uppdrag med väntande push `failed` utan avstämning.
+  Det kräver två samtidiga fel. Rättningen vore att stoppa och låta uppdraget tas om när läget inte går att läsa. Ingen
+  har beställt den.
+
+Detta är en ren dokumentanteckning: ingen kod, ingen SQL och ingen modellkostnad.
+
 ### Historisk rollbeskrivning 2026-11-04–05
 
 Följande tidigare inledning bevaras som historik. Den ger inget stående uppdrag och ersätts av aktuellt ansvar ovan.
