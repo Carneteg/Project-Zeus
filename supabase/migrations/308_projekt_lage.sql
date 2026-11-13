@@ -123,7 +123,7 @@ begin
       v_station := 'bygg';
       v_delar := coalesce(jsonb_array_length(pl.delar), 0);
       select count(distinct x.del_nr) into v_klara from zeus_byggorder x where x.plan_id = pl.id and x.status = 'godkand';
-      select x.id, x.del_nr, x.titel, x.status, x.uppdaterad_at, x.granskare_leverantor, x.granskare_modell into o from zeus_byggorder x
+      select x.id, x.del_nr, x.titel, x.status, x.uppdaterad_at, x.granskare_leverantor, x.granskare_modell, x.task_id into o from zeus_byggorder x
        where x.plan_id = pl.id and x.status in ('byggs', 'granskas', 'planerad')
        order by case x.status when 'granskas' then 0 when 'byggs' then 1 else 2 end, x.del_nr limit 1;
       -- Qodo på #797: en stoppad del håller tillbaka en del som bara står på tur (224/227).
@@ -136,13 +136,19 @@ begin
         v_sedan := o.uppdaterad_at;
         -- En spärr som stoppvakten (206/276) känner till gör delen blockerad, inte pågående (Codex på #797).
         -- Nödstopp, avstängda molnbyggen och byggbudget är ägarens att ändra; övriga spärrar rättar Zeus.
-        v_stopp := zeus_stopp_orsak(o.id);
         -- Codex och Qodo på #797: under granskning anropar Växeln granskaren, inte byggaren (core.ts). Byggarens spärrar
-        -- och molnbyggenas startspärr gäller då inte; nödstoppet och en vald granskare som inte kan anropas gör det.
-        if o.status = 'granskas' and (v_stopp like 'Delen saknar byggare%' or v_stopp like 'Vald byggarmodell%'
-                                      or v_stopp like 'Molnbyggen%' or v_stopp like 'Zeus hittar ingen spärr%') then
-          v_stopp := case when o.granskare_modell is not null and not zeus_modell_anropbar(o.granskare_leverantor, o.granskare_modell)
-                          then 'Vald granskarmodell kan inte anropas av Växeln.' end;
+        -- och molnbyggenas startspärr gäller då inte; nödstoppet, uppdragets omförsök och felkö, och en vald granskare
+        -- som inte kan anropas gör det. Spärrarna räknas om här i stället för att filtrera zeus_stopp_orsak, som svarar
+        -- med den första spärren och då kan dölja omförsöket eller felkön (Codex på b59bc9a8).
+        if o.status = 'granskas' then
+          v_stopp := case
+            when coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) then 'Nödstoppet är på.'
+            when exists (select 1 from agent_tasks t where t.id = o.task_id and t.nasta_forsok_at > now()) then 'Delen väntar på ett omförsök.'
+            when exists (select 1 from agent_tasks t where t.id = o.task_id and t.i_felko) then 'Delen har fastnat i felkön.'
+            when o.granskare_modell is not null and not zeus_modell_anropbar(o.granskare_leverantor, o.granskare_modell)
+              then 'Vald granskarmodell kan inte anropas av Växeln.' end;
+        else
+          v_stopp := zeus_stopp_orsak(o.id);
         end if;
         if v_stopp is not null and v_stopp not like 'Zeus hittar ingen spärr%' then
           v_lage := 'blockerad';
@@ -480,6 +486,22 @@ begin
     update zeus_installningar set varde = v_nod where nyckel = 'nodstopp';
     if (rad ->> 'lage') is distinct from 'zeus_arbetar' or coalesce(rad ->> 'nasta_steg', '') not like 'Granskar del 1%' then
       fel[9] := coalesce(fel[9] || '; ', '') || 'granskningen gav ' || coalesce((rad ->> 'lage') || ': ' || (rad ->> 'nasta_steg') || ' / ' || coalesce(rad ->> 'varfor', ''), 'inget');
+    end if;
+    -- 9c: samma granskning med ett uppdrag i felkön är blockerad, trots att molnbyggen är avstängda (Codex på b59bc9a8).
+    perform set_config('zeus.moln_dispatch_av', '1', true);
+    insert into agent_tasks (goal, workspace_id) values ('Självtest 308 granskning', (select id from zeus_workspaces where slug = 'zeus'))
+    returning id into x;
+    perform set_config('zeus.uppdrag_fn', '1', true);
+    update agent_tasks set status = 'failed', i_felko = true where id = x;
+    perform set_config('zeus.uppdrag_fn', '', true);
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set task_id = x where project_id = p[5];
+    perform set_config('zeus.byggorder_fn', '', true);
+    update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
+    select e into rad from jsonb_array_elements(zeus_projektens_lage()) e where e ->> 'project_id' = p[5]::text;
+    update zeus_installningar set varde = v_nod where nyckel = 'nodstopp';
+    if (rad ->> 'lage') is distinct from 'blockerad' or coalesce(rad ->> 'varfor', '') not like 'Delen har fastnat i felkön.%' then
+      fel[9] := coalesce(fel[9] || '; ', '') || 'felkön under granskning gav ' || coalesce((rad ->> 'lage') || ' / ' || coalesce(rad ->> 'varfor', ''), 'inget');
     end if;
 
     -- 9: p[6] har en klar plan; ett nytt förslag väntar på ägaren. p[5]:s del stoppas.
