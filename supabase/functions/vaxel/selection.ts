@@ -1,7 +1,7 @@
 // Objective routing. Registration/order is never capability or a score.
 import { estimateCostSek, type Price, type Route } from './core.ts';
 
-export const SELECTION_VERSION = 'objective-routing-1';
+export const SELECTION_VERSION = 'objective-routing-2';
 export const CAPABILITY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export type Receipt = {
   id: string; provider: string; model: string; workspace_id: string; klass: string;
@@ -66,7 +66,16 @@ export function assess(route: Route, price: Price | undefined, evidence: Evidenc
     Number.isSafeInteger(r.tokens_out) && Number(r.tokens_out) > 0 && freshCapability(r.created_at,now) &&
     (keyEpoch===null || timestampMicros(r.created_at)!>=keyEpoch))
     .sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
-  if (!receipt && evidence.provbank !== true) { a.reason='fresh_role_receipt_missing'; return a; }
+  if (!receipt && evidence.provbank !== true) {
+    // Tobias 2026-11-13: ett saknat kvitto efter tystnad är okänt läge, inte ett fel. Modellen får arbeta efter de
+    // verifierade, och det första klara anropet blir kvittot. Har modellen däremot fått arbete och inte kvitterat det
+    // (senaste anropet inom fönstret föll, inget klart efter) får den inget mer arbete; det är en driftstörning
+    // som ska synas och felsökas, inte köas.
+    const recent=history.filter(r=>['klar','fel'].includes(r.status)&&freshCapability(r.created_at,now)&&
+      (keyEpoch===null||timestampMicros(r.created_at)!>=keyEpoch))
+      .sort((x,y)=>Number(timestampMicros(y.created_at)!-timestampMicros(x.created_at)!))[0];
+    if (recent && recent.status==='fel') { a.reason=UNACKNOWLEDGED_REASON; return a; }
+  }
   if (receipt) { a.receipt_id=receipt.id; a.receipt_at=receipt.created_at; }
   a.approved=history.filter(r=>r.godkand === true && r.status === 'klar').length;
   a.rejected=history.filter(r=>r.godkand === false && ['klar','fel'].includes(r.status)).length;
@@ -75,9 +84,13 @@ export function assess(route: Route, price: Price | undefined, evidence: Evidenc
   const expected=reservation/a.acceptance_probability;
   if (!Number.isFinite(expected) || expected <= 0) { a.reason='cost_unknown'; return a; }
   a.expected_cost_sek=expected;
-  a.eligible=true; a.reason=receipt ? 'eligible' : PROVBANK_REASON; return a;
+  a.eligible=true; a.reason=receipt ? 'eligible' : evidence.provbank === true ? PROVBANK_REASON : UNVERIFIED_REASON; return a;
 }
 export const PROVBANK_REASON = 'provbank_without_receipt';
+/** Inget färskt kvitto och inget fel inom fönstret: valbar efter de verifierade. */
+export const UNVERIFIED_REASON = 'unverified_first_call';
+/** Senaste anropet inom fönstret föll och inget klart har kommit efter: inget mer arbete, visas som störning. */
+export const UNACKNOWLEDGED_REASON = 'unacknowledged_recent_failure';
 
 /** Neutral tie break rotates by logical operation, never provider name or list
  * position. This is not randomness used to promote an ineligible model. */
@@ -87,8 +100,10 @@ function tie(seed: string, route: Route): number {
   return n;
 }
 export function rank(candidates: {route: Route; assessment: Assessment}[], seed: string) {
+  const verified=(x: {assessment: Assessment})=>Number(x.assessment.reason!==UNVERIFIED_REASON);
   return candidates.filter(x=>x.assessment.eligible).sort((a,b)=>
     Number(b.route.topp === true)-Number(a.route.topp === true) ||
+    verified(b)-verified(a) ||
     a.assessment.expected_cost_sek!-b.assessment.expected_cost_sek! ||
     a.assessment.active-b.assessment.active || tie(seed,a.route)-tie(seed,b.route) ||
     identity(a.route).localeCompare(identity(b.route)));
