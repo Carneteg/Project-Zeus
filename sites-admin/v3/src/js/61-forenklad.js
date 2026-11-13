@@ -77,5 +77,5 @@ document.addEventListener('click',e=>{
  const sok=$('fkInstSok');if(sok){sok.value='';fkInstFiltrera('');}
  const id=knapp.getAttribute('data-fk-installning');
  const mal=id?[...vy.querySelectorAll('[data-inst]')].find(r=>r.dataset.inst===id):$('instLogg');
- if(mal){if(id)mal.open=true;mal.scrollIntoView?.({block:'start',behavior:'instant'});const fokus=mal.querySelector?.('summary,h2');if(fokus){fokus.setAttribute('tabindex','-1');fokus.focus();}}
+ if(mal){if(id)mal.open=true;mal.scrollIntoView?.({block:'start',behavior:'instant'});const fokus=mal.querySelector?.('summary,h2');if(fokus){if(fokus.tagName!=='SUMMARY')fokus.setAttribute('tabindex','-1');fokus.focus();}}
 });

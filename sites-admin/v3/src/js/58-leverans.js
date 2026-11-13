@@ -166,7 +166,7 @@ document.addEventListener('click',e=>{
  const t=e.target.closest?.('[data-lev-atgard],[data-lev-godk],[data-hem-kontrollerat]');if(!t)return;
  if(t.dataset.levGodk)levGodkannande(t.dataset.id,t.dataset.levGodk);
  else if(t.dataset.levAtgard)utvAtgard(t.dataset.levAtgard,t.dataset.id,levData,vyBeslut,'beslutStatus');
- else if(t.dataset.hemKontrollerat==='bestall'){if(confirm('Har du kontrollerat förloppet? Ett nytt försök kan skapa en beställning till.')){hemBestallOsaker=false;vyHem();}}
+ else if(t.dataset.hemKontrollerat==='bestall'){if(confirm('Har du kontrollerat förloppet? Ett nytt försök kan skapa en beställning till.')){hemBestallOsaker=false;aktuellRutt?.id==='cockpit'?vyCockpit():vyHem();}}
  else if(t.dataset.hemKontrollerat==='tid'){if(confirm('Har du kontrollerat om posten redan finns i tidsloggen?')){hemTidOsaker=false;vyHem();}}
 });
 document.addEventListener('submit',e=>{

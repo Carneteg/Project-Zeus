@@ -166,10 +166,12 @@ function ritaInstRegister(d){
 }
 function ritaInstallningar(d){return fkInstallningar(d);}
 async function vyZeusInstallningar(){
+ const avanceratOppet=!!$('fkAvancerat')?.open;
  const oppna=[...($('vy').querySelectorAll?.('details[open][data-inst]')||[])].map(x=>x.dataset.inst);
  instData=await lasInstallningar();
  $('vy').innerHTML=ritaInstallningar(instData);
  fkInstFiltrera(fkInstSokOrd);
+ if(avanceratOppet&&$('fkAvancerat'))$('fkAvancerat').open=true;
  for(const id of oppna){const x=$('vy').querySelector?.('details[data-inst="'+id+'"]');if(x)x.open=true;}
 }
 // ---------- skrivningar: saveSetting, removeLock och undoSetting ----------
