@@ -1,0 +1,90 @@
+{
+  "primary": [
+    {
+      "jsonb_build_object": {
+        "ledger": [
+          {
+            "name": "240_bygg_importerat_repo",
+            "version": "20261107114414"
+          },
+          {
+            "name": "263_baslinje_ryms",
+            "version": "20261107120555"
+          },
+          {
+            "name": "261_incidenter_utreds",
+            "version": "20261107120617"
+          },
+          {
+            "name": "262_beteende",
+            "version": "20261107123826"
+          },
+          {
+            "name": "265_agarens_avsikt",
+            "version": "20261107184759"
+          },
+          {
+            "name": "266_incidentverktyg",
+            "version": "20261108050442"
+          },
+          {
+            "name": "268_totaltak_sjalvtest_5000",
+            "version": "20261111145639"
+          },
+          {
+            "name": "271_sjalvtester_isolerade_fixturer",
+            "version": "20261111154400"
+          },
+          {
+            "name": "305_pagar_nu_rapport",
+            "version": "20261113070106"
+          }
+        ],
+        "settings": {
+          "nodstopp": false,
+          "sjalvbygge.pa": true,
+          "exekverare.molnet": true,
+          "exekverare.via_vaxel": true,
+          "budget.manadstak_totalt_sek": 5000,
+          "zeus.takt_larm_sek_per_timme": 500
+        },
+        "last_night": {
+          "status": "failed",
+          "end_time": "2026-11-13T02:17:00.065187+00:00",
+          "start_time": "2026-11-13T02:15:00.060804+00:00"
+        },
+        "observed_at": "2026-11-13T10:16:36.934507+00:00",
+        "self_projects": [
+          {
+            "phase": "Pausat",
+            "status": "aktiv"
+          }
+        ]
+      }
+    }
+  ],
+  "extra": [
+    {
+      "jsonb_build_object": {
+        "observed_at": "2026-11-13T10:17:44.718322+00:00",
+        "ledger_count": 277,
+        "night_job_timeout": "2min",
+        "investigation_guards": [
+          {
+            "name": "zeus_moln_manadstak_nat",
+            "body_md5": "4553ee662d55c580e7bc95467ea04e37",
+            "global_cap": true,
+            "references_own_cap": false
+          },
+          {
+            "name": "zeus_utredning_starta",
+            "body_md5": "6004b1d8ed8b322bd7e40af2b4cfa54b",
+            "global_cap": false,
+            "references_own_cap": true
+          }
+        ]
+      }
+    }
+  ],
+  "scope": "Read-only production metadata. No selftests, app RPCs, secrets or writes."
+}

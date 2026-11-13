@@ -1,0 +1,173 @@
+{
+  "source_pr": 660,
+  "source_head": "c2d10b89a4eb3b22f95a13aec473b21f630f35fd",
+  "source_pr_base": "3efbfd2d0a38e5c85bde8609213371917fe34c9d",
+  "main": "13dc6de0fd7fbfb0c65c44e00ed742ab96d4f786",
+  "files": [
+    {
+      "path": "README.md",
+      "source_blob": "3e3771958207ddcb23e84d79a8b5f6606393b1cf",
+      "main_blob": "028b880d2c029c583fe2a5a25519444ecda9de06",
+      "identical": false,
+      "source_lines": 176,
+      "main_lines": 265
+    },
+    {
+      "path": "docs/BESLUTSKO.md",
+      "source_blob": "252d9b5abaa81872b6c3d630b244c22010eeef03",
+      "main_blob": "f9f35d62fa589f4286e83531bd11aaf05a001de6",
+      "identical": false,
+      "source_lines": 221,
+      "main_lines": 211
+    },
+    {
+      "path": "docs/LESSONS.md",
+      "source_blob": "ce8750d1e732bffc1c4dd9501210015ee934d480",
+      "main_blob": "b3c80e013b6b8c7972febf6faad1ec04b1eb14cb",
+      "identical": false,
+      "source_lines": 795,
+      "main_lines": 1032
+    },
+    {
+      "path": "docs/OVERLAMNING.md",
+      "source_blob": "6480b3fb59731ad0986a6bcb9ac9ee33c6d1ac83",
+      "main_blob": "b780e630c44b01fa01cfa77e009d0e93f2164bc6",
+      "identical": false,
+      "source_lines": 185,
+      "main_lines": 192
+    },
+    {
+      "path": "docs/SAMARBETE.md",
+      "source_blob": "1b8c50325d6dc20396e63c5bf035c37696da0da2",
+      "main_blob": "71f5754ef4c6e61f966fe956e3892db5b8b89f22",
+      "identical": false,
+      "source_lines": 551,
+      "main_lines": 464
+    },
+    {
+      "path": "docs/zeus/AUTONOMI.md",
+      "source_blob": "4a332cc4947912ae96ad5d8ba0627200863f3e17",
+      "main_blob": "c7c33b43728166a949aa59bfdc6d833ea782fa4c",
+      "identical": false,
+      "source_lines": 288,
+      "main_lines": 286
+    },
+    {
+      "path": "docs/zeus/LAGE.md",
+      "source_blob": "cf6116cadc3808855052d84546762dc58908d649",
+      "main_blob": "e63529de6d2566e2f75d958f2e30979d684f0a5a",
+      "identical": false,
+      "source_lines": 64,
+      "main_lines": 1102
+    },
+    {
+      "path": "docs/zeus/UPPDRAG.md",
+      "source_blob": "4eded0bd2aac642ad4d1bc63c904c29897cbc480",
+      "main_blob": "f5162ac884f12692480f64e4413adc1fddbee747",
+      "identical": false,
+      "source_lines": 149,
+      "main_lines": 148
+    },
+    {
+      "path": "docs/zeus/arkiv/LAGE-2026-11-08-fore-veckouppdrag.md",
+      "source_blob": "1c9d696ee16757d8a61b818b89ebfc55d516b0e2",
+      "main_blob": "1c9d696ee16757d8a61b818b89ebfc55d516b0e2",
+      "identical": true,
+      "source_lines": 318,
+      "main_lines": 318
+    }
+  ],
+  "changed_files": 9,
+  "source_patch_sha256": "7782844ea01931065a749f554e40414c12278ee9af96baa4e3a2d6604b2eaa96",
+  "archive_original_revision": "f8b9db0b36134160346f2ac1745b46ac679c688e",
+  "archive_links": [
+    {
+      "target": "../OVERLAMNING.md",
+      "resolved": "docs/OVERLAMNING.md",
+      "exists_at_source": true
+    },
+    {
+      "target": "../../supabase/migrations/STATUS.json",
+      "resolved": "supabase/migrations/STATUS.json",
+      "exists_at_source": true
+    },
+    {
+      "target": "UPPDRAG.md",
+      "resolved": "docs/zeus/UPPDRAG.md",
+      "exists_at_source": true
+    },
+    {
+      "target": "AUTONOMI.md",
+      "resolved": "docs/zeus/AUTONOMI.md",
+      "exists_at_source": true
+    },
+    {
+      "target": "../reviews/DB-LASKVITTO-DRIFT-2026-11-08.md",
+      "resolved": "docs/reviews/DB-LASKVITTO-DRIFT-2026-11-08.md",
+      "exists_at_source": true
+    },
+    {
+      "target": "../reviews/MIGRATION-267-DRIFT-2026-11-08.md",
+      "resolved": "docs/reviews/MIGRATION-267-DRIFT-2026-11-08.md",
+      "exists_at_source": true
+    },
+    {
+      "target": "../specs/DRIFT-LASKVITTO.md",
+      "resolved": "docs/specs/DRIFT-LASKVITTO.md",
+      "exists_at_source": true
+    },
+    {
+      "target": "../reviews/LEVERANTORSBORTFALL-2026-11-08.md",
+      "resolved": "docs/reviews/LEVERANTORSBORTFALL-2026-11-08.md",
+      "exists_at_source": true
+    },
+    {
+      "target": "../reviews/MIGRATION-243-DRIFT-2026-11-07.md",
+      "resolved": "docs/reviews/MIGRATION-243-DRIFT-2026-11-07.md",
+      "exists_at_source": true
+    },
+    {
+      "target": "../reviews/MIGRATION-247-DRIFT-2026-11-07.md",
+      "resolved": "docs/reviews/MIGRATION-247-DRIFT-2026-11-07.md",
+      "exists_at_source": true
+    },
+    {
+      "target": "../reviews/MIGRATION-248-DRIFT-2026-11-07.md",
+      "resolved": "docs/reviews/MIGRATION-248-DRIFT-2026-11-07.md",
+      "exists_at_source": true
+    },
+    {
+      "target": "../reviews/MIGRATION-249-DRIFT-2026-11-07.md",
+      "resolved": "docs/reviews/MIGRATION-249-DRIFT-2026-11-07.md",
+      "exists_at_source": true
+    },
+    {
+      "target": "../reviews/MIGRATION-251-DRIFT-2026-11-07.md",
+      "resolved": "docs/reviews/MIGRATION-251-DRIFT-2026-11-07.md",
+      "exists_at_source": true
+    },
+    {
+      "target": "../reviews/MIGRATION-250-DRIFT-2026-11-07.md",
+      "resolved": "docs/reviews/MIGRATION-250-DRIFT-2026-11-07.md",
+      "exists_at_source": true
+    },
+    {
+      "target": "../reviews/MIGRATION-252-DRIFT-2026-11-07.md",
+      "resolved": "docs/reviews/MIGRATION-252-DRIFT-2026-11-07.md",
+      "exists_at_source": true
+    },
+    {
+      "target": "../reviews/MIGRATION-253-DRIFT-2026-11-07.md",
+      "resolved": "docs/reviews/MIGRATION-253-DRIFT-2026-11-07.md",
+      "exists_at_source": true
+    },
+    {
+      "target": "../reviews/MIGRATION-237-DRIFT-2026-11-07.md",
+      "resolved": "docs/reviews/MIGRATION-237-DRIFT-2026-11-07.md",
+      "exists_at_source": true
+    }
+  ],
+  "archive_links_checked": 17,
+  "archive_links_missing": 0,
+  "scope": "Initial review inventory and central claims only; historical component counts and all runtime contracts not recertified."
+}
