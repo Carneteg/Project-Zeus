@@ -268,8 +268,17 @@ Deno.serve(async (req: Request) => {
     }
     const klass = await db(`zeus_klasser?klass=eq.${encodeURIComponent(r.klass)}&select=max_tokens_tak,aktiv`) as
       { max_tokens_tak: number; aktiv: boolean }[];
-    if (!klass.length || !klass[0].aktiv) return json(400, errorBody("ogiltigt_anrop", `klassen ${r.klass} är avstängd`, trace));
+    if (!klass.length || !klass[0].aktiv) {
+      await abortUnsentProbe("class_inactive_before_transport");
+      return json(400, errorBody("ogiltigt_anrop", `klassen ${r.klass} är avstängd`, trace));
+    }
+    // Kontrollprovet följer klassens tak (1..64000 i 038) i stället för att nekas när taket är under
+    // PROBE_MAX_TOKENS (Codex/Qodo/Gemini på #782). Nekas det ändå avbryts det som oskickat.
+    if (recoveryProbe && Number.isInteger(klass[0].max_tokens_tak) && klass[0].max_tokens_tak > 0) {
+      r.request.max_tokens = Math.min(r.request.max_tokens, klass[0].max_tokens_tak);
+    }
     if (r.request.max_tokens > klass[0].max_tokens_tak) {
+      await abortUnsentProbe("class_cap_before_transport");
       return json(400, errorBody("ogiltigt_anrop", `max_tokens ${r.request.max_tokens} är över klassens tak ${klass[0].max_tokens_tak}`, trace));
     }
 

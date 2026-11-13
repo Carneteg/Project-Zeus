@@ -72,8 +72,8 @@ export function providerErrorText(data: unknown): string | null {
 
 // Tak för kontrollprovets svar. 96 räckte inte: Kimi K3 tänker innan den svarar och slog i taket med ett avklippt
 // verktygsanrop (stop_reason max_tokens, 99 tokens ut, 2026-11-12). Ett prov kostar fortfarande bara det modellen
-// faktiskt skriver; taket styr reservationen (värsta fallet). 1000 är det lägsta klasstaket (klassa) i drift
-// 2026-11-12, så provet nekas aldrig av klassens tak.
+// faktiskt skriver; taket styr reservationen (värsta fallet). index.ts klipper det till klassens tak, så ett
+// lägre klasstak ger ett lägre prov i stället för ett nekat (1000 var det lägsta klasstaket i drift 2026-11-13).
 export const PROBE_MAX_TOKENS = 1000;
 
 export function probeRequest(claim: RecoveryClaim): VaxelRequest {

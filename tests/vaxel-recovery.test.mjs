@@ -61,7 +61,7 @@ test('synthetic relevant capability must return exact nonce and correct tool',()
   assert.equal(probeStopp('tool_use'),'tool_use');assert.equal(probeStopp('hemlig prompttext'),'annat');assert.equal(probeStopp(null),'inget');
 });
 for (const scenario of ['quota-fallback','credit-fallback','fallback-unverified','locked-quota-fallback','locked-already-unavailable','locked-uncertain','other-operation-uncertain','standalone-uncertain','gate-unavailable','gate-read-failed','pause-before-reserve','pause-before-transport',
-  'transport-unknown','server-uncertain','refusal-with-usage','probe-success','probe-thinking-success','probe-bad-request','probe-wrong-output','probe-consume-replay','probe-wrong-id','probe-refusal','probe-operation-blocked','probe-operation-uncertain','probe-disabled','probe-route-removed','probe-route-removed-late','probe-reservation-refused','report-failed']) {
+  'transport-unknown','server-uncertain','refusal-with-usage','probe-success','probe-thinking-success','probe-bad-request','probe-wrong-output','probe-consume-replay','probe-wrong-id','probe-refusal','probe-operation-blocked','probe-operation-uncertain','probe-disabled','probe-route-removed','probe-route-removed-late','probe-reservation-refused','probe-low-cap','probe-class-inactive','report-failed']) {
   test(`actual Edge recovery: ${scenario}`,async()=>{
     const probe=scenario.startsWith('probe'),locked=scenario.startsWith('locked');let providerCalls=0,gates=0,consumes=0;const rows=[],reports=[],completed=[],sent=[],transfers=[],aborted=[];
     globalThis.fetch=async(url,init={})=>{
@@ -102,7 +102,7 @@ for (const scenario of ['quota-fallback','credit-fallback','fallback-unverified'
       }
       const data={zeus_installningar:[{nyckel:RECOVERY_SETTING,varde:scenario!=='probe-disabled'}],
         zeus_workspaces:[{id:'ws',status:'aktiv',vaxel_pa:true,tillatna_leverantorer:['anthropic','mistral']}],
-        zeus_klasser:[{max_tokens_tak:1000,aktiv:true}],zeus_model_locks:[],zeus_secrets:SYNTHETIC_ROUTING_KEYS,
+        zeus_klasser:[{max_tokens_tak:scenario==='probe-low-cap'?96:1000,aktiv:scenario!=='probe-class-inactive'}],zeus_model_locks:[],zeus_secrets:SYNTHETIC_ROUTING_KEYS,
         zeus_byggorder:locked?[{status:'byggs',bygg_leverantor:'anthropic',bygg_modell:'test-model'}]:[],zeus_utredning:[],
         zeus_routing:scenario==='probe-route-removed'?[]:[{ordning:1,provider:'anthropic',model:'test-model'},{ordning:2,provider:'mistral',model:'second-model'}],
         zeus_model_prices_idag:[{provider:'anthropic',model:'test-model',tier:'standard',aktiv:true,sek_per_mtok_in:10,sek_per_mtok_out:30},{provider:'mistral',model:'second-model',tier:'standard',aktiv:true,sek_per_mtok_in:10,sek_per_mtok_out:30}],
@@ -118,6 +118,14 @@ for (const scenario of ['quota-fallback','credit-fallback','fallback-unverified'
     } else if(['probe-operation-blocked','probe-operation-uncertain','probe-disabled','probe-route-removed','probe-route-removed-late'].includes(scenario)){
       assert.equal(res.status,409,body);assert.equal(providerCalls,0);assert.equal(consumes,0);assert.equal(aborted.length,1);
       if(scenario==='probe-route-removed-late')assert.equal(rows[0].kostnad_sek,0);
+    } else if(scenario==='probe-low-cap'){
+      // Klasstak 96 (tillåtet i 038): provet skickas med klassens tak i stället för att nekas och lämnas claimed.
+      assert.equal(res.status,200,body);assert.equal(providerCalls,1);assert.equal(consumes,1);assert.equal(aborted.length,0);
+      assert.equal(sent[0].max_tokens,96);assert.equal(completed.length,1);
+    } else if(scenario==='probe-class-inactive'){
+      // Avstängd klass före transport: provet avbryts som oskickat exakt en gång.
+      assert.equal(res.status,400,body);assert.equal(providerCalls,0);assert.equal(consumes,0);
+      assert.equal(aborted.length,1);assert.equal(aborted[0].p_reason,'class_inactive_before_transport');
     } else if(scenario==='probe-reservation-refused'){
       // Reservationen nekas före leverantören: provet avbryts som oskickat, exakt en gång, och inget anrop görs.
       assert.notEqual(res.status,200,body);assert.equal(providerCalls,0);assert.equal(consumes,0);assert.equal(rows.length,0);
