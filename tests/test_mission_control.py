@@ -4,8 +4,8 @@ Den byggda Kommandobryggan v3 körs i Chromium med samma fejkade Supabase som co
 (tests/test_cockpit_live.py, radformer enligt kontrakten; inget når produktionen). Provet visar det
 test-v3-design.cjs inte kan mäta:
 
-  * kort har glas (backdrop-filter med blur) i mörkt tema och är platta i ljust tema;
-    sidomeny och toppbar är platta i båda teman enligt den godkända designstudien 2026-11-07;
+  * kort, sidomeny och toppbar är platta i båda teman enligt ägarens förenklade
+    designreferenser 2026-11-12;
   * väntande beslut andas (animation på .beslut) i mörkt tema;
   * prefers-reduced-motion: inga animationer alls på Hem och i Beslutskön, och all text finns kvar;
   * mobil (390 px): ingen horisontell rullning, även i Ekonomi och Portfölj (O9);
@@ -40,14 +40,11 @@ class MissionControl(unittest.TestCase):
         return p, fel
 
     def test_kort_ar_glas_i_morkt_tema_och_skalet_ar_platt(self):
+        # Provnamnet och båda temafallen bevaras. 12 november ersätter glas med platta kort.
         for tema in ("dark", "light"):
             p, fel = self._sida(HEM, tema)
             bf = p.eval_on_selector(".kort", "e => getComputedStyle(e).backdropFilter")
-            if tema == "dark":
-                self.assertIn("blur(", bf, f"kort är glas i mörkt tema ({bf})")
-                self.assertNotIn("blur(0px)", bf)
-            else:
-                self.assertIn(bf, ("none", "blur(0px)"), f"kort är platta i ljust tema ({bf})")
+            self.assertIn(bf, ("none", "blur(0px)"), f"kort är platta i {tema} enligt referensen från 12 november ({bf})")
             for sel in (".meny", ".topp"):
                 bf = p.eval_on_selector(sel, "e => getComputedStyle(e).backdropFilter")
                 self.assertEqual(bf, "none", f"{sel} är platt i {tema} enligt designstudien ({bf})")
