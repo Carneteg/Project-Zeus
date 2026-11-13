@@ -61,8 +61,8 @@ class Migration306(unittest.TestCase):
 
     def test_status_och_installning(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("306", status["ej_i_drift"])
-        self.assertNotIn("306", status["i_drift"])
+        # Före drift står 306 under ej_i_drift, efter kvittot under i_drift; provet gäller båda lägena men aldrig båda listorna.
+        self.assertNotEqual("306" in status["ej_i_drift"], "306" in status["i_drift"])
         ordning = status["driftordning"]["306"]
         self.assertIn("Kräver 237, 253, 261, 270 och 284", ordning)
         self.assertIn("ja till hinder-migrationen", ordning)
