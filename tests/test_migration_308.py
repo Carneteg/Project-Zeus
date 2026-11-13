@@ -11,7 +11,7 @@ from scripts import zeus_drift_godkand as z  # noqa: E402
 
 MIG = (ROOT / "supabase/migrations/308_projekt_lage.sql").read_text(encoding="utf-8")
 ATER = (ROOT / "supabase/rollback/308_projekt_lage.sql").read_text(encoding="utf-8")
-SCHEMA = json.loads((ROOT / "contracts/rpc/zeus_projekt_lage.response.schema.json").read_text(encoding="utf-8"))
+SCHEMA = json.loads((ROOT / "contracts/rpc/zeus_projektens_lage.response.schema.json").read_text(encoding="utf-8"))
 
 
 class Migration308(unittest.TestCase):
@@ -21,14 +21,14 @@ class Migration308(unittest.TestCase):
     def test_laser_bara(self):
         self.assertEqual(z.destruktiva_rader(MIG), [])
         self.assertEqual(z.transaktionskontroll(MIG), [])
-        fn = MIG.split("create or replace function zeus_projekt_lage()", 1)[1].split("end $$;", 1)[0]
+        fn = MIG.split("create or replace function zeus_projektens_lage()", 1)[1].split("end $$;", 1)[0]
         self.assertNotRegex(fn, r"(?i)\b(insert|update|delete)\b")
         self.assertIn("returns jsonb language plpgsql stable security definer set search_path = public", MIG)
 
     def test_bara_agaren_och_zeus(self):
         self.assertIn("if not (public.is_admin() or zeus_request_role() in ('service_role', '')) then", MIG)
-        self.assertIn("revoke all on function zeus_projekt_lage() from public, anon;", MIG)
-        self.assertIn("grant execute on function zeus_projekt_lage() to authenticated, service_role;", MIG)
+        self.assertIn("revoke all on function zeus_projektens_lage() from public, anon;", MIG)
+        self.assertIn("grant execute on function zeus_projektens_lage() to authenticated, service_role;", MIG)
         self.assertIn("revoke all on function zeus_selftest_projekt_lage_308() from public, anon, authenticated, service_role;", MIG)
 
     def test_samma_kalla_som_hem(self):
@@ -45,7 +45,7 @@ class Migration308(unittest.TestCase):
     def test_aterstallningen(self):
         rader = [r for _, r in z.destruktiva_rader(ATER)]
         self.assertEqual(rader, ["drop function if exists zeus_selftest_projekt_lage_308();",
-                                 "drop function if exists zeus_projekt_lage();"])
+                                 "drop function if exists zeus_projektens_lage();"])
 
     def test_status(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))

@@ -5,7 +5,7 @@
 -- zeus_projekt_forlopp.kraver_atgard och waiting_on_owner, medan Hem räknade beslutskön. Exempel 13 nov: Mingle
 -- visade "Fas Bygge", "Zeus läser repot" och "Inget väntar på dig" samtidigt som Hem visade två saker hos ägaren.
 --
--- zeus_projekt_lage() räknar fram läget ur de källor som styr Zeus, en rad per projekt som inte är dödat:
+-- zeus_projektens_lage() räknar fram läget ur de källor som styr Zeus, en rad per projekt som inte är dödat:
 --   station    ide | baslinje | byggplan | bygg | mal (standardresan; den första som inte är klar)
 --   lage       pausad | vantar_dig | blockerad | zeus_arbetar | klar
 --   vem        tobias | zeus | ingen
@@ -30,7 +30,7 @@ begin
   end if;
 end $ordning308$;
 
-create or replace function zeus_projekt_lage()
+create or replace function zeus_projektens_lage()
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare
   v jsonb := '[]'::jsonb;
@@ -206,8 +206,8 @@ begin
   end loop;
   return v;
 end $$;
-revoke all on function zeus_projekt_lage() from public, anon;
-grant execute on function zeus_projekt_lage() to authenticated, service_role;
+revoke all on function zeus_projektens_lage() from public, anon;
+grant execute on function zeus_projektens_lage() to authenticated, service_role;
 
 -- ================================================================ självtest
 create or replace function zeus_selftest_projekt_lage_308()
@@ -295,7 +295,7 @@ begin
     -- Nödstoppet ger en känd spärr för byggets del (zeus_stopp_orsak, 276) oberoende av nycklar och modeller.
     select varde into v_nod from zeus_installningar where nyckel = 'nodstopp';
     update zeus_installningar set varde = 'true' where nyckel = 'nodstopp';
-    r := zeus_projekt_lage();
+    r := zeus_projektens_lage();
     update zeus_installningar set varde = v_nod where nyckel = 'nodstopp';
     -- 1
     fel[1] := null;
@@ -348,7 +348,7 @@ begin
                   'ansvarig', 'zeus', 'project_id', p[4], 'rubrik', 'Självtest 308 Zeus', 'beskrivning', 'Prov.'));
     insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, prioritet, status, bunt, kostnad_sek)
     values ('ovrigt', 'Självtest 308 utredning', 'Prov för 308.', 'Ingenting startas.', 'Ingenting ändras.', 'zeus', p[4], 'normal', 'vantar', 'utredning269:' || v_arende2, 1);
-    r := zeus_projekt_lage();
+    r := zeus_projektens_lage();
     select e into rad from jsonb_array_elements(r) e where e ->> 'project_id' = p[4]::text;
     select count(*) into j from jsonb_array_elements(rad -> 'vantar_pa_dig') e;
     fel[3] := case
@@ -376,17 +376,17 @@ begin
     -- p[3] (baslinjen blockerad) har inget som väntar på ägaren.
     update board_projects set waiting_on_owner = true, phase = 'Bygge' where id = p[3];
     perform set_config('request.jwt.claims', '', true);
-    select e into rad from jsonb_array_elements(zeus_projekt_lage()) e where e ->> 'project_id' = p[3]::text;
+    select e into rad from jsonb_array_elements(zeus_projektens_lage()) e where e ->> 'project_id' = p[3]::text;
     fel[5] := case
       when (rad ->> 'antal_vantar')::int <> 0 then 'fixturen har något som väntar: ' || (rad -> 'vantar_pa_dig')::text
       when jsonb_array_length(rad -> 'motsagelser') <> 2 then 'motsägelser: ' || coalesce((rad -> 'motsagelser')::text, 'inga')
       else 'ok' end;
-    select e into rad from jsonb_array_elements(zeus_projekt_lage()) e where e ->> 'project_id' = p[5]::text;
+    select e into rad from jsonb_array_elements(zeus_projektens_lage()) e where e ->> 'project_id' = p[5]::text;
     if jsonb_array_length(rad -> 'motsagelser') <> 0 then
       fel[5] := 'ett projekt utan motsägelse fick ' || (rad -> 'motsagelser')::text;
     end if;
     -- p[8] har ett väntande beslut men flaggan säger att inget väntar (Codex på #797).
-    select e into rad from jsonb_array_elements(zeus_projekt_lage()) e where e ->> 'project_id' = p[8]::text;
+    select e into rad from jsonb_array_elements(zeus_projektens_lage()) e where e ->> 'project_id' = p[8]::text;
     if coalesce((rad -> 'motsagelser')::text, '') not like '%inget väntar på dig, men 1 sak väntar%' then
       fel[5] := 'den omvända motsägelsen syns inte: ' || coalesce((rad -> 'motsagelser')::text, 'inga');
     end if;
@@ -395,23 +395,23 @@ begin
     fel[6] := null;
     perform set_config('request.jwt.claims', annan, true);
     begin
-      perform zeus_projekt_lage();
+      perform zeus_projektens_lage();
       fel[6] := 'en annan inloggad fick svar';
     exception when others then
       if sqlerrm not like 'zeus_spärr: bara ägaren läser projektens läge%' then fel[6] := 'fel nej: ' || sqlerrm; end if;
     end;
     perform set_config('request.jwt.claims', agare, true);
-    if jsonb_array_length(zeus_projekt_lage()) < 8 then fel[6] := coalesce(fel[6] || '; ', '') || 'ägaren fick inte alla projekt'; end if;
+    if jsonb_array_length(zeus_projektens_lage()) < 8 then fel[6] := coalesce(fel[6] || '; ', '') || 'ägaren fick inte alla projekt'; end if;
     perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
-    if jsonb_array_length(zeus_projekt_lage()) < 8 then fel[6] := coalesce(fel[6] || '; ', '') || 'Zeus fick inte alla projekt'; end if;
+    if jsonb_array_length(zeus_projektens_lage()) < 8 then fel[6] := coalesce(fel[6] || '; ', '') || 'Zeus fick inte alla projekt'; end if;
     perform set_config('request.jwt.claims', '', true);
-    if has_function_privilege('anon', 'zeus_projekt_lage()', 'execute') then fel[6] := coalesce(fel[6] || '; ', '') || 'anon kan köra funktionen'; end if;
-    if not has_function_privilege('authenticated', 'zeus_projekt_lage()', 'execute') then fel[6] := coalesce(fel[6] || '; ', '') || 'Kommandobryggan kan inte köra funktionen'; end if;
+    if has_function_privilege('anon', 'zeus_projektens_lage()', 'execute') then fel[6] := coalesce(fel[6] || '; ', '') || 'anon kan köra funktionen'; end if;
+    if not has_function_privilege('authenticated', 'zeus_projektens_lage()', 'execute') then fel[6] := coalesce(fel[6] || '; ', '') || 'Kommandobryggan kan inte köra funktionen'; end if;
     fel[6] := coalesce(fel[6], 'ok');
 
     -- 7
     fel[7] := null;
-    for rad in select e from jsonb_array_elements(zeus_projekt_lage()) e loop
+    for rad in select e from jsonb_array_elements(zeus_projektens_lage()) e loop
       if not (rad ?& array['project_id', 'projekt', 'station', 'lage', 'vem', 'nasta_steg', 'varfor', 'sedan', 'vantar_pa_dig', 'antal_vantar', 'motsagelser'])
          or rad ->> 'station' not in ('ide', 'baslinje', 'byggplan', 'bygg', 'mal')
          or rad ->> 'lage' not in ('pausad', 'vantar_dig', 'blockerad', 'zeus_arbetar', 'klar')
@@ -428,7 +428,7 @@ begin
     perform set_config('request.jwt.claims', agare, true);
     update board_projects set status = 'dödad' where id = p[1];
     perform set_config('request.jwt.claims', '', true);
-    fel[8] := case when exists (select 1 from jsonb_array_elements(zeus_projekt_lage()) e where e ->> 'project_id' = p[1]::text)
+    fel[8] := case when exists (select 1 from jsonb_array_elements(zeus_projektens_lage()) e where e ->> 'project_id' = p[1]::text)
                    then 'ett dödat projekt visas' else 'ok' end;
 
     -- 9: p[6] har en klar plan; ett nytt förslag väntar på ägaren. p[5]:s del stoppas.
@@ -438,7 +438,7 @@ begin
     perform set_config('zeus.byggorder_fn', '1', true);
     update zeus_byggorder set status = 'stoppad' where project_id = p[5];
     perform set_config('zeus.byggorder_fn', '', true);
-    r := zeus_projekt_lage();
+    r := zeus_projektens_lage();
     fel[9] := null;
     select e into rad from jsonb_array_elements(r) e where e ->> 'project_id' = p[6]::text;
     if (rad ->> 'station') || '/' || (rad ->> 'lage') || '/' || (rad ->> 'vem') is distinct from 'byggplan/vantar_dig/tobias' then

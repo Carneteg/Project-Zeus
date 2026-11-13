@@ -896,7 +896,7 @@ db308="${DB}_308_$$"
 createdb --template="$DB" -- "$db308"
 if a308=$({ echo "select 'st308:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_projekt_lage_308();";
             cat "$REPO/supabase/rollback/308_projekt_lage.sql"; echo;
-            echo "select 'efter_ater:' || count(*) from pg_proc where proname in ('zeus_projekt_lage', 'zeus_selftest_projekt_lage_308');";
+            echo "select 'efter_ater:' || count(*) from pg_proc where proname in ('zeus_projektens_lage', 'zeus_selftest_projekt_lage_308');";
             cat "$REPO/supabase/migrations/308_projekt_lage.sql"; echo;
             cat "$REPO/supabase/migrations/308_projekt_lage.sql"; echo;
             echo "select 'st308:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_projekt_lage_308();"; } \
