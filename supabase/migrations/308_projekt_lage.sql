@@ -98,6 +98,12 @@ begin
           v_lage := 'blockerad'; v_vem := 'zeus';
           v_nasta := 'Zeus försöker läsa repot igen';
           v_varfor := btrim(substr(v_hinder, 8));
+        elsif v_hinder like 'vantar: nödstoppet%' or v_hinder like 'vantar: Zeus planerar inte själv%'
+              or v_hinder like 'vantar: projektets baslinje%' or v_hinder like 'vantar: ägaren sa nej%' then
+          -- Codex på #797: spärrar som bara ägaren kan häva (237); Zeus skapar inget planeringsuppdrag under dem.
+          v_lage := 'blockerad'; v_vem := 'tobias';
+          v_nasta := 'Zeus kan inte ta fram en byggplan förrän spärren är borta';
+          v_varfor := btrim(substr(v_hinder, 8));
         else
           v_lage := 'zeus_arbetar'; v_vem := 'zeus';
           v_nasta := 'Zeus tar fram ett förslag till byggplan';
@@ -274,6 +280,13 @@ begin
     values (p[6], 1, '[{"titel":"Del ett"}]'::jsonb, 5, repeat('b', 64), 'klar', 'Prov för 308.', now(), now());
     perform set_config('zeus.byggorder_fn', '', true);
     perform set_config('zeus.modellbudget_prov', '', true);
+    -- Har databasen nycklar kan modellvalet för fixturens delar ändå fråga om budget (CI-kedjan: "Budgeten räcker
+    -- inte för Del 1"). Sådana frågor hör till uppställningen, inte till det som prövas, och läggs undan här.
+    update zeus_agarbeslut set status = 'inaktuell', verkstalld_at = now(), resultat = 'Självtest 308: fixturens modellval.'
+     where project_id in (p[5], p[8]) and status = 'vantar';
+    for x in select a.id from zeus_arende a where a.project_id in (p[5], p[8]) and a.status in ('oppen', 'pagar') loop
+      perform zeus_arende_uppdatera(x, 'lost', 'Självtest 308: fixturens modellval.');
+    end loop;
     -- En fråga med kostnad blir aldrig teknisk (253:s regel 92), så den står kvar i beslutskön som ett affärsbeslut.
     insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, prioritet, status, kostnad_sek)
     values ('ovrigt', 'Självtest 308 beslut', 'Prov för 308.', 'Ingenting startas.', 'Ingenting ändras.', 'zeus', p[8], 'normal', 'vantar', 1)
@@ -304,6 +317,12 @@ begin
     if coalesce(rad ->> 'nasta_steg', '') not like 'Står på tur: del 1 av 2: Del ett%' then
       fel[1] := coalesce(fel[1] || '; ', '') || 'byggets nästa steg: ' || coalesce(rad ->> 'nasta_steg', 'inget');
     end if;
+    select e into rad from jsonb_array_elements(r) e where e ->> 'project_id' = p[4]::text;
+    if (rad ->> 'lage') || '/' || (rad ->> 'vem') is distinct from 'blockerad/tobias'
+       or coalesce(rad ->> 'varfor', '') not like 'nödstoppet är på%' then
+      fel[1] := coalesce(fel[1] || '; ', '') || 'byggplanens spärr syns inte: ' || coalesce((rad ->> 'lage') || '/' || (rad ->> 'vem') || ' ' || (rad ->> 'varfor'), 'inget');
+    end if;
+    select e into rad from jsonb_array_elements(r) e where e ->> 'project_id' = p[5]::text;
     if coalesce(rad ->> 'varfor', '') not like 'Nödstoppet är på.%' or rad ->> 'vem' <> 'tobias' then
       fel[1] := coalesce(fel[1] || '; ', '') || 'spärren syns inte: ' || coalesce(rad ->> 'vem', '?') || ' ' || coalesce(rad ->> 'varfor', 'inget');
     end if;
