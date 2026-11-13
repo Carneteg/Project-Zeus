@@ -1,4 +1,4 @@
--- 282: veckopunkt 4, positiv 237-fixtur med plats för exakt standardbudgeten.
+-- 282: veckopunkt 4, isolerade positiva budget- och platstaksfixturer för 237.
 -- Kräver 265. Ingen produktionsbudget, importfunktion, wrapper eller ACL ändras.
 -- Driftordning: kräver 265.
 -- Supabase-gren -> rollback-torrkörning -> zeus-drift-godkand med giltigt DRIFT_JA.
@@ -29,6 +29,15 @@ declare
     perform set_config('request.jwt.claims', imp, true);
 
     $positiv282$;
+  slots_anchor constant text := '-- 20. platstaket: Tobias "Höj taket till 8" (2026-11-05). Fyll till taket; det nionde aktiva projektet nekas.';
+  slots_addition constant text := $platser282$-- 282: tidigare positiva prov har egna aktiva projekt. De ska inte ta
+    -- platser från detta separata gränsprov. Bara provets namngivna, nyskapade
+    -- rader pausas; äldre/verkliga projekt lämnas orörda. Allt rullas tillbaka.
+    update board_projects set status='pausad'
+     where id=any(array[pm,pz,pa,p1,p2,pd]) and status='aktiv'
+       and created_at>=transaction_timestamp();
+
+    $platser282$;
 begin
   if target is null or wrapper is null or importer is null then
     raise exception '282 kräver befintlig 265-wrapper, dess 237-delegat och importfunktion';
@@ -41,8 +50,9 @@ begin
     raise exception '282: okänd 265-wrapper; inget skrivs';
   end if;
   select prosrc into body_before from pg_proc where oid=target;
-  if md5(replace(body_before,addition,'')) is distinct from '05081b5aae45202c43ff95ab0ca5caed'
-     or (length(body_before)-length(replace(body_before,addition,'')))/length(addition)>1 then
+  if md5(replace(replace(body_before,addition,''),slots_addition,'')) is distinct from '05081b5aae45202c43ff95ab0ca5caed'
+     or (length(body_before)-length(replace(body_before,addition,'')))/length(addition)>1
+     or (length(body_before)-length(replace(body_before,slots_addition,'')))/length(slots_addition)>1 then
     raise exception '282: delegaten avviker från den verifierade före-versionen';
   end if;
   select jsonb_build_array(proowner,proacl,prosecdef,proconfig,prorettype,proargtypes::text)
@@ -59,6 +69,15 @@ begin
     execute replace(definition,anchor,addition || anchor);
   elsif strpos(definition,addition || anchor)=0 then
     raise exception '282: avvikande tidigare fixturrättning; inget skrivs';
+  end if;
+  select pg_get_functiondef(target) into definition;
+  if (length(definition)-length(replace(definition,slots_anchor,'')))/length(slots_anchor)<>1 then
+    raise exception '282: platstaksprovets unika ankare saknas';
+  end if;
+  if strpos(definition,'-- 282: tidigare positiva prov')=0 then
+    execute replace(definition,slots_anchor,slots_addition || slots_anchor);
+  elsif strpos(definition,slots_addition || slots_anchor)=0 then
+    raise exception '282: avvikande tidigare platstaksfixtur; inget skrivs';
   end if;
   select jsonb_build_array(proowner,proacl,prosecdef,proconfig,prorettype,proargtypes::text)
     into metadata_after from pg_proc where oid=target;

@@ -2608,6 +2608,22 @@
       "status": "migration 286",
       "sites": "att_bygga",
       "anmarkning": "Högsta kvalitetsrisk (#681) som Zeus mergar själv inom mandatet (286, #556). lag = bara dokument. medel och hog kräver Tobias beslut (C-listan); kritisk mergas aldrig automatiskt. Utan ett aktivt mandat med automerge (zeus_mandat; rutinmandatet räcker inte) mergas inget alls."
+    },
+    {
+      "id": "underlag.larm_forsok",
+      "omrade": "projekt",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "underlag.larm_forsok"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "underlag.larm_forsok"
+      },
+      "angra": true,
+      "status": "migration 306",
+      "sites": "att_bygga",
+      "anmarkning": "12 försök (1–1000): så många misslyckade läsförsök i följd med en felkod i underlagskön (237) ger ett incidentärende hos ägaren, ett per projekt och begäran (306). Larmet utreds inte av en modell och blir ingen fråga i beslutskön."
     }
   ],
   "ej_styrande_kolumner": {

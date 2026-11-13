@@ -13,7 +13,7 @@ function base(){
   grupp:'vantar',ansvarig:'Gemini',blockerare:'Blockerad av granskning',nasta:'Gemini granskar exakt head',konsekvens:'Baslinjefrågan och projektet väntar',
   beslut_id:null,giltigt_ja:false,resultat_verifierat:false};
  return {arbete:{data:[{nyckel:'pr-666',typ:'pr',pr:666,sak:'Baslinjehinder',head_sha:HEAD,pr_lage:'oppen',synkad_at:m.kontrollerad_at,lank:m.lank}],fel:null},
-  arenden:{data:[{id:UUID,underlag:m}],fel:null},svar:{data:[],fel:null},ko:{data:[],fel:null},lastAt:NOW};
+  arenden:{data:[{id:UUID,underlag:m}],fel:null},svar:{data:[],fel:null},ko:{data:[],fel:null},larm:{data:[],fel:null},lastAt:NOW};
 }
 const d={beslut:[]},c=env();let tests=0;
 function test(name,fn){fn();tests++;console.log('ok '+name);}
@@ -44,11 +44,16 @@ test('new head cannot inherit old approval',()=>{
  const b=c.project(d,s,NOW);assert.equal(b.antal.nu,0);assert.equal(b.grupper.kommande[0].knapp,null);
 });
 test('every read error yields unknown counts, never zero',()=>{
- for(const key of ['arbete','arenden','svar','ko']){
+ for(const key of ['arbete','arenden','svar','ko','larm']){
   const s=question(ready());s[key]={data:null,fel:key+' läsfel'};
   const b=c.project(d,s,NOW);assert.equal(b.antal.nu,null);assert.equal(b.antal.vantar,null);assert.equal(b.antal.kommande,null);
   assert.equal(Object.values(b.grupper).flat().some(r=>r.knapp),false);
  }
+});
+test('306: an open read-failure alarm needs the owner now, with hinder and attempts',()=>{
+ const s=base();s.larm.data=[{id:UUID,rubrik:'Repot kan inte läsas: Mingle',status:'oppen',senast_sedd_at:new Date(NOW).toISOString(),hinder:'nätverket svarade inte',forsok:'294'}];
+ const b=c.project(d,s,NOW),r=b.grupper.nu[0];assert.equal(b.antal.nu,1);assert.equal(r.rubrik,'Repot kan inte läsas: Mingle');
+ assert.match(r.blockerare,/nätverket svarade inte/);assert.match(r.konsekvens,/294/);assert.match(r.nasta,/workern/);assert.equal(r.knapp,null);
 });
 test('no snapshot is unknown, not an empty queue',()=>{assert.equal(c.project(d,null,NOW).antal.nu,null);});
 test('merge alone is not resolved',()=>{
