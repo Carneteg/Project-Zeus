@@ -23,5 +23,16 @@
     "postgres.jar": "23da5a044b4fb7a5a081a45008c95749c873305328d73f86aefd56922ce1d29d",
     "client.deb": "9d8558f8dd57c8e92e218a20698383575d53742ca3f9e7c2b7fe5f246d5216ae"
   },
-  "local_cluster_and_downloads_removed": true
+  "local_cluster_and_downloads_removed": true,
+  "integrated_main": "dee2d25",
+  "integration_scope": "305 deployment receipt only; SQL/script/regression bytes unchanged",
+  "pr_blocker": {
+    "open_agent_prs": [
+      775,
+      778,
+      785
+    ],
+    "limit": 3,
+    "new_pr_created": false
+  }
 }

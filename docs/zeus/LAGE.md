@@ -19,7 +19,9 @@ Gamla282-ja:t är borttaget ur kandidatens DRIFT_JA.json; ingen ny hash är
 godkänd. SQL och C-listat driftskript behöver nya konkreta ägarbeslut efter
 granskning/verifiering. Ingen installation, produktionsskrivning eller betald
 körning. Codex äger beredningen; ny Claude-läsning/CI och nativeprov återstår.
-#725:s kandidat och #775:s rättningar bevaras på sina grenar.
+#725:s kandidat och #775:s rättningar bevaras på sina grenar. Taket på tre
+agent-PR:er (#775/#778/#785) är nu fullt.282-kandidaten bevaras på egen
+gren codex/282-fixture-diagnostics; Codex öppnar PR när plats finns.
 
 ## Kvittosynk — 2026-11-12 15:28 UTC
 

@@ -99,3 +99,12 @@ merge/installation återstår CI på exakt head, faktisk Claude-granskning,
 tillämpligt isolerat nativeprov och ägarens nya beslut för de konkreta
 ändringarna. Därefter gäller ordinarie driftflöde med torrkörning, efterprov,
 advisors och kvitto. Codex äger beredningen; chatt-/CI-kostnad är okänd.
+
+Main dee2d25:s 305-kvitto togs in via vanlig merge efter provningen; de
+hashbundna SQL-/skript-/regressionskällorna är byteidentiska och140riktade
+prov kördes gröna även efter sammanslagningen. En PR-plats var ledig vid
+starten, men #785 öppnades under arbetet. Nu är #775/#778/#785 öppna.
+Enligt [ROLLER](../../zeus/ROLLER.md) — "Högst 3 PR:er som agenter har
+öppnat får vara öppna samtidigt" — öppnas ingen fjärde. Kandidaten pushas
+på codex/282-fixture-diagnostics; PR/CI tas när en plats frigörs. Codex
+äger den uppföljningen.
