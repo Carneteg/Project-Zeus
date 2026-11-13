@@ -1,0 +1,6 @@
+{
+  "datum": "2026-11-11",
+  "citat": "703 har mitt separata drift_ja",
+  "kalla": "Tobias bekräftar separat driftgodkännande för #703 i aktuell Codex-chatt. Detta är hans ordagranna nya bekräftelse; inget tidigare QA-ja omtolkas och inget okänt tidigare beslutsdatum fabriceras. Oförändrad SQL på main, ursprungligt native-/rollbackkvitto #703/6760797171; produktionstorrkörning, efterprov, lagrad hash och advisors återstår före installationskvitto. Aktuellt uppdrag återupptar673; ingen282-installation påstås av registreringen.",
+  "sql_sha256": "fc13ce37578f10ba891e74be170b6548d7eb919ebb1652816e299fe0f3773150"
+}

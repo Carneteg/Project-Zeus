@@ -1,6 +1,10 @@
 -- Endast kastbar lokal/CI-databas. Alla uppställningar och mutationer rullas tillbaka.
 -- Parametrar sätts av projektimport_populationer_282.sh, aldrig av produktion.
 \set ON_ERROR_STOP on
+\if :{?slot_mutation}
+\else
+\set slot_mutation 0
+\endif
 begin;
 do $ci282$
 begin
@@ -13,7 +17,8 @@ select set_config('request.jwt.claims','',true);
 select set_config('zeus.drift_ja','282 lokal populationsfixtur, allt rullas tillbaka',true);
 update zeus_installningar set varde='false'::jsonb where nyckel='exekverare.molnet';
 update zeus_installningar set varde='100000'::jsonb where nyckel='budget.manadstak_totalt_sek';
--- Endast denna kastbara provpopulation ändras. Testfunktionen pausar inget projekt.
+-- Endast denna kastbara provpopulation ändras. Testfunktionen pausar enbart
+-- sina egna nyss skapade provprojekt inför det separata platstaksfallet.
 update board_projects b set status='pausad'
 where b.status='aktiv' and not exists (
   select 1 from zeus_projekt_infra i where i.project_id=b.id and i.sjalv
@@ -26,7 +31,19 @@ do $seed282$
 declare p uuid; n numeric := current_setting('prov282.budget')::numeric;
   variant text := current_setting('prov282.variant'); actual numeric;
 begin
-  if n>0 and variant<>'sjalv' then
+  if variant='drift' then
+    -- Same relevant population as production: Zeus + two external projects.
+    update board_projects b set status='aktiv' where exists(
+      select 1 from zeus_projekt_infra i where i.project_id=b.id and i.sjalv);
+    perform zeus_projekt_importera(jsonb_build_object('namn','Drift282 A','repo','Carneteg/drift282-a',
+      'budget_sek',500,'fas','Validering','mandat','Endast lokal populationsfixtur.',
+      'motivering','Regression282; allt rullas tillbaka.','las_forst',jsonb_build_array('README.md')));
+    perform zeus_projekt_importera(jsonb_build_object('namn','Drift282 B','repo','Carneteg/drift282-b',
+      'budget_sek',3000,'fas','Validering','mandat','Endast lokal populationsfixtur.',
+      'motivering','Regression282; allt rullas tillbaka.','las_forst',jsonb_build_array('README.md')));
+    if (select count(*) from board_projects where status='aktiv')<>3 then
+      raise exception '282: driftfixturen ska ha exakt tre aktiva projekt'; end if;
+  elsif n>0 and variant<>'sjalv' then
     p := (zeus_projekt_importera(jsonb_build_object(
       'namn','Population 282','repo','Carneteg/population-fixture282',
       'budget_sek',n,'fas','Validering','mandat','Endast syntetisk provpopulation.',
@@ -55,11 +72,19 @@ begin
   select coalesce(sum(coalesce(zeus_projekt_bygg_budget(b.id),0)),0) into actual
     from board_projects b where b.status='aktiv'
       and not exists(select 1 from zeus_projekt_infra i where i.project_id=b.id and i.sjalv);
-  if actual is distinct from (case when variant='aktiv' then n else 0 end) then
+  if actual is distinct from (case when variant in ('aktiv','drift') then n else 0 end) then
     raise exception '282: fel provpopulation %, förväntat %',actual,n;
   end if;
 end $seed282$;
 update zeus_installningar set varde='5000'::jsonb where nyckel='budget.manadstak_totalt_sek';
+do $drift282$
+begin
+  if current_setting('prov282.variant')='drift' then
+    update zeus_installningar set varde='8'::jsonb where nyckel='boardos.platser_fran_start';
+    update zeus_installningar set varde='true'::jsonb where nyckel in ('exekverare.molnet','exekverare.via_vaxel');
+    update agent_workers set enabled=(name='zeus-cloud');
+  end if;
+end $drift282$;
 
 \if :legacy
 -- Återställ bara själva fixturtillägget i denna transaktion. Alla andra källor är lika.
@@ -72,6 +97,19 @@ begin
   if start_at=0 or stop_at<=start_at then raise exception '282: saknat återställningsankare'; end if;
   execute substring(d from 1 for start_at-1) || substring(d from stop_at);
 end $old282$;
+\endif
+
+\if :slot_mutation
+-- Disable only the real slot guard, in this rollback-only regression. The
+-- unchanged ninth-project assertion must still detect the broken guard.
+do $slot_mutation282$
+declare d text; needle text := 'if active_count >= cap then';
+begin
+  select pg_get_functiondef('public.enforce_active_project_cap()'::regprocedure) into d;
+  if (length(d)-length(replace(d,needle,'')))/length(needle)<>1 then
+    raise exception '282: platstaksmutationens unika ankare saknas'; end if;
+  execute replace(d,needle,'if false then');
+end $slot_mutation282$;
 \endif
 \if :mutation
 -- En trasig runtime-summaspärr ska ge rött i budgetfallet, inte ett setupavbrott.
@@ -131,6 +169,7 @@ reset session authorization;
 
 select set_config('prov282.legacy',:'legacy',true);
 select set_config('prov282.mutation',:'mutation',true);
+select set_config('prov282.slot_mutation',:'slot_mutation',true);
 do $assert282$
 declare r record; total int; green int; names text[]; expected text[];
   expected_names text[] := array['bara ägaren importerar','validering av repo, fas och budget','importen är idempotent på repot',
@@ -158,6 +197,14 @@ begin
       if green<>0 or exists(select 1 from actual282 where run=r.run
         and detalj not like '%budgeten 500 kr ryms inte i totaltaket 2500 kr (aktiva projekt har redan 3000%') then
         raise exception '282: gamla fixturen reproducerade inte det exakta 0/22-felet';
+      end if;
+    elsif current_setting('prov282.slot_mutation')='1' then
+      if green<>21 or not exists(select 1 from actual282 where run=r.run and not ok
+        and test='platstaket är 8: alla får plats, ett nionde nekas'
+        and detalj='ett projekt över taket godtogs')
+        or exists(select 1 from actual282 where run=r.run and not ok
+          and test<>'platstaket är 8: alla får plats, ett nionde nekas') then
+        raise exception '282: borttagen platsspärr fångades inte av rätt fall (%/22)',green;
       end if;
     elsif current_setting('prov282.mutation')='1' then
       if green<>21 or not exists(select 1 from actual282 where run=r.run
