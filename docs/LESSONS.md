@@ -1036,3 +1036,11 @@ tidsmatchande PostgREST-stack i månadsmätningen, samt senare GET200.
 Läs faktiska loggar med query_logs innan en ny behörighetsväg föreslås;
 avbrottsstället bevisar inte en enskild funktions hela körtid. Se
 [läsprovet](reviews/COCKPIT-A-LASPROV-2026-11-12.md).
+
+## 2026-11-13 — En ny fail-closed-spärr får inte gå före avstämningen av en redan gjord extern effekt
+
+Vid granskningen av #227 lades kontrollen av projektkontexten före 143:s `avstam_projektleverans`. Ett kontextfel kunde då
+sätta ett parkerat uppdrag med en redan gjord push till `failed` utan avstämning. När en ny spärr läggs före modellanropet
+ska den ligga efter de vägar som inte kör någon modell men stämmer av något som redan har hänt (push, publicering, kvitto).
+Bevisa ordningen med ett test där den nya spärren kastar ett fel medan effekten väntar, och kör testet mot koden före
+rättningen. Skriv också granskarens utlåtande i `docs/OVERLAMNING.md` samma dag: ett ACK som bara finns i chatten räknas inte.
