@@ -11,8 +11,8 @@
       "orsak": "arbetsytan saknar nyckel för anthropic"
     },
     {
-      "provider": "deepinfra",
-      "model": "moonshotai/Kimi-K3",
+      "provider": "moonshot",
+      "model": "kimi-k3",
       "orsak": "leverantören är inte tillåten i arbetsytan"
     }
   ]

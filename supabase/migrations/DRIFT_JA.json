@@ -283,6 +283,24 @@
       "citat": "yes, install 301",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-12 på frågan om 301 får installeras i drift (arbetsytan provbank delar arbetsytan zeus tio fungerande modellnycklar, samma Vault-post). Avgränsad till 301, inget annat.",
       "sql_sha256": "6b95ffd60f9575e8ae077491f32193d4fc754649e8cbacf2957573bfe80b29bc"
+    },
+    "302": {
+      "datum": "2026-11-12",
+      "citat": "302 kör",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-12 på frågan om 302 får köras i drift (efter \"Ja för migrationen för låsen\" samma dag). Avgränsad till oförändrad SQL302 (#768, main a60efe13) med nedanstående SHA256: tabellåset i zeus_selftest_utforska_226 och zeus_edge_read_secret_bunden tas utan NOWAIT med lock_timeout högst 3 s (en kortare hos anroparen behålls) och ett läsande självtest. Radlåsen, rättigheter och data ändras inte. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "2621def9b991f7c8032a785717c9522ff48f392a3069cbffcdda48e607450c69"
+    },
+    "303": {
+      "datum": "2026-11-12",
+      "citat": "303 ja",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-12 på frågan om 303 får köras i drift, bekräftat samma kväll med \"merga 745, ja för 303\". Avgränsad till oförändrad SQL303 (#745) med nedanstående SHA256: styrraderna för deepinfra och nebius tas bort (routing, modellås, godkännanden, priser, prisschema, modellbudget, anslutningar, tillåtna leverantörer, providers), aktiva nycklar av typerna deepinfra, nebius, composio, glasser och qodo inaktiveras med en loggrad var och zeus_secrets_kind_check läggs NOT VALID. Varje ändrad rad kopieras först till zeus_leverantorsborttag_303; nyckelrader, Vault, zeus_vaxel_log och historik raderas inte. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "f39a98132a0b6b7a0c48e93bc42e6406d84823db1648e505bc760bb0db72f540"
+    },
+    "304": {
+      "datum": "2026-11-13",
+      "citat": "merga - ja 777 och 304 ja",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-13, bekräftat med \"304 - Drift Ja är ok\", efter att #777 (Kommandobryggan E, källan för \"Pågår nu\") var granskad av Codex utan fynd på 647ff60d. Avgränsad till oförändrad SQL304 med nedanstående SHA256: agentmappningen kimi/ = kimi och zeus-drift-godkand/ = drift (spärren får drift, befintliga rader omklassas), tabellen zeus_drift_vantar med zeus_drift_vantar_rapportera (bara service_role), vyn zeus_pagar_nu (security invoker) och självtestet zeus_selftest_pagar_nu_304. Inga data raderas utom att listan över väntande installationer ersätts. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "95e8640915ac9f33eea536014b1e08ca47758bc50a859164df0c517f11b009b5"
     }
   },
   "readback_environment_audit": {

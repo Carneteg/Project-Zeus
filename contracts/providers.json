@@ -92,42 +92,6 @@
       }
     },
     {
-      "id": "deepinfra",
-      "namn": "DeepInfra (Kimi K3)",
-      "api": "openai_chat",
-      "region": "us",
-      "nyckelformat": "api_nyckel",
-      "personuppgifter_ok": true,
-      "kan_anropas_av_vaxeln": false,
-      "availability": {
-        "catalogued": true,
-        "implemented": false,
-        "tested": false,
-        "live_verified": false,
-        "callable": false,
-        "execution_path": "catalogue_only",
-        "live_evidence": null
-      }
-    },
-    {
-      "id": "nebius",
-      "namn": "Nebius Token Factory (Kimi K3, EU)",
-      "api": "openai_chat",
-      "region": "eu",
-      "nyckelformat": "api_nyckel",
-      "personuppgifter_ok": true,
-      "kan_anropas_av_vaxeln": false,
-      "availability": {
-        "catalogued": true,
-        "implemented": false,
-        "tested": false,
-        "live_verified": false,
-        "callable": false,
-        "execution_path": "catalogue_only",
-        "live_evidence": null
-      }
-    },
-    {
       "id": "mistral",
       "namn": "Mistral (EU)",
       "api": "openai_chat",
@@ -201,14 +165,11 @@
     }
   ],
   "ovriga_nyckeltyper": [
-    "composio",
     "stripe",
     "github",
     "supabase",
     "instantly",
     "vercel",
-    "glasser",
-    "qodo",
     "other"
   ],
   "servicekonto_json": {
@@ -230,18 +191,14 @@
       "openai",
       "gemini_aistudio",
       "gemini_vertex_eu",
-      "moonshot",
-      "deepinfra",
-      "nebius"
+      "moonshot"
     ],
     "refraim": [
       "anthropic",
       "openai",
       "gemini_aistudio",
       "gemini_vertex_eu",
-      "moonshot",
-      "deepinfra",
-      "nebius"
+      "moonshot"
     ],
     "mingle": [
       "anthropic",
@@ -253,9 +210,7 @@
       "openai",
       "gemini_aistudio",
       "gemini_vertex_eu",
-      "moonshot",
-      "deepinfra",
-      "nebius"
+      "moonshot"
     ]
   },
   "availability_policy": {

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zeus.contracts/views/zeus_vaxel_log.row.v2.json",
   "title": "Tabell zeus_vaxel_log: ett anrop genom växeln (anropsloggen)",
-  "description": "Ägarens inloggning kan bara läsa. status hoppad = modellen hoppades över (fel = orsaken, kostnad 0).",
+  "description": "Ägarens inloggning kan bara läsa. status hoppad = modellen hoppades över (fel = orsaken, kostnad 0). status osaker = utfallet och debiteringen är okända (tabellens check sedan 146; modellanslutningar i avstämning bygger på sådana rader).",
   "type": "object",
   "required": [
     "id",
@@ -57,7 +57,8 @@
         "reserverad",
         "klar",
         "fel",
-        "hoppad"
+        "hoppad",
+        "osaker"
       ]
     },
     "tokens_in": {

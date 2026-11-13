@@ -81,9 +81,9 @@ export function createClient(){
 # O7d: de nio leverantörerna i drift (zeus_providers) och en pågående körning hos Jev.
 LEVERANTORER_JS = r"""() => { const D = window.__ckD, min = m => new Date(Date.now() - m * 60000).toISOString(), U = window.__ckU;
  const lev = (id, namn, aktiv, anteckning) => ({id, namn, api: 'openai_chat', region: 'eu', nyckelformat: 'api_nyckel', personuppgifter_ok: false, aktiv, anteckning: anteckning || null, updated_at: min(60)});
- D.zeus_providers = [lev('anthropic','Anthropic (Claude)',true), lev('deepinfra','DeepInfra (Kimi K3)',false,'Nyckeln avvisas. Pausad 2026-11-05.'),
+ D.zeus_providers = [lev('anthropic','Anthropic (Claude)',true), lev('deepseek','DeepSeek (V4.1 Flash)',false,'Nyckeln avvisas. Pausad 2026-11-05.'),
   lev('gemini_aistudio','Google Gemini (AI Studio)',true), lev('gemini_vertex_eu','Google Gemini (Vertex AI, EU)',true), lev('jev','Jev (TypeSafe AI)',true),
-  lev('mistral','Mistral (EU)',true), lev('moonshot','Moonshot (Kimi K3)',true), lev('nebius','Nebius Token Factory (Kimi K3, EU)',false,'Ingen nyckel.'), lev('openai','OpenAI (GPT)',true)];
+  lev('mistral','Mistral (EU)',true), lev('moonshot','Moonshot (Kimi K3)',true), lev('xiaomi_mimo','Xiaomi MiMo (V2.6-Pro)',false,'Ingen nyckel.'), lev('openai','OpenAI (GPT)',true)];
  D.zeus_trad_korningar = [{meddelande_id: U(700), trad_id: U(690), project_id: U(9), kalla: 'uppdrag', via: 'byggorder', korning_id: U(710), task_id: U(710), status: 'running', kostnad_sek: null, i_budget: true, modell: 'jev/jev-kod', anrop: 1, startad_at: min(3), klar_at: null}];
  // Cockpit A: körningen har en färsk livssignal (ett steg för 1 min sedan); utan den arbetar inget.
  D.agent_tasks = [window.__ckTask(U(710), U(9), 'Bygg kundpanelen')];
@@ -92,14 +92,13 @@ LEVERANTORER_JS = r"""() => { const D = window.__ckD, min = m => new Date(Date.n
 }"""
 
 
-# Tobias 2026-11-06: de elva leverantörerna i zeus_providers; med argumentet true kommer tre till ur budgeten
+# 295 (#516): de nio leverantörerna i zeus_providers; med argumentet true kommer tre till ur budgeten
 # (zeus_providers.id är en enum, så nummer 12–14 syns som efter en framtida migration: id som namn).
 ELVA_JS = r"""(fjorton) => { const D = window.__ckD, min = m => new Date(Date.now() - m * 60000).toISOString();
  const lev = (id, namn, aktiv) => ({id, namn, api: 'openai_chat', region: 'eu', nyckelformat: 'api_nyckel', personuppgifter_ok: true, aktiv, anteckning: null, updated_at: min(60)});
- D.zeus_providers = [lev('anthropic','Anthropic (Claude)',true), lev('deepinfra','DeepInfra (Kimi K3)',false), lev('deepseek','DeepSeek (V4 Flash)',true),
+ D.zeus_providers = [lev('anthropic','Anthropic (Claude)',true), lev('deepseek','DeepSeek (V4 Flash)',false),
   lev('gemini_aistudio','Google Gemini (AI Studio)',true), lev('gemini_vertex_eu','Google Gemini (Vertex AI, EU)',true), lev('jev','Jev (TypeSafe AI)',true),
-  lev('mistral','Mistral (EU)',true), lev('moonshot','Moonshot (Kimi K3)',true), lev('nebius','Nebius Token Factory (Kimi K3, EU)',false), lev('openai','OpenAI (GPT)',true),
-  lev('xiaomi_mimo','Xiaomi MiMo (V2.5 Pro)',true)];
+  lev('mistral','Mistral (EU)',true), lev('moonshot','Moonshot (Kimi K3)',true), lev('xiaomi_mimo','Xiaomi MiMo (V2.5 Pro)',false), lev('openai','OpenAI (GPT)',true)];
  if (fjorton) for (const p of ['framtida_leverantor_a', 'framtida_leverantor_b', 'framtida_leverantor_c'])
   D.zeus_modell_budget_status.push({...D.zeus_modell_budget_status[0], provider: p, forbrukat_manad_sek: 5, kvar_manad_sek: 895});
 }"""
@@ -538,9 +537,9 @@ class CockpitLive(unittest.TestCase):
             p.wait_for_selector("#ckSkal", timeout=10000)
             p.evaluate(LEVERANTORER_JS)
             p.clock.run_for(21000)
-            p.wait_for_selector('[data-ck-nodg="lev:nebius"]', timeout=10000)
+            p.wait_for_selector('[data-ck-nodg="lev:xiaomi_mimo"]', timeout=10000)
             self.assertEqual(p.locator('[data-ck-nodg^="lev:"]').count(), 9, "nio leverantörsnoder")
-            self.assertEqual(p.locator('.nod.avstangd').count(), 2, "deepinfra och nebius är avstängda")
+            self.assertEqual(p.locator('.nod.avstangd').count(), 2, "deepseek och xiaomi_mimo är avstängda")
             krock = p.evaluate("""() => { const g = [...document.querySelectorAll('.ck-svg .nod')];
                 const lador = g.map(n => [...n.querySelectorAll('text')].map(t => t.getBoundingClientRect()));
                 const ut = [];
@@ -566,7 +565,7 @@ class CockpitLive(unittest.TestCase):
 
     def test_elva_och_fjorton_leverantorer_utan_krock(self):
         """Tobias 2026-11-06: med i%9 låg leverantör 10 och 11 ovanpå 1 och 2. Nu har var och en sin plats."""
-        for antal in (11, 14):
+        for antal in (9, 12):
             for bredd, hojd in ((1280, 900), (390, 844)):
                 for bred_font in (False, True):
                     namn = f"{antal} leverantörer, {bredd} px{' DejaVu' if bred_font else ''}"
@@ -576,7 +575,7 @@ class CockpitLive(unittest.TestCase):
                     p.clock.install()
                     p.goto(HEM)
                     p.wait_for_selector("#ckSkal", timeout=10000)
-                    p.evaluate(ELVA_JS, antal == 14)
+                    p.evaluate(ELVA_JS, antal == 12)
                     p.clock.run_for(21000)
                     p.wait_for_selector('[data-ck-nodg="lev:xiaomi_mimo"]', timeout=10000)
                     self.assertEqual(p.locator('[data-ck-nodg^="lev:"]').count(), antal, f"{namn}: en nod per leverantör")

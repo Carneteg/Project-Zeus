@@ -44,11 +44,11 @@ function buildCostLedger({logs,tasks,modules,purchases,projects,workspaces},boun
  const add=(kind,r,amount,status,taskId,projectId,wsId,label,model,tokens)=>{
  const task=taskMap.get(taskId),pid=projectId||task?.board_project_id;
  const units=costUnits(amount);
- rows.push({key:kind+':'+r.id,kind,id:r.id,taskId,goal:task?.goal||'',project:projectMap.get(pid)||(pid?'Projekt '+pid:'Gemensamt / utan projekt'),workspace:wsMap.get(wsId||task?.workspace_id)||'Arbetsyta saknas',label,model:model||'Ej registrerat',tokens:tokens||'',date:r.created_at,status,spent:status==='reserved'||status==='committed'?0n:units,reserved:status==='reserved'?units:0n,committed:status==='committed'?units:0n});
+ rows.push({key:kind+':'+r.id,kind,id:r.id,taskId,goal:task?.goal||'',project:projectMap.get(pid)||(pid?'Projekt '+pid:'Gemensamt / utan projekt'),workspace:wsMap.get(wsId||task?.workspace_id)||'Arbetsyta saknas',label,model:model||'Ej registrerat',tokens:tokens||'',date:r.created_at,status,spent:status==='reserved'||status==='uncertain'||status==='committed'?0n:units,reserved:status==='reserved'||status==='uncertain'?units:0n,committed:status==='committed'?units:0n});
  };
  for(const v of unique(logs).filter(inMonth)){
  if(v.status==='hoppad'&&costUnits(v.kostnad_sek)!==0n)throw new Error('Skipped model has cost');
- add('ai',v,v.kostnad_sek,v.status==='reserverad'?'reserved':v.status==='hoppad'?'skipped':v.status==='fel'?'failed':'spent',v.task_id,null,v.workspace_id,v.task_id?(taskMap.get(v.task_id)?.goal||'Uppdrag '+v.task_id):'Modellanrop utan uppdrag',v.provider+' / '+v.model,(v.tokens_in??'—')+' in / '+(v.tokens_out??'—')+' ut');
+ add('ai',v,v.kostnad_sek,v.status==='reserverad'?'reserved':v.status==='osaker'?'uncertain':v.status==='hoppad'?'skipped':v.status==='fel'?'failed':'spent',v.task_id,null,v.workspace_id,v.task_id?(taskMap.get(v.task_id)?.goal||'Uppdrag '+v.task_id):'Modellanrop utan uppdrag',v.provider+' / '+v.model,(v.tokens_in??'—')+' in / '+(v.tokens_out??'—')+' ut');
  }
  for(const t of unique(tasks).filter(inMonth)){
  if(t.cost_sek==null||routed.has(t.id))continue;
@@ -125,14 +125,14 @@ function renderCosts(){
  reconciliation=difference===0n?'Detaljerna stämmer med Zeus budgetbelastning.':'Detaljer och budgetbelastning skiljer sig med '+costMoney(difference)+'. Uppdatera för ny kontroll.';
  }
  const cap=budget?costUnits(budget.cap_sek):null,kvar=cap===null?null:cap-costData.total;
- $('costSummary').innerHTML='<div class="overview-metrics ux-kostnad"><div><b>Förbrukat</b><span>'+costMoney2(totals.spent)+'</span></div><div><b>Reserverat · pågår</b><span>'+costMoney2(totals.reserved)+'</span></div><div><b>Godkända köp · åtagande</b><span>'+costMoney2(totals.committed)+'</span></div><div><b>Kvar av månadstaket</b><span>'+(kvar===null?'Okänt':costMoney2(kvar))+'</span></div></div><p>'+(budget?'Budgetbelastning '+costMoney2(costData.total)+' av '+costMoney2(cap)+' · hela Zeus. Taket ändras bara genom ett nytt godkännande.':'Registrerat för perioden '+esc(month)+': '+costMoney2(costData.total)+'. Kvar visas bara för innevarande månad.')+'</p><p class="muted">'+esc(reconciliation)+'</p>';
+ $('costSummary').innerHTML='<div class="overview-metrics ux-kostnad"><div><b>Förbrukat</b><span>'+costMoney2(totals.spent)+'</span></div><div><b>Reserverat eller osäkert</b><span>'+costMoney2(totals.reserved)+'</span></div><div><b>Godkända köp · åtagande</b><span>'+costMoney2(totals.committed)+'</span></div><div><b>Kvar av månadstaket</b><span>'+(kvar===null?'Okänt':costMoney2(kvar))+'</span></div></div><p>'+(budget?'Budgetbelastning '+costMoney2(costData.total)+' av '+costMoney2(cap)+' · hela Zeus. Taket ändras bara genom ett nytt godkännande.':'Registrerat för perioden '+esc(month)+': '+costMoney2(costData.total)+'. Kvar visas bara för innevarande månad.')+'</p><p class="muted">'+esc(reconciliation)+'</p>';
  const breakdown=Object.entries(COST_NAMES).map(([kind,name])=>{
  const items=rows.filter(r=>r.kind===kind),sum=items.reduce((s,r)=>s+r.spent+r.reserved+r.committed,0n);
  return [esc(name),costMoney2(sum)];
  });
  $('costBreakdown').innerHTML=thinTable(['Kostnadstyp','Budgetbelastning'],breakdown);
  const filtered=rows.filter(r=>($('costKind').value==='all'||r.kind===$('costKind').value)&&($('costZero').checked||r.spent+r.reserved+r.committed>0n));
- const statusNames={spent:'Förbrukat / bokfört',reserved:'Reserverat',committed:'Godkänt köp',skipped:'Hoppat över · 0 kr',failed:'Fel · kostnaden kvar'};
+ const statusNames={spent:'Förbrukat / bokfört',reserved:'Reserverat',uncertain:'Osäkert · väntar på ägarens avstämning',committed:'Godkänt köp',skipped:'Hoppat över · 0 kr',failed:'Fel · kostnaden kvar'};
  const detail=r=>'<tr><td>'+esc(new Date(r.date).toLocaleString('sv-SE',{timeZone:'Europe/Stockholm'}))+'</td><td>'+esc(costTitle(r))+'<br><span class="muted">'+esc(COST_NAMES[r.kind])+'</span></td><td>'+esc(r.project)+'<br><span class="muted">'+esc(r.workspace)+'</span></td><td>'+esc(r.model)+'<br><span class="muted">'+esc(r.tokens)+'</span></td><td class="cost-amount">'+costMoney(r.spent+r.reserved+r.committed)+'</td><td>'+esc(statusNames[r.status])+'</td></tr>';
  if(!filtered.length){$('costRows').innerHTML='<p class="muted">Inga poster för valt filter.</p>';return;}
  if($('costMode').value==='entries'){

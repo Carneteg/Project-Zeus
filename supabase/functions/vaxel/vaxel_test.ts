@@ -131,14 +131,14 @@ Deno.test("nycklar i en prompt stoppas", () => {
 Deno.test("en modell hoppas över i rätt ordning: tillåten, påslagen, abonnemang, kod, pris (0.8)", () => {
   const route = { ordning: 1, provider: "anthropic", model: "claude-haiku-5-5" };
   const price = { provider: "anthropic", model: "claude-haiku-5-5", tier: "billig", aktiv: true, sek_per_mtok_in: 1.1, sek_per_mtok_out: 5.5 };
-  const all = ["anthropic", "openai", "moonshot", "deepinfra", "gemini_aistudio"];
+  const all = ["anthropic", "openai", "moonshot", "framtida_lev", "gemini_aistudio"];
   assertEquals(skipReason(route, all, all, price), null);
   assertEquals(skipReason(route, ["openai"], all, price), "leverantören är inte tillåten i arbetsytan");
   assertEquals(skipReason(route, all, ["openai"], price), "leverantören är avstängd");
   assertEquals(skipReason({ ...route, model: "claude-code" }, all, all, { ...price, tier: "abonnemang" }),
     "abonnemangsagent; körs av exekveraren, inte av växeln");
-  assertEquals(skipReason({ ordning: 2, provider: "deepinfra", model: "moonshotai/Kimi-K3" }, all, all,
-    { provider: "deepinfra", model: "moonshotai/Kimi-K3", tier: "mellan", aktiv: true, sek_per_mtok_in: 31.35, sek_per_mtok_out: 156.75 }),
+  assertEquals(skipReason({ ordning: 2, provider: "framtida_lev", model: "moonshotai/Kimi-K3" }, all, all,
+    { provider: "framtida_lev", model: "moonshotai/Kimi-K3", tier: "mellan", aktiv: true, sek_per_mtok_in: 31.35, sek_per_mtok_out: 156.75 }),
     "växeln saknar kod för leverantören än");
   assertEquals(skipReason({ ordning: 3, provider: "moonshot", model: "kimi-k3" }, all, all,
     { provider: "moonshot", model: "kimi-k3", tier: "mellan", aktiv: true, sek_per_mtok_in: 33, sek_per_mtok_out: 165 }), null);
@@ -171,7 +171,7 @@ Deno.test("kostnader: uppskattningen är en övre gräns, cache och långt under
   assertEquals(actualCostSek({ input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 1_000_000 }, price), 2.2);
   assertEquals(actualCostSek({ input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 1_000_000 }, price), 27.5);
   // Saknas cachepriset räknas cachade tokens till fullt inpris (övre gräns).
-  const noCache = { provider: "deepinfra", model: "x", sek_per_mtok_in: 31.35, sek_per_mtok_out: 156.75 };
+  const noCache = { provider: "framtida_lev", model: "x", sek_per_mtok_in: 31.35, sek_per_mtok_out: 156.75 };
   assertEquals(actualCostSek({ input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 1_000_000 }, noCache), 31.35);
   // Haiku 5.5: 5x över 100 000 tokens (0.8), "pris" som strängar som PostgREST kan ge numeric.
   const haiku = { provider: "anthropic", model: "claude-haiku-5-5", sek_per_mtok_in: "1.10", sek_per_mtok_out: "5.50",
