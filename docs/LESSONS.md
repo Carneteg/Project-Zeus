@@ -1,5 +1,11 @@
 # Lessons ledger
 
+2026-11-13, granskning av parallellitet (Claude, #450): när ett ensamhetsvillkor
+lyfts för en ny sorts körning, läs hela den gamla grindfunktionen. 172:s
+zeus_moln_hinder returnerar korning_pagar före månadstaket, så att nollställa
+just den orsaken hoppade över budgetkontrollen. Ett stopp måste också spärras
+både där ordrar skapas och där körningar väljs. Källa: #450, heads 7bd9003 och
+f0eae15.
 2026-11-11, nummerkrock K3 (Claude): ett migreringsnummer är inte säkrat förrän
 filen är pushad. Reservationen i #143 räckte inte: PR 556 tog 286 medan K3 låg
 lokalt. Pusha grenen tidigt, även utan PR när taket på tre är nått, och
