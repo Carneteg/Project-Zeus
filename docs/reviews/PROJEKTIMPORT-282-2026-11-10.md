@@ -136,3 +136,9 @@ SQL 282 saknar fortfarande eget hashbundet DRIFT_JA i aktuell main.
 Köstädning eller QA-kostnadsja registreras aldrig som ett sådant driftbeslut.
 Innan installation behövs ett verkligt ja för ovanstående SQL-hash; då följer
 produktionstorrkörning, efterprov, advisors och kvitto enligt befintlig grind.
+# Ny rättning 13 november
+
+Den tidigare282-hashen nedan gav21/22 vid driftens population; inget
+installerades. [Ny platstaksfixtur och namngivna felutskrifter](282-fix-2026-11-13/README.md)
+är en separat kandidat med nya hashar och krav på nytt ägarbeslut.
+Äldre prov-/godkännandekvitton här är historik för sina angivna bytes.

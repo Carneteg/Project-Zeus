@@ -50,8 +50,8 @@ Ingen ny ägarfråga skapas för dessa tekniska fel.
 
 ## Leverans återstår
 
-Pushad gren är underlag, inte driftsatt rättning. Taket på tre öppna agent-PR:er
-hindrar en fjärde PR. Därefter krävs faktisk Claude-slutgranskning och gröna
+Pushad gren är underlag, inte driftsatt rättning. En PR-plats frigjordes när #787 mergades som a1b5b8c.
+Den versionen av main är integrerad; faktisk Claude-slutgranskning och gröna
 obligatoriska CI-jobb på exakt sluthead före merge. Nästa ordinarie retry efter
 merge måste bekräfta Mingles verkliga läsning; ingen manuell kö-/driftändring
 har gjorts. SQL306 i #791 är ett separat Claude-bygge.
