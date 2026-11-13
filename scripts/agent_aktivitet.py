@@ -29,6 +29,12 @@ MAX_COMMITUPPSLAG = 30
 OMGANG = 100
 ROT = Path(__file__).resolve().parents[1]
 MAX_VANTANDE = 50
+# PR:er som står som öppna i databasen men inte syns i fönstret (stängdes medan rapporteringen stod still)
+# slås upp en och en, högst så här många per körning (Qodo på #777).
+MAX_EFTERKOLL = 30
+# Driftgrindens citat för Zeus egna lågriskposter (scripts/zeus_drift_godkand.py, LAGRISK_CITAT). En sådan post
+# är inte Tobias ja och kräver dessutom klassaren, så den visas inte som godkänd här (Qodo på #777).
+LAGRISK_CITAT = "Zeus avgör lågrisk själv"
 # Samma form som driftgrinden (scripts/zeus_drift_godkand.py: FILNAMN, las_drift_ja).
 FILNAMN = re.compile(r"^([0-9]{3})_([a-z0-9_]+)\.sql$")
 DATUM = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
@@ -78,6 +84,16 @@ class Zeus:
             msg = svar.get("message") if isinstance(svar, dict) else None
             raise RuntimeError("PR:erna kunde inte rapporteras (HTTP %s): %s" % (code, msg))
         return svar
+
+    def lagrade_oppna(self):
+        """PR-numren som står som öppna eller utkast i zeus_agent_pr. Före 221 (tabellen saknas) en tom lista."""
+        code, svar = _req(self.url + "/rest/v1/zeus_agent_pr?select=pr_nummer&tillstand=in.(oppen,utkast)"
+                          "&order=pr_nummer&limit=200", "GET", self.h)
+        if code == 404:
+            return []
+        if code != 200 or not isinstance(svar, list):
+            raise RuntimeError("de lagrade öppna PR:erna kunde inte läsas (HTTP %s)" % code)
+        return [int(r["pr_nummer"]) for r in svar if isinstance(r, dict) and isinstance(r.get("pr_nummer"), int)]
 
     def rapportera_drift(self, rader):
         code, svar = _req(self.url + "/rest/v1/rpc/zeus_drift_vantar_rapportera", "POST", self.h, {"p_rader": rader})
@@ -175,6 +191,8 @@ def ja_giltigt(nr, post, mig):
     citat = post.get("citat")
     if not isinstance(citat, str) or not citat.strip():
         return False
+    if citat.strip() == LAGRISK_CITAT:
+        return False
     if "sql_sha256" not in post:
         return True
     digest = post["sql_sha256"]
@@ -198,6 +216,12 @@ def kor_drift(zeus, rot=None):
 def kor(gh, zeus, nu=None):
     nu = nu or dt.datetime.now(dt.timezone.utc)
     prs = hamta_prs(gh, nu)
+    # En PR som stängdes utanför fönstret (t.ex. medan rapporteringen stod still) skulle annars stå kvar som öppen.
+    sedda = {int(p["number"]) for p in prs}
+    for nr in [n for n in zeus.lagrade_oppna() if n not in sedda][:MAX_EFTERKOLL]:
+        code, p = gh.get("/pulls/%d" % nr)
+        if code == 200 and isinstance(p, dict) and p.get("number") == nr:
+            prs.append(p)
     rader, uppslag = [], 0
     for p in prs:
         commit_at = None
@@ -207,7 +231,8 @@ def kor(gh, zeus, nu=None):
             commit_at = commit_datum(gh, (p.get("head") or {}).get("sha"))
         rader.append(rad(p, commit_at))
     nya = uppdaterade = 0
-    for i in range(0, len(rader), OMGANG):
+    # Också en tom lista skickas, så att tiden för senaste lyckade rapport (304) flyttas en lugn dag.
+    for i in range(0, max(len(rader), 1), OMGANG):
         svar = zeus.rapportera(rader[i:i + OMGANG])
         nya += int(svar.get("nya", 0))
         uppdaterade += int(svar.get("uppdaterade", 0))

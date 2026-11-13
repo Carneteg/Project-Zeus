@@ -23,6 +23,8 @@ NYCKEL = "hemlig-service-nyckel-221"
 GH = "https://api.github.com/repos/Carneteg/Project-Zeus"
 RPC = "https://zeus.example/rest/v1/rpc/zeus_agent_pr_rapportera"
 RPC_DRIFT = "https://zeus.example/rest/v1/rpc/zeus_drift_vantar_rapportera"
+LAGRADE = ("https://zeus.example/rest/v1/zeus_agent_pr?select=pr_nummer&tillstand=in.(oppen,utkast)"
+           "&order=pr_nummer&limit=200")
 NU = dt.datetime(2026, 11, 5, 12, 0, tzinfo=dt.timezone.utc)
 
 
@@ -65,7 +67,8 @@ def pr(nr, gren, uppd="2026-11-05T11:00:00Z", state="open", draft=False, merged_
 
 def kor(svar, rot=None):
     # 304: de väntande installationerna rapporteras efter PR:erna; utan eget svar i provet godtar RPC:n listan.
-    svar = {("POST", RPC_DRIFT): (200, {"antal": 0}), **svar}
+    svar = {("POST", RPC_DRIFT): (200, {"antal": 0}), ("GET", LAGRADE): (200, []),
+            ("POST", RPC): (200, {"nya": 0, "uppdaterade": 0}), **svar}
     http = FalskHttp(svar)
     ut, fel = io.StringIO(), io.StringIO()
     env = {"GITHUB_TOKEN": "gh-token", "SUPABASE_URL": "https://zeus.example", "SUPABASE_SERVICE_ROLE_KEY": NYCKEL}
@@ -229,6 +232,11 @@ class Vantande(unittest.TestCase):
             (mig / "303_test.sql").symlink_to(mig / "annat.txt")
             self.assertEqual(v.vantande(Path(d))[0]["har_ja"], False)
 
+    def test_zeus_lagriskpost_ar_inte_tobias_ja(self):
+        ja = {"303": {"datum": "2026-11-12", "citat": "Zeus avgör lågrisk själv", "sql_sha256": SHA303}}
+        with rot304(["303"], ja) as d:
+            self.assertEqual(v.vantande(Path(d)), [{"nummer": "303", "har_ja": False, "sql_sha256": None}])
+
     def test_fel_form_pa_posten_ar_inget_ja(self):
         for post in ({"citat": "ja"}, {"datum": "12 nov", "citat": "ja"}, {"datum": "2026-11-12", "citat": " "},
                      {"datum": "2026-11-12", "citat": "ja", "sql_sha256": "F" * 64}, "ja", []):
@@ -351,8 +359,17 @@ class Arbetsflode(unittest.TestCase):
         self.assertNotRegex(kod, r"(?m)^\s*pull_request\s*:")
         self.assertNotRegex(kod, r"github\.event\.pull_request|github\.head_ref|head\.sha|head\.ref")
         self.assertEqual(re.findall(r"^\s*ref:\s*(\S+)", kod, re.M), ["main"])
-        self.assertIn("persist-credentials: false", kod)
-        self.assertIn("if: github.ref == 'refs/heads/main'", self.text)
+        # Varje checkout-steg har sitt eget persist-credentials: false, och varje jobb kräver main (Qodo på #777).
+        steg = re.split(r"(?m)^\s*- ", kod)
+        checkouts = [t for t in steg if re.match(r"uses: actions/checkout@", t)]
+        self.assertTrue(checkouts)
+        for t in checkouts:
+            self.assertRegex(t, r"(?m)^\s*persist-credentials: false\s*$")
+        jobb = re.search(r"(?ms)^jobs:\n(.*)", kod).group(1)
+        namn = re.findall(r"(?m)^  ([A-Za-z0-9_-]+):\s*$", jobb)
+        self.assertTrue(namn)
+        for block in re.split(r"(?m)^  [A-Za-z0-9_-]+:\s*$", jobb)[1:]:
+            self.assertRegex(block, r"(?m)^    if: github\.ref == 'refs/heads/main'\s*$")
 
     def test_actions_ar_lasta_som_mergevaktens(self):
         vakt = (REPO / ".github" / "workflows" / "zeus-merge-vakt.yml").read_text(encoding="utf-8")
@@ -370,3 +387,38 @@ class Arbetsflode(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Efterkoll(unittest.TestCase):
+    """Qodo på #777: en lagrad öppen PR som stängdes utanför fönstret slås upp och rapporteras som stängd."""
+
+    def test_lagrad_oppen_utanfor_fonstret_rapporteras_stangd(self):
+        gammal = pr(12, "codex/gammal", uppd="2026-11-01T10:00:00Z", state="closed")
+        kod, http, logg = kor({
+            ("GET", lista()): (200, [pr(31, "codex/a", state="closed")]),
+            ("GET", LAGRADE): (200, [{"pr_nummer": 12}, {"pr_nummer": 31}]),
+            ("GET", GH + "/pulls/12"): (200, gammal),
+            ("POST", RPC): (200, {"nya": 0, "uppdaterade": 2}),
+        })
+        self.assertEqual(kod, 0, logg)
+        skickat = [a[3] for a in http.anrop if a[1] == RPC][0]["p_rader"]
+        self.assertEqual(sorted((r["pr_nummer"], r["tillstand"]) for r in skickat), [(12, "stangd"), (31, "stangd")])
+        self.assertNotIn(("GET", GH + "/pulls/31"), [(a[0], a[1]) for a in http.anrop])
+
+    def test_misslyckad_uppslagning_hoppas_over(self):
+        kod, http, logg = kor({
+            ("GET", lista()): (200, []),
+            ("GET", LAGRADE): (200, [{"pr_nummer": 12}]),
+            ("GET", GH + "/pulls/12"): (404, {"message": "Not Found"}),
+            ("POST", RPC): (200, {"nya": 0, "uppdaterade": 0}),
+        })
+        self.assertEqual(kod, 0, logg)
+        self.assertEqual([a[3] for a in http.anrop if a[1] == RPC][0]["p_rader"], [])
+
+    def test_fore_221_ar_listan_tom(self):
+        kod, http, logg = kor({
+            ("GET", lista()): (200, []),
+            ("GET", LAGRADE): (404, {"code": "PGRST205", "message": "Could not find the table"}),
+            ("POST", RPC): (200, {"nya": 0, "uppdaterade": 0}),
+        })
+        self.assertEqual(kod, 0, logg)
