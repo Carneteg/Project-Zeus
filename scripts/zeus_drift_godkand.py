@@ -1386,7 +1386,10 @@ _PA_LOGGEN = re.compile(
     r"(?:(?:trigger\s+(?:if\s+exists\s+)?[\w\"]+(?:\s+(?:before|after|instead\s+of)\s+[\w\s,]+?)?\s+on"
     r"|policy\s+(?:if\s+exists\s+)?[\w\"]+\s+on"
     r"|rule\s+(?:if\s+exists\s+)?[\w\"]+\s+(?:on|as\s+on\s+\w+\s+to))\s+(?:only\s+)?(?:public\.)?zeus_ddl_logg(?![\w.])"
-    r"|(?:(?:unique\s+)?index|table|sequence|view)\s+(?:concurrently\s+)?(?:if\s+(?:not\s+)?exists\s+)?(?:only\s+)?"
+    # Prefixfiltret gäller alla objekttyper (Codex på #814): objektnamnet direkt efter typorden (function, table,
+    # materialized view, type, unique index ...) börjar med zeus_ddl_logg. "on" räknas aldrig som typord, så ett
+    # index med annat namn på loggen (som vakten loggar) undantas inte.
+    r"|(?:(?!on\b)[a-z_]+\s+){1,4}?(?:concurrently\s+)?(?:if\s+(?:not\s+)?exists\s+)?(?:only\s+)?"
     r"(?:public\.)?zeus_ddl_logg\w*(?![\w.]))", re.I | re.S)
 
 

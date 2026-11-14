@@ -1185,6 +1185,10 @@ class Korning(unittest.TestCase):
                      "create policy p on public.zeus_ddl_logg for select using (true);",
                      "drop policy if exists p on zeus_ddl_logg;",
                      "create rule r as on insert to zeus_ddl_logg do nothing;",
+                     # Codex på #814: prefixfiltret gäller alla objekttyper.
+                     "create or replace function public.zeus_ddl_logg_hjalp() returns int language sql as $$ select 1 $$;",
+                     "drop function if exists zeus_ddl_logg_hjalp();",
+                     "create materialized view zeus_ddl_logg_mv as select 1;",
                      "create constraint trigger k after insert on public.zeus_ddl_logg deferrable initially deferred"
                      " for each row execute function f();",
                      "drop trigger if exists k on zeus_ddl_logg;", "alter table zeus_ddl_logg add column y int;"):
