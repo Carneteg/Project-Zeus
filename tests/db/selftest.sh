@@ -952,4 +952,31 @@ if [ "$(printf '%s\n' "$a307" | grep -cx 'st307:6/6')" = "2" ] \
 else
   echo "307: $a307" >&2; fail=1
 fi
+# 311: tre kantfall i 308:s läsfunktion (Qodo på #797; Tobias: "Merga nu + uppföljning"). I en kastbar kopia:
+# självtestet, mutationsproven (varje fall fångas), återställningen (308:s funktion ordagrant, md5 och rättigheter,
+# självtestet borta, 308:s självtest grönt), en ny körning av 311, en andra körning (idempotent) och självtestet igen.
+db311="${DB}_311_$$"
+createdb --template="$DB" -- "$db311"
+if a311=$({ echo "select 'st311:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_projekt_lage_311();";
+            cat "$DIR/projekt_lage_311.sql"; echo;
+            cat "$REPO/supabase/rollback/311_projektlage_kantfall.sql"; echo;
+            echo "select 'efter_ater:' || md5(prosrc) || ':' || proacl::text || ':' || (select count(*) from pg_proc where proname = 'zeus_selftest_projekt_lage_311') from pg_proc where oid = 'zeus_projektens_lage()'::regprocedure;";
+            echo "select 'st308:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_projekt_lage_308();";
+            cat "$REPO/supabase/migrations/311_projektlage_kantfall.sql"; echo;
+            cat "$REPO/supabase/migrations/311_projektlage_kantfall.sql"; echo;
+            echo "select 'st311:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_projekt_lage_311();"; } \
+          | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db311" 2>&1); then
+  dropdb -- "$db311"
+else
+  dropdb -- "$db311"; echo "311 mutationsprov, återställning och omkörning misslyckades: $a311" >&2; fail=1
+fi
+n311=$(printf '%s\n' "$a311" | grep -c ' fångas av ' || true)
+v311=$(grep -cE '^select pg_temp\.mutera311\(' "$DIR/projekt_lage_311.sql")
+if [ "$(printf '%s\n' "$a311" | grep -cx 'st311:5/5')" = "2" ] && [ "$n311" = "$v311" ] \
+   && printf '%s\n' "$a311" | grep -qx 'st308:11/11' \
+   && printf '%s\n' "$a311" | grep -qx 'efter_ater:b52fc1bc9b03a778164e63a5174f84f9:{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}:0'; then
+  echo "311: självtest 5/5, mutationsprov $n311/$v311, återställning till 308 (308:s självtest 11/11), omkörning och självtest 5/5 igen ok"
+else
+  echo "311 (mutationsprov $n311/$v311): $a311" >&2; fail=1
+fi
 exit $fail

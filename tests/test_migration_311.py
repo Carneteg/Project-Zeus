@@ -1,0 +1,103 @@
+"""311: tre kantfall i 308:s zeus_projektens_lage() (Qodo på #797; Tobias: "Merga nu + uppföljning")."""
+import json
+import re
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from scripts import zeus_drift_godkand as z  # noqa: E402
+
+MIG = (ROOT / "supabase/migrations/311_projektlage_kantfall.sql").read_text(encoding="utf-8")
+ATER = (ROOT / "supabase/rollback/311_projektlage_kantfall.sql").read_text(encoding="utf-8")
+M308 = (ROOT / "supabase/migrations/308_projekt_lage.sql").read_text(encoding="utf-8")
+PROV = (ROOT / "tests/db/projekt_lage_311.sql").read_text(encoding="utf-8")
+KEDJA = (ROOT / "tests/db/selftest.sh").read_text(encoding="utf-8")
+SCHEMA = json.loads((ROOT / "contracts/rpc/zeus_projektens_lage.response.schema.json").read_text(encoding="utf-8"))
+FORE_MD5 = "b52fc1bc9b03a778164e63a5174f84f9"
+
+
+def funktion(sql, namn):
+    m = re.search(r"^create or replace function %s\(.*?^end \$\$;" % re.escape(namn), sql, re.S | re.M)
+    return m.group(0) if m else None
+
+
+class Migration311(unittest.TestCase):
+    def test_sjalvtestet_hittas(self):
+        self.assertEqual(z.sjalvtester(MIG), ["zeus_selftest_projekt_lage_311"])
+
+    def test_laser_bara(self):
+        self.assertEqual(z.destruktiva_rader(MIG), [])
+        self.assertEqual(z.transaktionskontroll(MIG), [])
+        fn = funktion(MIG, "zeus_projektens_lage")
+        self.assertIsNotNone(fn)
+        self.assertNotRegex(fn, r"(?i)\b(insert|update|delete)\b")
+
+    def test_bara_308s_funktion_ersatts(self):
+        skapade = re.findall(r"^create or replace function (\w+)\(", MIG, re.M)
+        self.assertEqual(skapade, ["zeus_projektens_lage", "zeus_selftest_projekt_lage_311"])
+
+    def test_fore_versionen_kontrolleras(self):
+        self.assertIn("v <> '%s'" % FORE_MD5, MIG)
+        self.assertIn("Ingenting ändrat.", MIG)
+        self.assertIn("position('311 (Qodo på #797)' in pg_get_functiondef('zeus_projektens_lage()'::regprocedure)) = 0", MIG)
+        self.assertIn("311 (Qodo på #797)", funktion(MIG, "zeus_projektens_lage"))
+
+    def test_samma_signatur_rattigheter_och_search_path(self):
+        fn = funktion(MIG, "zeus_projektens_lage")
+        self.assertTrue(fn.startswith("create or replace function zeus_projektens_lage()\n"
+                                      "returns jsonb language plpgsql stable security definer set search_path = public as $$"))
+        self.assertIn("if not (public.is_admin() or zeus_request_role() in ('service_role', '')) then", fn)
+        self.assertIn("revoke all on function zeus_projektens_lage() from public, anon;", MIG)
+        self.assertIn("grant execute on function zeus_projektens_lage() to authenticated, service_role;", MIG)
+        self.assertIn("revoke all on function zeus_selftest_projekt_lage_311() from public, anon, authenticated, service_role;", MIG)
+
+    def test_kontraktet_och_funktionen_har_samma_nycklar(self):
+        nycklar = re.findall(r"'([a-z_]+)', ", MIG.split("v := v || jsonb_build_array(jsonb_build_object(", 1)[1].split("));", 1)[0])
+        self.assertEqual(sorted(nycklar), sorted(SCHEMA["items"]["required"]))
+
+    def test_de_tre_fallen(self):
+        fn = funktion(MIG, "zeus_projektens_lage")
+        # 1. Förplanen (237) med öppna delar går före baslinjen; baslinjen står kvar i varför.
+        self.assertIn("pl.id = zeus_projekt_fore_plan(bp.id)", fn)
+        self.assertIn("elsif v_bas_text is not null and not v_fore then", fn)
+        self.assertIn("' Planen var godkänd före baslinjen och byggs vidare. ' || v_bas_text", fn)
+        # 2. Urvalets väntan, med orsak; en annan del som kan gå vidare gör fortfarande projektet aktivt.
+        self.assertIn("and zeus_byggorder_vantar(o.id) then", fn)
+        self.assertIn("zeus_byggorder_kallhinder(o.id)", fn)
+        self.assertIn("if v_arbete is null then v_arbete := v_text; v_sedan := o.uppdaterad_at; end if;", fn)
+        # 3. Ägarens valda byggare (210/226), samma villkor som dispatchern (zeus_byggorder_byggare).
+        self.assertIn("zeus_byggorder_agarval(o.id)", fn)
+        self.assertIn("when zeus_byggorder_byggare(o.id) is null", fn)
+        self.assertIn("or v_stopp like 'Ägarens valda byggarmodell%'", fn)
+
+    def test_aterstallningen_ar_308_ordagrant(self):
+        self.assertEqual(funktion(ATER, "zeus_projektens_lage"), funktion(M308, "zeus_projektens_lage"))
+        self.assertIn("revoke all on function zeus_projektens_lage() from public, anon;", ATER)
+        self.assertIn("grant execute on function zeus_projektens_lage() to authenticated, service_role;", ATER)
+        self.assertIn("<> '%s'" % FORE_MD5, ATER)
+        rader = [r for _, r in z.destruktiva_rader(ATER)]
+        self.assertEqual(rader, ["drop function if exists zeus_selftest_projekt_lage_311();"])
+        self.assertEqual(z.transaktionskontroll(ATER), [])
+
+    def test_mutationsprov_och_kedjan(self):
+        self.assertEqual(len(re.findall(r"^select pg_temp\.mutera311\(", PROV, re.M)), 6)
+        self.assertIn("projekt_lage_311.sql", KEDJA)
+        self.assertIn("st311:5/5", KEDJA)
+        self.assertIn("supabase/rollback/311_projektlage_kantfall.sql", KEDJA)
+
+    def test_status(self):
+        status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
+        self.assertIn("311", status["ej_i_drift"] + status["i_drift"])
+        ordning = status["driftordning"]["311"]
+        self.assertIn("Kräver 308", ordning)
+        self.assertIn("C-listad", ordning)
+        self.assertIn("Advisors väntas bli 20/0/160/1 från 20/0/160/1", ordning)
+        self.assertTrue({"308", "210", "226", "237", "250", "280"} <= set(z.forutsattningar("311", MIG, status)))
+        drift_ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))
+        self.assertNotIn("311", drift_ja["migrationer"])
+
+
+if __name__ == "__main__":
+    unittest.main()
