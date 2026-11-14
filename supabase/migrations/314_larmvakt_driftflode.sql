@@ -24,19 +24,24 @@
 --    programmet är mgmt-api, sessionen postgres, och supabase_migrations.schema_migrations har exakt en post för
 --    numret (namn NNN_ eller nyckel zeus-drift-godkand-NNN-) och den posten har nyckeln
 --    zeus-drift-godkand-NNN-<run-id ur markören>, versionen från den här transaktionens start, namnet NNN_<namn>,
---    en sats, och satsen börjar med markörraden. Annars öppnas samma incidentärende som 253 öppnar
---    (ddl:migration:NNN), med orsaken.
+--    en sats, och satsen börjar med markörraden, och posten är skriven av den här transaktionen (radens xmin är
+--    transaktionens XID eller en av dess deltransaktioner, zeus_ddl_egen_rad_314; en post som en annan transaktion
+--    committat under samma sekund räknas inte, Codex på #814). Annars öppnas samma incidentärende som 253 öppnar
+--    (ddl:migration:NNN), med orsaken. Kontrollen faller stängt (Codex på #814): ett fel i prövningen ger ärendet, och
+--    kan ärendet inte öppnas kastas felet, så att transaktionen avbryts och ändringen aldrig committas utan vare sig
+--    godkänt kvitto eller ärende.
 -- 2. zeus_ddl_vakt() (253) ersätts med samma text och ett tillägg märkt 314: en rad utan ägarens ja med flödets
 --    markör (exakt form), mgmt-api och postgres får inget ärende direkt, utan prövas vid commit av kontrolltriggern.
 --    Finns inte kontrolltriggern, eller är den avstängd eller inte uppskjuten, öppnas ärendet direkt som i 253.
 --    Ägarens ja på drift_migration (253) gäller som förut. Samma signatur, ägare, rättigheter, security definer och
 --    search_path. Den installerade källan kontrolleras före ersättningen (md5 av prosrc): bara 253:s version eller
 --    exakt 314:s godtas; annars ändras ingenting.
--- 3. Självtest zeus_selftest_larmvakt_314 (13 delar), rullas tillbaka. Mutationsprov: tests/db/larmvakt_314.sql.
+-- 3. Självtest zeus_selftest_larmvakt_314 (14 delar), rullas tillbaka. Mutationsprov: tests/db/larmvakt_314.sql.
 --
 -- Förfalskning: med full SQL-åtkomst som postgres går allt att efterlikna (också att stänga av händelsetriggern, som
 -- förut). Det billiga sättet, markören ensam från SQL-editorn eller apply_migration/execute_sql, räcker inte: det krävs
--- en post i supabase_migrations.schema_migrations i samma transaktion med flödets nyckel för numret och run-id:t, och
+-- en post i supabase_migrations.schema_migrations skriven av samma transaktion med flödets nyckel för numret och
+-- run-id:t, och
 -- den syns sedan i migrationshistoriken. Det kan inte bli av misstag, och en efterhandskontroll mot GitHub (finns
 -- run-id:t som en körning av zeus-drift-godkand för numret?) avslöjar en förfalskning.
 --
@@ -56,6 +61,43 @@ begin
 end $ordning314$;
 
 -- ================================================================ 1. kontrollen vid commit
+-- 314 (Codex på #814, P1): posten ska vara skriven av den här transaktionen, inte bara under samma sekund. En
+-- uppskjuten kontroll under READ COMMITTED ser poster som andra transaktioner redan har committat. Sant när radens
+-- xmin är transaktionens XID (pg_current_xact_id_if_assigned, som inte tilldelar någon ny), eller en av dess
+-- deltransaktioner: en synlig rad vars xmin fortfarande pågår kan bara vara den egna transaktionens, eftersom rader
+-- från andra pågående transaktioner inte syns. Management API skriver posten utan deltransaktion; självtestet skriver
+-- den i en deltransaktion. En deltransaktions XID är större än transaktionens; xid (32 bitar) görs till xid8 med
+-- transaktionens epok, närmast transaktionens XID.
+create or replace function zeus_ddl_egen_rad_314(p_xmin xid)
+returns boolean language plpgsql stable set search_path = pg_catalog, pg_temp as $$
+declare
+  v_top bigint := pg_current_xact_id_if_assigned()::text::bigint;
+  v_x bigint := p_xmin::text::bigint;
+  v_full bigint;
+begin
+  if v_top is null or v_x is null then
+    return false;
+  end if;
+  if v_x = v_top % 4294967296 then
+    return true;
+  end if;
+  v_full := (v_top / 4294967296) * 4294967296 + v_x;
+  if v_full < v_top - 2147483648 then
+    v_full := v_full + 4294967296;
+  elsif v_full > v_top + 2147483648 then
+    v_full := v_full - 4294967296;
+  end if;
+  if v_full <= v_top then
+    return false;
+  end if;
+  begin
+    return pg_xact_status(v_full::text::xid8) = 'in progress';
+  exception when others then
+    return false;
+  end;
+end $$;
+revoke all on function zeus_ddl_egen_rad_314(xid) from public, anon, authenticated, service_role;
+
 create or replace function zeus_ddl_drift_kvitto_314()
 returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 declare
@@ -66,7 +108,10 @@ declare
   v_ratt int := 0;
   v_antal int := 0;
   v_arende uuid;
+  v_fel text;
 begin
+  -- 314 (Codex på #814, P2): kontrollen faller stängt. Ett fel i prövningen räknas som "inget kvitto" och ger
+  -- ärendet; kan ärendet inte öppnas kastas felet vidare, så att transaktionen (och ändringen) inte committas.
   begin
     v_nr := substring(v_marke from '^([0-9]{3}) Tobias ja i supabase/migrations/DRIFT_JA\.json, zeus-drift-godkand run [0-9]{1,20}$');
     v_run := substring(v_marke from '^[0-9]{3} Tobias ja i supabase/migrations/DRIFT_JA\.json, zeus-drift-godkand run ([0-9]{1,20})$');
@@ -76,6 +121,7 @@ begin
       v_rad := format('select set_config(''zeus.drift_ja'', %L, true);', v_marke) || E'\n';
       select count(*) filter (where s.idempotency_key = 'zeus-drift-godkand-' || v_nr || '-' || v_run
                                 and s.version = to_char(now(), 'YYYYMMDDHH24MISS')
+                                and zeus_ddl_egen_rad_314(s.xmin)
                                 and s.name ~ ('^' || v_nr || '_[a-z0-9_]+$')
                                 and array_length(s.statements, 1) = 1
                                 and left(s.statements[1], length(v_rad)) = v_rad),
@@ -84,9 +130,15 @@ begin
         from supabase_migrations.schema_migrations s
        where s.name like v_nr || '\_%' or s.idempotency_key like 'zeus-drift-godkand-' || v_nr || '-%';
     end if;
-    if v_ratt = 1 and v_antal = 1 then
-      update zeus_ddl_logg set utanfor_flodet = false where id = new.id;
-    else
+  exception when others then
+    v_fel := sqlstate;
+    v_ratt := 0;
+  end;
+  if v_fel is null and v_ratt = 1 and v_antal = 1 then
+    update zeus_ddl_logg set utanfor_flodet = false where id = new.id;
+    return null;
+  end if;
+  begin
       v_arende := zeus_arende_oppna(jsonb_build_object(
         'klass', 'incident', 'kalla', 'ddl_vakt',
         'signatur', coalesce('ddl:migration:' || substring(coalesce(v_marke, '') from '^([0-9]{3})(?: |$)'),
@@ -99,21 +151,21 @@ begin
             || ' från ' || coalesce(nullif(new.app, ''), 'okänt program')
             || ' med driftflödets markör, men supabase_migrations.schema_migrations har ingen ensam post för numret '
             || 'från samma transaktion med flödets nyckel (zeus-drift-godkand-NNN-<run>) och markörraden först '
-            || '(314; ' || v_ratt || ' rätt av ' || v_antal || ' poster). Alla ändringar i sessionen står i zeus_ddl_logg.',
+            || '(314; ' || v_ratt || ' rätt av ' || v_antal || ' poster' || coalesce(', fel i prövningen ' || v_fel, '')
+            || '). Alla ändringar i sessionen står i zeus_ddl_logg.',
         'ansvarig', 'claude', 'migration', v_nr,
         'nasta_atgard', 'Jämför ändringen med migrationerna på main och körningen av zeus-drift-godkand; föreslå '
                         || 'återställning om den saknar underlag. Ägaren frågas bara om ändringen kräver ett nytt mandat.',
         'underlag', jsonb_build_object('app', new.app, 'session', new.session_roll, 'marke', v_marke, 'pid', new.pid,
                                        'kommando', new.kommando, 'objekt', to_jsonb(new.objekt), 'logg', new.id,
-                                       'kvitto_314', jsonb_build_object('ratt', v_ratt, 'poster', v_antal))));
+                                       'kvitto_314', jsonb_build_object('ratt', v_ratt, 'poster', v_antal, 'fel', v_fel))));
+      if v_arende is null then
+        raise exception 'inget ärende';
+      end if;
       update zeus_ddl_logg set arende_id = v_arende where id = new.id;
-    end if;
   exception when others then
-    begin
-      raise warning 'zeus_ddl_drift_kvitto_314: kontrollen kunde inte göras (%)', sqlstate;
-    exception when others then
-      null;
-    end;
+    raise exception '314: kontrollen kunde inte öppna ärendet för en schemaändring utan driftflödets kvitto (% %); ändringen committas inte',
+      sqlstate, left(sqlerrm, 200);
   end;
   return null;
 end $$;
@@ -274,9 +326,10 @@ declare
     '9. utan aktiv kontrolltrigger ger flödets markör ärendet direkt (som i 253)',
     '10. en markör som inte har flödets exakta form ger ärendet direkt',
     '11. en ändring utan markör ger ärendet direkt (ddl:session)',
-    '12. 253:s prov (zeus_selftest_larm_217, ägarens ja på drift_migration) är grönt',
-    '13. vakten, kontrollen och självtestet kan inte anropas av API-rollerna'];
-  fel text[] := array_fill('ej körd'::text, array[13]);
+    '12. kan kontrollen inte öppna ärendet avbryts transaktionen (ändringen committas inte)',
+    '13. 253:s prov (zeus_selftest_larm_217, ägarens ja på drift_migration) är grönt',
+    '14. vakten, kontrollen och självtestet kan inte anropas av API-rollerna'];
+  fel text[] := array_fill('ej körd'::text, array[14]);
   c record;
   r record;
   v_run text := '3140314';
@@ -386,7 +439,37 @@ begin
       when others then fel[c.fall] := 'fel: ' || sqlstate || ' ' || left(sqlerrm, 200);
     end;
   end loop;
-  -- 12.
+  -- 12. zeus_arende_oppna kastar fel (ersatt i deltransaktionen): kontrollen ska kasta, inte svälja.
+  begin
+    set constraints zeus_ddl_drift_kvitto_314 immediate;
+    set constraints zeus_ddl_drift_kvitto_314 deferred;
+    perform set_config('zeus.drift_ja', '', true);
+    execute replace(pg_get_functiondef('zeus_arende_oppna(jsonb)'::regprocedure), 'begin
+  insert into zeus_arende', 'begin
+  raise exception ''prov 314: ärendet går inte att öppna'';
+  insert into zeus_arende');
+    if position('prov 314: ärendet går inte att öppna' in pg_get_functiondef('zeus_arende_oppna(jsonb)'::regprocedure)) = 0 then
+      fel[12] := 'zeus_arende_oppna kunde inte ersättas i provet';
+    else
+      perform set_config('zeus.drift_ja', '911 Tobias ja i supabase/migrations/DRIFT_JA.json, zeus-drift-godkand run ' || v_run, true);
+      perform set_config('application_name', 'mgmt-api', true);
+      create table zeus_selftest_314_prov (a int);
+      v_text := null;
+      begin
+        set constraints zeus_ddl_drift_kvitto_314 immediate;
+      exception when others then
+        v_text := sqlerrm;
+      end;
+      fel[12] := case when v_text is null then 'kontrollen svalde felet: inget fel vid commit'
+                      when position('ändringen committas inte' in v_text) = 0 then 'fel av annat slag: ' || left(v_text, 200)
+                      else null end;
+    end if;
+    raise exception using errcode = 'ZZ314', message = 'prov 314 rullas tillbaka';
+  exception
+    when sqlstate 'ZZ314' then null;
+    when others then fel[12] := 'fel: ' || sqlstate || ' ' || left(sqlerrm, 200);
+  end;
+  -- 13.
   begin
     k := 0;
     v_text := null;
@@ -394,15 +477,18 @@ begin
       k := k + 1;
       if r.ok is not true then v_text := coalesce(v_text || '; ', '') || r.test; end if;
     end loop;
-    fel[12] := case when k = 0 then 'inga rader' else left(v_text, 300) end;
+    fel[13] := case when k = 0 then 'inga rader' else left(v_text, 300) end;
   exception when others then
-    fel[12] := 'fel: ' || sqlstate || ' ' || left(sqlerrm, 200);
+    fel[13] := 'fel: ' || sqlstate || ' ' || left(sqlerrm, 200);
   end;
-  -- 13.
-  fel[13] := (select case
+  -- 14.
+  fel[14] := (select case
     when has_function_privilege('anon', 'zeus_ddl_drift_kvitto_314()', 'execute')
       or has_function_privilege('authenticated', 'zeus_ddl_drift_kvitto_314()', 'execute')
-      or has_function_privilege('service_role', 'zeus_ddl_drift_kvitto_314()', 'execute') then 'kontrollen kan anropas av en API-roll'
+      or has_function_privilege('service_role', 'zeus_ddl_drift_kvitto_314()', 'execute')
+      or has_function_privilege('anon', 'zeus_ddl_egen_rad_314(xid)', 'execute')
+      or has_function_privilege('authenticated', 'zeus_ddl_egen_rad_314(xid)', 'execute')
+      or has_function_privilege('service_role', 'zeus_ddl_egen_rad_314(xid)', 'execute') then 'kontrollen kan anropas av en API-roll'
     when has_function_privilege('anon', 'zeus_ddl_vakt()', 'execute')
       or has_function_privilege('authenticated', 'zeus_ddl_vakt()', 'execute')
       or has_function_privilege('service_role', 'zeus_ddl_vakt()', 'execute') then 'vakten kan anropas av en API-roll'
@@ -410,7 +496,7 @@ begin
       or has_function_privilege('authenticated', 'zeus_selftest_larmvakt_314()', 'execute')
       or has_function_privilege('service_role', 'zeus_selftest_larmvakt_314()', 'execute') then 'självtestet kan köras av en API-roll'
     else null end);
-  for k in 1 .. 13 loop
+  for k in 1 .. 14 loop
     test := namn[k];
     ok := fel[k] is null;
     detalj := coalesce(fel[k], 'ok');

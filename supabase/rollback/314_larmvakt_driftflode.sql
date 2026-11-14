@@ -1,6 +1,6 @@
 -- Återställning av 314: zeus_ddl_vakt blir 253:s version ordagrant (en körning med driftflödets markör men utan ägarens
 -- ja på drift_migration blir ett incidentärende direkt), med samma rättigheter. Kontrolltriggern
--- zeus_ddl_drift_kvitto_314, dess funktion och självtestet tas bort. Inga rader ändras och inga ärenden öppnas igen.
+-- zeus_ddl_drift_kvitto_314, dess funktioner (zeus_ddl_drift_kvitto_314, zeus_ddl_egen_rad_314) och självtestet tas bort. Inga rader ändras och inga ärenden öppnas igen.
 -- Den installerade källan kontrolleras först (md5 av prosrc): är den 314:s ersätts den med 253:s; är den redan 253:s
 -- görs ingen ersättning; annars stannar återställningen och ingenting ändras. Efteråt kontrolleras att källan är 253:s.
 
@@ -109,6 +109,7 @@ begin
 end $vantande314$;
 drop trigger if exists zeus_ddl_drift_kvitto_314 on zeus_ddl_logg;
 drop function if exists zeus_ddl_drift_kvitto_314();
+drop function if exists zeus_ddl_egen_rad_314(xid);
 drop function if exists zeus_selftest_larmvakt_314();
 
 do $efter314$

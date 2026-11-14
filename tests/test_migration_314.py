@@ -45,7 +45,7 @@ class Migration314(unittest.TestCase):
 
     def test_skapade_funktioner(self):
         self.assertEqual(re.findall(r"^create or replace function (\w+)\(", MIG, re.M),
-                         ["zeus_ddl_drift_kvitto_314", "zeus_selftest_larmvakt_314"])
+                         ["zeus_ddl_egen_rad_314", "zeus_ddl_drift_kvitto_314", "zeus_selftest_larmvakt_314"])
         self.assertTrue(VAKT314.startswith("create or replace function zeus_ddl_vakt()\n"))
 
     def test_vakten_ar_253_med_tillagget(self):
@@ -88,8 +88,30 @@ class Migration314(unittest.TestCase):
         self.assertIn("s.idempotency_key = 'zeus-drift-godkand-' || v_nr || '-' || v_run", KONTROLL)
         self.assertIn("and s.version = to_char(now(), 'YYYYMMDDHH24MISS')", KONTROLL)
         self.assertIn("and s.name ~ ('^' || v_nr || '_[a-z0-9_]+$')", KONTROLL)
-        self.assertIn("if v_ratt = 1 and v_antal = 1 then", KONTROLL)
         self.assertIn("new.app = 'mgmt-api' and new.session_roll = 'postgres'", KONTROLL)
+
+    def test_posten_ar_transaktionens_egen(self):
+        """Codex på #814, P1: xmin, inte bara sekunden."""
+        self.assertIn("and zeus_ddl_egen_rad_314(s.xmin)", KONTROLL)
+        hjalp = re.search(r"^create or replace function zeus_ddl_egen_rad_314\(p_xmin xid\).*?^end \$\$;", MIG, re.S | re.M).group(0)
+        self.assertIn("v_top bigint := pg_current_xact_id_if_assigned()::text::bigint;", hjalp)
+        self.assertNotIn("pg_current_xact_id()", hjalp)
+        self.assertIn("if v_x = v_top % 4294967296 then", hjalp)
+        self.assertIn("if v_full <= v_top then", hjalp)
+        self.assertIn("return pg_xact_status(v_full::text::xid8) = 'in progress';", hjalp)
+        self.assertIn("revoke all on function zeus_ddl_egen_rad_314(xid) from public, anon, authenticated, service_role;", MIG)
+        self.assertIn("lånad post ger ärende", PROV)
+        self.assertIn("select pg_temp.rott_lanad('kontrollen prövar inte att posten är transaktionens egen');", PROV)
+
+    def test_kontrollen_faller_stangt(self):
+        """Codex på #814, P2: ett fel sväljs aldrig; utan ärende kastas felet och transaktionen avbryts."""
+        self.assertNotIn("raise warning", KONTROLL)
+        self.assertNotIn("then\n      null;", KONTROLL)
+        self.assertIn("raise exception '314: kontrollen kunde inte öppna ärendet", KONTROLL)
+        self.assertIn("ändringen committas inte", KONTROLL)
+        self.assertIn("v_fel := sqlstate;", KONTROLL)
+        self.assertIn("if v_fel is null and v_ratt = 1 and v_antal = 1 then", KONTROLL)
+        self.assertIn("'12. kan kontrollen inte öppna ärendet avbryts transaktionen", MIG)
 
     def test_kontrolltriggern_ar_uppskjuten(self):
         self.assertIn("create constraint trigger zeus_ddl_drift_kvitto_314 after insert on zeus_ddl_logg\n"
@@ -108,15 +130,16 @@ class Migration314(unittest.TestCase):
         rader = [r for _, r in z.destruktiva_rader(ATER)]
         self.assertEqual(rader, ["drop trigger if exists zeus_ddl_drift_kvitto_314 on zeus_ddl_logg;",
                                  "drop function if exists zeus_ddl_drift_kvitto_314();",
+                                 "drop function if exists zeus_ddl_egen_rad_314(xid);",
                                  "drop function if exists zeus_selftest_larmvakt_314();"])
 
     def test_mutationsprov_och_kedjan(self):
-        self.assertEqual(len(re.findall(r"^select pg_temp\.(?:mutera314|rott)\(", PROV, re.M)), 13)
+        self.assertEqual(len(re.findall(r"^select pg_temp\.(?:mutera314|rott|rott_lanad)\(", PROV, re.M)), 15)
         self.assertIn("larmvakt_314.sql", KEDJA)
-        self.assertIn("st314:13/13", KEDJA)
+        self.assertIn("st314:14/14", KEDJA)
         self.assertIn("supabase/rollback/314_larmvakt_driftflode.sql", KEDJA)
         self.assertIn("efter_ater:%s:{postgres=X/postgres}:0:0" % FORE_MD5, KEDJA)
-        self.assertIn("efter_om:%s:{postgres=X/postgres}:2:1" % NY_MD5, KEDJA)
+        self.assertIn("efter_om:%s:{postgres=X/postgres}:3:1" % NY_MD5, KEDJA)
 
     def test_status(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))

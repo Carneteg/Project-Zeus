@@ -1019,13 +1019,13 @@ else
 fi
 # 314: DDL-vakten godtar en körning från zeus-drift-godkand (Tobias 2026-11-14: "Stäng historiska + rätta vakten"). I en
 # kastbar kopia: självtestet, mutationsproven (varje skyddat fall fångas; självtestet också inne i en transaktion med
-# väntande kontroller, som torrkörningen), återställningen (253:s vakt ordagrant, md5 och rättigheter, kontrollen,
+# väntande kontroller, som torrkörningen; en post som en annan transaktion committat under samma sekund ger ärende), återställningen (253:s vakt ordagrant, md5 och rättigheter, kontrollen,
 # kontrolltriggern och självtestet borta, 217:s prov grönt), återställningen igen (ingen ersättning), en ny körning av
 # 314, en andra körning (idempotent) och självtestet igen. Sist: en okänd källtext i vakten stoppar återställningen.
 db314="${DB}_314_$$"
 createdb --template="$DB" -- "$db314"
 st314="select 'st314:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_larmvakt_314();"
-lage314="md5(prosrc) || ':' || proacl::text || ':' || (select count(*) from pg_proc where proname in ('zeus_selftest_larmvakt_314', 'zeus_ddl_drift_kvitto_314')) || ':' || (select count(*) from pg_trigger where tgname = 'zeus_ddl_drift_kvitto_314') from pg_proc where oid = 'zeus_ddl_vakt()'::regprocedure"
+lage314="md5(prosrc) || ':' || proacl::text || ':' || (select count(*) from pg_proc where proname in ('zeus_selftest_larmvakt_314', 'zeus_ddl_drift_kvitto_314', 'zeus_ddl_egen_rad_314')) || ':' || (select count(*) from pg_trigger where tgname = 'zeus_ddl_drift_kvitto_314') from pg_proc where oid = 'zeus_ddl_vakt()'::regprocedure"
 if ! a314=$({ echo "$st314";
             cat "$DIR/larmvakt_314.sql"; echo;
             cat "$REPO/supabase/rollback/314_larmvakt_driftflode.sql"; echo;
@@ -1054,17 +1054,18 @@ fi
 o314e=$(psql -X -q -A -t -d "$db314" -c "select $lage314")
 dropdb -- "$db314"
 n314=$(printf '%s\n' "$a314" | grep -c ' fångas av ' || true)
-v314=$(grep -cE '^select pg_temp\.(mutera314|rott)\(' "$DIR/larmvakt_314.sql")
-if [ "$(printf '%s\n' "$a314" | grep -cx 'st314:13/13')" = "2" ] && [ "$n314" = "$v314" ] \
+v314=$(grep -cE '^select pg_temp\.(mutera314|rott|rott_lanad)\(' "$DIR/larmvakt_314.sql")
+if [ "$(printf '%s\n' "$a314" | grep -cx 'st314:14/14')" = "2" ] && [ "$n314" = "$v314" ] \
+   && printf '%s\n' "$a314" | grep -q 'lånad post ger ärende' \
    && printf '%s\n' "$a314" | grep -qx 'efter_ater:5799e0980585bc952648b25442762f36:{postgres=X/postgres}:0:0' \
    && printf '%s\n' "$a314" | grep -qx 'efter_ater2:5799e0980585bc952648b25442762f36:{postgres=X/postgres}:0:0' \
    && printf '%s\n' "$a314" | grep -q 'redan 253:s version' \
    && [ "$(printf '%s\n' "$a314" | grep -E '^st217:' | awk -F'[:/]' '$2==$3 && $3>0' | wc -l)" = "1" ] \
-   && printf '%s\n' "$a314" | grep -qx 'efter_om:00c0d3163a4f1974d95bb436e2b30fd9:{postgres=X/postgres}:2:1' \
+   && printf '%s\n' "$a314" | grep -qx 'efter_om:00c0d3163a4f1974d95bb436e2b30fd9:{postgres=X/postgres}:3:1' \
    && printf '%s\n' "$a314" | grep -q 'redan 314:s tillägg' \
    && [ "$okand314" = "stannade" ] && [ -n "$o314f" ] && [ "$o314f" = "$o314e" ] \
    && [ "${o314e%%:*}" != "00c0d3163a4f1974d95bb436e2b30fd9" ] && [ "${o314e##*:}" = "1" ]; then
-  echo "314: självtest 13/13, mutationsprov $n314/$v314, återställning till 253 (217:s prov grönt), återställning igen utan ersättning, omkörning och självtest 13/13 igen, okänd källa stoppar återställningen ok"
+  echo "314: självtest 14/14, mutationsprov $n314/$v314 (lånad post från en annan transaktion ger ärende), återställning till 253 (217:s prov grönt), återställning igen utan ersättning, omkörning och självtest 14/14 igen, okänd källa stoppar återställningen ok"
 else
   echo "314 (mutationsprov $n314/$v314): $a314; okänd källa: $okand314 ($o314f -> $o314e)" >&2; fail=1
 fi

@@ -1,5 +1,5 @@
 -- 314: mutationsprov för DDL-vaktens godkännande av driftflödet (Tobias 2026-11-14: "Stäng historiska + rätta vakten").
--- Självtestet zeus_selftest_larmvakt_314 ska vara grönt i alla 13 delar, också inne i en transaktion som redan har
+-- Självtestet zeus_selftest_larmvakt_314 ska vara grönt i alla 14 delar, också inne i en transaktion som redan har
 -- väntande kontroller (som torrkörningen i zeus-drift-godkand). Varje mutation tar bort ett skydd i den installerade
 -- vakten (zeus_ddl_vakt), kontrollen (zeus_ddl_drift_kvitto_314), kontrolltriggern eller rättigheterna och ska ge rött
 -- i just det fallet; selftest.sh räknar raderna "... fångas av ...". Varje mutation görs i en egen transaktion och
@@ -13,7 +13,7 @@ begin
     if r.ok is not true then fel := fel || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
   end loop;
   if fel <> '' then raise exception '314: självtestet är rött: %', fel; end if;
-  if n <> 13 then raise exception '314: självtestet gav % rader, väntade 13', n; end if;
+  if n <> 14 then raise exception '314: självtestet gav % rader, väntade 14', n; end if;
 end $$;
 
 -- Som torrkörningen: flödets markör och en schemaändring som väntar på kontrollen när självtestet körs.
@@ -31,7 +31,7 @@ begin
     n := n + 1;
     if r.ok is not true then fel := fel || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
   end loop;
-  if fel <> '' or n <> 13 then raise exception '314: självtestet med väntande kontroller: % (% rader)', fel, n; end if;
+  if fel <> '' or n <> 14 then raise exception '314: självtestet med väntande kontroller: % (% rader)', fel, n; end if;
   -- Den väntande raden är kvar och prövas vid commit (här finns ingen post, så den får ärendet).
   set constraints zeus_ddl_drift_kvitto_314 immediate;
   if not exists (select 1 from zeus_ddl_logg l join zeus_arende a on a.id = l.arende_id
@@ -98,7 +98,7 @@ select pg_temp.mutera314('zeus_ddl_drift_kvitto_314()', 'and s.version = to_char
 rollback;
 -- 8. Kontrollen godtar fler poster för samma nummer.
 begin;
-select pg_temp.mutera314('zeus_ddl_drift_kvitto_314()', 'if v_ratt = 1 and v_antal = 1 then', 'if v_ratt = 1 then', array[6],
+select pg_temp.mutera314('zeus_ddl_drift_kvitto_314()', 'and v_ratt = 1 and v_antal = 1 then', 'and v_ratt = 1 then', array[6],
                          'kontrollen godtar en omkörning');
 rollback;
 -- 9. Kontrollen prövar inte att markörraden står först.
@@ -113,7 +113,7 @@ select pg_temp.mutera314('zeus_ddl_drift_kvitto_314()', 'update zeus_ddl_logg se
 rollback;
 -- 11. Kontrollen godtar allt.
 begin;
-select pg_temp.mutera314('zeus_ddl_drift_kvitto_314()', 'if v_ratt = 1 and v_antal = 1 then', 'if true then', array[3],
+select pg_temp.mutera314('zeus_ddl_drift_kvitto_314()', 'if v_fel is null and v_ratt = 1 and v_antal = 1 then', 'if true then', array[3],
                          'kontrollen godtar utan post');
 rollback;
 -- 12. Kontrolltriggern körs direkt (inte uppskjuten): posten som skrivs efter ändringen syns inte.
@@ -128,5 +128,91 @@ rollback;
 -- 13. Kontrollen kan anropas av service_role.
 begin;
 grant execute on function zeus_ddl_drift_kvitto_314() to service_role;
-select pg_temp.rott('kontrollen öppen för service_role', array[13]);
+select pg_temp.rott('kontrollen öppen för service_role', array[14]);
 rollback;
+-- 14. Kontrollen sväljer felet när ärendet inte kan öppnas (Codex på #814, P2).
+begin;
+select pg_temp.mutera314('zeus_ddl_drift_kvitto_314()', '    raise exception ''314: kontrollen kunde inte öppna ärendet',
+                         '    raise warning ''314: kontrollen kunde inte öppna ärendet', array[12],
+                         'kontrollen sväljer felet');
+rollback;
+
+-- Codex på #814, P1: en post som en annan transaktion redan har committat, med rätt nyckel, run-id, namn, markörrad
+-- och den här transaktionens sekund som version, får inte lånas. Posten committas först; transaktionen startar sedan i
+-- just den sekunden (pg_sleep_until), så att bara xmin skiljer posten från en egen. Körs en gång som den är (ärende)
+-- och en gång med xmin-villkoret borttaget (mutationen ska då godta posten).
+do $$ begin
+  if to_regclass('supabase_migrations.schema_migrations') is null then
+    create schema supabase_migrations;
+    create table supabase_migrations.schema_migrations (version text primary key, statements text[], name text,
+                                                        created_by text, idempotency_key text unique, rollback text[]);
+  end if;
+end $$;
+create function pg_temp.lanad_sekund(p text) returns text language plpgsql as $$
+begin
+  if to_char(now(), 'YYYYMMDDHH24MISS') <> p then
+    raise exception '314: provet missade sekunden (% mot %)', to_char(now(), 'YYYYMMDDHH24MISS'), p;
+  end if;
+  return 'sekund ' || p;
+end $$;
+create function pg_temp.lanad_utfall() returns text language plpgsql as $$
+declare v_utanfor boolean; v_arende uuid;
+begin
+  select l.utanfor_flodet, l.arende_id into v_utanfor, v_arende from zeus_ddl_logg l
+   where l.pid = pg_backend_pid() and l.objekt @> array['public.zeus_prov_314_lanad'] order by l.id desc limit 1;
+  return case when v_utanfor is null then 'ingen rad' when not v_utanfor and v_arende is null then 'godtagen'
+              when v_utanfor and v_arende is not null then 'arende' else 'oklar' end;
+end $$;
+create function pg_temp.rott_lanad(p_mutation text) returns text language plpgsql as $$
+begin
+  if pg_temp.lanad_utfall() <> 'godtagen' then
+    raise exception '314: mutationen (%) fångades inte: den lånade posten gav %', p_mutation, pg_temp.lanad_utfall();
+  end if;
+  return p_mutation || ' fångas av {lånad post}';
+end $$;
+
+select to_char(date_trunc('second', clock_timestamp()) + interval '2 s', 'YYYYMMDDHH24MISS') as mal314,
+       (date_trunc('second', clock_timestamp()) + interval '2.05 s')::text as start314 \gset
+insert into supabase_migrations.schema_migrations (version, statements, name, idempotency_key)
+values (:'mal314', array[$m$select set_config('zeus.drift_ja', '911 Tobias ja i supabase/migrations/DRIFT_JA.json, zeus-drift-godkand run 3140314', true);
+-- lånad post$m$], '911_lanad_314', 'zeus-drift-godkand-911-3140314');
+select pg_sleep_until(:'start314'::timestamptz) is not null as vantat;
+begin;
+select pg_temp.lanad_sekund(:'mal314');
+select set_config('zeus.drift_ja', '911 Tobias ja i supabase/migrations/DRIFT_JA.json, zeus-drift-godkand run 3140314', true) is not null as markor;
+select set_config('application_name', 'mgmt-api', true) is not null as app;
+create table zeus_prov_314_lanad (a int);
+set constraints zeus_ddl_drift_kvitto_314 immediate;
+do $$ begin
+  if pg_temp.lanad_utfall() <> 'arende' then
+    raise exception '314: en post från en annan transaktion under samma sekund gav %', pg_temp.lanad_utfall();
+  end if;
+  raise notice 'lånad post ger ärende';
+end $$;
+rollback;
+delete from supabase_migrations.schema_migrations where name = '911_lanad_314';
+
+-- 15. Kontrollen prövar inte att posten är transaktionens egen (xmin): den lånade posten godtas.
+select to_char(date_trunc('second', clock_timestamp()) + interval '2 s', 'YYYYMMDDHH24MISS') as mal314,
+       (date_trunc('second', clock_timestamp()) + interval '2.05 s')::text as start314 \gset
+insert into supabase_migrations.schema_migrations (version, statements, name, idempotency_key)
+values (:'mal314', array[$m$select set_config('zeus.drift_ja', '911 Tobias ja i supabase/migrations/DRIFT_JA.json, zeus-drift-godkand run 3140314', true);
+-- lånad post$m$], '911_lanad_314', 'zeus-drift-godkand-911-3140314');
+select pg_sleep_until(:'start314'::timestamptz) is not null as vantat;
+begin;
+select pg_temp.lanad_sekund(:'mal314');
+do $$ begin
+  execute replace(pg_get_functiondef('zeus_ddl_drift_kvitto_314()'::regprocedure),
+                  '                                and zeus_ddl_egen_rad_314(s.xmin)
+', '');
+  if position('zeus_ddl_egen_rad_314' in pg_get_functiondef('zeus_ddl_drift_kvitto_314()'::regprocedure)) > 0 then
+    raise exception 'mutationen (xmin) hittar inte texten';
+  end if;
+end $$;
+select set_config('zeus.drift_ja', '911 Tobias ja i supabase/migrations/DRIFT_JA.json, zeus-drift-godkand run 3140314', true) is not null as markor;
+select set_config('application_name', 'mgmt-api', true) is not null as app;
+create table zeus_prov_314_lanad (a int);
+set constraints zeus_ddl_drift_kvitto_314 immediate;
+select pg_temp.rott_lanad('kontrollen prövar inte att posten är transaktionens egen');
+rollback;
+delete from supabase_migrations.schema_migrations where name = '911_lanad_314';
