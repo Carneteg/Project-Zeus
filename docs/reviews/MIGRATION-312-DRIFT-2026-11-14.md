@@ -85,3 +85,11 @@ select set_config('zeus.drift_ja', '312 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Avläsning i drift (Claude, 2026-11-14)
+
+Avläst med select efter körningen:
+
+- `zeus_projekt_paus_slutfor(uuid)`: security definer, EXECUTE bara för postgres, md5 av källan `dadd07a1cf6940b5ff8e4e6f5cc0f75a` = 312:s version (låser `board_projects` före `zeus_projekt_paus`).
+- `zeus_selftest_paus_lasordning_312()`: security definer, bara postgres.
+- Självtest i drift 7/7 och advisors 20/0/160/1 (oförändrade) enligt körningen ovan.
