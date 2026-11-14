@@ -69,6 +69,13 @@ begin
   perform pg_temp.denied311(format('select pg_temp.reserve311(%L::jsonb,%L,%L,1,%L::uuid)',r,'success-request-311',repeat('b',64),'00000000-0000-4000-8000-000000000313'),'zeus_redan_kort');
   perform pg_temp.check311('successful replay on another HTTP request is already-run',true);
 
+  -- A successful result never authorizes another transport, even when billed 0 kr.
+  a:=pg_temp.reserve311(r,'free-success-request-311',repeat('c',64),1);
+  update zeus_vaxel_log set status='klar',kostnad_sek=0 where id=(a->'rad'->>'id')::uuid;
+  perform pg_temp.denied311(format('select pg_temp.reserve311(%L::jsonb,%L,%L,1,%L::uuid)',
+    r,'free-success-request-311',repeat('c',64),'00000000-0000-4000-8000-000000000314'),'zeus_redan_kort');
+  perform pg_temp.check311('successful zero-cost result still blocks a new HTTP request',true);
+
   perform pg_temp.denied311(format('select pg_temp.reserve311(%L::jsonb,%L,%L,2)',r,'request-311-gap',repeat('a',64)),
     'försöksordinal');
   perform pg_temp.check311('ordinal gap rejected',true);

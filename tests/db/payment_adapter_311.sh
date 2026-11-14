@@ -11,6 +11,26 @@ cleanup() { dropdb --if-exists -- "$VDB"; dropdb --if-exists -- "$DB"; rm -rf "$
 trap cleanup EXIT
 createdb --template="$BASE" -- "$DB"
 psql -X -v ON_ERROR_STOP=1 -q -d "$DB" -f "$DIR/payment_adapter_311.sql"
+# Lock the status clause independently of the cost clause: klar/0 is still final.
+createdb --template="$DB" -- "$VDB"
+psql -X -v ON_ERROR_STOP=1 -q -d "$VDB" <<'SQL'
+do $mutate_status311$
+declare definition text; body text; changed text;
+begin
+  select pg_get_functiondef(oid),prosrc into definition,body from pg_proc
+    where oid='zeus_vaxel_reservera_311(jsonb,text,text,integer,uuid,boolean)'::regprocedure;
+  changed:=replace(body,' or v.status<>''fel''','');
+  if changed=body then raise exception '311 mutation: status clause not found'; end if;
+  execute replace(definition,body,changed);
+end $mutate_status311$;
+SQL
+if psql -X -v ON_ERROR_STOP=1 -q -d "$VDB" -f "$DIR/payment_adapter_311.sql" >"$TMP/status-mutant" 2>&1; then
+  echo '311 FAIL: deleting the status condition survived the behavioral cases' >&2; exit 1
+fi
+grep -q '311 FAIL: expected denial zeus_redan_kort' "$TMP/status-mutant"
+grep -q 'free-success-request-311' "$TMP/status-mutant"
+echo '311 PASS: zero-cost success catches deletion of the status condition'
+dropdb -- "$VDB"
 cat >"$TMP/reserve.sql" <<'SQL'
 begin;
 with r as (

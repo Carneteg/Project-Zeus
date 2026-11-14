@@ -48,7 +48,7 @@ Noll rader, fel rad, förlorad kvittens och dubbletter stoppar utan fallback.
 - En kastbar Postgres16-kopia byggdes från repots migrationsreplay med
   Supabase-stubbar. Samtliga senare uppskjutna 276/279–281/285/287/294–295/
   297/299/302/303 applicerades också före slutproven.
-- 22 rollbackbundna beteende-/säkerhetsfall passerar, inklusive riktig
+- 23 rollbackbundna beteende-/säkerhetsfall passerar, inklusive riktig
   V5-rådsstart, avvisad logg efter betalreservation, fallback och okänd kostnad.
 - Två samtidiga PostgreSQL-sessioner med samma identitet ger exakt en ny
   reservation, en dubblett och en ledgerpost.
@@ -56,7 +56,7 @@ Noll rader, fel rad, förlorad kvittens och dubbletter stoppar utan fallback.
   porten, tar bort självtestet och bevarar ledgern. Två återinstallationer, samma beteendeprov och
   de sex produktionssäkra gränssjälvtesten passerar därefter.
 
-De 22 beteendefallen och samtidighets-/rollbackproven ligger i ordinarie
+De 23 beteendefallen och samtidighets-/rollbackproven ligger i ordinarie
 databas-CI via `tests/db/payment_adapter_311.sh`. Inga provideranrop gjordes.
 En tom Supabase-provgren skapades och togs bort; den fastnade vid historisk
 migration 217. Ingen kandidatinstallation eller pilot aktiverades där. Två nya
@@ -70,7 +70,14 @@ Chatt-/CI-kostnad är okänd; inga nya betalda modellprov startades.
 Anrop utan explicit idempotensnyckel får en requestnyckel per HTTP-anrop.
 De skyddas mot dubbla försök inom anropet, men kan inte identifieras som
 samma avsikt efter en helt ny HTTP-begäran. V5 kräver därför explicit nyckel.
-Detta ändrar inte befintliga klientkontrakt eller försöksgränser.
+Detta skärper 036:s klientkontrakt: ett nytt HTTP-försök med samma nyckel
+kräver att alla tidigare försök för nyckeln avslutats som `fel` för exakt
+0 kr och att request-hashen är oförändrad. Ett lyckat anrop, även för 0 kr,
+ett fel med kostnad, osäker kostnad eller ändrad request ger 409 `redan_kort`.
+Exempel är ett ogiltigt typat beslut eller en governance-eskalering som
+bokförts som `fel` med kostnad, och en omkörning som ändrar prompten under
+samma nyckel. Då behövs avstämning; återanvänd inte nyckeln för att framtvinga
+ett nytt betalsteg. Befintliga försöksgränser inom ett HTTP-anrop består.
 
 ## Införande, risk och återställning
 
@@ -97,3 +104,13 @@ Ordinarie workflow-dispatch saknas i anslutna verktyg; gh API svarar Forbidden
 och browserverktyg saknas. Ingen direkt produktions-SQL används som ersättning.
 Inget DRIFT_JA har förts in. Codex äger fortsatt uppföljning. Runnerns externa slutavräkning är ett separat arbete och ingår inte
 i denna provideradapter.
+
+## Claudes slutläsning och rättningar efter 3f3df358
+
+Review 5905515035 godkänner efter rättning av STATUS-mönstret och dessa
+dokumentationsuppgifter. Båda är rättade; README anger 197 HTTP-prov.
+Ett 23:e beteendefall prövar `klar` för 0 kr med ny HTTP-identitet och samma
+nyckel. Det låser statusvillkoret även när kostnadsvillkoret inte kan göra det.
+Produktionsmigrationen ändras inte: SHA-256
+`8a253d440a1a2538a43c41458e0d2b99a05aec26be17ee4ec4f313fc721d0048`.
+Det nya provet och statusvillkorets mutation verifieras före slutkvittot.
