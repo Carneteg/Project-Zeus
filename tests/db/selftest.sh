@@ -1044,4 +1044,22 @@ if [ "$(printf '%s\n' "$a313" | grep -cx 'st313:5/5')" = "2" ] && [ "$n313" = "$
 else
   echo "313 (mutationsprov $n313/$v313): $a313" >&2; fail=1
 fi
+# Qodo på #810: en ändrad 313-källa som behåller 313:s kommentar är okänd; migrationen stannar och ändrar ingenting.
+db313k="${DB}_313k_$$"
+createdb --template="$DB" -- "$db313k"
+$Q -d "$db313k" -c "do \$k\$ begin execute replace(pg_get_functiondef('zeus_projektens_lage()'::regprocedure), 'Nästa del har ingen byggorder', 'Nästa del har ingen byggorder ännu'); end \$k\$;" >/dev/null
+k313f=$(psql -X -q -A -t -d "$db313k" -c "select md5(prosrc) || ':' || (position('313 (Qodo på #797)' in prosrc) > 0) from pg_proc where oid = 'zeus_projektens_lage()'::regprocedure")
+if k313=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db313k" -f "$REPO/supabase/migrations/313_projektlage_kantfall.sql" 2>&1); then
+  okand313="gick igenom"
+else
+  case "$k313" in *"okänd källtext"*) okand313="stannade" ;; *) okand313="föll av annat skäl: $k313" ;; esac
+fi
+k313e=$(psql -X -q -A -t -d "$db313k" -c "select md5(prosrc) || ':' || (position('313 (Qodo på #797)' in prosrc) > 0) from pg_proc where oid = 'zeus_projektens_lage()'::regprocedure")
+dropdb -- "$db313k"
+if [ "$okand313" = "stannade" ] && [ -n "$k313f" ] && [ "$k313f" = "$k313e" ] && [ "${k313e##*:}" = "true" ] \
+   && [ "${k313e%%:*}" != "7e3201925d7e0e18b5cd7b29331a2287" ]; then
+  echo "313: en ändrad källa med 313:s kommentar stoppar migrationen ok"
+else
+  echo "313: okänd källa: $okand313 ($k313f -> $k313e)" >&2; fail=1
+fi
 exit $fail

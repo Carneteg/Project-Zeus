@@ -40,8 +40,21 @@ select pg_temp.mutera313('v_fore := coalesce(pl.status', 'v_fore := false and co
 rollback;
 -- 1b. Förplanen byggs, men baslinjen döljs (inget i varför och ingen väntan på Proceed).
 begin;
-select pg_temp.mutera313('v_varfor := v_varfor || '' Planen var godkänd före baslinjen och byggs vidare. '' || v_bas_text;
+select pg_temp.mutera313('v_varfor := v_bas_text || '' Planen var godkänd före baslinjen''
+                    || case when v_vem = ''tobias'' then ''. '' else '' och byggs vidare. '' end || v_varfor;
         if v_bas_svar and', 'if false and', array[1], 'baslinjen döljs när förplanen byggs');
+rollback;
+-- 1c. Baslinjen läggs sist i varför, där 500-gränsen kan klippa bort den (Qodo på #810).
+begin;
+select pg_temp.mutera313('v_varfor := v_bas_text || '' Planen var godkänd före baslinjen''
+                    || case when v_vem = ''tobias'' then ''. '' else '' och byggs vidare. '' end || v_varfor;',
+                         'v_varfor := v_varfor || '' Planen var godkänd före baslinjen och byggs vidare. '' || v_bas_text;',
+                         array[1], 'baslinjen står sist i varför');
+rollback;
+-- 1d. Baslinjens Proceed tar över ägarens steg för en stoppad del (Qodo på #810).
+begin;
+select pg_temp.mutera313('if v_bas_svar and v_vem <> ''tobias'' then', 'if v_bas_svar then', array[1],
+                         'baslinjens Proceed döljer den stoppade delen');
 rollback;
 -- 2. Urvalets väntan prövas inte: en väntande del står på tur som i 308.
 begin;

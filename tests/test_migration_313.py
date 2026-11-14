@@ -1,4 +1,5 @@
 """313: tre kantfall i 308:s zeus_projektens_lage() (Qodo på #797; Tobias: "Merga nu + uppföljning")."""
+import hashlib
 import json
 import re
 import sys
@@ -39,9 +40,11 @@ class Migration313(unittest.TestCase):
         self.assertEqual(skapade, ["zeus_projektens_lage", "zeus_selftest_projekt_lage_313"])
 
     def test_fore_versionen_kontrolleras(self):
-        self.assertIn("v <> '%s'" % FORE_MD5, MIG)
         self.assertIn("Ingenting ändrat.", MIG)
-        self.assertIn("position('313 (Qodo på #797)' in pg_get_functiondef('zeus_projektens_lage()'::regprocedure)) = 0", MIG)
+        # Qodo på #810: bara 308:s källa eller exakt 313:s egen källa godtas, aldrig en kommentar i källan.
+        kropp = MIG.split("create or replace function zeus_projektens_lage()", 1)[1].split("$$", 2)[1]
+        self.assertIn("if v not in ('%s', '%s') then" % (FORE_MD5, hashlib.md5(kropp.encode()).hexdigest()), MIG)
+        self.assertNotIn("position('313 (Qodo på #797)'", MIG.split("create or replace function zeus_projektens_lage()", 1)[0])
         self.assertIn("313 (Qodo på #797)", funktion(MIG, "zeus_projektens_lage"))
 
     def test_samma_signatur_rattigheter_och_search_path(self):
@@ -62,7 +65,9 @@ class Migration313(unittest.TestCase):
         # 1. Förplanen (237) med öppna delar går före baslinjen; baslinjen står kvar i varför.
         self.assertIn("pl.id = zeus_projekt_fore_plan(bp.id)", fn)
         self.assertIn("elsif v_bas_text is not null and not v_fore then", fn)
-        self.assertIn("' Planen var godkänd före baslinjen och byggs vidare. ' || v_bas_text", fn)
+        self.assertIn("v_varfor := v_bas_text || ' Planen var godkänd före baslinjen'\n"
+                      "                    || case when v_vem = 'tobias' then '. ' else ' och byggs vidare. ' end || v_varfor;", fn)
+        self.assertIn("if v_bas_svar and v_vem <> 'tobias' then", fn)
         # 2. Urvalets väntan, med orsak; en annan del som kan gå vidare gör fortfarande projektet aktivt.
         self.assertIn("and zeus_byggorder_vantar(o.id) then", fn)
         self.assertIn("zeus_byggorder_kallhinder(o.id)", fn)
@@ -86,7 +91,7 @@ class Migration313(unittest.TestCase):
         self.assertEqual(z.transaktionskontroll(ATER), [])
 
     def test_mutationsprov_och_kedjan(self):
-        self.assertEqual(len(re.findall(r"^select pg_temp\.mutera313\(", PROV, re.M)), 7)
+        self.assertEqual(len(re.findall(r"^select pg_temp\.mutera313\(", PROV, re.M)), 9)
         self.assertIn("projekt_lage_313.sql", KEDJA)
         self.assertIn("st313:5/5", KEDJA)
         self.assertIn("supabase/rollback/313_projektlage_kantfall.sql", KEDJA)

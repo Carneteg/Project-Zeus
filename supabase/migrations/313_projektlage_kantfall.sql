@@ -21,8 +21,8 @@
 --      Utan ägarval används zeus_stopp_orsak som i 308.
 -- Bara zeus_projektens_lage ersätts (create or replace, samma signatur, ägare, rättigheter och search_path som 308).
 -- Kontraktet contracts/rpc/zeus_projektens_lage.response.schema.json är oförändrat. Läser bara.
--- Före ersättningen kontrolleras den installerade källan (md5 av prosrc) mot 308:s funktion; en okänd källa stoppar
--- migrationen utan ändring, och en andra körning av 313 är tillåten.
+-- Före ersättningen kontrolleras den installerade källan (md5 av prosrc): bara 308:s funktion eller exakt 313:s egen
+-- (en andra körning) godtas; varje annan källa stoppar migrationen utan ändring (Qodo på #810).
 -- Självtest zeus_selftest_projekt_lage_313 (5 delar), rullas tillbaka. Mutationsprov: tests/db/projekt_lage_313.sql.
 -- Kräver 308, 210, 226, 237, 250 och 280. Återställning: supabase/rollback/313_projektlage_kantfall.sql.
 
@@ -36,8 +36,8 @@ begin
     raise exception '313 kräver 308, 210, 226, 237, 250 och 280';
   end if;
   select md5(prosrc) into v from pg_proc where oid = 'zeus_projektens_lage()'::regprocedure;
-  if v <> 'b52fc1bc9b03a778164e63a5174f84f9'
-     and position('313 (Qodo på #797)' in pg_get_functiondef('zeus_projektens_lage()'::regprocedure)) = 0 then
+  -- Qodo på #810: bara 308:s källa eller exakt 313:s källa (en andra körning) godtas.
+  if v not in ('b52fc1bc9b03a778164e63a5174f84f9', '7e3201925d7e0e18b5cd7b29331a2287') then
     raise exception '313: zeus_projektens_lage har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
 end $fore313$;
@@ -225,9 +225,12 @@ begin
       end if;
       -- 313: förplanen byggs medan baslinjen inte är klar. Baslinjen står kvar i varför, och väntar den på ägarens
       -- Proceed eller Adjust gäller det före Zeus eget arbete (som ett väntande beslut nedan); byggläget står kvar.
+      -- Qodo på #810: baslinjen står först, så att varför-gränsen (500 tecken) aldrig klipper bort den. Väntar bygget
+      -- redan på ägaren (en stoppad del eller ägarens spärr) står det steget kvar, och planen sägs inte byggas vidare.
       if v_fore then
-        v_varfor := v_varfor || ' Planen var godkänd före baslinjen och byggs vidare. ' || v_bas_text;
-        if v_bas_svar and v_lage <> 'vantar_dig' then
+        v_varfor := v_bas_text || ' Planen var godkänd före baslinjen'
+                    || case when v_vem = 'tobias' then '. ' else ' och byggs vidare. ' end || v_varfor;
+        if v_bas_svar and v_vem <> 'tobias' then
           v_varfor := 'Stationen: ' || v_nasta || '. ' || v_varfor;
           v_lage := 'vantar_dig'; v_vem := 'tobias';
           v_nasta := 'Svara Proceed eller Adjust på Zeus baslinje';
@@ -418,6 +421,22 @@ begin
        or coalesce(rad ->> 'varfor', '') not like 'Stationen: Står på tur: del 1%'
        or coalesce(rad ->> 'varfor', '') not like '%Baslinjen väntar på ditt Proceed eller Adjust.%' then
       fel[1] := coalesce(fel[1] || '; ', '') || 'baslinjen som väntar på Proceed gav ' || coalesce((rad ->> 'station') || '/' || (rad ->> 'lage') || '/'
+                 || (rad ->> 'vem') || ': ' || (rad ->> 'nasta_steg') || ' / ' || coalesce(rad ->> 'varfor', ''), 'inget');
+    end if;
+    -- Qodo på #810: en stoppad del i förplanen håller tillbaka bygget. Ägarens steg är den stoppade delen, inte
+    -- baslinjens Proceed, och planen sägs inte byggas vidare; baslinjen står först i varför.
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set status = 'stoppad' where project_id = p[1] and del_nr = 1;
+    perform set_config('zeus.byggorder_fn', '', true);
+    -- Frågorna som analysraden ovan ger hör till uppställningen (samma städning som ovan); de går annars först.
+    update zeus_agarbeslut set status = 'inaktuell', verkstalld_at = now(), resultat = 'Självtest 313: fixturens analys.'
+     where project_id = p[1] and status = 'vantar';
+    select e into rad from jsonb_array_elements(zeus_projektens_lage()) e where e ->> 'project_id' = p[1]::text;
+    if (rad ->> 'station') || '/' || (rad ->> 'lage') || '/' || (rad ->> 'vem') is distinct from 'bygg/blockerad/tobias'
+       or coalesce(rad ->> 'nasta_steg', '') not like 'Ta ställning till den stoppade del 1%'
+       or coalesce(rad ->> 'varfor', '') not like 'Baslinjen väntar på ditt Proceed eller Adjust. Planen var godkänd före baslinjen. %'
+       or coalesce(rad ->> 'varfor', '') like '%byggs vidare%' then
+      fel[1] := coalesce(fel[1] || '; ', '') || 'en stoppad förplan gav ' || coalesce((rad ->> 'station') || '/' || (rad ->> 'lage') || '/'
                  || (rad ->> 'vem') || ': ' || (rad ->> 'nasta_steg') || ' / ' || coalesce(rad ->> 'varfor', ''), 'inget');
     end if;
     fel[1] := coalesce(fel[1], 'ok');
