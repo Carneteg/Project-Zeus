@@ -92,3 +92,16 @@ Satserna före vaktbytet (kontrollens funktioner) loggades av 253:s DDL-vakt och
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Avläsning i drift (Claude, 2026-11-14)
+
+Avläst med select efter körningen:
+
+- `supabase_migrations.schema_migrations`: `20261114215456 314_larmvakt_driftflode`.
+- `zeus_ddl_vakt()`: md5 av källan (prosrc) `909cff8e867a0ec8a318a84631e88409` = 314:s version enligt källkontrollen i migrationen och återställningen.
+- `zeus_ddl_drift_kvitto_314()` `1649c4070ce3c2ee2d77ef19e1117405`, `zeus_ddl_egen_rad_314(xid)` `c0ded0ec700b64234575ad59b62e3b33` och `zeus_selftest_larmvakt_314()` `0354ad92912141407bf233827505583d`, alla = 314:s exakta källor. Självtest i drift 15/15 enligt körningen.
+- Constraint-triggern `zeus_ddl_drift_kvitto_314` finns på `zeus_ddl_logg` (1).
+- `zeus_ddl_logg` under körningen: 4 rader. 2 ligger utanför flödet, nämligen de två `CREATE FUNCTION` före vaktbytet (`FORSTA_SATSER_314`). 2 ligger i flödet efter vaktbytet, med kvittot godkänt.
+  - Det bekräftar i drift det som tidigare bara var härlett: Management API skriver migrationsposten i samma transaktion, och xmin-kontrollen godtar den.
+- Ärendet `ddl:migration:314` från `ddl_vakt` är öppet med antal 2. Det är det väntade ärendet från 314:s egen installation, eftersom 253:s vakt gällde fram till bytet. Från och med nu öppnar en drift via zeus-drift-godkand inget ärende.
+- Advisors 20/0/160/1 (oförändrade) enligt körningen ovan.
