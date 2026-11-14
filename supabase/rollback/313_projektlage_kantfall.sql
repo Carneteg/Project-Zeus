@@ -1,5 +1,5 @@
--- Återställning av 311: zeus_projektens_lage blir 308:s version ordagrant (samma rättigheter), självtestet tas bort.
--- 311 ändrade inga tabeller, rader eller andra funktioner.
+-- Återställning av 313: zeus_projektens_lage blir 308:s version ordagrant (samma rättigheter), självtestet tas bort.
+-- 313 ändrade inga tabeller, rader eller andra funktioner.
 
 create or replace function zeus_projektens_lage()
 returns jsonb language plpgsql stable security definer set search_path = public as $$
@@ -195,11 +195,11 @@ end $$;
 revoke all on function zeus_projektens_lage() from public, anon;
 grant execute on function zeus_projektens_lage() to authenticated, service_role;
 
-drop function if exists zeus_selftest_projekt_lage_311();
+drop function if exists zeus_selftest_projekt_lage_313();
 
-do $efter311$
+do $efter313$
 begin
   if (select md5(prosrc) from pg_proc where oid = 'zeus_projektens_lage()'::regprocedure) <> 'b52fc1bc9b03a778164e63a5174f84f9' then
-    raise exception 'återställning 311: zeus_projektens_lage är inte 308:s version';
+    raise exception 'återställning 313: zeus_projektens_lage är inte 308:s version';
   end if;
-end $efter311$;
+end $efter313$;

@@ -1,4 +1,4 @@
--- 311: tre kantfall i 308:s zeus_projektens_lage() (Qodo på #797; Tobias: "Merga nu + uppföljning").
+-- 313: tre kantfall i 308:s zeus_projektens_lage() (Qodo på #797; Tobias: "Merga nu + uppföljning").
 --
 -- 308 räknar fram ett läge per projekt. Tre fall gav ett läge som inte stämmer med det som dispatchern
 -- (zeus_moln_nasta_bygge, 280) faktiskt gör:
@@ -15,30 +15,32 @@
 --   3. Ägarens valda byggare. zeus_stopp_orsak (276) prövar orderns lagrade byggare. Dispatchern använder den
 --      effektiva byggaren zeus_byggorder_byggare (226/276): ägarens modellval (zeus_byggorder_agarval, 210) när det
 --      finns, annars orderns. Nu: för en planerad del med ägarens modellval prövas spärrarna med ägarens val; kan
---      valet inte användas (zeus_byggorder_byggare ger null, samma villkor som dispatchern) är delen spärrad hos ägaren.
+--      valet inte användas (zeus_byggorder_byggare ger null, samma villkor som dispatchern) eller klarar det inte delens
+--      förmågenivå efter en kontrollpunkt (zeus_byggorder_niva_ok_280, som dispatchern; Codex på #810) är delen
+--      spärrad hos ägaren.
 --      Utan ägarval används zeus_stopp_orsak som i 308.
 -- Bara zeus_projektens_lage ersätts (create or replace, samma signatur, ägare, rättigheter och search_path som 308).
 -- Kontraktet contracts/rpc/zeus_projektens_lage.response.schema.json är oförändrat. Läser bara.
 -- Före ersättningen kontrolleras den installerade källan (md5 av prosrc) mot 308:s funktion; en okänd källa stoppar
--- migrationen utan ändring, och en andra körning av 311 är tillåten.
--- Självtest zeus_selftest_projekt_lage_311 (5 delar), rullas tillbaka. Mutationsprov: tests/db/projekt_lage_311.sql.
--- Kräver 308, 210, 226, 237, 250 och 280. Återställning: supabase/rollback/311_projektlage_kantfall.sql.
+-- migrationen utan ändring, och en andra körning av 313 är tillåten.
+-- Självtest zeus_selftest_projekt_lage_313 (5 delar), rullas tillbaka. Mutationsprov: tests/db/projekt_lage_313.sql.
+-- Kräver 308, 210, 226, 237, 250 och 280. Återställning: supabase/rollback/313_projektlage_kantfall.sql.
 
-do $fore311$
+do $fore313$
 declare v text;
 begin
   if to_regprocedure('zeus_projektens_lage()') is null or to_regprocedure('zeus_projekt_planhinder_308(text,text)') is null
      or to_regprocedure('zeus_byggorder_vantar(uuid)') is null or to_regprocedure('zeus_byggorder_kallhinder(uuid)') is null
      or to_regprocedure('zeus_byggorder_agarval(uuid)') is null or to_regprocedure('zeus_byggorder_byggare(uuid)') is null
      or to_regprocedure('zeus_projekt_fore_plan(uuid)') is null then
-    raise exception '311 kräver 308, 210, 226, 237, 250 och 280';
+    raise exception '313 kräver 308, 210, 226, 237, 250 och 280';
   end if;
   select md5(prosrc) into v from pg_proc where oid = 'zeus_projektens_lage()'::regprocedure;
   if v <> 'b52fc1bc9b03a778164e63a5174f84f9'
-     and position('311 (Qodo på #797)' in pg_get_functiondef('zeus_projektens_lage()'::regprocedure)) = 0 then
-    raise exception '311: zeus_projektens_lage har en okänd källtext (md5 %). Ingenting ändrat.', v;
+     and position('313 (Qodo på #797)' in pg_get_functiondef('zeus_projektens_lage()'::regprocedure)) = 0 then
+    raise exception '313: zeus_projektens_lage har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
-end $fore311$;
+end $fore313$;
 
 create or replace function zeus_projektens_lage()
 returns jsonb language plpgsql stable security definer set search_path = public as $$
@@ -49,7 +51,7 @@ declare
   v_vantar jsonb; v_antal int; v_mots jsonb; v_pausad boolean; v_hinder text; v_delar int; v_klara int;
   v_stopp text; h jsonb; v_stoppad boolean; v_stoppnot text; v_text text; v_arbete text; v_forsta text;
   v_fsedan timestamptz; v_sparrar text[]; v_agarsparr boolean;
-  v_fore boolean; v_bas_svar boolean; v_bas_text text; v_agarval jsonb; v_kall text;
+  v_fore boolean; v_bas_svar boolean; v_bas_text text; v_agarval jsonb; v_kall text; v_byggare jsonb; v_niva_ok boolean;
 begin
   if not (public.is_admin() or zeus_request_role() in ('service_role', '')) then
     raise exception 'zeus_spärr: bara ägaren läser projektens läge';
@@ -73,7 +75,7 @@ begin
 
     -- Stationen: den första på standardresan som inte är klar.
     select g.id, g.status, g.delar, g.beslutad_at, g.klar_at into pl from zeus_byggplaner g where g.id = zeus_byggplan_gallande(bp.id);
-    -- 311 (Qodo på #797): baslinjens läge räknas för sig, så att det kan stå kvar som varför när förplanen byggs.
+    -- 313 (Qodo på #797): baslinjens läge räknas för sig, så att det kan stå kvar som varför när förplanen byggs.
     if exists (select 1 from zeus_projekt_forstaelse f where f.project_id = bp.id)
        and not exists (select 1 from zeus_malprofil s where s.project_id = bp.id and s.status = 'gallande') then
       select u.code, u.hinder, u.omgang into q from zeus_projekt_underlag_ko u where u.project_id = bp.id;
@@ -85,7 +87,7 @@ begin
       else
         v_bas_text := 'Baslinjen: Zeus läser repot och lämnar en baslinje.';
       end if;
-      -- 311: planen som var godkänd när projektet skrevs in byggs vidare utan Proceed (237, zeus_projekt_fore_plan,
+      -- 313: planen som var godkänd när projektet skrevs in byggs vidare utan Proceed (237, zeus_projekt_fore_plan,
       -- samma villkor som zeus_moln_nasta_bygge). Har den en öppen del är stationen bygg, inte baslinje.
       v_fore := coalesce(pl.status = 'godkand' and pl.id = zeus_projekt_fore_plan(bp.id)
                          and exists (select 1 from zeus_byggorder x where x.plan_id = pl.id
@@ -152,17 +154,27 @@ begin
             when o.granskare_modell is not null and not zeus_modell_anropbar(o.granskare_leverantor, o.granskare_modell)
               then 'Vald granskarmodell kan inte anropas av Växeln.' end;
         else
-          -- 311 (Qodo på #797): dispatchern startar en planerad del med den effektiva byggaren (zeus_byggorder_byggare):
+          -- 313 (Qodo på #797): dispatchern startar en planerad del med den effektiva byggaren (zeus_byggorder_byggare):
           -- ägarens modellval (210) när det finns. Spärrarna prövas då med ägarens val i stället för orderns lagrade
           -- byggare, i samma ordning som zeus_stopp_orsak (276). En del som byggs har redan den effektiva byggaren.
           v_agarval := case when o.status = 'planerad' then zeus_byggorder_agarval(o.id) end;
           if v_agarval ->> 'modell' is not null then
+            v_byggare := zeus_byggorder_byggare(o.id);
+            -- Codex på #810: dispatchern kräver också att den effektiva byggaren klarar delens förmågenivå efter en
+            -- kontrollpunkt no_verified_capable_model (zeus_byggorder_niva_ok_280). Före 280 finns ingen sådan nivå.
+            v_niva_ok := true;
+            if v_byggare is not null and to_regprocedure('zeus_byggorder_niva_ok_280(uuid,text,text)') is not null then
+              v_niva_ok := zeus_byggorder_niva_ok_280(o.id, v_byggare ->> 'leverantor', v_byggare ->> 'modell');
+            end if;
             v_stopp := case
               when coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) then 'Nödstoppet är på.'
               when not coalesce((zeus_installning('bygge.molnet') #>> '{}')::boolean, false) then 'Molnbyggen är avstängda (bygge.molnet).'
-              when zeus_byggorder_byggare(o.id) is null
+              when v_byggare is null
                 then 'Ägarens valda byggarmodell ' || coalesce(left(v_agarval ->> 'leverantor', 40) || '/', '')
                      || left(v_agarval ->> 'modell', 80) || ' kan inte användas av Växeln. Välj en annan modell för delen.'
+              when not coalesce(v_niva_ok, false)
+                then 'Ägarens valda byggarmodell ' || coalesce(left(v_agarval ->> 'leverantor', 40) || '/', '')
+                     || left(v_agarval ->> 'modell', 80) || ' klarar inte den förmågenivå som delen kräver. Välj en annan modell för delen.'
               when o.task_id is null and o.budget_sek > zeus_byggplan_kvar(o.project_id)
                 then 'Byggbudgeten räcker inte: delen behöver ' || o.budget_sek || ' kr och ' || round(zeus_byggplan_kvar(o.project_id), 2) || ' kr finns kvar. Höj budgeten i cellens Styrning.'
               when exists (select 1 from agent_tasks t where t.id = o.task_id and t.nasta_forsok_at > now()) then 'Delen väntar på ett omförsök.'
@@ -170,7 +182,7 @@ begin
           else
             v_stopp := zeus_stopp_orsak(o.id);
           end if;
-          -- 311 (Qodo på #797): en planerad del som väntar (zeus_byggorder_vantar) startas inte av dispatchern. Den är
+          -- 313 (Qodo på #797): en planerad del som väntar (zeus_byggorder_vantar) startas inte av dispatchern. Den är
           -- spärrad med orsaken, inte "på tur"; en annan del som kan gå vidare gör ändå projektet aktivt.
           if o.status = 'planerad' and (v_stopp is null or v_stopp like 'Zeus hittar ingen spärr%')
              and zeus_byggorder_vantar(o.id) then
@@ -211,7 +223,7 @@ begin
         v_nasta := 'Nästa del har ingen byggorder';
         v_varfor := v_klara || ' av ' || v_delar || ' delar är klara.';
       end if;
-      -- 311: förplanen byggs medan baslinjen inte är klar. Baslinjen står kvar i varför, och väntar den på ägarens
+      -- 313: förplanen byggs medan baslinjen inte är klar. Baslinjen står kvar i varför, och väntar den på ägarens
       -- Proceed eller Adjust gäller det före Zeus eget arbete (som ett väntande beslut nedan); byggläget står kvar.
       if v_fore then
         v_varfor := v_varfor || ' Planen var godkänd före baslinjen och byggs vidare. ' || v_bas_text;
@@ -290,7 +302,7 @@ revoke all on function zeus_projektens_lage() from public, anon;
 grant execute on function zeus_projektens_lage() to authenticated, service_role;
 
 -- ================================================================ självtest
-create or replace function zeus_selftest_projekt_lage_311()
+create or replace function zeus_selftest_projekt_lage_313()
 returns table (test text, ok boolean, detalj text)
 language plpgsql security definer set search_path = public as $$
 declare
@@ -298,12 +310,12 @@ declare
   namn text[] := array[
     '1. förplanen med öppna delar visas som bygg när baslinjen inte är klar, och baslinjen står kvar (Proceed väntar på ägaren)',
     '2. en planerad del som väntar (zeus_byggorder_vantar) är spärrad med orsak, och en annan del som kan gå vidare gör projektet aktivt',
-    '3. ägarens valda byggare prövas: ett val som inte kan användas är en spärr hos ägaren, ett som kan användas är ingen',
+    '3. ägarens valda byggare prövas: ett val som inte kan användas eller ligger under delens förmågenivå är en spärr hos ägaren, ett som kan användas är ingen',
     '4. 308:s självtest går fortfarande igenom',
     '5. samma signatur, ägare, rättigheter och search_path som 308; självtestet kan inte köras av en API-roll'];
   fel text[] := array['ej körd', 'ej körd', 'ej körd', 'ej körd', null];
   p uuid[] := array[]::uuid[];
-  v_ide uuid; v_plan uuid; x uuid; o1 uuid; o2 uuid; v_ov bigint;
+  v_ide uuid; v_plan uuid; x uuid; o1 uuid; o2 uuid; v_ov bigint; v_ov2 bigint; n_lev text; n_mod text; n_niva int;
   r jsonb; rad jsonb; j int; v_org text; v_slug text;
   b_lev text; b_mod text; g_lev text; g_mod text; v5 text;
 begin
@@ -324,7 +336,7 @@ begin
     -- Projektets kod (250) kräver ett giltigt repo: org/slug med projekt.github_org.
     v_org := zeus_installning('projekt.github_org') #>> '{}';
     if coalesce(v_org, '') !~ '^[A-Za-z0-9][A-Za-z0-9-]{0,38}$' or lower(v_org) = 'carneteg' then
-      v_org := 'zeus-sjalvtest-311';
+      v_org := 'zeus-sjalvtest-313';
       update zeus_installningar set varde = to_jsonb(v_org) where nyckel = 'projekt.github_org';
     end if;
 
@@ -333,35 +345,35 @@ begin
     perform set_config('request.jwt.claims', agare, true);
     for j in 1 .. 4 loop
       insert into board_projects (name, thesis, status, phase, next_action)
-      values ('Självtest 311 ' || j, 'Fixtur för självtest 311. Rullas tillbaka.', 'aktiv', 'Validering', 'Prov för 311.')
+      values ('Självtest 313 ' || j, 'Fixtur för självtest 313. Rullas tillbaka.', 'aktiv', 'Validering', 'Prov för 313.')
       returning id into x;
       p := p || x;
       perform set_config('zeus.ide_fn', '1', true);
       insert into zeus_ideer (workspace_id, titel, kort, kalla, status, project_id)
-      values ((select id from zeus_workspaces where slug = 'zeus'), 'Självtest 311 ' || j, '{"problem": "Prov för 311."}'::jsonb,
+      values ((select id from zeus_workspaces where slug = 'zeus'), 'Självtest 313 ' || j, '{"problem": "Prov för 313."}'::jsonb,
               'import', 'godkand', x)
       returning id into v_ide;
       insert into zeus_projektmandat (project_id, ide_id, ide_bedomning_id, board_sha, budget_bygge_sek, budget_verktyg_sek,
                                       budget_annonser_sek, budget_utskick_sek, mandat, kommentar, kalla)
-      values (x, v_ide, null, null, 100, 0, 0, 0, '{}'::text[], 'Prov för 311.', 'import');
+      values (x, v_ide, null, null, 100, 0, 0, 0, '{}'::text[], 'Prov för 313.', 'import');
       perform set_config('zeus.ide_fn', '', true);
     end loop;
     perform set_config('request.jwt.claims', '', true);
-    v_slug := 'sjalvtest311-' || left(replace(p[3]::text, '-', ''), 8);
+    v_slug := 'sjalvtest313-' || left(replace(p[3]::text, '-', ''), 8);
     insert into zeus_projekt_infra (project_id, slug, repo, team_id, status, sjalv)
-    values (p[3], v_slug, v_org || '/' || v_slug, 'team_sjalvtest311', 'klar', false);
+    values (p[3], v_slug, v_org || '/' || v_slug, 'team_sjalvtest313', 'klar', false);
     perform set_config('zeus.modellbudget_prov', '1', true);
     for j in 1 .. 4 loop
       perform set_config('zeus.byggorder_fn', '1', true);
       insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering, beslutad_at)
       values (p[j], 1, case when j = 3 then '[{"nr":1,"titel":"Del ett","kalla":{}},{"nr":2,"titel":"Del två"}]'::jsonb
                             else '[{"nr":1,"titel":"Del ett"},{"nr":2,"titel":"Del två"}]'::jsonb end,
-              10, repeat('d', 64), 'godkand', 'Prov för 311.', now())
+              10, repeat('d', 64), 'godkand', 'Prov för 313.', now())
       returning id into v_plan;
       if j <> 2 then
         perform set_config('zeus.byggorder_fn', '1', true);
         insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek)
-        values (v_plan, p[j], 1, 'Del ett', 'Prov för 311.', array['a'], array['a'], 5);
+        values (v_plan, p[j], 1, 'Del ett', 'Prov för 313.', array['a'], array['a'], 5);
       end if;
     end loop;
     -- Byggaren och granskaren som delarna har lagrat: anropbara, så att zeus_stopp_orsak inte hittar någon spärr.
@@ -375,10 +387,10 @@ begin
     perform zeus_forstaelse_skriv_in(p[1], 'import');
     perform zeus_forstaelse_skriv_in(p[2], 'import');
     -- Frågor och ärenden som fixturens modellval ger hör till uppställningen (samma städning som 308).
-    update zeus_agarbeslut set status = 'inaktuell', verkstalld_at = now(), resultat = 'Självtest 311: fixturens modellval.'
+    update zeus_agarbeslut set status = 'inaktuell', verkstalld_at = now(), resultat = 'Självtest 313: fixturens modellval.'
      where project_id = any(p) and status = 'vantar';
     for x in select a.id from zeus_arende a where a.project_id = any(p) and a.status in ('oppen', 'pagar') loop
-      perform zeus_arende_uppdatera(x, 'lost', 'Självtest 311: fixturens modellval.');
+      perform zeus_arende_uppdatera(x, 'lost', 'Självtest 313: fixturens modellval.');
     end loop;
 
     -- 1: förplanen. Baslinjen läses fortfarande; stationen är bygg och baslinjen står i varför.
@@ -398,7 +410,7 @@ begin
     -- Baslinjen väntar på ägarens Proceed eller Adjust: det går före bygget, och byggläget står kvar som varför.
     perform set_config('zeus.forstaelse_fn', '1', true);
     insert into zeus_projektanalys (project_id, version, omgang, mall_version, kalla, status, rapport, framtid, gap, intakt_db, citat)
-    values (p[1], 1, 0, 1, 'agare_import', 'vantar_svar', '{"format":"markdown","text":"prov 311"}', '{}', '[]', '{}', 0);
+    values (p[1], 1, 0, 1, 'agare_import', 'vantar_svar', '{"format":"markdown","text":"prov 313"}', '{}', '[]', '{}', 0);
     perform set_config('zeus.forstaelse_fn', '', true);
     select e into rad from jsonb_array_elements(zeus_projektens_lage()) e where e ->> 'project_id' = p[1]::text;
     if (rad ->> 'station') || '/' || (rad ->> 'lage') || '/' || (rad ->> 'vem') is distinct from 'bygg/vantar_dig/tobias'
@@ -422,14 +434,14 @@ begin
     perform set_config('zeus.modellbudget_prov', '1', true);
     perform set_config('zeus.byggorder_fn', '1', true);
     insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek)
-    select plan_id, project_id, 2, 'Del två', 'Prov för 311.', array['b'], array['b'], 5 from zeus_byggorder where project_id = p[3] and del_nr = 1
+    select plan_id, project_id, 2, 'Del två', 'Prov för 313.', array['b'], array['b'], 5 from zeus_byggorder where project_id = p[3] and del_nr = 1
     returning id into o2;
     perform set_config('zeus.byggorder_fn', '1', true);
     update zeus_byggorder set bygg_leverantor = b_lev, bygg_modell = b_mod, klass = 'koda-liten',
                               granskare_leverantor = g_lev, granskare_modell = g_mod where id = o2;
     perform set_config('zeus.byggorder_fn', '', true);
     perform set_config('zeus.modellbudget_prov', '', true);
-    update zeus_agarbeslut set status = 'inaktuell', verkstalld_at = now(), resultat = 'Självtest 311: fixturens modellval.'
+    update zeus_agarbeslut set status = 'inaktuell', verkstalld_at = now(), resultat = 'Självtest 313: fixturens modellval.'
      where project_id = p[3] and status = 'vantar';
     select e into rad from jsonb_array_elements(zeus_projektens_lage()) e where e ->> 'project_id' = p[3]::text;
     if (rad ->> 'lage') || '/' || (rad ->> 'vem') is distinct from 'zeus_arbetar/zeus'
@@ -444,20 +456,21 @@ begin
     -- Dispatchern bygger med ägarens val (zeus_byggorder_byggare) och startar därför inte delen.
     select id into o1 from zeus_byggorder where project_id = p[4] and del_nr = 1;
     v_ov := zeus_overstyrning_logga(p[4], 'overstyr', 'byggorder', o1::text, o1, '{}'::jsonb,
-              jsonb_build_object('leverantor', b_lev, 'modell', 'sjalvtest-311-finns-inte'), 'Prov för självtest 311.', null);
+              jsonb_build_object('leverantor', b_lev, 'modell', 'sjalvtest-313-finns-inte'), 'Prov för självtest 313.', null);
     select e into rad from jsonb_array_elements(zeus_projektens_lage()) e where e ->> 'project_id' = p[4]::text;
     fel[3] := case
       when rad is null then 'projektet saknas'
       when (rad ->> 'lage') || '/' || (rad ->> 'vem') <> 'blockerad/tobias'
-           or coalesce(rad ->> 'varfor', '') not like 'Spärrat: del 1: Ägarens valda byggarmodell ' || b_lev || '/sjalvtest-311-finns-inte kan inte användas av Växeln.%'
+           or coalesce(rad ->> 'varfor', '') not like 'Spärrat: del 1: Ägarens valda byggarmodell ' || b_lev || '/sjalvtest-313-finns-inte kan inte användas av Växeln.%'
         then 'ägarens val som inte kan användas gav ' || (rad ->> 'lage') || '/' || (rad ->> 'vem') || ': ' || coalesce(rad ->> 'nasta_steg', '') || ' / ' || coalesce(rad ->> 'varfor', '')
       end;
     -- 3b: delen saknar lagrad byggare, och ägaren väljer en modell som kan användas: ingen spärr.
     perform set_config('zeus.byggorder_fn', '1', true);
     update zeus_byggorder set bygg_leverantor = null, bygg_modell = null where id = o1;
     perform set_config('zeus.byggorder_fn', '', true);
-    perform zeus_overstyrning_ersatt(v_ov, zeus_overstyrning_logga(p[4], 'overstyr', 'byggorder', o1::text, o1, '{}'::jsonb,
-              jsonb_build_object('leverantor', b_lev, 'modell', b_mod), 'Prov för självtest 311.', null));
+    v_ov2 := zeus_overstyrning_logga(p[4], 'overstyr', 'byggorder', o1::text, o1, '{}'::jsonb,
+               jsonb_build_object('leverantor', b_lev, 'modell', b_mod), 'Prov för självtest 313.', null);
+    perform zeus_overstyrning_ersatt(v_ov, v_ov2);
     select e into rad from jsonb_array_elements(zeus_projektens_lage()) e where e ->> 'project_id' = p[4]::text;
     if zeus_byggorder_byggare(o1) is null then
       fel[3] := coalesce(fel[3] || '; ', '') || 'fixturen: ägarens val ' || b_lev || '/' || b_mod || ' kan inte användas';
@@ -465,6 +478,47 @@ begin
           or coalesce(rad ->> 'varfor', '') like 'Spärrat%' then
       fel[3] := coalesce(fel[3] || '; ', '') || 'ägarens val som kan användas gav ' || coalesce((rad ->> 'lage') || ': ' || (rad ->> 'nasta_steg')
                  || ' / ' || coalesce(rad ->> 'varfor', ''), 'inget');
+    end if;
+    -- 3c (Codex på #810): efter en kontrollpunkt no_verified_capable_model (280) kräver delen en förmågenivå. Ägarens val
+    -- kan användas men ligger under nivån: dispatchern avvisar det (zeus_byggorder_niva_ok_280), så delen är spärrad hos
+    -- ägaren. Före 280 finns ingen nivåspärr, och då prövas bara att delen fortfarande arbetar.
+    select r2.provider, r2.model, f2.niva into n_lev, n_mod, n_niva
+      from zeus_routing r2 join zeus_modell_formaga f2 on f2.provider = r2.provider and f2.model = r2.model and f2.vag = 'api'
+     where r2.klass in ('koda-liten', 'koda-stor') and f2.niva < 3 and zeus_modell_valbar(r2.klass, r2.provider, r2.model)
+     order by f2.niva, r2.klass, r2.ordning limit 1;
+    if n_mod is null then
+      fel[3] := coalesce(fel[3] || '; ', '') || 'fixturen har ingen valbar byggare under nivå 3';
+    else
+      insert into agent_tasks (goal, workspace_id) values ('Självtest 313 nivå', (select id from zeus_workspaces where slug = 'projekt'))
+      returning id into x;
+      perform set_config('zeus.byggorder_fn', '1', true);
+      update zeus_byggorder set task_id = x where id = o1;
+      perform set_config('zeus.byggorder_fn', '', true);
+      perform zeus_overstyrning_ersatt(v_ov2, zeus_overstyrning_logga(p[4], 'overstyr', 'byggorder', o1::text, o1, '{}'::jsonb,
+                jsonb_build_object('leverantor', n_lev, 'modell', n_mod), 'Prov för självtest 313.', null));
+      -- Kontrollpunkten har 279:s form; före 279/280 (CI-kedjans tidiga svep) läggs den inte in.
+      if to_regprocedure('zeus_byggorder_niva_ok_280(uuid,text,text)') is not null then
+        insert into zeus_byggorder_forbedomning (order_id, task_id, typ, svarighet, min_niva, steg, tokens_in, tokens_out, minuter,
+                                                 risk_tid, dela, motivering, bygg, val)
+        select b.id, b.task_id, 'kod', 'hog', n_niva + 1, 3, 1000, 100, 1, 'lag', false, 'Prov för självtest 313.', false,
+               jsonb_build_object('reason', 'no_verified_capable_model', 'checkpoint', jsonb_build_object(
+                 'order_id', b.id::text, 'task_id', b.task_id::text, 'order_revision', zeus_byggorder_scope_revision_279(b),
+                 'bedomning', jsonb_build_object('min_niva', n_niva + 1)))
+          from zeus_byggorder b where b.id = o1;
+      end if;
+      select e into rad from jsonb_array_elements(zeus_projektens_lage()) e where e ->> 'project_id' = p[4]::text;
+      if zeus_byggorder_byggare(o1) is null then
+        fel[3] := coalesce(fel[3] || '; ', '') || 'fixturen: ägarens val ' || n_lev || '/' || n_mod || ' kan inte användas';
+      elsif to_regprocedure('zeus_byggorder_niva_ok_280(uuid,text,text)') is null then
+        if (rad ->> 'lage') is distinct from 'zeus_arbetar' then
+          fel[3] := coalesce(fel[3] || '; ', '') || 'utan 280 gav ägarens val ' || coalesce((rad ->> 'lage') || ' / ' || coalesce(rad ->> 'varfor', ''), 'inget');
+        end if;
+      elsif (rad ->> 'lage') || '/' || (rad ->> 'vem') is distinct from 'blockerad/tobias'
+            or coalesce(rad ->> 'varfor', '') not like 'Spärrat: del 1: Ägarens valda byggarmodell ' || n_lev || '/' || n_mod
+                                                    || ' klarar inte den förmågenivå som delen kräver.%' then
+        fel[3] := coalesce(fel[3] || '; ', '') || 'ägarens val under nivån gav ' || coalesce((rad ->> 'lage') || '/' || (rad ->> 'vem') || ': '
+                   || (rad ->> 'nasta_steg') || ' / ' || coalesce(rad ->> 'varfor', ''), 'inget');
+      end if;
     end if;
     fel[3] := coalesce(fel[3], 'ok');
 
@@ -490,9 +544,9 @@ begin
       or not has_function_privilege('service_role', 'zeus_projektens_lage()', 'execute') then 'Kommandobryggan eller Zeus kan inte köra zeus_projektens_lage'
     when not p2.prosecdef or p2.proowner::regrole::text <> 'postgres' or p2.proconfig is distinct from array['search_path=public']
       or p2.provolatile <> 's' or p2.prorettype <> 'jsonb'::regtype then 'security definer, ägare, search_path eller svarstyp ändrades'
-    when has_function_privilege('anon', 'zeus_selftest_projekt_lage_311()', 'execute')
-      or has_function_privilege('authenticated', 'zeus_selftest_projekt_lage_311()', 'execute')
-      or has_function_privilege('service_role', 'zeus_selftest_projekt_lage_311()', 'execute') then 'självtestet kan köras av en API-roll'
+    when has_function_privilege('anon', 'zeus_selftest_projekt_lage_313()', 'execute')
+      or has_function_privilege('authenticated', 'zeus_selftest_projekt_lage_313()', 'execute')
+      or has_function_privilege('service_role', 'zeus_selftest_projekt_lage_313()', 'execute') then 'självtestet kan köras av en API-roll'
     else 'ok' end
     into v5
     from pg_proc p2 where p2.oid = 'zeus_projektens_lage()'::regprocedure;
@@ -502,4 +556,4 @@ begin
     test := namn[j]; ok := fel[j] = 'ok'; detalj := fel[j]; return next;
   end loop;
 end $$;
-revoke all on function zeus_selftest_projekt_lage_311() from public, anon, authenticated, service_role;
+revoke all on function zeus_selftest_projekt_lage_313() from public, anon, authenticated, service_role;
