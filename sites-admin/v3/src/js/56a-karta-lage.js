@@ -92,7 +92,7 @@ function kartaCellLage(c,D){
  const fragor=lageAntalVantar(lr);
  // Åtgärderna per källa (Codex på #815): ägarens ärenden visas i Cockpitens åtgärdslista, beslut i beslutskön, och
  // vantar_dig utan poster (nästa steg) i Arbetsrum. Var och en räknas för sig.
- const dig=lageDig(lr)||[],arenden=dig.filter(v=>v.kalla==='arende').length,nasta=dig.some(v=>v.kalla==='nasta_steg'),beslut=dig.length-arenden-(nasta?1:0);
+ const dig=lageDig(lr)||[],arenden=dig.filter(v=>lageVantarTyp(v)==='arende').length,nasta=dig.some(v=>lageVantarTyp(v)==='nasta'),beslut=dig.filter(v=>lageVantarTyp(v)==='beslut').length;
  if(nasta)atgarder.unshift({t:'Nästa steg i Arbetsrum',h:'#projekt/'+pid+'/arbetsrum'});
  if(arenden)atgarder.unshift({t:'Öppna åtgärdslistan ('+arenden+' '+(arenden===1?'ärende':'ärenden')+')',h:'#cockpit'});
  if(beslut)atgarder.unshift({t:'Svara i beslutskön ('+beslut+' väntar)',h:'#beslut'});

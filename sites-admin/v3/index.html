@@ -4651,7 +4651,7 @@ function pfRadHtml(p,d){
  const station=p.status==='dödad'?'<b>Avvecklat</b>':lageKant(lr)?'<b>'+esc(LAGE_STATIONER[lr.station])+'</b>'+(lr.sedan?' sedan '+esc(tid(lr.sedan)):''):'<b class="styr-okand">Station okänd</b>';
  return '<tr data-pf-projekt="'+esc(p.id)+'">'
   +'<td class="pf-namn"><a href="'+pfHref(p.id)+'">'+esc(p.name||'Projekt')+'</a><small>'+esc(p.thesis||'Projektbeskrivning saknas.')+'</small></td>'
-  +'<td><span class="pf-fas" aria-hidden="true">'+steg+'</span><span class="pf-fas-text" data-pf-station="'+esc(lageKant(lr)?lr.station:'okand')+'">'+station+'</span></td>'
+  +'<td><span class="pf-fas" aria-hidden="true">'+steg+'</span><span class="pf-fas-text" data-pf-station="'+esc(p.status==='dödad'?'avvecklat':lageKant(lr)?lr.station:'okand')+'">'+station+'</span></td>'
   +'<td><span class="chip '+PF_HALSA_CHIP[halsa.lage]+'" data-halsa="'+esc(halsa.lage)+'">'+esc(halsa.text)+'</span>'+(halsa.orsak?'<span class="pf-varning">'+esc(halsa.orsak)+'</span>':'')
    +(p.status==='aktiv'&&ljus.cls==='red'?'<span class="pf-varning">'+esc(ljus.text)+'</span>':'')+'</td>'
   +'<td class="num">'+esc(pfBudgetText(r,p))+'</td>'
@@ -4664,7 +4664,6 @@ function pfRadHtml(p,d){
 // budgetstapel. Samma källor som tabellen: board_projects, zeus_projekt_forlopp (budget bygge) och
 // zeus_projekt_puls (står still). Saknas förloppet är budgeten okänd, och staplen ritas inte.
 const PF_FASFARG={'Idé':'zeus','Validering':'zeus','Bygge':'moln','Lansering':'projekt','Intäkt':'projekt','Skala':'projekt'};
-const PF_FASKLASS={'Idé':'ide','Validering':'analys','Bygge':'bygge','Lansering':'marknad','Intäkt':'marknad','Skala':'marknad'};
 // Stationen (308) i projektraden, med samma färgklasser som faserna. Är läget okänt står fasetiketten kvar
 // (board_projects.phase); den säger inget om vad som väntar på ägaren.
 const PF_STATIONSKLASS={ide:'ide',baslinje:'analys',byggplan:'analys',bygg:'bygge',mal:'marknad'};
@@ -4672,7 +4671,7 @@ function pfStarStill(id){return !!(pulsData&&pulsData.get(id)?.lage==='star_stil
 function pfProjRad(p,r,lr){
  const dod=p.status==='dödad',paus=p.status==='pausad',still=!dod&&!paus&&pfStarStill(p.id);
  const farg=dod||paus?'':PF_FASFARG[p.phase]||'moln';
- const chip=dod?['dodad','Avvecklad']:paus?['pausad','Pausad']:still?['stilla','Står still']:lageKant(lr)?[PF_STATIONSKLASS[lr.station],LAGE_STATIONER[lr.station]]:[PF_FASKLASS[p.phase]||'bygge',p.phase||'Fas okänd'];
+ const chip=dod?['dodad','Avvecklad']:paus?['pausad','Pausad']:still?['stilla','Står still']:lageKant(lr)?[PF_STATIONSKLASS[lr.station],LAGE_STATIONER[lr.station]]:['','Station okänd'];
  const budget=p.slug!=='project-zeus'&&r&&Number.isFinite(Number(r.budget_bygge_sek))&&Number(r.budget_bygge_sek)>0?Number(r.budget_bygge_sek):null,forb=r?Number(r.forbrukat_bygge_sek)||0:null;
  const andel=budget?Math.max(1,Math.min(100,Math.round(100*forb/budget))):null;
  return '<a class="projrad'+(dod?' dodad':still?' stillast':'')+'" href="'+pfHref(p.id)+'">'
@@ -4701,12 +4700,14 @@ function ritaPortfolj(d,puls=''){
  const antal=pfAntalPerFilter(alla),radFor=pfRadFor(d),lageFor=pfLageFor(d);
  const urval=pfSortera(alla.filter(p=>p.status===pfFilter),lageFor);
  // Det som väntar på ägaren ur läget (308): exakt beslutskön och ägarens ärenden per projekt.
- const dig=d.lage?alla.filter(p=>p.status!=='dödad').flatMap(p=>{const lr=lageFor(p.id);return lageDig(lr)?.map(x=>({p,x}))||[];}):null;
- const digAntal=d.lage?alla.filter(p=>p.status!=='dödad').reduce((n,p)=>n+(lageAntalVantar(lageFor(p.id))||0),0):null;
+ // Codex på #815: saknar ett projekt som inte är avvecklat rad i läget är det som väntar okänt, aldrig ett för lågt tal.
+ const levande=alla.filter(p=>p.status!=='dödad'),fullt=lageFullstandigt(d.lage,levande.map(p=>p.id));
+ const dig=fullt?alla.filter(p=>p.status!=='dödad').flatMap(p=>{const lr=lageFor(p.id);return lageDig(lr)?.map(x=>({p,x}))||[];}):null;
+ const digAntal=fullt?alla.filter(p=>p.status!=='dödad').reduce((n,p)=>n+(lageAntalVantar(lageFor(p.id))||0),0):null;
  let h=pfMissionControl(d,alla,radFor)+pimHtml();
  h+='<div class="filter" role="group" aria-label="Visa projekt">'+Object.keys(PF_FILTER).map(k=>'<button type="button" data-pf-filter="'+k+'" aria-pressed="'+(k===pfFilter)+'">'+PF_FILTER[k]+' · '+antal[k]+'</button>').join('')+'</div>';
  if(dig===null)h+='<section class="kort utv-dig" role="status" data-pf-vantar="okand"><h2>Väntar på dig · okänt</h2><p class="styr-okand">'+esc(LAGE_OKAND)+'. Det som väntar på dig visas inte som noll.</p></section>';
- else if(dig.length)h+='<section class="kort utv-dig" role="status"><h2>Väntar på dig · '+digAntal+'</h2><ul>'+dig.map(x=>'<li><a href="'+pfHref(x.p.id)+'"><b>'+esc(x.p.name||'Projekt')+':</b></a> '+esc(lageVantarText(x.x))+' <a href="'+lageVantarHref(x.x,x.p.id)+'">'+(x.x.kalla==='nasta_steg'?'Öppna Arbetsrum':'Svara')+' →</a></li>').join('')+'</ul></section>';
+ else if(dig.length)h+='<section class="kort utv-dig" role="status"><h2>Väntar på dig · '+digAntal+'</h2><ul>'+dig.map(x=>'<li><a href="'+pfHref(x.p.id)+'"><b>'+esc(x.p.name||'Projekt')+':</b></a> '+esc(lageVantarText(x.x))+' <a href="'+lageVantarHref(x.x,x.p.id)+'">'+({nasta:'Öppna Arbetsrum',arende:'Öppna åtgärdslistan',beslut:'Svara'}[lageVantarTyp(x.x)])+' →</a></li>').join('')+'</ul></section>';
  const noter=[];
  if(d.forlopp.fel)noter.push('Förloppet kunde inte läsas, så budgeten är okänd.');
  if(d.uppdrag.fel)noter.push('Projektens uppdrag kunde inte läsas; pågående arbete är okänt, inte tomt.');
@@ -7832,6 +7833,8 @@ const arbOkandRuta=(rubrik,fel,id)=>'<section class="kort arb-del" id="'+id+'"><
 
 // ---- vänster: projektets huvud ----
 // Projektets läge (308): undefined är okänt, null att projektet saknas i läget, annars raden.
+// Ett avvecklat projekt (status dödad) saknas i 308 med avsikt: arbAvvecklat, inte okänt läge.
+const arbAvvecklat=d=>d.projekt?.data?.status==='dödad';
 const arbLage=d=>d.lage?.fel||!d.lage?undefined:d.lage.data;
 const arbVantarKnapp=v=>v&&v.kalla==='arende'?'Öppna åtgärdslistan':'Svara i beslutskön';
 // Nästa steg (vantar_dig utan poster) är redan Arbetsrummets egen rad: ingen länk till beslutskön.
@@ -7847,7 +7850,7 @@ function arbNuHtml(d){
  const okandText='<b class="styr-okand">Okänt vad Zeus arbetar med.</b> '
   +(d.uppdrag.fel?'Projektets uppdrag kunde inte läsas.':'Projektet har fler än '+ARB_UPPDRAG_MAX+' uppdrag.');
  const okandNot=nu.lage==='okand'?' '+okandText:'';
- const digOkand=dig===null?' <span class="styr-okand">Om något väntar på dig är okänt.</span>':'';
+ const digOkand=dig===null&&!arbAvvecklat(d)?' <span class="styr-okand">Om något väntar på dig är okänt.</span>':'';
  if(nu.lage==='kor')return ruta('pagar','<b>Zeus arbetar nu med:</b> '+esc(arbTitel(nu.uppdrag))
   +(dig&&dig.length?' <span>Projektet har också något som väntar på dig.</span>':digOkand));
  if(vantar)return ruta('vantar','<b>Väntar på ditt godkännande:</b> '+esc(arbTitel(vantar))+' '+beslut+okandNot);
@@ -7863,11 +7866,12 @@ function arbNuHtml(d){
  if(senaste&&['failed',...ARB_AVBRUTEN].includes(senaste.status))return ruta('stopp','<b>Senaste uppdraget '
   +(senaste.status==='failed'?'fastnade':'avbröts')+'.</b> Inget nytt uppdrag körs eller är köat.'+digOkand);
  return ruta('','<b>Inget uppdrag körs just nu.</b> '
-  +(dig===null?'<span class="styr-okand">Det som väntar på dig är okänt eftersom läget inte kunde läsas.</span>':'Inget väntar på dig. Se Plan för nästa steg.'));
+  +(arbAvvecklat(d)?'<span class="dampad">'+esc(LAGE_AVVECKLAT)+'</span>':dig===null?'<span class="styr-okand">Det som väntar på dig är okänt eftersom läget inte kunde läsas.</span>':'Inget väntar på dig. Se Plan för nästa steg.'));
 }
 // Läget ur 308: nästa steg, vem som agerar, varför och motsägelserna i data. Okänt läge sägs i klartext.
 function arbLageHtml(d){
  const r=arbLage(d);
+ if(arbAvvecklat(d))return '<p class="arb-lage dampad" role="status" data-arb-lage="avvecklat">'+esc(LAGE_AVVECKLAT)+'</p>';
  if(!lageKant(r))return '<p class="arb-lage styr-okand" role="status" data-arb-lage="okand">'+esc(lageOkandText(r))+'</p>';
  return '<div class="arb-lage" data-arb-lage="'+esc(r.lage)+'"><p><b>Nästa steg:</b> '+esc(r.nasta_steg)+'</p>'
   +(r.varfor?'<p class="dampad">Varför: '+esc(r.varfor)+'</p>':'')+lageMotsagelserHtml(r)+'</div>';
@@ -7881,7 +7885,7 @@ function arbHuvud(d){
  const r=d.forlopp.data,lr=arbLage(d);
  const budget=d.forlopp.fel?'<b class="styr-okand">okänd</b>':!r?'<b>ingen byggbudget ännu</b>':'<b class="num">'+kr(r.budget_kvar_sek)+'</b> <span class="dampad">av '+kr(r.budget_bygge_sek)+'</span>';
  // Station, läge och vem ur projektens läge (308), inte board_projects.phase.
- h+='<dl class="arb-fakta"><div><dt>Station</dt><dd>'+(lageKant(lr)?'<b>'+esc(lageStationText(lr))+'</b>'+(lr.sedan?' <span class="dampad">sedan '+esc(tid(lr.sedan))+'</span>':''):'<b class="styr-okand">okänd</b>')+'</dd></div>'
+ h+='<dl class="arb-fakta"><div><dt>Station</dt><dd>'+(lageKant(lr)?'<b>'+esc(lageStationText(lr))+'</b>'+(lr.sedan?' <span class="dampad">sedan '+esc(tid(lr.sedan))+'</span>':''):arbAvvecklat(d)?'<b>Avvecklat</b>':'<b class="styr-okand">okänd</b>')+'</dd></div>'
   +(lageKant(lr)?'<div><dt>Läge</dt><dd><span class="chip'+(lageChip(lr)?' '+lageChip(lr):'')+'">'+esc(lageLageText(lr))+'</span></dd></div>'
    +'<div><dt>Vem</dt><dd>'+esc(LAGE_VEM[lr.vem]||'okänt')+'</dd></div>':'')
   +'<div><dt>Budget kvar</dt><dd>'+budget+'</dd></div></dl>';
@@ -7905,6 +7909,7 @@ function arbPlanHtml(d){
  if(d.mal.fel)meta.push('<li class="dampad">Det mätbara målet kunde inte läsas och är okänt.</li>');
  if(r&&Number.isFinite(Number(r.trolig_total_sek)))meta.push('<li>Trolig total: <b class="num">'+kr(r.trolig_total_sek)+'</b></li>');
  const lista=meta.length?'<ul class="arb-lista">'+meta.join('')+'</ul>':'';
+ if(arbAvvecklat(d))return lista+'<p class="dampad" role="status" data-arb-lage="avvecklat">'+esc(LAGE_AVVECKLAT)+'</p>';
  if(!lageKant(lr))return lista+'<p class="styr-okand" role="status" data-arb-lage="okand">'+esc(lageOkandText(lr))+' Det som väntar på dig och nästa steg är okända.</p>';
  const dig=lageDig(lr);
  return lista+lageMotsagelserHtml(lr)
@@ -7922,7 +7927,7 @@ function arbOmradenHtml(d){
  const tal=(k,c)=>arbTal(poster[k][c].length,poster.okanda.has(k+'.'+c));
  // Marknad och försäljning har inga byggordrar eller driftsättning; där visas planerat, pågår och klart.
  const laner=k=>k==='produkt'?ARB_LANER:['planerat','pagar','byggt'];
- const antal=k=>k==='plan'?(()=>{const n=lageAntalVantar(arbLage(d));return n===null?'läget okänt':n?n+' väntar på dig':'';})():k==='support'?'':laner(k).map(c=>{const t=tal(k,c),[en,fler]=k!=='produkt'&&c==='byggt'?['klar','klara']:ARB_TAL_ETIKETT[c];return t+' '+(t==='1'?en:fler);}).join(' · ');
+ const antal=k=>k==='plan'?(()=>{if(arbAvvecklat(d))return '';const n=lageAntalVantar(arbLage(d));return n===null?'läget okänt':n?n+' väntar på dig':'';})():k==='support'?'':laner(k).map(c=>{const t=tal(k,c),[en,fler]=k!=='produkt'&&c==='byggt'?['klar','klara']:ARB_TAL_ETIKETT[c];return t+' '+(t==='1'?en:fler);}).join(' · ');
  const tomt=k=>![...ARB_LANER,'misslyckad','underkand'].some(c=>poster[k][c].length)&&!ARB_LANER.some(c=>poster.okanda.has(k+'.'+c));
  const flikId=k=>'arb-flik-'+k;
  const flikar='<div class="arb-flikar" role="tablist" aria-label="Projektets områden">'+Object.keys(ARB_FLIKAR).map(k=>{const a=antal(k);return '<button type="button" role="tab" id="'+flikId(k)+'" aria-controls="arbOmradePanel" tabindex="'+(k===val?0:-1)+'" data-arb-flik="'+k+'" aria-selected="'+(k===val)+'">'+esc(ARB_FLIKAR[k])+(a?' <small>'+esc(a)+'</small>':'')+'</button>';}).join('')+'</div>';
@@ -8586,11 +8591,17 @@ function kartaCell(c,s,D){
 }
 // Det som väntar på dig i projektens läge men inte i beslutskön (ärenden och nästa steg vid vantar_dig utan poster).
 // null när läget är okänt.
-function kartaLageExtra(ko,lage){
+// null när läget är okänt, eller när en cell (ett projekt som inte är avvecklat) saknar rad i läget (Codex på #815).
+// Varje post klassas efter sin källa: beslut står i beslutskön och visas här bara när kön är läst och saknar dem;
+// är kön okänd står den som okänd och besluten görs inte om till något annat.
+function kartaLageExtra(ko,lage,celler){
  if(!lage||lage.fel||!lage.data)return null;
- const iKo=new Set(ko&&!ko.fel&&Array.isArray(ko.data)?ko.data.map(r=>r.id):[]);
- return [...lage.data.values()].flatMap(r=>(lageDig(r)||[]).filter(v=>!v.id||!iKo.has(v.id)).map(v=>({r,v})));
+ if(!celler||celler.fel||!Array.isArray(celler.data))return null;
+ if(!lageFullstandigt(lage.data,celler.data.filter(c=>c.niva==='projekt'&&c.project_id).map(c=>c.project_id)))return null;
+ const koKand=!!ko&&!ko.fel&&Array.isArray(ko.data),iKo=new Set(koKand?ko.data.map(r=>r.id):[]);
+ return [...lage.data.values()].flatMap(r=>(lageDig(r)||[]).filter(v=>!(v.id&&iKo.has(v.id))&&(lageVantarTyp(v)!=='beslut'||koKand)).map(v=>({r,v})));
 }
+const KARTA_VANTAR_TYP={beslut:['Beslut','Beslutet väntar på ditt svar i beslutskön.','Svara i beslutskön'],arende:['Ärende','Ett ärende väntar på dig i Cockpitens åtgärdslista.','Öppna åtgärdslistan'],nasta:['Nästa steg','Projektets nästa steg väntar på dig.','Öppna Arbetsrum']};
 function kartaRad(k,o,chip,chipKlass,under){
  return '<li class="karta-rad klickbar"'+kartaReg(k,o)+'><span class="chip '+chipKlass+'">'+esc(chip)+'</span><b>'+esc(o.rubrik)+kartaMarke(k)+'</b>'+(under?'<span class="dampad">'+esc(under)+'</span>':'')+kartaSvarHtml(o,false)+'</li>';
 }
@@ -8639,13 +8650,13 @@ async function vyKarta(){
  h+='<div class="kort vantar"><h2>Väntar på dig</h2><ul class="karta-lista">';
  // Codex på #815: det som väntar per projekt i läget (308) men inte står i beslutskön, alltså ägarens ärenden och
  // vantar_dig utan poster (nästa steg), står också här. Okänt läge eller okänd kö är okänt, aldrig "inget väntar".
- const lageExtra=kartaLageExtra(ko,lage);
+ const lageExtra=kartaLageExtra(ko,lage,celler);
  if(ko.fel)h+=kartaOkand('Beslutskön',ko.fel);
  if(lageExtra===null)h+=kartaOkand('Projektens läge',lage.fel||LAGE_OKAND);
  else h+=lageExtra.map(({r,v})=>kartaRad('lage:'+r.project_id+':'+(v.id||'nasta'),{rubrik:lageVantarText(v),text:r.projekt+'. '+(r.varfor||''),
-   lage:{niva:'vantar',text:v.kalla==='arende'?'Ett ärende väntar på dig i Cockpitens åtgärdslista.':'Projektets nästa steg väntar på dig.'},
-   atgarder:[{t:v.kalla==='arende'?'Öppna åtgärdslistan':'Öppna Arbetsrum',h:lageVantarHref(v,r.project_id)}],exempel:'Ta det här efter del 2.',projekt:r.project_id},
-   String(r.projekt||'Projekt').split(':')[0],'projekt',v.kalla==='arende'?'Ärende':'Nästa steg')).join('');
+   lage:{niva:'vantar',text:KARTA_VANTAR_TYP[lageVantarTyp(v)][1]},
+   atgarder:[{t:KARTA_VANTAR_TYP[lageVantarTyp(v)][2],h:lageVantarHref(v,r.project_id)}],exempel:'Ta det här efter del 2.',projekt:r.project_id},
+   String(r.projekt||'Projekt').split(':')[0],'projekt',KARTA_VANTAR_TYP[lageVantarTyp(v)][0])).join('');
  if(!ko.fel&&lageExtra!==null&&!ko.data.length&&!lageExtra.length)h+='<li class="karta-rad"><span class="dampad">Inget väntar på dig just nu.</span></li>';
  else if(!ko.fel&&ko.data.length)h+=sorteraKo(ko.data).slice(0,6).map(r=>kartaRad('beslut:'+r.id,{rubrik:r.rubrik,text:r.beskrivning||'',
    lage:{niva:'vantar',text:'Frågan väntar på ditt svar.'+(r.prioritet==='hog'?' Hög prioritet.':'')+(r.forfaller_at?' Svara senast '+tid(r.forfaller_at)+'.':'')+(r.belopp_sek!=null&&r.belopp_sek!==''?' Belopp '+kr(r.belopp_sek)+'.':'')},
@@ -8866,7 +8877,7 @@ function kartaCellLage(c,D){
  const fragor=lageAntalVantar(lr);
  // Åtgärderna per källa (Codex på #815): ägarens ärenden visas i Cockpitens åtgärdslista, beslut i beslutskön, och
  // vantar_dig utan poster (nästa steg) i Arbetsrum. Var och en räknas för sig.
- const dig=lageDig(lr)||[],arenden=dig.filter(v=>v.kalla==='arende').length,nasta=dig.some(v=>v.kalla==='nasta_steg'),beslut=dig.length-arenden-(nasta?1:0);
+ const dig=lageDig(lr)||[],arenden=dig.filter(v=>lageVantarTyp(v)==='arende').length,nasta=dig.some(v=>lageVantarTyp(v)==='nasta'),beslut=dig.filter(v=>lageVantarTyp(v)==='beslut').length;
  if(nasta)atgarder.unshift({t:'Nästa steg i Arbetsrum',h:'#projekt/'+pid+'/arbetsrum'});
  if(arenden)atgarder.unshift({t:'Öppna åtgärdslistan ('+arenden+' '+(arenden===1?'ärende':'ärenden')+')',h:'#cockpit'});
  if(beslut)atgarder.unshift({t:'Svara i beslutskön ('+beslut+' väntar)',h:'#beslut'});
@@ -10265,6 +10276,12 @@ function lageMotsagelserHtml(r){
  if(!lageKant(r)||!Array.isArray(r.motsagelser)||!r.motsagelser.length)return '';
  return r.motsagelser.map(m=>'<p class="styr-fel lage-motsagelse" role="alert">Motsägelse i data: '+esc(m)+'</p>').join('');
 }
+// 308 följer inte avvecklade projekt (status dödad): de saknas i läget med avsikt och visas som avvecklade.
+const LAGE_AVVECKLAT='Avvecklat: projektens läge (308) följer inte avvecklade projekt.';
+// Posttyp för det som väntar: beslut (beslutskön), ärende (Cockpitens åtgärdslista) eller nästa steg (Arbetsrum).
+function lageVantarTyp(v){return v?.kalla==='arende'?'arende':v?.kalla==='nasta_steg'?'nasta':'beslut';}
+// Läget är fullständigt för projekten: varje id har en rad. Annars är det som väntar okänt, aldrig "inget väntar".
+function lageFullstandigt(karta,ids){return !!karta&&ids.every(id=>karta.has(id));}
 // Okänt läge eller ett projekt som saknas i läget, i klartext.
 function lageOkandText(r){return r===null?'Projektet saknas i läget (308).':LAGE_OKAND;}
 // ---------- v3: Cockpit (O5 + O7) — agent- och projektnivå live, med riktig data ----------
@@ -10715,8 +10732,10 @@ function ckProjektModell(d){
   const uppdrag=ckBild(d).byProject.get(p.project_id)||[];
   if(lage==='vantar'&&uppdrag.some(t=>t.state==='unknown'))lage='tyst';
   // Behöver dig kommer ur projektens läge (308): true, false eller null (läget är okänt, aldrig "inget").
-  const lageRadP=lageRad(p.project_id,d.lage||null);
-  const behov=lageKant(lageRadP)?lageRadP.lage==='vantar_dig':null;
+  // Codex på #815: ett avvecklat projekt (status dödad) saknas i 308 med avsikt; det är inget okänt läge.
+  const arkiv=p.status==='dödad';
+  const lageRadP=arkiv?undefined:lageRad(p.project_id,d.lage||null);
+  const behov=arkiv?false:lageKant(lageRadP)?lageRadP.lage==='vantar_dig':null;
   const agent=vaxelPer.get(p.project_id)||null;
   const ring=puls&&puls.delar>0?{andel:puls.klara/puls.delar,mitt:puls.klara+'/'+puls.delar,etikett:puls.klara+' av '+puls.delar+' delar klara (godkänd plan)'}
    :{andel:t===null?null:t?b/t:0,mitt:t===null?'okänt':(t?Math.round(b/t*100):0)+'%',etikett:cell?.egen_cell?cellBudgetText(cell,d.celler):cell?'Budget denna månad: '+(t===null?'okänt · kostnad '+kr(b):kr(b)+' av '+kr(t)):'Ingen budgetcell: köpt hittills '+kr(b)};
@@ -10726,7 +10745,7 @@ function ckProjektModell(d){
   // fasOkand: varken fasen eller en tidigare sedd fas är känd (t.ex. pausad vid första läsningen). Projektet
   // står då i IDÉ, men noden säger att fasen är okänd i stället för att låtsas att det är en idé.
   const senaste=ckSenasteFas.get(p.project_id);
-  return {p,cell,b,t,lage,puls,agent,ring,uppdrag,behov,lageRad:lageRadP,motsagelse:lage==='arbetar'&&(arArkiverad(p)||p.status==='pausad'),sjalv:ckArSjalv(p,d.infra,d.celler),fas:ckFasIndex(p.fas,senaste),fasOkand:kand<0&&ckFasKand(senaste)<0};
+  return {p,cell,b,t,lage,puls,agent,ring,uppdrag,behov,arkiv,lageRad:lageRadP,motsagelse:lage==='arbetar'&&(arArkiverad(p)||p.status==='pausad'),sjalv:ckArSjalv(p,d.infra,d.celler),fas:ckFasIndex(p.fas,senaste),fasOkand:kand<0&&ckFasKand(senaste)<0};
  });
  // De vanliga projekten: pipelinen och rubrikens antal räknar samma rader, utan självbygget.
  return {projekt,vanliga:projekt.filter(q=>!q.sjalv),sjalv:projekt.filter(q=>q.sjalv),dolda,jobbProjekt};
@@ -10773,6 +10792,7 @@ function ckKartaProjekt(d,m){
 // Stationen och läget ur projektens läge (308), samma rad som Arbetsrum och Portfölj. Okänt sägs som okänt.
 function ckLageRad(q){
  const r=q.lageRad;
+ if(q.arkiv)return '<div class="ck-lage dampad" data-ck-lage="avvecklat">'+esc(LAGE_AVVECKLAT)+'</div>';
  if(!lageKant(r))return '<div class="ck-lage styr-okand" data-ck-lage="okand">'+esc(lageOkandText(r))+'</div>';
  return '<div class="ck-lage" data-ck-lage="'+esc(r.lage)+'">'+esc(lageStationText(r))+' · <b>'+esc(lageLageText(r))+'</b>'
   +((n=>n?' · '+esc(n+(n===1?' sak väntar på dig':' saker väntar på dig')):'')(lageAntalVantar(r)))+'</div>';
@@ -10931,6 +10951,7 @@ function ckLadaHtml(d,id){
 
 function ckLageLada(q){
  const r=q.lageRad;
+ if(q.arkiv)return '<p class="dampad" data-ck-lage="avvecklat">'+esc(LAGE_AVVECKLAT)+'</p>';
  if(!lageKant(r))return '<p class="styr-okand" data-ck-lage="okand">'+esc(lageOkandText(r))+'</p>';
  return '<div class="ck-orderkort'+(r.lage==='vantar_dig'||r.lage==='blockerad'?' varn':'')+'" data-ck-lage="'+esc(r.lage)+'">'+esc(lageStationText(r))+' · <b>'+esc(lageLageText(r))+'</b> · '+esc(LAGE_VEM[r.vem]||'okänt')
   +'<br>Nästa steg: '+esc(r.nasta_steg)+(r.varfor?'<br>Varför: '+esc(r.varfor):'')
@@ -11817,7 +11838,7 @@ function fkHemSammanfattning(d){
  const scheman=hem?.scheman;
  const schematext=scheman&&!scheman.fel?scheman.data.filter(s=>s.enabled).length+' aktiva scheman':'Okänt';
  const matt=(namn,varde,not)=>'<a href="#ekonomi" class="fk-matt"><span>'+namn+'</span><strong>'+esc(fkBelopp(varde))+'</strong><small>'+esc(not)+'</small></a>';
- const projekt=m.vanliga.map(q=>'<a class="fk-projektrad" href="#projekt/'+esc(q.p.project_id)+'/arbetsrum"><span class="fk-projektikon" aria-hidden="true">▦</span><span><b>'+esc(q.p.namn)+'</b><small>'+esc(lageKant(q.lageRad)?lageStationText(q.lageRad):'Station okänd')+'</small></span><span class="fk-projektlage">'+esc(fkProjektLage(q))+'</span><span aria-hidden="true">→</span></a>').join('');
+ const projekt=m.vanliga.map(q=>'<a class="fk-projektrad" href="#projekt/'+esc(q.p.project_id)+'/arbetsrum"><span class="fk-projektikon" aria-hidden="true">▦</span><span><b>'+esc(q.p.namn)+'</b><small>'+esc(q.arkiv?'Avvecklat':lageKant(q.lageRad)?lageStationText(q.lageRad):'Station okänd')+'</small></span><span class="fk-projektlage">'+esc(fkProjektLage(q))+'</span><span aria-hidden="true">→</span></a>').join('');
  return '<div class="fk-bestall" data-ck-k="bestall">'+(hem?ritaHemBestall(hem,true):'<section class="kort"><h2>Vad ska Zeus leverera?</h2><p class="dampad" role="alert">Beställningens underlag kunde inte läsas. <a href="#hem">Öppna beställningar</a></p></section>')+'</div>'
   +'<div class="fk-matt-rad" data-ck-k="ekonomi">'+matt('Kostnad denna månad',total?.forbrukat_manad_sek,'Tak '+fkBelopp(total?.budget_sek))
   +matt('Verifierad intäkt',total?.intakt_verifierad_sek,'Sedan start')+matt('Netto',total?.netto_sek,'Sedan start')+'</div>'

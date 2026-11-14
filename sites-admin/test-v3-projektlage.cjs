@@ -175,6 +175,50 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
     aldrigInget(h, 'Zeus just nu');
   }
 
+  // ---- (f) kantfall (Codex på #815): kön okänd, rad saknas, avvecklat, blandade källor ----
+  const ruta = (h) => { const i = h.indexOf('<h2>Väntar på dig</h2>'); assert(i >= 0, 'rutan Väntar på dig'); return h.slice(i, h.indexOf('</ul></div>', i)); };
+  {
+    // Kön kan inte läsas: kön står som okänd, ärendet ur läget visas som ärende, och beslutet görs inte om till "Nästa steg".
+    const d = bas(); d.zeus_beslutsko = [{ trasig: true }];
+    const t = setup(d); await t.ctx.vyKarta(); const r = ruta(t.h());
+    assert(r.includes('<b>Beslutskön</b>') && r.includes('chip fel">Okänt<'), 'kön okänd: rutan säger att kön är okänd');
+    assert(r.includes('dampad">Ärende<') && r.includes('Repot kan inte läsas'), 'kön okänd: ärendet ur läget visas som ärende');
+    assert(!r.includes('Godkänn byggplanen') && !r.includes('dampad">Nästa steg<') && !r.includes('Inget väntar på dig just nu'), 'kön okänd: beslutet visas inte som nästa steg, och rutan säger inte att inget väntar');
+  }
+  {
+    // Blandade källor med läst kö som saknar beslutet (olika lästillfällen): beslutet står som beslut, till #beslut.
+    const d = bas(); d.zeus_beslutsko = [];
+    const t = setup(d); await t.ctx.vyKarta(); const r = ruta(t.h());
+    assert(r.includes('dampad">Beslut<') && r.includes('Godkänn byggplanen') && r.includes('dampad">Ärende<'), 'blandade källor: beslut och ärende klassas efter källan');
+    t.ctx.oppna('lage:' + P + ':' + BESLUT);
+    assert(t.panel().includes('href="#beslut">Svara i beslutskön'), 'beslutet leder till beslutskön');
+    t.ctx.oppna('lage:' + P + ':' + ARENDE);
+    assert(t.panel().includes('href="#cockpit">Öppna åtgärdslistan'), 'ärendet leder till åtgärdslistan');
+  }
+  {
+    // En cell (projekt som inte är avvecklat) saknar rad i ett läge som klarar schemat: rutan och Portföljen säger okänt.
+    const d = bas(); d.zeus_beslutsko = []; d.lage = [lageRad(P, 'Alfa')];
+    let t = setup(d); await t.ctx.vyKarta(); const r = ruta(t.h());
+    assert(r.includes('<b>Projektens läge</b>') && !r.includes('Inget väntar på dig just nu'), 'rad saknas: rutan säger okänt');
+    t.ctx.oppna('cell:' + Q); assert(t.panel().includes('data-karta-lage="okand"') && t.panel().includes('Projektet saknas i läget'), 'rad saknas: cellen säger okänt');
+    t = setup(d); await t.ctx.vyPortfolj(); const h = t.h();
+    assert(h.includes('Väntar på dig · okänt') && !h.includes('Väntar på dig · 0'), 'rad saknas: Portföljen säger okänt');
+  }
+  {
+    // Avvecklat projekt (status dödad) saknas i 308 med avsikt: Cockpit med arkiverade och Arbetsrum säger avvecklat, inte okänt.
+    const R = U(3), d = bas(); d.zeus_projekt_status = d.zeus_projekt_status.concat([{ ...pr(R, 'Gamma', 'Bygge'), status: 'dödad' }]);
+    d.board_projects = d.board_projects.concat([{ id: R, name: 'Gamma', status: 'dödad', phase: 'Avvecklat', phase_since: T, waiting_on_owner: false, next_action: null, created_at: T }]);
+    let t = setup(d); vm.runInContext('ckVisaArkiv=true', t.ctx); t.ctx.satt('projekt'); await t.ctx.vyCockpit();
+    const q = t.ctx.ckProjektModell(t.ctx.ckData()).projekt.find((x) => x.p.project_id === R);
+    assert(q && q.arkiv === true && q.behov === false, 'avvecklat: inget behov och inget okänt läge');
+    const lada = nbsp(t.ctx.ckLadaHtml(t.ctx.ckData(), 'prj:' + R));
+    assert(lada.includes('data-ck-lage="avvecklat"') && !lada.includes('saknas i läget'), 'avvecklat: Cockpitens låda säger avvecklat');
+    assert(!nbsp(t.h()).includes('Projektet saknas i läget'), 'avvecklat: inget kort säger att projektet saknas i läget');
+    t = setup(d); await t.ctx.vyPortfolj(); assert(t.h().includes('Väntar på dig · 2'), 'avvecklat räknas inte som saknad rad i Portföljen');
+    t = setup(d); await t.ctx.vyArbetsrum(R); const ah = t.h();
+    assert(ah.includes('data-arb-lage="avvecklat"') && !ah.includes('saknas i läget') && !ah.includes('läget okänt'), 'avvecklat: Arbetsrum säger avvecklat');
+  }
+
   // ---- (c) motsägelserna står som röda rader, en per post ----
   s = setup(bas()); await s.ctx.vyArbetsrum(P);
   const mh = sektion(s.h(), 'arbHuvud');

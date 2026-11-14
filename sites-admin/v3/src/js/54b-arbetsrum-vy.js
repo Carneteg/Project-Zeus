@@ -20,6 +20,8 @@ const arbOkandRuta=(rubrik,fel,id)=>'<section class="kort arb-del" id="'+id+'"><
 
 // ---- vänster: projektets huvud ----
 // Projektets läge (308): undefined är okänt, null att projektet saknas i läget, annars raden.
+// Ett avvecklat projekt (status dödad) saknas i 308 med avsikt: arbAvvecklat, inte okänt läge.
+const arbAvvecklat=d=>d.projekt?.data?.status==='dödad';
 const arbLage=d=>d.lage?.fel||!d.lage?undefined:d.lage.data;
 const arbVantarKnapp=v=>v&&v.kalla==='arende'?'Öppna åtgärdslistan':'Svara i beslutskön';
 // Nästa steg (vantar_dig utan poster) är redan Arbetsrummets egen rad: ingen länk till beslutskön.
@@ -35,7 +37,7 @@ function arbNuHtml(d){
  const okandText='<b class="styr-okand">Okänt vad Zeus arbetar med.</b> '
   +(d.uppdrag.fel?'Projektets uppdrag kunde inte läsas.':'Projektet har fler än '+ARB_UPPDRAG_MAX+' uppdrag.');
  const okandNot=nu.lage==='okand'?' '+okandText:'';
- const digOkand=dig===null?' <span class="styr-okand">Om något väntar på dig är okänt.</span>':'';
+ const digOkand=dig===null&&!arbAvvecklat(d)?' <span class="styr-okand">Om något väntar på dig är okänt.</span>':'';
  if(nu.lage==='kor')return ruta('pagar','<b>Zeus arbetar nu med:</b> '+esc(arbTitel(nu.uppdrag))
   +(dig&&dig.length?' <span>Projektet har också något som väntar på dig.</span>':digOkand));
  if(vantar)return ruta('vantar','<b>Väntar på ditt godkännande:</b> '+esc(arbTitel(vantar))+' '+beslut+okandNot);
@@ -51,11 +53,12 @@ function arbNuHtml(d){
  if(senaste&&['failed',...ARB_AVBRUTEN].includes(senaste.status))return ruta('stopp','<b>Senaste uppdraget '
   +(senaste.status==='failed'?'fastnade':'avbröts')+'.</b> Inget nytt uppdrag körs eller är köat.'+digOkand);
  return ruta('','<b>Inget uppdrag körs just nu.</b> '
-  +(dig===null?'<span class="styr-okand">Det som väntar på dig är okänt eftersom läget inte kunde läsas.</span>':'Inget väntar på dig. Se Plan för nästa steg.'));
+  +(arbAvvecklat(d)?'<span class="dampad">'+esc(LAGE_AVVECKLAT)+'</span>':dig===null?'<span class="styr-okand">Det som väntar på dig är okänt eftersom läget inte kunde läsas.</span>':'Inget väntar på dig. Se Plan för nästa steg.'));
 }
 // Läget ur 308: nästa steg, vem som agerar, varför och motsägelserna i data. Okänt läge sägs i klartext.
 function arbLageHtml(d){
  const r=arbLage(d);
+ if(arbAvvecklat(d))return '<p class="arb-lage dampad" role="status" data-arb-lage="avvecklat">'+esc(LAGE_AVVECKLAT)+'</p>';
  if(!lageKant(r))return '<p class="arb-lage styr-okand" role="status" data-arb-lage="okand">'+esc(lageOkandText(r))+'</p>';
  return '<div class="arb-lage" data-arb-lage="'+esc(r.lage)+'"><p><b>Nästa steg:</b> '+esc(r.nasta_steg)+'</p>'
   +(r.varfor?'<p class="dampad">Varför: '+esc(r.varfor)+'</p>':'')+lageMotsagelserHtml(r)+'</div>';
@@ -69,7 +72,7 @@ function arbHuvud(d){
  const r=d.forlopp.data,lr=arbLage(d);
  const budget=d.forlopp.fel?'<b class="styr-okand">okänd</b>':!r?'<b>ingen byggbudget ännu</b>':'<b class="num">'+kr(r.budget_kvar_sek)+'</b> <span class="dampad">av '+kr(r.budget_bygge_sek)+'</span>';
  // Station, läge och vem ur projektens läge (308), inte board_projects.phase.
- h+='<dl class="arb-fakta"><div><dt>Station</dt><dd>'+(lageKant(lr)?'<b>'+esc(lageStationText(lr))+'</b>'+(lr.sedan?' <span class="dampad">sedan '+esc(tid(lr.sedan))+'</span>':''):'<b class="styr-okand">okänd</b>')+'</dd></div>'
+ h+='<dl class="arb-fakta"><div><dt>Station</dt><dd>'+(lageKant(lr)?'<b>'+esc(lageStationText(lr))+'</b>'+(lr.sedan?' <span class="dampad">sedan '+esc(tid(lr.sedan))+'</span>':''):arbAvvecklat(d)?'<b>Avvecklat</b>':'<b class="styr-okand">okänd</b>')+'</dd></div>'
   +(lageKant(lr)?'<div><dt>Läge</dt><dd><span class="chip'+(lageChip(lr)?' '+lageChip(lr):'')+'">'+esc(lageLageText(lr))+'</span></dd></div>'
    +'<div><dt>Vem</dt><dd>'+esc(LAGE_VEM[lr.vem]||'okänt')+'</dd></div>':'')
   +'<div><dt>Budget kvar</dt><dd>'+budget+'</dd></div></dl>';
@@ -93,6 +96,7 @@ function arbPlanHtml(d){
  if(d.mal.fel)meta.push('<li class="dampad">Det mätbara målet kunde inte läsas och är okänt.</li>');
  if(r&&Number.isFinite(Number(r.trolig_total_sek)))meta.push('<li>Trolig total: <b class="num">'+kr(r.trolig_total_sek)+'</b></li>');
  const lista=meta.length?'<ul class="arb-lista">'+meta.join('')+'</ul>':'';
+ if(arbAvvecklat(d))return lista+'<p class="dampad" role="status" data-arb-lage="avvecklat">'+esc(LAGE_AVVECKLAT)+'</p>';
  if(!lageKant(lr))return lista+'<p class="styr-okand" role="status" data-arb-lage="okand">'+esc(lageOkandText(lr))+' Det som väntar på dig och nästa steg är okända.</p>';
  const dig=lageDig(lr);
  return lista+lageMotsagelserHtml(lr)
@@ -110,7 +114,7 @@ function arbOmradenHtml(d){
  const tal=(k,c)=>arbTal(poster[k][c].length,poster.okanda.has(k+'.'+c));
  // Marknad och försäljning har inga byggordrar eller driftsättning; där visas planerat, pågår och klart.
  const laner=k=>k==='produkt'?ARB_LANER:['planerat','pagar','byggt'];
- const antal=k=>k==='plan'?(()=>{const n=lageAntalVantar(arbLage(d));return n===null?'läget okänt':n?n+' väntar på dig':'';})():k==='support'?'':laner(k).map(c=>{const t=tal(k,c),[en,fler]=k!=='produkt'&&c==='byggt'?['klar','klara']:ARB_TAL_ETIKETT[c];return t+' '+(t==='1'?en:fler);}).join(' · ');
+ const antal=k=>k==='plan'?(()=>{if(arbAvvecklat(d))return '';const n=lageAntalVantar(arbLage(d));return n===null?'läget okänt':n?n+' väntar på dig':'';})():k==='support'?'':laner(k).map(c=>{const t=tal(k,c),[en,fler]=k!=='produkt'&&c==='byggt'?['klar','klara']:ARB_TAL_ETIKETT[c];return t+' '+(t==='1'?en:fler);}).join(' · ');
  const tomt=k=>![...ARB_LANER,'misslyckad','underkand'].some(c=>poster[k][c].length)&&!ARB_LANER.some(c=>poster.okanda.has(k+'.'+c));
  const flikId=k=>'arb-flik-'+k;
  const flikar='<div class="arb-flikar" role="tablist" aria-label="Projektets områden">'+Object.keys(ARB_FLIKAR).map(k=>{const a=antal(k);return '<button type="button" role="tab" id="'+flikId(k)+'" aria-controls="arbOmradePanel" tabindex="'+(k===val?0:-1)+'" data-arb-flik="'+k+'" aria-selected="'+(k===val)+'">'+esc(ARB_FLIKAR[k])+(a?' <small>'+esc(a)+'</small>':'')+'</button>';}).join('')+'</div>';

@@ -109,11 +109,17 @@ function kartaCell(c,s,D){
 }
 // Det som väntar på dig i projektens läge men inte i beslutskön (ärenden och nästa steg vid vantar_dig utan poster).
 // null när läget är okänt.
-function kartaLageExtra(ko,lage){
+// null när läget är okänt, eller när en cell (ett projekt som inte är avvecklat) saknar rad i läget (Codex på #815).
+// Varje post klassas efter sin källa: beslut står i beslutskön och visas här bara när kön är läst och saknar dem;
+// är kön okänd står den som okänd och besluten görs inte om till något annat.
+function kartaLageExtra(ko,lage,celler){
  if(!lage||lage.fel||!lage.data)return null;
- const iKo=new Set(ko&&!ko.fel&&Array.isArray(ko.data)?ko.data.map(r=>r.id):[]);
- return [...lage.data.values()].flatMap(r=>(lageDig(r)||[]).filter(v=>!v.id||!iKo.has(v.id)).map(v=>({r,v})));
+ if(!celler||celler.fel||!Array.isArray(celler.data))return null;
+ if(!lageFullstandigt(lage.data,celler.data.filter(c=>c.niva==='projekt'&&c.project_id).map(c=>c.project_id)))return null;
+ const koKand=!!ko&&!ko.fel&&Array.isArray(ko.data),iKo=new Set(koKand?ko.data.map(r=>r.id):[]);
+ return [...lage.data.values()].flatMap(r=>(lageDig(r)||[]).filter(v=>!(v.id&&iKo.has(v.id))&&(lageVantarTyp(v)!=='beslut'||koKand)).map(v=>({r,v})));
 }
+const KARTA_VANTAR_TYP={beslut:['Beslut','Beslutet väntar på ditt svar i beslutskön.','Svara i beslutskön'],arende:['Ärende','Ett ärende väntar på dig i Cockpitens åtgärdslista.','Öppna åtgärdslistan'],nasta:['Nästa steg','Projektets nästa steg väntar på dig.','Öppna Arbetsrum']};
 function kartaRad(k,o,chip,chipKlass,under){
  return '<li class="karta-rad klickbar"'+kartaReg(k,o)+'><span class="chip '+chipKlass+'">'+esc(chip)+'</span><b>'+esc(o.rubrik)+kartaMarke(k)+'</b>'+(under?'<span class="dampad">'+esc(under)+'</span>':'')+kartaSvarHtml(o,false)+'</li>';
 }
@@ -162,13 +168,13 @@ async function vyKarta(){
  h+='<div class="kort vantar"><h2>Väntar på dig</h2><ul class="karta-lista">';
  // Codex på #815: det som väntar per projekt i läget (308) men inte står i beslutskön, alltså ägarens ärenden och
  // vantar_dig utan poster (nästa steg), står också här. Okänt läge eller okänd kö är okänt, aldrig "inget väntar".
- const lageExtra=kartaLageExtra(ko,lage);
+ const lageExtra=kartaLageExtra(ko,lage,celler);
  if(ko.fel)h+=kartaOkand('Beslutskön',ko.fel);
  if(lageExtra===null)h+=kartaOkand('Projektens läge',lage.fel||LAGE_OKAND);
  else h+=lageExtra.map(({r,v})=>kartaRad('lage:'+r.project_id+':'+(v.id||'nasta'),{rubrik:lageVantarText(v),text:r.projekt+'. '+(r.varfor||''),
-   lage:{niva:'vantar',text:v.kalla==='arende'?'Ett ärende väntar på dig i Cockpitens åtgärdslista.':'Projektets nästa steg väntar på dig.'},
-   atgarder:[{t:v.kalla==='arende'?'Öppna åtgärdslistan':'Öppna Arbetsrum',h:lageVantarHref(v,r.project_id)}],exempel:'Ta det här efter del 2.',projekt:r.project_id},
-   String(r.projekt||'Projekt').split(':')[0],'projekt',v.kalla==='arende'?'Ärende':'Nästa steg')).join('');
+   lage:{niva:'vantar',text:KARTA_VANTAR_TYP[lageVantarTyp(v)][1]},
+   atgarder:[{t:KARTA_VANTAR_TYP[lageVantarTyp(v)][2],h:lageVantarHref(v,r.project_id)}],exempel:'Ta det här efter del 2.',projekt:r.project_id},
+   String(r.projekt||'Projekt').split(':')[0],'projekt',KARTA_VANTAR_TYP[lageVantarTyp(v)][0])).join('');
  if(!ko.fel&&lageExtra!==null&&!ko.data.length&&!lageExtra.length)h+='<li class="karta-rad"><span class="dampad">Inget väntar på dig just nu.</span></li>';
  else if(!ko.fel&&ko.data.length)h+=sorteraKo(ko.data).slice(0,6).map(r=>kartaRad('beslut:'+r.id,{rubrik:r.rubrik,text:r.beskrivning||'',
    lage:{niva:'vantar',text:'Frågan väntar på ditt svar.'+(r.prioritet==='hog'?' Hög prioritet.':'')+(r.forfaller_at?' Svara senast '+tid(r.forfaller_at)+'.':'')+(r.belopp_sek!=null&&r.belopp_sek!==''?' Belopp '+kr(r.belopp_sek)+'.':'')},

@@ -145,7 +145,7 @@ function pfRadHtml(p,d){
  const station=p.status==='dödad'?'<b>Avvecklat</b>':lageKant(lr)?'<b>'+esc(LAGE_STATIONER[lr.station])+'</b>'+(lr.sedan?' sedan '+esc(tid(lr.sedan)):''):'<b class="styr-okand">Station okänd</b>';
  return '<tr data-pf-projekt="'+esc(p.id)+'">'
   +'<td class="pf-namn"><a href="'+pfHref(p.id)+'">'+esc(p.name||'Projekt')+'</a><small>'+esc(p.thesis||'Projektbeskrivning saknas.')+'</small></td>'
-  +'<td><span class="pf-fas" aria-hidden="true">'+steg+'</span><span class="pf-fas-text" data-pf-station="'+esc(lageKant(lr)?lr.station:'okand')+'">'+station+'</span></td>'
+  +'<td><span class="pf-fas" aria-hidden="true">'+steg+'</span><span class="pf-fas-text" data-pf-station="'+esc(p.status==='dödad'?'avvecklat':lageKant(lr)?lr.station:'okand')+'">'+station+'</span></td>'
   +'<td><span class="chip '+PF_HALSA_CHIP[halsa.lage]+'" data-halsa="'+esc(halsa.lage)+'">'+esc(halsa.text)+'</span>'+(halsa.orsak?'<span class="pf-varning">'+esc(halsa.orsak)+'</span>':'')
    +(p.status==='aktiv'&&ljus.cls==='red'?'<span class="pf-varning">'+esc(ljus.text)+'</span>':'')+'</td>'
   +'<td class="num">'+esc(pfBudgetText(r,p))+'</td>'
@@ -158,7 +158,6 @@ function pfRadHtml(p,d){
 // budgetstapel. Samma källor som tabellen: board_projects, zeus_projekt_forlopp (budget bygge) och
 // zeus_projekt_puls (står still). Saknas förloppet är budgeten okänd, och staplen ritas inte.
 const PF_FASFARG={'Idé':'zeus','Validering':'zeus','Bygge':'moln','Lansering':'projekt','Intäkt':'projekt','Skala':'projekt'};
-const PF_FASKLASS={'Idé':'ide','Validering':'analys','Bygge':'bygge','Lansering':'marknad','Intäkt':'marknad','Skala':'marknad'};
 // Stationen (308) i projektraden, med samma färgklasser som faserna. Är läget okänt står fasetiketten kvar
 // (board_projects.phase); den säger inget om vad som väntar på ägaren.
 const PF_STATIONSKLASS={ide:'ide',baslinje:'analys',byggplan:'analys',bygg:'bygge',mal:'marknad'};
@@ -166,7 +165,7 @@ function pfStarStill(id){return !!(pulsData&&pulsData.get(id)?.lage==='star_stil
 function pfProjRad(p,r,lr){
  const dod=p.status==='dödad',paus=p.status==='pausad',still=!dod&&!paus&&pfStarStill(p.id);
  const farg=dod||paus?'':PF_FASFARG[p.phase]||'moln';
- const chip=dod?['dodad','Avvecklad']:paus?['pausad','Pausad']:still?['stilla','Står still']:lageKant(lr)?[PF_STATIONSKLASS[lr.station],LAGE_STATIONER[lr.station]]:[PF_FASKLASS[p.phase]||'bygge',p.phase||'Fas okänd'];
+ const chip=dod?['dodad','Avvecklad']:paus?['pausad','Pausad']:still?['stilla','Står still']:lageKant(lr)?[PF_STATIONSKLASS[lr.station],LAGE_STATIONER[lr.station]]:['','Station okänd'];
  const budget=p.slug!=='project-zeus'&&r&&Number.isFinite(Number(r.budget_bygge_sek))&&Number(r.budget_bygge_sek)>0?Number(r.budget_bygge_sek):null,forb=r?Number(r.forbrukat_bygge_sek)||0:null;
  const andel=budget?Math.max(1,Math.min(100,Math.round(100*forb/budget))):null;
  return '<a class="projrad'+(dod?' dodad':still?' stillast':'')+'" href="'+pfHref(p.id)+'">'
@@ -195,12 +194,14 @@ function ritaPortfolj(d,puls=''){
  const antal=pfAntalPerFilter(alla),radFor=pfRadFor(d),lageFor=pfLageFor(d);
  const urval=pfSortera(alla.filter(p=>p.status===pfFilter),lageFor);
  // Det som väntar på ägaren ur läget (308): exakt beslutskön och ägarens ärenden per projekt.
- const dig=d.lage?alla.filter(p=>p.status!=='dödad').flatMap(p=>{const lr=lageFor(p.id);return lageDig(lr)?.map(x=>({p,x}))||[];}):null;
- const digAntal=d.lage?alla.filter(p=>p.status!=='dödad').reduce((n,p)=>n+(lageAntalVantar(lageFor(p.id))||0),0):null;
+ // Codex på #815: saknar ett projekt som inte är avvecklat rad i läget är det som väntar okänt, aldrig ett för lågt tal.
+ const levande=alla.filter(p=>p.status!=='dödad'),fullt=lageFullstandigt(d.lage,levande.map(p=>p.id));
+ const dig=fullt?alla.filter(p=>p.status!=='dödad').flatMap(p=>{const lr=lageFor(p.id);return lageDig(lr)?.map(x=>({p,x}))||[];}):null;
+ const digAntal=fullt?alla.filter(p=>p.status!=='dödad').reduce((n,p)=>n+(lageAntalVantar(lageFor(p.id))||0),0):null;
  let h=pfMissionControl(d,alla,radFor)+pimHtml();
  h+='<div class="filter" role="group" aria-label="Visa projekt">'+Object.keys(PF_FILTER).map(k=>'<button type="button" data-pf-filter="'+k+'" aria-pressed="'+(k===pfFilter)+'">'+PF_FILTER[k]+' · '+antal[k]+'</button>').join('')+'</div>';
  if(dig===null)h+='<section class="kort utv-dig" role="status" data-pf-vantar="okand"><h2>Väntar på dig · okänt</h2><p class="styr-okand">'+esc(LAGE_OKAND)+'. Det som väntar på dig visas inte som noll.</p></section>';
- else if(dig.length)h+='<section class="kort utv-dig" role="status"><h2>Väntar på dig · '+digAntal+'</h2><ul>'+dig.map(x=>'<li><a href="'+pfHref(x.p.id)+'"><b>'+esc(x.p.name||'Projekt')+':</b></a> '+esc(lageVantarText(x.x))+' <a href="'+lageVantarHref(x.x,x.p.id)+'">'+(x.x.kalla==='nasta_steg'?'Öppna Arbetsrum':'Svara')+' →</a></li>').join('')+'</ul></section>';
+ else if(dig.length)h+='<section class="kort utv-dig" role="status"><h2>Väntar på dig · '+digAntal+'</h2><ul>'+dig.map(x=>'<li><a href="'+pfHref(x.p.id)+'"><b>'+esc(x.p.name||'Projekt')+':</b></a> '+esc(lageVantarText(x.x))+' <a href="'+lageVantarHref(x.x,x.p.id)+'">'+({nasta:'Öppna Arbetsrum',arende:'Öppna åtgärdslistan',beslut:'Svara'}[lageVantarTyp(x.x)])+' →</a></li>').join('')+'</ul></section>';
  const noter=[];
  if(d.forlopp.fel)noter.push('Förloppet kunde inte läsas, så budgeten är okänd.');
  if(d.uppdrag.fel)noter.push('Projektens uppdrag kunde inte läsas; pågående arbete är okänt, inte tomt.');

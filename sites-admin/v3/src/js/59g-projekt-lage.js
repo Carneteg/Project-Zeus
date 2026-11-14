@@ -53,5 +53,11 @@ function lageMotsagelserHtml(r){
  if(!lageKant(r)||!Array.isArray(r.motsagelser)||!r.motsagelser.length)return '';
  return r.motsagelser.map(m=>'<p class="styr-fel lage-motsagelse" role="alert">Motsägelse i data: '+esc(m)+'</p>').join('');
 }
+// 308 följer inte avvecklade projekt (status dödad): de saknas i läget med avsikt och visas som avvecklade.
+const LAGE_AVVECKLAT='Avvecklat: projektens läge (308) följer inte avvecklade projekt.';
+// Posttyp för det som väntar: beslut (beslutskön), ärende (Cockpitens åtgärdslista) eller nästa steg (Arbetsrum).
+function lageVantarTyp(v){return v?.kalla==='arende'?'arende':v?.kalla==='nasta_steg'?'nasta':'beslut';}
+// Läget är fullständigt för projekten: varje id har en rad. Annars är det som väntar okänt, aldrig "inget väntar".
+function lageFullstandigt(karta,ids){return !!karta&&ids.every(id=>karta.has(id));}
 // Okänt läge eller ett projekt som saknas i läget, i klartext.
 function lageOkandText(r){return r===null?'Projektet saknas i läget (308).':LAGE_OKAND;}
