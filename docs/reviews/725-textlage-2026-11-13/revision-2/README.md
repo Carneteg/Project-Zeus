@@ -61,7 +61,7 @@ slutprov: dess gamla förvillkor var redan ändrade. Det kördes dessutom först
 parallellt med099 och gav en fixture-deadlock. Inget av dessa försök räknas
 som godkänt bevis. Det ordinarie fullprovet ovan körde rätt ordning och gav0.
 
-Nytt managed-Supabase-omprov är ännu inte gjort: create_branch fastnar i
+Historiskt läge 13 november: managed-Supabase-omprov var ännu inte gjort: create_branch fastnade i
 verktygets kostnadsdialog, som avbröts utan skapad resurs. Ett dokumenterat
 confirm_cost_id avvisades av servern som unrecognized_keys. Återläst
 branchlista visar bara main. Inga nya produktionsskrivningar eller betalda
@@ -72,3 +72,60 @@ Gammalt villkorat310-ja har flyttats till ersatta_godkannanden i DRIFT_JA,
 med originalcitat/hashar bevarade. Det gör inte nya SQL:en driftberättigad.
 Efter native-omprov behövs faktisk ny Claude-läsning, exakt grön CI och
 nytt hashbundet Tobias-ja innan merge och ordinarie driftflöde.
+
+## Nytt nativeprov genomfört 14 november 2026
+
+Tobias godkände uttryckligen det länkade beroendepaketet, en ny datalös
+provkopia, #725-provet och borttagning efteråt, inom det befintliga taket
+50 kr. SQL på `6b1525a930ed3f89daca965abe4c67b860c89496` är oförändrad:
+SHA256 `2e37395a84fcc0758e07cb3df74650785748bd2e49c4b2ebb3795a9746d9f690`;
+rollback `a462831d0e4b3c551bf0ba2c6dd2ac1f6c9f5628d4f15d81d4a04af3e96b31ac`.
+Råa verktygskvitton, manifest och fingeravtryck finns i
+[native-20261114.json](native-20261114.json).
+
+Den egna kopian `codex-725-approved-20261114` skapades 07:02 UTC,
+projekt `epblhczdtmnxthlovshx`. Supabases historiska replay stannade på
+förväntad 217-bas, 211 ledgerposter. Recovery683, manifestets 68 filer
+och den tidigare dokumenterade fyrgrantsadaptern återspelades bara där.
+Filhasharna kontrollerades före återspelning. Cron stängdes av och extern
+dispatch hölls avstängd. Produktionsprojektet ändrades aldrig.
+
+| Prov | Resultat |
+|---|---|
+| Kandidat och acceptansprov i ROLLBACK-torrkörning | 12/12, 89 assertioner |
+| Installation på kopian, två acceptanskörningar | 12/12 och 89 assertioner i vardera |
+| Tabell-/katalogfingeravtryck över dubbelprovet | Samtliga 211 publika tabeller, RPC och vy oförändrade |
+| Sen felköepok återinförd som rollbackmutation | 2/12; tio fel fångade, mutation återställd |
+| Ominstallation efter tillförda PUBLIC-/authenticator-grants på självtestet | 12/12; självtestets ACL åter bara postgres, SECURITY INVOKER |
+| Oförändrad 276-regression efter installation | 12/12 scenarier |
+| Explicit rollback efter COMMIT | Ursprunglig RPC/vy, ACL, ägare och options återställda; självtest och index borta |
+| Säkerhetsadvisors före/efter installation | Identiska fynd när observationstid räknas bort: 19 INFO, 147 WARN |
+| Aktivitet vid avslut | 0 uppdrag, 0 modelloggrader, 0 molnkörningar, 0 aktiva cronjobb |
+| Borttagning | success=true; återläst grenlista visar bara main |
+
+Explicit install/rollback lämnar avsiktliga revisionsspår: fingeravtrycken
+ändras i `zeus_ddl_logg`, `zeus_arende` och `zeus_sjalvandring`. Ärendena
+är DDL-vaktens incidenter och självändringarna har typen `arende`.
+De övriga 208 tabellfingeravtrycken är lika före installation och efter
+rollback. Full global dataparitet över installation/rollback påstås inte.
+Det gröna dubbelprovets fulla 211-tabellsparitet är ett separat bevis.
+Sekvensvärden omfattas inte av rollbackparitet.
+
+Ett extra ominstallationsförsök efter explicit rollback avvisades av
+automatisk godkännandekontroll: SQL-anropet saknade en in-query-grind som
+bevisade den datalösa destinationen. Det försöket utfördes inte och räknas
+inte som provbevis. Den redan genomförda ominstallationen ovan är separat.
+Kopian togs därefter bort utan omväg.
+
+Detta är en rekonstruerad nativebas, inte full produktionsparitet eller
+HTTP-/webbläsarbevis för en verklig ägarinloggning. Manifestet utelämnar
+271 enligt sitt deklarerade historiska förvillkorsfel; 307/308/309 finns
+inte heller i det godkända manifestet. Tidigare lokal 307-kompatibilitet
+är därför fortsatt lokal. Advisors är en jämförelse, ingen generell
+friskförklaring; befintliga fynd består. Faktisk Supabase-fakturering och
+chatt-/CI-kostnad är okända; ingen modell anropades.
+
+Codex lämnar intern verifiering, inget eget slut-ACK. Kvar före merge och
+ordinarie drift: faktisk Claude-läsning av slutversionen, grön CI på den
+versionen och nytt hashbundet Tobias-ja för ovanstående SQL. Godkännandet
+i denna chatt gäller provpaketet och borttagningen, inte produktion.

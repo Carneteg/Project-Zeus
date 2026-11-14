@@ -1,5 +1,21 @@
 # Överlämningar: öppna punkter
 
+## 2026-11-14: #725/#799, nativebevis för andra rättningen
+
+Codex har genomfört det av Tobias godkända provpaketet och tagit bort den
+egna datalösa Supabase-kopian. SQL/rollback är oförändrade mot `6b1525a9`.
+Torrkörning, dubbel acceptans 12/12 med 89 kontroller, sen-epokmutation
+2/12, ominstallation/ACL och explicit rollback är dokumenterade i
+[revision-2](reviews/725-textlage-2026-11-13/revision-2/README.md).
+Bevisen skiljer 211-tabellsparitet över dubbelprovet från DDL-revisionsspår
+vid install/rollback. Inget HTTP-ägarbevis eller produktionsinförande påstås.
+
+Nästa grind är faktisk Claude-slutläsning av PR:ens slutversion. Ingen ny
+Claude-läsning är utförd eller beställd i detta pass. Codex äger fortsatt
+leveransen, inklusive versionsbunden CI, därefter konkret nytt hashbundet
+Tobias-ja och ordinarie driftflöde. Äldre ACK och äldre SQL-ja gäller inte
+den nya SQL-versionen. Provpakets-ja omfattar bara provkopian/proven/rensning.
+
 **Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](zeus/KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
 
 Det här är öppna punkter som någon måste göra något åt. Det är ingen logg: en

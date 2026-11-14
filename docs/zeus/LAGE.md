@@ -1,5 +1,22 @@
 # Läget och planen för Zeus
 
+## 14 november: #725/310 nativeprovat, Claude-slutläsning återstår
+
+Efter Tobias uttryckliga provpakets-ja har Codex provat den oförändrade
+SQL-hashen `2e37395a` på en egen datalös Supabase-kopia. Torrkörning och
+två acceptanskörningar ger 12/12 med 89 assertioner vardera; sen-epok-
+mutation ger 2/12. Ominstallation, självtestets ACL-härdning och explicit
+rollback passerar. Dubbelprovet lämnar alla 211 tabellfingeravtryck lika.
+Install/rollback lämnar däremot DDL-revisionsspår i tre tabeller, redovisat
+separat. Säkerhetsadvisors har oförändrade 19 INFO/147 WARN på provbasen.
+Kopian är borttagen; återläst lista bara main, ingen produktion ändrad.
+Ett extra ominstallationsförsök efter rollback avvisades automatiskt och
+räknas inte som utfört. [Nytt nativekvitto och begränsningar](../reviews/725-textlage-2026-11-13/revision-2/README.md#nytt-nativeprov-genomfört-14-november-2026).
+
+Codex äger #725/#799. Faktisk Claude-slutläsning, slutversionens CI och
+nytt konkret hashbundet Tobias-ja krävs före merge/ordinarie drift.
+Provpakets-ja är inte införande-ja. Äldre blockerarnoter nedan är historik.
+
 ## 310/#799: andra rättningen, nytt nativeprov blockerat
 
 Tobias beställde rekommenderad ordning. Main309-ja är integrerat utan
