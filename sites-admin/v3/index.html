@@ -7901,14 +7901,15 @@ function arbNuHtml(d){
   +(d.uppdrag.fel?'Projektets uppdrag kunde inte läsas.':'Projektet har fler än '+ARB_UPPDRAG_MAX+' uppdrag.');
  const okandNot=nu.lage==='okand'?' '+okandText:'';
  const digOkand=dig===null&&!arbAvvecklat(d)?' <span class="styr-okand">Om något väntar på dig är okänt.</span>':'';
- if(nu.lage==='kor')return ruta('pagar','<b>Zeus arbetar nu med:</b> '+esc(arbTitel(nu.uppdrag))
-  +(dig&&dig.length?' <span>Projektet har också något som väntar på dig.</span>':digOkand));
- if(vantar)return ruta('vantar','<b>Väntar på ditt godkännande:</b> '+esc(arbTitel(vantar))+' '+beslut+okandNot);
+ // Codex på #821: motsägelsen och pausen prövas före "Zeus arbetar nu", så ett uppdrag som körs inte döljer dem.
  if(motsagelse)return ruta('stopp','<b>Motsägelse i data:</b> uppdraget '+esc(arbTitel(motsagelse))
   +' väntar på ditt godkännande, men projektets läge säger att du inte behövs. '+beslut+okandNot);
  // Pausat: uppdraget som väntar på godkännande står kvar till efter pausen (samma ord som lageVilandeText).
  if(!vantar&&vantarRad&&behov===false&&lage.lage==='pausad')return ruta('','<b>Projektet är pausat.</b> <span class="dampad">Står kvar till efter pausen: '
   +esc(arbTitel(vantarRad))+' väntar på godkännande.</span>'+okandNot);
+ if(nu.lage==='kor')return ruta('pagar','<b>Zeus arbetar nu med:</b> '+esc(arbTitel(nu.uppdrag))
+  +(dig&&dig.length?' <span>Projektet har också något som väntar på dig.</span>':digOkand));
+ if(vantar)return ruta('vantar','<b>Väntar på ditt godkännande:</b> '+esc(arbTitel(vantar))+' '+beslut+okandNot);
  if(dig&&dig.length){const v=dig[0];
   return ruta('vantar','<b>Väntar på dig.</b> '+esc(lageVantarText(v))+(dig.length>1?' <span class="dampad">(och '+(dig.length-1)+' till)</span>':'')
    +arbVantarLank(v)+okandNot);}

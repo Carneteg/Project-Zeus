@@ -331,6 +331,12 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
       assert(!sektion(t.h(), 'arbHuvud').includes('Inget väntar på dig'), namn + ': aldrig "Inget väntar på dig" när ett uppdrag väntar på godkännande');
       if (namn === 'pausad') assert(sektion(t.h(), 'arbHuvud').includes('Står kvar till efter pausen: Bygg kassan'), 'pausad: uppdraget står kvar till efter pausen');
     }
+    // Codex på #821: ett uppdrag som körs samtidigt döljer inte motsägelsen eller pausen.
+    for (const [namn, l, text] of [['zeus arbetar', lageRad(P, 'Alfa'), 'Motsägelse i data:</b> uppdraget'], ['pausad', lageRad(P, 'Alfa', { lage: 'pausad', vem: 'ingen' }), 'Står kvar till efter pausen: Bygg kassan']]) {
+      const d = g(l); d.agent_tasks = d.agent_tasks.concat([{ id: U(81), board_project_id: P, status: 'running', goal: 'Skriv kassan', created_at: T }]);
+      const t = setup(d); await t.ctx.vyArbetsrum(P);
+      assert(sektion(t.h(), 'arbHuvud').includes(text) && !sektion(t.h(), 'arbHuvud').includes('Zeus arbetar nu med'), namn + ' med uppdrag som körs: ' + text);
+    }
     const o = g(LAGE_P); delete o.lage; const t = setup(o); await t.ctx.vyArbetsrum(P);
     assert(sektion(t.h(), 'arbHuvud').includes('Väntar på ditt godkännande'), 'okänt läge: godkännanderaden gates inte');
   }
