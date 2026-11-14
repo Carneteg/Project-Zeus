@@ -138,15 +138,19 @@ class Migration312(unittest.TestCase):
 
     def test_status(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("312", status["ej_i_drift"])
-        self.assertNotIn("312", status["i_drift"])
+        # 312 står i exakt en av listorna; kvittot flyttar den till i_drift.
+        self.assertNotEqual("312" in status["ej_i_drift"], "312" in status["i_drift"])
         ordning = status["driftordning"]["312"]
-        for text in ("Kräver 210 och 307, som är i drift", "C-listad", "Advisors väntas bli 20/0/160/1 från 20/0/160/1",
-                     "Ej i drift; drift-ja saknas i DRIFT_JA.json."):
+        for text in ("Kräver 210 och 307, som är i drift", "C-listad", "Advisors väntas bli 20/0/160/1 från 20/0/160/1"):
             self.assertIn(text, ordning)
         self.assertEqual(sorted(set(z.forutsattningar("312", MIG, status))), ["210", "307"])
         ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))
-        self.assertNotIn("312", ja["migrationer"])
+        if "312" in ja["migrationer"]:
+            # Ett drift-ja är bundet till filens exakta bytes.
+            fil = (ROOT / "supabase/migrations/312_paus_lasordning.sql").read_bytes()
+            self.assertEqual(ja["migrationer"]["312"]["sql_sha256"], hashlib.sha256(fil).hexdigest())
+        else:
+            self.assertIn("Ej i drift; drift-ja saknas i DRIFT_JA.json.", ordning)
 
 
 if __name__ == "__main__":
