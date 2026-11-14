@@ -104,6 +104,29 @@ class Migration312(unittest.TestCase):
         self.assertEqual(rader, ["drop function if exists zeus_selftest_paus_lasordning_312();"])
         self.assertEqual(z.transaktionskontroll(ATER), [])
 
+    def test_aterstallningen_kontrollerar_fore_ersattningen(self):
+        """Codex på #811: källan kontrolleras innan något ersätts. 312:s ersätts, 210:s lämnas, annat stannar."""
+        self.assertIn("v_gammal text := $gammal312$\ncreate or replace function zeus_projekt_paus_slutfor(", ATER)
+        self.assertEqual(ATER.count("create or replace function"), 1)
+        vakt = ATER.index("if v = '%s' then" % FORE_MD5)
+        okand = ATER.index("if v is distinct from '%s' then" % NY_MD5)
+        ersatt = ATER.index("execute v_gammal;")
+        self.assertLess(vakt, okand)
+        self.assertLess(okand, ersatt)
+        self.assertIn("okänd källtext (md5 %). Ingenting ändrat.", ATER)
+        self.assertIn("redan 210:s version", ATER)
+        self.assertLess(ersatt, ATER.index("drop function if exists zeus_selftest_paus_lasordning_312();"))
+        self.assertIn("efter_ater2:803feaaccdd5060e7895ff85ea20fefc", SELFTEST)
+        self.assertIn('okand312="stannade"', SELFTEST)
+
+    def test_samtidighetsprovet_oberoende_av_locale(self):
+        """Gemini på #811: felmeddelandena läses på engelska, och en yttre PGOPTIONS behålls."""
+        self.assertIn("export LC_ALL=C", PROV)
+        self.assertIn('PGOPTIONS="${PGOPTIONS:-} -c lc_messages=C"', PROV)
+        self.assertIn('PGAPPNAME=prov312_a PGOPTIONS="$PGOPTIONS -c statement_timeout=20000"', PROV)
+        self.assertIn('PGAPPNAME=prov312_b PGOPTIONS="$PGOPTIONS -c statement_timeout=20000 -c deadlock_timeout=100ms"', PROV)
+        self.assertLess(PROV.index("trap 'exit 1' INT TERM"), PROV.index("trap stada EXIT"))
+
     def test_samtidighetsprovet(self):
         self.assertIn("zeus_projekt_pausa('%s', true)", PROV)
         self.assertIn("for update nowait", PROV)

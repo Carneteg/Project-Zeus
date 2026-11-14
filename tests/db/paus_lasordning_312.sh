@@ -14,6 +14,10 @@
 # Väntat "las" (210:s version): B håller pausraden medan den väntar, och A:s paus eller B:s slutförande avbryts
 # med deadlock detected. Utfallet skrivs som en rad "låsordning 312 (<väntat>): ...".
 set -eu
+# Felmeddelandena (deadlock detected, could not obtain lock) läses som text: samma språk oavsett locale.
+export LC_ALL=C
+PGOPTIONS="${PGOPTIONS:-} -c lc_messages=C"
+export PGOPTIONS
 DB=${ZEUS_TEST_DB:-zeus_selftest}
 VANTAT=${1:-ok}
 Q="psql -X -A -t -q -v ON_ERROR_STOP=1 -d $DB"
@@ -25,6 +29,7 @@ stada() {
   if [ -n "$pid_b" ]; then kill "$pid_b" 2>/dev/null || true; fi
   rm -rf "$TMP"
 }
+trap 'exit 1' INT TERM
 trap stada EXIT
 fel() { echo "låsordning 312 ($VANTAT): $1" >&2; exit 1; }
 
@@ -70,7 +75,7 @@ start=$(date +%s)
 
 # Session A: ägaren låser projektets rad och håller transaktionen öppen.
 mkfifo "$TMP/a"
-PGAPPNAME=prov312_a PGOPTIONS="-c statement_timeout=20000" psql -X -A -t -q -v ON_ERROR_STOP=1 -d "$DB" <"$TMP/a" >"$TMP/a.ut" 2>&1 &
+PGAPPNAME=prov312_a PGOPTIONS="$PGOPTIONS -c statement_timeout=20000" psql -X -A -t -q -v ON_ERROR_STOP=1 -d "$DB" <"$TMP/a" >"$TMP/a.ut" 2>&1 &
 pid_a=$!
 exec 3>"$TMP/a"
 cat >&3 <<SQL
@@ -85,7 +90,7 @@ until [ "$(narvaro prov312_a "s.state = 'idle in transaction' and s.query like '
 done
 
 # Session B: det sista uppdraget blir klart. Kort deadlock_timeout, så att B:s egen kontroll är gjord innan A väntar.
-PGAPPNAME=prov312_b PGOPTIONS="-c statement_timeout=20000 -c deadlock_timeout=100ms" \
+PGAPPNAME=prov312_b PGOPTIONS="$PGOPTIONS -c statement_timeout=20000 -c deadlock_timeout=100ms" \
   psql -X -A -t -q -v ON_ERROR_STOP=1 -d "$DB" -c "update agent_tasks set status = 'completed', result = 'Prov 312: klart.' where id = '$T' returning 'b_klar'" \
   >"$TMP/b.ut" 2>&1 &
 pid_b=$!
