@@ -30,6 +30,17 @@ select set_config('zeus.drift_ja', '307 Tobias ja i supabase/migrations/DRIFT_JA
 | Advisors före → efter | 20/0/159/1 → 20/0/159/1 |
 | Ja på drift_migration i beslutskön | inget |
 
+## Avläsning i drift (2026-11-14 ca 08:30 UTC, Claude, bara SELECT och självtest som rullas tillbaka)
+
+| Kontroll | Utfall |
+|---|---|
+| `supabase_migrations.schema_migrations` | `20261114072505 307_aterstart_aterstaller_fas` |
+| `zeus_projekt_pausa(uuid,boolean)` | md5 av prosrc `d9686efc574df5d3cfe5138fe7858e0b` (inte längre 081:s `b50e1af9…`) |
+| Rättigheter | `{postgres=X/postgres,authenticated=X/postgres}`, som i 081 |
+| `zeus_selftest_aterstart_fas_307()` | 6/6 |
+| Advisors (security) | 20/0/159/1, oförändrade |
+| Aktiva projekt med fasen Pausat | 1: Zeus egen cell (`afd516a2`), sedan 2026-11-03, ingen rad i `zeus_projekt_paus`. 307 rättar inga befintliga rader; frågan om fasen tas separat med Tobias. |
+
 ## Känt brus: incidentärende
 
 253:s DDL-vakt godtar en körning med markören bara när Tobias ja på `drift_migration` för numret är högst 24 timmar gammalt. Det fanns inte, så körningen blev ett incidentärende (`zeus_arende`, källa `ddl_vakt`). Tobias ja i `supabase/migrations/DRIFT_JA.json` är beviset; ärendet stängs med hänvisning till det här kvittot. Följduppgift: en kvittotyp för körningar med ja i listan (docs/zeus/DRIFT.md).
