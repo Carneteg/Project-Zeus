@@ -890,6 +890,26 @@ if [ "$(printf '%s\n' "$a306" | grep -cx 'st306:10/10')" = "2" ] && printf '%s\n
 else
   echo "306: $a306" >&2; fail=1
 fi
+# 308: ett läge per projekt (Tobias 2026-11-13, projektresan etapp 1). I en kastbar kopia: självtestet, återställningen
+# (funktionen och självtestet borta), en ny körning av 308, en andra körning (idempotent) och självtestet igen.
+db308="${DB}_308_$$"
+createdb --template="$DB" -- "$db308"
+if a308=$({ echo "select 'st308:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_projekt_lage_308();";
+            cat "$REPO/supabase/rollback/308_projekt_lage.sql"; echo;
+            echo "select 'efter_ater:' || count(*) from pg_proc where proname in ('zeus_projektens_lage', 'zeus_projekt_planhinder_308', 'zeus_selftest_projekt_lage_308');";
+            cat "$REPO/supabase/migrations/308_projekt_lage.sql"; echo;
+            cat "$REPO/supabase/migrations/308_projekt_lage.sql"; echo;
+            echo "select 'st308:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_projekt_lage_308();"; } \
+          | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db308" 2>&1); then
+  dropdb -- "$db308"
+else
+  dropdb -- "$db308"; echo "308 återställning och omkörning misslyckades: $a308" >&2; fail=1
+fi
+if [ "$(printf '%s\n' "$a308" | grep -cx 'st308:11/11')" = "2" ] && printf '%s\n' "$a308" | grep -qx 'efter_ater:0'; then
+  echo "308: självtest 11/11, återställning, omkörning och självtest 11/11 igen ok"
+else
+  echo "308: $a308" >&2; fail=1
+fi
 # 309: gamla tekniska larm blir inga ägarfrågor (Tobias 2026-11-13: "Yes to build point 2"). I en kastbar kopia:
 # självtestet, återställningen (309:s text borta ur båda funktionerna, hjälpfunktionen borttagen), en ny körning av
 # 309, en andra körning (idempotent) och självtestet igen. Båda gångerna ska alla rader vara ok.
