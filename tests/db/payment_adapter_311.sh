@@ -32,7 +32,10 @@ B=$!
 wait "$A"; wait "$B"
 ROWS=$(psql -X -v ON_ERROR_STOP=1 -q -At -d "$DB" -c "select count(*) from zeus_vaxel_forsok_311 where request_key='concurrent-request-311'")
 RESULT=$(cat "$TMP/a" "$TMP/b" | sed '/^$/d' | sort | tr '\n' ' ')
-test "$ROWS" = 1 && test "$RESULT" = 'false true '
+if [ "$ROWS" != 1 ] || [ "$RESULT" != 'false true ' ]; then
+  echo '311 FAIL: concurrency did not yield exactly one new reservation and one duplicate' >&2
+  exit 1
+fi
 echo '311 PASS: two sessions yield one new reservation and one duplicate'
 REPO=$(cd "$DIR/../.." && pwd)
 psql -X -v ON_ERROR_STOP=1 -q -d "$DB" -f "$REPO/supabase/rollback/311_vaxel_betaladapter.sql"
