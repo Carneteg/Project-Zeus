@@ -47,6 +47,10 @@ returns jsonb language sql immutable set search_path = public as $$
       jsonb_build_object('lage', 'blockerad', 'vem', 'tobias', 'nasta', 'Zeus kan inte ta fram en byggplan förrän spärren är borta',
                          'orsak', btrim(substr(p_hinder, 8)))
     -- Väntetider: inget planeringsuppdrag skapas förrän tiden har gått.
+    -- Qodo på #797: Zeus egen cell planeras av självbygget (211), inte av planeraren; utan plan startar inget av sig själv.
+    when p_hinder like 'vantar: Zeus egen cell planeras av självbygget%' then
+      jsonb_build_object('lage', 'blockerad', 'vem', 'tobias', 'nasta', 'Ge Zeus egen cell en byggplan via självbygget',
+                         'orsak', btrim(substr(p_hinder, 8)))
     when p_hinder like 'vantar: högst ett planeringsuppdrag%' or p_hinder like 'vantar: plan v%' then
       jsonb_build_object('lage', 'blockerad', 'vem', 'zeus', 'nasta', 'Zeus planerar igen när väntetiden är slut',
                          'orsak', btrim(substr(p_hinder, 8)))
@@ -64,7 +68,8 @@ declare
   bp record; pl record; o record; q record; m record;
   v_station text; v_lage text; v_vem text; v_nasta text; v_varfor text; v_sedan timestamptz;
   v_vantar jsonb; v_antal int; v_mots jsonb; v_pausad boolean; v_hinder text; v_delar int; v_klara int;
-  v_stopp text; h jsonb; v_stoppad boolean;
+  v_stopp text; h jsonb; v_stoppad boolean; v_stoppnot text; v_text text; v_arbete text; v_forsta text;
+  v_fsedan timestamptz; v_sparrar text[]; v_agarsparr boolean;
 begin
   if not (public.is_admin() or zeus_request_role() in ('service_role', '')) then
     raise exception 'zeus_spärr: bara ägaren läser projektens läge';
@@ -124,19 +129,19 @@ begin
       v_station := 'bygg';
       v_delar := coalesce(jsonb_array_length(pl.delar), 0);
       select count(distinct x.del_nr) into v_klara from zeus_byggorder x where x.plan_id = pl.id and x.status = 'godkand';
-      select x.id, x.del_nr, x.titel, x.status, x.uppdaterad_at, x.granskare_leverantor, x.granskare_modell, x.task_id into o from zeus_byggorder x
-       where x.plan_id = pl.id and x.status in ('byggs', 'granskas', 'planerad')
-       order by case x.status when 'granskas' then 0 when 'byggs' then 1 else 2 end, x.del_nr limit 1;
       -- Qodo på #797: en stoppad del håller tillbaka en del som bara står på tur (224/227).
       v_stoppad := exists (select 1 from zeus_byggorder x where x.plan_id = pl.id and x.status = 'stoppad');
-      if o.del_nr is not null and not (o.status = 'planerad' and v_stoppad) then
-        v_lage := 'zeus_arbetar'; v_vem := 'zeus';
-        v_nasta := case o.status when 'granskas' then 'Granskar' when 'byggs' then 'Bygger' else 'Står på tur:' end
-                   || ' del ' || o.del_nr || ' av ' || greatest(v_delar, o.del_nr) || ': ' || left(o.titel, 150);
-        v_varfor := v_klara || ' av ' || v_delar || ' delar är klara.';
-        v_sedan := o.uppdaterad_at;
+      v_stoppnot := (select ' Del ' || x.del_nr || ' är stoppad: ' || left(x.titel, 150) || '.' from zeus_byggorder x
+                      where x.plan_id = pl.id and x.status = 'stoppad' order by x.del_nr limit 1);
+      -- Codex på #797: 212 tillåter flera öppna delar samtidigt. Alla vägs in: projektet arbetar om någon del kan gå
+      -- vidare, och är blockerat bara när alla öppna delar har en spärr. Spärrarna listas i varför.
+      v_arbete := null; v_forsta := null; v_fsedan := null; v_sparrar := '{}'; v_agarsparr := false;
+      for o in select x.id, x.del_nr, x.titel, x.status, x.uppdaterad_at, x.granskare_leverantor, x.granskare_modell, x.task_id
+                 from zeus_byggorder x
+                where x.plan_id = pl.id and x.status in ('byggs', 'granskas', 'planerad')
+                order by case x.status when 'granskas' then 0 when 'byggs' then 1 else 2 end, x.del_nr loop
+        continue when o.status = 'planerad' and v_stoppad;
         -- En spärr som stoppvakten (206/276) känner till gör delen blockerad, inte pågående (Codex på #797).
-        -- Nödstopp, avstängda molnbyggen och byggbudget är ägarens att ändra; övriga spärrar rättar Zeus.
         -- Codex och Qodo på #797: under granskning anropar Växeln granskaren, inte byggaren (core.ts). Byggarens spärrar
         -- och molnbyggenas startspärr gäller då inte; nödstoppet, uppdragets omförsök och felkö, och en vald granskare
         -- som inte kan anropas gör det. Spärrarna räknas om här i stället för att filtrera zeus_stopp_orsak, som svarar
@@ -151,12 +156,24 @@ begin
         else
           v_stopp := zeus_stopp_orsak(o.id);
         end if;
-        if v_stopp is not null and v_stopp not like 'Zeus hittar ingen spärr%' then
-          v_lage := 'blockerad';
-          v_vem := case when v_stopp like 'Nödstoppet%' or v_stopp like 'Molnbyggen%' or v_stopp like 'Byggbudgeten%'
-                        then 'tobias' else 'zeus' end;
-          v_varfor := v_stopp || ' ' || v_varfor;
+        v_text := case o.status when 'granskas' then 'Granskar' when 'byggs' then 'Bygger' else 'Står på tur:' end
+                  || ' del ' || o.del_nr || ' av ' || greatest(v_delar, o.del_nr) || ': ' || left(o.titel, 150);
+        if v_stopp is null or v_stopp like 'Zeus hittar ingen spärr%' then
+          if v_arbete is null then v_arbete := v_text; v_sedan := o.uppdaterad_at; end if;
+        else
+          v_sparrar := v_sparrar || ('del ' || o.del_nr || ': ' || v_stopp);
+          -- Nödstopp, avstängda molnbyggen och byggbudget är ägarens att ändra; övriga spärrar rättar Zeus.
+          v_agarsparr := v_agarsparr or v_stopp like 'Nödstoppet%' or v_stopp like 'Molnbyggen%' or v_stopp like 'Byggbudgeten%';
+          if v_forsta is null then v_forsta := v_text; v_fsedan := o.uppdaterad_at; end if;
         end if;
+      end loop;
+      if v_arbete is not null or v_forsta is not null then
+        v_lage := case when v_arbete is not null then 'zeus_arbetar' else 'blockerad' end;
+        v_vem := case when v_arbete is null and v_agarsparr then 'tobias' else 'zeus' end;
+        v_nasta := coalesce(v_arbete, v_forsta);
+        v_sedan := case when v_arbete is not null then v_sedan else v_fsedan end;
+        v_varfor := case when cardinality(v_sparrar) > 0 then 'Spärrat: ' || array_to_string(v_sparrar, '; ') || ' ' else '' end
+                    || v_klara || ' av ' || v_delar || ' delar är klara.' || coalesce(v_stoppnot, '');
       elsif v_stoppad then
         -- Codex på #797: en stoppad del håller tillbaka nästa (224/227); ägaren tar ställning till den.
         select x.del_nr, x.titel into o from zeus_byggorder x where x.plan_id = pl.id and x.status = 'stoppad'
@@ -255,8 +272,9 @@ declare
     '7. varje rad följer kontraktet',
     '8. dödade projekt visas inte',
     '9. nästa plans spärr, ett nytt planförslag efter en klar plan och en stoppad del visas för ägaren',
-    '10. varje svar från zeus_nasta_plan_hinder delas in rätt, och Zeus egen cell är ingen idé'];
-  fel text[] := array['ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd'];
+    '10. varje svar från zeus_nasta_plan_hinder delas in rätt, och Zeus egen cell är ingen idé',
+    '11. alla öppna delar vägs in: en spärrad del döljer inte en som arbetar, och blockerad bara när alla är spärrade'];
+  fel text[] := array['ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd', 'ej körd'];
   p uuid[] := array[]::uuid[];
   v_ide uuid; v_plan uuid; v_beslut uuid; v_arende uuid; v_arende2 uuid; v_dod uuid; x uuid;
   r jsonb; rad jsonb; j int; v_saknas int; v_nod jsonb; v_hfall text[]; v_hvan text[];
@@ -353,7 +371,7 @@ begin
       fel[1] := coalesce(fel[1] || '; ', '') || 'byggplanens spärr syns inte: ' || coalesce((rad ->> 'lage') || '/' || (rad ->> 'vem') || ' ' || (rad ->> 'varfor'), 'inget');
     end if;
     select e into rad from jsonb_array_elements(r) e where e ->> 'project_id' = p[5]::text;
-    if coalesce(rad ->> 'varfor', '') not like 'Nödstoppet är på.%' or rad ->> 'vem' <> 'tobias' then
+    if coalesce(rad ->> 'varfor', '') not like 'Spärrat: del 1: Nödstoppet är på.%' or rad ->> 'vem' <> 'tobias' then
       fel[1] := coalesce(fel[1] || '; ', '') || 'spärren syns inte: ' || coalesce(rad ->> 'vem', '?') || ' ' || coalesce(rad ->> 'varfor', 'inget');
     end if;
     fel[1] := coalesce(fel[1], 'ok');
@@ -501,7 +519,7 @@ begin
     update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
     select e into rad from jsonb_array_elements(zeus_projektens_lage()) e where e ->> 'project_id' = p[5]::text;
     update zeus_installningar set varde = v_nod where nyckel = 'nodstopp';
-    if (rad ->> 'lage') is distinct from 'blockerad' or coalesce(rad ->> 'varfor', '') not like 'Delen har fastnat i felkön.%' then
+    if (rad ->> 'lage') is distinct from 'blockerad' or coalesce(rad ->> 'varfor', '') not like 'Spärrat: del 1: Delen har fastnat i felkön.%' then
       fel[9] := coalesce(fel[9] || '; ', '') || 'felkön under granskning gav ' || coalesce((rad ->> 'lage') || ' / ' || coalesce(rad ->> 'varfor', ''), 'inget');
     end if;
 
@@ -541,9 +559,10 @@ begin
                      'vantar: ägaren sa nej till ett planförslag utan kommentar för mindre än 7 dagar sedan',
                      'vantar: högst ett planeringsuppdrag per projekt och dygn',
                      'vantar: plan v1 blev klar för mindre än 1 timmar sedan och ingen ny information har kommit',
+                     'vantar: Zeus egen cell planeras av självbygget (211)',
                      'vantar: ett planeringsuppdrag pågår', null];
     v_hvan := array['vantar_dig/tobias', 'blockerad/zeus', 'blockerad/tobias', 'blockerad/tobias', 'blockerad/tobias',
-                    'blockerad/tobias', 'blockerad/zeus', 'blockerad/zeus', 'zeus_arbetar/zeus', 'zeus_arbetar/zeus'];
+                    'blockerad/tobias', 'blockerad/zeus', 'blockerad/zeus', 'blockerad/tobias', 'zeus_arbetar/zeus', 'zeus_arbetar/zeus'];
     for j in 1 .. array_length(v_hvan, 1) loop
       r := zeus_projekt_planhinder_308(v_hfall[j], 'Arbete');
       if (r ->> 'lage') || '/' || (r ->> 'vem') is distinct from v_hvan[j] then
@@ -561,15 +580,46 @@ begin
     end if;
     fel[10] := coalesce(fel[10], 'ok');
 
+    -- 11 (Codex på #797): p[5]:s två delar granskas parallellt (212). Del 1 har uppdraget i felkön, del 2 kan gå vidare.
+    fel[11] := null;
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set status = 'granskas', granskare_leverantor = null, granskare_modell = null,
+                              task_id = case when del_nr = 1 then x end
+     where project_id = p[5];
+    perform set_config('zeus.byggorder_fn', '', true);
+    update zeus_agarbeslut set status = 'inaktuell', verkstalld_at = now(), resultat = 'Självtest 308: fixturens modellval.'
+     where project_id = p[5] and status = 'vantar';
+    update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
+    select e into rad from jsonb_array_elements(zeus_projektens_lage()) e where e ->> 'project_id' = p[5]::text;
+    if (rad ->> 'lage') || '/' || (rad ->> 'vem') is distinct from 'zeus_arbetar/zeus'
+       or coalesce(rad ->> 'nasta_steg', '') not like 'Granskar del 2%'
+       or coalesce(rad ->> 'varfor', '') not like 'Spärrat: del 1: Delen har fastnat i felkön.%' then
+      fel[11] := 'en spärrad del dolde den som arbetar: ' || coalesce((rad ->> 'lage') || '/' || (rad ->> 'vem') || ': '
+                 || (rad ->> 'nasta_steg') || ' / ' || coalesce(rad ->> 'varfor', ''), 'inget');
+    end if;
+    -- Båda delarna i felkön: blockerad, och båda spärrarna står i varför.
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set task_id = x where project_id = p[5];
+    perform set_config('zeus.byggorder_fn', '', true);
+    select e into rad from jsonb_array_elements(zeus_projektens_lage()) e where e ->> 'project_id' = p[5]::text;
+    update zeus_installningar set varde = v_nod where nyckel = 'nodstopp';
+    if (rad ->> 'lage') || '/' || (rad ->> 'vem') is distinct from 'blockerad/zeus'
+       or coalesce(rad ->> 'nasta_steg', '') not like 'Granskar del 1%'
+       or coalesce(rad ->> 'varfor', '') not like 'Spärrat: del 1: Delen har fastnat i felkön.; del 2: Delen har fastnat i felkön.%' then
+      fel[11] := coalesce(fel[11] || '; ', '') || 'två spärrade delar gav ' || coalesce((rad ->> 'lage') || '/' || (rad ->> 'vem') || ': '
+                 || (rad ->> 'nasta_steg') || ' / ' || coalesce(rad ->> 'varfor', ''), 'inget');
+    end if;
+    fel[11] := coalesce(fel[11], 'ok');
+
     raise exception 'zeus_selftest_rollback';
   exception when others then
     if sqlerrm <> 'zeus_selftest_rollback' then
-      for j in 1 .. 10 loop
+      for j in 1 .. 11 loop
         if fel[j] in ('ok', 'ej körd') or fel[j] is null then fel[j] := 'avbröts: ' || sqlerrm; end if;
       end loop;
     end if;
   end;
-  for j in 1 .. 10 loop
+  for j in 1 .. 11 loop
     test := namn[j]; ok := fel[j] = 'ok'; detalj := fel[j]; return next;
   end loop;
 end $$;
