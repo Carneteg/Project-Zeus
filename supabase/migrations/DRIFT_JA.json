@@ -334,6 +334,12 @@
       "citat": "#802 ja, 307 drift ja",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-13, efter Codex granskning utan fynd på #802 (435a27f4) och med hashen nedan angiven i frågan. Avgränsad till oförändrad SQL307 med nedanstående SHA256: zeus_projekt_pausa ersätts (samma signatur, svar och rättigheter) efter kontroll av 081:s före-version, och självtestet zeus_selftest_aterstart_fas_307. Inga data raderas och inga befintliga rader ändras av migrationen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "3c22ff3cb6338f7fb9d1d31549429c9fc09680ea96ffb6b4f261b336c30eb295"
+    },
+    "308": {
+      "datum": "2026-11-14",
+      "citat": "#804 ja, #797 ja, 308 drift ja",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-14, efter Codex granskning utan fynd på #797 (2e19bb78) och med hashen nedan angiven i frågan; Qodos tre kantfall tas i en uppföljning (Tobias: \"Merga nu + uppföljning\"). Avgränsad till oförändrad SQL308 med nedanstående SHA256: ny läsfunktion zeus_projektens_lage(), hjälpfunktionen zeus_projekt_planhinder_308 och självtestet zeus_selftest_projekt_lage_308. Inga tabeller, rader eller andra funktioner ändras. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "180561dae9a5e2b6e5153268d49c4eb016bd5494e4ee441601e226cef519029f"
     }
   },
   "readback_environment_audit": {

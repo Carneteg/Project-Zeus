@@ -373,8 +373,6 @@ $Q -d "$DB" -f "$DIR/platstak_220.sql"
 $Q -d "$DB" -f "$DIR/agentaktivitet_acl_221.sql"
 # 223: klassen las-stor går bara till Vertex AI i EU.
 $Q -d "$DB" -f "$DIR/las_stor_223.sql"
-# 222: budgethöjning för en byggorder efter ägarens ja.
-$Q -d "$DB" -f "$DIR/budget_hoj_222.sql"
 # 224: tiden ingår i planens ja, vilande order och genererade filer.
 $Q -d "$DB" -f "$DIR/flode_224.sql"
 # 225: DeepSeek och Xiaomi MiMo i växeln, Qodo som nyckeltyp (las-stor oförändrad; självtestet ersatt av 241).
@@ -889,6 +887,26 @@ if [ "$(printf '%s\n' "$a306" | grep -cx 'st306:10/10')" = "2" ] && printf '%s\n
   echo "306: självtest 10/10, öppet larm stängt av återställningen, omkörning och självtest 10/10 igen ok"
 else
   echo "306: $a306" >&2; fail=1
+fi
+# 308: ett läge per projekt (Tobias 2026-11-13, projektresan etapp 1). I en kastbar kopia: självtestet, återställningen
+# (funktionen och självtestet borta), en ny körning av 308, en andra körning (idempotent) och självtestet igen.
+db308="${DB}_308_$$"
+createdb --template="$DB" -- "$db308"
+if a308=$({ echo "select 'st308:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_projekt_lage_308();";
+            cat "$REPO/supabase/rollback/308_projekt_lage.sql"; echo;
+            echo "select 'efter_ater:' || count(*) from pg_proc where proname in ('zeus_projektens_lage', 'zeus_projekt_planhinder_308', 'zeus_selftest_projekt_lage_308');";
+            cat "$REPO/supabase/migrations/308_projekt_lage.sql"; echo;
+            cat "$REPO/supabase/migrations/308_projekt_lage.sql"; echo;
+            echo "select 'st308:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_projekt_lage_308();"; } \
+          | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db308" 2>&1); then
+  dropdb -- "$db308"
+else
+  dropdb -- "$db308"; echo "308 återställning och omkörning misslyckades: $a308" >&2; fail=1
+fi
+if [ "$(printf '%s\n' "$a308" | grep -cx 'st308:11/11')" = "2" ] && printf '%s\n' "$a308" | grep -qx 'efter_ater:0'; then
+  echo "308: självtest 11/11, återställning, omkörning och självtest 11/11 igen ok"
+else
+  echo "308: $a308" >&2; fail=1
 fi
 # 309: gamla tekniska larm blir inga ägarfrågor (Tobias 2026-11-13: "Yes to build point 2"). I en kastbar kopia:
 # självtestet, återställningen (309:s text borta ur båda funktionerna, hjälpfunktionen borttagen), en ny körning av

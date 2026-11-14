@@ -50,13 +50,13 @@ Tobias svarar Ja eller Nej med en valfri kommentar i Kommandobryggan, överst i 
   `apply_migration` med filens exakta text, självtest, lagrad md5 = filens, advisors och kvitto-PR. Passet
   skriver resultatet med `zeus_agarbeslut_verkstall(id, 'verkstalld' | 'misslyckad', text)`. Faller ett steg
   stoppar passet där och skriver `misslyckad` med orsaken; inget körs vidare utan en ny fråga.
-- **modellbudget (201, verkställs från 222):** ett ja på "Budgeten räcker inte för Del N" verkställs med
-  `zeus_byggorder_budget_hoj(order, belopp, beslut)`. Beloppet är det ägaren skriver i kommentaren, annars den
-  billigaste prognosen i frågan avrundad uppåt till hela kronor. Funktionen nekar mer än `bygge.order_max_sek`
-  (100 kr), mer än cellens återstående byggbudget, en order som inte är planerad och ett ja för en annan order,
-  och verkställer ja:et i samma transaktion. Nekas höjningen skriver passet `misslyckad` med spärrens text.
-  Har ägaren redan svarat på en modellbudget-fråga för en order släpper 222 inte in en ny fråga för samma order
-  förrän budgeten har höjts (händelsen `modellbudget_fraga_undertryckt` loggas).
+- **modellbudget (201):** 222 ströks 2026-11-14 (Tobias: "Stryk båda"); `zeus_byggorder_budget_hoj` finns inte.
+  Ryms modellen inte i orderns budget höjer Zeus den själv (229) med bristen gånger 1,2, inom planens återstående
+  byggbudget, månadstaken och 500 kr (280). Först när höjningen inte ryms i någon av de gränserna stoppas delen med
+  "Budgeten räcker inte" och frågan ställs (252 tog bort taken per order, plan och körning). Inget pass verkställer
+  ett ja på frågan: `scripts/agarbeslut_verkstall.py` läser bara `merge_pr`. Ägaren höjer själv, med
+  `zeus_byggorder_hoj_budget(order, budget, motivering)` (229, bara `is_admin`), planens byggbudget eller
+  månadstaket, beroende på vilken gräns spärrtexten nämner.
 - **Merge (Tobias 2026-11-05):** "jag skall inte behöva göra detta, utan det skall du kunna verifiera och merga".
   Claude verifierar och mergar själv enligt villkoren för BK-A i [zeus/AUTONOMI.md](zeus/AUTONOMI.md): grön CI på
   exakt head, ACK från en oberoende granskare från en annan leverantör än byggaren, ingen träff i skyddsreglerna F36
