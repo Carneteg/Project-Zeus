@@ -954,4 +954,69 @@ else
 fi
 # 311: atomic attempt receipts and a real two-session replay race.
 if ! sh "$DIR/payment_adapter_311.sh"; then fail=1; fi
+# 312: zeus_projekt_paus_slutfor låser projektets rad före pausraden (Qodo på #802). Samtidighetsprovet (två sessioner,
+# tests/db/paus_lasordning_312.sh) committar en fixtur och körs därför i två egna kastbara kopior: med 210:s version
+# (återställningen av 312) ska det visa fel ordning och deadlock, med 312 ska slutförandet vänta och bli klart.
+db312l="${DB}_312l_$$"
+createdb --template="$DB" -- "$db312l"
+if ! $Q -d "$db312l" -f "$REPO/supabase/rollback/312_paus_lasordning.sql" >/dev/null \
+   || ! ZEUS_TEST_DB="$db312l" sh "$DIR/paus_lasordning_312.sh" las; then
+  echo "312: samtidighetsprovet visade inte felet med 210:s version" >&2; fail=1
+fi
+dropdb -- "$db312l"
+db312o="${DB}_312o_$$"
+createdb --template="$DB" -- "$db312o"
+if ! ZEUS_TEST_DB="$db312o" sh "$DIR/paus_lasordning_312.sh" ok; then
+  echo "312: samtidighetsprovet föll med 312" >&2; fail=1
+fi
+dropdb -- "$db312o"
+# I en kastbar kopia: självtestet, 210:s, 215:s och 307:s självtester, återställningen (210:s funktion ordagrant, md5
+# och rättigheter), återställningen en gång till (källan är redan 210:s: ingen ersättning), en ny körning av 312, en
+# andra körning (idempotent) och självtesterna igen. Sist återställningen mot en okänd källtext: den ska stanna utan
+# att något ändras (Codex på #811).
+db312="${DB}_312_$$"
+createdb --template="$DB" -- "$db312"
+st312="select 'st312:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_paus_lasordning_312();
+select 'st210:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_styrkontroller();
+select 'st215:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_stanna_efter_del();
+select 'st307:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_aterstart_fas_307();"
+lage312="md5(prosrc) || ':' || proacl::text || ':' || (select count(*) from pg_proc where proname = 'zeus_selftest_paus_lasordning_312') from pg_proc where oid = 'zeus_projekt_paus_slutfor(uuid)'::regprocedure"
+if ! a312=$({ echo "$st312";
+            cat "$REPO/supabase/rollback/312_paus_lasordning.sql"; echo;
+            echo "select 'efter_ater:' || $lage312;";
+            cat "$REPO/supabase/rollback/312_paus_lasordning.sql"; echo;
+            echo "select 'efter_ater2:' || $lage312;";
+            cat "$REPO/supabase/migrations/312_paus_lasordning.sql"; echo;
+            cat "$REPO/supabase/migrations/312_paus_lasordning.sql"; echo;
+            echo "select 'efter_om:' || $lage312;";
+            echo "$st312"; } \
+          | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db312" 2>&1); then
+  echo "312 återställning och omkörning misslyckades: $a312" >&2; fail=1
+fi
+# Okänd källtext: en ändrad kommentar i 312:s funktion. Återställningen ska falla och lämna funktionen och självtestet.
+$Q -d "$db312" -c "do \$\$ begin execute replace(pg_get_functiondef('zeus_projekt_paus_slutfor(uuid)'::regprocedure), '-- 312 (Qodo på #802)', '-- 312 (ändrad)'); end \$\$"
+o312f=$(psql -X -q -A -t -d "$db312" -c "select $lage312")
+if o312=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db312" -f "$REPO/supabase/rollback/312_paus_lasordning.sql" 2>&1); then
+  okand312="gick igenom"
+else
+  case "$o312" in
+    *"okänd källtext"*) okand312="stannade" ;;
+    *) okand312="föll av annat skäl: $o312" ;;
+  esac
+fi
+o312e=$(psql -X -q -A -t -d "$db312" -c "select $lage312")
+dropdb -- "$db312"
+if [ "$(printf '%s\n' "$a312" | grep -cx 'st312:7/7')" = "2" ] \
+   && [ "$(printf '%s\n' "$a312" | grep -E '^st(210|215|307):' | awk -F'[:/]' '$2==$3 && $3>0' | wc -l)" = "6" ] \
+   && printf '%s\n' "$a312" | grep -qx 'efter_ater:803feaaccdd5060e7895ff85ea20fefc:{postgres=X/postgres}:0' \
+   && printf '%s\n' "$a312" | grep -qx 'efter_ater2:803feaaccdd5060e7895ff85ea20fefc:{postgres=X/postgres}:0' \
+   && printf '%s\n' "$a312" | grep -q 'redan 210:s version' \
+   && printf '%s\n' "$a312" | grep -qx 'efter_om:dadd07a1cf6940b5ff8e4e6f5cc0f75a:{postgres=X/postgres}:1' \
+   && printf '%s\n' "$a312" | grep -q 'redan 312:s låsordning' \
+   && [ "$okand312" = "stannade" ] && [ -n "$o312f" ] && [ "$o312f" = "$o312e" ] \
+   && [ "${o312e%%:*}" != "dadd07a1cf6940b5ff8e4e6f5cc0f75a" ] && [ "${o312e##*:}" = "1" ]; then
+  echo "312: självtest 7/7 (210, 215 och 307 gröna), återställning till 210, återställning igen utan ersättning, omkörning och självtest 7/7 igen, okänd källa stoppar återställningen ok"
+else
+  echo "312: $a312; okänd källa: $okand312 ($o312f -> $o312e)" >&2; fail=1
+fi
 exit $fail

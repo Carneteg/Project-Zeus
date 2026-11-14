@@ -340,6 +340,12 @@
       "citat": "#804 ja, #797 ja, 308 drift ja",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-14, efter Codex granskning utan fynd på #797 (2e19bb78) och med hashen nedan angiven i frågan; Qodos tre kantfall tas i en uppföljning (Tobias: \"Merga nu + uppföljning\"). Avgränsad till oförändrad SQL308 med nedanstående SHA256: ny läsfunktion zeus_projektens_lage(), hjälpfunktionen zeus_projekt_planhinder_308 och självtestet zeus_selftest_projekt_lage_308. Inga tabeller, rader eller andra funktioner ändras. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "180561dae9a5e2b6e5153268d49c4eb016bd5494e4ee441601e226cef519029f"
+    },
+    "312": {
+      "datum": "2026-11-14",
+      "citat": "#811 ja, 312 drift ja",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-14, efter Codex granskning utan fynd på #811 (a4d816f4) och grön CI på exakt head. Avgränsad till oförändrad SQL312 med nedanstående SHA256: zeus_projekt_paus_slutfor låser board_projects (for no key update) före zeus_projekt_paus; i övrigt 210:s funktion ordagrant, samt självtestet zeus_selftest_paus_lasordning_312. Inga tabeller eller rader ändras. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "221d44c797f53b23aa7034583d77c2af3a266b35af134f6e7314076e49a7c1f2"
     }
   },
   "readback_environment_audit": {
