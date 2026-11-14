@@ -11,6 +11,6 @@ Filerna här installeras aldrig. `tests/db/selftest.sh` och kontraktstesterna l�
 
 Tobias beslutade 2026-10-31: "stryk 160 och 161". Avstämningen av 162–170 står i `docs/reviews/MIGRATION-162-170-AVSTAMNING-20261031.md`.
 
-Tobias sa 2026-11-05: "okey, städa migrationerna". 129 ströks då; 039, 126, 128, 130, 131 och 132 står kvar under `ej_i_drift` eftersom de inte är ersatta.
+Tobias sa 2026-11-05: "okey, städa migrationerna". 129 ströks då; 039, 126, 128, 130, 131 och 132 stod kvar under `ej_i_drift` eftersom de inte var ersatta (131 ströks sedan 2026-11-14, se nedan).
 
 Tobias sa 2026-11-14: "Stryk båda" (131 och 222).
