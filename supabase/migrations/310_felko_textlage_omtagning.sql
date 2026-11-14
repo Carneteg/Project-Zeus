@@ -34,9 +34,14 @@ set local statement_timeout='60s';
 create index if not exists agent_events_moln_begaran_310 on agent_events(created_at desc)
  where task_id is not null and event_type in ('moln_begard','moln_begaran_nekad','moln_begaran_fel');
 -- Tidsgränserna gäller bara indexbygget, inte resten av transaktionen (granskningen av 6b1525a9).
+-- Utan omgivande transaktion (autocommit) gäller varken set local eller de sparade värdena; då finns inget att lägga tillbaka.
 do $tid310$ begin
- perform set_config('lock_timeout', current_setting('zeus.lock_timeout_310'), true);
- perform set_config('statement_timeout', current_setting('zeus.statement_timeout_310'), true);
+ if coalesce(current_setting('zeus.lock_timeout_310', true), '') <> '' then
+  perform set_config('lock_timeout', current_setting('zeus.lock_timeout_310'), true);
+ end if;
+ if coalesce(current_setting('zeus.statement_timeout_310', true), '') <> '' then
+  perform set_config('statement_timeout', current_setting('zeus.statement_timeout_310'), true);
+ end if;
 end $tid310$;
 create or replace function zeus_felko_atgard(p_task_id uuid, p_atgard text)
 returns text language plpgsql security definer set search_path = public as $$
