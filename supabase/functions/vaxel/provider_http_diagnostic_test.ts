@@ -64,7 +64,18 @@ Deno.test("HTTP request diagnostics reach both settlement and caller, with exist
           }
           if (init.method === "PATCH") {
             const patch = JSON.parse(String(init.body)); patches.push(patch); Object.assign(row, patch);
-            return new Response(null, { status: 204 });
+            return Response.json([row]);
+          }
+          if (path === "zeus_vaxel_reservera_311") {
+            const payment = JSON.parse(String(init.body));
+            assert.equal(payment.p_request_key, "diagnostic-test");
+            assert.equal(payment.p_forsok, 1);
+            reservations++;
+            row = { ...payment.p_rad, status: "reserverad", id: "test-log",
+              kostnad_sek: research ? 1.01 : payment.p_rad.kostnad_sek,
+              pris_snapshot: {sek_per_mtok_in:10,sek_per_mtok_out:30,websok_sek_per_sokning:1} };
+            return Response.json({duplicate:false,v5:false,request_key:payment.p_request_key,
+              request_sha256:payment.p_request_sha256,forsok:payment.p_forsok,rad:row});
           }
           if (path === "zeus_vaxel_log") {
             if (init.method !== "POST") {
