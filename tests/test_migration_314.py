@@ -69,6 +69,21 @@ class Migration314(unittest.TestCase):
         self.assertIn("revoke all on function zeus_selftest_larmvakt_314() from public, anon, authenticated, service_role;", MIG)
         self.assertIn("returns trigger language plpgsql security definer set search_path = public, pg_temp as $$", KONTROLL)
 
+    def test_kallkontrollen_ligger_fore_allt(self):
+        """Qodo på #814: ingenting skapas eller ersätts före kontrollen av installerad källa."""
+        kontroll = MIG.index("do $kalla314$")
+        forsta = min(MIG.find(s) for s in ("\ncreate ", "\nrevoke ", "execute ") if s in MIG)
+        self.assertLess(kontroll, forsta)
+        self.assertLess(MIG.index("do $ordning314$"), kontroll)
+        huvud = MIG[kontroll:MIG.index("end $kalla314$;")]
+        self.assertIn("if v not in ('%s', '%s') then" % (FORE_MD5, NY_MD5), huvud)
+        for namn in ("zeus_ddl_egen_rad_314", "zeus_ddl_drift_kvitto_314"):
+            fn = re.search(r"^create or replace function %s\(.*?^end \$\$;" % namn, MIG, re.S | re.M).group(0)
+            self.assertIn("is distinct from '%s'" % hashlib.md5(kropp(fn).encode()).hexdigest(), huvud)
+        self.assertIn("triggern zeus_ddl_drift_kvitto_314 finns men har en annan definition före ändringen", huvud)
+        self.assertIn("314: okänd vaktkälla stoppar migrationen före allt", KEDJA)
+        self.assertIn("raise exception '314: zeus_ddl_vakt har en okänd källtext (md5 %) före ändringen", MIG)
+
     def test_markoren_ar_flodets(self):
         """Vaktens och kontrollens mönster stämmer med det som scripts/zeus_drift_godkand.py skriver."""
         self.assertEqual(VAKT314.count("'%s'" % MARKOR_RE), 1)

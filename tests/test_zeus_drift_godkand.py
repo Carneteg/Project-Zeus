@@ -130,6 +130,8 @@ class FakeApi:
         self.vantande = None
         self.applicerat = []
         self.torr_tx_bruten = False
+        self.kvitto314 = False           # 314:s kvittokontroll finns i drift
+        self.forsta314 = None            # svaret på frågan om 314:s första satser
         # Som i drift: ingen required reviewer (privat repo), bara grenregeln main (Tobias 2026-11-07).
         self.miljo = {"name": "zeus-drift", "deployment_branch_policy": {"protected_branches": False,
                                                                           "custom_branch_policies": True},
@@ -186,6 +188,11 @@ class FakeApi:
                 ok_ord, "rader: inga | " if torr else " ", sammanf)}
         if "from zeus_installningar where nyckel = 'nodstopp'" in sql:
             return 201, [{"varde": self.nodstopp}]
+        if "to_regprocedure('public.zeus_ddl_drift_kvitto_314()')" in sql:
+            return 201, [{"finns_314": self.kvitto314}]
+        if "public.zeus_ddl_egen_rad_314(pg_catalog.xid)" in sql and "from zeus_ddl_logg" in sql:
+            self.fraga314 = sql
+            return 201, [self.forsta314 or {"alla": 0, "vantade": 0}]
         if "to_regclass('public.zeus_arende')" in sql:
             return 201, [{"finns": self.arenden}]
         if "fragat_av in ('ddl_vakt', 'merge_vakt')" in sql:
@@ -1063,6 +1070,74 @@ class Korning(unittest.TestCase):
         self.assertTrue(any("incidentärende" in r for r in utdata))
         md = z.kvitto_md(z.kvitton_fran_json(z.kvitton_till_json(k.kvitton))[0])
         self.assertIn("Känt brus", md)
+
+    def test_med_314_stoppar_ett_ddl_arende_korningen(self):
+        """Qodo på #814: efter 314 betyder ett DDL-ärende att kvittokontrollen underkände körningen."""
+        api = FakeApi()
+        api.arenden = True
+        api.kvitto314 = True
+        api.advisors = [lints(148, rls=15)]
+        api.ddl = {"alla": 4, "i_flodet": 2, "egna_utanfor": 2, "andra": 0}
+        api.forsta314 = {"alla": 2, "vantade": 2}   # även med 314:s väntade form: numret är inte 314
+        status, plan, godkand = status_och_plan(["131"])
+        status["i_drift"] = status["i_drift"] + ["253"]
+        status["driftordning"]["253"] += " Driftsatt ... Advisors 15/0/148/1."
+        k, utdata = korning(api)
+        with self.assertRaisesRegex(z.Stopp, "DDL-vakten \\(314\\) underkände driftflödets kvitto för 131"):
+            k.kor(plan, godkand, status)
+        kv = k.kvitton[0]
+        self.assertFalse(kv.get("ddl_ok"))
+        self.assertIn("underkände driftflödets kvitto", kv["stopp"])
+        self.assertIn("STOPP", z.kvitto_md(z.kvitton_fran_json(z.kvitton_till_json(k.kvitton))[0]))
+
+    def _kor_314(self, api):
+        status = fryst()
+        status["i_drift"] = status["i_drift"] + ["217", "253"]
+        status["driftordning"]["253"] += " Driftsatt ... Advisors 20/0/160/1."
+        status["ej_i_drift"] = status["ej_i_drift"] + ["314"]
+        status["driftordning"]["314"] = json.loads(
+            (ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))["driftordning"]["314"]
+        riktig = z.las_drift_ja
+        with mock.patch.object(z, "las_drift_ja", lambda rot=None: dict(riktig(rot), **{"314": '2026-11-14: "prov"'})):
+            plan = z.forbered(["314"], status)
+        godkand = json.loads(z.plan_till_json(plan))
+        api.arenden = True
+        api.kvitto314 = True
+        api.advisors = [lints(160, rls=20)]
+        k, utdata = korning(api)
+        fel = None
+        try:
+            k.kor(plan, godkand, status)
+        except z.Stopp as e:
+            fel = e.orsak
+        return k, utdata, fel
+
+    def test_314_eget_vantat_arende_godtas(self):
+        api = FakeApi()
+        api.ddl = {"alla": 4, "i_flodet": 2, "egna_utanfor": 2, "andra": 0}
+        api.forsta314 = {"alla": 2, "vantade": 2}
+        k, utdata, fel = self._kor_314(api)
+        self.assertIsNone(fel)
+        kv = k.kvitton[0]
+        self.assertTrue(kv["ddl_ok"] and kv["incident"])
+        self.assertIn("'public.zeus_ddl_egen_rad_314(pg_catalog.xid)', 'public.zeus_ddl_drift_kvitto_314()'", api.fraga314)
+        self.assertIn("a.signatur = 'ddl:migration:314'", api.fraga314)
+        self.assertIn("a.kalla = 'ddl_vakt'", api.fraga314)
+        self.assertTrue(any("väntat vid 314:s installation" in r for r in utdata))
+        md = z.kvitto_md(z.kvitton_fran_json(z.kvitton_till_json(k.kvitton))[0])
+        self.assertIn("Väntat ärende: 314:s egen installation", md)
+        self.assertNotIn("Känt brus", md)
+
+    def test_314_med_andra_arenden_stoppar(self):
+        for ddl, forsta in (({"alla": 5, "i_flodet": 2, "egna_utanfor": 3, "andra": 0}, {"alla": 3, "vantade": 2}),
+                            ({"alla": 4, "i_flodet": 2, "egna_utanfor": 2, "andra": 0}, {"alla": 2, "vantade": 1}),
+                            ({"alla": 4, "i_flodet": 2, "egna_utanfor": 2, "andra": 0}, {"alla": 3, "vantade": 2})):
+            with self.subTest(ddl=ddl, forsta=forsta):
+                api = FakeApi()
+                api.ddl, api.forsta314 = ddl, forsta
+                k, _, fel = self._kor_314(api)
+                self.assertIn("DDL-vakten (314) underkände driftflödets kvitto för 314", fel or "")
+                self.assertFalse(k.kvitton[0].get("ddl_ok"))
 
     def test_ja_i_beslutskon_skrivs_ut_men_skrivs_aldrig(self):
         api = FakeApi()

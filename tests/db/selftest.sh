@@ -1124,4 +1124,35 @@ if [ "$(printf '%s\n' "$a314" | grep -cx 'st314:14/14')" = "2" ] && [ "$n314" = 
 else
   echo "314 (mutationsprov $n314/$v314): $a314; okänd källa: $okand314 ($o314f -> $o314e)" >&2; fail=1
 fi
+# Qodo på #814: källkontrollen ligger före allt som skapas eller ersätts. Mot en okänd vaktkälla (253:s vakt med en
+# ändrad kommentar, efter återställningen av 314) stannar migrationen, körd med psql -f utan -1 (varje sats committas
+# för sig), utan att lämna något 314-objekt: funktionerna, självtestet och kontrolltriggern saknas och vakten är orörd.
+# Mutationsprov: med den tidiga kontrollen avstängd (raise blir notice) stannar migrationen först vid vaktbytet, och då
+# finns 314:s funktioner och trigger kvar; provet ska se det.
+db314k="${DB}_314k_$$"
+createdb --template="$DB" -- "$db314k"
+$Q -d "$db314k" -f "$REPO/supabase/rollback/314_larmvakt_driftflode.sql" >/dev/null
+$Q -d "$db314k" -c "do \$k\$ begin execute replace(pg_get_functiondef('zeus_ddl_vakt()'::regprocedure), '-- 253: ägarens ja för migrationen i markören', '-- 253 (ändrad): ägarens ja för migrationen i markören'); end \$k\$;" >/dev/null
+objekt314="select coalesce(to_regprocedure('zeus_ddl_egen_rad_314(xid)')::text, '-') || ':' || coalesce(to_regprocedure('zeus_ddl_drift_kvitto_314()')::text, '-') || ':' || coalesce(to_regprocedure('zeus_selftest_larmvakt_314()')::text, '-') || ':' || (select count(*) from pg_trigger where tgname = 'zeus_ddl_drift_kvitto_314') || ':' || (select md5(prosrc) from pg_proc where oid = 'zeus_ddl_vakt()'::regprocedure)"
+k314f=$(psql -X -q -A -t -d "$db314k" -c "$objekt314")
+if k314=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db314k" -f "$REPO/supabase/migrations/314_larmvakt_driftflode.sql" 2>&1); then
+  okand314k="gick igenom"
+else
+  case "$k314" in *"okänd källtext"*"före ändringen"*) okand314k="stannade" ;; *) okand314k="föll av annat skäl: $k314" ;; esac
+fi
+k314e=$(psql -X -q -A -t -d "$db314k" -c "$objekt314")
+m314k=$(mktemp)
+sed "s/raise exception '314: zeus_ddl_vakt har en okänd källtext (md5 %) före ändringen/raise notice '314: zeus_ddl_vakt har en okänd källtext (md5 %) före ändringen/" \
+  "$REPO/supabase/migrations/314_larmvakt_driftflode.sql" > "$m314k"
+psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db314k" -f "$m314k" >/dev/null 2>&1 || true
+rm -f "$m314k"
+k314m=$(psql -X -q -A -t -d "$db314k" -c "$objekt314")
+dropdb -- "$db314k"
+if [ "$okand314k" = "stannade" ] && [ -n "$k314f" ] && [ "$k314f" = "$k314e" ] \
+   && [ "${k314e%:*}" = "-:-:-:0" ] && [ "${k314e##*:}" != "5799e0980585bc952648b25442762f36" ] \
+   && [ "${k314m%:*}" != "-:-:-:0" ]; then
+  echo "314: okänd vaktkälla stoppar migrationen före allt (inga 314-objekt kvar), mutationsprov 1/1 (sen kontroll lämnar $k314m)"
+else
+  echo "314 okänd vaktkälla: $okand314k ($k314f -> $k314e), mutation: $k314m" >&2; fail=1
+fi
 exit $fail

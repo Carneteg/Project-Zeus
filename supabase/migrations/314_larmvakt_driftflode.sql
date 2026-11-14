@@ -60,6 +60,36 @@ begin
   end if;
 end $ordning314$;
 
+-- Qodo på #814: den installerade källan kontrolleras före allt som skapas eller ersätts. Vakten ska vara 253:s eller
+-- exakt 314:s, och finns 314:s funktioner eller kontrolltrigger redan ska de vara exakt 314:s. Annars stannar
+-- migrationen här, innan något har ändrats (också med psql -f utan -1, där varje sats committas för sig).
+do $kalla314$
+declare
+  v text;
+begin
+  select md5(prosrc) into v from pg_proc where oid = 'zeus_ddl_vakt()'::regprocedure;
+  if v not in ('5799e0980585bc952648b25442762f36', '00c0d3163a4f1974d95bb436e2b30fd9') then
+    raise exception '314: zeus_ddl_vakt har en okänd källtext (md5 %) före ändringen. Ingenting ändrat.', v;
+  end if;
+  select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_ddl_egen_rad_314(xid)');
+  if v is distinct from 'c0ded0ec700b64234575ad59b62e3b33' and to_regprocedure('zeus_ddl_egen_rad_314(xid)') is not null then
+    raise exception '314: zeus_ddl_egen_rad_314 har en okänd källtext (md5 %) före ändringen. Ingenting ändrat.', v;
+  end if;
+  select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_ddl_drift_kvitto_314()');
+  if v is distinct from '1649c4070ce3c2ee2d77ef19e1117405' and to_regprocedure('zeus_ddl_drift_kvitto_314()') is not null then
+    raise exception '314: zeus_ddl_drift_kvitto_314 har en okänd källtext (md5 %) före ändringen. Ingenting ändrat.', v;
+  end if;
+  if exists (select 1 from pg_trigger where tgrelid = 'zeus_ddl_logg'::regclass and tgname = 'zeus_ddl_drift_kvitto_314')
+     and not exists (select 1 from pg_trigger t
+                      where t.tgrelid = 'zeus_ddl_logg'::regclass and t.tgname = 'zeus_ddl_drift_kvitto_314'
+                        and t.tgfoid = to_regprocedure('zeus_ddl_drift_kvitto_314()') and t.tgenabled = 'O'
+                        and t.tgdeferrable and t.tginitdeferred and t.tgconstraint <> 0 and t.tgtype = 5
+                        and position(' WHEN ((new.utanfor_flodet AND (new.arende_id IS NULL) AND (new.drift_marke IS NOT NULL))) '
+                                     in pg_get_triggerdef(t.oid)) > 0) then
+    raise exception '314: triggern zeus_ddl_drift_kvitto_314 finns men har en annan definition före ändringen. Ingenting ändrat.';
+  end if;
+end $kalla314$;
+
 -- ================================================================ 1. kontrollen vid commit
 -- 314 (Codex på #814, P1): posten ska vara skriven av den här transaktionen, inte bara under samma sekund. En
 -- uppskjuten kontroll under READ COMMITTED ser poster som andra transaktioner redan har committat. Sant när radens
