@@ -1376,13 +1376,21 @@ def forsta_satser_314(sb, marke, t0, egna_utanfor):
 # väntad".
 _SCHEMASATS = re.compile(r"^(create|alter|drop)\b", re.I)
 _TEMP = re.compile(r"^create\s+(?:or\s+replace\s+)?(?:global\s+|local\s+)?(?:temp|temporary)\b", re.I)
+# Qodo på #814: bara satser vars mål är zeus_ddl_logg undantas (trigger på loggen, alter table på loggen), inte en
+# vy eller funktion som bara nämner tabellen.
+_PA_LOGGEN = re.compile(
+    r"^(?:(?:create|alter|drop)\s+(?:or\s+replace\s+)?(?:constraint\s+)?trigger\s+(?:if\s+exists\s+)?[\w\".]+"
+    r"(?:\s+(?:before|after|instead\s+of|rename\s+to\s+[\w\"]+)\b.*?)?\s+on\s+(?:public\.)?zeus_ddl_logg\b"
+    r"|create\s+(?:unique\s+)?index\s+(?:concurrently\s+)?(?:if\s+not\s+exists\s+)?(?:[\w\"]+\s+)?on\s+(?:only\s+)?"
+    r"(?:public\.)?zeus_ddl_logg\b"
+    r"|alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?(?:public\.)?zeus_ddl_logg\b)", re.I | re.S)
 
 
 def har_schemaandring(text):
     """Sant när filen har minst en sats på toppnivå som DDL-vakten loggar (se _SCHEMASATS)."""
     for sats in sql_skelett(text).split(";"):
         s = sats.strip()
-        if _SCHEMASATS.match(s) and not _TEMP.match(s) and not re.search(r"\bzeus_ddl_logg\b", s, re.I):
+        if _SCHEMASATS.match(s) and not _TEMP.match(s) and not _PA_LOGGEN.match(s):
             return True
     return False
 
@@ -1646,7 +1654,9 @@ class Korning:
                 if har_kvittokontroll_314(self.sb):
                     # 314 (Qodo på #814): med kvittokontrollen betyder ett DDL-ärende att kontrollen underkände
                     # körningens post i schema_migrations. Det enda väntade fallet är 314:s egen installation.
-                    if not (nr == "314" and forsta_satser_314(self.sb, k["marke"], t0, d.get("egna_utanfor"))):
+                    # Qodo på #814: vid 314:s installation måste också vakten efter bytet ha loggat i flödet.
+                    if not (nr == "314" and (d.get("i_flodet") or 0) >= 1
+                            and forsta_satser_314(self.sb, k["marke"], t0, d.get("egna_utanfor"))):
                         raise Stopp("DDL-vakten (314) underkände driftflödets kvitto för %s: %s DDL-rader blev "
                                     "incidentärende" % (nr, d.get("egna_utanfor")))
                     k["incident"] = True

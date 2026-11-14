@@ -62,8 +62,8 @@ begin
 end $ordning314$;
 
 -- Qodo på #814: den installerade källan kontrolleras före allt som skapas eller ersätts. Vakten ska vara 253:s eller
--- exakt 314:s, och finns 314:s funktioner eller kontrolltrigger redan ska de vara exakt 314:s. Annars stannar
--- migrationen här, innan något har ändrats (också med psql -f utan -1, där varje sats committas för sig).
+-- exakt 314:s, och finns 314:s funktioner (också självtestet) eller kontrolltrigger redan ska de vara exakt 314:s.
+-- Annars stannar migrationen här, innan något har ändrats (också med psql -f utan -1, där varje sats committas för sig).
 do $kalla314$
 declare
   v text;
@@ -79,6 +79,10 @@ begin
   select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_ddl_drift_kvitto_314()');
   if v is distinct from '1649c4070ce3c2ee2d77ef19e1117405' and to_regprocedure('zeus_ddl_drift_kvitto_314()') is not null then
     raise exception '314: zeus_ddl_drift_kvitto_314 har en okänd källtext (md5 %) före ändringen. Ingenting ändrat.', v;
+  end if;
+  select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_selftest_larmvakt_314()');
+  if v is distinct from '0354ad92912141407bf233827505583d' and to_regprocedure('zeus_selftest_larmvakt_314()') is not null then
+    raise exception '314: zeus_selftest_larmvakt_314 har en okänd källtext (md5 %) före ändringen. Ingenting ändrat.', v;
   end if;
   if exists (select 1 from pg_trigger where tgrelid = 'zeus_ddl_logg'::regclass and tgname = 'zeus_ddl_drift_kvitto_314')
      and not exists (select 1 from pg_trigger t

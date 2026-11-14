@@ -29,6 +29,9 @@ def kropp(fn):
     return fn.split(" as $$", 1)[1].rsplit("$$;", 1)[0]
 
 
+MD5_314 = {n: hashlib.md5(kropp(re.search(r"^create or replace function %s\(.*?^end \$\$;" % n, MIG, re.S | re.M).group(0))
+                          .encode()).hexdigest()
+           for n in ("zeus_ddl_egen_rad_314", "zeus_ddl_drift_kvitto_314", "zeus_selftest_larmvakt_314")}
 VAKT253 = funktion(M253, "zeus_ddl_vakt")
 VAKT314 = MIG.split("$ny314$", 2)[1]
 KONTROLL = funktion(MIG, "zeus_ddl_drift_kvitto_314")
@@ -81,12 +84,35 @@ class Migration314(unittest.TestCase):
         self.assertLess(MIG.index("do $ordning314$"), kontroll)
         huvud = MIG[kontroll:MIG.index("end $kalla314$;")]
         self.assertIn("if v not in ('%s', '%s') then" % (FORE_MD5, NY_MD5), huvud)
-        for namn in ("zeus_ddl_egen_rad_314", "zeus_ddl_drift_kvitto_314"):
-            fn = re.search(r"^create or replace function %s\(.*?^end \$\$;" % namn, MIG, re.S | re.M).group(0)
-            self.assertIn("is distinct from '%s'" % hashlib.md5(kropp(fn).encode()).hexdigest(), huvud)
+        for namn in ("zeus_ddl_egen_rad_314", "zeus_ddl_drift_kvitto_314", "zeus_selftest_larmvakt_314"):
+            self.assertIn("is distinct from '%s'" % MD5_314[namn], huvud)
+            self.assertIn("raise exception '314: %s har en okänd källtext (md5 %%) före ändringen" % namn, huvud)
         self.assertIn("triggern zeus_ddl_drift_kvitto_314 finns men har en annan definition före ändringen", huvud)
         self.assertIn("314: okänd vaktkälla stoppar migrationen före allt", KEDJA)
+        self.assertIn("314: okänd källa i självtestet stoppar migrationen före allt", KEDJA)
+        self.assertIn("sed \"s/raise exception '314: zeus_selftest_larmvakt_314 har en okänd källtext/raise notice", KEDJA)
         self.assertIn("raise exception '314: zeus_ddl_vakt har en okänd källtext (md5 %) före ändringen", MIG)
+
+    def test_aterstallningen_kontrollerar_alla_314_objekt_fore_allt(self):
+        """Qodo på #814: återställningen prövar varje befintligt 314-objekt innan vakten ändras eller något tas bort."""
+        kontroll = ATER.index("do $kalla_ater314$")
+        self.assertLess(kontroll, ATER.index("do $ater314$"))
+        self.assertLess(kontroll, min(ATER.index(s) for s in ("\ndrop ", "\nrevoke ", "execute v_gammal")))
+        huvud = ATER[kontroll:ATER.index("end $kalla_ater314$;")]
+        for namn, sig in (("zeus_ddl_egen_rad_314", "xid"), ("zeus_ddl_drift_kvitto_314", ""),
+                          ("zeus_selftest_larmvakt_314", "")):
+            self.assertIn("select md5(prosrc) into v from pg_proc where oid = to_regprocedure('%s(%s)');" % (namn, sig), huvud)
+            self.assertIn("if v is distinct from '%s' and to_regprocedure('%s(%s)') is not null then" % (MD5_314[namn], namn, sig),
+                          huvud)
+            self.assertIn("raise exception 'återställning 314: %s har en okänd källtext (md5 %%). Ingenting ändrat.'" % namn, huvud)
+        # Triggerns väntade definition, som pg_get_triggerdef skriver den för 314:s create constraint trigger.
+        self.assertIn("v_def := 'CREATE CONSTRAINT TRIGGER zeus_ddl_drift_kvitto_314 AFTER INSERT ON ' || v_def\n"
+                      "             || ' DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.utanfor_flodet AND (new.arende_id IS NULL)'\n"
+                      "             || ' AND (new.drift_marke IS NOT NULL))) EXECUTE FUNCTION '", huvud)
+        self.assertIn("if v is distinct from v_def then", huvud)
+        self.assertIn("raise exception 'återställning 314: triggern zeus_ddl_drift_kvitto_314 har en okänd källtext", huvud)
+        self.assertIn('ater314_okand "ändrad kvittofunktion"', KEDJA)
+        self.assertIn('ater314_okand "ändrad kontrolltrigger"', KEDJA)
 
     def test_markoren_ar_flodets(self):
         """Vaktens och kontrollens mönster stämmer med det som scripts/zeus_drift_godkand.py skriver."""

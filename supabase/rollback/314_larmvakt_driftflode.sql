@@ -3,6 +3,41 @@
 -- zeus_ddl_drift_kvitto_314, dess funktioner (zeus_ddl_drift_kvitto_314, zeus_ddl_egen_rad_314) och självtestet tas bort. Inga rader ändras och inga ärenden öppnas igen.
 -- Den installerade källan kontrolleras först (md5 av prosrc): är den 314:s ersätts den med 253:s; är den redan 253:s
 -- görs ingen ersättning; annars stannar återställningen och ingenting ändras. Efteråt kontrolleras att källan är 253:s.
+-- Qodo på #814: före allt kontrolleras också de övriga 314-objekten. Finns zeus_ddl_egen_rad_314(xid),
+-- zeus_ddl_drift_kvitto_314() eller zeus_selftest_larmvakt_314() ska källan (md5 av prosrc) vara exakt 314:s, och finns
+-- kontrolltriggern ska dess definition (pg_get_triggerdef) vara exakt 314:s; annars stannar återställningen innan vakten
+-- ändras eller något tas bort. Ett objekt som saknas godtas (delvis eller upprepad återställning).
+
+do $kalla_ater314$
+declare
+  v text;
+  v_def text;
+begin
+  select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_ddl_egen_rad_314(xid)');
+  if v is distinct from 'c0ded0ec700b64234575ad59b62e3b33' and to_regprocedure('zeus_ddl_egen_rad_314(xid)') is not null then
+    raise exception 'återställning 314: zeus_ddl_egen_rad_314 har en okänd källtext (md5 %). Ingenting ändrat.', v;
+  end if;
+  select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_ddl_drift_kvitto_314()');
+  if v is distinct from '1649c4070ce3c2ee2d77ef19e1117405' and to_regprocedure('zeus_ddl_drift_kvitto_314()') is not null then
+    raise exception 'återställning 314: zeus_ddl_drift_kvitto_314 har en okänd källtext (md5 %). Ingenting ändrat.', v;
+  end if;
+  select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_selftest_larmvakt_314()');
+  if v is distinct from '0354ad92912141407bf233827505583d' and to_regprocedure('zeus_selftest_larmvakt_314()') is not null then
+    raise exception 'återställning 314: zeus_selftest_larmvakt_314 har en okänd källtext (md5 %). Ingenting ändrat.', v;
+  end if;
+  -- pg_get_triggerdef skriver tabellen med schema och funktionen utan schema när den syns i search_path.
+  for v, v_def in select pg_get_triggerdef(t.oid), quote_ident(n.nspname) || '.' || quote_ident(c.relname)
+                   from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
+                  where t.tgrelid = to_regclass('zeus_ddl_logg') and t.tgname = 'zeus_ddl_drift_kvitto_314' loop
+    v_def := 'CREATE CONSTRAINT TRIGGER zeus_ddl_drift_kvitto_314 AFTER INSERT ON ' || v_def
+             || ' DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.utanfor_flodet AND (new.arende_id IS NULL)'
+             || ' AND (new.drift_marke IS NOT NULL))) EXECUTE FUNCTION '
+             || coalesce(to_regprocedure('zeus_ddl_drift_kvitto_314()')::regproc::text, '?') || '()';
+    if v is distinct from v_def then
+      raise exception 'återställning 314: triggern zeus_ddl_drift_kvitto_314 har en okänd källtext (%). Ingenting ändrat.', v;
+    end if;
+  end loop;
+end $kalla_ater314$;
 
 do $ater314$
 declare

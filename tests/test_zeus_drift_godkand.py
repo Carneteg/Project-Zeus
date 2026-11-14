@@ -1134,7 +1134,9 @@ class Korning(unittest.TestCase):
                             ({"alla": 4, "i_flodet": 2, "egna_utanfor": 2, "andra": 0}, {"alla": 3, "vantade": 2}),
                             # Codex på #814: en enda väntad rad räcker inte; exakt FORSTA_SATSER_314 krävs.
                             ({"alla": 3, "i_flodet": 2, "egna_utanfor": 1, "andra": 0}, {"alla": 1, "vantade": 1}),
-                            ({"alla": 5, "i_flodet": 2, "egna_utanfor": 3, "andra": 0}, {"alla": 3, "vantade": 3})):
+                            ({"alla": 5, "i_flodet": 2, "egna_utanfor": 3, "andra": 0}, {"alla": 3, "vantade": 3}),
+                            # Qodo på #814: bara de två raderna före vaktbytet, inget loggat i flödet efter bytet.
+                            ({"alla": 2, "i_flodet": 0, "egna_utanfor": 2, "andra": 0}, {"alla": 2, "vantade": 2})):
             with self.subTest(ddl=ddl, forsta=forsta):
                 api = FakeApi()
                 api.ddl, api.forsta314 = ddl, forsta
@@ -1168,9 +1170,16 @@ class Korning(unittest.TestCase):
     def test_har_schemaandring(self):
         self.assertTrue(z.har_schemaandring("create or replace function f() returns int language sql as $$ select 1 $$;"))
         self.assertTrue(z.har_schemaandring("select 1;\nalter table t add column x int;"))
+        # Qodo på #814: en vy eller funktion som bara läser loggen är en schemaändring.
+        self.assertTrue(z.har_schemaandring("create or replace view v as select tid from zeus_ddl_logg;"))
+        self.assertTrue(z.har_schemaandring("create function f() returns bigint language sql as "
+                                            "$$ select count(*) from zeus_ddl_logg $$;"))
         for text in ("-- create table x (a int);\nselect 1;", "create temp table x (a int);",
                      "grant select on t to authenticated;", "do $$ begin execute 'create table y ()'; end $$;",
-                     "create index if not exists i on zeus_ddl_logg (tid);", "select 'create table z';"):
+                     "create index if not exists i on zeus_ddl_logg (tid);", "select 'create table z';",
+                     "create constraint trigger k after insert on public.zeus_ddl_logg deferrable initially deferred"
+                     " for each row execute function f();",
+                     "drop trigger if exists k on zeus_ddl_logg;", "alter table zeus_ddl_logg add column y int;"):
             with self.subTest(text=text):
                 self.assertFalse(z.har_schemaandring(text))
 

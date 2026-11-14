@@ -1155,4 +1155,71 @@ if [ "$okand314k" = "stannade" ] && [ -n "$k314f" ] && [ "$k314f" = "$k314e" ] \
 else
   echo "314 okänd vaktkälla: $okand314k ($k314f -> $k314e), mutation: $k314m" >&2; fail=1
 fi
+# Qodo på #814: en okänd källa i självtestet (efter återställningen av 314, utan 314:s övriga objekt) stoppar migrationen
+# före allt: inga 314-objekt skapas och självtestet är orört. Mutationsprov: med självtestets kontroll som notice går
+# migrationen vidare och skapar 314:s objekt; provet ska se det.
+db314s="${DB}_314s_$$"
+createdb --template="$DB" -- "$db314s"
+$Q -d "$db314s" -f "$REPO/supabase/rollback/314_larmvakt_driftflode.sql" >/dev/null
+$Q -d "$db314s" -c "create function zeus_selftest_larmvakt_314() returns table (test text, ok boolean, detalj text) language sql as \$s\$ select 'okänd'::text, true, ''::text \$s\$;" >/dev/null
+objekt314s="$objekt314 || ':' || coalesce((select md5(prosrc) from pg_proc where oid = to_regprocedure('zeus_selftest_larmvakt_314()')), '-')"
+s314f=$(psql -X -q -A -t -d "$db314s" -c "$objekt314s")
+if s314=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db314s" -f "$REPO/supabase/migrations/314_larmvakt_driftflode.sql" 2>&1); then
+  okand314s="gick igenom"
+else
+  case "$s314" in *"zeus_selftest_larmvakt_314 har en okänd källtext"*"före ändringen"*) okand314s="stannade" ;; *) okand314s="föll av annat skäl: $s314" ;; esac
+fi
+s314e=$(psql -X -q -A -t -d "$db314s" -c "$objekt314s")
+m314s=$(mktemp)
+sed "s/raise exception '314: zeus_selftest_larmvakt_314 har en okänd källtext/raise notice '314: zeus_selftest_larmvakt_314 har en okänd källtext/" \
+  "$REPO/supabase/migrations/314_larmvakt_driftflode.sql" > "$m314s"
+psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db314s" -f "$m314s" >/dev/null 2>&1 || true
+rm -f "$m314s"
+s314m=$(psql -X -q -A -t -d "$db314s" -c "$objekt314s")
+dropdb -- "$db314s"
+case "$s314e" in "-:-:zeus_selftest_larmvakt_314():0:5799e0980585bc952648b25442762f36:"*) s314ror="ja" ;; *) s314ror="nej" ;; esac
+if [ "$okand314s" = "stannade" ] && [ -n "$s314f" ] && [ "$s314f" = "$s314e" ] && [ "$s314ror" = "ja" ] \
+   && [ "${s314e##*:}" != "0354ad92912141407bf233827505583d" ] && [ "${s314m%%:*}" != "-" ]; then
+  echo "314: okänd källa i självtestet stoppar migrationen före allt (inga 314-objekt skapade), mutationsprov 1/1 (utan kontrollen: $s314m)"
+else
+  echo "314 okänd självtestkälla: $okand314s ($s314f -> $s314e), mutation: $s314m" >&2; fail=1
+fi
+# Qodo på #814: återställningen kontrollerar alla befintliga 314-objekt (zeus_ddl_egen_rad_314, zeus_ddl_drift_kvitto_314,
+# självtestet och kontrolltriggern) innan vakten ändras eller något tas bort. En ändrad kvittofunktion respektive en
+# ändrad kontrolltrigger stoppar återställningen och lämnar allt orört (vakten 314:s, funktionerna och triggern kvar).
+# Mutationsprov: med respektive kontroll som notice går återställningen vidare och tar bort 314; provet ska se det.
+lage314a="select md5(prosrc) || ':' || coalesce((select string_agg(p.proname || '=' || md5(p.prosrc), ',' order by p.proname) from pg_proc p where p.proname in ('zeus_ddl_egen_rad_314', 'zeus_ddl_drift_kvitto_314', 'zeus_selftest_larmvakt_314')), '-') || ':' || coalesce((select pg_get_triggerdef(t.oid) from pg_trigger t where t.tgname = 'zeus_ddl_drift_kvitto_314'), '-') from pg_proc where oid = 'zeus_ddl_vakt()'::regprocedure"
+ater314_okand() {
+  # $1 namn, $2 ändring (sql), $3 felets text, $4 kontrollens raise-rad (inledning) som mutationen gör till notice
+  dba="${DB}_314a_$1_$$"
+  createdb --template="$DB" -- "$dba"
+  $Q -d "$dba" -c "$2" >/dev/null
+  af=$(psql -X -q -A -t -d "$dba" -c "$lage314a")
+  if ao=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$dba" -f "$REPO/supabase/rollback/314_larmvakt_driftflode.sql" 2>&1); then
+    au="gick igenom"
+  else
+    case "$ao" in *"$3"*) au="stannade" ;; *) au="föll av annat skäl: $ao" ;; esac
+  fi
+  ae=$(psql -X -q -A -t -d "$dba" -c "$lage314a")
+  am=$(mktemp)
+  sed "s/raise exception '$4/raise notice '$4/" "$REPO/supabase/rollback/314_larmvakt_driftflode.sql" > "$am"
+  psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$dba" -f "$am" >/dev/null 2>&1 || true
+  rm -f "$am"
+  amu=$(psql -X -q -A -t -d "$dba" -c "$lage314a")
+  dropdb -- "$dba"
+  if [ "$au" = "stannade" ] && [ -n "$af" ] && [ "$af" = "$ae" ] && [ "${ae%%:*}" = "909cff8e867a0ec8a318a84631e88409" ] \
+     && [ "$amu" != "$ae" ] && [ "${amu%%:*}" = "5799e0980585bc952648b25442762f36" ]; then
+    echo "314: återställningen med $1 stannar utan att ändra något, mutationsprov 1/1"
+  else
+    echo "314 återställning med $1: $au ($af -> $ae), mutation: $amu" >&2; fail=1
+  fi
+}
+ater314_okand "ändrad kvittofunktion" \
+  "do \$a\$ begin execute replace(pg_get_functiondef('zeus_ddl_drift_kvitto_314()'::regprocedure), '-- Markörraden som flödet skriver först', '-- Markörraden (ändrad) som flödet skriver först'); end \$a\$;" \
+  "zeus_ddl_drift_kvitto_314 har en okänd källtext (md5" \
+  "återställning 314: zeus_ddl_drift_kvitto_314 har en okänd källtext"
+ater314_okand "ändrad kontrolltrigger" \
+  "drop trigger zeus_ddl_drift_kvitto_314 on zeus_ddl_logg; create constraint trigger zeus_ddl_drift_kvitto_314 after insert on zeus_ddl_logg deferrable initially deferred for each row when (new.utanfor_flodet and new.arende_id is null) execute function zeus_ddl_drift_kvitto_314();" \
+  "triggern zeus_ddl_drift_kvitto_314 har en okänd källtext" \
+  "återställning 314: triggern zeus_ddl_drift_kvitto_314 har en okänd källtext"
 exit $fail
