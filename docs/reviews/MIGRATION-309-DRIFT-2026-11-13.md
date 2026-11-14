@@ -30,6 +30,19 @@ select set_config('zeus.drift_ja', '309 Tobias ja i supabase/migrations/DRIFT_JA
 | Advisors före → efter | 20/0/159/1 → 20/0/159/1 |
 | Ja på drift_migration i beslutskön | inget |
 
+## Avläsning i drift (2026-11-14 ca 07:40 UTC, Claude, bara SELECT och självtest som rullas tillbaka)
+
+| Kontroll | Utfall |
+|---|---|
+| `supabase_migrations.schema_migrations` | `20261113163431 309_gamla_larm_fragas_inte` |
+| 309:s funktioner (`zeus_beteende_fraga_inaktuell_309`, `zeus_selftest_gamla_larm_309`) | båda finns |
+| Tillägget i `zeus_beteendevakt_kor` och `zeus_utredning_agarfraga_269` | finns i båda |
+| `zeus_selftest_gamla_larm_309()` | 6/6 |
+| Advisors (security) | 20/0/159/1, oförändrade |
+| Beteendevaktens senaste körning | 2026-11-14 06:41 UTC |
+| 269-frågor (bunt `utredning269:`) | 8 väntar, 5 inaktuella; 309 har gjort 5 av de 13 inaktuella själv |
+| Öppna beteendeärenden | 1 |
+
 ## Känt brus: incidentärende
 
 253:s DDL-vakt godtar en körning med markören bara när Tobias ja på `drift_migration` för numret är högst 24 timmar gammalt. Det fanns inte, så körningen blev ett incidentärende (`zeus_arende`, källa `ddl_vakt`). Tobias ja i `supabase/migrations/DRIFT_JA.json` är beviset; ärendet stängs med hänvisning till det här kvittot. Följduppgift: en kvittotyp för körningar med ja i listan (docs/zeus/DRIFT.md).
