@@ -1,20 +1,22 @@
 # Överlämningar: öppna punkter
 
-## 2026-11-14: #725/#799, nativebevis för andra rättningen
+## 2026-11-14: #725/#799, Claude har tagit över; nytt nativeprov återstår
 
-Codex har genomfört det av Tobias godkända provpaketet och tagit bort den
-egna datalösa Supabase-kopian. SQL/rollback är oförändrade mot `6b1525a9`.
-Torrkörning, dubbel acceptans 12/12 med 89 kontroller, sen-epokmutation
-2/12, ominstallation/ACL och explicit rollback är dokumenterade i
+Tobias 2026-11-14: Claude tar över 310 från Codex. Claudes slutläsning av
+6b1525a9 gav rättningar (tidig epok, ett nytt fall, anroparens tidsgränser),
+så slutversionen har nya bytes: SQL sha256 `302938f2…fdb93c`, rollback
+`ba9e0d8f…b49d`. Den är provad lokalt på Postgres 16 (hela
+`tests/db/selftest.sh`, självtest 13/13 med 94 kontroller, återställning och
+omkörning) och har grön CI på dc0c9f1f, inklusive databasjobbet.
+
+Historiskt: Codex nativeprov (12/12, 89 kontroller, sen-epokmutation 2/12,
+ominstallation/ACL, explicit rollback) gäller `6b1525a9` med SQL
+`2e37395a…f690` och rollback `a462831d…31ac`, inte slutversionen; se
 [revision-2](reviews/725-textlage-2026-11-13/revision-2/README.md).
-Bevisen skiljer 211-tabellsparitet över dubbelprovet från DDL-revisionsspår
-vid install/rollback. Inget HTTP-ägarbevis eller produktionsinförande påstås.
 
-Nästa grind är faktisk Claude-slutläsning av PR:ens slutversion. Ingen ny
-Claude-läsning är utförd eller beställd i detta pass. Codex äger fortsatt
-leveransen, inklusive versionsbunden CI, därefter konkret nytt hashbundet
-Tobias-ja och ordinarie driftflöde. Äldre ACK och äldre SQL-ja gäller inte
-den nya SQL-versionen. Provpakets-ja omfattar bara provkopian/proven/rensning.
+Kvar före drift: nytt nativeprov på `302938f2…fdb93c` (Tobias ja till
+provet 2026-11-14), därefter nytt hashbundet Tobias-ja och ordinarie
+driftflöde. Äldre ACK och äldre SQL-ja gäller inte den nya SQL-versionen.
 
 **Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](zeus/KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
 
