@@ -952,4 +952,6 @@ if [ "$(printf '%s\n' "$a307" | grep -cx 'st307:6/6')" = "2" ] \
 else
   echo "307: $a307" >&2; fail=1
 fi
+# 311: atomic attempt receipts and a real two-session replay race.
+if ! sh "$DIR/payment_adapter_311.sh"; then fail=1; fi
 exit $fail

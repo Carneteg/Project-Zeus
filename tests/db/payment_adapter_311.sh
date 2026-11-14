@@ -1,0 +1,50 @@
+#!/bin/sh
+# Only disposable test databases; no provider calls or production credentials.
+set -eu
+BASE=${ZEUS_TEST_DB:-zeus_selftest}
+case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '311 requires disposable test database' >&2; exit 1;; esac
+DB="${BASE}_payment_$$"
+DIR=$(cd "$(dirname "$0")" && pwd)
+TMP=$(mktemp -d)
+cleanup() { dropdb --if-exists -- "$DB"; rm -rf "$TMP"; }
+trap cleanup EXIT
+createdb --template="$BASE" -- "$DB"
+psql -X -v ON_ERROR_STOP=1 -q -d "$DB" -f "$DIR/payment_adapter_311.sql"
+cat >"$TMP/reserve.sql" <<'SQL'
+begin;
+with r as (
+ select jsonb_build_object('workspace_id',w.id,'task_id',null,'klass','granska',
+   'provider',p.provider,'model',p.model,'kostnad_sek',0.01,
+   'styrkontrakt_version',g.version,'styrkontrakt_sha256',g.sha256) row
+ from zeus_workspaces w cross join lateral
+   (select * from zeus_model_prices where provider='anthropic' and aktiv and tier<>'abonnemang' order by model limit 1) p
+ cross join lateral (select * from zeus_styrkontrakt order by skapad desc limit 1) g
+ where w.slug='zeus'
+)
+select zeus_vaxel_reservera_311(row,'concurrent-request-311',repeat('e',64),1)->>'duplicate' from r;
+select pg_sleep(0.3);
+commit;
+SQL
+psql -X -v ON_ERROR_STOP=1 -q -At -d "$DB" -f "$TMP/reserve.sql" >"$TMP/a" &
+A=$!
+psql -X -v ON_ERROR_STOP=1 -q -At -d "$DB" -f "$TMP/reserve.sql" >"$TMP/b" &
+B=$!
+wait "$A"; wait "$B"
+ROWS=$(psql -X -v ON_ERROR_STOP=1 -q -At -d "$DB" -c "select count(*) from zeus_vaxel_forsok_311 where request_key='concurrent-request-311'")
+RESULT=$(cat "$TMP/a" "$TMP/b" | sed '/^$/d' | sort | tr '\n' ' ')
+test "$ROWS" = 1 && test "$RESULT" = 'false true '
+echo '311 PASS: two sessions yield one new reservation and one duplicate'
+REPO=$(cd "$DIR/../.." && pwd)
+psql -X -v ON_ERROR_STOP=1 -q -d "$DB" -f "$REPO/supabase/rollback/311_vaxel_betaladapter.sql"
+RESTORED=$(psql -X -v ON_ERROR_STOP=1 -q -At -d "$DB" -c "select
+  (select md5(prosrc)='87e2d840ca810d9bced1619ba977db94' from pg_proc where oid='zeus_v5_vaxel_guard()'::regprocedure)
+  and not has_function_privilege('service_role','zeus_vaxel_reservera_311(jsonb,text,text,integer)','EXECUTE')
+  and (select count(*)=1 from zeus_vaxel_forsok_311 where request_key='concurrent-request-311')")
+test "$RESTORED" = t
+echo '311 PASS: rollback restores old guard, disables route and preserves receipt'
+psql -X -v ON_ERROR_STOP=1 -q -d "$DB" -f "$REPO/supabase/migrations/311_vaxel_betaladapter.sql"
+psql -X -v ON_ERROR_STOP=1 -q -d "$DB" -f "$REPO/supabase/migrations/311_vaxel_betaladapter.sql"
+psql -X -v ON_ERROR_STOP=1 -q -d "$DB" -f "$DIR/payment_adapter_311.sql"
+BOUNDARIES=$(psql -X -v ON_ERROR_STOP=1 -q -At -d "$DB" -c 'select count(*) filter(where ok)||'"'/'"'||count(*) from zeus_selftest_betaladapter_311()')
+test "$BOUNDARIES" = 6/6
+echo '311 PASS: reinstall twice, behavioral tests and 6/6 boundary selftests'

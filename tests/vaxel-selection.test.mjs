@@ -1,9 +1,10 @@
+import { paymentFixtureHandler } from "./vaxel-payment-fixture.mjs";
 import {test} from 'node:test';
 globalThis.Deno={test};
 await import('../supabase/functions/vaxel/selection_test.ts');
 import assert from 'node:assert/strict';
 let handler;
-globalThis.Deno={test,env:{get:k=>({SUPABASE_URL:'https://db.invalid',SUPABASE_SERVICE_ROLE_KEY:'test-only'})[k]},serve:h=>handler=h};
+globalThis.Deno={test,env:{get:k=>({SUPABASE_URL:'https://db.invalid',SUPABASE_SERVICE_ROLE_KEY:'test-only'})[k]},serve:h=>handler=paymentFixtureHandler(h)};
 await import('../supabase/functions/vaxel/index.ts');
 for (const scenario of ['cheaper','reversed','load','incompatible-tools','unavailable','stale','wrong-role','unacknowledged','history-failed','audit-failed','candidate-gate-failed','expires-after-ranking','expires-after-reservation','attempt-audit-failed','missing-secret','missing-key-metadata','recovered-key-flag','key-epoch-unknown','old-key-receipt','key-rotated-after-ranking','key-microepoch-changed','bound-read-changed','key-rotated-after-reservation','all-secret-reads-fail']) {
   test(`objective selection actual HTTP: ${scenario}`,async()=>{

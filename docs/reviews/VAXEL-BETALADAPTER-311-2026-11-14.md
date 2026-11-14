@@ -1,0 +1,86 @@
+# Växelns betal- och adapterkedja, kandidat 311
+
+Tobias beställde 14 november att kontrollera och täta betal-/adapterkedjan.
+Codex bygger i befintliga #809 från main `582badd64fd9d806a733be0e1d6ae4553abff542`.
+Detta är intern verifiering och en ännu inte införd kandidat.
+
+## Problem och ändring
+
+Tidigare gick logg-INSERT direkt till tabellen. V5:s separata betalsteg var
+inte inkopplat; samma loggnyckel återanvändes vid fallback, och ett kostnadsfritt
+överhopp saknade hantering i V5-guarden. Ett HTTP-lyckat PATCH kunde dessutom
+träffa noll rader utan att Växeln upptäckte det.
+
+`zeus_vaxel_reservera_311` reserverar nu V5-betalsteget och skapar loggraden i
+en enda transaktion. Befintliga budget-, behörighets-, governance- och
+återhämtningsguards körs fortfarande. Om logg-INSERT nekas rullas även
+betalsteget tillbaka. För vanliga anrop bevaras befintlig logg-idempotensnyckel,
+inklusive research och connection-probe.
+
+En privat ledger binder arbetsyta, logisk requestnyckel, innehållshash,
+försöksordinal och loggrad. Samma försök ger `duplicate=true` utan ny
+transportauktorisering. Förändrat innehåll och luckor i ordningen nekas.
+Nästa försök får bara reserveras efter ett bekräftat avslutat fel för 0 kr.
+Känd debitering, lyckad leverans och osäker kostnad stoppar fortsatt försök.
+Gemensamt budgetlås tas före pilotlåset, som vid ordinarie logg-INSERT.
+
+V5 får en hashad, separat loggnyckel per försök, kräver anroparens stabila
+idempotensnyckel och följer befintliga pilot-/pristak. V5 använder enbart
+Växelns redan befintliga enforce-väg med färskt live-/prisbevis. Shadow och
+legacy stoppar före transport och avräknar den bekräftat osända reservationen
+för 0 kr. Ett transport-/usagefel markerar pilotens anrop som osäkert med
+beloppet kvar; befintlig V5-guard stänger då hela kedjan för nya betalsteg.
+Kostnadsfria överhopp förbrukar inga betalsteg och får inte innehålla kostnad,
+tokens, cacheförbrukning eller sökningar.
+
+Växeln kräver ett fullständigt, nytt reservationskvitto för rätt request,
+ordinal, arbetsyta, task, klass, modell och routingsteg. Avräkning använder
+`return=representation` och kräver exakt rätt loggrad och sparade fält.
+Noll rader, fel rad, förlorad kvittens och dubbletter stoppar utan fallback.
+
+## Prov och gränser
+
+- 195 nätverksisolerade HTTP-/bokförings-/urvals-/återhämtningsprov passerar.
+  De nya kedjeproven har även körts mot föregående main för regression.
+- 115 kontraktsprov passerar.
+- Deno 2.5.6 typkontrollerar Växeln utan fel. Hela Deno-sviten kunde inte
+  laddas lokalt eftersom JSR-manifestet för `@std/assert` inte gick att hämta;
+  detta är inte ett godkänt Deno-svitkvitto.
+- En kastbar Postgres16-kopia byggdes från repots migrationsreplay med
+  Supabase-stubbar. Samtliga senare uppskjutna 276/279–281/285/287/294–295/
+  297/299/302/303 applicerades också före slutproven.
+- 18 rollbackbundna beteende-/säkerhetsfall passerar, inklusive riktig
+  V5-rådsstart, avvisad logg efter betalreservation, fallback och okänd kostnad.
+- Två samtidiga PostgreSQL-sessioner med samma identitet ger exakt en ny
+  reservation, en dubblett och en ledgerpost.
+- Rollback återställer gamla V5-guarden, tar bort serverns EXECUTE på nya
+  porten och bevarar ledgern. Två återinstallationer, samma beteendeprov och
+  de sex produktionssäkra gränssjälvtesten passerar därefter.
+
+De 18 beteendefallen och samtidighets-/rollbackproven ligger i ordinarie
+databas-CI via `tests/db/payment_adapter_311.sh`. Inga provideranrop gjordes.
+Ingen Supabase-provgren, produktionsinstallation eller pilot aktiverades.
+Lokala prov ersätter inte native Supabase-/PostgREST-prov eller slut-CI.
+Chatt-/CI-kostnad är okänd; inga nya betalda modellprov startades.
+
+Anrop utan explicit idempotensnyckel får en requestnyckel per HTTP-anrop.
+De skyddas mot dubbla försök inom anropet, men kan inte identifieras som
+samma avsikt efter en helt ny HTTP-begäran. V5 kräver därför explicit nyckel.
+Detta ändrar inte befintliga klientkontrakt eller försöksgränser.
+
+## Införande, risk och återställning
+
+Ändringen rör betal- och guardkod och behandlas som kritisk/C-listad.
+Kandidatens gamla V5-funktionskropp har jämförts med native kataloghash
+`87e2d840ca810d9bced1619ba977db94`. Migrationen stannar på okänd föreversion.
+Rollback har motsvarande versionsvakt och raderar ingen historik.
+
+Migration 311 måste införas genom ordinarie driftflöde före nya Växeln.
+Vid saknad RPC stoppar nya Växeln; den faller aldrig tillbaka till direkt
+betal-INSERT. Migration ensam aktiverar inget och gamla Växeln får inte
+användas som bevis på att den nya adapterkedjan är införd.
+Ordinarie slut-CI, native isolerat prov, Claude Codes motpartsläsning av exakt
+head och konkret ägarbeslut återstår före produktion. Inget DRIFT_JA förs in
+av detta byggpass. Codex äger fortsatt uppföljning; ingen granskare påstås
+startad. Runnerns externa slutavräkning är ett separat arbete och ingår inte
+i denna provideradapter.

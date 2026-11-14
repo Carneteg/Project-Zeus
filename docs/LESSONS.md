@@ -1,5 +1,12 @@
 # Lessons ledger
 
+2026-11-14, betaladapter311 (Codex): reservera pilotens betalsteg och infoga
+loggraden i samma transaktion; en separat lyckad RPC är ingen garanti för att
+logg-INSERT gick igenom. Bind requesthash och försöksordinal i en privat ledger
+och låt en dubblett aldrig ge transportmandat igen. Kräv RETURNING även vid
+avräkning: HTTP200 med noll rader är inget kostnadskvitto. Prova två riktiga
+sessioner, misslyckad INSERT efter reservation och rollback med historiken kvar.
+
 2026-11-14, Växelns reservationskvitto (Codex): HTTP200/201 från INSERT är
 inte tillräckligt transportmandat. Kräv exakt en återlämnad rad med ett
 användbart ID. Pröva saknat ID, fel typ, tomt ID, URL-tecken och flera rader

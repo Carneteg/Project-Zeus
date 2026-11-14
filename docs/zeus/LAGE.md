@@ -1,5 +1,22 @@
 # Läget och planen för Zeus
 
+## 14 november: #809 utökad med betaladapter 311
+
+På Tobias beställning täcker samma kandidat nu atomisk V5-reservation och
+logg-INSERT, privat request-/försöksledger, explicita obetalda skips och
+bekräftelse av faktisk avräkningsrad. Dubbletter, annan identitet, okänd
+kostnad och noll uppdaterade rader stoppar utan nytt leverantörsanrop.
+195 HTTP-prov, 115 kontraktsprov och typkontroll är gröna. I lokal Postgres16
+passerar 18 beteendefall, tvåsessionsprov, rollback och två återinstallationer
+med sex gränssjälvtest. Det är intern verifiering med Supabase-stubbar.
+
+Codex äger #809. Slut-CI, native Supabase-/PostgREST-prov, faktisk Claude Code-
+motpartsläsning och konkret C-listat införandebeslut återstår. Ingen granskare
+eller pilot har startats. Inget DRIFT_JA, ingen migration, Växelpublicering
+eller annan produktionsändring är gjord. Migration311 måste komma före den
+nya Växeln. [Underlag](../reviews/VAXEL-BETALADAPTER-311-2026-11-14.md).
+Den äldre kandidatnotisen nedan beskriver första delsteget i samma PR.
+
 ## 14 november: lokal kandidat för Växelns reservationskvitto
 
 Tobias beställde nulägeskontroll följd av betal-/adapterkedjan. Codex har
