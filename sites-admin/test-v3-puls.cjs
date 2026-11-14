@@ -75,3 +75,6 @@ function setup(svar) {
   assert(s.nod('pulsYta').hidden && s.nod('pulsYta').innerHTML === '', 'Hem visar inte cellens yta');
   console.log('test-v3-puls: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
+
+// Projektens läge (308) bredvid pulsen: körs här så att CI-listan i kontrakt.yml tar med det.
+require('./test-v3-projektlage.cjs');
