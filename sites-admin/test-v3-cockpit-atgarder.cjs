@@ -2,9 +2,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const source=fs.readFileSync(path.join(__dirname,'v3/src/js/60b-cockpit-atgarder.js'),'utf8');
 const NOW=Date.parse('2026-11-08T18:00:00Z'),HEAD='a'.repeat(40),UUID='00000000-0000-4000-8000-000000000001';
 const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+const lageKalla=fs.readFileSync(path.join(__dirname,'v3/src/js/59g-projekt-lage.js'),'utf8').replace(/@contract\([^)]*\)/g,'null');
 function env(sb={}){
  const c=vm.createContext({Date,Map,Set,Number,String,Array,Object,RegExp,setTimeout,clearTimeout,sb,esc,tid:x=>x,ckLive:{sig:''},vyCockpit:async()=>{},ckHuvud:()=>'',ckOverview:()=>'',ckBeslutStack:()=>''});
- vm.runInContext(source+';this.project=ckAtgardsbild;this.read=ckLasAtgardUnderlag;this.card=ckAtgardKort;this.html=d=>ckAtgardHtml(d);this.set=s=>ckAtgardData=s;',c);return c;
+ vm.runInContext(lageKalla,c);vm.runInContext(source+';this.project=ckAtgardsbild;this.read=ckLasAtgardUnderlag;this.card=ckAtgardKort;this.html=d=>ckAtgardHtml(d);this.set=s=>ckAtgardData=s;',c);return c;
 }
 function base(){
  const m={version:1,pr:666,head_sha:HEAD,rubrik:'Baslinjefråga',byggare:'Codex',kontrollerad_at:new Date(NOW).toISOString(),
@@ -75,6 +76,18 @@ test('owner issues outside the 308 selection are not shown, and nothing is shown
  s.agar.data[6].project_id='00000000-0000-4000-8000-000000000051';
  const ids=c.project(dd,s,NOW).grupper.nu.map(r=>r.id);
  assert.equal(ids.join(),['larm-'+A(10),'arende-'+A(15)].join(),'underlagsvakten en gång (som förut), 269-speglad, stängd, utan projekt, Zeus och dödat bort: '+ids);
+});
+// Codex på #815: läget går före ärendena. Ett pausat projekt visas inte som "väntar på dig" (läget ger 0).
+const lageRadFor=(lage,vem,extra={})=>({project_id:PID,projekt:'Alfa',station:'bygg',lage,vem,nasta_steg:'x',varfor:null,sedan:null,vantar_pa_dig:[],antal_vantar:0,motsagelser:[],...extra});
+const medLage=(rad)=>({beslut:[],lage:rad===undefined?undefined:new Map(rad?[[PID,rad]]:[])});
+test('owner issues follow 308: paused project shows none, waiting or blocked-by-owner shows them, unknown or missing row is not gated',()=>{
+ const s=()=>{const x=base();x.agar.data=[agarRad(1)];return x;};
+ assert.equal(c.project(medLage(lageRadFor('pausad','ingen')),s(),NOW).antal.nu,0,'pausat: inget väntar på dig');
+ assert.equal(c.project(medLage(lageRadFor('zeus_arbetar','zeus')),s(),NOW).antal.nu,0,'läget säger att du inte behövs');
+ assert.equal(c.project(medLage(lageRadFor('vantar_dig','tobias')),s(),NOW).antal.nu,1,'väntar på dig: ärendet visas');
+ assert.equal(c.project(medLage(lageRadFor('blockerad','tobias')),s(),NOW).antal.nu,1,'blockerad hos dig: ärendet visas');
+ assert.equal(c.project(medLage(undefined),s(),NOW).antal.nu,1,'okänt läge gates inte, aldrig noll');
+ assert.equal(c.project(medLage(null),s(),NOW).antal.nu,1,'projektet saknas i läget: gates inte');
 });
 test('no snapshot is unknown, not an empty queue',()=>{assert.equal(c.project(d,null,NOW).antal.nu,null);});
 test('merge alone is not resolved',()=>{

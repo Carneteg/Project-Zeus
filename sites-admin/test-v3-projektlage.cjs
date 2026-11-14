@@ -307,6 +307,27 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
     t = setup(d); await t.ctx.vyArbetsrum(R); assert(t.h().includes('data-arb-lage="avvecklat"') && !t.h().includes('saknas i läget'), 'fasen Avvecklat: Arbetsrum säger avvecklat');
   }
   {
+    // Uppföljning till #815: portföljens filterhinkar följer arArkiverad (fasen Avvecklat med status aktiv är avvecklad, inte aktiv).
+    const R = U(4), d = bas(); d.zeus_projekt_status = d.zeus_projekt_status.concat([pr(R, 'Delta', 'Avvecklat')]);
+    d.board_projects = d.board_projects.concat([{ id: R, name: 'Delta', status: 'aktiv', phase: 'Avvecklat', phase_since: T, waiting_on_owner: false, next_action: null, created_at: T }]);
+    let t = setup(d); await t.ctx.vyPortfolj(); let h = t.h();
+    assert(h.includes('Aktiva · 2') && h.includes('Avvecklade · 1') && !h.includes('Aktiva · 3'), 'filterhinkarna: fasen Avvecklat räknas som avvecklad');
+    assert(radAv(h, P) && !h.includes('data-pf-projekt="' + R + '"'), 'Aktiva-listan visar inte det avvecklade projektet');
+    vm.runInContext("pfFilter='dödad'", t.ctx); t = setup(d); vm.runInContext("pfFilter='dödad'", t.ctx); await t.ctx.vyPortfolj(); h = t.h();
+    assert(h.includes('data-pf-projekt="' + R + '"') && !h.includes('data-pf-projekt="' + P + '"'), 'Avvecklade-listan visar det');
+    vm.runInContext("pfFilter='aktiv'", t.ctx);
+  }
+  {
+    // Uppföljning till #815: Arbetsrummets "Väntar på ditt godkännande" följer läget, inte bara uppgiftens status.
+    const g = (lageObj) => { const d = bas(); d.lage = [lageObj, LAGE_Q]; d.zeus_beslutsko = []; d.agent_tasks = [{ id: U(80), board_project_id: P, status: 'waiting_approval', goal: 'Bygg kassan', created_at: T }]; return d; };
+    for (const [namn, l, ska] of [['pausad', lageRad(P, 'Alfa', { lage: 'pausad', vem: 'ingen' }), false], ['zeus arbetar', lageRad(P, 'Alfa'), false], ['väntar på dig', LAGE_P, true], ['blockerad hos dig', lageRad(P, 'Alfa', { lage: 'blockerad', vem: 'tobias', nasta_steg: 'Häv nödstoppet' }), true]]) {
+      const t = setup(g(l)); await t.ctx.vyArbetsrum(P);
+      assert.strictEqual(sektion(t.h(), 'arbHuvud').includes('Väntar på ditt godkännande'), ska, namn + ': godkännanderaden följer läget');
+    }
+    const o = g(LAGE_P); delete o.lage; const t = setup(o); await t.ctx.vyArbetsrum(P);
+    assert(sektion(t.h(), 'arbHuvud').includes('Väntar på ditt godkännande'), 'okänt läge: godkännanderaden gates inte');
+  }
+  {
     // Varningar som inte är 308:s, som före 1b: deadline inom 7 dagar och misslyckat bygge. De ändrar inte antalet.
     const om3 = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
     const d = bas(); d.board_projects[0] = { ...d.board_projects[0], goal_deadline: om3 };

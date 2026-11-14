@@ -31,7 +31,10 @@ function arbNuHtml(d){
  const nu=d.uppdrag.fel?{lage:'okand'}:pfArbetarNu(d.pid,d.uppdrag.data);
  const rows=d.uppdrag.fel?[]:d.uppdrag.data.rader.filter(t=>arbHor(t,d.pid));
  // Det som väntar på ägaren kommer bara ur läget; okänt läge är okänt, aldrig "inget väntar".
- const dig=lageDig(lage),vantar=rows.find(t=>t.status==='waiting_approval');
+ const dig=lageDig(lage),behov=lageBehoverDig(lage);
+ // Uppgiftens waiting_approval följer läget (Qodo på #815): säger läget att du inte behövs (pausat, avvecklat) står inget
+ // om ditt godkännande. Okänt läge (null) gates inte, utom för arkiverade som läget inte följer.
+ const vantar=behov===false||(behov===null&&arbAvvecklat(d))?undefined:rows.find(t=>t.status==='waiting_approval');
  const ruta=(klass,text)=>'<p class="arb-nu'+(klass?' arb-nu-'+klass:'')+'">'+text+'</p>';
  const beslut='<a href="#beslut">Öppna beslutskön →</a>';
  const okandText='<b class="styr-okand">Okänt vad Zeus arbetar med.</b> '
