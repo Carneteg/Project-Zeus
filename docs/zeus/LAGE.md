@@ -1,5 +1,17 @@
 # Läget och planen för Zeus
 
+## 14 november: punkt 3, GitHub-slutavräkning byggs separat
+
+På Tobias beställning skiljer kandidat315 operativt utfall från slutkostnad.
+Nya körningar har NULL kostnad tills hela GitHub-körningen är avslutad och
+alla jobb kan prissättas med verifierat underlag. Reservationer ligger kvar.
+Codex bygger på `codex/github-final-settlement-315-20261114`; #809 ligger kvar
+vid sina redovisade införandehinder. Ingen fjärde PR skapas medan #799/#809/
+#810 upptar tregränsen. Slut-CI, nativeprov, Claudes slutläsning och separat
+driftbeslut återstår. Ingen produktionsändring eller ny prissättning.
+[Underlag och återställning](../reviews/GITHUB-SLUTAVRAKNING-315-2026-11-14.md).
+
+
 ## 13 november: 282 mergad, worker får den frigjorda PR-platsen
 
 #787 mergad som a1b5b8c efter Claudes faktiska ACK på f8a2bd2 och fyra

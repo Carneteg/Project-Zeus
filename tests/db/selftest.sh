@@ -269,6 +269,8 @@ m302=""
 m303=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
+  # Preserve 252's historical source mutations; verify the new accounting contract at the end.
+  if [ "$(basename "$f")" = "315_github_slutavrakning.sql" ]; then continue; fi
   # 276 changes the historical reviewer assertions. Run all retained legacy
   # tests against275 first; apply276 before the final nightly chain below.
   if [ "$(basename "$f")" = "276_granskare_valfri_fore_bygge.sql" ]; then m276="$f"; continue; fi
@@ -1017,4 +1019,6 @@ if [ "$(printf '%s\n' "$a312" | grep -cx 'st312:7/7')" = "2" ] \
 else
   echo "312: $a312; okänd källa: $okand312 ($o312f -> $o312e)" >&2; fail=1
 fi
+# 315 changes runtime completion into pending accounting. All historical cases above remain.
+if ! sh "$DIR/github_slutavrakning_315.sh"; then fail=1; fi
 exit $fail
