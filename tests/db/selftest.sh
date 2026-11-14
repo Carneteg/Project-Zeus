@@ -373,8 +373,6 @@ $Q -d "$DB" -f "$DIR/platstak_220.sql"
 $Q -d "$DB" -f "$DIR/agentaktivitet_acl_221.sql"
 # 223: klassen las-stor går bara till Vertex AI i EU.
 $Q -d "$DB" -f "$DIR/las_stor_223.sql"
-# 222: budgethöjning för en byggorder efter ägarens ja.
-$Q -d "$DB" -f "$DIR/budget_hoj_222.sql"
 # 224: tiden ingår i planens ja, vilande order och genererade filer.
 $Q -d "$DB" -f "$DIR/flode_224.sql"
 # 225: DeepSeek och Xiaomi MiMo i växeln, Qodo som nyckeltyp (las-stor oförändrad; självtestet ersatt av 241).

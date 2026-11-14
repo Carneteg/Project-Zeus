@@ -6,6 +6,11 @@ Filerna här installeras aldrig. `tests/db/selftest.sh` och kontraktstesterna l�
 - **160_zeus_dialog_tva_forsok.sql:** dialogändringen finns redan i drift under 159; 160 skulle bara ha gett den en egen post.
 - **161_kimi_swarm_v1.sql:** Kimi Swarm v1 byggde på Kain, som migration 169 pensionerade 2026-10-27.
 
+- **131_uppdrag_projektformaga.sql:** krävde förmågan `projekt` hos workern för projektuppdrag. Workern i drift (`zeus-cloud`) rapporterar inte förmågan men klarar projektuppdragen; 131 skulle stoppa allt projektarbete.
+- **222_byggorder_budget_hoj.sql:** ägarens budgethöjning efter en modellbudget-fråga. Ersatt av 229 (ägaren och Zeus höjer) och 252 (inga småtak).
+
 Tobias beslutade 2026-10-31: "stryk 160 och 161". Avstämningen av 162–170 står i `docs/reviews/MIGRATION-162-170-AVSTAMNING-20261031.md`.
 
 Tobias sa 2026-11-05: "okey, städa migrationerna". 129 ströks då; 039, 126, 128, 130, 131 och 132 står kvar under `ej_i_drift` eftersom de inte är ersatta.
+
+Tobias sa 2026-11-14: "Stryk båda" (131 och 222).

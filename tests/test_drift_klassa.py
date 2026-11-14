@@ -1400,11 +1400,9 @@ class BefintligaMigrationer(unittest.TestCase):
     # med on delete cascade mot en befintlig tabell) är BK-C sedan dess.
     BK_A = {"004", "008", "009", "010", "011", "013", "015", "016", "017", "019", "020", "021",
             "022", "023", "054", "115"}
-    # De som väntar på drift i dag, med orsaken som stoppar dem.
+    # De som väntar på drift i dag, med orsaken som stoppar dem (131 och 222 ströks 2026-11-14).
     VANTANDE = {
         "039": "execute",
-        "131": "stängs inte",
-        "222": "trigger på en skyddad tabell",
         "225": "nycklar och konton",
         "234": "nycklar och konton",
     }
