@@ -164,3 +164,8 @@ endast main återstår i projektets grenlista. Även testfunktionen och provdata
 försvann med barnprojektet. Livslängd cirka 1,3754 timmar, prisuppgift
 0,01344 USD/timme, proportionell offert cirka 0,01849 USD. Faktisk fakturakostnad
 är okänd. Ingen produktionsskrivning, prisimport eller budgetändring gjordes.
+
+Före slut-CI integrerades även main650a1a7, driftkvittot för313
+(körning43622330661). Dess DRIFT_JA313 och verkliga driftsstatus bevaras;
+315:s befintliga hashbundna ja läggs till separat. Alla88 grindprov
+och förberedelsen för315 är gröna efter integrationen. SQL315 är oförändrad.

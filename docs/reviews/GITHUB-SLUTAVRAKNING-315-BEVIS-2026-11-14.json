@@ -66,7 +66,7 @@
   },
   "local_replay_harness_sha256": "8a5fe97985311fd94921ea5f92c456e493822bee3637167001cc1c4ee20d3c17",
   "integration": {
-    "main": "13a0707f00438e9f9d6e077426365610cf4c0e9a",
+    "main": "650a1a7",
     "test_harness_sha256": "505c38db9bef2dc0df29edd8b861af8fa72dd67e87a599ae52b6d39e250a86ef",
     "315_payload_changed": false,
     "final_CI": {
@@ -74,7 +74,9 @@
       "run": 43621729511,
       "mandatory_jobs": "4/4 success",
       "payload_changed_after": false
-    }
+    },
+    "previous_main": "13a0707f00438e9f9d6e077426365610cf4c0e9a",
+    "main_receipt_313": "43622330661"
   },
   "native_evidence": "GITHUB-SLUTAVRAKNING-315-NATIVE-2026-11-14.json"
 }
