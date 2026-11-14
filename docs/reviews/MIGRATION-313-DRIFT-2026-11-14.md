@@ -88,3 +88,12 @@ select set_config('zeus.drift_ja', '313 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Avläsning i drift (Claude, 2026-11-14)
+
+Avläst med select efter körningen:
+
+- `supabase_migrations.schema_migrations`: `20261114174138 313_projektlage_kantfall`.
+- `zeus_projektens_lage()`: security definer, EXECUTE för postgres, authenticated och service_role (samma som 308), md5 av källan (prosrc) `976a6b52a4daf89cfa18da7b81b1060a` = 313:s egen version enligt källkontrollen i migrationen och återställningen.
+- `zeus_selftest_projekt_lage_313()`: security definer, bara postgres; självtest i drift 5/5.
+- Advisors 20/0/160/1 (oförändrade) enligt körningen ovan.
