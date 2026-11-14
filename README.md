@@ -1,5 +1,7 @@
 # Project Zeus
 
+> **Reservationskvitto i Växeln, lokal kandidat 14 november:** ett lyckat HTTP-svar från logg-INSERT måste innehålla exakt en rad med ett användbart ID innan leverantören får anropas. Saknat eller tvetydigt kvitto stoppar anropet utan fallback eller frisläppning av eventuell reservation. Kandidaten är inte införd i drift.
+
 > **SQL 284 i drift, 11 november:** merge- och installationslarm loggas utan automatiska utredningar. Torrkörning och efterprov 6/6; 26 väntande utredningar avbrutna, 82 ärenden stängda med historiken kvar. Molnet är fortsatt pausat och budgeten 5 000 kr. [Verifierat driftkvitto](docs/reviews/MIGRATION-284-DRIFT-2026-11-11.md).
 
 > **Budgetfixtur 285 för SQL271, byggd kandidat 11 november:** alla 26 testfall

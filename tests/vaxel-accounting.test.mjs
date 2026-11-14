@@ -22,7 +22,18 @@ import { clearTokenCache, GOOGLE_TOKEN_URL } from '../supabase/functions/_shared
 let handler;
 globalThis.Deno = {env:{get:k=>({SUPABASE_URL:'https://db.invalid',SUPABASE_SERVICE_ROLE_KEY:'test-only'})[k]},serve:h=>handler=h};
 await import('../supabase/functions/vaxel/index.ts');
-for (const mode of ['governance','governance-accounting','ok','accounting','provider-accounting','transport','json','usage','metadata','cache-negative','cache-fraction','openai-cache-over-prompt']) {
+const invalidReservationReceipts = {
+  'receipt-null': null,
+  'receipt-object': {id:'log-id'},
+  'receipt-empty': [],
+  'receipt-missing-id': [{}],
+  'receipt-null-row': [null],
+  'receipt-number-id': [{id:42}],
+  'receipt-empty-id': [{id:''}],
+  'receipt-unsafe-id': [{id:'log-id&status=neq.klar'}],
+  'receipt-ambiguous': [{id:'log-id'},{id:'other-id'}],
+};
+for (const mode of [...Object.keys(invalidReservationReceipts),'governance','governance-accounting','ok','accounting','provider-accounting','transport','json','usage','metadata','cache-negative','cache-fraction','openai-cache-over-prompt']) {
   test(mode==='transport' ? 'provider conformance: uncertain transport never retries another route' : mode==='provider-accounting'?'uncertain server reply keeps reservation even without recovery flag':mode, async()=>{
     let calls=0; let row; const patches=[];
     const openai=mode==='openai-cache-over-prompt';
@@ -46,7 +57,10 @@ for (const mode of ['governance','governance-accounting','ok','accounting','prov
         if(mode==='metadata') return Response.json({message:'secret-do-not-leak'},{status:400});
         Object.assign(row,patch);return new Response(null,{status:204});
       }
-      if(path==='zeus_vaxel_log') {row={status:'reserverad',...JSON.parse(init.body),id:'log-id'};return Response.json([row]);}
+      if(path==='zeus_vaxel_log') {
+        row={status:'reserverad',...JSON.parse(init.body),id:'log-id'};
+        return Response.json(Object.hasOwn(invalidReservationReceipts,mode)?invalidReservationReceipts[mode]:[row]);
+      }
       const data={
         zeus_installningar:[],
         zeus_workspaces:[{id:'ws',status:'aktiv',vaxel_pa:true,tillatna_leverantorer:[provider]}],
@@ -60,6 +74,14 @@ for (const mode of ['governance','governance-accounting','ok','accounting','prov
     };
     const res=await handler(new Request('https://edge.invalid',{method:'POST',headers:{Authorization:'Bearer test-only'},body:JSON.stringify({contract_version:2,workspace:'zeus',klass:'granska',trace_id:'test-trace',prompt_version:'test',exekverare:'test',request:{max_tokens:100,messages:[{role:'user',content:'OK'}]}})}));
     const body=await res.text();
+    if(Object.hasOwn(invalidReservationReceipts,mode)) {
+      assert.equal(calls,0,'an unknown INSERT receipt must stop before every provider, including fallback');
+      assert.equal(res.status,500,body);
+      assert.equal(row.status,'reserverad','the INSERT may have committed; retain its reservation');
+      assert.ok(row.kostnad_sek>0);
+      assert.equal(patches.length,0,'never settle an unconfirmed row or release its cost');
+      return;
+    }
     assert.equal(calls,1);
     assert.ok(!body.includes('secret-do-not-leak'));
     if(mode==='ok'){assert.equal(res.status,200,body);assert.equal(row.status,'klar');assert.equal(row.cache_las_tokens,0);}

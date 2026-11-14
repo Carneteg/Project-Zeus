@@ -1,5 +1,22 @@
 # Läget och planen för Zeus
 
+## 14 november: lokal kandidat för Växelns reservationskvitto
+
+Tobias beställde nulägeskontroll följd av betal-/adapterkedjan. Codex har
+reproducerat att fem former av ogiltigt INSERT-kvitto ändå når leverantören.
+Kandidaten kräver exakt en loggrad med användbart ID före transport och
+stoppar utan fallback, kostnadsfrisläppning eller avräkning vid okänt kvitto.
+180 nätverksisolerade bokförings-, återhämtnings- och urvalsprov passerar.
+Det är intern verifiering, inte motpartsläsning eller driftbevis.
+
+Codex äger kandidaten på `codex/vaxel-reservation-receipt-20261114`.
+Claude Codes slutgranskning av exakt head och egna CI-kontroller återstår
+före införande; ingen sådan granskning är startad. Den äldre V5-adapterns
+betalstegsreservation, försöksidentiteter och hantering av obetalda skips
+ingår ännu inte i rättningen. Ingen pilot aktiveras. Befintliga ägare för
+#799 och #794 behåller sina uppdrag. Den sparade Page-planen från 26 oktober
+är historisk och får inte användas som dagens driftstatus.
+
 ## 13 november: 282 mergad, worker får den frigjorda PR-platsen
 
 #787 mergad som a1b5b8c efter Claudes faktiska ACK på f8a2bd2 och fyra

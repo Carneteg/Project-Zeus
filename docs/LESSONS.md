@@ -1,5 +1,12 @@
 # Lessons ledger
 
+2026-11-14, Växelns reservationskvitto (Codex): HTTP200/201 från INSERT är
+inte tillräckligt transportmandat. Kräv exakt en återlämnad rad med ett
+användbart ID. Pröva saknat ID, fel typ, tomt ID, URL-tecken och flera rader
+mot den verkliga HTTP-handlern: samtliga nådde leverantören före rättningen.
+Stoppa utan fallback eller frisläppning när kvittot är okänt; skrivningen kan
+redan ha gått igenom. Håll äldre V5-pilotkrav skilda från dagens vanliga väg.
+
 2026-11-13, granskning av parallellitet (Claude, #450): när ett ensamhetsvillkor
 lyfts för en ny sorts körning, läs hela den gamla grindfunktionen. 172:s
 zeus_moln_hinder returnerar korning_pagar före månadstaket, så att nollställa

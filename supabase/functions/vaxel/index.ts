@@ -90,8 +90,16 @@ async function db(path: string, init: RequestInit = {}): Promise<unknown> {
 async function insertLogRow(row: Record<string, unknown>): Promise<Record<string, unknown> & { id: string }> {
   const rows = await db("zeus_vaxel_log", {
     method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(row),
-  }) as (Record<string, unknown> & { id: string })[];
-  return rows[0];
+  });
+  // HTTP success alone does not confirm the one inserted reservation. The
+  // transaction may already have committed: an unknown receipt must neither
+  // authorize transport/fallback nor release or settle an unidentified row.
+  if (!Array.isArray(rows) || rows.length !== 1 || rows[0] === null ||
+      typeof rows[0] !== "object" || Array.isArray(rows[0]) ||
+      typeof rows[0].id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(rows[0].id)) {
+    throw new DbError("internt_fel: okänd INSERT-kvittens; reservationen måste stämmas av före nytt anrop");
+  }
+  return rows[0] as Record<string, unknown> & { id: string };
 }
 
 async function insertLog(row: Record<string, unknown>): Promise<string> {
