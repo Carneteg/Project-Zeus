@@ -23,6 +23,9 @@ const bas = () => ({
     { niva: 'projekt', project_id: P, kolumn: 'planerat', rubrik: 'Del 3: Fristående körare', ordning: 3, kalla: 'byggplan' },
     { niva: 'zeus', kolumn: 'byggt', rubrik: 'Skiva 5', ordning: 1, kalla: 'post' },
   ],
+  // Projektens läge (308): det som väntar på dig per cell, samma rad som Arbetsrum och Portfölj.
+  lage: [{ project_id: P, projekt: 'Polymorphic AI Engine', station: 'bygg', lage: 'vantar_dig', vem: 'tobias', nasta_steg: 'Svara på: Zeus har stannat: Del 2', varfor: null, sedan: T,
+    vantar_pa_dig: [{ kalla: 'agarbeslut', id: U(11), rubrik: 'Zeus har stannat: Del 2', skapad_at: T }], antal_vantar: 1, motsagelser: [] }],
   zeus_audit: [{ niva: 'zeus', kontroll: 'ci_main', rubrik: 'CI på main', lage: 'fel', bevis: 'röd', kalla: 'GitHub' }],
   board_projects: [{id:U(99),slug:'project-zeus'}],
     zeus_cell_ekonomi: [
@@ -48,7 +51,10 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar, vanta } = 
         return Promise.resolve(g && g.vent).then(() => (tabell === felTabell ? { data: null, error: { message: 'nej' } } : { data: bild, error: null })).then(f, r); } };
     return k;
   };
-  const sb = { auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) }, from: fraga, rpc: async (n, a) => { anrop.push([n, a]); return rpcSvar ? rpcSvar(n, a) : { data: { id: U(50), kort: a.p_kort, status: 'ny', ny: true }, error: null }; } };
+  const sb = { auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) }, from: fraga, rpc: async (n, a) => {
+    // Läsningen av projektens läge (308) räknas inte som ett anrop från vyn; utan data.lage är 308 inte i drift.
+    if (n === 'zeus_projektens_lage') return data.lage ? { data: data.lage, error: null } : { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } };
+    anrop.push([n, a]); return rpcSvar ? rpcSvar(n, a) : { data: { id: U(50), kort: a.p_kort, status: 'ny', ny: true }, error: null }; } };
   const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { fragor.push(t); return confirmSvar; }, crypto: { randomUUID: () => U(99) }, fetch: async () => ({ ok: false }), URL, console };
   vm.createContext(ctx);
   vm.runInContext(kod + ';this.vyKarta=vyKarta;this.KARTA=KARTA;this.vagSteg=kartaVagSteg;this.oppna=kartaOppnaKort;this.skicka=kartaSkicka;this.BYGGDA=BYGGDA;this.RUTTER=RUTTER;this.hantRader=hantRader;this.hantTabell=hantTabell;this.svara=kartaSvara;this.rutt=(id)=>{aktuellRutt=id?{id}:null;};this.kort=(k,o)=>{kartaKort[k]=o;};', ctx);
@@ -251,9 +257,13 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar, vanta } = 
   }
 
   // Tom databas: inget väntar, inget påhittat.
-  s = setup({ board_projects:[{id:U(99),slug:'project-zeus'}], zeus_beslutsko: [], zeus_roadmap: [], zeus_audit: [], zeus_cell_ekonomi: [], zeus_cell_styrning: [], zeus_felko: [], zeus_handelselogg: [], zeus_claude_instruktioner: [] });
+  // Projektens läge (308) är läst och tomt; utan läget är det som väntar okänt, aldrig "inget väntar" (Codex på #815).
+  const tom = { board_projects:[{id:U(99),slug:'project-zeus'}], zeus_beslutsko: [], zeus_roadmap: [], zeus_audit: [], zeus_cell_ekonomi: [], zeus_cell_styrning: [], zeus_felko: [], zeus_handelselogg: [], zeus_claude_instruktioner: [], lage: [] };
+  s = setup(tom);
   await s.ctx.vyKarta(); h = s.h();
   assert(h.includes('Inget väntar på dig just nu') && h.includes('Inget pågår i roadmapen') && !h.includes('uppdrag i felkön'), 'tomt läge');
+  s = setup({ ...tom, lage: undefined }); await s.ctx.vyKarta(); h = s.h();
+  assert(!h.includes('Inget väntar på dig just nu') && h.includes('<b>Projektens läge</b>'), 'okänt läge: rutan säger okänt, inte att inget väntar');
 
   // En källa som inte kan läsas är okänd, inte tom, och resten ritas ändå.
   s = setup(bas(), 'zeus_beslutsko');
