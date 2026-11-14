@@ -506,7 +506,7 @@ function ckLageRad(q){
  const r=q.lageRad;
  if(!lageKant(r))return '<div class="ck-lage styr-okand" data-ck-lage="okand">'+esc(lageOkandText(r))+'</div>';
  return '<div class="ck-lage" data-ck-lage="'+esc(r.lage)+'">'+esc(lageStationText(r))+' · <b>'+esc(lageLageText(r))+'</b>'
-  +(r.antal_vantar?' · '+esc(r.antal_vantar+(r.antal_vantar===1?' sak väntar på dig':' saker väntar på dig')):'')+'</div>';
+  +((n=>n?' · '+esc(n+(n===1?' sak väntar på dig':' saker väntar på dig')):'')(lageAntalVantar(r)))+'</div>';
 }
 function ckKortProjekt(d,m){
  return m.projekt.map(q=>{
@@ -663,9 +663,9 @@ function ckLadaHtml(d,id){
 function ckLageLada(q){
  const r=q.lageRad;
  if(!lageKant(r))return '<p class="styr-okand" data-ck-lage="okand">'+esc(lageOkandText(r))+'</p>';
- return '<div class="ck-orderkort'+(r.lage==='vantar_dig'||r.lage==='blockerad'?' varn':'')+'" data-ck-lage="'+esc(r.lage)+'">'+esc(lageStationText(r))+' · <b>'+esc(lageLageText(r))+'</b> · '+esc(LAGE_VEM[r.vem])
+ return '<div class="ck-orderkort'+(r.lage==='vantar_dig'||r.lage==='blockerad'?' varn':'')+'" data-ck-lage="'+esc(r.lage)+'">'+esc(lageStationText(r))+' · <b>'+esc(lageLageText(r))+'</b> · '+esc(LAGE_VEM[r.vem]||'okänt')
   +'<br>Nästa steg: '+esc(r.nasta_steg)+(r.varfor?'<br>Varför: '+esc(r.varfor):'')
-  +(r.vantar_pa_dig.length?'<br>Väntar på dig: '+r.vantar_pa_dig.map(v=>'<a href="'+lageVantarHref(v)+'">'+esc(lageVantarText(v))+'</a>').join(', '):'')+'</div>'+lageMotsagelserHtml(r);
+  +((lageDig(r)||[]).length?'<br>Väntar på dig: '+lageDig(r).map(v=>'<a href="'+lageVantarHref(v,r.project_id)+'">'+esc(lageVantarText(v))+'</a>').join(', '):'')+'</div>'+lageMotsagelserHtml(r);
 }
 
 // ---- Modaler: riktning (live RPC), auktoritet (länkar), stoppa (länk) ----

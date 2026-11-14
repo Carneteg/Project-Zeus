@@ -115,7 +115,11 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
   assert(s.panel().includes('data-karta-lage="ok"') && s.panel().includes('inget väntar på dig'), 'Zeus just nu: inget väntar för Beta');
 
   // ---- (b) ett läsfel ger "okänt", aldrig noll eller "inget väntar" ----
-  for (const [namn, d] of [['308 saknas', (() => { const x = bas(); delete x.lage; return x; })()], ['fel form', (() => { const x = bas(); x.lage = [{ ...LAGE_P, antal_vantar: '2' }, LAGE_Q]; return x; })()]]) {
+  for (const [namn, d] of [['308 saknas', (() => { const x = bas(); delete x.lage; return x; })()], ['fel form', (() => { const x = bas(); x.lage = [{ ...LAGE_P, antal_vantar: '2' }, LAGE_Q]; return x; })()],
+    // Codex på #815: rätt typer men antal_vantar säger emot vantar_pa_dig (i SQL alltid längden). Hela läsningen är okänd,
+    // också Beta, vars rad i sig är riktig.
+    ['fel antal', (() => { const x = bas(); x.lage = [{ ...LAGE_P, antal_vantar: 1 }, LAGE_Q]; return x; })()],
+    ['fel antal, tom lista', (() => { const x = bas(); x.lage = [LAGE_P, { ...LAGE_Q, antal_vantar: 1 }]; return x; })()]]) {
     s = setup(d); await s.ctx.vyArbetsrum(P);
     let h = s.h();
     assert(sektion(h, 'arbHuvud').includes('Läget är okänt (308 är inte i drift eller kunde inte läsas)') && /Plan <small>läget okänt<\/small>/.test(h), namn + ': Arbetsrum säger okänt');
@@ -128,6 +132,34 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
     assert(fkRad(h, 'Alfa').includes('Läget okänt') && !h.includes('fk-projektlage">Behöver dig'), namn + ': hemlistan säger okänt');
     s = setup(d); await s.ctx.vyKarta(); s.ctx.oppna('cell:' + Q);
     assert(s.panel().includes('data-karta-lage="okand"') && !s.panel().includes('inget väntar på dig'), namn + ': Zeus just nu säger okänt, aldrig grönt');
+  }
+
+  // ---- (e) vantar_dig utan poster är giltigt (308: "Sätt ett mätbart mål", 313: baslinjens Proceed eller Adjust) ----
+  // Nästa steg är då det som väntar: ingen vy säger "inget väntar" eller "Väntar på dig · 0" (Codex på #815).
+  for (const [station, nasta] of [['mal', 'Sätt ett mätbart mål för projektet'], ['baslinje', 'Svara Proceed eller Adjust på Zeus baslinje']]) {
+    const d = () => { const x = bas(); x.zeus_beslutsko = [];
+      x.lage = [lageRad(P, 'Alfa', { station, lage: 'vantar_dig', vem: 'tobias', nasta_steg: nasta, varfor: null }), LAGE_Q]; return x; };
+    const aldrigInget = (h, var_) => { assert(!/Inget[^<]*väntar på dig/i.test(h) && !h.includes('Väntar på dig · 0') && !/\b0 (sak|saker)? ?väntar/.test(h), station + ': ' + var_ + ' säger aldrig att inget väntar'); };
+    s = setup(d()); await s.ctx.vyArbetsrum(P);
+    let h = s.h(); const pl = sektion(h, 'arbOmraden');
+    assert(pl.includes('Väntar på dig · 1') && pl.includes('<span>' + nasta + '</span>') && /Plan <small>1 väntar på dig<\/small>/.test(pl), station + ': Arbetsrummets Plan visar nästa steg som det som väntar');
+    assert(sektion(h, 'arbHuvud').includes('<b>Väntar på dig.</b> ' + nasta), station + ': Arbetsrummets huvud visar nästa steg');
+    assert(!pl.includes('Svara i beslutskön'), station + ': inget i beslutskön att svara på');
+    aldrigInget(h, 'Arbetsrum');
+    s = setup(d()); await s.ctx.vyPortfolj(); h = s.h();
+    assert(h.includes('Väntar på dig · 1') && h.includes('<b>Alfa:</b></a> ' + nasta + ' <a href="#projekt/' + P + '/arbetsrum">Öppna Arbetsrum'), station + ': Portföljen visar nästa steg som det som väntar');
+    assert(radAv(h, P).includes('data-halsa="behover-dig">Väntar på dig<') && radAv(h, P).includes(nasta), station + ': Portföljens rad');
+    aldrigInget(h, 'Portföljen');
+    s = setup(d()); s.ctx.satt('projekt'); await s.ctx.vyCockpit(); h = s.h();
+    assert(kortAv(h, P).includes('<b>Väntar på dig</b> · 1 sak väntar på dig'), station + ': Cockpitkortet räknar nästa steg');
+    const lada = nbsp(s.ctx.ckLadaHtml(s.ctx.ckData(), 'prj:' + P));
+    assert(lada.includes('Väntar på dig: <a href="#projekt/' + P + '/arbetsrum">' + nasta + '</a>'), station + ': Cockpitens låda visar nästa steg');
+    assert.strictEqual(s.ctx.ckProjektModell(s.ctx.ckData()).projekt.find((q) => q.p.project_id === P).behov, true, station + ': Cockpit behov');
+    assert(fkRad(nbsp(s.ctx.fkHem(s.ctx.ckData())), 'Alfa').includes('fk-projektlage">Behöver dig<'), station + ': hemlistan säger Behöver dig');
+    aldrigInget(kortAv(h, P), 'Cockpit');
+    s = setup(d()); await s.ctx.vyKarta(); s.ctx.oppna('cell:' + P); h = s.panel();
+    assert(h.includes('data-karta-lage="vantar"') && h.includes('1 sak i cellen väntar på dig: ' + nasta + '.') && h.includes('Nästa steg i Arbetsrum') && !h.includes('Svara i beslutskön'), station + ': Zeus just nu visar nästa steg');
+    aldrigInget(h, 'Zeus just nu');
   }
 
   // ---- (c) motsägelserna står som röda rader, en per post ----

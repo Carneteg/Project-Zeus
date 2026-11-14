@@ -22,12 +22,14 @@ const arbOkandRuta=(rubrik,fel,id)=>'<section class="kort arb-del" id="'+id+'"><
 // Projektets läge (308): undefined är okänt, null att projektet saknas i läget, annars raden.
 const arbLage=d=>d.lage?.fel||!d.lage?undefined:d.lage.data;
 const arbVantarKnapp=v=>v&&v.kalla==='arende'?'Öppna åtgärdslistan':'Svara i beslutskön';
+// Nästa steg (vantar_dig utan poster) är redan Arbetsrummets egen rad: ingen länk till beslutskön.
+const arbVantarLank=v=>v&&v.kalla==='nasta_steg'?'':' <a href="'+lageVantarHref(v)+'">'+esc(arbVantarKnapp(v))+' →</a>';
 function arbNuHtml(d){
  const lage=arbLage(d);
  const nu=d.uppdrag.fel?{lage:'okand'}:pfArbetarNu(d.pid,d.uppdrag.data);
  const rows=d.uppdrag.fel?[]:d.uppdrag.data.rader.filter(t=>arbHor(t,d.pid));
  // Det som väntar på ägaren kommer bara ur läget; okänt läge är okänt, aldrig "inget väntar".
- const dig=lageKant(lage)?lage.vantar_pa_dig:null,vantar=rows.find(t=>t.status==='waiting_approval');
+ const dig=lageDig(lage),vantar=rows.find(t=>t.status==='waiting_approval');
  const ruta=(klass,text)=>'<p class="arb-nu'+(klass?' arb-nu-'+klass:'')+'">'+text+'</p>';
  const beslut='<a href="#beslut">Öppna beslutskön →</a>';
  const okandText='<b class="styr-okand">Okänt vad Zeus arbetar med.</b> '
@@ -39,7 +41,7 @@ function arbNuHtml(d){
  if(vantar)return ruta('vantar','<b>Väntar på ditt godkännande:</b> '+esc(arbTitel(vantar))+' '+beslut+okandNot);
  if(dig&&dig.length){const v=dig[0];
   return ruta('vantar','<b>Väntar på dig.</b> '+esc(lageVantarText(v))+(dig.length>1?' <span class="dampad">(och '+(dig.length-1)+' till)</span>':'')
-   +' <a href="'+lageVantarHref(v)+'">'+esc(arbVantarKnapp(v))+' →</a>'+okandNot);}
+   +arbVantarLank(v)+okandNot);}
  if(nu.lage==='ko')return ruta('','<b>Nästa i kön:</b> '+esc(arbTitel(nu.uppdrag))+digOkand);
  if(nu.lage==='okand')return ruta('',okandText+digOkand);
  const order=d.order?.fel?null:arbSenasteOrdrar(d.order?.data).sort((a,b)=>String(b.uppdaterad_at).localeCompare(String(a.uppdaterad_at)))[0];
@@ -68,8 +70,8 @@ function arbHuvud(d){
  const budget=d.forlopp.fel?'<b class="styr-okand">okänd</b>':!r?'<b>ingen byggbudget ännu</b>':'<b class="num">'+kr(r.budget_kvar_sek)+'</b> <span class="dampad">av '+kr(r.budget_bygge_sek)+'</span>';
  // Station, läge och vem ur projektens läge (308), inte board_projects.phase.
  h+='<dl class="arb-fakta"><div><dt>Station</dt><dd>'+(lageKant(lr)?'<b>'+esc(lageStationText(lr))+'</b>'+(lr.sedan?' <span class="dampad">sedan '+esc(tid(lr.sedan))+'</span>':''):'<b class="styr-okand">okänd</b>')+'</dd></div>'
-  +(lageKant(lr)?'<div><dt>Läge</dt><dd><span class="chip'+(LAGE_LAGEN[lr.lage][1]?' '+LAGE_LAGEN[lr.lage][1]:'')+'">'+esc(lageLageText(lr))+'</span></dd></div>'
-   +'<div><dt>Vem</dt><dd>'+esc(LAGE_VEM[lr.vem])+'</dd></div>':'')
+  +(lageKant(lr)?'<div><dt>Läge</dt><dd><span class="chip'+(lageChip(lr)?' '+lageChip(lr):'')+'">'+esc(lageLageText(lr))+'</span></dd></div>'
+   +'<div><dt>Vem</dt><dd>'+esc(LAGE_VEM[lr.vem]||'okänt')+'</dd></div>':'')
   +'<div><dt>Budget kvar</dt><dd>'+budget+'</dd></div></dl>';
  h+=arbLageHtml(d);
  // Vad Zeus gör nu för projektet (24c projektHuvudHtml). Okända uppdrag visas som okänt.
@@ -92,12 +94,12 @@ function arbPlanHtml(d){
  if(r&&Number.isFinite(Number(r.trolig_total_sek)))meta.push('<li>Trolig total: <b class="num">'+kr(r.trolig_total_sek)+'</b></li>');
  const lista=meta.length?'<ul class="arb-lista">'+meta.join('')+'</ul>':'';
  if(!lageKant(lr))return lista+'<p class="styr-okand" role="status" data-arb-lage="okand">'+esc(lageOkandText(lr))+' Det som väntar på dig och nästa steg är okända.</p>';
- const dig=lr.vantar_pa_dig;
+ const dig=lageDig(lr);
  return lista+lageMotsagelserHtml(lr)
-  +(dig.length?'<div class="styr-ruta varn" role="status"><b>Väntar på dig · '+lr.antal_vantar+'</b><ul>'+dig.map(v=>'<li><span>'+esc(lageVantarText(v))+'</span>'
+  +(dig.length?'<div class="styr-ruta varn" role="status"><b>Väntar på dig · '+dig.length+'</b><ul>'+dig.map(v=>'<li><span>'+esc(lageVantarText(v))+'</span>'
     +(v.skapad_at?'<br><span class="dampad">sedan '+esc(tid(v.skapad_at))+'</span>':'')
-    +'<br><a class="knapp-lank" href="'+lageVantarHref(v)+'">'+esc(arbVantarKnapp(v))+' →</a></li>').join('')+'</ul></div>':'<p class="dampad">Inget i projektet väntar på dig just nu.</p>')
-  +'<p><b>Nästa steg:</b> '+esc(lr.nasta_steg)+' <span class="dampad">· '+esc(LAGE_VEM[lr.vem])+'</span></p>'
+    +(v.kalla==='nasta_steg'?'':'<br><a class="knapp-lank" href="'+lageVantarHref(v)+'">'+esc(arbVantarKnapp(v))+' →</a>')+'</li>').join('')+'</ul></div>':'<p class="dampad">Inget i projektet väntar på dig just nu.</p>')
+  +'<p><b>Nästa steg:</b> '+esc(lr.nasta_steg)+' <span class="dampad">· '+esc(LAGE_VEM[lr.vem]||'okänt')+'</span></p>'
   +(lr.varfor?'<p class="dampad">Varför: '+esc(lr.varfor)+'</p>':'');
 }
 function arbOmradenHtml(d){

@@ -53,8 +53,8 @@ function pfNastaSteg(p,lr){
 function pfHalsa(p,lr){
  if(p.status==='dödad')return {lage:'avslagen',text:'Avvecklat',orsak:''};
  if(!lageKant(lr))return {lage:'okand',text:'Okänt',orsak:lageOkandText(lr)};
- const orsak=lr.lage==='vantar_dig'&&lr.vantar_pa_dig.length?lageVantarText(lr.vantar_pa_dig[0]):lr.lage==='zeus_arbetar'||lr.lage==='klar'?'':lr.varfor||'';
- return {lage:{pausad:'avslagen',vantar_dig:'behover-dig',blockerad:'fastnat',zeus_arbetar:'pagar',klar:'pagar'}[lr.lage],text:lageLageText(lr),orsak};
+ const orsak=lr.lage==='vantar_dig'?lageVantarText(lageDig(lr)[0]):lr.lage==='zeus_arbetar'||lr.lage==='klar'?'':lr.varfor||'';
+ return {lage:{pausad:'avslagen',vantar_dig:'behover-dig',blockerad:'fastnat',zeus_arbetar:'pagar',klar:'pagar'}[lr.lage]||'okand',text:lageLageText(lr),orsak};
 }
 const PF_HALSA_CHIP={avslagen:'',fastnat:'fel','behover-dig':'hog',pagar:'projekt',okand:''};
 // Budget bygge ur förloppet: förbrukat av budget. Utan förlopp är budgeten okänd, inte 0.
@@ -195,12 +195,12 @@ function ritaPortfolj(d,puls=''){
  const antal=pfAntalPerFilter(alla),radFor=pfRadFor(d),lageFor=pfLageFor(d);
  const urval=pfSortera(alla.filter(p=>p.status===pfFilter),lageFor);
  // Det som väntar på ägaren ur läget (308): exakt beslutskön och ägarens ärenden per projekt.
- const dig=d.lage?alla.filter(p=>p.status!=='dödad').flatMap(p=>{const lr=lageFor(p.id);return lageKant(lr)?lr.vantar_pa_dig.map(x=>({p,x})):[];}):null;
+ const dig=d.lage?alla.filter(p=>p.status!=='dödad').flatMap(p=>{const lr=lageFor(p.id);return lageDig(lr)?.map(x=>({p,x}))||[];}):null;
  const digAntal=d.lage?alla.filter(p=>p.status!=='dödad').reduce((n,p)=>n+(lageAntalVantar(lageFor(p.id))||0),0):null;
  let h=pfMissionControl(d,alla,radFor)+pimHtml();
  h+='<div class="filter" role="group" aria-label="Visa projekt">'+Object.keys(PF_FILTER).map(k=>'<button type="button" data-pf-filter="'+k+'" aria-pressed="'+(k===pfFilter)+'">'+PF_FILTER[k]+' · '+antal[k]+'</button>').join('')+'</div>';
  if(dig===null)h+='<section class="kort utv-dig" role="status" data-pf-vantar="okand"><h2>Väntar på dig · okänt</h2><p class="styr-okand">'+esc(LAGE_OKAND)+'. Det som väntar på dig visas inte som noll.</p></section>';
- else if(dig.length)h+='<section class="kort utv-dig" role="status"><h2>Väntar på dig · '+digAntal+'</h2><ul>'+dig.map(x=>'<li><a href="'+pfHref(x.p.id)+'"><b>'+esc(x.p.name||'Projekt')+':</b></a> '+esc(lageVantarText(x.x))+' <a href="'+lageVantarHref(x.x)+'">Svara →</a></li>').join('')+'</ul></section>';
+ else if(dig.length)h+='<section class="kort utv-dig" role="status"><h2>Väntar på dig · '+digAntal+'</h2><ul>'+dig.map(x=>'<li><a href="'+pfHref(x.p.id)+'"><b>'+esc(x.p.name||'Projekt')+':</b></a> '+esc(lageVantarText(x.x))+' <a href="'+lageVantarHref(x.x,x.p.id)+'">'+(x.x.kalla==='nasta_steg'?'Öppna Arbetsrum':'Svara')+' →</a></li>').join('')+'</ul></section>';
  const noter=[];
  if(d.forlopp.fel)noter.push('Förloppet kunde inte läsas, så budgeten är okänd.');
  if(d.uppdrag.fel)noter.push('Projektens uppdrag kunde inte läsas; pågående arbete är okänt, inte tomt.');

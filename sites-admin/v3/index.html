@@ -4559,8 +4559,8 @@ function pfNastaSteg(p,lr){
 function pfHalsa(p,lr){
  if(p.status==='dödad')return {lage:'avslagen',text:'Avvecklat',orsak:''};
  if(!lageKant(lr))return {lage:'okand',text:'Okänt',orsak:lageOkandText(lr)};
- const orsak=lr.lage==='vantar_dig'&&lr.vantar_pa_dig.length?lageVantarText(lr.vantar_pa_dig[0]):lr.lage==='zeus_arbetar'||lr.lage==='klar'?'':lr.varfor||'';
- return {lage:{pausad:'avslagen',vantar_dig:'behover-dig',blockerad:'fastnat',zeus_arbetar:'pagar',klar:'pagar'}[lr.lage],text:lageLageText(lr),orsak};
+ const orsak=lr.lage==='vantar_dig'?lageVantarText(lageDig(lr)[0]):lr.lage==='zeus_arbetar'||lr.lage==='klar'?'':lr.varfor||'';
+ return {lage:{pausad:'avslagen',vantar_dig:'behover-dig',blockerad:'fastnat',zeus_arbetar:'pagar',klar:'pagar'}[lr.lage]||'okand',text:lageLageText(lr),orsak};
 }
 const PF_HALSA_CHIP={avslagen:'',fastnat:'fel','behover-dig':'hog',pagar:'projekt',okand:''};
 // Budget bygge ur förloppet: förbrukat av budget. Utan förlopp är budgeten okänd, inte 0.
@@ -4701,12 +4701,12 @@ function ritaPortfolj(d,puls=''){
  const antal=pfAntalPerFilter(alla),radFor=pfRadFor(d),lageFor=pfLageFor(d);
  const urval=pfSortera(alla.filter(p=>p.status===pfFilter),lageFor);
  // Det som väntar på ägaren ur läget (308): exakt beslutskön och ägarens ärenden per projekt.
- const dig=d.lage?alla.filter(p=>p.status!=='dödad').flatMap(p=>{const lr=lageFor(p.id);return lageKant(lr)?lr.vantar_pa_dig.map(x=>({p,x})):[];}):null;
+ const dig=d.lage?alla.filter(p=>p.status!=='dödad').flatMap(p=>{const lr=lageFor(p.id);return lageDig(lr)?.map(x=>({p,x}))||[];}):null;
  const digAntal=d.lage?alla.filter(p=>p.status!=='dödad').reduce((n,p)=>n+(lageAntalVantar(lageFor(p.id))||0),0):null;
  let h=pfMissionControl(d,alla,radFor)+pimHtml();
  h+='<div class="filter" role="group" aria-label="Visa projekt">'+Object.keys(PF_FILTER).map(k=>'<button type="button" data-pf-filter="'+k+'" aria-pressed="'+(k===pfFilter)+'">'+PF_FILTER[k]+' · '+antal[k]+'</button>').join('')+'</div>';
  if(dig===null)h+='<section class="kort utv-dig" role="status" data-pf-vantar="okand"><h2>Väntar på dig · okänt</h2><p class="styr-okand">'+esc(LAGE_OKAND)+'. Det som väntar på dig visas inte som noll.</p></section>';
- else if(dig.length)h+='<section class="kort utv-dig" role="status"><h2>Väntar på dig · '+digAntal+'</h2><ul>'+dig.map(x=>'<li><a href="'+pfHref(x.p.id)+'"><b>'+esc(x.p.name||'Projekt')+':</b></a> '+esc(lageVantarText(x.x))+' <a href="'+lageVantarHref(x.x)+'">Svara →</a></li>').join('')+'</ul></section>';
+ else if(dig.length)h+='<section class="kort utv-dig" role="status"><h2>Väntar på dig · '+digAntal+'</h2><ul>'+dig.map(x=>'<li><a href="'+pfHref(x.p.id)+'"><b>'+esc(x.p.name||'Projekt')+':</b></a> '+esc(lageVantarText(x.x))+' <a href="'+lageVantarHref(x.x,x.p.id)+'">'+(x.x.kalla==='nasta_steg'?'Öppna Arbetsrum':'Svara')+' →</a></li>').join('')+'</ul></section>';
  const noter=[];
  if(d.forlopp.fel)noter.push('Förloppet kunde inte läsas, så budgeten är okänd.');
  if(d.uppdrag.fel)noter.push('Projektens uppdrag kunde inte läsas; pågående arbete är okänt, inte tomt.');
@@ -7834,12 +7834,14 @@ const arbOkandRuta=(rubrik,fel,id)=>'<section class="kort arb-del" id="'+id+'"><
 // Projektets läge (308): undefined är okänt, null att projektet saknas i läget, annars raden.
 const arbLage=d=>d.lage?.fel||!d.lage?undefined:d.lage.data;
 const arbVantarKnapp=v=>v&&v.kalla==='arende'?'Öppna åtgärdslistan':'Svara i beslutskön';
+// Nästa steg (vantar_dig utan poster) är redan Arbetsrummets egen rad: ingen länk till beslutskön.
+const arbVantarLank=v=>v&&v.kalla==='nasta_steg'?'':' <a href="'+lageVantarHref(v)+'">'+esc(arbVantarKnapp(v))+' →</a>';
 function arbNuHtml(d){
  const lage=arbLage(d);
  const nu=d.uppdrag.fel?{lage:'okand'}:pfArbetarNu(d.pid,d.uppdrag.data);
  const rows=d.uppdrag.fel?[]:d.uppdrag.data.rader.filter(t=>arbHor(t,d.pid));
  // Det som väntar på ägaren kommer bara ur läget; okänt läge är okänt, aldrig "inget väntar".
- const dig=lageKant(lage)?lage.vantar_pa_dig:null,vantar=rows.find(t=>t.status==='waiting_approval');
+ const dig=lageDig(lage),vantar=rows.find(t=>t.status==='waiting_approval');
  const ruta=(klass,text)=>'<p class="arb-nu'+(klass?' arb-nu-'+klass:'')+'">'+text+'</p>';
  const beslut='<a href="#beslut">Öppna beslutskön →</a>';
  const okandText='<b class="styr-okand">Okänt vad Zeus arbetar med.</b> '
@@ -7851,7 +7853,7 @@ function arbNuHtml(d){
  if(vantar)return ruta('vantar','<b>Väntar på ditt godkännande:</b> '+esc(arbTitel(vantar))+' '+beslut+okandNot);
  if(dig&&dig.length){const v=dig[0];
   return ruta('vantar','<b>Väntar på dig.</b> '+esc(lageVantarText(v))+(dig.length>1?' <span class="dampad">(och '+(dig.length-1)+' till)</span>':'')
-   +' <a href="'+lageVantarHref(v)+'">'+esc(arbVantarKnapp(v))+' →</a>'+okandNot);}
+   +arbVantarLank(v)+okandNot);}
  if(nu.lage==='ko')return ruta('','<b>Nästa i kön:</b> '+esc(arbTitel(nu.uppdrag))+digOkand);
  if(nu.lage==='okand')return ruta('',okandText+digOkand);
  const order=d.order?.fel?null:arbSenasteOrdrar(d.order?.data).sort((a,b)=>String(b.uppdaterad_at).localeCompare(String(a.uppdaterad_at)))[0];
@@ -7880,8 +7882,8 @@ function arbHuvud(d){
  const budget=d.forlopp.fel?'<b class="styr-okand">okänd</b>':!r?'<b>ingen byggbudget ännu</b>':'<b class="num">'+kr(r.budget_kvar_sek)+'</b> <span class="dampad">av '+kr(r.budget_bygge_sek)+'</span>';
  // Station, läge och vem ur projektens läge (308), inte board_projects.phase.
  h+='<dl class="arb-fakta"><div><dt>Station</dt><dd>'+(lageKant(lr)?'<b>'+esc(lageStationText(lr))+'</b>'+(lr.sedan?' <span class="dampad">sedan '+esc(tid(lr.sedan))+'</span>':''):'<b class="styr-okand">okänd</b>')+'</dd></div>'
-  +(lageKant(lr)?'<div><dt>Läge</dt><dd><span class="chip'+(LAGE_LAGEN[lr.lage][1]?' '+LAGE_LAGEN[lr.lage][1]:'')+'">'+esc(lageLageText(lr))+'</span></dd></div>'
-   +'<div><dt>Vem</dt><dd>'+esc(LAGE_VEM[lr.vem])+'</dd></div>':'')
+  +(lageKant(lr)?'<div><dt>Läge</dt><dd><span class="chip'+(lageChip(lr)?' '+lageChip(lr):'')+'">'+esc(lageLageText(lr))+'</span></dd></div>'
+   +'<div><dt>Vem</dt><dd>'+esc(LAGE_VEM[lr.vem]||'okänt')+'</dd></div>':'')
   +'<div><dt>Budget kvar</dt><dd>'+budget+'</dd></div></dl>';
  h+=arbLageHtml(d);
  // Vad Zeus gör nu för projektet (24c projektHuvudHtml). Okända uppdrag visas som okänt.
@@ -7904,12 +7906,12 @@ function arbPlanHtml(d){
  if(r&&Number.isFinite(Number(r.trolig_total_sek)))meta.push('<li>Trolig total: <b class="num">'+kr(r.trolig_total_sek)+'</b></li>');
  const lista=meta.length?'<ul class="arb-lista">'+meta.join('')+'</ul>':'';
  if(!lageKant(lr))return lista+'<p class="styr-okand" role="status" data-arb-lage="okand">'+esc(lageOkandText(lr))+' Det som väntar på dig och nästa steg är okända.</p>';
- const dig=lr.vantar_pa_dig;
+ const dig=lageDig(lr);
  return lista+lageMotsagelserHtml(lr)
-  +(dig.length?'<div class="styr-ruta varn" role="status"><b>Väntar på dig · '+lr.antal_vantar+'</b><ul>'+dig.map(v=>'<li><span>'+esc(lageVantarText(v))+'</span>'
+  +(dig.length?'<div class="styr-ruta varn" role="status"><b>Väntar på dig · '+dig.length+'</b><ul>'+dig.map(v=>'<li><span>'+esc(lageVantarText(v))+'</span>'
     +(v.skapad_at?'<br><span class="dampad">sedan '+esc(tid(v.skapad_at))+'</span>':'')
-    +'<br><a class="knapp-lank" href="'+lageVantarHref(v)+'">'+esc(arbVantarKnapp(v))+' →</a></li>').join('')+'</ul></div>':'<p class="dampad">Inget i projektet väntar på dig just nu.</p>')
-  +'<p><b>Nästa steg:</b> '+esc(lr.nasta_steg)+' <span class="dampad">· '+esc(LAGE_VEM[lr.vem])+'</span></p>'
+    +(v.kalla==='nasta_steg'?'':'<br><a class="knapp-lank" href="'+lageVantarHref(v)+'">'+esc(arbVantarKnapp(v))+' →</a>')+'</li>').join('')+'</ul></div>':'<p class="dampad">Inget i projektet väntar på dig just nu.</p>')
+  +'<p><b>Nästa steg:</b> '+esc(lr.nasta_steg)+' <span class="dampad">· '+esc(LAGE_VEM[lr.vem]||'okänt')+'</span></p>'
   +(lr.varfor?'<p class="dampad">Varför: '+esc(lr.varfor)+'</p>':'');
 }
 function arbOmradenHtml(d){
@@ -8847,14 +8849,16 @@ function kartaCellLage(c,D){
  const pid=c.project_id,atgarder=[{t:'Öppna cellens Styrning',h:'#projekt/'+pid+'/styrning'},{t:'Öppna Arbetsrum',h:'#projekt/'+pid+'/arbetsrum'}];
  const lr=D.lage&&!D.lage.fel?lageRad(pid,D.lage.data):undefined;
  const fragor=lageAntalVantar(lr);
- if(fragor)atgarder.unshift({t:'Svara i beslutskön ('+fragor+' väntar)',h:'#beslut'});
+ const svar=lageKant(lr)?lr.vantar_pa_dig.length:0; // poster i beslutskön eller åtgärdslistan, inte nästa steg
+ if(svar)atgarder.unshift({t:'Svara i beslutskön ('+svar+' väntar)',h:'#beslut'});
+ else if(fragor)atgarder.unshift({t:'Nästa steg i Arbetsrum',h:'#projekt/'+pid+'/arbetsrum'});
  if(D.audit.fel)return {lage:{niva:'okand',text:'Audit kunde inte läsas; cellens läge är okänt.'},fel:[],atgarder};
  const rader=D.audit.data.filter(a=>a.project_id===pid),roda=rader.filter(a=>a.lage==='fel'),gula=rader.filter(a=>a.lage==='varning');
  const namn=String(c.namn).split(':')[0];
  if(roda.length){const fel=roda.map(a=>kartaAuditFel(a,namn));
   return {lage:{niva:'fel',text:'Rött: det här fungerar inte just nu. Se vad som är fel och nästa steg nedan.'},fel,atgarder:kartaUnika(atgarder.concat(fel.flatMap(f=>f.atgarder)))};}
  if(fragor===null)return {lage:{niva:'okand',text:lageOkandText(lr)+' Om något väntar på dig i cellen är okänt.'},fel:[],atgarder};
- if(fragor)return {lage:{niva:'vantar',text:kartaAntal(fragor,'sak i cellen väntar','saker i cellen väntar')+' på dig: '+lr.vantar_pa_dig.map(lageVantarText).join('; ')+'.'},fel:[],atgarder};
+ if(fragor)return {lage:{niva:'vantar',text:kartaAntal(fragor,'sak i cellen väntar','saker i cellen väntar')+' på dig: '+lageDig(lr).map(lageVantarText).join('; ')+'.'},fel:[],atgarder};
  if(gula.length)return {lage:{niva:'varning',text:'Gult i audit: '+gula.map(a=>a.rubrik+': '+a.bevis).join('; ')+'.'},fel:[],atgarder};
  return {lage:{niva:'ok',text:'Inget rött i audit och inget väntar på dig.'},fel:[],atgarder};
 }
@@ -10207,25 +10211,40 @@ async function lasProjektLage(){
  try{
   const {data,error}=await sb.rpc('zeus_projektens_lage');
   if(error||!schemaCheck(LAGE_V3.svar,data)){lageData=null;return null;}
+  // Kontraktet prövar typerna, inte sambandet: i 308/313 är antal_vantar alltid längden av vantar_pa_dig.
+  // En rad som säger emot sig själv gör hela läsningen okänd (Codex på #815).
+  if(data.some(r=>r.antal_vantar!==r.vantar_pa_dig.length)){lageData=null;return null;}
   lageData=new Map(data.map(r=>[r.project_id,r]));return lageData;
  }catch{lageData=null;return null;}
 }
 // undefined: läget är okänt (inte läst). null: läget är läst men projektet saknas i det. Annars raden.
 function lageRad(pid,karta=lageData){if(!karta)return undefined;return karta.get(pid)||null;}
-const lageKant=r=>!!r&&typeof r==='object';
+// schemaCheck garanterar redan formen (enum för lage, arrayerna krävs); kontrollen här är ett billigt försvar
+// (Gemini på #815): en rad med okänt läge eller utan listorna räknas som okänd, aldrig som "inget väntar".
+const lageKant=r=>!!r&&typeof r==='object'&&!!LAGE_LAGEN[r.lage]&&Array.isArray(r.vantar_pa_dig)&&Array.isArray(r.motsagelser);
 function lageStationText(r){
- const i=LAGE_STATIONSORDNING.indexOf(r.station);
- return 'Station '+(i+1)+' av '+LAGE_STATIONSORDNING.length+' · '+LAGE_STATIONER[r.station];
+ const i=LAGE_STATIONSORDNING.indexOf(r?.station);
+ return i<0?'Station okänd':'Station '+(i+1)+' av '+LAGE_STATIONSORDNING.length+' · '+LAGE_STATIONER[r.station];
 }
-const lageLageText=r=>LAGE_LAGEN[r.lage][0];
-// Antalet som väntar på ägaren: ett tal när läget är läst, annars null (okänt, aldrig 0).
-function lageAntalVantar(r){return lageKant(r)?r.antal_vantar:null;}
-// Vart en post som väntar på ägaren leder: ägarens ärenden visas i Cockpitens åtgärdslista, resten i beslutskön.
-function lageVantarHref(v){return v&&v.kalla==='arende'?'#cockpit':'#beslut';}
+const lageLageText=r=>(LAGE_LAGEN[r?.lage]||['Okänt'])[0];
+const lageChip=r=>(LAGE_LAGEN[r?.lage]||['',''])[1];
+// Det som väntar på ägaren, att visa: posterna ur läget, eller nästa steg när läget är vantar_dig utan poster
+// (308: "Sätt ett mätbart mål", 313: baslinjens "Svara Proceed eller Adjust"). vantar_dig säger aldrig "inget väntar".
+// null när läget är okänt.
+function lageDig(r){
+ if(!lageKant(r))return null;
+ if(r.vantar_pa_dig.length)return r.vantar_pa_dig;
+ return r.lage==='vantar_dig'?[{kalla:'nasta_steg',id:null,rubrik:r.nasta_steg,skapad_at:r.sedan}]:[];
+}
+// Antalet som väntar på ägaren: ett tal när läget är läst, annars null (okänt, aldrig 0). vantar_dig ger minst 1.
+function lageAntalVantar(r){const d=lageDig(r);return d?d.length:null;}
+// Vart en post som väntar på ägaren leder: ägarens ärenden visas i Cockpitens åtgärdslista, nästa steg i projektets
+// Arbetsrum, resten i beslutskön.
+function lageVantarHref(v,pid){return v&&v.kalla==='arende'?'#cockpit':v&&v.kalla==='nasta_steg'?(pid?'#projekt/'+pid+'/arbetsrum':'#portfolj'):'#beslut';}
 function lageVantarText(v){return String(v?.rubrik||'Namnlös fråga');}
 // Motsägelserna mellan board_projects och läget: en röd rad per post, som fel att rätta.
 function lageMotsagelserHtml(r){
- if(!lageKant(r)||!r.motsagelser.length)return '';
+ if(!lageKant(r)||!Array.isArray(r.motsagelser)||!r.motsagelser.length)return '';
  return r.motsagelser.map(m=>'<p class="styr-fel lage-motsagelse" role="alert">Motsägelse i data: '+esc(m)+'</p>').join('');
 }
 // Okänt läge eller ett projekt som saknas i läget, i klartext.
@@ -10738,7 +10757,7 @@ function ckLageRad(q){
  const r=q.lageRad;
  if(!lageKant(r))return '<div class="ck-lage styr-okand" data-ck-lage="okand">'+esc(lageOkandText(r))+'</div>';
  return '<div class="ck-lage" data-ck-lage="'+esc(r.lage)+'">'+esc(lageStationText(r))+' · <b>'+esc(lageLageText(r))+'</b>'
-  +(r.antal_vantar?' · '+esc(r.antal_vantar+(r.antal_vantar===1?' sak väntar på dig':' saker väntar på dig')):'')+'</div>';
+  +((n=>n?' · '+esc(n+(n===1?' sak väntar på dig':' saker väntar på dig')):'')(lageAntalVantar(r)))+'</div>';
 }
 function ckKortProjekt(d,m){
  return m.projekt.map(q=>{
@@ -10895,9 +10914,9 @@ function ckLadaHtml(d,id){
 function ckLageLada(q){
  const r=q.lageRad;
  if(!lageKant(r))return '<p class="styr-okand" data-ck-lage="okand">'+esc(lageOkandText(r))+'</p>';
- return '<div class="ck-orderkort'+(r.lage==='vantar_dig'||r.lage==='blockerad'?' varn':'')+'" data-ck-lage="'+esc(r.lage)+'">'+esc(lageStationText(r))+' · <b>'+esc(lageLageText(r))+'</b> · '+esc(LAGE_VEM[r.vem])
+ return '<div class="ck-orderkort'+(r.lage==='vantar_dig'||r.lage==='blockerad'?' varn':'')+'" data-ck-lage="'+esc(r.lage)+'">'+esc(lageStationText(r))+' · <b>'+esc(lageLageText(r))+'</b> · '+esc(LAGE_VEM[r.vem]||'okänt')
   +'<br>Nästa steg: '+esc(r.nasta_steg)+(r.varfor?'<br>Varför: '+esc(r.varfor):'')
-  +(r.vantar_pa_dig.length?'<br>Väntar på dig: '+r.vantar_pa_dig.map(v=>'<a href="'+lageVantarHref(v)+'">'+esc(lageVantarText(v))+'</a>').join(', '):'')+'</div>'+lageMotsagelserHtml(r);
+  +((lageDig(r)||[]).length?'<br>Väntar på dig: '+lageDig(r).map(v=>'<a href="'+lageVantarHref(v,r.project_id)+'">'+esc(lageVantarText(v))+'</a>').join(', '):'')+'</div>'+lageMotsagelserHtml(r);
 }
 
 // ---- Modaler: riktning (live RPC), auktoritet (länkar), stoppa (länk) ----
