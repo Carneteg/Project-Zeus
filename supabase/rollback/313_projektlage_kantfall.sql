@@ -1,6 +1,13 @@
 -- Återställning av 313: zeus_projektens_lage blir 308:s version ordagrant (samma rättigheter), självtestet tas bort.
 -- 313 ändrade inga tabeller, rader eller andra funktioner.
+-- Codex på #810: den installerade källan kontrolleras först (md5 av prosrc): är den 313:s ersätts den med 308:s; är
+-- den redan 308:s görs ingen ersättning; annars stannar återställningen och ingenting ändras. Efteråt kontrolleras
+-- att källan är 308:s.
 
+do $ater313$
+declare
+  v text;
+  v_gammal text := $gammal313$
 create or replace function zeus_projektens_lage()
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare
@@ -192,6 +199,18 @@ begin
   end loop;
   return v;
 end $$;
+$gammal313$;
+begin
+  select md5(prosrc) into v from pg_proc where oid = 'zeus_projektens_lage()'::regprocedure;
+  if v = 'b52fc1bc9b03a778164e63a5174f84f9' then
+    raise notice 'återställning 313: zeus_projektens_lage är redan 308:s version (md5 %). Ingen ersättning.', v;
+    return;
+  end if;
+  if v is distinct from '976a6b52a4daf89cfa18da7b81b1060a' then
+    raise exception 'återställning 313: zeus_projektens_lage har en okänd källtext (md5 %). Ingenting ändrat.', v;
+  end if;
+  execute v_gammal;
+end $ater313$;
 revoke all on function zeus_projektens_lage() from public, anon;
 grant execute on function zeus_projektens_lage() to authenticated, service_role;
 

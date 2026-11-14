@@ -67,6 +67,11 @@ select pg_temp.mutera313('if v_arbete is null then v_arbete := v_text; v_sedan :
                          'if v_arbete is null and not exists (select 1 from zeus_byggorder y where y.plan_id = pl.id and y.status = ''planerad'' and zeus_byggorder_vantar(y.id)) then v_arbete := v_text; v_sedan := o.uppdaterad_at; end if;',
                          array[2], 'en väntande del döljer en del som kan gå vidare');
 rollback;
+-- 2c. Väntetiden visas som brist på byggare (Qodo på #810).
+begin;
+select pg_temp.mutera313('when v_vant is not null and now()', 'when false and now()', array[2],
+                         'väntetiden visas som brist på byggare');
+rollback;
 -- 3. Ägarens valda byggare prövas inte: orderns lagrade byggare avgör som i 308.
 begin;
 select pg_temp.mutera313('if v_agarval ->> ''modell'' is not null then', 'if false then', array[3],

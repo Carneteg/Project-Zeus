@@ -37,7 +37,7 @@ begin
   end if;
   select md5(prosrc) into v from pg_proc where oid = 'zeus_projektens_lage()'::regprocedure;
   -- Qodo på #810: bara 308:s källa eller exakt 313:s källa (en andra körning) godtas.
-  if v not in ('b52fc1bc9b03a778164e63a5174f84f9', '7e3201925d7e0e18b5cd7b29331a2287') then
+  if v not in ('b52fc1bc9b03a778164e63a5174f84f9', '976a6b52a4daf89cfa18da7b81b1060a') then
     raise exception '313: zeus_projektens_lage har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
 end $fore313$;
@@ -51,7 +51,7 @@ declare
   v_vantar jsonb; v_antal int; v_mots jsonb; v_pausad boolean; v_hinder text; v_delar int; v_klara int;
   v_stopp text; h jsonb; v_stoppad boolean; v_stoppnot text; v_text text; v_arbete text; v_forsta text;
   v_fsedan timestamptz; v_sparrar text[]; v_agarsparr boolean;
-  v_fore boolean; v_bas_svar boolean; v_bas_text text; v_agarval jsonb; v_kall text; v_byggare jsonb; v_niva_ok boolean;
+  v_fore boolean; v_bas_svar boolean; v_bas_text text; v_agarval jsonb; v_kall text; v_byggare jsonb; v_niva_ok boolean; v_vant jsonb;
 begin
   if not (public.is_admin() or zeus_request_role() in ('service_role', '')) then
     raise exception 'zeus_spärr: bara ägaren läser projektens läge';
@@ -187,7 +187,15 @@ begin
           if o.status = 'planerad' and (v_stopp is null or v_stopp like 'Zeus hittar ingen spärr%')
              and zeus_byggorder_vantar(o.id) then
             v_kall := zeus_byggorder_kallhinder(o.id);
+            -- Qodo på #810: inom väntetiden (227) svarar zeus_byggorder_vantar ja innan någon ledig modell prövas;
+            -- då väntar delen på tiden, inte på en byggare.
+            v_vant := zeus_byggorder_vantan(o.id);
             v_stopp := case when v_kall is not null then 'Delen väntar på projektets kod: ' || left(v_kall, 160) || '.'
+                            when v_vant is not null and now() < (v_vant ->> 'senaste_at')::timestamptz
+                                                               + zeus_byggorder_vantetid((v_vant ->> 'antal')::int)
+                              then 'Delen väntar till ' || to_char(((v_vant ->> 'senaste_at')::timestamptz
+                                     + zeus_byggorder_vantetid((v_vant ->> 'antal')::int)) at time zone 'Europe/Stockholm', 'HH24:MI')
+                                   || ' innan Zeus prövar igen om en byggarmodell klarar delen.'
                             else 'Delen väntar på en ledig byggarmodell som ryms i budgeten.' end;
           end if;
         end if;
@@ -468,6 +476,19 @@ begin
        or coalesce(rad ->> 'varfor', '') not like 'Spärrat: del 1: Delen väntar på projektets kod: repo_olast%' then
       fel[2] := coalesce(fel[2] || '; ', '') || 'en del som kan gå vidare gav ' || coalesce((rad ->> 'lage') || '/' || (rad ->> 'vem') || ': '
                  || (rad ->> 'nasta_steg') || ' / ' || coalesce(rad ->> 'varfor', ''), 'inget');
+    end if;
+    -- Qodo på #810: del 2 är inom väntetiden efter en kontrollpunkt (227/280). Den väntar på tiden, inte på en byggare.
+    update zeus_installningar set varde = 'true' where nyckel = 'bygge.vanta_pa';
+    insert into zeus_byggorder_forbedomning (order_id, typ, svarighet, min_niva, steg, tokens_in, tokens_out, minuter,
+                                             risk_tid, dela, motivering, bygg, val)
+    values (o2, 'kod', 'lag', 1, 1, 1000, 100, 1, 'lag', false, 'Prov för självtest 313.', false,
+            jsonb_build_object('vanta', true, 'reason', 'no_verified_capable_model', 'orsak', 'Prov för självtest 313.'));
+    if zeus_byggorder_vantar(o2) then
+      select e into rad from jsonb_array_elements(zeus_projektens_lage()) e where e ->> 'project_id' = p[3]::text;
+      if coalesce(rad ->> 'varfor', '') not like '%del 2: Delen väntar till __:__ innan Zeus prövar igen om en byggarmodell klarar delen.%'
+         or coalesce(rad ->> 'varfor', '') like '%del 2: Delen väntar på en ledig byggarmodell%' then
+        fel[2] := coalesce(fel[2] || '; ', '') || 'väntetiden gav ' || coalesce((rad ->> 'lage') || ': ' || coalesce(rad ->> 'varfor', ''), 'inget');
+      end if;
     end if;
     fel[2] := coalesce(fel[2], 'ok');
 

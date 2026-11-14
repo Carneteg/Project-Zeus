@@ -86,12 +86,18 @@ class Migration313(unittest.TestCase):
         self.assertIn("revoke all on function zeus_projektens_lage() from public, anon;", ATER)
         self.assertIn("grant execute on function zeus_projektens_lage() to authenticated, service_role;", ATER)
         self.assertIn("<> '%s'" % FORE_MD5, ATER)
+        # Codex på #810: källan kontrolleras före ersättningen.
+        fore = ATER.split("execute v_gammal;", 1)[0]
+        self.assertIn("if v = '%s' then" % FORE_MD5, fore)
+        kropp = MIG.split("create or replace function zeus_projektens_lage()", 1)[1].split("$$", 2)[1]
+        self.assertIn("if v is distinct from '%s' then" % hashlib.md5(kropp.encode()).hexdigest(), fore)
+        self.assertIn("okänd källtext", fore)
         rader = [r for _, r in z.destruktiva_rader(ATER)]
         self.assertEqual(rader, ["drop function if exists zeus_selftest_projekt_lage_313();"])
         self.assertEqual(z.transaktionskontroll(ATER), [])
 
     def test_mutationsprov_och_kedjan(self):
-        self.assertEqual(len(re.findall(r"^select pg_temp\.mutera313\(", PROV, re.M)), 9)
+        self.assertEqual(len(re.findall(r"^select pg_temp\.mutera313\(", PROV, re.M)), 10)
         self.assertIn("projekt_lage_313.sql", KEDJA)
         self.assertIn("st313:5/5", KEDJA)
         self.assertIn("supabase/rollback/313_projektlage_kantfall.sql", KEDJA)
