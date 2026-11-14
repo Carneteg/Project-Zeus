@@ -41,7 +41,7 @@
     "full_python_suite": "1537 executed,16 skipped; sole failure was missing STATUS entry during construction; corrected and all115 contract tests rerun green",
     "sites_build": "current",
     "sites_keys": "passed",
-    "deno": "blocked: JSR @std/assert manifest unavailable; not green"
+    "deno": "local JSR fetch blocked; Edge CI passed at f4d7e949 in run43621729511"
   },
   "read_only_live_evidence": {
     "github_run_id": 43605261017,
@@ -56,18 +56,25 @@
     "merged": false,
     "installed": false,
     "DRIFT_JA_added": true,
-    "native_postgrest_test": false,
+    "native_postgrest_test": true,
     "new_model_or_provider_calls": 0,
-    "new_supabase_branches": 0,
+    "new_supabase_branches": 1,
     "CI_and_chat_cost": "unknown",
     "PR_creation": "explicit temporary extra PR315 approved",
-    "owner_approval": "Gör slutverifiering och införande och sedan nedan"
+    "owner_approval": "Gör slutverifiering och införande och sedan nedan",
+    "temporary_branch_deleted": true
   },
   "local_replay_harness_sha256": "8a5fe97985311fd94921ea5f92c456e493822bee3637167001cc1c4ee20d3c17",
   "integration": {
     "main": "13a0707f00438e9f9d6e077426365610cf4c0e9a",
     "test_harness_sha256": "505c38db9bef2dc0df29edd8b861af8fa72dd67e87a599ae52b6d39e250a86ef",
     "315_payload_changed": false,
-    "final_CI": "pending"
-  }
+    "final_CI": {
+      "head": "f4d7e949b06927ba0ae6b569e5b9919754a23175",
+      "run": 43621729511,
+      "mandatory_jobs": "4/4 success",
+      "payload_changed_after": false
+    }
+  },
+  "native_evidence": "GITHUB-SLUTAVRAKNING-315-NATIVE-2026-11-14.json"
 }

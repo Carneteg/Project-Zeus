@@ -72,9 +72,10 @@ Befintlig historia flaggas inte om och avräknas inte retroaktivt.
   (16 överhoppade); enda felet var att STATUS-posten ännu inte var inskriven.
   Posten rättades och alla 115 kontraktsprov kördes om gröna; insamlarens
   12 prov är också gröna (127 tillsammans). Sites-bygget och nyckelproven är gröna.
-- Deno-sviten blockerades av att JSR-manifestet för `@std/assert` inte kunde
-  hämtas. Det är inte ett grönt Deno-kvitto. Ingen slut-CI påstås för en gren
-  utan PR. Native Supabase-/PostgREST-prov återstår.
+- Lokal Deno blockerades av JSR-hämtningen. Därefter passerade samtliga fyra
+  obligatoriska CI-jobb, inklusive Edge och hela databassviten, i körning
+  43621729511 på f4d7e949. Även kvalitet, driftlint och molnförkontroll är gröna.
+  Native Supabase-/PostgREST-prov redovisas separat nedan.
 - [Maskinläsbart bevis med källhashar](GITHUB-SLUTAVRAKNING-315-BEVIS-2026-11-14.json).
 
 ## Införande, begränsningar och återställning
@@ -85,8 +86,8 @@ av315 före809. Det ja:et är registrerat i DRIFT_JA.json med oförändrad
 SQL-SHA256 9e8eb6c5…2d54cf. Ingen installation påstås. SQL315 måste införas genom ordinarie driftflöde
 innan de två körflödena använder bindnings-RPC:n. Införandet ska ske med molnet pausat
 och utan pågående körningar före merge; bindningssteget stoppar uppdragsarbete
-om databassidan saknas. Molnet får inte aktiveras under mellanläget. Ordinarie slut-CI, native isolerat prov, Claude Codes
-motpartsläsning och konkret driftbeslut återstår.
+om databassidan saknas. Molnet får inte aktiveras under mellanläget. CI är grön på f4d7e949. Claude Codes
+motpartsläsning återstår; ägarens driftbeslut finns för exakt SQL.
 
 Endast de två befintliga standard-Linuxflödena från main och första försöket
 stöds. Reruns stoppas före uppdragsarbete och slutavräknas inte automatiskt.
@@ -106,12 +107,60 @@ versionsbunden rättning förbereds. Detta behöver ingå i driftsbeslutet.
 
 Vid slutavstämningen var PR-taket överskridet.
 Taket är tre arbets-PR:er. Tobias har uttryckligen godkänt ett tillfälligt
-undantag: ”Tillåt tillfälligt en extra PR för 315”. En draft-PR för315 öppnas
+undantag: ”Tillåt tillfälligt en extra PR för 315”. Draft-PR #817 har öppnats
 för slut-CI och slutgranskning. 314 är upplåtet åt #814,
 vilket är varför denna kandidat flyttades till 315 före första push. Codex
 följer upp den särskilt godkända315-PR:en. Faktisk CI-/chattkostnad
-är okänd; inga nya betalda modellprov eller Supabase-grenar har skapats för 315.
+är okänd. Inga betalda modellprov har gjorts. En tillfällig datalös
+Supabase-gren har skapats inom stående 50-kronorsja; dess livslängd och
+prisuppgift redovisas i nativekvittot.
 
 Integrerad med main 13a0707 (313). 315:s SQL, workflows och insamlare är
 oförändrade efter den lokala verifieringen; CI verifierar den integrerade
-provkedjan med313. Native isolerat prov pågår på datalös gren.
+provkedjan med313. Native isolerat prov är avslutat; provgrenen är borttagen.
+
+Provkopian återhämtades med recovery683 efter Supabases historiska replaystopp.
+271 utelämnas enligt det tidigare nativeprotokollet. Automatisk
+säkerhetsgranskning avvisade 286 (automatisk merge/mandat) och 301
+(nyckeldelning). Dessa orelaterade funktioner utelämnas helt, utan alternativ
+installation. Kopian är därför inte full produktionsparitet. Inga aktiva
+leverantörsnycklar, cronjobb eller moln-/byggstarter tillåts.
+
+Tobias har bekräftat att Claude kan granska #817 och starta ordinarie
+driftflöde efter godkänd verifiering och merge. Codex verktyg saknar
+workflowstart; den befintliga SQL-dispatchern tillåter inte driftflödet
+och dess allowlist ändras inte. Ingen produktion är pausad i väntan på detta.
+
+
+## Native slutprov 14 november
+
+[Maskinläsbart nativekvitto](GITHUB-SLUTAVRAKNING-315-NATIVE-2026-11-14.json).
+Den datalösa Supabase-grenen hade samma fem finansiella källhashar som
+produktion före 315. Samma runtime-prov var rött före och grönt efter exakt
+SQL315. Alla 23 bokföringsfall, 5/5 självtest och 13/13 äldre molnfall är gröna.
+Återställning före trafik återställde gammal runtime och stängde RPC:n;
+två återinstallationer passerade. Efter trafik nekades återställning som avsett.
+
+En tillfällig funktion med egen slumpad autentisering och fast barnprojekt-URL
+anropade verklig PostgREST med barnprojektets egna runtime-nycklar. Inga
+nycklar exporterades. HTTP-anropet gick via Supabases dokumenterade pg_net;
+arbetsmiljöns direkta anslutning blockerades av nätproxyn. Provdata och
+SEK-pris var uttryckligen syntetiska, inga GitHub-jobb eller modellkörningar.
+Jobbtid 241 sekunder gav 0,40 kr; identisk replay var dubblett. Anonymt anrop
+gav 401 och privat kvittotabell 403. Utan prisunderlag gav API:t pris_saknas,
+kostnaden förblev NULL och reservationen 2,40 kr låg kvar. Detta verifierar
+API/DB-kedjan; produktionsflödets workflow_dispatch återstår till införandet.
+
+Advisors i denna avgränsade kopia: RLS utan policy 19→21, inga ERROR,
+authenticated SECURITY DEFINER 147→147, oindexerade FK 156→156 och
+Auth-konfiguration 1→1. Skillnaden mot produktionsbaslinjen beror på ovan
+utelämnade migrationer; den påstås inte vara full paritet. pg_net gav en
+separat tillfällig extension_in_public-varning; extensionen togs bort och
+varningen försvann före slutkontrollen. Oanvända index är observationsbrus.
+Befintliga authnoteringar: https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable.
+
+Provgrenen verify315-final-20261114 är raderad och frånvaro verifierad;
+endast main återstår i projektets grenlista. Även testfunktionen och provdata
+försvann med barnprojektet. Livslängd cirka 1,3754 timmar, prisuppgift
+0,01344 USD/timme, proportionell offert cirka 0,01849 USD. Faktisk fakturakostnad
+är okänd. Ingen produktionsskrivning, prisimport eller budgetändring gjordes.

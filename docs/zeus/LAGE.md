@@ -1,5 +1,24 @@
 # Läget och planen för Zeus
 
+## 14 november: 315 slutverifierad internt, Claude och införande återstår
+
+PR #817: alla fyra obligatoriska CI-jobb gröna på f4d7e949 (43621729511).
+Native Supabase: rött före/grönt efter, 23/23 bokföringsfall, 5/5 självtest,
+13/13 äldre molnfall, återställning och två återinstallationer gröna.
+Riktig PostgREST visar 0,40 kr för syntetisk 241-sekunderskörning, säker
+replay, 401/403 för obehörig åtkomst och kvarhållen reservation vid prisbrist.
+Provkopian är raderad; faktisk kostnad okänd, proportionell offert 0,01849 USD.
+[Nativekvitto](../reviews/GITHUB-SLUTAVRAKNING-315-NATIVE-2026-11-14.json).
+
+Tobias har godkänt tillfällig extra PR315 och införandet för oförändrad SQL
+9e8eb6c5…2d54cf. Claude kan enligt Tobias slutgranska och starta ordinarie
+driftflöde efter verifiering och merge. Faktisk Claude-slutläsning saknas ännu.
+Codex äger leveransen; saknar workflowstart och kringgår inte driftflödet.
+Ingen produktionsändring eller paus är gjord medan granskning/startväg väntar.
+Ordning:315 först, därefter809. #809:s små granskningsrättningar och nya
+klar/0-mutationsprov är pushade; alla fyra CI-jobb gröna på1b4e14ee.
+
+
 ## 14 november: punkt 3, GitHub-slutavräkning byggs separat
 
 På Tobias beställning skiljer kandidat315 operativt utfall från slutkostnad.

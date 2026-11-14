@@ -1,0 +1,307 @@
+{
+  "branch": {
+    "id": "be7c1d8c-d734-4354-90b7-6414ede9ae26",
+    "ref": "hpbhyewntnkmiehfougb",
+    "parent": "zxxxmxrhvhxpvgqebqhb",
+    "name": "verify315-final-20261114",
+    "created": "2026-11-14T17:07:57.48474+00:00"
+  },
+  "source_hashes": {
+    "supabase/migrations/315_github_slutavrakning.sql": "9e8eb6c5c8e84c169441853a340b0863b2661a650043bf6d79b1da77b02d54cf",
+    "supabase/rollback/315_github_slutavrakning.sql": "1dcc19bc3ee3ab37b218e1ccc707ddb8892c78c4f0fcc72646e3f94aa1f59d6d",
+    "tests/db/github_slutavrakning_315.sql": "a2674ed4fc631c520c9913f188f33f3e22c4b263041e69f11ed7a3cabe1efb5b",
+    "tests/db/github_slutavrakning_315_fore.sql": "dc9690d1bb38dbd2da45d2d1439279e64ee0e8b234b7400562149f5f14758785"
+  },
+  "omitted_migrations": [
+    271,
+    286,
+    301
+  ],
+  "baseline": [
+    {
+      "cron_active": 0,
+      "active_keys": 0,
+      "runs": 0,
+      "model_calls": 0,
+      "settings": {
+        "bygge.molnet": false,
+        "exekverare.molnet": false,
+        "budget.manadstak_totalt_sek": 5000
+      },
+      "sources": {
+        "zeus_moln_klar": "bee5adf431532ad181dfe3c5c2143e40",
+        "zeus_moln_svep": "b175775ad983c3e67924e44db232aba5",
+        "zeus_moln_manad_kostnad": "4fc29be77cceb213bb2134f7543ac765",
+        "zeus_moln_korningar_guard": "f6b43418f98524427f10086dc788bdeb",
+        "zeus_selftest_moln_kokopplad": "603ebc79922e52e9d2bf9fa542fd12ad"
+      }
+    }
+  ],
+  "red_before": {
+    "error": {
+      "name": "HttpException",
+      "message": "Failed to run sql query: ERROR:  P0001: 315 regression: runtime-end already booked a cost\nCONTEXT:  PL/pgSQL function inline_code_block line 7 at RAISE\n"
+    }
+  },
+  "green_after": [
+    {
+      "runtime_cost_stays_null": true
+    }
+  ],
+  "behavior": [
+    {
+      "proof": {
+        "cases": [
+          "API roles cannot write prices or receipts",
+          "changed final receipt is rejected",
+          "duplicate job cannot charge twice",
+          "each parallel job rounds separately and every job is included",
+          "entire 241-second job rounds to five priced minutes",
+          "exactly one immutable receipt",
+          "expired price does not book",
+          "foreign repository cannot settle",
+          "fractional-ore price returns exactly the stored two-decimal SEK amount",
+          "future completion timestamp cannot book into another month",
+          "identical completion replay is idempotent",
+          "late runtime outcome cannot overwrite verified full-job accounting",
+          "missing job end cannot settle",
+          "missing price leaves settlement pending",
+          "missing workflow status cannot settle",
+          "partial jobs cannot settle",
+          "pending terminal run retains the budget reservation",
+          "rerun cannot reuse the first-attempt receipt",
+          "retrospective price verification does not itself release a reservation",
+          "running job cannot settle",
+          "running workflow cannot settle",
+          "runtime completion does not book its one-second estimate",
+          "wrong workflow for the cloud run cannot settle"
+        ],
+        "passed": 23
+      }
+    }
+  ],
+  "rollback_before_traffic": [
+    {
+      "selftest_removed": true,
+      "api_disabled": true,
+      "exact_old_runtime": true,
+      "no_fixture_rows": true
+    }
+  ],
+  "reinstalled_twice": true,
+  "selftests": [
+    {
+      "suite": "315",
+      "passed": 5,
+      "total": 5
+    },
+    {
+      "suite": "legacy_cloud",
+      "passed": 13,
+      "total": 13
+    }
+  ],
+  "rollback_after_traffic": {
+    "error": {
+      "name": "HttpException",
+      "message": "Failed to apply database migration: ERROR:  P0001: 315 rollback: nya körningar finns; bevara avräkning och reservationer\nCONTEXT:  PL/pgSQL function inline_code_block line 3 at RAISE\n"
+    }
+  },
+  "http": [
+    {
+      "id": 1,
+      "status_code": 200,
+      "content": {
+        "ok": true,
+        "phase": "priced",
+        "bind_status": 204,
+        "anon_status": 401,
+        "private_status": 403,
+        "booking_status": 200,
+        "result": "bokford",
+        "cost": 0.4,
+        "duplicate": true
+      },
+      "timed_out": false,
+      "error_msg": null
+    },
+    {
+      "id": 2,
+      "status_code": 200,
+      "content": {
+        "ok": true,
+        "phase": "missing",
+        "bind_status": 204,
+        "anon_status": 401,
+        "private_status": 403,
+        "booking_status": 200,
+        "result": "pris_saknas"
+      },
+      "timed_out": false,
+      "error_msg": null
+    }
+  ],
+  "http_database_state": [
+    {
+      "github_run_id": 315901,
+      "status": "avbruten",
+      "kostnad_sek": "0.40",
+      "reservation_sek_315": "2.40",
+      "settled": true
+    },
+    {
+      "github_run_id": 315902,
+      "status": "avbruten",
+      "kostnad_sek": null,
+      "reservation_sek_315": "2.40",
+      "settled": false
+    }
+  ],
+  "advisors_before": [
+    {
+      "type": "security",
+      "groups": [
+        {
+          "name": "rls_enabled_no_policy",
+          "level": "INFO",
+          "count": 19
+        },
+        {
+          "name": "authenticated_security_definer_function_executable",
+          "level": "WARN",
+          "count": 147
+        }
+      ]
+    },
+    {
+      "type": "performance",
+      "groups": [
+        {
+          "name": "unindexed_foreign_keys",
+          "level": "INFO",
+          "count": 156
+        },
+        {
+          "name": "unused_index",
+          "level": "INFO",
+          "count": 115
+        },
+        {
+          "name": "auth_db_connections_absolute",
+          "level": "INFO",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "type": "health",
+      "groups": []
+    }
+  ],
+  "advisors_with_temporary_http_extension": [
+    {
+      "type": "security",
+      "groups": [
+        {
+          "name": "rls_enabled_no_policy",
+          "level": "INFO",
+          "count": 21
+        },
+        {
+          "name": "extension_in_public",
+          "level": "WARN",
+          "count": 1
+        },
+        {
+          "name": "authenticated_security_definer_function_executable",
+          "level": "WARN",
+          "count": 147
+        }
+      ]
+    },
+    {
+      "type": "performance",
+      "groups": [
+        {
+          "name": "unindexed_foreign_keys",
+          "level": "INFO",
+          "count": 156
+        },
+        {
+          "name": "unused_index",
+          "level": "INFO",
+          "count": 110
+        },
+        {
+          "name": "auth_db_connections_absolute",
+          "level": "INFO",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "type": "health",
+      "groups": []
+    }
+  ],
+  "production_changed": false,
+  "actual_claude_review": false,
+  "http_test_function": {"name":"verify315-http","version":1,"project_ref":"hpbhyewntnkmiehfougb","authentication":"random nonce; never included in proof","bundle_sha256":"64051f41cdbcc5575f6aae2a069f86106547a30736a80ce19a928af418c80f0c","production_code_changed_for_test":false,"temporary_function_deleted_with_branch":true},
+  "advisors_after": [
+    {
+      "type": "security",
+      "groups": [
+        {
+          "name": "rls_enabled_no_policy",
+          "level": "INFO",
+          "count": 21
+        },
+        {
+          "name": "authenticated_security_definer_function_executable",
+          "level": "WARN",
+          "count": 147
+        }
+      ]
+    },
+    {
+      "type": "performance",
+      "groups": [
+        {
+          "name": "unindexed_foreign_keys",
+          "level": "INFO",
+          "count": 156
+        },
+        {
+          "name": "unused_index",
+          "level": "INFO",
+          "count": 110
+        },
+        {
+          "name": "auth_db_connections_absolute",
+          "level": "INFO",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "type": "health",
+      "groups": []
+    }
+  ],
+  "temporary_pg_net_removed": true,
+  "cleanup": {
+    "deleted": true,
+    "confirmed_absent": true,
+    "deleted_at": "2026-11-14 18:30:29 UTC",
+    "remaining_branches": [
+      "main"
+    ]
+  },
+  "cost": {
+    "quoted_usd_per_hour": 0.01344,
+    "lifetime_hours": 1.3754,
+    "prorated_quote_usd": 0.01849,
+    "actual_invoice_cost": "unknown",
+    "owner_limit_sek": 50
+  }
+}
