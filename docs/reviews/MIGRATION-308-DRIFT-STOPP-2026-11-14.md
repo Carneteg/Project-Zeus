@@ -4,6 +4,7 @@
 
 - Numret står kvar under `ej_i_drift` i `STATUS.json`. Senare nummer i samma körning kördes inte.
 - Claude utreder och föreslår rättning eller återställning i en egen PR.
+- Uppföljning: avsnittet Utredning längst ned. Stoppet gällde körningen 09:01 UTC. Med Tobias ja 2026-11-14 ("Ja till 808, 806, 801, 805") flyttar PR #808 308 till `i_drift` med baslinjen 20/0/160/1; det maskinläsbara kvittot nedan beskriver den ursprungliga körningen och står kvar oförändrat.
 
 ## Drift
 
@@ -96,4 +97,4 @@ Avläst i drift med select och `get_advisors`:
 
 Den +1 är alltså en avsedd ägar-RPC (samma klass som 300:s `zeus_ide_underlag_arkivera`). STATUS.json saknade raden "Advisors väntas bli 20/0/160/1", så flödet stoppade som det ska.
 
-Förslag: 308 godtas som i drift med baslinjen 20/0/160/1 (den här PR:en flyttar 308 till `i_drift` och kartan till 308). Ingen rättning eller återställning behövs.
+Beslut: 308 godtas som i drift med baslinjen 20/0/160/1 (Tobias ja 2026-11-14, PR #808 flyttar 308 sist i `i_drift`). Kartan står kvar på 309, som är det högsta numret i drift. Ingen rättning eller återställning behövs.
