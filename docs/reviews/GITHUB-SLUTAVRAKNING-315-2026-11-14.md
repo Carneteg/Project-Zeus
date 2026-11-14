@@ -103,8 +103,8 @@ obokförda terminala reservationer. Återställ då inte gammal runtime eller
 gammal budgetkod: stoppa nya starter och behåll avräkning/vakter medan en
 versionsbunden rättning förbereds. Detta behöver ingå i driftsbeslutet.
 
-Vid senaste avstämningen var fyra arbets-PR:er öppna: #799/#809/#810/#814.
-Taket är tre; ingen ytterligare PR skapas här. 314 är upplåtet åt #814,
+Vid slutavstämningen var PR-taket överskridet.
+Taket är tre arbets-PR:er; ingen ytterligare PR skapas här. 314 är upplåtet åt #814,
 vilket är varför denna kandidat flyttades till 315 före första push. Codex
 färdigställer och pushar grenen utan att utöka PR-kön. Faktisk CI-/chattkostnad
 är okänd; inga nya betalda modellprov eller Supabase-grenar har skapats för 315.
