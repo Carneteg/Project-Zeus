@@ -23,14 +23,21 @@ do $index310$ begin
  end if;
 end $index310$;
 
--- Bounded ordinary index build; the deployment flow supplies a transaction.
+-- Bounded ordinary index build; the deployment flow supplies a transaction. Anroparens tidsgränser sparas och
+-- läggs tillbaka efter indexet (Codex på ae6cff7e).
+do $tid310$ begin
+ perform set_config('zeus.lock_timeout_310', current_setting('lock_timeout'), true);
+ perform set_config('zeus.statement_timeout_310', current_setting('statement_timeout'), true);
+end $tid310$;
 set local lock_timeout='1s';
 set local statement_timeout='60s';
 create index if not exists agent_events_moln_begaran_310 on agent_events(created_at desc)
  where task_id is not null and event_type in ('moln_begard','moln_begaran_nekad','moln_begaran_fel');
 -- Tidsgränserna gäller bara indexbygget, inte resten av transaktionen (granskningen av 6b1525a9).
-set local lock_timeout to default;
-set local statement_timeout to default;
+do $tid310$ begin
+ perform set_config('lock_timeout', current_setting('zeus.lock_timeout_310'), true);
+ perform set_config('statement_timeout', current_setting('zeus.statement_timeout_310'), true);
+end $tid310$;
 create or replace function zeus_felko_atgard(p_task_id uuid, p_atgard text)
 returns text language plpgsql security definer set search_path = public as $$
 declare v_task agent_tasks; v_hinder text; v_retry_early boolean;
