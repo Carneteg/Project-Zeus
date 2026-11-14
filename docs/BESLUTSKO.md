@@ -52,9 +52,10 @@ Tobias svarar Ja eller Nej med en valfri kommentar i Kommandobryggan, överst i 
   stoppar passet där och skriver `misslyckad` med orsaken; inget körs vidare utan en ny fråga.
 - **modellbudget (201):** 222 ströks 2026-11-14 (Tobias: "Stryk båda"); `zeus_byggorder_budget_hoj` finns inte.
   Zeus höjer själv en orders budget (229, se nedan) och 252 tog bort taken per order, plan och körning, så frågan
-  "Budgeten räcker inte för Del N" ställs bara när Zeus egen höjning inte ryms i månadstaket. Ett ja på en sådan
-  fråga verkställs med ägarens höjning `zeus_byggorder_hoj_budget(order, budget, motivering)` (229); ryms den inte
-  heller skriver passet `misslyckad` med spärrens text.
+  "Budgeten räcker inte för Del N" ställs bara när Zeus egen höjning inte ryms i månadstaket. Passet kan inte
+  verkställa ett ja på en sådan fråga: höjningen `zeus_byggorder_hoj_budget(order, budget, motivering)` (229) kan bara
+  ägaren köra (`is_admin`). Passet skriver därför `misslyckad` med hänvisning till att ägaren höjer själv, eller
+  höjer månadstaket.
 - **Merge (Tobias 2026-11-05):** "jag skall inte behöva göra detta, utan det skall du kunna verifiera och merga".
   Claude verifierar och mergar själv enligt villkoren för BK-A i [zeus/AUTONOMI.md](zeus/AUTONOMI.md): grön CI på
   exakt head, ACK från en oberoende granskare från en annan leverantör än byggaren, ingen träff i skyddsreglerna F36
