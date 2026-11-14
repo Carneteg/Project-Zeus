@@ -83,3 +83,17 @@ select set_config('zeus.drift_ja', '308 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Utredning (Claude, 2026-11-14)
+
+Avläst i drift med select och `get_advisors`:
+
+- Den nya varningen är `authenticated_security_definer_function_executable` för `zeus_projektens_lage()`. Övriga varningar är oförändrade.
+- `zeus_projektens_lage()` är security definer med EXECUTE för postgres, authenticated och service_role, som `zeus_projekt_puls`.
+- Funktionen prövar `is_admin()` först och läser bara; Kommandobryggan (etapp 1b) anropar den som ägaren.
+- `zeus_selftest_projekt_lage_308()` har EXECUTE bara för postgres.
+- `supabase_migrations.schema_migrations` har 20261114090121 / 308_projekt_lage.
+
+Den +1 är alltså en avsedd ägar-RPC (samma klass som 300:s `zeus_ide_underlag_arkivera`). STATUS.json saknade raden "Advisors väntas bli 20/0/160/1", så flödet stoppade som det ska.
+
+Förslag: 308 godtas som i drift med baslinjen 20/0/160/1 (den här PR:en flyttar 308 till `i_drift` och kartan till 308). Ingen rättning eller återställning behövs.
