@@ -269,7 +269,7 @@ m302=""
 m303=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
-  # Preserve 252's historical source mutations; verify the new accounting contract at the end.
+  # Preserve historical source mutations; verify the new accounting contract at the end.
   if [ "$(basename "$f")" = "315_github_slutavrakning.sql" ]; then continue; fi
   # 276 changes the historical reviewer assertions. Run all retained legacy
   # tests against275 first; apply276 before the final nightly chain below.
@@ -1019,6 +1019,61 @@ if [ "$(printf '%s\n' "$a312" | grep -cx 'st312:7/7')" = "2" ] \
 else
   echo "312: $a312; okänd källa: $okand312 ($o312f -> $o312e)" >&2; fail=1
 fi
-# 315 changes runtime completion into pending accounting. All historical cases above remain.
+# 313: tre kantfall i 308:s läsfunktion (Qodo på #797; Tobias: "Merga nu + uppföljning"). I en kastbar kopia:
+# självtestet, mutationsproven (varje fall fångas), återställningen (308:s funktion ordagrant, md5 och rättigheter,
+# självtestet borta, 308:s självtest grönt), en ny körning av 313, en andra körning (idempotent) och självtestet igen.
+db313="${DB}_313_$$"
+createdb --template="$DB" -- "$db313"
+if a313=$({ echo "select 'st313:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_projekt_lage_313();";
+            cat "$DIR/projekt_lage_313.sql"; echo;
+            cat "$REPO/supabase/rollback/313_projektlage_kantfall.sql"; echo;
+            echo "select 'efter_ater:' || md5(prosrc) || ':' || proacl::text || ':' || (select count(*) from pg_proc where proname = 'zeus_selftest_projekt_lage_313') from pg_proc where oid = 'zeus_projektens_lage()'::regprocedure;";
+            cat "$REPO/supabase/rollback/313_projektlage_kantfall.sql"; echo;
+            echo "select 'efter_ater2:' || md5(prosrc) || ':' || proacl::text || ':' || (select count(*) from pg_proc where proname = 'zeus_selftest_projekt_lage_313') from pg_proc where oid = 'zeus_projektens_lage()'::regprocedure;";
+            echo "select 'st308:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_projekt_lage_308();";
+            cat "$REPO/supabase/migrations/313_projektlage_kantfall.sql"; echo;
+            cat "$REPO/supabase/migrations/313_projektlage_kantfall.sql"; echo;
+            echo "select 'st313:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_projekt_lage_313();"; } \
+          | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db313" 2>&1); then
+  dropdb -- "$db313"
+else
+  dropdb -- "$db313"; echo "313 mutationsprov, återställning och omkörning misslyckades: $a313" >&2; fail=1
+fi
+n313=$(printf '%s\n' "$a313" | grep -c ' fångas av ' || true)
+v313=$(grep -cE '^select pg_temp\.mutera313\(' "$DIR/projekt_lage_313.sql")
+if [ "$(printf '%s\n' "$a313" | grep -cx 'st313:5/5')" = "2" ] && [ "$n313" = "$v313" ] \
+   && printf '%s\n' "$a313" | grep -qx 'st308:11/11' \
+   && printf '%s\n' "$a313" | grep -qx 'efter_ater:b52fc1bc9b03a778164e63a5174f84f9:{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}:0' \
+   && printf '%s\n' "$a313" | grep -qx 'efter_ater2:b52fc1bc9b03a778164e63a5174f84f9:{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}:0' \
+   && printf '%s\n' "$a313" | grep -q 'redan 308:s version'; then
+  echo "313: självtest 5/5, mutationsprov $n313/$v313, återställning till 308 (308:s självtest 11/11), återställning igen utan ersättning, omkörning och självtest 5/5 igen ok"
+else
+  echo "313 (mutationsprov $n313/$v313): $a313" >&2; fail=1
+fi
+# Qodo på #810: en ändrad 313-källa som behåller 313:s kommentar är okänd; migrationen stannar och ändrar ingenting.
+db313k="${DB}_313k_$$"
+createdb --template="$DB" -- "$db313k"
+$Q -d "$db313k" -c "do \$k\$ begin execute replace(pg_get_functiondef('zeus_projektens_lage()'::regprocedure), 'Nästa del har ingen byggorder', 'Nästa del har ingen byggorder ännu'); end \$k\$;" >/dev/null
+k313f=$(psql -X -q -A -t -d "$db313k" -c "select md5(prosrc) || ':' || (position('313 (Qodo på #797)' in prosrc) > 0) from pg_proc where oid = 'zeus_projektens_lage()'::regprocedure")
+if k313=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db313k" -f "$REPO/supabase/migrations/313_projektlage_kantfall.sql" 2>&1); then
+  okand313="gick igenom"
+else
+  case "$k313" in *"okänd källtext"*) okand313="stannade" ;; *) okand313="föll av annat skäl: $k313" ;; esac
+fi
+# Codex på #810: återställningen stannar också vid en okänd källa.
+if k313r=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db313k" -f "$REPO/supabase/rollback/313_projektlage_kantfall.sql" 2>&1); then
+  okand313r="gick igenom"
+else
+  case "$k313r" in *"okänd källtext"*) okand313r="stannade" ;; *) okand313r="föll av annat skäl: $k313r" ;; esac
+fi
+k313e=$(psql -X -q -A -t -d "$db313k" -c "select md5(prosrc) || ':' || (position('313 (Qodo på #797)' in prosrc) > 0) from pg_proc where oid = 'zeus_projektens_lage()'::regprocedure")
+dropdb -- "$db313k"
+if [ "$okand313" = "stannade" ] && [ "$okand313r" = "stannade" ] && [ -n "$k313f" ] && [ "$k313f" = "$k313e" ] && [ "${k313e##*:}" = "true" ] \
+   && [ "${k313e%%:*}" != "976a6b52a4daf89cfa18da7b81b1060a" ]; then
+  echo "313: en ändrad källa med 313:s kommentar stoppar migrationen och återställningen ok"
+else
+  echo "313: okänd källa: migrationen $okand313, återställningen $okand313r ($k313f -> $k313e)" >&2; fail=1
+fi
+#315: pending accounting, full GitHub receipt, exact prices and rollback retention.
 if ! sh "$DIR/github_slutavrakning_315.sh"; then fail=1; fi
 exit $fail
