@@ -75,7 +75,7 @@ Deno.test("HTTP request diagnostics reach both settlement and caller, with exist
               kostnad_sek: research ? 1.01 : payment.p_rad.kostnad_sek,
               pris_snapshot: {sek_per_mtok_in:10,sek_per_mtok_out:30,websok_sek_per_sokning:1} };
             return Response.json({duplicate:false,v5:false,request_key:payment.p_request_key,
-              request_sha256:payment.p_request_sha256,forsok:payment.p_forsok,rad:row});
+              request_sha256:payment.p_request_sha256,forsok:payment.p_forsok,http_id:payment.p_http_id,ordinal:payment.p_forsok,rad:row});
           }
           if (path === "zeus_vaxel_log") {
             if (init.method !== "POST") {

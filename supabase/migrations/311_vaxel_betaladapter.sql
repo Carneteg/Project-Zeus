@@ -1,19 +1,46 @@
 -- 311: one atomic reservation + log receipt per logical request/attempt.
+-- Requires 167, 170, 247, 273
 -- No pilot, worker, dispatch or production setting is activated here.
+do $preflight311$
+begin
+  if (select md5(prosrc) from pg_proc where oid='public.zeus_v5_vaxel_guard()'::regprocedure)
+     not in ('87e2d840ca810d9bced1619ba977db94','b47d017a1b5758826a641d973bf254bd') then
+    raise exception '311: okänd V5-föreversion';
+  end if;
+  if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='zeus_vaxel_reservera_311'
+      and (p.oid<>coalesce(to_regprocedure('public.zeus_vaxel_reservera_311(jsonb,text,text,integer,uuid,boolean)'),0)
+        or md5(p.prosrc)<>'7c7c7dfedcb95d8e19bc253a8a35fc31')) then
+    raise exception '311: okänd betaladapter-föreversion';
+  end if;
+  if to_regclass('public.zeus_vaxel_forsok_311') is not null
+    and to_regprocedure('public.zeus_vaxel_reservera_311(jsonb,text,text,integer,uuid,boolean)') is null then
+    raise exception '311: ofullständig tidigare installation';
+  end if;
+  if exists(select 1 from pg_proc where oid=to_regprocedure('public.zeus_selftest_betaladapter_311()')
+    and md5(prosrc)<>'ea7352b948462a254a01c46ce838871f') then
+    raise exception '311: okänd självtest-föreversion';
+  end if;
+end $preflight311$;
+
 create table if not exists public.zeus_vaxel_forsok_311 (
   workspace_id uuid not null references public.zeus_workspaces(id),
   request_key text not null check (length(request_key) between 8 and 200),
-  forsok integer not null check (forsok between 1 and 100),
+  forsok integer not null check (forsok > 0),
+  http_id uuid not null,
+  http_forsok integer not null check (http_forsok between 1 and 100),
   request_sha256 text not null check (request_sha256 ~ '^[0-9a-f]{64}$'),
   rad_sha256 text not null check (rad_sha256 ~ '^[0-9a-f]{64}$'),
   log_id uuid not null unique references public.zeus_vaxel_log(id),
-  primary key (workspace_id, request_key, forsok)
+  primary key (workspace_id, request_key, forsok),
+  unique (workspace_id, request_key, http_id, http_forsok)
 );
 alter table public.zeus_vaxel_forsok_311 enable row level security;
 revoke all on public.zeus_vaxel_forsok_311 from public, anon, authenticated, service_role;
 
 create or replace function public.zeus_vaxel_reservera_311(
-  p_rad jsonb, p_request_key text, p_request_sha256 text, p_forsok integer
+  p_rad jsonb, p_request_key text, p_request_sha256 text, p_forsok integer,
+  p_http_id uuid default null, p_v5_verified boolean default false
 ) returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   r public.zeus_vaxel_log%rowtype;
@@ -24,6 +51,8 @@ declare
   rad_hash text;
   attempt_key text;
   last_ordinal integer;
+  local_ordinal integer;
+  global_ordinal integer;
 begin
   if public.zeus_request_role() not in ('service_role', '') then
     raise exception 'zeus_spärr: bara servern reserverar betalsteg';
@@ -31,7 +60,7 @@ begin
   if p_rad is null or jsonb_typeof(p_rad) <> 'object'
      or p_request_key is null or length(p_request_key) not between 8 and 200
      or p_request_sha256 is null or p_request_sha256 !~ '^[0-9a-f]{64}$'
-     or p_forsok is null or p_forsok not between 1 and 100 then
+     or p_http_id is null or p_forsok is null or p_forsok not between 1 and 100 then
     raise exception 'zeus_spärr: ogiltig betalstegsidentitet';
   end if;
   if exists (select 1 from jsonb_object_keys(p_rad) k where k <> all(array[
@@ -52,36 +81,46 @@ begin
   perform pg_advisory_xact_lock(hashtextextended(r.workspace_id::text || ':' || p_request_key, 311));
   rad_hash := encode(sha256(convert_to((p_rad - 'trace_id' - 'exekverare')::text, 'UTF8')), 'hex');
   select * into f from public.zeus_vaxel_forsok_311
-   where workspace_id=r.workspace_id and request_key=p_request_key and forsok=p_forsok;
+   where workspace_id=r.workspace_id and request_key=p_request_key and http_id=p_http_id and http_forsok=p_forsok;
   if found then
     if (f.request_sha256,f.rad_sha256) is distinct from (p_request_sha256,rad_hash) then
-      raise exception 'zeus_spärr: idempotensnyckeln har annat innehåll';
+      raise exception 'zeus_redan_kort: idempotensnyckeln har annat innehåll';
     end if;
     return jsonb_build_object('duplicate',true,'request_key',p_request_key,
-      'request_sha256',p_request_sha256,'forsok',p_forsok);
+      'request_sha256',p_request_sha256,'forsok',p_forsok,'http_id',p_http_id,'ordinal',f.forsok);
   end if;
   if exists (select 1 from public.zeus_vaxel_forsok_311 x
       join public.zeus_vaxel_log v on v.id=x.log_id
       where x.workspace_id=r.workspace_id and x.request_key=p_request_key
         and (x.request_sha256<>p_request_sha256 or v.status<>'fel' or v.kostnad_sek<>0)) then
-    raise exception 'zeus_spärr: tidigare betalsteg måste stämmas av före nytt anrop';
+    raise exception 'zeus_redan_kort: tidigare betalsteg måste stämmas av före nytt anrop';
   end if;
   select coalesce(max(x.forsok),0) into last_ordinal from public.zeus_vaxel_forsok_311 x
     where x.workspace_id=r.workspace_id and x.request_key=p_request_key;
-  if p_forsok<>last_ordinal+1 then raise exception 'zeus_spärr: fel försöksordinal'; end if;
+  select coalesce(max(x.http_forsok),0) into local_ordinal from public.zeus_vaxel_forsok_311 x
+    where x.workspace_id=r.workspace_id and x.request_key=p_request_key and x.http_id=p_http_id;
+  if p_forsok<>local_ordinal+1 then raise exception 'zeus_spärr: fel försöksordinal'; end if;
+  global_ordinal:=last_ordinal+1;
   -- Preserve existing recovery/research log keys; V5 needs a distinct key per attempt.
+  if (select count(*) from public.zeus_v5_piloter p0 where p0.bygg_task_id=r.task_id
+      or exists(select 1 from public.agent_tasks t where t.id=r.task_id and t.rad_id=p0.rad_id))>1 then
+    raise exception 'zeus_spärr: uppdraget matchar flera piloter';
+  end if;
   select p0.* into p from public.zeus_v5_piloter p0
    where p0.bygg_task_id=r.task_id or exists
      (select 1 from public.agent_tasks t where t.id=r.task_id and t.rad_id=p0.rad_id)
    order by p0.id limit 1 for update;
   if found then
+    if p_v5_verified is distinct from true then
+      raise exception 'zeus_v5_prisbevis_saknas: piloten kräver verifierat live- och prisbevis';
+    end if;
     if r.idempotency_key is null then
       raise exception 'zeus_spärr: V5 kräver anroparens stabila idempotensnyckel';
     end if;
     if r.klass='research' or r.klass='typat_beslut' then
       raise exception 'zeus_spärr: V5 kräver en vanlig verifierad prisreservation';
     end if;
-    attempt_key := 'v5:' || encode(sha256(convert_to(r.workspace_id::text||':'||p_request_key,'UTF8')),'hex') || ':' || p_forsok;
+    attempt_key := 'v5:' || encode(sha256(convert_to(r.workspace_id::text||':'||p_request_key,'UTF8')),'hex') || ':' || global_ordinal;
     reservation := public.zeus_v5_betalsteg_reservera(p.markor,r.task_id,
       case when p.bygg_task_id=r.task_id then 'bygge' else 'rad' end,
       attempt_key,r.provider,r.model,r.kostnad_sek);
@@ -99,20 +138,14 @@ begin
     r.styrkontrakt_sha256,r.styrkontrakt_undantag,r.beslutsschema_sha256,r.max_tokens,r.max_uses)
   returning * into l;
   insert into public.zeus_vaxel_forsok_311 values
-    (r.workspace_id,p_request_key,p_forsok,p_request_sha256,rad_hash,l.id);
+    (r.workspace_id,p_request_key,global_ordinal,p_http_id,p_forsok,p_request_sha256,rad_hash,l.id);
   return jsonb_build_object('duplicate',false,'request_key',p_request_key,
-    'request_sha256',p_request_sha256,'forsok',p_forsok,'v5',p.id is not null,'rad',to_jsonb(l));
+    'request_sha256',p_request_sha256,'forsok',p_forsok,'http_id',p_http_id,'ordinal',global_ordinal,'v5',p.id is not null,'rad',to_jsonb(l));
 end $$;
-revoke all on function public.zeus_vaxel_reservera_311(jsonb,text,text,integer) from public,anon,authenticated;
-grant execute on function public.zeus_vaxel_reservera_311(jsonb,text,text,integer) to service_role;
+revoke all on function public.zeus_vaxel_reservera_311(jsonb,text,text,integer,uuid,boolean) from public,anon,authenticated;
+grant execute on function public.zeus_vaxel_reservera_311(jsonb,text,text,integer,uuid,boolean) to service_role;
 
-do $guard311$
-begin
-  if (select md5(prosrc) from pg_proc where oid='public.zeus_v5_vaxel_guard()'::regprocedure)
-       not in ('87e2d840ca810d9bced1619ba977db94','bcd1b1538a6ac3880abb33b712930856') then
-    raise exception '311: okänd V5-föreversion';
-  end if;
-end $guard311$;
+
 
 -- Preserve 167 settlement and pilot guards; add only free skip handling.
 create or replace function public.zeus_v5_vaxel_guard()
@@ -126,6 +159,9 @@ declare
 begin
   -- No provider is called for a skip. A free log never consumes a paid step.
   if new.status = 'hoppad' then
+    if tg_op='UPDATE' and old.status<>'hoppad' then
+      raise exception 'zeus_spärr: ett betalt steg blir inte ett obetalt överhopp';
+    end if;
     if new.kostnad_sek is distinct from 0 or coalesce(new.tokens_in,0)<>0
        or coalesce(new.tokens_out,0)<>0 or coalesce(new.cache_las_tokens,0)<>0
        or coalesce(new.cache_skriv_tokens,0)<>0 or coalesce(new.web_search_requests,0)<>0 then
@@ -136,7 +172,7 @@ begin
   select p0.* into p from public.zeus_v5_piloter p0
   where p0.bygg_task_id = new.task_id
      or exists (select 1 from public.agent_tasks t where t.id = new.task_id and t.rad_id = p0.rad_id)
-  limit 1 for update;
+  order by p0.id limit 1 for update;
   if not found then return new; end if;
   if new.idempotency_key is null then
     raise exception 'zeus_spärr: pilotbundet modellanrop saknar aktiv reservation/idempotens';
@@ -200,26 +236,26 @@ begin
       and not has_table_privilege('service_role','public.zeus_vaxel_forsok_311','UPDATE');
     detalj:=null; return next;
     test:='311 RPC is server only';
-    ok:=not has_function_privilege('anon','public.zeus_vaxel_reservera_311(jsonb,text,text,integer)','EXECUTE')
-      and not has_function_privilege('authenticated','public.zeus_vaxel_reservera_311(jsonb,text,text,integer)','EXECUTE')
-      and has_function_privilege('service_role','public.zeus_vaxel_reservera_311(jsonb,text,text,integer)','EXECUTE');
+    ok:=not has_function_privilege('anon','public.zeus_vaxel_reservera_311(jsonb,text,text,integer,uuid,boolean)','EXECUTE')
+      and not has_function_privilege('authenticated','public.zeus_vaxel_reservera_311(jsonb,text,text,integer,uuid,boolean)','EXECUTE')
+      and has_function_privilege('service_role','public.zeus_vaxel_reservera_311(jsonb,text,text,integer,uuid,boolean)','EXECUTE');
     return next;
     perform set_config('request.jwt.claims','{"role":"authenticated"}',true);
     message:=null;
-    begin perform public.zeus_vaxel_reservera_311('{}','boundary311',repeat('a',64),1);
+    begin perform public.zeus_vaxel_reservera_311('{}','boundary311',repeat('a',64),1,'00000000-0000-4000-8000-000000000311',false);
     exception when others then message:=sqlerrm; end;
     test:='311 authenticated request denied'; ok:=position('bara servern' in message)>0; return next;
     perform set_config('request.jwt.claims','{"role":"service_role"}',true);
     message:=null;
-    begin perform public.zeus_vaxel_reservera_311(null,'boundary311',repeat('a',64),1);
+    begin perform public.zeus_vaxel_reservera_311(null,'boundary311',repeat('a',64),1,'00000000-0000-4000-8000-000000000311',false);
     exception when others then message:=sqlerrm; end;
     test:='311 missing row denied'; ok:=position('ogiltig betalstegsidentitet' in message)>0; return next;
     message:=null;
-    begin perform public.zeus_vaxel_reservera_311('{}','boundary311',repeat('a',64),0);
+    begin perform public.zeus_vaxel_reservera_311('{}','boundary311',repeat('a',64),0,'00000000-0000-4000-8000-000000000311',false);
     exception when others then message:=sqlerrm; end;
     test:='311 zero ordinal denied'; ok:=position('ogiltig betalstegsidentitet' in message)>0; return next;
     message:=null;
-    begin perform public.zeus_vaxel_reservera_311('{"status":"klar"}','boundary311',repeat('a',64),1);
+    begin perform public.zeus_vaxel_reservera_311('{"status":"klar"}','boundary311',repeat('a',64),1,'00000000-0000-4000-8000-000000000311',false);
     exception when others then message:=sqlerrm; end;
     test:='311 terminal status injection denied'; ok:=position('oväntat fält' in message)>0; return next;
     raise exception 'zeus_selftest_rollback';

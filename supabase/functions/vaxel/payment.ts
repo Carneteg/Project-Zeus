@@ -1,5 +1,5 @@
 // Transport authority comes only from one confirmed, new database attempt.
-export type PaymentAttempt = { requestKey: string; requestHash: string; ordinal: number };
+export type PaymentAttempt = { requestKey: string; requestHash: string; ordinal: number; httpId: string; v5Verified: boolean };
 export type LogRow = Record<string, unknown> & { id: string };
 
 export function confirmedRow(value: unknown): LogRow {
@@ -13,8 +13,10 @@ export function confirmedRow(value: unknown): LogRow {
 
 export function confirmedAttempt(value: unknown, attempt: PaymentAttempt, expected: Record<string, unknown>): LogRow {
   const receipt = value as Record<string, unknown> | null;
+  if (receipt?.duplicate === true) throw new Error("zeus_redan_kort: betalsteget är redan kvitterat");
   if (!receipt || receipt.duplicate !== false || typeof receipt.v5 !== "boolean" || receipt.request_key !== attempt.requestKey ||
-      receipt.request_sha256 !== attempt.requestHash || receipt.forsok !== attempt.ordinal) {
+      receipt.request_sha256 !== attempt.requestHash || receipt.forsok !== attempt.ordinal || receipt.http_id !== attempt.httpId ||
+      !Number.isSafeInteger(receipt.ordinal) || Number(receipt.ordinal) < 1) {
     throw new Error("internt_fel: dubblett eller okänd betalstegskvittens; inget nytt leverantörsanrop");
   }
   const row = confirmedRow([receipt.rad]);

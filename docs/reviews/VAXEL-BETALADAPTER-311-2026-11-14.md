@@ -18,7 +18,7 @@ betalsteget tillbaka. För vanliga anrop bevaras befintlig logg-idempotensnyckel
 inklusive research och connection-probe.
 
 En privat ledger binder arbetsyta, logisk requestnyckel, innehållshash,
-försöksordinal och loggrad. Samma försök ger `duplicate=true` utan ny
+global försöksordinal, HTTP-identitet och loggrad. Samma försök ger `duplicate=true` utan ny
 transportauktorisering. Förändrat innehåll och luckor i ordningen nekas.
 Nästa försök får bara reserveras efter ett bekräftat avslutat fel för 0 kr.
 Känd debitering, lyckad leverans och osäker kostnad stoppar fortsatt försök.
@@ -27,8 +27,7 @@ Gemensamt budgetlås tas före pilotlåset, som vid ordinarie logg-INSERT.
 V5 får en hashad, separat loggnyckel per försök, kräver anroparens stabila
 idempotensnyckel och följer befintliga pilot-/pristak. V5 använder enbart
 Växelns redan befintliga enforce-väg med färskt live-/prisbevis. Shadow och
-legacy stoppar före transport och avräknar den bekräftat osända reservationen
-för 0 kr. Ett transport-/usagefel markerar pilotens anrop som osäkert med
+legacy stoppar före betalreservation och transport utan att förbruka ett steg. Ett transport-/usagefel markerar pilotens anrop som osäkert med
 beloppet kvar; befintlig V5-guard stänger då hela kedjan för nya betalsteg.
 Kostnadsfria överhopp förbrukar inga betalsteg och får inte innehålla kostnad,
 tokens, cacheförbrukning eller sökningar.
@@ -40,7 +39,7 @@ Noll rader, fel rad, förlorad kvittens och dubbletter stoppar utan fallback.
 
 ## Prov och gränser
 
-- 195 nätverksisolerade HTTP-/bokförings-/urvals-/återhämtningsprov passerar.
+- 197 nätverksisolerade HTTP-/bokförings-/urvals-/återhämtningsprov passerar.
   De nya kedjeproven har även körts mot föregående main för regression.
 - 115 kontraktsprov passerar.
 - Deno 2.5.6 typkontrollerar Växeln utan fel. Hela Deno-sviten kunde inte
@@ -49,17 +48,22 @@ Noll rader, fel rad, förlorad kvittens och dubbletter stoppar utan fallback.
 - En kastbar Postgres16-kopia byggdes från repots migrationsreplay med
   Supabase-stubbar. Samtliga senare uppskjutna 276/279–281/285/287/294–295/
   297/299/302/303 applicerades också före slutproven.
-- 18 rollbackbundna beteende-/säkerhetsfall passerar, inklusive riktig
+- 22 rollbackbundna beteende-/säkerhetsfall passerar, inklusive riktig
   V5-rådsstart, avvisad logg efter betalreservation, fallback och okänd kostnad.
 - Två samtidiga PostgreSQL-sessioner med samma identitet ger exakt en ny
   reservation, en dubblett och en ledgerpost.
 - Rollback återställer gamla V5-guarden, tar bort serverns EXECUTE på nya
-  porten och bevarar ledgern. Två återinstallationer, samma beteendeprov och
+  porten, tar bort självtestet och bevarar ledgern. Två återinstallationer, samma beteendeprov och
   de sex produktionssäkra gränssjälvtesten passerar därefter.
 
-De 18 beteendefallen och samtidighets-/rollbackproven ligger i ordinarie
+De 22 beteendefallen och samtidighets-/rollbackproven ligger i ordinarie
 databas-CI via `tests/db/payment_adapter_311.sh`. Inga provideranrop gjordes.
-Ingen Supabase-provgren, produktionsinstallation eller pilot aktiverades.
+En tom Supabase-provgren skapades och togs bort; den fastnade vid historisk
+migration 217. Ingen kandidatinstallation eller pilot aktiverades där. Två nya
+grenförsök fick utgången verktygsbekräftelse; grenlistan visar endast main.
+Rekonstruktion med recovery683 och testberoenden är uttryckligen godkänd av
+Tobias inom 50 kr. Den är ännu inte utförd. Tidigare grenens faktiska kostnad
+är okänd; verktygets aktuella offert är 0,01344 USD/timme.
 Lokala prov ersätter inte native Supabase-/PostgREST-prov eller slut-CI.
 Chatt-/CI-kostnad är okänd; inga nya betalda modellprov startades.
 
@@ -79,8 +83,17 @@ Migration 311 måste införas genom ordinarie driftflöde före nya Växeln.
 Vid saknad RPC stoppar nya Växeln; den faller aldrig tillbaka till direkt
 betal-INSERT. Migration ensam aktiverar inget och gamla Växeln får inte
 användas som bevis på att den nya adapterkedjan är införd.
-Ordinarie slut-CI, native isolerat prov, Claude Codes motpartsläsning av exakt
-head och konkret ägarbeslut återstår före produktion. Inget DRIFT_JA förs in
-av detta byggpass. Codex äger fortsatt uppföljning; ingen granskare påstås
-startad. Runnerns externa slutavräkning är ett separat arbete och ingår inte
+Tobias har godkänt slutverifiering och införande. Claude granskade
+`7ee95a75b69b3fc3c74fdac6611e4941bc8a4112` (review 5904308654) och krävde
+rättning före godkännande. Nuvarande rättning skiljer HTTP-försök från logiska
+uppdrag: ny HTTP efter bekräftat nollkostnadsfel tillåts, lyckad/osäker replay
+ger 409. Versionsvakter kör före all DDL och avvisar okänd framtida RPC även
+med vanlig psql utan transaktionsflagga. Båda mutationsproven passerar.
+STATUS anger beroendena 167/170/247/273 och förväntad advisors-delta.
+
+Slut-CI och Claudes läsning av rättat head återstår. Native isolerat prov
+blockeras för närvarande av Supabase-verktygets utgångna grenbekräftelse.
+Ordinarie workflow-dispatch saknas i anslutna verktyg; gh API svarar Forbidden
+och browserverktyg saknas. Ingen direkt produktions-SQL används som ersättning.
+Inget DRIFT_JA har förts in. Codex äger fortsatt uppföljning. Runnerns externa slutavräkning är ett separat arbete och ingår inte
 i denna provideradapter.

@@ -1,5 +1,11 @@
 # Lessons ledger
 
+2026-11-14, Claude-granskning av 311 (Codex): bind separat HTTP-identitet
+och global försöksordinal till den logiska nyckeln. Annars blockerar lokal
+ordinal 1 ett tillåtet nytt HTTP-försök efter nollkostnadsfel. Kör versionsvakt
+före första DDL; prova okänd framtida funktionskropp med vanlig psql -f.
+Rollback ska även ta bort installationens eget självtest.
+
 2026-11-14, betaladapter311 (Codex): reservera pilotens betalsteg och infoga
 loggraden i samma transaktion; en separat lyckad RPC är ingen garanti för att
 logg-INSERT gick igenom. Bind requesthash och försöksordinal i en privat ledger

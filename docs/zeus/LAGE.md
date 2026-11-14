@@ -6,14 +6,18 @@ På Tobias beställning täcker samma kandidat nu atomisk V5-reservation och
 logg-INSERT, privat request-/försöksledger, explicita obetalda skips och
 bekräftelse av faktisk avräkningsrad. Dubbletter, annan identitet, okänd
 kostnad och noll uppdaterade rader stoppar utan nytt leverantörsanrop.
-195 HTTP-prov, 115 kontraktsprov och typkontroll är gröna. I lokal Postgres16
-passerar 18 beteendefall, tvåsessionsprov, rollback och två återinstallationer
-med sex gränssjälvtest. Det är intern verifiering med Supabase-stubbar.
+197 HTTP-prov och typkontroll är gröna. I lokal Postgres16 passerar
+22 beteendefall, tvåsessionsprov, rollback, två återinstallationer, sex
+gränssjälvtest och två prov att versionsvakter stoppar före DDL. Intern verifiering.
 
-Codex äger #809. Slut-CI, native Supabase-/PostgREST-prov, faktisk Claude Code-
-motpartsläsning och konkret C-listat införandebeslut återstår. Ingen granskare
-eller pilot har startats. Inget DRIFT_JA, ingen migration, Växelpublicering
-eller annan produktionsändring är gjord. Migration311 måste komma före den
+Claude har granskat head 7ee95a7 (review 5904308654); rättningar kräver ny
+slutläsning. Ny HTTP med samma nyckel tillåts efter bekräftat nollkostnadsfel,
+medan lyckad/osäker replay ger 409. Rollback tar bort självtestet.
+Tobias har godkänt slutverifiering, införande och isolerad rekonstruktion inom
+50 kr. Native-provet blockeras av utgången grenbekräftelse i Supabase-verktyget;
+endast main finns kvar. Workflow-dispatch saknas i tillgängliga verktyg.
+Codex äger fortsatt #809, nytt slut-CI och uppföljning med Claude. Inget DRIFT_JA,
+ingen migration eller Växelpublicering är gjord. Migration311 måste komma före
 nya Växeln. [Underlag](../reviews/VAXEL-BETALADAPTER-311-2026-11-14.md).
 Den äldre kandidatnotisen nedan beskriver första delsteget i samma PR.
 

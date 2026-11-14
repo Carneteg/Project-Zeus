@@ -1,11 +1,20 @@
 do $rollback311$
 begin
  if (select md5(prosrc) from pg_proc where oid='public.zeus_v5_vaxel_guard()'::regprocedure)
-   not in ('87e2d840ca810d9bced1619ba977db94','bcd1b1538a6ac3880abb33b712930856') then
+   not in ('87e2d840ca810d9bced1619ba977db94','b47d017a1b5758826a641d973bf254bd') then
    raise exception '311 rollback: okänd V5-version';
  end if;
+ if (select md5(prosrc) from pg_proc where oid=to_regprocedure('public.zeus_vaxel_reservera_311(jsonb,text,text,integer,uuid,boolean)'))
+   is distinct from '7c7c7dfedcb95d8e19bc253a8a35fc31' then
+   raise exception '311 rollback: okänd betaladapter-version';
+ end if;
+ if exists(select 1 from pg_proc where oid=to_regprocedure('public.zeus_selftest_betaladapter_311()')
+    and md5(prosrc)<>'ea7352b948462a254a01c46ce838871f') then
+   raise exception '311 rollback: okänd självtest-version';
+ end if;
 end $rollback311$;
-revoke all on function public.zeus_vaxel_reservera_311(jsonb,text,text,integer) from public,anon,authenticated,service_role;
+revoke all on function public.zeus_vaxel_reservera_311(jsonb,text,text,integer,uuid,boolean) from public,anon,authenticated,service_role;
+drop function if exists public.zeus_selftest_betaladapter_311();
 create or replace function public.zeus_v5_vaxel_guard()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare

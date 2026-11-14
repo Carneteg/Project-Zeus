@@ -4,9 +4,10 @@ set -eu
 BASE=${ZEUS_TEST_DB:-zeus_selftest}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '311 requires disposable test database' >&2; exit 1;; esac
 DB="${BASE}_payment_$$"
+VDB="${DB}_versions"
 DIR=$(cd "$(dirname "$0")" && pwd)
 TMP=$(mktemp -d)
-cleanup() { dropdb --if-exists -- "$DB"; rm -rf "$TMP"; }
+cleanup() { dropdb --if-exists -- "$VDB"; dropdb --if-exists -- "$DB"; rm -rf "$TMP"; }
 trap cleanup EXIT
 createdb --template="$BASE" -- "$DB"
 psql -X -v ON_ERROR_STOP=1 -q -d "$DB" -f "$DIR/payment_adapter_311.sql"
@@ -21,7 +22,7 @@ with r as (
  cross join lateral (select * from zeus_styrkontrakt order by skapad desc limit 1) g
  where w.slug='zeus'
 )
-select zeus_vaxel_reservera_311(row,'concurrent-request-311',repeat('e',64),1)->>'duplicate' from r;
+select zeus_vaxel_reservera_311(row,'concurrent-request-311',repeat('e',64),1,'00000000-0000-4000-8000-000000000311',true)->>'duplicate' from r;
 select pg_sleep(0.3);
 commit;
 SQL
@@ -41,7 +42,8 @@ REPO=$(cd "$DIR/../.." && pwd)
 psql -X -v ON_ERROR_STOP=1 -q -d "$DB" -f "$REPO/supabase/rollback/311_vaxel_betaladapter.sql"
 RESTORED=$(psql -X -v ON_ERROR_STOP=1 -q -At -d "$DB" -c "select
   (select md5(prosrc)='87e2d840ca810d9bced1619ba977db94' from pg_proc where oid='zeus_v5_vaxel_guard()'::regprocedure)
-  and not has_function_privilege('service_role','zeus_vaxel_reservera_311(jsonb,text,text,integer)','EXECUTE')
+  and not has_function_privilege('service_role','zeus_vaxel_reservera_311(jsonb,text,text,integer,uuid,boolean)','EXECUTE')
+  and to_regprocedure('zeus_selftest_betaladapter_311()') is null
   and (select count(*)=1 from zeus_vaxel_forsok_311 where request_key='concurrent-request-311')")
 test "$RESTORED" = t
 echo '311 PASS: rollback restores old guard, disables route and preserves receipt'
@@ -51,3 +53,42 @@ psql -X -v ON_ERROR_STOP=1 -q -d "$DB" -f "$DIR/payment_adapter_311.sql"
 BOUNDARIES=$(psql -X -v ON_ERROR_STOP=1 -q -At -d "$DB" -c 'select count(*) filter(where ok)||'"'/'"'||count(*) from zeus_selftest_betaladapter_311()')
 test "$BOUNDARIES" = 6/6
 echo '311 PASS: reinstall twice, behavioral tests and 6/6 boundary selftests'
+# Reproduce plain psql -f (without -1): the source fence must run before DDL.
+createdb --template="$DB" -- "$VDB"
+psql -X -v ON_ERROR_STOP=1 -q -d "$VDB" <<'SQL'
+drop table zeus_vaxel_forsok_311;
+do $mutate$
+declare definition text; body text;
+begin
+  select pg_get_functiondef(oid),prosrc into definition,body from pg_proc
+   where oid='zeus_vaxel_reservera_311(jsonb,text,text,integer,uuid,boolean)'::regprocedure;
+  execute replace(definition,body,'begin return jsonb_build_object(''future'',true); end');
+end $mutate$;
+SQL
+if psql -X -v ON_ERROR_STOP=1 -q -d "$VDB" -f "$REPO/supabase/migrations/311_vaxel_betaladapter.sql" >"$TMP/unknown-rpc" 2>&1; then
+  echo '311 FAIL: unknown future RPC was overwritten' >&2; exit 1
+fi
+grep -q 'okänd betaladapter-föreversion' "$TMP/unknown-rpc"
+NO_TABLE=$(psql -X -v ON_ERROR_STOP=1 -q -At -d "$VDB" -c "select to_regclass('zeus_vaxel_forsok_311') is null")
+test "$NO_TABLE" = t
+echo '311 PASS: unknown future RPC stops plain psql before table creation'
+dropdb -- "$VDB"
+createdb --template="$DB" -- "$VDB"
+psql -X -v ON_ERROR_STOP=1 -q -d "$VDB" <<'SQL'
+drop function zeus_vaxel_reservera_311(jsonb,text,text,integer,uuid,boolean);
+drop table zeus_vaxel_forsok_311;
+do $mutate$
+declare definition text; body text;
+begin
+  select pg_get_functiondef(oid),prosrc into definition,body from pg_proc
+   where oid='zeus_v5_vaxel_guard()'::regprocedure;
+  execute replace(definition,body,'begin return new; end');
+end $mutate$;
+SQL
+if psql -X -v ON_ERROR_STOP=1 -q -d "$VDB" -f "$REPO/supabase/migrations/311_vaxel_betaladapter.sql" >"$TMP/unknown-v5" 2>&1; then
+  echo '311 FAIL: unknown V5 guard was overwritten' >&2; exit 1
+fi
+grep -q 'okänd V5-föreversion' "$TMP/unknown-v5"
+NO_DDL=$(psql -X -v ON_ERROR_STOP=1 -q -At -d "$VDB" -c "select to_regclass('zeus_vaxel_forsok_311') is null and to_regprocedure('zeus_vaxel_reservera_311(jsonb,text,text,integer,uuid,boolean)') is null")
+test "$NO_DDL" = t
+echo '311 PASS: unknown V5 guard stops plain psql before table or RPC creation'

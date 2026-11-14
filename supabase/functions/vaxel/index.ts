@@ -93,6 +93,7 @@ async function insertLogRow(row: Record<string, unknown>, attempt?: PaymentAttem
     if (attempt) {
       const receipt = await db("rpc/zeus_vaxel_reservera_311", {method: "POST", body: JSON.stringify({
         p_rad: row, p_request_key: attempt.requestKey, p_request_sha256: attempt.requestHash, p_forsok: attempt.ordinal,
+        p_http_id: attempt.httpId, p_v5_verified: attempt.v5Verified,
       })});
       return confirmedAttempt(receipt, attempt, row);
     }
@@ -101,7 +102,7 @@ async function insertLogRow(row: Record<string, unknown>, attempt?: PaymentAttem
     }));
   } catch (e) {
     if (e instanceof DbError) throw e;
-    throw new DbError(e instanceof Error && e.message.startsWith("internt_fel:")
+    throw new DbError(e instanceof Error && /^(internt_fel:|zeus_redan_kort:)/.test(e.message)
       ? e.message : "internt_fel: okänd betalstegskvittens; avstämning krävs");
   }
 }
@@ -370,6 +371,7 @@ Deno.serve(async (req: Request) => {
     // Stable across fallback and same-route retry; caller retries without an
     // idempotency key cannot be identified across separate HTTP requests.
     const requestKey = r.idempotency_key ?? `vaxel:${crypto.randomUUID()}`;
+    const httpId = crypto.randomUUID();
     const requestHash = await schemaSha256({workspace:r.workspace, task_id:r.task_id ?? null,
       klass:r.klass, kritisk:r.kritisk ?? false, prompt_version:r.prompt_version, request:r.request});
     const base = { workspace_id: wsId, task_id: r.task_id ?? null, klass: r.klass, kritisk: r.kritisk ?? false, topp,
@@ -663,7 +665,7 @@ Deno.serve(async (req: Request) => {
           // 247: databasen kräver schemats avtryck för typat_beslut (zeus_jev_typat_beslut_guard).
           ...(typat ? { beslutsschema_sha256: jevSha } : {}),
           ...(research ? { max_tokens: r.request.max_tokens, max_uses: websok.max_uses } : {}),
-        }, { requestKey, requestHash, ordinal: forsok + 1 });
+        }, { requestKey, requestHash, ordinal: forsok + 1, httpId, v5Verified: mode === "enforce" });
         anropId = rad.id;
         pilotBound = rad.betaladapter_v5 === true;
         if (research) {

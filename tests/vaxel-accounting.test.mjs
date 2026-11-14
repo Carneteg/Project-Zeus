@@ -36,7 +36,7 @@ const invalidReservationReceipts = {
   'receipt-ambiguous': [{id:'log-id'},{id:'other-id'}],
 };
 
-for(const scenario of ['ok','duplicate','lost-rpc','wrong-attempt','wrong-model','zero-settlement',
+for(const scenario of ['ok','duplicate','lost-rpc','wrong-attempt','wrong-http','wrong-global-ordinal','wrong-model','zero-settlement',
   'wrong-settlement','lost-settlement','refusal-zero-settlement','fallback','same-route-retry',
   'v5-transport','v5-no-proof','rpc-budget','rpc-missing']) {
   test(`payment chain: ${scenario}`,async()=>{
@@ -66,9 +66,11 @@ for(const scenario of ['ok','duplicate','lost-rpc','wrong-attempt','wrong-model'
       if(path==='zeus_vaxel_reservera_311') {
         reservations.push(p);
         if(scenario==='rpc-budget'||scenario==='rpc-missing')return Response.json({message:scenario==='rpc-budget'?'budget_spärr: stop':'missing'}, {status:scenario==='rpc-budget'?400:404});
+        if(scenario==='v5-no-proof'&&!p.p_v5_verified)return Response.json({message:'zeus_v5_prisbevis_saknas: verifierat pris krävs'},{status:400});
         if(scenario==='lost-rpc')throw new Error('unknown-INSERT-outcome');
         return Response.json({duplicate:scenario==='duplicate',request_key:p.p_request_key,
           request_sha256:p.p_request_sha256,forsok:p.p_forsok+(scenario==='wrong-attempt'?1:0),
+          http_id:scenario==='wrong-http'?'other-http':p.p_http_id,ordinal:scenario==='wrong-global-ordinal'?0:p.p_forsok,
           v5:scenario.startsWith('v5-'),rad:{...p.p_rad,id:`log-${reservations.length}`,status:'reserverad',
             ...(scenario==='wrong-model'?{model:'different-model'}:{})}});
       }
@@ -98,9 +100,11 @@ for(const scenario of ['ok','duplicate','lost-rpc','wrong-attempt','wrong-model'
       assert.equal(calls.length,scenario==='ok'?1:2);
       assert.deepEqual(reservations.map(p=>p.p_forsok),scenario==='ok'?[1]:[1,2]);
       assert.equal(new Set(reservations.map(p=>p.p_request_sha256)).size,1);
-    } else if(['duplicate','lost-rpc','wrong-attempt','wrong-model','rpc-budget','rpc-missing','v5-no-proof'].includes(scenario)) {
+    } else if(['duplicate','lost-rpc','wrong-attempt','wrong-http','wrong-global-ordinal','wrong-model','rpc-budget','rpc-missing','v5-no-proof'].includes(scenario)) {
       assert.equal(calls.length,0,'no provider after an unconfirmed reservation');
       assert.notEqual(response.status,200);
+      if(scenario==='duplicate'){assert.equal(response.status,409,body);assert.equal(JSON.parse(body).fel,'redan_kort');}
+      if(scenario==='v5-no-proof')assert.equal(patches.length,0,'an unverified V5 attempt must not reserve/consume/release a paid step');
     } else {
       assert.equal(calls.length,1,'no fallback after unconfirmed settlement/transport');
       assert.notEqual(response.status,200);

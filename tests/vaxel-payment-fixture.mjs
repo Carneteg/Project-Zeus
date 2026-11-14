@@ -16,7 +16,7 @@ export function paymentFixtureHandler(handler) {
         // Keep malformed receipt tests malformed, including multiple rows.
         return Response.json(Array.isArray(rows)&&rows.length===1 ? {
           duplicate:false,v5:false,request_key:p.p_request_key,request_sha256:p.p_request_sha256,
-          forsok:p.p_forsok,rad,
+          forsok:p.p_forsok,http_id:p.p_http_id,ordinal:p.p_forsok,rad,
         } : rows);
       }
       const response=await fixtureFetch(url,init);
