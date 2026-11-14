@@ -94,6 +94,18 @@ def review(reviews, comments, head):
     return ("fynd" if high else "klar"), link
 
 
+def agarfraga_utan_kvalitet_ok(item, kvalitet_giltig):
+    """316 (Tobias 2026-11-14: "Ja i Cockpit + följdmigration"): en PR som kräver ägaren (C-listad eller kritisk)
+    behöver inget giltigt kvalitetsbevis för att bli en ägarfråga; ägarens ja plus grön CI på exakt headen räcker.
+    Blockerande fynd stoppar fortfarande: granskningen (fynd) prövas för sig, och kvalitetsbedömningens
+    blockerande_fynd prövas här. Samma villkor som zeus_cockpit_rapportera_272 efter 316."""
+    if kvalitet_giltig:
+        return True
+    q = item.get('kvalitet')
+    return (item.get('agare_kravs') is True
+            and not (isinstance(q, dict) and q.get('blockerande_fynd') is True))
+
+
 def evidence(pr, runs, token, get, now):
     """Bounded, current-head evidence. Any failed read stays explicitly unknown."""
     nr = int(pr["number"])
@@ -136,7 +148,7 @@ def evidence(pr, runs, token, get, now):
                            and detail.get("base", {}).get("ref") == "main"
                            and detail.get("mergeable_state") == "clean"
                            and out["ci"] == "gron" and out["granskning"] != "fynd"
-                           and kvalitet.giltig(out['kvalitet'], out['head_sha']))
+                           and agarfraga_utan_kvalitet_ok(out, kvalitet.giltig(out['kvalitet'], out['head_sha'])))
         # A second read fences the complete evidence set. No stale-head question.
         final = get(f"{ROOT}/pulls/{nr}", token)
         if (final.get("head", {}).get("sha") != out["head_sha"]
@@ -167,7 +179,7 @@ def apply_to_row(row, item):
     elif item.get("granskning") == "fynd":
         row.update(lage="vantar", ansvarig="codex", vantar_pa="Blockerande granskningsfynd",
                    nasta="Zeus rättar fynd och verifierar den ändrade kodversionen.")
-    elif not kvalitet.giltig(item.get('kvalitet'), item.get('head_sha')):
+    elif not agarfraga_utan_kvalitet_ok(item, kvalitet.giltig(item.get('kvalitet'), item.get('head_sha'))):
         row.update(lage='vantar', ansvarig='codex', vantar_pa='Riskbaserad verifiering återstår',
                    nasta='Zeus slutför kvalitetsproven för riskklassen. AI-granskning är frivillig.')
     elif not item.get("redo"):

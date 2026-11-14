@@ -187,4 +187,57 @@ class Evidence(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
 
+
+class AgarfragaUtanKvalitet316(unittest.TestCase):
+    """316 (Tobias 2026-11-14: "Ja i Cockpit + följdmigration"): en C-listad, kritisk PR blir en ägarfråga när CI är
+    grön på exakt headen och inga blockerande fynd finns, utan giltigt kvalitetsbevis."""
+    gateway = Evidence.gateway
+    result = Evidence.result
+    C_FIL = [{'filename': 'supabase/migrations/316_mergevakt_cockpit_ja.sql'}]
+
+    def test_c_listad_med_gron_ci_blir_redo_utan_kvalitetsbevis(self):
+        item = self.result({'files': self.C_FIL})
+        self.assertTrue(item['kallor_ok'])
+        self.assertTrue(item['agare_kravs'])
+        self.assertEqual(item['kvalitet']['riskklass'], 'kritisk')
+        self.assertFalse(c.kvalitet.giltig(item['kvalitet'], item['head_sha']))
+        self.assertEqual(item['ci'], 'gron')
+        self.assertTrue(item['redo'])
+        row = c.apply_to_row({}, item)
+        self.assertIn('Avstämning mot beslutskön', row['vantar_pa'])
+        self.assertNotIn('ja', item)
+
+    def test_blockerande_fynd_stoppar_fortfarande(self):
+        hog = [{'pull_request_review_id': 10, 'body': '[P1] security flaw'}]
+        item = self.result({'files': self.C_FIL, 'comments': hog})
+        self.assertEqual(item['granskning'], 'fynd')
+        self.assertTrue(item['kvalitet']['blockerande_fynd'])
+        self.assertFalse(item['redo'])
+        self.assertIn('granskningsfynd', c.apply_to_row({}, item)['vantar_pa'])
+        andrad = {**item, 'granskning': 'saknas', 'redo': True}
+        self.assertEqual(c.apply_to_row({}, andrad)['vantar_pa'], 'Riskbaserad verifiering återstår')
+
+    def test_ci_som_inte_ar_gron_pa_headen_stoppar(self):
+        for runs in (checks()[:-2], checks('b' * 40)):
+            item = c.evidence(pr(), runs, '', self.gateway({'files': self.C_FIL}), NOW)
+            self.assertNotEqual(item['ci'], 'gron')
+            self.assertFalse(item['redo'])
+
+    def test_utan_agarkrav_kravs_kvalitetsbeviset_som_forut(self):
+        q = {'version': 1, 'policy_version': c.kvalitet.POLICY, 'head_sha': HEAD, 'riskklass': 'hog',
+             'kontroller': {}, 'riskdokumentation': '', 'blockerande_fynd': False}
+        self.assertFalse(c.agarfraga_utan_kvalitet_ok({'agare_kravs': False, 'kvalitet': q}, False))
+        self.assertFalse(c.agarfraga_utan_kvalitet_ok({'agare_kravs': None, 'kvalitet': q}, False))
+        self.assertTrue(c.agarfraga_utan_kvalitet_ok({'agare_kravs': True, 'kvalitet': q}, False))
+        self.assertFalse(c.agarfraga_utan_kvalitet_ok({'agare_kravs': True, 'kvalitet': {**q, 'blockerande_fynd': True}}, False))
+        self.assertTrue(c.agarfraga_utan_kvalitet_ok({'agare_kravs': False}, True))
+        self.assertEqual(c.apply_to_row({}, {'kallor_ok': True, 'pr_lage': 'oppen', 'granskning': 'saknas',
+                                             'agare_kravs': False, 'kvalitet': q, 'head_sha': HEAD})['vantar_pa'],
+                         'Riskbaserad verifiering återstår')
+
+    def test_samma_villkor_som_rapporten_i_databasen(self):
+        mig = (ROOT / 'supabase/migrations/316_mergevakt_cockpit_ja.sql').read_text(encoding='utf-8')
+        self.assertIn("and not (p->'agare_kravs'='true'::jsonb and p#>'{kvalitet,blockerande_fynd}' is distinct from 'true'::jsonb) then", mig)
+
+
 if __name__ == '__main__':unittest.main()

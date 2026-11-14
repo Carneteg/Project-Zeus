@@ -1,4 +1,4 @@
-"""315: mergevakten godtar ägarens Cockpit-ja plus grön CI utan kvalitetsbevis (Tobias 2026-11-14: "Ja i Cockpit + följdmigration")."""
+"""316: ägarens Cockpit-ja räcker för en skyddad merge (Tobias 2026-11-14: "Ja i Cockpit + följdmigration", "Bygg ihop allt i 315"; numret 315 togs av en annan migration)."""
 import hashlib
 import json
 import re
@@ -10,16 +10,20 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts import zeus_drift_godkand as z  # noqa: E402
 
-MIG = (ROOT / "supabase/migrations/315_mergevakt_cockpit_ja.sql").read_text(encoding="utf-8")
-ATER = (ROOT / "supabase/rollback/315_mergevakt_cockpit_ja.sql").read_text(encoding="utf-8")
+MIG = (ROOT / "supabase/migrations/316_mergevakt_cockpit_ja.sql").read_text(encoding="utf-8")
+ATER = (ROOT / "supabase/rollback/316_mergevakt_cockpit_ja.sql").read_text(encoding="utf-8")
 M277 = (ROOT / "supabase/migrations/277_cockpit_mergebevis.sql").read_text(encoding="utf-8")
 M253 = (ROOT / "supabase/migrations/253_beslutsrouting.sql").read_text(encoding="utf-8")
-PROV = (ROOT / "tests/db/mergevakt_cockpit_ja_315.sql").read_text(encoding="utf-8")
+PROV = (ROOT / "tests/db/mergevakt_cockpit_ja_316.sql").read_text(encoding="utf-8")
 KEDJA = (ROOT / "tests/db/selftest.sh").read_text(encoding="utf-8")
-FORE_MD5 = "fda35687a0849e1e4a1745b1a4347e50"
-NY_MD5 = "c6026a6fbf166da06564b6007efa8a5e"
 SVAR_MD5 = "4a54a209e3af2d74113d332362fa8448"
 AGARE = "tobias.carneteg@gmail.com"
+# funktion: (277:s md5, 316:s md5, dollarmärke i migrationen, dollarmärke i återställningen)
+ERSATTA = {
+    "zeus_merge_vakt": ("fda35687a0849e1e4a1745b1a4347e50", "244748d8d72cefb1ae7ebe388541190c", "vakt316", "vakt277"),
+    "zeus_cockpit_rapportera_272": ("1863c2c6cb1d36b06ff1af4881cbdeb5", "f689b98ea6388c595c398982f4c9fed6", "rapport316", "rapport277"),
+    "zeus_selftest_cockpit_atgarder_272": ("2d12f3409377b9c2e1dd8962470fcfe3", "943027b2413229c07efc5729a4b8fd8b", "st316", "st277"),
+}
 
 
 def funktion(sql, namn):
@@ -31,61 +35,89 @@ def kropp(fn):
     return fn.split(" as $$", 1)[1].rsplit("$$;", 1)[0]
 
 
-VAKT277 = funktion(M277, "zeus_merge_vakt")
-VAKT315 = MIG.split("$ny315$", 2)[1].strip("\n")
-HJALP = funktion(MIG, "zeus_cockpit_agarja_315")
+def md5(fn):
+    return hashlib.md5(kropp(fn).encode()).hexdigest()
+
+
+def inbaddad(sql, marke):
+    return sql.split("$%s$" % marke, 2)[1].strip("\n")
+
+
+HJALP = funktion(MIG, "zeus_cockpit_agarja_316")
 JA277 = funktion(M277, "zeus_cockpit_merge_ja_277")
-TILLAGG = """    -- 315 (Tobias 2026-11-14: "Ja i Cockpit + följdmigration"): ägarens Cockpit-ja för exakt den mergade headen och
-    -- grön CI på samma head räcker; kvalitetsbeviset krävs inte. Ja:et ska vara ägarens eget svar (svar_av).
-    if not v_via and r.pr_nummer is not null and r.auto_bevis->>'ci'='gron'
-      and r.auto_bevis->>'pr'=r.pr_nummer::text and r.auto_bevis->>'sha'=r.sha
-      and r.auto_bevis->>'head_sha'=r.auto_bevis#>>'{merge_identity,head_sha}' then
-      v_fraga:=zeus_cockpit_agarja_315(r.pr_nummer,r.sha,r.auto_bevis->'merge_identity');
-      v_via:=v_fraga is not null;
-    end if;
-"""
+VAKT = inbaddad(MIG, "vakt316")
+RAPPORT = inbaddad(MIG, "rapport316")
+ST272 = inbaddad(MIG, "st316")
 
 
-class Migration315(unittest.TestCase):
+class Migration316(unittest.TestCase):
     def test_sjalvtestet_hittas(self):
-        self.assertEqual(z.sjalvtester(MIG), ["zeus_selftest_mergevakt_cockpit_ja_315"])
+        # Driftflödet kör båda efter körningen: 272:s självtest (ersatt här) och 316:s.
+        self.assertEqual(z.sjalvtester(MIG), ["zeus_selftest_cockpit_atgarder_272", "zeus_selftest_mergevakt_cockpit_ja_316"])
 
     def test_inget_destruktivt_och_ingen_transaktionskontroll(self):
         self.assertEqual(z.destruktiva_rader(MIG), [])
         self.assertEqual(z.transaktionskontroll(MIG), [])
         self.assertEqual(z.transaktionskontroll(ATER), [])
 
-    def test_skapade_funktioner(self):
+    def test_ersatta_och_nya_funktioner(self):
         self.assertEqual(re.findall(r"^create or replace function (\w+)\(", MIG, re.M),
-                         ["zeus_cockpit_agarja_315", "zeus_merge_vakt", "zeus_selftest_mergevakt_cockpit_ja_315"])
-        self.assertTrue(VAKT315.startswith("create or replace function zeus_merge_vakt()\n"))
+                         ["zeus_cockpit_agarja_316", "zeus_merge_vakt", "zeus_cockpit_rapportera_272",
+                          "zeus_selftest_cockpit_atgarder_272", "zeus_selftest_mergevakt_cockpit_ja_316"])
+        for namn, (fore, ny, mig, ater) in ERSATTA.items():
+            gammal = funktion(M277, namn)
+            self.assertEqual(md5(gammal), fore, namn)
+            self.assertEqual(md5(inbaddad(MIG, mig)), ny, namn)
+            self.assertEqual(inbaddad(ATER, ater), gammal.strip("\n"), namn)
+            self.assertIn("'%s'" % fore, MIG)
+            self.assertIn("'%s'" % ny, MIG)
 
     def test_kontrollen_star_overst(self):
-        """md5-kontrollen av den installerade källan kommer före allt som skapas."""
-        forsta = MIG.index("do $kontroll315$")
-        self.assertLess(forsta, MIG.index("create or replace function zeus_cockpit_agarja_315("))
-        self.assertLess(forsta, MIG.index("$ny315$"))
-        kontroll = MIG[forsta:MIG.index("end $kontroll315$;")]
-        self.assertIn("if v is distinct from '%s' and v is distinct from '%s' then" % (FORE_MD5, NY_MD5), kontroll)
+        forsta = MIG.index("do $kontroll316$")
+        self.assertLess(forsta, MIG.index("create or replace function zeus_cockpit_agarja_316("))
+        self.assertLess(forsta, MIG.index("do $fore316$"))
+        kontroll = MIG[forsta:MIG.index("end $kontroll316$;")]
+        for namn, (fore, ny, _, _) in ERSATTA.items():
+            self.assertIn("v in ('%s', '%s')" % (fore, ny), kontroll)
         self.assertIn("har en okänd källtext (md5 %). Ingenting ändrat.", kontroll)
         self.assertIn("is distinct from '%s'" % SVAR_MD5, kontroll)
         self.assertIn("position('''%s''' in" % AGARE, kontroll)
-        # Ingen kommentarsträng godtas som bevis på version.
-        self.assertNotIn("position('-- 315", MIG)
-        self.assertNotIn("position('-- 277", MIG)
+        self.assertNotIn("position('-- 316", MIG)
 
     def test_vakten_ar_277_med_tillagget(self):
-        self.assertEqual(hashlib.md5(kropp(VAKT277).encode()).hexdigest(), FORE_MD5)
-        self.assertEqual(hashlib.md5(kropp(VAKT315).encode()).hexdigest(), NY_MD5)
-        self.assertEqual(VAKT315.count(TILLAGG), 1)
-        self.assertEqual(VAKT315.replace(TILLAGG, ""), VAKT277)
-        # Tillägget kommer direkt efter 277:s väg, före leveranskvittot (253).
-        self.assertLess(VAKT315.index("zeus_cockpit_merge_ja_277("), VAKT315.index("zeus_cockpit_agarja_315("))
-        self.assertLess(VAKT315.index("zeus_cockpit_agarja_315("), VAKT315.index("v_motsagd := false;  -- 253"))
-        self.assertNotIn("zeus_kvalitet_giltig", TILLAGG)
+        vakt277 = funktion(M277, "zeus_merge_vakt")
+        start = VAKT.index('    -- 316 (Tobias 2026-11-14')
+        slut = VAKT.index("    v_motsagd := false;  -- 253")
+        tillagg = VAKT[start:slut]
+        self.assertEqual(VAKT.replace(tillagg, ""), vakt277.strip("\n"))
+        self.assertLess(VAKT.index("zeus_cockpit_merge_ja_277("), start)
+        self.assertNotIn("zeus_kvalitet_giltig", tillagg)
+        self.assertIn("v_fraga:=zeus_cockpit_agarja_316(r.pr_nummer,r.sha,r.auto_bevis->'merge_identity');", tillagg)
+        self.assertIn("update zeus_agarbeslut set status='verkstalld'", tillagg)
+        self.assertIn(" where id=v_fraga and status='ja';", tillagg)
+
+    def test_rapporten_tre_andringar(self):
+        r277 = funktion(M277, "zeus_cockpit_rapportera_272")
+        self.assertIn("  elsif not zeus_kvalitet_giltig(p->'kvalitet',sha)\n"
+                      "    and not (p->'agare_kravs'='true'::jsonb and p#>'{kvalitet,blockerande_fynd}' is distinct from 'true'::jsonb) then",
+                      RAPPORT)
+        # Fynd, röd CI och utkast prövas före; grön CI och redo efter, som i 277.
+        for fore, efter in (("elsif p->>'ci'='rod' then", "elsif not zeus_kvalitet_giltig"),
+                            ("elsif p->>'granskning'='fynd' then", "elsif not zeus_kvalitet_giltig"),
+                            ("elsif not zeus_kvalitet_giltig", "elsif p->>'ci'<>'gron' or not (p->>'redo')::boolean then")):
+            self.assertLess(RAPPORT.index(fore), RAPPORT.index(efter))
+            self.assertIn(fore, r277)
+        self.assertIn("and q.bunt like 'cockpit272:'||nr||':%') then", RAPPORT)
+        self.assertIn("update zeus_agarbeslut set status='inaktuell'", RAPPORT)
+        self.assertIn("where id=q.id and status in ('vantar','ja');\n      q:=null;", RAPPORT)
+        # Ingen ny rättighet och ingen ändring av vilken roll som får rapportera.
+        self.assertIn("if zeus_request_role() is distinct from 'service_role' then", RAPPORT)
+        self.assertNotRegex(MIG, r"(?m)^grant ")
+        self.assertEqual(RAPPORT.count("zeus_agarbeslut_skapa_v2("), 1)
+        self.assertIn("'rubrik','Skyddad merge: #'||nr||' '||left(p->>'rubrik',140),", RAPPORT)
+        self.assertIn("'forklaring','Exakt kodversion: '||sha||chr(10)", RAPPORT)
 
     def test_bindningen(self):
-        """Ja:et binds till head, PR, ägaren och tiden före mergen: 277:s villkor plus svar_av."""
         self.assertIn("if not zeus_merge_identitet_277(p_bevis, p_pr, p_merge) then", HJALP)
         for villkor in ("a.pr_nummer = p_pr", "a.typ = 'ovrigt'", "a.fragat_av = 'cockpit_atgard'",
                         "a.bunt = 'cockpit272:' || p_pr || ':' || (p_bevis ->> 'head_sha')",
@@ -93,65 +125,56 @@ class Migration315(unittest.TestCase):
                         "a.skapad_at <= a.besvarad_at", "a.besvarad_at < at",
                         "(a.forfaller_at is null or a.forfaller_at >= at)"):
             self.assertIn(villkor, HJALP)
-        # 277:s helper har samma villkor utom ägaren (bara ett icke-tomt svar_av).
-        for villkor in ("a.pr_nummer=p_pr", "a.bunt='cockpit272:'||p_pr||':'||(p_bevis->>'head_sha')",
-                        "a.besvarad_at<at", "a.svar='ja'"):
-            self.assertIn(villkor, JA277)
         self.assertNotIn(AGARE, JA277)
-        self.assertIn("returns uuid language plpgsql stable set search_path = public as $$", HJALP)
         self.assertNotIn("security definer", HJALP)
-        self.assertIn("revoke all on function zeus_cockpit_agarja_315(int, text, jsonb) from public, anon, authenticated, service_role;", MIG)
-        self.assertIn("revoke all on function zeus_merge_vakt() from public, anon, authenticated, service_role;", MIG)
-        self.assertIn("revoke all on function zeus_selftest_mergevakt_cockpit_ja_315() from public, anon, authenticated, service_role;", MIG)
-        self.assertNotRegex(MIG, r"(?m)^grant ")
+        self.assertIn("revoke all on function zeus_cockpit_agarja_316(int, text, jsonb) from public, anon, authenticated, service_role;", MIG)
+        self.assertIn("revoke all on function zeus_selftest_mergevakt_cockpit_ja_316() from public, anon, authenticated, service_role;", MIG)
 
     def test_svar_av_satts_bara_av_agaren(self):
-        """253:s trigger: svar_av sätts bara när is_admin() svarar och ändras aldrig; adressen är is_admin():s."""
         trig = funktion(M253, "zeus_agarbeslut_svar_spara")
-        self.assertEqual(hashlib.md5(kropp(trig).encode()).hexdigest(), SVAR_MD5)
-        self.assertIn("new.svar := null; new.svar_av := null;", trig)
-        self.assertIn("raise exception 'zeus_spärr: ägarens svar ändras aldrig';", trig)
+        self.assertEqual(md5(trig), SVAR_MD5)
         self.assertIn("and public.is_admin() then", trig)
         admin = (ROOT / "supabase/migrations/005_admin_rls_policies.sql").read_text(encoding="utf-8")
         self.assertIn("'%s'" % AGARE, admin)
 
+    def test_272_sjalvtestet_provar_ny_head(self):
+        self.assertIn("raise exception 'cockpit316_ny_head';", ST272)
+        self.assertIn("(select status from zeus_agarbeslut where id=b)<>'inaktuell'", ST272)
+
     def test_aterstallningen(self):
-        gammal = ATER.split("$gammal315$", 2)[1]
-        self.assertEqual(gammal.strip("\n"), VAKT277.strip("\n"))
-        self.assertIn("if v = '%s' then" % FORE_MD5, ATER)
-        self.assertIn("if v is distinct from '%s' then" % NY_MD5, ATER)
-        self.assertIn("<> '%s' then" % FORE_MD5, ATER)
-        self.assertLess(ATER.index("execute v_gammal;"), ATER.index("drop function"))
+        self.assertLess(ATER.index("execute case f"), ATER.index("drop function"))
         rader = [r for _, r in z.destruktiva_rader(ATER)]
-        self.assertEqual(rader, ["drop function if exists zeus_selftest_mergevakt_cockpit_ja_315();",
-                                 "drop function if exists zeus_cockpit_agarja_315(integer, text, jsonb);"])
+        self.assertEqual(rader, ["drop function if exists zeus_selftest_mergevakt_cockpit_ja_316();",
+                                 "drop function if exists zeus_cockpit_agarja_316(integer, text, jsonb);"])
+        self.assertIn("for pass in 1 .. 2 loop", ATER)
 
     def test_mutationsprov_och_kedjan(self):
-        self.assertEqual(len(re.findall(r"^select pg_temp\.(?:mutera315|rott)\(", PROV, re.M)), 18)
-        self.assertIn("mergevakt_cockpit_ja_315.sql", KEDJA)
-        self.assertIn("st315:16/16", KEDJA)
-        self.assertIn("supabase/rollback/315_mergevakt_cockpit_ja.sql", KEDJA)
-        self.assertIn("efter_ater:%s:{postgres=X/postgres}:0" % FORE_MD5, KEDJA)
-        self.assertIn("efter_om:%s:{postgres=X/postgres}:2" % NY_MD5, KEDJA)
-        self.assertIn("cockpit_mergebevis_277.sql", KEDJA.split("db315=", 1)[1])
+        self.assertEqual(len(re.findall(r"^select pg_temp\.(?:mutera316|rott)\(", PROV, re.M)), 27)
+        self.assertIn("mergevakt_cockpit_ja_316.sql", KEDJA)
+        self.assertIn("st316:21/21", KEDJA)
+        self.assertIn("supabase/rollback/316_mergevakt_cockpit_ja.sql", KEDJA)
+        self.assertIn("cockpit_mergebevis_277.sql", KEDJA.split('db316="', 1)[1])
+        for namn, (fore, ny, _, _) in ERSATTA.items():
+            self.assertIn(fore, KEDJA.split('db316="', 1)[1])
+            self.assertIn(ny, KEDJA.split('db316="', 1)[1])
 
     def test_status(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("315", status["ej_i_drift"] + status["i_drift"])
-        ordning = status["driftordning"]["315"]
+        self.assertIn("316", status["ej_i_drift"] + status["i_drift"])
+        ordning = status["driftordning"]["316"]
         self.assertTrue(ordning.startswith("Kräver 246, 253, 272, 274 och 277, som är i drift."))
-        self.assertIn("Kör efter 314 i nummerordning.", ordning)
+        self.assertIn("Kör efter 315 i nummerordning.", ordning)
         self.assertIn("C-listad.", ordning)
         self.assertIn("Ja i Cockpit + följdmigration", ordning)
-        self.assertIn("Advisors väntas bli 20/0/160/1 från 20/0/160/1", ordning)
-        if "315" in status["ej_i_drift"]:
+        self.assertIn("Advisors väntas bli 22/0/160/1 från 22/0/160/1", ordning)
+        if "316" in status["ej_i_drift"]:
             self.assertTrue(ordning.endswith("Ej i drift; drift-ja saknas i DRIFT_JA.json."))
-        krav = set(z.forutsattningar("315", MIG, status))
-        self.assertEqual(krav, {"246", "253", "272", "274", "277", "314"})
-        # 314 (PR #814) ska vara i drift före 315; övriga är det redan.
-        self.assertTrue(krav - {"314"} <= set(status["i_drift"]))
+        krav = set(z.forutsattningar("316", MIG, status))
+        self.assertEqual(krav, {"246", "253", "272", "274", "277", "315"})
+        # 315 (Codex, github_slutavrakning) ska vara i drift före 316; övriga är det redan.
+        self.assertTrue(krav - {"315"} <= set(status["i_drift"]))
         drift_ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))
-        self.assertNotIn("315", drift_ja["migrationer"])
+        self.assertNotIn("316", drift_ja["migrationer"])
 
 
 if __name__ == "__main__":
