@@ -197,7 +197,14 @@ class Migration314(unittest.TestCase):
         self.assertTrue({"217", "253"} <= set(z.forutsattningar("314", MIG, status)))
         self.assertTrue(set(z.forutsattningar("314", MIG, status)) <= set(status["i_drift"]))
         drift_ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))
-        self.assertNotIn("314", drift_ja["migrationer"])
+        # Tobias drift-ja (2026-11-14): finns 314 i DRIFT_JA ska det vara bundet till exakt denna SQL; annars säger
+        # STATUS att drift-ja saknas.
+        if "314" in drift_ja["migrationer"]:
+            import hashlib
+            self.assertEqual(drift_ja["migrationer"]["314"]["sql_sha256"],
+                             hashlib.sha256((ROOT / "supabase/migrations/314_larmvakt_driftflode.sql").read_bytes()).hexdigest())
+        else:
+            self.assertIn("drift-ja saknas i DRIFT_JA.json", ordning)
 
 
 if __name__ == "__main__":
