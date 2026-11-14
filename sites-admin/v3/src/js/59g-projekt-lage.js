@@ -44,11 +44,17 @@ const lageChip=r=>(LAGE_LAGEN[r?.lage]||['',''])[1];
 // häva (blockerad hos tobias: nödstopp, molnbyggen, byggbudget, Zeus planerar inte själv). Aldrig vilande "väntar".
 // true eller false när läget är läst, annars null (okänt).
 function lageBehoverDig(r){return lageKant(r)?r.lage==='vantar_dig'||(r.lage==='blockerad'&&r.vem==='tobias'):null;}
+// Codex på #815: regeln går först. Ett pausat projekt behåller sina rader i 308 (lage pausad, vem ingen), men
+// Cockpitens nod säger PAUSAD och inget behov; då väntar inget på dig (0), och raderna är information (lageVilande).
 function lageDig(r){
  if(!lageKant(r))return null;
+ if(!lageBehoverDig(r))return [];
  if(r.vantar_pa_dig.length)return r.vantar_pa_dig;
- return lageBehoverDig(r)?[{kalla:'nasta_steg',id:null,rubrik:r.nasta_steg,skapad_at:r.sedan}]:[];
+ return [{kalla:'nasta_steg',id:null,rubrik:r.nasta_steg,skapad_at:r.sedan}];
 }
+// Poster som står kvar i ett projekt som inte behöver dig nu (pausat): information, aldrig "Väntar på dig".
+function lageVilande(r){return lageKant(r)&&!lageBehoverDig(r)?r.vantar_pa_dig:[];}
+function lageVilandeText(r){const v=lageVilande(r);return v.length?'Står kvar till efter pausen ('+v.length+'): '+v.map(lageVantarText).join('; ')+'.':'';}
 // Antalet som väntar på ägaren: ett tal när läget är läst, annars null (okänt, aldrig 0). vantar_dig ger minst 1.
 function lageAntalVantar(r){const d=lageDig(r);return d?d.length:null;}
 // Vart en post som väntar på ägaren leder: ägarens ärenden visas i Cockpitens åtgärdslista, nästa steg i projektets

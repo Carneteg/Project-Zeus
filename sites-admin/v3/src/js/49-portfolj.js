@@ -45,13 +45,13 @@ function pfTrafikljus(p,nu=new Date()){
 }
 // Nästa steg ur läget (308): du när ägaren agerar. Okänt läge ger okänt nästa steg, aldrig ett påhittat.
 function pfNastaSteg(p,lr){
- if(p.status==='dödad')return {du:false,text:'Avvecklat'};
+ if(arArkiverad(p))return {du:false,text:'Avvecklat'};
  if(!lageKant(lr))return {du:false,okand:true,text:lageOkandText(lr)};
  return {du:lageBehoverDig(lr)===true,text:lr.nasta_steg};
 }
 // Läget i ett ord ur 308 (Zeus arbetar, Väntar på dig, Blockerad, Pausad, Klar) med en kort orsak.
 function pfHalsa(p,lr){
- if(p.status==='dödad')return {lage:'avslagen',text:'Avvecklat',orsak:''};
+ if(arArkiverad(p))return {lage:'avslagen',text:'Avvecklat',orsak:''};
  if(!lageKant(lr))return {lage:'okand',text:'Okänt',orsak:lageOkandText(lr)};
  if(lageBehoverDig(lr))return {lage:'behover-dig',text:lageLageText(lr),orsak:lageVantarText(lageDig(lr)[0])};
  const orsak=lr.lage==='zeus_arbetar'||lr.lage==='klar'?'':lr.varfor||'';
@@ -154,6 +154,16 @@ function pfBudgetVarning(r,pid){
    return {vad:text,siffror:'',knapp:'Öppna Styrning',href:styr};
  }
 }
+// Varningar som inte är 308:s (Qodo på #815, som före 1b): bygget misslyckades (förloppet), deadline passerad eller
+// högst 7 dagar kvar (pfTrafikljus röd och gul) och budgeten. De räknas inte i "Väntar på dig" och ändrar inte läget.
+function pfByggetMisslyckades(r){return !!r&&r.bygg_status!=='klar'&&!(Number(r.pagaende)>0)&&!(Number(r.bygg_klara)>0)&&Number(r.bygg_misslyckade)>0;}
+function pfVarningarHtml(p,r){
+ const ljus=pfTrafikljus(p),ut=[];
+ if(pfByggetMisslyckades(r))ut.push('<span class="pf-varning" data-varning="bygge">Bygget misslyckades och inget bygge pågår.</span>');
+ if(p.status==='aktiv'&&(ljus.cls==='red'||ljus.cls==='amber'))ut.push('<span class="pf-varning" data-varning="deadline-'+ljus.cls+'">'+esc(ljus.text)+'</span>');
+ ut.push(pfBudgetVarningHtml(pfBudgetVarning(r,p.id),'pf-varning'));
+ return ut.join('');
+}
 function pfBudgetVarningHtml(v,klass){
  if(!v)return '';
  if(v.okand)return '<span class="'+klass+' styr-okand" data-budgetvarning="okand">'+esc(v.vad)+'</span>';
@@ -169,14 +179,13 @@ function pfRadHtml(p,d){
  const steg=LAGE_STATIONSORDNING.map((k,i)=>'<i class="'+(si<0?'':i<si?'klar':i===si?'nu':'')+'" title="'+esc(LAGE_STATIONER[k])+'"></i>').join('');
  const nasta=pfNastaSteg(p,lr),halsa=pfHalsa(p,lr),ljus=pfTrafikljus(p);
  // Det Zeus kör just nu (uppdragen) står under nästa steg som en upplysning; läget avgör nästa steg.
- const nu=p.status==='dödad'||d.uppdrag.fel?{lage:'okand'}:pfArbetarNu(p.id,d.uppdrag.data);
- const station=p.status==='dödad'?'<b>Avvecklat</b>':lageKant(lr)?'<b>'+esc(LAGE_STATIONER[lr.station])+'</b>'+(lr.sedan?' sedan '+esc(tid(lr.sedan)):''):'<b class="styr-okand">Station okänd</b>';
+ const nu=arArkiverad(p)||d.uppdrag.fel?{lage:'okand'}:pfArbetarNu(p.id,d.uppdrag.data);
+ const station=arArkiverad(p)?'<b>Avvecklat</b>':lageKant(lr)?'<b>'+esc(LAGE_STATIONER[lr.station])+'</b>'+(lr.sedan?' sedan '+esc(tid(lr.sedan)):''):'<b class="styr-okand">Station okänd</b>';
  return '<tr data-pf-projekt="'+esc(p.id)+'">'
   +'<td class="pf-namn"><a href="'+pfHref(p.id)+'">'+esc(p.name||'Projekt')+'</a><small>'+esc(p.thesis||'Projektbeskrivning saknas.')+'</small></td>'
-  +'<td><span class="pf-fas" aria-hidden="true">'+steg+'</span><span class="pf-fas-text" data-pf-station="'+esc(p.status==='dödad'?'avvecklat':lageKant(lr)?lr.station:'okand')+'">'+station+'</span></td>'
+  +'<td><span class="pf-fas" aria-hidden="true">'+steg+'</span><span class="pf-fas-text" data-pf-station="'+esc(arArkiverad(p)?'avvecklat':lageKant(lr)?lr.station:'okand')+'">'+station+'</span></td>'
   +'<td><span class="chip '+PF_HALSA_CHIP[halsa.lage]+'" data-halsa="'+esc(halsa.lage)+'">'+esc(halsa.text)+'</span>'+(halsa.orsak?'<span class="pf-varning">'+esc(halsa.orsak)+'</span>':'')
-   +(p.status==='aktiv'&&ljus.cls==='red'?'<span class="pf-varning">'+esc(ljus.text)+'</span>':'')
-   +(p.status==='dödad'?'':pfBudgetVarningHtml(pfBudgetVarning(r,p.id),'pf-varning'))+'</td>'
+   +(arArkiverad(p)?'':pfVarningarHtml(p,r))+'</td>'
   +'<td class="num">'+esc(pfBudgetText(r,p))+'</td>'
   +(()=>{const g=pfPrognos(d.prognos,p.id);return '<td class="num" data-pf-prognos title="'+esc(g.titel)+'">'+esc(g.text)+'</td>';})()
   +'<td class="num" title="Verifierad intäkt totalt">'+esc(pfIntaktText(d.intakt,p.id))+'</td>'
@@ -192,7 +201,7 @@ const PF_FASFARG={'Idé':'zeus','Validering':'zeus','Bygge':'moln','Lansering':'
 const PF_STATIONSKLASS={ide:'ide',baslinje:'analys',byggplan:'analys',bygg:'bygge',mal:'marknad'};
 function pfStarStill(id){return !!(pulsData&&pulsData.get(id)?.lage==='star_still');}
 function pfProjRad(p,r,lr){
- const dod=p.status==='dödad',paus=p.status==='pausad',still=!dod&&!paus&&pfStarStill(p.id);
+ const dod=arArkiverad(p),paus=p.status==='pausad',still=!dod&&!paus&&pfStarStill(p.id);
  const farg=dod||paus?'':PF_FASFARG[p.phase]||'moln';
  const chip=dod?['dodad','Avvecklad']:paus?['pausad','Pausad']:still?['stilla','Står still']:lageKant(lr)?[PF_STATIONSKLASS[lr.station],LAGE_STATIONER[lr.station]]:['','Station okänd'];
  const budget=p.slug!=='project-zeus'&&r&&Number.isFinite(Number(r.budget_bygge_sek))&&Number(r.budget_bygge_sek)>0?Number(r.budget_bygge_sek):null,forb=r?Number(r.forbrukat_bygge_sek)||0:null;
@@ -224,9 +233,10 @@ function ritaPortfolj(d,puls=''){
  const urval=pfSortera(alla.filter(p=>p.status===pfFilter),lageFor);
  // Det som väntar på ägaren ur läget (308): exakt beslutskön och ägarens ärenden per projekt.
  // Codex på #815: saknar ett projekt som inte är avvecklat rad i läget är det som väntar okänt, aldrig ett för lågt tal.
- const levande=alla.filter(p=>p.status!=='dödad'),fullt=lageFullstandigt(d.lage,levande.map(p=>p.id));
- const dig=fullt?alla.filter(p=>p.status!=='dödad').flatMap(p=>{const lr=lageFor(p.id);return lageDig(lr)?.map(x=>({p,x}))||[];}):null;
- const digAntal=fullt?alla.filter(p=>p.status!=='dödad').reduce((n,p)=>n+(lageAntalVantar(lageFor(p.id))||0),0):null;
+ // Arkiverade (arArkiverad, som Cockpit) räknas inte; de följs inte av läget.
+ const levande=alla.filter(p=>!arArkiverad(p)),fullt=lageFullstandigt(d.lage,levande.map(p=>p.id));
+ const dig=fullt?levande.flatMap(p=>{const lr=lageFor(p.id);return lageDig(lr)?.map(x=>({p,x}))||[];}):null;
+ const digAntal=fullt?levande.reduce((n,p)=>n+(lageAntalVantar(lageFor(p.id))||0),0):null;
  let h=pfMissionControl(d,alla,radFor)+pimHtml();
  h+='<div class="filter" role="group" aria-label="Visa projekt">'+Object.keys(PF_FILTER).map(k=>'<button type="button" data-pf-filter="'+k+'" aria-pressed="'+(k===pfFilter)+'">'+PF_FILTER[k]+' · '+antal[k]+'</button>').join('')+'</div>';
  if(dig===null)h+='<section class="kort utv-dig" role="status" data-pf-vantar="okand"><h2>Väntar på dig · okänt</h2><p class="styr-okand">'+esc(LAGE_OKAND)+'. Det som väntar på dig visas inte som noll.</p></section>';

@@ -20,8 +20,8 @@ const arbOkandRuta=(rubrik,fel,id)=>'<section class="kort arb-del" id="'+id+'"><
 
 // ---- vänster: projektets huvud ----
 // Projektets läge (308): undefined är okänt, null att projektet saknas i läget, annars raden.
-// Ett avvecklat projekt (status dödad) saknas i 308 med avsikt: arbAvvecklat, inte okänt läge.
-const arbAvvecklat=d=>d.projekt?.data?.status==='dödad';
+// Ett arkiverat projekt (arArkiverad, som Cockpit och Portfölj) följs inte av läget: arbAvvecklat, inte okänt läge.
+const arbAvvecklat=d=>arArkiverad(d.projekt?.data);
 const arbLage=d=>d.lage?.fel||!d.lage?undefined:d.lage.data;
 const arbVantarKnapp=v=>v&&v.kalla==='arende'?'Öppna åtgärdslistan':'Svara i beslutskön';
 // Nästa steg (vantar_dig utan poster) är redan Arbetsrummets egen rad: ingen länk till beslutskön.
@@ -53,7 +53,7 @@ function arbNuHtml(d){
  if(senaste&&['failed',...ARB_AVBRUTEN].includes(senaste.status))return ruta('stopp','<b>Senaste uppdraget '
   +(senaste.status==='failed'?'fastnade':'avbröts')+'.</b> Inget nytt uppdrag körs eller är köat.'+digOkand);
  return ruta('','<b>Inget uppdrag körs just nu.</b> '
-  +(arbAvvecklat(d)?'<span class="dampad">'+esc(LAGE_AVVECKLAT)+'</span>':dig===null?'<span class="styr-okand">Det som väntar på dig är okänt eftersom läget inte kunde läsas.</span>':'Inget väntar på dig. Se Plan för nästa steg.'));
+  +(lageVilande(lage).length?'<span class="dampad">'+esc(lageVilandeText(lage))+'</span>':arbAvvecklat(d)?'<span class="dampad">'+esc(LAGE_AVVECKLAT)+'</span>':dig===null?'<span class="styr-okand">Det som väntar på dig är okänt eftersom läget inte kunde läsas.</span>':'Inget väntar på dig. Se Plan för nästa steg.'));
 }
 // Läget ur 308: nästa steg, vem som agerar, varför och motsägelserna i data. Okänt läge sägs i klartext.
 function arbLageHtml(d){
@@ -94,6 +94,7 @@ function arbPlanHtml(d){
  if(m)meta.push('<li>Mål: <b class="'+(m.okand?'styr-okand':'')+'">'+esc(m.tal)+'</b>'+(p.goal_deadline?' före '+esc(p.goal_deadline):'')+' <span class="dampad">'+esc(m.kalla)+'</span></li>');
  else if(p.goal_metric)meta.push('<li>Mål: <b>'+esc(p.goal_metric)+'</b>'+(p.goal_deadline?' före '+esc(p.goal_deadline):'')+'</li>');
  if(d.mal.fel)meta.push('<li class="dampad">Det mätbara målet kunde inte läsas och är okänt.</li>');
+ else if(!m&&!p.goal_metric)meta.push('<li class="dampad">Inget mål är satt för projektet än.</li>');
  if(r&&Number.isFinite(Number(r.trolig_total_sek)))meta.push('<li>Trolig total: <b class="num">'+kr(r.trolig_total_sek)+'</b></li>');
  // Budgetvarningen ur förloppet står för sig (som före 1b): den räknas inte i "Väntar på dig" och ändrar inte läget.
  const bv=pfBudgetVarningHtml(pfBudgetVarning(r,d.pid),'arb-budgetvarning');
@@ -104,7 +105,7 @@ function arbPlanHtml(d){
  return lista+lageMotsagelserHtml(lr)
   +(dig.length?'<div class="styr-ruta varn" role="status"><b>Väntar på dig · '+dig.length+'</b><ul>'+dig.map(v=>'<li><span>'+esc(lageVantarText(v))+'</span>'
     +(v.skapad_at?'<br><span class="dampad">sedan '+esc(tid(v.skapad_at))+'</span>':'')
-    +(v.kalla==='nasta_steg'?'':'<br><a class="knapp-lank" href="'+lageVantarHref(v)+'">'+esc(arbVantarKnapp(v))+' →</a>')+'</li>').join('')+'</ul></div>':'<p class="dampad">Inget i projektet väntar på dig just nu.</p>')
+    +(v.kalla==='nasta_steg'?'':'<br><a class="knapp-lank" href="'+lageVantarHref(v)+'">'+esc(arbVantarKnapp(v))+' →</a>')+'</li>').join('')+'</ul></div>':lageVilande(lr).length?'<p class="dampad" data-arb-vilande>'+esc(lageVilandeText(lr))+'</p>':'<p class="dampad">Inget i projektet väntar på dig just nu.</p>')
   +'<p><b>Nästa steg:</b> '+esc(lr.nasta_steg)+' <span class="dampad">· '+esc(LAGE_VEM[lr.vem]||'okänt')+'</span></p>'
   +(lr.varfor?'<p class="dampad">Varför: '+esc(lr.varfor)+'</p>':'');
 }

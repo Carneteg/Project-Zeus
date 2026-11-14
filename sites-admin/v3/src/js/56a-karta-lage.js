@@ -105,7 +105,7 @@ function kartaCellLage(c,D){
  if(fragor===null)return {lage:{niva:'okand',text:lageOkandText(lr)+' Om något väntar på dig i cellen är okänt.'+(gula.length?' Gult i audit: '+gula.map(a=>a.rubrik+': '+a.bevis).join('; ')+'.':'')},fel:[],atgarder};
  if(fragor)return {lage:{niva:'vantar',text:kartaAntal(fragor,'sak i cellen väntar','saker i cellen väntar')+' på dig: '+lageDig(lr).map(lageVantarText).join('; ')+'.'},fel:[],atgarder};
  if(gula.length)return {lage:{niva:'varning',text:'Gult i audit: '+gula.map(a=>a.rubrik+': '+a.bevis).join('; ')+'.'},fel:[],atgarder};
- return {lage:{niva:'ok',text:'Inget rött i audit och inget väntar på dig.'},fel:[],atgarder};
+ return {lage:{niva:'ok',text:'Inget rött i audit och inget väntar på dig.'+(lageVilande(lr).length?' '+lageVilandeText(lr):'')},fel:[],atgarder};
 }
 
 // ---- Senast hänt: Tid | Vad | Utfall ----

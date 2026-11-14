@@ -446,8 +446,9 @@ function ckProjektModell(d){
   const uppdrag=ckBild(d).byProject.get(p.project_id)||[];
   if(lage==='vantar'&&uppdrag.some(t=>t.state==='unknown'))lage='tyst';
   // Behöver dig kommer ur projektens läge (308): true, false eller null (läget är okänt, aldrig "inget").
-  // Codex på #815: ett avvecklat projekt (status dödad) saknas i 308 med avsikt; det är inget okänt läge.
-  const arkiv=p.status==='dödad';
+  // Codex och Qodo på #815: ett arkiverat projekt (samma arArkiverad som synlighetsfiltret: dödad eller fasen
+  // Avvecklat/Arkiv) följs inte av läget; 308 saknar dödade med avsikt. Det är inget okänt läge.
+  const arkiv=arArkiverad(p);
   const lageRadP=arkiv?undefined:lageRad(p.project_id,d.lage||null);
   const behov=arkiv?false:lageBehoverDig(lageRadP);
   const agent=vaxelPer.get(p.project_id)||null;
@@ -669,6 +670,7 @@ function ckLageLada(q){
  if(!lageKant(r))return '<p class="styr-okand" data-ck-lage="okand">'+esc(lageOkandText(r))+'</p>';
  return '<div class="ck-orderkort'+(lageBehoverDig(r)||r.lage==='blockerad'?' varn':'')+'" data-ck-lage="'+esc(r.lage)+'">'+esc(lageStationText(r))+' · <b>'+esc(lageLageText(r))+'</b> · '+esc(LAGE_VEM[r.vem]||'okänt')
   +'<br>Nästa steg: '+esc(r.nasta_steg)+(r.varfor?'<br>Varför: '+esc(r.varfor):'')
+  +(lageVilandeText(r)?'<br>'+esc(lageVilandeText(r)):'')
   +((lageDig(r)||[]).length?'<br>Väntar på dig: '+lageDig(r).map(v=>'<a href="'+lageVantarHref(v,r.project_id)+'">'+esc(lageVantarText(v))+'</a>').join(', '):'')+'</div>'+lageMotsagelserHtml(r);
 }
 

@@ -267,6 +267,105 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
     assert(t.panel().includes('data-karta-lage="okand"') && t.panel().includes('Gult i audit: CI: långsam.'), 'okänt läge: gult i audit står kvar');
   }
 
+  // ---- (j) sista varvet (Codex och Qodo på #815) ----
+  {
+    // Pausat med kvarstående poster: regeln går först. Inget väntar på dig (0), posterna står som information.
+    const d = () => { const x = bas(); x.lage = [{ ...LAGE_P, lage: 'pausad', vem: 'ingen', nasta_steg: 'Återstarta projektet när du vill', motsagelser: [] }, LAGE_Q]; return x; };
+    let t = setup(d()); t.ctx.satt('projekt'); await t.ctx.vyCockpit();
+    const q = t.ctx.ckProjektModell(t.ctx.ckData()).projekt.find((x) => x.p.project_id === P);
+    assert.strictEqual(q.behov, false, 'pausat: inget behov (som noden)');
+    assert(!kortAv(t.h(), P).includes('väntar på dig'), 'pausat: kortet räknar inget som väntar');
+    const lada = nbsp(t.ctx.ckLadaHtml(t.ctx.ckData(), 'prj:' + P));
+    assert(lada.includes('Står kvar till efter pausen (2): Godkänn byggplanen; Repot kan inte läsas.') && !lada.includes('Väntar på dig:'), 'pausat: lådan visar posterna som information');
+    assert(!fkRad(nbsp(t.ctx.fkHem(t.ctx.ckData())), 'Alfa').includes('Behöver dig'), 'pausat: Hem säger inte Behöver dig');
+    t = setup(d()); await t.ctx.vyPortfolj(); let h = t.h();
+    assert(!h.includes('Väntar på dig · ') && !radAv(h, P).includes('pf-nasta du'), 'pausat: Portföljen räknar inget som väntar');
+    t = setup(d()); await t.ctx.vyArbetsrum(P); h = t.h(); const pl = sektion(h, 'arbOmraden');
+    assert(pl.includes('data-arb-vilande') && pl.includes('Står kvar till efter pausen (2)') && !pl.includes('Väntar på dig · ') && !/Plan <small>\d+ väntar/.test(pl), 'pausat: Plan visar information, inte Väntar på dig');
+    assert(!pl.includes('Inget i projektet väntar på dig just nu'), 'pausat med poster: Plan säger inte att inget finns');
+    t = setup(d()); await t.ctx.vyKarta(); t.ctx.oppna('cell:' + P);
+    assert(t.panel().includes('data-karta-lage="ok"') && t.panel().includes('Står kvar till efter pausen (2)'), 'pausat: kartcellen säger inget väntar, med posterna som information');
+  }
+  {
+    // Hem: okänt läge med pulsen "arbetar" säger Läget okänt; pulsen står bara som information.
+    const d = bas(); delete d.lage; d.puls = [puls(P, 'arbetar'), puls(Q, 'vantar')];
+    const t = setup(d); t.ctx.satt('projekt'); await t.ctx.vyCockpit();
+    const rad = fkRad(nbsp(t.ctx.fkHem(t.ctx.ckData())), 'Alfa');
+    assert(rad.includes('fk-projektlage">Läget okänt<') && /Puls: (arbetar|ingen färsk arbetssignal)/.test(rad), 'Hem: läget okänt, pulsen separat: ' + rad);
+  }
+  {
+    // Arkiverat genom fasen Avvecklat (status aktiv, saknas i läget): samma som dödat i Cockpit, Hem, Portfölj och Arbetsrum.
+    const R = U(4), d = bas(); d.zeus_projekt_status = d.zeus_projekt_status.concat([pr(R, 'Delta', 'Avvecklat')]);
+    d.board_projects = d.board_projects.concat([{ id: R, name: 'Delta', status: 'aktiv', phase: 'Avvecklat', phase_since: T, waiting_on_owner: false, next_action: null, created_at: T }]);
+    let t = setup(d); vm.runInContext('ckVisaArkiv=true', t.ctx); t.ctx.satt('projekt'); await t.ctx.vyCockpit();
+    const q = t.ctx.ckProjektModell(t.ctx.ckData()).projekt.find((x) => x.p.project_id === R);
+    assert(q && q.arkiv === true && q.behov === false, 'fasen Avvecklat: arkiverat i Cockpit');
+    assert(nbsp(t.ctx.ckLadaHtml(t.ctx.ckData(), 'prj:' + R)).includes('data-ck-lage="avvecklat"'), 'fasen Avvecklat: lådan säger avvecklat');
+    const hem = nbsp(t.ctx.fkHem(t.ctx.ckData()));
+    assert(fkRad(hem, 'Delta').includes('fk-projektlage">Avvecklat<'), 'fasen Avvecklat: Hem har samma etikett');
+    t = setup(d); await t.ctx.vyPortfolj(); assert(t.h().includes('Väntar på dig · 2'), 'fasen Avvecklat: Portföljen räknar den inte som saknad rad');
+    t = setup(d); await t.ctx.vyArbetsrum(R); assert(t.h().includes('data-arb-lage="avvecklat"') && !t.h().includes('saknas i läget'), 'fasen Avvecklat: Arbetsrum säger avvecklat');
+  }
+  {
+    // Varningar som inte är 308:s, som före 1b: deadline inom 7 dagar och misslyckat bygge. De ändrar inte antalet.
+    const om3 = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+    const d = bas(); d.board_projects[0] = { ...d.board_projects[0], goal_deadline: om3 };
+    d.zeus_projekt_forlopp = [{ project_id: P, projekt: 'Alfa', budget_bygge_sek: 500, uppdrag_kvar_uppskattning: 2, trolig_total_sek: 400, bygg_status: 'misslyckad', pagaende: 0, bygg_klara: 0, bygg_misslyckade: 1 }];
+    const t = setup(d); await t.ctx.vyPortfolj(); const h = t.h(), rad = radAv(h, P);
+    assert(rad.includes('data-varning="deadline-amber"') && /\d dagar kvar till deadline/.test(rad), 'Portföljen: gul deadlinevarning');
+    assert(rad.includes('data-varning="bygge"') && rad.includes('Bygget misslyckades'), 'Portföljen: misslyckat bygge');
+    assert(h.includes('Väntar på dig · 2') && rad.includes('data-halsa="behover-dig"'), 'varningarna ändrar inte antalet eller läget');
+  }
+
+  // ---- (k) matris: pausat, arkiverat (dödad och fasen Avvecklat), okänt, rad saknas, blockerad hos tobias i varje vy ----
+  {
+    const fall = {
+      pausat: (x) => { x.lage = [{ ...LAGE_P, lage: 'pausad', vem: 'ingen', motsagelser: [] }, LAGE_Q]; },
+      dodad: (x) => { x.board_projects[0] = { ...x.board_projects[0], status: 'dödad' }; x.zeus_projekt_status[0] = { ...x.zeus_projekt_status[0], status: 'dödad' };
+        x.zeus_cell_ekonomi = x.zeus_cell_ekonomi.filter((c) => c.project_id !== P); x.zeus_beslutsko = []; x.lage = [LAGE_Q]; },
+      avvecklat: (x) => { x.board_projects[0] = { ...x.board_projects[0], phase: 'Avvecklat' }; x.zeus_projekt_status[0] = { ...x.zeus_projekt_status[0], fas: 'Avvecklat' };
+        x.zeus_beslutsko = []; x.lage = [lageRad(P, 'Alfa'), LAGE_Q]; },
+      okant: (x) => { delete x.lage; },
+      saknas: (x) => { x.zeus_beslutsko = []; x.lage = [LAGE_Q]; },
+      sparr: (x) => { x.zeus_beslutsko = []; x.lage = [lageRad(P, 'Alfa', { lage: 'blockerad', vem: 'tobias', nasta_steg: 'Häv nödstoppet' }), LAGE_Q]; },
+    };
+    const inget = /Inget[^<]*väntar på dig/;
+    for (const [namn, f] of Object.entries(fall)) {
+      const d = () => { const x = bas(); f(x); return x; };
+      const okand = namn === 'okant' || namn === 'saknas', arkiv = namn === 'dodad' || namn === 'avvecklat', vilar = arkiv || namn === 'pausat';
+      // Arbetsrum
+      let t = setup(d()); await t.ctx.vyArbetsrum(P); let h = t.h();
+      if (okand) assert(!inget.test(h) && !h.includes('Väntar på dig · 0'), namn + ': Arbetsrum säger aldrig inget väntar');
+      if (arkiv) assert(h.includes('data-arb-lage="avvecklat"') && !h.includes('saknas i läget') && !h.includes('läget okänt'), namn + ': Arbetsrum säger avvecklat');
+      if (vilar) assert(!h.includes('Väntar på dig · ') && !h.includes('chip hog">Behöver dig'), namn + ': Arbetsrum säger inte att något väntar');
+      if (namn === 'sparr') assert(h.includes('Väntar på dig · 1') && h.includes('chip hog">Behöver dig'), namn + ': Arbetsrum säger att spärren väntar på dig');
+      // Portfölj
+      t = setup(d()); await t.ctx.vyPortfolj(); h = t.h();
+      if (okand) assert(h.includes('Väntar på dig · okänt') && !h.includes('Väntar på dig · 0'), namn + ': Portföljen säger okänt');
+      if (vilar) assert(!h.includes('<b>Alfa:</b></a>'), namn + ': Portföljen listar inget som väntar för Alfa');
+      if (namn === 'sparr') assert(h.includes('Väntar på dig · 1') && h.includes('<b>Alfa:</b></a> Häv nödstoppet'), namn + ': Portföljen listar spärren');
+      // Cockpit, lådan och Hem
+      t = setup(d()); vm.runInContext('ckVisaArkiv=true', t.ctx); t.ctx.satt('projekt'); await t.ctx.vyCockpit();
+      const q = t.ctx.ckProjektModell(t.ctx.ckData()).projekt.find((x) => x.p.project_id === P);
+      assert(q, namn + ': Cockpit har Alfa');
+      assert.strictEqual(q.behov, okand ? null : namn === 'sparr', namn + ': Cockpitens behov');
+      assert.strictEqual(q.arkiv, arkiv, namn + ': Cockpitens arkiv');
+      const lada = nbsp(t.ctx.ckLadaHtml(t.ctx.ckData(), 'prj:' + P)), hem = fkRad(nbsp(t.ctx.fkHem(t.ctx.ckData())), 'Alfa');
+      if (arkiv) assert(lada.includes('data-ck-lage="avvecklat"') && hem.includes('fk-projektlage">Avvecklat<'), namn + ': Cockpit och Hem säger Avvecklat');
+      if (okand) assert(lada.includes('data-ck-lage="okand"') && /fk-projektlage">(Läget okänt|Saknas i läget)</.test(hem), namn + ': Cockpit och Hem säger okänt');
+      assert.strictEqual(hem.includes('fk-projektlage">Behöver dig<'), namn === 'sparr', namn + ': Hem säger Behöver dig bara för spärren');
+      // Zeus just nu: rutan och cellen
+      t = setup(d()); await t.ctx.vyKarta(); h = t.h();
+      const r = h.slice(h.indexOf('<h2>Väntar på dig</h2>'), h.indexOf('</ul></div>', h.indexOf('<h2>Väntar på dig</h2>')));
+      if (okand) assert(r.includes('<b>Projektens läge</b>') && !r.includes('Inget väntar på dig just nu'), namn + ': rutan säger okänt');
+      if (namn === 'sparr') assert(r.includes('Häv nödstoppet'), namn + ': rutan visar spärren');
+      if (namn !== 'dodad') { t.ctx.oppna('cell:' + P); const c = t.panel();
+        if (okand) assert(c.includes('data-karta-lage="okand"'), namn + ': cellen säger okänt');
+        if (namn === 'pausat' || namn === 'avvecklat') assert(!c.includes('data-karta-lage="vantar"'), namn + ': cellen väntar inte på dig');
+        if (namn === 'sparr') assert(c.includes('data-karta-lage="vantar"'), namn + ': cellen väntar på dig'); }
+    }
+  }
+
   // ---- (c) motsägelserna står som röda rader, en per post ----
   s = setup(bas()); await s.ctx.vyArbetsrum(P);
   const mh = sektion(s.h(), 'arbHuvud');
