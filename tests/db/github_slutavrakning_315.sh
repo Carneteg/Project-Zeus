@@ -27,6 +27,44 @@ echo '315 PASS: pre-traffic rollback restores runtime and disables final settlem
 $Q -d "$DB" -f "$REPO/supabase/migrations/315_github_slutavrakning.sql"
 $Q -d "$DB" -f "$REPO/supabase/migrations/315_github_slutavrakning.sql"
 $Q -d "$DB" -f "$DIR/github_slutavrakning_315.sql"
+# Each mutation is confined to its own transaction, rolled back on failure/exit.
+# S7 removes the pending CASE branch; S7b removes its cross-month inclusion.
+for mutation in S7 S7b; do
+  if {
+    cat <<'SQL'
+begin;
+SQL
+    printf "select set_config('test315.mutation','%s',true);\n" "$mutation"
+    cat <<'SQL'
+do $mutate_budget315$
+declare definition text; body text; changed text;
+begin
+  select pg_get_functiondef(oid),prosrc into definition,body from pg_proc
+    where oid='zeus_moln_manad_kostnad()'::regprocedure;
+  if current_setting('test315.mutation')='S7' then
+    changed:=replace(body,$branch$when avrakning_kravs_315 and slutavraknad_at_315 is null
+      then greatest(coalesce(reservation_sek_315,0),coalesce(kostnad_sek,0),
+        zeus_moln_korning_timeout_min(id)*coalesce((zeus_installning('moln.ore_per_minut')#>>'{}')::numeric,0)/100)
+    $branch$,'');
+  else
+    changed:=replace(body,'(avrakning_kravs_315 and slutavraknad_at_315 is null)','false');
+  end if;
+  if changed=body then raise exception '315 budget mutation not applied'; end if;
+  execute replace(definition,body,changed);
+end $mutate_budget315$;
+SQL
+    sed '/^\\set /d;/^begin;$/d;/^rollback;$/d' "$DIR/github_slutavrakning_315.sql"
+    echo 'rollback;'
+  } | $Q -d "$DB" >"$TMP/$mutation" 2>&1; then
+    echo "315 FAIL: budget mutation $mutation survived" >&2; exit 1
+  fi
+  case "$mutation" in
+    S7) expected='315 FAIL: pending terminal reservation is counted in the current month' ;;
+    S7b) expected='315 FAIL: pending terminal reservation survives a Stockholm month boundary' ;;
+  esac
+  grep -q "$expected" "$TMP/$mutation"
+  echo "315 PASS: budget mutation $mutation caught by its reservation case"
+done
 SELF=$($Q -At -d "$DB" -c "select count(*) filter(where ok)||'/'||count(*) from zeus_selftest_github_avrakning_315()")
 test "$SELF" = 5/5
 # Retain all 13 legacy behavior cases, with the pending-cost assertions updated in 315.

@@ -1,5 +1,18 @@
 # Läget och planen för Zeus
 
+## 14 november: #817:s tre granskningsfynd rättade, omläsning återstår
+
+Claude har faktiskt läst f4d7e949/e80d98db och lämnat villkorat godkännande
+med tre blockerare: Python-bind vid204, läsning av senaste GitHub-försök och
+provlucka för terminala reservationer över månadsskifte. Codex rättar i Python
+och provfiler; SQL315:s hash och drift-ja består.15 Pythonprov samt riktade
+mutationer är gröna. Isolerat315-prov:25/25 fall, S7/S7b fångade,5/5 och13/13,
+återställning, omkörning och samtidighet gröna. Full replay och slut-CI följs.
+Nativekvittot från tidigare pass gäller SQL och TypeScript/HTTP, inte
+Python-bindningen. Ingen merge, paus eller installation gjord. Claude behöver
+läsa om; införandet kräver kontrollerad paus före merge enligt granskningen.
+315 införs före809. Codex äger rättningen, Claude omläsning och workflowstart.
+
 ## 14 november: 315 slutverifierad internt, Claude och införande återstår
 
 PR #817: alla fyra obligatoriska CI-jobb gröna på f4d7e949 (43621729511).

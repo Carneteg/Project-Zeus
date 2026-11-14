@@ -53,12 +53,12 @@ def validate_run(run, run_id):
 def collect(get, run_id):
     """Fetch every job for exactly one completed attempt and recheck the run afterwards."""
     require(integer(run_id))
-    path = f'/actions/runs/{run_id}'
+    path = f'/actions/runs/{run_id}/attempts/1'
     before = get(path)
     validate_run(before, run_id)
     jobs, ids, total = [], set(), None
     for page in range(1, 12):
-        data = get(f'{path}/attempts/1/jobs?per_page=100&page={page}')
+        data = get(f'{path}/jobs?per_page=100&page={page}')
         require(isinstance(data, dict) and type(data.get('total_count')) is int
                 and 1 <= data['total_count'] <= 1000 and isinstance(data.get('jobs'), list))
         if total is None:
@@ -107,13 +107,16 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         raise Unverified('Oväntad omdirigering')
 
 
-def request_json(url, headers, body=None):
+def request_json(url, headers, body=None, *, allow_no_content=False):
     raw = None if body is None else json.dumps(body).encode()
     req = urllib.request.Request(url, data=raw, headers=headers, method='GET' if raw is None else 'POST')
     try:
         with urllib.request.build_opener(NoRedirect).open(req, timeout=30) as response:
             data = response.read(2_000_001)
             require(len(data) <= 2_000_000)
+            if response.status == 204:
+                require(allow_no_content and raw is not None and not data)
+                return None
             return json.loads(data)
     except Exception:
         raise Unverified('API-underlaget kunde inte hämtas') from None
@@ -123,7 +126,8 @@ def rpc(name, body):
     require(name in ('zeus_github_koppla_315', 'zeus_github_slutavrakna_315'))
     key = os.environ['SUPABASE_SERVICE_ROLE_KEY']
     return request_json('https://zxxxmxrhvhxpvgqebqhb.supabase.co/rest/v1/rpc/'+name,
-                        {'Authorization': 'Bearer '+key, 'apikey': key, 'Content-Type': 'application/json'}, body)
+                        {'Authorization': 'Bearer '+key, 'apikey': key, 'Content-Type': 'application/json'}, body,
+                        allow_no_content=name == 'zeus_github_koppla_315')
 
 
 def main():

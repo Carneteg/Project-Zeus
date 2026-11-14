@@ -73,6 +73,30 @@ begin
   r:=zeus_github_slutavrakna_315(receipt);
   perform pg_temp.assert315((r->>'kostnad_sek')::numeric=0.33
     and (select kostnad_sek=0.33 from zeus_moln_korningar where id=k),'fractional-ore price returns exactly the stored two-decimal SEK amount');
+  -- Independent expected amounts: deriving the expectation from this function itself
+  -- would let deletion of the pending-reservation branch survive (review S7).
+  -- Finish the preceding receipt fixture before creating another control run.
+  perform set_config('zeus.moln_korning_fn','1',true);
+  update zeus_moln_korningar set status='startad',startad_at=now() where id=k;
+  perform zeus_moln_klar(k,'klar',1,null);
+  held:=zeus_moln_manad_kostnad();
+  perform set_config('zeus.moln_korning_fn','1',true);
+  insert into zeus_moln_korningar(task_id,forsok) values(t,3) returning id into k;
+  perform zeus_github_koppla_315(k,31505);
+  perform set_config('zeus.moln_korning_fn','1',true);
+  update zeus_moln_korningar set status='startad',startad_at=now(),reservation_sek_315=123.45 where id=k;
+  perform zeus_moln_klar(k,'klar',1,null);
+  perform pg_temp.assert315((select kostnad_sek is null and reservation_sek_315=123.45 from zeus_moln_korningar where id=k)
+    and zeus_moln_manad_kostnad()=held+123.45,'pending terminal reservation is counted in the current month');
+  perform set_config('zeus.moln_korning_fn','1',true);
+  insert into zeus_moln_korningar(task_id,forsok,begard_at)
+    values(t,4,(date_trunc('month',now() at time zone 'Europe/Stockholm') at time zone 'Europe/Stockholm')-interval '2 days') returning id into k;
+  perform zeus_github_koppla_315(k,31506);
+  perform set_config('zeus.moln_korning_fn','1',true);
+  update zeus_moln_korningar set status='startad',startad_at=begard_at,reservation_sek_315=234.56 where id=k;
+  update zeus_moln_korningar set status='klar',klar_at=startad_at+interval '1 second' where id=k;
+  perform pg_temp.assert315((select kostnad_sek is null and reservation_sek_315=234.56 from zeus_moln_korningar where id=k)
+    and zeus_moln_manad_kostnad()=held+358.01,'pending terminal reservation survives a Stockholm month boundary');
   perform pg_temp.assert315(not has_function_privilege('authenticated','zeus_github_slutavrakna_315(jsonb)','EXECUTE')
     and not has_table_privilege('service_role','zeus_github_kvitton_315','INSERT')
     and not has_table_privilege('authenticated','zeus_github_priser_315','SELECT'),'API roles cannot write prices or receipts');

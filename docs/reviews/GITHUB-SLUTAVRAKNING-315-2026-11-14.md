@@ -169,3 +169,47 @@ Före slut-CI integrerades även main650a1a7, driftkvittot för313
 (körning43622330661). Dess DRIFT_JA313 och verkliga driftsstatus bevaras;
 315:s befintliga hashbundna ja läggs till separat. Alla88 grindprov
 och förberedelsen för315 är gröna efter integrationen. SQL315 är oförändrad.
+
+## Claudes blockerande slutgranskning och rättning
+
+[Claudes faktiska kommentar på #817](https://github.com/Carneteg/Project-Zeus/pull/817#issuecomment-6882411838)
+gäller både f4d7e949 och e80d98db: godkänn efter rättning, tre blockerare.
+Det tidigare nativeprovet verifierade SQL och PostgREST via en separat
+TypeScript-klient. Det provade **inte Python-klientens bind-läge** och
+fångade därför inte dess JSON-avkodning av en tom 204-kropp. Det tidigare
+kvittot är historiskt underlag, inget godkännande av hela Python-kedjan.
+
+1. `request_json` accepterar nu tom 204 endast när den anropas för den fasta
+   void-RPC:n zeus_github_koppla_315 med POST. Övriga anrop behöver fortsatt
+   ett JSON-underlag. Ett riktigt lokalt HTTP-prov kör main→bind→rpc→HTTP,
+   kontrollerar ett enda korrekt bindningsanrop och exit0 vid204. Tom200,
+   401,403 och500 godtas inte. Provet fångar även borttaget bindningsanrop.
+2. Både läsning och omkontroll hämtar /actions/runs/{id}/attempts/1.
+   Jobblistan hämtas från samma försök. Ett prov låter senaste försöket vara
+   pågående försök2 medan försök1 är avslutat; endast försök1 får avräknas.
+3. Budgetproven använder separata fasta belopp:123,45kr för en terminal,
+   ej slutavräknad körning i aktuell månad och234,56kr i föregående
+   Stockholmsmånad. Förväntat belopp beräknas inte från funktionen som provas.
+   Transaktionsbundna mutationer S7 (borttagen CASE-gren) och S7b
+   (borttagen inkludering över månadsskifte) måste få respektive prov att falla.
+
+Pythonregressionerna är reproducerade röda på e80d98db och gröna efter
+rättning.15 insamlar-/bindprov är gröna. Tre riktade Pythonmutationer
+(204-hantering bort, bindanrop bort, senaste försök återinfört) fångas.
+315:s isolerade PG16-prov passerar med exit0:25 bokföringsfall, båda
+budgetmutationerna S7/S7b,5/5 självtest,13/13 äldre molnfall, återställning
+före trafik, två återinstallationer, nekad återställning efter trafik,
+två samtidiga sessioner och skyddet mot okänd framtida funktionskälla.
+En full äldre databasreplay kör samtidigt; slutstatus följer i PR-kontrollerna.
+Provfixturen avslutar föregående kontrollkörning innan nästa skapas, så att
+spärren mot flera aktiva kontrollkörningar bevaras.
+Produktions-SQL315 och rollback är oförändrade; drift-ja ändras inte.
+
+Claude behöver läsa om rättningen. Före merge behövs det kontrollerade
+pausfönstret: molnet av, inga aktiva körningar, därefter merge och ordinarie
+driftflöde315, efterprov och en kontrollerad körning med verifierat pris.
+En reservationskurs räknas fortfarande inte som verifierat prisunderlag.
+Ingen paus eller annan produktionsskrivning har gjorts under rättningen.
+
+Rättningen integrerar även main0460d9a (#815:s klientändringar).
+Ingen SQL eller molnfunktion ändrades av den integrationen.

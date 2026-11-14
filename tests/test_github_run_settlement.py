@@ -22,14 +22,28 @@ class API:
 
     def __call__(self, path):
         self.paths.append(path)
-        if path == '/actions/runs/42':
+        if path == '/actions/runs/42/attempts/1':
             self.reads += 1
             return copy.deepcopy(self.after if self.reads > 1 and self.after is not None else self.run)
+        if not path.startswith('/actions/runs/42/attempts/1/jobs?per_page=100&page='):
+            raise AssertionError('Expected the immutable first-attempt endpoint: '+path)
         page = int(path.split('page=')[-1])
         return {'total_count': self.total, 'jobs': self.jobs[(page-1)*100:page*100]}
 
 
 class Completion(unittest.TestCase):
+    def test_first_attempt_can_settle_while_latest_attempt_is_running(self):
+        api = API()
+        def get(path):
+            if path == '/actions/runs/42':
+                return RUN | {'run_attempt': 2, 'status': 'in_progress'}
+            return api(path)
+        receipt = s.collect(get, 42)
+        self.assertEqual(receipt['attempt'], 1)
+        self.assertEqual(api.paths, ['/actions/runs/42/attempts/1',
+                                    '/actions/runs/42/attempts/1/jobs?per_page=100&page=1',
+                                    '/actions/runs/42/attempts/1'])
+
     def test_full_job_time_includes_setup_and_post_actions(self):
         out = s.collect(API(), 42)
         self.assertEqual(out['jobs'][0]['completed_at'], '2026-11-14T10:04:01Z')
@@ -80,12 +94,61 @@ class Completion(unittest.TestCase):
         with self.assertRaises(s.Unverified):
             s.collect(unavailable, 42)
 
-    def test_recheck_catches_rerun_and_late_job_changes(self):
+    def test_recheck_rejects_changed_first_attempt_receipt(self):
         for key, value in [('run_attempt', 2), ('status', 'in_progress'), ('updated_at', '2026-11-14T10:07:00Z')]:
             with self.subTest(key=key), self.assertRaises(s.Unverified):
                 s.collect(API(after=RUN | {key: value}), 42)
 
 class EntryPoint(unittest.TestCase):
+    def test_bind_posts_once_and_accepts_real_empty_204(self):
+        self.bind_http(204, b'', 0)
+
+    def test_bind_does_not_accept_empty_200_or_http_failure(self):
+        for status in (200, 401, 403, 500):
+            with self.subTest(status=status):
+                self.bind_http(status, b'', 1)
+
+    def bind_http(self, status, response_body, expected_exit):
+        import json
+        import threading
+        import urllib.request
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        from unittest.mock import patch
+        requests = []
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers['Content-Length']))
+                requests.append((self.path, json.loads(body)))
+                self.send_response(status)
+                self.end_headers()
+                self.wfile.write(response_body)
+            def log_message(self, *_args):
+                pass
+        server = HTTPServer(('127.0.0.1', 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), s.NoRedirect)
+        class LocalTransport:
+            def open(self, request, timeout):
+                expected = 'https://zxxxmxrhvhxpvgqebqhb.supabase.co/rest/v1/rpc/zeus_github_koppla_315'
+                if request.full_url != expected:
+                    raise AssertionError('Unexpected RPC target')
+                local = urllib.request.Request('http://127.0.0.1:'+str(server.server_port)+'/bind',
+                                               data=request.data, headers=dict(request.header_items()), method=request.method)
+                return opener.open(local, timeout=timeout)
+        env = self.env('workflow_dispatch') | {'GITHUB_RUN_ATTEMPT': '1', 'GITHUB_RUN_ID': '42',
+              'ZEUS_KORNING_ID': '00000000-0000-4000-8000-000000000315',
+              'SUPABASE_SERVICE_ROLE_KEY': 'synthetic-only'}
+        try:
+            with patch.dict(s.os.environ, env, clear=True), patch.object(s.sys, 'argv', ['tool', 'bind']), \
+                    patch.object(s.urllib.request, 'build_opener', return_value=LocalTransport()):
+                self.assertEqual(s.main(), expected_exit)
+            self.assertEqual(requests, [('/bind', {'p_korning': env['ZEUS_KORNING_ID'], 'p_run_id': 42})])
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
     def env(self, mode='workflow_run'):
         return {'GITHUB_REPOSITORY': s.REPO, 'GITHUB_REF': 'refs/heads/main',
                 'GITHUB_EVENT_NAME': mode, 'ZEUS_COMPLETED_RUN_ID': '42',
