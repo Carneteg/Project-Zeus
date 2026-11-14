@@ -9,9 +9,8 @@ alla jobb kan prissättas med verifierat underlag. Reservationer ligger kvar.
 molnfall och tvåsessions-/återställningsproven är gröna lokalt. Deno blockeras
 av JSR-hämtningen. Det är intern verifiering; inget är infört.
 Codex bygger på `codex/github-final-settlement-315-20261114`; #809 ligger kvar
-vid sina redovisade införandehinder. Ingen ytterligare PR skapas medan antalet
-öppna arbets-PR:er överskrider taket tre. Slut-CI, nativeprov, Claudes slutläsning och separat
-driftbeslut återstår. Ingen produktionsändring eller ny prissättning.
+vid sina redovisade införandehinder. Tobias har uttryckligen godkänt en tillfällig extra PR för315 och beställt
+slutverifiering/införande före809. Hashbundet ja är registrerat. Slut-CI, nativeprov, Claudes slutläsning återstår; driftbeslutet finns för exakt SQL. Ingen produktionsändring eller ny prissättning.
 [Underlag och återställning](../reviews/GITHUB-SLUTAVRAKNING-315-2026-11-14.md).
 
 

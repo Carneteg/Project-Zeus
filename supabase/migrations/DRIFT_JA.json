@@ -346,6 +346,13 @@
       "citat": "#811 ja, 312 drift ja",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-14, efter Codex granskning utan fynd på #811 (a4d816f4) och grön CI på exakt head. Avgränsad till oförändrad SQL312 med nedanstående SHA256: zeus_projekt_paus_slutfor låser board_projects (for no key update) före zeus_projekt_paus; i övrigt 210:s funktion ordagrant, samt självtestet zeus_selftest_paus_lasordning_312. Inga tabeller eller rader ändras. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "221d44c797f53b23aa7034583d77c2af3a266b35af134f6e7314076e49a7c1f2"
+    },
+    "315": {
+      "datum": "2026-11-14",
+      "citat": "Gör slutverifiering och införande och sedan nedan",
+      "kalla": "Tobias i aktuell Codex-chatt efter slutrapport för kandidat315 på grenen codex/github-final-settlement-315-20261114. Beställer slutverifiering och införande av315 före rättning/införande av809. Gäller exakt SQL och rollback nedan. Motpartsläsning, native isolerat prov, grönt slut-CI, pausat införandefönster och ordinarie driftgrindar består; ingen installation påstås. Tillfälligt undantag för en extra PR315 godkänt separat i samma chatt.",
+      "sql_sha256": "9e8eb6c5c8e84c169441853a340b0863b2661a650043bf6d79b1da77b02d54cf",
+      "rollback_sha256": "1dcc19bc3ee3ab37b218e1ccc707ddb8892c78c4f0fcc72646e3f94aa1f59d6d"
     }
   },
   "readback_environment_audit": {

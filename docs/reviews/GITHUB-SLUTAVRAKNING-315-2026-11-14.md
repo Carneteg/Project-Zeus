@@ -80,8 +80,9 @@ Befintlig historia flaggas inte om och avräknas inte retroaktivt.
 ## Införande, begränsningar och återställning
 
 Kritisk/C-listad ändring: bokföring, budgetläsning, guard och workflows.
-Ingen DRIFT_JA-post, ägarbekräftelse för drift, merge eller installation
-följer av byggbeställningen. SQL315 måste införas genom ordinarie driftflöde
+Tobias har därefter uttryckligen beställt slutverifiering och införande
+av315 före809. Det ja:et är registrerat i DRIFT_JA.json med oförändrad
+SQL-SHA256 9e8eb6c5…2d54cf. Ingen installation påstås. SQL315 måste införas genom ordinarie driftflöde
 innan de två körflödena använder bindnings-RPC:n. Införandet ska ske med molnet pausat
 och utan pågående körningar före merge; bindningssteget stoppar uppdragsarbete
 om databassidan saknas. Molnet får inte aktiveras under mellanläget. Ordinarie slut-CI, native isolerat prov, Claude Codes
@@ -104,7 +105,13 @@ gammal budgetkod: stoppa nya starter och behåll avräkning/vakter medan en
 versionsbunden rättning förbereds. Detta behöver ingå i driftsbeslutet.
 
 Vid slutavstämningen var PR-taket överskridet.
-Taket är tre arbets-PR:er; ingen ytterligare PR skapas här. 314 är upplåtet åt #814,
+Taket är tre arbets-PR:er. Tobias har uttryckligen godkänt ett tillfälligt
+undantag: ”Tillåt tillfälligt en extra PR för 315”. En draft-PR för315 öppnas
+för slut-CI och slutgranskning. 314 är upplåtet åt #814,
 vilket är varför denna kandidat flyttades till 315 före första push. Codex
-färdigställer och pushar grenen utan att utöka PR-kön. Faktisk CI-/chattkostnad
+följer upp den särskilt godkända315-PR:en. Faktisk CI-/chattkostnad
 är okänd; inga nya betalda modellprov eller Supabase-grenar har skapats för 315.
+
+Integrerad med main 13a0707 (313). 315:s SQL, workflows och insamlare är
+oförändrade efter den lokala verifieringen; CI verifierar den integrerade
+provkedjan med313. Native isolerat prov pågår på datalös gren.

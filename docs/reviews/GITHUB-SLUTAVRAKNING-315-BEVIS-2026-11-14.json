@@ -15,8 +15,7 @@
     "tests/db/github_slutavrakning_315_fore.sql": "dc9690d1bb38dbd2da45d2d1439279e64ee0e8b234b7400562149f5f14758785",
     "tests/test_github_run_settlement.py": "e1a30927527afafb6a13ec02b4e38dfcd29732b117a6900b14973c8557e718fa",
     "cloud/test_workflow_secret_boundary.py": "889f9580821e527cc407edfe8c0163a0fb50d8ea24b4a0f404b46a9e2b05cf31",
-    "cloud/test_workflow_secret_discovery.py": "b6d0f88a5752e1a717003003bd67648d5a26d6ea815180ed3e65ebad9b624026",
-    "tests/db/selftest.sh": "8a5fe97985311fd94921ea5f92c456e493822bee3637167001cc1c4ee20d3c17"
+    "cloud/test_workflow_secret_discovery.py": "b6d0f88a5752e1a717003003bd67648d5a26d6ea815180ed3e65ebad9b624026"
   },
   "tests": {
     "targeted_python": {
@@ -56,11 +55,19 @@
   "deployment": {
     "merged": false,
     "installed": false,
-    "DRIFT_JA_added": false,
+    "DRIFT_JA_added": true,
     "native_postgrest_test": false,
     "new_model_or_provider_calls": 0,
     "new_supabase_branches": 0,
     "CI_and_chat_cost": "unknown",
-    "PR_creation": "blocked by existing PR cap"
+    "PR_creation": "explicit temporary extra PR315 approved",
+    "owner_approval": "Gör slutverifiering och införande och sedan nedan"
+  },
+  "local_replay_harness_sha256": "8a5fe97985311fd94921ea5f92c456e493822bee3637167001cc1c4ee20d3c17",
+  "integration": {
+    "main": "13a0707f00438e9f9d6e077426365610cf4c0e9a",
+    "test_harness_sha256": "505c38db9bef2dc0df29edd8b861af8fa72dd67e87a599ae52b6d39e250a86ef",
+    "315_payload_changed": false,
+    "final_CI": "pending"
   }
 }
