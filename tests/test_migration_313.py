@@ -111,7 +111,11 @@ class Migration313(unittest.TestCase):
         self.assertIn("Advisors väntas bli 20/0/160/1 från 20/0/160/1", ordning)
         self.assertTrue({"308", "210", "226", "237", "250", "280"} <= set(z.forutsattningar("313", MIG, status)))
         drift_ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))
-        self.assertNotIn("313", drift_ja["migrationer"])
+        if "313" in drift_ja["migrationer"]:
+            fil = (ROOT / "supabase/migrations/313_projektlage_kantfall.sql").read_bytes()
+            self.assertEqual(drift_ja["migrationer"]["313"]["sql_sha256"], hashlib.sha256(fil).hexdigest())
+        else:
+            self.assertIn("Ej i drift; drift-ja saknas i DRIFT_JA.json.", ordning)
 
 
 if __name__ == "__main__":
