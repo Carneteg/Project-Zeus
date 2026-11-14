@@ -1390,7 +1390,8 @@ _PA_LOGGEN = re.compile(
     # materialized view, type, unique index ...) börjar med zeus_ddl_logg. "on" räknas aldrig som typord, så ett
     # index med annat namn på loggen (som vakten loggar) undantas inte.
     r"|(?:(?!on\b)[a-z_]+\s+){1,4}?(?:concurrently\s+)?(?:if\s+(?:not\s+)?exists\s+)?(?:only\s+)?"
-    r"(?:public\.)?zeus_ddl_logg\w*(?![\w.]))", re.I | re.S)
+    # Codex på #814: bara ett mål i objektlistan; "drop table zeus_ddl_logg_x, kunder" loggar kunder.
+    r"(?:public\.)?zeus_ddl_logg\w*(?![\w.])(?!\s*,))", re.I | re.S)
 
 
 def har_schemaandring(text):
