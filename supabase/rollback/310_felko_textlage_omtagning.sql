@@ -1,7 +1,7 @@
 -- Rollback 310: återställ känd föreversion, behåll händelsehistorik.
 
-do $$ begin if to_regprocedure('public.zeus_selftest_felko_omtagning_725()') is not null and (select md5(prosrc) from pg_proc where oid=to_regprocedure('public.zeus_selftest_felko_omtagning_725()')) is distinct from 'c24cd1403d895a4a1f050107f8a73599' then raise exception '725: selftest source changed; stop'; end if; end $$;
-do $$ begin if exists(select 1 from pg_proc where oid='public.zeus_felko_atgard(uuid,text)'::regprocedure and md5(prosrc) not in ('feb0e20cc204e73c77f65d8a4ccb753c','4077a0b1c756d0e5d46200d0eb590978')) then raise exception '725: felko source changed; stop'; end if; end $$;
+do $$ begin if to_regprocedure('public.zeus_selftest_felko_omtagning_725()') is not null and (select md5(prosrc) from pg_proc where oid=to_regprocedure('public.zeus_selftest_felko_omtagning_725()')) is distinct from '2b0a961ebfe0a72b1a45d208b4173113' then raise exception '725: selftest source changed; stop'; end if; end $$;
+do $$ begin if exists(select 1 from pg_proc where oid='public.zeus_felko_atgard(uuid,text)'::regprocedure and md5(prosrc) not in ('feb0e20cc204e73c77f65d8a4ccb753c','3e5610b61293f69d1a9fd0f9c49f97f8')) then raise exception '725: felko source changed; stop'; end if; end $$;
 
 do $$ begin
  if md5(pg_get_viewdef('public.zeus_handelselogg'::regclass,true)) not in

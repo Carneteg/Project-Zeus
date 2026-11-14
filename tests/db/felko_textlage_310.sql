@@ -11,9 +11,9 @@ create temp table result310 as select * from zeus_selftest_felko_omtagning_725()
 do $check310$
 declare definition text; mutated text; successes int; total int;
 begin
- if (select count(*) from result310)<>12 or exists(select 1 from result310 where not ok)
- or (select sum(split_part(detalj,' ',1)::int) from result310)<>89 then
-  raise exception '310: expected12/12 and89 behavioural assertions';
+ if (select count(*) from result310)<>13 or exists(select 1 from result310 where not ok)
+ or (select sum(split_part(detalj,' ',1)::int) from result310)<>94 then
+  raise exception '310: expected 13/13 and 94 behavioural assertions';
  end if;
  if to_regclass('agent_events_moln_begaran_310') is null then
   raise exception '310: recent-event index missing';
@@ -25,13 +25,28 @@ begin
  begin
   execute mutated;
   select count(*),count(*)filter(where ok) into total,successes from zeus_selftest_felko_omtagning_725();
-  if total<>12 or successes<>2 then raise exception '310: late epoch mutation escaped (%/%)',successes,total;end if;
+  if total<>13 or successes<>2 then raise exception '310: late epoch mutation escaped (%/%)',successes,total;end if;
   raise exception using errcode='ZX310',message='310 mutation rollback';
  exception when sqlstate 'ZX310' then null;
  end;
  if pg_get_functiondef('zeus_felko_atgard(uuid,text)'::regprocedure)<>definition then
   raise exception '310: RPC mutation not restored';
  end if;
- raise notice '310:12/12,89assertions; late epoch mutation2/12; RPC restored';
+ -- Granskningen av 6b1525a9: epoken ska ligga strikt före körningen som triggern begär i samma anrop.
+ mutated:=replace(definition,'now()-interval ''1 microsecond''','now()');
+ if mutated=definition then raise exception '310: strict-epoch anchor missing';end if;
+ begin
+  execute mutated;
+  select count(*),count(*)filter(where ok) into total,successes from zeus_selftest_felko_omtagning_725();
+  if total<>13 or successes<>12 or exists(select 1 from zeus_selftest_felko_omtagning_725()
+     where not ok and test<>'725: in-call run fails before claim and is not re-selected') then
+   raise exception '310: same-time epoch mutation escaped (%/%)',successes,total;end if;
+  raise exception using errcode='ZX310',message='310 mutation rollback';
+ exception when sqlstate 'ZX310' then null;
+ end;
+ if pg_get_functiondef('zeus_felko_atgard(uuid,text)'::regprocedure)<>definition then
+  raise exception '310: RPC mutation not restored';
+ end if;
+ raise notice '310: 13/13, 94 assertions; late epoch mutation 2/13; same-time epoch mutation 12/13; RPC restored';
 end $check310$;
 rollback;
