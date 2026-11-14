@@ -70,9 +70,10 @@ class Migration307(unittest.TestCase):
     def test_status(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
         ordning = status["driftordning"]["307"]
-        self.assertIn("Kräver 026, 081 och 210", ordning)
+        self.assertIn("Kräver 081 och 210", ordning)
+        self.assertIn("026:s trigger board_projects_phase", ordning)
         self.assertIn("3. Yes", ordning)
-        self.assertEqual(sorted(set(z.forutsattningar("307", MIG, status))), ["026", "081", "210", "306"])
+        self.assertEqual(sorted(set(z.forutsattningar("307", MIG, status))), ["081", "210", "306"])
 
 
 if __name__ == "__main__":
