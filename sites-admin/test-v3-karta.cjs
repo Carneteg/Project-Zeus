@@ -257,9 +257,13 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar, vanta } = 
   }
 
   // Tom databas: inget väntar, inget påhittat.
-  s = setup({ board_projects:[{id:U(99),slug:'project-zeus'}], zeus_beslutsko: [], zeus_roadmap: [], zeus_audit: [], zeus_cell_ekonomi: [], zeus_cell_styrning: [], zeus_felko: [], zeus_handelselogg: [], zeus_claude_instruktioner: [] });
+  // Projektens läge (308) är läst och tomt; utan läget är det som väntar okänt, aldrig "inget väntar" (Codex på #815).
+  const tom = { board_projects:[{id:U(99),slug:'project-zeus'}], zeus_beslutsko: [], zeus_roadmap: [], zeus_audit: [], zeus_cell_ekonomi: [], zeus_cell_styrning: [], zeus_felko: [], zeus_handelselogg: [], zeus_claude_instruktioner: [], lage: [] };
+  s = setup(tom);
   await s.ctx.vyKarta(); h = s.h();
   assert(h.includes('Inget väntar på dig just nu') && h.includes('Inget pågår i roadmapen') && !h.includes('uppdrag i felkön'), 'tomt läge');
+  s = setup({ ...tom, lage: undefined }); await s.ctx.vyKarta(); h = s.h();
+  assert(!h.includes('Inget väntar på dig just nu') && h.includes('<b>Projektens läge</b>'), 'okänt läge: rutan säger okänt, inte att inget väntar');
 
   // En källa som inte kan läsas är okänd, inte tom, och resten ritas ändå.
   s = setup(bas(), 'zeus_beslutsko');

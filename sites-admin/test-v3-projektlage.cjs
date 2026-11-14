@@ -110,7 +110,17 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
 
   s = setup(bas()); await s.ctx.vyKarta(); s.ctx.oppna('cell:' + P);
   const kp = s.panel();
-  assert(kp.includes('data-karta-lage="vantar"') && kp.includes('2 saker i cellen väntar på dig: Godkänn byggplanen; Repot kan inte läsas.') && kp.includes('Svara i beslutskön (2 väntar)'), 'Zeus just nu: samma två saker väntar');
+  assert(kp.includes('data-karta-lage="vantar"') && kp.includes('2 saker i cellen väntar på dig: Godkänn byggplanen; Repot kan inte läsas.') && kp.includes('Svara i beslutskön (1 väntar)') && kp.includes('Öppna åtgärdslistan (1 ärende)'), 'Zeus just nu: samma två saker väntar');
+  // Codex på #815: åtgärderna per källa. Ärendet leder till Cockpitens åtgärdslista, beslutet till beslutskön.
+  assert(kp.includes('href="#cockpit">Öppna åtgärdslistan (1 ärende) →') && kp.includes('href="#beslut">Svara i beslutskön (1 väntar) →'), 'ärendet leder till #cockpit, beslutet till #beslut');
+  {
+    // Bara ett ärende: ingen länk till beslutskön, och sidans ruta "Väntar på dig" visar ärendet fast kön är tom.
+    const d = bas(); d.zeus_beslutsko = [];
+    d.lage = [{ ...LAGE_P, vantar_pa_dig: [LAGE_P.vantar_pa_dig[1]], antal_vantar: 1 }, LAGE_Q];
+    const t = setup(d); await t.ctx.vyKarta(); const sida = t.h(); t.ctx.oppna('cell:' + P); const cp = t.panel();
+    assert(cp.includes('Öppna åtgärdslistan (1 ärende)') && !cp.includes('Svara i beslutskön'), 'bara ärende: ingen beslutsköslänk');
+    assert(!sida.includes('Inget väntar på dig just nu') && sida.includes('Repot kan inte läsas') && sida.includes('Ärende'), 'sidans ruta visar ärendet ur läget');
+  }
   s.ctx.oppna('cell:' + Q);
   assert(s.panel().includes('data-karta-lage="ok"') && s.panel().includes('inget väntar på dig'), 'Zeus just nu: inget väntar för Beta');
 
@@ -157,7 +167,10 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
     assert.strictEqual(s.ctx.ckProjektModell(s.ctx.ckData()).projekt.find((q) => q.p.project_id === P).behov, true, station + ': Cockpit behov');
     assert(fkRad(nbsp(s.ctx.fkHem(s.ctx.ckData())), 'Alfa').includes('fk-projektlage">Behöver dig<'), station + ': hemlistan säger Behöver dig');
     aldrigInget(kortAv(h, P), 'Cockpit');
-    s = setup(d()); await s.ctx.vyKarta(); s.ctx.oppna('cell:' + P); h = s.panel();
+    s = setup(d()); await s.ctx.vyKarta();
+    // Sidans ruta "Väntar på dig": beslutskön är tom, men nästa steg väntar (Codex på #815).
+    assert(s.h().includes('<b>' + nasta) && !s.h().includes('Inget väntar på dig just nu'), station + ': sidans ruta visar nästa steg');
+    s.ctx.oppna('cell:' + P); h = s.panel();
     assert(h.includes('data-karta-lage="vantar"') && h.includes('1 sak i cellen väntar på dig: ' + nasta + '.') && h.includes('Nästa steg i Arbetsrum') && !h.includes('Svara i beslutskön'), station + ': Zeus just nu visar nästa steg');
     aldrigInget(h, 'Zeus just nu');
   }

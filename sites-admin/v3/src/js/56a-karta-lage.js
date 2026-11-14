@@ -90,9 +90,12 @@ function kartaCellLage(c,D){
  const pid=c.project_id,atgarder=[{t:'Öppna cellens Styrning',h:'#projekt/'+pid+'/styrning'},{t:'Öppna Arbetsrum',h:'#projekt/'+pid+'/arbetsrum'}];
  const lr=D.lage&&!D.lage.fel?lageRad(pid,D.lage.data):undefined;
  const fragor=lageAntalVantar(lr);
- const svar=lageKant(lr)?lr.vantar_pa_dig.length:0; // poster i beslutskön eller åtgärdslistan, inte nästa steg
- if(svar)atgarder.unshift({t:'Svara i beslutskön ('+svar+' väntar)',h:'#beslut'});
- else if(fragor)atgarder.unshift({t:'Nästa steg i Arbetsrum',h:'#projekt/'+pid+'/arbetsrum'});
+ // Åtgärderna per källa (Codex på #815): ägarens ärenden visas i Cockpitens åtgärdslista, beslut i beslutskön, och
+ // vantar_dig utan poster (nästa steg) i Arbetsrum. Var och en räknas för sig.
+ const dig=lageDig(lr)||[],arenden=dig.filter(v=>v.kalla==='arende').length,nasta=dig.some(v=>v.kalla==='nasta_steg'),beslut=dig.length-arenden-(nasta?1:0);
+ if(nasta)atgarder.unshift({t:'Nästa steg i Arbetsrum',h:'#projekt/'+pid+'/arbetsrum'});
+ if(arenden)atgarder.unshift({t:'Öppna åtgärdslistan ('+arenden+' '+(arenden===1?'ärende':'ärenden')+')',h:'#cockpit'});
+ if(beslut)atgarder.unshift({t:'Svara i beslutskön ('+beslut+' väntar)',h:'#beslut'});
  if(D.audit.fel)return {lage:{niva:'okand',text:'Audit kunde inte läsas; cellens läge är okänt.'},fel:[],atgarder};
  const rader=D.audit.data.filter(a=>a.project_id===pid),roda=rader.filter(a=>a.lage==='fel'),gula=rader.filter(a=>a.lage==='varning');
  const namn=String(c.namn).split(':')[0];

@@ -107,6 +107,13 @@ function kartaCell(c,s,D){
   +'<span>'+esc(steg)+(grind?' · '+esc(grind):'')+'</span>'
   +'<span>Budget '+cellBudgetText(c,D.celler.data)+' · förbrukat '+kr(c.forbrukat_totalt_sek)+' · intäkt '+kr(c.intakt_verifierad_sek)+'</span></div>';
 }
+// Det som väntar på dig i projektens läge men inte i beslutskön (ärenden och nästa steg vid vantar_dig utan poster).
+// null när läget är okänt.
+function kartaLageExtra(ko,lage){
+ if(!lage||lage.fel||!lage.data)return null;
+ const iKo=new Set(ko&&!ko.fel&&Array.isArray(ko.data)?ko.data.map(r=>r.id):[]);
+ return [...lage.data.values()].flatMap(r=>(lageDig(r)||[]).filter(v=>!v.id||!iKo.has(v.id)).map(v=>({r,v})));
+}
 function kartaRad(k,o,chip,chipKlass,under){
  return '<li class="karta-rad klickbar"'+kartaReg(k,o)+'><span class="chip '+chipKlass+'">'+esc(chip)+'</span><b>'+esc(o.rubrik)+kartaMarke(k)+'</b>'+(under?'<span class="dampad">'+esc(under)+'</span>':'')+kartaSvarHtml(o,false)+'</li>';
 }
@@ -153,9 +160,17 @@ async function vyKarta(){
  h+='<section class="karta-lage" aria-label="Läget nu">';
  // Väntar på dig
  h+='<div class="kort vantar"><h2>Väntar på dig</h2><ul class="karta-lista">';
+ // Codex på #815: det som väntar per projekt i läget (308) men inte står i beslutskön, alltså ägarens ärenden och
+ // vantar_dig utan poster (nästa steg), står också här. Okänt läge eller okänd kö är okänt, aldrig "inget väntar".
+ const lageExtra=kartaLageExtra(ko,lage);
  if(ko.fel)h+=kartaOkand('Beslutskön',ko.fel);
- else if(!ko.data.length)h+='<li class="karta-rad"><span class="dampad">Inget väntar på dig just nu.</span></li>';
- else h+=sorteraKo(ko.data).slice(0,6).map(r=>kartaRad('beslut:'+r.id,{rubrik:r.rubrik,text:r.beskrivning||'',
+ if(lageExtra===null)h+=kartaOkand('Projektens läge',lage.fel||LAGE_OKAND);
+ else h+=lageExtra.map(({r,v})=>kartaRad('lage:'+r.project_id+':'+(v.id||'nasta'),{rubrik:lageVantarText(v),text:r.projekt+'. '+(r.varfor||''),
+   lage:{niva:'vantar',text:v.kalla==='arende'?'Ett ärende väntar på dig i Cockpitens åtgärdslista.':'Projektets nästa steg väntar på dig.'},
+   atgarder:[{t:v.kalla==='arende'?'Öppna åtgärdslistan':'Öppna Arbetsrum',h:lageVantarHref(v,r.project_id)}],exempel:'Ta det här efter del 2.',projekt:r.project_id},
+   String(r.projekt||'Projekt').split(':')[0],'projekt',v.kalla==='arende'?'Ärende':'Nästa steg')).join('');
+ if(!ko.fel&&lageExtra!==null&&!ko.data.length&&!lageExtra.length)h+='<li class="karta-rad"><span class="dampad">Inget väntar på dig just nu.</span></li>';
+ else if(!ko.fel&&ko.data.length)h+=sorteraKo(ko.data).slice(0,6).map(r=>kartaRad('beslut:'+r.id,{rubrik:r.rubrik,text:r.beskrivning||'',
    lage:{niva:'vantar',text:'Frågan väntar på ditt svar.'+(r.prioritet==='hog'?' Hög prioritet.':'')+(r.forfaller_at?' Svara senast '+tid(r.forfaller_at)+'.':'')+(r.belopp_sek!=null&&r.belopp_sek!==''?' Belopp '+kr(r.belopp_sek)+'.':'')},
    atgarder:[{t:'Svara i beslutskön',h:'#beslut'}],exempel:'Vänta med det här tills del 2 är klar.',projekt:r.project_id||null,svar:r.kalla==='agarbeslut'?r.id:null},
    r.niva==='projekt'?String(r.projekt||'Projekt').split(':')[0]:'Zeus',r.prioritet==='hog'?'hog':r.niva==='projekt'?'projekt':'zeus',r.forfaller_at?'Svara senast '+tid(r.forfaller_at):'')).join('')
