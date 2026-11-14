@@ -13,7 +13,7 @@ function base(){
   grupp:'vantar',ansvarig:'Gemini',blockerare:'Blockerad av granskning',nasta:'Gemini granskar exakt head',konsekvens:'Baslinjefrågan och projektet väntar',
   beslut_id:null,giltigt_ja:false,resultat_verifierat:false};
  return {arbete:{data:[{nyckel:'pr-666',typ:'pr',pr:666,sak:'Baslinjehinder',head_sha:HEAD,pr_lage:'oppen',synkad_at:m.kontrollerad_at,lank:m.lank}],fel:null},
-  arenden:{data:[{id:UUID,underlag:m}],fel:null},svar:{data:[],fel:null},ko:{data:[],fel:null},larm:{data:[],fel:null},lastAt:NOW};
+  arenden:{data:[{id:UUID,underlag:m}],fel:null},svar:{data:[],fel:null},ko:{data:[],fel:null},larm:{data:[],fel:null},agar:{data:[],fel:null},lastAt:NOW};
 }
 const d={beslut:[]},c=env();let tests=0;
 function test(name,fn){fn();tests++;console.log('ok '+name);}
@@ -44,7 +44,7 @@ test('new head cannot inherit old approval',()=>{
  const b=c.project(d,s,NOW);assert.equal(b.antal.nu,0);assert.equal(b.grupper.kommande[0].knapp,null);
 });
 test('every read error yields unknown counts, never zero',()=>{
- for(const key of ['arbete','arenden','svar','ko','larm']){
+ for(const key of ['arbete','arenden','svar','ko','larm','agar']){
   const s=question(ready());s[key]={data:null,fel:key+' läsfel'};
   const b=c.project(d,s,NOW);assert.equal(b.antal.nu,null);assert.equal(b.antal.vantar,null);assert.equal(b.antal.kommande,null);
   assert.equal(Object.values(b.grupper).flat().some(r=>r.knapp),false);
@@ -54,6 +54,27 @@ test('306: an open read-failure alarm needs the owner now, with hinder and attem
  const s=base();s.larm.data=[{id:UUID,rubrik:'Repot kan inte läsas: Mingle',status:'oppen',senast_sedd_at:new Date(NOW).toISOString(),hinder:'nätverket svarade inte',forsok:'294'}];
  const b=c.project(d,s,NOW),r=b.grupper.nu[0];assert.equal(b.antal.nu,1);assert.equal(r.rubrik,'Repot kan inte läsas: Mingle');
  assert.match(r.blockerare,/nätverket svarade inte/);assert.match(r.konsekvens,/294/);assert.match(r.nasta,/workern/);assert.equal(r.knapp,null);
+});
+// Codex på #815: ägarens öppna ärenden med 308:s urval (ansvarig agaren, öppen eller pågår, knutet till ett projekt,
+// inte speglat som 269-fråga) står under "Behöver min åtgärd nu", så länken #cockpit från läget leder till ärendet.
+const PID='00000000-0000-4000-8000-000000000050',A=n=>'00000000-0000-4000-8000-0000000009'+String(n).padStart(2,'0');
+const agarRad=(n,extra={})=>({id:A(n),kalla:'agarfraga',ansvarig:'agaren',status:'oppen',rubrik:'Ärende '+n,nasta_atgard:'Bestäm om repot ska flyttas',project_id:PID,skapad_at:new Date(NOW).toISOString(),senast_sedd_at:new Date(NOW).toISOString(),...extra});
+test('owner issues with 308 selection need the owner now, linked to the project',()=>{
+ const s=base();s.agar.data=[agarRad(1),agarRad(2,{status:'pagar'})];
+ const b=c.project(d,s,NOW),ids=b.grupper.nu.map(r=>r.id);
+ assert.equal(ids.join(),['arende-'+A(1),'arende-'+A(2)].join());assert.equal(b.antal.nu,2);
+ const r=b.grupper.nu[0];assert.equal(r.ansvarig,'Du');assert.equal(r.nasta,'Bestäm om repot ska flyttas');assert.equal(r.knapp,null);
+ assert.equal(r.bevis[0].url,'#projekt/'+PID+'/arbetsrum');
+});
+test('owner issues outside the 308 selection are not shown, and nothing is shown twice',()=>{
+ const s=base();
+ s.larm.data=[{id:A(10),rubrik:'Repot kan inte läsas: Mingle',status:'oppen',senast_sedd_at:new Date(NOW).toISOString(),hinder:'nätverket',forsok:'3'}];
+ s.agar.data=[agarRad(10,{kalla:'underlag_vakt'}),agarRad(11,{status:'lost'}),agarRad(12,{project_id:null}),agarRad(13,{ansvarig:'zeus'}),agarRad(14),agarRad(15),agarRad(16)];
+ s.svar.data=[{id:A(90),typ:'ovrigt',status:'vantar',bunt:'utredning269:'+A(14)},{id:A(91),typ:'ovrigt',status:'ja',bunt:'utredning269:'+A(15)}];
+ const dd={beslut:[],projekt:[{project_id:'00000000-0000-4000-8000-000000000051',status:'dödad'}]};
+ s.agar.data[6].project_id='00000000-0000-4000-8000-000000000051';
+ const ids=c.project(dd,s,NOW).grupper.nu.map(r=>r.id);
+ assert.equal(ids.join(),['larm-'+A(10),'arende-'+A(15)].join(),'underlagsvakten en gång (som förut), 269-speglad, stängd, utan projekt, Zeus och dödat bort: '+ids);
 });
 test('no snapshot is unknown, not an empty queue',()=>{assert.equal(c.project(d,null,NOW).antal.nu,null);});
 test('merge alone is not resolved',()=>{

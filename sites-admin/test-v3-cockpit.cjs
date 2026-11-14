@@ -296,7 +296,7 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   assert(h.includes('href="#ekonomi"') && h.includes('href="#projekt/' + P1 + '/styrning"') && h.includes('nu 500 kr'), 'auktoritet länkar till Ekonomi och Styrning med verkligt tak');
   s.ctx.ckOppnaModal('stoppa', P1);
   assert(s.h().includes('Öppna Styrning för att stoppa'), 'kill går via Styrning');
-  const fore2 = s.rpc.filter(([n]) => n !== 'zeus_projekt_puls').length;
+  const fore2 = s.rpc.filter(([n]) => !['zeus_projekt_puls', 'zeus_projektens_lage'].includes(n)).length;
   assert.equal(fore2, 0, 'inga ägar-RPC:er anropade av att öppna låda och modaler');
 
   // ---- Korrigera riktning: kontrakterade argument, kort text nekas, svaret prövas ----
