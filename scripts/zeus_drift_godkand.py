@@ -1378,12 +1378,16 @@ _SCHEMASATS = re.compile(r"^(create|alter|drop)\b", re.I)
 _TEMP = re.compile(r"^create\s+(?:or\s+replace\s+)?(?:global\s+|local\s+)?(?:temp|temporary)\b", re.I)
 # Qodo på #814: bara satser vars mål är zeus_ddl_logg undantas (trigger på loggen, alter table på loggen), inte en
 # vy eller funktion som bara nämner tabellen.
+# Codex på #814: speglar exakt vaktens objektfilter (314, rad ~261): object_identity som börjar med
+# public.zeus_ddl_logg (tabellen och objekt vars namn börjar så) eller slutar med ' on public.zeus_ddl_logg'
+# (trigger, policy, regel på loggen). Ett index med annat namn loggas och undantas därför inte.
 _PA_LOGGEN = re.compile(
-    r"^(?:(?:create|alter|drop)\s+(?:or\s+replace\s+)?(?:constraint\s+)?trigger\s+(?:if\s+exists\s+)?[\w\".]+"
-    r"(?:\s+(?:before|after|instead\s+of|rename\s+to\s+[\w\"]+)\b.*?)?\s+on\s+(?:public\.)?zeus_ddl_logg\b"
-    r"|create\s+(?:unique\s+)?index\s+(?:concurrently\s+)?(?:if\s+not\s+exists\s+)?(?:[\w\"]+\s+)?on\s+(?:only\s+)?"
-    r"(?:public\.)?zeus_ddl_logg\b"
-    r"|alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?(?:public\.)?zeus_ddl_logg\b)", re.I | re.S)
+    r"^(?:create|alter|drop)\s+(?:or\s+replace\s+)?(?:constraint\s+)?"
+    r"(?:(?:trigger\s+(?:if\s+exists\s+)?[\w\"]+(?:\s+(?:before|after|instead\s+of)\s+[\w\s,]+?)?\s+on"
+    r"|policy\s+(?:if\s+exists\s+)?[\w\"]+\s+on"
+    r"|rule\s+(?:if\s+exists\s+)?[\w\"]+\s+(?:on|as\s+on\s+\w+\s+to))\s+(?:only\s+)?(?:public\.)?zeus_ddl_logg(?![\w.])"
+    r"|(?:(?:unique\s+)?index|table|sequence|view)\s+(?:concurrently\s+)?(?:if\s+(?:not\s+)?exists\s+)?(?:only\s+)?"
+    r"(?:public\.)?zeus_ddl_logg\w*(?![\w.]))", re.I | re.S)
 
 
 def har_schemaandring(text):

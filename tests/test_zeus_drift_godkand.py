@@ -1172,11 +1172,19 @@ class Korning(unittest.TestCase):
         self.assertTrue(z.har_schemaandring("select 1;\nalter table t add column x int;"))
         # Qodo på #814: en vy eller funktion som bara läser loggen är en schemaändring.
         self.assertTrue(z.har_schemaandring("create or replace view v as select tid from zeus_ddl_logg;"))
+        # Ett index med annat namn än zeus_ddl_logg* loggas av vakten och är en schemaändring.
+        self.assertTrue(z.har_schemaandring("create index if not exists i on zeus_ddl_logg (tid);"))
+        self.assertTrue(z.har_schemaandring("create policy p on andra for select using (true);"))
         self.assertTrue(z.har_schemaandring("create function f() returns bigint language sql as "
                                             "$$ select count(*) from zeus_ddl_logg $$;"))
         for text in ("-- create table x (a int);\nselect 1;", "create temp table x (a int);",
                      "grant select on t to authenticated;", "do $$ begin execute 'create table y ()'; end $$;",
-                     "create index if not exists i on zeus_ddl_logg (tid);", "select 'create table z';",
+                     "create index if not exists zeus_ddl_logg_tid_idx on zeus_ddl_logg (tid);",
+                     "select 'create table z';",
+                     # Codex på #814: policy och regel på loggen undantas av vakten.
+                     "create policy p on public.zeus_ddl_logg for select using (true);",
+                     "drop policy if exists p on zeus_ddl_logg;",
+                     "create rule r as on insert to zeus_ddl_logg do nothing;",
                      "create constraint trigger k after insert on public.zeus_ddl_logg deferrable initially deferred"
                      " for each row execute function f();",
                      "drop trigger if exists k on zeus_ddl_logg;", "alter table zeus_ddl_logg add column y int;"):
