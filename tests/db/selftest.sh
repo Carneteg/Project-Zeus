@@ -933,4 +933,25 @@ if [ "$(printf '%s\n' "$a309" | grep -cx 'st309:6/6')" = "2" ] && printf '%s\n' 
 else
   echo "309: $a309" >&2; fail=1
 fi
+# 307: återstart lägger tillbaka fasen (Tobias 2026-11-13). I en kastbar kopia: självtestet, återställningen (081:s
+# funktion ordagrant, md5 och rättigheter), en ny körning av 307, en andra körning (idempotent) och självtestet igen.
+db307="${DB}_307_$$"
+createdb --template="$DB" -- "$db307"
+if a307=$({ echo "select 'st307:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_aterstart_fas_307();";
+            cat "$REPO/supabase/rollback/307_aterstart_aterstaller_fas.sql"; echo;
+            echo "select 'efter_ater:' || md5(prosrc) || ':' || proacl::text || ':' || (select count(*) from pg_proc where proname = 'zeus_selftest_aterstart_fas_307') from pg_proc where oid = 'zeus_projekt_pausa(uuid,boolean)'::regprocedure;";
+            cat "$REPO/supabase/migrations/307_aterstart_aterstaller_fas.sql"; echo;
+            cat "$REPO/supabase/migrations/307_aterstart_aterstaller_fas.sql"; echo;
+            echo "select 'st307:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_aterstart_fas_307();"; } \
+          | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db307" 2>&1); then
+  dropdb -- "$db307"
+else
+  dropdb -- "$db307"; echo "307 återställning och omkörning misslyckades: $a307" >&2; fail=1
+fi
+if [ "$(printf '%s\n' "$a307" | grep -cx 'st307:6/6')" = "2" ] \
+   && printf '%s\n' "$a307" | grep -qx 'efter_ater:b50e1af9a1a4bbf80d859f90403ea813:{postgres=X/postgres,authenticated=X/postgres}:0'; then
+  echo "307: självtest 6/6, återställning till 081, omkörning och självtest 6/6 igen ok"
+else
+  echo "307: $a307" >&2; fail=1
+fi
 exit $fail
