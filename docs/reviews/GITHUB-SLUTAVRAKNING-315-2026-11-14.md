@@ -27,7 +27,8 @@ når tidsgränsen har också kostnad. Ett överhoppat jobb utan runner kan ge no
 med ett uttryckligt kvitto; en tom/saknad jobblista gör det aldrig.
 
 Databasen räknar `sum(ceil(jobbtid/60) * pris_i_öre/100)` med separata
-avrundningar för varje jobb. Priset måste finnas exakt en gång för varje
+minutavrundningar för varje jobb och slutbeloppet avrundat till två decimaler.
+Priset kan innehålla bråkdelar av öre; returnerat belopp är exakt det lagrade. Priset måste finnas exakt en gång för varje
 jobbs runner och hela tidsintervall. Saknat, framtida eller tvetydigt
 prisunderlag ger ingen bokföring och släpper ingen reservation. Underlaget
 får verifieras i efterhand; det behöver beskriva priset under körningen.
@@ -52,24 +53,38 @@ Befintlig historia flaggas inte om och avräknas inte retroaktivt.
 - Ny insamlare: 12 prov med negativa varianter för fel repo/ref, pågående jobb,
   ofullständiga listor, saknade tider, omkörning, API-fel och omkontroll.
 - Verklig GitHub-läsning av körning 43605261017 verifierade schema, runnerklass
-  och tidsfält mot insamlaren. Inget avräknings-RPC eller provideranrop gjordes.
-- SQL-proven täcker NULL före kvitto, kvarhållen budget, saknat/utgånget pris,
+  och tidsfält mot insamlaren. Inget avräknings-RPC eller provideranrop gjordes. Samma körning lästes
+  i produktion: status klar, 26 runtime-sekunder och 0,08 kr bokfört med
+  inställningen 8 öre/minut. GitHubs jobbtid var 84 sekunder. Historiken
+  ändrades inte och 8 öre påstås inte vara ett verifierat fakturapris.
+- 23 SQL-bokföringsfall passerar och täcker NULL före kvitto, kvarhållen budget, saknat/utgånget pris,
   full jobbtid, parallella jobb med separat avrundning, identisk/ändrad replay,
   sena operativa utfall och API-behörigheter.
 - Kastbara Postgres16-kopior provar två samtidiga avräkningar, återställning,
   två återinstallationer, 5 gränssjälvtest och alla 13 befintliga molnfall.
   De gamla kostnadsassertionerna prövar nu väntande kostnad/reservation;
   inga fall tas bort. Äldre 252-mutationer körs före 315 på sin historiska kod.
-- Fullständiga testresultat redovisas när de avslutats. Ingen slut-CI påstås
-  för en gren utan PR. Native Supabase-/PostgREST-prov återstår.
+- Full databasreplay och äldre prov passerade fram till 295. Containern saknade
+  Python för dess befintliga samtidighetsprov. Efter installation återupptogs
+  exakt återstående provkod med oförändrade assertions; resten, inklusive 315,
+  avslutades med exit 0. 315:s 23 fall, 5/5, 13/13 och samtidighet är gröna.
+- Alla 953 molnprov är gröna. Den breda Python-körningen omfattade 1537 prov
+  (16 överhoppade); enda felet var att STATUS-posten ännu inte var inskriven.
+  Posten rättades och alla 115 kontraktsprov kördes om gröna; insamlarens
+  12 prov är också gröna (127 tillsammans). Sites-bygget och nyckelproven är gröna.
+- Deno-sviten blockerades av att JSR-manifestet för `@std/assert` inte kunde
+  hämtas. Det är inte ett grönt Deno-kvitto. Ingen slut-CI påstås för en gren
+  utan PR. Native Supabase-/PostgREST-prov återstår.
+- [Maskinläsbart bevis med källhashar](GITHUB-SLUTAVRAKNING-315-BEVIS-2026-11-14.json).
 
 ## Införande, begränsningar och återställning
 
 Kritisk/C-listad ändring: bokföring, budgetläsning, guard och workflows.
 Ingen DRIFT_JA-post, ägarbekräftelse för drift, merge eller installation
 följer av byggbeställningen. SQL315 måste införas genom ordinarie driftflöde
-innan de två körflödena använder bindnings-RPC:n. Molnet får inte aktiveras
-under mellanläget. Ordinarie slut-CI, native isolerat prov, Claude Codes
+innan de två körflödena använder bindnings-RPC:n. Införandet ska ske med molnet pausat
+och utan pågående körningar före merge; bindningssteget stoppar uppdragsarbete
+om databassidan saknas. Molnet får inte aktiveras under mellanläget. Ordinarie slut-CI, native isolerat prov, Claude Codes
 motpartsläsning och konkret driftbeslut återstår.
 
 Endast de två befintliga standard-Linuxflödena från main och första försöket
@@ -88,6 +103,8 @@ obokförda terminala reservationer. Återställ då inte gammal runtime eller
 gammal budgetkod: stoppa nya starter och behåll avräkning/vakter medan en
 versionsbunden rättning förbereds. Detta behöver ingå i driftsbeslutet.
 
-De tre öppna arbets-PR:erna #799/#809/#810 upptar repots PR-tak. Codex
-färdigställer och pushar grenen utan att skapa en fjärde. Faktisk CI-/chattkostnad
+Vid senaste avstämningen var fyra arbets-PR:er öppna: #799/#809/#810/#814.
+Taket är tre; ingen ytterligare PR skapas här. 314 är upplåtet åt #814,
+vilket är varför denna kandidat flyttades till 315 före första push. Codex
+färdigställer och pushar grenen utan att utöka PR-kön. Faktisk CI-/chattkostnad
 är okänd; inga nya betalda modellprov eller Supabase-grenar har skapats för 315.

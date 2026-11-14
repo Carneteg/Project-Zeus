@@ -46,6 +46,7 @@ begin
   perform pg_temp.assert315(zeus_github_slutavrakna_315(receipt)->>'status'='pris_saknas','expired price does not book');
   update zeus_github_priser_315 set giltig_till=now()+interval '1 day',verifierad_at=now();
   perform pg_temp.assert315((select kostnad_sek is null from zeus_moln_korningar where id=k),'retrospective price verification does not itself release a reservation');
+  perform pg_temp.assert315(pg_temp.denied315(receipt||jsonb_build_object('updated_at',now()+interval '1 minute')),'future completion timestamp cannot book into another month');
   r:=zeus_github_slutavrakna_315(receipt);
   perform pg_temp.assert315(r->>'status'='bokford' and (r->>'kostnad_sek')::numeric=0.40,'entire 241-second job rounds to five priced minutes');
   perform pg_temp.assert315((zeus_github_slutavrakna_315(receipt)->>'duplicate')::boolean,'identical completion replay is idempotent');
@@ -63,6 +64,15 @@ begin
   perform pg_temp.assert315((r->>'kostnad_sek')::numeric=0.80,'each parallel job rounds separately and every job is included');
   perform zeus_moln_klar(k,'misslyckad',1,'runtime_fel');
   perform pg_temp.assert315((select kostnad_sek=0.80 and sekunder=482 and status='misslyckad' from zeus_moln_korningar where id=k),'late runtime outcome cannot overwrite verified full-job accounting');
+  update zeus_github_priser_315 set ore_per_minut=6.625;
+  perform set_config('zeus.moln_korning_fn','1',true);
+  insert into zeus_moln_korningar(task_id,forsok) values(t,2) returning id into k;
+  perform zeus_github_koppla_315(k,31504);
+  receipt:=jsonb_set(original,'{run_id}','31504');
+  receipt:=jsonb_set(receipt,'{jobs,0,run_id}','31504');
+  r:=zeus_github_slutavrakna_315(receipt);
+  perform pg_temp.assert315((r->>'kostnad_sek')::numeric=0.33
+    and (select kostnad_sek=0.33 from zeus_moln_korningar where id=k),'fractional-ore price returns exactly the stored two-decimal SEK amount');
   perform pg_temp.assert315(not has_function_privilege('authenticated','zeus_github_slutavrakna_315(jsonb)','EXECUTE')
     and not has_table_privilege('service_role','zeus_github_kvitton_315','INSERT')
     and not has_table_privilege('authenticated','zeus_github_priser_315','SELECT'),'API roles cannot write prices or receipts');
