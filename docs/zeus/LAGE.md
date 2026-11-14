@@ -1,8 +1,15 @@
 # Läget och planen för Zeus
 
-## 14 november: #725/310 nativeprovat, Claude-slutläsning återstår
+## 14 november: #725/310 lokalt provad på slutlig hash, nytt nativeprov återstår
 
-Efter Tobias uttryckliga provpakets-ja har Codex provat den oförändrade
+Claude har tagit över #799 och ändrat SQL 310 efter nativeprovet nedan:
+tidig epok, ett nytt fall (13 fall, 94 assertioner) och anroparens
+tidsgränser. Slutlig sha256 är `302938f2…fdb93c`. Den är bara provad lokalt
+på Postgres 16: hela `tests/db/selftest.sh` och återställningen med
+omkörning ger 13/13. Nativeprovet nedan gäller hashen `2e37395a` och är
+historiskt. Ett nytt nativeprov på `302938f2…fdb93c` återstår före drift-ja.
+
+Historiskt (hash `2e37395a` på 6b1525a9): efter Tobias uttryckliga provpakets-ja har Codex provat den oförändrade
 SQL-hashen `2e37395a` på en egen datalös Supabase-kopia. Torrkörning och
 två acceptanskörningar ger 12/12 med 89 assertioner vardera; sen-epok-
 mutation ger 2/12. Ominstallation, självtestets ACL-härdning och explicit
