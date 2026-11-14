@@ -47,13 +47,14 @@ function pfTrafikljus(p,nu=new Date()){
 function pfNastaSteg(p,lr){
  if(p.status==='dödad')return {du:false,text:'Avvecklat'};
  if(!lageKant(lr))return {du:false,okand:true,text:lageOkandText(lr)};
- return {du:lr.vem==='tobias',text:lr.nasta_steg};
+ return {du:lageBehoverDig(lr)===true,text:lr.nasta_steg};
 }
 // Läget i ett ord ur 308 (Zeus arbetar, Väntar på dig, Blockerad, Pausad, Klar) med en kort orsak.
 function pfHalsa(p,lr){
  if(p.status==='dödad')return {lage:'avslagen',text:'Avvecklat',orsak:''};
  if(!lageKant(lr))return {lage:'okand',text:'Okänt',orsak:lageOkandText(lr)};
- const orsak=lr.lage==='vantar_dig'?lageVantarText(lageDig(lr)[0]):lr.lage==='zeus_arbetar'||lr.lage==='klar'?'':lr.varfor||'';
+ if(lageBehoverDig(lr))return {lage:'behover-dig',text:lageLageText(lr),orsak:lageVantarText(lageDig(lr)[0])};
+ const orsak=lr.lage==='zeus_arbetar'||lr.lage==='klar'?'':lr.varfor||'';
  return {lage:{pausad:'avslagen',vantar_dig:'behover-dig',blockerad:'fastnat',zeus_arbetar:'pagar',klar:'pagar'}[lr.lage]||'okand',text:lageLageText(lr),orsak};
 }
 const PF_HALSA_CHIP={avslagen:'',fastnat:'fel','behover-dig':'hog',pagar:'projekt',okand:''};
@@ -132,6 +133,33 @@ async function lasPortfolj(){
  const [uppdrag,intakt]=projekt.data?await Promise.all([pfLasUppdrag(ids),pfLasIntakt(ids)]):[{fel:'Projekten kunde inte läsas'},{fel:'Projekten kunde inte läsas'}];
  return {projekt,forlopp,uppdrag,intakt,prognos,lage};
 }
+// Budgetvarningen ur förloppet (zeus_projekt_forlopp.kraver_atgard), med siffrorna och vägen till Styrning, som
+// före 1b (Tobias 2026-11-03: båda siffrorna och åtgärden). Den är en egen varning: den räknas inte som något som
+// väntar på dig och ändrar inte projektens läge (308). r undefined: förloppet kunde inte läsas, varningen är okänd.
+// null när det inte finns någon varning.
+function pfBudgetVarning(r,pid){
+ if(r===undefined)return {okand:true,vad:'Budgetvarningen är okänd: förloppet kunde inte läsas.'};
+ if(!r||!r.kraver_atgard)return null;
+ const styr='#projekt/'+pid+'/styrning',har=v=>v!=null&&v!==''&&Number.isFinite(Number(v));
+ const budget=har(r.budget_bygge_sek)?'budget '+kr(r.budget_bygge_sek):'';
+ const budgetText='Höj byggbudgeten eller minska scope i Styrning',text=String(r.kraver_atgard);
+ switch(text){
+  case 'Den troliga totalen är högre än budgeten.':
+   return {vad:text,siffror:[har(r.trolig_total_sek)?'Trolig total '+kr(r.trolig_total_sek):'',budget].filter(Boolean).join(' mot '),knapp:budgetText,href:styr};
+  case 'Budgeten räcker inte till nästa bygge.':
+   return {vad:text,siffror:[har(r.budget_kvar_sek)?'Kvar '+kr(r.budget_kvar_sek):'',budget].filter(Boolean).join(' av '),knapp:budgetText,href:styr};
+  case 'Senaste bygget stoppades av kostnadstaket.':
+   return {vad:text,siffror:[har(r.forbrukat_bygge_sek)?'Förbrukat '+kr(r.forbrukat_bygge_sek):'',budget].filter(Boolean).join(' av '),knapp:'Höj budgeten och kör igen i Styrning',href:styr};
+  default:
+   return {vad:text,siffror:'',knapp:'Öppna Styrning',href:styr};
+ }
+}
+function pfBudgetVarningHtml(v,klass){
+ if(!v)return '';
+ if(v.okand)return '<span class="'+klass+' styr-okand" data-budgetvarning="okand">'+esc(v.vad)+'</span>';
+ return '<span class="'+klass+'" data-budgetvarning><b>Budget:</b> '+esc(v.vad)+(v.siffror?' <span class="num">'+esc(v.siffror)+'</span>':'')
+  +' <a class="knapp-lank" href="'+esc(v.href)+'">'+esc(v.knapp)+' →</a></span>';
+}
 function pfRadFor(d){return id=>d.forlopp.fel?undefined:d.forlopp.data.find(r=>r.project_id===id)||null;}
 // Projektets rad i läget: undefined när läget är okänt, null när projektet saknas i det.
 function pfLageFor(d){return id=>lageRad(id,d.lage||null);}
@@ -147,7 +175,8 @@ function pfRadHtml(p,d){
   +'<td class="pf-namn"><a href="'+pfHref(p.id)+'">'+esc(p.name||'Projekt')+'</a><small>'+esc(p.thesis||'Projektbeskrivning saknas.')+'</small></td>'
   +'<td><span class="pf-fas" aria-hidden="true">'+steg+'</span><span class="pf-fas-text" data-pf-station="'+esc(p.status==='dödad'?'avvecklat':lageKant(lr)?lr.station:'okand')+'">'+station+'</span></td>'
   +'<td><span class="chip '+PF_HALSA_CHIP[halsa.lage]+'" data-halsa="'+esc(halsa.lage)+'">'+esc(halsa.text)+'</span>'+(halsa.orsak?'<span class="pf-varning">'+esc(halsa.orsak)+'</span>':'')
-   +(p.status==='aktiv'&&ljus.cls==='red'?'<span class="pf-varning">'+esc(ljus.text)+'</span>':'')+'</td>'
+   +(p.status==='aktiv'&&ljus.cls==='red'?'<span class="pf-varning">'+esc(ljus.text)+'</span>':'')
+   +(p.status==='dödad'?'':pfBudgetVarningHtml(pfBudgetVarning(r,p.id),'pf-varning'))+'</td>'
   +'<td class="num">'+esc(pfBudgetText(r,p))+'</td>'
   +(()=>{const g=pfPrognos(d.prognos,p.id);return '<td class="num" data-pf-prognos title="'+esc(g.titel)+'">'+esc(g.text)+'</td>';})()
   +'<td class="num" title="Verifierad intäkt totalt">'+esc(pfIntaktText(d.intakt,p.id))+'</td>'

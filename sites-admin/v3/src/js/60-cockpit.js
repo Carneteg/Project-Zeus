@@ -449,7 +449,7 @@ function ckProjektModell(d){
   // Codex på #815: ett avvecklat projekt (status dödad) saknas i 308 med avsikt; det är inget okänt läge.
   const arkiv=p.status==='dödad';
   const lageRadP=arkiv?undefined:lageRad(p.project_id,d.lage||null);
-  const behov=arkiv?false:lageKant(lageRadP)?lageRadP.lage==='vantar_dig':null;
+  const behov=arkiv?false:lageBehoverDig(lageRadP);
   const agent=vaxelPer.get(p.project_id)||null;
   const ring=puls&&puls.delar>0?{andel:puls.klara/puls.delar,mitt:puls.klara+'/'+puls.delar,etikett:puls.klara+' av '+puls.delar+' delar klara (godkänd plan)'}
    :{andel:t===null?null:t?b/t:0,mitt:t===null?'okänt':(t?Math.round(b/t*100):0)+'%',etikett:cell?.egen_cell?cellBudgetText(cell,d.celler):cell?'Budget denna månad: '+(t===null?'okänt · kostnad '+kr(b):kr(b)+' av '+kr(t)):'Ingen budgetcell: köpt hittills '+kr(b)};
@@ -667,7 +667,7 @@ function ckLageLada(q){
  const r=q.lageRad;
  if(q.arkiv)return '<p class="dampad" data-ck-lage="avvecklat">'+esc(LAGE_AVVECKLAT)+'</p>';
  if(!lageKant(r))return '<p class="styr-okand" data-ck-lage="okand">'+esc(lageOkandText(r))+'</p>';
- return '<div class="ck-orderkort'+(r.lage==='vantar_dig'||r.lage==='blockerad'?' varn':'')+'" data-ck-lage="'+esc(r.lage)+'">'+esc(lageStationText(r))+' · <b>'+esc(lageLageText(r))+'</b> · '+esc(LAGE_VEM[r.vem]||'okänt')
+ return '<div class="ck-orderkort'+(lageBehoverDig(r)||r.lage==='blockerad'?' varn':'')+'" data-ck-lage="'+esc(r.lage)+'">'+esc(lageStationText(r))+' · <b>'+esc(lageLageText(r))+'</b> · '+esc(LAGE_VEM[r.vem]||'okänt')
   +'<br>Nästa steg: '+esc(r.nasta_steg)+(r.varfor?'<br>Varför: '+esc(r.varfor):'')
   +((lageDig(r)||[]).length?'<br>Väntar på dig: '+lageDig(r).map(v=>'<a href="'+lageVantarHref(v,r.project_id)+'">'+esc(lageVantarText(v))+'</a>').join(', '):'')+'</div>'+lageMotsagelserHtml(r);
 }

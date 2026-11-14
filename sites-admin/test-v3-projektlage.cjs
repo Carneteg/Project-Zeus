@@ -87,7 +87,7 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
   assert(!/<b>[^<]*Bygge[^<]*<\/b>/.test(arb) && !arb.includes('Fas: ') && !arb.includes('Gammalt nästa steg'), 'Arbetsrum: inte board_projects.phase eller next_action');
   assert(plan.includes('Väntar på dig · 2') && plan.includes('Godkänn byggplanen') && plan.includes('Repot kan inte läsas') && /Plan <small>2 väntar på dig<\/small>/.test(plan), 'Arbetsrum: väntar på dig och flikens tal ur läget');
   assert(plan.includes('href="#beslut">Svara i beslutskön') && plan.includes('href="#cockpit">Öppna åtgärdslistan'), 'beslut leder till beslutskön, ärenden till åtgärdslistan');
-  assert(huvud.includes('<b>Nästa steg:</b> Svara på: Godkänn byggplanen') && huvud.includes('Varför: Stationen: Zeus tar fram') && huvud.includes('<dt>Vem</dt><dd>Du</dd>'), 'Arbetsrum: nästa steg, varför och vem');
+  assert(huvud.includes('<b>Nästa steg:</b> Svara på: Godkänn byggplanen') && huvud.includes('Varför: Stationen: Zeus tar fram') && huvud.includes('<dt>Vem</dt><dd>Du <span class="chip hog">Behöver dig</span></dd>'), 'Arbetsrum: nästa steg, varför och vem');
 
   s = setup(bas());
   await s.ctx.vyPortfolj();
@@ -219,6 +219,54 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
     assert(ah.includes('data-arb-lage="avvecklat"') && !ah.includes('saknas i läget') && !ah.includes('läget okänt'), 'avvecklat: Arbetsrum säger avvecklat');
   }
 
+  // ---- (g) Qodo på #815: en regel för ägarbehovet (vantar_dig, eller blockerad hos tobias) i alla vyer ----
+  {
+    const SPARR = 'Häv nödstoppet så att Zeus kan bygga';
+    const d = () => { const x = bas(); x.zeus_beslutsko = [];
+      x.lage = [lageRad(P, 'Alfa', { station: 'bygg', lage: 'blockerad', vem: 'tobias', nasta_steg: SPARR, varfor: 'Nödstoppet är på.' }), LAGE_Q]; return x; };
+    let t = setup(d()); t.ctx.satt('projekt'); await t.ctx.vyCockpit();
+    const q = t.ctx.ckProjektModell(t.ctx.ckData()).projekt.find((x) => x.p.project_id === P);
+    assert.strictEqual(q.behov, true, 'ägarspärr: Cockpit behov');
+    assert(t.h().includes('BEHÖVER DIG') && fkRad(nbsp(t.ctx.fkHem(t.ctx.ckData())), 'Alfa').includes('fk-projektlage">Behöver dig<'), 'ägarspärr: noden och hemlistan säger Behöver dig, aldrig vilande');
+    t = setup(d()); await t.ctx.vyPortfolj(); let h = t.h();
+    assert(radAv(h, P).includes('pf-nasta du') && radAv(h, P).includes('data-halsa="behover-dig"'), 'ägarspärr: Portföljen säger att du agerar');
+    t = setup(d()); await t.ctx.vyArbetsrum(P); h = t.h();
+    assert(sektion(h, 'arbHuvud').includes('<dt>Vem</dt><dd>Du <span class="chip hog">Behöver dig</span></dd>'), 'ägarspärr: Arbetsrummets Vem');
+    assert(sektion(h, 'arbOmraden').includes('Väntar på dig · 1') && sektion(h, 'arbOmraden').includes(SPARR) && !/Inget[^<]*väntar på dig/.test(h), 'ägarspärr: Plan visar spärren som det som väntar');
+    t = setup(d()); await t.ctx.vyKarta(); t.ctx.oppna('cell:' + P);
+    assert(t.panel().includes('data-karta-lage="vantar"') && t.panel().includes(SPARR), 'ägarspärr: kartcellen väntar på dig');
+    // Blockerad hos Zeus är inget ägarbehov.
+    const z = bas(); z.zeus_beslutsko = []; z.lage = [lageRad(P, 'Alfa', { lage: 'blockerad', vem: 'zeus', nasta_steg: 'Zeus försöker läsa repot igen' }), LAGE_Q];
+    t = setup(z); t.ctx.satt('projekt'); await t.ctx.vyCockpit();
+    assert.strictEqual(t.ctx.ckProjektModell(t.ctx.ckData()).projekt.find((x) => x.p.project_id === P).behov, false, 'blockerad hos Zeus: inget behov');
+  }
+
+  // ---- (h) Qodo på #815: budgetvarningen ur förloppet står kvar, utan att räknas som något som väntar ----
+  {
+    const F = { project_id: P, projekt: 'Alfa', budget_bygge_sek: 500, forbrukat_bygge_sek: 120, budget_kvar_sek: 380, uppdrag_kvar_uppskattning: 2, trolig_total_sek: 640, kravversion: 3, url: null, bygg_status: 'pagar', kraver_atgard: 'Den troliga totalen är högre än budgeten.' };
+    const d = bas(); d.zeus_projekt_forlopp = [F];
+    let t = setup(d); await t.ctx.vyPortfolj(); let h = t.h();
+    const rad = radAv(h, P);
+    assert(rad.includes('data-budgetvarning') && rad.includes('Den troliga totalen är högre än budgeten.') && rad.includes('Trolig total 640') && rad.includes('href="#projekt/' + P + '/styrning">Höj byggbudgeten'), 'Portföljens rad: budgetvarningen med siffror och länk');
+    assert(h.includes('Väntar på dig · 2'), 'budgetvarningen räknas inte i Väntar på dig');
+    t = setup(d); await t.ctx.vyArbetsrum(P); h = t.h(); const pl = sektion(h, 'arbOmraden');
+    assert(pl.includes('data-budgetvarning') && pl.includes('Trolig total 640') && pl.includes('Höj byggbudgeten') && pl.includes('Väntar på dig · 2') && /Plan <small>2 väntar på dig<\/small>/.test(pl), 'Arbetsrummets Plan: budgetvarningen, utan att ändra antalet');
+    // Förloppet kan inte läsas: varningen är okänd, inte frånvarande.
+    const f = bas(); f.zeus_projekt_forlopp = [{ project_id: P, projekt: 5 }];
+    t = setup(f); await t.ctx.vyPortfolj(); assert(radAv(t.h(), P).includes('data-budgetvarning="okand"'), 'Portföljen: okänd budgetvarning');
+    t = setup(f); await t.ctx.vyArbetsrum(P); assert(sektion(t.h(), 'arbOmraden').includes('data-budgetvarning="okand"'), 'Arbetsrum: okänd budgetvarning');
+  }
+
+  // ---- (i) Qodo på #815: dubbla project_id gör läsningen okänd; okänt läge döljer inte gult i audit ----
+  {
+    const d = bas(); d.lage = [LAGE_P, LAGE_Q, { ...LAGE_Q }];
+    let t = setup(d); await t.ctx.vyPortfolj();
+    assert(t.h().includes('Väntar på dig · okänt'), 'dubbla project_id: läget är okänt');
+    const g = bas(); delete g.lage; g.zeus_audit = [{ niva: 'projekt', project_id: Q, kontroll: 'ci', rubrik: 'CI', lage: 'varning', bevis: 'långsam', kalla: 'GitHub' }];
+    t = setup(g); await t.ctx.vyKarta(); t.ctx.oppna('cell:' + Q);
+    assert(t.panel().includes('data-karta-lage="okand"') && t.panel().includes('Gult i audit: CI: långsam.'), 'okänt läge: gult i audit står kvar');
+  }
+
   // ---- (c) motsägelserna står som röda rader, en per post ----
   s = setup(bas()); await s.ctx.vyArbetsrum(P);
   const mh = sektion(s.h(), 'arbHuvud');
@@ -236,7 +284,7 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
   assert(fkRad(hem, 'Alfa').includes('fk-projektlage">Behöver dig<') && fkRad(hem, 'Alfa').includes('<small>Station 3 av 5 · Byggplan</small>'), 'Alfa: vantar_dig ger Behöver dig, med stationen');
   assert(!fkRad(hem, 'Beta').includes('Behöver dig') && fkRad(hem, 'Beta').includes('fk-projektlage">Zeus arbetar<'), 'Beta: pulsens "vantar" (vilar) är inte Behöver dig');
   for (const lage of ['pausad', 'blockerad', 'zeus_arbetar', 'klar']) {
-    const d = bas(); d.lage = [{ ...LAGE_P, lage, vantar_pa_dig: [], antal_vantar: 0, motsagelser: [] }, LAGE_Q];
+    const d = bas(); d.lage = [{ ...LAGE_P, lage, vem: 'zeus', vantar_pa_dig: [], antal_vantar: 0, motsagelser: [] }, LAGE_Q];
     const t = setup(d); t.ctx.satt('projekt'); await t.ctx.vyCockpit();
     assert(!nbsp(t.ctx.fkHem(t.ctx.ckData())).includes('Behöver dig'), lage + ' ger aldrig Behöver dig');
   }

@@ -20,6 +20,8 @@ async function lasProjektLage(){
   // Kontraktet prövar typerna, inte sambandet: i 308/313 är antal_vantar alltid längden av vantar_pa_dig.
   // En rad som säger emot sig själv gör hela läsningen okänd (Codex på #815).
   if(data.some(r=>r.antal_vantar!==r.vantar_pa_dig.length)){lageData=null;return null;}
+  // Qodo på #815: ett projekt har ett läge. Två rader med samma project_id gör hela läsningen okänd.
+  if(new Set(data.map(r=>r.project_id)).size!==data.length){lageData=null;return null;}
   lageData=new Map(data.map(r=>[r.project_id,r]));return lageData;
  }catch{lageData=null;return null;}
 }
@@ -35,12 +37,17 @@ function lageStationText(r){
 const lageLageText=r=>(LAGE_LAGEN[r?.lage]||['Okänt'])[0];
 const lageChip=r=>(LAGE_LAGEN[r?.lage]||['',''])[1];
 // Det som väntar på ägaren, att visa: posterna ur läget, eller nästa steg när läget är vantar_dig utan poster
-// (308: "Sätt ett mätbart mål", 313: baslinjens "Svara Proceed eller Adjust"). vantar_dig säger aldrig "inget väntar".
+// (308: "Sätt ett mätbart mål", 313: baslinjens "Svara Proceed eller Adjust"), eller en ägarspärr (blockerad hos
+// tobias). Ett ägarbehov säger aldrig "inget väntar".
 // null när läget är okänt.
+// Ägarbehovet, en regel för alla vyer (Qodo på #815): något väntar på ägaren, eller en spärr som bara ägaren kan
+// häva (blockerad hos tobias: nödstopp, molnbyggen, byggbudget, Zeus planerar inte själv). Aldrig vilande "väntar".
+// true eller false när läget är läst, annars null (okänt).
+function lageBehoverDig(r){return lageKant(r)?r.lage==='vantar_dig'||(r.lage==='blockerad'&&r.vem==='tobias'):null;}
 function lageDig(r){
  if(!lageKant(r))return null;
  if(r.vantar_pa_dig.length)return r.vantar_pa_dig;
- return r.lage==='vantar_dig'?[{kalla:'nasta_steg',id:null,rubrik:r.nasta_steg,skapad_at:r.sedan}]:[];
+ return lageBehoverDig(r)?[{kalla:'nasta_steg',id:null,rubrik:r.nasta_steg,skapad_at:r.sedan}]:[];
 }
 // Antalet som väntar på ägaren: ett tal när läget är läst, annars null (okänt, aldrig 0). vantar_dig ger minst 1.
 function lageAntalVantar(r){const d=lageDig(r);return d?d.length:null;}

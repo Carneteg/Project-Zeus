@@ -212,7 +212,7 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
     assert(/<b>Nästa steg:<\/b> Svara på: Godkänn byggplanen/.test(pl) && !pl.includes('Bygg kassan'), 'nästa steg ur läget, inte board_projects.next_action');
     assert(pl.includes('Station: <b>Station 4 av 5 · Bygg</b>') && !pl.includes('Fas: <b>Bygge'), 'Plan visar stationen, inte fasen');
     const head = sektion(t.h(), 'arbHuvud');
-    assert(head.includes('<dt>Vem</dt><dd>Du</dd>') && head.includes('Projektet har också något som väntar på dig.'), 'huvudet: du agerar, och det som väntar sägs bredvid körningen');
+    assert(head.includes('<dt>Vem</dt><dd>Du <span class="chip hog">Behöver dig</span></dd>') && head.includes('Projektet har också något som väntar på dig.'), 'huvudet: du agerar, och det som väntar sägs bredvid körningen');
     const d2 = bas(); d2.lage[0] = lageVantar([vantarDig(), vantarDig('Ärende', 'arende', U(71))]); d2.agent_tasks = [];
     const t2 = setup(d2); await t2.ctx.vy(P); const head2 = sektion(t2.h(), 'arbHuvud');
     assert(head2.includes('Väntar på dig.</b> Godkänn byggplanen') && head2.includes('(och 1 till)') && head2.includes('href="#beslut">Svara i beslutskön →'), 'utan körning: det som väntar först i huvudet');

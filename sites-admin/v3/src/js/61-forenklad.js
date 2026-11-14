@@ -5,11 +5,11 @@ function fkBelopp(v){return v!==null&&v!==undefined&&v!==''&&Number.isFinite(Num
 function fkMerLankar(){
  return '<nav class="fk-mer" aria-label="Fler verktyg"><span>Mer</span><a href="#beslut">Beslutskö</a><a href="#hem">Beställningar och tidslogg</a><button type="button" class="fk-lankknapp" data-ck-nod="kp">Händelselogg</button><a href="#arkiv">Arkiv</a><a href="#zeus/utveckling">Utveckling av Zeus</a><a href="#zeus/sa-funkar">Så funkar Zeus</a></nav>';
 }
-// Projektradens läge. Behöver dig bara när projektens läge (308) säger vantar_dig; pulsens "vantar" betyder att
+// Projektradens läge. Behöver dig bara enligt lageBehoverDig (308: vantar_dig eller ägarspärr); pulsens "vantar" betyder att
 // projektet vilar och är aldrig ett ägarbehov. Okänt läge sägs som okänt.
 function fkProjektLage(q){
  const r=q.lageRad;
- if(lageKant(r)&&r.lage==='vantar_dig')return 'Behöver dig';
+ if(lageBehoverDig(r))return 'Behöver dig';
  if(q.lage==='dodad')return 'Avvecklad';
  if(q.lage==='arbetar')return 'Arbetar';
  if(q.lage==='tyst')return 'Ingen färsk arbetssignal';
