@@ -53,6 +53,12 @@ class _StruckenFil(type(ROOT)):
     def is_symlink(self):
         return False
 
+    def exists(self, *a, **k):
+        return self.kalla.exists()
+
+    def stat(self, *a, **k):
+        return self.kalla.stat(*a, **k)
+
 
 def _migrationsfil_med_strukna(nr, rot=None):
     if nr in STRUKNA_PROV and (rot is None or Path(rot) == ROOT):
@@ -232,6 +238,21 @@ def status_och_plan(nummer):
     with prov_ja():
         plan = z.forbered(nummer, status)
     return status, plan, json.loads(z.plan_till_json(plan))
+
+
+class StruknaMigrationer(unittest.TestCase):
+    """Qodo på #805: utan provens ersättning ser flödet inte 131 och 222; de kan inte förberedas för drift."""
+
+    def test_strukna_finns_inte_for_flodet_och_stoppas(self):
+        for nr in STRUKNA_PROV:
+            with self.subTest(nr=nr):
+                self.assertEqual(sorted((ROOT / "supabase" / "migrations").glob(nr + "_*.sql")), [])
+                self.assertEqual(len(sorted((ROOT / "supabase" / "migrations" / "strukna").glob(nr + "_*.sql"))), 1)
+                with self.assertRaisesRegex(z.Stopp, "0 filer supabase/migrations/%s_\\*\\.sql" % nr):
+                    _riktig_migrationsfil(nr)
+                with prov_ja(), mock.patch.object(z, "migrationsfil", _riktig_migrationsfil), \
+                        self.assertRaises(z.Stopp):
+                    z.forbered([nr], fryst())
 
 
 class Indata(unittest.TestCase):
