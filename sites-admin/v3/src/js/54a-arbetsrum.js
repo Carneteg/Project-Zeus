@@ -6,8 +6,9 @@
 // och områden), 21a (zeus_projekt_lagg_till) och 24a/12 (resultat). Allt filtreras på det valda
 // projektet; uppdragen via båda kopplingarna (board_project_id och projekt_id). Varje källa läses för
 // sig och prövas mot sitt kontrakt eller en lokal formprövning; en källa som inte kan läsas visas som
-// okänd, aldrig som tom eller 0. Vyn visar aldrig Zeus egna inställningar eller hälsa (inte heller
-// köragenternas läge).
+// okänd, aldrig som tom eller 0. Station, nästa steg, vem som agerar och det som väntar på ägaren kommer ur
+// projektens läge (308, 59g-projekt-lage.js), inte ur board_projects. Vyn visar aldrig Zeus egna inställningar
+// eller hälsa (inte heller köragenternas läge).
 const ARB_V3={
  tillagg:@contract("views/zeus_projekt_tillagg_status.row.schema.json"),
  laggArgs:@contract("rpc/zeus_projekt_lagg_till.args.schema.json"),
@@ -208,7 +209,7 @@ async function arbLasMoln(ids){
 }
 async function lasArbetsrum(pid){
  const egen=q=>q.eq('project_id',pid);
- const [projekt,forlopp,mal,karta,tillagg,order,uppdrag]=await Promise.all([
+ const [projekt,forlopp,mal,karta,tillagg,order,uppdrag,lage]=await Promise.all([
   las(async()=>{const d=await lasTabell(sb.from('board_projects').select('*').eq('id',pid).limit(1),'Projektet');if(!d.every(pfArProjekt))throw new Error('Projektet har oväntad form');return arbEn(d);}),
   las(async()=>arbEn(await lasVy('zeus_projekt_forlopp',PF_V3.forlopp,q=>egen(q).limit(1)))),
   las(async()=>arbEn(await styrLasVy('zeus_projekt_mal',STYR_V3.mal,q=>egen(q).limit(1)))),
@@ -223,7 +224,9 @@ async function lasArbetsrum(pid){
    if(!d.every(arbArUppdrag))throw new Error('Projektets uppdrag har oväntad form');
    // Bara rader som verkligen hör till projektet visas, även om filtret skulle släppa igenom fler.
    return {rader:d.filter(t=>arbHor(t,pid)),partiell:d.length>=ARB_UPPDRAG_MAX};
-  })
+  }),
+  // Projektens läge (308, 59g): station, nästa steg, vem och det som väntar på ägaren. Ett fel ger okänt läge.
+  las(async()=>{const m=await lasProjektLage();if(!m)throw new Error(LAGE_OKAND);return lageRad(pid,m);})
  ]);
  // Händelser, live-körningar och molnkörningar läses för just projektets uppdrag.
  const rader=uppdrag.data?.rader||[],ids=rader.slice(0,100).map(t=>t.id);
@@ -234,7 +237,7 @@ async function lasArbetsrum(pid){
   aktivaIds.length?las(()=>arbLasHandelser(aktivaIds,ARB_LIVE_HANDELSER*aktivaIds.length)):{data:[]},
   ids.length?las(arbLasMoln.bind(null,ids)):{data:[]}
  ]);
- return {pid,projekt,forlopp,mal,karta,tillagg,order,uppdrag,handelser,live,moln};
+ return {pid,projekt,forlopp,mal,karta,tillagg,order,uppdrag,handelser,live,moln,lage};
 }
 // Tidslinjen för ett uppdrag (12 renderDetail): alla händelser i ordning, bara för ett av projektets uppdrag.
 async function lasArbTidslinje(pid,id,uppdrag){
