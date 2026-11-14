@@ -346,6 +346,12 @@
       "citat": "#811 ja, 312 drift ja",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-14, efter Codex granskning utan fynd på #811 (a4d816f4) och grön CI på exakt head. Avgränsad till oförändrad SQL312 med nedanstående SHA256: zeus_projekt_paus_slutfor låser board_projects (for no key update) före zeus_projekt_paus; i övrigt 210:s funktion ordagrant, samt självtestet zeus_selftest_paus_lasordning_312. Inga tabeller eller rader ändras. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "221d44c797f53b23aa7034583d77c2af3a266b35af134f6e7314076e49a7c1f2"
+    },
+    "313": {
+      "datum": "2026-11-14",
+      "citat": "313 och 314 merge ja, drift ja",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-14, efter Codex granskning utan fynd på #810 (058e91b1) och grön CI på exakt head; #810 mergad som 13a0707f. Avgränsad till oförändrad SQL313 med nedanstående SHA256: bara zeus_projektens_lage() ersätts efter md5-kontroll mot 308:s (eller 313:s egen) källa, samt självtestet zeus_selftest_projekt_lage_313. Inga tabeller eller rader ändras. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "ffdaf1ce48e26c98c9a2d2a36b4c22c94fd1e7b6286d22a81125d5dc2ec08793"
     }
   },
   "readback_environment_audit": {
