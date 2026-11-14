@@ -34,7 +34,11 @@ function arbNuHtml(d){
  const dig=lageDig(lage),behov=lageBehoverDig(lage);
  // Uppgiftens waiting_approval följer läget (Qodo på #815): säger läget att du inte behövs (pausat, avvecklat) står inget
  // om ditt godkännande. Okänt läge (null) gates inte, utom för arkiverade som läget inte följer.
- const vantar=behov===false||(behov===null&&arbAvvecklat(d))?undefined:rows.find(t=>t.status==='waiting_approval');
+ const vantarRad=rows.find(t=>t.status==='waiting_approval');
+ const vantar=behov===false||(behov===null&&arbAvvecklat(d))?undefined:vantarRad;
+ // Qodo på #821: säger läget att du inte behövs fast projektet varken är pausat eller avvecklat, och ett uppdrag ändå
+ // väntar på godkännande, är det en motsägelse. Den visas, aldrig "Inget väntar på dig".
+ const motsagelse=!vantar&&vantarRad&&behov===false&&lage.lage!=='pausad'&&!arbAvvecklat(d)?vantarRad:undefined;
  const ruta=(klass,text)=>'<p class="arb-nu'+(klass?' arb-nu-'+klass:'')+'">'+text+'</p>';
  const beslut='<a href="#beslut">Öppna beslutskön →</a>';
  const okandText='<b class="styr-okand">Okänt vad Zeus arbetar med.</b> '
@@ -44,6 +48,11 @@ function arbNuHtml(d){
  if(nu.lage==='kor')return ruta('pagar','<b>Zeus arbetar nu med:</b> '+esc(arbTitel(nu.uppdrag))
   +(dig&&dig.length?' <span>Projektet har också något som väntar på dig.</span>':digOkand));
  if(vantar)return ruta('vantar','<b>Väntar på ditt godkännande:</b> '+esc(arbTitel(vantar))+' '+beslut+okandNot);
+ if(motsagelse)return ruta('stopp','<b>Motsägelse i data:</b> uppdraget '+esc(arbTitel(motsagelse))
+  +' väntar på ditt godkännande, men projektets läge säger att du inte behövs. '+beslut+okandNot);
+ // Pausat: uppdraget som väntar på godkännande står kvar till efter pausen (samma ord som lageVilandeText).
+ if(!vantar&&vantarRad&&behov===false&&lage.lage==='pausad')return ruta('','<b>Projektet är pausat.</b> <span class="dampad">Står kvar till efter pausen: '
+  +esc(arbTitel(vantarRad))+' väntar på godkännande.</span>'+okandNot);
  if(dig&&dig.length){const v=dig[0];
   return ruta('vantar','<b>Väntar på dig.</b> '+esc(lageVantarText(v))+(dig.length>1?' <span class="dampad">(och '+(dig.length-1)+' till)</span>':'')
    +arbVantarLank(v)+okandNot);}

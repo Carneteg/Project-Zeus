@@ -312,6 +312,8 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
     d.board_projects = d.board_projects.concat([{ id: R, name: 'Delta', status: 'aktiv', phase: 'Avvecklat', phase_since: T, waiting_on_owner: false, next_action: null, created_at: T }]);
     let t = setup(d); await t.ctx.vyPortfolj(); let h = t.h();
     assert(h.includes('Aktiva · 2') && h.includes('Avvecklade · 1') && !h.includes('Aktiva · 3'), 'filterhinkarna: fasen Avvecklat räknas som avvecklad');
+    // Qodo på #821: Mission Control räknar med samma hink som filtret.
+    assert(h.includes('data-mc-tal="pf-aktiva" data-mc-varde="2"'), 'mission control: aktiva räknas med samma hink som filtret');
     assert(radAv(h, P) && !h.includes('data-pf-projekt="' + R + '"'), 'Aktiva-listan visar inte det avvecklade projektet');
     vm.runInContext("pfFilter='dödad'", t.ctx); t = setup(d); vm.runInContext("pfFilter='dödad'", t.ctx); await t.ctx.vyPortfolj(); h = t.h();
     assert(h.includes('data-pf-projekt="' + R + '"') && !h.includes('data-pf-projekt="' + P + '"'), 'Avvecklade-listan visar det');
@@ -323,6 +325,11 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
     for (const [namn, l, ska] of [['pausad', lageRad(P, 'Alfa', { lage: 'pausad', vem: 'ingen' }), false], ['zeus arbetar', lageRad(P, 'Alfa'), false], ['väntar på dig', LAGE_P, true], ['blockerad hos dig', lageRad(P, 'Alfa', { lage: 'blockerad', vem: 'tobias', nasta_steg: 'Häv nödstoppet' }), true]]) {
       const t = setup(g(l)); await t.ctx.vyArbetsrum(P);
       assert.strictEqual(sektion(t.h(), 'arbHuvud').includes('Väntar på ditt godkännande'), ska, namn + ': godkännanderaden följer läget');
+      // Qodo på #821: zeus_arbetar med ett uppdrag som väntar på godkännande är en motsägelse, aldrig "Inget väntar på dig".
+      const motsag = namn === 'zeus arbetar';
+      assert.strictEqual(sektion(t.h(), 'arbHuvud').includes('Motsägelse i data:</b> uppdraget'), motsag, namn + ': motsägelsen visas bara när läget säger att Zeus arbetar');
+      assert(!sektion(t.h(), 'arbHuvud').includes('Inget väntar på dig'), namn + ': aldrig "Inget väntar på dig" när ett uppdrag väntar på godkännande');
+      if (namn === 'pausad') assert(sektion(t.h(), 'arbHuvud').includes('Står kvar till efter pausen: Bygg kassan'), 'pausad: uppdraget står kvar till efter pausen');
     }
     const o = g(LAGE_P); delete o.lage; const t = setup(o); await t.ctx.vyArbetsrum(P);
     assert(sektion(t.h(), 'arbHuvud').includes('Väntar på ditt godkännande'), 'okänt läge: godkännanderaden gates inte');
