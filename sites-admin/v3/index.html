@@ -11376,6 +11376,12 @@ function ckAtgardMeta(m){
   &&(m.granskning!=='klar'||!!ckAtgardLank(m.granskning_url,m.pr,'review'))
   &&(m.beslut_id==null||ckAtgardUUID(m.beslut_id))&&Number.isFinite(Date.parse(m.kontrollerad_at));
 }
+// 308:s villkor för ägarens ärenden. Frågan väljer ansvarig agaren och öppen eller pågår; projektet och att
+// underlagsvaktens ärenden (som Driftlarmen redan visar) inte räknas två gånger avgörs här.
+function ckAgarArenden(rader){
+ return (Array.isArray(rader)?rader:[]).filter(a=>a&&ckAtgardUUID(a.id)&&a.ansvarig==='agaren'&&a.kalla!=='underlag_vakt'
+  &&['oppen','pagar'].includes(a.status)&&ckAtgardUUID(a.project_id)&&typeof a.rubrik==='string');
+}
 async function ckLasAtgardUnderlag(timeoutMs=20000){
  const read=async(name,query,valid)=>{
   let timer;
@@ -11383,22 +11389,27 @@ async function ckLasAtgardUnderlag(timeoutMs=20000){
   catch{return {data:null,fel:name+' kunde inte läsas fullständigt'};}
   finally{clearTimeout(timer);}
  };
- const [arbete,arenden,svar,ko,larm]=await Promise.all([
+ const [arbete,arenden,svar,ko,larm,agar]=await Promise.all([
   read('Arbetsläget',sb.from('zeus_arbetslage').select('*').order('ordning').limit(CK_ATGARD_MAX+1),r=>r&&typeof r.nyckel==='string'&&['pr','steg'].includes(r.typ)&&typeof r.synkad_at==='string'&&typeof r.sak==='string'&&(r.typ!=='pr'||Number.isInteger(r.pr)&&r.pr>0&&['oppen','utkast','mergad','stangd'].includes(r.pr_lage)&&(ckAtgardSha(r.head_sha)||r.pr_lage==='mergad'&&r.head_sha==null))),
   read('Granskningsunderlaget',sb.from('zeus_arende').select('id,pr_nummer,status,underlag,uppdaterad_at').eq('kalla','cockpit_arbetslage').order('uppdaterad_at',{ascending:false}).limit(CK_ATGARD_MAX+1),r=>r&&ckAtgardUUID(r.id)&&ckAtgardMeta(r.underlag)),
   read('Tidigare godkännanden',sb.from('zeus_agarbeslut').select('id,typ,pr_nummer,status,bunt,fragat_av,vid_ja,vid_nej,besvarad_at').in('status',['vantar','ja']).limit(CK_ATGARD_MAX+1),r=>r&&ckAtgardUUID(r.id)&&['vantar','ja'].includes(r.status)),
   read('Beslutskön',sb.from('zeus_beslutsko').select('*').order('skapad_at',{ascending:false}).limit(CK_ATGARD_MAX+1),r=>r&&ckAtgardUUID(r.id)&&typeof r.kalla==='string'&&typeof r.rubrik==='string'),
   // 306: öppna larm om att ett projekts repo inte kan läsas. Bara rubrik, hinder och antal försök läses ur underlaget.
   read('Driftlarmen',sb.from('zeus_arende').select('id,rubrik,status,senast_sedd_at,hinder:underlag->>hinder,forsok:underlag->>attempts').eq('kalla','underlag_vakt').in('status',['oppen','pagar']).order('senast_sedd_at',{ascending:false}).limit(CK_ATGARD_MAX+1),r=>r&&ckAtgardUUID(r.id)&&typeof r.rubrik==='string'&&['oppen','pagar'].includes(r.status))
+,
+  // Codex på #815: ägarens öppna ärenden med samma urval som 308:s vantar_pa_dig (kalla arende): ansvarig agaren, öppen
+  // eller pågår, knutna till ett projekt. Underlagsvaktens ärenden läses ovan, så de tas inte med här (inga dubbletter).
+  // 269:s speglade frågor (bunt utredning269:<id> som väntar) står i beslutskön och filtreras bort i bilden.
+  read('Ägarens ärenden',sb.from('zeus_arende').select('id,kalla,ansvarig,status,rubrik,nasta_atgard,project_id,skapad_at,senast_sedd_at').eq('ansvarig','agaren').in('status',['oppen','pagar']).order('skapad_at',{ascending:true}).limit(CK_ATGARD_MAX+1),r=>r&&ckAtgardUUID(r.id))
  ]);
- return {arbete,arenden,svar,ko,larm,lastAt:Date.now()};
+ return {arbete,arenden,svar,ko,larm,agar,lastAt:Date.now()};
 }
 // Ko är originalvyns lästa beslutskö. Den jämförs med fulla ägarsvar och
 // arbetsläget: ett tomt lyckat svar och ett läsfel är olika fakta.
 function ckAtgardsbild(d,snapshot,now=Date.now()){
  const grupper={nu:[],vantar:[],kommande:[],lost:[]},fel=[];
  const ko=snapshot?.ko&&!snapshot.ko.fel&&Array.isArray(snapshot.ko.data)?snapshot.ko.data:null;
- for(const name of ['arbete','arenden','svar','ko','larm'])if(!snapshot?.[name]||snapshot[name].fel||!Array.isArray(snapshot[name].data))fel.push(snapshot?.[name]?.fel||name+' saknar underlag');
+ for(const name of ['arbete','arenden','svar','ko','larm','agar'])if(!snapshot?.[name]||snapshot[name].fel||!Array.isArray(snapshot[name].data))fel.push(snapshot?.[name]?.fel||name+' saknar underlag');
  if(snapshot&&(snapshot.lastAt>now||now-snapshot.lastAt>60000))fel.push('Cockpitens senaste avstämning är inaktuell');
  const arbete=snapshot?.arbete?.data||[],arenden=snapshot?.arenden?.data||[],svar=snapshot?.svar?.data||[];
  const koIds=new Set((ko||[]).map(b=>b.id)),brukade=new Set(),perPr=new Map();
@@ -11462,6 +11473,17 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
    konsekvens:'Projektet står still. Läsningen har misslyckats '+(a.forsok??'okänt antal')+' gånger.',
    nasta:'Felsök läsningen av repot (workern), eller pausa projektet',knapp:null,utanKnapp:'Åtgärden görs i workern eller i projektets Styrning',
    saknas:false,bevis:[{text:'Driftlarm · '+a.id,url:null}],tid:a.senast_sedd_at});
+ }
+ // Ägarens ärenden (308:s urval för kalla arende): samma rader som Arbetsrum, Portfölj och Zeus just nu länkar hit.
+ const spegladAv269=new Set(svar.filter(b=>b.status==='vantar'&&typeof b.bunt==='string'&&b.bunt.startsWith('utredning269:')).map(b=>b.bunt.slice(13)));
+ const dodade=new Set((Array.isArray(d?.projekt)?d.projekt:[]).filter(p=>p&&p.status==='dödad').map(p=>p.project_id));
+ const larmIds=new Set((snapshot?.larm?.data||[]).map(a=>a.id));
+ for(const a of ckAgarArenden(snapshot?.agar?.data)){
+  if(spegladAv269.has(a.id)||dodade.has(a.project_id)||larmIds.has(a.id))continue;
+  grupper.nu.push({id:'arende-'+a.id,rubrik:a.rubrik,ansvarig:'Du',blockerare:'Ärendet väntar på dig',
+   konsekvens:'Ett öppet ärende ('+a.kalla+') där du är ansvarig.',nasta:a.nasta_atgard||'Läs ärendet och ta nästa steg.',knapp:null,
+   utanKnapp:'Åtgärden görs i projektets Arbetsrum eller Styrning',saknas:false,
+   bevis:[{text:'Ärende · '+a.id,url:'#projekt/'+a.project_id+'/arbetsrum'}],tid:a.senast_sedd_at||a.skapad_at});
  }
  const count=k=>fel.length?null:grupper[k].length;
  return {grupper,fel,antal:{nu:count('nu'),vantar:count('vantar'),kommande:count('kommande')},saknade:fel.length?null:Object.values(grupper).flat().filter(x=>x.saknas).length};

@@ -854,6 +854,33 @@ class CockpitLive(unittest.TestCase):
         self.assertNotIn('Gammalt projekt', p.locator('#ckAtgarder').inner_text())
         self.assertEqual(fel, [])
 
+    def test_agarens_arende_syns_i_behover_min_atgard_nu(self):
+        """Codex på #815: ägarens öppna ärende (308:s urval, ansvarig agaren) syns under "Behöver min åtgärd nu", så att
+        läget länkar #cockpit till något som syns. Underlagsvaktens larm står där en gång; ett läsfel är okänt."""
+        p, fel = self._kontext(viewport={"width": 1280, "height": 900})
+        p.clock.install()
+        p.goto(HEM)
+        p.wait_for_selector('#ckSkal')
+        p.evaluate("""() => {
+          const D=window.__ckD,U=window.__ckU,at=new Date().toISOString();
+          D.zeus_arende=(D.zeus_arende||[]).concat([
+            {id:U(930),kalla:'agarfraga',ansvarig:'agaren',status:'oppen',rubrik:'Välj värd för Refraim',nasta_atgard:'Bestäm värd',
+             project_id:U(9),skapad_at:at,senast_sedd_at:at},
+            {id:U(931),kalla:'underlag_vakt',ansvarig:'agaren',status:'oppen',rubrik:'Repot kan inte läsas: Mingle',project_id:U(9),
+             skapad_at:at,senast_sedd_at:at,hinder:'nätverket svarade inte',forsok:'12'},
+            {id:U(932),kalla:'agarfraga',ansvarig:'agaren',status:'lost',rubrik:'Gammal fråga',project_id:U(9),skapad_at:at,senast_sedd_at:at}]);
+        }""")
+        p.clock.run_for(21000)
+        p.wait_for_timeout(200)
+        nu = p.locator('#ckAtgarder section.ck-atgard-grupp[aria-label="Behöver min åtgärd nu"]')
+        kort = nu.locator('#ck-atgard-arende-' + p.evaluate("() => window.__ckU(930)"))
+        self.assertEqual(kort.count(), 1)
+        kort.locator('summary').click()
+        self.assertIn('Bestäm värd', kort.inner_text())
+        self.assertEqual(nu.locator('[data-ck-r$="' + p.evaluate("() => window.__ckU(931)") + '"]').count(), 1, 'larmet en gång')
+        self.assertNotIn('Gammal fråga', p.locator('#ckAtgarder').inner_text())
+        self.assertEqual(fel, [])
+
 # One canonical CI/discovery entry. The journey mixin is not a second TestCase module.
 from tests.test_forenklad_brygga import ForenkladBryggaResor
 
