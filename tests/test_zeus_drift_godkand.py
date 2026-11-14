@@ -1131,13 +1131,48 @@ class Korning(unittest.TestCase):
     def test_314_med_andra_arenden_stoppar(self):
         for ddl, forsta in (({"alla": 5, "i_flodet": 2, "egna_utanfor": 3, "andra": 0}, {"alla": 3, "vantade": 2}),
                             ({"alla": 4, "i_flodet": 2, "egna_utanfor": 2, "andra": 0}, {"alla": 2, "vantade": 1}),
-                            ({"alla": 4, "i_flodet": 2, "egna_utanfor": 2, "andra": 0}, {"alla": 3, "vantade": 2})):
+                            ({"alla": 4, "i_flodet": 2, "egna_utanfor": 2, "andra": 0}, {"alla": 3, "vantade": 2}),
+                            # Codex på #814: en enda väntad rad räcker inte; exakt FORSTA_SATSER_314 krävs.
+                            ({"alla": 3, "i_flodet": 2, "egna_utanfor": 1, "andra": 0}, {"alla": 1, "vantade": 1}),
+                            ({"alla": 5, "i_flodet": 2, "egna_utanfor": 3, "andra": 0}, {"alla": 3, "vantade": 3})):
             with self.subTest(ddl=ddl, forsta=forsta):
                 api = FakeApi()
                 api.ddl, api.forsta314 = ddl, forsta
                 k, _, fel = self._kor_314(api)
                 self.assertIn("DDL-vakten (314) underkände driftflödets kvitto för 314", fel or "")
                 self.assertFalse(k.kvitton[0].get("ddl_ok"))
+
+    def test_med_314_stoppar_noll_loggrader_for_en_migration_med_ddl(self):
+        """Codex på #814: inga loggrader trots schemaändringar betyder att vakten inte loggade."""
+        self.assertTrue(z.har_schemaandring(_riktig_migrationsfil("314").read_text(encoding="utf-8")))
+        for kvitto314, stopp in ((True, True), (False, False)):
+            with self.subTest(kvitto314=kvitto314):
+                api = FakeApi()
+                api.arenden = True
+                api.kvitto314 = kvitto314
+                api.advisors = [lints(148, rls=15)]
+                api.ddl = {"alla": 0, "i_flodet": 0, "egna_utanfor": 0, "andra": 0}
+                status, plan, godkand = status_och_plan(["131"])
+                self.assertTrue(z.har_schemaandring(plan[0]["text"]))
+                status["i_drift"] = status["i_drift"] + ["253"]
+                status["driftordning"]["253"] += " Driftsatt ... Advisors 15/0/148/1."
+                k, _ = korning(api)
+                if stopp:
+                    with self.assertRaisesRegex(z.Stopp, "ingen DDL loggad under 131"):
+                        k.kor(plan, godkand, status)
+                    self.assertFalse(k.kvitton[0].get("ddl_ok"))
+                else:
+                    k.kor(plan, godkand, status)
+                    self.assertTrue(k.kvitton[0]["ddl_ok"])
+
+    def test_har_schemaandring(self):
+        self.assertTrue(z.har_schemaandring("create or replace function f() returns int language sql as $$ select 1 $$;"))
+        self.assertTrue(z.har_schemaandring("select 1;\nalter table t add column x int;"))
+        for text in ("-- create table x (a int);\nselect 1;", "create temp table x (a int);",
+                     "grant select on t to authenticated;", "do $$ begin execute 'create table y ()'; end $$;",
+                     "create index if not exists i on zeus_ddl_logg (tid);", "select 'create table z';"):
+            with self.subTest(text=text):
+                self.assertFalse(z.har_schemaandring(text))
 
     def test_ja_i_beslutskon_skrivs_ut_men_skrivs_aldrig(self):
         api = FakeApi()

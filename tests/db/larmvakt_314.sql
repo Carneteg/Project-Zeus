@@ -1,5 +1,5 @@
 -- 314: mutationsprov för DDL-vaktens godkännande av driftflödet (Tobias 2026-11-14: "Stäng historiska + rätta vakten").
--- Självtestet zeus_selftest_larmvakt_314 ska vara grönt i alla 14 delar, också inne i en transaktion som redan har
+-- Självtestet zeus_selftest_larmvakt_314 ska vara grönt i alla 15 delar, också inne i en transaktion som redan har
 -- väntande kontroller (som torrkörningen i zeus-drift-godkand). Varje mutation tar bort ett skydd i den installerade
 -- vakten (zeus_ddl_vakt), kontrollen (zeus_ddl_drift_kvitto_314), kontrolltriggern eller rättigheterna och ska ge rött
 -- i just det fallet; selftest.sh räknar raderna "... fångas av ...". Varje mutation görs i en egen transaktion och
@@ -13,7 +13,7 @@ begin
     if r.ok is not true then fel := fel || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
   end loop;
   if fel <> '' then raise exception '314: självtestet är rött: %', fel; end if;
-  if n <> 14 then raise exception '314: självtestet gav % rader, väntade 14', n; end if;
+  if n <> 15 then raise exception '314: självtestet gav % rader, väntade 15', n; end if;
 end $$;
 
 -- Som torrkörningen: flödets markör och en schemaändring som väntar på kontrollen när självtestet körs.
@@ -31,7 +31,7 @@ begin
     n := n + 1;
     if r.ok is not true then fel := fel || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
   end loop;
-  if fel <> '' or n <> 14 then raise exception '314: självtestet med väntande kontroller: % (% rader)', fel, n; end if;
+  if fel <> '' or n <> 15 then raise exception '314: självtestet med väntande kontroller: % (% rader)', fel, n; end if;
   -- Den väntande raden är kvar och prövas vid commit (här finns ingen post, så den får ärendet).
   set constraints zeus_ddl_drift_kvitto_314 immediate;
   if not exists (select 1 from zeus_ddl_logg l join zeus_arende a on a.id = l.arende_id
@@ -128,13 +128,20 @@ rollback;
 -- 13. Kontrollen kan anropas av service_role.
 begin;
 grant execute on function zeus_ddl_drift_kvitto_314() to service_role;
-select pg_temp.rott('kontrollen öppen för service_role', array[14]);
+select pg_temp.rott('kontrollen öppen för service_role', array[15]);
 rollback;
 -- 14. Kontrollen sväljer felet när ärendet inte kan öppnas (Codex på #814, P2).
 begin;
 select pg_temp.mutera314('zeus_ddl_drift_kvitto_314()', '    raise exception ''314: kontrollen kunde inte öppna ärendet',
                          '    raise warning ''314: kontrollen kunde inte öppna ärendet', array[12],
                          'kontrollen sväljer felet');
+rollback;
+
+-- 16. Vakten sväljer ett fel också med driftflödets markör (Codex på #814): ändringen committas utan loggrad.
+begin;
+select pg_temp.mutera314('zeus_ddl_vakt()', 'run [0-9]{1,20}$'' then
+      raise;', 'run [0-9]{1,20}$'' then
+      null;', array[13], 'vakten sväljer felet med markören');
 rollback;
 
 -- Codex på #814, P1: en post som en annan transaktion redan har committat, med rätt nyckel, run-id, namn, markörrad

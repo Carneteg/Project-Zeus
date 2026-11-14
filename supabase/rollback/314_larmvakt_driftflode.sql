@@ -93,7 +93,7 @@ begin
     raise notice 'återställning 314: zeus_ddl_vakt är redan 253:s version (md5 %). Ingen ersättning.', v;
     return;
   end if;
-  if v is distinct from '00c0d3163a4f1974d95bb436e2b30fd9' then
+  if v is distinct from '909cff8e867a0ec8a318a84631e88409' then
     raise exception 'återställning 314: zeus_ddl_vakt har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
   execute v_gammal;

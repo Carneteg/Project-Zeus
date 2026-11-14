@@ -1110,17 +1110,17 @@ o314e=$(psql -X -q -A -t -d "$db314" -c "select $lage314")
 dropdb -- "$db314"
 n314=$(printf '%s\n' "$a314" | grep -c ' fångas av ' || true)
 v314=$(grep -cE '^select pg_temp\.(mutera314|rott|rott_lanad)\(' "$DIR/larmvakt_314.sql")
-if [ "$(printf '%s\n' "$a314" | grep -cx 'st314:14/14')" = "2" ] && [ "$n314" = "$v314" ] \
+if [ "$(printf '%s\n' "$a314" | grep -cx 'st314:15/15')" = "2" ] && [ "$n314" = "$v314" ] \
    && printf '%s\n' "$a314" | grep -q 'lånad post ger ärende' \
    && printf '%s\n' "$a314" | grep -qx 'efter_ater:5799e0980585bc952648b25442762f36:{postgres=X/postgres}:0:0' \
    && printf '%s\n' "$a314" | grep -qx 'efter_ater2:5799e0980585bc952648b25442762f36:{postgres=X/postgres}:0:0' \
    && printf '%s\n' "$a314" | grep -q 'redan 253:s version' \
    && [ "$(printf '%s\n' "$a314" | grep -E '^st217:' | awk -F'[:/]' '$2==$3 && $3>0' | wc -l)" = "1" ] \
-   && printf '%s\n' "$a314" | grep -qx 'efter_om:00c0d3163a4f1974d95bb436e2b30fd9:{postgres=X/postgres}:3:1' \
+   && printf '%s\n' "$a314" | grep -qx 'efter_om:909cff8e867a0ec8a318a84631e88409:{postgres=X/postgres}:3:1' \
    && printf '%s\n' "$a314" | grep -q 'redan 314:s tillägg' \
    && [ "$okand314" = "stannade" ] && [ -n "$o314f" ] && [ "$o314f" = "$o314e" ] \
-   && [ "${o314e%%:*}" != "00c0d3163a4f1974d95bb436e2b30fd9" ] && [ "${o314e##*:}" = "1" ]; then
-  echo "314: självtest 14/14, mutationsprov $n314/$v314 (lånad post från en annan transaktion ger ärende), återställning till 253 (217:s prov grönt), återställning igen utan ersättning, omkörning och självtest 14/14 igen, okänd källa stoppar återställningen ok"
+   && [ "${o314e%%:*}" != "909cff8e867a0ec8a318a84631e88409" ] && [ "${o314e##*:}" = "1" ]; then
+  echo "314: självtest 15/15, mutationsprov $n314/$v314 (lånad post från en annan transaktion ger ärende), återställning till 253 (217:s prov grönt), återställning igen utan ersättning, omkörning och självtest 15/15 igen, okänd källa stoppar återställningen ok"
 else
   echo "314 (mutationsprov $n314/$v314): $a314; okänd källa: $okand314 ($o314f -> $o314e)" >&2; fail=1
 fi

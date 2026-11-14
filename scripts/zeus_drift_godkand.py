@@ -49,7 +49,8 @@ Fyra lägen, ett per jobb:
      på drift_migration (senaste 24 timmarna) ett incidentärende; det redovisas som känt brus, inte som fel.
      Med 314:s kvittokontroll (zeus_ddl_drift_kvitto_314) betyder ett ärende att kontrollen underkände körningens
      post i schema_migrations: STOPP. Enda undantaget är 314:s egen installation, där satserna före vaktbytet
-     (FORSTA_SATSER_314) ger ärendet ddl:migration:314 hos 253:s vakt;
+     (exakt FORSTA_SATSER_314) ger ärendet ddl:migration:314 hos 253:s vakt. Med 314 stoppar också noll loggrader
+     när filen har schemaändringar (har_schemaandring: create, alter eller drop på toppnivå);
  10. advisors mot förväntat läge (oförändrat, eller vad driftordningen anger: "Advisors väntas bli a/b/c/d");
  11. väntande larm efter körningen listas.
 
@@ -1364,8 +1365,26 @@ def forsta_satser_314(sb, marke, t0, egna_utanfor):
         " where l.tid >= %s::timestamptz and l.drift_marke is not distinct from %s and l.utanfor_flodet"
         % (lit(FORSTA_SATSER_314[0]), lit(FORSTA_SATSER_314[1]), lit(t0), lit(marke)))
     d = r[0] if r else {}
-    return (isinstance(egna_utanfor, int) and egna_utanfor >= 1 and d.get("alla") == egna_utanfor
-            and d.get("vantade") == egna_utanfor)
+    # Codex på #814: exakt mängden FORSTA_SATSER_314, varje objekt en gång, inget annat.
+    n = len(FORSTA_SATSER_314)
+    return egna_utanfor == n and d.get("alla") == n and d.get("vantade") == n
+
+
+# Satser som ger en rad i DDL-loggen (217/253): create, alter och drop på toppnivå. Inte create temp (vakten loggar
+# inte tillfälliga objekt), inte satser som bara rör zeus_ddl_logg (vakten loggar inte sin egen logg), och inte
+# grant/revoke/comment eller do-block (dynamisk DDL syns inte i skelettet). Fail-open bara åt hållet "ingen DDL
+# väntad".
+_SCHEMASATS = re.compile(r"^(create|alter|drop)\b", re.I)
+_TEMP = re.compile(r"^create\s+(?:or\s+replace\s+)?(?:global\s+|local\s+)?(?:temp|temporary)\b", re.I)
+
+
+def har_schemaandring(text):
+    """Sant när filen har minst en sats på toppnivå som DDL-vakten loggar (se _SCHEMASATS)."""
+    for sats in sql_skelett(text).split(";"):
+        s = sats.strip()
+        if _SCHEMASATS.match(s) and not _TEMP.match(s) and not re.search(r"\bzeus_ddl_logg\b", s, re.I):
+            return True
+    return False
 
 
 def vantande_larm(sb, arenden):
@@ -1615,6 +1634,11 @@ class Korning:
             vakt253 = arenden or har_arenden(self.sb)
             if not ddl or d.get("andra") != 0:
                 raise Stopp("DDL-loggen har rader utan körningens markör under %s: %s" % (nr, k["ddl"]))
+            if not d.get("alla") and har_schemaandring(p["text"]) and har_kvittokontroll_314(self.sb):
+                # Codex på #814: med 314 ska en migration med schemaändringar ge loggrader; inga rader betyder att
+                # vakten inte loggade (och att ingen kvittokontroll köades).
+                raise Stopp("ingen DDL loggad under %s: migrationen har schemaändringar men DDL-loggen har inga rader "
+                            "med körningens markör" % nr)
             if d.get("egna_utanfor"):
                 if not vakt253:
                     raise Stopp("DDL-loggen räknar %s rader av körningen av %s som utanför flödet" % (

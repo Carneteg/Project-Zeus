@@ -16,7 +16,7 @@ M253 = (ROOT / "supabase/migrations/253_beslutsrouting.sql").read_text(encoding=
 PROV = (ROOT / "tests/db/larmvakt_314.sql").read_text(encoding="utf-8")
 KEDJA = (ROOT / "tests/db/selftest.sh").read_text(encoding="utf-8")
 FORE_MD5 = "5799e0980585bc952648b25442762f36"
-NY_MD5 = "00c0d3163a4f1974d95bb436e2b30fd9"
+NY_MD5 = "909cff8e867a0ec8a318a84631e88409"
 MARKOR_RE = r"^[0-9]{3} Tobias ja i supabase/migrations/DRIFT_JA\.json, zeus-drift-godkand run [0-9]{1,20}$"
 
 
@@ -53,6 +53,10 @@ class Migration314(unittest.TestCase):
         self.assertEqual(hashlib.md5(kropp(VAKT314).encode()).hexdigest(), NY_MD5)
         # Bara två ändringar: en ny variabel och villkoret före ärendet.
         utan = VAKT314.replace("  v_flode boolean;  -- 314\n", "")
+        h0 = utan.index("    -- 314 (Codex på #814): bär transaktionen")
+        h1 = utan.index("    begin\n      raise warning 'zeus_ddl_vakt: larmet kunde inte skrivas")
+        self.assertIn("      raise;\n    end if;\n", utan[h0:h1])
+        utan = utan[:h0] + utan[h1:]
         start = utan.index("    -- 314 (Tobias 2026-11-14")
         slut = utan.index("    if v_utanfor and not v_flode then  -- 314\n")
         utan = utan[:start] + "    if v_utanfor then\n" + utan[slut + len("    if v_utanfor and not v_flode then  -- 314\n"):]
@@ -86,7 +90,7 @@ class Migration314(unittest.TestCase):
 
     def test_markoren_ar_flodets(self):
         """Vaktens och kontrollens mönster stämmer med det som scripts/zeus_drift_godkand.py skriver."""
-        self.assertEqual(VAKT314.count("'%s'" % MARKOR_RE), 1)
+        self.assertEqual(VAKT314.count("'%s'" % MARKOR_RE), 2)  # villkoret och felvägen
         marke = z.marke("314", "43600000001")
         self.assertRegex(marke, MARKOR_RE)
         self.assertNotRegex(marke + " (prov)", MARKOR_RE)
@@ -149,9 +153,9 @@ class Migration314(unittest.TestCase):
                                  "drop function if exists zeus_selftest_larmvakt_314();"])
 
     def test_mutationsprov_och_kedjan(self):
-        self.assertEqual(len(re.findall(r"^select pg_temp\.(?:mutera314|rott|rott_lanad)\(", PROV, re.M)), 15)
+        self.assertEqual(len(re.findall(r"^select pg_temp\.(?:mutera314|rott|rott_lanad)\(", PROV, re.M)), 16)
         self.assertIn("larmvakt_314.sql", KEDJA)
-        self.assertIn("st314:14/14", KEDJA)
+        self.assertIn("st314:15/15", KEDJA)
         self.assertIn("supabase/rollback/314_larmvakt_driftflode.sql", KEDJA)
         self.assertIn("efter_ater:%s:{postgres=X/postgres}:0:0" % FORE_MD5, KEDJA)
         self.assertIn("efter_om:%s:{postgres=X/postgres}:3:1" % NY_MD5, KEDJA)

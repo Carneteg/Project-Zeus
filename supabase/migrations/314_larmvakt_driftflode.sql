@@ -33,10 +33,11 @@
 -- 2. zeus_ddl_vakt() (253) ersätts med samma text och ett tillägg märkt 314: en rad utan ägarens ja med flödets
 --    markör (exakt form), mgmt-api och postgres får inget ärende direkt, utan prövas vid commit av kontrolltriggern.
 --    Finns inte kontrolltriggern, eller är den avstängd eller inte uppskjuten, öppnas ärendet direkt som i 253.
---    Ägarens ja på drift_migration (253) gäller som förut. Samma signatur, ägare, rättigheter, security definer och
+--    Ägarens ja på drift_migration (253) gäller som förut. Ett fel i vakten (till exempel i loggningen) avbryter
+--    transaktionen när den bär driftflödets markör (Codex på #814); utan markör är det en varning som i 253. Samma signatur, ägare, rättigheter, security definer och
 --    search_path. Den installerade källan kontrolleras före ersättningen (md5 av prosrc): bara 253:s version eller
 --    exakt 314:s godtas; annars ändras ingenting.
--- 3. Självtest zeus_selftest_larmvakt_314 (14 delar), rullas tillbaka. Mutationsprov: tests/db/larmvakt_314.sql.
+-- 3. Självtest zeus_selftest_larmvakt_314 (15 delar), rullas tillbaka. Mutationsprov: tests/db/larmvakt_314.sql.
 --
 -- Förfalskning: med full SQL-åtkomst som postgres går allt att efterlikna (också att stänga av händelsetriggern, som
 -- förut). Det billiga sättet, markören ensam från SQL-editorn eller apply_migration/execute_sql, räcker inte: det krävs
@@ -68,7 +69,7 @@ declare
   v text;
 begin
   select md5(prosrc) into v from pg_proc where oid = 'zeus_ddl_vakt()'::regprocedure;
-  if v not in ('5799e0980585bc952648b25442762f36', '00c0d3163a4f1974d95bb436e2b30fd9') then
+  if v not in ('5799e0980585bc952648b25442762f36', '909cff8e867a0ec8a318a84631e88409') then
     raise exception '314: zeus_ddl_vakt har en okänd källtext (md5 %) före ändringen. Ingenting ändrat.', v;
   end if;
   select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_ddl_egen_rad_314(xid)');
@@ -310,6 +311,11 @@ begin
     values (current_user, v_session, v_app, tg_tag, v_objekt, v_utanfor, v_marke, v_fraga,
             v_arende, v_ja);  -- 253
   exception when others then
+    -- 314 (Codex på #814): bär transaktionen driftflödets markör avbryts den, så att ingen schemaändring från flödet
+    -- committas utan loggrad och kontroll. Utan markören gäller 253:s beteende (en varning, ändringen går igenom).
+    if coalesce(current_setting('zeus.drift_ja', true), '') ~ '^[0-9]{3} Tobias ja i supabase/migrations/DRIFT_JA\.json, zeus-drift-godkand run [0-9]{1,20}$' then
+      raise;
+    end if;
     begin
       raise warning 'zeus_ddl_vakt: larmet kunde inte skrivas (%)', sqlstate;
     exception when others then
@@ -320,7 +326,7 @@ end $$;
 $ny314$;
 begin
   select md5(prosrc) into v from pg_proc where oid = 'zeus_ddl_vakt()'::regprocedure;
-  if v = '00c0d3163a4f1974d95bb436e2b30fd9' then
+  if v = '909cff8e867a0ec8a318a84631e88409' then
     raise notice '314: zeus_ddl_vakt har redan 314:s tillägg (md5 %). Ingen ändring.', v;
     return;
   end if;
@@ -329,7 +335,7 @@ begin
   end if;
   execute v_ny;
   select md5(prosrc) into v from pg_proc where oid = 'zeus_ddl_vakt()'::regprocedure;
-  if v <> '00c0d3163a4f1974d95bb436e2b30fd9' then
+  if v <> '909cff8e867a0ec8a318a84631e88409' then
     raise exception '314: den nya zeus_ddl_vakt fick en oväntad källtext (md5 %)', v;
   end if;
 end $vakt314$;
@@ -357,9 +363,10 @@ declare
     '10. en markör som inte har flödets exakta form ger ärendet direkt',
     '11. en ändring utan markör ger ärendet direkt (ddl:session)',
     '12. kan kontrollen inte öppna ärendet avbryts transaktionen (ändringen committas inte)',
-    '13. 253:s prov (zeus_selftest_larm_217, ägarens ja på drift_migration) är grönt',
-    '14. vakten, kontrollen och självtestet kan inte anropas av API-rollerna'];
-  fel text[] := array_fill('ej körd'::text, array[14]);
+    '13. en trasig loggning i vakten avbryter transaktionen med driftflödets markör, men inte utan markör (253)',
+    '14. 253:s prov (zeus_selftest_larm_217, ägarens ja på drift_migration) är grönt',
+    '15. vakten, kontrollen och självtestet kan inte anropas av API-rollerna'];
+  fel text[] := array_fill('ej körd'::text, array[15]);
   c record;
   r record;
   v_run text := '3140314';
@@ -499,7 +506,44 @@ begin
     when sqlstate 'ZZ314' then null;
     when others then fel[12] := 'fel: ' || sqlstate || ' ' || left(sqlerrm, 200);
   end;
-  -- 13.
+  -- 13. Vaktens insert i zeus_ddl_logg kastar (en tillfällig trigger i deltransaktionen).
+  begin
+    set constraints zeus_ddl_drift_kvitto_314 immediate;
+    set constraints zeus_ddl_drift_kvitto_314 deferred;
+    perform set_config('zeus.drift_ja', '', true);
+    create function zeus_prov314_trasig_logg() returns trigger language plpgsql as $t$
+    begin
+      raise exception 'prov 314: loggningen går inte';
+    end $t$;
+    create trigger zeus_prov314_trasig_logg before insert on zeus_ddl_logg
+      for each row execute function zeus_prov314_trasig_logg();
+    perform set_config('application_name', 'mgmt-api', true);
+    -- Utan markör: 253:s beteende, ändringen går igenom.
+    v_text := null;
+    begin
+      create table zeus_selftest_314_prov (a int);
+    exception when others then
+      v_text := sqlerrm;
+    end;
+    if v_text is not null then
+      fel[13] := 'utan markör avbröts ändringen: ' || left(v_text, 200);
+    else
+      perform set_config('zeus.drift_ja', '912 Tobias ja i supabase/migrations/DRIFT_JA.json, zeus-drift-godkand run ' || v_run, true);
+      begin
+        create table zeus_selftest_314_prov2 (a int);
+      exception when others then
+        v_text := sqlerrm;
+      end;
+      fel[13] := case when v_text is null then 'med markören gick ändringen igenom utan loggrad'
+                      when position('prov 314: loggningen går inte' in v_text) = 0 then 'fel av annat slag: ' || left(v_text, 200)
+                      else null end;
+    end if;
+    raise exception using errcode = 'ZZ314', message = 'prov 314 rullas tillbaka';
+  exception
+    when sqlstate 'ZZ314' then null;
+    when others then fel[13] := 'fel: ' || sqlstate || ' ' || left(sqlerrm, 200);
+  end;
+  -- 14.
   begin
     k := 0;
     v_text := null;
@@ -507,12 +551,12 @@ begin
       k := k + 1;
       if r.ok is not true then v_text := coalesce(v_text || '; ', '') || r.test; end if;
     end loop;
-    fel[13] := case when k = 0 then 'inga rader' else left(v_text, 300) end;
+    fel[14] := case when k = 0 then 'inga rader' else left(v_text, 300) end;
   exception when others then
-    fel[13] := 'fel: ' || sqlstate || ' ' || left(sqlerrm, 200);
+    fel[14] := 'fel: ' || sqlstate || ' ' || left(sqlerrm, 200);
   end;
-  -- 14.
-  fel[14] := (select case
+  -- 15.
+  fel[15] := (select case
     when has_function_privilege('anon', 'zeus_ddl_drift_kvitto_314()', 'execute')
       or has_function_privilege('authenticated', 'zeus_ddl_drift_kvitto_314()', 'execute')
       or has_function_privilege('service_role', 'zeus_ddl_drift_kvitto_314()', 'execute')
@@ -526,7 +570,7 @@ begin
       or has_function_privilege('authenticated', 'zeus_selftest_larmvakt_314()', 'execute')
       or has_function_privilege('service_role', 'zeus_selftest_larmvakt_314()', 'execute') then 'självtestet kan köras av en API-roll'
     else null end);
-  for k in 1 .. 14 loop
+  for k in 1 .. 15 loop
     test := namn[k];
     ok := fel[k] is null;
     detalj := coalesce(fel[k], 'ok');
