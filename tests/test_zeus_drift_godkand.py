@@ -27,6 +27,58 @@ NU = datetime.datetime(2026, 11, 7, 9, 30, tzinfo=datetime.timezone.utc)
 # under ej_i_drift. Proven av flödet läser den, så att en kvitto-PR som flyttar ett nummer till i_drift inte ändrar
 # dem. Proven av det riktiga repot (klassen RepotsStatus) håller i varje läge i kedjan.
 FRYST_STATUS = ROOT / "tests" / "fixtures" / "STATUS-vid-605.json"
+# 131 och 222 ströks 2026-11-14 (Tobias: "Stryk båda") och ligger i supabase/migrations/strukna/. Den
+# frysta STATUS-kopian har dem kvar under ej_i_drift, och flödets prov använder dem som väntande exempel. Proven läser
+# därför filerna ur strukna/; flödet självt (migrationsfil) ser bara supabase/migrations/NNN_*.sql.
+STRUKNA_PROV = ("131", "222")
+_riktig_migrationsfil = z.migrationsfil
+
+
+class _StruckenFil(type(ROOT)):
+    """Har sökvägen supabase/migrations/NNN_*.sql (som flödet och kvittona kräver) men läser filen ur strukna/."""
+    kalla = None
+
+    def read_bytes(self):
+        return self.kalla.read_bytes()
+
+    def read_text(self, *a, **k):
+        return self.kalla.read_text(*a, **k)
+
+    def open(self, *a, **k):
+        return self.kalla.open(*a, **k)
+
+    def is_file(self):
+        return True
+
+    def is_symlink(self):
+        return False
+
+    def exists(self, *a, **k):
+        return self.kalla.exists()
+
+    def stat(self, *a, **k):
+        return self.kalla.stat(*a, **k)
+
+
+def _migrationsfil_med_strukna(nr, rot=None):
+    if nr in STRUKNA_PROV and (rot is None or Path(rot) == ROOT):
+        filer = sorted((ROOT / "supabase" / "migrations" / "strukna").glob(nr + "_*.sql"))
+        if len(filer) == 1:
+            p = _StruckenFil(ROOT / "supabase" / "migrations" / filer[0].name)
+            p.kalla = filer[0]
+            return p
+    return _riktig_migrationsfil(nr, rot)
+
+
+_strukna_patch = mock.patch.object(z, "migrationsfil", _migrationsfil_med_strukna)
+
+
+def setUpModule():
+    _strukna_patch.start()
+
+
+def tearDownModule():
+    _strukna_patch.stop()
 
 
 def fryst_text():
@@ -188,6 +240,21 @@ def status_och_plan(nummer):
     return status, plan, json.loads(z.plan_till_json(plan))
 
 
+class StruknaMigrationer(unittest.TestCase):
+    """Qodo på #805: utan provens ersättning ser flödet inte 131 och 222; de kan inte förberedas för drift."""
+
+    def test_strukna_finns_inte_for_flodet_och_stoppas(self):
+        for nr in STRUKNA_PROV:
+            with self.subTest(nr=nr):
+                self.assertEqual(sorted((ROOT / "supabase" / "migrations").glob(nr + "_*.sql")), [])
+                self.assertEqual(len(sorted((ROOT / "supabase" / "migrations" / "strukna").glob(nr + "_*.sql"))), 1)
+                with self.assertRaisesRegex(z.Stopp, "0 filer supabase/migrations/%s_\\*\\.sql" % nr):
+                    _riktig_migrationsfil(nr)
+                with prov_ja(), mock.patch.object(z, "migrationsfil", _riktig_migrationsfil), \
+                        self.assertRaises(z.Stopp):
+                    z.forbered([nr], fryst())
+
+
 class Indata(unittest.TestCase):
     def test_ett_nummer_eller_en_kommalista(self):
         self.assertEqual(z.las_nummer("131"), ["131"])
@@ -226,7 +293,7 @@ class Forbered(unittest.TestCase):
         """Tobias 2026-11-07: grinden är listan supabase/migrations/DRIFT_JA.json. Ett nummer som väntar i
         STATUS.json men saknas i listan stoppas i forbered, före varje nyckel."""
         self.assertEqual(sorted(z.las_drift_ja()),
-                         ['237', '240', '243', '247', '248', '249', '250', '251', '252', '253', '261', '262', '263', '264', '265', '267', '268', '269', '270', '271', '272', '273', '274', '275', '276', '277', '278', '279', '280', '281', '282', '283', '284', '285', '286', '287', '292', '293', '294', '295', '297', '299', '300', '301', '302', '303', '304', '305', '306', '309'])
+                         ['237', '240', '243', '247', '248', '249', '250', '251', '252', '253', '261', '262', '263', '264', '265', '267', '268', '269', '270', '271', '272', '273', '274', '275', '276', '277', '278', '279', '280', '281', '282', '283', '284', '285', '286', '287', '292', '293', '294', '295', '297', '299', '300', '301', '302', '303', '304', '305', '306', '307', '308', '309'])
         for nr in ("131", "222"):
             with self.subTest(nr=nr), self.assertRaisesRegex(z.Stopp, "står inte i supabase/migrations/DRIFT_JA"):
                 z.forbered([nr], self.status)
@@ -661,7 +728,8 @@ class RepotsStatus(unittest.TestCase):
         for nr in sorted(filer):
             for namn in z.sjalvtester(filer[nr]):
                 agare.setdefault(namn, nr)
-        self.assertEqual(agare.get("zeus_selftest_budget_hoj_222"), "222")
+        # 222 ströks 2026-11-14; ingen migration i supabase/migrations/ äger dess självtest; 252:s villkorade kopia räknas inte.
+        self.assertIsNone(agare.get("zeus_selftest_budget_hoj_222"))
         kvar = [nr for nr in KORORDNING if nr in self.status["ej_i_drift"]]
         for i, nr in enumerate(kvar):
             tillgangliga = set(self.status["i_drift"]) | set(kvar[:i + 1])
@@ -693,7 +761,7 @@ class Korning(unittest.TestCase):
         self.assertIsNone(fel)
         self.assertEqual(len(api.applicerat), 1)
         body, nyckel = api.applicerat[0]
-        text = (ROOT / plan[0]["fil"]).read_text(encoding="utf-8")
+        text = z.migrationsfil(plan[0]["nr"]).read_text(encoding="utf-8")
         vantad = ("select set_config('zeus.drift_ja', '131 Tobias ja i supabase/migrations/DRIFT_JA.json, "
                   "zeus-drift-godkand run %s', true);\n%s" % (RUN, text[:-1] if text.endswith("\n") else text))
         self.assertEqual(body, {"query": vantad, "name": plan[0]["namn"]})

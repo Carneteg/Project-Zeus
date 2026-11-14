@@ -373,8 +373,6 @@ $Q -d "$DB" -f "$DIR/platstak_220.sql"
 $Q -d "$DB" -f "$DIR/agentaktivitet_acl_221.sql"
 # 223: klassen las-stor går bara till Vertex AI i EU.
 $Q -d "$DB" -f "$DIR/las_stor_223.sql"
-# 222: budgethöjning för en byggorder efter ägarens ja.
-$Q -d "$DB" -f "$DIR/budget_hoj_222.sql"
 # 224: tiden ingår i planens ja, vilande order och genererade filer.
 $Q -d "$DB" -f "$DIR/flode_224.sql"
 # 225: DeepSeek och Xiaomi MiMo i växeln, Qodo som nyckeltyp (las-stor oförändrad; självtestet ersatt av 241).
@@ -890,6 +888,26 @@ if [ "$(printf '%s\n' "$a306" | grep -cx 'st306:10/10')" = "2" ] && printf '%s\n
 else
   echo "306: $a306" >&2; fail=1
 fi
+# 308: ett läge per projekt (Tobias 2026-11-13, projektresan etapp 1). I en kastbar kopia: självtestet, återställningen
+# (funktionen och självtestet borta), en ny körning av 308, en andra körning (idempotent) och självtestet igen.
+db308="${DB}_308_$$"
+createdb --template="$DB" -- "$db308"
+if a308=$({ echo "select 'st308:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_projekt_lage_308();";
+            cat "$REPO/supabase/rollback/308_projekt_lage.sql"; echo;
+            echo "select 'efter_ater:' || count(*) from pg_proc where proname in ('zeus_projektens_lage', 'zeus_projekt_planhinder_308', 'zeus_selftest_projekt_lage_308');";
+            cat "$REPO/supabase/migrations/308_projekt_lage.sql"; echo;
+            cat "$REPO/supabase/migrations/308_projekt_lage.sql"; echo;
+            echo "select 'st308:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_projekt_lage_308();"; } \
+          | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db308" 2>&1); then
+  dropdb -- "$db308"
+else
+  dropdb -- "$db308"; echo "308 återställning och omkörning misslyckades: $a308" >&2; fail=1
+fi
+if [ "$(printf '%s\n' "$a308" | grep -cx 'st308:11/11')" = "2" ] && printf '%s\n' "$a308" | grep -qx 'efter_ater:0'; then
+  echo "308: självtest 11/11, återställning, omkörning och självtest 11/11 igen ok"
+else
+  echo "308: $a308" >&2; fail=1
+fi
 # 309: gamla tekniska larm blir inga ägarfrågor (Tobias 2026-11-13: "Yes to build point 2"). I en kastbar kopia:
 # självtestet, återställningen (309:s text borta ur båda funktionerna, hjälpfunktionen borttagen), en ny körning av
 # 309, en andra körning (idempotent) och självtestet igen. Båda gångerna ska alla rader vara ok.
@@ -912,5 +930,26 @@ if [ "$(printf '%s\n' "$a309" | grep -cx 'st309:6/6')" = "2" ] && printf '%s\n' 
   echo "309: självtest 6/6, återställning till 264 och 269, omkörning och självtest 6/6 igen ok"
 else
   echo "309: $a309" >&2; fail=1
+fi
+# 307: återstart lägger tillbaka fasen (Tobias 2026-11-13). I en kastbar kopia: självtestet, återställningen (081:s
+# funktion ordagrant, md5 och rättigheter), en ny körning av 307, en andra körning (idempotent) och självtestet igen.
+db307="${DB}_307_$$"
+createdb --template="$DB" -- "$db307"
+if a307=$({ echo "select 'st307:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_aterstart_fas_307();";
+            cat "$REPO/supabase/rollback/307_aterstart_aterstaller_fas.sql"; echo;
+            echo "select 'efter_ater:' || md5(prosrc) || ':' || proacl::text || ':' || (select count(*) from pg_proc where proname = 'zeus_selftest_aterstart_fas_307') from pg_proc where oid = 'zeus_projekt_pausa(uuid,boolean)'::regprocedure;";
+            cat "$REPO/supabase/migrations/307_aterstart_aterstaller_fas.sql"; echo;
+            cat "$REPO/supabase/migrations/307_aterstart_aterstaller_fas.sql"; echo;
+            echo "select 'st307:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_aterstart_fas_307();"; } \
+          | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db307" 2>&1); then
+  dropdb -- "$db307"
+else
+  dropdb -- "$db307"; echo "307 återställning och omkörning misslyckades: $a307" >&2; fail=1
+fi
+if [ "$(printf '%s\n' "$a307" | grep -cx 'st307:6/6')" = "2" ] \
+   && printf '%s\n' "$a307" | grep -qx 'efter_ater:b50e1af9a1a4bbf80d859f90403ea813:{postgres=X/postgres,authenticated=X/postgres}:0'; then
+  echo "307: självtest 6/6, återställning till 081, omkörning och självtest 6/6 igen ok"
+else
+  echo "307: $a307" >&2; fail=1
 fi
 exit $fail
