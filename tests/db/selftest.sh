@@ -1284,8 +1284,8 @@ dropdb -- "$db316f"
 n316=$(printf '%s\n' "$a316" | grep -c ' fångas av ' || true)
 v316=$(grep -cE '^select pg_temp\.(mutera316|rott)\(' "$DIR/mergevakt_cockpit_ja_316.sql")
 fore316lage='fda35687a0849e1e4a1745b1a4347e50:{postgres=X/postgres}:1863c2c6cb1d36b06ff1af4881cbdeb5:2d12f3409377b9c2e1dd8962470fcfe3:{postgres=X/postgres,service_role=X/postgres}'
-ny316lage='ffde6c9234bcd68e496397731de705d8:{postgres=X/postgres}:f689b98ea6388c595c398982f4c9fed6:943027b2413229c07efc5729a4b8fd8b:{postgres=X/postgres,service_role=X/postgres}'
-if [ "$(printf '%s\n' "$a316" | grep -cx 'st316:22/22')" = "2" ] && [ "$n316" = "$v316" ] \
+ny316lage='ffde6c9234bcd68e496397731de705d8:{postgres=X/postgres}:e22aaec55df1f69a7c7acdb45f326e2c:943027b2413229c07efc5729a4b8fd8b:{postgres=X/postgres,service_role=X/postgres}'
+if [ "$(printf '%s\n' "$a316" | grep -cx 'st316:23/23')" = "2" ] && [ "$n316" = "$v316" ] \
    && printf '%s\n' "$a316" | grep -qx "efter_ater:$fore316lage:0" \
    && [ "$(printf '%s\n' "$a316" | grep -E '^st272:' | awk -F'[:/]' '$2==$3 && $3>0' | wc -l)" = "2" ] \
    && printf '%s\n' "$a316" | grep -qx 'prov277:ok' \
@@ -1297,7 +1297,7 @@ if [ "$(printf '%s\n' "$a316" | grep -cx 'st316:22/22')" = "2" ] && [ "$n316" = 
    && [ "${o316e%%:*}" != "ffde6c9234bcd68e496397731de705d8" ] && [ "${o316e##*:}" = "2" ] \
    && [ "$fore316" = "stannade" ] && [ -n "$f316f" ] && [ "$f316f" = "$f316e" ] \
    && [ "${f316e%%:*}" != "fda35687a0849e1e4a1745b1a4347e50" ] && [ "${f316e##*:}" = "0" ]; then
-  echo "316: självtest 22/22, mutationsprov $n316/$v316, återställning till 277 (272:s självtest och 277:s prov gröna), återställning igen utan ersättning, omkörning, självtest 22/22 och 272:s självtest igen, okänd källa stoppar återställningen och 316 ok"
+  echo "316: självtest 23/23, mutationsprov $n316/$v316, återställning till 277 (272:s självtest och 277:s prov gröna), återställning igen utan ersättning, omkörning, självtest 23/23 och 272:s självtest igen, okänd källa stoppar återställningen och 316 ok"
 else
   echo "316 (mutationsprov $n316/$v316): $a316; okänd källa: $okand316 ($o316f -> $o316e); före 316: $fore316 ($f316f -> $f316e)" >&2; fail=1
 fi
