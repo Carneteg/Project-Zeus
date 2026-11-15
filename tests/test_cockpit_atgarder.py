@@ -231,13 +231,41 @@ class AgarfragaUtanKvalitet316(unittest.TestCase):
         self.assertTrue(c.agarfraga_utan_kvalitet_ok({'agare_kravs': True, 'kvalitet': q}, False))
         self.assertFalse(c.agarfraga_utan_kvalitet_ok({'agare_kravs': True, 'kvalitet': {**q, 'blockerande_fynd': True}}, False))
         self.assertTrue(c.agarfraga_utan_kvalitet_ok({'agare_kravs': False}, True))
+        # Qodo: blockerande_fynd ska uttryckligen vara False; saknad bedömning ger ingen fråga.
+        utan = {k: v for k, v in q.items() if k != 'blockerande_fynd'}
+        for fall in (utan, {**q, 'blockerande_fynd': None}, {**q, 'blockerande_fynd': 'false'}, None, [], 'kvalitet'):
+            self.assertFalse(c.agarfraga_utan_kvalitet_ok({'agare_kravs': True, 'kvalitet': fall}, False), fall)
+        self.assertFalse(c.agarfraga_utan_kvalitet_ok({'agare_kravs': True}, False))
         self.assertEqual(c.apply_to_row({}, {'kallor_ok': True, 'pr_lage': 'oppen', 'granskning': 'saknas',
                                              'agare_kravs': False, 'kvalitet': q, 'head_sha': HEAD})['vantar_pa'],
                          'Riskbaserad verifiering återstår')
 
+    def test_folj_codex_bara_fullstandigt_kritiskt_kvitto_ar_giltigt(self):
+        # Tobias 2026-11-15: "Följ Codex". Ägarens ja ersätter aldrig kvalitetsbeviset: ett kritiskt kvitto är
+        # giltigt bara med isolerad_provning och rollback True (Codex prov: false/false, true/false, false/true nekas).
+        bas = {'version': 1, 'policy_version': c.kvalitet.POLICY, 'head_sha': HEAD, 'riskklass': 'kritisk',
+               'kontroller': {k: True for k in c.kvalitet.KRAV['kritisk']},
+               'riskdokumentation': 'Ändringen kan påverka körning, data eller leverans.', 'blockerande_fynd': False}
+        self.assertTrue(c.kvalitet.giltig(bas, HEAD))
+        for iso, rb in ((False, False), (True, False), (False, True)):
+            fall = {**bas, 'kontroller': {**bas['kontroller'], 'isolerad_provning': iso, 'rollback': rb}}
+            self.assertFalse(c.kvalitet.giltig(fall, HEAD), (iso, rb))
+            # Frågan får ändå ställas före det fullständiga kvittot.
+            self.assertTrue(c.agarfraga_utan_kvalitet_ok({'agare_kravs': True, 'kvalitet': fall}, False))
+        for k in c.kvalitet.KRAV['kritisk']:
+            self.assertFalse(c.kvalitet.giltig({**bas, 'kontroller': {**bas['kontroller'], k: False}}, HEAD), k)
+            self.assertFalse(c.kvalitet.giltig({**bas, 'kontroller': {x: v for x, v in bas['kontroller'].items() if x != k}}, HEAD), k)
+        # CI-producenten bevisar aldrig isolerad provning eller rollback.
+        q = c.kvalitet.fran_ci(self.C_FIL, checks(), HEAD, protected=self.C_FIL, ci_gron=True)
+        self.assertFalse(q['kontroller']['isolerad_provning'] or q['kontroller']['rollback'])
+        self.assertFalse(c.kvalitet.giltig(q, HEAD))
+        self.assertFalse(hasattr(c.kvalitet, 'giltig_med_agarja'))
+
     def test_samma_villkor_som_rapporten_i_databasen(self):
         mig = (ROOT / 'supabase/migrations/316_mergevakt_cockpit_ja.sql').read_text(encoding='utf-8')
-        self.assertIn("and not (p->'agare_kravs'='true'::jsonb and p#>'{kvalitet,blockerande_fynd}' is distinct from 'true'::jsonb) then", mig)
+        self.assertIn("and not (p->'agare_kravs' is not distinct from 'true'::jsonb\n"
+                      "             and p#>'{kvalitet,blockerande_fynd}' is not distinct from 'false'::jsonb) then", mig)
+        self.assertIn("and r.auto_bevis#>'{kvalitet,blockerande_fynd}'='false'::jsonb and zeus_kvalitet_giltig(r.auto_bevis->'kvalitet',r.auto_bevis->>'head_sha')", mig)
 
 
 if __name__ == '__main__':unittest.main()

@@ -95,15 +95,16 @@ def review(reviews, comments, head):
 
 
 def agarfraga_utan_kvalitet_ok(item, kvalitet_giltig):
-    """316 (Tobias 2026-11-14: "Ja i Cockpit + följdmigration"): en PR som kräver ägaren (C-listad eller kritisk)
-    behöver inget giltigt kvalitetsbevis för att bli en ägarfråga; ägarens ja plus grön CI på exakt headen räcker.
-    Blockerande fynd stoppar fortfarande: granskningen (fynd) prövas för sig, och kvalitetsbedömningens
-    blockerande_fynd prövas här. Samma villkor som zeus_cockpit_rapportera_272 efter 316."""
+    """316 (Tobias 2026-11-14: "Ja i Cockpit + följdmigration"; 2026-11-15: "Följ Codex", docs/zeus/KVALITET.md):
+    en PR som kräver ägaren (C-listad eller kritisk) får bli en ägarfråga före det fullständiga kvalitetsbeviset,
+    när kvalitetsbedömningen uttryckligen saknar blockerande fynd (blockerande_fynd is False; saknas den: ingen
+    fråga). Det gäller bara frågan: ägarens ja ersätter aldrig kvalitetsbeviset, och mergen godtas först med
+    kvalitet.giltig på exakt head (kritisk: isolerad_provning och rollback True). Granskningen (fynd) prövas för sig.
+    Samma villkor som zeus_cockpit_rapportera_272 efter 316."""
     if kvalitet_giltig:
         return True
     q = item.get('kvalitet')
-    return (item.get('agare_kravs') is True
-            and not (isinstance(q, dict) and q.get('blockerande_fynd') is True))
+    return item.get('agare_kravs') is True and isinstance(q, dict) and q.get('blockerande_fynd') is False
 
 
 def evidence(pr, runs, token, get, now):

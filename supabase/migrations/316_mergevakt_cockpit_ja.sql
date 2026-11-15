@@ -1,12 +1,17 @@
--- 316: ägarens Cockpit-ja räcker för en skyddad merge: Cockpit frågar ägaren om en C-listad eller kritisk PR när CI
--- är grön på exakt headen, och mergevakten godtar ägarens ja plus grön CI på samma head utan krav på kvalitetsbevis
+-- 316: ägarens Cockpit-ja för en skyddad merge: Cockpit frågar ägaren om en C-listad eller kritisk PR när CI är grön
+-- på exakt headen, också innan det fullständiga kvalitetsbeviset finns, och mergevakten verkställer ägarens ja när
+-- mergen har grön CI och giltig kritisk kvalitet på samma head. Ägarens ja ersätter aldrig kvalitetsbeviset.
 -- (Tobias 2026-11-14: "Ja i Cockpit + följdmigration" och "Bygg ihop allt i 315"; numret 315 togs
--- av en annan migration, så den byggs som 316).
+-- av en annan migration, så den byggs som 316. Tobias 2026-11-15: "Följ Codex" (docs/zeus/KVALITET.md): vid
+-- kvittering och verkställighet krävs zeus_kvalitet_giltig på exakt head, för kritisk risk med isolerad_provning
+-- och rollback true.)
 --
 -- Alla merger görs av det delade kontot Carneteg, så merged_by skiljer inte ägaren från Zeus. 277:s väg (ett
 -- headbundet Cockpit-ja) kräver ett giltigt kvalitetsbevis (zeus_kvalitet_giltig), och en PR med en fil i C-listan är
--- alltid kritisk, vars kontroller isolerad_provning och rollback aldrig kan bevisas från CI. Därför skapade Cockpit
--- (272) aldrig någon ägarfråga för en C-listad PR, och mergevakten öppnade ett incidentärende för varje sådan merge.
+-- alltid kritisk, vars kontroller isolerad_provning och rollback inte bevisas från CI. Därför skapade Cockpit (272)
+-- aldrig någon ägarfråga för en C-listad PR. 316 låter ägaren få frågan och svara före det fullständiga kvittot;
+-- mergen godtas ändå först när isolerings- och återställningsbevisen finns (KVALITET.md: kritisk kräver isolerad
+-- provning, fungerande återställningsväg och uttryckligt ägarbeslut före verkställighet).
 --
 -- 1. zeus_cockpit_agarja_316(pr, merge_sha, merge_identity), ny: ett ja i beslutskön som
 --    - gäller PR:en: pr_nummer = PR-numret, typ ovrigt, fragat_av cockpit_atgard (272:s producent);
@@ -17,28 +22,32 @@
 --      aldrig efter det; status ja eller verkstalld;
 --    - gavs före mergen: skapad_at <= besvarad_at < merged_at, och inte förfallen vid mergen.
 --    Samma villkor som 277:s zeus_cockpit_merge_ja_277, plus att svar_av är ägaren.
--- 2. zeus_merge_vakt: när 277:s väg inte gav något godkännande och GitHub-bedömningen (auto_bevis) säger grön CI för
---    PR:en, den mergade sha:n och samma head som mergebeviset, och dess kvalitetsbedömning är läst och saknar
---    blockerande fynd (auto_bevis.kvalitet.blockerande_fynd = false; ett fynd efter ja:et, som en P0/P1-granskning
---    eller CHANGES_REQUESTED, eller en saknad bedömning stoppar), godtas ett ja enligt 1 utan kvalitetsbevis. Mergen
---    räknas som via ägaren (via_verkstallare, fraga_id = ja:et), blir inget ärende, och frågan blir verkstalld. Allt
---    annat är 277:s text ordagrant: merge_pr, 277:s väg med kvalitet, leveranskvitton (253), BK-A (246), väntan och
---    ärendena.
+-- 2. zeus_merge_vakt: före 277:s väg, när GitHub-bedömningen (auto_bevis) säger grön CI för PR:en, den mergade
+--    sha:n och samma head som mergebeviset, kvalitetsbedömningen uttryckligen saknar blockerande fynd
+--    (blockerande_fynd = false) och är giltig för samma head enligt 274:s zeus_kvalitet_giltig (för kritisk risk
+--    alltså också isolerad_provning och rollback true), godtas ett ja enligt 1. Mergen räknas som via ägaren
+--    (via_verkstallare, fraga_id = ja:et), blir inget ärende, och frågan blir verkstalld. Ett fynd efter ja:et
+--    (P0/P1-granskning, CHANGES_REQUESTED), en saknad bedömning eller en kontroll som saknas eller är false stoppar,
+--    och då gäller 277:s väg och ärendena som förut. Allt annat är 277:s text ordagrant: merge_pr, 277:s väg,
+--    leveranskvitton (253), BK-A (246), väntan och ärendena.
 -- 3. zeus_cockpit_rapportera_272 (samma signatur, svar, rättigheter, security definer och search_path):
---    - ser rapporten mergen före vakten, verkställs ägarens ja på samma fail-closed väg som i 2 (ägarens eget ja
---      enligt 1, grön CI på samma head, kvalitet.blockerande_fynd = false); vakten skriver sedan inte om frågan;
---    - en PR med agare_kravs (C-listad eller kritisk) passerar kvalitetsvillkoret utan giltigt kvalitetsbevis, om
---      kvalitetsbedömningen inte har blockerande_fynd. Allt före och efter gäller som förut: läsfel, mergad, stängd,
---      utkast, röd CI och granskningsfynd (granskning = fynd) stoppar före, och CI ska vara grön och PR:en redo efter;
+--    - mergeavstämningen är 277:s: en besvarad fråga verkställs mot en verifierad merge bara med grön CI, utan
+--      granskningsfynd och med giltig kvalitet (zeus_kvalitet_giltig) på samma head; annars står den kvar som ja;
+--    - en PR med agare_kravs (C-listad eller kritisk) får ägarfrågan före det fullständiga kvalitetsbeviset, när
+--      kvalitetsbedömningen uttryckligen saknar blockerande fynd (blockerande_fynd = false; saknas fältet ställs ingen
+--      fråga). Svaret gäller den headen; mergen godtas ändå bara med giltigt bevis enligt 2. Allt före och efter
+--      gäller som förut: läsfel, mergad, stängd, utkast, röd CI och granskningsfynd (granskning = fynd) stoppar före,
+--      och CI ska vara grön och PR:en redo efter;
 --    - Cockpits egen fråga för en äldre head av samma PR (status vantar eller ja) blir inaktuell, och den nya headen
 --      får en egen fråga. Ett svar på en annan producents fråga stoppar som förut;
---    - frågans förklaring tål en saknad riskklass och säger när kvalitetsbeviset inte krävs.
+--    - frågans förklaring tål en saknad riskklass och säger att mergen kräver giltigt kvalitetsbevis.
 -- 4. zeus_selftest_cockpit_atgarder_272: steget med en ny head prövar 3 (egen fråga, ja:et inaktuellt och oflyttat).
--- 5. zeus_selftest_mergevakt_cockpit_ja_316 (23 delar), rullas tillbaka.
+-- 5. zeus_selftest_mergevakt_cockpit_ja_316 (24 delar), rullas tillbaka.
 --
 -- 316 kräver 246, 253, 272, 274 och 277. De installerade källorna kontrolleras överst (md5 av prosrc), innan något
 -- skapas: för varje ersatt funktion godtas bara 277:s version eller 316:s egen, annars ändras ingenting. Är 316:s
 -- version redan installerad byts funktionen inte. Inga rader ändras. Rättigheterna ändras inte.
+-- 274:s zeus_kvalitet_giltig ska vara den kända (md5 1bb9fec4194da7ae95447a8aef8e0652, avstämd mot drift 2026-11-15).
 -- 316:s egna objekt (zeus_cockpit_agarja_316 och självtestet) ska saknas eller vara exakt 316:s (md5), annars ändras
 -- ingenting; en okänd version skrivs inte över.
 -- Mutationsprov: tests/db/mergevakt_cockpit_ja_316.sql. Återställning: supabase/rollback/316_mergevakt_cockpit_ja.sql.
@@ -60,8 +69,8 @@ begin
   end if;
   foreach f in array array['zeus_merge_vakt()', 'zeus_cockpit_rapportera_272(jsonb)', 'zeus_selftest_cockpit_atgarder_272()'] loop
     select md5(prosrc) into v from pg_proc where oid = f::regprocedure;
-    if not (f = 'zeus_merge_vakt()' and v in ('fda35687a0849e1e4a1745b1a4347e50', 'ffde6c9234bcd68e496397731de705d8')
-         or f = 'zeus_cockpit_rapportera_272(jsonb)' and v in ('1863c2c6cb1d36b06ff1af4881cbdeb5', 'e22aaec55df1f69a7c7acdb45f326e2c')
+    if not (f = 'zeus_merge_vakt()' and v in ('fda35687a0849e1e4a1745b1a4347e50', 'f766d5de6f6984acbdcd848ae7e52f29')
+         or f = 'zeus_cockpit_rapportera_272(jsonb)' and v in ('1863c2c6cb1d36b06ff1af4881cbdeb5', '229c6f101af837761eb2752c759e05de')
          or f = 'zeus_selftest_cockpit_atgarder_272()' and v in ('2d12f3409377b9c2e1dd8962470fcfe3', '943027b2413229c07efc5729a4b8fd8b')) then
       raise exception '316: % har en okänd källtext (md5 %). Ingenting ändrat.', f, v;
     end if;
@@ -73,8 +82,13 @@ begin
     raise exception '316: zeus_cockpit_agarja_316(integer,text,jsonb) har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
   select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_selftest_mergevakt_cockpit_ja_316()');
-  if to_regprocedure('zeus_selftest_mergevakt_cockpit_ja_316()') is not null and v is distinct from 'b05f5495e2508fc5b74cd0d22ddd9a00' then  -- egen316:sjalvtest
+  if to_regprocedure('zeus_selftest_mergevakt_cockpit_ja_316()') is not null and v is distinct from '7a98c9ffb363b99e633ac57a88ddfabe' then  -- egen316:sjalvtest
     raise exception '316: zeus_selftest_mergevakt_cockpit_ja_316() har en okänd källtext (md5 %). Ingenting ändrat.', v;
+  end if;
+  -- Vakten och rapporten kräver 274:s kvalitetsregel: den ska vara den kända.
+  if (select md5(prosrc) from pg_proc where oid = 'zeus_kvalitet_giltig(jsonb,text)'::regprocedure)
+       is distinct from '1bb9fec4194da7ae95447a8aef8e0652' then
+    raise exception '316: 274:s zeus_kvalitet_giltig har en okänd källtext. Ingenting ändrat.';
   end if;
   -- Bindningen till ägaren vilar på 253:s svarstrigger och is_admin(): båda ska vara de kända.
   if (select md5(prosrc) from pg_proc where oid = 'zeus_agarbeslut_svar_spara()'::regprocedure)
@@ -151,20 +165,12 @@ begin
     v_via := r.pr_nummer is not null
              and exists (select 1 from zeus_agarbeslut a
                           where a.typ = 'merge_pr' and a.pr_nummer = r.pr_nummer and a.status = 'verkstalld');
-    -- 277: manual merge efter ett äkta headbundet ja; identitet ensam är inte kvalitet.
-    if not v_via and r.auto_bevis->>'ci'='gron'
-      and r.auto_bevis->>'pr'=r.pr_nummer::text and r.auto_bevis->>'sha'=r.sha
-      and r.auto_bevis->>'head_sha'=r.auto_bevis#>>'{merge_identity,head_sha}'
-      and zeus_kvalitet_giltig(r.auto_bevis->'kvalitet',r.auto_bevis->>'head_sha') then
-      v_fraga:=zeus_cockpit_merge_ja_277(r.pr_nummer,r.sha,r.auto_bevis->'merge_identity');
-      v_via:=v_fraga is not null;
-    end if;
-    -- 316 (Tobias 2026-11-14: "Ja i Cockpit + följdmigration"): ägarens Cockpit-ja för exakt den mergade headen och
-    -- grön CI på samma head räcker; kvalitetsbeviset krävs inte. Ja:et ska vara ägarens eget svar (svar_av).
-    -- GitHub-bedömningen ska vara läst och fri från blockerande fynd (fail-closed: saknas fältet godtas inget här);
-    -- ett fynd efter ja:et (P0/P1, CHANGES_REQUESTED) stoppar. Godtas mergen här blir frågan verkställd.
+    -- 316 (Tobias 2026-11-14: "Ja i Cockpit + följdmigration"; 2026-11-15: "Följ Codex"): ägarens Cockpit-ja för
+    -- exakt den mergade headen verkställs när GitHub-bedömningen har grön CI, uttryckligen inga blockerande fynd och
+    -- giltig kvalitet enligt 274 på samma head (kritisk: isolerad_provning och rollback true). Ägarens ja ersätter
+    -- aldrig kvalitetsbeviset. Ja:et ska vara ägarens eget svar (svar_av). Saknas något gäller 277:s väg nedan.
     if not v_via and r.pr_nummer is not null and r.auto_bevis->>'ci'='gron'
-      and r.auto_bevis#>'{kvalitet,blockerande_fynd}'='false'::jsonb
+      and r.auto_bevis#>'{kvalitet,blockerande_fynd}'='false'::jsonb and zeus_kvalitet_giltig(r.auto_bevis->'kvalitet',r.auto_bevis->>'head_sha')
       and r.auto_bevis->>'pr'=r.pr_nummer::text and r.auto_bevis->>'sha'=r.sha
       and r.auto_bevis->>'head_sha'=r.auto_bevis#>>'{merge_identity,head_sha}' then
       v_fraga:=zeus_cockpit_agarja_316(r.pr_nummer,r.sha,r.auto_bevis->'merge_identity');
@@ -172,9 +178,17 @@ begin
       if v_via then
         update zeus_agarbeslut set status='verkstalld',verkstalld_at=coalesce(verkstalld_at,now()),
           resultat=left('Mergen godtogs av mergevakten (316): PR #'||r.pr_nummer||' mergades till main ('||left(r.sha,7)
-            ||') från head '||left(r.auto_bevis->>'head_sha',7)||' med ägarens ja och grön CI på samma head.',500)
+            ||') från head '||left(r.auto_bevis->>'head_sha',7)||' med ägarens ja, grön CI och giltig kvalitet på samma head.',500)
          where id=v_fraga and status='ja';
       end if;
+    end if;
+    -- 277: manual merge efter ett äkta headbundet ja; identitet ensam är inte kvalitet.
+    if not v_via and r.auto_bevis->>'ci'='gron'
+      and r.auto_bevis->>'pr'=r.pr_nummer::text and r.auto_bevis->>'sha'=r.sha
+      and r.auto_bevis->>'head_sha'=r.auto_bevis#>>'{merge_identity,head_sha}'
+      and zeus_kvalitet_giltig(r.auto_bevis->'kvalitet',r.auto_bevis->>'head_sha') then
+      v_fraga:=zeus_cockpit_merge_ja_277(r.pr_nummer,r.sha,r.auto_bevis->'merge_identity');
+      v_via:=v_fraga is not null;
     end if;
     v_motsagd := false;  -- 253
     -- 253: en merge med leveranskvitto för exakt den mergade sha:n loggas, ingen fråga och inget ärende.
@@ -346,11 +360,13 @@ begin
   elsif p->>'granskning'='fynd' then
     blockerare:='Granskningsfynd återstår';
     nasta:='Zeus rättar blockerande fynd och verifierar rättningen på aktuell head.';
-  -- 316 (Tobias 2026-11-14: "Ja i Cockpit + följdmigration"): en PR som kräver ägaren (C-listad eller kritisk) får
-  -- ägarfrågan utan giltigt kvalitetsbevis; blockerande fynd (granskningen ovan och kvalitetsbedömningens
-  -- blockerande_fynd) stoppar den fortfarande, och CI ska vara grön på denna head (nästa villkor).
+  -- 316 (Tobias 2026-11-14: "Ja i Cockpit + följdmigration"; KVALITET.md): en PR som kräver ägaren (C-listad eller
+  -- kritisk) får ägarfrågan före det fullständiga kvalitetsbeviset, när kvalitetsbedömningen uttryckligen saknar
+  -- blockerande fynd (blockerande_fynd = false; saknas fältet ställs ingen fråga). Granskningen ovan stoppar
+  -- fortfarande, och CI ska vara grön på denna head (nästa villkor). Mergen kräver ändå giltig kvalitet (vakten).
   elsif not zeus_kvalitet_giltig(p->'kvalitet',sha)
-    and not (p->'agare_kravs'='true'::jsonb and p#>'{kvalitet,blockerande_fynd}' is distinct from 'true'::jsonb) then
+    and not (p->'agare_kravs' is not distinct from 'true'::jsonb
+             and p#>'{kvalitet,blockerande_fynd}' is not distinct from 'false'::jsonb) then  -- aldrig null: fail-closed
     blockerare:='Riskbaserat kvalitetsunderlag saknas eller är ogiltigt';
     nasta:='Zeus kompletterar tester och bevis för aktuell riskklass och head. AI-ACK krävs inte.';
   elsif p->>'ci'<>'gron' or not (p->>'redo')::boolean then
@@ -389,7 +405,7 @@ begin
         'forklaring','Exakt kodversion: '||sha||chr(10)||'CI: '||(p->>'ci_url')||chr(10)
           ||'Riskbaserad verifiering:681-v1, riskklass '||coalesce(p#>>'{kvalitet,riskklass}','okänd')
           ||case when zeus_kvalitet_giltig(p->'kvalitet',sha) then ''
-                 else ' (kvalitetsbevis krävs inte för ditt ja, 316; CI är grön på denna head)' end||chr(10)
+                 else ' (ditt ja kan ges före det fullständiga kvalitetsbeviset, 316; mergen godtas först med giltig kvalitet på denna head, också isolerad provning och rollback)' end||chr(10)
           ||'Frivillig AI-granskning: '||coalesce(p->>'granskning_url','ej utförd')||chr(10)||'Åtgärd: '||url,
         'rekommendation','Läs underlaget och merga själv om du godkänner ändringen.',
         'risk','Skyddad ändring. Modell- och driftkostnad är okänd här; inga pengar eller produktion ändras av svaret.',
@@ -418,17 +434,14 @@ begin
     stangd_at=case when verifierat then coalesce(stangd_at,now()) else null end,
     utfall=case when verifierat then nasta else null end where id=aid and kalla='cockpit_arbetslage';
   -- Endast den här producentens exakt bundna fråga får avslutas mot verifierad merge.
-  -- 316: ägarens ja verkställs också här på mergevaktens fail-closed väg (ägarens eget svar enligt
-  -- zeus_cockpit_agarja_316, grön CI på samma head och kvalitet.blockerande_fynd uttryckligen false), så att frågan
-  -- inte fastnar som ja när Cockpit ser mergen före vakten. Frågan är låst (for update) och bara status ja
-  -- verkställs; vakten godtar sedan det verkställda ja:et utan att skriva om det (where status='ja').
+  -- 316 ("Följ Codex"): som i 277 verkställs ett ja här bara med grön CI, utan fynd och med giltig kvalitet på samma
+  -- head; ägarens ja ersätter aldrig kvalitetsbeviset. Frågan är låst (for update) och bara status ja verkställs;
+  -- vakten godtar sedan det verkställda ja:et utan att skriva om det (where status='ja').
   if verifierat and q.id is not null and q.bunt=v_bunt and q.fragat_av='cockpit_atgard' and q.typ='ovrigt'
     and (q.status='vantar' or (q.status='ja'
       and p->>'ci'='gron' and p->>'granskning'<>'fynd'
-      and (zeus_kvalitet_giltig(p->'kvalitet',sha)
-           and zeus_cockpit_merge_ja_277(nr,p->>'merge_sha',p->'merge_identity')=q.id
-        or p#>'{kvalitet,blockerande_fynd}'='false'::jsonb
-           and zeus_cockpit_agarja_316(nr,p->>'merge_sha',p->'merge_identity')=q.id))) then
+      and zeus_kvalitet_giltig(p->'kvalitet',sha)
+      and zeus_cockpit_merge_ja_277(nr,p->>'merge_sha',p->'merge_identity')=q.id)) then
     update zeus_agarbeslut set status=case when q.status='ja' then 'verkstalld' else 'inaktuell' end,
       verkstalld_at=now(),resultat=nasta where id=q.id;
   end if;
@@ -529,9 +542,9 @@ begin
   foreach f in array array['zeus_merge_vakt()', 'zeus_cockpit_rapportera_272(jsonb)', 'zeus_selftest_cockpit_atgarder_272()'] loop
     case f
       when 'zeus_merge_vakt()' then
-        v_fore := 'fda35687a0849e1e4a1745b1a4347e50'; v_ny := 'ffde6c9234bcd68e496397731de705d8'; v_text := v_vakt;
+        v_fore := 'fda35687a0849e1e4a1745b1a4347e50'; v_ny := 'f766d5de6f6984acbdcd848ae7e52f29'; v_text := v_vakt;
       when 'zeus_cockpit_rapportera_272(jsonb)' then
-        v_fore := '1863c2c6cb1d36b06ff1af4881cbdeb5'; v_ny := 'e22aaec55df1f69a7c7acdb45f326e2c'; v_text := v_rapport;
+        v_fore := '1863c2c6cb1d36b06ff1af4881cbdeb5'; v_ny := '229c6f101af837761eb2752c759e05de'; v_text := v_rapport;
       else
         v_fore := '2d12f3409377b9c2e1dd8962470fcfe3'; v_ny := '943027b2413229c07efc5729a4b8fd8b'; v_text := v_st272;
     end case;
@@ -561,8 +574,8 @@ declare
   zeus text := '{"role":"service_role"}';
   namn text[] := array[
     '1. de installerade funktionerna är 316:s, och is_admin() har samma ägaradress som hjälpfunktionen',
-    '2. ägarens Cockpit-ja för den mergade headen och grön CI godtas utan kvalitetsbevis (C-listad, kritisk), också verkställt',
-    '3. ett ja som inte är ägarens eget svar (svar_av) godtas inte',
+    '2. ägarens Cockpit-ja för den mergade headen, grön CI och giltig kritisk kvalitet (isolerad_provning och rollback true) godtas, också verkställt',
+    '3. ett ja som inte är ägarens eget svar (svar_av) verkställs inte av 316 (277:s väg godtar mergen som förut)',
     '4. ett ja för en annan head godtas inte',
     '5. ett ja för ett annat PR-nummer godtas inte',
     '6. ett ja som gavs vid eller efter mergen, eller före frågan, godtas inte',
@@ -576,24 +589,31 @@ declare
     '14. ett ja som förföll före mergen godtas inte',
     '15. 277:s väg är oförändrad: ett giltigt kvalitetsbevis och ett ja med svar godtas som förut',
     '16. en merge som godtas via ägarens ja gör frågan verkställd; 277:s väg och avvisade frågor ändras inte av vakten',
-    '17. Cockpit skapar ägarfrågan för en C-listad, kritisk PR med grön CI utan giltigt kvalitetsbevis (head i bunt och text)',
+    '17. Cockpit skapar ägarfrågan för en C-listad, kritisk PR med grön CI före det fullständiga kvalitetsbeviset (head i bunt och text)',
     '18. blockerande fynd stoppar frågan: granskning fynd, eller blockerande_fynd i kvalitetsbedömningen',
-    '19. övriga villkor gäller som förut: ingen ägarfråga utan agare_kravs, med CI som inte är grön, utan redo eller som utkast',
+    '19. övriga villkor gäller som förut: ingen ägarfråga utan agare_kravs, med CI som inte är grön, utan redo, som utkast eller utan kvalitetsbedömning',
     '20. en ny head: Cockpits fråga för den gamla headen (väntande eller ja) blir inaktuell, svaret står kvar, och en ny fråga skapas en gång',
     '21. rättigheter: vakten och hjälpfunktionen nås inte av API-rollerna, rapporten bara av service_role, självtestet bara av postgres',
     '22. blockerande fynd efter ägarens ja, eller en saknad kvalitetsbedömning, godtas inte och frågan blir inte verkställd',
-    '23. Cockpit ser mergen före vakten: ägarens ja verkställs av rapporten (inte med fynd, saknad bedömning eller annat svar), och vakten kör sedan utan dubbel effekt'];
-  fel text[] := array_fill(null::text, array[23]);
+    '23. Cockpit ser mergen före vakten: ett ja med giltig kvalitet verkställs av rapporten (som i 277), inte med fynd eller saknad bedömning, och vakten kör sedan utan dubbel effekt',
+    '24. Följ Codex: isolerad_provning/rollback false/false, true/false eller false/true, en annan kontroll som saknas eller är false, saknad riskdokumentation eller fel policy ger ingen godkänd merge och ingen verkställd fråga'];
+  fel text[] := array_fill(null::text, array[24]);
+  e int;
+  ix int;
   fall2 text[] := array['rapport_forst', 'rapport_fynd', 'rapport_kvalitet_saknas', 'rapport_fynd_saknas',
-    'rapport_fynd_null', 'rapport_annan_svarare'];
+    'rapport_fynd_null', 'rapport_annan_svarare', 'iso:false:false', 'iso:true:false', 'iso:false:true'];
   rid2 bigint[] := '{}';
   qid2 uuid[] := '{}';
   res2 text[] := '{}';
   fall text[] := array['agarja', 'verkstalld', 'annan_svarare', 'annan_head', 'annat_pr', 'sent_svar', 'samma_sekund',
     'skapad_efter_svar', 'ci_kor', 'ci_rod', 'ci_okand', 'ci_annan_head', 'ci_annat_pr', 'ci_annan_sha', 'bevis_saknas',
     'bevis_annan_merge', 'nej', 'nej_verkstalld', 'utan_svar', 'annan_producent', 'annan_typ', 'inaktuell', 'misslyckad',
-    'forfallen', 'vag_277', 'fynd_efter_ja', 'fynd_efter_ja_verkstalld', 'kvalitet_saknas', 'fynd_saknas', 'fynd_null'];
-  del int[] := array[2, 2, 3, 4, 5, 6, 6, 6, 7, 7, 7, 8, 8, 8, 9, 9, 10, 10, 11, 12, 12, 13, 13, 14, 15, 22, 22, 22, 22, 22];
+    'forfallen', 'vag_277', 'fynd_efter_ja', 'fynd_efter_ja_verkstalld', 'kvalitet_saknas', 'fynd_saknas', 'fynd_null',
+    'iso:false:false', 'iso:true:false', 'iso:false:true',
+    'false:ci', 'false:relevanta_tester', 'false:funktionstester', 'false:kodanalys', 'false:sakerhetstester', 'false:negativa_tester',
+    'saknas:ci', 'saknas:relevanta_tester', 'saknas:funktionstester', 'saknas:kodanalys', 'saknas:sakerhetstester', 'saknas:negativa_tester', 'utan_riskdok', 'fel_policy'];
+  del int[] := array[2, 2, 3, 4, 5, 6, 6, 6, 7, 7, 7, 8, 8, 8, 9, 9, 10, 10, 11, 12, 12, 13, 13, 14, 15, 22, 22, 22, 22, 22,
+    24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24];
   rid bigint[] := '{}';
   qid uuid[] := '{}';
   qstatus text[] := '{}';
@@ -621,9 +641,9 @@ begin
   begin
     -- 1: källorna och ägaradressen.
     fel[1] := case
-      when (select md5(prosrc) from pg_proc where oid = 'zeus_merge_vakt()'::regprocedure) <> 'ffde6c9234bcd68e496397731de705d8'
+      when (select md5(prosrc) from pg_proc where oid = 'zeus_merge_vakt()'::regprocedure) <> 'f766d5de6f6984acbdcd848ae7e52f29'
         then 'vakten är inte 316:s'
-      when (select md5(prosrc) from pg_proc where oid = 'zeus_cockpit_rapportera_272(jsonb)'::regprocedure) <> 'e22aaec55df1f69a7c7acdb45f326e2c'
+      when (select md5(prosrc) from pg_proc where oid = 'zeus_cockpit_rapportera_272(jsonb)'::regprocedure) <> '229c6f101af837761eb2752c759e05de'
         then 'Cockpits rapport är inte 316:s'
       when (select md5(prosrc) from pg_proc where oid = 'zeus_selftest_cockpit_atgarder_272()'::regprocedure) <> '943027b2413229c07efc5729a4b8fd8b'
         then '272:s självtest är inte 316:s'
@@ -684,10 +704,11 @@ begin
       if s = 'bevis_annan_merge' then
         bevis := bevis || jsonb_build_object('merge_sha', annan);
       end if;
-      -- Som scripts/kvalitet.py (fran_ci) för en C-listad PR: kritisk, utan isolerad prövning och rollback, aldrig giltig.
+      -- En C-listad PR är kritisk. Grunden är ett fullständigt kritiskt kvitto (isolerad prövning och rollback bevisade);
+      -- fallen nedan tar bort en del av det.
       kval := jsonb_build_object('version', 1, 'policy_version', '681-v1', 'head_sha', head, 'riskklass', 'kritisk',
         'kontroller', jsonb_build_object('ci', true, 'relevanta_tester', true, 'funktionstester', true, 'kodanalys', true,
-          'sakerhetstester', true, 'negativa_tester', true, 'isolerad_provning', false, 'rollback', false),
+          'sakerhetstester', true, 'negativa_tester', true, 'isolerad_provning', true, 'rollback', true),
         'riskdokumentation', 'Ändringen kan påverka körning, data eller leverans.', 'blockerande_fynd', false);
       if s = 'vag_277' then
         kval := jsonb_build_object('version', 1, 'policy_version', '681-v1', 'head_sha', head, 'riskklass', 'lag',
@@ -702,7 +723,8 @@ begin
         when 'ci_kor' then auto := auto || '{"ci": "kor"}'::jsonb;
         when 'ci_rod' then auto := auto || '{"ci": "rod"}'::jsonb;
         when 'ci_okand' then auto := auto || '{"ci": "okand"}'::jsonb;
-        when 'ci_annan_head' then auto := auto || jsonb_build_object('head_sha', annan);
+        -- Hela GitHub-bedömningen (CI och kvalitet) gäller en annan head än mergebeviset.
+        when 'ci_annan_head' then auto := auto || jsonb_build_object('head_sha', annan, 'kvalitet', kval || jsonb_build_object('head_sha', annan));
         when 'ci_annat_pr' then auto := auto || jsonb_build_object('pr', nr + 1);
         when 'ci_annan_sha' then auto := auto || jsonb_build_object('sha', annan);
         -- 22: scripts/merge_vakt.py registrerar ett fynd efter ja:et (P0/P1, CHANGES_REQUESTED) som blockerande_fynd;
@@ -712,8 +734,22 @@ begin
         when 'kvalitet_saknas' then auto := auto - 'kvalitet';
         when 'fynd_saknas' then auto := auto || jsonb_build_object('kvalitet', kval - 'blockerande_fynd');
         when 'fynd_null' then auto := auto || jsonb_build_object('kvalitet', kval || '{"blockerande_fynd": null}'::jsonb);
+        -- 24: saknad riskdokumentation eller en annan policy.
+        when 'utan_riskdok' then auto := auto || jsonb_build_object('kvalitet', kval - 'riskdokumentation');
+        when 'fel_policy' then auto := auto || jsonb_build_object('kvalitet', kval || '{"policy_version": "681-v0"}'::jsonb);
         else null;
       end case;
+      -- 24 (Codex): isolerad_provning/rollback, och varje annan kontroll som är false eller saknas.
+      if s like 'iso:%' then
+        auto := auto || jsonb_build_object('kvalitet', kval || jsonb_build_object('kontroller', (kval -> 'kontroller')
+          || jsonb_build_object('isolerad_provning', split_part(s, ':', 2)::boolean, 'rollback', split_part(s, ':', 3)::boolean)));
+      elsif s like 'false:%' then
+        auto := auto || jsonb_build_object('kvalitet', kval || jsonb_build_object('kontroller',
+          (kval -> 'kontroller') || jsonb_build_object(split_part(s, ':', 2), false)));
+      elsif s like 'saknas:%' then
+        auto := auto || jsonb_build_object('kvalitet', kval || jsonb_build_object('kontroller',
+          (kval -> 'kontroller') - split_part(s, ':', 2)));
+      end if;
       rid := rid || zeus_merge_rapportera(sha, nr, 'Carneteg', auto);
       qid := qid || q;
       qstatus := qstatus || (select a.status from zeus_agarbeslut a where a.id = q);
@@ -724,7 +760,7 @@ begin
     for i in 1 .. array_length(fall, 1) loop
       select * into m from zeus_merge_rapport where id = rid[i];
       select * into b from zeus_agarbeslut where id = qid[i];
-      godta := fall[i] in ('agarja', 'verkstalld', 'vag_277');
+      godta := fall[i] in ('agarja', 'verkstalld', 'annan_svarare', 'vag_277');
       if m.id is null or m.kontrollerad_at is null then
         fel[del[i]] := coalesce(fel[del[i]] || '; ', '') || fall[i] || ': rapporten kontrollerades inte';
       elsif godta and (m.via_verkstallare is not true or m.fraga_id is distinct from qid[i] or m.arende_id is not null) then
@@ -741,7 +777,8 @@ begin
           fel[16] := coalesce(fel[16] || '; ', '') || fall[i] || ': frågan blev ' || coalesce(b.status, 'ingen');
         end if;
       elsif b.status is distinct from qstatus[i] then
-        fel[16] := coalesce(fel[16] || '; ', '') || fall[i] || ': vakten ändrade frågan från ' || qstatus[i] || ' till ' || coalesce(b.status, 'ingen');
+        ix := case when del[i] = 15 then 16 else del[i] end;
+        fel[ix] := coalesce(fel[ix] || '; ', '') || fall[i] || ': vakten ändrade frågan från ' || qstatus[i] || ' till ' || coalesce(b.status, 'ingen');
       end if;
     end loop;
 
@@ -774,12 +811,12 @@ begin
       if i <= 10 then
         r := zeus_cockpit_rapportera_272(p);
         select * into b from zeus_agarbeslut where pr_nummer = nr;
-        if i in (1, 10) then
+        if i = 1 then
           if r ->> 'grupp' is distinct from 'nu' or not (r ->> 'koarende_skapat')::boolean or b.id is null
              or b.id is distinct from (r ->> 'beslut_id')::uuid or b.status <> 'vantar' or b.typ <> 'ovrigt'
              or b.fragat_av <> 'cockpit_atgard' or b.bunt is distinct from 'cockpit272:' || nr || ':' || head
              or b.rubrik not like 'Skyddad merge: #' || nr || ' %' or position(head in b.forklaring) = 0
-             or position('kvalitetsbevis krävs inte' in b.forklaring) = 0 or b.svar is not null
+             or position('mergen godtas först med giltig kvalitet' in b.forklaring) = 0 or b.svar is not null
              or not exists (select 1 from zeus_beslutsko k where k.id = b.id) then
             fel[17] := coalesce(fel[17] || '; ', '') || 'fall ' || i || ': grupp ' || coalesce(r ->> 'grupp', 'ingen')
               || ', fråga ' || coalesce(b.status || '/' || b.bunt, 'ingen');
@@ -820,11 +857,13 @@ begin
       end if;
     end loop;
 
-    -- 23: Cockpit (272) ser mergen före vakten. Bara ägarens ja med grön CI och blockerande_fynd = false verkställs
-    -- av rapporten; vakten godtar sedan det verkställda ja:et utan att skriva om frågan. Övriga står kvar som ja.
+    -- 23: Cockpit (272) ser mergen före vakten. Ett ja med grön CI och giltig kvalitet på samma head verkställs av
+    -- rapporten som i 277; vakten godtar sedan det verkställda ja:et utan att skriva om frågan. Fynd, saknad eller
+    -- ofullständig bedömning (24: isolerad_provning/rollback som inte båda är true) står kvar som ja.
     at := date_trunc('second', now()) - interval '1 minute';
     for i in 1 .. array_length(fall2, 1) loop
       s := fall2[i];
+      e := case when s like 'iso:%' then 24 else 23 end;
       nr := 990316200 + i;
       head := md5('316-rapport-head-' || i) || left(md5('316-rapport-head2-' || i), 8);
       sha := md5('316-rapport-merge-' || i) || left(md5('316-rapport-merge2-' || i), 8);
@@ -853,8 +892,12 @@ begin
         'head_sha', head, 'merge_sha', sha, 'merged_at', to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'));
       kval := jsonb_build_object('version', 1, 'policy_version', '681-v1', 'head_sha', head, 'riskklass', 'kritisk',
         'kontroller', jsonb_build_object('ci', true, 'relevanta_tester', true, 'funktionstester', true, 'kodanalys', true,
-          'sakerhetstester', true, 'negativa_tester', true, 'isolerad_provning', false, 'rollback', false),
+          'sakerhetstester', true, 'negativa_tester', true, 'isolerad_provning', true, 'rollback', true),
         'riskdokumentation', 'Ändringen kan påverka körning, data eller leverans.', 'blockerande_fynd', false);
+      if s like 'iso:%' then
+        kval := kval || jsonb_build_object('kontroller', (kval -> 'kontroller')
+          || jsonb_build_object('isolerad_provning', split_part(s, ':', 2)::boolean, 'rollback', split_part(s, ':', 3)::boolean));
+      end if;
       case s
         when 'rapport_fynd' then kval := kval || '{"blockerande_fynd": true}'::jsonb;
         when 'rapport_fynd_saknas' then kval := kval - 'blockerande_fynd';
@@ -873,12 +916,12 @@ begin
       r := zeus_cockpit_rapportera_272(p);
       select * into b from zeus_agarbeslut where id = q;
       if r ->> 'grupp' is distinct from 'lost' then
-        fel[23] := coalesce(fel[23] || '; ', '') || s || ': mergen verifierades inte (' || coalesce(r ->> 'grupp', 'ingen') || ')';
-      elsif s = 'rapport_forst' and (b.status is distinct from 'verkstalld' or b.verkstalld_at is null
+        fel[e] := coalesce(fel[e] || '; ', '') || s || ': mergen verifierades inte (' || coalesce(r ->> 'grupp', 'ingen') || ')';
+      elsif s in ('rapport_forst', 'rapport_annan_svarare') and (b.status is distinct from 'verkstalld' or b.verkstalld_at is null
             or position('Merge verifierad på ' || sha in coalesce(b.resultat, '')) = 0) then
-        fel[23] := coalesce(fel[23] || '; ', '') || s || ': rapporten verkställde inte ägarens ja (' || coalesce(b.status, 'ingen') || ')';
-      elsif s <> 'rapport_forst' and b.status is distinct from 'ja' then
-        fel[23] := coalesce(fel[23] || '; ', '') || s || ': rapporten ändrade frågan till ' || coalesce(b.status, 'ingen');
+        fel[e] := coalesce(fel[e] || '; ', '') || s || ': rapporten verkställde inte ägarens ja (' || coalesce(b.status, 'ingen') || ')';
+      elsif s not in ('rapport_forst', 'rapport_annan_svarare') and b.status is distinct from 'ja' then
+        fel[e] := coalesce(fel[e] || '; ', '') || s || ': rapporten ändrade frågan till ' || coalesce(b.status, 'ingen');
       end if;
       res2 := res2 || b.resultat;
       auto := jsonb_build_object('version', 1, 'auto', false, 'pr', nr, 'sha', sha, 'head_sha', head, 'squash', true,
@@ -895,19 +938,20 @@ begin
     update zeus_merge_rapport set rapporterad_at = now() - interval '31 minutes' where id = any (rid2);
     perform zeus_merge_vakt();
     for i in 1 .. array_length(fall2, 1) loop
+      e := case when fall2[i] like 'iso:%' then 24 else 23 end;
       select * into m from zeus_merge_rapport where id = rid2[i];
       select * into b from zeus_agarbeslut where id = qid2[i];
       if m.id is null or m.kontrollerad_at is null then
-        fel[23] := coalesce(fel[23] || '; ', '') || fall2[i] || ': vakten kontrollerade inte rapporten';
-      elsif fall2[i] = 'rapport_forst' then
+        fel[e] := coalesce(fel[e] || '; ', '') || fall2[i] || ': vakten kontrollerade inte rapporten';
+      elsif fall2[i] in ('rapport_forst', 'rapport_annan_svarare') then
         if m.via_verkstallare is not true or m.fraga_id is distinct from qid2[i] or m.arende_id is not null
            or b.status is distinct from 'verkstalld' or b.resultat is distinct from res2[i]
            or position('Mergen godtogs av mergevakten (316)' in coalesce(b.resultat, '')) > 0 then
-          fel[23] := coalesce(fel[23] || '; ', '') || fall2[i] || ': vakten gav dubbel effekt eller godtog inte (via '
+          fel[e] := coalesce(fel[e] || '; ', '') || fall2[i] || ': vakten gav dubbel effekt eller godtog inte (via '
             || coalesce(m.via_verkstallare::text, 'null') || ', fråga ' || coalesce(b.status, 'ingen') || ')';
         end if;
       elsif m.via_verkstallare is not false or m.fraga_id is not null or m.arende_id is null or b.status is distinct from 'ja' then
-        fel[23] := coalesce(fel[23] || '; ', '') || fall2[i] || ': vakten godtog (via '
+        fel[e] := coalesce(fel[e] || '; ', '') || fall2[i] || ': vakten godtog (via '
           || coalesce(m.via_verkstallare::text, 'null') || ', fråga ' || coalesce(b.status, 'ingen') || ')';
       end if;
     end loop;
@@ -915,10 +959,11 @@ begin
     for i in 2 .. 20 loop fel[i] := coalesce(fel[i], 'ok'); end loop;
     fel[22] := coalesce(fel[22], 'ok');
     fel[23] := coalesce(fel[23], 'ok');
+    fel[24] := coalesce(fel[24], 'ok');
     raise exception 'zeus_selftest_rollback';
   exception when others then
     if sqlerrm <> 'zeus_selftest_rollback' then
-      for i in 1 .. 23 loop
+      for i in 1 .. 24 loop
         if fel[i] is null or fel[i] = 'ok' then fel[i] := 'avbröts: ' || sqlerrm; end if;
       end loop;
     end if;
@@ -953,7 +998,7 @@ begin
     from pg_proc p0 where p0.oid = 'zeus_merge_vakt()'::regprocedure;
   fel[21] := coalesce(v21, 'zeus_merge_vakt saknas');
 
-  for i in 1 .. 23 loop
+  for i in 1 .. 24 loop
     test := namn[i]; ok := fel[i] = 'ok'; detalj := fel[i]; return next;
   end loop;
 end $$;

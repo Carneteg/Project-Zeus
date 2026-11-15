@@ -1,6 +1,6 @@
 -- Återställning av 316: zeus_merge_vakt, zeus_cockpit_rapportera_272 och zeus_selftest_cockpit_atgarder_272 blir 277:s
--- versioner ordagrant (ingen väg för ägarens Cockpit-ja utan kvalitetsbevis, ingen ägarfråga utan giltigt
--- kvalitetsbevis, en äldre heads fråga står kvar), med samma rättigheter, och hjälpfunktionen zeus_cockpit_agarja_316
+-- versioner ordagrant (ingen egen väg för ägarens Cockpit-ja, ingen ägarfråga före det fullständiga
+-- kvalitetsbeviset, en äldre heads fråga står kvar), med samma rättigheter, och hjälpfunktionen zeus_cockpit_agarja_316
 -- och självtestet tas bort. Inga rader ändras: frågor som 316 gjort inaktuella eller verkställda står kvar som de är.
 -- De installerade källorna kontrolleras först, alla tre innan något ersätts (md5 av prosrc): är en 316:s ersätts den
 -- med 277:s; är den redan 277:s görs ingen ersättning; är någon okänd stannar återställningen och ingenting ändras.
@@ -372,14 +372,14 @@ begin
     raise exception 'återställning 316: zeus_cockpit_agarja_316(integer,text,jsonb) har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
   select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_selftest_mergevakt_cockpit_ja_316()');
-  if to_regprocedure('zeus_selftest_mergevakt_cockpit_ja_316()') is not null and v is distinct from 'b05f5495e2508fc5b74cd0d22ddd9a00' then  -- egen316:sjalvtest
+  if to_regprocedure('zeus_selftest_mergevakt_cockpit_ja_316()') is not null and v is distinct from '7a98c9ffb363b99e633ac57a88ddfabe' then  -- egen316:sjalvtest
     raise exception 'återställning 316: zeus_selftest_mergevakt_cockpit_ja_316() har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
   for pass in 1 .. 2 loop
     foreach f in array array['zeus_merge_vakt()', 'zeus_cockpit_rapportera_272(jsonb)', 'zeus_selftest_cockpit_atgarder_272()'] loop
       case f
-        when 'zeus_merge_vakt()' then v_fore := 'fda35687a0849e1e4a1745b1a4347e50'; v_ny := 'ffde6c9234bcd68e496397731de705d8';
-        when 'zeus_cockpit_rapportera_272(jsonb)' then v_fore := '1863c2c6cb1d36b06ff1af4881cbdeb5'; v_ny := 'e22aaec55df1f69a7c7acdb45f326e2c';
+        when 'zeus_merge_vakt()' then v_fore := 'fda35687a0849e1e4a1745b1a4347e50'; v_ny := 'f766d5de6f6984acbdcd848ae7e52f29';
+        when 'zeus_cockpit_rapportera_272(jsonb)' then v_fore := '1863c2c6cb1d36b06ff1af4881cbdeb5'; v_ny := '229c6f101af837761eb2752c759e05de';
         else v_fore := '2d12f3409377b9c2e1dd8962470fcfe3'; v_ny := '943027b2413229c07efc5729a4b8fd8b';
       end case;
       select md5(prosrc) into v from pg_proc where oid = f::regprocedure;

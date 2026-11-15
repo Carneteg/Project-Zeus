@@ -1,5 +1,5 @@
 -- 316: mutationsprov för mergevaktens väg för ägarens Cockpit-ja (Tobias 2026-11-14: "Ja i Cockpit + följdmigration").
--- Självtestet zeus_selftest_mergevakt_cockpit_ja_316 ska vara grönt i alla 23 delar. Varje mutation tar bort ett
+-- Självtestet zeus_selftest_mergevakt_cockpit_ja_316 ska vara grönt i alla 24 delar. Varje mutation tar bort ett
 -- skydd i den installerade vakten (zeus_merge_vakt), hjälpfunktionen (zeus_cockpit_agarja_316), Cockpits rapport
 -- (zeus_cockpit_rapportera_272) eller rättigheterna och
 -- ska ge rött i just det fallet; selftest.sh räknar raderna "... fångas av ...". Varje mutation görs i en egen
@@ -13,7 +13,7 @@ begin
     if r.ok is not true then fel := fel || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
   end loop;
   if fel <> '' then raise exception '316: självtestet är rött: %', fel; end if;
-  if n <> 23 then raise exception '316: självtestet gav % rader, väntade 23', n; end if;
+  if n <> 24 then raise exception '316: självtestet gav % rader, väntade 24', n; end if;
 end $$;
 
 create function pg_temp.rott(p_mutation text, p_fall int[]) returns text language plpgsql as $$
@@ -123,7 +123,7 @@ rollback;
 -- 16. Vakten frågar inte efter ägarens ja (316:s väg borta).
 begin;
 select pg_temp.mutera316('zeus_merge_vakt()', 'v_fraga:=zeus_cockpit_agarja_316(r.pr_nummer,r.sha,r.auto_bevis->''merge_identity'');',
-                         'v_fraga:=null;', array[2], 'ägarens väg saknas');
+                         'v_fraga:=null;', array[16], 'ägarens väg saknas (277:s väg godtar mergen men verkställer inte frågan)');
 rollback;
 -- 17. Hjälpfunktionen kan anropas av service_role.
 begin;
@@ -143,19 +143,19 @@ rollback;
 -- 20. Cockpit kräver kvalitetsbeviset också för en PR som kräver ägaren (277:s villkor).
 begin;
 select pg_temp.mutera316('zeus_cockpit_rapportera_272(jsonb)',
-                         E'  elsif not zeus_kvalitet_giltig(p->''kvalitet'',sha)\n    and not (p->''agare_kravs''=''true''::jsonb and p#>''{kvalitet,blockerande_fynd}'' is distinct from ''true''::jsonb) then',
+                         E'  elsif not zeus_kvalitet_giltig(p->''kvalitet'',sha)\n    and not (p->''agare_kravs'' is not distinct from ''true''::jsonb\n             and p#>''{kvalitet,blockerande_fynd}'' is not distinct from ''false''::jsonb) then',
                          '  elsif not zeus_kvalitet_giltig(p->''kvalitet'',sha) then', array[17], 'ägarfrågan kräver kvalitetsbevis');
 rollback;
 -- 21. Cockpit släpper kvalitetsbeviset också utan agare_kravs.
 begin;
-select pg_temp.mutera316('zeus_cockpit_rapportera_272(jsonb)', 'and not (p->''agare_kravs''=''true''::jsonb and p#>', 'and not (p#>',
+select pg_temp.mutera316('zeus_cockpit_rapportera_272(jsonb)', E'and not (p->''agare_kravs'' is not distinct from ''true''::jsonb\n             and p#>', 'and not (p#>',
                          array[19], 'agare_kravs prövas inte');
 rollback;
 -- 22. Cockpit prövar inte kvalitetsbedömningens blockerande_fynd.
 begin;
 select pg_temp.mutera316('zeus_cockpit_rapportera_272(jsonb)',
-                         'p->''agare_kravs''=''true''::jsonb and p#>''{kvalitet,blockerande_fynd}'' is distinct from ''true''::jsonb)',
-                         'p->''agare_kravs''=''true''::jsonb)', array[18], 'blockerande_fynd prövas inte');
+                         E'p->''agare_kravs'' is not distinct from ''true''::jsonb\n             and p#>''{kvalitet,blockerande_fynd}'' is not distinct from ''false''::jsonb)',
+                         'p->''agare_kravs'' is not distinct from ''true''::jsonb)', array[18, 19], 'blockerande_fynd prövas inte');
 rollback;
 -- 23. Cockpit prövar inte granskningens fynd.
 begin;
@@ -183,43 +183,40 @@ begin;
 select pg_temp.mutera316('zeus_cockpit_rapportera_272(jsonb)', E'       where id=q.id and status in (''vantar'',''ja'');\n      q:=null;',
                          E'       where id=q.id and status in (''vantar'',''ja'');', array[20], 'den nya headen får ingen egen fråga');
 rollback;
--- 28. Vakten prövar inte kvalitetsbedömningens blockerande_fynd (Codex P1): ett fynd efter ja:et, eller en saknad
--- bedömning, godtas och frågan blir verkställd.
+-- 28. Vakten kräver inte giltig kvalitet på 316:s väg (Codex P1 på #827: då skulle ja:et ersätta kvalitetsbeviset).
 begin;
-select pg_temp.mutera316('zeus_merge_vakt()', E'\n      and r.auto_bevis#>''{kvalitet,blockerande_fynd}''=''false''::jsonb', '',
-                         array[22], 'blockerande_fynd prövas inte i vakten');
+select pg_temp.mutera316('zeus_merge_vakt()',
+                         ' and zeus_kvalitet_giltig(r.auto_bevis->''kvalitet'',r.auto_bevis->>''head_sha'')
+      and r.auto_bevis->>''pr''=r.pr_nummer::text and r.auto_bevis->>''sha''=r.sha
+      and r.auto_bevis->>''head_sha''=r.auto_bevis#>>''{merge_identity,head_sha}'' then
+      v_fraga:=zeus_cockpit_agarja_316',
+                         '
+      and r.auto_bevis->>''pr''=r.pr_nummer::text and r.auto_bevis->>''sha''=r.sha
+      and r.auto_bevis->>''head_sha''=r.auto_bevis#>>''{merge_identity,head_sha}'' then
+      v_fraga:=zeus_cockpit_agarja_316', array[24], 'vakten kräver inte giltig kvalitet');
 rollback;
--- 29. Vakten godtar en saknad kvalitetsbedömning (inte fail-closed).
+-- 29. Vakten låter ägarens ja ersätta isolerad_provning och rollback ("Bara de två", ersatt av "Följ Codex").
 begin;
-select pg_temp.mutera316('zeus_merge_vakt()', 'and r.auto_bevis#>''{kvalitet,blockerande_fynd}''=''false''::jsonb',
-                         'and r.auto_bevis#>''{kvalitet,blockerande_fynd}'' is distinct from ''true''::jsonb',
-                         array[22], 'en saknad kvalitetsbedömning godtas');
+select pg_temp.mutera316('zeus_merge_vakt()',
+                         'and zeus_kvalitet_giltig(r.auto_bevis->''kvalitet'',r.auto_bevis->>''head_sha'')
+      and r.auto_bevis->>''pr''=',
+                         'and zeus_kvalitet_giltig(jsonb_set(r.auto_bevis->''kvalitet'',''{kontroller}'',(r.auto_bevis#>''{kvalitet,kontroller}'')||''{"isolerad_provning": true, "rollback": true}''::jsonb),r.auto_bevis->>''head_sha'')
+      and r.auto_bevis->>''pr''=', array[24], 'ägarens ja ersätter isolerad_provning och rollback');
 rollback;
--- 30. Cockpits mergeavstämning saknar 316:s väg: ägarens ja fastnar som ja när rapporten ser mergen först (Codex P2).
+-- 30. Cockpits mergeavstämning kräver inte giltig kvalitet (Codex P1, rapportens mergeavstämning).
 begin;
 select pg_temp.mutera316('zeus_cockpit_rapportera_272(jsonb)',
-                         E'\n        or p#>''{kvalitet,blockerande_fynd}''=''false''::jsonb\n           and zeus_cockpit_agarja_316(nr,p->>''merge_sha'',p->''merge_identity'')=q.id',
-                         '', array[23], 'rapporten verkställer inte ägarens ja');
-rollback;
--- 31. Cockpits mergeavstämning prövar inte blockerande_fynd.
-begin;
-select pg_temp.mutera316('zeus_cockpit_rapportera_272(jsonb)',
-                         E'or p#>''{kvalitet,blockerande_fynd}''=''false''::jsonb\n           and zeus_cockpit_agarja_316(',
-                         'or zeus_cockpit_agarja_316(', array[23], 'blockerande_fynd prövas inte i rapportens mergeavstämning');
-rollback;
--- 32. Cockpits mergeavstämning godtar en saknad kvalitetsbedömning (inte fail-closed).
-begin;
-select pg_temp.mutera316('zeus_cockpit_rapportera_272(jsonb)', 'or p#>''{kvalitet,blockerande_fynd}''=''false''::jsonb',
-                         'or p#>''{kvalitet,blockerande_fynd}'' is distinct from ''true''::jsonb',
-                         array[23], 'en saknad kvalitetsbedömning godtas i rapporten');
-rollback;
--- 33. Cockpits mergeavstämning prövar inte att ja:et är ägarens eget svar (277:s bindning i stället för 316:s).
-begin;
-select pg_temp.mutera316('zeus_cockpit_rapportera_272(jsonb)', 'and zeus_cockpit_agarja_316(nr,',
-                         'and zeus_cockpit_merge_ja_277(nr,', array[23], 'ägarens svar prövas inte i rapporten');
+                         E'\n      and zeus_kvalitet_giltig(p->''kvalitet'',sha)\n      and zeus_cockpit_merge_ja_277(nr,',
+                         E'\n      and zeus_cockpit_merge_ja_277(nr,', array[23, 24], 'rapportens mergeavstämning kräver inte giltig kvalitet');
 rollback;
 -- 34. Vakten skriver om en fråga som rapporten redan verkställt (dubbel effekt).
 begin;
 select pg_temp.mutera316('zeus_merge_vakt()', ' where id=v_fraga and status=''ja'';', ' where id=v_fraga;',
                          array[23], 'vakten skriver om en verkställd fråga');
+rollback;
+-- 35. Cockpit ställer frågan också när kvalitetsbedömningen saknas (blockerande_fynd prövas inte fail-closed).
+begin;
+select pg_temp.mutera316('zeus_cockpit_rapportera_272(jsonb)', 'p#>''{kvalitet,blockerande_fynd}'' is not distinct from ''false''::jsonb) then',
+                         'p#>''{kvalitet,blockerande_fynd}'' is distinct from ''true''::jsonb) then', array[19],
+                         'en saknad kvalitetsbedömning ger en ägarfråga');
 rollback;

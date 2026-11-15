@@ -1,4 +1,4 @@
-"""316: ägarens Cockpit-ja räcker för en skyddad merge (Tobias 2026-11-14: "Ja i Cockpit + följdmigration", "Bygg ihop allt i 315"; numret 315 togs av en annan migration)."""
+"""316: ägarens Cockpit-ja för en skyddad merge, med giltigt kvalitetsbevis (Tobias 2026-11-14: "Ja i Cockpit + följdmigration", "Bygg ihop allt i 315"; numret 315 togs av en annan migration)."""
 import hashlib
 import json
 import re
@@ -20,8 +20,8 @@ SVAR_MD5 = "4a54a209e3af2d74113d332362fa8448"
 AGARE = "tobias.carneteg@gmail.com"
 # funktion: (277:s md5, 316:s md5, dollarmärke i migrationen, dollarmärke i återställningen)
 ERSATTA = {
-    "zeus_merge_vakt": ("fda35687a0849e1e4a1745b1a4347e50", "ffde6c9234bcd68e496397731de705d8", "vakt316", "vakt277"),
-    "zeus_cockpit_rapportera_272": ("1863c2c6cb1d36b06ff1af4881cbdeb5", "e22aaec55df1f69a7c7acdb45f326e2c", "rapport316", "rapport277"),
+    "zeus_merge_vakt": ("fda35687a0849e1e4a1745b1a4347e50", "f766d5de6f6984acbdcd848ae7e52f29", "vakt316", "vakt277"),
+    "zeus_cockpit_rapportera_272": ("1863c2c6cb1d36b06ff1af4881cbdeb5", "229c6f101af837761eb2752c759e05de", "rapport316", "rapport277"),
     "zeus_selftest_cockpit_atgarder_272": ("2d12f3409377b9c2e1dd8962470fcfe3", "943027b2413229c07efc5729a4b8fd8b", "st316", "st277"),
 }
 
@@ -47,7 +47,7 @@ HJALP = funktion(MIG, "zeus_cockpit_agarja_316")
 SJALVTEST = funktion(MIG, "zeus_selftest_mergevakt_cockpit_ja_316")
 # 316:s egna objekt: (signatur, md5, märke på kontrollraden)
 EGNA = (("zeus_cockpit_agarja_316(integer,text,jsonb)", "c205dbbaaf73f66565885cd6f6f62967", "agarja"),
-        ("zeus_selftest_mergevakt_cockpit_ja_316()", "b05f5495e2508fc5b74cd0d22ddd9a00", "sjalvtest"))
+        ("zeus_selftest_mergevakt_cockpit_ja_316()", "7a98c9ffb363b99e633ac57a88ddfabe", "sjalvtest"))
 JA277 = funktion(M277, "zeus_cockpit_merge_ja_277")
 VAKT = inbaddad(MIG, "vakt316")
 RAPPORT = inbaddad(MIG, "rapport316")
@@ -90,6 +90,10 @@ class Migration316(unittest.TestCase):
         # Qodo: 316:s egna objekt ska saknas eller vara exakt 316:s innan något skapas.
         self.assertEqual(md5(HJALP), EGNA[0][1])
         self.assertEqual(md5(SJALVTEST), EGNA[1][1])
+        # Vakten och rapporten kräver 274:s regel, som ska vara den kända (avstämd mot drift).
+        m274 = (ROOT / "supabase/migrations/274_riskbaserad_kvalitet.sql").read_text(encoding="utf-8")
+        self.assertEqual(md5(funktion(m274, "zeus_kvalitet_giltig")), "1bb9fec4194da7ae95447a8aef8e0652")
+        self.assertIn("is distinct from '1bb9fec4194da7ae95447a8aef8e0652' then\n    raise exception '316: 274:s zeus_kvalitet_giltig", kontroll)
         for sig, summa, marke in EGNA:
             rad = ("  if to_regprocedure('%s') is not null and v is distinct from '%s' then  -- egen316:%s\n"
                    "    raise exception '316: %s har en okänd källtext (md5 %%). Ingenting ändrat.', v;" % (sig, summa, marke, sig))
@@ -99,23 +103,29 @@ class Migration316(unittest.TestCase):
     def test_vakten_ar_277_med_tillagget(self):
         vakt277 = funktion(M277, "zeus_merge_vakt")
         start = VAKT.index('    -- 316 (Tobias 2026-11-14')
-        slut = VAKT.index("    v_motsagd := false;  -- 253")
+        slut = VAKT.index("    -- 277: manual merge efter ett äkta headbundet ja")
         tillagg = VAKT[start:slut]
         self.assertEqual(VAKT.replace(tillagg, ""), vakt277.strip("\n"))
-        self.assertLess(VAKT.index("zeus_cockpit_merge_ja_277("), start)
-        self.assertNotIn("zeus_kvalitet_giltig", tillagg)
+        # 316:s väg står före 277:s, så att ägarens ja verkställs; övriga ja går vidare till 277:s väg.
+        self.assertGreater(VAKT.index("zeus_cockpit_merge_ja_277("), start)
+        self.assertNotIn("zeus_cockpit_merge_ja_277(", tillagg)
         self.assertIn("v_fraga:=zeus_cockpit_agarja_316(r.pr_nummer,r.sha,r.auto_bevis->'merge_identity');", tillagg)
         self.assertIn("update zeus_agarbeslut set status='verkstalld'", tillagg)
         self.assertIn(" where id=v_fraga and status='ja';", tillagg)
-        # Codex P1 (#827): ett fynd efter ja:et eller en saknad kvalitetsbedömning stoppar vägen (fail-closed).
-        self.assertIn("\n      and r.auto_bevis#>'{kvalitet,blockerande_fynd}'='false'::jsonb\n", tillagg)
-        self.assertLess(tillagg.index("blockerande_fynd}'='false'"), tillagg.index("v_fraga:=zeus_cockpit_agarja_316("))
+        # Codex P1 (#827) och Tobias "Följ Codex": blockerande_fynd uttryckligen false och giltig kvalitet enligt 274
+        # (kritisk: isolerad_provning och rollback true) på samma head; ägarens ja ersätter aldrig beviset.
+        self.assertIn("\n      and r.auto_bevis#>'{kvalitet,blockerande_fynd}'='false'::jsonb"
+                      " and zeus_kvalitet_giltig(r.auto_bevis->'kvalitet',r.auto_bevis->>'head_sha')\n", tillagg)
+        self.assertLess(tillagg.index("zeus_kvalitet_giltig("), tillagg.index("v_fraga:=zeus_cockpit_agarja_316("))
         self.assertNotIn("is distinct from 'true'", tillagg)
+        self.assertNotIn("jsonb_set", tillagg)
+        self.assertNotIn("kvalitetsbevis krävs inte", tillagg)
 
     def test_rapporten_tre_andringar(self):
         r277 = funktion(M277, "zeus_cockpit_rapportera_272")
         self.assertIn("  elsif not zeus_kvalitet_giltig(p->'kvalitet',sha)\n"
-                      "    and not (p->'agare_kravs'='true'::jsonb and p#>'{kvalitet,blockerande_fynd}' is distinct from 'true'::jsonb) then",
+                      "    and not (p->'agare_kravs' is not distinct from 'true'::jsonb\n"
+                      "             and p#>'{kvalitet,blockerande_fynd}' is not distinct from 'false'::jsonb) then  -- aldrig null: fail-closed",
                       RAPPORT)
         # Fynd, röd CI och utkast prövas före; grön CI och redo efter, som i 277.
         for fore, efter in (("elsif p->>'ci'='rod' then", "elsif not zeus_kvalitet_giltig"),
@@ -125,11 +135,15 @@ class Migration316(unittest.TestCase):
             self.assertIn(fore, r277)
         self.assertIn("and q.bunt like 'cockpit272:'||nr||':%') then", RAPPORT)
         self.assertIn("update zeus_agarbeslut set status='inaktuell'", RAPPORT)
-        # Codex P2 (#827): ser rapporten mergen först verkställs ägarens ja på vaktens fail-closed väg.
-        self.assertIn("      and (zeus_kvalitet_giltig(p->'kvalitet',sha)\n"
-                      "           and zeus_cockpit_merge_ja_277(nr,p->>'merge_sha',p->'merge_identity')=q.id\n"
-                      "        or p#>'{kvalitet,blockerande_fynd}'='false'::jsonb\n"
-                      "           and zeus_cockpit_agarja_316(nr,p->>'merge_sha',p->'merge_identity')=q.id))) then", RAPPORT)
+        # Codex P1 (#827): mergeavstämningen är 277:s, med giltig kvalitet; ingen väg utan kvalitetsbevis.
+        avstamning = ("    and (q.status='vantar' or (q.status='ja'\n      and p->>'ci'='gron' and p->>'granskning'<>'fynd'\n"
+                      "      and zeus_kvalitet_giltig(p->'kvalitet',sha)\n"
+                      "      and zeus_cockpit_merge_ja_277(nr,p->>'merge_sha',p->'merge_identity')=q.id)) then")
+        self.assertIn(avstamning, RAPPORT)
+        self.assertIn(avstamning, r277)
+        self.assertNotIn("zeus_cockpit_agarja_316", RAPPORT)
+        self.assertNotIn("kvalitetsbevis krävs inte", RAPPORT)
+        self.assertIn("mergen godtas först med giltig kvalitet på denna head, också isolerad provning och rollback", RAPPORT)
         self.assertIn("    and (q.status='vantar' or (q.status='ja'\n      and p->>'ci'='gron' and p->>'granskning'<>'fynd'\n", RAPPORT)
         self.assertIn("where id=q.id and status in ('vantar','ja');\n      q:=null;", RAPPORT)
         # Ingen ny rättighet och ingen ändring av vilken roll som får rapportera.
@@ -182,9 +196,9 @@ class Migration316(unittest.TestCase):
         self.assertIn("mutationsprov 4/4", KEDJA)
 
     def test_mutationsprov_och_kedjan(self):
-        self.assertEqual(len(re.findall(r"^select pg_temp\.(?:mutera316|rott)\(", PROV, re.M)), 34)
+        self.assertEqual(len(re.findall(r"^select pg_temp\.(?:mutera316|rott)\(", PROV, re.M)), 32)
         self.assertIn("mergevakt_cockpit_ja_316.sql", KEDJA)
-        self.assertIn("st316:23/23", KEDJA)
+        self.assertIn("st316:24/24", KEDJA)
         self.assertIn("supabase/rollback/316_mergevakt_cockpit_ja.sql", KEDJA)
         self.assertIn("cockpit_mergebevis_277.sql", KEDJA.split('db316="', 1)[1])
         for namn, (fore, ny, _, _) in ERSATTA.items():
@@ -196,16 +210,22 @@ class Migration316(unittest.TestCase):
         self.assertIn("316", status["ej_i_drift"] + status["i_drift"])
         ordning = status["driftordning"]["316"]
         self.assertTrue(ordning.startswith("Kräver 246, 253, 272, 274 och 277, som är i drift."))
-        self.assertIn("Kör efter 315 i nummerordning.", ordning)
+        # 316 beror inte på 315 (github_slutavrakning): ingen gemensam funktion, tabell eller källkontroll.
+        self.assertNotIn("Kör efter 315", ordning)
+        self.assertNotIn("körs 315 först", ordning)
+        self.assertIn("316 beror inte på 315", ordning)
+        # Ägarens ja ersätter aldrig kvalitetsbeviset (Tobias 2026-11-15: "Följ Codex").
+        self.assertIn("Följ Codex", ordning)
+        self.assertNotIn("utan krav på kvalitetsbevis", ordning)
+        self.assertNotIn("utan kvalitetsbevis", ordning)
         self.assertIn("C-listad.", ordning)
         self.assertIn("Ja i Cockpit + följdmigration", ordning)
         self.assertIn("Advisors väntas bli 20/0/160/1 från 20/0/160/1", ordning)
         if "316" in status["ej_i_drift"]:
             self.assertTrue(ordning.endswith("Ej i drift; drift-ja saknas i DRIFT_JA.json."))
         krav = set(z.forutsattningar("316", MIG, status))
-        self.assertEqual(krav, {"246", "253", "272", "274", "277", "315"})
-        # 315 (Codex, github_slutavrakning) ska vara i drift före 316; övriga är det redan.
-        self.assertTrue(krav - {"315"} <= set(status["i_drift"]))
+        self.assertEqual(krav, {"246", "253", "272", "274", "277"})
+        self.assertTrue(krav <= set(status["i_drift"]))
         drift_ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))
         self.assertNotIn("316", drift_ja["migrationer"])
 
