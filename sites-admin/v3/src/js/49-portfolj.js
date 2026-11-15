@@ -80,9 +80,12 @@ function pfIntaktText(intakt,pid){
  const v=intakt.data.summa[pid]||0;
  return intakt.data.partiell?'minst '+kr(v):kr(v);
 }
+// Filterhinken: ett arkiverat projekt (arArkiverad, som resten av 1b: status dödad eller fasen Avvecklat/Arkiv) ligger
+// bland de avvecklade, även när status fortfarande är aktiv (Codex på #815). Övriga följer status.
+const pfHink=p=>arArkiverad(p)?'dödad':p.status;
 function pfAntalPerFilter(projekt){
  const n={aktiv:0,pausad:0,dödad:0};
- for(const p of projekt||[])if(Object.hasOwn(n,p.status))n[p.status]++;
+ for(const p of projekt||[]){const h=pfHink(p);if(Object.hasOwn(n,h))n[h]++;}
  return n;
 }
 // Det som väntar på ägaren (enligt läget) först, sedan namn.
@@ -213,9 +216,10 @@ function pfProjRad(p,r,lr){
   +'<span class="belopp">'+(p.slug==='project-zeus'?'Delar totaltaket':budget?esc(kr(forb))+' / '+esc(krHel(budget)):'budget okänd')+'</span></a>';
 }
 function pfMissionControl(d,alla,radFor){
- const aktiva=alla.filter(p=>p.status==='aktiv'),still=aktiva.filter(p=>pfStarStill(p.id));
+ // Qodo på #821: samma hink som filtret, så ett arkiverat projekt med status aktiv inte räknas som aktivt här.
+ const aktiva=alla.filter(p=>pfHink(p)==='aktiv'),still=aktiva.filter(p=>pfStarStill(p.id));
  const kost=d.forlopp.fel?NaN:alla.reduce((s,p)=>s+(Number(radFor(p.id)?.forbrukat_bygge_sek)||0),0);
- const budget=d.forlopp.fel?NaN:alla.filter(p=>p.status!=='dödad').reduce((s,p)=>s+(Number(radFor(p.id)?.budget_bygge_sek)||0),0);
+ const budget=d.forlopp.fel?NaN:alla.filter(p=>pfHink(p)!=='dödad').reduce((s,p)=>s+(Number(radFor(p.id)?.budget_bygge_sek)||0),0);
  return '<section class="matrad tre" aria-label="Nyckeltal">'
   +mcMat({nyckel:'pf-aktiva',etikett:'Aktiva projekt',varde:aktiva.length,fmt:'int',under:'av '+alla.length+' celler',andel:alla.length?100*aktiva.length/alla.length:null,farg:'projekt'})
   +mcMat({nyckel:'pf-kost',etikett:'Portföljkostnad · bygge',varde:kost,fmt:'kr',under:d.forlopp.fel?'förloppet kunde inte läsas':budget>0?'av '+krHel(budget)+' i byggbudget':'ingen byggbudget',andel:budget>0?100*kost/budget:null,farg:'du'})
@@ -230,7 +234,7 @@ function ritaPortfolj(d,puls=''){
  if(!alla.length)return pimHtml()+puls+'<section class="kort"><h2>Inga projekt ännu</h2><p>Ett projekt skapas först när du godkänner en idé med budget och mandat, eller när du importerar ett repo. Då ritar Zeus också projektets systemkarta: vad som redan finns, vad som saknas och vad som behöver göras.</p>'
   +'<ol><li>Lämna eller ladda upp en idé</li><li>Expertgranskningar, Domaren och Styrelsen bedömer</li><li>Du godkänner en version med budget och mandat</li><li>Projektet och systemkartan visas här</li></ol><p><a href="#ideer">Gå till Idéer</a></p></section>';
  const antal=pfAntalPerFilter(alla),radFor=pfRadFor(d),lageFor=pfLageFor(d);
- const urval=pfSortera(alla.filter(p=>p.status===pfFilter),lageFor);
+ const urval=pfSortera(alla.filter(p=>pfHink(p)===pfFilter),lageFor);
  // Det som väntar på ägaren ur läget (308): exakt beslutskön och ägarens ärenden per projekt.
  // Codex på #815: saknar ett projekt som inte är avvecklat rad i läget är det som väntar okänt, aldrig ett för lågt tal.
  // Arkiverade (arArkiverad, som Cockpit) räknas inte; de följs inte av läget.

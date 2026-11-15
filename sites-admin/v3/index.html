@@ -4586,9 +4586,12 @@ function pfIntaktText(intakt,pid){
  const v=intakt.data.summa[pid]||0;
  return intakt.data.partiell?'minst '+kr(v):kr(v);
 }
+// Filterhinken: ett arkiverat projekt (arArkiverad, som resten av 1b: status dödad eller fasen Avvecklat/Arkiv) ligger
+// bland de avvecklade, även när status fortfarande är aktiv (Codex på #815). Övriga följer status.
+const pfHink=p=>arArkiverad(p)?'dödad':p.status;
 function pfAntalPerFilter(projekt){
  const n={aktiv:0,pausad:0,dödad:0};
- for(const p of projekt||[])if(Object.hasOwn(n,p.status))n[p.status]++;
+ for(const p of projekt||[]){const h=pfHink(p);if(Object.hasOwn(n,h))n[h]++;}
  return n;
 }
 // Det som väntar på ägaren (enligt läget) först, sedan namn.
@@ -4719,9 +4722,10 @@ function pfProjRad(p,r,lr){
   +'<span class="belopp">'+(p.slug==='project-zeus'?'Delar totaltaket':budget?esc(kr(forb))+' / '+esc(krHel(budget)):'budget okänd')+'</span></a>';
 }
 function pfMissionControl(d,alla,radFor){
- const aktiva=alla.filter(p=>p.status==='aktiv'),still=aktiva.filter(p=>pfStarStill(p.id));
+ // Qodo på #821: samma hink som filtret, så ett arkiverat projekt med status aktiv inte räknas som aktivt här.
+ const aktiva=alla.filter(p=>pfHink(p)==='aktiv'),still=aktiva.filter(p=>pfStarStill(p.id));
  const kost=d.forlopp.fel?NaN:alla.reduce((s,p)=>s+(Number(radFor(p.id)?.forbrukat_bygge_sek)||0),0);
- const budget=d.forlopp.fel?NaN:alla.filter(p=>p.status!=='dödad').reduce((s,p)=>s+(Number(radFor(p.id)?.budget_bygge_sek)||0),0);
+ const budget=d.forlopp.fel?NaN:alla.filter(p=>pfHink(p)!=='dödad').reduce((s,p)=>s+(Number(radFor(p.id)?.budget_bygge_sek)||0),0);
  return '<section class="matrad tre" aria-label="Nyckeltal">'
   +mcMat({nyckel:'pf-aktiva',etikett:'Aktiva projekt',varde:aktiva.length,fmt:'int',under:'av '+alla.length+' celler',andel:alla.length?100*aktiva.length/alla.length:null,farg:'projekt'})
   +mcMat({nyckel:'pf-kost',etikett:'Portföljkostnad · bygge',varde:kost,fmt:'kr',under:d.forlopp.fel?'förloppet kunde inte läsas':budget>0?'av '+krHel(budget)+' i byggbudget':'ingen byggbudget',andel:budget>0?100*kost/budget:null,farg:'du'})
@@ -4736,7 +4740,7 @@ function ritaPortfolj(d,puls=''){
  if(!alla.length)return pimHtml()+puls+'<section class="kort"><h2>Inga projekt ännu</h2><p>Ett projekt skapas först när du godkänner en idé med budget och mandat, eller när du importerar ett repo. Då ritar Zeus också projektets systemkarta: vad som redan finns, vad som saknas och vad som behöver göras.</p>'
   +'<ol><li>Lämna eller ladda upp en idé</li><li>Expertgranskningar, Domaren och Styrelsen bedömer</li><li>Du godkänner en version med budget och mandat</li><li>Projektet och systemkartan visas här</li></ol><p><a href="#ideer">Gå till Idéer</a></p></section>';
  const antal=pfAntalPerFilter(alla),radFor=pfRadFor(d),lageFor=pfLageFor(d);
- const urval=pfSortera(alla.filter(p=>p.status===pfFilter),lageFor);
+ const urval=pfSortera(alla.filter(p=>pfHink(p)===pfFilter),lageFor);
  // Det som väntar på ägaren ur läget (308): exakt beslutskön och ägarens ärenden per projekt.
  // Codex på #815: saknar ett projekt som inte är avvecklat rad i läget är det som väntar okänt, aldrig ett för lågt tal.
  // Arkiverade (arArkiverad, som Cockpit) räknas inte; de följs inte av läget.
@@ -7883,13 +7887,26 @@ function arbNuHtml(d){
  const nu=d.uppdrag.fel?{lage:'okand'}:pfArbetarNu(d.pid,d.uppdrag.data);
  const rows=d.uppdrag.fel?[]:d.uppdrag.data.rader.filter(t=>arbHor(t,d.pid));
  // Det som väntar på ägaren kommer bara ur läget; okänt läge är okänt, aldrig "inget väntar".
- const dig=lageDig(lage),vantar=rows.find(t=>t.status==='waiting_approval');
+ const dig=lageDig(lage),behov=lageBehoverDig(lage);
+ // Uppgiftens waiting_approval följer läget (Qodo på #815): säger läget att du inte behövs (pausat, avvecklat) står inget
+ // om ditt godkännande. Okänt läge (null) gates inte, utom för arkiverade som läget inte följer.
+ const vantarRad=rows.find(t=>t.status==='waiting_approval');
+ const vantar=behov===false||(behov===null&&arbAvvecklat(d))?undefined:vantarRad;
+ // Qodo på #821: säger läget att du inte behövs fast projektet varken är pausat eller avvecklat, och ett uppdrag ändå
+ // väntar på godkännande, är det en motsägelse. Den visas, aldrig "Inget väntar på dig".
+ const motsagelse=!vantar&&vantarRad&&behov===false&&lage.lage!=='pausad'&&!arbAvvecklat(d)?vantarRad:undefined;
  const ruta=(klass,text)=>'<p class="arb-nu'+(klass?' arb-nu-'+klass:'')+'">'+text+'</p>';
  const beslut='<a href="#beslut">Öppna beslutskön →</a>';
  const okandText='<b class="styr-okand">Okänt vad Zeus arbetar med.</b> '
   +(d.uppdrag.fel?'Projektets uppdrag kunde inte läsas.':'Projektet har fler än '+ARB_UPPDRAG_MAX+' uppdrag.');
  const okandNot=nu.lage==='okand'?' '+okandText:'';
  const digOkand=dig===null&&!arbAvvecklat(d)?' <span class="styr-okand">Om något väntar på dig är okänt.</span>':'';
+ // Codex på #821: motsägelsen och pausen prövas före "Zeus arbetar nu", så ett uppdrag som körs inte döljer dem.
+ if(motsagelse)return ruta('stopp','<b>Motsägelse i data:</b> uppdraget '+esc(arbTitel(motsagelse))
+  +' väntar på ditt godkännande, men projektets läge säger att du inte behövs. '+beslut+okandNot);
+ // Pausat: uppdraget som väntar på godkännande står kvar till efter pausen (samma ord som lageVilandeText).
+ if(!vantar&&vantarRad&&behov===false&&lage.lage==='pausad')return ruta('','<b>Projektet är pausat.</b> <span class="dampad">Står kvar till efter pausen: '
+  +esc(arbTitel(vantarRad))+' väntar på godkännande.</span>'+okandNot);
  if(nu.lage==='kor')return ruta('pagar','<b>Zeus arbetar nu med:</b> '+esc(arbTitel(nu.uppdrag))
   +(dig&&dig.length?' <span>Projektet har också något som väntar på dig.</span>':digOkand));
  if(vantar)return ruta('vantar','<b>Väntar på ditt godkännande:</b> '+esc(arbTitel(vantar))+' '+beslut+okandNot);
@@ -11559,6 +11576,9 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
  const larmIds=new Set((snapshot?.larm?.data||[]).map(a=>a.id));
  for(const a of ckAgarArenden(snapshot?.agar?.data)){
   if(spegladAv269.has(a.id)||dodade.has(a.project_id)||larmIds.has(a.id))continue;
+  // Läget går först (som Cockpitens nod): ett pausat projekt behöver inte dig nu, ärendet står kvar som information
+  // (lageVilandeText). Okänt läge eller ett projekt som saknas i läget gates inte: det är okänt, aldrig noll.
+  if(lageBehoverDig(lageRad(a.project_id,d?.lage||null))===false)continue;
   grupper.nu.push({id:'arende-'+a.id,rubrik:a.rubrik,ansvarig:'Du',blockerare:'Ärendet väntar på dig',
    konsekvens:'Ett öppet ärende ('+a.kalla+') där du är ansvarig.',nasta:a.nasta_atgard||'Läs ärendet och ta nästa steg.',knapp:null,
    utanKnapp:'Åtgärden görs i projektets Arbetsrum eller Styrning',saknas:false,
