@@ -372,14 +372,14 @@ begin
     raise exception 'återställning 316: zeus_cockpit_agarja_316(integer,text,jsonb) har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
   select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_selftest_mergevakt_cockpit_ja_316()');
-  if to_regprocedure('zeus_selftest_mergevakt_cockpit_ja_316()') is not null and v is distinct from '7a98c9ffb363b99e633ac57a88ddfabe' then  -- egen316:sjalvtest
+  if to_regprocedure('zeus_selftest_mergevakt_cockpit_ja_316()') is not null and v is distinct from '7fe0565892f30002815faf0c1e3b16db' then  -- egen316:sjalvtest
     raise exception 'återställning 316: zeus_selftest_mergevakt_cockpit_ja_316() har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
   for pass in 1 .. 2 loop
     foreach f in array array['zeus_merge_vakt()', 'zeus_cockpit_rapportera_272(jsonb)', 'zeus_selftest_cockpit_atgarder_272()'] loop
       case f
         when 'zeus_merge_vakt()' then v_fore := 'fda35687a0849e1e4a1745b1a4347e50'; v_ny := 'f766d5de6f6984acbdcd848ae7e52f29';
-        when 'zeus_cockpit_rapportera_272(jsonb)' then v_fore := '1863c2c6cb1d36b06ff1af4881cbdeb5'; v_ny := '229c6f101af837761eb2752c759e05de';
+        when 'zeus_cockpit_rapportera_272(jsonb)' then v_fore := '1863c2c6cb1d36b06ff1af4881cbdeb5'; v_ny := 'ec16b816d863d0c880bd8ee116a9e63c';
         else v_fore := '2d12f3409377b9c2e1dd8962470fcfe3'; v_ny := '943027b2413229c07efc5729a4b8fd8b';
       end case;
       select md5(prosrc) into v from pg_proc where oid = f::regprocedure;

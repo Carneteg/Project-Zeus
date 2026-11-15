@@ -40,6 +40,17 @@ test('valid yes is reused without asking again',()=>{
  const s=question(ready(),'ja');s.arenden.data[0].underlag.giltigt_ja=true;
  const b=c.project(d,s,NOW);assert.match(b.grupper.nu[0].knapp.text,/giltigt ja/);assert.match(b.grupper.nu[0].knapp.url,/pull\/666$/);
 });
+test('316: a yes waiting for valid quality evidence shows no merge button; valid evidence on the same head does',()=>{
+ const s=question(ready(),'ja'),m=s.arenden.data[0].underlag;
+ Object.assign(m,{giltigt_ja:true,grupp:'vantar',ansvarig:'Zeus',
+  blockerare:'Mergen väntar på giltigt kvalitetsbevis (isolerad provning och rollback) på denna head',
+  nasta:'Ditt ja är sparat för denna head. Zeus tar fram kvalitetsbeviset; merga inte förrän Cockpit visar att det är giltigt.'});
+ let b=c.project(d,s,NOW);assert.equal(b.antal.nu,0);
+ assert.equal(Object.values(b.grupper).flat().some(r=>r.knapp),false);
+ assert.match(b.grupper.vantar[0].blockerare,/väntar på giltigt kvalitetsbevis/);assert.equal(b.grupper.vantar[0].ansvarig,'Zeus');
+ Object.assign(m,{grupp:'nu',ansvarig:'Du',blockerare:'',nasta:'Giltigt ja finns redan. Öppna underlaget och utför den skyddade mergen själv.'});
+ b=c.project(d,s,NOW);assert.equal(b.antal.nu,1);assert.match(b.grupper.nu[0].knapp.text,/giltigt ja/);
+});
 test('new head cannot inherit old approval',()=>{
  const s=question(ready(),'ja');s.arenden.data[0].underlag.giltigt_ja=true;s.arbete.data[0].head_sha='b'.repeat(40);
  const b=c.project(d,s,NOW);assert.equal(b.antal.nu,0);assert.equal(b.grupper.kommande[0].knapp,null);

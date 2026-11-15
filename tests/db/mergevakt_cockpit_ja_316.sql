@@ -1,5 +1,5 @@
 -- 316: mutationsprov för mergevaktens väg för ägarens Cockpit-ja (Tobias 2026-11-14: "Ja i Cockpit + följdmigration").
--- Självtestet zeus_selftest_mergevakt_cockpit_ja_316 ska vara grönt i alla 24 delar. Varje mutation tar bort ett
+-- Självtestet zeus_selftest_mergevakt_cockpit_ja_316 ska vara grönt i alla 25 delar. Varje mutation tar bort ett
 -- skydd i den installerade vakten (zeus_merge_vakt), hjälpfunktionen (zeus_cockpit_agarja_316), Cockpits rapport
 -- (zeus_cockpit_rapportera_272) eller rättigheterna och
 -- ska ge rött i just det fallet; selftest.sh räknar raderna "... fångas av ...". Varje mutation görs i en egen
@@ -13,7 +13,7 @@ begin
     if r.ok is not true then fel := fel || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
   end loop;
   if fel <> '' then raise exception '316: självtestet är rött: %', fel; end if;
-  if n <> 24 then raise exception '316: självtestet gav % rader, väntade 24', n; end if;
+  if n <> 25 then raise exception '316: självtestet gav % rader, väntade 25', n; end if;
 end $$;
 
 create function pg_temp.rott(p_mutation text, p_fall int[]) returns text language plpgsql as $$
@@ -219,4 +219,18 @@ begin;
 select pg_temp.mutera316('zeus_cockpit_rapportera_272(jsonb)', 'p#>''{kvalitet,blockerande_fynd}'' is not distinct from ''false''::jsonb) then',
                          'p#>''{kvalitet,blockerande_fynd}'' is distinct from ''true''::jsonb) then', array[19],
                          'en saknad kvalitetsbedömning ger en ägarfråga');
+rollback;
+-- 36. Cockpit uppmanar till merge med ägarens ja fast kvalitetsbeviset är ogiltigt (Qodo High, Codex på #827).
+begin;
+select pg_temp.mutera316('zeus_cockpit_rapportera_272(jsonb)', '    if giltigt_ja and not kval_ok then', '    if false then',
+                         array[25], 'ett ja med ogiltig kvalitet väntar inte');
+rollback;
+-- 37. Frågans rekommendation och vid_ja uppmanar till merge fast kvalitetsbeviset är ogiltigt.
+begin;
+select pg_temp.mutera316('zeus_cockpit_rapportera_272(jsonb)', '''rekommendation'',case when kval_ok then',
+                         '''rekommendation'',case when true then', array[25], 'rekommendationen uppmanar till merge');
+rollback;
+begin;
+select pg_temp.mutera316('zeus_cockpit_rapportera_272(jsonb)', '''vid_ja'',case when kval_ok then',
+                         '''vid_ja'',case when true then', array[25], 'vid_ja uppmanar till merge');
 rollback;

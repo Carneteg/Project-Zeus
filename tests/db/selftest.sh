@@ -1285,8 +1285,8 @@ dropdb -- "$db316f"
 n316=$(printf '%s\n' "$a316" | grep -c ' fångas av ' || true)
 v316=$(grep -cE '^select pg_temp\.(mutera316|rott)\(' "$DIR/mergevakt_cockpit_ja_316.sql")
 fore316lage='fda35687a0849e1e4a1745b1a4347e50:{postgres=X/postgres}:1863c2c6cb1d36b06ff1af4881cbdeb5:2d12f3409377b9c2e1dd8962470fcfe3:{postgres=X/postgres,service_role=X/postgres}'
-ny316lage='f766d5de6f6984acbdcd848ae7e52f29:{postgres=X/postgres}:229c6f101af837761eb2752c759e05de:943027b2413229c07efc5729a4b8fd8b:{postgres=X/postgres,service_role=X/postgres}'
-if [ "$(printf '%s\n' "$a316" | grep -cx 'st316:24/24')" = "2" ] && [ "$n316" = "$v316" ] \
+ny316lage='f766d5de6f6984acbdcd848ae7e52f29:{postgres=X/postgres}:ec16b816d863d0c880bd8ee116a9e63c:943027b2413229c07efc5729a4b8fd8b:{postgres=X/postgres,service_role=X/postgres}'
+if [ "$(printf '%s\n' "$a316" | grep -cx 'st316:25/25')" = "2" ] && [ "$n316" = "$v316" ] \
    && printf '%s\n' "$a316" | grep -qx "efter_ater:$fore316lage:0" \
    && [ "$(printf '%s\n' "$a316" | grep -E '^st272:' | awk -F'[:/]' '$2==$3 && $3>0' | wc -l)" = "2" ] \
    && printf '%s\n' "$a316" | grep -qx 'prov277:ok' \
@@ -1298,7 +1298,7 @@ if [ "$(printf '%s\n' "$a316" | grep -cx 'st316:24/24')" = "2" ] && [ "$n316" = 
    && [ "${o316e%%:*}" != "f766d5de6f6984acbdcd848ae7e52f29" ] && [ "${o316e##*:}" = "2" ] \
    && [ "$fore316" = "stannade" ] && [ -n "$f316f" ] && [ "$f316f" = "$f316e" ] \
    && [ "${f316e%%:*}" != "fda35687a0849e1e4a1745b1a4347e50" ] && [ "${f316e##*:}" = "0" ]; then
-  echo "316: självtest 24/24, mutationsprov $n316/$v316, återställning till 277 (272:s självtest och 277:s prov gröna), återställning igen utan ersättning, omkörning, självtest 24/24 och 272:s självtest igen, okänd källa stoppar återställningen och 316 ok"
+  echo "316: självtest 25/25, mutationsprov $n316/$v316, återställning till 277 (272:s självtest och 277:s prov gröna), återställning igen utan ersättning, omkörning, självtest 25/25 och 272:s självtest igen, okänd källa stoppar återställningen och 316 ok"
 else
   echo "316 (mutationsprov $n316/$v316): $a316; okänd källa: $okand316 ($o316f -> $o316e); före 316: $fore316 ($f316f -> $f316e)" >&2; fail=1
 fi
@@ -1310,7 +1310,7 @@ egen316=""
 for variant in agarja sjalvtest; do
   case $variant in
     agarja) fn='zeus_cockpit_agarja_316(integer,text,jsonb)'; andra='-- 277:s exakta GitHub-identitet'; ratt='c205dbbaaf73f66565885cd6f6f62967'; pos=1 ;;
-    *) fn='zeus_selftest_mergevakt_cockpit_ja_316()'; andra='-- 1: källorna och ägaradressen.'; ratt='7a98c9ffb363b99e633ac57a88ddfabe'; pos=2 ;;
+    *) fn='zeus_selftest_mergevakt_cockpit_ja_316()'; andra='-- 1: källorna och ägaradressen.'; ratt='7fe0565892f30002815faf0c1e3b16db'; pos=2 ;;
   esac
   for fil in migrations rollback; do
     for mut in utan med; do

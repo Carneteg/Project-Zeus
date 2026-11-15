@@ -21,7 +21,7 @@ AGARE = "tobias.carneteg@gmail.com"
 # funktion: (277:s md5, 316:s md5, dollarmärke i migrationen, dollarmärke i återställningen)
 ERSATTA = {
     "zeus_merge_vakt": ("fda35687a0849e1e4a1745b1a4347e50", "f766d5de6f6984acbdcd848ae7e52f29", "vakt316", "vakt277"),
-    "zeus_cockpit_rapportera_272": ("1863c2c6cb1d36b06ff1af4881cbdeb5", "229c6f101af837761eb2752c759e05de", "rapport316", "rapport277"),
+    "zeus_cockpit_rapportera_272": ("1863c2c6cb1d36b06ff1af4881cbdeb5", "ec16b816d863d0c880bd8ee116a9e63c", "rapport316", "rapport277"),
     "zeus_selftest_cockpit_atgarder_272": ("2d12f3409377b9c2e1dd8962470fcfe3", "943027b2413229c07efc5729a4b8fd8b", "st316", "st277"),
 }
 
@@ -47,7 +47,7 @@ HJALP = funktion(MIG, "zeus_cockpit_agarja_316")
 SJALVTEST = funktion(MIG, "zeus_selftest_mergevakt_cockpit_ja_316")
 # 316:s egna objekt: (signatur, md5, märke på kontrollraden)
 EGNA = (("zeus_cockpit_agarja_316(integer,text,jsonb)", "c205dbbaaf73f66565885cd6f6f62967", "agarja"),
-        ("zeus_selftest_mergevakt_cockpit_ja_316()", "7a98c9ffb363b99e633ac57a88ddfabe", "sjalvtest"))
+        ("zeus_selftest_mergevakt_cockpit_ja_316()", "7fe0565892f30002815faf0c1e3b16db", "sjalvtest"))
 JA277 = funktion(M277, "zeus_cockpit_merge_ja_277")
 VAKT = inbaddad(MIG, "vakt316")
 RAPPORT = inbaddad(MIG, "rapport316")
@@ -144,6 +144,16 @@ class Migration316(unittest.TestCase):
         self.assertNotIn("zeus_cockpit_agarja_316", RAPPORT)
         self.assertNotIn("kvalitetsbevis krävs inte", RAPPORT)
         self.assertIn("mergen godtas först med giltig kvalitet på denna head, också isolerad provning och rollback", RAPPORT)
+        # Qodo High / Codex (#827): ett ja med ogiltig kvalitet väntar på Zeus bevis; merge-uppmaning bara med giltig kvalitet.
+        self.assertIn("    kval_ok:=coalesce(zeus_kvalitet_giltig(p->'kvalitet',sha),false);\n"
+                      "    if giltigt_ja and not kval_ok then\n      grupp:='vantar';ansvarig:='Zeus';\n", RAPPORT)
+        self.assertIn("blockerare:='Mergen väntar på giltigt kvalitetsbevis (isolerad provning och rollback) på denna head';", RAPPORT)
+        self.assertEqual(RAPPORT.count("utför den skyddade mergen själv"), 1)
+        self.assertLess(RAPPORT.index("if giltigt_ja and not kval_ok then"), RAPPORT.index("utför den skyddade mergen själv"))
+        self.assertIn("'rekommendation',case when kval_ok then 'Läs underlaget och merga själv om du godkänner ändringen.'", RAPPORT)
+        self.assertIn("'vid_ja',case when kval_ok then 'Ditt ja sparas för denna head. Du utför mergen själv i GitHub.", RAPPORT)
+        self.assertEqual(RAPPORT.count("merga själv"), 1)
+        self.assertEqual(RAPPORT.count("Du utför mergen själv"), 1)
         self.assertIn("    and (q.status='vantar' or (q.status='ja'\n      and p->>'ci'='gron' and p->>'granskning'<>'fynd'\n", RAPPORT)
         self.assertIn("where id=q.id and status in ('vantar','ja');\n      q:=null;", RAPPORT)
         # Ingen ny rättighet och ingen ändring av vilken roll som får rapportera.
@@ -196,9 +206,9 @@ class Migration316(unittest.TestCase):
         self.assertIn("mutationsprov 4/4", KEDJA)
 
     def test_mutationsprov_och_kedjan(self):
-        self.assertEqual(len(re.findall(r"^select pg_temp\.(?:mutera316|rott)\(", PROV, re.M)), 32)
+        self.assertEqual(len(re.findall(r"^select pg_temp\.(?:mutera316|rott)\(", PROV, re.M)), 35)
         self.assertIn("mergevakt_cockpit_ja_316.sql", KEDJA)
-        self.assertIn("st316:24/24", KEDJA)
+        self.assertIn("st316:25/25", KEDJA)
         self.assertIn("supabase/rollback/316_mergevakt_cockpit_ja.sql", KEDJA)
         self.assertIn("cockpit_mergebevis_277.sql", KEDJA.split('db316="', 1)[1])
         for namn, (fore, ny, _, _) in ERSATTA.items():

@@ -261,6 +261,24 @@ class AgarfragaUtanKvalitet316(unittest.TestCase):
         self.assertFalse(c.kvalitet.giltig(q, HEAD))
         self.assertFalse(hasattr(c.kvalitet, 'giltig_med_agarja'))
 
+    def test_ja_med_ogiltig_kvalitet_vantar_pa_bevis(self):
+        # Qodo High / Codex på #827: frågan får ställas och besvaras tidigt, men merge uppmanas först med giltig
+        # kvalitet på samma head. Cockpits arbetsvy uppmanar aldrig själv till merge; den följer databasens grupp.
+        item = self.result({'files': self.C_FIL})
+        self.assertTrue(item['redo'])
+        self.assertFalse(c.kvalitet.giltig(item['kvalitet'], item['head_sha']))
+        self.assertTrue(c.agarfraga_utan_kvalitet_ok(item, False))
+        row = c.apply_to_row({}, item)
+        self.assertNotRegex(row['nasta'] + row['vantar_pa'], r'(?i)merga|utför')
+        mig = (ROOT / 'supabase/migrations/316_mergevakt_cockpit_ja.sql').read_text(encoding='utf-8')
+        rapport = mig.split('$rapport316$', 2)[1]
+        vantar = rapport.index("    if giltigt_ja and not kval_ok then")
+        self.assertLess(vantar, rapport.index("'Giltigt ja finns redan. Öppna underlaget och utför den skyddade mergen själv.'"))
+        self.assertIn("grupp:='vantar';ansvarig:='Zeus';", rapport[vantar:vantar + 120])
+        komplett = {**item, 'kvalitet': {**item['kvalitet'], 'kontroller': {**item['kvalitet']['kontroller'],
+                                                                          'isolerad_provning': True, 'rollback': True}}}
+        self.assertTrue(c.kvalitet.giltig(komplett['kvalitet'], komplett['head_sha']))
+
     def test_samma_villkor_som_rapporten_i_databasen(self):
         mig = (ROOT / 'supabase/migrations/316_mergevakt_cockpit_ja.sql').read_text(encoding='utf-8')
         self.assertIn("and not (p->'agare_kravs' is not distinct from 'true'::jsonb\n"
