@@ -44,6 +44,10 @@ def inbaddad(sql, marke):
 
 
 HJALP = funktion(MIG, "zeus_cockpit_agarja_316")
+SJALVTEST = funktion(MIG, "zeus_selftest_mergevakt_cockpit_ja_316")
+# 316:s egna objekt: (signatur, md5, märke på kontrollraden)
+EGNA = (("zeus_cockpit_agarja_316(integer,text,jsonb)", "c205dbbaaf73f66565885cd6f6f62967", "agarja"),
+        ("zeus_selftest_mergevakt_cockpit_ja_316()", "b05f5495e2508fc5b74cd0d22ddd9a00", "sjalvtest"))
 JA277 = funktion(M277, "zeus_cockpit_merge_ja_277")
 VAKT = inbaddad(MIG, "vakt316")
 RAPPORT = inbaddad(MIG, "rapport316")
@@ -83,6 +87,14 @@ class Migration316(unittest.TestCase):
         self.assertIn("is distinct from '%s'" % SVAR_MD5, kontroll)
         self.assertIn("position('''%s''' in" % AGARE, kontroll)
         self.assertNotIn("position('-- 316", MIG)
+        # Qodo: 316:s egna objekt ska saknas eller vara exakt 316:s innan något skapas.
+        self.assertEqual(md5(HJALP), EGNA[0][1])
+        self.assertEqual(md5(SJALVTEST), EGNA[1][1])
+        for sig, summa, marke in EGNA:
+            rad = ("  if to_regprocedure('%s') is not null and v is distinct from '%s' then  -- egen316:%s\n"
+                   "    raise exception '316: %s har en okänd källtext (md5 %%). Ingenting ändrat.', v;" % (sig, summa, marke, sig))
+            self.assertIn(rad, kontroll)
+            self.assertEqual(MIG.count("-- egen316:%s\n" % marke), 1)
 
     def test_vakten_ar_277_med_tillagget(self):
         vakt277 = funktion(M277, "zeus_merge_vakt")
@@ -157,6 +169,17 @@ class Migration316(unittest.TestCase):
         self.assertEqual(rader, ["drop function if exists zeus_selftest_mergevakt_cockpit_ja_316();",
                                  "drop function if exists zeus_cockpit_agarja_316(integer, text, jsonb);"])
         self.assertIn("for pass in 1 .. 2 loop", ATER)
+        # Qodo: en okänd hjälpfunktion eller ett okänt självtest stoppar återställningen före första ändring.
+        for sig, summa, marke in EGNA:
+            rad = ("  if to_regprocedure('%s') is not null and v is distinct from '%s' then  -- egen316:%s\n"
+                   "    raise exception 'återställning 316: %s har en okänd källtext (md5 %%). Ingenting ändrat.', v;"
+                   % (sig, summa, marke, sig))
+            self.assertIn(rad, ATER)
+            self.assertEqual(ATER.count("-- egen316:%s\n" % marke), 1)
+            self.assertLess(ATER.index(rad), ATER.index("for pass in 1 .. 2 loop"))
+            self.assertLess(ATER.index(rad), ATER.index("drop function"))
+        self.assertLess(ATER.index("do $ater316$"), ATER.index("drop function"))
+        self.assertIn("mutationsprov 4/4", KEDJA)
 
     def test_mutationsprov_och_kedjan(self):
         self.assertEqual(len(re.findall(r"^select pg_temp\.(?:mutera316|rott)\(", PROV, re.M)), 34)

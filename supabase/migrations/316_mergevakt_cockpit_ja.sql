@@ -39,6 +39,8 @@
 -- 316 kräver 246, 253, 272, 274 och 277. De installerade källorna kontrolleras överst (md5 av prosrc), innan något
 -- skapas: för varje ersatt funktion godtas bara 277:s version eller 316:s egen, annars ändras ingenting. Är 316:s
 -- version redan installerad byts funktionen inte. Inga rader ändras. Rättigheterna ändras inte.
+-- 316:s egna objekt (zeus_cockpit_agarja_316 och självtestet) ska saknas eller vara exakt 316:s (md5), annars ändras
+-- ingenting; en okänd version skrivs inte över.
 -- Mutationsprov: tests/db/mergevakt_cockpit_ja_316.sql. Återställning: supabase/rollback/316_mergevakt_cockpit_ja.sql.
 
 -- ================================================================ kontroll överst, innan något skapas
@@ -64,6 +66,16 @@ begin
       raise exception '316: % har en okänd källtext (md5 %). Ingenting ändrat.', f, v;
     end if;
   end loop;
+  -- 316:s egna objekt (hjälpfunktionen och självtestet): finns de ska de vara exakt 316:s, annars skrivs en okänd
+  -- version inte över.
+  select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_cockpit_agarja_316(integer,text,jsonb)');
+  if to_regprocedure('zeus_cockpit_agarja_316(integer,text,jsonb)') is not null and v is distinct from 'c205dbbaaf73f66565885cd6f6f62967' then  -- egen316:agarja
+    raise exception '316: zeus_cockpit_agarja_316(integer,text,jsonb) har en okänd källtext (md5 %). Ingenting ändrat.', v;
+  end if;
+  select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_selftest_mergevakt_cockpit_ja_316()');
+  if to_regprocedure('zeus_selftest_mergevakt_cockpit_ja_316()') is not null and v is distinct from 'b05f5495e2508fc5b74cd0d22ddd9a00' then  -- egen316:sjalvtest
+    raise exception '316: zeus_selftest_mergevakt_cockpit_ja_316() har en okänd källtext (md5 %). Ingenting ändrat.', v;
+  end if;
   -- Bindningen till ägaren vilar på 253:s svarstrigger och is_admin(): båda ska vara de kända.
   if (select md5(prosrc) from pg_proc where oid = 'zeus_agarbeslut_svar_spara()'::regprocedure)
        is distinct from '4a54a209e3af2d74113d332362fa8448'
