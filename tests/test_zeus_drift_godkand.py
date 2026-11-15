@@ -1177,7 +1177,19 @@ class Korning(unittest.TestCase):
         self.assertTrue(z.har_schemaandring("create policy p on andra for select using (true);"))
         # Codex på #814: flera mål i objektlistan, där bara det första har loggens prefix, är en schemaändring.
         self.assertTrue(z.har_schemaandring("drop table zeus_ddl_logg_backup, kunder;"))
-        self.assertFalse(z.har_schemaandring("drop table zeus_ddl_logg_backup;"))
+        # Vakten loggar varje DROP (pg_event_trigger_ddl_commands() ger 0 rader för DROP, v_alla = 0 ger en loggrad),
+        # också när alla mål har loggens prefix. Codex flermålsfynd på #814 avböjs därför.
+        for text in ("drop table zeus_ddl_logg_backup;",
+                     "drop table zeus_ddl_logg_a, zeus_ddl_logg_b;",
+                     "drop table if exists public.zeus_ddl_logg_a, public.zeus_ddl_logg_b cascade;",
+                     'drop table "zeus_ddl_logg_a", public."zeus_ddl_logg,b";',
+                     "/* drop */ drop table zeus_ddl_logg_a, -- kunder\n zeus_ddl_logg_b;",
+                     "drop policy if exists p on zeus_ddl_logg;",
+                     "drop function if exists zeus_ddl_logg_hjalp();",
+                     "drop trigger if exists k on zeus_ddl_logg;",
+                     "drop index if exists zeus_ddl_logg_tid_idx;"):
+            with self.subTest(text=text):
+                self.assertTrue(z.har_schemaandring(text))
         self.assertTrue(z.har_schemaandring("create function f() returns bigint language sql as "
                                             "$$ select count(*) from zeus_ddl_logg $$;"))
         for text in ("-- create table x (a int);\nselect 1;", "create temp table x (a int);",
@@ -1186,15 +1198,14 @@ class Korning(unittest.TestCase):
                      "select 'create table z';",
                      # Codex på #814: policy och regel på loggen undantas av vakten.
                      "create policy p on public.zeus_ddl_logg for select using (true);",
-                     "drop policy if exists p on zeus_ddl_logg;",
                      "create rule r as on insert to zeus_ddl_logg do nothing;",
                      # Codex på #814: prefixfiltret gäller alla objekttyper.
                      "create or replace function public.zeus_ddl_logg_hjalp() returns int language sql as $$ select 1 $$;",
-                     "drop function if exists zeus_ddl_logg_hjalp();",
                      "create materialized view zeus_ddl_logg_mv as select 1;",
                      "create constraint trigger k after insert on public.zeus_ddl_logg deferrable initially deferred"
                      " for each row execute function f();",
-                     "drop trigger if exists k on zeus_ddl_logg;", "alter table zeus_ddl_logg add column y int;"):
+                     "alter table zeus_ddl_logg add column y int;",
+                     "alter table if exists public.zeus_ddl_logg add column y int;"):
             with self.subTest(text=text):
                 self.assertFalse(z.har_schemaandring(text))
 
