@@ -83,7 +83,7 @@ begin
     raise exception '317: zeus_agarbeslut_frys_317 har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
   select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_selftest_frys_agarbeslut_317()');
-  if to_regprocedure('zeus_selftest_frys_agarbeslut_317()') is not null and v is distinct from 'df9997de7417d90ba00b32369a7f051b' then
+  if to_regprocedure('zeus_selftest_frys_agarbeslut_317()') is not null and v is distinct from 'ad1ae02b0f221c7387ba8aceccb4ccaa' then
     raise exception '317: zeus_selftest_frys_agarbeslut_317 har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
   if exists (select 1 from pg_trigger where tgrelid = to_regclass('zeus_agarbeslut') and tgname = 'zeus_agarbeslut_frys_317')
@@ -315,7 +315,9 @@ begin
     -- 17: frågans text och grund (Tobias: "Ja, frys även de fälten"; Codex P1 på #828 om detaljer), ett fält i taget
     -- och med fältets namn i felet. kategori och byggplan_id är null efter del 2 och prövas från null; rekommendation,
     -- risk, alternativ, detaljer, kostnad_sek och lank prövas också till null. Planen läggs direkt, som 185:s egna
-    -- funktioner gör (planvakten släpper bara med flaggan); den behövs för främmande nyckeln på byggplan_id.
+    -- funktioner gör (planvakten släpper bara med flaggan); den behövs för främmande nyckeln på byggplan_id. Projektet
+    -- läggs som SQL utan inloggning (059: bara ägaren eller SQL startar ett projekt).
+    perform set_config('request.jwt.claims', '', true);
     insert into board_projects (name, thesis, status) values ('Självtest 317 plan', 'Prov för frysningen av byggplan_id.', 'aktiv')
       returning id into p2;
     perform set_config('zeus.byggorder_fn', '1', true);
@@ -323,6 +325,7 @@ begin
     values (p2, 1, '[]'::jsonb, 10, repeat('a', 64), 'Självtest 317: planen som ett ja godkänner.')
     returning id into plan;
     perform set_config('zeus.byggorder_fn', '', true);
+    perform set_config('request.jwt.claims', zeus, true);
     for i in 1 .. 19 loop
       begin
         case i

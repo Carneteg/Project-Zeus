@@ -13,7 +13,9 @@ select zeus_agarbeslut_skapa_v2(jsonb_build_object('typ', 'ovrigt', 'kategori', 
   'vid_ja', 'Inget händer.', 'vid_nej', 'Inget händer.')) as q317 \gset
 update zeus_agarbeslut set detaljer = 'Prov 317: hela frågan och den citerade grunden.', kostnad_sek = 10,
   lank = 'https://github.com/Carneteg/Project-Zeus/pull/990318001' where id = :'q317';
--- En plan för främmande nyckeln på byggplan_id, lagd direkt som 185:s egna funktioner gör.
+-- En plan för främmande nyckeln på byggplan_id, lagd direkt som 185:s egna funktioner gör (projektet som SQL utan
+-- inloggning; 059: bara ägaren eller SQL startar ett projekt).
+select set_config('request.jwt.claims', '', false);
 insert into board_projects (name, thesis, status) values ('Prov 317 plan', 'Prov för frysningen av byggplan_id.', 'aktiv')
   returning id as p317 \gset
 select set_config('zeus.byggorder_fn', '1', false);

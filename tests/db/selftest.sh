@@ -1462,7 +1462,7 @@ done
 n317=$(printf '%s\n' "$a317" | grep -c ' fångas av ' || true)
 v317=$(grep -cE '^select pg_temp\.(mutera317|trigger317)\(' "$DIR/frys_agarbeslut_317.sql")
 fore317lage='ingen:0:ingen:943027b2413229c07efc5729a4b8fd8b{postgres=X/postgres,service_role=X/postgres}:b05f5495e2508fc5b74cd0d22ddd9a00{postgres=X/postgres}'
-ny317lage='bc69b6796b0f82ca22a296bc260111f0:1:df9997de7417d90ba00b32369a7f051b:943027b2413229c07efc5729a4b8fd8b{postgres=X/postgres,service_role=X/postgres}:b05f5495e2508fc5b74cd0d22ddd9a00{postgres=X/postgres}'
+ny317lage='bc69b6796b0f82ca22a296bc260111f0:1:ad1ae02b0f221c7387ba8aceccb4ccaa:943027b2413229c07efc5729a4b8fd8b{postgres=X/postgres,service_role=X/postgres}:b05f5495e2508fc5b74cd0d22ddd9a00{postgres=X/postgres}'
 if [ "$(printf '%s\n' "$a317" | grep -cx 'st317:17/17')" = "2" ] && [ "$n317" = "$v317" ] \
    && [ "$(printf '%s\n' "$a317" | grep -cx 'st316:23/23')" = "3" ] \
    && [ "$(printf '%s\n' "$a317" | grep -E '^st272:' | awk -F'[:/]' '$2==$3 && $3>0' | wc -l)" = "3" ] \
