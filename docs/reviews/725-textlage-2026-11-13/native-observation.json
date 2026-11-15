@@ -1,0 +1,144 @@
+[
+  {
+    "evidence": {
+      "hinder": null,
+      "observed_at": "2026-11-13T07:02:08.534004+00:00",
+      "analysuppdrag": [
+        {
+          "id": "b5dfc9a7-8abe-441f-9583-7a574f484786",
+          "forsok": 1,
+          "source": null,
+          "status": "cancelled",
+          "i_felko": false,
+          "created_at": "2026-11-10T04:48:38.080092+00:00",
+          "mal_prefix": "[TEXTLÄGE] [PROJEKTANALYS 14ba21a7-1037-47fc-9eba-d9390f8303c8] omgång 2 mall 3 Zeus ",
+          "projekt_id": null,
+          "workspace_id": "7e1422d6-80b9-4b4f-b941-9c712fcfbe74",
+          "nasta_forsok_at": "2026-11-10T04:50:23.475289+00:00"
+        },
+        {
+          "id": "5d1825df-7e4e-4fd4-aafb-11de97e59932",
+          "forsok": 1,
+          "source": null,
+          "status": "cancelled",
+          "i_felko": false,
+          "created_at": "2026-11-10T04:59:32.408582+00:00",
+          "mal_prefix": "[TEXTLÄGE] [PROJEKTANALYS 14ba21a7-1037-47fc-9eba-d9390f8303c8] omgång 3 mall 3 Zeus ",
+          "projekt_id": null,
+          "workspace_id": "7e1422d6-80b9-4b4f-b941-9c712fcfbe74",
+          "nasta_forsok_at": "2026-11-10T05:12:37.060125+00:00"
+        },
+        {
+          "id": "fffbef2c-39dd-4503-8799-3a836709e915",
+          "forsok": 1,
+          "source": null,
+          "status": "failed",
+          "i_felko": true,
+          "created_at": "2026-11-12T18:39:58.637836+00:00",
+          "mal_prefix": "[TEXTLÄGE] [PROJEKTANALYS 14ba21a7-1037-47fc-9eba-d9390f8303c8] omgång 10 mall 3 Zeus",
+          "projekt_id": null,
+          "workspace_id": "7e1422d6-80b9-4b4f-b941-9c712fcfbe74",
+          "nasta_forsok_at": null
+        },
+        {
+          "id": "1193d9c7-aec1-4438-a354-c736ea232057",
+          "forsok": 2,
+          "source": null,
+          "status": "cancelled",
+          "i_felko": false,
+          "created_at": "2026-11-07T08:25:11.7226+00:00",
+          "mal_prefix": "[TEXTLÄGE] [PROJEKTANALYS 14ba21a7-1037-47fc-9eba-d9390f8303c8] omgång 1 mall 1 Zeus ",
+          "projekt_id": null,
+          "workspace_id": "7e1422d6-80b9-4b4f-b941-9c712fcfbe74",
+          "nasta_forsok_at": "2026-11-07T08:30:47.384837+00:00"
+        },
+        {
+          "id": "263a65b7-2cc4-4780-b130-29166f2c9321",
+          "forsok": 2,
+          "source": null,
+          "status": "cancelled",
+          "i_felko": true,
+          "created_at": "2026-11-10T05:19:34.503128+00:00",
+          "mal_prefix": "[TEXTLÄGE] [PROJEKTANALYS 14ba21a7-1037-47fc-9eba-d9390f8303c8] omgång 4 mall 3 Zeus ",
+          "projekt_id": null,
+          "workspace_id": "7e1422d6-80b9-4b4f-b941-9c712fcfbe74",
+          "nasta_forsok_at": "2026-11-10T05:21:08.576724+00:00"
+        },
+        {
+          "id": "c09b85f4-23c1-4748-8b2d-be32953aaddb",
+          "forsok": 1,
+          "source": null,
+          "status": "failed",
+          "i_felko": true,
+          "created_at": "2026-11-10T06:49:43.758112+00:00",
+          "mal_prefix": "[TEXTLÄGE] [PROJEKTANALYS 14ba21a7-1037-47fc-9eba-d9390f8303c8] omgång 6 mall 3 Zeus ",
+          "projekt_id": null,
+          "workspace_id": "7e1422d6-80b9-4b4f-b941-9c712fcfbe74",
+          "nasta_forsok_at": null
+        },
+        {
+          "id": "695d65fa-001b-4cba-94ba-d4009df90fef",
+          "forsok": 0,
+          "source": null,
+          "status": "cancelled",
+          "i_felko": false,
+          "created_at": "2026-11-10T05:48:55.190576+00:00",
+          "mal_prefix": "[TEXTLÄGE] [PROJEKTANALYS 14ba21a7-1037-47fc-9eba-d9390f8303c8] omgång 5 mall 3 Zeus ",
+          "projekt_id": null,
+          "workspace_id": "7e1422d6-80b9-4b4f-b941-9c712fcfbe74",
+          "nasta_forsok_at": null
+        },
+        {
+          "id": "4c67ada8-a75c-47d8-9a4e-bcf964775913",
+          "forsok": 1,
+          "source": null,
+          "status": "cancelled",
+          "i_felko": false,
+          "created_at": "2026-11-12T09:49:59.333048+00:00",
+          "mal_prefix": "[TEXTLÄGE] [PROJEKTANALYS 14ba21a7-1037-47fc-9eba-d9390f8303c8] omgång 7 mall 3 Zeus ",
+          "projekt_id": null,
+          "workspace_id": "7e1422d6-80b9-4b4f-b941-9c712fcfbe74",
+          "nasta_forsok_at": null
+        },
+        {
+          "id": "95113c72-c865-40c7-bac0-934ea8a8b722",
+          "forsok": 1,
+          "source": null,
+          "status": "failed",
+          "i_felko": true,
+          "created_at": "2026-11-12T11:21:14.478732+00:00",
+          "mal_prefix": "[TEXTLÄGE] [PROJEKTANALYS 14ba21a7-1037-47fc-9eba-d9390f8303c8] omgång 8 mall 3 Zeus ",
+          "projekt_id": null,
+          "workspace_id": "7e1422d6-80b9-4b4f-b941-9c712fcfbe74",
+          "nasta_forsok_at": null
+        },
+        {
+          "id": "df450f21-ff50-4308-b461-3ca301d6092c",
+          "forsok": 1,
+          "source": null,
+          "status": "failed",
+          "i_felko": true,
+          "created_at": "2026-11-12T14:05:54.416048+00:00",
+          "mal_prefix": "[TEXTLÄGE] [PROJEKTANALYS 14ba21a7-1037-47fc-9eba-d9390f8303c8] omgång 9 mall 3 Zeus ",
+          "projekt_id": null,
+          "workspace_id": "7e1422d6-80b9-4b4f-b941-9c712fcfbe74",
+          "nasta_forsok_at": null
+        },
+        {
+          "id": "6aa78287-e0ae-44aa-8bff-1c00ee7cda42",
+          "forsok": 1,
+          "source": null,
+          "status": "failed",
+          "i_felko": true,
+          "created_at": "2026-11-09T06:02:34.347592+00:00",
+          "mal_prefix": "[TEXTLÄGE] [PROJEKTANALYS 14ba21a7-1037-47fc-9eba-d9390f8303c8] omgång 1 mall 3 Zeus ",
+          "projekt_id": null,
+          "workspace_id": "7e1422d6-80b9-4b4f-b941-9c712fcfbe74",
+          "nasta_forsok_at": null
+        }
+      ],
+      "nasta_uppdrag": null,
+      "aktiva_korningar": []
+    }
+  }
+]

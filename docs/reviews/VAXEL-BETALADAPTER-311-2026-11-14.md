@@ -1,22 +1,21 @@
 # Växelns betal- och adapterkedja, kandidat 311
 
-## 15 november: ny integration efter 316/317:s driftkvitton
+## 15 november: 310:s merge bevarad i ny 311-integration
 
-Tobias bad Codex lösa den återkomna konflikten i #809. Basen är nu
-main `1bd815d2`, med 316 och 317 i drift enligt dess kvitton. STATUS är
-hela mains fil plus endast 311:s väntande post och oförändrade driftordning.
-DRIFT_JA och mains övriga kvitton bevaras byteidentiskt. Ingen ny
-311-behörighet, hash eller införandeorder läggs till.
+Under Codex integrationsarbete mergades #799 i en annan process som
+main `b4be9326` från granskade e3d37870. 310 är mergad, inte påstått
+nativeprovad eller installerad. 311-integrationen tar nu in även denna
+main. STATUS bevarar alla main-poster och lägger endast till311 som
+väntande; DRIFT_JA och 310:s filer bevaras exakt från main.
 
-SQL, rollback, Växelns runtime och beteendeprov är oförändrade från
-`e5745d02`. Även selftest.sh är byteidentisk med den headen: den nya
-main-deltan innehåller endast kvitto-/statusfiler och tre metadata-tester.
-Shellsyntax och 23 riktade 316/317-tester passerar lokalt. Ny GitHub-CI
-ska gälla integrationsheaden; e574:s gröna CI43732883943 är historik.
-Nativeprovet är fortfarande okört. Ingen merge, provgren, reservation,
-aktivering eller drift sker genom integrationen. Avsnitten om f277 nedan
-bevaras som daterade tidigare kvitton. M1 lämnas oförändrad på73a56d54
-för Opus oberoende granskning.
+selftest.sh sammanfogades utan konflikt. Dess exakta 311-ändringslista
+mot b4be är identisk med e574:s ändringslista mot f277; 310:s hela block
+finns kvar. SQL311, rollback och Växelns runtime/beteendeprov är
+byteidentiska med e574. Ny CI krävs på den nya headen. Den kortlivade
+157a62e2 gällde föregående main1bd och har inga återanvända CI-kvitton.
+Shellsyntax och23 riktade metadata-tester passerar lokalt; inga nya
+runtime-/nativeprov påstås. M1 lämnas exakt73a56d54 för Opus oberoende
+slutgranskning. Ingen merge av809, drift, ny provgren eller reservation.
 
 ## 15 november: main f2774113 integrerad efter Claudes slutläsning
 

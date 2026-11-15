@@ -1,0 +1,25 @@
+{
+  "scope": "Local verification; not managed Supabase or remote CI",
+  "full_pipeline_exit": 0,
+  "separate_concurrency_exit": 0,
+  "main307_compatibility_exit": 0,
+  "python_tests": 232,
+  "310_scenarios": 12,
+  "310_assertions": 89,
+  "source_hashes": {
+    "supabase/migrations/310_felko_textlage_omtagning.sql": "2e37395a84fcc0758e07cb3df74650785748bd2e49c4b2ebb3795a9746d9f690",
+    "supabase/rollback/310_felko_textlage_omtagning.sql": "a462831d0e4b3c551bf0ba2c6dd2ac1f6c9f5628d4f15d81d4a04af3e96b31ac",
+    "tests/db/725/view_events.sql": "42ff9818e363ba88af000cf5b0ca40680206f89874fc0e2379d811b298180e4c",
+    "tests/db/725/recent_plan.py": "6fb791e7c875b8ec0095c3cc0e7bbd31ab20b219e883cd7e516c3ecc490686e5",
+    "tests/db/felko_textlage_310.sql": "b7d782cb124112929d81c1fc560f276404a68df0fd1608eef098dc484814ae84"
+  },
+  "log_sha256": {
+    "725-full-ci-final.log": "b0430b1370d07b7b65dd767d8620b04730cab1cb1a7e9350d43c46bb0b0538a3",
+    "725-concurrency099-serial.log": "9e7e40a515e110500573e5f0d2b0e4c3fb5688b56416b9252f4ccc7b4987fc6f",
+    "725-learning-budget-serial.log": "7198cb77cf085dfa3c193bb58f9174e821c5c97ae437b3128114ffa3e6fc95c2",
+    "725-global-budget-serial.log": "a53fa06dcb233cfb60b12515aad4c745c01422d0edcf92548262d287421634fc",
+    "725-check307.log": "02cef5a24b9876718caa12f837abbd756c03fc2fd7470dc83af61fa57bb9244f",
+    "725-with307-310.log": "3bc44b80e38d9993ccc8894dcd39efdd962791e8c6a6100827665f40f12a4280",
+    "725-with307-python.log": "1717e733b00bbb8246bb3562af7fd3c73d10392d1afc0826c8520c2db546ace3"
+  }
+}
