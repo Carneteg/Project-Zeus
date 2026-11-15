@@ -152,8 +152,12 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
     const stopped = setup(d); await stopped.ctx.vy(P);
     assert(sektion(stopped.h(), 'arbHuvud').includes('Senaste uppdraget avbröts'), 'avbrutet uppdrag visas skilt från tom kö');
     d.agent_tasks[0].status = 'waiting_approval';
+    // Uppföljning till #815: raden följer läget. Läget säger att Zeus arbetar (du behövs inte): ingen godkännanderad.
+    const wait0 = setup(d); await wait0.ctx.vy(P);
+    assert(!sektion(wait0.h(), 'arbHuvud').includes('Väntar på ditt godkännande'), 'läget säger att du inte behövs: inget om ditt godkännande');
+    d.lage[0] = lageVantar();
     const wait = setup(d); await wait.ctx.vy(P);
-    assert(sektion(wait.h(), 'arbHuvud').includes('Väntar på ditt godkännande'), 'uppdrag som väntar på godkännande är inte tomgång');
+    assert(sektion(wait.h(), 'arbHuvud').includes('Väntar på ditt godkännande'), 'uppdrag som väntar på godkännande är inte tomgång när läget säger att det väntar på dig');
   }
   // Qodo 6712568581: ett känt ägarbeslut får inte dölja okänd uppdragsaktivitet.
   for (const partiell of [false, true]) {

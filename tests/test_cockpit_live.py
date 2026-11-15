@@ -869,6 +869,9 @@ class CockpitLive(unittest.TestCase):
             {id:U(931),kalla:'underlag_vakt',ansvarig:'agaren',status:'oppen',rubrik:'Repot kan inte läsas: Mingle',project_id:U(9),
              skapad_at:at,senast_sedd_at:at,hinder:'nätverket svarade inte',forsok:'12'},
             {id:U(932),kalla:'agarfraga',ansvarig:'agaren',status:'lost',rubrik:'Gammal fråga',project_id:U(9),skapad_at:at,senast_sedd_at:at}]);
+          // Uppföljning till #815: ärendena gate:as av läget, så läget för Refraim säger att det väntar på dig.
+          D.lage=D.lage.map(r=>r.project_id===U(9)?{...r,lage:'vantar_dig',vem:'tobias',nasta_steg:'Svara på: Välj värd för Refraim',
+            vantar_pa_dig:[{kalla:'arende',id:U(930),rubrik:'Välj värd för Refraim',skapad_at:at}],antal_vantar:1}:r);
         }""")
         p.clock.run_for(21000)
         p.wait_for_timeout(200)
