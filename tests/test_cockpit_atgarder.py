@@ -279,6 +279,18 @@ class AgarfragaUtanKvalitet316(unittest.TestCase):
                                                                           'isolerad_provning': True, 'rollback': True}}}
         self.assertTrue(c.kvalitet.giltig(komplett['kvalitet'], komplett['head_sha']))
 
+    def test_utan_ai_granskning_ar_fragan_svarbar_i_vyn(self):
+        # Codex P2 på #827: utan Gemini-granskning ger producenten granskning 'saknas'. Vyn ska då visa ägarfrågan;
+        # bara 'klar' och 'saknas' är svarbara, 'fynd' och okända värden väntar.
+        item = self.result({'files': self.C_FIL, 'reviews': [], 'comments': []})
+        self.assertEqual(item['granskning'], 'saknas')
+        self.assertIsNone(item['granskning_url'])
+        self.assertTrue(item['redo'])
+        vy = (ROOT / 'sites-admin/v3/src/js/60b-cockpit-atgarder.js').read_text(encoding='utf-8')
+        self.assertIn("(m.granskning==='klar'||m.granskning==='saknas')&&m.agare_kravs===true;", vy)
+        self.assertIn("(m.granskning==='klar'||m.granskning==='saknas')&&m.agare_kravs===true;",
+                      (ROOT / 'sites-admin/v3/index.html').read_text(encoding='utf-8'))
+
     def test_samma_villkor_som_rapporten_i_databasen(self):
         mig = (ROOT / 'supabase/migrations/316_mergevakt_cockpit_ja.sql').read_text(encoding='utf-8')
         self.assertIn("and not (p->'agare_kravs' is not distinct from 'true'::jsonb\n"

@@ -33,6 +33,17 @@ function question(s,status='vantar'){s.svar.data=[{id:UUID,typ:'ovrigt',status,p
 test('ready controls plus concrete queue card yields owner action',()=>{
  const b=c.project(d,question(ready()),NOW);assert.equal(b.antal.nu,1);assert.equal(b.grupper.nu[0].knapp.url,'#beslut');
 });
+test('316: the producer output without any AI review (granskning saknas) is an owner question; a finding or unknown waits',()=>{
+ // Exakt vad scripts/cockpit_atgarder.py::review() ger utan Gemini-granskning: granskning 'saknas', ingen länk.
+ const utan=()=>{const s=question(ready()),m=s.arenden.data[0].underlag;Object.assign(m,{granskning:'saknas',granskning_url:null});return s;};
+ let b=c.project(d,utan(),NOW);assert.equal(b.antal.nu,1);assert.equal(b.grupper.nu[0].knapp.url,'#beslut');
+ const ja=question(ready(),'ja');Object.assign(ja.arenden.data[0].underlag,{granskning:'saknas',granskning_url:null,giltigt_ja:true});
+ b=c.project(d,ja,NOW);assert.equal(b.antal.nu,1);assert.match(b.grupper.nu[0].knapp.text,/giltigt ja/);
+ for(const g of ['fynd','okand']){
+  const s=utan();s.arenden.data[0].underlag.granskning=g;
+  b=c.project(d,s,NOW);assert.equal(b.antal.nu,0,g);assert.equal(Object.values(b.grupper).flat().some(r=>r.knapp),false,g);
+ }
+});
 test('ready but missing queue card is detected, never an invented button',()=>{
  const b=c.project(d,ready(),NOW);assert.equal(b.antal.nu,0);assert.equal(b.saknade,1);assert.equal(b.grupper.vantar[0].knapp,null);
 });
