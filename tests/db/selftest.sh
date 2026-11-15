@@ -1464,10 +1464,10 @@ for variant in vakt316 frys trigger; do
 done
 n317=$(printf '%s\n' "$a317" | grep -c ' fångas av ' || true)
 v317=$(grep -cE '^select pg_temp\.(mutera317|trigger317)\(' "$DIR/frys_agarbeslut_317.sql")
-fore317lage='ingen:0:ingen:943027b2413229c07efc5729a4b8fd8b{postgres=X/postgres,service_role=X/postgres}:b05f5495e2508fc5b74cd0d22ddd9a00{postgres=X/postgres}'
-ny317lage='a9ebbdd3642ddef28995349b89dc45e0:1:424482e0258cf3f7faa1881bf421f1c9:943027b2413229c07efc5729a4b8fd8b{postgres=X/postgres,service_role=X/postgres}:b05f5495e2508fc5b74cd0d22ddd9a00{postgres=X/postgres}'
+fore317lage='ingen:0:ingen:943027b2413229c07efc5729a4b8fd8b{postgres=X/postgres,service_role=X/postgres}:7fe0565892f30002815faf0c1e3b16db{postgres=X/postgres}'
+ny317lage='a9ebbdd3642ddef28995349b89dc45e0:1:424482e0258cf3f7faa1881bf421f1c9:943027b2413229c07efc5729a4b8fd8b{postgres=X/postgres,service_role=X/postgres}:7fe0565892f30002815faf0c1e3b16db{postgres=X/postgres}'
 if [ "$(printf '%s\n' "$a317" | grep -cx 'st317:18/18')" = "2" ] && [ "$n317" = "$v317" ] \
-   && [ "$(printf '%s\n' "$a317" | grep -cx 'st316:23/23')" = "3" ] \
+   && [ "$(printf '%s\n' "$a317" | grep -cx 'st316:25/25')" = "3" ] \
    && [ "$(printf '%s\n' "$a317" | grep -E '^st272:' | awk -F'[:/]' '$2==$3 && $3>0' | wc -l)" = "3" ] \
    && printf '%s\n' "$a317" | grep -qx "efter_ater:$fore317lage" \
    && printf '%s\n' "$a317" | grep -qx "efter_ater2:$fore317lage" \

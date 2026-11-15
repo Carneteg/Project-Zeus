@@ -115,8 +115,11 @@ class Migration317(unittest.TestCase):
             self.assertIn("'%s'" % f, kontroll.split(") <> 26", 1)[0])
         self.assertIn("'project_id')) <> 26", kontroll)
         self.assertIn("is distinct from '%s'" % SVAR_MD5, kontroll)
-        self.assertIn("is distinct from 'ffde6c9234bcd68e496397731de705d8'", kontroll)
-        self.assertIn("is distinct from 'e22aaec55df1f69a7c7acdb45f326e2c'", kontroll)
+        self.assertIn("is distinct from 'f766d5de6f6984acbdcd848ae7e52f29'", kontroll)
+        self.assertIn("is distinct from 'ec16b816d863d0c880bd8ee116a9e63c'", kontroll)
+        # Bara den slutliga 316 godtas: den äldre 316 (ffde6c92, e22aaec5) har aldrig varit i drift.
+        for gammal in ("ffde6c9234bcd68e496397731de705d8", "e22aaec55df1f69a7c7acdb45f326e2c"):
+            self.assertNotIn(gammal, MIG)
         self.assertIn("v is distinct from '%s'" % md5(FRYS), kontroll)
         self.assertIn("v is distinct from '%s'" % md5(ST317), kontroll)
         self.assertIn(TRIGDEF, kontroll)
@@ -131,8 +134,8 @@ class Migration317(unittest.TestCase):
     def test_beroendena(self):
         trig = funktion(M253, "zeus_agarbeslut_svar_spara")
         self.assertEqual(md5(trig), SVAR_MD5)
-        self.assertIn("'ffde6c9234bcd68e496397731de705d8'", M316)
-        self.assertIn("'e22aaec55df1f69a7c7acdb45f326e2c'", M316)
+        self.assertIn("'f766d5de6f6984acbdcd848ae7e52f29'", M316)
+        self.assertIn("'ec16b816d863d0c880bd8ee116a9e63c'", M316)
 
     def test_sjalvtestet(self):
         self.assertIn("language plpgsql security definer set search_path = public as $$", ST317)
