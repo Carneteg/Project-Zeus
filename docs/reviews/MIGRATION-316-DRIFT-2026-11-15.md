@@ -93,3 +93,17 @@ select set_config('zeus.drift_ja', '316 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Avläsning i drift (Claude, 2026-11-15 17:25 CET)
+
+Läst med SELECT mot produktionen efter körning 43734630176:
+
+- `schema_migrations`: `20261115161804 316_mergevakt_cockpit_ja`.
+- md5(prosrc), första 8 tecken, lika med 316 på main:
+  - `zeus_merge_vakt` `f766d5de`
+  - `zeus_cockpit_rapportera_272` `ec16b816`
+  - `zeus_cockpit_agarja_316` `c205dbba`
+  - `zeus_selftest_mergevakt_cockpit_ja_316` `7fe05658`
+- `zeus_selftest_mergevakt_cockpit_ja_316()`: 25/25 ok.
+
+317 körs härnäst, som en egen körning med eget kvitto.
