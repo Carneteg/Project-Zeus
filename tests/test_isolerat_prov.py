@@ -49,12 +49,28 @@ language sql as $f$ %s $f$;
 """
 
 
-def syntetiskt_repo(mal_sql, rollback_sql, bas_sql="create table zeus_bas (id int primary key);\n"):
+def git(rot, *args):
+    return subprocess.run(["git", "-C", rot, "-c", "user.email=t@t", "-c", "user.name=t",
+                           "-c", "commit.gpgsign=false"] + list(args),
+                          check=True, capture_output=True, text=True).stdout.strip()
+
+
+def committa(rot):
+    """Checka in allt och returnera HEAD."""
+    git(rot, "add", "-A")
+    git(rot, "commit", "-qm", "x", "--allow-empty")
+    return git(rot, "rev-parse", "HEAD")
+
+
+def syntetiskt_repo(mal_sql, rollback_sql, bas_sql="create table zeus_bas (id int primary key);\n", checka_in=True):
+    """Ett litet git-repo med stubbarna, skriptet (byte-likt det som körs), en bas och målet 002, incheckat."""
     rot = tempfile.mkdtemp(prefix="zeus_iso_test_")
     os.makedirs(os.path.join(rot, "supabase", "migrations"))
     os.makedirs(os.path.join(rot, "supabase", "rollback"))
     os.makedirs(os.path.join(rot, "tests", "db"))
+    os.makedirs(os.path.join(rot, "scripts"))
     shutil.copy(os.path.join(ROT, ip.STUBBAR), os.path.join(rot, ip.STUBBAR))
+    shutil.copy(os.path.abspath(ip.__file__), os.path.join(rot, ip.HARNESS))
     with open(os.path.join(rot, "supabase/migrations/001_bas.sql"), "w", encoding="utf-8") as fh:
         fh.write(bas_sql + SELFTEST % ("bas_001", "select 'bas'::text, to_regclass('zeus_bas') is not null, ''::text"))
     with open(os.path.join(rot, "supabase/migrations/002_mal.sql"), "w", encoding="utf-8") as fh:
@@ -62,7 +78,14 @@ def syntetiskt_repo(mal_sql, rollback_sql, bas_sql="create table zeus_bas (id in
     if rollback_sql is not None:
         with open(os.path.join(rot, "supabase/rollback/002_mal.sql"), "w", encoding="utf-8") as fh:
             fh.write(rollback_sql)
+    if checka_in:
+        subprocess.run(["git", "init", "-q", rot], check=True)
+        committa(rot)
     return rot
+
+
+def head(rot):
+    return git(rot, "rev-parse", "HEAD")
 
 
 MAL = ("create or replace function zeus_dubbla(x int) returns int language sql immutable as $$ select 2 * x $$;\n"
@@ -101,6 +124,9 @@ class Klassning(unittest.TestCase):
             with self.subTest(sql=sql):
                 self.assertIn(yta, ytor(sql))
 
+    def test_pg_cron_versaler(self):
+        self.assertEqual(ip.forbered("CREATE EXTENSION IF NOT EXISTS pg_cron;\nselect 1;"), "-- pg_cron (stubb)\nselect 1;")
+
     def test_kommentarer_och_strangar_raknas_inte(self):
         self.assertEqual(ytor("-- create policy p on t; auth.uid()\n/* grant select on t to anon; */ select 1;"), [])
         self.assertEqual(ytor("select 'create policy p on t using (true)', 'auth.uid()', 'vault.secrets';"), [])
@@ -138,6 +164,25 @@ class Klassning(unittest.TestCase):
                 self.assertTrue(farligt(sql))
         self.assertEqual(farligt(MAL + "create extension if not exists pgcrypto;"), [])
 
+    def test_unicode_escape_nekas(self):
+        for sql in ('select U&"a\\0075th".uid();', "select U&\"pg\\005fread\\005ffile\"('/etc/passwd');",
+                    "select u&'\\0041';", "select U&'!0041' uescape '!';", 'select U&"x" UESCAPE \'!\';',
+                    "do $$ begin perform U&\"pg\\005fread\\005ffile\"('/etc/passwd'); end $$;",
+                    "do $$ begin execute 'select U&\"pg\\005fread\\005ffile\"(''/x'')'; end $$;",
+                    # kroppen går inte att lexa: råtexten söks
+                    "do $x$ begin perform U&\"pg\\005fread\\005ffile\"('/x'); raise notice 'trasig; end $x$;",
+                    "do $x$ begin perform pg_read_file('/x'); raise notice 'trasig; end $x$;"):
+            with self.subTest(sql=sql):
+                self.assertTrue(farligt(sql))
+        # I kommentarer och vanliga strängar räknas det inte; ett ord som slutar på u före & är ingen U&.
+        self.assertEqual(farligt("-- U&\"x\"\n/* U&'y' */ select 'U&\"z\"', menu & 1 from t;"), [])
+
+    def test_dynamisk_sql_med_backslash_nekas(self):
+        self.assertTrue(farligt("do $$ begin execute E'select pg\\x5fread_file(''/x'')'; end $$;"))
+        self.assertTrue(farligt("set standard_conforming_strings = off;"))
+        # En vanlig sträng med backslash (standard_conforming_strings på) godtas, som i 304.
+        self.assertEqual(farligt("do $$ begin execute 'select 1 where ''a'' like ''\\_%'''; end $$;"), [])
+
     def test_repots_318_ror_rls(self):
         with open(os.path.join(ROT, "supabase/migrations/318_rapport_loppande.sql"), encoding="utf-8") as fh:
             y = ytor(fh.read())
@@ -171,7 +216,7 @@ class Metakommandon(unittest.TestCase):
         rot = syntetiskt_repo(MAL + "\\! id\n", MAL_RB)
         self.addCleanup(shutil.rmtree, rot)
         with mock.patch.object(ip, "Kluster", side_effect=AssertionError("klustret får inte startas")):
-            k = ip.prova(rot, HEAD, migration="002")
+            k = ip.prova(rot, head(rot), migration="002")
         self.assertFalse(k["isolerad_provning"])
         self.assertFalse(k["rollback"])
         self.assertEqual(k["resultat"], "failed")
@@ -182,7 +227,7 @@ class Metakommandon(unittest.TestCase):
         rot = syntetiskt_repo(MAL, MAL_RB + "copy (select 1) to program 'id';\n")
         self.addCleanup(shutil.rmtree, rot)
         with mock.patch.object(ip, "Kluster", side_effect=AssertionError("klustret får inte startas")):
-            k = ip.prova(rot, HEAD, migration="002")
+            k = ip.prova(rot, head(rot), migration="002")
         self.assertFalse(k["rollback"])
         self.assertIn("farlig SQL (körs inte)", k["skal"])
 
@@ -193,7 +238,14 @@ class Kvitto(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.rot)
 
     def utan_pg(self, **kw):
-        return ip.prova(self.rot, kw.pop("head", HEAD), pg_bin="/finns/inte", tmp=tempfile.gettempdir(), **kw)
+        return ip.prova(self.rot, kw.pop("head", None) or head(self.rot), pg_bin="/finns/inte",
+                        tmp=tempfile.gettempdir(), **kw)
+
+    def indatafel(self, k):
+        self.assertEqual(k["steg"][0]["namn"], "indata")
+        self.assertFalse(k["steg"][0]["ok"])
+        self.assertEqual((k["resultat"], k["isolerad_provning"], k["rollback"]), ("failed", False, False))
+        return k["steg"][0]["detalj"]
 
     def test_schema_och_storlek(self):
         with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "ghs_hemlig_provtoken_123", "SUPABASE_ACCESS_TOKEN": "sbp_hemlig"}):
@@ -214,6 +266,7 @@ class Kvitto(unittest.TestCase):
         with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "x", "AWS_SECRET_ACCESS_KEY": "y", "HTTPS_PROXY": "z"}):
             env = ip.ren_miljo("/tmp")
         self.assertEqual(set(env), {"PATH", "LANG", "LC_ALL", "TZ", "HOME"})
+        self.assertTrue(env["PATH"].startswith("/usr/local/bin:"))
 
     def test_sha256_binds_till_filerna(self):
         k = self.utan_pg(migration="002")
@@ -223,10 +276,10 @@ class Kvitto(unittest.TestCase):
         with open(os.path.join(self.rot, "supabase/rollback/002_mal.sql"), "rb") as fh:
             self.assertEqual(m["rollback_sha256"], hashlib.sha256(fh.read()).hexdigest())
         self.assertEqual(m["fil"], "supabase/migrations/002_mal.sql")
-        self.assertEqual(k["head_sha"], HEAD)
+        self.assertEqual(k["head_sha"], head(self.rot))
         with open(os.path.join(self.rot, "supabase/rollback/002_mal.sql"), "a", encoding="utf-8") as fh:
             fh.write("-- isolerat-prov: kvar funktion public.zeus_dubbla\n")
-        k2 = self.utan_pg(migration="002")
+        k2 = self.utan_pg(migration="002", head=committa(self.rot))
         self.assertEqual(k2["migration"]["sha256"], m["sha256"])
         self.assertNotEqual(k2["migration"]["rollback_sha256"], m["rollback_sha256"])
         self.assertEqual(k2["migration"]["markorer"], ["funktion public.zeus_dubbla"])
@@ -257,14 +310,61 @@ class Kvitto(unittest.TestCase):
         self.assertIs(k["rollback"], False)
 
     def test_fel_head_i_git_repo(self):
-        subprocess.run(["git", "init", "-q", self.rot], check=True)
-        subprocess.run(["git", "-C", self.rot, "-c", "user.email=t@t", "-c", "user.name=t", "add", "."], check=True)
-        subprocess.run(["git", "-C", self.rot, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x"],
-                       check=True)
-        k = self.utan_pg(migration="002")
-        self.assertEqual(k["steg"][0]["namn"], "indata")
+        self.assertIn("HEAD", self.indatafel(self.utan_pg(migration="002", head=HEAD)))
+        # En äldre commit som finns i repot men inte är HEAD.
+        forsta = head(self.rot)
+        committa(self.rot)
+        self.assertIn("HEAD", self.indatafel(self.utan_pg(migration="002", head=forsta)))
+
+    def test_inte_git_repo_ger_false(self):
+        rot = syntetiskt_repo(MAL, MAL_RB, checka_in=False)
+        self.addCleanup(shutil.rmtree, rot)
+        with mock.patch.object(ip, "Kluster", side_effect=AssertionError("klustret får inte startas")):
+            k = ip.prova(rot, HEAD, migration="002")
+        self.assertIn("git", self.indatafel(k))
+        # En underkatalog i ett git-repo räknas inte som repots rot.
+        with mock.patch.object(ip, "Kluster", side_effect=AssertionError("klustret får inte startas")):
+            k = ip.prova(os.path.join(self.rot, "supabase"), head(self.rot), fil="supabase/migrations/002_mal.sql")
         self.assertFalse(k["steg"][0]["ok"])
-        self.assertIn("HEAD", k["steg"][0]["detalj"])
+
+    def test_smutsiga_filer_ger_false(self):
+        """Varje provad fil ska vara byte-lik med blobben i head_sha."""
+        for rel in ("supabase/migrations/002_mal.sql", "supabase/rollback/002_mal.sql", ip.STUBBAR,
+                    "supabase/migrations/001_bas.sql"):
+            with self.subTest(rel=rel):
+                sokvag = os.path.join(self.rot, rel)
+                with open(sokvag, "rb") as fh:
+                    orig = fh.read()
+                with open(sokvag, "ab") as fh:
+                    fh.write(b"\n-- andrad\n")
+                with mock.patch.object(ip, "Kluster", side_effect=AssertionError("klustret får inte startas")):
+                    self.assertIn(rel, self.indatafel(self.utan_pg(migration="002")))
+                with open(sokvag, "wb") as fh:
+                    fh.write(orig)
+        # Ny ospårad migration i basen, och en borttagen.
+        ny = os.path.join(self.rot, "supabase/migrations/001_extra.sql")
+        with open(ny, "w", encoding="utf-8") as fh:
+            fh.write("select 1;\n")
+        self.assertIn("001_extra.sql", self.indatafel(self.utan_pg(migration="002")))
+        os.remove(ny)
+        os.remove(os.path.join(self.rot, "supabase/migrations/001_bas.sql"))
+        self.assertIn("001_bas.sql", self.indatafel(self.utan_pg(migration="002")))
+
+    def test_skriptet_ska_finnas_i_head(self):
+        sokvag = os.path.join(self.rot, ip.HARNESS)
+        with open(sokvag, "ab") as fh:
+            fh.write(b"\n# annan version\n")
+        h = committa(self.rot)
+        self.assertIn(ip.HARNESS, self.indatafel(self.utan_pg(migration="002", head=h)))
+
+    def test_saknad_postgres_anvandare_ger_kvitto(self):
+        with mock.patch.object(ip.os, "geteuid", return_value=0), \
+                mock.patch.object(ip.pwd, "getpwnam", side_effect=KeyError("postgres")):
+            k = self.utan_pg(migration="002")
+        self.assertEqual(k["resultat"], "failed")
+        self.assertIs(k["isolerad_provning"], False)
+        self.assertIn("provet avbröts", k["skal"])
+        self.assertIn("postgres", k["steg"][-1]["detalj"])
 
     def test_stort_kvitto_kapas(self):
         k = self.utan_pg(migration="002")
@@ -357,6 +457,59 @@ CREATE FUNCTION public.g() RETURNS integer LANGUAGE sql AS $$ select 1 $$;
         # Markören måste stå som egen kommentarsrad.
         self.assertEqual(ip.markorer("select 1; -- isolerat-prov: kvar tabell public.t\n"), [])
 
+    SERIAL = """--
+-- Name: s; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.s (
+    id integer NOT NULL
+);
+
+--
+-- Name: s_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+CREATE SEQUENCE public.s_id_seq
+    AS integer
+    START WITH 1;
+
+--
+-- Name: s_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
+--
+
+ALTER SEQUENCE public.s_id_seq OWNED BY public.s.id;
+
+--
+-- Name: s id; Type: DEFAULT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.s ALTER COLUMN id SET DEFAULT nextval('public.s_id_seq'::regclass);
+
+--
+-- Name: SEQUENCE s_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.s_id_seq TO service_role;
+
+--
+-- Name: annan_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+CREATE SEQUENCE public.annan_seq;
+"""
+
+    def test_kvar_tabell_forklarar_sin_sekvens(self):
+        efter = ip.schema_poster(self.SERIAL)
+        self.assertIn("SEQUENCE|public|s_id_seq", efter)
+        self.assertIn("ACL|public|SEQUENCE s_id_seq", efter)
+        d = ip.jamfor({}, efter, ip.markorer("-- isolerat-prov: kvar tabell public.s\n"))
+        # Tabellens sekvens (och dess ACL) förklaras; en orelaterad sekvens gör det inte.
+        self.assertEqual(d["_oforklarade"], ["SEQUENCE|public|annan_seq"])
+        self.assertIn("SEQUENCE|public|s_id_seq", d["forklarade"])
+        self.assertIn("ACL|public|SEQUENCE s_id_seq", d["forklarade"])
+        # Utan markör förklaras ingenting.
+        self.assertEqual(ip.jamfor({}, efter)["oforklarade"], len(efter))
+
     def test_sjalvtestbedomning(self):
         bas = {"zeus_selftest_a": {"md5": "1", "ok": 2, "antal": 2, "fel": None}}
         efter = dict(bas, zeus_selftest_b={"md5": "2", "ok": 3, "antal": 3, "fel": None})
@@ -375,7 +528,7 @@ class RiktigtProvSyntetiskt(unittest.TestCase):
         rot = syntetiskt_repo(mal, rb)
         self.addCleanup(shutil.rmtree, rot)
         fore = set(os.listdir("/dev/shm")) if os.path.isdir("/dev/shm") else set()
-        k = ip.prova(rot, HEAD, migration="002")
+        k = ip.prova(rot, head(rot), migration="002")
         if os.path.isdir("/dev/shm"):
             self.assertFalse([d for d in set(os.listdir("/dev/shm")) - fore if d.startswith("zeus_isoprov_")],
                              "klustret ska vara raderat")
@@ -417,6 +570,18 @@ class RiktigtProvSyntetiskt(unittest.TestCase):
         k = self.kor("create table zeus_bas (id int);\n", MAL_RB)
         self.assertFalse(k["isolerad_provning"] or k["rollback"])
         self.assertIn("migrationen föll", k["skal"])
+
+    def test_kvar_tabell_med_serial_och_identity(self):
+        mal = MAL + ("create table if not exists zeus_s (id serial primary key, x int);\n"
+                     "create table if not exists zeus_i (id int generated always as identity primary key);\n"
+                     "grant all on sequence zeus_s_id_seq to service_role;\n")
+        k = self.kor(mal, MAL_RB + "-- isolerat-prov: kvar tabell public.zeus_s\n"
+                                   "-- isolerat-prov: kvar tabell public.zeus_i\n")
+        self.assertIs(k["rollback"], True, k)
+        f = k["schema_diff"]["rollback"]["forklarade"]
+        for nyckel in ("SEQUENCE|public|zeus_s_id_seq", "SEQUENCE OWNED BY|public|zeus_s_id_seq",
+                       "ACL|public|SEQUENCE zeus_s_id_seq", "SEQUENCE|public|zeus_i_id_seq", "TABLE|public|zeus_s"):
+            self.assertIn(nyckel, f)
 
     def test_supabase_yta_kraver_gren(self):
         mal = MAL + "create table zeus_t (id int);\nalter table zeus_t enable row level security;\n"

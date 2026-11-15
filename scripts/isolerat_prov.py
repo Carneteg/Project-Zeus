@@ -18,6 +18,9 @@ börjar med '\\' eller ett '\\' utanför strängar, kommentarer och dollar-kropp
 skulle läsa filen). Hela filen körs som en implicit transaktion, som drifttorrkörningen (zeus_drift_godkand.py).
 Processer får en rensad miljö (inga tokens eller nycklar) och stoppas med pg_ctl eller med PID ur postmaster.pid.
 
+Repot ska vara en git-arbetskopia med HEAD = head_sha, och varje provad fil (migrationen, rollbacken, stubbarna,
+basen och skriptet självt) ska vara byte-lik med blobben i head_sha; annars är kvittot failed.
+
 Kvittot (iso-681-v1) är JSON, högst 8000 byte, utan hemligheter. Allt som inte är bevisat ger false (fail-closed).
 Skriptet skriver inget utanför sin tmp-katalog och utdatafilen, och rör inga nätverkstjänster.
 
@@ -32,6 +35,7 @@ import datetime
 import hashlib
 import json
 import os
+import pwd
 import re
 import shutil
 import signal
@@ -64,7 +68,7 @@ SELFTEST_UPPSKJUTNA = (
 )
 KORS_EFTER = re.compile(r"^-- körs efter: ([0-9]{3})$")
 # selftest.sh: pg_cron finns inte i en vanlig Postgres; stubben i supabase_stubs.sql räcker.
-PG_CRON = re.compile(r"^create extension if not exists pg_cron;", re.M)
+PG_CRON = re.compile(r"^create extension if not exists pg_cron;", re.M | re.I)
 # selftest.sh efter loopen: driftens tak är 5000 (268).
 FIXTUR_268 = ("do $f$ begin if to_regclass('public.zeus_installningar') is not null then "
               "update public.zeus_installningar set varde = '5000'::jsonb where nyckel = 'budget.manadstak_totalt_sek'; "
@@ -86,6 +90,9 @@ _ORD = re.compile(r"[A-Za-z_%s][A-Za-z0-9_$%s]*" % (_ICKE_ASCII, _ICKE_ASCII))
 _TAL = re.compile(r"[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
 _DOLLAR = re.compile(r"\$([A-Za-z_%s][A-Za-z0-9_%s]*)?\$" % (_ICKE_ASCII, _ICKE_ASCII))
 _STRPREFIX = re.compile(r"(?:[eEbBxXnN]|[uU]&)'")
+# PostgreSQL:s Unicode-escape (U&'...', U&"..." med valfri UESCAPE) ger ett annat värde än texten som klassas, så
+# varje sådan token nekas före körning (lexa ger ('uescape', ...), klassa gör den farlig).
+_UESCAPE_RA = re.compile(r"(?<![A-Za-z0-9_$%s])[uU]&['\"]|\buescape\b" % _ICKE_ASCII, re.I)
 
 
 class Osaker(Exception):
@@ -128,6 +135,8 @@ def lexa(text, rekursiv=True, djup=0):
                 else:
                     i += 1
         elif c == "'" or _STRPREFIX.match(text, i):
+            if c in "uU":
+                ut.append(("uescape", "U&'"))
             e = c in "eE" and c != "'"
             i = text.index("'", i) + 1
             delar = []
@@ -147,8 +156,11 @@ def lexa(text, rekursiv=True, djup=0):
                 else:
                     delar.append(text[i])
                     i += 1
-            ut.append(("str", "".join(delar)))
+            # E-strängar: innehållet är oavkodat (backslash-escape står kvar); markeras med ett tredje fält.
+            ut.append(("str", "".join(delar), "e") if e else ("str", "".join(delar)))
         elif c == '"' or text.startswith(('U&"', 'u&"'), i):
+            if c != '"':
+                ut.append(("uescape", 'U&"'))
             i = text.index('"', i) + 1
             delar = []
             while True:
@@ -176,7 +188,7 @@ def lexa(text, rekursiv=True, djup=0):
                     ut.extend(lexa(kropp, True, djup + 1))
                     ut.append(("dollar_slut", ""))
                 except Osaker as fel:
-                    ut.append(("oklar", str(fel)))
+                    ut.append(("oklar", str(fel), kropp))
                 ut.append(("tecken", ";"))
             else:
                 ut.append(("dollar", kropp))
@@ -244,7 +256,9 @@ FARLIGA_ORD = {"lo_import", "lo_export", "pg_read_file", "pg_read_binary_file", 
                "pg_file_write", "pg_execute_server_program", "pg_read_server_files", "pg_write_server_files",
                "dblink", "dblink_connect", "dblink_exec", "file_fdw", "postgres_fdw", "adminpack",
                "session_preload_libraries", "local_preload_libraries", "shared_preload_libraries",
-               "dynamic_library_path"}
+               "dynamic_library_path",
+               # Ändrar hur strängar avkodas (backslash-escape i vanliga strängar), så klassningen inte längre gäller.
+               "standard_conforming_strings", "backslash_quote"}
 
 
 def _dynamisk(tokens):
@@ -279,7 +293,10 @@ def klassa(text):
         while j < len(tokens) and tokens[j] != ("tecken", ";") and _ord(tokens[j]) not in ("using", "into"):
             arg.append(tokens[j])
             j += 1
-        if len(arg) == 1 and arg[0][0] == "str":
+        if len(arg) == 1 and arg[0][0] == "str" and len(arg[0]) > 2 and "\\" in arg[0][1]:
+            # E'...'-escape avkodas inte här; texten som körs kan skilja sig från den som klassas.
+            farligt.add("dynamisk sql med backslash")
+        elif len(arg) == 1 and arg[0][0] == "str":
             try:
                 tillagg.extend(lexa(arg[0][1], True) + [("tecken", ";")])
             except Osaker:
@@ -290,8 +307,16 @@ def klassa(text):
             ytor.add("osaker:dynamisk_sql")
     tokens = tokens + tillagg
     for t in tokens:
+        if t[0] == "uescape":
+            farligt.add("unicode-escape (U&)")
         if t[0] == "oklar":
             ytor.add("osaker:lexning")
+            # Kroppen gick inte att lexa: sök i råtexten (strängar och kommentarer räknas här, fail-closed).
+            if _UESCAPE_RA.search(t[2]):
+                farligt.add("unicode-escape (U&)")
+            for w in re.findall(r"[a-z_][a-z0-9_]*", t[2].lower()):
+                if w in FARLIGA_ORD:
+                    farligt.add(w)
         if t[0] == "str" and "request.jwt" in t[1].lower():
             ytor.add("auth")
     for k, t in enumerate(tokens):
@@ -319,6 +344,8 @@ def klassa(text):
             ytor.add("pg_net")
         if w in FARLIGA_ORD:
             farligt.add(w)
+        if w == "uescape":
+            farligt.add("unicode-escape (U&)")
     for sats in _satser(tokens):
         ord_ = [_ord(t) for t in sats]
         par = list(zip(ord_, ord_[1:]))
@@ -423,7 +450,7 @@ def bas_ordning(repo, nr, mal_namn=None):
 
 def ren_miljo(hem):
     """Ingen token, nyckel eller proxy följer med till PG-processerna."""
-    return {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "TZ": "UTC", "HOME": hem}
+    return {"PATH": "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "TZ": "UTC", "HOME": hem}
 
 
 class Pg:
@@ -520,9 +547,12 @@ class Kluster:
         self.som_root = os.geteuid() == 0
         self.runuser = None
         if self.som_root:
-            import pwd
             self.runuser = shutil.which("runuser") or "/usr/sbin/runuser"
-            pw = pwd.getpwnam("postgres")
+            try:
+                pw = pwd.getpwnam("postgres")
+            except KeyError:
+                shutil.rmtree(self.dir, ignore_errors=True)
+                raise ProvFel("användaren postgres saknas (krävs för att köra PG som root)")
             for p in (self.dir, self.sock):
                 os.chown(p, pw.pw_uid, pw.pw_gid)
         os.chmod(self.sock, 0o755)
@@ -575,7 +605,7 @@ class Kluster:
                 for sig in (signal.SIGQUIT, signal.SIGKILL):
                     try:
                         os.kill(pid, sig)
-                    except ProcessLookupError:
+                    except OSError:
                         break
                     time.sleep(2)
             self.startad = False
@@ -690,9 +720,10 @@ def jamfor(fore, efter, mark=()):
     andrade = sorted(k for k in set(fore) & set(efter) if fore[k] != efter[k])
     sekvenser = set()
     forklarade = [k for k in tillkomna if _forklarad(k, efter[k], mark, sekvenser)]
-    # ACL för en sekvens som hör till en kvarstående tabell.
-    forklarade += [k for k in tillkomna if k not in forklarade and k.split("|", 2)[0] == "ACL"
-                   and any(k == "ACL|%s|SEQUENCE %s" % (s, n) for s, n in sekvenser)]
+    # Sekvensen själv (serial: CREATE SEQUENCE nämner inte tabellen; det gör SEQUENCE OWNED BY) och dess ACL, för en
+    # sekvens som hör till en kvarstående tabell.
+    agda = {"SEQUENCE|%s|%s" % (s, n) for s, n in sekvenser} | {"ACL|%s|SEQUENCE %s" % (s, n) for s, n in sekvenser}
+    forklarade += [k for k in tillkomna if k not in forklarade and k in agda]
     oforklarade = [k for k in tillkomna if k not in forklarade] + borttagna + andrade
     return {"tillkomna": tillkomna, "borttagna": borttagna, "andrade": andrade,
             "forklarade": sorted(forklarade), "oforklarade": len(oforklarade), "_oforklarade": sorted(oforklarade)}
@@ -786,12 +817,65 @@ def los_migration(repo, migration=None, fil=None):
     return MIGRATIONER + "/" + traffar[0]
 
 
+HARNESS = "scripts/isolerat_prov.py"
+
+
+def _git(repo, args, indata=None, timeout=60):
+    return subprocess.run(["git", "-C", repo] + args, input=indata, capture_output=True, env=ren_miljo(repo),
+                          stdin=None if indata is not None else subprocess.DEVNULL, timeout=timeout)
+
+
 def git_head(repo):
-    if not os.path.exists(os.path.join(repo, ".git")):
+    """HEAD i repot, eller None om repo inte är roten i en git-arbetskopia."""
+    r = _git(repo, ["rev-parse", "--show-toplevel", "HEAD"])
+    if r.returncode:
         return None
-    r = subprocess.run(["git", "-C", repo, "rev-parse", "HEAD"], capture_output=True, env=ren_miljo(repo),
-                       stdin=subprocess.DEVNULL, timeout=30)
-    return r.stdout.decode().strip() if r.returncode == 0 else ""
+    rader = r.stdout.decode("utf-8", "replace").split("\n")
+    if len(rader) < 2 or os.path.realpath(rader[0]) != os.path.realpath(repo):
+        return None
+    return rader[1].strip()
+
+
+def git_verifiera(repo, head_sha, filer):
+    """Varje (relativ sökväg, lokal fil) ska vara byte-lika med blobben head_sha:sökväg. ProvFel annars."""
+    r = _git(repo, ["cat-file", "-e", head_sha + "^{commit}"])
+    if r.returncode:
+        raise ProvFel("head_sha finns inte som commit i repot")
+    filer = list(filer)
+    r = _git(repo, ["cat-file", "--batch"], indata="".join("%s:%s\n" % (head_sha, rel) for rel, _ in filer).encode(),
+             timeout=300)
+    if r.returncode:
+        raise ProvFel("git cat-file: %s" % r.stderr.decode("utf-8", "replace")[-200:])
+    ut, k, avvikande = r.stdout, 0, []
+    for rel, lokal in filer:
+        nl = ut.index(b"\n", k)
+        hdr = ut[k:nl].decode("utf-8", "replace").split()
+        k = nl + 1
+        blob = None
+        if len(hdr) == 3 and hdr[1] == "blob":
+            storlek = int(hdr[2])
+            blob, k = ut[k:k + storlek], k + storlek + 1
+        elif len(hdr) == 3:
+            k += int(hdr[2]) + 1
+        with open(lokal, "rb") as fh:
+            if blob is None or fh.read() != blob:
+                avvikande.append(rel)
+    if avvikande:
+        raise ProvFel("skiljer sig från head_sha: %s" % ", ".join(_kort(sorted(avvikande), 5)))
+
+
+def git_migrationer_lika(repo, head_sha):
+    """Migrationskatalogen lokalt ska ha samma NNN_*.sql som i head_sha (basen byggs ur katalogen)."""
+    r = _git(repo, ["ls-tree", "-z", "--name-only", head_sha + ":" + MIGRATIONER])
+    if r.returncode:
+        raise ProvFel("%s saknas i head_sha" % MIGRATIONER)
+    monster = re.compile(r"^[0-9]{3}_.*\.sql$")
+    i_head = {f for f in r.stdout.decode("utf-8", "replace").split("\0") if monster.match(f)}
+    katalog = os.path.join(repo, MIGRATIONER)
+    lokalt = {f for f in os.listdir(katalog) if monster.match(f)}
+    skillnad = sorted(i_head ^ lokalt)
+    if skillnad:
+        raise ProvFel("migrationskatalogen skiljer sig från head_sha: %s" % ", ".join(_kort(skillnad, 5)))
 
 
 def _kort(lista, n):
@@ -826,7 +910,7 @@ def prova(repo, head_sha, migration=None, fil=None, pg_bin=PG_BIN, tmp=None, and
     steg = []
     kvitto = {
         "version": VERSION, "policy": POLICY, "head_sha": head_sha, "kalla": KALLA,
-        "harness": {"fil": "scripts/isolerat_prov.py", "sha256": sha256_fil(os.path.abspath(__file__))},
+        "harness": {"fil": HARNESS, "sha256": sha256_fil(os.path.abspath(__file__))},
         "migration": None, "bas": None, "steg": steg, "schema_diff": {}, "fingeravtryck": {},
         "ytor": [], "kraver_supabase_gren": True, "isolerad_provning": False, "rollback": False,
         "resultat": "failed", "skal": [],
@@ -852,7 +936,9 @@ def prova(repo, head_sha, migration=None, fil=None, pg_bin=PG_BIN, tmp=None, and
             raise ProvFel("head_sha ska vara 40 hex")
         rel = los_migration(repo, migration, fil)
         g = git_head(repo)
-        if g is not None and g != head_sha:
+        if g is None:
+            raise ProvFel("repo ska vara roten i en git-arbetskopia")
+        if g != head_sha:
             raise ProvFel("repots HEAD är inte head_sha")
         namn = os.path.basename(rel)
         nr = _nr(namn)
@@ -872,7 +958,12 @@ def prova(repo, head_sha, migration=None, fil=None, pg_bin=PG_BIN, tmp=None, and
             if f is not None:
                 bas_hash.update(("%s %s\n" % (f, sha256_fil(os.path.join(repo, f)))).encode())
         kvitto["bas"] = {"antal": sum(1 for f in ordning if f), "sha256": bas_hash.hexdigest()}
-    except (ProvFel, OSError, UnicodeDecodeError) as fel:
+        # Varje provad byte ska finnas i head_sha: migrationen, rollbacken, stubbarna, basen och skriptet självt.
+        provade = [rel] + ([rb_rel] if rb_finns else []) + [STUBBAR] + [f for f in ordning if f]
+        git_migrationer_lika(repo, head_sha)
+        git_verifiera(repo, head_sha, [(f, os.path.join(repo, f)) for f in provade]
+                      + [(HARNESS, os.path.abspath(__file__))])
+    except (ProvFel, OSError, UnicodeDecodeError, ValueError, subprocess.SubprocessError) as fel:
         steg_("indata", False, detalj=str(fel)[:300])
         skal.append("indata")
         return bygg_kvitto(kvitto)
