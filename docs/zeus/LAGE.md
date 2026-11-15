@@ -2,6 +2,16 @@
 
 ## 15 november: M1 beslutad och införd i nattkandidaten — Codex
 
+**Uppföljning av [Opus slutläsning6899122884](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6899122884):**
+H1/M1/M2 är godkända i sak. S1 (falskt grönt i Sites med fler än200
+loggrader) är återskapat mot73a56d54 och rättat i kandidaten: dagens
+passkontroll får ny tidsstämpel; äldre Stockholmsdagar bevaras. Fyra
+206-postersscenarier ingår i det ordinarie acceptansprovet. PG16:s tre
+CI-ingångsprov passerar lokalt142,551s. Ny head kräver Claudes omläsning.
+S2 (faktisk GitHub-kod-CI) kvarstår; sju ordinarie öppna PR:er ligger
+över taket tre. Ingen extra PR skapas och produktionsfelet är kvar.
+Se paketets senaste verifiering; äldre fullpass nedan är historiska.
+
 Tobias godkände nattens acceptanskriterium i
 [#143/6897439544](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6897439544)
 och beställde ”inför och verifiera kriteriet”. Samma nattgren integrerar

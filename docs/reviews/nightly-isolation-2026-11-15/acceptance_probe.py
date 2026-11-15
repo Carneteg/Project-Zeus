@@ -185,6 +185,45 @@ def main():
         observe('watchdog', prefix + "update zeus_natt.pass set deadline=clock_timestamp()+interval '1 second';" + step * 3 + finish, status='watchdog')
         install()
         check('unknown profile rejected', 'nightly_unknown_profile' in sql("set zeus_natt.profile='arbitrary';select zeus_natt.start();", ok=False).stderr)
+        # Sites requests only the newest 200 log rows, then keeps the first
+        # row per function. Reproduce S1 with 206 catalog entries: the early
+        # failing suite and an unrefreshed pass control both leave that window.
+        report['window_growth'] = {}
+        for label, mode, command_kind, status in (
+            ('failed_206', 'ordinary_failed', 'finish', 'failed'),
+            ('unfinished_206', 'passed', 'abort', 'running'),
+            ('cross_day_206', 'ordinary_failed', 'cross_day', 'failed'),
+            ('passed_206', 'passed', 'finish', 'passed'),
+        ):
+            install()
+            sql("""do $$begin for n in 1..203 loop
+              execute format('create function public.zeus_selftest_10_growth_%s() returns table(test text,ok bool,detalj text) language sql as %L',
+                lpad(n::text,3,'0'), 'select ''growth fixture'',true,''ok''');
+              end loop;end$$;""")
+            check(label + ' catalog size', value('select jsonb_array_length(zeus_natt.catalog())') == '206')
+            sql("update fixture set mode='" + mode + "';")
+            message = prefix
+            if command_kind == 'cross_day':
+                message += "update zeus_selftest_logg set kord_at=kord_at-interval '1 day' where funktion='zeus_natt_pass';"
+            message += step * 206 + ('select 1/0;' if command_kind == 'abort' else finish)
+            observe(label, message, status=status, green=status == 'passed')
+            window = json.loads(value("""with recent as (
+              select * from zeus_selftest_logg order by kord_at desc limit 200
+            ), latest as (
+              select distinct on(funktion) * from recent order by funktion,kord_at desc
+            ) select jsonb_build_object('rows',(select count(*)from recent),
+              'controls',(select count(*)from latest where funktion='zeus_natt_pass'),
+              'red',(select count(*)from latest where ok<totalt),
+              'early_failure_visible',exists(select 1 from recent where funktion='zeus_selftest_00_ordinary'))"""))
+            report['window_growth'][label] = window
+            check(label + ' actual bounded window', window['rows'] == 200)
+            check(label + ' early suite really outside window', not window['early_failure_visible'])
+            check(label + ' current pass control visible in Sites window', window['controls'] == 1)
+            check(label + ' Sites window classification', (window['red'] == 0) is (status == 'passed'))
+            if command_kind == 'cross_day':
+                check('cross-day refresh preserves both Stockholm dates', value("""select
+                  count(distinct(kord_at at time zone 'Europe/Stockholm')::date)=2
+                  and bool_and(ok<totalt) from zeus_selftest_logg where funktion='zeus_natt_pass'""") == 't')
         report['passed'] = True
     finally:
         run(['docker', 'rm', '-f', name])

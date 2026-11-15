@@ -170,7 +170,13 @@ begin
         and (kord_at at time zone 'Europe/Stockholm')::date =
             (clock_timestamp() at time zone 'Europe/Stockholm')::date);
   update public.zeus_selftest_logg
-    set ok=case when r.status='passed' and r.finished_at is not null
+    -- Sites reads only the latest 200 rows. Keep today's control newer than
+    -- the suite receipts, including after a failed/unfinished large pass.
+    -- Prior Stockholm-day controls must retain their original day (H1).
+    set kord_at=case when (kord_at at time zone 'Europe/Stockholm')::date =
+            (clock_timestamp() at time zone 'Europe/Stockholm')::date
+          then clock_timestamp() else kord_at end,
+        ok=case when r.status='passed' and r.finished_at is not null
           and zeus_natt.assessment(r.id)->>'status'='passed' then 1 else 0 end,
         fel=jsonb_build_array(jsonb_build_object('pass_id',r.id,'control','nightly_pass',
           'reason','nightly_pass_'||case when r.status='running' then 'incomplete' else r.status end,

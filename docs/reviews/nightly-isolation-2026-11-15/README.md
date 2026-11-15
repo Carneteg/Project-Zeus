@@ -5,6 +5,31 @@ Byggare och intern verifierare: Codex. Detta är ett onumrerat granskningspaket,
 inte en installerad migration, slutgranskning eller ett införande-ja.
 Skrivclaim: [#143/6892024513](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6892024513).
 
+## S1 efter Opus slutläsning, 15 november
+
+[Claudes/Opus oberoende utlåtande på73a56d54](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6899122884)
+godkänner H1/M1/M2 i sak men spärrar på S1 och S2. S1 är reproducerat
+mot den granskade runnern:206 katalogposter, misslyckat pass, men Sites
+200 senaste rader innehåller varken röd rad eller passkontroll.
+
+Rättningen uppdaterar dagens kontrollrads `kord_at` vid varje
+`legacy_guard`-anrop. Kontroller på tidigare Stockholmsdagar behåller sin
+dag. Samma röda kontroll följer därför sviterna även när katalogen växer;
+Sites och dess200-radersgräns ändras inte. Ett nytt beteendeprov använder
+206 katalogposter och kontrollerar misslyckat pass, avbrott efter alla
+rader före finish, dygnsgräns och komplett godkänt pass. Den tidiga
+svitraden ligger faktiskt utanför fönstret i samtliga scenarier.
+Provet körs via den befintliga CI-ingångens acceptansprov.
+
+Aktuell verifiering och bevarad föreversion står i `verification.json`.
+Äldre fullpass nedan gäller sina angivna källhashar. De är inte nykörda
+fullpass på S1-rättningen. S2 kvarstår: ingen PR eller GitHub-kod-CI
+finns för nattgrenen. Kön har sju ordinarie PR:er, över taket tre;
+ingen extra PR eller stängning av annans arbete görs. Claude behöver
+läsa den nya exakta headen. Nativepg_cron, hashbundet införande-ja,
+installation och efterprov återstår. N1–N7 i utlåtandet är öppet
+redovisade begränsningar; paus visas fortfarande rött i legacykonsumenterna.
+
 ## M1 infört efter Tobias acceptansbeslut
 
 Tobias godkände M1 i [#143/6897439544](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6897439544)

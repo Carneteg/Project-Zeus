@@ -42,6 +42,10 @@ class NightlyIsolation(unittest.TestCase):
         self.assertTrue(report['scenarios']['ordinary_positive']['green_night'])
         self.assertFalse(report['scenarios']['paused']['green_night'])
         self.assertFalse(report['scenarios']['separate_maintenance']['green_night'])
+        for scenario, window in report['window_growth'].items():
+            self.assertEqual(window['rows'], 200, scenario)
+            self.assertEqual(window['controls'], 1, scenario)
+            self.assertEqual(window['red'] == 0, scenario == 'passed_206', scenario)
 
     def test_partial_pass_in_real_legacy_consumers(self):
         report = self.probe(PACKAGE / 'legacy_pass_probe.py')
