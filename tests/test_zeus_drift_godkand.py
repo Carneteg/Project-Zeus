@@ -1187,7 +1187,14 @@ class Korning(unittest.TestCase):
                      "drop policy if exists p on zeus_ddl_logg;",
                      "drop function if exists zeus_ddl_logg_hjalp();",
                      "drop trigger if exists k on zeus_ddl_logg;",
-                     "drop index if exists zeus_ddl_logg_tid_idx;"):
+                     "drop index if exists zeus_ddl_logg_tid_idx;",
+                     # Codex på #831: user mapping är inget delat objekt; ddl_command_end körs (provat i PG16).
+                     "create user mapping for current_user server s;",
+                     "alter user mapping for current_user server s options (add a 'b');",
+                     "drop user mapping if exists for current_user server s;",
+                     # Fail-closed: en ändring av ett vanligt objekt i samma fil räknas fortfarande.
+                     "drop event trigger if exists e;\ndrop table kunder;",
+                     "drop role if exists r;\ncreate table t (a int);"):
             with self.subTest(text=text):
                 self.assertTrue(z.har_schemaandring(text))
         self.assertTrue(z.har_schemaandring("create function f() returns bigint language sql as "
@@ -1205,7 +1212,18 @@ class Korning(unittest.TestCase):
                      "create constraint trigger k after insert on public.zeus_ddl_logg deferrable initially deferred"
                      " for each row execute function f();",
                      "alter table zeus_ddl_logg add column y int;",
-                     "alter table if exists public.zeus_ddl_logg add column y int;"):
+                     "alter table if exists public.zeus_ddl_logg add column y int;",
+                     # Codex på #831: ddl_command_end körs inte för event triggers och delade objekt (provat i PG16),
+                     # så vakten loggar inget och noll rader är väntat.
+                     "create event trigger e on ddl_command_start execute function f();",
+                     "alter event trigger e disable;", "drop event trigger if exists e;",
+                     "create role r;", "alter role r nologin;", "drop role if exists r, s;",
+                     "create user u;", "alter user u nologin;", "drop user u;",
+                     "create group g;", "alter group g rename to h;", "drop group g;",
+                     "create database zeus_selftest_x;", "alter database x set work_mem = '4MB';",
+                     "drop database if exists x;",
+                     "create tablespace ts location '/x';", "alter tablespace ts set (seq_page_cost = 1);",
+                     "drop tablespace ts;", "alter system set work_mem = '4MB';"):
             with self.subTest(text=text):
                 self.assertFalse(z.har_schemaandring(text))
 

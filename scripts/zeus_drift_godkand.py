@@ -1372,8 +1372,8 @@ def forsta_satser_314(sb, marke, t0, egna_utanfor):
 
 
 # Satser som ger en rad i DDL-loggen (217/253): create, alter och drop på toppnivå. Inte create temp (vakten loggar
-# inte tillfälliga objekt), inte create eller alter som bara rör zeus_ddl_logg (vakten loggar inte sin egen logg), och
-# inte grant/revoke/comment eller do-block (dynamisk DDL syns inte i skelettet). Fail-open bara åt hållet "ingen DDL
+# inte tillfälliga objekt), inte create eller alter som bara rör zeus_ddl_logg (vakten loggar inte sin egen logg),
+# inte satser som ddl_command_end inte körs för (_UTAN_HANDELSE), och inte grant/revoke/comment eller do-block (dynamisk DDL syns inte i skelettet). Fail-open bara åt hållet "ingen DDL
 # väntad".
 # DROP undantas aldrig, oavsett mål och antal mål (Codex på #814, flera mål): pg_event_trigger_ddl_commands() ger 0
 # rader för DROP, så v_alla = 0 och vaktens villkor "v_alla > 0 and cardinality(v_objekt) = 0" slår inte till;
@@ -1381,6 +1381,13 @@ def forsta_satser_314(sb, marke, t0, egna_utanfor):
 # loggrad, och noll rader efter en DROP betyder att vakten inte loggade.
 _SCHEMASATS = re.compile(r"^(create|alter|drop)\b", re.I)
 _TEMP = re.compile(r"^create\s+(?:or\s+replace\s+)?(?:global\s+|local\s+)?(?:temp|temporary)\b", re.I)
+# Codex på #831: ddl_command_end körs inte för event triggers och delade objekt (PostgreSQL 16, "Event Trigger
+# Firing Matrix"), så vakten ser dem inte. Provat i ett PG16-kluster: create, alter och drop av event trigger,
+# role, user, group, database och tablespace samt alter system ger ingen händelse. User mapping är inget delat
+# objekt och ger en händelse (create, alter och drop), så "user mapping" räknas som schemaändring.
+_UTAN_HANDELSE = re.compile(
+    r"^(?:(?:create|alter|drop)\s+(?:event\s+trigger|role|user(?!\s+mapping\b)|group|database|tablespace)"
+    r"|alter\s+system)\b", re.I)
 # Qodo på #814: bara satser vars mål är zeus_ddl_logg undantas (trigger på loggen, alter table på loggen), inte en
 # vy eller funktion som bara nämner tabellen.
 # Codex på #814: speglar exakt vaktens objektfilter (314, rad ~261): object_identity som börjar med
@@ -1404,7 +1411,8 @@ def har_schemaandring(text):
     """Sant när filen har minst en sats på toppnivå som DDL-vakten loggar (se _SCHEMASATS)."""
     for sats in sql_skelett(text).split(";"):
         s = sats.strip()
-        if _SCHEMASATS.match(s) and not _TEMP.match(s) and not _PA_LOGGEN.match(s):
+        if (_SCHEMASATS.match(s) and not _TEMP.match(s) and not _UTAN_HANDELSE.match(s)
+                and not _PA_LOGGEN.match(s)):
             return True
     return False
 
