@@ -1,5 +1,20 @@
 # Läget och planen för Zeus
 
+## 15 november: #809 återupptagen och synkad med main
+
+Tobias beställde fortsatt arbete på #809 efter köförtydligandet i #143.
+Codex integrerar main `4c92e3c8` i samma befintliga PR. Statuskonflikten
+löses genom att bevara mains driftkvitton för 313/314 och bara lägga till
+311 som ej i drift. Betaladapter-SQL och återställning är oförändrade.
+Claudes rättningspunkter efter `3f3df358` finns i kandidaten; 197 HTTP-prov, 115 kontraktsprov och 1 554 Python-tester är gröna
+(16 miljöberoende skips). Isolerade lokala PG17.6-prov klarar 23 beteendefall,
+samtidighet, mutation, rollback/återinstallation och 6/6 gränsfall. Ny CI och
+faktisk motpartsläsning av hela integrationsversionen återstår.
+Nativeprovet är fortsatt en separat blockerare. Ingen avbruten
+Supabase-kostnadsåtgärd, produktionskörning eller modellaktivering startas
+av synkningen. Codex äger avslutet; inga äldre prov eller ägarja flyttas
+automatiskt till ny kod.
+
 ## 14 november: #809 utökad med betaladapter 311
 
 På Tobias beställning täcker samma kandidat nu atomisk V5-reservation och

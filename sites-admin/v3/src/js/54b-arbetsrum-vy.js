@@ -19,31 +19,62 @@ function arbUtfallChip(d,t){
 const arbOkandRuta=(rubrik,fel,id)=>'<section class="kort arb-del" id="'+id+'"><h2>'+esc(rubrik)+'</h2><p class="tom" role="alert">'+esc(fel)+'. Inget visas som tomt. Uppdatera och försök igen.</p></section>';
 
 // ---- vänster: projektets huvud ----
+// Projektets läge (308): undefined är okänt, null att projektet saknas i läget, annars raden.
+// Ett arkiverat projekt (arArkiverad, som Cockpit och Portfölj) följs inte av läget: arbAvvecklat, inte okänt läge.
+const arbAvvecklat=d=>arArkiverad(d.projekt?.data);
+const arbLage=d=>d.lage?.fel||!d.lage?undefined:d.lage.data;
+const arbVantarKnapp=v=>v&&v.kalla==='arende'?'Öppna åtgärdslistan':'Svara i beslutskön';
+// Nästa steg (vantar_dig utan poster) är redan Arbetsrummets egen rad: ingen länk till beslutskön.
+const arbVantarLank=v=>v&&v.kalla==='nasta_steg'?'':' <a href="'+lageVantarHref(v)+'">'+esc(arbVantarKnapp(v))+' →</a>';
 function arbNuHtml(d){
- const p=d.projekt.data,r=d.forlopp.fel?null:d.forlopp.data;
+ const lage=arbLage(d);
  const nu=d.uppdrag.fel?{lage:'okand'}:pfArbetarNu(d.pid,d.uppdrag.data);
  const rows=d.uppdrag.fel?[]:d.uppdrag.data.rader.filter(t=>arbHor(t,d.pid));
- const dig=pfVantar(p,r),vantar=rows.find(t=>t.status==='waiting_approval');
+ // Det som väntar på ägaren kommer bara ur läget; okänt läge är okänt, aldrig "inget väntar".
+ const dig=lageDig(lage),behov=lageBehoverDig(lage);
+ // Uppgiftens waiting_approval följer läget (Qodo på #815): säger läget att du inte behövs (pausat, avvecklat) står inget
+ // om ditt godkännande. Okänt läge (null) gates inte, utom för arkiverade som läget inte följer.
+ const vantarRad=rows.find(t=>t.status==='waiting_approval');
+ const vantar=behov===false||(behov===null&&arbAvvecklat(d))?undefined:vantarRad;
+ // Qodo på #821: säger läget att du inte behövs fast projektet varken är pausat eller avvecklat, och ett uppdrag ändå
+ // väntar på godkännande, är det en motsägelse. Den visas, aldrig "Inget väntar på dig".
+ const motsagelse=!vantar&&vantarRad&&behov===false&&lage.lage!=='pausad'&&!arbAvvecklat(d)?vantarRad:undefined;
  const ruta=(klass,text)=>'<p class="arb-nu'+(klass?' arb-nu-'+klass:'')+'">'+text+'</p>';
  const beslut='<a href="#beslut">Öppna beslutskön →</a>';
  const okandText='<b class="styr-okand">Okänt vad Zeus arbetar med.</b> '
   +(d.uppdrag.fel?'Projektets uppdrag kunde inte läsas.':'Projektet har fler än '+ARB_UPPDRAG_MAX+' uppdrag.');
  const okandNot=nu.lage==='okand'?' '+okandText:'';
+ const digOkand=dig===null&&!arbAvvecklat(d)?' <span class="styr-okand">Om något väntar på dig är okänt.</span>':'';
+ // Codex på #821: motsägelsen och pausen prövas före "Zeus arbetar nu", så ett uppdrag som körs inte döljer dem.
+ if(motsagelse)return ruta('stopp','<b>Motsägelse i data:</b> uppdraget '+esc(arbTitel(motsagelse))
+  +' väntar på ditt godkännande, men projektets läge säger att du inte behövs. '+beslut+okandNot);
+ // Pausat: uppdraget som väntar på godkännande står kvar till efter pausen (samma ord som lageVilandeText).
+ if(!vantar&&vantarRad&&behov===false&&lage.lage==='pausad')return ruta('','<b>Projektet är pausat.</b> <span class="dampad">Står kvar till efter pausen: '
+  +esc(arbTitel(vantarRad))+' väntar på godkännande.</span>'+okandNot);
  if(nu.lage==='kor')return ruta('pagar','<b>Zeus arbetar nu med:</b> '+esc(arbTitel(nu.uppdrag))
-  +(dig.length?' <span>Projektet har också något som väntar på dig.</span>':''));
+  +(dig&&dig.length?' <span>Projektet har också något som väntar på dig.</span>':digOkand));
  if(vantar)return ruta('vantar','<b>Väntar på ditt godkännande:</b> '+esc(arbTitel(vantar))+' '+beslut+okandNot);
- if(dig.length){const a=arbVantarAtgard(dig[0],r,d.pid);
-  return ruta('vantar','<b>Väntar på dig.</b> '+esc(a.vad)+' <a href="'+esc(a.href)+'">'+esc(a.knapp)+' →</a>'+okandNot);}
- if(nu.lage==='ko')return ruta('','<b>Nästa i kön:</b> '+esc(arbTitel(nu.uppdrag)));
- if(nu.lage==='okand')return ruta('',okandText);
+ if(dig&&dig.length){const v=dig[0];
+  return ruta('vantar','<b>Väntar på dig.</b> '+esc(lageVantarText(v))+(dig.length>1?' <span class="dampad">(och '+(dig.length-1)+' till)</span>':'')
+   +arbVantarLank(v)+okandNot);}
+ if(nu.lage==='ko')return ruta('','<b>Nästa i kön:</b> '+esc(arbTitel(nu.uppdrag))+digOkand);
+ if(nu.lage==='okand')return ruta('',okandText+digOkand);
  const order=d.order?.fel?null:arbSenasteOrdrar(d.order?.data).sort((a,b)=>String(b.uppdaterad_at).localeCompare(String(a.uppdaterad_at)))[0];
  if(order&&['stoppad','underkand'].includes(order.status))return ruta('stopp','<b>Senaste byggdelen '
-  +(order.status==='stoppad'?'stoppades':'underkändes')+'.</b> Öppna Styrning för orsak och nästa steg.');
+  +(order.status==='stoppad'?'stoppades':'underkändes')+'.</b> Öppna Styrning för orsak och nästa steg.'+digOkand);
  const senaste=[...rows].sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0];
  if(senaste&&['failed',...ARB_AVBRUTEN].includes(senaste.status))return ruta('stopp','<b>Senaste uppdraget '
-  +(senaste.status==='failed'?'fastnade':'avbröts')+'.</b> Inget nytt uppdrag körs eller är köat.');
+  +(senaste.status==='failed'?'fastnade':'avbröts')+'.</b> Inget nytt uppdrag körs eller är köat.'+digOkand);
  return ruta('','<b>Inget uppdrag körs just nu.</b> '
-  +(d.forlopp.fel?'Det som väntar på dig är okänt eftersom förloppet inte kunde läsas.':'Inget väntar i uppdragskön. Se Plan för nästa steg.'));
+  +(lageVilande(lage).length?'<span class="dampad">'+esc(lageVilandeText(lage))+'</span>':arbAvvecklat(d)?'<span class="dampad">'+esc(LAGE_AVVECKLAT)+'</span>':dig===null?'<span class="styr-okand">Det som väntar på dig är okänt eftersom läget inte kunde läsas.</span>':'Inget väntar på dig. Se Plan för nästa steg.'));
+}
+// Läget ur 308: nästa steg, vem som agerar, varför och motsägelserna i data. Okänt läge sägs i klartext.
+function arbLageHtml(d){
+ const r=arbLage(d);
+ if(arbAvvecklat(d))return '<p class="arb-lage dampad" role="status" data-arb-lage="avvecklat">'+esc(LAGE_AVVECKLAT)+'</p>';
+ if(!lageKant(r))return '<p class="arb-lage styr-okand" role="status" data-arb-lage="okand">'+esc(lageOkandText(r))+'</p>';
+ return '<div class="arb-lage" data-arb-lage="'+esc(r.lage)+'"><p><b>Nästa steg:</b> '+esc(r.nasta_steg)+'</p>'
+  +(r.varfor?'<p class="dampad">Varför: '+esc(r.varfor)+'</p>':'')+lageMotsagelserHtml(r)+'</div>';
 }
 function arbHuvud(d){
  const p=d.projekt.data,pid=d.pid;
@@ -51,11 +82,14 @@ function arbHuvud(d){
  let h='<section class="kort arb-huvud" id="arbHuvud"><div class="rad"><h2>'+esc(p?p.name:'Projekt')+'</h2>'+(status?'<span class="chip '+status[1]+'">'+status[0]+'</span>':'')+'</div>';
  if(d.projekt.fel)return h+'<p class="tom" role="alert">'+esc(d.projekt.fel)+'. Projektets läge är okänt.</p></section>';
  if(!p)return h+'<p class="tom" role="alert">Projektet finns inte i portföljen. <a href="#portfolj">Öppna Portföljen</a></p></section>';
- const i=pfFasIndex(p.phase);
- const r=d.forlopp.data;
+ const r=d.forlopp.data,lr=arbLage(d);
  const budget=d.forlopp.fel?'<b class="styr-okand">okänd</b>':!r?'<b>ingen byggbudget ännu</b>':'<b class="num">'+kr(r.budget_kvar_sek)+'</b> <span class="dampad">av '+kr(r.budget_bygge_sek)+'</span>';
- h+='<dl class="arb-fakta"><div><dt>Steg</dt><dd>'+(i>=0?'<b>'+(i+1)+' av '+PF_FASER.length+'</b> · '+esc(p.phase):p.phase?esc(p.phase):'<span class="dampad">Ingen fas satt</span>')+'</dd></div>'
+ // Station, läge och vem ur projektens läge (308), inte board_projects.phase.
+ h+='<dl class="arb-fakta"><div><dt>Station</dt><dd>'+(lageKant(lr)?'<b>'+esc(lageStationText(lr))+'</b>'+(lr.sedan?' <span class="dampad">sedan '+esc(tid(lr.sedan))+'</span>':''):arbAvvecklat(d)?'<b>Avvecklat</b>':'<b class="styr-okand">okänd</b>')+'</dd></div>'
+  +(lageKant(lr)?'<div><dt>Läge</dt><dd><span class="chip'+(lageChip(lr)?' '+lageChip(lr):'')+'">'+esc(lageLageText(lr))+'</span></dd></div>'
+   +'<div><dt>Vem</dt><dd>'+esc(LAGE_VEM[lr.vem]||'okänt')+(lageBehoverDig(lr)?' <span class="chip hog">Behöver dig</span>':'')+'</dd></div>':'')
   +'<div><dt>Budget kvar</dt><dd>'+budget+'</dd></div></dl>';
+ h+=arbLageHtml(d);
  // Vad Zeus gör nu för projektet (24c projektHuvudHtml). Okända uppdrag visas som okänt.
  h+=arbNuHtml(d);
  h+='<p><a href="#projekt/'+esc(pid)+'/styrning">Plan, budget och mandat i Styrning →</a></p>';
@@ -65,44 +99,28 @@ function arbHuvud(d){
 }
 
 // ---- vänster: områdesflikar (24c projektOmradenHtml) ----
+// Plan: station, mål, det som väntar på dig och nästa steg. Station, väntar och nästa steg kommer ur läget (308).
 function arbPlanHtml(d){
- const p=d.projekt.data,r=d.forlopp.fel?undefined:d.forlopp.data,meta=[];
- if(p.phase)meta.push('<li>Fas: <b>'+esc(p.phase)+'</b>'+(p.phase_since?' sedan '+esc(tid(p.phase_since)):'')+'</li>');
+ const p=d.projekt.data,r=d.forlopp.fel?undefined:d.forlopp.data,meta=[],lr=arbLage(d);
+ if(lageKant(lr))meta.push('<li>Station: <b>'+esc(lageStationText(lr))+'</b>'+(lr.sedan?' sedan '+esc(tid(lr.sedan)):'')+'</li>');
  const m=d.mal.fel?null:styrMalText(d.mal.data);
  if(m)meta.push('<li>Mål: <b class="'+(m.okand?'styr-okand':'')+'">'+esc(m.tal)+'</b>'+(p.goal_deadline?' före '+esc(p.goal_deadline):'')+' <span class="dampad">'+esc(m.kalla)+'</span></li>');
  else if(p.goal_metric)meta.push('<li>Mål: <b>'+esc(p.goal_metric)+'</b>'+(p.goal_deadline?' före '+esc(p.goal_deadline):'')+'</li>');
  if(d.mal.fel)meta.push('<li class="dampad">Det mätbara målet kunde inte läsas och är okänt.</li>');
+ else if(!m&&!p.goal_metric)meta.push('<li class="dampad">Inget mål är satt för projektet än.</li>');
  if(r&&Number.isFinite(Number(r.trolig_total_sek)))meta.push('<li>Trolig total: <b class="num">'+kr(r.trolig_total_sek)+'</b></li>');
- const dig=pfVantar(p,r),nasta=pfNastaSteg(p,r,d.uppdrag.fel?undefined:{...d.uppdrag.data,rader:d.uppdrag.data.rader.map(t=>({...t,goal:arbTitel(t)}))});
- const atgarder=dig.map(x=>arbVantarAtgard(x,r,d.pid));
- return (meta.length?'<ul class="arb-lista">'+meta.join('')+'</ul>':'<p class="dampad">Ingen fas eller mål är satt för projektet än.</p>')
-  +(d.forlopp.fel?'<p class="styr-not">Förloppet kunde inte läsas; det som väntar på dig kan vara ofullständigt.</p>':'')
-  +(dig.length?'<div class="styr-ruta varn" role="status"><b>Väntar på dig · '+dig.length+'</b><ul>'+atgarder.map(a=>'<li><span>'+esc(a.vad)+'</span>'
-    +(a.siffror?'<br><span class="num">'+esc(a.siffror)+'</span>':'')
-    +'<br><a class="knapp-lank" href="'+esc(a.href)+'">'+esc(a.knapp)+' →</a></li>').join('')+'</ul></div>':'<p class="dampad">Inget i projektet väntar på dig just nu.</p>')
-  +'<p><b>Nästa steg:</b> '+esc(dig.length?atgarder[0].nasta:nasta.text)+'</p>';
-}
-// Det som väntar på ägaren, med siffrorna ur förloppet och vad man gör åt det (Tobias 2026-11-03:
-// "Väntar på dig" ska visa båda siffrorna och leda till åtgärden). Siffror som saknas visas inte.
-function arbVantarAtgard(text,r,pid){
- const styr='#projekt/'+pid+'/styrning',har=v=>v!=null&&v!==''&&Number.isFinite(Number(v));
- const budget=r&&har(r.budget_bygge_sek)?'budget '+kr(r.budget_bygge_sek):'';
- const budgetText='Höj byggbudgeten eller minska scope i Styrning';
- switch(text){
-  case 'Den troliga totalen är högre än budgeten.':
-   return {vad:text,siffror:[r&&har(r.trolig_total_sek)?'Trolig total '+kr(r.trolig_total_sek):'',budget].filter(Boolean).join(' mot '),
-    knapp:budgetText,href:styr,nasta:'Höj byggbudgeten i Styrning så att den täcker den troliga totalen, eller minska scope. Annars pausas bygget när budgeten är slut.'};
-  case 'Budgeten räcker inte till nästa bygge.':
-   return {vad:text,siffror:[r&&har(r.budget_kvar_sek)?'Kvar '+kr(r.budget_kvar_sek):'',budget].filter(Boolean).join(' av '),
-    knapp:budgetText,href:styr,nasta:'Höj byggbudgeten i Styrning. Inget nytt bygge startar förrän budgeten räcker.'};
-  case 'Senaste bygget stoppades av kostnadstaket.':
-   return {vad:text,siffror:[r&&har(r.forbrukat_bygge_sek)?'Förbrukat '+kr(r.forbrukat_bygge_sek):'',budget].filter(Boolean).join(' av '),
-    knapp:'Höj budgeten och kör igen i Styrning',href:styr,nasta:'Höj budgeten i Styrning och kör bygget igen, eller minska scope.'};
-  case 'Projektet väntar på ditt beslut.':
-   return {vad:text,siffror:'',knapp:'Svara i beslutskön',href:'#beslut',nasta:'Svara på frågan i beslutskön; Zeus fortsätter när du har svarat.'};
-  default:
-   return {vad:text,siffror:'',knapp:'Öppna Styrning',href:styr,nasta:'Öppna Styrning och gör det som står ovan.'};
- }
+ // Budgetvarningen ur förloppet står för sig (som före 1b): den räknas inte i "Väntar på dig" och ändrar inte läget.
+ const bv=pfBudgetVarningHtml(pfBudgetVarning(r,d.pid),'arb-budgetvarning');
+ const lista=(meta.length?'<ul class="arb-lista">'+meta.join('')+'</ul>':'')+(bv?'<p class="styr-ruta varn" role="status">'+bv+'</p>':'');
+ if(arbAvvecklat(d))return lista+'<p class="dampad" role="status" data-arb-lage="avvecklat">'+esc(LAGE_AVVECKLAT)+'</p>';
+ if(!lageKant(lr))return lista+'<p class="styr-okand" role="status" data-arb-lage="okand">'+esc(lageOkandText(lr))+' Det som väntar på dig och nästa steg är okända.</p>';
+ const dig=lageDig(lr);
+ return lista+lageMotsagelserHtml(lr)
+  +(dig.length?'<div class="styr-ruta varn" role="status"><b>Väntar på dig · '+dig.length+'</b><ul>'+dig.map(v=>'<li><span>'+esc(lageVantarText(v))+'</span>'
+    +(v.skapad_at?'<br><span class="dampad">sedan '+esc(tid(v.skapad_at))+'</span>':'')
+    +(v.kalla==='nasta_steg'?'':'<br><a class="knapp-lank" href="'+lageVantarHref(v)+'">'+esc(arbVantarKnapp(v))+' →</a>')+'</li>').join('')+'</ul></div>':lageVilande(lr).length?'<p class="dampad" data-arb-vilande>'+esc(lageVilandeText(lr))+'</p>':'<p class="dampad">Inget i projektet väntar på dig just nu.</p>')
+  +'<p><b>Nästa steg:</b> '+esc(lr.nasta_steg)+' <span class="dampad">· '+esc(LAGE_VEM[lr.vem]||'okänt')+'</span></p>'
+  +(lr.varfor?'<p class="dampad">Varför: '+esc(lr.varfor)+'</p>':'');
 }
 function arbOmradenHtml(d){
  const pid=d.pid,val=arbFlik.get(pid)||'plan';
@@ -112,7 +130,7 @@ function arbOmradenHtml(d){
  const tal=(k,c)=>arbTal(poster[k][c].length,poster.okanda.has(k+'.'+c));
  // Marknad och försäljning har inga byggordrar eller driftsättning; där visas planerat, pågår och klart.
  const laner=k=>k==='produkt'?ARB_LANER:['planerat','pagar','byggt'];
- const antal=k=>k==='plan'?(()=>{const n=pfVantar(d.projekt.data,d.forlopp.data).length;return n?n+' väntar på dig':'';})():k==='support'?'':laner(k).map(c=>{const t=tal(k,c),[en,fler]=k!=='produkt'&&c==='byggt'?['klar','klara']:ARB_TAL_ETIKETT[c];return t+' '+(t==='1'?en:fler);}).join(' · ');
+ const antal=k=>k==='plan'?(()=>{if(arbAvvecklat(d))return '';const n=lageAntalVantar(arbLage(d));return n===null?'läget okänt':n?n+' väntar på dig':'';})():k==='support'?'':laner(k).map(c=>{const t=tal(k,c),[en,fler]=k!=='produkt'&&c==='byggt'?['klar','klara']:ARB_TAL_ETIKETT[c];return t+' '+(t==='1'?en:fler);}).join(' · ');
  const tomt=k=>![...ARB_LANER,'misslyckad','underkand'].some(c=>poster[k][c].length)&&!ARB_LANER.some(c=>poster.okanda.has(k+'.'+c));
  const flikId=k=>'arb-flik-'+k;
  const flikar='<div class="arb-flikar" role="tablist" aria-label="Projektets områden">'+Object.keys(ARB_FLIKAR).map(k=>{const a=antal(k);return '<button type="button" role="tab" id="'+flikId(k)+'" aria-controls="arbOmradePanel" tabindex="'+(k===val?0:-1)+'" data-arb-flik="'+k+'" aria-selected="'+(k===val)+'">'+esc(ARB_FLIKAR[k])+(a?' <small>'+esc(a)+'</small>':'')+'</button>';}).join('')+'</div>';

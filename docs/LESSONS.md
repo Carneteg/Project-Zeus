@@ -1064,3 +1064,9 @@ sätta ett parkerat uppdrag med en redan gjord push till `failed` utan avstämni
 ska den ligga efter de vägar som inte kör någon modell men stämmer av något som redan har hänt (push, publicering, kvitto).
 Bevisa ordningen med ett test där den nya spärren kastar ett fel medan effekten väntar, och kör testet mot koden före
 rättningen. Skriv också granskarens utlåtande i `docs/OVERLAMNING.md` samma dag: ett ACK som bara finns i chatten räknas inte.
+
+
+2026-11-15, integration av #809 (Codex): vid konflikt i STATUS bevaras mains
+hela driftmetadata och endast kandidatens egen post läggs tillbaka. Kontrollera
+likhet maskinellt efter att den egna posten räknats bort; annars kan en äldre
+gren återinföra redan installerade migrationer som ej i drift.

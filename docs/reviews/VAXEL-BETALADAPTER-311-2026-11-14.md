@@ -114,3 +114,40 @@ nyckel. Det låser statusvillkoret även när kostnadsvillkoret inte kan göra d
 Produktionsmigrationen ändras inte: SHA-256
 `8a253d440a1a2538a43c41458e0d2b99a05aec26be17ee4ec4f313fc721d0048`.
 Det nya provet och statusvillkorets mutation verifieras före slutkvittot.
+
+
+## Integrationskontroll 15 november
+
+Tobias beställde fortsatt arbete på #809. Main `4c92e3c8` är integrerad
+utan rebase. STATUS bevarar mains samtliga poster, inklusive driftkvittona
+för 313/314; enda tillägget mot mains data är 311 som ej i drift med sin
+körordning. SQL och rollback är byteidentiska med tidigare #809-head:
+
+- SQL: `8a253d440a1a2538a43c41458e0d2b99a05aec26be17ee4ec4f313fc721d0048`.
+- Rollback: `4b38e2c214dd03824d056001a96801a8b8ec76cb7a370a4858b0e07f4ab1ca17`.
+
+Intern verifiering på integrationens träd:
+
+- 197/197 HTTP-, bokförings-, återhämtnings- och urvalsprov.
+- Hela lokala Python-sviten: 1 554 tester, OK med 16 miljöberoende skips (226,941 s).
+- 115/115 kontraktsprov; Sites-byggkontrollen och shellsyntax gröna.
+- Deno 2.5.6 typkontrollerar Växelns index. Hela Deno-testsviten stoppas
+  före provstart av hämtningen av JSR:s assert-manifest; inget nytt grönt
+  Deno-svitkvitto påstås.
+- Egen nätlös PostgreSQL 17.6 med syntetiska data och Supabase-stubbar:
+  23 beteendefall, tvåsessionsprovet, rollback, två återinstallationer,
+  6/6 gränssjälvtest och okänd-källa-proven passerar. Mutationen som tar
+  bort statusvillkoret fångas av lyckad replay för 0 kr. Första försöket
+  stoppade på en omonterad temporärkatalog i provharnessen; rättad montering
+  gav dessa resultat. Ingen applikationskod eller assertion ändrades för det.
+  Provet är inte full selftest.sh eller native Supabase/PostgREST-paritet.
+  Den egna containern och dess testdata är borttagna.
+- Produktion lästes endast: V5-guardens body-MD5 är fortfarande
+  `87e2d840ca810d9bced1619ba977db94`, postgres/security-definer/search_path
+  public. 311/315 saknas i ledgern och molnflaggan är false vid läsningen
+  15 november 07:45 UTC. Inga driftfunktioner anropades.
+
+Faktisk motpartsläsning av nya hela sluthead och dess CI måste kvitteras
+separat. Nativeprovet återstår; inget avbrutet kostnadsförsök har återstartats.
+Ingen ny DRIFT_JA-post, merge, modellkörning eller Växelpublicering är gjord.
+Kostnaden för chatt/CI och tidigare Supabase-försök är fortsatt okänd.

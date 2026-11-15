@@ -18,7 +18,7 @@
 //    Codex läser och svarar på den. Skrivningen kräver bekräftelse, args och svar prövas mot
 //    kontrakten, och ett obekräftat svar låser fältet tills sidan har laddats om.
 const KARTA={
- migration:'312',
+ migration:'314',
  datum:'2026-11-14',
  // Varje kort: k (nyckel), rubrik, text (vad kortet är), atgarder (vad du kan göra: t text, h länk, n räknare
  // 'ko' eller 'felko'), kalla (vilken data som avgör läget, se kartaKortLage), exempel (för Säg till Codex)
@@ -107,6 +107,19 @@ function kartaCell(c,s,D){
   +'<span>'+esc(steg)+(grind?' · '+esc(grind):'')+'</span>'
   +'<span>Budget '+cellBudgetText(c,D.celler.data)+' · förbrukat '+kr(c.forbrukat_totalt_sek)+' · intäkt '+kr(c.intakt_verifierad_sek)+'</span></div>';
 }
+// Det som väntar på dig i projektens läge men inte i beslutskön (ärenden och nästa steg vid vantar_dig utan poster).
+// null när läget är okänt.
+// null när läget är okänt, eller när en cell (ett projekt som inte är avvecklat) saknar rad i läget (Codex på #815).
+// Varje post klassas efter sin källa: beslut står i beslutskön och visas här bara när kön är läst och saknar dem;
+// är kön okänd står den som okänd och besluten görs inte om till något annat.
+function kartaLageExtra(ko,lage,celler){
+ if(!lage||lage.fel||!lage.data)return null;
+ if(!celler||celler.fel||!Array.isArray(celler.data))return null;
+ if(!lageFullstandigt(lage.data,celler.data.filter(c=>c.niva==='projekt'&&c.project_id).map(c=>c.project_id)))return null;
+ const koKand=!!ko&&!ko.fel&&Array.isArray(ko.data),iKo=new Set(koKand?ko.data.map(r=>r.id):[]);
+ return [...lage.data.values()].flatMap(r=>(lageDig(r)||[]).filter(v=>!(v.id&&iKo.has(v.id))&&(lageVantarTyp(v)!=='beslut'||koKand)).map(v=>({r,v})));
+}
+const KARTA_VANTAR_TYP={beslut:['Beslut','Beslutet väntar på ditt svar i beslutskön.','Svara i beslutskön'],arende:['Ärende','Ett ärende väntar på dig i Cockpitens åtgärdslista.','Öppna åtgärdslistan'],nasta:['Nästa steg','Projektets nästa steg väntar på dig.','Öppna Arbetsrum']};
 function kartaRad(k,o,chip,chipKlass,under){
  return '<li class="karta-rad klickbar"'+kartaReg(k,o)+'><span class="chip '+chipKlass+'">'+esc(chip)+'</span><b>'+esc(o.rubrik)+kartaMarke(k)+'</b>'+(under?'<span class="dampad">'+esc(under)+'</span>':'')+kartaSvarHtml(o,false)+'</li>';
 }
@@ -124,13 +137,15 @@ function kartaVagSteg(c,s){
 }
 async function vyKarta(){
  const vy=$('vy'),gen=++kartaGen;
- const [ko,road,audit0,celler,styr,felko,hand,instr,bygg]=await Promise.all([
+ const [ko,road,audit0,celler,styr,felko,hand,instr,bygg,lage]=await Promise.all([
   kartaLas(()=>lasBeslutsko()),kartaLas(()=>lasRoadmap()),kartaLas(()=>lasAudit()),kartaLas(()=>lasCeller()),
   kartaLas(()=>lasVy('zeus_cell_styrning',KARTA_V3.styrning,q=>q.limit(50))),
   kartaLas(()=>lasVy('zeus_felko',KARTA_V3.felko,q=>q.order('felko_at',{ascending:false}).limit(50))),
   kartaLas(()=>lasHandelser(16)),
   kartaLas(()=>lasVy('zeus_claude_instruktioner',KARTA_V3.instr,q=>q.order('skapad_at',{ascending:false}).limit(200))),
-  kartaLas(()=>lasKartaBygg())]);
+  kartaLas(()=>lasKartaBygg()),
+  // Projektens läge (308, 59g): det som väntar på dig per cell. Okänt läge är okänt, aldrig "inget väntar".
+  kartaLas(async()=>{const m=await lasProjektLage();if(!m)throw new Error(LAGE_OKAND);return m;})]);
  const svarBild=await kartaSvarLas(ko); // Ja och Nej på frågor som väntar (56b-karta-svar.js)
  // En nyare omläsning har startat, eller ägaren har gått till en annan vy: rita ingenting och ändra inget läge.
  if(gen!==kartaGen||(aktuellRutt&&aktuellRutt.id!=='karta'))return;
@@ -140,7 +155,7 @@ async function vyKarta(){
  kartaKort={};
  const styrMap=Object.fromEntries((styr.data||[]).map(s=>[s.project_id,s]));
  const cellNamn=Object.fromEntries((celler.data||[]).map(c=>[c.project_id,String(c.namn).split(':')[0]]));
- const D={ko,road,audit,celler,styr,felko,instr,hand,cellNamn,bygg};
+ const D={ko,road,audit,celler,styr,felko,instr,hand,cellNamn,bygg,lage};
  kartaData=D;
  const projektRoadmap=r=>r.niva==='projekt'&&r.project_id?'#projekt/'+r.project_id+'/roadmap':'#zeus/roadmap';
  // En roadmaprad; en del i byggplanen visar också vem som bygger och granskar (ur byggordern).
@@ -151,9 +166,17 @@ async function vyKarta(){
  h+='<section class="karta-lage" aria-label="Läget nu">';
  // Väntar på dig
  h+='<div class="kort vantar"><h2>Väntar på dig</h2><ul class="karta-lista">';
+ // Codex på #815: det som väntar per projekt i läget (308) men inte står i beslutskön, alltså ägarens ärenden och
+ // vantar_dig utan poster (nästa steg), står också här. Okänt läge eller okänd kö är okänt, aldrig "inget väntar".
+ const lageExtra=kartaLageExtra(ko,lage,celler);
  if(ko.fel)h+=kartaOkand('Beslutskön',ko.fel);
- else if(!ko.data.length)h+='<li class="karta-rad"><span class="dampad">Inget väntar på dig just nu.</span></li>';
- else h+=sorteraKo(ko.data).slice(0,6).map(r=>kartaRad('beslut:'+r.id,{rubrik:r.rubrik,text:r.beskrivning||'',
+ if(lageExtra===null)h+=kartaOkand('Projektens läge',lage.fel||LAGE_OKAND);
+ else h+=lageExtra.map(({r,v})=>kartaRad('lage:'+r.project_id+':'+(v.id||'nasta'),{rubrik:lageVantarText(v),text:r.projekt+'. '+(r.varfor||''),
+   lage:{niva:'vantar',text:KARTA_VANTAR_TYP[lageVantarTyp(v)][1]},
+   atgarder:[{t:KARTA_VANTAR_TYP[lageVantarTyp(v)][2],h:lageVantarHref(v,r.project_id)}],exempel:'Ta det här efter del 2.',projekt:r.project_id},
+   String(r.projekt||'Projekt').split(':')[0],'projekt',KARTA_VANTAR_TYP[lageVantarTyp(v)][0])).join('');
+ if(!ko.fel&&lageExtra!==null&&!ko.data.length&&!lageExtra.length)h+='<li class="karta-rad"><span class="dampad">Inget väntar på dig just nu.</span></li>';
+ else if(!ko.fel&&ko.data.length)h+=sorteraKo(ko.data).slice(0,6).map(r=>kartaRad('beslut:'+r.id,{rubrik:r.rubrik,text:r.beskrivning||'',
    lage:{niva:'vantar',text:'Frågan väntar på ditt svar.'+(r.prioritet==='hog'?' Hög prioritet.':'')+(r.forfaller_at?' Svara senast '+tid(r.forfaller_at)+'.':'')+(r.belopp_sek!=null&&r.belopp_sek!==''?' Belopp '+kr(r.belopp_sek)+'.':'')},
    atgarder:[{t:'Svara i beslutskön',h:'#beslut'}],exempel:'Vänta med det här tills del 2 är klar.',projekt:r.project_id||null,svar:r.kalla==='agarbeslut'?r.id:null},
    r.niva==='projekt'?String(r.projekt||'Projekt').split(':')[0]:'Zeus',r.prioritet==='hog'?'hog':r.niva==='projekt'?'projekt':'zeus',r.forfaller_at?'Svara senast '+tid(r.forfaller_at):'')).join('')

@@ -42,6 +42,7 @@ STUB = r"""const U=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const min=m=>new Date(Date.now()-m*60000).toISOString();
 function data(){
  const P1=U(9),P2=U(10),P3=U(11),P4=U(12);
+ const lr=(id,projekt,x)=>({project_id:id,projekt,station:'bygg',lage:'zeus_arbetar',vem:'zeus',nasta_steg:'Zeus arbetar',varfor:null,sedan:null,vantar_pa_dig:[],antal_vantar:0,motsagelser:[],...x});
  const v=(i,prov,model,klass,status,kost,m,task)=>({id:U(100+i),workspace_id:U(50),task_id:task||null,klass,provider:prov,model,tier:null,steg:1,kritisk:false,topp:false,status,tokens_in:100,tokens_out:50,kostnad_sek:kost,godkand:status==='klar',latency_ms:900,fel:status==='fel'?'timeout':null,exekverare:'moln',prompt_version:null,trace_id:null,idempotency_key:null,created_at:min(m),updated_at:min(m),cache_las_tokens:null,cache_skriv_tokens:null});
  return {
   board_projects:[{id:U(99),slug:'project-zeus'}],
@@ -55,6 +56,10 @@ function data(){
   zeus_handelselogg:[{tid:min(2),niva:'projekt',project_id:P1,typ:'byggorder',rubrik:'Del 2: Kundpanel',detalj:'byggs',kostnad_sek:2.1,aktor:'zeus',kalla_id:U(30)},{tid:min(8),niva:'zeus',project_id:null,typ:'molnkorning',rubrik:'Molnkörning klar',detalj:null,kostnad_sek:0.3,aktor:'molnet',kalla_id:U(31)},{tid:min(12),niva:'projekt',project_id:P3,typ:'eskalering',rubrik:'Stoppvakten: inget har hänt på 6 h',detalj:null,kostnad_sek:null,aktor:'stoppvakten',kalla_id:U(32)}],
   zeus_beslutsko:[{kalla:'agarbeslut',id:U(40),niva:'projekt',project_id:P3,projekt:'Frisörbokning',rubrik:'Frisörbokning står still',beskrivning:'Inget har hänt på 6 timmar. Planera nästa steg eller ge auktoritet.',prioritet:'hog',forfaller_at:null,belopp_sek:null,skapad_at:min(11),svar:'zeus_agarbeslut_svara'},{kalla:'agarbeslut',id:U(41),niva:'zeus',project_id:null,projekt:null,rubrik:'Merga kvitto 219',beskrivning:null,prioritet:'normal',forfaller_at:null,belopp_sek:null,skapad_at:min(30),svar:'zeus_agarbeslut_svara'}],
   zeus_agarbeslut:[{id:U(40),typ:'ovrigt',status:'vantar',project_id:P3,vid_ja:null,vid_nej:null,fragat_av:'stoppvakt'},{id:U(41),typ:'merge_pr',status:'vantar',project_id:null,vid_ja:null,vid_nej:null,fragat_av:'claude'}],
+  // Projektens läge (308): Sites vilar (pulsen säger vantar) men inget väntar på ägaren; Frisörbokning väntar på ägaren.
+  lage:[lr(P1,'Refraim',{station:'bygg',nasta_steg:'Bygger del 2 av 4: Kundpanel'}),lr(P2,'Sites',{station:'mal',nasta_steg:'Zeus tar fram nästa byggplan mot målet'}),
+   lr(P3,'Frisörbokning',{station:'bygg',lage:'vantar_dig',vem:'tobias',nasta_steg:'Svara på: Frisörbokning står still',vantar_pa_dig:[{kalla:'agarbeslut',id:U(40),rubrik:'Frisörbokning står still',skapad_at:min(11)}],antal_vantar:1}),
+   lr(P4,'Nordlic',{station:'ide',lage:'pausad',vem:'ingen',nasta_steg:'Projektet är pausat'})],
   puls:[{project_id:P1,projekt:'Refraim',lage:'arbetar',rubrik:'Del 2 av 4 byggs: Kundpanel',del_nr:2,titel:'Kundpanel',delar:4,klara:1,sedan:min(20),kostnad_sek:2.1,vantande_beslut:0,orsak:null,senaste:[]},{project_id:P2,projekt:'Sites',lage:'vantar',rubrik:'Väntar på ditt beslut',del_nr:null,titel:null,delar:3,klara:3,sedan:null,kostnad_sek:null,vantande_beslut:1,orsak:null,senaste:[]},{project_id:P3,projekt:'Frisörbokning',lage:'star_still',rubrik:'Står still sedan 6 h',del_nr:1,titel:'Bokningsflöde',delar:3,klara:0,sedan:min(360),kostnad_sek:null,vantande_beslut:1,orsak:'Inget har hänt på stoppvaktens 6 timmar',senaste:[]},{project_id:P4,projekt:'Nordlic',lage:'pausad',rubrik:'Pausad',del_nr:null,titel:null,delar:0,klara:0,sedan:null,kostnad_sek:null,vantande_beslut:0,orsak:null,senaste:[]}]
  };
 }
@@ -76,6 +81,8 @@ export function createClient(){
  return {auth:{getSession:async()=>({data:{session:{user:{email:'agare@example.se',id:'1'},access_token:'x'}}}),onAuthStateChange(){},signOut:async()=>({})},
   rpc:async(n,a)=>{window.__ckRpc=(window.__ckRpc||[]).concat([[n,a]]);
    if(n==='zeus_projekt_puls')return {data:window.__ckD.puls,error:null};
+   // Utan __ckD.lage är 308 inte i drift: funktionen saknas.
+   if(n==='zeus_projektens_lage')return window.__ckD.lage?{data:window.__ckD.lage,error:null}:{data:null,error:{code:'PGRST202',message:'Could not find the function public.zeus_projektens_lage'}};
    if(n==='is_admin')return {data:true,error:null};
    if(n==='board_ladder_status')return {data:[],error:null};
    return {data:null,error:{message:'okänt anrop'}}},
@@ -209,6 +216,10 @@ class CockpitLive(unittest.TestCase):
                 del_nr:1,forsok:0,titel:'Nätläsning',uppdaterad_at:T}];
             D.agent_events=[{id:1,task_id:U(71),event_type:'vaxel_reservation_slappt',data:{kostnad_sek:3.77},created_at:T}];
             D.zeus_moln_korningar=[];
+            D.lage=[{project_id:P,projekt:title,station:'bygg',lage:'vantar_dig',vem:'tobias',nasta_steg:'Svara på: Ta ställning till den stoppade del 1',
+                varfor:'Zeus startar ingen ny del medan en del i planen är stoppad.',sedan:T,
+                vantar_pa_dig:[{kalla:'agarbeslut',id:U(74),rubrik:'Ta ställning till den stoppade del 1',skapad_at:T}],antal_vantar:1,
+                motsagelser:['Fasen är Validering, men projektet har en godkänd byggplan.']}];
             D.puls=[{project_id:P,projekt:title,lage:'star_still',rubrik:'Del 1 har inte startat',del_nr:1,
                 titel:'Nätläsning',delar:5,klara:0,sedan:T,kostnad_sek:null,vantande_beslut:1,
                 orsak:'Nästa del har ingen byggorder än.',senaste:[]}];
@@ -217,6 +228,8 @@ class CockpitLive(unittest.TestCase):
         p.wait_for_selector('#arbHandelser')
         huvud = p.locator('#arbHuvud')
         self.assertIn('Väntar på dig', huvud.inner_text())
+        self.assertIn('Station 4 av 5 · Bygg', huvud.inner_text())
+        self.assertIn('Motsägelse i data: Fasen är Validering', huvud.locator('.lage-motsagelse').inner_text())
         self.assertNotIn('Inget körs eller väntar', huvud.inner_text())
         self.assertTrue(huvud.locator('a[href="#beslut"]').is_visible())
         self.assertEqual(huvud.locator('.arb-nu-pagar').count(), 0)
@@ -233,8 +246,22 @@ class CockpitLive(unittest.TestCase):
                     self.assertGreaterEqual(box['x'], 0)
                     self.assertLessEqual(box['x'] + box['width'], width + 1)
         self.assertFalse(fel, fel)
-        self.assertFalse(p.evaluate("window.__ckRpc.some(([n])=>!['is_admin','board_ladder_status','zeus_projekt_puls','zeus_modellanslutningar_lista'].includes(n))"),
+        self.assertFalse(p.evaluate("window.__ckRpc.some(([n])=>!['is_admin','board_ladder_status','zeus_projekt_puls','zeus_projektens_lage','zeus_modellanslutningar_lista'].includes(n))"),
                          'Visningen ska inte starta om något eller skicka en ägaråtgärd')
+
+    def test_hem_behover_dig_bara_nar_laget_vantar_pa_agaren(self):
+        """308: projektlistan säger Behöver dig bara för vantar_dig, aldrig för pulsens vilande "vantar"; okänt läge är okänt."""
+        p, fel = self._sida()
+        rad = lambda namn: p.locator('.fk-projektrad', has_text=namn)
+        self.assertEqual(rad('Frisörbokning').locator('.fk-projektlage').inner_text(), 'Behöver dig')
+        self.assertEqual(rad('Sites').locator('.fk-projektlage').inner_text(), 'Zeus arbetar')
+        self.assertIn('Station 5 av 5 · Mål', rad('Sites').inner_text())
+        p.evaluate("delete window.__ckD.lage;document.dispatchEvent(new Event('visibilitychange'))")
+        p.wait_for_function("[...document.querySelectorAll('.fk-projektlage')].some(e=>e.textContent==='Läget okänt')")
+        self.assertEqual(p.locator('.fk-projektlage', has_text='Behöver dig').count(), 0)
+        self.assertEqual(rad('Sites').locator('.fk-projektlage').inner_text(), 'Läget okänt')
+        self.assertIn('Station okänd', rad('Frisörbokning').inner_text())
+        self.assertFalse(fel, fel)
 
     def test_ny_rad_ger_paket_som_ror_sig_och_ladan_overlever_lasningen(self):
         p, fel = self._sida()
@@ -825,6 +852,36 @@ class CockpitLive(unittest.TestCase):
                      'Felsök läsningen av repot (workern), eller pausa projektet'):
             self.assertIn(del_, text)
         self.assertNotIn('Gammalt projekt', p.locator('#ckAtgarder').inner_text())
+        self.assertEqual(fel, [])
+
+    def test_agarens_arende_syns_i_behover_min_atgard_nu(self):
+        """Codex på #815: ägarens öppna ärende (308:s urval, ansvarig agaren) syns under "Behöver min åtgärd nu", så att
+        läget länkar #cockpit till något som syns. Underlagsvaktens larm står där en gång; ett läsfel är okänt."""
+        p, fel = self._kontext(viewport={"width": 1280, "height": 900})
+        p.clock.install()
+        p.goto(HEM)
+        p.wait_for_selector('#ckSkal')
+        p.evaluate("""() => {
+          const D=window.__ckD,U=window.__ckU,at=new Date().toISOString();
+          D.zeus_arende=(D.zeus_arende||[]).concat([
+            {id:U(930),kalla:'agarfraga',ansvarig:'agaren',status:'oppen',rubrik:'Välj värd för Refraim',nasta_atgard:'Bestäm värd',
+             project_id:U(9),skapad_at:at,senast_sedd_at:at},
+            {id:U(931),kalla:'underlag_vakt',ansvarig:'agaren',status:'oppen',rubrik:'Repot kan inte läsas: Mingle',project_id:U(9),
+             skapad_at:at,senast_sedd_at:at,hinder:'nätverket svarade inte',forsok:'12'},
+            {id:U(932),kalla:'agarfraga',ansvarig:'agaren',status:'lost',rubrik:'Gammal fråga',project_id:U(9),skapad_at:at,senast_sedd_at:at}]);
+          // Uppföljning till #815: ärendena gate:as av läget, så läget för Refraim säger att det väntar på dig.
+          D.lage=D.lage.map(r=>r.project_id===U(9)?{...r,lage:'vantar_dig',vem:'tobias',nasta_steg:'Svara på: Välj värd för Refraim',
+            vantar_pa_dig:[{kalla:'arende',id:U(930),rubrik:'Välj värd för Refraim',skapad_at:at}],antal_vantar:1}:r);
+        }""")
+        p.clock.run_for(21000)
+        p.wait_for_timeout(200)
+        nu = p.locator('#ckAtgarder section.ck-atgard-grupp[aria-label="Behöver min åtgärd nu"]')
+        kort = nu.locator('#ck-atgard-arende-' + p.evaluate("() => window.__ckU(930)"))
+        self.assertEqual(kort.count(), 1)
+        kort.locator('summary').click()
+        self.assertIn('Bestäm värd', kort.inner_text())
+        self.assertEqual(nu.locator('[data-ck-r$="' + p.evaluate("() => window.__ckU(931)") + '"]').count(), 1, 'larmet en gång')
+        self.assertNotIn('Gammal fråga', p.locator('#ckAtgarder').inner_text())
         self.assertEqual(fel, [])
 
 # One canonical CI/discovery entry. The journey mixin is not a second TestCase module.
