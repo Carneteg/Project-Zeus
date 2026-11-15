@@ -157,6 +157,7 @@ end $$;
 create function zeus_natt.legacy_guard(p_pass uuid) returns void
 language plpgsql security invoker set search_path=pg_catalog,pg_temp as $$
 declare r zeus_natt.pass; identity jsonb;
+  guard_at timestamptz := clock_timestamp();
 begin
   select * into strict r from zeus_natt.pass where id=p_pass;
   -- Maintenance has its own journal/report. It neither creates a green legacy
@@ -164,18 +165,18 @@ begin
   if r.profile='maintenance' then return; end if;
   identity := jsonb_build_array(jsonb_build_object('pass_id',r.id));
   insert into public.zeus_selftest_logg(kord_at,funktion,ok,totalt,fel)
-    select clock_timestamp(),'zeus_natt_pass',0,1,identity
+    select guard_at,'zeus_natt_pass',0,1,identity
     where not exists(select 1 from public.zeus_selftest_logg
       where funktion='zeus_natt_pass' and fel @> identity
         and (kord_at at time zone 'Europe/Stockholm')::date =
-            (clock_timestamp() at time zone 'Europe/Stockholm')::date);
+            (guard_at at time zone 'Europe/Stockholm')::date);
   update public.zeus_selftest_logg
     -- Sites reads only the latest 200 rows. Keep today's control newer than
     -- the suite receipts, including after a failed/unfinished large pass.
     -- Prior Stockholm-day controls must retain their original day (H1).
     set kord_at=case when (kord_at at time zone 'Europe/Stockholm')::date =
-            (clock_timestamp() at time zone 'Europe/Stockholm')::date
-          then clock_timestamp() else kord_at end,
+            (guard_at at time zone 'Europe/Stockholm')::date
+          then guard_at else kord_at end,
         ok=case when r.status='passed' and r.finished_at is not null
           and zeus_natt.assessment(r.id)->>'status'='passed' then 1 else 0 end,
         fel=jsonb_build_array(jsonb_build_object('pass_id',r.id,'control','nightly_pass',

@@ -10,6 +10,7 @@ from pathlib import Path
 import subprocess
 import time
 import uuid
+from midnight_probe import exercise as exercise_midnight
 
 PACKAGE = Path(__file__).resolve().parent
 
@@ -224,6 +225,10 @@ def main():
                 check('cross-day refresh preserves both Stockholm dates', value("""select
                   count(distinct(kord_at at time zone 'Europe/Stockholm')::date)=2
                   and bool_and(ok<totalt) from zeus_selftest_logg where funktion='zeus_natt_pass'""") == 't')
+        install()
+        report['midnight'] = exercise_midnight(sql, PACKAGE)
+        check('H2 midnight scenarios and separate-clock mutant', report['midnight']['passed']
+              and report['midnight']['mutant']['detected'])
         report['passed'] = True
     finally:
         run(['docker', 'rm', '-f', name])

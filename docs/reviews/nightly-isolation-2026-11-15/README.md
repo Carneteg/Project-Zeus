@@ -5,6 +5,28 @@ Byggare och intern verifierare: Codex. Detta är ett onumrerat granskningspaket,
 inte en installerad migration, slutgranskning eller ett införande-ja.
 Skrivclaim: [#143/6892024513](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6892024513).
 
+## H2 efter intern slutkontroll, 15 november
+
+[Det reproducerade midnattsfelet på347e28ae](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6899528181)
+visade att flera klockavläsningar kunde flytta föregående dags röda
+passkontroll till nästa dag. Föregående dygns loggrader kunde då bli falskt gröna.
+`legacy_guard` läser nu klockan en gång per anrop och använder samma
+tidsvärde för insättning, datumjämförelser och uppdatering. Föregående
+dagars kontrollrader behåller sina datum.
+
+`midnight_probe.py` ingår i det befintliga acceptans-/CI-provet. Det
+kör fyra scenarier på den verkliga kopierade guardfunktionen med en
+lokal styrd klocka: samma dag, omslag mellan tidigare separata avläsningar,
+första anropet efter midnatt samt två anrop på var sin sida av midnatt.
+En mutation återinför separata avläsningar och måste åter ge det felaktiga
+utfallet innan den räknas fångad. SQL-/fixturfel räknas inte som fångat fel.
+Ingen av dessa tidsfixturer installeras i kandidaten eller produktionen.
+
+Aktuell verifiering finns under `current_h2` i `verification.json`.
+S1:s tidigare bevis och fullpassen behåller sina gamla källhashar.
+Detta är Codex intern verifiering. Claudes omläsning av den nya headen,
+S2:s faktiska GitHub-kod-CI, nativeprov och införandegrindarna återstår.
+
 ## S1 efter Opus slutläsning, 15 november
 
 [Claudes/Opus oberoende utlåtande på73a56d54](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6899122884)

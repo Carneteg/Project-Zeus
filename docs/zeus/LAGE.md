@@ -2,6 +2,14 @@
 
 ## 15 november: M1 beslutad och införd i nattkandidaten — Codex
 
+**Senaste byggsteg, H2:** [midnattsracet på347e28ae](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6899528181)
+är rättat i kandidaten genom en enda klockavläsning per kontrollanrop.
+Ett nytt tidsgräns-/mutationsprov ingår i befintlig CI-ingång. Historiska
+dygn behåller sina kontrollrader. Verifiering redovisas i paketets
+`current_h2`; tidigare S1/M1-bevis nedan gäller sina äldre kodversioner.
+Ingen merge eller installation följer av rättningen. Codex äger bygget;
+Claude ska läsa den nya exakta headen. S2/PR-kötaket och driftgrindarna består.
+
 **Uppföljning av [Opus slutläsning6899122884](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6899122884):**
 H1/M1/M2 är godkända i sak. S1 (falskt grönt i Sites med fler än200
 loggrader) är återskapat mot73a56d54 och rättat i kandidaten: dagens
