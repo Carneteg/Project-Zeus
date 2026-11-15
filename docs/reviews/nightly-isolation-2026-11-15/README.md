@@ -5,6 +5,60 @@ Byggare och intern verifierare: Codex. Detta är ett onumrerat granskningspaket,
 inte en installerad migration, slutgranskning eller ett införande-ja.
 Skrivclaim: [#143/6892024513](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6892024513).
 
+## Fortsättning på Tobias ”kör 1”: M2 och aktuell main
+
+Den befintliga grenen integrerar nu main `94b9a715`. Alla main-filer utom
+nattpaketets egna läges-/idékönsnoteringar är byteidentiska med den basen;
+316:s kod, 318:s driftkvitto, STATUS, DRIFT_JA och befintliga CI-filer bevaras.
+Inga produktionsmigrationer eller scheman ändras av denna integration.
+
+M2:s riktade prov fångar nu saknad källhash, ACL och ägare **före** ett
+svitanrop, en sen katalogändring, ofärdigt pass, röd/NULL/tom assertion,
+ändrad ägarpaus, utebliven fixture-rollback, fel cronläge, tom katalog,
+API-rollens EXECUTE och byte under pågående cronjobb. Varje av de 15
+försvagningarna har först en grön kontrollkörning med originalet och sedan
+ett beteendeprov som faller på mutanten. Ett SQL-/fixturfel räknas inte som
+en fångad mutation. PostgreSQL 16 och 17.6: **45 kontroller och 15/15
+mutationer** passerar i nätlösa engångscontainrar.
+
+H1:s före-/efterprov passerar också med 17 kontroller på PostgreSQL 16.
+Den historiska föreversionens SHA256 är
+`ba8cbda0471d67d9c7ba25e2ce58fc1f476c4160d53a829c00cb8374c271c633`.
+
+`tests/test_nightly_isolation.py` upptäcks av den befintliga Python-CI:n.
+Den kör de riktiga runner-/mutationsproven och H1:s A/B-prov mot de riktiga
+legacy-konsumenterna på PostgreSQL 16. Saknad Docker, felaktig SQL eller
+överlevande mutation ger fel, inte skip. De två CI-ingångsproven passerar
+lokalt. Föreversionen är en separat historisk fixtur med verifierad SHA256;
+provet kräver inte att en shallow CI-klon har den gamla Git-commiten.
+GitHub Actions på den kommande slutheaden är ännu **inte** verifierad.
+Inga workflow-filer eller Claudes aktiva `selftest.sh` har rättats här.
+
+Fullpasset är bundet till 288 filhashar från aktuell main och en ny
+SELECT-läst produktionskatalog från 15 november 15:03 UTC: 184 sviter.
+Main har också 316:s nya svit och dess ersättning av självtest 272.
+Förkontrollen stoppade först på denna skillnad. Manifestet redovisar nu
+exakt det kända före-/efterparet för 272, med oförändrade ägare, ACL och
+metadata; varje annan avvikelse stoppar fortfarande provet. Inga
+funktioner byts tillbaka för att dölja main-versionens ändringar.
+
+**Nytt fullpass 15:07–15:16 UTC på den integrerade versionen:** samtliga
+185 riktiga sviter körda och kvitterade, 184 passerar, 1 459/1 461
+assertioner, inga timeouter. Passkommandot tog 530,1 sekunder; långsammaste
+svit 49,2 sekunder. Vanliga gruppen: 183 sviter, 1 423/1 423. Underhåll
+226: 36/36. Molnaktivering 299: 0/2, `blocked_context`, eftersom ägarens
+paus bevaras. Kommandot avslutar med fel och helhetspasset är `failed`.
+Testharneskets förväntningar passerar; detta är **inte en grön natt**.
+Ägarinställningar, projekt, uppdrag, order och worker-rader är oförändrade;
+rankning, prognos och modellval har samma källhashar före/efter. Egen
+provcontainer är borttagen. Inga syntetiska prov ger ett produktionskvitto.
+
+Den vanliga Python-upptäckten körde 1 586 tester, OK med 16 överhoppade
+(de två nya nattproven kördes). Molnadapterns 953 regressioner är gröna.
+Preflight startade ingen exekverare. Dessa är lokala kontroller, inte
+GitHub Actions på slutheaden. Det fulla verifieringskvittot och de äldre
+versionernas uttryckligt historiska resultat finns i `verification.json`.
+
 ## Rättning efter Claudes granskning den 15 november
 
 Claude hittade H1: de befintliga konsumenterna `zeus_driftstatus`,
@@ -35,11 +89,13 @@ stannar som `failed`. Detta gör inte blockerade tester gröna. Frågan om
 godkänd operativ natt kontra underhåll/aktiveringsprov är fortfarande
 öppen; inga kriterier eller ägargrindar har ändrats.
 
-De två fullpassen och deras tider längre ned gäller b92369e3, **inte den
-nya runnern**. Ingen ny fullkörning med de 184 riktiga sviterna påstås här.
-M2 (CI-integration och återstående mutationsluckor), ny motpartsgranskning,
-native pg_cron, numrering och införandebeslut återstår. Ingen PR eller
-installation har gjorts för denna rättning.
+De två äldre fullpassen och deras tider längre ned gäller b92369e3,
+**inte den nya runnern**. Det nya fullpasset ovan gäller 185 sviter på
+aktuell integrationsbas och redovisas separat.
+M2:s lokala CI-ingång och 15 riktade mutationer är nu verifierade enligt
+avsnittet ovan. Faktisk sluthead-CI, ny motpartsgranskning, native pg_cron,
+numrering och införandebeslut återstår. Ingen PR eller installation har
+gjorts för denna rättning.
 
 ## Felet och den ändrade körvägen
 
@@ -108,6 +164,10 @@ kvar som separata diagnostiska förslag och används inte i denna kandidat.
 | `rollback.sql` | Återger bara vårt eget exakta cronkommando; sparar historiken |
 | `real_suite_probe.py` | Återskapar main och kör alla riktiga lokala sviter |
 | `legacy_pass_probe.py` | H1 före/efter mot riktiga legacy-konsumenter, med 184 syntetiska sviter |
+| `mutation_probe.py` | 15 beteendeprov med var sin originalkontroll och försvagad spärr |
+| `historical-runner.fixture.txt` | Hashbunden historisk föreversion för H1, enbart testdata |
+| `full-suite-base.json` | Exakta main-filhashar och enda tillåtna versionsskillnaden mot native |
+| `current-native-catalog.json` | Färsk SELECT-katalog med 184 definitioner, inte körningsbevis |
 | `native-test-fixture.json` | Fyra tidigare lästa katalogskillnader, endast lokal rekonstruktion |
 | `volume-fixture.sql` | 3 988 syntetiska loggrader genom ordinarie loggvakter |
 | `native-catalog.json` | Daterade funktionshashar och metadata, inga produktionsrader |
@@ -123,12 +183,15 @@ en senare ändrad funktion aktiveras aldrig genom en blind rollback.
 
 ## Reproduktion och bevisgräns
 
-Källbas: `b64299ad807924105243b492969b6fe8cb251ea6`. Dockerbild:
+Aktuell källbas: `94b9a7155140e8c11606b2b862c693501175913b`, bunden i
+`full-suite-base.json`. Den äldre källbasen för b923:s historiska fullpass
+var `b64299ad807924105243b492969b6fe8cb251ea6`. Dockerbild:
 `postgres:17.6-alpine`, observerad digest
 `sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94`.
 Alla provcontainrar använder `--network none`, inga portar eller nycklar.
 
 ```sh
+python3 -m unittest tests.test_nightly_isolation -v
 python3 tests/db/nightly_isolation_probe.py
 python3 docs/reviews/nightly-isolation-2026-11-15/real_suite_probe.py
 ```

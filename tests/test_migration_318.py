@@ -184,15 +184,25 @@ class Migration318(unittest.TestCase):
 
     def test_status(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("318", status["ej_i_drift"])
+        # 318 är driftsatt med Tobias drift-ja (run 43698753208): kvittot flyttar den från ej_i_drift till i_drift.
+        if "318" in status["i_drift"]:
+            self.assertNotIn("318", status["ej_i_drift"])
+            self.assertIn("run 43698753208", status["driftordning"]["318"])
+        else:
+            self.assertIn("318", status["ej_i_drift"])
         ordning = status["driftordning"]["318"]
         self.assertTrue(ordning.startswith("Kräver 237, 243 och 265"))
         self.assertIn("C-listad", ordning)
         self.assertIn("Advisors väntas bli 20/0/160/1 från 20/0/160/1", ordning)
         self.assertEqual(set(z.forutsattningar("318", MIG, status)), {"237", "243", "265"})
         drift_ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))
-        self.assertNotIn("318", drift_ja["migrationer"])
-        self.assertTrue(ordning.endswith("Ej i drift; drift-ja saknas i DRIFT_JA.json."))
+        # Tobias drift-ja (2026-11-15): finns 318 i DRIFT_JA ska det vara bundet till exakt denna SQL; annars säger
+        # STATUS att drift-ja saknas.
+        if "318" in drift_ja["migrationer"]:
+            self.assertEqual(drift_ja["migrationer"]["318"]["sql_sha256"],
+                             hashlib.sha256((ROOT / "supabase/migrations/318_rapport_loppande.sql").read_bytes()).hexdigest())
+        else:
+            self.assertTrue(ordning.endswith("Ej i drift; drift-ja saknas i DRIFT_JA.json."))
 
 
 if __name__ == "__main__":

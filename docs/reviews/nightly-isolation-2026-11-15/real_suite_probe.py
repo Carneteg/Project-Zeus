@@ -6,7 +6,8 @@ The separate minimal regression probe tests cancellation, partial commits and ro
 import pathlib,subprocess,json,time,datetime,re,tempfile,hashlib
 SRC=pathlib.Path(__file__).resolve().parents[3];C=pathlib.Path(__file__).resolve().parent
 E=pathlib.Path(tempfile.mkdtemp(prefix='zeus-nightfix-evidence-'));NAME='zeus-nightfix-real-'+str(__import__('os').getpid())
-out={'started_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'base':'b64299ad807924105243b492969b6fe8cb251ea6','network':'none','image':'postgres:17.6-alpine','native_test_overrides':4,'performance_optimizations':False,'checks':[]}
+manifest=json.loads((C/'full-suite-base.json').read_text())
+out={'started_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'base':manifest['main'],'network':'none','image':'postgres:17.6-alpine','native_test_overrides':4,'performance_optimizations':False,'checks':[]}
 def run(a,**kw):return subprocess.run(a,text=True,capture_output=True,**kw)
 def sql(s,ok=True,timeout=2400,single_message=False):
  argv=['docker','exec',NAME,'psql','-XqAt','-v','ON_ERROR_STOP=1','-U','postgres','-d','zeus_selftest_nightfix','-c',s]
@@ -21,8 +22,14 @@ def check(n,cond):
  (E/'nightfix-full-progress.json').write_text(json.dumps(out,indent=2)+'\n')
 print('Evidence directory:',E,flush=True)
 try:
- baseline=run(['git','-C',str(SRC),'diff','--quiet','b64299ad807924105243b492969b6fe8cb251ea6','--','supabase/migrations','tests/db/supabase_stubs.sql'])
- assert baseline.returncode==0,'source baseline changed; revalidate before running'
+ # A shallow clone or an API-created integration need not contain the old Git
+ # commit. Bind every migration input to the reviewed main tree instead.
+ for path,expected in manifest['git_blobs'].items():
+  content=(SRC/path).read_bytes()
+  assert hashlib.sha1(b'blob '+str(len(content)).encode()+b'\0'+content).hexdigest()==expected, 'source baseline changed: '+path
+ actual_paths={str(p.relative_to(SRC)) for p in (SRC/'supabase/migrations').glob('[0-9][0-9][0-9]_*.sql')}
+ assert actual_paths=={p for p in manifest['git_blobs'] if p.startswith('supabase/migrations/')},'migration set changed'
+ out['verified_main_inputs']=len(manifest['git_blobs'])
  r=run(['docker','run','-d','--rm','--network','none','--name',NAME,'-e','POSTGRES_HOST_AUTH_METHOD=trust','postgres:17.6-alpine','-c','jit=off','-c','fsync=off','-c','synchronous_commit=off','-c','full_page_writes=off','-c','listen_addresses='])
  assert r.returncode==0,r.stderr
  deadline=time.monotonic()+30
@@ -58,11 +65,20 @@ try:
   sql(ddl,single_message=True)
  actual=json.loads(q("select jsonb_agg(jsonb_build_object('name',p.proname,'md5',md5(prosrc),'owner',pg_get_userbyid(proowner),'acl',proacl,'config',proconfig,'definer',prosecdef,'language',l.lanname))from pg_proc p join pg_namespace n on n.oid=p.pronamespace join pg_language l on l.oid=p.prolang where n.nspname='public'and p.pronargs=0 and p.proname like 'zeus\\_selftest\\_%';"))
  actual={r['name']:r for r in actual}
- native=json.loads((C/'native-catalog.json').read_text())['selftests']
+ snapshot=json.loads((C/'current-native-catalog.json').read_text())
+ native=snapshot['selftests']
+ out['native_catalog_observed_at']=snapshot['observed_at']
  def comparable(r):
   return {k:(sorted(v) if k=='acl' and v is not None else v) for k,v in r.items()if k!='identity'}
- out['native_parity_differences']=[{'name':r['name'],'expected':comparable(r),'actual':comparable(actual.get(r['name'],{}))}for r in native if comparable(actual.get(r['name'],{}))!=comparable(r)]
- check('all 183 dated native test sources and metadata match',not out['native_parity_differences'] and len(native)==183)
+ expected={r['name']:dict(r) for r in native}
+ out['declared_main_replacements']=manifest.get('expected_native_replacements',{})
+ for name, replacement in out['declared_main_replacements'].items():
+  assert expected[name]['md5']==replacement['native_md5'],'native source no longer matches declared before-version: '+name
+  expected[name]['md5']=replacement['main_md5']
+ out['native_parity_differences']=[{'name':name,'expected':comparable(r),'actual':comparable(actual.get(name,{}))}for name,r in expected.items() if comparable(actual.get(name,{}))!=comparable(r)]
+ check('native metadata or exact declared main replacements verified',not out['native_parity_differences'] and len(native)>0)
+ out['native_count']=len(native)
+ out['additional_main_suites']=sorted(set(actual)-{r['name'] for r in native})
 
  seed=(C/'volume-fixture.sql').read_text()
  sql(seed)
@@ -86,13 +102,13 @@ try:
  sql(C.joinpath('runner.sql').read_text())
  out['catalog_before']=json.loads(q('select zeus_natt.catalog()'))
  command=q('select zeus_natt.command()')
- check('all main suites without test removal',len(out['catalog_before'])==out['counts']['tests'] and len(out['catalog_before'])==184)
+ check('all main suites without test removal',len(out['catalog_before'])==out['counts']['tests'] and len(out['catalog_before'])>=len(native))
  # Real command, real 120s per statement. One message like libpq pg_cron.
  start=time.monotonic();r=sql(command,ok=False,single_message=True)
  out['seconds']=time.monotonic()-start;out['exit']=r.returncode;out['stderr']=r.stderr[-4000:]
  out['pass']=json.loads(q("select to_jsonb(p)from zeus_natt.pass p order by started_at desc limit 1"))
  out['results']=json.loads(q("select jsonb_agg(to_jsonb(r)order by ordinal)from zeus_natt.result r where pass_id=(select id from zeus_natt.pass order by started_at desc limit 1)"))
- check('all 184 real suites committed receipts',len(out['results'])==184 and out['pass']['next_index']==184)
+ check('all real suites committed receipts',len(out['results'])==out['counts']['tests'] and out['pass']['next_index']==out['counts']['tests'])
  check('no suite timeout',not any(x['status']=='timeout'for x in out['results']))
  check('only expected activation context blocked',[(x['funktion'],x['status'])for x in out['results']if x['status']!='passed']==[('zeus_selftest_molnet_299','blocked_context')])
  check('226 has all 36 assertions',next(x for x in out['results']if x['funktion']=='zeus_selftest_utforska_226')['totalt']==36)

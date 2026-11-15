@@ -1,5 +1,5 @@
 {
-  "source_base": "b64299ad807924105243b492969b6fe8cb251ea6",
+  "source_base": "94b9a7155140e8c11606b2b862c693501175913b",
   "builder": "Codex",
   "verification": "internal",
   "independent_review": null,
@@ -376,11 +376,443 @@
     ]
   },
   "current_independent_review": null,
-  "current_real_suite_full_runs": [],
+  "current_real_suite_full_runs": [
+    {
+      "source_main": "94b9a7155140e8c11606b2b862c693501175913b",
+      "started_at": "2026-11-15T15:06:21.982915+00:00",
+      "finished_at": "2026-11-15T15:16:07.046414+00:00",
+      "pass_id": "c570aac7-8eab-494c-8b61-c56ce8a2e706",
+      "suites": 185,
+      "suites_passed": 184,
+      "assertions_ok": 1459,
+      "assertions_total": 1461,
+      "seconds": 530.1242938999785,
+      "max_suite_seconds": 49.181748,
+      "timeouts": 0,
+      "night_status": "failed",
+      "command_exit": 1,
+      "harness_expectations_passed": true,
+      "blocked": [
+        {
+          "suite": "zeus_selftest_molnet_299",
+          "status": "blocked_context",
+          "ok": 0,
+          "total": 2
+        }
+      ],
+      "native_count": 184,
+      "additional_main_suites": [
+        "zeus_selftest_mergevakt_cockpit_ja_316"
+      ],
+      "native_parity_differences": [],
+      "declared_main_replacements": {
+        "zeus_selftest_cockpit_atgarder_272": {
+          "native_md5": "2d12f3409377b9c2e1dd8962470fcfe3",
+          "main_md5": "943027b2413229c07efc5729a4b8fd8b",
+          "source": "316_mergevakt_cockpit_ja.sql:77,565; main94b9, not installed in production"
+        }
+      },
+      "container_removed": true,
+      "sql_sha256": {
+        "runner.sql": "1872d314b51feeeacf6e89574bd46fbab0ee7aaaaa65c0de7d50b72ded0846ca",
+        "volume-fixture.sql": "8424a6face65ed7d56962e3dc899cdc7e5f436b59b055c8c0c9948bc93a8d7fe",
+        "cutover.sql": "6e25e59ec09dcb4b9d0fc2a6f468cbd70a0d57de0c99548ff1a942097450f7df",
+        "settings.sql": "bff1328fb94eaeb066a94e9acecf89b8ea10cc6f47856753e88575a48d2153c2",
+        "settings-rollback.sql": "fbfbf0001fe24527d70db3d9798c6d5038183d53f4481ef0ade1b66f860db2db",
+        "rollback.sql": "b12049b1bc64e1c39492584b2877646eb840958885b1836d5a2926a37b055dba"
+      }
+    }
+  ],
   "current_remaining": [
-    "M2 CI integration and mutation gaps",
+    "actual final-head GitHub CI after an allowed PR slot",
     "night context acceptance criteria",
     "new exact-head Claude review",
     "native pg_cron and deployment gates"
-  ]
+  ],
+  "previous_source_base": "b64299ad807924105243b492969b6fe8cb251ea6",
+  "current_m2": {
+    "postgres16": {
+      "image": "postgres:16-alpine",
+      "network": "none",
+      "checks": [
+        "all-pass message succeeds",
+        "all zero-argument suites enumerated",
+        "fixtures rolled back",
+        "owner pause preserved",
+        "three committed receipts",
+        "anon cannot invoke runner",
+        "authenticated cannot invoke runner",
+        "service_role cannot invoke runner",
+        "message outlives one suite timer",
+        "timeout makes cron message fail after commit",
+        "timeout logged",
+        "next suite runs after timeout",
+        "ordinary exceptions logged",
+        "exception messages do not leak",
+        "null assertion fails",
+        "empty suite not green 0/0",
+        "timeout side effects rolled back",
+        "timeout chain retains all receipts",
+        "watchdog fails full status",
+        "watchdog leaves remaining suites unrun",
+        "unexpected outer failure stops message",
+        "earlier result survives outer failure",
+        "lost session marked interrupted",
+        "background-worker mode refused",
+        "overlapping session refused",
+        "ACL drift stops pass",
+        "ACL drift rejected before suite invocation",
+        "source drift stops pass",
+        "source drift rejected before suite invocation",
+        "zeus_selftest_utforska_226 context classification",
+        "zeus_selftest_molnet_299 context classification",
+        "zeus_selftest_utforska_226 mixed classification",
+        "zeus_selftest_molnet_299 mixed classification",
+        "unknown activation assertion remains failed",
+        "capacity overflow fails closed",
+        "cutover refuses unknown legacy source",
+        "cutover refuses active run",
+        "rejected cutover preserves original job",
+        "same cron job id and schedule",
+        "one cron job",
+        "rollback refuses legacy source drift",
+        "rollback refuses active run",
+        "rollback restores old command",
+        "rollback refuses changed command",
+        "all runner mutations detected"
+      ],
+      "timeout_chain_seconds": 0.5736255360534415,
+      "mutations": [
+        {
+          "guard": "step source hash",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "drift must be rejected before the suite: passed:1/1"
+        },
+        {
+          "guard": "step ACL",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "drift must be rejected before the suite: passed:1/1"
+        },
+        {
+          "guard": "step owner",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "drift must be rejected before the suite: passed:1/1"
+        },
+        {
+          "guard": "finish catalog",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "late catalog change became green"
+        },
+        {
+          "guard": "finish completeness",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "unfinished pass became green"
+        },
+        {
+          "guard": "finish failed suite",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "failed assertion became green"
+        },
+        {
+          "guard": "finish owner pause",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "owner pause change was not detected"
+        },
+        {
+          "guard": "watchdog admission",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "watchdog admitted another suite"
+        },
+        {
+          "guard": "libpq mode",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "background-worker mode was accepted"
+        },
+        {
+          "guard": "empty catalog",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "empty catalog was accepted"
+        },
+        {
+          "guard": "API execute ACL",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "API roles retained EXECUTE"
+        },
+        {
+          "guard": "fixture rollback",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "suite effect persisted outside its fixture"
+        },
+        {
+          "guard": "NULL assertion",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "failed assertion became green"
+        },
+        {
+          "guard": "empty suite receipt",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "missing/NULL assertion lost its failing receipt"
+        },
+        {
+          "guard": "cutover active run",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "cutover accepted an active run"
+        }
+      ],
+      "passed": true,
+      "container_removed": true
+    },
+    "postgres17": {
+      "image": "postgres:17.6-alpine",
+      "network": "none",
+      "checks": [
+        "all-pass message succeeds",
+        "all zero-argument suites enumerated",
+        "fixtures rolled back",
+        "owner pause preserved",
+        "three committed receipts",
+        "anon cannot invoke runner",
+        "authenticated cannot invoke runner",
+        "service_role cannot invoke runner",
+        "message outlives one suite timer",
+        "timeout makes cron message fail after commit",
+        "timeout logged",
+        "next suite runs after timeout",
+        "ordinary exceptions logged",
+        "exception messages do not leak",
+        "null assertion fails",
+        "empty suite not green 0/0",
+        "timeout side effects rolled back",
+        "timeout chain retains all receipts",
+        "watchdog fails full status",
+        "watchdog leaves remaining suites unrun",
+        "unexpected outer failure stops message",
+        "earlier result survives outer failure",
+        "lost session marked interrupted",
+        "background-worker mode refused",
+        "overlapping session refused",
+        "ACL drift stops pass",
+        "ACL drift rejected before suite invocation",
+        "source drift stops pass",
+        "source drift rejected before suite invocation",
+        "zeus_selftest_utforska_226 context classification",
+        "zeus_selftest_molnet_299 context classification",
+        "zeus_selftest_utforska_226 mixed classification",
+        "zeus_selftest_molnet_299 mixed classification",
+        "unknown activation assertion remains failed",
+        "capacity overflow fails closed",
+        "cutover refuses unknown legacy source",
+        "cutover refuses active run",
+        "rejected cutover preserves original job",
+        "same cron job id and schedule",
+        "one cron job",
+        "rollback refuses legacy source drift",
+        "rollback refuses active run",
+        "rollback restores old command",
+        "rollback refuses changed command",
+        "all runner mutations detected"
+      ],
+      "timeout_chain_seconds": 0.49402612703852355,
+      "mutations": [
+        {
+          "guard": "step source hash",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "drift must be rejected before the suite: passed:1/1"
+        },
+        {
+          "guard": "step ACL",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "drift must be rejected before the suite: passed:1/1"
+        },
+        {
+          "guard": "step owner",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "drift must be rejected before the suite: passed:1/1"
+        },
+        {
+          "guard": "finish catalog",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "late catalog change became green"
+        },
+        {
+          "guard": "finish completeness",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "unfinished pass became green"
+        },
+        {
+          "guard": "finish failed suite",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "failed assertion became green"
+        },
+        {
+          "guard": "finish owner pause",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "owner pause change was not detected"
+        },
+        {
+          "guard": "watchdog admission",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "watchdog admitted another suite"
+        },
+        {
+          "guard": "libpq mode",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "background-worker mode was accepted"
+        },
+        {
+          "guard": "empty catalog",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "empty catalog was accepted"
+        },
+        {
+          "guard": "API execute ACL",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "API roles retained EXECUTE"
+        },
+        {
+          "guard": "fixture rollback",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "suite effect persisted outside its fixture"
+        },
+        {
+          "guard": "NULL assertion",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "failed assertion became green"
+        },
+        {
+          "guard": "empty suite receipt",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "missing/NULL assertion lost its failing receipt"
+        },
+        {
+          "guard": "cutover active run",
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "cutover accepted an active run"
+        }
+      ],
+      "passed": true,
+      "container_removed": true
+    },
+    "legacy16": {
+      "image": "postgres:16-alpine",
+      "network": "none",
+      "production_calls": 0,
+      "real_legacy_consumers": true,
+      "synthetic_suites": 184,
+      "checks": [
+        "local networkless container started",
+        "full branch migrations applied for real legacy readers",
+        "historical before-version loaded",
+        "fixture catalog has 184 suites",
+        "old interrupted command really failed",
+        "H1 reproduced in all three real consumers",
+        "fixture catalog has 184 suites",
+        "partial60 really stops",
+        "partial60 red in all three real consumers",
+        "all_rows_without_finish really stops",
+        "all_rows_without_finish red in all three real consumers",
+        "watchdog really stops",
+        "watchdog red in all three real consumers",
+        "complete pass green in all three real consumers",
+        "184 executed suites and one explicit pass control",
+        "guard created on both touched days and both red",
+        "cross-day partial red today"
+      ],
+      "historical_before_sha256": "ba8cbda0471d67d9c7ba25e2ce58fc1f476c4160d53a829c00cb8374c271c633",
+      "before_partial": {
+        "day": true,
+        "audit": "ok",
+        "drift": "ok",
+        "controls": 0,
+        "suite_rows": 60
+      },
+      "partial60": {
+        "day": false,
+        "audit": "fel",
+        "drift": "fel",
+        "controls": 1,
+        "suite_rows": 60
+      },
+      "all_rows_without_finish": {
+        "day": false,
+        "audit": "fel",
+        "drift": "fel",
+        "controls": 1,
+        "suite_rows": 184
+      },
+      "watchdog": {
+        "day": false,
+        "audit": "fel",
+        "drift": "fel",
+        "controls": 1,
+        "suite_rows": 0
+      },
+      "completed": {
+        "day": true,
+        "audit": "ok",
+        "drift": "ok",
+        "controls": 1,
+        "suite_rows": 184
+      },
+      "cross_day_partial": {
+        "day": false,
+        "audit": "fel",
+        "drift": "fel",
+        "controls": 2,
+        "suite_rows": 1
+      },
+      "legacy_definitions_md5": {
+        "day": "9b2b7b1aef66996a6ca8643fddb54ced",
+        "audit": "f421558ca5a974fbc684b4d54fbb487f",
+        "status": "625e57a1fd576c85456ee7029ae269a4"
+      },
+      "candidate_sha256": "1872d314b51feeeacf6e89574bd46fbab0ee7aaaaa65c0de7d50b72ded0846ca",
+      "passed": true,
+      "container_removed": true
+    },
+    "python_discovery": {
+      "ran": 1586,
+      "skipped": 16,
+      "passed": true,
+      "seconds": 291.242,
+      "new_nightly_tests_ran": true
+    },
+    "cloud_regressions": {
+      "ran": 953,
+      "passed": true,
+      "seconds": 45.031
+    },
+    "github_actions_on_final_head": null,
+    "method": "internal, local networkless containers"
+  }
 }

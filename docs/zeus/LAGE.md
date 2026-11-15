@@ -1,5 +1,33 @@
 # Läget och planen för Zeus
 
+## 15 november: K8:s M2 verifierad, nytt fullpass på aktuell main — Codex
+
+Tobias ”kör 1” återupptar den befintliga nattkandidaten. Main94b9 är
+integrerad med 316 och 318:s driftkvitto bevarade. Ingen ny PR, migration,
+produktionsinstallation eller ändring av molnflagga/schema har gjorts.
+
+Nykört i nätlösa PG16/PG17.6: 45 runnerkontroller och 15/15 riktade
+mutationer på båda versionerna. Per-steg-källhash, ACL och ägare stoppas
+före anrop; pågående cronjobb stoppar cutover. H1 före/efter mot de
+riktiga legacy-konsumenterna:17/17 på PG16. Ny unittest-ingång kör de
+riktiga SQL-proven i befintlig Python-CI; ingen workflowfil ändras.
+Lokalt1586 Pythonprov OK (16 skip; de två nattproven körda),953 molnprov
+OK. Dessa är intern verifiering, inte faktisk sluthead-CI eller Claude-ACK.
+
+Fullpass15:07–15:16UTC:185 riktiga sviter kvitterade,184 passerar,
+1459/1461 assertioner,0 timeouter,530,1sekunder. Endast299 är
+blocked_context0/2 under ägarens molnpaus.226 har36/36. Helheten är
+fortsatt failed och kommandot ger fel; blockerat räknas inte som grönt.
+288 main-filhashar är verifierade. Färsk native-katalog har184 sviter;
+main tillför316 och dess kända272-ersättning, uttryckligt versionsbundna.
+Första förkontrollens stopp på just272 är bevarat, inte grönförklarat.
+
+Kvar: faktisk sluthead-CI efter PR-plats, ny Claude-slutgranskning,
+acceptanskriterium för separata nattkontexter, native pg_cron, numrerad
+paketering och ordinarie införandegrindar. Codex äger fortsatt beredning;
+Claude granskar. Det avbrutna Supabase-kostnadsförsöket återstartas inte.
+Äldre noter nedan gäller sina daterade versioner.
+
 ## 15 november: nattfixens H1 rättad lokalt, ny slutgranskning återstår
 
 Codex har rättat Claudes H1-fynd om falskt gröna delpass på den befintliga

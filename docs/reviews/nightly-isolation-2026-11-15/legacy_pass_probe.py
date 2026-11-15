@@ -2,8 +2,8 @@
 """H1 A/B proof using the real legacy views/function in a disposable local DB.
 
 The 184 green suites are synthetic fixtures. No production connection, real
-suite performance claim, native pg_cron, or deployment. Requires local Docker
-and the historical b92369e3 Git object for the before-version.
+suite performance claim, native pg_cron, or deployment. Requires local Docker.
+The historical before-version is a checked-in fixture, also on shallow CI clones.
 """
 import argparse
 import hashlib
@@ -21,9 +21,11 @@ PACKAGE = pathlib.Path(__file__).resolve().parent
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--evidence', type=pathlib.Path, required=True)
+    parser.add_argument('--image', choices=('postgres:16-alpine', 'postgres:17.6-alpine'),
+                        default='postgres:17.6-alpine')
     args = parser.parse_args()
     name = 'zeus-nightfix-legacy-' + uuid.uuid4().hex[:10]
-    report = {'postgres': '17.6', 'network': 'none', 'production_calls': 0,
+    report = {'image': args.image, 'network': 'none', 'production_calls': 0,
               'real_legacy_consumers': True, 'synthetic_suites': 184, 'checks': []}
 
     def run(argv, **kw):
@@ -71,7 +73,7 @@ def main():
     step = 'BEGIN;SELECT zeus_natt.step();COMMIT;'
     try:
         p = run(['docker', 'run', '-d', '--rm', '--network', 'none', '--name', name,
-                 '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', 'postgres:17.6-alpine',
+                 '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', args.image,
                  '-c', 'jit=off', '-c', 'listen_addresses='])
         check('local networkless container started', p.returncode == 0)
         for _ in range(120):
@@ -118,10 +120,10 @@ def main():
           execute format('create function public.zeus_selftest_review_%s() returns table(test text,ok bool,detalj text) language sql as %L',
             lpad(n::text,3,'0'), 'select ''synthetic green'',true,''ok''');
           end loop;end$$;""")
-        old = run(['git', '-C', str(ROOT), 'show',
-                   'b92369e3661eabf856f116bdd9d799a7c0503875:'
-                   'docs/reviews/nightly-isolation-2026-11-15/runner.sql'])
-        check('historical before-version loaded', old.returncode == 0)
+        old = (PACKAGE / 'historical-runner.fixture.txt').read_text()
+        report['historical_before_sha256'] = hashlib.sha256(old.encode()).hexdigest()
+        check('historical before-version loaded', report['historical_before_sha256'] ==
+              'ba8cbda0471d67d9c7ba25e2ce58fc1f476c4160d53a829c00cb8374c271c633')
         candidate = (PACKAGE / 'runner.sql').read_text()
 
         def install(text):
@@ -133,7 +135,7 @@ def main():
             sql(catalog)
             check('fixture catalog has 184 suites', value('select jsonb_array_length(zeus_natt.catalog())') == '184')
 
-        install(old.stdout)
+        install(old)
         check('old interrupted command really failed', sql(prefix + step * 60 + 'select 1/0;', ok=False).returncode != 0)
         before = observation()
         report['before_partial'] = before

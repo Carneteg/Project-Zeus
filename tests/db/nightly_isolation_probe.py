@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Networkless PG17.6 regression probe. No connection string or production mode.
+"""Networkless PostgreSQL regression probe. No connection string or production mode.
 
 Run: python3 tests/db/nightly_isolation_probe.py [--evidence /absolute/file.json]
 Exercises one libpq simple-query message, matching cron.use_background_workers=off.
-Fixtures here test runner behaviour; they do not replace the 183 real suites.
+Fixtures here test runner behaviour; they do not replace the real suites.
 """
 import argparse
 import json
@@ -20,6 +20,8 @@ SQL = ROOT / "docs/reviews/nightly-isolation-2026-11-15"
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--evidence", type=pathlib.Path)
+    parser.add_argument("--image", choices=("postgres:16-alpine", "postgres:17.6-alpine"),
+                        default="postgres:17.6-alpine")
     args = parser.parse_args()
     name = "zeus-nightfix-regression-" + uuid.uuid4().hex[:10]
     results = []
@@ -42,10 +44,10 @@ def main():
             raise AssertionError(label)
         results.append(label)
 
-    report = {"image": "postgres:17.6-alpine", "network": "none", "checks": results}
+    report = {"image": args.image, "network": "none", "checks": results}
     try:
         r = run(["docker", "run", "-d", "--rm", "--network", "none", "--name", name,
-                 "-e", "POSTGRES_HOST_AUTH_METHOD=trust", "postgres:17.6-alpine",
+                 "-e", "POSTGRES_HOST_AUTH_METHOD=trust", args.image,
                  "-c", "jit=off", "-c", "listen_addresses="])
         if r.returncode:
             raise AssertionError(r.stderr)
@@ -148,8 +150,10 @@ def main():
             holder.communicate(timeout=10)
         acl_changed = command.replace("SELECT zeus_natt.start(); COMMIT;", "SELECT zeus_natt.start(); COMMIT; GRANT EXECUTE ON FUNCTION public.zeus_selftest_01_write() TO anon;")
         check("ACL drift stops pass", query(acl_changed, ok=False).returncode != 0 and value("select status from zeus_natt.pass order by started_at desc limit 1") == "catalog_changed")
+        check("ACL drift rejected before suite invocation", value("select status||':'||ok||'/'||totalt from zeus_natt.result where pass_id=" + latest + " order by ordinal limit 1") == "catalog_changed:0/1")
         changed = command.replace("SELECT zeus_natt.start(); COMMIT;", "SELECT zeus_natt.start(); COMMIT; CREATE OR REPLACE FUNCTION public.zeus_selftest_01_write() RETURNS TABLE(test text,ok bool,detalj text) LANGUAGE sql AS $$select 'changed',true,'changed'$$;")
         check("source drift stops pass", query(changed, ok=False).returncode != 0 and value("select status from zeus_natt.pass order by started_at desc limit 1") == "catalog_changed")
+        check("source drift rejected before suite invocation", value("select status||':'||ok||'/'||totalt from zeus_natt.result where pass_id=" + latest + " order by ordinal limit 1") == "catalog_changed:0/1")
         query("""
           create table public.context_case(mode text);
           insert into context_case values('context');
@@ -186,6 +190,10 @@ def main():
                            (ROOT / "supabase/migrations/145_nightly_selftests.sql").read_text(), re.S)[0]
         check("cutover refuses unknown legacy source", "nightly_cutover_unknown_legacy_source" in query("BEGIN;" + (SQL / "cutover.sql").read_text(), ok=False).stderr)
         query(legacy)
+        query("insert into cron.job_run_details values(3,'running');")
+        check("cutover refuses active run", "nightly_cutover_active_run" in query("BEGIN;" + (SQL / "cutover.sql").read_text(), ok=False).stderr)
+        check("rejected cutover preserves original job", value("select command from cron.job") == "select public.zeus_kor_sjalvtester_natt()")
+        query("delete from cron.job_run_details;")
         query((SQL / "cutover.sql").read_text())
         check("same cron job id and schedule", value("select jobid||'/'||schedule from cron.job") == "3/15 2 * * *")
         check("one cron job", value("select count(*) from cron.job") == "1")
@@ -199,6 +207,14 @@ def main():
         check("rollback restores old command", value("select command from cron.job") == "select public.zeus_kor_sjalvtester_natt()")
         query("update cron.job set command='someone else changed this';")
         check("rollback refuses changed command", query((SQL / "rollback.sql").read_text(), ok=False).returncode != 0)
+        # Independent fresh databases: each weakened guard must break its own
+        # behavioural scenario, rather than merely change a source-text check.
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("nightly_mutations", SQL / "mutation_probe.py")
+        mutations = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mutations)
+        report["mutations"] = mutations.exercise(query, SQL)
+        check("all runner mutations detected", all(x["detected"] for x in report["mutations"]))
         report["passed"] = True
     finally:
         run(["docker", "rm", "-f", name])
