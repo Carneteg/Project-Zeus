@@ -123,17 +123,18 @@ Punkt 1–3 kan gå i följd under samma dag. Punkt 4 och 5 kan gå parallellt, 
 **Taget i dag:**
 
 - Ett PG16-prov får sätta `isolerad_provning`, utom för Supabase-ytor, där en Supabase-gren krävs. Det är fråga 1 i designförslaget, besvarad som "ja med ytregel". Beslutet är muntligt och ännu inte infört i `docs/zeus/KVALITET.md`. Det hör till E4.
+- E1, dynamisk SQL: all dynamisk SQL som inte är en enda literal nekas innan klustret startar, och kvittot bär bara fasta felkoder (Tobias, 15 nov). 314 och 318 får därför sitt rollbackbevis via en Supabase-gren.
 
 **Väntar på Tobias:**
 
 | # | Beslut | Blockerar |
 |---|---|---|
-| 1 | Merge av #833 (drift-ja 316 och 317 är redan givet) | Etapp 1 ovan |
+| 1 | Inget: #833 mergades 17:17 och 316 är i drift. 317 följer efter kvittot. Merge-ja för #799, #832 och #834 är givet; de väntar på Codex-chattens läsning, eftersom Codex-boten har nått sin gräns | Etapp 1 ovan |
 | 2 | Drift-ja för 319 efter merge av #832 | Etapp 2 |
 | 3 | Att slå på molnet (`exekverare.molnet`) | Driftbeviset för 318, K7, K8 |
 | 4 | E2: workflowet `zeus-isolerat-prov.yml` (`workflow_run`, jobbuppdelningen och `checks: write`) | E3 och första kvittot |
 | 5 | Bootstrap för E3: manuell merge med ett 277-ärende, eller en annan väg | E3 |
-| 6 | Vad som räknas som bevis för kritisk ändring utan SQL. Förslaget är false tills vidare | E4 |
+| 6 | Vad som räknas som bevis för kritisk ändring utan SQL. Förslaget är `false` tills vidare | E4 |
 | 7 | Supabase-gren (E5): tak per körning och per månad, ett separat token och rätten att skapa och ta bort grenar | Supabase-ytor, E5 |
 | 8 | DB-bundet register (E6) som slutmål, och ordningen mellan 316 och E6 | E6 |
 | 9 | Vem som visar `zeus_pagar_nu` i Kommandobryggan | Backloggen |
