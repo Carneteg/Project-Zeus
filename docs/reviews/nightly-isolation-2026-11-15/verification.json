@@ -127,7 +127,7 @@
     "portable reconstruction caught CRLF normalization in two native function bodies; use JSON plus one simple-query message to preserve source hashes"
   ],
   "files_sha256": {
-    "docs/reviews/nightly-isolation-2026-11-15/README.md": "fe78473c8f6e1cbe68cfe96d535e39e4718b7629f074636e23ab1b1184957ed6",
+    "docs/reviews/nightly-isolation-2026-11-15/README.md": "37d52fd661ea65296ac6266ca00e84787a8faf171bcd1d885570a87fc8518aff",
     "docs/reviews/nightly-isolation-2026-11-15/cutover.sql": "6e25e59ec09dcb4b9d0fc2a6f468cbd70a0d57de0c99548ff1a942097450f7df",
     "docs/reviews/nightly-isolation-2026-11-15/native-catalog.json": "3eb66612ba76ce6e256e4340e78d78b624b73031599173a5bda304ce53c076c7",
     "docs/reviews/nightly-isolation-2026-11-15/native-test-fixture.json": "d616fe4ffb04378695e95330ad6de0cee4bbd4ee0b3d964b9b577d10fd566117",
@@ -138,7 +138,7 @@
     "docs/reviews/nightly-isolation-2026-11-15/settings.sql": "bff1328fb94eaeb066a94e9acecf89b8ea10cc6f47856753e88575a48d2153c2",
     "docs/reviews/nightly-isolation-2026-11-15/volume-fixture.sql": "8424a6face65ed7d56962e3dc899cdc7e5f436b59b055c8c0c9948bc93a8d7fe",
     "docs/zeus/IDEKO.md": "c95f55618a803b6024f9b760daba564a77f1fc988ae5175c58a25d05297d28c9",
-    "docs/zeus/LAGE.md": "b3c2503698cde9d9f86780dd0c273bc6c91ade92b1eff9283a3169af7cddb91e",
+    "docs/zeus/LAGE.md": "b9d2c70c3bea3e3db4d54dcb0e32c2a22c9c535c606a0116891bad7b2baf12f7",
     "tests/db/nightly_isolation_probe.py": "153ff61e5aceed5d708ce4e4e419d1542b7685ede4485bd50da4f5d441ad5c65"
   },
   "production_final_read": {
@@ -155,6 +155,11 @@
     "automatic_receipt_prs": [
       794,
       830
+    ],
+    "main_delta_files": [
+      "supabase/migrations/DRIFT_JA.json",
+      "tests/test_migration_318.py",
+      "tests/test_zeus_drift_godkand.py"
     ]
   }
 }

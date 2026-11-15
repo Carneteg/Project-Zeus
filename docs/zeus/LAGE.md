@@ -20,7 +20,8 @@ Produktionens senaste natt är fortfarande 68269, failed efter 120 sekunder;
 senaste sparade helhet 10 november. Lokala prov är inte native-/produktionsbevis.
 Slutläsningen 09:32 UTC visar 184 definitioner efter annat arbetsspårs
 318-införande; nattfunktionen och felet är oförändrade. Ny main 91fde006
-ändrar bara DRIFT_JA/STATUS jämfört med provbasen. PR-taket är fortsatt
+ändrar godkännandeposten och två testfiler, ingen runtime-SQL, jämfört
+med provbasen. PR-taket är fortsatt
 överskridet: sju vanliga och automatiska 794/830 vid slutläsningen;
 ingen ny PR öppnas. Codex äger fortsatt beredning efter plats i kön:
 Claude-slutläsning av exakt version, CI, native/pg_cron och återställning,
