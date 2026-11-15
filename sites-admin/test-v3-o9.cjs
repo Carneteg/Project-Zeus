@@ -95,8 +95,13 @@ assert.equal(ctx.ekCellAndel({ niva: 'zeus', budget_sek: null }), null, 'utan bu
 {
   ctx.satt('pulsData', new Map([[U(2), { lage: 'star_still' }]]));
   const r = { budget_bygge_sek: 500, forbrukat_bygge_sek: 380 };
-  const bygg = ctx.pfProjRad({ id: U(1), name: 'Refraim', status: 'aktiv', phase: 'Bygge' }, r);
-  assert(bygg.includes('faschip bygge">Bygge<') && bygg.includes('mc-puls moln') && bygg.includes('76 procent'), 'aktivt projekt: fas-etikett, pulsprick i fasfärg och budgetstapel');
+  // Etiketten är stationen ur projektens läge (308); pulspricken har fortfarande fasens färg.
+  const lr = { station: 'bygg', lage: 'zeus_arbetar', vantar_pa_dig: [], motsagelser: [] };
+  const bygg = ctx.pfProjRad({ id: U(1), name: 'Refraim', status: 'aktiv', phase: 'Bygge' }, r, lr);
+  assert(bygg.includes('faschip bygge">Bygg<') && bygg.includes('mc-puls moln') && bygg.includes('76 procent'), 'aktivt projekt: stationsetikett, pulsprick i fasfärg och budgetstapel');
+  // Utan läst läge är stationen okänd; board_projects.phase visas inte som station (Codex på #815, samma som tabellen).
+  const utanLage = ctx.pfProjRad({ id: U(1), name: 'Refraim', status: 'aktiv', phase: 'Bygge' }, r, undefined);
+  assert(utanLage.includes('>Station okänd<') && !utanLage.includes('>Bygge<'), 'okänt läge: station okänd, inte fasen');
   const still = ctx.pfProjRad({ id: U(2), name: 'Frisör', status: 'aktiv', phase: 'Analys' }, r);
   assert(still.includes('class="projrad stillast"') && still.includes('faschip stilla">Står still<'), 'står still ur pulsen, med text');
   const dod = ctx.pfProjRad({ id: U(3), name: 'Kain', status: 'dödad', phase: 'Bygge' }, r);
@@ -119,7 +124,7 @@ assert.equal(ctx.ekCellAndel({ niva: 'zeus', budget_sek: null }), null, 'utan bu
   assert(!/data-svar=/.test(h), 'lådan svarar inte; svaret ges på kortet');
 }
 const kalla49 = read('v3/src/js/49-portfolj.js');
-assert(!kalla49.includes('pulsLista()+ritaPortfolj') && kalla49.split('ritaPortfolj(pfData,pulsLista())').length === 3 && /pfProjRad\(p,radFor\(p\.id\)\)\)\.join\(''\)\+'<\/div>';\n h\+=puls;/.test(kalla49), 'F4: mätrad och projektrader före pulsen');
+assert(!kalla49.includes('pulsLista()+ritaPortfolj') && kalla49.split('ritaPortfolj(pfData,pulsLista())').length === 3 && /pfProjRad\(p,radFor\(p\.id\),lageFor\(p\.id\)\)\)\.join\(''\)\+'<\/div>';\n h\+=puls;/.test(kalla49), 'F4: mätrad och projektrader före pulsen');
 const kalla41 = read('v3/src/js/41-beslut.js');
 assert(kalla41.includes('data-beslut-detalj') && kalla41.includes('mcLadaSkal()') && kalla41.includes('class="beslut-lista"'), 'Beslutskön har kortlista, Detaljer-knapp och den delade lådan');
 assert(read('v3/src/js/40-hem.js').includes('mcRaknaUpp(vy)') && read('v3/src/js/40-hem.js').includes('Svara i Beslutskön'), 'Hem räknar upp och länkar besluten till Beslutskön');

@@ -46,7 +46,12 @@ Fyra lägen, ett per jobb:
   7. versionen i list_migrations, md5 av den lagrade satsen (statements[1]) = md5 av körtexten, en sats;
   8. självtesterna i drift (N/N);
   9. DDL-loggen (217): varje rad under körningen bär markören. Med 253:s DDL-vakt blir en körning utan Tobias ja
-     på drift_migration (senaste 24 timmarna) ett incidentärende; det redovisas som känt brus, inte som fel;
+     på drift_migration (senaste 24 timmarna) ett incidentärende; det redovisas som känt brus, inte som fel.
+     Med 314:s kvittokontroll (zeus_ddl_drift_kvitto_314) betyder ett ärende att kontrollen underkände körningens
+     post i schema_migrations: STOPP. Enda undantaget är 314:s egen installation, där satserna före vaktbytet
+     (exakt FORSTA_SATSER_314) ger ärendet ddl:migration:314 hos 253:s vakt. Med 314 stoppar också noll loggrader
+     när filen har schemaändringar (har_schemaandring: create, alter eller drop på toppnivå;
+     varje drop räknas, även på zeus_ddl_logg, eftersom vakten loggar varje drop);
  10. advisors mot förväntat läge (oförändrat, eller vad driftordningen anger: "Advisors väntas bli a/b/c/d");
  11. väntande larm efter körningen listas.
 
@@ -1338,6 +1343,80 @@ def har_arenden(sb):
     return bool(r and r[0].get("finns") is True)
 
 
+def har_kvittokontroll_314(sb):
+    """Sant när 314:s kvittokontroll (zeus_ddl_drift_kvitto_314) finns i drift."""
+    r = sb.rader("select to_regprocedure('public.zeus_ddl_drift_kvitto_314()') is not null as finns_314")
+    return bool(r and r[0].get("finns_314") is True)
+
+
+# 314:s egen installation: satserna före vaktbytet (kontrollens två funktioner, med object_identity som i
+# zeus_ddl_logg; triggern på zeus_ddl_logg loggas inte, läst i en simulerad körning)
+# loggas av 253:s vakt och ger ärendet ddl:migration:314. Inget annat godtas som väntat.
+FORSTA_SATSER_314 = ("public.zeus_ddl_egen_rad_314(pg_catalog.xid)", "public.zeus_ddl_drift_kvitto_314()")
+
+
+def forsta_satser_314(sb, marke, t0, egna_utanfor):
+    """Sant bara när varje rad utanför flödet under 314:s körning är en av FORSTA_SATSER_314 (CREATE FUNCTION, ett
+    objekt) med ärendet ddl:migration:314 från ddl_vakt, högst en rad per objekt."""
+    r = sb.rader(
+        "select count(*)::int as alla, count(distinct l.objekt[1]) filter (where l.kommando = 'CREATE FUNCTION'"
+        " and cardinality(l.objekt) = 1 and l.objekt[1] in (%s, %s) and a.kalla = 'ddl_vakt'"
+        " and a.signatur = 'ddl:migration:314')::int as vantade from zeus_ddl_logg l"
+        " left join zeus_arende a on a.id = l.arende_id"
+        " where l.tid >= %s::timestamptz and l.drift_marke is not distinct from %s and l.utanfor_flodet"
+        % (lit(FORSTA_SATSER_314[0]), lit(FORSTA_SATSER_314[1]), lit(t0), lit(marke)))
+    d = r[0] if r else {}
+    # Codex på #814: exakt mängden FORSTA_SATSER_314, varje objekt en gång, inget annat.
+    n = len(FORSTA_SATSER_314)
+    return egna_utanfor == n and d.get("alla") == n and d.get("vantade") == n
+
+
+# Satser som ger en rad i DDL-loggen (217/253): create, alter och drop på toppnivå. Inte create temp (vakten loggar
+# inte tillfälliga objekt), inte create eller alter som bara rör zeus_ddl_logg (vakten loggar inte sin egen logg),
+# inte satser som ddl_command_end inte körs för (_UTAN_HANDELSE), och inte grant/revoke/comment eller do-block (dynamisk DDL syns inte i skelettet). Fail-open bara åt hållet "ingen DDL
+# väntad".
+# DROP undantas aldrig, oavsett mål och antal mål (Codex på #814, flera mål): pg_event_trigger_ddl_commands() ger 0
+# rader för DROP, så v_alla = 0 och vaktens villkor "v_alla > 0 and cardinality(v_objekt) = 0" slår inte till;
+# vakten skriver en rad med tom objektlista. Även "drop table zeus_ddl_logg_a, zeus_ddl_logg_b" ger alltså en
+# loggrad, och noll rader efter en DROP betyder att vakten inte loggade.
+_SCHEMASATS = re.compile(r"^(create|alter|drop)\b", re.I)
+_TEMP = re.compile(r"^create\s+(?:or\s+replace\s+)?(?:global\s+|local\s+)?(?:temp|temporary)\b", re.I)
+# Codex på #831: ddl_command_end körs inte för event triggers och delade objekt (PostgreSQL 16, "Event Trigger
+# Firing Matrix"), så vakten ser dem inte. Provat i ett PG16-kluster: create, alter och drop av event trigger,
+# role, user, group, database och tablespace samt alter system ger ingen händelse. User mapping är inget delat
+# objekt och ger en händelse (create, alter och drop), så "user mapping" räknas som schemaändring.
+_UTAN_HANDELSE = re.compile(
+    r"^(?:(?:create|alter|drop)\s+(?:event\s+trigger|role|user(?!\s+mapping\b)|group|database|tablespace)"
+    r"|alter\s+system)\b", re.I)
+# Qodo på #814: bara satser vars mål är zeus_ddl_logg undantas (trigger på loggen, alter table på loggen), inte en
+# vy eller funktion som bara nämner tabellen.
+# Codex på #814: speglar exakt vaktens objektfilter (314, rad ~261): object_identity som börjar med
+# public.zeus_ddl_logg (tabellen och objekt vars namn börjar så) eller slutar med ' on public.zeus_ddl_logg'
+# (trigger, policy, regel på loggen). Ett index med annat namn loggas och undantas därför inte.
+_PA_LOGGEN = re.compile(
+    # Bara create och alter: varje DROP loggas av vakten (se ovan).
+    r"^(?:create|alter)\s+(?:or\s+replace\s+)?(?:constraint\s+)?"
+    r"(?:(?:trigger\s+(?:if\s+exists\s+)?[\w\"]+(?:\s+(?:before|after|instead\s+of)\s+[\w\s,]+?)?\s+on"
+    r"|policy\s+(?:if\s+exists\s+)?[\w\"]+\s+on"
+    r"|rule\s+(?:if\s+exists\s+)?[\w\"]+\s+(?:on|as\s+on\s+\w+\s+to))\s+(?:only\s+)?(?:public\.)?zeus_ddl_logg(?![\w.])"
+    # Prefixfiltret gäller alla objekttyper (Codex på #814): objektnamnet direkt efter typorden (function, table,
+    # materialized view, type, unique index ...) börjar med zeus_ddl_logg. "on" räknas aldrig som typord, så ett
+    # index med annat namn på loggen (som vakten loggar) undantas inte.
+    r"|(?:(?!on\b)[a-z_]+\s+){1,4}?(?:concurrently\s+)?(?:if\s+(?:not\s+)?exists\s+)?(?:only\s+)?"
+    # Codex på #814: bara ett mål i objektlistan (fail-closed om en create eller alter skulle ha flera).
+    r"(?:public\.)?zeus_ddl_logg\w*(?![\w.])(?!\s*,))", re.I | re.S)
+
+
+def har_schemaandring(text):
+    """Sant när filen har minst en sats på toppnivå som DDL-vakten loggar (se _SCHEMASATS)."""
+    for sats in sql_skelett(text).split(";"):
+        s = sats.strip()
+        if (_SCHEMASATS.match(s) and not _TEMP.match(s) and not _UTAN_HANDELSE.match(s)
+                and not _PA_LOGGEN.match(s)):
+            return True
+    return False
+
+
 def vantande_larm(sb, arenden):
     """Väntande larm från ddl_vakt och merge_vakt: frågor (217) och, med 253, öppna ärenden."""
     ut = []
@@ -1585,13 +1664,30 @@ class Korning:
             vakt253 = arenden or har_arenden(self.sb)
             if not ddl or d.get("andra") != 0:
                 raise Stopp("DDL-loggen har rader utan körningens markör under %s: %s" % (nr, k["ddl"]))
+            if not d.get("alla") and har_schemaandring(p["text"]) and har_kvittokontroll_314(self.sb):
+                # Codex på #814: med 314 ska en migration med schemaändringar ge loggrader; inga rader betyder att
+                # vakten inte loggade (och att ingen kvittokontroll köades).
+                raise Stopp("ingen DDL loggad under %s: migrationen har schemaändringar men DDL-loggen har inga rader "
+                            "med körningens markör" % nr)
             if d.get("egna_utanfor"):
                 if not vakt253:
                     raise Stopp("DDL-loggen räknar %s rader av körningen av %s som utanför flödet" % (
                         d.get("egna_utanfor"), nr))
-                k["incident"] = True
-                self.logg("%s: %s DDL-rader blev incidentärende hos 253:s DDL-vakt (inget gällande ja på "
-                          "drift_migration); känt brus" % (nr, d.get("egna_utanfor")))
+                if har_kvittokontroll_314(self.sb):
+                    # 314 (Qodo på #814): med kvittokontrollen betyder ett DDL-ärende att kontrollen underkände
+                    # körningens post i schema_migrations. Det enda väntade fallet är 314:s egen installation.
+                    # Qodo på #814: vid 314:s installation måste också vakten efter bytet ha loggat i flödet.
+                    if not (nr == "314" and (d.get("i_flodet") or 0) >= 1
+                            and forsta_satser_314(self.sb, k["marke"], t0, d.get("egna_utanfor"))):
+                        raise Stopp("DDL-vakten (314) underkände driftflödets kvitto för %s: %s DDL-rader blev "
+                                    "incidentärende" % (nr, d.get("egna_utanfor")))
+                    k["incident"] = True
+                    self.logg("314: %s DDL-rader före vaktbytet blev ärendet ddl:migration:314 hos 253:s vakt; "
+                              "väntat vid 314:s installation" % d.get("egna_utanfor"))
+                else:
+                    k["incident"] = True
+                    self.logg("%s: %s DDL-rader blev incidentärende hos 253:s DDL-vakt (inget gällande ja på "
+                              "drift_migration); känt brus" % (nr, d.get("egna_utanfor")))
             k["ddl_ok"] = True
             # Advisors.
             efter = advisor_hinkar(self.sb.advisors())
@@ -1634,7 +1730,10 @@ def status_rad(k):
     for field in ('paket_sha256', 'test_sha256'):
         if k.get(field):
             s += ' %s: %s.' % (field, k[field])
-    if k.get("incident"):
+    if k.get("incident") and k.get("nr") == "314":
+        s += (" De första satserna (före vaktbytet) loggades av 253:s DDL-vakt och gav ärendet ddl:migration:314;"
+              " väntat vid 314:s installation.")
+    elif k.get("incident"):
         s += " DDL-vakten (253) gjorde körningen till ett incidentärende: inget gällande ja på drift_migration."
     return s
 
@@ -1743,7 +1842,12 @@ def kvitto_md(k):
     for field in ('paket_sha256', 'test_sha256'):
         if k.get(field):
             lines += ['%s: `%s`.' % (field, k[field])]
-    if k.get("incident"):
+    if k.get("incident") and k.get("nr") == "314":
+        lines += ["## Väntat ärende: 314:s egen installation", "",
+                  "Satserna före vaktbytet (kontrollens funktioner) loggades av 253:s DDL-vakt och gav ärendet "
+                  "`ddl:migration:314` (källa `ddl_vakt`). Satserna efter bytet prövades av 314:s kvittokontroll. "
+                  "Ärendet stängs med hänvisning till det här kvittot.", ""]
+    elif k.get("incident"):
         lines += ["## Känt brus: incidentärende", "",
                   "253:s DDL-vakt godtar en körning med markören bara när Tobias ja på `drift_migration` för numret "
                   "är högst 24 timmar gammalt. Det fanns inte, så körningen blev ett incidentärende (`zeus_arende`, "
