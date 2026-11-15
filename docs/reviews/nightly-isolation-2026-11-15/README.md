@@ -152,3 +152,11 @@ Supabase-kostnadsförsök återstartas genom paketet. Cron-/driftändringen
 kräver ett konkret hashbundet ägarbeslut och befintligt driftflöde, först
 efter dessa bevis. Kontrollera en faktisk ny natt efter införandet och
 redovisa underhålls- och aktiveringsresultat separat.
+
+Slutläsning 09:32 UTC: produktionen har nu 184 definitioner efter ett annat
+arbetsspårs 318-införande. Cronjobb 3 och nattfunktionens gamla hash är
+oförändrade; natt68269 är fortsatt failed och senaste helhetslogg är10nov.
+Main91fde006 ändrar endast DRIFT_JA/STATUS mot den provade basen.
+Öppna PR: sju vanliga samt två automatiska kvitton794/830, fortfarande
+över taket. Detta kandidatpaket har ingen PR eller fyra kodjobb i CI;
+Vercel Preview Comments på första publicerade versionen är inget sådant CI-bevis.
