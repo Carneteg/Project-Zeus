@@ -18,14 +18,17 @@
 --        zeus_projektanalys_avsnitt_spara(p_task uuid, p_avsnitt text, p_innehall jsonb)  ett färdigt avsnitt, löpande
 --        zeus_projektanalys_delsvar_spara(p_task uuid, p_text text)                      modellens text, också avklippt
 --      Båda godtar bara ett analysuppdrag ([TEXTLÄGE] [PROJEKTANALYS <projekt>] omgång N mall M) som kör (claimed eller
---      running) för ett projekt som följer baslinjen, ett känt avsnitt för mallen, högst 20 000 tecken per avsnitt.
---      Nyckeltvätten (243:s zeus_kanvas_utan_nycklar) körs på varje text i avsnittet: en hemlighet sparas aldrig
---      (avsnittet sparas tvättat och märkt tvattad). Ägarens fält i framtid
+--      running) för ett projekt som följer baslinjen, ett känt avsnitt för mallen, högst 20 000 tecken per avsnitt
+--      (före och efter tvätten, så att tabellens regel aldrig slår till vid insert).
+--      Nyckeltvätten (243:s zeus_kanvas_utan_nycklar) körs på varje text och varje objektnyckel i avsnittet: en
+--      hemlighet sparas aldrig (avsnittet sparas tvättat och märkt tvattad); blir två nycklar i samma objekt lika
+--      efter tvätten nekas avsnittet. Ägarens fält i framtid
 --      (agarens_direktiv, agarens_ord) tas bort som i 237. Ett nekat anrop ger status nekad med orsaken och en händelse;
 --      inget kastas, så att en körning aldrig stoppas av sparandet.
 --   3. Uppsamlingen: triggern zeus_projektanalys_ur_uppdrag_z318 på agent_tasks (efter 237:s trigger, samma villkor
 --      men också failed och cancelled) läser result när ett analysuppdrag avslutas utan sparad baslinje (failed,
---      cancelled, eller completed men nekat) och sparar varje helt avsnitt (källa resultat). Läsaren
+--      cancelled, eller completed men nekat) och sparar varje helt avsnitt (källa resultat), vart och ett i en egen
+--      deltransaktion, så att ett fel i ett avsnitt aldrig rullar tillbaka de andra. Läsaren
 --      zeus_projektanalys_delar_318 tar de avsnitt som är hela också när JSON-blocket är avklippt, och packar upp svaret
 --      som strukturerad utdata ({"summary": "..."}), också avklippt. En händelse projektanalys_delrapport_sparad säger
 --      vad som sparades (inget innehåll), också när inget kunde sparas; ett fel ger projektanalys_delrapport_fel med
@@ -45,8 +48,9 @@
 --
 -- Källkontroll före allt (som 313 och 314): zeus_projektanalys_begar och zeus_projektanalys_ur_uppdrag ska vara 265:s
 -- (md5 av prosrc, lästa i drift 2026-11-15) eller exakt 318:s, och varje befintlig 318-funktion (också självtestet),
--- triggrarna och tabellens kolumner ska vara exakt 318:s; annars stannar migrationen utan att något 318-objekt skapats.
--- Självtest zeus_selftest_rapport_loppande_318 (14 delar, rullas tillbaka). Mutationsprov tests/db/rapport_loppande_318.sql.
+-- triggrarna och tabellens kolumner, identity, not null, regler (primärnyckel, främmande nycklar, unika regler och
+-- check-regler) och RLS ska vara exakt 318:s; annars stannar migrationen utan att något 318-objekt skapats.
+-- Självtest zeus_selftest_rapport_loppande_318 (17 delar, rullas tillbaka). Mutationsprov tests/db/rapport_loppande_318.sql.
 -- Återställning: supabase/rollback/318_rapport_loppande.sql.
 -- Rättigheter: zeus_projektanalys_avsnitt_spara och zeus_projektanalys_delsvar_spara bara service_role; namnlistan
 -- zeus_projektanalys_avsnitt_namn_318 (ingen security definer) authenticated och service_role för vyn; alla andra nya
@@ -83,16 +87,16 @@ begin
   for f in select * from (values ('zeus_projektanalys_avsnitt_namn_318(integer,boolean)', '3702b683dc1cc8b2f341fa7e34e6ef06'),
                                   ('zeus_projektanalys_avsnitt_guard_318()', '84a459a2ac5dd7576ecc777f4385278c'),
                                   ('zeus_projektanalys_delar_318(text)', 'e705b70d73fc0323792105be86364222'),
-                                  ('zeus_projektanalys_tvatta_318(jsonb)', 'f2cb58fc794548d215f593d55da25d1c'),
-                                  ('zeus_projektanalys_avsnitt_skriv_318(uuid,text,jsonb,text,integer)', '812e7252ee3438609e25d699517b9057'),
+                                  ('zeus_projektanalys_tvatta_318(jsonb)', 'ce1a7c6484a7c347f32fc62b67d0949b'),
+                                  ('zeus_projektanalys_avsnitt_skriv_318(uuid,text,jsonb,text,integer)', '09485b96ea2b4bd8948ae3dbc3ebdf1d'),
                                   ('zeus_projektanalys_avsnitt_spara(uuid,text,jsonb)', 'd974e16d6e2ab5b3e4500d25680eac83'),
-                                  ('zeus_projektanalys_text_spara_318(uuid,text,text,integer)', '30688b4c57064d28e052facc338a22f1'),
+                                  ('zeus_projektanalys_text_spara_318(uuid,text,text,integer)', '78f37e9324e60dcbfd200ceca865d878'),
                                   ('zeus_projektanalys_delsvar_spara(uuid,text)', '256115b9445bf2be5340d866ac7b3480'),
                                   ('zeus_projektanalys_ur_misslyckat_318()', '08150720fef2d4ee87e8f1e5a93d212f'),
                                   ('zeus_projektanalys_sparade_318(uuid,integer)', '617c4522c4328063d661d06ec3e76de8'),
                                   ('zeus_projektanalys_fortsattning_318(uuid,integer)', 'ea4135e29a58b6258e2f9b83821b94b4'),
                                   ('zeus_projektanalys_fortsatt_318(uuid,uuid,text,jsonb)', 'c97d78b97f105cab4de112ba0db98570'),
-                                  ('zeus_selftest_rapport_loppande_318()', '567a2e2c524125cca6a58e3477f0e5d9')) x(sig, md5) loop
+                                  ('zeus_selftest_rapport_loppande_318()', '40b486c6a6437cd9d1f9a5a33fd23e25')) x(sig, md5) loop
     select md5(prosrc) into v from pg_proc where oid = to_regprocedure(f.sig);
     if to_regprocedure(f.sig) is not null and v is distinct from f.md5 then
       raise exception '318: % har en okänd källtext (md5 %) före ändringen. Ingenting ändrat.', f.sig, v;
@@ -111,6 +115,35 @@ begin
       from pg_attribute a where a.attrelid = 'zeus_projektanalys_avsnitt'::regclass and a.attnum > 0 and not a.attisdropped;
     if v is distinct from 'id bigint, project_id uuid, task_id uuid, forsok integer, omgang integer, mall_version integer, avsnitt text, version integer, innehall jsonb, innehall_md5 text, kalla text, tvattad boolean, skapad_at timestamp with time zone' then
       raise exception '318: tabellen zeus_projektanalys_avsnitt har andra kolumner (%) före ändringen. Ingenting ändrat.', v;
+    end if;
+    select string_agg(a.attname || case a.attidentity when 'a' then ' identity always' when 'd' then ' identity by default' else '' end
+                      || case when a.attnotnull then ' not null' else '' end, ', ' order by a.attnum) into v
+      from pg_attribute a where a.attrelid = 'zeus_projektanalys_avsnitt'::regclass and a.attnum > 0 and not a.attisdropped;
+    if v is distinct from 'id identity always not null, project_id not null, task_id not null, forsok not null, omgang not null, mall_version not null, avsnitt not null, version not null, innehall not null, innehall_md5 not null, kalla not null, tvattad not null, skapad_at not null' then
+      raise exception '318: tabellen zeus_projektanalys_avsnitt har en annan identity eller not null (%) före ändringen. Ingenting ändrat.', v;
+    end if;
+    -- Reglerna (primärnyckel, främmande nycklar, unika och check), utan not null-raderna som Postgres 18 lägger i
+    -- pg_constraint; public. tas bort så att jämförelsen inte beror på search_path.
+    select string_agg(c.conname || ' ' || c.contype::text || ' ' || regexp_replace(regexp_replace(pg_get_constraintdef(c.oid), '\mpublic\.', '', 'g'), '\s+', ' ', 'g'),
+                      '; ' order by c.conname) into v
+      from pg_constraint c where c.conrelid = 'zeus_projektanalys_avsnitt'::regclass and c.contype <> 'n';
+    if v is distinct from 'zeus_projektanalys_avsnitt_avsnitt_check c CHECK ((avsnitt ~ ''^[a-z_]{2,40}$''::text)); '
+                        || 'zeus_projektanalys_avsnitt_ett_per_forsok u UNIQUE (task_id, forsok, avsnitt); '
+                        || 'zeus_projektanalys_avsnitt_forsok_check c CHECK ((forsok >= 0)); '
+                        || 'zeus_projektanalys_avsnitt_innehall_check c CHECK (((jsonb_typeof(innehall) = ANY (ARRAY[''object''::text, ''array''::text, ''string''::text])) AND (length((innehall)::text) <= 20000))); '
+                        || 'zeus_projektanalys_avsnitt_kalla_check c CHECK ((kalla = ANY (ARRAY[''lopande''::text, ''delsvar''::text, ''resultat''::text]))); '
+                        || 'zeus_projektanalys_avsnitt_mall_version_check c CHECK ((mall_version >= 1)); '
+                        || 'zeus_projektanalys_avsnitt_md5 c CHECK ((innehall_md5 = md5((innehall)::text))); '
+                        || 'zeus_projektanalys_avsnitt_omgang_check c CHECK ((omgang >= 1)); '
+                        || 'zeus_projektanalys_avsnitt_pkey p PRIMARY KEY (id); '
+                        || 'zeus_projektanalys_avsnitt_project_id_fkey f FOREIGN KEY (project_id) REFERENCES board_projects(id); '
+                        || 'zeus_projektanalys_avsnitt_task_id_fkey f FOREIGN KEY (task_id) REFERENCES agent_tasks(id); '
+                        || 'zeus_projektanalys_avsnitt_version u UNIQUE (project_id, avsnitt, version); '
+                        || 'zeus_projektanalys_avsnitt_version_check c CHECK ((version >= 1))' then
+      raise exception '318: tabellen zeus_projektanalys_avsnitt har andra regler (%) före ändringen. Ingenting ändrat.', v;
+    end if;
+    if not (select c.relrowsecurity from pg_class c where c.oid = 'zeus_projektanalys_avsnitt'::regclass) then
+      raise exception '318: tabellen zeus_projektanalys_avsnitt saknar RLS före ändringen. Ingenting ändrat.';
     end if;
     if exists (select 1 from pg_trigger t where t.tgrelid = 'zeus_projektanalys_avsnitt'::regclass and not t.tgisinternal
                  and not ((t.tgname, t.tgtype) in (('zeus_projektanalys_avsnitt_guard', 31), ('zeus_projektanalys_avsnitt_guard_truncate', 34))
@@ -298,23 +331,34 @@ end $$;
 revoke all on function zeus_projektanalys_delar_318(text) from public, anon, authenticated, service_role;
 
 -- ================================================================ 3. skrivningen
--- 243:s nyckeltvätt på varje sträng i ett avsnitt (värden, inte fältnamn), rekursivt.
+-- 243:s nyckeltvätt på varje sträng i ett avsnitt, både värden och objektnycklar, rekursivt. Blir två nycklar i samma
+-- objekt lika efter tvätten kastas felkoden ZK318 (utan nycklarna i texten); skrivningen gör det till ett nekat avsnitt.
 create or replace function zeus_projektanalys_tvatta_318(j jsonb)
 returns jsonb language plpgsql immutable set search_path = public as $$
+declare
+  n int;
+  nd int;
 begin
+  if jsonb_typeof(j) = 'object' then
+    select count(*), count(distinct zeus_kanvas_utan_nycklar(e.key)) into n, nd from jsonb_each(j) e;
+    if nd < n then
+      raise exception using errcode = 'ZK318', message = 'zeus_spärr: två nycklar i avsnittet blir lika efter nyckeltvätten (318)';
+    end if;
+    return coalesce((select jsonb_object_agg(zeus_kanvas_utan_nycklar(e.key), zeus_projektanalys_tvatta_318(e.value))
+                       from jsonb_each(j) e), '{}'::jsonb);
+  end if;
   return case jsonb_typeof(j)
     when 'string' then to_jsonb(zeus_kanvas_utan_nycklar(j #>> '{}'))
     when 'array' then coalesce((select jsonb_agg(zeus_projektanalys_tvatta_318(e.value) order by e.ordinality)
                                   from jsonb_array_elements(j) with ordinality e), '[]'::jsonb)
-    when 'object' then coalesce((select jsonb_object_agg(e.key, zeus_projektanalys_tvatta_318(e.value))
-                                   from jsonb_each(j) e), '{}'::jsonb)
     else j end;
 end $$;
 revoke all on function zeus_projektanalys_tvatta_318(jsonb) from public, anon, authenticated, service_role;
 
 -- En skrivning per försök och avsnitt. p_kalla: lopande och delsvar (agenten, medan uppdraget kör) eller resultat
 -- (uppsamlingen, när uppdraget har avslutats, med försöket som gav svaret). Kastar aldrig för fel indata: svaret är status sparad, finns,
--- konflikt eller nekad (med orsak).
+-- konflikt eller nekad (med orsak). Längden prövas före tvätten (ingen tvätt av för stora avsnitt) och efter den, eftersom
+-- tvättens markörer kan göra texten längre än tabellens gräns.
 create or replace function zeus_projektanalys_avsnitt_skriv_318(p_task uuid, p_avsnitt text, p_innehall jsonb, p_kalla text,
                                                                 p_forsok int default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -375,11 +419,18 @@ begin
   if length(v_text) > 20000 then
     return jsonb_build_object('status', 'nekad', 'avsnitt', p_avsnitt, 'orsak', 'avsnittet är längre än 20 000 tecken');
   end if;
-  -- Ingen hemlighet sparas: 243:s nyckeltvätt på varje text i avsnittet (en text i taget, så att JSON består).
-  v_ren := zeus_projektanalys_tvatta_318(v_innehall)::text;
+  -- Ingen hemlighet sparas: 243:s nyckeltvätt på varje text och nyckel i avsnittet (en i taget, så att JSON består).
+  begin
+    v_ren := zeus_projektanalys_tvatta_318(v_innehall)::text;
+  exception when sqlstate 'ZK318' then
+    return jsonb_build_object('status', 'nekad', 'avsnitt', p_avsnitt, 'orsak', 'två nycklar i avsnittet blir lika efter nyckeltvätten');
+  end;
   if v_ren is distinct from v_text then
     v_innehall := v_ren::jsonb;
     v_tvattad := true;
+  end if;
+  if length(v_innehall::text) > 20000 then
+    return jsonb_build_object('status', 'nekad', 'avsnitt', p_avsnitt, 'orsak', 'avsnittet är längre än 20 000 tecken efter nyckeltvätten');
   end if;
   v_forsok := coalesce(p_forsok, t.forsok, 0);
   perform pg_advisory_xact_lock(hashtextextended('zeus_projektanalys_avsnitt_318:' || p, 318));
@@ -414,17 +465,24 @@ end $$;
 revoke all on function zeus_projektanalys_avsnitt_spara(uuid, text, jsonb) from public, anon, authenticated;
 grant execute on function zeus_projektanalys_avsnitt_spara(uuid, text, jsonb) to service_role;
 
--- Läsaren och skrivningen för en hel text (källan delsvar eller resultat). Ger listan med varje avsnitts utfall.
+-- Läsaren och skrivningen för en hel text (källan delsvar eller resultat). Ger listan med varje avsnitts utfall. Varje
+-- avsnitt skrivs i en egen deltransaktion: ett oväntat fel gör just det avsnittet nekat och rullar aldrig tillbaka de andra.
 create or replace function zeus_projektanalys_text_spara_318(p_task uuid, p_text text, p_kalla text, p_forsok int default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   d jsonb := zeus_projektanalys_delar_318(p_text);
   k text;
   v jsonb;
+  r jsonb;
   ut jsonb := '[]'::jsonb;
 begin
   for k, v in select e.key, e.value from jsonb_each(d) e order by e.key loop
-    ut := ut || jsonb_build_array(zeus_projektanalys_avsnitt_skriv_318(p_task, k, v, p_kalla, p_forsok) - 'id');
+    begin
+      r := zeus_projektanalys_avsnitt_skriv_318(p_task, k, v, p_kalla, p_forsok);
+    exception when others then
+      r := jsonb_build_object('status', 'nekad', 'avsnitt', left(k, 40), 'orsak', 'avsnittet kunde inte sparas (' || sqlstate || ')');
+    end;
+    ut := ut || jsonb_build_array(r - 'id');
   end loop;
   return jsonb_build_object('kalla', p_kalla, 'tecken', length(p_text),
                             'sparade', (select count(*) from jsonb_array_elements(ut) x where x ->> 'status' = 'sparad'),
@@ -754,7 +812,7 @@ create or replace function zeus_selftest_rapport_loppande_318()
 returns table (test text, ok boolean, detalj text)
 language plpgsql security definer set search_path = public as $$
 declare
-  m text[] := array_fill(null::text, array[14]);
+  m text[] := array_fill(null::text, array[17]);
   rubriker text[] := array[
     'avsnitten per mall, tabellen med RLS och ägarens läspolicy, RPC:erna bara för service_role',
     'läsaren tar de hela avsnitten ur ett avklippt JSON-block',
@@ -769,8 +827,11 @@ declare
     'delrapporten visar de sparade avsnitten, vad som saknas och citat_provade okänt (null, aldrig 0)',
     'nästa analysuppdrag fortsätter från de sparade avsnitten, före utdragen',
     'ett svar utan de sparade avsnitten blir en hel baslinje som prövas som förut, och delrapporten töms',
-    'raden SPARADE AVSNITT räknas bara före utdragen'];
-  ws uuid; pm uuid; p2 uuid; t uuid; t2 uuid; tx uuid; tf uuid; g text; n int; r jsonb; r2 jsonb; i int;
+    'raden SPARADE AVSNITT räknas bara före utdragen',
+    'en hemlighet i en objektnyckel sparas aldrig, och nycklar som blir lika efter tvätten nekas utan fel',
+    'längden prövas efter nyckeltvätten: ett avsnitt nära gränsen med korta hemligheter nekas före insert',
+    'ett nekat eller trasigt avsnitt i uppsamlingen rullar aldrig tillbaka de andra avsnitten'];
+  ws uuid; pm uuid; p2 uuid; p3 uuid; t3 uuid; v_lang jsonb; v_lika jsonb; t uuid; t2 uuid; tx uuid; tf uuid; g text; n int; r jsonb; r2 jsonb; i int;
   id1 bigint; id2 bigint; a zeus_projektanalys; d record;
   v_rapport jsonb; v_avsikt jsonb; v_framtid jsonb; v_gap jsonb; v_hel text; v_avklippt text; v_syfte2 jsonb;
 begin
@@ -783,17 +844,19 @@ begin
     -- Ett projekt med baslinje och en omgång utdrag (som 263 och 265).
     insert into board_projects (name, thesis, status) values ('Rapport 318', 'Prov för 318.', 'aktiv') returning id into pm;
     insert into board_projects (name, thesis, status) values ('Rapport 318 utan svar', 'Prov för 318.', 'aktiv') returning id into p2;
+    insert into board_projects (name, thesis, status) values ('Rapport 318 tvätt', 'Prov för 318.', 'aktiv') returning id into p3;
     perform set_config('zeus.forstaelse_fn', '1', true);
-    insert into zeus_projekt_forstaelse (project_id, kalla) values (pm, 'svep'), (p2, 'svep') on conflict (project_id) do nothing;
+    insert into zeus_projekt_forstaelse (project_id, kalla) values (pm, 'svep'), (p2, 'svep'), (p3, 'svep') on conflict (project_id) do nothing;
     insert into zeus_projekt_underlag_ko (project_id, behovs, omgang, retry_at)
-    values (pm, false, 1, now() + interval '1 day'), (p2, false, 1, now() + interval '1 day')
+    values (pm, false, 1, now() + interval '1 day'), (p2, false, 1, now() + interval '1 day'), (p3, false, 1, now() + interval '1 day')
       on conflict (project_id) do update set behovs = false, omgang = 1, retry_at = now() + interval '1 day';
     insert into zeus_projekt_utdrag (project_id, omgang, kalla, sokvag, sha, text, last) values
       (pm, 1, 'repo', 'README.md', repeat('a', 40),
        E'# Prov 318\nGrundarbeslut 4: appen är gratis för alla medlemmar.\nPiloten körs med tio testare i Göteborg.\nAppen har inga betalande kunder ännu.', true),
       (pm, 1, 'repo', 'package.json', repeat('b', 40), '{"dependencies": {"next": "15.0.0", "@supabase/supabase-js": "2.45.0"}}', true),
       (pm, 1, 'struktur', '(struktur)', null, E'README.md\npackage.json\nsrc/index.ts', true),
-      (p2, 1, 'repo', 'README.md', repeat('c', 40), 'Prov 318 utan svar.', true);
+      (p2, 1, 'repo', 'README.md', repeat('c', 40), 'Prov 318 utan svar.', true),
+      (p3, 1, 'repo', 'README.md', repeat('d', 40), 'Prov 318 tvätt.', true);
     perform set_config('zeus.forstaelse_fn', '', true);
 
     v_rapport := jsonb_build_object(
@@ -1136,17 +1199,86 @@ begin
     exception when others then m[14] := 'avbröts: ' || sqlerrm;
     end;
 
+    -- Ett eget analysuppdrag för delarna 15-17 (påverkar inte delarna ovan).
+    t3 := zeus_projektanalys_begar(p3, null);
+    update agent_tasks set status = 'running', started_at = now() where id = t3;
+    -- Två nycklar som båda blir token=[nyckel borttagen].
+    v_lika := jsonb_build_object('finns', true, 'text', 'x', 'token=sk-318aaaaaaaaaaaaaaaaaaaa', 1, 'token=sk-318bbbbbbbbbbbbbbbbbbbb', 2);
+    -- Nära gränsen: 19 990 tecken före tvätten, två korta hemligheter (pw=a, pw=b) som blir längre efter den.
+    v_lang := jsonb_build_array(jsonb_build_object('text', 'pw=a pw=b '));
+    v_lang := jsonb_build_array(jsonb_build_object('text', 'pw=a pw=b ' || repeat('x', 19990 - length(v_lang::text))));
+
+    -- 15. Objektnycklarna tvättas; nycklar som blir lika nekas med orsak, utan att något kastas.
+    begin
+      r := zeus_projektanalys_avsnitt_spara(t3, 'nulage', jsonb_build_object('finns', jsonb_build_array('En app.'),
+             'token=sk-318abcdefghijklmnopq', jsonb_build_array(jsonb_build_object('password=hunter2-318-nyckel', 'x'))));
+      g := (select innehall::text from zeus_projektanalys_avsnitt where id = (r ->> 'id')::bigint);
+      if r ->> 'status' <> 'sparad' or not (r ->> 'tvattad')::boolean or g is null
+         or position('sk-318abc' in g) > 0 or position('hunter2-318' in g) > 0
+         or not ((select innehall from zeus_projektanalys_avsnitt where id = (r ->> 'id')::bigint) ? 'token=[nyckel borttagen]') then
+        m[15] := 'en hemlighet i en nyckel sparades: ' || coalesce(r::text, '') || ' ' || coalesce(left(g, 200), '');
+      end if;
+      n := (select count(*) from zeus_projektanalys_avsnitt where task_id = t3);
+      for d in select * from (values ('admin_sida', v_lika), ('kritiska_steg', jsonb_build_array(jsonb_build_object('text', 'y'), v_lika))) x(avsnitt, innehall) loop
+        r := zeus_projektanalys_avsnitt_spara(t3, d.avsnitt, d.innehall);
+        if r ->> 'status' <> 'nekad' or position('blir lika efter nyckeltvätten' in coalesce(r ->> 'orsak', '')) = 0
+           or position('sk-318' in r::text) > 0 then
+          m[15] := coalesce(m[15] || '; ', '') || d.avsnitt || ' med lika nycklar gav ' || r::text;
+        end if;
+      end loop;
+      if (select count(*) from zeus_projektanalys_avsnitt where task_id = t3) <> n
+         or (select count(*) from agent_events where task_id = t3 and event_type = 'projektanalys_avsnitt_nekad'
+               and data ->> 'orsak' like '%blir lika%') <> 2 then
+        m[15] := coalesce(m[15] || '; ', '') || 'nekandet sparade en rad eller loggades inte';
+      end if;
+    exception when others then m[15] := 'avbröts: ' || sqlerrm;
+    end;
+
+    -- 16. Längden efter tvätten.
+    begin
+      r := zeus_projektanalys_avsnitt_spara(t3, 'risker', v_lang);
+      if length(v_lang::text) <> 19990 or length(zeus_projektanalys_tvatta_318(v_lang)::text) <= 20000 then
+        m[16] := 'provet är fel byggt: ' || length(v_lang::text) || ' och ' || length(zeus_projektanalys_tvatta_318(v_lang)::text) || ' tecken';
+      elsif r ->> 'status' <> 'nekad' or position('efter nyckeltvätten' in coalesce(r ->> 'orsak', '')) = 0
+         or exists (select 1 from zeus_projektanalys_avsnitt where task_id = t3 and avsnitt = 'risker') then
+        m[16] := 'ett avsnitt som blev för långt i tvätten gav ' || r::text;
+      end if;
+    exception when others then m[16] := 'avbröts: ' || sqlerrm;
+    end;
+
+    -- 17. Uppsamlingen: ett för långt avsnitt och ett med lika nycklar i samma result rullar inte tillbaka det hela.
+    begin
+      n := (select forsok from agent_tasks where id = t3);
+      update agent_tasks set status = 'failed', error = 'Modellsvaret nådde max_tokens.',
+             result = E'Kort motivering.\n```json\n' || jsonb_build_object('rapport', jsonb_build_object(
+                        'primart_syfte', v_rapport -> 'primart_syfte', 'risker', v_lang, 'integration', v_lika))::text || E'\n```'
+       where id = t3;
+      if not exists (select 1 from zeus_projektanalys_avsnitt where task_id = t3 and avsnitt = 'primart_syfte' and kalla = 'resultat' and forsok = n)
+         or exists (select 1 from zeus_projektanalys_avsnitt where task_id = t3 and avsnitt in ('risker', 'integration'))
+         or exists (select 1 from agent_events where task_id = t3 and event_type = 'projektanalys_delrapport_fel')
+         or not exists (select 1 from agent_events e where e.task_id = t3 and e.event_type = 'projektanalys_delrapport_sparad'
+                          and e.data ->> 'kalla' = 'resultat' and (e.data ->> 'sparade')::int = 1
+                          and (select count(*) from jsonb_array_elements(e.data -> 'avsnitt') x
+                                where x ->> 'avsnitt' in ('risker', 'integration') and x ->> 'status' = 'nekad') = 2) then
+        m[17] := 'uppsamlingen rullade tillbaka eller sparade fel: '
+                 || coalesce((select string_agg(avsnitt || '/' || kalla, ', ') from zeus_projektanalys_avsnitt where task_id = t3 and kalla = 'resultat'), 'inga')
+                 || ' ' || coalesce((select event_type || ' ' || left(data::text, 300) from agent_events where task_id = t3
+                                      and event_type like 'projektanalys_delrapport%' order by id desc limit 1), 'ingen händelse');
+      end if;
+    exception when others then m[17] := 'avbröts: ' || sqlerrm;
+    end;
+
     raise exception 'zeus_selftest_rollback';
   exception when others then
     if sqlerrm <> 'zeus_selftest_rollback' then
-      for i in 1..14 loop m[i] := coalesce(m[i], 'avbröts: ' || sqlerrm); end loop;
+      for i in 1..17 loop m[i] := coalesce(m[i], 'avbröts: ' || sqlerrm); end loop;
     end if;
   end;
   perform set_config('request.jwt.claims', '', true);
   perform set_config('zeus.forstaelse_fn', '', true);
   perform set_config('zeus.avsnitt_fn_318', '', true);
   perform set_config('zeus.uppdrag_fn', '', true);
-  for i in 1..14 loop
+  for i in 1..17 loop
     test := rubriker[i]; ok := m[i] is null; detalj := coalesce(m[i], 'ok');
     return next;
   end loop;

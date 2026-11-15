@@ -1,5 +1,5 @@
 -- 318: mutationsprov för "Rapporten kan inte dö tyst" (Projektresan del 1). Självtestet zeus_selftest_rapport_loppande_318
--- ska vara grönt i alla 14 delar. Varje mutation tar bort en av 318:s regler i den installerade funktionen eller vyn och
+-- ska vara grönt i alla 17 delar. Varje mutation tar bort en av 318:s regler i den installerade funktionen eller vyn och
 -- ska ge rött i just den delen; selftest.sh räknar raderna "... fångas av ...". Varje mutation görs i en egen
 -- transaktion och rullas tillbaka. Körs av tests/db/selftest.sh.
 \set ON_ERROR_STOP on
@@ -11,7 +11,7 @@ begin
     if r.ok is not true then fel := fel || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
   end loop;
   if fel <> '' then raise exception '318: självtestet är rött: %', fel; end if;
-  if n <> 14 then raise exception '318: självtestet gav % rader, väntade 14', n; end if;
+  if n <> 17 then raise exception '318: självtestet gav % rader, väntade 17', n; end if;
 end $$;
 
 create function pg_temp.rott(p_mutation text, p_fall int[]) returns text language plpgsql as $$
@@ -31,6 +31,14 @@ begin
   if position(p_gammal in v_def) = 0 then raise exception 'mutationen (%) hittar inte texten', p_namn; end if;
   execute replace(v_def, p_gammal, p_ny);
   return pg_temp.rott(p_namn, p_fall);
+end $$;
+-- Ändrar en funktion utan att pröva självtestet (förberedelse för en mutation som kräver två ändringar).
+create function pg_temp.andra318(p_fn text, p_gammal text, p_ny text) returns void
+language plpgsql as $$
+declare v_def text := pg_get_functiondef(p_fn::regprocedure);
+begin
+  if position(p_gammal in v_def) = 0 then raise exception 'förberedelsen hittar inte texten i %', p_fn; end if;
+  execute replace(v_def, p_gammal, p_ny);
 end $$;
 create function pg_temp.mutera318_vy(p_gammal text, p_ny text, p_fall int[], p_namn text) returns text
 language plpgsql as $$
@@ -129,4 +137,40 @@ rollback;
 begin;
 select pg_temp.mutera318('zeus_projektanalys_fortsatt_318(uuid,uuid,text,jsonb)', 'where a.project_id = p order by a.id',
                          'order by a.id', array[14], 'annat projekts avsnitt');
+rollback;
+-- 18. Objektnycklarna tvättas inte (bara värdena).
+begin;
+select pg_temp.mutera318('zeus_projektanalys_tvatta_318(jsonb)', 'jsonb_object_agg(zeus_kanvas_utan_nycklar(e.key),',
+                         'jsonb_object_agg(e.key,', array[15], 'nycklarna tvättas inte');
+rollback;
+-- 19. Nycklar som blir lika efter tvätten upptäcks inte (den sista vinner tyst).
+begin;
+select pg_temp.mutera318('zeus_projektanalys_tvatta_318(jsonb)', 'if nd < n then', 'if false then', array[15],
+                         'lika nycklar upptäcks inte');
+rollback;
+-- 20. Skrivningen fångar inte tvättens fel: lika nycklar kastar i stället för att nekas.
+begin;
+select pg_temp.mutera318('zeus_projektanalys_avsnitt_skriv_318(uuid,text,jsonb,text,integer)', 'exception when sqlstate ''ZK318'' then',
+                         'exception when sqlstate ''ZZ318'' then', array[15], 'lika nycklar kastar');
+rollback;
+-- 21. Längden prövas bara före tvätten.
+begin;
+select pg_temp.mutera318('zeus_projektanalys_avsnitt_skriv_318(uuid,text,jsonb,text,integer)', 'if length(v_innehall::text) > 20000 then',
+                         'if false then', array[16], 'längden prövas inte efter tvätten');
+rollback;
+-- 22. Uppsamlingen utan deltransaktion per avsnitt. Felet framkallas genom att längden efter tvätten inte prövas (som i
+-- 21): insert slår då i tabellens regel, och utan blocket rullar det tillbaka de avsnitt som redan sparats.
+begin;
+select pg_temp.andra318('zeus_projektanalys_avsnitt_skriv_318(uuid,text,jsonb,text,integer)', 'if length(v_innehall::text) > 20000 then',
+                        'if false then');
+-- Med bara den ändringen är del 17 grön (blocket per avsnitt tar felet), så att mutationen nedan prövar blocket.
+do $$
+begin
+  if not (select ok from zeus_selftest_rapport_loppande_318() with ordinality t(test, ok, detalj, n) where n = 17) then
+    raise exception '318: del 17 är röd redan utan mutationen av blocket per avsnitt';
+  end if;
+end $$;
+select pg_temp.mutera318('zeus_projektanalys_text_spara_318(uuid,text,text,integer)', '    exception when others then
+      r := jsonb_build_object(''status'', ''nekad'', ''avsnitt'', left(k, 40), ''orsak'', ''avsnittet kunde inte sparas ('' || sqlstate || '')'');
+', '', array[17], 'ett avsnitt rullar tillbaka de andra');
 rollback;

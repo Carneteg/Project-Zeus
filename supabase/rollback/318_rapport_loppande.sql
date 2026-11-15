@@ -24,16 +24,16 @@ begin
   for f in select * from (values ('zeus_projektanalys_avsnitt_namn_318(integer,boolean)', '3702b683dc1cc8b2f341fa7e34e6ef06'),
                                   ('zeus_projektanalys_avsnitt_guard_318()', '84a459a2ac5dd7576ecc777f4385278c'),
                                   ('zeus_projektanalys_delar_318(text)', 'e705b70d73fc0323792105be86364222'),
-                                  ('zeus_projektanalys_tvatta_318(jsonb)', 'f2cb58fc794548d215f593d55da25d1c'),
-                                  ('zeus_projektanalys_avsnitt_skriv_318(uuid,text,jsonb,text,integer)', '812e7252ee3438609e25d699517b9057'),
+                                  ('zeus_projektanalys_tvatta_318(jsonb)', 'ce1a7c6484a7c347f32fc62b67d0949b'),
+                                  ('zeus_projektanalys_avsnitt_skriv_318(uuid,text,jsonb,text,integer)', '09485b96ea2b4bd8948ae3dbc3ebdf1d'),
                                   ('zeus_projektanalys_avsnitt_spara(uuid,text,jsonb)', 'd974e16d6e2ab5b3e4500d25680eac83'),
-                                  ('zeus_projektanalys_text_spara_318(uuid,text,text,integer)', '30688b4c57064d28e052facc338a22f1'),
+                                  ('zeus_projektanalys_text_spara_318(uuid,text,text,integer)', '78f37e9324e60dcbfd200ceca865d878'),
                                   ('zeus_projektanalys_delsvar_spara(uuid,text)', '256115b9445bf2be5340d866ac7b3480'),
                                   ('zeus_projektanalys_ur_misslyckat_318()', '08150720fef2d4ee87e8f1e5a93d212f'),
                                   ('zeus_projektanalys_sparade_318(uuid,integer)', '617c4522c4328063d661d06ec3e76de8'),
                                   ('zeus_projektanalys_fortsattning_318(uuid,integer)', 'ea4135e29a58b6258e2f9b83821b94b4'),
                                   ('zeus_projektanalys_fortsatt_318(uuid,uuid,text,jsonb)', 'c97d78b97f105cab4de112ba0db98570'),
-                                  ('zeus_selftest_rapport_loppande_318()', '567a2e2c524125cca6a58e3477f0e5d9')) x(sig, md5) loop
+                                  ('zeus_selftest_rapport_loppande_318()', '40b486c6a6437cd9d1f9a5a33fd23e25')) x(sig, md5) loop
     select md5(prosrc) into v from pg_proc where oid = to_regprocedure(f.sig);
     if to_regprocedure(f.sig) is not null and v is distinct from f.md5 then
       raise exception 'återställning 318: % har en okänd källtext (md5 %). Ingenting ändrat.', f.sig, v;

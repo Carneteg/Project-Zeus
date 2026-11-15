@@ -66,6 +66,21 @@ class Migration318(unittest.TestCase):
         self.assertIn("Ingenting ändrat.", fore)
         self.assertIn("triggern zeus_projektanalys_ur_uppdrag_z318 har en okänd källtext", fore)
         self.assertIn("tabellen zeus_projektanalys_avsnitt har andra kolumner", fore)
+        # Reglerna, identity och RLS i en befintlig tabell, före all DDL.
+        self.assertIn("tabellen zeus_projektanalys_avsnitt har en annan identity eller not null", fore)
+        self.assertIn("tabellen zeus_projektanalys_avsnitt har andra regler", fore)
+        self.assertIn("tabellen zeus_projektanalys_avsnitt saknar RLS", fore)
+        self.assertIn("'id identity always not null, project_id not null,", fore)
+        for regel in ("zeus_projektanalys_avsnitt_pkey p PRIMARY KEY (id)",
+                      "zeus_projektanalys_avsnitt_project_id_fkey f FOREIGN KEY (project_id) REFERENCES board_projects(id)",
+                      "zeus_projektanalys_avsnitt_task_id_fkey f FOREIGN KEY (task_id) REFERENCES agent_tasks(id)",
+                      "zeus_projektanalys_avsnitt_ett_per_forsok u UNIQUE (task_id, forsok, avsnitt)",
+                      "zeus_projektanalys_avsnitt_version u UNIQUE (project_id, avsnitt, version)",
+                      "zeus_projektanalys_avsnitt_md5 c CHECK ((innehall_md5 = md5((innehall)::text)))"):
+            self.assertIn(regel, fore)
+        # Varje regel i create table har sin rad i kontrollen (13 regler, not null räknas inte).
+        self.assertEqual(fore.count(" c CHECK (") + fore.count(" u UNIQUE (") + fore.count(" f FOREIGN KEY (")
+                         + fore.count(" p PRIMARY KEY ("), 13)
 
     def test_265s_funktioner_kopierade_i_sin_helhet(self):
         b265, u265 = funktion(M265, "zeus_projektanalys_begar"), funktion(M265, "zeus_projektanalys_ur_uppdrag")
@@ -106,7 +121,20 @@ class Migration318(unittest.TestCase):
         self.assertIn("constraint zeus_projektanalys_avsnitt_ett_per_forsok unique (task_id, forsok, avsnitt)", MIG)
         self.assertIn("where a.task_id = p_task and a.forsok = v_forsok and a.avsnitt = p_avsnitt", skriv)
         self.assertIn("v_ren := zeus_projektanalys_tvatta_318(v_innehall)::text;", skriv)
-        self.assertIn("to_jsonb(zeus_kanvas_utan_nycklar(j #>> '{}'))", funktion(MIG, "zeus_projektanalys_tvatta_318"))
+        tvatta = funktion(MIG, "zeus_projektanalys_tvatta_318")
+        self.assertIn("to_jsonb(zeus_kanvas_utan_nycklar(j #>> '{}'))", tvatta)
+        # Också objektnycklarna; lika nycklar efter tvätten blir ett nekat avsnitt, inget fel ur skrivningen.
+        self.assertIn("jsonb_object_agg(zeus_kanvas_utan_nycklar(e.key), zeus_projektanalys_tvatta_318(e.value))", tvatta)
+        self.assertIn("count(distinct zeus_kanvas_utan_nycklar(e.key))", tvatta)
+        self.assertIn("errcode = 'ZK318'", tvatta)
+        self.assertNotIn("värden, inte fältnamn", MIG)
+        self.assertIn("exception when sqlstate 'ZK318' then", skriv)
+        # Längden prövas också efter tvätten, före insert.
+        self.assertLess(skriv.index("v_ren := zeus_projektanalys_tvatta_318"), skriv.index("if length(v_innehall::text) > 20000 then"))
+        self.assertLess(skriv.index("if length(v_innehall::text) > 20000 then"), skriv.index("insert into zeus_projektanalys_avsnitt"))
+        # Uppsamlingen skriver varje avsnitt i en egen deltransaktion.
+        text_spara = funktion(MIG, "zeus_projektanalys_text_spara_318")
+        self.assertRegex(text_spara, r"begin\n\s+r := zeus_projektanalys_avsnitt_skriv_318\([^;]*\);\n\s+exception when others then")
         self.assertIn("v_innehall := v_innehall - 'agarens_direktiv' - 'agarens_ord';", skriv)
         self.assertIn("null::int as citat_provade", MIG)
         self.assertIn("'tecken', length(p_text)", funktion(MIG, "zeus_projektanalys_text_spara_318"))
@@ -130,9 +158,10 @@ class Migration318(unittest.TestCase):
         self.assertIn("<> '%s'" % BEGAR_265, ATER.split("do $efter_ater318$", 1)[1])
 
     def test_mutationsprov_och_kedjan(self):
-        self.assertEqual(len(re.findall(r"^select pg_temp\.(mutera318|mutera318_vy|rott)\(", PROV, re.M)), 17)
+        self.assertEqual(len(re.findall(r"^select pg_temp\.(mutera318|mutera318_vy|rott)\(", PROV, re.M)), 22)
         self.assertIn("rapport_loppande_318.sql", KEDJA)
-        self.assertIn("st318:14/14", KEDJA)
+        self.assertIn("st318:17/17", KEDJA)
+        self.assertIn('[ "$t318" = "5" ]', KEDJA)
         self.assertIn("supabase/rollback/318_rapport_loppande.sql", KEDJA)
 
     def test_status(self):

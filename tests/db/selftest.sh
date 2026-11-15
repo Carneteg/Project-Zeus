@@ -1223,7 +1223,7 @@ ater314_okand "ändrad kontrolltrigger" \
   "triggern zeus_ddl_drift_kvitto_314 har en okänd källtext" \
   "återställning 314: triggern zeus_ddl_drift_kvitto_314 har en okänd källtext"
 # 318: Projektresan del 1, "Rapporten kan inte dö tyst" (Tobias: "Påbörja sen 318"). I en kastbar kopia: självtestet
-# 14/14, mutationsprovet (tests/db/rapport_loppande_318.sql), återställningen (265:s två funktioner ordagrant, 318:s
+# 17/17, mutationsprovet (tests/db/rapport_loppande_318.sql), återställningen (265:s två funktioner ordagrant, 318:s
 # funktioner, trigger och vy bort, tabellen kvar), återställningen igen utan ersättning, två körningar av 318 och
 # självtestet igen.
 db318="${DB}_318_$$"
@@ -1249,14 +1249,14 @@ dropdb -- "$db318"
 n318=$(printf '%s\n' "$a318" | grep -c ' fångas av ' || true)
 v318=$(grep -cE '^select pg_temp\.(mutera318|mutera318_vy|rott)\(' "$DIR/rapport_loppande_318.sql")
 f265="0e827d4e5594c5c12c42706255fff5c1:04955e2d7a84a9b406e491269765aa68"
-if [ "$(printf '%s\n' "$a318" | grep -cx 'st318:14/14')" = "2" ] && [ "$n318" = "$v318" ] \
+if [ "$(printf '%s\n' "$a318" | grep -cx 'st318:17/17')" = "2" ] && [ "$n318" = "$v318" ] \
    && printf '%s\n' "$a318" | grep -qx "efter_ater:$f265:1:0:false:true" \
    && printf '%s\n' "$a318" | grep -qx "efter_ater2:$f265:1:0:false:true" \
    && [ "$(printf '%s\n' "$a318" | grep -E '^st(237|265):' | awk -F'[:/]' '$2==$3 && $3>0' | wc -l)" = "2" ] \
    && printf '%s\n' "$a318" | grep -q 'zeus_projektanalys_begar är redan 265:s version' \
    && printf '%s\n' "$a318" | grep -qE '^efter_om:[0-9a-f]{32}:[0-9a-f]{32}:12:1:true:true$' \
    && ! printf '%s\n' "$a318" | grep -qE "^efter_om:$f265:"; then
-  echo "318: självtest 14/14, mutationsprov $n318/$v318, återställning till 265 (237:s och 265:s självtest gröna, tabellen kvar), återställning igen utan ersättning, två körningar och självtest 14/14 igen ok"
+  echo "318: självtest 17/17, mutationsprov $n318/$v318, återställning till 265 (237:s och 265:s självtest gröna, tabellen kvar), återställning igen utan ersättning, två körningar och självtest 17/17 igen ok"
 else
   echo "318 (mutationsprov $n318/$v318): $a318" >&2; fail=1
 fi
@@ -1314,4 +1314,47 @@ if [ "$okand318a" = "stannade" ] && [ -n "$a318f" ] && [ "$a318f" = "$a318e" ] &
 else
   echo "318 återställning med okänd källa: $okand318a ($a318f -> $a318e), mutation: $a318m" >&2; fail=1
 fi
+# En befintlig tabell zeus_projektanalys_avsnitt med andra regler: efter återställningen (tabellen och vakten står kvar)
+# tas en regel bort (unik, check, främmande nyckel), identity tas bort eller RLS stängs av. Migrationen stannar då före
+# allt utan att skapa något 318-objekt. Mutationsprov: med var och en av de tre kontrollerna som notice går migrationen
+# vidare och skapar 318:s objekt.
+prov318t() {
+  dbt="${DB}_318t_$$"
+  createdb --template="$DB" -- "$dbt"
+  $Q -d "$dbt" -f "$REPO/supabase/rollback/318_rapport_loppande.sql" >/dev/null 2>&1
+  $Q -d "$dbt" -c "$2" >/dev/null
+  tf=$(psql -X -q -A -t -d "$dbt" -c "select $lage318")
+  if to=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$dbt" -f "$REPO/supabase/migrations/318_rapport_loppande.sql" 2>&1); then
+    tu="gick igenom"
+  else
+    case "$to" in *"$3"*"före ändringen. Ingenting ändrat."*) tu="stannade" ;; *) tu="föll av annat skäl: $to" ;; esac
+  fi
+  te=$(psql -X -q -A -t -d "$dbt" -c "select $lage318")
+  tm=$(mktemp)
+  sed "s/raise exception '318: tabellen zeus_projektanalys_avsnitt $4/raise notice '318: tabellen zeus_projektanalys_avsnitt $4/" \
+    "$REPO/supabase/migrations/318_rapport_loppande.sql" > "$tm"
+  psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$dbt" -f "$tm" >/dev/null 2>&1 || true
+  rm -f "$tm"
+  tmu=$(psql -X -q -A -t -d "$dbt" -c "select $lage318")
+  dropdb -- "$dbt"
+  if [ "$tu" = "stannade" ] && [ "$tf" = "$f265:1:0:false:true" ] && [ "$te" = "$tf" ] \
+     && printf '%s\n' "$tmu" | grep -qE '^[0-9a-f]{32}:[0-9a-f]{32}:12:1:true:true$' && [ "${tmu%%:*}" != "${f265%%:*}" ]; then
+    echo "318: en befintlig tabell med $1 stoppar migrationen före allt (inga 318-objekt skapade); utan kontrollen går den igenom"
+    t318=$((t318 + 1))
+  else
+    echo "318 befintlig tabell med $1: $tu ($tf -> $te), mutation: $tmu" >&2; fail=1
+  fi
+}
+t318=0
+prov318t "en borttagen unik regel" "alter table zeus_projektanalys_avsnitt drop constraint zeus_projektanalys_avsnitt_ett_per_forsok" \
+  "har andra regler" "har andra regler"
+prov318t "en borttagen check-regel" "alter table zeus_projektanalys_avsnitt drop constraint zeus_projektanalys_avsnitt_md5" \
+  "har andra regler" "har andra regler"
+prov318t "en borttagen främmande nyckel" "alter table zeus_projektanalys_avsnitt drop constraint zeus_projektanalys_avsnitt_task_id_fkey" \
+  "har andra regler" "har andra regler"
+prov318t "en borttagen identity" "alter table zeus_projektanalys_avsnitt alter column id drop identity" \
+  "har en annan identity eller not null" "har en annan identity"
+prov318t "RLS avstängd" "alter table zeus_projektanalys_avsnitt disable row level security" \
+  "saknar RLS" "saknar RLS"
+[ "$t318" = "5" ] || { echo "318 befintlig tabell: $t318 av 5 prov gröna" >&2; fail=1; }
 exit $fail
