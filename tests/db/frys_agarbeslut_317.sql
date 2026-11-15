@@ -244,3 +244,35 @@ select pg_temp.mutera317('zeus_agarbeslut_frys_317()', 'when new.alternativ is d
                          'when new.alternativ is not null and new.alternativ is distinct from old.alternativ then',
                          array[17], 'alternativ får bli null');
 rollback;
+-- 38. Detaljer fryses inte (Codex P1 på #828: frågans grund fryses).
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', E'    when new.detaljer is distinct from old.detaljer then ''detaljer''\n', '',
+                         array[17], 'detaljer fryses inte');
+rollback;
+-- 39. Kostnad_sek fryses inte (Codex P1 på #828: frågans grund fryses).
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', E'    when new.kostnad_sek is distinct from old.kostnad_sek then ''kostnad_sek''\n', '',
+                         array[17], 'kostnad_sek fryses inte');
+rollback;
+-- 40. Lank fryses inte (Codex P1 på #828: frågans grund fryses).
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', E'    when new.lank is distinct from old.lank then ''lank''\n', '',
+                         array[17], 'lank fryses inte');
+rollback;
+-- 41. Byggplan_id fryses inte (Codex P1 på #828: frågans grund fryses).
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', E'    when new.byggplan_id is distinct from old.byggplan_id then ''byggplan_id''\n', '',
+                         array[17], 'byggplan_id fryses inte');
+rollback;
+-- 42. Detaljer får bli null (Codex P1 på #828: frågans grund fryses).
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', 'when new.detaljer is distinct from old.detaljer then',
+                         'when new.detaljer is not null and new.detaljer is distinct from old.detaljer then',
+                         array[17], 'detaljer får bli null');
+rollback;
+-- 43. Byggplan_id får sättas från null (Codex P1 på #828: frågans grund fryses).
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', 'when new.byggplan_id is distinct from old.byggplan_id then',
+                         'when old.byggplan_id is not null and new.byggplan_id is distinct from old.byggplan_id then',
+                         array[17], 'byggplan_id får sättas från null');
+rollback;

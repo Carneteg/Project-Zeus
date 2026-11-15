@@ -1,6 +1,6 @@
 """317: ägarens beslut fryses när svaret är satt (Tobias: "Ja, frys i 316"; byggs som 317 efter 316).
 
-Frågans text fryses också (Tobias: "Ja, frys även de fälten").
+Frågans text och grund fryses också (Tobias: "Ja, frys även de fälten"; Codex P1 på #828 om detaljer).
 """
 import hashlib
 import json
@@ -25,7 +25,10 @@ TRIGDEF = ("CREATE CONSTRAINT TRIGGER zeus_agarbeslut_frys_317 AFTER UPDATE ON p
            "EXECUTE FUNCTION zeus_agarbeslut_frys_317()")
 FRYSTA = ("id", "typ", "bunt", "pr_nummer", "migration", "fragat_av", "svar", "svar_av",
           "skapad_at", "besvarad_at", "forfaller_at")
-TEXT = ("kategori", "rubrik", "forklaring", "rekommendation", "risk", "alternativ", "vid_ja", "vid_nej")
+TEXT = ("kategori", "rubrik", "forklaring", "rekommendation", "risk", "alternativ", "vid_ja", "vid_nej",
+        "detaljer", "kostnad_sek", "lank", "byggplan_id")
+# Tillåtna övergångar efter svaret, som medvetet inte fryses.
+FRIA = ("status", "resultat", "kommentar", "prioritet", "project_id", "beslutsklass", "regel_id", "omklassificerad_skal")
 EN_GANG = ("verkstalld_at", "omklassificerad_at")
 
 
@@ -62,6 +65,16 @@ class Migration317(unittest.TestCase):
         self.assertNotRegex(MIG, r"(?im)^(update|insert|delete)\b")
         self.assertNotRegex(MIG, r"(?m)^grant ")
 
+    def test_varje_kolumn_ar_fryst_eller_fri(self):
+        # Kolumnerna i zeus_agarbeslut i drift (information_schema, avläst 2026-11-15, Codex P1 på #828).
+        drift = ("id", "typ", "rubrik", "forklaring", "vid_ja", "vid_nej", "kostnad_sek", "pr_nummer", "migration", "lank",
+                 "fragat_av", "status", "kommentar", "resultat", "skapad_at", "besvarad_at", "verkstalld_at", "byggplan_id",
+                 "project_id", "forfaller_at", "prioritet", "rekommendation", "risk", "alternativ", "bunt", "svar", "svar_av",
+                 "beslutsklass", "kategori", "regel_id", "omklassificerad_at", "omklassificerad_skal", "detaljer")
+        delar = FRYSTA + TEXT + EN_GANG + FRIA
+        self.assertEqual(sorted(delar), sorted(drift))
+        self.assertEqual(len(set(delar)), len(delar))
+
     def test_frysningen(self):
         self.assertIn("returns trigger language plpgsql set search_path = public as $$", FRYS)
         self.assertNotIn("security definer", FRYS)
@@ -70,7 +83,7 @@ class Migration317(unittest.TestCase):
             self.assertIn("    when new.%s is distinct from old.%s then '%s'\n" % (f, f, f), FRYS)
         for f in EN_GANG:
             self.assertIn("when old.%s is not null and new.%s is distinct from old.%s" % (f, f, f), FRYS)
-        for fritt in ("status", "resultat", "kommentar", "prioritet", "project_id", "beslutsklass"):
+        for fritt in FRIA:
             self.assertNotIn("new.%s " % fritt, FRYS)
         self.assertIn("raise exception 'zeus_spärr: % ändras inte efter ägarens svar (317, fråga %)', f, old.id;", FRYS)
         self.assertEqual(FRYS.count("return null;"), 2)
@@ -93,7 +106,7 @@ class Migration317(unittest.TestCase):
         self.assertNotIn("::regclass", kontroll)
         self.assertIn("to_regclass('zeus_agarbeslut') is null", kontroll)
         for f in FRYSTA + TEXT + EN_GANG:
-            self.assertIn("'%s'" % f, kontroll.split(") <> 21", 1)[0])
+            self.assertIn("'%s'" % f, kontroll.split(") <> 25", 1)[0])
         self.assertIn("is distinct from '%s'" % SVAR_MD5, kontroll)
         self.assertIn("is distinct from 'ffde6c9234bcd68e496397731de705d8'", kontroll)
         self.assertIn("is distinct from 'e22aaec55df1f69a7c7acdb45f326e2c'", kontroll)
@@ -119,10 +132,11 @@ class Migration317(unittest.TestCase):
         self.assertEqual(len(re.findall(r"^    '\d+\. ", ST317, re.M)), 17)
         # Del 17: varje textfält ändras i en egen sats, och felet ska nämna just det fältet.
         ftext = ("kategori", "rubrik", "forklaring", "rekommendation", "rekommendation", "risk", "risk",
-                 "alternativ", "alternativ", "vid_ja", "vid_nej", "kategori")
+                 "alternativ", "alternativ", "vid_ja", "vid_nej", "kategori", "detaljer", "detaljer",
+                 "kostnad_sek", "kostnad_sek", "lank", "lank", "byggplan_id")
         del17 = ST317.split("-- 17: frågans text", 1)[1].split("end loop;", 1)[0]
         satser = re.findall(r"^          (?:when (\d+) then|else) update zeus_agarbeslut set (.*?) where id = q;$", del17, re.M)
-        self.assertEqual(len(satser), 12)
+        self.assertEqual(len(satser), 19)
         for i, (_, sats) in enumerate(satser):
             frysta = [f for f in TEXT if re.search(r"\b%s = " % f, sats)]
             self.assertEqual(frysta, [ftext[i]], sats)
@@ -151,7 +165,7 @@ class Migration317(unittest.TestCase):
         self.assertNotIn("::regclass", ATER)
 
     def test_mutationsprov_och_kedjan(self):
-        self.assertEqual(len(re.findall(r"^select pg_temp\.(?:mutera317|trigger317)\(", PROV, re.M)), 37)
+        self.assertEqual(len(re.findall(r"^select pg_temp\.(?:mutera317|trigger317)\(", PROV, re.M)), 43)
         for f in TEXT:
             self.assertIn("E'    when new.%s is distinct from old.%s then ''%s''\\n', ''" % (f, f, f), PROV)
         blk = KEDJA.split('db317="', 1)[1]

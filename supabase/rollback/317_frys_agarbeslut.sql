@@ -11,11 +11,11 @@ declare
 begin
   -- 317:s egna objekt: finns de ska de vara exakt 317:s.
   select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_agarbeslut_frys_317()');
-  if to_regprocedure('zeus_agarbeslut_frys_317()') is not null and v is distinct from 'f5d6596f9bd79120b333d08ec62d5b2f' then
+  if to_regprocedure('zeus_agarbeslut_frys_317()') is not null and v is distinct from 'bc69b6796b0f82ca22a296bc260111f0' then
     raise exception '317: zeus_agarbeslut_frys_317 har en okänd källtext (md5 %). Återställningen ändrar ingenting.', v;
   end if;
   select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_selftest_frys_agarbeslut_317()');
-  if to_regprocedure('zeus_selftest_frys_agarbeslut_317()') is not null and v is distinct from '5fab31373d4a8630e21fef48efa49f4a' then
+  if to_regprocedure('zeus_selftest_frys_agarbeslut_317()') is not null and v is distinct from 'df9997de7417d90ba00b32369a7f051b' then
     raise exception '317: zeus_selftest_frys_agarbeslut_317 har en okänd källtext (md5 %). Återställningen ändrar ingenting.', v;
   end if;
   if exists (select 1 from pg_trigger where tgrelid = to_regclass('zeus_agarbeslut') and tgname = 'zeus_agarbeslut_frys_317')

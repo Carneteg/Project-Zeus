@@ -1,12 +1,14 @@
 -- 317: ägarens beslut fryses när svaret är satt (Tobias: "Ja, frys i 316"; frysningen kom inte med i 316 och byggs
--- som 317, efter 316). Frågans text fryses också (Tobias: "Ja, frys även de fälten", efter Geminis granskning av #828).
+-- som 317, efter 316). Frågans text och grund fryses också (Tobias: "Ja, frys även de fälten", efter Geminis och
+-- Codex granskning av #828).
 --
 -- 253 fryser ägarens svar: svar och svar_av ändras aldrig efter svaret (triggern zeus_agarbeslut_svar_spara). Frågan
 -- som svaret gäller gick däremot att ändra efteråt. En sats som bytte bunt (där 272, 277 och 316 binder ja:et till
 -- PR:ens head), pr_nummer, typ eller fragat_av, eller flyttade skapad_at eller besvarad_at, kunde flytta ett ja till
 -- en annan PR, head eller tid. 277:s och 316:s mergevakt läser just de fälten när den godtar ägarens Cockpit-ja.
--- Detsamma gällde frågans text (kategori, rubrik, forklaring, rekommendation, risk, alternativ, vid_ja och vid_nej),
--- alltså det ägaren läste när han svarade. Ingen funktion, trigger eller inget jobb i drift ändrar något av fälten på
+-- Detsamma gällde frågans text (kategori, rubrik, forklaring, rekommendation, risk, alternativ, vid_ja och vid_nej)
+-- och grund (detaljer, där 265 lägger hela frågan och den citerade grunden; kostnad_sek; lank till PR:en; byggplan_id,
+-- den plan som ett ja godkänner), alltså det ägaren läste och svarade på. Ingen funktion, trigger eller inget jobb i drift ändrar något av fälten på
 -- en besvarad fråga utanför självtesterna (avläst 2026-11-15 med select ur pg_proc, pg_trigger och cron.job; de två
 -- triggrar som sätter kategori och forklaring körs bara vid insert), men inget hindrade det.
 --
@@ -14,12 +16,14 @@
 --    API-roll) och constraint-triggern zeus_agarbeslut_frys_317 på zeus_agarbeslut: after update, deferrable
 --    initially deferred, for each row, when (old.svar is not null). Varje uppdatering av en fråga som redan har
 --    ägarens svar prövas vid commit: då får id, typ, bunt, pr_nummer, migration, fragat_av, svar, svar_av,
---    skapad_at, besvarad_at, forfaller_at, kategori, rubrik, forklaring, rekommendation, risk, alternativ, vid_ja och
---    vid_nej inte ha ändrats (inte heller till eller från null), och verkstalld_at
+--    skapad_at, besvarad_at, forfaller_at, kategori, rubrik, forklaring, rekommendation, risk, alternativ, vid_ja,
+--    vid_nej, detaljer, kostnad_sek, lank och byggplan_id inte ha ändrats (inte heller till eller från null), och
+--    verkstalld_at
 --    och omklassificerad_at sätts en gång (från null) och ändras sedan inte. Annars avbryts transaktionen med
 --    'zeus_spärr: <fält> ändras inte efter ägarens svar (317, fråga <id>)', och ingenting av den sparas.
 --    Allt annat får ändras som förut: status (ja eller nej -> verkstalld, inaktuell, misslyckad, omklassificerad;
---    183, 253, 272, 277, 316), resultat, kommentar, prioritet, project_id, beslutsklass och resten. Själva svaret
+--    183, 253, 272, 277, 316), resultat, kommentar, prioritet, project_id, beslutsklass, regel_id och
+--    omklassificerad_skal (253:s omklassificering). Själva svaret
 --    (vantar -> ja eller nej, då besvarad_at sätts) prövas inte, eftersom old.svar då är null. En fråga utan ägarens
 --    svar (vantar, eller status ja utan svar som Zeus beslut inom mandat, 286, vars återgång nollar besvarad_at)
 --    fryses inte.
@@ -45,7 +49,8 @@ begin
      or (select count(*) from pg_attribute where attrelid = to_regclass('zeus_agarbeslut') and not attisdropped
           and attname in ('id', 'typ', 'bunt', 'pr_nummer', 'migration', 'fragat_av', 'svar', 'svar_av', 'skapad_at',
                           'besvarad_at', 'forfaller_at', 'verkstalld_at', 'omklassificerad_at', 'kategori', 'rubrik',
-                          'forklaring', 'rekommendation', 'risk', 'alternativ', 'vid_ja', 'vid_nej')) <> 21
+                          'forklaring', 'rekommendation', 'risk', 'alternativ', 'vid_ja', 'vid_nej', 'detaljer',
+                          'kostnad_sek', 'lank', 'byggplan_id')) <> 25
      or to_regprocedure('zeus_agarbeslut_svar_spara()') is null
      or to_regprocedure('zeus_agarbeslut_svara(uuid,text,text)') is null
      or to_regprocedure('zeus_agarbeslut_verkstall(uuid,text,text)') is null
@@ -74,11 +79,11 @@ begin
   end if;
   -- 317:s egna objekt: finns de ska de vara exakt 317:s.
   select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_agarbeslut_frys_317()');
-  if to_regprocedure('zeus_agarbeslut_frys_317()') is not null and v is distinct from 'f5d6596f9bd79120b333d08ec62d5b2f' then
+  if to_regprocedure('zeus_agarbeslut_frys_317()') is not null and v is distinct from 'bc69b6796b0f82ca22a296bc260111f0' then
     raise exception '317: zeus_agarbeslut_frys_317 har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
   select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_selftest_frys_agarbeslut_317()');
-  if to_regprocedure('zeus_selftest_frys_agarbeslut_317()') is not null and v is distinct from '5fab31373d4a8630e21fef48efa49f4a' then
+  if to_regprocedure('zeus_selftest_frys_agarbeslut_317()') is not null and v is distinct from 'df9997de7417d90ba00b32369a7f051b' then
     raise exception '317: zeus_selftest_frys_agarbeslut_317 har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
   if exists (select 1 from pg_trigger where tgrelid = to_regclass('zeus_agarbeslut') and tgname = 'zeus_agarbeslut_frys_317')
@@ -98,7 +103,7 @@ declare
   f text;
 begin
   -- 317 (Tobias: "Ja, frys i 316"; "Ja, frys även de fälten"): när ägarens svar är satt ligger frågans identitet,
-  -- tider och text (det ägaren svarade på) fast. Status,
+  -- tider, text och grund (det ägaren svarade på) fast. Status,
   -- resultat, kommentar och övriga fält får fortsätta ändras (ja -> verkstalld, inaktuell, misslyckad,
   -- omklassificerad). verkstalld_at och omklassificerad_at sätts en gång och ändras sedan inte. Prövas vid commit
   -- (uppskjuten constraint trigger) för varje uppdatering av en besvarad fråga.
@@ -125,6 +130,10 @@ begin
     when new.alternativ is distinct from old.alternativ then 'alternativ'
     when new.vid_ja is distinct from old.vid_ja then 'vid_ja'
     when new.vid_nej is distinct from old.vid_nej then 'vid_nej'
+    when new.detaljer is distinct from old.detaljer then 'detaljer'
+    when new.kostnad_sek is distinct from old.kostnad_sek then 'kostnad_sek'
+    when new.lank is distinct from old.lank then 'lank'
+    when new.byggplan_id is distinct from old.byggplan_id then 'byggplan_id'
     when old.verkstalld_at is not null and new.verkstalld_at is distinct from old.verkstalld_at then 'verkstalld_at'
     when old.omklassificerad_at is not null and new.omklassificerad_at is distinct from old.omklassificerad_at
       then 'omklassificerad_at'
@@ -170,10 +179,13 @@ declare
     '14. status ja utan ägarens svar fryses inte (Zeus beslut inom mandat; 286:s återgång nollar besvarad_at)',
     '15. rättigheter: triggerfunktionen nås inte av API-rollerna och är inte security definer, självtestet bara av postgres',
     '16. prövningen är uppskjuten: en ändring av ett fryst fält stoppas senast vid commit (set constraints immediate), också när satsen själv gick igenom',
-    '17. efter svaret ändras inte frågans text: kategori, rubrik, forklaring, rekommendation, risk, alternativ, vid_ja och vid_nej (inte heller till eller från null)'];
+    '17. efter svaret ändras inte frågans text och grund: kategori, rubrik, forklaring, rekommendation, risk, alternativ, vid_ja, vid_nej, detaljer, kostnad_sek, lank och byggplan_id (inte heller till eller från null)'];
   fel text[] := array_fill(null::text, array[17]);
   ftext text[] := array['kategori', 'rubrik', 'forklaring', 'rekommendation', 'rekommendation', 'risk', 'risk',
-                        'alternativ', 'alternativ', 'vid_ja', 'vid_nej', 'kategori'];
+                        'alternativ', 'alternativ', 'vid_ja', 'vid_nej', 'kategori', 'detaljer', 'detaljer',
+                        'kostnad_sek', 'kostnad_sek', 'lank', 'lank', 'byggplan_id'];
+  plan uuid;
+  p2 uuid;
   i int;
   nr int := 990317000;
   q uuid;
@@ -197,7 +209,7 @@ begin
                           and pg_get_triggerdef(t.oid) = 'CREATE CONSTRAINT TRIGGER zeus_agarbeslut_frys_317 AFTER UPDATE ON public.zeus_agarbeslut DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((old.svar IS NOT NULL)) EXECUTE FUNCTION zeus_agarbeslut_frys_317()')
         then 'triggern zeus_agarbeslut_frys_317 saknas, är avstängd eller har en annan definition'
       when (select md5(prosrc) from pg_proc where oid = 'zeus_agarbeslut_frys_317()'::regprocedure)
-           is distinct from 'f5d6596f9bd79120b333d08ec62d5b2f' then 'triggerfunktionen är inte 317:s'
+           is distinct from 'bc69b6796b0f82ca22a296bc260111f0' then 'triggerfunktionen är inte 317:s'
       when not exists (select 1 from pg_trigger t
                         where t.tgrelid = 'zeus_agarbeslut'::regclass and t.tgname = 'zeus_agarbeslut_svar_spara'
                           and t.tgenabled = 'O' and t.tgfoid = 'zeus_agarbeslut_svar_spara()'::regprocedure)
@@ -225,7 +237,9 @@ begin
       update zeus_agarbeslut set kategori = null, rubrik = 'Självtest 317: frysning före svaret',
              forklaring = 'Syntetisk fråga i självtest 317, ändrad före svaret.', rekommendation = 'Ändrad före svaret.',
              risk = 'Ändrad före svaret.', alternativ = jsonb_build_array('Ja', 'Nej', 'Vänta'),
-             vid_ja = 'Ändrad före svaret.', vid_nej = 'Ändrad före svaret, nej.' where id = q;
+             vid_ja = 'Ändrad före svaret.', vid_nej = 'Ändrad före svaret, nej.',
+             detaljer = 'Självtest 317: hela frågan och den citerade grunden, före svaret.', kostnad_sek = 10,
+             lank = 'https://github.com/Carneteg/Project-Zeus/pull/' || nr where id = q;
       select * into b from zeus_agarbeslut where id = q;
       fel[2] := case when b.bunt = 'cockpit272:' || nr || ':' || head and b.pr_nummer = nr and b.typ = 'ovrigt'
                           and b.fragat_av = 'cockpit_atgard' and b.besvarad_at is null and b.forfaller_at is not null
@@ -235,6 +249,9 @@ begin
                           and b.rekommendation = 'Ändrad före svaret.' and b.risk = 'Ändrad före svaret.'
                           and b.alternativ = jsonb_build_array('Ja', 'Nej', 'Vänta') and b.vid_ja = 'Ändrad före svaret.'
                           and b.vid_nej = 'Ändrad före svaret, nej.'
+                          and b.detaljer = 'Självtest 317: hela frågan och den citerade grunden, före svaret.'
+                          and b.kostnad_sek = 10 and b.lank = 'https://github.com/Carneteg/Project-Zeus/pull/' || nr
+                          and b.byggplan_id is null
                      then 'ok' else 'ändringarna före svaret blev inte som väntat' end;
     exception when others then
       fel[2] := 'en ändring före svaret stoppades: ' || sqlerrm;
@@ -295,9 +312,18 @@ begin
       fel[8] := coalesce(fel[8] || '; ', '') || 'frågan ändrades trots att satserna stoppades';
     end if;
 
-    -- 17: frågans text (Tobias: "Ja, frys även de fälten"), ett fält i taget och med fältets namn i felet. kategori är
-    -- null sedan del 2 och prövas från null; rekommendation, risk och alternativ prövas också till null.
-    for i in 1 .. 12 loop
+    -- 17: frågans text och grund (Tobias: "Ja, frys även de fälten"; Codex P1 på #828 om detaljer), ett fält i taget
+    -- och med fältets namn i felet. kategori och byggplan_id är null efter del 2 och prövas från null; rekommendation,
+    -- risk, alternativ, detaljer, kostnad_sek och lank prövas också till null. Planen läggs direkt, som 185:s egna
+    -- funktioner gör (planvakten släpper bara med flaggan); den behövs för främmande nyckeln på byggplan_id.
+    insert into board_projects (name, thesis, status) values ('Självtest 317 plan', 'Prov för frysningen av byggplan_id.', 'aktiv')
+      returning id into p2;
+    perform set_config('zeus.byggorder_fn', '1', true);
+    insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, motivering)
+    values (p2, 1, '[]'::jsonb, 10, repeat('a', 64), 'Självtest 317: planen som ett ja godkänner.')
+    returning id into plan;
+    perform set_config('zeus.byggorder_fn', '', true);
+    for i in 1 .. 19 loop
       begin
         case i
           when 1 then update zeus_agarbeslut set kategori = 'kostnad' where id = q;
@@ -311,7 +337,14 @@ begin
           when 9 then update zeus_agarbeslut set alternativ = null where id = q;
           when 10 then update zeus_agarbeslut set vid_ja = 'Ändrad efter svaret.' where id = q;
           when 11 then update zeus_agarbeslut set vid_nej = 'Ändrad efter svaret.' where id = q;
-          else update zeus_agarbeslut set resultat = 'Självtest 317: text', kategori = 'mandat' where id = q;
+          when 12 then update zeus_agarbeslut set resultat = 'Självtest 317: text', kategori = 'mandat' where id = q;
+          when 13 then update zeus_agarbeslut set detaljer = detaljer || ' Ändrad efter svaret.' where id = q;
+          when 14 then update zeus_agarbeslut set detaljer = null where id = q;
+          when 15 then update zeus_agarbeslut set kostnad_sek = kostnad_sek + 1 where id = q;
+          when 16 then update zeus_agarbeslut set kostnad_sek = null where id = q;
+          when 17 then update zeus_agarbeslut set lank = 'https://github.com/Carneteg/Project-Zeus/pull/' || (nr + 9) where id = q;
+          when 18 then update zeus_agarbeslut set lank = null where id = q;
+          else update zeus_agarbeslut set byggplan_id = plan where id = q;
         end case;
         v := 'gick igenom';
         raise exception 'zeus_selftest_317_steg';
