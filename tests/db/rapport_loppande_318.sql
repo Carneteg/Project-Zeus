@@ -1,5 +1,5 @@
 -- 318: mutationsprov för "Rapporten kan inte dö tyst" (Projektresan del 1). Självtestet zeus_selftest_rapport_loppande_318
--- ska vara grönt i alla 17 delar. Varje mutation tar bort en av 318:s regler i den installerade funktionen eller vyn och
+-- ska vara grönt i alla 18 delar. Varje mutation tar bort en av 318:s regler i den installerade funktionen eller vyn och
 -- ska ge rött i just den delen; selftest.sh räknar raderna "... fångas av ...". Varje mutation görs i en egen
 -- transaktion och rullas tillbaka. Körs av tests/db/selftest.sh.
 \set ON_ERROR_STOP on
@@ -11,7 +11,7 @@ begin
     if r.ok is not true then fel := fel || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
   end loop;
   if fel <> '' then raise exception '318: självtestet är rött: %', fel; end if;
-  if n <> 17 then raise exception '318: självtestet gav % rader, väntade 17', n; end if;
+  if n <> 18 then raise exception '318: självtestet gav % rader, väntade 18', n; end if;
 end $$;
 
 create function pg_temp.rott(p_mutation text, p_fall int[]) returns text language plpgsql as $$
@@ -171,6 +171,11 @@ begin
   end if;
 end $$;
 select pg_temp.mutera318('zeus_projektanalys_text_spara_318(uuid,text,text,integer)', '    exception when others then
-      r := jsonb_build_object(''status'', ''nekad'', ''avsnitt'', left(k, 40), ''orsak'', ''avsnittet kunde inte sparas ('' || sqlstate || '')'');
+      r := jsonb_build_object(''status'', ''nekad'', ''avsnitt'', case when k = any (zeus_projektanalys_avsnitt_namn_318(99)) then k else ''okänt'' end, ''orsak'', ''avsnittet kunde inte sparas ('' || sqlstate || '')'');
 ', '', array[17], 'ett avsnitt rullar tillbaka de andra');
+rollback;
+-- 23. Ett okänt avsnittsnamn går tillbaka orört i svaret (och därmed till agent_events).
+begin;
+select pg_temp.mutera318('zeus_projektanalys_avsnitt_skriv_318(uuid,text,jsonb,text,integer)',
+                         'then p_avsnitt else ''okänt'' end;', 'then p_avsnitt else left(p_avsnitt, 40) end;', array[18], 'okänt namn i svaret');
 rollback;

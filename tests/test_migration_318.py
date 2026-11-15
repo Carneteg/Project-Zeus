@@ -70,6 +70,14 @@ class Migration318(unittest.TestCase):
         self.assertIn("tabellen zeus_projektanalys_avsnitt har en annan identity eller not null", fore)
         self.assertIn("tabellen zeus_projektanalys_avsnitt har andra regler", fore)
         self.assertIn("tabellen zeus_projektanalys_avsnitt saknar RLS", fore)
+        # Policyerna: exakt uppsättning och 318:s policy med predikat under ett fast search_path.
+        self.assertIn("tabellen zeus_projektanalys_avsnitt har andra policyer", fore)
+        self.assertIn("tabellen zeus_projektanalys_avsnitt har en ändrad policy", fore)
+        self.assertIn("'r permissive {authenticated} using public.is_admin() check -'", fore)
+        self.assertIn("perform set_config('search_path', 'pg_catalog', true);", fore)
+        self.assertIn("perform set_config('search_path', v_sp, true);", fore)
+        self.assertIn("pg_get_expr(p.polqual, p.polrelid)", fore)
+        self.assertIn("pg_get_expr(p.polwithcheck, p.polrelid)", fore)
         self.assertIn("'id identity always not null, project_id not null,", fore)
         for regel in ("zeus_projektanalys_avsnitt_pkey p PRIMARY KEY (id)",
                       "zeus_projektanalys_avsnitt_project_id_fkey f FOREIGN KEY (project_id) REFERENCES board_projects(id)",
@@ -129,6 +137,10 @@ class Migration318(unittest.TestCase):
         self.assertIn("errcode = 'ZK318'", tvatta)
         self.assertNotIn("värden, inte fältnamn", MIG)
         self.assertIn("exception when sqlstate 'ZK318' then", skriv)
+        # Ett okänt avsnittsnamn går aldrig tillbaka i svaret.
+        self.assertIn("v_namn text := case when p_avsnitt = any (zeus_projektanalys_avsnitt_namn_318(99)) then p_avsnitt else 'okänt' end;", skriv)
+        self.assertNotRegex(skriv, r"'avsnitt', (left\()?p_avsnitt")
+        self.assertNotIn("left(k, 40)", funktion(MIG, "zeus_projektanalys_text_spara_318"))
         # Längden prövas också efter tvätten, före insert.
         self.assertLess(skriv.index("v_ren := zeus_projektanalys_tvatta_318"), skriv.index("if length(v_innehall::text) > 20000 then"))
         self.assertLess(skriv.index("if length(v_innehall::text) > 20000 then"), skriv.index("insert into zeus_projektanalys_avsnitt"))
@@ -158,10 +170,12 @@ class Migration318(unittest.TestCase):
         self.assertIn("<> '%s'" % BEGAR_265, ATER.split("do $efter_ater318$", 1)[1])
 
     def test_mutationsprov_och_kedjan(self):
-        self.assertEqual(len(re.findall(r"^select pg_temp\.(mutera318|mutera318_vy|rott)\(", PROV, re.M)), 22)
+        self.assertEqual(len(re.findall(r"^select pg_temp\.(mutera318|mutera318_vy|rott)\(", PROV, re.M)), 23)
         self.assertIn("rapport_loppande_318.sql", KEDJA)
-        self.assertIn("st318:17/17", KEDJA)
-        self.assertIn('[ "$t318" = "5" ]', KEDJA)
+        self.assertIn("st318:18/18", KEDJA)
+        self.assertIn('[ "$t318" = "7" ]', KEDJA)
+        self.assertIn("using (true)", KEDJA)
+        self.assertIn("zeus_prov_318_extra", KEDJA)
         self.assertIn("supabase/rollback/318_rapport_loppande.sql", KEDJA)
 
     def test_status(self):
