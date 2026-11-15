@@ -94,6 +94,19 @@ def review(reviews, comments, head):
     return ("fynd" if high else "klar"), link
 
 
+def agarfraga_utan_kvalitet_ok(item, kvalitet_giltig):
+    """316 (Tobias 2026-11-14: "Ja i Cockpit + följdmigration"; 2026-11-15: "Följ Codex", docs/zeus/KVALITET.md):
+    en PR som kräver ägaren (C-listad eller kritisk) får bli en ägarfråga före det fullständiga kvalitetsbeviset,
+    när kvalitetsbedömningen uttryckligen saknar blockerande fynd (blockerande_fynd is False; saknas den: ingen
+    fråga). Det gäller bara frågan: ägarens ja ersätter aldrig kvalitetsbeviset, och mergen godtas först med
+    kvalitet.giltig på exakt head (kritisk: isolerad_provning och rollback True). Granskningen (fynd) prövas för sig.
+    Samma villkor som zeus_cockpit_rapportera_272 efter 316."""
+    if kvalitet_giltig:
+        return True
+    q = item.get('kvalitet')
+    return item.get('agare_kravs') is True and isinstance(q, dict) and q.get('blockerande_fynd') is False
+
+
 def evidence(pr, runs, token, get, now):
     """Bounded, current-head evidence. Any failed read stays explicitly unknown."""
     nr = int(pr["number"])
@@ -136,7 +149,7 @@ def evidence(pr, runs, token, get, now):
                            and detail.get("base", {}).get("ref") == "main"
                            and detail.get("mergeable_state") == "clean"
                            and out["ci"] == "gron" and out["granskning"] != "fynd"
-                           and kvalitet.giltig(out['kvalitet'], out['head_sha']))
+                           and agarfraga_utan_kvalitet_ok(out, kvalitet.giltig(out['kvalitet'], out['head_sha'])))
         # A second read fences the complete evidence set. No stale-head question.
         final = get(f"{ROOT}/pulls/{nr}", token)
         if (final.get("head", {}).get("sha") != out["head_sha"]
@@ -167,7 +180,7 @@ def apply_to_row(row, item):
     elif item.get("granskning") == "fynd":
         row.update(lage="vantar", ansvarig="codex", vantar_pa="Blockerande granskningsfynd",
                    nasta="Zeus rättar fynd och verifierar den ändrade kodversionen.")
-    elif not kvalitet.giltig(item.get('kvalitet'), item.get('head_sha')):
+    elif not agarfraga_utan_kvalitet_ok(item, kvalitet.giltig(item.get('kvalitet'), item.get('head_sha'))):
         row.update(lage='vantar', ansvarig='codex', vantar_pa='Riskbaserad verifiering återstår',
                    nasta='Zeus slutför kvalitetsproven för riskklassen. AI-granskning är frivillig.')
     elif not item.get("redo"):
