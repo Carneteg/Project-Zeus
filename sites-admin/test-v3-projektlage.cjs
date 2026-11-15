@@ -69,7 +69,7 @@ function setup(data) {
   const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' },
     setInterval() {}, setTimeout() {}, clearTimeout() {}, confirm: () => false, fetch: async () => ({ ok: false }), crypto: { randomUUID: () => U(99) }, URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vyArbetsrum=vyArbetsrum;this.vyPortfolj=vyPortfolj;this.vyCockpit=vyCockpit;this.vyKarta=vyKarta;this.oppna=kartaOppnaKort;this.flik=arbValjFlik;'
+  vm.runInContext(kod + ';this.vyArbetsrum=vyArbetsrum;this.vyPortfolj=vyPortfolj;this.vyCockpit=vyCockpit;this.vyKarta=vyKarta;this.vyByggkarta=vyByggkarta;this.oppna=kartaOppnaKort;this.flik=arbValjFlik;'
     + 'this.satt=(f)=>{ckFlik=f;ckLive.sig="";};this.ckData=()=>ckData;this.fkHem=fkHemSammanfattning;this.ckProjektModell=ckProjektModell;this.rutt=(id)=>{aktuellRutt=id?{id}:null;};', ctx);
   return { ctx, nod, rpc, h: () => nbsp(nod('vy').innerHTML), panel: () => nbsp(nod('kartaPanel').innerHTML) };
 }
@@ -317,6 +317,30 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
     assert(radAv(h, P) && !h.includes('data-pf-projekt="' + R + '"'), 'Aktiva-listan visar inte det avvecklade projektet');
     vm.runInContext("pfFilter='dödad'", t.ctx); t = setup(d); vm.runInContext("pfFilter='dödad'", t.ctx); await t.ctx.vyPortfolj(); h = t.h();
     assert(h.includes('data-pf-projekt="' + R + '"') && !h.includes('data-pf-projekt="' + P + '"'), 'Avvecklade-listan visar det');
+    vm.runInContext("pfFilter='aktiv'", t.ctx);
+  }
+  {
+    // Uppföljning till #821 (Qodo): ett projekt i fasen Avvecklat med status aktiv, kostnad och budget är arkiverat överallt:
+    // Byggkartan, kostnadsmätaren (täljare och nämnare) och radens rubriker i Portföljen.
+    const R = U(4), d = bas(); d.zeus_projekt_status = d.zeus_projekt_status.concat([pr(R, 'Delta', 'Avvecklat')]);
+    d.board_projects = d.board_projects.concat([{ id: R, name: 'Delta', status: 'aktiv', phase: 'Avvecklat', phase_since: T, waiting_on_owner: false, next_action: 'Avveckla klart', thesis: 'Delta-tes', keep_alive_reason: 'Delta lever vidare', goal_deadline: '2020-01-01', created_at: T }]);
+    const fl = (id, namn, budget, forb) => ({ project_id: id, projekt: namn, budget_bygge_sek: budget, forbrukat_bygge_sek: forb, uppdrag_kvar_uppskattning: 1, trolig_total_sek: budget, bygg_status: 'klar', pagaende: 0, bygg_klara: 1, bygg_misslyckade: 0, kraver_atgard: null });
+    d.zeus_projekt_forlopp = [fl(P, 'Alfa', 500, 100), fl(R, 'Delta', 400, 300)];
+    d.agent_tasks = [{ id: U(82), board_project_id: P, status: 'running', goal: 'Alfa-uppdrag', created_at: T }, { id: U(83), board_project_id: R, status: 'running', goal: 'Delta-uppdrag', created_at: T }];
+    // Byggkartan: projektet räknas inte som aktivt och dess uppdrag syns inte; icke-arkiverade aktiva och pausade är kvar.
+    d.board_projects[1] = { ...d.board_projects[1], status: 'pausad' };
+    let t = setup(d); await t.ctx.vyByggkarta(); let h = t.h();
+    assert(h.includes('Aktiva projekt: 2 ·') && h.includes('Alfa-uppdrag') && h.includes('>Alfa<') && h.includes('>Beta<'), 'Byggkartan: aktiva och pausade projekt är kvar');
+    assert(!h.includes('Delta-uppdrag') && !h.includes('Delta') && !h.includes('Avveckla klart'), 'Byggkartan: arkiverat projekt och dess uppdrag syns inte');
+    d.board_projects[1] = { ...d.board_projects[1], status: 'aktiv' };
+    // Kostnadsmätaren: 100 av 500 (20 %), inte (100 + 300) av 500; samma population i täljare, nämnare och belopp.
+    t = setup(d); await t.ctx.vyPortfolj(); h = t.h();
+    const kost = h.slice(h.indexOf('data-mc-tal="pf-kost"'), h.indexOf('</section>', h.indexOf('data-mc-tal="pf-kost"')));
+    assert(kost.includes('data-mc-varde="100"') && kost.includes('av 500 kr i byggbudget') && /aria-label="20 procent"/.test(kost), 'kostnadsmätaren: arkiverat projekts kostnad räknas inte, 100 av 500 = 20 %');
+    // Rubriker: den arkiverade raden i Avvecklade har inga aktiva rubriker (deadline, "lever vidare", Körs nu) och säger Avvecklat.
+    t = setup(d); vm.runInContext("pfFilter='dödad'", t.ctx); await t.ctx.vyPortfolj(); h = t.h(); const rad = radAv(h, R);
+    assert(rad.includes('<b>Avvecklat</b>') && rad.includes('data-halsa="avslagen">Avvecklat<') && !rad.includes('deadline') && !rad.includes('Körs nu') && !rad.includes('Delta-uppdrag') && !rad.includes('Delta lever vidare') && !rad.includes('Lever vidare'), 'rubriker: den arkiverade raden visar inga aktiva rubriker');
+    assert(h.includes('faschip dodad">Avvecklad<'), 'rubriker: projektraden har chippet Avvecklad');
     vm.runInContext("pfFilter='aktiv'", t.ctx);
   }
   {
