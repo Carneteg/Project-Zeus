@@ -1,0 +1,1033 @@
+"""Isolerat prov och rollbackbevis för en migration (etapp E1, docs: designen för bevisproducenten, #681).
+
+Ägarbeslut Tobias 2026-11-15:
+  1. Ett betrott PG16-prov med Supabase-stubbar får sätta isolerad_provning, men bara för SQL som inte rör
+     Supabase-specifika ytor (RLS och policy, auth, storage, cron, extensions, default privileges, grants till anon
+     eller authenticated, vault). Rör SQL:en sådana ytor, eller är klassningen osäker, säger kvittot att en
+     Supabase-gren krävs och isolerad_provning är false.
+  2. rollback sätts av provet när rollbacken är verifierad med schemajämförelse.
+
+Kedjan, i ett eget kastbart kluster (initdb i en tmp-katalog, bara unix-socket, inget TCP):
+  bas (alla tidigare migrationer i samma ordning och med samma stubbar som tests/db/selftest.sh) -> självtester i
+  basen -> schemadump F0 -> migrationen -> dump F1 -> självtester -> rollbacken -> dump F2 (jämförs med F0) ->
+  migrationen igen -> dump F3 (jämförs med F1) -> självtester.
+
+PR:ens SQL läses som data. Den skickas till servern med protokollets enkla fråga (simple query) över en egen
+klient i standardbiblioteket, aldrig genom psql, så ett psql-metakommando kan aldrig köras på löparen. En rad som
+börjar med '\\' eller ett '\\' utanför strängar, kommentarer och dollar-kroppar nekas ändå före allt (som psql
+skulle läsa filen). Hela filen körs som en implicit transaktion, som drifttorrkörningen (zeus_drift_godkand.py).
+Processer får en rensad miljö (inga tokens eller nycklar) och stoppas med pg_ctl eller med PID ur postmaster.pid.
+
+Kvittot (iso-681-v1) är JSON, högst 8000 byte, utan hemligheter. Allt som inte är bevisat ger false (fail-closed).
+Skriptet skriver inget utanför sin tmp-katalog och utdatafilen, och rör inga nätverkstjänster.
+
+Användning:
+  python3 scripts/isolerat_prov.py --repo . --head-sha <40 hex> --migration 314 [--ut kvitto.json]
+  python3 scripts/isolerat_prov.py --repo . --head-sha <40 hex> --fil supabase/migrations/314_x.sql
+"""
+from __future__ import annotations
+
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import re
+import shutil
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+
+VERSION = 1
+POLICY = "iso-681-v1"
+KALLA = "pg16-stubbar"
+MAX_KVITTO = 8000
+SHA = re.compile(r"^[0-9a-f]{40}$")
+PG_BIN = "/usr/lib/postgresql/16/bin"
+DB = "zeus_selftest_iso"
+MIGRATIONER = "supabase/migrations"
+ROLLBACK = "supabase/rollback"
+STUBBAR = "tests/db/supabase_stubs.sql"
+
+# Samma som tests/db/selftest.sh: de här skjuts upp ur nummerloopen och körs efter den, i den här ordningen
+# (selftest.sh kör 299 och 303 bara i kastbara kopior; i drift är de installerade, så basen har dem).
+# tests/test_isolerat_prov.py prövar att listan stämmer med selftest.sh.
+SELFTEST_UPPSKJUTNA = (
+    "276_granskare_valfri_fore_bygge.sql", "279_objektivt_modellval.sql", "280_providerparallelitet.sql",
+    "281_scheduler_fallthrough.sql", "285_sjalvtest_budgetgrans.sql", "287_startvag_for_kvitton.sql",
+    "294_startvag_287_pausad.sql", "295_startvag_las.sql", "297_sjalvtest_294_efter_295.sql",
+    "299_molnet_pa.sql", "302_las_vantar_kort.sql", "303_leverantorsborttag_516.sql",
+)
+KORS_EFTER = re.compile(r"^-- körs efter: ([0-9]{3})$")
+# selftest.sh: pg_cron finns inte i en vanlig Postgres; stubben i supabase_stubs.sql räcker.
+PG_CRON = re.compile(r"^create extension if not exists pg_cron;", re.M)
+# selftest.sh efter loopen: driftens tak är 5000 (268).
+FIXTUR_268 = ("do $f$ begin if to_regclass('public.zeus_installningar') is not null then "
+              "update public.zeus_installningar set varde = '5000'::jsonb where nyckel = 'budget.manadstak_totalt_sek'; "
+              "end if; end $f$")
+ROLLER = ("do $r$ begin create role anon nologin; create role authenticated nologin; "
+          "create role service_role nologin bypassrls; create role authenticator noinherit nologin; "
+          "exception when duplicate_object then null; end $r$; grant anon, authenticated, service_role to authenticator")
+
+# Markör i rollbackfilen för ett objekt som medvetet står kvar efter återställningen (binds av rollbackens sha256):
+#   -- isolerat-prov: kvar tabell public.zeus_projektanalys_avsnitt
+#   -- isolerat-prov: kvar funktion public.zeus_projektanalys_avsnitt_guard_318
+# Den förklarar bara objekt som har tillkommit (finns efter rollbacken men inte före migrationen), aldrig ett ändrat
+# eller borttaget objekt.
+MARKOR = re.compile(r"^--[ \t]*isolerat-prov:[ \t]*kvar[ \t]+(tabell|funktion|vy|typ|sekvens)[ \t]+"
+                    r"([a-z_][a-z0-9_]*)\.([a-z_][a-z0-9_]*)[ \t]*$", re.M)
+
+_ICKE_ASCII = "\u0080-￿"
+_ORD = re.compile(r"[A-Za-z_%s][A-Za-z0-9_$%s]*" % (_ICKE_ASCII, _ICKE_ASCII))
+_TAL = re.compile(r"[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
+_DOLLAR = re.compile(r"\$([A-Za-z_%s][A-Za-z0-9_%s]*)?\$" % (_ICKE_ASCII, _ICKE_ASCII))
+_STRPREFIX = re.compile(r"(?:[eEbBxXnN]|[uU]&)'")
+
+
+class Osaker(Exception):
+    """SQL:en kan inte lexas säkert."""
+
+
+class ProvFel(Exception):
+    """Provet kan inte genomföras (indata, kluster eller databas)."""
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Lexning: skelett utan kommentarer och strängar
+# ---------------------------------------------------------------------------------------------------------------
+
+def lexa(text, rekursiv=True, djup=0):
+    """Tokens (slag, värde): ord (gemener), namn (citerat), str (innehållet), tal, tecken, oklar.
+
+    rekursiv=True: dollar-kroppar lexas som SQL (funktionskroppar är kod) och följs av ett ';'. Går en kropp inte att
+    lexa blir den ('oklar', skäl), vilket klassas som osäker yta. rekursiv=False: dollar-kroppar är ogenomskinliga,
+    som för psql (används för metakommandokontrollen)."""
+    if djup > 8:
+        raise Osaker("för djupt nästlade dollar-kroppar")
+    ut, i, n = [], 0, len(text)
+    while i < n:
+        c = text[i]
+        if c.isspace():
+            i += 1
+        elif text.startswith("--", i):
+            j = text.find("\n", i)
+            i = n if j < 0 else j + 1
+        elif text.startswith("/*", i):
+            niva, i = 1, i + 2
+            while niva:
+                if i >= n:
+                    raise Osaker("oavslutad kommentar")
+                if text.startswith("/*", i):
+                    niva, i = niva + 1, i + 2
+                elif text.startswith("*/", i):
+                    niva, i = niva - 1, i + 2
+                else:
+                    i += 1
+        elif c == "'" or _STRPREFIX.match(text, i):
+            e = c in "eE" and c != "'"
+            i = text.index("'", i) + 1
+            delar = []
+            while True:
+                if i >= n:
+                    raise Osaker("oavslutad sträng")
+                if e and text[i] == "\\":
+                    delar.append(text[i:i + 2])
+                    i += 2
+                elif text[i] == "'":
+                    if text.startswith("''", i):
+                        delar.append("'")
+                        i += 2
+                    else:
+                        i += 1
+                        break
+                else:
+                    delar.append(text[i])
+                    i += 1
+            ut.append(("str", "".join(delar)))
+        elif c == '"' or text.startswith(('U&"', 'u&"'), i):
+            i = text.index('"', i) + 1
+            delar = []
+            while True:
+                if i >= n:
+                    raise Osaker("oavslutat citerat namn")
+                if text.startswith('""', i):
+                    delar.append('"')
+                    i += 2
+                elif text[i] == '"':
+                    i += 1
+                    break
+                else:
+                    delar.append(text[i])
+                    i += 1
+            ut.append(("namn", "".join(delar)))
+        elif c == "$" and _DOLLAR.match(text, i):
+            tagg = _DOLLAR.match(text, i).group(0)
+            j = text.find(tagg, i + len(tagg))
+            if j < 0:
+                raise Osaker("oavslutad dollar-kropp")
+            kropp = text[i + len(tagg):j]
+            if rekursiv:
+                try:
+                    ut.append(("dollar_start", ""))
+                    ut.extend(lexa(kropp, True, djup + 1))
+                    ut.append(("dollar_slut", ""))
+                except Osaker as fel:
+                    ut.append(("oklar", str(fel)))
+                ut.append(("tecken", ";"))
+            else:
+                ut.append(("dollar", kropp))
+            i = j + len(tagg)
+        elif _ORD.match(text, i):
+            m = _ORD.match(text, i)
+            ut.append(("ord", m.group(0).lower()))
+            i = m.end()
+        elif _TAL.match(text, i):
+            m = _TAL.match(text, i)
+            ut.append(("tal", m.group(0)))
+            i = m.end()
+        else:
+            ut.append(("tecken", c))
+            i += 1
+    return ut
+
+
+def metakommandon(text):
+    """Rader (1-baserade) där psql skulle läsa ett metakommando, eller ett skäl om filen inte går att lexa som psql.
+
+    Nekas: varje rad som börjar med '\\' (efter blanktecken), och varje '\\' utanför strängar, citerade namn,
+    kommentarer och dollar-kroppar (psql läser ett metakommando var som helst på raden)."""
+    fynd = []
+    for nr, rad in enumerate(text.split("\n"), 1):
+        if rad.lstrip().startswith("\\"):
+            fynd.append("rad %d" % nr)
+    try:
+        if any(t == ("tecken", "\\") for t in lexa(text, rekursiv=False)):
+            fynd.append("'\\' utanför strängar")
+    except Osaker as fel:
+        fynd.append("går inte att lexa: %s" % fel)
+    return fynd
+
+
+def _ord(t):
+    return t[1] if t[0] in ("ord", "namn") else None
+
+
+def _satser(tokens):
+    """Dela på ';' (också det som följer en dollar-kropp)."""
+    sats, ut = [], []
+    for t in tokens:
+        if t in (("tecken", ";"),):
+            if sats:
+                ut.append(sats)
+            sats = []
+        elif t[0] not in ("dollar_start", "dollar_slut"):
+            sats.append(t)
+    if sats:
+        ut.append(sats)
+    return ut
+
+
+# Schemanamn som bara finns i Supabase (eller bara som stubbe här), när de följs av '.'.
+SUPABASE_SCHEMAN = {
+    "auth": "auth", "storage": "storage", "cron": "cron", "vault": "vault", "extensions": "extensions",
+    "net": "pg_net", "realtime": "realtime", "_realtime": "realtime", "graphql": "graphql",
+    "graphql_public": "graphql", "pgsodium": "pgsodium", "supabase_functions": "supabase_intern",
+    "supabase_migrations": "supabase_intern", "pgbouncer": "supabase_intern", "pgmq": "supabase_intern",
+}
+API_ROLLER = {"anon", "authenticated", "authenticator"}
+TILLATNA_EXTENSIONS = {"pg_cron", "pgcrypto", "uuid-ossp", "pg_trgm", "citext", "btree_gist", "unaccent", "hstore"}
+FARLIGA_ORD = {"lo_import", "lo_export", "pg_read_file", "pg_read_binary_file", "pg_ls_dir", "pg_stat_file",
+               "pg_file_write", "pg_execute_server_program", "pg_read_server_files", "pg_write_server_files",
+               "dblink", "dblink_connect", "dblink_exec", "file_fdw", "postgres_fdw", "adminpack",
+               "session_preload_libraries", "local_preload_libraries", "shared_preload_libraries",
+               "dynamic_library_path"}
+
+
+def _dynamisk(tokens):
+    """Index för EXECUTE som kör dynamisk SQL (inte grant/revoke execute eller execute function i en trigger)."""
+    ut = []
+    for k, t in enumerate(tokens):
+        if t != ("ord", "execute"):
+            continue
+        fore = tokens[k - 1] if k else ("tecken", ";")
+        efter = tokens[k + 1] if k + 1 < len(tokens) else ("tecken", ";")
+        if _ord(fore) in ("grant", "revoke") or fore == ("tecken", ","):
+            continue
+        if _ord(efter) in ("on", "function", "procedure"):
+            continue
+        ut.append(k)
+    return ut
+
+
+def klassa(text):
+    """(ytor, farligt): sorterade listor. Statiskt, på skelettet (kommentarer och strängar räknas inte, men
+    funktionskroppar i dollar-citat är kod och räknas). Okänt räknas som yta (fail-closed)."""
+    ytor, farligt = set(), set()
+    try:
+        tokens = lexa(text, rekursiv=True)
+    except Osaker as fel:
+        return ["osaker:lexning"], ["går inte att lexa: %s" % fel]
+    # Dynamisk SQL: en EXECUTE med en enda strängliteral lexas och räknas; allt annat är okänt.
+    tillagg = []
+    for k in _dynamisk(tokens):
+        arg = []
+        j = k + 1
+        while j < len(tokens) and tokens[j] != ("tecken", ";") and _ord(tokens[j]) not in ("using", "into"):
+            arg.append(tokens[j])
+            j += 1
+        if len(arg) == 1 and arg[0][0] == "str":
+            try:
+                tillagg.extend(lexa(arg[0][1], True) + [("tecken", ";")])
+            except Osaker:
+                ytor.add("osaker:dynamisk_sql")
+        elif arg and arg[0][0] == "dollar_start" and arg[-1][0] == "dollar_slut":
+            pass  # kroppen är redan lexad
+        else:
+            ytor.add("osaker:dynamisk_sql")
+    tokens = tokens + tillagg
+    for t in tokens:
+        if t[0] == "oklar":
+            ytor.add("osaker:lexning")
+        if t[0] == "str" and "request.jwt" in t[1].lower():
+            ytor.add("auth")
+    for k, t in enumerate(tokens):
+        w = _ord(t)
+        if w is None:
+            continue
+        nasta = tokens[k + 1] if k + 1 < len(tokens) else None
+        if w in SUPABASE_SCHEMAN and nasta == ("tecken", "."):
+            ytor.add(SUPABASE_SCHEMAN[w])
+        if "polic" in w or "rowsecurity" in w or w == "security_invoker":
+            ytor.add("rls_policy")
+        if w == "pg_cron":
+            ytor.add("cron")
+        if "vault" in w:
+            ytor.add("vault")
+        if w in ("extension", "pg_extension"):
+            ytor.add("extensions")
+        if w == "pg_default_acl":
+            ytor.add("default_privileges")
+        if w.startswith("supabase"):
+            ytor.add("supabase_intern")
+        if w in ("pgrst", "publication"):
+            ytor.add("postgrest_realtime")
+        if w in ("http_post", "http_get", "http_request"):
+            ytor.add("pg_net")
+        if w in FARLIGA_ORD:
+            farligt.add(w)
+    for sats in _satser(tokens):
+        ord_ = [_ord(t) for t in sats]
+        par = list(zip(ord_, ord_[1:]))
+        tre = list(zip(ord_, ord_[1:], ord_[2:]))
+        if ("row", "level", "security") in tre:
+            ytor.add("rls_policy")
+        if ("default", "privileges") in par:
+            ytor.add("default_privileges")
+        if ("event", "trigger") in par:
+            ytor.add("event_trigger")
+        if ord_ and ord_[0] in ("create", "alter", "drop") and len(ord_) > 1 and ord_[1] in ("role", "user", "group"):
+            ytor.add("roller")
+        if ord_ and ord_[0] == "grant" and "to" in ord_:
+            mottagare = ord_[ord_.index("to") + 1:]
+            if any(m in API_ROLLER or m == "public" for m in mottagare):
+                ytor.add("grant_anon_authenticated")
+        if ord_ and ord_[0] != "revoke" and any(m in API_ROLLER for m in ord_):
+            ytor.add("api_roll")
+        for k, w in enumerate(ord_):
+            if w == "set_config" and k + 2 < len(sats) and sats[k + 2][0] == "str" and sats[k + 2][1].lower() == "role":
+                ytor.add("api_roll")
+            if w == "role" and k and ord_[k - 1] in ("set", "local", "session"):
+                ytor.add("api_roll")
+        # Farligt: körs inte alls (superuser i provklustret kan annars läsa filer eller starta program).
+        if ord_ and ord_[0] == "copy":
+            if "program" in ord_:
+                farligt.add("copy program")
+            for k, w in enumerate(ord_):
+                if w in ("from", "to") and k + 1 < len(sats) and sats[k + 1][0] == "str":
+                    farligt.add("copy fil")
+        if ("alter", "system") in par:
+            farligt.add("alter system")
+        if ord_ and ord_[0] == "load":
+            farligt.add("load")
+        if "language" in ord_:
+            for k, w in enumerate(ord_):
+                if w != "language" or k + 1 >= len(sats):
+                    continue
+                spr = sats[k + 1][1].lower() if sats[k + 1][0] in ("ord", "namn", "str") else None
+                if k and ord_[k - 1] in ("create", "procedural", "trusted", "replace"):
+                    farligt.add("create language")
+                elif spr not in ("sql", "plpgsql"):
+                    farligt.add("language %s" % (spr or "?"))
+        if ("foreign", "data") in par or (ord_[:2] == ["create", "server"]):
+            farligt.add("foreign data")
+        if ord_[:2] == ["create", "extension"] or ord_[:5] == ["create", "extension", "if", "not", "exists"]:
+            namn = ord_[5] if ord_[2:5] == ["if", "not", "exists"] else (ord_[2] if len(ord_) > 2 else None)
+            if namn is None and len(sats) > 2 and sats[2][0] == "str":
+                namn = sats[2][1]
+            if namn not in TILLATNA_EXTENSIONS:
+                farligt.add("extension %s" % (namn or "?"))
+    return sorted(ytor), sorted(farligt)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Basordning som tests/db/selftest.sh
+# ---------------------------------------------------------------------------------------------------------------
+
+def _nr(namn):
+    m = re.match(r"^([0-9]{3})_", namn)
+    return int(m.group(1)) if m else None
+
+
+def bas_ordning(repo, nr, mal_namn=None):
+    """Migrationerna före nr, i den ordning selftest.sh och driften har dem. En fil med '-- körs efter: MMM' där
+    MMM >= nr kördes efter målet i drift och ingår inte. Returnerar sökvägar relativt repo."""
+    katalog = os.path.join(repo, MIGRATIONER)
+    filer = sorted(f for f in os.listdir(katalog) if re.match(r"^[0-9]{3}_.*\.sql$", f))
+    ordning, uppskjutna, specialer = [], [], {}
+    for f in filer:
+        n = _nr(f)
+        if n >= nr or f == mal_namn:
+            continue
+        if f in SELFTEST_UPPSKJUTNA:
+            specialer[f] = True
+            continue
+        with open(os.path.join(katalog, f), encoding="utf-8") as fh:
+            forsta = fh.readline().rstrip("\n")
+        m = KORS_EFTER.match(forsta)
+        if m:
+            uppskjutna.append((int(m.group(1)), f))
+            continue
+        ordning.append(f)
+        kvar = []
+        for efter, u in uppskjutna:
+            if efter == n:
+                ordning.append(u)
+            else:
+                kvar.append((efter, u))
+        uppskjutna = kvar
+    saknas = [u for efter, u in uppskjutna if efter < nr]
+    if saknas:
+        raise ProvFel("migrationen som ska köras efter saknas: %s" % ", ".join(saknas))
+    ordning.append(None)  # plats för 268-fixturen, som i selftest.sh
+    ordning.extend(f for f in SELFTEST_UPPSKJUTNA if f in specialer)
+    return [None if f is None else MIGRATIONER + "/" + f for f in ordning]
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Kluster och klient (bara standardbiblioteket)
+# ---------------------------------------------------------------------------------------------------------------
+
+def ren_miljo(hem):
+    """Ingen token, nyckel eller proxy följer med till PG-processerna."""
+    return {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "TZ": "UTC", "HOME": hem}
+
+
+class Pg:
+    """Minimal klient för protokoll 3 över unix-socket med trust (bara i provklustret): enkel fråga."""
+
+    def __init__(self, sockdir, db, port=5432, timeout=3600):
+        self.s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.s.settimeout(timeout)
+        self.s.connect(os.path.join(sockdir, ".s.PGSQL.%d" % port))
+        params = b"user\0postgres\0database\0" + db.encode() + b"\0application_name\0isolerat_prov\0\0"
+        self.s.sendall(struct.pack("!ii", 8 + len(params), 196608) + params)
+        while True:
+            typ, data = self._las()
+            if typ == b"R" and struct.unpack("!i", data[:4])[0] != 0:
+                raise ProvFel("provklustret kräver lösenord; bara trust godtas")
+            if typ == b"E":
+                raise ProvFel("anslutning: %s" % self._fel(data).get("M", "?"))
+            if typ == b"Z":
+                return
+
+    def _exakt(self, n):
+        buf = b""
+        while len(buf) < n:
+            del_ = self.s.recv(n - len(buf))
+            if not del_:
+                raise ProvFel("anslutningen till provklustret stängdes")
+            buf += del_
+        return buf
+
+    def _las(self):
+        hdr = self._exakt(5)
+        langd = struct.unpack("!i", hdr[1:])[0]
+        return hdr[:1], self._exakt(langd - 4)
+
+    @staticmethod
+    def _fel(data):
+        ut = {}
+        for falt in data.split(b"\0"):
+            if falt:
+                ut[chr(falt[0])] = falt[1:].decode("utf-8", "replace")
+        return ut
+
+    def fraga(self, sql):
+        """(rader, fel): rader är listor av str/None från alla satser; fel är None eller {'kod','meddelande'}."""
+        if "\0" in sql:
+            return [], {"kod": "nul", "meddelande": "NUL-tecken i SQL"}
+        b = sql.encode("utf-8") + b"\0"
+        self.s.sendall(b"Q" + struct.pack("!i", len(b) + 4) + b)
+        rader, fel = [], None
+        while True:
+            typ, data = self._las()
+            if typ == b"D":
+                n = struct.unpack("!h", data[:2])[0]
+                k, rad = 2, []
+                for _ in range(n):
+                    langd = struct.unpack("!i", data[k:k + 4])[0]
+                    k += 4
+                    if langd < 0:
+                        rad.append(None)
+                    else:
+                        rad.append(data[k:k + langd].decode("utf-8", "replace"))
+                        k += langd
+                rader.append(rad)
+            elif typ == b"E":
+                f = self._fel(data)
+                fel = {"kod": f.get("C", "?"), "meddelande": f.get("M", "?")[:300]}
+            elif typ == b"G":  # COPY FROM STDIN: ingen data ges
+                msg = b"COPY stods inte i provet\0"
+                self.s.sendall(b"f" + struct.pack("!i", len(msg) + 4) + msg)
+            elif typ == b"W":
+                raise ProvFel("COPY BOTH stöds inte")
+            elif typ == b"Z":
+                return rader, fel
+
+    def stang(self):
+        try:
+            self.s.sendall(b"X" + struct.pack("!i", 4))
+        except OSError:
+            pass
+        self.s.close()
+
+
+class Kluster:
+    """Ett eget PG16-kluster i en tmp-katalog. Som root körs binärerna som användaren postgres (runuser)."""
+
+    def __init__(self, pg_bin=PG_BIN, rot=None):
+        self.pg_bin = pg_bin
+        if rot is None:
+            rot = "/dev/shm" if os.path.isdir("/dev/shm") and os.access("/dev/shm", os.W_OK) else None
+        self.dir = tempfile.mkdtemp(prefix="zeus_isoprov_", dir=rot)
+        self.data = os.path.join(self.dir, "data")
+        self.sock = os.path.join(self.dir, "sock")
+        os.mkdir(self.sock)
+        self.som_root = os.geteuid() == 0
+        self.runuser = None
+        if self.som_root:
+            import pwd
+            self.runuser = shutil.which("runuser") or "/usr/sbin/runuser"
+            pw = pwd.getpwnam("postgres")
+            for p in (self.dir, self.sock):
+                os.chown(p, pw.pw_uid, pw.pw_gid)
+        os.chmod(self.sock, 0o755)
+        self.env = ren_miljo(self.dir)
+        self.startad = False
+
+    def _kor(self, args, timeout=300):
+        cmd = list(args)
+        if self.som_root:
+            cmd = [self.runuser, "-u", "postgres", "--"] + cmd
+        r = subprocess.run(cmd, env=self.env, cwd=self.dir, stdin=subprocess.DEVNULL, capture_output=True,
+                           timeout=timeout)
+        return r
+
+    def starta(self):
+        r = self._kor([os.path.join(self.pg_bin, "initdb"), "-D", self.data, "-E", "UTF8", "--locale=C.UTF-8",
+                       "-U", "postgres", "--auth=trust", "--no-sync"])
+        if r.returncode:
+            raise ProvFel("initdb: %s" % r.stderr.decode("utf-8", "replace")[-300:])
+        konf = ("\nlisten_addresses = ''\nunix_socket_directories = '%s'\nport = 5432\nfsync = off\n"
+                "synchronous_commit = off\nfull_page_writes = off\nmax_connections = 20\n"
+                "timezone = 'UTC'\nlog_min_messages = warning\n" % self.sock)
+        konffil = os.path.join(self.data, "postgresql.conf")
+        with open(konffil, "a", encoding="utf-8") as fh:
+            fh.write(konf)
+        r = self._kor([os.path.join(self.pg_bin, "pg_ctl"), "-D", self.data, "-l", os.path.join(self.dir, "log"),
+                       "-w", "-t", "120", "start"], timeout=180)
+        if r.returncode:
+            raise ProvFel("pg_ctl start: %s" % r.stderr.decode("utf-8", "replace")[-300:])
+        self.startad = True
+
+    def pid(self):
+        try:
+            with open(os.path.join(self.data, "postmaster.pid"), encoding="utf-8") as fh:
+                return int(fh.readline().strip())
+        except (OSError, ValueError):
+            return None
+
+    def stoppa(self):
+        """pg_ctl stop; om det inte räcker: signal till postmasterns PID ur postmaster.pid (aldrig pkill -f)."""
+        if self.startad:
+            pid = self.pid()
+            try:
+                r = self._kor([os.path.join(self.pg_bin, "pg_ctl"), "-D", self.data, "-m", "fast", "-w", "-t", "60",
+                               "stop"], timeout=90)
+                ok = r.returncode == 0
+            except subprocess.TimeoutExpired:
+                ok = False
+            if not ok and pid:
+                for sig in (signal.SIGQUIT, signal.SIGKILL):
+                    try:
+                        os.kill(pid, sig)
+                    except ProcessLookupError:
+                        break
+                    time.sleep(2)
+            self.startad = False
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def anslut(self, db):
+        return Pg(self.sock, db)
+
+    def dump(self, db):
+        r = self._kor([os.path.join(self.pg_bin, "pg_dump"), "-h", self.sock, "-p", "5432", "-U", "postgres",
+                       "--schema-only", "--no-tablespaces", "-d", db], timeout=600)
+        if r.returncode:
+            raise ProvFel("pg_dump: %s" % r.stderr.decode("utf-8", "replace")[-300:])
+        return r.stdout.decode("utf-8")
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Schemadump: normalisering och jämförelse
+# ---------------------------------------------------------------------------------------------------------------
+
+_RUBRIK = re.compile(r"^-- Name: (.*); Type: (.*); Schema: (.*); Owner: (.*)$")
+# pg_dump 16.10 och senare skriver \restrict/\unrestrict med en slumpad nyckel per körning (CVE-2025-8714).
+_RESTRICT = re.compile(r"^\\(un)?restrict [A-Za-z0-9]+$")
+
+
+def schema_poster(dump):
+    """{'TYP|schema|namn': normaliserad text} ur pg_dump --schema-only. Kommentarsrader, SET och tomrader tas bort;
+    ägaren ingår. Flera poster med samma nyckel slås ihop sorterat."""
+    poster, nyckel, kropp = {}, None, []
+
+    def spara():
+        if nyckel is not None:
+            poster.setdefault(nyckel, []).append("\n".join(kropp))
+
+    for rad in dump.split("\n"):
+        m = _RUBRIK.match(rad)
+        if m:
+            spara()
+            namn, typ, schema, agare = m.groups()
+            nyckel = "%s|%s|%s" % (typ, schema, namn)
+            kropp = ["owner=" + agare]
+            continue
+        if nyckel is None or rad.startswith("--") or not rad.strip() or _RESTRICT.match(rad):
+            continue
+        kropp.append(rad.rstrip())
+    spara()
+    return {k: "\n".join(sorted(v)) for k, v in poster.items()}
+
+
+def fingeravtryck(poster):
+    h = hashlib.sha256()
+    for k in sorted(poster):
+        h.update(k.encode() + b"\0" + poster[k].encode() + b"\0")
+    return h.hexdigest()
+
+
+def markorer(rollback_text):
+    return sorted(set(MARKOR.findall(rollback_text or "")))
+
+
+def _forklarad(nyckel, kropp, mark, sekvenser):
+    typ, schema, namn = nyckel.split("|", 2)
+    for slag, s, objekt in mark:
+        if s != schema:
+            continue
+        if slag == "tabell":
+            q = "%s.%s" % (s, objekt)
+            if typ == "TABLE" and namn == objekt:
+                return True
+            if typ in ("CONSTRAINT", "FK CONSTRAINT", "TRIGGER", "POLICY", "RULE", "DEFAULT") and namn.startswith(objekt + " "):
+                return True
+            if typ == "ROW SECURITY" and namn == objekt:
+                return True
+            if typ == "ACL" and namn == "TABLE " + objekt:
+                return True
+            if typ == "COMMENT" and (namn == "TABLE " + objekt or namn.startswith("COLUMN %s." % objekt)):
+                return True
+            if typ == "INDEX" and re.search(r" ON (ONLY )?%s USING " % re.escape(q), kropp):
+                return True
+            if typ in ("SEQUENCE", "SEQUENCE OWNED BY") and ("OWNED BY %s." % q in kropp or "ALTER TABLE %s " % q in kropp):
+                sekvenser.add((s, namn))
+                return True
+        elif slag == "funktion":
+            if typ in ("FUNCTION", "PROCEDURE") and namn.startswith(objekt + "("):
+                return True
+            if typ in ("ACL", "COMMENT") and (namn.startswith("FUNCTION %s(" % objekt) or namn.startswith("PROCEDURE %s(" % objekt)):
+                return True
+        elif slag == "vy":
+            if typ in ("VIEW", "MATERIALIZED VIEW") and namn == objekt:
+                return True
+            if typ == "ACL" and namn == "TABLE " + objekt:
+                return True
+            if typ == "COMMENT" and namn in ("VIEW " + objekt, "MATERIALIZED VIEW " + objekt):
+                return True
+        elif slag == "typ":
+            if typ in ("TYPE", "DOMAIN") and namn == objekt:
+                return True
+            if typ in ("ACL", "COMMENT") and namn in ("TYPE " + objekt, "DOMAIN " + objekt):
+                return True
+        elif slag == "sekvens":
+            if typ in ("SEQUENCE", "SEQUENCE OWNED BY") and namn == objekt:
+                return True
+            if typ == "ACL" and namn == "SEQUENCE " + objekt:
+                return True
+    return False
+
+
+def jamfor(fore, efter, mark=()):
+    """Skillnaden mellan två schemaposter. Bara tillkomna poster kan förklaras av en markör."""
+    tillkomna = sorted(set(efter) - set(fore))
+    borttagna = sorted(set(fore) - set(efter))
+    andrade = sorted(k for k in set(fore) & set(efter) if fore[k] != efter[k])
+    sekvenser = set()
+    forklarade = [k for k in tillkomna if _forklarad(k, efter[k], mark, sekvenser)]
+    # ACL för en sekvens som hör till en kvarstående tabell.
+    forklarade += [k for k in tillkomna if k not in forklarade and k.split("|", 2)[0] == "ACL"
+                   and any(k == "ACL|%s|SEQUENCE %s" % (s, n) for s, n in sekvenser)]
+    oforklarade = [k for k in tillkomna if k not in forklarade] + borttagna + andrade
+    return {"tillkomna": tillkomna, "borttagna": borttagna, "andrade": andrade,
+            "forklarade": sorted(forklarade), "oforklarade": len(oforklarade), "_oforklarade": sorted(oforklarade)}
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Självtester
+# ---------------------------------------------------------------------------------------------------------------
+
+_SJALVTEST = re.compile(r"^zeus_selftest_[a-z0-9_]+$")
+
+
+def sjalvtester(pg):
+    """{namn: {'md5', 'ok', 'antal', 'fel'}} för varje zeus_selftest_* i public utan argument (som selftest.sh)."""
+    rader, fel = pg.fraga("select p.proname, md5(p.prosrc) from pg_catalog.pg_proc p join pg_catalog.pg_namespace n "
+                          "on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'zeus\\_selftest\\_%' "
+                          "and p.pronargs = 0 order by 1")
+    if fel:
+        raise ProvFel("självtestlistan: %s" % fel["meddelande"])
+    ut = {}
+    for namn, md5 in rader:
+        if not _SJALVTEST.match(namn):
+            ut[namn] = {"md5": md5, "ok": 0, "antal": 0, "fel": "otillåtet namn"}
+            continue
+        r, f = pg.fraga("select count(*) filter (where x.ok is true), count(*) from public.%s() x" % namn)
+        if f:
+            ut[namn] = {"md5": md5, "ok": 0, "antal": 0, "fel": f["meddelande"][:160]}
+        else:
+            ok, antal = int(r[0][0]), int(r[0][1])
+            ut[namn] = {"md5": md5, "ok": ok, "antal": antal, "fel": None}
+    return ut
+
+
+def _gron(r):
+    return r is not None and r["fel"] is None and r["antal"] > 0 and r["ok"] == r["antal"]
+
+
+def bedom_sjalvtester(bas, efter):
+    """Egna (nya eller ändrade) ska vara gröna och minst ett; inget som var grönt i basen får bli rött eller försvinna."""
+    egna = sorted(n for n in efter if n not in bas or bas[n]["md5"] != efter[n]["md5"])
+    roda_egna = [n for n in egna if not _gron(efter[n])]
+    regression = sorted(n for n in bas if _gron(bas[n]) and not _gron(efter.get(n)))
+    roda_i_bas = sorted(n for n in bas if not _gron(bas[n]))
+    ok_egna = sum(efter[n]["ok"] for n in egna)
+    antal_egna = sum(efter[n]["antal"] for n in egna)
+    ok_alla = sum(r["ok"] for r in efter.values())
+    antal_alla = sum(r["antal"] for r in efter.values())
+    return {
+        "ok": not roda_egna and not regression,
+        "egna": egna, "egna_resultat": "%d/%d" % (ok_egna, antal_egna),
+        "alla": "%d/%d" % (ok_alla, antal_alla), "funktioner": len(efter),
+        "roda_egna": roda_egna, "regression": regression, "roda_redan_i_bas": roda_i_bas,
+    }
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Kedjan och kvittot
+# ---------------------------------------------------------------------------------------------------------------
+
+def sha256_fil(sokvag):
+    with open(sokvag, "rb") as fh:
+        return hashlib.sha256(fh.read()).hexdigest()
+
+
+def las(sokvag):
+    with open(sokvag, encoding="utf-8") as fh:
+        return fh.read()
+
+
+def forbered(text):
+    """Samma byte som selftest.sh:s sed för pg_cron (stubben räcker)."""
+    return PG_CRON.sub("-- pg_cron (stubb)", text)
+
+
+def los_migration(repo, migration=None, fil=None):
+    katalog = os.path.join(repo, MIGRATIONER)
+    if fil:
+        rel = os.path.normpath(fil)
+        if os.path.isabs(rel) or rel.startswith(".."):
+            raise ProvFel("filen ska anges relativt repots rot")
+        if not re.match(r"^supabase/migrations/[0-9]{3}_[A-Za-z0-9_]+\.sql$", rel):
+            raise ProvFel("filen ska vara supabase/migrations/NNN_namn.sql")
+        if not os.path.isfile(os.path.join(repo, rel)):
+            raise ProvFel("filen finns inte: %s" % rel)
+        return rel
+    if not re.match(r"^[0-9]{3}$", str(migration or "")):
+        raise ProvFel("migrationsnumret ska vara tre siffror")
+    traffar = sorted(f for f in os.listdir(katalog) if f.startswith(migration + "_") and f.endswith(".sql"))
+    if len(traffar) != 1:
+        raise ProvFel("migration %s: %d filer" % (migration, len(traffar)))
+    return MIGRATIONER + "/" + traffar[0]
+
+
+def git_head(repo):
+    if not os.path.exists(os.path.join(repo, ".git")):
+        return None
+    r = subprocess.run(["git", "-C", repo, "rev-parse", "HEAD"], capture_output=True, env=ren_miljo(repo),
+                       stdin=subprocess.DEVNULL, timeout=30)
+    return r.stdout.decode().strip() if r.returncode == 0 else ""
+
+
+def _kort(lista, n):
+    return lista[:n] + (["… %d till" % (len(lista) - n)] if len(lista) > n else [])
+
+
+def bygg_kvitto(k, cap=20):
+    """Kapa listor tills kvittot är högst MAX_KVITTO byte."""
+    for n in (cap, 10, 5, 2, 0):
+        ut = json.loads(json.dumps(k))
+        for d in (ut.get("schema_diff") or {}).values():
+            if isinstance(d, dict):
+                for f in ("tillkomna", "borttagna", "andrade", "forklarade"):
+                    if f in d:
+                        d[f] = _kort(d[f], n)
+                d.pop("_oforklarade", None)
+        for s in ut.get("steg", []):
+            for f in ("egna", "regression", "roda_egna", "roda_redan_i_bas"):
+                if f in s:
+                    s[f] = _kort(s[f], n)
+        text = json.dumps(ut, ensure_ascii=False, separators=(",", ":"))
+        if len(text.encode("utf-8")) <= MAX_KVITTO:
+            return ut
+    ut["steg"] = [{"namn": s["namn"], "ok": s["ok"]} for s in ut["steg"]]
+    ut["schema_diff"] = {"trunkerad": True}
+    return ut
+
+
+def prova(repo, head_sha, migration=None, fil=None, pg_bin=PG_BIN, tmp=None, andrade=None, nu=None, dumpar=None):
+    """Hela kedjan. Returnerar kvittot (dict). Kastar aldrig för ett misslyckat prov: allt blir false."""
+    repo = os.path.abspath(repo)
+    steg = []
+    kvitto = {
+        "version": VERSION, "policy": POLICY, "head_sha": head_sha, "kalla": KALLA,
+        "harness": {"fil": "scripts/isolerat_prov.py", "sha256": sha256_fil(os.path.abspath(__file__))},
+        "migration": None, "bas": None, "steg": steg, "schema_diff": {}, "fingeravtryck": {},
+        "ytor": [], "kraver_supabase_gren": True, "isolerad_provning": False, "rollback": False,
+        "resultat": "failed", "skal": [],
+        "tidsstampel": (nu or datetime.datetime.now(datetime.timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    skal = kvitto["skal"]
+
+    def dump(kl, namn):
+        """Schemaposterna vid ett steg; med dumpar sparas de också (för felsökning, utanför kvittot)."""
+        poster = schema_poster(kl.dump(DB))
+        if dumpar:
+            with open(os.path.join(dumpar, namn + ".json"), "w", encoding="utf-8") as fh:
+                json.dump(poster, fh, ensure_ascii=False, indent=0, sort_keys=True)
+        return poster
+
+    def steg_(namn, ok, **detalj):
+        steg.append(dict({"namn": namn, "ok": bool(ok)}, **detalj))
+        return ok
+
+    # 1. Indata
+    try:
+        if not isinstance(head_sha, str) or not SHA.match(head_sha):
+            raise ProvFel("head_sha ska vara 40 hex")
+        rel = los_migration(repo, migration, fil)
+        g = git_head(repo)
+        if g is not None and g != head_sha:
+            raise ProvFel("repots HEAD är inte head_sha")
+        namn = os.path.basename(rel)
+        nr = _nr(namn)
+        sql = las(os.path.join(repo, rel))
+        rb_rel = ROLLBACK + "/" + namn
+        rb_finns = os.path.isfile(os.path.join(repo, rb_rel))
+        rb = las(os.path.join(repo, rb_rel)) if rb_finns else None
+        stub_sql = las(os.path.join(repo, STUBBAR))
+        kvitto["migration"] = {"nr": "%03d" % nr, "fil": rel, "sha256": sha256_fil(os.path.join(repo, rel)),
+                               "rollback": rb_rel if rb_finns else None,
+                               "rollback_sha256": sha256_fil(os.path.join(repo, rb_rel)) if rb_finns else None,
+                               "markorer": ["%s %s.%s" % m for m in markorer(rb)]}
+        kvitto["stubbar_sha256"] = sha256_fil(os.path.join(repo, STUBBAR))
+        ordning = bas_ordning(repo, nr, namn)
+        bas_hash = hashlib.sha256()
+        for f in ordning:
+            if f is not None:
+                bas_hash.update(("%s %s\n" % (f, sha256_fil(os.path.join(repo, f)))).encode())
+        kvitto["bas"] = {"antal": sum(1 for f in ordning if f), "sha256": bas_hash.hexdigest()}
+    except (ProvFel, OSError, UnicodeDecodeError) as fel:
+        steg_("indata", False, detalj=str(fel)[:300])
+        skal.append("indata")
+        return bygg_kvitto(kvitto)
+
+    meta = {"migration": metakommandon(sql)}
+    if rb is not None:
+        meta["rollback"] = metakommandon(rb)
+    ytor, farligt = klassa(sql)
+    if rb is not None:
+        y2, f2 = klassa(rb)
+        ytor, farligt = sorted(set(ytor) | set(y2)), sorted(set(farligt) | set(f2))
+    kvitto["ytor"] = ytor
+    andra = sorted(p for p in (andrade or []) if p.startswith(("supabase/migrations/", "supabase/rollback/"))
+                   and p.endswith(".sql") and p not in (rel, rb_rel))
+    nekad = [k for k, v in meta.items() if v]
+    steg_("indata", not nekad and not farligt and not andra,
+          metakommandon={k: v[:5] for k, v in meta.items() if v}, farligt=farligt, andra_migrationer=andra[:10])
+    if nekad:
+        skal.append("psql-metakommando i PR:ens SQL")
+    if farligt:
+        skal.append("farlig SQL (körs inte)")
+    if andra:
+        skal.append("PR:en ändrar en annan migration eller rollback")
+    if nekad or farligt or andra:
+        return bygg_kvitto(kvitto)
+    if not rb_finns:
+        skal.append("rollbackfil saknas")
+
+    kl = None
+    pg = None
+    try:
+        kl = Kluster(pg_bin, tmp)
+        kl.starta()
+        pg = kl.anslut("postgres")
+        for q in (ROLLER, "create database %s" % DB):
+            _, fel = pg.fraga(q)
+            if fel:
+                raise ProvFel("kluster: %s" % fel["meddelande"])
+        pg.stang()
+        pg = kl.anslut(DB)
+        _, fel = pg.fraga(stub_sql)
+        if fel:
+            raise ProvFel("stubbar: %s" % fel["meddelande"])
+        steg_("kluster", True)
+
+        # 2. Basen
+        for f in ordning:
+            q = FIXTUR_268 if f is None else forbered(las(os.path.join(repo, f)))
+            _, fel = pg.fraga(q)
+            if fel:
+                steg_("bas", False, fil=f or "fixtur 268", fel=fel["meddelande"])
+                skal.append("basen gick inte att bygga")
+                return bygg_kvitto(kvitto)
+        st_bas = sjalvtester(pg)
+        steg_("bas", True, antal=kvitto["bas"]["antal"], sjalvtester=len(st_bas),
+              roda_redan_i_bas=sorted(n for n in st_bas if not _gron(st_bas[n])))
+        f0 = dump(kl, "fore")
+        kvitto["fingeravtryck"]["fore"] = fingeravtryck(f0)
+
+        # 3. Migrationen och självtesterna
+        _, fel = pg.fraga(forbered(sql))
+        if not steg_("migration", fel is None, **({"fel": fel["meddelande"]} if fel else {})):
+            skal.append("migrationen föll")
+            return bygg_kvitto(kvitto)
+        f1 = dump(kl, "efter_migration")
+        kvitto["fingeravtryck"]["efter_migration"] = fingeravtryck(f1)
+        st1 = bedom_sjalvtester(st_bas, sjalvtester(pg))
+        steg_("sjalvtest_efter", st1["ok"], **{k: v for k, v in st1.items() if k != "ok"})
+        if not st1["ok"]:
+            skal.append("självtester röda efter migrationen")
+        if not st1["egna"]:
+            skal.append("migrationen har inget eget självtest")
+        migration_ok = st1["ok"] and bool(st1["egna"])
+
+        # 4. Rollback, jämförelse, omkörning
+        rollback_ok = False
+        omkorning_ok = None
+        if rb_finns and st1["ok"]:
+            _, fel = pg.fraga(forbered(rb))
+            if steg_("rollback", fel is None, **({"fel": fel["meddelande"]} if fel else {})):
+                f2 = dump(kl, "efter_rollback")
+                kvitto["fingeravtryck"]["efter_rollback"] = fingeravtryck(f2)
+                d = jamfor(f0, f2, markorer(rb))
+                kvitto["schema_diff"]["rollback"] = d
+                lika = steg_("schema_efter_rollback", d["oforklarade"] == 0, oforklarade=d["oforklarade"],
+                             forklarade=len(d["forklarade"]))
+                if not lika:
+                    skal.append("oförklarad schemaskillnad efter rollback")
+                _, fel = pg.fraga(forbered(sql))
+                if steg_("omkorning", fel is None, **({"fel": fel["meddelande"]} if fel else {})):
+                    f3 = dump(kl, "efter_omkorning")
+                    kvitto["fingeravtryck"]["efter_omkorning"] = fingeravtryck(f3)
+                    d3 = jamfor(f1, f3)
+                    kvitto["schema_diff"]["omkorning"] = d3
+                    lika3 = steg_("schema_efter_omkorning", d3["oforklarade"] == 0, oforklarade=d3["oforklarade"])
+                    if not lika3:
+                        skal.append("omkörningen gav ett annat schema än första körningen")
+                    st3 = bedom_sjalvtester(st_bas, sjalvtester(pg))
+                    steg_("sjalvtest_omkorning", st3["ok"], **{k: v for k, v in st3.items() if k != "ok"})
+                    if not st3["ok"]:
+                        skal.append("självtester röda efter omkörningen")
+                    omkorning_ok = lika3 and st3["ok"]
+                    rollback_ok = lika and omkorning_ok
+                else:
+                    omkorning_ok = False
+                    skal.append("omkörningen efter rollback föll")
+            else:
+                skal.append("rollbacken föll")
+        kvitto["rollback"] = bool(rollback_ok)
+        kvitto["kraver_supabase_gren"] = bool(ytor)
+        if ytor:
+            skal.append("Supabase-yta: %s; Supabase-gren krävs" % ", ".join(ytor))
+        kvitto["isolerad_provning"] = bool(migration_ok and omkorning_ok is not False and not ytor)
+        if rb_finns and rollback_ok and migration_ok:
+            kvitto["resultat"] = "passed"
+    except (ProvFel, OSError, subprocess.SubprocessError, UnicodeDecodeError) as fel:
+        steg_("fel", False, detalj=str(fel)[:300])
+        skal.append("provet avbröts")
+        kvitto["isolerad_provning"] = False
+        kvitto["rollback"] = False
+        kvitto["resultat"] = "failed"
+    finally:
+        if pg is not None:
+            try:
+                pg.stang()
+            except OSError:
+                pass
+        if kl is not None:
+            kl.stoppa()
+    return bygg_kvitto(kvitto)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--repo", required=True, help="repots rot (läses som data)")
+    ap.add_argument("--head-sha", required=True)
+    g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("--migration", help="tre siffror, t.ex. 314")
+    g.add_argument("--fil", help="supabase/migrations/NNN_namn.sql")
+    ap.add_argument("--pg-bin", default=PG_BIN)
+    ap.add_argument("--tmp", default=None, help="katalog för det kastbara klustret (standard /dev/shm)")
+    ap.add_argument("--andrade", action="append", default=[], help="PR:ens ändrade sökvägar (kan upprepas)")
+    ap.add_argument("--ut", default=None, help="skriv kvittot hit")
+    ap.add_argument("--dumpar", default=None, help="spara de normaliserade schemaposterna här (felsökning)")
+    a = ap.parse_args(argv)
+    start = time.monotonic()
+    k = prova(a.repo, a.head_sha, a.migration, a.fil, a.pg_bin, a.tmp, a.andrade, dumpar=a.dumpar)
+    text = json.dumps(k, ensure_ascii=False, indent=1)
+    if a.ut:
+        with open(a.ut, "w", encoding="utf-8") as fh:
+            fh.write(text + "\n")
+    print(text)
+    print("isolerat_prov: %s på %.0f s" % (k["resultat"], time.monotonic() - start), file=sys.stderr)
+    return 0 if k["resultat"] == "passed" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
