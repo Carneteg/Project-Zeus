@@ -140,10 +140,43 @@ class Klassning(unittest.TestCase):
         sql = "create function f() returns void language plpgsql as $f$ begin perform auth.uid(); end $f$;"
         self.assertIn("auth", ytor(sql))
 
-    def test_dynamisk_sql_ar_osaker(self):
-        self.assertIn("osaker:dynamisk_sql", ytor("do $$ declare v text := 'select 1'; begin execute v; end $$;"))
-        self.assertIn("osaker:dynamisk_sql", ytor("do $$ begin execute 'create ' || 'policy p on t using (true)'; end $$;"))
-        self.assertIn("osaker:dynamisk_sql", ytor("do $$ begin execute format('grant select on %I to anon', 't'); end $$;"))
+    def test_dynamisk_sql_nekas(self):
+        """Allt utom en enda vanlig literal (eller dollar-kropp) efter EXECUTE är farligt och körs inte."""
+        fall = [
+            # DO-block
+            "do $$ declare v text := 'select 1'; begin execute v; end $$;",
+            "do $$ begin execute 'create ' || 'policy p on t using (true)'; end $$;",
+            "do $$ begin execute format('grant select on %I to anon', 't'); end $$;",
+            "do $$ begin execute 'select pg_read' || '_file(''/x'')'; end $$;",
+            "do $$ begin execute 'select ' || quote_ident('x'); end $$;",
+            "do $$ begin execute (select string_agg('select 1', ';')); end $$;",
+            "do $$ begin execute 'select $1' || 'x' using 1; end $$;",
+            "do $$ begin execute $q$select 1$q$ || 'x'; end $$;",
+            "do $$ declare c refcursor; begin open c for execute 'select ' || 1; end $$;",
+            "do $$ begin return query execute format('select %s', 1); end $$;",
+            # DO med kroppen i en vanlig sträng
+            "do 'begin execute ''select '' || 1; end';",
+            "do language plpgsql 'begin execute format(''select 1''); end';",
+            # funktionskroppar
+            "create function f() returns void language plpgsql as $f$ begin execute 'drop ' || 'table t'; end $f$;",
+            "create or replace function f(n text) returns void language plpgsql as $f$ begin execute n; end $f$;",
+            "create function f() returns void language plpgsql as 'begin execute ''x'' || ''y''; end';",
+            # migrationen direkt, och frågor ur text
+            "execute p(1);",
+            "select query_to_xml('select 1', true, true, '');",
+            "select * from ts_stat('select v from t');",
+            # kropp som inte går att lexa: råtexten söks
+            "do $x$ begin execute v; raise notice 'trasig; end $x$;",
+        ]
+        for sql in fall:
+            with self.subTest(sql=sql):
+                self.assertIn("dynamisk_sql", farligt(sql))
+        # En vanlig literal (också med USING) och en dollar-kropp godtas och lexas.
+        self.assertEqual(farligt("do $$ begin execute 'select 1 where $1 = 1' using 1; end $$;"), [])
+        self.assertEqual(farligt("do $$ begin execute $q$create table t3 (id int)$q$; end $$;"), [])
+        # Kod i en vanlig sträng räknas som kod.
+        self.assertIn("rls_policy", ytor("do 'begin create policy p on t using (true); end';"))
+        self.assertTrue(farligt("create function f() returns text language sql as 'select pg_read_file(''/x'')';"))
         # En enda literal lexas och klassas.
         self.assertEqual(ytor("do $$ begin execute 'create table t2 (id int)'; end $$;"), [])
         self.assertIn("rls_policy", ytor("do $$ begin execute 'create policy p on t using (true)'; end $$;"))
@@ -245,7 +278,17 @@ class Kvitto(unittest.TestCase):
         self.assertEqual(k["steg"][0]["namn"], "indata")
         self.assertFalse(k["steg"][0]["ok"])
         self.assertEqual((k["resultat"], k["isolerad_provning"], k["rollback"]), ("failed", False, False))
-        return k["steg"][0]["detalj"]
+        self.assertNotIn("detalj", k["steg"][0])
+        self.assertEqual(k["felkoder"], [k["steg"][0]["kod"]])
+        return k["steg"][0]["kod"]
+
+    def avvikande(self, h=None):
+        """Detaljen (aldrig i kvittot) från git_verifiera för det syntetiska repot."""
+        filer = [(f, os.path.join(self.rot, f)) for f in ("supabase/migrations/002_mal.sql",
+                 "supabase/rollback/002_mal.sql", ip.STUBBAR, "supabase/migrations/001_bas.sql")]
+        with self.assertRaises(ip.ProvFel) as fel:
+            ip.git_verifiera(self.rot, h or head(self.rot), filer + [(ip.HARNESS, os.path.abspath(ip.__file__))])
+        return fel.exception.detalj
 
     def test_schema_och_storlek(self):
         with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "ghs_hemlig_provtoken_123", "SUPABASE_ACCESS_TOKEN": "sbp_hemlig"}):
@@ -310,18 +353,18 @@ class Kvitto(unittest.TestCase):
         self.assertIs(k["rollback"], False)
 
     def test_fel_head_i_git_repo(self):
-        self.assertIn("HEAD", self.indatafel(self.utan_pg(migration="002", head=HEAD)))
+        self.assertEqual("git_fel", self.indatafel(self.utan_pg(migration="002", head=HEAD)))
         # En äldre commit som finns i repot men inte är HEAD.
         forsta = head(self.rot)
         committa(self.rot)
-        self.assertIn("HEAD", self.indatafel(self.utan_pg(migration="002", head=forsta)))
+        self.assertEqual("git_fel", self.indatafel(self.utan_pg(migration="002", head=forsta)))
 
     def test_inte_git_repo_ger_false(self):
         rot = syntetiskt_repo(MAL, MAL_RB, checka_in=False)
         self.addCleanup(shutil.rmtree, rot)
         with mock.patch.object(ip, "Kluster", side_effect=AssertionError("klustret får inte startas")):
             k = ip.prova(rot, HEAD, migration="002")
-        self.assertIn("git", self.indatafel(k))
+        self.assertEqual("git_fel", self.indatafel(k))
         # En underkatalog i ett git-repo räknas inte som repots rot.
         with mock.patch.object(ip, "Kluster", side_effect=AssertionError("klustret får inte startas")):
             k = ip.prova(os.path.join(self.rot, "supabase"), head(self.rot), fil="supabase/migrations/002_mal.sql")
@@ -338,24 +381,26 @@ class Kvitto(unittest.TestCase):
                 with open(sokvag, "ab") as fh:
                     fh.write(b"\n-- andrad\n")
                 with mock.patch.object(ip, "Kluster", side_effect=AssertionError("klustret får inte startas")):
-                    self.assertIn(rel, self.indatafel(self.utan_pg(migration="002")))
+                    self.assertEqual("git_fel", self.indatafel(self.utan_pg(migration="002")))
+                self.assertIn(rel, self.avvikande())
                 with open(sokvag, "wb") as fh:
                     fh.write(orig)
         # Ny ospårad migration i basen, och en borttagen.
         ny = os.path.join(self.rot, "supabase/migrations/001_extra.sql")
         with open(ny, "w", encoding="utf-8") as fh:
             fh.write("select 1;\n")
-        self.assertIn("001_extra.sql", self.indatafel(self.utan_pg(migration="002")))
+        self.assertEqual("git_fel", self.indatafel(self.utan_pg(migration="002")))
         os.remove(ny)
         os.remove(os.path.join(self.rot, "supabase/migrations/001_bas.sql"))
-        self.assertIn("001_bas.sql", self.indatafel(self.utan_pg(migration="002")))
+        self.assertEqual("git_fel", self.indatafel(self.utan_pg(migration="002")))
 
     def test_skriptet_ska_finnas_i_head(self):
         sokvag = os.path.join(self.rot, ip.HARNESS)
         with open(sokvag, "ab") as fh:
             fh.write(b"\n# annan version\n")
         h = committa(self.rot)
-        self.assertIn(ip.HARNESS, self.indatafel(self.utan_pg(migration="002", head=h)))
+        self.assertEqual("git_fel", self.indatafel(self.utan_pg(migration="002", head=h)))
+        self.assertIn(ip.HARNESS, self.avvikande(h))
 
     def test_saknad_postgres_anvandare_ger_kvitto(self):
         with mock.patch.object(ip.os, "geteuid", return_value=0), \
@@ -364,7 +409,19 @@ class Kvitto(unittest.TestCase):
         self.assertEqual(k["resultat"], "failed")
         self.assertIs(k["isolerad_provning"], False)
         self.assertIn("provet avbröts", k["skal"])
-        self.assertIn("postgres", k["steg"][-1]["detalj"])
+        self.assertEqual(k["steg"][-1]["kod"], "kluster_fel")
+        self.assertIn("kluster_fel", k["felkoder"])
+
+    def test_dynamisk_sql_ger_false_utan_kluster(self):
+        for mal, rb in ((MAL + "do $$ begin execute 'select ' || '1'; end $$;\n", MAL_RB),
+                        (MAL, MAL_RB + "do $$ begin execute format('drop table %I', 'zeus_bas'); end $$;\n")):
+            rot = syntetiskt_repo(mal, rb)
+            self.addCleanup(shutil.rmtree, rot)
+            with mock.patch.object(ip, "Kluster", side_effect=AssertionError("klustret får inte startas")):
+                k = ip.prova(rot, head(rot), migration="002")
+            self.assertEqual((k["resultat"], k["isolerad_provning"], k["rollback"]), ("failed", False, False))
+            self.assertEqual(k["felkoder"], ["farlig_sql:dynamisk_sql"])
+            self.assertEqual([s["namn"] for s in k["steg"]], ["indata"])
 
     def test_stort_kvitto_kapas(self):
         k = self.utan_pg(migration="002")
@@ -513,9 +570,11 @@ CREATE SEQUENCE public.annan_seq;
     def test_sjalvtestbedomning(self):
         bas = {"zeus_selftest_a": {"md5": "1", "ok": 2, "antal": 2, "fel": None}}
         efter = dict(bas, zeus_selftest_b={"md5": "2", "ok": 3, "antal": 3, "fel": None})
-        b = ip.bedom_sjalvtester(bas, efter)
+        b = ip.bedom_sjalvtester(bas, efter, {"zeus_selftest_b"})
         self.assertTrue(b["ok"])
         self.assertEqual((b["egna"], b["egna_resultat"]), (["zeus_selftest_b"], "3/3"))
+        # Ett namn som inte står i källtexten (t.ex. skapat dynamiskt) skrivs bara som hash.
+        self.assertRegex(ip.bedom_sjalvtester(bas, efter)["egna"][0], r"^okant:[0-9a-f]{12}$")
         rod = dict(efter, zeus_selftest_a={"md5": "1", "ok": 1, "antal": 2, "fel": None})
         self.assertEqual(ip.bedom_sjalvtester(bas, rod)["regression"], ["zeus_selftest_a"])
         self.assertFalse(ip.bedom_sjalvtester(bas, rod)["ok"])
@@ -551,7 +610,8 @@ class RiktigtProvSyntetiskt(unittest.TestCase):
         self.assertIs(k["rollback"], False)
         self.assertEqual(k["resultat"], "failed")
         self.assertIn("oförklarad schemaskillnad efter rollback", k["skal"])
-        self.assertIn("FUNCTION|public|zeus_dubbla(integer)", k["schema_diff"]["rollback"]["tillkomna"])
+        self.assertIn(ip.nyckel_hash("FUNCTION|public|zeus_dubbla(integer)"), k["schema_diff"]["rollback"]["tillkomna"])
+        self.assertIn("schema_diff:rollback", k["felkoder"])
         # isolerad provning gäller migrationen, inte återställningen
         self.assertIs(k["isolerad_provning"], True)
 
@@ -560,7 +620,8 @@ class RiktigtProvSyntetiskt(unittest.TestCase):
                           "-- isolerat-prov: kvar funktion public.zeus_dubbla\n")
         self.assertIs(k["rollback"], True, k)
         self.assertEqual(k["schema_diff"]["rollback"]["forklarade"],
-                         ["ACL|public|FUNCTION zeus_dubbla(x integer)", "FUNCTION|public|zeus_dubbla(integer)"])
+                         sorted(ip.nyckel_hash(n) for n in ("ACL|public|FUNCTION zeus_dubbla(x integer)",
+                                                           "FUNCTION|public|zeus_dubbla(integer)")))
 
     def test_rod_sjalvtest_och_trasig_migration(self):
         rod = MAL.replace("= 42", "= 43")
@@ -581,7 +642,33 @@ class RiktigtProvSyntetiskt(unittest.TestCase):
         f = k["schema_diff"]["rollback"]["forklarade"]
         for nyckel in ("SEQUENCE|public|zeus_s_id_seq", "SEQUENCE OWNED BY|public|zeus_s_id_seq",
                        "ACL|public|SEQUENCE zeus_s_id_seq", "SEQUENCE|public|zeus_i_id_seq", "TABLE|public|zeus_s"):
-            self.assertIn(nyckel, f)
+            self.assertIn(ip.nyckel_hash(nyckel), f)
+
+    def test_feltext_hamnar_aldrig_i_kvittot(self):
+        """PG:s feltexter, felande satsers meddelanden och identifierare ur SQL:en står aldrig i kvittot."""
+        markor = "HEMLIGMARKOR7731"
+        fall = [
+            # migrationen faller med ett eget meddelande
+            (MAL + "do $$ begin raise exception '%s'; end $$;\n" % markor, MAL_RB, "sql_fel_migration"),
+            # rollbacken faller
+            (MAL, MAL_RB + "do $$ begin raise exception '%s'; end $$;\n" % markor, "sql_fel_rollback"),
+            # ett eget självtest kastar
+            (MAL + SELFTEST % ("kastar_002", "select 'k'::text, (select false from (select 1/0) x), '%s'::text" % markor)
+             + "create or replace function zeus_selftest_kastar2_002() returns table (test text, ok boolean, detalj text)"
+             " language plpgsql as $f$ begin raise exception '%s'; end $f$;\n" % markor,
+             MAL_RB, "selftest_rod:zeus_selftest_kastar2_002"),
+            # en tabell med markören i namnet står kvar efter rollbacken
+            (MAL + "create table if not exists zeus_%s (id int);\n" % markor.lower(), MAL_RB, "schema_diff:rollback"),
+        ]
+        for mal, rb, kod in fall:
+            with self.subTest(kod=kod):
+                k = self.kor(mal, rb)
+                text = json.dumps(k, ensure_ascii=False)
+                self.assertNotIn(markor.lower(), text.lower())
+                self.assertIn(kod, k["felkoder"])
+                self.assertEqual(k["resultat"], "failed")
+                for s in k["steg"]:
+                    self.assertFalse({"fel", "detalj", "meddelande"} & set(s), s)
 
     def test_supabase_yta_kraver_gren(self):
         mal = MAL + "create table zeus_t (id int);\nalter table zeus_t enable row level security;\n"
@@ -592,25 +679,20 @@ class RiktigtProvSyntetiskt(unittest.TestCase):
         self.assertEqual(k["ytor"], ["rls_policy"])
 
 
-@unittest.skipUnless(pg16_finns() and not os.environ.get("ZEUS_ISOLERAT_PROV_SNABB"), "PG16 saknas eller snabbläge")
 class RiktigtProvRepo(unittest.TestCase):
-    def test_318(self):
+    def test_314_och_318_nekas_dynamisk_sql(self):
+        """318:s rollback och 314 bygger SQL dynamiskt: nekas före klustret; beviset kräver en Supabase-gren."""
         head = subprocess.run(["git", "-C", ROT, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
         if not ip.SHA.match(head):
             self.skipTest("repot saknar git-HEAD")
-        k = ip.prova(ROT, head, migration="318")
-        steg = {s["namn"]: s for s in k["steg"]}
-        self.assertTrue(steg["bas"]["ok"] and steg["migration"]["ok"] and steg["sjalvtest_efter"]["ok"], k)
-        self.assertEqual(steg["sjalvtest_efter"]["egna"], ["zeus_selftest_rapport_loppande_318"])
-        self.assertTrue(steg["rollback"]["ok"] and steg["omkorning"]["ok"], k)
-        # 318 rör RLS och policy: Supabase-gren krävs.
-        self.assertIs(k["isolerad_provning"], False)
-        self.assertIs(k["kraver_supabase_gren"], True)
-        self.assertIn("rls_policy", k["ytor"])
-        # Tabellen står kvar efter rollbacken utan markör i rollbackfilen: rollback=false tills den deklareras.
-        if not k["migration"]["markorer"]:
-            self.assertIs(k["rollback"], False)
-        self.assertIn("TABLE|public|zeus_projektanalys_avsnitt", k["schema_diff"]["rollback"]["tillkomna"])
+        for nr in ("314", "318"):
+            with self.subTest(nr=nr):
+                with mock.patch.object(ip, "Kluster", side_effect=AssertionError("klustret får inte startas")):
+                    k = ip.prova(ROT, head, migration=nr)
+                if not k["steg"][0]["ok"] and k["steg"][0].get("kod") == "git_fel":
+                    self.skipTest("arbetskopian skiljer sig från HEAD")
+                self.assertIn("farlig_sql:dynamisk_sql", k["felkoder"])
+                self.assertEqual((k["resultat"], k["isolerad_provning"], k["rollback"]), ("failed", False, False))
 
 
 if __name__ == "__main__":
