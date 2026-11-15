@@ -84,18 +84,28 @@ function kartaKortLage(d,D){
  return ut;
 }
 // Läget för en projektcell: rött i audit först, sedan frågor som väntar på dig, sedan gult.
+// Det som väntar på dig i cellen kommer ur projektens läge (308), samma rad som Arbetsrum och Portfölj.
+// Okänt läge är okänt: cellen blir aldrig grön med "inget väntar på dig" när läget inte kunde läsas.
 function kartaCellLage(c,D){
  const pid=c.project_id,atgarder=[{t:'Öppna cellens Styrning',h:'#projekt/'+pid+'/styrning'},{t:'Öppna Arbetsrum',h:'#projekt/'+pid+'/arbetsrum'}];
- const fragor=(D.ko.data||[]).filter(r=>r.project_id===pid).length;
- if(fragor)atgarder.unshift({t:'Svara i beslutskön ('+fragor+' väntar)',h:'#beslut'});
+ const lr=D.lage&&!D.lage.fel?lageRad(pid,D.lage.data):undefined;
+ const fragor=lageAntalVantar(lr);
+ // Åtgärderna per källa (Codex på #815): ägarens ärenden visas i Cockpitens åtgärdslista, beslut i beslutskön, och
+ // vantar_dig utan poster (nästa steg) i Arbetsrum. Var och en räknas för sig.
+ const dig=lageDig(lr)||[],arenden=dig.filter(v=>lageVantarTyp(v)==='arende').length,nasta=dig.some(v=>lageVantarTyp(v)==='nasta'),beslut=dig.filter(v=>lageVantarTyp(v)==='beslut').length;
+ if(nasta)atgarder.unshift({t:'Nästa steg i Arbetsrum',h:'#projekt/'+pid+'/arbetsrum'});
+ if(arenden)atgarder.unshift({t:'Öppna åtgärdslistan ('+arenden+' '+(arenden===1?'ärende':'ärenden')+')',h:'#cockpit'});
+ if(beslut)atgarder.unshift({t:'Svara i beslutskön ('+beslut+' väntar)',h:'#beslut'});
  if(D.audit.fel)return {lage:{niva:'okand',text:'Audit kunde inte läsas; cellens läge är okänt.'},fel:[],atgarder};
  const rader=D.audit.data.filter(a=>a.project_id===pid),roda=rader.filter(a=>a.lage==='fel'),gula=rader.filter(a=>a.lage==='varning');
  const namn=String(c.namn).split(':')[0];
  if(roda.length){const fel=roda.map(a=>kartaAuditFel(a,namn));
   return {lage:{niva:'fel',text:'Rött: det här fungerar inte just nu. Se vad som är fel och nästa steg nedan.'},fel,atgarder:kartaUnika(atgarder.concat(fel.flatMap(f=>f.atgarder)))};}
- if(fragor)return {lage:{niva:'vantar',text:kartaAntal(fragor,'fråga om cellen väntar','frågor om cellen väntar')+' på ditt svar.'},fel:[],atgarder};
+ // Qodo på #815: okänt läge döljer inte gult i audit; båda står i texten.
+ if(fragor===null)return {lage:{niva:'okand',text:lageOkandText(lr)+' Om något väntar på dig i cellen är okänt.'+(gula.length?' Gult i audit: '+gula.map(a=>a.rubrik+': '+a.bevis).join('; ')+'.':'')},fel:[],atgarder};
+ if(fragor)return {lage:{niva:'vantar',text:kartaAntal(fragor,'sak i cellen väntar','saker i cellen väntar')+' på dig: '+lageDig(lr).map(lageVantarText).join('; ')+'.'},fel:[],atgarder};
  if(gula.length)return {lage:{niva:'varning',text:'Gult i audit: '+gula.map(a=>a.rubrik+': '+a.bevis).join('; ')+'.'},fel:[],atgarder};
- return {lage:{niva:'ok',text:'Inget rött i audit och inget väntar på dig.'},fel:[],atgarder};
+ return {lage:{niva:'ok',text:'Inget rött i audit och inget väntar på dig.'+(lageVilande(lr).length?' '+lageVilandeText(lr):'')},fel:[],atgarder};
 }
 
 // ---- Senast hänt: Tid | Vad | Utfall ----

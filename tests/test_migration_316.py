@@ -166,7 +166,7 @@ class Migration316(unittest.TestCase):
         self.assertIn("Kör efter 315 i nummerordning.", ordning)
         self.assertIn("C-listad.", ordning)
         self.assertIn("Ja i Cockpit + följdmigration", ordning)
-        self.assertIn("Advisors väntas bli 22/0/160/1 från 22/0/160/1", ordning)
+        self.assertIn("Advisors väntas bli 20/0/160/1 från 20/0/160/1", ordning)
         if "316" in status["ej_i_drift"]:
             self.assertTrue(ordning.endswith("Ej i drift; drift-ja saknas i DRIFT_JA.json."))
         krav = set(z.forutsattningar("316", MIG, status))

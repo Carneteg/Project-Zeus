@@ -282,7 +282,7 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
   newDecision.querySelectorAll = () => [];
   keydown('Escape');
   assert.equal(document.activeElement, element('selected-map-tab'), 'missing origin falls back to current map tab');
-  assert(rpcCalls.slice(before).every(([name]) => name === 'zeus_projekt_puls'), 'zoom performs no write RPC');
+  assert(rpcCalls.slice(before).every(([name]) => ['zeus_projekt_puls', 'zeus_projektens_lage'].includes(name)), 'zoom performs no write RPC');
   // Gemini 4555799255/4555799290: a detached view must not throw from a delegated event.
   const lookup = document.getElementById;
   document.getElementById = id => id === 'vy' ? null : lookup(id);

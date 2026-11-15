@@ -843,6 +843,7 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 .ck-kort.pausad{opacity:.8}
 .ck-kort.dodad{opacity:.65}
 .ck-kort .uppgift{font-size:12px;color:var(--dampad);line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ck-kort .ck-lage{font-size:12px;line-height:1.45;overflow-wrap:anywhere}
 .ck-kort .agent-rad{font-size:11.5px;color:var(--dampad);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ck-kort .aprick{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:middle}
 .ck-minilogg{display:flex;flex-direction:column;justify-content:flex-end;min-height:56px;font-family:var(--mono);font-size:10.5px;line-height:1.5;color:var(--dampad);overflow:hidden}
@@ -4504,15 +4505,15 @@ function vySaFunkar(){
   +'<article class="kort flode-vecka"><h2>7 · Varje vecka</h2><p>Rapport mot budget och stoppvillkor. Når projektet inte målet föreslår Zeus att stoppa — Tobias bekräftar.</p><p class="dampad">Intäkter tillhör Tobias. Zeus flyttar aldrig pengar.</p></article></section>';
 }
 // ---------- v3: Projekt → Portfölj och Byggkarta ----------
-// Portföljen visar ett projekt per rad: fas, hälsa, budget bygge, verifierad intäkt och nästa steg,
-// med det som väntar på ägaren överst. Byggkartan visar aktiva och pausade projekts uppdrag i fyra
+// Portföljen visar ett projekt per rad: station, läge, budget bygge, verifierad intäkt och nästa steg,
+// med det som väntar på ägaren överst. Station, läge, nästa steg och det som väntar på ägaren kommer ur
+// projektens läge (308, 59g-projekt-lage.js); kan det inte läsas är de okända, aldrig noll eller "inget väntar". Byggkartan visar aktiva och pausade projekts uppdrag i fyra
 // lägen. Samma källor och regler som nuvarande sidas 24d-portfoljtabell.js, 07-portfolj.js och
 // 28-byggkarta.js: board_projects, zeus_projekt_forlopp (133), agent_tasks via board_project_id eller
 // projekt_id och board_revenue. Varje källa läses för sig; en källa som inte kan läsas eller har
 // oväntad form visas som okänd, aldrig som tom eller 0. Vyerna läser bara och visar aldrig Zeus
 // egna inställningar eller hälsa.
 const PF_V3={forlopp:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_projekt_forlopp.row.v3.json","title":"Vy zeus_projekt_forlopp: förlopp, estimat och vad ägaren behöver göra per projekt (133)","description":"Bara ägaren. Byggen, kostnad per bygge, systemkartans komponenter (utom de ägaren lagt utanför scope), uppskattat antal uppdrag kvar, trolig totalkostnad och kraver_atgard när budgeten inte räcker eller kostnadstaket stoppade ett bygge. Estimatet är en uppskattning. 143: kravversion (senaste), levererad_kravversion, tillagg_vantar och vantar_pa visas skilt från den levererade produkten.","type":"object","required":["project_id","projekt","budget_bygge_sek","uppdrag_kvar_uppskattning","trolig_total_sek"],"properties":{"project_id":{"type":"string"},"projekt":{"type":"string"},"bygg_status":{"type":["string","null"]},"url":{"type":["string","null"]},"budget_bygge_sek":{"type":"number"},"hojningar_sek":{"type":"number"},"forbrukat_bygge_sek":{"type":["number","null"]},"bygg_uppdrag":{"type":"integer"},"bygg_klara":{"type":"integer"},"bygg_misslyckade":{"type":"integer"},"pagaende":{"type":"integer"},"snitt_per_bygg_sek":{"type":["number","null"]},"senast":{"type":["string","null"]},"karta_ritad_at":{"type":["string","null"]},"komponenter_finns":{"type":"integer"},"komponenter_delvis":{"type":"integer"},"komponenter_saknas":{"type":"integer"},"kvar":{"type":"array","items":{"type":"object"}},"uppdrag_tak_sek":{"type":"number"},"utanfor_scope":{"type":"array","items":{"type":"string"}},"scope_instruktion":{"type":["string","null"]},"senaste_fel":{"type":["string","null"]},"stoppad_av_kostnad":{"type":"boolean"},"uppdrag_kvar_uppskattning":{"type":"integer"},"kostnad_per_uppdrag_uppskattning":{"type":"number"},"budget_kvar_sek":{"type":"number"},"trolig_total_sek":{"type":"number"},"kraver_atgard":{"type":["string","null"]},"kravversion":{"type":["integer","null"]},"levererad_kravversion":{"type":["integer","null"]},"tillagg_vantar":{"type":"integer","minimum":0},"vantar_pa":{"type":["string","null"],"enum":["aktivt_uppdrag","nodstopp","mandat","kvot","budget","schema",null]}}},prognos:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_prognos_utfall.row.v1.json","title":"Vy zeus_prognos_utfall: prognos mot utfall per projektcell (219)","description":"Security invoker över zeus_forsok, så bara ägaren ser rader. Bara försök med både prognos och utfall jämförs (jamforda); testfall räknas aldrig. avvikelse_procent = 100 × (utfall − prognos) / prognos, null utan jämförbar prognos. Sites: filtrera på project_id.","type":"object","additionalProperties":false,"required":["project_id","forsok","jamforda","prognos_sek","utfall_sek","avvikelse_procent","prognos_min","utfall_min","kostnad_totalt_sek","senast"],"properties":{"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"forsok":{"type":"integer","minimum":0},"jamforda":{"type":"integer","minimum":0},"prognos_sek":{"type":["number","string"]},"utfall_sek":{"type":["number","string"]},"avvikelse_procent":{"type":["number","string","null"]},"prognos_min":{"type":["number","string"]},"utfall_min":{"type":["number","string"]},"kostnad_totalt_sek":{"type":["number","string"]},"senast":{"type":"string","format":"date-time"}}}};
-const PF_FASER=['Idé','Validering','Bygge','Lansering','Intäkt','Skala'];
 const PF_FILTER={aktiv:'Aktiva',pausad:'Pausade',dödad:'Avvecklade'};
 const PF_UPPDRAG_MAX=1000,PF_INTAKT_MAX=1000,BK_UPPDRAG_MAX=200;
 const PF_UUID=new RegExp('^'+UUID+'$','i');
@@ -4524,16 +4525,8 @@ const pfArIntakt=r=>!!r&&typeof r.project_id==='string'&&r.kind==='verifierad'&&
 const pfHref=id=>PF_UUID.test(String(id))?'#projekt/'+String(id).toLowerCase():'#portfolj';
 
 // ---- regler (samma som 24c, 24d, 19 och 07) ----
-function pfFasIndex(fas){return PF_FASER.indexOf(String(fas||''));}
 // Ett uppdrag hör till projektet via board_project_id (portföljen) eller projekt_id (projektkedjan, 081).
 function pfUppdragProjekt(t){return t?.board_project_id||t?.projekt_id||null;}
-// Det ägaren behöver göra: förloppets kraver_atgard, annars waiting_on_owner.
-function pfVantar(p,r){
- const ut=[];
- if(r&&r.kraver_atgard)ut.push(String(r.kraver_atgard));
- if(p&&p.waiting_on_owner===true&&!ut.length)ut.push('Projektet väntar på ditt beslut.');
- return ut;
-}
 // uppdrag: {rader, partiell} eller undefined. Okända uppdrag ger lage "okand", aldrig "inget".
 function pfArbetarNu(pid,uppdrag){
  if(!uppdrag)return {lage:'okand'};
@@ -4545,8 +4538,6 @@ function pfArbetarNu(pid,uppdrag){
  if(uppdrag.partiell)return {lage:'okand'};
  return {lage:'inget'};
 }
-// Ett misslyckat bygge utan pågående eller klara byggen (19 projektByggLage).
-function pfByggetMisslyckades(r){return !!r&&r.bygg_status!=='klar'&&!(Number(r.pagaende)>0)&&!(Number(r.bygg_klara)>0)&&Number(r.bygg_misslyckade)>0;}
 const pfDagar=(a,b)=>Math.floor((b-a)/86400000);
 // Klockan mäts av systemet; om målet nås är styrelsens bedömning (07 trafficLight).
 function pfTrafikljus(p,nu=new Date()){
@@ -4558,29 +4549,21 @@ function pfTrafikljus(p,nu=new Date()){
  if(kvar<=7)return {cls:'amber',text:kvar+' dagar kvar till deadline'};
  return {cls:'green',text:kvar+' dagar kvar till deadline'};
 }
-// Nästa steg: det som väntar på ägaren först, sedan det Zeus gör, sedan projektets eget nästa steg.
-function pfNastaSteg(p,r,uppdrag){
- const dig=pfVantar(p,r);
- if(dig.length)return {du:true,text:'Väntar på dig: '+dig[0]};
- if(p.status==='dödad')return {du:false,text:'Avvecklat'};
- const nu=pfArbetarNu(p.id,uppdrag);
- if(nu.lage==='kor')return {du:false,text:'Zeus: '+(nu.uppdrag.goal||'uppdrag utan beskrivning')};
- if(p.next_action)return {du:false,text:String(p.next_action)};
- if(nu.lage==='ko')return {du:false,text:'I kön: '+(nu.uppdrag.goal||'uppdrag utan beskrivning')};
- if(nu.lage==='okand')return {du:false,text:'Okänt vad Zeus gör (uppdragen kunde inte läsas)'};
- return {du:false,text:'Inget nästa steg registrerat'};
+// Nästa steg ur läget (308): du när ägaren agerar. Okänt läge ger okänt nästa steg, aldrig ett påhittat.
+function pfNastaSteg(p,lr){
+ if(arArkiverad(p))return {du:false,text:'Avvecklat'};
+ if(!lageKant(lr))return {du:false,okand:true,text:lageOkandText(lr)};
+ return {du:lageBehoverDig(lr)===true,text:lr.nasta_steg};
 }
-// Hälsan i ett ord (Pågår, Behöver dig, Fastnat, Pausat, Avvecklat) med en kort orsak.
-function pfHalsa(p,r,ljus,dig){
- if(p.status==='dödad')return {lage:'avslagen',text:'Avvecklat',orsak:''};
- if(p.status==='pausad')return {lage:'avslagen',text:'Pausat',orsak:'Inget arbete körs'};
- if(pfByggetMisslyckades(r))return {lage:'fastnat',text:'Fastnat',orsak:'Bygget misslyckades'};
- if(ljus&&ljus.cls==='red')return {lage:'fastnat',text:'Fastnat',orsak:ljus.text};
- if(dig&&dig.length)return {lage:'behover-dig',text:'Behöver dig',orsak:dig[0]};
- if(ljus&&ljus.cls==='amber')return {lage:'behover-dig',text:'Behöver dig',orsak:ljus.text};
- return {lage:'pagar',text:'Pågår',orsak:''};
+// Läget i ett ord ur 308 (Zeus arbetar, Väntar på dig, Blockerad, Pausad, Klar) med en kort orsak.
+function pfHalsa(p,lr){
+ if(arArkiverad(p))return {lage:'avslagen',text:'Avvecklat',orsak:''};
+ if(!lageKant(lr))return {lage:'okand',text:'Okänt',orsak:lageOkandText(lr)};
+ if(lageBehoverDig(lr))return {lage:'behover-dig',text:lageLageText(lr),orsak:lageVantarText(lageDig(lr)[0])};
+ const orsak=lr.lage==='zeus_arbetar'||lr.lage==='klar'?'':lr.varfor||'';
+ return {lage:{pausad:'avslagen',vantar_dig:'behover-dig',blockerad:'fastnat',zeus_arbetar:'pagar',klar:'pagar'}[lr.lage]||'okand',text:lageLageText(lr),orsak};
 }
-const PF_HALSA_CHIP={avslagen:'',fastnat:'fel','behover-dig':'hog',pagar:'projekt'};
+const PF_HALSA_CHIP={avslagen:'',fastnat:'fel','behover-dig':'hog',pagar:'projekt',okand:''};
 // Budget bygge ur förloppet: förbrukat av budget. Utan förlopp är budgeten okänd, inte 0.
 function pfBudgetText(r,p){
  if(p?.slug==='project-zeus')return 'Delar totaltaket';
@@ -4608,9 +4591,9 @@ function pfAntalPerFilter(projekt){
  for(const p of projekt||[])if(Object.hasOwn(n,p.status))n[p.status]++;
  return n;
 }
-// Det som väntar på ägaren först, sedan namn.
-function pfSortera(projekt,radFor){
- const vantar=p=>pfVantar(p,radFor(p.id)).length>0;
+// Det som väntar på ägaren (enligt läget) först, sedan namn.
+function pfSortera(projekt,lageFor){
+ const vantar=p=>(lageAntalVantar(lageFor(p.id))||0)>0;
  return [...projekt].sort((a,b)=>(vantar(b)-vantar(a))||String(a.name||'').localeCompare(String(b.name||''),'sv'));
 }
 
@@ -4651,39 +4634,82 @@ function pfLasIntakt(ids){
 // ---- Portfölj ----
 let pfFilter='aktiv',pfData=null,pfRitad='';
 async function lasPortfolj(){
- const [projekt,forlopp,prognos]=await Promise.all([pfLasProjekt(),pfLasForlopp(),pfLasPrognos()]);
+ const [projekt,forlopp,prognos,lage]=await Promise.all([pfLasProjekt(),pfLasForlopp(),pfLasPrognos(),lasProjektLage()]);
  const ids=projekt.data?projekt.data.map(p=>p.id):[];
  const [uppdrag,intakt]=projekt.data?await Promise.all([pfLasUppdrag(ids),pfLasIntakt(ids)]):[{fel:'Projekten kunde inte läsas'},{fel:'Projekten kunde inte läsas'}];
- return {projekt,forlopp,uppdrag,intakt,prognos};
+ return {projekt,forlopp,uppdrag,intakt,prognos,lage};
+}
+// Budgetvarningen ur förloppet (zeus_projekt_forlopp.kraver_atgard), med siffrorna och vägen till Styrning, som
+// före 1b (Tobias 2026-11-03: båda siffrorna och åtgärden). Den är en egen varning: den räknas inte som något som
+// väntar på dig och ändrar inte projektens läge (308). r undefined: förloppet kunde inte läsas, varningen är okänd.
+// null när det inte finns någon varning.
+function pfBudgetVarning(r,pid){
+ if(r===undefined)return {okand:true,vad:'Budgetvarningen är okänd: förloppet kunde inte läsas.'};
+ if(!r||!r.kraver_atgard)return null;
+ const styr='#projekt/'+pid+'/styrning',har=v=>v!=null&&v!==''&&Number.isFinite(Number(v));
+ const budget=har(r.budget_bygge_sek)?'budget '+kr(r.budget_bygge_sek):'';
+ const budgetText='Höj byggbudgeten eller minska scope i Styrning',text=String(r.kraver_atgard);
+ switch(text){
+  case 'Den troliga totalen är högre än budgeten.':
+   return {vad:text,siffror:[har(r.trolig_total_sek)?'Trolig total '+kr(r.trolig_total_sek):'',budget].filter(Boolean).join(' mot '),knapp:budgetText,href:styr};
+  case 'Budgeten räcker inte till nästa bygge.':
+   return {vad:text,siffror:[har(r.budget_kvar_sek)?'Kvar '+kr(r.budget_kvar_sek):'',budget].filter(Boolean).join(' av '),knapp:budgetText,href:styr};
+  case 'Senaste bygget stoppades av kostnadstaket.':
+   return {vad:text,siffror:[har(r.forbrukat_bygge_sek)?'Förbrukat '+kr(r.forbrukat_bygge_sek):'',budget].filter(Boolean).join(' av '),knapp:'Höj budgeten och kör igen i Styrning',href:styr};
+  default:
+   return {vad:text,siffror:'',knapp:'Öppna Styrning',href:styr};
+ }
+}
+// Varningar som inte är 308:s (Qodo på #815, som före 1b): bygget misslyckades (förloppet), deadline passerad eller
+// högst 7 dagar kvar (pfTrafikljus röd och gul) och budgeten. De räknas inte i "Väntar på dig" och ändrar inte läget.
+function pfByggetMisslyckades(r){return !!r&&r.bygg_status!=='klar'&&!(Number(r.pagaende)>0)&&!(Number(r.bygg_klara)>0)&&Number(r.bygg_misslyckade)>0;}
+function pfVarningarHtml(p,r){
+ const ljus=pfTrafikljus(p),ut=[];
+ if(pfByggetMisslyckades(r))ut.push('<span class="pf-varning" data-varning="bygge">Bygget misslyckades och inget bygge pågår.</span>');
+ if(p.status==='aktiv'&&(ljus.cls==='red'||ljus.cls==='amber'))ut.push('<span class="pf-varning" data-varning="deadline-'+ljus.cls+'">'+esc(ljus.text)+'</span>');
+ ut.push(pfBudgetVarningHtml(pfBudgetVarning(r,p.id),'pf-varning'));
+ return ut.join('');
+}
+function pfBudgetVarningHtml(v,klass){
+ if(!v)return '';
+ if(v.okand)return '<span class="'+klass+' styr-okand" data-budgetvarning="okand">'+esc(v.vad)+'</span>';
+ return '<span class="'+klass+'" data-budgetvarning><b>Budget:</b> '+esc(v.vad)+(v.siffror?' <span class="num">'+esc(v.siffror)+'</span>':'')
+  +' <a class="knapp-lank" href="'+esc(v.href)+'">'+esc(v.knapp)+' →</a></span>';
 }
 function pfRadFor(d){return id=>d.forlopp.fel?undefined:d.forlopp.data.find(r=>r.project_id===id)||null;}
+// Projektets rad i läget: undefined när läget är okänt, null när projektet saknas i det.
+function pfLageFor(d){return id=>lageRad(id,d.lage||null);}
 function pfRadHtml(p,d){
- const r=pfRadFor(d)(p.id),uppdrag=d.uppdrag.fel?undefined:d.uppdrag.data;
- const fi=pfFasIndex(p.phase);
- const steg=PF_FASER.map((f,i)=>'<i class="'+(fi<0?'':i<fi?'klar':i===fi?'nu':'')+'" title="'+esc(f)+'"></i>').join('');
- const dagar=p.phase_since?pfDagar(new Date(p.phase_since),new Date()):null;
- const nasta=pfNastaSteg(p,r,uppdrag),dig=pfVantar(p,r);
- const halsa=pfHalsa(p,r,pfTrafikljus(p),dig);
+ const r=pfRadFor(d)(p.id),lr=pfLageFor(d)(p.id);
+ const si=lageKant(lr)?LAGE_STATIONSORDNING.indexOf(lr.station):-1;
+ const steg=LAGE_STATIONSORDNING.map((k,i)=>'<i class="'+(si<0?'':i<si?'klar':i===si?'nu':'')+'" title="'+esc(LAGE_STATIONER[k])+'"></i>').join('');
+ const nasta=pfNastaSteg(p,lr),halsa=pfHalsa(p,lr),ljus=pfTrafikljus(p);
+ // Det Zeus kör just nu (uppdragen) står under nästa steg som en upplysning; läget avgör nästa steg.
+ const nu=arArkiverad(p)||d.uppdrag.fel?{lage:'okand'}:pfArbetarNu(p.id,d.uppdrag.data);
+ const station=arArkiverad(p)?'<b>Avvecklat</b>':lageKant(lr)?'<b>'+esc(LAGE_STATIONER[lr.station])+'</b>'+(lr.sedan?' sedan '+esc(tid(lr.sedan)):''):'<b class="styr-okand">Station okänd</b>';
  return '<tr data-pf-projekt="'+esc(p.id)+'">'
   +'<td class="pf-namn"><a href="'+pfHref(p.id)+'">'+esc(p.name||'Projekt')+'</a><small>'+esc(p.thesis||'Projektbeskrivning saknas.')+'</small></td>'
-  +'<td><span class="pf-fas" aria-hidden="true">'+steg+'</span><span class="pf-fas-text"><b>'+esc(p.phase||'Fas okänd')+'</b>'+(dagar!==null&&Number.isFinite(dagar)?' i '+dagar+' '+(dagar===1?'dag':'dagar'):'')+'</span></td>'
-  +'<td><span class="chip '+PF_HALSA_CHIP[halsa.lage]+'" data-halsa="'+esc(halsa.lage)+'">'+esc(halsa.text)+'</span>'+(halsa.orsak?'<span class="pf-varning">'+esc(halsa.orsak)+'</span>':'')+'</td>'
+  +'<td><span class="pf-fas" aria-hidden="true">'+steg+'</span><span class="pf-fas-text" data-pf-station="'+esc(arArkiverad(p)?'avvecklat':lageKant(lr)?lr.station:'okand')+'">'+station+'</span></td>'
+  +'<td><span class="chip '+PF_HALSA_CHIP[halsa.lage]+'" data-halsa="'+esc(halsa.lage)+'">'+esc(halsa.text)+'</span>'+(halsa.orsak?'<span class="pf-varning">'+esc(halsa.orsak)+'</span>':'')
+   +(arArkiverad(p)?'':pfVarningarHtml(p,r))+'</td>'
   +'<td class="num">'+esc(pfBudgetText(r,p))+'</td>'
   +(()=>{const g=pfPrognos(d.prognos,p.id);return '<td class="num" data-pf-prognos title="'+esc(g.titel)+'">'+esc(g.text)+'</td>';})()
   +'<td class="num" title="Verifierad intäkt totalt">'+esc(pfIntaktText(d.intakt,p.id))+'</td>'
-  +'<td class="pf-nasta'+(nasta.du?' du':'')+'">'+esc(nasta.text)+(p.keep_alive_reason?'<span class="pf-varning">Lever vidare trots missat mål: '+esc(p.keep_alive_reason)+'</span>':'')+'</td>'
+  +'<td class="pf-nasta'+(nasta.du?' du':'')+(nasta.okand?' styr-okand':'')+'">'+esc(nasta.text)+(nu.lage==='kor'?'<small class="dampad">Körs nu: '+esc(nu.uppdrag.goal||'uppdrag utan beskrivning')+'</small>':'')+(p.keep_alive_reason?'<span class="pf-varning">Lever vidare trots missat mål: '+esc(p.keep_alive_reason)+'</span>':'')+'</td>'
   +'</tr>';
 }
 // Mission Control (O9, F4): mätkort och en rad per projekt med pulsprick i fasfärg, fas-etikett och
 // budgetstapel. Samma källor som tabellen: board_projects, zeus_projekt_forlopp (budget bygge) och
 // zeus_projekt_puls (står still). Saknas förloppet är budgeten okänd, och staplen ritas inte.
 const PF_FASFARG={'Idé':'zeus','Validering':'zeus','Bygge':'moln','Lansering':'projekt','Intäkt':'projekt','Skala':'projekt'};
-const PF_FASKLASS={'Idé':'ide','Validering':'analys','Bygge':'bygge','Lansering':'marknad','Intäkt':'marknad','Skala':'marknad'};
+// Stationen (308) i projektraden, med samma färgklasser som faserna. Är läget okänt står fasetiketten kvar
+// (board_projects.phase); den säger inget om vad som väntar på ägaren.
+const PF_STATIONSKLASS={ide:'ide',baslinje:'analys',byggplan:'analys',bygg:'bygge',mal:'marknad'};
 function pfStarStill(id){return !!(pulsData&&pulsData.get(id)?.lage==='star_still');}
-function pfProjRad(p,r){
- const dod=p.status==='dödad',paus=p.status==='pausad',still=!dod&&!paus&&pfStarStill(p.id);
+function pfProjRad(p,r,lr){
+ const dod=arArkiverad(p),paus=p.status==='pausad',still=!dod&&!paus&&pfStarStill(p.id);
  const farg=dod||paus?'':PF_FASFARG[p.phase]||'moln';
- const chip=dod?['dodad','Avvecklad']:paus?['pausad','Pausad']:still?['stilla','Står still']:[PF_FASKLASS[p.phase]||'bygge',p.phase||'Fas okänd'];
+ const chip=dod?['dodad','Avvecklad']:paus?['pausad','Pausad']:still?['stilla','Står still']:lageKant(lr)?[PF_STATIONSKLASS[lr.station],LAGE_STATIONER[lr.station]]:['','Station okänd'];
  const budget=p.slug!=='project-zeus'&&r&&Number.isFinite(Number(r.budget_bygge_sek))&&Number(r.budget_bygge_sek)>0?Number(r.budget_bygge_sek):null,forb=r?Number(r.forbrukat_bygge_sek)||0:null;
  const andel=budget?Math.max(1,Math.min(100,Math.round(100*forb/budget))):null;
  return '<a class="projrad'+(dod?' dodad':still?' stillast':'')+'" href="'+pfHref(p.id)+'">'
@@ -4709,23 +4735,29 @@ function ritaPortfolj(d,puls=''){
  const alla=d.projekt.data;
  if(!alla.length)return pimHtml()+puls+'<section class="kort"><h2>Inga projekt ännu</h2><p>Ett projekt skapas först när du godkänner en idé med budget och mandat, eller när du importerar ett repo. Då ritar Zeus också projektets systemkarta: vad som redan finns, vad som saknas och vad som behöver göras.</p>'
   +'<ol><li>Lämna eller ladda upp en idé</li><li>Expertgranskningar, Domaren och Styrelsen bedömer</li><li>Du godkänner en version med budget och mandat</li><li>Projektet och systemkartan visas här</li></ol><p><a href="#ideer">Gå till Idéer</a></p></section>';
- const antal=pfAntalPerFilter(alla),radFor=pfRadFor(d);
- const urval=pfSortera(alla.filter(p=>p.status===pfFilter),radFor);
- const dig=alla.filter(p=>p.status!=='dödad').flatMap(p=>pfVantar(p,radFor(p.id)).map(x=>({p,x})));
+ const antal=pfAntalPerFilter(alla),radFor=pfRadFor(d),lageFor=pfLageFor(d);
+ const urval=pfSortera(alla.filter(p=>p.status===pfFilter),lageFor);
+ // Det som väntar på ägaren ur läget (308): exakt beslutskön och ägarens ärenden per projekt.
+ // Codex på #815: saknar ett projekt som inte är avvecklat rad i läget är det som väntar okänt, aldrig ett för lågt tal.
+ // Arkiverade (arArkiverad, som Cockpit) räknas inte; de följs inte av läget.
+ const levande=alla.filter(p=>!arArkiverad(p)),fullt=lageFullstandigt(d.lage,levande.map(p=>p.id));
+ const dig=fullt?levande.flatMap(p=>{const lr=lageFor(p.id);return lageDig(lr)?.map(x=>({p,x}))||[];}):null;
+ const digAntal=fullt?levande.reduce((n,p)=>n+(lageAntalVantar(lageFor(p.id))||0),0):null;
  let h=pfMissionControl(d,alla,radFor)+pimHtml();
  h+='<div class="filter" role="group" aria-label="Visa projekt">'+Object.keys(PF_FILTER).map(k=>'<button type="button" data-pf-filter="'+k+'" aria-pressed="'+(k===pfFilter)+'">'+PF_FILTER[k]+' · '+antal[k]+'</button>').join('')+'</div>';
- if(dig.length)h+='<section class="kort utv-dig" role="status"><h2>Väntar på dig · '+dig.length+'</h2><ul>'+dig.map(x=>'<li><a href="'+pfHref(x.p.id)+'"><b>'+esc(x.p.name||'Projekt')+':</b></a> '+esc(x.x)+'</li>').join('')+'</ul></section>';
+ if(dig===null)h+='<section class="kort utv-dig" role="status" data-pf-vantar="okand"><h2>Väntar på dig · okänt</h2><p class="styr-okand">'+esc(LAGE_OKAND)+'. Det som väntar på dig visas inte som noll.</p></section>';
+ else if(dig.length)h+='<section class="kort utv-dig" role="status"><h2>Väntar på dig · '+digAntal+'</h2><ul>'+dig.map(x=>'<li><a href="'+pfHref(x.p.id)+'"><b>'+esc(x.p.name||'Projekt')+':</b></a> '+esc(lageVantarText(x.x))+' <a href="'+lageVantarHref(x.x,x.p.id)+'">'+({nasta:'Öppna Arbetsrum',arende:'Öppna åtgärdslistan',beslut:'Svara'}[lageVantarTyp(x.x)])+' →</a></li>').join('')+'</ul></section>';
  const noter=[];
- if(d.forlopp.fel)noter.push('Förloppet kunde inte läsas, så det som väntar på dig och budgeten kan vara ofullständiga.');
+ if(d.forlopp.fel)noter.push('Förloppet kunde inte läsas, så budgeten är okänd.');
  if(d.uppdrag.fel)noter.push('Projektens uppdrag kunde inte läsas; pågående arbete är okänt, inte tomt.');
  else if(d.uppdrag.data.partiell)noter.push('Portföljen har fler än '+PF_UPPDRAG_MAX+' uppdrag; det som körs kan ligga utanför urvalet.');
  if(d.intakt.fel)noter.push('Intäkterna kunde inte läsas och är okända.');
  else if(d.intakt.data.partiell)noter.push('Intäktsunderlaget är större än det som lästes; summorna är minimivärden.');
- if(urval.length)h+='<div class="projektlista" aria-label="Projekt i översikt">'+urval.map(p=>pfProjRad(p,radFor(p.id))).join('')+'</div>';
+ if(urval.length)h+='<div class="projektlista" aria-label="Projekt i översikt">'+urval.map(p=>pfProjRad(p,radFor(p.id),lageFor(p.id))).join('')+'</div>';
  h+=puls;
  h+='<section class="kort" aria-label="Projektportfölj">'+(noter.length?'<p class="pf-not" role="status">'+esc(noter.join(' '))+'</p>':'')
   +'<p class="dampad">Klicka på en rad för att öppna projektets cell. Byggt, pågår och backlogg per område finns i projektets flikar.</p>'
-  +(urval.length?'<div class="tabell-rull" tabindex="0" role="region" aria-label="Projekt"><table class="tabell pf-tabell"><thead><tr><th scope="col">Projekt</th><th scope="col">Fas</th><th scope="col">Hälsa</th><th scope="col" class="num">Budget bygge</th><th scope="col" class="num" title="Utfall mot prognos för byggförsöken">Mot prognos</th><th scope="col" class="num">Intäkt</th><th scope="col">Nästa steg</th></tr></thead><tbody>'
+  +(urval.length?'<div class="tabell-rull" tabindex="0" role="region" aria-label="Projekt"><table class="tabell pf-tabell"><thead><tr><th scope="col">Projekt</th><th scope="col">Station</th><th scope="col">Läge</th><th scope="col" class="num">Budget bygge</th><th scope="col" class="num" title="Utfall mot prognos för byggförsöken">Mot prognos</th><th scope="col" class="num">Intäkt</th><th scope="col">Nästa steg</th></tr></thead><tbody>'
    +urval.map(p=>pfRadHtml(p,d)).join('')+'</tbody></table></div>'
    :'<p class="dampad">Inga '+PF_FILTER[pfFilter].toLowerCase()+' projekt.</p>')+'</section>';
  return h;
@@ -7576,8 +7608,9 @@ document.addEventListener('submit',e=>{const f=e.target;if(f?.dataset?.tlForm){e
 // och områden), 21a (zeus_projekt_lagg_till) och 24a/12 (resultat). Allt filtreras på det valda
 // projektet; uppdragen via båda kopplingarna (board_project_id och projekt_id). Varje källa läses för
 // sig och prövas mot sitt kontrakt eller en lokal formprövning; en källa som inte kan läsas visas som
-// okänd, aldrig som tom eller 0. Vyn visar aldrig Zeus egna inställningar eller hälsa (inte heller
-// köragenternas läge).
+// okänd, aldrig som tom eller 0. Station, nästa steg, vem som agerar och det som väntar på ägaren kommer ur
+// projektens läge (308, 59g-projekt-lage.js), inte ur board_projects. Vyn visar aldrig Zeus egna inställningar
+// eller hälsa (inte heller köragenternas läge).
 const ARB_V3={
  tillagg:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_projekt_tillagg_status.row.v1.json","title":"Vy zeus_projekt_tillagg_status: status per tillägg (143, 5.2)","description":"Bara ägaren. Senaste händelsen per tillägg, och för ett tillägg som inte har startat varför (vantar_pa: aktivt_uppdrag, nodstopp, mandat, kvot, budget eller schema).","type":"object","additionalProperties":false,"required":["tillagg_id","project_id","text","kravversion","status","mottagen_at"],"properties":{"tillagg_id":{"type":"integer"},"project_id":{"type":"string"},"request_id":{"type":"string"},"text":{"type":"string"},"bas_version":{"type":"integer"},"kravversion":{"type":"integer"},"status":{"type":"string","enum":["mottagen","inplanerad","byggs","verifierad","hinder","ersatt"]},"hinder":{"type":["string","null"]},"task_id":{"type":["string","null"]},"commit_sha":{"type":["string","null"]},"url":{"type":["string","null"]},"mottagen_at":{"type":"string"},"uppdaterad_at":{"type":"string"},"vantar_pa":{"type":["string","null"],"enum":["aktivt_uppdrag","nodstopp","mandat","kvot","budget","schema",null]},"vantar_pa_forklaring":{"type":["string","null"]}}},
  laggArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_lagg_till.args.v1.json","title":"RPC zeus_projekt_lagg_till(): ägaren lägger till ett krav i ett pågående projekt (143)","description":"Bara ägaren. Tillägget blir en ny version av produktkraven (140). Samma request_id ger samma svar (ny=false); samma request_id med annan text och en bas_version som inte är senaste ger zeus_konflikt. Vid 30 beställda krav nekas tillägget med zeus_spärr och detail {\"sammanslagning_mojlig\": true}. Inget uppdrag startas av anropet.","type":"object","additionalProperties":false,"required":["p_projekt","p_text","p_request_id","p_bas_version"],"properties":{"p_projekt":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_text":{"type":"string","minLength":10,"maxLength":1000},"p_request_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_bas_version":{"type":"integer","minimum":0}}},
@@ -7778,7 +7811,7 @@ async function arbLasMoln(ids){
 }
 async function lasArbetsrum(pid){
  const egen=q=>q.eq('project_id',pid);
- const [projekt,forlopp,mal,karta,tillagg,order,uppdrag]=await Promise.all([
+ const [projekt,forlopp,mal,karta,tillagg,order,uppdrag,lage]=await Promise.all([
   las(async()=>{const d=await lasTabell(sb.from('board_projects').select('*').eq('id',pid).limit(1),'Projektet');if(!d.every(pfArProjekt))throw new Error('Projektet har oväntad form');return arbEn(d);}),
   las(async()=>arbEn(await lasVy('zeus_projekt_forlopp',PF_V3.forlopp,q=>egen(q).limit(1)))),
   las(async()=>arbEn(await styrLasVy('zeus_projekt_mal',STYR_V3.mal,q=>egen(q).limit(1)))),
@@ -7793,7 +7826,9 @@ async function lasArbetsrum(pid){
    if(!d.every(arbArUppdrag))throw new Error('Projektets uppdrag har oväntad form');
    // Bara rader som verkligen hör till projektet visas, även om filtret skulle släppa igenom fler.
    return {rader:d.filter(t=>arbHor(t,pid)),partiell:d.length>=ARB_UPPDRAG_MAX};
-  })
+  }),
+  // Projektens läge (308, 59g): station, nästa steg, vem och det som väntar på ägaren. Ett fel ger okänt läge.
+  las(async()=>{const m=await lasProjektLage();if(!m)throw new Error(LAGE_OKAND);return lageRad(pid,m);})
  ]);
  // Händelser, live-körningar och molnkörningar läses för just projektets uppdrag.
  const rader=uppdrag.data?.rader||[],ids=rader.slice(0,100).map(t=>t.id);
@@ -7804,7 +7839,7 @@ async function lasArbetsrum(pid){
   aktivaIds.length?las(()=>arbLasHandelser(aktivaIds,ARB_LIVE_HANDELSER*aktivaIds.length)):{data:[]},
   ids.length?las(arbLasMoln.bind(null,ids)):{data:[]}
  ]);
- return {pid,projekt,forlopp,mal,karta,tillagg,order,uppdrag,handelser,live,moln};
+ return {pid,projekt,forlopp,mal,karta,tillagg,order,uppdrag,handelser,live,moln,lage};
 }
 // Tidslinjen för ett uppdrag (12 renderDetail): alla händelser i ordning, bara för ett av projektets uppdrag.
 async function lasArbTidslinje(pid,id,uppdrag){
@@ -7836,31 +7871,49 @@ function arbUtfallChip(d,t){
 const arbOkandRuta=(rubrik,fel,id)=>'<section class="kort arb-del" id="'+id+'"><h2>'+esc(rubrik)+'</h2><p class="tom" role="alert">'+esc(fel)+'. Inget visas som tomt. Uppdatera och försök igen.</p></section>';
 
 // ---- vänster: projektets huvud ----
+// Projektets läge (308): undefined är okänt, null att projektet saknas i läget, annars raden.
+// Ett arkiverat projekt (arArkiverad, som Cockpit och Portfölj) följs inte av läget: arbAvvecklat, inte okänt läge.
+const arbAvvecklat=d=>arArkiverad(d.projekt?.data);
+const arbLage=d=>d.lage?.fel||!d.lage?undefined:d.lage.data;
+const arbVantarKnapp=v=>v&&v.kalla==='arende'?'Öppna åtgärdslistan':'Svara i beslutskön';
+// Nästa steg (vantar_dig utan poster) är redan Arbetsrummets egen rad: ingen länk till beslutskön.
+const arbVantarLank=v=>v&&v.kalla==='nasta_steg'?'':' <a href="'+lageVantarHref(v)+'">'+esc(arbVantarKnapp(v))+' →</a>';
 function arbNuHtml(d){
- const p=d.projekt.data,r=d.forlopp.fel?null:d.forlopp.data;
+ const lage=arbLage(d);
  const nu=d.uppdrag.fel?{lage:'okand'}:pfArbetarNu(d.pid,d.uppdrag.data);
  const rows=d.uppdrag.fel?[]:d.uppdrag.data.rader.filter(t=>arbHor(t,d.pid));
- const dig=pfVantar(p,r),vantar=rows.find(t=>t.status==='waiting_approval');
+ // Det som väntar på ägaren kommer bara ur läget; okänt läge är okänt, aldrig "inget väntar".
+ const dig=lageDig(lage),vantar=rows.find(t=>t.status==='waiting_approval');
  const ruta=(klass,text)=>'<p class="arb-nu'+(klass?' arb-nu-'+klass:'')+'">'+text+'</p>';
  const beslut='<a href="#beslut">Öppna beslutskön →</a>';
  const okandText='<b class="styr-okand">Okänt vad Zeus arbetar med.</b> '
   +(d.uppdrag.fel?'Projektets uppdrag kunde inte läsas.':'Projektet har fler än '+ARB_UPPDRAG_MAX+' uppdrag.');
  const okandNot=nu.lage==='okand'?' '+okandText:'';
+ const digOkand=dig===null&&!arbAvvecklat(d)?' <span class="styr-okand">Om något väntar på dig är okänt.</span>':'';
  if(nu.lage==='kor')return ruta('pagar','<b>Zeus arbetar nu med:</b> '+esc(arbTitel(nu.uppdrag))
-  +(dig.length?' <span>Projektet har också något som väntar på dig.</span>':''));
+  +(dig&&dig.length?' <span>Projektet har också något som väntar på dig.</span>':digOkand));
  if(vantar)return ruta('vantar','<b>Väntar på ditt godkännande:</b> '+esc(arbTitel(vantar))+' '+beslut+okandNot);
- if(dig.length){const a=arbVantarAtgard(dig[0],r,d.pid);
-  return ruta('vantar','<b>Väntar på dig.</b> '+esc(a.vad)+' <a href="'+esc(a.href)+'">'+esc(a.knapp)+' →</a>'+okandNot);}
- if(nu.lage==='ko')return ruta('','<b>Nästa i kön:</b> '+esc(arbTitel(nu.uppdrag)));
- if(nu.lage==='okand')return ruta('',okandText);
+ if(dig&&dig.length){const v=dig[0];
+  return ruta('vantar','<b>Väntar på dig.</b> '+esc(lageVantarText(v))+(dig.length>1?' <span class="dampad">(och '+(dig.length-1)+' till)</span>':'')
+   +arbVantarLank(v)+okandNot);}
+ if(nu.lage==='ko')return ruta('','<b>Nästa i kön:</b> '+esc(arbTitel(nu.uppdrag))+digOkand);
+ if(nu.lage==='okand')return ruta('',okandText+digOkand);
  const order=d.order?.fel?null:arbSenasteOrdrar(d.order?.data).sort((a,b)=>String(b.uppdaterad_at).localeCompare(String(a.uppdaterad_at)))[0];
  if(order&&['stoppad','underkand'].includes(order.status))return ruta('stopp','<b>Senaste byggdelen '
-  +(order.status==='stoppad'?'stoppades':'underkändes')+'.</b> Öppna Styrning för orsak och nästa steg.');
+  +(order.status==='stoppad'?'stoppades':'underkändes')+'.</b> Öppna Styrning för orsak och nästa steg.'+digOkand);
  const senaste=[...rows].sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0];
  if(senaste&&['failed',...ARB_AVBRUTEN].includes(senaste.status))return ruta('stopp','<b>Senaste uppdraget '
-  +(senaste.status==='failed'?'fastnade':'avbröts')+'.</b> Inget nytt uppdrag körs eller är köat.');
+  +(senaste.status==='failed'?'fastnade':'avbröts')+'.</b> Inget nytt uppdrag körs eller är köat.'+digOkand);
  return ruta('','<b>Inget uppdrag körs just nu.</b> '
-  +(d.forlopp.fel?'Det som väntar på dig är okänt eftersom förloppet inte kunde läsas.':'Inget väntar i uppdragskön. Se Plan för nästa steg.'));
+  +(lageVilande(lage).length?'<span class="dampad">'+esc(lageVilandeText(lage))+'</span>':arbAvvecklat(d)?'<span class="dampad">'+esc(LAGE_AVVECKLAT)+'</span>':dig===null?'<span class="styr-okand">Det som väntar på dig är okänt eftersom läget inte kunde läsas.</span>':'Inget väntar på dig. Se Plan för nästa steg.'));
+}
+// Läget ur 308: nästa steg, vem som agerar, varför och motsägelserna i data. Okänt läge sägs i klartext.
+function arbLageHtml(d){
+ const r=arbLage(d);
+ if(arbAvvecklat(d))return '<p class="arb-lage dampad" role="status" data-arb-lage="avvecklat">'+esc(LAGE_AVVECKLAT)+'</p>';
+ if(!lageKant(r))return '<p class="arb-lage styr-okand" role="status" data-arb-lage="okand">'+esc(lageOkandText(r))+'</p>';
+ return '<div class="arb-lage" data-arb-lage="'+esc(r.lage)+'"><p><b>Nästa steg:</b> '+esc(r.nasta_steg)+'</p>'
+  +(r.varfor?'<p class="dampad">Varför: '+esc(r.varfor)+'</p>':'')+lageMotsagelserHtml(r)+'</div>';
 }
 function arbHuvud(d){
  const p=d.projekt.data,pid=d.pid;
@@ -7868,11 +7921,14 @@ function arbHuvud(d){
  let h='<section class="kort arb-huvud" id="arbHuvud"><div class="rad"><h2>'+esc(p?p.name:'Projekt')+'</h2>'+(status?'<span class="chip '+status[1]+'">'+status[0]+'</span>':'')+'</div>';
  if(d.projekt.fel)return h+'<p class="tom" role="alert">'+esc(d.projekt.fel)+'. Projektets läge är okänt.</p></section>';
  if(!p)return h+'<p class="tom" role="alert">Projektet finns inte i portföljen. <a href="#portfolj">Öppna Portföljen</a></p></section>';
- const i=pfFasIndex(p.phase);
- const r=d.forlopp.data;
+ const r=d.forlopp.data,lr=arbLage(d);
  const budget=d.forlopp.fel?'<b class="styr-okand">okänd</b>':!r?'<b>ingen byggbudget ännu</b>':'<b class="num">'+kr(r.budget_kvar_sek)+'</b> <span class="dampad">av '+kr(r.budget_bygge_sek)+'</span>';
- h+='<dl class="arb-fakta"><div><dt>Steg</dt><dd>'+(i>=0?'<b>'+(i+1)+' av '+PF_FASER.length+'</b> · '+esc(p.phase):p.phase?esc(p.phase):'<span class="dampad">Ingen fas satt</span>')+'</dd></div>'
+ // Station, läge och vem ur projektens läge (308), inte board_projects.phase.
+ h+='<dl class="arb-fakta"><div><dt>Station</dt><dd>'+(lageKant(lr)?'<b>'+esc(lageStationText(lr))+'</b>'+(lr.sedan?' <span class="dampad">sedan '+esc(tid(lr.sedan))+'</span>':''):arbAvvecklat(d)?'<b>Avvecklat</b>':'<b class="styr-okand">okänd</b>')+'</dd></div>'
+  +(lageKant(lr)?'<div><dt>Läge</dt><dd><span class="chip'+(lageChip(lr)?' '+lageChip(lr):'')+'">'+esc(lageLageText(lr))+'</span></dd></div>'
+   +'<div><dt>Vem</dt><dd>'+esc(LAGE_VEM[lr.vem]||'okänt')+(lageBehoverDig(lr)?' <span class="chip hog">Behöver dig</span>':'')+'</dd></div>':'')
   +'<div><dt>Budget kvar</dt><dd>'+budget+'</dd></div></dl>';
+ h+=arbLageHtml(d);
  // Vad Zeus gör nu för projektet (24c projektHuvudHtml). Okända uppdrag visas som okänt.
  h+=arbNuHtml(d);
  h+='<p><a href="#projekt/'+esc(pid)+'/styrning">Plan, budget och mandat i Styrning →</a></p>';
@@ -7882,44 +7938,28 @@ function arbHuvud(d){
 }
 
 // ---- vänster: områdesflikar (24c projektOmradenHtml) ----
+// Plan: station, mål, det som väntar på dig och nästa steg. Station, väntar och nästa steg kommer ur läget (308).
 function arbPlanHtml(d){
- const p=d.projekt.data,r=d.forlopp.fel?undefined:d.forlopp.data,meta=[];
- if(p.phase)meta.push('<li>Fas: <b>'+esc(p.phase)+'</b>'+(p.phase_since?' sedan '+esc(tid(p.phase_since)):'')+'</li>');
+ const p=d.projekt.data,r=d.forlopp.fel?undefined:d.forlopp.data,meta=[],lr=arbLage(d);
+ if(lageKant(lr))meta.push('<li>Station: <b>'+esc(lageStationText(lr))+'</b>'+(lr.sedan?' sedan '+esc(tid(lr.sedan)):'')+'</li>');
  const m=d.mal.fel?null:styrMalText(d.mal.data);
  if(m)meta.push('<li>Mål: <b class="'+(m.okand?'styr-okand':'')+'">'+esc(m.tal)+'</b>'+(p.goal_deadline?' före '+esc(p.goal_deadline):'')+' <span class="dampad">'+esc(m.kalla)+'</span></li>');
  else if(p.goal_metric)meta.push('<li>Mål: <b>'+esc(p.goal_metric)+'</b>'+(p.goal_deadline?' före '+esc(p.goal_deadline):'')+'</li>');
  if(d.mal.fel)meta.push('<li class="dampad">Det mätbara målet kunde inte läsas och är okänt.</li>');
+ else if(!m&&!p.goal_metric)meta.push('<li class="dampad">Inget mål är satt för projektet än.</li>');
  if(r&&Number.isFinite(Number(r.trolig_total_sek)))meta.push('<li>Trolig total: <b class="num">'+kr(r.trolig_total_sek)+'</b></li>');
- const dig=pfVantar(p,r),nasta=pfNastaSteg(p,r,d.uppdrag.fel?undefined:{...d.uppdrag.data,rader:d.uppdrag.data.rader.map(t=>({...t,goal:arbTitel(t)}))});
- const atgarder=dig.map(x=>arbVantarAtgard(x,r,d.pid));
- return (meta.length?'<ul class="arb-lista">'+meta.join('')+'</ul>':'<p class="dampad">Ingen fas eller mål är satt för projektet än.</p>')
-  +(d.forlopp.fel?'<p class="styr-not">Förloppet kunde inte läsas; det som väntar på dig kan vara ofullständigt.</p>':'')
-  +(dig.length?'<div class="styr-ruta varn" role="status"><b>Väntar på dig · '+dig.length+'</b><ul>'+atgarder.map(a=>'<li><span>'+esc(a.vad)+'</span>'
-    +(a.siffror?'<br><span class="num">'+esc(a.siffror)+'</span>':'')
-    +'<br><a class="knapp-lank" href="'+esc(a.href)+'">'+esc(a.knapp)+' →</a></li>').join('')+'</ul></div>':'<p class="dampad">Inget i projektet väntar på dig just nu.</p>')
-  +'<p><b>Nästa steg:</b> '+esc(dig.length?atgarder[0].nasta:nasta.text)+'</p>';
-}
-// Det som väntar på ägaren, med siffrorna ur förloppet och vad man gör åt det (Tobias 2026-11-03:
-// "Väntar på dig" ska visa båda siffrorna och leda till åtgärden). Siffror som saknas visas inte.
-function arbVantarAtgard(text,r,pid){
- const styr='#projekt/'+pid+'/styrning',har=v=>v!=null&&v!==''&&Number.isFinite(Number(v));
- const budget=r&&har(r.budget_bygge_sek)?'budget '+kr(r.budget_bygge_sek):'';
- const budgetText='Höj byggbudgeten eller minska scope i Styrning';
- switch(text){
-  case 'Den troliga totalen är högre än budgeten.':
-   return {vad:text,siffror:[r&&har(r.trolig_total_sek)?'Trolig total '+kr(r.trolig_total_sek):'',budget].filter(Boolean).join(' mot '),
-    knapp:budgetText,href:styr,nasta:'Höj byggbudgeten i Styrning så att den täcker den troliga totalen, eller minska scope. Annars pausas bygget när budgeten är slut.'};
-  case 'Budgeten räcker inte till nästa bygge.':
-   return {vad:text,siffror:[r&&har(r.budget_kvar_sek)?'Kvar '+kr(r.budget_kvar_sek):'',budget].filter(Boolean).join(' av '),
-    knapp:budgetText,href:styr,nasta:'Höj byggbudgeten i Styrning. Inget nytt bygge startar förrän budgeten räcker.'};
-  case 'Senaste bygget stoppades av kostnadstaket.':
-   return {vad:text,siffror:[r&&har(r.forbrukat_bygge_sek)?'Förbrukat '+kr(r.forbrukat_bygge_sek):'',budget].filter(Boolean).join(' av '),
-    knapp:'Höj budgeten och kör igen i Styrning',href:styr,nasta:'Höj budgeten i Styrning och kör bygget igen, eller minska scope.'};
-  case 'Projektet väntar på ditt beslut.':
-   return {vad:text,siffror:'',knapp:'Svara i beslutskön',href:'#beslut',nasta:'Svara på frågan i beslutskön; Zeus fortsätter när du har svarat.'};
-  default:
-   return {vad:text,siffror:'',knapp:'Öppna Styrning',href:styr,nasta:'Öppna Styrning och gör det som står ovan.'};
- }
+ // Budgetvarningen ur förloppet står för sig (som före 1b): den räknas inte i "Väntar på dig" och ändrar inte läget.
+ const bv=pfBudgetVarningHtml(pfBudgetVarning(r,d.pid),'arb-budgetvarning');
+ const lista=(meta.length?'<ul class="arb-lista">'+meta.join('')+'</ul>':'')+(bv?'<p class="styr-ruta varn" role="status">'+bv+'</p>':'');
+ if(arbAvvecklat(d))return lista+'<p class="dampad" role="status" data-arb-lage="avvecklat">'+esc(LAGE_AVVECKLAT)+'</p>';
+ if(!lageKant(lr))return lista+'<p class="styr-okand" role="status" data-arb-lage="okand">'+esc(lageOkandText(lr))+' Det som väntar på dig och nästa steg är okända.</p>';
+ const dig=lageDig(lr);
+ return lista+lageMotsagelserHtml(lr)
+  +(dig.length?'<div class="styr-ruta varn" role="status"><b>Väntar på dig · '+dig.length+'</b><ul>'+dig.map(v=>'<li><span>'+esc(lageVantarText(v))+'</span>'
+    +(v.skapad_at?'<br><span class="dampad">sedan '+esc(tid(v.skapad_at))+'</span>':'')
+    +(v.kalla==='nasta_steg'?'':'<br><a class="knapp-lank" href="'+lageVantarHref(v)+'">'+esc(arbVantarKnapp(v))+' →</a>')+'</li>').join('')+'</ul></div>':lageVilande(lr).length?'<p class="dampad" data-arb-vilande>'+esc(lageVilandeText(lr))+'</p>':'<p class="dampad">Inget i projektet väntar på dig just nu.</p>')
+  +'<p><b>Nästa steg:</b> '+esc(lr.nasta_steg)+' <span class="dampad">· '+esc(LAGE_VEM[lr.vem]||'okänt')+'</span></p>'
+  +(lr.varfor?'<p class="dampad">Varför: '+esc(lr.varfor)+'</p>':'');
 }
 function arbOmradenHtml(d){
  const pid=d.pid,val=arbFlik.get(pid)||'plan';
@@ -7929,7 +7969,7 @@ function arbOmradenHtml(d){
  const tal=(k,c)=>arbTal(poster[k][c].length,poster.okanda.has(k+'.'+c));
  // Marknad och försäljning har inga byggordrar eller driftsättning; där visas planerat, pågår och klart.
  const laner=k=>k==='produkt'?ARB_LANER:['planerat','pagar','byggt'];
- const antal=k=>k==='plan'?(()=>{const n=pfVantar(d.projekt.data,d.forlopp.data).length;return n?n+' väntar på dig':'';})():k==='support'?'':laner(k).map(c=>{const t=tal(k,c),[en,fler]=k!=='produkt'&&c==='byggt'?['klar','klara']:ARB_TAL_ETIKETT[c];return t+' '+(t==='1'?en:fler);}).join(' · ');
+ const antal=k=>k==='plan'?(()=>{if(arbAvvecklat(d))return '';const n=lageAntalVantar(arbLage(d));return n===null?'läget okänt':n?n+' väntar på dig':'';})():k==='support'?'':laner(k).map(c=>{const t=tal(k,c),[en,fler]=k!=='produkt'&&c==='byggt'?['klar','klara']:ARB_TAL_ETIKETT[c];return t+' '+(t==='1'?en:fler);}).join(' · ');
  const tomt=k=>![...ARB_LANER,'misslyckad','underkand'].some(c=>poster[k][c].length)&&!ARB_LANER.some(c=>poster.okanda.has(k+'.'+c));
  const flikId=k=>'arb-flik-'+k;
  const flikar='<div class="arb-flikar" role="tablist" aria-label="Projektets områden">'+Object.keys(ARB_FLIKAR).map(k=>{const a=antal(k);return '<button type="button" role="tab" id="'+flikId(k)+'" aria-controls="arbOmradePanel" tabindex="'+(k===val?0:-1)+'" data-arb-flik="'+k+'" aria-selected="'+(k===val)+'">'+esc(ARB_FLIKAR[k])+(a?' <small>'+esc(a)+'</small>':'')+'</button>';}).join('')+'</div>';
@@ -8502,7 +8542,7 @@ document.addEventListener('submit',e=>{const f=e.target;if(f?.dataset?.tradForm)
 //    Codex läser och svarar på den. Skrivningen kräver bekräftelse, args och svar prövas mot
 //    kontrakten, och ett obekräftat svar låser fältet tills sidan har laddats om.
 const KARTA={
- migration:'312',
+ migration:'314',
  datum:'2026-11-14',
  // Varje kort: k (nyckel), rubrik, text (vad kortet är), atgarder (vad du kan göra: t text, h länk, n räknare
  // 'ko' eller 'felko'), kalla (vilken data som avgör läget, se kartaKortLage), exempel (för Säg till Codex)
@@ -8591,6 +8631,19 @@ function kartaCell(c,s,D){
   +'<span>'+esc(steg)+(grind?' · '+esc(grind):'')+'</span>'
   +'<span>Budget '+cellBudgetText(c,D.celler.data)+' · förbrukat '+kr(c.forbrukat_totalt_sek)+' · intäkt '+kr(c.intakt_verifierad_sek)+'</span></div>';
 }
+// Det som väntar på dig i projektens läge men inte i beslutskön (ärenden och nästa steg vid vantar_dig utan poster).
+// null när läget är okänt.
+// null när läget är okänt, eller när en cell (ett projekt som inte är avvecklat) saknar rad i läget (Codex på #815).
+// Varje post klassas efter sin källa: beslut står i beslutskön och visas här bara när kön är läst och saknar dem;
+// är kön okänd står den som okänd och besluten görs inte om till något annat.
+function kartaLageExtra(ko,lage,celler){
+ if(!lage||lage.fel||!lage.data)return null;
+ if(!celler||celler.fel||!Array.isArray(celler.data))return null;
+ if(!lageFullstandigt(lage.data,celler.data.filter(c=>c.niva==='projekt'&&c.project_id).map(c=>c.project_id)))return null;
+ const koKand=!!ko&&!ko.fel&&Array.isArray(ko.data),iKo=new Set(koKand?ko.data.map(r=>r.id):[]);
+ return [...lage.data.values()].flatMap(r=>(lageDig(r)||[]).filter(v=>!(v.id&&iKo.has(v.id))&&(lageVantarTyp(v)!=='beslut'||koKand)).map(v=>({r,v})));
+}
+const KARTA_VANTAR_TYP={beslut:['Beslut','Beslutet väntar på ditt svar i beslutskön.','Svara i beslutskön'],arende:['Ärende','Ett ärende väntar på dig i Cockpitens åtgärdslista.','Öppna åtgärdslistan'],nasta:['Nästa steg','Projektets nästa steg väntar på dig.','Öppna Arbetsrum']};
 function kartaRad(k,o,chip,chipKlass,under){
  return '<li class="karta-rad klickbar"'+kartaReg(k,o)+'><span class="chip '+chipKlass+'">'+esc(chip)+'</span><b>'+esc(o.rubrik)+kartaMarke(k)+'</b>'+(under?'<span class="dampad">'+esc(under)+'</span>':'')+kartaSvarHtml(o,false)+'</li>';
 }
@@ -8608,13 +8661,15 @@ function kartaVagSteg(c,s){
 }
 async function vyKarta(){
  const vy=$('vy'),gen=++kartaGen;
- const [ko,road,audit0,celler,styr,felko,hand,instr,bygg]=await Promise.all([
+ const [ko,road,audit0,celler,styr,felko,hand,instr,bygg,lage]=await Promise.all([
   kartaLas(()=>lasBeslutsko()),kartaLas(()=>lasRoadmap()),kartaLas(()=>lasAudit()),kartaLas(()=>lasCeller()),
   kartaLas(()=>lasVy('zeus_cell_styrning',KARTA_V3.styrning,q=>q.limit(50))),
   kartaLas(()=>lasVy('zeus_felko',KARTA_V3.felko,q=>q.order('felko_at',{ascending:false}).limit(50))),
   kartaLas(()=>lasHandelser(16)),
   kartaLas(()=>lasVy('zeus_claude_instruktioner',KARTA_V3.instr,q=>q.order('skapad_at',{ascending:false}).limit(200))),
-  kartaLas(()=>lasKartaBygg())]);
+  kartaLas(()=>lasKartaBygg()),
+  // Projektens läge (308, 59g): det som väntar på dig per cell. Okänt läge är okänt, aldrig "inget väntar".
+  kartaLas(async()=>{const m=await lasProjektLage();if(!m)throw new Error(LAGE_OKAND);return m;})]);
  const svarBild=await kartaSvarLas(ko); // Ja och Nej på frågor som väntar (56b-karta-svar.js)
  // En nyare omläsning har startat, eller ägaren har gått till en annan vy: rita ingenting och ändra inget läge.
  if(gen!==kartaGen||(aktuellRutt&&aktuellRutt.id!=='karta'))return;
@@ -8624,7 +8679,7 @@ async function vyKarta(){
  kartaKort={};
  const styrMap=Object.fromEntries((styr.data||[]).map(s=>[s.project_id,s]));
  const cellNamn=Object.fromEntries((celler.data||[]).map(c=>[c.project_id,String(c.namn).split(':')[0]]));
- const D={ko,road,audit,celler,styr,felko,instr,hand,cellNamn,bygg};
+ const D={ko,road,audit,celler,styr,felko,instr,hand,cellNamn,bygg,lage};
  kartaData=D;
  const projektRoadmap=r=>r.niva==='projekt'&&r.project_id?'#projekt/'+r.project_id+'/roadmap':'#zeus/roadmap';
  // En roadmaprad; en del i byggplanen visar också vem som bygger och granskar (ur byggordern).
@@ -8635,9 +8690,17 @@ async function vyKarta(){
  h+='<section class="karta-lage" aria-label="Läget nu">';
  // Väntar på dig
  h+='<div class="kort vantar"><h2>Väntar på dig</h2><ul class="karta-lista">';
+ // Codex på #815: det som väntar per projekt i läget (308) men inte står i beslutskön, alltså ägarens ärenden och
+ // vantar_dig utan poster (nästa steg), står också här. Okänt läge eller okänd kö är okänt, aldrig "inget väntar".
+ const lageExtra=kartaLageExtra(ko,lage,celler);
  if(ko.fel)h+=kartaOkand('Beslutskön',ko.fel);
- else if(!ko.data.length)h+='<li class="karta-rad"><span class="dampad">Inget väntar på dig just nu.</span></li>';
- else h+=sorteraKo(ko.data).slice(0,6).map(r=>kartaRad('beslut:'+r.id,{rubrik:r.rubrik,text:r.beskrivning||'',
+ if(lageExtra===null)h+=kartaOkand('Projektens läge',lage.fel||LAGE_OKAND);
+ else h+=lageExtra.map(({r,v})=>kartaRad('lage:'+r.project_id+':'+(v.id||'nasta'),{rubrik:lageVantarText(v),text:r.projekt+'. '+(r.varfor||''),
+   lage:{niva:'vantar',text:KARTA_VANTAR_TYP[lageVantarTyp(v)][1]},
+   atgarder:[{t:KARTA_VANTAR_TYP[lageVantarTyp(v)][2],h:lageVantarHref(v,r.project_id)}],exempel:'Ta det här efter del 2.',projekt:r.project_id},
+   String(r.projekt||'Projekt').split(':')[0],'projekt',KARTA_VANTAR_TYP[lageVantarTyp(v)][0])).join('');
+ if(!ko.fel&&lageExtra!==null&&!ko.data.length&&!lageExtra.length)h+='<li class="karta-rad"><span class="dampad">Inget väntar på dig just nu.</span></li>';
+ else if(!ko.fel&&ko.data.length)h+=sorteraKo(ko.data).slice(0,6).map(r=>kartaRad('beslut:'+r.id,{rubrik:r.rubrik,text:r.beskrivning||'',
    lage:{niva:'vantar',text:'Frågan väntar på ditt svar.'+(r.prioritet==='hog'?' Hög prioritet.':'')+(r.forfaller_at?' Svara senast '+tid(r.forfaller_at)+'.':'')+(r.belopp_sek!=null&&r.belopp_sek!==''?' Belopp '+kr(r.belopp_sek)+'.':'')},
    atgarder:[{t:'Svara i beslutskön',h:'#beslut'}],exempel:'Vänta med det här tills del 2 är klar.',projekt:r.project_id||null,svar:r.kalla==='agarbeslut'?r.id:null},
    r.niva==='projekt'?String(r.projekt||'Projekt').split(':')[0]:'Zeus',r.prioritet==='hog'?'hog':r.niva==='projekt'?'projekt':'zeus',r.forfaller_at?'Svara senast '+tid(r.forfaller_at):'')).join('')
@@ -8848,18 +8911,28 @@ function kartaKortLage(d,D){
  return ut;
 }
 // Läget för en projektcell: rött i audit först, sedan frågor som väntar på dig, sedan gult.
+// Det som väntar på dig i cellen kommer ur projektens läge (308), samma rad som Arbetsrum och Portfölj.
+// Okänt läge är okänt: cellen blir aldrig grön med "inget väntar på dig" när läget inte kunde läsas.
 function kartaCellLage(c,D){
  const pid=c.project_id,atgarder=[{t:'Öppna cellens Styrning',h:'#projekt/'+pid+'/styrning'},{t:'Öppna Arbetsrum',h:'#projekt/'+pid+'/arbetsrum'}];
- const fragor=(D.ko.data||[]).filter(r=>r.project_id===pid).length;
- if(fragor)atgarder.unshift({t:'Svara i beslutskön ('+fragor+' väntar)',h:'#beslut'});
+ const lr=D.lage&&!D.lage.fel?lageRad(pid,D.lage.data):undefined;
+ const fragor=lageAntalVantar(lr);
+ // Åtgärderna per källa (Codex på #815): ägarens ärenden visas i Cockpitens åtgärdslista, beslut i beslutskön, och
+ // vantar_dig utan poster (nästa steg) i Arbetsrum. Var och en räknas för sig.
+ const dig=lageDig(lr)||[],arenden=dig.filter(v=>lageVantarTyp(v)==='arende').length,nasta=dig.some(v=>lageVantarTyp(v)==='nasta'),beslut=dig.filter(v=>lageVantarTyp(v)==='beslut').length;
+ if(nasta)atgarder.unshift({t:'Nästa steg i Arbetsrum',h:'#projekt/'+pid+'/arbetsrum'});
+ if(arenden)atgarder.unshift({t:'Öppna åtgärdslistan ('+arenden+' '+(arenden===1?'ärende':'ärenden')+')',h:'#cockpit'});
+ if(beslut)atgarder.unshift({t:'Svara i beslutskön ('+beslut+' väntar)',h:'#beslut'});
  if(D.audit.fel)return {lage:{niva:'okand',text:'Audit kunde inte läsas; cellens läge är okänt.'},fel:[],atgarder};
  const rader=D.audit.data.filter(a=>a.project_id===pid),roda=rader.filter(a=>a.lage==='fel'),gula=rader.filter(a=>a.lage==='varning');
  const namn=String(c.namn).split(':')[0];
  if(roda.length){const fel=roda.map(a=>kartaAuditFel(a,namn));
   return {lage:{niva:'fel',text:'Rött: det här fungerar inte just nu. Se vad som är fel och nästa steg nedan.'},fel,atgarder:kartaUnika(atgarder.concat(fel.flatMap(f=>f.atgarder)))};}
- if(fragor)return {lage:{niva:'vantar',text:kartaAntal(fragor,'fråga om cellen väntar','frågor om cellen väntar')+' på ditt svar.'},fel:[],atgarder};
+ // Qodo på #815: okänt läge döljer inte gult i audit; båda står i texten.
+ if(fragor===null)return {lage:{niva:'okand',text:lageOkandText(lr)+' Om något väntar på dig i cellen är okänt.'+(gula.length?' Gult i audit: '+gula.map(a=>a.rubrik+': '+a.bevis).join('; ')+'.':'')},fel:[],atgarder};
+ if(fragor)return {lage:{niva:'vantar',text:kartaAntal(fragor,'sak i cellen väntar','saker i cellen väntar')+' på dig: '+lageDig(lr).map(lageVantarText).join('; ')+'.'},fel:[],atgarder};
  if(gula.length)return {lage:{niva:'varning',text:'Gult i audit: '+gula.map(a=>a.rubrik+': '+a.bevis).join('; ')+'.'},fel:[],atgarder};
- return {lage:{niva:'ok',text:'Inget rött i audit och inget väntar på dig.'},fel:[],atgarder};
+ return {lage:{niva:'ok',text:'Inget rött i audit och inget väntar på dig.'+(lageVilande(lr).length?' '+lageVilandeText(lr):'')},fel:[],atgarder};
 }
 
 // ---- Senast hänt: Tid | Vad | Utfall ----
@@ -10191,6 +10264,82 @@ async function blNy(pid){
  }
 }
 document.addEventListener('click',e=>{const b=e.target?.closest?.('[data-bl-ny]');if(b&&!b.disabled)blNy(b.dataset.blNy);});
+// ---------- v3: projektens läge (308, projektresan etapp 1) ----------
+// En källa för station, läge, vem som agerar, nästa steg och det som väntar på ägaren: zeus_projektens_lage().
+// Arbetsrum, Portfölj, Cockpit och Zeus just nu läser samma rad, så att vyerna inte säger emot varandra
+// (board_projects.phase, next_action och waiting_on_owner är inte längre källan för de raderna). Fasgrinden
+// (53-fasgrind.js) följer fortfarande board_projects.phase för sina steg.
+// Svaret prövas mot kontraktet. Kan det inte läsas (308 är inte i drift, ett fel eller fel form) är läget
+// okänt: aldrig noll och aldrig "inget väntar på dig".
+const LAGE_V3={svar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projektens_lage.response.v1.json","title":"RPC zeus_projektens_lage(): ett läge per projekt, en källa (308, projektresan etapp 1)","description":"En rad per projekt som inte är dödat. station: den första på standardresan (ide, baslinje, byggplan, bygg, mal) som inte är klar. lage: pausad, vantar_dig (något väntar på ägaren), blockerad (ett hinder stoppar Zeus), zeus_arbetar, klar (målet är nått). vem: den som agerar härnäst. vantar_pa_dig: exakt projektets rader i zeus_beslutsko plus ägarens öppna ärenden (kalla arende), varje post en gång. motsagelser: när board_projects säger något annat än läget; visas som fel att rätta.","type":"array","items":{"type":"object","additionalProperties":false,"required":["project_id","projekt","station","lage","vem","nasta_steg","varfor","sedan","vantar_pa_dig","antal_vantar","motsagelser"],"properties":{"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"projekt":{"type":"string","maxLength":200},"station":{"enum":["ide","baslinje","byggplan","bygg","mal"]},"lage":{"enum":["pausad","vantar_dig","blockerad","zeus_arbetar","klar"]},"vem":{"enum":["tobias","zeus","ingen"]},"nasta_steg":{"type":"string","minLength":1,"maxLength":300},"varfor":{"type":["string","null"],"maxLength":500},"sedan":{"type":["string","null"]},"vantar_pa_dig":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["kalla","id","rubrik","skapad_at"],"properties":{"kalla":{"type":"string","minLength":1,"maxLength":40},"id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"rubrik":{"type":["string","null"],"maxLength":200},"skapad_at":{"type":["string","null"]}}}},"antal_vantar":{"type":"integer","minimum":0},"motsagelser":{"type":"array","maxItems":10,"items":{"type":"string","maxLength":300}}}}}};
+const LAGE_OKAND='Läget är okänt (308 är inte i drift eller kunde inte läsas)';
+const LAGE_STATIONER={ide:'Idé',baslinje:'Baslinje',byggplan:'Byggplan',bygg:'Bygg',mal:'Mål'};
+const LAGE_STATIONSORDNING=Object.keys(LAGE_STATIONER);
+// lage -> [etikett, chipklass]
+const LAGE_LAGEN={pausad:['Pausad',''],vantar_dig:['Väntar på dig','hog'],blockerad:['Blockerad','fel'],zeus_arbetar:['Zeus arbetar','projekt'],klar:['Klar','projekt']};
+const LAGE_VEM={tobias:'Du',zeus:'Zeus',ingen:'Ingen'};
+let lageData=null;
+async function lasProjektLage(){
+ try{
+  const {data,error}=await sb.rpc('zeus_projektens_lage');
+  if(error||!schemaCheck(LAGE_V3.svar,data)){lageData=null;return null;}
+  // Kontraktet prövar typerna, inte sambandet: i 308/313 är antal_vantar alltid längden av vantar_pa_dig.
+  // En rad som säger emot sig själv gör hela läsningen okänd (Codex på #815).
+  if(data.some(r=>r.antal_vantar!==r.vantar_pa_dig.length)){lageData=null;return null;}
+  // Qodo på #815: ett projekt har ett läge. Två rader med samma project_id gör hela läsningen okänd.
+  if(new Set(data.map(r=>r.project_id)).size!==data.length){lageData=null;return null;}
+  lageData=new Map(data.map(r=>[r.project_id,r]));return lageData;
+ }catch{lageData=null;return null;}
+}
+// undefined: läget är okänt (inte läst). null: läget är läst men projektet saknas i det. Annars raden.
+function lageRad(pid,karta=lageData){if(!karta)return undefined;return karta.get(pid)||null;}
+// schemaCheck garanterar redan formen (enum för lage, arrayerna krävs); kontrollen här är ett billigt försvar
+// (Gemini på #815): en rad med okänt läge eller utan listorna räknas som okänd, aldrig som "inget väntar".
+const lageKant=r=>!!r&&typeof r==='object'&&!!LAGE_LAGEN[r.lage]&&Array.isArray(r.vantar_pa_dig)&&Array.isArray(r.motsagelser);
+function lageStationText(r){
+ const i=LAGE_STATIONSORDNING.indexOf(r?.station);
+ return i<0?'Station okänd':'Station '+(i+1)+' av '+LAGE_STATIONSORDNING.length+' · '+LAGE_STATIONER[r.station];
+}
+const lageLageText=r=>(LAGE_LAGEN[r?.lage]||['Okänt'])[0];
+const lageChip=r=>(LAGE_LAGEN[r?.lage]||['',''])[1];
+// Det som väntar på ägaren, att visa: posterna ur läget, eller nästa steg när läget är vantar_dig utan poster
+// (308: "Sätt ett mätbart mål", 313: baslinjens "Svara Proceed eller Adjust"), eller en ägarspärr (blockerad hos
+// tobias). Ett ägarbehov säger aldrig "inget väntar".
+// null när läget är okänt.
+// Ägarbehovet, en regel för alla vyer (Qodo på #815): något väntar på ägaren, eller en spärr som bara ägaren kan
+// häva (blockerad hos tobias: nödstopp, molnbyggen, byggbudget, Zeus planerar inte själv). Aldrig vilande "väntar".
+// true eller false när läget är läst, annars null (okänt).
+function lageBehoverDig(r){return lageKant(r)?r.lage==='vantar_dig'||(r.lage==='blockerad'&&r.vem==='tobias'):null;}
+// Codex på #815: regeln går först. Ett pausat projekt behåller sina rader i 308 (lage pausad, vem ingen), men
+// Cockpitens nod säger PAUSAD och inget behov; då väntar inget på dig (0), och raderna är information (lageVilande).
+function lageDig(r){
+ if(!lageKant(r))return null;
+ if(!lageBehoverDig(r))return [];
+ if(r.vantar_pa_dig.length)return r.vantar_pa_dig;
+ return [{kalla:'nasta_steg',id:null,rubrik:r.nasta_steg,skapad_at:r.sedan}];
+}
+// Poster som står kvar i ett projekt som inte behöver dig nu (pausat): information, aldrig "Väntar på dig".
+function lageVilande(r){return lageKant(r)&&!lageBehoverDig(r)?r.vantar_pa_dig:[];}
+function lageVilandeText(r){const v=lageVilande(r);return v.length?'Står kvar till efter pausen ('+v.length+'): '+v.map(lageVantarText).join('; ')+'.':'';}
+// Antalet som väntar på ägaren: ett tal när läget är läst, annars null (okänt, aldrig 0). vantar_dig ger minst 1.
+function lageAntalVantar(r){const d=lageDig(r);return d?d.length:null;}
+// Vart en post som väntar på ägaren leder: ägarens ärenden visas i Cockpitens åtgärdslista, nästa steg i projektets
+// Arbetsrum, resten i beslutskön.
+function lageVantarHref(v,pid){return v&&v.kalla==='arende'?'#cockpit':v&&v.kalla==='nasta_steg'?(pid?'#projekt/'+pid+'/arbetsrum':'#portfolj'):'#beslut';}
+function lageVantarText(v){return String(v?.rubrik||'Namnlös fråga');}
+// Motsägelserna mellan board_projects och läget: en röd rad per post, som fel att rätta.
+function lageMotsagelserHtml(r){
+ if(!lageKant(r)||!Array.isArray(r.motsagelser)||!r.motsagelser.length)return '';
+ return r.motsagelser.map(m=>'<p class="styr-fel lage-motsagelse" role="alert">Motsägelse i data: '+esc(m)+'</p>').join('');
+}
+// 308 följer inte avvecklade projekt (status dödad): de saknas i läget med avsikt och visas som avvecklade.
+const LAGE_AVVECKLAT='Avvecklat: projektens läge (308) följer inte avvecklade projekt.';
+// Posttyp för det som väntar: beslut (beslutskön), ärende (Cockpitens åtgärdslista) eller nästa steg (Arbetsrum).
+function lageVantarTyp(v){return v?.kalla==='arende'?'arende':v?.kalla==='nasta_steg'?'nasta':'beslut';}
+// Läget är fullständigt för projekten: varje id har en rad. Annars är det som väntar okänt, aldrig "inget väntar".
+function lageFullstandigt(karta,ids){return !!karta&&ids.every(id=>karta.has(id));}
+// Okänt läge eller ett projekt som saknas i läget, i klartext.
+function lageOkandText(r){return r===null?'Projektet saknas i läget (308).':LAGE_OKAND;}
 // ---------- v3: Cockpit (O5 + O7) — agent- och projektnivå live, med riktig data ----------
 // O5 (#487) ritade vyn ur kontrakterade vyer. O7 (#490) lägger mockupernas live-lager ovanpå:
 // docs/ux/cockpit-mockups/D-nodkarta-swarm.html (flik Agenter) och E-projekt-niva.html (flik Projekt)
@@ -10638,7 +10787,12 @@ function ckProjektModell(d){
   let {lage,puls}=ckPrjLage(p,jobbProjekt);
   const uppdrag=ckBild(d).byProject.get(p.project_id)||[];
   if(lage==='vantar'&&uppdrag.some(t=>t.state==='unknown'))lage='tyst';
-  const behov=d.beslut.some(b=>b.project_id===p.project_id)||uppdrag.some(t=>t.state==='waiting');
+  // Behöver dig kommer ur projektens läge (308): true, false eller null (läget är okänt, aldrig "inget").
+  // Codex och Qodo på #815: ett arkiverat projekt (samma arArkiverad som synlighetsfiltret: dödad eller fasen
+  // Avvecklat/Arkiv) följs inte av läget; 308 saknar dödade med avsikt. Det är inget okänt läge.
+  const arkiv=arArkiverad(p);
+  const lageRadP=arkiv?undefined:lageRad(p.project_id,d.lage||null);
+  const behov=arkiv?false:lageBehoverDig(lageRadP);
   const agent=vaxelPer.get(p.project_id)||null;
   const ring=puls&&puls.delar>0?{andel:puls.klara/puls.delar,mitt:puls.klara+'/'+puls.delar,etikett:puls.klara+' av '+puls.delar+' delar klara (godkänd plan)'}
    :{andel:t===null?null:t?b/t:0,mitt:t===null?'okänt':(t?Math.round(b/t*100):0)+'%',etikett:cell?.egen_cell?cellBudgetText(cell,d.celler):cell?'Budget denna månad: '+(t===null?'okänt · kostnad '+kr(b):kr(b)+' av '+kr(t)):'Ingen budgetcell: köpt hittills '+kr(b)};
@@ -10648,7 +10802,7 @@ function ckProjektModell(d){
   // fasOkand: varken fasen eller en tidigare sedd fas är känd (t.ex. pausad vid första läsningen). Projektet
   // står då i IDÉ, men noden säger att fasen är okänd i stället för att låtsas att det är en idé.
   const senaste=ckSenasteFas.get(p.project_id);
-  return {p,cell,b,t,lage,puls,agent,ring,uppdrag,behov,motsagelse:lage==='arbetar'&&(arArkiverad(p)||p.status==='pausad'),sjalv:ckArSjalv(p,d.infra,d.celler),fas:ckFasIndex(p.fas,senaste),fasOkand:kand<0&&ckFasKand(senaste)<0};
+  return {p,cell,b,t,lage,puls,agent,ring,uppdrag,behov,arkiv,lageRad:lageRadP,motsagelse:lage==='arbetar'&&(arArkiverad(p)||p.status==='pausad'),sjalv:ckArSjalv(p,d.infra,d.celler),fas:ckFasIndex(p.fas,senaste),fasOkand:kand<0&&ckFasKand(senaste)<0};
  });
  // De vanliga projekten: pipelinen och rubrikens antal räknar samma rader, utan självbygget.
  return {projekt,vanliga:projekt.filter(q=>!q.sjalv),sjalv:projekt.filter(q=>q.sjalv),dolda,jobbProjekt};
@@ -10671,7 +10825,7 @@ function ckKartaProjekt(d,m){
    const farg=q.lage==='dodad'||q.lage==='pausad'?'var(--dampad)':'var(--projekt)';
    const linjeKl=q.lage==='dodad'?'dodad':q.lage==='pausad'?'pausad':q.lage==='stillast'?'stillast':'';
    linjer+=ckLinjeSvg(id,'M'+HX+','+HY+' C'+mx+','+HY+' '+mx+','+y+' '+(x-52)+','+y,farg,linjeKl+(ckArbetar(id)&&!linjeKl?' aktiv':''));
-   const sub=q.motsagelse?'ARBETE RAPPORTERAT EFTER STOPP':(q.lage==='dodad'?'■ DÖDAD':q.lage==='stillast'?'■ STÅR STILL':q.lage==='pausad'?'■ PAUSAD':(String(q.p.fas||'').toUpperCase()+' · '+(q.lage==='arbetar'?q.uppdrag.filter(t=>t.active).length+' UPPDRAG ARBETAR':q.lage==='tyst'?'INGEN FÄRSK SIGNAL':q.behov?'BEHÖVER DIG':'VÄNTAR')))
+   const sub=q.motsagelse?'ARBETE RAPPORTERAT EFTER STOPP':(q.lage==='dodad'?'■ DÖDAD':q.lage==='stillast'?'■ STÅR STILL':q.lage==='pausad'?'■ PAUSAD':(String(q.p.fas||'').toUpperCase()+' · '+(q.lage==='arbetar'?q.uppdrag.filter(t=>t.active).length+' UPPDRAG ARBETAR':q.lage==='tyst'?'INGEN FÄRSK SIGNAL':q.behov===null?'LÄGE OKÄNT':q.behov?'BEHÖVER DIG':'VÄNTAR')))
     +(q.fasOkand&&q.lage!=='arbetar'&&q.lage!=='vantar'&&q.lage!=='tyst'?' · FAS OKÄND':'');
    noder+=ckNodSvg({id,x,y,r:46,farg,klass:(q.behov?'behov ':'')+(q.lage==='dodad'?'dodad':q.lage==='pausad'?'pausad':q.lage==='stillast'?'stillast':'')+(ckArbetar(id)&&q.lage==='arbetar'?' arbetar':''),
     namn:String(q.p.namn||'').slice(0,22),sub,subKlass:q.lage==='stillast'?'still':q.lage==='dodad'?'dod':'',
@@ -10692,6 +10846,14 @@ function ckKartaProjekt(d,m){
  }
  return h+linjer+noder+ckHubSvg(HX,HY,54,'Zeus Core',ckArbetsAntalText(d),76,ckBild(d).confirmedActiveCount>0&&!ckInaktuellNu())+'</svg>';
 }
+// Stationen och läget ur projektens läge (308), samma rad som Arbetsrum och Portfölj. Okänt sägs som okänt.
+function ckLageRad(q){
+ const r=q.lageRad;
+ if(q.arkiv)return '<div class="ck-lage dampad" data-ck-lage="avvecklat">'+esc(LAGE_AVVECKLAT)+'</div>';
+ if(!lageKant(r))return '<div class="ck-lage styr-okand" data-ck-lage="okand">'+esc(lageOkandText(r))+'</div>';
+ return '<div class="ck-lage" data-ck-lage="'+esc(r.lage)+'">'+esc(lageStationText(r))+' · <b>'+esc(lageLageText(r))+'</b>'
+  +((n=>n?' · '+esc(n+(n===1?' sak väntar på dig':' saker väntar på dig')):'')(lageAntalVantar(r)))+'</div>';
+}
 function ckKortProjekt(d,m){
  return m.projekt.map(q=>{
   const id='prj:'+q.p.project_id,p=q.p;
@@ -10704,6 +10866,7 @@ function ckKortProjekt(d,m){
   return '<div class="ck-kort'+(q.lage==='stillast'?' stillast':q.lage==='pausad'?' pausad':q.lage==='dodad'?' dodad':'')+'" data-ck-k="kort:'+esc(id)+'" data-ck-nod="'+esc(id)+'" role="button" tabindex="0">'
    +'<div class="huvud"><span class="prick'+(q.lage==='arbetar'&&ckArbetar(id)?' pulserar':'')+'" style="background:var(--projekt)"></span><span class="namn" style="color:var(--projekt)">'+esc(p.namn||'')+'</span>'+badge+'</div>'
    +'<div class="uppgift">'+esc(uppgift)+'</div>'
+   +ckLageRad(q)
    +'<div class="agent-rad"><span class="aprick" style="background:'+(q.agent?ckFarg(q.agent.provider):'var(--kant)')+'"></span>'+agent+'</div>'
    +'<div class="ck-minilogg" data-ck-lista="mini:'+esc(id)+'">'+ckMiniRader(id)+'</div>'
    +(q.t===null?'<div class="dampad">Budget: okänt</div>':'<div class="ck-stapel"><i style="width:'+(q.t?Math.min(100,Math.round(q.b/q.t*100)):0)+'%;background:var(--projekt)"></i></div>')
@@ -10823,6 +10986,7 @@ function ckLadaHtml(d,id){
    +'<div class="cockpit-stat"><div class="l">'+esc(q.puls&&q.puls.delar>0?'Delar klara':'Intäkt verifierad')+'</div><div class="v">'+esc(q.puls&&q.puls.delar>0?q.puls.klara+' / '+q.puls.delar:kr(p.intakt_verifierad_sek))+'</div></div>'
    +'<div class="cockpit-stat bred"><div class="l">Senaste modell (växeln)</div><div class="v">'+(q.agent?'<span style="color:'+ckFarg(q.agent.provider)+'">'+esc(ckLevNamn(q.agent.provider))+'</span> · '+esc(q.agent.model||''):'Ingen observerad modell i lästa källor')+'</div></div>'
    +'</div>'
+   +'<div class="cockpit-sektion">Station och nästa steg</div>'+ckLageLada(q)
    +'<div class="cockpit-sektion">Aktuell byggorder / läge</div><div class="ck-orderkort'+(q.lage==='stillast'?' varn':'')+'">'
    +esc(q.puls?q.puls.rubrik:'Läget är okänt — projektpulsen kunde inte läsas.')+(q.puls&&q.puls.orsak?'<br>Orsak: '+esc(q.puls.orsak):'')+'</div>'
    +ckFoljArbetet(d,t=>t.projectId===pid)
@@ -10840,6 +11004,16 @@ function ckLadaHtml(d,id){
    +'</div>';
  }
  return '';
+}
+
+function ckLageLada(q){
+ const r=q.lageRad;
+ if(q.arkiv)return '<p class="dampad" data-ck-lage="avvecklat">'+esc(LAGE_AVVECKLAT)+'</p>';
+ if(!lageKant(r))return '<p class="styr-okand" data-ck-lage="okand">'+esc(lageOkandText(r))+'</p>';
+ return '<div class="ck-orderkort'+(lageBehoverDig(r)||r.lage==='blockerad'?' varn':'')+'" data-ck-lage="'+esc(r.lage)+'">'+esc(lageStationText(r))+' · <b>'+esc(lageLageText(r))+'</b> · '+esc(LAGE_VEM[r.vem]||'okänt')
+  +'<br>Nästa steg: '+esc(r.nasta_steg)+(r.varfor?'<br>Varför: '+esc(r.varfor):'')
+  +(lageVilandeText(r)?'<br>'+esc(lageVilandeText(r)):'')
+  +((lageDig(r)||[]).length?'<br>Väntar på dig: '+lageDig(r).map(v=>'<a href="'+lageVantarHref(v,r.project_id)+'">'+esc(lageVantarText(v))+'</a>').join(', '):'')+'</div>'+lageMotsagelserHtml(r);
 }
 
 // ---- Modaler: riktning (live RPC), auktoritet (länkar), stoppa (länk) ----
@@ -10934,7 +11108,7 @@ function ckVyHtml(d){
 }
 // Signaturen avgör om skalet kan uppdateras på plats: samma flik och samma noder.
 function ckSignatur(d){
- const ids=ckFlik==='agenter'?ckAgentModell(d).lev.map(l=>l.p+l.lage):ckProjektModell(d).projekt.map(q=>q.p.project_id+q.fas+q.lage);
+ const ids=ckFlik==='agenter'?ckAgentModell(d).lev.map(l=>l.p+l.lage):ckProjektModell(d).projekt.map(q=>q.p.project_id+q.fas+q.lage+(q.behov===null?'?':q.behov?'!':''));
  return ckFlik+'|'+ckVisaArkiv+'|'+ids.join(',');
 }
 
@@ -11092,8 +11266,8 @@ async function vyCockpit(){
  // Sekvensnumret: en äldre läsning som blir klar efter en nyare ritar aldrig (överlappande hämtningar).
  const nr=sekvNy('cockpit');
  try{
-  const [vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,,leverantorer,korningar,agentAktivitet,infra,vaxelManad,mottaget,hem]=await Promise.all([
-   lasVaxelLogg(),lasModellBudget(),lasProjektStatus(),lasCeller(),lasMilstolparStatus(),lasFelko(),lasHandelser(30),lasBeslutsko(),lasPuls(),lasLeverantorer(),lasKorningar(),lasAgentAktivitet(),lasProjektInfra(),lasVaxelManad(),lasMottaget().catch(()=>null),lasHemBas().catch(()=>null)]);
+  const [vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,,leverantorer,korningar,agentAktivitet,infra,vaxelManad,mottaget,hem,lage]=await Promise.all([
+   lasVaxelLogg(),lasModellBudget(),lasProjektStatus(),lasCeller(),lasMilstolparStatus(),lasFelko(),lasHandelser(30),lasBeslutsko(),lasPuls(),lasLeverantorer(),lasKorningar(),lasAgentAktivitet(),lasProjektInfra(),lasVaxelManad(),lasMottaget().catch(()=>null),lasHemBas().catch(()=>null),lasProjektLage()]);
   // Ägarbesluten i kön och de som händelseloggens beslutsrader pekar på: samma läsning ger stoppvaktens frågor och larmen.
   const agarIds=[...new Set([...beslut.filter(b=>b.kalla==='agarbeslut').map(b=>b.id),...handelser.filter(h=>h&&h.typ==='beslut'&&h.kalla_id).map(h=>h.kalla_id)])];
   // Livssignalerna läses för uppdragen som körs och för körningarna som säger att de pågår.
@@ -11112,7 +11286,7 @@ async function vyCockpit(){
    if(ckData&&ckData[k]!=null){kallor[k]=ckData[k];gamla[k]=ckKallTid[k]||Date.now();}
   }
   if(hem)hemData=hem;
-  ckData={gamla,vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader),...kallor,jobb,mottaget,arbetsunderlag,hem};
+  ckData={gamla,vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader),...kallor,jobb,mottaget,arbetsunderlag,hem,lage};
   ckBildUppdatera(ckData);
   ckLevRader=new Map((kallor.leverantorer||[]).map(r=>[r.id,r]));
   ckLive.pagar=ckPagarIds(ckData);
@@ -11281,6 +11455,12 @@ function ckAtgardMeta(m){
   &&(m.granskning!=='klar'||!!ckAtgardLank(m.granskning_url,m.pr,'review'))
   &&(m.beslut_id==null||ckAtgardUUID(m.beslut_id))&&Number.isFinite(Date.parse(m.kontrollerad_at));
 }
+// 308:s villkor för ägarens ärenden. Frågan väljer ansvarig agaren och öppen eller pågår; projektet och att
+// underlagsvaktens ärenden (som Driftlarmen redan visar) inte räknas två gånger avgörs här.
+function ckAgarArenden(rader){
+ return (Array.isArray(rader)?rader:[]).filter(a=>a&&ckAtgardUUID(a.id)&&a.ansvarig==='agaren'&&a.kalla!=='underlag_vakt'
+  &&['oppen','pagar'].includes(a.status)&&ckAtgardUUID(a.project_id)&&typeof a.rubrik==='string');
+}
 async function ckLasAtgardUnderlag(timeoutMs=20000){
  const read=async(name,query,valid)=>{
   let timer;
@@ -11288,22 +11468,27 @@ async function ckLasAtgardUnderlag(timeoutMs=20000){
   catch{return {data:null,fel:name+' kunde inte läsas fullständigt'};}
   finally{clearTimeout(timer);}
  };
- const [arbete,arenden,svar,ko,larm]=await Promise.all([
+ const [arbete,arenden,svar,ko,larm,agar]=await Promise.all([
   read('Arbetsläget',sb.from('zeus_arbetslage').select('*').order('ordning').limit(CK_ATGARD_MAX+1),r=>r&&typeof r.nyckel==='string'&&['pr','steg'].includes(r.typ)&&typeof r.synkad_at==='string'&&typeof r.sak==='string'&&(r.typ!=='pr'||Number.isInteger(r.pr)&&r.pr>0&&['oppen','utkast','mergad','stangd'].includes(r.pr_lage)&&(ckAtgardSha(r.head_sha)||r.pr_lage==='mergad'&&r.head_sha==null))),
   read('Granskningsunderlaget',sb.from('zeus_arende').select('id,pr_nummer,status,underlag,uppdaterad_at').eq('kalla','cockpit_arbetslage').order('uppdaterad_at',{ascending:false}).limit(CK_ATGARD_MAX+1),r=>r&&ckAtgardUUID(r.id)&&ckAtgardMeta(r.underlag)),
   read('Tidigare godkännanden',sb.from('zeus_agarbeslut').select('id,typ,pr_nummer,status,bunt,fragat_av,vid_ja,vid_nej,besvarad_at').in('status',['vantar','ja']).limit(CK_ATGARD_MAX+1),r=>r&&ckAtgardUUID(r.id)&&['vantar','ja'].includes(r.status)),
   read('Beslutskön',sb.from('zeus_beslutsko').select('*').order('skapad_at',{ascending:false}).limit(CK_ATGARD_MAX+1),r=>r&&ckAtgardUUID(r.id)&&typeof r.kalla==='string'&&typeof r.rubrik==='string'),
   // 306: öppna larm om att ett projekts repo inte kan läsas. Bara rubrik, hinder och antal försök läses ur underlaget.
   read('Driftlarmen',sb.from('zeus_arende').select('id,rubrik,status,senast_sedd_at,hinder:underlag->>hinder,forsok:underlag->>attempts').eq('kalla','underlag_vakt').in('status',['oppen','pagar']).order('senast_sedd_at',{ascending:false}).limit(CK_ATGARD_MAX+1),r=>r&&ckAtgardUUID(r.id)&&typeof r.rubrik==='string'&&['oppen','pagar'].includes(r.status))
+,
+  // Codex på #815: ägarens öppna ärenden med samma urval som 308:s vantar_pa_dig (kalla arende): ansvarig agaren, öppen
+  // eller pågår, knutna till ett projekt. Underlagsvaktens ärenden läses ovan, så de tas inte med här (inga dubbletter).
+  // 269:s speglade frågor (bunt utredning269:<id> som väntar) står i beslutskön och filtreras bort i bilden.
+  read('Ägarens ärenden',sb.from('zeus_arende').select('id,kalla,ansvarig,status,rubrik,nasta_atgard,project_id,skapad_at,senast_sedd_at').eq('ansvarig','agaren').in('status',['oppen','pagar']).order('skapad_at',{ascending:true}).limit(CK_ATGARD_MAX+1),r=>r&&ckAtgardUUID(r.id))
  ]);
- return {arbete,arenden,svar,ko,larm,lastAt:Date.now()};
+ return {arbete,arenden,svar,ko,larm,agar,lastAt:Date.now()};
 }
 // Ko är originalvyns lästa beslutskö. Den jämförs med fulla ägarsvar och
 // arbetsläget: ett tomt lyckat svar och ett läsfel är olika fakta.
 function ckAtgardsbild(d,snapshot,now=Date.now()){
  const grupper={nu:[],vantar:[],kommande:[],lost:[]},fel=[];
  const ko=snapshot?.ko&&!snapshot.ko.fel&&Array.isArray(snapshot.ko.data)?snapshot.ko.data:null;
- for(const name of ['arbete','arenden','svar','ko','larm'])if(!snapshot?.[name]||snapshot[name].fel||!Array.isArray(snapshot[name].data))fel.push(snapshot?.[name]?.fel||name+' saknar underlag');
+ for(const name of ['arbete','arenden','svar','ko','larm','agar'])if(!snapshot?.[name]||snapshot[name].fel||!Array.isArray(snapshot[name].data))fel.push(snapshot?.[name]?.fel||name+' saknar underlag');
  if(snapshot&&(snapshot.lastAt>now||now-snapshot.lastAt>60000))fel.push('Cockpitens senaste avstämning är inaktuell');
  const arbete=snapshot?.arbete?.data||[],arenden=snapshot?.arenden?.data||[],svar=snapshot?.svar?.data||[];
  const koIds=new Set((ko||[]).map(b=>b.id)),brukade=new Set(),perPr=new Map();
@@ -11367,6 +11552,17 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
    konsekvens:'Projektet står still. Läsningen har misslyckats '+(a.forsok??'okänt antal')+' gånger.',
    nasta:'Felsök läsningen av repot (workern), eller pausa projektet',knapp:null,utanKnapp:'Åtgärden görs i workern eller i projektets Styrning',
    saknas:false,bevis:[{text:'Driftlarm · '+a.id,url:null}],tid:a.senast_sedd_at});
+ }
+ // Ägarens ärenden (308:s urval för kalla arende): samma rader som Arbetsrum, Portfölj och Zeus just nu länkar hit.
+ const spegladAv269=new Set(svar.filter(b=>b.status==='vantar'&&typeof b.bunt==='string'&&b.bunt.startsWith('utredning269:')).map(b=>b.bunt.slice(13)));
+ const dodade=new Set((Array.isArray(d?.projekt)?d.projekt:[]).filter(p=>p&&p.status==='dödad').map(p=>p.project_id));
+ const larmIds=new Set((snapshot?.larm?.data||[]).map(a=>a.id));
+ for(const a of ckAgarArenden(snapshot?.agar?.data)){
+  if(spegladAv269.has(a.id)||dodade.has(a.project_id)||larmIds.has(a.id))continue;
+  grupper.nu.push({id:'arende-'+a.id,rubrik:a.rubrik,ansvarig:'Du',blockerare:'Ärendet väntar på dig',
+   konsekvens:'Ett öppet ärende ('+a.kalla+') där du är ansvarig.',nasta:a.nasta_atgard||'Läs ärendet och ta nästa steg.',knapp:null,
+   utanKnapp:'Åtgärden görs i projektets Arbetsrum eller Styrning',saknas:false,
+   bevis:[{text:'Ärende · '+a.id,url:'#projekt/'+a.project_id+'/arbetsrum'}],tid:a.senast_sedd_at||a.skapad_at});
  }
  const count=k=>fel.length?null:grupper[k].length;
  return {grupper,fel,antal:{nu:count('nu'),vantar:count('vantar'),kommande:count('kommande')},saknade:fel.length?null:Object.values(grupper).flat().filter(x=>x.saknas).length};
@@ -11682,6 +11878,15 @@ function fkBelopp(v){return v!==null&&v!==undefined&&v!==''&&Number.isFinite(Num
 function fkMerLankar(){
  return '<nav class="fk-mer" aria-label="Fler verktyg"><span>Mer</span><a href="#beslut">Beslutskö</a><a href="#hem">Beställningar och tidslogg</a><button type="button" class="fk-lankknapp" data-ck-nod="kp">Händelselogg</button><a href="#arkiv">Arkiv</a><a href="#zeus/utveckling">Utveckling av Zeus</a><a href="#zeus/sa-funkar">Så funkar Zeus</a></nav>';
 }
+// Projektradens läge (Qodo på #815): arkiverat först, sedan en giltig rad i projektens läge (308), annars okänt.
+// Behöver dig bara enligt lageBehoverDig. Pulsen är separat information (fkPulsText), aldrig läget.
+function fkProjektLage(q){
+ const r=q.lageRad;
+ if(q.arkiv)return 'Avvecklat';
+ if(!lageKant(r))return r===null?'Saknas i läget':'Läget okänt';
+ return lageBehoverDig(r)?'Behöver dig':lageLageText(r);
+}
+function fkPulsText(q){return q.arkiv?'':q.lage==='arbetar'?'Puls: arbetar':q.lage==='tyst'?'Puls: ingen färsk arbetssignal':'';}
 function fkHemSammanfattning(d){
  const total=d.celler.find(c=>c.niva==='totalt'),m=ckProjektModell(d),hem=d.hem;
  const stopp=hem?.nodstopp;
@@ -11689,7 +11894,7 @@ function fkHemSammanfattning(d){
  const scheman=hem?.scheman;
  const schematext=scheman&&!scheman.fel?scheman.data.filter(s=>s.enabled).length+' aktiva scheman':'Okänt';
  const matt=(namn,varde,not)=>'<a href="#ekonomi" class="fk-matt"><span>'+namn+'</span><strong>'+esc(fkBelopp(varde))+'</strong><small>'+esc(not)+'</small></a>';
- const projekt=m.vanliga.map(q=>'<a class="fk-projektrad" href="#projekt/'+esc(q.p.project_id)+'/arbetsrum"><span class="fk-projektikon" aria-hidden="true">▦</span><span><b>'+esc(q.p.namn)+'</b><small>'+esc(q.p.fas||'Fas okänd')+'</small></span><span class="fk-projektlage">'+esc(q.lage==='arbetar'?'Arbetar':q.lage==='vantar'?'Behöver dig':q.lage==='tyst'?'Ingen färsk arbetssignal':q.p.status||'Okänt')+'</span><span aria-hidden="true">→</span></a>').join('');
+ const projekt=m.vanliga.map(q=>'<a class="fk-projektrad" href="#projekt/'+esc(q.p.project_id)+'/arbetsrum"><span class="fk-projektikon" aria-hidden="true">▦</span><span><b>'+esc(q.p.namn)+'</b><small>'+esc([q.arkiv?'Avvecklat':lageKant(q.lageRad)?lageStationText(q.lageRad):'Station okänd',fkPulsText(q)].filter(Boolean).join(' · '))+'</small></span><span class="fk-projektlage">'+esc(fkProjektLage(q))+'</span><span aria-hidden="true">→</span></a>').join('');
  return '<div class="fk-bestall" data-ck-k="bestall">'+(hem?ritaHemBestall(hem,true):'<section class="kort"><h2>Vad ska Zeus leverera?</h2><p class="dampad" role="alert">Beställningens underlag kunde inte läsas. <a href="#hem">Öppna beställningar</a></p></section>')+'</div>'
   +'<div class="fk-matt-rad" data-ck-k="ekonomi">'+matt('Kostnad denna månad',total?.forbrukat_manad_sek,'Tak '+fkBelopp(total?.budget_sek))
   +matt('Verifierad intäkt',total?.intakt_verifierad_sek,'Sedan start')+matt('Netto',total?.netto_sek,'Sedan start')+'</div>'
