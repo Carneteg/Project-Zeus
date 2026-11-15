@@ -1,5 +1,5 @@
 {
-  "source_base": "94b9a7155140e8c11606b2b862c693501175913b",
+  "source_base": "f2774113d3ef1b76424b460da73210ed8b0586da",
   "builder": "Codex",
   "verification": "internal",
   "independent_review": null,
@@ -378,16 +378,16 @@
   "current_independent_review": null,
   "current_real_suite_full_runs": [
     {
-      "source_main": "94b9a7155140e8c11606b2b862c693501175913b",
-      "started_at": "2026-11-15T15:06:21.982915+00:00",
-      "finished_at": "2026-11-15T15:16:07.046414+00:00",
-      "pass_id": "c570aac7-8eab-494c-8b61-c56ce8a2e706",
-      "suites": 185,
-      "suites_passed": 184,
-      "assertions_ok": 1459,
-      "assertions_total": 1461,
-      "seconds": 530.1242938999785,
-      "max_suite_seconds": 49.181748,
+      "source_main": "f2774113d3ef1b76424b460da73210ed8b0586da",
+      "started_at": "2026-11-15T15:26:53.607169+00:00",
+      "finished_at": "2026-11-15T15:36:57.288203+00:00",
+      "pass_id": "1a365f09-0285-4354-89ba-c5b606b0ec0e",
+      "suites": 186,
+      "suites_passed": 185,
+      "assertions_ok": 1480,
+      "assertions_total": 1482,
+      "seconds": 543.4044873999665,
+      "max_suite_seconds": 51.039658,
       "timeouts": 0,
       "night_status": "failed",
       "command_exit": 1,
@@ -402,6 +402,7 @@
       ],
       "native_count": 184,
       "additional_main_suites": [
+        "zeus_selftest_frys_agarbeslut_317",
         "zeus_selftest_mergevakt_cockpit_ja_316"
       ],
       "native_parity_differences": [],
@@ -805,14 +806,80 @@
       "skipped": 16,
       "passed": true,
       "seconds": 291.242,
-      "new_nightly_tests_ran": true
+      "new_nightly_tests_ran": true,
+      "source_main": "94b9a7155140e8c11606b2b862c693501175913b"
     },
     "cloud_regressions": {
       "ran": 953,
       "passed": true,
-      "seconds": 45.031
+      "seconds": 45.031,
+      "source_main": "94b9a7155140e8c11606b2b862c693501175913b"
     },
     "github_actions_on_final_head": null,
-    "method": "internal, local networkless containers"
+    "method": "internal, local networkless containers",
+    "main317_delta": {
+      "source_main": "f2774113d3ef1b76424b460da73210ed8b0586da",
+      "tests": 13,
+      "passed": true,
+      "seconds": 87.147,
+      "includes_both_pg16_integration_tests": true
+    },
+    "local_image_digests": {
+      "postgres:16-alpine": "sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139",
+      "postgres:17.6-alpine": "sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94"
+    }
+  },
+  "previous_integrated_real_suite_full_runs": [
+    {
+      "source_main": "94b9a7155140e8c11606b2b862c693501175913b",
+      "started_at": "2026-11-15T15:06:21.982915+00:00",
+      "finished_at": "2026-11-15T15:16:07.046414+00:00",
+      "pass_id": "c570aac7-8eab-494c-8b61-c56ce8a2e706",
+      "suites": 185,
+      "suites_passed": 184,
+      "assertions_ok": 1459,
+      "assertions_total": 1461,
+      "seconds": 530.1242938999785,
+      "max_suite_seconds": 49.181748,
+      "timeouts": 0,
+      "night_status": "failed",
+      "command_exit": 1,
+      "harness_expectations_passed": true,
+      "blocked": [
+        {
+          "suite": "zeus_selftest_molnet_299",
+          "status": "blocked_context",
+          "ok": 0,
+          "total": 2
+        }
+      ],
+      "native_count": 184,
+      "additional_main_suites": [
+        "zeus_selftest_mergevakt_cockpit_ja_316"
+      ],
+      "native_parity_differences": [],
+      "declared_main_replacements": {
+        "zeus_selftest_cockpit_atgarder_272": {
+          "native_md5": "2d12f3409377b9c2e1dd8962470fcfe3",
+          "main_md5": "943027b2413229c07efc5729a4b8fd8b",
+          "source": "316_mergevakt_cockpit_ja.sql:77,565; main94b9, not installed in production"
+        }
+      },
+      "container_removed": true,
+      "sql_sha256": {
+        "runner.sql": "1872d314b51feeeacf6e89574bd46fbab0ee7aaaaa65c0de7d50b72ded0846ca",
+        "volume-fixture.sql": "8424a6face65ed7d56962e3dc899cdc7e5f436b59b055c8c0c9948bc93a8d7fe",
+        "cutover.sql": "6e25e59ec09dcb4b9d0fc2a6f468cbd70a0d57de0c99548ff1a942097450f7df",
+        "settings.sql": "bff1328fb94eaeb066a94e9acecf89b8ea10cc6f47856753e88575a48d2153c2",
+        "settings-rollback.sql": "fbfbf0001fe24527d70db3d9798c6d5038183d53f4481ef0ade1b66f860db2db",
+        "rollback.sql": "b12049b1bc64e1c39492584b2877646eb840958885b1836d5a2926a37b055dba"
+      }
+    }
+  ],
+  "current_main_integration": {
+    "main": "f2774113d3ef1b76424b460da73210ed8b0586da",
+    "previous_night_commit": "6604c49a17c3bdab222e04429780628aa8423f29",
+    "imported_main_files": 7,
+    "night_runtime_sql_changed": false
   }
 }

@@ -1,5 +1,5 @@
 {
-  "main": "94b9a7155140e8c11606b2b862c693501175913b",
+  "main": "f2774113d3ef1b76424b460da73210ed8b0586da",
   "git_blobs": {
     "supabase/migrations/001_control_plane.sql": "75aa9f9c698e481310c24c02d07580bcfef4c53a",
     "supabase/migrations/002_function_search_path.sql": "17cfa930f868984f37f8252489f3e7158f8e56c5",
@@ -287,6 +287,7 @@
     "supabase/migrations/313_projektlage_kantfall.sql": "88671a1068b0b51eec188d8e8f85aa6e0fdd94ec",
     "supabase/migrations/314_larmvakt_driftflode.sql": "db5316b57e63711217a1de853ad6d3a1707e10cb",
     "supabase/migrations/316_mergevakt_cockpit_ja.sql": "ea17c856ef70e8c0f45aca29aee43c37197e5980",
+    "supabase/migrations/317_frys_agarbeslut.sql": "32ac7ff355cf15eb5099a60afd8fab012043e8f3",
     "supabase/migrations/318_rapport_loppande.sql": "b52c7cad879a3a5b09d90d70a0b2abcffed0a28d",
     "tests/db/supabase_stubs.sql": "2c8e59e56a3e77b553fc2c4d0a72ec065b036cf0"
   },

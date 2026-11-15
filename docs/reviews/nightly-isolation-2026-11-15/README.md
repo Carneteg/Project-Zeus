@@ -7,7 +7,7 @@ Skrivclaim: [#143/6892024513](https://github.com/Carneteg/Project-Zeus/issues/14
 
 ## Fortsättning på Tobias ”kör 1”: M2 och aktuell main
 
-Den befintliga grenen integrerar nu main `94b9a715`. Alla main-filer utom
+Den befintliga grenen integrerar nu main `f2774113`. Alla main-filer utom
 nattpaketets egna läges-/idékönsnoteringar är byteidentiska med den basen;
 316:s kod, 318:s driftkvitto, STATUS, DRIFT_JA och befintliga CI-filer bevaras.
 Inga produktionsmigrationer eller scheman ändras av denna integration.
@@ -34,15 +34,24 @@ provet kräver inte att en shallow CI-klon har den gamla Git-commiten.
 GitHub Actions på den kommande slutheaden är ännu **inte** verifierad.
 Inga workflow-filer eller Claudes aktiva `selftest.sh` har rättats här.
 
-Fullpasset är bundet till 288 filhashar från aktuell main och en ny
+Fullpasset är bundet till 289 filhashar från aktuell main och en ny
 SELECT-läst produktionskatalog från 15 november 15:03 UTC: 184 sviter.
-Main har också 316:s nya svit och dess ersättning av självtest 272.
+Main har också 316:s och 317:s nya sviter samt 316:s ersättning av självtest 272.
 Förkontrollen stoppade först på denna skillnad. Manifestet redovisar nu
 exakt det kända före-/efterparet för 272, med oförändrade ägare, ACL och
 metadata; varje annan avvikelse stoppar fortfarande provet. Inga
 funktioner byts tillbaka för att dölja main-versionens ändringar.
 
-**Nytt fullpass 15:07–15:16 UTC på den integrerade versionen:** samtliga
+**Senaste fullpasset 15:27–15:37 UTC på basf277, efter 317:s merge:**
+186/186 riktiga sviter kvitterade, 185 passerar, 1 480/1 482 assertioner,
+0 timeouter. Passkommandot tog 543,4 sekunder; långsammaste svit 51,0
+sekunder. 317:s nya21 fall och 316:s25 passerar i nattloopen. Endast
+299 är `blocked_context`0/2 under ägarpausen; hela passet förblir
+`failed` och kommandot ger fel. Ägarstate och runtimefunktioner är
+oförändrade, och provcontainern är borttagen. Inga kriterier har lättats.
+Detta ersätter inte nedanstående 185-passkvitto, som gäller sin äldre bas.
+
+**Första fullpasset 15:07–15:16 UTC på bas94b9:** samtliga
 185 riktiga sviter körda och kvitterade, 184 passerar, 1 459/1 461
 assertioner, inga timeouter. Passkommandot tog 530,1 sekunder; långsammaste
 svit 49,2 sekunder. Vanliga gruppen: 183 sviter, 1 423/1 423. Underhåll
@@ -53,10 +62,12 @@ Testharneskets förväntningar passerar; detta är **inte en grön natt**.
 rankning, prognos och modellval har samma källhashar före/efter. Egen
 provcontainer är borttagen. Inga syntetiska prov ger ett produktionskvitto.
 
-Den vanliga Python-upptäckten körde 1 586 tester, OK med 16 överhoppade
+På bas94b9 körde den vanliga Python-upptäckten 1 586 tester, OK med 16 överhoppade
 (de två nya nattproven kördes). Molnadapterns 953 regressioner är gröna.
 Preflight startade ingen exekverare. Dessa är lokala kontroller, inte
-GitHub Actions på slutheaden. Det fulla verifieringskvittot och de äldre
+GitHub Actions på slutheaden. Efter 317-integrationen passerar ytterligare
+13 riktade Pythonprov, inklusive nattens båda PG16-prov, på basf277.
+Det fulla verifieringskvittot och de äldre
 versionernas uttryckligt historiska resultat finns i `verification.json`.
 
 ## Rättning efter Claudes granskning den 15 november
@@ -183,7 +194,7 @@ en senare ändrad funktion aktiveras aldrig genom en blind rollback.
 
 ## Reproduktion och bevisgräns
 
-Aktuell källbas: `94b9a7155140e8c11606b2b862c693501175913b`, bunden i
+Aktuell källbas: `f2774113d3ef1b76424b460da73210ed8b0586da`, bunden i
 `full-suite-base.json`. Den äldre källbasen för b923:s historiska fullpass
 var `b64299ad807924105243b492969b6fe8cb251ea6`. Dockerbild:
 `postgres:17.6-alpine`, observerad digest

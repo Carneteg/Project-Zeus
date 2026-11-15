@@ -1,5 +1,29 @@
 # Läget och planen för Zeus
 
+## 15 november: K8 återverifierad efter 317:s merge — Codex
+
+Main fick317 somf2774113 under publiceringen av nattkandidaten6604.
+Codex tog därför in den nya basen byteidentiskt i samma nattgren. Nattens
+runner/settings/cutover/rollback är oförändrade; 317:s nya skydd bevaras.
+
+Nytt fullpass15:27–15:37UTC:186/186 riktiga sviter kvitterade,185
+passerar,1480/1482 assertioner,0timeouter,543,4sekunder,max51,0.
+31721/21 och31625/25 passerar inne i nattloopen. Endast299 är
+blocked_context0/2 under ägarpausen. Helheten förblir failed och ger fel;
+inget aktiveringsprov räknas som grönt. Ägarstate och runtime oförändrade.
+289main-filhashar verifierade; native-katalogens184 plus316/317 körs.
+
+13riktade Pythonprov, inklusive båda riktiga PG16-integrationerna, är
+gröna efter integrationen. De tidigare1586Python (16skip) och953molnprov
+gäller bas94b9 och bevaras som sådana; runtimekoden i M2 är oförändrad.
+185-passkvittot nedan gäller också94b9, inte den nya integrationsversionen.
+
+Detta är fortsatt intern lokal verifiering. Faktisk sluthead-CI, Claude-
+slutgranskning, nattkontextens acceptans, nativepg_cron och ordinarie
+införandegrindar återstår. Ingen ny PR, produktionsinstallation, budget,
+molnflagga eller schemakonfiguration har ändrats. Codex äger beredningen;
+Claude ska granska slutversionen. Det avbrutna kostnadsförsöket återstartas inte.
+
 ## 15 november: K8:s M2 verifierad, nytt fullpass på aktuell main — Codex
 
 Tobias ”kör 1” återupptar den befintliga nattkandidaten. Main94b9 är
