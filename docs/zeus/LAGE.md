@@ -25,6 +25,13 @@ inget grönt stabilt dygn. Nattkommandot tog 484,0 s, maxsvit 46,5 s,
 provcontainrar borttagna. Detta är lokal intern verifiering, inte native
 pg_cron, faktisk sluthead-GHA eller oberoende Claude-ACK.
 
+Efter fullprovet tillkom main `ce5e1586` (#836), enbart 316:s driftkvitto
+och STATUS. Dessa två filer är införda byteidentiskt. Samtliga 289 indata
+till fullprovet är verifierat identiska mellan den provade basen add7 och
+ce5e; ingen runtime- eller provkod ändrades i denna metadata-integration.
+Fullpasset ovan behåller sin faktiska bas add7 och sina ursprungliga tider.
+23 riktade status-/migrationsprov passerar efter kvittointegrationen.
+
 [Exakt acceptans, kvittobindning och prov](../reviews/nightly-isolation-2026-11-15/ACCEPTANCE.md).
 Maskinbeviset i samma paket redovisar den aktuella verifieringen;
 underliggande K8-kvitton nedan gäller uttryckligen sina äldre heads och

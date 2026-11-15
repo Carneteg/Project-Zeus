@@ -1,5 +1,5 @@
 {
-  "source_base": "add7fecdef62dc5267ed7999ffb29846984c78d3",
+  "source_base": "ce5e1586a201fe8430f5c6ede25c48961438cd63",
   "previous_head": "cff32685846aa5fadb06bc33cb3af7527badac5e",
   "builder": "Codex",
   "verification": "internal",
@@ -3482,5 +3482,22 @@
     "docs/reviews/nightly-isolation-2026-11-15/real_suite_probe.py": "e5ee4584f35f7252c0f97aa20da862a26f0321e35e12929aca58b09d1000a944",
     "tests/db/nightly_isolation_probe.py": "0d989c11cd4ee4b885942468830f29f1f5746ec3ccc5425a126c26823a9cd73f",
     "tests/test_nightly_isolation.py": "ca2e82af61ac48af851311b8150f745d6900984c5a7fdcba35e9ac61acb01d6e"
+  },
+  "current_main_integration": {
+    "main": "ce5e1586a201fe8430f5c6ede25c48961438cd63",
+    "previous_main": "add7fecdef62dc5267ed7999ffb29846984c78d3",
+    "imported_files": [
+      "supabase/migrations/STATUS.json",
+      "docs/reviews/MIGRATION-316-DRIFT-2026-11-15.md"
+    ],
+    "all_289_full_suite_input_blobs_identical": true,
+    "runtime_or_test_code_changed": false,
+    "full_suite_receipt_source_preserved": "add7fecdef62dc5267ed7999ffb29846984c78d3",
+    "metadata_tests": {
+      "command": "python3 -m unittest discover -s tests -p 'test_migration_31[67].py' -v",
+      "tests": 23,
+      "passed": true,
+      "log_sha256": "50dc283691c9e830a5fb975300597aa2c4a91ec599dd88a355e5bfd746852767"
+    }
   }
 }
