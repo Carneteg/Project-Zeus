@@ -4698,7 +4698,7 @@ function pfRadHtml(p,d){
   +'<td class="num">'+esc(pfBudgetText(r,p))+'</td>'
   +(()=>{const g=pfPrognos(d.prognos,p.id);return '<td class="num" data-pf-prognos title="'+esc(g.titel)+'">'+esc(g.text)+'</td>';})()
   +'<td class="num" title="Verifierad intäkt totalt">'+esc(pfIntaktText(d.intakt,p.id))+'</td>'
-  +'<td class="pf-nasta'+(nasta.du?' du':'')+(nasta.okand?' styr-okand':'')+'">'+esc(nasta.text)+(nu.lage==='kor'?'<small class="dampad">Körs nu: '+esc(nu.uppdrag.goal||'uppdrag utan beskrivning')+'</small>':'')+(p.keep_alive_reason?'<span class="pf-varning">Lever vidare trots missat mål: '+esc(p.keep_alive_reason)+'</span>':'')+'</td>'
+  +'<td class="pf-nasta'+(nasta.du?' du':'')+(nasta.okand?' styr-okand':'')+'">'+esc(nasta.text)+(nu.lage==='kor'?'<small class="dampad">Körs nu: '+esc(nu.uppdrag.goal||'uppdrag utan beskrivning')+'</small>':'')+(p.keep_alive_reason&&!arArkiverad(p)?'<span class="pf-varning">Lever vidare trots missat mål: '+esc(p.keep_alive_reason)+'</span>':'')+'</td>'
   +'</tr>';
 }
 // Mission Control (O9, F4): mätkort och en rad per projekt med pulsprick i fasfärg, fas-etikett och
@@ -4724,8 +4724,11 @@ function pfProjRad(p,r,lr){
 function pfMissionControl(d,alla,radFor){
  // Qodo på #821: samma hink som filtret, så ett arkiverat projekt med status aktiv inte räknas som aktivt här.
  const aktiva=alla.filter(p=>pfHink(p)==='aktiv'),still=aktiva.filter(p=>pfStarStill(p.id));
- const kost=d.forlopp.fel?NaN:alla.reduce((s,p)=>s+(Number(radFor(p.id)?.forbrukat_bygge_sek)||0),0);
- const budget=d.forlopp.fel?NaN:alla.filter(p=>pfHink(p)!=='dödad').reduce((s,p)=>s+(Number(radFor(p.id)?.budget_bygge_sek)||0),0);
+ // Kostnadsmätaren: kronbeloppet och procenten gäller samma population som budgeten, projekt utanför hinken 'dödad'.
+ // Annars räknas ett arkiverat projekts kostnad mot en budget som inte tar med det.
+ const levande=alla.filter(p=>pfHink(p)!=='dödad');
+ const kost=d.forlopp.fel?NaN:levande.reduce((s,p)=>s+(Number(radFor(p.id)?.forbrukat_bygge_sek)||0),0);
+ const budget=d.forlopp.fel?NaN:levande.reduce((s,p)=>s+(Number(radFor(p.id)?.budget_bygge_sek)||0),0);
  return '<section class="matrad tre" aria-label="Nyckeltal">'
   +mcMat({nyckel:'pf-aktiva',etikett:'Aktiva projekt',varde:aktiva.length,fmt:'int',under:'av '+alla.length+' celler',andel:alla.length?100*aktiva.length/alla.length:null,farg:'projekt'})
   +mcMat({nyckel:'pf-kost',etikett:'Portföljkostnad · bygge',varde:kost,fmt:'kr',under:d.forlopp.fel?'förloppet kunde inte läsas':budget>0?'av '+krHel(budget)+' i byggbudget':'ingen byggbudget',andel:budget>0?100*kost/budget:null,farg:'du'})
@@ -4788,7 +4791,8 @@ async function vyPortfolj(){
 // ---- Byggkarta (28, med 14a utvLage och 24a projektUtvecklingPoster) ----
 const BK_LAGEN={byggt:'Byggt',pagar:'Pågår',nasta:'Nästa',blockerat:'Blockerat'};
 const BK_FARG={byggt:'ok',pagar:'lank',nasta:'varning',blockerat:'fel'};
-const bkAktivt=p=>['aktiv','pausad'].includes(String(p?.status||'').toLowerCase());
+// Qodo på #821: ett arkiverat projekt (arArkiverad, fasen Avvecklat/Arkiv) är inte aktivt, även när status säger aktiv.
+const bkAktivt=p=>!arArkiverad(p)&&['aktiv','pausad'].includes(String(p?.status||'').toLowerCase());
 function bkLage(t){
  const s=String(t?.status||'').toLowerCase();
  if(['success','succeeded','completed','done','klar','levererad'].includes(s))return 'byggt';
