@@ -38,6 +38,11 @@ begin;
 grant execute on function zeus_projektanalys_fortsatt_319(uuid, uuid, jsonb) to authenticated;
 select pg_temp.rott('fortsättningen öppen för authenticated', array[1]);
 rollback;
+-- 1b. Manifestets främmande nyckel project_id saknar index (Codex på #832: prestandarådgivarens unindexed_foreign_keys).
+begin;
+drop index zeus_projektanalys_fortsattning_project_id_idx;
+select pg_temp.rott('project_id utan index', array[1]);
+rollback;
 -- 2. Omförsökets trigger finns inte (318 som förut).
 begin;
 drop trigger zeus_projektanalys_ur_uppdrag_z319 on agent_tasks;

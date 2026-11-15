@@ -37,7 +37,7 @@
 --
 -- Källkontroll före allt (som 313, 314 och 318): de fyra ersatta funktionerna ska vara 318:s eller exakt 319:s, 237:s
 -- självtest (delegaten) 282:s eller exakt 319:s, varje annan 318-funktion exakt 318:s, 318:s trigger 318:s (funktion, typ, tgattr och villkor), och varje befintligt
--- 319-objekt (funktionerna, självtestet, triggern, tabellens kolumner, identity, not null, regler, RLS, policyer och
+-- 319-objekt (funktionerna, självtestet, triggern, tabellens kolumner, identity, not null, regler, index, RLS, policyer och
 -- vakter) exakt 319:s; annars stannar migrationen utan att något 319-objekt skapats.
 -- Självtest zeus_selftest_rapport_uppfoljning_319 (10 delar, rullas tillbaka). Mutationsprov tests/db/rapport_uppfoljning_319.sql.
 -- Återställning: supabase/rollback/319_rapport_uppfoljning.sql.
@@ -102,7 +102,7 @@ begin
                                   ('zeus_projektanalys_fortsattning_319(uuid,integer,integer)', '256b7cb1ad1f797bfcd8b91b451b5860'),
                                   ('zeus_projektanalys_fortsatt_319(uuid,uuid,jsonb)', '669c266a48490c6a62fed1cc76638bfd'),
                                   ('zeus_projektanalys_ur_omforsok_319()', 'f7de457695632821341abe97ff873fcd'),
-                                  ('zeus_selftest_rapport_uppfoljning_319()', '717eb98c83fb003fa69612dbba0a8563')) x(sig, md5) loop
+                                  ('zeus_selftest_rapport_uppfoljning_319()', '556cf1bc412f082c6f00109589a6cab0')) x(sig, md5) loop
     select md5(prosrc) into v from pg_proc where oid = to_regprocedure(f.sig);
     if to_regprocedure(f.sig) is not null and v is distinct from f.md5 then
       raise exception '319: % har en okänd källtext (md5 %) före ändringen. Ingenting ändrat.', f.sig, v;
@@ -143,6 +143,13 @@ begin
                         || 'zeus_projektanalys_fortsattning_task_id_fkey f FOREIGN KEY (task_id) REFERENCES agent_tasks(id)' then
       raise exception '319: tabellen zeus_projektanalys_fortsattning har andra regler (%) före ändringen. Ingenting ändrat.', v;
     end if;
+    -- Indexen (Codex på #832): primärnyckeln och project_id-indexet för den främmande nyckeln, inga andra.
+    select string_agg(regexp_replace(pg_get_indexdef(i.indexrelid), '\mpublic\.', '', 'g'), '; ' order by ic.relname collate "C") into v
+      from pg_index i join pg_class ic on ic.oid = i.indexrelid where i.indrelid = 'zeus_projektanalys_fortsattning'::regclass;
+    if v is distinct from 'CREATE UNIQUE INDEX zeus_projektanalys_fortsattning_pkey ON zeus_projektanalys_fortsattning USING btree (task_id); '
+                        || 'CREATE INDEX zeus_projektanalys_fortsattning_project_id_idx ON zeus_projektanalys_fortsattning USING btree (project_id)' then
+      raise exception '319: tabellen zeus_projektanalys_fortsattning har andra index (%) före ändringen. Ingenting ändrat.', v;
+    end if;
     if not (select c.relrowsecurity from pg_class c where c.oid = 'zeus_projektanalys_fortsattning'::regclass) then
       raise exception '319: tabellen zeus_projektanalys_fortsattning saknar RLS före ändringen. Ingenting ändrat.';
     end if;
@@ -179,6 +186,11 @@ create table if not exists zeus_projektanalys_fortsattning (
   avsnitt jsonb not null check (jsonb_typeof(avsnitt) = 'array' and jsonb_array_length(avsnitt) between 1 and 40),
   skapad_at timestamptz not null default now()
 );
+-- Codex på #832: project_id är en främmande nyckel utan index (task_id täcks av primärnyckeln). Prestandarådgivaren
+-- (unindexed_foreign_keys, INFO) noterar det; säkerhetsrådgivaren och driftskriptet påverkas inte. Indexet gör den
+-- främmande nyckelns kontroller (till exempel när ett projekt tas bort) billiga när tabellen växer. Indexet står kvar
+-- med tabellen vid återställningen.
+create index if not exists zeus_projektanalys_fortsattning_project_id_idx on zeus_projektanalys_fortsattning (project_id);
 alter table zeus_projektanalys_fortsattning enable row level security;
 do $policy319$
 begin
@@ -921,6 +933,11 @@ begin
                           and roles = '{authenticated}' and qual like '%is_admin()%')
          or (select count(*) from pg_policies where tablename = 'zeus_projektanalys_fortsattning') <> 1 then
         m[1] := 'tabellen saknar RLS eller ägarens läspolicy';
+      elsif exists (select 1 from pg_constraint c where c.conrelid = 'zeus_projektanalys_fortsattning'::regclass and c.contype = 'f'
+                      and not exists (select 1 from pg_index i where i.indrelid = c.conrelid
+                                        and (string_to_array(i.indkey::text, ' ')::int2[])[1:cardinality(c.conkey)] = c.conkey)) then
+        -- Codex P1 på #832: varje främmande nyckel har ett index som börjar med dess kolumner (unindexed_foreign_keys).
+        m[1] := 'en främmande nyckel i manifestets tabell saknar index';
       elsif not has_table_privilege('authenticated', 'zeus_projektanalys_fortsattning', 'select')
          or has_table_privilege('authenticated', 'zeus_projektanalys_fortsattning', 'insert')
          or has_table_privilege('anon', 'zeus_projektanalys_fortsattning', 'select')

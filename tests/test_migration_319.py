@@ -189,12 +189,18 @@ class Migration319(unittest.TestCase):
             self.assertIn("<> '%s'" % md5(funktion(M318, namn)), efter)
 
     def test_mutationsprov_och_kedjan(self):
-        self.assertEqual(len(re.findall(r"^select pg_temp\.(mutera319|rott)\(", PROV, re.M)), 22)
+        self.assertEqual(len(re.findall(r"^select pg_temp\.(mutera319|rott)\(", PROV, re.M)), 23)
         self.assertIn("rapport_uppfoljning_319.sql", KEDJA)
         self.assertIn('if [ "$(basename "$f")" = "319_rapport_uppfoljning.sql" ]; then m319="$f"; continue; fi', KEDJA)
         self.assertIn("st319:10/10", KEDJA)
         self.assertIn("st318:19/19", KEDJA)
         self.assertIn('[ "$k319" = "5" ]', KEDJA)
+        # Codex på #832: project_id-indexet krävs av källkontrollen och prövas med en egen körning och mutation.
+        self.assertIn('[ "$iu" = "stannade" ] && [ "$ie" = "idx:false" ] && [ "$imu" = "idx:true" ]', KEDJA)
+        self.assertIn("create index if not exists zeus_projektanalys_fortsattning_project_id_idx on zeus_projektanalys_fortsattning (project_id);", MIG)
+        self.assertIn("'319: tabellen zeus_projektanalys_fortsattning har andra index (%) före ändringen. Ingenting ändrat.'", MIG)
+        self.assertIn("drop index zeus_projektanalys_fortsattning_project_id_idx;", PROV)
+        self.assertNotIn("drop index", ATER)
         self.assertIn('[ "$l319" = "ja:nekad:0" ] && [ "$l319m" = "nej:sparad:1" ]', KEDJA)
         self.assertIn("supabase/rollback/319_rapport_uppfoljning.sql", KEDJA)
         # 319 prövas efter 318:s prov.

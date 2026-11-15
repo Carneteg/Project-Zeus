@@ -2,7 +2,7 @@
 -- zeus_projektanalys_ur_misslyckat_318 blir 318:s versioner ordagrant (samma rättigheter). Triggern
 -- zeus_projektanalys_ur_uppdrag_z319, zeus_projektanalys_ur_omforsok_319, zeus_projektanalys_fortsattning_319,
 -- zeus_projektanalys_fortsatt_319, zeus_projektanalys_nekad_orsak_319 och självtestet tas bort. Tabellen
--- zeus_projektanalys_fortsattning står kvar med sina rader och sin vakt (inga data tas bort); inget skriver i den efter
+-- zeus_projektanalys_fortsattning står kvar med sina rader, sin vakt och sitt project_id-index (inga data tas bort); inget skriver i den efter
 -- återställningen, och en ny körning av 319 tar vid där. 318:s två funktioner för blocket och raden
 -- (zeus_projektanalys_fortsattning_318 och zeus_projektanalys_fortsatt_318) gäller igen.
 -- Före allt kontrolleras källorna (som 313, 314 och 318): de fyra ersatta funktionerna ska vara 319:s eller 318:s,
@@ -31,7 +31,7 @@ begin
       ('zeus_projektanalys_fortsattning_319(uuid,integer,integer)', '256b7cb1ad1f797bfcd8b91b451b5860'),
       ('zeus_projektanalys_fortsatt_319(uuid,uuid,jsonb)', '669c266a48490c6a62fed1cc76638bfd'),
       ('zeus_projektanalys_ur_omforsok_319()', 'f7de457695632821341abe97ff873fcd'),
-      ('zeus_selftest_rapport_uppfoljning_319()', '717eb98c83fb003fa69612dbba0a8563'),
+      ('zeus_selftest_rapport_uppfoljning_319()', '556cf1bc412f082c6f00109589a6cab0'),
       ('zeus_projektanalys_fortsattning_guard_319()', '2767e5f7790d80a7a87a303180bcde80')) x(sig, md5) loop
     select md5(prosrc) into v from pg_proc where oid = to_regprocedure(f.sig);
     if to_regprocedure(f.sig) is not null and v is distinct from f.md5 then

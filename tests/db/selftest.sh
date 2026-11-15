@@ -1472,6 +1472,32 @@ prov319k "en ändrad 318-funktion som 319 ersätter (migrationen)" "$m319" \
   "do \$a\$ begin execute replace(pg_get_functiondef('zeus_projektanalys_avsnitt_skriv_318(uuid,text,jsonb,text,integer)'::regprocedure), '-- Ingen hemlighet sparas', '-- Ingen hemlighet (ändrad) sparas'); end \$a\$;" nej \
   "zeus_projektanalys_avsnitt_skriv_318(uuid,text,jsonb,text,integer) har en okänd källtext" "319: % har en okänd källtext"
 [ "$k319" = "5" ] || { echo "319 okänd källa: $k319 av 5 prov gröna" >&2; fail=1; }
+# Manifestets index (Codex på #832): med 319 installerad och project_id-indexet borttaget stannar en ny körning av
+# 319 vid källkontrollen ("har andra index", Ingenting ändrat) och indexet saknas fortfarande. Mutationsprov: med
+# kontrollen som notice går körningen igenom och skapar indexet igen.
+dbi="${DB}_319i_$$"
+createdb --template="$DB" -- "$dbi"
+$Q -d "$dbi" -f "$m319" >/dev/null
+$Q -d "$dbi" -c "drop index zeus_projektanalys_fortsattning_project_id_idx" >/dev/null
+idx319="select 'idx:' || (to_regclass('zeus_projektanalys_fortsattning_project_id_idx') is not null)"
+if io=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$dbi" -f "$m319" 2>&1); then
+  iu="gick igenom"
+else
+  case "$io" in *"tabellen zeus_projektanalys_fortsattning har andra index"*"Ingenting ändrat."*) iu="stannade" ;; *) iu="föll av annat skäl: $io" ;; esac
+fi
+ie=$(psql -X -q -A -t -d "$dbi" -c "$idx319")
+im=$(mktemp)
+sed "s/raise exception '319: tabellen zeus_projektanalys_fortsattning har andra index/raise notice '319: tabellen zeus_projektanalys_fortsattning har andra index/" "$m319" > "$im"
+if cmp -s "$m319" "$im"; then iu="mutationen ändrade inget"; fi
+psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$dbi" -f "$im" >/dev/null 2>&1 || true
+rm -f "$im"
+imu=$(psql -X -q -A -t -d "$dbi" -c "$idx319")
+dropdb -- "$dbi"
+if [ "$iu" = "stannade" ] && [ "$ie" = "idx:false" ] && [ "$imu" = "idx:true" ]; then
+  echo "319: manifestets tabell utan project_id-index stoppar migrationen före allt, mutationsprov 1/1"
+else
+  echo "319 manifestets index: $iu ($ie), mutation: $imu" >&2; fail=1
+fi
 # Låset (Qodo 3 på #826): medan en annan session har satt uppdraget till cancelled (inte committat) väntar
 # zeus_projektanalys_avsnitt_spara på uppdragets rad och nekar sedan ("kör inte (status cancelled)"); inget sparas.
 # Mutationsprov: utan for update läser anropet den gamla statusen running och sparar avsnittet medan ändringen pågår.
