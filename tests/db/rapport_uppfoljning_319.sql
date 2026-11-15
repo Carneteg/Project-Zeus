@@ -120,8 +120,23 @@ select pg_temp.mutera319('zeus_projektanalys_nekad_orsak_319(uuid,integer,text,t
 rollback;
 -- 17. Sökvägen prövas inte mot projektets utdrag.
 begin;
-select pg_temp.mutera319('zeus_projektanalys_nekad_orsak_319(uuid,integer,text,text)', 'case when exists (select 1 from zeus_projekt_utdrag u',
-                         'case when true or exists (select 1 from zeus_projekt_utdrag u', array[10], 'sökvägen prövas inte');
+select pg_temp.mutera319('zeus_projektanalys_nekad_orsak_319(uuid,integer,text,text)', 'order by (u.sokvag = g[x.sokvag]) desc limit 1), ''…''));',
+                         'order by (u.sokvag = g[x.sokvag]) desc limit 1), g[x.sokvag]));', array[10], 'sökvägen prövas inte');
+rollback;
+-- 17b. En kortad sökväg (120 tecken, som 237:s och 265:s mallar) jämförs bara exakt (Gemini på #832).
+begin;
+select pg_temp.mutera319('zeus_projektanalys_nekad_orsak_319(uuid,integer,text,text)', 'or left(u.sokvag, 120) = left(g[x.sokvag], 120))',
+                         'or false)', array[10], 'kortad sökväg jämförs bara exakt');
+rollback;
+-- 17c. Bara utdragets sida kortas (som före Geminis fynd): en hel sökväg längre än 120 tecken blir "…".
+begin;
+select pg_temp.mutera319('zeus_projektanalys_nekad_orsak_319(uuid,integer,text,text)', 'and (u.sokvag = g[x.sokvag] or left(u.sokvag, 120) = left(g[x.sokvag], 120))',
+                         'and left(u.sokvag, 120) = g[x.sokvag]', array[10], 'hel lång sökväg nekas');
+rollback;
+-- 17d. Lika i de första 120 tecknen ger hela meddelandets sökväg (resten läcker).
+begin;
+select pg_temp.mutera319('zeus_projektanalys_nekad_orsak_319(uuid,integer,text,text)', 'else left(g[x.sokvag], 120) end',
+                         'else g[x.sokvag] end', array[10], 'resten efter 120 tecken läcker');
 rollback;
 -- 18. Nästa block tar ett äldre nekande utan felkod (med svarets text).
 begin;

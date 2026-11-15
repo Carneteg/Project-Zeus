@@ -29,7 +29,7 @@
 --   7. sqlerrm. zeus_projektanalys_ur_uppdrag loggar i projektanalys_nekad felkoden (sqlstate) och en fast orsak ur
 --      237:s och 265:s egna felmallar (zeus_projektanalys_nekad_orsak_319): citat och text ur svaret blir "…", kodens
 --      egna värden (fältnamn, avsiktsnycklar, tal) står kvar, ett citats sökväg bara när den finns i projektets utdrag
---      och adminsidans sökväg bara när den är en ren sökväg som 243:s nyckeltvätt lämnar orörd. Ett okänt meddelande
+--      (exakt lika eller lika i de första 120 tecknen, som mallarna kortar den till; Gemini på #832) och adminsidans sökväg bara när den är en ren sökväg som 243:s nyckeltvätt lämnar orörd. Ett okänt meddelande
 --      ger en fast text med felkoden. Nästa omgångs block tar förra nekandet bara från en sådan händelse (med kod).
 --      237:s självtest väntade meddelandets text för ett påhittat citat; 319 lägger till den fasta orsaken som ett
 --      godtaget nej i det (282:s delegat), så att det är grönt med och utan 319.
@@ -97,12 +97,12 @@ begin
     raise exception '319: zeus_fore265_selftest_projektimport_237() har en okänd källtext (md5 %) före ändringen. Ingenting ändrat.', coalesce(v, 'saknas');
   end if;
   -- 319:s egna funktioner, om de finns: exakt 319:s.
-  for f in select * from (values ('zeus_projektanalys_nekad_orsak_319(uuid,integer,text,text)', '06da118bd9c6d464dd3a074820e00a7f'),
+  for f in select * from (values ('zeus_projektanalys_nekad_orsak_319(uuid,integer,text,text)', '9bddc24fba3c7eb3f958215c5b7599ca'),
                                   ('zeus_projektanalys_fortsattning_guard_319()', '2767e5f7790d80a7a87a303180bcde80'),
                                   ('zeus_projektanalys_fortsattning_319(uuid,integer,integer)', '256b7cb1ad1f797bfcd8b91b451b5860'),
                                   ('zeus_projektanalys_fortsatt_319(uuid,uuid,jsonb)', '669c266a48490c6a62fed1cc76638bfd'),
                                   ('zeus_projektanalys_ur_omforsok_319()', 'f7de457695632821341abe97ff873fcd'),
-                                  ('zeus_selftest_rapport_uppfoljning_319()', '78a194e5ed9b4a3baffc7e5cd3a1404f')) x(sig, md5) loop
+                                  ('zeus_selftest_rapport_uppfoljning_319()', '717eb98c83fb003fa69612dbba0a8563')) x(sig, md5) loop
     select md5(prosrc) into v from pg_proc where oid = to_regprocedure(f.sig);
     if to_regprocedure(f.sig) is not null and v is distinct from f.md5 then
       raise exception '319: % har en okänd källtext (md5 %) före ändringen. Ingenting ändrat.', f.sig, v;
@@ -313,9 +313,12 @@ begin
       v := regexp_replace(p_meddelande, x.monster, x.ut);
       if x.sokvag is not null then
         g := regexp_match(p_meddelande, x.monster);
-        v := replace(v, '@SOKVAG@', case when exists (select 1 from zeus_projekt_utdrag u where u.project_id = p and u.omgang = p_omgang
-                                                                                         and left(u.sokvag, 120) = g[x.sokvag])
-                                          then g[x.sokvag] else '…' end);
+        -- 237:s och 265:s mallar kortar sökvägen till 120 tecken (left(..., 120)); en sökväg i utdraget godtas exakt lika
+        -- eller lika i de första 120 tecknen (Gemini på #832), och då står bara de 120 tecknen, aldrig resten av meddelandet.
+        v := replace(v, '@SOKVAG@', coalesce((select case when u.sokvag = g[x.sokvag] then g[x.sokvag] else left(g[x.sokvag], 120) end
+                                                from zeus_projekt_utdrag u where u.project_id = p and u.omgang = p_omgang
+                                                 and (u.sokvag = g[x.sokvag] or left(u.sokvag, 120) = left(g[x.sokvag], 120))
+                                               order by (u.sokvag = g[x.sokvag]) desc limit 1), '…'));
       end if;
       -- Adminsidans sökväg (modellens eller strukturens): bara en ren sökväg som 243:s nyckeltvätt lämnar orörd.
       if x.sti is not null then
@@ -1217,6 +1220,24 @@ begin
          or zeus_projektanalys_nekad_orsak_319(pm, 1, 'P0001', 'zeus_spärr: citatet "x" står inte i package.json') <> 'zeus_spärr: citatet "…" står inte i package.json'
          or zeus_projektanalys_nekad_orsak_319(pm, 1, 'P0001', 'zeus_spärr: citatet "x" för intaktsmodell står inte i README.md') <> 'zeus_spärr: citatet "…" för intaktsmodell står inte i README.md' then
         m[10] := coalesce(m[10] || '; ', '') || 'sökvägen prövas inte mot projektets utdrag';
+      end if;
+      -- En sökväg längre än 120 tecken: mallarnas kortade sökväg (120 tecken) och hela sökvägen står kvar; en längre sökväg
+      -- med samma 120 första tecken ger bara de 120; en annan kortad sökväg ger "…" (Gemini på #832).
+      perform set_config('zeus.forstaelse_fn', '1', true);
+      insert into zeus_projekt_utdrag (project_id, omgang, kalla, sokvag, sha, text, last)
+      values (pm, 1, 'repo', 'docs/' || repeat('l', 150) || '.md', repeat('f', 40), 'Prov 319 lång sökväg.', true);
+      perform set_config('zeus.forstaelse_fn', '', true);
+      if zeus_projektanalys_nekad_orsak_319(pm, 1, 'P0001', 'zeus_spärr: citatet "x" står inte i ' || left('docs/' || repeat('l', 150) || '.md', 120))
+           is distinct from 'zeus_spärr: citatet "…" står inte i ' || left('docs/' || repeat('l', 150) || '.md', 120)
+         or zeus_projektanalys_nekad_orsak_319(pm, 1, 'P0001', 'zeus_spärr: citatet "x" för intaktsmodell står inte i ' || left('docs/' || repeat('l', 150) || '.md', 120))
+           is distinct from 'zeus_spärr: citatet "…" för intaktsmodell står inte i ' || left('docs/' || repeat('l', 150) || '.md', 120)
+         or zeus_projektanalys_nekad_orsak_319(pm, 1, 'P0001', 'zeus_spärr: citatet "x" står inte i docs/' || repeat('l', 150) || '.md')
+           is distinct from 'zeus_spärr: citatet "…" står inte i docs/' || repeat('l', 150) || '.md'
+         or zeus_projektanalys_nekad_orsak_319(pm, 1, 'P0001', 'zeus_spärr: citatet "x" står inte i docs/' || repeat('l', 150) || 'hemligt319')
+           is distinct from 'zeus_spärr: citatet "…" står inte i ' || left('docs/' || repeat('l', 150), 120)
+         or zeus_projektanalys_nekad_orsak_319(pm, 1, 'P0001', 'zeus_spärr: citatet "x" står inte i docs/' || repeat('m', 115))
+           is distinct from 'zeus_spärr: citatet "…" står inte i …' then
+        m[10] := coalesce(m[10] || '; ', '') || 'en sökväg längre än 120 tecken prövas inte rätt';
       end if;
     exception when others then m[10] := 'avbröts: ' || sqlerrm;
     end;

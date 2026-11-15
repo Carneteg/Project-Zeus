@@ -128,6 +128,19 @@ class Migration319(unittest.TestCase):
         for grupp in re.findall(r"\((\[[^)]*)\)", " ".join(monster)):
             self.assertRegex(grupp, r"^\[(a-z_|a-z_\]\[a-z_\.0-9|0-9)\]")
 
+    def test_sokvagen_kortas_till_120_tecken_i_mallarna(self):
+        # Gemini på #832: 237:s och 265:s mallar kortar sökvägen med left(..., 120); 319 godtar en sökväg i utdraget som
+        # är exakt lika eller lika i de första 120 tecknen, och skriver då bara de 120 tecknen.
+        self.assertIn("raise exception 'zeus_spärr: citatet \"%\" står inte i %', left(k ->> 'citat', 80), left(k ->> 'sokvag', 120);",
+                      funktion(M237, "zeus_pastaende_kontroll") + M237)
+        avsikt = funktion(M265, "zeus_avsikt_kontroll")
+        self.assertIn("left(k ->> 'citat', 80), nk.nyckel, left(k ->> 'sokvag', 120);", avsikt)
+        self.assertIn("nk.nyckel, left(k ->> 'sokvag', 120);", avsikt)
+        orsak = funktion(MIG, "zeus_projektanalys_nekad_orsak_319")
+        self.assertIn("and (u.sokvag = g[x.sokvag] or left(u.sokvag, 120) = left(g[x.sokvag], 120))", orsak)
+        self.assertIn("case when u.sokvag = g[x.sokvag] then g[x.sokvag] else left(g[x.sokvag], 120) end", orsak)
+        self.assertIn("en sökväg längre än 120 tecken prövas inte rätt", funktion(MIG, "zeus_selftest_rapport_uppfoljning_319"))
+
     def test_237s_sjalvtest_far_den_fasta_orsaken(self):
         # Bara ett tillagt godtaget nej; den gamla texten godtas fortfarande, och återställningen tar bort tillägget.
         self.assertIn("'06dfeef071913a5948fdade040e33ee7', '0fe6ec57eab07715de86ba0a74a9d1aa'", MIG.split("$kalla319$")[1])
@@ -176,7 +189,7 @@ class Migration319(unittest.TestCase):
             self.assertIn("<> '%s'" % md5(funktion(M318, namn)), efter)
 
     def test_mutationsprov_och_kedjan(self):
-        self.assertEqual(len(re.findall(r"^select pg_temp\.(mutera319|rott)\(", PROV, re.M)), 19)
+        self.assertEqual(len(re.findall(r"^select pg_temp\.(mutera319|rott)\(", PROV, re.M)), 22)
         self.assertIn("rapport_uppfoljning_319.sql", KEDJA)
         self.assertIn('if [ "$(basename "$f")" = "319_rapport_uppfoljning.sql" ]; then m319="$f"; continue; fi', KEDJA)
         self.assertIn("st319:10/10", KEDJA)
@@ -191,7 +204,8 @@ class Migration319(unittest.TestCase):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
         self.assertIn("319", status["ej_i_drift"])
         ordning = status["driftordning"]["319"]
-        self.assertTrue(ordning.startswith("Kräver 318."))
+        self.assertTrue(ordning.startswith("Kräver 318, som är i drift."))
+        self.assertIn("318", status["i_drift"])
         self.assertIn("C-listad", ordning)
         self.assertIn("Advisors väntas bli 20/0/160/1 från 20/0/160/1", ordning)
         self.assertEqual(set(z.forutsattningar("319", MIG, status)), {"318"})

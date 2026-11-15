@@ -2212,7 +2212,9 @@ def spara_baslinje_delsvar(client, task_id, worker_id, goal, outcome):
     i sin helhet, utan 12 000-taket i summary, till zeus_projektanalys_delsvar_spara, som sparar de hela
     avsnitten. Anropas före set_task_status(failed). Ett fel loggas med feltypen och stoppar aldrig
     statusuppdateringen; texten skrivs aldrig till loggen eller till en händelse."""
-    text = (outcome or {}).get(agent.DELSVAR_NYCKEL)
+    if not isinstance(outcome, dict):  # Gemini på #832: ett utfall som inte är en dict ger inget delsvar, inget fel.
+        return None
+    text = outcome.get(agent.DELSVAR_NYCKEL)
     if not isinstance(text, str) or not text.strip() or not agent._is_baseline_goal(goal or ""):
         return None
     try:

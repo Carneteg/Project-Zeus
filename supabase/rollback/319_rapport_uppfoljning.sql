@@ -27,11 +27,11 @@ begin
     end if;
   end loop;
   for f in select * from (values
-      ('zeus_projektanalys_nekad_orsak_319(uuid,integer,text,text)', '06da118bd9c6d464dd3a074820e00a7f'),
+      ('zeus_projektanalys_nekad_orsak_319(uuid,integer,text,text)', '9bddc24fba3c7eb3f958215c5b7599ca'),
       ('zeus_projektanalys_fortsattning_319(uuid,integer,integer)', '256b7cb1ad1f797bfcd8b91b451b5860'),
       ('zeus_projektanalys_fortsatt_319(uuid,uuid,jsonb)', '669c266a48490c6a62fed1cc76638bfd'),
       ('zeus_projektanalys_ur_omforsok_319()', 'f7de457695632821341abe97ff873fcd'),
-      ('zeus_selftest_rapport_uppfoljning_319()', '78a194e5ed9b4a3baffc7e5cd3a1404f'),
+      ('zeus_selftest_rapport_uppfoljning_319()', '717eb98c83fb003fa69612dbba0a8563'),
       ('zeus_projektanalys_fortsattning_guard_319()', '2767e5f7790d80a7a87a303180bcde80')) x(sig, md5) loop
     select md5(prosrc) into v from pg_proc where oid = to_regprocedure(f.sig);
     if to_regprocedure(f.sig) is not null and v is distinct from f.md5 then

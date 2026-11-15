@@ -138,6 +138,14 @@ class Workern(unittest.TestCase):
                 self.assertNotIn("rpc", [s for s, _ in db.ordning])
                 self.assertTrue(any(s == "status" and f.get("status") == "failed" for s, f in db.ordning))
 
+    def test_ett_utfall_som_inte_ar_en_dict_ger_inget_anrop_och_inget_fel(self):
+        # Gemini på #832: outcome.get skyddas med isinstance(outcome, dict).
+        for outcome in (None, "max_tokens", [LANG], ("status", LANG), 3, SimpleNamespace(get=lambda k: LANG)):
+            with self.subTest(outcome=type(outcome).__name__):
+                db = DB()
+                self.assertIsNone(worker.spara_baslinje_delsvar(db, "t1", "w1", MAL, outcome))
+                self.assertNotIn("rpc", [s for s, _ in db.ordning])
+
     def test_ett_lyckat_uppdrag_skickar_inget(self):
         db = DB()
         self.kor(db, MAL, {"status": "completed", "summary": "klar", "task_state": {}, agent.DELSVAR_NYCKEL: LANG})
