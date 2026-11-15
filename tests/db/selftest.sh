@@ -1670,13 +1670,41 @@ lage319="(select string_agg(md5(prosrc), ':' order by proname) from pg_proc wher
 f318="a463d79da6199cfad69ba3a199fce63f:44733474b04c06a8898be726860b6eb0:08150720fef2d4ee87e8f1e5a93d212f:ebb167d02c5c9358c5bffcc2e05887bf"
 # Självtesterna i kedjan före 319 (de som redan är röda i den här kopian, till exempel de som kräver ett lugnt
 # underhållsfönster efter 167:s fixturer, räknas inte mot 319).
+# Codex på #832 (6899884913): en tom stdout från psql bevisar aldrig att ett självtest är grönt. Ett självtest som kastar
+# ett fel räknas som rött (psql:s slutstatus prövas för sig), och en lista som inte kan läsas eller är tom ger raden
+# "!lista: ..." som stoppar provet. $1 databas, $2 namnmönster (standard alla zeus_selftest_*).
 roda319() {
-  for t in $(psql -X -A -t -d "$db319" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-                                           where n.nspname = 'public' and proname like 'zeus\_selftest\_%' order by 1"); do
-    if [ -n "$(psql -X -A -t -d "$db319" -c "select 1 from $t() where ok is not true limit 1" 2>/dev/null)" ]; then echo "$t"; fi
+  if ! lista319=$(psql -X -q -v ON_ERROR_STOP=1 -A -t -d "$1" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                                           where n.nspname = 'public' and proname like '${2:-zeus\_selftest\_%}' order by 1" 2>/dev/null); then
+    echo "!lista: kunde inte läsas: $(psql -X -q -A -t -d "$1" -c "select 1" 2>&1 | tr '\n' ' ')"; return 0
+  fi
+  if [ -z "$lista319" ]; then echo "!lista: tom"; return 0; fi
+  for t in $lista319; do
+    # Bara stdout räknas som utfall (en NOTICE på stderr är inget rött); slutstatusen prövas för sig.
+    if u319=$(psql -X -q -v ON_ERROR_STOP=1 -A -t -d "$1" -c "select 1 from $t() where ok is not true limit 1" 2>/dev/null); then
+      if [ -n "$u319" ]; then echo "$t"; fi
+    else
+      echo "$t"
+    fi
   done
 }
-r319fore=$(roda319)
+# Självtesten som är röda efter (rader i $2) men inte var det före ($1), med detalj eller felet; en "!lista"-rad på
+# någon sida följer med som ett eget fynd. $3 databas.
+nyroda319() {
+  printf '%s\n' "$2" | while IFS= read -r t; do
+    [ -n "$t" ] || continue
+    case "$t" in "!lista"*) echo "efter $t"; continue ;; esac
+    if ! printf '%s\n' "$1" | grep -qx "$t"; then
+      if d319=$(psql -X -q -v ON_ERROR_STOP=1 -A -t -F ' | ' -d "$3" -c "select test, detalj from $t() where ok is not true" 2>/dev/null); then
+        echo "$t: $(printf '%s' "$d319" | tr '\n' ' ')"
+      else
+        echo "$t: kastade ett fel: $(psql -X -q -A -t -d "$3" -c "select 1 from $t()" 2>&1 >/dev/null | grep -m1 'ERROR' | tr '\n' ' ')"
+      fi
+    fi
+  done
+  if printf '%s\n' "$1" | grep -q '^!lista'; then echo "före $(printf '%s\n' "$1" | grep '^!lista' | head -1)"; fi
+}
+r319fore=$(roda319 "$db319")
 f318s=$(psql -X -q -A -t -d "$db319" -c "select string_agg(md5(prosrc), ':' order by proname) from pg_proc where oid in ('zeus_projektanalys_begar(uuid,text)'::regprocedure, 'zeus_projektanalys_ur_uppdrag()'::regprocedure, 'zeus_projektanalys_avsnitt_skriv_318(uuid,text,jsonb,text,integer)'::regprocedure, 'zeus_projektanalys_ur_misslyckat_318()'::regprocedure)")
 if ! a319=$({ echo "select 'fore:' || $lage319;";
             cat "$m319"; echo;
@@ -1693,13 +1721,28 @@ if ! a319=$({ echo "select 'fore:' || $lage319;";
   echo "319 mutationsprov, återställning och omkörning misslyckades: $a319" >&2; fail=1
 fi
 # Varje självtest i kedjan med 319 installerad (som nattkörningen i drift): inget som var grönt före 319 blir rött.
-r319=""
-for t in $(roda319); do
-  if ! printf '%s\n' "$r319fore" | grep -qx "$t"; then
-    r319="$r319 $t: $(psql -X -A -t -F ' | ' -d "$db319" -c "select test, detalj from $t() where ok is not true" 2>/dev/null | tr '\n' ' ');"
-  fi
-done
+r319=$(nyroda319 "$r319fore" "$(roda319 "$db319")" "$db319" | tr '\n' ';')
 dropdb -- "$db319"
+# Negativt prov för grinden (Codex på #832): i en kastbar kopia är zeus_selftest_kast319_prov() grönt före och kastar
+# efter; grinden ska då visa det som nytt rött ("kastade ett fel"). Ett självtest som redan var rött före räknas inte
+# som nytt, och en lista som inte kan läsas (en databas som inte finns) ger "!lista" i stället för en tom lista.
+dbg="${DB}_319g_$$"
+createdb --template="$DB" -- "$dbg"
+$Q -d "$dbg" -c "create function zeus_selftest_kast319_prov() returns table (test text, ok boolean, detalj text) language sql as \$f\$ select 'grön före', true, 'ok' \$f\$;
+                 create function zeus_selftest_kast319_rod() returns table (test text, ok boolean, detalj text) language sql as \$f\$ select 'röd före', false, 'röd' \$f\$;" >/dev/null
+g319fore=$(roda319 "$dbg" 'zeus\_selftest\_kast319\_%')
+$Q -d "$dbg" -c "create or replace function zeus_selftest_kast319_prov() returns table (test text, ok boolean, detalj text) language plpgsql as \$f\$ begin raise exception 'kast319 efter migrationen'; end \$f\$;" >/dev/null
+g319=$(nyroda319 "$g319fore" "$(roda319 "$dbg" 'zeus\_selftest\_kast319\_%')" "$dbg")
+g319l=$(roda319 "${dbg}_finns_inte")
+dropdb -- "$dbg"
+if [ "$g319fore" = "zeus_selftest_kast319_rod" ] \
+   && printf '%s\n' "$g319" | grep -q '^zeus_selftest_kast319_prov: kastade ett fel: .*kast319 efter migrationen' \
+   && ! printf '%s\n' "$g319" | grep -q 'kast319_rod' \
+   && printf '%s\n' "$g319l" | grep -q '^!lista: kunde inte läsas'; then
+  echo "319: grinden för självtesten i kedjan fångar ett självtest som kastar efter migrationen och en lista som inte kan läsas, negativt prov 2/2"
+else
+  echo "319 grindens negativa prov: före '$g319fore', efter '$g319', lista '$g319l'" >&2; fail=1
+fi
 n319=$(printf '%s\n' "$a319" | grep -c ' fångas av ' || true)
 v319=$(grep -cE '^select pg_temp\.(mutera319|rott)\(' "$DIR/rapport_uppfoljning_319.sql")
 if [ "$f318s" = "$f318" ] && [ "$(printf '%s\n' "$a319" | grep -cx 'st319:11/11')" = "2" ] && [ "$n319" = "$v319" ] \

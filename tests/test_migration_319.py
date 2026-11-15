@@ -220,6 +220,17 @@ class Migration319(unittest.TestCase):
         self.assertIn("st319:11/11", KEDJA)
         self.assertIn("st318:19/19", KEDJA)
         self.assertIn('[ "$k319" = "7" ]', KEDJA)
+        # Codex på #832 (6899884913): ett självtest som kastar är rött, en lista som inte kan läsas stoppar provet, och
+        # grinden har ett negativt prov.
+        roda = KEDJA[KEDJA.index("roda319() {"):KEDJA.index("r319fore=$(roda319")]
+        self.assertNotIn("2>&1); then", roda.split("nyroda319() {")[0].split("for t in")[1])
+        self.assertIn('echo "!lista: kunde inte läsas', roda)
+        self.assertIn('echo "!lista: tom"', roda)
+        self.assertIn('if u319=$(psql -X -q -v ON_ERROR_STOP=1', roda)
+        self.assertIn("kastade ett fel", roda)
+        self.assertIn("raise exception 'kast319 efter migrationen'", KEDJA)
+        self.assertIn("negativt prov 2/2", KEDJA)
+        self.assertNotIn('-c "select 1 from $t() where ok is not true limit 1" 2>/dev/null)" ]', KEDJA)
         self.assertIn('[ "$t319" = "3" ]', KEDJA)
         # Codex på #832: project_id-indexet krävs av källkontrollen och prövas med en egen körning och mutation.
         self.assertIn('[ "$iu" = "stannade" ] && [ "$ie" = "$6" ] && [ "$imu" = "gick igenom" ]', KEDJA)
