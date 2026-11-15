@@ -11532,7 +11532,9 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
   }else if(grupp==='nu'){
    const exact=q?.bunt==='cockpit272:'+r.pr+':'+r.head_sha&&q.fragat_av==='cockpit_atgard'&&q.typ==='ovrigt';
    const approved=exact&&q.status==='ja'&&m.giltigt_ja;
-   const ready=m.kallor_ok&&m.redo&&m.ci==='gron'&&m.granskning==='klar'&&m.agare_kravs===true;
+   // 316 (Codex på #827): AI-granskning är frivillig, så "saknas" (ingen granskning gjord) är svarbart. "fynd" och
+   // okända värden väntar (fail-closed).
+   const ready=m.kallor_ok&&m.redo&&m.ci==='gron'&&(m.granskning==='klar'||m.granskning==='saknas')&&m.agare_kravs===true;
    if(!ready){grupp='vantar';blockerare='Nödvändiga kontroller är inte klara';ansvarig='Zeus';}
    else if(approved){knapp={text:'Öppna granskad PR · giltigt ja finns',url:m.lank};}
    else if(exact&&q.status==='vantar'&&koIds.has(q.id)){knapp={text:'Läs underlag och ta beslut',url:'#beslut'};}
