@@ -96,7 +96,7 @@ class Migration317(unittest.TestCase):
             self.assertIn("'%s'" % f, kontroll.split(") <> 21", 1)[0])
         self.assertIn("is distinct from '%s'" % SVAR_MD5, kontroll)
         self.assertIn("is distinct from 'ffde6c9234bcd68e496397731de705d8'", kontroll)
-        self.assertIn("is distinct from 'f689b98ea6388c595c398982f4c9fed6'", kontroll)
+        self.assertIn("is distinct from 'e22aaec55df1f69a7c7acdb45f326e2c'", kontroll)
         self.assertIn("v is distinct from '%s'" % md5(FRYS), kontroll)
         self.assertIn("v is distinct from '%s'" % md5(ST317), kontroll)
         self.assertIn(TRIGDEF, kontroll)
@@ -112,7 +112,7 @@ class Migration317(unittest.TestCase):
         trig = funktion(M253, "zeus_agarbeslut_svar_spara")
         self.assertEqual(md5(trig), SVAR_MD5)
         self.assertIn("'ffde6c9234bcd68e496397731de705d8'", M316)
-        self.assertIn("'f689b98ea6388c595c398982f4c9fed6'", M316)
+        self.assertIn("'e22aaec55df1f69a7c7acdb45f326e2c'", M316)
 
     def test_sjalvtestet(self):
         self.assertIn("language plpgsql security definer set search_path = public as $$", ST317)

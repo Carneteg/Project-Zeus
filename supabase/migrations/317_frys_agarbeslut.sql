@@ -69,7 +69,7 @@ begin
   if (select md5(prosrc) from pg_proc where oid = 'zeus_merge_vakt()'::regprocedure)
        is distinct from 'ffde6c9234bcd68e496397731de705d8'
      or (select md5(prosrc) from pg_proc where oid = 'zeus_cockpit_rapportera_272(jsonb)'::regprocedure)
-       is distinct from 'f689b98ea6388c595c398982f4c9fed6' then
+       is distinct from 'e22aaec55df1f69a7c7acdb45f326e2c' then
     raise exception '317 körs efter 316: zeus_merge_vakt eller zeus_cockpit_rapportera_272 är inte 316:s. Ingenting ändrat.';
   end if;
   -- 317:s egna objekt: finns de ska de vara exakt 317:s.
