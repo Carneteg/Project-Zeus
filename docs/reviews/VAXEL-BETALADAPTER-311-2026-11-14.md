@@ -1,5 +1,23 @@
 # Växelns betal- och adapterkedja, kandidat 311
 
+## 15 november: ny integration efter 316/317:s driftkvitton
+
+Tobias bad Codex lösa den återkomna konflikten i #809. Basen är nu
+main `1bd815d2`, med 316 och 317 i drift enligt dess kvitton. STATUS är
+hela mains fil plus endast 311:s väntande post och oförändrade driftordning.
+DRIFT_JA och mains övriga kvitton bevaras byteidentiskt. Ingen ny
+311-behörighet, hash eller införandeorder läggs till.
+
+SQL, rollback, Växelns runtime och beteendeprov är oförändrade från
+`e5745d02`. Även selftest.sh är byteidentisk med den headen: den nya
+main-deltan innehåller endast kvitto-/statusfiler och tre metadata-tester.
+Shellsyntax och 23 riktade 316/317-tester passerar lokalt. Ny GitHub-CI
+ska gälla integrationsheaden; e574:s gröna CI43732883943 är historik.
+Nativeprovet är fortfarande okört. Ingen merge, provgren, reservation,
+aktivering eller drift sker genom integrationen. Avsnitten om f277 nedan
+bevaras som daterade tidigare kvitton. M1 lämnas oförändrad på73a56d54
+för Opus oberoende granskning.
+
 ## 15 november: main f2774113 integrerad efter Claudes slutläsning
 
 Konflikten efter 427ab1c9 är löst med aktuell main som grund. STATUS
