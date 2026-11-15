@@ -1,0 +1,2807 @@
+{
+  "at": "2026-11-15T05:43:24.156454+00:00",
+  "selftests": [
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "42018307ced5db18d70c98262f9162fc",
+      "name": "zeus_selftest_agarbeslut",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_agarbeslut()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "9dd7814fd781a7a3788872d1073e242f",
+      "name": "zeus_selftest_agentaktivitet_221",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_agentaktivitet_221()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "95d7ced0d49c3d8dbdeb43d6ed1e633d",
+      "name": "zeus_selftest_arbetslage",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_arbetslage()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "d312d4286668480991c764ff7c391fbc",
+      "name": "zeus_selftest_arbetsrum",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_arbetsrum()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "f9136c6815e4df89ff34310af7cf42b4",
+      "name": "zeus_selftest_aterstallning",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_aterstallning()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "574a5fd74e95443e4f31cac49cb9ce57",
+      "name": "zeus_selftest_aterstart_fas_307",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_aterstart_fas_307()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "2288285fdb47ad7463dfa553c7c730bd",
+      "name": "zeus_selftest_automerge_286",
+      "owner": "postgres",
+      "config": [
+        "search_path=public, pg_temp"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_automerge_286()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "add3839661005a738e0d9a19720779c2",
+      "name": "zeus_selftest_avsikt_265",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_avsikt_265()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "53706224d2f3667bbed57e60b30e4f8d",
+      "name": "zeus_selftest_baslinje_263",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_baslinje_263()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "05f66d34f76c08cd5a54685b63cd555f",
+      "name": "zeus_selftest_beslutsko_ekonomi",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_beslutsko_ekonomi()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "81f1f422847df6214eeb83f4c8f3b3e8",
+      "name": "zeus_selftest_beslutsloop",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_beslutsloop()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "12eef5292be4158c3a9c0d1bee77ee9f",
+      "name": "zeus_selftest_beslutsrouting_253",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_beslutsrouting_253()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "5d05a2c6a3bcf693df1f8bc822f5fdd0",
+      "name": "zeus_selftest_besok",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_besok()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "06235cead35000fd1ce217a60d32ae49",
+      "name": "zeus_selftest_bestallning",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_bestallning()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "cdac8b3252a36bb3ae43893eb1330e12",
+      "name": "zeus_selftest_beteende_262",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_beteende_262()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "e07767885e70c622b1fd02676ceb8215",
+      "name": "zeus_selftest_boardos",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_boardos()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "05708b412af87c11e560a0ff2131a6ba",
+      "name": "zeus_selftest_budget",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_budget()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "7c7b0e030ed6771cbb1b61652d771431",
+      "name": "zeus_selftest_budget_2500",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_budget_2500()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "b3e88bddbb3ddd1a86228b8ef54532f2",
+      "name": "zeus_selftest_bygg",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_bygg()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "1d03aa2ea7a4eed7904eb07096aede88",
+      "name": "zeus_selftest_byggorder",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_byggorder()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "0f54ee63d8e72390069461cbdc9f06f9",
+      "name": "zeus_selftest_byggorder_budget_229",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_byggorder_budget_229()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "66d7b26091779298f17a229d2d588b49",
+      "name": "zeus_selftest_cell_budget",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_cell_budget()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "c04d47bfcd327cf2141dd3c66ff2e559",
+      "name": "zeus_selftest_claude_instruktioner",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_claude_instruktioner()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "2d12f3409377b9c2e1dd8962470fcfe3",
+      "name": "zeus_selftest_cockpit_atgarder_272",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_cockpit_atgarder_272()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "ef94b107f7eaf884686194465a462f6c",
+      "name": "zeus_selftest_designreferens",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_designreferens()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "fb4bb90bd6b7b5d9a0203ac3d507e063",
+      "name": "zeus_selftest_dialog_forsok",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_dialog_forsok()",
+      "language": "sql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "56c62013879cb2258785536ee8fbd843",
+      "name": "zeus_selftest_drift",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_drift()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "df71d3a2332df1f9385d2ba17e19649a",
+      "name": "zeus_selftest_drift_testsvit",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_drift_testsvit()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "7814cd68faa1ad0d8d2b9033394981e3",
+      "name": "zeus_selftest_driftstatus",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_driftstatus()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "c2635d89b35c98434e00840240351bcb",
+      "name": "zeus_selftest_eget_repo",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_eget_repo()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "1d90d26848741caf307980a020e2fcb2",
+      "name": "zeus_selftest_elpris_bort",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_elpris_bort()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "7c686257ec447439ce66486667891635",
+      "name": "zeus_selftest_exekverare",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_exekverare()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "3e061f678f4171fac04fdb3ce4424b6f",
+      "name": "zeus_selftest_exekverare_218",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_exekverare_218()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "749d03f51a5877933d4154aae38b2af4",
+      "name": "zeus_selftest_fasgrind",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_fasgrind()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "2f53e25aa7bbaec9ea80624b85225e93",
+      "name": "zeus_selftest_filuppdrag_formaga",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_filuppdrag_formaga()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "fa901328b91d45f492b7da58fd0cacba",
+      "name": "zeus_selftest_flode_224",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_flode_224()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "ce8e424e32e964b8fbc644185b1a84d1",
+      "name": "zeus_selftest_forbedomning",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_forbedomning()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "c8ae8394c30c8c9c056230514dafae02",
+      "name": "zeus_selftest_fordelning",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_fordelning()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "d3d181a9cb0782ad3fd3519f67767e00",
+      "name": "zeus_selftest_forsaljning",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_forsaljning()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "2b2f0a8150a9dd476bb30da10c735da2",
+      "name": "zeus_selftest_forsokskostnad",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_forsokskostnad()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "4c25f79fd1bcf79d3655584035fd8f81",
+      "name": "zeus_selftest_gamla_larm_309",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_gamla_larm_309()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "6eb4a7cfa44b1c7b867d3a4bef9f78c6",
+      "name": "zeus_selftest_github_bevakning",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_github_bevakning()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "4863242b80e1c56cfbdc6e4d7638d14b",
+      "name": "zeus_selftest_godkannanden",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_godkannanden()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "e04f0ec0d521879ccf7eb25ee5b9ea90",
+      "name": "zeus_selftest_granskare_valfri_276",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_granskare_valfri_276()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "2bd60b8e971829c8bd814a79a8a0f8d8",
+      "name": "zeus_selftest_granskning",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_granskning()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "56c5538818265ffc295383ad8cb645f4",
+      "name": "zeus_selftest_hoppningar",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_hoppningar()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "ff88b75dab727060cb6fcb380eec7940",
+      "name": "zeus_selftest_ide_agarbeslut",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_ide_agarbeslut()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "8f1fda06f547637c4799fa40715f556b",
+      "name": "zeus_selftest_ide_auto_rond",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_ide_auto_rond()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "02bac1c36efc36d286dce58e49175cf4",
+      "name": "zeus_selftest_ide_dubbletter",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_ide_dubbletter()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "fd0ddc30a0a02d65672ccbd2652e9882",
+      "name": "zeus_selftest_ide_fran_fil",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_ide_fran_fil()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "31319605b703cb9425299ad1f259d446",
+      "name": "zeus_selftest_idebevakning_budget",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_idebevakning_budget()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "78e95370d206b7010c2b68ba431e7e59",
+      "name": "zeus_selftest_ideer",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_ideer()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "967d5955e6df5399adef912b2bea460b",
+      "name": "zeus_selftest_importbygge_240",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_importbygge_240()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "8c11beb05db90f38d45ce27c94010fbd",
+      "name": "zeus_selftest_incidenter_261",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_incidenter_261()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "3f8382a7270558394375a254b20c796d",
+      "name": "zeus_selftest_incidentverktyg_266",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_incidentverktyg_266()",
+      "language": "sql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "f9d8fa8c05aa4098bc08af4ae9e89945",
+      "name": "zeus_selftest_inga_smatak_252",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_inga_smatak_252()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "aaaca1c16a374ade5a82d0802f488652",
+      "name": "zeus_selftest_installningar",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_installningar()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "1624fbc8b25ccff040d375886cb7b6a3",
+      "name": "zeus_selftest_intern_verifiering_275",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_intern_verifiering_275()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "83d3812e80ad67390260c98f45a33a61",
+      "name": "zeus_selftest_jev_247",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_jev_247()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "2c3ddd54a16d95260e78eeecdb5eef33",
+      "name": "zeus_selftest_jev_grind",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_jev_grind()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "fabe768d80427e57f32749590713608a",
+      "name": "zeus_selftest_kallatkomst_250",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_kallatkomst_250()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "050177fee1a762e157e68a7ad7414123",
+      "name": "zeus_selftest_kanvas_243",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_kanvas_243()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "790cb97d25185743361645c2146d1307",
+      "name": "zeus_selftest_komponenter",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_komponenter()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "f672e779cf962a1c5c3676c67e1da880",
+      "name": "zeus_selftest_kontrollkvitto_267",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_kontrollkvitto_267()",
+      "language": "sql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "31e453cedbaf19e02687034af0c7f030",
+      "name": "zeus_selftest_korningstak_245",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_korningstak_245()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "8e8bc160b105845924bd8f67fe0d56cd",
+      "name": "zeus_selftest_kostnad_miljo_249",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_kostnad_miljo_249()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "5a2c709c063bbf44de1df3db8af39a06",
+      "name": "zeus_selftest_kvitto_omprovning",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_kvitto_omprovning()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "d5a44318c3c66c30172404849e1bcda5",
+      "name": "zeus_selftest_kvitto_startvag_287",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_kvitto_startvag_287()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "98ab2f77534972ce6524143fef2bf48e",
+      "name": "zeus_selftest_larande",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_larande()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "de1ae24c179375fb12d920f58fba38e5",
+      "name": "zeus_selftest_larande_kontroll",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_larande_kontroll()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "c306e69fe90571062d150a80daf8d310",
+      "name": "zeus_selftest_larm_217",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_larm_217()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "225f66f7f7776c7a9023cce6abf04ab8",
+      "name": "zeus_selftest_larm_utreds_inte_284",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_larm_utreds_inte_284()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "0354ad92912141407bf233827505583d",
+      "name": "zeus_selftest_larmvakt_314",
+      "owner": "postgres",
+      "config": [
+        "search_path=public, pg_temp"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_larmvakt_314()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "a5f99b6bffd2b8f3a5c4531405c3d0d4",
+      "name": "zeus_selftest_las_stor_223",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_las_stor_223()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "a7004da30b09ffc50802b2e3b4cfdf73",
+      "name": "zeus_selftest_las_vantar_kort_302",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_las_vantar_kort_302()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "cb2519a5aea15a5cd4e06b69e1db8eb0",
+      "name": "zeus_selftest_leveransrapport",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_leveransrapport()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "47d6d4543311194a196144501bc25301",
+      "name": "zeus_selftest_leveranssteg",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_leveranssteg()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "3bc00e8a2a057864689ea9cac26093eb",
+      "name": "zeus_selftest_leveranssteg_auto",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_leveranssteg_auto()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "66879dfb1815127f29d6ef22035a9d7c",
+      "name": "zeus_selftest_leveranssteg_invoker",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_leveranssteg_invoker()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "2bf9f9bba2edf75974e99f3867d8ecb8",
+      "name": "zeus_selftest_leverantorsborttag_303",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_leverantorsborttag_303()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "7366cd0ff54dec0259709af71747321b",
+      "name": "zeus_selftest_mandatregel_rattelser",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_mandatregel_rattelser()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "43e32321038becd12687662413c4a1c0",
+      "name": "zeus_selftest_mandatregler",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_mandatregler()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "05e0b2b2f22f8a4f8e1c83cfbc9b604b",
+      "name": "zeus_selftest_marknadsdata",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_marknadsdata()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "0d347ef40af79215e7249006e2b586d5",
+      "name": "zeus_selftest_matning",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_matning()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "16b30d8241a3e980f178f5a1250703cc",
+      "name": "zeus_selftest_merge_auto_246",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_merge_auto_246()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "ce55edce00cf7920a0c15bf18d754b59",
+      "name": "zeus_selftest_mistral",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_mistral()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "1fbcff8361fa24cc23aa9ed16aa4cad3",
+      "name": "zeus_selftest_mjuk_varning",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_mjuk_varning()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "7e6e0f0d5cfd1458da11d7ddf8d5dcf0",
+      "name": "zeus_selftest_modellanslutning_273",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_modellanslutning_273()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "6a6e6ea91e6bc10d7aa3482735e14f17",
+      "name": "zeus_selftest_modellbudget",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_modellbudget()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "9bb5c05abb556d92c9b760737f5de44d",
+      "name": "zeus_selftest_modellval",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_modellval()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "1b11e97b6228b6233c4df31f06c8a6ef",
+      "name": "zeus_selftest_modellval_anropbar",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_modellval_anropbar()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "6aaf585f54893071af4eccb817efd1f8",
+      "name": "zeus_selftest_modellval_uppgift",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_modellval_uppgift()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "b048a53166eddd62faa5a958f9a3b05a",
+      "name": "zeus_selftest_moduler",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_moduler()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "81dafb60dd2eb8311217ff4dfac20f50",
+      "name": "zeus_selftest_moln",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_moln()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "94613ae743b31f6bfbbdbdb746bcd53b",
+      "name": "zeus_selftest_moln_betrodd_lasning",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_moln_betrodd_lasning()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "6145bc2eb9d93a06b060e9a19516cb14",
+      "name": "zeus_selftest_moln_bygge",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_moln_bygge()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "cdd796f2c2452e8588487e8523bd10d3",
+      "name": "zeus_selftest_moln_bygglagen",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_moln_bygglagen()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "7e0dfad4ca773d0ae2eedfd4607abf0f",
+      "name": "zeus_selftest_moln_deployment_checkpoint",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_moln_deployment_checkpoint()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "7b55752bfcc0923d481047693a25ace5",
+      "name": "zeus_selftest_moln_filpolicy_165",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_moln_filpolicy_165()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "603ebc79922e52e9d2bf9fa542fd12ad",
+      "name": "zeus_selftest_moln_kokopplad",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_moln_kokopplad()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "1d9cdb892ec8daf773cef4c172b25250",
+      "name": "zeus_selftest_moln_kor_igen",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_moln_kor_igen()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "7d81b6a0a6591c61116d7c141fdf2fd7",
+      "name": "zeus_selftest_moln_preview",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_moln_preview()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "d65ef0bd2ddaf163469ea442d13f3b86",
+      "name": "zeus_selftest_moln_rad_filer",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_moln_rad_filer()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "137461a9e687ec99f8a5d8e53d6c2b27",
+      "name": "zeus_selftest_moln_sokvagar_samtidig",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_moln_sokvagar_samtidig()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "5874c870b9c370335baec0e4207e091c",
+      "name": "zeus_selftest_moln_vercel_nyckel",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_moln_vercel_nyckel()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "60cdfcd2f7dc7ab84ba8c1d243da1db1",
+      "name": "zeus_selftest_molnet_299",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_molnet_299()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "4bdb5ddb8df0748e0981144bbc5281a5",
+      "name": "zeus_selftest_multiprojekt",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_multiprojekt()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "477c8a4e83845949ad8236394cc2539c",
+      "name": "zeus_selftest_mutationstest",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_mutationstest()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "ab09e0d5a5b2bb8bb09f551f23af99b7",
+      "name": "zeus_selftest_nasta_atgard_251",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_nasta_atgard_251()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "6a81bd684e4b1653a9b6683bc65fecc1",
+      "name": "zeus_selftest_nasta_steg_230",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_nasta_steg_230()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "f81ca9394683e1e6fc609362b9822322",
+      "name": "zeus_selftest_nya_leverantorer_225",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_nya_leverantorer_225()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "be8d20ef1014adc6da2f25e5d3232de4",
+      "name": "zeus_selftest_nyckel_till_arbetsyta_248",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_nyckel_till_arbetsyta_248()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "47ed1b2dfbbde6749ed6606e52bc9fb9",
+      "name": "zeus_selftest_nyckelkontroll",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_nyckelkontroll()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "7b282900c40913c5248a9968e4791b4e",
+      "name": "zeus_selftest_nyckelsidan",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_nyckelsidan()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "fb0fbc705723585dbec63f51cad538e9",
+      "name": "zeus_selftest_nycklar",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_nycklar()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "ad64747d7d1108708dc541cba1de8602",
+      "name": "zeus_selftest_openai_aistudio_244",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_openai_aistudio_244()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "5df5b493041a8bb630ada6284b18bc1e",
+      "name": "zeus_selftest_pagar_nu_304",
+      "owner": "postgres",
+      "config": [
+        "search_path=public, pg_temp"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_pagar_nu_304()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "b3124c78f7054de57e8f1344e24c9aef",
+      "name": "zeus_selftest_pagar_nu_305",
+      "owner": "postgres",
+      "config": [
+        "search_path=public, pg_temp"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_pagar_nu_305()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "55dfa76318fdd759f10c651362e1a550",
+      "name": "zeus_selftest_parallelbygge",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_parallelbygge()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "3552f6c65ecfee4d163aaa94462d3ecf",
+      "name": "zeus_selftest_paritet_219",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_paritet_219()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "ff5380ac6da1adaf759ec2c2d287f61e",
+      "name": "zeus_selftest_paus_lasordning_312",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_paus_lasordning_312()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "cc2706e845baf644e54f8f641bb06fe2",
+      "name": "zeus_selftest_personuppgifter_228",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_personuppgifter_228()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "0594f2fa0c74f0a9fd09a87b07a6ac91",
+      "name": "zeus_selftest_projekt_budget_forlopp",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_projekt_budget_forlopp()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "a68d9353be6c948b187bb32a09ee7025",
+      "name": "zeus_selftest_projekt_infrastruktur",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_projekt_infrastruktur()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "b3a7c27cc9ce4e70d8d0fc3ad18ca1c2",
+      "name": "zeus_selftest_projekt_lage_308",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_projekt_lage_308()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "b69ba66a4f6a466c0e9625a20e713079",
+      "name": "zeus_selftest_projekt_lage_313",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_projekt_lage_313()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "55790f550eeacc7aeb60553d92adbe04",
+      "name": "zeus_selftest_projekt_produktkrav",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_projekt_produktkrav()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "316336e54ad1dd174ce676baea114ff5",
+      "name": "zeus_selftest_projekt_puls",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_projekt_puls()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "d83df6bae42a7c8ded3757bf74b8659d",
+      "name": "zeus_selftest_projekt_tillagg",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_projekt_tillagg()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "1fd0d62b509ba2419ccb3b830066c1b8",
+      "name": "zeus_selftest_projektbygge",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_projektbygge()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "26c0562702b65c4c696ab3318e4907e5",
+      "name": "zeus_selftest_projektfiler",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_projektfiler()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "9245a29432a132d0f4c86e954aa3488a",
+      "name": "zeus_selftest_projektimport_237",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_projektimport_237()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "e4a4e4c2251604612a90c215fa60c735",
+      "name": "zeus_selftest_projektmal",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_projektmal()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "9032527db9e8e2c2bd4c1fcd0419b545",
+      "name": "zeus_selftest_projektregel",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_projektregel()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "937ccb134ab53d64c0068362ddcafe81",
+      "name": "zeus_selftest_provbank_293",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_provbank_293()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "361a0730f172101979cee400fe01e07a",
+      "name": "zeus_selftest_provbank_nycklar_301",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_provbank_nycklar_301()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "310fe9488d8b4d03ffeafe2058add7d2",
+      "name": "zeus_selftest_rad",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_rad()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "20aa0209e702aae620af2f071d618e51",
+      "name": "zeus_selftest_rattigheter",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_rattigheter()",
+      "language": "sql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "c74e41ecb7f95bad17041677fe13b6d6",
+      "name": "zeus_selftest_reservation_264",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_reservation_264()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "cc692ec1f193069ee41b9b8a5e15130a",
+      "name": "zeus_selftest_riskbaserad_kvalitet_274",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_riskbaserad_kvalitet_274()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "186ab69b72ac97243497f1bc7ccf1ac8",
+      "name": "zeus_selftest_roadmap_audit",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_roadmap_audit()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "905c47b4f720fdf05e9a4c261b32907c",
+      "name": "zeus_selftest_search_path_konstanter",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_search_path_konstanter()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "ee8d0319788e7465f07194235151f290",
+      "name": "zeus_selftest_signaler",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_signaler()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "e27441f9215ce621804e7d3475235eb9",
+      "name": "zeus_selftest_sjalvbygge",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_sjalvbygge()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "1b36896f8b034d7d3cb046121ed44474",
+      "name": "zeus_selftest_sjalvlakning",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_sjalvlakning()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "f1d9226217ca96a1b16429542737b3c1",
+      "name": "zeus_selftest_sjalvstart",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_sjalvstart()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "04fb3f02407c120274b2a856eaa3f93f",
+      "name": "zeus_selftest_skriva_tak",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_skriva_tak()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "eee5a795d65d876f50f1255f403b65c4",
+      "name": "zeus_selftest_stanna_efter_del",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_stanna_efter_del()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "9ebcd643e1b3bb28f869fa372e10f9f6",
+      "name": "zeus_selftest_start_utan_schema",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_start_utan_schema()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "4c5985d15c7a60800a7715571ae59f93",
+      "name": "zeus_selftest_startvag_las_295",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_startvag_las_295()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "e8ddaafa77a37c6e695eff1a7ed821bf",
+      "name": "zeus_selftest_startvag_paus_294",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_startvag_paus_294()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "1ffd9a2d4a085b58e343c9e80e1cdc5b",
+      "name": "zeus_selftest_stegkontroller",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_stegkontroller()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "47ddc65cb95a737766627224ccfe7098",
+      "name": "zeus_selftest_stoppvakt_kostnad",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_stoppvakt_kostnad()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "954b3d5f5a544a8687369fb8467eedc5",
+      "name": "zeus_selftest_stripe_rattelser",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_stripe_rattelser()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "7f47139589b3b0a212980607823f8629",
+      "name": "zeus_selftest_styrkontrakt",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_styrkontrakt()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "b0f026e295b6cfc279dc26e8e65a8019",
+      "name": "zeus_selftest_styrkontroller",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_styrkontroller()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "9f2cfb8dd1e21eeac166c53dc60b6ef0",
+      "name": "zeus_selftest_styrskydd",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_styrskydd()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "e540020b78bc58386ce87dc01cc38ffa",
+      "name": "zeus_selftest_systemkarta",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_systemkarta()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "3ba5dc159036c1eab2b1fd7835101ed2",
+      "name": "zeus_selftest_systemkarta_fore_beslut",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_systemkarta_fore_beslut()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "e384b98a46b92c38eb2af67641546abf",
+      "name": "zeus_selftest_tak_golv",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_tak_golv()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "3febcb0976e797a96d41062db4c17f16",
+      "name": "zeus_selftest_tak_per_ide",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_tak_per_ide()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "38373e1d281d73bc61d4e0621ca6c44e",
+      "name": "zeus_selftest_tidsestimat",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_tidsestimat()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "71a00ed169cc57cbfa974c520c927407",
+      "name": "zeus_selftest_tidslinje",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_tidslinje()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "64a83bba6403caaa2f3278d9573daf6c",
+      "name": "zeus_selftest_totaltak_255",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_totaltak_255()",
+      "language": "sql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "a2dbe0b6d820be706184a4bd2ed43aeb",
+      "name": "zeus_selftest_trappan_227",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_trappan_227()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "bfac6f11e915b109f0451623d3c3937a",
+      "name": "zeus_selftest_underlag_arkiv_300",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_underlag_arkiv_300()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "2e14686c7e1a4d7b183c6fe16d1e4854",
+      "name": "zeus_selftest_underlag_budget",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_underlag_budget()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "ade038289b7a27d77480c3384a138033",
+      "name": "zeus_selftest_underlag_utkast",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_underlag_utkast()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "7d1a316f9b18501cb4a72163ad959d0b",
+      "name": "zeus_selftest_underlagshinder_306",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_underlagshinder_306()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "ec27b3b34a239f45814077aadd2ae15c",
+      "name": "zeus_selftest_uppdrag_beroenden",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_uppdrag_beroenden()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "431a3e4eb72d31fcff4f37e161d392e4",
+      "name": "zeus_selftest_uppdrag_utfall_292",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_uppdrag_utfall_292()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "ba076b11ac42c24975395dd29af5c661",
+      "name": "zeus_selftest_uppdragsbudget",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_uppdragsbudget()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "b4bf82dfce66eacabe06900c8e26370b",
+      "name": "zeus_selftest_utan_sparr_241",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_utan_sparr_241()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "0dcb7b174ca27a097d4a09d0cff1ab36",
+      "name": "zeus_selftest_utfall",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_utfall()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "b108a0f498e7abc082f290b697117f64",
+      "name": "zeus_selftest_utforska_226",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_selftest_utforska_226()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "81c89b3f31c01199e8ac4bedee725cb9",
+      "name": "zeus_selftest_utredning_till_beslut_269",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_utredning_till_beslut_269()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "9d5f2ff920194ccbdfd63eb1d5d0f139",
+      "name": "zeus_selftest_utskick",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_utskick()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "2dd735bdb14daa4dd83b7a16bb4a79b5",
+      "name": "zeus_selftest_utskick_leverans",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_utskick_leverans()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "f375193f400f0e212fa8bc2a7f402a8d",
+      "name": "zeus_selftest_v5_budget_idempotens",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_v5_budget_idempotens()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres"
+      ],
+      "md5": "f6959f87367bf4dee0f5dd3204ba339f",
+      "name": "zeus_selftest_v5_rattning_170",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_v5_rattning_170()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "5a2ceab48b29f499f7ad6c3a78c77e51",
+      "name": "zeus_selftest_vaxel_edge",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_vaxel_edge()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "1e64f86635e3cdcc3a492e0adfac0593",
+      "name": "zeus_selftest_vertex_eu",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_vertex_eu()",
+      "language": "plpgsql"
+    },
+    {
+      "acl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "md5": "ad110c5939d7ab015e740dc28fa89943",
+      "name": "zeus_selftest_vyrattigheter",
+      "owner": "postgres",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_selftest_vyrattigheter()",
+      "language": "plpgsql"
+    }
+  ],
+  "chain_functions": [
+    {
+      "md5": "257bb2ca8bbd650d117cbfa2036013fa",
+      "name": "zeus_bygg_tokenunderlag",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_bygg_tokenunderlag(text)"
+    },
+    {
+      "md5": "c548548d7fb67b5fceb9f4d9bb698051",
+      "name": "zeus_byggorder_agarval",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_byggorder_agarval(uuid)"
+    },
+    {
+      "md5": "2f409265a38eec958a71a30e4d4a43cf",
+      "name": "zeus_byggorder_byggare",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_byggorder_byggare(uuid)"
+    },
+    {
+      "md5": "dd34a97369a5b6bb42d2f6e614421605",
+      "name": "zeus_granskare_kandidater",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_granskare_kandidater()"
+    },
+    {
+      "md5": "a8a99e7e758c2a04bae4f1318b8668c5",
+      "name": "zeus_granskare_valbar",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_granskare_valbar(text,text)"
+    },
+    {
+      "md5": "73347d9a394fb224628ca28965f41eab",
+      "name": "zeus_kor_sjalvtester_natt",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_kor_sjalvtester_natt()"
+    },
+    {
+      "md5": "900a9ac2495fcd86cb8343639ff08670",
+      "name": "zeus_model_prices_pa",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_model_prices_pa(date)"
+    },
+    {
+      "md5": "704d3423052e8ea4fb53b73e9928e602",
+      "name": "zeus_modell_anropbar",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_modell_anropbar(text,text)"
+    },
+    {
+      "md5": "709cd4833f60882e60c71f909775cfb5",
+      "name": "zeus_modell_prognos_sek",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_modell_prognos_sek(text,text,text)"
+    },
+    {
+      "md5": "ccbb8ebb3babd2005dfef84f98cfc0fd",
+      "name": "zeus_modell_ranking",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_modell_ranking(text,text,boolean)"
+    },
+    {
+      "md5": "bdaaf71640b693f0d6d048db4bbd6515",
+      "name": "zeus_modellanslutning_gate_intern_279",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_modellanslutning_gate_intern_279(uuid,text,text,uuid)"
+    },
+    {
+      "md5": "1ab8de2b62f20a797a22bcdedbd1addc",
+      "name": "zeus_moln_begar_bygge_intern",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_moln_begar_bygge_intern()"
+    },
+    {
+      "md5": "e25d66dd8699c62bede2f29cb5128456",
+      "name": "zeus_moln_begar_intern",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_moln_begar_intern()"
+    },
+    {
+      "md5": "c59a4122789bc7f8ac8087ef1a1f07bb",
+      "name": "zeus_moln_nasta_bygge",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": true,
+      "identity": "zeus_moln_nasta_bygge()"
+    },
+    {
+      "md5": "17ac217e53353728d7312f4ac0344846",
+      "name": "zeus_utredning_verktygskompatibel",
+      "config": [
+        "search_path=public"
+      ],
+      "definer": false,
+      "identity": "zeus_utredning_verktygskompatibel(text,text)"
+    },
+    {
+      "md5": "3fdbfc20f24e87676ec1c41db6847fc9",
+      "name": "zeus_vaxel_implementerade",
+      "config": [
+        "search_path=\"\""
+      ],
+      "definer": false,
+      "identity": "zeus_vaxel_implementerade()"
+    }
+  ]
+}

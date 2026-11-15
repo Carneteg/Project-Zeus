@@ -1,0 +1,144 @@
+{
+  "source_base": "b64299ad807924105243b492969b6fe8cb251ea6",
+  "builder": "Codex",
+  "verification": "internal",
+  "independent_review": null,
+  "candidate_CI": null,
+  "native_pg_cron_run": null,
+  "production_runtime_changed": false,
+  "new_schedule_created": false,
+  "regression": {
+    "image": "postgres:17.6-alpine",
+    "network": "none",
+    "checks": [
+      "all-pass message succeeds",
+      "all zero-argument suites enumerated",
+      "fixtures rolled back",
+      "owner pause preserved",
+      "three committed receipts",
+      "anon cannot invoke runner",
+      "authenticated cannot invoke runner",
+      "service_role cannot invoke runner",
+      "message outlives one suite timer",
+      "timeout makes cron message fail after commit",
+      "timeout logged",
+      "next suite runs after timeout",
+      "ordinary exceptions logged",
+      "exception messages do not leak",
+      "null assertion fails",
+      "empty suite not green 0/0",
+      "timeout side effects rolled back",
+      "timeout chain retains all receipts",
+      "watchdog fails full status",
+      "watchdog leaves remaining suites unrun",
+      "unexpected outer failure stops message",
+      "earlier result survives outer failure",
+      "lost session marked interrupted",
+      "background-worker mode refused",
+      "overlapping session refused",
+      "ACL drift stops pass",
+      "source drift stops pass",
+      "capacity overflow fails closed",
+      "cutover refuses unknown legacy source",
+      "same cron job id and schedule",
+      "one cron job",
+      "rollback refuses legacy source drift",
+      "rollback refuses active run",
+      "rollback restores old command",
+      "rollback refuses changed command"
+    ],
+    "timeout_chain_seconds": 0.5966184139251709,
+    "passed": true,
+    "container_removed": true
+  },
+  "full_runs": [
+    {
+      "started_at": "2026-11-15T09:08:31.375407+00:00",
+      "finished_at": "2026-11-15T09:17:01.130779+00:00",
+      "pass_id": "f99ed262-30e5-4b5f-ab22-cdfbe72e24a4",
+      "message_seconds": 487.7675323940348,
+      "max_suite_seconds": 48.136523,
+      "invoked_and_persisted": 184,
+      "whole_suites_passed": 183,
+      "assertions_ok": 1434,
+      "assertions_total": 1436,
+      "timeouts": 0,
+      "pass_status": "failed",
+      "command_exit": 1,
+      "harness_expectations_passed": true,
+      "container_removed": true
+    },
+    {
+      "started_at": "2026-11-15T09:20:49.538669+00:00",
+      "finished_at": "2026-11-15T09:30:29.610939+00:00",
+      "pass_id": "e3d3da76-34d6-4b95-8279-f55f3bd1026f",
+      "message_seconds": 527.2296047270065,
+      "max_suite_seconds": 48.831594,
+      "invoked_and_persisted": 184,
+      "whole_suites_passed": 183,
+      "assertions_ok": 1434,
+      "assertions_total": 1436,
+      "timeouts": 0,
+      "pass_status": "failed",
+      "command_exit": 1,
+      "harness_expectations_passed": true,
+      "container_removed": true
+    }
+  ],
+  "native_parity": {
+    "native_snapshot_at": "2026-11-15T06:06:57Z",
+    "native_count": 183,
+    "local_count": 184,
+    "intentional_setting_patch": true,
+    "differences": [],
+    "extra": [
+      "zeus_selftest_rapport_loppande_318"
+    ]
+  },
+  "groups": {
+    "regular": {
+      "suites": 182,
+      "ok": 1398,
+      "total": 1398
+    },
+    "maintenance_226": {
+      "ok": 36,
+      "total": 36
+    },
+    "activation_299": {
+      "ok": 0,
+      "total": 2,
+      "status": "blocked_context",
+      "cloud_changed": false
+    }
+  },
+  "whole_night_green": false,
+  "limits": [
+    "PG17.6 network-none with Supabase stubs, not native Supabase or pg_cron execution",
+    "synthetic 3988 logs, 0 tasks, 0 orders, 1 project; not production data distribution",
+    "fsync, synchronous_commit, full_page_writes off as CI; times not production SLA",
+    "same existing cron id/schedule proposed, not installed; production run68269 still failed at last read",
+    "ordinary PR cap blocks new PR; Claude, exact CI, native and owner deployment gates remain"
+  ],
+  "failed_attempts_preserved": [
+    "minimal harness caught missing legacy public search_path; fixed before final green",
+    "full harness rejected an incorrectly named isolated fixture DB; fixed naming",
+    "catalog checkpoint expected183 but main318 added184th suite; all retained",
+    "portable reconstruction caught CRLF normalization in two native function bodies; use JSON plus one simple-query message to preserve source hashes"
+  ],
+  "files_sha256": {
+    "docs/reviews/nightly-isolation-2026-11-15/README.md": "a81ecf7773ebcc660108a92506a5b912636fec8101327e065274ab9ee05f8e6d",
+    "docs/reviews/nightly-isolation-2026-11-15/cutover.sql": "6e25e59ec09dcb4b9d0fc2a6f468cbd70a0d57de0c99548ff1a942097450f7df",
+    "docs/reviews/nightly-isolation-2026-11-15/native-catalog.json": "3eb66612ba76ce6e256e4340e78d78b624b73031599173a5bda304ce53c076c7",
+    "docs/reviews/nightly-isolation-2026-11-15/native-test-fixture.json": "d616fe4ffb04378695e95330ad6de0cee4bbd4ee0b3d964b9b577d10fd566117",
+    "docs/reviews/nightly-isolation-2026-11-15/real_suite_probe.py": "334c27f46c11f89ece0363b603da17124af2e4dd3cbe0ff9bd361b2e57a7dd6d",
+    "docs/reviews/nightly-isolation-2026-11-15/rollback.sql": "b12049b1bc64e1c39492584b2877646eb840958885b1836d5a2926a37b055dba",
+    "docs/reviews/nightly-isolation-2026-11-15/runner.sql": "ba8cbda0471d67d9c7ba25e2ce58fc1f476c4160d53a829c00cb8374c271c633",
+    "docs/reviews/nightly-isolation-2026-11-15/settings-rollback.sql": "fbfbf0001fe24527d70db3d9798c6d5038183d53f4481ef0ade1b66f860db2db",
+    "docs/reviews/nightly-isolation-2026-11-15/settings.sql": "bff1328fb94eaeb066a94e9acecf89b8ea10cc6f47856753e88575a48d2153c2",
+    "docs/reviews/nightly-isolation-2026-11-15/volume-fixture.sql": "8424a6face65ed7d56962e3dc899cdc7e5f436b59b055c8c0c9948bc93a8d7fe",
+    "docs/zeus/IDEKO.md": "c95f55618a803b6024f9b760daba564a77f1fc988ae5175c58a25d05297d28c9",
+    "docs/zeus/LAGE.md": "8542f8c4f37c5da8d2a691efcb4ad6535cf5c02bb22b4998976370fe7c76a851",
+    "tests/db/nightly_isolation_probe.py": "153ff61e5aceed5d708ce4e4e419d1542b7685ede4485bd50da4f5d441ad5c65"
+  }
+}

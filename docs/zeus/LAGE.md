@@ -1,5 +1,32 @@
 # Läget och planen för Zeus
 
+## 15 november: nattfix provad lokalt, införande återstår — Codex
+
+Tobias godkände rekommendationen att isolera sviternas transaktioner och
+tidsgränser. [Kandidaten](../reviews/nightly-isolation-2026-11-15/README.md)
+på `codex/nightly-isolation-20261115` bevarar samma cronjobb och schema;
+ingen produktion eller global timeout har ändrats. Veckopunkt 4.
+
+Nätlös PG17.6, JIT av, 3988 syntetiska loggrader och ursprungliga
+runtimefunktioner: alla 184 lokala sviter körda och kvitterade utan timeout;
+183 sviter gröna, 1434/1436 fall. Underhåll 226: 36/36. Aktivering 299: 0/2
+eftersom molnet förblir pausat; detta är ett redovisat kontexthinder,
+inte en grön helhet. Main har fått 318:s extra svit; produktionen hade
+fortfarande 183 vid läsningen 09:18 UTC. Inställningstestets loggrad är
+rättad och exakt återställning provad. Inga gamla fall har tagits bort;
+prestandaförslagen används inte.
+
+Produktionens senaste natt är fortfarande 68269, failed efter 120 sekunder;
+senaste sparade helhet 10 november. Lokala prov är inte native-/produktionsbevis.
+PR-taket är överskridet (åtta vanliga plus automatiska 794 vid läsningen);
+ingen ny PR öppnas. Codex äger fortsatt beredning efter plats i kön:
+Claude-slutläsning av exakt version, CI, native/pg_cron och återställning,
+därefter konkret ägargrind och ordinarie driftflöde. Det avbrutna
+Supabase-kostnadsförsöket återstartas inte.
+
+#809 har separat versionsbunden CI: fyra kodjobb gröna på 427ab1c9 i 43694358194;
+faktisk Claude-slutläsning och nativeprov kvarstår. Ingen merge/drift.
+
 ## 13 november: 282 mergad, worker får den frigjorda PR-platsen
 
 #787 mergad som a1b5b8c efter Claudes faktiska ACK på f8a2bd2 och fyra

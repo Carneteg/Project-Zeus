@@ -1,0 +1,21 @@
+-- Restore only the exact job version this candidate installed. Keep receipts.
+-- Run through the existing authorized rollback/deployment process, never blind.
+do $rollback$
+declare i zeus_natt.installation; j record;
+begin
+  if not exists(select 1 from pg_proc where oid=to_regprocedure('public.zeus_kor_sjalvtester_natt()')
+      and md5(prosrc)='73347d9a394fb224628ca28965f41eab' and not prosecdef) then
+    raise exception 'nightly_rollback_legacy_source_changed';
+  end if;
+  select * into strict i from zeus_natt.installation;
+  select * into strict j from cron.job where jobid=i.jobid for update;
+  if to_jsonb(j)-'command' is distinct from i.before_job-'command'
+     or j.command<>i.after_command then
+    raise exception 'nightly_rollback_job_changed';
+  end if;
+  if exists(select 1 from cron.job_run_details where jobid=j.jobid and status in ('starting','running','sending','connecting')) then
+    raise exception 'nightly_rollback_active_run';
+  end if;
+  perform cron.alter_job(j.jobid,command=>i.before_job->>'command');
+end $rollback$;
+-- Then run settings-rollback.sql. No run history or legacy log rows are deleted.

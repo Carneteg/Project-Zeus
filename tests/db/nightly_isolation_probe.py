@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""Networkless PG17.6 regression probe. No connection string or production mode.
+
+Run: python3 tests/db/nightly_isolation_probe.py [--evidence /absolute/file.json]
+Exercises one libpq simple-query message, matching cron.use_background_workers=off.
+Fixtures here test runner behaviour; they do not replace the 183 real suites.
+"""
+import argparse
+import json
+import pathlib
+import re
+import subprocess
+import time
+import uuid
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+SQL = ROOT / "docs/reviews/nightly-isolation-2026-11-15"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--evidence", type=pathlib.Path)
+    args = parser.parse_args()
+    name = "zeus-nightfix-regression-" + uuid.uuid4().hex[:10]
+    results = []
+
+    def run(argv, **kw):
+        return subprocess.run(argv, capture_output=True, text=True, timeout=45, **kw)
+
+    def query(sql, ok=True, db="postgres"):
+        r = run(["docker", "exec", name, "psql", "-XqAt", "-v", "ON_ERROR_STOP=1",
+                 "-U", "postgres", "-d", db, "-c", sql])
+        if ok and r.returncode:
+            raise AssertionError(r.stderr[-3000:])
+        return r
+
+    def value(sql):
+        return query(sql).stdout.strip()
+
+    def check(label, condition):
+        if not condition:
+            raise AssertionError(label)
+        results.append(label)
+
+    report = {"image": "postgres:17.6-alpine", "network": "none", "checks": results}
+    try:
+        r = run(["docker", "run", "-d", "--rm", "--network", "none", "--name", name,
+                 "-e", "POSTGRES_HOST_AUTH_METHOD=trust", "postgres:17.6-alpine",
+                 "-c", "jit=off", "-c", "listen_addresses="])
+        if r.returncode:
+            raise AssertionError(r.stderr)
+        deadline = time.monotonic() + 25
+        while True:
+            logs = run(["docker", "logs", name])
+            if "PostgreSQL init process complete" in logs.stdout + logs.stderr:
+                if query("select 1", ok=False).returncode == 0:
+                    break
+            if time.monotonic() > deadline:
+                raise AssertionError("database readiness timeout")
+            time.sleep(.15)
+        query("""
+          create role anon; create role authenticated; create role service_role;
+          alter database postgres set cron.use_background_workers='off';
+          create table public.zeus_installningar(nyckel text primary key,varde jsonb);
+          insert into public.zeus_installningar values('exekverare.molnet','false');
+          create table public.zeus_selftest_logg(id uuid primary key default gen_random_uuid(),
+            kord_at timestamptz,funktion text,ok int,totalt int,fel jsonb);
+          create table public.side_effects(value text);
+          create function public.zeus_selftest_01_write() returns table(test text,ok bool,detalj text)
+          language plpgsql as $$begin
+            insert into side_effects values('must roll back');
+            update zeus_installningar set varde='true' where nyckel='exekverare.molnet';
+            perform set_config('request.jwt.claims','untrusted',true);
+            return query select 'write'::text,true,'ok'::text;
+          end $$;
+          create function public.zeus_selftest_02_role() returns table(test text,ok bool,detalj text)
+          language plpgsql as $$begin
+            set local role authenticated; reset role;
+            return query select 'role'::text,true,'ok'::text;
+          end $$;
+          create function public.zeus_selftest_03_ok() returns table(test text,ok bool,detalj text)
+          language sql as $$select 'ok'::text,true,'ok'::text$$;
+          create function public.zeus_selftest_ignore(p int) returns bool language sql as $$select true$$;
+        """)
+        query((SQL / "runner.sql").read_text())
+        command = value("select zeus_natt.command()")
+        # All 512 steps are sent as ONE message, not psql's per-line execution.
+        command = command.replace("120s", "200ms")
+        check("all-pass message succeeds", query(command).returncode == 0)
+        check("all zero-argument suites enumerated", value("select jsonb_array_length(targets)||'/'||next_index from zeus_natt.pass order by started_at desc limit 1") == "3/3")
+        check("fixtures rolled back", value("select count(*) from side_effects") == "0")
+        check("owner pause preserved", value("select varde from zeus_installningar") == "false")
+        check("three committed receipts", value("select count(*) from zeus_natt.result") == "3")
+        for role in ("anon", "authenticated", "service_role"):
+            r = query(f"set role {role};select zeus_natt.start();", ok=False)
+            check(role + " cannot invoke runner", r.returncode != 0 and "permission denied" in r.stderr)
+        query("""
+          create function public.zeus_selftest_04_timeout() returns table(test text,ok bool,detalj text)
+          language plpgsql as $$begin insert into side_effects values('timeout');
+            perform pg_sleep(.6);return query select 'timeout'::text,true,'ok'::text;end$$;
+          create function public.zeus_selftest_05_after_timeout() returns table(test text,ok bool,detalj text)
+          language sql as $$select 'after'::text,true,'ok'::text$$;
+          create function public.zeus_selftest_06_exception() returns table(test text,ok bool,detalj text)
+          language plpgsql as $$begin raise exception 'SECRET-MUST-NOT-LEAK';end$$;
+          create function public.zeus_selftest_07_null() returns table(test text,ok bool,detalj text)
+          language sql as $$select 'null'::text,null::boolean,'null'::text$$;
+          create function public.zeus_selftest_08_empty() returns table(test text,ok bool,detalj text)
+          language sql as $$select 'empty'::text,true,'empty'::text where false$$;
+        """)
+        t = time.monotonic()
+        r = query(command, ok=False)
+        report["timeout_chain_seconds"] = time.monotonic() - t
+        check("message outlives one suite timer", report["timeout_chain_seconds"] > .2)
+        latest = "(select id from zeus_natt.pass order by started_at desc limit 1)"
+        rows = json.loads(value("select jsonb_object_agg(funktion,status) from zeus_natt.result where pass_id=" + latest))
+        check("timeout makes cron message fail after commit", r.returncode != 0 and "nightly_not_passed" in r.stderr)
+        check("timeout logged", rows["zeus_selftest_04_timeout"] == "timeout")
+        check("next suite runs after timeout", rows["zeus_selftest_05_after_timeout"] == "passed")
+        check("ordinary exceptions logged", rows["zeus_selftest_06_exception"] == "exception")
+        check("exception messages do not leak", "SECRET-MUST-NOT-LEAK" not in value("select fel::text from zeus_selftest_logg"))
+        check("null assertion fails", rows["zeus_selftest_07_null"] == "failed")
+        check("empty suite not green 0/0", value("select ok||'/'||totalt from zeus_natt.result where pass_id=" + latest + " and funktion='zeus_selftest_08_empty'") == "0/1")
+        check("timeout side effects rolled back", value("select count(*) from side_effects") == "0")
+        check("timeout chain retains all receipts", len(rows) == 8)
+        r = query(command.replace("SELECT zeus_natt.start(); COMMIT;", "SELECT zeus_natt.start(); COMMIT; UPDATE zeus_natt.pass SET deadline=clock_timestamp()+interval '1 second' WHERE status='running';"), ok=False)
+        check("watchdog fails full status", r.returncode != 0 and value("select status from zeus_natt.pass order by started_at desc limit 1") == "watchdog")
+        check("watchdog leaves remaining suites unrun", value("select next_index from zeus_natt.pass order by started_at desc limit 1") == "0")
+        broken = command.replace("SELECT zeus_natt.step(); COMMIT;", "SELECT zeus_natt.step(); COMMIT; SELECT 1/0;", 1)
+        check("unexpected outer failure stops message", query(broken, ok=False).returncode != 0)
+        interrupted_id = value("select id from zeus_natt.pass order by started_at desc limit 1")
+        check("earlier result survives outer failure", value(f"select count(*) from zeus_natt.result where pass_id='{interrupted_id}'") == "1")
+        query(command, ok=False)
+        check("lost session marked interrupted", value(f"select status from zeus_natt.pass where id='{interrupted_id}'") == "interrupted")
+        query("alter database postgres set cron.use_background_workers='on';")
+        check("background-worker mode refused", "nightly_requires_libpq_cron_mode" in query(command, ok=False).stderr)
+        query("alter database postgres set cron.use_background_workers='off';")
+        holder = subprocess.Popen(["docker", "exec", name, "psql", "-XqAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-c",
+                                   "BEGIN;SELECT zeus_natt.start();COMMIT;SELECT pg_sleep(2);"],
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            deadline = time.monotonic() + 4
+            while value("select count(*) from zeus_natt.pass where status='running'") != "1":
+                if time.monotonic() > deadline:
+                    raise AssertionError("holder did not acquire runner lock")
+                time.sleep(.05)
+            check("overlapping session refused", "nightly_already_running" in query(command, ok=False).stderr)
+        finally:
+            holder.communicate(timeout=10)
+        acl_changed = command.replace("SELECT zeus_natt.start(); COMMIT;", "SELECT zeus_natt.start(); COMMIT; GRANT EXECUTE ON FUNCTION public.zeus_selftest_01_write() TO anon;")
+        check("ACL drift stops pass", query(acl_changed, ok=False).returncode != 0 and value("select status from zeus_natt.pass order by started_at desc limit 1") == "catalog_changed")
+        changed = command.replace("SELECT zeus_natt.start(); COMMIT;", "SELECT zeus_natt.start(); COMMIT; CREATE OR REPLACE FUNCTION public.zeus_selftest_01_write() RETURNS TABLE(test text,ok bool,detalj text) LANGUAGE sql AS $$select 'changed',true,'changed'$$;")
+        check("source drift stops pass", query(changed, ok=False).returncode != 0 and value("select status from zeus_natt.pass order by started_at desc limit 1") == "catalog_changed")
+        query("""do $$begin for i in 1..505 loop
+          execute format('create function public.zeus_selftest_capacity_%s() returns boolean language sql as %L',i,'select true');
+        end loop;end$$;""")
+        check("capacity overflow fails closed", "nightly_catalog_capacity" in query(command, ok=False).stderr)
+        query("create schema cron; create table cron.job(jobid bigint,jobname text,schedule text,active bool,username text,database text,command text); create table cron.job_run_details(jobid bigint,status text); insert into cron.job values(3,'zeus-sjalvtester','15 2 * * *',true,'postgres','postgres','select public.zeus_kor_sjalvtester_natt()'); create function cron.alter_job(job_id bigint,command text) returns void language sql as $$update cron.job set command=$2 where jobid=$1$$;")
+        legacy = re.search(r"CREATE OR REPLACE FUNCTION public\.zeus_kor_sjalvtester_natt\(\).*?end \$\$;",
+                           (ROOT / "supabase/migrations/145_nightly_selftests.sql").read_text(), re.S)[0]
+        check("cutover refuses unknown legacy source", "nightly_cutover_unknown_legacy_source" in query("BEGIN;" + (SQL / "cutover.sql").read_text(), ok=False).stderr)
+        query(legacy)
+        query((SQL / "cutover.sql").read_text())
+        check("same cron job id and schedule", value("select jobid||'/'||schedule from cron.job") == "3/15 2 * * *")
+        check("one cron job", value("select count(*) from cron.job") == "1")
+        query("create or replace function public.zeus_kor_sjalvtester_natt() returns table(funktion text,ok integer,totalt integer) language plpgsql security invoker as $$begin return;end$$;")
+        check("rollback refuses legacy source drift", "nightly_rollback_legacy_source_changed" in query((SQL / "rollback.sql").read_text(), ok=False).stderr)
+        query(legacy)
+        query("insert into cron.job_run_details values(3,'running');")
+        check("rollback refuses active run", "nightly_rollback_active_run" in query((SQL / "rollback.sql").read_text(), ok=False).stderr)
+        query("delete from cron.job_run_details;")
+        query((SQL / "rollback.sql").read_text())
+        check("rollback restores old command", value("select command from cron.job") == "select public.zeus_kor_sjalvtester_natt()")
+        query("update cron.job set command='someone else changed this';")
+        check("rollback refuses changed command", query((SQL / "rollback.sql").read_text(), ok=False).returncode != 0)
+        report["passed"] = True
+    finally:
+        run(["docker", "rm", "-f", name])
+        report["container_removed"] = name not in run(["docker", "ps", "-a", "--format", "{{.Names}}"]).stdout.splitlines()
+        if args.evidence:
+            args.evidence.write_text(json.dumps(report, indent=2) + "\n")
+        print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()
