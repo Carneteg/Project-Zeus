@@ -2207,6 +2207,31 @@ def agent_fel_orsak(outcome):
     return f"Agenten slutade med status {status}" + (f": {summary[:240]}" if summary else ".")
 
 
+def spara_baslinje_delsvar(client, task_id, worker_id, goal, outcome):
+    """318/319 (Qodo på #826): ett baslinjesvar som avbröts (max_tokens eller inget finish_task) skickas
+    i sin helhet, utan 12 000-taket i summary, till zeus_projektanalys_delsvar_spara, som sparar de hela
+    avsnitten. Anropas före set_task_status(failed). Ett fel loggas med feltypen och stoppar aldrig
+    statusuppdateringen; texten skrivs aldrig till loggen eller till en händelse."""
+    text = (outcome or {}).get(agent.DELSVAR_NYCKEL)
+    if not isinstance(text, str) or not text.strip() or not agent._is_baseline_goal(goal or ""):
+        return None
+    try:
+        res = client.rpc("zeus_projektanalys_delsvar_spara", {"p_task": task_id, "p_text": text}).execute()
+        data = getattr(res, "data", None)
+        sparade = data.get("sparade") if isinstance(data, dict) else None
+        print(f"  Delsvaret skickat: {len(text)} tecken, {sparade if sparade is not None else 'okänt antal'} avsnitt sparade.")
+        return data
+    except Exception as e:
+        # Bara feltypen: meddelandet kan innehålla delar av anropet.
+        print(f"[warn] delsvaret kunde inte sparas ({type(e).__name__}); uppdragets status sätts ändå.")
+        try:
+            log_db_event(client, "projektanalys_delsvar_fel", {"fel": type(e).__name__, "tecken": len(text)},
+                         task_id=task_id, worker_id=worker_id)
+        except Exception:
+            pass
+        return None
+
+
 def projekt_klar_efter_leverans(client, task_id, worker_id, sammanfattning, kravbindning_id):
     """143 (7.3, fas A): bygget markeras klart först när uppdragets kravversion är levererad,
     med den frysta tupeln. Utan tupel markeras inget klart."""
@@ -4047,6 +4072,9 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                 summary = (summary + "\n\n" + projekt_klar_efter_leverans(
                     client, task_id, worker_id, klar_begaran["sammanfattning"], leverans_utfall.get("kravbindning_id"))).strip()
 
+        if final_status == "failed":
+            # 318/319: det avbrutna baslinjesvaret sparas före statusen (fel stoppar aldrig statusen).
+            spara_baslinje_delsvar(client, task_id, worker_id, goal, outcome)
         final_fields = {
             "status": final_status,
             "result": summary,
