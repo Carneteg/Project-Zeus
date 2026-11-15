@@ -10,6 +10,9 @@ Claudes rättningspunkter efter `3f3df358` finns i kandidaten; 197 HTTP-prov, 11
 (16 miljöberoende skips). Isolerade lokala PG17.6-prov klarar 23 beteendefall,
 samtidighet, mutation, rollback/återinstallation och 6/6 gränsfall. Ny CI och
 faktisk motpartsläsning av hela integrationsversionen återstår.
+GitHub stoppade först CI före jobbstart för kontobetalning/spenderingsgräns.
+Tobias meddelade 15 november att budgeten är ordnad. Den gamla startkörningen
+kan inte återstartas enligt GitHub; en ny CI-körning måste verifieras.
 Nativeprovet är fortsatt en separat blockerare. Ingen avbruten
 Supabase-kostnadsåtgärd, produktionskörning eller modellaktivering startas
 av synkningen. Codex äger avslutet; inga äldre prov eller ägarja flyttas

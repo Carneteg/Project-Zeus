@@ -151,3 +151,16 @@ Faktisk motpartsläsning av nya hela sluthead och dess CI måste kvitteras
 separat. Nativeprovet återstår; inget avbrutet kostnadsförsök har återstartats.
 Ingen ny DRIFT_JA-post, merge, modellkörning eller Växelpublicering är gjord.
 Kostnaden för chatt/CI och tidigare Supabase-försök är fortsatt okänd.
+
+
+### CI-starten efter kontobeskedet
+
+På `5ef35760` fick GitHub-körningarna 43691555198, 43691557487 och
+43691558853 `startup_failure` innan något jobb startade. Samma fel fanns
+på main och andra PR-versioner före denna push. Tobias återgav Annotations:
+kontobetalning eller spenderingsgräns stoppade jobben, och meddelade sedan
+att budgeten är ordnad. API-försöket att återstarta 43691555198 nekades med
+403, "This workflow run cannot be retried". Ingen arbetsflödesfil eller
+kontogräns ändras här. Denna dokumentationsuppdatering får en egen version
+vars faktiska CI måste följas; tidigare lokala kodprov gäller oförändrade
+SQL-/runtimefiler men är inte ett grönt CI-kvitto på den nya versionen.
