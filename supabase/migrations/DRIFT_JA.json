@@ -358,6 +358,12 @@
       "citat": "314 - merge merge och drift ja. följ sedan ordningen",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-14 (cirka 19:55 CET) för sista varvets slut-head, och \"Rätta, sedan merge\" (cirka 20:55 CET) för Codex upprepade fynd i driftskriptets nollradskontroll. #814 mergad som e96cc112 efter grön CI på exakt head 3234bb80; SQL oförändrad sedan f6732244. Avgränsad till oförändrad SQL314 med nedanstående SHA256: källkontroll först, zeus_ddl_vakt ersätts (253:s eller 314:s exakta källa), två nya funktioner, självtestet och en uppskjuten constraint trigger på zeus_ddl_logg. Inga rader ändras. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "cfb245f01c9ef84bee2f591491e9ee4c88eeabda31ed59f04e3c3cda9329826a"
+    },
+    "318": {
+      "datum": "2026-11-15",
+      "citat": "318 merge ja och drift ja",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-15 (cirka 09:40 CET) för #826 på slut-head df5b6315 efter Codex utan fynd och grön CI på exakt head. #826 mergad som b64299ad. Avgränsad till oförändrad SQL318 med nedanstående SHA256: källkontroll först, tabellen zeus_projektanalys_avsnitt med RLS för ägaren, RPC:erna zeus_projektanalys_avsnitt_spara och zeus_projektanalys_delsvar_spara för service_role, triggern zeus_projektanalys_ur_uppdrag_z318, vyn zeus_projektanalys_delrapport och 265:s zeus_projektanalys_begar och zeus_projektanalys_ur_uppdrag kopierade med 318:s tillägg. Inga befintliga rader ändras. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "9bc7d1ff4fdc8711a7ba2c9843f7a21ff9c2573a092e72bcb3524e7e64ea0524"
     }
   },
   "readback_environment_audit": {

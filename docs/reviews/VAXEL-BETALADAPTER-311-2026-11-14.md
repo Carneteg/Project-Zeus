@@ -1,5 +1,21 @@
 # Växelns betal- och adapterkedja, kandidat 311
 
+## 15 november: main f2774113 integrerad efter Claudes slutläsning
+
+Konflikten efter 427ab1c9 är löst med aktuell main som grund. STATUS
+bevarar samtliga main-kvitton och lägger enbart till 311 som ej i drift.
+DRIFT_JA bevaras byteidentisk med main; #833:s förslag tas inte in här. Självtestskriptet
+är en riktig trevägssammanfogning; dess tillägg mot main är exakt samma
+tillägg som 311 hade mot sin gamla bas. Shellsyntax är grön. Ingen
+runtime-, SQL-, rollback- eller beteendeprovsfil ändras i integrationen.
+
+SQL SHA256 8a253d440a1a2538a43c41458e0d2b99a05aec26be17ee4ec4f313fc721d0048
+och rollback 4b38e2c214dd03824d056001a96801a8b8ec76cb7a370a4858b0e07f4ab1ca17
+är oförändrade. Claudes utlåtande 6893094446 gäller 427:s kod. Den nya
+integrationen kräver egen CI och läskvitto; inga gamla kontroller flyttas
+automatiskt till den nya headen. Nativeprovet har inte körts. Ingen
+provgren, kostnadsreservation, produktion eller aktivering har startats.
+
 Tobias beställde 14 november att kontrollera och täta betal-/adapterkedjan.
 Codex bygger i befintliga #809 från main `582badd64fd9d806a733be0e1d6ae4553abff542`.
 Detta är intern verifiering och en ännu inte införd kandidat.
