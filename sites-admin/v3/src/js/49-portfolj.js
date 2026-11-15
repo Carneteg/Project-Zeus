@@ -221,8 +221,9 @@ function pfMissionControl(d,alla,radFor){
  // Kostnadsmätaren: kronbeloppet och procenten gäller samma population som budgeten, projekt utanför hinken 'dödad'.
  // Annars räknas ett arkiverat projekts kostnad mot en budget som inte tar med det.
  const levande=alla.filter(p=>pfHink(p)!=='dödad');
- const kost=d.forlopp.fel?NaN:levande.reduce((s,p)=>s+(Number(radFor(p.id)?.forbrukat_bygge_sek)||0),0);
- const budget=d.forlopp.fel?NaN:levande.reduce((s,p)=>s+(Number(radFor(p.id)?.budget_bygge_sek)||0),0);
+ // Gemini på #825: ett svep, radFor en gång per projekt.
+ let kost=NaN,budget=NaN;
+ if(!d.forlopp.fel){kost=0;budget=0;for(const p of levande){const r=radFor(p.id);kost+=Number(r?.forbrukat_bygge_sek)||0;budget+=Number(r?.budget_bygge_sek)||0;}}
  return '<section class="matrad tre" aria-label="Nyckeltal">'
   +mcMat({nyckel:'pf-aktiva',etikett:'Aktiva projekt',varde:aktiva.length,fmt:'int',under:'av '+alla.length+' celler',andel:alla.length?100*aktiva.length/alla.length:null,farg:'projekt'})
   +mcMat({nyckel:'pf-kost',etikett:'Portföljkostnad · bygge',varde:kost,fmt:'kr',under:d.forlopp.fel?'förloppet kunde inte läsas':budget>0?'av '+krHel(budget)+' i byggbudget':'ingen byggbudget',andel:budget>0?100*kost/budget:null,farg:'du'})
@@ -286,7 +287,7 @@ async function vyPortfolj(){
 const BK_LAGEN={byggt:'Byggt',pagar:'Pågår',nasta:'Nästa',blockerat:'Blockerat'};
 const BK_FARG={byggt:'ok',pagar:'lank',nasta:'varning',blockerat:'fel'};
 // Qodo på #821: ett arkiverat projekt (arArkiverad, fasen Avvecklat/Arkiv) är inte aktivt, även när status säger aktiv.
-const bkAktivt=p=>!arArkiverad(p)&&['aktiv','pausad'].includes(String(p?.status||'').toLowerCase());
+const bkAktivt=p=>!!p&&!arArkiverad(p)&&['aktiv','pausad'].includes(String(p?.status||'').toLowerCase());
 function bkLage(t){
  const s=String(t?.status||'').toLowerCase();
  if(['success','succeeded','completed','done','klar','levererad'].includes(s))return 'byggt';
