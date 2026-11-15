@@ -5,6 +5,42 @@ Byggare och intern verifierare: Codex. Detta är ett onumrerat granskningspaket,
 inte en installerad migration, slutgranskning eller ett införande-ja.
 Skrivclaim: [#143/6892024513](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6892024513).
 
+## Rättning efter Claudes granskning den 15 november
+
+Claude hittade H1: de befintliga konsumenterna `zeus_driftstatus`,
+`zeus_drift_dygn` och `zeus_audit` kunde visa en avbruten delkörning som
+grön. Det är reproducerat med den gamla kandidaten b92369e3: 60 av 184
+syntetiska gröna sviter gav grönt i alla tre riktiga konsumenterna.
+
+Runnern sparar nu en uttrycklig **passkontroll** i `zeus_selftest_logg` vid
+start, i samma transaktion som passjournalen. Den är röd tills hela passet
+är avslutat och godkänt. Sviterna behåller sina egna resultat och antal.
+Passkontrollen är inte en extra körd svit; legacy-vyernas råa loggräkning
+innehåller därför en kontroll utöver sviternas rader. `zeus_natt.result`
+innehåller fortfarande bara de faktiskt körda sviterna. Ett pass över
+midnatt får en kontroll på varje berörd Stockholmsdag; äldre rader flyttas
+inte mellan dagar. API-rollerna får inga nya rättigheter.
+
+Nytt nätlöst PG17.6-prov med de riktiga legacy-definitionerna och
+syntetiska sviter: delpass 60/184, avbrott efter alla 184 före finish,
+watchdog och en simulerad dygnsgräns förblir röda. Ett komplett godkänt
+pass blir grönt. Provets 17 kontroller och 40 runnerregressioner passerar.
+Den första stora lokala migrationsfixturen överskred OS-gränsen för ett
+kommandoargument; den använder nu stdin. Passkommandon skickas fortsatt
+som ett enda simple-query-meddelande. Fixturfelet är bevarat i bevisytan.
+
+M1:s klassningsfel är också rättat: en svit blir `blocked_context` bara
+när samtliga fel är kända kontextfel. Ett blandat eller okänt verkligt fel
+stannar som `failed`. Detta gör inte blockerade tester gröna. Frågan om
+godkänd operativ natt kontra underhåll/aktiveringsprov är fortfarande
+öppen; inga kriterier eller ägargrindar har ändrats.
+
+De två fullpassen och deras tider längre ned gäller b92369e3, **inte den
+nya runnern**. Ingen ny fullkörning med de 184 riktiga sviterna påstås här.
+M2 (CI-integration och återstående mutationsluckor), ny motpartsgranskning,
+native pg_cron, numrering och införandebeslut återstår. Ingen PR eller
+installation har gjorts för denna rättning.
+
 ## Felet och den ändrade körvägen
 
 Cronjobb 3 kör i dag `select public.zeus_kor_sjalvtester_natt()`.
@@ -71,6 +107,7 @@ kvar som separata diagnostiska förslag och används inte i denna kandidat.
 | `cutover.sql` | Byter bara kommandot på ett verifierat befintligt cronjobb |
 | `rollback.sql` | Återger bara vårt eget exakta cronkommando; sparar historiken |
 | `real_suite_probe.py` | Återskapar main och kör alla riktiga lokala sviter |
+| `legacy_pass_probe.py` | H1 före/efter mot riktiga legacy-konsumenter, med 184 syntetiska sviter |
 | `native-test-fixture.json` | Fyra tidigare lästa katalogskillnader, endast lokal rekonstruktion |
 | `volume-fixture.sql` | 3 988 syntetiska loggrader genom ordinarie loggvakter |
 | `native-catalog.json` | Daterade funktionshashar och metadata, inga produktionsrader |

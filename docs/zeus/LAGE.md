@@ -1,5 +1,22 @@
 # Läget och planen för Zeus
 
+## 15 november: nattfixens H1 rättad lokalt, ny slutgranskning återstår
+
+Codex har rättat Claudes H1-fynd om falskt gröna delpass på den befintliga
+kandidatgrenen. En uttrycklig röd passkontroll skyddar legacy-vyerna tills
+hela passet är godkänt. A/B mot de riktiga tre konsumenterna reproducerar
+60/184 som grönt före rättningen och rött efter; även avbrott före finish,
+watchdog och dygnsgräns är provade. 17 H1-kontroller och 40 regressioner är
+gröna lokalt i nätlös PG17.6. Blandade kontextfel maskerar inte längre
+riktiga fel. Detta är intern byggverifiering, inte motparts- eller nativeprov.
+
+Äldre fullpass gäller b92369e3 och överförs inte till den nya runnern.
+M2 om CI/mutationer, separata nattkontexter, ny Claude-granskning och
+införandegrindar återstår. Inget är installerat: produktionsrun 68269 föll
+fortfarande på 120 sekunder vid läsningen 11:23 UTC, och senaste hela
+logg är 10 november. Molnexekveraren förblir pausad. PR-taket är överskridet;
+ingen ny PR skapas. Codex äger rättning och fortsatt verifiering.
+
 ## 15 november: nattfix provad lokalt, införande återstår — Codex
 
 Tobias godkände rekommendationen att isolera sviternas transaktioner och

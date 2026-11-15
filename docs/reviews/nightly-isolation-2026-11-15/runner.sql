@@ -44,6 +44,30 @@ language sql security invoker set search_path=pg_catalog,pg_temp as $$
     and p.pronargs=0 and p.prokind='f'
 $$;
 
+-- The existing dashboard/audit/day consumers read zeus_selftest_logg. A
+-- committed partial set of green suite rows must never look like a green pass.
+-- This is an explicit pass control, not another executed selftest. One row per
+-- touched Stockholm day also protects a manual pass that crosses midnight.
+create function zeus_natt.legacy_guard(p_pass uuid) returns void
+language plpgsql security invoker set search_path=pg_catalog,pg_temp as $$
+declare r zeus_natt.pass; identity jsonb;
+begin
+  select * into strict r from zeus_natt.pass where id=p_pass;
+  identity := jsonb_build_array(jsonb_build_object('pass_id',r.id));
+  insert into public.zeus_selftest_logg(kord_at,funktion,ok,totalt,fel)
+    select clock_timestamp(),'zeus_natt_pass',0,1,identity
+    where not exists(select 1 from public.zeus_selftest_logg
+      where funktion='zeus_natt_pass' and fel @> identity
+        and (kord_at at time zone 'Europe/Stockholm')::date =
+            (clock_timestamp() at time zone 'Europe/Stockholm')::date);
+  update public.zeus_selftest_logg
+    set ok=case when r.status='passed' and r.finished_at is not null then 1 else 0 end,
+        fel=jsonb_build_array(jsonb_build_object('pass_id',r.id,'control','nightly_pass',
+          'reason','nightly_pass_'||case when r.status='running' then 'incomplete' else r.status end,
+          'completed',r.next_index,'expected',jsonb_array_length(r.targets)))
+    where funktion='zeus_natt_pass' and fel @> identity;
+end $$;
+
 create function zeus_natt.start() returns void
 language plpgsql security invoker set search_path=pg_catalog,pg_temp as $$
 declare targets jsonb; run uuid; locked boolean := false;
@@ -67,6 +91,7 @@ begin
   insert into zeus_natt.pass(targets,cloud_before)
     values(targets,(select varde from public.zeus_installningar where nyckel='exekverare.molnet'))
     returning id into run;
+  perform zeus_natt.legacy_guard(run);
   create temp table zeus_natt_session(id uuid primary key) on commit preserve rows;
   insert into pg_temp.zeus_natt_session values(run);
 exception when others or query_canceled then
@@ -87,6 +112,7 @@ begin
   -- Admit no new suite unless its entire 120s budget fits before the deadline.
   if clock_timestamp() + interval '120 seconds' > r.deadline then
     update zeus_natt.pass set status='watchdog' where id=r.id;
+    perform zeus_natt.legacy_guard(r.id);
     return;
   end if;
   target := r.targets->r.next_index;
@@ -131,10 +157,17 @@ begin
     failures := '[{"reason":"suite_returned_no_assertions"}]';
   end if;
   if state='failed' and target->>'name'='zeus_selftest_utforska_226'
-     and failures::text like '%selftest226_%maintenance%' then
+     and jsonb_array_length(failures)>0
+     and not exists(select 1 from jsonb_array_elements(failures) f
+       where coalesce(f->>'detalj','') not like '%selftest226_%maintenance%') then
     state := 'blocked_context';
   elsif state='failed' and target->>'name'='zeus_selftest_molnet_299'
-     and (select varde from public.zeus_installningar where nyckel='exekverare.molnet')='false'::jsonb then
+     and (select varde from public.zeus_installningar where nyckel='exekverare.molnet')='false'::jsonb
+     and jsonb_array_length(failures)>0
+     and not exists(select 1 from jsonb_array_elements(failures) f
+       where not ((f->>'test'='1. exekverare.molnet är på' and f->>'detalj'='av')
+         or (f->>'test'='2. molnets hinder är inte längre molnet_av' and f->>'detalj'='molnet_av'))
+         or f->>'test' is null or f->>'detalj' is null) then
     state := 'blocked_context';
   end if;
   -- Writes are outside the suite rollback and committed by the next COMMIT.
@@ -144,6 +177,7 @@ begin
     clock_timestamp(),state,passed,total,failures,receipt);
   update zeus_natt.pass set next_index=next_index+1,
     status=case when state='catalog_changed' then 'catalog_changed' else status end where id=r.id;
+  perform zeus_natt.legacy_guard(r.id);
 end $$;
 
 create function zeus_natt.finish() returns void
@@ -160,6 +194,7 @@ begin
     when exists(select 1 from zeus_natt.result where pass_id=r.id and status<>'passed') then 'failed'
     when r.cloud_before is distinct from (select varde from public.zeus_installningar where nyckel='exekverare.molnet') then 'failed'
     else 'passed' end where id=r.id;
+  perform zeus_natt.legacy_guard(r.id);
   perform pg_advisory_unlock(hashtextextended('zeus-nightly-isolation-v1',0));
 end $$;
 

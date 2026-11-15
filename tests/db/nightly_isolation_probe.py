@@ -150,6 +150,33 @@ def main():
         check("ACL drift stops pass", query(acl_changed, ok=False).returncode != 0 and value("select status from zeus_natt.pass order by started_at desc limit 1") == "catalog_changed")
         changed = command.replace("SELECT zeus_natt.start(); COMMIT;", "SELECT zeus_natt.start(); COMMIT; CREATE OR REPLACE FUNCTION public.zeus_selftest_01_write() RETURNS TABLE(test text,ok bool,detalj text) LANGUAGE sql AS $$select 'changed',true,'changed'$$;")
         check("source drift stops pass", query(changed, ok=False).returncode != 0 and value("select status from zeus_natt.pass order by started_at desc limit 1") == "catalog_changed")
+        query("""
+          create table public.context_case(mode text);
+          insert into context_case values('context');
+          create function public.zeus_selftest_utforska_226() returns table(test text,ok bool,detalj text)
+          language sql as $$select 'maintenance',false,'selftest226_requires_maintenance'
+            union all select 'real assertion',false,'unexpected failure'
+              where (select mode from public.context_case)='mixed'$$;
+          create function public.zeus_selftest_molnet_299() returns table(test text,ok bool,detalj text)
+          language sql as $$select '1. exekverare.molnet är på',false,'av'
+            union all select '2. molnets hinder är inte längre molnet_av',false,'molnet_av'
+            union all select 'real assertion',false,'unexpected failure'
+              where (select mode from public.context_case)='mixed'$$;
+        """)
+        for mode, expected in (("context", "blocked_context"), ("mixed", "failed")):
+            query("update public.context_case set mode='" + mode + "';")
+            query(command, ok=False)
+            for suite in ("zeus_selftest_utforska_226", "zeus_selftest_molnet_299"):
+                state = value("select status from zeus_natt.result where pass_id=" + latest
+                              + " and funktion='" + suite + "'")
+                check(suite + " " + mode + " classification", state == expected)
+        query("update public.context_case set mode='context';")
+        query("""create or replace function public.zeus_selftest_molnet_299()
+          returns table(test text,ok bool,detalj text) language sql as
+          $$select 'unknown assertion',false,null::text$$;""")
+        query(command, ok=False)
+        check("unknown activation assertion remains failed", value("select status from zeus_natt.result where pass_id="
+              + latest + " and funktion='zeus_selftest_molnet_299'") == "failed")
         query("""do $$begin for i in 1..505 loop
           execute format('create function public.zeus_selftest_capacity_%s() returns boolean language sql as %L',i,'select true');
         end loop;end$$;""")
