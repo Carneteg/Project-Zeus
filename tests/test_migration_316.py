@@ -20,7 +20,7 @@ SVAR_MD5 = "4a54a209e3af2d74113d332362fa8448"
 AGARE = "tobias.carneteg@gmail.com"
 # funktion: (277:s md5, 316:s md5, dollarmärke i migrationen, dollarmärke i återställningen)
 ERSATTA = {
-    "zeus_merge_vakt": ("fda35687a0849e1e4a1745b1a4347e50", "244748d8d72cefb1ae7ebe388541190c", "vakt316", "vakt277"),
+    "zeus_merge_vakt": ("fda35687a0849e1e4a1745b1a4347e50", "ffde6c9234bcd68e496397731de705d8", "vakt316", "vakt277"),
     "zeus_cockpit_rapportera_272": ("1863c2c6cb1d36b06ff1af4881cbdeb5", "f689b98ea6388c595c398982f4c9fed6", "rapport316", "rapport277"),
     "zeus_selftest_cockpit_atgarder_272": ("2d12f3409377b9c2e1dd8962470fcfe3", "943027b2413229c07efc5729a4b8fd8b", "st316", "st277"),
 }
@@ -95,6 +95,10 @@ class Migration316(unittest.TestCase):
         self.assertIn("v_fraga:=zeus_cockpit_agarja_316(r.pr_nummer,r.sha,r.auto_bevis->'merge_identity');", tillagg)
         self.assertIn("update zeus_agarbeslut set status='verkstalld'", tillagg)
         self.assertIn(" where id=v_fraga and status='ja';", tillagg)
+        # Codex P1 (#827): ett fynd efter ja:et eller en saknad kvalitetsbedömning stoppar vägen (fail-closed).
+        self.assertIn("\n      and r.auto_bevis#>'{kvalitet,blockerande_fynd}'='false'::jsonb\n", tillagg)
+        self.assertLess(tillagg.index("blockerande_fynd}'='false'"), tillagg.index("v_fraga:=zeus_cockpit_agarja_316("))
+        self.assertNotIn("is distinct from 'true'", tillagg)
 
     def test_rapporten_tre_andringar(self):
         r277 = funktion(M277, "zeus_cockpit_rapportera_272")
@@ -149,9 +153,9 @@ class Migration316(unittest.TestCase):
         self.assertIn("for pass in 1 .. 2 loop", ATER)
 
     def test_mutationsprov_och_kedjan(self):
-        self.assertEqual(len(re.findall(r"^select pg_temp\.(?:mutera316|rott)\(", PROV, re.M)), 27)
+        self.assertEqual(len(re.findall(r"^select pg_temp\.(?:mutera316|rott)\(", PROV, re.M)), 29)
         self.assertIn("mergevakt_cockpit_ja_316.sql", KEDJA)
-        self.assertIn("st316:21/21", KEDJA)
+        self.assertIn("st316:22/22", KEDJA)
         self.assertIn("supabase/rollback/316_mergevakt_cockpit_ja.sql", KEDJA)
         self.assertIn("cockpit_mergebevis_277.sql", KEDJA.split('db316="', 1)[1])
         for namn, (fore, ny, _, _) in ERSATTA.items():
