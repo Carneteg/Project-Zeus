@@ -1222,9 +1222,10 @@ ater314_okand "ändrad kontrolltrigger" \
   "drop trigger zeus_ddl_drift_kvitto_314 on zeus_ddl_logg; create constraint trigger zeus_ddl_drift_kvitto_314 after insert on zeus_ddl_logg deferrable initially deferred for each row when (new.utanfor_flodet and new.arende_id is null) execute function zeus_ddl_drift_kvitto_314();" \
   "triggern zeus_ddl_drift_kvitto_314 har en okänd källtext" \
   "återställning 314: triggern zeus_ddl_drift_kvitto_314 har en okänd källtext"
-# 316: ägarens Cockpit-ja räcker för en skyddad merge (Tobias 2026-11-14: "Ja i Cockpit + följdmigration" och "Bygg ihop
-# allt i 316"): Cockpit (272) frågar ägaren om en C-listad PR med grön CI utan kvalitetsbevis, en äldre heads fråga
-# blir inaktuell, och mergevakten godtar ägarens headbundna ja plus grön CI och gör frågan verkställd. I en kastbar
+# 316: ägarens Cockpit-ja för en skyddad merge (Tobias 2026-11-14: "Ja i Cockpit + följdmigration" och "Bygg ihop
+# allt i 316"; 2026-11-15: "Följ Codex"): Cockpit (272) frågar ägaren om en C-listad PR med grön CI före det
+# fullständiga kvalitetsbeviset, en äldre heads fråga blir inaktuell, och mergevakten verkställer ägarens headbundna ja
+# bara med grön CI och giltig kvalitet (isolerad_provning och rollback true); ja:et ersätter aldrig beviset. I en kastbar
 # kopia: självtestet, mutationsproven (varje skyddat fall fångas), återställningen (277:s vakt, rapport och 272:s
 # självtest ordagrant, md5 och rättigheter, hjälpfunktionen och självtestet borta, 272:s självtest och 277:s prov
 # gröna), återställningen igen (ingen ersättning), en ny körning av 316, en andra körning (idempotent), självtestet
@@ -1284,8 +1285,8 @@ dropdb -- "$db316f"
 n316=$(printf '%s\n' "$a316" | grep -c ' fångas av ' || true)
 v316=$(grep -cE '^select pg_temp\.(mutera316|rott)\(' "$DIR/mergevakt_cockpit_ja_316.sql")
 fore316lage='fda35687a0849e1e4a1745b1a4347e50:{postgres=X/postgres}:1863c2c6cb1d36b06ff1af4881cbdeb5:2d12f3409377b9c2e1dd8962470fcfe3:{postgres=X/postgres,service_role=X/postgres}'
-ny316lage='ffde6c9234bcd68e496397731de705d8:{postgres=X/postgres}:e22aaec55df1f69a7c7acdb45f326e2c:943027b2413229c07efc5729a4b8fd8b:{postgres=X/postgres,service_role=X/postgres}'
-if [ "$(printf '%s\n' "$a316" | grep -cx 'st316:23/23')" = "2" ] && [ "$n316" = "$v316" ] \
+ny316lage='f766d5de6f6984acbdcd848ae7e52f29:{postgres=X/postgres}:ec16b816d863d0c880bd8ee116a9e63c:943027b2413229c07efc5729a4b8fd8b:{postgres=X/postgres,service_role=X/postgres}'
+if [ "$(printf '%s\n' "$a316" | grep -cx 'st316:25/25')" = "2" ] && [ "$n316" = "$v316" ] \
    && printf '%s\n' "$a316" | grep -qx "efter_ater:$fore316lage:0" \
    && [ "$(printf '%s\n' "$a316" | grep -E '^st272:' | awk -F'[:/]' '$2==$3 && $3>0' | wc -l)" = "2" ] \
    && printf '%s\n' "$a316" | grep -qx 'prov277:ok' \
@@ -1294,10 +1295,10 @@ if [ "$(printf '%s\n' "$a316" | grep -cx 'st316:23/23')" = "2" ] && [ "$n316" = 
    && printf '%s\n' "$a316" | grep -qx "efter_om:$ny316lage:2" \
    && printf '%s\n' "$a316" | grep -q 'redan 316:s version' \
    && [ "$okand316" = "stannade" ] && [ -n "$o316f" ] && [ "$o316f" = "$o316e" ] \
-   && [ "${o316e%%:*}" != "ffde6c9234bcd68e496397731de705d8" ] && [ "${o316e##*:}" = "2" ] \
+   && [ "${o316e%%:*}" != "f766d5de6f6984acbdcd848ae7e52f29" ] && [ "${o316e##*:}" = "2" ] \
    && [ "$fore316" = "stannade" ] && [ -n "$f316f" ] && [ "$f316f" = "$f316e" ] \
    && [ "${f316e%%:*}" != "fda35687a0849e1e4a1745b1a4347e50" ] && [ "${f316e##*:}" = "0" ]; then
-  echo "316: självtest 23/23, mutationsprov $n316/$v316, återställning till 277 (272:s självtest och 277:s prov gröna), återställning igen utan ersättning, omkörning, självtest 23/23 och 272:s självtest igen, okänd källa stoppar återställningen och 316 ok"
+  echo "316: självtest 25/25, mutationsprov $n316/$v316, återställning till 277 (272:s självtest och 277:s prov gröna), återställning igen utan ersättning, omkörning, självtest 25/25 och 272:s självtest igen, okänd källa stoppar återställningen och 316 ok"
 else
   echo "316 (mutationsprov $n316/$v316): $a316; okänd källa: $okand316 ($o316f -> $o316e); före 316: $fore316 ($f316f -> $f316e)" >&2; fail=1
 fi
@@ -1309,7 +1310,7 @@ egen316=""
 for variant in agarja sjalvtest; do
   case $variant in
     agarja) fn='zeus_cockpit_agarja_316(integer,text,jsonb)'; andra='-- 277:s exakta GitHub-identitet'; ratt='c205dbbaaf73f66565885cd6f6f62967'; pos=1 ;;
-    *) fn='zeus_selftest_mergevakt_cockpit_ja_316()'; andra='-- 1: källorna och ägaradressen.'; ratt='b05f5495e2508fc5b74cd0d22ddd9a00'; pos=2 ;;
+    *) fn='zeus_selftest_mergevakt_cockpit_ja_316()'; andra='-- 1: källorna och ägaradressen.'; ratt='7fe0565892f30002815faf0c1e3b16db'; pos=2 ;;
   esac
   for fil in migrations rollback; do
     for mut in utan med; do
@@ -1479,4 +1480,143 @@ if [ "$(printf '%s\n' "$a317" | grep -cx 'st317:18/18')" = "2" ] && [ "$n317" = 
 else
   echo "317 (mutationsprov $n317/$v317): $a317; commit: $commit317; okänd källa:$okand317; före 317:$fore317" >&2; fail=1
 fi
+# 318: Projektresan del 1, "Rapporten kan inte dö tyst" (Tobias: "Påbörja sen 318"). I en kastbar kopia: självtestet
+# 19/19, mutationsprovet (tests/db/rapport_loppande_318.sql), återställningen (265:s två funktioner ordagrant, 318:s
+# funktioner, trigger och vy bort, tabellen kvar), återställningen igen utan ersättning, två körningar av 318 och
+# självtestet igen.
+db318="${DB}_318_$$"
+createdb --template="$DB" -- "$db318"
+st318="select 'st318:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_rapport_loppande_318();"
+lage318="(select md5(prosrc) from pg_proc where oid = 'zeus_projektanalys_begar(uuid,text)'::regprocedure) || ':' || (select md5(prosrc) from pg_proc where oid = 'zeus_projektanalys_ur_uppdrag()'::regprocedure) || ':' || (select count(*) from pg_proc where proname like 'zeus\_projektanalys\_%' and (proname like '%\_318' or proname in ('zeus_projektanalys_avsnitt_spara', 'zeus_projektanalys_delsvar_spara'))) || ':' || (select count(*) from pg_trigger where tgname = 'zeus_projektanalys_ur_uppdrag_z318') || ':' || (to_regclass('zeus_projektanalys_delrapport') is not null) || ':' || (to_regclass('zeus_projektanalys_avsnitt') is not null)"
+if ! a318=$({ echo "$st318";
+            cat "$DIR/rapport_loppande_318.sql"; echo;
+            cat "$REPO/supabase/rollback/318_rapport_loppande.sql"; echo;
+            echo "select 'efter_ater:' || $lage318;";
+            echo "select 'st237:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_projektimport_237();";
+            echo "select 'st265:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_avsikt_265();";
+            cat "$REPO/supabase/rollback/318_rapport_loppande.sql"; echo;
+            echo "select 'efter_ater2:' || $lage318;";
+            cat "$REPO/supabase/migrations/318_rapport_loppande.sql"; echo;
+            cat "$REPO/supabase/migrations/318_rapport_loppande.sql"; echo;
+            echo "select 'efter_om:' || $lage318;";
+            echo "$st318"; } \
+          | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db318" 2>&1); then
+  echo "318 mutationsprov, återställning och omkörning misslyckades: $a318" >&2; fail=1
+fi
+dropdb -- "$db318"
+n318=$(printf '%s\n' "$a318" | grep -c ' fångas av ' || true)
+v318=$(grep -cE '^select pg_temp\.(mutera318|mutera318_vy|rott)\(' "$DIR/rapport_loppande_318.sql")
+f265="0e827d4e5594c5c12c42706255fff5c1:04955e2d7a84a9b406e491269765aa68"
+if [ "$(printf '%s\n' "$a318" | grep -cx 'st318:19/19')" = "2" ] && [ "$n318" = "$v318" ] \
+   && printf '%s\n' "$a318" | grep -qx "efter_ater:$f265:1:0:false:true" \
+   && printf '%s\n' "$a318" | grep -qx "efter_ater2:$f265:1:0:false:true" \
+   && [ "$(printf '%s\n' "$a318" | grep -E '^st(237|265):' | awk -F'[:/]' '$2==$3 && $3>0' | wc -l)" = "2" ] \
+   && printf '%s\n' "$a318" | grep -q 'zeus_projektanalys_begar är redan 265:s version' \
+   && printf '%s\n' "$a318" | grep -qE '^efter_om:[0-9a-f]{32}:[0-9a-f]{32}:12:1:true:true$' \
+   && ! printf '%s\n' "$a318" | grep -qE "^efter_om:$f265:"; then
+  echo "318: självtest 19/19, mutationsprov $n318/$v318, återställning till 265 (237:s och 265:s självtest gröna, tabellen kvar), återställning igen utan ersättning, två körningar och självtest 19/19 igen ok"
+else
+  echo "318 (mutationsprov $n318/$v318): $a318" >&2; fail=1
+fi
+# Okänd källa före allt: efter återställningen (tabellen och dess vakt står kvar) ändras en kommentar i 265:s
+# zeus_projektanalys_begar. Migrationen, körd med psql -f utan -1, stannar då utan att skapa något 318-objekt, och
+# begar är orörd. Mutationsprov: med kontrollen som notice går migrationen vidare och skapar 318:s objekt.
+db318k="${DB}_318k_$$"
+createdb --template="$DB" -- "$db318k"
+$Q -d "$db318k" -f "$REPO/supabase/rollback/318_rapport_loppande.sql" >/dev/null 2>&1
+$Q -d "$db318k" -c "do \$k\$ begin execute replace(pg_get_functiondef('zeus_projektanalys_begar(uuid,text)'::regprocedure), '-- 263: svaret lämnas i finish_task.summary', '-- 263 (ändrad): svaret lämnas i finish_task.summary'); end \$k\$;" >/dev/null
+k318f=$(psql -X -q -A -t -d "$db318k" -c "select $lage318")
+if k318=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db318k" -f "$REPO/supabase/migrations/318_rapport_loppande.sql" 2>&1); then
+  okand318="gick igenom"
+else
+  case "$k318" in *"zeus_projektanalys_begar har en okänd källtext"*"före ändringen"*) okand318="stannade" ;; *) okand318="föll av annat skäl: $k318" ;; esac
+fi
+k318e=$(psql -X -q -A -t -d "$db318k" -c "select $lage318")
+m318k=$(mktemp)
+sed "s/raise exception '318: zeus_projektanalys_begar har en okänd källtext/raise notice '318: zeus_projektanalys_begar har en okänd källtext/" \
+  "$REPO/supabase/migrations/318_rapport_loppande.sql" > "$m318k"
+psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db318k" -f "$m318k" >/dev/null 2>&1 || true
+rm -f "$m318k"
+k318m=$(psql -X -q -A -t -d "$db318k" -c "select $lage318")
+dropdb -- "$db318k"
+case "$k318e" in *":04955e2d7a84a9b406e491269765aa68:1:0:false:true") k318ror="ja" ;; *) k318ror="nej" ;; esac
+if [ "$okand318" = "stannade" ] && [ -n "$k318f" ] && [ "$k318f" = "$k318e" ] && [ "$k318ror" = "ja" ] \
+   && [ "${k318e%%:*}" != "0e827d4e5594c5c12c42706255fff5c1" ] && [ "$k318m" != "$k318e" ]; then
+  echo "318: okänd källa i zeus_projektanalys_begar stoppar migrationen före allt (inga 318-objekt skapade), mutationsprov 1/1 (utan kontrollen: $k318m)"
+else
+  echo "318 okänd källa: $okand318 ($k318f -> $k318e), mutation: $k318m" >&2; fail=1
+fi
+# Okänd källa i en 318-funktion (zeus_projektanalys_avsnitt_skriv_318 med en ändrad kommentar): återställningen stannar
+# innan något ändras (begar och ur_uppdrag förblir 318:s, triggern och vyn kvar). Mutationsprov: med kontrollen som
+# notice går återställningen vidare.
+db318a="${DB}_318a_$$"
+createdb --template="$DB" -- "$db318a"
+$Q -d "$db318a" -c "do \$a\$ begin execute replace(pg_get_functiondef('zeus_projektanalys_avsnitt_skriv_318(uuid,text,jsonb,text,integer)'::regprocedure), '-- Ingen hemlighet sparas', '-- Ingen hemlighet (ändrad) sparas'); end \$a\$;" >/dev/null
+a318f=$(psql -X -q -A -t -d "$db318a" -c "select $lage318")
+if a318o=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db318a" -f "$REPO/supabase/rollback/318_rapport_loppande.sql" 2>&1); then
+  okand318a="gick igenom"
+else
+  case "$a318o" in *"zeus_projektanalys_avsnitt_skriv_318(uuid,text,jsonb,text,integer) har en okänd källtext"*) okand318a="stannade" ;; *) okand318a="föll av annat skäl: $a318o" ;; esac
+fi
+a318e=$(psql -X -q -A -t -d "$db318a" -c "select $lage318")
+m318a=$(mktemp)
+sed "s/raise exception 'återställning 318: % har en okänd källtext/raise notice 'återställning 318: % har en okänd källtext/" \
+  "$REPO/supabase/rollback/318_rapport_loppande.sql" > "$m318a"
+psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db318a" -f "$m318a" >/dev/null 2>&1 || true
+rm -f "$m318a"
+a318m=$(psql -X -q -A -t -d "$db318a" -c "select $lage318")
+dropdb -- "$db318a"
+if [ "$okand318a" = "stannade" ] && [ -n "$a318f" ] && [ "$a318f" = "$a318e" ] && [ "${a318e#*:*:}" = "12:1:true:true" ] \
+   && [ "$a318m" = "$f265:1:0:false:true" ]; then
+  echo "318: en ändrad 318-funktion stoppar återställningen utan att något ändras, mutationsprov 1/1"
+else
+  echo "318 återställning med okänd källa: $okand318a ($a318f -> $a318e), mutation: $a318m" >&2; fail=1
+fi
+# En befintlig tabell zeus_projektanalys_avsnitt med andra regler: efter återställningen (tabellen och vakten står kvar)
+# tas en regel bort (unik, check, främmande nyckel), identity tas bort, RLS stängs av, 318:s policy ändras till
+# USING (true) eller en extra permissiv policy läggs till. Migrationen stannar då före allt utan att skapa något
+# 318-objekt. Mutationsprov: med var och en av de fem kontrollerna som notice går migrationen vidare och skapar 318:s objekt.
+prov318t() {
+  dbt="${DB}_318t_$$"
+  createdb --template="$DB" -- "$dbt"
+  $Q -d "$dbt" -f "$REPO/supabase/rollback/318_rapport_loppande.sql" >/dev/null 2>&1
+  $Q -d "$dbt" -c "$2" >/dev/null
+  tf=$(psql -X -q -A -t -d "$dbt" -c "select $lage318")
+  if to=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$dbt" -f "$REPO/supabase/migrations/318_rapport_loppande.sql" 2>&1); then
+    tu="gick igenom"
+  else
+    case "$to" in *"$3"*"före ändringen. Ingenting ändrat."*) tu="stannade" ;; *) tu="föll av annat skäl: $to" ;; esac
+  fi
+  te=$(psql -X -q -A -t -d "$dbt" -c "select $lage318")
+  tm=$(mktemp)
+  sed "s/raise exception '318: tabellen zeus_projektanalys_avsnitt $4/raise notice '318: tabellen zeus_projektanalys_avsnitt $4/" \
+    "$REPO/supabase/migrations/318_rapport_loppande.sql" > "$tm"
+  psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$dbt" -f "$tm" >/dev/null 2>&1 || true
+  rm -f "$tm"
+  tmu=$(psql -X -q -A -t -d "$dbt" -c "select $lage318")
+  dropdb -- "$dbt"
+  if [ "$tu" = "stannade" ] && [ "$tf" = "$f265:1:0:false:true" ] && [ "$te" = "$tf" ] \
+     && printf '%s\n' "$tmu" | grep -qE '^[0-9a-f]{32}:[0-9a-f]{32}:12:1:true:true$' && [ "${tmu%%:*}" != "${f265%%:*}" ]; then
+    echo "318: en befintlig tabell med $1 stoppar migrationen före allt (inga 318-objekt skapade); utan kontrollen går den igenom"
+    t318=$((t318 + 1))
+  else
+    echo "318 befintlig tabell med $1: $tu ($tf -> $te), mutation: $tmu" >&2; fail=1
+  fi
+}
+t318=0
+prov318t "en borttagen unik regel" "alter table zeus_projektanalys_avsnitt drop constraint zeus_projektanalys_avsnitt_ett_per_forsok" \
+  "har andra regler" "har andra regler"
+prov318t "en borttagen check-regel" "alter table zeus_projektanalys_avsnitt drop constraint zeus_projektanalys_avsnitt_md5" \
+  "har andra regler" "har andra regler"
+prov318t "en borttagen främmande nyckel" "alter table zeus_projektanalys_avsnitt drop constraint zeus_projektanalys_avsnitt_task_id_fkey" \
+  "har andra regler" "har andra regler"
+prov318t "en borttagen identity" "alter table zeus_projektanalys_avsnitt alter column id drop identity" \
+  "har en annan identity eller not null" "har en annan identity"
+prov318t "RLS avstängd" "alter table zeus_projektanalys_avsnitt disable row level security" \
+  "saknar RLS" "saknar RLS"
+prov318t "318:s policy ändrad till USING (true)" "alter policy zeus_projektanalys_avsnitt_agaren_laser on zeus_projektanalys_avsnitt using (true)" \
+  "har en ändrad policy" "har en ändrad policy"
+prov318t "en extra permissiv policy" "create policy zeus_prov_318_extra on zeus_projektanalys_avsnitt for select to authenticated using (true)" \
+  "har andra policyer" "har andra policyer"
+[ "$t318" = "7" ] || { echo "318 befintlig tabell: $t318 av 7 prov gröna" >&2; fail=1; }
 exit $fail
