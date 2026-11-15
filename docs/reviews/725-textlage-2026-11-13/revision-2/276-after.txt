@@ -1,0 +1,2 @@
+1
+psql:tests/db/granskare_valfri_276.sql:41: NOTICE:  276: 28 verkans-/regressionsprov godkända; byggstart ger inget leveransgodkännande

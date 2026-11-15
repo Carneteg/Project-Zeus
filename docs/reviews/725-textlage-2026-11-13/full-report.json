@@ -1,0 +1,198 @@
+{
+  "scope": "full local migrations, standard Supabase stubs; no live auth or dispatch",
+  "candidate_sha256": {
+    "install.sql": "973a7db9079a6f9a34101d9ce90114a789a67e42cd53c6fefb5fb0b87e31fce5",
+    "rollback.sql": "78063e13b7033d9b4f1bedfc3314c5fa29f76605a293f4f0b38a8543da8124dd"
+  },
+  "checks": [
+    {
+      "name": "original ordering bug in full schema",
+      "ok": true,
+      "proof": {
+        "assertions": [
+          "RPC ACL preserved",
+          "eligible after trigger returned",
+          "no immediate request",
+          "one retry epoch",
+          "pending and leaves error queue",
+          "previous cost and token history retained",
+          "view ACL owner and invoker preserved"
+        ]
+      }
+    },
+    {
+      "name": "candidate success",
+      "ok": true,
+      "proof": {
+        "assertions": [
+          "RPC ACL preserved",
+          "expected own request count",
+          "no real dispatch",
+          "one retry epoch",
+          "owner RLS stream shows request",
+          "pending and leaves error queue",
+          "previous cost and token history retained",
+          "request event created",
+          "view ACL owner and invoker preserved"
+        ]
+      }
+    },
+    {
+      "name": "candidate molnet_av",
+      "ok": true,
+      "proof": {
+        "assertions": [
+          "RPC ACL preserved",
+          "expected own request count",
+          "no real dispatch",
+          "one retry epoch",
+          "pending and leaves error queue",
+          "previous cost and token history retained",
+          "task linked reason",
+          "view ACL owner and invoker preserved"
+        ]
+      }
+    },
+    {
+      "name": "candidate vaxeln_av",
+      "ok": true,
+      "proof": {
+        "assertions": [
+          "RPC ACL preserved",
+          "expected own request count",
+          "no real dispatch",
+          "one retry epoch",
+          "pending and leaves error queue",
+          "previous cost and token history retained",
+          "task linked reason",
+          "view ACL owner and invoker preserved"
+        ]
+      }
+    },
+    {
+      "name": "candidate nodstopp",
+      "ok": true,
+      "proof": {
+        "assertions": [
+          "RPC ACL preserved",
+          "expected own request count",
+          "no real dispatch",
+          "one retry epoch",
+          "pending and leaves error queue",
+          "previous cost and token history retained",
+          "task linked reason",
+          "view ACL owner and invoker preserved"
+        ]
+      }
+    },
+    {
+      "name": "candidate molnexekveraren_avstangd",
+      "ok": true,
+      "proof": {
+        "assertions": [
+          "RPC ACL preserved",
+          "expected own request count",
+          "no real dispatch",
+          "one retry epoch",
+          "pending and leaves error queue",
+          "previous cost and token history retained",
+          "task linked reason",
+          "view ACL owner and invoker preserved"
+        ]
+      }
+    },
+    {
+      "name": "candidate annan_exekverare_pa",
+      "ok": true,
+      "proof": {
+        "assertions": [
+          "RPC ACL preserved",
+          "expected own request count",
+          "no real dispatch",
+          "one retry epoch",
+          "pending and leaves error queue",
+          "previous cost and token history retained",
+          "task linked reason",
+          "view ACL owner and invoker preserved"
+        ]
+      }
+    },
+    {
+      "name": "candidate korning_pagar",
+      "ok": true,
+      "proof": {
+        "assertions": [
+          "RPC ACL preserved",
+          "expected own request count",
+          "no real dispatch",
+          "one retry epoch",
+          "pending and leaves error queue",
+          "previous cost and token history retained",
+          "task linked reason",
+          "view ACL owner and invoker preserved"
+        ]
+      }
+    },
+    {
+      "name": "candidate manadstak",
+      "ok": true,
+      "proof": {
+        "assertions": [
+          "RPC ACL preserved",
+          "expected own request count",
+          "no real dispatch",
+          "one retry epoch",
+          "pending and leaves error queue",
+          "previous cost and token history retained",
+          "task linked reason",
+          "view ACL owner and invoker preserved"
+        ]
+      }
+    },
+    {
+      "name": "candidate uppdrag_ej_valt",
+      "ok": true,
+      "proof": {
+        "assertions": [
+          "RPC ACL preserved",
+          "expected own request count",
+          "no real dispatch",
+          "one retry epoch",
+          "pending and leaves error queue",
+          "previous cost and token history retained",
+          "task linked reason",
+          "view ACL owner and invoker preserved"
+        ]
+      }
+    },
+    {
+      "name": "candidate idempotence and exact rollback",
+      "ok": true,
+      "proof": {
+        "assertions": [
+          "original RPC restored",
+          "original view restored"
+        ]
+      }
+    },
+    {
+      "name": "real owner guard denies nonowner",
+      "ok": true,
+      "proof": {
+        "assertions": [
+          "no epoch from denied call",
+          "nonowner RLS cannot see events"
+        ]
+      }
+    }
+  ],
+  "result": "passed",
+  "integrated_main": "13dc6de0fd7fbfb0c65c44e00ed742ab96d4f786",
+  "migration_count": 280,
+  "full_assertions": 84,
+  "minimal_regression": {
+    "checks": 56,
+    "result": "passed"
+  },
+  "local_resources_removed": true
+}

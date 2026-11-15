@@ -1,0 +1,241 @@
+{
+  "scope": "minimal local SQL fixture; no Supabase/model execution",
+  "checks": [
+    {
+      "name": "local socket and own data directory",
+      "ok": true
+    },
+    {
+      "name": "original reproduces queued task with no immediate dispatch",
+      "ok": true
+    },
+    {
+      "name": "original becomes eligible only after trigger has returned",
+      "ok": true
+    },
+    {
+      "name": "RPC execute ACL unchanged",
+      "ok": true
+    },
+    {
+      "name": "retry returns existing contract ready",
+      "ok": true
+    },
+    {
+      "name": "dispatch count ready",
+      "ok": true
+    },
+    {
+      "name": "cost/token history retained ready",
+      "ok": true
+    },
+    {
+      "name": "one retry epoch ready",
+      "ok": true
+    },
+    {
+      "name": "owner stream says requested, never started",
+      "ok": true
+    },
+    {
+      "name": "second click cannot retry twice ready",
+      "ok": true
+    },
+    {
+      "name": "retry returns existing contract molnet_av",
+      "ok": true
+    },
+    {
+      "name": "dispatch count molnet_av",
+      "ok": true
+    },
+    {
+      "name": "cost/token history retained molnet_av",
+      "ok": true
+    },
+    {
+      "name": "one retry epoch molnet_av",
+      "ok": true
+    },
+    {
+      "name": "task-linked blocked reason molnet_av",
+      "ok": true
+    },
+    {
+      "name": "owner stream shows blocked retry molnet_av",
+      "ok": true
+    },
+    {
+      "name": "second click cannot retry twice molnet_av",
+      "ok": true
+    },
+    {
+      "name": "retry returns existing contract korning_pagar",
+      "ok": true
+    },
+    {
+      "name": "dispatch count korning_pagar",
+      "ok": true
+    },
+    {
+      "name": "cost/token history retained korning_pagar",
+      "ok": true
+    },
+    {
+      "name": "one retry epoch korning_pagar",
+      "ok": true
+    },
+    {
+      "name": "task-linked blocked reason korning_pagar",
+      "ok": true
+    },
+    {
+      "name": "owner stream shows blocked retry korning_pagar",
+      "ok": true
+    },
+    {
+      "name": "second click cannot retry twice korning_pagar",
+      "ok": true
+    },
+    {
+      "name": "retry returns existing contract manadstak",
+      "ok": true
+    },
+    {
+      "name": "dispatch count manadstak",
+      "ok": true
+    },
+    {
+      "name": "cost/token history retained manadstak",
+      "ok": true
+    },
+    {
+      "name": "one retry epoch manadstak",
+      "ok": true
+    },
+    {
+      "name": "task-linked blocked reason manadstak",
+      "ok": true
+    },
+    {
+      "name": "owner stream shows blocked retry manadstak",
+      "ok": true
+    },
+    {
+      "name": "second click cannot retry twice manadstak",
+      "ok": true
+    },
+    {
+      "name": "retry returns existing contract nodstopp",
+      "ok": true
+    },
+    {
+      "name": "dispatch count nodstopp",
+      "ok": true
+    },
+    {
+      "name": "cost/token history retained nodstopp",
+      "ok": true
+    },
+    {
+      "name": "one retry epoch nodstopp",
+      "ok": true
+    },
+    {
+      "name": "task-linked blocked reason nodstopp",
+      "ok": true
+    },
+    {
+      "name": "owner stream shows blocked retry nodstopp",
+      "ok": true
+    },
+    {
+      "name": "second click cannot retry twice nodstopp",
+      "ok": true
+    },
+    {
+      "name": "dispatch failure preserves pending retry",
+      "ok": true
+    },
+    {
+      "name": "failed trigger saves task-linked SQLSTATE",
+      "ok": true
+    },
+    {
+      "name": "failed trigger leaves no phantom request",
+      "ok": true
+    },
+    {
+      "name": "owner stream exposes dispatch failure",
+      "ok": true
+    },
+    {
+      "name": "non-owner still denied",
+      "ok": true
+    },
+    {
+      "name": "denied call writes nothing",
+      "ok": true
+    },
+    {
+      "name": "dismiss still cancels without dispatch",
+      "ok": true
+    },
+    {
+      "name": "unselected task gets honest unknown reason",
+      "ok": true
+    },
+    {
+      "name": "two concurrent owners produce one successful retry",
+      "ok": true
+    },
+    {
+      "name": "concurrent retry dispatches exactly once",
+      "ok": true
+    },
+    {
+      "name": "view remains security invoker",
+      "ok": true
+    },
+    {
+      "name": "owner stream never exposes arbitrary error payload",
+      "ok": true
+    },
+    {
+      "name": "event stream has stable unique UUID identifiers",
+      "ok": true
+    },
+    {
+      "name": "invalid action still rejected",
+      "ok": true
+    },
+    {
+      "name": "invalid action produces no retry epoch",
+      "ok": true
+    },
+    {
+      "name": "install idempotent",
+      "ok": true
+    },
+    {
+      "name": "rollback restores original function body and ACL",
+      "ok": true
+    },
+    {
+      "name": "rollback restores original selection timing",
+      "ok": true
+    }
+  ],
+  "source_sha256": {
+    "rpc": "ff21bb5030f3ed6fa22fa6e8270e2260e467801d93b1e11171bd2cf776be99cc",
+    "selector": "f2a7ca75bba0175a20477336bb6a0a59537a7086761ecc1b8b811811f15537ce",
+    "trigger": "32ab8d0b757b9fc66cc80f48979e90ead2ee403b6d632de3f145129568d1ab81",
+    "scheduler": "6ccd4a80a06b0bf48068e1647a6d28c622d1bd66e6c46510842984afb45a2750"
+  },
+  "candidate_sha256": {
+    "install.sql": "973a7db9079a6f9a34101d9ce90114a789a67e42cd53c6fefb5fb0b87e31fce5",
+    "rollback.sql": "78063e13b7033d9b4f1bedfc3314c5fa29f76605a293f4f0b38a8543da8124dd"
+  },
+  "result": "passed",
+  "cleanup": true
+}
