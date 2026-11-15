@@ -1629,7 +1629,7 @@ prov318t "en extra permissiv policy" "create policy zeus_prov_318_extra on zeus_
   "har andra policyer" "har andra policyer"
 [ "$t318" = "7" ] || { echo "318 befintlig tabell: $t318 av 7 prov gröna" >&2; fail=1; }
 # 319: uppföljningen av 318 (Qodos fynd på #826; Tobias: "påbörja 1 och 2"). Körs sist, på kedjan med 318 som i
-# drift. I en kastbar kopia: 319, självtestet 10/10, 318:s självtest 19/19 med 319, varje självtest i kedjan med 319
+# drift. I en kastbar kopia: 319, självtestet 11/11, 318:s självtest 19/19 med 319, varje självtest i kedjan med 319
 # (som nattkörningen), mutationsprovet (tests/db/rapport_uppfoljning_319.sql), återställningen (318:s fyra funktioner
 # ordagrant, 319:s trigger och funktioner bort, manifestets tabell kvar, 318:s självtest 19/19), återställningen igen
 # utan ersättning, två körningar av 319 och självtestet igen.
@@ -1675,7 +1675,7 @@ done
 dropdb -- "$db319"
 n319=$(printf '%s\n' "$a319" | grep -c ' fångas av ' || true)
 v319=$(grep -cE '^select pg_temp\.(mutera319|rott)\(' "$DIR/rapport_uppfoljning_319.sql")
-if [ "$f318s" = "$f318" ] && [ "$(printf '%s\n' "$a319" | grep -cx 'st319:10/10')" = "2" ] && [ "$n319" = "$v319" ] \
+if [ "$f318s" = "$f318" ] && [ "$(printf '%s\n' "$a319" | grep -cx 'st319:11/11')" = "2" ] && [ "$n319" = "$v319" ] \
    && [ "$(printf '%s\n' "$a319" | grep -cx 'st318:19/19')" = "2" ] && [ -z "$r319" ] \
    && printf '%s\n' "$a319" | grep -qx "fore:$f318:0:0:false" \
    && printf '%s\n' "$a319" | grep -qx "efter_ater:$f318:1:0:true" \
@@ -1683,7 +1683,7 @@ if [ "$f318s" = "$f318" ] && [ "$(printf '%s\n' "$a319" | grep -cx 'st319:10/10'
    && printf '%s\n' "$a319" | grep -q 'zeus_projektanalys_begar är redan 318:s version' \
    && printf '%s\n' "$a319" | grep -qE '^efter_om:([0-9a-f]{32}:){4}6:1:true$' \
    && ! printf '%s\n' "$a319" | grep -qE "^efter_om:$f318:"; then
-  echo "319: självtest 10/10, 318:s självtest 19/19 med 319, inget självtest i kedjan rött med 319 som var grönt utan (röda redan före i kopian: $(printf '%s' "$r319fore" | tr '\n' ' ')), mutationsprov $n319/$v319, återställning till 318 (tabellen kvar), återställning igen utan ersättning, två körningar och självtest 10/10 igen ok"
+  echo "319: självtest 11/11, 318:s självtest 19/19 med 319, inget självtest i kedjan rött med 319 som var grönt utan (röda redan före i kopian: $(printf '%s' "$r319fore" | tr '\n' ' ')), mutationsprov $n319/$v319, återställning till 318 (tabellen kvar), återställning igen utan ersättning, två körningar och självtest 11/11 igen ok"
 else
   echo "319 (mutationsprov $n319/$v319, röda självtest:${r319:- inga}): $a319" >&2; fail=1
 fi
@@ -1734,33 +1734,53 @@ prov319k "en ändrad 319-funktion (återställningen)" "$REPO/supabase/rollback/
 prov319k "en ändrad 318-funktion som 319 ersätter (migrationen)" "$m319" \
   "do \$a\$ begin execute replace(pg_get_functiondef('zeus_projektanalys_avsnitt_skriv_318(uuid,text,jsonb,text,integer)'::regprocedure), '-- Ingen hemlighet sparas', '-- Ingen hemlighet (ändrad) sparas'); end \$a\$;" nej \
   "zeus_projektanalys_avsnitt_skriv_318(uuid,text,jsonb,text,integer) har en okänd källtext" "319: % har en okänd källtext"
-[ "$k319" = "5" ] || { echo "319 okänd källa: $k319 av 5 prov gröna" >&2; fail=1; }
-# Manifestets index (Codex på #832): med 319 installerad och project_id-indexet borttaget stannar en ny körning av
-# 319 vid källkontrollen ("har andra index", Ingenting ändrat) och indexet saknas fortfarande. Mutationsprov: med
-# kontrollen som notice går körningen igenom och skapar indexet igen.
-dbi="${DB}_319i_$$"
-createdb --template="$DB" -- "$dbi"
-$Q -d "$dbi" -f "$m319" >/dev/null
-$Q -d "$dbi" -c "drop index zeus_projektanalys_fortsattning_project_id_idx" >/dev/null
+# Manifestets tabell (Codex på #832): med 319 installerad och tabellen ändrad (project_id-indexet borttaget, skapad_at
+# utan default eller med ett annat default) stannar en ny körning av 319 vid källkontrollen (Ingenting ändrat) och
+# ändringen står kvar. Mutationsprov: med kontrollen som notice går körningen igenom.
+prov319t() {
+  # $1 namn, $2 sql efter 319, $3 felets text, $4 kontrollens raise-text, $5 mätning, $6 väntat efter stoppet
+  dbi="${DB}_319t_$$"
+  createdb --template="$DB" -- "$dbi"
+  $Q -d "$dbi" -f "$m319" >/dev/null
+  $Q -d "$dbi" -c "$2" >/dev/null
+  if io=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$dbi" -f "$m319" 2>&1); then
+    iu="gick igenom"
+  else
+    case "$io" in *"$3"*"Ingenting ändrat."*) iu="stannade" ;; *) iu="föll av annat skäl: $io" ;; esac
+  fi
+  ie=$(psql -X -q -A -t -d "$dbi" -c "$5")
+  im=$(mktemp)
+  sed "s/raise exception '$4/raise notice '$4/" "$m319" > "$im"
+  if cmp -s "$m319" "$im"; then iu="mutationen ändrade inget"; fi
+  if psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$dbi" -f "$im" >/dev/null 2>&1; then imu="gick igenom"; else imu="stannade"; fi
+  rm -f "$im"
+  dropdb -- "$dbi"
+  if [ "$iu" = "stannade" ] && [ "$ie" = "$6" ] && [ "$imu" = "gick igenom" ]; then
+    echo "319: $1 stoppar migrationen före allt, mutationsprov 1/1"
+    t319=$((t319 + 1))
+  else
+    echo "319 $1: $iu ($ie), mutation: $imu" >&2; fail=1
+  fi
+}
+t319=0
 idx319="select 'idx:' || (to_regclass('zeus_projektanalys_fortsattning_project_id_idx') is not null)"
-if io=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$dbi" -f "$m319" 2>&1); then
-  iu="gick igenom"
-else
-  case "$io" in *"tabellen zeus_projektanalys_fortsattning har andra index"*"Ingenting ändrat."*) iu="stannade" ;; *) iu="föll av annat skäl: $io" ;; esac
-fi
-ie=$(psql -X -q -A -t -d "$dbi" -c "$idx319")
-im=$(mktemp)
-sed "s/raise exception '319: tabellen zeus_projektanalys_fortsattning har andra index/raise notice '319: tabellen zeus_projektanalys_fortsattning har andra index/" "$m319" > "$im"
-if cmp -s "$m319" "$im"; then iu="mutationen ändrade inget"; fi
-psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$dbi" -f "$im" >/dev/null 2>&1 || true
-rm -f "$im"
-imu=$(psql -X -q -A -t -d "$dbi" -c "$idx319")
-dropdb -- "$dbi"
-if [ "$iu" = "stannade" ] && [ "$ie" = "idx:false" ] && [ "$imu" = "idx:true" ]; then
-  echo "319: manifestets tabell utan project_id-index stoppar migrationen före allt, mutationsprov 1/1"
-else
-  echo "319 manifestets index: $iu ($ie), mutation: $imu" >&2; fail=1
-fi
+def319="select 'def:' || coalesce((select pg_get_expr(d.adbin, d.adrelid) from pg_attrdef d join pg_attribute a on a.attrelid = d.adrelid and a.attnum = d.adnum where d.adrelid = 'zeus_projektanalys_fortsattning'::regclass and a.attname = 'skapad_at'), '-')"
+prov319t "manifestets tabell utan project_id-index" "drop index zeus_projektanalys_fortsattning_project_id_idx" \
+  "tabellen zeus_projektanalys_fortsattning har andra index" "319: tabellen zeus_projektanalys_fortsattning har andra index" "$idx319" "idx:false"
+prov319t "manifestets skapad_at utan default" "alter table zeus_projektanalys_fortsattning alter column skapad_at drop default" \
+  "tabellen zeus_projektanalys_fortsattning har andra kolumner" "319: tabellen zeus_projektanalys_fortsattning har andra kolumner" "$def319" "def:-"
+prov319t "manifestets skapad_at med ett annat default" "alter table zeus_projektanalys_fortsattning alter column skapad_at set default now() - interval '1 day'" \
+  "tabellen zeus_projektanalys_fortsattning har andra kolumner" "319: tabellen zeus_projektanalys_fortsattning har andra kolumner" "$def319" "def:(now() - '1 day'::interval)"
+[ "$t319" = "3" ] || { echo "319 manifestets tabell: $t319 av 3 prov gröna" >&2; fail=1; }
+# Delsvarets signatur (Codex på #832): en ändrad zeus_projektanalys_delsvar_spara(uuid,text,uuid) stoppar 319:s
+# återställning, och 318:s gamla signatur med en ändrad källtext stoppar migrationen, innan något ändras.
+prov319k "en ändrad delsvarsfunktion med worker (återställningen)" "$REPO/supabase/rollback/319_rapport_uppfoljning.sql" \
+  "do \$a\$ begin execute replace(pg_get_functiondef('zeus_projektanalys_delsvar_spara(uuid,text,uuid)'::regprocedure), 'for update;', 'for update; -- ändrad'); end \$a\$;" ja \
+  "zeus_projektanalys_delsvar_spara(uuid,text,uuid) har en okänd källtext" "återställning 319: zeus_projektanalys_delsvar_spara(uuid,text,uuid) har en okänd källtext"
+prov319k "en ändrad gammal delsvarsfunktion (migrationen)" "$m319" \
+  "do \$a\$ begin execute replace(pg_get_functiondef('zeus_projektanalys_delsvar_spara(uuid,text)'::regprocedure), '''delsvar'');', '''delsvar''); -- ändrad'); end \$a\$;" nej \
+  "zeus_projektanalys_delsvar_spara(uuid,text) har en okänd källtext" "319: zeus_projektanalys_delsvar_spara(uuid,text) har en okänd källtext"
+[ "$k319" = "7" ] || { echo "319 okänd källa: $k319 av 7 prov gröna" >&2; fail=1; }
 # Låset (Qodo 3 på #826): medan en annan session har satt uppdraget till cancelled (inte committat) väntar
 # zeus_projektanalys_avsnitt_spara på uppdragets rad och nekar sedan ("kör inte (status cancelled)"); inget sparas.
 # Mutationsprov: utan for update läser anropet den gamla statusen running och sparar avsnittet medan ändringen pågår.

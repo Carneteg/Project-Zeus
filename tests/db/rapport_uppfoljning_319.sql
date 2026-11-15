@@ -1,5 +1,5 @@
 -- 319: mutationsprov för uppföljningen av 318 (Qodos fynd på #826). Självtestet zeus_selftest_rapport_uppfoljning_319
--- ska vara grönt i alla 10 delar. Varje mutation tar bort en av 319:s regler i den installerade funktionen och ska ge
+-- ska vara grönt i alla 11 delar. Varje mutation tar bort en av 319:s regler i den installerade funktionen och ska ge
 -- rött i just den delen; selftest.sh räknar raderna "... fångas av ...". Varje mutation görs i en egen transaktion och
 -- rullas tillbaka. Låset på uppdragets rad prövas med två sessioner i tests/db/selftest.sh. Körs av tests/db/selftest.sh.
 \set ON_ERROR_STOP on
@@ -11,7 +11,7 @@ begin
     if r.ok is not true then fel := fel || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
   end loop;
   if fel <> '' then raise exception '319: självtestet är rött: %', fel; end if;
-  if n <> 10 then raise exception '319: självtestet gav % rader, väntade 10', n; end if;
+  if n <> 11 then raise exception '319: självtestet gav % rader, väntade 11', n; end if;
 end $$;
 
 create function pg_temp.rott(p_mutation text, p_fall int[]) returns text language plpgsql as $$
@@ -152,4 +152,16 @@ rollback;
 begin;
 select pg_temp.mutera319('zeus_projektanalys_nekad_orsak_319(uuid,integer,text,text)', 'case when g[x.sti] ~',
                          'case when true or g[x.sti] ~', array[10], 'adminsidans sökväg oprövad');
+rollback;
+-- 20. Delsvaret prövar inte workern (318 som förut; Codex på #832): en annan worker sparar under det nya försöket.
+begin;
+select pg_temp.mutera319('zeus_projektanalys_delsvar_spara(uuid,text,uuid)',
+                         'if t.id is not null and (p_worker is null or t.claimed_by is distinct from p_worker) then',
+                         'if false then', array[11], 'delsvaret utan workerns identitet');
+rollback;
+-- 21. Den gamla signaturen utan worker finns kvar för service_role.
+begin;
+create function zeus_projektanalys_delsvar_spara(p_task uuid, p_text text) returns jsonb language sql as $$ select '{}'::jsonb $$;
+grant execute on function zeus_projektanalys_delsvar_spara(uuid, text) to service_role;
+select pg_temp.rott('delsvarets gamla signatur kvar', array[1]);
 rollback;

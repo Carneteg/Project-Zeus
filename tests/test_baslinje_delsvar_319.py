@@ -76,7 +76,8 @@ class DB(FakeDB):
             self.ordning.append(("rpc", args))
             if self.fel is not None:
                 raise self.fel
-            return types.SimpleNamespace(execute=lambda: Res({"kalla": "delsvar", "sparade": 2, "avsnitt": []}))
+            svar = getattr(self, "rpc_svar", None) or {"kalla": "delsvar", "sparade": 2, "avsnitt": []}
+            return types.SimpleNamespace(execute=lambda: Res(svar))
         return super().rpc(name, args)
 
 
@@ -107,7 +108,7 @@ class Workern(unittest.TestCase):
         statusar = [i for i, (s, f) in enumerate(db.ordning) if s == "status" and f.get("status") == "failed"]
         self.assertTrue(statusar, db.ordning)
         self.assertLess(rpc, statusar[0])
-        self.assertEqual(db.ordning[rpc][1], {"p_task": "t1", "p_text": LANG})
+        self.assertEqual(db.ordning[rpc][1], {"p_task": "t1", "p_text": LANG, "p_worker": "w1"})
         self.assertNotIn(HEMLIG, ut)
         self.assertNotIn(HEMLIG, repr(handelser))
         # Statusen och resultatet är som förut (summary, inte den hela texten).
@@ -117,7 +118,7 @@ class Workern(unittest.TestCase):
     def test_utan_finish_task_skickas_texten_ocksa(self):
         db = DB()
         self.kor(db, MAL, self.utfall("stopped"))
-        self.assertEqual([a for s, a in db.ordning if s == "rpc"], [{"p_task": "t1", "p_text": LANG}])
+        self.assertEqual([a for s, a in db.ordning if s == "rpc"], [{"p_task": "t1", "p_text": LANG, "p_worker": "w1"}])
 
     def test_ett_fel_i_anropet_stoppar_aldrig_statusen_och_texten_loggas_inte(self):
         db = DB(fel=RuntimeError("PostgREST: " + LANG[:200]))
@@ -145,6 +146,25 @@ class Workern(unittest.TestCase):
                 db = DB()
                 self.assertIsNone(worker.spara_baslinje_delsvar(db, "t1", "w1", MAL, outcome))
                 self.assertNotIn("rpc", [s for s, _ in db.ordning])
+
+    def test_workern_skickar_sin_identitet_och_ett_nej_stoppar_inte_statusen(self):
+        # Codex på #832: workerns identitet (samma som owner i set_task_status) följer med, och ett nej från databasen
+        # (uppdraget hålls av en annan worker) stoppar aldrig statusen och loggar aldrig texten.
+        db = DB()
+        db.rpc_svar = {"kalla": "delsvar", "sparade": 0, "avsnitt": [], "status": "nekad",
+                       "orsak": "uppdraget hålls inte av den här workern"}
+        handelser, ut = self.kor(db, MAL, self.utfall())
+        anrop = [a for s, a in db.ordning if s == "rpc"]
+        self.assertEqual(anrop, [{"p_task": "t1", "p_text": LANG, "p_worker": "w1"}])
+        self.assertIn("nekades", ut)
+        self.assertNotIn(HEMLIG, ut)
+        self.assertTrue(any(s == "status" and f.get("status") == "failed" for s, f in db.ordning))
+        worker_ids = []
+        db2 = DB()
+        with mock.patch.object(db2, "rpc", side_effect=lambda n, a: (worker_ids.append(a.get("p_worker")),
+                                                                     types.SimpleNamespace(execute=lambda: Res({})))[1]):
+            worker.spara_baslinje_delsvar(db2, "t9", "worker-xyz", MAL, self.utfall())
+        self.assertEqual(worker_ids, ["worker-xyz"])
 
     def test_ett_lyckat_uppdrag_skickar_inget(self):
         db = DB()

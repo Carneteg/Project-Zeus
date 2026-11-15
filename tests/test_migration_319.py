@@ -25,8 +25,10 @@ NYA = ["zeus_projektanalys_fortsattning_guard_319", "zeus_projektanalys_nekad_or
        "zeus_projektanalys_fortsattning_319", "zeus_projektanalys_fortsatt_319"]
 OVRIGA_318 = ["zeus_projektanalys_avsnitt_namn_318", "zeus_projektanalys_avsnitt_guard_318", "zeus_projektanalys_delar_318",
               "zeus_projektanalys_tvatta_318", "zeus_projektanalys_avsnitt_spara", "zeus_projektanalys_text_spara_318",
-              "zeus_projektanalys_delsvar_spara", "zeus_projektanalys_sparade_318", "zeus_projektanalys_fortsattning_318",
-              "zeus_projektanalys_fortsatt_318", "zeus_selftest_rapport_loppande_318"]
+              "zeus_projektanalys_sparade_318", "zeus_projektanalys_fortsattning_318", "zeus_projektanalys_fortsatt_318"]
+# Codex på #832: 318:s delsvar (uuid,text) ersätts av 319:s med workerns identitet, och 318:s självtest anropar den nya.
+DELSVAR_318 = "256115b9445bf2be5340d866ac7b3480"
+ST318 = ("5348e98b4fb20672e783a16c50e025e7", "d41d96d29dd9f70d6b0b9f36889fcae9")
 
 
 def funktion(sql, namn):
@@ -45,13 +47,14 @@ class Migration319(unittest.TestCase):
     def test_inga_destruktiva_satser_och_ingen_transaktionskontroll(self):
         self.assertEqual([r for _, r in z.destruktiva_rader(MIG)], [
             "create or replace trigger zeus_projektanalys_fortsattning_guard before insert or update or delete on zeus_projektanalys_fortsattning",
-            "create or replace trigger zeus_projektanalys_fortsattning_guard_truncate before truncate on zeus_projektanalys_fortsattning"])
+            "create or replace trigger zeus_projektanalys_fortsattning_guard_truncate before truncate on zeus_projektanalys_fortsattning",
+            "drop function if exists zeus_projektanalys_delsvar_spara(uuid, text);"])
         self.assertEqual(z.transaktionskontroll(MIG), [])
         self.assertEqual(z.transaktionskontroll(ATER), [])
 
     def test_skapade_funktioner(self):
         skapade = re.findall(r"^create or replace function (\w+)\(", MIG, re.M)
-        self.assertEqual(sorted(skapade), sorted(NYA + ERSATTA + ["zeus_selftest_rapport_uppfoljning_319"]))
+        self.assertEqual(sorted(skapade), sorted(NYA + ERSATTA + ["zeus_selftest_rapport_uppfoljning_319", "zeus_projektanalys_delsvar_spara"]))
 
     def test_kallkontrollen_fore_all_ddl(self):
         forsta_ddl = min(MIG.index(s) for s in ("create table", "create or replace function", "create or replace trigger",
@@ -65,6 +68,12 @@ class Migration319(unittest.TestCase):
             self.assertRegex(fore, r"\('%s\([a-z,]*\)', '%s'\)" % (re.escape(namn), md5(funktion(M318, namn))), namn)
         for namn in NYA + ["zeus_selftest_rapport_uppfoljning_319"]:
             self.assertRegex(fore, r"\('%s\([a-z,]*\)', '%s'\)" % (re.escape(namn), md5(funktion(MIG, namn))), namn)
+        delsvar = funktion(MIG, "zeus_projektanalys_delsvar_spara")
+        self.assertEqual(md5(funktion(M318, "zeus_projektanalys_delsvar_spara")), DELSVAR_318)
+        self.assertEqual(md5(funktion(M318, "zeus_selftest_rapport_loppande_318")), ST318[0])
+        self.assertIn("v is distinct from '%s' then" % DELSVAR_318, fore)
+        self.assertIn("v is distinct from '%s' then" % md5(delsvar), fore)
+        self.assertIn("v not in ('%s', '%s')" % ST318, fore)
         # Qodo 4: båda triggrarna prövas med tgattr (UPDATE OF status).
         self.assertEqual(fore.count("t.tgattr::text = (select attnum::text from pg_attribute"), 2)
         self.assertIn("'e382486a46493fbab26002c463da3b6e'", fore)
@@ -141,6 +150,16 @@ class Migration319(unittest.TestCase):
         self.assertIn("case when u.sokvag = g[x.sokvag] then g[x.sokvag] else left(g[x.sokvag], 120) end", orsak)
         self.assertIn("en sökväg längre än 120 tecken prövas inte rätt", funktion(MIG, "zeus_selftest_rapport_uppfoljning_319"))
 
+    def test_delsvaret_kraver_workern(self):
+        # Codex på #832: claimed_by prövas under radlåset, nej med orsak och händelse; 318:s självtest anropar den nya.
+        d = funktion(MIG, "zeus_projektanalys_delsvar_spara")
+        self.assertIn("create or replace function zeus_projektanalys_delsvar_spara(p_task uuid, p_text text, p_worker uuid)", d)
+        self.assertLess(d.index("for update;"), d.index("t.claimed_by is distinct from p_worker"))
+        self.assertLess(d.index("t.claimed_by is distinct from p_worker"), d.index("zeus_projektanalys_text_spara_318("))
+        self.assertIn("'projektanalys_delsvar_nekad'", d)
+        self.assertNotIn("raise", d)
+        self.assertIn("'p_worker': worker_id", (ROOT / "worker_v1_2.py").read_text(encoding="utf-8").replace('"', "'"))
+
     def test_237s_sjalvtest_far_den_fasta_orsaken(self):
         # Bara ett tillagt godtaget nej; den gamla texten godtas fortfarande, och återställningen tar bort tillägget.
         self.assertIn("'06dfeef071913a5948fdade040e33ee7', '0fe6ec57eab07715de86ba0a74a9d1aa'", MIG.split("$kalla319$")[1])
@@ -149,7 +168,9 @@ class Migration319(unittest.TestCase):
         self.assertIn("<> '06dfeef071913a5948fdade040e33ee7'", ATER.split("do $efter_ater319$", 1)[1])
 
     def test_rattigheter(self):
-        self.assertEqual(re.findall(r"^grant execute", MIG, re.M), [])
+        self.assertEqual(re.findall(r"^grant execute.*$", MIG, re.M),
+                         ["grant execute on function zeus_projektanalys_delsvar_spara(uuid, text, uuid) to service_role;"])
+        self.assertIn("revoke all on function zeus_projektanalys_delsvar_spara(uuid, text, uuid) from public, anon, authenticated;", MIG)
         for namn in NYA + ERSATTA + ["zeus_selftest_rapport_uppfoljning_319"]:
             self.assertRegex(MIG, r"revoke all on function %s\([^)]*\) from public, anon, authenticated, service_role;" % namn)
         self.assertIn("alter table zeus_projektanalys_fortsattning enable row level security;", MIG)
@@ -181,7 +202,11 @@ class Migration319(unittest.TestCase):
         self.assertEqual(len(trig), 2)
         self.assertIn(trig[1], fore)
         rader = [r for _, r in z.destruktiva_rader(ATER)]
-        self.assertEqual(len(rader), 6)
+        self.assertEqual(len(rader), 7)
+        self.assertIn("drop function if exists zeus_projektanalys_delsvar_spara(uuid, text, uuid);", rader)
+        # 318:s delsvar ordagrant med samma rättigheter.
+        self.assertIn(funktion(M318, "zeus_projektanalys_delsvar_spara"), ATER)
+        self.assertIn("grant execute on function zeus_projektanalys_delsvar_spara(uuid, text) to service_role;", ATER)
         self.assertTrue(all(r.startswith("drop ") and " if exists " in r for r in rader))
         self.assertFalse(any("table" in r or "guard" in r for r in rader))
         efter = ATER.split("do $efter_ater319$", 1)[1]
@@ -189,14 +214,17 @@ class Migration319(unittest.TestCase):
             self.assertIn("<> '%s'" % md5(funktion(M318, namn)), efter)
 
     def test_mutationsprov_och_kedjan(self):
-        self.assertEqual(len(re.findall(r"^select pg_temp\.(mutera319|rott)\(", PROV, re.M)), 23)
+        self.assertEqual(len(re.findall(r"^select pg_temp\.(mutera319|rott)\(", PROV, re.M)), 25)
         self.assertIn("rapport_uppfoljning_319.sql", KEDJA)
         self.assertIn('if [ "$(basename "$f")" = "319_rapport_uppfoljning.sql" ]; then m319="$f"; continue; fi', KEDJA)
-        self.assertIn("st319:10/10", KEDJA)
+        self.assertIn("st319:11/11", KEDJA)
         self.assertIn("st318:19/19", KEDJA)
-        self.assertIn('[ "$k319" = "5" ]', KEDJA)
+        self.assertIn('[ "$k319" = "7" ]', KEDJA)
+        self.assertIn('[ "$t319" = "3" ]', KEDJA)
         # Codex på #832: project_id-indexet krävs av källkontrollen och prövas med en egen körning och mutation.
-        self.assertIn('[ "$iu" = "stannade" ] && [ "$ie" = "idx:false" ] && [ "$imu" = "idx:true" ]', KEDJA)
+        self.assertIn('[ "$iu" = "stannade" ] && [ "$ie" = "$6" ] && [ "$imu" = "gick igenom" ]', KEDJA)
+        self.assertIn('"$idx319" "idx:false"', KEDJA)
+        self.assertIn('alter column skapad_at drop default', KEDJA)
         self.assertIn("create index if not exists zeus_projektanalys_fortsattning_project_id_idx on zeus_projektanalys_fortsattning (project_id);", MIG)
         self.assertIn("'319: tabellen zeus_projektanalys_fortsattning har andra index (%) före ändringen. Ingenting ändrat.'", MIG)
         self.assertIn("drop index zeus_projektanalys_fortsattning_project_id_idx;", PROV)

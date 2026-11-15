@@ -9,7 +9,9 @@
 -- varje befintlig 319-funktion exakt 319:s, och båda triggrarna på agent_tasks (318:s och 319:s) exakt sina: funktion,
 -- typ, aktiverad, tgattr (UPDATE OF status; Qodo 4 på #826) och villkor. Annars stannar återställningen med "okänd
 -- källtext" innan något ändras. Ett 319-objekt som saknas godtas (delvis eller upprepad återställning). Efteråt
--- kontrolleras att de fyra funktionerna är 318:s.
+-- kontrolleras att de fyra funktionerna är 318:s. Delsvaret (Codex på #832): 319:s zeus_projektanalys_delsvar_spara(uuid,
+-- text,text) med workerns identitet tas bort, 318:s (uuid,text) återskapas ordagrant med samma rättigheter, och 318:s
+-- självtest får tillbaka 318:s text.
 
 do $kalla_ater319$
 declare
@@ -31,13 +33,27 @@ begin
       ('zeus_projektanalys_fortsattning_319(uuid,integer,integer)', '256b7cb1ad1f797bfcd8b91b451b5860'),
       ('zeus_projektanalys_fortsatt_319(uuid,uuid,jsonb)', '669c266a48490c6a62fed1cc76638bfd'),
       ('zeus_projektanalys_ur_omforsok_319()', 'f7de457695632821341abe97ff873fcd'),
-      ('zeus_selftest_rapport_uppfoljning_319()', '556cf1bc412f082c6f00109589a6cab0'),
+      ('zeus_selftest_rapport_uppfoljning_319()', 'db51a1003c1c64a803081f6bba0efd49'),
       ('zeus_projektanalys_fortsattning_guard_319()', '2767e5f7790d80a7a87a303180bcde80')) x(sig, md5) loop
     select md5(prosrc) into v from pg_proc where oid = to_regprocedure(f.sig);
     if to_regprocedure(f.sig) is not null and v is distinct from f.md5 then
       raise exception 'återställning 319: % har en okänd källtext (md5 %). Ingenting ändrat.', f.sig, v;
     end if;
   end loop;
+  -- Delsvaret (Codex på #832): 319:s signatur med workern saknas eller är exakt 319:s, 318:s saknas eller är 318:s, och
+  -- 318:s självtest är 318:s eller 319:s.
+  select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_projektanalys_delsvar_spara(uuid,text,uuid)');
+  if to_regprocedure('zeus_projektanalys_delsvar_spara(uuid,text,uuid)') is not null and v is distinct from '8db0bd2ab500625526cd17c1ee7cab75' then
+    raise exception 'återställning 319: zeus_projektanalys_delsvar_spara(uuid,text,uuid) har en okänd källtext (md5 %). Ingenting ändrat.', v;
+  end if;
+  select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_projektanalys_delsvar_spara(uuid,text)');
+  if to_regprocedure('zeus_projektanalys_delsvar_spara(uuid,text)') is not null and v is distinct from '256115b9445bf2be5340d866ac7b3480' then
+    raise exception 'återställning 319: zeus_projektanalys_delsvar_spara(uuid,text) har en okänd källtext (md5 %). Ingenting ändrat.', v;
+  end if;
+  select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_selftest_rapport_loppande_318()');
+  if v is null or v not in ('5348e98b4fb20672e783a16c50e025e7', 'd41d96d29dd9f70d6b0b9f36889fcae9') then
+    raise exception 'återställning 319: zeus_selftest_rapport_loppande_318() har en okänd källtext (md5 %). Ingenting ändrat.', coalesce(v, 'saknas');
+  end if;
   select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_fore265_selftest_projektimport_237()');
   if v is null or v not in ('06dfeef071913a5948fdade040e33ee7', '0fe6ec57eab07715de86ba0a74a9d1aa') then
     raise exception 'återställning 319: zeus_fore265_selftest_projektimport_237() har en okänd källtext (md5 %). Ingenting ändrat.', coalesce(v, 'saknas');
@@ -356,6 +372,43 @@ revoke all on function zeus_projektanalys_ur_uppdrag() from public, anon, authen
 revoke all on function zeus_projektanalys_avsnitt_skriv_318(uuid, text, jsonb, text, int) from public, anon, authenticated, service_role;
 revoke all on function zeus_projektanalys_ur_misslyckat_318() from public, anon, authenticated, service_role;
 
+-- Delsvaret: 318:s signatur ordagrant (samma rättigheter), 318:s självtest tillbaka till 318:s text, 319:s signatur bort.
+create or replace function zeus_projektanalys_delsvar_spara(p_task uuid, p_text text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  r jsonb := zeus_projektanalys_text_spara_318(p_task, p_text, 'delsvar');
+begin
+  if exists (select 1 from agent_tasks t where t.id = p_task) then
+    insert into agent_events (task_id, event_type, data) values (p_task, 'projektanalys_delrapport_sparad', r);
+  end if;
+  return r;
+end $$;
+revoke all on function zeus_projektanalys_delsvar_spara(uuid, text) from public, anon, authenticated;
+grant execute on function zeus_projektanalys_delsvar_spara(uuid, text) to service_role;
+do $ater318_319$
+declare
+  v text;
+begin
+  if (select md5(prosrc) from pg_proc where oid = 'zeus_selftest_rapport_loppande_318()'::regprocedure) = 'd41d96d29dd9f70d6b0b9f36889fcae9' then
+    v := pg_get_functiondef('zeus_selftest_rapport_loppande_318()'::regprocedure);
+    v := replace(v, $n$      insert into agent_workers (name, enabled, last_seen_at) values ('selftest-319-delsvar', true, now()) on conflict (name) do nothing;  -- 319
+      update agent_tasks set claimed_by = (select id from agent_workers where name = 'selftest-319-delsvar') where id = t4;  -- 319
+      r := zeus_projektanalys_delsvar_spara(t4, p_worker => (select claimed_by from agent_tasks where id = t4), p_text => E'$n$,
+      $g$      r := zeus_projektanalys_delsvar_spara(t4, E'$g$);
+    v := replace(v, $n$      r2 := zeus_projektanalys_delsvar_spara(t, v_avklippt, (select claimed_by from agent_tasks where id = t));$n$,
+      $g$      r2 := zeus_projektanalys_delsvar_spara(t, v_avklippt);$g$);
+    v := replace(v, $n$      insert into agent_workers (name, enabled, last_seen_at) values ('selftest-319-delsvar', true, now()) on conflict (name) do nothing;  -- 319: delsvaret sparas bara av workern som håller uppdraget
+      update agent_tasks set claimed_by = (select id from agent_workers where name = 'selftest-319-delsvar') where id = t;  -- 319
+      r := zeus_projektanalys_delsvar_spara(t, v_avklippt, (select claimed_by from agent_tasks where id = t));$n$,
+      $g$      r := zeus_projektanalys_delsvar_spara(t, v_avklippt);$g$);
+    v := replace(v, $n$'zeus_projektanalys_delsvar_spara(uuid,text,uuid)'$n$,
+      $g$'zeus_projektanalys_delsvar_spara(uuid,text)'$g$);
+    execute v;
+  end if;
+end $ater318_319$;
+revoke all on function zeus_selftest_rapport_loppande_318() from public, anon, authenticated, service_role;
+drop function if exists zeus_projektanalys_delsvar_spara(uuid, text, uuid);
+
 drop trigger if exists zeus_projektanalys_ur_uppdrag_z319 on agent_tasks;
 drop function if exists zeus_projektanalys_nekad_orsak_319(uuid, int, text, text);
 drop function if exists zeus_projektanalys_fortsattning_319(uuid, int, int);
@@ -369,7 +422,10 @@ begin
      or (select md5(prosrc) from pg_proc where oid = 'zeus_projektanalys_ur_uppdrag()'::regprocedure) <> 'ebb167d02c5c9358c5bffcc2e05887bf'
      or (select md5(prosrc) from pg_proc where oid = 'zeus_projektanalys_avsnitt_skriv_318(uuid,text,jsonb,text,integer)'::regprocedure) <> 'a463d79da6199cfad69ba3a199fce63f'
      or (select md5(prosrc) from pg_proc where oid = 'zeus_projektanalys_ur_misslyckat_318()'::regprocedure) <> '08150720fef2d4ee87e8f1e5a93d212f'
-     or (select md5(prosrc) from pg_proc where oid = 'zeus_fore265_selftest_projektimport_237()'::regprocedure) <> '06dfeef071913a5948fdade040e33ee7' then
-    raise exception 'återställning 319: de fyra funktionerna är inte 318:s versioner, eller 237:s självtest är inte 282:s';
+     or (select md5(prosrc) from pg_proc where oid = 'zeus_fore265_selftest_projektimport_237()'::regprocedure) <> '06dfeef071913a5948fdade040e33ee7'
+     or (select md5(prosrc) from pg_proc where oid = 'zeus_projektanalys_delsvar_spara(uuid,text)'::regprocedure) <> '256115b9445bf2be5340d866ac7b3480'
+     or to_regprocedure('zeus_projektanalys_delsvar_spara(uuid,text,uuid)') is not null
+     or (select md5(prosrc) from pg_proc where oid = 'zeus_selftest_rapport_loppande_318()'::regprocedure) <> '5348e98b4fb20672e783a16c50e025e7' then
+    raise exception 'återställning 319: de fyra funktionerna är inte 318:s versioner, 237:s självtest är inte 282:s, eller delsvaret och 318:s självtest är inte 318:s';
   end if;
 end $efter_ater319$;

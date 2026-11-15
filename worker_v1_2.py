@@ -2218,10 +2218,16 @@ def spara_baslinje_delsvar(client, task_id, worker_id, goal, outcome):
     if not isinstance(text, str) or not text.strip() or not agent._is_baseline_goal(goal or ""):
         return None
     try:
-        res = client.rpc("zeus_projektanalys_delsvar_spara", {"p_task": task_id, "p_text": text}).execute()
+        # 319 (Codex på #832): workerns identitet, samma som owner i set_task_status; databasen sparar bara när
+        # uppdraget fortfarande hålls av den här workern (claimed_by) och nekar annars med en orsak.
+        res = client.rpc("zeus_projektanalys_delsvar_spara",
+                         {"p_task": task_id, "p_text": text, "p_worker": worker_id}).execute()
         data = getattr(res, "data", None)
         sparade = data.get("sparade") if isinstance(data, dict) else None
-        print(f"  Delsvaret skickat: {len(text)} tecken, {sparade if sparade is not None else 'okänt antal'} avsnitt sparade.")
+        if isinstance(data, dict) and data.get("status") == "nekad":
+            print(f"[warn] delsvaret nekades: {str(data.get('orsak') or 'okänd orsak')[:120]}.")
+        else:
+            print(f"  Delsvaret skickat: {len(text)} tecken, {sparade if sparade is not None else 'okänt antal'} avsnitt sparade.")
         return data
     except Exception as e:
         # Bara feltypen: meddelandet kan innehålla delar av anropet.

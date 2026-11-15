@@ -1,5 +1,6 @@
 -- 319: uppföljningen av 318, "Rapporten kan inte dö tyst" (Qodos fynd på #826; Tobias 2026-11-15: "påbörja 1 och 2").
--- [C-listad: en ny tabell med RLS, en ny trigger på agent_tasks, fyra ersatta 318-funktioner och ett tillägg i 237:s självtest.]
+-- [C-listad: en ny tabell med RLS, en ny trigger på agent_tasks, fyra ersatta 318-funktioner, ett tillägg i 237:s självtest,
+-- och 318:s zeus_projektanalys_delsvar_spara(uuid,text) ersatt av (uuid,text,uuid) med workerns identitet (Codex på #832).]
 --
 -- Läget i drift (läst med select 2026-11-15): 318 är installerad (alla 318-funktioner har 318:s md5 av prosrc).
 -- 319 byggs mot källorna på main (318 i b64299ad).
@@ -39,9 +40,10 @@
 -- självtest (delegaten) 282:s eller exakt 319:s, varje annan 318-funktion exakt 318:s, 318:s trigger 318:s (funktion, typ, tgattr och villkor), och varje befintligt
 -- 319-objekt (funktionerna, självtestet, triggern, tabellens kolumner, identity, not null, regler, index, RLS, policyer och
 -- vakter) exakt 319:s; annars stannar migrationen utan att något 319-objekt skapats.
--- Självtest zeus_selftest_rapport_uppfoljning_319 (10 delar, rullas tillbaka). Mutationsprov tests/db/rapport_uppfoljning_319.sql.
+-- Självtest zeus_selftest_rapport_uppfoljning_319 (11 delar, rullas tillbaka). Mutationsprov tests/db/rapport_uppfoljning_319.sql.
 -- Återställning: supabase/rollback/319_rapport_uppfoljning.sql.
--- Rättigheter: inga nya funktioner för API-rollerna; tabellen select för authenticated genom ägarens läspolicy.
+-- Rättigheter: inga nya funktioner för anon eller authenticated; delsvaret (uuid,text,uuid) bara för service_role, som
+-- 318:s; tabellen select för authenticated genom ägarens läspolicy.
 -- Kräver 318 (spärren överst). Kör: select * from zeus_selftest_rapport_uppfoljning_319();
 
 do $ordning319$
@@ -81,16 +83,32 @@ begin
                                   ('zeus_projektanalys_tvatta_318(jsonb)', 'f0a6f80580e150d84bd1998ce71432bd'),
                                   ('zeus_projektanalys_avsnitt_spara(uuid,text,jsonb)', 'd974e16d6e2ab5b3e4500d25680eac83'),
                                   ('zeus_projektanalys_text_spara_318(uuid,text,text,integer)', '615d04f746685acfefff4216f44cff03'),
-                                  ('zeus_projektanalys_delsvar_spara(uuid,text)', '256115b9445bf2be5340d866ac7b3480'),
                                   ('zeus_projektanalys_sparade_318(uuid,integer)', '617c4522c4328063d661d06ec3e76de8'),
                                   ('zeus_projektanalys_fortsattning_318(uuid,integer)', 'ea4135e29a58b6258e2f9b83821b94b4'),
-                                  ('zeus_projektanalys_fortsatt_318(uuid,uuid,text,jsonb)', 'c97d78b97f105cab4de112ba0db98570'),
-                                  ('zeus_selftest_rapport_loppande_318()', '5348e98b4fb20672e783a16c50e025e7')) x(sig, md5) loop
+                                  ('zeus_projektanalys_fortsatt_318(uuid,uuid,text,jsonb)', 'c97d78b97f105cab4de112ba0db98570')) x(sig, md5) loop
     select md5(prosrc) into v from pg_proc where oid = to_regprocedure(f.sig);
     if v is distinct from f.md5 then
       raise exception '319: % har en okänd källtext (md5 %) före ändringen. Ingenting ändrat.', f.sig, coalesce(v, 'saknas');
     end if;
   end loop;
+  -- Delsvaret (Codex på #832): 318:s zeus_projektanalys_delsvar_spara(uuid,text) är 318:s eller borttagen (av 319), och
+  -- 319:s (uuid,text,uuid) med workerns identitet saknas eller är exakt 319:s. 318:s självtest, som 319 låter anropa den
+  -- nya signaturen, är 318:s eller exakt 319:s.
+  select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_projektanalys_delsvar_spara(uuid,text)');
+  if to_regprocedure('zeus_projektanalys_delsvar_spara(uuid,text)') is not null and v is distinct from '256115b9445bf2be5340d866ac7b3480' then
+    raise exception '319: zeus_projektanalys_delsvar_spara(uuid,text) har en okänd källtext (md5 %) före ändringen. Ingenting ändrat.', v;
+  end if;
+  select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_projektanalys_delsvar_spara(uuid,text,uuid)');
+  if to_regprocedure('zeus_projektanalys_delsvar_spara(uuid,text,uuid)') is not null and v is distinct from '8db0bd2ab500625526cd17c1ee7cab75' then
+    raise exception '319: zeus_projektanalys_delsvar_spara(uuid,text,uuid) har en okänd källtext (md5 %) före ändringen. Ingenting ändrat.', v;
+  end if;
+  if to_regprocedure('zeus_projektanalys_delsvar_spara(uuid,text)') is null and to_regprocedure('zeus_projektanalys_delsvar_spara(uuid,text,uuid)') is null then
+    raise exception '319: zeus_projektanalys_delsvar_spara saknas i båda signaturerna före ändringen. Ingenting ändrat.';
+  end if;
+  select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_selftest_rapport_loppande_318()');
+  if v is null or v not in ('5348e98b4fb20672e783a16c50e025e7', 'd41d96d29dd9f70d6b0b9f36889fcae9') then
+    raise exception '319: zeus_selftest_rapport_loppande_318() har en okänd källtext (md5 %) före ändringen. Ingenting ändrat.', coalesce(v, 'saknas');
+  end if;
   -- 237:s självtest (282:s delegat), där 319 lägger till den fasta orsaken: 282:s eller exakt 319:s.
   select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_fore265_selftest_projektimport_237()');
   if v is null or v not in ('06dfeef071913a5948fdade040e33ee7', '0fe6ec57eab07715de86ba0a74a9d1aa') then
@@ -102,7 +120,7 @@ begin
                                   ('zeus_projektanalys_fortsattning_319(uuid,integer,integer)', '256b7cb1ad1f797bfcd8b91b451b5860'),
                                   ('zeus_projektanalys_fortsatt_319(uuid,uuid,jsonb)', '669c266a48490c6a62fed1cc76638bfd'),
                                   ('zeus_projektanalys_ur_omforsok_319()', 'f7de457695632821341abe97ff873fcd'),
-                                  ('zeus_selftest_rapport_uppfoljning_319()', '556cf1bc412f082c6f00109589a6cab0')) x(sig, md5) loop
+                                  ('zeus_selftest_rapport_uppfoljning_319()', 'db51a1003c1c64a803081f6bba0efd49')) x(sig, md5) loop
     select md5(prosrc) into v from pg_proc where oid = to_regprocedure(f.sig);
     if to_regprocedure(f.sig) is not null and v is distinct from f.md5 then
       raise exception '319: % har en okänd källtext (md5 %) före ändringen. Ingenting ändrat.', f.sig, v;
@@ -128,9 +146,12 @@ begin
   if to_regclass('public.zeus_projektanalys_fortsattning') is not null then
     select string_agg(a.attname || ' ' || format_type(a.atttypid, a.atttypmod)
                       || case a.attidentity when 'a' then ' identity always' when 'd' then ' identity by default' else '' end
-                      || case when a.attnotnull then ' not null' else '' end, ', ' order by a.attnum) into v
-      from pg_attribute a where a.attrelid = 'zeus_projektanalys_fortsattning'::regclass and a.attnum > 0 and not a.attisdropped;
-    if v is distinct from 'task_id uuid not null, project_id uuid not null, mall_version integer not null, avsnitt jsonb not null, skapad_at timestamp with time zone not null' then
+                      || case when a.attnotnull then ' not null' else '' end
+                      -- Default-uttrycket (Codex på #832): skapad_at utan now() skulle annars godtas och en insert falla.
+                      || coalesce(' default ' || pg_get_expr(d.adbin, d.adrelid), ''), ', ' order by a.attnum) into v
+      from pg_attribute a left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
+     where a.attrelid = 'zeus_projektanalys_fortsattning'::regclass and a.attnum > 0 and not a.attisdropped;
+    if v is distinct from 'task_id uuid not null, project_id uuid not null, mall_version integer not null, avsnitt jsonb not null, skapad_at timestamp with time zone not null default now()' then
       raise exception '319: tabellen zeus_projektanalys_fortsattning har andra kolumner (%) före ändringen. Ingenting ändrat.', v;
     end if;
     select string_agg(c.conname || ' ' || c.contype::text || ' ' || regexp_replace(regexp_replace(pg_get_constraintdef(c.oid), '\mpublic\.', '', 'g'), '\s+', ' ', 'g'),
@@ -463,6 +484,63 @@ begin
   return jsonb_build_object('status', 'sparad', 'avsnitt', v_namn, 'id', r.id, 'version', r.version, 'tvattad', v_tvattad);
 end $$;
 revoke all on function zeus_projektanalys_avsnitt_skriv_318(uuid, text, jsonb, text, int) from public, anon, authenticated, service_role;
+
+-- Delsvaret bara från workern som håller uppdraget (Codex på #832). 318:s zeus_projektanalys_delsvar_spara(p_task,
+-- p_text) prövade bara att uppdraget var claimed eller running: en worker som har tappat sin claim kunde spara ett
+-- inaktuellt svar under det nya försöket. Den nya signaturen tar workerns identitet (p_worker, samma värde som workern
+-- skickar som owner till set_task_status) och låser uppdragets rad (for update, samma lås som skrivningen tar) innan
+-- claimed_by prövas, så att prövningen och skrivningen sker under samma lås. Fel worker (eller ingen) ger status nekad
+-- med en orsak och händelsen projektanalys_delsvar_nekad; inget kastas och inget sparas. Den gamla signaturen tas bort.
+drop function if exists zeus_projektanalys_delsvar_spara(uuid, text);
+create or replace function zeus_projektanalys_delsvar_spara(p_task uuid, p_text text, p_worker uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  t agent_tasks;
+  r jsonb;
+begin
+  select * into t from agent_tasks where id = p_task for update;
+  if t.id is not null and (p_worker is null or t.claimed_by is distinct from p_worker) then
+    r := jsonb_build_object('kalla', 'delsvar', 'tecken', length(p_text), 'sparade', 0, 'avsnitt', '[]'::jsonb,
+                            'status', 'nekad', 'orsak', 'uppdraget hålls inte av den här workern');
+    insert into agent_events (task_id, event_type, data) values (p_task, 'projektanalys_delsvar_nekad', r);
+    return r;
+  end if;
+  r := zeus_projektanalys_text_spara_318(p_task, p_text, 'delsvar');
+  if t.id is not null then
+    insert into agent_events (task_id, event_type, data) values (p_task, 'projektanalys_delrapport_sparad', r);
+  end if;
+  return r;
+end $$;
+revoke all on function zeus_projektanalys_delsvar_spara(uuid, text, uuid) from public, anon, authenticated;
+grant execute on function zeus_projektanalys_delsvar_spara(uuid, text, uuid) to service_role;
+
+-- 318:s självtest anropade den gamla signaturen (delarna 1, 8 och 18). 319 låter det anropa den nya med en worker som
+-- håller uppdraget ('w318', satt som claimed_by före anropet); inget annat ändras. Återställningen gör det omvända.
+do $prov318_319$
+declare
+  v text;
+begin
+  if (select md5(prosrc) from pg_proc where oid = 'zeus_selftest_rapport_loppande_318()'::regprocedure) = '5348e98b4fb20672e783a16c50e025e7' then
+    v := pg_get_functiondef('zeus_selftest_rapport_loppande_318()'::regprocedure);
+    v := replace(v, $g$'zeus_projektanalys_delsvar_spara(uuid,text)'$g$,
+      $n$'zeus_projektanalys_delsvar_spara(uuid,text,uuid)'$n$);
+    v := replace(v, $g$      r := zeus_projektanalys_delsvar_spara(t, v_avklippt);$g$,
+      $n$      insert into agent_workers (name, enabled, last_seen_at) values ('selftest-319-delsvar', true, now()) on conflict (name) do nothing;  -- 319: delsvaret sparas bara av workern som håller uppdraget
+      update agent_tasks set claimed_by = (select id from agent_workers where name = 'selftest-319-delsvar') where id = t;  -- 319
+      r := zeus_projektanalys_delsvar_spara(t, v_avklippt, (select claimed_by from agent_tasks where id = t));$n$);
+    v := replace(v, $g$      r2 := zeus_projektanalys_delsvar_spara(t, v_avklippt);$g$,
+      $n$      r2 := zeus_projektanalys_delsvar_spara(t, v_avklippt, (select claimed_by from agent_tasks where id = t));$n$);
+    v := replace(v, $g$      r := zeus_projektanalys_delsvar_spara(t4, E'$g$,
+      $n$      insert into agent_workers (name, enabled, last_seen_at) values ('selftest-319-delsvar', true, now()) on conflict (name) do nothing;  -- 319
+      update agent_tasks set claimed_by = (select id from agent_workers where name = 'selftest-319-delsvar') where id = t4;  -- 319
+      r := zeus_projektanalys_delsvar_spara(t4, p_worker => (select claimed_by from agent_tasks where id = t4), p_text => E'$n$);
+    execute v;
+  end if;
+  if (select md5(prosrc) from pg_proc where oid = 'zeus_selftest_rapport_loppande_318()'::regprocedure) <> 'd41d96d29dd9f70d6b0b9f36889fcae9' then
+    raise exception '319: 318:s självtest fick en oväntad källtext';
+  end if;
+end $prov318_319$;
+revoke all on function zeus_selftest_rapport_loppande_318() from public, anon, authenticated, service_role;
 
 -- 318:s uppsamling, kopierad i sin helhet; tillägget (319) är försöket när uppdraget avslutas från pending.
 create or replace function zeus_projektanalys_ur_misslyckat_318()
@@ -840,7 +918,7 @@ create or replace function zeus_selftest_rapport_uppfoljning_319()
 returns table (test text, ok boolean, detalj text)
 language plpgsql security definer set search_path = public as $$
 declare
-  m text[] := array_fill(null::text, array[10]);
+  m text[] := array_fill(null::text, array[11]);
   rubriker text[] := array[
     'manifestets tabell med RLS och ägarens läspolicy, vakten, och inga nya funktioner för API-rollerna',
     'ett försök som görs om (failed blir pending) lämnar sina avsnitt med försöket som gav svaret',
@@ -851,8 +929,9 @@ declare
     'en förfalskad markör i projektets data väljer aldrig ett avsnitt; bara manifestet räknas',
     'ett uppdrag utan manifest får inga sparade avsnitt, och svaret blir en hel baslinje genom manifestet',
     'nekandet loggar felkoden och en fast orsak: ingen text ur svaret',
-    'de fasta orsakerna behåller kodens fältnamn, tal och utdragens sökvägar men aldrig svarets citat eller egna sökvägar'];
-  ws uuid; pm uuid; p4 uuid; p5a uuid; p5 uuid; p6 uuid; t uuid; t2 uuid; tx uuid; g text; n int; n2 int; r jsonb; r2 jsonb; i int;
+    'de fasta orsakerna behåller kodens fältnamn, tal och utdragens sökvägar men aldrig svarets citat eller egna sökvägar',
+    'ett delsvar sparas bara av workern som håller uppdraget; en annan worker nekas med en händelse och inget sparas'];
+  ws uuid; pm uuid; p4 uuid; p5a uuid; p5 uuid; p6 uuid; p7 uuid; w1 uuid; w2 uuid; t uuid; t2 uuid; tx uuid; g text; n int; n2 int; r jsonb; r2 jsonb; i int;
   id0 bigint; id1 bigint; id2 bigint; v_c int; v_blk text; a zeus_projektanalys; f zeus_projektanalys_fortsattning;
   v_rapport jsonb; v_avsikt jsonb; v_framtid jsonb; v_gap jsonb; v_stor jsonb; v_halv jsonb;
 begin
@@ -952,6 +1031,12 @@ begin
                                    'zeus_projektanalys_ur_uppdrag()', 'zeus_selftest_rapport_uppfoljning_319()']) fn(sig)
                      where has_function_privilege(rr.roll, fn.sig, 'execute')) then
         m[1] := 'en 319-funktion är öppen för en API-roll';
+      elsif to_regprocedure('zeus_projektanalys_delsvar_spara(uuid,text)') is not null
+         or not has_function_privilege('service_role', 'zeus_projektanalys_delsvar_spara(uuid,text,uuid)', 'execute')
+         or has_function_privilege('anon', 'zeus_projektanalys_delsvar_spara(uuid,text,uuid)', 'execute')
+         or has_function_privilege('authenticated', 'zeus_projektanalys_delsvar_spara(uuid,text,uuid)', 'execute') then
+        -- Codex på #832: bara den nya signaturen, och bara för service_role.
+        m[1] := 'delsvarets gamla signatur finns kvar eller den nya har fel rättigheter';
       else
         begin
           perform set_config('zeus.fortsattning_fn_319', '', true);
@@ -1259,10 +1344,46 @@ begin
     exception when others then m[10] := 'avbröts: ' || sqlerrm;
     end;
 
+    -- 11. Delsvaret och workern (Codex på #832): fel worker eller ingen nekas med orsak och händelse, och inget sparas;
+    -- workern som håller uppdraget (claimed_by) sparar.
+    begin
+      insert into board_projects (name, thesis, status) values ('Rapport 319 worker', 'Prov för 319.', 'aktiv') returning id into p7;
+      perform set_config('zeus.forstaelse_fn', '1', true);
+      insert into zeus_projekt_forstaelse (project_id, kalla) values (p7, 'svep') on conflict (project_id) do nothing;
+      insert into zeus_projekt_underlag_ko (project_id, behovs, omgang, retry_at) values (p7, false, 1, now() + interval '1 day')
+        on conflict (project_id) do update set behovs = false, omgang = 1, retry_at = now() + interval '1 day';
+      insert into zeus_projekt_utdrag (project_id, omgang, kalla, sokvag, sha, text, last)
+      values (p7, 1, 'repo', 'README.md', repeat('9', 40), 'Prov 319 worker.', true);
+      perform set_config('zeus.forstaelse_fn', '', true);
+      insert into agent_workers (name, enabled, last_seen_at) values ('selftest-319-egen', true, now()) returning id into w1;
+      insert into agent_workers (name, enabled, last_seen_at) values ('selftest-319-andra', true, now()) returning id into w2;
+      tx := zeus_projektanalys_begar(p7, null);
+      update agent_tasks set status = 'running', started_at = now(), claimed_by = w1 where id = tx;
+      g := E'```json\n' || jsonb_build_object('rapport', jsonb_build_object('projektets_namn', 'Rapport 319 worker'))::text || E'\n```';
+      r := zeus_projektanalys_delsvar_spara(tx, g, w2);
+      r2 := zeus_projektanalys_delsvar_spara(tx, g, null);
+      if r ->> 'status' is distinct from 'nekad' or position('hålls inte' in coalesce(r ->> 'orsak', '')) = 0
+         or r2 ->> 'status' is distinct from 'nekad' or (r ->> 'sparade')::int <> 0
+         or exists (select 1 from zeus_projektanalys_avsnitt where task_id = tx)
+         or (select count(*) from agent_events where task_id = tx and event_type = 'projektanalys_delsvar_nekad') <> 2
+         or exists (select 1 from agent_events where task_id = tx and event_type = 'projektanalys_delrapport_sparad') then
+        m[11] := 'en annan worker (eller ingen) fick spara: ' || coalesce(r::text, 'null') || ' ' || coalesce(r2::text, 'null');
+      else
+        r := zeus_projektanalys_delsvar_spara(tx, g, w1);
+        if (r ->> 'sparade')::int is distinct from 1
+           or not exists (select 1 from zeus_projektanalys_avsnitt where task_id = tx and avsnitt = 'projektets_namn' and kalla = 'delsvar')
+           or not exists (select 1 from agent_events where task_id = tx and event_type = 'projektanalys_delrapport_sparad') then
+          m[11] := 'workern som håller uppdraget fick inte spara: ' || coalesce(r::text, 'null');
+        end if;
+      end if;
+      update agent_tasks set status = 'cancelled' where id = tx;
+    exception when others then m[11] := 'avbröts: ' || sqlerrm;
+    end;
+
     raise exception 'zeus_selftest_rollback';
   exception when others then
     if sqlerrm <> 'zeus_selftest_rollback' then
-      for i in 1..10 loop m[i] := coalesce(m[i], 'avbröts: ' || sqlerrm); end loop;
+      for i in 1..11 loop m[i] := coalesce(m[i], 'avbröts: ' || sqlerrm); end loop;
     end if;
   end;
   perform set_config('request.jwt.claims', '', true);
@@ -1270,7 +1391,7 @@ begin
   perform set_config('zeus.avsnitt_fn_318', '', true);
   perform set_config('zeus.fortsattning_fn_319', '', true);
   perform set_config('zeus.uppdrag_fn', '', true);
-  for i in 1..10 loop
+  for i in 1..11 loop
     test := rubriker[i]; ok := m[i] is null; detalj := coalesce(m[i], 'ok');
     return next;
   end loop;
