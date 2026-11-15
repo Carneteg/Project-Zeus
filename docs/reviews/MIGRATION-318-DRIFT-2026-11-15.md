@@ -89,3 +89,19 @@ select set_config('zeus.drift_ja', '318 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Avläsning i drift (Claude, 2026-11-15)
+
+Avläst med select efter körningen:
+
+- `supabase_migrations.schema_migrations`: `20261115092104 318_rapport_loppande`.
+- Alla 318:s funktioner har exakt den md5 av källan (prosrc) som källkontrollen i migrationen och återställningen anger:
+  - `zeus_projektanalys_begar(uuid,text)` `44733474b04c06a8898be726860b6eb0` och `zeus_projektanalys_ur_uppdrag()` `ebb167d02c5c9358c5bffcc2e05887bf`, alltså 318:s versioner;
+  - `zeus_projektanalys_avsnitt_skriv_318` `a463d79d…`, `zeus_projektanalys_tvatta_318` `f0a6f805…`, `zeus_projektanalys_text_spara_318` `615d04f7…`, `zeus_projektanalys_avsnitt_spara` `d974e16d…`, `zeus_projektanalys_delsvar_spara` `256115b9…` och `zeus_projektanalys_ur_misslyckat_318` `08150720…`;
+  - `zeus_projektanalys_fortsattning_318` `ea4135e2…`, `zeus_projektanalys_fortsatt_318` `c97d78b9…`, `zeus_projektanalys_sparade_318` `617c4522…`, `zeus_projektanalys_delar_318` `e705b70d…`, `zeus_projektanalys_avsnitt_namn_318` `3702b683…` och `zeus_projektanalys_avsnitt_guard_318` `84a459a2…`;
+  - `zeus_selftest_rapport_loppande_318` `5348e98b…`. Självtestet gav 19/19 i drift enligt körningen.
+- Triggern `zeus_projektanalys_ur_uppdrag_z318` finns (1).
+- Tabellen `zeus_projektanalys_avsnitt` har RLS påslaget, exakt en policy (`zeus_projektanalys_avsnitt_agaren_laser`) och 0 rader.
+- Vyn `zeus_projektanalys_delrapport` finns.
+- Advisors 20/0/160/1 (oförändrade) enligt körningen ovan.
+- Kvar för etappens bevis i drift: Polymorphics nästa läsning måste spara en rapport även om modellen dör mitt i. Det kräver att molnet är på, och det är pausat för införandet av 315. Vid max_tokens behövs också workerändringen, som byggs i uppföljningen 319.
