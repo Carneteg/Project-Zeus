@@ -1,5 +1,5 @@
--- 317: mutationsprov för frysningen av ägarens beslut efter svaret (Tobias: "Ja, frys i 316").
--- Självtestet zeus_selftest_frys_agarbeslut_317 ska vara grönt i alla 16 delar. Varje mutation tar bort ett skydd i
+-- 317: mutationsprov för frysningen av ägarens beslut efter svaret (Tobias: "Ja, frys i 316" och "Ja, frys även de
+-- fälten"). Självtestet zeus_selftest_frys_agarbeslut_317 ska vara grönt i alla 17 delar. Varje mutation tar bort ett skydd i
 -- triggerfunktionen (zeus_agarbeslut_frys_317), constraint-triggern (zeus_agarbeslut_frys_317) eller rättigheterna,
 -- och ska ge rött i just det fallet; selftest.sh räknar raderna "... fångas av ...". Varje
 -- mutation görs i en egen transaktion och rullas tillbaka. Körs av tests/db/selftest.sh som postgres.
@@ -12,7 +12,7 @@ begin
     if r.ok is not true then fel := fel || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
   end loop;
   if fel <> '' then raise exception '317: självtestet är rött: %', fel; end if;
-  if n <> 16 then raise exception '317: självtestet gav % rader, väntade 16', n; end if;
+  if n <> 17 then raise exception '317: självtestet gav % rader, väntade 17', n; end if;
 end $$;
 
 create function pg_temp.rott(p_mutation text, p_fall int[]) returns text language plpgsql as $$
@@ -179,4 +179,68 @@ rollback;
 begin;
 select pg_temp.trigger317('grant execute on function zeus_selftest_frys_agarbeslut_317() to service_role', array[15],
                           'självtestet nås av service_role');
+rollback;
+-- 26. Kategori fryses inte (Tobias: "Ja, frys även de fälten").
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', E'    when new.kategori is distinct from old.kategori then ''kategori''\n', '',
+                         array[17], 'kategori fryses inte');
+rollback;
+-- 27. Rubrik fryses inte (Tobias: "Ja, frys även de fälten").
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', E'    when new.rubrik is distinct from old.rubrik then ''rubrik''\n', '',
+                         array[17], 'rubrik fryses inte');
+rollback;
+-- 28. Forklaring fryses inte (Tobias: "Ja, frys även de fälten").
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', E'    when new.forklaring is distinct from old.forklaring then ''forklaring''\n', '',
+                         array[17], 'forklaring fryses inte');
+rollback;
+-- 29. Rekommendation fryses inte (Tobias: "Ja, frys även de fälten").
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', E'    when new.rekommendation is distinct from old.rekommendation then ''rekommendation''\n', '',
+                         array[17], 'rekommendation fryses inte');
+rollback;
+-- 30. Risk fryses inte (Tobias: "Ja, frys även de fälten").
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', E'    when new.risk is distinct from old.risk then ''risk''\n', '',
+                         array[17], 'risk fryses inte');
+rollback;
+-- 31. Alternativ fryses inte (Tobias: "Ja, frys även de fälten").
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', E'    when new.alternativ is distinct from old.alternativ then ''alternativ''\n', '',
+                         array[17], 'alternativ fryses inte');
+rollback;
+-- 32. Vid_ja fryses inte (Tobias: "Ja, frys även de fälten").
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', E'    when new.vid_ja is distinct from old.vid_ja then ''vid_ja''\n', '',
+                         array[17], 'vid_ja fryses inte');
+rollback;
+-- 33. Vid_nej fryses inte (Tobias: "Ja, frys även de fälten").
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', E'    when new.vid_nej is distinct from old.vid_nej then ''vid_nej''\n', '',
+                         array[17], 'vid_nej fryses inte');
+rollback;
+-- 34. Kategori får sättas från null (Tobias: "Ja, frys även de fälten").
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', 'when new.kategori is distinct from old.kategori then',
+                         'when old.kategori is not null and new.kategori is distinct from old.kategori then',
+                         array[17], 'kategori får sättas från null');
+rollback;
+-- 35. Rekommendation får bli null (Tobias: "Ja, frys även de fälten").
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', 'when new.rekommendation is distinct from old.rekommendation then',
+                         'when new.rekommendation is not null and new.rekommendation is distinct from old.rekommendation then',
+                         array[17], 'rekommendation får bli null');
+rollback;
+-- 36. Risk jämförs med <> (null räknas inte som en ändring) (Tobias: "Ja, frys även de fälten").
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', 'when new.risk is distinct from old.risk then',
+                         'when new.risk <> old.risk then',
+                         array[17], 'risk jämförs med <> (null räknas inte som en ändring)');
+rollback;
+-- 37. Alternativ får bli null (Tobias: "Ja, frys även de fälten").
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', 'when new.alternativ is distinct from old.alternativ then',
+                         'when new.alternativ is not null and new.alternativ is distinct from old.alternativ then',
+                         array[17], 'alternativ får bli null');
 rollback;

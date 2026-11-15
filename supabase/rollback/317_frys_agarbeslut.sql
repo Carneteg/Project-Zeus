@@ -11,16 +11,16 @@ declare
 begin
   -- 317:s egna objekt: finns de ska de vara exakt 317:s.
   select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_agarbeslut_frys_317()');
-  if to_regprocedure('zeus_agarbeslut_frys_317()') is not null and v is distinct from '37d97869ef833c6a303ef52f6c7c39c7' then
+  if to_regprocedure('zeus_agarbeslut_frys_317()') is not null and v is distinct from 'f5d6596f9bd79120b333d08ec62d5b2f' then
     raise exception '317: zeus_agarbeslut_frys_317 har en okänd källtext (md5 %). Återställningen ändrar ingenting.', v;
   end if;
   select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_selftest_frys_agarbeslut_317()');
-  if to_regprocedure('zeus_selftest_frys_agarbeslut_317()') is not null and v is distinct from '4c34745f4530c6f022518ab935a91f25' then
+  if to_regprocedure('zeus_selftest_frys_agarbeslut_317()') is not null and v is distinct from '5fab31373d4a8630e21fef48efa49f4a' then
     raise exception '317: zeus_selftest_frys_agarbeslut_317 har en okänd källtext (md5 %). Återställningen ändrar ingenting.', v;
   end if;
-  if exists (select 1 from pg_trigger where tgrelid = 'zeus_agarbeslut'::regclass and tgname = 'zeus_agarbeslut_frys_317')
+  if exists (select 1 from pg_trigger where tgrelid = to_regclass('zeus_agarbeslut') and tgname = 'zeus_agarbeslut_frys_317')
      and not exists (select 1 from pg_trigger t
-                      where t.tgrelid = 'zeus_agarbeslut'::regclass and t.tgname = 'zeus_agarbeslut_frys_317'
+                      where t.tgrelid = to_regclass('zeus_agarbeslut') and t.tgname = 'zeus_agarbeslut_frys_317'
                         and t.tgenabled = 'O' and t.tgfoid = to_regprocedure('zeus_agarbeslut_frys_317()')
                         and t.tgconstraint <> 0 and t.tgdeferrable and t.tginitdeferred and t.tgtype = 17
                         and pg_get_triggerdef(t.oid) = 'CREATE CONSTRAINT TRIGGER zeus_agarbeslut_frys_317 AFTER UPDATE ON public.zeus_agarbeslut DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((old.svar IS NOT NULL)) EXECUTE FUNCTION zeus_agarbeslut_frys_317()') then
@@ -29,7 +29,7 @@ begin
 
   if to_regprocedure('zeus_agarbeslut_frys_317()') is null
      and to_regprocedure('zeus_selftest_frys_agarbeslut_317()') is null
-     and not exists (select 1 from pg_trigger where tgrelid = 'zeus_agarbeslut'::regclass and tgname = 'zeus_agarbeslut_frys_317') then
+     and not exists (select 1 from pg_trigger where tgrelid = to_regclass('zeus_agarbeslut') and tgname = 'zeus_agarbeslut_frys_317') then
     raise notice '317 (återställning): inga 317-objekt finns. Ingen ändring.';
     return;
   end if;
@@ -38,7 +38,7 @@ begin
   execute 'drop function if exists zeus_selftest_frys_agarbeslut_317()';
   if to_regprocedure('zeus_agarbeslut_frys_317()') is not null
      or to_regprocedure('zeus_selftest_frys_agarbeslut_317()') is not null
-     or exists (select 1 from pg_trigger where tgrelid = 'zeus_agarbeslut'::regclass and tgname = 'zeus_agarbeslut_frys_317') then
+     or exists (select 1 from pg_trigger where tgrelid = to_regclass('zeus_agarbeslut') and tgname = 'zeus_agarbeslut_frys_317') then
     raise exception '317 (återställning): ett 317-objekt finns kvar';
   end if;
 end $ater317$;

@@ -1,6 +1,8 @@
 -- 317: frysningen vid en riktig commit (bara i en kastbar kopia av självtestdatabasen; tests/db/selftest.sh).
--- Varje sats körs i en egen transaktion (autocommit). Ägaren svarar ja; sedan ska en ändring av bunt och en ändring
--- av besvarad_at falla vid commit och lämna frågan som den var, medan ja -> verkstalld går igenom och committas.
+-- Varje sats körs i en egen transaktion (autocommit). Ägaren svarar ja; sedan ska en ändring av bunt, av besvarad_at,
+-- av fragat_av och av vart och ett av textfälten (kategori, rubrik, forklaring, rekommendation, risk, alternativ, vid_ja
+-- och vid_nej; Tobias: "Ja, frys även de fälten") falla vid commit och lämna frågan som den var, medan ja -> verkstalld
+-- går igenom och committas.
 -- selftest.sh räknar felen och läser raderna commit317:.
 \set ON_ERROR_STOP off
 select set_config('request.jwt.claims', '{"role":"service_role"}', false);
@@ -12,12 +14,22 @@ select zeus_agarbeslut_skapa_v2(jsonb_build_object('typ', 'ovrigt', 'kategori', 
 select set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}', false);
 select zeus_agarbeslut_svara(:'q317', 'ja', null) is not null as svarat;
 select set_config('request.jwt.claims', '{"role":"service_role"}', false);
-select 'commit317_fore:' || md5(bunt || pr_nummer || typ || fragat_av || skapad_at::text || besvarad_at::text || svar || svar_av)
+select 'commit317_fore:' || md5(concat_ws('|', bunt, pr_nummer, typ, fragat_av, skapad_at, besvarad_at, svar, svar_av, coalesce(kategori, '-'),
+  rubrik, forklaring, coalesce(rekommendation, '-'), coalesce(risk, '-'), coalesce(alternativ::text, '-'), vid_ja, vid_nej))
   from zeus_agarbeslut where id = :'q317';
 update zeus_agarbeslut set bunt = 'cockpit272:990318001:' || repeat('8', 40) where id = :'q317';
 update zeus_agarbeslut set besvarad_at = besvarad_at - interval '1 hour' where id = :'q317';
 update zeus_agarbeslut set status = 'inaktuell', fragat_av = 'codex' where id = :'q317';
-select 'commit317_efter:' || md5(bunt || pr_nummer || typ || fragat_av || skapad_at::text || besvarad_at::text || svar || svar_av)
+update zeus_agarbeslut set kategori = 'kostnad' where id = :'q317';
+update zeus_agarbeslut set rubrik = rubrik || ' (ändrad)' where id = :'q317';
+update zeus_agarbeslut set forklaring = forklaring || ' Ändrad efter svaret.' where id = :'q317';
+update zeus_agarbeslut set rekommendation = null where id = :'q317';
+update zeus_agarbeslut set risk = 'Ändrad efter svaret.' where id = :'q317';
+update zeus_agarbeslut set alternativ = jsonb_build_array('Ja') where id = :'q317';
+update zeus_agarbeslut set vid_ja = 'Ändrad efter svaret.' where id = :'q317';
+update zeus_agarbeslut set vid_nej = 'Ändrad efter svaret.' where id = :'q317';
+select 'commit317_efter:' || md5(concat_ws('|', bunt, pr_nummer, typ, fragat_av, skapad_at, besvarad_at, svar, svar_av, coalesce(kategori, '-'),
+  rubrik, forklaring, coalesce(rekommendation, '-'), coalesce(risk, '-'), coalesce(alternativ::text, '-'), vid_ja, vid_nej))
   || ':' || status from zeus_agarbeslut where id = :'q317';
 select zeus_agarbeslut_verkstall(:'q317', 'verkstalld', 'Prov 317: verkställd') is not null as verkstallt;
 select 'commit317_verkstalld:' || status || ':' || (verkstalld_at is not null) || ':' || resultat

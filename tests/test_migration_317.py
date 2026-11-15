@@ -1,4 +1,7 @@
-"""317: ägarens beslut fryses när svaret är satt (Tobias: "Ja, frys i 316"; byggs som 317 efter 316)."""
+"""317: ägarens beslut fryses när svaret är satt (Tobias: "Ja, frys i 316"; byggs som 317 efter 316).
+
+Frågans text fryses också (Tobias: "Ja, frys även de fälten").
+"""
 import hashlib
 import json
 import re
@@ -22,6 +25,7 @@ TRIGDEF = ("CREATE CONSTRAINT TRIGGER zeus_agarbeslut_frys_317 AFTER UPDATE ON p
            "EXECUTE FUNCTION zeus_agarbeslut_frys_317()")
 FRYSTA = ("id", "typ", "bunt", "pr_nummer", "migration", "fragat_av", "svar", "svar_av",
           "skapad_at", "besvarad_at", "forfaller_at")
+TEXT = ("kategori", "rubrik", "forklaring", "rekommendation", "risk", "alternativ", "vid_ja", "vid_nej")
 EN_GANG = ("verkstalld_at", "omklassificerad_at")
 
 
@@ -62,8 +66,8 @@ class Migration317(unittest.TestCase):
         self.assertIn("returns trigger language plpgsql set search_path = public as $$", FRYS)
         self.assertNotIn("security definer", FRYS)
         self.assertIn("  if old.svar is null then\n    return null;\n  end if;", FRYS)
-        for f in FRYSTA:
-            self.assertIn("    when new.%s is distinct from old.%s then '%s'" % (f, f, f), FRYS)
+        for f in FRYSTA + TEXT:
+            self.assertIn("    when new.%s is distinct from old.%s then '%s'\n" % (f, f, f), FRYS)
         for f in EN_GANG:
             self.assertIn("when old.%s is not null and new.%s is distinct from old.%s" % (f, f, f), FRYS)
         for fritt in ("status", "resultat", "kommentar", "prioritet", "project_id", "beslutsklass"):
@@ -85,6 +89,11 @@ class Migration317(unittest.TestCase):
                        "create or replace function zeus_selftest_frys_agarbeslut_317("):
             self.assertLess(slut, MIG.index(skapas))
         kontroll = MIG[forsta:slut]
+        # Gemini på #828: to_regclass, så att det egna felet visas när tabellen saknas.
+        self.assertNotIn("::regclass", kontroll)
+        self.assertIn("to_regclass('zeus_agarbeslut') is null", kontroll)
+        for f in FRYSTA + TEXT + EN_GANG:
+            self.assertIn("'%s'" % f, kontroll.split(") <> 21", 1)[0])
         self.assertIn("is distinct from '%s'" % SVAR_MD5, kontroll)
         self.assertIn("is distinct from 'ffde6c9234bcd68e496397731de705d8'", kontroll)
         self.assertIn("is distinct from 'f689b98ea6388c595c398982f4c9fed6'", kontroll)
@@ -107,7 +116,18 @@ class Migration317(unittest.TestCase):
 
     def test_sjalvtestet(self):
         self.assertIn("language plpgsql security definer set search_path = public as $$", ST317)
-        self.assertEqual(len(re.findall(r"^    '\d+\. ", ST317, re.M)), 16)
+        self.assertEqual(len(re.findall(r"^    '\d+\. ", ST317, re.M)), 17)
+        # Del 17: varje textfält ändras i en egen sats, och felet ska nämna just det fältet.
+        ftext = ("kategori", "rubrik", "forklaring", "rekommendation", "rekommendation", "risk", "risk",
+                 "alternativ", "alternativ", "vid_ja", "vid_nej", "kategori")
+        del17 = ST317.split("-- 17: frågans text", 1)[1].split("end loop;", 1)[0]
+        satser = re.findall(r"^          (?:when (\d+) then|else) update zeus_agarbeslut set (.*?) where id = q;$", del17, re.M)
+        self.assertEqual(len(satser), 12)
+        for i, (_, sats) in enumerate(satser):
+            frysta = [f for f in TEXT if re.search(r"\b%s = " % f, sats)]
+            self.assertEqual(frysta, [ftext[i]], sats)
+        self.assertEqual(re.findall(r"'(\w+)'", ST317.split("ftext text[] := array[", 1)[1].split("];", 1)[0]), list(ftext))
+        self.assertIn("elsif sqlerrm like 'zeus_spärr: ' || ftext[i] || ' ändras inte efter ägarens svar (317, fråga %)' then", ST317)
         self.assertIn("raise exception 'zeus_selftest_rollback';", ST317)
         self.assertIn("    set constraints zeus_agarbeslut_frys_317 immediate;", ST317)
         self.assertIn("  begin\n    set constraints zeus_agarbeslut_frys_317 deferred;\n  exception when others then\n    null;\n  end;\n"
@@ -128,11 +148,14 @@ class Migration317(unittest.TestCase):
         self.assertEqual(ATER.count("do $ater317$"), 1)
         self.assertIn("inga 317-objekt finns. Ingen ändring.", ATER)
         self.assertNotRegex(ATER, r"(?im)^\s*(update|insert|delete)\b")
+        self.assertNotIn("::regclass", ATER)
 
     def test_mutationsprov_och_kedjan(self):
-        self.assertEqual(len(re.findall(r"^select pg_temp\.(?:mutera317|trigger317)\(", PROV, re.M)), 25)
+        self.assertEqual(len(re.findall(r"^select pg_temp\.(?:mutera317|trigger317)\(", PROV, re.M)), 37)
+        for f in TEXT:
+            self.assertIn("E'    when new.%s is distinct from old.%s then ''%s''\\n', ''" % (f, f, f), PROV)
         blk = KEDJA.split('db317="', 1)[1]
-        for del_ in ("frys_agarbeslut_317.sql", "frys_commit_317.sql", "st317:16/16", "supabase/rollback/317_frys_agarbeslut.sql",
+        for del_ in ("frys_agarbeslut_317.sql", "frys_commit_317.sql", "st317:17/17", "supabase/rollback/317_frys_agarbeslut.sql",
                      "efter_ater2:", "efter_om:", "finns redan med 317:s definition", "inga 317-objekt finns",
                      "funktion:ok sjalvtest:ok trigger:ok", "vakt316:ok frys:ok trigger:ok"):
             self.assertIn(del_, blk)
@@ -141,6 +164,8 @@ class Migration317(unittest.TestCase):
         commit = (ROOT / "tests/db/frys_commit_317.sql").read_text(encoding="utf-8")
         self.assertIn("\\set ON_ERROR_STOP off", commit)
         self.assertNotIn("begin;", commit)
+        for f in TEXT:
+            self.assertRegex(commit, r"(?m)^update zeus_agarbeslut set %s = " % f)
 
     def test_status(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
