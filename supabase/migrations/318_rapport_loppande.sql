@@ -20,7 +20,8 @@
 --      Båda godtar bara ett analysuppdrag ([TEXTLÄGE] [PROJEKTANALYS <projekt>] omgång N mall M) som kör (claimed eller
 --      running) för ett projekt som följer baslinjen, ett känt avsnitt för mallen, högst 20 000 tecken per avsnitt
 --      (före och efter tvätten, så att tabellens regel aldrig slår till vid insert).
---      Nyckeltvätten (243:s zeus_kanvas_utan_nycklar) körs på varje text och varje objektnyckel i avsnittet: en
+--      Nyckeltvätten (243:s zeus_kanvas_utan_nycklar) körs på varje text och varje objektnyckel i avsnittet, och ett
+--      värde under en nyckel som 243 känner igen som etikett (password, api_key, token, ...) ersätts helt: en
 --      hemlighet sparas aldrig (avsnittet sparas tvättat och märkt tvattad); blir två nycklar i samma objekt lika
 --      efter tvätten nekas avsnittet. Ägarens fält i framtid
 --      (agarens_direktiv, agarens_ord) tas bort som i 237. Ett nekat anrop ger status nekad med orsaken och en händelse;
@@ -52,7 +53,7 @@
 -- triggrarna och tabellens kolumner, identity, not null, regler (primärnyckel, främmande nycklar, unika regler och
 -- check-regler), RLS och policyerna (namn, kommando, permissive, roller och predikat; ingen annan policy) ska vara exakt
 -- 318:s; annars stannar migrationen utan att något 318-objekt skapats.
--- Självtest zeus_selftest_rapport_loppande_318 (18 delar, rullas tillbaka). Mutationsprov tests/db/rapport_loppande_318.sql.
+-- Självtest zeus_selftest_rapport_loppande_318 (19 delar, rullas tillbaka). Mutationsprov tests/db/rapport_loppande_318.sql.
 -- Återställning: supabase/rollback/318_rapport_loppande.sql.
 -- Rättigheter: zeus_projektanalys_avsnitt_spara och zeus_projektanalys_delsvar_spara bara service_role; namnlistan
 -- zeus_projektanalys_avsnitt_namn_318 (ingen security definer) authenticated och service_role för vyn; alla andra nya
@@ -90,7 +91,7 @@ begin
   for f in select * from (values ('zeus_projektanalys_avsnitt_namn_318(integer,boolean)', '3702b683dc1cc8b2f341fa7e34e6ef06'),
                                   ('zeus_projektanalys_avsnitt_guard_318()', '84a459a2ac5dd7576ecc777f4385278c'),
                                   ('zeus_projektanalys_delar_318(text)', 'e705b70d73fc0323792105be86364222'),
-                                  ('zeus_projektanalys_tvatta_318(jsonb)', 'ce1a7c6484a7c347f32fc62b67d0949b'),
+                                  ('zeus_projektanalys_tvatta_318(jsonb)', 'f0a6f80580e150d84bd1998ce71432bd'),
                                   ('zeus_projektanalys_avsnitt_skriv_318(uuid,text,jsonb,text,integer)', 'a463d79da6199cfad69ba3a199fce63f'),
                                   ('zeus_projektanalys_avsnitt_spara(uuid,text,jsonb)', 'd974e16d6e2ab5b3e4500d25680eac83'),
                                   ('zeus_projektanalys_text_spara_318(uuid,text,text,integer)', '615d04f746685acfefff4216f44cff03'),
@@ -99,7 +100,7 @@ begin
                                   ('zeus_projektanalys_sparade_318(uuid,integer)', '617c4522c4328063d661d06ec3e76de8'),
                                   ('zeus_projektanalys_fortsattning_318(uuid,integer)', 'ea4135e29a58b6258e2f9b83821b94b4'),
                                   ('zeus_projektanalys_fortsatt_318(uuid,uuid,text,jsonb)', 'c97d78b97f105cab4de112ba0db98570'),
-                                  ('zeus_selftest_rapport_loppande_318()', '32b9cb4a18a837c941a75dba6d27646a')) x(sig, md5) loop
+                                  ('zeus_selftest_rapport_loppande_318()', '5348e98b4fb20672e783a16c50e025e7')) x(sig, md5) loop
     select md5(prosrc) into v from pg_proc where oid = to_regprocedure(f.sig);
     if to_regprocedure(f.sig) is not null and v is distinct from f.md5 then
       raise exception '318: % har en okänd källtext (md5 %) före ändringen. Ingenting ändrat.', f.sig, v;
@@ -357,8 +358,11 @@ end $$;
 revoke all on function zeus_projektanalys_delar_318(text) from public, anon, authenticated, service_role;
 
 -- ================================================================ 3. skrivningen
--- 243:s nyckeltvätt på varje sträng i ett avsnitt, både värden och objektnycklar, rekursivt. Blir två nycklar i samma
--- objekt lika efter tvätten kastas felkoden ZK318 (utan nycklarna i texten); skrivningen gör det till ett nekat avsnitt.
+-- 243:s nyckeltvätt på varje sträng i ett avsnitt, både värden och objektnycklar, rekursivt. Nyckeln är sammanhang för
+-- värdet: känner 243 igen nyckeln som etikett (password, api_key, token, secret med flera; provet "nyckel":"x") ersätts
+-- hela värdet (sträng, tal, objekt eller array) med [nyckel borttagen], eftersom värdet ensamt inte ser ut som en
+-- hemlighet. Inget av rapportens egna fältnamn är en sådan etikett. Blir två nycklar i samma objekt lika efter tvätten
+-- kastas felkoden ZK318 (utan nycklarna i texten); skrivningen gör det till ett nekat avsnitt.
 create or replace function zeus_projektanalys_tvatta_318(j jsonb)
 returns jsonb language plpgsql immutable set search_path = public as $$
 declare
@@ -370,7 +374,11 @@ begin
     if nd < n then
       raise exception using errcode = 'ZK318', message = 'zeus_spärr: två nycklar i avsnittet blir lika efter nyckeltvätten (318)';
     end if;
-    return coalesce((select jsonb_object_agg(zeus_kanvas_utan_nycklar(e.key), zeus_projektanalys_tvatta_318(e.value))
+    return coalesce((select jsonb_object_agg(zeus_kanvas_utan_nycklar(e.key),
+                              case when jsonb_typeof(e.value) not in ('boolean', 'null')
+                                        and zeus_kanvas_utan_nycklar(to_jsonb(e.key)::text || ':"x"') <> to_jsonb(e.key)::text || ':"x"'
+                                   then to_jsonb('[nyckel borttagen]'::text)
+                                   else zeus_projektanalys_tvatta_318(e.value) end)
                        from jsonb_each(j) e), '{}'::jsonb);
   end if;
   return case jsonb_typeof(j)
@@ -840,7 +848,7 @@ create or replace function zeus_selftest_rapport_loppande_318()
 returns table (test text, ok boolean, detalj text)
 language plpgsql security definer set search_path = public as $$
 declare
-  m text[] := array_fill(null::text, array[18]);
+  m text[] := array_fill(null::text, array[19]);
   rubriker text[] := array[
     'avsnitten per mall, tabellen med RLS och ägarens läspolicy, RPC:erna bara för service_role',
     'läsaren tar de hela avsnitten ur ett avklippt JSON-block',
@@ -859,8 +867,9 @@ declare
     'en hemlighet i en objektnyckel sparas aldrig, och nycklar som blir lika efter tvätten nekas utan fel',
     'längden prövas efter nyckeltvätten: ett avsnitt nära gränsen med korta hemligheter nekas före insert',
     'ett nekat eller trasigt avsnitt i uppsamlingen rullar aldrig tillbaka de andra avsnitten',
-    'ett okänt avsnittsnamn (kanske en hemlighet) står aldrig i svaret eller i en händelse'];
-  ws uuid; pm uuid; p2 uuid; p3 uuid; t3 uuid; t4 uuid; v_lang jsonb; v_lika jsonb; t uuid; t2 uuid; tx uuid; tf uuid; g text; n int; r jsonb; r2 jsonb; i int;
+    'ett okänt avsnittsnamn (kanske en hemlighet) står aldrig i svaret eller i en händelse',
+    'ett värde under en hemlig nyckel (password, api_key, secret) sparas aldrig, också nästlat; vanliga fält står kvar'];
+  ws uuid; pm uuid; p2 uuid; p3 uuid; t3 uuid; t4 uuid; t5 uuid; v_lang jsonb; v_lika jsonb; t uuid; t2 uuid; tx uuid; tf uuid; g text; n int; r jsonb; r2 jsonb; i int;
   id1 bigint; id2 bigint; a zeus_projektanalys; d record;
   v_rapport jsonb; v_avsikt jsonb; v_framtid jsonb; v_gap jsonb; v_hel text; v_avklippt text; v_syfte2 jsonb;
 begin
@@ -1322,17 +1331,45 @@ begin
     exception when others then m[18] := 'avbröts: ' || replace(sqlerrm, 'sk-318', 'sk-…');
     end;
 
+    -- 19. Nyckeln som sammanhang för värdet: {"password": "..."} direkt, i ett objekt och i en array.
+    begin
+      t5 := zeus_projektanalys_begar(p3, null);
+      update agent_tasks set status = 'running', started_at = now() where id = t5;
+      r := zeus_projektanalys_avsnitt_spara(t5, 'primart_syfte', jsonb_build_object('text', 'En app i pilot.',
+             'password', 'hunter2-unique-318', 'kallor', jsonb_build_array(jsonb_build_object('sokvag', 'README.md',
+             'citat', 'Piloten körs', 'api_key', 'abc318xyzvarde', 'credentials', jsonb_build_object('user', 'u318', 'pass', 'p318')))));
+      r2 := zeus_projektanalys_avsnitt_spara(t5, 'framtid', jsonb_build_object('malkund', 'Små bolag',
+             'intaktsmodell', jsonb_build_object('vem_betalar', 'Kunderna', 'secret', 318318318), 'finns', true));
+      g := (select string_agg(innehall::text, ' ') from zeus_projektanalys_avsnitt where task_id = t5);
+      if r ->> 'status' <> 'sparad' or r2 ->> 'status' <> 'sparad' or not (r ->> 'tvattad')::boolean or not (r2 ->> 'tvattad')::boolean
+         or g is null or g ~ '(hunter2-unique|abc318xyz|u318|p318|318318318)' then
+        m[19] := 'ett värde under en hemlig nyckel sparades: ' || coalesce(r::text, '') || ' ' || coalesce(r2::text, '');
+      elsif (select innehall ->> 'password' from zeus_projektanalys_avsnitt where id = (r ->> 'id')::bigint) <> '[nyckel borttagen]'
+         or (select innehall #>> '{kallor,0,api_key}' from zeus_projektanalys_avsnitt where id = (r ->> 'id')::bigint) <> '[nyckel borttagen]'
+         or (select innehall #>> '{kallor,0,sokvag}' from zeus_projektanalys_avsnitt where id = (r ->> 'id')::bigint) <> 'README.md'
+         or (select innehall #>> '{kallor,0,citat}' from zeus_projektanalys_avsnitt where id = (r ->> 'id')::bigint) <> 'Piloten körs'
+         or (select innehall ->> 'text' from zeus_projektanalys_avsnitt where id = (r ->> 'id')::bigint) <> 'En app i pilot.'
+         or (select innehall from zeus_projektanalys_avsnitt where id = (r2 ->> 'id')::bigint)
+            <> '{"malkund": "Små bolag", "intaktsmodell": {"vem_betalar": "Kunderna", "secret": "[nyckel borttagen]"}, "finns": true}'::jsonb
+         or zeus_projektanalys_tvatta_318('{"password": "hunter2-unique"}') <> '{"password": "[nyckel borttagen]"}'::jsonb
+         or zeus_projektanalys_tvatta_318(v_rapport) <> v_rapport
+         or zeus_projektanalys_tvatta_318(v_framtid) <> v_framtid or zeus_projektanalys_tvatta_318(v_gap) <> v_gap then
+        m[19] := 'tvätten tog bort för mycket eller för lite: ' || left(g, 400);
+      end if;
+    exception when others then m[19] := 'avbröts: ' || sqlerrm;
+    end;
+
     raise exception 'zeus_selftest_rollback';
   exception when others then
     if sqlerrm <> 'zeus_selftest_rollback' then
-      for i in 1..18 loop m[i] := coalesce(m[i], 'avbröts: ' || sqlerrm); end loop;
+      for i in 1..19 loop m[i] := coalesce(m[i], 'avbröts: ' || sqlerrm); end loop;
     end if;
   end;
   perform set_config('request.jwt.claims', '', true);
   perform set_config('zeus.forstaelse_fn', '', true);
   perform set_config('zeus.avsnitt_fn_318', '', true);
   perform set_config('zeus.uppdrag_fn', '', true);
-  for i in 1..18 loop
+  for i in 1..19 loop
     test := rubriker[i]; ok := m[i] is null; detalj := coalesce(m[i], 'ok');
     return next;
   end loop;

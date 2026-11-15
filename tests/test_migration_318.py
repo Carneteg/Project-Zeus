@@ -132,7 +132,11 @@ class Migration318(unittest.TestCase):
         tvatta = funktion(MIG, "zeus_projektanalys_tvatta_318")
         self.assertIn("to_jsonb(zeus_kanvas_utan_nycklar(j #>> '{}'))", tvatta)
         # Också objektnycklarna; lika nycklar efter tvätten blir ett nekat avsnitt, inget fel ur skrivningen.
-        self.assertIn("jsonb_object_agg(zeus_kanvas_utan_nycklar(e.key), zeus_projektanalys_tvatta_318(e.value))", tvatta)
+        self.assertIn("jsonb_object_agg(zeus_kanvas_utan_nycklar(e.key),", tvatta)
+        self.assertIn("else zeus_projektanalys_tvatta_318(e.value) end)", tvatta)
+        # Nyckeln är sammanhang för värdet: under en nyckel som 243 känner igen som etikett ersätts hela värdet.
+        self.assertIn("and zeus_kanvas_utan_nycklar(to_jsonb(e.key)::text || ':\"x\"') <> to_jsonb(e.key)::text || ':\"x\"'", tvatta)
+        self.assertIn("then to_jsonb('[nyckel borttagen]'::text)", tvatta)
         self.assertIn("count(distinct zeus_kanvas_utan_nycklar(e.key))", tvatta)
         self.assertIn("errcode = 'ZK318'", tvatta)
         self.assertNotIn("värden, inte fältnamn", MIG)
@@ -170,9 +174,9 @@ class Migration318(unittest.TestCase):
         self.assertIn("<> '%s'" % BEGAR_265, ATER.split("do $efter_ater318$", 1)[1])
 
     def test_mutationsprov_och_kedjan(self):
-        self.assertEqual(len(re.findall(r"^select pg_temp\.(mutera318|mutera318_vy|rott)\(", PROV, re.M)), 23)
+        self.assertEqual(len(re.findall(r"^select pg_temp\.(mutera318|mutera318_vy|rott)\(", PROV, re.M)), 24)
         self.assertIn("rapport_loppande_318.sql", KEDJA)
-        self.assertIn("st318:18/18", KEDJA)
+        self.assertIn("st318:19/19", KEDJA)
         self.assertIn('[ "$t318" = "7" ]', KEDJA)
         self.assertIn("using (true)", KEDJA)
         self.assertIn("zeus_prov_318_extra", KEDJA)
