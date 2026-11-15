@@ -20,9 +20,11 @@ Kopian är borttagen; återläst lista bara main, ingen produktion ändrad.
 Ett extra ominstallationsförsök efter rollback avvisades automatiskt och
 räknas inte som utfört. [Nytt nativekvitto och begränsningar](../reviews/725-textlage-2026-11-13/revision-2/README.md#nytt-nativeprov-genomfört-14-november-2026).
 
-Codex äger #725/#799. Faktisk Claude-slutläsning, slutversionens CI och
-nytt konkret hashbundet Tobias-ja krävs före merge/ordinarie drift.
-Provpakets-ja är inte införande-ja. Äldre blockerarnoter nedan är historik.
+Claude bygger nu slutversionen av #725/#799 och Codex granskar som motpart.
+Codex granskning på exakt slutlig head, slutversionens CI, nytt nativeprov
+på `302938f2…fdb93c` och nytt hashbundet Tobias-ja krävs före merge och
+ordinarie drift. Provpakets-ja är inte införande-ja. Äldre noter nedan,
+där Codex står som ägare, är historik.
 
 ## 310/#799: andra rättningen, nytt nativeprov blockerat
 
