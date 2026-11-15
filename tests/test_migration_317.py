@@ -258,19 +258,23 @@ class Migration317(unittest.TestCase):
 
     def test_status(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("317", status["ej_i_drift"])
+        self.assertIn("317", status["ej_i_drift"] + status["i_drift"])
         ordning = status["driftordning"]["317"]
         self.assertTrue(ordning.startswith("Kräver 183, 192, 203, 253, 272 och 277, som är i drift, och 316."))
         self.assertIn("Kör efter 316 i nummerordning.", ordning)
         self.assertIn("C-listad.", ordning)
         self.assertIn("Ja, frys i 316", ordning)
         self.assertIn("Advisors väntas bli 20/0/160/1 från 20/0/160/1", ordning)
-        self.assertTrue(ordning.endswith("Ej i drift; drift-ja saknas i DRIFT_JA.json."))
+        if "317" in status["ej_i_drift"] and "317" not in json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))["migrationer"]:
+            self.assertTrue(ordning.endswith("Ej i drift; drift-ja saknas i DRIFT_JA.json."))
         krav = set(z.forutsattningar("317", MIG, status))
         self.assertEqual(krav, {"183", "192", "203", "253", "272", "277", "316"})
         self.assertTrue(krav - {"316"} <= set(status["i_drift"]))
         drift_ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))
-        self.assertNotIn("317", drift_ja["migrationer"])
+        # Tobias drift-ja (2026-11-15, "driftsätt 827 och 828"): finns 317 i DRIFT_JA ska det vara bundet till exakt denna SQL.
+        if "317" in drift_ja["migrationer"]:
+            self.assertEqual(drift_ja["migrationer"]["317"]["sql_sha256"],
+                             hashlib.sha256((ROOT / "supabase/migrations/317_frys_agarbeslut.sql").read_bytes()).hexdigest())
 
 
 if __name__ == "__main__":

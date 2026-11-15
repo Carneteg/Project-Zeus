@@ -1,5 +1,5 @@
 {
-  "main": "f2774113d3ef1b76424b460da73210ed8b0586da",
+  "main": "add7fecdef62dc5267ed7999ffb29846984c78d3",
   "git_blobs": {
     "supabase/migrations/001_control_plane.sql": "75aa9f9c698e481310c24c02d07580bcfef4c53a",
     "supabase/migrations/002_function_search_path.sql": "17cfa930f868984f37f8252489f3e7158f8e56c5",

@@ -36,6 +36,13 @@ class NightlyIsolation(unittest.TestCase):
         self.assertGreaterEqual(len(report['mutations']), 15)
         self.assertTrue(all(case['detected'] for case in report['mutations']))
 
+    def test_owner_approved_acceptance(self):
+        report = self.probe(PACKAGE / 'acceptance_probe.py')
+        self.assertGreaterEqual(len(report['checks']), 130)
+        self.assertTrue(report['scenarios']['ordinary_positive']['green_night'])
+        self.assertFalse(report['scenarios']['paused']['green_night'])
+        self.assertFalse(report['scenarios']['separate_maintenance']['green_night'])
+
     def test_partial_pass_in_real_legacy_consumers(self):
         report = self.probe(PACKAGE / 'legacy_pass_probe.py')
         self.assertEqual(report['before_partial']['day'], True)

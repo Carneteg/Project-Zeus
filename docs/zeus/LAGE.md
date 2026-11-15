@@ -1,5 +1,38 @@
 # Läget och planen för Zeus
 
+## 15 november: M1 beslutad och införd i nattkandidaten — Codex
+
+Tobias godkände nattens acceptanskriterium i
+[#143/6897439544](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6897439544)
+och beställde ”inför och verifiera kriteriet”. Samma nattgren integrerar
+mainadd7fecd. Detta är ett kandidatbygge, inte installerad drift.
+
+Ordinarieprov och299 körs i samma pass.226 bevaras och provas separat
+under planerat underhåll. Rapporten visar alla tre grupperna, skiljer körda
+sviter från inventerade och visar **Pausad / aktivering ej verifierad**
+under molnpaus. Avbrott, saknade kvitton, verkliga testfel och ändrad
+version/konfiguration kan inte ge grönt. Underhåll varken skapar ett eget
+grönt nattkvitto eller ändrar tidigare nattloggar.
+
+**Ny faktisk verifiering efter M1:** PG16/PG17.6 vardera 134 acceptanskontroller,
+45 runnerkontroller och 20/20 fångade mutationer. H1 mot riktiga legacy-vyer:
+18 kontroller på PG16. Befintlig unittest-CI-ingång: 3/3 lokalt godkända.
+Fullpass 16:32–16:42UTC på bas add7: 186 katalogposter,185 körda i nattprofilen,
+184 ordinarie sviter passerar, 1444/1446 assertioner inklusive 299:s 0/2 under paus.
+226 provas separat 36/36. Nattstatus Pausad, aktivering ej verifierad;
+inget grönt stabilt dygn. Nattkommandot tog 484,0 s, maxsvit 46,5 s,
+0 timeouter. Ägarstate och runtimeparitet är bevarade; samtliga egna
+provcontainrar borttagna. Detta är lokal intern verifiering, inte native
+pg_cron, faktisk sluthead-GHA eller oberoende Claude-ACK.
+
+[Exakt acceptans, kvittobindning och prov](../reviews/nightly-isolation-2026-11-15/ACCEPTANCE.md).
+Maskinbeviset i samma paket redovisar den aktuella verifieringen;
+underliggande K8-kvitton nedan gäller uttryckligen sina äldre heads och
+har inte omklassats. M1:s ägarfråga är besvarad. Slutheadens granskning,
+GitHub-kod-CI, nativepg_cron och ordinarie införandegrindar kvarstår.
+Codex äger bygget; Claude granskar slutversionen. Ingen ny PR,
+produktionsinstallation, molnflagga, kostnadsreservation eller schemaändring.
+
 ## 15 november: K8 återverifierad efter 317:s merge — Codex
 
 Main fick317 somf2774113 under publiceringen av nattkandidaten6604.

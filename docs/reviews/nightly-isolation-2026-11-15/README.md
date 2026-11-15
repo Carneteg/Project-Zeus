@@ -5,7 +5,41 @@ Byggare och intern verifierare: Codex. Detta är ett onumrerat granskningspaket,
 inte en installerad migration, slutgranskning eller ett införande-ja.
 Skrivclaim: [#143/6892024513](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6892024513).
 
-## Fortsättning på Tobias ”kör 1”: M2 och aktuell main
+## M1 infört efter Tobias acceptansbeslut
+
+Tobias godkände M1 i [#143/6897439544](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6897439544)
+och beställde ”inför och verifiera kriteriet”. Bygget fortsätter i samma
+nattgren, nu med main `add7fecd` byteidentiskt integrerad. Dess DRIFT_JA
+för 316/317 och tre ändrade befintliga tester kommer från main, inte från
+detta nattuppdrag. Ingen installation följer av integrationen.
+
+[Acceptanskriterium, profiler, kvittobindning och begränsningar](ACCEPTANCE.md).
+Ordinarieprofilen kör vanliga sviter och299 i samma pass;226 bevaras som
+inventerad, inte körd. Separat planerat underhåll kör226 med dess riktiga
+assertioner och privata journal. Det skapar inga legacy-nattloggar.
+
+En komplett godkänd ordinarieprofil under molnpaus redovisas **Pausad**,
+aktivering **ej verifierad**, aldrig grön/stabil. Blandade eller verkliga
+fel, saknade kvitton, avbrott och ändrad kod/konfiguration ger inte grönt.
+Ingen tidigare failed-natt har omklassats. Inga modelljobb, flaggor,
+nycklar, scheman eller rättigheter aktiveras av M1-beslutet.
+
+**Ny faktisk verifiering efter M1:** PG16/PG17.6 vardera 134 acceptanskontroller,
+45 runnerkontroller och 20/20 fångade mutationer. H1 mot riktiga legacy-vyer:
+18 kontroller på PG16. Befintlig unittest-CI-ingång: 3/3 lokalt godkända.
+Fullpass 16:32–16:42UTC på bas add7: 186 katalogposter,185 körda i nattprofilen,
+184 ordinarie sviter passerar, 1444/1446 assertioner inklusive 299:s 0/2 under paus.
+226 provas separat 36/36. Nattstatus Pausad, aktivering ej verifierad;
+inget grönt stabilt dygn. Nattkommandot tog 484,0 s, maxsvit 46,5 s,
+0 timeouter. Ägarstate och runtimeparitet är bevarade; samtliga egna
+provcontainrar borttagna. Detta är lokal intern verifiering, inte native
+pg_cron, faktisk sluthead-GHA eller oberoende Claude-ACK.
+
+De följande avsnitten är daterade **före-M1-kvitton**, bevarade som historik.
+De gäller sina angivna kodversioner och ska inte användas som slutbevis för
+M1-rättningen. Senaste verifiering redovisas i `verification.json`.
+
+## Historik: fortsättning på Tobias ”kör 1”, M2 och då aktuell main
 
 Den befintliga grenen integrerar nu main `f2774113`. Alla main-filer utom
 nattpaketets egna läges-/idékönsnoteringar är byteidentiska med den basen;
@@ -96,9 +130,9 @@ som ett enda simple-query-meddelande. Fixturfelet är bevarat i bevisytan.
 
 M1:s klassningsfel är också rättat: en svit blir `blocked_context` bara
 när samtliga fel är kända kontextfel. Ett blandat eller okänt verkligt fel
-stannar som `failed`. Detta gör inte blockerade tester gröna. Frågan om
-godkänd operativ natt kontra underhåll/aktiveringsprov är fortfarande
-öppen; inga kriterier eller ägargrindar har ändrats.
+stannar som `failed`. Detta gör inte blockerade tester gröna. Vid detta historiska kvitto var frågan om
+godkänd operativ natt kontra underhåll/aktiveringsprov fortfarande öppen.
+Den ersätts nu av det uttryckliga M1-beslutet ovan; övriga ägargrindar består.
 
 De två äldre fullpassen och deras tider längre ned gäller b92369e3,
 **inte den nya runnern**. Det nya fullpasset ovan gäller 185 sviter på

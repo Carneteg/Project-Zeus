@@ -120,6 +120,7 @@ def main():
           execute format('create function public.zeus_selftest_review_%s() returns table(test text,ok bool,detalj text) language sql as %L',
             lpad(n::text,3,'0'), 'select ''synthetic green'',true,''ok''');
           end loop;end$$;""")
+        sql("update zeus_installningar set varde='true' where nyckel='exekverare.molnet';insert into agent_workers(name,version,enabled)values('zeus-cloud',repeat('a',40),true)on conflict(name)do update set version=excluded.version,enabled=excluded.enabled;")
         old = (PACKAGE / 'historical-runner.fixture.txt').read_text()
         report['historical_before_sha256'] = hashlib.sha256(old.encode()).hexdigest()
         check('historical before-version loaded', report['historical_before_sha256'] ==
@@ -128,12 +129,12 @@ def main():
 
         def install(text):
             sql(text)
-            # Restrict only this test's catalog to the 184 synthetic suites.
+            # 184 synthetic suites plus the actual 226/299 profile inventory.
             catalog = value("select pg_get_functiondef('zeus_natt.catalog()'::regprocedure)")
             catalog = catalog.replace("p.proname like 'zeus\\_selftest\\_%'",
-                                      "p.proname like 'zeus\\_selftest\\_review\\_%'")
+                                      "(p.proname like 'zeus\\_selftest\\_review\\_%' or p.proname in ('zeus_selftest_utforska_226','zeus_selftest_molnet_299'))")
             sql(catalog)
-            check('fixture catalog has 184 suites', value('select jsonb_array_length(zeus_natt.catalog())') == '184')
+            check('fixture catalog has 184 synthetic and two context suites', value('select jsonb_array_length(zeus_natt.catalog())') == '186')
 
         install(old)
         check('old interrupted command really failed', sql(prefix + step * 60 + 'select 1/0;', ok=False).returncode != 0)
@@ -145,7 +146,7 @@ def main():
         sql('drop schema zeus_natt cascade;delete from zeus_selftest_logg;')
         install(candidate)
         for label, message in [('partial60', prefix + step * 60 + 'select 1/0;'),
-                               ('all_rows_without_finish', prefix + step * 184 + 'select 1/0;'),
+                               ('all_rows_without_finish', prefix + step * 186 + 'select 1/0;'),
                                ('watchdog', value('select zeus_natt.command()').replace(
                                    'SELECT zeus_natt.start(); COMMIT;',
                                    "SELECT zeus_natt.start(); COMMIT;UPDATE zeus_natt.pass SET deadline=clock_timestamp()+interval '1 second' WHERE status='running';"))]:
@@ -156,12 +157,14 @@ def main():
             check(label + ' red in all three real consumers',
                   result['drift'] == 'fel' and result['day'] is False and result['audit'] == 'fel')
         empty_logs()
-        sql(value('select zeus_natt.command()'))
+        result = sql(value('select zeus_natt.command()'), ok=False)
+        report['completed_assessment'] = json.loads(value('select zeus_natt.assessment(id)from zeus_natt.pass order by started_at desc limit 1'))
+        check('complete command succeeds', result.returncode == 0)
         complete = observation()
         report['completed'] = complete
         check('complete pass green in all three real consumers', complete['drift'] == 'ok'
               and complete['day'] is True and complete['audit'] == 'ok')
-        check('184 executed suites and one explicit pass control', complete['suite_rows'] == 184 and complete['controls'] == 1)
+        check('186 inventory entries and one explicit pass control', complete['suite_rows'] == 186 and complete['controls'] == 1)
         empty_logs()
         # Simulate the calendar boundary by aging only the test guard row.
         message = prefix + "update zeus_selftest_logg set kord_at=kord_at-interval '1 day' where funktion='zeus_natt_pass';" + step

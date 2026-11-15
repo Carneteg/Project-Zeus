@@ -6,6 +6,7 @@ Exercises one libpq simple-query message, matching cron.use_background_workers=o
 Fixtures here test runner behaviour; they do not replace the real suites.
 """
 import argparse
+import hashlib
 import json
 import pathlib
 import re
@@ -44,7 +45,8 @@ def main():
             raise AssertionError(label)
         results.append(label)
 
-    report = {"image": args.image, "network": "none", "checks": results}
+    report = {"image": args.image, "network": "none", "checks": results,
+              "candidate_sha256": hashlib.sha256((SQL / "runner.sql").read_bytes()).hexdigest()}
     try:
         r = run(["docker", "run", "-d", "--rm", "--network", "none", "--name", name,
                  "-e", "POSTGRES_HOST_AUTH_METHOD=trust", args.image,
@@ -64,14 +66,21 @@ def main():
           create role anon; create role authenticated; create role service_role;
           alter database postgres set cron.use_background_workers='off';
           create table public.zeus_installningar(nyckel text primary key,varde jsonb);
-          insert into public.zeus_installningar values('exekverare.molnet','false');
+          insert into public.zeus_installningar values('exekverare.molnet','true');
+          create table public.agent_workers(name text primary key,enabled boolean,version text);
+          insert into public.agent_workers values('zeus-cloud',true,repeat('a',40));
+          create or replace function public.zeus_selftest_utforska_226() returns table(test text,ok bool,detalj text)
+            language sql as $$select 'maintenance'::text,true,'ok'::text$$;
+          create or replace function public.zeus_selftest_molnet_299() returns table(test text,ok bool,detalj text)
+            language sql as $$select 'activation'::text,true,'ok'::text$$;
+
           create table public.zeus_selftest_logg(id uuid primary key default gen_random_uuid(),
             kord_at timestamptz,funktion text,ok int,totalt int,fel jsonb);
           create table public.side_effects(value text);
           create function public.zeus_selftest_01_write() returns table(test text,ok bool,detalj text)
           language plpgsql as $$begin
             insert into side_effects values('must roll back');
-            update zeus_installningar set varde='true' where nyckel='exekverare.molnet';
+            update zeus_installningar set varde='false' where nyckel='exekverare.molnet';
             perform set_config('request.jwt.claims','untrusted',true);
             return query select 'write'::text,true,'ok'::text;
           end $$;
@@ -89,10 +98,10 @@ def main():
         # All 512 steps are sent as ONE message, not psql's per-line execution.
         command = command.replace("120s", "200ms")
         check("all-pass message succeeds", query(command).returncode == 0)
-        check("all zero-argument suites enumerated", value("select jsonb_array_length(targets)||'/'||next_index from zeus_natt.pass order by started_at desc limit 1") == "3/3")
+        check("all zero-argument suites enumerated", value("select jsonb_array_length(targets)||'/'||next_index from zeus_natt.pass order by started_at desc limit 1") == "5/5")
         check("fixtures rolled back", value("select count(*) from side_effects") == "0")
-        check("owner pause preserved", value("select varde from zeus_installningar") == "false")
-        check("three committed receipts", value("select count(*) from zeus_natt.result") == "3")
+        check("owner pause preserved", value("select varde from zeus_installningar") == "true")
+        check("all inventory receipts", value("select count(*) from zeus_natt.result") == "5")
         for role in ("anon", "authenticated", "service_role"):
             r = query(f"set role {role};select zeus_natt.start();", ok=False)
             check(role + " cannot invoke runner", r.returncode != 0 and "permission denied" in r.stderr)
@@ -123,7 +132,7 @@ def main():
         check("null assertion fails", rows["zeus_selftest_07_null"] == "failed")
         check("empty suite not green 0/0", value("select ok||'/'||totalt from zeus_natt.result where pass_id=" + latest + " and funktion='zeus_selftest_08_empty'") == "0/1")
         check("timeout side effects rolled back", value("select count(*) from side_effects") == "0")
-        check("timeout chain retains all receipts", len(rows) == 8)
+        check("timeout chain retains all receipts", len(rows) == 10)
         r = query(command.replace("SELECT zeus_natt.start(); COMMIT;", "SELECT zeus_natt.start(); COMMIT; UPDATE zeus_natt.pass SET deadline=clock_timestamp()+interval '1 second' WHERE status='running';"), ok=False)
         check("watchdog fails full status", r.returncode != 0 and value("select status from zeus_natt.pass order by started_at desc limit 1") == "watchdog")
         check("watchdog leaves remaining suites unrun", value("select next_index from zeus_natt.pass order by started_at desc limit 1") == "0")
@@ -157,23 +166,24 @@ def main():
         query("""
           create table public.context_case(mode text);
           insert into context_case values('context');
-          create function public.zeus_selftest_utforska_226() returns table(test text,ok bool,detalj text)
+          create or replace function public.zeus_selftest_utforska_226() returns table(test text,ok bool,detalj text)
           language sql as $$select 'maintenance',false,'selftest226_requires_maintenance'
             union all select 'real assertion',false,'unexpected failure'
               where (select mode from public.context_case)='mixed'$$;
-          create function public.zeus_selftest_molnet_299() returns table(test text,ok bool,detalj text)
+          create or replace function public.zeus_selftest_molnet_299() returns table(test text,ok bool,detalj text)
           language sql as $$select '1. exekverare.molnet är på',false,'av'
             union all select '2. molnets hinder är inte längre molnet_av',false,'molnet_av'
             union all select 'real assertion',false,'unexpected failure'
               where (select mode from public.context_case)='mixed'$$;
         """)
+        query("update zeus_installningar set varde='false';")
         for mode, expected in (("context", "blocked_context"), ("mixed", "failed")):
             query("update public.context_case set mode='" + mode + "';")
             query(command, ok=False)
             for suite in ("zeus_selftest_utforska_226", "zeus_selftest_molnet_299"):
                 state = value("select status from zeus_natt.result where pass_id=" + latest
                               + " and funktion='" + suite + "'")
-                check(suite + " " + mode + " classification", state == expected)
+                check(suite + " " + mode + " classification", state == ("not_scheduled" if suite.endswith("226") else expected))
         query("update public.context_case set mode='context';")
         query("""create or replace function public.zeus_selftest_molnet_299()
           returns table(test text,ok bool,detalj text) language sql as
@@ -181,7 +191,7 @@ def main():
         query(command, ok=False)
         check("unknown activation assertion remains failed", value("select status from zeus_natt.result where pass_id="
               + latest + " and funktion='zeus_selftest_molnet_299'") == "failed")
-        query("""do $$begin for i in 1..505 loop
+        query("""do $$begin for i in 1..503 loop
           execute format('create function public.zeus_selftest_capacity_%s() returns boolean language sql as %L',i,'select true');
         end loop;end$$;""")
         check("capacity overflow fails closed", "nightly_catalog_capacity" in query(command, ok=False).stderr)
