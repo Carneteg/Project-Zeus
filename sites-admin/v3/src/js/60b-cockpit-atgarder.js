@@ -126,6 +126,9 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
  const larmIds=new Set((snapshot?.larm?.data||[]).map(a=>a.id));
  for(const a of ckAgarArenden(snapshot?.agar?.data)){
   if(spegladAv269.has(a.id)||dodade.has(a.project_id)||larmIds.has(a.id))continue;
+  // Läget går först (som Cockpitens nod): ett pausat projekt behöver inte dig nu, ärendet står kvar som information
+  // (lageVilandeText). Okänt läge eller ett projekt som saknas i läget gates inte: det är okänt, aldrig noll.
+  if(lageBehoverDig(lageRad(a.project_id,d?.lage||null))===false)continue;
   grupper.nu.push({id:'arende-'+a.id,rubrik:a.rubrik,ansvarig:'Du',blockerare:'Ärendet väntar på dig',
    konsekvens:'Ett öppet ärende ('+a.kalla+') där du är ansvarig.',nasta:a.nasta_atgard||'Läs ärendet och ta nästa steg.',knapp:null,
    utanKnapp:'Åtgärden görs i projektets Arbetsrum eller Styrning',saknas:false,
