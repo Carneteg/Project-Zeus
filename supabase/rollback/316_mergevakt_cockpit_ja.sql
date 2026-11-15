@@ -4,7 +4,8 @@
 -- och självtestet tas bort. Inga rader ändras: frågor som 316 gjort inaktuella eller verkställda står kvar som de är.
 -- De installerade källorna kontrolleras först, alla tre innan något ersätts (md5 av prosrc): är en 316:s ersätts den
 -- med 277:s; är den redan 277:s görs ingen ersättning; är någon okänd stannar återställningen och ingenting ändras.
--- Efteråt kontrolleras att alla tre är 277:s.
+-- Hjälpfunktionen och självtestet kontrolleras på samma sätt före första ändringen: finns de ska de vara exakt 316:s,
+-- annars stannar återställningen och ingenting tas bort. Efteråt kontrolleras att alla tre är 277:s.
 
 do $ater316$
 declare
@@ -364,6 +365,16 @@ begin
 end $$;
 $st277$;
 begin
+  -- 316:s egna objekt kontrolleras före första ersättning och borttagning: finns de ska de vara exakt 316:s, annars tas en
+  -- okänd version inte bort.
+  select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_cockpit_agarja_316(integer,text,jsonb)');
+  if to_regprocedure('zeus_cockpit_agarja_316(integer,text,jsonb)') is not null and v is distinct from 'c205dbbaaf73f66565885cd6f6f62967' then  -- egen316:agarja
+    raise exception 'återställning 316: zeus_cockpit_agarja_316(integer,text,jsonb) har en okänd källtext (md5 %). Ingenting ändrat.', v;
+  end if;
+  select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_selftest_mergevakt_cockpit_ja_316()');
+  if to_regprocedure('zeus_selftest_mergevakt_cockpit_ja_316()') is not null and v is distinct from 'b05f5495e2508fc5b74cd0d22ddd9a00' then  -- egen316:sjalvtest
+    raise exception 'återställning 316: zeus_selftest_mergevakt_cockpit_ja_316() har en okänd källtext (md5 %). Ingenting ändrat.', v;
+  end if;
   for pass in 1 .. 2 loop
     foreach f in array array['zeus_merge_vakt()', 'zeus_cockpit_rapportera_272(jsonb)', 'zeus_selftest_cockpit_atgarder_272()'] loop
       case f

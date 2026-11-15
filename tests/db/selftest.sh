@@ -1301,4 +1301,49 @@ if [ "$(printf '%s\n' "$a316" | grep -cx 'st316:23/23')" = "2" ] && [ "$n316" = 
 else
   echo "316 (mutationsprov $n316/$v316): $a316; okänd källa: $okand316 ($o316f -> $o316e); före 316: $fore316 ($f316f -> $f316e)" >&2; fail=1
 fi
+# 316:s egna objekt (Qodo): en ändrad hjälpfunktion eller ett ändrat självtest stoppar både en ny körning av 316 och
+# återställningen innan något ändras. Mutation: utan just den kontrollen (raden "-- egen316:<objekt>" blir "if false")
+# skrivs objektet över eller tas bort, och då ändras läget.
+egen316lage="coalesce((select md5(prosrc) from pg_proc where oid = to_regprocedure('zeus_cockpit_agarja_316(integer,text,jsonb)')), 'ingen') || ':' || coalesce((select md5(prosrc) from pg_proc where oid = to_regprocedure('zeus_selftest_mergevakt_cockpit_ja_316()')), 'ingen') || ':' || $lage316"
+egen316=""
+for variant in agarja sjalvtest; do
+  case $variant in
+    agarja) fn='zeus_cockpit_agarja_316(integer,text,jsonb)'; andra='-- 277:s exakta GitHub-identitet'; ratt='c205dbbaaf73f66565885cd6f6f62967'; pos=1 ;;
+    *) fn='zeus_selftest_mergevakt_cockpit_ja_316()'; andra='-- 1: källorna och ägaradressen.'; ratt='b05f5495e2508fc5b74cd0d22ddd9a00'; pos=2 ;;
+  esac
+  for fil in migrations rollback; do
+    for mut in utan med; do
+      dbe="${DB}_316e_$$"
+      createdb --template="$DB" -- "$dbe"
+      $Q -d "$dbe" -c "do \$\$ begin execute replace(pg_get_functiondef('$fn'::regprocedure), '$andra', '-- ändrad'); end \$\$"
+      ef=$(psql -X -q -A -t -d "$dbe" -c "select $egen316lage")
+      if [ "$mut" = med ]; then
+        kalla=$(sed "s/^\( *\)if .* then  -- egen316:$variant\$/\1if false then/" "$REPO/supabase/$fil/316_mergevakt_cockpit_ja.sql")
+        [ "$(printf '%s\n' "$kalla" | grep -c -- "-- egen316:$variant\$")" = "0" ] || kalla="mutationen hittade ingen rad"
+      else
+        kalla=$(cat "$REPO/supabase/$fil/316_mergevakt_cockpit_ja.sql")
+      fi
+      if eo=$(printf '%s\n' "$kalla" | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$dbe" 2>&1); then utfall="gick igenom"; else
+        case "$eo" in *"$fn har en okänd källtext"*) utfall="stannade" ;; *) utfall="föll: $eo" ;; esac
+      fi
+      ee=$(psql -X -q -A -t -d "$dbe" -c "select $egen316lage")
+      dropdb -- "$dbe"
+      cur=$(printf '%s' "$ef" | cut -d: -f$pos)
+      if [ "$cur" = "$ratt" ] || [ "$cur" = "ingen" ]; then
+        egen316="$egen316 $variant/$fil/$mut:ändringen gjordes inte ($ef)"
+      elif [ "$mut" = utan ] && [ "$utfall" = "stannade" ] && [ -n "$ef" ] && [ "$ef" = "$ee" ]; then
+        egen316="$egen316 $variant/$fil:ok"
+      elif [ "$mut" = med ] && [ "$utfall" != "stannade" ] && [ -n "$ee" ] && [ "$ef" != "$ee" ]; then
+        egen316="$egen316 $variant/$fil/mutation:fångas"
+      else
+        egen316="$egen316 $variant/$fil/$mut:$utfall ($ef -> $ee)"
+      fi
+    done
+  done
+done
+if [ "$egen316" = " agarja/migrations:ok agarja/migrations/mutation:fångas agarja/rollback:ok agarja/rollback/mutation:fångas sjalvtest/migrations:ok sjalvtest/migrations/mutation:fångas sjalvtest/rollback:ok sjalvtest/rollback/mutation:fångas" ]; then
+  echo "316: en ändrad hjälpfunktion eller ett ändrat självtest stoppar 316 och återställningen utan ändring, mutationsprov 4/4"
+else
+  echo "316 egna objekt:$egen316" >&2; fail=1
+fi
 exit $fail
