@@ -127,7 +127,7 @@ FELKODER = {"indata_fel", "git_fel", "kluster_fel", "selftest_fel", "metakommand
             "rollback_saknas", "sql_fel_bas", "sql_fel_migration", "sql_fel_rollback", "sql_fel_omkorning",
             "inget_eget_selftest", "schema_diff:rollback", "schema_diff:omkorning", "supabase_yta"}
 FARLIG_KATEGORI = {"copy_program", "copy_fil", "alter_system", "load", "create_language", "sprak", "foreign_data",
-                   "extension", "unicode_escape", "dynamisk_sql", "lexning", "escape_strang", "ord"}
+                   "extension", "unicode_escape", "dynamisk_sql", "lexning", "escape_strang", "ord", "nastling"}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -255,15 +255,20 @@ def _ord(t):
     return t[1] if t[0] in ("ord", "namn") else None
 
 
+# PL/pgSQL-ord som inleder en ny sats utan ';' före (DECLARE-sektion, BEGIN, IF/CASE ... THEN/ELSE, LOOP,
+# EXCEPTION ... THEN). Satsdelningen bryter vid dem så att första kommandot i en kropp eller ett styrblock står först.
+_BLOCKORD = {"begin", "declare", "then", "else", "loop", "exception"}
+
+
 def _satser(tokens):
-    """Dela på ';' (också det som följer en dollar-kropp)."""
+    """Dela på ';', på dollar-gränser och på PL/pgSQL:s blockord (_BLOCKORD)."""
     sats, ut = [], []
     for t in tokens:
-        if t in (("tecken", ";"),):
+        if t == ("tecken", ";") or t[0] in ("dollar_start", "dollar_slut") or (t[0] == "ord" and t[1] in _BLOCKORD):
             if sats:
                 ut.append(sats)
             sats = []
-        elif t[0] not in ("dollar_start", "dollar_slut"):
+        else:
             sats.append(t)
     if sats:
         ut.append(sats)
@@ -304,70 +309,121 @@ def _dynamisk(tokens):
     return ut
 
 
+# Kodsträngar (EXECUTE-literaler och kroppar i vanliga strängar) klassas rekursivt; når en kodsträng detta djup
+# nekas den (farlig_sql:nastling).
+MAX_KODDJUP = 3
+
+
 def _strang_som_kod(tok, farligt):
-    """Lexa innehållet i en strängliteral som SQL (dynamisk SQL eller en funktionskropp i en vanlig sträng)."""
+    """Innehållet i en strängliteral som är kod (dynamisk SQL eller en funktionskropp i en vanlig sträng), eller None."""
     if len(tok) > 2 and "\\" in tok[1]:
         # E'...'-escape avkodas inte här; texten som körs kan skilja sig från den som klassas.
         farligt.add("escape_strang")
-        return []
-    try:
-        return lexa(tok[1], True) + [("tecken", ";")]
-    except Osaker:
-        farligt.add("lexning")
-        return []
+        return None
+    return tok[1]
 
 
 def _kodstrangar(tokens, farligt):
     """Kod i vanliga strängar: do 'kropp' [language x] och create function ... as 'kropp' [, 'symbol']. Ett 'as'
-    följt av en strängliteral är bara giltigt för funktionskroppar, så varje sådan lexas som kod."""
+    följt av en strängliteral är bara giltigt för funktionskroppar, så varje sådan räknas som kod."""
     ut = []
     for k, t in enumerate(tokens):
         if t[0] != "str" or not k:
             continue
         fore = [_ord(x) for x in tokens[max(0, k - 3):k]]
         if fore[-1:] in (["as"], ["do"]) or (len(fore) >= 3 and fore[-3] == "do" and fore[-2] == "language"):
-            ut.extend(_strang_som_kod(t, farligt))
+            kod = _strang_som_kod(t, farligt)
+            if kod is not None:
+                ut.append(kod)
     return ut
 
 
-def klassa(text):
-    """(ytor, farligt): sorterade listor med fasta kategorier. Statiskt, på skelettet (kommentarer och strängar räknas
-    inte, men funktionskroppar är kod och räknas, också i vanliga strängar). Okänt räknas som yta eller, när det kan
-    dölja vad som körs, som farligt (fail-closed)."""
-    ytor, farligt = set(), set()
+def _execute_argument(tokens, k):
+    """Argumentet till EXECUTE på index k: tokens fram till ';', USING, INTO eller LOOP; en dollar-kropp blir
+    ett enda ('dollar', '') (';' som lexa sätter efter kroppen avslutar inte argumentet)."""
+    arg = []
+    j = k + 1
+    while j < len(tokens) and tokens[j] != ("tecken", ";") and _ord(tokens[j]) not in ("using", "into", "loop"):
+        if tokens[j][0] == "dollar_start":
+            niva, j0 = 0, j
+            while j < len(tokens):
+                niva += {"dollar_start": 1, "dollar_slut": -1}.get(tokens[j][0], 0)
+                j += 1
+                if niva == 0:
+                    break
+            arg.append(("dollar", ""))
+            if j < len(tokens) and tokens[j] == ("tecken", ";") and j > j0:
+                j += 1
+            continue
+        arg.append(tokens[j])
+        j += 1
+    return arg
+
+
+def _farliga_monster(tokens, farligt):
+    """Farliga konstruktioner var de än står (första satsen i en kropp, i IF/LOOP/EXCEPTION, i en nästlad kropp):
+    ett tokenflöde, inte satspositioner. Superuser i provklustret kan annars läsa filer eller starta program."""
+    ord_ = [_ord(t) for t in tokens]
+    n = len(tokens)
+    for k, w in enumerate(ord_):
+        if w is None:
+            continue
+        nasta = ord_[k + 1] if k + 1 < n else None
+        nasta_t = tokens[k + 1] if k + 1 < n else None
+        if w == "copy":
+            niva = 0
+            for j in range(k + 1, n):
+                t = tokens[j]
+                if t == ("tecken", ";") or t[0] in ("dollar_start", "dollar_slut"):
+                    break
+                if t == ("tecken", "("):
+                    niva += 1
+                elif t == ("tecken", ")"):
+                    niva -= 1
+                if ord_[j] == "program":
+                    farligt.add("copy_program")
+                if niva == 0 and ord_[j] in ("from", "to") and j + 1 < n and tokens[j + 1][0] == "str":
+                    farligt.add("copy_fil")
+        if w == "load" and nasta_t is not None and nasta_t[0] in ("str", "namn"):
+            farligt.add("load")
+        if w == "alter" and nasta == "system":
+            farligt.add("alter_system")
+        if w == "language" and nasta_t is not None:
+            spr = nasta_t[1].lower() if nasta_t[0] in ("ord", "namn", "str") else None
+            if k and ord_[k - 1] in ("create", "procedural", "trusted", "replace"):
+                farligt.add("create_language")
+            elif spr not in ("sql", "plpgsql"):
+                farligt.add("sprak")
+        if (w == "foreign" and nasta == "data") or (w == "create" and nasta == "server"):
+            farligt.add("foreign_data")
+        if w == "create" and nasta == "extension":
+            rest = ord_[k + 2:k + 6]
+            j = k + 5 if rest[:3] == ["if", "not", "exists"] else k + 2
+            namn = None
+            if j < n:
+                namn = tokens[j][1] if tokens[j][0] in ("ord", "namn", "str") else None
+            if namn not in TILLATNA_EXTENSIONS:
+                farligt.add("extension")
+
+
+def _klassa(text, djup, ytor, farligt):
     try:
         tokens = lexa(text, rekursiv=True)
     except Osaker:
-        return ["osaker:lexning"], ["lexning"]
-    tokens = tokens + _kodstrangar(tokens, farligt)
-    # Dynamisk SQL: bara en EXECUTE med en enda vanlig strängliteral (eller dollar-kropp) godtas; den lexas och
-    # räknas. Allt annat (||, format(), quote_*, variabler, string_agg ...) nekas: texten som körs syns inte här.
-    tillagg = []
+        ytor.add("osaker:lexning")
+        farligt.add("lexning")
+        return
+    koder = _kodstrangar(tokens, farligt)
+    # Dynamisk SQL: bara en EXECUTE med en enda vanlig strängliteral (eller dollar-kropp) godtas; literalen klassas
+    # rekursivt. Allt annat (||, format(), quote_*, variabler, string_agg ...) nekas: texten som körs syns inte här.
     for k in _dynamisk(tokens):
-        arg = []
-        j = k + 1
-        while j < len(tokens) and tokens[j] != ("tecken", ";") and _ord(tokens[j]) not in ("using", "into", "loop"):
-            if tokens[j][0] == "dollar_start":
-                # Hela dollar-kroppen är ett argument; ';' som lexa sätter efter den avslutar inte satsen här.
-                niva, j0 = 0, j
-                while j < len(tokens):
-                    niva += {"dollar_start": 1, "dollar_slut": -1}.get(tokens[j][0], 0)
-                    j += 1
-                    if niva == 0:
-                        break
-                arg.append(("dollar", ""))
-                if j < len(tokens) and tokens[j] == ("tecken", ";") and j > j0:
-                    j += 1
-                continue
-            arg.append(tokens[j])
-            j += 1
+        arg = _execute_argument(tokens, k)
         if len(arg) == 1 and arg[0][0] == "str":
-            tillagg.extend(_strang_som_kod(arg[0], farligt))
-        elif arg == [("dollar", "")]:
-            pass  # en enda dollar-kropp: redan lexad
-        else:
+            kod = _strang_som_kod(arg[0], farligt)
+            if kod is not None:
+                koder.append(kod)
+        elif arg != [("dollar", "")]:  # en enda dollar-kropp är redan lexad som en del av tokens
             farligt.add("dynamisk_sql")
-    tokens = tokens + tillagg
     for t in tokens:
         if t[0] == "uescape":
             farligt.add("unicode_escape")
@@ -379,8 +435,8 @@ def klassa(text):
             for w in re.findall(r"[a-z_][a-z0-9_]*", t[2].lower()):
                 if w in FARLIGA_ORD:
                     farligt.add("ord:" + w)
-                if w == "execute" or w in DYNAMISKA_FUNKTIONER:
-                    farligt.add("dynamisk_sql")
+                if w in ("execute", "copy", "load") or w in DYNAMISKA_FUNKTIONER:
+                    farligt.add("dynamisk_sql" if w not in ("copy", "load") else "lexning")
         if t[0] == "str" and "request.jwt" in t[1].lower():
             ytor.add("auth")
     for k, t in enumerate(tokens):
@@ -412,6 +468,7 @@ def klassa(text):
             farligt.add("dynamisk_sql")
         if w == "uescape":
             farligt.add("unicode_escape")
+    _farliga_monster(tokens, farligt)
     for sats in _satser(tokens):
         ord_ = [_ord(t) for t in sats]
         par = list(zip(ord_, ord_[1:]))
@@ -435,34 +492,22 @@ def klassa(text):
                 ytor.add("api_roll")
             if w == "role" and k and ord_[k - 1] in ("set", "local", "session"):
                 ytor.add("api_roll")
-        # Farligt: körs inte alls (superuser i provklustret kan annars läsa filer eller starta program).
-        if ord_ and ord_[0] == "copy":
-            if "program" in ord_:
-                farligt.add("copy_program")
-            for k, w in enumerate(ord_):
-                if w in ("from", "to") and k + 1 < len(sats) and sats[k + 1][0] == "str":
-                    farligt.add("copy_fil")
-        if ("alter", "system") in par:
-            farligt.add("alter_system")
+        # Satsposition som extra spärr (tokenflödet i _farliga_monster är huvudkontrollen).
         if ord_ and ord_[0] == "load":
             farligt.add("load")
-        if "language" in ord_:
-            for k, w in enumerate(ord_):
-                if w != "language" or k + 1 >= len(sats):
-                    continue
-                spr = sats[k + 1][1].lower() if sats[k + 1][0] in ("ord", "namn", "str") else None
-                if k and ord_[k - 1] in ("create", "procedural", "trusted", "replace"):
-                    farligt.add("create_language")
-                elif spr not in ("sql", "plpgsql"):
-                    farligt.add("sprak")
-        if ("foreign", "data") in par or (ord_[:2] == ["create", "server"]):
-            farligt.add("foreign_data")
-        if ord_[:2] == ["create", "extension"] or ord_[:5] == ["create", "extension", "if", "not", "exists"]:
-            namn = ord_[5] if ord_[2:5] == ["if", "not", "exists"] else (ord_[2] if len(ord_) > 2 else None)
-            if namn is None and len(sats) > 2 and sats[2][0] == "str":
-                namn = sats[2][1]
-            if namn not in TILLATNA_EXTENSIONS:
-                farligt.add("extension")
+    for kod in koder:
+        if djup + 1 >= MAX_KODDJUP:
+            farligt.add("nastling")
+        else:
+            _klassa(kod, djup + 1, ytor, farligt)
+
+
+def klassa(text):
+    """(ytor, farligt): sorterade listor med fasta kategorier. Statiskt, på skelettet (kommentarer och strängar räknas
+    inte, men funktionskroppar är kod och räknas, också i vanliga strängar och i EXECUTE-literaler, rekursivt till
+    MAX_KODDJUP). Okänt räknas som yta eller, när det kan dölja vad som körs, som farligt (fail-closed)."""
+    ytor, farligt = set(), set()
+    _klassa(text, 0, ytor, farligt)
     return sorted(ytor), sorted(farligt)
 
 
@@ -697,16 +742,75 @@ _RUBRIK = re.compile(r"^-- Name: (.*); Type: (.*); Schema: (.*); Owner: (.*)$")
 _RESTRICT = re.compile(r"^\\(un)?restrict [A-Za-z0-9]+$")
 
 
+def _citatlage(rad, lage):
+    """Läget efter raden: None (utanför citat) eller ett öppet citat: ("'",), ("e",) (E-sträng), ('"',) eller
+    ("$", tagg). pg_dump skriver funktionskroppar och strängvärden ordagrant, så rader inne i dem får aldrig tolkas
+    som pg_dumps egna kommentarer eller tas bort."""
+    i, n = 0, len(rad)
+    while i < n:
+        if lage is None:
+            c = rad[i]
+            if c == "'" or (c in "eE" and rad.startswith("'", i + 1) and (i == 0 or not (rad[i - 1].isalnum()
+                                                                                        or rad[i - 1] == "_"))):
+                lage = ("e",) if c in "eE" else ("'",)
+                i += 2 if c in "eE" else 1
+            elif c == '"':
+                lage, i = ('"',), i + 1
+            elif c == "$" and _DOLLAR.match(rad, i) and (i == 0 or not (rad[i - 1].isalnum() or rad[i - 1] == "_")):
+                tagg = _DOLLAR.match(rad, i).group(0)
+                lage, i = ("$", tagg), i + len(tagg)
+            elif rad.startswith("--", i):
+                break  # kommentar utanför citat: resten av raden
+            else:
+                i += 1
+        elif lage[0] == "$":
+            j = rad.find(lage[1], i)
+            if j < 0:
+                return lage
+            lage, i = None, j + len(lage[1])
+        elif lage[0] == '"':
+            j = rad.find('"', i)
+            if j < 0:
+                return lage
+            if rad.startswith('""', j):
+                i = j + 2
+            else:
+                lage, i = None, j + 1
+        else:
+            e = lage[0] == "e"
+            while i < n:
+                if e and rad[i] == "\\":
+                    i += 2
+                elif rad[i] == "'":
+                    if rad.startswith("''", i):
+                        i += 2
+                    else:
+                        lage, i = None, i + 1
+                        break
+                else:
+                    i += 1
+            else:
+                return lage
+    return lage
+
+
 def schema_poster(dump):
-    """{'TYP|schema|namn': normaliserad text} ur pg_dump --schema-only. Kommentarsrader, SET och tomrader tas bort;
-    ägaren ingår. Flera poster med samma nyckel slås ihop sorterat."""
-    poster, nyckel, kropp = {}, None, []
+    """{'TYP|schema|namn': normaliserad text} ur pg_dump --schema-only. Utanför citat tas pg_dumps kommentarsrader,
+    tomrader och \\restrict bort (och raderna högertrimmas); inne i strängar, citerade namn och dollar-kroppar
+    bevaras varje rad exakt, också tomrader och rader som börjar med '--'. En rubrik räknas bara utanför citat.
+    Ägaren ingår. Flera poster med samma nyckel slås ihop sorterat."""
+    poster, nyckel, kropp, lage = {}, None, [], None
 
     def spara():
         if nyckel is not None:
             poster.setdefault(nyckel, []).append("\n".join(kropp))
 
     for rad in dump.split("\n"):
+        if lage is not None:
+            if nyckel is not None:
+                kropp.append(rad)  # inne i ett citat: ordagrant
+            lage = _citatlage(rad, lage)
+            continue
         m = _RUBRIK.match(rad)
         if m:
             spara()
@@ -714,9 +818,11 @@ def schema_poster(dump):
             nyckel = "%s|%s|%s" % (typ, schema, namn)
             kropp = ["owner=" + agare]
             continue
-        if nyckel is None or rad.startswith("--") or not rad.strip() or _RESTRICT.match(rad):
+        if rad.startswith("--") or not rad.strip() or _RESTRICT.match(rad):
             continue
-        kropp.append(rad.rstrip())
+        lage = _citatlage(rad, None)
+        if nyckel is not None:
+            kropp.append(rad if lage is not None else rad.rstrip())
     spara()
     return {k: "\n".join(sorted(v)) for k, v in poster.items()}
 

@@ -219,6 +219,56 @@ class Klassning(unittest.TestCase):
         # En vanlig sträng med backslash (standard_conforming_strings på) godtas, som i 304.
         self.assertEqual(farligt("do $$ begin execute 'select 1 where ''a'' like ''\\_%'''; end $$;"), [])
 
+    def test_farligt_i_alla_exekveringskontexter(self):
+        """Codex P1-1 (#834, 6899764619): COPY PROGRAM, COPY fil och LOAD nekas var de än står."""
+        fall = {
+            # Codex repro: första satsen i ett DO-block
+            "do $$ begin copy (select 1) to program 'true'; end $$;": "copy_program",
+            "do $$ begin load 'x'; end $$;": "load",
+            # DECLARE-sektion, IF, LOOP, CASE, EXCEPTION
+            "do $$ declare v int := 1; begin copy t from '/etc/passwd'; end $$;": "copy_fil",
+            "do $$ declare v int; begin if true then copy t to program 'x'; end if; end $$;": "copy_program",
+            "do $$ begin for i in 1..2 loop load 'x'; end loop; end $$;": "load",
+            "do $$ begin case when true then copy t to '/tmp/x'; else null; end case; end $$;": "copy_fil",
+            "do $$ begin perform 1; exception when others then copy t to program 'x'; end $$;": "copy_program",
+            "do $$ <<l>> begin copy t to program 'x'; end l $$;": "copy_program",
+            # funktions- och procedurkroppar, också nästlade i DO, och CALL/PERFORM-vägar
+            "create function f() returns void language plpgsql as $f$ begin copy t to program 'x'; end $f$;":
+                "copy_program",
+            "create procedure p() language plpgsql as $p$ begin load 'x'; end $p$; call p();": "load",
+            "do $$ begin create function g() returns void language plpgsql as $g$ begin copy t to program 'x'; "
+            "end $g$; perform g(); end $$;": "copy_program",
+            "create function f() returns void language plpgsql as 'begin copy t to program ''x''; end';":
+                "copy_program",
+            "do $$ begin perform lo_import('/x'); end $$;": "ord:lo_import",
+            "do $$ begin perform 1; alter system set fsync = off; end $$;": "alter_system",
+            "do $$ begin create extension plpython3u; end $$;": "extension",
+            "do $$ begin create function h() returns int language plperlu as 'x'; end $$;": "sprak",
+        }
+        for sql, kat in fall.items():
+            with self.subTest(sql=sql):
+                self.assertIn(kat, farligt(sql))
+        # COPY till stdout med en sträng i en delfråga är inte en fil.
+        self.assertEqual(farligt("copy (select 1 from t where a = 'x') to stdout;"), [])
+
+    def test_nastlad_dynamisk_sql(self):
+        """Codex P1-2: kodsträngar klassas rekursivt; djupgränsen nekar."""
+        repro = ("do $$ begin execute 'do $i$ begin execute ''copy (select 1) to program '' || "
+                 "quote_literal(''true''); end $i$'; end $$;")
+        self.assertIn("dynamisk_sql", farligt(repro))
+        nastlad_auth = "do $$ begin execute 'do $i$ begin execute ''select auth.uid()''; end $i$'; end $$;"
+        self.assertIn("auth", ytor(nastlad_auth))
+        self.assertEqual(farligt(nastlad_auth), [])
+        nastlad_copy = "do $$ begin execute 'do $i$ begin copy t to program ''x''; end $i$'; end $$;"
+        self.assertIn("copy_program", farligt(nastlad_copy))
+        # Kropp i en vanlig sträng inne i en EXECUTE-literal.
+        self.assertIn("copy_program", farligt("do $$ begin execute 'do ''begin copy t to program ''''x''''; end'' "
+                                              "language plpgsql'; end $$;"))
+        # Tre nivåer kodsträngar: gränsen nås och nekas.
+        djup = ("do $$ begin execute 'do $a$ begin execute ''do $b$ begin execute ''''select 1''''; "
+                "end $b$''; end $a$'; end $$;")
+        self.assertIn("nastling", farligt(djup))
+
     def test_repots_318_ror_rls(self):
         with open(os.path.join(ROT, "supabase/migrations/318_rapport_loppande.sql"), encoding="utf-8") as fh:
             y = ytor(fh.read())
@@ -416,14 +466,19 @@ class Kvitto(unittest.TestCase):
         self.assertIn("kluster_fel", k["felkoder"])
 
     def test_dynamisk_sql_ger_false_utan_kluster(self):
-        for mal, rb in ((MAL + "do $$ begin execute 'select ' || '1'; end $$;\n", MAL_RB),
+        for mal, rb in ((MAL + "do $$ begin copy (select 1) to program 'true'; end $$;\n", MAL_RB),
+                        (MAL + "do $$ begin execute 'do $i$ begin execute ''copy (select 1) to program '' || "
+                               "quote_literal(''true''); end $i$'; end $$;\n", MAL_RB),
+                        (MAL, MAL_RB + "do $$ begin load 'x'; end $$;\n"),
+(MAL + "do $$ begin execute 'select ' || '1'; end $$;\n", MAL_RB),
                         (MAL, MAL_RB + "do $$ begin execute format('drop table %I', 'zeus_bas'); end $$;\n")):
             rot = syntetiskt_repo(mal, rb)
             self.addCleanup(shutil.rmtree, rot)
             with mock.patch.object(ip, "Kluster", side_effect=AssertionError("klustret får inte startas")):
                 k = ip.prova(rot, head(rot), migration="002")
             self.assertEqual((k["resultat"], k["isolerad_provning"], k["rollback"]), ("failed", False, False))
-            self.assertEqual(k["felkoder"], ["farlig_sql:dynamisk_sql"])
+            self.assertEqual(len(k["felkoder"]), 1)
+            self.assertIn(k["felkoder"][0], ("farlig_sql:dynamisk_sql", "farlig_sql:copy_program", "farlig_sql:load"))
             self.assertEqual([s["namn"] for s in k["steg"]], ["indata"])
 
     def test_stort_kvitto_kapas(self):
@@ -570,6 +625,24 @@ CREATE SEQUENCE public.annan_seq;
         # Utan markör förklaras ingenting.
         self.assertEqual(ip.jamfor({}, efter)["oforklarade"], len(efter))
 
+    def test_citat_bevaras_i_schemaposter(self):
+        """Codex P1-3: rader inne i strängar och dollar-kroppar normaliseras aldrig bort."""
+        dump = ("--\n-- Name: f(); Type: FUNCTION; Schema: public; Owner: postgres\n--\n\n"
+                "CREATE FUNCTION public.f() RETURNS text\n    LANGUAGE sql\n    AS $$ select '\n-- original\n\n"
+                "--\n-- Name: x; Type: TABLE; Schema: public; Owner: postgres\n--\n' $$;\n\n"
+                "--\n-- Name: g(); Type: FUNCTION; Schema: public; Owner: postgres\n--\n\n"
+                "CREATE FUNCTION public.g() RETURNS text\n    LANGUAGE sql\n    AS $_$select E'a\\'\n\nb'$_$;\n")
+        p = ip.schema_poster(dump)
+        # En rubrik inne i en kropp skapar ingen post.
+        self.assertEqual(set(p), {"FUNCTION|public|f()", "FUNCTION|public|g()"})
+        self.assertIn("\n-- original\n\n--\n-- Name: x", p["FUNCTION|public|f()"])
+        for gammal, ny in (("-- original", "-- changed"), ("original\n\n", "original\n"), ("\nb'", "\n\nb'"),
+                           ("select '\n", "select ' \n")):
+            with self.subTest(gammal=gammal):
+                self.assertNotEqual(ip.schema_poster(dump.replace(gammal, ny, 1)), p)
+        # pg_dumps egna kommentarer och tomrader utanför citat räknas inte.
+        self.assertEqual(ip.schema_poster(dump.replace("--\n-- Name: g()", "\n\n-- extra\n--\n-- Name: g()")), p)
+
     def test_sjalvtestbedomning(self):
         bas = {"zeus_selftest_a": {"md5": "1", "ok": 2, "antal": 2, "fel": None}}
         efter = dict(bas, zeus_selftest_b={"md5": "2", "ok": 3, "antal": 3, "fel": None})
@@ -672,6 +745,25 @@ class RiktigtProvSyntetiskt(unittest.TestCase):
                 self.assertEqual(k["resultat"], "failed")
                 for s in k["steg"]:
                     self.assertFalse({"fel", "detalj", "meddelande"} & set(s), s)
+
+    def test_andrad_kropptext_efter_rollback_ger_false(self):
+        """Codex P1-3, hela kedjan: en rollback som ändrar en basfunktions text (en '--'-rad, en tomrad) ger
+        rollback=false med en oförklarad ändring."""
+        bas = ("create table zeus_bas (id int primary key);\n"
+               "create function zeus_txt() returns text language sql as $f$ select '\n-- original\n\nslut' $f$;\n")
+        for andring in ("-- changed", "-- original\n"):
+            with self.subTest(andring=andring):
+                rb = MAL_RB + ("create or replace function zeus_txt() returns text language sql as "
+                               "$f$ select '\n%s\n\nslut' $f$;\n" % andring)
+                rot = syntetiskt_repo(MAL, rb, bas_sql=bas)
+                self.addCleanup(shutil.rmtree, rot)
+                k = ip.prova(rot, head(rot), migration="002")
+                self.assertIs(k["rollback"], False, k)
+                self.assertEqual(k["resultat"], "failed")
+                d = k["schema_diff"]["rollback"]
+                self.assertEqual(d["oforklarade"], 1)
+                self.assertEqual(d["andrade"], [ip.nyckel_hash("FUNCTION|public|zeus_txt()")])
+                self.assertIn("schema_diff:rollback", k["felkoder"])
 
     def test_supabase_yta_kraver_gren(self):
         mal = MAL + "create table zeus_t (id int);\nalter table zeus_t enable row level security;\n"

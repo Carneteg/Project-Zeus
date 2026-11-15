@@ -1,5 +1,13 @@
 # Lessons ledger
 
+2026-11-15, isolerat prov E1 (Claude, #834): kalla inte superuser-SQL isolerad
+förrän varje exekveringskontext är granskad. Det gäller första satsen i DO-block
+och funktionskroppar, DECLARE-, IF-, LOOP- och EXCEPTION-block och nästlade
+kodsträngar (EXECUTE-literaler, kroppar i vanliga strängar), rekursivt och med en
+djupgräns som nekar. Leta efter farliga mönster i hela tokenflödet, inte bara på
+satspositioner. Normalisera aldrig bort rader inne i SQL-literaler eller
+dollar-kroppar i ett rollbackbevis: en ändrad '--'-rad eller tomrad i en
+funktionskropp är en ändring. Källa: PR 834 (comment 6899764619), head 230491ef.
 2026-11-13, granskning av parallellitet (Claude, #450): när ett ensamhetsvillkor
 lyfts för en ny sorts körning, läs hela den gamla grindfunktionen. 172:s
 zeus_moln_hinder returnerar korning_pagar före månadstaket, så att nollställa
