@@ -1,6 +1,6 @@
 """317: ägarens beslut fryses när svaret är satt (Tobias: "Ja, frys i 316"; byggs som 317 efter 316).
 
-Frågans text och grund fryses också (Tobias: "Ja, frys även de fälten"; Codex P1 på #828 om detaljer).
+Frågans text och grund fryses också (Tobias: "Ja, frys även de fälten"; Codex P1 på #828 om detaljer och project_id).
 """
 import hashlib
 import json
@@ -28,7 +28,9 @@ FRYSTA = ("id", "typ", "bunt", "pr_nummer", "migration", "fragat_av", "svar", "s
 TEXT = ("kategori", "rubrik", "forklaring", "rekommendation", "risk", "alternativ", "vid_ja", "vid_nej",
         "detaljer", "kostnad_sek", "lank", "byggplan_id")
 # Tillåtna övergångar efter svaret, som medvetet inte fryses.
-FRIA = ("status", "resultat", "kommentar", "prioritet", "project_id", "beslutsklass", "regel_id", "omklassificerad_skal")
+FRIA = ("status", "resultat", "kommentar", "prioritet", "beslutsklass", "regel_id", "omklassificerad_skal")
+# Fryst utom när främmande nyckeln (on delete set null) nollar det för ett borttaget projekt.
+PROJEKT = ("project_id",)
 EN_GANG = ("verkstalld_at", "omklassificerad_at")
 
 
@@ -71,7 +73,7 @@ class Migration317(unittest.TestCase):
                  "fragat_av", "status", "kommentar", "resultat", "skapad_at", "besvarad_at", "verkstalld_at", "byggplan_id",
                  "project_id", "forfaller_at", "prioritet", "rekommendation", "risk", "alternativ", "bunt", "svar", "svar_av",
                  "beslutsklass", "kategori", "regel_id", "omklassificerad_at", "omklassificerad_skal", "detaljer")
-        delar = FRYSTA + TEXT + EN_GANG + FRIA
+        delar = FRYSTA + TEXT + EN_GANG + FRIA + PROJEKT
         self.assertEqual(sorted(delar), sorted(drift))
         self.assertEqual(len(set(delar)), len(delar))
 
@@ -86,6 +88,10 @@ class Migration317(unittest.TestCase):
         for fritt in FRIA:
             self.assertNotIn("new.%s " % fritt, FRYS)
         self.assertIn("raise exception 'zeus_spärr: % ändras inte efter ägarens svar (317, fråga %)', f, old.id;", FRYS)
+        # project_id: fryst, utom till null när projektet inte längre finns (on delete set null).
+        self.assertIn("  if f is null and new.project_id is distinct from old.project_id then\n"
+                      "    if new.project_id is not null or exists (select 1 from board_projects where id = old.project_id) then\n"
+                      "      f := 'project_id';\n    end if;\n  end if;\n  if f is not null then", FRYS)
         self.assertEqual(FRYS.count("return null;"), 2)
         self.assertIn("execute 'create constraint trigger zeus_agarbeslut_frys_317 after update on zeus_agarbeslut "
                       "deferrable initially deferred for each row when (old.svar is not null) "
@@ -106,7 +112,8 @@ class Migration317(unittest.TestCase):
         self.assertNotIn("::regclass", kontroll)
         self.assertIn("to_regclass('zeus_agarbeslut') is null", kontroll)
         for f in FRYSTA + TEXT + EN_GANG:
-            self.assertIn("'%s'" % f, kontroll.split(") <> 25", 1)[0])
+            self.assertIn("'%s'" % f, kontroll.split(") <> 26", 1)[0])
+        self.assertIn("'project_id')) <> 26", kontroll)
         self.assertIn("is distinct from '%s'" % SVAR_MD5, kontroll)
         self.assertIn("is distinct from 'ffde6c9234bcd68e496397731de705d8'", kontroll)
         self.assertIn("is distinct from 'e22aaec55df1f69a7c7acdb45f326e2c'", kontroll)
@@ -129,16 +136,20 @@ class Migration317(unittest.TestCase):
 
     def test_sjalvtestet(self):
         self.assertIn("language plpgsql security definer set search_path = public as $$", ST317)
-        self.assertEqual(len(re.findall(r"^    '\d+\. ", ST317, re.M)), 17)
+        self.assertEqual(len(re.findall(r"^    '\d+\. ", ST317, re.M)), 18)
+        del18 = ST317.split("-- 18: projektet", 1)[1].split("-- 12: ett tillåtet", 1)[0]
+        for bit in ("update zeus_agarbeslut set project_id = p2 where id = q2;",
+                    "update zeus_agarbeslut set project_id = null where id = q2;"):
+            self.assertIn(bit, del18)
         # Del 17: varje textfält ändras i en egen sats, och felet ska nämna just det fältet.
         ftext = ("kategori", "rubrik", "forklaring", "rekommendation", "rekommendation", "risk", "risk",
                  "alternativ", "alternativ", "vid_ja", "vid_nej", "kategori", "detaljer", "detaljer",
-                 "kostnad_sek", "kostnad_sek", "lank", "lank", "byggplan_id")
+                 "kostnad_sek", "kostnad_sek", "lank", "lank", "byggplan_id", "project_id")
         del17 = ST317.split("-- 17: frågans text", 1)[1].split("end loop;", 1)[0]
         satser = re.findall(r"^          (?:when (\d+) then|else) update zeus_agarbeslut set (.*?) where id = q;$", del17, re.M)
-        self.assertEqual(len(satser), 19)
+        self.assertEqual(len(satser), 20)
         for i, (_, sats) in enumerate(satser):
-            frysta = [f for f in TEXT if re.search(r"\b%s = " % f, sats)]
+            frysta = [f for f in TEXT + PROJEKT if re.search(r"\b%s = " % f, sats)]
             self.assertEqual(frysta, [ftext[i]], sats)
         self.assertEqual(re.findall(r"'(\w+)'", ST317.split("ftext text[] := array[", 1)[1].split("];", 1)[0]), list(ftext))
         self.assertIn("elsif sqlerrm like 'zeus_spärr: ' || ftext[i] || ' ändras inte efter ägarens svar (317, fråga %)' then", ST317)
@@ -165,11 +176,11 @@ class Migration317(unittest.TestCase):
         self.assertNotIn("::regclass", ATER)
 
     def test_mutationsprov_och_kedjan(self):
-        self.assertEqual(len(re.findall(r"^select pg_temp\.(?:mutera317|trigger317)\(", PROV, re.M)), 43)
+        self.assertEqual(len(re.findall(r"^select pg_temp\.(?:mutera317|trigger317)\(", PROV, re.M)), 47)
         for f in TEXT:
             self.assertIn("E'    when new.%s is distinct from old.%s then ''%s''\\n', ''" % (f, f, f), PROV)
         blk = KEDJA.split('db317="', 1)[1]
-        for del_ in ("frys_agarbeslut_317.sql", "frys_commit_317.sql", "st317:17/17", "supabase/rollback/317_frys_agarbeslut.sql",
+        for del_ in ("frys_agarbeslut_317.sql", "frys_commit_317.sql", "st317:18/18", "supabase/rollback/317_frys_agarbeslut.sql",
                      "efter_ater2:", "efter_om:", "finns redan med 317:s definition", "inga 317-objekt finns",
                      "funktion:ok sjalvtest:ok trigger:ok", "vakt316:ok frys:ok trigger:ok"):
             self.assertIn(del_, blk)
@@ -178,8 +189,9 @@ class Migration317(unittest.TestCase):
         commit = (ROOT / "tests/db/frys_commit_317.sql").read_text(encoding="utf-8")
         self.assertIn("\\set ON_ERROR_STOP off", commit)
         self.assertNotIn("begin;", commit)
-        for f in TEXT:
+        for f in TEXT + PROJEKT:
             self.assertRegex(commit, r"(?m)^update zeus_agarbeslut set %s = " % f)
+        self.assertIn("delete from board_projects where id = :'pb317';", commit)
 
     def test_status(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))

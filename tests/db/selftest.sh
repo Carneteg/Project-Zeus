@@ -1385,11 +1385,13 @@ c317efter=$(printf '%s\n' "$c317" | sed -n 's/^commit317_efter://p')
 c317v1=$(printf '%s\n' "$c317" | sed -n 's/^commit317_vat1://p')
 c317v2=$(printf '%s\n' "$c317" | sed -n 's/^commit317_vat2://p')
 if [ -n "$c317fore" ] && [ "$c317efter" = "$c317fore:ja" ] \
-   && [ "$(printf '%s\n' "$c317" | grep -c 'ändras inte efter ägarens svar (317, fråga ')" = "16" ] \
+   && [ "$(printf '%s\n' "$c317" | grep -c 'ändras inte efter ägarens svar (317, fråga ')" = "18" ] \
    && printf '%s\n' "$c317" | grep -q 'besvarad_at ändras inte efter ägarens svar (317, fråga ' \
    && printf '%s\n' "$c317" | grep -q 'fragat_av ändras inte efter ägarens svar (317, fråga ' \
-   && [ "$(for f in kategori rubrik forklaring rekommendation risk alternativ vid_ja vid_nej detaljer kostnad_sek lank byggplan_id; do
-             printf '%s\n' "$c317" | grep -q "zeus_spärr: $f ändras inte efter ägarens svar (317, fråga " && echo "$f"; done | wc -l)" = "12" ] \
+   && [ "$(for f in kategori rubrik forklaring rekommendation risk alternativ vid_ja vid_nej detaljer kostnad_sek lank byggplan_id project_id; do
+             printf '%s\n' "$c317" | grep -q "zeus_spärr: $f ändras inte efter ägarens svar (317, fråga " && echo "$f"; done | wc -l)" = "13" ] \
+   && printf '%s\n' "$c317" | grep -qx 'commit317_projekt_fore:true:ja' \
+   && printf '%s\n' "$c317" | grep -qx 'commit317_borttaget:null:ja:ja:0' \
    && printf '%s\n' "$c317" | grep -qx 'commit317_verkstalld:verkstalld:true:Prov 317: verkställd' \
    && [ -n "$c317v1" ] && [ "$c317v1" = "$c317v2" ]; then
   commit317="ok"
@@ -1462,8 +1464,8 @@ done
 n317=$(printf '%s\n' "$a317" | grep -c ' fångas av ' || true)
 v317=$(grep -cE '^select pg_temp\.(mutera317|trigger317)\(' "$DIR/frys_agarbeslut_317.sql")
 fore317lage='ingen:0:ingen:943027b2413229c07efc5729a4b8fd8b{postgres=X/postgres,service_role=X/postgres}:b05f5495e2508fc5b74cd0d22ddd9a00{postgres=X/postgres}'
-ny317lage='bc69b6796b0f82ca22a296bc260111f0:1:ad1ae02b0f221c7387ba8aceccb4ccaa:943027b2413229c07efc5729a4b8fd8b{postgres=X/postgres,service_role=X/postgres}:b05f5495e2508fc5b74cd0d22ddd9a00{postgres=X/postgres}'
-if [ "$(printf '%s\n' "$a317" | grep -cx 'st317:17/17')" = "2" ] && [ "$n317" = "$v317" ] \
+ny317lage='a9ebbdd3642ddef28995349b89dc45e0:1:424482e0258cf3f7faa1881bf421f1c9:943027b2413229c07efc5729a4b8fd8b{postgres=X/postgres,service_role=X/postgres}:b05f5495e2508fc5b74cd0d22ddd9a00{postgres=X/postgres}'
+if [ "$(printf '%s\n' "$a317" | grep -cx 'st317:18/18')" = "2" ] && [ "$n317" = "$v317" ] \
    && [ "$(printf '%s\n' "$a317" | grep -cx 'st316:23/23')" = "3" ] \
    && [ "$(printf '%s\n' "$a317" | grep -E '^st272:' | awk -F'[:/]' '$2==$3 && $3>0' | wc -l)" = "3" ] \
    && printf '%s\n' "$a317" | grep -qx "efter_ater:$fore317lage" \
@@ -1473,7 +1475,7 @@ if [ "$(printf '%s\n' "$a317" | grep -cx 'st317:17/17')" = "2" ] && [ "$n317" = 
    && printf '%s\n' "$a317" | grep -q 'finns redan med 317:s definition' \
    && [ "$commit317" = "ok" ] \
    && [ "$okand317" = " funktion:ok sjalvtest:ok trigger:ok" ] && [ "$fore317" = " vakt316:ok frys:ok trigger:ok" ]; then
-  echo "317: självtest 17/17, mutationsprov $n317/$v317, 316:s och 272:s självtester gröna med frysningen, riktig commit (frysta fält, också frågans text och grund, faller vid commit, ja -> verkstalld committas), återställning (självtesterna orörda och gröna), återställning igen utan ändring, omkörning och självtest 17/17 igen, okänd källa stoppar återställningen (triggerfunktion, självtest, trigger) och 317 (316:s vakt, befintlig triggerfunktion, befintlig trigger) ok"
+  echo "317: självtest 18/18, mutationsprov $n317/$v317, 316:s och 272:s självtester gröna med frysningen, riktig commit (frysta fält, också frågans text och grund, faller vid commit, ja -> verkstalld committas), återställning (självtesterna orörda och gröna), återställning igen utan ändring, omkörning och självtest 18/18 igen, ett projekt går fortfarande att ta bort (on delete set null), okänd källa stoppar återställningen (triggerfunktion, självtest, trigger) och 317 (316:s vakt, befintlig triggerfunktion, befintlig trigger) ok"
 else
   echo "317 (mutationsprov $n317/$v317): $a317; commit: $commit317; okänd källa:$okand317; före 317:$fore317" >&2; fail=1
 fi

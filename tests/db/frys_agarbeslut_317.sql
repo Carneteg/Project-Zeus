@@ -1,5 +1,5 @@
 -- 317: mutationsprov för frysningen av ägarens beslut efter svaret (Tobias: "Ja, frys i 316" och "Ja, frys även de
--- fälten"). Självtestet zeus_selftest_frys_agarbeslut_317 ska vara grönt i alla 17 delar. Varje mutation tar bort ett skydd i
+-- fälten"). Självtestet zeus_selftest_frys_agarbeslut_317 ska vara grönt i alla 18 delar. Varje mutation tar bort ett skydd i
 -- triggerfunktionen (zeus_agarbeslut_frys_317), constraint-triggern (zeus_agarbeslut_frys_317) eller rättigheterna,
 -- och ska ge rött i just det fallet; selftest.sh räknar raderna "... fångas av ...". Varje
 -- mutation görs i en egen transaktion och rullas tillbaka. Körs av tests/db/selftest.sh som postgres.
@@ -12,7 +12,7 @@ begin
     if r.ok is not true then fel := fel || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
   end loop;
   if fel <> '' then raise exception '317: självtestet är rött: %', fel; end if;
-  if n <> 17 then raise exception '317: självtestet gav % rader, väntade 17', n; end if;
+  if n <> 18 then raise exception '317: självtestet gav % rader, väntade 18', n; end if;
 end $$;
 
 create function pg_temp.rott(p_mutation text, p_fall int[]) returns text language plpgsql as $$
@@ -41,6 +41,59 @@ begin
   execute p_sql;
   return pg_temp.rott(p_namn, p_fall);
 end $$;
+-- Ett projekt tas bort medan ett besvarat ja pekar på det (Codex P1 på #828). Främmande nyckeln (set null) nollar
+-- frågans project_id; frysningen ska släppa det, eftersom projektet inte längre finns. Prövas som vid commit
+-- (set constraints immediate) och i en deltransaktion. Självtestet tar inte bort något, så det provas här.
+create function pg_temp.borttag317() returns text language plpgsql as $$
+declare p uuid; q uuid; v text;
+begin
+  begin
+    perform set_config('request.jwt.claims', '', true);
+    insert into board_projects (name, thesis, status) values ('Prov 317 borttagning', 'Prov för set null.', 'aktiv')
+      returning id into p;
+    perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+    q := zeus_agarbeslut_skapa_v2(jsonb_build_object('typ', 'ovrigt', 'kategori', 'mandat', 'fragat_av', 'cockpit_atgard',
+      'pr_nummer', 990317100, 'rubrik', 'Prov 317: borttagning', 'project_id', p,
+      'forklaring', 'Syntetisk fråga i ett prov som rullas tillbaka.', 'rekommendation', 'Endast ett syntetiskt prov.',
+      'risk', 'Ingen extern effekt; provet rullas tillbaka.', 'alternativ', jsonb_build_array('Ja', 'Nej'),
+      'vid_ja', 'Inget händer.', 'vid_nej', 'Inget händer.'));
+    perform set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}', true);
+    perform zeus_agarbeslut_svara(q, 'ja', null);
+    perform set_config('request.jwt.claims', '', true);
+    set constraints zeus_agarbeslut_frys_317 immediate;
+    delete from board_projects where id = p;
+    v := case when (select project_id is null and svar = 'ja' from zeus_agarbeslut where id = q) then 'gick igenom'
+              else 'fel läge efter borttagningen' end;
+    raise exception 'zeus_prov317_klar';
+  exception when others then
+    if sqlerrm <> 'zeus_prov317_klar' then v := 'stoppad: ' || sqlerrm; end if;
+  end;
+  perform set_config('request.jwt.claims', '', true);
+  return v;
+end $$;
+create function pg_temp.mutera317(p_fn text, p_gammal text, p_ny text, p_namn text) returns text
+language plpgsql as $$
+declare v_def text := pg_get_functiondef(p_fn::regprocedure); v text;
+begin
+  if position(p_gammal in v_def) = 0 then raise exception 'mutationen (%) hittar inte texten', p_namn; end if;
+  if position(p_gammal in substr(v_def, position(p_gammal in v_def) + 1)) > 0 then
+    raise exception 'mutationen (%) hittar texten mer än en gång', p_namn;
+  end if;
+  execute replace(v_def, p_gammal, p_ny);
+  v := pg_temp.borttag317();
+  if v = 'gick igenom' then
+    raise exception '317: mutationen (%) fångades inte: projektet gick fortfarande att ta bort', p_namn;
+  end if;
+  return p_namn || ' fångas av borttagningen (' || v || ')';
+end $$;
+-- Utan mutation går borttagningen igenom.
+begin;
+do $$
+declare v text := pg_temp.borttag317();
+begin
+  if v <> 'gick igenom' then raise exception '317: ett projekt med ett besvarat ja gick inte att ta bort: %', v; end if;
+end $$;
+rollback;
 
 -- 1. typ fryses inte.
 begin;
@@ -275,4 +328,26 @@ begin;
 select pg_temp.mutera317('zeus_agarbeslut_frys_317()', 'when new.byggplan_id is distinct from old.byggplan_id then',
                          'when old.byggplan_id is not null and new.byggplan_id is distinct from old.byggplan_id then',
                          array[17], 'byggplan_id får sättas från null');
+rollback;
+-- 44. Project_id fryses inte (Codex P1 på #828: projektet fryses).
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', E'  if f is null and new.project_id is distinct from old.project_id then\n', E'  if false then\n',
+                         array[17, 18], 'project_id fryses inte');
+rollback;
+-- 45. Project_id får bli null fast projektet finns (Codex P1 på #828: projektet fryses).
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', 'if new.project_id is not null or exists (select 1 from board_projects where id = old.project_id) then',
+                         'if new.project_id is not null then',
+                         array[18], 'project_id får bli null fast projektet finns');
+rollback;
+-- 46. Project_id får aldrig bli null (borttagningen av ett projekt stoppas) (Codex P1 på #828: projektet fryses).
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', 'if new.project_id is not null or exists (select 1 from board_projects where id = old.project_id) then',
+                         'if true then', 'project_id får aldrig bli null (borttagningen av ett projekt stoppas)');
+rollback;
+-- 47. Project_id får sättas från null (Codex P1 på #828: projektet fryses).
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', 'if f is null and new.project_id is distinct from old.project_id then',
+                         'if f is null and old.project_id is not null and new.project_id is distinct from old.project_id then',
+                         array[17], 'project_id får sättas från null');
 rollback;
