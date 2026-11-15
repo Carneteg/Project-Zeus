@@ -1349,7 +1349,7 @@ else
 fi
 # 317: ägarens beslut fryses efter svaret (Tobias: "Ja, frys i 316" och "Ja, frys även de fälten"). I en kastbar
 # kopia: självtestet, mutationsproven (varje skyddat fall fångas), 316:s och 272:s självtester gröna med frysningen, en riktig commit (en ändring av ett
-# fryst fält faller vid commit, ja -> verkstalld committas), återställningen (triggern, triggerfunktionen och
+# fryst fält faller vid commit, nej -> ja faller vid commit, ja -> verkstalld committas), återställningen (triggern, triggerfunktionen och
 # självtestet borta, 272:s och 316:s självtester orörda och gröna), återställningen igen (ingen ändring), en ny körning
 # av 317, en andra körning (idempotent) och självtesterna igen. Sist: en okänd källtext i triggerfunktionen, i
 # självtestet eller i triggern stoppar återställningen utan ändring, och en okänd 316-vakt eller ett befintligt
@@ -1394,6 +1394,11 @@ if [ -n "$c317fore" ] && [ "$c317efter" = "$c317fore:ja" ] \
    && printf '%s\n' "$c317" | grep -qx 'commit317_projekt_fore:true:ja' \
    && printf '%s\n' "$c317" | grep -qx 'commit317_borttaget:null:ja:ja:0' \
    && printf '%s\n' "$c317" | grep -qx 'commit317_verkstalld:verkstalld:true:Prov 317: verkställd' \
+   && printf '%s\n' "$c317" | grep -qx 'commit317_nej1:nej:nej:true' \
+   && printf '%s\n' "$c317" | grep -qx 'commit317_nej2:nej:nej:true' \
+   && printf '%s\n' "$c317" | grep -qx 'commit317_nej3:verkstalld:nej:Prov 317: nej verkställt' \
+   && [ "$(printf '%s\n' "$c317" | grep -c 'status går inte från nej till ja efter ägarens svar nej (317, fråga ')" = "2" ] \
+   && [ "$(printf '%s\n' "$c317" | grep -c 'status går inte från verkstalld till ja efter ägarens svar nej (317, fråga ')" = "1" ] \
    && [ -n "$c317v1" ] && [ "$c317v1" = "$c317v2" ]; then
   commit317="ok"
 else
@@ -1465,8 +1470,8 @@ done
 n317=$(printf '%s\n' "$a317" | grep -c ' fångas av ' || true)
 v317=$(grep -cE '^select pg_temp\.(mutera317|trigger317)\(' "$DIR/frys_agarbeslut_317.sql")
 fore317lage='ingen:0:ingen:943027b2413229c07efc5729a4b8fd8b{postgres=X/postgres,service_role=X/postgres}:7fe0565892f30002815faf0c1e3b16db{postgres=X/postgres}'
-ny317lage='a9ebbdd3642ddef28995349b89dc45e0:1:424482e0258cf3f7faa1881bf421f1c9:943027b2413229c07efc5729a4b8fd8b{postgres=X/postgres,service_role=X/postgres}:7fe0565892f30002815faf0c1e3b16db{postgres=X/postgres}'
-if [ "$(printf '%s\n' "$a317" | grep -cx 'st317:18/18')" = "2" ] && [ "$n317" = "$v317" ] \
+ny317lage='01dc8c40d848d38dac8c77b80e4ad54d:1:06cc58d0044e870d31a979f7edcf10cf:943027b2413229c07efc5729a4b8fd8b{postgres=X/postgres,service_role=X/postgres}:7fe0565892f30002815faf0c1e3b16db{postgres=X/postgres}'
+if [ "$(printf '%s\n' "$a317" | grep -cx 'st317:21/21')" = "2" ] && [ "$n317" = "$v317" ] \
    && [ "$(printf '%s\n' "$a317" | grep -cx 'st316:25/25')" = "3" ] \
    && [ "$(printf '%s\n' "$a317" | grep -E '^st272:' | awk -F'[:/]' '$2==$3 && $3>0' | wc -l)" = "3" ] \
    && printf '%s\n' "$a317" | grep -qx "efter_ater:$fore317lage" \
@@ -1476,7 +1481,7 @@ if [ "$(printf '%s\n' "$a317" | grep -cx 'st317:18/18')" = "2" ] && [ "$n317" = 
    && printf '%s\n' "$a317" | grep -q 'finns redan med 317:s definition' \
    && [ "$commit317" = "ok" ] \
    && [ "$okand317" = " funktion:ok sjalvtest:ok trigger:ok" ] && [ "$fore317" = " vakt316:ok frys:ok trigger:ok" ]; then
-  echo "317: självtest 18/18, mutationsprov $n317/$v317, 316:s och 272:s självtester gröna med frysningen, riktig commit (frysta fält, också frågans text och grund, faller vid commit, ja -> verkstalld committas), återställning (självtesterna orörda och gröna), återställning igen utan ändring, omkörning och självtest 18/18 igen, ett projekt går fortfarande att ta bort (on delete set null), okänd källa stoppar återställningen (triggerfunktion, självtest, trigger) och 317 (316:s vakt, befintlig triggerfunktion, befintlig trigger) ok"
+  echo "317: självtest 21/21, mutationsprov $n317/$v317, 316:s och 272:s självtester gröna med frysningen, riktig commit (frysta fält, också frågans text och grund, faller vid commit, nej -> ja faller vid commit också med verkställandet i samma transaktion, nej -> verkstalld committas och verkstalld -> ja faller, ja -> verkstalld committas), återställning (självtesterna orörda och gröna), återställning igen utan ändring, omkörning och självtest 21/21 igen, ett projekt går fortfarande att ta bort (on delete set null), okänd källa stoppar återställningen (triggerfunktion, självtest, trigger) och 317 (316:s vakt, befintlig triggerfunktion, befintlig trigger) ok"
 else
   echo "317 (mutationsprov $n317/$v317): $a317; commit: $commit317; okänd källa:$okand317; före 317:$fore317" >&2; fail=1
 fi

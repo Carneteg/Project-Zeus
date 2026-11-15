@@ -23,17 +23,36 @@
 --    frågans project_id, och den borttagningen ska inte stoppas (Codex P1 på #828). Det provas med en riktig
 --    borttagning i tests/db/frys_commit_317.sql och tests/db/frys_agarbeslut_317.sql (självtestet tar inte bort något). Annars avbryts transaktionen med
 --    'zeus_spärr: <fält> ändras inte efter ägarens svar (317, fråga <id>)', och ingenting av den sparas.
---    Allt annat får ändras som förut: status (ja eller nej -> verkstalld, inaktuell, misslyckad, omklassificerad;
---    183, 253, 272, 277, 316), resultat, kommentar, prioritet, beslutsklass, regel_id och
+--    Status går bara framåt efter svaret (Codex P1 på #828: ett nej kunde annars bli status ja och verkställas av
+--    scripts/agarbeslut_verkstall.py, som väljer frågor på status). Tillåtna övergångar, och inga andra:
+--      ja  (svar ja)  -> verkstalld, misslyckad, inaktuell, omklassificerad
+--      nej (svar nej) -> verkstalld, misslyckad, inaktuell
+--      verkstalld, misslyckad, inaktuell, omklassificerad: avslutade, ändras inte.
+--    Ingen övergång går till vantar, ja eller nej, och status ja eller nej ska alltid vara ägarens svar. Tabellen är
+--    härledd ur varje funktion i drift som skriver status (avläst 2026-11-15 med select ur pg_proc):
+--    zeus_agarbeslut_verkstall (183; bara från ja), 253:s omklassificering (vantar eller ja), 272/277/316:s Cockpit
+--    (vantar eller ja -> verkstalld eller inaktuell), zeus_steg_verkstall (ja), och svarstriggrarna som avslutar
+--    frågan direkt efter svaret (ja eller nej -> verkstalld, misslyckad eller inaktuell: byggplan, stoppvakt,
+--    baslinje, importhinder, importbygge, tidsbeslut, avsikt, baslinjehinder 270). Övriga skriver bara på vantar
+--    eller på frågor utan ägarens svar (286). I drift har ingen besvarad fråga ett läge utanför tabellen
+--    (ja/ja 3, nej/nej 6, verkstalld ja 12 och nej 4, misslyckad ja 8, inaktuell ja 1, omklassificerad ja 55).
+--    Felet är 'zeus_spärr: status går inte från <a> till <b> efter ägarens svar <svar> (317, fråga <id>)' eller
+--    'zeus_spärr: status <s> stämmer inte med ägarens svar <svar> (317, fråga <id>)'.
+--    Allt annat får ändras som förut: resultat, kommentar, prioritet, beslutsklass, regel_id och
 --    omklassificerad_skal (253:s omklassificering). Själva svaret
 --    (vantar -> ja eller nej, då besvarad_at sätts) prövas inte, eftersom old.svar då är null. En fråga utan ägarens
 --    svar (vantar, eller status ja utan svar som Zeus beslut inom mandat, 286, vars återgång nollar besvarad_at)
 --    fryses inte.
---    Prövningen är uppskjuten till commit: en transaktion som ändrar ett fryst fält kan aldrig committas, men de
+--    Prövningen är uppskjuten till commit, också för status: varje uppdatering prövas för sig med sina egna gamla
+--    och nya värden, så nej -> ja -> verkstalld i en transaktion faller på nej -> ja. Ingen annan transaktion ser
+--    ett okommitterat ja (verkställaren läser beslutskön över REST), och pg_net skickar först efter commit, så
+--    inget kan verkställas på ett ja som aldrig committas. Samma prövning för alla fält håller frysningen enkel och
+--    lämnar befintliga självtester som rullas tillbaka orörda.
+--    En transaktion som ändrar ett fryst fält kan aldrig committas, men de
 --    befintliga självtesterna som åldrar ett besvarat beslut för att pröva tid (bland andra 214, 230, 250, 253, 272,
 --    277 och 316) rullas alltid tillbaka och påverkas inte. Ingen av dem behöver skrivas om; 277 och dess prov
 --    (tests/db/cockpit_mergebevis_277.sql) ändras inte.
--- 2. Självtest zeus_selftest_frys_agarbeslut_317 (18 delar, security definer, bara postgres), rullas tillbaka. Det
+-- 2. Självtest zeus_selftest_frys_agarbeslut_317 (21 delar, security definer, bara postgres), rullas tillbaka. Det
 --    prövar med set constraints immediate, som commit gör. Mutationsprov: tests/db/frys_agarbeslut_317.sql.
 --
 -- 317 kräver 183, 192, 203, 253, 272, 277 och 316. De installerade källorna kontrolleras överst (md5 av prosrc),
@@ -82,11 +101,11 @@ begin
   end if;
   -- 317:s egna objekt: finns de ska de vara exakt 317:s.
   select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_agarbeslut_frys_317()');
-  if to_regprocedure('zeus_agarbeslut_frys_317()') is not null and v is distinct from 'a9ebbdd3642ddef28995349b89dc45e0' then
+  if to_regprocedure('zeus_agarbeslut_frys_317()') is not null and v is distinct from '01dc8c40d848d38dac8c77b80e4ad54d' then
     raise exception '317: zeus_agarbeslut_frys_317 har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
   select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_selftest_frys_agarbeslut_317()');
-  if to_regprocedure('zeus_selftest_frys_agarbeslut_317()') is not null and v is distinct from '424482e0258cf3f7faa1881bf421f1c9' then
+  if to_regprocedure('zeus_selftest_frys_agarbeslut_317()') is not null and v is distinct from '06cc58d0044e870d31a979f7edcf10cf' then
     raise exception '317: zeus_selftest_frys_agarbeslut_317 har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
   if exists (select 1 from pg_trigger where tgrelid = to_regclass('zeus_agarbeslut') and tgname = 'zeus_agarbeslut_frys_317')
@@ -106,9 +125,8 @@ declare
   f text;
 begin
   -- 317 (Tobias: "Ja, frys i 316"; "Ja, frys även de fälten"): när ägarens svar är satt ligger frågans identitet,
-  -- tider, text och grund (det ägaren svarade på) fast. Status,
-  -- resultat, kommentar och övriga fält får fortsätta ändras (ja -> verkstalld, inaktuell, misslyckad,
-  -- omklassificerad). verkstalld_at och omklassificerad_at sätts en gång och ändras sedan inte. Prövas vid commit
+  -- tider, text och grund (det ägaren svarade på) fast. Status går bara
+  -- framåt (tabellen nedan); resultat, kommentar och övriga fält får fortsätta ändras. verkstalld_at och omklassificerad_at sätts en gång och ändras sedan inte. Prövas vid commit
   -- (uppskjuten constraint trigger) för varje uppdatering av en besvarad fråga.
   if old.svar is null then
     return null;
@@ -151,6 +169,22 @@ begin
   if f is not null then
     raise exception 'zeus_spärr: % ändras inte efter ägarens svar (317, fråga %)', f, old.id;
   end if;
+  -- Status (Codex P1 på #828): efter ägarens svar går status bara framåt, enligt tabellen nedan, och aldrig
+  -- tillbaka till vantar, ja eller nej. Ett ja (svar ja) avslutas som verkstalld, misslyckad, inaktuell eller
+  -- omklassificerad; ett nej (svar nej) som verkstalld (avslaget verkställt), misslyckad eller inaktuell. De
+  -- avslutade statusarna ändras inte. Annars kunde ett nej bli status ja och verkställas.
+  if new.status is distinct from old.status
+     and not (old.status = 'ja' and old.svar = 'ja'
+                and new.status in ('verkstalld', 'misslyckad', 'inaktuell', 'omklassificerad')
+              or old.status = 'nej' and old.svar = 'nej'
+                and new.status in ('verkstalld', 'misslyckad', 'inaktuell')) then
+    raise exception 'zeus_spärr: status går inte från % till % efter ägarens svar % (317, fråga %)',
+      old.status, new.status, old.svar, old.id;
+  end if;
+  -- Status ja eller nej stämmer alltid med ägarens svar.
+  if new.status in ('ja', 'nej') and new.status is distinct from new.svar then
+    raise exception 'zeus_spärr: status % stämmer inte med ägarens svar % (317, fråga %)', new.status, new.svar, old.id;
+  end if;
   return null;
 end $$;
 revoke all on function zeus_agarbeslut_frys_317() from public, anon, authenticated, service_role;
@@ -182,7 +216,7 @@ declare
     '7. efter svaret ändras inte fragat_av',
     '8. efter svaret ändras inte skapad_at, besvarad_at eller forfaller_at (inte heller till eller från null)',
     '9. verkstalld_at och omklassificerad_at sätts en gång och ändras sedan inte',
-    '10. övergångarna efter svaret går igenom: ja -> verkstalld (zeus_agarbeslut_verkstall), misslyckad, omklassificerad (253), resultat och kommentar',
+    '10. övergångarna efter svaret går igenom: ja -> verkstalld (zeus_agarbeslut_verkstall), resultat, kommentar och omklassificerad_at (sätts en gång)',
     '11. 316:s övergång: en ny head gör Cockpits besvarade fråga inaktuell, svaret och tiderna står kvar',
     '12. en sats som ändrar ett tillåtet och ett fryst fält stoppas helt (status och resultat står kvar)',
     '13. ett nej fryses på samma sätt',
@@ -190,8 +224,27 @@ declare
     '15. rättigheter: triggerfunktionen nås inte av API-rollerna och är inte security definer, självtestet bara av postgres',
     '16. prövningen är uppskjuten: en ändring av ett fryst fält stoppas senast vid commit (set constraints immediate), också när satsen själv gick igenom',
     '17. efter svaret ändras inte frågans text och grund: kategori, rubrik, forklaring, rekommendation, risk, alternativ, vid_ja, vid_nej, detaljer, kostnad_sek, lank, byggplan_id och project_id (inte heller till eller från null)',
-    '18. project_id: ett besvarat ja flyttas inte till ett annat projekt och inte till null så länge projektet finns'];
-  fel text[] := array_fill(null::text, array[18]);
+    '18. project_id: ett besvarat ja flyttas inte till ett annat projekt och inte till null så länge projektet finns',
+    '19. status går framåt efter svaret: ja -> misslyckad, inaktuell eller omklassificerad och nej -> verkstalld, misslyckad eller inaktuell går igenom, och en avslutad fråga får nytt resultat',
+    '20. status går aldrig tillbaka efter svaret: nej -> ja, vantar eller omklassificerad, ja -> nej eller vantar, och verkstalld, inaktuell, misslyckad eller omklassificerad -> ja eller en annan status stoppas',
+    '21. status och ägarens svar hänger ihop: en fråga med status ja och svar nej (eller nej och svar ja) avslutas inte och ändras inte'];
+  fel text[] := array_fill(null::text, array[21]);
+  -- 19-21 (Codex P1 på #828): ägarens svar, status före och status efter, och vilken del fallet hör till.
+  ssvar text[] := array['ja', 'ja', 'ja', 'nej', 'nej', 'nej', 'ja', 'nej',
+                        'nej', 'nej', 'nej', 'ja', 'ja', 'ja', 'ja', 'ja', 'ja', 'ja', 'nej', 'nej', 'nej',
+                        'nej', 'ja', 'nej', 'ja'];
+  sfore text[] := array['ja', 'ja', 'ja', 'nej', 'nej', 'nej', 'verkstalld', 'inaktuell',
+                        'nej', 'nej', 'nej', 'ja', 'ja', 'verkstalld', 'inaktuell', 'misslyckad', 'omklassificerad',
+                        'verkstalld', 'verkstalld', 'verkstalld', 'inaktuell',
+                        'ja', 'nej', 'ja', 'nej'];
+  sefter text[] := array['misslyckad', 'inaktuell', 'omklassificerad', 'verkstalld', 'misslyckad', 'inaktuell',
+                         'verkstalld', 'inaktuell',
+                         'ja', 'vantar', 'omklassificerad', 'nej', 'vantar', 'ja', 'ja', 'ja', 'ja', 'misslyckad',
+                         'ja', 'inaktuell', 'nej',
+                         'verkstalld', 'verkstalld', 'ja', 'nej'];
+  sdel int[] := array[19, 19, 19, 19, 19, 19, 19, 19,
+                      20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+                      21, 21, 21, 21];
   ftext text[] := array['kategori', 'rubrik', 'forklaring', 'rekommendation', 'rekommendation', 'risk', 'risk',
                         'alternativ', 'alternativ', 'vid_ja', 'vid_nej', 'kategori', 'detaljer', 'detaljer',
                         'kostnad_sek', 'kostnad_sek', 'lank', 'lank', 'byggplan_id', 'project_id'];
@@ -202,6 +255,7 @@ declare
   nr int := 990317000;
   q uuid;
   q2 uuid;
+  qo uuid;
   b zeus_agarbeslut;
   e zeus_agarbeslut;
   p jsonb;
@@ -221,7 +275,7 @@ begin
                           and pg_get_triggerdef(t.oid) = 'CREATE CONSTRAINT TRIGGER zeus_agarbeslut_frys_317 AFTER UPDATE ON public.zeus_agarbeslut DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((old.svar IS NOT NULL)) EXECUTE FUNCTION zeus_agarbeslut_frys_317()')
         then 'triggern zeus_agarbeslut_frys_317 saknas, är avstängd eller har en annan definition'
       when (select md5(prosrc) from pg_proc where oid = 'zeus_agarbeslut_frys_317()'::regprocedure)
-           is distinct from 'a9ebbdd3642ddef28995349b89dc45e0' then 'triggerfunktionen är inte 317:s'
+           is distinct from '01dc8c40d848d38dac8c77b80e4ad54d' then 'triggerfunktionen är inte 317:s'
       when not exists (select 1 from pg_trigger t
                         where t.tgrelid = 'zeus_agarbeslut'::regclass and t.tgname = 'zeus_agarbeslut_svar_spara'
                           and t.tgenabled = 'O' and t.tgfoid = 'zeus_agarbeslut_svar_spara()'::regprocedure)
@@ -459,13 +513,22 @@ begin
          or e.svar <> 'ja' or e.besvarad_at <> b.besvarad_at or e.bunt <> b.bunt then
         fel[10] := 'ja -> verkstalld blev inte som väntat';
       end if;
-      update zeus_agarbeslut set status = 'misslyckad', resultat = 'Självtest 317: misslyckad' where id = q;
-      update zeus_agarbeslut set status = 'omklassificerad', omklassificerad_at = now(), beslutsklass = 'teknisk',
-             omklassificerad_skal = 'Självtest 317: omklassificerad' where id = q;
       update zeus_agarbeslut set verkstalld_at = coalesce(verkstalld_at, now()) where id = q;
-      select * into e from zeus_agarbeslut where id = q;
-      if e.status <> 'omklassificerad' or e.omklassificerad_at is null then
-        fel[10] := coalesce(fel[10] || '; ', '') || 'misslyckad eller omklassificerad blev inte som väntat';
+      -- omklassificerad_at sätts en gång, när ett ja omklassificeras som i 253 (en egen fråga; en verkställd fråga
+      -- byter inte status). Övriga övergångar prövas i 19.
+      qo := zeus_agarbeslut_skapa_v2(jsonb_build_object('typ', 'ovrigt', 'kategori', 'mandat', 'fragat_av', 'cockpit_atgard',
+        'pr_nummer', nr + 8, 'bunt', 'cockpit272:' || (nr + 8) || ':' || head, 'rubrik', 'Självtest 317: omklassificerad',
+        'forklaring', 'Syntetisk fråga i självtest 317, rullas tillbaka.', 'rekommendation', 'Endast ett syntetiskt prov.',
+        'risk', 'Ingen extern effekt; provet rullas tillbaka.', 'alternativ', jsonb_build_array('Ja', 'Nej'),
+        'vid_ja', 'Inget händer; provet rullas tillbaka.', 'vid_nej', 'Inget händer; provet rullas tillbaka.'));
+      perform set_config('request.jwt.claims', agare, true);
+      perform zeus_agarbeslut_svara(qo, 'ja', null);
+      perform set_config('request.jwt.claims', zeus, true);
+      update zeus_agarbeslut set status = 'omklassificerad', omklassificerad_at = now(), beslutsklass = 'teknisk',
+             omklassificerad_skal = 'Självtest 317: omklassificerad' where id = qo;
+      select * into e from zeus_agarbeslut where id = qo;
+      if e.status <> 'omklassificerad' or e.omklassificerad_at is null or e.svar <> 'ja' then
+        fel[10] := coalesce(fel[10] || '; ', '') || 'ja -> omklassificerad blev inte som väntat';
       end if;
     exception when others then
       fel[10] := coalesce(fel[10] || '; ', '') || 'en övergång efter svaret stoppades: ' || sqlerrm;
@@ -476,8 +539,8 @@ begin
         case i
           when 1 then update zeus_agarbeslut set verkstalld_at = verkstalld_at + interval '1 second' where id = q;
           when 2 then update zeus_agarbeslut set verkstalld_at = null where id = q;
-          when 3 then update zeus_agarbeslut set omklassificerad_at = omklassificerad_at - interval '1 second' where id = q;
-          else update zeus_agarbeslut set status = 'misslyckad', omklassificerad_at = null where id = q;
+          when 3 then update zeus_agarbeslut set omklassificerad_at = omklassificerad_at - interval '1 second' where id = qo;
+          else update zeus_agarbeslut set status = 'misslyckad', omklassificerad_at = null, omklassificerad_skal = null where id = qo;
         end case;
         v := 'gick igenom';
         raise exception 'zeus_selftest_317_steg';
@@ -578,6 +641,78 @@ begin
       fel[14] := 'en fråga utan ägarens svar frystes: ' || sqlerrm;
     end;
 
+    -- 19-21: status efter svaret (Codex P1 på #828). Varje fall får en egen fråga i en deltransaktion som rullas
+    -- tillbaka. 19 och 20: ägaren svarar i sin session och frågan förs med en tillåten övergång till läget före. 21:
+    -- status sätts utan ägarens svar och svaret sparas sedan som historik före 253 (zeus.svar_backfill), så att
+    -- status och svar inte stämmer; ingen sådan fråga finns i drift.
+    for i in 1 .. cardinality(sdel) loop
+      v := null;
+      begin
+        perform set_config('request.jwt.claims', zeus, true);
+        q2 := zeus_agarbeslut_skapa_v2(jsonb_build_object('typ', 'ovrigt', 'kategori', 'mandat', 'fragat_av', 'cockpit_atgard',
+          'pr_nummer', nr + 100 + i, 'bunt', 'cockpit272:' || (nr + 100 + i) || ':' || head, 'rubrik', 'Självtest 317: status ' || i,
+          'forklaring', 'Syntetisk fråga i självtest 317, rullas tillbaka.', 'rekommendation', 'Endast ett syntetiskt prov.',
+          'risk', 'Ingen extern effekt; provet rullas tillbaka.', 'alternativ', jsonb_build_array('Ja', 'Nej'),
+          'vid_ja', 'Inget händer; provet rullas tillbaka.', 'vid_nej', 'Inget händer; provet rullas tillbaka.'));
+        if sdel[i] = 21 then
+          update zeus_agarbeslut set status = sfore[i], besvarad_at = now() where id = q2;
+          perform set_config('zeus.svar_backfill', '1', true);
+          update zeus_agarbeslut set svar = ssvar[i], svar_av = 'historik före 253' where id = q2;
+          perform set_config('zeus.svar_backfill', '', true);
+        else
+          perform set_config('request.jwt.claims', agare, true);
+          perform zeus_agarbeslut_svara(q2, ssvar[i], null);
+          perform set_config('request.jwt.claims', zeus, true);
+          if sfore[i] <> ssvar[i] then
+            update zeus_agarbeslut set status = sfore[i], resultat = 'Självtest 317: före',
+                   verkstalld_at = case when sfore[i] <> 'omklassificerad' then now() end,
+                   omklassificerad_at = case when sfore[i] = 'omklassificerad' then now() end,
+                   omklassificerad_skal = case when sfore[i] = 'omklassificerad' then 'Självtest 317: före' end
+             where id = q2;
+          end if;
+        end if;
+        select * into b from zeus_agarbeslut where id = q2;
+        if b.status is distinct from sfore[i] or b.svar is distinct from ssvar[i] then
+          raise exception 'läget före blev status % svar %', b.status, b.svar;
+        end if;
+        v := 'förberett';
+        begin
+          -- omklassificerad kräver omklassificerad_at och omklassificerad_skal (253:s check), och bara den statusen har dem.
+          update zeus_agarbeslut set status = sefter[i], resultat = 'Självtest 317: status ' || i,
+                 omklassificerad_at = case when sefter[i] = 'omklassificerad' then coalesce(omklassificerad_at, now()) end,
+                 omklassificerad_skal = case when sefter[i] = 'omklassificerad' then coalesce(omklassificerad_skal, 'Självtest 317') end
+           where id = q2;
+          v := 'gick igenom';
+        exception when others then
+          v := case
+            when sqlerrm like 'zeus_spärr: status går inte från % till % efter ägarens svar % (317, fråga %)' then 'stoppad'
+            when sqlerrm like 'zeus_spärr: status % stämmer inte med ägarens svar % (317, fråga %)' then 'stoppad'
+            -- En omklassificerad fråga lämnar statusen bara genom att nolla omklassificerad_at, som är fryst.
+            when sfore[i] = 'omklassificerad'
+                 and sqlerrm like 'zeus_spärr: omklassificerad_at ändras inte efter ägarens svar (317, fråga %)' then 'stoppad'
+            else 'föll av annat skäl: ' || sqlerrm end;
+        end;
+        select * into e from zeus_agarbeslut where id = q2;
+        if v = 'gick igenom' and e.status is distinct from sefter[i] then
+          v := 'blev ' || coalesce(e.status, 'ingen');
+        elsif v = 'stoppad' and e is distinct from b then
+          v := 'stoppad men ändrad';
+        end if;
+        raise exception 'zeus_selftest_317_steg';
+      exception when others then
+        if sqlerrm <> 'zeus_selftest_317_steg' then
+          v := coalesce(v, 'förberedelsen') || ' föll: ' || sqlerrm;
+        end if;
+      end;
+      perform set_config('zeus.svar_backfill', '', true);
+      if v is distinct from (case when sdel[i] = 19 then 'gick igenom' else 'stoppad' end) then
+        fel[sdel[i]] := coalesce(fel[sdel[i]] || '; ', '') || ssvar[i] || ': ' || sfore[i] || ' -> ' || sefter[i] || ': '
+                        || coalesce(v, 'okänt');
+      end if;
+    end loop;
+    perform set_config('request.jwt.claims', zeus, true);
+    for i in 19 .. 21 loop fel[i] := coalesce(fel[i], 'ok'); end loop;
+
     -- 16: uppskjutningen. I standardläget går satsen igenom och stoppas vid commit; set constraints immediate prövar
     -- de väntande händelserna direkt, som commit gör.
     v := null;
@@ -612,7 +747,7 @@ begin
     raise exception 'zeus_selftest_rollback';
   exception when others then
     if sqlerrm <> 'zeus_selftest_rollback' then
-      for i in 1 .. 18 loop
+      for i in 1 .. 21 loop
         if i <> 15 and (fel[i] is null or fel[i] = 'ok') then fel[i] := 'avbröts: ' || sqlerrm; end if;
       end loop;
     end if;
@@ -642,7 +777,7 @@ begin
     from pg_proc p0 where p0.oid = 'zeus_agarbeslut_frys_317()'::regprocedure;
   fel[15] := coalesce(v15, 'triggerfunktionen saknas');
 
-  for i in 1 .. 18 loop
+  for i in 1 .. 21 loop
     test := namn[i]; ok := fel[i] = 'ok'; detalj := fel[i]; return next;
   end loop;
 end $$;

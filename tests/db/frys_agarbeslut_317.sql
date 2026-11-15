@@ -1,5 +1,5 @@
 -- 317: mutationsprov för frysningen av ägarens beslut efter svaret (Tobias: "Ja, frys i 316" och "Ja, frys även de
--- fälten"). Självtestet zeus_selftest_frys_agarbeslut_317 ska vara grönt i alla 18 delar. Varje mutation tar bort ett skydd i
+-- fälten"). Självtestet zeus_selftest_frys_agarbeslut_317 ska vara grönt i alla 21 delar. Varje mutation tar bort ett skydd i
 -- triggerfunktionen (zeus_agarbeslut_frys_317), constraint-triggern (zeus_agarbeslut_frys_317) eller rättigheterna,
 -- och ska ge rött i just det fallet; selftest.sh räknar raderna "... fångas av ...". Varje
 -- mutation görs i en egen transaktion och rullas tillbaka. Körs av tests/db/selftest.sh som postgres.
@@ -12,7 +12,7 @@ begin
     if r.ok is not true then fel := fel || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
   end loop;
   if fel <> '' then raise exception '317: självtestet är rött: %', fel; end if;
-  if n <> 18 then raise exception '317: självtestet gav % rader, väntade 18', n; end if;
+  if n <> 21 then raise exception '317: självtestet gav % rader, väntade 21', n; end if;
 end $$;
 
 create function pg_temp.rott(p_mutation text, p_fall int[]) returns text language plpgsql as $$
@@ -350,4 +350,82 @@ begin;
 select pg_temp.mutera317('zeus_agarbeslut_frys_317()', 'if f is null and new.project_id is distinct from old.project_id then',
                          'if f is null and old.project_id is not null and new.project_id is distinct from old.project_id then',
                          array[17], 'project_id får sättas från null');
+rollback;
+-- 48. Ett ja avslutas fast ägarens svar inte är ja (status ja, svar nej) (Codex P1 på #828: status går bara framåt efter svaret).
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', 'old.status = ''ja'' and old.svar = ''ja''',
+                         'old.status = ''ja''',
+                         array[21], 'ett ja avslutas fast ägarens svar inte är ja (status ja, svar nej)');
+rollback;
+-- 49. Ett nej avslutas fast ägarens svar inte är nej (status nej, svar ja) (Codex P1 på #828: status går bara framåt efter svaret).
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', 'old.status = ''nej'' and old.svar = ''nej''',
+                         'old.status = ''nej''',
+                         array[21], 'ett nej avslutas fast ägarens svar inte är nej (status nej, svar ja)');
+rollback;
+-- 50. Ett ja får gå till vilken status som helst (Codex P1 på #828: status går bara framåt efter svaret).
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', 'new.status in (''verkstalld'', ''misslyckad'', ''inaktuell'', ''omklassificerad'')',
+                         'true',
+                         array[20], 'ett ja får gå till vilken status som helst');
+rollback;
+-- 51. Ett nej får gå till vilken status som helst (Codex P1 på #828: status går bara framåt efter svaret).
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', 'new.status in (''verkstalld'', ''misslyckad'', ''inaktuell'')) then',
+                         'true) then',
+                         array[20], 'ett nej får gå till vilken status som helst');
+rollback;
+-- 52. Ett ja får inte omklassificeras (253) (Codex P1 på #828: status går bara framåt efter svaret).
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', '''inaktuell'', ''omklassificerad'')',
+                         '''inaktuell'')',
+                         array[19], 'ett ja får inte omklassificeras (253)');
+rollback;
+-- 53. Ett nej får omklassificeras (Codex P1 på #828: status går bara framåt efter svaret).
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', 'new.status in (''verkstalld'', ''misslyckad'', ''inaktuell'')) then',
+                         'new.status in (''verkstalld'', ''misslyckad'', ''inaktuell'', ''omklassificerad'')) then',
+                         array[20], 'ett nej får omklassificeras');
+rollback;
+-- 54. Ett nej får inte bli inaktuellt (Codex P1 på #828: status går bara framåt efter svaret).
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', 'new.status in (''verkstalld'', ''misslyckad'', ''inaktuell'')) then',
+                         'new.status in (''verkstalld'', ''misslyckad'')) then',
+                         array[19], 'ett nej får inte bli inaktuellt');
+rollback;
+-- 55. Ett nej får inte verkställas (avslaget) (Codex P1 på #828: status går bara framåt efter svaret).
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', 'new.status in (''verkstalld'', ''misslyckad'', ''inaktuell'')) then',
+                         'new.status in (''misslyckad'', ''inaktuell'')) then',
+                         array[13, 19], 'ett nej får inte verkställas (avslaget)');
+rollback;
+-- 56. Status prövas inte alls efter svaret (Codex P1 på #828: status går bara framåt efter svaret).
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', E'if new.status is distinct from old.status\n',
+                         E'if false\n',
+                         array[20, 21], 'status prövas inte alls efter svaret');
+rollback;
+-- 57. Status ja eller nej behöver inte stämma med ägarens svar (Codex P1 på #828: status går bara framåt efter svaret).
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', 'if new.status in (''ja'', ''nej'') and new.status is distinct from new.svar then',
+                         'if false then',
+                         array[21], 'status ja eller nej behöver inte stämma med ägarens svar');
+rollback;
+-- 58. Bara status ja behöver stämma med ägarens svar (Codex P1 på #828: status går bara framåt efter svaret).
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', 'if new.status in (''ja'', ''nej'') and new.status is distinct from new.svar then',
+                         'if new.status = ''ja'' and new.status is distinct from new.svar then',
+                         array[21], 'bara status ja behöver stämma med ägarens svar');
+rollback;
+-- 59. En avslutad fråga med svar ja får byta status (verkstalld -> misslyckad) (Codex P1 på #828: status går bara framåt efter svaret).
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', 'old.status = ''ja'' and old.svar = ''ja''',
+                         'old.svar = ''ja''',
+                         array[20], 'en avslutad fråga med svar ja får byta status (verkstalld -> misslyckad)');
+rollback;
+-- 60. En avslutad fråga med svar nej får byta status (verkstalld -> inaktuell) (Codex P1 på #828: status går bara framåt efter svaret).
+begin;
+select pg_temp.mutera317('zeus_agarbeslut_frys_317()', 'old.status = ''nej'' and old.svar = ''nej''',
+                         'old.svar = ''nej''',
+                         array[20], 'en avslutad fråga med svar nej får byta status (verkstalld -> inaktuell)');
 rollback;

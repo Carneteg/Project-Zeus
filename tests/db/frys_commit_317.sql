@@ -4,7 +4,9 @@
 -- och vid_nej; Tobias: "Ja, frys även de fälten") och av frågans grund (detaljer, kostnad_sek, lank och byggplan_id;
 -- Codex P1 på #828) och av projektet falla vid commit och lämna frågan som den var, medan ja -> verkstalld går igenom
 -- och committas. En andra besvarad fråga visar att ett projekt fortfarande går att ta bort: främmande nyckeln (on
--- delete set null) nollar frågans project_id vid commit, och svaret står kvar.
+-- delete set null) nollar frågans project_id vid commit, och svaret står kvar. En tredje fråga, besvarad nej, visar
+-- att status inte går från nej till ja vid commit (Codex P1 på #828), också när verkställandet följer i samma
+-- transaktion, och att ett verkställt nej inte blir ja.
 -- selftest.sh räknar felen och läser raderna commit317:.
 \set ON_ERROR_STOP off
 select set_config('request.jwt.claims', '{"role":"service_role"}', false);
@@ -78,3 +80,25 @@ select set_config('request.jwt.claims', '', false);
 delete from board_projects where id = :'pb317';
 select 'commit317_borttaget:' || coalesce(project_id::text, 'null') || ':' || svar || ':' || status
   || ':' || (select count(*) from board_projects where id = :'pb317') from zeus_agarbeslut where id = :'qb317';
+-- Status efter ett nej (Codex P1 på #828): nej -> ja faller vid commit, både ensam och följd av verkställandet i
+-- samma transaktion (nej -> ja -> verkstalld). Ett nej verkställs (nej -> verkstalld) och committas, och sedan
+-- faller verkstalld -> ja. Svaret står kvar.
+select set_config('request.jwt.claims', '{"role":"service_role"}', false);
+select zeus_agarbeslut_skapa_v2(jsonb_build_object('typ', 'ovrigt', 'kategori', 'mandat', 'fragat_av', 'cockpit_atgard',
+  'pr_nummer', 990318003, 'bunt', 'cockpit272:990318003:' || repeat('7', 40), 'rubrik', 'Prov 317: nej',
+  'forklaring', 'Syntetisk fråga i en kastbar provdatabas.', 'rekommendation', 'Endast ett syntetiskt prov.',
+  'risk', 'Ingen extern effekt; provdatabasen tas bort.', 'alternativ', jsonb_build_array('Ja', 'Nej'),
+  'vid_ja', 'Inget händer.', 'vid_nej', 'Inget händer.')) as qn317 \gset
+select set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}', false);
+select zeus_agarbeslut_svara(:'qn317', 'nej', null) is not null as svarat;
+select set_config('request.jwt.claims', '{"role":"service_role"}', false);
+update zeus_agarbeslut set status = 'ja' where id = :'qn317';
+select 'commit317_nej1:' || status || ':' || svar || ':' || (verkstalld_at is null) from zeus_agarbeslut where id = :'qn317';
+begin;
+update zeus_agarbeslut set status = 'ja' where id = :'qn317';
+select zeus_agarbeslut_verkstall(:'qn317', 'verkstalld', 'Prov 317: ett nej som verkställs som ja') is not null as verkstallt;
+commit;
+select 'commit317_nej2:' || status || ':' || svar || ':' || (verkstalld_at is null) from zeus_agarbeslut where id = :'qn317';
+update zeus_agarbeslut set status = 'verkstalld', verkstalld_at = now(), resultat = 'Prov 317: nej verkställt' where id = :'qn317';
+update zeus_agarbeslut set status = 'ja' where id = :'qn317';
+select 'commit317_nej3:' || status || ':' || svar || ':' || resultat from zeus_agarbeslut where id = :'qn317';

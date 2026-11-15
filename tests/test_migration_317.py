@@ -27,11 +27,16 @@ FRYSTA = ("id", "typ", "bunt", "pr_nummer", "migration", "fragat_av", "svar", "s
           "skapad_at", "besvarad_at", "forfaller_at")
 TEXT = ("kategori", "rubrik", "forklaring", "rekommendation", "risk", "alternativ", "vid_ja", "vid_nej",
         "detaljer", "kostnad_sek", "lank", "byggplan_id")
-# Tillåtna övergångar efter svaret, som medvetet inte fryses.
-FRIA = ("status", "resultat", "kommentar", "prioritet", "beslutsklass", "regel_id", "omklassificerad_skal")
+# Fält som medvetet inte fryses efter svaret.
+FRIA = ("resultat", "kommentar", "prioritet", "beslutsklass", "regel_id", "omklassificerad_skal")
 # Fryst utom när främmande nyckeln (on delete set null) nollar det för ett borttaget projekt.
 PROJEKT = ("project_id",)
 EN_GANG = ("verkstalld_at", "omklassificerad_at")
+# Status går bara framåt efter svaret (Codex P1 på #828), enligt tabellen.
+STATUS = ("status",)
+OVERGANGAR = {"ja": ("verkstalld", "misslyckad", "inaktuell", "omklassificerad"),
+              "nej": ("verkstalld", "misslyckad", "inaktuell")}
+ALLA_STATUS = ("vantar", "ja", "nej", "verkstalld", "misslyckad", "inaktuell", "omklassificerad")
 
 
 def kropp(fn):
@@ -73,7 +78,7 @@ class Migration317(unittest.TestCase):
                  "fragat_av", "status", "kommentar", "resultat", "skapad_at", "besvarad_at", "verkstalld_at", "byggplan_id",
                  "project_id", "forfaller_at", "prioritet", "rekommendation", "risk", "alternativ", "bunt", "svar", "svar_av",
                  "beslutsklass", "kategori", "regel_id", "omklassificerad_at", "omklassificerad_skal", "detaljer")
-        delar = FRYSTA + TEXT + EN_GANG + FRIA + PROJEKT
+        delar = FRYSTA + TEXT + EN_GANG + FRIA + PROJEKT + STATUS
         self.assertEqual(sorted(delar), sorted(drift))
         self.assertEqual(len(set(delar)), len(delar))
 
@@ -100,6 +105,59 @@ class Migration317(unittest.TestCase):
         self.assertIn("revoke all on function zeus_selftest_frys_agarbeslut_317() from public, anon, authenticated, service_role;", MIG)
         self.assertEqual(re.findall(r"^create or replace function (\w+)\(", MIG, re.M),
                          ["zeus_agarbeslut_frys_317", "zeus_selftest_frys_agarbeslut_317"])
+
+    def test_status_gar_bara_framat(self):
+        self.assertIn("  if new.status is distinct from old.status\n"
+                      "     and not (old.status = 'ja' and old.svar = 'ja'\n"
+                      "                and new.status in ('verkstalld', 'misslyckad', 'inaktuell', 'omklassificerad')\n"
+                      "              or old.status = 'nej' and old.svar = 'nej'\n"
+                      "                and new.status in ('verkstalld', 'misslyckad', 'inaktuell')) then\n"
+                      "    raise exception 'zeus_spärr: status går inte från % till % efter ägarens svar % (317, fråga %)',\n"
+                      "      old.status, new.status, old.svar, old.id;\n  end if;\n"
+                      "  -- Status ja eller nej stämmer alltid med ägarens svar.\n"
+                      "  if new.status in ('ja', 'nej') and new.status is distinct from new.svar then\n", FRYS)
+        # Statusprövningen kommer efter de frysta fälten, så att ett fryst fält alltid ger sitt eget fel.
+        self.assertLess(FRYS.index("raise exception 'zeus_spärr: % ändras inte"), FRYS.index("if new.status is distinct from old.status"))
+        # Tabellen i självtestet: varje fall i del 19 är en tillåten övergång, varje fall i 20 och 21 en otillåten.
+        def lista(namn):
+            return re.findall(r"'?(\w+)'?", ST317.split("  %s := array[" % namn, 1)[1].split("];", 1)[0])
+        svar, fore, efter, delar = lista("ssvar text[]"), lista("sfore text[]"), lista("sefter text[]"), lista("sdel int[]")
+        self.assertEqual(len({len(svar), len(fore), len(efter), len(delar)}), 1)
+        for s_, f_, e_, d_ in zip(svar, fore, efter, delar):
+            self.assertIn(f_, ALLA_STATUS)
+            self.assertIn(e_, ALLA_STATUS)
+            tillaten = (f_ == e_ and f_ not in ("ja", "nej")) or (f_ == s_ and e_ in OVERGANGAR.get(f_, ()))
+            if d_ == "19":
+                self.assertTrue(tillaten and f_ in (s_, "verkstalld", "inaktuell"), (s_, f_, e_))
+            elif d_ == "20":
+                self.assertFalse(tillaten, (s_, f_, e_))
+            else:
+                self.assertEqual(d_, "21")
+                self.assertIn(f_, ("ja", "nej"))
+                self.assertNotEqual(f_, s_)
+        # Varje otillåten väg till ja eller vantar prövas: nej, verkstalld, inaktuell, misslyckad och omklassificerad -> ja.
+        prov = set(zip(svar, fore, efter, delar))
+        for f_ in ("nej", "verkstalld", "inaktuell", "misslyckad", "omklassificerad"):
+            self.assertTrue(any(x[1] == f_ and x[2] == "ja" and x[3] == "20" for x in prov), f_)
+        for f_ in ("ja", "nej"):
+            self.assertIn((f_, f_, "vantar", "20"), prov)
+        for f_, tillatna in OVERGANGAR.items():
+            for e_ in tillatna:
+                self.assertTrue(any(x[1] == f_ and x[2] == e_ and x[3] == "19" for x in prov)
+                                or (f_, e_) in (("ja", "verkstalld"),), (f_, e_))
+        self.assertIn("perform set_config('zeus.svar_backfill', '1', true);", ST317)
+        # En riktig commit: nej -> ja faller, också följt av verkställandet i samma transaktion.
+        commit = (ROOT / "tests/db/frys_commit_317.sql").read_text(encoding="utf-8")
+        nej = commit.split("select zeus_agarbeslut_svara(:'qn317', 'nej', null)", 1)[1]
+        self.assertIn("update zeus_agarbeslut set status = 'ja' where id = :'qn317';\n"
+                      "select 'commit317_nej1:'", nej)
+        self.assertIn("begin;\nupdate zeus_agarbeslut set status = 'ja' where id = :'qn317';\n"
+                      "select zeus_agarbeslut_verkstall(:'qn317', 'verkstalld',", nej)
+        for rad in ("commit317_nej1:nej:nej:true", "commit317_nej2:nej:nej:true",
+                    "commit317_nej3:verkstalld:nej:Prov 317: nej verkställt",
+                    "status går inte från nej till ja efter ägarens svar nej (317, fråga ",
+                    "status går inte från verkstalld till ja efter ägarens svar nej (317, fråga "):
+            self.assertIn(rad, KEDJA)
 
     def test_kontrollen_star_overst(self):
         forsta = MIG.index("do $kontroll317$")
@@ -139,7 +197,7 @@ class Migration317(unittest.TestCase):
 
     def test_sjalvtestet(self):
         self.assertIn("language plpgsql security definer set search_path = public as $$", ST317)
-        self.assertEqual(len(re.findall(r"^    '\d+\. ", ST317, re.M)), 18)
+        self.assertEqual(len(re.findall(r"^    '\d+\. ", ST317, re.M)), 21)
         del18 = ST317.split("-- 18: projektet", 1)[1].split("-- 12: ett tillåtet", 1)[0]
         for bit in ("update zeus_agarbeslut set project_id = p2 where id = q2;",
                     "update zeus_agarbeslut set project_id = null where id = q2;"):
@@ -179,11 +237,11 @@ class Migration317(unittest.TestCase):
         self.assertNotIn("::regclass", ATER)
 
     def test_mutationsprov_och_kedjan(self):
-        self.assertEqual(len(re.findall(r"^select pg_temp\.(?:mutera317|trigger317)\(", PROV, re.M)), 47)
+        self.assertEqual(len(re.findall(r"^select pg_temp\.(?:mutera317|trigger317)\(", PROV, re.M)), 60)
         for f in TEXT:
             self.assertIn("E'    when new.%s is distinct from old.%s then ''%s''\\n', ''" % (f, f, f), PROV)
         blk = KEDJA.split('db317="', 1)[1]
-        for del_ in ("frys_agarbeslut_317.sql", "frys_commit_317.sql", "st317:18/18", "supabase/rollback/317_frys_agarbeslut.sql",
+        for del_ in ("frys_agarbeslut_317.sql", "frys_commit_317.sql", "st317:21/21", "supabase/rollback/317_frys_agarbeslut.sql",
                      "efter_ater2:", "efter_om:", "finns redan med 317:s definition", "inga 317-objekt finns",
                      "funktion:ok sjalvtest:ok trigger:ok", "vakt316:ok frys:ok trigger:ok"):
             self.assertIn(del_, blk)
@@ -191,7 +249,9 @@ class Migration317(unittest.TestCase):
             self.assertIn(m, blk)
         commit = (ROOT / "tests/db/frys_commit_317.sql").read_text(encoding="utf-8")
         self.assertIn("\\set ON_ERROR_STOP off", commit)
-        self.assertNotIn("begin;", commit)
+        # Bara nej -> ja -> verkstalld körs i en egen transaktion; allt annat committas sats för sats.
+        self.assertEqual(commit.count("begin;"), 1)
+        self.assertEqual(commit.count("\ncommit;\n"), 1)
         for f in TEXT + PROJEKT:
             self.assertRegex(commit, r"(?m)^update zeus_agarbeslut set %s = " % f)
         self.assertIn("delete from board_projects where id = :'pb317';", commit)
