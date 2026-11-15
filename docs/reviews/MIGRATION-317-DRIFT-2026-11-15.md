@@ -94,3 +94,14 @@ select set_config('zeus.drift_ja', '317 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Avläsning i drift (Claude, 2026-11-15 17:53 CET)
+
+Läst med SELECT mot produktionen efter körning 43737328802:
+
+- `schema_migrations`: `20261115164650 317_frys_agarbeslut`.
+- md5(prosrc), första 8 tecken, lika med 317 på main:
+  - `zeus_agarbeslut_frys_317` `01dc8c40`
+  - `zeus_selftest_frys_agarbeslut_317` `06cc58d0`
+- Triggern `zeus_agarbeslut_frys_317` är exakt 317:s (constraint trigger, deferrable initially deferred, `when (old.svar is not null)`).
+- `zeus_selftest_frys_agarbeslut_317()`: 21/21 ok.
