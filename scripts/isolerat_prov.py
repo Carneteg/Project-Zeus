@@ -346,7 +346,7 @@ def klassa(text):
     for k in _dynamisk(tokens):
         arg = []
         j = k + 1
-        while j < len(tokens) and tokens[j] != ("tecken", ";") and _ord(tokens[j]) not in ("using", "into"):
+        while j < len(tokens) and tokens[j] != ("tecken", ";") and _ord(tokens[j]) not in ("using", "into", "loop"):
             if tokens[j][0] == "dollar_start":
                 # Hela dollar-kroppen är ett argument; ';' som lexa sätter efter den avslutar inte satsen här.
                 niva, j0 = 0, j

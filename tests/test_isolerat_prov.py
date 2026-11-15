@@ -154,6 +154,7 @@ class Klassning(unittest.TestCase):
             "do $$ begin execute $q$select 1$q$ || 'x'; end $$;",
             "do $$ declare c refcursor; begin open c for execute 'select ' || 1; end $$;",
             "do $$ begin return query execute format('select %s', 1); end $$;",
+            "do $$ declare j int; begin for j in execute 'select ' || 1 loop null; end loop; end $$;",
             # DO med kroppen i en vanlig sträng
             "do 'begin execute ''select '' || 1; end';",
             "do language plpgsql 'begin execute format(''select 1''); end';",
@@ -174,6 +175,8 @@ class Klassning(unittest.TestCase):
         # En vanlig literal (också med USING) och en dollar-kropp godtas och lexas.
         self.assertEqual(farligt("do $$ begin execute 'select 1 where $1 = 1' using 1; end $$;"), [])
         self.assertEqual(farligt("do $$ begin execute $q$create table t3 (id int)$q$; end $$;"), [])
+        self.assertEqual(farligt("do $$ declare j int; begin for j in execute $q$select 1$q$ loop null; end loop; "
+                                 "end $$;"), [])
         # Kod i en vanlig sträng räknas som kod.
         self.assertIn("rls_policy", ytor("do 'begin create policy p on t using (true); end';"))
         self.assertTrue(farligt("create function f() returns text language sql as 'select pg_read_file(''/x'')';"))
