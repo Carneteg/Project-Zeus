@@ -364,6 +364,18 @@
       "citat": "318 merge ja och drift ja",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-15 (cirka 09:40 CET) för #826 på slut-head df5b6315 efter Codex utan fynd och grön CI på exakt head. #826 mergad som b64299ad. Avgränsad till oförändrad SQL318 med nedanstående SHA256: källkontroll först, tabellen zeus_projektanalys_avsnitt med RLS för ägaren, RPC:erna zeus_projektanalys_avsnitt_spara och zeus_projektanalys_delsvar_spara för service_role, triggern zeus_projektanalys_ur_uppdrag_z318, vyn zeus_projektanalys_delrapport och 265:s zeus_projektanalys_begar och zeus_projektanalys_ur_uppdrag kopierade med 318:s tillägg. Inga befintliga rader ändras. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "9bc7d1ff4fdc8711a7ba2c9843f7a21ff9c2573a092e72bcb3524e7e64ea0524"
+    },
+    "316": {
+      "datum": "2026-11-15",
+      "citat": "driftsätt 827 och 828",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-15 (cirka 16:45 CET) efter merge av #827 (squash 94b9a715, Codex utan blockerande fynd och grön CI på exakt head d42564da). Avgränsad till oförändrad SQL 316 med nedanstående SHA256: källkontroll först, zeus_cockpit_agarja_316, zeus_merge_vakt och zeus_cockpit_rapportera_272 ersatta enligt 316 (ägarens headbundna ja verkställs bara med giltig kritisk kvalitet, Tobias 'Följ Codex'), självtest zeus_selftest_mergevakt_cockpit_ja_316. Inga befintliga rader ändras. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "315f1101ed557885700b18342843559658c8e2bece133ba3d80865569d0475c5"
+    },
+    "317": {
+      "datum": "2026-11-15",
+      "citat": "driftsätt 827 och 828",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-15 (cirka 16:45 CET) efter merge av #828 (squash f2774113, Codex utan fynd och grön CI på exakt head f766007d). Avgränsad till oförändrad SQL 317 med nedanstående SHA256: källkontroll först (kräver 316:s vakt f766d5de och rapport ec16b816), uppskjuten constraint-trigger zeus_agarbeslut_frys_317 som fryser besvarade ägarbeslut och bara tillåter statusövergångar framåt i linje med svaret, självtest zeus_selftest_frys_agarbeslut_317. Kör efter 316. Inga befintliga rader ändras. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "2583e547aa4014f0a2bb23f7372fc465c60937271b49939d1b2f4b7531256a72"
     }
   },
   "readback_environment_audit": {
