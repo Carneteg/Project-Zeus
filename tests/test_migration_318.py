@@ -184,7 +184,12 @@ class Migration318(unittest.TestCase):
 
     def test_status(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("318", status["ej_i_drift"])
+        # 318 är driftsatt med Tobias drift-ja (run 43698753208): kvittot flyttar den från ej_i_drift till i_drift.
+        if "318" in status["i_drift"]:
+            self.assertNotIn("318", status["ej_i_drift"])
+            self.assertIn("run 43698753208", status["driftordning"]["318"])
+        else:
+            self.assertIn("318", status["ej_i_drift"])
         ordning = status["driftordning"]["318"]
         self.assertTrue(ordning.startswith("Kräver 237, 243 och 265"))
         self.assertIn("C-listad", ordning)
