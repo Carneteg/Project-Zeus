@@ -50,7 +50,8 @@ Fyra lägen, ett per jobb:
      Med 314:s kvittokontroll (zeus_ddl_drift_kvitto_314) betyder ett ärende att kontrollen underkände körningens
      post i schema_migrations: STOPP. Enda undantaget är 314:s egen installation, där satserna före vaktbytet
      (exakt FORSTA_SATSER_314) ger ärendet ddl:migration:314 hos 253:s vakt. Med 314 stoppar också noll loggrader
-     när filen har schemaändringar (har_schemaandring: create, alter eller drop på toppnivå);
+     när filen har schemaändringar (har_schemaandring: create, alter eller drop på toppnivå;
+     varje drop räknas, även på zeus_ddl_logg, eftersom vakten loggar varje drop);
  10. advisors mot förväntat läge (oförändrat, eller vad driftordningen anger: "Advisors väntas bli a/b/c/d");
  11. väntande larm efter körningen listas.
 
@@ -1371,18 +1372,30 @@ def forsta_satser_314(sb, marke, t0, egna_utanfor):
 
 
 # Satser som ger en rad i DDL-loggen (217/253): create, alter och drop på toppnivå. Inte create temp (vakten loggar
-# inte tillfälliga objekt), inte satser som bara rör zeus_ddl_logg (vakten loggar inte sin egen logg), och inte
-# grant/revoke/comment eller do-block (dynamisk DDL syns inte i skelettet). Fail-open bara åt hållet "ingen DDL
+# inte tillfälliga objekt), inte create eller alter som bara rör zeus_ddl_logg (vakten loggar inte sin egen logg),
+# inte satser som ddl_command_end inte körs för (_UTAN_HANDELSE), och inte grant/revoke/comment eller do-block (dynamisk DDL syns inte i skelettet). Fail-open bara åt hållet "ingen DDL
 # väntad".
+# DROP undantas aldrig, oavsett mål och antal mål (Codex på #814, flera mål): pg_event_trigger_ddl_commands() ger 0
+# rader för DROP, så v_alla = 0 och vaktens villkor "v_alla > 0 and cardinality(v_objekt) = 0" slår inte till;
+# vakten skriver en rad med tom objektlista. Även "drop table zeus_ddl_logg_a, zeus_ddl_logg_b" ger alltså en
+# loggrad, och noll rader efter en DROP betyder att vakten inte loggade.
 _SCHEMASATS = re.compile(r"^(create|alter|drop)\b", re.I)
 _TEMP = re.compile(r"^create\s+(?:or\s+replace\s+)?(?:global\s+|local\s+)?(?:temp|temporary)\b", re.I)
+# Codex på #831: ddl_command_end körs inte för event triggers och delade objekt (PostgreSQL 16, "Event Trigger
+# Firing Matrix"), så vakten ser dem inte. Provat i ett PG16-kluster: create, alter och drop av event trigger,
+# role, user, group, database och tablespace samt alter system ger ingen händelse. User mapping är inget delat
+# objekt och ger en händelse (create, alter och drop), så "user mapping" räknas som schemaändring.
+_UTAN_HANDELSE = re.compile(
+    r"^(?:(?:create|alter|drop)\s+(?:event\s+trigger|role|user(?!\s+mapping\b)|group|database|tablespace)"
+    r"|alter\s+system)\b", re.I)
 # Qodo på #814: bara satser vars mål är zeus_ddl_logg undantas (trigger på loggen, alter table på loggen), inte en
 # vy eller funktion som bara nämner tabellen.
 # Codex på #814: speglar exakt vaktens objektfilter (314, rad ~261): object_identity som börjar med
 # public.zeus_ddl_logg (tabellen och objekt vars namn börjar så) eller slutar med ' on public.zeus_ddl_logg'
 # (trigger, policy, regel på loggen). Ett index med annat namn loggas och undantas därför inte.
 _PA_LOGGEN = re.compile(
-    r"^(?:create|alter|drop)\s+(?:or\s+replace\s+)?(?:constraint\s+)?"
+    # Bara create och alter: varje DROP loggas av vakten (se ovan).
+    r"^(?:create|alter)\s+(?:or\s+replace\s+)?(?:constraint\s+)?"
     r"(?:(?:trigger\s+(?:if\s+exists\s+)?[\w\"]+(?:\s+(?:before|after|instead\s+of)\s+[\w\s,]+?)?\s+on"
     r"|policy\s+(?:if\s+exists\s+)?[\w\"]+\s+on"
     r"|rule\s+(?:if\s+exists\s+)?[\w\"]+\s+(?:on|as\s+on\s+\w+\s+to))\s+(?:only\s+)?(?:public\.)?zeus_ddl_logg(?![\w.])"
@@ -1390,7 +1403,7 @@ _PA_LOGGEN = re.compile(
     # materialized view, type, unique index ...) börjar med zeus_ddl_logg. "on" räknas aldrig som typord, så ett
     # index med annat namn på loggen (som vakten loggar) undantas inte.
     r"|(?:(?!on\b)[a-z_]+\s+){1,4}?(?:concurrently\s+)?(?:if\s+(?:not\s+)?exists\s+)?(?:only\s+)?"
-    # Codex på #814: bara ett mål i objektlistan; "drop table zeus_ddl_logg_x, kunder" loggar kunder.
+    # Codex på #814: bara ett mål i objektlistan (fail-closed om en create eller alter skulle ha flera).
     r"(?:public\.)?zeus_ddl_logg\w*(?![\w.])(?!\s*,))", re.I | re.S)
 
 
@@ -1398,7 +1411,8 @@ def har_schemaandring(text):
     """Sant när filen har minst en sats på toppnivå som DDL-vakten loggar (se _SCHEMASATS)."""
     for sats in sql_skelett(text).split(";"):
         s = sats.strip()
-        if _SCHEMASATS.match(s) and not _TEMP.match(s) and not _PA_LOGGEN.match(s):
+        if (_SCHEMASATS.match(s) and not _TEMP.match(s) and not _UTAN_HANDELSE.match(s)
+                and not _PA_LOGGEN.match(s)):
             return True
     return False
 
