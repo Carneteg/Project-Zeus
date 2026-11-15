@@ -63,7 +63,7 @@ begin
   end if;
   -- Körs efter 316: mergevakten och Cockpits rapport är 316:s.
   if (select md5(prosrc) from pg_proc where oid = 'zeus_merge_vakt()'::regprocedure)
-       is distinct from '244748d8d72cefb1ae7ebe388541190c'
+       is distinct from 'ffde6c9234bcd68e496397731de705d8'
      or (select md5(prosrc) from pg_proc where oid = 'zeus_cockpit_rapportera_272(jsonb)'::regprocedure)
        is distinct from 'f689b98ea6388c595c398982f4c9fed6' then
     raise exception '317 körs efter 316: zeus_merge_vakt eller zeus_cockpit_rapportera_272 är inte 316:s. Ingenting ändrat.';

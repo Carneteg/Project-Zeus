@@ -1,5 +1,5 @@
 -- 316: mutationsprov för mergevaktens väg för ägarens Cockpit-ja (Tobias 2026-11-14: "Ja i Cockpit + följdmigration").
--- Självtestet zeus_selftest_mergevakt_cockpit_ja_316 ska vara grönt i alla 21 delar. Varje mutation tar bort ett
+-- Självtestet zeus_selftest_mergevakt_cockpit_ja_316 ska vara grönt i alla 22 delar. Varje mutation tar bort ett
 -- skydd i den installerade vakten (zeus_merge_vakt), hjälpfunktionen (zeus_cockpit_agarja_316), Cockpits rapport
 -- (zeus_cockpit_rapportera_272) eller rättigheterna och
 -- ska ge rött i just det fallet; selftest.sh räknar raderna "... fångas av ...". Varje mutation görs i en egen
@@ -13,7 +13,7 @@ begin
     if r.ok is not true then fel := fel || r.test || ' (' || coalesce(r.detalj, '') || '); '; end if;
   end loop;
   if fel <> '' then raise exception '316: självtestet är rött: %', fel; end if;
-  if n <> 21 then raise exception '316: självtestet gav % rader, väntade 21', n; end if;
+  if n <> 22 then raise exception '316: självtestet gav % rader, väntade 22', n; end if;
 end $$;
 
 create function pg_temp.rott(p_mutation text, p_fall int[]) returns text language plpgsql as $$
@@ -182,4 +182,16 @@ rollback;
 begin;
 select pg_temp.mutera316('zeus_cockpit_rapportera_272(jsonb)', E'       where id=q.id and status in (''vantar'',''ja'');\n      q:=null;',
                          E'       where id=q.id and status in (''vantar'',''ja'');', array[20], 'den nya headen får ingen egen fråga');
+rollback;
+-- 28. Vakten prövar inte kvalitetsbedömningens blockerande_fynd (Codex P1): ett fynd efter ja:et, eller en saknad
+-- bedömning, godtas och frågan blir verkställd.
+begin;
+select pg_temp.mutera316('zeus_merge_vakt()', E'\n      and r.auto_bevis#>''{kvalitet,blockerande_fynd}''=''false''::jsonb', '',
+                         array[22], 'blockerande_fynd prövas inte i vakten');
+rollback;
+-- 29. Vakten godtar en saknad kvalitetsbedömning (inte fail-closed).
+begin;
+select pg_temp.mutera316('zeus_merge_vakt()', 'and r.auto_bevis#>''{kvalitet,blockerande_fynd}''=''false''::jsonb',
+                         'and r.auto_bevis#>''{kvalitet,blockerande_fynd}'' is distinct from ''true''::jsonb',
+                         array[22], 'en saknad kvalitetsbedömning godtas');
 rollback;

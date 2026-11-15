@@ -1284,8 +1284,8 @@ dropdb -- "$db316f"
 n316=$(printf '%s\n' "$a316" | grep -c ' fångas av ' || true)
 v316=$(grep -cE '^select pg_temp\.(mutera316|rott)\(' "$DIR/mergevakt_cockpit_ja_316.sql")
 fore316lage='fda35687a0849e1e4a1745b1a4347e50:{postgres=X/postgres}:1863c2c6cb1d36b06ff1af4881cbdeb5:2d12f3409377b9c2e1dd8962470fcfe3:{postgres=X/postgres,service_role=X/postgres}'
-ny316lage='244748d8d72cefb1ae7ebe388541190c:{postgres=X/postgres}:f689b98ea6388c595c398982f4c9fed6:943027b2413229c07efc5729a4b8fd8b:{postgres=X/postgres,service_role=X/postgres}'
-if [ "$(printf '%s\n' "$a316" | grep -cx 'st316:21/21')" = "2" ] && [ "$n316" = "$v316" ] \
+ny316lage='ffde6c9234bcd68e496397731de705d8:{postgres=X/postgres}:f689b98ea6388c595c398982f4c9fed6:943027b2413229c07efc5729a4b8fd8b:{postgres=X/postgres,service_role=X/postgres}'
+if [ "$(printf '%s\n' "$a316" | grep -cx 'st316:22/22')" = "2" ] && [ "$n316" = "$v316" ] \
    && printf '%s\n' "$a316" | grep -qx "efter_ater:$fore316lage:0" \
    && [ "$(printf '%s\n' "$a316" | grep -E '^st272:' | awk -F'[:/]' '$2==$3 && $3>0' | wc -l)" = "2" ] \
    && printf '%s\n' "$a316" | grep -qx 'prov277:ok' \
@@ -1294,10 +1294,10 @@ if [ "$(printf '%s\n' "$a316" | grep -cx 'st316:21/21')" = "2" ] && [ "$n316" = 
    && printf '%s\n' "$a316" | grep -qx "efter_om:$ny316lage:2" \
    && printf '%s\n' "$a316" | grep -q 'redan 316:s version' \
    && [ "$okand316" = "stannade" ] && [ -n "$o316f" ] && [ "$o316f" = "$o316e" ] \
-   && [ "${o316e%%:*}" != "244748d8d72cefb1ae7ebe388541190c" ] && [ "${o316e##*:}" = "2" ] \
+   && [ "${o316e%%:*}" != "ffde6c9234bcd68e496397731de705d8" ] && [ "${o316e##*:}" = "2" ] \
    && [ "$fore316" = "stannade" ] && [ -n "$f316f" ] && [ "$f316f" = "$f316e" ] \
    && [ "${f316e%%:*}" != "fda35687a0849e1e4a1745b1a4347e50" ] && [ "${f316e##*:}" = "0" ]; then
-  echo "316: självtest 21/21, mutationsprov $n316/$v316, återställning till 277 (272:s självtest och 277:s prov gröna), återställning igen utan ersättning, omkörning, självtest 21/21 och 272:s självtest igen, okänd källa stoppar återställningen och 316 ok"
+  echo "316: självtest 22/22, mutationsprov $n316/$v316, återställning till 277 (272:s självtest och 277:s prov gröna), återställning igen utan ersättning, omkörning, självtest 22/22 och 272:s självtest igen, okänd källa stoppar återställningen och 316 ok"
 else
   echo "316 (mutationsprov $n316/$v316): $a316; okänd källa: $okand316 ($o316f -> $o316e); före 316: $fore316 ($f316f -> $f316e)" >&2; fail=1
 fi
@@ -1414,10 +1414,10 @@ for variant in vakt316 frys trigger; do
 done
 n317=$(printf '%s\n' "$a317" | grep -c ' fångas av ' || true)
 v317=$(grep -cE '^select pg_temp\.(mutera317|trigger317)\(' "$DIR/frys_agarbeslut_317.sql")
-fore317lage='ingen:0:ingen:943027b2413229c07efc5729a4b8fd8b{postgres=X/postgres,service_role=X/postgres}:2066dc2fd8e12ceb56659e65b2363fda{postgres=X/postgres}'
-ny317lage='37d97869ef833c6a303ef52f6c7c39c7:1:4c34745f4530c6f022518ab935a91f25:943027b2413229c07efc5729a4b8fd8b{postgres=X/postgres,service_role=X/postgres}:2066dc2fd8e12ceb56659e65b2363fda{postgres=X/postgres}'
+fore317lage='ingen:0:ingen:943027b2413229c07efc5729a4b8fd8b{postgres=X/postgres,service_role=X/postgres}:8bbf098e78d7e9301c7a8db1b618fee8{postgres=X/postgres}'
+ny317lage='37d97869ef833c6a303ef52f6c7c39c7:1:4c34745f4530c6f022518ab935a91f25:943027b2413229c07efc5729a4b8fd8b{postgres=X/postgres,service_role=X/postgres}:8bbf098e78d7e9301c7a8db1b618fee8{postgres=X/postgres}'
 if [ "$(printf '%s\n' "$a317" | grep -cx 'st317:16/16')" = "2" ] && [ "$n317" = "$v317" ] \
-   && [ "$(printf '%s\n' "$a317" | grep -cx 'st316:21/21')" = "3" ] \
+   && [ "$(printf '%s\n' "$a317" | grep -cx 'st316:22/22')" = "3" ] \
    && [ "$(printf '%s\n' "$a317" | grep -E '^st272:' | awk -F'[:/]' '$2==$3 && $3>0' | wc -l)" = "3" ] \
    && printf '%s\n' "$a317" | grep -qx "efter_ater:$fore317lage" \
    && printf '%s\n' "$a317" | grep -qx "efter_ater2:$fore317lage" \

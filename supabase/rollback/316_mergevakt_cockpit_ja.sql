@@ -367,7 +367,7 @@ begin
   for pass in 1 .. 2 loop
     foreach f in array array['zeus_merge_vakt()', 'zeus_cockpit_rapportera_272(jsonb)', 'zeus_selftest_cockpit_atgarder_272()'] loop
       case f
-        when 'zeus_merge_vakt()' then v_fore := 'fda35687a0849e1e4a1745b1a4347e50'; v_ny := '244748d8d72cefb1ae7ebe388541190c';
+        when 'zeus_merge_vakt()' then v_fore := 'fda35687a0849e1e4a1745b1a4347e50'; v_ny := 'ffde6c9234bcd68e496397731de705d8';
         when 'zeus_cockpit_rapportera_272(jsonb)' then v_fore := '1863c2c6cb1d36b06ff1af4881cbdeb5'; v_ny := 'f689b98ea6388c595c398982f4c9fed6';
         else v_fore := '2d12f3409377b9c2e1dd8962470fcfe3'; v_ny := '943027b2413229c07efc5729a4b8fd8b';
       end case;

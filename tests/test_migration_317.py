@@ -86,7 +86,7 @@ class Migration317(unittest.TestCase):
             self.assertLess(slut, MIG.index(skapas))
         kontroll = MIG[forsta:slut]
         self.assertIn("is distinct from '%s'" % SVAR_MD5, kontroll)
-        self.assertIn("is distinct from '244748d8d72cefb1ae7ebe388541190c'", kontroll)
+        self.assertIn("is distinct from 'ffde6c9234bcd68e496397731de705d8'", kontroll)
         self.assertIn("is distinct from 'f689b98ea6388c595c398982f4c9fed6'", kontroll)
         self.assertIn("v is distinct from '%s'" % md5(FRYS), kontroll)
         self.assertIn("v is distinct from '%s'" % md5(ST317), kontroll)
@@ -102,7 +102,7 @@ class Migration317(unittest.TestCase):
     def test_beroendena(self):
         trig = funktion(M253, "zeus_agarbeslut_svar_spara")
         self.assertEqual(md5(trig), SVAR_MD5)
-        self.assertIn("'244748d8d72cefb1ae7ebe388541190c'", M316)
+        self.assertIn("'ffde6c9234bcd68e496397731de705d8'", M316)
         self.assertIn("'f689b98ea6388c595c398982f4c9fed6'", M316)
 
     def test_sjalvtestet(self):
