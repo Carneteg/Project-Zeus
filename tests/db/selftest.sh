@@ -931,6 +931,33 @@ if [ "$(printf '%s\n' "$a309" | grep -cx 'st309:6/6')" = "2" ] && printf '%s\n' 
 else
   echo "309: $a309" >&2; fail=1
 fi
+#310: actual ordering/scope/owner behaviour and a late-epoch mutation.
+if [ -f "$REPO/supabase/migrations/310_felko_textlage_omtagning.sql" ]; then
+  $Q -d "$DB" -f "$DIR/felko_textlage_310.sql"
+fi
+# 310: i en kastbar kopia återställning (042:s funktion och 192:s vy ordagrant, index och självtest bort), en andra
+# återställning, två nya körningar av 310 och självtestet igen (granskningen av 6b1525a9).
+db310="${DB}_310_$$"
+createdb --template="$DB" -- "$db310"
+if a310=$({ echo "begin;"; cat "$REPO/supabase/rollback/310_felko_textlage_omtagning.sql"; echo; echo "commit;";
+            echo "select 'efter_ater:' || md5(prosrc) || ':' || md5(pg_get_viewdef('zeus_handelselogg'::regclass, true)) || ':'
+                  || (to_regclass('agent_events_moln_begaran_310') is null and to_regprocedure('zeus_selftest_felko_omtagning_725()') is null)
+                  from pg_proc where oid = 'zeus_felko_atgard(uuid,text)'::regprocedure;";
+            echo "begin;"; cat "$REPO/supabase/rollback/310_felko_textlage_omtagning.sql"; echo; echo "commit;";
+            for i in 1 2; do echo "begin;"; cat "$REPO/supabase/migrations/310_felko_textlage_omtagning.sql"; echo; echo "commit;"; done
+            echo "select set_config('zeus.moln_dispatch_av', '1', false);";
+            echo "select 'st310:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_felko_omtagning_725();"; } \
+          | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db310" 2>&1); then
+  dropdb -- "$db310"
+else
+  dropdb -- "$db310"; echo "310 återställning och omkörning misslyckades: $a310" >&2; fail=1
+fi
+if printf '%s\n' "$a310" | grep -qx 'efter_ater:feb0e20cc204e73c77f65d8a4ccb753c:b3ac8e2f22ea313b98b40c355aba8e23:true' \
+   && printf '%s\n' "$a310" | grep -qx 'st310:13/13'; then
+  echo "310: återställning till 042 och 192, omkörning två gånger och självtest 13/13 ok"
+else
+  echo "310: $a310" >&2; fail=1
+fi
 # 307: återstart lägger tillbaka fasen (Tobias 2026-11-13). I en kastbar kopia: självtestet, återställningen (081:s
 # funktion ordagrant, md5 och rättigheter), en ny körning av 307, en andra körning (idempotent) och självtestet igen.
 db307="${DB}_307_$$"
