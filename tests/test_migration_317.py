@@ -1,0 +1,163 @@
+"""317: ägarens beslut fryses när svaret är satt (Tobias: "Ja, frys i 316"; byggs som 317 efter 316)."""
+import hashlib
+import json
+import re
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from scripts import zeus_drift_godkand as z  # noqa: E402
+
+MIG = (ROOT / "supabase/migrations/317_frys_agarbeslut.sql").read_text(encoding="utf-8")
+ATER = (ROOT / "supabase/rollback/317_frys_agarbeslut.sql").read_text(encoding="utf-8")
+M316 = (ROOT / "supabase/migrations/316_mergevakt_cockpit_ja.sql").read_text(encoding="utf-8")
+M253 = (ROOT / "supabase/migrations/253_beslutsrouting.sql").read_text(encoding="utf-8")
+PROV = (ROOT / "tests/db/frys_agarbeslut_317.sql").read_text(encoding="utf-8")
+KEDJA = (ROOT / "tests/db/selftest.sh").read_text(encoding="utf-8")
+SVAR_MD5 = "4a54a209e3af2d74113d332362fa8448"
+TRIGDEF = ("CREATE CONSTRAINT TRIGGER zeus_agarbeslut_frys_317 AFTER UPDATE ON public.zeus_agarbeslut "
+           "DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((old.svar IS NOT NULL)) "
+           "EXECUTE FUNCTION zeus_agarbeslut_frys_317()")
+FRYSTA = ("id", "typ", "bunt", "pr_nummer", "migration", "fragat_av", "svar", "svar_av",
+          "skapad_at", "besvarad_at", "forfaller_at")
+EN_GANG = ("verkstalld_at", "omklassificerad_at")
+
+
+def kropp(fn):
+    return fn.split(" as $$", 1)[1].split("$$", 1)[0]
+
+
+def md5(fn):
+    return hashlib.md5(kropp(fn).encode()).hexdigest()
+
+
+def funktion(sql, namn):
+    m = re.search(r"^create or replace function %s\(.*?^end \$\$;" % re.escape(namn), sql, re.S | re.M)
+    return m.group(0) if m else None
+
+
+def inbaddad(sql, marke):
+    return sql.split("$%s$" % marke, 2)[1].strip("\n")
+
+
+FRYS = funktion(MIG, "zeus_agarbeslut_frys_317")
+ST317 = funktion(MIG, "zeus_selftest_frys_agarbeslut_317")
+
+
+class Migration317(unittest.TestCase):
+    def test_sjalvtesterna_hittas(self):
+        self.assertEqual(z.sjalvtester(MIG), ["zeus_selftest_frys_agarbeslut_317"])
+
+    def test_inget_destruktivt_och_ingen_transaktionskontroll(self):
+        self.assertEqual(z.destruktiva_rader(MIG), [])
+        self.assertEqual(z.transaktionskontroll(MIG), [])
+        self.assertEqual(z.transaktionskontroll(ATER), [])
+        self.assertTrue(z.har_schemaandring(MIG))
+        self.assertNotRegex(MIG, r"(?im)^(update|insert|delete)\b")
+        self.assertNotRegex(MIG, r"(?m)^grant ")
+
+    def test_frysningen(self):
+        self.assertIn("returns trigger language plpgsql set search_path = public as $$", FRYS)
+        self.assertNotIn("security definer", FRYS)
+        self.assertIn("  if old.svar is null then\n    return null;\n  end if;", FRYS)
+        for f in FRYSTA:
+            self.assertIn("    when new.%s is distinct from old.%s then '%s'" % (f, f, f), FRYS)
+        for f in EN_GANG:
+            self.assertIn("when old.%s is not null and new.%s is distinct from old.%s" % (f, f, f), FRYS)
+        for fritt in ("status", "resultat", "kommentar", "prioritet", "project_id", "beslutsklass"):
+            self.assertNotIn("new.%s " % fritt, FRYS)
+        self.assertIn("raise exception 'zeus_spärr: % ändras inte efter ägarens svar (317, fråga %)', f, old.id;", FRYS)
+        self.assertEqual(FRYS.count("return null;"), 2)
+        self.assertIn("execute 'create constraint trigger zeus_agarbeslut_frys_317 after update on zeus_agarbeslut "
+                      "deferrable initially deferred for each row when (old.svar is not null) "
+                      "execute function zeus_agarbeslut_frys_317()';", MIG)
+        self.assertIn("revoke all on function zeus_agarbeslut_frys_317() from public, anon, authenticated, service_role;", MIG)
+        self.assertIn("revoke all on function zeus_selftest_frys_agarbeslut_317() from public, anon, authenticated, service_role;", MIG)
+        self.assertEqual(re.findall(r"^create or replace function (\w+)\(", MIG, re.M),
+                         ["zeus_agarbeslut_frys_317", "zeus_selftest_frys_agarbeslut_317"])
+
+    def test_kontrollen_star_overst(self):
+        forsta = MIG.index("do $kontroll317$")
+        slut = MIG.index("end $kontroll317$;")
+        for skapas in ("create or replace function zeus_agarbeslut_frys_317(", "do $trigger317$",
+                       "create or replace function zeus_selftest_frys_agarbeslut_317("):
+            self.assertLess(slut, MIG.index(skapas))
+        kontroll = MIG[forsta:slut]
+        self.assertIn("is distinct from '%s'" % SVAR_MD5, kontroll)
+        self.assertIn("is distinct from '244748d8d72cefb1ae7ebe388541190c'", kontroll)
+        self.assertIn("is distinct from 'f689b98ea6388c595c398982f4c9fed6'", kontroll)
+        self.assertIn("v is distinct from '%s'" % md5(FRYS), kontroll)
+        self.assertIn("v is distinct from '%s'" % md5(ST317), kontroll)
+        self.assertIn(TRIGDEF, kontroll)
+        self.assertIn("t.tgconstraint <> 0 and t.tgdeferrable and t.tginitdeferred and t.tgtype = 17", kontroll)
+        self.assertIn("pg_get_triggerdef(t.oid) = '%s'" % TRIGDEF, ST317)
+        self.assertIn("is distinct from '%s' then 'triggerfunktionen är inte 317:s'" % md5(FRYS), ST317)
+        # Den uppskjutna prövningen gör att 272:s, 277:s och 316:s självtester inte ändras.
+        self.assertNotIn("zeus_selftest_cockpit_atgarder_272()", MIG.split("do $kontroll317$", 1)[1].split("-- ====", 1)[0])
+        self.assertNotIn("create or replace function zeus_selftest_cockpit_atgarder_272", MIG)
+        self.assertNotIn("create or replace function zeus_selftest_mergevakt_cockpit_ja_316", MIG)
+
+    def test_beroendena(self):
+        trig = funktion(M253, "zeus_agarbeslut_svar_spara")
+        self.assertEqual(md5(trig), SVAR_MD5)
+        self.assertIn("'244748d8d72cefb1ae7ebe388541190c'", M316)
+        self.assertIn("'f689b98ea6388c595c398982f4c9fed6'", M316)
+
+    def test_sjalvtestet(self):
+        self.assertIn("language plpgsql security definer set search_path = public as $$", ST317)
+        self.assertEqual(len(re.findall(r"^    '\d+\. ", ST317, re.M)), 16)
+        self.assertIn("raise exception 'zeus_selftest_rollback';", ST317)
+        self.assertIn("    set constraints zeus_agarbeslut_frys_317 immediate;", ST317)
+        self.assertIn("  begin\n    set constraints zeus_agarbeslut_frys_317 deferred;\n  exception when others then\n    null;\n  end;\n"
+                      "  perform set_config('request.jwt.claims', '', true);", ST317)
+        self.assertIn("perform zeus_agarbeslut_svara(q, 'ja', 'Självtest 317');", ST317)
+        self.assertIn("perform zeus_agarbeslut_verkstall(q, 'verkstalld', 'Självtest 317: verkställd');", ST317)
+        self.assertIn("r := zeus_cockpit_rapportera_272(p);", ST317)
+
+    def test_aterstallningen(self):
+        forsta_andring = ATER.index("execute 'drop trigger")
+        for kontroll in ("zeus_agarbeslut_frys_317 har en okänd källtext", "zeus_selftest_frys_agarbeslut_317 har en okänd källtext",
+                         "triggern zeus_agarbeslut_frys_317 finns men har en annan definition", TRIGDEF):
+            self.assertLess(ATER.index(kontroll), forsta_andring, kontroll)
+        self.assertEqual([r.strip() for _, r in z.destruktiva_rader(ATER)],
+                         ["execute 'drop trigger if exists zeus_agarbeslut_frys_317 on zeus_agarbeslut';",
+                          "execute 'drop function if exists zeus_agarbeslut_frys_317()';",
+                          "execute 'drop function if exists zeus_selftest_frys_agarbeslut_317()';"])
+        self.assertEqual(ATER.count("do $ater317$"), 1)
+        self.assertIn("inga 317-objekt finns. Ingen ändring.", ATER)
+        self.assertNotRegex(ATER, r"(?im)^\s*(update|insert|delete)\b")
+
+    def test_mutationsprov_och_kedjan(self):
+        self.assertEqual(len(re.findall(r"^select pg_temp\.(?:mutera317|trigger317)\(", PROV, re.M)), 25)
+        blk = KEDJA.split('db317="', 1)[1]
+        for del_ in ("frys_agarbeslut_317.sql", "frys_commit_317.sql", "st317:16/16", "supabase/rollback/317_frys_agarbeslut.sql",
+                     "efter_ater2:", "efter_om:", "finns redan med 317:s definition", "inga 317-objekt finns",
+                     "funktion:ok sjalvtest:ok trigger:ok", "vakt316:ok frys:ok trigger:ok"):
+            self.assertIn(del_, blk)
+        for m in (md5(FRYS), md5(ST317)):
+            self.assertIn(m, blk)
+        commit = (ROOT / "tests/db/frys_commit_317.sql").read_text(encoding="utf-8")
+        self.assertIn("\\set ON_ERROR_STOP off", commit)
+        self.assertNotIn("begin;", commit)
+
+    def test_status(self):
+        status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
+        self.assertIn("317", status["ej_i_drift"])
+        ordning = status["driftordning"]["317"]
+        self.assertTrue(ordning.startswith("Kräver 183, 192, 203, 253, 272 och 277, som är i drift, och 316."))
+        self.assertIn("Kör efter 316 i nummerordning.", ordning)
+        self.assertIn("C-listad.", ordning)
+        self.assertIn("Ja, frys i 316", ordning)
+        self.assertIn("Advisors väntas bli 20/0/160/1 från 20/0/160/1", ordning)
+        self.assertTrue(ordning.endswith("Ej i drift; drift-ja saknas i DRIFT_JA.json."))
+        krav = set(z.forutsattningar("317", MIG, status))
+        self.assertEqual(krav, {"183", "192", "203", "253", "272", "277", "316"})
+        self.assertTrue(krav - {"316"} <= set(status["i_drift"]))
+        drift_ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))
+        self.assertNotIn("317", drift_ja["migrationer"])
+
+
+if __name__ == "__main__":
+    unittest.main()

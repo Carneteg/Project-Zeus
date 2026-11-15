@@ -1301,4 +1301,133 @@ if [ "$(printf '%s\n' "$a316" | grep -cx 'st316:21/21')" = "2" ] && [ "$n316" = 
 else
   echo "316 (mutationsprov $n316/$v316): $a316; okänd källa: $okand316 ($o316f -> $o316e); före 316: $fore316 ($f316f -> $f316e)" >&2; fail=1
 fi
+# 317: ägarens beslut fryses efter svaret (Tobias: "Ja, frys i 316"). I en kastbar kopia: självtestet, mutationsproven
+# (varje skyddat fall fångas), 316:s och 272:s självtester gröna med frysningen, en riktig commit (en ändring av ett
+# fryst fält faller vid commit, ja -> verkstalld committas), återställningen (triggern, triggerfunktionen och
+# självtestet borta, 272:s och 316:s självtester orörda och gröna), återställningen igen (ingen ändring), en ny körning
+# av 317, en andra körning (idempotent) och självtesterna igen. Sist: en okänd källtext i triggerfunktionen, i
+# självtestet eller i triggern stoppar återställningen utan ändring, och en okänd 316-vakt eller ett befintligt
+# 317-objekt med en annan källa stoppar 317 innan något skapas.
+db317="${DB}_317_$$"
+createdb --template="$DB" -- "$db317"
+st317="select 'st317:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_frys_agarbeslut_317();"
+st316b="select 'st316:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_mergevakt_cockpit_ja_316();"
+st272b="select 'st272:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_cockpit_atgarder_272();"
+lage317="coalesce((select md5(prosrc) from pg_proc where oid = to_regprocedure('zeus_agarbeslut_frys_317()')), 'ingen')
+  || ':' || (select count(*) from pg_trigger where tgrelid = 'zeus_agarbeslut'::regclass and tgname = 'zeus_agarbeslut_frys_317')
+  || ':' || coalesce((select md5(prosrc) from pg_proc where oid = to_regprocedure('zeus_selftest_frys_agarbeslut_317()')), 'ingen')
+  || ':' || (select md5(prosrc) || proacl::text from pg_proc where oid = 'zeus_selftest_cockpit_atgarder_272()'::regprocedure)
+  || ':' || (select md5(prosrc) || proacl::text from pg_proc where oid = 'zeus_selftest_mergevakt_cockpit_ja_316()'::regprocedure)"
+if ! a317=$({ echo "$st317"; echo "$st316b"; echo "$st272b";
+            cat "$DIR/frys_agarbeslut_317.sql"; echo;
+            cat "$REPO/supabase/rollback/317_frys_agarbeslut.sql"; echo;
+            echo "select 'efter_ater:' || $lage317;";
+            echo "$st316b"; echo "$st272b";
+            cat "$REPO/supabase/rollback/317_frys_agarbeslut.sql"; echo;
+            echo "select 'efter_ater2:' || $lage317;";
+            cat "$REPO/supabase/migrations/317_frys_agarbeslut.sql"; echo;
+            cat "$REPO/supabase/migrations/317_frys_agarbeslut.sql"; echo;
+            echo "select 'efter_om:' || $lage317;";
+            echo "$st317"; echo "$st316b"; echo "$st272b"; } \
+          | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db317" 2>&1); then
+  echo "317 mutationsprov, återställning och omkörning misslyckades: $a317" >&2; fail=1
+fi
+# En riktig commit, i samma kopia med 317 installerad igen.
+c317=$(psql -X -q -A -t -d "$db317" -f "$DIR/frys_commit_317.sql" 2>&1)
+dropdb -- "$db317"
+c317fore=$(printf '%s\n' "$c317" | sed -n 's/^commit317_fore://p')
+c317efter=$(printf '%s\n' "$c317" | sed -n 's/^commit317_efter://p')
+c317v1=$(printf '%s\n' "$c317" | sed -n 's/^commit317_vat1://p')
+c317v2=$(printf '%s\n' "$c317" | sed -n 's/^commit317_vat2://p')
+if [ -n "$c317fore" ] && [ "$c317efter" = "$c317fore:ja" ] \
+   && [ "$(printf '%s\n' "$c317" | grep -c 'ändras inte efter ägarens svar (317, fråga ')" = "4" ] \
+   && printf '%s\n' "$c317" | grep -q 'besvarad_at ändras inte efter ägarens svar (317, fråga ' \
+   && printf '%s\n' "$c317" | grep -q 'fragat_av ändras inte efter ägarens svar (317, fråga ' \
+   && printf '%s\n' "$c317" | grep -qx 'commit317_verkstalld:verkstalld:true:Prov 317: verkställd' \
+   && [ -n "$c317v1" ] && [ "$c317v1" = "$c317v2" ]; then
+  commit317="ok"
+else
+  commit317="fel: $c317"
+fi
+# Okänd källtext före återställningen: tre varianter, var och en i en egen kopia. Återställningen ska falla och
+# lämna allt som det var.
+okand317=""
+for variant in funktion sjalvtest trigger; do
+  db317o="${DB}_317o_$$"
+  createdb --template="$DB" -- "$db317o"
+  case "$variant" in
+    funktion) $Q -d "$db317o" -c "do \$\$ begin execute replace(pg_get_functiondef('zeus_agarbeslut_frys_317()'::regprocedure), '-- 317 (Tobias:', '-- 317 (ändrad:'); end \$\$" ;;
+    sjalvtest) $Q -d "$db317o" -c "do \$\$ begin execute replace(pg_get_functiondef('zeus_selftest_frys_agarbeslut_317()'::regprocedure), '-- 1: installationen.', '-- 1: ändrad.'); end \$\$" ;;
+    trigger) $Q -d "$db317o" -c "drop trigger zeus_agarbeslut_frys_317 on zeus_agarbeslut" \
+               -c "create constraint trigger zeus_agarbeslut_frys_317 after update of bunt on zeus_agarbeslut deferrable initially deferred for each row when (old.svar is not null) execute function zeus_agarbeslut_frys_317()" ;;
+  esac
+  dlage="$lage317 || ':' || coalesce((select pg_get_triggerdef(oid) from pg_trigger where tgrelid = 'zeus_agarbeslut'::regclass and tgname = 'zeus_agarbeslut_frys_317'), 'ingen')"
+  o317f=$(psql -X -q -A -t -d "$db317o" -c "select $dlage")
+  if o317=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db317o" -f "$REPO/supabase/rollback/317_frys_agarbeslut.sql" 2>&1); then
+    utfall="gick igenom"
+  else
+    case "$o317" in
+      *"okänd källtext"*|*"har en annan definition"*) utfall="stannade" ;;
+      *) utfall="föll av annat skäl: $o317" ;;
+    esac
+  fi
+  o317e=$(psql -X -q -A -t -d "$db317o" -c "select $dlage")
+  dropdb -- "$db317o"
+  if [ "$utfall" = "stannade" ] && [ -n "$o317f" ] && [ "$o317f" = "$o317e" ] && [ "$(printf '%s' "$o317e" | cut -d: -f2)" = "1" ]; then
+    okand317="$okand317 $variant:ok"
+  else
+    okand317="$okand317 $variant:$utfall ($o317f -> $o317e)"
+  fi
+done
+# Okänd källtext före 317, körd med psql -f utan -1 (varje sats committas för sig): en ändrad kommentar i 316:s vakt,
+# och ett befintligt 317-objekt med en annan källa (triggerfunktionen, eller en trigger med 317:s namn och en annan
+# definition). 317 ska stanna överst, innan något skapas eller ersätts.
+fore317=""
+for variant in vakt316 frys trigger; do
+  db317f="${DB}_317f_$$"
+  createdb --template="$DB" -- "$db317f"
+  $Q -d "$db317f" -f "$REPO/supabase/rollback/317_frys_agarbeslut.sql" >/dev/null 2>&1
+  case "$variant" in
+    vakt316) $Q -d "$db317f" -c "do \$\$ begin execute replace(pg_get_functiondef('zeus_merge_vakt()'::regprocedure), '-- 316 (Tobias 2026-11-14', '-- 316 (ändrad'); end \$\$" ;;
+    frys) $Q -d "$db317f" -c "create function zeus_agarbeslut_frys_317() returns trigger language plpgsql set search_path = public as \$\$ begin return null; end \$\$" ;;
+    trigger) $Q -d "$db317f" -c "create function zeus_prov317_trigger() returns trigger language plpgsql as \$\$ begin return null; end \$\$" \
+               -c "create trigger zeus_agarbeslut_frys_317 after update on zeus_agarbeslut for each row execute function zeus_prov317_trigger()" ;;
+  esac
+  dlage="$lage317 || ':' || coalesce((select pg_get_triggerdef(oid) from pg_trigger where tgrelid = 'zeus_agarbeslut'::regclass and tgname = 'zeus_agarbeslut_frys_317'), 'ingen') || ':' || (select md5(prosrc) from pg_proc where oid = 'zeus_merge_vakt()'::regprocedure)"
+  f317f=$(psql -X -q -A -t -d "$db317f" -c "select $dlage")
+  if f317=$(psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db317f" -f "$REPO/supabase/migrations/317_frys_agarbeslut.sql" 2>&1); then
+    utfall="gick igenom"
+  else
+    case "$f317" in
+      *"okänd källtext"*|*"är inte 316:s"*|*"har en annan definition"*) utfall="stannade" ;;
+      *) utfall="föll av annat skäl: $f317" ;;
+    esac
+  fi
+  f317e=$(psql -X -q -A -t -d "$db317f" -c "select $dlage")
+  dropdb -- "$db317f"
+  # Allt som före körningen, och inget självtest skapat.
+  if [ "$utfall" = "stannade" ] && [ -n "$f317f" ] && [ "$f317f" = "$f317e" ] && [ "$(printf '%s' "$f317e" | cut -d: -f3)" = "ingen" ]; then
+    fore317="$fore317 $variant:ok"
+  else
+    fore317="$fore317 $variant:$utfall ($f317f -> $f317e)"
+  fi
+done
+n317=$(printf '%s\n' "$a317" | grep -c ' fångas av ' || true)
+v317=$(grep -cE '^select pg_temp\.(mutera317|trigger317)\(' "$DIR/frys_agarbeslut_317.sql")
+fore317lage='ingen:0:ingen:943027b2413229c07efc5729a4b8fd8b{postgres=X/postgres,service_role=X/postgres}:2066dc2fd8e12ceb56659e65b2363fda{postgres=X/postgres}'
+ny317lage='37d97869ef833c6a303ef52f6c7c39c7:1:4c34745f4530c6f022518ab935a91f25:943027b2413229c07efc5729a4b8fd8b{postgres=X/postgres,service_role=X/postgres}:2066dc2fd8e12ceb56659e65b2363fda{postgres=X/postgres}'
+if [ "$(printf '%s\n' "$a317" | grep -cx 'st317:16/16')" = "2" ] && [ "$n317" = "$v317" ] \
+   && [ "$(printf '%s\n' "$a317" | grep -cx 'st316:21/21')" = "3" ] \
+   && [ "$(printf '%s\n' "$a317" | grep -E '^st272:' | awk -F'[:/]' '$2==$3 && $3>0' | wc -l)" = "3" ] \
+   && printf '%s\n' "$a317" | grep -qx "efter_ater:$fore317lage" \
+   && printf '%s\n' "$a317" | grep -qx "efter_ater2:$fore317lage" \
+   && printf '%s\n' "$a317" | grep -q 'inga 317-objekt finns' \
+   && printf '%s\n' "$a317" | grep -qx "efter_om:$ny317lage" \
+   && printf '%s\n' "$a317" | grep -q 'finns redan med 317:s definition' \
+   && [ "$commit317" = "ok" ] \
+   && [ "$okand317" = " funktion:ok sjalvtest:ok trigger:ok" ] && [ "$fore317" = " vakt316:ok frys:ok trigger:ok" ]; then
+  echo "317: självtest 16/16, mutationsprov $n317/$v317, 316:s och 272:s självtester gröna med frysningen, riktig commit (fryst fält faller vid commit, ja -> verkstalld committas), återställning (självtesterna orörda och gröna), återställning igen utan ändring, omkörning och självtest 16/16 igen, okänd källa stoppar återställningen (triggerfunktion, självtest, trigger) och 317 (316:s vakt, befintlig triggerfunktion, befintlig trigger) ok"
+else
+  echo "317 (mutationsprov $n317/$v317): $a317; commit: $commit317; okänd källa:$okand317; före 317:$fore317" >&2; fail=1
+fi
 exit $fail
