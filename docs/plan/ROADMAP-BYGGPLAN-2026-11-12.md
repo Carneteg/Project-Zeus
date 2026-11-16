@@ -172,6 +172,7 @@ Kommandobryggans vy "Roadmap och audit" visar dessutom en sjätte: databasvyn `z
 
 - **Kvitton per paket:** i #143 och `LAGE.md`, som köägaren redan sköter.
 - **Status:** Kommandobryggans roadmap, när R0.2 är byggd. Fram till dess står läget i #143 och `LAGE.md`.
+- **Lägesavstämningar:** [2026-11-15](ROADMAP-LAGE-2026-11-15.md) (våg 0, mergat men inte i drift, öppna PR:er, ägarbeslut och koppling till genomförandeplanens etapper).
 - **Ägartid:** mäts från våg 2. Åtgärdsplanens Ä5 visar den i dag som okänd. Grinden i steg 7 kräver högst 5 timmar i veckan, så mätningen måste finnas långt innan dess.
 - **Avstämning med Tobias:** efter varje grind. Han får en kort rapport med vad som passerade, vad som kostade och vad nästa våg behöver av honom.
 

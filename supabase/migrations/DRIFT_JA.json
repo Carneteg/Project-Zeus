@@ -401,6 +401,12 @@
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-16: \"844 får mitt ja när det är rätt\", villkorat av granskarens GODKÄNN, grön CI, prov på Supabase-gren och slutlig SHA. Villkoren uppfyllda: fristående Claude-granskning GODKÄNN på df723da8 (6915022354; mandat 2026-11-16, docs/SAMARBETE.md), grenprov GODKÄNT på minimalt rekonstruerad gren (6916030737; 322 10/10, inställningstest 19/19, cron.alter_job-byte, advisory-lås, ofullständigt pass blir failed), #844 mergad som b8be25a9 efter grön CI på exakt head 74ea04f5 (endast main 895a445f inmergad efter ACK). Avgränsad till oförändrad SQL 322 med nedanstående SHA256: källkontroll först (kräver 145, 226, 299 och 319 samt cronjobbets och inställningstestets kända md5), nytt schema zeus_natt med passjournal och svitkvitton, nytt kommando för cronjobbet zeus-sjalvtester via cron.alter_job (id, schema, aktivering oförändrade), inställningstestet ersatt, självtest zeus_selftest_natt_isolering_322. Migrationen är inte destruktiv. Återställningen (drop schema zeus_natt cascade) omfattas INTE av detta ja och kräver Tobias separata beslut. Natten förblir röd (paused) så länge molnet är av (M1). Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "fe7a2ccdd6f92bc5f7f76478157b9a3b93bddfe93e2ca8d206edc3dae8509046"
     },
+    "310": {
+      "datum": "2026-11-16",
+      "citat": "5. Drift ja",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-16 (ca 18:30 CET) på listan över det som väntade på hans godkännande: \"5. Drift ja\" för 310 (#799, mergad b4be9326). Nativeprov på exakt dessa bytes 2026-11-16 på rekonstruerad Supabase-gren: självtest 13/13, mutationer fångade, HTTP-roller, security-advisors oförändrade. C-listad, därför Tobias eget ja per migration. Avgränsad till oförändrad SQL 310 med nedanstående SHA256. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "302938f2306d1221dda106b5a3da71b0f8b77282db9378e9c209ddb0f2fdb93c"
+    },
     "324": {
       "datum": "2026-11-16",
       "citat": "6. Ta över och slutför, granska och drift ja",

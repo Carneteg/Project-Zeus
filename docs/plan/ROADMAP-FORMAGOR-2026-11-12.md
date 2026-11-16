@@ -2,6 +2,8 @@
 
 Nov 12, 2026 · @Tobias
 
+> Läget per 2026-11-15 står i [ROADMAP-LAGE-2026-11-15](ROADMAP-LAGE-2026-11-15.md). Byggordningen står i [byggplanen](ROADMAP-BYGGPLAN-2026-11-12.md).
+
 ## Slutsats
 
 Zeus har redan en roadmap för sina förmågor, byggordningarna BO-ZEUS-00 till 08. Den är inte kontrollerad sedan 19 oktober och saknar tre saker: support, hinderhantering och redovisning. Min rekommendation är att uppdatera och bygga ut den, inte att lägga en femte plan bredvid de fyra som finns. Det här utkastet är den utbyggnaden.
