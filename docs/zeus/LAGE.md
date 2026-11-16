@@ -1,5 +1,16 @@
 # Läget och planen för Zeus
 
+## 16 november: Claude tar över 315 från Codex (#817)
+
+Tobias 2026-11-16: "Ta över allt". Claude har mergat main (316–319 i drift)
+in i Codex 848dda82 på claude/315-slutavrakning. Patchen av
+zeus_selftest_moln_kokopplad (execute av pg_get_functiondef) är omskriven till
+statisk create or replace i migration och återställning, så att isolerat_prov
+kan prova 315; ny SQL-SHA256 e356b6e2…8fbc, rollback 150d008b…39ff (även Geminis fynd på #843, 174:s självtesthjälp och granskningens P2: körningar utan run_id stängs som okvitterade på sitt tak i sin månad med ägarärende, och utan minutpris reserveras taket per körning i stället för det globala taket).
+Codex-grenens drift-ja för 315 gäller inte ny SHA och togs inte med: ett
+nytt ja kommer i en separat DRIFT_JA-PR. Molnet är av tills 315 är infört och
+provat med en prisrad för GitHub och ett provuppdrag för 2–5 kr.
+
 ## 14 november: #725/310 lokalt provad på slutlig hash, nytt nativeprov återstår
 
 Claude har tagit över #799 och ändrat SQL 310 efter nativeprovet nedan:
@@ -97,6 +108,52 @@ Tre agent-PR öppna; ingen fjärde eller aktiv migration skapas. Kandidaten
 bevaras på codex/725-textlage-retry. Codex tar #775 härnäst och återupptar
 #725:s PR/integrationsprov när plats finns. Full SQL-/Supabase-verifiering,
 Claude-granskning och införandegrindar återstår. Ingen drift ändrad.
+
+## 14 november: #817:s tre granskningsfynd rättade, omläsning återstår
+
+Claude har faktiskt läst f4d7e949/e80d98db och lämnat villkorat godkännande
+med tre blockerare: Python-bind vid204, läsning av senaste GitHub-försök och
+provlucka för terminala reservationer över månadsskifte. Codex rättar i Python
+och provfiler; SQL315:s hash och drift-ja består.15 Pythonprov samt riktade
+mutationer är gröna. Isolerat315-prov:25/25 fall, S7/S7b fångade,5/5 och13/13,
+återställning, omkörning och samtidighet gröna. Full replay och slut-CI följs.
+Nativekvittot från tidigare pass gäller SQL och TypeScript/HTTP, inte
+Python-bindningen. Ingen merge, paus eller installation gjord. Claude behöver
+läsa om; införandet kräver kontrollerad paus före merge enligt granskningen.
+315 införs före809. Codex äger rättningen, Claude omläsning och workflowstart.
+
+## 14 november: 315 slutverifierad internt, Claude och införande återstår
+
+PR #817: alla fyra obligatoriska CI-jobb gröna på f4d7e949 (43621729511).
+Native Supabase: rött före/grönt efter, 23/23 bokföringsfall, 5/5 självtest,
+13/13 äldre molnfall, återställning och två återinstallationer gröna.
+Riktig PostgREST visar 0,40 kr för syntetisk 241-sekunderskörning, säker
+replay, 401/403 för obehörig åtkomst och kvarhållen reservation vid prisbrist.
+Provkopian är raderad; faktisk kostnad okänd, proportionell offert 0,01849 USD.
+[Nativekvitto](../reviews/GITHUB-SLUTAVRAKNING-315-NATIVE-2026-11-14.json).
+
+Tobias har godkänt tillfällig extra PR315 och införandet för oförändrad SQL
+9e8eb6c5…2d54cf. Claude kan enligt Tobias slutgranska och starta ordinarie
+driftflöde efter verifiering och merge. Faktisk Claude-slutläsning saknas ännu.
+Codex äger leveransen; saknar workflowstart och kringgår inte driftflödet.
+Ingen produktionsändring eller paus är gjord medan granskning/startväg väntar.
+Ordning:315 först, därefter809. #809:s små granskningsrättningar och nya
+klar/0-mutationsprov är pushade; alla fyra CI-jobb gröna på1b4e14ee.
+
+
+## 14 november: punkt 3, GitHub-slutavräkning byggs separat
+
+På Tobias beställning skiljer kandidat315 operativt utfall från slutkostnad.
+Nya körningar har NULL kostnad tills hela GitHub-körningen är avslutad och
+alla jobb kan prissättas med verifierat underlag. Reservationer ligger kvar.
+127 riktade Pythonprov, 953 molnprov, 23 SQL-fall, 5/5 gränsprov, 13/13
+molnfall och tvåsessions-/återställningsproven är gröna lokalt. Deno blockeras
+av JSR-hämtningen. Det är intern verifiering; inget är infört.
+Codex bygger på `codex/github-final-settlement-315-20261114`; #809 ligger kvar
+vid sina redovisade införandehinder. Tobias har uttryckligen godkänt en tillfällig extra PR för315 och beställt
+slutverifiering/införande före809. Hashbundet ja är registrerat. Slut-CI, nativeprov, Claudes slutläsning återstår; driftbeslutet finns för exakt SQL. Ingen produktionsändring eller ny prissättning.
+[Underlag och återställning](../reviews/GITHUB-SLUTAVRAKNING-315-2026-11-14.md).
+
 ## 13 november: 282 mergad, worker får den frigjorda PR-platsen
 
 #787 mergad som a1b5b8c efter Claudes faktiska ACK på f8a2bd2 och fyra

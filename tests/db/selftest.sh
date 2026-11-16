@@ -271,6 +271,8 @@ m319=""
 m320=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
+  # Preserve historical source mutations; verify the new accounting contract at the end.
+  if [ "$(basename "$f")" = "315_github_slutavrakning.sql" ]; then continue; fi
   # 276 changes the historical reviewer assertions. Run all retained legacy
   # tests against275 first; apply276 before the final nightly chain below.
   if [ "$(basename "$f")" = "276_granskare_valfri_fore_bygge.sql" ]; then m276="$f"; continue; fi
@@ -2064,4 +2066,6 @@ if [ "$k320" = "stannade|stannade|stannade|stannade|gick igenom|gick igenom" ]; 
 else
   echo "320 okänd källa: $k320" >&2; fail=1
 fi
+#315: pending accounting, full GitHub receipt, exact prices and rollback retention.
+if ! sh "$DIR/github_slutavrakning_315.sh"; then fail=1; fi
 exit $fail

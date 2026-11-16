@@ -46,9 +46,21 @@ WORKFLOWS = {
     ".github/workflows/zeus-cloud-run.yml": {
         # 172 (#287): korning_id in, cloud/v172_dispatch.py runs; the secrets only in the same last step.
         # 250: appens nyckel (Zeus byggare) för att planeraren ska läsa projektets privata repo.
-        "blob": "e5f93fbe3e4ad6e407874320d52ea09b6df734c2",
+        "blob": "294d5c80ac269bab690546ca8eb5c8fe210d95d2",
         "jobs": {"run_once": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_BYGGARE_APP_KEY"}},
         "placements": [("run_once", 7, "SUPABASE_SERVICE_ROLE_KEY"), ("run_once", 7, "ZEUS_BYGGARE_APP_KEY")],
+    },
+    # Candidate 315: internal source/placement check, pending Claude's final review.
+    # Bind stays in the existing credential step after tests, never in setup or generated code.
+    ".github/workflows/zeus-project-build.yml": {
+        "blob": "5e199414ed7f60698e54a59621883d3f06ced096",
+        "jobs": {"build_order": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_BYGGARE_APP_KEY"}},
+        "placements": [("build_order", 6, "SUPABASE_SERVICE_ROLE_KEY"), ("build_order", 6, "ZEUS_BYGGARE_APP_KEY")],
+    },
+    ".github/workflows/zeus-github-settlement.yml": {
+        "blob": "f0ba3f1ee01cfbbc6b899f84f44f4ee8a2329cb4",
+        "jobs": {"settle": {"SUPABASE_SERVICE_ROLE_KEY"}},
+        "placements": [("settle", 1, "SUPABASE_SERVICE_ROLE_KEY")],
     },
     ".github/workflows/zeus-arbetslage-synk.yml": {
         # Steg 2 (2026-10-30): startar också när Kontrakt eller beslutskön blir klar; samma enda hemlighet.
