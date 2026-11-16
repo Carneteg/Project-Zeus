@@ -416,7 +416,7 @@
     "323": {
       "datum": "2026-11-16",
       "citat": "det ingår i ditt mandat",
-      "kalla": "Tobias svar i Claude Code-chatten 2026-11-16: \"det ingår i ditt mandat\" (prisraden för GitHub Actions från GitHubs officiella prislista, 0,006 USD/min för Linux 2-core × kurs 11 = 6,6 öre/min), samt Tobias stående beslut samma dag: \"sluta fråga om du har min tillåtelse att ändra sql databaswen i supabase, det har du\". Fristående Claude-granskning GODKÄNN EFTER RÄTTNING på f8a4f1c5 (GRANSKNING-323-f8a4f1c5); rättningarna gällde STATUS-baslinjen och grenens bas, inte SQL. Avgränsad till oförändrad SQL 323 med nedanstående SHA256. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-16: \"det ingår i ditt mandat\" (prisraden för GitHub Actions från GitHubs officiella prislista, 0,006 USD/min för Linux 2-core × kurs 11 = 6,6 öre/min), samt Tobias stående beslut samma dag: \"sluta fråga om du har min tillåtelse att ändra sql databaswen i supabase, det har du\". Fristående Claude-granskning GODKÄNN EFTER RÄTTNING på f8a4f1c5 (STATUS-baslinjen och grenens bas rättade i ddecade6). SQL 323 ändrades därefter i 938fa02a (självtestet 5 delar: kolumnrättigheter och utgångsvarning 14 dagar före, halvöppna fönster; Qodo M och granskarens L1/L2) och granskades i delta 938fa02a (GRANSKNING-323-f8a4f1c5, avsnitt Delta 938fa02a). Avgränsad till SQL 323 med nedanstående SHA256. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "95056481d718515012270f1b16e8084e83bbaf68c96f116d12b3798fd0bd1a43"
     }
   },
