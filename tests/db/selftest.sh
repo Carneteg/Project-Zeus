@@ -269,6 +269,7 @@ m302=""
 m303=""
 m319=""
 m320=""
+m322=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # Preserve historical source mutations; verify the new accounting contract at the end.
@@ -295,6 +296,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 320 ersätter 316:s rapport och 316:s självtest, och 316:s prov ovan (återställningen till 277) kräver 316:s källor;
   # 320 prövas därför sist, i kastbara kopior (se slutet).
   if [ "$(basename "$f")" = "320_cockpit_fraga_uppfoljning.sql" ]; then m320="$f"; continue; fi
+  # 322 (nattkörningens isolering) tar in hela självtestkatalogen och kräver 319; den prövas allra sist (se slutet).
+  if [ "$(basename "$f")" = "322_natt_isolering.sql" ]; then m322="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2068,4 +2071,9 @@ else
 fi
 #315: pending accounting, full GitHub receipt, exact prices and rollback retention.
 if ! sh "$DIR/github_slutavrakning_315.sh"; then fail=1; fi
+# 322: nattkörningens isolering (veckopunkt 4; Codex kandidat 5e93b40c, numrerad av Claude). Sist, i en kastbar kopia
+# med 319 som i drift: självtestet 10/10, inställningstestet 19/19, ett riktigt pass med underhållskommandot, spärren
+# mot en andra körning, återställningen och en ny körning (tests/db/natt_isolering_322.sh).
+if [ -z "$m322" ]; then echo "322 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/natt_isolering_322.sh" "$DB" "$m322" "$REPO" "$m319" "$m299" "$m320"; then echo "prov 322 misslyckades" >&2; fail=1; fi
 exit $fail

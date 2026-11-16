@@ -1,0 +1,4019 @@
+{
+  "source_base": "ce5e1586a201fe8430f5c6ede25c48961438cd63",
+  "previous_head": "347e28aef16cdd25c787d08acfc3808eed094f07",
+  "builder": "Codex",
+  "verification": "internal",
+  "owner_decision": "https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6897439544",
+  "owner_instruction": "inf\u00f6r och verifiera kriteriet",
+  "verified_at": "2026-11-15T19:34:16.059244+00:00",
+  "independent_review": {
+    "head": "73a56d54c2c8f6f4b39e0108ba0bbf8cb7d6b788",
+    "url": "https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6899122884",
+    "verdict": "approve_after_fixes",
+    "new_head_review": null
+  },
+  "candidate_CI": null,
+  "native_pg_cron_run": null,
+  "production_runtime_changed": false,
+  "new_schedule_created": false,
+  "whole_night_green": false,
+  "historical_m1_before_s1": {
+    "runner_sha256": "b5ea8c1046bedc082b408a7454465b768768d1121f88d7c87eb7bf3d20d95f1b",
+    "profile_reports": {
+      "regression_pg16": {
+        "image": "postgres:16-alpine",
+        "network": "none",
+        "checks": [
+          "all-pass message succeeds",
+          "all zero-argument suites enumerated",
+          "fixtures rolled back",
+          "owner pause preserved",
+          "all inventory receipts",
+          "anon cannot invoke runner",
+          "authenticated cannot invoke runner",
+          "service_role cannot invoke runner",
+          "message outlives one suite timer",
+          "timeout makes cron message fail after commit",
+          "timeout logged",
+          "next suite runs after timeout",
+          "ordinary exceptions logged",
+          "exception messages do not leak",
+          "null assertion fails",
+          "empty suite not green 0/0",
+          "timeout side effects rolled back",
+          "timeout chain retains all receipts",
+          "watchdog fails full status",
+          "watchdog leaves remaining suites unrun",
+          "unexpected outer failure stops message",
+          "earlier result survives outer failure",
+          "lost session marked interrupted",
+          "background-worker mode refused",
+          "overlapping session refused",
+          "ACL drift stops pass",
+          "ACL drift rejected before suite invocation",
+          "source drift stops pass",
+          "source drift rejected before suite invocation",
+          "zeus_selftest_utforska_226 context classification",
+          "zeus_selftest_molnet_299 context classification",
+          "zeus_selftest_utforska_226 mixed classification",
+          "zeus_selftest_molnet_299 mixed classification",
+          "unknown activation assertion remains failed",
+          "capacity overflow fails closed",
+          "cutover refuses unknown legacy source",
+          "cutover refuses active run",
+          "rejected cutover preserves original job",
+          "same cron job id and schedule",
+          "one cron job",
+          "rollback refuses legacy source drift",
+          "rollback refuses active run",
+          "rollback restores old command",
+          "rollback refuses changed command",
+          "all runner mutations detected"
+        ],
+        "candidate_sha256": "b5ea8c1046bedc082b408a7454465b768768d1121f88d7c87eb7bf3d20d95f1b",
+        "timeout_chain_seconds": 1.0125411519547924,
+        "mutations": [
+          {
+            "guard": "step source hash",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "drift must be rejected before the suite: passed:1/1"
+          },
+          {
+            "guard": "step ACL",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "drift must be rejected before the suite: passed:1/1"
+          },
+          {
+            "guard": "step owner",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "drift must be rejected before the suite: passed:1/1"
+          },
+          {
+            "guard": "finish catalog",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "late catalog change became green"
+          },
+          {
+            "guard": "finish completeness",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "inconsistent progress became green"
+          },
+          {
+            "guard": "finish failed suite",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "failed assertion became green"
+          },
+          {
+            "guard": "runtime context re-read",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "owner pause change was not detected"
+          },
+          {
+            "guard": "watchdog admission",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "watchdog admitted another suite"
+          },
+          {
+            "guard": "libpq mode",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "background-worker mode was accepted"
+          },
+          {
+            "guard": "empty catalog",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "empty catalog was accepted"
+          },
+          {
+            "guard": "API execute ACL",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "API roles retained EXECUTE"
+          },
+          {
+            "guard": "fixture rollback",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "suite effect persisted outside its fixture"
+          },
+          {
+            "guard": "NULL assertion",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "failed assertion became green"
+          },
+          {
+            "guard": "empty suite receipt",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "failed assertion became green"
+          },
+          {
+            "guard": "cutover active run",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "cutover accepted an active run"
+          },
+          {
+            "guard": "paused classification",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "m1_paused invalid evidence became green"
+          },
+          {
+            "guard": "activation receipt required",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "m1_activation invalid evidence became green"
+          },
+          {
+            "guard": "worker version required",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "m1_worker invalid evidence became green"
+          },
+          {
+            "guard": "maintenance not a green night",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "maintenance became green night"
+          },
+          {
+            "guard": "receipt assertion identity",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "m1_log invalid evidence became green"
+          }
+        ],
+        "passed": true,
+        "container_removed": true
+      },
+      "regression_pg17": {
+        "image": "postgres:17.6-alpine",
+        "network": "none",
+        "checks": [
+          "all-pass message succeeds",
+          "all zero-argument suites enumerated",
+          "fixtures rolled back",
+          "owner pause preserved",
+          "all inventory receipts",
+          "anon cannot invoke runner",
+          "authenticated cannot invoke runner",
+          "service_role cannot invoke runner",
+          "message outlives one suite timer",
+          "timeout makes cron message fail after commit",
+          "timeout logged",
+          "next suite runs after timeout",
+          "ordinary exceptions logged",
+          "exception messages do not leak",
+          "null assertion fails",
+          "empty suite not green 0/0",
+          "timeout side effects rolled back",
+          "timeout chain retains all receipts",
+          "watchdog fails full status",
+          "watchdog leaves remaining suites unrun",
+          "unexpected outer failure stops message",
+          "earlier result survives outer failure",
+          "lost session marked interrupted",
+          "background-worker mode refused",
+          "overlapping session refused",
+          "ACL drift stops pass",
+          "ACL drift rejected before suite invocation",
+          "source drift stops pass",
+          "source drift rejected before suite invocation",
+          "zeus_selftest_utforska_226 context classification",
+          "zeus_selftest_molnet_299 context classification",
+          "zeus_selftest_utforska_226 mixed classification",
+          "zeus_selftest_molnet_299 mixed classification",
+          "unknown activation assertion remains failed",
+          "capacity overflow fails closed",
+          "cutover refuses unknown legacy source",
+          "cutover refuses active run",
+          "rejected cutover preserves original job",
+          "same cron job id and schedule",
+          "one cron job",
+          "rollback refuses legacy source drift",
+          "rollback refuses active run",
+          "rollback restores old command",
+          "rollback refuses changed command",
+          "all runner mutations detected"
+        ],
+        "candidate_sha256": "b5ea8c1046bedc082b408a7454465b768768d1121f88d7c87eb7bf3d20d95f1b",
+        "timeout_chain_seconds": 0.671009695972316,
+        "mutations": [
+          {
+            "guard": "step source hash",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "drift must be rejected before the suite: passed:1/1"
+          },
+          {
+            "guard": "step ACL",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "drift must be rejected before the suite: passed:1/1"
+          },
+          {
+            "guard": "step owner",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "drift must be rejected before the suite: passed:1/1"
+          },
+          {
+            "guard": "finish catalog",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "late catalog change became green"
+          },
+          {
+            "guard": "finish completeness",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "inconsistent progress became green"
+          },
+          {
+            "guard": "finish failed suite",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "failed assertion became green"
+          },
+          {
+            "guard": "runtime context re-read",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "owner pause change was not detected"
+          },
+          {
+            "guard": "watchdog admission",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "watchdog admitted another suite"
+          },
+          {
+            "guard": "libpq mode",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "background-worker mode was accepted"
+          },
+          {
+            "guard": "empty catalog",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "empty catalog was accepted"
+          },
+          {
+            "guard": "API execute ACL",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "API roles retained EXECUTE"
+          },
+          {
+            "guard": "fixture rollback",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "suite effect persisted outside its fixture"
+          },
+          {
+            "guard": "NULL assertion",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "failed assertion became green"
+          },
+          {
+            "guard": "empty suite receipt",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "failed assertion became green"
+          },
+          {
+            "guard": "cutover active run",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "cutover accepted an active run"
+          },
+          {
+            "guard": "paused classification",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "m1_paused invalid evidence became green"
+          },
+          {
+            "guard": "activation receipt required",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "m1_activation invalid evidence became green"
+          },
+          {
+            "guard": "worker version required",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "m1_worker invalid evidence became green"
+          },
+          {
+            "guard": "maintenance not a green night",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "maintenance became green night"
+          },
+          {
+            "guard": "receipt assertion identity",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "m1_log invalid evidence became green"
+          }
+        ],
+        "passed": true,
+        "container_removed": true
+      },
+      "acceptance_pg16": {
+        "image": "postgres:16-alpine",
+        "network": "none",
+        "production_calls": 0,
+        "synthetic_suites": true,
+        "checks": [
+          "networkless local database started",
+          "ordinary_positive status",
+          "ordinary_positive green eligibility",
+          "ordinary_positive command exit",
+          "ordinary_positive legacy guard",
+          "three separate summaries",
+          "maintenance inventoried without execution",
+          "fresh activation from this pass",
+          "positive does not assert 24h delivery",
+          "suite writes rolled back",
+          "paused status",
+          "paused green eligibility",
+          "paused command exit",
+          "paused legacy guard",
+          "paused explicit label and unverified activation",
+          "paused_ordinary_error status",
+          "paused_ordinary_error green eligibility",
+          "paused_ordinary_error command exit",
+          "paused_ordinary_error legacy guard",
+          "paused_mixed_activation_error status",
+          "paused_mixed_activation_error green eligibility",
+          "paused_mixed_activation_error command exit",
+          "paused_mixed_activation_error legacy guard",
+          "activation_error status",
+          "activation_error green eligibility",
+          "activation_error command exit",
+          "activation_error legacy guard",
+          "ordinary_error status",
+          "ordinary_error green eligibility",
+          "ordinary_error command exit",
+          "ordinary_error legacy guard",
+          "unknown_worker_version status",
+          "unknown_worker_version green eligibility",
+          "unknown_worker_version command exit",
+          "unknown_worker_version legacy guard",
+          "malformed_worker_version status",
+          "malformed_worker_version green eligibility",
+          "malformed_worker_version command exit",
+          "malformed_worker_version legacy guard",
+          "disabled_worker status",
+          "disabled_worker green eligibility",
+          "disabled_worker command exit",
+          "disabled_worker legacy guard",
+          "missing_worker status",
+          "missing_worker green eligibility",
+          "missing_worker command exit",
+          "missing_worker legacy guard",
+          "missing_cloud_flag status",
+          "missing_cloud_flag green eligibility",
+          "missing_cloud_flag command exit",
+          "missing_cloud_flag legacy guard",
+          "unknown_cloud_flag status",
+          "unknown_cloud_flag green eligibility",
+          "unknown_cloud_flag command exit",
+          "unknown_cloud_flag legacy guard",
+          "missing_activation_suite status",
+          "missing_activation_suite green eligibility",
+          "missing_activation_suite command exit",
+          "missing_activation_suite legacy guard",
+          "missing_maintenance_inventory status",
+          "missing_maintenance_inventory green eligibility",
+          "missing_maintenance_inventory command exit",
+          "missing_maintenance_inventory legacy guard",
+          "maintenance_error_not_run_nightly status",
+          "maintenance_error_not_run_nightly green eligibility",
+          "maintenance_error_not_run_nightly command exit",
+          "maintenance_error_not_run_nightly legacy guard",
+          "runtime_changes_during_pass status",
+          "runtime_changes_during_pass green eligibility",
+          "runtime_changes_during_pass command exit",
+          "runtime_changes_during_pass legacy guard",
+          "config_changes_during_pass status",
+          "config_changes_during_pass green eligibility",
+          "config_changes_during_pass command exit",
+          "config_changes_during_pass legacy guard",
+          "worker_changes_during_pass status",
+          "worker_changes_during_pass green eligibility",
+          "worker_changes_during_pass command exit",
+          "worker_changes_during_pass legacy guard",
+          "pause_changes_during_pass status",
+          "pause_changes_during_pass green eligibility",
+          "pause_changes_during_pass command exit",
+          "pause_changes_during_pass legacy guard",
+          "missing_result historical green not reusable",
+          "missing_result assertion refuses stale receipt",
+          "missing_result control refreshed red",
+          "missing_activation_result historical green not reusable",
+          "missing_activation_result assertion refuses stale receipt",
+          "missing_activation_result control refreshed red",
+          "missing_log historical green not reusable",
+          "missing_log assertion refuses stale receipt",
+          "missing_log control refreshed red",
+          "receipt_assertion_mismatch historical green not reusable",
+          "receipt_assertion_mismatch assertion refuses stale receipt",
+          "receipt_assertion_mismatch control refreshed red",
+          "stale_config historical green not reusable",
+          "stale_config assertion refuses stale receipt",
+          "stale_config control refreshed red",
+          "stale_runtime historical green not reusable",
+          "stale_runtime assertion refuses stale receipt",
+          "stale_runtime control refreshed red",
+          "stale_worker historical green not reusable",
+          "stale_worker assertion refuses stale receipt",
+          "stale_worker control refreshed red",
+          "interrupted_0 status",
+          "interrupted_0 green eligibility",
+          "interrupted_0 command exit",
+          "interrupted_0 legacy guard",
+          "no finish never green_0",
+          "interrupted_1 status",
+          "interrupted_1 green eligibility",
+          "interrupted_1 command exit",
+          "interrupted_1 legacy guard",
+          "no finish never green_1",
+          "interrupted_3 status",
+          "interrupted_3 green eligibility",
+          "interrupted_3 command exit",
+          "interrupted_3 legacy guard",
+          "no finish never green_3",
+          "separate_maintenance status",
+          "separate_maintenance green eligibility",
+          "separate_maintenance command exit",
+          "separate_maintenance no legacy day evidence",
+          "maintenance only executes 226",
+          "maintenance preserves previous ordinary legacy evidence",
+          "maintenance_actual_error status",
+          "maintenance_actual_error green eligibility",
+          "maintenance_actual_error command exit",
+          "maintenance_actual_error no legacy day evidence",
+          "watchdog status",
+          "watchdog green eligibility",
+          "watchdog command exit",
+          "watchdog legacy guard",
+          "unknown profile rejected"
+        ],
+        "scenarios": {
+          "ordinary_positive": {
+            "status": "passed",
+            "green_night": true,
+            "stable_day_eligible": true,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "passed"
+          },
+          "paused": {
+            "status": "paused",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "not_verified"
+          },
+          "paused_ordinary_error": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "not_verified"
+          },
+          "paused_mixed_activation_error": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "not_verified"
+          },
+          "activation_error": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "failed"
+          },
+          "ordinary_error": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "passed"
+          },
+          "unknown_worker_version": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "not_verified"
+          },
+          "malformed_worker_version": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "not_verified"
+          },
+          "disabled_worker": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "not_verified"
+          },
+          "missing_worker": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "not_verified"
+          },
+          "missing_cloud_flag": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "failed"
+          },
+          "unknown_cloud_flag": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "failed"
+          },
+          "missing_activation_suite": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "failed"
+          },
+          "missing_maintenance_inventory": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "passed"
+          },
+          "maintenance_error_not_run_nightly": {
+            "status": "passed",
+            "green_night": true,
+            "stable_day_eligible": true,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "passed"
+          },
+          "runtime_changes_during_pass": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": false,
+            "activation_status": "stale"
+          },
+          "config_changes_during_pass": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": false,
+            "activation_status": "stale"
+          },
+          "worker_changes_during_pass": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": false,
+            "activation_status": "stale"
+          },
+          "pause_changes_during_pass": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": false,
+            "activation_status": "stale"
+          },
+          "interrupted_0": {
+            "status": "running",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": false,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "failed"
+          },
+          "interrupted_1": {
+            "status": "running",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": false,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "failed"
+          },
+          "interrupted_3": {
+            "status": "running",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "passed"
+          },
+          "separate_maintenance": {
+            "status": "maintenance_passed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "maintenance",
+            "context_unchanged": true,
+            "activation_status": "not_scheduled"
+          },
+          "maintenance_actual_error": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "maintenance",
+            "context_unchanged": true,
+            "activation_status": "not_scheduled"
+          },
+          "watchdog": {
+            "status": "watchdog",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": false,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "failed"
+          }
+        },
+        "passed": true,
+        "container_removed": true,
+        "raw_report_sha256": "6e64473be2f754d9b83bf20d8ac4f1a8222b63ac30d095999fd94a2324bc80fb"
+      },
+      "acceptance_pg17": {
+        "image": "postgres:17.6-alpine",
+        "network": "none",
+        "production_calls": 0,
+        "synthetic_suites": true,
+        "checks": [
+          "networkless local database started",
+          "ordinary_positive status",
+          "ordinary_positive green eligibility",
+          "ordinary_positive command exit",
+          "ordinary_positive legacy guard",
+          "three separate summaries",
+          "maintenance inventoried without execution",
+          "fresh activation from this pass",
+          "positive does not assert 24h delivery",
+          "suite writes rolled back",
+          "paused status",
+          "paused green eligibility",
+          "paused command exit",
+          "paused legacy guard",
+          "paused explicit label and unverified activation",
+          "paused_ordinary_error status",
+          "paused_ordinary_error green eligibility",
+          "paused_ordinary_error command exit",
+          "paused_ordinary_error legacy guard",
+          "paused_mixed_activation_error status",
+          "paused_mixed_activation_error green eligibility",
+          "paused_mixed_activation_error command exit",
+          "paused_mixed_activation_error legacy guard",
+          "activation_error status",
+          "activation_error green eligibility",
+          "activation_error command exit",
+          "activation_error legacy guard",
+          "ordinary_error status",
+          "ordinary_error green eligibility",
+          "ordinary_error command exit",
+          "ordinary_error legacy guard",
+          "unknown_worker_version status",
+          "unknown_worker_version green eligibility",
+          "unknown_worker_version command exit",
+          "unknown_worker_version legacy guard",
+          "malformed_worker_version status",
+          "malformed_worker_version green eligibility",
+          "malformed_worker_version command exit",
+          "malformed_worker_version legacy guard",
+          "disabled_worker status",
+          "disabled_worker green eligibility",
+          "disabled_worker command exit",
+          "disabled_worker legacy guard",
+          "missing_worker status",
+          "missing_worker green eligibility",
+          "missing_worker command exit",
+          "missing_worker legacy guard",
+          "missing_cloud_flag status",
+          "missing_cloud_flag green eligibility",
+          "missing_cloud_flag command exit",
+          "missing_cloud_flag legacy guard",
+          "unknown_cloud_flag status",
+          "unknown_cloud_flag green eligibility",
+          "unknown_cloud_flag command exit",
+          "unknown_cloud_flag legacy guard",
+          "missing_activation_suite status",
+          "missing_activation_suite green eligibility",
+          "missing_activation_suite command exit",
+          "missing_activation_suite legacy guard",
+          "missing_maintenance_inventory status",
+          "missing_maintenance_inventory green eligibility",
+          "missing_maintenance_inventory command exit",
+          "missing_maintenance_inventory legacy guard",
+          "maintenance_error_not_run_nightly status",
+          "maintenance_error_not_run_nightly green eligibility",
+          "maintenance_error_not_run_nightly command exit",
+          "maintenance_error_not_run_nightly legacy guard",
+          "runtime_changes_during_pass status",
+          "runtime_changes_during_pass green eligibility",
+          "runtime_changes_during_pass command exit",
+          "runtime_changes_during_pass legacy guard",
+          "config_changes_during_pass status",
+          "config_changes_during_pass green eligibility",
+          "config_changes_during_pass command exit",
+          "config_changes_during_pass legacy guard",
+          "worker_changes_during_pass status",
+          "worker_changes_during_pass green eligibility",
+          "worker_changes_during_pass command exit",
+          "worker_changes_during_pass legacy guard",
+          "pause_changes_during_pass status",
+          "pause_changes_during_pass green eligibility",
+          "pause_changes_during_pass command exit",
+          "pause_changes_during_pass legacy guard",
+          "missing_result historical green not reusable",
+          "missing_result assertion refuses stale receipt",
+          "missing_result control refreshed red",
+          "missing_activation_result historical green not reusable",
+          "missing_activation_result assertion refuses stale receipt",
+          "missing_activation_result control refreshed red",
+          "missing_log historical green not reusable",
+          "missing_log assertion refuses stale receipt",
+          "missing_log control refreshed red",
+          "receipt_assertion_mismatch historical green not reusable",
+          "receipt_assertion_mismatch assertion refuses stale receipt",
+          "receipt_assertion_mismatch control refreshed red",
+          "stale_config historical green not reusable",
+          "stale_config assertion refuses stale receipt",
+          "stale_config control refreshed red",
+          "stale_runtime historical green not reusable",
+          "stale_runtime assertion refuses stale receipt",
+          "stale_runtime control refreshed red",
+          "stale_worker historical green not reusable",
+          "stale_worker assertion refuses stale receipt",
+          "stale_worker control refreshed red",
+          "interrupted_0 status",
+          "interrupted_0 green eligibility",
+          "interrupted_0 command exit",
+          "interrupted_0 legacy guard",
+          "no finish never green_0",
+          "interrupted_1 status",
+          "interrupted_1 green eligibility",
+          "interrupted_1 command exit",
+          "interrupted_1 legacy guard",
+          "no finish never green_1",
+          "interrupted_3 status",
+          "interrupted_3 green eligibility",
+          "interrupted_3 command exit",
+          "interrupted_3 legacy guard",
+          "no finish never green_3",
+          "separate_maintenance status",
+          "separate_maintenance green eligibility",
+          "separate_maintenance command exit",
+          "separate_maintenance no legacy day evidence",
+          "maintenance only executes 226",
+          "maintenance preserves previous ordinary legacy evidence",
+          "maintenance_actual_error status",
+          "maintenance_actual_error green eligibility",
+          "maintenance_actual_error command exit",
+          "maintenance_actual_error no legacy day evidence",
+          "watchdog status",
+          "watchdog green eligibility",
+          "watchdog command exit",
+          "watchdog legacy guard",
+          "unknown profile rejected"
+        ],
+        "scenarios": {
+          "ordinary_positive": {
+            "status": "passed",
+            "green_night": true,
+            "stable_day_eligible": true,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "passed"
+          },
+          "paused": {
+            "status": "paused",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "not_verified"
+          },
+          "paused_ordinary_error": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "not_verified"
+          },
+          "paused_mixed_activation_error": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "not_verified"
+          },
+          "activation_error": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "failed"
+          },
+          "ordinary_error": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "passed"
+          },
+          "unknown_worker_version": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "not_verified"
+          },
+          "malformed_worker_version": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "not_verified"
+          },
+          "disabled_worker": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "not_verified"
+          },
+          "missing_worker": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "not_verified"
+          },
+          "missing_cloud_flag": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "failed"
+          },
+          "unknown_cloud_flag": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "failed"
+          },
+          "missing_activation_suite": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "failed"
+          },
+          "missing_maintenance_inventory": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "passed"
+          },
+          "maintenance_error_not_run_nightly": {
+            "status": "passed",
+            "green_night": true,
+            "stable_day_eligible": true,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "passed"
+          },
+          "runtime_changes_during_pass": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": false,
+            "activation_status": "stale"
+          },
+          "config_changes_during_pass": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": false,
+            "activation_status": "stale"
+          },
+          "worker_changes_during_pass": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": false,
+            "activation_status": "stale"
+          },
+          "pause_changes_during_pass": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": false,
+            "activation_status": "stale"
+          },
+          "interrupted_0": {
+            "status": "running",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": false,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "failed"
+          },
+          "interrupted_1": {
+            "status": "running",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": false,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "failed"
+          },
+          "interrupted_3": {
+            "status": "running",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "passed"
+          },
+          "separate_maintenance": {
+            "status": "maintenance_passed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "maintenance",
+            "context_unchanged": true,
+            "activation_status": "not_scheduled"
+          },
+          "maintenance_actual_error": {
+            "status": "failed",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": true,
+            "profile": "maintenance",
+            "context_unchanged": true,
+            "activation_status": "not_scheduled"
+          },
+          "watchdog": {
+            "status": "watchdog",
+            "green_night": false,
+            "stable_day_eligible": false,
+            "complete": false,
+            "profile": "ordinary",
+            "context_unchanged": true,
+            "activation_status": "failed"
+          }
+        },
+        "candidate_sha256": "b5ea8c1046bedc082b408a7454465b768768d1121f88d7c87eb7bf3d20d95f1b",
+        "passed": true,
+        "container_removed": true,
+        "raw_report_sha256": "ccdae0591432bad60f5f04b19dbbae4f2db18687208945f589dafe46e68c261e"
+      },
+      "legacy_pg16": {
+        "image": "postgres:16-alpine",
+        "network": "none",
+        "production_calls": 0,
+        "real_legacy_consumers": true,
+        "synthetic_suites": 184,
+        "checks": [
+          "local networkless container started",
+          "full branch migrations applied for real legacy readers",
+          "historical before-version loaded",
+          "fixture catalog has 184 synthetic and two context suites",
+          "old interrupted command really failed",
+          "H1 reproduced in all three real consumers",
+          "fixture catalog has 184 synthetic and two context suites",
+          "partial60 really stops",
+          "partial60 red in all three real consumers",
+          "all_rows_without_finish really stops",
+          "all_rows_without_finish red in all three real consumers",
+          "watchdog really stops",
+          "watchdog red in all three real consumers",
+          "complete command succeeds",
+          "complete pass green in all three real consumers",
+          "186 inventory entries and one explicit pass control",
+          "guard created on both touched days and both red",
+          "cross-day partial red today"
+        ],
+        "historical_before_sha256": "ba8cbda0471d67d9c7ba25e2ce58fc1f476c4160d53a829c00cb8374c271c633",
+        "before_partial": {
+          "day": true,
+          "audit": "ok",
+          "drift": "ok",
+          "controls": 0,
+          "suite_rows": 60
+        },
+        "partial60": {
+          "day": false,
+          "audit": "fel",
+          "drift": "fel",
+          "controls": 1,
+          "suite_rows": 60
+        },
+        "all_rows_without_finish": {
+          "day": false,
+          "audit": "fel",
+          "drift": "fel",
+          "controls": 1,
+          "suite_rows": 186
+        },
+        "watchdog": {
+          "day": false,
+          "audit": "fel",
+          "drift": "fel",
+          "controls": 1,
+          "suite_rows": 0
+        },
+        "completed_assessment": {
+          "label": "Godk\u00e4nd natt",
+          "status": "passed",
+          "context": {
+            "runtime_md5": "c40e5f3c1f4c4ebb5914a738eadfe179",
+            "cloud_worker": {
+              "name": "zeus-cloud",
+              "enabled": true,
+              "version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            "settings_md5": "88ed937ab6ea0c695c1b78efeb495ec0"
+          },
+          "pass_id": "4788fd65-3189-4312-8ef3-02c46c996dcc",
+          "profile": "ordinary",
+          "complete": true,
+          "ordinary": {
+            "failed": 0,
+            "passed": 184,
+            "executed": 184,
+            "expected": 184,
+            "not_scheduled": 0
+          },
+          "activation": {
+            "label": "passed",
+            "failed": 0,
+            "passed": 1,
+            "status": "passed",
+            "executed": 1,
+            "expected": 1,
+            "not_scheduled": 0
+          },
+          "green_night": true,
+          "maintenance": {
+            "failed": 0,
+            "passed": 0,
+            "status": "not_scheduled",
+            "executed": 0,
+            "expected": 1,
+            "not_scheduled": 1
+          },
+          "context_unchanged": true,
+          "stable_day_eligible": true,
+          "continuous_delivery_verified": false
+        },
+        "completed": {
+          "day": true,
+          "audit": "ok",
+          "drift": "ok",
+          "controls": 1,
+          "suite_rows": 186
+        },
+        "cross_day_partial": {
+          "day": false,
+          "audit": "fel",
+          "drift": "fel",
+          "controls": 2,
+          "suite_rows": 1
+        },
+        "legacy_definitions_md5": {
+          "day": "9b2b7b1aef66996a6ca8643fddb54ced",
+          "audit": "f421558ca5a974fbc684b4d54fbb487f",
+          "status": "625e57a1fd576c85456ee7029ae269a4"
+        },
+        "candidate_sha256": "b5ea8c1046bedc082b408a7454465b768768d1121f88d7c87eb7bf3d20d95f1b",
+        "passed": true,
+        "container_removed": true
+      }
+    },
+    "ci_entrypoint": {
+      "command": "python3 -m unittest discover -s tests -p test_nightly_isolation.py -v",
+      "tests": 3,
+      "seconds": 150.763,
+      "passed": true,
+      "local_not_github_actions": true,
+      "log_sha256": "cf962d878909c2c312c08723e26f715e8f5cec9edce1cb02b15762a074cc51c5"
+    },
+    "real_suite": {
+      "base": "add7fecdef62dc5267ed7999ffb29846984c78d3",
+      "started_at": "2026-11-15T16:32:28.280786+00:00",
+      "finished_at": "2026-11-15T16:42:33.036584+00:00",
+      "pass_id": "10bbeafd-79ee-4cb1-91b5-2ac43313764a",
+      "metrics": {
+        "catalog_entries": 186,
+        "ordinary_suites_passed": 184,
+        "nightly_executed_including_activation": 185,
+        "nightly_assertions_ok": 1444,
+        "nightly_assertions_total": 1446,
+        "maintenance_assertions_ok": 36,
+        "maintenance_assertions_total": 36,
+        "nightly_command_seconds": 484.03479200194124,
+        "max_suite_seconds": 46.477001,
+        "suite_timeouts": 0
+      },
+      "assessment": {
+        "label": "Pausad",
+        "status": "paused",
+        "context": {
+          "runtime_md5": "c40e5f3c1f4c4ebb5914a738eadfe179",
+          "cloud_worker": null,
+          "settings_md5": "fa869956c7afb3d85f559b8348db38ee"
+        },
+        "pass_id": "10bbeafd-79ee-4cb1-91b5-2ac43313764a",
+        "profile": "ordinary",
+        "complete": true,
+        "ordinary": {
+          "failed": 0,
+          "passed": 184,
+          "executed": 184,
+          "expected": 184,
+          "not_scheduled": 0
+        },
+        "activation": {
+          "label": "ej verifierad",
+          "failed": 1,
+          "passed": 0,
+          "status": "not_verified",
+          "executed": 1,
+          "expected": 1,
+          "not_scheduled": 0
+        },
+        "green_night": false,
+        "maintenance": {
+          "failed": 0,
+          "passed": 0,
+          "status": "not_scheduled",
+          "executed": 0,
+          "expected": 1,
+          "not_scheduled": 1
+        },
+        "context_unchanged": true,
+        "stable_day_eligible": false,
+        "continuous_delivery_verified": false
+      },
+      "maintenance_assessment": {
+        "label": "Godk\u00e4nt underh\u00e5llsprov",
+        "status": "maintenance_passed",
+        "context": {
+          "runtime_md5": "c40e5f3c1f4c4ebb5914a738eadfe179",
+          "cloud_worker": null,
+          "settings_md5": "fa869956c7afb3d85f559b8348db38ee"
+        },
+        "pass_id": "d3eb9276-38d9-4053-90b4-404e36c3fc02",
+        "profile": "maintenance",
+        "complete": true,
+        "ordinary": {
+          "failed": 0,
+          "passed": 0,
+          "executed": 0,
+          "expected": 184,
+          "not_scheduled": 184
+        },
+        "activation": {
+          "label": "not_scheduled",
+          "failed": 0,
+          "passed": 0,
+          "status": "not_scheduled",
+          "executed": 0,
+          "expected": 1,
+          "not_scheduled": 1
+        },
+        "green_night": false,
+        "maintenance": {
+          "failed": 0,
+          "passed": 1,
+          "status": "passed",
+          "executed": 1,
+          "expected": 1,
+          "not_scheduled": 0
+        },
+        "context_unchanged": true,
+        "stable_day_eligible": false,
+        "continuous_delivery_verified": false
+      },
+      "results": [
+        {
+          "funktion": "zeus_selftest_agarbeslut",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_agentaktivitet_221",
+          "status": "passed",
+          "ok": 5,
+          "totalt": 5
+        },
+        {
+          "funktion": "zeus_selftest_arbetslage",
+          "status": "passed",
+          "ok": 2,
+          "totalt": 2
+        },
+        {
+          "funktion": "zeus_selftest_arbetsrum",
+          "status": "passed",
+          "ok": 4,
+          "totalt": 4
+        },
+        {
+          "funktion": "zeus_selftest_aterstallning",
+          "status": "passed",
+          "ok": 4,
+          "totalt": 4
+        },
+        {
+          "funktion": "zeus_selftest_aterstart_fas_307",
+          "status": "passed",
+          "ok": 6,
+          "totalt": 6
+        },
+        {
+          "funktion": "zeus_selftest_automerge_286",
+          "status": "passed",
+          "ok": 10,
+          "totalt": 10
+        },
+        {
+          "funktion": "zeus_selftest_avsikt_265",
+          "status": "passed",
+          "ok": 13,
+          "totalt": 13
+        },
+        {
+          "funktion": "zeus_selftest_baslinje_263",
+          "status": "passed",
+          "ok": 6,
+          "totalt": 6
+        },
+        {
+          "funktion": "zeus_selftest_beslutsko_ekonomi",
+          "status": "passed",
+          "ok": 5,
+          "totalt": 5
+        },
+        {
+          "funktion": "zeus_selftest_beslutsloop",
+          "status": "passed",
+          "ok": 10,
+          "totalt": 10
+        },
+        {
+          "funktion": "zeus_selftest_beslutsrouting_253",
+          "status": "passed",
+          "ok": 19,
+          "totalt": 19
+        },
+        {
+          "funktion": "zeus_selftest_besok",
+          "status": "passed",
+          "ok": 2,
+          "totalt": 2
+        },
+        {
+          "funktion": "zeus_selftest_bestallning",
+          "status": "passed",
+          "ok": 8,
+          "totalt": 8
+        },
+        {
+          "funktion": "zeus_selftest_beteende_262",
+          "status": "passed",
+          "ok": 19,
+          "totalt": 19
+        },
+        {
+          "funktion": "zeus_selftest_boardos",
+          "status": "passed",
+          "ok": 8,
+          "totalt": 8
+        },
+        {
+          "funktion": "zeus_selftest_budget",
+          "status": "passed",
+          "ok": 6,
+          "totalt": 6
+        },
+        {
+          "funktion": "zeus_selftest_budget_2500",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_bygg",
+          "status": "passed",
+          "ok": 6,
+          "totalt": 6
+        },
+        {
+          "funktion": "zeus_selftest_byggorder",
+          "status": "passed",
+          "ok": 16,
+          "totalt": 16
+        },
+        {
+          "funktion": "zeus_selftest_byggorder_budget_229",
+          "status": "passed",
+          "ok": 26,
+          "totalt": 26
+        },
+        {
+          "funktion": "zeus_selftest_cell_budget",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_claude_instruktioner",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_cockpit_atgarder_272",
+          "status": "passed",
+          "ok": 2,
+          "totalt": 2
+        },
+        {
+          "funktion": "zeus_selftest_designreferens",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_dialog_forsok",
+          "status": "passed",
+          "ok": 1,
+          "totalt": 1
+        },
+        {
+          "funktion": "zeus_selftest_drift",
+          "status": "passed",
+          "ok": 5,
+          "totalt": 5
+        },
+        {
+          "funktion": "zeus_selftest_drift_testsvit",
+          "status": "passed",
+          "ok": 1,
+          "totalt": 1
+        },
+        {
+          "funktion": "zeus_selftest_driftstatus",
+          "status": "passed",
+          "ok": 4,
+          "totalt": 4
+        },
+        {
+          "funktion": "zeus_selftest_eget_repo",
+          "status": "passed",
+          "ok": 10,
+          "totalt": 10
+        },
+        {
+          "funktion": "zeus_selftest_elpris_bort",
+          "status": "passed",
+          "ok": 2,
+          "totalt": 2
+        },
+        {
+          "funktion": "zeus_selftest_exekverare",
+          "status": "passed",
+          "ok": 8,
+          "totalt": 8
+        },
+        {
+          "funktion": "zeus_selftest_exekverare_218",
+          "status": "passed",
+          "ok": 7,
+          "totalt": 7
+        },
+        {
+          "funktion": "zeus_selftest_fasgrind",
+          "status": "passed",
+          "ok": 4,
+          "totalt": 4
+        },
+        {
+          "funktion": "zeus_selftest_filuppdrag_formaga",
+          "status": "passed",
+          "ok": 2,
+          "totalt": 2
+        },
+        {
+          "funktion": "zeus_selftest_flode_224",
+          "status": "passed",
+          "ok": 23,
+          "totalt": 23
+        },
+        {
+          "funktion": "zeus_selftest_forbedomning",
+          "status": "passed",
+          "ok": 9,
+          "totalt": 9
+        },
+        {
+          "funktion": "zeus_selftest_fordelning",
+          "status": "passed",
+          "ok": 10,
+          "totalt": 10
+        },
+        {
+          "funktion": "zeus_selftest_forsaljning",
+          "status": "passed",
+          "ok": 2,
+          "totalt": 2
+        },
+        {
+          "funktion": "zeus_selftest_forsokskostnad",
+          "status": "passed",
+          "ok": 4,
+          "totalt": 4
+        },
+        {
+          "funktion": "zeus_selftest_frys_agarbeslut_317",
+          "status": "passed",
+          "ok": 21,
+          "totalt": 21
+        },
+        {
+          "funktion": "zeus_selftest_gamla_larm_309",
+          "status": "passed",
+          "ok": 6,
+          "totalt": 6
+        },
+        {
+          "funktion": "zeus_selftest_github_bevakning",
+          "status": "passed",
+          "ok": 2,
+          "totalt": 2
+        },
+        {
+          "funktion": "zeus_selftest_godkannanden",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_granskare_valfri_276",
+          "status": "passed",
+          "ok": 12,
+          "totalt": 12
+        },
+        {
+          "funktion": "zeus_selftest_granskning",
+          "status": "passed",
+          "ok": 6,
+          "totalt": 6
+        },
+        {
+          "funktion": "zeus_selftest_hoppningar",
+          "status": "passed",
+          "ok": 1,
+          "totalt": 1
+        },
+        {
+          "funktion": "zeus_selftest_ide_agarbeslut",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_ide_auto_rond",
+          "status": "passed",
+          "ok": 4,
+          "totalt": 4
+        },
+        {
+          "funktion": "zeus_selftest_ide_dubbletter",
+          "status": "passed",
+          "ok": 5,
+          "totalt": 5
+        },
+        {
+          "funktion": "zeus_selftest_ide_fran_fil",
+          "status": "passed",
+          "ok": 6,
+          "totalt": 6
+        },
+        {
+          "funktion": "zeus_selftest_idebevakning_budget",
+          "status": "passed",
+          "ok": 4,
+          "totalt": 4
+        },
+        {
+          "funktion": "zeus_selftest_ideer",
+          "status": "passed",
+          "ok": 6,
+          "totalt": 6
+        },
+        {
+          "funktion": "zeus_selftest_importbygge_240",
+          "status": "passed",
+          "ok": 15,
+          "totalt": 15
+        },
+        {
+          "funktion": "zeus_selftest_incidenter_261",
+          "status": "passed",
+          "ok": 16,
+          "totalt": 16
+        },
+        {
+          "funktion": "zeus_selftest_incidentverktyg_266",
+          "status": "passed",
+          "ok": 8,
+          "totalt": 8
+        },
+        {
+          "funktion": "zeus_selftest_inga_smatak_252",
+          "status": "passed",
+          "ok": 11,
+          "totalt": 11
+        },
+        {
+          "funktion": "zeus_selftest_installningar",
+          "status": "passed",
+          "ok": 19,
+          "totalt": 19
+        },
+        {
+          "funktion": "zeus_selftest_intern_verifiering_275",
+          "status": "passed",
+          "ok": 2,
+          "totalt": 2
+        },
+        {
+          "funktion": "zeus_selftest_jev_247",
+          "status": "passed",
+          "ok": 11,
+          "totalt": 11
+        },
+        {
+          "funktion": "zeus_selftest_jev_grind",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_kallatkomst_250",
+          "status": "passed",
+          "ok": 15,
+          "totalt": 15
+        },
+        {
+          "funktion": "zeus_selftest_kanvas_243",
+          "status": "passed",
+          "ok": 22,
+          "totalt": 22
+        },
+        {
+          "funktion": "zeus_selftest_komponenter",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_kontrollkvitto_267",
+          "status": "passed",
+          "ok": 6,
+          "totalt": 6
+        },
+        {
+          "funktion": "zeus_selftest_korningstak_245",
+          "status": "passed",
+          "ok": 11,
+          "totalt": 11
+        },
+        {
+          "funktion": "zeus_selftest_kostnad_miljo_249",
+          "status": "passed",
+          "ok": 13,
+          "totalt": 13
+        },
+        {
+          "funktion": "zeus_selftest_kvitto_omprovning",
+          "status": "passed",
+          "ok": 2,
+          "totalt": 2
+        },
+        {
+          "funktion": "zeus_selftest_kvitto_startvag_287",
+          "status": "passed",
+          "ok": 7,
+          "totalt": 7
+        },
+        {
+          "funktion": "zeus_selftest_larande",
+          "status": "passed",
+          "ok": 7,
+          "totalt": 7
+        },
+        {
+          "funktion": "zeus_selftest_larande_kontroll",
+          "status": "passed",
+          "ok": 10,
+          "totalt": 10
+        },
+        {
+          "funktion": "zeus_selftest_larm_217",
+          "status": "passed",
+          "ok": 8,
+          "totalt": 8
+        },
+        {
+          "funktion": "zeus_selftest_larm_utreds_inte_284",
+          "status": "passed",
+          "ok": 6,
+          "totalt": 6
+        },
+        {
+          "funktion": "zeus_selftest_larmvakt_314",
+          "status": "passed",
+          "ok": 15,
+          "totalt": 15
+        },
+        {
+          "funktion": "zeus_selftest_las_stor_223",
+          "status": "passed",
+          "ok": 6,
+          "totalt": 6
+        },
+        {
+          "funktion": "zeus_selftest_las_vantar_kort_302",
+          "status": "passed",
+          "ok": 5,
+          "totalt": 5
+        },
+        {
+          "funktion": "zeus_selftest_leveransrapport",
+          "status": "passed",
+          "ok": 4,
+          "totalt": 4
+        },
+        {
+          "funktion": "zeus_selftest_leveranssteg",
+          "status": "passed",
+          "ok": 8,
+          "totalt": 8
+        },
+        {
+          "funktion": "zeus_selftest_leveranssteg_auto",
+          "status": "passed",
+          "ok": 7,
+          "totalt": 7
+        },
+        {
+          "funktion": "zeus_selftest_leveranssteg_invoker",
+          "status": "passed",
+          "ok": 6,
+          "totalt": 6
+        },
+        {
+          "funktion": "zeus_selftest_leverantorsborttag_303",
+          "status": "passed",
+          "ok": 9,
+          "totalt": 9
+        },
+        {
+          "funktion": "zeus_selftest_mandatregel_rattelser",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_mandatregler",
+          "status": "passed",
+          "ok": 4,
+          "totalt": 4
+        },
+        {
+          "funktion": "zeus_selftest_marknadsdata",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_matning",
+          "status": "passed",
+          "ok": 7,
+          "totalt": 7
+        },
+        {
+          "funktion": "zeus_selftest_merge_auto_246",
+          "status": "passed",
+          "ok": 6,
+          "totalt": 6
+        },
+        {
+          "funktion": "zeus_selftest_mergevakt_cockpit_ja_316",
+          "status": "passed",
+          "ok": 25,
+          "totalt": 25
+        },
+        {
+          "funktion": "zeus_selftest_mistral",
+          "status": "passed",
+          "ok": 5,
+          "totalt": 5
+        },
+        {
+          "funktion": "zeus_selftest_mjuk_varning",
+          "status": "passed",
+          "ok": 4,
+          "totalt": 4
+        },
+        {
+          "funktion": "zeus_selftest_modellanslutning_273",
+          "status": "passed",
+          "ok": 12,
+          "totalt": 12
+        },
+        {
+          "funktion": "zeus_selftest_modellbudget",
+          "status": "passed",
+          "ok": 5,
+          "totalt": 5
+        },
+        {
+          "funktion": "zeus_selftest_modellval",
+          "status": "passed",
+          "ok": 8,
+          "totalt": 8
+        },
+        {
+          "funktion": "zeus_selftest_modellval_anropbar",
+          "status": "passed",
+          "ok": 8,
+          "totalt": 8
+        },
+        {
+          "funktion": "zeus_selftest_modellval_uppgift",
+          "status": "passed",
+          "ok": 6,
+          "totalt": 6
+        },
+        {
+          "funktion": "zeus_selftest_moduler",
+          "status": "passed",
+          "ok": 10,
+          "totalt": 10
+        },
+        {
+          "funktion": "zeus_selftest_moln",
+          "status": "passed",
+          "ok": 7,
+          "totalt": 7
+        },
+        {
+          "funktion": "zeus_selftest_moln_betrodd_lasning",
+          "status": "passed",
+          "ok": 12,
+          "totalt": 12
+        },
+        {
+          "funktion": "zeus_selftest_moln_bygge",
+          "status": "passed",
+          "ok": 10,
+          "totalt": 10
+        },
+        {
+          "funktion": "zeus_selftest_moln_bygglagen",
+          "status": "passed",
+          "ok": 11,
+          "totalt": 11
+        },
+        {
+          "funktion": "zeus_selftest_moln_deployment_checkpoint",
+          "status": "passed",
+          "ok": 13,
+          "totalt": 13
+        },
+        {
+          "funktion": "zeus_selftest_moln_filpolicy_165",
+          "status": "passed",
+          "ok": 1,
+          "totalt": 1
+        },
+        {
+          "funktion": "zeus_selftest_moln_kokopplad",
+          "status": "passed",
+          "ok": 13,
+          "totalt": 13
+        },
+        {
+          "funktion": "zeus_selftest_moln_kor_igen",
+          "status": "passed",
+          "ok": 4,
+          "totalt": 4
+        },
+        {
+          "funktion": "zeus_selftest_moln_preview",
+          "status": "passed",
+          "ok": 9,
+          "totalt": 9
+        },
+        {
+          "funktion": "zeus_selftest_moln_rad_filer",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_moln_sokvagar_samtidig",
+          "status": "passed",
+          "ok": 2,
+          "totalt": 2
+        },
+        {
+          "funktion": "zeus_selftest_moln_vercel_nyckel",
+          "status": "passed",
+          "ok": 10,
+          "totalt": 10
+        },
+        {
+          "funktion": "zeus_selftest_molnet_299",
+          "status": "blocked_context",
+          "ok": 0,
+          "totalt": 2
+        },
+        {
+          "funktion": "zeus_selftest_multiprojekt",
+          "status": "passed",
+          "ok": 14,
+          "totalt": 14
+        },
+        {
+          "funktion": "zeus_selftest_mutationstest",
+          "status": "passed",
+          "ok": 2,
+          "totalt": 2
+        },
+        {
+          "funktion": "zeus_selftest_nasta_atgard_251",
+          "status": "passed",
+          "ok": 14,
+          "totalt": 14
+        },
+        {
+          "funktion": "zeus_selftest_nasta_steg_230",
+          "status": "passed",
+          "ok": 9,
+          "totalt": 9
+        },
+        {
+          "funktion": "zeus_selftest_nya_leverantorer_225",
+          "status": "passed",
+          "ok": 7,
+          "totalt": 7
+        },
+        {
+          "funktion": "zeus_selftest_nyckel_till_arbetsyta_248",
+          "status": "passed",
+          "ok": 17,
+          "totalt": 17
+        },
+        {
+          "funktion": "zeus_selftest_nyckelkontroll",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_nyckelsidan",
+          "status": "passed",
+          "ok": 2,
+          "totalt": 2
+        },
+        {
+          "funktion": "zeus_selftest_nycklar",
+          "status": "passed",
+          "ok": 9,
+          "totalt": 9
+        },
+        {
+          "funktion": "zeus_selftest_openai_aistudio_244",
+          "status": "passed",
+          "ok": 7,
+          "totalt": 7
+        },
+        {
+          "funktion": "zeus_selftest_pagar_nu_304",
+          "status": "passed",
+          "ok": 6,
+          "totalt": 6
+        },
+        {
+          "funktion": "zeus_selftest_pagar_nu_305",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_parallelbygge",
+          "status": "passed",
+          "ok": 8,
+          "totalt": 8
+        },
+        {
+          "funktion": "zeus_selftest_paritet_219",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_paus_lasordning_312",
+          "status": "passed",
+          "ok": 7,
+          "totalt": 7
+        },
+        {
+          "funktion": "zeus_selftest_personuppgifter_228",
+          "status": "passed",
+          "ok": 9,
+          "totalt": 9
+        },
+        {
+          "funktion": "zeus_selftest_projekt_budget_forlopp",
+          "status": "passed",
+          "ok": 5,
+          "totalt": 5
+        },
+        {
+          "funktion": "zeus_selftest_projekt_infrastruktur",
+          "status": "passed",
+          "ok": 7,
+          "totalt": 7
+        },
+        {
+          "funktion": "zeus_selftest_projekt_lage_308",
+          "status": "passed",
+          "ok": 11,
+          "totalt": 11
+        },
+        {
+          "funktion": "zeus_selftest_projekt_lage_313",
+          "status": "passed",
+          "ok": 5,
+          "totalt": 5
+        },
+        {
+          "funktion": "zeus_selftest_projekt_produktkrav",
+          "status": "passed",
+          "ok": 9,
+          "totalt": 9
+        },
+        {
+          "funktion": "zeus_selftest_projekt_puls",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_projekt_tillagg",
+          "status": "passed",
+          "ok": 16,
+          "totalt": 16
+        },
+        {
+          "funktion": "zeus_selftest_projektbygge",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_projektfiler",
+          "status": "passed",
+          "ok": 2,
+          "totalt": 2
+        },
+        {
+          "funktion": "zeus_selftest_projektimport_237",
+          "status": "passed",
+          "ok": 22,
+          "totalt": 22
+        },
+        {
+          "funktion": "zeus_selftest_projektmal",
+          "status": "passed",
+          "ok": 6,
+          "totalt": 6
+        },
+        {
+          "funktion": "zeus_selftest_projektregel",
+          "status": "passed",
+          "ok": 4,
+          "totalt": 4
+        },
+        {
+          "funktion": "zeus_selftest_provbank_293",
+          "status": "passed",
+          "ok": 8,
+          "totalt": 8
+        },
+        {
+          "funktion": "zeus_selftest_provbank_nycklar_301",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_rad",
+          "status": "passed",
+          "ok": 11,
+          "totalt": 11
+        },
+        {
+          "funktion": "zeus_selftest_rapport_loppande_318",
+          "status": "passed",
+          "ok": 19,
+          "totalt": 19
+        },
+        {
+          "funktion": "zeus_selftest_rattigheter",
+          "status": "passed",
+          "ok": 144,
+          "totalt": 144
+        },
+        {
+          "funktion": "zeus_selftest_reservation_264",
+          "status": "passed",
+          "ok": 9,
+          "totalt": 9
+        },
+        {
+          "funktion": "zeus_selftest_riskbaserad_kvalitet_274",
+          "status": "passed",
+          "ok": 6,
+          "totalt": 6
+        },
+        {
+          "funktion": "zeus_selftest_roadmap_audit",
+          "status": "passed",
+          "ok": 4,
+          "totalt": 4
+        },
+        {
+          "funktion": "zeus_selftest_search_path_konstanter",
+          "status": "passed",
+          "ok": 2,
+          "totalt": 2
+        },
+        {
+          "funktion": "zeus_selftest_signaler",
+          "status": "passed",
+          "ok": 4,
+          "totalt": 4
+        },
+        {
+          "funktion": "zeus_selftest_sjalvbygge",
+          "status": "passed",
+          "ok": 7,
+          "totalt": 7
+        },
+        {
+          "funktion": "zeus_selftest_sjalvlakning",
+          "status": "passed",
+          "ok": 6,
+          "totalt": 6
+        },
+        {
+          "funktion": "zeus_selftest_sjalvstart",
+          "status": "passed",
+          "ok": 5,
+          "totalt": 5
+        },
+        {
+          "funktion": "zeus_selftest_skriva_tak",
+          "status": "passed",
+          "ok": 2,
+          "totalt": 2
+        },
+        {
+          "funktion": "zeus_selftest_stanna_efter_del",
+          "status": "passed",
+          "ok": 4,
+          "totalt": 4
+        },
+        {
+          "funktion": "zeus_selftest_start_utan_schema",
+          "status": "passed",
+          "ok": 5,
+          "totalt": 5
+        },
+        {
+          "funktion": "zeus_selftest_startvag_las_295",
+          "status": "passed",
+          "ok": 4,
+          "totalt": 4
+        },
+        {
+          "funktion": "zeus_selftest_startvag_paus_294",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_stegkontroller",
+          "status": "passed",
+          "ok": 5,
+          "totalt": 5
+        },
+        {
+          "funktion": "zeus_selftest_stoppvakt_kostnad",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_stripe_rattelser",
+          "status": "passed",
+          "ok": 2,
+          "totalt": 2
+        },
+        {
+          "funktion": "zeus_selftest_styrkontrakt",
+          "status": "passed",
+          "ok": 8,
+          "totalt": 8
+        },
+        {
+          "funktion": "zeus_selftest_styrkontroller",
+          "status": "passed",
+          "ok": 9,
+          "totalt": 9
+        },
+        {
+          "funktion": "zeus_selftest_styrskydd",
+          "status": "passed",
+          "ok": 9,
+          "totalt": 9
+        },
+        {
+          "funktion": "zeus_selftest_systemkarta",
+          "status": "passed",
+          "ok": 4,
+          "totalt": 4
+        },
+        {
+          "funktion": "zeus_selftest_systemkarta_fore_beslut",
+          "status": "passed",
+          "ok": 5,
+          "totalt": 5
+        },
+        {
+          "funktion": "zeus_selftest_tak_golv",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_tak_per_ide",
+          "status": "passed",
+          "ok": 5,
+          "totalt": 5
+        },
+        {
+          "funktion": "zeus_selftest_tidsestimat",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_tidslinje",
+          "status": "passed",
+          "ok": 6,
+          "totalt": 6
+        },
+        {
+          "funktion": "zeus_selftest_totaltak_255",
+          "status": "passed",
+          "ok": 1,
+          "totalt": 1
+        },
+        {
+          "funktion": "zeus_selftest_trappan_227",
+          "status": "passed",
+          "ok": 23,
+          "totalt": 23
+        },
+        {
+          "funktion": "zeus_selftest_underlag_arkiv_300",
+          "status": "passed",
+          "ok": 4,
+          "totalt": 4
+        },
+        {
+          "funktion": "zeus_selftest_underlag_budget",
+          "status": "passed",
+          "ok": 4,
+          "totalt": 4
+        },
+        {
+          "funktion": "zeus_selftest_underlag_utkast",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_underlagshinder_306",
+          "status": "passed",
+          "ok": 10,
+          "totalt": 10
+        },
+        {
+          "funktion": "zeus_selftest_uppdrag_beroenden",
+          "status": "passed",
+          "ok": 4,
+          "totalt": 4
+        },
+        {
+          "funktion": "zeus_selftest_uppdrag_utfall_292",
+          "status": "passed",
+          "ok": 7,
+          "totalt": 7
+        },
+        {
+          "funktion": "zeus_selftest_uppdragsbudget",
+          "status": "passed",
+          "ok": 8,
+          "totalt": 8
+        },
+        {
+          "funktion": "zeus_selftest_utan_sparr_241",
+          "status": "passed",
+          "ok": 7,
+          "totalt": 7
+        },
+        {
+          "funktion": "zeus_selftest_utfall",
+          "status": "passed",
+          "ok": 4,
+          "totalt": 4
+        },
+        {
+          "funktion": "zeus_selftest_utforska_226",
+          "status": "not_scheduled",
+          "ok": 0,
+          "totalt": 0
+        },
+        {
+          "funktion": "zeus_selftest_utredning_till_beslut_269",
+          "status": "passed",
+          "ok": 5,
+          "totalt": 5
+        },
+        {
+          "funktion": "zeus_selftest_utskick",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_utskick_leverans",
+          "status": "passed",
+          "ok": 3,
+          "totalt": 3
+        },
+        {
+          "funktion": "zeus_selftest_v5_budget_idempotens",
+          "status": "passed",
+          "ok": 5,
+          "totalt": 5
+        },
+        {
+          "funktion": "zeus_selftest_v5_rattning_170",
+          "status": "passed",
+          "ok": 2,
+          "totalt": 2
+        },
+        {
+          "funktion": "zeus_selftest_vaxel_edge",
+          "status": "passed",
+          "ok": 5,
+          "totalt": 5
+        },
+        {
+          "funktion": "zeus_selftest_vertex_eu",
+          "status": "passed",
+          "ok": 4,
+          "totalt": 4
+        },
+        {
+          "funktion": "zeus_selftest_vyrattigheter",
+          "status": "passed",
+          "ok": 2,
+          "totalt": 2
+        }
+      ],
+      "maintenance_executed": [
+        {
+          "funktion": "zeus_selftest_utforska_226",
+          "status": "passed",
+          "ok": 36,
+          "totalt": 36
+        }
+      ],
+      "checks": [
+        {
+          "name": "native metadata or exact declared main replacements verified",
+          "passed": true
+        },
+        {
+          "name": "old settings reproduces dirty-transaction failure",
+          "passed": true
+        },
+        {
+          "name": "fixed settings passes all 19 assertions with earlier logs",
+          "passed": true
+        },
+        {
+          "name": "settings replacement idempotent",
+          "passed": true
+        },
+        {
+          "name": "settings rollback exact source",
+          "passed": true
+        },
+        {
+          "name": "all main suites without test removal",
+          "passed": true
+        },
+        {
+          "name": "all catalog entries explicitly accounted for",
+          "passed": true
+        },
+        {
+          "name": "no suite timeout",
+          "passed": true
+        },
+        {
+          "name": "only activation blocked and maintenance separate",
+          "passed": true
+        },
+        {
+          "name": "226 inventoried without synthetic assertions",
+          "passed": true
+        },
+        {
+          "name": "269 has all 5 assertions",
+          "passed": true
+        },
+        {
+          "name": "paused night explicit and never whole green",
+          "passed": true
+        },
+        {
+          "name": "ordinary profile complete and all passing",
+          "passed": true
+        },
+        {
+          "name": "paused night legacy control red",
+          "passed": true
+        },
+        {
+          "name": "separate real maintenance 226 all36 assertions",
+          "passed": true
+        },
+        {
+          "name": "maintenance not a green night",
+          "passed": true
+        },
+        {
+          "name": "owner state and rows unchanged",
+          "passed": true
+        },
+        {
+          "name": "runtime ranking forecast eligibility unchanged",
+          "passed": true
+        }
+      ],
+      "verified_main_inputs": 289,
+      "native_catalog_observed_at": "2026-11-15 15:03:38.572723+00",
+      "native_parity_differences": [],
+      "declared_main_replacements": {
+        "zeus_selftest_cockpit_atgarder_272": {
+          "native_md5": "2d12f3409377b9c2e1dd8962470fcfe3",
+          "main_md5": "943027b2413229c07efc5729a4b8fd8b",
+          "source": "316_mergevakt_cockpit_ja.sql:77,565; main94b9, not installed in production"
+        }
+      },
+      "container_removed": true,
+      "reconstructed_local_not_native": true
+    },
+    "remaining": [
+      "Independent Claude review on final head",
+      "GitHub code CI on final head (PR capacity currently exceeded)",
+      "Native pg_cron and authorized deployment path before production"
+    ],
+    "limitations": [
+      "299 tests activation conditions, not autonomous 24h delivery",
+      "Worker version is reported Git identity, not new cryptographic attestation",
+      "Legacy logs represent historical runs; assessment recomputes current binding",
+      "No new Supabase branch/cost reservation or production execution"
+    ]
+  },
+  "failed_attempts_preserved": {
+    "local_paths": [
+      "m1-first-regression.log",
+      "m1-second-regression.log",
+      "m1-acceptance-first.log",
+      "m1-full-suite.log"
+    ],
+    "root": "/workspace/zeus-redesign-evidence",
+    "notes": [
+      "Initial PLpgSQL CASE syntax fixed before publication",
+      "Completeness mutant fixture changed to isolate progress guard from independent missing-result checks",
+      "Missing cloud flag now gives explicit failed assessment",
+      "Legacy positive fixture explicitly creates its synthetic worker version",
+      "First full run interrupted by builder while correcting maintenance legacy separation; not counted as passed",
+      "Legacy positive worker-fixture failure is retained in the tool transcript; its log filename was reused by the corrected run, so no separate failed artifact is claimed."
+    ]
+  },
+  "historical_cff32685_verification": {
+    "source_base": "f2774113d3ef1b76424b460da73210ed8b0586da",
+    "builder": "Codex",
+    "verification": "internal",
+    "independent_review": null,
+    "candidate_CI": null,
+    "native_pg_cron_run": null,
+    "production_runtime_changed": false,
+    "new_schedule_created": false,
+    "regression": {
+      "image": "postgres:17.6-alpine",
+      "network": "none",
+      "checks": [
+        "all-pass message succeeds",
+        "all zero-argument suites enumerated",
+        "fixtures rolled back",
+        "owner pause preserved",
+        "three committed receipts",
+        "anon cannot invoke runner",
+        "authenticated cannot invoke runner",
+        "service_role cannot invoke runner",
+        "message outlives one suite timer",
+        "timeout makes cron message fail after commit",
+        "timeout logged",
+        "next suite runs after timeout",
+        "ordinary exceptions logged",
+        "exception messages do not leak",
+        "null assertion fails",
+        "empty suite not green 0/0",
+        "timeout side effects rolled back",
+        "timeout chain retains all receipts",
+        "watchdog fails full status",
+        "watchdog leaves remaining suites unrun",
+        "unexpected outer failure stops message",
+        "earlier result survives outer failure",
+        "lost session marked interrupted",
+        "background-worker mode refused",
+        "overlapping session refused",
+        "ACL drift stops pass",
+        "source drift stops pass",
+        "zeus_selftest_utforska_226 context classification",
+        "zeus_selftest_molnet_299 context classification",
+        "zeus_selftest_utforska_226 mixed classification",
+        "zeus_selftest_molnet_299 mixed classification",
+        "unknown activation assertion remains failed",
+        "capacity overflow fails closed",
+        "cutover refuses unknown legacy source",
+        "same cron job id and schedule",
+        "one cron job",
+        "rollback refuses legacy source drift",
+        "rollback refuses active run",
+        "rollback restores old command",
+        "rollback refuses changed command"
+      ],
+      "timeout_chain_seconds": 0.5724855249281973,
+      "passed": true,
+      "container_removed": true
+    },
+    "full_runs": [
+      {
+        "started_at": "2026-11-15T09:08:31.375407+00:00",
+        "finished_at": "2026-11-15T09:17:01.130779+00:00",
+        "pass_id": "f99ed262-30e5-4b5f-ab22-cdfbe72e24a4",
+        "message_seconds": 487.7675323940348,
+        "max_suite_seconds": 48.136523,
+        "invoked_and_persisted": 184,
+        "whole_suites_passed": 183,
+        "assertions_ok": 1434,
+        "assertions_total": 1436,
+        "timeouts": 0,
+        "pass_status": "failed",
+        "command_exit": 1,
+        "harness_expectations_passed": true,
+        "container_removed": true,
+        "source_head": "b92369e3661eabf856f116bdd9d799a7c0503875",
+        "applies_to_current_runner": false
+      },
+      {
+        "started_at": "2026-11-15T09:20:49.538669+00:00",
+        "finished_at": "2026-11-15T09:30:29.610939+00:00",
+        "pass_id": "e3d3da76-34d6-4b95-8279-f55f3bd1026f",
+        "message_seconds": 527.2296047270065,
+        "max_suite_seconds": 48.831594,
+        "invoked_and_persisted": 184,
+        "whole_suites_passed": 183,
+        "assertions_ok": 1434,
+        "assertions_total": 1436,
+        "timeouts": 0,
+        "pass_status": "failed",
+        "command_exit": 1,
+        "harness_expectations_passed": true,
+        "container_removed": true,
+        "source_head": "b92369e3661eabf856f116bdd9d799a7c0503875",
+        "applies_to_current_runner": false
+      }
+    ],
+    "native_parity": {
+      "native_snapshot_at": "2026-11-15T06:06:57Z",
+      "native_count": 183,
+      "local_count": 184,
+      "intentional_setting_patch": true,
+      "differences": [],
+      "extra": [
+        "zeus_selftest_rapport_loppande_318"
+      ]
+    },
+    "groups": {
+      "regular": {
+        "suites": 182,
+        "ok": 1398,
+        "total": 1398
+      },
+      "maintenance_226": {
+        "ok": 36,
+        "total": 36
+      },
+      "activation_299": {
+        "ok": 0,
+        "total": 2,
+        "status": "blocked_context",
+        "cloud_changed": false
+      }
+    },
+    "whole_night_green": false,
+    "limits": [
+      "PG17.6 network-none with Supabase stubs, not native Supabase or pg_cron execution",
+      "synthetic 3988 logs, 0 tasks, 0 orders, 1 project; not production data distribution",
+      "fsync, synchronous_commit, full_page_writes off as CI; times not production SLA",
+      "same existing cron id/schedule proposed, not installed; production run68269 still failed at last read",
+      "ordinary PR cap blocks new PR; Claude, exact CI, native and owner deployment gates remain"
+    ],
+    "failed_attempts_preserved": [
+      "minimal harness caught missing legacy public search_path; fixed before final green",
+      "full harness rejected an incorrectly named isolated fixture DB; fixed naming",
+      "catalog checkpoint expected183 but main318 added184th suite; all retained",
+      "portable reconstruction caught CRLF normalization in two native function bodies; use JSON plus one simple-query message to preserve source hashes",
+      "H1 legacy probe first failed on OS argument size while applying a large fixture; fixed stdin transport, not a product failure"
+    ],
+    "files_sha256": {
+      "docs/reviews/nightly-isolation-2026-11-15/README.md": "c17e87098f6568681b8ba5942d6426ee05a20da2a7c662ae7bed005dec444353",
+      "docs/reviews/nightly-isolation-2026-11-15/cutover.sql": "6e25e59ec09dcb4b9d0fc2a6f468cbd70a0d57de0c99548ff1a942097450f7df",
+      "docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py": "5e235452ffa2c06d5ccf64b0683093830c19cb504f76fa81bdcd75cad0556e25",
+      "docs/reviews/nightly-isolation-2026-11-15/native-catalog.json": "3eb66612ba76ce6e256e4340e78d78b624b73031599173a5bda304ce53c076c7",
+      "docs/reviews/nightly-isolation-2026-11-15/native-test-fixture.json": "d616fe4ffb04378695e95330ad6de0cee4bbd4ee0b3d964b9b577d10fd566117",
+      "docs/reviews/nightly-isolation-2026-11-15/real_suite_probe.py": "334c27f46c11f89ece0363b603da17124af2e4dd3cbe0ff9bd361b2e57a7dd6d",
+      "docs/reviews/nightly-isolation-2026-11-15/rollback.sql": "b12049b1bc64e1c39492584b2877646eb840958885b1836d5a2926a37b055dba",
+      "docs/reviews/nightly-isolation-2026-11-15/runner.sql": "1872d314b51feeeacf6e89574bd46fbab0ee7aaaaa65c0de7d50b72ded0846ca",
+      "docs/reviews/nightly-isolation-2026-11-15/settings-rollback.sql": "fbfbf0001fe24527d70db3d9798c6d5038183d53f4481ef0ade1b66f860db2db",
+      "docs/reviews/nightly-isolation-2026-11-15/settings.sql": "bff1328fb94eaeb066a94e9acecf89b8ea10cc6f47856753e88575a48d2153c2",
+      "docs/reviews/nightly-isolation-2026-11-15/volume-fixture.sql": "8424a6face65ed7d56962e3dc899cdc7e5f436b59b055c8c0c9948bc93a8d7fe",
+      "docs/zeus/IDEKO.md": "c95f55618a803b6024f9b760daba564a77f1fc988ae5175c58a25d05297d28c9",
+      "docs/zeus/LAGE.md": "b65e96ca76d80d4bcbfe97312e6c715cedcf33e5c78d909436be9c520b40108d",
+      "tests/db/nightly_isolation_probe.py": "73bd8e6f2b1a82aff3d0d61745ee655d7ab74b4be166543865a0da091adc7ea7"
+    },
+    "production_final_read": {
+      "at": "2026-11-15T09:32:05Z",
+      "tests": 184,
+      "nightly_run": 68269,
+      "nightly_status": "failed",
+      "latest_log": "2026-11-10T02:15:00.056315Z",
+      "cloud": false,
+      "same_cron_job": 3,
+      "night_body_md5": "73347d9a394fb224628ca28965f41eab",
+      "current_main": "91fde006",
+      "ordinary_prs": 7,
+      "automatic_receipt_prs": [
+        794,
+        830
+      ],
+      "main_delta_files": [
+        "supabase/migrations/DRIFT_JA.json",
+        "tests/test_migration_318.py",
+        "tests/test_zeus_drift_godkand.py"
+      ]
+    },
+    "historical_b923_verification": {
+      "head": "b92369e3661eabf856f116bdd9d799a7c0503875",
+      "regression": {
+        "image": "postgres:17.6-alpine",
+        "network": "none",
+        "checks": [
+          "all-pass message succeeds",
+          "all zero-argument suites enumerated",
+          "fixtures rolled back",
+          "owner pause preserved",
+          "three committed receipts",
+          "anon cannot invoke runner",
+          "authenticated cannot invoke runner",
+          "service_role cannot invoke runner",
+          "message outlives one suite timer",
+          "timeout makes cron message fail after commit",
+          "timeout logged",
+          "next suite runs after timeout",
+          "ordinary exceptions logged",
+          "exception messages do not leak",
+          "null assertion fails",
+          "empty suite not green 0/0",
+          "timeout side effects rolled back",
+          "timeout chain retains all receipts",
+          "watchdog fails full status",
+          "watchdog leaves remaining suites unrun",
+          "unexpected outer failure stops message",
+          "earlier result survives outer failure",
+          "lost session marked interrupted",
+          "background-worker mode refused",
+          "overlapping session refused",
+          "ACL drift stops pass",
+          "source drift stops pass",
+          "capacity overflow fails closed",
+          "cutover refuses unknown legacy source",
+          "same cron job id and schedule",
+          "one cron job",
+          "rollback refuses legacy source drift",
+          "rollback refuses active run",
+          "rollback restores old command",
+          "rollback refuses changed command"
+        ],
+        "timeout_chain_seconds": 0.5966184139251709,
+        "passed": true,
+        "container_removed": true
+      },
+      "full_runs": [
+        {
+          "started_at": "2026-11-15T09:08:31.375407+00:00",
+          "finished_at": "2026-11-15T09:17:01.130779+00:00",
+          "pass_id": "f99ed262-30e5-4b5f-ab22-cdfbe72e24a4",
+          "message_seconds": 487.7675323940348,
+          "max_suite_seconds": 48.136523,
+          "invoked_and_persisted": 184,
+          "whole_suites_passed": 183,
+          "assertions_ok": 1434,
+          "assertions_total": 1436,
+          "timeouts": 0,
+          "pass_status": "failed",
+          "command_exit": 1,
+          "harness_expectations_passed": true,
+          "container_removed": true,
+          "source_head": "b92369e3661eabf856f116bdd9d799a7c0503875",
+          "applies_to_current_runner": false
+        },
+        {
+          "started_at": "2026-11-15T09:20:49.538669+00:00",
+          "finished_at": "2026-11-15T09:30:29.610939+00:00",
+          "pass_id": "e3d3da76-34d6-4b95-8279-f55f3bd1026f",
+          "message_seconds": 527.2296047270065,
+          "max_suite_seconds": 48.831594,
+          "invoked_and_persisted": 184,
+          "whole_suites_passed": 183,
+          "assertions_ok": 1434,
+          "assertions_total": 1436,
+          "timeouts": 0,
+          "pass_status": "failed",
+          "command_exit": 1,
+          "harness_expectations_passed": true,
+          "container_removed": true,
+          "source_head": "b92369e3661eabf856f116bdd9d799a7c0503875",
+          "applies_to_current_runner": false
+        }
+      ],
+      "groups": {
+        "regular": {
+          "suites": 182,
+          "ok": 1398,
+          "total": 1398
+        },
+        "maintenance_226": {
+          "ok": 36,
+          "total": 36
+        },
+        "activation_299": {
+          "ok": 0,
+          "total": 2,
+          "status": "blocked_context",
+          "cloud_changed": false
+        }
+      },
+      "files_sha256": {
+        "docs/reviews/nightly-isolation-2026-11-15/README.md": "37d52fd661ea65296ac6266ca00e84787a8faf171bcd1d885570a87fc8518aff",
+        "docs/reviews/nightly-isolation-2026-11-15/cutover.sql": "6e25e59ec09dcb4b9d0fc2a6f468cbd70a0d57de0c99548ff1a942097450f7df",
+        "docs/reviews/nightly-isolation-2026-11-15/native-catalog.json": "3eb66612ba76ce6e256e4340e78d78b624b73031599173a5bda304ce53c076c7",
+        "docs/reviews/nightly-isolation-2026-11-15/native-test-fixture.json": "d616fe4ffb04378695e95330ad6de0cee4bbd4ee0b3d964b9b577d10fd566117",
+        "docs/reviews/nightly-isolation-2026-11-15/real_suite_probe.py": "334c27f46c11f89ece0363b603da17124af2e4dd3cbe0ff9bd361b2e57a7dd6d",
+        "docs/reviews/nightly-isolation-2026-11-15/rollback.sql": "b12049b1bc64e1c39492584b2877646eb840958885b1836d5a2926a37b055dba",
+        "docs/reviews/nightly-isolation-2026-11-15/runner.sql": "ba8cbda0471d67d9c7ba25e2ce58fc1f476c4160d53a829c00cb8374c271c633",
+        "docs/reviews/nightly-isolation-2026-11-15/settings-rollback.sql": "fbfbf0001fe24527d70db3d9798c6d5038183d53f4481ef0ade1b66f860db2db",
+        "docs/reviews/nightly-isolation-2026-11-15/settings.sql": "bff1328fb94eaeb066a94e9acecf89b8ea10cc6f47856753e88575a48d2153c2",
+        "docs/reviews/nightly-isolation-2026-11-15/volume-fixture.sql": "8424a6face65ed7d56962e3dc899cdc7e5f436b59b055c8c0c9948bc93a8d7fe",
+        "docs/zeus/IDEKO.md": "c95f55618a803b6024f9b760daba564a77f1fc988ae5175c58a25d05297d28c9",
+        "docs/zeus/LAGE.md": "b9d2c70c3bea3e3db4d54dcb0e32c2a22c9c535c606a0116891bad7b2baf12f7",
+        "tests/db/nightly_isolation_probe.py": "153ff61e5aceed5d708ce4e4e419d1542b7685ede4485bd50da4f5d441ad5c65"
+      }
+    },
+    "h1_legacy_probe": {
+      "postgres": "17.6",
+      "network": "none",
+      "production_calls": 0,
+      "real_legacy_consumers": true,
+      "synthetic_suites": 184,
+      "checks": [
+        "local networkless container started",
+        "full branch migrations applied for real legacy readers",
+        "historical before-version loaded",
+        "fixture catalog has 184 suites",
+        "old interrupted command really failed",
+        "H1 reproduced in all three real consumers",
+        "fixture catalog has 184 suites",
+        "partial60 really stops",
+        "partial60 red in all three real consumers",
+        "all_rows_without_finish really stops",
+        "all_rows_without_finish red in all three real consumers",
+        "watchdog really stops",
+        "watchdog red in all three real consumers",
+        "complete pass green in all three real consumers",
+        "184 executed suites and one explicit pass control",
+        "guard created on both touched days and both red",
+        "cross-day partial red today"
+      ],
+      "before_partial": {
+        "day": true,
+        "audit": "ok",
+        "drift": "ok",
+        "controls": 0,
+        "suite_rows": 60
+      },
+      "partial60": {
+        "day": false,
+        "audit": "fel",
+        "drift": "fel",
+        "controls": 1,
+        "suite_rows": 60
+      },
+      "all_rows_without_finish": {
+        "day": false,
+        "audit": "fel",
+        "drift": "fel",
+        "controls": 1,
+        "suite_rows": 184
+      },
+      "watchdog": {
+        "day": false,
+        "audit": "fel",
+        "drift": "fel",
+        "controls": 1,
+        "suite_rows": 0
+      },
+      "completed": {
+        "day": true,
+        "audit": "ok",
+        "drift": "ok",
+        "controls": 1,
+        "suite_rows": 184
+      },
+      "cross_day_partial": {
+        "day": false,
+        "audit": "fel",
+        "drift": "fel",
+        "controls": 2,
+        "suite_rows": 1
+      },
+      "legacy_definitions_md5": {
+        "day": "9b2b7b1aef66996a6ca8643fddb54ced",
+        "audit": "f421558ca5a974fbc684b4d54fbb487f",
+        "status": "625e57a1fd576c85456ee7029ae269a4"
+      },
+      "candidate_sha256": "1872d314b51feeeacf6e89574bd46fbab0ee7aaaaa65c0de7d50b72ded0846ca",
+      "passed": true,
+      "container_removed": true
+    },
+    "review_received": {
+      "head": "b92369e3661eabf856f116bdd9d799a7c0503875",
+      "url": "https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6893253002",
+      "findings": [
+        "H1 false green legacy views",
+        "M1 mixed context classification and night criteria",
+        "M2 CI and mutation gaps"
+      ]
+    },
+    "current_independent_review": null,
+    "current_real_suite_full_runs": [
+      {
+        "source_main": "f2774113d3ef1b76424b460da73210ed8b0586da",
+        "started_at": "2026-11-15T15:26:53.607169+00:00",
+        "finished_at": "2026-11-15T15:36:57.288203+00:00",
+        "pass_id": "1a365f09-0285-4354-89ba-c5b606b0ec0e",
+        "suites": 186,
+        "suites_passed": 185,
+        "assertions_ok": 1480,
+        "assertions_total": 1482,
+        "seconds": 543.4044873999665,
+        "max_suite_seconds": 51.039658,
+        "timeouts": 0,
+        "night_status": "failed",
+        "command_exit": 1,
+        "harness_expectations_passed": true,
+        "blocked": [
+          {
+            "suite": "zeus_selftest_molnet_299",
+            "status": "blocked_context",
+            "ok": 0,
+            "total": 2
+          }
+        ],
+        "native_count": 184,
+        "additional_main_suites": [
+          "zeus_selftest_frys_agarbeslut_317",
+          "zeus_selftest_mergevakt_cockpit_ja_316"
+        ],
+        "native_parity_differences": [],
+        "declared_main_replacements": {
+          "zeus_selftest_cockpit_atgarder_272": {
+            "native_md5": "2d12f3409377b9c2e1dd8962470fcfe3",
+            "main_md5": "943027b2413229c07efc5729a4b8fd8b",
+            "source": "316_mergevakt_cockpit_ja.sql:77,565; main94b9, not installed in production"
+          }
+        },
+        "container_removed": true,
+        "sql_sha256": {
+          "runner.sql": "1872d314b51feeeacf6e89574bd46fbab0ee7aaaaa65c0de7d50b72ded0846ca",
+          "volume-fixture.sql": "8424a6face65ed7d56962e3dc899cdc7e5f436b59b055c8c0c9948bc93a8d7fe",
+          "cutover.sql": "6e25e59ec09dcb4b9d0fc2a6f468cbd70a0d57de0c99548ff1a942097450f7df",
+          "settings.sql": "bff1328fb94eaeb066a94e9acecf89b8ea10cc6f47856753e88575a48d2153c2",
+          "settings-rollback.sql": "fbfbf0001fe24527d70db3d9798c6d5038183d53f4481ef0ade1b66f860db2db",
+          "rollback.sql": "b12049b1bc64e1c39492584b2877646eb840958885b1836d5a2926a37b055dba"
+        }
+      }
+    ],
+    "current_remaining": [
+      "actual final-head GitHub CI after an allowed PR slot",
+      "night context acceptance criteria",
+      "new exact-head Claude review",
+      "native pg_cron and deployment gates"
+    ],
+    "previous_source_base": "b64299ad807924105243b492969b6fe8cb251ea6",
+    "current_m2": {
+      "postgres16": {
+        "image": "postgres:16-alpine",
+        "network": "none",
+        "checks": [
+          "all-pass message succeeds",
+          "all zero-argument suites enumerated",
+          "fixtures rolled back",
+          "owner pause preserved",
+          "three committed receipts",
+          "anon cannot invoke runner",
+          "authenticated cannot invoke runner",
+          "service_role cannot invoke runner",
+          "message outlives one suite timer",
+          "timeout makes cron message fail after commit",
+          "timeout logged",
+          "next suite runs after timeout",
+          "ordinary exceptions logged",
+          "exception messages do not leak",
+          "null assertion fails",
+          "empty suite not green 0/0",
+          "timeout side effects rolled back",
+          "timeout chain retains all receipts",
+          "watchdog fails full status",
+          "watchdog leaves remaining suites unrun",
+          "unexpected outer failure stops message",
+          "earlier result survives outer failure",
+          "lost session marked interrupted",
+          "background-worker mode refused",
+          "overlapping session refused",
+          "ACL drift stops pass",
+          "ACL drift rejected before suite invocation",
+          "source drift stops pass",
+          "source drift rejected before suite invocation",
+          "zeus_selftest_utforska_226 context classification",
+          "zeus_selftest_molnet_299 context classification",
+          "zeus_selftest_utforska_226 mixed classification",
+          "zeus_selftest_molnet_299 mixed classification",
+          "unknown activation assertion remains failed",
+          "capacity overflow fails closed",
+          "cutover refuses unknown legacy source",
+          "cutover refuses active run",
+          "rejected cutover preserves original job",
+          "same cron job id and schedule",
+          "one cron job",
+          "rollback refuses legacy source drift",
+          "rollback refuses active run",
+          "rollback restores old command",
+          "rollback refuses changed command",
+          "all runner mutations detected"
+        ],
+        "timeout_chain_seconds": 0.5736255360534415,
+        "mutations": [
+          {
+            "guard": "step source hash",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "drift must be rejected before the suite: passed:1/1"
+          },
+          {
+            "guard": "step ACL",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "drift must be rejected before the suite: passed:1/1"
+          },
+          {
+            "guard": "step owner",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "drift must be rejected before the suite: passed:1/1"
+          },
+          {
+            "guard": "finish catalog",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "late catalog change became green"
+          },
+          {
+            "guard": "finish completeness",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "unfinished pass became green"
+          },
+          {
+            "guard": "finish failed suite",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "failed assertion became green"
+          },
+          {
+            "guard": "finish owner pause",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "owner pause change was not detected"
+          },
+          {
+            "guard": "watchdog admission",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "watchdog admitted another suite"
+          },
+          {
+            "guard": "libpq mode",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "background-worker mode was accepted"
+          },
+          {
+            "guard": "empty catalog",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "empty catalog was accepted"
+          },
+          {
+            "guard": "API execute ACL",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "API roles retained EXECUTE"
+          },
+          {
+            "guard": "fixture rollback",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "suite effect persisted outside its fixture"
+          },
+          {
+            "guard": "NULL assertion",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "failed assertion became green"
+          },
+          {
+            "guard": "empty suite receipt",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "missing/NULL assertion lost its failing receipt"
+          },
+          {
+            "guard": "cutover active run",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "cutover accepted an active run"
+          }
+        ],
+        "passed": true,
+        "container_removed": true
+      },
+      "postgres17": {
+        "image": "postgres:17.6-alpine",
+        "network": "none",
+        "checks": [
+          "all-pass message succeeds",
+          "all zero-argument suites enumerated",
+          "fixtures rolled back",
+          "owner pause preserved",
+          "three committed receipts",
+          "anon cannot invoke runner",
+          "authenticated cannot invoke runner",
+          "service_role cannot invoke runner",
+          "message outlives one suite timer",
+          "timeout makes cron message fail after commit",
+          "timeout logged",
+          "next suite runs after timeout",
+          "ordinary exceptions logged",
+          "exception messages do not leak",
+          "null assertion fails",
+          "empty suite not green 0/0",
+          "timeout side effects rolled back",
+          "timeout chain retains all receipts",
+          "watchdog fails full status",
+          "watchdog leaves remaining suites unrun",
+          "unexpected outer failure stops message",
+          "earlier result survives outer failure",
+          "lost session marked interrupted",
+          "background-worker mode refused",
+          "overlapping session refused",
+          "ACL drift stops pass",
+          "ACL drift rejected before suite invocation",
+          "source drift stops pass",
+          "source drift rejected before suite invocation",
+          "zeus_selftest_utforska_226 context classification",
+          "zeus_selftest_molnet_299 context classification",
+          "zeus_selftest_utforska_226 mixed classification",
+          "zeus_selftest_molnet_299 mixed classification",
+          "unknown activation assertion remains failed",
+          "capacity overflow fails closed",
+          "cutover refuses unknown legacy source",
+          "cutover refuses active run",
+          "rejected cutover preserves original job",
+          "same cron job id and schedule",
+          "one cron job",
+          "rollback refuses legacy source drift",
+          "rollback refuses active run",
+          "rollback restores old command",
+          "rollback refuses changed command",
+          "all runner mutations detected"
+        ],
+        "timeout_chain_seconds": 0.49402612703852355,
+        "mutations": [
+          {
+            "guard": "step source hash",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "drift must be rejected before the suite: passed:1/1"
+          },
+          {
+            "guard": "step ACL",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "drift must be rejected before the suite: passed:1/1"
+          },
+          {
+            "guard": "step owner",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "drift must be rejected before the suite: passed:1/1"
+          },
+          {
+            "guard": "finish catalog",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "late catalog change became green"
+          },
+          {
+            "guard": "finish completeness",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "unfinished pass became green"
+          },
+          {
+            "guard": "finish failed suite",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "failed assertion became green"
+          },
+          {
+            "guard": "finish owner pause",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "owner pause change was not detected"
+          },
+          {
+            "guard": "watchdog admission",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "watchdog admitted another suite"
+          },
+          {
+            "guard": "libpq mode",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "background-worker mode was accepted"
+          },
+          {
+            "guard": "empty catalog",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "empty catalog was accepted"
+          },
+          {
+            "guard": "API execute ACL",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "API roles retained EXECUTE"
+          },
+          {
+            "guard": "fixture rollback",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "suite effect persisted outside its fixture"
+          },
+          {
+            "guard": "NULL assertion",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "failed assertion became green"
+          },
+          {
+            "guard": "empty suite receipt",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "missing/NULL assertion lost its failing receipt"
+          },
+          {
+            "guard": "cutover active run",
+            "baseline_passed": true,
+            "detected": true,
+            "counterexample": "cutover accepted an active run"
+          }
+        ],
+        "passed": true,
+        "container_removed": true
+      },
+      "legacy16": {
+        "image": "postgres:16-alpine",
+        "network": "none",
+        "production_calls": 0,
+        "real_legacy_consumers": true,
+        "synthetic_suites": 184,
+        "checks": [
+          "local networkless container started",
+          "full branch migrations applied for real legacy readers",
+          "historical before-version loaded",
+          "fixture catalog has 184 suites",
+          "old interrupted command really failed",
+          "H1 reproduced in all three real consumers",
+          "fixture catalog has 184 suites",
+          "partial60 really stops",
+          "partial60 red in all three real consumers",
+          "all_rows_without_finish really stops",
+          "all_rows_without_finish red in all three real consumers",
+          "watchdog really stops",
+          "watchdog red in all three real consumers",
+          "complete pass green in all three real consumers",
+          "184 executed suites and one explicit pass control",
+          "guard created on both touched days and both red",
+          "cross-day partial red today"
+        ],
+        "historical_before_sha256": "ba8cbda0471d67d9c7ba25e2ce58fc1f476c4160d53a829c00cb8374c271c633",
+        "before_partial": {
+          "day": true,
+          "audit": "ok",
+          "drift": "ok",
+          "controls": 0,
+          "suite_rows": 60
+        },
+        "partial60": {
+          "day": false,
+          "audit": "fel",
+          "drift": "fel",
+          "controls": 1,
+          "suite_rows": 60
+        },
+        "all_rows_without_finish": {
+          "day": false,
+          "audit": "fel",
+          "drift": "fel",
+          "controls": 1,
+          "suite_rows": 184
+        },
+        "watchdog": {
+          "day": false,
+          "audit": "fel",
+          "drift": "fel",
+          "controls": 1,
+          "suite_rows": 0
+        },
+        "completed": {
+          "day": true,
+          "audit": "ok",
+          "drift": "ok",
+          "controls": 1,
+          "suite_rows": 184
+        },
+        "cross_day_partial": {
+          "day": false,
+          "audit": "fel",
+          "drift": "fel",
+          "controls": 2,
+          "suite_rows": 1
+        },
+        "legacy_definitions_md5": {
+          "day": "9b2b7b1aef66996a6ca8643fddb54ced",
+          "audit": "f421558ca5a974fbc684b4d54fbb487f",
+          "status": "625e57a1fd576c85456ee7029ae269a4"
+        },
+        "candidate_sha256": "1872d314b51feeeacf6e89574bd46fbab0ee7aaaaa65c0de7d50b72ded0846ca",
+        "passed": true,
+        "container_removed": true
+      },
+      "python_discovery": {
+        "ran": 1586,
+        "skipped": 16,
+        "passed": true,
+        "seconds": 291.242,
+        "new_nightly_tests_ran": true,
+        "source_main": "94b9a7155140e8c11606b2b862c693501175913b"
+      },
+      "cloud_regressions": {
+        "ran": 953,
+        "passed": true,
+        "seconds": 45.031,
+        "source_main": "94b9a7155140e8c11606b2b862c693501175913b"
+      },
+      "github_actions_on_final_head": null,
+      "method": "internal, local networkless containers",
+      "main317_delta": {
+        "source_main": "f2774113d3ef1b76424b460da73210ed8b0586da",
+        "tests": 13,
+        "passed": true,
+        "seconds": 87.147,
+        "includes_both_pg16_integration_tests": true
+      },
+      "local_image_digests": {
+        "postgres:16-alpine": "sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139",
+        "postgres:17.6-alpine": "sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94"
+      }
+    },
+    "previous_integrated_real_suite_full_runs": [
+      {
+        "source_main": "94b9a7155140e8c11606b2b862c693501175913b",
+        "started_at": "2026-11-15T15:06:21.982915+00:00",
+        "finished_at": "2026-11-15T15:16:07.046414+00:00",
+        "pass_id": "c570aac7-8eab-494c-8b61-c56ce8a2e706",
+        "suites": 185,
+        "suites_passed": 184,
+        "assertions_ok": 1459,
+        "assertions_total": 1461,
+        "seconds": 530.1242938999785,
+        "max_suite_seconds": 49.181748,
+        "timeouts": 0,
+        "night_status": "failed",
+        "command_exit": 1,
+        "harness_expectations_passed": true,
+        "blocked": [
+          {
+            "suite": "zeus_selftest_molnet_299",
+            "status": "blocked_context",
+            "ok": 0,
+            "total": 2
+          }
+        ],
+        "native_count": 184,
+        "additional_main_suites": [
+          "zeus_selftest_mergevakt_cockpit_ja_316"
+        ],
+        "native_parity_differences": [],
+        "declared_main_replacements": {
+          "zeus_selftest_cockpit_atgarder_272": {
+            "native_md5": "2d12f3409377b9c2e1dd8962470fcfe3",
+            "main_md5": "943027b2413229c07efc5729a4b8fd8b",
+            "source": "316_mergevakt_cockpit_ja.sql:77,565; main94b9, not installed in production"
+          }
+        },
+        "container_removed": true,
+        "sql_sha256": {
+          "runner.sql": "1872d314b51feeeacf6e89574bd46fbab0ee7aaaaa65c0de7d50b72ded0846ca",
+          "volume-fixture.sql": "8424a6face65ed7d56962e3dc899cdc7e5f436b59b055c8c0c9948bc93a8d7fe",
+          "cutover.sql": "6e25e59ec09dcb4b9d0fc2a6f468cbd70a0d57de0c99548ff1a942097450f7df",
+          "settings.sql": "bff1328fb94eaeb066a94e9acecf89b8ea10cc6f47856753e88575a48d2153c2",
+          "settings-rollback.sql": "fbfbf0001fe24527d70db3d9798c6d5038183d53f4481ef0ade1b66f860db2db",
+          "rollback.sql": "b12049b1bc64e1c39492584b2877646eb840958885b1836d5a2926a37b055dba"
+        }
+      }
+    ],
+    "current_main_integration": {
+      "main": "f2774113d3ef1b76424b460da73210ed8b0586da",
+      "previous_night_commit": "6604c49a17c3bdab222e04429780628aa8423f29",
+      "imported_main_files": 7,
+      "night_runtime_sql_changed": false
+    }
+  },
+  "files_sha256": {
+    "docs/reviews/nightly-isolation-2026-11-15/runner.sql": "b5ea8c1046bedc082b408a7454465b768768d1121f88d7c87eb7bf3d20d95f1b",
+    "docs/reviews/nightly-isolation-2026-11-15/volume-fixture.sql": "8424a6face65ed7d56962e3dc899cdc7e5f436b59b055c8c0c9948bc93a8d7fe",
+    "docs/reviews/nightly-isolation-2026-11-15/cutover.sql": "6e25e59ec09dcb4b9d0fc2a6f468cbd70a0d57de0c99548ff1a942097450f7df",
+    "docs/reviews/nightly-isolation-2026-11-15/settings.sql": "bff1328fb94eaeb066a94e9acecf89b8ea10cc6f47856753e88575a48d2153c2",
+    "docs/reviews/nightly-isolation-2026-11-15/settings-rollback.sql": "fbfbf0001fe24527d70db3d9798c6d5038183d53f4481ef0ade1b66f860db2db",
+    "docs/reviews/nightly-isolation-2026-11-15/rollback.sql": "b12049b1bc64e1c39492584b2877646eb840958885b1836d5a2926a37b055dba",
+    "docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py": "0ef4636bcc1161f914f73235e8f52ea22c727911c2cbcdeaf423e89a84d34cb4",
+    "docs/reviews/nightly-isolation-2026-11-15/mutation_probe.py": "878e1599916c75b357607c1be666461213f6b7b88a5cd906ed0a375a4d18a6a0",
+    "docs/reviews/nightly-isolation-2026-11-15/acceptance_probe.py": "e6c3f4eb9dd3b2200a3e21b0bcb110536b2db3f47636d0ada102caf87fbbcbcb",
+    "docs/reviews/nightly-isolation-2026-11-15/real_suite_probe.py": "e5ee4584f35f7252c0f97aa20da862a26f0321e35e12929aca58b09d1000a944",
+    "tests/db/nightly_isolation_probe.py": "0d989c11cd4ee4b885942468830f29f1f5746ec3ccc5425a126c26823a9cd73f",
+    "tests/test_nightly_isolation.py": "ca2e82af61ac48af851311b8150f745d6900984c5a7fdcba35e9ac61acb01d6e"
+  },
+  "current_main_integration": {
+    "main": "ce5e1586a201fe8430f5c6ede25c48961438cd63",
+    "previous_main": "add7fecdef62dc5267ed7999ffb29846984c78d3",
+    "imported_files": [
+      "supabase/migrations/STATUS.json",
+      "docs/reviews/MIGRATION-316-DRIFT-2026-11-15.md"
+    ],
+    "all_289_full_suite_input_blobs_identical": true,
+    "runtime_or_test_code_changed": false,
+    "full_suite_receipt_source_preserved": "add7fecdef62dc5267ed7999ffb29846984c78d3",
+    "metadata_tests": {
+      "command": "python3 -m unittest discover -s tests -p 'test_migration_31[67].py' -v",
+      "tests": 23,
+      "passed": true,
+      "log_sha256": "50dc283691c9e830a5fb975300597aa2c4a91ec599dd88a355e5bfd746852767"
+    }
+  },
+  "historical_s1_before_h2": {
+    "runner_sha256": "cd5b2ac98c2d3b526c018f481f9e6f9dd4195bbc3a6a429e86881b79bb8dd5a1",
+    "before_pg16": {
+      "head": "73a56d54c2c8f6f4b39e0108ba0bbf8cb7d6b788",
+      "window": {
+        "failed_206": {
+          "red": 0,
+          "rows": 200,
+          "controls": 0,
+          "early_failure_visible": false
+        }
+      },
+      "container_removed": true,
+      "expected_failure": "failed_206 current pass control visible in Sites window"
+    },
+    "after_pg17": {
+      "image": "postgres:17.6-alpine",
+      "candidate_sha256": "cd5b2ac98c2d3b526c018f481f9e6f9dd4195bbc3a6a429e86881b79bb8dd5a1",
+      "checks": [
+        "networkless local database started",
+        "ordinary_positive status",
+        "ordinary_positive green eligibility",
+        "ordinary_positive command exit",
+        "ordinary_positive legacy guard",
+        "three separate summaries",
+        "maintenance inventoried without execution",
+        "fresh activation from this pass",
+        "positive does not assert 24h delivery",
+        "suite writes rolled back",
+        "paused status",
+        "paused green eligibility",
+        "paused command exit",
+        "paused legacy guard",
+        "paused explicit label and unverified activation",
+        "paused_ordinary_error status",
+        "paused_ordinary_error green eligibility",
+        "paused_ordinary_error command exit",
+        "paused_ordinary_error legacy guard",
+        "paused_mixed_activation_error status",
+        "paused_mixed_activation_error green eligibility",
+        "paused_mixed_activation_error command exit",
+        "paused_mixed_activation_error legacy guard",
+        "activation_error status",
+        "activation_error green eligibility",
+        "activation_error command exit",
+        "activation_error legacy guard",
+        "ordinary_error status",
+        "ordinary_error green eligibility",
+        "ordinary_error command exit",
+        "ordinary_error legacy guard",
+        "unknown_worker_version status",
+        "unknown_worker_version green eligibility",
+        "unknown_worker_version command exit",
+        "unknown_worker_version legacy guard",
+        "malformed_worker_version status",
+        "malformed_worker_version green eligibility",
+        "malformed_worker_version command exit",
+        "malformed_worker_version legacy guard",
+        "disabled_worker status",
+        "disabled_worker green eligibility",
+        "disabled_worker command exit",
+        "disabled_worker legacy guard",
+        "missing_worker status",
+        "missing_worker green eligibility",
+        "missing_worker command exit",
+        "missing_worker legacy guard",
+        "missing_cloud_flag status",
+        "missing_cloud_flag green eligibility",
+        "missing_cloud_flag command exit",
+        "missing_cloud_flag legacy guard",
+        "unknown_cloud_flag status",
+        "unknown_cloud_flag green eligibility",
+        "unknown_cloud_flag command exit",
+        "unknown_cloud_flag legacy guard",
+        "missing_activation_suite status",
+        "missing_activation_suite green eligibility",
+        "missing_activation_suite command exit",
+        "missing_activation_suite legacy guard",
+        "missing_maintenance_inventory status",
+        "missing_maintenance_inventory green eligibility",
+        "missing_maintenance_inventory command exit",
+        "missing_maintenance_inventory legacy guard",
+        "maintenance_error_not_run_nightly status",
+        "maintenance_error_not_run_nightly green eligibility",
+        "maintenance_error_not_run_nightly command exit",
+        "maintenance_error_not_run_nightly legacy guard",
+        "runtime_changes_during_pass status",
+        "runtime_changes_during_pass green eligibility",
+        "runtime_changes_during_pass command exit",
+        "runtime_changes_during_pass legacy guard",
+        "config_changes_during_pass status",
+        "config_changes_during_pass green eligibility",
+        "config_changes_during_pass command exit",
+        "config_changes_during_pass legacy guard",
+        "worker_changes_during_pass status",
+        "worker_changes_during_pass green eligibility",
+        "worker_changes_during_pass command exit",
+        "worker_changes_during_pass legacy guard",
+        "pause_changes_during_pass status",
+        "pause_changes_during_pass green eligibility",
+        "pause_changes_during_pass command exit",
+        "pause_changes_during_pass legacy guard",
+        "missing_result historical green not reusable",
+        "missing_result assertion refuses stale receipt",
+        "missing_result control refreshed red",
+        "missing_activation_result historical green not reusable",
+        "missing_activation_result assertion refuses stale receipt",
+        "missing_activation_result control refreshed red",
+        "missing_log historical green not reusable",
+        "missing_log assertion refuses stale receipt",
+        "missing_log control refreshed red",
+        "receipt_assertion_mismatch historical green not reusable",
+        "receipt_assertion_mismatch assertion refuses stale receipt",
+        "receipt_assertion_mismatch control refreshed red",
+        "stale_config historical green not reusable",
+        "stale_config assertion refuses stale receipt",
+        "stale_config control refreshed red",
+        "stale_runtime historical green not reusable",
+        "stale_runtime assertion refuses stale receipt",
+        "stale_runtime control refreshed red",
+        "stale_worker historical green not reusable",
+        "stale_worker assertion refuses stale receipt",
+        "stale_worker control refreshed red",
+        "interrupted_0 status",
+        "interrupted_0 green eligibility",
+        "interrupted_0 command exit",
+        "interrupted_0 legacy guard",
+        "no finish never green_0",
+        "interrupted_1 status",
+        "interrupted_1 green eligibility",
+        "interrupted_1 command exit",
+        "interrupted_1 legacy guard",
+        "no finish never green_1",
+        "interrupted_3 status",
+        "interrupted_3 green eligibility",
+        "interrupted_3 command exit",
+        "interrupted_3 legacy guard",
+        "no finish never green_3",
+        "separate_maintenance status",
+        "separate_maintenance green eligibility",
+        "separate_maintenance command exit",
+        "separate_maintenance no legacy day evidence",
+        "maintenance only executes 226",
+        "maintenance preserves previous ordinary legacy evidence",
+        "maintenance_actual_error status",
+        "maintenance_actual_error green eligibility",
+        "maintenance_actual_error command exit",
+        "maintenance_actual_error no legacy day evidence",
+        "watchdog status",
+        "watchdog green eligibility",
+        "watchdog command exit",
+        "watchdog legacy guard",
+        "unknown profile rejected",
+        "failed_206 catalog size",
+        "failed_206 status",
+        "failed_206 green eligibility",
+        "failed_206 command exit",
+        "failed_206 legacy guard",
+        "failed_206 actual bounded window",
+        "failed_206 early suite really outside window",
+        "failed_206 current pass control visible in Sites window",
+        "failed_206 Sites window classification",
+        "unfinished_206 catalog size",
+        "unfinished_206 status",
+        "unfinished_206 green eligibility",
+        "unfinished_206 command exit",
+        "unfinished_206 legacy guard",
+        "unfinished_206 actual bounded window",
+        "unfinished_206 early suite really outside window",
+        "unfinished_206 current pass control visible in Sites window",
+        "unfinished_206 Sites window classification",
+        "cross_day_206 catalog size",
+        "cross_day_206 status",
+        "cross_day_206 green eligibility",
+        "cross_day_206 command exit",
+        "cross_day_206 legacy guard",
+        "cross_day_206 actual bounded window",
+        "cross_day_206 early suite really outside window",
+        "cross_day_206 current pass control visible in Sites window",
+        "cross_day_206 Sites window classification",
+        "cross-day refresh preserves both Stockholm dates",
+        "passed_206 catalog size",
+        "passed_206 status",
+        "passed_206 green eligibility",
+        "passed_206 command exit",
+        "passed_206 legacy guard",
+        "passed_206 actual bounded window",
+        "passed_206 early suite really outside window",
+        "passed_206 current pass control visible in Sites window",
+        "passed_206 Sites window classification"
+      ],
+      "window_growth": {
+        "failed_206": {
+          "red": 1,
+          "rows": 200,
+          "controls": 1,
+          "early_failure_visible": false
+        },
+        "unfinished_206": {
+          "red": 1,
+          "rows": 200,
+          "controls": 1,
+          "early_failure_visible": false
+        },
+        "cross_day_206": {
+          "red": 1,
+          "rows": 200,
+          "controls": 1,
+          "early_failure_visible": false
+        },
+        "passed_206": {
+          "red": 0,
+          "rows": 200,
+          "controls": 1,
+          "early_failure_visible": false
+        }
+      },
+      "passed": true,
+      "container_removed": true,
+      "production_calls": 0,
+      "network": "none"
+    },
+    "pg16_ci_entrypoint": {
+      "tests": 3,
+      "result": "OK",
+      "seconds": 142.551,
+      "scope": [
+        "runner and mutations",
+        "acceptance including four 206-entry windows",
+        "real legacy H1 A/B"
+      ]
+    },
+    "github_ci": null,
+    "s2_blocker": "7 ordinary PRs open, cap3; no extraPR created",
+    "full_real_suite_repeated": false,
+    "native": false,
+    "production_applied": false
+  },
+  "current_h2": {
+    "runner_sha256": "4dd4f25d14917dd2c454bfcba2482b7a86e3060b373dbcfa223997190ad74ec6",
+    "finding": "https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6899528181",
+    "write_scope": "https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6900023341",
+    "fix": "One clock reading per legacy_guard invocation; all day predicates and writes share guard_at",
+    "pg16_ci_entrypoint": {
+      "tests": 3,
+      "result": "OK",
+      "seconds": 148.121,
+      "includes": "172 acceptance checks, four 206-row windows, four controlled midnight cases with caught clock mutant; real H1 readers; existing runner/mutation probes"
+    },
+    "pg17_acceptance": {
+      "image": "postgres:17.6-alpine",
+      "candidate_sha256": "4dd4f25d14917dd2c454bfcba2482b7a86e3060b373dbcfa223997190ad74ec6",
+      "checks": [
+        "networkless local database started",
+        "ordinary_positive status",
+        "ordinary_positive green eligibility",
+        "ordinary_positive command exit",
+        "ordinary_positive legacy guard",
+        "three separate summaries",
+        "maintenance inventoried without execution",
+        "fresh activation from this pass",
+        "positive does not assert 24h delivery",
+        "suite writes rolled back",
+        "paused status",
+        "paused green eligibility",
+        "paused command exit",
+        "paused legacy guard",
+        "paused explicit label and unverified activation",
+        "paused_ordinary_error status",
+        "paused_ordinary_error green eligibility",
+        "paused_ordinary_error command exit",
+        "paused_ordinary_error legacy guard",
+        "paused_mixed_activation_error status",
+        "paused_mixed_activation_error green eligibility",
+        "paused_mixed_activation_error command exit",
+        "paused_mixed_activation_error legacy guard",
+        "activation_error status",
+        "activation_error green eligibility",
+        "activation_error command exit",
+        "activation_error legacy guard",
+        "ordinary_error status",
+        "ordinary_error green eligibility",
+        "ordinary_error command exit",
+        "ordinary_error legacy guard",
+        "unknown_worker_version status",
+        "unknown_worker_version green eligibility",
+        "unknown_worker_version command exit",
+        "unknown_worker_version legacy guard",
+        "malformed_worker_version status",
+        "malformed_worker_version green eligibility",
+        "malformed_worker_version command exit",
+        "malformed_worker_version legacy guard",
+        "disabled_worker status",
+        "disabled_worker green eligibility",
+        "disabled_worker command exit",
+        "disabled_worker legacy guard",
+        "missing_worker status",
+        "missing_worker green eligibility",
+        "missing_worker command exit",
+        "missing_worker legacy guard",
+        "missing_cloud_flag status",
+        "missing_cloud_flag green eligibility",
+        "missing_cloud_flag command exit",
+        "missing_cloud_flag legacy guard",
+        "unknown_cloud_flag status",
+        "unknown_cloud_flag green eligibility",
+        "unknown_cloud_flag command exit",
+        "unknown_cloud_flag legacy guard",
+        "missing_activation_suite status",
+        "missing_activation_suite green eligibility",
+        "missing_activation_suite command exit",
+        "missing_activation_suite legacy guard",
+        "missing_maintenance_inventory status",
+        "missing_maintenance_inventory green eligibility",
+        "missing_maintenance_inventory command exit",
+        "missing_maintenance_inventory legacy guard",
+        "maintenance_error_not_run_nightly status",
+        "maintenance_error_not_run_nightly green eligibility",
+        "maintenance_error_not_run_nightly command exit",
+        "maintenance_error_not_run_nightly legacy guard",
+        "runtime_changes_during_pass status",
+        "runtime_changes_during_pass green eligibility",
+        "runtime_changes_during_pass command exit",
+        "runtime_changes_during_pass legacy guard",
+        "config_changes_during_pass status",
+        "config_changes_during_pass green eligibility",
+        "config_changes_during_pass command exit",
+        "config_changes_during_pass legacy guard",
+        "worker_changes_during_pass status",
+        "worker_changes_during_pass green eligibility",
+        "worker_changes_during_pass command exit",
+        "worker_changes_during_pass legacy guard",
+        "pause_changes_during_pass status",
+        "pause_changes_during_pass green eligibility",
+        "pause_changes_during_pass command exit",
+        "pause_changes_during_pass legacy guard",
+        "missing_result historical green not reusable",
+        "missing_result assertion refuses stale receipt",
+        "missing_result control refreshed red",
+        "missing_activation_result historical green not reusable",
+        "missing_activation_result assertion refuses stale receipt",
+        "missing_activation_result control refreshed red",
+        "missing_log historical green not reusable",
+        "missing_log assertion refuses stale receipt",
+        "missing_log control refreshed red",
+        "receipt_assertion_mismatch historical green not reusable",
+        "receipt_assertion_mismatch assertion refuses stale receipt",
+        "receipt_assertion_mismatch control refreshed red",
+        "stale_config historical green not reusable",
+        "stale_config assertion refuses stale receipt",
+        "stale_config control refreshed red",
+        "stale_runtime historical green not reusable",
+        "stale_runtime assertion refuses stale receipt",
+        "stale_runtime control refreshed red",
+        "stale_worker historical green not reusable",
+        "stale_worker assertion refuses stale receipt",
+        "stale_worker control refreshed red",
+        "interrupted_0 status",
+        "interrupted_0 green eligibility",
+        "interrupted_0 command exit",
+        "interrupted_0 legacy guard",
+        "no finish never green_0",
+        "interrupted_1 status",
+        "interrupted_1 green eligibility",
+        "interrupted_1 command exit",
+        "interrupted_1 legacy guard",
+        "no finish never green_1",
+        "interrupted_3 status",
+        "interrupted_3 green eligibility",
+        "interrupted_3 command exit",
+        "interrupted_3 legacy guard",
+        "no finish never green_3",
+        "separate_maintenance status",
+        "separate_maintenance green eligibility",
+        "separate_maintenance command exit",
+        "separate_maintenance no legacy day evidence",
+        "maintenance only executes 226",
+        "maintenance preserves previous ordinary legacy evidence",
+        "maintenance_actual_error status",
+        "maintenance_actual_error green eligibility",
+        "maintenance_actual_error command exit",
+        "maintenance_actual_error no legacy day evidence",
+        "watchdog status",
+        "watchdog green eligibility",
+        "watchdog command exit",
+        "watchdog legacy guard",
+        "unknown profile rejected",
+        "failed_206 catalog size",
+        "failed_206 status",
+        "failed_206 green eligibility",
+        "failed_206 command exit",
+        "failed_206 legacy guard",
+        "failed_206 actual bounded window",
+        "failed_206 early suite really outside window",
+        "failed_206 current pass control visible in Sites window",
+        "failed_206 Sites window classification",
+        "unfinished_206 catalog size",
+        "unfinished_206 status",
+        "unfinished_206 green eligibility",
+        "unfinished_206 command exit",
+        "unfinished_206 legacy guard",
+        "unfinished_206 actual bounded window",
+        "unfinished_206 early suite really outside window",
+        "unfinished_206 current pass control visible in Sites window",
+        "unfinished_206 Sites window classification",
+        "cross_day_206 catalog size",
+        "cross_day_206 status",
+        "cross_day_206 green eligibility",
+        "cross_day_206 command exit",
+        "cross_day_206 legacy guard",
+        "cross_day_206 actual bounded window",
+        "cross_day_206 early suite really outside window",
+        "cross_day_206 current pass control visible in Sites window",
+        "cross_day_206 Sites window classification",
+        "cross-day refresh preserves both Stockholm dates",
+        "passed_206 catalog size",
+        "passed_206 status",
+        "passed_206 green eligibility",
+        "passed_206 command exit",
+        "passed_206 legacy guard",
+        "passed_206 actual bounded window",
+        "passed_206 early suite really outside window",
+        "passed_206 current pass control visible in Sites window",
+        "passed_206 Sites window classification",
+        "H2 midnight scenarios and separate-clock mutant"
+      ],
+      "window_growth": {
+        "failed_206": {
+          "red": 1,
+          "rows": 200,
+          "controls": 1,
+          "early_failure_visible": false
+        },
+        "unfinished_206": {
+          "red": 1,
+          "rows": 200,
+          "controls": 1,
+          "early_failure_visible": false
+        },
+        "cross_day_206": {
+          "red": 1,
+          "rows": 200,
+          "controls": 1,
+          "early_failure_visible": false
+        },
+        "passed_206": {
+          "red": 0,
+          "rows": 200,
+          "controls": 1,
+          "early_failure_visible": false
+        }
+      },
+      "midnight": {
+        "scenarios": {
+          "same_day": {
+            "clock_reads": 1,
+            "control_days": 1,
+            "all_controls_red": true,
+            "previous_day_controls": 1,
+            "previous_day_all_green": false
+          },
+          "midnight_between_old_separate_reads": {
+            "clock_reads": 1,
+            "control_days": 1,
+            "all_controls_red": true,
+            "previous_day_controls": 1,
+            "previous_day_all_green": false
+          },
+          "first_call_after_midnight": {
+            "clock_reads": 1,
+            "control_days": 2,
+            "all_controls_red": true,
+            "previous_day_controls": 1,
+            "previous_day_all_green": false
+          },
+          "two_calls_straddling_midnight": {
+            "clock_reads": 2,
+            "control_days": 2,
+            "all_controls_red": true,
+            "previous_day_controls": 1,
+            "previous_day_all_green": false
+          }
+        },
+        "time_fixture_only": true,
+        "production_calls": 0,
+        "mutant": {
+          "baseline_passed": true,
+          "detected": true,
+          "counterexample": "separate-clock mutant: {\"clock_reads\": 3, \"control_days\": 1, \"all_controls_red\": true, \"previous_day_controls\": 0, \"previous_day_all_green\": true}",
+          "observation": {
+            "clock_reads": 3,
+            "control_days": 1,
+            "all_controls_red": true,
+            "previous_day_controls": 0,
+            "previous_day_all_green": true
+          }
+        },
+        "passed": true
+      },
+      "passed": true,
+      "container_removed": true,
+      "production_calls": 0,
+      "network": "none"
+    },
+    "github_code_ci": null,
+    "new_head_independent_review": null,
+    "full_real_suite_repeated": false,
+    "native_pg_cron": null,
+    "production_installed": false,
+    "s2_blocker": "7 ordinary openPRs, cap3; no extraPR created"
+  }
+}
