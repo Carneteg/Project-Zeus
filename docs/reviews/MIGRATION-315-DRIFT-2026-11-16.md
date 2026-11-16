@@ -99,3 +99,21 @@ select set_config('zeus.drift_ja', '315 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Avläsning i drift (Claude, 2026-11-16 13:25 CET, endast SELECT)
+
+- `supabase_migrations.schema_migrations`: senaste är 20261116121912 `315_github_slutavrakning`.
+- Nya objekt: funktionerna `zeus_github_koppla_315`, `zeus_github_slutavrakna_315`, `zeus_moln_kostnad_vanta_315` och `zeus_selftest_github_avrakning_315`; tabellerna `zeus_github_kvitton_315` och `zeus_github_priser_315`.
+- md5(prosrc):
+  - `zeus_selftest_moln_kokopplad`: df44bd212a36db21c07b5b91b9ca042d (den statiska kroppen enligt STATUS);
+  - `zeus_prov174_misslyckad`: bb57d74c7c0be5d6945ef91de77204db (315:s egen run_id-hjälp);
+  - `zeus_github_koppla_315`: 92d4a658d1a202050f9d031692627684;
+  - `zeus_github_slutavrakna_315`: e36f7bf382c543b82a45ddc69af39093;
+  - `zeus_moln_kostnad_vanta_315`: 5ccddbaf17f178e22fdaee935f0c2486;
+  - `zeus_moln_korningar_guard`: c32a893bca10b6d4fb38f0f89434a75c.
+- Självtest:
+  - `zeus_selftest_github_avrakning_315()`: 5/5;
+  - `zeus_selftest_moln_kokopplad()`: 13/13;
+  - `zeus_selftest_moln_kor_igen()`: 4/4.
+- Advisors enligt workflowets efterkontroll: 20/0/160/1 → 22/0/160/1, som förväntat.
+- `exekverare.molnet` = false. Molnet förblir av tills prisraden för GitHub finns och ett provuppdrag för 2–5 kr har lästs av.
