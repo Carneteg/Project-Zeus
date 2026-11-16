@@ -91,7 +91,7 @@ async function db(path: string, init: RequestInit = {}): Promise<unknown> {
 async function insertLogRow(row: Record<string, unknown>, attempt?: PaymentAttempt): Promise<Record<string, unknown> & { id: string }> {
   try {
     if (attempt) {
-      const receipt = await db("rpc/zeus_vaxel_reservera_311", {method: "POST", body: JSON.stringify({
+      const receipt = await db("rpc/zeus_vaxel_reservera_324", {method: "POST", body: JSON.stringify({
         p_rad: row, p_request_key: attempt.requestKey, p_request_sha256: attempt.requestHash, p_forsok: attempt.ordinal,
         p_http_id: attempt.httpId, p_v5_verified: attempt.v5Verified,
       })});

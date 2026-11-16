@@ -1,5 +1,12 @@
 # Lessons ledger
 
+2026-11-16, övertagande av 311 (Claude, #809): en kandidat som väntat medan main
+fått högre migrationsnummer måste numreras om före merge; drift-grinden nekar ett
+nummer som inte är högre än föräldrens högsta. Byt alla namn konsekvent och räkna
+om källkontrollens md5 (kroppen innehåller namnen). En ny Supabase-gren ger
+API-rollerna bara Dxtm på tabeller: läs driftens ACL med select och återskapa den
+innan PostgREST-prov, annars blir provet ett falskt rött "permission denied".
+
 2026-11-16, isolerat prov E1 (Claude, #834): klassa SQL-literalers effektiva
 värde efter PostgreSQLs lexikala sammanfogning (strängar med radbrytning emellan
 är en literal); tokenvis granskning av första delen räcker inte. Lita aldrig

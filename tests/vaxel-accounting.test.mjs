@@ -43,10 +43,10 @@ for(const scenario of ['ok','duplicate','lost-rpc','wrong-attempt','wrong-http',
     const reservations=[],patches=[],calls=[];let skipped=0;
     const price={provider:'anthropic',model:'test-model',tier:'standard',aktiv:true,
       sek_per_mtok_in:10,sek_per_mtok_out:30};
-    const proofId='00000000-0000-4000-8000-000000000311';
+    const proofId='00000000-0000-4000-8000-000000000324';
     const policy={policy_version:1,generation:1,adapter_revision:AVAILABILITY_REVISION,mode:'enforce',attestations:[{
       workspace:'zeus',provider:'anthropic',model:'test-model',receipt_id:proofId,
-      price_snapshot:{checked_at:new Date().toISOString(),source_ref:'https://example.invalid/311-price',price}}]};
+      price_snapshot:{checked_at:new Date().toISOString(),source_ref:'https://example.invalid/324-price',price}}]};
     globalThis.fetch=async(url,init={})=>{
       const selection=selectionFixture(url,init);if(selection)return selection;
       const u=new URL(url),p=init.body?JSON.parse(init.body):{};
@@ -63,7 +63,7 @@ for(const scenario of ['ok','duplicate','lost-rpc','wrong-attempt','wrong-http',
       if(path==='zeus_vaxel_log'&&u.searchParams.get('id')===`eq.${proofId}`)return Response.json([{
         id:proofId,workspace_id:'ws',provider:'anthropic',model:'test-model',status:'klar',tokens_in:1,tokens_out:1,
         kostnad_sek:0.0001,fel:null,created_at:new Date(Date.now()-1000).toISOString()}]);
-      if(path==='zeus_vaxel_reservera_311') {
+      if(path==='zeus_vaxel_reservera_324') {
         reservations.push(p);
         if(scenario==='rpc-budget'||scenario==='rpc-missing')return Response.json({message:scenario==='rpc-budget'?'budget_spärr: stop':'missing'}, {status:scenario==='rpc-budget'?400:404});
         if(scenario==='v5-no-proof'&&!p.p_v5_verified)return Response.json({message:'zeus_v5_prisbevis_saknas: verifierat pris krävs'},{status:400});
@@ -92,9 +92,9 @@ for(const scenario of ['ok','duplicate','lost-rpc','wrong-attempt','wrong-http',
     };
     const response=await rawHandler(new Request('https://edge.invalid',{method:'POST',headers:{Authorization:'Bearer test-only'},
       body:JSON.stringify({contract_version:2,workspace:'zeus',klass:'granska',trace_id:'payment-test',prompt_version:'test',
-        exekverare:'test',idempotency_key:'logical-request-311',request:{max_tokens:100,messages:[{role:'user',content:'OK'}]}})}));
+        exekverare:'test',idempotency_key:'logical-request-324',request:{max_tokens:100,messages:[{role:'user',content:'OK'}]}})}));
     const body=await response.text();
-    assert.ok(reservations.every(p=>p.p_request_key==='logical-request-311'));
+    assert.ok(reservations.every(p=>p.p_request_key==='logical-request-324'));
     if(['ok','fallback','same-route-retry'].includes(scenario)) {
       assert.equal(response.status,200,body);
       assert.equal(calls.length,scenario==='ok'?1:2);

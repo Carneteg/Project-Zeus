@@ -66,7 +66,7 @@ Deno.test("HTTP request diagnostics reach both settlement and caller, with exist
             const patch = JSON.parse(String(init.body)); patches.push(patch); Object.assign(row, patch);
             return Response.json([row]);
           }
-          if (path === "zeus_vaxel_reservera_311") {
+          if (path === "zeus_vaxel_reservera_324") {
             const payment = JSON.parse(String(init.body));
             assert.equal(payment.p_request_key, "diagnostic-test");
             assert.equal(payment.p_forsok, 1);

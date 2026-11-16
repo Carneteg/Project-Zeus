@@ -1,5 +1,12 @@
 # Växelns betal- och adapterkedja, kandidat 311
 
+## 16 november: omnumrerad till 324 och nativeprovad (Claude)
+
+Kandidaten heter nu migration 324 (`supabase/migrations/324_vaxel_betaladapter.sql`,
+`supabase/rollback/324_vaxel_betaladapter.sql`, `tests/db/payment_adapter_324.*`).
+Avsnitten nedan beskriver samma ändring under namnet 311. Nativeprov, sha256 och
+advisors står i STATUS.json (posten 324) och i LAGE.
+
 ## 15 november: 310:s merge bevarad i ny 311-integration
 
 Under Codex integrationsarbete mergades #799 i en annan process som

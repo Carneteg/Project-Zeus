@@ -1,5 +1,28 @@
 # Läget och planen för Zeus
 
+## 16 november: Växelns betaladapter övertagen av Claude, omnumrerad till 324
+
+Tobias 2026-11-16: Codex är ur loopen, Claude tar över #809 ("Ta över och slutför,
+granska och drift ja"). Codex gren `codex/vaxel-reservation-receipt-20261114`
+(31413c16) är orörd; arbetet går vidare på `claude/311-vaxel-reservation` med main
+`d1ecfebd` inmergad (LESSONS, LAGE och STATUS lösta så att båda sidor står kvar).
+
+Main har 322, och drift-grinden nekar ett migrationsnummer som inte är högre än det
+högsta i föräldern. 323 är upptaget av `claude/323-github-prisrad`, så 311 heter nu
+324 i allt (fil, tabell, RPC, självtest, prov och Växelns anrop). Bara namnen och
+källkontrollens md5 ändrades; logiken är densamma som Codex 311.
+
+Nativeprovet är gjort på en Supabase-gren som rekonstruerades minimalt med driftens
+definitioner (grenar stannar vid 218). Migrationen var byte-lik med filen. RPC-svaret
+med service_role är ett objekt; Växelns kvittokontroller godtar riktiga svar; replay
+och ny HTTP på en reserverad eller avräknad nyckel ger 409; avräkning utan rad eller
+med avvikande värde ger 500; anon och authenticated nekas. Efter återställningen
+nekas service_role och historiken står kvar; ominstallationen ger självtestet 6/6.
+Advisors väntas bli 23/0/160/1 från 22/0/160/1. Grenen är borttagen.
+
+Drift-ja saknas. Ingen PR, ingen DRIFT_JA och ingen Växelpublicering är gjord;
+migrationen ska köras före nya Växeln.
+
 ## 16 november: nattfixen övertagen av Claude, paketerad som migration 322
 
 Tobias 2026-11-16: Codex är ur loopen, Claude tar över nattfixen från början till

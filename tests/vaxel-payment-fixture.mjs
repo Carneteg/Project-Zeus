@@ -5,7 +5,7 @@ export function paymentFixtureHandler(handler) {
     const fixtureFetch=globalThis.fetch;
     globalThis.fetch=async (url,init={}) => {
       const u=new URL(url);
-      if(u.origin==='https://db.invalid' && u.pathname.endsWith('/rpc/zeus_vaxel_reservera_311')) {
+      if(u.origin==='https://db.invalid' && u.pathname.endsWith('/rpc/zeus_vaxel_reservera_324')) {
         const p=JSON.parse(init.body);
         const response=await fixtureFetch('https://db.invalid/rest/v1/zeus_vaxel_log',{
           ...init,body:JSON.stringify(p.p_rad)});

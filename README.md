@@ -1,6 +1,6 @@
 # Project Zeus
 
-> **Betaladapter 311, kandidat 14 november:** Växeln binder request och försöksnummer till en atomisk reservation/logg-INSERT. Dubbletter och obekräftad avräkning stoppar före nya anrop; V5 får egna försöksnycklar och obetalda skips. 197 HTTP-prov och isolerade Postgresprov är gröna. Kräver migration 311 före nya Växeln; inget är infört i drift. [Risk, prov och införande](docs/reviews/VAXEL-BETALADAPTER-311-2026-11-14.md).
+> **Betaladapter 324 (byggd som 311), kandidat 16 november:** Växeln binder request och försöksnummer till en atomisk reservation/logg-INSERT. Dubbletter och obekräftad avräkning stoppar före nya anrop; V5 får egna försöksnycklar och obetalda skips. Omnumrerad till 324 av Claude (main har 322). Nativeprovet på en Supabase-gren är gjort (RPC-svar, 409 vid replay, 500 vid avvikande avräkning, roller, återställning och ominstallation). Kräver migration 324 före nya Växeln; inget är infört i drift. [Risk, prov och införande](docs/reviews/VAXEL-BETALADAPTER-311-2026-11-14.md).
 
 > **SQL 284 i drift, 11 november:** merge- och installationslarm loggas utan automatiska utredningar. Torrkörning och efterprov 6/6; 26 väntande utredningar avbrutna, 82 ärenden stängda med historiken kvar. Molnet är fortsatt pausat och budgeten 5 000 kr. [Verifierat driftkvitto](docs/reviews/MIGRATION-284-DRIFT-2026-11-11.md).
 
