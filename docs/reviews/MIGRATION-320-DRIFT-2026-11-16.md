@@ -99,3 +99,13 @@ select set_config('zeus.drift_ja', '320 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Avläsning i drift (Claude, 2026-11-16 11:13 CET, endast SELECT)
+
+- `supabase_migrations.schema_migrations`: senaste är 20261116100427 `320_cockpit_fraga_uppfoljning`.
+- md5(prosrc) `zeus_cockpit_rapportera_272(jsonb)`: d54dac9330b83520a51bae459411aa4e.
+- md5(prosrc) `zeus_selftest_cockpit_fraga_320`: 48b094344be5f938aa28cc5fe21c72ad.
+- md5(prosrc) `zeus_selftest_mergevakt_cockpit_ja_316`: e4371a03e8b22d8d3e8d3d49431efe32.
+- `zeus_selftest_cockpit_fraga_320()`: 9/9.
+- `zeus_selftest_mergevakt_cockpit_ja_316()`: 25/25.
+- Advisors enligt workflowets efterkontroll: 20/0/160/1 (oförändrat).
