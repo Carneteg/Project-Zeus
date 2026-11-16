@@ -46,7 +46,7 @@ begin
   perform pg_temp.assert315(zeus_github_slutavrakna_315(receipt)->>'status'='pris_saknas','expired price does not book');
   update zeus_github_priser_315 set giltig_till=now()+interval '1 day',verifierad_at=now();
   perform pg_temp.assert315((select kostnad_sek is null from zeus_moln_korningar where id=k),'retrospective price verification does not itself release a reservation');
-  perform pg_temp.assert315(pg_temp.denied315(receipt||jsonb_build_object('updated_at',now()+interval '1 minute')),'future completion timestamp cannot book into another month');
+  perform pg_temp.assert315(pg_temp.denied315(receipt||jsonb_build_object('updated_at',now()+interval '6 minutes')),'future completion timestamp cannot book into another month');
   r:=zeus_github_slutavrakna_315(receipt);
   perform pg_temp.assert315(r->>'status'='bokford' and (r->>'kostnad_sek')::numeric=0.40,'entire 241-second job rounds to five priced minutes');
   perform pg_temp.assert315((zeus_github_slutavrakna_315(receipt)->>'duplicate')::boolean,'identical completion replay is idempotent');

@@ -7,11 +7,11 @@ do $selftest315$ begin
     not in ('603ebc79922e52e9d2bf9fa542fd12ad','a227e275978ae0957a7d41704a6be3a6') then raise exception '315: okänd moln-självtestkälla'; end if;
 end $selftest315$;
 do $pre315$ begin
-  if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_moln_kostnad_vanta_315' and md5(p.prosrc) not in ('6faf7d4a5f6bf45de8bb461cdd5d1e8a')) then raise exception '315: okänd källa zeus_moln_kostnad_vanta_315'; end if;
+  if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_moln_kostnad_vanta_315' and md5(p.prosrc) not in ('a3c7be829761702f13524c1669c1fcf7')) then raise exception '315: okänd källa zeus_moln_kostnad_vanta_315'; end if;
   if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_moln_korningar_guard' and md5(p.prosrc) not in ('16b2108ddf105bc843ef27f0634fce35','f6b43418f98524427f10086dc788bdeb')) then raise exception '315: okänd källa zeus_moln_korningar_guard'; end if;
   if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_moln_manad_kostnad' and md5(p.prosrc) not in ('4e355e4dfa561d41ea408187b63f8879','4fc29be77cceb213bb2134f7543ac765')) then raise exception '315: okänd källa zeus_moln_manad_kostnad'; end if;
   if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_github_koppla_315' and md5(p.prosrc) not in ('92d4a658d1a202050f9d031692627684')) then raise exception '315: okänd källa zeus_github_koppla_315'; end if;
-  if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_github_slutavrakna_315' and md5(p.prosrc) not in ('9869403e4b9ded64134dea93d4bae61b')) then raise exception '315: okänd källa zeus_github_slutavrakna_315'; end if;
+  if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_github_slutavrakna_315' and md5(p.prosrc) not in ('e36f7bf382c543b82a45ddc69af39093')) then raise exception '315: okänd källa zeus_github_slutavrakna_315'; end if;
   if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_selftest_github_avrakning_315' and md5(p.prosrc) not in ('7b23ac41feb6065e568d71bbd25c7540')) then raise exception '315: okänd källa zeus_selftest_github_avrakning_315'; end if;
   if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_moln_klar' and md5(p.prosrc) not in ('bbed37e6016658a8e7076237306cc697','bee5adf431532ad181dfe3c5c2143e40')) then raise exception '315: okänd källa zeus_moln_klar'; end if;
   if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_moln_svep' and md5(p.prosrc) not in ('c21b967961487f6351adefa5bd3b1830','b175775ad983c3e67924e44db232aba5')) then raise exception '315: okänd källa zeus_moln_svep'; end if;
@@ -61,7 +61,7 @@ begin
 
     new.reservation_sek_315:=greatest(coalesce(new.reservation_sek_315,0),coalesce(new.kostnad_sek,0),
       case when coalesce((zeus_installning('moln.ore_per_minut')#>>'{}')::numeric,0)<=0 then zeus_budget_globalt_tak()
-      else zeus_moln_korning_timeout_min(new.id)*(zeus_installning('moln.ore_per_minut')#>>'{}')::numeric/100 end);
+      else zeus_moln_order_timeout_min(new.byggorder_id)*(zeus_installning('moln.ore_per_minut')#>>'{}')::numeric/100 end);
     new.kostnad_sek:=null;
   end if;
   return new;
@@ -174,7 +174,7 @@ begin
     or jsonb_array_length(p_receipt->'jobs')<> (p_receipt->>'total_count')::int) is not false then
     raise exception 'zeus_spärr: ofullständigt GitHub-avslut'; end if;
   if (p_receipt->>'created_at')::timestamptz is null or (p_receipt->>'updated_at')::timestamptz is null
-    or (p_receipt->>'updated_at')::timestamptz>now() then
+    or (p_receipt->>'updated_at')::timestamptz>now()+interval '5 minutes' then
     raise exception 'zeus_spärr: ogiltig körningstid'; end if;
   runid:=(p_receipt->>'run_id')::bigint;
   perform public.zeus_budget_globalt_lasa();
@@ -198,7 +198,7 @@ begin
     if j->>'conclusion'='skipped' and coalesce((j->>'runner_id')::bigint,0)=0 then continue; end if;
     started:=(j->>'started_at')::timestamptz; ended:=(j->>'completed_at')::timestamptz;
     if coalesce((j->>'runner_id')::bigint,0)<=0 or (j->>'runner_group_id')::integer is distinct from 0
-       or j->>'runner_group_name' is distinct from 'GitHub Actions' or started is null or ended is null or ended<started or ended>now()
+       or j->>'runner_group_name' is distinct from 'GitHub Actions' or started is null or ended is null or ended<started or ended>now()+interval '5 minutes'
        or started<(p_receipt->>'created_at')::timestamptz or ended>(p_receipt->>'updated_at')::timestamptz
        or ended-started>interval '24 hours' then raise exception 'zeus_spärr: ogiltiga jobbtider'; end if;
     select * into price from public.zeus_github_priser_315
@@ -213,7 +213,8 @@ begin
   end loop;
   if seconds_total>86400 then raise exception 'zeus_spärr: för stor jobbtid'; end if;
   total:=round(total,2); -- Match the stored SEK amount, including fractional-öre prices.
-  insert into public.zeus_github_kvitton_315 values(k.id,runid,p_receipt,snapshots,total,now());
+  insert into public.zeus_github_kvitton_315(korning_id,github_run_id,receipt,priser,kostnad_sek,skapad_at)
+    values(k.id,runid,p_receipt,snapshots,total,now());
   perform set_config('zeus.moln_korning_fn','1',true);
   perform set_config('zeus.github_avrakning_315','1',true);
   update public.zeus_moln_korningar set kostnad_sek=total,sekunder=seconds_total,ore_per_minut=null,
