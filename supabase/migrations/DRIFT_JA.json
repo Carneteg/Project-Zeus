@@ -382,6 +382,12 @@
       "citat": "Ja, driftsätt 319",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-16 (cirka 21:40 CET 15 nov) efter merge av #832 (squash 98ee8125; Codex-chattens läsning 6900889167 utan blockerande fynd och grön CI 43754472844 på exakt head 8e9e30cf). Avgränsad till oförändrad SQL 319 med nedanstående SHA256: källkontroll först (kräver 318 i drift), ny tabell zeus_projektanalys_fortsattning med RLS och index, trigger för omförsök på agent_tasks, fyra ersatta 318-funktioner, tillägg i 237:s självtest och ny signatur zeus_projektanalys_delsvar_spara(uuid,text,uuid). Driftregel: vid återställning rullas workern tillbaka först. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "f1cc407519799d06ea496d623da541132f88e0d6edef2e59b79033c9f889abf6"
+    },
+    "320": {
+      "datum": "2026-11-16",
+      "citat": "Ja, merga och driftsätt 320",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-16 (cirka 10:10 CET) på frågan om merge och drift av #842. #842 mergad som 3b27a2ab efter fristående Claude-granskning GODKÄNN på b2be2535 (6911565576; mandat 2026-11-16, docs/SAMARBETE.md) och grön CI på exakt head 759c8e33 (main inmergad). C-listad (Cockpits ägarfrågor), därför Tobias eget ja per migration. Avgränsad till oförändrad SQL 320 med nedanstående SHA256: källkontroll först (kräver 316 och 317 i drift), ersätter zeus_cockpit_rapportera_272 och 316:s självtest, nytt zeus_selftest_cockpit_fraga_320; skriver inga rader, ingen EXECUTE. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "8c708071a3f8470f004033aa8da517244b046ea9df9425e2bed1a005fc4a4ddb"
     }
   },
   "readback_environment_audit": {

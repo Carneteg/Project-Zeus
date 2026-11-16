@@ -1,7 +1,7 @@
 #!/bin/sh
 # 322: nattkörningens isolering, i en kastbar kopia av kedjan (anropas sist av tests/db/selftest.sh).
-#   $1 kedjans databas, $2 supabase/migrations/322_natt_isolering.sql, $3 repots rot, $4 319:s och $5 299:s migration
-#   (kedjan prövar 299 och 319 bara i kopior; här installeras de först, som i drift).
+#   $1 kedjans databas, $2 supabase/migrations/322_natt_isolering.sql, $3 repots rot, $4 319:s, $5 299:s och $6 320:s
+#   migration (kedjan prövar 299, 319 och 320 bara i kopior; här installeras de först, som i drift).
 # Kedjan har ingen pg_cron: bytet av cronjobbet hoppas över och prövas i paketets prov
 # (docs/reviews/nightly-isolation-2026-11-15/, tests/test_nightly_isolation.py).
 #   1. 322 i en transaktion (som driftflödet), självtestet 10/10 och inställningstestet 19/19 (st322:10/10, inst:19/19).
@@ -11,13 +11,14 @@
 #   4. Återställningen: schemat och självtestet borta, inställningstestet är versionen före 322 (aaaca1c1…).
 #   5. 322 igen efter återställningen: självtestet 10/10.
 set -eu
-DB="$1"; M322="$2"; REPO="$3"; M319="$4"; M299="$5"
+DB="$1"; M322="$2"; REPO="$3"; M319="$4"; M299="$5"; M320="$6"
 Q="psql -X -v ON_ERROR_STOP=1 -q -A -t"
 db="${DB}_322_$$"
 createdb --template="$DB" -- "$db"
 trap 'dropdb --if-exists -- "$db" >/dev/null 2>&1 || true' EXIT
 $Q -1 -d "$db" -f "$M299" >/dev/null
 $Q -1 -d "$db" -f "$M319" >/dev/null
+$Q -1 -d "$db" -f "$M320" >/dev/null
 fail() { echo "322: $*" >&2; exit 1; }
 st() {
   $Q -d "$db" -c "select 'st322:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_natt_isolering_322()" \

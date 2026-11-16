@@ -268,6 +268,7 @@ m299=""
 m302=""
 m303=""
 m319=""
+m320=""
 m322=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -290,6 +291,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 319 ersätter fyra av 318:s funktioner, och 318:s återställning kräver 318:s källor; 319 prövas därför sist, efter
   # 318:s prov, i kastbara kopior (se slutet). Självtesterna ovan körs med 318 som i drift i dag.
   if [ "$(basename "$f")" = "319_rapport_uppfoljning.sql" ]; then m319="$f"; continue; fi
+  # 320 ersätter 316:s rapport och 316:s självtest, och 316:s prov ovan (återställningen till 277) kräver 316:s källor;
+  # 320 prövas därför sist, i kastbara kopior (se slutet).
+  if [ "$(basename "$f")" = "320_cockpit_fraga_uppfoljning.sql" ]; then m320="$f"; continue; fi
   # 322 (nattkörningens isolering) tar in hela självtestkatalogen och kräver 319; den prövas allra sist (se slutet).
   if [ "$(basename "$f")" = "322_natt_isolering.sql" ]; then m322="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
@@ -1917,9 +1921,86 @@ if [ "$l319" = "ja:nekad:0" ] && [ "$l319m" = "nej:sparad:1" ]; then
 else
   echo "319 låset: $l319, mutation: $l319m" >&2; fail=1
 fi
+# 320: uppföljningen av 316 (Qodos fynd på #827 och #828): Cockpits ägarfråga visar aldrig fel rekommendation och
+# skapas aldrig dold. Körs sist, på kedjan med 316 och 317 som i drift. I en kastbar kopia: 320, självtestet 9/9,
+# 316:s självtest 25/25 med 320, mutationsprovet (tests/db/cockpit_fraga_320.sql), återställningen (316:s rapport och
+# självtest ordagrant, 316:s självtest 25/25), återställningen igen utan ersättning, två körningar av 320, självtestet
+# igen och varje självtest i kedjan med 320 (som nattkörningen: inget som var grönt utan 320 blir rött).
+if [ -z "$m320" ]; then echo "320 saknas i kedjan" >&2; fail=1; fi
+db320="${DB}_320_$$"
+createdb --template="$DB" -- "$db320"
+st320="select 'st320:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_cockpit_fraga_320();"
+st316c="select 'st316:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_mergevakt_cockpit_ja_316();"
+lage320="(select md5(prosrc) || ':' || proacl::text from pg_proc where oid = 'zeus_cockpit_rapportera_272(jsonb)'::regprocedure) || ':' || (select md5(prosrc) || ':' || proacl::text from pg_proc where oid = 'zeus_selftest_mergevakt_cockpit_ja_316()'::regprocedure) || ':' || (to_regprocedure('zeus_selftest_cockpit_fraga_320()') is not null)::text"
+r320fore=$(roda319 "$db320")
+f320=$(psql -X -q -A -t -d "$db320" -c "select $lage320")
+if ! a320=$({ cat "$m320"; echo;
+            echo "$st320"; echo "$st316c";
+            cat "$DIR/cockpit_fraga_320.sql"; echo;
+            cat "$REPO/supabase/rollback/320_cockpit_fraga_uppfoljning.sql"; echo;
+            echo "select 'efter_ater:' || $lage320;"; echo "$st316c";
+            cat "$REPO/supabase/rollback/320_cockpit_fraga_uppfoljning.sql"; echo;
+            echo "select 'efter_ater2:' || $lage320;";
+            cat "$m320"; echo; cat "$m320"; echo;
+            echo "select 'efter_om:' || $lage320;";
+            echo "$st320"; } \
+          | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$db320" 2>&1); then
+  echo "320 mutationsprov, återställning och omkörning misslyckades: $a320" >&2; fail=1
+fi
+r320=$(nyroda319 "$r320fore" "$(roda319 "$db320")" "$db320" | tr '\n' ';')
+dropdb -- "$db320"
+n320=$(printf '%s\n' "$a320" | grep -c ' fångas av ' || true)
+v320=$(grep -cE '^select pg_temp\.(mutera320|rott)\(' "$DIR/cockpit_fraga_320.sql")
+ny320=$(printf '%s' "$f320" | sed 's/^ec16b816d863d0c880bd8ee116a9e63c:/d54dac9330b83520a51bae459411aa4e:/; s/:7fe0565892f30002815faf0c1e3b16db:/:e4371a03e8b22d8d3e8d3d49431efe32:/; s/:false$/:true/')
+if [ "${f320%%:*}" = "ec16b816d863d0c880bd8ee116a9e63c" ] && [ "${f320##*:}" = "false" ] \
+   && [ "$(printf '%s\n' "$a320" | grep -cx 'st320:9/9')" = "2" ] && [ "$n320" = "$v320" ] \
+   && [ "$(printf '%s\n' "$a320" | grep -cx 'st316:25/25')" = "2" ] && [ -z "$r320" ] \
+   && printf '%s\n' "$a320" | grep -qxF "efter_ater:$f320" \
+   && printf '%s\n' "$a320" | grep -qxF "efter_ater2:$f320" \
+   && printf '%s\n' "$a320" | grep -qxF "efter_om:$ny320"; then
+  echo "320: självtest 9/9, 316:s självtest 25/25 med 320, mutationsprov $n320/$v320, återställning till 316 (316:s självtest 25/25), återställning igen, omkörning x2, självtest 9/9, inget självtest i kedjan rött med 320 som var grönt utan (röda redan före i kopian: $(printf '%s' "$r320fore" | tr '\n' ' '))"
+else
+  echo "320 (mutationsprov $n320/$v320, före $f320, väntat efter $ny320, röda självtest:${r320:- inga}): $a320" >&2; fail=1
+fi
+# Okänd källa: en ändrad kommentar i 316:s rapport stoppar 320 före allt; en ändrad 320-rapport stoppar återställningen;
+# ett ändrat 320-självtest stoppar både en ny körning och återställningen. Läget är oförändrat efteråt. Mutation: utan
+# kontrollen av självtestet (raden "-- egen320:sjalvtest" blir "if false") går körningen igenom.
+prov320k() {
+  # $1 fil, $2 sql som ändrar en källa, $3 installera 320 först (ja/nej), $4 mutation (ja/nej)
+  dbk="${DB}_320k_$$"
+  createdb --template="$DB" -- "$dbk"
+  if [ "$3" = "ja" ]; then $Q -d "$dbk" -f "$m320" >/dev/null; fi
+  $Q -d "$dbk" -c "$2" >/dev/null
+  kf=$(psql -X -q -A -t -d "$dbk" -c "select $lage320")
+  if [ "$4" = "ja" ]; then
+    kalla=$(sed 's/^\( *\)if .* then  -- egen320:sjalvtest$/\1if false then/' "$1")
+    [ "$(printf '%s\n' "$kalla" | grep -c -- '-- egen320:sjalvtest$')" = "0" ] || kalla="select 'mutationen hittade ingen rad' / 0;"
+  else
+    kalla=$(cat "$1")
+  fi
+  if ku=$(printf '%s\n' "$kalla" | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$dbk" 2>&1); then
+    utf="gick igenom"
+  else
+    case "$ku" in *"okänd källtext"*) utf="stannade" ;; *) utf="föll av annat skäl: $ku" ;; esac
+  fi
+  ke=$(psql -X -q -A -t -d "$dbk" -c "select $lage320")
+  dropdb -- "$dbk"
+  if [ "$utf" = "stannade" ] && { [ -z "$kf" ] || [ "$kf" != "$ke" ]; }; then utf="stannade men läget ändrades ($kf -> $ke)"; fi
+  echo "$utf"
+}
+andra316r="do \$m\$ begin execute replace(pg_get_functiondef('zeus_cockpit_rapportera_272(jsonb)'::regprocedure), '-- 316 (Codex/Qodo på #827)', '-- 316 (ändrad)'); end \$m\$"
+andra320r="do \$m\$ begin execute replace(pg_get_functiondef('zeus_cockpit_rapportera_272(jsonb)'::regprocedure), '-- 320 (Qodo Medium på #827)', '-- 320 (ändrad)'); end \$m\$"
+andra320s="do \$m\$ begin execute replace(pg_get_functiondef('zeus_selftest_cockpit_fraga_320()'::regprocedure), '-- 1: källorna.', '-- 1: ändrad.'); end \$m\$"
+ater320="$REPO/supabase/rollback/320_cockpit_fraga_uppfoljning.sql"
+k320="$(prov320k "$m320" "$andra316r" nej nej)|$(prov320k "$ater320" "$andra320r" ja nej)|$(prov320k "$m320" "$andra320s" ja nej)|$(prov320k "$ater320" "$andra320s" ja nej)|$(prov320k "$m320" "$andra320s" ja ja)|$(prov320k "$ater320" "$andra320s" ja ja)"
+if [ "$k320" = "stannade|stannade|stannade|stannade|gick igenom|gick igenom" ]; then
+  echo "320: en okänd källa stoppar 320 och återställningen före allt utan att något ändras (4/4), mutationsprov 2/2"
+else
+  echo "320 okänd källa: $k320" >&2; fail=1
+fi
 # 322: nattkörningens isolering (veckopunkt 4; Codex kandidat 5e93b40c, numrerad av Claude). Sist, i en kastbar kopia
 # med 319 som i drift: självtestet 10/10, inställningstestet 19/19, ett riktigt pass med underhållskommandot, spärren
 # mot en andra körning, återställningen och en ny körning (tests/db/natt_isolering_322.sh).
 if [ -z "$m322" ]; then echo "322 saknas i kedjan" >&2; fail=1
-elif ! sh "$DIR/natt_isolering_322.sh" "$DB" "$m322" "$REPO" "$m319" "$m299"; then echo "prov 322 misslyckades" >&2; fail=1; fi
+elif ! sh "$DIR/natt_isolering_322.sh" "$DB" "$m322" "$REPO" "$m319" "$m299" "$m320"; then echo "prov 322 misslyckades" >&2; fail=1; fi
 exit $fail
