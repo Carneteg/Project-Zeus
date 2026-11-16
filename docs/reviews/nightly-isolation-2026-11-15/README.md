@@ -5,6 +5,55 @@ Byggare och intern verifierare: Codex. Detta är ett onumrerat granskningspaket,
 inte en installerad migration, slutgranskning eller ett införande-ja.
 Skrivclaim: [#143/6892024513](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6892024513).
 
+## 16 november: Claude tar över, numrerad som migration 322
+
+Tobias 2026-11-16: Codex är ur loopen och Claude tar ansvar från början till slut
+("Ta över allt"). Codex gren `codex/nightly-isolation-20261115` (head `5e93b40c`)
+är orörd; arbetet fortsätter på `claude/nattfix-isolering` med main `26132a0d`
+inmergad (N10). Avsnitten nedan om 16 november ersätter det som står om PR-kö,
+onumrerat paket och Codex som ägare längre ned; resten är historik.
+
+**Införandeväg.** Runnern, inställningstestet och bytet av cronjobbet är
+produktions-SQL. De är numrerade som `supabase/migrations/322_natt_isolering.sql`
+(byte-lika med `runner.sql`, `settings.sql` och `cutover.sql` utan deras
+inledande kommentarer, provat i `tests/test_migration_322.py`), med
+återställningen `supabase/rollback/322_natt_isolering.sql` (`rollback.sql` och
+`settings-rollback.sql` och därefter schemat bort). 322 körs bara genom det vanliga
+driftflödet (`zeus-drift-godkand.yml`) efter Tobias hashbundna ja i `DRIFT_JA.json`.
+Paketets SQL-filer ska inte köras för sig.
+
+**Rättningar efter Claudes granskning av 5e93b40c:**
+- **N8.** Acceptansprovet avbryter efter 205 av 206 steg, före 226:s sena
+  inventeringssteg och före `finish`. Passkontrollen ska då ligga i Sites 200-fönster.
+  Mutanten X5 (inget `legacy_guard` efter ett ordinarie svitsteg) körs i samma prov och
+  ska ge 0 kontroller i fönstret; den fångas nu.
+- **N9.** `legacy_guard` ger inte en passkontroll grönt när samma Stockholmsdag redan
+  har en röd passkontroll (`same_day_red_pass`). Ett godkänt omkörningspass efter ett
+  misslyckat visar därför rött även i Sites, som i `zeus_driftstatus`,
+  `zeus_drift_dygn` och `zeus_audit`. Passets egen bedömning och cron-utfallet är
+  oförändrade. Provat med en mutant utan villkoret.
+- **Bytet utan pg_cron.** `cutover.sql` och `rollback.sql` hoppar över jobbsteget när
+  `cron.job` saknas och pg_cron inte är installerat (testkedjan). Med pg_cron installerat
+  och utan jobbtabell stoppar de.
+
+**N2, varför prognosvägen syns vid 120 s (läst med select i drift 16 november).**
+Nattens gamla kommando kör alla sviter i en sats, och postgres-rollens
+`statement_timeout` är 2 min. Den 10 november tog hela natten 44,8 s (run 40885);
+från 11 november faller varje natt efter exakt 120,0 s. Mellan de två nätterna
+installerades bland annat 279 (`objektivt_modellval`, 2026-11-10 16:24), som gör
+`zeus_granskare_kandidater` och `zeus_modell_ranking` till en del av många sviter.
+Mätt läsande i drift: `zeus_bygg_tokenunderlag` 4,5 ms (3 988 rader i
+`zeus_vaxel_log`), `zeus_modell_prognos_sek` för alla 28 modeller 90 ms,
+`zeus_granskare_kandidater()` 0,67 s per anrop. Ingen enskild funktion är
+patologisk; stacken visar prognosvägen för att det är där natten tillbringar mest
+tid när satsens 120 s tar slut. Grundorsaken är summan i en enda sats, och den
+åtgärdas av 322 (120 s per svit). En optimering av prognosvägen (till exempel att
+`zeus_modell_prognos_sek` läser tokenunderlaget en gång i stället för två) ändrar
+körvägen för modellval och kostnadsprognos och görs inte här; den bör bli ett eget
+ärende om sviternas körtid i drift visar att det behövs.
+
+**Prov 16 november (Claude, PG16):** se PR:en för `claude/nattfix-isolering`.
+
 ## H2 efter intern slutkontroll, 15 november
 
 [Det reproducerade midnattsfelet på347e28ae](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6899528181)

@@ -268,6 +268,7 @@ m299=""
 m302=""
 m303=""
 m319=""
+m322=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 276 changes the historical reviewer assertions. Run all retained legacy
@@ -289,6 +290,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 319 ersätter fyra av 318:s funktioner, och 318:s återställning kräver 318:s källor; 319 prövas därför sist, efter
   # 318:s prov, i kastbara kopior (se slutet). Självtesterna ovan körs med 318 som i drift i dag.
   if [ "$(basename "$f")" = "319_rapport_uppfoljning.sql" ]; then m319="$f"; continue; fi
+  # 322 (nattkörningens isolering) tar in hela självtestkatalogen och kräver 319; den prövas allra sist (se slutet).
+  if [ "$(basename "$f")" = "322_natt_isolering.sql" ]; then m322="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -1914,4 +1917,9 @@ if [ "$l319" = "ja:nekad:0" ] && [ "$l319m" = "nej:sparad:1" ]; then
 else
   echo "319 låset: $l319, mutation: $l319m" >&2; fail=1
 fi
+# 322: nattkörningens isolering (veckopunkt 4; Codex kandidat 5e93b40c, numrerad av Claude). Sist, i en kastbar kopia
+# med 319 som i drift: självtestet 10/10, inställningstestet 19/19, ett riktigt pass med underhållskommandot, spärren
+# mot en andra körning, återställningen och en ny körning (tests/db/natt_isolering_322.sh).
+if [ -z "$m322" ]; then echo "322 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/natt_isolering_322.sh" "$DB" "$m322" "$REPO" "$m319" "$m299"; then echo "prov 322 misslyckades" >&2; fail=1; fi
 exit $fail

@@ -75,9 +75,31 @@ def main():
     step = 'BEGIN;SELECT zeus_natt.step();COMMIT;'
     finish = 'BEGIN;SELECT zeus_natt.finish();COMMIT;SELECT zeus_natt.assert_passed();'
 
-    def install():
+    def install(runner=None):
         sql('drop schema if exists zeus_natt cascade;drop schema public cascade;create schema public;' + fixture)
-        sql((PACKAGE / 'runner.sql').read_text())
+        sql(runner or (PACKAGE / 'runner.sql').read_text())
+
+    def mutant(before, after):
+        text = (PACKAGE / 'runner.sql').read_text()
+        if text.count(before) != 1:
+            raise AssertionError('mutation anchor must occur exactly once: ' + before[:60])
+        return text.replace(before, after)
+
+    def sites_window():
+        return json.loads(value("""with recent as (
+          select * from zeus_selftest_logg order by kord_at desc limit 200
+        ), latest as (
+          select distinct on(funktion) * from recent order by funktion,kord_at desc
+        ) select jsonb_build_object('rows',(select count(*)from recent),
+          'controls',(select count(*)from latest where funktion='zeus_natt_pass'),
+          'red',(select count(*)from latest where ok<totalt),
+          'early_failure_visible',exists(select 1 from recent where funktion='zeus_selftest_00_ordinary'))"""))
+
+    def growth():
+        sql("""do $$begin for n in 1..203 loop
+          execute format('create function public.zeus_selftest_10_growth_%s() returns table(test text,ok bool,detalj text) language sql as %L',
+            lpad(n::text,3,'0'), 'select ''growth fixture'',true,''ok''');
+          end loop;end$$;""")
 
     def observe(label, command=None, status='failed', green=False):
         result = sql(command or value('select zeus_natt.command()'), ok=False)
@@ -225,6 +247,55 @@ def main():
                 check('cross-day refresh preserves both Stockholm dates', value("""select
                   count(distinct(kord_at at time zone 'Europe/Stockholm')::date)=2
                   and bool_and(ok<totalt) from zeus_selftest_logg where funktion='zeus_natt_pass'""") == 't')
+        # N8 (Claude 5e93b40c, mutant X5): the refresh after each ordinary
+        # suite step must itself keep the control inside the Sites window.
+        # Interrupt after 205 of 206 steps, before 226's late inventory step
+        # and before finish, so no other guard call can hide its removal.
+        step_guard = """    status=case when state='catalog_changed' then 'catalog_changed' else status end where id=r.id;
+  perform zeus_natt.legacy_guard(r.id);"""
+        n8_message = prefix + step * 205 + 'select 1/0;'
+        report['step_guard'] = {}
+        for label, runner in (('candidate', None),
+                              ('mutant_no_guard_after_suite_step',
+                               mutant(step_guard, step_guard.replace('\n  perform zeus_natt.legacy_guard(r.id);', '')))):
+            install(runner)
+            growth()
+            observe('n8_' + label, n8_message, status='running')
+            check('n8_' + label + ' late inventory not reached',
+                  value("select count(*) from zeus_natt.result where funktion='zeus_selftest_utforska_226'") == '0')
+            report['step_guard'][label] = sites_window()
+        candidate, weakened = report['step_guard']['candidate'], report['step_guard']['mutant_no_guard_after_suite_step']
+        check('N8 control visible after ordinary suite steps', candidate['rows'] == 200
+              and candidate['controls'] == 1 and candidate['red'] >= 1 and not candidate['early_failure_visible'])
+        check('N8 mutant without step guard detected', weakened['controls'] == 0)
+        report['step_guard']['mutant_detected'] = True
+        # N9: a failed pass followed by a passed pass on the same Stockholm day.
+        # Sites keeps the newest row per function; the day stays red there too.
+        n9_guard = """          and not exists(select 1 from public.zeus_selftest_logg o
+            where o.funktion='zeus_natt_pass' and o.id<>l.id and o.ok<o.totalt
+              and (o.kord_at at time zone 'Europe/Stockholm')::date =
+                  (l.kord_at at time zone 'Europe/Stockholm')::date) then 1 else 0 end,"""
+        report['same_day_rerun'] = {}
+        for label, runner in (('candidate', None),
+                              ('mutant_rerun_hides_red_pass', mutant(n9_guard, '          then 1 else 0 end,'))):
+            install(runner)
+            sql("update fixture set mode='ordinary_failed';")
+            first = sql(value('select zeus_natt.command()'), ok=False)
+            check('n9_' + label + ' first pass fails', first.returncode != 0)
+            sql("update fixture set mode='passed';")
+            second = sql(value('select zeus_natt.command()'), ok=False)
+            a = json.loads(value('select zeus_natt.assessment(' + latest + ')'))
+            check('n9_' + label + ' rerun itself passes', a['status'] == 'passed' and second.returncode == 0)
+            report['same_day_rerun'][label] = {
+                'window': sites_window(),
+                'controls': json.loads(value("select jsonb_agg(jsonb_build_object('ok',ok,'same_day_red_pass',fel->0->'same_day_red_pass') order by kord_at) from zeus_selftest_logg where funktion='zeus_natt_pass'")),
+                'day_all_green': value('select bool_and(ok=totalt) from zeus_selftest_logg') == 't'}
+        rerun = report['same_day_rerun']['candidate']
+        check('N9 rerun keeps Sites red like the day consumers', rerun['window']['red'] >= 1
+              and rerun['controls'] == [{'ok': 0, 'same_day_red_pass': False}, {'ok': 0, 'same_day_red_pass': True}]
+              and not rerun['day_all_green'])
+        check('N9 mutant detected', report['same_day_rerun']['mutant_rerun_hides_red_pass']['window']['red'] == 0)
+        report['same_day_rerun']['mutant_detected'] = True
         install()
         report['midnight'] = exercise_midnight(sql, PACKAGE)
         check('H2 midnight scenarios and separate-clock mutant', report['midnight']['passed']

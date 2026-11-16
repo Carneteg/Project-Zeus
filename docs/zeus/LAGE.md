@@ -1,5 +1,26 @@
 # Läget och planen för Zeus
 
+## 16 november: nattfixen övertagen av Claude, paketerad som migration 322
+
+Tobias 2026-11-16: Codex är ur loopen, Claude tar över nattfixen från början till
+slut ("Ta över allt"). Codex gren `codex/nightly-isolation-20261115` (5e93b40c) är
+orörd; arbetet går vidare på `claude/nattfix-isolering`, med main `26132a0d`
+inmergad (konflikterna i LAGE och IDEKO lösta så att båda sidor står kvar).
+
+Produktionen är oförändrad: natten faller fortfarande efter 120 s (run 73795,
+16 november 02:15–02:17 UTC), senaste rad i `zeus_selftest_logg` är 10 november.
+Läst med select: hela natten tog 44,8 s den 10 november och slog i 120 s från den
+11:e, efter bland annat 279. Ingen enskild prognosfunktion är långsam (N2, se
+[paketet](../reviews/nightly-isolation-2026-11-15/README.md)); summan i en sats är felet.
+
+Runner, inställningstest och cronbyte är nu `supabase/migrations/322_natt_isolering.sql`
+med återställning, självtestet `zeus_selftest_natt_isolering_322`, STATUS (`ej_i_drift`),
+`tests/test_migration_322.py` och ett prov sist i `tests/db/selftest.sh`. N8 (mutant X5)
+fångas av acceptansprovet och N9 (omkörning samma dag) är rättad. Införande bara genom
+`zeus-drift-godkand` efter Tobias hashbundna ja i `DRIFT_JA.json`; återställningen tar
+bort schemat zeus_natt med dess kvitton (destruktiv, kräver Tobias). Utkast-PR, CI och
+granskning av slutversionen återstår. Claude äger.
+
 ## 15 november: M1 beslutad och införd i nattkandidaten — Codex
 
 **Senaste byggsteg, H2:** [midnattsracet på347e28ae](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6899528181)

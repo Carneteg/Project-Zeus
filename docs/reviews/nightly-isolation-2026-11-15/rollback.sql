@@ -3,6 +3,13 @@
 do $rollback$
 declare i zeus_natt.installation; j record;
 begin
+  if to_regclass('cron.job') is null then
+    if exists(select 1 from pg_extension where extname='pg_cron') then
+      raise exception 'nightly_rollback_cron_job_table_missing';
+    end if;
+    raise notice 'nightly_rollback_skipped_without_pg_cron';
+    return;
+  end if;
   if not exists(select 1 from pg_proc where oid=to_regprocedure('public.zeus_kor_sjalvtester_natt()')
       and md5(prosrc)='73347d9a394fb224628ca28965f41eab' and not prosecdef) then
     raise exception 'nightly_rollback_legacy_source_changed';

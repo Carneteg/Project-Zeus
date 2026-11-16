@@ -170,20 +170,31 @@ begin
       where funktion='zeus_natt_pass' and fel @> identity
         and (kord_at at time zone 'Europe/Stockholm')::date =
             (guard_at at time zone 'Europe/Stockholm')::date);
-  update public.zeus_selftest_logg
+  update public.zeus_selftest_logg l
     -- Sites reads only the latest 200 rows. Keep today's control newer than
     -- the suite receipts, including after a failed/unfinished large pass.
     -- Prior Stockholm-day controls must retain their original day (H1).
-    set kord_at=case when (kord_at at time zone 'Europe/Stockholm')::date =
+    set kord_at=case when (l.kord_at at time zone 'Europe/Stockholm')::date =
             (guard_at at time zone 'Europe/Stockholm')::date
-          then guard_at else kord_at end,
+          then guard_at else l.kord_at end,
+        -- N9: Sites shows only the newest row per function. A passed rerun must
+        -- not hide a red pass control from the same Stockholm day, which the
+        -- day/audit consumers still count. The day stays red in every reader.
         ok=case when r.status='passed' and r.finished_at is not null
-          and zeus_natt.assessment(r.id)->>'status'='passed' then 1 else 0 end,
+          and zeus_natt.assessment(r.id)->>'status'='passed'
+          and not exists(select 1 from public.zeus_selftest_logg o
+            where o.funktion='zeus_natt_pass' and o.id<>l.id and o.ok<o.totalt
+              and (o.kord_at at time zone 'Europe/Stockholm')::date =
+                  (l.kord_at at time zone 'Europe/Stockholm')::date) then 1 else 0 end,
         fel=jsonb_build_array(jsonb_build_object('pass_id',r.id,'control','nightly_pass',
           'reason','nightly_pass_'||case when r.status='running' then 'incomplete' else r.status end,
           'completed',r.next_index,'expected',jsonb_array_length(r.targets),
+          'same_day_red_pass',exists(select 1 from public.zeus_selftest_logg o
+            where o.funktion='zeus_natt_pass' and o.id<>l.id and o.ok<o.totalt
+              and (o.kord_at at time zone 'Europe/Stockholm')::date =
+                  (l.kord_at at time zone 'Europe/Stockholm')::date),
           'assessment',case when r.finished_at is not null then zeus_natt.assessment(r.id) end))
-    where funktion='zeus_natt_pass' and fel @> identity;
+    where l.funktion='zeus_natt_pass' and l.fel @> identity;
 end $$;
 
 create function zeus_natt.start() returns void

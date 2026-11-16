@@ -46,6 +46,14 @@ class NightlyIsolation(unittest.TestCase):
             self.assertEqual(window['rows'], 200, scenario)
             self.assertEqual(window['controls'], 1, scenario)
             self.assertEqual(window['red'] == 0, scenario == 'passed_206', scenario)
+        # N8: the guard after an ordinary suite step is itself proven necessary.
+        self.assertEqual(report['step_guard']['candidate']['controls'], 1)
+        self.assertEqual(report['step_guard']['mutant_no_guard_after_suite_step']['controls'], 0)
+        self.assertTrue(report['step_guard']['mutant_detected'])
+        # N9: a passed rerun on the same day does not turn Sites green.
+        self.assertGreaterEqual(report['same_day_rerun']['candidate']['window']['red'], 1)
+        self.assertFalse(report['same_day_rerun']['candidate']['day_all_green'])
+        self.assertEqual(report['same_day_rerun']['mutant_rerun_hides_red_pass']['window']['red'], 0)
         self.assertTrue(report['midnight']['passed'])
         self.assertTrue(report['midnight']['mutant']['detected'])
         self.assertEqual(len(report['midnight']['scenarios']), 4)

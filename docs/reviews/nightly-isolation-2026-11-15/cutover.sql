@@ -11,6 +11,15 @@ revoke all on zeus_natt.installation from public, anon, authenticated, service_r
 do $cutover$
 declare j record; cmd text;
 begin
+  -- 322 in the test chain: plain PostgreSQL has no pg_cron and no job table.
+  -- With pg_cron installed (Supabase) a missing job table is an error.
+  if to_regclass('cron.job') is null then
+    if exists(select 1 from pg_extension where extname='pg_cron') then
+      raise exception 'nightly_cutover_cron_job_table_missing';
+    end if;
+    raise notice 'nightly_cutover_skipped_without_pg_cron';
+    return;
+  end if;
   if current_setting('cron.use_background_workers',true) is distinct from 'off' then
     raise exception 'nightly_cutover_requires_libpq_cron';
   end if;
