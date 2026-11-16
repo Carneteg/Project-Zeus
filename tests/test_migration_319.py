@@ -247,7 +247,7 @@ class Migration319(unittest.TestCase):
 
     def test_status(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("319", status["ej_i_drift"])
+        self.assertIn("319", status["ej_i_drift"] + status["i_drift"])
         ordning = status["driftordning"]["319"]
         self.assertTrue(ordning.startswith("Kräver 318, som är i drift."))
         self.assertIn("318", status["i_drift"])
@@ -259,6 +259,7 @@ class Migration319(unittest.TestCase):
             self.assertEqual(drift_ja["migrationer"]["319"]["sql_sha256"],
                              hashlib.sha256((ROOT / "supabase/migrations/319_rapport_uppfoljning.sql").read_bytes()).hexdigest())
         else:
+            self.assertIn("319", status["ej_i_drift"])
             self.assertTrue(ordning.endswith("Ej i drift; drift-ja saknas i DRIFT_JA.json."))
 
 
