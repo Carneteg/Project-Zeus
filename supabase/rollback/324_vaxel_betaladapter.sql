@@ -13,6 +13,9 @@ begin
    raise exception '324 rollback: okänd självtest-version';
  end if;
 end $rollback324$;
+-- Historiken och RPC:n står kvar (RPC:n återkallad för service_role, så att nya Växeln stoppar):
+-- isolerat-prov: kvar tabell public.zeus_vaxel_forsok_324
+-- isolerat-prov: kvar funktion public.zeus_vaxel_reservera_324
 revoke all on function public.zeus_vaxel_reservera_324(jsonb,text,text,integer,uuid,boolean) from public,anon,authenticated,service_role;
 drop function if exists public.zeus_selftest_betaladapter_324();
 create or replace function public.zeus_v5_vaxel_guard()
