@@ -13,7 +13,7 @@ declare
   v text;
 begin
   select md5(prosrc) into v from pg_proc where oid = to_regprocedure('public.zeus_selftest_github_prisrad_323()');
-  if to_regprocedure('public.zeus_selftest_github_prisrad_323()') is not null and v is distinct from '391806437191c82f74a8a97b8487598e' then  -- egen323:sjalvtest
+  if to_regprocedure('public.zeus_selftest_github_prisrad_323()') is not null and v is distinct from '834603cad747982993305bb70e2bcada' then  -- egen323:sjalvtest
     raise exception 'zeus_spärr: återställning 323: zeus_selftest_github_prisrad_323() har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
   if to_regclass('public.zeus_github_priser_315') is null then

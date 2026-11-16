@@ -2075,7 +2075,7 @@ else
 fi
 #315: pending accounting, full GitHub receipt, exact prices and rollback retention.
 if ! sh "$DIR/github_slutavrakning_315.sh"; then fail=1; fi
-# 323: prisraden för GitHub Actions ovanpå 315: självtest 4/4, ingen dubblett vid omkörning, spärrar, mutationer,
+# 323: prisraden för GitHub Actions ovanpå 315: självtest 5/5 (utgångsvarning och kolumnrättigheter), ingen dubblett vid omkörning, spärrar, mutationer,
 # återställning och ominstallation, en slutavräkning med 323:s pris och vägrad återställning efter trafik.
 if ! sh "$DIR/github_prisrad_323.sh"; then echo "prov 323 misslyckades" >&2; fail=1; fi
 # 322: nattkörningens isolering (veckopunkt 4; Codex kandidat 5e93b40c, numrerad av Claude). Sist, i en kastbar kopia

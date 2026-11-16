@@ -94,7 +94,7 @@ class Migration323(unittest.TestCase):
         huvud = st.split("$$", 1)[0]
         self.assertIn("security definer", huvud)
         self.assertIn("returns table(test text, ok boolean, detalj text)", huvud)
-        self.assertEqual(len(re.findall(r"^  test := '323 \d\. ", st, re.M)), 4)
+        self.assertEqual(len(re.findall(r"^  test := '323 \d\. ", st, re.M)), 5)
         # Bara läsning.
         kod = z.utan_kommentarer(st)
         self.assertIsNone(re.search(r"\b(insert|update|grant|revoke|create|alter)\b", re.sub(r"'[^']*'", "''", kod.split("$$", 1)[1]), re.I))
@@ -102,6 +102,25 @@ class Migration323(unittest.TestCase):
         self.assertIn("p.kalla like 'https://docs.github.com/%'", st)
         for roll in ("'anon'", "'authenticated'", "'service_role'"):
             self.assertIn(roll, st)
+        # Rättigheter på tabellen (alla sju) och på varje kolumn.
+        self.assertIn("'SELECT,INSERT,UPDATE,REFERENCES,TRIGGER'", st)
+        # Varje tabellrättighet ägaren har som standard (också radering och tömning) utan destruktiva ord i filen.
+        self.assertIn("aclexplode(acldefault('r', c.relowner)) d", st)
+        self.assertIn("has_table_privilege(r.roll, c.oid, d.privilege_type)", st)
+        self.assertIn("has_any_column_privilege(r.roll, 'public.zeus_github_priser_315', 'SELECT,INSERT,UPDATE,REFERENCES')", st)
+        self.assertIn("from pg_attribute t cross join aclexplode(t.attacl) a", st)
+        # Halvöppna fönster: en efterföljande rad från 2027-02-16 00:00 överlappar inte 323:s.
+        self.assertIn("p.giltig_fran < v_till and p.giltig_till > v_fran", st)
+        fore = MIG[:MIG.index("insert into")]
+        self.assertIn("p.giltig_fran < '2027-02-16 00:00:00+00'::timestamptz", fore)
+        self.assertIn("p.giltig_till > '2026-11-16 00:00:00+00'::timestamptz", fore)
+        self.assertNotIn("p.giltig_fran <= '2027-02-16", MIG)
+        self.assertNotIn("p.giltig_till >= '2026-11-16", MIG)
+        # Utgångsvarningen: täckning från now() och 14 dagar framåt; simulerad tid bara framåt.
+        self.assertIn("v_krav := v_nu + interval '14 days';", st)
+        self.assertIn("v_nu := greatest(now(), current_setting('zeus.prov_nu_323', true)::timestamptz);", st)
+        self.assertIn("where r @> now()), now()))", st)
+        self.assertIn("'GitHub-priset går ut: verifierad prisrad täcker bara till '", st)
         self.assertEqual(ip.klassa(MIG), ([], []))
         self.assertEqual(ip.klassa(ATER), ([], []))
         self.assertIn("revoke all on function public.%s() from public, anon, authenticated, service_role;" % ST323, MIG)
@@ -134,12 +153,15 @@ class Migration323(unittest.TestCase):
         self.assertIn('if [ "$(basename "$f")" = "323_github_prisrad.sql" ]; then continue; fi', KEDJA)
         self.assertIn('sh "$DIR/github_prisrad_323.sh"', KEDJA)
         self.assertLess(KEDJA.index('sh "$DIR/github_slutavrakning_315.sh"'), KEDJA.index('sh "$DIR/github_prisrad_323.sh"'))
-        for text in ('test "$(st)" = 4/4', "323 kräver 315 i drift", 'test "$(rader)" = 2',
+        for text in ('test "$(st)" = "$FULLT"', "FULLT=5/5", "zeus.prov_nu_323", "'2027-02-16 00:00:00+00','2027-05-17", "323 kräver 315 i drift", 'test "$(rader)" = 2',
                      "supabase/rollback/323_github_prisrad.sql", "supabase/migrations/315_github_slutavrakning.sql",
                      "= 0.66", "slutkvitton bygger på", "'0:1:true'"):
             self.assertIn(text, PROV)
         self.assertEqual(len(re.findall(r"^sparr \w+ ", PROV, re.M)), 4)
-        self.assertEqual(len(re.findall(r"^mutera \w+ ", PROV, re.M)), 5)
+        self.assertEqual(len(re.findall(r"^mutera \w+ ", PROV, re.M)), 16)
+        for namn in ("kolumn_anon", "kolumn_authenticated", "kolumn_service_role", "kolumn_public", "delete", "truncate",
+                     "utgang", "efterfoljare_gransen", "efterfoljare_lucka", "efterfoljare_overlapp", "tid_bakat"):
+            self.assertIn("\nmutera %s " % namn, PROV)
 
     def test_isolerat_prov(self):
         # 323 följer 315:s mönster: den hoppas över i selftest.sh-loopen utan m323 och står inte i listan.

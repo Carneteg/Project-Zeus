@@ -417,7 +417,7 @@
       "datum": "2026-11-16",
       "citat": "det ingår i ditt mandat",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-16: \"det ingår i ditt mandat\" (prisraden för GitHub Actions från GitHubs officiella prislista, 0,006 USD/min för Linux 2-core × kurs 11 = 6,6 öre/min), samt Tobias stående beslut samma dag: \"sluta fråga om du har min tillåtelse att ändra sql databaswen i supabase, det har du\". Fristående Claude-granskning GODKÄNN EFTER RÄTTNING på f8a4f1c5 (GRANSKNING-323-f8a4f1c5); rättningarna gällde STATUS-baslinjen och grenens bas, inte SQL. Avgränsad till oförändrad SQL 323 med nedanstående SHA256. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
-      "sql_sha256": "ee29d7f4aa77f6f9451146f1e07899d5baa3ff8b611797e0dd8b16eafe264015"
+      "sql_sha256": "95056481d718515012270f1b16e8084e83bbaf68c96f116d12b3798fd0bd1a43"
     }
   },
   "readback_environment_audit": {
