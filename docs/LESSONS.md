@@ -1,5 +1,12 @@
 # Lessons ledger
 
+2026-11-16, övertagande av 311 (Claude, #809): en kandidat som väntat medan main
+fått högre migrationsnummer måste numreras om före merge; drift-grinden nekar ett
+nummer som inte är högre än föräldrens högsta. Byt alla namn konsekvent och räkna
+om källkontrollens md5 (kroppen innehåller namnen). En ny Supabase-gren ger
+API-rollerna bara Dxtm på tabeller: läs driftens ACL med select och återskapa den
+innan PostgREST-prov, annars blir provet ett falskt rött "permission denied".
+
 2026-11-16, isolerat prov E1 (Claude, #834): klassa SQL-literalers effektiva
 värde efter PostgreSQLs lexikala sammanfogning (strängar med radbrytning emellan
 är en literal); tokenvis granskning av första delen räcker inte. Lita aldrig
@@ -24,6 +31,26 @@ och månadsskifte. Prisbrist är NULL, aldrig noll. Avrunda varje jobb separat.
 Läs hela jobblistan och körningen igen; versionsbind pris- och avslutsunderlaget.
 Ta globala budgetlåset före körningsrader även i avslut och timeout-svep.
 Låt rollback vägra efter trafik om gammal budgetkod annars tappar reservationer.
+
+2026-11-14, Claude-granskning av 311 (Codex): bind separat HTTP-identitet
+och global försöksordinal till den logiska nyckeln. Annars blockerar lokal
+ordinal 1 ett tillåtet nytt HTTP-försök efter nollkostnadsfel. Kör versionsvakt
+före första DDL; prova okänd framtida funktionskropp med vanlig psql -f.
+Rollback ska även ta bort installationens eget självtest.
+
+2026-11-14, betaladapter311 (Codex): reservera pilotens betalsteg och infoga
+loggraden i samma transaktion; en separat lyckad RPC är ingen garanti för att
+logg-INSERT gick igenom. Bind requesthash och försöksordinal i en privat ledger
+och låt en dubblett aldrig ge transportmandat igen. Kräv RETURNING även vid
+avräkning: HTTP200 med noll rader är inget kostnadskvitto. Prova två riktiga
+sessioner, misslyckad INSERT efter reservation och rollback med historiken kvar.
+
+2026-11-14, Växelns reservationskvitto (Codex): HTTP200/201 från INSERT är
+inte tillräckligt transportmandat. Kräv exakt en återlämnad rad med ett
+användbart ID. Pröva saknat ID, fel typ, tomt ID, URL-tecken och flera rader
+mot den verkliga HTTP-handlern: samtliga nådde leverantören före rättningen.
+Stoppa utan fallback eller frisläppning när kvittot är okänt; skrivningen kan
+redan ha gått igenom. Håll äldre V5-pilotkrav skilda från dagens vanliga väg.
 
 2026-11-13, granskning av parallellitet (Claude, #450): när ett ensamhetsvillkor
 lyfts för en ny sorts körning, läs hela den gamla grindfunktionen. 172:s
@@ -1069,6 +1096,12 @@ sätta ett parkerat uppdrag med en redan gjord push till `failed` utan avstämni
 ska den ligga efter de vägar som inte kör någon modell men stämmer av något som redan har hänt (push, publicering, kvitto).
 Bevisa ordningen med ett test där den nya spärren kastar ett fel medan effekten väntar, och kör testet mot koden före
 rättningen. Skriv också granskarens utlåtande i `docs/OVERLAMNING.md` samma dag: ett ACK som bara finns i chatten räknas inte.
+
+
+2026-11-15, integration av #809 (Codex): vid konflikt i STATUS bevaras mains
+hela driftmetadata och endast kandidatens egen post läggs tillbaka. Kontrollera
+likhet maskinellt efter att den egna posten räknats bort; annars kan en äldre
+gren återinföra redan installerade migrationer som ej i drift.
 
 ## 2026-11-15 — Tom stdout från psql bevisar aldrig att ett självtest är grönt
 

@@ -1,3 +1,4 @@
+import { paymentFixtureHandler } from "./vaxel-payment-fixture.mjs";
 const SYNTHETIC_ROUTING_KEYS=['anthropic','mistral','gemini_vertex_eu','openai','jev','moonshot','deepseek','xiaomi_mimo'].map(kind=>({id:'synthetic-'+kind,kind,status:'fungerar',senast_kontrollerad:null,nyckel_satt_den:'2020-01-01T00:00:00Z'}));
 
 // Existing accounting/recovery scenarios receive explicit routing evidence.
@@ -20,9 +21,98 @@ import { readFile } from 'node:fs/promises';
 import { AVAILABILITY_REVISION, AVAILABILITY_SETTING, AVAILABILITY_SNAPSHOT_RPC } from '../supabase/functions/vaxel/availability.ts';
 import { clearTokenCache, GOOGLE_TOKEN_URL } from '../supabase/functions/_shared/vertex.ts';
 let handler;
-globalThis.Deno = {env:{get:k=>({SUPABASE_URL:'https://db.invalid',SUPABASE_SERVICE_ROLE_KEY:'test-only'})[k]},serve:h=>handler=h};
+let rawHandler;
+globalThis.Deno = {env:{get:k=>({SUPABASE_URL:'https://db.invalid',SUPABASE_SERVICE_ROLE_KEY:'test-only'})[k]},serve:h=>{rawHandler=h;handler=paymentFixtureHandler(h)}};
 await import('../supabase/functions/vaxel/index.ts');
-for (const mode of ['governance','governance-accounting','ok','accounting','provider-accounting','transport','json','usage','metadata','cache-negative','cache-fraction','openai-cache-over-prompt']) {
+const invalidReservationReceipts = {
+  'receipt-null': null,
+  'receipt-object': {id:'log-id'},
+  'receipt-empty': [],
+  'receipt-missing-id': [{}],
+  'receipt-null-row': [null],
+  'receipt-number-id': [{id:42}],
+  'receipt-empty-id': [{id:''}],
+  'receipt-unsafe-id': [{id:'log-id&status=neq.klar'}],
+  'receipt-ambiguous': [{id:'log-id'},{id:'other-id'}],
+};
+
+for(const scenario of ['ok','duplicate','lost-rpc','wrong-attempt','wrong-http','wrong-global-ordinal','wrong-model','zero-settlement',
+  'wrong-settlement','lost-settlement','refusal-zero-settlement','fallback','same-route-retry',
+  'v5-transport','v5-no-proof','rpc-budget','rpc-missing']) {
+  test(`payment chain: ${scenario}`,async()=>{
+    const reservations=[],patches=[],calls=[];let skipped=0;
+    const price={provider:'anthropic',model:'test-model',tier:'standard',aktiv:true,
+      sek_per_mtok_in:10,sek_per_mtok_out:30};
+    const proofId='00000000-0000-4000-8000-000000000324';
+    const policy={policy_version:1,generation:1,adapter_revision:AVAILABILITY_REVISION,mode:'enforce',attestations:[{
+      workspace:'zeus',provider:'anthropic',model:'test-model',receipt_id:proofId,
+      price_snapshot:{checked_at:new Date().toISOString(),source_ref:'https://example.invalid/324-price',price}}]};
+    globalThis.fetch=async(url,init={})=>{
+      const selection=selectionFixture(url,init);if(selection)return selection;
+      const u=new URL(url),p=init.body?JSON.parse(init.body):{};
+      if(u.origin!=='https://db.invalid') {
+        calls.push(p.model);
+        if(scenario==='v5-transport')throw new Error('unknown-provider-outcome');
+        if((scenario==='fallback'||scenario==='same-route-retry'||scenario==='refusal-zero-settlement')&&calls.length===1)
+          return Response.json({error:{type:'rate_limit_error'}},{status:429,
+            headers:scenario==='same-route-retry'?{'retry-after-ms':'1'}:{}});
+        return Response.json({content:[{type:'text',text:'OK'}],usage:{input_tokens:10,output_tokens:2}});
+      }
+      const path=u.pathname.split('/').pop();
+      if(path===AVAILABILITY_SNAPSHOT_RPC)return Response.json({contract_version:1,workspace:'zeus',provider:'anthropic',model:'test-model',policy,prices:[price]});
+      if(path==='zeus_vaxel_log'&&u.searchParams.get('id')===`eq.${proofId}`)return Response.json([{
+        id:proofId,workspace_id:'ws',provider:'anthropic',model:'test-model',status:'klar',tokens_in:1,tokens_out:1,
+        kostnad_sek:0.0001,fel:null,created_at:new Date(Date.now()-1000).toISOString()}]);
+      if(path==='zeus_vaxel_reservera_324') {
+        reservations.push(p);
+        if(scenario==='rpc-budget'||scenario==='rpc-missing')return Response.json({message:scenario==='rpc-budget'?'budget_spärr: stop':'missing'}, {status:scenario==='rpc-budget'?400:404});
+        if(scenario==='v5-no-proof'&&!p.p_v5_verified)return Response.json({message:'zeus_v5_prisbevis_saknas: verifierat pris krävs'},{status:400});
+        if(scenario==='lost-rpc')throw new Error('unknown-INSERT-outcome');
+        return Response.json({duplicate:scenario==='duplicate',request_key:p.p_request_key,
+          request_sha256:p.p_request_sha256,forsok:p.p_forsok+(scenario==='wrong-attempt'?1:0),
+          http_id:scenario==='wrong-http'?'other-http':p.p_http_id,ordinal:scenario==='wrong-global-ordinal'?0:p.p_forsok,
+          v5:scenario.startsWith('v5-'),rad:{...p.p_rad,id:`log-${reservations.length}`,status:'reserverad',
+            ...(scenario==='wrong-model'?{model:'different-model'}:{})}});
+      }
+      if(path==='zeus_vaxel_log'&&init.method==='PATCH') {
+        patches.push(p);
+        if(scenario==='lost-settlement')throw new Error('unknown-UPDATE-outcome');
+        if(['zero-settlement','refusal-zero-settlement'].includes(scenario))return Response.json([]);
+        return Response.json([{id:scenario==='wrong-settlement'?'other-id':u.searchParams.get('id').slice(3),...p}]);
+      }
+      if(path==='zeus_vaxel_log'&&init.method==='POST') {
+        skipped++;assert.equal(p.status,'hoppad');assert.equal(p.kostnad_sek,0);
+        return Response.json([{id:'skip-id',...p}]);
+      }
+      const data={zeus_installningar:scenario==='v5-transport'?[{nyckel:AVAILABILITY_SETTING,varde:policy}]:[],zeus_workspaces:[{id:'ws',status:'aktiv',vaxel_pa:true,tillatna_leverantorer:['anthropic']}],
+        zeus_klasser:[{max_tokens_tak:1000,aktiv:true}],zeus_routing:[{ordning:1,provider:'anthropic',model:'test-model'},{ordning:2,provider:'anthropic',model:'second'}],
+        zeus_model_locks:[],zeus_model_prices_idag:[price,{...price,model:'second'}],zeus_providers:[{id:'anthropic'}],
+        zeus_secrets:SYNTHETIC_ROUTING_KEYS,zeus_edge_read_secret_bunden:'fake-only'};
+      assert.ok(path in data,path);return Response.json(data[path]);
+    };
+    const response=await rawHandler(new Request('https://edge.invalid',{method:'POST',headers:{Authorization:'Bearer test-only'},
+      body:JSON.stringify({contract_version:2,workspace:'zeus',klass:'granska',trace_id:'payment-test',prompt_version:'test',
+        exekverare:'test',idempotency_key:'logical-request-324',request:{max_tokens:100,messages:[{role:'user',content:'OK'}]}})}));
+    const body=await response.text();
+    assert.ok(reservations.every(p=>p.p_request_key==='logical-request-324'));
+    if(['ok','fallback','same-route-retry'].includes(scenario)) {
+      assert.equal(response.status,200,body);
+      assert.equal(calls.length,scenario==='ok'?1:2);
+      assert.deepEqual(reservations.map(p=>p.p_forsok),scenario==='ok'?[1]:[1,2]);
+      assert.equal(new Set(reservations.map(p=>p.p_request_sha256)).size,1);
+    } else if(['duplicate','lost-rpc','wrong-attempt','wrong-http','wrong-global-ordinal','wrong-model','rpc-budget','rpc-missing','v5-no-proof'].includes(scenario)) {
+      assert.equal(calls.length,0,'no provider after an unconfirmed reservation');
+      assert.notEqual(response.status,200);
+      if(scenario==='duplicate'){assert.equal(response.status,409,body);assert.equal(JSON.parse(body).fel,'redan_kort');}
+      if(scenario==='v5-no-proof')assert.equal(patches.length,0,'an unverified V5 attempt must not reserve/consume/release a paid step');
+    } else {
+      assert.equal(calls.length,1,'no fallback after unconfirmed settlement/transport');
+      assert.notEqual(response.status,200);
+      if(scenario==='v5-transport')assert.ok(patches.some(p=>p.status==='osaker'&&p.kostnad_sek===undefined));
+    }
+  });
+}
+for (const mode of [...Object.keys(invalidReservationReceipts),'governance','governance-accounting','ok','accounting','provider-accounting','transport','json','usage','metadata','cache-negative','cache-fraction','openai-cache-over-prompt']) {
   test(mode==='transport' ? 'provider conformance: uncertain transport never retries another route' : mode==='provider-accounting'?'uncertain server reply keeps reservation even without recovery flag':mode, async()=>{
     let calls=0; let row; const patches=[];
     const openai=mode==='openai-cache-over-prompt';
@@ -46,7 +136,10 @@ for (const mode of ['governance','governance-accounting','ok','accounting','prov
         if(mode==='metadata') return Response.json({message:'secret-do-not-leak'},{status:400});
         Object.assign(row,patch);return new Response(null,{status:204});
       }
-      if(path==='zeus_vaxel_log') {row={status:'reserverad',...JSON.parse(init.body),id:'log-id'};return Response.json([row]);}
+      if(path==='zeus_vaxel_log') {
+        row={status:'reserverad',...JSON.parse(init.body),id:'log-id'};
+        return Response.json(Object.hasOwn(invalidReservationReceipts,mode)?invalidReservationReceipts[mode]:[row]);
+      }
       const data={
         zeus_installningar:[],
         zeus_workspaces:[{id:'ws',status:'aktiv',vaxel_pa:true,tillatna_leverantorer:[provider]}],
@@ -60,6 +153,14 @@ for (const mode of ['governance','governance-accounting','ok','accounting','prov
     };
     const res=await handler(new Request('https://edge.invalid',{method:'POST',headers:{Authorization:'Bearer test-only'},body:JSON.stringify({contract_version:2,workspace:'zeus',klass:'granska',trace_id:'test-trace',prompt_version:'test',exekverare:'test',request:{max_tokens:100,messages:[{role:'user',content:'OK'}]}})}));
     const body=await res.text();
+    if(Object.hasOwn(invalidReservationReceipts,mode)) {
+      assert.equal(calls,0,'an unknown INSERT receipt must stop before every provider, including fallback');
+      assert.equal(res.status,500,body);
+      assert.equal(row.status,'reserverad','the INSERT may have committed; retain its reservation');
+      assert.ok(row.kostnad_sek>0);
+      assert.equal(patches.length,0,'never settle an unconfirmed row or release its cost');
+      return;
+    }
     assert.equal(calls,1);
     assert.ok(!body.includes('secret-do-not-leak'));
     if(mode==='ok'){assert.equal(res.status,200,body);assert.equal(row.status,'klar');assert.equal(row.cache_las_tokens,0);}

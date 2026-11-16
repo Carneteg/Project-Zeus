@@ -570,6 +570,8 @@ export type Skipped = { provider: string; model: string; orsak: string };
 
 /** Databasens spärrar (triggers) blir kontraktets felkoder. */
 export function mapDbError(message: string): Fel {
+  if (/^zeus_redan_kort:/.test(message)) return "redan_kort";
+  if (/^zeus_v5_prisbevis_saknas:/.test(message)) return "ingen_modell";
   if (/budget_spärr/.test(message)) return "budget_sparr";
   // 146: researchens spärrar (C1 §7.2d).
   if (/research otillgänglig|research är spärrad/.test(message)) return "ingen_modell";
