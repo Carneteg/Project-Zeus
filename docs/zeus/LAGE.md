@@ -3,8 +3,11 @@
 ## 16 november: Claude tar över 315 från Codex (#817)
 
 Tobias 2026-11-16: "Ta över allt". Claude har mergat main (316–319 i drift)
-in i Codex 848dda82 på claude/315-slutavrakning; SQL och rollback för 315 är
-byte för byte oförändrade. Codex-grenens drift-ja för 315 togs inte med: ett
+in i Codex 848dda82 på claude/315-slutavrakning. Patchen av
+zeus_selftest_moln_kokopplad (execute av pg_get_functiondef) är omskriven till
+statisk create or replace i migration och återställning, så att isolerat_prov
+kan prova 315; ny SQL-SHA256 f08cce1d…6070, rollback 15ea08de…8c35.
+Codex-grenens drift-ja för 315 gäller inte ny SHA och togs inte med: ett
 nytt ja kommer i en separat DRIFT_JA-PR. Molnet är av tills 315 är infört och
 provat med en prisrad för GitHub och ett provuppdrag för 2–5 kr.
 
