@@ -104,6 +104,9 @@ def main():
 
         for path in sorted((ROOT / 'supabase/migrations').glob('[0-9][0-9][0-9]_*.sql')):
             number = int(path.name[:3])
+            if number == 322:
+                # 322 is this package numbered; the probe installs runner.sql itself on the base before it.
+                continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
                 later[number] = path
