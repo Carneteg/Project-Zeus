@@ -97,3 +97,18 @@ select set_config('zeus.drift_ja', '319 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Avläsning i drift (Claude, 2026-11-16 07:08 CET)
+
+Läst med SELECT mot produktionen efter körning 43813846772:
+
+- `schema_migrations`: `20261116060100 319_rapport_uppfoljning`.
+- md5(prosrc), första 8 tecken, lika med 319 på main:
+  - `zeus_projektanalys_delsvar_spara(p_task uuid, p_text text, p_worker uuid)` `8db0bd2a`. Signaturen med två argument finns inte längre.
+  - `zeus_selftest_rapport_uppfoljning_319` `db51a100`
+  - `zeus_selftest_rapport_loppande_318` `d41d96d2`, alltså 318:s självtest i 319:s version.
+- Tabellen `zeus_projektanalys_fortsattning` har RLS på och indexen `_pkey` och `_project_id_idx`.
+- Triggern `zeus_projektanalys_ur_uppdrag_z319` finns på `agent_tasks`.
+- `zeus_selftest_rapport_uppfoljning_319()`: 11/11 ok.
+
+Driftregel: vid en återställning av 319 rullas workern tillbaka först. Molnet är av, och workern med tre argument är inte införd.
