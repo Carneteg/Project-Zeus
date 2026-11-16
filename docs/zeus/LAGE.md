@@ -1,5 +1,19 @@
 # Läget och planen för Zeus
 
+## 16 november: prisraden för GitHub Actions som migration 323
+
+315 (GitHub-slutavräkning) är i drift men `zeus_github_priser_315` är tom, så varje
+avräkning blir `pris_saknas`. 323 lägger in GitHubs officiella pris för Linux 2-core
+(0,006 USD/min, docs.github.com, läst 2026-11-16) gånger Zeus försiktiga kurs 11 kr/USD:
+6,6 öre/min för `ubuntu-latest` och `ubuntu-24.04`, giltigt 2026-11-16 till 2027-02-16
+(sedan ny avläsning). Tobias 2026-11-16: "det ingår i ditt mandat". Källkontroll mot
+315:s avräkning i drift, idempotent, stopp vid annan överlappande rad, självtest
+`zeus_selftest_github_prisrad_323`, återställning som vägrar efter kvitton. STATUS
+(`ej_i_drift`), `tests/test_migration_323.py`, prov i `tests/db/github_prisrad_323.sh`.
+Advisors väntas bli 23/0/160/1 från 23/0/160/1 (324 i drift först). Drift-ja i
+`DRIFT_JA.json` bundet till SQL-filens sha256; fristående granskning GODKÄNN EFTER RÄTTNING på
+f8a4f1c5 (rättningen gällde STATUS och testet, inte SQL). Claude äger.
+
 ## 16 november: Växelns betaladapter övertagen av Claude, omnumrerad till 324
 
 Tobias 2026-11-16: Codex är ur loopen, Claude tar över #809 ("Ta över och slutför,
@@ -20,8 +34,9 @@ med avvikande värde ger 500; anon och authenticated nekas. Efter återställnin
 nekas service_role och historiken står kvar; ominstallationen ger självtestet 6/6.
 Advisors väntas bli 23/0/160/1 från 22/0/160/1. Grenen är borttagen.
 
-Drift-ja saknas. Ingen PR, ingen DRIFT_JA och ingen Växelpublicering är gjord;
-migrationen ska köras före nya Växeln.
+Drift-ja fanns i `DRIFT_JA.json` (#857). 324 är i drift sedan 2026-11-16 19:34 CET
+(zeus-drift-godkand run 43930100291): självtest 6/6, advisors 23/0/160/1. Nya Växeln
+publiceras därefter från main.
 
 ## 16 november: nattfixen övertagen av Claude, paketerad som migration 322
 
