@@ -99,3 +99,9 @@ select set_config('zeus.drift_ja', '310 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Avläsning i drift (Claude, 2026-11-16, bara SELECT)
+- **Självtest:** `zeus_selftest_felko_omtagning_725` 13/13.
+- **Index:** `agent_events_moln_begaran_310` finns.
+- **Advisors (security):** 22/0/160/1, oförändrade.
+- Samlat kvitto per dygn: samma PR tar med 324 (#858) och 323.

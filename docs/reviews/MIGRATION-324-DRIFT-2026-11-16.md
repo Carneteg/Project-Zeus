@@ -99,3 +99,14 @@ select set_config('zeus.drift_ja', '324 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Avläsning i drift (Claude, 2026-11-16 cirka 19:36 CET, bara SELECT)
+- **schema_migrations:** 20261116183419 `324_vaxel_betaladapter`.
+- **md5 (prosrc)** är lika med källkontrollen:
+  - `zeus_vaxel_reservera_324` `e518ab3eecaab6adecabdebc39fa4fff`, security definer.
+  - `zeus_selftest_betaladapter_324` `b9e6e2e6c79fd9ad9004095c20b7c721`, security definer.
+- **`zeus_vaxel_forsok_324`:** RLS på, 0 rader.
+- **Självtest:** 6/6 ok.
+- **Advisors (security):** 23/0/160/1. `rls_enabled_no_policy` gick från 22 till 23, vilket är väntat för den nya tabellen.
+- **Växeln:** nya Växeln publiceras från main 9948934c efter migrationen, enligt driftordningen. Version 32 före.
+- Samlat kvitto per dygn (Tobias kostnadsbeslut 2026-11-16): samma PR tar med 310 (#856) och 323.
