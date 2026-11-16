@@ -17,11 +17,21 @@ granskning, kodning eller samordning. Claude tar hela ansvaret från början til
   på starkaste modell, utan byggarens kontext, på exakt sluthead. Utlåtandet postas på PR:en. Det ersätter kravet
   på granskare från en annan leverantör i [zeus/AUTONOMI.md](zeus/AUTONOMI.md) tills Tobias beslutar annat.
 - **Merge:** Claude mergar själv när CI är grön på exakt head, den fristående granskaren har sagt ACK på samma
-  head och inga blockerande fynd är öppna.
-- **Drift:** Claude för in migrationen i `supabase/migrations/DRIFT_JA.json` med detta beslut som citat, bundet
-  till SQL-filens sha256 (`sql_sha256`), och kör `zeus-drift-godkand` enligt driftflödet nedan, med avläsning och kvitto.
+  head och inga blockerande fynd är öppna. För Claudes egen merge av ett större jobb (se [zeus/ROLLER.md](zeus/ROLLER.md))
+  är granskarens ACK alltså ett krav, och det går före regeln i #681 om att AI-granskning är frivillig. Saknas
+  granskaren eller dess ACK mergar Claude inte. Då kan bara Tobias merga. Små rättningar och rena textändringar följer
+  #681 som förut.
+- **Drift:** Claude för in migrationen i `supabase/migrations/DRIFT_JA.json` som en lågriskpost: citatet
+  "Zeus avgör lågrisk själv", bunden till SQL-filens sha256 (`sql_sha256`). Då prövar klassaren
+  (`scripts/drift_klassa.py`) i `zeus-drift-godkand` att migrationen är BK-A innan något körs. Detta beslut får aldrig
+  föras in som eget citat, eftersom ett sådant citat inte klassas. Det som klassaren inte godkänner, bland annat
+  destruktiv SQL och C-listade migrationer, kräver Tobias eget ja per migration. Därefter körs driftflödet nedan
+  med avläsning och kvitto.
 - **Workflows:** Tobias 2026-11-16: "workflows ingår också". Claude får bygga, granska (fristående granskare) och
   merga ändringar i `.github/workflows/` på samma villkor som annan kod, trots att katalogen står i C-listan.
+  Undantag: workflows som själva är grindar för Claudes eget mandat kräver fortfarande Tobias, eftersom ingen agent
+  får ändra den grind den själv står under. Det gäller `zeus-drift-godkand.yml`, `zeus-merge-vakt.yml`,
+  `zeus-agarbeslut.yml` och `zeus-aterstall.yml`, samt varje ändring som rör hur hemligheter eller nycklar hanteras.
 - **Kräver fortfarande Tobias:** destruktiv SQL (BK-C), övriga filer i C-listan (bland annat detta dokument,
   AUTONOMI.md, CLAUDE.md och grindkoden), hemligheter och nycklar, budgettak och nödstopp.
 
