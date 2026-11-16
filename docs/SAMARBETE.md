@@ -5,7 +5,27 @@
 *Beslutat av ägaren 2026-10-11. Läs hela filen i början av varje pass.
 Skriv din passanteckning längst ned innan du avslutar.*
 
-## Aktuell samordning och rapportering
+## Ägarbeslut 2026-11-16: Claude ansvarar från början till slut
+
+Tobias 2026-11-16: Codex har blivit kraftigt begränsat av nya cybersäkerhetsregler och ingår inte längre i
+granskning, kodning eller samordning. Claude tar hela ansvaret från början till slut. Svar på frågan om grindar:
+"Claude mergar och driftsätter". Svar på frågan om Codex delar: "Ta över allt".
+
+- **Bygge och samordning:** Claude, inklusive `cloud/`, Codex öppna PR:er (#809, #817) och nattfixen. Codex
+  grenar skrivs aldrig om; Claude bygger vidare med merge-commits eller egna grenar.
+- **Granskning (`SAMORDNING-7`):** varje kod-, SQL- och runtime-diff granskas av en fristående Claude-granskare
+  på starkaste modell, utan byggarens kontext, på exakt sluthead. Utlåtandet postas på PR:en. Det ersätter kravet
+  på granskare från en annan leverantör i [zeus/AUTONOMI.md](zeus/AUTONOMI.md) tills Tobias beslutar annat.
+- **Merge:** Claude mergar själv när CI är grön på exakt head, den fristående granskaren har sagt ACK på samma
+  head och inga blockerande fynd är öppna.
+- **Drift:** Claude för in migrationen i `supabase/migrations/DRIFT_JA.json` med detta beslut som citat, bundet
+  till filens sha256, och kör `zeus-drift-godkand` enligt driftflödet nedan, med avläsning och kvitto.
+- **Kräver fortfarande Tobias:** destruktiv SQL (BK-C), filer i C-listan (bland annat `.github/workflows/`, detta
+  dokument och AUTONOMI.md), hemligheter och nycklar, budgettak och nödstopp.
+
+Avsnitten nedan om Codex roll är historik från och med detta beslut.
+
+## Tidigare samordning och rapportering (historik från 2026-11-16)
 
 Codex samordnar och bygger permanent enligt Tobias beslut 2026-11-07 16:38. Codex äger prioritering,
 tilldelning, verifierad mottagning och uppföljning. En skrivägare per fil gäller. Claude gör beställda
