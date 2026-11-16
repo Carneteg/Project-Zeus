@@ -99,3 +99,22 @@ select set_config('zeus.drift_ja', '322 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Avläsning i drift (Claude, 2026-11-16 16:25 CET, endast SELECT)
+
+- `supabase_migrations.schema_migrations`: senaste är 20261116151911 `322_natt_isolering`, en post.
+- Schemat `zeus_natt` finns. `zeus_natt.installation` har 1 installationskvitto.
+- Cronjobb 3 `zeus-sjalvtester`: schemat `15 2 * * *` och active=true är oförändrade, användare och databas postgres. Kommandot är 322:s (20 683 tecken, md5 3593a16a52e8ef8561530511fd8ea75f).
+- md5(prosrc) `zeus_selftest_installningar`: c0c1057407068866b6b9fb58eea6bb21 (322:s version).
+- Självtest:
+  - `zeus_selftest_natt_isolering_322()`: 10/10;
+  - `zeus_selftest_installningar()`: 19/19.
+- Advisors enligt workflowets efterkontroll: 22/0/160/1 → 22/0/160/1, oförändrat.
+- **Körningarna 55–57:**
+  - Körning 55 (43876320161) och 56 (43880246266) stoppades i grinden innan något kördes. Advisors var 22 från 315 mot baslinjen 20 i STATUS.
+  - Körning 57 (43888950558) fastnade i GitHubs kö utan jobb.
+  - Installationen gjordes av körning 58 (43894907678).
+- **Kvar:**
+  - Efterkontroll av den första riktiga natten, 17 november kl. 02:15 UTC. Natten är paused, och därmed röd, så länge molnet är av (M1).
+  - Återställningen (`drop schema zeus_natt cascade`) kräver Tobias separata beslut.
+- Samma PR tar också med kvittot för 320 (#846, run 43845400141), samlat enligt Tobias kostnadsbeslut 2026-11-16 om ett kvitto per dygn.
