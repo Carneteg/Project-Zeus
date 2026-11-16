@@ -1,5 +1,21 @@
 # Lessons ledger
 
+2026-11-16, isolerat prov E1 (Claude, #834): klassa SQL-literalers effektiva
+värde efter PostgreSQLs lexikala sammanfogning (strängar med radbrytning emellan
+är en literal); tokenvis granskning av första delen räcker inte. Lita aldrig
+bara på en spärrlista för superuser-SQL: kör PR:ens SQL som en roll utan
+superuser (som i Supabase: postgres utan superuser, skapad före övriga roller så
+att ACL-ordningen blir densamma) och visa med ett test att den faller även när
+klassningen kringgås.
+Källa: PR 834 (comment 6908801426), head 47cc3df0.
+2026-11-15, isolerat prov E1 (Claude, #834): kalla inte superuser-SQL isolerad
+förrän varje exekveringskontext är granskad. Det gäller första satsen i DO-block
+och funktionskroppar, DECLARE-, IF-, LOOP- och EXCEPTION-block och nästlade
+kodsträngar (EXECUTE-literaler, kroppar i vanliga strängar), rekursivt och med en
+djupgräns som nekar. Leta efter farliga mönster i hela tokenflödet, inte bara på
+satspositioner. Normalisera aldrig bort rader inne i SQL-literaler eller
+dollar-kroppar i ett rollbackbevis: en ändrad '--'-rad eller tomrad i en
+funktionskropp är en ändring. Källa: PR 834 (comment 6899764619), head 230491ef.
 2026-11-13, granskning av parallellitet (Claude, #450): när ett ensamhetsvillkor
 lyfts för en ny sorts körning, läs hela den gamla grindfunktionen. 172:s
 zeus_moln_hinder returnerar korning_pagar före månadstaket, så att nollställa
