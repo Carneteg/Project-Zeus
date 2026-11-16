@@ -7,6 +7,8 @@
 -- och de två ersatta funktionerna 318:s eller 265:s; annars stannar återställningen med "okänd källtext" innan något
 -- ändras. Ett objekt som saknas godtas (delvis eller upprepad återställning). Efteråt kontrolleras att de två
 -- funktionerna är 265:s.
+-- 319:s zeus_projektanalys_delsvar_spara(uuid,text,uuid), som 319:s återställning lämnar kvar (uppföljningen av 319),
+-- ska saknas eller vara exakt 319:s och tas bort här, eftersom den anropar 318:s zeus_projektanalys_text_spara_318.
 
 do $kalla_ater318$
 declare
@@ -29,6 +31,7 @@ begin
                                   ('zeus_projektanalys_avsnitt_spara(uuid,text,jsonb)', 'd974e16d6e2ab5b3e4500d25680eac83'),
                                   ('zeus_projektanalys_text_spara_318(uuid,text,text,integer)', '615d04f746685acfefff4216f44cff03'),
                                   ('zeus_projektanalys_delsvar_spara(uuid,text)', '256115b9445bf2be5340d866ac7b3480'),
+                                  ('zeus_projektanalys_delsvar_spara(uuid,text,uuid)', '8db0bd2ab500625526cd17c1ee7cab75'),
                                   ('zeus_projektanalys_ur_misslyckat_318()', '08150720fef2d4ee87e8f1e5a93d212f'),
                                   ('zeus_projektanalys_sparade_318(uuid,integer)', '617c4522c4328063d661d06ec3e76de8'),
                                   ('zeus_projektanalys_fortsattning_318(uuid,integer)', 'ea4135e29a58b6258e2f9b83821b94b4'),
@@ -209,6 +212,7 @@ revoke all on function zeus_projektanalys_ur_uppdrag() from public, anon, authen
 drop trigger if exists zeus_projektanalys_ur_uppdrag_z318 on agent_tasks;
 drop view if exists zeus_projektanalys_delrapport;
 drop function if exists zeus_projektanalys_delsvar_spara(uuid, text);
+drop function if exists zeus_projektanalys_delsvar_spara(uuid, text, uuid);
 drop function if exists zeus_projektanalys_avsnitt_spara(uuid, text, jsonb);
 drop function if exists zeus_projektanalys_ur_misslyckat_318();
 drop function if exists zeus_projektanalys_text_spara_318(uuid, text, text, int);

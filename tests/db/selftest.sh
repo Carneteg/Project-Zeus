@@ -272,6 +272,8 @@ m320=""
 m322=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
+  # Preserve historical source mutations; verify the new accounting contract at the end.
+  if [ "$(basename "$f")" = "315_github_slutavrakning.sql" ]; then continue; fi
   # 276 changes the historical reviewer assertions. Run all retained legacy
   # tests against275 first; apply276 before the final nightly chain below.
   if [ "$(basename "$f")" = "276_granskare_valfri_fore_bygge.sql" ]; then m276="$f"; continue; fi
@@ -1681,10 +1683,15 @@ f318="a463d79da6199cfad69ba3a199fce63f:44733474b04c06a8898be726860b6eb0:08150720
 # ett fel räknas som rött (psql:s slutstatus prövas för sig), och en lista som inte kan läsas eller är tom ger raden
 # "!lista: ..." som stoppar provet. $1 databas, $2 namnmönster (standard alla zeus_selftest_*).
 roda319() {
-  if ! lista319=$(psql -X -q -v ON_ERROR_STOP=1 -A -t -d "$1" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-                                           where n.nspname = 'public' and proname like '${2:-zeus\_selftest\_%}' order by 1" 2>/dev/null); then
-    echo "!lista: kunde inte läsas: $(psql -X -q -A -t -d "$1" -c "select 1" 2>&1 | tr '\n' ' ')"; return 0
+  # Qodo Low på #832: listfrågan körs en gång; stdout till en temporär fil och stderr i felet, så att "!lista" visar
+  # listfrågans eget fel (inte ett nytt "select 1").
+  lf319=$(mktemp)
+  if ! le319=$(psql -X -q -v ON_ERROR_STOP=1 -A -t -d "$1" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                                           where n.nspname = 'public' and proname like '${2:-zeus\_selftest\_%}' order by 1" 2>&1 >"$lf319"); then
+    rm -f "$lf319"
+    echo "!lista: kunde inte läsas: $(printf '%s' "$le319" | tr '\n' ' ')"; return 0
   fi
+  lista319=$(cat "$lf319"); rm -f "$lf319"
   if [ -z "$lista319" ]; then echo "!lista: tom"; return 0; fi
   for t in $lista319; do
     # Bara stdout räknas som utfall (en NOTICE på stderr är inget rött); slutstatusen prövas för sig.
@@ -1741,14 +1748,17 @@ g319fore=$(roda319 "$dbg" 'zeus\_selftest\_kast319\_%')
 $Q -d "$dbg" -c "create or replace function zeus_selftest_kast319_prov() returns table (test text, ok boolean, detalj text) language plpgsql as \$f\$ begin raise exception 'kast319 efter migrationen'; end \$f\$;" >/dev/null
 g319=$(nyroda319 "$g319fore" "$(roda319 "$dbg" 'zeus\_selftest\_kast319\_%')" "$dbg")
 g319l=$(roda319 "${dbg}_finns_inte")
+# Qodo Low på #832: en listfråga som faller på ett SQL-fel i en nåbar databas visar listfrågans eget fel.
+g319s=$(roda319 "$dbg" "x'")
 dropdb -- "$dbg"
 if [ "$g319fore" = "zeus_selftest_kast319_rod" ] \
    && printf '%s\n' "$g319" | grep -q '^zeus_selftest_kast319_prov: kastade ett fel: .*kast319 efter migrationen' \
    && ! printf '%s\n' "$g319" | grep -q 'kast319_rod' \
-   && printf '%s\n' "$g319l" | grep -q '^!lista: kunde inte läsas'; then
-  echo "319: grinden för självtesten i kedjan fångar ett självtest som kastar efter migrationen och en lista som inte kan läsas, negativt prov 2/2"
+   && printf '%s\n' "$g319l" | grep -q '^!lista: kunde inte läsas: .*_finns_inte' \
+   && printf '%s\n' "$g319s" | grep -q '^!lista: kunde inte läsas: .*ERROR: .*unterminated quoted string'; then
+  echo "319: grinden för självtesten i kedjan fångar ett självtest som kastar efter migrationen och en lista som inte kan läsas (med listfrågans eget fel), negativt prov 3/3"
 else
-  echo "319 grindens negativa prov: före '$g319fore', efter '$g319', lista '$g319l'" >&2; fail=1
+  echo "319 grindens negativa prov: före '$g319fore', efter '$g319', lista '$g319l', sql-fel '$g319s'" >&2; fail=1
 fi
 n319=$(printf '%s\n' "$a319" | grep -c ' fångas av ' || true)
 v319=$(grep -cE '^select pg_temp\.(mutera319|rott)\(' "$DIR/rapport_uppfoljning_319.sql")
@@ -1921,6 +1931,67 @@ if [ "$l319" = "ja:nekad:0" ] && [ "$l319m" = "nej:sparad:1" ]; then
 else
   echo "319 låset: $l319, mutation: $l319m" >&2; fail=1
 fi
+# Uppföljningen av 319 (Qodo Medium på #832): efter 319:s återställning finns workerns signatur
+# zeus_projektanalys_delsvar_spara(uuid,text,uuid) kvar (exakt 319:s md5) och fungerar mot 318:s funktioner: fel worker
+# nekas, workern som håller uppdraget sparar avsnittet (kalla delsvar). 318:s gamla signatur fungerar också, 319 kan
+# köras igen (självtest 11/11) och 318:s återställning tar bort båda signaturerna. Mutationsprov: utan funktionen (som
+# den gamla återställningen) faller anropet.
+prov319ater() {
+  # $1 sql efter återställningen (mutationen; får vara tom); skriver "<md5>:<fel worker>:<rätt worker>:<rader>:<gammal>"
+  # (gammal = kalla ur 318:s signatur; avsnittet finns redan, så den sparar inget nytt)
+  dba="${DB}_319a_$$"
+  createdb --template="$DB" -- "$dba"
+  $Q -d "$dba" -f "$m319" >/dev/null
+  $Q -d "$dba" -f "$REPO/supabase/rollback/319_rapport_uppfoljning.sql" >/dev/null
+  if [ -n "$1" ]; then $Q -d "$dba" -c "$1" >/dev/null; fi
+  ta=$(psql -X -q -A -t -d "$dba" 2>&1 <<'SQL'
+do $$
+declare p uuid; t uuid; t2 uuid; w1 uuid; w2 uuid; r jsonb; r2 jsonb; r3 jsonb; n int; v text;
+begin
+  update zeus_installningar set varde = '30' where nyckel in ('boardos.platser_max', 'boardos.platser_fran_start');
+  update zeus_installningar set varde = 'false'::jsonb where nyckel in ('nodstopp', 'exekverare.molnet');
+  insert into board_projects (name, thesis, status) values ('Återställning 319', 'Prov för 319.', 'aktiv') returning id into p;
+  perform set_config('zeus.forstaelse_fn', '1', true);
+  insert into zeus_projekt_forstaelse (project_id, kalla) values (p, 'svep');
+  insert into zeus_projekt_underlag_ko (project_id, behovs, omgang, retry_at) values (p, false, 1, now() + interval '1 day');
+  insert into zeus_projekt_utdrag (project_id, omgang, kalla, sokvag, sha, text, last) values (p, 1, 'repo', 'README.md', repeat('b', 40), 'Återställning 319.', true);
+  perform set_config('zeus.forstaelse_fn', '', true);
+  insert into agent_workers (name, enabled, last_seen_at) values ('prov-319a-egen', true, now()) returning id into w1;
+  insert into agent_workers (name, enabled, last_seen_at) values ('prov-319a-andra', true, now()) returning id into w2;
+  t := zeus_projektanalys_begar(p, null);
+  update agent_tasks set status = 'running', started_at = now(), claimed_by = w1 where id = t;
+  v := E'```json\n' || jsonb_build_object('rapport', jsonb_build_object('projektets_namn', 'Återställning 319'))::text || E'\n```';
+  r := zeus_projektanalys_delsvar_spara(t, v, w2);
+  r2 := zeus_projektanalys_delsvar_spara(t, v, w1);
+  select count(*) into n from zeus_projektanalys_avsnitt where task_id = t and avsnitt = 'projektets_namn' and kalla = 'delsvar';
+  r3 := zeus_projektanalys_delsvar_spara(t, v);
+  raise notice 'ater319:%:%:%:%:%', (select md5(prosrc) from pg_proc where oid = 'zeus_projektanalys_delsvar_spara(uuid,text,uuid)'::regprocedure),
+    r ->> 'status', coalesce(r2 ->> 'status', (r2 ->> 'sparade')), n, r3 ->> 'kalla';
+  raise exception 'prov319ater_rollback';
+end $$;
+SQL
+)
+  ta=$(printf '%s\n' "$ta" | sed -n 's/.*NOTICE:  \(ater319:.*\)$/\1/p; s/.*ERROR:  \(.*\)$/fel:\1/p' | grep -v 'prov319ater_rollback' | head -1)
+  if [ -z "$1" ]; then
+    # 319 igen (två körningar) och självtestet, sedan 319:s och 318:s återställning: båda signaturerna borta.
+    to=$({ cat "$m319"; echo; cat "$m319"; echo; echo "$st319";
+           cat "$REPO/supabase/rollback/319_rapport_uppfoljning.sql"; echo;
+           cat "$REPO/supabase/rollback/318_rapport_loppande.sql"; echo;
+           echo "select 'sig:' || count(*) from pg_proc where proname = 'zeus_projektanalys_delsvar_spara';"; } \
+         | psql -X -v ON_ERROR_STOP=1 -q -A -t -d "$dba" 2>&1 | grep -E '^(st319|sig):' | tr '\n' ' ')
+    ta="$ta|$to"
+  fi
+  dropdb -- "$dba"
+  echo "$ta"
+}
+a319k=$(prov319ater "")
+a319km=$(prov319ater "drop function zeus_projektanalys_delsvar_spara(uuid, text, uuid);")
+if [ "$a319k" = "ater319:8db0bd2ab500625526cd17c1ee7cab75:nekad:1:1:delsvar|st319:11/11 sig:0 " ] \
+   && printf '%s\n' "$a319km" | grep -q '^fel:function zeus_projektanalys_delsvar_spara(uuid, text, uuid) does not exist'; then
+  echo "319: efter återställningen sparar workerns signatur (319:s md5) mot 318:s funktioner, fel worker nekas, 318:s signatur fungerar, 319 igen 11/11 och 318:s återställning tar bort båda, mutationsprov 1/1"
+else
+  echo "319 återställningen och workerns signatur: $a319k, mutation: $a319km" >&2; fail=1
+fi
 # 320: uppföljningen av 316 (Qodos fynd på #827 och #828): Cockpits ägarfråga visar aldrig fel rekommendation och
 # skapas aldrig dold. Körs sist, på kedjan med 316 och 317 som i drift. I en kastbar kopia: 320, självtestet 9/9,
 # 316:s självtest 25/25 med 320, mutationsprovet (tests/db/cockpit_fraga_320.sql), återställningen (316:s rapport och
@@ -1998,6 +2069,8 @@ if [ "$k320" = "stannade|stannade|stannade|stannade|gick igenom|gick igenom" ]; 
 else
   echo "320 okänd källa: $k320" >&2; fail=1
 fi
+#315: pending accounting, full GitHub receipt, exact prices and rollback retention.
+if ! sh "$DIR/github_slutavrakning_315.sh"; then fail=1; fi
 # 322: nattkörningens isolering (veckopunkt 4; Codex kandidat 5e93b40c, numrerad av Claude). Sist, i en kastbar kopia
 # med 319 som i drift: självtestet 10/10, inställningstestet 19/19, ett riktigt pass med underhållskommandot, spärren
 # mot en andra körning, återställningen och en ny körning (tests/db/natt_isolering_322.sh).

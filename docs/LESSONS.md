@@ -16,6 +16,15 @@ djupgräns som nekar. Leta efter farliga mönster i hela tokenflödet, inte bara
 satspositioner. Normalisera aldrig bort rader inne i SQL-literaler eller
 dollar-kroppar i ett rollbackbevis: en ändrad '--'-rad eller tomrad i en
 funktionskropp är en ändring. Källa: PR 834 (comment 6899764619), head 230491ef.
+
+2026-11-14, GitHub-avräkning315 (Codex): ett runtime-finally är före GitHubs
+post-actions och är inget slutkostnadskvitto. Håll utfall, reservation och
+slutkostnad åtskilda; behåll obokförda reservationer även efter terminalt utfall
+och månadsskifte. Prisbrist är NULL, aldrig noll. Avrunda varje jobb separat.
+Läs hela jobblistan och körningen igen; versionsbind pris- och avslutsunderlaget.
+Ta globala budgetlåset före körningsrader även i avslut och timeout-svep.
+Låt rollback vägra efter trafik om gammal budgetkod annars tappar reservationer.
+
 2026-11-13, granskning av parallellitet (Claude, #450): när ett ensamhetsvillkor
 lyfts för en ny sorts körning, läs hela den gamla grindfunktionen. 172:s
 zeus_moln_hinder returnerar korning_pagar före månadstaket, så att nollställa
