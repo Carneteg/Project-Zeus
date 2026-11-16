@@ -412,6 +412,12 @@
       "citat": "6. Ta över och slutför, granska och drift ja",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-16 (ca 18:30 CET): \"6. Ta över och slutför, granska och drift ja\" för 311/#809 (Codex Växeln-betaladapter). Claude tog över, mergade main och numrerade om till 324 (driftgrinden nekar nummer under main:s högsta 322; 323 tagen). Nativeprov 2026-11-16 på rekonstruerad Supabase-gren (RPC-svar, replay 409, strikt avräkning, roller, rollback/ominstallation). Fristående Claude-granskning GODKÄNN på 0ccb39de (GRANSKNING-324-0ccb39de; mandat 2026-11-16). C-listad (pengar), därför Tobias eget ja. Avgränsad till oförändrad SQL 324 med nedanstående SHA256. Driftordning: migrationen före publicering av nya Växeln (deploy_edge_function görs för hand efter avläsning). Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "4ad97c03595835d58d710f820f2b57b2071f53fbad1564a7c083edc0cae0eac5"
+    },
+    "323": {
+      "datum": "2026-11-16",
+      "citat": "det ingår i ditt mandat",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-16: \"det ingår i ditt mandat\" (prisraden för GitHub Actions från GitHubs officiella prislista, 0,006 USD/min för Linux 2-core × kurs 11 = 6,6 öre/min), samt Tobias stående beslut samma dag: \"sluta fråga om du har min tillåtelse att ändra sql databaswen i supabase, det har du\". Fristående Claude-granskning GODKÄNN EFTER RÄTTNING på f8a4f1c5 (STATUS-baslinjen och grenens bas rättade i ddecade6). SQL 323 ändrades därefter i 938fa02a (självtestet 5 delar: kolumnrättigheter och utgångsvarning 14 dagar före, halvöppna fönster; Qodo M och granskarens L1/L2) och granskades i delta 938fa02a (GRANSKNING-323-f8a4f1c5, avsnitt Delta 938fa02a). Avgränsad till SQL 323 med nedanstående SHA256. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "95056481d718515012270f1b16e8084e83bbaf68c96f116d12b3798fd0bd1a43"
     }
   },
   "readback_environment_audit": {
