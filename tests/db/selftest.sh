@@ -992,6 +992,8 @@ if [ "$(printf '%s\n' "$a307" | grep -cx 'st307:6/6')" = "2" ] \
 else
   echo "307: $a307" >&2; fail=1
 fi
+# 324: atomic attempt receipts and a real two-session replay race.
+if ! sh "$DIR/payment_adapter_324.sh"; then fail=1; fi
 # 312: zeus_projekt_paus_slutfor låser projektets rad före pausraden (Qodo på #802). Samtidighetsprovet (två sessioner,
 # tests/db/paus_lasordning_312.sh) committar en fixtur och körs därför i två egna kastbara kopior: med 210:s version
 # (återställningen av 312) ska det visa fel ordning och deadlock, med 312 ska slutförandet vänta och bli klart.

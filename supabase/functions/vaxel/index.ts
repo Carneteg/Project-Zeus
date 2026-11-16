@@ -51,6 +51,7 @@ import {
 } from "./core.ts";
 import { assess, evidence, rank, SELECTION_VERSION, freshCapability, timestampMicros, PROVBANK_REASON, UNVERIFIED_REASON, type Assessment } from "./selection.ts";
 import { RECOVERY_SETTING, recoveryReason, providerResetAt, probeRequest, probeCapabilityOK, probeForm, probeStopp, sameRouteRetryMs, type RecoveryClaim } from "./recovery.ts";
+import { confirmedAttempt, confirmedRow, confirmedSettlement, type PaymentAttempt } from "./payment.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
 import { definiteProviderRefusal, providerErrorSummary, providerFailure, providerFailureReply, type ProviderFailure } from "./provider_failure.ts";
 import { JEV_KLASS, JEV_LEVERANTOR, JEV_URL, jevBody, jevHeaders, jevKlassHinder, jevReservationSek, type JevSchema,
@@ -87,11 +88,23 @@ async function db(path: string, init: RequestInit = {}): Promise<unknown> {
   return text ? JSON.parse(text) : null;
 }
 
-async function insertLogRow(row: Record<string, unknown>): Promise<Record<string, unknown> & { id: string }> {
-  const rows = await db("zeus_vaxel_log", {
-    method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(row),
-  }) as (Record<string, unknown> & { id: string })[];
-  return rows[0];
+async function insertLogRow(row: Record<string, unknown>, attempt?: PaymentAttempt): Promise<Record<string, unknown> & { id: string }> {
+  try {
+    if (attempt) {
+      const receipt = await db("rpc/zeus_vaxel_reservera_324", {method: "POST", body: JSON.stringify({
+        p_rad: row, p_request_key: attempt.requestKey, p_request_sha256: attempt.requestHash, p_forsok: attempt.ordinal,
+        p_http_id: attempt.httpId, p_v5_verified: attempt.v5Verified,
+      })});
+      return confirmedAttempt(receipt, attempt, row);
+    }
+    return confirmedRow(await db("zeus_vaxel_log", {
+      method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(row),
+    }));
+  } catch (e) {
+    if (e instanceof DbError) throw e;
+    throw new DbError(e instanceof Error && /^(internt_fel:|zeus_redan_kort:)/.test(e.message)
+      ? e.message : "internt_fel: okänd betalstegskvittens; avstämning krävs");
+  }
 }
 
 async function insertLog(row: Record<string, unknown>): Promise<string> {
@@ -99,7 +112,9 @@ async function insertLog(row: Record<string, unknown>): Promise<string> {
 }
 
 async function finish(id: string, fields: Record<string, unknown>): Promise<void> {
-  await db(`zeus_vaxel_log?id=eq.${id}`, { method: "PATCH", body: JSON.stringify(fields) });
+  const rows = await db(`zeus_vaxel_log?id=eq.${id}`, { method: "PATCH",
+    headers: { Prefer: "return=representation" }, body: JSON.stringify(fields) });
+  confirmedSettlement(rows, id, fields);
 }
 
 /** Avräkningen av ett researchanrop (C1 §7.2d, R9): klar med sparade priser
@@ -353,6 +368,12 @@ Deno.serve(async (req: Request) => {
     const maxForsok = research || typat || recoveryProbe ? 1 : settingInt(settings, "vaxel.max_forsok", 2);
     const timeoutMs = settingInt(settings, "vaxel.timeout_s", 120) * 1000;
 
+    // Stable across fallback and same-route retry; caller retries without an
+    // idempotency key cannot be identified across separate HTTP requests.
+    const requestKey = r.idempotency_key ?? `vaxel:${crypto.randomUUID()}`;
+    const httpId = crypto.randomUUID();
+    const requestHash = await schemaSha256({workspace:r.workspace, task_id:r.task_id ?? null,
+      klass:r.klass, kritisk:r.kritisk ?? false, prompt_version:r.prompt_version, request:r.request});
     const base = { workspace_id: wsId, task_id: r.task_id ?? null, klass: r.klass, kritisk: r.kritisk ?? false, topp,
                    exekverare: r.exekverare, prompt_version: r.prompt_version, trace_id: r.trace_id };
     // Styrkontraktets stämpel per rad. 247: Jev i typat_beslut får aldrig kontraktet, så raden bär undantaget
@@ -632,19 +653,21 @@ Deno.serve(async (req: Request) => {
         await skip(route, steg, "tillgänglighetsbeslutet återkallades eller löpte ut före reservation"); continue;
       }
       let snapshot: PrisSnapshot | null = null;
+      let pilotBound = false;
       try {
         const rad = await insertLogRow({
           ...base, ...styr(route), provider: route.provider, model: route.model, steg,
           // 247: Jev reserverar värsta fallet inom usage-taket (jevReservationSek).
           kostnad_sek: research ? 0 : typat ? jevReservationSek(price!) : estimateCostSek(r.request, r.request.max_tokens, price!),
-          // Samma nyckel i varje försök: ett misslyckat försök (status fel)
-          // räknas inte, så nästa modell kan ta över anropet.
+          // RPC:n binder requestnyckel + separat försöksordinal atomiskt.
+          // Befintliga vanliga loggnycklar bevaras för återhämtningskontraktet.
           idempotency_key: r.idempotency_key ?? null,
           // 247: databasen kräver schemats avtryck för typat_beslut (zeus_jev_typat_beslut_guard).
           ...(typat ? { beslutsschema_sha256: jevSha } : {}),
           ...(research ? { max_tokens: r.request.max_tokens, max_uses: websok.max_uses } : {}),
-        });
+        }, { requestKey, requestHash, ordinal: forsok + 1, httpId, v5Verified: mode === "enforce" });
         anropId = rad.id;
+        pilotBound = rad.betaladapter_v5 === true;
         if (research) {
           snapshot = rad.pris_snapshot as PrisSnapshot | null;
           if (!snapshot) throw new DbError("zeus_spärr: research otillgänglig: reservationen saknar prisvärden");
@@ -660,8 +683,9 @@ Deno.serve(async (req: Request) => {
         return json(errorStatus(fel), errorBody(fel, String((e as Error).message), trace, anropId, hoppade));
       }
 
+      // V5 requires the existing verified live/price path, never shadow/legacy.
       // 7. Leverantören.
-      if (!await currentDecision() || !await connectionAllowed() || !proofFresh(route)) {
+      if ((pilotBound && mode !== "enforce") || !await currentDecision() || !await connectionAllowed() || !proofFresh(route)) {
         // The provider has definitely not been called. Only a confirmed finish
         // may release this unsent reservation; failure leaves it fail-closed.
         try {
@@ -903,7 +927,7 @@ Deno.serve(async (req: Request) => {
         lastError = `${route.model}: ${accounting ? "bokforing_misslyckades" : "leverantorssvar_osakert"}; reservation behålls; HTTP ${status ?? "okänd"}`;
         try {
           // Research (146): mark uncertain explicitly so zeus_vaxel_avstam finds the row.
-          await finish(anropId, { ...(research ? { status: "osaker" } : {}), latency_ms: Date.now() - started, fel: lastError });
+          await finish(anropId, { ...((research || pilotBound) ? {status:"osaker"} : {}), latency_ms: Date.now() - started, fel: lastError });
         } catch { /* Original reservation remains durable even if metadata fails. */ }
         if (recoveryEnabled) {
           try { await db("rpc/zeus_modellanslutning_rapport", {method: "POST", body: JSON.stringify({
