@@ -9,9 +9,12 @@
 -- varje befintlig 319-funktion exakt 319:s, och båda triggrarna på agent_tasks (318:s och 319:s) exakt sina: funktion,
 -- typ, aktiverad, tgattr (UPDATE OF status; Qodo 4 på #826) och villkor. Annars stannar återställningen med "okänd
 -- källtext" innan något ändras. Ett 319-objekt som saknas godtas (delvis eller upprepad återställning). Efteråt
--- kontrolleras att de fyra funktionerna är 318:s. Delsvaret (Codex på #832): 319:s zeus_projektanalys_delsvar_spara(uuid,
--- text,text) med workerns identitet tas bort, 318:s (uuid,text) återskapas ordagrant med samma rättigheter, och 318:s
--- självtest får tillbaka 318:s text.
+-- kontrolleras att de fyra funktionerna är 318:s. Delsvaret (Codex på #832): 318:s zeus_projektanalys_delsvar_spara(uuid,
+-- text) återskapas ordagrant med samma rättigheter, och 318:s självtest får tillbaka 318:s text. 319:s signatur med
+-- workerns identitet (uuid,text,uuid) står kvar ordagrant (uppföljningen av 319, Qodo Medium på #832), så att en ny
+-- worker inte bryts av återställningen; 318:s återställning tar bort den.
+-- isolerat-prov: kvar tabell public.zeus_projektanalys_fortsattning
+-- isolerat-prov: kvar funktion public.zeus_projektanalys_fortsattning_guard_319
 
 do $kalla_ater319$
 declare
@@ -372,7 +375,7 @@ revoke all on function zeus_projektanalys_ur_uppdrag() from public, anon, authen
 revoke all on function zeus_projektanalys_avsnitt_skriv_318(uuid, text, jsonb, text, int) from public, anon, authenticated, service_role;
 revoke all on function zeus_projektanalys_ur_misslyckat_318() from public, anon, authenticated, service_role;
 
--- Delsvaret: 318:s signatur ordagrant (samma rättigheter), 318:s självtest tillbaka till 318:s text, 319:s signatur bort.
+-- Delsvaret: 318:s signatur ordagrant (samma rättigheter), 318:s självtest tillbaka till 318:s text, 319:s signatur kvar.
 create or replace function zeus_projektanalys_delsvar_spara(p_task uuid, p_text text)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
@@ -407,7 +410,32 @@ begin
   end if;
 end $ater318_319$;
 revoke all on function zeus_selftest_rapport_loppande_318() from public, anon, authenticated, service_role;
-drop function if exists zeus_projektanalys_delsvar_spara(uuid, text, uuid);
+-- Uppföljningen av 319 (Qodo Medium på #832): 319:s signatur med workern står kvar, ordagrant som i 319 (samma md5
+-- och rättigheter), så att en worker som redan anropar (p_task, p_text, p_worker) fortsätter att spara delsvar när
+-- databasen rullas tillbaka före workern. Den delegerar till 318:s zeus_projektanalys_text_spara_318 (som 318:s
+-- signatur) och behåller kontrollen av claimed_by. En ny körning av 319 godtar den (exakt 319:s källa).
+-- isolerat-prov: kvar funktion public.zeus_projektanalys_delsvar_spara
+create or replace function zeus_projektanalys_delsvar_spara(p_task uuid, p_text text, p_worker uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  t agent_tasks;
+  r jsonb;
+begin
+  select * into t from agent_tasks where id = p_task for update;
+  if t.id is not null and (p_worker is null or t.claimed_by is distinct from p_worker) then
+    r := jsonb_build_object('kalla', 'delsvar', 'tecken', length(p_text), 'sparade', 0, 'avsnitt', '[]'::jsonb,
+                            'status', 'nekad', 'orsak', 'uppdraget hålls inte av den här workern');
+    insert into agent_events (task_id, event_type, data) values (p_task, 'projektanalys_delsvar_nekad', r);
+    return r;
+  end if;
+  r := zeus_projektanalys_text_spara_318(p_task, p_text, 'delsvar');
+  if t.id is not null then
+    insert into agent_events (task_id, event_type, data) values (p_task, 'projektanalys_delrapport_sparad', r);
+  end if;
+  return r;
+end $$;
+revoke all on function zeus_projektanalys_delsvar_spara(uuid, text, uuid) from public, anon, authenticated;
+grant execute on function zeus_projektanalys_delsvar_spara(uuid, text, uuid) to service_role;
 
 drop trigger if exists zeus_projektanalys_ur_uppdrag_z319 on agent_tasks;
 drop function if exists zeus_projektanalys_nekad_orsak_319(uuid, int, text, text);
@@ -424,8 +452,8 @@ begin
      or (select md5(prosrc) from pg_proc where oid = 'zeus_projektanalys_ur_misslyckat_318()'::regprocedure) <> '08150720fef2d4ee87e8f1e5a93d212f'
      or (select md5(prosrc) from pg_proc where oid = 'zeus_fore265_selftest_projektimport_237()'::regprocedure) <> '06dfeef071913a5948fdade040e33ee7'
      or (select md5(prosrc) from pg_proc where oid = 'zeus_projektanalys_delsvar_spara(uuid,text)'::regprocedure) <> '256115b9445bf2be5340d866ac7b3480'
-     or to_regprocedure('zeus_projektanalys_delsvar_spara(uuid,text,uuid)') is not null
+     or (select md5(prosrc) from pg_proc where oid = 'zeus_projektanalys_delsvar_spara(uuid,text,uuid)'::regprocedure) <> '8db0bd2ab500625526cd17c1ee7cab75'
      or (select md5(prosrc) from pg_proc where oid = 'zeus_selftest_rapport_loppande_318()'::regprocedure) <> '5348e98b4fb20672e783a16c50e025e7' then
-    raise exception 'återställning 319: de fyra funktionerna är inte 318:s versioner, 237:s självtest är inte 282:s, eller delsvaret och 318:s självtest är inte 318:s';
+    raise exception 'återställning 319: de fyra funktionerna är inte 318:s versioner, 237:s självtest är inte 282:s, eller delsvaret och 318:s självtest är inte 318:s (och delsvaret med workern 319:s)';
   end if;
 end $efter_ater319$;
