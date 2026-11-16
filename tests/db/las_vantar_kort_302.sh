@@ -55,12 +55,21 @@ hall() {
 begin;
 lock table $1 in share update exclusive mode;
 do \$\$ declare i int := 0; begin
-  while i < 250 and not exists (select 1 from pg_locks where relation = '$1'::regclass and not granted) loop
+  while i < 250 and not exists (select 1 from pg_locks where relation = '$1'::regclass and not granted
+                                    and database = (select oid from pg_database where datname = current_database())) loop
     perform pg_sleep(0.02); i := i + 1;
   end loop;
 end \$\$;
-select 'vantande:' || count(*) from pg_locks where relation = '$1'::regclass and not granted;
-select pg_sleep($2);
+select 'vantande:' || count(*) from pg_locks where relation = '$1'::regclass and not granted
+  and database = (select oid from pg_database where datname = current_database());
+do \$\$ declare slut timestamptz := clock_timestamp() + interval '$2 seconds'; begin
+  -- Låset hålls $2 s, men inte längre än någon står i kö för det: när anropet har gett upp (tidsgränsen) eller fått
+  -- låset finns inget kvar att pröva (Actions-kostnad 4b; tidigare sov hållaren alltid $2 s).
+  while clock_timestamp() < slut and exists (select 1 from pg_locks where relation = '$1'::regclass and not granted
+                                              and database = (select oid from pg_database where datname = current_database())) loop
+    perform pg_sleep(0.02);
+  end loop;
+end \$\$;
 commit;
 SQL
   HALLARE=$!
