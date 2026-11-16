@@ -388,6 +388,12 @@
       "citat": "Ja, merga och driftsätt 320",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-16 (cirka 10:10 CET) på frågan om merge och drift av #842. #842 mergad som 3b27a2ab efter fristående Claude-granskning GODKÄNN på b2be2535 (6911565576; mandat 2026-11-16, docs/SAMARBETE.md) och grön CI på exakt head 759c8e33 (main inmergad). C-listad (Cockpits ägarfrågor), därför Tobias eget ja per migration. Avgränsad till oförändrad SQL 320 med nedanstående SHA256: källkontroll först (kräver 316 och 317 i drift), ersätter zeus_cockpit_rapportera_272 och 316:s självtest, nytt zeus_selftest_cockpit_fraga_320; skriver inga rader, ingen EXECUTE. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "8c708071a3f8470f004033aa8da517244b046ea9df9425e2bed1a005fc4a4ddb"
+    },
+    "315": {
+      "datum": "2026-11-16",
+      "citat": "315 har mitt ja",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-16 (cirka 11:00 CET): \"315 har mitt ja\", avsett merge och drift av #843 på slutlig head efter granskarens GODKÄNN och grön CI. #843 mergad som 2105e373 efter fristående Claude-granskning GODKÄNN på 6e6cd6ff (mandat 2026-11-16, docs/SAMARBETE.md) och grön CI på exakt head d43d8cf1 (endast main 9bac5302 inmergad efter ACK). C-listad (molnkörning och kostnad), därför Tobias eget ja per migration. Avgränsad till oförändrad SQL 315 med nedanstående SHA256: källkontroll först, GitHub-slutavräkning med prisbevis (zeus_github_priser_315), kvittotabell, okvitterad stängning med ägarärende, reservation vid INSERT, statisk ersättning av zeus_selftest_moln_kokopplad och zeus_prov174_misslyckad. Supabase-ytor nativeverifierade enligt STATUS. Molnet förblir av tills prisraden finns. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "e356b6e21e889da96d41977a2fc58df955d215d7ac1b10561133f960b1248fbc"
     }
   },
   "readback_environment_audit": {
