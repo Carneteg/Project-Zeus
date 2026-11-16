@@ -19,7 +19,7 @@ granskning, kodning eller samordning. Claude tar hela ansvaret från början til
 - **Merge:** Claude mergar själv när CI är grön på exakt head, den fristående granskaren har sagt ACK på samma
   head och inga blockerande fynd är öppna.
 - **Drift:** Claude för in migrationen i `supabase/migrations/DRIFT_JA.json` med detta beslut som citat, bundet
-  till filens sha256, och kör `zeus-drift-godkand` enligt driftflödet nedan, med avläsning och kvitto.
+  till SQL-filens sha256 (`sql_sha256`), och kör `zeus-drift-godkand` enligt driftflödet nedan, med avläsning och kvitto.
 - **Kräver fortfarande Tobias:** destruktiv SQL (BK-C), filer i C-listan (bland annat `.github/workflows/`, detta
   dokument och AUTONOMI.md), hemligheter och nycklar, budgettak och nödstopp.
 
