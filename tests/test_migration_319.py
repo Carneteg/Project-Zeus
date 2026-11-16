@@ -202,8 +202,22 @@ class Migration319(unittest.TestCase):
         self.assertEqual(len(trig), 2)
         self.assertIn(trig[1], fore)
         rader = [r for _, r in z.destruktiva_rader(ATER)]
-        self.assertEqual(len(rader), 7)
-        self.assertIn("drop function if exists zeus_projektanalys_delsvar_spara(uuid, text, uuid);", rader)
+        self.assertEqual(len(rader), 6)
+        # Uppföljningen av 319 (Qodo Medium på #832): workerns signatur står kvar ordagrant som i 319 (samma md5 och
+        # rättigheter), så att en ny worker inte bryts av återställningen; efterkontrollen kräver 319:s md5.
+        self.assertNotIn("drop function if exists zeus_projektanalys_delsvar_spara(uuid, text, uuid);", rader)
+        ny = re.search(r"^create or replace function zeus_projektanalys_delsvar_spara\(p_task uuid, p_text text, p_worker uuid\).*?^end \$\$;",
+                       MIG, re.S | re.M).group(0)
+        self.assertEqual(hashlib.md5(ny[ny.index(" as $$") + 6:ny.rindex("$$")].encode("utf-8")).hexdigest(),
+                         "8db0bd2ab500625526cd17c1ee7cab75")
+        self.assertIn(ny, ATER)
+        self.assertIn("grant execute on function zeus_projektanalys_delsvar_spara(uuid, text, uuid) to service_role;", ATER)
+        self.assertIn("-- isolerat-prov: kvar funktion public.zeus_projektanalys_delsvar_spara\n", ATER)
+        self.assertIn("'zeus_projektanalys_delsvar_spara(uuid,text,uuid)'::regprocedure) <> '8db0bd2ab500625526cd17c1ee7cab75'",
+                      ATER.split("do $efter_ater319$", 1)[1])
+        self.assertNotIn("to_regprocedure('zeus_projektanalys_delsvar_spara(uuid,text,uuid)') is not null\n",
+                         ATER.split("do $efter_ater319$", 1)[1])
+        self.assertIn('[ "$a319k" = "ater319:8db0bd2ab500625526cd17c1ee7cab75:nekad:1:1:delsvar|st319:11/11 sig:0 " ]', KEDJA)
         # 318:s delsvar ordagrant med samma rättigheter.
         self.assertIn(funktion(M318, "zeus_projektanalys_delsvar_spara"), ATER)
         self.assertIn("grant execute on function zeus_projektanalys_delsvar_spara(uuid, text) to service_role;", ATER)
@@ -229,7 +243,10 @@ class Migration319(unittest.TestCase):
         self.assertIn('if u319=$(psql -X -q -v ON_ERROR_STOP=1', roda)
         self.assertIn("kastade ett fel", roda)
         self.assertIn("raise exception 'kast319 efter migrationen'", KEDJA)
-        self.assertIn("negativt prov 2/2", KEDJA)
+        self.assertIn("negativt prov 3/3", KEDJA)
+        # Qodo Low på #832: listfrågans eget fel, inget nytt "select 1".
+        self.assertNotIn('-c "select 1" 2>&1', roda)
+        self.assertIn('2>&1 >"$lf319"); then', roda)
         self.assertNotIn('-c "select 1 from $t() where ok is not true limit 1" 2>/dev/null)" ]', KEDJA)
         self.assertIn('[ "$t319" = "3" ]', KEDJA)
         # Codex på #832: project_id-indexet krävs av källkontrollen och prövas med en egen körning och mutation.

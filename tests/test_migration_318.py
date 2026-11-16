@@ -168,7 +168,10 @@ class Migration318(unittest.TestCase):
         for namn in NYA + ["zeus_selftest_rapport_loppande_318"]:
             self.assertRegex(fore, r"\('%s\([a-z,]*\)', '%s'\)" % (re.escape(namn), md5(funktion(MIG, namn))), namn)
         rader = [r for _, r in z.destruktiva_rader(ATER)]
-        self.assertEqual(len(rader), 14)
+        self.assertEqual(len(rader), 15)
+        # Uppföljningen av 319: 319:s återställning lämnar workerns signatur kvar; 318:s tar bort den (bara 319:s källa).
+        self.assertIn("drop function if exists zeus_projektanalys_delsvar_spara(uuid, text, uuid);", rader)
+        self.assertIn("('zeus_projektanalys_delsvar_spara(uuid,text,uuid)', '8db0bd2ab500625526cd17c1ee7cab75')", fore)
         self.assertTrue(all(r.startswith("drop ") and " if exists " in r for r in rader))
         self.assertFalse(any("zeus_projektanalys_avsnitt;" in r or "table" in r or "guard" in r for r in rader))
         self.assertIn("<> '%s'" % BEGAR_265, ATER.split("do $efter_ater318$", 1)[1])
