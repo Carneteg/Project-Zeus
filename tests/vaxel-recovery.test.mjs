@@ -1,3 +1,4 @@
+import { paymentFixtureHandler } from "./vaxel-payment-fixture.mjs";
 const SYNTHETIC_ROUTING_KEYS=['anthropic','mistral','gemini_vertex_eu','openai','jev','moonshot','deepseek','xiaomi_mimo'].map(kind=>({id:'synthetic-'+kind,kind,status:'fungerar',senast_kontrollerad:null,nyckel_satt_den:'2020-01-01T00:00:00Z'}));
 
 // Existing accounting/recovery scenarios receive explicit routing evidence.
@@ -18,7 +19,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {RECOVERY_SETTING, providerResetAt, recoveryReason, probeRequest, probeCapabilityOK, probeForm, probeStopp, PROBE_MAX_TOKENS} from '../supabase/functions/vaxel/recovery.ts';
 let handler;
-globalThis.Deno={env:{get:k=>({SUPABASE_URL:'https://db.invalid',SUPABASE_SERVICE_ROLE_KEY:'test-only'})[k]},serve:h=>handler=h};
+globalThis.Deno={env:{get:k=>({SUPABASE_URL:'https://db.invalid',SUPABASE_SERVICE_ROLE_KEY:'test-only'})[k]},serve:h=>handler=paymentFixtureHandler(h)};
 await import('../supabase/functions/vaxel/index.ts');
 const id='00000000-0000-4000-8000-000000000001';
 const claim={probe_id:id,connection_id:id,workspace:'zeus',workspace_id:'ws',provider:'anthropic',model:'test-model',klass:'skriva',capability:'text',idempotency_key:`connection-probe:${id}`};

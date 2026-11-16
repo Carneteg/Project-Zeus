@@ -151,7 +151,7 @@ class Migration322(unittest.TestCase):
         for nr in ("145", "226", "299", "319"):
             self.assertIn(nr, status["i_drift"])
         self.assertIn("C-listad", ordning)
-        self.assertIn("Advisors väntas bli 20/0/160/1 från 20/0/160/1", ordning)
+        self.assertIn("Advisors väntas bli 22/0/160/1 från 22/0/160/1", ordning)
         self.assertEqual(set(z.forutsattningar("322", MIG, status)), {"145", "226", "299", "319"})
         drift_ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))
         if "322" in drift_ja["migrationer"]:

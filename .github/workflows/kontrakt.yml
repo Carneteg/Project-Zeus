@@ -8,6 +8,15 @@ on:
     branches: [main]
   pull_request:
 
+# Kostnad (Tobias 2026-11-16): en ny push till samma PR avbryter PR:ens pågående körning, eftersom resultatet på
+# den gamla headen inte längre används. 254 av 813 PR-körningar 6–16 nov ersattes medan de körde.
+# Pushar till main avbryts aldrig: auto-merge och mergevakten kräver en avslutad körning på varje mergecommit
+# (scripts/auto_merge.py pausar efter två timmar utan CI på main). Jobben hoppas aldrig över per filväg, eftersom
+# kvalitetskvittot (#681, scripts/kvalitet.py) kräver att alla fyra jobben slutar med success.
+concurrency:
+  group: kontrakt-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 

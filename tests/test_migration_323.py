@@ -154,7 +154,7 @@ class Migration323(unittest.TestCase):
         self.assertNotEqual("323" in status["ej_i_drift"], "323" in status["i_drift"])
         ordning = status["driftordning"]["323"]
         self.assertTrue(ordning.startswith("Kräver 315, som är i drift."))
-        for text in ("C-listad (kostnad/prisbevis för molnet)", "Advisors väntas bli 22/0/160/1 från 22/0/160/1",
+        for text in ("C-listad (kostnad/prisbevis för molnet)", "Advisors väntas bli 23/0/160/1 från 23/0/160/1",
                      "Tobias beslut 2026-11-16: \"det ingår i ditt mandat\"", KALLA, "kr_per_usd = 11",
                      "6,6 öre per minut", "Återställning: supabase/rollback/323_github_prisrad.sql"):
             self.assertIn(text, ordning)

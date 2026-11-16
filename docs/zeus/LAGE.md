@@ -10,7 +10,33 @@ avräkning blir `pris_saknas`. 323 lägger in GitHubs officiella pris för Linux
 315:s avräkning i drift, idempotent, stopp vid annan överlappande rad, självtest
 `zeus_selftest_github_prisrad_323`, återställning som vägrar efter kvitton. STATUS
 (`ej_i_drift`), `tests/test_migration_323.py`, prov i `tests/db/github_prisrad_323.sh`.
-Gren `claude/323-github-prisrad`; PR, drift-ja och införande återstår. Claude äger.
+Advisors väntas bli 23/0/160/1 från 23/0/160/1 (324 i drift först). Drift-ja i
+`DRIFT_JA.json` bundet till SQL-filens sha256; fristående granskning GODKÄNN EFTER RÄTTNING på
+f8a4f1c5 (rättningen gällde STATUS och testet, inte SQL). Claude äger.
+
+## 16 november: Växelns betaladapter övertagen av Claude, omnumrerad till 324
+
+Tobias 2026-11-16: Codex är ur loopen, Claude tar över #809 ("Ta över och slutför,
+granska och drift ja"). Codex gren `codex/vaxel-reservation-receipt-20261114`
+(31413c16) är orörd; arbetet går vidare på `claude/311-vaxel-reservation` med main
+`d1ecfebd` inmergad (LESSONS, LAGE och STATUS lösta så att båda sidor står kvar).
+
+Main har 322, och drift-grinden nekar ett migrationsnummer som inte är högre än det
+högsta i föräldern. 323 är upptaget av `claude/323-github-prisrad`, så 311 heter nu
+324 i allt (fil, tabell, RPC, självtest, prov och Växelns anrop). Bara namnen och
+källkontrollens md5 ändrades; logiken är densamma som Codex 311.
+
+Nativeprovet är gjort på en Supabase-gren som rekonstruerades minimalt med driftens
+definitioner (grenar stannar vid 218). Migrationen var byte-lik med filen. RPC-svaret
+med service_role är ett objekt; Växelns kvittokontroller godtar riktiga svar; replay
+och ny HTTP på en reserverad eller avräknad nyckel ger 409; avräkning utan rad eller
+med avvikande värde ger 500; anon och authenticated nekas. Efter återställningen
+nekas service_role och historiken står kvar; ominstallationen ger självtestet 6/6.
+Advisors väntas bli 23/0/160/1 från 22/0/160/1. Grenen är borttagen.
+
+Drift-ja fanns i `DRIFT_JA.json` (#857). 324 är i drift sedan 2026-11-16 19:34 CET
+(zeus-drift-godkand run 43930100291): självtest 6/6, advisors 23/0/160/1. Nya Växeln
+publiceras därefter från main.
 
 ## 16 november: nattfixen övertagen av Claude, paketerad som migration 322
 
@@ -201,6 +227,95 @@ Supabase-kostnadsförsöket återstartas inte.
 
 #809 har separat versionsbunden CI: fyra kodjobb gröna på 427ab1c9 i 43694358194;
 faktisk Claude-slutläsning och nativeprov kvarstår. Ingen merge/drift.
+
+## 15 november: 310:s merge bevarad i ny 311-integration
+
+Under Codex integrationsarbete mergades #799 i en annan process som
+main `b4be9326` från granskade e3d37870. 310 är mergad, inte påstått
+nativeprovad eller installerad. 311-integrationen tar nu in även denna
+main. STATUS bevarar alla main-poster och lägger endast till311 som
+väntande; DRIFT_JA och 310:s filer bevaras exakt från main.
+
+selftest.sh sammanfogades utan konflikt. Dess exakta 311-ändringslista
+mot b4be är identisk med e574:s ändringslista mot f277; 310:s hela block
+finns kvar. SQL311, rollback och Växelns runtime/beteendeprov är
+byteidentiska med e574. Ny CI krävs på den nya headen. Den kortlivade
+157a62e2 gällde föregående main1bd och har inga återanvända CI-kvitton.
+Shellsyntax och23 riktade metadata-tester passerar lokalt; inga nya
+runtime-/nativeprov påstås. M1 lämnas exakt73a56d54 för Opus oberoende
+slutgranskning. Ingen merge av809, drift, ny provgren eller reservation.
+
+## 15 november: main f2774113 integrerad efter Claudes slutläsning
+
+Konflikten efter 427ab1c9 är löst med aktuell main som grund. STATUS
+bevarar samtliga main-kvitton och lägger enbart till 311 som ej i drift.
+DRIFT_JA bevaras byteidentisk med main; #833:s förslag tas inte in här. Självtestskriptet
+är en riktig trevägssammanfogning; dess tillägg mot main är exakt samma
+tillägg som 311 hade mot sin gamla bas. Shellsyntax är grön. Ingen
+runtime-, SQL-, rollback- eller beteendeprovsfil ändras i integrationen.
+
+SQL SHA256 8a253d440a1a2538a43c41458e0d2b99a05aec26be17ee4ec4f313fc721d0048
+och rollback 4b38e2c214dd03824d056001a96801a8b8ec76cb7a370a4858b0e07f4ab1ca17
+är oförändrade. Claudes utlåtande 6893094446 gäller 427:s kod. Den nya
+integrationen kräver egen CI och läskvitto; inga gamla kontroller flyttas
+automatiskt till den nya headen. Nativeprovet har inte körts. Ingen
+provgren, kostnadsreservation, produktion eller aktivering har startats.
+
+## 15 november: #809 återupptagen och synkad med main
+
+Tobias beställde fortsatt arbete på #809 efter köförtydligandet i #143.
+Codex integrerar main `4c92e3c8` i samma befintliga PR. Statuskonflikten
+löses genom att bevara mains driftkvitton för 313/314 och bara lägga till
+311 som ej i drift. Betaladapter-SQL och återställning är oförändrade.
+Claudes rättningspunkter efter `3f3df358` finns i kandidaten; 197 HTTP-prov, 115 kontraktsprov och 1 554 Python-tester är gröna
+(16 miljöberoende skips). Isolerade lokala PG17.6-prov klarar 23 beteendefall,
+samtidighet, mutation, rollback/återinstallation och 6/6 gränsfall. Ny CI och
+faktisk motpartsläsning av hela integrationsversionen återstår.
+GitHub stoppade först CI före jobbstart för kontobetalning/spenderingsgräns.
+Tobias meddelade 15 november att budgeten är ordnad. Den gamla startkörningen
+kan inte återstartas enligt GitHub; en ny CI-körning måste verifieras.
+Nativeprovet är fortsatt en separat blockerare. Ingen avbruten
+Supabase-kostnadsåtgärd, produktionskörning eller modellaktivering startas
+av synkningen. Codex äger avslutet; inga äldre prov eller ägarja flyttas
+automatiskt till ny kod.
+
+## 14 november: #809 utökad med betaladapter 311
+
+På Tobias beställning täcker samma kandidat nu atomisk V5-reservation och
+logg-INSERT, privat request-/försöksledger, explicita obetalda skips och
+bekräftelse av faktisk avräkningsrad. Dubbletter, annan identitet, okänd
+kostnad och noll uppdaterade rader stoppar utan nytt leverantörsanrop.
+197 HTTP-prov och typkontroll är gröna. I lokal Postgres16 passerar
+22 beteendefall, tvåsessionsprov, rollback, två återinstallationer, sex
+gränssjälvtest och två prov att versionsvakter stoppar före DDL. Intern verifiering.
+
+Claude har granskat head 7ee95a7 (review 5904308654); rättningar kräver ny
+slutläsning. Ny HTTP med samma nyckel tillåts efter bekräftat nollkostnadsfel,
+medan lyckad/osäker replay ger 409. Rollback tar bort självtestet.
+Tobias har godkänt slutverifiering, införande och isolerad rekonstruktion inom
+50 kr. Native-provet blockeras av utgången grenbekräftelse i Supabase-verktyget;
+endast main finns kvar. Workflow-dispatch saknas i tillgängliga verktyg.
+Codex äger fortsatt #809, nytt slut-CI och uppföljning med Claude. Inget DRIFT_JA,
+ingen migration eller Växelpublicering är gjord. Migration311 måste komma före
+nya Växeln. [Underlag](../reviews/VAXEL-BETALADAPTER-311-2026-11-14.md).
+Den äldre kandidatnotisen nedan beskriver första delsteget i samma PR.
+
+## 14 november: lokal kandidat för Växelns reservationskvitto
+
+Tobias beställde nulägeskontroll följd av betal-/adapterkedjan. Codex har
+reproducerat att fem former av ogiltigt INSERT-kvitto ändå når leverantören.
+Kandidaten kräver exakt en loggrad med användbart ID före transport och
+stoppar utan fallback, kostnadsfrisläppning eller avräkning vid okänt kvitto.
+180 nätverksisolerade bokförings-, återhämtnings- och urvalsprov passerar.
+Det är intern verifiering, inte motpartsläsning eller driftbevis.
+
+Codex äger kandidaten på `codex/vaxel-reservation-receipt-20261114`.
+Claude Codes slutgranskning av exakt head och egna CI-kontroller återstår
+före införande; ingen sådan granskning är startad. Den äldre V5-adapterns
+betalstegsreservation, försöksidentiteter och hantering av obetalda skips
+ingår ännu inte i rättningen. Ingen pilot aktiveras. Befintliga ägare för
+#799 och #794 behåller sina uppdrag. Den sparade Page-planen från 26 oktober
+är historisk och får inte användas som dagens driftstatus.
 
 ## 14 november: #725/310 lokalt provad på slutlig hash, nytt nativeprov återstår
 
