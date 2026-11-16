@@ -399,6 +399,8 @@ declare r zeus_natt.pass;
 begin
   select p.* into strict r from zeus_natt.pass p
     join pg_temp.zeus_natt_session s on s.id=p.id for update of p;
+  -- A finished pass keeps its recorded outcome; a second finish never re-assesses it.
+  if r.finished_at is not null then return; end if;
   update zeus_natt.pass set finished_at=clock_timestamp(),
     status=zeus_natt.assessment(r.id,true)->>'status' where id=r.id;
   perform zeus_natt.legacy_guard(r.id);
@@ -730,7 +732,11 @@ begin
   if (select count(*) from cron.job where jobname='zeus-sjalvtester')<>1 then
     raise exception 'nightly_cutover_requires_one_existing_job';
   end if;
-  select * into strict j from cron.job where jobname='zeus-sjalvtester' for update;
+  -- Supabase: postgres is no superuser and only has SELECT on cron.job, so no
+  -- row lock here. cron.alter_job changes the job (it checks the job owner);
+  -- this transaction lock serialises cutover and rollback.
+  perform pg_advisory_xact_lock(hashtextextended('zeus-nightly-cutover-v1',0));
+  select * into strict j from cron.job where jobname='zeus-sjalvtester';
   if j.schedule<>'15 2 * * *' or not j.active or j.username<>current_user
      or j.database<>current_database()
      or j.command<>'select public.zeus_kor_sjalvtester_natt()' then

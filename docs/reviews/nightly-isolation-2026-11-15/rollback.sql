@@ -28,7 +28,9 @@ begin
     raise exception 'nightly_rollback_installation_receipt_missing';
   end if;
   select * into strict i from zeus_natt.installation;
-  select * into strict j from cron.job where jobid=i.jobid for update;
+  -- No row lock: postgres only has SELECT on cron.job in Supabase.
+  perform pg_advisory_xact_lock(hashtextextended('zeus-nightly-cutover-v1',0));
+  select * into strict j from cron.job where jobid=i.jobid;
   if to_jsonb(j)-'command' is distinct from i.before_job-'command'
      or j.command<>i.after_command then
     raise exception 'nightly_rollback_job_changed';

@@ -341,6 +341,8 @@ declare r zeus_natt.pass;
 begin
   select p.* into strict r from zeus_natt.pass p
     join pg_temp.zeus_natt_session s on s.id=p.id for update of p;
+  -- A finished pass keeps its recorded outcome; a second finish never re-assesses it.
+  if r.finished_at is not null then return; end if;
   update zeus_natt.pass set finished_at=clock_timestamp(),
     status=zeus_natt.assessment(r.id,true)->>'status' where id=r.id;
   perform zeus_natt.legacy_guard(r.id);

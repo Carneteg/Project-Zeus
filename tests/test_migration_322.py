@@ -44,7 +44,7 @@ class Migration322(unittest.TestCase):
         self.assertEqual([r for _, r in z.destruktiva_rader(ATER)], [
             "drop function public.zeus_selftest_natt_isolering_322();",
             "drop schema zeus_natt cascade;"])
-        self.assertIn("DESTRUKTIVT i steg 3", ATER)
+        self.assertIn("DESTRUKTIVT i steg 4", ATER)
 
     def test_delarna_ar_paketets_filer_byte_for_byte(self):
         for namn, inledning in (("runner.sql", 3), ("cutover.sql", 2)):
@@ -96,6 +96,12 @@ class Migration322(unittest.TestCase):
         block = MIG[MIG.index("do $cutover$"):]
         self.assertLess(block.index("to_regclass('cron.job') is null"), block.index("cron.use_background_workers"))
         self.assertIn("perform cron.alter_job(j.jobid,command=>cmd);", MIG)
+        # Granskningen av #844 (P1-1): i Supabase har postgres bara SELECT på cron.job; inget radlås där.
+        for text in (MIG, ATER):
+            kod = z.utan_kommentarer(text)
+            self.assertNotRegex(kod, r"from cron\.job\b[^;]*for update")
+            self.assertIn("perform pg_advisory_xact_lock(hashtextextended('zeus-nightly-cutover-v1',0));", kod)
+        self.assertIn('"reason": "nightly_runner_rolled_back"', ATER)
         self.assertNotIn("cron.schedule", z.utan_kommentarer(MIG))
         self.assertNotIn("cron.unschedule", z.utan_kommentarer(MIG))
 

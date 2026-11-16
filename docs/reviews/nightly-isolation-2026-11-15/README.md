@@ -56,6 +56,23 @@ Paketets SQL-filer ska inte köras för sig.
   jobb kör zeus_natt, zeus-sjalvtester har det gamla kommandot). Provat i
   `tests/db/nightly_isolation_probe.py`.
 
+**Fristående granskning av 057cb642 (16 november):**
+- P1-1: i Supabase är postgres inte superuser och har bara SELECT på `cron.job`
+  (`postgres=r*/supabase_admin`, RLS `username = current_user`); läst med select.
+  `select ... for update` i bytet och återställningen hade gett `permission denied`.
+  Radlåset är borttaget; ett transaktionslås (`pg_advisory_xact_lock`) håller isär byte
+  och återställning, och kontrollerna före och efter står kvar. Själva ändringen görs med
+  `cron.alter_job`, som postgres får köra (EXECUTE, i drift sedan 294) och som pg_cron
+  begränsar till jobbets ägare. Provat i `tests/db/nightly_isolation_probe.py` som roll
+  utan superuser med bara SELECT (radlåset nekas, bytet och återställningen går), och med
+  native pg_cron 1.6 som en sådan roll med pg_monitor och pg_read_all_data som i Supabase
+  (postgres läser `cron.use_background_workers` via pg_monitor).
+- P3-3: ett andra `finish()` i samma session räknar inte om ett avslutat pass; provat
+  med en mutant.
+- P3-1: återställningen lägger en avslutande passkontroll (`nightly_runner_rolled_back`)
+  efter den sista, så att zeus_audit och Sites inte visar den sista röda för alltid.
+  Ingen rad raderas eller skrivs över; tidigare röda kontroller står kvar.
+
 **N2, varför prognosvägen syns vid 120 s (läst med select i drift 16 november).**
 Nattens gamla kommando kör alla sviter i en sats, och postgres-rollens
 `statement_timeout` är 2 min. Den 10 november tog hela natten 44,8 s (run 40885);

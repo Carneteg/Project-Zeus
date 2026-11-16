@@ -6,8 +6,11 @@
 --      steget över.
 --   2. zeus_selftest_installningar blir den version som var i drift före 322 ordagrant (md5 aaaca1c1…), med samma
 --      ägare, rättigheter och inställningar.
---   3. Självtestet zeus_selftest_natt_isolering_322 och schemat zeus_natt tas bort.
--- DESTRUKTIVT i steg 3: schemat zeus_natt tas bort med sina tabeller, alltså passjournalen (zeus_natt.pass),
+--   3. Har 322 skrivit passkontroller (zeus_natt_pass) läggs en ny, avslutande rad till (ok, orsak
+--      nightly_runner_rolled_back), så att zeus_audit och Sites inte visar den sista röda kontrollen för alltid.
+--      Tidigare rader står kvar oförändrade; röda kontroller från samma dag håller dygnet rött.
+--   4. Självtestet zeus_selftest_natt_isolering_322 och schemat zeus_natt tas bort.
+-- DESTRUKTIVT i steg 4: schemat zeus_natt tas bort med sina tabeller, alltså passjournalen (zeus_natt.pass),
 -- svitkvittona (zeus_natt.result) och bytets kvitto (zeus_natt.installation). Raderna i zeus_selftest_logg
 -- (svitraderna och passkontrollerna zeus_natt_pass) står kvar. Läs ut tabellerna före återställningen om de ska sparas.
 
@@ -46,7 +49,9 @@ begin
     raise exception 'nightly_rollback_installation_receipt_missing';
   end if;
   select * into strict i from zeus_natt.installation;
-  select * into strict j from cron.job where jobid=i.jobid for update;
+  -- No row lock: postgres only has SELECT on cron.job in Supabase.
+  perform pg_advisory_xact_lock(hashtextextended('zeus-nightly-cutover-v1',0));
+  select * into strict j from cron.job where jobid=i.jobid;
   if to_jsonb(j)-'command' is distinct from i.before_job-'command'
      or j.command<>i.after_command then
     raise exception 'nightly_rollback_job_changed';
@@ -94,6 +99,14 @@ $r$, '');
     raise exception 'nightly_settings_rollback_source_mismatch';
   end if;
 end $installningar_ater322$;
+
+-- 322: avslutande passkontroll. Utan den visar zeus_audit och Sites (senaste raden per funktion) den sista röda
+-- passkontrollen för alltid. En ny rad (inget raderas eller skrivs över) säger att kontrollen är avvecklad; den gamla
+-- nattfunktionens svitrader avgör därefter. Tidigare dagars röda kontroller står kvar.
+insert into public.zeus_selftest_logg (kord_at, funktion, ok, totalt, fel)
+  select clock_timestamp(), 'zeus_natt_pass', 1, 1,
+         '[{"control": "nightly_pass", "reason": "nightly_runner_rolled_back"}]'::jsonb
+   where exists (select 1 from public.zeus_selftest_logg where funktion = 'zeus_natt_pass');
 
 -- 322: självtestet och schemat (med passjournal, svitkvitton och bytets kvitto) tas bort. zeus_selftest_logg står kvar.
 drop function public.zeus_selftest_natt_isolering_322();

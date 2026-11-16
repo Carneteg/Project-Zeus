@@ -229,6 +229,31 @@ def main():
         check("rollback without receipt and untouched job is a no-op",
               nothing.returncode == 0 and "nightly_rollback_nothing_to_restore" in nothing.stderr
               and value("select command from cron.job") == "select public.zeus_kor_sjalvtester_natt()")
+        # Review P1-1 on #844: in Supabase postgres is no superuser and has only SELECT on cron.job; pg_cron's
+        # alter_job changes the job itself. Cutover and rollback must work for such a role (the stub alter_job is
+        # SECURITY DEFINER like pg_cron's own catalog update), and a row lock on cron.job must not be needed.
+        query("""create role zeus_cron_app nosuperuser;
+          grant usage on schema cron, zeus_natt to zeus_cron_app;
+          grant select on cron.job, cron.job_run_details to zeus_cron_app;
+          grant execute on all functions in schema zeus_natt to zeus_cron_app;
+          alter table zeus_natt.installation owner to zeus_cron_app;
+          alter function cron.alter_job(bigint,text) security definer;
+          grant execute on function cron.alter_job(bigint,text) to zeus_cron_app;
+          update cron.job set username='zeus_cron_app';""")
+        cutover_block = (SQL / "cutover.sql").read_text()
+        cutover_block = cutover_block[cutover_block.index("do $cutover$"):]
+        as_app = "SET ROLE zeus_cron_app; "
+        check("non-superuser has no UPDATE on cron.job",
+              value("select has_table_privilege('zeus_cron_app','cron.job','update')") == "f")
+        locked = cutover_block.replace("where jobname='zeus-sjalvtester';", "where jobname='zeus-sjalvtester' for update;", 1)
+        check("row-locking cutover (057cb642) is refused for the non-superuser",
+              locked != cutover_block and "permission denied" in query(as_app + locked, ok=False).stderr)
+        check("refused cutover leaves the job", value("select command from cron.job") == "select public.zeus_kor_sjalvtester_natt()")
+        query(as_app + cutover_block)
+        check("non-superuser cutover sets the runner command", value("select command = zeus_natt.command() from cron.job") == "t")
+        query(as_app + (SQL / "rollback.sql").read_text())
+        check("non-superuser rollback restores the legacy command",
+              value("select command from cron.job") == "select public.zeus_kor_sjalvtester_natt()")
         # Independent fresh databases: each weakened guard must break its own
         # behavioural scenario, rather than merely change a source-text check.
         import importlib.util

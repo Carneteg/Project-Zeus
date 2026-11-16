@@ -60,6 +60,7 @@ class NightlyIsolation(unittest.TestCase):
         self.assertTrue(reuse['candidate']['unfinished_restart_refused'])
         self.assertFalse(reuse['mutant_marker_always_refuses']['reused_session_two_passes'])
         self.assertFalse(reuse['mutant_no_session_guard']['unfinished_restart_refused'])
+        self.assertEqual(report['second_finish'], {'candidate': 'passed', 'mutant_reassesses': 'failed'})
         self.assertTrue(report['midnight']['passed'])
         self.assertTrue(report['midnight']['mutant']['detected'])
         self.assertEqual(len(report['midnight']['scenarios']), 4)

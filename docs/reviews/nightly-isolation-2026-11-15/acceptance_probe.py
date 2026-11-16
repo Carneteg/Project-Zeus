@@ -321,6 +321,18 @@ def main():
               and reuse['candidate']['passes_after_restart'] == '1')
         check('mutant refusing every reused session detected', not reuse['mutant_marker_always_refuses']['reused_session_two_passes'])
         check('mutant without session guard detected', not reuse['mutant_no_session_guard']['unfinished_restart_refused'])
+        # Review P3-3 on #844: a second finish() in the same session never
+        # re-assesses a finished pass (here a later runtime change would turn it failed).
+        early_return = '  if r.finished_at is not null then return; end if;\n'
+        report['second_finish'] = {}
+        for label, runner in (('candidate', None), ('mutant_reassesses', mutant(early_return, ''))):
+            install(runner)
+            sql(prefix + step * 3 + 'BEGIN;SELECT zeus_natt.finish();COMMIT;'
+                + 'create function runtime_revision()returns int language sql as $$select 4$$;'
+                + 'BEGIN;SELECT zeus_natt.finish();COMMIT;', ok=False)
+            report['second_finish'][label] = value('select status from zeus_natt.pass')
+        check('second finish keeps the recorded outcome', report['second_finish']['candidate'] == 'passed')
+        check('mutant re-assessing on second finish detected', report['second_finish']['mutant_reassesses'] == 'failed')
         install()
         report['midnight'] = exercise_midnight(sql, PACKAGE)
         check('H2 midnight scenarios and separate-clock mutant', report['midnight']['passed']

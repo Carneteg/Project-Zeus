@@ -52,12 +52,17 @@ if $Q -d "$db" -f "$M322" >/dev/null 2>&1; then fail "322 gick att köra två g�
 [ "$($Q -d "$db" -c "select count(*) from zeus_natt.pass")" = "1" ] || fail "en andra körning ändrade passen"
 echo "322: en andra körning stannar vid spärren"
 
+# En röd passkontroll som ett ordinarie pass lämnar; återställningen ska lägga en avslutande rad efter den.
+$Q -d "$db" -c "insert into zeus_selftest_logg (kord_at, funktion, ok, totalt, fel)
+    values (clock_timestamp(), 'zeus_natt_pass', 0, 1, '[{\"control\": \"nightly_pass\", \"reason\": \"nightly_pass_failed\"}]')"
 $Q -1 -d "$db" -f "$REPO/supabase/rollback/322_natt_isolering.sql" >/dev/null
 efter=$($Q -d "$db" -c "select (to_regnamespace('zeus_natt') is null)::text || ':'
     || (to_regprocedure('public.zeus_selftest_natt_isolering_322()') is null)::text || ':'
     || (select md5(prosrc) from pg_proc where oid = 'public.zeus_selftest_installningar()'::regprocedure)
-    || ':' || (select count(*) from zeus_selftest_logg where funktion = 'zeus_natt_pass')")
-[ "$efter" = "true:true:aaaca1c16a374ade5a82d0802f488652:0" ] || fail "återställningen: $efter"
+    || ':' || (select count(*) from zeus_selftest_logg where funktion = 'zeus_natt_pass')
+    || ':' || (select ok || '/' || totalt || ':' || (fel -> 0 ->> 'reason') from zeus_selftest_logg
+               where funktion = 'zeus_natt_pass' order by kord_at desc limit 1)")
+[ "$efter" = "true:true:aaaca1c16a374ade5a82d0802f488652:2:1/1:nightly_runner_rolled_back" ] || fail "återställningen: $efter"
 echo "322: återställningen ok ($efter)"
 
 $Q -1 -d "$db" -f "$M322" >/dev/null
