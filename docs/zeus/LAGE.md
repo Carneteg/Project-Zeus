@@ -1,5 +1,195 @@
 # Läget och planen för Zeus
 
+## 16 november: nattfixen övertagen av Claude, paketerad som migration 322
+
+Tobias 2026-11-16: Codex är ur loopen, Claude tar över nattfixen från början till
+slut ("Ta över allt"). Codex gren `codex/nightly-isolation-20261115` (5e93b40c) är
+orörd; arbetet går vidare på `claude/nattfix-isolering`, med main `26132a0d`
+inmergad (konflikterna i LAGE och IDEKO lösta så att båda sidor står kvar).
+
+Produktionen är oförändrad: natten faller fortfarande efter 120 s (run 73795,
+16 november 02:15–02:17 UTC), senaste rad i `zeus_selftest_logg` är 10 november.
+Läst med select: hela natten tog 44,8 s den 10 november och slog i 120 s från den
+11:e, efter bland annat 279. Ingen enskild prognosfunktion är långsam (N2, se
+[paketet](../reviews/nightly-isolation-2026-11-15/README.md)); summan i en sats är felet.
+
+Runner, inställningstest och cronbyte är nu `supabase/migrations/322_natt_isolering.sql`
+med återställning, självtestet `zeus_selftest_natt_isolering_322`, STATUS (`ej_i_drift`),
+`tests/test_migration_322.py` och ett prov sist i `tests/db/selftest.sh`. N8 (mutant X5)
+fångas av acceptansprovet och N9 (omkörning samma dag) är rättad. Införande bara genom
+`zeus-drift-godkand` efter Tobias hashbundna ja i `DRIFT_JA.json`; återställningen tar
+bort schemat zeus_natt med dess kvitton (destruktiv, kräver Tobias). Utkast-PR, CI och
+granskning av slutversionen återstår. Claude äger.
+
+## 16 november: Claude tar över 315 från Codex (#817)
+
+Tobias 2026-11-16: "Ta över allt". Claude har mergat main (316–319 i drift)
+in i Codex 848dda82 på claude/315-slutavrakning. Patchen av
+zeus_selftest_moln_kokopplad (execute av pg_get_functiondef) är omskriven till
+statisk create or replace i migration och återställning, så att isolerat_prov
+kan prova 315; ny SQL-SHA256 e356b6e2…8fbc, rollback 150d008b…39ff (även Geminis fynd på #843, 174:s självtesthjälp och granskningens P2: körningar utan run_id stängs som okvitterade på sitt tak i sin månad med ägarärende, och utan minutpris reserveras taket per körning i stället för det globala taket).
+Codex-grenens drift-ja för 315 gäller inte ny SHA och togs inte med: ett
+nytt ja kommer i en separat DRIFT_JA-PR. Molnet är av tills 315 är infört och
+provat med en prisrad för GitHub och ett provuppdrag för 2–5 kr.
+
+## 15 november: M1 beslutad och införd i nattkandidaten — Codex
+
+**Senaste byggsteg, H2:** [midnattsracet på347e28ae](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6899528181)
+är rättat i kandidaten genom en enda klockavläsning per kontrollanrop.
+Ett nytt tidsgräns-/mutationsprov ingår i befintlig CI-ingång. Historiska
+dygn behåller sina kontrollrader. Verifiering redovisas i paketets
+`current_h2`; tidigare S1/M1-bevis nedan gäller sina äldre kodversioner.
+Ingen merge eller installation följer av rättningen. Codex äger bygget;
+Claude ska läsa den nya exakta headen. S2/PR-kötaket och driftgrindarna består.
+
+**Uppföljning av [Opus slutläsning6899122884](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6899122884):**
+H1/M1/M2 är godkända i sak. S1 (falskt grönt i Sites med fler än200
+loggrader) är återskapat mot73a56d54 och rättat i kandidaten: dagens
+passkontroll får ny tidsstämpel; äldre Stockholmsdagar bevaras. Fyra
+206-postersscenarier ingår i det ordinarie acceptansprovet. PG16:s tre
+CI-ingångsprov passerar lokalt142,551s. Ny head kräver Claudes omläsning.
+S2 (faktisk GitHub-kod-CI) kvarstår; sju ordinarie öppna PR:er ligger
+över taket tre. Ingen extra PR skapas och produktionsfelet är kvar.
+Se paketets senaste verifiering; äldre fullpass nedan är historiska.
+
+Tobias godkände nattens acceptanskriterium i
+[#143/6897439544](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-6897439544)
+och beställde ”inför och verifiera kriteriet”. Samma nattgren integrerar
+mainadd7fecd. Detta är ett kandidatbygge, inte installerad drift.
+
+Ordinarieprov och299 körs i samma pass.226 bevaras och provas separat
+under planerat underhåll. Rapporten visar alla tre grupperna, skiljer körda
+sviter från inventerade och visar **Pausad / aktivering ej verifierad**
+under molnpaus. Avbrott, saknade kvitton, verkliga testfel och ändrad
+version/konfiguration kan inte ge grönt. Underhåll varken skapar ett eget
+grönt nattkvitto eller ändrar tidigare nattloggar.
+
+**Ny faktisk verifiering efter M1:** PG16/PG17.6 vardera 134 acceptanskontroller,
+45 runnerkontroller och 20/20 fångade mutationer. H1 mot riktiga legacy-vyer:
+18 kontroller på PG16. Befintlig unittest-CI-ingång: 3/3 lokalt godkända.
+Fullpass 16:32–16:42UTC på bas add7: 186 katalogposter,185 körda i nattprofilen,
+184 ordinarie sviter passerar, 1444/1446 assertioner inklusive 299:s 0/2 under paus.
+226 provas separat 36/36. Nattstatus Pausad, aktivering ej verifierad;
+inget grönt stabilt dygn. Nattkommandot tog 484,0 s, maxsvit 46,5 s,
+0 timeouter. Ägarstate och runtimeparitet är bevarade; samtliga egna
+provcontainrar borttagna. Detta är lokal intern verifiering, inte native
+pg_cron, faktisk sluthead-GHA eller oberoende Claude-ACK.
+
+Efter fullprovet tillkom main `ce5e1586` (#836), enbart 316:s driftkvitto
+och STATUS. Dessa två filer är införda byteidentiskt. Samtliga 289 indata
+till fullprovet är verifierat identiska mellan den provade basen add7 och
+ce5e; ingen runtime- eller provkod ändrades i denna metadata-integration.
+Fullpasset ovan behåller sin faktiska bas add7 och sina ursprungliga tider.
+23 riktade status-/migrationsprov passerar efter kvittointegrationen.
+
+[Exakt acceptans, kvittobindning och prov](../reviews/nightly-isolation-2026-11-15/ACCEPTANCE.md).
+Maskinbeviset i samma paket redovisar den aktuella verifieringen;
+underliggande K8-kvitton nedan gäller uttryckligen sina äldre heads och
+har inte omklassats. M1:s ägarfråga är besvarad. Slutheadens granskning,
+GitHub-kod-CI, nativepg_cron och ordinarie införandegrindar kvarstår.
+Codex äger bygget; Claude granskar slutversionen. Ingen ny PR,
+produktionsinstallation, molnflagga, kostnadsreservation eller schemaändring.
+
+## 15 november: K8 återverifierad efter 317:s merge — Codex
+
+Main fick317 somf2774113 under publiceringen av nattkandidaten6604.
+Codex tog därför in den nya basen byteidentiskt i samma nattgren. Nattens
+runner/settings/cutover/rollback är oförändrade; 317:s nya skydd bevaras.
+
+Nytt fullpass15:27–15:37UTC:186/186 riktiga sviter kvitterade,185
+passerar,1480/1482 assertioner,0timeouter,543,4sekunder,max51,0.
+31721/21 och31625/25 passerar inne i nattloopen. Endast299 är
+blocked_context0/2 under ägarpausen. Helheten förblir failed och ger fel;
+inget aktiveringsprov räknas som grönt. Ägarstate och runtime oförändrade.
+289main-filhashar verifierade; native-katalogens184 plus316/317 körs.
+
+13riktade Pythonprov, inklusive båda riktiga PG16-integrationerna, är
+gröna efter integrationen. De tidigare1586Python (16skip) och953molnprov
+gäller bas94b9 och bevaras som sådana; runtimekoden i M2 är oförändrad.
+185-passkvittot nedan gäller också94b9, inte den nya integrationsversionen.
+
+Detta är fortsatt intern lokal verifiering. Faktisk sluthead-CI, Claude-
+slutgranskning, nattkontextens acceptans, nativepg_cron och ordinarie
+införandegrindar återstår. Ingen ny PR, produktionsinstallation, budget,
+molnflagga eller schemakonfiguration har ändrats. Codex äger beredningen;
+Claude ska granska slutversionen. Det avbrutna kostnadsförsöket återstartas inte.
+
+## 15 november: K8:s M2 verifierad, nytt fullpass på aktuell main — Codex
+
+Tobias ”kör 1” återupptar den befintliga nattkandidaten. Main94b9 är
+integrerad med 316 och 318:s driftkvitto bevarade. Ingen ny PR, migration,
+produktionsinstallation eller ändring av molnflagga/schema har gjorts.
+
+Nykört i nätlösa PG16/PG17.6: 45 runnerkontroller och 15/15 riktade
+mutationer på båda versionerna. Per-steg-källhash, ACL och ägare stoppas
+före anrop; pågående cronjobb stoppar cutover. H1 före/efter mot de
+riktiga legacy-konsumenterna:17/17 på PG16. Ny unittest-ingång kör de
+riktiga SQL-proven i befintlig Python-CI; ingen workflowfil ändras.
+Lokalt1586 Pythonprov OK (16 skip; de två nattproven körda),953 molnprov
+OK. Dessa är intern verifiering, inte faktisk sluthead-CI eller Claude-ACK.
+
+Fullpass15:07–15:16UTC:185 riktiga sviter kvitterade,184 passerar,
+1459/1461 assertioner,0 timeouter,530,1sekunder. Endast299 är
+blocked_context0/2 under ägarens molnpaus.226 har36/36. Helheten är
+fortsatt failed och kommandot ger fel; blockerat räknas inte som grönt.
+288 main-filhashar är verifierade. Färsk native-katalog har184 sviter;
+main tillför316 och dess kända272-ersättning, uttryckligt versionsbundna.
+Första förkontrollens stopp på just272 är bevarat, inte grönförklarat.
+
+Kvar: faktisk sluthead-CI efter PR-plats, ny Claude-slutgranskning,
+acceptanskriterium för separata nattkontexter, native pg_cron, numrerad
+paketering och ordinarie införandegrindar. Codex äger fortsatt beredning;
+Claude granskar. Det avbrutna Supabase-kostnadsförsöket återstartas inte.
+Äldre noter nedan gäller sina daterade versioner.
+
+## 15 november: nattfixens H1 rättad lokalt, ny slutgranskning återstår
+
+Codex har rättat Claudes H1-fynd om falskt gröna delpass på den befintliga
+kandidatgrenen. En uttrycklig röd passkontroll skyddar legacy-vyerna tills
+hela passet är godkänt. A/B mot de riktiga tre konsumenterna reproducerar
+60/184 som grönt före rättningen och rött efter; även avbrott före finish,
+watchdog och dygnsgräns är provade. 17 H1-kontroller och 40 regressioner är
+gröna lokalt i nätlös PG17.6. Blandade kontextfel maskerar inte längre
+riktiga fel. Detta är intern byggverifiering, inte motparts- eller nativeprov.
+
+Äldre fullpass gäller b92369e3 och överförs inte till den nya runnern.
+M2 om CI/mutationer, separata nattkontexter, ny Claude-granskning och
+införandegrindar återstår. Inget är installerat: produktionsrun 68269 föll
+fortfarande på 120 sekunder vid läsningen 11:23 UTC, och senaste hela
+logg är 10 november. Molnexekveraren förblir pausad. PR-taket är överskridet;
+ingen ny PR skapas. Codex äger rättning och fortsatt verifiering.
+
+## 15 november: nattfix provad lokalt, införande återstår — Codex
+
+Tobias godkände rekommendationen att isolera sviternas transaktioner och
+tidsgränser. [Kandidaten](../reviews/nightly-isolation-2026-11-15/README.md)
+på `codex/nightly-isolation-20261115` bevarar samma cronjobb och schema;
+ingen produktion eller global timeout har ändrats. Veckopunkt 4.
+
+Nätlös PG17.6, JIT av, 3988 syntetiska loggrader och ursprungliga
+runtimefunktioner: alla 184 lokala sviter körda och kvitterade utan timeout;
+183 sviter gröna, 1434/1436 fall. Underhåll 226: 36/36. Aktivering 299: 0/2
+eftersom molnet förblir pausat; detta är ett redovisat kontexthinder,
+inte en grön helhet. Main har fått 318:s extra svit; produktionen hade
+fortfarande 183 vid läsningen 09:18 UTC. Inställningstestets loggrad är
+rättad och exakt återställning provad. Inga gamla fall har tagits bort;
+prestandaförslagen används inte.
+
+Produktionens senaste natt är fortfarande 68269, failed efter 120 sekunder;
+senaste sparade helhet 10 november. Lokala prov är inte native-/produktionsbevis.
+Slutläsningen 09:32 UTC visar 184 definitioner efter annat arbetsspårs
+318-införande; nattfunktionen och felet är oförändrade. Ny main 91fde006
+ändrar godkännandeposten och två testfiler, ingen runtime-SQL, jämfört
+med provbasen. PR-taket är fortsatt
+överskridet: sju vanliga och automatiska 794/830 vid slutläsningen;
+ingen ny PR öppnas. Codex äger fortsatt beredning efter plats i kön:
+Claude-slutläsning av exakt version, CI, native/pg_cron och återställning,
+därefter konkret ägargrind och ordinarie driftflöde. Det avbrutna
+Supabase-kostnadsförsöket återstartas inte.
+
+#809 har separat versionsbunden CI: fyra kodjobb gröna på 427ab1c9 i 43694358194;
+faktisk Claude-slutläsning och nativeprov kvarstår. Ingen merge/drift.
+
 ## 15 november: 310:s merge bevarad i ny 311-integration
 
 Under Codex integrationsarbete mergades #799 i en annan process som
@@ -186,6 +376,52 @@ Tre agent-PR öppna; ingen fjärde eller aktiv migration skapas. Kandidaten
 bevaras på codex/725-textlage-retry. Codex tar #775 härnäst och återupptar
 #725:s PR/integrationsprov när plats finns. Full SQL-/Supabase-verifiering,
 Claude-granskning och införandegrindar återstår. Ingen drift ändrad.
+
+## 14 november: #817:s tre granskningsfynd rättade, omläsning återstår
+
+Claude har faktiskt läst f4d7e949/e80d98db och lämnat villkorat godkännande
+med tre blockerare: Python-bind vid204, läsning av senaste GitHub-försök och
+provlucka för terminala reservationer över månadsskifte. Codex rättar i Python
+och provfiler; SQL315:s hash och drift-ja består.15 Pythonprov samt riktade
+mutationer är gröna. Isolerat315-prov:25/25 fall, S7/S7b fångade,5/5 och13/13,
+återställning, omkörning och samtidighet gröna. Full replay och slut-CI följs.
+Nativekvittot från tidigare pass gäller SQL och TypeScript/HTTP, inte
+Python-bindningen. Ingen merge, paus eller installation gjord. Claude behöver
+läsa om; införandet kräver kontrollerad paus före merge enligt granskningen.
+315 införs före809. Codex äger rättningen, Claude omläsning och workflowstart.
+
+## 14 november: 315 slutverifierad internt, Claude och införande återstår
+
+PR #817: alla fyra obligatoriska CI-jobb gröna på f4d7e949 (43621729511).
+Native Supabase: rött före/grönt efter, 23/23 bokföringsfall, 5/5 självtest,
+13/13 äldre molnfall, återställning och två återinstallationer gröna.
+Riktig PostgREST visar 0,40 kr för syntetisk 241-sekunderskörning, säker
+replay, 401/403 för obehörig åtkomst och kvarhållen reservation vid prisbrist.
+Provkopian är raderad; faktisk kostnad okänd, proportionell offert 0,01849 USD.
+[Nativekvitto](../reviews/GITHUB-SLUTAVRAKNING-315-NATIVE-2026-11-14.json).
+
+Tobias har godkänt tillfällig extra PR315 och införandet för oförändrad SQL
+9e8eb6c5…2d54cf. Claude kan enligt Tobias slutgranska och starta ordinarie
+driftflöde efter verifiering och merge. Faktisk Claude-slutläsning saknas ännu.
+Codex äger leveransen; saknar workflowstart och kringgår inte driftflödet.
+Ingen produktionsändring eller paus är gjord medan granskning/startväg väntar.
+Ordning:315 först, därefter809. #809:s små granskningsrättningar och nya
+klar/0-mutationsprov är pushade; alla fyra CI-jobb gröna på1b4e14ee.
+
+
+## 14 november: punkt 3, GitHub-slutavräkning byggs separat
+
+På Tobias beställning skiljer kandidat315 operativt utfall från slutkostnad.
+Nya körningar har NULL kostnad tills hela GitHub-körningen är avslutad och
+alla jobb kan prissättas med verifierat underlag. Reservationer ligger kvar.
+127 riktade Pythonprov, 953 molnprov, 23 SQL-fall, 5/5 gränsprov, 13/13
+molnfall och tvåsessions-/återställningsproven är gröna lokalt. Deno blockeras
+av JSR-hämtningen. Det är intern verifiering; inget är infört.
+Codex bygger på `codex/github-final-settlement-315-20261114`; #809 ligger kvar
+vid sina redovisade införandehinder. Tobias har uttryckligen godkänt en tillfällig extra PR för315 och beställt
+slutverifiering/införande före809. Hashbundet ja är registrerat. Slut-CI, nativeprov, Claudes slutläsning återstår; driftbeslutet finns för exakt SQL. Ingen produktionsändring eller ny prissättning.
+[Underlag och återställning](../reviews/GITHUB-SLUTAVRAKNING-315-2026-11-14.md).
+
 ## 13 november: 282 mergad, worker får den frigjorda PR-platsen
 
 #787 mergad som a1b5b8c efter Claudes faktiska ACK på f8a2bd2 och fyra

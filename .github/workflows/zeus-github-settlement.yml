@@ -1,0 +1,36 @@
+name: Zeus GitHub slutavräkning
+on:
+  workflow_run:
+    workflows: ['Zeus cloud executor (manual takeover test)', 'Zeus project build (byggorder i projektets eget repo)']
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Avslutad GitHub-körning att avräkna igen efter kompletterat prisunderlag
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: zeus-github-settlement-${{ github.event.workflow_run.id || inputs.run_id }}
+  cancel-in-progress: false
+jobs:
+  settle:
+    if: github.repository == 'Carneteg/Project-Zeus' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: zeus-cloud
+    steps:
+      # Only trusted main, never source-run artifacts, source checkout or generated code.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verifiera hela körningen och bokför endast med prisunderlag
+        env:
+          ZEUS_COMPLETED_RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+          ZEUS_SETTLEMENT_GITHUB_TOKEN: ${{ github.token }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 scripts/github_run_settlement.py settle

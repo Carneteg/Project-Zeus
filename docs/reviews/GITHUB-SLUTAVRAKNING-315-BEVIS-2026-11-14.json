@@ -1,0 +1,115 @@
+{
+  "candidate": "315",
+  "builder": "Codex",
+  "verification": "internal fixes after actual Claude conditional review; rereview required",
+  "base": "b87f8db",
+  "source_sha256": {
+    "scripts/github_run_settlement.py": "76d8abd586ad59eeb736defe62e0ee74ce7e94e3ccadd3e0639c6f4770058980",
+    ".github/workflows/zeus-github-settlement.yml": "0020aa837060e1f08c5796efebdc34931b242eb677925a282a7d4067c1564376",
+    ".github/workflows/zeus-cloud-run.yml": "799b0a67ca6252a36acf9be7eead9612c58aca5f6e655c9a1d5b5268212eff78",
+    ".github/workflows/zeus-project-build.yml": "f9f6c233eecba00f7cebcd8605ce1ee6fb04841604de225c98f8a8fc1457428a",
+    "supabase/migrations/315_github_slutavrakning.sql": "9e8eb6c5c8e84c169441853a340b0863b2661a650043bf6d79b1da77b02d54cf",
+    "supabase/rollback/315_github_slutavrakning.sql": "1dcc19bc3ee3ab37b218e1ccc707ddb8892c78c4f0fcc72646e3f94aa1f59d6d",
+    "tests/db/github_slutavrakning_315.sh": "5e9845a55403deefa2fa3520aad895425f6bf193542dbb49b8afdd4689a893ad",
+    "tests/db/github_slutavrakning_315.sql": "1b56cfb52cea960ee297185d1b43d99df7096cd057ad6ce40c543e71f0d38cd6",
+    "tests/db/github_slutavrakning_315_fore.sql": "dc9690d1bb38dbd2da45d2d1439279e64ee0e8b234b7400562149f5f14758785",
+    "tests/test_github_run_settlement.py": "ce432c5f6781570e0ab6aadbcc349288afa0ac753bf60061f349237a8227f6d9",
+    "cloud/test_workflow_secret_boundary.py": "889f9580821e527cc407edfe8c0163a0fb50d8ea24b4a0f404b46a9e2b05cf31",
+    "cloud/test_workflow_secret_discovery.py": "b6d0f88a5752e1a717003003bd67648d5a26d6ea815180ed3e65ebad9b624026"
+  },
+  "tests": {
+    "targeted_python": {
+      "passed": 130,
+      "failed": 0
+    },
+    "cloud_suite": {
+      "passed": 953,
+      "failed": 0
+    },
+    "sql_accounting_cases": {
+      "passed": 25,
+      "failed": 0,
+      "environment": "isolated local PG16; prior native proof covered23 historical cases"
+    },
+    "boundary_selftests": "5/5",
+    "retained_cloud_cases": "13/13",
+    "concurrency": "two sessions, one booking, one duplicate, one receipt",
+    "rollback": "before traffic exact restore; after traffic refusal preserves reservation",
+    "reinstall": "twice, same behavior",
+    "future_source": "rejected before DDL, mutated body unchanged",
+    "regression": "identical runtime completion red before315, green after315",
+    "database_replay": "original suite passed through295, then stopped because image lacked Python; Python installed and exact remaining test suffix resumed successfully (exit0), including315",
+    "full_python_suite": "1537 executed,16 skipped; sole failure was missing STATUS entry during construction; corrected and all115 contract tests rerun green",
+    "sites_build": "current",
+    "sites_keys": "passed",
+    "deno": "local JSR fetch blocked; Edge CI passed at f4d7e949 in run43621729511",
+    "collector_and_bind_python": {
+      "passed": 15,
+      "failed": 0,
+      "transport": "real loopback HTTP through main/bind/rpc; synthetic credential only"
+    },
+    "review_python_mutations": {
+      "R1_204": "caught",
+      "R3b_removed_bind_call": "caught",
+      "R2a_latest_attempt": "caught"
+    },
+    "review_regressions": "real204 bind and first-attempt collection red on e80d98db, green after correction",
+    "native_scope": "historical SQL and TypeScript/PostgREST proof; did not exercise Python bind; no new native branch for unchanged SQL",
+    "drift_gate_python": {
+      "passed": 88,
+      "failed": 0
+    },
+    "review_budget_mutations": {
+      "S7_removed_pending_CASE_branch": "caught by current-month reservation",
+      "S7b_removed_cross_month_inclusion": "caught by previous-Stockholm-month reservation"
+    },
+    "review315_lifecycle": "exit0:25 cases,S7/S7b,5/5,13/13,pre/post-traffic rollback,reinstall twice,two sessions once,future source guard",
+    "review_full_database_replay": "running at correction commit; final status follows in PR checks"
+  },
+  "read_only_live_evidence": {
+    "github_run_id": 43605261017,
+    "github_job_seconds": 84,
+    "database_runtime_seconds": 26,
+    "database_cost_sek": "0.08",
+    "configured_reservation_ore_per_minut": 8,
+    "changed": false,
+    "verified_actual_invoice_price": false
+  },
+  "deployment": {
+    "merged": false,
+    "installed": false,
+    "DRIFT_JA_added": true,
+    "native_postgrest_test": true,
+    "new_model_or_provider_calls": 0,
+    "new_supabase_branches": 1,
+    "CI_and_chat_cost": "unknown",
+    "PR_creation": "explicit temporary extra PR315 approved",
+    "owner_approval": "Gör slutverifiering och införande och sedan nedan",
+    "temporary_branch_deleted": true
+  },
+  "local_replay_harness_sha256": "8a5fe97985311fd94921ea5f92c456e493822bee3637167001cc1c4ee20d3c17",
+  "integration": {
+    "main": "0460d9aaf5a1743b9c9624572edd2e171596c6c9",
+    "test_harness_sha256": "505c38db9bef2dc0df29edd8b861af8fa72dd67e87a599ae52b6d39e250a86ef",
+    "315_payload_changed": false,
+    "final_CI": {
+      "reviewed_head": "e80d98db",
+      "correction_head": "pending commit and CI"
+    },
+    "previous_main": "13a0707f00438e9f9d6e077426365610cf4c0e9a",
+    "main_receipt_313": "43622330661",
+    "SQL315_changed_after_review": false,
+    "collector_changed_after_review": true
+  },
+  "native_evidence": "GITHUB-SLUTAVRAKNING-315-NATIVE-2026-11-14.json",
+  "review": {
+    "url": "https://github.com/Carneteg/Project-Zeus/pull/817#issuecomment-6882411838",
+    "reviewed_heads": [
+      "f4d7e949",
+      "e80d98db"
+    ],
+    "result": "approve after correction; three blockers",
+    "corrected_head_review": "pending",
+    "pause_before_merge": "explicit owner pause decision requested by review; production untouched"
+  }
+}

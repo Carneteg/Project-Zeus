@@ -1,5 +1,30 @@
 # Lessons ledger
 
+2026-11-16, isolerat prov E1 (Claude, #834): klassa SQL-literalers effektiva
+värde efter PostgreSQLs lexikala sammanfogning (strängar med radbrytning emellan
+är en literal); tokenvis granskning av första delen räcker inte. Lita aldrig
+bara på en spärrlista för superuser-SQL: kör PR:ens SQL som en roll utan
+superuser (som i Supabase: postgres utan superuser, skapad före övriga roller så
+att ACL-ordningen blir densamma) och visa med ett test att den faller även när
+klassningen kringgås.
+Källa: PR 834 (comment 6908801426), head 47cc3df0.
+2026-11-15, isolerat prov E1 (Claude, #834): kalla inte superuser-SQL isolerad
+förrän varje exekveringskontext är granskad. Det gäller första satsen i DO-block
+och funktionskroppar, DECLARE-, IF-, LOOP- och EXCEPTION-block och nästlade
+kodsträngar (EXECUTE-literaler, kroppar i vanliga strängar), rekursivt och med en
+djupgräns som nekar. Leta efter farliga mönster i hela tokenflödet, inte bara på
+satspositioner. Normalisera aldrig bort rader inne i SQL-literaler eller
+dollar-kroppar i ett rollbackbevis: en ändrad '--'-rad eller tomrad i en
+funktionskropp är en ändring. Källa: PR 834 (comment 6899764619), head 230491ef.
+
+2026-11-14, GitHub-avräkning315 (Codex): ett runtime-finally är före GitHubs
+post-actions och är inget slutkostnadskvitto. Håll utfall, reservation och
+slutkostnad åtskilda; behåll obokförda reservationer även efter terminalt utfall
+och månadsskifte. Prisbrist är NULL, aldrig noll. Avrunda varje jobb separat.
+Läs hela jobblistan och körningen igen; versionsbind pris- och avslutsunderlaget.
+Ta globala budgetlåset före körningsrader även i avslut och timeout-svep.
+Låt rollback vägra efter trafik om gammal budgetkod annars tappar reservationer.
+
 2026-11-14, Claude-granskning av 311 (Codex): bind separat HTTP-identitet
 och global försöksordinal till den logiska nyckeln. Annars blockerar lokal
 ordinal 1 ett tillåtet nytt HTTP-försök efter nollkostnadsfel. Kör versionsvakt
@@ -1070,3 +1095,20 @@ rättningen. Skriv också granskarens utlåtande i `docs/OVERLAMNING.md` samma d
 hela driftmetadata och endast kandidatens egen post läggs tillbaka. Kontrollera
 likhet maskinellt efter att den egna posten räknats bort; annars kan en äldre
 gren återinföra redan installerade migrationer som ej i drift.
+
+## 2026-11-15 — Tom stdout från psql bevisar aldrig att ett självtest är grönt
+
+I #832 räknade 319:s regressionsgrind i `tests/db/selftest.sh` ett självtest som rött bara när `psql` skrev en rad på
+stdout, och stderr kastades. Ett självtest som kastade ett fel gav tom stdout och räknades därför som grönt, och en lista
+över självtesten som inte kunde läsas såg ut som en tom lista. Pröva `psql`:s slutstatus för sig: ett körfel är rött, och
+en lista som inte kan läsas eller är tom stoppar provet. Låt bara stdout räknas som utfall (en NOTICE på stderr är inget
+rött), och bevisa grinden med ett negativt prov: ett självtest som var grönt före och kastar efter ska göra grinden röd.
+Källa: PR #832, head 3787a298, kommentar 6899884913.
+
+## 2026-11-16 — Actions-kostnad: kontrakt.yml är kostnaden, och två spärrar begränsar vad som får sparas (Claude)
+
+- Kontrakt står för omkring 73 % av Actions-minuterna (31 255 av 42 903 min 1–16 nov). Hela avgiften är Linux-minuter. Mät per workflow i Insights → Actions usage metrics innan något ändras.
+- Ta inte bort push-triggern på main för att spara minuter: `scripts/auto_merge.py` bevakar CI på varje mergecommit och pausar auto-merge efter två timmar utan CI.
+- Hoppa inte över Kontrakt-jobb per filväg: `scripts/kvalitet.fran_ci` kräver `success` (inte `skipped`) på alla fyra jobben, så kvalitetskvittot (#681) går sönder. Kvitto- och DRIFT_JA-PR:er rör dessutom STATUS.json, DRIFT_JA.json och sites-admin, där proven är relevanta.
+- Säkert: `concurrency` som bara avbryter PR-körningar (en grupp per PR-nummer). En ny head gör den gamla headens resultat oanvänt.
+- Kvarvarande multiplikator: regeln om att grenen måste vara uppdaterad, plus många öppna PR:er, ger en full körning per öppen PR efter varje merge. En sänkning av det kräver merge queue och ändringar i auto-merge-skripten, alltså ett ägarbeslut.

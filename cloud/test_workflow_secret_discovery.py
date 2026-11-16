@@ -24,6 +24,8 @@ CREDENTIAL_WORKFLOWS = frozenset({
     ".github/workflows/zeus-agarbeslut.yml",
     ".github/workflows/zeus-project-infrastructure.yml",
     ".github/workflows/zeus-project-build.yml",
+    # 315: main-only completed-run collector, fixed endpoints and no run artifacts/code.
+    ".github/workflows/zeus-github-settlement.yml",
     ".github/workflows/zeus-aterstall.yml",
     ".github/workflows/zeus-sjalvbygge.yml",
     ".github/workflows/zeus-merge-vakt.yml",
