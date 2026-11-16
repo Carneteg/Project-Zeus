@@ -52,7 +52,27 @@ tid när satsens 120 s tar slut. Grundorsaken är summan i en enda sats, och den
 körvägen för modellval och kostnadsprognos och görs inte här; den bör bli ett eget
 ärende om sviternas körtid i drift visar att det behövs.
 
-**Prov 16 november (Claude, PG16):** se PR:en för `claude/nattfix-isolering`.
+**Prov 16 november (Claude, PG16.15, egna kluster i /dev/shm):**
+- `tests/test_nightly_isolation.py` 3/3 OK (runner och 15+ mutanter, acceptans med
+  N8- och N9-mutanterna fångade, H1 mot de riktiga legacyläsarna).
+- `tests/db/selftest.sh`, hela kedjan med 322 sist: 322 10/10, inställningstestet
+  19/19, ett riktigt underhållspass i ett libpq-meddelande (187/187 kvitton),
+  spärren mot en andra körning, återställningen och en ny körning.
+- Ett fullt ordinarie pass över kedjans alla riktiga sviter med 299, 319 och 322
+  installerade: 80 s, 185/185 körda, 184 gröna, längsta svit 6,3 s, 0 timeouter. Den
+  röda är `zeus_selftest_budget_2500`, som är röd i kedjans kopia redan före 319
+  (fixturens budget 500 kr), alltså inte ett fel i 322. 226 inventerad, inte körd.
+- Native pg_cron 1.6 på PG16 i libpq-läget (`cron.use_background_workers=off`):
+  322:s runner, policyer, byte och självtest i en transaktion; bytet ändrar bara
+  kommandot. En svit med `pg_sleep(130)` fick `timeout` efter 120,0 s, nästa svit
+  kördes, passet blev `failed` och cron-körningen `failed` med `nightly_not_passed`.
+  Utan den sviten: cron `succeeded`, passet `passed`, grön passkontroll. Återställningen
+  gav tillbaka det gamla kommandot med samma jobbmetadata. Granskarverktyg utanför repot.
+- `scripts/isolerat_prov.py --migration 322`: `failed` med `farlig_sql:dynamisk_sql`
+  och `kraver_supabase_gren: true` (ytorna cron, RLS/policy). Runnern anropar sviterna
+  med `execute format(...)`, vilket är själva meningen; beviset kräver en Supabase-gren.
+- `real_suite_probe.py` är bunden till en äldre main (`full-suite-base.json`) och är
+  historisk; fullpasset ovan ersätter den för den här versionen.
 
 ## H2 efter intern slutkontroll, 15 november
 
