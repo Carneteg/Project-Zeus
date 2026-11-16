@@ -26,6 +26,13 @@ strängliteral eller dollar-kropp (||, format(), quote_*, variabler, string_agg 
 funktionskroppar (också kroppar i vanliga strängar), samt frågor ur text (query_to_xml, ts_stat ...). Sådana
 migrationer kräver en Supabase-gren för beviset.
 
+Strängliteraler slås ihop enligt PostgreSQL:s fortsättningsregel (radbrytning mellan två literaler) innan de klassas;
+två literaler i rad som inte följer regeln nekas (farlig_sql:fortsattning).
+
+Försvar på djupet: basen byggs som superuser, men PR:ens SQL, omkörningen, självtesterna och pg_dump körs som rollen
+zeus_prov_pr utan superuser (PR_ROLL_SQL), som tar över ägarskapet till appens objekt. Kräver SQL:en superuser faller
+den (kraver_superuser), även om klassningen skulle missa något.
+
 Kvittot (iso-681-v1) är JSON, högst 8000 byte, utan hemligheter och utan feltext: fel anges bara som fasta koder
 (felkoder, FELKODER), aldrig med text från PG eller ur SQL:en. Schemadiffens nycklar (som kommer ur pg_dump av PR:ens
 objekt) skrivs som 'TYP:sha256[:16]' (nyckel_hash) och antal, så de går att jämföra men inte bära innehåll;
@@ -82,6 +89,74 @@ PG_CRON = re.compile(r"^create extension if not exists pg_cron;", re.M | re.I)
 FIXTUR_268 = ("do $f$ begin if to_regclass('public.zeus_installningar') is not null then "
               "update public.zeus_installningar set varde = '5000'::jsonb where nyckel = 'budget.manadstak_totalt_sek'; "
               "end if; end $f$")
+# PR:ens SQL (migration, rollback, omkörning) och alla självtester körs som en egen roll utan superuser, ansluten
+# direkt (session_user är rollen, så RESET ROLE eller SET ROLE postgres når aldrig superuser). Basen byggs som
+# superuser; därefter tar rollen över ägarskapet till allt i appens scheman (inte extensionernas objekt), så
+# CREATE OR REPLACE och ALTER på basens objekt fungerar och inga superuser-ägda SECURITY DEFINER-funktioner finns
+# kvar. Rollen får aldrig pg_execute_server_program, pg_read_server_files, pg_write_server_files eller
+# pg_signal_backend, och inget medlemskap i en superuser-roll. anon, authenticated och service_role får den bara
+# växla till (SET ROLE, utan INHERIT), som självtesterna gör. pg_dump körs också som rollen.
+PR_ROLL = "zeus_prov_pr"
+PR_ROLL_SQL = """
+create role zeus_prov_pr login nosuperuser nocreaterole nocreatedb noreplication nobypassrls;
+grant anon, authenticated, service_role to zeus_prov_pr with inherit false, set true;
+grant connect, create, temporary on database %(db)s to zeus_prov_pr;
+do $o$
+declare
+  r record;
+begin
+  for r in select n.nspname from pg_catalog.pg_namespace n
+           where n.nspname <> 'information_schema' and n.nspname !~ '^pg_'
+             and not exists (select 1 from pg_catalog.pg_depend d where d.classid = 'pg_catalog.pg_namespace'::regclass
+                             and d.objid = n.oid and d.deptype = 'e') loop
+    execute format('alter schema %%I owner to zeus_prov_pr', r.nspname);
+  end loop;
+  for r in select c.oid::regclass::text as obj, c.relkind from pg_catalog.pg_class c
+           join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+           where n.nspname <> 'information_schema' and n.nspname !~ '^pg_' and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S')
+             and not exists (select 1 from pg_catalog.pg_depend d where d.classid = 'pg_catalog.pg_class'::regclass
+                             and d.objid = c.oid and (d.deptype = 'e' or (c.relkind = 'S' and d.deptype in ('a', 'i'))))
+           order by c.relkind = 'S' loop
+    execute format('alter %%s %%s owner to zeus_prov_pr',
+                   case r.relkind when 'v' then 'view' when 'm' then 'materialized view' when 'f' then 'foreign table'
+                                  when 'S' then 'sequence' else 'table' end, r.obj);
+  end loop;
+  for r in select p.oid::regprocedure::text as obj, p.prokind from pg_catalog.pg_proc p
+           join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+           where n.nspname <> 'information_schema' and n.nspname !~ '^pg_'
+             and not exists (select 1 from pg_catalog.pg_depend d where d.classid = 'pg_catalog.pg_proc'::regclass
+                             and d.objid = p.oid and d.deptype = 'e') loop
+    execute format('alter %%s %%s owner to zeus_prov_pr',
+                   case r.prokind when 'a' then 'aggregate' when 'p' then 'procedure' else 'function' end, r.obj);
+  end loop;
+  for r in select t.oid::regtype::text as obj, t.typtype from pg_catalog.pg_type t
+           join pg_catalog.pg_namespace n on n.oid = t.typnamespace
+           where n.nspname <> 'information_schema' and n.nspname !~ '^pg_' and t.typtype in ('c', 'd', 'e', 'r')
+             and (t.typtype <> 'c' or (select c.relkind from pg_catalog.pg_class c where c.oid = t.typrelid) = 'c')
+             and not exists (select 1 from pg_catalog.pg_depend d where d.classid = 'pg_catalog.pg_type'::regclass
+                             and d.objid = t.oid and d.deptype = 'e') loop
+    execute format('alter %%s %%s owner to zeus_prov_pr', case r.typtype when 'd' then 'domain' else 'type' end, r.obj);
+  end loop;
+  -- Standardrättigheter som basen satt för postgres gäller också för objekt som rollen skapar.
+  for r in select a.defaclnamespace, a.defaclobjtype, x.privilege_type, x.grantee
+           from pg_catalog.pg_default_acl a, aclexplode(a.defaclacl) x
+           where a.defaclrole = 'postgres'::regrole and x.grantee <> a.defaclrole loop
+    execute format('alter default privileges for role zeus_prov_pr %%s grant %%s on %%s to %%s',
+                   case when r.defaclnamespace = 0 then '' else format('in schema %%I', r.defaclnamespace::regnamespace::text) end,
+                   r.privilege_type,
+                   case r.defaclobjtype when 'r' then 'tables' when 'S' then 'sequences' when 'f' then 'functions'
+                                        when 'T' then 'types' when 'n' then 'schemas' end,
+                   case when r.grantee = 0 then 'public' else quote_ident(r.grantee::regrole::text) end);
+  end loop;
+end $o$;
+"""
+# Kontrollen på PR-anslutningen: inget av detta får vara sant.
+PR_ROLL_KONTROLL = (
+    "select current_setting('is_superuser') = 'on', r.rolsuper or r.rolcreaterole or r.rolcreatedb or r.rolreplication"
+    " or r.rolbypassrls, exists (select 1 from pg_catalog.pg_roles s where (s.rolsuper or s.rolname in"
+    " ('pg_execute_server_program', 'pg_read_server_files', 'pg_write_server_files', 'pg_signal_backend',"
+    " 'pg_read_all_settings', 'pg_monitor')) and pg_catalog.pg_has_role(session_user, s.oid, 'MEMBER')),"
+    " current_user <> session_user from pg_catalog.pg_roles r where r.rolname = session_user")
 ROLLER = ("do $r$ begin create role anon nologin; create role authenticated nologin; "
           "create role service_role nologin bypassrls; create role authenticator noinherit nologin; "
           "exception when duplicate_object then null; end $r$; grant anon, authenticated, service_role to authenticator")
@@ -99,6 +174,10 @@ _ORD = re.compile(r"[A-Za-z_%s][A-Za-z0-9_$%s]*" % (_ICKE_ASCII, _ICKE_ASCII))
 _TAL = re.compile(r"[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
 _DOLLAR = re.compile(r"\$([A-Za-z_%s][A-Za-z0-9_%s]*)?\$" % (_ICKE_ASCII, _ICKE_ASCII))
 _STRPREFIX = re.compile(r"(?:[eEbBxXnN]|[uU]&)'")
+# PostgreSQL:s scan.l (quotecontinue): två strängliteraler är EN literal om bara blanktecken med minst en radbrytning
+# står mellan dem: {horiz_space}*{newline}({space}+|--{non_newline}*{newline})* följt av '. Värdet slås ihop och
+# behåller den första literalens slag (en E-sträng fortsätter som E-sträng). psql lexar likadant.
+_FORTSATTNING = re.compile(r"[ \t\f]*[\n\r](?:[ \t\n\r\f\v]|--[^\n\r]*[\n\r])*'")  # ett tecken i taget: linjär
 # Funktioner som kör en fråga ur en textparameter: lika med dynamisk SQL.
 DYNAMISKA_FUNKTIONER = {"query_to_xml", "query_to_xmlschema", "query_to_xml_and_xmlschema", "ts_stat", "ts_rewrite"}
 # PostgreSQL:s Unicode-escape (U&'...', U&"..." med valfri UESCAPE) ger ett annat värde än texten som klassas, så
@@ -125,9 +204,11 @@ class ProvFel(Exception):
 # mängd (FARLIG_KATEGORI) eller ett självtestnamn ur källtexten/basen (annars en hash), se _sjalvtestnamn.
 FELKODER = {"indata_fel", "git_fel", "kluster_fel", "selftest_fel", "metakommando", "andra_migrationer",
             "rollback_saknas", "sql_fel_bas", "sql_fel_migration", "sql_fel_rollback", "sql_fel_omkorning",
-            "inget_eget_selftest", "schema_diff:rollback", "schema_diff:omkorning", "supabase_yta"}
+            "inget_eget_selftest", "schema_diff:rollback", "schema_diff:omkorning", "supabase_yta",
+            "kraver_superuser"}
 FARLIG_KATEGORI = {"copy_program", "copy_fil", "alter_system", "load", "create_language", "sprak", "foreign_data",
-                   "extension", "unicode_escape", "dynamisk_sql", "lexning", "escape_strang", "ord", "nastling"}
+                   "extension", "unicode_escape", "dynamisk_sql", "lexning", "escape_strang", "ord", "nastling",
+                   "fortsattning"}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -179,6 +260,10 @@ def lexa(text, rekursiv=True, djup=0):
                         i += 2
                     else:
                         i += 1
+                        m = _FORTSATTNING.match(text, i)
+                        if m:  # fortsättningsliteral: samma token, samma slag
+                            i = m.end()
+                            continue
                         break
                 else:
                     delar.append(text[i])
@@ -424,7 +509,11 @@ def _klassa(text, djup, ytor, farligt):
                 koder.append(kod)
         elif arg != [("dollar", "")]:  # en enda dollar-kropp är redan lexad som en del av tokens
             farligt.add("dynamisk_sql")
-    for t in tokens:
+    for k, t in enumerate(tokens):
+        # Två strängliteraler direkt efter varandra (utan PG:s fortsättningsregel, t.ex. med /* */ eller utan
+        # radbrytning emellan) går inte att modellera säkert: neka.
+        if t[0] == "str" and k + 1 < len(tokens) and tokens[k + 1][0] == "str":
+            farligt.add("fortsattning")
         if t[0] == "uescape":
             farligt.add("unicode_escape")
         if t[0] == "oklar":
@@ -567,11 +656,11 @@ def ren_miljo(hem):
 class Pg:
     """Minimal klient för protokoll 3 över unix-socket med trust (bara i provklustret): enkel fråga."""
 
-    def __init__(self, sockdir, db, port=5432, timeout=3600):
+    def __init__(self, sockdir, db, port=5432, timeout=3600, anvandare="postgres"):
         self.s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.s.settimeout(timeout)
         self.s.connect(os.path.join(sockdir, ".s.PGSQL.%d" % port))
-        params = b"user\0postgres\0database\0" + db.encode() + b"\0application_name\0isolerat_prov\0\0"
+        params = b"user\0" + anvandare.encode() + b"\0database\0" + db.encode() + b"\0application_name\0isolerat_prov\0\0"
         self.s.sendall(struct.pack("!ii", 8 + len(params), 196608) + params)
         while True:
             typ, data = self._las()
@@ -722,11 +811,11 @@ class Kluster:
             self.startad = False
         shutil.rmtree(self.dir, ignore_errors=True)
 
-    def anslut(self, db):
-        return Pg(self.sock, db)
+    def anslut(self, db, anvandare="postgres"):
+        return Pg(self.sock, db, anvandare=anvandare)
 
-    def dump(self, db):
-        r = self._kor([os.path.join(self.pg_bin, "pg_dump"), "-h", self.sock, "-p", "5432", "-U", "postgres",
+    def dump(self, db, anvandare="postgres"):
+        r = self._kor([os.path.join(self.pg_bin, "pg_dump"), "-h", self.sock, "-p", "5432", "-U", anvandare,
                        "--schema-only", "--no-tablespaces", "-d", db], timeout=600)
         if r.returncode:
             raise ProvFel("kluster_fel", "pg_dump: %s" % r.stderr.decode("utf-8", "replace")[-300:])
@@ -1141,7 +1230,7 @@ def prova(repo, head_sha, migration=None, fil=None, pg_bin=PG_BIN, tmp=None, and
 
     def dump(kl, namn):
         """Schemaposterna vid ett steg; med dumpar sparas de också (för felsökning, utanför kvittot)."""
-        poster = schema_poster(kl.dump(DB))
+        poster = schema_poster(kl.dump(DB, PR_ROLL))
         if dumpar:
             with open(os.path.join(dumpar, namn + ".json"), "w", encoding="utf-8") as fh:
                 json.dump(poster, fh, ensure_ascii=False, indent=0, sort_keys=True)
@@ -1248,8 +1337,17 @@ def prova(repo, head_sha, migration=None, fil=None, pg_bin=PG_BIN, tmp=None, and
                 skal.append("basen gick inte att bygga")
                 kod("sql_fel_bas")
                 return bygg_kvitto(kvitto)
+        # Från och med här: PR-rollen, inte superuser.
+        _, fel = pg.fraga(PR_ROLL_SQL % {"db": DB})
+        if fel:
+            raise ProvFel("kluster_fel", "provroll: %s" % fel["meddelande"])
+        pg.stang()
+        pg = kl.anslut(DB, PR_ROLL)
+        rader, fel = pg.fraga(PR_ROLL_KONTROLL)
+        if fel or rader != [["f", "f", "f", "f"]]:
+            raise ProvFel("kluster_fel", "provrollen har för stora rättigheter")
         st_bas = sjalvtester(pg)
-        steg_("bas", True, antal=kvitto["bas"]["antal"], sjalvtester=len(st_bas),
+        steg_("bas", True, roll=PR_ROLL, antal=kvitto["bas"]["antal"], sjalvtester=len(st_bas),
               roda_redan_i_bas=sorted(_sjalvtestnamn(n, st_bas) for n in st_bas if not _gron(st_bas[n])))
         f0 = dump(kl, "fore")
         kvitto["fingeravtryck"]["fore"] = fingeravtryck(f0)
@@ -1259,6 +1357,8 @@ def prova(repo, head_sha, migration=None, fil=None, pg_bin=PG_BIN, tmp=None, and
         if not steg_("migration", fel is None, **({"kod": "sql_fel_migration"} if fel else {})):
             skal.append("migrationen föll")
             kod("sql_fel_migration")
+            if fel["kod"] == "42501":
+                kod("kraver_superuser")
             return bygg_kvitto(kvitto)
         f1 = dump(kl, "efter_migration")
         kvitto["fingeravtryck"]["efter_migration"] = fingeravtryck(f1)
@@ -1313,6 +1413,8 @@ def prova(repo, head_sha, migration=None, fil=None, pg_bin=PG_BIN, tmp=None, and
             else:
                 skal.append("rollbacken föll")
                 kod("sql_fel_rollback")
+                if fel["kod"] == "42501":
+                    kod("kraver_superuser")
         kvitto["rollback"] = bool(rollback_ok)
         kvitto["kraver_supabase_gren"] = bool(ytor)
         if ytor:

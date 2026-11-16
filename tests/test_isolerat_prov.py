@@ -269,6 +269,38 @@ class Klassning(unittest.TestCase):
                 "end $b$''; end $a$'; end $$;")
         self.assertIn("nastling", farligt(djup))
 
+    def test_fortsattningsliteraler(self):
+        """Codex P1 (#834, 6908801426): PG slår ihop strängliteraler med radbrytning emellan; hela värdet klassas."""
+        cp = "copy (select 1) to program ''true''; end" + "'"
+        fall = {
+            # Codex repro: DO och CREATE FUNCTION
+            "do 'begin '\n'" + cp + ";": "copy_program",
+            "create function public.p() returns void language plpgsql as 'begin '\n'" + cp + ";\nselect public.p();":
+                "copy_program",
+            "create procedure public.q() language plpgsql as 'begin '\n'" + cp + ";": "copy_program",
+            # kommentarsrader och blanka rader mellan delarna, CR-radbrytning
+            "do 'begin '   \n-- kommentar\n\n   -- till\n'" + cp + ";": "copy_program",
+            "do 'begin '\r'" + cp + ";": "copy_program",
+            # E-sträng som fortsätter (backslash nekas), och en fortsättning i en EXECUTE-literal
+            "do E'begin '\n'" + cp + ";": "copy_program",
+            "do E'begin \\n'\n'perform 1; end';": "escape_strang",
+            "do $$ begin execute 'copy (select 1) '\n'to program ''true'' '; end $$;": "copy_program",
+            # inte PG:s fortsättningsregel: blockkommentar, samma rad, kommentar före radbrytningen -> nekas
+            "do 'begin ' /* c */ '" + cp + ";": "fortsattning",
+            "do 'begin ' '" + cp + ";": "fortsattning",
+            "do 'begin ' -- c\n'" + cp + ";": "fortsattning",
+            "select 'a' 'b';": "fortsattning",
+        }
+        for sql, kat in fall.items():
+            with self.subTest(sql=sql):
+                self.assertIn(kat, farligt(sql))
+        # Supabase-ytor i en fortsättning finns kvar.
+        self.assertIn("auth", ytor("do 'begin '\n'perform auth.uid(); end';"))
+        self.assertIn("rls_policy", ytor("do 'begin '\n-- x\n'create policy p on t using (true); end';"))
+        # Det effektiva värdet är en token.
+        self.assertEqual(ip.lexa("select 'a'\n  -- k\n'b''c';"), [("ord", "select"), ("str", "ab'c"), ("tecken", ";")])
+        self.assertEqual(farligt("select 'a'\n'b';"), [])
+
     def test_repots_318_ror_rls(self):
         with open(os.path.join(ROT, "supabase/migrations/318_rapport_loppande.sql"), encoding="utf-8") as fh:
             y = ytor(fh.read())
@@ -466,7 +498,11 @@ class Kvitto(unittest.TestCase):
         self.assertIn("kluster_fel", k["felkoder"])
 
     def test_dynamisk_sql_ger_false_utan_kluster(self):
-        for mal, rb in ((MAL + "do $$ begin copy (select 1) to program 'true'; end $$;\n", MAL_RB),
+        cp = "copy (select 1) to program ''true''; end" + "'" + ";\n"
+        for mal, rb in ((MAL + "do 'begin '\n'" + cp, MAL_RB),
+                        (MAL + "create function public.review834_probe() returns void language plpgsql as 'begin '\n'"
+                         + cp + "select public.review834_probe();\n", MAL_RB),
+(MAL + "do $$ begin copy (select 1) to program 'true'; end $$;\n", MAL_RB),
                         (MAL + "do $$ begin execute 'do $i$ begin execute ''copy (select 1) to program '' || "
                                "quote_literal(''true''); end $i$'; end $$;\n", MAL_RB),
                         (MAL, MAL_RB + "do $$ begin load 'x'; end $$;\n"),
@@ -672,6 +708,7 @@ class RiktigtProvSyntetiskt(unittest.TestCase):
     def test_ren_migration_med_rollback(self):
         k = self.kor(MAL, MAL_RB)
         self.assertEqual(k["resultat"], "passed", k)
+        self.assertEqual({s["namn"]: s for s in k["steg"]}["bas"]["roll"], ip.PR_ROLL)
         self.assertIs(k["rollback"], True)
         self.assertIs(k["isolerad_provning"], True)
         self.assertIs(k["kraver_supabase_gren"], False)
@@ -764,6 +801,27 @@ class RiktigtProvSyntetiskt(unittest.TestCase):
                 self.assertEqual(d["oforklarade"], 1)
                 self.assertEqual(d["andrade"], [ip.nyckel_hash("FUNCTION|public|zeus_txt()")])
                 self.assertIn("schema_diff:rollback", k["felkoder"])
+
+    def test_provrollen_stoppar_aven_utan_klassning(self):
+        """Försvar på djupet: med klassningen bortkopplad körs PR-SQL ändå utan superuser och faller."""
+        fall = [
+            "do $$ begin copy (select 1) to program 'true'; end $$;",
+            "select pg_read_file('/etc/hostname');",
+            "reset role;\ncopy (select 1) to program 'true';",
+            "set role postgres;",
+            "set session authorization postgres;",
+            "alter role zeus_prov_pr superuser;",
+            "select lo_import('/etc/hostname');",
+        ]
+        for extra in fall:
+            with self.subTest(sql=extra):
+                with mock.patch.object(ip, "klassa", return_value=([], [])):
+                    k = self.kor(MAL + extra + "\n", MAL_RB)
+                self.assertEqual(k["resultat"], "failed", k)
+                self.assertIs(k["isolerad_provning"], False)
+                self.assertIn("sql_fel_migration", k["felkoder"])
+                self.assertIn("kraver_superuser", k["felkoder"])
+                self.assertEqual({s["namn"]: s for s in k["steg"]}["bas"]["roll"], ip.PR_ROLL)
 
     def test_supabase_yta_kraver_gren(self):
         mal = MAL + "create table zeus_t (id int);\nalter table zeus_t enable row level security;\n"
