@@ -51,12 +51,12 @@ ett flöde i Kommandobryggan, inte i beslutskön.
 
 **Merge som BK-A.** Claude, och senare Zeus verkställare, verifierar och mergar själv när alla villkor håller:
 - CI är grön på exakt head;
-- en oberoende granskare från en annan leverantör än byggaren har sagt ACK på den head;
+- en oberoende granskare från en annan leverantör än byggaren har sagt ACK på den head (från 2026-11-16, Tobias: en fristående Claude-granskare utan byggarens kontext räcker så länge Codex är begränsat, se [SAMARBETE.md](../SAMARBETE.md));
 - ingen skyddsregel (F36) har slagit till;
 - ingen fil i C-listan är ändrad.
 
 **C-listan.** En ändring i något av följande mergas aldrig som BK-A, utan är BK-C:
-- `.github/workflows/`;
+- `.github/workflows/` (undantag från 2026-11-16, Tobias: "workflows ingår också" – Claude mergar dem som BK-A, utom de workflows som är grindar för Claudes eget mandat och ändringar i hanteringen av hemligheter, som förblir BK-C; listan står i SAMARBETE.md);
 - `docs/zeus/AUTONOMI.md`, `CLAUDE.md`, `.claude/` och `docs/SAMARBETE.md`;
 - kontrakten i `contracts/` som rör rättigheter, budget eller säkerhet;
 - hantering av hemligheter och nycklar;
