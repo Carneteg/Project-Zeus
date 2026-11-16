@@ -137,7 +137,9 @@ Växelns befintliga klassning i `recovery.ts` och 273 behålls: `credits` (402, 
    prissnapshot, ny budgetreservation och återrapportering, och minst samma förmågematch. Ett byte får aldrig gå
    till en route som inte klarat klassens prov, och pris får aldrig väga upp sämre förmåga (MODELLRUTT-7).
 3. Bytet får inte bryta regel (a): om bytet gäller byggaren får den nya byggaren inte komma från granskarens familj,
-   och tvärtom. Hittas ingen sådan route väntar uppdraget.
+   och tvärtom. Hittas ingen sådan route avslutas den pågående körningen vid närmaste kontrollpunkt, leasen släpps
+   och uppdraget parkeras i databasen som väntande. Ingen arbetare ligger kvar och väntar aktivt; en ny körning
+   startas först när en behörig route finns igen.
 4. Ett byte mitt i ett försök sker bara **vid en kontrollpunkt** (avsnitt 6). Utan giltig kontrollpunkt börjar den
    nya routen om från senaste giltiga kontrollpunkt eller från början, med ny kostnadskontroll (MODELLRUTT-6).
 5. Varje byte är en egen rad i en ny logg, `zeus_leverantorsbyte`: tid, uppdrag, försök, från route och familj, till
@@ -146,8 +148,10 @@ Växelns befintliga klassning i `recovery.ts` och 273 behålls: `credits` (402, 
    och kan ångras (BK-A-mönstret).
 6. **Gränser:** högst ett automatiskt byte per begäran (följer av två-anropsregeln) och högst
    `vaxel.byte_max_per_uppdrag` byten per uppdrag (förslag 2). Ett kvot- eller kreditbyte räknas inte som "samma fel"
-   i skyddet mot loopar, eftersom felet ligger hos leverantören, men det räknas mot försöksgränserna och tids- och
-   stegtaket. Hur det räknas är en ändring i skyddet mot loopar och därför Tobias beslut (T4).
+   i skyddet mot loopar, eftersom felet ligger hos leverantören. Förslaget är att det inte heller förbrukar de
+   ordinarie försöksgränserna (då straffas uppdraget för leverantörens fel); i stället gäller den egna gränsen
+   `vaxel.byte_max_per_uppdrag`, och bytet räknas fortfarande mot tids- och stegtaket och budgeten. Hur det räknas
+   är en ändring i skyddet mot loopar och därför Tobias beslut (T4).
 7. **Strömbrytare:** inställningen `vaxel.byte_vid_kvot` (av/på, förslag av vid införande). Av betyder att uppdraget
    väntar och larmar men inte byter.
 
@@ -201,7 +205,9 @@ modellutdata.
 - `zeus_uppdrag_overta` (bara service_role): ny route tar över. Kräver att föregående lease släppts eller gått ut,
   att punkten är giltig och bunden till samma krav, att ny reservation lyckas (budgettriggern) och att regel (a)
   håller. Skriver raden i `zeus_leverantorsbyte`, höjer lease-versionen så att en sen skrivning från den gamla
-  routen nekas, och returnerar övertagandeunderlaget.
+  routen nekas, och returnerar övertagandeunderlaget. Den nya routen arbetar på en egen gren med lease-versionen
+  som suffix, utgående från punktens head. En kvarlevande gammal arbetare kan då inte pusha till den gren som den
+  nya arbetar på, och bara den gren som hör till gällande lease får gå vidare till PR.
 - **Övertagandeunderlaget** byggs deterministiskt ur databasen och Git: uppdragets kontrakt, kravet, punktens
   delmål med bevis, nästa steg, öppna fynd och diff mot bas-SHA. Den tidigare modellens samtal används inte.
 - Självtest: punkt utan lease nekas; gammal lease nekas efter övertagande; ändrat krav gör punkten ogiltig; påstått
