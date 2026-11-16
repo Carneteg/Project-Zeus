@@ -5,6 +5,8 @@
 do $selftest315$ begin
   if (select md5(prosrc) from pg_proc where oid='public.zeus_selftest_moln_kokopplad()'::regprocedure)
     not in ('603ebc79922e52e9d2bf9fa542fd12ad','a227e275978ae0957a7d41704a6be3a6') then raise exception '315: okänd moln-självtestkälla'; end if;
+  if (select md5(prosrc) from pg_proc where oid='public.zeus_prov174_misslyckad(uuid,timestamptz)'::regprocedure)
+    not in ('c1c1e8e183f13f86fb1b845cc3cc3ab5','bb57d74c7c0be5d6945ef91de77204db') then raise exception '315: okänd källa zeus_prov174_misslyckad'; end if;
 end $selftest315$;
 do $pre315$ begin
   if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_moln_kostnad_vanta_315' and md5(p.prosrc) not in ('a3c7be829761702f13524c1669c1fcf7')) then raise exception '315: okänd källa zeus_moln_kostnad_vanta_315'; end if;
@@ -721,4 +723,24 @@ exception when others then
     test := 'självtestet avbröts'; ok := false; detalj := sqlerrm; return next;
   end if;
   perform set_config('zeus.smatak_prov', '', true);  -- 252
+end $function$;
+
+-- 315: 174:s självtesthjälp får ett eget github_run_id per körning; 315:s unika index (zeus_moln_github_run_315) nekar
+-- annars två körningar med run_id 1 i zeus_selftest_moln_kor_igen. Statisk kropp; källan är kontrollerad före DDL ovan.
+CREATE OR REPLACE FUNCTION public.zeus_prov174_misslyckad(p_task uuid, p_begard timestamp with time zone)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare v_k uuid;
+begin
+  perform set_config('zeus.moln_korning_fn', '1', true);
+  insert into zeus_moln_korningar (task_id, forsok, begard_at)
+  values (p_task, (select forsok from agent_tasks where id = p_task), p_begard) returning id into v_k;
+  update zeus_moln_korningar set status = 'startad', github_run_id = (select coalesce(max(k.github_run_id), 0) + 1 from zeus_moln_korningar k), startad_at = p_begard where id = v_k;
+  update zeus_moln_korningar set status = 'misslyckad', klar_at = p_begard, sekunder = 60, ore_per_minut = 8,
+                                 kostnad_sek = 0.08, orsak = 'runtime_fel' where id = v_k;
+  perform set_config('zeus.moln_korning_fn', '', true);
+  return v_k;
 end $function$;
