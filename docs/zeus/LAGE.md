@@ -1,5 +1,111 @@
 # Läget och planen för Zeus
 
+## 16 november: Claude tar över 315 från Codex (#817)
+
+Tobias 2026-11-16: "Ta över allt". Claude har mergat main (316–319 i drift)
+in i Codex 848dda82 på claude/315-slutavrakning; SQL och rollback för 315 är
+byte för byte oförändrade. Codex-grenens drift-ja för 315 togs inte med: ett
+nytt ja kommer i en separat DRIFT_JA-PR. Molnet är av tills 315 är infört och
+provat med en prisrad för GitHub och ett provuppdrag för 2–5 kr.
+
+## 14 november: #725/310 lokalt provad på slutlig hash, nytt nativeprov återstår
+
+Claude har tagit över #799 och ändrat SQL 310 efter nativeprovet nedan:
+tidig epok, ett nytt fall (13 fall, 94 assertioner) och anroparens
+tidsgränser. Slutlig sha256 är `302938f2…fdb93c`. Den är bara provad lokalt
+på Postgres 16: hela `tests/db/selftest.sh` och återställningen med
+omkörning ger 13/13. Nativeprovet nedan gäller hashen `2e37395a` och är
+historiskt. Ett nytt nativeprov på `302938f2…fdb93c` återstår före drift-ja.
+
+Historiskt (hash `2e37395a` på 6b1525a9): efter Tobias uttryckliga provpakets-ja har Codex provat den oförändrade
+SQL-hashen `2e37395a` på en egen datalös Supabase-kopia. Torrkörning och
+två acceptanskörningar ger 12/12 med 89 assertioner vardera; sen-epok-
+mutation ger 2/12. Ominstallation, självtestets ACL-härdning och explicit
+rollback passerar. Dubbelprovet lämnar alla 211 tabellfingeravtryck lika.
+Install/rollback lämnar däremot DDL-revisionsspår i tre tabeller, redovisat
+separat. Säkerhetsadvisors har oförändrade 19 INFO/147 WARN på provbasen.
+Kopian är borttagen; återläst lista bara main, ingen produktion ändrad.
+Ett extra ominstallationsförsök efter rollback avvisades automatiskt och
+räknas inte som utfört. [Nytt nativekvitto och begränsningar](../reviews/725-textlage-2026-11-13/revision-2/README.md#nytt-nativeprov-genomfört-14-november-2026).
+
+Claude bygger nu slutversionen av #725/#799 och Codex granskar som motpart.
+Merge kräver Codex granskning på exakt slutlig head, grön CI och Tobias
+merge-ja. Ordinarie drift kräver dessutom nytt nativeprov på
+`302938f2…fdb93c` och nytt hashbundet drift-ja. Provpakets-ja är inte införande-ja. Äldre noter nedan,
+där Codex står som ägare, är historik.
+
+## 310/#799: andra rättningen, nytt nativeprov blockerat
+
+Tobias beställde rekommenderad ordning. Main309-ja är integrerat utan
+förlust av beslut.276-felet reproducerades och rättades genom att begränsa
+den tidiga epoken till Zeus TEXTLÄGE. Oförändrat276-prov28/28. Projekt-
+koppling, separata nästa-körning-fel och tidsindex är byggda;58minimalprov,
+92fullkontroller och12kanoniska scenarier/89assertioner gröna lokalt.
+Frågeplan med200000brusrader använder nytt index, cirka9,5→1,4ms i provet.
+
+Gammalt310-ja gäller endast tidigare hash och är bevarat som historik;
+nytt ja krävs för rättadSQL. Full lokalCI och tre separata samtidighetsprov
+är gröna. Main307 är integrerad; dess rollback/omkörning,310:s12/89 och
+232riktade Pythonprov är gröna. Det lokala provklustret är avvecklat.
+Nytt nativeprov blockeras av Supabase-pluginets kostnadsdialog; två
+avbrutna försök lämnade ingen provgren, återläst lista bara main.
+[Bevis och begränsningar](../reviews/725-textlage-2026-11-13/revision-2/README.md).
+Codex äger rättningen; faktisk ny Claude-läsning och införande återstår.
+
+
+## 13 november: 725 återupptagen, K8 parkerad på ägarens order
+
+Tobias bekräftar282 avslutad och beställer725. Aktuell main67ecffc är
+integrerad på befintlig codex/725-textlage-retry; kandidatens ordningsfix
+passerar åter56 minimalprov och84 kontroller i12 fulla lokala scenarier
+med281 återspelade migrationsfiler. Ett kanoniskt acceptansprov ger10/10
+(75 kontroller) två gånger; gammal RPC ger1/10. Explicit rollback tar
+bort provet och återställer ursprunglig RPC/vy. Ingen drift ändrad.
+
+Färsk SELECT15:57UTC: inga aktiva molnkörningar, globalt hinder=null och
+nästa uppdrag=null. RPC/vy har fortfarande de verifierade före-hasharna.
+Tobias har valt ”Parkera #778 och prioritera 725”; idékön punkt16 bevarar
+K8-gren/underlag och återstående grindar. Codex äger725/#799, nu paketerad som310. Native10/10 flera gånger,
+gammalRPC1/10, ACL/omkörning/rollback gröna;211tabellers radfingeravtryck
+oförändrade. Historisk kopia behövde fyra redan existerande produktions-
+läsgrants, RLS-policyhashar identiska; adapter och begränsningar redovisade.
+Kopian och lokala kluster är borttagna.216riktade prov gröna. Faktisk
+Claude-slutläsning och slut-CI återstår. Tobias har därefter givit
+villkorat hashbundet införande-ja för310: ”Godkänn med dessa villkor”.
+Posten är registrerad; ingen installation före grön exakt CI/Claude-läsning.
+
+
+## 725: full lokal integration provad,282 går före — 13 november
+
+Codex har på bevarad725-gren tagit in main13dc6de.280migrationsfiler
+återspelade lokalt;12scenarier med84assertioner passerade mot riktiga
+appfunktioner/tabeller/RLS med vanliga Supabase-stubbar.56/56 minimalprov
+och6styrdokumentprov också gröna. Lokala kluster och verktyg borttagna.
+[Underlag](../reviews/725-textlage-2026-11-13/README.md).
+
+Ingen725-PR/aktiv migration/drift skapad;778/786/787 fyller taket3.
+Tobias senaste ordning gäller:282 införs först.282:s nativeprov är klart
+och nya konkreta SQL-/C-skript-ja mottaget; sluthead24d0ee4 väntar CI och
+faktisk Claude-slutgranskning. Codex äger införandeuppföljningen och725.
+
+## #725 undersökt, lokal kandidat bevarad — 13 november
+
+Tobias beställde #725 och därefter #775 som nästa punkt. Codex har läst
+driften: gamla6aa78287 fick faktiskt ny molnkörning12nov och är nu i felkön;
+ingen aktiv körning eller global spärr finns vid SELECT07:02UTC. Det
+historiska vänteläget får inte beskrivas som fortfarande pending.
+
+En kvarvarande ordningsbugg är reproducerad: pending-triggern kör före
+felko_kor_igen och ser föregående försök-0-kvitto. En onumrerad kandidat
+sparar epoken före triggern och synliggör utebliven begäran utan att ändra
+startgrindarna. 56/56 isolerade lokala SQL-prov och6/6 dokumentprov gröna.
+[Underlag, begränsningar och nästa steg](../reviews/725-textlage-2026-11-13/README.md).
+
+Tre agent-PR öppna; ingen fjärde eller aktiv migration skapas. Kandidaten
+bevaras på codex/725-textlage-retry. Codex tar #775 härnäst och återupptar
+#725:s PR/integrationsprov när plats finns. Full SQL-/Supabase-verifiering,
+Claude-granskning och införandegrindar återstår. Ingen drift ändrad.
+
 ## 14 november: #817:s tre granskningsfynd rättade, omläsning återstår
 
 Claude har faktiskt läst f4d7e949/e80d98db och lämnat villkorat godkännande
@@ -44,7 +150,6 @@ Codex bygger på `codex/github-final-settlement-315-20261114`; #809 ligger kvar
 vid sina redovisade införandehinder. Tobias har uttryckligen godkänt en tillfällig extra PR för315 och beställt
 slutverifiering/införande före809. Hashbundet ja är registrerat. Slut-CI, nativeprov, Claudes slutläsning återstår; driftbeslutet finns för exakt SQL. Ingen produktionsändring eller ny prissättning.
 [Underlag och återställning](../reviews/GITHUB-SLUTAVRAKNING-315-2026-11-14.md).
-
 
 ## 13 november: 282 mergad, worker får den frigjorda PR-platsen
 

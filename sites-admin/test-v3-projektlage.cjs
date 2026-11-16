@@ -69,7 +69,7 @@ function setup(data) {
   const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' },
     setInterval() {}, setTimeout() {}, clearTimeout() {}, confirm: () => false, fetch: async () => ({ ok: false }), crypto: { randomUUID: () => U(99) }, URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vyArbetsrum=vyArbetsrum;this.vyPortfolj=vyPortfolj;this.vyCockpit=vyCockpit;this.vyKarta=vyKarta;this.oppna=kartaOppnaKort;this.flik=arbValjFlik;'
+  vm.runInContext(kod + ';this.vyArbetsrum=vyArbetsrum;this.vyPortfolj=vyPortfolj;this.vyCockpit=vyCockpit;this.vyKarta=vyKarta;this.vyByggkarta=vyByggkarta;this.oppna=kartaOppnaKort;this.flik=arbValjFlik;'
     + 'this.satt=(f)=>{ckFlik=f;ckLive.sig="";};this.ckData=()=>ckData;this.fkHem=fkHemSammanfattning;this.ckProjektModell=ckProjektModell;this.rutt=(id)=>{aktuellRutt=id?{id}:null;};', ctx);
   return { ctx, nod, rpc, h: () => nbsp(nod('vy').innerHTML), panel: () => nbsp(nod('kartaPanel').innerHTML) };
 }
@@ -305,6 +305,64 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
     assert(fkRad(hem, 'Delta').includes('fk-projektlage">Avvecklat<'), 'fasen Avvecklat: Hem har samma etikett');
     t = setup(d); await t.ctx.vyPortfolj(); assert(t.h().includes('Väntar på dig · 2'), 'fasen Avvecklat: Portföljen räknar den inte som saknad rad');
     t = setup(d); await t.ctx.vyArbetsrum(R); assert(t.h().includes('data-arb-lage="avvecklat"') && !t.h().includes('saknas i läget'), 'fasen Avvecklat: Arbetsrum säger avvecklat');
+  }
+  {
+    // Uppföljning till #815: portföljens filterhinkar följer arArkiverad (fasen Avvecklat med status aktiv är avvecklad, inte aktiv).
+    const R = U(4), d = bas(); d.zeus_projekt_status = d.zeus_projekt_status.concat([pr(R, 'Delta', 'Avvecklat')]);
+    d.board_projects = d.board_projects.concat([{ id: R, name: 'Delta', status: 'aktiv', phase: 'Avvecklat', phase_since: T, waiting_on_owner: false, next_action: null, created_at: T }]);
+    let t = setup(d); await t.ctx.vyPortfolj(); let h = t.h();
+    assert(h.includes('Aktiva · 2') && h.includes('Avvecklade · 1') && !h.includes('Aktiva · 3'), 'filterhinkarna: fasen Avvecklat räknas som avvecklad');
+    // Qodo på #821: Mission Control räknar med samma hink som filtret.
+    assert(h.includes('data-mc-tal="pf-aktiva" data-mc-varde="2"'), 'mission control: aktiva räknas med samma hink som filtret');
+    assert(radAv(h, P) && !h.includes('data-pf-projekt="' + R + '"'), 'Aktiva-listan visar inte det avvecklade projektet');
+    vm.runInContext("pfFilter='dödad'", t.ctx); t = setup(d); vm.runInContext("pfFilter='dödad'", t.ctx); await t.ctx.vyPortfolj(); h = t.h();
+    assert(h.includes('data-pf-projekt="' + R + '"') && !h.includes('data-pf-projekt="' + P + '"'), 'Avvecklade-listan visar det');
+    vm.runInContext("pfFilter='aktiv'", t.ctx);
+  }
+  {
+    // Uppföljning till #821 (Qodo): ett projekt i fasen Avvecklat med status aktiv, kostnad och budget är arkiverat överallt:
+    // Byggkartan, kostnadsmätaren (täljare och nämnare) och radens rubriker i Portföljen.
+    const R = U(4), d = bas(); d.zeus_projekt_status = d.zeus_projekt_status.concat([pr(R, 'Delta', 'Avvecklat')]);
+    d.board_projects = d.board_projects.concat([{ id: R, name: 'Delta', status: 'aktiv', phase: 'Avvecklat', phase_since: T, waiting_on_owner: false, next_action: 'Avveckla klart', thesis: 'Delta-tes', keep_alive_reason: 'Delta lever vidare', goal_deadline: '2020-01-01', created_at: T }]);
+    const fl = (id, namn, budget, forb) => ({ project_id: id, projekt: namn, budget_bygge_sek: budget, forbrukat_bygge_sek: forb, uppdrag_kvar_uppskattning: 1, trolig_total_sek: budget, bygg_status: 'klar', pagaende: 0, bygg_klara: 1, bygg_misslyckade: 0, kraver_atgard: null });
+    d.zeus_projekt_forlopp = [fl(P, 'Alfa', 500, 100), fl(R, 'Delta', 400, 300)];
+    d.agent_tasks = [{ id: U(82), board_project_id: P, status: 'running', goal: 'Alfa-uppdrag', created_at: T }, { id: U(83), board_project_id: R, status: 'running', goal: 'Delta-uppdrag', created_at: T }];
+    // Byggkartan: projektet räknas inte som aktivt och dess uppdrag syns inte; icke-arkiverade aktiva och pausade är kvar.
+    d.board_projects[1] = { ...d.board_projects[1], status: 'pausad' };
+    let t = setup(d); await t.ctx.vyByggkarta(); let h = t.h();
+    assert(h.includes('Aktiva projekt: 2 ·') && h.includes('Alfa-uppdrag') && h.includes('>Alfa<') && h.includes('>Beta<'), 'Byggkartan: aktiva och pausade projekt är kvar');
+    assert(!h.includes('Delta-uppdrag') && !h.includes('Delta') && !h.includes('Avveckla klart'), 'Byggkartan: arkiverat projekt och dess uppdrag syns inte');
+    d.board_projects[1] = { ...d.board_projects[1], status: 'aktiv' };
+    // Kostnadsmätaren: 100 av 500 (20 %), inte (100 + 300) av 500; samma population i täljare, nämnare och belopp.
+    t = setup(d); await t.ctx.vyPortfolj(); h = t.h();
+    const kost = h.slice(h.indexOf('data-mc-tal="pf-kost"'), h.indexOf('</section>', h.indexOf('data-mc-tal="pf-kost"')));
+    assert(kost.includes('data-mc-varde="100"') && kost.includes('av 500 kr i byggbudget') && /aria-label="20 procent"/.test(kost), 'kostnadsmätaren: arkiverat projekts kostnad räknas inte, 100 av 500 = 20 %');
+    // Rubriker: den arkiverade raden i Avvecklade har inga aktiva rubriker (deadline, "lever vidare", Körs nu) och säger Avvecklat.
+    t = setup(d); vm.runInContext("pfFilter='dödad'", t.ctx); await t.ctx.vyPortfolj(); h = t.h(); const rad = radAv(h, R);
+    assert(rad.includes('<b>Avvecklat</b>') && rad.includes('data-halsa="avslagen">Avvecklat<') && !rad.includes('deadline') && !rad.includes('Körs nu') && !rad.includes('Delta-uppdrag') && !rad.includes('Delta lever vidare') && !rad.includes('Lever vidare'), 'rubriker: den arkiverade raden visar inga aktiva rubriker');
+    assert(h.includes('faschip dodad">Avvecklad<'), 'rubriker: projektraden har chippet Avvecklad');
+    vm.runInContext("pfFilter='aktiv'", t.ctx);
+  }
+  {
+    // Uppföljning till #815: Arbetsrummets "Väntar på ditt godkännande" följer läget, inte bara uppgiftens status.
+    const g = (lageObj) => { const d = bas(); d.lage = [lageObj, LAGE_Q]; d.zeus_beslutsko = []; d.agent_tasks = [{ id: U(80), board_project_id: P, status: 'waiting_approval', goal: 'Bygg kassan', created_at: T }]; return d; };
+    for (const [namn, l, ska] of [['pausad', lageRad(P, 'Alfa', { lage: 'pausad', vem: 'ingen' }), false], ['zeus arbetar', lageRad(P, 'Alfa'), false], ['väntar på dig', LAGE_P, true], ['blockerad hos dig', lageRad(P, 'Alfa', { lage: 'blockerad', vem: 'tobias', nasta_steg: 'Häv nödstoppet' }), true]]) {
+      const t = setup(g(l)); await t.ctx.vyArbetsrum(P);
+      assert.strictEqual(sektion(t.h(), 'arbHuvud').includes('Väntar på ditt godkännande'), ska, namn + ': godkännanderaden följer läget');
+      // Qodo på #821: zeus_arbetar med ett uppdrag som väntar på godkännande är en motsägelse, aldrig "Inget väntar på dig".
+      const motsag = namn === 'zeus arbetar';
+      assert.strictEqual(sektion(t.h(), 'arbHuvud').includes('Motsägelse i data:</b> uppdraget'), motsag, namn + ': motsägelsen visas bara när läget säger att Zeus arbetar');
+      assert(!sektion(t.h(), 'arbHuvud').includes('Inget väntar på dig'), namn + ': aldrig "Inget väntar på dig" när ett uppdrag väntar på godkännande');
+      if (namn === 'pausad') assert(sektion(t.h(), 'arbHuvud').includes('Står kvar till efter pausen: Bygg kassan'), 'pausad: uppdraget står kvar till efter pausen');
+    }
+    // Codex på #821: ett uppdrag som körs samtidigt döljer inte motsägelsen eller pausen.
+    for (const [namn, l, text] of [['zeus arbetar', lageRad(P, 'Alfa'), 'Motsägelse i data:</b> uppdraget'], ['pausad', lageRad(P, 'Alfa', { lage: 'pausad', vem: 'ingen' }), 'Står kvar till efter pausen: Bygg kassan']]) {
+      const d = g(l); d.agent_tasks = d.agent_tasks.concat([{ id: U(81), board_project_id: P, status: 'running', goal: 'Skriv kassan', created_at: T }]);
+      const t = setup(d); await t.ctx.vyArbetsrum(P);
+      assert(sektion(t.h(), 'arbHuvud').includes(text) && !sektion(t.h(), 'arbHuvud').includes('Zeus arbetar nu med'), namn + ' med uppdrag som körs: ' + text);
+    }
+    const o = g(LAGE_P); delete o.lage; const t = setup(o); await t.ctx.vyArbetsrum(P);
+    assert(sektion(t.h(), 'arbHuvud').includes('Väntar på ditt godkännande'), 'okänt läge: godkännanderaden gates inte');
   }
   {
     // Varningar som inte är 308:s, som före 1b: deadline inom 7 dagar och misslyckat bygge. De ändrar inte antalet.

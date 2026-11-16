@@ -77,7 +77,9 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
   }else if(grupp==='nu'){
    const exact=q?.bunt==='cockpit272:'+r.pr+':'+r.head_sha&&q.fragat_av==='cockpit_atgard'&&q.typ==='ovrigt';
    const approved=exact&&q.status==='ja'&&m.giltigt_ja;
-   const ready=m.kallor_ok&&m.redo&&m.ci==='gron'&&m.granskning==='klar'&&m.agare_kravs===true;
+   // 316 (Codex på #827): AI-granskning är frivillig, så "saknas" (ingen granskning gjord) är svarbart. "fynd" och
+   // okända värden väntar (fail-closed).
+   const ready=m.kallor_ok&&m.redo&&m.ci==='gron'&&(m.granskning==='klar'||m.granskning==='saknas')&&m.agare_kravs===true;
    if(!ready){grupp='vantar';blockerare='Nödvändiga kontroller är inte klara';ansvarig='Zeus';}
    else if(approved){knapp={text:'Öppna granskad PR · giltigt ja finns',url:m.lank};}
    else if(exact&&q.status==='vantar'&&koIds.has(q.id)){knapp={text:'Läs underlag och ta beslut',url:'#beslut'};}
@@ -126,6 +128,9 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
  const larmIds=new Set((snapshot?.larm?.data||[]).map(a=>a.id));
  for(const a of ckAgarArenden(snapshot?.agar?.data)){
   if(spegladAv269.has(a.id)||dodade.has(a.project_id)||larmIds.has(a.id))continue;
+  // Läget går först (som Cockpitens nod): ett pausat projekt behöver inte dig nu, ärendet står kvar som information
+  // (lageVilandeText). Okänt läge eller ett projekt som saknas i läget gates inte: det är okänt, aldrig noll.
+  if(lageBehoverDig(lageRad(a.project_id,d?.lage||null))===false)continue;
   grupper.nu.push({id:'arende-'+a.id,rubrik:a.rubrik,ansvarig:'Du',blockerare:'Ärendet väntar på dig',
    konsekvens:'Ett öppet ärende ('+a.kalla+') där du är ansvarig.',nasta:a.nasta_atgard||'Läs ärendet och ta nästa steg.',knapp:null,
    utanKnapp:'Åtgärden görs i projektets Arbetsrum eller Styrning',saknas:false,

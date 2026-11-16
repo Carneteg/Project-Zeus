@@ -130,6 +130,8 @@ class FakeApi:
         self.vantande = None
         self.applicerat = []
         self.torr_tx_bruten = False
+        self.kvitto314 = False           # 314:s kvittokontroll finns i drift
+        self.forsta314 = None            # svaret på frågan om 314:s första satser
         # Som i drift: ingen required reviewer (privat repo), bara grenregeln main (Tobias 2026-11-07).
         self.miljo = {"name": "zeus-drift", "deployment_branch_policy": {"protected_branches": False,
                                                                           "custom_branch_policies": True},
@@ -186,6 +188,11 @@ class FakeApi:
                 ok_ord, "rader: inga | " if torr else " ", sammanf)}
         if "from zeus_installningar where nyckel = 'nodstopp'" in sql:
             return 201, [{"varde": self.nodstopp}]
+        if "to_regprocedure('public.zeus_ddl_drift_kvitto_314()')" in sql:
+            return 201, [{"finns_314": self.kvitto314}]
+        if "public.zeus_ddl_egen_rad_314(pg_catalog.xid)" in sql and "from zeus_ddl_logg" in sql:
+            self.fraga314 = sql
+            return 201, [self.forsta314 or {"alla": 0, "vantade": 0}]
         if "to_regclass('public.zeus_arende')" in sql:
             return 201, [{"finns": self.arenden}]
         if "fragat_av in ('ddl_vakt', 'merge_vakt')" in sql:
@@ -293,7 +300,7 @@ class Forbered(unittest.TestCase):
         """Tobias 2026-11-07: grinden är listan supabase/migrations/DRIFT_JA.json. Ett nummer som väntar i
         STATUS.json men saknas i listan stoppas i forbered, före varje nyckel."""
         self.assertEqual(sorted(z.las_drift_ja()),
-                         ['237', '240', '243', '247', '248', '249', '250', '251', '252', '253', '261', '262', '263', '264', '265', '267', '268', '269', '270', '271', '272', '273', '274', '275', '276', '277', '278', '279', '280', '281', '282', '283', '284', '285', '286', '287', '292', '293', '294', '295', '297', '299', '300', '301', '302', '303', '304', '305', '306', '307', '308', '309', '312', '313', '315'])
+                         ['237', '240', '243', '247', '248', '249', '250', '251', '252', '253', '261', '262', '263', '264', '265', '267', '268', '269', '270', '271', '272', '273', '274', '275', '276', '277', '278', '279', '280', '281', '282', '283', '284', '285', '286', '287', '292', '293', '294', '295', '297', '299', '300', '301', '302', '303', '304', '305', '306', '307', '308', '309', '312', '313', '314', '316', '317', '318', '319'])
         for nr in ("131", "222"):
             with self.subTest(nr=nr), self.assertRaisesRegex(z.Stopp, "står inte i supabase/migrations/DRIFT_JA"):
                 z.forbered([nr], self.status)
@@ -1063,6 +1070,162 @@ class Korning(unittest.TestCase):
         self.assertTrue(any("incidentärende" in r for r in utdata))
         md = z.kvitto_md(z.kvitton_fran_json(z.kvitton_till_json(k.kvitton))[0])
         self.assertIn("Känt brus", md)
+
+    def test_med_314_stoppar_ett_ddl_arende_korningen(self):
+        """Qodo på #814: efter 314 betyder ett DDL-ärende att kvittokontrollen underkände körningen."""
+        api = FakeApi()
+        api.arenden = True
+        api.kvitto314 = True
+        api.advisors = [lints(148, rls=15)]
+        api.ddl = {"alla": 4, "i_flodet": 2, "egna_utanfor": 2, "andra": 0}
+        api.forsta314 = {"alla": 2, "vantade": 2}   # även med 314:s väntade form: numret är inte 314
+        status, plan, godkand = status_och_plan(["131"])
+        status["i_drift"] = status["i_drift"] + ["253"]
+        status["driftordning"]["253"] += " Driftsatt ... Advisors 15/0/148/1."
+        k, utdata = korning(api)
+        with self.assertRaisesRegex(z.Stopp, "DDL-vakten \\(314\\) underkände driftflödets kvitto för 131"):
+            k.kor(plan, godkand, status)
+        kv = k.kvitton[0]
+        self.assertFalse(kv.get("ddl_ok"))
+        self.assertIn("underkände driftflödets kvitto", kv["stopp"])
+        self.assertIn("STOPP", z.kvitto_md(z.kvitton_fran_json(z.kvitton_till_json(k.kvitton))[0]))
+
+    def _kor_314(self, api):
+        status = fryst()
+        status["i_drift"] = status["i_drift"] + ["217", "253"]
+        status["driftordning"]["253"] += " Driftsatt ... Advisors 20/0/160/1."
+        status["ej_i_drift"] = status["ej_i_drift"] + ["314"]
+        status["driftordning"]["314"] = json.loads(
+            (ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))["driftordning"]["314"]
+        riktig = z.las_drift_ja
+        with mock.patch.object(z, "las_drift_ja", lambda rot=None: dict(riktig(rot), **{"314": '2026-11-14: "prov"'})):
+            plan = z.forbered(["314"], status)
+        godkand = json.loads(z.plan_till_json(plan))
+        api.arenden = True
+        api.kvitto314 = True
+        api.advisors = [lints(160, rls=20)]
+        k, utdata = korning(api)
+        fel = None
+        try:
+            k.kor(plan, godkand, status)
+        except z.Stopp as e:
+            fel = e.orsak
+        return k, utdata, fel
+
+    def test_314_eget_vantat_arende_godtas(self):
+        api = FakeApi()
+        api.ddl = {"alla": 4, "i_flodet": 2, "egna_utanfor": 2, "andra": 0}
+        api.forsta314 = {"alla": 2, "vantade": 2}
+        k, utdata, fel = self._kor_314(api)
+        self.assertIsNone(fel)
+        kv = k.kvitton[0]
+        self.assertTrue(kv["ddl_ok"] and kv["incident"])
+        self.assertIn("'public.zeus_ddl_egen_rad_314(pg_catalog.xid)', 'public.zeus_ddl_drift_kvitto_314()'", api.fraga314)
+        self.assertIn("a.signatur = 'ddl:migration:314'", api.fraga314)
+        self.assertIn("a.kalla = 'ddl_vakt'", api.fraga314)
+        self.assertTrue(any("väntat vid 314:s installation" in r for r in utdata))
+        md = z.kvitto_md(z.kvitton_fran_json(z.kvitton_till_json(k.kvitton))[0])
+        self.assertIn("Väntat ärende: 314:s egen installation", md)
+        self.assertNotIn("Känt brus", md)
+
+    def test_314_med_andra_arenden_stoppar(self):
+        for ddl, forsta in (({"alla": 5, "i_flodet": 2, "egna_utanfor": 3, "andra": 0}, {"alla": 3, "vantade": 2}),
+                            ({"alla": 4, "i_flodet": 2, "egna_utanfor": 2, "andra": 0}, {"alla": 2, "vantade": 1}),
+                            ({"alla": 4, "i_flodet": 2, "egna_utanfor": 2, "andra": 0}, {"alla": 3, "vantade": 2}),
+                            # Codex på #814: en enda väntad rad räcker inte; exakt FORSTA_SATSER_314 krävs.
+                            ({"alla": 3, "i_flodet": 2, "egna_utanfor": 1, "andra": 0}, {"alla": 1, "vantade": 1}),
+                            ({"alla": 5, "i_flodet": 2, "egna_utanfor": 3, "andra": 0}, {"alla": 3, "vantade": 3}),
+                            # Qodo på #814: bara de två raderna före vaktbytet, inget loggat i flödet efter bytet.
+                            ({"alla": 2, "i_flodet": 0, "egna_utanfor": 2, "andra": 0}, {"alla": 2, "vantade": 2})):
+            with self.subTest(ddl=ddl, forsta=forsta):
+                api = FakeApi()
+                api.ddl, api.forsta314 = ddl, forsta
+                k, _, fel = self._kor_314(api)
+                self.assertIn("DDL-vakten (314) underkände driftflödets kvitto för 314", fel or "")
+                self.assertFalse(k.kvitton[0].get("ddl_ok"))
+
+    def test_med_314_stoppar_noll_loggrader_for_en_migration_med_ddl(self):
+        """Codex på #814: inga loggrader trots schemaändringar betyder att vakten inte loggade."""
+        self.assertTrue(z.har_schemaandring(_riktig_migrationsfil("314").read_text(encoding="utf-8")))
+        for kvitto314, stopp in ((True, True), (False, False)):
+            with self.subTest(kvitto314=kvitto314):
+                api = FakeApi()
+                api.arenden = True
+                api.kvitto314 = kvitto314
+                api.advisors = [lints(148, rls=15)]
+                api.ddl = {"alla": 0, "i_flodet": 0, "egna_utanfor": 0, "andra": 0}
+                status, plan, godkand = status_och_plan(["131"])
+                self.assertTrue(z.har_schemaandring(plan[0]["text"]))
+                status["i_drift"] = status["i_drift"] + ["253"]
+                status["driftordning"]["253"] += " Driftsatt ... Advisors 15/0/148/1."
+                k, _ = korning(api)
+                if stopp:
+                    with self.assertRaisesRegex(z.Stopp, "ingen DDL loggad under 131"):
+                        k.kor(plan, godkand, status)
+                    self.assertFalse(k.kvitton[0].get("ddl_ok"))
+                else:
+                    k.kor(plan, godkand, status)
+                    self.assertTrue(k.kvitton[0]["ddl_ok"])
+
+    def test_har_schemaandring(self):
+        self.assertTrue(z.har_schemaandring("create or replace function f() returns int language sql as $$ select 1 $$;"))
+        self.assertTrue(z.har_schemaandring("select 1;\nalter table t add column x int;"))
+        # Qodo på #814: en vy eller funktion som bara läser loggen är en schemaändring.
+        self.assertTrue(z.har_schemaandring("create or replace view v as select tid from zeus_ddl_logg;"))
+        # Ett index med annat namn än zeus_ddl_logg* loggas av vakten och är en schemaändring.
+        self.assertTrue(z.har_schemaandring("create index if not exists i on zeus_ddl_logg (tid);"))
+        self.assertTrue(z.har_schemaandring("create policy p on andra for select using (true);"))
+        # Codex på #814: flera mål i objektlistan, där bara det första har loggens prefix, är en schemaändring.
+        self.assertTrue(z.har_schemaandring("drop table zeus_ddl_logg_backup, kunder;"))
+        # Vakten loggar varje DROP (pg_event_trigger_ddl_commands() ger 0 rader för DROP, v_alla = 0 ger en loggrad),
+        # också när alla mål har loggens prefix. Codex flermålsfynd på #814 avböjs därför.
+        for text in ("drop table zeus_ddl_logg_backup;",
+                     "drop table zeus_ddl_logg_a, zeus_ddl_logg_b;",
+                     "drop table if exists public.zeus_ddl_logg_a, public.zeus_ddl_logg_b cascade;",
+                     'drop table "zeus_ddl_logg_a", public."zeus_ddl_logg,b";',
+                     "/* drop */ drop table zeus_ddl_logg_a, -- kunder\n zeus_ddl_logg_b;",
+                     "drop policy if exists p on zeus_ddl_logg;",
+                     "drop function if exists zeus_ddl_logg_hjalp();",
+                     "drop trigger if exists k on zeus_ddl_logg;",
+                     "drop index if exists zeus_ddl_logg_tid_idx;",
+                     # Codex på #831: user mapping är inget delat objekt; ddl_command_end körs (provat i PG16).
+                     "create user mapping for current_user server s;",
+                     "alter user mapping for current_user server s options (add a 'b');",
+                     "drop user mapping if exists for current_user server s;",
+                     # Fail-closed: en ändring av ett vanligt objekt i samma fil räknas fortfarande.
+                     "drop event trigger if exists e;\ndrop table kunder;",
+                     "drop role if exists r;\ncreate table t (a int);"):
+            with self.subTest(text=text):
+                self.assertTrue(z.har_schemaandring(text))
+        self.assertTrue(z.har_schemaandring("create function f() returns bigint language sql as "
+                                            "$$ select count(*) from zeus_ddl_logg $$;"))
+        for text in ("-- create table x (a int);\nselect 1;", "create temp table x (a int);",
+                     "grant select on t to authenticated;", "do $$ begin execute 'create table y ()'; end $$;",
+                     "create index if not exists zeus_ddl_logg_tid_idx on zeus_ddl_logg (tid);",
+                     "select 'create table z';",
+                     # Codex på #814: policy och regel på loggen undantas av vakten.
+                     "create policy p on public.zeus_ddl_logg for select using (true);",
+                     "create rule r as on insert to zeus_ddl_logg do nothing;",
+                     # Codex på #814: prefixfiltret gäller alla objekttyper.
+                     "create or replace function public.zeus_ddl_logg_hjalp() returns int language sql as $$ select 1 $$;",
+                     "create materialized view zeus_ddl_logg_mv as select 1;",
+                     "create constraint trigger k after insert on public.zeus_ddl_logg deferrable initially deferred"
+                     " for each row execute function f();",
+                     "alter table zeus_ddl_logg add column y int;",
+                     "alter table if exists public.zeus_ddl_logg add column y int;",
+                     # Codex på #831: ddl_command_end körs inte för event triggers och delade objekt (provat i PG16),
+                     # så vakten loggar inget och noll rader är väntat.
+                     "create event trigger e on ddl_command_start execute function f();",
+                     "alter event trigger e disable;", "drop event trigger if exists e;",
+                     "create role r;", "alter role r nologin;", "drop role if exists r, s;",
+                     "create user u;", "alter user u nologin;", "drop user u;",
+                     "create group g;", "alter group g rename to h;", "drop group g;",
+                     "create database zeus_selftest_x;", "alter database x set work_mem = '4MB';",
+                     "drop database if exists x;",
+                     "create tablespace ts location '/x';", "alter tablespace ts set (seq_page_cost = 1);",
+                     "drop tablespace ts;", "alter system set work_mem = '4MB';"):
+            with self.subTest(text=text):
+                self.assertFalse(z.har_schemaandring(text))
 
     def test_ja_i_beslutskon_skrivs_ut_men_skrivs_aldrig(self):
         api = FakeApi()
