@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""H1 A/B proof using the real legacy views/function in a disposable local DB.
+
+The 184 green suites are synthetic fixtures. No production connection, real
+suite performance claim, native pg_cron, or deployment. Requires local Docker.
+The historical before-version is a checked-in fixture, also on shallow CI clones.
+"""
+import argparse
+import hashlib
+import json
+import pathlib
+import re
+import subprocess
+import time
+import uuid
+
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+PACKAGE = pathlib.Path(__file__).resolve().parent
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--evidence', type=pathlib.Path, required=True)
+    parser.add_argument('--image', choices=('postgres:16-alpine', 'postgres:17.6-alpine'),
+                        default='postgres:17.6-alpine')
+    args = parser.parse_args()
+    name = 'zeus-nightfix-legacy-' + uuid.uuid4().hex[:10]
+    report = {'image': args.image, 'network': 'none', 'production_calls': 0,
+              'real_legacy_consumers': True, 'synthetic_suites': 184, 'checks': []}
+
+    def run(argv, **kw):
+        return subprocess.run(argv, text=True, capture_output=True, timeout=120, **kw)
+
+    def sql(text, ok=True, database='zeus_selftest_legacy'):
+        # Large migration fixtures use stdin; pass commands remain one message.
+        large = len(text.encode()) > 60000
+        argv = ['docker', 'exec'] + (['-i'] if large else [])
+        argv += [name, 'psql', '-U', 'postgres', '-d', database,
+                 '-XqAt', '-v', 'ON_ERROR_STOP=1']
+        p = run(argv, input=text) if large else run(argv + ['-c', text])
+        if ok and p.returncode:
+            raise AssertionError(p.stderr[-2500:])
+        return p
+
+    def value(text):
+        return sql(text).stdout.strip()
+
+    def check(label, result):
+        if not result:
+            raise AssertionError(label)
+        report['checks'].append(label)
+
+    # Only the owner-bound reader is invoked, inside the disposable local DB.
+    observe = """
+      set request.jwt.claims='{"role":"authenticated","email":"tobias.carneteg@gmail.com"}';
+      select jsonb_build_object(
+        'drift',(select x->>'lage' from jsonb_array_elements(zeus_driftstatus()->'delar')x
+                 where x->>'del'='sjalvtester'),
+        'day',(select sjalvtester_ok from zeus_drift_dygn
+               where dag=(now() at time zone 'Europe/Stockholm')::date),
+        'audit',(select lage from zeus_audit where niva='zeus' and kontroll='sjalvtester'),
+        'suite_rows',(select count(*) from zeus_natt.result),
+        'controls',(select count(*) from zeus_selftest_logg where funktion='zeus_natt_pass'));
+    """
+
+    def observation():
+        return json.loads(value(observe).splitlines()[-1])
+
+    def empty_logs():
+        sql('delete from zeus_natt.result; delete from zeus_natt.pass; delete from zeus_selftest_logg;')
+
+    prefix = "SET statement_timeout='120s';BEGIN;SELECT zeus_natt.start();COMMIT;"
+    step = 'BEGIN;SELECT zeus_natt.step();COMMIT;'
+    try:
+        p = run(['docker', 'run', '-d', '--rm', '--network', 'none', '--name', name,
+                 '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', args.image,
+                 '-c', 'jit=off', '-c', 'listen_addresses='])
+        check('local networkless container started', p.returncode == 0)
+        for _ in range(120):
+            logs = run(['docker', 'logs', name])
+            if 'PostgreSQL init process complete' in logs.stdout + logs.stderr:
+                if sql('select 1', ok=False, database='postgres').returncode == 0:
+                    break
+            time.sleep(.15)
+        else:
+            raise AssertionError('readiness timeout')
+        sql('create role anon;create role authenticated;create role service_role bypassrls;'
+            'create role authenticator noinherit;grant anon,authenticated,service_role to authenticator;',
+            database='postgres')
+        sql('create database zeus_selftest_legacy;', database='postgres')
+        sql((ROOT / 'tests/db/supabase_stubs.sql').read_text())
+        deferred = (276, 279, 280, 281, 285, 287, 294, 295, 297, 299, 302, 303)
+        later, pending, done = {}, [], set()
+
+        def apply(path):
+            text = re.sub(r'^create extension if not exists pg_cron;$', '-- local cron stub',
+                          path.read_text(), flags=re.M)
+            sql(text)
+            done.add(int(path.name[:3]))
+            for dependency, waiting in list(pending):
+                if dependency in done:
+                    pending.remove((dependency, waiting))
+                    apply(waiting)
+
+        for path in sorted((ROOT / 'supabase/migrations').glob('[0-9][0-9][0-9]_*.sql')):
+            number = int(path.name[:3])
+            if number == 322:
+                # 322 is this package numbered; the probe installs runner.sql itself on the base before it.
+                continue
+            dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
+            if number in deferred:
+                later[number] = path
+            elif dependency and int(dependency[1]) not in done:
+                pending.append((int(dependency[1]), path))
+            else:
+                apply(path)
+        for number in deferred:
+            if number in later:
+                apply(later[number])
+        check('full branch migrations applied for real legacy readers', not pending)
+        sql("alter database zeus_selftest_legacy set cron.use_background_workers='off';")
+        sql("""do $$begin for n in 1..184 loop
+          execute format('create function public.zeus_selftest_review_%s() returns table(test text,ok bool,detalj text) language sql as %L',
+            lpad(n::text,3,'0'), 'select ''synthetic green'',true,''ok''');
+          end loop;end$$;""")
+        sql("update zeus_installningar set varde='true' where nyckel='exekverare.molnet';insert into agent_workers(name,version,enabled)values('zeus-cloud',repeat('a',40),true)on conflict(name)do update set version=excluded.version,enabled=excluded.enabled;")
+        old = (PACKAGE / 'historical-runner.fixture.txt').read_text()
+        report['historical_before_sha256'] = hashlib.sha256(old.encode()).hexdigest()
+        check('historical before-version loaded', report['historical_before_sha256'] ==
+              'ba8cbda0471d67d9c7ba25e2ce58fc1f476c4160d53a829c00cb8374c271c633')
+        candidate = (PACKAGE / 'runner.sql').read_text()
+
+        def install(text):
+            sql(text)
+            # 184 synthetic suites plus the actual 226/299 profile inventory.
+            catalog = value("select pg_get_functiondef('zeus_natt.catalog()'::regprocedure)")
+            catalog = catalog.replace("p.proname like 'zeus\\_selftest\\_%'",
+                                      "(p.proname like 'zeus\\_selftest\\_review\\_%' or p.proname in ('zeus_selftest_utforska_226','zeus_selftest_molnet_299'))")
+            sql(catalog)
+            check('fixture catalog has 184 synthetic and two context suites', value('select jsonb_array_length(zeus_natt.catalog())') == '186')
+
+        install(old)
+        check('old interrupted command really failed', sql(prefix + step * 60 + 'select 1/0;', ok=False).returncode != 0)
+        before = observation()
+        report['before_partial'] = before
+        check('H1 reproduced in all three real consumers',
+              before['drift'] == 'ok' and before['day'] is True and before['audit'] == 'ok'
+              and before['suite_rows'] == 60)
+        sql('drop schema zeus_natt cascade;delete from zeus_selftest_logg;')
+        install(candidate)
+        for label, message in [('partial60', prefix + step * 60 + 'select 1/0;'),
+                               ('all_rows_without_finish', prefix + step * 186 + 'select 1/0;'),
+                               ('watchdog', value('select zeus_natt.command()').replace(
+                                   'SELECT zeus_natt.start(); COMMIT;',
+                                   "SELECT zeus_natt.start(); COMMIT;UPDATE zeus_natt.pass SET deadline=clock_timestamp()+interval '1 second' WHERE status='running';"))]:
+            empty_logs()
+            check(label + ' really stops', sql(message, ok=False).returncode != 0)
+            result = observation()
+            report[label] = result
+            check(label + ' red in all three real consumers',
+                  result['drift'] == 'fel' and result['day'] is False and result['audit'] == 'fel')
+        empty_logs()
+        result = sql(value('select zeus_natt.command()'), ok=False)
+        report['completed_assessment'] = json.loads(value('select zeus_natt.assessment(id)from zeus_natt.pass order by started_at desc limit 1'))
+        check('complete command succeeds', result.returncode == 0)
+        complete = observation()
+        report['completed'] = complete
+        check('complete pass green in all three real consumers', complete['drift'] == 'ok'
+              and complete['day'] is True and complete['audit'] == 'ok')
+        check('186 inventory entries and one explicit pass control', complete['suite_rows'] == 186 and complete['controls'] == 1)
+        empty_logs()
+        # Simulate the calendar boundary by aging only the test guard row.
+        message = prefix + "update zeus_selftest_logg set kord_at=kord_at-interval '1 day' where funktion='zeus_natt_pass';" + step
+        message += "select 'guards:'||count(*)||':'||bool_and(ok<totalt) from zeus_selftest_logg where funktion='zeus_natt_pass';"
+        message += 'select 1/0;'
+        p = sql(message, ok=False)
+        check('guard created on both touched days and both red', 'guards:2:true' in p.stdout)
+        report['cross_day_partial'] = observation()
+        check('cross-day partial red today', report['cross_day_partial']['day'] is False)
+        report['legacy_definitions_md5'] = json.loads(value("select jsonb_build_object('status',(select md5(prosrc) from pg_proc where oid='zeus_driftstatus()'::regprocedure),'day',md5(pg_get_viewdef('zeus_drift_dygn'::regclass,true)),'audit',md5(pg_get_viewdef('zeus_audit'::regclass,true)))"))
+        report['candidate_sha256'] = hashlib.sha256(candidate.encode()).hexdigest()
+        report['passed'] = True
+    finally:
+        run(['docker', 'rm', '-f', name])
+        report['container_removed'] = name not in run(['docker', 'ps', '-a', '--format', '{{.Names}}']).stdout.splitlines()
+        args.evidence.write_text(json.dumps(report, indent=2) + '\n')
+        print(json.dumps(report, indent=2))
+
+
+if __name__ == '__main__':
+    main()
