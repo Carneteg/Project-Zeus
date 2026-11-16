@@ -1680,6 +1680,17 @@ BASELINE_FORMAT = {"type": "json_schema", "schema": {
 }}
 
 
+# 318/319: nyckeln i utfallet för baslinjens hela modelltext när svaret avbröts (max_tokens eller inget
+# finish_task). Workern skickar den till zeus_projektanalys_delsvar_spara; den loggas aldrig.
+DELSVAR_NYCKEL = "baslinje_delsvar"
+
+
+def _baseline_model_text(content):
+    """Hela modelltexten i ett svar (alla textblock, i ordning, utan tak)."""
+    return "\n".join(b.text for b in (content or [])
+                     if getattr(b, "type", None) == "text" and isinstance(getattr(b, "text", None), str))
+
+
 def _baseline_finish_call(content):
     """Den strukturerade baslinjerapporten som ett finish_task-anrop, eller None när svaret
     inte är exakt ett JSON-objekt med en icke-tom summary (då stoppar loopen som förut)."""
@@ -2298,7 +2309,7 @@ def _run_agent(
             emit("max_tokens", {"step": step, "stop_reason": stop_reason,
                                 "response_blocks": counts, "text_chars": text_chars})
             print("SAFETY STOP: model response reached max_tokens.")
-            return {
+            outcome = {
                 "status": "max_tokens",
                 "summary": (
                     "Modellsvaret stoppades av max_tokens innan ett komplett "
@@ -2306,6 +2317,11 @@ def _run_agent(
                 ),
                 "task_state": task_state,
             }
+            if _is_baseline_goal(goal):
+                # 318/319: hela modelltexten (utan tak) till workern, som sparar de hela avsnitten med
+                # zeus_projektanalys_delsvar_spara före statusen. Aldrig i händelser, loggar eller task_state.
+                outcome[DELSVAR_NYCKEL] = _baseline_model_text(response.content)
+            return outcome
 
         calls = [b for b in response.content if b.type == "tool_use"]
         if not calls and _is_baseline_goal(goal):
@@ -2327,6 +2343,8 @@ def _run_agent(
                         + ("\nOfullständigt modellsvar (inte godkänd rapport):\n" + text[:12000] if text else "")
                     ),
                     "task_state": task_state,
+                    # 318/319: hela texten, utan 12 000-taket i summary (se max_tokens ovan).
+                    DELSVAR_NYCKEL: _baseline_model_text(response.content),
                 }
             # A completely empty reply (no text, no tool call) is a provider
             # hiccup, not an answer: Gemini via Vertex returned 0 tokens on

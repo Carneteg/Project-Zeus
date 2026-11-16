@@ -1,0 +1,173 @@
+[
+  {
+    "phase": "install",
+    "results": [
+      {
+        "ok": true,
+        "test": "725: candidate success",
+        "detalj": "9 kontroller; återställd"
+      },
+      {
+        "ok": true,
+        "test": "725: candidate molnet_av",
+        "detalj": "8 kontroller; återställd"
+      },
+      {
+        "ok": true,
+        "test": "725: candidate vaxeln_av",
+        "detalj": "8 kontroller; återställd"
+      },
+      {
+        "ok": true,
+        "test": "725: candidate nodstopp",
+        "detalj": "8 kontroller; återställd"
+      },
+      {
+        "ok": true,
+        "test": "725: candidate molnexekveraren_avstangd",
+        "detalj": "8 kontroller; återställd"
+      },
+      {
+        "ok": true,
+        "test": "725: candidate annan_exekverare_pa",
+        "detalj": "8 kontroller; återställd"
+      },
+      {
+        "ok": true,
+        "test": "725: candidate korning_pagar",
+        "detalj": "8 kontroller; återställd"
+      },
+      {
+        "ok": true,
+        "test": "725: candidate manadstak",
+        "detalj": "8 kontroller; återställd"
+      },
+      {
+        "ok": true,
+        "test": "725: candidate uppdrag_ej_valt",
+        "detalj": "8 kontroller; återställd"
+      },
+      {
+        "ok": true,
+        "test": "725: real owner guard denies nonowner",
+        "detalj": "2 kontroller; återställd"
+      }
+    ]
+  },
+  {
+    "phase": "reinstall",
+    "results": [
+      {
+        "ok": true,
+        "test": "725: candidate success",
+        "detalj": "9 kontroller; återställd"
+      },
+      {
+        "ok": true,
+        "test": "725: candidate molnet_av",
+        "detalj": "8 kontroller; återställd"
+      },
+      {
+        "ok": true,
+        "test": "725: candidate vaxeln_av",
+        "detalj": "8 kontroller; återställd"
+      },
+      {
+        "ok": true,
+        "test": "725: candidate nodstopp",
+        "detalj": "8 kontroller; återställd"
+      },
+      {
+        "ok": true,
+        "test": "725: candidate molnexekveraren_avstangd",
+        "detalj": "8 kontroller; återställd"
+      },
+      {
+        "ok": true,
+        "test": "725: candidate annan_exekverare_pa",
+        "detalj": "8 kontroller; återställd"
+      },
+      {
+        "ok": true,
+        "test": "725: candidate korning_pagar",
+        "detalj": "8 kontroller; återställd"
+      },
+      {
+        "ok": true,
+        "test": "725: candidate manadstak",
+        "detalj": "8 kontroller; återställd"
+      },
+      {
+        "ok": true,
+        "test": "725: candidate uppdrag_ej_valt",
+        "detalj": "8 kontroller; återställd"
+      },
+      {
+        "ok": true,
+        "test": "725: real owner guard denies nonowner",
+        "detalj": "2 kontroller; återställd"
+      }
+    ]
+  },
+  {
+    "phase": "old_rpc_mutation",
+    "results": [
+      {
+        "ok": false,
+        "test": "725: candidate success",
+        "detalj": "provet misslyckades (P0001)"
+      },
+      {
+        "ok": false,
+        "test": "725: candidate molnet_av",
+        "detalj": "provet misslyckades (P0001)"
+      },
+      {
+        "ok": false,
+        "test": "725: candidate vaxeln_av",
+        "detalj": "provet misslyckades (P0001)"
+      },
+      {
+        "ok": false,
+        "test": "725: candidate nodstopp",
+        "detalj": "provet misslyckades (P0001)"
+      },
+      {
+        "ok": false,
+        "test": "725: candidate molnexekveraren_avstangd",
+        "detalj": "provet misslyckades (P0001)"
+      },
+      {
+        "ok": false,
+        "test": "725: candidate annan_exekverare_pa",
+        "detalj": "provet misslyckades (P0001)"
+      },
+      {
+        "ok": false,
+        "test": "725: candidate korning_pagar",
+        "detalj": "provet misslyckades (P0001)"
+      },
+      {
+        "ok": false,
+        "test": "725: candidate manadstak",
+        "detalj": "provet misslyckades (P0001)"
+      },
+      {
+        "ok": false,
+        "test": "725: candidate uppdrag_ej_valt",
+        "detalj": "provet misslyckades (P0001)"
+      },
+      {
+        "ok": true,
+        "test": "725: real owner guard denies nonowner",
+        "detalj": "2 kontroller; återställd"
+      }
+    ]
+  },
+  {
+    "phase": "rollback",
+    "rpc_md5": "feb0e20cc204e73c77f65d8a4ccb753c",
+    "view_md5": "b3ac8e2f22ea313b98b40c355aba8e23",
+    "selftest_removed": true
+  }
+]

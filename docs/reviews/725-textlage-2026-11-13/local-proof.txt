@@ -1,0 +1,56 @@
+PASS local socket and own data directory
+PASS original reproduces queued task with no immediate dispatch
+PASS original becomes eligible only after trigger has returned
+PASS RPC execute ACL unchanged
+PASS retry returns existing contract ready
+PASS dispatch count ready
+PASS cost/token history retained ready
+PASS one retry epoch ready
+PASS owner stream says requested, never started
+PASS second click cannot retry twice ready
+PASS retry returns existing contract molnet_av
+PASS dispatch count molnet_av
+PASS cost/token history retained molnet_av
+PASS one retry epoch molnet_av
+PASS task-linked blocked reason molnet_av
+PASS owner stream shows blocked retry molnet_av
+PASS second click cannot retry twice molnet_av
+PASS retry returns existing contract korning_pagar
+PASS dispatch count korning_pagar
+PASS cost/token history retained korning_pagar
+PASS one retry epoch korning_pagar
+PASS task-linked blocked reason korning_pagar
+PASS owner stream shows blocked retry korning_pagar
+PASS second click cannot retry twice korning_pagar
+PASS retry returns existing contract manadstak
+PASS dispatch count manadstak
+PASS cost/token history retained manadstak
+PASS one retry epoch manadstak
+PASS task-linked blocked reason manadstak
+PASS owner stream shows blocked retry manadstak
+PASS second click cannot retry twice manadstak
+PASS retry returns existing contract nodstopp
+PASS dispatch count nodstopp
+PASS cost/token history retained nodstopp
+PASS one retry epoch nodstopp
+PASS task-linked blocked reason nodstopp
+PASS owner stream shows blocked retry nodstopp
+PASS second click cannot retry twice nodstopp
+PASS dispatch failure preserves pending retry
+PASS failed trigger saves task-linked SQLSTATE
+PASS failed trigger leaves no phantom request
+PASS owner stream exposes dispatch failure
+PASS non-owner still denied
+PASS denied call writes nothing
+PASS dismiss still cancels without dispatch
+PASS unselected task gets honest unknown reason
+PASS two concurrent owners produce one successful retry
+PASS concurrent retry dispatches exactly once
+PASS view remains security invoker
+PASS owner stream never exposes arbitrary error payload
+PASS event stream has stable unique UUID identifiers
+PASS invalid action still rejected
+PASS invalid action produces no retry epoch
+PASS install idempotent
+PASS rollback restores original function body and ACL
+PASS rollback restores original selection timing

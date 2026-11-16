@@ -1060,3 +1060,12 @@ sätta ett parkerat uppdrag med en redan gjord push till `failed` utan avstämni
 ska den ligga efter de vägar som inte kör någon modell men stämmer av något som redan har hänt (push, publicering, kvitto).
 Bevisa ordningen med ett test där den nya spärren kastar ett fel medan effekten väntar, och kör testet mot koden före
 rättningen. Skriv också granskarens utlåtande i `docs/OVERLAMNING.md` samma dag: ett ACK som bara finns i chatten räknas inte.
+
+## 2026-11-15 — Tom stdout från psql bevisar aldrig att ett självtest är grönt
+
+I #832 räknade 319:s regressionsgrind i `tests/db/selftest.sh` ett självtest som rött bara när `psql` skrev en rad på
+stdout, och stderr kastades. Ett självtest som kastade ett fel gav tom stdout och räknades därför som grönt, och en lista
+över självtesten som inte kunde läsas såg ut som en tom lista. Pröva `psql`:s slutstatus för sig: ett körfel är rött, och
+en lista som inte kan läsas eller är tom stoppar provet. Låt bara stdout räknas som utfall (en NOTICE på stderr är inget
+rött), och bevisa grinden med ett negativt prov: ett självtest som var grönt före och kastar efter ska göra grinden röd.
+Källa: PR #832, head 3787a298, kommentar 6899884913.

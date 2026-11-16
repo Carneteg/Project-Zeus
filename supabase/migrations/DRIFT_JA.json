@@ -364,6 +364,24 @@
       "citat": "318 merge ja och drift ja",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-15 (cirka 09:40 CET) för #826 på slut-head df5b6315 efter Codex utan fynd och grön CI på exakt head. #826 mergad som b64299ad. Avgränsad till oförändrad SQL318 med nedanstående SHA256: källkontroll först, tabellen zeus_projektanalys_avsnitt med RLS för ägaren, RPC:erna zeus_projektanalys_avsnitt_spara och zeus_projektanalys_delsvar_spara för service_role, triggern zeus_projektanalys_ur_uppdrag_z318, vyn zeus_projektanalys_delrapport och 265:s zeus_projektanalys_begar och zeus_projektanalys_ur_uppdrag kopierade med 318:s tillägg. Inga befintliga rader ändras. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "9bc7d1ff4fdc8711a7ba2c9843f7a21ff9c2573a092e72bcb3524e7e64ea0524"
+    },
+    "316": {
+      "datum": "2026-11-15",
+      "citat": "driftsätt 827 och 828",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-15 (cirka 16:45 CET) efter merge av #827 (squash 94b9a715, Codex utan blockerande fynd och grön CI på exakt head d42564da). Avgränsad till oförändrad SQL 316 med nedanstående SHA256: källkontroll först, zeus_cockpit_agarja_316, zeus_merge_vakt och zeus_cockpit_rapportera_272 ersatta enligt 316 (ägarens headbundna ja verkställs bara med giltig kritisk kvalitet, Tobias 'Följ Codex'), självtest zeus_selftest_mergevakt_cockpit_ja_316. Inga befintliga rader ändras. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "315f1101ed557885700b18342843559658c8e2bece133ba3d80865569d0475c5"
+    },
+    "317": {
+      "datum": "2026-11-15",
+      "citat": "driftsätt 827 och 828",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-15 (cirka 16:45 CET) efter merge av #828 (squash f2774113, Codex utan fynd och grön CI på exakt head f766007d). Avgränsad till oförändrad SQL 317 med nedanstående SHA256: källkontroll först (kräver 316:s vakt f766d5de och rapport ec16b816), uppskjuten constraint-trigger zeus_agarbeslut_frys_317 som fryser besvarade ägarbeslut och bara tillåter statusövergångar framåt i linje med svaret, självtest zeus_selftest_frys_agarbeslut_317. Kör efter 316. Inga befintliga rader ändras. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "2583e547aa4014f0a2bb23f7372fc465c60937271b49939d1b2f4b7531256a72"
+    },
+    "319": {
+      "datum": "2026-11-16",
+      "citat": "Ja, driftsätt 319",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-16 (cirka 21:40 CET 15 nov) efter merge av #832 (squash 98ee8125; Codex-chattens läsning 6900889167 utan blockerande fynd och grön CI 43754472844 på exakt head 8e9e30cf). Avgränsad till oförändrad SQL 319 med nedanstående SHA256: källkontroll först (kräver 318 i drift), ny tabell zeus_projektanalys_fortsattning med RLS och index, trigger för omförsök på agent_tasks, fyra ersatta 318-funktioner, tillägg i 237:s självtest och ny signatur zeus_projektanalys_delsvar_spara(uuid,text,uuid). Driftregel: vid återställning rullas workern tillbaka först. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "f1cc407519799d06ea496d623da541132f88e0d6edef2e59b79033c9f889abf6"
     }
   },
   "readback_environment_audit": {
@@ -396,6 +414,17 @@
       "kalla": "Tobias i aktuell Codex-chatt 2026-11-10. Villkoret uppfyllt: Supabase PostgreSQL 17.11 nativeprov 82/82 efter både 279 och 280 samt populations-/mutationsregression grön. #715 mergad eace5e92403c1369882f7d0e89531360f6289ba6. Ordinarie driftgrind med torrkörning, efterprov, hashkontroll och advisors gäller. Endast dessa exakta SQL-bytes.",
       "rollback_sha256": "6988ac187e627309ed1dffa02b834472393e7f1037e8031770c875c7875b94a3",
       "native_kvitto": "docs/reviews/715-NATIVE-ROWS-2026-11-10.json"
+    },
+    "310_2026_11_13_6ddbd217": {
+      "tidigare_beslut": {
+        "datum": "2026-11-13",
+        "citat": "Godkänn med dessa villkor",
+        "kalla": "Tobias svarade i aktuell Codex-chatt på den konkreta frågan om merge och ordinarie driftinförande av310/#799 med fullständiga SQL-/rollbackhashar nedan. Villkor: faktisk Claude-slutgranskning och grön exakt CI före merge/införande. Gäller befintlig ägar-RPC, synligt start-/hinderkvitto och rollback utan dataradering. Nativebevis i docs/reviews/725-textlage-2026-11-13/native-proof-current.json; rekonstruerad datalös bas och SQL-simulerade roller redovisas öppet. Registreringen påstår ingen installation och överför inget ja från282.",
+        "sql_sha256": "6ddbd217ab9d2a0aae4e103d4aa423f098a7d3f50943c992bb4653e5a2192206",
+        "rollback_sha256": "21a2a3b3ca85b14030f1c63745a58b1c99aae6885c0a86d45e662cbd6aef2be6",
+        "pr": 799
+      },
+      "orsak": "SQL310 rättas efter reproducerat276-fel och granskningsfynd. Det villkorade ja:t bevaras som historik för den gamla hashen; gäller inte nya bytes. Nytt hashbundet ja krävs före införande."
     }
   },
   "foreslag_drift_ja": {

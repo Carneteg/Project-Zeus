@@ -237,7 +237,10 @@ class Migration316(unittest.TestCase):
         self.assertEqual(krav, {"246", "253", "272", "274", "277"})
         self.assertTrue(krav <= set(status["i_drift"]))
         drift_ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))
-        self.assertNotIn("316", drift_ja["migrationer"])
+        # Tobias drift-ja (2026-11-15, "driftsätt 827 och 828"): finns 316 i DRIFT_JA ska det vara bundet till exakt denna SQL.
+        if "316" in drift_ja["migrationer"]:
+            self.assertEqual(drift_ja["migrationer"]["316"]["sql_sha256"],
+                             hashlib.sha256((ROOT / "supabase/migrations/316_mergevakt_cockpit_ja.sql").read_bytes()).hexdigest())
 
 
 if __name__ == "__main__":
