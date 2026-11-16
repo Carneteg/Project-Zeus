@@ -1,5 +1,17 @@
 # Läget och planen för Zeus
 
+## 16 november: prisraden för GitHub Actions som migration 323
+
+315 (GitHub-slutavräkning) är i drift men `zeus_github_priser_315` är tom, så varje
+avräkning blir `pris_saknas`. 323 lägger in GitHubs officiella pris för Linux 2-core
+(0,006 USD/min, docs.github.com, läst 2026-11-16) gånger Zeus försiktiga kurs 11 kr/USD:
+6,6 öre/min för `ubuntu-latest` och `ubuntu-24.04`, giltigt 2026-11-16 till 2027-02-16
+(sedan ny avläsning). Tobias 2026-11-16: "det ingår i ditt mandat". Källkontroll mot
+315:s avräkning i drift, idempotent, stopp vid annan överlappande rad, självtest
+`zeus_selftest_github_prisrad_323`, återställning som vägrar efter kvitton. STATUS
+(`ej_i_drift`), `tests/test_migration_323.py`, prov i `tests/db/github_prisrad_323.sh`.
+Gren `claude/323-github-prisrad`; PR, drift-ja och införande återstår. Claude äger.
+
 ## 16 november: nattfixen övertagen av Claude, paketerad som migration 322
 
 Tobias 2026-11-16: Codex är ur loopen, Claude tar över nattfixen från början till
