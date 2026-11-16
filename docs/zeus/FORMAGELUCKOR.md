@@ -41,7 +41,7 @@ I projektets vy (projektresan, del 3) och på Hem: "Förmågor Zeus saknar" med 
 
 - En ny förmåga blir aldrig `finns` av att någon bara säger det — Zeus prövar den först när det går; annars står den som `behover_agare` tills första bevisade användning.
 - Att ordna en access är **ägarens handling** (konton, nycklar, pengar = BK-C); Zeus frågar, agerar aldrig utåt själv.
-- Codex eller Claude bygger, den andre granskar; migration + självtest + rollback; drift först efter Tobias DRIFT_JA. Nästa nummer efter 313.
+- Codex eller Claude bygger, den andre granskar; migration + självtest + rollback; drift först efter Tobias DRIFT_JA. Numret blir nästa lediga när bygget beställs (driftgrinden nekar nummer under det högsta på main; i dag 322).
 
 ## Verifiering
 

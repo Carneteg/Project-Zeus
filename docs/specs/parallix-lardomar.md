@@ -252,7 +252,7 @@ Slutlig klass sätts av klassaren och granskaren vid bygget; vid tvekan gäller 
 
 **Etapp:** främst **Etapp 1, bevisharness**: planens leverans är route-register, kostnadsledger och felinjektion
 med bland annat budget- och kvotslut, och grinden kräver att upprepade fel ger *ett* sammanhållet kvitto. Stresstabellen
-i avsnitt 7.1 kräver "fallback only to eligible route" med kvitto. Del (a) och övertagande vid avbrott är också
+i genomförandeplanens avsnitt 7.1 (`docs/plan/GENOMFORANDEPLAN-2026-10-26.md`) kräver "fallback only to eligible route" med kvitto. Del (a) och övertagande vid avbrott är också
 uttryckliga krav i **Etapp 3, vertikal skiva** ("builder and reviewer should be from different providers where the
 verified paths support it"; omstartad worker får inte ge dubbla kvitton). Förslaget flyttar alltså Etapp 1:s grind
 och förbereder Etapp 3:s.
