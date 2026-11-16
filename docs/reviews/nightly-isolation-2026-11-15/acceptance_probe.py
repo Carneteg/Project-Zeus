@@ -296,6 +296,31 @@ def main():
               and not rerun['day_all_green'])
         check('N9 mutant detected', report['same_day_rerun']['mutant_rerun_hides_red_pass']['window']['red'] == 0)
         report['same_day_rerun']['mutant_detected'] = True
+        # Gemini on #844: a reused connection keeps the temp session marker. A
+        # finished pass may be followed by a new pass in the same session; an
+        # unfinished pass in the same session still refuses a second start.
+        guard = """    if exists(select 1 from pg_temp.zeus_natt_session s left join zeus_natt.pass p on p.id=s.id
+              where p.finished_at is null) then"""
+        report['session_reuse'] = {}
+        for label, runner in (('candidate', None),
+                              ('mutant_marker_always_refuses', mutant(guard, '    if true then')),
+                              ('mutant_no_session_guard', mutant(guard, '    if false then'))):
+            install(runner)
+            command = value('select zeus_natt.command()')
+            twice = sql(command + ' ' + command, ok=False)
+            passes = value("select string_agg(status, ',' order by started_at) from zeus_natt.pass")
+            install(runner)
+            restart = sql(prefix + step + "SET zeus_natt.profile='ordinary';BEGIN;SELECT zeus_natt.start();COMMIT;", ok=False)
+            report['session_reuse'][label] = {
+                'reused_session_two_passes': twice.returncode == 0 and passes == 'passed,passed',
+                'unfinished_restart_refused': restart.returncode != 0 and 'nightly_session_already_started' in restart.stderr,
+                'passes_after_restart': value('select count(*) from zeus_natt.pass')}
+        reuse = report['session_reuse']
+        check('reused session runs a second full pass', reuse['candidate']['reused_session_two_passes'])
+        check('unfinished pass blocks a second start in its session', reuse['candidate']['unfinished_restart_refused']
+              and reuse['candidate']['passes_after_restart'] == '1')
+        check('mutant refusing every reused session detected', not reuse['mutant_marker_always_refuses']['reused_session_two_passes'])
+        check('mutant without session guard detected', not reuse['mutant_no_session_guard']['unfinished_restart_refused'])
         install()
         report['midnight'] = exercise_midnight(sql, PACKAGE)
         check('H2 midnight scenarios and separate-clock mutant', report['midnight']['passed']

@@ -47,10 +47,14 @@ class Migration322(unittest.TestCase):
         self.assertIn("DESTRUKTIVT i steg 3", ATER)
 
     def test_delarna_ar_paketets_filer_byte_for_byte(self):
-        for namn, inledning in (("runner.sql", 3), ("settings.sql", 1), ("cutover.sql", 2)):
+        for namn, inledning in (("runner.sql", 3), ("cutover.sql", 2)):
             self.assertIn("-- ===== %s =====\n" % namn + del_av(namn, inledning), MIG, namn)
-        for namn, inledning in (("rollback.sql", 2), ("settings-rollback.sql", 1)):
-            self.assertIn("-- ===== %s =====\n" % namn + del_av(namn, inledning), ATER, namn)
+        self.assertIn("-- ===== rollback.sql =====\n" + del_av("rollback.sql", 2), ATER)
+        # Inställningstestet bär ett syntetiskt nyckelvärde (sk-selftest-…); det får bara stå i migrationen, som
+        # publiceringsgrinden undantar. Paketets settings.sql och settings-rollback.sql finns därför inte längre.
+        self.assertFalse((PAKET / "settings.sql").exists())
+        self.assertFalse((PAKET / "settings-rollback.sql").exists())
+        self.assertNotIn("sk-selftest", ATER)
         self.assertEqual(MIG.count("-- ===== "), 3)
         # Ordning: spärren, runnern, policyerna, inställningstestet, bytet, självtestet.
         ordning = [MIG.index(s) for s in ("do $ordning322$", "create schema zeus_natt;", "create policy zeus_natt_pass_ingen",
@@ -60,15 +64,24 @@ class Migration322(unittest.TestCase):
 
     def test_installningstestets_versioner(self):
         self.assertEqual(hashlib.md5(kropp(MIG, "FUNCTION public.zeus_selftest_installningar()").encode()).hexdigest(), INST_EFTER)
-        self.assertEqual(hashlib.md5(kropp(ATER, "FUNCTION public.zeus_selftest_installningar()").encode()).hexdigest(), INST_FORE)
-        for text in (MIG, ATER):
-            self.assertIn("md5(p.prosrc) in ('%s','%s')" % (INST_FORE, INST_EFTER), text)
+        # Återställningen återskapar den gamla kroppen ur 322:s med exakta textbyten; samma byten här ger md5 före 322.
+        efter = kropp(MIG, "FUNCTION public.zeus_selftest_installningar()")
+        byten = re.findall(r"d := replace\(d, \$r\$(.*?)\$r\$, (?:\$r\$(.*?)\$r\$|'')\);", ATER, re.S)
+        self.assertEqual(len(byten), 4)
+        fore = efter
+        for gammal, ny in byten:
+            self.assertIn(gammal, fore)
+            fore = fore.replace(gammal, ny)
+        self.assertEqual(hashlib.md5(fore.encode()).hexdigest(), INST_FORE)
+        self.assertIn("md5(p.prosrc) in ('%s','%s')" % (INST_FORE, INST_EFTER), MIG)
+        self.assertIn("md5(p.prosrc) in ('%s', '%s')" % (INST_FORE, INST_EFTER), ATER)
+        self.assertIn("raise exception 'nightly_settings_rollback_source_mismatch'", ATER)
         self.assertIn("md5(p.prosrc) = '%s'" % INST_EFTER, MIG)
         self.assertIn("md5(p.prosrc) = '%s'" % INST_FORE, ATER)
         # Alla 19 testnamn står kvar.
-        namn = lambda t: re.findall(r"^  test := '([^']+)'", kropp(t, "FUNCTION public.zeus_selftest_installningar()"), re.M)
-        self.assertEqual(namn(MIG), namn(ATER))
-        self.assertEqual(len(namn(MIG)), 19)
+        namn = lambda t: re.findall(r"^  test := '([^']+)'", t, re.M)
+        self.assertEqual(namn(efter), namn(fore))
+        self.assertEqual(len(namn(efter)), 19)
 
     def test_bytet_och_aterstallningen_vaktas(self):
         self.assertEqual(MIG.count("md5(prosrc)='%s'" % GAMMAL_NATT), 1)

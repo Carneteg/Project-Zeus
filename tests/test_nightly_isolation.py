@@ -54,6 +54,12 @@ class NightlyIsolation(unittest.TestCase):
         self.assertGreaterEqual(report['same_day_rerun']['candidate']['window']['red'], 1)
         self.assertFalse(report['same_day_rerun']['candidate']['day_all_green'])
         self.assertEqual(report['same_day_rerun']['mutant_rerun_hides_red_pass']['window']['red'], 0)
+        # Gemini on #844: a reused session may start a new pass only after the old one finished.
+        reuse = report['session_reuse']
+        self.assertTrue(reuse['candidate']['reused_session_two_passes'])
+        self.assertTrue(reuse['candidate']['unfinished_restart_refused'])
+        self.assertFalse(reuse['mutant_marker_always_refuses']['reused_session_two_passes'])
+        self.assertFalse(reuse['mutant_no_session_guard']['unfinished_restart_refused'])
         self.assertTrue(report['midnight']['passed'])
         self.assertTrue(report['midnight']['mutant']['detected'])
         self.assertEqual(len(report['midnight']['scenarios']), 4)

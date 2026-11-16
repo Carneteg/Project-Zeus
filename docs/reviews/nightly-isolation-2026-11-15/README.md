@@ -36,6 +36,26 @@ Paketets SQL-filer ska inte köras för sig.
   `cron.job` saknas och pg_cron inte är installerat (testkedjan). Med pg_cron installerat
   och utan jobbtabell stoppar de.
 
+**CI och Gemini på #844 (16 november):**
+- Publiceringsgrinden (`wall_check.py`, "api key shape") stoppade på inställningstestets
+  syntetiska nyckelvärde (`sk-selftest-…`) i `settings.sql`, `settings-rollback.sql` och
+  322:s återställning. Grinden undantar bara `supabase/migrations/`. Inställningstestet
+  finns därför bara i migration 322; paketets `settings.sql` och `settings-rollback.sql`
+  är borttagna (Codex versioner finns kvar på hans gren, 5e93b40c). Återställningen
+  återskapar kroppen före 322 ur den installerade med fyra exakta textbyten och kontrollerar
+  md5 före (`aaaca1c1…` eller `c0c1…`, ägare, ACL, inställningar) och efter (`aaaca1c1…`).
+- Sessionsmarkören: `start()` nekar fortfarande en andra start medan sessionens pass är
+  ofärdigt (`nightly_session_already_started`); advisory-låset är sessionsbundet och
+  återinträdande, så markören är spärren inom en session. En återanvänd anslutning vars pass
+  är avslutat får starta ett nytt pass. pg_cron i libpq-läget öppnar en ny anslutning per
+  körning; fallet gäller en pooler eller en manuell session. Provat med två pass i samma
+  meddelande, en andra start mitt i ett pass och två mutanter.
+- Återställningen utan installationskvitto: stoppar med
+  `nightly_rollback_installation_receipt_missing` när jobbet kör zeus_natt (det ursprungliga
+  kommandot är då okänt); fortsätter bara när inget finns att återställa (inget kvitto, inget
+  jobb kör zeus_natt, zeus-sjalvtester har det gamla kommandot). Provat i
+  `tests/db/nightly_isolation_probe.py`.
+
 **N2, varför prognosvägen syns vid 120 s (läst med select i drift 16 november).**
 Nattens gamla kommando kör alla sviter i en sats, och postgres-rollens
 `statement_timeout` är 2 min. Den 10 november tog hela natten 44,8 s (run 40885);

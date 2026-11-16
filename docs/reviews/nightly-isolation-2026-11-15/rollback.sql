@@ -14,6 +14,19 @@ begin
       and md5(prosrc)='73347d9a394fb224628ca28965f41eab' and not prosecdef) then
     raise exception 'nightly_rollback_legacy_source_changed';
   end if;
+  -- Gemini on #844: without exactly one installation receipt the original
+  -- command is unknown. Continue only when provably nothing is to be restored:
+  -- no receipt, no job runs zeus_natt and the legacy job is untouched.
+  if (select count(*) from zeus_natt.installation)<>1 then
+    if not exists(select 1 from zeus_natt.installation)
+       and not exists(select 1 from cron.job where command like '%zeus_natt.%')
+       and exists(select 1 from cron.job where jobname='zeus-sjalvtester'
+                  and command='select public.zeus_kor_sjalvtester_natt()') then
+      raise notice 'nightly_rollback_nothing_to_restore';
+      return;
+    end if;
+    raise exception 'nightly_rollback_installation_receipt_missing';
+  end if;
   select * into strict i from zeus_natt.installation;
   select * into strict j from cron.job where jobid=i.jobid for update;
   if to_jsonb(j)-'command' is distinct from i.before_job-'command'

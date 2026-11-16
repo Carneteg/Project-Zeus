@@ -265,8 +265,14 @@ begin
     raise exception 'nightly_requires_libpq_cron_mode';
   end if;
   -- A single explicit COMMIT after every entrypoint is required by command().
+  -- Session advisory locks are re-entrant, so this session marker is the guard
+  -- against a second start in the same session. A reused connection (pooler)
+  -- may keep the marker of an already finished pass; only that is reusable.
   if to_regclass('pg_temp.zeus_natt_session') is not null then
-    raise exception 'nightly_session_already_started';
+    if exists(select 1 from pg_temp.zeus_natt_session s left join zeus_natt.pass p on p.id=s.id
+              where p.finished_at is null) then
+      raise exception 'nightly_session_already_started';
+    end if;
   end if;
   locked := pg_try_advisory_lock(hashtextextended('zeus-nightly-isolation-v1',0));
   if not locked then raise exception 'nightly_already_running'; end if;
@@ -282,8 +288,14 @@ begin
       run_profile,zeus_natt.context())
     returning id into run;
   perform zeus_natt.legacy_guard(run);
-  create temp table zeus_natt_session(id uuid primary key) on commit preserve rows;
-  insert into pg_temp.zeus_natt_session values(run);
+  if to_regclass('pg_temp.zeus_natt_session') is null then
+    create temp table zeus_natt_session(id uuid primary key) on commit preserve rows;
+  end if;
+  -- The marker holds exactly one pass: reuse its row for the new pass.
+  update pg_temp.zeus_natt_session set id=run;
+  if not found then
+    insert into pg_temp.zeus_natt_session values(run);
+  end if;
 exception when others or query_canceled then
   if locked then perform pg_advisory_unlock(hashtextextended('zeus-nightly-isolation-v1',0)); end if;
   raise;

@@ -217,6 +217,18 @@ def main():
         check("rollback restores old command", value("select command from cron.job") == "select public.zeus_kor_sjalvtester_natt()")
         query("update cron.job set command='someone else changed this';")
         check("rollback refuses changed command", query((SQL / "rollback.sql").read_text(), ok=False).returncode != 0)
+        # Gemini on #844: a missing installation receipt stops the rollback with
+        # its own code while the job runs zeus_natt; it continues only when there
+        # is provably nothing to restore.
+        query("update cron.job set command=zeus_natt.command(); delete from zeus_natt.installation;")
+        check("rollback without receipt refuses while job runs the runner",
+              "nightly_rollback_installation_receipt_missing" in query((SQL / "rollback.sql").read_text(), ok=False).stderr)
+        check("refused rollback keeps the runner command", value("select command = zeus_natt.command() from cron.job") == "t")
+        query("update cron.job set command='select public.zeus_kor_sjalvtester_natt()';")
+        nothing = query((SQL / "rollback.sql").read_text(), ok=False)
+        check("rollback without receipt and untouched job is a no-op",
+              nothing.returncode == 0 and "nightly_rollback_nothing_to_restore" in nothing.stderr
+              and value("select command from cron.job") == "select public.zeus_kor_sjalvtester_natt()")
         # Independent fresh databases: each weakened guard must break its own
         # behavioural scenario, rather than merely change a source-text check.
         import importlib.util
