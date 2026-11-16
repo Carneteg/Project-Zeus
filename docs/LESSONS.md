@@ -4,7 +4,9 @@
 värde efter PostgreSQLs lexikala sammanfogning (strängar med radbrytning emellan
 är en literal); tokenvis granskning av första delen räcker inte. Lita aldrig
 bara på en spärrlista för superuser-SQL: kör PR:ens SQL som en roll utan
-superuser och visa med ett test att den faller även när klassningen kringgås.
+superuser (som i Supabase: postgres utan superuser, skapad före övriga roller så
+att ACL-ordningen blir densamma) och visa med ett test att den faller även när
+klassningen kringgås.
 Källa: PR 834 (comment 6908801426), head 47cc3df0.
 2026-11-15, isolerat prov E1 (Claude, #834): kalla inte superuser-SQL isolerad
 förrän varje exekveringskontext är granskad. Det gäller första satsen i DO-block

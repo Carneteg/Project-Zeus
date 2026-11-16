@@ -29,9 +29,10 @@ migrationer kräver en Supabase-gren för beviset.
 Strängliteraler slås ihop enligt PostgreSQL:s fortsättningsregel (radbrytning mellan två literaler) innan de klassas;
 två literaler i rad som inte följer regeln nekas (farlig_sql:fortsattning).
 
-Försvar på djupet: basen byggs som superuser, men PR:ens SQL, omkörningen, självtesterna och pg_dump körs som rollen
-zeus_prov_pr utan superuser (PR_ROLL_SQL), som tar över ägarskapet till appens objekt. Kräver SQL:en superuser faller
-den (kraver_superuser), även om klassningen skulle missa något.
+Försvar på djupet: som i Supabase är postgres inte superuser. Klustret har en egen bootstrap-superuser; basen byggs av
+postgres medan den tillfälligt är superuser, sedan sänks postgres (PR_ROLL_SQL) och PR:ens SQL, omkörningen,
+självtesterna och pg_dump körs som postgres utan superuser. Kräver SQL:en superuser faller den (kraver_superuser),
+även om klassningen skulle missa något.
 
 Kvittot (iso-681-v1) är JSON, högst 8000 byte, utan hemligheter och utan feltext: fel anges bara som fasta koder
 (felkoder, FELKODER), aldrig med text från PG eller ur SQL:en. Schemadiffens nycklar (som kommer ur pg_dump av PR:ens
@@ -89,64 +90,61 @@ PG_CRON = re.compile(r"^create extension if not exists pg_cron;", re.M | re.I)
 FIXTUR_268 = ("do $f$ begin if to_regclass('public.zeus_installningar') is not null then "
               "update public.zeus_installningar set varde = '5000'::jsonb where nyckel = 'budget.manadstak_totalt_sek'; "
               "end if; end $f$")
-# PR:ens SQL (migration, rollback, omkörning) och alla självtester körs som en egen roll utan superuser, ansluten
-# direkt (session_user är rollen, så RESET ROLE eller SET ROLE postgres når aldrig superuser). Basen byggs som
-# superuser; därefter tar rollen över ägarskapet till allt i appens scheman (inte extensionernas objekt), så
-# CREATE OR REPLACE och ALTER på basens objekt fungerar och inga superuser-ägda SECURITY DEFINER-funktioner finns
-# kvar. Rollen får aldrig pg_execute_server_program, pg_read_server_files, pg_write_server_files eller
-# pg_signal_backend, och inget medlemskap i en superuser-roll. anon, authenticated och service_role får den bara
-# växla till (SET ROLE, utan INHERIT), som självtesterna gör. pg_dump körs också som rollen.
-PR_ROLL = "zeus_prov_pr"
+# Roller i provklustret, som i Supabase: där är postgres INTE superuser. Klustret initieras med en egen
+# bootstrap-superuser (SUPERUSER_ROLL), som bara skapar roller och databasen och sänker postgres. Basen byggs av
+# postgres medan den tillfälligt är superuser (så att basens objekt, standardrättigheter och session_user = 'postgres'
+# blir som i drift); sedan sänks postgres till NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS, och
+# PR:ens SQL (migration, rollback, omkörning), alla självtester och pg_dump körs över en ny anslutning som postgres.
+# session_user är då en roll utan superuser, så RESET ROLE eller SET ROLE når aldrig superuser. postgres får aldrig
+# pg_execute_server_program, pg_read_server_files, pg_write_server_files eller pg_signal_backend, och inget
+# medlemskap i en superuser-roll; till anon, authenticated och service_role får den bara växla (SET ROLE, utan
+# INHERIT), som självtesterna gör. Allt i appens scheman som inte redan ägs av postgres (inte extensionernas objekt)
+# tas över av postgres, så inga superuser-ägda objekt finns kvar där.
+SUPERUSER_ROLL = "zeus_prov_superuser"
+PR_ROLL = "postgres"
+PR_ROLL_SKAPA = "create role postgres login superuser"
 PR_ROLL_SQL = """
-create role zeus_prov_pr login nosuperuser nocreaterole nocreatedb noreplication nobypassrls;
-grant anon, authenticated, service_role to zeus_prov_pr with inherit false, set true;
-grant connect, create, temporary on database %(db)s to zeus_prov_pr;
+alter role postgres nosuperuser nocreaterole nocreatedb noreplication nobypassrls;
+grant anon, authenticated, service_role to postgres with inherit false, set true;
+grant connect, create, temporary on database %(db)s to postgres;
+alter schema public owner to postgres;
 do $o$
 declare
   r record;
 begin
   for r in select n.nspname from pg_catalog.pg_namespace n
-           where n.nspname <> 'information_schema' and n.nspname !~ '^pg_'
+           where n.nspname <> 'information_schema' and n.nspname !~ '^pg_' and n.nspowner <> 'postgres'::regrole
              and not exists (select 1 from pg_catalog.pg_depend d where d.classid = 'pg_catalog.pg_namespace'::regclass
                              and d.objid = n.oid and d.deptype = 'e') loop
-    execute format('alter schema %%I owner to zeus_prov_pr', r.nspname);
+    execute format('alter schema %%I owner to postgres', r.nspname);
   end loop;
   for r in select c.oid::regclass::text as obj, c.relkind from pg_catalog.pg_class c
            join pg_catalog.pg_namespace n on n.oid = c.relnamespace
            where n.nspname <> 'information_schema' and n.nspname !~ '^pg_' and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S')
+             and c.relowner <> 'postgres'::regrole
              and not exists (select 1 from pg_catalog.pg_depend d where d.classid = 'pg_catalog.pg_class'::regclass
                              and d.objid = c.oid and (d.deptype = 'e' or (c.relkind = 'S' and d.deptype in ('a', 'i'))))
            order by c.relkind = 'S' loop
-    execute format('alter %%s %%s owner to zeus_prov_pr',
+    execute format('alter %%s %%s owner to postgres',
                    case r.relkind when 'v' then 'view' when 'm' then 'materialized view' when 'f' then 'foreign table'
                                   when 'S' then 'sequence' else 'table' end, r.obj);
   end loop;
   for r in select p.oid::regprocedure::text as obj, p.prokind from pg_catalog.pg_proc p
            join pg_catalog.pg_namespace n on n.oid = p.pronamespace
-           where n.nspname <> 'information_schema' and n.nspname !~ '^pg_'
+           where n.nspname <> 'information_schema' and n.nspname !~ '^pg_' and p.proowner <> 'postgres'::regrole
              and not exists (select 1 from pg_catalog.pg_depend d where d.classid = 'pg_catalog.pg_proc'::regclass
                              and d.objid = p.oid and d.deptype = 'e') loop
-    execute format('alter %%s %%s owner to zeus_prov_pr',
+    execute format('alter %%s %%s owner to postgres',
                    case r.prokind when 'a' then 'aggregate' when 'p' then 'procedure' else 'function' end, r.obj);
   end loop;
   for r in select t.oid::regtype::text as obj, t.typtype from pg_catalog.pg_type t
            join pg_catalog.pg_namespace n on n.oid = t.typnamespace
            where n.nspname <> 'information_schema' and n.nspname !~ '^pg_' and t.typtype in ('c', 'd', 'e', 'r')
+             and t.typowner <> 'postgres'::regrole
              and (t.typtype <> 'c' or (select c.relkind from pg_catalog.pg_class c where c.oid = t.typrelid) = 'c')
              and not exists (select 1 from pg_catalog.pg_depend d where d.classid = 'pg_catalog.pg_type'::regclass
                              and d.objid = t.oid and d.deptype = 'e') loop
-    execute format('alter %%s %%s owner to zeus_prov_pr', case r.typtype when 'd' then 'domain' else 'type' end, r.obj);
-  end loop;
-  -- Standardrättigheter som basen satt för postgres gäller också för objekt som rollen skapar.
-  for r in select a.defaclnamespace, a.defaclobjtype, x.privilege_type, x.grantee
-           from pg_catalog.pg_default_acl a, aclexplode(a.defaclacl) x
-           where a.defaclrole = 'postgres'::regrole and x.grantee <> a.defaclrole loop
-    execute format('alter default privileges for role zeus_prov_pr %%s grant %%s on %%s to %%s',
-                   case when r.defaclnamespace = 0 then '' else format('in schema %%I', r.defaclnamespace::regnamespace::text) end,
-                   r.privilege_type,
-                   case r.defaclobjtype when 'r' then 'tables' when 'S' then 'sequences' when 'f' then 'functions'
-                                        when 'T' then 'types' when 'n' then 'schemas' end,
-                   case when r.grantee = 0 then 'public' else quote_ident(r.grantee::regrole::text) end);
+    execute format('alter %%s %%s owner to postgres', case r.typtype when 'd' then 'domain' else 'type' end, r.obj);
   end loop;
 end $o$;
 """
@@ -156,7 +154,7 @@ PR_ROLL_KONTROLL = (
     " or r.rolbypassrls, exists (select 1 from pg_catalog.pg_roles s where (s.rolsuper or s.rolname in"
     " ('pg_execute_server_program', 'pg_read_server_files', 'pg_write_server_files', 'pg_signal_backend',"
     " 'pg_read_all_settings', 'pg_monitor')) and pg_catalog.pg_has_role(session_user, s.oid, 'MEMBER')),"
-    " current_user <> session_user from pg_catalog.pg_roles r where r.rolname = session_user")
+    " current_user <> session_user from pg_catalog.pg_roles r where r.rolname = session_user and session_user = 'postgres'")
 ROLLER = ("do $r$ begin create role anon nologin; create role authenticated nologin; "
           "create role service_role nologin bypassrls; create role authenticator noinherit nologin; "
           "exception when duplicate_object then null; end $r$; grant anon, authenticated, service_role to authenticator")
@@ -656,7 +654,8 @@ def ren_miljo(hem):
 class Pg:
     """Minimal klient för protokoll 3 över unix-socket med trust (bara i provklustret): enkel fråga."""
 
-    def __init__(self, sockdir, db, port=5432, timeout=3600, anvandare="postgres"):
+    def __init__(self, sockdir, db, port=5432, timeout=3600, anvandare=None):
+        anvandare = anvandare or SUPERUSER_ROLL
         self.s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.s.settimeout(timeout)
         self.s.connect(os.path.join(sockdir, ".s.PGSQL.%d" % port))
@@ -769,7 +768,7 @@ class Kluster:
 
     def starta(self):
         r = self._kor([os.path.join(self.pg_bin, "initdb"), "-D", self.data, "-E", "UTF8", "--locale=C.UTF-8",
-                       "-U", "postgres", "--auth=trust", "--no-sync"])
+                       "-U", SUPERUSER_ROLL, "--auth=trust", "--no-sync"])
         if r.returncode:
             raise ProvFel("kluster_fel", "initdb: %s" % r.stderr.decode("utf-8", "replace")[-300:])
         konf = ("\nlisten_addresses = ''\nunix_socket_directories = '%s'\nport = 5432\nfsync = off\n"
@@ -811,10 +810,10 @@ class Kluster:
             self.startad = False
         shutil.rmtree(self.dir, ignore_errors=True)
 
-    def anslut(self, db, anvandare="postgres"):
+    def anslut(self, db, anvandare=None):
         return Pg(self.sock, db, anvandare=anvandare)
 
-    def dump(self, db, anvandare="postgres"):
+    def dump(self, db, anvandare=PR_ROLL):
         r = self._kor([os.path.join(self.pg_bin, "pg_dump"), "-h", self.sock, "-p", "5432", "-U", anvandare,
                        "--schema-only", "--no-tablespaces", "-d", db], timeout=600)
         if r.returncode:
@@ -1315,13 +1314,13 @@ def prova(repo, head_sha, migration=None, fil=None, pg_bin=PG_BIN, tmp=None, and
     try:
         kl = Kluster(pg_bin, tmp)
         kl.starta()
-        pg = kl.anslut("postgres")
-        for q in (ROLLER, "create database %s" % DB):
+        pg = kl.anslut("postgres")  # databasen postgres, som bootstrap-superusern
+        for q in (PR_ROLL_SKAPA, ROLLER, "create database %s" % DB):  # postgres först (lägst OID, som i drift)
             _, fel = pg.fraga(q)
             if fel:
                 raise ProvFel("kluster_fel", "kluster: %s" % fel["meddelande"])
         pg.stang()
-        pg = kl.anslut(DB)
+        pg = kl.anslut(DB, PR_ROLL)  # postgres, ännu superuser: bara basen byggs här
         _, fel = pg.fraga(stub_sql)
         if fel:
             raise ProvFel("kluster_fel", "stubbar: %s" % fel["meddelande"])
@@ -1337,7 +1336,9 @@ def prova(repo, head_sha, migration=None, fil=None, pg_bin=PG_BIN, tmp=None, and
                 skal.append("basen gick inte att bygga")
                 kod("sql_fel_bas")
                 return bygg_kvitto(kvitto)
-        # Från och med här: PR-rollen, inte superuser.
+        # Från och med här: postgres utan superuser. Sänkningen görs av bootstrap-superusern i en egen anslutning.
+        pg.stang()
+        pg = kl.anslut(DB)
         _, fel = pg.fraga(PR_ROLL_SQL % {"db": DB})
         if fel:
             raise ProvFel("kluster_fel", "provroll: %s" % fel["meddelande"])

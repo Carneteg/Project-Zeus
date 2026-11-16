@@ -808,9 +808,10 @@ class RiktigtProvSyntetiskt(unittest.TestCase):
             "do $$ begin copy (select 1) to program 'true'; end $$;",
             "select pg_read_file('/etc/hostname');",
             "reset role;\ncopy (select 1) to program 'true';",
-            "set role postgres;",
-            "set session authorization postgres;",
-            "alter role zeus_prov_pr superuser;",
+            "set session authorization zeus_prov_superuser;",
+            "alter role postgres superuser;",
+            "set role zeus_prov_superuser;",
+            "grant pg_execute_server_program to postgres;",
             "select lo_import('/etc/hostname');",
         ]
         for extra in fall:
