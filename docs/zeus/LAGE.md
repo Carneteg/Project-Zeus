@@ -6,7 +6,7 @@ Tobias 2026-11-16: "Ta över allt". Claude har mergat main (316–319 i drift)
 in i Codex 848dda82 på claude/315-slutavrakning. Patchen av
 zeus_selftest_moln_kokopplad (execute av pg_get_functiondef) är omskriven till
 statisk create or replace i migration och återställning, så att isolerat_prov
-kan prova 315; ny SQL-SHA256 c544c2f5…4af4, rollback e5fe6e40…7ed8 (även Geminis fynd på #843 och 174:s självtesthjälp, som annars blev röd mot 315:s unika run_id-index).
+kan prova 315; ny SQL-SHA256 c544c2f5…4af4, rollback b0a95d29…2d2e (även Geminis fynd på #843 och 174:s självtesthjälp, som annars blev röd mot 315:s unika run_id-index).
 Codex-grenens drift-ja för 315 gäller inte ny SHA och togs inte med: ett
 nytt ja kommer i en separat DRIFT_JA-PR. Molnet är av tills 315 är infört och
 provat med en prisrad för GitHub och ett provuppdrag för 2–5 kr.

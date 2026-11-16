@@ -16,13 +16,36 @@ do $selftest315$ begin
 end $selftest315$;
 -- Before traffic only. Never discard reservations or verified receipt history.
 do $$ begin
-  if exists(select 1 from public.zeus_moln_korningar where avrakning_kravs_315) then
-    raise exception '315 rollback: nya körningar finns; bevara avräkning och reservationer'; end if;
+  -- Nested IF: the inner query is planned only while 315's column exists (a second rollback is a no-op).
+  if exists(select 1 from information_schema.columns where table_schema='public' and table_name='zeus_moln_korningar' and column_name='avrakning_kravs_315') then
+    if exists(select 1 from public.zeus_moln_korningar where avrakning_kravs_315) then
+      raise exception '315 rollback: nya körningar finns; bevara avräkning och reservationer'; end if;
+  end if;
+end $$;
+-- Before traffic nothing is settled or reserved, so 315's schema can be removed exactly; price evidence stays.
+-- isolerat-prov: kvar tabell public.zeus_github_priser_315
+do $$ begin
+  if to_regclass('public.zeus_github_kvitton_315') is not null then
+    if exists(select 1 from public.zeus_github_kvitton_315) then
+      raise exception '315 rollback: slutkvitton finns; bevara avräkningen'; end if;
+  end if;
+  if exists(select 1 from information_schema.columns where table_schema='public' and table_name='zeus_moln_korningar' and column_name='reservation_sek_315') then
+    if exists(select 1 from public.zeus_moln_korningar
+               where reservation_sek_315 is not null or slutavraknad_at_315 is not null or github_klar_at_315 is not null) then
+      raise exception '315 rollback: körningar har 315-avräkning; bevara reservationer'; end if;
+  end if;
 end $$;
 drop trigger if exists a315_kostnad_vantar on public.zeus_moln_korningar;
-alter table public.zeus_moln_korningar alter column avrakning_kravs_315 set default false;
-revoke all on function public.zeus_github_koppla_315(uuid,bigint) from service_role;
-revoke all on function public.zeus_github_slutavrakna_315(jsonb) from service_role;
+drop function if exists public.zeus_moln_kostnad_vanta_315();
+drop function if exists public.zeus_github_koppla_315(uuid,bigint);
+drop function if exists public.zeus_github_slutavrakna_315(jsonb);
+drop table if exists public.zeus_github_kvitton_315;
+drop index if exists public.zeus_moln_github_run_315;
+alter table public.zeus_moln_korningar
+  drop column if exists avrakning_kravs_315,
+  drop column if exists reservation_sek_315,
+  drop column if exists slutavraknad_at_315,
+  drop column if exists github_klar_at_315;
 create or replace function zeus_moln_korningar_guard()
 returns trigger language plpgsql set search_path = public as $$
 begin

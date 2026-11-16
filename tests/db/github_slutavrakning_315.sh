@@ -20,7 +20,9 @@ $Q -d "$DB" -f "$REPO/supabase/migrations/315_github_slutavrakning.sql"
 $Q -d "$DB" -f "$DIR/github_slutavrakning_315_fore.sql"
 $Q -d "$DB" -f "$REPO/supabase/rollback/315_github_slutavrakning.sql"
 RESTORED=$($Q -At -d "$DB" -c "select to_regprocedure('zeus_selftest_github_avrakning_315()') is null
- and not has_function_privilege('service_role','zeus_github_slutavrakna_315(jsonb)','EXECUTE')
+ and to_regprocedure('zeus_github_slutavrakna_315(jsonb)') is null and to_regclass('zeus_github_kvitton_315') is null
+ and to_regclass('zeus_github_priser_315') is not null
+ and not exists(select 1 from information_schema.columns where table_name='zeus_moln_korningar' and column_name like '%\_315')
  and (select md5(prosrc)='bee5adf431532ad181dfe3c5c2143e40' from pg_proc where oid='zeus_moln_klar(uuid,text,integer,text)'::regprocedure)")
 test "$RESTORED" = t
 echo '315 PASS: pre-traffic rollback restores runtime and disables final settlement'
