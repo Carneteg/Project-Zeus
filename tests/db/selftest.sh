@@ -10,6 +10,32 @@ DIR=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$DIR/../.." && pwd)
 DB=${ZEUS_TEST_DB:-zeus_selftest}
 Q="psql -v ON_ERROR_STOP=1 -q -X"
+# Actions-kostnad 4b (Tobias 2026-11-16): de fristående slutblocken (271:s kopia, 300–318, 319, 320, 315 och 322)
+# arbetar bara i egna kastbara kopior av den färdiga kedjan och körs därför parallellt, i fyra grupper (se "4b" nedan).
+# Varje grupp är ett underskal med egen fail. Dess utskrift går till en egen fil, som skrivs ut i fast ordning när alla
+# grupper är klara. En grupp som slutar med annan status än 0 (fail=1, exit 1 eller ett fel under set -e) ger raden
+# "parallellt block NAMN föll (exit N)" på stderr och exit 1 för hela skriptet. Under den parallella delen ansluter
+# ingen till $DB: createdb --template kräver att mallen saknar andra sessioner.
+# 4b: varje kastbar kopia (createdb --template=MALL -- NAMN) görs med STRATEGY FILE_COPY, en kopia av filerna i stället
+# för sida för sida genom WAL (kedjans databas är cirka 60 MB och kopieras ett femtiotal gånger). Som SQL, så att det inte
+# beror på klientens version av createdb. Andra former går till createdb som förut.
+createdb() {
+  if [ "$#" = 3 ] && [ "${1#--template=}" != "$1" ] && [ "$2" = "--" ]; then
+    psql -X -q -v ON_ERROR_STOP=1 -d postgres -c "create database \"$3\" template \"${1#--template=}\" strategy file_copy"
+  else
+    command createdb "$@"
+  fi
+}
+parallella=""
+parallella_klara() {
+  for blk in $parallella; do
+    if wait "${blk#*:}"; then st_blk=0; else st_blk=$?; fi
+    echo "== parallellt block ${blk%%:*} (exit $st_blk) =="
+    cat "$PAR/${blk%%:*}.log"
+    if [ "$st_blk" != 0 ]; then echo "parallellt block ${blk%%:*} föll (exit $st_blk)" >&2; fail=1; fi
+  done
+  rm -rf "$PAR"
+}
 
 $Q -d postgres -c "drop database if exists $DB" -c "create database $DB"
 $Q -d postgres -c "do \$\$ begin
@@ -704,17 +730,10 @@ if [ -n "$m302" ]; then
   ZEUS_TEST_DB="$DB" FORE302_226="$fore302_226" FORE302_KEY="$fore302_key" sh "$DIR/las_vantar_kort_302.sh"
 fi
 # Veckopunkt 4: tio ursprungliga sviter plus261, oförändrade orelaterade data.
-# Den committed uppställningen stannar i en separat kopia och påverkar inga senare prov.
+# Den committed uppställningen stannar i en separat kopia och påverkar inga senare prov. Kopian tas här, före
+# nattsviterna; proven i den körs i den parallella delen (4b, block 271-318).
 db271="${DB}_271_$$"
 createdb --template="$DB" -- "$db271"
-if $Q -d "$db271" -f "$DIR/sjalvtest_isolering_271.sql" && $Q -d "$db271" -f "$DIR/larande_populationer_271.sql" \
-   && $Q -d "$db271" -f "$DIR/incident_populationer_271.sql"; then
-  dropdb --if-exists -- "$db271"
-else
-  status271=$?
-  dropdb --if-exists -- "$db271" || true
-  exit "$status271"
-fi
 
 $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
 # 282: samma22fall i olika verkliga budgetpopulationer, båda sessionstyper,
@@ -744,6 +763,23 @@ $Q -d "$DB" -f "$DIR/intern_verifiering_275.sql"
 # takvärdet inte påverkar senare prov.
 $Q -d "$DB" -c "update public.zeus_installningar set varde='5000'::jsonb where nyckel='budget.manadstak_totalt_sek'"
 $Q -d "$DB" -f "$DIR/totaltak_5000_268.sql"
+#310: actual ordering/scope/owner behaviour and a late-epoch mutation. Körs före den parallella delen
+# (4b), eftersom den ansluter till $DB; allt i den rullas tillbaka.
+if [ -f "$REPO/supabase/migrations/310_felko_textlage_omtagning.sql" ]; then
+  $Q -d "$DB" -f "$DIR/felko_textlage_310.sql"
+fi
+# 4b: härifrån till slutet arbetar varje block bara i egna kastbara kopior. Fyra grupper körs parallellt: 271-318
+# (271:s kopia ovan och 300–318), 319, 320 och 315-322; parallella_klara (överst) väntar in dem sist.
+PAR=$(mktemp -d)
+( fail=0
+if $Q -d "$db271" -f "$DIR/sjalvtest_isolering_271.sql" && $Q -d "$db271" -f "$DIR/larande_populationer_271.sql" \
+   && $Q -d "$db271" -f "$DIR/incident_populationer_271.sql"; then
+  dropdb --if-exists -- "$db271"
+else
+  status271=$?
+  dropdb --if-exists -- "$db271" || true
+  exit "$status271"
+fi
 # 300: arkivet för underlag. Återställningen och en ny körning av 300 i en kastbar kopia: vyn och vakten ska
 # fungera efter båda, och självtestet ska ge 4/4 igen.
 db300="${DB}_300_$$"
@@ -943,10 +979,6 @@ if [ "$(printf '%s\n' "$a309" | grep -cx 'st309:6/6')" = "2" ] && printf '%s\n' 
   echo "309: självtest 6/6, återställning till 264 och 269, omkörning och självtest 6/6 igen ok"
 else
   echo "309: $a309" >&2; fail=1
-fi
-#310: actual ordering/scope/owner behaviour and a late-epoch mutation.
-if [ -f "$REPO/supabase/migrations/310_felko_textlage_omtagning.sql" ]; then
-  $Q -d "$DB" -f "$DIR/felko_textlage_310.sql"
 fi
 # 310: i en kastbar kopia återställning (042:s funktion och 192:s vy ordagrant, index och självtest bort), en andra
 # återställning, två nya körningar av 310 och självtestet igen (granskningen av 6b1525a9).
@@ -1666,6 +1698,8 @@ prov318t "318:s policy ändrad till USING (true)" "alter policy zeus_projektanal
 prov318t "en extra permissiv policy" "create policy zeus_prov_318_extra on zeus_projektanalys_avsnitt for select to authenticated using (true)" \
   "har andra policyer" "har andra policyer"
 [ "$t318" = "7" ] || { echo "318 befintlig tabell: $t318 av 7 prov gröna" >&2; fail=1; }
+exit $fail ) >"$PAR/271-318.log" 2>&1 &
+parallella="$parallella 271-318:$!"
 # 319: uppföljningen av 318 (Qodos fynd på #826; Tobias: "påbörja 1 och 2"). Körs sist, på kedjan med 318 som i
 # drift. I en kastbar kopia: 319, självtestet 11/11, 318:s självtest 19/19 med 319, varje självtest i kedjan med 319
 # (som nattkörningen), mutationsprovet (tests/db/rapport_uppfoljning_319.sql), återställningen (318:s fyra funktioner
@@ -1720,6 +1754,7 @@ nyroda319() {
   done
   if printf '%s\n' "$1" | grep -q '^!lista'; then echo "före $(printf '%s\n' "$1" | grep '^!lista' | head -1)"; fi
 }
+( fail=0
 r319fore=$(roda319 "$db319")
 f318s=$(psql -X -q -A -t -d "$db319" -c "select string_agg(md5(prosrc), ':' order by proname) from pg_proc where oid in ('zeus_projektanalys_begar(uuid,text)'::regprocedure, 'zeus_projektanalys_ur_uppdrag()'::regprocedure, 'zeus_projektanalys_avsnitt_skriv_318(uuid,text,jsonb,text,integer)'::regprocedure, 'zeus_projektanalys_ur_misslyckat_318()'::regprocedure)")
 if ! a319=$({ echo "select 'fore:' || $lage319;";
@@ -1994,6 +2029,9 @@ if [ "$a319k" = "ater319:8db0bd2ab500625526cd17c1ee7cab75:nekad:1:1:delsvar|st31
 else
   echo "319 återställningen och workerns signatur: $a319k, mutation: $a319km" >&2; fail=1
 fi
+exit $fail ) >"$PAR/319.log" 2>&1 &
+parallella="$parallella 319:$!"
+( fail=0
 # 320: uppföljningen av 316 (Qodos fynd på #827 och #828): Cockpits ägarfråga visar aldrig fel rekommendation och
 # skapas aldrig dold. Körs sist, på kedjan med 316 och 317 som i drift. I en kastbar kopia: 320, självtestet 9/9,
 # 316:s självtest 25/25 med 320, mutationsprovet (tests/db/cockpit_fraga_320.sql), återställningen (316:s rapport och
@@ -2071,6 +2109,9 @@ if [ "$k320" = "stannade|stannade|stannade|stannade|gick igenom|gick igenom" ]; 
 else
   echo "320 okänd källa: $k320" >&2; fail=1
 fi
+exit $fail ) >"$PAR/320.log" 2>&1 &
+parallella="$parallella 320:$!"
+( fail=0
 #315: pending accounting, full GitHub receipt, exact prices and rollback retention.
 if ! sh "$DIR/github_slutavrakning_315.sh"; then fail=1; fi
 # 322: nattkörningens isolering (veckopunkt 4; Codex kandidat 5e93b40c, numrerad av Claude). Sist, i en kastbar kopia
@@ -2078,4 +2119,7 @@ if ! sh "$DIR/github_slutavrakning_315.sh"; then fail=1; fi
 # mot en andra körning, återställningen och en ny körning (tests/db/natt_isolering_322.sh).
 if [ -z "$m322" ]; then echo "322 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/natt_isolering_322.sh" "$DB" "$m322" "$REPO" "$m319" "$m299" "$m320"; then echo "prov 322 misslyckades" >&2; fail=1; fi
+exit $fail ) >"$PAR/315-322.log" 2>&1 &
+parallella="$parallella 315-322:$!"
+parallella_klara
 exit $fail

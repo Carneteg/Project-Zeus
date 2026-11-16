@@ -48,9 +48,14 @@ rollback;
 SQL
 }
 
-# Den första sessionen håller raden, som växelns avräkning när den skriver utfallet.
-$Q -c "begin; select 1 from zeus_vaxel_log where id = '$RAD' for update; select pg_sleep(5); rollback;" > "$TMP/a" 2>&1 &
-sleep 1
+# Den första sessionen håller raden, som växelns avräkning när den skriver utfallet. Provet fortsätter när den sover
+# (raden är då låst), inte efter en fast väntan; och den avbryts när den inte längre behövs (Actions-kostnad 4b).
+PGAPPNAME=las264_a $Q -c "begin; select 1 from zeus_vaxel_log where id = '$RAD' for update; select pg_sleep(5); rollback;" > "$TMP/a" 2>&1 &
+i=0
+until [ "$($Q -c "select count(*) from pg_stat_activity where application_name = 'las264_a' and datname = current_database() and wait_event = 'PgSleep'")" = "1" ]; do
+  i=$((i + 1)); if [ "$i" -gt 100 ]; then echo "låsprov 264: den första sessionen låste aldrig raden ($(cat "$TMP/a"))"; exit 1; fi
+  sleep 0.05
+done
 fail=0
 b=$(slapp "" 2>&1) || true
 if [ "$b" = "0 reserverad" ]; then echo "låsprov 264: en låst rad hoppas över utan att vänta"
@@ -61,7 +66,9 @@ mut=$(slapp "do \$m\$ begin execute replace(pg_get_functiondef('zeus_reservation
 if [ "$mutstatus" != "0" ] && printf '%s' "$mut" | grep -q 'lock timeout'; then
   echo "låsprov 264: mutationen (utan skip locked) fångas: släppet väntade på låset"
 else echo "låsprov 264: mutationen (utan skip locked) fångades inte ($mut)"; fail=1; fi
-wait
+# Låset behövs inte längre: den första sessionen avbryts i stället för att sova klart, och raden är då fri.
+$Q -c "select pg_cancel_backend(pid) from pg_stat_activity where application_name = 'las264_a' and datname = current_database()" >/dev/null
+wait || true
 c=$(slapp "" 2>&1) || true
 if [ "$c" = "1 osaker" ]; then echo "låsprov 264: raden släpps när låset är borta"
 else echo "låsprov 264: raden släpptes inte efter låset ($c)"; fail=1; fi
