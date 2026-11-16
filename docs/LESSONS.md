@@ -1078,3 +1078,11 @@ stdout, och stderr kastades. Ett självtest som kastade ett fel gav tom stdout o
 en lista som inte kan läsas eller är tom stoppar provet. Låt bara stdout räknas som utfall (en NOTICE på stderr är inget
 rött), och bevisa grinden med ett negativt prov: ett självtest som var grönt före och kastar efter ska göra grinden röd.
 Källa: PR #832, head 3787a298, kommentar 6899884913.
+
+## 2026-11-16 — Actions-kostnad: kontrakt.yml är kostnaden, och två spärrar begränsar vad som får sparas (Claude)
+
+- Kontrakt står för omkring 73 % av Actions-minuterna (31 255 av 42 903 min 1–16 nov). Hela avgiften är Linux-minuter. Mät per workflow i Insights → Actions usage metrics innan något ändras.
+- Ta inte bort push-triggern på main för att spara minuter: `scripts/auto_merge.py` bevakar CI på varje mergecommit och pausar auto-merge efter två timmar utan CI.
+- Hoppa inte över Kontrakt-jobb per filväg: `scripts/kvalitet.fran_ci` kräver `success` (inte `skipped`) på alla fyra jobben, så kvalitetskvittot (#681) går sönder. Kvitto- och DRIFT_JA-PR:er rör dessutom STATUS.json, DRIFT_JA.json och sites-admin, där proven är relevanta.
+- Säkert: `concurrency` som bara avbryter PR-körningar (en grupp per PR-nummer). En ny head gör den gamla headens resultat oanvänt.
+- Kvarvarande multiplikator: regeln om att grenen måste vara uppdaterad, plus många öppna PR:er, ger en full körning per öppen PR efter varje merge. En sänkning av det kräver merge queue och ändringar i auto-merge-skripten, alltså ett ägarbeslut.
