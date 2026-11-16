@@ -101,4 +101,21 @@ begin
     and not has_table_privilege('service_role','zeus_github_kvitton_315','INSERT')
     and not has_table_privilege('authenticated','zeus_github_priser_315','SELECT'),'API roles cannot write prices or receipts');
 end $$;
+do $$
+declare t uuid; o uuid; k uuid; ore numeric:=coalesce((zeus_installning('moln.ore_per_minut')#>>'{}')::numeric,0);
+begin
+  -- Gemini on #843: the INSERT reservation of a build run follows the build order's time limit, not the default.
+  insert into agent_tasks(goal,workspace_id) select '[TEXTLÄGE] rollback-only315 order',id from zeus_workspaces where slug='zeus' returning id into t;
+  set local session_replication_role=replica; -- synthetic order without plan/project rows, rolled back
+  insert into zeus_byggorder(plan_id,project_id,del_nr,titel,mal,klart_nar,sokvagar,budget_sek,godkand_min)
+    values(gen_random_uuid(),gen_random_uuid(),1,'prov 315','reservation vid insert','{klart}','{a}',5,120) returning id into o;
+  set local session_replication_role=origin;
+  perform set_config('zeus.moln_korning_fn','1',true);
+  insert into zeus_moln_korningar(task_id,forsok,byggorder_id) values(t,0,o) returning id into k;
+  if ore<=0 then raise exception '315 FAIL: moln.ore_per_minut saknas i provet'; end if;
+  if zeus_moln_order_timeout_min(o)<=zeus_moln_timeout_min() then raise exception '315 FAIL: provordern har ingen längre tidsgräns'; end if;
+  if (select reservation_sek_315 from zeus_moln_korningar where id=k) is distinct from zeus_moln_order_timeout_min(o)*ore/100 then
+    raise exception '315 FAIL: build reservation at insert %, expected %',(select reservation_sek_315 from zeus_moln_korningar where id=k),zeus_moln_order_timeout_min(o)*ore/100; end if;
+  raise notice '315 PASS: build reservation at INSERT uses the order time limit (% min, not %)',zeus_moln_order_timeout_min(o),zeus_moln_timeout_min();
+end $$;
 rollback;
