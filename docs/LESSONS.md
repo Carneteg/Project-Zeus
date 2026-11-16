@@ -1,5 +1,21 @@
 # Lessons ledger
 
+2026-11-16, isolerat prov E1 (Claude, #834): klassa SQL-literalers effektiva
+värde efter PostgreSQLs lexikala sammanfogning (strängar med radbrytning emellan
+är en literal); tokenvis granskning av första delen räcker inte. Lita aldrig
+bara på en spärrlista för superuser-SQL: kör PR:ens SQL som en roll utan
+superuser (som i Supabase: postgres utan superuser, skapad före övriga roller så
+att ACL-ordningen blir densamma) och visa med ett test att den faller även när
+klassningen kringgås.
+Källa: PR 834 (comment 6908801426), head 47cc3df0.
+2026-11-15, isolerat prov E1 (Claude, #834): kalla inte superuser-SQL isolerad
+förrän varje exekveringskontext är granskad. Det gäller första satsen i DO-block
+och funktionskroppar, DECLARE-, IF-, LOOP- och EXCEPTION-block och nästlade
+kodsträngar (EXECUTE-literaler, kroppar i vanliga strängar), rekursivt och med en
+djupgräns som nekar. Leta efter farliga mönster i hela tokenflödet, inte bara på
+satspositioner. Normalisera aldrig bort rader inne i SQL-literaler eller
+dollar-kroppar i ett rollbackbevis: en ändrad '--'-rad eller tomrad i en
+funktionskropp är en ändring. Källa: PR 834 (comment 6899764619), head 230491ef.
 2026-11-13, granskning av parallellitet (Claude, #450): när ett ensamhetsvillkor
 lyfts för en ny sorts körning, läs hela den gamla grindfunktionen. 172:s
 zeus_moln_hinder returnerar korning_pagar före månadstaket, så att nollställa
@@ -1044,3 +1060,12 @@ sätta ett parkerat uppdrag med en redan gjord push till `failed` utan avstämni
 ska den ligga efter de vägar som inte kör någon modell men stämmer av något som redan har hänt (push, publicering, kvitto).
 Bevisa ordningen med ett test där den nya spärren kastar ett fel medan effekten väntar, och kör testet mot koden före
 rättningen. Skriv också granskarens utlåtande i `docs/OVERLAMNING.md` samma dag: ett ACK som bara finns i chatten räknas inte.
+
+## 2026-11-15 — Tom stdout från psql bevisar aldrig att ett självtest är grönt
+
+I #832 räknade 319:s regressionsgrind i `tests/db/selftest.sh` ett självtest som rött bara när `psql` skrev en rad på
+stdout, och stderr kastades. Ett självtest som kastade ett fel gav tom stdout och räknades därför som grönt, och en lista
+över självtesten som inte kunde läsas såg ut som en tom lista. Pröva `psql`:s slutstatus för sig: ett körfel är rött, och
+en lista som inte kan läsas eller är tom stoppar provet. Låt bara stdout räknas som utfall (en NOTICE på stderr är inget
+rött), och bevisa grinden med ett negativt prov: ett självtest som var grönt före och kastar efter ska göra grinden röd.
+Källa: PR #832, head 3787a298, kommentar 6899884913.
