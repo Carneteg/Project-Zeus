@@ -4,13 +4,13 @@
 
 do $selftest315$ begin
   if (select md5(prosrc) from pg_proc where oid='public.zeus_selftest_moln_kokopplad()'::regprocedure)
-    not in ('603ebc79922e52e9d2bf9fa542fd12ad','a227e275978ae0957a7d41704a6be3a6') then raise exception '315: okänd moln-självtestkälla'; end if;
+    not in ('603ebc79922e52e9d2bf9fa542fd12ad','df44bd212a36db21c07b5b91b9ca042d') then raise exception '315: okänd moln-självtestkälla'; end if;
   if (select md5(prosrc) from pg_proc where oid='public.zeus_prov174_misslyckad(uuid,timestamptz)'::regprocedure)
     not in ('c1c1e8e183f13f86fb1b845cc3cc3ab5','bb57d74c7c0be5d6945ef91de77204db') then raise exception '315: okänd källa zeus_prov174_misslyckad'; end if;
 end $selftest315$;
 do $pre315$ begin
-  if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_moln_kostnad_vanta_315' and md5(p.prosrc) not in ('a3c7be829761702f13524c1669c1fcf7')) then raise exception '315: okänd källa zeus_moln_kostnad_vanta_315'; end if;
-  if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_moln_korningar_guard' and md5(p.prosrc) not in ('16b2108ddf105bc843ef27f0634fce35','f6b43418f98524427f10086dc788bdeb')) then raise exception '315: okänd källa zeus_moln_korningar_guard'; end if;
+  if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_moln_kostnad_vanta_315' and md5(p.prosrc) not in ('5ccddbaf17f178e22fdaee935f0c2486')) then raise exception '315: okänd källa zeus_moln_kostnad_vanta_315'; end if;
+  if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_moln_korningar_guard' and md5(p.prosrc) not in ('c32a893bca10b6d4fb38f0f89434a75c','f6b43418f98524427f10086dc788bdeb')) then raise exception '315: okänd källa zeus_moln_korningar_guard'; end if;
   if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_moln_manad_kostnad' and md5(p.prosrc) not in ('4e355e4dfa561d41ea408187b63f8879','4fc29be77cceb213bb2134f7543ac765')) then raise exception '315: okänd källa zeus_moln_manad_kostnad'; end if;
   if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_github_koppla_315' and md5(p.prosrc) not in ('92d4a658d1a202050f9d031692627684')) then raise exception '315: okänd källa zeus_github_koppla_315'; end if;
   if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_github_slutavrakna_315' and md5(p.prosrc) not in ('e36f7bf382c543b82a45ddc69af39093')) then raise exception '315: okänd källa zeus_github_slutavrakna_315'; end if;
@@ -22,7 +22,8 @@ alter table public.zeus_moln_korningar
   add column if not exists avrakning_kravs_315 boolean not null default false,
   add column if not exists reservation_sek_315 numeric(10,2),
   add column if not exists slutavraknad_at_315 timestamptz,
-  add column if not exists github_klar_at_315 timestamptz;
+  add column if not exists github_klar_at_315 timestamptz,
+  add column if not exists okvitterad_at_315 timestamptz;
 create unique index if not exists zeus_moln_github_run_315 on public.zeus_moln_korningar(github_run_id) where avrakning_kravs_315;
 -- Existing history is left intact; every future row requires verified settlement.
 alter table public.zeus_moln_korningar alter column avrakning_kravs_315 set default true;
@@ -58,13 +59,29 @@ begin
   if tg_op='INSERT' then new.avrakning_kravs_315:=true; end if;
   if tg_op='UPDATE' and old.slutavraknad_at_315 is not null then
     new.kostnad_sek:=old.kostnad_sek; new.sekunder:=old.sekunder; new.ore_per_minut:=old.ore_per_minut;
+    new.okvitterad_at_315:=old.okvitterad_at_315;
   end if;
   if new.avrakning_kravs_315 and new.slutavraknad_at_315 is null and coalesce(current_setting('zeus.github_avrakning_315',true),'')<>'1' then
-
+    -- Per-run cap: the run's time limit at the setting's price; without a positive price, at 100 öre/min (the highest
+    -- price zeus_github_priser_315 accepts). Never the global cap: one run must not lock the cloud for good.
     new.reservation_sek_315:=greatest(coalesce(new.reservation_sek_315,0),coalesce(new.kostnad_sek,0),
-      case when coalesce((zeus_installning('moln.ore_per_minut')#>>'{}')::numeric,0)<=0 then zeus_budget_globalt_tak()
-      else zeus_moln_order_timeout_min(new.byggorder_id)*(zeus_installning('moln.ore_per_minut')#>>'{}')::numeric/100 end);
+      zeus_moln_order_timeout_min(new.byggorder_id)*case when coalesce((zeus_installning('moln.ore_per_minut')#>>'{}')::numeric,0)<=0
+        then 100 else (zeus_installning('moln.ore_per_minut')#>>'{}')::numeric end/100);
     new.kostnad_sek:=null;
+    -- A finished run without a GitHub run id can never be bound (zeus_github_koppla_315 needs status begard) and
+    -- never gets a receipt. It is closed as unreceipted: its per-run cap is booked in its own month, the
+    -- reservation ends, and the owner gets an incident.
+    if new.github_run_id is null and new.status in ('klar','misslyckad','avbruten') then
+      new.kostnad_sek:=new.reservation_sek_315; new.slutavraknad_at_315:=now(); new.okvitterad_at_315:=now();
+      perform public.zeus_arende_oppna(jsonb_build_object('klass','incident','kalla','moln_okvitterad',
+        'signatur','moln_okvitterad_315','rubrik','Molnkörning utan GitHub-kvitto bokförd på sitt tak',
+        'beskrivning','En molnkörning avslutades utan bundet GitHub-körnings-id ('||coalesce(new.orsak,new.status)
+          ||') och kan inte få något slutkvitto. Taket per körning, '||new.reservation_sek_315
+          ||' kr, är bokfört som kostnad i körningens månad.',
+        'ansvarig','agaren','task_id',new.task_id,
+        'nasta_atgard','Kontrollera i GitHub Actions om körningen startade och vad den kostade.',
+        'underlag',jsonb_build_object('korning_id',new.id,'kostnad_sek',new.reservation_sek_315,'orsak',new.orsak)));
+    end if;
   end if;
   return new;
 end $$;
@@ -101,8 +118,14 @@ begin
     return new;
   end if;
   if new.avrakning_kravs_315 is distinct from old.avrakning_kravs_315
-     or new.slutavraknad_at_315 is distinct from old.slutavraknad_at_315
-     or new.github_klar_at_315 is distinct from old.github_klar_at_315 then
+     or new.github_klar_at_315 is distinct from old.github_klar_at_315
+     or ((new.slutavraknad_at_315, new.okvitterad_at_315) is distinct from (old.slutavraknad_at_315, old.okvitterad_at_315)
+         -- Only a315's unreceipted close: a run without run id reaches its end, its cap is booked once.
+         and not (old.slutavraknad_at_315 is null and old.okvitterad_at_315 is null and old.avrakning_kravs_315
+                  and new.okvitterad_at_315 is not null and new.slutavraknad_at_315 = new.okvitterad_at_315
+                  and new.github_run_id is null and new.status in ('klar', 'misslyckad', 'avbruten')
+                  and old.status not in ('klar', 'misslyckad', 'avbruten')
+                  and new.kostnad_sek is not distinct from new.reservation_sek_315)) then
     raise exception 'zeus_spärr: avräkningsidentiteten ändras inte';
   end if;
   if old.status in ('klar', 'misslyckad', 'avbruten') then
@@ -352,7 +375,7 @@ begin
 end $$;
 
 -- 315: zeus_selftest_moln_kokopplad med reservation i stället för runtimekostnad. Statisk kropp (ingen dynamisk SQL);
--- källan är kontrollerad före DDL ovan ($selftest315$: 603ebc79… eller 315:s a227e275…). Ger md5(prosrc) a227e275978ae0957a7d41704a6be3a6.
+-- källan är kontrollerad före DDL ovan ($selftest315$: 603ebc79… eller 315:s df44bd21…). Ger md5(prosrc) df44bd212a36db21c07b5b91b9ca042d.
 CREATE OR REPLACE FUNCTION public.zeus_selftest_moln_kokopplad()
  RETURNS TABLE(test text, ok boolean, detalj text)
  LANGUAGE plpgsql
@@ -514,7 +537,7 @@ begin
   perform zeus_moln_svep();
   select * into k from zeus_moln_korningar where id = v_k2;
   msg := null;
-  if k.status <> 'avbruten' or k.orsak <> 'start_uteblev' or k.kostnad_sek is not null then
+  if k.status <> 'avbruten' or k.orsak <> 'start_uteblev' or k.okvitterad_at_315 is null or k.kostnad_sek is distinct from k.reservation_sek_315 then
     msg := 'en utebliven start blev ' || k.status || '/' || coalesce(k.orsak, '');
   end if;
   update zeus_installningar set varde = 'true' where nyckel = 'exekverare.molnet';
@@ -546,7 +569,7 @@ begin
     msg := coalesce(msg || '; ', '') || 'det hängda uppdraget blev kvar som '
            || (select status || ' forsok ' || forsok from agent_tasks where id = v_task2);
   end if;
-  test := 'svepet: slutkostnad väntar även vid utebliven eller hängd körning, reservation kvar'; ok := msg is null; detalj := msg; return next;
+  test := 'svepet: utebliven start utan run_id bokförs okvitterad på taket, hängd körning väntar med reservation'; ok := msg is null; detalj := msg; return next;
 
   -- 8. Villkoren: en annan exekverare, nödstoppet och månadstaket stoppar en ny begäran.
   insert into agent_tasks (goal, workspace_id, created_at) values ('[TEXTLÄGE] självtest 172 d', v_ws, '2000-01-04');
@@ -588,7 +611,7 @@ begin
   if zeus_moln_start(v_k, 4004) is not null then msg := coalesce(msg || '; ', '') || 'start gick igenom trots nödstopp'; end if;
   perform set_config('request.jwt.claims', '', true);
   select * into k from zeus_moln_korningar where id = v_k;
-  if k.status is distinct from 'avbruten' or k.orsak is distinct from 'stoppad_fore_start:nodstopp' or k.kostnad_sek is not null then
+  if k.status is distinct from 'avbruten' or k.orsak is distinct from 'stoppad_fore_start:nodstopp' or k.okvitterad_at_315 is null or k.kostnad_sek is distinct from k.reservation_sek_315 then
     msg := coalesce(msg || '; ', '') || 'körningen stoppad före start blev ' || coalesce(k.status, '') || '/' || coalesce(k.orsak, '');
   end if;
   update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';

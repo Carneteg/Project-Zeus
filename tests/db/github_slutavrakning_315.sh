@@ -67,6 +67,45 @@ SQL
   grep -q "$expected" "$TMP/$mutation"
   echo "315 PASS: budget mutation $mutation caught by its reservation case"
 done
+# P2 (review on #843): each new guard is caught by its own case when mutated away.
+for mutation in P2tak P2okvitterad P2larm P2vakt P2manad; do
+  case "$mutation" in
+    P2tak) fn='zeus_moln_kostnad_vanta_315()'; old='then 100 else'; new='then 1000000 else'
+      expected='315 FAIL: a missing minute price reserves the per-run cap, not the global cap' ;;
+    P2okvitterad) fn='zeus_moln_kostnad_vanta_315()'; old='if new.github_run_id is null and new.status in'; new='if false and new.status in'
+      expected='315 FAIL: a finished run without run id is closed unreceipted at its per-run cap' ;;
+    P2larm) fn='zeus_moln_kostnad_vanta_315()'; old='perform public.zeus_arende_oppna('; new='perform jsonb_typeof('
+      expected='315 FAIL: the owner gets an incident for an unreceipted run' ;;
+    P2vakt) fn='zeus_moln_korningar_guard()'; old='and new.github_run_id is null and new.status in'; new='and new.status in'
+      expected='315 FAIL: a run with a run id cannot be closed unreceipted' ;;
+    P2manad) fn='zeus_moln_manad_kostnad()'; old='(avrakning_kravs_315 and slutavraknad_at_315 is null)'
+      new='(avrakning_kravs_315 and (slutavraknad_at_315 is null or okvitterad_at_315 is not null))'
+      expected='315 FAIL: an unreceipted run is counted only in its own month, not forever' ;;
+  esac
+  if {
+    echo 'begin;'
+    printf "select set_config('test315.fn','%s',true), set_config('test315.old','%s',true), set_config('test315.new','%s',true);\n" "$fn" "$old" "$new"
+    cat <<'SQL'
+do $mutate_p2_315$
+declare definition text; body text; changed text;
+begin
+  select pg_get_functiondef(oid),prosrc into definition,body from pg_proc
+    where oid=current_setting('test315.fn')::regprocedure;
+  changed:=replace(body,current_setting('test315.old'),current_setting('test315.new'));
+  if changed=body then raise exception '315 P2 mutation not applied'; end if;
+  execute replace(definition,body,changed);
+end $mutate_p2_315$;
+SQL
+    sed '/^\\set /d;/^begin;$/d;/^rollback;$/d' "$DIR/github_slutavrakning_315.sql"
+    echo 'rollback;'
+  } | $Q -d "$DB" >"$TMP/$mutation" 2>&1; then
+    echo "315 FAIL: P2 mutation $mutation survived" >&2; exit 1
+  fi
+  if ! grep -q "$expected" "$TMP/$mutation"; then
+    echo "315 FAIL: P2 mutation $mutation was not caught by its case" >&2; cat "$TMP/$mutation" | tail -3 >&2; exit 1
+  fi
+  echo "315 PASS: P2 mutation $mutation caught by its case"
+done
 SELF=$($Q -At -d "$DB" -c "select count(*) filter(where ok)||'/'||count(*) from zeus_selftest_github_avrakning_315()")
 test "$SELF" = 5/5
 # Retain all 13 legacy behavior cases, with the pending-cost assertions updated in 315.

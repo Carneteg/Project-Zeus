@@ -1,6 +1,6 @@
 do $pre315$ begin
-  if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_moln_kostnad_vanta_315' and md5(p.prosrc) not in ('a3c7be829761702f13524c1669c1fcf7')) then raise exception '315: okänd källa zeus_moln_kostnad_vanta_315'; end if;
-  if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_moln_korningar_guard' and md5(p.prosrc) not in ('16b2108ddf105bc843ef27f0634fce35','f6b43418f98524427f10086dc788bdeb')) then raise exception '315: okänd källa zeus_moln_korningar_guard'; end if;
+  if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_moln_kostnad_vanta_315' and md5(p.prosrc) not in ('5ccddbaf17f178e22fdaee935f0c2486')) then raise exception '315: okänd källa zeus_moln_kostnad_vanta_315'; end if;
+  if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_moln_korningar_guard' and md5(p.prosrc) not in ('c32a893bca10b6d4fb38f0f89434a75c','f6b43418f98524427f10086dc788bdeb')) then raise exception '315: okänd källa zeus_moln_korningar_guard'; end if;
   if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_moln_manad_kostnad' and md5(p.prosrc) not in ('4e355e4dfa561d41ea408187b63f8879','4fc29be77cceb213bb2134f7543ac765')) then raise exception '315: okänd källa zeus_moln_manad_kostnad'; end if;
   if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_github_koppla_315' and md5(p.prosrc) not in ('92d4a658d1a202050f9d031692627684')) then raise exception '315: okänd källa zeus_github_koppla_315'; end if;
   if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='zeus_github_slutavrakna_315' and md5(p.prosrc) not in ('e36f7bf382c543b82a45ddc69af39093')) then raise exception '315: okänd källa zeus_github_slutavrakna_315'; end if;
@@ -10,7 +10,7 @@ do $pre315$ begin
 end $pre315$;
 do $selftest315$ begin
   if (select md5(prosrc) from pg_proc where oid='public.zeus_selftest_moln_kokopplad()'::regprocedure)
-    not in ('603ebc79922e52e9d2bf9fa542fd12ad','a227e275978ae0957a7d41704a6be3a6') then raise exception '315: okänd moln-självtestkälla'; end if;
+    not in ('603ebc79922e52e9d2bf9fa542fd12ad','df44bd212a36db21c07b5b91b9ca042d') then raise exception '315: okänd moln-självtestkälla'; end if;
   if (select md5(prosrc) from pg_proc where oid='public.zeus_prov174_misslyckad(uuid,timestamptz)'::regprocedure)
     not in ('c1c1e8e183f13f86fb1b845cc3cc3ab5','bb57d74c7c0be5d6945ef91de77204db') then raise exception '315: okänd källa zeus_prov174_misslyckad'; end if;
 end $selftest315$;
@@ -45,7 +45,8 @@ alter table public.zeus_moln_korningar
   drop column if exists avrakning_kravs_315,
   drop column if exists reservation_sek_315,
   drop column if exists slutavraknad_at_315,
-  drop column if exists github_klar_at_315;
+  drop column if exists github_klar_at_315,
+  drop column if exists okvitterad_at_315;
 create or replace function zeus_moln_korningar_guard()
 returns trigger language plpgsql set search_path = public as $$
 begin
@@ -196,7 +197,7 @@ begin
 end $$;
 
 -- Återställ zeus_selftest_moln_kokopplad till källan före 315, statiskt (ingen dynamisk SQL); källan är kontrollerad
--- ovan (603ebc79… eller 315:s a227e275…). Ger md5(prosrc) 603ebc79922e52e9d2bf9fa542fd12ad.
+-- ovan (603ebc79… eller 315:s df44bd21…). Ger md5(prosrc) 603ebc79922e52e9d2bf9fa542fd12ad.
 CREATE OR REPLACE FUNCTION public.zeus_selftest_moln_kokopplad()
  RETURNS TABLE(test text, ok boolean, detalj text)
  LANGUAGE plpgsql
