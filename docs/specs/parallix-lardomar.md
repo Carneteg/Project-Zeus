@@ -1,6 +1,6 @@
 # Lärdomar från Parallix: oberoende granskare, leverantörsbyte och övertagbara kontrollpunkter
 
-**Status:** specifikation, steg 1. Bara förslag. Ingen kod, SQL, inställning, workflow eller drift ändras av detta
+**Status:** specifikation, steg 1, godkänd av Tobias 2026-11-16 (avsnitt 10). Bara förslag. Ingen kod, SQL, inställning, workflow eller drift ändras av detta
 dokument. Steg 2 (bygge) kräver Tobias godkännande. Inga migrationsnummer reserveras här; nummer tilldelas när ett
 bygge beställs, så att inga konkurrerande nummer uppstår.
 
@@ -272,6 +272,10 @@ någon leverantör, men bygget bör inte starta före Etapp 0:s grind om inte To
 Etapp 1-arbete (T6).
 
 ## 10. Beslut som Tobias behöver ta
+
+**Ägarbeslut 2026-11-16:** Tobias svarade "847 - Ja" på frågan om specifikationen och besluten T1–T7. Rekommendationen i
+kolumnen längst till höger gäller därmed för T1–T7. Steg 2 (bygge) får starta i byggordningen i avsnitt 11; varje
+migration går Supabase-gren → torrkörning → drift med eget drift-ja, och C-listade delar kräver Tobias ja per ändring.
 
 | # | Fråga | Alternativ | Rekommendation |
 |---|---|---|---|
