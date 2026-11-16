@@ -2,6 +2,14 @@
 
 Ägarbeslut Tobias 2026-11-10, ändrat 2026-11-11. Läses av alla agenter före varje uppdrag. Gäller före äldre rutiner om de krockar, utom säkerhets-, budget-, mandat- och driftgrindar, som alltid består. Det här är repots enda rollbeskrivning. Rolltexter i andra dokument är historik.
 
+## Ändring 2026-11-16: Codex utgår, Claude Code ansvarar från början till slut
+
+Tobias 2026-11-16: Codex är kraftigt begränsat av nya cybersäkerhetsregler och ingår inte längre i granskning, kodning
+eller samordning. Claude Code bygger, samordnar, äger kön (#143 och `docs/zeus/LAGE.md`), mergar och driftsätter enligt
+[SAMARBETE.md](../SAMARBETE.md), avsnittet "Ägarbeslut 2026-11-16". Slutgranskaren är en fristående Claude-granskare
+som inte har byggarens kontext. Byggaren slutgranskar aldrig sin egen ändring. Det som alltid kräver ägaren står kvar.
+Där tabellerna nedan nämner Codex gäller detta avsnitt.
+
 ## Vem gör vad (ägarbeslut 2026-11-11)
 
 Tobias ord 2026-11-11, ordagrant:
@@ -40,9 +48,9 @@ Reglerna gäller roller. Tobias kan byta vem som har en roll utan att något ann
 |---|---|---|
 | Ägare | Tobias | 2026-11-10 |
 | Koordinator | Zeus, systemet | 2026-11-11 |
-| Köägare | Codex | 2026-11-11 |
-| Byggare | Claude Code eller Codex, den som ägaren ber | 2026-11-11 |
-| Granskare | Den andra av Claude Code och Codex, vid större jobb | 2026-11-11 |
+| Köägare | Claude Code | 2026-11-16 |
+| Byggare | Claude Code | 2026-11-16 |
+| Granskare | Fristående Claude-granskare utan byggarens kontext, vid större jobb | 2026-11-16 |
 | Förslagsställare | Kimi och andra modeller, bara när ägaren ber om det | 2026-11-11 |
 
 En roll som saknar bemanning utförs inte. Ta inte en roll du inte har.
