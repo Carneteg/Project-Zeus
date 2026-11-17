@@ -36,17 +36,21 @@
 -- (kontrollprov:<ärende>). Svepet prövar ärendet igen, och utredningen startar när kvittot finns. Texten till Claude
 -- nämner inte ordet nyckel.
 -- Ägaren med kategori konto i stället för nyckel: har en icke-inblandad skrivmodell en nyckel i status fungerar men
--- kan inte vänta på ett prov (zeus_utredning_kontrollprov_hinder_335: krediterna eller kvoten slut, med tid om kortet
--- har den, pausad leverantör, avstämning, kontrollprovet misslyckat flera gånger, startvägen av, för dyrt prov, ingen
--- verktygsförmåga, inget pris), eller har väntandet pågått längre än utredning.kontrollprov_timmar (ny inställning,
+-- kan inte vänta på ett prov av ett skäl som ett prov eller en ägaråtgärd kan häva (zeus_utredning_kontrollprov_hinder_335:
+-- krediterna slut, kvoten slut utan känd tid, pausad leverantör, avstämning, kontrollprovet misslyckat flera gånger,
+-- startvägen av, för dyrt prov; en modell som aldrig kan väljas, som en utan verktyg, räknas inte), eller har
+-- väntandet pågått längre än utredning.kontrollprov_timmar (ny inställning,
 -- standard 48, 1-336) sedan ärendet senast gick in i läget (efter den senaste utredningen), går ärendet till ägaren med
--- "Behöver ägaren (335, konto): <modell: vad som gäller; ...>. <vad han kan göra>" och en ägarfråga med kategori konto
+-- "Behöver ägaren (335, konto): <modell: vad som gäller; ...>. <ett råd per sorts hinder>" och en ägarfråga med kategori konto
 -- (regel prioritet 73: leverantörens anslutning eller konto, en ägaråtgärd; inte nyckel, eftersom nyckeln har status
 -- fungerar, och inte riktning). Ingen rå leverantörstext. Frågan får bunten utredning269:<ärende>, så att 269:s svep
 -- inte lägger en andra fråga; en redan besvarad fråga i bunten återanvänds (269:s regel: även en besvarad fråga
 -- räknas), och då syns ärendet bara i ägarens åtgärdslista. Kan frågan inte läggas står ärendet kvar hos Claude med en
--- loggrad, och svepet fortsätter med övriga ärenden. Bara när ingen icke-inblandad skrivmodell har en nyckel i status
--- fungerar frågas ägaren som förut (261/269, kategori nyckel).
+-- loggrad, och svepet fortsätter med övriga ärenden. "Nyckeln behöver inte bytas" skrivs bara när ingen icke-inblandad
+-- skrivmodell saknar en fungerande nyckel; annars nämns de som saknar. Kvot med känd återställningstid (inom 48 timmar)
+-- räknas som väntande till en timme efter den tiden. Bara när ingen icke-inblandad skrivmodell kan häva sitt hinder
+-- frågas ägaren som förut (261/269, kategori nyckel); har bara inblandade skrivmodeller en fungerande nyckel säger
+-- texten det och att utredningen behöver en fungerande nyckel hos en annan leverantör.
 --
 -- Oförändrat: routningsraderna (bytet sol mot luna i skriva är ett eget steg), 273:s kort, kö, grind
 -- (zeus_modellanslutning_gate) och omförsök, 279:s rankning och kravet på färskt kvitto, valet
@@ -73,7 +77,7 @@
 --   3. Urvalet, startvägen, hjälpfunktionerna för del 2 (väntande modeller och hinder) och ägarfrågan med kategori konto.
 --   4. zeus_utredning_starta med grenen "Kontrollprov behövs".
 --   5. 284:s självtest godtar Claude-utfallet i del 4.
---   6. Självtest zeus_selftest_kontrollprov_335 (16 delar; skriver bara i transaktioner som rullas tillbaka).
+--   6. Självtest zeus_selftest_kontrollprov_335 (17 delar; skriver bara i transaktioner som rullas tillbaka).
 --   7. Cronjobbet.
 --   8. Efterkontroll: definitionerna, rättigheterna och självtesterna (335, 269, 284).
 -- Driftordning: kräver 261, 269, 273, 279, 284 och 295, som är i drift.
@@ -115,7 +119,7 @@ begin
   end if;
   -- De två funktionerna som ersätts: driftens definition eller redan 335:s (omkörning).
   v := md5(pg_get_functiondef('public.zeus_utredning_starta(uuid,text)'::regprocedure));
-  if v not in ('e10e2b7752cbddf84d3b710592005303', '50fd7a69c0a858f3a6ef1e9ce4907994') then
+  if v not in ('e10e2b7752cbddf84d3b710592005303', '9aba0d0540814576af528f12533b129d') then
     raise exception 'zeus_spärr: 335: zeus_utredning_starta har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
   if to_regprocedure('public.zeus_selftest_larm_utreds_inte_284()') is null then
@@ -134,12 +138,12 @@ begin
   end if;
   -- De nya funktionerna finns inte, eller är redan 335:s.
   for r in select * from (values
-      ('zeus_kvitto_startvag_kandidater_335(text)', '4c4234771cdf3c9155f8508ee6275a79'),
+      ('zeus_kvitto_startvag_kandidater_335(text)', 'd4df3f2a2105385a74b9c3369fbfe79c'),
       ('zeus_kvitto_startvag_skriva_335(text)', 'b5b46c58f7b06291ababde01055c56b6'),
       ('zeus_utredning_kontrollprov_behovs_335(jsonb)', 'a9588a3c47b45c88953fe361e5a1b2f5'),
-      ('zeus_utredning_kontrollprov_hinder_335(jsonb)', 'b2884dbd1e5083155e5e225cc6579712'),
+      ('zeus_utredning_kontrollprov_hinder_335(jsonb)', '676f13a02ec591f453559281286b1573'),
       ('zeus_utredning_kontrollprov_fraga_335(uuid,text,text)', '34edbcc7a4d7676f9347d6ded7d36897'),
-      ('zeus_selftest_kontrollprov_335()', '81791b4d60b37ff312a5708a083f0149')) x(fn, md5) loop
+      ('zeus_selftest_kontrollprov_335()', '516268349d21440aa231ae595cb57228')) x(fn, md5) loop
     if to_regprocedure('public.' || r.fn) is not null
        and md5(pg_get_functiondef(to_regprocedure('public.' || r.fn))) is distinct from r.md5 then
       raise exception 'zeus_spärr: 335: % finns med en okänd källtext. Ingenting ändrat.', r.fn;
@@ -160,7 +164,8 @@ on conflict (nyckel) do nothing;
 -- ================================================================ 3. urvalet, startvägen och hjälpfunktionen
 -- Skrivvägar i arbetsytan som kan få ett kontrollprov: färskt kvitto saknas (behov prov; kortet saknas eller är
 -- tillgängligt) eller ett prov står redan i kö (behov vantar; kortet är redo eller provas, eller står otillgängligt av
--- ett tillfälligt eller okänt skäl med 273:s nästa omförsök schemalagt). Nyckeln är den senaste
+-- ett tillfälligt eller okänt skäl med 273:s nästa omförsök schemalagt, eller står i kvot med en känd återställningstid
+-- inom 48 timmar; 273 provar kortet igen efter den tiden, och vägen väntar till en timme efter den). Nyckeln är den senaste
 -- aktiva för leverantören och har status fungerar. Kortet och leverantörens övriga kort är inte stängda av
 -- leverantörsskäl. varsta_kr är tre försök med 1 000 tokens in och 1 000 ut till dagens pris; över 0,05 kr tas vägen
 -- inte med. tyst: inget anrop i klassen skriva i arbetsytan det senaste dygnet (kvittot gäller bara skriva; trafik i
@@ -193,10 +198,15 @@ language sql stable security definer set search_path = public as $$
           or r.reason = 'connection_unavailable' and c.status in ('ready_to_probe', 'probing')
              and c.reason not in ('credits', 'quota')
           or r.reason = 'connection_unavailable' and c.status = 'unavailable' and c.reason in ('temporary', 'unknown')
-             and c.next_probe_at is not null)
+             and c.next_probe_at is not null
+          or r.reason = 'connection_unavailable' and c.status in ('unavailable', 'ready_to_probe') and c.reason = 'quota'
+             and c.provider_reset_at > now() - interval '1 hour' and c.provider_reset_at < now() + interval '48 hours')
      and not exists (select 1 from zeus_modellanslutningar x
                       where x.workspace_id = w.id and x.provider = r.provider and x.access_path = 'vaxel'
-                        and (x.status in ('paused', 'reconcile') or x.status <> 'available' and x.reason in ('credits', 'quota')))
+                        and (x.status in ('paused', 'reconcile') or x.status <> 'available' and x.reason = 'credits'
+                             or x.status <> 'available' and x.reason = 'quota'
+                                and not (x.id = c.id and x.provider_reset_at > now() - interval '1 hour'
+                                         and x.provider_reset_at < now() + interval '48 hours')))
      and 3 * (1000 * mp.sek_per_mtok_in + 1000 * mp.sek_per_mtok_out) / 1000000 <= 0.05
 $$;
 revoke all on function public.zeus_kvitto_startvag_kandidater_335(text) from public, anon, authenticated, service_role;
@@ -322,7 +332,8 @@ revoke all on function public.zeus_utredning_kontrollprov_behovs_335(jsonb) from
 
 -- Del 2 när ingen icke-inblandad modell kan vänta på ett prov: de icke-inblandade skrivmodellerna i arbetsytan zeus vars
 -- nyckel har status fungerar, med vad som hindrar var och en (fasta texter, ingen rå leverantörstext) och vilken sorts
--- åtgärd som gäller (krediter, kvot, prov, routning). Tom lista: ingen sådan modell, och nyckelvägen gäller.
+-- åtgärd som gäller (krediter, kvot, paus, avstamning, prov, startvag, manuellt). Tom lista: ingen sådan modell, och
+-- nyckelvägen gäller.
 create or replace function public.zeus_utredning_kontrollprov_hinder_335(p_inblandade jsonb)
 returns jsonb language sql stable security definer set search_path = public as $$
   with pa as (
@@ -353,6 +364,10 @@ returns jsonb language sql stable security definer set search_path = public as $
                = any(array(select jsonb_array_elements_text(coalesce(p_inblandade -> 'modeller', '[]'::jsonb))))
        and not (r.provider || '/' || r.model)
                = any(array(select jsonb_array_elements_text(zeus_utredning_kontrollprov_behovs_335(p_inblandade))))
+       -- Bara hinder som ett prov eller en ägaråtgärd för leverantörens anslutning eller konto kan häva: kvittot
+       -- saknas, eller kortet eller leverantören är stängd. En modell som aldrig kan väljas (tar inte verktyg, saknar
+       -- pris, övriga skäl) tas inte med, så att listan kan bli tom och nyckelvägen gäller.
+       and r.reason in ('fresh_role_receipt_missing', 'connection_unavailable')
   )
   select coalesce(jsonb_agg(jsonb_build_object('modell', m.provider || '/' || m.model, 'text', t.text, 'atgard', t.atgard)
                             order by m.ordning, m.provider, m.model), '[]'::jsonb)
@@ -363,8 +378,8 @@ returns jsonb language sql stable security definer set search_path = public as $
           then 'krediterna hos leverantören är slut'
         when m.lev_skal = 'quota' or m.kort is distinct from 'available' and m.kort_skal = 'quota'
           then 'kvoten hos leverantören är slut'
-               || coalesce(' till ' || to_char(coalesce(m.lev_reset, m.provider_reset_at) at time zone 'Europe/Stockholm',
-                                               'YYYY-MM-DD HH24:MI') || ' (svensk tid)', '')
+               || coalesce(' till ' || to_char(nullif(greatest(coalesce(m.lev_reset, m.provider_reset_at), now()), now())
+                                               at time zone 'Europe/Stockholm', 'YYYY-MM-DD HH24:MI') || ' (svensk tid)', '')
         when m.lev_status = 'paused' then 'leverantören är pausad'
         when m.lev_status = 'reconcile' then 'ett anrop hos leverantören väntar på avstämning'
         when m.kort = 'unavailable' and m.next_probe_at is null
@@ -376,15 +391,15 @@ returns jsonb language sql stable security definer set search_path = public as $
           then 'saknar ett färskt skriva-kvitto, och ett kontrollprov kan kosta mer än taket 0,05 kr per dygn'
         when m.reason = 'fresh_role_receipt_missing'
           then 'saknar ett färskt skriva-kvitto och provas inte automatiskt just nu (trafik eller ett osäkert anrop)'
-        when m.reason = 'tools_incompatible' then 'tar inte verktyg, som utredningen kräver'
-        when m.reason in ('active_price_missing', 'cost_unknown') then 'saknar aktivt pris'
-        else 'kan inte väljas för utredningen (' || m.reason || ')' end as text,
+        else 'anslutningen är inte tillgänglig' end as text,
       case
         when m.lev_skal = 'credits' or m.kort is distinct from 'available' and m.kort_skal = 'credits' then 'krediter'
         when m.lev_skal = 'quota' or m.kort is distinct from 'available' and m.kort_skal = 'quota' then 'kvot'
-        when m.reason in ('tools_incompatible', 'active_price_missing', 'cost_unknown')
-             or m.reason = 'fresh_role_receipt_missing' and m.varsta > 0.05 and m.kort is distinct from 'unavailable'
-          then 'routning'
+        when m.lev_status = 'paused' then 'paus'
+        when m.lev_status = 'reconcile' then 'avstamning'
+        when m.kort = 'unavailable' then 'prov'
+        when m.reason = 'fresh_role_receipt_missing' and not pa.pa then 'startvag'
+        when m.reason = 'fresh_role_receipt_missing' and m.varsta > 0.05 then 'manuellt'
         else 'prov' end as atgard) t
 $$;
 revoke all on function public.zeus_utredning_kontrollprov_hinder_335(jsonb) from public, anon, authenticated, service_role;
@@ -450,6 +465,8 @@ declare
   v_orsak text;
   v_atgard text;
   v_ansvarig text;
+  v_nyckelbrist text;
+  v_inbl_fungerar text;
   v_sedan timestamptz;
   v_timmar int := least(greatest(coalesce((zeus_installning('utredning.kontrollprov_timmar') #>> '{}')::int, 48), 1), 336);
 begin
@@ -526,15 +543,28 @@ begin
       if jsonb_array_length(v_hinder) > 0 then
         v_orsak := (select string_agg((h.e ->> 'modell') || ': ' || (h.e ->> 'text'), '; ' order by h.n)
                       from jsonb_array_elements(v_hinder) with ordinality h(e, n));
-        v_atgard := case
-          when exists (select 1 from jsonb_array_elements(v_hinder) h(e) where h.e ->> 'atgard' = 'krediter')
-            then 'Fyll på krediterna hos leverantören, eller pausa leverantören. Nyckeln behöver inte bytas.'
-          when exists (select 1 from jsonb_array_elements(v_hinder) h(e) where h.e ->> 'atgard' = 'kvot')
-            then 'Vänta tills kvoten återställs, eller pausa leverantören. Nyckeln behöver inte bytas.'
-          when exists (select 1 from jsonb_array_elements(v_hinder) h(e) where h.e ->> 'atgard' = 'prov')
-            then 'Pröva kortet under Nycklar (Pröva nu) eller pausa leverantören. Nyckeln behöver inte bytas.'
-          else 'Ta ställning till routningen för skriva (eget beslut), eller pausa leverantören. Nyckeln behöver inte bytas.' end;
+        -- Ett råd per sorts hinder, i fast ordning.
+        v_atgard := (select string_agg(x.rad, ' ' order by x.n) from (values
+            (1, 'krediter', 'Fyll på krediterna hos leverantören, eller pausa leverantören.'),
+            (2, 'kvot', 'Vänta tills kvoten återställs, eller pausa leverantören.'),
+            (3, 'paus', 'Leverantören är pausad; slå på den igen under Nycklar när den ska användas.'),
+            (4, 'avstamning', 'Stäm av det osäkra anropet under Nycklar.'),
+            (5, 'startvag', 'Slå på startvägen för kontrollprov (återprovsbrytaren, molnet och kvitto.startvag_335_per_dygn över 0), eller pröva kortet under Nycklar (Pröva nu).'),
+            (6, 'prov', 'Pröva kortet under Nycklar (Pröva nu), eller pausa leverantören.'),
+            (7, 'manuellt', 'Pröva kortet under Nycklar (Pröva nu); startvägen provar inte en så dyr modell.')) x(n, slag, rad)
+           where exists (select 1 from jsonb_array_elements(v_hinder) h(e) where h.e ->> 'atgard' = x.slag));
       end if;
+    end if;
+    if v_orsak is not null then
+      -- "Nyckeln behöver inte bytas" bara när ingen icke-inblandad skrivmodell saknar en fungerande nyckel.
+      v_nyckelbrist := (select string_agg(r.provider || '/' || r.model, ', ' order by r.ordning, r.provider, r.model)
+                          from zeus_modell_ranking('zeus', 'skriva', true) r
+                         where r.reason = 'key_unavailable'
+                           and not (r.provider || '/' || r.model)
+                                   = any(array(select jsonb_array_elements_text(coalesce(v_inbl -> 'modeller', '[]'::jsonb)))));
+      v_atgard := coalesce(v_atgard, 'Pröva kortet under Nycklar (Pröva nu), eller pausa leverantören.')
+                  || case when v_nyckelbrist is null then ' Nyckeln behöver inte bytas.'
+                          else ' Dessutom saknar ' || v_nyckelbrist || ' en fungerande nyckel.' end;
     end if;
     if v_orsak is not null then
       -- Frågan läggs först. Kan den inte läggas står ärendet kvar hos Claude med en loggrad (en per tillstånd), och
@@ -563,9 +593,20 @@ begin
       return null;
     end if;
     -- Ingen modell kan anropas i arbetsytan zeus: en nyckel saknas (BK-C). Ingen fråga; ärendet säger det.
+    v_inbl_fungerar := (select string_agg(r.provider || '/' || r.model, ', ' order by r.ordning, r.provider, r.model)
+                          from zeus_modell_ranking('zeus', 'skriva', true) r
+                          join zeus_workspaces w on w.slug = 'zeus'
+                          join lateral (select s.status from zeus_secrets s where s.workspace_id = w.id and s.kind = r.provider
+                                           and s.aktiv order by s.nyckel_satt_den desc, s.id limit 1) k on k.status = 'fungerar'
+                         where (r.provider || '/' || r.model)
+                               = any(array(select jsonb_array_elements_text(coalesce(v_inbl -> 'modeller', '[]'::jsonb)))));
     update zeus_arende
        set ansvarig = 'agaren', uppdaterad_at = now(),
-           nasta_atgard = 'Behöver ägaren (261, nyckel): ingen modell kan anropas för utredningen i arbetsytan zeus. Lägg till en nyckel.',
+           nasta_atgard = case when v_inbl_fungerar is null
+             then 'Behöver ägaren (261, nyckel): ingen modell kan anropas för utredningen i arbetsytan zeus. Lägg till en nyckel.'
+             else left('Behöver ägaren (261, nyckel): bara de inblandade modellerna ' || v_inbl_fungerar
+                       || ' har en fungerande nyckel för skriva, och en inblandad modell väljs inte för utredningen.'
+                       || ' Utredningen behöver en fungerande nyckel hos en annan leverantör.', 1000) end,
            utfall = left(coalesce(utfall || ' ', '') || 'Utredningen kunde inte starta: ingen anropbar modell (261).', 2000)
      where id = a.id;
     perform zeus_utredning_logga('utredning', a.project_id, 'agaren:' || a.id, 'oppen', 'agaren',
@@ -738,10 +779,13 @@ declare
     '11. startvägen avstängd (taket 0, molnet av, brytaren av) eller trafik i skriva: modellen väntar inte; ägaren får kategori konto, inte nyckel',
     '12. tidsgränsen: efter utredning.kontrollprov_timmar utan kvitto går ärendet till ägaren (kategori konto), utan "Lägg till en nyckel", en gång',
     '13. omförsöken slut: ägaren får kategori konto och "kontrollprovet har misslyckats", aldrig nyckelfrågan',
-    '14. kvoten slut (med tid) och krediterna slut: egna texter och åtgärder, ingen rå leverantörstext',
+    '14. kvot med känd tid väntar; kvot utan tid, krediter, paus och avstämning får egna texter och råd, ingen rå leverantörstext',
     '15. tidsgränsens klocka räknas från när ärendet senast gick in i läget, efter den senaste utredningen',
-    '16. kan ägarfrågan inte läggas står ärendet kvar hos Claude med en loggrad, utan att starta fäller svepet'];
-  m text[] := array_fill(null::text, array[16]);
+    '16. kan ägarfrågan inte läggas står ärendet kvar hos Claude med en loggrad, utan att starta fäller svepet',
+    '17. en modell som aldrig kan väljas (inga verktyg) döljer inte en nyckelbrist; "Nyckeln behöver inte bytas" bara utan nyckelbrist'];
+  m text[] := array_fill(null::text, array[17]);
+  v_verktyg text;
+  v_m2 text;
   v_sec record;
   del int;
   gv record;
@@ -989,7 +1033,7 @@ begin
 
   -- 7-12: arbetsytan zeus med nya påhittade nycklar (epok nu: äldre kvitton gäller inte), status fungerar (7, 9-12) eller
   -- okontrollerad (8). Ärendena är incidenter och arbetsärenden från en självtestkälla.
-  for del in 7..16 loop
+  for del in 7..17 loop
     begin
       select version, sha256 into gv from zeus_styrkontrakt_aktiv();
       perform set_config('request.jwt.claims', '', true);
@@ -1153,6 +1197,7 @@ begin
         update zeus_installningar set varde = 'true' where nyckel = 'vaxel.connection_recovery.v1';
         if u is not null or ar.ansvarig <> 'agaren' or ar.nasta_atgard not like 'Behöver ägaren (335, konto): %'
            or position('startvägen för kontrollprov är avstängd' in ar.nasta_atgard) = 0 or ar.nasta_atgard ~* 'lägg till en nyckel'
+           or position('Slå på startvägen för kontrollprov' in ar.nasta_atgard) = 0
            or not exists (select 1 from zeus_agarbeslut where bunt = 'utredning269:' || a1 and kategori = 'konto') then
           raise exception 'med startvägen avstängd: % / %', ar.ansvarig, ar.nasta_atgard;
         end if;
@@ -1215,13 +1260,28 @@ begin
                                                secret_set_at, next_probe_at, temporary_attempts)
           values (wz, split_part(ar.m, '/', 1), substr(ar.m, length(split_part(ar.m, '/', 1)) + 2), 'vaxel', 'skriva', 'tools',
                   'unavailable', case when del = 14 then 'quota' else 'temporary' end, 'HTTP 429 rå leverantörstext 335',
-                  case when del = 14 then now() + interval '3 hours' end, 'Startprov (335): självtest',
+                  case when del = 14 then now() - interval '2 hours' end, 'Startprov (335): självtest',
                   v_sec.id, v_sec.grupp_id, v_sec.nyckel_satt_den, null, 3)
           on conflict (workspace_id, provider, model, access_path) do update
             set status = 'unavailable', reason = excluded.reason, provider_reason = excluded.provider_reason,
                 provider_reset_at = excluded.provider_reset_at, next_probe_at = null, temporary_attempts = 3,
                 secret_id = excluded.secret_id, secret_group = excluded.secret_group, secret_set_at = excluded.secret_set_at;
         end loop;
+        if del = 14 then
+          -- Kvot med känd återställningstid om tre timmar: modellerna väntar, ärendet går till Claude.
+          update zeus_modellanslutningar set provider_reset_at = now() + interval '3 hours'
+           where workspace_id = wz and assumption = 'Startprov (335): självtest';
+          if zeus_utredning_kontrollprov_behovs_335('{}'::jsonb) <> v then
+            raise exception 'kvot med känd tid räknades inte som väntande: %', zeus_utredning_kontrollprov_behovs_335('{}'::jsonb);
+          end if;
+          u := zeus_utredning_starta(a1, 'selftest335');
+          if (select ansvarig from zeus_arende where id = a1) <> 'claude' or exists (select 1 from zeus_agarbeslut where bunt = 'utredning269:' || a1) then
+            raise exception 'kvot med känd tid gav en ägarfråga';
+          end if;
+          -- Tiden har passerat med mer än marginalen: kvoten räknas som slut, utan tid.
+          update zeus_modellanslutningar set provider_reset_at = now() - interval '2 hours'
+           where workspace_id = wz and assumption = 'Startprov (335): självtest';
+        end if;
         if jsonb_array_length(zeus_utredning_kontrollprov_behovs_335('{}'::jsonb)) <> 0 then
           raise exception 'modeller som inte kan provas räknades som väntande';
         end if;
@@ -1248,11 +1308,14 @@ begin
                               and beslutsklass = 'agaratgard' and rekommendation !~* 'lägg till en nyckel'
                               and forklaring !~* 'rå leverantörstext') then
             raise exception 'utan väntande modell: % / %', ar.ansvarig, ar.nasta_atgard;
-          elsif del = 13 and position('kontrollprovet har misslyckats 3 gånger' in ar.nasta_atgard) = 0 then
-            raise exception 'texten säger inte att kontrollprovet har misslyckats: %', ar.nasta_atgard;
-          elsif del = 14 and (position('kvoten hos leverantören är slut till ' in ar.nasta_atgard) = 0
+          elsif del = 13 and (position('kontrollprovet har misslyckats 3 gånger' in ar.nasta_atgard) = 0
+                              or position('Pröva kortet under Nycklar (Pröva nu), eller pausa leverantören.' in ar.nasta_atgard) = 0
+                              or position('Nyckeln behöver inte bytas.' in ar.nasta_atgard) = 0) then
+            raise exception 'texten säger inte att kontrollprovet har misslyckats, eller rådet saknas: %', ar.nasta_atgard;
+          elsif del = 14 and (position('kvoten hos leverantören är slut' in ar.nasta_atgard) = 0
+                              or position('kvoten hos leverantören är slut till ' in ar.nasta_atgard) > 0
                               or position('Vänta tills kvoten återställs' in ar.nasta_atgard) = 0) then
-            raise exception 'texten säger inte att kvoten är slut, med tid: %', ar.nasta_atgard;
+            raise exception 'texten säger inte att kvoten är slut (utan passerad tid): %', ar.nasta_atgard;
           end if;
           if del = 14 then
             -- Krediterna slut: egen text och åtgärd.
@@ -1263,6 +1326,21 @@ begin
                             where h.e ->> 'modell' = v ->> 0 and h.e ->> 'text' = 'krediterna hos leverantören är slut'
                               and h.e ->> 'atgard' = 'krediter') then
               raise exception 'krediterna slut gav %', v2;
+            end if;
+            -- Pausad leverantör och avstämning: egna råd, inte "pröva kortet".
+            update zeus_modellanslutningar set status = 'paused', reason = 'temporary'
+             where workspace_id = wz and assumption = 'Startprov (335): självtest';
+            v2 := zeus_utredning_kontrollprov_hinder_335('{}'::jsonb);
+            if not exists (select 1 from jsonb_array_elements(v2) h(e)
+                            where h.e ->> 'modell' = v ->> 0 and h.e ->> 'text' = 'leverantören är pausad' and h.e ->> 'atgard' = 'paus') then
+              raise exception 'pausad leverantör gav %', v2;
+            end if;
+            update zeus_modellanslutningar set status = 'reconcile'
+             where workspace_id = wz and assumption = 'Startprov (335): självtest';
+            v2 := zeus_utredning_kontrollprov_hinder_335('{}'::jsonb);
+            if not exists (select 1 from jsonb_array_elements(v2) h(e)
+                            where h.e ->> 'modell' = v ->> 0 and h.e ->> 'atgard' = 'avstamning') then
+              raise exception 'avstämning gav %', v2;
             end if;
           end if;
         end if;
@@ -1290,6 +1368,61 @@ begin
         if (select ansvarig from zeus_arende where id = a1) <> 'claude' then
           raise exception 'klockan räknade från den gamla episoden';
         end if;
+
+      elsif del = 17 then
+        -- En skrivmodell som aldrig kan väljas (tar inte verktyg) med fungerande nyckel, och en annan modell (m2).
+        v_verktyg := (select r.provider || '/' || r.model from zeus_modell_ranking('zeus', 'skriva', true) r
+                       where r.reason = 'tools_incompatible' order by r.ordning limit 1);
+        if v_verktyg is null then
+          m[17] := null;  -- routningen har ingen skrivmodell utan verktyg; fallet kan inte uppstå
+        else
+          v_m2 := (select x.m from jsonb_array_elements_text(v) x(m) where split_part(x.m, '/', 1) <> split_part(v_verktyg, '/', 1) limit 1);
+          if v_m2 is null then
+            raise exception 'provet kräver en väntande modell hos en annan leverantör än %', v_verktyg;
+          end if;
+          -- a) Nycklar: fungerar hos verktygsmodellens och m2:s leverantörer, fel hos övriga. m2:s kort har gett upp.
+          perform set_config('zeus.secret_fn', '1', true);
+          update zeus_secrets set status = case when kind in (split_part(v_verktyg, '/', 1), split_part(v_m2, '/', 1)) then 'fungerar'
+                                                else 'fel_nyckel' end
+           where workspace_id = wz and label = 'selftest 335';
+          perform set_config('zeus.secret_fn', '', true);
+          select k.id, k.grupp_id, k.nyckel_satt_den into v_sec from zeus_secrets k
+           where k.workspace_id = wz and k.kind = split_part(v_m2, '/', 1) and k.aktiv order by k.nyckel_satt_den desc, k.id limit 1;
+          insert into zeus_modellanslutningar (workspace_id, provider, model, access_path, klass, capability, status, reason,
+                                               assumption, secret_id, secret_group, secret_set_at, next_probe_at, temporary_attempts)
+          values (wz, split_part(v_m2, '/', 1), substr(v_m2, length(split_part(v_m2, '/', 1)) + 2), 'vaxel', 'skriva', 'tools',
+                  'unavailable', 'temporary', 'Startprov (335): självtest', v_sec.id, v_sec.grupp_id, v_sec.nyckel_satt_den, null, 3)
+          on conflict (workspace_id, provider, model, access_path) do update
+            set status = 'unavailable', reason = 'temporary', next_probe_at = null, temporary_attempts = 3,
+                secret_id = excluded.secret_id, secret_group = excluded.secret_group, secret_set_at = excluded.secret_set_at;
+          v2 := zeus_utredning_kontrollprov_hinder_335('{}'::jsonb);
+          if exists (select 1 from jsonb_array_elements(v2) h(e) where h.e ->> 'modell' = v_verktyg) then
+            raise exception 'en modell utan verktyg räknades som hinder: %', v2;
+          end if;
+          u := zeus_utredning_starta(a1, 'selftest335');
+          select * into ar from zeus_arende where id = a1;
+          if ar.ansvarig <> 'agaren' or ar.nasta_atgard not like 'Behöver ägaren (335, konto): %'
+             or position('Nyckeln behöver inte bytas' in ar.nasta_atgard) > 0
+             or position(' en fungerande nyckel.' in ar.nasta_atgard) = 0 then
+            raise exception 'med en nyckelbrist och m2:s hinder: % / %', ar.ansvarig, ar.nasta_atgard;
+          end if;
+          -- b) Bara verktygsmodellen har en fungerande nyckel: listan är tom och ägaren får kategori nyckel.
+          perform set_config('zeus.secret_fn', '1', true);
+          update zeus_secrets set status = case when kind = split_part(v_verktyg, '/', 1) then 'fungerar' else 'fel_nyckel' end
+           where workspace_id = wz and label = 'selftest 335';
+          perform set_config('zeus.secret_fn', '', true);
+          a2 := zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'selftest', 'signatur', 'selftest335:17b',
+                  'ansvarig', 'zeus', 'rubrik', 'Självtest 335: nyckelbrist', 'beskrivning', 'Fixtur för självtest 335. Rullas tillbaka.'));
+          if jsonb_array_length(zeus_utredning_kontrollprov_hinder_335('{}'::jsonb)) <> 0 then
+            raise exception 'hinderlistan är inte tom: %', zeus_utredning_kontrollprov_hinder_335('{}'::jsonb);
+          end if;
+          u := zeus_utredning_starta(a2, 'selftest335');
+          select * into ar from zeus_arende where id = a2;
+          if u is not null or ar.ansvarig <> 'agaren' or ar.nasta_atgard not like 'Behöver ägaren (261, nyckel)%'
+             or not exists (select 1 from zeus_agarbeslut where bunt = 'utredning269:' || a2 and kategori = 'nyckel') then
+            raise exception 'en verklig nyckelbrist gav % / %', ar.ansvarig, ar.nasta_atgard;
+          end if;
+        end if;
       end if;
       raise exception using errcode = 'ZK335', message = 'prov 335 rullas tillbaka';
     exception
@@ -1298,7 +1431,7 @@ begin
     end;
   end loop;
   perform set_config('request.jwt.claims', '', true);
-  return query select rubriker[i], m[i] is null, coalesce(m[i], 'ok') from generate_series(1, 16) i;
+  return query select rubriker[i], m[i] is null, coalesce(m[i], 'ok') from generate_series(1, 17) i;
 end $$;
 revoke all on function public.zeus_selftest_kontrollprov_335() from public, anon, authenticated, service_role;
 
@@ -1315,14 +1448,14 @@ do $efter335$
 declare
   v text;
 begin
-  if md5(pg_get_functiondef('public.zeus_utredning_starta(uuid,text)'::regprocedure)) is distinct from '50fd7a69c0a858f3a6ef1e9ce4907994'
+  if md5(pg_get_functiondef('public.zeus_utredning_starta(uuid,text)'::regprocedure)) is distinct from '9aba0d0540814576af528f12533b129d'
      or md5(pg_get_functiondef('public.zeus_selftest_larm_utreds_inte_284()'::regprocedure)) is distinct from '6f873f0e32a5d39cf9b3c4b42b97b140'
-     or md5(pg_get_functiondef('public.zeus_kvitto_startvag_kandidater_335(text)'::regprocedure)) is distinct from '4c4234771cdf3c9155f8508ee6275a79'
+     or md5(pg_get_functiondef('public.zeus_kvitto_startvag_kandidater_335(text)'::regprocedure)) is distinct from 'd4df3f2a2105385a74b9c3369fbfe79c'
      or md5(pg_get_functiondef('public.zeus_kvitto_startvag_skriva_335(text)'::regprocedure)) is distinct from 'b5b46c58f7b06291ababde01055c56b6'
      or md5(pg_get_functiondef('public.zeus_utredning_kontrollprov_behovs_335(jsonb)'::regprocedure)) is distinct from 'a9588a3c47b45c88953fe361e5a1b2f5'
-     or md5(pg_get_functiondef('public.zeus_utredning_kontrollprov_hinder_335(jsonb)'::regprocedure)) is distinct from 'b2884dbd1e5083155e5e225cc6579712'
+     or md5(pg_get_functiondef('public.zeus_utredning_kontrollprov_hinder_335(jsonb)'::regprocedure)) is distinct from '676f13a02ec591f453559281286b1573'
      or md5(pg_get_functiondef('public.zeus_utredning_kontrollprov_fraga_335(uuid,text,text)'::regprocedure)) is distinct from '34edbcc7a4d7676f9347d6ded7d36897'
-     or md5(pg_get_functiondef('public.zeus_selftest_kontrollprov_335()'::regprocedure)) is distinct from '81791b4d60b37ff312a5708a083f0149' then
+     or md5(pg_get_functiondef('public.zeus_selftest_kontrollprov_335()'::regprocedure)) is distinct from '516268349d21440aa231ae595cb57228' then
     raise exception 'zeus_spärr: 335: en definition blev inte 335:s';
   end if;
   if not exists (select 1 from pg_proc p where p.oid = 'public.zeus_utredning_starta(uuid,text)'::regprocedure

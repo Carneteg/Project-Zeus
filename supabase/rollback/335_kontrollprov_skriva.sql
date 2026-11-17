@@ -14,7 +14,7 @@ declare
   r record;
 begin
   v := md5(pg_get_functiondef('public.zeus_utredning_starta(uuid,text)'::regprocedure));
-  if v not in ('e10e2b7752cbddf84d3b710592005303', '50fd7a69c0a858f3a6ef1e9ce4907994') then
+  if v not in ('e10e2b7752cbddf84d3b710592005303', '9aba0d0540814576af528f12533b129d') then
     raise exception 'zeus_spärr: återställning 335: zeus_utredning_starta har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
   v := md5(pg_get_functiondef('public.zeus_selftest_larm_utreds_inte_284()'::regprocedure));
@@ -22,12 +22,12 @@ begin
     raise exception 'zeus_spärr: återställning 335: zeus_selftest_larm_utreds_inte_284 har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
   for r in select * from (values
-      ('zeus_kvitto_startvag_kandidater_335(text)', '4c4234771cdf3c9155f8508ee6275a79'),
+      ('zeus_kvitto_startvag_kandidater_335(text)', 'd4df3f2a2105385a74b9c3369fbfe79c'),
       ('zeus_kvitto_startvag_skriva_335(text)', 'b5b46c58f7b06291ababde01055c56b6'),
       ('zeus_utredning_kontrollprov_behovs_335(jsonb)', 'a9588a3c47b45c88953fe361e5a1b2f5'),
-      ('zeus_utredning_kontrollprov_hinder_335(jsonb)', 'b2884dbd1e5083155e5e225cc6579712'),
+      ('zeus_utredning_kontrollprov_hinder_335(jsonb)', '676f13a02ec591f453559281286b1573'),
       ('zeus_utredning_kontrollprov_fraga_335(uuid,text,text)', '34edbcc7a4d7676f9347d6ded7d36897'),
-      ('zeus_selftest_kontrollprov_335()', '81791b4d60b37ff312a5708a083f0149')) x(fn, md5) loop
+      ('zeus_selftest_kontrollprov_335()', '516268349d21440aa231ae595cb57228')) x(fn, md5) loop
     if to_regprocedure('public.' || r.fn) is not null
        and md5(pg_get_functiondef(to_regprocedure('public.' || r.fn))) is distinct from r.md5 then
       raise exception 'zeus_spärr: återställning 335: % har en okänd källtext. Ingenting ändrat.', r.fn;

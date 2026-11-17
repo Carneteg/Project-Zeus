@@ -35,14 +35,14 @@ MD5_DRIFT = {
 }
 # md5 av pg_get_functiondef efter 335 (PG16, tests/db/kontrollprov_335.sh prövar dem mot databasen).
 MD5_335 = {
-    "MD5_STARTA_335": "50fd7a69c0a858f3a6ef1e9ce4907994",
+    "MD5_STARTA_335": "9aba0d0540814576af528f12533b129d",
     "MD5_ST284_335": "6f873f0e32a5d39cf9b3c4b42b97b140",
-    "MD5_KANDIDATER": "4c4234771cdf3c9155f8508ee6275a79",
+    "MD5_KANDIDATER": "d4df3f2a2105385a74b9c3369fbfe79c",
     "MD5_STARTVAG": "b5b46c58f7b06291ababde01055c56b6",
-    "MD5_HINDER": "b2884dbd1e5083155e5e225cc6579712",
+    "MD5_HINDER": "676f13a02ec591f453559281286b1573",
     "MD5_FRAGA": "34edbcc7a4d7676f9347d6ded7d36897",
     "MD5_BEHOVS": "a9588a3c47b45c88953fe361e5a1b2f5",
-    "MD5_SJALVTEST": "81791b4d60b37ff312a5708a083f0149",
+    "MD5_SJALVTEST": "516268349d21440aa231ae595cb57228",
 }
 NYA = ("zeus_kvitto_startvag_kandidater_335(text)", "zeus_kvitto_startvag_skriva_335(text)",
        "zeus_utredning_kontrollprov_behovs_335(jsonb)", "zeus_utredning_kontrollprov_hinder_335(jsonb)",
@@ -96,11 +96,16 @@ class Migration335(unittest.TestCase):
         efter = block(MIG, "zeus_utredning_starta").splitlines()
         borta = [r for r in difflib.ndiff(fore, efter) if r.startswith("- ")]
         tillagda = [r[2:] for r in difflib.ndiff(fore, efter) if r.startswith("+ ")]
-        self.assertEqual(borta, [])
-        self.assertEqual(tillagda[:8], ["  v_prov jsonb;", "  v_hinder jsonb;", "  v_text text;", "  v_orsak text;",
-                                        "  v_atgard text;", "  v_ansvarig text;", "  v_sedan timestamptz;",
+        # Bara nyckelvägens textrad byts (L4: en precis text när bara inblandade modeller har en fungerande nyckel).
+        self.assertEqual(borta, ["-            nasta_atgard = 'Behöver ägaren (261, nyckel): ingen modell kan anropas för utredningen i arbetsytan zeus. Lägg till en nyckel.',"])
+        e0 = "\n".join(efter)
+        self.assertIn("             then 'Behöver ägaren (261, nyckel): ingen modell kan anropas för utredningen i arbetsytan zeus. Lägg till en nyckel.'", e0)
+        self.assertIn("' Utredningen behöver en fungerande nyckel hos en annan leverantör.'", e0)
+        self.assertEqual(tillagda[:10], ["  v_prov jsonb;", "  v_hinder jsonb;", "  v_text text;", "  v_orsak text;",
+                                        "  v_atgard text;", "  v_ansvarig text;", "  v_nyckelbrist text;", "  v_inbl_fungerar text;",
+                                        "  v_sedan timestamptz;",
                                         "  v_timmar int := least(greatest(coalesce((zeus_installning('utredning.kontrollprov_timmar') #>> '{}')::int, 48), 1), 336);"])
-        gren = "\n".join(tillagda[8:])
+        gren = "\n".join(tillagda[10:])
         self.assertNotIn("agarfraga_269", gren)
         # a) Claude-grenen: en rad per tillstånd, och en ny rad när ett nytt väntande börjar.
         c0 = gren.index("        v_text := left('Kontrollprov behövs (335): '")
@@ -121,7 +126,11 @@ class Migration335(unittest.TestCase):
         self.assertIn("perform zeus_utredning_kontrollprov_fraga_335(a.id, v_orsak, v_atgard);\n      exception when others then", gren)
         self.assertIn("'Behöver Claude (335): ägarfrågan kunde inte läggas (felkod '", gren)
         self.assertLess(gren.index("perform zeus_utredning_kontrollprov_fraga_335("), gren.index("set ansvarig = 'agaren'"))
-        self.assertNotRegex(" ".join(re.findall(r"'([^']*)'", gren)), r"(?i)lägg till en nyckel")
+        konto = gren[:gren.index("    v_inbl_fungerar :=")]
+        self.assertNotRegex(" ".join(re.findall(r"'([^']*)'", konto)), r"(?i)lägg till en nyckel")
+        self.assertIn("case when v_nyckelbrist is null then ' Nyckeln behöver inte bytas.'", konto)
+        for slag in ("'krediter'", "'kvot'", "'paus'", "'avstamning'", "'startvag'", "'prov'", "'manuellt'"):
+            self.assertIn(slag, konto)
         e = "\n".join(efter)
         self.assertLess(e.index("v_hinder := zeus_utredning_kontrollprov_hinder_335"), e.index("perform zeus_utredning_agarfraga_269(a.id);"))
         self.assertEqual(e.count("if zeus_utredning_undantagen(a.kalla) then"), 1)
@@ -135,6 +144,8 @@ class Migration335(unittest.TestCase):
                   "'kontrollprovet har misslyckats '", "'saknar ett färskt skriva-kvitto, och startvägen för kontrollprov är avstängd'"):
             self.assertIn(t, h)
         self.assertNotIn("provider_reason", h, "ingen rå leverantörstext")
+        self.assertIn("and r.reason in ('fresh_role_receipt_missing', 'connection_unavailable')", h, "B1: bara hinder som kan hävas")
+        self.assertNotIn("tools_incompatible", h)
         f = re.search(r"create or replace function public\.zeus_utredning_kontrollprov_fraga_335.*?end \$\$;", MIG, re.S).group(0)
         for t in ("'kategori', 'konto'", "'bunt', 'utredning269:' || a.id", "beslutsklass in ('affar', 'agaratgard')"):
             self.assertIn(t, f)
@@ -156,13 +167,14 @@ class Migration335(unittest.TestCase):
         self.assertIn(") k on k.status = 'fungerar'", k)
         self.assertIn("order by s.nyckel_satt_den desc, s.id limit 1", k)
         self.assertIn("r.reason = 'fresh_role_receipt_missing' and (c.id is null or c.status = 'available')", k)
-        self.assertIn("x.status in ('paused', 'reconcile') or x.status <> 'available' and x.reason in ('credits', 'quota')", k)
+        self.assertIn("x.status in ('paused', 'reconcile') or x.status <> 'available' and x.reason = 'credits'", k)
+        self.assertIn("and not (x.id = c.id and x.provider_reset_at > now() - interval '1 hour'", k, "L2: bara kortets egen kvot med känd tid väntar")
         self.assertIn("3 * (1000 * mp.sek_per_mtok_in + 1000 * mp.sek_per_mtok_out) / 1000000 <= 0.05", k)
         self.assertNotIn("30 days", k, "villkoret är nyckeln, inte trafik de senaste 30 dygnen")
         self.assertIn("and (l.klass = 'skriva' and l.created_at > now() - interval '24 hours' and l.status <> 'hoppad'\n"
                       "                             or l.status in ('reserverad', 'osaker')))", k, "trafik bara i skriva; hoppad är ingen trafik")
         self.assertIn("or r.reason = 'connection_unavailable' and c.status = 'unavailable' and c.reason in ('temporary', 'unknown')\n"
-                      "             and c.next_probe_at is not null)", k, "B1: 273:s omförsök räknas som väntande")
+                      "             and c.next_probe_at is not null\n", k, "B1: 273:s omförsök räknas som väntande")
         s = re.search(r"create or replace function public\.zeus_kvitto_startvag_skriva_335.*?end \$\$;", MIG, re.S).group(0)
         for t in ("zeus_installning('kvitto.startvag_335_per_dygn')", "exit when v_n >= v_tak;",
                   "continue when v_kr + r.varsta_kr > 0.05;", "pg_try_advisory_xact_lock(335, 335)",
@@ -230,7 +242,7 @@ class Migration335(unittest.TestCase):
         self.assertIn("revoke all on function public.zeus_selftest_kontrollprov_335() from public, anon, authenticated, service_role;", MIG)
         m322 = (ROOT / "supabase/migrations/322_natt_isolering.sql").read_text(encoding="utf-8")
         self.assertIn("p.proname like 'zeus\\_selftest\\_%'", m322)
-        self.assertEqual(len(re.findall(r"^  rubriker text\[\] := array\[|^    '[1-9][0-9]?\. ", MIG, re.M)), 17)
+        self.assertEqual(len(re.findall(r"^  rubriker text\[\] := array\[|^    '[1-9][0-9]?\. ", MIG, re.M)), 18)
 
     def test_ordningen_och_listorna(self):
         u = ip.SELFTEST_UPPSKJUTNA
@@ -250,6 +262,7 @@ class Migration335(unittest.TestCase):
         self.assertNotIn("335", status["i_drift"])
         self.assertEqual(sorted(z.forutsattningar("335", MIG, status)), ["261", "269", "273", "279", "284", "295"])
         self.assertIn("0,15 kr per dygn", status["driftordning"]["335"], "L2b: kvotomförsöken och värsta fallet")
+        self.assertIn("Driftnot: ett sådant fel prövas om var tionde minut", status["driftordning"]["335"])
         self.assertIn("upp till tre gånger per dygn och kort", status["driftordning"]["335"])
         ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))["migrationer"]
         self.assertNotIn("335", ja, "ägarens ja binds senare till SQL-filens sha256")
@@ -257,14 +270,15 @@ class Migration335(unittest.TestCase):
     def test_dbprovet(self):
         for t in ('stopp "$(printf', '"zeus_utredning_starta har en okänd källtext"', '"zeus_selftest_larm_utreds_inte_284 har en okänd källtext"',
                   '"zeus_utredning_valj_modell(jsonb) har en okänd källtext"', '"fel ägare, search_path eller ACL"',
-                  "mutant \"$(funktion zeus_kvitto_startvag_kandidater_335 | sed \"s/) k on k.status = 'fungerar'/) k on true/\")\" \"1110111011111111\"",
-                  "mutant \"$(funktion zeus_kvitto_startvag_skriva_335 | sed '/^    exit when v_n >= v_tak;$/d')\" \"1101111111111111\"",
-                  "mutant \"$STARTA\" \"0111110100000000\"", "gamla284:111011", 'echo "prov 335: ok"',
-                  '"1111111110111111"', '"1011111111111111"', '"1111111111011111"', '"1111111111101111"',
-                  '"1111111111010010"', '"1111111111111101"', '"1111111111111110"'):
+                  "mutant \"$(funktion zeus_kvitto_startvag_kandidater_335 | sed \"s/) k on k.status = 'fungerar'/) k on true/\")\" \"11101110111111111\"",
+                  "mutant \"$(funktion zeus_kvitto_startvag_skriva_335 | sed '/^    exit when v_n >= v_tak;$/d')\" \"11011111111111111\"",
+                  "mutant \"$STARTA\" \"01111101000000000\"", "gamla284:111011", 'echo "prov 335: ok"',
+                  '"11111111101111111"', '"10111111111111111"', '"11111111110111111"', '"11111111111011111"',
+                  '"11111111110100100"', '"11111111111111011"', '"11111111111111101"', '"11111111111111110"',
+                  '"11111111111110111"'):
             self.assertIn(t, PROV)
         self.assertEqual(len(re.findall(r"^stopp ", PROV, re.M)), 4)
-        self.assertEqual(len(re.findall(r"^mutant ", PROV, re.M)), 12)
+        self.assertEqual(len(re.findall(r"^mutant ", PROV, re.M)), 15)
         # Mutanterna träffar text som finns i migrationen.
         self.assertIn(") k on k.status = 'fungerar'", MIG)
         self.assertIn("\n    exit when v_n >= v_tak;\n", MIG)
@@ -274,7 +288,9 @@ class Migration335(unittest.TestCase):
                   "\n     and not coalesce((zeus_installning(", "      if v_sedan is not null and v_sedan < now()"):
             self.assertIn(t, MIG)
         for t in ("\n      if jsonb_array_length(v_hinder) > 0 then\n", "from zeus_utredning u where u.arende_id = a.id), '-infinity'",
-                  "\n      exception when others then\n"):
+                  "\n      exception when others then\n", "\n       and r.reason in ('fresh_role_receipt_missing', 'connection_unavailable')\n",
+                  "or r.reason = 'connection_unavailable' and c.status in ('unavailable', 'ready_to_probe') and c.reason = 'quota'",
+                  "case when v_nyckelbrist is null then ' Nyckeln behöver inte bytas.'"):
             self.assertIn(t, MIG)
 
 
