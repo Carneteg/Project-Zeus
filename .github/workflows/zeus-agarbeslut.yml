@@ -92,9 +92,11 @@ jobs:
       group: zeus-arbetslage-synk
       cancel-in-progress: false
     steps:
+      # Qodo på 300acfea: main som den är efter mergen (den betrodda grenen), inte körningens startversion
+      # github.sha; annars läser synken docs/arbetslage.json från före mergen.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ github.sha }}
+          ref: refs/heads/main
           persist-credentials: false
       - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
         with:

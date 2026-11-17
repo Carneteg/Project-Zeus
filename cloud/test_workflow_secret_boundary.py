@@ -75,7 +75,8 @@ WORKFLOWS = {
         # 286: auto-merge inom mandat (scripts/auto_merge.py) i steget före, med samma två nycklar.
         # Actions-kostnad punkt 5 och 6 (2026-11-17): jobbet synk kör arbetslägessynken efter en merge, med samma
         # enda hemlighet och samma läsrättigheter som zeus-arbetslage-synk.yml; appens nyckel finns inte där.
-        "blob": "9c10c6355ae8ebcacb23195acf184d5f9cb06004",
+        # Qodo på 300acfea: synk checkar ut refs/heads/main (efter mergen), fortfarande utan sparade uppgifter.
+        "blob": "f844bed75afe7d4101848b93651514ec3b0d088d",
         "jobs": {"verkstall": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_BYGGARE_APP_KEY"},
                  "synk": {"SUPABASE_SERVICE_ROLE_KEY"}},
         "placements": [("verkstall", 3, "SUPABASE_SERVICE_ROLE_KEY"), ("verkstall", 3, "ZEUS_BYGGARE_APP_KEY"),

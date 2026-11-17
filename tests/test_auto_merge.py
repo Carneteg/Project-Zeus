@@ -60,6 +60,7 @@ class FakeGitHub:
         self.checks_per_sha = {}
         self.innehall = {}
         self.main_sha, self.jfr = "e" * 40, "ahead"
+        self.main_datum = None   # committer-datum för main (v.ja_fore); None: saknas i svaret
         self.granskningar = {}
 
     def get(self, path):
@@ -75,7 +76,9 @@ class FakeGitHub:
         if "/files" in path:
             return 200, self.filer if "page=1" in path else []
         if path == "/commits/main":
-            return 200, {"sha": self.main_sha}
+            if self.main_datum is None:
+                return 200, {"sha": self.main_sha}
+            return 200, {"sha": self.main_sha, "commit": {"committer": {"date": self.main_datum}}}
         if path.startswith("/compare/"):
             return 200, {"status": self.jfr}
         if path.startswith("/commits/"):
@@ -1071,6 +1074,7 @@ class SeriellUppdatering(unittest.TestCase):
                       "zeus_sjalvbygge_pr": {"order_id": ORDER, "head_sha": R}}
                 gh, skriv, z, gren = self.miljo({550: pr(mergeable_state="behind")}, fragor=[ja])
                 gh.prs[10] = pr(number=10, mergeable_state="behind")
+                gh.main_datum = startad(5)   # main rörde sig nyss: ja-frågan är inom sitt företräde
                 fil = os.path.join(tempfile.mkdtemp(), "tur.json")
                 with contextlib.redirect_stdout(io.StringIO()):
                     kod, tur = self.kor(gh, skriv, z, gren, v.Tur(fil))
@@ -1083,6 +1087,66 @@ class SeriellUppdatering(unittest.TestCase):
                     las.kor()
                     self.assertEqual(las.uppdaterad, 10, "verkställaren tar in main i ja-frågan samma körning")
                 self.assertEqual(skriv.puts(), [])
+
+    def test_fastnad_ja_fraga_blockerar_inte_auto_kandidaterna(self):
+        """Qodo på 300acfea (Q4): ja #10 ligger efter main men har inte fått main intagen (nekad push, tillfälligt
+        fel).
+        Företrädet gäller 30 min efter att main rörde sig eller frågan besvarades; därefter går #550 före."""
+        for main_min, ja_min, auto_tar in ((5, 300, False), (29, 300, False), (31, 300, True), (300, 10, False),
+                                           (None, 300, True), (None, 10, False)):
+            with self.subTest(main=main_min, ja=ja_min):
+                ja = {"id": "q10", "pr_nummer": 10, "status": "ja", "besvarad_at": startad(ja_min),
+                      "zeus_sjalvbygge_pr": {"order_id": ORDER, "head_sha": R}}
+                gh, skriv, z, gren = self.miljo({550: pr(mergeable_state="behind")}, fragor=[ja])
+                gh.prs[10] = pr(number=10, mergeable_state="behind")
+                gh.main_datum = startad(main_min) if main_min is not None else None
+                with contextlib.redirect_stdout(io.StringIO()):
+                    kod, tur = self.kor(gh, skriv, z, gren)
+                self.assertEqual(kod, 0)
+                self.assertEqual([u[0] for u in gren.uppdaterad], [550] if auto_tar else [])
+                self.assertEqual(skriv.puts(), [])
+
+    def test_synken_markeras_fast_rapporten_kastar(self):
+        """Qodo på 300acfea (Q2): GitHub har bekräftat mergen; synken markeras även när rapporten kastar, och
+        körningen slutar där (ingen merge till, ingen uppdatering)."""
+        for fall in ("svar", "omlast"):
+            with self.subTest(fall=fall):
+                prs = {551: pr(), 552: pr(), 553: pr(mergeable_state="behind")}
+                gh, skriv, z, gren = self.miljo(prs)
+                if fall == "omlast":   # svaret på PUT gick förlorat; PR:en läses om och är mergad
+                    skriv.merge_svar = (502, {"message": "Bad gateway"})
+                    orig = gh.get
+                    gh.get = lambda path: ((200, dict(gh.prs[551], merged=True, merge_commit_sha=MERGE))
+                                           if path == "/pulls/551" and skriv.puts() else orig(path))
+                    am_bevis = unittest.mock.patch.object(
+                        am, "_mergebelagg", lambda p, nr, head: {"merge_sha": MERGE, "head_sha": head})
+                else:
+                    am_bevis = contextlib.nullcontext()
+
+                def kastar(a, sha):
+                    raise RuntimeError("mergen kunde inte rapporteras (HTTP 500)")
+                z.mergad = kastar
+                out = os.path.join(tempfile.mkdtemp(), "out")
+                with unittest.mock.patch.dict(os.environ, {"GITHUB_OUTPUT": out}), am_bevis, \
+                        contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    kod, tur = self.kor(gh, skriv, z, gren)
+                self.assertEqual(kod, 1)
+                self.assertEqual(Path(out).read_text(encoding="utf-8"), "mergad=true\n")
+                self.assertEqual([p[1] for p in skriv.puts()], ["/pulls/551/merge"], "en merge per körning")
+                self.assertEqual(gren.uppdaterad, [])
+
+    def test_avslutad_ny_kontroll_haller_inte_turen_at_en_hangd(self):
+        """Qodo på 300acfea (Q3): en kontroll som körs sedan 90 min och en klar som startade för 5 min sedan."""
+        ny = "c" * 40
+        korande = [dict(r, status="in_progress", conclusion=None, started_at=startad(90))
+                   if r["name"] == am.OBLIGATORISKA[0] else dict(r, started_at=startad(5)) for r in GRONA]
+        prs = {551: pr(mergeable_state="behind"), 552: pr(head={"sha": ny})}
+        gh, skriv, z, gren = self.miljo(prs, checks_per_sha={ny: korande})
+        gren.heads[552] = ny
+        with contextlib.redirect_stdout(io.StringIO()):
+            _, tur = self.kor(gh, skriv, z, gren)
+        self.assertEqual((tur.pa_vag, [u[0] for u in gren.uppdaterad]), (set(), [551]))
+        self.assertEqual(skriv.puts(), [])
 
     def test_undantag_i_en_uppdatering_ger_turen_vidare(self):
         """M3 (granskningen av 5490cd2a): ett omappat undantag för #551 loggas, #552 prövas, ingen merge, felkod 1."""

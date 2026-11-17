@@ -469,10 +469,14 @@ HANGD = "CI har inte blivit klar inom 75 min efter senaste start och håller int
 
 
 def startad_nyligen(runs, nu):
-    """Sant när den senaste kontrollen (started_at) bland runs startade inom TUR_MAX före nu. Saknas en läsbar tid
-    räknas körningen som gammal: turen släpps hellre än hålls (det kostar bara CI, aldrig en merge)."""
+    """Sant när den senaste kontrollen (started_at) som inte är klar bland runs startade inom TUR_MAX före nu.
+    Avslutade kontroller räknas inte (Qodo på 300acfea): en nyss avslutad kontroll får inte hålla turen åt en
+    som har hängt. Saknas en läsbar tid räknas körningen som gammal: turen släpps hellre än hålls (det kostar
+    bara CI, aldrig en merge)."""
     tider = []
     for r in runs:
+        if r.get("status") == "completed":
+            continue
         try:
             t = datetime.datetime.fromisoformat(str(r.get("started_at")).replace("Z", "+00:00"))
         except ValueError:
@@ -496,6 +500,8 @@ class Tur:
                  ligger en ja-fråga efter main inom sina 72 timmar tar auto_merge.py inte in main någonstans,
                  utan verkställaren gör det i samma körning. Inom varje skript gäller lägst PR-nummer först.
                  Ja-frågan har en gräns (72 timmar, sedan misslyckad); auto-kandidaterna har ingen och väntar.
+                 Företrädet gäller i JA_FORETRADE (30 min) efter att main rörde sig eller frågan besvarades, så
+                 en ja-fråga som inte går att uppdatera stoppar inte auto-kandidaterna (Q4, Qodo på 300acfea).
       på väg     en självbyggd PR i kön som har main intagen och CI som körs på exakt head håller turen. Då
                  uppdateras ingen annan, i något av skripten, förrän den är mergad, har fått röd CI eller har
                  lämnat kön. Turen hålls bara när den senaste kontrollen på head startade inom TUR_MAX (75 min,
@@ -563,8 +569,9 @@ class Tur:
 def sjalv_lage(gh, fragor, nu):
     """(på väg, efter main) för ägarens självbyggda ja-frågor, för auto-mergen som körs före verkställaren.
     På väg: PR:en har main intagen och CI som körs och startade inom TUR_MAX (M1). Efter main: PR:en ligger efter
-    main (behind eller dirty) inom 72 timmar efter ja, så verkställaren tar in main i den i samma körning (M2)."""
-    pa_vag, efter = set(), set()
+    main (behind eller dirty) inom 72 timmar efter ja, så verkställaren tar in main i den i samma körning (M2);
+    efter är {PR-nummer: tiden för ja} för ja_fore."""
+    pa_vag, efter = set(), {}
     for f in fragor:
         if f.get("status") != "ja" or not sjalvbygge(f) or type(f.get("pr_nummer")) is not int:
             continue
@@ -573,14 +580,43 @@ def sjalv_lage(gh, fragor, nu):
             continue
         if pr.get("mergeable_state") in ("behind", "dirty"):
             try:
-                if nu - _besvarad(f) <= VANTA_MAX:
-                    efter.add(f["pr_nummer"])
+                besvarad = _besvarad(f)
+                if nu - besvarad <= VANTA_MAX:
+                    efter[f["pr_nummer"]] = besvarad
             except (KeyError, TypeError, AttributeError, ValueError):
                 pass   # utan läsbart ja tar verkställaren inte in main i den heller
             continue
         if _ci(gh, pr["head"]["sha"], nu)[2]:
             pa_vag.add(f["pr_nummer"])
     return pa_vag, efter
+
+
+# Qodo på 300acfea (Q4): ägarens företräde gäller i ett fönster efter att main rörde sig eller
+# frågan besvarades.
+# Verkställaren körs minst var tionde minut, så ja-frågan hinner prövas några gånger. Har den inte fått main
+# intagen inom fönstret (nekad push, tillfälligt fel) går auto-kandidaterna före tills main rör sig igen.
+JA_FORETRADE = datetime.timedelta(minutes=30)
+
+
+def _main_rorde(gh):
+    """Tiden för senaste commit på main (committer), eller None om den inte kan läsas."""
+    try:
+        code, svar = gh.get("/commits/main")
+        t = datetime.datetime.fromisoformat(str(svar["commit"]["committer"]["date"]).replace("Z", "+00:00"))
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return None
+    return t if code == 200 and t.tzinfo is not None else None
+
+
+def ja_fore(gh, efter, nu):
+    """Ja-frågorna efter main som går före auto-kandidaterna nu: de vars senaste händelse (main rörde sig eller ja)
+    ligger inom JA_FORETRADE. Utan läsbar tid för main räknas bara tiden för ja. Påverkar bara turordningen
+    för att ta in main, aldrig en merge."""
+    if not efter:
+        return set()
+    rorde = _main_rorde(gh)
+    return {nr for nr, besvarad in efter.items()
+            if nu - (max(besvarad, rorde) if rorde is not None else besvarad) <= JA_FORETRADE}
 
 
 def markera_mergad():
@@ -663,6 +699,7 @@ def hantera(gh, zeus, fraga, nu, gren=None, tur=None):
 
     code, svar = gh.call("PUT", "/pulls/%d/merge" % nr, {"merge_method": "squash", "sha": head})
     if code == 200 and (svar or {}).get("merged"):
+        markera_mergad()   # Qodo på 300acfea: först, så att synken körs även om rapporten nedan kastar
         if sjalv:
             # zeus_sjalv_mergad kräver den granskade headen; den mergade står i texten nedan.
             zeus.sjalv_mergad(sjalv["order_id"], sjalv["head_sha"])
@@ -670,7 +707,6 @@ def hantera(gh, zeus, fraga, nu, gren=None, tur=None):
                  else " (granskad %s, main intagen av verkställaren)" % sjalv["head_sha"][:7])
         zeus.verkstall(fraga["id"], "verkstalld",
                        "PR #%d mergad som %s efter grön CI på %s%s." % (nr, svar.get("sha", "")[:7], head[:7], extra))
-        markera_mergad()
         return "#%d mergad" % nr
     return "#%d kunde inte mergas nu (HTTP %s: %s)" % (nr, code, (svar or {}).get("message", "")[:200])
 

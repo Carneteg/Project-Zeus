@@ -31,7 +31,8 @@ Villkoren, i den ordning de prövas:
               prövas i fast ordning, lägst PR-nummer (äldst PR) först. Bara den första som ligger efter main får main
               intagen, och bara när ingen självbyggd PR redan har main intagen och CI som startade inom 75 min körs
               (v.Tur, v.TUR_MAX) och ingen av ägarens självbyggda ja-frågor ligger efter main inom sina 72 timmar
-              (de går före; verkställaren tar in main i dem i samma körning). Övriga väntar orörda och kan
+              (de går före i 30 min efter att main rörde sig eller frågan besvarades, v.JA_FORETRADE;
+              verkställaren tar in main i dem i samma körning). Övriga väntar orörda och kan
               uppdateras och mergas manuellt. Mergen och dess villkor ovan är oförändrade.
 
 Sedan: zeus_automerge_besluta (frågan blir ja med "Zeus beslutade inom mandat", ett leveranskvitto registreras),
@@ -535,14 +536,15 @@ def hantera(gh, skriv, zeus, k, gren, tur=None, nu=None):
     except AppTokenError as e:
         code, svar = 0, {"message": "appens nyckel: %s" % e}
     if code == 200 and isinstance(svar, dict) and svar.get("merged") and v.SHA.fullmatch(str(svar.get("sha"))):
-        return MERGAD + _efter_merge(zeus, am, k, nr, head, svar["sha"])
+        return MERGAD + _rapportera(zeus, am, k, nr, head, svar["sha"])
     # Läs PR:en igen innan beslutet återgår: mergen kan ha gått igenom trots ett fel i svaret.
     code2, nu_pr = gh.get("/pulls/%d" % nr)
     if code2 == 200 and isinstance(nu_pr, dict) and nu_pr.get("merged"):
+        v.markera_mergad()   # PR:en är mergad på GitHub: arbetsläget synkas oavsett kvittot nedan
         bevis = _mergebelagg(nu_pr, nr, head)
         if bevis is None:
             return "#%d: avvikande mergeidentitet; beslutet står kvar, inget auto-mergkvitto skrivs" % nr
-        return MERGAD + _efter_merge(zeus, am, k, nr, head, bevis["merge_sha"])
+        return MERGAD + _rapportera(zeus, am, k, nr, head, bevis["merge_sha"], markera=False)
     if code2 != 200 or not isinstance(nu_pr, dict):
         return "#%d: mergens utfall är okänt (HTTP %s, sedan %s); beslutet står kvar och prövas nästa körning" % (
             nr, code, code2)
@@ -551,6 +553,21 @@ def hantera(gh, skriv, zeus, k, gren, tur=None, nu=None):
 
 
 MERGAD = "MERGAD "   # en merge per körning: kor slutar efter den första
+
+
+class RapportFel(RuntimeError):
+    """GitHub har bekräftat mergen men rapporten till databasen kastade. kor slutar ändå (en merge per körning)."""
+
+
+def _rapportera(zeus, am, k, nr, head, merge_sha, markera=True):
+    """Qodo på 300acfea (Q2): mergen markeras för synken när GitHub har bekräftat den, före och oberoende av
+    rapporten. Felhanteringen är densamma; ett fel i rapporten kommer som RapportFel."""
+    if markera:
+        v.markera_mergad()
+    try:
+        return _efter_merge(zeus, am, k, nr, head, merge_sha)
+    except Exception as e:  # noqa: BLE001  samma fel, men kor vet att mergen gick igenom
+        raise RapportFel("#%d mergad som %s, men rapporten misslyckades: %s" % (nr, merge_sha[:7], e)) from e
 
 
 def _efter_merge(zeus, am, k, nr, head, merge_sha, redan=False):
@@ -712,20 +729,24 @@ def kor(gh, skriv, zeus, gren, nu, tur=None):
             print("auto-merge: " + rad.removeprefix(MERGAD))
             if rad.startswith(MERGAD):
                 mergad = True
-                v.markera_mergad()
                 print("auto-merge: en merge per körning; nästa prövas när CI på main är klar")
                 break
         except Exception as e:  # noqa: BLE001  en kandidat får inte stoppa de andra
             fel += 1
             print("auto-merge: fråga %s: %s" % (k.get("fraga"), e), file=sys.stderr)
+            if isinstance(e, RapportFel):
+                mergad = True   # mergen gick igenom: ingen merge till och ingen uppdatering i den här körningen
+                break
     if not mergad:
         # Punkt 5: main tas in i högst en gren, och bara när ingen självbyggd PR redan är på väg.
         try:
             if tur.efter and not tur.pa_vag:
-                pa_vag, ja_efter = v.sjalv_lage(gh, zeus.fragor(), nu)
+                pa_vag, efter = v.sjalv_lage(gh, zeus.fragor(), nu)
                 tur.pa_vag |= pa_vag
-                if ja_efter and not tur.pa_vag:
+                ja_efter = v.ja_fore(gh, efter, nu) if not tur.pa_vag else set()
+                if ja_efter:
                     # M2: ägarens ja går före (72-timmarsgränsen); verkställaren tar in main i samma körning.
+                    # Q4: bara inom v.JA_FORETRADE efter att main rörde sig eller frågan besvarades.
                     print("auto-merge: en uppdatering åt gången: ägarens ja %s ligger efter main och går före; "
                           "%s väntar" % (", ".join("#%d" % n for n in sorted(ja_efter)),
                                          ", ".join("#%d" % n for n in sorted(tur.efter))))

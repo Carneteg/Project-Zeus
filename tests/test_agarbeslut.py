@@ -208,6 +208,18 @@ class Sjalvbygget(unittest.TestCase):
         self.assertEqual(z2.mergade, [(ORDER, HEAD)])
         self.assertEqual(z2.skrivet[0][1], "verkstalld")
 
+    def test_synken_markeras_fast_rapporten_kastar(self):
+        """Qodo på 300acfea (Q2): GitHub har bekräftat mergen; synken markeras även när rapporten kastar."""
+        out = Path(tempfile.mkdtemp()) / "out"
+        with unittest.mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(out)}):
+            with self.assertRaises(RuntimeError):
+                self.kor(pr(), sjalv_fraga(), z=FakeZeus(mergad_fel=True))
+        self.assertEqual(out.read_text(encoding="utf-8"), "mergad=true\n")
+        out2 = Path(tempfile.mkdtemp()) / "out"
+        with unittest.mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(out2)}):
+            gh, _, _ = self.kor(pr(), sjalv_fraga(), checks=[dict(GRONA[0], conclusion="failure")])
+        self.assertFalse(out2.exists(), "ingen merge: ingen synk")
+
     def test_mergad_med_annan_head_eller_utanfor_kon(self):
         _, z, _ = self.kor(pr(merged=True, head={"sha": "d" * 40}), sjalv_fraga())
         self.assertEqual((z.mergade, z.skrivet[0][1]), ([], "misslyckad"))
@@ -987,6 +999,19 @@ class EnUppdateringAtGangen(unittest.TestCase):
                 self.assertEqual(v.HANGD in rader[1], not haller)
                 self.assertFalse([a for a in gh.anrop if a[0] == "PUT"], "ingen merge utan grön CI på exakt head")
 
+    def test_avslutad_ny_kontroll_haller_inte_turen_at_en_hangd(self):
+        """Qodo på 300acfea (Q3): bara kontroller som inte är klara räknas. En som körs sedan 90 min plus en som
+        startade för 5 min sedan och är klar släpper turen."""
+        ny = "c" * 40
+        prs = {351: spr(351, mergeable_state="behind"), 360: spr(360)}
+        prs[360]["head"]["sha"] = ny
+        korande = [{"name": "CI", "status": "in_progress", "conclusion": None, "started_at": startad(90)},
+                   {"name": "Lint", "status": "completed", "conclusion": "success", "started_at": startad(5)}]
+        gh, z, gren, tur, rader = self.kor(prs, [sjalv_ja(351), sjalv_ja(360)], per_sha={ny: korande})
+        self.assertEqual((tur.pa_vag, gren.uppdaterad), (set(), [351]))
+        self.assertIn(v.HANGD, rader[1])
+        self.assertFalse(v.startad_nyligen(korande, NU))
+
     def test_undantag_i_en_uppdatering_ger_turen_vidare(self):
         """M3 (granskningen av 5490cd2a): ett undantag för en PR loggas, nästa i tur prövas, ingen merge."""
         tur = v.Tur()
@@ -1072,12 +1097,12 @@ class EnUppdateringAtGangen(unittest.TestCase):
         gh = FlerGitHub(prs, {ny: korande})
         fragor = [sjalv_ja(351), sjalv_ja(360), sjalv_ja(361), sjalv_ja(362), dict(fraga("vantar"), pr_nummer=351),
                   dict(fraga("ja"), pr_nummer=351)]
-        self.assertEqual(v.sjalv_lage(gh, fragor, NU), ({351}, {360}))
+        self.assertEqual(v.sjalv_lage(gh, fragor, NU), ({351}, {360: NU - datetime.timedelta(hours=1)}))
         # M2: en ja-fråga efter main räknas bara inom sina 72 timmar (därefter ger verkställaren upp den).
-        self.assertEqual(v.sjalv_lage(gh, [sjalv_ja(360, timmar=73)], NU), (set(), set()))
+        self.assertEqual(v.sjalv_lage(gh, [sjalv_ja(360, timmar=73)], NU), (set(), {}))
         # M1: hängd CI (senaste start för mer än 75 min sedan) håller inte turen.
         gh = FlerGitHub(prs, {ny: [dict(korande[0], started_at=startad(90))]})
-        self.assertEqual(v.sjalv_lage(gh, [sjalv_ja(351)], NU), (set(), set()))
+        self.assertEqual(v.sjalv_lage(gh, [sjalv_ja(351)], NU), (set(), {}))
 
 
 class WorkflowKostnad(unittest.TestCase):
@@ -1108,6 +1133,15 @@ class WorkflowKostnad(unittest.TestCase):
         self.assertIn("mergad: ${{ steps.automerge.outputs.mergad == 'true' || "
                       "steps.verkstall.outputs.mergad == 'true' }}", wf)
         self.assertEqual(wf.count("ZEUS_UPPDATERINGSTUR: ${{ runner.temp }}/uppdateringstur.json"), 2)
+
+    def test_synken_checkar_ut_main_efter_mergen(self):
+        """Qodo på 300acfea (Q1): synken läser main efter mergen, inte körningens startversion github.sha."""
+        wf = (self.WF / "zeus-agarbeslut.yml").read_text(encoding="utf-8")
+        jobb = wf.split("\n  synk:\n")[1]
+        self.assertIn("      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\n"
+                      "        with:\n          ref: refs/heads/main\n          persist-credentials: false\n", jobb)
+        self.assertNotIn("${{ github.sha }}", jobb)
+        self.assertEqual(jobb.count("actions/checkout@"), 1)
 
     def test_inga_nya_rattigheter_eller_hemligheter(self):
         wf = (self.WF / "zeus-agarbeslut.yml").read_text(encoding="utf-8")
