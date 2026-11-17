@@ -7,7 +7,7 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Hela kedjan varje natt, utan återanvändning (alternativ C, Tobias 2026-11-17).
+  # Hela den odelade DB-kedjan varje natt (Tobias 2026-11-17); dess resultat styr pausen vid röd natt.
   schedule:
     - cron: "41 2 * * *"
   # Manuell körning av hela den odelade kedjan på main, som natten (Tobias 2026-11-17 "paus vid röd natt"):
@@ -164,24 +164,15 @@ jobs:
   # DB-kedjan delad i två parallella jobb (Tobias 2026-11-17). Båda bygger databasen själva med alla migrationer; proven
   # delas efter uppmätt tid (tests/db/delning.txt, ZEUS_DB_DEL), och varje prov körs i exakt en del. Den obligatoriska
   # kontrollen har kvar sitt namn: samlingsjobbet "databas" nedan väntar på båda delarna och är grönt bara när båda är det.
-  #
-  # Alternativ C (Tobias 2026-11-17): vid push till main avslutas varje del tidigt med success när mergecommitens träd är
-  # exakt trädet som en grön PR-körning testade (strict + squash), med länk till den körningen (scripts/db_ateranvand.py,
-  # bara läsning: actions: read och contents: read). Aldrig när ändringen rör det som styr DB-proven (Qodo på #883):
-  # .github/, supabase/, tests/db/, tests/fixtures/, scripts/ eller någon *.py, *.sh eller *.sql (skyddad() i skriptet),
-  # eftersom en sådan ändring kan göra proven till no-op bara vid pull_request. Inget bevis, en fillista som inte kan
-  # läsas helt (300 filer eller fler) eller ett API-fel ger hela kedjan. Natten (schedule)
-  # återanvänder aldrig och kör hela den odelade kedjan i del 1 (ZEUS_DB_DEL=alla), som jobbet gjorde före delningen.
-  # PR-körningen sparar beviset (artifact kontrakt-db-trad-<träd>) i samlingsjobbet.
+  # Varje pull request och varje push till main kör båda delarna fullt ut, utan villkor (Tobias val B 2026-11-17: bara
+  # delningen). Natten (schedule) och en manuell körning (workflow_dispatch) kör hela den odelade kedjan i
+  # del 1 (ZEUS_DB_DEL=alla), som jobbet gjorde före delningen. Behörighet: bara workflowens contents: read.
   databas-del1:
     name: DB-kedjan, del 1 av 2
     runs-on: ubuntu-latest
     # Varje del bygger hela kedjan och kör sina prov (tests/db/delning.txt): uppmätt 12–13 minuter per del på två kärnor,
     # där hela kedjan tog 23. Natten kör hela den odelade kedjan här (28–40 minuter på GitHub), därav 60 (som #881).
     timeout-minutes: 60
-    permissions:
-      contents: read
-      actions: read
     services:
       postgres:
         image: postgres:16
@@ -198,28 +189,15 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          # Qodo på #883: ingen token i git config medan PR-koden körs. Inget steg här använder git mot nätet;
-          # db_ateranvand.py läser bara lokalt (git rev-parse) och får API-token via GH_TOKEN.
+          # Qodo på #883: ingen token i git config medan PR-koden körs. Inget steg här använder git mot nätet.
           persist-credentials: false
-      - name: Samma träd som en grön PR-körning (alternativ C, bara push till main)
-        id: c
-        if: github.event_name == 'push'
-        # Fail-closed: ett fel här ger bara ateranvand=nej, och då körs hela kedjan.
-        continue-on-error: true
-        # Ett hängande API-anrop avbryts; continue-on-error ger då tom utdata och hela kedjan.
-        timeout-minutes: 5
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/db_ateranvand.py --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" --utfil "$GITHUB_OUTPUT"
       # Kastbar testdatabas: inga väntande diskskrivningar vid commit. Inget prov startar om servern, så
       # proven påverkas inte; checkpoints på upp till 270 s drog ut kedjan över tidsgränsen (#755).
       - name: Testdatabasen utan fsync
-        if: steps.c.outputs.ateranvand != 'ja'
         run: >-
           psql -v ON_ERROR_STOP=1 -c "alter system set fsync = off" -c "alter system set synchronous_commit = off"
           -c "alter system set full_page_writes = off" -c "select pg_reload_conf()"
       - name: Alla migrationer och självtesterna i del 1 (natten hela kedjan)
-        if: steps.c.outputs.ateranvand != 'ja'
         env:
           # Natten (schedule) och en manuell körning (workflow_dispatch): alla prov i en följd, som före delningen;
           # annars bara del 1.
@@ -227,28 +205,17 @@ jobs:
           ZEUS_M4A_CI_CONTAINER: ${{ job.services.postgres.id }}
         run: sh tests/db/selftest.sh
       - name: Mandatreglernas lås med två samtidiga sessioner (099)
-        if: steps.c.outputs.ateranvand != 'ja'
         run: sh tests/db/samtidighet_099.sh
       - name: Gemensamt budgettak med två samtidiga sessioner (146)
-        if: steps.c.outputs.ateranvand != 'ja'
         run: sh tests/db/larande_kontroll.sh
       - name: Exakt 5000 kr med två samtidiga reservationer
-        if: steps.c.outputs.ateranvand != 'ja'
         run: sh tests/db/budget_5000_parallel.sh
-      - name: Återanvänt resultat
-        if: steps.c.outputs.ateranvand == 'ja'
-        env:
-          KORNING: ${{ steps.c.outputs.korning }}
-        run: echo "Samma träd testades grönt i $KORNING; hela kedjan körs i natt (schedule)." | tee -a "$GITHUB_STEP_SUMMARY"
 
   databas-del2:
     name: DB-kedjan, del 2 av 2
     runs-on: ubuntu-latest
     # Se del 1. Natten kör inget här: del 1 kör då hela den odelade kedjan.
     timeout-minutes: 40
-    permissions:
-      contents: read
-      actions: read
     services:
       postgres:
         image: postgres:16
@@ -265,32 +232,17 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          # Qodo på #883: ingen token i git config medan PR-koden körs. Inget steg här använder git mot nätet;
-          # db_ateranvand.py läser bara lokalt (git rev-parse) och får API-token via GH_TOKEN.
+          # Qodo på #883: ingen token i git config medan PR-koden körs. Inget steg här använder git mot nätet.
           persist-credentials: false
-      - name: Samma träd som en grön PR-körning (alternativ C, bara push till main)
-        id: c
-        if: github.event_name == 'push'
-        # Fail-closed: ett fel här ger bara ateranvand=nej, och då körs hela kedjan.
-        continue-on-error: true
-        # Ett hängande API-anrop avbryts; continue-on-error ger då tom utdata och hela kedjan.
-        timeout-minutes: 5
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/db_ateranvand.py --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" --utfil "$GITHUB_OUTPUT"
       # Kastbar testdatabas: inga väntande diskskrivningar vid commit. Inget prov startar om servern, så
       # proven påverkas inte; checkpoints på upp till 270 s drog ut kedjan över tidsgränsen (#755).
       - name: Testdatabasen utan fsync
-        if: >-
-          steps.c.outputs.ateranvand != 'ja' && github.event_name != 'schedule'
-          && github.event_name != 'workflow_dispatch'
+        if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
         run: >-
           psql -v ON_ERROR_STOP=1 -c "alter system set fsync = off" -c "alter system set synchronous_commit = off"
           -c "alter system set full_page_writes = off" -c "select pg_reload_conf()"
       - name: Alla migrationer och självtesterna i del 2
-        if: >-
-          steps.c.outputs.ateranvand != 'ja' && github.event_name != 'schedule'
-          && github.event_name != 'workflow_dispatch'
+        if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
         env:
           ZEUS_DB_DEL: "2"
           ZEUS_M4A_CI_CONTAINER: ${{ job.services.postgres.id }}
@@ -298,11 +250,6 @@ jobs:
       - name: Natten kör hela kedjan i del 1
         if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         run: echo "Natten eller en manuell körning kör hela den odelade kedjan i del 1." | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Återanvänt resultat
-        if: steps.c.outputs.ateranvand == 'ja'
-        env:
-          KORNING: ${{ steps.c.outputs.korning }}
-        run: echo "Samma träd testades grönt i $KORNING; hela kedjan körs i natt (schedule)." | tee -a "$GITHUB_STEP_SUMMARY"
 
   databas:
     name: Migrationer och självtester (Postgres 16 med Supabase-stubbar)
@@ -320,35 +267,6 @@ jobs:
         run: |
           echo "del 1: $DEL1, del 2: $DEL2"
           test "$DEL1" = success && test "$DEL2" = success
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        if: github.event_name == 'pull_request'
-        with:
-          # Mergecommiten och dess två föräldrar: HEAD^2 är PR-headen.
-          fetch-depth: 2
-          # Bara lokala git rev-parse nedan; ingen token i git config (Qodo på #883).
-          persist-credentials: false
-      - name: Beviset för main (bara när PR-mergens träd är PR-headens)
-        id: trad
-        if: github.event_name == 'pull_request'
-        env:
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          trad=$(git rev-parse 'HEAD^{tree}')
-          if [ "$(git rev-parse HEAD^2)" = "$PR_HEAD" ] && [ "$(git rev-parse 'HEAD^2^{tree}')" = "$trad" ]; then
-            printf '{"trad":"%s","pr_head":"%s","run_id":%s}\n' "$trad" "$PR_HEAD" "$GITHUB_RUN_ID" > db-trad.json
-            echo "trad=$trad" >> "$GITHUB_OUTPUT"
-          else
-            echo "PR-mergens träd skiljer sig från PR-headens; main kör hela kedjan."
-          fi
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: github.event_name == 'pull_request' && steps.trad.outputs.trad != ''
-        # Ett misslyckat sparande gör bara att main kör hela kedjan.
-        continue-on-error: true
-        with:
-          name: kontrakt-db-trad-${{ steps.trad.outputs.trad }}
-          path: db-trad.json
-          retention-days: 7
-          overwrite: true
 
   vaxel:
     name: Växeln (Edge Function)

@@ -578,19 +578,18 @@ class BkA(unittest.TestCase):
                    "tests/test_contracts.py", "sites-admin/src/css/00-tokens.css", "cloud/pipeline.py"):
             self.assertIsNone(v.c_orsak(ok), ok)
 
-    def test_db_ateranvandningen_och_dess_prov_ar_c(self):
-        """#883 (granskningen M1): skriptet som ensamt avgör om main kör den obligatoriska DB-kedjan
-        (alternativ C), och provet som låser dess fail-closed-beteende, står i C-listan som de andra grindfilerna."""
-        for namn in ("scripts/db_ateranvand.py", "tests/test_db_delning.py"):
-            with self.subTest(namn=namn):
-                self.assertIn(namn, v.C_FILER)
-                self.assertEqual(v.c_orsak(namn), "C-listan: " + namn)
-                self.assertIsNotNone(v.c_orsak(namn.upper()), namn)
-                # En flytt från filen är också C.
-                fil = {"filename": "scripts/annat.py", "previous_filename": namn, "status": "renamed"}
-                self.assertTrue(any(namn in str(t) for t in v.c_traffar([fil])), namn)
-        # Exakta filer, inget prefix: grannarna förblir A.
-        for ok in ("scripts/db_ateranvand_hjalp.py", "tests/test_db_delning_extra.py", "tests/db/delning.txt"):
+    def test_db_delningens_prov_ar_c(self):
+        """#883 (granskningen M1): provet som låser DB-kedjans delning och den obligatoriska kontrollens samlingsjobb
+        står i C-listan som de andra grindfilerna."""
+        namn = "tests/test_db_delning.py"
+        self.assertIn(namn, v.C_FILER)
+        self.assertEqual(v.c_orsak(namn), "C-listan: " + namn)
+        self.assertIsNotNone(v.c_orsak(namn.upper()), namn)
+        # En flytt från filen är också C.
+        fil = {"filename": "tests/annat.py", "previous_filename": namn, "status": "renamed"}
+        self.assertTrue(any(namn in str(t) for t in v.c_traffar([fil])), namn)
+        # Exakt fil, inget prefix: grannarna förblir A.
+        for ok in ("tests/test_db_delning_extra.py", "tests/db/delning.txt"):
             self.assertIsNone(v.c_orsak(ok), ok)
 
 
