@@ -40,23 +40,57 @@ kallor() { $Q -At -d "$1" -c "select md5(pg_get_functiondef('zeus_projektanalys_
         from pg_proc p where p.oid in ('zeus_projektanalys_fortsattning_319(uuid,integer,integer)'::regprocedure, 'zeus_projektanalys_begar(uuid,text)'::regprocedure)) || ' '
   || coalesce(md5(pg_get_functiondef(to_regprocedure('zeus_selftest_fortsattning_nekad_328()'))), 'inget')"; }
 ATTR='{postgres=X/postgres}:postgres:true:v:{search_path=public} {postgres=X/postgres}:postgres:true:s:{search_path=public}'
-# Självtest i kedjan som inte är gröna (328:s eget räknas inte).
+# Självtesten som kan nå de två funktionerna 328 ersätter (CI-tid, #870: tre körningar av alla självtest i kedjan tog
+# för lång tid; hela kedjan prövas med 319 i 319:s block). Kandidaterna: den transitiva slutna mängden av funktioner vars
+# källa innehåller namnet zeus_projektanalys_begar eller zeus_projektanalys_fortsattning_319 (direkt eller genom en delegat), och
+# självtest som nämner en tabell med en trigger vars funktion står i mängden (zeus_agarbeslut: zeus_baslinje_svar och
+# zeus_importbygge_svar). Varje kandidat körs en gång före 328 med track_functions = all; de som faktiskt anropar någon
+# av de två funktionerna (pg_stat_xact_user_functions, räknas också i återrullade deltransaktioner) körs igen efter
+# 328 och efter återställningen. Ett självtest som inte anropar dem kan inte få ett annat utfall av 328.
+SVITER_SQL="with recursive m(n) as (
+    select unnest(array['zeus_projektanalys_begar', 'zeus_projektanalys_fortsattning_319'])
+  union
+    select p.proname::text collate \"default\" from pg_proc p join pg_namespace s on s.oid = p.pronamespace, m
+     where s.nspname = 'public' and p.proname::text <> m.n and strpos(p.prosrc, m.n) > 0),
+  tab as (select distinct c.relname::text r from m join pg_proc p on p.proname = m.n join pg_trigger t on t.tgfoid = p.oid
+            join pg_class c on c.oid = t.tgrelid where not t.tgisinternal)
+  select string_agg(distinct p.proname, ' ') from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+   where s.nspname = 'public' and p.pronargs = 0 and p.proname like 'zeus\_selftest\_%'
+     and p.proname <> 'zeus_selftest_fortsattning_nekad_328'
+     and (p.proname in (select n from m) or exists (select 1 from tab where strpos(p.prosrc, tab.r) > 0))"
+# Kör $2 (självtest) i $1: utfallet (ok/antal eller fel) och hur många anrop av begar och fortsättningen det gjorde.
+kor() {
+  $Q -At -d "$1" -c "begin" -c "set local track_functions = 'all'" \
+     -c "select count(*) filter (where ok is true) || '/' || count(*) from $2()" \
+     -c "select 'anrop:' || coalesce(sum(calls), 0) from pg_stat_xact_user_functions
+          where funcname in ('zeus_projektanalys_begar', 'zeus_projektanalys_fortsattning_319') and schemaname = 'public'" \
+     -c "rollback" 2>/dev/null | grep -v -e '^BEGIN$' -e '^SET$' -e '^ROLLBACK$' | tr '\n' ' ' || true
+}
+rod() { case "$1" in */*\ anrop:*) r=${1%% *}; [ "${r%/*}" = "${r#*/}" ] && [ "$r" != 0/0 ] && return 1 ;; esac; return 0; }
+# Röda bland $2 (lista) i $1.
 roda() {
-  for s in $($Q -At -d "$1" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'
-                                 and proname like 'zeus\_selftest\_%' and proname <> 'zeus_selftest_fortsattning_nekad_328' order by 1"); do
-    r=$($Q -At -d "$1" -c "select count(*) filter (where ok is true) || '/' || count(*) from $s()" 2>/dev/null) || r=fel
-    case "$r" in fel|0/0) printf '%s ' "$s" ;; *) [ "${r%/*}" = "${r#*/}" ] || printf '%s ' "$s" ;; esac
+  for s in $2; do
+    if rod "$(kor "$1" "$s")"; then printf '%s ' "$s"; fi
   done
 }
 st() { $Q -At -d "$1" -c "select string_agg(case when ok then 't' else 'f' end, '' order by n) from (select ok, row_number() over () n from zeus_selftest_fortsattning_nekad_328()) x"; }
 
 # 1. Före-läget: driftens två källor och attribut, inget 328-självtest, och vilka självtest som redan är röda.
 K0=$(kallor "$DB")
+SVITER=$($Q -At -d "$DB" -c "$SVITER_SQL")
+R0=''; RT=''; T=''
+for s in $SVITER; do
+  u=$(kor "$DB" "$s")
+  if rod "$u"; then R0="$R0$s "; fi
+  case "$u" in *anrop:0\ *|*anrop:0) ;; *anrop:*) T="$T$s "; if rod "$u"; then RT="$RT$s "; fi ;; esac
+done
+for s in zeus_selftest_rapport_uppfoljning_319 zeus_selftest_rapport_loppande_318 zeus_selftest_baslinje_263; do
+  case " $T " in *" $s "*) ;; *) fel "$s anropar inte begar eller fortsättningen enligt mätningen: ${T:-inga}" ;; esac
+done
 test "$K0" = "$F319 $B319 $ATTR inget" || fel "driftens källor saknas före 328: $K0"
 test "$($Q -At -d "$DB" -c "select count(*) filter (where ok) || '/' || count(*) from zeus_selftest_rapport_uppfoljning_319()")" = 11/11 \
   || fel '319:s självtest är inte grönt före 328'
-R0=$(roda "$DB")
-echo "328 OK: före-läget: driftens källor ($F319, $B319) och attribut; röda självtest före 328: ${R0:-inga}"
+echo "328 OK: före-läget: driftens källor ($F319, $B319) och attribut; av $(echo $SVITER | wc -w) kandidater anropar $(echo $T | wc -w) begar eller fortsättningen ($T); röda före 328: ${R0:-inga}"
 
 # 2. Stopp innan något ändras: utan 319, med en okänd källa och med en ändrad ACL.
 stopp() {  # $1 databas, $2 fil, $3 väntad text
@@ -165,9 +199,9 @@ test "$($Q -At -d "$DB" -c "select proacl::text from pg_proc where oid = 'zeus_s
   || fel '328:s självtest är öppet för en API-roll'
 test "$($Q -At -d "$DB" -c "select count(*) filter (where ok) || '/' || count(*) from zeus_selftest_rapport_uppfoljning_319()")" = 11/11 \
   || fel "319:s självtest med 328: $($Q -At -d "$DB" -c "select test || ': ' || detalj from zeus_selftest_rapport_uppfoljning_319() where not ok")"
-R1=$(roda "$DB")
-test "$R1" = "$R0" || fel "röda efter 328: ${R1:-inga} (före: ${R0:-inga})"
-echo "328 OK: 328 två gånger: källorna $F328 och $B328 med driftens attribut, självtestet 3/3 utan API-roll, 319:s självtest 11/11, inga nya röda"
+R1=$(roda "$DB" "$T")
+test "$R1" = "$RT" || fel "röda efter 328: ${R1:-inga} (före: ${RT:-inga})"
+echo "328 OK: 328 två gånger: källorna $F328 och $B328 med driftens attribut, självtestet 3/3 utan API-roll, 319:s självtest 11/11, inga nya röda bland de $(echo $T | wc -w) som anropar dem"
 
 # 5. Mutationer: 319:s fortsättning eller 319:s begar tillsammans med 328 gör del 1 röd (del 2 och 3 gröna).
 $Q -d "$DB" -c "create table prov328_def as select 'f' k, pg_get_functiondef('zeus_projektanalys_fortsattning_319(uuid,integer,integer)'::regprocedure) d
@@ -193,8 +227,8 @@ dropdb -- "${DB}_x"
 $Q -d "$DB" -f "$A328" >/dev/null
 test "$(kallor "$DB")" = "$K0" || fel "återställningen gav inte driftens källor: $(kallor "$DB")"
 test "$($Q -At -d "$DB" -c "select count(*) filter (where ok) || '/' || count(*) from zeus_selftest_rapport_uppfoljning_319()")" = 11/11 || fel '319:s självtest efter återställningen'
-R2=$(roda "$DB")
-test "$R2" = "$R0" || fel "röda efter återställningen: ${R2:-inga} (före: ${R0:-inga})"
+R2=$(roda "$DB" "$T")
+test "$R2" = "$RT" || fel "röda efter återställningen: ${R2:-inga} (före: ${RT:-inga})"
 $Q -d "$DB" -f "$A328" >/dev/null
 test "$(kallor "$DB")" = "$K0" || fel 'en andra återställning ändrade källorna'
 echo "328 OK: återställningen ger driftens källor ($F319, $B319) med attributen och tar bort självtestet; en andra gång ingenting; en okänd källa stoppar den"
