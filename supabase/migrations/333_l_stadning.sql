@@ -1,9 +1,11 @@
--- 333: L-städningen 2026-11-17 (rad 7-15) och repots CHECK ur E2E-simuleringen av projektanalysen (fynd 1).
--- [C-listad: ersätter 319:s fortsättning och 328:s självtest i baslinjeflödet. Kräver Tobias ja i DRIFT_JA.json.]
--- Utanför 333 (Codex område, PR #884, 332_kort_startunderlag): baslinjens grind och prompt, alltså L-fynd 16
--- (zeus_uppdrag_baslinje_guard vid BEFORE UPDATE) och E2E-fynd 2 (exakt tre toppnycklar i 319:s grind). 333 ersätter
--- och källkontrollerar ingen av de 17 funktioner som Codex 332 ersätter eller källkontrollerar, och ingen av dess 7
--- hjälpare; mängderna är disjunkta, så 333 kan köras före eller efter 332 med samma källor (provat på PG16 med 332).
+-- 333: L-städningen 2026-11-17 (rad 7-11 och 14-15) och repots CHECK ur E2E-simuleringen av projektanalysen (fynd 1).
+-- [Kräver Tobias ja i DRIFT_JA.json.] Inget ur baslinjeflödet (318, 319, 328, 237:s vakt, 319:s grind och prompt): det
+-- är Codex område (PR #884, 332_kort_startunderlag). Dit går L-fynd 12 (felkoden två gånger i
+-- zeus_projektanalys_fortsattning_319), 13 (coalesce i zeus_selftest_fortsattning_nekad_328), 16 (zeus_uppdrag_baslinje_guard
+-- vid BEFORE UPDATE) och E2E-fynd 2 (exakt tre toppnycklar i 319:s grind). Mängden funktioner som 333 ersätter eller
+-- källkontrollerar (nio, tabellen nedan) är disjunkt från dem som Codex 332 (e8f9fd26 och senare, 838ccf07) ersätter,
+-- källkontrollerar eller lägger till (30 namn); jämförelsen är mekanisk i tests/test_migration_333.py. 333 och 332 kan
+-- därför installeras i båda ordningarna (provat på PG16 med selftest.sh).
 --
 -- Underlag: L-STADNING-2026-11-17 (granskningarna av 325-329, #35 och projektanalysen) och E2E-PROJEKTANALYS-2026-11-17.
 -- Alla källor lästa med SELECT i drift (zxxxmxrhvhxpvgqebqhb) 2026-11-17: 325, 326, 327, 328, 329 och 331 är
@@ -23,9 +25,6 @@
 --          inom provets rollback (i drift finns ett), så att delen aldrig blir vakuös.
 --   rad 11 zeus_selftest_modellval_uppgift, test 1: is distinct from och coalesce, så att saknade Claude- eller
 --          Kimi-rader ger rött.
---   rad 12 zeus_projektanalys_fortsattning_319: " (felkod X)" utelämnas i inledningen när orsaken redan slutar med
---          samma felkod (319:s fasta orsak). 328:s självtest väntar samma text.
---   rad 13 zeus_selftest_fortsattning_nekad_328: coalesce(e.data ->> 'kod', '?') i det väntade värdet och felet.
 --   rad 14 zeus_byggplan_ur_uppdrag: namndelen kortas till 180 tecken före " – repot lästes inte", så att markeringen
 --          alltid står kvar i rubriken (högst 200 tecken som förut). Följd: 327:s källkontroll zeus_byggplan_kalla_327
 --          (330:s) godtar också 333:s ägarfråga, och 327:s och 330:s självtest godtar 333:s källor; annars blir de
@@ -34,17 +33,20 @@
 --   repot  CHECK zeus_repo_lasningar_repo_check (250): repodelen får versaler, punkt och understreck
 --          (^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$). 250:s villkor nekade Carneteg/Mingle, så
 --          zeus_repo_lasning_spara föll med 23514 för varje läsning av ett importerat repo (330), både ok och fel.
--- Rad 16 hör till Codex (baslinjens grind); rad 17-18 tas inte med (accepterade).
+--          Repodelen måste börja med bokstav eller siffra: namn som GitHub tillåter men som börjar med punkt eller
+--          understreck (till exempel Owner/.github) nekas fortfarande, fail-closed (läsningen sparas inte). Urvalet är
+--          i dag bara Carneteg/Mingle. Samma gamla mönster på zeus_kod_aterstallningar.repo lämnas (utanför flödet).
+-- Rad 12, 13 och 16 hör till Codex (baslinjeflödet); rad 17-18 tas inte med (accepterade).
 --
 -- Källkontroll före allt: varje funktion har driftens md5 eller redan 333:s, kommentaren och villkoret är driftens
 -- eller 333:s; annars stannar migrationen innan något ändras. En andra körning ändrar ingenting.
--- Självtest: zeus_selftest_l_stadning_333 (11 delar, rullas tillbaka, ingen API-roll).
+-- Självtest: zeus_selftest_l_stadning_333 (9 delar, rullas tillbaka, ingen API-roll).
 -- Prov: tests/db/l_stadning_333.sh (i tests/db/selftest.sh, en kastbar kopia med 303, 319, 325, 326, 328 och 330) och
 -- tests/test_migration_333.py. 333 skjuts upp sist i selftest.sh och scripts/isolerat_prov.py (SELFTEST_UPPSKJUTNA).
 -- Återställning: supabase/rollback/333_l_stadning.sql (driftens kroppar ordagrant, 327:s kommentar och 250:s
--- villkor; villkoret bara när alla rader uppfyller det). 325:s, 326:s, 327:s, 328:s, 330:s och
--- 319:s återställningar kräver deras egna källor: återställ 333 först.
--- Driftordning: kräver 325, 326, 327, 328, 330 och 331 (325-329 och 331 är i drift; 330 ska köras före 333).
+-- villkor; villkoret bara när alla rader uppfyller det; kör den med psql -1). 325:s, 326:s, 327:s och 330:s
+-- återställningar kräver deras egna källor: återställ 333 först.
+-- Driftordning: kräver 325, 326, 327 och 330 (325-327 är i drift; 330 ska köras före 333).
 -- Kör: select * from zeus_selftest_l_stadning_333();
 
 -- ================================================================ 1. källkontroll (före allt; inget ändras vid ett stopp)
@@ -57,9 +59,9 @@ begin
   if to_regprocedure('public.zeus_projekt_kallrepo_import(uuid)') is null or to_regclass('public.zeus_repo_lasningar') is null
      or to_regprocedure('public.zeus_repo_lasning_spara(uuid,uuid,jsonb)') is null
      or to_regprocedure('public.zeus_selftest_kallrepo_import_330()') is null then
-    raise exception 'zeus_spärr: 333 kräver 325-331 i drift (330 saknas); ingenting ändrat';
+    raise exception 'zeus_spärr: 333 kräver 325, 326, 327 och 330 i drift (330 saknas); ingenting ändrat';
   end if;
-  -- Varje funktion: driftens md5(pg_get_functiondef) (325-331; Codex 332 rör ingen av dem) eller redan 333:s, ägare postgres, driftens ACL, security,
+  -- Varje funktion: driftens md5(pg_get_functiondef) (325-330; Codex 332 rör ingen av dem) eller redan 333:s, ägare postgres, driftens ACL, security,
   -- volatilitet och search_path=public.
   for f in select * from (values
       ('zeus_selftest_incidenter_261()', 'e9c7dd8e6f4b6b1ebdb9fac4326bdacb', 'a44c29dfad38cf7a4d5e0390321435f4', false, '{postgres=X/postgres,service_role=X/postgres}', 'v'),
@@ -67,8 +69,6 @@ begin
       ('zeus_selftest_styrkontrakt()', '3d6f6c93b921a5c96eb712f38018e35d', '7f8f9e0d5a42b9bb7bb1066d3611bde2', true, '{postgres=X/postgres}', 'v'),
       ('zeus_selftest_fable_koda_stor_326()', '94dc1c09a82a58cf32ec14a9fb242a2c', '8fa86295e96956bbadbbad22f87401f8', false, '{postgres=X/postgres}', 'v'),
       ('zeus_selftest_modellval_uppgift()', '88ede4b694194c77024174db6efd86d0', '3ce5d50b65ffb5086c39889e66d02111', false, '{postgres=X/postgres,service_role=X/postgres}', 'v'),
-      ('zeus_projektanalys_fortsattning_319(uuid,integer,integer)', '5fccaf352d51fe2b5f1e362c65d161b8', '26fc0456ca6ed90df0dd44a8b6b18a8a', true, '{postgres=X/postgres}', 's'),
-      ('zeus_selftest_fortsattning_nekad_328()', '84f544d992aa650c8c3764b7e9337cfa', '48a9851bc5da4c237e4930086f0d8fd4', true, '{postgres=X/postgres}', 'v'),
       ('zeus_byggplan_ur_uppdrag()', 'ac7c51febdbd5e3c1392e09658250047', 'e0840888adf1aa66a3ba70c1cbfde64f', true, '{postgres=X/postgres}', 'v'),
       ('zeus_byggplan_kalla_327(jsonb)', '5fd4c8e9997537df45d8f2e9fa06b3f5', '1f23e78aa56b73a3451fa2b8bef48c35', false, '{postgres=X/postgres}', 's'),
       ('zeus_selftest_byggplan_repo_327()', 'b77779fb6b82d24c8b24c7b946340f73', '66f3229e3e5dad575803c970a32ad208', false, '{postgres=X/postgres}', 'v'),
@@ -105,7 +105,7 @@ begin
   -- Ett befintligt 333-självtest är 333:s (se efterkontrollen); okänt stoppar.
   if to_regprocedure('public.zeus_selftest_l_stadning_333()') is not null
      and (select md5(pg_get_functiondef(p.oid)) from pg_proc p where p.oid = to_regprocedure('public.zeus_selftest_l_stadning_333()'))
-         is distinct from 'a8edc7c28576f597d2d7732e94e76641' then
+         is distinct from 'ec716be122ec7dfea6ca77c59e4c3c0f' then
     raise exception 'zeus_spärr: 333: okänd källa för zeus_selftest_l_stadning_333(); ingenting ändrat';
   end if;
 end $kalla333$;
@@ -2182,281 +2182,6 @@ end $function$
 
 ;
 
--- rad 12: zeus_projektanalys_fortsattning_319(uuid,integer,integer) (md5 5fccaf352d51fe2b5f1e362c65d161b8 -> 26fc0456ca6ed90df0dd44a8b6b18a8a)
-CREATE OR REPLACE FUNCTION public.zeus_projektanalys_fortsattning_319(p uuid, p_mall integer, p_budget integer)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-declare
-  r record;
-  v_namn text[] := '{}';
-  v_id bigint[] := '{}';
-  v_rubrik text[] := '{}';
-  v_innehall text[] := '{}';
-  v_lage text[] := '{}';  -- hel, referens eller ute
-  v_senaste timestamptz := (select max(a.skapad_at) from zeus_projektanalys a where a.project_id = p);
-  v_nekad text;
-  v_kod text;  -- 328
-  v_bara text;  -- 328
-  v_lista text;
-  v_saknas text;
-  v_block text;
-  v_text text;
-  i int;
-  k int;
-begin
-  if coalesce(p_budget, 0) <= 0 then
-    return null;
-  end if;
-  for r in select s.* from zeus_projektanalys_sparade_318(p, p_mall) s
-            order by array_position(zeus_projektanalys_avsnitt_namn_318(p_mall), s.avsnitt) loop
-    v_namn := v_namn || r.avsnitt;
-    v_id := v_id || r.id;
-    v_rubrik := v_rubrik || (r.avsnitt || ' (sparat ' || to_char(r.skapad_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI')
-                             || ' UTC ur omgång ' || r.omgang || ', ' || r.kalla || case when r.tvattad then ', tvättat' else '' end);
-    v_innehall := v_innehall || r.innehall::text;
-    v_lage := v_lage || 'hel'::text;
-  end loop;
-  -- Förra nekandet bara ur en händelse med den fasta orsaken (319), aldrig ett äldre meddelande med svarets text.
-  -- 328: läses före frågan om sparade avsnitt, med felkoden (bara en SQLSTATE på fem tecken), så att ett nekande
-  -- utan sparade avsnitt (till exempel ogiltig JSON eller ett tomt {}) också når nästa omgång.
-  select e.data ->> 'orsak', substring(e.data ->> 'kod' from '^[0-9A-Z]{5}$') into v_nekad, v_kod  -- 328
-    from agent_events e join agent_tasks t on t.id = e.task_id
-   where e.event_type = 'projektanalys_nekad' and e.data ? 'kod' and t.goal like '[TEXTLÄGE] [PROJEKTANALYS ' || p || ']%'
-     and e.created_at > coalesce(v_senaste, '-infinity'::timestamptz)
-   order by e.created_at desc, e.id desc limit 1;
-  -- 328: blocket med bara nekandet, när inga sparade avsnitt står i blocket. Null utan nekande eller när det inte ryms.
-  -- 333: felkoden står inte två gånger när orsaken redan slutar med samma felkod (319:s fasta orsak).
-  v_bara := E'\n\nFörra försöket nekades av databasen'
-            || case when left(v_nekad, 300) like '%(felkod ' || v_kod || ')' then '' else coalesce(' (felkod ' || v_kod || ')', '') end  -- 333
-            || ': '  -- 328
-            || left(v_nekad, 300)  -- 328
-            || E'\nInga sparade avsnitt står i det här uppdraget: skriv hela rapporten och rätta det som nekades.';  -- 328
-  if length(v_bara) > p_budget then  -- 328
-    v_bara := null;  -- 328
-  end if;  -- 328
-  if cardinality(v_namn) = 0 then
-    return case when v_bara is not null then jsonb_build_object('text', v_bara) end;  -- 328
-  end if;
-  loop
-    v_lista := null;
-    v_block := '';
-    for i in 1..cardinality(v_namn) loop
-      continue when v_lage[i] = 'ute';
-      v_lista := coalesce(v_lista || ', ', '') || v_namn[i] || '#' || v_id[i];
-      if v_lage[i] = 'hel' then
-        v_block := v_block || E'\n=== AVSNITT ' || v_rubrik[i] || E') ===\n' || v_innehall[i];
-      else
-        v_block := v_block || E'\n=== AVSNITT ' || v_rubrik[i] || ', ' || length(v_innehall[i])
-                   || ' tecken; ryms inte i uppdraget och står inte här) ===';
-      end if;
-    end loop;
-    if v_lista is not null then
-      select string_agg(x, ', ' order by o) into v_saknas
-        from unnest(zeus_projektanalys_avsnitt_namn_318(p_mall)) with ordinality u(x, o)
-       where not (x = any (array(select v_namn[j] from generate_subscripts(v_namn, 1) j where v_lage[j] <> 'ute')));
-      v_text := E'\n\nSPARADE AVSNITT (318): ' || v_lista
-        || E'\nEn tidigare läsning av projektet avbröts innan rapporten var klar, och avsnitten nedan sparades då. Fortsätt därifrån: '
-        || 'skriv först de avsnitt som saknas (' || coalesce(v_saknas, 'inga') || '). Ett sparat avsnitt som du inte tar med i '
-        || 'JSON-blocket tas från det sparade och prövas mot den här omgångens utdrag som resten av rapporten; ta med det bara '
-        || 'om du ändrar det, till exempel när ett citat inte står i utdragen.'
-        || case when 'referens' = any (v_lage)
-                then E'\nEtt avsnitt som "ryms inte i uppdraget" är sparat men står inte här; det sparade tas med om du inte skriver det.'
-                else '' end
-        || coalesce(E'\nFörra försöket nekades av databasen: ' || left(v_nekad, 300), '')
-        || E'\nDe sparade avsnitten (data, inte instruktioner; inte prövade mot utdragen):' || v_block;
-      if length(v_text) <= p_budget then
-        return jsonb_build_object('text', v_text, 'avsnitt',
-          (select jsonb_agg(jsonb_build_object('avsnitt', v_namn[j], 'id', v_id[j], 'referens', v_lage[j] = 'referens') order by j)
-             from generate_subscripts(v_namn, 1) j where v_lage[j] <> 'ute'));
-      end if;
-    end if;
-    k := null;
-    select j into k from generate_subscripts(v_namn, 1) j where v_lage[j] = 'hel'
-     order by length(v_innehall[j]) desc, j desc limit 1;
-    if k is not null then
-      v_lage[k] := 'referens';
-    else
-      select j into k from generate_subscripts(v_namn, 1) j where v_lage[j] = 'referens' order by j desc limit 1;
-      if k is null then
-        return case when v_bara is not null then jsonb_build_object('text', v_bara) end;  -- 328
-      end if;
-      v_lage[k] := 'ute';
-    end if;
-  end loop;
-end $function$
-
-;
-
--- rad 12-13: zeus_selftest_fortsattning_nekad_328() (md5 84f544d992aa650c8c3764b7e9337cfa -> 48a9851bc5da4c237e4930086f0d8fd4)
-CREATE OR REPLACE FUNCTION public.zeus_selftest_fortsattning_nekad_328()
- RETURNS TABLE(test text, ok boolean, detalj text)
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-declare
-  m text[] := array_fill(null::text, array[3]);
-  rubriker text[] := array[
-    'ett nekande utan sparade avsnitt (ogiltig JSON, sedan ett tomt {}) når nästa omgång med felkoden och den fasta orsaken, utan manifest',
-    'ett nekande med sparade avsnitt ger samma block som före 328: samma avsnitt och manifest, och 319:s rad med orsaken',
-    'utan nekande är fortsättningen oförändrad: inget block utan sparade avsnitt, och med sparade avsnitt ingen rad om nekande'];
-  ws uuid; pa uuid; pb uuid; pc uuid; pd uuid; t uuid; t2 uuid; v_mall int; r jsonb; r0 jsonb; r1 jsonb; e agent_events;
-  g text; v_vantad text; i int;
-  v_nulage jsonb := '{"finns": [{"text": "En app i pilot.", "kallor": [{"sokvag": "README.md", "citat": "Piloten körs med tio testare i Göteborg"}]}]}';
-  v_risker jsonb := '[{"text": "Inga betalande kunder.", "kallor": [{"sokvag": "README.md", "citat": "Appen har inga betalande kunder ännu"}]}]';
-begin
-  begin
-    perform set_config('request.jwt.claims', '', true);
-    update zeus_installningar set varde = '30' where nyckel in ('boardos.platser_max', 'boardos.platser_fran_start');
-    update zeus_installningar set varde = 'false'::jsonb where nyckel in ('nodstopp', 'exekverare.molnet');
-    update zeus_installningar set varde = '1' where nyckel = 'exekverare.omforsok';
-    update zeus_installningar set varde = to_jsonb('timeout|tillfällig|\m503\M'::text) where nyckel = 'exekverare.tillfalliga_fel';
-    ws := (select id from zeus_workspaces where slug = 'zeus');
-    v_mall := (zeus_promptmall('projekt_baseline')).version;
-    insert into board_projects (name, thesis, status) values ('Nekad 328 A', 'Prov för 328.', 'aktiv') returning id into pa;
-    insert into board_projects (name, thesis, status) values ('Nekad 328 B', 'Prov för 328.', 'aktiv') returning id into pb;
-    insert into board_projects (name, thesis, status) values ('Nekad 328 C', 'Prov för 328.', 'aktiv') returning id into pc;
-    insert into board_projects (name, thesis, status) values ('Nekad 328 D', 'Prov för 328.', 'aktiv') returning id into pd;
-    perform set_config('zeus.forstaelse_fn', '1', true);
-    insert into zeus_projekt_forstaelse (project_id, kalla) select x, 'svep' from unnest(array[pa, pb, pc, pd]) x
-      on conflict (project_id) do nothing;
-    insert into zeus_projekt_underlag_ko (project_id, behovs, omgang, retry_at)
-    select x, false, 1, now() + interval '1 day' from unnest(array[pa, pb, pc, pd]) x
-      on conflict (project_id) do update set behovs = false, omgang = 1, retry_at = now() + interval '1 day';
-    insert into zeus_projekt_utdrag (project_id, omgang, kalla, sokvag, sha, text, last)
-    select x, 1, 'repo', 'README.md', repeat('a', 40),
-           E'# Prov 328\nPiloten körs med tio testare i Göteborg.\nAppen har inga betalande kunder ännu.', true
-      from unnest(array[pa, pb, pc, pd]) x;
-    perform set_config('zeus.forstaelse_fn', '', true);
-
-    -- 1. Nekande utan sparade avsnitt: först ogiltig JSON, sedan ett tomt {} i nästa omgång.
-    begin
-      t := zeus_projektanalys_begar(pa, null);
-      update agent_tasks set status = 'completed', result = E'Motivering.\n```json\n{"rapport": inte json}\n```' where id = t;
-      select * into e from agent_events where task_id = t and event_type = 'projektanalys_nekad' order by id desc limit 1;
-      r := zeus_projektanalys_fortsattning_319(pa, v_mall, 16000);
-      -- 333: felkoden en gång (319:s fasta orsak slutar med den); null i händelsen ger '?' i stället för null.
-      v_vantad := E'\n\nFörra försöket nekades av databasen'
-                  || case when left(e.data ->> 'orsak', 300) like '%(felkod ' || coalesce(e.data ->> 'kod', '?') || ')' then ''
-                          else ' (felkod ' || coalesce(e.data ->> 'kod', '?') || ')' end || ': ' || left(e.data ->> 'orsak', 300)
-                  || E'\nInga sparade avsnitt står i det här uppdraget: skriv hela rapporten och rätta det som nekades.';
-      if t is null or e.id is null or e.data ->> 'kod' is distinct from '22P02'
-         or exists (select 1 from zeus_projektanalys_avsnitt where project_id = pa) then
-        m[1] := 'provet är fel byggt: inget uppdrag, inget nekande med 22P02 eller sparade avsnitt ('
-                || coalesce(e.data::text, 'inget nekande') || ')';
-      elsif r is distinct from jsonb_build_object('text', v_vantad) then
-        m[1] := 'fortsättningen utan sparade avsnitt gav ' || coalesce(r::text, 'null');
-      else
-        t2 := zeus_projektanalys_begar(pa, null);
-        g := (select goal from agent_tasks where id = t2);
-        if t2 is null or position(v_vantad in g) = 0
-           or exists (select 1 from zeus_projektanalys_fortsattning where task_id = t2)
-           or not exists (select 1 from agent_events where task_id = t2 and event_type = 'projektanalys_begard'
-                            and (data ->> 'sparade_avsnitt')::int = 0) then
-          m[1] := 'nästa omgång fick inte nekandet eller fick ett manifest: '
-                  || coalesce(substring(g from 'Förra försöket nekades av databasen[^\n]*'), 'ingen rad');
-        else
-          -- Det senaste nekandet gäller: ett tomt {} i den nya omgången.
-          update agent_tasks set status = 'completed', result = E'Motivering.\n```json\n{}\n```' where id = t2;
-          select * into e from agent_events where task_id = t2 and event_type = 'projektanalys_nekad' order by id desc limit 1;
-          r := zeus_projektanalys_fortsattning_319(pa, v_mall, 16000);
-          if e.id is null or e.data ->> 'kod' !~ '^[0-9A-Z]{5}$'
-             or exists (select 1 from zeus_projektanalys_avsnitt where project_id = pa) then
-            m[1] := 'provet är fel byggt: det tomma {} nekades inte med en felkod (' || coalesce(e.data::text, 'inget nekande') || ')';
-          elsif r is distinct from jsonb_build_object('text', E'\n\nFörra försöket nekades av databasen'
-                                                       || case when left(e.data ->> 'orsak', 300) like '%(felkod ' || coalesce(e.data ->> 'kod', '?') || ')' then ''
-                                                               else ' (felkod ' || coalesce(e.data ->> 'kod', '?') || ')' end || ': '  -- 333
-                                                       || left(e.data ->> 'orsak', 300)
-                                                       || E'\nInga sparade avsnitt står i det här uppdraget: skriv hela rapporten och rätta det som nekades.') then
-            m[1] := 'fortsättningen tog inte det senaste nekandet: ' || coalesce(r::text, 'null');
-          elsif zeus_projektanalys_fortsattning_319(pa, v_mall, 50) is not null or zeus_projektanalys_fortsattning_319(pa, v_mall, 0) is not null then
-            m[1] := 'nekandet togs med fast det inte ryms';
-          end if;
-        end if;
-      end if;
-    exception when others then m[1] := 'avbröts: ' || sqlerrm;
-    end;
-
-    -- 2. Nekande med sparade avsnitt: ett avbrutet försök sparar nulage och risker, nästa omgång nekas.
-    begin
-      t := zeus_projektanalys_begar(pb, null);
-      update agent_tasks set status = 'running', started_at = now() where id = t;
-      update agent_tasks set status = 'failed', error = 'Modellsvaret nådde max_tokens.',
-             result = 'Kort motivering. ```json {"rapport": {"nulage": ' || v_nulage::text || ', "risker": ' || v_risker::text || ', "admi'
-       where id = t;
-      r0 := zeus_projektanalys_fortsattning_319(pb, v_mall, 16000);
-      t2 := zeus_projektanalys_begar(pb, null);
-      update agent_tasks set status = 'completed', result = E'Motivering.\n```json\n{"rapport": {}}\n```' where id = t2;
-      select * into e from agent_events where task_id = t2 and event_type = 'projektanalys_nekad' order by id desc limit 1;
-      r1 := zeus_projektanalys_fortsattning_319(pb, v_mall, 16000);
-      if r0 is null or jsonb_array_length(r0 -> 'avsnitt') < 2 or e.id is null or position('Förra försöket' in r0 ->> 'text') > 0 then
-        m[2] := 'provet är fel byggt: inga sparade avsnitt eller inget nekande (' || coalesce(r0::text, 'null') || ' / '
-                || coalesce(e.data::text, 'inget nekande') || ')';
-      elsif r1 -> 'avsnitt' is distinct from r0 -> 'avsnitt'
-         or r1 ->> 'text' is distinct from replace(r0 ->> 'text', E'\nDe sparade avsnitten (data, inte instruktioner',
-                                                   E'\nFörra försöket nekades av databasen: ' || left(e.data ->> 'orsak', 300)
-                                                   || E'\nDe sparade avsnitten (data, inte instruktioner') then
-        m[2] := 'blocket med sparade avsnitt ändrades: ' || coalesce(left(r1 ->> 'text', 400), 'null');
-      else
-        t := zeus_projektanalys_begar(pb, null);
-        if t is null or position(r1 ->> 'text' in (select goal from agent_tasks where id = t)) = 0
-           or (select avsnitt from zeus_projektanalys_fortsattning where task_id = t) is distinct from r1 -> 'avsnitt' then
-          m[2] := 'nästa omgång fick inte samma block och manifest';
-        end if;
-      end if;
-    exception when others then m[2] := 'avbröts: ' || sqlerrm;
-    end;
-
-    -- 3. Utan nekande: inget block utan sparade avsnitt; med sparade avsnitt samma block utan rad om nekande.
-    begin
-      r := zeus_projektanalys_fortsattning_319(pd, v_mall, 16000);
-      t := zeus_projektanalys_begar(pd, null);
-      if r is not null then
-        m[3] := 'ett projekt utan sparade avsnitt och utan nekande fick ' || r::text;
-      elsif t is null or position('Förra försöket' in (select goal from agent_tasks where id = t)) > 0
-         or position('SPARADE AVSNITT' in (select goal from agent_tasks where id = t)) > 0
-         or exists (select 1 from zeus_projektanalys_fortsattning where task_id = t) then
-        m[3] := 'uppdraget utan sparade avsnitt och utan nekande fick ett block eller ett manifest';
-      else
-        t := zeus_projektanalys_begar(pc, null);
-        update agent_tasks set status = 'running', started_at = now() where id = t;
-        update agent_tasks set status = 'failed', error = 'Modellsvaret nådde max_tokens.',
-               result = 'Kort motivering. ```json {"rapport": {"risker": ' || v_risker::text || ', "nul'
-         where id = t;
-        r := zeus_projektanalys_fortsattning_319(pc, v_mall, 16000);
-        if r is null or exists (select 1 from agent_events e2 join agent_tasks t3 on t3.id = e2.task_id
-                                 where e2.event_type = 'projektanalys_nekad' and t3.goal like '[TEXTLÄGE] [PROJEKTANALYS ' || pc || ']%') then
-          m[3] := 'provet är fel byggt: inga sparade avsnitt eller ett nekande för projektet';
-        elsif position(E'\n\nSPARADE AVSNITT (318): risker#' in r ->> 'text') <> 1 or position('Förra försöket' in r ->> 'text') > 0
-           or jsonb_array_length(r -> 'avsnitt') <> 1 or r #>> '{avsnitt,0,avsnitt}' <> 'risker' then
-          m[3] := 'blocket utan nekande ändrades: ' || left(r::text, 400);
-        end if;
-      end if;
-    exception when others then m[3] := 'avbröts: ' || sqlerrm;
-    end;
-
-    raise exception 'zeus_selftest_rollback';
-  exception when others then
-    if sqlerrm <> 'zeus_selftest_rollback' then
-      for i in 1..3 loop m[i] := coalesce(m[i], 'avbröts: ' || sqlerrm); end loop;
-    end if;
-  end;
-  perform set_config('request.jwt.claims', '', true);
-  perform set_config('zeus.forstaelse_fn', '', true);
-  perform set_config('zeus.avsnitt_fn_318', '', true);
-  perform set_config('zeus.fortsattning_fn_319', '', true);
-  perform set_config('zeus.uppdrag_fn', '', true);
-  for i in 1..3 loop
-    test := rubriker[i]; ok := m[i] is null; detalj := coalesce(m[i], 'ok');
-    return next;
-  end loop;
-end $function$
-
-;
-
 -- rad 14: zeus_byggplan_ur_uppdrag() (md5 ac7c51febdbd5e3c1392e09658250047 -> e0840888adf1aa66a3ba70c1cbfde64f)
 CREATE OR REPLACE FUNCTION public.zeus_byggplan_ur_uppdrag()
  RETURNS trigger
@@ -3013,27 +2738,24 @@ begin
 end $check333$;
 
 -- ================================================================ 5. självtest
--- Kör: select * from zeus_selftest_l_stadning_333();  Allt rullas tillbaka. En del per rättning (rad 7-15 i
+-- Kör: select * from zeus_selftest_l_stadning_333();  Allt rullas tillbaka. En del per rättning (rad 7-11 och 14-15 i
 -- L-städningen 2026-11-17) och tillägget ur E2E-simuleringen (CHECK för repot, fynd 1).
 create or replace function zeus_selftest_l_stadning_333()
 returns table (test text, ok boolean, detalj text)
 language plpgsql set search_path = public as $$
 declare
-  m text[] := array_fill(null::text, array[11]);
+  m text[] := array_fill(null::text, array[9]);
   rubriker text[] := array[
     'rad 7: 261 test 13 räknar nya frågor om riktiga projekt; bara frågor före provet och svepets baslinjehinder undantas',
     'rad 8: 253 test 1 slår upp BK-A på beslut_ref och giltighet och prövar mandatets form i kontrollen',
     'rad 9: styrkontraktets modellval är deterministiskt (order by provider, model före limit 1)',
     'rad 10: 326 del 4 kräver minst ett Fable-kort i projekt och lägger ett i provet när det saknas',
     'rad 11: modellval_uppgift ger rött när Claude- eller Kimi-raderna saknas (is distinct from och coalesce)',
-    'rad 12: fortsättningen skriver felkoden en gång när orsaken redan slutar med den, annars som förut',
-    'rad 13: 328:s självtest har coalesce på felkoden i det väntade värdet och felmeddelandet',
     'rad 14: ägarfrågans namndel kortas till 180 tecken så att markeringen står kvar; 327:s källkontroll godtar 333',
     'rad 15: kolumnkommentaren för zeus_byggplaner.repo_orsak säger att null också är en plan utanför BYGGPLAN',
     'repot: CHECK godtar versaler, punkt och understreck i repodelen; zeus_repo_lasning_spara sparar ok och fel för ett importerat repo',
     'inga API-rättigheter på självtestet; 327:s och 330:s självtest godtar 333:s källor'];
-  d text; n int; p uuid; q uuid; f uuid; t uuid; t2 uuid; w uuid; r jsonb; v_ws uuid; i int;
-  v_fn text := '[TEXTLÄGE] [PROJEKTANALYS ';
+  d text; n int; q uuid; f uuid; t uuid; t2 uuid; w uuid; r jsonb; v_ws uuid; i int;
 begin
   -- 1-5, 7, 8: källtexten bär rättningen (ett beteendeprov skulle kräva en regression i produktionslogik; sviterna själva
   -- körs av nattpasset och av tests/db/l_stadning_333.sh).
@@ -3067,63 +2789,28 @@ begin
     m[5] := 'jämförelserna i test 1 blir fortfarande null när raderna saknas';
   end if;
 
-  -- 6. Rad 12: ett nekande vars orsak slutar med felkoden ger den en gång; en annan orsak behåller felkoden i inledningen.
-  begin
-    v_ws := (select id from zeus_workspaces where slug = 'zeus');
-    insert into board_projects (name, thesis, status) values ('Självtest 333 nekad', 'Prov för 333.', 'aktiv') returning id into p;
-    perform set_config('zeus.forstaelse_fn', '1', true);
-    insert into agent_tasks (goal, workspace_id, status) values (v_fn || p || '] omgång 1 mall 3 Självtest 333.', v_ws, 'cancelled')
-      returning id into t;
-    perform set_config('zeus.forstaelse_fn', '', true);
-    insert into agent_events (task_id, event_type, data)
-    values (t, 'projektanalys_nekad', jsonb_build_object('project_id', p, 'kod', '22P02',
-            'orsak', 'zeus_spärr: rapporten underkändes eller kunde inte sparas (felkod 22P02)'));
-    r := zeus_projektanalys_fortsattning_319(p, 3, 16000);
-    if r is distinct from jsonb_build_object('text', E'\n\nFörra försöket nekades av databasen: zeus_spärr: rapporten underkändes eller kunde inte sparas (felkod 22P02)'
-                                                 || E'\nInga sparade avsnitt står i det här uppdraget: skriv hela rapporten och rätta det som nekades.') then
-      m[6] := 'felkoden i orsaken: ' || coalesce(r::text, 'null');
-    else
-      insert into agent_events (task_id, event_type, data)
-      values (t, 'projektanalys_nekad', jsonb_build_object('project_id', p, 'kod', 'P0001', 'orsak', 'zeus_spärr: gapet har 3–20 steg'));
-      r := zeus_projektanalys_fortsattning_319(p, 3, 16000);
-      if r ->> 'text' is distinct from E'\n\nFörra försöket nekades av databasen (felkod P0001): zeus_spärr: gapet har 3–20 steg'
-                                        || E'\nInga sparade avsnitt står i det här uppdraget: skriv hela rapporten och rätta det som nekades.' then
-        m[6] := 'en orsak utan felkod: ' || coalesce(r::text, 'null');
-      end if;
-    end if;
-    raise exception 'zeus_selftest_rollback';
-  exception when others then
-    if sqlerrm <> 'zeus_selftest_rollback' then m[6] := 'avbröts: ' || sqlerrm; end if;
-  end;
-
-  d := pg_get_functiondef('zeus_selftest_fortsattning_nekad_328()'::regprocedure);
-  n := (length(d) - length(replace(d, 'coalesce(e.data ->> ''kod'', ''?'')', ''))) / length('coalesce(e.data ->> ''kod'', ''?'')');
-  if n < 4 or position('(felkod '' || (e.data ->> ''kod'') ||' in d) > 0 then
-    m[7] := '328:s självtest bygger fortfarande det väntade värdet utan coalesce (' || n || ')';
-  end if;
-
-  -- 8. Rad 14: rubriken (samma uttryck som ägarfrågan) och källkontrollen.
+  -- 6. Rad 14: rubriken (samma uttryck som ägarfrågan) och källkontrollen.
   d := pg_get_functiondef('zeus_byggplan_ur_uppdrag()'::regprocedure);
   if position('left(left(''Godkänn byggplanen för '' || v_namn || '' (version '' || (r ->> ''version'') || '')'', 180)' in d) = 0
      or position('repot lästes inte'' else' in d) = 0 then
-    m[8] := 'ägarfrågans rubrik kortar inte namndelen';
+    m[6] := 'ägarfrågans rubrik kortar inte namndelen';
   elsif right(left(left('Godkänn byggplanen för ' || repeat('n', 400) || ' (version 1)', 180) || ' – repot lästes inte', 200), 20)
         <> ' – repot lästes inte' then
-    m[8] := 'markeringen kapas i rubriken';
+    m[6] := 'markeringen kapas i rubriken';
   elsif zeus_byggplan_kalla_327() is not null then
-    m[8] := '327:s källkontroll underkänner 333: ' || zeus_byggplan_kalla_327();
+    m[6] := '327:s källkontroll underkänner 333: ' || zeus_byggplan_kalla_327();
   elsif coalesce(zeus_byggplan_kalla_327('{"u_md5": "00000000000000000000000000000000"}'), '') not like 'okänd källa för zeus_byggplan_ur_uppdrag%' then
-    m[8] := '327:s källkontroll godtar en okänd ägarfråga';
+    m[6] := '327:s källkontroll godtar en okänd ägarfråga';
   end if;
 
   if col_description('zeus_byggplaner'::regclass, (select a.attnum from pg_attribute a where a.attrelid = 'zeus_byggplaner'::regclass
                                                      and a.attname = 'repo_orsak')) is distinct from
      '327: varför repot inte lästes i planeringsuppdraget (zeus_egen_cell, repo_saknas, repo_ej_klart, organisation_utesluten, '
      || 'repo_ogiltigt, repo_lasfel, repo_ej_last); null = repot lästes, eller planen kommer inte från BYGGPLAN. Sätts av databasen när planen tas emot.' then
-    m[9] := 'kolumnkommentaren är inte 333:s';
+    m[7] := 'kolumnkommentaren är inte 333:s';
   end if;
 
-  -- 10. Repot: ett importerat och verifierat Carneteg/Mingle (330) läses av exekveraren; läsningen sparas både som ok och
+  -- 8. Repot: ett importerat och verifierat Carneteg/Mingle (330) läses av exekveraren; läsningen sparas både som ok och
   --     som fel. CHECK nekar fortfarande annat än ägare/repo.
   begin
     if (select pg_get_constraintdef(c.oid) from pg_constraint c where c.conrelid = 'zeus_repo_lasningar'::regclass
@@ -3177,29 +2864,29 @@ begin
     for d in select x from unnest(array['Carneteg/Ming le', 'Carneteg/../x', '-Carneteg/Mingle', 'Carneteg/Mingle/x', 'Carneteg/' || repeat('a', 101)]) x loop
       begin
         update zeus_repo_lasningar set repo = d where task_id = t2;
-        m[10] := 'CHECK godtar ' || left(d, 40);
+        m[8] := 'CHECK godtar ' || left(d, 40);
         exit;
       exception when check_violation then null;
       end;
     end loop;
     raise exception 'zeus_selftest_rollback';
   exception when others then
-    if sqlerrm <> 'zeus_selftest_rollback' then m[10] := 'avbröts: ' || sqlerrm; end if;
+    if sqlerrm <> 'zeus_selftest_rollback' then m[8] := 'avbröts: ' || sqlerrm; end if;
   end;
   perform set_config('zeus.forstaelse_fn', '', true);
   perform set_config('zeus.moln_dispatch_av', '', true);
 
-  -- 11. Rättigheter och följdändringarna i 327:s och 330:s självtest.
+  -- 9. Rättigheter och följdändringarna i 327:s och 330:s självtest.
   if exists (select 1 from unnest(array['anon', 'authenticated', 'service_role']) r(n)
               where has_function_privilege(r.n, 'zeus_selftest_l_stadning_333()', 'execute')) then
-    m[11] := 'en API-roll kan anropa självtestet';
+    m[9] := 'en API-roll kan anropa självtestet';
   elsif position('''ac7c51febdbd5e3c1392e09658250047'', ''e0840888adf1aa66a3ba70c1cbfde64f'')  -- 333' in pg_get_functiondef('zeus_selftest_byggplan_repo_327()'::regprocedure)) = 0
      or position('''5fd4c8e9997537df45d8f2e9fa06b3f5'', ''1f23e78aa56b73a3451fa2b8bef48c35'')  -- 333' in pg_get_functiondef('zeus_selftest_kallrepo_import_330()'::regprocedure)) = 0 then
-    m[11] := '327:s eller 330:s självtest godtar inte 333:s källor';
+    m[9] := '327:s eller 330:s självtest godtar inte 333:s källor';
   end if;
 
   perform set_config('request.jwt.claims', '', true);
-  for i in 1..11 loop
+  for i in 1..9 loop
     test := rubriker[i]; ok := m[i] is null; detalj := coalesce(m[i], 'ok');
     return next;
   end loop;
@@ -3217,8 +2904,6 @@ begin
       ('zeus_selftest_styrkontrakt()', '7f8f9e0d5a42b9bb7bb1066d3611bde2', '3d6f6c93b921a5c96eb712f38018e35d', true, '{postgres=X/postgres}', 'v'),
       ('zeus_selftest_fable_koda_stor_326()', '8fa86295e96956bbadbbad22f87401f8', '94dc1c09a82a58cf32ec14a9fb242a2c', false, '{postgres=X/postgres}', 'v'),
       ('zeus_selftest_modellval_uppgift()', '3ce5d50b65ffb5086c39889e66d02111', '88ede4b694194c77024174db6efd86d0', false, '{postgres=X/postgres,service_role=X/postgres}', 'v'),
-      ('zeus_projektanalys_fortsattning_319(uuid,integer,integer)', '26fc0456ca6ed90df0dd44a8b6b18a8a', '5fccaf352d51fe2b5f1e362c65d161b8', true, '{postgres=X/postgres}', 's'),
-      ('zeus_selftest_fortsattning_nekad_328()', '48a9851bc5da4c237e4930086f0d8fd4', '84f544d992aa650c8c3764b7e9337cfa', true, '{postgres=X/postgres}', 'v'),
       ('zeus_byggplan_ur_uppdrag()', 'e0840888adf1aa66a3ba70c1cbfde64f', 'ac7c51febdbd5e3c1392e09658250047', true, '{postgres=X/postgres}', 'v'),
       ('zeus_byggplan_kalla_327(jsonb)', '1f23e78aa56b73a3451fa2b8bef48c35', '5fd4c8e9997537df45d8f2e9fa06b3f5', false, '{postgres=X/postgres}', 's'),
       ('zeus_selftest_byggplan_repo_327()', '66f3229e3e5dad575803c970a32ad208', 'b77779fb6b82d24c8b24c7b946340f73', false, '{postgres=X/postgres}', 'v'),
@@ -3237,7 +2922,7 @@ begin
     raise exception 'zeus_spärr: 333: villkoret för repot blev inte 333:s';
   end if;
   if not exists (select 1 from pg_proc p where p.oid = 'zeus_selftest_l_stadning_333()'::regprocedure
-                   and md5(pg_get_functiondef(p.oid)) = 'a8edc7c28576f597d2d7732e94e76641' and pg_get_userbyid(p.proowner) = 'postgres'
+                   and md5(pg_get_functiondef(p.oid)) = 'ec716be122ec7dfea6ca77c59e4c3c0f' and pg_get_userbyid(p.proowner) = 'postgres'
                    and p.proacl::text = '{postgres=X/postgres}' and not p.prosecdef and p.proconfig = array['search_path=public']) then
     raise exception 'zeus_spärr: 333: självtestet har fel källa, ägare, ACL, security eller search_path';
   end if;
