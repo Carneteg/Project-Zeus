@@ -99,3 +99,19 @@ select set_config('zeus.drift_ja', '323 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Avläsning i drift (Claude, 2026-11-16 cirka 21:47 CET, bara SELECT)
+- **schema_migrations:** 20261116203431 `323_github_prisrad`.
+- **`zeus_github_priser_315`:** två verifierade rader, `ubuntu-latest` och `ubuntu-24.04`, 6,6 öre per minut, giltiga 2026-11-16 00:00 till 2027-02-16 00:00 UTC, källa docs.github.com.
+- **Självtest:** `zeus_selftest_github_prisrad_323` 5/5, md5 `834603ca…`.
+- **Advisors (security):** 23/0/160/1, oförändrade.
+
+## Molnprov efter 323 (Claude, 2026-11-16, bara SELECT)
+- **Molnet på** 20:47:05 UTC (`exekverare.molnet = true`, Tobias "kör 1–3 direkt"). Före: 0 aktiva körningar, reservation 0, 2 giltiga priser.
+- **Första körningen 01c2c61f** (uppdrag FORDELNING-UTFALL):
+  - begärd 20:48:00, startad 20:49:09, klar 20:49:20;
+  - GitHub-run 43953497572 success, ubuntu-latest;
+  - slutavräknad 20:49:40 med kvitto i `zeus_github_kvitton_315` och 323:s prisrad;
+  - kostnad 0,13 kr (2 min × 6,6 öre).
+- **Därefter tre körningar till:** BYGGPLAN klar (0,20 kr) och två PROJEKTANALYS failed i verifieringen (0,20 kr var, grundorsaken utreds). Alla fyra är slutavräknade med kvitto, och reservationen är tillbaka på 0.
+- Samlat kvitto per dygn (Tobias kostnadsbeslut 2026-11-16): samma PR tar med 325.
