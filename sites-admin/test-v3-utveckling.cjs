@@ -179,6 +179,9 @@ const form = (typ, dataset, varden) => ({ dataset: { utvForm: typ, ...dataset },
   assert(h.includes('3 avslutade (omdömena kunde inte läsas)') && h.includes('Avslutat, omdöme okänt') && !h.includes('>Godkänt<'), 'okänt omdöme är aldrig godkänt');
   { const trasig = bas(); trasig.zeus_uppdrag_utfall[0].utfall = 'klar'; s = setup(trasig); await s.ctx.vy(); h = s.h();
     assert(h.includes('Avslutat, omdöme okänt') && !h.includes('>Godkänt<'), 'en rad utanför kontraktet ger okänt omdöme'); }
+  // 331: en baslinje som databasgrinden nekade (kalla baslinjegrind) är underkänd, inte klar och inte okänd.
+  { const nekad = bas(); nekad.zeus_uppdrag_utfall[1].kalla = 'baslinjegrind'; s = setup(nekad); await s.ctx.vy(); h = s.h();
+    assert(h.includes('Avslutat, underkänt') && !h.includes('Avslutat, omdöme okänt'), 'en nekad baslinje visas som underkänd'); }
   s = setup(bas(), { felTabell: 'zeus_arbetslage' }); await s.ctx.vy(); h = s.h();
   assert(h.includes('Arbetsläget kunde inte läsas') && h.includes('Pågår · okänt') && h.includes('Väntar på dig · 2') && !h.includes('Inget pågår just nu'), 'okänt arbetsläge är inte tomt');
   s = setup(bas(), { felTabell: 'zeus_bestallning_status' }); await s.ctx.vy(); h = s.h();

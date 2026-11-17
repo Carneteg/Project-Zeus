@@ -455,6 +455,13 @@
       "citat": "ja till dessa: Läsrätt till importerade Carneteg-repon (Mingle)",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-17: \"ja till dessa: Läsrätt till importerade Carneteg-repon (Mingle)\" (samma svar gav ja till Actions-kostnad 4a + punkt 5 och #35, som inte rör 330). Tobias samma dag: appen Zeus byggare satt till \"Only select repositories\" (Mingle och Project-Zeus) och en regel för main i Carneteg/Mingle (PR krävs, ingen force push, ingen bypass för appen). Underlag: UTREDNING-CARNETEG-LASRATT (bara SELECT i drift 2026-11-17). Carneteg/Project-Zeus ingår inte i beslutet och förblir uteslutet. Avgränsad till SQL 330 med nedanstående SHA256: zeus_projekt_kallrepo_import läggs till (inga rättigheter), zeus_projekt_kallrepo får en andra gren för ett importerat och verifierat Carneteg-repo i appens urval (i dag bara Carneteg/Mingle), zeus_repo_for_uppdrag svarar också \"importerad\" och för en import repo_id (läsaren kräver exakt det id:t, full_name och ingen fork; granskningen av 26e3fc34, M1), 327:s zeus_byggplan_kalla_327 godtar 330:s kallrepo, och självtestet zeus_selftest_kallrepo_import_330 läggs till. Inga nya rättigheter och inga rader ändras. C-listad: cloud/repo_las.py och worker_v1_2.py ska ligga på main före eller samtidigt. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "b892bf07e74b8f54f79f7250fcd6707852414170e01748df239e0b6def4bafb9"
+    },
+    "331": {
+      "datum": "2026-11-17",
+      "citat": "kör enligt ditt förslag",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-17: \"kör enligt ditt förslag\", med uppföljningarna av #864 (M2 i workern, M3 som 328 och ett eget slutläge för en nekad baslinje som inte hamnar i felkön). Underlag: UTREDNING-PROJEKTANALYS-2026-11-17 och GRANSKNING-PROJEKTANALYS-260895e9 (M1), SELECT i drift 2026-11-17. Avgränsad till SQL 331 med nedanstående SHA256: zeus_uppdrag_utfall (292) läser baslinjegrindens senaste händelse som ett fjärde bevis (nekad ger underkand med kalla baslinjegrind; sparad ger inget godkännande), ett partiellt index på agent_events och självtestet zeus_selftest_baslinje_utfall_331. Ingen ny status, inga nya rättigheter, agent_tasks och felkön orörda. Kräver 237, 292 och 319 i drift. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "f84b5f12c719dae9ef6bd9752fbd98bd3e8a9fa2354dd5d44ee185119904fc4d",
+      "rollback_sha256": "bbd6120170924fee5d0609ecf9873d1883824225bdb24ec21ee129fcae316761"
     }
   },
   "readback_environment_audit": {
