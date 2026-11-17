@@ -435,29 +435,52 @@ def _efter_main(zeus, fraga, pr, nr, sjalv, nu, gren):
     return "#%d: main togs in (%s); väntar på CI på den nya headen" % (nr, (ny or "via GitHub")[:7])
 
 
-def _ci(gh, sha):
-    """(läge, röda, pågår): läget och de röda kontrollerna som ci_lage, och om någon kontroll körs på sha."""
+def _ci(gh, sha, nu=None):
+    """(läge, röda, pågår, hängd): läget och de röda kontrollerna som ci_lage, om någon kontroll körs på sha
+    och håller turen, och om den körs men har hängt (granskningen av 5490cd2a, M1). Med nu håller en körning
+    turen bara när den senaste kontrollen på sha startade inom TUR_MAX; utan nu räcker att någon körs."""
     code, svar = gh.get("/commits/%s/check-runs?per_page=100" % sha)
     if code != 200:
-        return "vantar", [], False
+        return "vantar", [], False, False
     runs = svar.get("check_runs") or []
     if not runs:
-        return "vantar", [], False
+        return "vantar", [], False, False
     roda = [r["name"] for r in runs if r.get("status") == "completed" and r.get("conclusion") not in GRON]
     if roda:
-        return "rod", roda, False
+        return "rod", roda, False, False
     if any(r.get("status") != "completed" for r in runs):
-        return "vantar", [], True
-    return "gron", [], False
+        nyligen = nu is None or startad_nyligen(runs, nu)
+        return "vantar", [], nyligen, not nyligen
+    return "gron", [], False, False
 
 
 def ci_lage(gh, sha):
     """'gron', 'vantar' eller 'rod' för alla check runs på exakt den här commiten."""
-    lage, roda, _ = _ci(gh, sha)
+    lage, roda, *_ = _ci(gh, sha)
     return lage, roda
 
 
 # ---------------------------------------------------------------- en uppdatering åt gången (Actions-kostnad punkt 5)
+
+# M1 i granskningen av 5490cd2a: CI som hänger får inte hålla turen för alltid. Samma gräns som DB-jobbets
+# timeout (60 min) plus marginal: har den senaste kontrollen på exakt head startat för längre sedan släpper turen.
+TUR_MAX = datetime.timedelta(minutes=75)
+HANGD = "CI har inte blivit klar inom 75 min efter senaste start och håller inte turen"
+
+
+def startad_nyligen(runs, nu):
+    """Sant när den senaste kontrollen (started_at) bland runs startade inom TUR_MAX före nu. Saknas en läsbar tid
+    räknas körningen som gammal: turen släpps hellre än hålls (det kostar bara CI, aldrig en merge)."""
+    tider = []
+    for r in runs:
+        try:
+            t = datetime.datetime.fromisoformat(str(r.get("started_at")).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if t.tzinfo is not None:
+            tider.append(t)
+    return bool(tider) and nu - max(tider) <= TUR_MAX
+
 
 UPPDATERAD = ": main togs in ("       # står i raden när en gren faktiskt fick main intagen
 TUR_MILJO = "ZEUS_UPPDATERINGSTUR"   # fil i jobbets RUNNER_TEMP som auto_merge.py skriver och verkställaren läser
@@ -469,13 +492,17 @@ class Tur:
     Med strict "branch up to date" gör varje merge alla andra PR:er "behind". Uppdateras alla direkt ger varje
     merge N-1 nya Kontrakt-körningar, men bara en av dem blir mergad innan main rör sig igen. Nu gäller:
 
-      ordning    lägst PR-nummer först (äldst PR först). auto_merge.py körs först i jobbet och tar sina
-                 kandidater i den ordningen, sedan verkställaren sina självbyggda ja-frågor i samma ordning.
+      ordning    ägarens självbyggda ja-frågor går före auto-mergens kandidater (M2 i granskningen av 5490cd2a):
+                 ligger en ja-fråga efter main inom sina 72 timmar tar auto_merge.py inte in main någonstans,
+                 utan verkställaren gör det i samma körning. Inom varje skript gäller lägst PR-nummer först.
+                 Ja-frågan har en gräns (72 timmar, sedan misslyckad); auto-kandidaterna har ingen och väntar.
       på väg     en självbyggd PR i kön som har main intagen och CI som körs på exakt head håller turen. Då
                  uppdateras ingen annan, i något av skripten, förrän den är mergad, har fått röd CI eller har
-                 lämnat kön.
+                 lämnat kön. Turen hålls bara när den senaste kontrollen på head startade inom TUR_MAX (75 min,
+                 M1); CI som hänger släpper turen.
       ingen      den första PR:en efter main (behind eller dirty) i ordningen får main intagen, högst en per
-      på väg     körning. Blir uppdateringen inte av (avvikelse, nekad push, tillfälligt fel) prövas nästa.
+      på väg     körning. Blir uppdateringen inte av (avvikelse, nekad push, tillfälligt fel eller ett undantag,
+                 M3) prövas nästa. Ett undantag loggas och räknas i fel; kor mergar aldrig något.
 
     Mergen ändras inte: en PR som är grön på exakt head och clean mergas som förut, och strict ligger kvar hos
     GitHub, så skyddet är detsamma. En PR som inte står i tur rörs inte och kan uppdateras och mergas manuellt.
@@ -487,6 +514,7 @@ class Tur:
         self.pa_vag = set()      # PR:er med main intagen och CI som körs på headen
         self.efter = {}          # PR-nummer -> funktion som tar in main och ger raden
         self.uppdaterad = None   # PR:en som fick main intagen i den här körningen
+        self.fel = 0             # undantag i kor (M3): loggas som rad, nästa i tur prövas
         if fil:
             try:
                 d = json.loads(Path(fil).read_text(encoding="utf-8"))
@@ -509,7 +537,13 @@ class Tur:
                     % (min(self.pa_vag), vantande)]
         ut = []
         for nr in sorted(self.efter):
-            rad = self.efter[nr]()
+            try:
+                rad = self.efter[nr]()
+            except Exception as e:  # noqa: BLE001  en PR får inte stoppa turen för de andra (M3)
+                self.fel += 1
+                ut.append("#%d: uppdateringen gav ett fel (%s: %s); ingen merge, nästa i tur prövas"
+                          % (nr, type(e).__name__, e))
+                continue
             ut.append(rad)
             if UPPDATERAD in rad:
                 self.uppdaterad = nr
@@ -526,19 +560,27 @@ class Tur:
             pass
 
 
-def sjalv_pa_vag(gh, fragor):
-    """Självbyggda ja-frågor vars PR har main intagen och CI som körs (för auto-mergen, som körs före verkställaren)."""
-    ut = set()
+def sjalv_lage(gh, fragor, nu):
+    """(på väg, efter main) för ägarens självbyggda ja-frågor, för auto-mergen som körs före verkställaren.
+    På väg: PR:en har main intagen och CI som körs och startade inom TUR_MAX (M1). Efter main: PR:en ligger efter
+    main (behind eller dirty) inom 72 timmar efter ja, så verkställaren tar in main i den i samma körning (M2)."""
+    pa_vag, efter = set(), set()
     for f in fragor:
         if f.get("status") != "ja" or not sjalvbygge(f) or type(f.get("pr_nummer")) is not int:
             continue
         code, pr = gh.get("/pulls/%d" % f["pr_nummer"])
-        if (code != 200 or not isinstance(pr, dict) or pr.get("merged") or pr.get("state") != "open"
-                or pr.get("draft") or pr.get("mergeable_state") in ("behind", "dirty")):
+        if code != 200 or not isinstance(pr, dict) or pr.get("merged") or pr.get("state") != "open" or pr.get("draft"):
             continue
-        if _ci(gh, pr["head"]["sha"])[2]:
-            ut.add(f["pr_nummer"])
-    return ut
+        if pr.get("mergeable_state") in ("behind", "dirty"):
+            try:
+                if nu - _besvarad(f) <= VANTA_MAX:
+                    efter.add(f["pr_nummer"])
+            except (KeyError, TypeError, AttributeError, ValueError):
+                pass   # utan läsbart ja tar verkställaren inte in main i den heller
+            continue
+        if _ci(gh, pr["head"]["sha"], nu)[2]:
+            pa_vag.add(f["pr_nummer"])
+    return pa_vag, efter
 
 
 def markera_mergad():
@@ -596,7 +638,7 @@ def hantera(gh, zeus, fraga, nu, gren=None, tur=None):
     if sjalv and (fel := _avvikelse(gren, pr, nr, sjalv)):
         zeus.verkstall(fraga["id"], "misslyckad", _ANDRAD % (nr, head[:7], sjalv["head_sha"][:7], fel))
         return "#%d ändrad efter granskningen" % nr
-    lage, roda, pagar = _ci(gh, head)
+    lage, roda, pagar, hangd = _ci(gh, head, nu)
     besvarad = _besvarad(fraga)
     if lage != "gron":
         if sjalv and pagar and tur is not None:
@@ -606,7 +648,8 @@ def hantera(gh, zeus, fraga, nu, gren=None, tur=None):
                            "PR #%d fick inte grön CI inom 72 timmar efter ditt ja%s." %
                            (nr, (" (röd: " + ", ".join(roda[:5]) + ")") if roda else ""))
             return "#%d gav upp efter 72 h" % nr
-        return "#%d väntar på CI (%s)" % (nr, ", ".join(roda[:5]) or "körs")
+        return "#%d väntar på CI (%s)%s" % (nr, ", ".join(roda[:5]) or "körs",
+                                             "; " + HANGD if sjalv and hangd else "")
 
     if state == "behind":
         # En push med workflowets token startar inte CI, så grenen uppdateras av Claude (som bevakar
@@ -667,6 +710,7 @@ def main():
     except Exception as e:  # noqa: BLE001
         fel += 1
         print("uppdateringen: %s" % e, file=sys.stderr)
+    fel += tur.fel
     return 1 if fel else 0
 
 

@@ -933,6 +933,11 @@ def sjalv_ja(nr, timmar=1):
     return f
 
 
+def startad(minuter):
+    """started_at för en kontroll som startade så många minuter före NU."""
+    return (NU - datetime.timedelta(minutes=minuter)).isoformat().replace("+00:00", "Z")
+
+
 def spr(nr, **kw):
     return pr(number=nr, head={"sha": HEAD, "ref": "zeus/s-11111111-%d" % nr}, **kw)
 
@@ -960,11 +965,58 @@ class EnUppdateringAtGangen(unittest.TestCase):
         ny = "c" * 40
         prs = {351: spr(351, mergeable_state="behind"), 360: spr(360)}
         prs[360]["head"]["sha"] = ny   # main intagen i den granskade headen; CI körs på den nya
-        korande = [{"name": "CI", "status": "in_progress", "conclusion": None}]
+        korande = [{"name": "CI", "status": "in_progress", "conclusion": None, "started_at": startad(10)}]
         gh, z, gren, tur, rader = self.kor(prs, [sjalv_ja(351), sjalv_ja(360)], per_sha={ny: korande})
         self.assertEqual(gren.uppdaterad, [])
         self.assertIn(360, tur.pa_vag)
         self.assertFalse([a for a in gh.anrop if a[0] == "PUT"], "ingen merge utan grön CI på exakt head")
+
+    def test_hangd_ci_haller_inte_turen(self):
+        """M1 (granskningen av 5490cd2a): CI vars senaste kontroll startade för mer än 75 min sedan släpper turen."""
+        ny = "c" * 40
+        for minuter, haller in ((74, True), (76, False), (None, False)):
+            with self.subTest(minuter=minuter):
+                prs = {351: spr(351, mergeable_state="behind"), 360: spr(360)}
+                prs[360]["head"]["sha"] = ny
+                korande = [{"name": "CI", "status": "in_progress", "conclusion": None,
+                            "started_at": startad(minuter) if minuter else None},
+                           {"name": "Lint", "status": "completed", "conclusion": "success",
+                            "started_at": startad(minuter + 5) if minuter else None}]
+                gh, z, gren, tur, rader = self.kor(prs, [sjalv_ja(351), sjalv_ja(360)], per_sha={ny: korande})
+                self.assertEqual((360 in tur.pa_vag, gren.uppdaterad), (haller, [] if haller else [351]))
+                self.assertEqual(v.HANGD in rader[1], not haller)
+                self.assertFalse([a for a in gh.anrop if a[0] == "PUT"], "ingen merge utan grön CI på exakt head")
+
+    def test_undantag_i_en_uppdatering_ger_turen_vidare(self):
+        """M3 (granskningen av 5490cd2a): ett undantag för en PR loggas, nästa i tur prövas, ingen merge."""
+        tur = v.Tur()
+
+        def kastar():
+            raise OSError("git saknas")
+        tur.efter = {1: kastar, 2: lambda: "#2: main togs in (ccccccc); väntar på CI på den nya headen",
+                     3: lambda: self.fail("bara en uppdatering per körning")}
+        rader = tur.kor()
+        self.assertEqual((tur.uppdaterad, tur.fel), (2, 1))
+        self.assertIn("#1: uppdateringen gav ett fel (OSError: git saknas)", rader[0])
+        self.assertIn("ingen merge", rader[0])
+
+    def test_omappat_undantag_fran_git_ger_turen_vidare(self):
+        prs = {351: spr(351, mergeable_state="behind"), 352: spr(352, mergeable_state="behind")}
+        gh, z, gren, tur = FlerGitHub(prs), FakeZeus(), RegistreradGren(prs), v.Tur()
+        orig = gren.uppdatera
+
+        def uppdatera(nr, *a):
+            if nr == 351:
+                raise KeyError("ref")
+            return orig(nr, *a)
+        gren.uppdatera = uppdatera
+        for f in (sjalv_ja(351), sjalv_ja(352)):
+            v.hantera(gh, z, f, NU, gren, tur)
+        rader = tur.kor()
+        self.assertEqual((gren.uppdaterad, tur.uppdaterad, tur.fel), ([352], 352, 1))
+        self.assertIn("#351: uppdateringen gav ett fel (KeyError", rader[0])
+        self.assertEqual(z.skrivet, [])
+        self.assertFalse([a for a in gh.anrop if a[0] == "PUT"])
 
     def test_auto_mergens_lage_i_filen_haller_turen(self):
         for lage in ({"uppdaterad": 551, "pa_vag": []}, {"uppdaterad": None, "pa_vag": [552]}):
@@ -1016,11 +1068,16 @@ class EnUppdateringAtGangen(unittest.TestCase):
         ny = "c" * 40
         prs = {351: spr(351), 360: spr(360, mergeable_state="behind"), 361: spr(361), 362: spr(362, draft=True)}
         prs[351]["head"]["sha"] = ny
-        korande = [{"name": "CI", "status": "queued", "conclusion": None}]
+        korande = [{"name": "CI", "status": "queued", "conclusion": None, "started_at": startad(1)}]
         gh = FlerGitHub(prs, {ny: korande})
         fragor = [sjalv_ja(351), sjalv_ja(360), sjalv_ja(361), sjalv_ja(362), dict(fraga("vantar"), pr_nummer=351),
                   dict(fraga("ja"), pr_nummer=351)]
-        self.assertEqual(v.sjalv_pa_vag(gh, fragor), {351})
+        self.assertEqual(v.sjalv_lage(gh, fragor, NU), ({351}, {360}))
+        # M2: en ja-fråga efter main räknas bara inom sina 72 timmar (därefter ger verkställaren upp den).
+        self.assertEqual(v.sjalv_lage(gh, [sjalv_ja(360, timmar=73)], NU), (set(), set()))
+        # M1: hängd CI (senaste start för mer än 75 min sedan) håller inte turen.
+        gh = FlerGitHub(prs, {ny: [dict(korande[0], started_at=startad(90))]})
+        self.assertEqual(v.sjalv_lage(gh, [sjalv_ja(351)], NU), (set(), set()))
 
 
 class WorkflowKostnad(unittest.TestCase):

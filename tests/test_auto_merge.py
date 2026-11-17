@@ -1,8 +1,10 @@
 """286: auto-merge inom mandat (#556, ombyggd efter #681). Varje villkor med ett positivt och ett negativt fall,
 kvalitetskvittot ur CI, C-listan lika med AUTONOMI.md, revert-flödet och workflowet."""
 import base64
+import contextlib
 import datetime
 import importlib.util
+import io
 import os
 import re
 import shutil
@@ -965,6 +967,11 @@ class WorkflowUndantag(unittest.TestCase):
 
 # ---------------------------------------------------------------- Actions-kostnad punkt 5: en uppdatering åt gången
 
+def startad(minuter):
+    """started_at för en kontroll som startade så många minuter före NU."""
+    return (NU - datetime.timedelta(minutes=minuter)).isoformat().replace("+00:00", "Z")
+
+
 class TurGren(GodkandGren):
     """Gren som godtar headen och registrerar varje uppdatering; avvisa_nr ger avvikelse vid uppdateringen."""
 
@@ -1025,8 +1032,8 @@ class SeriellUppdatering(unittest.TestCase):
 
     def test_en_pr_pa_vag_haller_turen(self):
         ny = "c" * 40
-        korande = [dict(r, status="in_progress", conclusion=None) if r["name"] == am.OBLIGATORISKA[0] else r
-                   for r in GRONA]
+        korande = [dict(r, status="in_progress", conclusion=None, started_at=startad(10))
+                   if r["name"] == am.OBLIGATORISKA[0] else r for r in GRONA]
         prs = {551: pr(mergeable_state="behind"), 552: pr(head={"sha": ny})}
         gh, skriv, z, gren = self.miljo(prs, checks_per_sha={ny: korande})
         gren.heads[552] = ny
@@ -1035,6 +1042,74 @@ class SeriellUppdatering(unittest.TestCase):
         self.assertEqual(tur.pa_vag, {552})
         self.assertEqual(skriv.puts(), [], "ingen merge utan grön CI på exakt head")
         self.assertNotIn(("verifierad_head", "f552", ny), z.anrop)
+
+    def test_hangd_ci_haller_inte_turen(self):
+        """M1 (granskningen av 5490cd2a): den senaste kontrollen startade för mer än 75 min sedan: turen släpps."""
+        ny = "c" * 40
+        for minuter, haller in ((74, True), (76, False), (None, False)):
+            with self.subTest(minuter=minuter):
+                korande = [dict(r, status="in_progress", conclusion=None,
+                                started_at=startad(minuter) if minuter else None)
+                           if r["name"] == am.OBLIGATORISKA[0] else r for r in GRONA]
+                prs = {551: pr(mergeable_state="behind"), 552: pr(head={"sha": ny})}
+                gh, skriv, z, gren = self.miljo(prs, checks_per_sha={ny: korande})
+                gren.heads[552] = ny
+                with contextlib.redirect_stdout(io.StringIO()) as ut:
+                    _, tur = self.kor(gh, skriv, z, gren)
+                self.assertEqual(tur.pa_vag, {552} if haller else set())
+                self.assertEqual([u[0] for u in gren.uppdaterad], [] if haller else [551])
+                self.assertEqual(v.HANGD in ut.getvalue(), not haller)
+                self.assertEqual(skriv.puts(), [], "ingen merge utan grön CI på exakt head")
+
+    def test_agarens_ja_efter_main_gar_fore_auto_kandidaterna(self):
+        """M2 (granskningen av 5490cd2a): kandidat #550 och ja #10 ligger efter main. Auto-mergen tar inte in main;
+        verkställaren tar in den i #10 i samma körning. En ja-fråga som passerat 72 timmar går inte före."""
+        for timmar, auto_tar in ((1, False), (73, True)):
+            with self.subTest(timmar=timmar):
+                ja = {"id": "q10", "pr_nummer": 10, "status": "ja",
+                      "besvarad_at": (NU - datetime.timedelta(hours=timmar)).isoformat(),
+                      "zeus_sjalvbygge_pr": {"order_id": ORDER, "head_sha": R}}
+                gh, skriv, z, gren = self.miljo({550: pr(mergeable_state="behind")}, fragor=[ja])
+                gh.prs[10] = pr(number=10, mergeable_state="behind")
+                fil = os.path.join(tempfile.mkdtemp(), "tur.json")
+                with contextlib.redirect_stdout(io.StringIO()):
+                    kod, tur = self.kor(gh, skriv, z, gren, v.Tur(fil))
+                self.assertEqual(kod, 0)
+                self.assertEqual([u[0] for u in gren.uppdaterad], [550] if auto_tar else [])
+                las = v.Tur(fil)
+                self.assertEqual((las.uppdaterad, las.pa_vag), (550 if auto_tar else None, set()))
+                if not auto_tar:
+                    las.efter[10] = lambda: "#10: main togs in (ccccccc); väntar på CI på den nya headen"
+                    las.kor()
+                    self.assertEqual(las.uppdaterad, 10, "verkställaren tar in main i ja-frågan samma körning")
+                self.assertEqual(skriv.puts(), [])
+
+    def test_undantag_i_en_uppdatering_ger_turen_vidare(self):
+        """M3 (granskningen av 5490cd2a): ett omappat undantag för #551 loggas, #552 prövas, ingen merge, felkod 1."""
+        prs = {551: pr(mergeable_state="behind"), 552: pr(mergeable_state="behind")}
+        gh, skriv, z, gren = self.miljo(prs)
+        orig = gren.uppdatera
+
+        def uppdatera(nr, *a):
+            if nr == 551:
+                raise OSError("node saknas")
+            return orig(nr, *a)
+        gren.uppdatera = uppdatera
+        with contextlib.redirect_stdout(io.StringIO()) as ut:
+            kod, tur = self.kor(gh, skriv, z, gren)
+        self.assertEqual((kod, [u[0] for u in gren.uppdaterad], tur.uppdaterad), (1, [552], 552))
+        self.assertIn("#551: uppdateringen gav ett fel (OSError: node saknas)", ut.getvalue())
+        self.assertEqual(skriv.puts(), [])
+
+    def test_redo_kandidater_mergas_lagst_pr_nummer_forst(self):
+        """L4 (granskningen av 5490cd2a): sorteringen av kandidaterna (_ordning), oavsett databasens ordning."""
+        for ordning in ([553, 551, 552], [551, 553], [552, 551]):
+            with self.subTest(ordning=ordning):
+                gh, skriv, z, gren = self.miljo({nr: pr() for nr in ordning})
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.kor(gh, skriv, z, gren)
+                self.assertEqual([p[1] for p in skriv.puts()], ["/pulls/551/merge"])
+        self.assertEqual(sorted([{"pr_nummer": "x"}, {"pr_nummer": 9}, {}], key=am._ordning)[0], {"pr_nummer": 9})
 
     def test_saknad_ci_haller_inte_turen(self):
         # Inga obligatoriska kontroller alls på headen: ingen körning är på väg, turen går vidare.
@@ -1047,7 +1122,7 @@ class SeriellUppdatering(unittest.TestCase):
 
     def test_verkstallarens_sjalvbyggda_ja_pa_vag_haller_turen(self):
         ny = "c" * 40
-        korande = [dict(GRONA[0], status="queued", conclusion=None)]
+        korande = [dict(GRONA[0], status="queued", conclusion=None, started_at=startad(1))]
         sjalv = {"id": "q1", "pr_nummer": 560, "status": "ja", "zeus_sjalvbygge_pr": {"order_id": ORDER, "head_sha": R}}
         prs = {551: pr(mergeable_state="behind")}
         gh, skriv, z, gren = self.miljo(prs, fragor=[sjalv], checks_per_sha={ny: korande})

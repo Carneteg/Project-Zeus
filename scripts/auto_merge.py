@@ -29,8 +29,10 @@ Villkoren, i den ordning de prövas:
   en i taget  högst en merge per körning.
   i tur       main tas in i högst en gren åt gången (Actions-kostnad punkt 5, Tobias ja 2026-11-17): kandidaterna
               prövas i fast ordning, lägst PR-nummer (äldst PR) först. Bara den första som ligger efter main får main
-              intagen, och bara när ingen självbyggd PR redan har main intagen och CI som körs (v.Tur). Övriga väntar
-              orörda och kan uppdateras och mergas manuellt. Mergen och dess villkor ovan är oförändrade.
+              intagen, och bara när ingen självbyggd PR redan har main intagen och CI som startade inom 75 min körs
+              (v.Tur, v.TUR_MAX) och ingen av ägarens självbyggda ja-frågor ligger efter main inom sina 72 timmar
+              (de går före; verkställaren tar in main i dem i samma körning). Övriga väntar orörda och kan
+              uppdateras och mergas manuellt. Mergen och dess villkor ovan är oförändrade.
 
 Sedan: zeus_automerge_besluta (frågan blir ja med "Zeus beslutade inom mandat", ett leveranskvitto registreras),
 squash-merge med exakt head med appen Zeus byggare, zeus_automerge_mergad (mergens sha på kvittot, så att
@@ -444,7 +446,7 @@ def _uppdatera(gren, pr, nr, granskad):
     return "#%d: main togs in (%s); väntar på CI på den nya headen" % (nr, (ny or "via GitHub")[:7])
 
 
-def hantera(gh, skriv, zeus, k, gren, tur=None):
+def hantera(gh, skriv, zeus, k, gren, tur=None, nu=None):
     """En kandidat. Mergar bara när alla villkor håller; annars en rad med orsaken och ingen ändring.
     Med tur (kor) tas main inte in direkt: kandidaten ställs i kön och Tur.kor tar in main i nästa i tur."""
     nr, granskad = k.get("pr_nummer"), k.get("granskad_head")
@@ -498,7 +500,12 @@ def hantera(gh, skriv, zeus, k, gren, tur=None):
     lage, detalj = ci_lage(gh, head)
     if lage != "gron":
         if tur is not None and lage == "vantar" and detalj.startswith("körs"):
-            tur.pa_vag.add(nr)   # main intagen och CI körs: den håller turen
+            # main intagen och CI körs: den håller turen, men bara om CI startade nyligen (M1, v.TUR_MAX)
+            if v.startad_nyligen(kontrollkorningar(gh, head) or [],
+                                 nu or datetime.datetime.now(datetime.timezone.utc)):
+                tur.pa_vag.add(nr)
+            else:
+                detalj += "; " + v.HANGD
         return "#%d väntar: CI %s på %s (%s)" % (nr, "röd" if lage == "rod" else "inte klar", head[:7], detalj)
     if pr.get("mergeable") is not True or state != "clean":
         return "#%d väntar: merge-läget är %s" % (nr, state)
@@ -701,7 +708,7 @@ def kor(gh, skriv, zeus, gren, nu, tur=None):
     mergad = False
     for k in sorted(zeus.kandidater(), key=_ordning):
         try:
-            rad = hantera(gh, skriv, zeus, k, gren, tur)
+            rad = hantera(gh, skriv, zeus, k, gren, tur, nu)
             print("auto-merge: " + rad.removeprefix(MERGAD))
             if rad.startswith(MERGAD):
                 mergad = True
@@ -715,9 +722,17 @@ def kor(gh, skriv, zeus, gren, nu, tur=None):
         # Punkt 5: main tas in i högst en gren, och bara när ingen självbyggd PR redan är på väg.
         try:
             if tur.efter and not tur.pa_vag:
-                tur.pa_vag |= v.sjalv_pa_vag(gh, zeus.fragor())
+                pa_vag, ja_efter = v.sjalv_lage(gh, zeus.fragor(), nu)
+                tur.pa_vag |= pa_vag
+                if ja_efter and not tur.pa_vag:
+                    # M2: ägarens ja går före (72-timmarsgränsen); verkställaren tar in main i samma körning.
+                    print("auto-merge: en uppdatering åt gången: ägarens ja %s ligger efter main och går före; "
+                          "%s väntar" % (", ".join("#%d" % n for n in sorted(ja_efter)),
+                                         ", ".join("#%d" % n for n in sorted(tur.efter))))
+                    tur.efter.clear()
             for rad in tur.kor():
                 print("auto-merge: " + rad)
+            fel += tur.fel
         except Exception as e:  # noqa: BLE001
             fel += 1
             print("auto-merge: uppdateringen: %s" % e, file=sys.stderr)
