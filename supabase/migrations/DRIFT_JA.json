@@ -462,6 +462,13 @@
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-17: \"kör enligt ditt förslag\", med uppföljningarna av #864 (M2 i workern, M3 som 328 och ett eget slutläge för en nekad baslinje som inte hamnar i felkön). Underlag: UTREDNING-PROJEKTANALYS-2026-11-17 och GRANSKNING-PROJEKTANALYS-260895e9 (M1), SELECT i drift 2026-11-17. Avgränsad till SQL 331 med nedanstående SHA256: zeus_uppdrag_utfall (292) läser baslinjegrindens senaste händelse som ett fjärde bevis (nekad ger underkand med kalla baslinjegrind; sparad ger inget godkännande), ett partiellt index på agent_events och självtestet zeus_selftest_baslinje_utfall_331. Ingen ny status, inga nya rättigheter, agent_tasks och felkön orörda. Kräver 237, 292 och 319 i drift. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "f84b5f12c719dae9ef6bd9752fbd98bd3e8a9fa2354dd5d44ee185119904fc4d",
       "rollback_sha256": "bbd6120170924fee5d0609ecf9873d1883824225bdb24ec21ee129fcae316761"
+    },
+    "333": {
+      "datum": "2026-11-17",
+      "citat": "PLATSHÅLLARE: Tobias ja till 333 saknas ännu (fylls i med hans ordagranna svar före drift)",
+      "kalla": "Platshållare: posten fylls i med Tobias ordagranna ja (citat, datum och källa) innan 333 körs i drift. Underlag: L-STADNING-2026-11-17 (rad 7-15; rad 16 hör till Codex 332, rad 17-18 accepteras) och E2E-PROJEKTANALYS-2026-11-17 (fynd 1; fynd 2 hör till Codex 332), SELECT i drift 2026-11-17. Avgränsad till SQL 333 med nedanstående SHA256: elva funktioner ur 319, 325, 326, 327, 328 och 330 ersätts med driftens kroppar plus ändringar märkta 333 (samma signatur, ägare, ACL, security och search_path), kommentaren på zeus_byggplaner.repo_orsak, CHECK zeus_repo_lasningar_repo_check godtar versaler, punkt och understreck i repodelen, och självtestet zeus_selftest_l_stadning_333 läggs till. Ingen av Codex 332:s funktioner (baslinjens grind och prompt) rörs. Inga nya rättigheter. Kräver 325-331 i drift, 330 inräknad. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "f978d079c70fd259ea255a638caafe0e48739258193fb066085632bf26f455d1",
+      "rollback_sha256": "f27617f3453c3e434c1fdd1b78dc0c92f83e702c3814731aa4815f3b7d244b1a"
     }
   },
   "readback_environment_audit": {

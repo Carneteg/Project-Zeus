@@ -118,7 +118,7 @@ class Migration328(unittest.TestCase):
         # 328 kräver 319, som skjuts upp; 325 och 326 står kvar sist (test_migration_326).
         u = ip.SELFTEST_UPPSKJUTNA
         self.assertLess(u.index("319_rapport_uppfoljning.sql"), u.index("328_fortsattning_nekad.sql"))
-        self.assertEqual(u[-2:], ("325_robusta_sjalvtester.sql", "326_fable_bort_koda_stor.sql"))
+        self.assertEqual(u[-3:-1], ("325_robusta_sjalvtester.sql", "326_fable_bort_koda_stor.sql"))  # 333 sist
         bas = [f for f in ip.bas_ordning(str(ROOT), 328, "328_fortsattning_nekad.sql") if f]
         self.assertIn("supabase/migrations/319_rapport_uppfoljning.sql", bas)
         self.assertNotIn("supabase/migrations/328_fortsattning_nekad.sql", bas)
