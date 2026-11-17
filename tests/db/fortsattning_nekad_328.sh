@@ -6,7 +6,9 @@
 # med en okänd källa och med en ändrad ACL stoppar 328 innan något ändras. Samma fixtur före och efter 328 i samma
 # transaktion: med sparade avsnitt (med och utan nekande) och utan både avsnitt och nekande är svaret och målet exakt
 # 319:s; utan sparade avsnitt men med nekande ger 319 inget och 328 raden med felkoden och den fasta orsaken, utan
-# manifest. 328 två gånger: självtestet 3/3, 319:s självtest 11/11 och inga nya röda självtest i kedjan. Mutationer:
+# manifest; sparade avsnitt som inte ryms (budget 300) och ett nekande ger med 319 inget och med 328 raden ensam, utan
+# manifest (avsteget). 328 två gånger: självtestet 3/3, 319:s självtest 11/11 och inga nya röda bland de självtest i
+# kedjan som enligt mätningen före 328 anropar begar eller fortsättningen. Mutationer:
 # 319:s fortsättning eller 319:s begar tillsammans med 328 gör del 1 röd. Återställningen ger driftens två källor
 # ordagrant och tar bort självtestet; en andra gång ändrar ingenting; en okänd källa stoppar den. 328 igen ger 3/3.
 set -eu
@@ -24,7 +26,9 @@ F328=5fccaf352d51fe2b5f1e362c65d161b8
 B328=21ccfd5339357469f2c2943e44116151
 S328=84f544d992aa650c8c3764b7e9337cfa
 TMP=$(mktemp -d)
-cleanup() { dropdb --if-exists -- "$DB" || true; dropdb --if-exists -- "${DB}_x" || true; rm -rf "$TMP"; }
+MATNING=''
+cleanup() { if [ -n "$MATNING" ]; then kill "$MATNING" 2>/dev/null || true; fi
+  dropdb --if-exists -- "$DB" || true; dropdb --if-exists -- "${DB}_x" || true; dropdb --if-exists --force -- "${DB}_m" || true; rm -rf "$TMP"; }
 trap cleanup EXIT
 Q="psql -X -v ON_ERROR_STOP=1 -q"
 fel() { echo "328 FEL: $1" >&2; exit 1; }
@@ -40,24 +44,21 @@ kallor() { $Q -At -d "$1" -c "select md5(pg_get_functiondef('zeus_projektanalys_
         from pg_proc p where p.oid in ('zeus_projektanalys_fortsattning_319(uuid,integer,integer)'::regprocedure, 'zeus_projektanalys_begar(uuid,text)'::regprocedure)) || ' '
   || coalesce(md5(pg_get_functiondef(to_regprocedure('zeus_selftest_fortsattning_nekad_328()'))), 'inget')"; }
 ATTR='{postgres=X/postgres}:postgres:true:v:{search_path=public} {postgres=X/postgres}:postgres:true:s:{search_path=public}'
-# Självtesten som kan nå de två funktionerna 328 ersätter (CI-tid, #870: tre körningar av alla självtest i kedjan tog
-# för lång tid; hela kedjan prövas med 319 i 319:s block). Kandidaterna: den transitiva slutna mängden av funktioner vars
-# källa innehåller namnet zeus_projektanalys_begar eller zeus_projektanalys_fortsattning_319 (direkt eller genom en delegat), och
-# självtest som nämner en tabell med en trigger vars funktion står i mängden (zeus_agarbeslut: zeus_baslinje_svar och
-# zeus_importbygge_svar). Varje kandidat körs en gång före 328 med track_functions = all; de som faktiskt anropar någon
-# av de två funktionerna (pg_stat_xact_user_functions, räknas också i återrullade deltransaktioner) körs igen efter
-# 328 och efter återställningen. Ett självtest som inte anropar dem kan inte få ett annat utfall av 328.
-SVITER_SQL="with recursive m(n) as (
-    select unnest(array['zeus_projektanalys_begar', 'zeus_projektanalys_fortsattning_319'])
-  union
-    select p.proname::text collate \"default\" from pg_proc p join pg_namespace s on s.oid = p.pronamespace, m
-     where s.nspname = 'public' and p.proname::text <> m.n and strpos(p.prosrc, m.n) > 0),
-  tab as (select distinct c.relname::text r from m join pg_proc p on p.proname = m.n join pg_trigger t on t.tgfoid = p.oid
-            join pg_class c on c.oid = t.tgrelid where not t.tgisinternal)
-  select string_agg(distinct p.proname, ' ') from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+# Självtesten som når de två funktionerna 328 ersätter (CI-tid, #870: tre körningar av alla självtest i kedjan tog för
+# lång tid; hela kedjan prövas med 319 i 319:s block). Granskningen av 328, L4: urvalet är inte statiskt. Alla självtest
+# i kedjan (nollställiga zeus_selftest_*, utom 328:s eget) körs en gång före 328 med track_functions = all, i en egen
+# kopia medan steg 2 och 3 körs; de som faktiskt anropar någon av de två funktionerna (pg_stat_xact_user_functions,
+# räknas också i återrullade deltransaktioner, alltså också via en trigger eller en delegat som självtestet inte själv
+# nämner) körs igen efter 328 och efter återställningen. Ett självtest som inte anropar dem kan inte få ett annat utfall
+# av 328. Mätningen kostar ungefär en körning av alla självtest (cirka 100 s på PG16 lokalt), delvis samtidigt med steg
+# 2 och 3.
+# Granskningen av 328, L5: katalogsviterna (till exempel zeus_selftest_rattigheter och
+# zeus_selftest_search_path_konstanter) anropar inte begar eller fortsättningen och körs därför inte om här efter 328.
+# De täcks med 328 installerad av det isolerade provet (scripts/isolerat_prov.py kör alla zeus_selftest_* före och
+# efter migrationen) och av nattkörningen i drift (322:s pass, zeus_natt.command, som kör hela självtestkatalogen).
+SVITER_SQL="select string_agg(p.proname, ' ' order by p.proname) from pg_proc p join pg_namespace s on s.oid = p.pronamespace
    where s.nspname = 'public' and p.pronargs = 0 and p.proname like 'zeus\_selftest\_%'
-     and p.proname <> 'zeus_selftest_fortsattning_nekad_328'
-     and (p.proname in (select n from m) or exists (select 1 from tab where strpos(p.prosrc, tab.r) > 0))"
+     and p.proname <> 'zeus_selftest_fortsattning_nekad_328'"
 # Kör $2 (självtest) i $1: utfallet (ok/antal eller fel) och hur många anrop av begar och fortsättningen det gjorde.
 kor() {
   $Q -At -d "$1" -c "begin" -c "set local track_functions = 'all'" \
@@ -75,22 +76,31 @@ roda() {
 }
 st() { $Q -At -d "$1" -c "select string_agg(case when ok then 't' else 'f' end, '' order by n) from (select ok, row_number() over () n from zeus_selftest_fortsattning_nekad_328()) x"; }
 
-# 1. Före-läget: driftens två källor och attribut, inget 328-självtest, och vilka självtest som redan är röda.
+# 1. Före-läget: driftens två källor och attribut, inget 328-självtest, och vilka självtest som redan är röda. Alla
+# självtest mäts i kopian ${DB}_m (samma läge som $DB) medan steg 2 och 3 körs; utfallet läses före steg 4.
 K0=$(kallor "$DB")
-SVITER=$($Q -At -d "$DB" -c "$SVITER_SQL")
-R0=''; RT=''; T=''
-for s in $SVITER; do
-  u=$(kor "$DB" "$s")
-  if rod "$u"; then R0="$R0$s "; fi
-  case "$u" in *anrop:0\ *|*anrop:0) ;; *anrop:*) T="$T$s "; if rod "$u"; then RT="$RT$s "; fi ;; esac
-done
-for s in zeus_selftest_rapport_uppfoljning_319 zeus_selftest_rapport_loppande_318 zeus_selftest_baslinje_263; do
-  case " $T " in *" $s "*) ;; *) fel "$s anropar inte begar eller fortsättningen enligt mätningen: ${T:-inga}" ;; esac
-done
 test "$K0" = "$F319 $B319 $ATTR inget" || fel "driftens källor saknas före 328: $K0"
 test "$($Q -At -d "$DB" -c "select count(*) filter (where ok) || '/' || count(*) from zeus_selftest_rapport_uppfoljning_319()")" = 11/11 \
   || fel '319:s självtest är inte grönt före 328'
-echo "328 OK: före-läget: driftens källor ($F319, $B319) och attribut; av $(echo $SVITER | wc -w) kandidater anropar $(echo $T | wc -w) begar eller fortsättningen ($T); röda före 328: ${R0:-inga}"
+SVITER=$($Q -At -d "$DB" -c "$SVITER_SQL")
+createdb --template="$DB" -- "${DB}_m"
+( for s in $SVITER; do printf '%s %s\n' "$s" "$(kor "${DB}_m" "$s")"; done >"$TMP/matning"; echo klar >"$TMP/matning_klar" ) &
+MATNING=$!
+matning() {  # Väntar in mätningen (steg 1) och sätter R0 (röda), T (anropar) och RT (röda bland T).
+  wait "$MATNING" || true
+  test -f "$TMP/matning_klar" || fel 'mätningen av självtesten avbröts'
+  dropdb -- "${DB}_m"
+  R0=''; RT=''; T=''
+  while read -r s u; do
+    if rod "$u"; then R0="$R0$s "; fi
+    case "$u" in *anrop:0\ *|*anrop:0) ;; *anrop:*) T="$T$s "; if rod "$u"; then RT="$RT$s "; fi ;; esac
+  done <"$TMP/matning"
+  test "$(wc -l <"$TMP/matning")" -eq "$(echo $SVITER | wc -w)" || fel 'mätningen gav inte en rad per självtest'
+  for s in zeus_selftest_rapport_uppfoljning_319 zeus_selftest_rapport_loppande_318 zeus_selftest_baslinje_263; do
+    case " $T " in *" $s "*) ;; *) fel "$s anropar inte begar eller fortsättningen enligt mätningen: ${T:-inga}" ;; esac
+  done
+  echo "328 OK: före-läget: driftens källor ($F319, $B319) och attribut; av alla $(echo $SVITER | wc -w) självtest anropar $(echo $T | wc -w) begar eller fortsättningen ($T); röda före 328: ${R0:-inga}"
+}
 
 # 2. Stopp innan något ändras: utan 319, med en okänd källa och med en ändrad ACL.
 stopp() {  # $1 databas, $2 fil, $3 väntad text
@@ -171,9 +181,56 @@ begin
   end loop;
 end $l$;
 SQL
-u1=$({ echo 'begin;'; cat "$TMP/fixtur.sql" "$TMP/las.sql"; echo 'rollback;'; } | $Q -At -d "$DB" 2>&1) || true
+# Avsteget (granskningen av 328, L1): B har sparade avsnitt och ett nekande, men bara cirka 300 tecken kvar åt blocket.
+# Utdragen fylls med paddfiler så att begar räknar fram exakt 300 (taket 90 000 minus målet utan block); längden på
+# målet bekräftar att budgeten blev 300. Avsnitten ryms då inte ens som referenser: 319 ger inget block, 328 bara raden
+# om nekandet ({"text"}, inget manifest) och begar sparar inget manifest.
+cat > "$TMP/avsteg.sql" <<'SQL'
+do $a$
+declare
+  v_p uuid := (select x.p from prov328 x where x.namn = 'B');
+  v_mall int := (zeus_promptmall('projekt_baseline')).version;
+  v_tak int := 90000;  -- standarddjup (319)
+  v_budget int := 300;
+  r16 jsonb; r jsonb; t uuid; g text; e agent_events; v_vantad text;
+  v_huvud int := length(E'\n=== REPO: pad01.md (dddddddddddd) ===\n\n');  -- avskiljare, rubrik och radslut per fil
+  kvar int; m int;
+begin
+  r16 := zeus_projektanalys_fortsattning_319(v_p, v_mall, 16000);
+  t := zeus_projektanalys_begar(v_p, null);
+  g := (select goal from agent_tasks where id = t);
+  update agent_tasks set status = 'cancelled' where id = t;
+  kvar := v_tak - v_budget - (length(g) - coalesce(length(r16 ->> 'text'), 0));
+  m := ceil(kvar::numeric / (12000 + v_huvud));
+  perform set_config('zeus.forstaelse_fn', '1', true);
+  insert into zeus_projekt_utdrag (project_id, omgang, kalla, sokvag, sha, text, last)
+  select v_p, 1, 'repo', 'pad' || lpad(gs.k::text, 2, '0') || '.md', repeat('d', 40),
+         repeat('x', (kvar - m * v_huvud) / m + case when gs.k = 1 then (kvar - m * v_huvud) % m else 0 end), true
+    from generate_series(1, m) gs(k) order by gs.k;
+  perform set_config('zeus.forstaelse_fn', '', true);
+  t := zeus_projektanalys_begar(v_p, null);
+  g := (select goal from agent_tasks where id = t);
+  select ev.* into e from agent_events ev join agent_tasks x on x.id = ev.task_id
+   where ev.event_type = 'projektanalys_nekad' and ev.data ? 'kod' and x.goal like '[TEXTLÄGE] [PROJEKTANALYS ' || v_p || ']%'
+   order by ev.created_at desc, ev.id desc limit 1;
+  v_vantad := E'\n\nFörra försöket nekades av databasen (felkod ' || (e.data ->> 'kod') || '): ' || left(e.data ->> 'orsak', 300)
+              || E'\nInga sparade avsnitt står i det här uppdraget: skriv hela rapporten och rätta det som nekades.';
+  r := zeus_projektanalys_fortsattning_319(v_p, v_mall, v_budget);
+  raise notice 'avsteg:%:%:%:%:%:%:%',
+    case when jsonb_typeof(r16 -> 'avsnitt') = 'array' and e.id is not null then 'avsnitt' else 'fixturfel' end,
+    case when r is null then 'null' when r = jsonb_build_object('text', v_vantad) then 'rad' else 'annat' end,
+    length(g) - (v_tak - v_budget),
+    case when position(v_vantad in g) > 0 then 'rad' when position('Förra försöket' in g) > 0 or position('SPARADE AVSNITT' in g) > 0
+         then 'annat' else 'ingen' end,
+    case when exists (select 1 from zeus_projektanalys_fortsattning where task_id = t) then 'manifest' else 'inget' end,
+    (select data ->> 'sparade_avsnitt' from agent_events where task_id = t and event_type = 'projektanalys_begard'),
+    length(v_vantad);
+  update agent_tasks set status = 'cancelled' where id = t;
+end $a$;
+SQL
+u1=$({ echo 'begin;'; cat "$TMP/fixtur.sql" "$TMP/las.sql" "$TMP/avsteg.sql"; echo 'rollback;'; } | $Q -At -d "$DB" 2>&1) || true
 # Samma fixtur med 328 installerad före läsningen, i samma transaktion (återställd efteråt).
-u2=$({ echo 'begin;'; cat "$TMP/fixtur.sql" "$M328"; echo; cat "$TMP/las.sql"; echo 'rollback;'; } | $Q -At -d "$DB" 2>&1) || true
+u2=$({ echo 'begin;'; cat "$TMP/fixtur.sql" "$M328"; echo; cat "$TMP/las.sql" "$TMP/avsteg.sql"; echo 'rollback;'; } | $Q -At -d "$DB" 2>&1) || true
 j=$(printf '%s\n' "$u1" | grep -o 'las:.*' || true)
 j2=$(printf '%s\n' "$u2" | grep -o 'las:.*' || true)
 test "$(printf '%s\n' "$j" | grep -c '^las:')" = 4 && test "$(printf '%s\n' "$j2" | grep -c '^las:')" = 4 \
@@ -188,6 +245,15 @@ case "$(printf '%s\n' "$j" | grep '^las:D:')" in *':inget:ingen rad') ;; *) fel 
 case "$(printf '%s\n' "$j" | grep '^las:A:')" in "las:A:$($Q -At -d "$DB" -c "select md5('null')"):"*':inget:ingen rad') ;; *) fel "A fick något med 319: $(printf '%s\n' "$j" | grep '^las:A:')" ;; esac
 case "$(printf '%s\n' "$j2" | grep '^las:A:')" in *':inget:Förra försöket nekades av databasen (felkod '?????'): zeus_spärr: '*) ;; *) fel "A fick inte nekandet med 328: $(printf '%s\n' "$j2" | grep '^las:A:')" ;; esac
 echo "328 OK: samma fixtur: B (avsnitt och nekande), C (avsnitt) och D (inget) exakt som 319; A (nekande utan avsnitt) får med 328 $(printf '%s\n' "$j2" | grep '^las:A:' | sed 's/.*:inget://')"
+a1=$(printf '%s\n' "$u1" | grep -o 'avsteg:.*' || true)
+a2=$(printf '%s\n' "$u2" | grep -o 'avsteg:.*' || true)
+case "$a1" in 'avsteg:avsnitt:null:0:ingen:inget:0:'[0-9]*) ;; *) fel "avsteget med 319 (väntat inget block vid budget 300): ${a1:-$(printf '%s\n' "$u1" | grep ERROR | head -1)}" ;; esac
+n=${a1##*:}
+test "$n" -le 300 || fel "raden om nekandet är $n tecken, fler än budgeten 300 (fixturen är fel byggd)"
+test "$a2" = "avsteg:avsnitt:rad:$n:rad:inget:0:$n" || fel "avsteget med 328 (väntat bara raden, inget manifest): ${a2:-$(printf '%s\n' "$u2" | grep ERROR | head -1)}"
+echo "328 OK: avsteget: sparade avsnitt som inte ryms (budget 300) och ett nekande ger med 319 inget block och med 328 bara raden om nekandet ($n tecken, {\"text\"}); begar sparar inget manifest"
+
+matning
 
 # 4. 328 två gånger: källorna, självtestet 3/3, 319:s självtest 11/11, inga nya röda.
 $Q -d "$DB" -f "$M328" >/dev/null

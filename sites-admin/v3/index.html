@@ -1073,6 +1073,7 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 #ckSkal.ck-modern .ck-work-now,#ckSkal.ck-modern .ck-work-last,#ckSkal.ck-modern .ck-work-next{overflow-wrap:anywhere;font-size:12px}
 #ckSkal.ck-modern .ck-work-now{color:var(--text)}
 #ckSkal.ck-modern .ck-work-last,#ckSkal.ck-modern .ck-work-next{color:var(--dampad)}
+#ckSkal.ck-modern .ck-work-repo{color:var(--varning)}
 #ckSkal.ck-modern .ck-work-next{margin-top:auto;padding-top:10px;border-top:1px solid var(--ck-line)}
 #ckSkal.ck-modern .ck-work-now b,#ckSkal.ck-modern .ck-work-last b,#ckSkal.ck-modern .ck-work-next b{font-size:10px;font-weight:600;letter-spacing:.55px;text-transform:uppercase;margin-right:5px}
 #ckSkal.ck-modern .ck-extra{border:1px solid var(--ck-line);border-radius:18px;margin-top:16px;padding:12px 16px;background:var(--ck-panel)}
@@ -2320,7 +2321,7 @@ async function lasStannaIds(ko){
  const ko2=new Map(ko.map(r=>[r.id,r]));
  const stanna=new Set(rader.filter(a=>a.typ==='merge_pr'&&a.status==='vantar'&&UUID_RE.test(a.project_id||'')&&ko2.get(a.id)?.project_id===a.project_id).map(a=>a.id));
  const text=v=>typeof v==='string'?v.trim():'';
- const vid=new Map(rader.filter(a=>ko2.has(a.id)).map(a=>[a.id,{ja:text(a.vid_ja),nej:text(a.vid_nej),detaljer:text(a.detaljer)}]));
+ const vid=new Map(rader.filter(a=>ko2.has(a.id)).map(a=>[a.id,{ja:text(a.vid_ja),nej:text(a.vid_nej),detaljer:text(a.detaljer),byggplan:UUID_RE.test(a.byggplan_id||'')}]));
  const larm=rader.filter(a=>a.typ==='ovrigt'&&LARM_AV.has(a.fragat_av)&&a.status==='vantar'&&ko2.has(a.id)).map(a=>a.id);
  const baslinje=new Set(rader.filter(a=>a.bunt==='baslinje'&&a.status==='vantar'&&ko2.has(a.id)).map(a=>a.id));
  return {stanna,vid,larm,baslinje,olast};
@@ -2422,6 +2423,9 @@ function beslutDetaljHtml(r){
   +(r.forfaller_at?f('Förfaller',esc(tid(r.forfaller_at))):'')+(r.belopp_sek!=null?f('Belopp',esc(kr(r.belopp_sek))):'')+'</div>';
  if(r.projekt)h+='<div class="cockpit-sektion">Projekt</div><p>'+esc(r.projekt)+'</p>';
  h+='<div class="cockpit-sektion">Frågan</div><p><b>'+esc(r.rubrik)+'</b></p>'+(r.beskrivning?'<p class="dampad beslut-fulltext">'+esc(r.beskrivning)+'</p>':'');
+ // 327 L-a: byggplanens fråga (230/327). Databasen skriver rubriken och texten fram till "Motivering:" (med en
+ // inledande OBS-rad när repot inte lästes); motiveringen och delarnas titlar är modellens text och kan likna en OBS-rad.
+ if(vid.byggplan)h+='<p class="dampad" data-byggplan-kalla>Bara rubriken och början kommer från databasen: en första OBS-rad om repot (när repot inte lästes) och "Zeus föreslår … kr.". Texten efter "Motivering:" och delarnas titlar är modellens förslag; en OBS-rad där är inte databasens markering.</p>';
  if(vid.ja||vid.nej)h+='<div class="cockpit-sektion">Vad svaret betyder</div><div class="lada-vid">'
   +(vid.ja?'<p class="vid-ja"><b>Ja betyder:</b> '+esc(vid.ja)+'</p>':'')+(vid.nej?'<p class="vid-nej"><b>Nej betyder:</b> '+esc(vid.nej)+'</p>':'')+'</div>';
  if(beslutStanna.has(r.id))h+='<p class="dampad">Du kan också svara Ja, och stanna efter denna del: projektet pausas vid nästa säkra punkt innan svaret sparas.</p>';
@@ -10157,6 +10161,11 @@ function ckArbetsbild(d={},now=Date.now()){
    :latestLog?{text:latestLog.status==='klar'?'Modellanrop avslutat':'Modellanrop misslyckades',time:ckArbIso(latestLog.updated_at||latestLog.created_at)}
    :{text:'Inget arbetssteg registrerat i lästa källor',time:null};
   if(terminal)latest={text:state==='failed'?'Körningen misslyckades':state==='cancelled'?'Körningen avbröts':'Körningen avslutad · leverans ej verifierad',time:ckArbIso(t?.completed_at||row?.klar_at||end?.created_at)||latest.time};
+  // 327 L-c: byggplan_utan_repo skrivs när uppdraget läggs och ersätts genast av senare steg som senaste händelse.
+  // Varningen läses därför bland alla uppdragets lästa händelser (den senaste av dem) och står kvar tills uppdraget
+  // är avslutat, alltså tills planen finns; därefter bär arbetsrummet och ägarfrågan den.
+  const repoEvent=terminal?null:ev.find(e=>e.event_type==='byggplan_utan_repo'||e.event_type==='repo_lasning_ej_bunden');
+  const repoWarning=repoEvent?{text:ckArbEventText(repoEvent),time:ckArbIso(repoEvent.created_at)}:null;
   const ownOrder=taskId?(a?.order||[]).filter(o=>o.task_id===taskId&&o.project_id===projectId).sort((x,y)=>String(y.uppdaterad_at).localeCompare(String(x.uppdaterad_at)))[0]:null;
   const later=ownOrder&&!oldA&&a?.orderCoverageComplete!==false?(a?.order||[]).filter(o=>o.project_id===projectId&&o.plan_id&&o.plan_id===ownOrder.plan_id&&o.del_nr>ownOrder.del_nr&&o.status==='planerad').sort((x,y)=>x.del_nr-y.del_nr)[0]:null;
   const next=later?{text:'Planerad del '+later.del_nr+': '+ckArbText(later.titel||'Utan titel')+' · ordning och modell ej bekräftade',state:'planned',model:null,taskId:later.task_id||null}
@@ -10172,7 +10181,7 @@ function ckArbetsbild(d={},now=Date.now()){
    &&ckArbKostnad(r.kostnad_sek)!==null):null;
   const costSek=costRun?ckArbKostnad(costRun.kostnad_sek)
    :taskId&&logCoverageComplete&&ll.length===0&&costRow?ckArbKostnad(costRow.cost_sek):null;
-  tasks.push({id:taskId?'task:'+taskId:id,taskId,projectId,title:t?ckArbTitel(t):via==='svar'?'Svar i projektdialog':ownOrder?.titel?ckArbText(ownOrder.titel):'Uppdrag utan beskrivning',provider:lastModel?.provider||null,model:lastModel?.model||null,modelState:lastModel?'observed':'unknown',modelHistory,historyPartial:!logCoverageComplete,costSek,role,status,state,active,terminal,signalAt,latest,next,source:t?'agent_tasks':'zeus_trad_korningar',sources:[...(t?['agent_tasks']:[]),...(rr.length?['zeus_trad_korningar']:[]),...(ev.length?['agent_events']:[]),...(actual.length?['zeus_vaxel_log']:[])],stale:!current||working&&!fresh(signalAt),reason,orderStatus:ownOrder?.status||null,runIds:[...new Set(rr.map(r=>r.kalla+':'+r.korning_id))]});
+  tasks.push({id:taskId?'task:'+taskId:id,taskId,projectId,title:t?ckArbTitel(t):via==='svar'?'Svar i projektdialog':ownOrder?.titel?ckArbText(ownOrder.titel):'Uppdrag utan beskrivning',provider:lastModel?.provider||null,model:lastModel?.model||null,modelState:lastModel?'observed':'unknown',modelHistory,historyPartial:!logCoverageComplete,costSek,role,status,state,active,terminal,signalAt,latest,repoWarning,next,source:t?'agent_tasks':'zeus_trad_korningar',sources:[...(t?['agent_tasks']:[]),...(rr.length?['zeus_trad_korningar']:[]),...(ev.length?['agent_events']:[]),...(actual.length?['zeus_vaxel_log']:[])],stale:!current||working&&!fresh(signalAt),reason,orderStatus:ownOrder?.status||null,runIds:[...new Set(rr.map(r=>r.kalla+':'+r.korning_id))]});
  }
  const rank={working:0,unknown:1,waiting:2,queued:3,failed:4,completed:5,cancelled:6};
  tasks.sort((x,y)=>rank[x.state]-rank[y.state]||(ckArbTid(y.latest.time)||0)-(ckArbTid(x.latest.time)||0)||x.id.localeCompare(y.id));
@@ -11438,6 +11447,7 @@ function ckArbetsKort(d,t){
   +'<span class="ck-work-status '+(t.state==='unknown'?'okand':t.state==='waiting'?'blockerad':'')+'">'+esc(CK_ARBETSLAGE[t.state]||t.status)+(t.signalAt?' · '+esc(ckSedanText(new Date(t.signalAt).toISOString())):'')+'</span>'
   +'<span class="ck-work-now"><b>Nu</b> '+esc(t.title||'Uppdrag utan beskrivning')+(t.reason?'<small>'+esc(t.reason)+'</small>':'')+'</span>'
   +'<span class="ck-work-last"><b>Senast</b> '+esc(latest.text||'Inget resultat rapporterat')+'</span>'
+  +(t.repoWarning?'<span class="ck-work-last ck-work-repo" role="note"><b>Repo</b> '+esc(t.repoWarning.text)+'</span>':'')
   +'<span class="ck-work-next"><b>Härnäst</b> '+esc(next.text||'Ingen nästa uppgift registrerad')+(next.state==='planned'?'<small>Planerad · modell väljs vid start</small>':'')+'</span></button>';
 }
 function ckFoljArbetet(d,filter=null){

@@ -185,6 +185,16 @@ check('327: repot kunde inte läsas visas som varning med orsaken',()=>{
   const m=project(d);assert.equal(by(m,A).latest.text,text);
  }
 });
+check('327 L-c: repovarningen står kvar tills planen finns, också när senare steg är senaste händelse',()=>{
+ const varning='Varning: repot kunde inte läsas: Zeus egen kod läses inte av planeringen';
+ const d=base();d.arbetsunderlag.handelser=[{id:9,task_id:A,event_type:'byggplan_utan_repo',data:{orsak:'zeus_egen_cell'},created_at:iso(5)},event(10,A,1),event(2,B),event(3,C)];
+ let m=project(d);
+ assert.equal(by(m,A).latest.text,'Resultat från arbetssteg · steg 2','senaste händelsen är ett senare steg');
+ assert.equal(by(m,A).repoWarning.text,varning);assert.equal(by(m,A).repoWarning.time,iso(5));
+ assert.equal(by(m,B).repoWarning,null,'ett uppdrag utan varning får ingen');
+ const klar=base();klar.arbetsunderlag.handelser=d.arbetsunderlag.handelser;klar.jobb.uppdrag[0]=task(A,P,'completed');klar.arbetsunderlag.uppdrag[0]=task(A,P,'completed');
+ m=project(klar);assert.equal(by(m,A).terminal,true);assert.equal(by(m,A).repoWarning,null,'när planen finns bär arbetsrummet och ägarfrågan varningen');
+});
 (async()=>{
  const db=fakeDb({agent_tasks:[task(A,P),task(B,P,'pending'),task(C,Z,'completed')],agent_events:[event(1,A),event(2,C)],zeus_byggorder:[]}),c=env(db),r=await c.read([C]);
  assert(r.taskSourceAvailable&&r.eventSourceAvailable&&r.orderSourceAvailable);assert.equal(r.uppdrag.length,3);assert.equal(r.uppdrag.find(t=>t.id===C).status,'completed');
