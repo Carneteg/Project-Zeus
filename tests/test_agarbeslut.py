@@ -1172,6 +1172,7 @@ class WorkflowKostnad(unittest.TestCase):
 
 def natt(id_, slut, event="schedule", timmar=10, **kw):
     r = {"id": id_, "event": event, "head_branch": "main", "status": "completed", "conclusion": slut,
+         "head_sha": "%040x" % id_,
          "created_at": (NU - datetime.timedelta(hours=timmar)).isoformat().replace("+00:00", "Z")}
     r.update(kw)
     return r
@@ -1180,11 +1181,15 @@ def natt(id_, slut, event="schedule", timmar=10, **kw):
 class NattGitHub(FlerGitHub):
     """FlerGitHub med körningarna av Kontrakt på main per event, eller (kod, svar) för ett fel."""
 
-    def __init__(self, prs, natten):
+    def __init__(self, prs, natten, pa_main=("ahead",)):
         super().__init__(prs)
-        self.natten = natten
+        self.natten, self.pa_main = natten, pa_main
 
     def get(self, path):
+        if path.startswith("/compare/") and path.endswith("...main"):
+            self.anrop.append(("GET", path))
+            sha = path[len("/compare/"):-len("...main")]
+            return 200, {"status": self.pa_main[0] if sha != "%040x" % 8 else self.pa_main[-1]}
         m = re.match(r"^/actions/workflows/kontrakt\.yml/runs\?event=(\w+)&branch=main&status=completed&per_page=1$",
                      path)
         if m:
@@ -1198,31 +1203,31 @@ class PausVidRodNatt(unittest.TestCase):
     """Verkställaren mergar och tar in main i självbyggda PR:er: vid röd natt rörs de inte. Claudes PR:er med
     Tobias ja verkställs som förut."""
 
-    def kor(self, natten, fragor, prs):
-        gh, z = NattGitHub(prs, natten), FakeZeus()
+    def kor(self, natten, fragor, prs, nu=NU, pa_main=("ahead",)):
+        gh, z = NattGitHub(prs, natten, pa_main), FakeZeus()
         z.fragor = lambda: list(fragor)
         gren, tur = RegistreradGren(prs), v.Tur()
         ut = io.StringIO()
         with contextlib.redirect_stdout(ut):
-            kod = v.kor(gh, z, NU, gren, tur)
+            kod = v.kor(gh, z, nu, gren, tur)
         return kod, gh, z, gren, ut.getvalue()
 
-    def sjalv(self, natten, state="clean"):
-        return self.kor(natten, [sjalv_ja(351)], {351: spr(351, mergeable_state=state)})
+    def sjalv(self, natten, state="clean", **kw):
+        return self.kor(natten, [sjalv_ja(351)], {351: spr(351, mergeable_state=state)}, **kw)
 
     def puts(self, gh):
         return [a for a in gh.anrop if a[0] == "PUT"]
 
-    def assert_pausad(self, natten):
-        kod, gh, z, gren, ut = self.sjalv(natten)
+    def assert_pausad(self, natten, **kw):
+        kod, gh, z, gren, ut = self.sjalv(natten, **kw)
         self.assertEqual((self.puts(gh), z.skrivet, z.mergade), ([], [], []), ut)
         self.assertIn("paus vid röd natt", ut)
-        _, gh2, z2, gren2, ut2 = self.sjalv(natten, "behind")
+        _, gh2, z2, gren2, ut2 = self.sjalv(natten, "behind", **kw)
         self.assertEqual((gren2.uppdaterad, self.puts(gh2)), ([], []), "ingen intagning av main")
         return ut
 
-    def assert_mergad(self, natten):
-        kod, gh, z, gren, ut = self.sjalv(natten)
+    def assert_mergad(self, natten, **kw):
+        kod, gh, z, gren, ut = self.sjalv(natten, **kw)
         self.assertEqual(len(self.puts(gh)), 1, ut)
         self.assertEqual(z.mergade, [(ORDER, HEAD)])
         return ut
@@ -1249,11 +1254,36 @@ class PausVidRodNatt(unittest.TestCase):
         self.assert_pausad({"schedule": [natt(7, "failure", timmar=10)],
                             "workflow_dispatch": [natt(8, "success", event="workflow_dispatch", timmar=12)]})
 
-    def test_claudes_pr_med_tobias_ja_paverkas_inte(self):
+    def test_claudes_pr_med_tobias_ja_paverkas_inte_men_loggas(self):
+        """L2: Claudes PR med Tobias ja mergas också vid röd natt, med en tydlig rad i loggen."""
         kod, gh, z, gren, ut = self.kor({"schedule": [natt(7, "failure")]}, [fraga()], {351: spr(351)})
         self.assertEqual(len(self.puts(gh)), 1)
         self.assertEqual(z.skrivet[0][1], "verkstalld")
+        self.assertIn("röd natt: mergar ändå på Tobias ja #351", ut)
+        # Grön natt: ingen sådan rad. Ingen merge (röd CI): natten läses inte alls.
+        _, _, _, _, ut = self.kor({"schedule": [natt(7, "success")]}, [fraga()], {351: spr(351)})
+        self.assertNotIn("mergar ändå", ut)
+        gh = NattGitHub({351: spr(351)}, {"schedule": [natt(7, "failure")]})
+        gh.per_sha = {HEAD: [dict(GRONA[0], conclusion="failure")]}
+        z = FakeZeus()
+        z.fragor = lambda: [fraga()]
+        with contextlib.redirect_stdout(io.StringIO()) as ut:
+            v.kor(gh, z, NU, RegistreradGren({351: spr(351)}), v.Tur())
+        self.assertNotIn("mergar ändå", ut.getvalue())
         self.assertFalse([a for a in gh.anrop if a[1].startswith("/actions/")], "natten läses inte i onödan")
+
+    def test_m1_tagg_som_heter_main_haver_inte(self):
+        rod = {"schedule": [natt(7, "failure", timmar=10)],
+               "workflow_dispatch": [natt(8, "success", event="workflow_dispatch", timmar=1)]}
+        self.assert_mergad(rod, pa_main=("ahead", "identical"))
+        for status in ("diverged", "behind"):
+            with self.subTest(status=status):
+                self.assert_pausad(rod, pa_main=("ahead", status))
+        self.assert_pausad({"schedule": [natt(7, "success")]}, pa_main=("diverged",))
+
+    def test_l1_ingen_natt_efter_inforandet_ger_paus(self):
+        self.assert_mergad({}, nu=v.NATT_INFORD_SENAST - datetime.timedelta(seconds=1))
+        self.assertIn("ingen avslutad natt", self.assert_pausad({}, nu=v.NATT_INFORD_SENAST))
 
 
 if __name__ == "__main__":

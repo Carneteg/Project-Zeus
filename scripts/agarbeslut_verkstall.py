@@ -49,7 +49,8 @@ miljö (till exempel via /proc), därför körs bara mains egen byggfil.
 
 Paus vid röd natt (Tobias 2026-11-17, nattlage nedan): är den senaste avslutade nattkörningen av Kontrakt på main
 röd utan en nyare grön manuell körning, eller går läget inte att läsa, rörs ingen självbyggd PR med ja i den
-körningen (ingen merge, ingen intagning av main). Claudes PR:er med Tobias ja verkställs som förut.
+körningen (ingen merge, ingen intagning av main). Claudes PR:er med Tobias ja verkställs som förut; mergas en sådan
+vid röd natt skrivs raden "röd natt: mergar ändå på Tobias ja #N".
 
 Sedan krävs grön CI på den nya headen före squash-mergen med exakt sha. Allt annat blir misslyckad med
 orsaken i klartext. Övriga frågor som förut.
@@ -628,14 +629,35 @@ def ja_fore(gh, efter, nu):
 # Natten kör hela den odelade DB-kedjan på main (Kontrakt, schedule). Är den senaste avslutade nattkörningen röd
 # mergar inget skript automatiskt och ingen gren får main intagen, tills en nyare körning av Kontrakt på main är grön:
 # en grön natt, eller en grön manuell körning (workflow_dispatch) som startade efter den röda natten. Fail-closed: ett
-# fel eller ett oväntat svar från API:t ger paus i den här körningen. Ingen avslutad natt alls (direkt efter
-# införandet) ger ingen paus. Pausen gäller bara de automatiska vägarna; Tobias manuella merge påverkas inte.
+# fel eller ett oväntat svar från API:t ger paus i den här körningen. Pausen gäller bara de automatiska vägarna;
+# Tobias manuella merge påverkas inte.
+#
+# M1 (deltagranskningen av 06d7e1b8): head_branch säger bara refens namn; en workflow_dispatch på en tagg som heter
+# main får också head_branch "main", med en kontrakt.yml som taggen bestämmer. Varje körning som räknas (natten och
+# den manuella hävaren) måste därför ha en head_sha som finns på main: GET /compare/{sha}...main ger identical eller
+# ahead. Allt annat, och varje fel, ger paus.
+#
+# L1: ingen avslutad natt alls ger ingen paus bara före NATT_INFORD_SENAST. Ett fast datum valdes framför att läsa
+# när schedule-triggern kom in i kontrakt.yml: det kräver inget extra API-anrop eller tolkning av historiken (färre
+# felvägar), går att prova exakt och kan inte förlängas av något i repot utom en ändring av den här C-listade filen.
+# Natten körs inom ett dygn efter mergen; datumet ger en veckas marginal för att #883 ska mergas. Efter datumet
+# behandlas en tom lista som en röd natt: paus tills en grön manuell körning på main finns (eller natten kört grönt).
 NATT_WORKFLOW = "kontrakt.yml"
+NATT_INFORD_SENAST = datetime.datetime(2026, 11, 24, tzinfo=datetime.timezone.utc)
 NATT_HAVS = "hävs av en grön natt eller en grön manuell körning (workflow_dispatch) av Kontrakt på main"
+PA_MAIN = ("identical", "ahead")   # /compare/{sha}...main: main är sha eller ligger efter den
 
 
 class Nattfel(Exception):
     """Nattens läge kunde inte läsas säkert."""
+
+
+def _pa_main(gh, sha):
+    """Sant bara när sha finns i mains historik (compare ger identical eller ahead). Nattfel vid fel."""
+    code, svar = gh.get("/compare/%s...main" % sha)
+    if code != 200 or not isinstance(svar, dict):
+        raise Nattfel("jämförelsen av %s med main kunde inte läsas (HTTP %s)" % (sha[:7], code))
+    return svar.get("status") in PA_MAIN
 
 
 def _senaste_korning(gh, event):
@@ -649,7 +671,8 @@ def _senaste_korning(gh, event):
         return None
     r = runs[0]
     if not isinstance(r, dict) or type(r.get("id")) is not int or r.get("event") != event \
-            or r.get("head_branch") != "main" or r.get("status") != "completed":
+            or r.get("head_branch") != "main" or r.get("status") != "completed" \
+            or not SHA.fullmatch(str(r.get("head_sha"))):
         raise Nattfel("oväntat svar för körningarna (%s)" % event)
     try:
         t = datetime.datetime.fromisoformat(str(r.get("created_at")).replace("Z", "+00:00"))
@@ -657,24 +680,32 @@ def _senaste_korning(gh, event):
         raise Nattfel("körningen %d saknar läsbar tid" % r["id"]) from None
     if t.tzinfo is None:
         raise Nattfel("körningen %d saknar läsbar tid" % r["id"])
-    return {"id": r["id"], "conclusion": r.get("conclusion"), "tid": t}
+    return {"id": r["id"], "conclusion": r.get("conclusion"), "tid": t, "head_sha": r["head_sha"]}
 
 
-def nattlage(gh):
-    """(paus, rad). paus är sant när den senaste avslutade nattkörningen är röd och ingen nyare grön manuell körning
-    finns, eller när läget inte kunde läsas (fail-closed). rad är orsaken för loggen."""
+def nattlage(gh, nu):
+    """(paus, rad). paus är sant när den senaste avslutade nattkörningen är röd (efter NATT_INFORD_SENAST också när
+    ingen finns) och ingen nyare grön manuell körning på main finns, eller när läget inte kunde läsas (fail-closed).
+    rad är orsaken för loggen."""
     try:
         natt = _senaste_korning(gh, "schedule")
         if natt is None:
-            return False, "natten (Kontrakt, schedule på main) har ännu inte körts; ingen paus vid röd natt"
-        if natt["conclusion"] == "success":
+            if nu < NATT_INFORD_SENAST:
+                return False, "natten (Kontrakt, schedule på main) har ännu inte körts; ingen paus vid röd natt"
+            orsak = "ingen avslutad natt på main efter %s" % NATT_INFORD_SENAST.date().isoformat()
+        elif not _pa_main(gh, natt["head_sha"]):
+            orsak = "nattkörningen %d gällde %s, som inte finns på main" % (natt["id"], natt["head_sha"][:7])
+        elif natt["conclusion"] == "success":
             return False, "natten är grön (körning %d)" % natt["id"]
+        else:
+            orsak = "körning %d av Kontrakt på main slutade %s" % (natt["id"], natt["conclusion"])
         manuell = _senaste_korning(gh, "workflow_dispatch")
-        if manuell is not None and manuell["conclusion"] == "success" and manuell["tid"] > natt["tid"]:
-            return False, ("natten är röd (körning %d, %s), men den manuella körningen %d av Kontrakt på main är grön "
-                           "och nyare; ingen paus" % (natt["id"], natt["conclusion"], manuell["id"]))
-        return True, ("paus vid röd natt: körning %d av Kontrakt på main slutade %s; ingen automatisk merge och ingen "
-                      "intagning av main i den här körningen; pausen %s" % (natt["id"], natt["conclusion"], NATT_HAVS))
+        if manuell is not None and manuell["conclusion"] == "success" \
+                and (natt is None or manuell["tid"] > natt["tid"]) and _pa_main(gh, manuell["head_sha"]):
+            return False, ("%s, men den manuella körningen %d av Kontrakt på main är grön och nyare; ingen paus"
+                           % (orsak, manuell["id"]))
+        return True, ("paus vid röd natt: %s; ingen automatisk merge och ingen intagning av main i den här "
+                      "körningen; pausen %s" % (orsak, NATT_HAVS))
     except Exception as e:  # noqa: BLE001  fail-closed: allt som inte är ett läsbart läge ger paus
         return True, ("paus: nattens läge kunde inte läsas (%s: %s); ingen automatisk merge och ingen intagning av "
                       "main i den här körningen" % (type(e).__name__, e))
@@ -795,14 +826,23 @@ def kor(gh, zeus, nu, gren, tur):
     natt = None
     for fraga in zeus.fragor():
         try:
-            if fraga.get("status") == "ja" and sjalvbygge(fraga):
+            sjalv = fraga.get("status") == "ja" and sjalvbygge(fraga)
+            if sjalv:
                 if natt is None:
-                    natt = nattlage(gh)
+                    natt = nattlage(gh, nu)
                     print(natt[1])
                 if natt[0]:
                     print("#%s: ingen merge och ingen intagning av main: paus vid röd natt" % fraga.get("pr_nummer"))
                     continue
-            print(hantera(gh, zeus, fraga, nu, gren, tur))
+            rad = hantera(gh, zeus, fraga, nu, gren, tur)
+            print(rad)
+            if not sjalv and fraga.get("status") == "ja" and rad.endswith(" mergad"):
+                # L2: Claudes PR med Tobias ja mergas också vid röd natt, men det ska synas i loggen.
+                if natt is None:
+                    natt = nattlage(gh, nu)
+                    print(natt[1])
+                if natt[0]:
+                    print("röd natt: mergar ändå på Tobias ja #%s" % fraga.get("pr_nummer"))
         except Exception as e:  # en fråga får inte stoppa de andra
             fel += 1
             print("fråga %s: %s" % (fraga.get("id"), e), file=sys.stderr)

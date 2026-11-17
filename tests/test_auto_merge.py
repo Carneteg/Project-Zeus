@@ -1271,36 +1271,43 @@ class SeriellUppdatering(unittest.TestCase):
 def natt(id_, slut, event="schedule", timmar=10, **kw):
     """En avslutad körning av Kontrakt på main, så många timmar före NU."""
     r = {"id": id_, "event": event, "head_branch": "main", "status": "completed", "conclusion": slut,
+         "head_sha": "%040x" % id_,
          "created_at": (NU - datetime.timedelta(hours=timmar)).isoformat().replace("+00:00", "Z")}
     r.update(kw)
     return r
+
+
+EFTER_INFORANDET = v.NATT_INFORD_SENAST + datetime.timedelta(hours=1)
 
 
 class PausVidRodNatt(unittest.TestCase):
     """Tobias 2026-11-17 "883 Ja, paus vid röd natt": är den senaste avslutade natten på main röd mergar auto-mergen
     inget och tar inte in main någonstans, tills en nyare grön körning finns. Fail-closed vid API-fel."""
 
-    def kor(self, natten, p=None):
+    def kor(self, natten, p=None, nu=NU, jfr=None):
         gh, skriv, z = FakeGitHub(p), FakeGitHub(p), FakeZeus()
         gh.natt = natten
+        if jfr is not None:
+            orig = gh.get
+            gh.get = lambda path: jfr(path) if path.startswith("/compare/") and "...main" in path else orig(path)
         gren = TurGren({551: (p or pr())["head"]["sha"]})
         ut = io.StringIO()
         with contextlib.redirect_stdout(ut):
-            kod = am.kor(gh, skriv, z, gren, NU, v.Tur())
+            kod = am.kor(gh, skriv, z, gren, nu, v.Tur())
         return kod, skriv, gren, ut.getvalue()
 
-    def assert_mergad(self, natten):
-        kod, skriv, gren, ut = self.kor(natten)
+    def assert_mergad(self, natten, **kw):
+        kod, skriv, gren, ut = self.kor(natten, **kw)
         self.assertEqual((kod, len(skriv.puts())), (0, 1), ut)
         self.assertNotIn("paus", ut.split("auto-mergad")[0].replace("ingen paus", ""))
         return ut
 
-    def assert_pausad(self, natten):
-        kod, skriv, gren, ut = self.kor(natten)
+    def assert_pausad(self, natten, **kw):
+        kod, skriv, gren, ut = self.kor(natten, **kw)
         self.assertEqual(skriv.puts(), [], ut)
         self.assertEqual([a for a in skriv.anrop if a[0] != "GET"], [])
         # Ingen intagning av main heller: en PR som ligger efter main rörs inte.
-        kod2, skriv2, gren2, ut2 = self.kor(natten, pr(mergeable_state="behind"))
+        kod2, skriv2, gren2, ut2 = self.kor(natten, pr(mergeable_state="behind"), **kw)
         self.assertEqual((gren2.uppdaterad, skriv2.puts()), ([], []), ut2)
         self.assertIn("ingen automatisk merge och ingen intagning av main", ut)
         return ut
@@ -1325,7 +1332,7 @@ class PausVidRodNatt(unittest.TestCase):
                      (200, {"workflow_runs": [natt(7, "success", event="push")]}),
                      (200, {"workflow_runs": [natt(7, "success", head_branch="annan")]}),
                      (200, {"workflow_runs": [natt(7, "success", status="in_progress")]}),
-                     (200, {"workflow_runs": [natt("7", "success")]})):
+                     (200, {"workflow_runs": [natt(7, "success", id="7")]})):
             with self.subTest(svar=svar):
                 self.assert_pausad({"schedule": svar})
 
@@ -1361,10 +1368,62 @@ class PausVidRodNatt(unittest.TestCase):
     def test_natten_lases_med_ratt_fraga(self):
         gh = FakeGitHub()
         gh.natt = {"schedule": [natt(7, "failure")]}
-        v.nattlage(gh)
-        self.assertEqual([a[1] for a in gh.anrop], [
+        gh.natt["workflow_dispatch"] = [natt(8, "success", event="workflow_dispatch", timmar=1)]
+        self.assertFalse(v.nattlage(gh, NU)[0])
+        self.assertEqual([a[1] for a in gh.anrop if a[0] == "GET"][-4:], [
             "/actions/workflows/kontrakt.yml/runs?event=schedule&branch=main&status=completed&per_page=1",
-            "/actions/workflows/kontrakt.yml/runs?event=workflow_dispatch&branch=main&status=completed&per_page=1"])
+            "/compare/%040x...main" % 7,
+            "/actions/workflows/kontrakt.yml/runs?event=workflow_dispatch&branch=main&status=completed&per_page=1",
+            "/compare/%040x...main" % 8])
+
+    def test_m1_manuell_korning_maste_finnas_pa_main(self):
+        """M1: en dispatch på en tagg som heter main har head_branch "main" men en sha utanför main: häver inte."""
+        rod = {"schedule": [natt(7, "failure", timmar=10)],
+               "workflow_dispatch": [natt(8, "success", event="workflow_dispatch", timmar=1)]}
+        tagg = "%040x" % 8
+
+        def jfr(status=None, kod=200, fel=None):
+            def svar(path):
+                if fel:
+                    raise fel
+                return (kod, {"status": status}) if tagg in path else (200, {"status": "ahead"})
+            return svar
+        for status in ("diverged", "behind", None, ""):
+            with self.subTest(status=status):
+                self.assert_pausad(rod, jfr=jfr(status))
+        for kod in (404, 500):
+            with self.subTest(kod=kod):
+                self.assert_pausad(rod, jfr=jfr("ahead", kod=kod))
+        self.assert_pausad(rod, jfr=jfr(fel=OSError("nätet")))
+        for status in ("identical", "ahead"):
+            with self.subTest(status=status):
+                self.assert_mergad(rod, jfr=jfr(status))
+        # Utan head_sha godtas körningen inte alls.
+        self.assert_pausad(dict(rod, workflow_dispatch=[natt(8, "success", event="workflow_dispatch", timmar=1,
+                                                             head_sha=None)]))
+
+    def test_m1_natten_maste_vara_schedule_och_finnas_pa_main(self):
+        gron = {"schedule": [natt(7, "success")]}
+        for status in ("diverged", "behind"):
+            with self.subTest(status=status):
+                self.assert_pausad(gron, jfr=lambda path, s=status: (200, {"status": s}))
+        self.assert_pausad(gron, jfr=lambda path: (500, {}))
+        self.assert_pausad({"schedule": [natt(7, "success", event="workflow_dispatch")]})
+        self.assert_pausad({"schedule": [natt(7, "success", head_sha="inte-en-sha")]})
+
+    def test_l1_ingen_natt_ger_paus_efter_inforandet(self):
+        self.assert_mergad({}, nu=v.NATT_INFORD_SENAST - datetime.timedelta(minutes=1))
+        ut = self.assert_pausad({}, nu=EFTER_INFORANDET)
+        self.assertIn("ingen avslutad natt på main efter 2026-11-24", ut)
+        self.assert_pausad({"schedule": []}, nu=EFTER_INFORANDET + datetime.timedelta(days=30))
+        # En grön manuell körning på main häver också den pausen.
+        self.assert_mergad({"workflow_dispatch": [natt(8, "success", event="workflow_dispatch", timmar=1)]},
+                           nu=EFTER_INFORANDET)
+        self.assert_pausad({"workflow_dispatch": [natt(8, "failure", event="workflow_dispatch", timmar=1)]},
+                           nu=EFTER_INFORANDET)
+
+    def test_l1_datumet_ar_fast_och_nara(self):
+        self.assertEqual(v.NATT_INFORD_SENAST, datetime.datetime(2026, 11, 24, tzinfo=datetime.timezone.utc))
 
     def test_utan_kandidater_lases_natten_inte(self):
         gh, skriv, z = FakeGitHub(), FakeGitHub(), FakeZeus()
