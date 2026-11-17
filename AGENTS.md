@@ -49,7 +49,7 @@ Reservationsfilen `docs/zeus/RESERVATIONER.json` är enda källan för vem som s
 
 ## Äldre instruktioner
 
-Texten nedan gäller där den inte säger emot avsnittet ovan. Den är historik där den säger något av följande: att Codex samordnar permanent (ägarbeslut 2026-11-07); att läget står i `LAGE.md`; att AI-granskning är frivillig också för större jobb (#681), eftersom granskarens GODKÄNN krävs före merge enligt arbetsgången ovan; eller att Zeus-vakten eller en annan bot mergar utan granskarens GODKÄNN. Säkerhetsreglerna gäller oförändrade.
+Texten nedan gäller där den inte säger emot avsnittet ovan. Den är historik där den säger något av följande: att Codex samordnar permanent (ägarbeslut 2026-11-07); att läget står i `LAGE.md`; att AI-granskning är frivillig (#681), eftersom granskarens GODKÄNN krävs före merge enligt arbetsgången ovan; eller att Zeus-vakten eller en annan bot mergar utan granskarens GODKÄNN. Säkerhetsreglerna gäller oförändrade.
 
 **Ägarbeslut 2026-11-10, roller och definition av klart:** Läs [`docs/zeus/ROLLER.md`](docs/zeus/ROLLER.md) före varje uppdrag. Den anger vilken roll du har just nu (koordinator, byggare eller granskare), vad rollen får och inte får göra, och när ett uppdrag räknas som klart. Avsluta varje svar med `Klart.` eller `Inte klart: <vad> – <vem> – <vad Tobias ska göra>`.
 

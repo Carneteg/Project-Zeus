@@ -69,7 +69,7 @@ Listan är hämtad ur planens avsnitt "Beslut som behöver Tobias". Förtydligan
 4. Väntelistan får samla e-postadresser.
 5. Tidsbox: två veckor, sedan projekt 2.
 
-Claudes läsning, inte Tobias ord: svaren motsvarar för Mingle kategorierna 1 (första offentliga publicering), 3 (första gången pengar tas emot) och 6 (personuppgifter, väntelistans e-postadresser) under "BK-B: Första gången" i [`AUTONOMI.md`](AUTONOMI.md). Kategorierna 2, 4, 5, 7 och 8 är inte besvarade. Svaren gäller i Zeus först när de är införda där, genom mandatmekanismen eller som svar i beslutskön; tills dess frågar grindarna i databasen som förut.
+Claudes läsning, inte Tobias ord: svaren motsvarar för Mingle kategorierna 1 (första offentliga publicering), 3 (första gången pengar tas emot) och 6 (personuppgifter, väntelistans e-postadresser) under "BK-B: Första gången" i [`AUTONOMI.md`](AUTONOMI.md). Kategorierna 2, 4, 5, 7 och 8 är inte besvarade. Svaren gäller i Zeus först när de är införda där, genom mandatmekanismen eller som Tobias svar i beslutskön; tills dess frågar grindarna i databasen som förut.
 
 ## Öppet hos Tobias
 

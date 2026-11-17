@@ -109,11 +109,11 @@
     },
     {
       "id": "pr-883",
-      "vad": "CI-delning av databasjobbet, ingen migration",
+      "vad": "CI: nattkörning av hela Kontrakt och paus vid röd natt, ingen migration",
       "kedjesteg": "K0",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR öppen; byggs om till \"Bara natt och paus\" (Tobias 2026-11-17, docs/zeus/AGARBESLUT.md). Rör C-listade filer; Claude mergar efter fristående granskarens GODKÄNN på exakt slutversion och grön CI, enligt Tobias beslut för just den här PR:en",
+      "lage": "Klar: mergad i #883 (4c84dbb7). Nattkörning av hela Kontrakt på main 02:41 UTC och paus i auto-mergen vid röd natt; ingen delning och ingen återanvändning (Tobias 2026-11-17, docs/zeus/AGARBESLUT.md)",
       "gren": "claude/db-jobb-delat",
       "pr": 883
     },
