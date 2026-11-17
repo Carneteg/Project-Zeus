@@ -70,11 +70,14 @@ class Q:
             return Res([row])
         if kind == "update":
             target = self.db.rows.setdefault(self.table_name, [])
+            andrade = []
             for r in target:
                 if all(r.get(c) == v for c, v in self._filters):
                     r.update(row)
+                    andrade.append(r)
             self.db.log.append((self.table_name, "update", row))
-            return Res([])
+            # Som PostgREST (return=representation): de rader som ändrades (#864 M2 läser antalet).
+            return Res(andrade)
         return Res([])
 
 class FakeDB:
@@ -429,8 +432,10 @@ class LockLost(unittest.TestCase):
     def test_a_taken_over_task_is_not_overwritten(self):
         db = FakeDB()
         db.rows["agent_tasks"] = [{"id": "t1", "status": "running", "claimed_by": "w2"}]
-        worker.set_task_status(db, "t1", {"status": "cancelled"}, owner="w1")
+        self.assertIs(worker.set_task_status(db, "t1", {"status": "cancelled"}, owner="w1"), False)
         self.assertEqual(db.rows["agent_tasks"][0]["status"], "running")
+        # #864 M2: workern som håller uppdraget får True; ett skrivet nej (0 rader) är False.
+        self.assertIs(worker.set_task_status(db, "t1", {"status": "running"}, owner="w2"), True)
 
 
 class RunTaskEndToEnd(unittest.TestCase):

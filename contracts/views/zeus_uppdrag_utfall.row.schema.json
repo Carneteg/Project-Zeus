@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zeus.contracts/views/zeus_uppdrag_utfall.row.v1.json",
   "title": "Vy zeus_uppdrag_utfall: utfallet för varje avslutat uppdrag, läst ur beviset (292)",
-  "description": "Bara ägaren och Zeus (security_invoker). En rad per uppdrag med status completed; testuppdrag (done_test) ingår inte. utfall är skilt från körningens status: godkand, underkand, stoppad eller ej_bedomd. ej_bedomd betyder att inget omdöme finns eller att ordern inte är färdigbedömd, och är aldrig ett godkännande. kalla säger vilket bevis som avgjorde: uppdragets senaste byggorder, annars dess senaste granskning, annars dess senaste försök; null när inget bevis finns.",
+  "description": "Bara ägaren och Zeus (security_invoker). En rad per uppdrag med status completed; testuppdrag (done_test) ingår inte. utfall är skilt från körningens status: godkand, underkand, stoppad eller ej_bedomd. ej_bedomd betyder att inget omdöme finns eller att ordern inte är färdigbedömd, och är aldrig ett godkännande. kalla säger vilket bevis som avgjorde: uppdragets senaste byggorder, annars dess senaste granskning, annars dess senaste försök, annars (331) baslinjegrinden för en PROJEKTANALYS vars senaste grindhändelse är projektanalys_nekad (då underkand); null när inget bevis finns. En sparad baslinje ger inget godkännande här.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -50,6 +50,7 @@
         "byggorder",
         "granskning",
         "forsok",
+        "baslinjegrind",
         null
       ]
     }
