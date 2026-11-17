@@ -34,6 +34,17 @@ class BaselineRequest(unittest.TestCase):
         self.assertIn('ägarens utvecklingsdokument', text)
         self.assertEqual(request['max_tokens'], 16000)
 
+    def test_baseline_prompt_states_the_database_gate_rules(self):
+        # Utredningen 2026-11-17: ett citat på 19 tecken, en överskjutande } och adminsidans citat ur fel fil
+        # nekas av zeus_baslinje_kontroll (319). Tillägget säger reglerna uttryckligen.
+        text = '\n'.join(b['text'] for b in self.request(GOAL)['system'])
+        self.assertIn('ordagrant citat på 20–150 tecken', text)
+        self.assertNotIn('kort ordagrant citat', text)
+        self.assertIn('exakt tre toppnycklar, rapport, framtid och gap', text)
+        self.assertIn('admin_sida citeras ur en fil i sina sokvagar', text)
+        other = '\n'.join(b['text'] for b in self.request('ordinary task')['system'])
+        self.assertNotIn('toppnycklar', other)
+
     def test_baseline_defaults_to_low_effort_without_changing_caps(self):
         with mock.patch.object(agent, '_output_config', return_value=None):
             req = self.request(GOAL)
@@ -80,7 +91,7 @@ class BaselineRequest(unittest.TestCase):
         self.assertEqual(event['text_chars'], len('PRIVATE_TEXT'))
         self.assertNotIn('PRIVATE_', repr(event))
 
-    def test_structured_report_goes_through_finish_and_verification(self):
+    def test_structured_report_goes_through_finish_without_llm_verifier(self):
         report = '{"rapport": {"projektets_namn": "P"}}'
         import json as _json
         for blocks in ([SimpleNamespace(type='text', text=_json.dumps({'summary': report}))],
@@ -89,12 +100,14 @@ class BaselineRequest(unittest.TestCase):
             with self.subTest(blocks=len(blocks)), \
                  mock.patch.object(agent, 'ask_agent', return_value=SimpleNamespace(
                      content=blocks, stop_reason='end_turn')) as ask, \
-                 mock.patch.object(agent, 'verify_completion', return_value={'verified': True}) as verify:
+                 mock.patch.object(agent, 'verify_completion', return_value={'verified': False,
+                                                                             'feedback': 'FAILED'}) as verify:
                 outcome = agent._run_agent(GOAL)
             self.assertEqual(outcome['status'], 'completed')
             self.assertEqual(outcome['summary'], report)
             self.assertEqual(ask.call_count, 1)
-            self.assertEqual(verify.call_args.args[:2], (GOAL, report))
+            # Den auktoritativa prövningen är databasgrinden zeus_projektanalys_ur_uppdrag (319).
+            verify.assert_not_called()
 
     def test_structured_output_only_counts_for_baselines(self):
         import json as _json
@@ -138,18 +151,39 @@ class BaselineRequest(unittest.TestCase):
         self.assertNotIn('END_MARKER', outcome['summary'])
         self.assertLess(len(outcome['summary']), 12300)
 
-    def test_finish_task_still_requires_completion_verification(self):
+    def test_baseline_finish_task_skips_llm_verifier_and_completes(self):
         report = '{"report": "synthetic"}'
         response = SimpleNamespace(stop_reason='tool_use', content=[SimpleNamespace(
             type='tool_use', name='finish_task', input={'summary': report})])
+        events = []
         with mock.patch.object(agent, 'ask_agent', return_value=response) as ask, \
-             mock.patch.object(agent, 'verify_completion', return_value={'verified': True}) as verify:
-            outcome = agent._run_agent(GOAL)
+             mock.patch.object(agent, 'verify_completion') as verify:
+            outcome = agent._run_agent(GOAL, max_verify_attempts=1, on_event=lambda n, d: events.append((n, d)))
         self.assertEqual(outcome['status'], 'completed')
         self.assertEqual(outcome['summary'], report)
+        self.assertEqual(outcome['task_state']['status'], 'completed')
+        self.assertEqual(outcome['task_state']['remaining_requirements'], [])
         self.assertEqual(ask.call_count, 1)
-        verify.assert_called_once()
-        self.assertEqual(verify.call_args.args[:2], (GOAL, report))
+        verify.assert_not_called()
+        kinds = [n for n, _ in events]
+        self.assertIn('completed', kinds)
+        self.assertNotIn('verification_failed', kinds)
+        self.assertNotIn('verification_exhausted', kinds)
+
+    def test_other_tasks_still_require_completion_verification(self):
+        report = 'klar'
+        response = SimpleNamespace(stop_reason='tool_use', content=[SimpleNamespace(
+            type='tool_use', name='finish_task', input={'summary': report})])
+        for goal in ('ordinary task', '[TEXTLÄGE] [PROJEKTANALYS fel] omgång 1', 'Läs denna logg: ' + GOAL):
+            with self.subTest(goal=goal), \
+                 mock.patch.object(agent, 'ask_agent', return_value=response), \
+                 mock.patch.object(agent, 'verify_completion',
+                                   return_value={'verified': False, 'feedback': 'FAILED: x'}) as verify:
+                outcome = agent._run_agent(goal, max_verify_attempts=1)
+            verify.assert_called_once()
+            self.assertEqual(verify.call_args.args[:2], (goal, report))
+            self.assertEqual(outcome['status'], 'verification_failed')
+            self.assertEqual(outcome['feedback'], 'FAILED: x')
 
     def test_truncated_baseline_is_still_rejected_before_completion(self):
         with mock.patch.object(agent, 'ask_agent', return_value=SimpleNamespace(

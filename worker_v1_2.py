@@ -2203,8 +2203,45 @@ def agent_fel_orsak(outcome):
     if status == "repeated_tool_failure":
         return summary or "Agenten försökte upprepa ett misslyckat verktygsanrop och stoppades."
     if status == "verification_failed":
-        return "Agenten blev inte godkänd i verifieringen" + (f": {summary[:240]}" if summary else ".")
+        # Verifierarens skäl (feedback), inte agentens egen sammanfattning: med summary såg felkön och
+        # UTREDNING-uppdragen bara agentens text och aldrig varför den underkändes (utredningen 2026-11-17).
+        feedback = (outcome.get("feedback") or "").strip()
+        return "Agenten blev inte godkänd i verifieringen" + (f": {feedback[:240]}" if feedback else ".")
     return f"Agenten slutade med status {status}" + (f": {summary[:240]}" if summary else ".")
+
+
+def logga_baslinje_provning(client, task_id, worker_id, goal):
+    """En baslinje sätts till completed utan LLM-verifierare; databasgrinden zeus_projektanalys_ur_uppdrag (319)
+    prövar den i samma transaktion som statusen och skriver projektanalys_sparad eller projektanalys_nekad (med en
+    fast orsak) för task_id. Uppdraget står som completed även när rapporten nekas, så workern läser grindens
+    senaste utfall och loggar det. Bara läsning ur agent_events (samma klient som skriver händelserna); inget nytt
+    anrop, ingen ny rättighet. Ett fel loggas med feltypen och påverkar aldrig statusen."""
+    if not agent._is_baseline_goal(goal or ""):
+        return None
+    try:
+        def senaste(typ):
+            res = (client.table("agent_events").select("event_type, data, created_at")
+                   .eq("task_id", task_id).eq("event_type", typ)
+                   .order("created_at", desc=True).limit(1).execute())
+            rows = getattr(res, "data", None) or []
+            return rows[0] if rows else None
+        nekad, sparad = senaste("projektanalys_nekad"), senaste("projektanalys_sparad")
+        if nekad and (not sparad or str(nekad.get("created_at") or "") >= str(sparad.get("created_at") or "")):
+            data = nekad.get("data") or {}
+            utfall = {"utfall": "nekad", "kod": data.get("kod"), "orsak": str(data.get("orsak") or "")[:300]}
+            print(f"  BASLINJEN NEKADES AV DATABASEN (319): {utfall['orsak'] or 'ingen orsak angiven'}")
+        elif sparad:
+            data = sparad.get("data") or {}
+            utfall = {"utfall": "sparad", "analys_id": data.get("analys_id"), "version": data.get("version")}
+            print(f"  Baslinjen godkändes av databasen och sparades (version {utfall['version']}).")
+        else:
+            utfall = {"utfall": "okand"}
+            print("  Databasgrinden (319) lämnade inget utfall för baslinjen.")
+    except Exception as e:
+        utfall = {"utfall": "fel", "fel": type(e).__name__}
+        print(f"[warn] baslinjens prövning kunde inte läsas: {type(e).__name__}")
+    log_db_event(client, "projektanalys_provning", utfall, task_id=task_id, worker_id=worker_id)
+    return utfall
 
 
 def spara_baslinje_delsvar(client, task_id, worker_id, goal, outcome):
@@ -4101,6 +4138,9 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                 return
         else:
             set_task_status(client, task_id, final_fields, owner=worker_id)
+        if final_status == "completed":
+            # Databasgrinden (319) prövade baslinjen i statusens transaktion; dess utfall loggas här.
+            logga_baslinje_provning(client, task_id, worker_id, goal)
         if lev or task.get("rad_id"):
             # 103: hela uppdragets utfall (byggen, projekt och rådets uppdrag).
             utf = {"completed": ("lyckad", None), "cancelled": ("avbruten", "avbrott")}.get(final_status, ("misslyckad", "annat"))
