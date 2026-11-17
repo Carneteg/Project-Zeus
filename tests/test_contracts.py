@@ -1315,7 +1315,12 @@ class Leverantorer(unittest.TestCase):
         satt = [m.start() for m in re.finditer(r"set_config\('zeus\.beslut_routning_prov', '1', true\)", sql)]
         self.assertEqual(len(satt), 9)
         for t in (REPO / "supabase" / "migrations").glob("[0-9][0-9][0-9]_*.sql"):
-            if t.name != "253_beslutsrouting.sql":
+            if t.name == "325_robusta_sjalvtester.sql":
+                # 325 återger 253:s självtest (test 1 och 16 ändrade); flaggan läses där bara, den sätts aldrig.
+                text = t.read_text(encoding="utf-8")
+                self.assertEqual(text.count("beslut_routning_prov"), 2)
+                self.assertNotRegex(text, r"set_config\('zeus\.beslut_routning_prov'")
+            elif t.name != "253_beslutsrouting.sql":
                 self.assertNotIn("beslut_routning_prov", t.read_text(encoding="utf-8"), t.name)
         # Kontrakten och selftest.sh.
         self.assertEqual(set(load("rpc/zeus_leveranskvitto_registrera.args.schema.json")["properties"]), {"p"})
