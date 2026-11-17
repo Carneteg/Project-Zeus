@@ -1095,7 +1095,7 @@ def forbered_repo_lasning(client, task_id, worker_id, env=None, oppna=None, utfa
     try:
         lasare = (oppna or repo_las.oppna)(info.get("org"), info.get("slug"),
                                            env.get("ZEUS_BYGGARE_APP_ID", ""), env.get("ZEUS_BYGGARE_APP_KEY", ""),
-                                           **({"importerad": True} if info.get("importerad") is True else {}))  # 330
+                                           **({"importerad": True, "repo_id": info.get("repo_id")} if info.get("importerad") is True else {}))  # 330
         if lasare.repo != info.get("repo"):
             raise repo_las.RepoLasFel("ovrigt", "läsaren nådde ett annat repo än projektets")
     except repo_las.RepoLasFel as e:

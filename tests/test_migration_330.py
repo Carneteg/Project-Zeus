@@ -33,13 +33,15 @@ UPP_DRIFT = "e96be54ad80544859bc8264e155ea7da"
 K327_DRIFT = "f9850cd03d32491c6c6ec4420fb1dfff"
 # Uppmätta med pg_get_functiondef på PG16.
 KALL_330 = "43d873ed4eebb1575adfe22750d59f5e"
-UPP_330 = "7eb59d51a21efee82df5947fce4aca7d"
+UPP_330 = "26309613d0c481e51d7a7f8338578b1e"
 K327_330 = "5fd4c8e9997537df45d8f2e9fa06b3f5"
 IMP_330 = "4cf0cb78348da74a7a1e476a5ed81cd3"
 
 SHA = "a" * 40
 KEY = "-----BEGIN PRIVATE KEY-----\nsynthetic\n-----END PRIVATE KEY-----\n"
 TOKEN = "ghs_" + "m" * 36
+MINGLE_ID = "861234567"      # importens repo_id (verifierat av 237)
+PZ_ID = 772345678            # Project-Zeus id: ett annat repo som döpts om till Mingle
 
 
 def definition(sql, namn):
@@ -95,8 +97,18 @@ class Migration330(unittest.TestCase):
                         "zeus_projekt_import_repo_giltigt(i.repo)", "i.repo = any (array['Carneteg/Mingle'])"):
             self.assertIn(villkor, imp)
         self.assertNotIn("Project-Zeus'", imp.split("i.repo = any", 1)[1])
-        self.assertIn("'importerad', v_repo is not null\n", MIG)
-        self.assertIn("and v_repo is not distinct from zeus_projekt_kallrepo_import((u ->> 'project_id')::uuid));", MIG)
+        self.assertIn("v_imp := v_repo is not null and v_repo is not distinct from zeus_projekt_kallrepo_import((u ->> 'project_id')::uuid);", MIG)
+        self.assertIn("'repo_id', case when v_imp then (select i.repo_id from zeus_projekt_infra i", MIG)
+
+    def test_urvalet_ar_detsamma_i_sql_och_python(self):
+        """Fråga 1 i granskningen: appens urval står på två ställen och ska vara identiskt."""
+        imp = MIG.split("create or replace function zeus_projekt_kallrepo_import(p_projekt uuid)", 1)[1].split("$$;", 1)[0]
+        m = re.findall(r"and i\.repo = any \(array\[([^\]]*)\]\)", imp)
+        self.assertEqual(len(m), 1)
+        sql = {tuple(x.split("/")) for x in re.findall(r"'([^']*)'", m[0])}
+        self.assertEqual(sql, set(rl.IMPORT_URVAL))
+        self.assertEqual(sql, {("Carneteg", "Mingle")})
+        self.assertTrue(all((o.lower(), n.lower()) not in rl.ZEUS_EGNA for o, n in sql))
 
     def test_inga_nya_rattigheter_inga_rader_inga_nekade_ord(self):
         self.assertNotRegex(MIG, r"(?im)^\s*grant\b")
@@ -116,6 +128,7 @@ class Migration330(unittest.TestCase):
         self.assertEqual(s.count("raise exception 'zeus_selftest_rollback';"), 4)
         self.assertIn("language plpgsql set search_path = public as $$", s)  # invoker
         for text in ("'carneteg/project-zeus'", "'Carneteg/Project-Zeus'", "set repo_id = null", "repo_sha = null",
+                     "u ->> 'repo_id' is distinct from (select i.repo_id from zeus_projekt_infra i where i.project_id = q)",
                      "'annan-org-330/Mingle'", "'Carneteg/Sjalvtest-Urval-330'", "'Carneteg/Sjalvtest-Annat-330'",
                      "exception when check_violation then null;", "has_function_privilege"):
             self.assertIn(text, s)
@@ -135,7 +148,7 @@ class Migration330(unittest.TestCase):
         self.assertLess(bas.index("supabase/migrations/250_kallatkomst.sql"), bas.index("supabase/migrations/327_byggplan_repovillkor.sql"))
         self.assertNotIn("supabase/migrations/330_kallrepo_import_las.sql", bas)
         self.assertEqual(len(re.findall(r"^stopp ", PROV, re.M)), 4)
-        self.assertEqual(len(re.findall(r"^mut ", PROV, re.M)), 5)
+        self.assertEqual(len(re.findall(r"^mut ", PROV, re.M)), 6)
         for text in ("$KALL_250", "$UPP_330", "strategy file_copy", "drop constraint zeus_projekt_import_repo_check",
                      "zeus_selftest_byggplan_repo_327", "test \"$(sjalvtest \"$DB\")\" = 11111"):
             self.assertIn(text, PROV)
@@ -146,7 +159,8 @@ class Migration330(unittest.TestCase):
         self.assertNotIn("330", status["i_drift"])
         self.assertEqual(sorted(z.forutsattningar("330", MIG, status)), ["237", "250", "327"])
         rad = status["driftordning"]["330"]
-        for text in ("Kräver 237, 250 och 327", "C-listad", "Ej i drift", "Advisors väntas oförändrade"):
+        for text in ("Kräver 237, 250 och 327", "327 är driftsatt 2026-11-17, zeus-drift-godkand körning 65, men står under ej_i_drift",
+                     "C-listad", "Ej i drift", "Advisors väntas oförändrade", "repo_id"):
             self.assertIn(text, rad)
         ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))["migrationer"]["330"]
         self.assertEqual(ja["citat"], "ja till dessa: Läsrätt till importerade Carneteg-repon (Mingle)")
@@ -158,9 +172,12 @@ class Migration330(unittest.TestCase):
 class FakeGitHub:
     """GitHub för Carneteg/Mingle: installationen via repot, nyckeln och läsningen. Allt annat ger 404."""
 
-    def __init__(self, installerad=True):
+    def __init__(self, installerad=True, repo=None):
         self.calls = []
         self.installerad = installerad
+        self.repo = {"id": int(MINGLE_ID), "full_name": "Carneteg/Mingle", "fork": False, "owner": {"login": "Carneteg"},
+                     "default_branch": "main", "size": 5}
+        self.repo.update(repo or {})
 
     def __call__(self, host, path, headers, maximum, *, method="GET", body=None):
         self.calls.append((path, method, json.loads(body) if body else None))
@@ -175,7 +192,7 @@ class FakeGitHub:
         assert method == "GET"
         base = "/repos/Carneteg/Mingle"
         if path == base:
-            return 200, json.dumps({"default_branch": "main", "size": 5}).encode()
+            return 200, json.dumps(self.repo).encode()
         if path == base + "/commits/main":
             return 200, json.dumps({"sha": SHA}).encode()
         if path == base + "/git/trees/" + SHA + "?recursive=1":
@@ -201,7 +218,7 @@ class Lasvagen(unittest.TestCase):
 
     def test_mingle_lases_med_en_nyckel_for_exakt_repot_och_bara_lasning(self):
         gh = FakeGitHub()
-        las = rl.oppna("Carneteg", "Mingle", "12345", KEY, request=gh, importerad=True)
+        las = rl.oppna("Carneteg", "Mingle", "12345", KEY, request=gh, importerad=True, repo_id=MINGLE_ID)
         self.assertEqual((las.repo, las.sha, las.sokvagar), ("Carneteg/Mingle", SHA, ["README.md"]))
         self.assertEqual(self.seen, [("Carneteg", "Mingle", {"contents": "read", "metadata": "read"})])
         post = [c for c in gh.calls if c[1] == "POST"]
@@ -211,7 +228,7 @@ class Lasvagen(unittest.TestCase):
 
     def test_lasaren_gor_bara_get(self):
         gh = FakeGitHub()
-        las = rl.oppna("Carneteg", "Mingle", "12345", KEY, request=gh, importerad=True)
+        las = rl.oppna("Carneteg", "Mingle", "12345", KEY, request=gh, importerad=True, repo_id=MINGLE_ID)
         with self.assertRaises(rl.RepoLasFel):
             las._request("api.github.com", "/repos/Carneteg/Mingle/git/refs", {}, 100, method="POST", body=b"{}")
         with self.assertRaises(rl.RepoLasFel):
@@ -221,27 +238,67 @@ class Lasvagen(unittest.TestCase):
         for org, slug in (("Carneteg", "Project-Zeus"), ("carneteg", "project-zeus"), ("Carneteg", "zeus-produkter"),
                           ("Carneteg", "Aurefold"), ("annan-org", "Mingle"), ("Carneteg", "mingle"),
                           ("Carneteg", ".."), ("Carneteg", "Mingle/../Project-Zeus"), ("Carneteg ", "Mingle"),
-                          ("Carneteg", "Mingle\n"), (None, "Mingle"), ("Carneteg", None)):
+                          ("Carneteg", "Mingle\n"), (None, "Mingle"), ("Carneteg", None), ("Carneteg", "Project-Zeus.git"),
+                          ("Carneteg", "zeus-produkter.GIT"), ("Carneteg", "Mingle.git")):
             gh = FakeGitHub()
             with self.subTest(org=org, slug=slug), self.assertRaises(rl.RepoLasFel) as e:
-                rl.oppna(org, slug, "12345", KEY, request=gh, importerad=True)
+                rl.oppna(org, slug, "12345", KEY, request=gh, importerad=True, repo_id=MINGLE_ID)
             self.assertEqual(e.exception.felklass, "ovrigt")
             self.assertEqual(gh.calls, [], "inget anrop mot GitHub")
             self.assertEqual(self.seen, [])
         with self.assertRaises(rl.RepoLasFel):
-            rl.RepoLasare("Carneteg", "Project-Zeus", TOKEN, request=FakeGitHub(), importerad=True)
+            rl.RepoLasare("Carneteg", "Project-Zeus", TOKEN, request=FakeGitHub(), importerad=True, repo_id=MINGLE_ID)
+
+    def test_git_suffixet_normaliseras_for_zeus_egna(self):
+        """L5: Project-Zeus.git är Project-Zeus; den nekas av ZEUS_EGNA även om urvalet skulle ändras."""
+        orig = rl.IMPORT_URVAL
+        try:
+            rl.IMPORT_URVAL = frozenset({("Carneteg", "Project-Zeus.git"), ("Carneteg", "zeus-produkter.git"),
+                                         ("Carneteg", "Mingle")})
+            self.assertFalse(rl.import_repo_ok("Carneteg", "Project-Zeus.git"))
+            self.assertFalse(rl.import_repo_ok("Carneteg", "zeus-produkter.git"))
+            self.assertTrue(rl.import_repo_ok("Carneteg", "Mingle"))
+        finally:
+            rl.IMPORT_URVAL = orig
+
+    def test_lasningen_ar_bunden_till_repo_id(self):
+        """M1: ett omdöpt repo (Project-Zeus som heter Mingle), en fork, ett annat full_name eller en annan ägare
+        nekas innan något innehåll lämnas ut; utan giltigt repo_id begärs ingen nyckel."""
+        for namn, repo in (("omdöpt Project-Zeus", {"id": PZ_ID}),
+                           ("fork", {"fork": True}),
+                           ("fork saknas", {"fork": None}),
+                           ("id som text", {"id": MINGLE_ID}),
+                           ("annat full_name", {"full_name": "Carneteg/Project-Zeus"}),
+                           ("full_name i gemener", {"full_name": "carneteg/mingle"}),
+                           ("annan ägare", {"owner": {"login": "annan"}})):
+            gh = FakeGitHub(repo=repo)
+            with self.subTest(namn), self.assertRaises(rl.RepoLasFel) as e:
+                rl.oppna("Carneteg", "Mingle", "12345", KEY, request=gh, importerad=True, repo_id=MINGLE_ID)
+            self.assertIn("har bytts ut", e.exception.orsak)
+            self.assertEqual(e.exception.felklass, "ovrigt")
+            lasta = [p for p, m, _ in gh.calls if "/commits/" in p or "/git/trees/" in p or "/contents/" in p]
+            self.assertEqual(lasta, [], "ingenting lästes efter repots svar")
+        for repo_id in (None, "", "0", "abc", "1 ", 861234567, "9" * 21):
+            gh = FakeGitHub()
+            with self.subTest(repo_id=repo_id), self.assertRaises(rl.RepoLasFel):
+                rl.oppna("Carneteg", "Mingle", "12345", KEY, request=gh, importerad=True, repo_id=repo_id)
+            self.assertEqual(gh.calls, [], "ingen nyckel utan repo_id")
+        # En läsare som inte är bunden lämnar inget innehåll ut.
+        las = rl.RepoLasare("Carneteg", "Mingle", TOKEN, request=FakeGitHub(), importerad=True, repo_id=MINGLE_ID)
+        self.assertFalse(las.lista("")["success"])
+        self.assertFalse(las.las("README.md")["success"])
 
     def test_appen_utan_repot_i_urvalet_ger_installation_och_ingen_nyckel(self):
         gh = FakeGitHub(installerad=False)
         with self.assertRaises(rl.RepoLasFel) as e:
-            rl.oppna("Carneteg", "Mingle", "12345", KEY, request=gh, importerad=True)
+            rl.oppna("Carneteg", "Mingle", "12345", KEY, request=gh, importerad=True, repo_id=MINGLE_ID)
         self.assertEqual(e.exception.felklass, "installation")
         self.assertEqual([c[1] for c in gh.calls], ["GET"], "ingen nyckel begärdes")
         self.assertNotIn(TOKEN, str(e.exception))
 
     def test_utan_nyckel_och_projektvagen_som_forut(self):
         with self.assertRaises(rl.RepoLasFel) as e:
-            rl.oppna("Carneteg", "Mingle", "", "", request=FakeGitHub(), importerad=True)
+            rl.oppna("Carneteg", "Mingle", "", "", request=FakeGitHub(), importerad=True, repo_id=MINGLE_ID)
         self.assertEqual(e.exception.felklass, "ingen_nyckel")
         # Utan importerad (och med importerad som inte är exakt True) nekas Carneteg som före 330.
         for imp in (False, "true", 1, None):
@@ -251,9 +308,10 @@ class Lasvagen(unittest.TestCase):
             rl.RepoLasare("Carneteg", "mingle", TOKEN, request=FakeGitHub())
 
     def test_nyckeln_star_aldrig_i_lasaren_eller_ett_fel(self):
-        las = rl.oppna("Carneteg", "Mingle", "12345", KEY, request=FakeGitHub(), importerad=True)
+        las = rl.oppna("Carneteg", "Mingle", "12345", KEY, request=FakeGitHub(), importerad=True, repo_id=MINGLE_ID)
         self.assertNotIn(TOKEN, repr(las))
         self.assertNotIn(TOKEN, json.dumps(rl.lasning(las)))
+        self.assertNotIn("som är i drift", MIG.split("Driftordning:", 1)[1].split("\n-- Självtest", 1)[0])
         self.assertNotIn(TOKEN, rl.block(las))
         src = (ROOT / "cloud/repo_las.py").read_text(encoding="utf-8")
         self.assertNotRegex(src, r"(?i)\b(print|logging|log_db_event)\s*\(")
@@ -294,8 +352,8 @@ class Workern(unittest.TestCase):
 
     def test_importerad_fors_vidare(self):
         seen, lasare, _ = self.kor({"project_id": "p", "repo": "Carneteg/Mingle", "org": "Carneteg", "slug": "Mingle",
-                                    "importerad": True})
-        self.assertEqual(seen["kw"], {"importerad": True})
+                                    "importerad": True, "repo_id": MINGLE_ID})
+        self.assertEqual(seen["kw"], {"importerad": True, "repo_id": MINGLE_ID})
         self.assertEqual(lasare.repo, "Carneteg/Mingle")
 
     def test_utan_importerad_som_forut(self):
@@ -308,7 +366,7 @@ class Workern(unittest.TestCase):
 
     def test_en_rad_i_workern(self):
         self.assertEqual(WORKER.count("# 330"), 1)
-        self.assertIn('**({"importerad": True} if info.get("importerad") is True else {}))  # 330', WORKER)
+        self.assertIn('**({"importerad": True, "repo_id": info.get("repo_id")} if info.get("importerad") is True else {}))  # 330', WORKER)
 
 
 if __name__ == "__main__":

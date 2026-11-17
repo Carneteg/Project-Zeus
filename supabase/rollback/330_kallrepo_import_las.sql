@@ -22,7 +22,7 @@ begin
     from pg_proc p where p.oid = 'public.zeus_projekt_kallrepo(uuid)'::regprocedure;
   if v_fel is null then
     select case
-      when md5(pg_get_functiondef(p.oid)) not in ('7eb59d51a21efee82df5947fce4aca7d', 'e96be54ad80544859bc8264e155ea7da')
+      when md5(pg_get_functiondef(p.oid)) not in ('26309613d0c481e51d7a7f8338578b1e', 'e96be54ad80544859bc8264e155ea7da')
         then 'okänd källa för zeus_repo_for_uppdrag (md5 ' || md5(pg_get_functiondef(p.oid)) || ')'
       when pg_get_userbyid(p.proowner) || ' ' || coalesce(p.proacl::text, '') || ' ' || p.prosecdef || ' ' || coalesce(array_to_string(p.proconfig, ','), '')
            <> 'postgres {postgres=X/postgres,service_role=X/postgres} true search_path=public'

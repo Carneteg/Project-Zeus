@@ -30,7 +30,7 @@ KALL_250=f0fd69b549dac2f285f6e280f7dd8215
 UPP_250=e96be54ad80544859bc8264e155ea7da
 K327_D=f9850cd03d32491c6c6ec4420fb1dfff
 KALL_330=43d873ed4eebb1575adfe22750d59f5e
-UPP_330=7eb59d51a21efee82df5947fce4aca7d
+UPP_330=26309613d0c481e51d7a7f8338578b1e
 K327_330=5fd4c8e9997537df45d8f2e9fa06b3f5
 IMP_330=4cf0cb78348da74a7a1e476a5ed81cd3
 kopia "$BASE" "$DB"
@@ -152,5 +152,6 @@ mut 'zeus_projekt_kallrepo_import(uuid)' "and i.repo_id is not null and i.repo_s
 mut 'zeus_projekt_kallrepo_import(uuid)' "and i.repo = imp.repo" "and true" 11010
 mut 'zeus_projekt_kallrepo(uuid)' "select r.repo from (select zeus_projekt_kallrepo_import(p_projekt) as repo) r where r.repo is not null" \
   "select null::text where false" 01010
-mut 'zeus_repo_for_uppdrag(uuid,uuid)' "'importerad', v_repo is not null" "'importerad', true or v_repo is not null" 01110
-echo '330 OK: mutationer: utan urvalet, utan verifieringen, utan att infrarepot är importens, utan andra grenen och med importerad alltid sann blir självtestet rött (5/5)'
+mut 'zeus_repo_for_uppdrag(uuid,uuid)' "v_imp := v_repo is not null" "v_imp := true or v_repo is not null" 01110
+mut 'zeus_repo_for_uppdrag(uuid,uuid)' "'repo_id', case when v_imp then" "'repo_id', case when false then" 01110
+echo '330 OK: mutationer: utan urvalet, utan verifieringen, utan att infrarepot är importens, utan andra grenen och med importerad alltid sann och utan repo_id i svaret blir självtestet rött (6/6)'

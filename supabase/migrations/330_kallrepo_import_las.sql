@@ -25,8 +25,10 @@
 --    zeus_projekt_kallrepo_import. Grenarna utesluter varandra: den första kräver en annan ägare än Carneteg
 --    (zeus_projekt_repo_giltigt), den andra exakt Carneteg.
 -- 4. zeus_repo_for_uppdrag(uppdrag, exekverare): samma svar som förut, plus "importerad" (sant bara när repot är
---    importens, enligt databasen). Exekveraren läser då med en läsnyckel för exakt det repot
---    (cloud/repo_las.py, github_app.installation_token_import med contents read och metadata read). Modellen väljer
+--    importens, enligt databasen) och för en import "repo_id" (det id som provisioneringen verifierade, 237).
+--    Exekveraren läser då med en läsnyckel för exakt det repot (cloud/repo_las.py, github_app.installation_token_import
+--    med contents read och metadata read) och läser ingenting om GitHubs repo har ett annat id, ett annat full_name
+--    eller är en fork (granskningen av 26e3fc34, M1; samma mönster som 237 i cloud/provision.py). Modellen väljer
 --    aldrig repo och aldrig väg.
 -- 5. zeus_byggplan_kalla_327 (327:s källkontroll, används av 327:s självtest) godtar också 330:s
 --    zeus_projekt_kallrepo; i övrigt ordagrant. Utan det blir zeus_selftest_byggplan_repo_327 röd efter 330.
@@ -38,7 +40,8 @@
 -- Inga nya rättigheter: hjälparen och självtestet har alla rättigheter återkallade för public, anon, authenticated och
 -- service_role; de ersatta funktionerna behåller ägare och ACL. Inga tabeller, inga rader och ingen dynamisk SQL.
 -- zeus_projekt_repo_giltigt (186), github_app.installation_token och provisioneringens villkor ändras inte.
--- Driftordning: kräver 237, 250 och 327, som är i drift.
+-- Driftordning: kräver 237, 250 och 327. 237 och 250 är i drift; 327 är driftsatt 2026-11-17 (zeus-drift-godkand
+-- körning 65) men står under ej_i_drift i STATUS.json tills kvittot är mergat, och grinden väntar på det.
 -- Självtest: select * from zeus_selftest_kallrepo_import_330();
 -- Prov: tests/db/kallrepo_import_330.sh (i tests/db/selftest.sh) och tests/test_migration_330.py.
 -- Återställning: supabase/rollback/330_kallrepo_import_las.sql (driftens tre definitioner ordagrant).
@@ -69,7 +72,7 @@ begin
     from pg_proc p where p.oid = 'public.zeus_projekt_kallrepo(uuid)'::regprocedure;
   if v_fel is null then
     select case
-      when md5(pg_get_functiondef(p.oid)) not in ('e96be54ad80544859bc8264e155ea7da', '7eb59d51a21efee82df5947fce4aca7d')
+      when md5(pg_get_functiondef(p.oid)) not in ('e96be54ad80544859bc8264e155ea7da', '26309613d0c481e51d7a7f8338578b1e')
         then 'okänd källa för zeus_repo_for_uppdrag (md5 ' || md5(pg_get_functiondef(p.oid)) || ')'
       when pg_get_userbyid(p.proowner) <> 'postgres' or coalesce(p.proacl::text, '') <> '{postgres=X/postgres,service_role=X/postgres}'
            or not p.prosecdef or p.provolatile <> 's' or coalesce(array_to_string(p.proconfig, ','), '') <> 'search_path=public'
@@ -133,14 +136,17 @@ $$;
 -- ================================================================ 4. exekverarens svar
 create or replace function zeus_repo_for_uppdrag(p_task uuid, p_worker uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare u jsonb := zeus_kalluppdrag_las(p_task, p_worker); v_repo text := u ->> 'repo';
+declare u jsonb := zeus_kalluppdrag_las(p_task, p_worker); v_repo text := u ->> 'repo'; v_imp boolean;
 begin
+  -- 330: databasen avgör läsvägen; sant bara när repot är projektets import.
+  v_imp := v_repo is not null and v_repo is not distinct from zeus_projekt_kallrepo_import((u ->> 'project_id')::uuid);
   return jsonb_build_object('project_id', u ->> 'project_id', 'repo', v_repo,
                             'org', case when v_repo is not null then split_part(v_repo, '/', 1) end,
                             'slug', case when v_repo is not null then split_part(v_repo, '/', 2) end,
-                            -- 330: databasen avgör läsvägen; sant bara när repot är projektets import.
-                            'importerad', v_repo is not null
-                                          and v_repo is not distinct from zeus_projekt_kallrepo_import((u ->> 'project_id')::uuid));
+                            'importerad', v_imp,
+                            -- 330 (M1): läsningen binds till det repo_id som provisioneringen verifierade.
+                            'repo_id', case when v_imp then (select i.repo_id from zeus_projekt_infra i
+                                                              where i.project_id = (u ->> 'project_id')::uuid) end);
 end $$;
 
 -- ================================================================ 5. 327:s källkontroll godtar 330:s kallrepo
@@ -246,7 +252,8 @@ begin
     elsif zeus_projekt_kallrepo_import(f) is not null then
       msg := 'projektorganisationens repo räknas som import';
     elsif u ->> 'repo' is distinct from 'zeus-projekt-prov330/sjalvtest-eget-330' or u ->> 'org' is distinct from 'zeus-projekt-prov330'
-          or u ->> 'slug' is distinct from 'sjalvtest-eget-330' or (u ->> 'importerad')::boolean is distinct from false then
+          or u ->> 'slug' is distinct from 'sjalvtest-eget-330' or (u ->> 'importerad')::boolean is distinct from false
+          or u ->> 'repo_id' is not null then
       msg := 'exekverarens svar för ett eget repo: ' || u::text;
     elsif zeus_projekt_kallrepo(q) is distinct from 'Carneteg/Mingle' then
       msg := 'det importerade repot är inte läsbart: ' || coalesce(zeus_projekt_kallrepo(q), 'null');
@@ -260,7 +267,8 @@ begin
       u := zeus_repo_for_uppdrag(t, w);
       if u ->> 'repo' is distinct from 'Carneteg/Mingle' or u ->> 'org' is distinct from 'Carneteg'
          or u ->> 'slug' is distinct from 'Mingle' or (u ->> 'importerad')::boolean is distinct from true
-         or u ->> 'project_id' is distinct from q::text then
+         or u ->> 'project_id' is distinct from q::text
+         or u ->> 'repo_id' is distinct from (select i.repo_id from zeus_projekt_infra i where i.project_id = q) then
         msg := 'exekverarens svar för importen: ' || u::text;
       end if;
     end if;
@@ -431,7 +439,7 @@ begin
   msg := case
     when md5(pg_get_functiondef('zeus_projekt_kallrepo(uuid)'::regprocedure)) <> '43d873ed4eebb1575adfe22750d59f5e'
       then 'zeus_projekt_kallrepo är inte 330:s'
-    when md5(pg_get_functiondef('zeus_repo_for_uppdrag(uuid,uuid)'::regprocedure)) <> '7eb59d51a21efee82df5947fce4aca7d'
+    when md5(pg_get_functiondef('zeus_repo_for_uppdrag(uuid,uuid)'::regprocedure)) <> '26309613d0c481e51d7a7f8338578b1e'
       then 'zeus_repo_for_uppdrag är inte 330:s'
     when md5(pg_get_functiondef('zeus_projekt_kallrepo_import(uuid)'::regprocedure)) <> '4cf0cb78348da74a7a1e476a5ed81cd3'
       then 'zeus_projekt_kallrepo_import är inte 330:s'
@@ -464,7 +472,7 @@ revoke all on function zeus_selftest_kallrepo_import_330() from public, anon, au
 do $efter330$
 begin
   if md5(pg_get_functiondef('zeus_projekt_kallrepo(uuid)'::regprocedure)) <> '43d873ed4eebb1575adfe22750d59f5e'
-     or md5(pg_get_functiondef('zeus_repo_for_uppdrag(uuid,uuid)'::regprocedure)) <> '7eb59d51a21efee82df5947fce4aca7d'
+     or md5(pg_get_functiondef('zeus_repo_for_uppdrag(uuid,uuid)'::regprocedure)) <> '26309613d0c481e51d7a7f8338578b1e'
      or md5(pg_get_functiondef('zeus_projekt_kallrepo_import(uuid)'::regprocedure)) <> '4cf0cb78348da74a7a1e476a5ed81cd3'
      or md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) <> '5fd4c8e9997537df45d8f2e9fa06b3f5' then
     raise exception 'zeus_spärr: 330: efter bytet är källorna inte 330:s';
