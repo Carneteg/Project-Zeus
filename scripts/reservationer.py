@@ -427,7 +427,7 @@ def extern_orsak(ci: bool, miljo) -> str | None:
     en identitet, och en gren i en fork kan heta claude/ eller codex/. Händelsen (GITHUB_EVENT_PATH, pull_request)
     jämförs: pull_request.head.repo.full_name mot pull_request.base.repo.full_name (eller GITHUB_REPOSITORY). Går
     händelsen inte att läsa, eller saknas fälten (head.repo är null när forken är borttagen), räknas PR:en som utan
-    part: stängt läge."""
+    part: stängt läge. Reponamnen jämförs med casefold(), eftersom GitHub inte skiljer på skiftläge i dem."""
     if not ci:
         return None
     sokvag = miljo.get("GITHUB_EVENT_PATH", "")
@@ -442,7 +442,7 @@ def extern_orsak(ci: bool, miljo) -> str | None:
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return ("händelsen i GITHUB_EVENT_PATH gick inte att läsa eller saknar pull_request.head.repo.full_name och"
                 " base.repo.full_name, så grenen räknas inte som en part")
-    if huvud != bas:
+    if huvud.casefold() != bas.casefold():
         return f"PR:en kommer från en fork ({huvud}); en fork räknas aldrig som en part"
     return None
 

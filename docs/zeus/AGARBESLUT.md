@@ -1,0 +1,68 @@
+# Ägarbeslut
+
+Tobias beslut, med hans egna ord, så att de finns i repot och inte bara i chatten. En rad per beslut: datum och ungefärlig tid, hans ord ordagrant, vad beslutet betyder i praktiken och vad som återstår hos honom. Regeln står i [`AGENTS.md`](../../AGENTS.md), avsnittet "Gällande ordning från 2026-11-17": ett ja som bara finns i chatten förs in här senast i den PR som använder det.
+
+- Klockslagen är ungefärliga och anges i svensk tid (CET).
+- Filen ger ingen befogenhet utöver det Tobias har sagt. Säkerhets-, budget-, mandat- och driftgrindar består.
+- Drift-ja per migration står i [`supabase/migrations/DRIFT_JA.json`](../../supabase/migrations/DRIFT_JA.json), bundet till filens sha256. Frågor i Zeus beslutskö besvaras där.
+- Ett beslut som ersätts står kvar, med en hänvisning till det som ersätter det.
+
+## 2026-11-17
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| före 19:20 | Mål: "Att maximera Jev styrka och därmed avlasta de andra ai modellerna" | Jev är TypeSafe AI i Växeln. Spår 2 i [planen](../plan/ANDA-TILL-ANDA-2026-11-17.md) (M1–M8): fler modeller och Jev | – |
+| före 19:20 | Första projekt: "Mingle" | Mingle är första projektet i kedjan (spår 1, K0–K8) | – |
+| före 19:20 | Baslinjen: "Fråga och fortsätt (Recommended)" | Startunderlaget sparar det som är godkänt och frågar om resten i stället för att neka allt (R3 och K2 i planen) | – |
+| före 19:20 | Samordning: "Claude samordnar + reservationsfil (Recommended)" | Claude samordnar och äger kön och [`RESERVATIONER.json`](RESERVATIONER.json); Codex bygger och granskar. Se [`ROLLER.md`](ROLLER.md) | – |
+| före 19:20 | Mingles intäktsväg: "Zeus föreslår modeller (Recommended)" | Zeus föreslår intäktsvägar för Mingle (fråga 1 i K2) | – |
+| före 19:20 | Publicering: "Landningssida först (Recommended)" | En landningssida publiceras före appen (K4–K5) | – |
+| 19:20 | Godkände planen i planläget | [Planen ända till ända](../plan/ANDA-TILL-ANDA-2026-11-17.md) är ordningen för arbetet. Godkännandet är inte ett ja till de enskilda besluten i planens avsnitt "Beslut som behöver Tobias"; vart och ett ges för sig | – |
+| 21:48 | Godkände fortsättningen av planen i planläget | Som ovan | – |
+| 21:55 | #883: "B: bara delning (Recommended)" | Ersatt 22:15 av "Bara natt och paus" | – |
+| 21:55 | "Ja 333" | Migration 333 med sha256 `84d45727a43b19a109f12afbc6fd50a1afd15ac49f5bfb8e5c1fc3baf5ce2634`. 333 driftsätts efter 330 och efter att kvittona för 326 och 327 är mergade. Ja:t gäller bara den filen | – |
+| 21:55 | Övergången: "Befintlig granskning räcker (Recommended)" | 333, #883 och kvittot för 326–331 slutförs med fristående granskning på exakt slutversion. Allt som byggs från och med 2026-11-17 följer den nya granskningsregeln i `ROLLER.md` | – |
+| 22:15 | #883: "Bara natt och paus (Recommended)" | Ersätter B. Beslutet togs efter rättad kostnad: B kostar cirka +60 USD per månad, inte +40. #883 byggs om enligt det här alternativet | – |
+| 22:35 | Se meddelandet nedan | Se tabellen "Vad varje ja betyder" | – |
+| 22:40 | (a) #883: "Bara natt och paus (Recommended)" | Det gäller för #883, inte alternativ A, som var planens gamla text | – |
+| 22:40 | (b) Merge av #883 och av PR:en med styrdokumenten: "Claude mergar (Recommended)" | Claude mergar just dessa två PR:er, trots att de rör filer på C-listan, efter att en fristående granskare har godkänt exakt slutversion och CI är grön. Undantaget gäller inga andra PR:er | – |
+| 22:40 | (c) Mingles fem svar: "Ja, rekommendationerna gäller" | Se "Mingles fem svar" nedan | – |
+
+### Meddelandet cirka 22:35, ordagrant
+
+> Skicka till github och gör en fil som både codex och github läser och följer
+>
+> Ja på alla dessa
+>
+> 1. "ja 333", bundet till sha256 84d45727….
+> 2. #883: alternativ A, och merge.
+> 3. Merge av de rättade styrdokumenten (K1).
+> 4. Ja till mandattillägget (K3), sedan mandat för Mingle.
+> 5. Svar på de fem frågorna (K2).
+> 6. Stripe i skarpt läge (K6).
+
+Listan är hämtad ur planens avsnitt "Beslut som behöver Tobias". Förtydligandena cirka 22:40 står i tabellen ovan.
+
+### Vad varje ja betyder
+
+| Punkt | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|
+| 1. "ja 333" | 333 driftsätts efter 330 och efter att kvittona för 326 och 327 är mergade, bundet till sha256 ovan | – |
+| 2. #883 | Byggs om till "Bara natt och paus" enligt (a). Claude mergar enligt (b) | – |
+| 3. Styrdokumenten (K1) | Claude mergar PR:en med styrdokumenten enligt (b) | – |
+| 4. Mandattillägget (K3) | Får byggas som migration 334. Ja:t citeras i `DRIFT_JA.json`, bundet till filens sha256 när filen finns. Mingles mandat (publicera, marknadsföra organiskt och sälja) förs in genom den nya mekanismen först när 334 är i drift | Se "Öppet hos Tobias" |
+| 5. De fem frågorna (K2) | Svaren enligt (c), se nedan | – |
+| 6. Stripe i skarpt läge (K6) | Beslutet är taget. Inget slås om förrän K6 är byggt och granskat | Lämna nyckeln genom den säkra nyckelvägen, aldrig i chatt eller repo |
+
+### Mingles fem svar (c)
+
+1. Intäktsväg: donation via "Stöd Mingle" nu, och licens för arrangörer som nästa prov.
+2. Första leverans: "Stöd Mingle"-sidan.
+3. Mandat: publicera, marknadsföra organiskt och sälja.
+4. Väntelistan får samla e-postadresser.
+5. Tidsbox: två veckor, sedan projekt 2.
+
+## Öppet hos Tobias
+
+- Qodos medelfynd på #886: titeln på ägarfrågan om byggplan kortas till 180 tecken även utan varning. Föreslaget till en senare migration.
+- Drift-ja per migration när filens sha256 finns.

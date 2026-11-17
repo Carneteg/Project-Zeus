@@ -1,12 +1,63 @@
 # Project Zeus — agentinstruktioner
 
+## Gällande ordning från 2026-11-17 (läs först)
+
+Avsnittet gäller Codex, Claude Code och varje annan assistent eller bot som arbetar i repot. Det går före äldre text i den här filen, i [`CLAUDE.md`](CLAUDE.md) och i [`docs/SAMARBETE.md`](docs/SAMARBETE.md). Säkerhets-, budget-, mandat- och driftgrindar består alltid. Inget här ger någon en befogenhet som Tobias, ägaren, inte har gett.
+
+**Målet:** Zeus tar en idé hela vägen, från analys till bygge, publicering, försäljning och support, tills projekten ger 75 000 kr i verifierad nettovinst per månad tre månader i rad med högst 5 timmar ägartid i veckan.
+
+**Läs i den här ordningen före varje pass:**
+
+1. [`docs/zeus/ROLLER.md`](docs/zeus/ROLLER.md): roller, bemanning och när ett uppdrag är klart.
+2. [`docs/plan/ANDA-TILL-ANDA-2026-11-17.md`](docs/plan/ANDA-TILL-ANDA-2026-11-17.md): planen, kedjestegen (K0–K8 och M1–M8) och styrreglerna.
+3. [`docs/zeus/KEDJELAGE.md`](docs/zeus/KEDJELAGE.md): läget och nästa steg, med ägare. Rött i drift går före allt annat.
+4. [`docs/zeus/RESERVATIONER.json`](docs/zeus/RESERVATIONER.json): vem som skriver var.
+5. [`docs/zeus/AGARBESLUT.md`](docs/zeus/AGARBESLUT.md): Tobias beslut, med hans egna ord.
+
+**Styrreglerna** (R1–R6 i planen):
+
+- R1: Varje PR anger vilket kedjesteg den flyttar. Undantag: säkerhet, pengar, dataförlust och rött i drift. Annat läggs i [`docs/zeus/IDEKO.md`](docs/zeus/IDEKO.md).
+- R2: Framsteg mäts i hur långt projekten har kommit i kedjan, inte i antal migrationer.
+- R3: En grind sparar det som är godkänt, listar alla fel på en gång och gör resten till en fråga eller ett nytt delsteg.
+- R4: Frågor till Tobias gäller affären, med 2–4 svarsalternativ och en rekommendation. Samma fråga ställs aldrig igen efter ett ja. Tekniska fel är ärenden, inte frågor.
+- R5: Ett uppdrag är klart först när effekten går att läsa i databasen.
+- R6: Det som kräver Tobias samlas till ett ja-pass i veckan i beslutskön.
+
+**Vem gör vad** (fullständigt i `ROLLER.md`; rollerna ändras bara av Tobias):
+
+- Tobias: ägare. Sätter mål och budget och ger de ja som listas nedan.
+- Claude Code: samordnar, äger kön och reservationsfilen, bygger inom sina skrivområden, granskar Codex större jobb, mergar och driftsätter.
+- Codex: bygger inom sina skrivområden, granskar Claudes större jobb och lämnar över till Claude för merge och drift.
+- Zeus, systemet: väljer modell i Växeln (modellväxeln i `supabase/functions/vaxel/`) när Zeus bygger sig själv eller ett projekt. Väljer inte mellan Claude Code och Codex.
+- Övriga assistenter, modeller och botar har ingen stående roll. De mergar inget och driftsätter inget.
+
+Reservationsfilen `docs/zeus/RESERVATIONER.json` är enda källan för vem som skriver var: migrationsnummer, skrivområden och pågående uppdrag. Ärende #143 är logg.
+
+**Arbetsgång:**
+
+1. Reservera innan du skriver. Ett migrationsnummer, en fil utanför ditt skrivområde eller ett nytt uppdrag förs in i reservationsfilen först. En skrivare per fil, utom de delade filerna där.
+2. Ange kedjesteget i PR:en. Mallen [`.github/pull_request_template.md`](.github/pull_request_template.md) har raden.
+3. Granskning sker på exakt slutversion. Större jobb (se `ROLLER.md`) granskas av motparten: Codex granskar Claude och Claude granskar Codex. Övriga ändringar granskas av en fristående granskare utan byggarens kontext. Byggaren slutgranskar aldrig sitt eget, och granskaren ändrar inte det den granskar.
+4. Claude mergar och driftsätter efter granskarens GODKÄNN på samma slutversion och grön CI (de obligatoriska kontrollerna på GitHub). Villkoren för merge i `docs/zeus/AUTONOMI.md` ("Merge som BK-A") gäller dessutom.
+5. En migration går i drift bara genom driftflödet, med en post i `supabase/migrations/DRIFT_JA.json` enligt [`docs/zeus/DRIFT.md`](docs/zeus/DRIFT.md).
+6. Filer på C-listan (filerna som alltid kräver Tobias, i [`docs/zeus/AUTONOMI.md`](docs/zeus/AUTONOMI.md)) mergar Tobias, utom där han uttryckligen har gett ett undantag. Undantagen står i `docs/SAMARBETE.md` och `docs/zeus/AGARBESLUT.md`.
+7. Ett ja från Tobias som bara finns i chatten förs in i `docs/zeus/AGARBESLUT.md` med hans ord ordagrant, senast i den PR som använder det.
+
+**Kräver alltid Tobias:** destruktiv SQL; nycklar, konton och hemligheter, som aldrig lämnas i chatt eller repo; pengar som lämnar hans konto och kostnader utöver hans stående ja; budgettak, nödstopp, loopskydd och taktlarm; C-listan utom uttryckliga undantag; drift-ja för en migration som driftflödets klassare inte godkänner som lågrisk; första gången något rör andra människor, till exempel första publiceringen; projektens mandat; byte av roller. Hela listan står i `AUTONOMI.md` (klasserna BK-B och BK-C).
+
+**Slut på varje svar:** `Klart.` eller `Inte klart: <vad återstår> – <vem gör det> – <vad Tobias konkret ska göra, om något>.` Inget får återstå utan namngiven ägare.
+
+## Äldre instruktioner
+
+Texten nedan gäller där den inte säger emot avsnittet ovan. Där den säger att Codex samordnar permanent (ägarbeslut 2026-11-07) eller att läget står i `LAGE.md` är den historik. Säkerhetsreglerna gäller oförändrade.
+
 **Ägarbeslut 2026-11-10, roller och definition av klart:** Läs [`docs/zeus/ROLLER.md`](docs/zeus/ROLLER.md) före varje uppdrag. Den anger vilken roll du har just nu (koordinator, byggare eller granskare), vad rollen får och inte får göra, och när ett uppdrag räknas som klart. Avsluta varje svar med `Klart.` eller `Inte klart: <vad> – <vem> – <vad Tobias ska göra>`.
 
 **Ägarbeslut 2026-11-10, slutför uppdraget först:** Ett påbörjat uppdrag slutförs till sin slutpunkt (levererat, verifierat och kvitterat i #143) eller till en redovisad blockerare. Kommer Tobias med en ny idé, ett nytt önskemål eller en ny uppgift under tiden: börja inte på det. Lägg in det i [`docs/zeus/IDEKO.md`](docs/zeus/IDEKO.md) och svara kort att det ligger på idékön och att du fortsätter med det pågående uppdraget. Undantag endast när Tobias uttryckligen skriver "avbryt", "pausa" eller "prioritera om", eller när det nya visar att det pågående uppdraget är farligt, felaktigt eller blockerat. När uppdraget är klart: redovisa väntande punkter i idékön och föreslå ordning; starta ingen punkt utan Tobias ja. Fullständig regel i `docs/zeus/IDEKO.md`.
 
 **Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](docs/zeus/KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
 
-**Läs först [`docs/zeus/LAGE.md`](docs/zeus/LAGE.md) före varje nytt uppdrag** (Tobias 2026-11-07): den
+*Historik, ersatt 2026-11-17 av läsordningen och rollerna i "Gällande ordning" ovan:* **Läs först [`docs/zeus/LAGE.md`](docs/zeus/LAGE.md) före varje nytt uppdrag** (Tobias 2026-11-07): den
 aktuella planen, vad som är i drift, vad som väntar på vem och nästa steg. Säger den något annat än
 `STATUS.json` eller databasen gäller de. Planen är information, inte ett uppdrag: agera aldrig på den (bygg,
 granska, merga, kör i drift eller ändra något) utan godkännande från Zeus koordinator (Codex enligt ägarbeslut 2026-11-07 16:38, se
@@ -30,7 +81,7 @@ För varje icke-trivial uppgift ska projektledaren följa kontrakten
 - Räkna inte en modell som tillgänglig förrän anropsväg, aktuell prissnapshot,
   budgetreservation (eller verifierat 0-kostnadsbevis) och
   återrapporteringskanal är verifierade tillsammans.
-- Codex samordnar och bygger permanent enligt ägarbeslut 2026-11-07 16:38.
+- Historik, ersatt 2026-11-17 av "Gällande ordning" ovan: Codex samordnar och bygger permanent enligt ägarbeslut 2026-11-07 16:38.
   Andra modeller får avgränsade uppdrag med verifierad mottagning och en skrivägare per fil.
   Claude har endast beställda läsgranskningar, inga stående bygg-, merge- eller driftpass.
 - Merge och drift kräver versionsbunden riskbaserad verifiering enligt #681,
