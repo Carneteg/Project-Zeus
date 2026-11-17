@@ -99,3 +99,42 @@ select set_config('zeus.drift_ja', '325 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Avläsning i drift (Claude, 2026-11-17 cirka 07:00 CET, bara SELECT och självtester som rullas tillbaka)
+- **schema_migrations:** 20261117055433 `325_robusta_sjalvtester`.
+- **md5(pg_get_functiondef)** för de tolv funktionerna är exakt 325:s:
+  - `zeus_gr_test_anrop` 0422c0cd
+  - `zeus_selftest_inga_smatak_252` 6f0ff1c4
+  - `zeus_selftest_budget` 830acc72
+  - `zeus_selftest_modellval_uppgift` 1ef1b060
+  - `zeus_selftest_modellval_anropbar` 51ba0630
+  - `zeus_selftest_agentaktivitet_221` 829a1410
+  - `zeus_fore261_selftest_beslutsrouting_253` 88d7fd09
+  - `zeus_selftest_incidenter_261` e9c7dd8e
+  - `zeus_selftest_beteende_262` b3dfc705
+  - `zeus_selftest_reservation_264` 79e6336f
+  - `zeus_selftest_styrkontrakt` 3d6f6c93
+  - `zeus_selftest_mistral` 14f8a16a
+- **De femton sviter som var röda i nattpasset 377b8caa är gröna i drift**, provade i delar på under 60 s:
+
+  | Svit | Resultat |
+  |---|---|
+  | granskning | 6/6 |
+  | inga_smatak_252 | 11/11 |
+  | projekt_tillagg | 16/16 |
+  | projektbygge | 3/3 |
+  | budget | 6/6 |
+  | modellval_uppgift | 6/6 |
+  | modellval_anropbar | 8/8 |
+  | agentaktivitet_221 | 5/5 |
+  | beslutsrouting_253 | 19/19 |
+  | beteende_262 | 19/19 |
+  | reservation_264 | 9/9 |
+  | styrkontrakt | 8/8 |
+  | mistral | 5/5 |
+  | incidenter_261 | 16/16 |
+  | utredning_till_beslut_269 | 5/5 |
+
+- **las_stor_223:** 6/6, efter att ägaren stämt av provbankens Gemini-kort 2026-11-17.
+- **Nästa nattpass** (2026-11-18 02:15 UTC) väntas bli grönt. Efterkontrollen är schemalagd till 03:45 CET.
+- **Samlat kvitto per dygn:** samma PR tar med 323 och molnprovet.
