@@ -99,3 +99,11 @@ select set_config('zeus.drift_ja', '331 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Avläsning i drift (2026-11-17)
+
+- `zeus-drift-godkand` körning 68 (run 44084232069).
+- `supabase_migrations.schema_migrations`: 20261117123408 `331_baslinje_nekad_utfall`.
+- Självtest:
+  - `zeus_selftest_baslinje_utfall_331()`: 5/5
+- Advisors: 23/0/160/1, oförändrat.

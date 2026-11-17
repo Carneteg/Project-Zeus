@@ -99,3 +99,14 @@ select set_config('zeus.drift_ja', '326 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Avläsning i drift (2026-11-17)
+
+- `zeus-drift-godkand` körning 64 (run 44040905680).
+- `supabase_migrations.schema_migrations`: 20261117074440 `326_fable_bort_koda_stor`.
+- Lagrad md5: `795d22a1aa287048066f281c66179608`.
+- Självtest:
+  - `zeus_selftest_modellval_uppgift()`: 6/6
+  - `zeus_selftest_fable_koda_stor_326()`: 6/6
+- Advisors: 23/0/160/1, oförändrat.
+- Samma PR tar också med kvittona för 327 (#873), 329 (#874), 328 (#875) och 331 (#879), samlat enligt Tobias kostnadsbeslut 2026-11-16 om ett kvitto per dygn.
