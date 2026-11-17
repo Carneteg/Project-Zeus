@@ -159,7 +159,8 @@ jobs:
     name: Migrationer och självtester (Postgres 16 med Supabase-stubbar)
     runs-on: ubuntu-latest
     # Kedjan tar 14–23 minuter; 25 gav ett avbrott mitt i proven på en långsam löpare (#755, 2026-11-12).
-    timeout-minutes: 40
+    # 2026-11-17: kedjan tar nu 28–36 minuter och #870 avbröts vid 40; höjt till 60 (Tobias ja) tills jobbet delas i två.
+    timeout-minutes: 60
     services:
       postgres:
         image: postgres:16
