@@ -425,6 +425,12 @@
       "citat": "det ingår i ditt mandat",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-16: \"det ingår i ditt mandat\" (mandatet att bygga och driftsätta efter fristående Opus-granskning GODKÄNN och grön CI), Tobias stående beslut samma dag: \"sluta fråga om du har min tillåtelse att ändra sql databaswen i supabase, det har du\", och Tobias 2026-11-17: \"ja kör igen\" / \"kör b\" (prodprovet av 325 mot drift). Prodprov 2026-11-17 med raise och rollback: alla femton sviter gröna, driftens tolv md5 oförändrade efteråt. Fristående Claude-granskning DOM: GODKÄNN på ae9171fd (inga blockerande, inga M; L1-L5). Avgränsad till SQL 325 med nedanstående SHA256. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "120ab79aca17df7499895ef6fc639a54a6c0c55b7de68badcb9a27fb378a102d"
+    },
+    "326": {
+      "datum": "2026-11-17",
+      "citat": "3 ja",
+      "kalla": "Tobias svar i chatten 2026-11-16: \"3 ja\" (Fable 5.1, claude-fable-5-1, permanent bort ur klassen koda-stor) och 2026-11-17: \"Ta bort för alla (Rekommenderas)\" (routningsraden är global: provbänken och alla arbetsytor tappar Fable i koda-stor; godkänd sidoeffekt). Avgränsad till SQL 326 med nedanstående SHA256: routningsraden (koda-stor, anthropic, claude-fable-5-1) tas bort och koda-stors ordning täts, före-läget kopieras först till zeus_fable_borttag_326, zeus_selftest_modellval_uppgift (325) får nytt test 1 och zeus_selftest_fable_koda_stor_326 läggs till. Kortgrinden, priser, kort, Växeln och historik rörs inte. Kräver 325 i drift. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "91171a3ca4977bf79c9ca66b05832d5c6e1f239f87ee6b1cebdba02fdbcc6b94"
     }
   },
   "readback_environment_audit": {
