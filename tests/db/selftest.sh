@@ -305,6 +305,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "315_github_slutavrakning.sql" ]; then continue; fi
   # 323 (prisraden för GitHub Actions) kräver 315 och prövas med 315 i en kastbar kopia (tests/db/github_prisrad_323.sh).
   if [ "$(basename "$f")" = "323_github_prisrad.sql" ]; then continue; fi
+  # 329 (avräkningen över en prisgräns) kräver 315 och 323 och prövas med dem i en kastbar kopia
+  # (tests/db/github_avrakning_grans_329.sh).
+  if [ "$(basename "$f")" = "329_github_avrakning_grans.sql" ]; then continue; fi
   # 276 changes the historical reviewer assertions. Run all retained legacy
   # tests against275 first; apply276 before the final nightly chain below.
   if [ "$(basename "$f")" = "276_granskare_valfri_fore_bygge.sql" ]; then m276="$f"; continue; fi
@@ -2132,6 +2135,9 @@ if ! sh "$DIR/github_slutavrakning_315.sh"; then fail=1; fi
 # 323: prisraden för GitHub Actions ovanpå 315: självtest 5/5 (utgångsvarning och kolumnrättigheter), ingen dubblett vid omkörning, spärrar, mutationer,
 # återställning och ominstallation, en slutavräkning med 323:s pris och vägrad återställning efter trafik.
 if ! sh "$DIR/github_prisrad_323.sh"; then echo "prov 323 misslyckades" >&2; fail=1; fi
+# 329: avräkningen över en prisgräns och 323:s dubbelkontroll (Qodo på #860) ovanpå 315 och 323: negativa fall före 329,
+# självtest 3/3, spärrar, slutavräkningar över gränsen, mutationer, återställning, återställning igen och ominstallation.
+if ! sh "$DIR/github_avrakning_grans_329.sh"; then echo "prov 329 misslyckades" >&2; fail=1; fi
 # 322: nattkörningens isolering (veckopunkt 4; Codex kandidat 5e93b40c, numrerad av Claude). Sist, i en kastbar kopia
 # med 319 som i drift: självtestet 10/10, inställningstestet 19/19, ett riktigt pass med underhållskommandot, spärren
 # mot en andra körning, återställningen och en ny körning (tests/db/natt_isolering_322.sh).
