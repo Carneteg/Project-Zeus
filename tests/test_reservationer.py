@@ -5,9 +5,12 @@ Proven är byggda för att inte ge falskt rött:
 - på main (push, även efter squash-merge) är GITHUB_HEAD_REF tom, och PR-provet hoppas över;
 - på en PR läses bara det HEAD^1..HEAD lägger till (checkout har fetch-depth: 2); kan git inte läsa intervallet
   hoppas provet över med orsak;
-- driftflödets grenar (zeus-drift-godkand/) och grenar utan claude/ eller codex/ prövas bara mot att numret är
-  reserverat alls;
+- driftflödets grenar (zeus-drift-godkand/) prövas bara mot att numret är reserverat alls; alla andra grenar måste
+  ha en reservation med just sin gren;
 - lokalt utan GITHUB_HEAD_REF hoppas PR-provet över; filproven kräver ingen git-historik.
+I GitHub Actions (GITHUB_ACTIONS=true) på en PR fäller provet om git inte kan läsa HEAD^1..HEAD, så att en framtida
+grund klon inte gör provet tyst grönt. Det enda jobb som kör unittest discover -s tests på pull_request (kontrakt.yml,
+jobbet python) har fetch-depth: 2.
 """
 import copy
 import importlib.util
@@ -76,9 +79,14 @@ class DagensFil(unittest.TestCase):
         if not gren:
             self.skipTest("inte en pull request (GITHUB_HEAD_REF saknas eller är tom, som på main och lokalt)")
         tillagda = res.tillagda_migrationer(REPO, "HEAD^1..HEAD")
-        if tillagda is None:
-            self.skipTest("git kan inte läsa HEAD^1..HEAD (grund klon eller ingen förälder); PR-provet hoppas över")
-        self.assertEqual(res.fel_i_pr(self.data, gren, tillagda), [])
+        last, fore = res.reservationer_i_rev(REPO, "HEAD^1")
+        if tillagda is None or not last:
+            orsak = "git kan inte läsa HEAD^1..HEAD (grund klon eller ingen förälder)"
+            if os.environ.get("GITHUB_ACTIONS") == "true":
+                self.fail(orsak + ". I CI ska checkout ha fetch-depth: 2 eller mer (kontrakt.yml); utan diffen"
+                          " prövas inte PR:ens migrationer mot reservationsfilen")
+            self.skipTest(orsak + "; PR-provet hoppas över utanför CI")
+        self.assertEqual(res.fel_i_pr(self.data, gren, tillagda) + res.fel_i_andrade_rader(fore, self.data, gren), [])
 
 
 class Negativa(unittest.TestCase):
@@ -149,12 +157,58 @@ class Negativa(unittest.TestCase):
         for gren in ("claude/b", "codex/a", "zeus-drift-godkand/kvitto-334-run-1", "kvitto-334"):
             self.assertTrue(res.fel_i_pr(d, gren, [334]), gren)
 
-    def test_driftflodet_och_andra_grenar_provas_bara_mot_reservationen(self):
+    def test_driftflodet_provas_bara_mot_reservationen(self):
         d = syntetisk()
         self.assertEqual(res.fel_i_pr(d, "zeus-drift-godkand/kvitto-332-run-1", [332, 333]), [])
-        self.assertEqual(res.fel_i_pr(d, "kvitto-333", [333]), [])
-        # Ett prefix som bara liknar en agentgren är ingen agentgren.
-        self.assertEqual(res.fel_i_pr(d, "claude-x/b", [332]), [])
+
+    def test_gren_utan_agentprefix_maste_ha_sin_egen_reservation(self):
+        """M1b: zeus/, äldre kvittogrenar och andra namn får inte ta ett nummer som är reserverat åt en annan gren."""
+        d = syntetisk()
+        for gren in ("kvitto-333", "zeus/bygge-1", "fix-x", "claude-x/b"):
+            fel = res.fel_i_pr(d, gren, [333])
+            self.assertEqual(len(fel), 1, gren)
+            self.assertIn("reserverad för claude/b", fel[0])
+        d["migrationer"].append({"nummer": 334, "agare": "claude", "gren": "zeus/bygge-1", "pr": None, "syfte": "z",
+                                 "status": "reserverad"})
+        self.assertEqual(res.fel_i_pr(d, "zeus/bygge-1", [334]), [])
+
+    def test_samma_nummer_tva_ganger_pa_disk_nekas(self):
+        """M1a: två filer med samma nummer från 332 fälls, även när numret är reserverat."""
+        fel = res.fel_mot_filer(syntetisk(), [331, 331, 332, 333, 333])
+        self.assertEqual(fel, ["migration 333 finns 2 gånger i supabase/migrations/ (ett nummer, en fil)"])
+
+    def test_filnamnsmonstret_ar_lika_brett_som_supabase(self):
+        """L4: bindestreck, å/ä/ö, mellanslag och .SQL räknas som migrationer."""
+        for namn, n in (("337_kort-start.sql", 337), ("337_x.SQL", 337), ("338_städning av ö.sql", 338),
+                        ("0339_a.sql", 339), ("332_kort_startunderlag.sql", 332)):
+            self.assertEqual(res.migrationsnummer(namn), n, namn)
+        for namn in ("README.md", "STATUS.json", "337.sql", "x_337.sql", "337_a.sql.bak"):
+            self.assertIsNone(res.migrationsnummer(namn), namn)
+
+    def test_andras_rader_far_inte_byta_agare_eller_gren(self):
+        """L5: jämför basens fil med PR:ens. Egna rader och status, pr och syfte på andras rader får ändras."""
+        fore = syntetisk()
+        efter = copy.deepcopy(fore)
+        efter["migrationer"][0]["gren"] = "claude/b"          # 332 ägs av codex
+        fel = res.fel_i_andrade_rader(fore, efter, "claude/b")
+        self.assertEqual(len(fel), 1)
+        self.assertIn("ändrar gren på migration 332, som codex äger", fel[0])
+        efter = copy.deepcopy(fore)
+        efter["migrationer"][1]["agare"] = "codex"           # 333 ägs av claude
+        self.assertIn("ändrar agare på migration 333", " ".join(res.fel_i_andrade_rader(fore, efter, "codex/a")))
+        efter = copy.deepcopy(fore)
+        del efter["migrationer"][0]
+        self.assertIn("tar bort raden för migration 332", " ".join(res.fel_i_andrade_rader(fore, efter, "claude/b")))
+        # Gren utan agentprefix äger inga rader.
+        efter = copy.deepcopy(fore)
+        efter["migrationer"][1]["gren"] = "zeus/x"
+        self.assertTrue(res.fel_i_andrade_rader(fore, efter, "zeus/x"))
+        # Tillåtet: status, pr och syfte på andras rader, allt på egna rader, och en fil som inte fanns i basen.
+        efter = copy.deepcopy(fore)
+        efter["migrationer"][0].update(status="mergad", pr=900, syfte="ny text")
+        efter["migrationer"][1].update(gren="claude/c")
+        self.assertEqual(res.fel_i_andrade_rader(fore, efter, "claude/c"), [])
+        self.assertEqual(res.fel_i_andrade_rader(None, efter, "codex/a"), [])
 
     def test_pr_utan_migrationer_och_aldre_nummer_godkanns(self):
         self.assertEqual(res.fel_i_pr(syntetisk(), "claude/b", []), [])
@@ -242,6 +296,25 @@ class GitLasning(unittest.TestCase):
         _git(self.rot, "mv", "supabase/migrations/334_b.sql", "supabase/migrations/336_b.sql")
         _git(self.rot, "commit", "-q", "-m", "omnumrering")
         self.assertEqual(res.tillagda_migrationer(self.rot, "HEAD^1..HEAD"), [336])
+
+    def test_sokvagar_med_a_a_o_och_mellanslag_lases(self):
+        """L4: utan -z citerar git sådana namn, och då missas de."""
+        m = self.rot / "supabase" / "migrations"
+        (m / "337_städning av ö.sql").write_text("-- x\n")
+        (m / "338_kort-start.SQL").write_text("-- y\n")
+        _git(self.rot, "add", "-A")
+        _git(self.rot, "commit", "-q", "-m", "pr")
+        self.assertEqual(res.tillagda_migrationer(self.rot, "HEAD^1..HEAD"), [337, 338])
+
+    def test_reservationsfilen_i_basen(self):
+        self.assertEqual(res.reservationer_i_rev(self.rot, "HEAD^1"), (False, None))   # ingen förälder
+        self.assertEqual(res.reservationer_i_rev(self.rot, "HEAD"), (True, None))       # finns inte i basen
+        fil = self.rot / "docs" / "zeus" / "RESERVATIONER.json"
+        fil.parent.mkdir(parents=True)
+        fil.write_text('{"migrationer": []}\n')
+        _git(self.rot, "add", "-A")
+        _git(self.rot, "commit", "-q", "-m", "fil")
+        self.assertEqual(res.reservationer_i_rev(self.rot, "HEAD"), (True, {"migrationer": []}))
 
 
 if __name__ == "__main__":

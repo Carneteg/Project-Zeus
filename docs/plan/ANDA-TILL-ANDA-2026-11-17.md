@@ -1,5 +1,7 @@
 > Tobias godkände planen 2026-11-17. Godkännandet är inte ett ja till de enskilda besluten i avsnittet "Beslut som behöver Tobias"; vart och ett ges för sig.
 
+> Rättelse efter godkännandet: planens mening om att `CLAUDE.md` och `docs/SAMARBETE.md` säger att Codex samordnar stämmer inte. Bara `AGENTS.md` säger det; de två andra säger att Codex är ute (2026-11-16). Planens text står kvar ordagrant nedan.
+
 # Zeus ända till ända: från plattformsbygge till första kund
 
 Plan 2026-11-17. Ersätter äldre innehåll i den här filen. Planen är underordnad `docs/ZEUS-UPPDRAG.md` och genomförandeplanen 2026-10-26. Den ändrar inga grindar, tak eller mandat av sig själv.

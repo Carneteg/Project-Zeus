@@ -1,7 +1,5 @@
 # Läget och planen för Zeus
 
-> Fryst som arkiv från 2026-11-17. Läget står i [KEDJELAGE.md](KEDJELAGE.md), och vem som skriver var i [RESERVATIONER.json](RESERVATIONER.json). Inget nytt förs in här.
-
 ## 16 november: prisraden för GitHub Actions som migration 323
 
 315 (GitHub-slutavräkning) är i drift men `zeus_github_priser_315` är tom, så varje
