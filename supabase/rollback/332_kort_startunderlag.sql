@@ -23,8 +23,8 @@ do $source332$ declare f record; p record; begin
 ('zeus_selftest_avsikt_265()','a45f6a5e6cf8bdaf3e9d478de5322ec7','add3839661005a738e0d9a19720779c2','{postgres=X/postgres}',true),
 ('zeus_uppdrag_budget_guard()','0f3e5623ca16978055f64dd520e43eaf','8a616a6f03a29fc6d1eacc798e376d25','{postgres=X/postgres,service_role=X/postgres}',false),
 ('zeus_selftest_fortsattning_nekad_328()','7af10f26d57c46494a84e296ab4015e3','f64a313a1cb2d59234c9ea6f77dae75c','{postgres=X/postgres}',true),
-('zeus_selftest_rapport_loppande_318()','279715fbfded2ec523f5bece8835e65b','d41d96d29dd9f70d6b0b9f36889fcae9','{postgres=X/postgres}',true),
-('zeus_selftest_rapport_uppfoljning_319()','ff4f655b37d29e5dddeefb0257a56c32','db51a1003c1c64a803081f6bba0efd49','{postgres=X/postgres}',true)) x(sig,after_md5,before_md5,acl,secdef) loop
+('zeus_selftest_rapport_loppande_318()','4f8f846e87d93183946a44a221cd7a9c','d41d96d29dd9f70d6b0b9f36889fcae9','{postgres=X/postgres}',true),
+('zeus_selftest_rapport_uppfoljning_319()','12a0b939b65c5e2c29d46328d926691c','db51a1003c1c64a803081f6bba0efd49','{postgres=X/postgres}',true)) x(sig,after_md5,before_md5,acl,secdef) loop
   select md5(prosrc) as md5,proacl::text as acl,prosecdef,proconfig,pg_get_userbyid(proowner) as owner into p
    from pg_proc where oid=to_regprocedure('public.'||f.sig);
   if p.md5 is null or p.md5 not in (f.before_md5,f.after_md5) or p.acl is distinct from f.acl

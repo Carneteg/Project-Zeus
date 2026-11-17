@@ -23,8 +23,8 @@ do $source332$ declare f record; p record; begin
 ('zeus_selftest_avsikt_265()','a45f6a5e6cf8bdaf3e9d478de5322ec7','add3839661005a738e0d9a19720779c2','{postgres=X/postgres}',true),
 ('zeus_uppdrag_budget_guard()','0f3e5623ca16978055f64dd520e43eaf','8a616a6f03a29fc6d1eacc798e376d25','{postgres=X/postgres,service_role=X/postgres}',false),
 ('zeus_selftest_fortsattning_nekad_328()','7af10f26d57c46494a84e296ab4015e3','f64a313a1cb2d59234c9ea6f77dae75c','{postgres=X/postgres}',true),
-('zeus_selftest_rapport_loppande_318()','279715fbfded2ec523f5bece8835e65b','d41d96d29dd9f70d6b0b9f36889fcae9','{postgres=X/postgres}',true),
-('zeus_selftest_rapport_uppfoljning_319()','ff4f655b37d29e5dddeefb0257a56c32','db51a1003c1c64a803081f6bba0efd49','{postgres=X/postgres}',true)) x(sig,after_md5,before_md5,acl,secdef) loop
+('zeus_selftest_rapport_loppande_318()','4f8f846e87d93183946a44a221cd7a9c','d41d96d29dd9f70d6b0b9f36889fcae9','{postgres=X/postgres}',true),
+('zeus_selftest_rapport_uppfoljning_319()','12a0b939b65c5e2c29d46328d926691c','db51a1003c1c64a803081f6bba0efd49','{postgres=X/postgres}',true)) x(sig,after_md5,before_md5,acl,secdef) loop
   select md5(prosrc) as md5,proacl::text as acl,prosecdef,proconfig,pg_get_userbyid(proowner) as owner into p
    from pg_proc where oid=to_regprocedure('public.'||f.sig);
   if p.md5 is null or p.md5 not in (f.before_md5,f.after_md5) or p.acl is distinct from f.acl
@@ -2514,7 +2514,7 @@ Inget byggs, ingen gren skapas och ingen databas anropas förrän ägaren har sv
       select * into d from zeus_projektanalys_delrapport where project_id = pm;
       if d.project_id is null then
         m[11] := 'projektet saknas i delrapporten';
-      elsif d.status <> 'ofullstandig' or d.citat_provade is not null or d.mall_version <> 3
+      elsif d.status <> 'ofullstandig' or d.citat_provade is not null or d.mall_version <> (zeus_promptmall('projekt_baseline')).version
          or d.sparade <> array['framtid', 'nulage', 'primart_syfte', 'projektets_namn', 'risker', 'teknisk_stack']
          or d.saknas <> array['nuvarande_status', 'integration', 'action_plan', 'admin_sida', 'agarens_avsikt', 'gap']
          or d.avsnitt -> 'primart_syfte' <> v_syfte2 or d.tvattade <> 1 or d.uppdrag <> array[t] then
@@ -3180,7 +3180,7 @@ Inget byggs, ingen gren skapas och ingen databas anropas förrän ägaren har sv
         update agent_tasks set status = 'completed', result = E'```json\n{"rapport": hemligt319xyz}\n```' where id = t2;
         insert into agent_events (task_id, event_type, data)
         values (t2, 'projektanalys_nekad', jsonb_build_object('project_id', p4, 'orsak', 'zeus_spärr: citatet "hemligt319gammal" står inte i x'));
-        g := zeus_projektanalys_fortsattning_319(p4, 3, 16000) ->> 'text';
+        g := zeus_projektanalys_fortsattning_319(p4, (zeus_promptmall('projekt_baseline')).version, 16000) ->> 'text';
         if position(E'\nFörra försöket nekades av databasen: zeus_spärr: rapporten underkändes eller kunde inte sparas (felkod 22P02)\n' in g) = 0
            or position('hemligt319' in g) > 0 then
           m[9] := 'nästa block tog inte den fasta orsaken: '

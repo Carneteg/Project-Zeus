@@ -21,9 +21,10 @@ for pair in '319:rapport_uppfoljning:zeus_selftest_rapport_uppfoljning_319' '328
   $Q -d "$DB" -f "$REPO/supabase/migrations/${nr}_${fil}.sql" >"$TMP/install-$nr" 2>&1 || { cat "$TMP/install-$nr"; fel "$nr saknas"; }
  fi
 done
-# Bevara exakt samma redan röda legacykontroller; nya röda får inte döljas av formatbytet.
+# Nya röda får inte döljas av formatbytet; rättade äldre kontroller får bli gröna.
 for svit in rapport_loppande_318 rapport_uppfoljning_319 fortsattning_nekad_328; do
  $Q -At -d "$DB" -c "select test from zeus_selftest_$svit() where ok is not true order by test" >"$TMP/legacy-$svit"
+ LC_ALL=C sort -o "$TMP/legacy-$svit" "$TMP/legacy-$svit"
 done
 schema() { pg_dump --schema-only --no-owner -d "$DB" | sed '/^\\restrict /d; /^\\unrestrict /d'; }
 katalog() { $Q -At -d "$1" -c "select md5(string_agg(pg_get_functiondef(p.oid)||coalesce(p.proacl::text,'')||pg_get_userbyid(p.proowner),'|' order by p.proname,pg_get_function_identity_arguments(p.oid))) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public'"; }
@@ -38,7 +39,9 @@ prov() {
  test "$v" = 0 || fel 'API-roll har fått execute'
  for svit in rapport_loppande_318 rapport_uppfoljning_319 fortsattning_nekad_328; do
   $Q -At -d "$DB" -c "select test from zeus_selftest_$svit() where ok is not true order by test" >"$TMP/efter-$svit"
-  diff -u "$TMP/legacy-$svit" "$TMP/efter-$svit" || fel "nya röda i $svit"
+  LC_ALL=C sort -o "$TMP/efter-$svit" "$TMP/efter-$svit"
+  nya=$(LC_ALL=C comm -13 "$TMP/legacy-$svit" "$TMP/efter-$svit")
+  test -z "$nya" || fel "nya röda i $svit: $nya"
  done
  echo '332 OK: startkedja 31/31, avsikt 13/13, äldre import 22/22, interna hjälpare utan API-rättigheter'
 }
