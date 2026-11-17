@@ -567,90 +567,231 @@ class BkA(unittest.TestCase):
 
 # ---------------------------------------------------------------- #35: undantaget för workflows
 
+PIN = "11d5960a326750d5838078e36cf38b85af677262"
 VANLIG_WF = """name: Lint
 on:
   pull_request:
+  push:
+    branches: [main]
 permissions:
   contents: read
 jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@%s
         with:
           persist-credentials: false
       - run: python3 -m pyflakes cloud/
-"""
+""" % PIN
+WF = ".github/workflows/zeus-lint.yml"
 WF_PATCH = "@@ -1 +1 @@\n-# a\n+# b"
+# En grind som lyssnar på namn (som zeus-agarbeslut.yml och zeus-github-settlement.yml).
+LYSSNARE = """name: Grind
+on:
+  workflow_run:
+    workflows: ['Kontrakt', 'Zeus project build']
+    types: [completed]
+permissions: {}
+jobs:
+  g:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo
+"""
+ANNAN = """name: Annan workflow
+on: push
+permissions: {}
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo
+"""
 
 
-def wf(namn=".github/workflows/zeus-lint.yml", status="modified", patch=WF_PATCH, **extra):
+def wf(namn=WF, status="modified", patch=WF_PATCH, **extra):
     return dict({"filename": namn, "status": status, "patch": patch}, **extra)
 
 
-def innehall_svar(namn, text, ref=SHA):
+def alla(text=VANLIG_WF, namn=WF):
+    """Alla workflows på samma sha: kandidaten, en grind som lyssnar och en annan workflow."""
+    return {namn: text, ".github/workflows/zeus-agarbeslut.yml": LYSSNARE, ".github/workflows/annan.yml": ANNAN}
+
+
+def orsak(text, patch=WF_PATCH, namn=WF):
+    return v.workflow_orsak(wf(namn, patch=patch), text, alla(text, namn))
+
+
+def innehall_svar(filer, ref=SHA):
     import base64
-    return {("GET", GH + "/contents/%s?ref=%s" % (namn, ref)): (200, {
-        "type": "file", "path": namn, "encoding": "base64", "content": base64.b64encode(text.encode()).decode()})}
+    svar = {("GET", GH + "/contents/.github/workflows?ref=%s" % ref): (200, [
+        {"type": "file", "path": p, "name": p.rsplit("/", 1)[1]} for p in filer])}
+    for namn, text in filer.items():
+        svar[("GET", GH + "/contents/%s?ref=%s" % (namn, ref))] = (200, {
+            "type": "file", "path": namn, "encoding": "base64", "content": base64.b64encode(text.encode()).decode()})
+    return svar
+
+
+INGEN = re.compile(r"(?!)")
+# Utan PyYAML (som setup-python i zeus-quality.yml) är varje workflow C; proven för BK-A och strukturen kräver tolken.
+KRAV_YAML = unittest.skipIf(v.yaml is None, "PyYAML saknas: varje workflow är C (test_utan_pyyaml_ar_varje_workflow_c)")
+# Varje bypass i granskningen av 6ed23c93 (scratchpad/g35prov/prov.py) och #35:s M1, L1-L4.
+BYPASS = {
+    "secrets via \\x73-escape": VANLIG_WF + '        env:\n          K: "${{ \\x73ecrets.ZEUS_KEY }}"\n',
+    "toJSON(secrets) via \\u0073": VANLIG_WF + '        env:\n          K: "${{ toJSON(\\u0073ecrets) }}"\n',
+    "toJSON(secrets) klartext": VANLIG_WF + '        env:\n          K: "${{ toJSON(secrets) }}"\n',
+    "secrets: inherit escapad nyckel": VANLIG_WF.replace(
+        "jobs:\n  lint:\n", 'jobs:\n  ext:\n    uses: org/repo/.github/workflows/x.yml@main\n'
+                            '    "\\x73ecrets": inherit\n  lint:\n'),
+    "pull_request_target escapad": VANLIG_WF.replace("  pull_request:\n", '  "\\x70ull_request_target":\n'),
+    "jobbnivå write escapad, citerad nyckel": VANLIG_WF.replace(
+        "    runs-on:", '    "permissions": {"contents": "\\x77rite"}\n    runs-on:'),
+    "jobbnivå \\x70ermissions": VANLIG_WF.replace(
+        "    runs-on:", '    "\\x70ermissions": {"contents": "\\x77rite"}\n    runs-on:'),
+    "top-permissions citerad nyckel": VANLIG_WF.replace(
+        "  contents: read\n", '  contents: read\n  "pull-requests": "\\x77rite"\n'),
+    "radfortsättning i dubbla citattecken": VANLIG_WF + '        env:\n          K: "${{ sec\\\n  rets.X }}"\n',
+    "workflow_call (L4)": VANLIG_WF.replace("  pull_request:\n", "  workflow_call:\n"),
+    "extern action flytande ref (L2)": VANLIG_WF + "      - uses: evil/act@main\n",
+    "extern action kort sha (L2)": VANLIG_WF + "      - uses: evil/act@11d5960\n",
+    "docker-action (L2)": VANLIG_WF + "      - uses: docker://alpine:3\n",
+    "checkout utan persist-credentials (L3)": VANLIG_WF.replace(
+        "        with:\n          persist-credentials: false\n", ""),
+    "checkout persist-credentials 'false' som sträng (L3)": VANLIG_WF.replace(
+        "persist-credentials: false", "persist-credentials: 'false'"),
+    "jobbnamn = obligatorisk kontroll (M1)": VANLIG_WF.replace("  lint:\n", "  lint:\n    name: Kvalitetsverifiering (681)\n"),
+    "jobb-id = lyssnat namn (M1)": VANLIG_WF.replace("  lint:\n", "  kontrakt:\n"),
+    "workflownamn = lyssnat namn (M1)": VANLIG_WF.replace("name: Lint", "name: Kontrakt"),
+    "workflownamn = lyssnat namn, annat skiftläge (M1)": VANLIG_WF.replace("name: Lint", "name: zeus  PROJECT build"),
+    "workflownamn = annan workflows namn (M1)": VANLIG_WF.replace("name: Lint", "name: Annan workflow"),
+    "workflownamn med uttryck": VANLIG_WF.replace("name: Lint", "name: ${{ github.ref }}"),
+    "matrix kan bygga ett kontrollnamn": VANLIG_WF.replace("    runs-on:", "    strategy:\n      matrix:\n        a: [x]\n    runs-on:"),
+    "github-kontexten indexerad": VANLIG_WF + "        env:\n          K: ${{ github[format('{0}{1}', 'to', 'ken')] }}\n",
+    "hela github-kontexten i if": VANLIG_WF.replace("      - run: python3", "      - if: toJSON(github) != ''\n        run: python3"),
+    "ankare och alias": VANLIG_WF.replace("permissions:\n  contents: read", "permissions: &p\n  contents: read") + "env: *p\n",
+    "sammanslagning <<": VANLIG_WF.replace("  contents: read\n", "  contents: read\n  <<: {actions: read}\n"),
+    "tagg": VANLIG_WF.replace("contents: read", "contents: !!str read"),
+    "dubbel nyckel": VANLIG_WF.replace("permissions:\n  contents: read\n",
+                                       "permissions:\n  contents: read\npermissions:\n  contents: read\n"),
+    "okänd toppnyckel": VANLIG_WF + "x-extra: 1\n",
+    "egen runner via grupp": VANLIG_WF.replace("runs-on: ubuntu-latest", "runs-on: {group: zeus}"),
+    "container med inloggning": VANLIG_WF.replace("    runs-on:", "    container: alpine\n    runs-on:"),
+    "environment": VANLIG_WF.replace("    runs-on:", "    environment: zeus-drift\n    runs-on:"),
+    "permissions read-all": VANLIG_WF.replace("permissions:\n  contents: read", "permissions: read-all"),
+    "utan permissions": VANLIG_WF.replace("permissions:\n  contents: read\n", ""),
+    "ogiltig YAML": VANLIG_WF + "  : [\n",
+}
 
 
 class WorkflowUndantag(unittest.TestCase):
     """Tobias 2026-11-16 "workflows ingår också" (AUTONOMI.md C-listan, SAMARBETE.md Workflows): en vanlig workflow
     är BK-A, grindworkflowsen, hemligheter och rättigheter är C, och allt okänt är C."""
 
+    @KRAV_YAML
     def test_vanlig_workflow_ar_a(self):
-        self.assertIsNone(v.c_orsak(".github/workflows/zeus-lint.yml", wf(), VANLIG_WF))
-        self.assertIsNone(v.workflow_orsak(wf(status="added", patch="@@ -0,0 +1 @@\n+x"), VANLIG_WF))
-        self.assertEqual(v.c_traffar([wf()], {".github/workflows/zeus-lint.yml": VANLIG_WF}), [])
+        self.assertIsNone(orsak(VANLIG_WF))
+        self.assertIsNone(v.workflow_orsak(wf(status="added", patch="@@ -0,0 +1 @@\n+x"), VANLIG_WF, alla()))
+        self.assertIsNone(v.c_orsak(WF, wf(), VANLIG_WF, alla()))
+        self.assertEqual(v.c_traffar([wf()], alla()), [])
         self.assertEqual(v.egen_kod([wf()]), [])
+        # env och vars är inga hemligheter, success() och contains() är tillåtna funktioner.
+        self.assertIsNone(orsak(VANLIG_WF.replace("      - run: python3", "      - if: success() && contains(github.ref, 'main')\n"
+                                                  "        env:\n          K: ${{ vars.X }}\n        run: python3")))
 
     def test_varje_grindworkflow_ar_c(self):
         for stam in ("zeus-drift-godkand", "zeus-merge-vakt", "zeus-agarbeslut", "zeus-aterstall"):
             for ext in (".yml", ".yaml"):
                 namn = ".github/workflows/" + stam + ext
                 with self.subTest(namn=namn):
-                    self.assertIn("grindworkflow", v.c_orsak(namn, wf(namn), VANLIG_WF))
-                    self.assertTrue(v.c_traffar([wf(namn)], {namn: VANLIG_WF}))
+                    self.assertIn("grindworkflow", v.c_orsak(namn, wf(namn), VANLIG_WF, alla(namn=namn)))
+                    self.assertTrue(v.c_traffar([wf(namn)], alla(namn=namn)))
                     self.assertEqual(v.egen_kod([wf(namn)]), [namn])
         # De som ger mergens obligatoriska kontroller och kvalitetsanalysen: C (strängare än listan).
         for namn in (".github/workflows/kontrakt.yml", ".github/workflows/zeus-quality.yml"):
-            self.assertIsNotNone(v.c_orsak(namn, wf(namn), VANLIG_WF), namn)
+            self.assertIsNotNone(v.c_orsak(namn, wf(namn), VANLIG_WF, alla(namn=namn)), namn)
 
     def test_hemligheter_och_rattigheter_ar_c(self):
         fall = {
             "secrets.": VANLIG_WF + "        env:\n          K: ${{ secrets.ZEUS_KEY }}\n",
-            "secrets: inherit": VANLIG_WF.replace("  lint:\n", "  lint:\n    secrets: inherit\n"),
             "pull_request_target": VANLIG_WF.replace("pull_request:", "pull_request_target:"),
             "workflow_run": VANLIG_WF.replace("pull_request:", "workflow_run:"),
             "GITHUB_TOKEN": VANLIG_WF + "        env:\n          T: ${{ github.token }}\n",
             "write": VANLIG_WF.replace("contents: read", "contents: write"),
             "write-all": VANLIG_WF.replace("permissions:\n  contents: read", "permissions: write-all"),
             "id-token": VANLIG_WF.replace("contents: read", "contents: read\n  id-token: write"),
-            "environment": VANLIG_WF.replace("    runs-on:", "    environment: zeus-drift\n    runs-on:"),
-            "utan permissions": VANLIG_WF.replace("permissions:\n  contents: read\n", ""),
             "persist-credentials true": VANLIG_WF.replace("persist-credentials: false", "persist-credentials: true"),
-            "cache": VANLIG_WF + "      - uses: actions/cache@v4\n",
+            "cache": VANLIG_WF + "      - uses: actions/cache@%s\n" % PIN,
             "lokal action": VANLIG_WF + "      - uses: ./.github/actions/x\n",
         }
         for vad, text in fall.items():
             with self.subTest(vad=vad):
-                self.assertIsNotNone(v.c_orsak(".github/workflows/zeus-lint.yml", wf(), text), vad)
+                self.assertIsNotNone(orsak(text), vad)
         # Hindret i själva ändringen räcker, också när det tas bort (borttagen rad i patchen).
         for patch in ("@@ -1 +1 @@\n-  K: ${{ secrets.X }}\n+  K: x", "@@ -1 +1 @@\n-  contents: read\n+  contents: read",
-                      "@@ -1 +1 @@\n-on: pull_request_target\n+on: pull_request"):
+                      "@@ -1 +1 @@\n-on: pull_request_target\n+on: pull_request",
+                      '@@ -7,1 +7,2 @@\n   contents: read\n+  "pull-requests": "\\x77rite"'):
             with self.subTest(patch=patch):
-                self.assertIsNotNone(v.workflow_orsak(wf(patch=patch), VANLIG_WF))
+                self.assertIsNotNone(orsak(VANLIG_WF, patch=patch))
+
+    def test_varje_bypass_ar_c_ocksa_utan_raskydden(self):
+        """B1, M1, L2-L4: varje indata i granskningens prov är C, och strukturen ensam (råtextskydden avstängda)
+        fångar dem också."""
+        for vad, text in BYPASS.items():
+            with self.subTest(vad=vad):
+                self.assertIsNotNone(orsak(text), vad)
+                with mock.patch.object(v, "RA_ESCAPE", INGEN), mock.patch.object(v, "RA_CITERAD_NYCKEL", INGEN), \
+                        mock.patch.object(v, "PATCH_RATTIGHET", INGEN):
+                    self.assertIsNotNone(orsak(text), vad + " (bara strukturen)")
+
+    @KRAV_YAML
+    def test_escape_avkodas_och_provas_strukturellt(self):
+        """B1: YAML avkodar \\x73ecrets till secrets; den avkodade strukturen prövas."""
+        text = BYPASS["secrets via \\x73-escape"]
+        self.assertIn("secrets", str(v._strikt_yaml(text)))
+        with mock.patch.object(v, "RA_ESCAPE", INGEN):
+            self.assertIn("hemligheter (avkodad", orsak(text))
+        text = BYPASS["pull_request_target escapad"]
+        with mock.patch.object(v, "RA_ESCAPE", INGEN), mock.patch.object(v, "RA_CITERAD_NYCKEL", INGEN):
+            self.assertIn("utlösare", orsak(text))
+
+    def test_utan_pyyaml_ar_varje_workflow_c(self):
+        with mock.patch.object(v, "yaml", None):
+            self.assertIn("PyYAML", orsak(VANLIG_WF))
+
+    @KRAV_YAML
+    def test_namnkrock_las_dynamiskt_fran_alla_workflows(self):
+        """M1: listan över lyssnade namn kommer från filerna på samma sha, inte från en fast lista."""
+        text = VANLIG_WF.replace("name: Lint", "name: Ny grindkälla")
+        self.assertIsNone(orsak(text))
+        a = alla(text)
+        a[".github/workflows/zeus-ny.yml"] = LYSSNARE.replace("'Kontrakt'", "'Ny grindkälla'")
+        self.assertIn("lyssnar", v.workflow_orsak(wf(), text, a))
+        # En annan workflow som inte kan läsas eller tolkas: C.
+        for trasig in (None, "on: [\n"):
+            a = alla(text)
+            a[".github/workflows/trasig.yml"] = trasig
+            self.assertIsNotNone(v.workflow_orsak(wf(), text, a))
+        # Utan karta, eller utan kandidaten i kartan: C.
+        self.assertIsNotNone(v.workflow_orsak(wf(), VANLIG_WF, None))
+        self.assertIsNotNone(v.workflow_orsak(wf(), VANLIG_WF, {".github/workflows/annan.yml": ANNAN}))
+
+    def test_sokvagen_provas_med_fullmatch(self):
+        """L1: en avslutande radbrytning eller annat efter .yml är inte en vanlig workflow."""
+        for namn in (WF + "\n", WF + " ", WF + "/", "x/" + WF):
+            with self.subTest(namn=namn):
+                self.assertIsNotNone(v.workflow_namn_orsak(namn))
+                self.assertIsNotNone(v.workflow_orsak(wf(namn), VANLIG_WF, alla(namn=namn)))
 
     def test_codeowners_och_resten_av_github_ar_c(self):
         for namn in (".github/CODEOWNERS", ".github/settings.yml", ".github/scripts/koordinator-puls.mjs",
                      ".github/actions/x/action.yml", ".github/dependabot.yml"):
             with self.subTest(namn=namn):
-                self.assertIsNotNone(v.c_orsak(namn, wf(namn), VANLIG_WF))
-                self.assertTrue(v.c_traffar([wf(namn)], {namn: VANLIG_WF}))
+                self.assertIsNotNone(v.c_orsak(namn, wf(namn), VANLIG_WF, alla(namn=namn)))
+                self.assertTrue(v.c_traffar([wf(namn)], alla(namn=namn)))
                 self.assertEqual(v.egen_kod([wf(namn)]), [namn])
 
     def test_okant_fall_ar_c(self):
-        namn = ".github/workflows/zeus-lint.yml"
         fall = (
             ("utan innehåll", wf(), None),
             ("tomt innehåll", wf(), ""),
@@ -661,9 +802,9 @@ class WorkflowUndantag(unittest.TestCase):
         )
         for vad, fil, text in fall:
             with self.subTest(vad=vad):
-                self.assertIsNotNone(v.workflow_orsak(fil, text), vad)
+                self.assertIsNotNone(v.workflow_orsak(fil, text, alla()), vad)
         # Bara en sökväg (cockpit, intern verifiering) eller ingen innehållskarta: C.
-        self.assertIsNotNone(v.c_orsak(namn))
+        self.assertIsNotNone(v.c_orsak(WF))
         self.assertTrue(v.c_traffar([wf()]))
         self.assertTrue(v.c_traffar([wf()], {}))
         # Okända namn och platser under .github/workflows/: C.
@@ -671,14 +812,14 @@ class WorkflowUndantag(unittest.TestCase):
                       ".github/workflows/.x.yml", ".github/workflows/zeus-secret-lint.yml",
                       ".github/workflows/x.yml.bak", ".github/workflows/README.md"):
             with self.subTest(okand=okand):
-                self.assertIsNotNone(v.c_orsak(okand, wf(okand), VANLIG_WF))
+                self.assertIsNotNone(v.c_orsak(okand, wf(okand), VANLIG_WF, alla(namn=okand)))
                 self.assertEqual(v.egen_kod([wf(okand)]), [okand])
 
-    def test_bedomningen_laser_innehallet_pa_main(self):
-        namn = ".github/workflows/zeus-lint.yml"
+    @KRAV_YAML
+    def test_bedomningen_laser_alla_workflows_pa_main(self):
         filer = ("GET", GH + "/pulls/575/files?per_page=100&page=1")
         svar = bk_a_svar({filer: (200, [wf()])})
-        svar.update(innehall_svar(namn, VANLIG_WF))
+        svar.update(innehall_svar(alla()))
         kod, http, logg = kor(svar)
         a = auto_av(http)
         self.assertEqual((a["c_lista"], a["egen_kod"]), ([], []))
@@ -687,13 +828,22 @@ class WorkflowUndantag(unittest.TestCase):
         # kritisk risk blir aldrig auto. Det är ett eget beslut utanför C-listan (#35 ändrar bara C-listan).
         self.assertEqual(a["kvalitet"]["riskklass"], "kritisk")
         self.assertIs(a["auto"], False)
-        self.assertIn(("GET", GH + "/contents/%s?ref=%s" % (namn, SHA)), [(m, u) for m, u, *_ in http.anrop])
-        # Med hemligheter i filen, eller när innehållet inte kan läsas: fråga.
+        anrop = [(m, u) for m, u, *_ in http.anrop]
+        self.assertIn(("GET", GH + "/contents/.github/workflows?ref=%s" % SHA), anrop)
+        self.assertIn(("GET", GH + "/contents/.github/workflows/annan.yml?ref=%s" % SHA), anrop)
+        # Med hemligheter i filen, en namnkrock, eller när katalogen eller en annan fil inte kan läsas: fråga.
+        for andra in (alla(VANLIG_WF + "        env:\n          K: ${{ secrets.X }}\n"),
+                      alla(VANLIG_WF.replace("name: Lint", "name: Kontrakt"))):
+            svar = bk_a_svar({filer: (200, [wf()])})
+            svar.update(innehall_svar(andra))
+            BkA.assert_inte_auto(self, svar, "C-listan")
         svar = bk_a_svar({filer: (200, [wf()])})
-        svar.update(innehall_svar(namn, VANLIG_WF + "        env:\n          K: ${{ secrets.X }}\n"))
+        svar.update(innehall_svar(alla()))
+        svar[("GET", GH + "/contents/.github/workflows?ref=%s" % SHA)] = (404, {"message": "Not Found"})
         BkA.assert_inte_auto(self, svar, "C-listan")
         svar = bk_a_svar({filer: (200, [wf()])})
-        svar[("GET", GH + "/contents/%s?ref=%s" % (namn, SHA))] = (404, {"message": "Not Found"})
+        svar.update(innehall_svar(alla()))
+        svar[("GET", GH + "/contents/.github/workflows/annan.yml?ref=%s" % SHA)] = (404, {"message": "Not Found"})
         BkA.assert_inte_auto(self, svar, "C-listan")
 
 

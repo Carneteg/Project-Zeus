@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -859,7 +860,7 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
       - run: python3 -m pyflakes cloud/
@@ -887,6 +888,7 @@ class WorkflowUndantag(unittest.TestCase):
         self.assertIn("BK-C", ut)
         self.assertFalse([a for a in gh.anrop if a[1].startswith("/contents/")], "innehållet läses inte ens")
 
+    @unittest.skipIf(am.merge_vakt.yaml is None, "PyYAML saknas: varje workflow är C")
     def test_vanlig_workflow_ar_a_nar_undantaget_ar_pa(self):
         am.WORKFLOW_UNDANTAG_ZEUS = True
         self.assertIsNone(am.fil_orsak(wf(), innehall={WF: VANLIG_WF}))
@@ -935,7 +937,29 @@ class WorkflowUndantag(unittest.TestCase):
         gh, skriv, z, ut = kor(filer=(wf(),), innehall={WF: VANLIG_WF + "        env:\n          K: ${{ secrets.X }}\n"})
         self.assertIn("BK-C", ut)
         self.assertEqual((skriv.puts(), z.anrop), ([], []))
-        self.assertIn(("GET", "/contents/%s?ref=%s" % (WF, R)), gh.anrop)
+        self.assertIn(("GET", "/contents/.github/workflows?ref=%s" % R), gh.anrop)
+
+    @unittest.skipIf(am.merge_vakt.yaml is None, "PyYAML saknas: varje workflow är C")
+    def test_bypassforsoken_ar_c_nar_undantaget_ar_pa(self):
+        """B1, M1, L1-L4 i granskningen av 6ed23c93: samma prövning som merge_vakt (tests/test_merge_vakt.BYPASS)."""
+        am.WORKFLOW_UNDANTAG_ZEUS = True
+        pin = VANLIG_WF
+        lyssnare = ("name: Grind\non:\n  workflow_run:\n    workflows: ['Kontrakt']\npermissions: {}\njobs:\n"
+                    "  g:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo\n")
+        for text in (pin + '        env:\n          K: "${{ \\x73ecrets.ZEUS_KEY }}"\n',
+                     pin.replace("  pull_request:\n", '  "\\x70ull_request_target":\n'),
+                     pin.replace("  contents: read\n", '  contents: read\n  "pull-requests": "\\x77rite"\n'),
+                     pin.replace("  pull_request:\n", "  workflow_call:\n"),
+                     pin + "      - uses: evil/act@main\n",
+                     pin.replace("        with:\n          persist-credentials: false\n", ""),
+                     pin.replace("name: Lint", "name: Kontrakt"),
+                     pin.replace("  lint:\n", "  lint:\n    name: Kvalitetsverifiering (681)\n")):
+            with self.subTest(text=text):
+                self.assertIsNotNone(am.fil_orsak(wf(), innehall={WF: text, ".github/workflows/g.yml": lyssnare}))
+        self.assertIsNone(am.fil_orsak(wf(), innehall={WF: pin, ".github/workflows/g.yml": lyssnare}))
+        self.assertIsNotNone(am.fil_orsak(wf(WF + "\n"), innehall={WF + "\n": pin}))
+        with unittest.mock.patch.object(am.merge_vakt, "yaml", None):
+            self.assertIn("PyYAML", am.fil_orsak(wf(), innehall={WF: pin}))
 
 
 if __name__ == "__main__":

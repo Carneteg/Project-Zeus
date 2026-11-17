@@ -139,11 +139,11 @@ KLIENTPROV = re.compile(r"^sites-admin/(?:test-[a-z0-9-]+\.cjs|tests/[a-z0-9_-]+
 # en egen PR är undantaget för klientproven avstängt, och ett klientprov är C som resten av sites-admin/. Slå på
 # (True) bara i samma PR som rättar Qodo-workflowet, och uppdatera då AUTONOMI.md.
 KLIENTPROV_UNDANTAG = False
-VANLIG_FIL = "100644"
+VANLIG_FIL = "100644"   # ett klientprov är BK-A bara som vanlig fil (ingen symlänk, inget körbart läge, ingen submodul)
 # #35: undantaget för vanliga workflows (merge_vakt.workflow_orsak: inte en grindworkflow, inga hemligheter eller
-# rättigheter, innehållet prövat på exakt head). AV: dokumenten ger undantaget till Claude, inte till Zeus självbygge.
+# rättigheter i den tolkade YAML-strukturen eller råtexten, inga namnkrockar, allt läst på exakt head). AV: dokumenten ger undantaget till Claude, inte till Zeus självbygge.
 # Slå på (True) bara efter Tobias uttryckliga ja för självbygget, och uppdatera då AUTONOMI.md och SAMARBETE.md.
-WORKFLOW_UNDANTAG_ZEUS = False   # ett klientprov är BK-A bara som vanlig fil (ingen symlänk, inget körbart läge, ingen submodul)
+WORKFLOW_UNDANTAG_ZEUS = False
 
 # De obligatoriska kontrollerna på main (jobben i .github/workflows/kontrakt.yml; provet håller listan lika).
 OBLIGATORISKA = (
@@ -189,14 +189,15 @@ def c_listad(path):
 
 def fil_orsak(fil, bara_klientprov=False, innehall=None):
     """None om filen får mergas som BK-A, annars orsaken. bara_klientprov: varje fil i PR:en är ett klientprov.
-    innehall: {sökväg: hela filen på exakt head} för workflows; prövas bara när WORKFLOW_UNDANTAG_ZEUS är på."""
+    innehall: {sökväg: hela filen på exakt head} för varje workflow på den sha:n (merge_vakt.workflow_innehall);
+    prövas bara när WORKFLOW_UNDANTAG_ZEUS är på."""
     namn, forra = fil.get("filename"), fil.get("previous_filename")
     if not kanonisk(namn) or (forra is not None and not kanonisk(forra)):
         return "ogiltig sökväg (inte kanonisk)"
     if namn.lower().startswith(merge_vakt.WORKFLOWS):
         if not WORKFLOW_UNDANTAG_ZEUS:
             return "C-listan: .github/workflows/ (undantaget för workflows gäller Claude, inte självbygget)"
-        o = merge_vakt.workflow_orsak(fil, (innehall or {}).get(namn))
+        o = merge_vakt.workflow_orsak(fil, (innehall or {}).get(namn), innehall)
         if o:
             return o
         for d in PurePosixPath(namn.lower()).parts:

@@ -19,6 +19,11 @@ import urllib.parse
 import urllib.request
 
 try:
+    import yaml  # PyYAML: bara den säkra laddaren används; saknas den är varje workflow C (#35)
+except ImportError:  # pragma: no cover - beror på miljön
+    yaml = None
+
+try:
     from scripts import kvalitet
 except ModuleNotFoundError:  # Direct script invocation from the trusted checkout.
     import kvalitet
@@ -83,43 +88,61 @@ C_NAMN = ("*secret*", "*hemlig*", "*nyckel*", "*vault*", "*credential*", ".env",
           ".pypirc")
 C_NYCKEL_DEL = re.compile(r"(^|[_.\-])keys?([_.\-]|$)")
 # Undantaget från mappregeln för supabase/migrations/ (beslut 2026-11-06 i granskningen av #578): exakt den här
-# sökvägen, så att ett kvitto (STATUS.json, docs/reviews/, kartan) kan vara BK-A. Inget prefix, inget regel, ingen
+# sökvägen, så att ett kvitto (STATUS.json, docs/reviews/, kartan) kan vara BK-A. Inget prefix, inget mönster, ingen
 # flytt till eller från en annan fil. Allt annat under supabase/migrations/ och supabase/functions/ står i C-listan.
 STATUS_UNDANTAG = "supabase/migrations/STATUS.json"
 
 # Undantaget för workflows (#35; Tobias 2026-11-16 "workflows ingår också", docs/zeus/AUTONOMI.md C-listan och
 # docs/SAMARBETE.md "Workflows"): en ändring av en vanlig workflow direkt under .github/workflows/ är BK-A. Allt annat
 # under .github/ (CODEOWNERS, lokala actions, .github/scripts/, okända filer) står kvar i C via C_MAPPAR. Fail-closed:
-# en workflow är BK-A bara när workflow_orsak har prövat namnet, ändringen (patch) och hela innehållet på main och
-# inget hinder finns. Utan innehåll (c_orsak med bara en sökväg) är varje workflow C.
+# en workflow är BK-A bara när workflow_orsak har prövat namnet, ändringen (patch), hela filen tolkad som YAML med en
+# säker laddare (yaml.safe_load-grund, strukturellt) och råtexten, och alla workflows på samma sha (namnkrockar).
+# Utan innehåll, utan alla workflows, utan PyYAML eller vid ett tolkningsfel är varje workflow C.
 WORKFLOWS = ".github/workflows/"
-WORKFLOW_NAMN = re.compile(r"^\.github/workflows/([a-z0-9][a-z0-9_-]*)\.ya?ml$")
+WORKFLOW_NAMN = re.compile(r"\.github/workflows/([a-z0-9][a-z0-9_-]*)\.ya?ml")   # används med fullmatch
 # Grindar för Claudes eget mandat, exakt listan i SAMARBETE.md ("ingen agent får ändra den grind den själv står under").
 GRIND_WORKFLOWS = ("zeus-drift-godkand", "zeus-merge-vakt", "zeus-agarbeslut", "zeus-aterstall")
 # Strängare än listan (vid tvekan C, samma princip): de workflows som ger de obligatoriska kontrollerna
 # (kvalitet.REQUIRED) och kvalitetsanalysen (kvalitet.ANALYS) som mergen själv prövas mot.
 KONTROLL_WORKFLOWS = ("kontrakt", "zeus-quality")
-# Hemligheter, nycklar och rättigheter i en workflow ("varje ändring som rör hur hemligheter eller nycklar hanteras"):
-# träff i den ändrade texten eller någonstans i filen ger C. Medvetet brett; ett falskt C kostar bara en fråga.
+# Hemligheter, nycklar och rättigheter ("varje ändring som rör hur hemligheter eller nycklar hanteras"). Prövas på
+# varje avkodad nyckel och sträng i YAML-strukturen och, som extra skydd, på råtexten och patchen. Medvetet brett;
+# ett falskt C kostar bara en fråga.
 WORKFLOW_HINDER = (
     ("hemligheter", re.compile(r"secrets|token|api[_-]?key|passw|private[_-]?key|credential|nyckel|hemlig|vault"
                                r"|ssh[_-]?key|\.pem\b", re.I)),
     ("rättigheter (write, read-all, id-token)", re.compile(r"\bwrite\b|write-all|read-all|id-token", re.I)),
-    ("privilegierad utlösare", re.compile(r"pull_request_target|workflow_run|issue_comment|repository_dispatch", re.I)),
-    ("skyddad miljö (environment:)", re.compile(r"\benvironment\b", re.I)),
+    ("privilegierad utlösare", re.compile(r"pull_request_target|workflow_run|workflow_call|issue_comment"
+                                          r"|repository_dispatch", re.I)),
+    ("skyddad miljö (environment)", re.compile(r"\benvironment\b", re.I)),
     ("cache (kan förgifta privilegierade workflows)", re.compile(r"actions/cache|\bcache\b", re.I)),
     ("lokal action eller anropad workflow (uses: ./)", re.compile(r"uses\s*:\s*['\"]?\.{1,2}/", re.I)),
     ("egen runner (self-hosted)", re.compile(r"self-hosted", re.I)),
 )
 # Det säkra valet för actions/checkout räknas inte som hantering av nycklar (exakt värdet false, inget annat).
 SAKER_CHECKOUT = re.compile(r"persist-credentials\s*:\s*false\b", re.I)
-# Uttryckliga rättigheter överst krävs: utan dem får GITHUB_TOKEN repots standardrättigheter, som kan vara write.
-WORKFLOW_RATTIGHETER = re.compile(r"^permissions\s*:", re.M)
+# Råtextskydd mot det som YAML avkodar före GitHub: \ inuti en sträng med dubbla citattecken (\x73, s,
+# radfortsättning) och citerade nycklar ger C oavsett vad tolken säger.
+RA_ESCAPE = re.compile(r"\"[^\"\n]*\\")
+RA_CITERAD_NYCKEL = re.compile(r"^[ \t]*(?:-[ \t]+)?[\"'][^\"'\n]*[\"'][ \t]*:", re.M)
 # En ändring av en permissions-rad (tillagd eller borttagen) är C oavsett värde: en höjning syns inte alltid på raden.
 # Också en ändrad rad för en enskild rättighet (contents:, actions: ...), oavsett värde.
-PATCH_RATTIGHET = re.compile(r"^[+-](?![+-]).*\bpermissions\b|^[+-](?![+-])\s*(actions|attestations|checks|contents"
-                             r"|deployments|discussions|id-token|issues|models|packages|pages|pull-requests"
-                             r"|repository-projects|security-events|statuses)\s*:", re.M | re.I)
+PATCH_RATTIGHET = re.compile(r"^[+-](?![+-]).*\bpermissions\b|^[+-](?![+-])\s*[\"']?(actions|attestations|checks"
+                             r"|contents|deployments|discussions|id-token|issues|models|packages|pages|pull-requests"
+                             r"|repository-projects|security-events|statuses)\b", re.M | re.I)
+# Strukturella vitlistor (allt annat är C).
+WF_TOPPNYCKLAR = {"name", "run-name", "on", "permissions", "env", "defaults", "concurrency", "jobs"}
+WF_UTLOSARE = {"push", "pull_request", "schedule", "workflow_dispatch"}
+WF_JOBBNYCKLAR = {"name", "runs-on", "permissions", "needs", "if", "steps", "timeout-minutes", "env", "defaults",
+                  "concurrency", "continue-on-error", "outputs"}
+WF_STEGNYCKLAR = {"name", "id", "if", "uses", "with", "run", "shell", "env", "working-directory",
+                  "continue-on-error", "timeout-minutes"}
+WF_RATTIGHETSVARDEN = {"read", "none"}
+WF_RUNNER = re.compile(r"(ubuntu|windows|macos)-[a-z0-9.]+(-arm)?")
+# Extern action, pinnad till en full commit-sha (L2); docker:// och lokala ./ är aldrig BK-A.
+WF_USES = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(/[A-Za-z0-9_./-]+)?@[0-9a-f]{40}")
+WF_UTTRYCK = re.compile(r"\$\{\{(.*?)\}\}", re.S)
+WF_FUNKTIONER = {"success", "failure", "always", "cancelled", "contains", "startswith", "endswith"}
 
 # Mergevaktens egen kod: en PR som ändrar något av detta får aldrig auto, oavsett vad C-listan ovan säger. Under
 # .github/ är allt egen kod utom en workflow med kanoniskt namn som inte är en grindworkflow (#35).
@@ -215,11 +238,11 @@ def hitta_pr(gh, sha):
 # ---------------------------------------------------------------- 246: bedömningen
 
 def workflow_namn_orsak(path):
-    """Namnprövningen för undantaget (#35): None om sökvägen är en vanlig workflow, annars orsaken. Exakt namn, gemener,
-    direkt under .github/workflows/; en grindworkflow, en kontrollworkflow eller ett okänt namn är C."""
+    """Namnprövningen för undantaget (#35): None om sökvägen är en vanlig workflow, annars orsaken. Exakt namn
+    (fullmatch), gemener, direkt under .github/workflows/; en grind-, kontroll- eller okänd workflow är C."""
     if not isinstance(path, str):
         return "ogiltig sökväg"
-    m = WORKFLOW_NAMN.match(path)
+    m = WORKFLOW_NAMN.fullmatch(path)
     if not m:
         return "C-listan: %s (inte en workflow med känt namn)" % WORKFLOWS
     if m.group(1) in GRIND_WORKFLOWS:
@@ -232,10 +255,200 @@ def workflow_namn_orsak(path):
     return None
 
 
-def workflow_orsak(fil, innehall):
+class _Ogiltig(Exception):
+    pass
+
+
+def _strikt_yaml(text):
+    """Den avkodade strukturen med en säker laddare, eller None. Ankare, alias, taggar, direktiv, sammanslagning
+    (<<), dubbla nycklar och nycklar som inte är strängar ("on" undantaget, som YAML 1.1 läser som true) ger None."""
+    if yaml is None or not isinstance(text, str):
+        return None
+    try:
+        for t in yaml.scan(text, Loader=yaml.SafeLoader):
+            if isinstance(t, (yaml.tokens.AnchorToken, yaml.tokens.AliasToken, yaml.tokens.TagToken,
+                              yaml.tokens.DirectiveToken)):
+                return None
+
+        class Laddare(yaml.SafeLoader):
+            pass
+
+        def mappning(loader, node, deep=False):
+            ut = {}
+            for k_nod, v_nod in node.value:
+                if k_nod.tag == "tag:yaml.org,2002:merge" or not isinstance(k_nod, yaml.ScalarNode):
+                    raise _Ogiltig("sammanslagning eller sammansatt nyckel")
+                k = loader.construct_object(k_nod, deep=True)
+                if not isinstance(k, str):
+                    if k_nod.value != "on":
+                        raise _Ogiltig("nyckel som inte är en sträng")
+                    k = "on"
+                if k in ut:
+                    raise _Ogiltig("dubbel nyckel")
+                ut[k] = loader.construct_object(v_nod, deep=True)
+            return ut
+
+        Laddare.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, mappning)
+        return yaml.load(text, Loader=Laddare)  # noqa: S506 - SafeLoader-subklass
+    except Exception:  # noqa: BLE001 - varje tolkningsfel ger C
+        return None
+
+
+def _alla_strangar(nod, ut, nyckel=None):
+    """Varje nyckel och strängvärde, rekursivt, utom det prövade persist-credentials: false."""
+    if isinstance(nod, dict):
+        for k, v in nod.items():
+            if k == "persist-credentials" and v is False:
+                continue
+            ut.append(("nyckel", k, None))
+            _alla_strangar(v, ut, k)
+    elif isinstance(nod, list):
+        for v in nod:
+            _alla_strangar(v, ut, nyckel)
+    elif isinstance(nod, str):
+        ut.append(("värde", nod, nyckel))
+    return ut
+
+
+def _uttryck_orsak(text, hela=False):
+    """Ett GitHub-uttryck får inte indexera, anropa okända funktioner eller ta hela github-kontexten."""
+    for u in ([text] if hela else WF_UTTRYCK.findall(text)):
+        if "[" in u or "*" in u:
+            return "indexering i ett uttryck"
+        for f in re.findall(r"([A-Za-z_][A-Za-z0-9_]*)\s*\(", u):
+            if f.lower() not in WF_FUNKTIONER:
+                return "funktionen %s i ett uttryck" % f
+        if re.search(r"\bgithub\b(?!\s*\.\s*[A-Za-z_])", u, re.I):
+            return "hela github-kontexten i ett uttryck"
+    return None
+
+
+def _rattigheter_orsak(perm):
+    if not isinstance(perm, dict):
+        return "permissions som inte är en lista med read/none"
+    if any(not isinstance(k, str) or v not in WF_RATTIGHETSVARDEN for k, v in perm.items()):
+        return "permissions med annat än read/none"
+    return None
+
+
+def _utlosare(on):
+    if isinstance(on, str):
+        return [on]
+    if isinstance(on, list) and all(isinstance(x, str) for x in on):
+        return list(on)
+    if isinstance(on, dict):
+        return list(on)
+    return None
+
+
+def _norm(n):
+    return " ".join(n.split()).casefold() if isinstance(n, str) else None
+
+
+def _workflow_namn(data, path):
+    """Workflowens namn som GitHub visar och som workflow_run lyssnar på (sökvägen om name saknas)."""
+    n = data.get("name") if isinstance(data, dict) else None
+    return n if n is not None else path
+
+
+def _lyssnade(data):
+    on = data.get("on") if isinstance(data, dict) else None
+    wr = on.get("workflow_run") if isinstance(on, dict) else None
+    w = wr.get("workflows") if isinstance(wr, dict) else None
+    return [w] if isinstance(w, str) else [x for x in (w or []) if isinstance(x, str)]
+
+
+def _namnkrock_orsak(data, namn, alla):
+    """M1: varken workflowens namn eller ett jobbnamn får vara ett namn som någon workflow lyssnar på
+    (workflow_run), en obligatorisk kontroll eller kvalitetsanalysen, och workflowens namn får inte vara en annan
+    workflows. alla är {sökväg: text} för varje workflow på samma sha; något som inte kan läsas ger C."""
+    if not isinstance(alla, dict) or namn not in alla:
+        return "alla workflows på samma sha kunde inte läsas"
+    lyssnade, andra = set(), set()
+    for p, t in alla.items():
+        if p == namn:
+            continue
+        try:
+            d = yaml.safe_load(t) if isinstance(t, str) else None
+        except Exception:  # noqa: BLE001
+            d = None
+        if not isinstance(d, dict):
+            return "workflowen %s kunde inte tolkas" % p
+        andra.add(_norm(_workflow_namn(d, p)))
+        for k in ("on", True):
+            if k in d:
+                lyssnade |= {_norm(x) for x in _lyssnade({"on": d[k]})}
+    kontroller = {_norm(x) for x in tuple(kvalitet.REQUIRED) + (kvalitet.ANALYS,)}
+    eget = _norm(_workflow_namn(data, namn))
+    if eget in lyssnade:
+        return "workflowens namn är ett namn som en annan workflow lyssnar på (workflow_run)"
+    if eget in andra:
+        return "workflowens namn är en annan workflows namn"
+    if eget in kontroller:
+        return "workflowens namn är en obligatorisk kontroll"
+    for jid, jobb in data["jobs"].items():
+        for n in {_norm(jid), _norm(jobb.get("name"))} - {None}:
+            if n in lyssnade or n in kontroller:
+                return "jobbnamnet %s är en obligatorisk kontroll eller ett namn som en workflow lyssnar på" % n
+    return None
+
+
+def _struktur_orsak(data, namn, alla):
+    """Strukturell prövning av den avkodade workflowen (B1, M1, L2-L4). None om allt håller."""
+    if not isinstance(data, dict) or not data:
+        return "inte en mappning"
+    if set(data) - WF_TOPPNYCKLAR:
+        return "okända nycklar överst: %s" % ", ".join(sorted(map(str, set(data) - WF_TOPPNYCKLAR)))
+    if "on" not in data or "permissions" not in data or not isinstance(data.get("jobs"), dict) or not data["jobs"]:
+        return "on, permissions eller jobs saknas"
+    utl = _utlosare(data["on"])
+    if utl is None or not utl or set(utl) - WF_UTLOSARE:
+        return "utlösare utanför push, pull_request, schedule och workflow_dispatch"
+    o = _rattigheter_orsak(data["permissions"])
+    if o:
+        return o
+    for n in (data.get("name"), data.get("run-name")):
+        if n is not None and (not isinstance(n, str) or "${{" in n):
+            return "namn som inte är fast text"
+    for jid, jobb in data["jobs"].items():
+        if not isinstance(jid, str) or not isinstance(jobb, dict):
+            return "jobb som inte är en mappning"
+        if set(jobb) - WF_JOBBNYCKLAR:
+            return "jobbet %s har %s" % (jid, ", ".join(sorted(map(str, set(jobb) - WF_JOBBNYCKLAR))))
+        if not isinstance(jobb.get("runs-on"), str) or not WF_RUNNER.fullmatch(jobb["runs-on"]):
+            return "jobbet %s körs inte på en GitHub-värd runner" % jid
+        if "permissions" in jobb and (o := _rattigheter_orsak(jobb["permissions"])):
+            return o
+        if "name" in jobb and (not isinstance(jobb["name"], str) or "${{" in jobb["name"]):
+            return "jobbnamn som inte är fast text"
+        if not isinstance(jobb.get("steps"), list) or not jobb["steps"]:
+            return "jobbet %s saknar steg" % jid
+        for steg in jobb["steps"]:
+            if not isinstance(steg, dict) or set(steg) - WF_STEGNYCKLAR:
+                return "steg med okända nycklar i %s" % jid
+            if "uses" not in steg:
+                continue
+            u = steg["uses"]
+            if not isinstance(u, str) or not WF_USES.fullmatch(u):
+                return "uses som inte är en extern action pinnad till en full commit-sha: %s" % u
+            if u.lower().startswith("actions/checkout@"):
+                med = steg.get("with")
+                if not isinstance(med, dict) or med.get("persist-credentials") is not False:
+                    return "actions/checkout utan persist-credentials: false"
+    for typ, text, nyckel in _alla_strangar(data, []):
+        for vad, regel in WORKFLOW_HINDER:
+            if regel.search(text):
+                return "%s (avkodad %s)" % (vad, typ)
+        o = _uttryck_orsak(text, hela=(typ == "värde" and nyckel == "if"))
+        if o:
+            return o
+    return _namnkrock_orsak(data, namn, alla)
+
+
+def workflow_orsak(fil, innehall, alla=None):
     """None om en ändring av en workflow får mergas som BK-A (#35), annars orsaken. fil är GitHubs post för ändringen
-    (filename, status, previous_filename, patch), innehall hela filen efter ändringen (str) eller None om den inte
-    kunde läsas. Allt som inte uttryckligen håller blir C."""
+    (filename, status, previous_filename, patch), innehall hela filen efter ändringen (str) eller None, alla
+    {sökväg: text} för varje workflow på samma sha (för namnkrockarna). Allt som inte uttryckligen håller blir C."""
     if not isinstance(fil, dict):
         return "C-listan: %s (ändringen saknas)" % WORKFLOWS
     namn = fil.get("filename")
@@ -249,18 +462,28 @@ def workflow_orsak(fil, innehall):
         return "C-listan: %s (ändringen kunde inte läsas)" % WORKFLOWS
     if not isinstance(innehall, str) or not innehall.strip():
         return "C-listan: %s (innehållet kunde inte läsas)" % WORKFLOWS
+    # Extra skydd på råtexten (det som YAML avkodar, och samma hinder som strukturen prövas mot).
     if PATCH_RATTIGHET.search(patch):
         return "C-listan: workflow som ändrar permissions"
-    if not WORKFLOW_RATTIGHETER.search(innehall):
-        return "C-listan: workflow utan uttryckliga permissions överst"
+    for t in (patch, innehall):
+        if RA_ESCAPE.search(t):
+            return "C-listan: workflow med \\ i en sträng med dubbla citattecken"
+        if RA_CITERAD_NYCKEL.search(t):
+            return "C-listan: workflow med citerad nyckel"
     texter = (SAKER_CHECKOUT.sub("", patch), SAKER_CHECKOUT.sub("", innehall))
     for vad, regel in WORKFLOW_HINDER:
         if any(regel.search(t) for t in texter):
             return "C-listan: workflow med " + vad
-    return None
+    if yaml is None:
+        return "C-listan: %s (säker YAML-tolk, PyYAML, saknas)" % WORKFLOWS
+    data = _strikt_yaml(innehall)
+    if data is None:
+        return "C-listan: %s (YAML kunde inte tolkas strikt)" % WORKFLOWS
+    o = _struktur_orsak(data, namn, alla)
+    return "C-listan: workflow: " + o if o else None
 
 
-def c_orsak(path, fil=None, innehall=None):
+def c_orsak(path, fil=None, innehall=None, alla=None):
     """None om filen inte står i C-listan, annars orsaken. En workflow prövas med workflow_orsak bara när ändringen
     (fil) finns; med bara en sökväg är den C."""
     if not isinstance(path, str) or not path.strip():
@@ -268,7 +491,7 @@ def c_orsak(path, fil=None, innehall=None):
     p = path.strip()
     lag = p.lower()
     if fil is not None and fil.get("filename") == path and lag.startswith(WORKFLOWS):
-        return workflow_orsak(fil, innehall)
+        return workflow_orsak(fil, innehall, alla)
     for m in C_MAPPAR:
         if lag.startswith(m.lower()):
             return "C-listan: " + m
@@ -299,15 +522,15 @@ def kvitto_undantag(f):
 
 
 def c_traffar(filer, innehall=None):
-    """C-listans träffar för GitHubs filposter. innehall: {sökväg: hela filen på main} för workflows; utan det (eller
-    utan sökvägen där) är varje workflow C."""
+    """C-listans träffar för GitHubs filposter. innehall: {sökväg: hela filen} för varje workflow på samma sha
+    (workflow_innehall); utan det (eller utan sökvägen där) är varje workflow C."""
     traffar = []
     for f in filer:
         for namn in {f.get("filename"), f.get("previous_filename")} - {None}:
             if namn == STATUS_UNDANTAG and kvitto_undantag(f):
                 continue
             if innehall is not None and namn == f.get("filename") and namn in innehall:
-                o = c_orsak(namn, f, innehall[namn])
+                o = c_orsak(namn, f, innehall[namn], innehall)
             else:
                 o = c_orsak(namn)
             if o:
@@ -315,24 +538,37 @@ def c_traffar(filer, innehall=None):
     return sorted(set(traffar))
 
 
-def workflow_innehall(gh, filer, ref):
-    """{sökväg: text} på exakt ref för varje fil som kan vara en vanlig workflow; None där den inte kunde läsas."""
-    ut = {}
-    for f in filer:
-        namn = f.get("filename")
-        if not isinstance(namn, str) or namn in ut or workflow_namn_orsak(namn):
-            continue
-        ut[namn] = None
+def _hamta_text(gh, namn, ref):
+    try:
+        code, svar = gh.get("/contents/%s?ref=%s" % (urllib.parse.quote(namn, safe="/"), ref))
+    except Exception:  # noqa: BLE001 - ett läsfel ger C, aldrig BK-A
+        return None
+    if code == 200 and isinstance(svar, dict) and svar.get("type") == "file" and svar.get("path") == namn \
+            and svar.get("encoding") == "base64" and isinstance(svar.get("content"), str):
         try:
-            code, svar = gh.get("/contents/%s?ref=%s" % (urllib.parse.quote(namn, safe="/"), ref))
-        except Exception:  # noqa: BLE001 - ett läsfel ger C, aldrig BK-A
+            return base64.b64decode(svar["content"], validate=False).decode("utf-8")
+        except (ValueError, UnicodeDecodeError):
+            return None
+    return None
+
+
+def workflow_innehall(gh, filer, ref):
+    """{sökväg: text eller None} för varje workflow (.yml/.yaml) i .github/workflows/ på exakt ref, när PR:en ändrar
+    en fil som kan vara en vanlig workflow; annars, eller när katalogen inte kan listas, {} (då är varje workflow C)."""
+    if not any(isinstance(f.get("filename"), str) and not workflow_namn_orsak(f["filename"]) for f in filer):
+        return {}
+    try:
+        code, lista = gh.get("/contents/%s?ref=%s" % (WORKFLOWS.rstrip("/"), ref))
+    except Exception:  # noqa: BLE001
+        return {}
+    if code != 200 or not isinstance(lista, list):
+        return {}
+    ut = {}
+    for e in lista:
+        p = e.get("path") if isinstance(e, dict) else None
+        if not isinstance(p, str) or not p.lower().endswith((".yml", ".yaml")):
             continue
-        if code == 200 and isinstance(svar, dict) and svar.get("type") == "file" and svar.get("path") == namn \
-                and svar.get("encoding") == "base64" and isinstance(svar.get("content"), str):
-            try:
-                ut[namn] = base64.b64decode(svar["content"], validate=False).decode("utf-8")
-            except (ValueError, UnicodeDecodeError):
-                ut[namn] = None
+        ut[p] = _hamta_text(gh, p, ref) if e.get("type") == "file" else None
     return ut
 
 
