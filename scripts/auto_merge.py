@@ -1,7 +1,7 @@
 """286: verkställaren mergar en självbyggd PR inom mandat (#556, ombyggd efter #681; designen i #143).
 
-Körs av .github/workflows/zeus-agarbeslut.yml före verkställningen av ägarens ja: var tionde minut, när Kontrakt blir
-klart och vid check_suite completed. Zeus mergar då en självbyggd PR (211) utan Tobias klick, men bara när alla villkor
+Körs av .github/workflows/zeus-agarbeslut.yml före verkställningen av ägarens ja: var tionde minut och när Kontrakt
+blir klart (check_suite togs bort som trigger i Actions-kostnad punkt 6, 2026-11-17). Zeus mergar då en självbyggd PR (211) utan Tobias klick, men bara när alla villkor
 håller. Annars görs ingenting, orsaken skrivs i körningens logg och frågan står kvar i beslutskön för Tobias.
 
 Villkoren, i den ordning de prövas:
@@ -27,6 +27,10 @@ Villkoren, i den ordning de prövas:
               AI-utlåtande är aldrig kvalitetsbevis. Riskklassen prövas mot automerge.max_risk i databasen.
   mergeable   mergeable och merge-läget clean.
   en i taget  högst en merge per körning.
+  i tur       main tas in i högst en gren åt gången (Actions-kostnad punkt 5, Tobias ja 2026-11-17): kandidaterna
+              prövas i fast ordning, lägst PR-nummer (äldst PR) först. Bara den första som ligger efter main får main
+              intagen, och bara när ingen självbyggd PR redan har main intagen och CI som körs (v.Tur). Övriga väntar
+              orörda och kan uppdateras och mergas manuellt. Mergen och dess villkor ovan är oförändrade.
 
 Sedan: zeus_automerge_besluta (frågan blir ja med "Zeus beslutade inom mandat", ett leveranskvitto registreras),
 squash-merge med exakt head med appen Zeus byggare, zeus_automerge_mergad (mergens sha på kvittot, så att
@@ -440,8 +444,9 @@ def _uppdatera(gren, pr, nr, granskad):
     return "#%d: main togs in (%s); väntar på CI på den nya headen" % (nr, (ny or "via GitHub")[:7])
 
 
-def hantera(gh, skriv, zeus, k, gren):
-    """En kandidat. Mergar bara när alla villkor håller; annars en rad med orsaken och ingen ändring."""
+def hantera(gh, skriv, zeus, k, gren, tur=None):
+    """En kandidat. Mergar bara när alla villkor håller; annars en rad med orsaken och ingen ändring.
+    Med tur (kor) tas main inte in direkt: kandidaten ställs i kön och Tur.kor tar in main i nästa i tur."""
     nr, granskad = k.get("pr_nummer"), k.get("granskad_head")
     if type(nr) is not int or nr <= 0 or not isinstance(granskad, str) or not v.SHA.fullmatch(granskad):
         return "kandidat %s: fel form; ingen auto-merge" % k.get("fraga")
@@ -480,7 +485,10 @@ def hantera(gh, skriv, zeus, k, gren):
         return "#%d markerad klar för granskning (HTTP %s); prövas vid nästa körning" % (nr, code)
     head, state = pr["head"]["sha"], pr.get("mergeable_state")
     if state in ("behind", "dirty"):
-        return _uppdatera(gren, pr, nr, granskad)
+        if tur is None:
+            return _uppdatera(gren, pr, nr, granskad)
+        tur.efter[nr] = lambda: _uppdatera(gren, pr, nr, granskad)
+        return "#%d ligger efter main; main tas in när den står i tur (en uppdatering åt gången)" % nr
     if head != granskad:
         if gren is None:
             return "#%d: ingen auto-merge: headen är inte den granskade och git-arbetet saknas" % nr
@@ -489,6 +497,8 @@ def hantera(gh, skriv, zeus, k, gren):
             return "#%d: ingen auto-merge: ändrad efter granskningen (%s)" % (nr, fel)
     lage, detalj = ci_lage(gh, head)
     if lage != "gron":
+        if tur is not None and lage == "vantar" and detalj.startswith("körs"):
+            tur.pa_vag.add(nr)   # main intagen och CI körs: den håller turen
         return "#%d väntar: CI %s på %s (%s)" % (nr, "röd" if lage == "rod" else "inte klar", head[:7], detalj)
     if pr.get("mergeable") is not True or state != "clean":
         return "#%d väntar: merge-läget är %s" % (nr, state)
@@ -674,7 +684,7 @@ def gron_igen(gh, zeus, lage):
     return ut
 
 
-def kor(gh, skriv, zeus, gren, nu):
+def kor(gh, skriv, zeus, gren, nu, tur=None):
     lage = zeus.lage()
     if lage is None:
         print("auto-merge: migration 286 är inte i drift; ingenting görs")
@@ -687,17 +697,39 @@ def kor(gh, skriv, zeus, gren, nu):
         except Exception as e:  # noqa: BLE001  ett fel här får inte stoppa resten
             fel += 1
             print("auto-merge: %s" % e, file=sys.stderr)
-    for k in zeus.kandidater():
+    tur = v.Tur() if tur is None else tur
+    mergad = False
+    for k in sorted(zeus.kandidater(), key=_ordning):
         try:
-            rad = hantera(gh, skriv, zeus, k, gren)
+            rad = hantera(gh, skriv, zeus, k, gren, tur)
             print("auto-merge: " + rad.removeprefix(MERGAD))
             if rad.startswith(MERGAD):
+                mergad = True
+                v.markera_mergad()
                 print("auto-merge: en merge per körning; nästa prövas när CI på main är klar")
                 break
         except Exception as e:  # noqa: BLE001  en kandidat får inte stoppa de andra
             fel += 1
             print("auto-merge: fråga %s: %s" % (k.get("fraga"), e), file=sys.stderr)
+    if not mergad:
+        # Punkt 5: main tas in i högst en gren, och bara när ingen självbyggd PR redan är på väg.
+        try:
+            if tur.efter and not tur.pa_vag:
+                tur.pa_vag |= v.sjalv_pa_vag(gh, zeus.fragor())
+            for rad in tur.kor():
+                print("auto-merge: " + rad)
+        except Exception as e:  # noqa: BLE001
+            fel += 1
+            print("auto-merge: uppdateringen: %s" % e, file=sys.stderr)
+    tur.efter.clear()
+    tur.spara()
     return 1 if fel else 0
+
+
+def _ordning(k):
+    """Punkt 5: kandidaterna i fast ordning, lägst PR-nummer (äldst PR) först; fel form sist."""
+    nr = k.get("pr_nummer")
+    return (0, nr) if type(nr) is int else (1, 0)
 
 
 def main():
@@ -705,7 +737,8 @@ def main():
     zeus = Zeus(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
     gren = v.Gren(v.ROOT, "https://github.com/%s.git" % v.REPO, las_token=os.environ["GITHUB_TOKEN"],
                   skriv_token=v.app_token, uppdatera_via_api=v.uppdatera_via_api)
-    return kor(gh, LatGitHub(v.app_token), zeus, gren, datetime.datetime.now(datetime.timezone.utc))
+    return kor(gh, LatGitHub(v.app_token), zeus, gren, datetime.datetime.now(datetime.timezone.utc),
+               v.Tur(os.environ.get(v.TUR_MILJO)))
 
 
 if __name__ == "__main__":

@@ -1,12 +1,14 @@
 """183: workflowet zeus-agarbeslut verkställer bara ett ja, bara med grön CI och exakt head."""
 import datetime
 import importlib.util
+import json
 import os
 import re
 import shutil
 import subprocess
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -890,6 +892,184 @@ class SjalvbyggetTillfalligtFel(unittest.TestCase):
         ut = v.hantera(FakeGitHub(p, GRONA), z, sjalv_fraga(), NU, None)
         self.assertEqual(z.skrivet, [])
         self.assertIn("saknas", ut)
+
+
+# ---------------------------------------------------------------- Actions-kostnad punkt 5 och 6
+
+class FlerGitHub(FakeGitHub):
+    """Flera PR:er (nummer -> PR) och check runs per sha."""
+
+    def __init__(self, prs, checks_per_sha=None):
+        super().__init__(None, GRONA)
+        self.prs, self.per_sha = prs, checks_per_sha or {}
+
+    def get(self, path):
+        self.anrop.append(("GET", path))
+        if path.startswith("/pulls/"):
+            return 200, self.prs[int(path.split("/")[2])]
+        return 200, {"check_runs": self.per_sha.get(path.split("/")[2], GRONA)}
+
+
+class RegistreradGren:
+    """Gren där headen är den granskade; uppdatera registrerar och lyckas."""
+
+    def __init__(self, prs):
+        self.prs, self.uppdaterad = prs, []
+
+    def hamta(self, nr, ref):
+        return self.prs[nr]["head"]["sha"], "e" * 40
+
+    def verifiera(self, granskad, head, main):
+        pass
+
+    def uppdatera(self, nr, ref, granskad, head, main, repo=None):
+        self.uppdaterad.append(nr)
+        return "c" * 40
+
+
+def sjalv_ja(nr, timmar=1):
+    f = dict(fraga("ja", timmar), id="f%d" % nr, pr_nummer=nr)
+    f["zeus_sjalvbygge_pr"] = {"order_id": ORDER, "head_sha": HEAD}
+    return f
+
+
+def spr(nr, **kw):
+    return pr(number=nr, head={"sha": HEAD, "ref": "zeus/s-11111111-%d" % nr}, **kw)
+
+
+class EnUppdateringAtGangen(unittest.TestCase):
+    """Punkt 5 (Tobias ja 2026-11-17): verkställaren tar in main i högst en självbyggd PR, lägst PR-nummer först."""
+
+    def kor(self, prs, fragor, tur=None, per_sha=None):
+        gh, z = FlerGitHub(prs, per_sha), FakeZeus()
+        gren, tur = RegistreradGren(prs), tur or v.Tur()
+        rader = [v.hantera(gh, z, f, NU, gren, tur) for f in fragor]
+        rader += tur.kor()
+        return gh, z, gren, tur, rader
+
+    def test_bara_lagsta_pr_numret_uppdateras(self):
+        prs = {362: spr(362, mergeable_state="behind"), 351: spr(351, mergeable_state="dirty"),
+               360: spr(360, mergeable_state="behind")}
+        gh, z, gren, tur, rader = self.kor(prs, [sjalv_ja(362), sjalv_ja(360), sjalv_ja(351)])
+        self.assertEqual(gren.uppdaterad, [351])
+        self.assertEqual(tur.uppdaterad, 351)
+        self.assertEqual(z.skrivet, [], "de som inte står i tur väntar orörda")
+        self.assertFalse([a for a in gh.anrop if a[0] != "GET"])
+
+    def test_pa_vag_haller_turen(self):
+        ny = "c" * 40
+        prs = {351: spr(351, mergeable_state="behind"), 360: spr(360)}
+        prs[360]["head"]["sha"] = ny   # main intagen i den granskade headen; CI körs på den nya
+        korande = [{"name": "CI", "status": "in_progress", "conclusion": None}]
+        gh, z, gren, tur, rader = self.kor(prs, [sjalv_ja(351), sjalv_ja(360)], per_sha={ny: korande})
+        self.assertEqual(gren.uppdaterad, [])
+        self.assertIn(360, tur.pa_vag)
+        self.assertFalse([a for a in gh.anrop if a[0] == "PUT"], "ingen merge utan grön CI på exakt head")
+
+    def test_auto_mergens_lage_i_filen_haller_turen(self):
+        for lage in ({"uppdaterad": 551, "pa_vag": []}, {"uppdaterad": None, "pa_vag": [552]}):
+            with self.subTest(lage=lage):
+                fil = Path(tempfile.mkdtemp()) / "tur.json"
+                fil.write_text(json.dumps(lage), encoding="utf-8")
+                prs = {351: spr(351, mergeable_state="behind")}
+                _, _, gren, _, rader = self.kor(prs, [sjalv_ja(351)], v.Tur(str(fil)))
+                self.assertEqual(gren.uppdaterad, [])
+                self.assertIn("en uppdatering åt gången", rader[-1])
+
+    def test_trasig_eller_saknad_fil_avgors_lokalt(self):
+        for innehall in (None, "{inte json", "[1, 2]", '{"pa_vag": ["x"]}'):
+            with self.subTest(innehall=innehall):
+                fil = Path(tempfile.mkdtemp()) / "tur.json"
+                if innehall is not None:
+                    fil.write_text(innehall, encoding="utf-8")
+                prs = {351: spr(351, mergeable_state="behind")}
+                _, _, gren, _, _ = self.kor(prs, [sjalv_ja(351)], v.Tur(str(fil)))
+                self.assertEqual(gren.uppdaterad, [351])
+
+    def test_gransen_72_timmar_galler_fore_turen(self):
+        prs = {351: spr(351, mergeable_state="behind")}
+        gh, z, gren, tur, rader = self.kor(prs, [sjalv_ja(351, timmar=73)], v.Tur())
+        self.assertEqual(z.skrivet[0][1], "misslyckad")
+        self.assertEqual((gren.uppdaterad, tur.efter), ([], {}))
+
+    def test_merge_kraver_fortfarande_gron_ci_pa_exakt_head_och_markerar_synk(self):
+        prs = {351: spr(351)}
+        roda = [{"name": "CI", "status": "completed", "conclusion": "failure"}]
+        gh, z, _, _, _ = self.kor(prs, [sjalv_ja(351)], per_sha={HEAD: roda})
+        self.assertFalse([a for a in gh.anrop if a[0] == "PUT"])
+        out = Path(tempfile.mkdtemp()) / "out"
+        with unittest.mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(out)}):
+            gh, z, _, _, _ = self.kor(prs, [sjalv_ja(351)])
+        self.assertEqual([a[1:] for a in gh.anrop if a[0] == "PUT"],
+                         [("/pulls/351/merge", {"merge_method": "squash", "sha": HEAD})])
+        self.assertEqual(out.read_text(encoding="utf-8"), "mergad=true\n")
+
+    def test_utan_tur_som_forut(self):
+        prs = {351: spr(351, mergeable_state="behind")}
+        gh, z = FlerGitHub(prs), FakeZeus()
+        gren = RegistreradGren(prs)
+        ut = v.hantera(gh, z, sjalv_ja(351), NU, gren)
+        self.assertEqual(gren.uppdaterad, [351])
+        self.assertIn(v.UPPDATERAD, ut)
+
+    def test_sjalv_pa_vag(self):
+        ny = "c" * 40
+        prs = {351: spr(351), 360: spr(360, mergeable_state="behind"), 361: spr(361), 362: spr(362, draft=True)}
+        prs[351]["head"]["sha"] = ny
+        korande = [{"name": "CI", "status": "queued", "conclusion": None}]
+        gh = FlerGitHub(prs, {ny: korande})
+        fragor = [sjalv_ja(351), sjalv_ja(360), sjalv_ja(361), sjalv_ja(362), dict(fraga("vantar"), pr_nummer=351),
+                  dict(fraga("ja"), pr_nummer=351)]
+        self.assertEqual(v.sjalv_pa_vag(gh, fragor), {351})
+
+
+class WorkflowKostnad(unittest.TestCase):
+    """Punkt 5 och 6: triggerna, synken efter merge, oförändrade rättigheter och pinnade actions."""
+
+    WF = REPO / ".github" / "workflows"
+
+    def test_agarbeslut_triggas_inte_av_check_suite(self):
+        wf = (self.WF / "zeus-agarbeslut.yml").read_text(encoding="utf-8")
+        on = wf.split("\non:\n")[1].split("\npermissions:")[0]
+        self.assertNotIn("check_suite", on)
+        self.assertIn("workflow_dispatch:", on)
+        self.assertIn("workflows: ['Kontrakt']", on)
+        self.assertIn("- cron: '*/10 * * * *'", on)
+
+    def test_synken_startas_inte_av_agarbeslut_utan_merge(self):
+        synk = (self.WF / "zeus-arbetslage-synk.yml").read_text(encoding="utf-8")
+        on = synk.split("\non:\n")[1].split("\npermissions:")[0]
+        self.assertIn("workflows: ['Kontrakt']\n", on)
+        self.assertNotIn("ägarbeslut", on)
+        wf = (self.WF / "zeus-agarbeslut.yml").read_text(encoding="utf-8")
+        jobb = wf.split("\n  synk:\n")[1]
+        self.assertIn("needs: verkstall", jobb)
+        self.assertIn("needs.verkstall.outputs.mergad == 'true'", jobb)
+        self.assertIn("github.ref == 'refs/heads/main'", jobb)
+        self.assertIn("group: zeus-arbetslage-synk", jobb)
+        self.assertIn("python3 scripts/arbetslage_synk.py", jobb)
+        self.assertIn("mergad: ${{ steps.automerge.outputs.mergad == 'true' || "
+                      "steps.verkstall.outputs.mergad == 'true' }}", wf)
+        self.assertEqual(wf.count("ZEUS_UPPDATERINGSTUR: ${{ runner.temp }}/uppdateringstur.json"), 2)
+
+    def test_inga_nya_rattigheter_eller_hemligheter(self):
+        wf = (self.WF / "zeus-agarbeslut.yml").read_text(encoding="utf-8")
+        topp = re.search(r"^permissions:\n((?:  .*\n)+)", wf, re.M).group(1)
+        self.assertEqual(topp, "  contents: write\n  pull-requests: write\n  checks: read\n")
+        jobb = wf.split("\n  synk:\n")[1]
+        self.assertIn("    permissions:\n      contents: read\n      pull-requests: read\n      checks: read\n", jobb)
+        synk = (self.WF / "zeus-arbetslage-synk.yml").read_text(encoding="utf-8")
+        hem = set(re.findall(r"secrets\.([A-Z_]+)", wf + synk))
+        self.assertEqual(hem, {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_BYGGARE_APP_KEY"})
+        self.assertNotIn("actions:", wf + synk)
+
+    def test_actions_pinnade_pa_full_sha(self):
+        for namn in ("zeus-agarbeslut.yml", "zeus-arbetslage-synk.yml"):
+            text = (self.WF / namn).read_text(encoding="utf-8")
+            uses = re.findall(r"uses:\s*(\S+)", text)
+            self.assertTrue(uses)
+            for u in uses:
+                self.assertRegex(u, r"^[\w.-]+/[\w.-]+@[0-9a-f]{40}$", (namn, u))
 
 
 if __name__ == "__main__":

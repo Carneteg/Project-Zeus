@@ -23,7 +23,8 @@ så att ordern blir godkänd och nästa del planeras; den faktiskt mergade heade
 Rapporten görs före verkstalld; misslyckas den står frågan kvar som ja och nästa körning rapporterar igen.
 
 Ligger en självbyggd PR efter main (behind) eller har den konflikt (dirty) tar verkställaren själv in main i
-grenen (merge, aldrig rebase eller force). Först avvisas PR:en om den granskade headen ändrar sites-admin/build.mjs
+grenen (merge, aldrig rebase eller force), men bara i nästa PR i tur (Tur nedan, Actions-kostnad punkt 5: en
+uppdatering åt gången, lägst PR-nummer först). Först avvisas PR:en om den granskade headen ändrar sites-admin/build.mjs
 eller har en symlänk eller submodul under sites-admin/ eller contracts/ (som bygget läser); inget byggs då. En konflikt som bara gäller genererade
 filer löses med mains version; annan konflikt ger misslyckad. Sedan byggs de genererade filerna (GENERERADE) om
 med mains egen sites-admin/build.mjs (aldrig PR:ens). Pushen görs med appen Zeus byggare så att CI startar. Nekas
@@ -434,27 +435,125 @@ def _efter_main(zeus, fraga, pr, nr, sjalv, nu, gren):
     return "#%d: main togs in (%s); väntar på CI på den nya headen" % (nr, (ny or "via GitHub")[:7])
 
 
-def ci_lage(gh, sha):
-    """'gron', 'vantar' eller 'rod' för alla check runs på exakt den här commiten."""
+def _ci(gh, sha):
+    """(läge, röda, pågår): läget och de röda kontrollerna som ci_lage, och om någon kontroll körs på sha."""
     code, svar = gh.get("/commits/%s/check-runs?per_page=100" % sha)
     if code != 200:
-        return "vantar", []
+        return "vantar", [], False
     runs = svar.get("check_runs") or []
     if not runs:
-        return "vantar", []
+        return "vantar", [], False
     roda = [r["name"] for r in runs if r.get("status") == "completed" and r.get("conclusion") not in GRON]
     if roda:
-        return "rod", roda
+        return "rod", roda, False
     if any(r.get("status") != "completed" for r in runs):
-        return "vantar", []
-    return "gron", []
+        return "vantar", [], True
+    return "gron", [], False
+
+
+def ci_lage(gh, sha):
+    """'gron', 'vantar' eller 'rod' för alla check runs på exakt den här commiten."""
+    lage, roda, _ = _ci(gh, sha)
+    return lage, roda
+
+
+# ---------------------------------------------------------------- en uppdatering åt gången (Actions-kostnad punkt 5)
+
+UPPDATERAD = ": main togs in ("       # står i raden när en gren faktiskt fick main intagen
+TUR_MILJO = "ZEUS_UPPDATERINGSTUR"   # fil i jobbets RUNNER_TEMP som auto_merge.py skriver och verkställaren läser
+
+
+class Tur:
+    """Actions-kostnad punkt 5 (Tobias ja 2026-11-17): skripten tar in main i högst en PR åt gången.
+
+    Med strict "branch up to date" gör varje merge alla andra PR:er "behind". Uppdateras alla direkt ger varje
+    merge N-1 nya Kontrakt-körningar, men bara en av dem blir mergad innan main rör sig igen. Nu gäller:
+
+      ordning    lägst PR-nummer först (äldst PR först). auto_merge.py körs först i jobbet och tar sina
+                 kandidater i den ordningen, sedan verkställaren sina självbyggda ja-frågor i samma ordning.
+      på väg     en självbyggd PR i kön som har main intagen och CI som körs på exakt head håller turen. Då
+                 uppdateras ingen annan, i något av skripten, förrän den är mergad, har fått röd CI eller har
+                 lämnat kön.
+      ingen      den första PR:en efter main (behind eller dirty) i ordningen får main intagen, högst en per
+      på väg     körning. Blir uppdateringen inte av (avvikelse, nekad push, tillfälligt fel) prövas nästa.
+
+    Mergen ändras inte: en PR som är grön på exakt head och clean mergas som förut, och strict ligger kvar hos
+    GitHub, så skyddet är detsamma. En PR som inte står i tur rörs inte och kan uppdateras och mergas manuellt.
+    auto_merge.py skriver sitt läge till filen i ZEUS_UPPDATERINGSTUR. Saknas filen eller går den inte att läsa
+    avgör verkställaren själv; då kan i värsta fall två grenar uppdateras samma varv, vilket bara kostar CI."""
+
+    def __init__(self, fil=None):
+        self.fil = fil
+        self.pa_vag = set()      # PR:er med main intagen och CI som körs på headen
+        self.efter = {}          # PR-nummer -> funktion som tar in main och ger raden
+        self.uppdaterad = None   # PR:en som fick main intagen i den här körningen
+        if fil:
+            try:
+                d = json.loads(Path(fil).read_text(encoding="utf-8"))
+                self.pa_vag |= {int(n) for n in d.get("pa_vag", [])}
+                if d.get("uppdaterad") is not None:
+                    self.uppdaterad = int(d["uppdaterad"])
+            except (OSError, ValueError, TypeError, AttributeError):
+                pass
+
+    def kor(self):
+        """Tar in main i nästa PR i tur, om ingen är på väg. Ger raderna för loggen."""
+        if not self.efter:
+            return []
+        vantande = ", ".join("#%d" % n for n in sorted(self.efter))
+        if self.uppdaterad is not None:
+            return ["en uppdatering åt gången: main togs in i #%d i den här körningen; %s väntar"
+                    % (self.uppdaterad, vantande)]
+        if self.pa_vag:
+            return ["en uppdatering åt gången: #%d har main intagen och CI körs; %s väntar"
+                    % (min(self.pa_vag), vantande)]
+        ut = []
+        for nr in sorted(self.efter):
+            rad = self.efter[nr]()
+            ut.append(rad)
+            if UPPDATERAD in rad:
+                self.uppdaterad = nr
+                break
+        return ut
+
+    def spara(self):
+        if not self.fil:
+            return
+        try:
+            Path(self.fil).write_text(json.dumps({"pa_vag": sorted(self.pa_vag), "uppdaterad": self.uppdaterad}),
+                                      encoding="utf-8")
+        except OSError:
+            pass
+
+
+def sjalv_pa_vag(gh, fragor):
+    """Självbyggda ja-frågor vars PR har main intagen och CI som körs (för auto-mergen, som körs före verkställaren)."""
+    ut = set()
+    for f in fragor:
+        if f.get("status") != "ja" or not sjalvbygge(f) or type(f.get("pr_nummer")) is not int:
+            continue
+        code, pr = gh.get("/pulls/%d" % f["pr_nummer"])
+        if (code != 200 or not isinstance(pr, dict) or pr.get("merged") or pr.get("state") != "open"
+                or pr.get("draft") or pr.get("mergeable_state") in ("behind", "dirty")):
+            continue
+        if _ci(gh, pr["head"]["sha"])[2]:
+            ut.add(f["pr_nummer"])
+    return ut
+
+
+def markera_mergad():
+    """En merge i den här körningen: workflowet synkar arbetsläget efteråt (Actions-kostnad punkt 6)."""
+    fil = os.environ.get("GITHUB_OUTPUT")
+    if fil:
+        with open(fil, "a", encoding="utf-8") as f:
+            f.write("mergad=true\n")
 
 
 def _besvarad(fraga):
     return datetime.datetime.fromisoformat(fraga["besvarad_at"].replace("Z", "+00:00"))
 
 
-def hantera(gh, zeus, fraga, nu, gren=None):
+def hantera(gh, zeus, fraga, nu, gren=None, tur=None):
     nr = fraga["pr_nummer"]
     sjalv = sjalvbygge(fraga)
     code, pr = gh.get("/pulls/%d" % nr)
@@ -489,13 +588,19 @@ def hantera(gh, zeus, fraga, nu, gren=None):
     head = pr["head"]["sha"]
     state = pr.get("mergeable_state")
     if sjalv and state in ("behind", "dirty"):
-        return _efter_main(zeus, fraga, pr, nr, sjalv, nu, gren)
+        if tur is None or nu - _besvarad(fraga) > VANTA_MAX:
+            return _efter_main(zeus, fraga, pr, nr, sjalv, nu, gren)
+        # Punkt 5: main tas bara in i nästa PR i tur (Tur.kor efter alla frågor).
+        tur.efter[nr] = lambda: _efter_main(zeus, fraga, pr, nr, sjalv, nu, gren)
+        return "#%d ligger efter main; main tas in när den står i tur (en uppdatering åt gången)" % nr
     if sjalv and (fel := _avvikelse(gren, pr, nr, sjalv)):
         zeus.verkstall(fraga["id"], "misslyckad", _ANDRAD % (nr, head[:7], sjalv["head_sha"][:7], fel))
         return "#%d ändrad efter granskningen" % nr
-    lage, roda = ci_lage(gh, head)
+    lage, roda, pagar = _ci(gh, head)
     besvarad = _besvarad(fraga)
     if lage != "gron":
+        if sjalv and pagar and tur is not None:
+            tur.pa_vag.add(nr)
         if nu - besvarad > VANTA_MAX:
             zeus.verkstall(fraga["id"], "misslyckad",
                            "PR #%d fick inte grön CI inom 72 timmar efter ditt ja%s." %
@@ -522,6 +627,7 @@ def hantera(gh, zeus, fraga, nu, gren=None):
                  else " (granskad %s, main intagen av verkställaren)" % sjalv["head_sha"][:7])
         zeus.verkstall(fraga["id"], "verkstalld",
                        "PR #%d mergad som %s efter grön CI på %s%s." % (nr, svar.get("sha", "")[:7], head[:7], extra))
+        markera_mergad()
         return "#%d mergad" % nr
     return "#%d kunde inte mergas nu (HTTP %s: %s)" % (nr, code, (svar or {}).get("message", "")[:200])
 
@@ -547,13 +653,20 @@ def main():
     nu = datetime.datetime.now(datetime.timezone.utc)
     gren = Gren(ROOT, "https://github.com/%s.git" % REPO, las_token=os.environ["GITHUB_TOKEN"],
                 skriv_token=app_token, uppdatera_via_api=uppdatera_via_api)
+    tur = Tur(os.environ.get(TUR_MILJO))
     fel = 0
     for fraga in zeus.fragor():
         try:
-            print(hantera(gh, zeus, fraga, nu, gren))
+            print(hantera(gh, zeus, fraga, nu, gren, tur))
         except Exception as e:  # en fråga får inte stoppa de andra
             fel += 1
             print("fråga %s: %s" % (fraga.get("id"), e), file=sys.stderr)
+    try:
+        for rad in tur.kor():
+            print(rad)
+    except Exception as e:  # noqa: BLE001
+        fel += 1
+        print("uppdateringen: %s" % e, file=sys.stderr)
     return 1 if fel else 0
 
 

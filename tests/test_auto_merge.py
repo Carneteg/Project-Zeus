@@ -790,7 +790,8 @@ class Workflow(unittest.TestCase):
 
     def test_schema_utlosare_och_ratt_ordning(self):
         self.assertIn("- cron: '*/10 * * * *'", self.wf)
-        self.assertRegex(self.wf, r"check_suite:\n    types: \[completed\]")
+        # Actions-kostnad punkt 6 (Tobias ja 2026-11-17): check_suite är borttagen som trigger.
+        self.assertNotIn("check_suite", self.wf.split("permissions:")[0].split("\non:")[1])
         self.assertIn("workflows: ['Kontrakt']", self.wf)
         auto = self.wf.index("python3 scripts/auto_merge.py")
         verk = self.wf.index("python3 scripts/agarbeslut_verkstall.py")
@@ -960,6 +961,164 @@ class WorkflowUndantag(unittest.TestCase):
         self.assertIsNotNone(am.fil_orsak(wf(WF + "\n"), innehall={WF + "\n": pin}))
         with unittest.mock.patch.object(am.merge_vakt, "yaml", None):
             self.assertIn("PyYAML", am.fil_orsak(wf(), innehall={WF: pin}))
+
+
+# ---------------------------------------------------------------- Actions-kostnad punkt 5: en uppdatering åt gången
+
+class TurGren(GodkandGren):
+    """Gren som godtar headen och registrerar varje uppdatering; avvisa_nr ger avvikelse vid uppdateringen."""
+
+    def __init__(self, heads, avvisa_nr=()):
+        super().__init__()
+        self.heads, self.avvisa_nr = heads, set(avvisa_nr)
+
+    def hamta(self, nr, ref):
+        return self.heads[nr], "e" * 40
+
+    def uppdatera(self, nr, ref, granskad, head, main, repo=None):
+        if nr in self.avvisa_nr:
+            raise v.Avvikelse("main kan inte tas in utan konflikt (app.js)")
+        return super().uppdatera(nr, ref, granskad, head, main, repo)
+
+
+class SeriellUppdatering(unittest.TestCase):
+    """Punkt 5: main tas in i högst en gren per körning, lägst PR-nummer först, och bara när ingen är på väg.
+    Spärrarna och mergens villkor är desamma; en PR som inte står i tur rörs inte."""
+
+    def miljo(self, prs, fragor=(), checks_per_sha=None, filer=None):
+        z = FakeZeus()
+        z.kandidater = lambda: [kandidat(fraga="f%d" % nr, pr_nummer=nr) for nr in prs]
+        z.fragor = lambda: list(fragor)
+        gh, skriv = FakeGitHub(), FakeGitHub()
+        alla = {nr: dict(p, number=nr) for nr, p in prs.items()}
+        for g in (gh, skriv):
+            g.prs = alla
+            g.checks_per_sha = checks_per_sha or {}
+        if filer:
+            orig = gh.get
+            gh.get = lambda path: (200, filer[int(path.split("/")[2])] if "page=1" in path else []) \
+                if re.match(r"^/pulls/\d+/files", path) else orig(path)
+        gren = TurGren({nr: p["head"]["sha"] for nr, p in alla.items()})
+        return gh, skriv, z, gren
+
+    def kor(self, gh, skriv, z, gren, tur=None):
+        tur = tur or v.Tur()
+        kod = am.kor(gh, skriv, z, gren, NU, tur)
+        return kod, tur
+
+    def test_bara_nasta_i_tur_uppdateras_lagst_pr_nummer_forst(self):
+        prs = {553: pr(mergeable_state="behind"), 551: pr(mergeable_state="behind"), 552: pr(mergeable_state="dirty")}
+        gh, skriv, z, gren = self.miljo(prs)
+        kod, tur = self.kor(gh, skriv, z, gren)
+        self.assertEqual(kod, 0)
+        self.assertEqual([u[0] for u in gren.uppdaterad], [551])
+        self.assertEqual(tur.uppdaterad, 551)
+        self.assertEqual(skriv.puts(), [])
+
+    def test_ordningen_ar_deterministisk_oavsett_databasens_ordning(self):
+        for ordning in ([551, 552, 553], [553, 552, 551], [552, 553, 551]):
+            with self.subTest(ordning=ordning):
+                prs = {nr: pr(mergeable_state="behind") for nr in ordning}
+                gh, skriv, z, gren = self.miljo(prs)
+                self.kor(gh, skriv, z, gren)
+                self.assertEqual([u[0] for u in gren.uppdaterad], [551])
+
+    def test_en_pr_pa_vag_haller_turen(self):
+        ny = "c" * 40
+        korande = [dict(r, status="in_progress", conclusion=None) if r["name"] == am.OBLIGATORISKA[0] else r
+                   for r in GRONA]
+        prs = {551: pr(mergeable_state="behind"), 552: pr(head={"sha": ny})}
+        gh, skriv, z, gren = self.miljo(prs, checks_per_sha={ny: korande})
+        gren.heads[552] = ny
+        kod, tur = self.kor(gh, skriv, z, gren)
+        self.assertEqual(gren.uppdaterad, [], "#552 har main intagen och CI körs: ingen annan uppdateras")
+        self.assertEqual(tur.pa_vag, {552})
+        self.assertEqual(skriv.puts(), [], "ingen merge utan grön CI på exakt head")
+        self.assertNotIn(("verifierad_head", "f552", ny), z.anrop)
+
+    def test_saknad_ci_haller_inte_turen(self):
+        # Inga obligatoriska kontroller alls på headen: ingen körning är på väg, turen går vidare.
+        ny = "c" * 40
+        prs = {551: pr(mergeable_state="behind"), 552: pr(head={"sha": ny})}
+        gh, skriv, z, gren = self.miljo(prs, checks_per_sha={ny: []})
+        gren.heads[552] = ny
+        _, tur = self.kor(gh, skriv, z, gren)
+        self.assertEqual([u[0] for u in gren.uppdaterad], [551])
+
+    def test_verkstallarens_sjalvbyggda_ja_pa_vag_haller_turen(self):
+        ny = "c" * 40
+        korande = [dict(GRONA[0], status="queued", conclusion=None)]
+        sjalv = {"id": "q1", "pr_nummer": 560, "status": "ja", "zeus_sjalvbygge_pr": {"order_id": ORDER, "head_sha": R}}
+        prs = {551: pr(mergeable_state="behind")}
+        gh, skriv, z, gren = self.miljo(prs, fragor=[sjalv], checks_per_sha={ny: korande})
+        gh.prs[560] = pr(number=560, head={"sha": ny})
+        _, tur = self.kor(gh, skriv, z, gren)
+        self.assertEqual(gren.uppdaterad, [])
+        self.assertEqual(tur.pa_vag, {560})
+
+    def test_fragorna_kan_inte_lasas_ingen_uppdatering(self):
+        gh, skriv, z, gren = self.miljo({551: pr(mergeable_state="behind")})
+
+        def fel():
+            raise RuntimeError("beslutskön kunde inte läsas (HTTP 500)")
+        z.fragor = fel
+        kod, _ = self.kor(gh, skriv, z, gren)
+        self.assertEqual((kod, gren.uppdaterad), (1, []))
+
+    def test_avvikelse_ger_turen_vidare_till_nasta(self):
+        prs = {551: pr(mergeable_state="dirty"), 552: pr(mergeable_state="behind")}
+        gh, skriv, z, gren = self.miljo(prs)
+        gren.avvisa_nr = {551}
+        _, tur = self.kor(gh, skriv, z, gren)
+        self.assertEqual([u[0] for u in gren.uppdaterad], [552])
+        self.assertEqual(tur.uppdaterad, 552)
+
+    def test_redo_pr_mergas_och_ingen_uppdateras_samma_korning(self):
+        prs = {551: pr(mergeable_state="behind"), 552: pr()}
+        gh, skriv, z, gren = self.miljo(prs)
+        out = os.path.join(tempfile.mkdtemp(), "out")
+        with unittest.mock.patch.dict(os.environ, {"GITHUB_OUTPUT": out}):
+            self.kor(gh, skriv, z, gren)
+        self.assertEqual([p[1] for p in skriv.puts()], ["/pulls/552/merge"])
+        self.assertEqual(skriv.puts()[0][2], {"merge_method": "squash", "sha": R})
+        self.assertEqual(gren.uppdaterad, [], "main rörde sig nyss; nästa körning tar nästa i tur")
+        self.assertEqual(Path(out).read_text(encoding="utf-8"), "mergad=true\n")
+
+    def test_sparrarna_ar_desamma_c_listad_pr_kommer_aldrig_i_tur(self):
+        prs = {551: pr(mergeable_state="behind"), 552: pr(mergeable_state="behind")}
+        gh, skriv, z, gren = self.miljo(prs, filer={551: [{"filename": "scripts/merge_vakt.py"}],
+                                                   552: [{"filename": "docs/plan/x.md"}]})
+        self.kor(gh, skriv, z, gren)
+        self.assertEqual([u[0] for u in gren.uppdaterad], [552])
+        for hinder in ("nödstopp", "samma leverantör"):
+            with self.subTest(hinder=hinder):
+                gh, skriv, z, gren = self.miljo({551: pr(mergeable_state="behind")})
+                z.kandidater = lambda h=hinder: [kandidat(hinder=h)]
+                self.kor(gh, skriv, z, gren)
+                self.assertEqual((gren.uppdaterad, skriv.puts()), ([], []))
+
+    def test_pr_som_inte_star_i_tur_rors_inte(self):
+        prs = {551: pr(mergeable_state="behind"), 552: pr(mergeable_state="behind")}
+        gh, skriv, z, gren = self.miljo(prs)
+        self.kor(gh, skriv, z, gren)
+        skrivande = [a for a in gh.anrop + skriv.anrop if a[0] != "GET" and "552" in str(a)]
+        self.assertEqual(skrivande, [], "#552 kan uppdateras och mergas manuellt; skriptet ändrar inget på den")
+        self.assertNotIn(552, [u[0] for u in gren.uppdaterad])
+
+    def test_laget_gar_till_verkstallaren_via_filen(self):
+        fil = os.path.join(tempfile.mkdtemp(), "tur.json")
+        gh, skriv, z, gren = self.miljo({551: pr(mergeable_state="behind")})
+        self.kor(gh, skriv, z, gren, v.Tur(fil))
+        las = v.Tur(fil)
+        self.assertEqual((las.uppdaterad, las.pa_vag), (551, set()))
+        las.efter[351] = lambda: self.fail("verkställaren får inte uppdatera när auto-mergen just uppdaterade")
+        self.assertIn("en uppdatering åt gången", las.kor()[0])
+
+    def test_hantera_utan_tur_ar_som_forut(self):
+        gren = GodkandGren()
+        gh, skriv, z, ut = kor(pr(mergeable_state="behind"), gren=gren)
+        self.assertEqual(len(gren.uppdaterad), 1)
+        self.assertIn(v.UPPDATERAD, ut)
 
 
 if __name__ == "__main__":
