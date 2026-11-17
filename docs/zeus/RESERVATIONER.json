@@ -112,7 +112,7 @@
       "kedjesteg": "K0",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR öppen; säkerhetsrättning byggd lokalt, väntar Tobias val av alternativ och hans merge (rör C-listade filer)",
+      "lage": "PR öppen; byggd om enligt Tobias val B (bara delningen, 2026-11-17): återanvändningen av PR-resultat på main borttagen, nattkörning och paus vid röd natt kvar. Väntar på fristående granskning, push och Tobias merge (rör C-listade filer)",
       "gren": "claude/db-jobb-delat",
       "pr": 883
     },
