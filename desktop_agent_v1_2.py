@@ -1670,8 +1670,8 @@ def _is_baseline_goal(goal):
 # Baslinjens rapport lämnas som strukturerad utdata (output_config.format) i stället för som ett
 # finish_task-anrop. Med tool_choice auto svarade Sonnet 5.5 med rapporten som text (2026-11-12,
 # omgång 7 och 8), och tvingat verktyg ger HTTP 400 på Sonnet 5.5, Opus 5.5 och Fable 5.1/5.2.
-# Schemat är exakt finish_task:s indata, så rapporten går samma väg som förut: radtak,
-# verify_completion och sparande.
+# Schemat är exakt finish_task:s indata, så rapporten går samma väg som förut: radtak och
+# sparande. Den prövas av databasgrinden zeus_projektanalys_ur_uppdrag (319), inte av verify_completion.
 BASELINE_FORMAT = {"type": "json_schema", "schema": {
     "type": "object",
     "properties": {"summary": {"type": "string"}},
@@ -1788,8 +1788,11 @@ def ask_agent(goal, history, task_state):
         request["system"].append({"type": "text", "text": (
             "Baslinjerapport: svara med ett enda JSON-objekt med fältet summary. Hela summary, "
             "inklusive JSON, ska rymmas inom 12 000 tecken. Behåll alla obligatoriska "
-            "fält och deras schema; använd korta texter, ett kort ordagrant citat "
-            "per påstående och minsta tillåtna antal poster per lista. Behåll exakt "
+            "fält och deras schema; använd korta texter, ett ordagrant citat på "
+            "20–150 tecken per påstående (exakt så det står i filen, aldrig en "
+            "parafras) och minsta tillåtna antal poster per lista. JSON-blocket har "
+            "exakt tre toppnycklar, rapport, framtid och gap; stäng rapport före "
+            "framtid. admin_sida citeras ur en fil i sina sokvagar. Behåll exakt "
             "tre action_plan-steg och minst tre gapsteg. Återge inte hela källfiler "
             "eller långa kodblock. Läs ägarens utvecklingsdokument i utdragen före "
             "egna förslag och skilj deras krav från vad kod och tester faktiskt "
@@ -2410,6 +2413,23 @@ def _run_agent(
                     continue
                 args = dict(args, summary="\n".join(lines[:summary_line_limit]))
                 emit("summary_truncated", {"lines": len(lines), "limit": summary_line_limit})
+            if _is_baseline_goal(goal):
+                # PROJEKTANALYS prövas inte av den generiska LLM-verifieraren. Den auktoritativa prövningen är
+                # databasgrinden zeus_projektanalys_ur_uppdrag (319), triggern på completed: den kör
+                # zeus_baslinje_kontroll, zeus_framtid_kontroll och zeus_avsikt_kontroll, sparar rapporten eller
+                # loggar projektanalys_nekad med en fast orsak som nästa omgång får se. Med gränsen 1 i molnet
+                # underkände verify_completion 8 av 8 baslinjer (12-17 nov) och databasgrinden kördes aldrig.
+                # Workern läser grindens utfall efter statusen (logga_baslinje_provning).
+                task_state["status"] = "completed"
+                task_state["completed_requirements"] = [GOAL_REF]
+                task_state["remaining_requirements"] = []
+                print("TASK COMPLETE (baslinjen prövas av databasen, 319)")
+                emit("completed", {"summary": args["summary"], "provas_av": "zeus_projektanalys_ur_uppdrag"})
+                return {
+                    "status": "completed",
+                    "summary": args["summary"],
+                    "task_state": task_state,
+                }
             try:
                 verification = verify_completion(
                     goal, args["summary"], history, task_state,
