@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import re
 import subprocess
 import sys
@@ -258,7 +259,7 @@ def part_for_gren(gren: str) -> str | None:
     return None
 
 
-def fel_i_pr(data: dict, gren: str, andringar, fore: dict | None = None) -> list[str]:
+def fel_i_pr(data: dict, gren: str, andringar, fore: dict | None = None, extern: str | None = None) -> list[str]:
     """En PR:s migrationsändringar från FORSTA prövas mot grenen och reservationsfilen.
 
     - Tillagd (A): numret ska vara reserverat. Varje gren utom driftflödets ska ha en rad med just sin gren, och en
@@ -269,18 +270,25 @@ def fel_i_pr(data: dict, gren: str, andringar, fore: dict | None = None) -> list
       PR:ens version, och en rad som i basen är mergad eller i_drift får aldrig få sin fil borttagen. git diff körs
       med --no-renames, så ett namnbyte är borttagen plus tillagd; samma nummer både borttaget och tillagt räknas som
       en ändring av numret.
-    fore är reservationsfilen i basen (radens ägare läses där i första hand)."""
+    fore är reservationsfilen i basen (radens ägare läses där i första hand). extern är satt (med orsak) när PR:en
+    inte får räknas som en part trots prefixet: en fork, eller en händelse som inte gick att läsa i CI. Då nekas
+    varje tillagd, ändrad eller borttagen migration från FORSTA."""
     a = _som_andringar(andringar)
     rader, fore_rader = _rader(data), _rader(fore)
     tillagda, borttagna = set(a["A"]), set(a["D"])
     andrade = set(a["M"]) | (tillagda & borttagna)
     tillagda -= andrade
     borttagna -= andrade
-    part = part_for_gren(gren)
+    part = None if extern else part_for_gren(gren)
+    if extern:
+        gren = f"{gren} [ingen part: {extern}]"
     kravgren = not gren.startswith(BOTPREFIX)
     fel = []
     for n in sorted(tillagda):
         if n < FORSTA:
+            continue
+        if extern:
+            fel.append(f"PR:en från {gren} lägger till migration {n}; en PR utan part lägger inte till migrationer")
             continue
         rad = rader.get(n)
         if rad is None:
@@ -321,7 +329,7 @@ def fel_i_pr(data: dict, gren: str, andringar, fore: dict | None = None) -> list
     return fel
 
 
-def fel_i_andrade_rader(fore: dict | None, efter: dict, gren: str) -> list[str]:
+def fel_i_andrade_rader(fore: dict | None, efter: dict, gren: str, extern: str | None = None) -> list[str]:
     """Ingen rad som finns i basen får tas bort, oavsett ägare: ett nummer som inte ska användas står kvar med status
     struken, så att det aldrig återanvänds. Status struken sätts bara av radens ägare (grenens part är agare i basens
     rad), och aldrig på en rad som i basen är mergad eller i_drift. agare och gren på en rad som den andra parten äger
@@ -329,7 +337,9 @@ def fel_i_andrade_rader(fore: dict | None, efter: dict, gren: str) -> list[str]:
     filen i basen (None = fanns inte)."""
     if not fore:
         return []
-    part = part_for_gren(gren)
+    part = None if extern else part_for_gren(gren)
+    if extern:
+        gren = f"{gren} [ingen part: {extern}]"
     fore_rader, efter_rader = _rader(fore), _rader(efter)
     fel = []
     for n, gammal in sorted(fore_rader.items()):
@@ -412,9 +422,35 @@ def reservationer_i_rev(rot: Path = REPO, rev: str = "HEAD^1") -> tuple[bool, di
         return False, None
 
 
-def pr_prov(rot: Path, data: dict, gren: str, ci: bool) -> tuple[list[str], str | None]:
+def extern_orsak(ci: bool, miljo) -> str | None:
+    """Varför PR:en inte får räknas som en part, eller None. Bara i CI: grenens prefix är en samordningsuppgift, inte
+    en identitet, och en gren i en fork kan heta claude/ eller codex/. Händelsen (GITHUB_EVENT_PATH, pull_request)
+    jämförs: pull_request.head.repo.full_name mot pull_request.base.repo.full_name (eller GITHUB_REPOSITORY). Går
+    händelsen inte att läsa, eller saknas fälten (head.repo är null när forken är borttagen), räknas PR:en som utan
+    part: stängt läge."""
+    if not ci:
+        return None
+    sokvag = miljo.get("GITHUB_EVENT_PATH", "")
+    try:
+        with open(sokvag, encoding="utf-8") as f:
+            handelse = json.load(f)
+        pr = handelse["pull_request"]
+        huvud = pr["head"]["repo"]["full_name"]
+        bas = (pr.get("base") or {}).get("repo", {}).get("full_name") or miljo.get("GITHUB_REPOSITORY")
+        if not isinstance(huvud, str) or not isinstance(bas, str) or not huvud or not bas:
+            raise KeyError("full_name")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return ("händelsen i GITHUB_EVENT_PATH gick inte att läsa eller saknar pull_request.head.repo.full_name och"
+                " base.repo.full_name, så grenen räknas inte som en part")
+    if huvud != bas:
+        return f"PR:en kommer från en fork ({huvud}); en fork räknas aldrig som en part"
+    return None
+
+
+def pr_prov(rot: Path, data: dict, gren: str, ci: bool, miljo=None) -> tuple[list[str], str | None]:
     """PR-provet: (fel, orsak_att_hoppa_over). Utan gren är det inte en PR. Kan git inte läsa HEAD^1..HEAD eller
-    basens reservationsfil fäller det i CI (kontrakt.yml har fetch-depth: 2) och hoppas över utanför CI."""
+    basens reservationsfil fäller det i CI (kontrakt.yml har fetch-depth: 2) och hoppas över utanför CI. I CI avgör
+    händelsen om grenen får räknas som en part (extern_orsak). miljo är os.environ om inget annat anges."""
     if not gren:
         return [], "inte en pull request (GITHUB_HEAD_REF saknas eller är tom, som på main och lokalt)"
     andringar = andrade_migrationer(rot, "HEAD^1..HEAD")
@@ -425,7 +461,9 @@ def pr_prov(rot: Path, data: dict, gren: str, ci: bool) -> tuple[list[str], str 
             return [orsak + ". I CI ska checkout ha fetch-depth: 2 eller mer (kontrakt.yml); utan basen prövas inte"
                     " PR:ens migrationer och rader mot reservationsfilen"], None
         return [], orsak + "; PR-provet hoppas över utanför CI"
-    return fel_i_pr(data, gren, andringar, fore) + fel_i_andrade_rader(fore, data, gren), None
+    extern = extern_orsak(ci, os.environ if miljo is None else miljo)
+    return (fel_i_pr(data, gren, andringar, fore, extern)
+            + fel_i_andrade_rader(fore, data, gren, extern)), None
 
 
 # --- Skrivområden -------------------------------------------------------------------------------------------------

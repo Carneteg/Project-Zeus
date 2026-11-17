@@ -4,6 +4,7 @@
   "agare": ["claude", "codex"],
   "regler": [
     "Enda källan för vem som skriver var (Tobias 2026-11-17: \"Claude samordnar + reservationsfil\"). #143 är logg.",
+    "Vad provet är och inte är: grenens prefix (claude/, codex/) är en samordningsuppgift, inte en identitet. Båda assistenterna arbetar i samma repo under samma konto, så provet hindrar misstag, inte uppsåt. En ändring av en befintlig migration eller en strykning kräver därför alltid granskning på exakt slutversion, och migrationer kräver ägarens drift-ja enligt DRIFT.md. En PR från en fork räknas aldrig som en part, och i CI räknas en PR vars händelse (GITHUB_EVENT_PATH) inte går att läsa inte heller som en part.",
     "Ett migrationsnummer reserveras här, på main eller i samma PR som migrationen, innan filen skapas. Nästa lediga nummer: python3 scripts/reservationer.py.",
     "Samordnaren (claude) för in och ändrar rader. Codex begär ett nummer hos samordnaren eller lägger raden i sin egen PR med samordnaren som granskare.",
     "Ingen rad som finns på main får tas bort, oavsett ägare; ett nummer som inte ska användas står kvar med status struken. En PR får inte ändra agare eller gren på en rad som den andra parten äger; status, pr och syfte får ändras. En gren utan claude/ eller codex/ äger inga rader. Testet jämför filen i basen (HEAD^1) med PR:ens.",

@@ -547,9 +547,87 @@ class GitLasning(unittest.TestCase):
         _git(self.rot, "reset", "-q", "--hard", "HEAD^")
         (self.rot / "supabase" / "migrations" / "333_b.sql").write_text("-- b\n")
         self._commit("pr fil")
-        fel, _ = res.pr_prov(self.rot, syntetisk(), "codex/a", ci=True)
+        fel, _ = res.pr_prov(self.rot, syntetisk(), "codex/a", ci=True, miljo=self._handelse())
         self.assertIn("lägger till migration 333", " ".join(fel))
-        self.assertEqual(res.pr_prov(self.rot, syntetisk(), "claude/b", ci=True), ([], None))
+        self.assertEqual(res.pr_prov(self.rot, syntetisk(), "claude/b", ci=True, miljo=self._handelse()),
+                         ([], None))
+
+    def _handelse(self, huvud="Carneteg/Project-Zeus", bas="Carneteg/Project-Zeus", text=None):
+        """En syntetisk pull_request-händelse som GitHub lägger i GITHUB_EVENT_PATH."""
+        fil = Path(self._tmp.name) / f"handelse-{len(os.listdir(self._tmp.name))}.json"
+        if text is None:
+            text = json.dumps({"pull_request": {"head": {"repo": {"full_name": huvud}},
+                                                "base": {"repo": {"full_name": bas}}}})
+        fil.write_text(text, encoding="utf-8")
+        return {"GITHUB_EVENT_PATH": str(fil), "GITHUB_REPOSITORY": "Carneteg/Project-Zeus"}
+
+    def _bas_med_333(self, status="oppen"):
+        d = syntetisk()
+        d["migrationer"][1]["status"] = status                  # 333 ägs av claude, gren claude/b
+        self._skriv_reservationer(d)
+        (self.rot / "supabase" / "migrations" / "333_b.sql").write_text("-- b\n")
+        self._commit("bas med 333")
+        return d
+
+    def test_fork_raknas_aldrig_som_part(self):
+        """Fork med gren claude/b: lägger till, ändrar respektive stryker och tar bort. Allt rött; samma repo som förut."""
+        fork = self._handelse(huvud="nagon/Project-Zeus")
+        d = syntetisk()
+        self._skriv_reservationer(d)
+        self._commit("bas utan 333")
+        (self.rot / "supabase" / "migrations" / "333_b.sql").write_text("-- b\n")
+        self._commit("lägger till 333")
+        fel, _ = res.pr_prov(self.rot, d, "claude/b", ci=True, miljo=fork)
+        self.assertIn("fork", " ".join(fel))
+        self.assertIn("lägger till migration 333; en PR utan part lägger inte till migrationer", " ".join(fel))
+        self.assertEqual(res.pr_prov(self.rot, d, "claude/b", ci=True, miljo=self._handelse()), ([], None))
+        # Ändrar Claudes befintliga migration.
+        (self.rot / "supabase" / "migrations" / "333_b.sql").write_text("-- b ändrad\n")
+        self._commit("ändrar 333")
+        fel, _ = res.pr_prov(self.rot, d, "claude/b", ci=True, miljo=fork)
+        self.assertIn("ändrar den befintliga migrationen 333", " ".join(fel))
+        self.assertEqual(res.pr_prov(self.rot, d, "claude/b", ci=True, miljo=self._handelse()), ([], None))
+        # Stryker och tar bort.
+        efter = copy.deepcopy(d)
+        efter["migrationer"][1]["status"] = "struken"
+        self._skriv_reservationer(efter)
+        (self.rot / "supabase" / "migrations" / "333_b.sql").unlink()
+        self._commit("stryker 333")
+        fel = " ".join(res.pr_prov(self.rot, efter, "claude/b", ci=True, miljo=fork)[0])
+        self.assertIn("tar bort migration 333", fel)
+        self.assertIn("stryker migration 333", fel)
+        self.assertEqual(res.pr_prov(self.rot, efter, "claude/b", ci=True, miljo=self._handelse()), ([], None))
+
+    def test_olasbar_handelse_i_ci_ar_stangt_lage(self):
+        """Händelsen saknas, är trasig eller saknar fälten: ingen part, med tydligt meddelande, men bara när PR:en
+        gör något som kräver part. Utanför CI läses ingen händelse."""
+        d = self._bas_med_333()
+        trasiga = [{"GITHUB_EVENT_PATH": str(Path(self._tmp.name) / "finns-inte.json")},
+                   self._handelse(text="{ inte json"),
+                   self._handelse(text=json.dumps({"pull_request": {"head": {"repo": None}}})),
+                   self._handelse(text=json.dumps({"push": {}}))]
+        # Bara annat än migrationer och rader: grönt.
+        (self.rot / "README.md").write_text("x\n")
+        self._commit("annat")
+        for miljo in trasiga:
+            self.assertEqual(res.pr_prov(self.rot, d, "claude/b", ci=True, miljo=miljo), ([], None))
+        # Ändrar en migration: rött med orsaken.
+        (self.rot / "supabase" / "migrations" / "333_b.sql").write_text("-- b ändrad\n")
+        self._commit("ändrar 333")
+        for miljo in trasiga:
+            fel = " ".join(res.pr_prov(self.rot, d, "claude/b", ci=True, miljo=miljo)[0])
+            self.assertIn("GITHUB_EVENT_PATH gick inte att läsa", fel)
+        self.assertEqual(res.pr_prov(self.rot, d, "claude/b", ci=False, miljo=trasiga[0]), ([], None))
+
+    def test_extern_orsak(self):
+        self.assertIsNone(res.extern_orsak(False, {}))
+        self.assertIsNone(res.extern_orsak(True, self._handelse()))
+        self.assertIn("fork", res.extern_orsak(True, self._handelse(huvud="x/y")))
+        self.assertIn("gick inte att läsa", res.extern_orsak(True, {}))
+        # base saknas: GITHUB_REPOSITORY gäller.
+        utan_bas = self._handelse(text=json.dumps({"pull_request": {"head": {"repo": {"full_name":
+                                                                                       "Carneteg/Project-Zeus"}}}}))
+        self.assertIsNone(res.extern_orsak(True, utan_bas))
 
     def test_reservationsfilen_i_basen(self):
         self.assertEqual(res.reservationer_i_rev(self.rot, "HEAD^1"), (False, None))   # ingen förälder
