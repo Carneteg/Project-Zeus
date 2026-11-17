@@ -1,7 +1,9 @@
 // Kör den riktiga rapportvyn med ett kort startunderlag; inga RPC eller nätanrop.
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const src=fs.readFileSync(__dirname+'/v3/src/js/41-beslut.js','utf8');
-const code=src.slice(src.indexOf('const BASLINJE_FALT='),src.indexOf('// Läser rapporten för frågan'));
+const startIdx=src.indexOf('const BASLINJE_FALT='),endIdx=src.indexOf('// Läser rapporten för frågan');
+assert(startIdx>=0&&endIdx>startIdx,'rapportkodens start-/slutmarkör måste finnas i rätt ordning');
+const code=src.slice(startIdx,endIdx);
 const ctx={esc:s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))};
 vm.createContext(ctx);vm.runInContext(code,ctx);
 const a={version:1,rapport:{format:'kort_v1',projektets_namn:'Prov <script>x</script>',

@@ -48,6 +48,15 @@ class KortBaslinje(unittest.TestCase):
         self.assertIn('totalt',out.getvalue())
         self.assertEqual(agent._goal_for_stdout('vanligt uppdrag'),'vanligt uppdrag')
 
+    def test_rollback_ar_publicerbar_utan_att_vidga_nyckelgrinden(self):
+        import importlib.util
+        root = Path(__file__).resolve().parents[1]
+        spec = importlib.util.spec_from_file_location('wall332',root/'scripts/wall_check.py')
+        wall = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(wall)
+        rollback = (root/'supabase/rollback/332_kort_startunderlag.sql').read_text()
+        self.assertIsNone(wall.BUILT_IN['api key shape'].search(rollback))
+
 
 if __name__ == '__main__':
     unittest.main()

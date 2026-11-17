@@ -48,3 +48,9 @@ Ingen merge, installation, workerutrullning eller faktisk projektexekvering är 
 - Mingle-CHECK med versaler tillhör Claudes 333. Den är inte rättad av 332. Faktisk modellgenerering och driftsatt E2E är inte verifierade här. Grinden stoppar fortfarande vid första felet; ingen fullständig flerfelsvalidator har införts.
 
 CI på första headet 446050a: DB, klient och Edge var gröna. Python hittade två hårdkodade svanspositioner för 325/326 och att legacy_pass_probe körde 332 före uppskjutna beroenden. Proven jämför nu den relevanta inbördes ordningen och nattprovet skjuter upp 332. 332:s lokala DB-block tar cirka 16 sekunder, lämpligt för del 2 i #883; provet jämför även exakt samma redan röda legacykontroller före/efter.
+
+## Fortsättning efter CI och verktygskontroll
+
+CI på 838ccf07 stoppade i publiceringsgrinden på fem syntetiska nyckelfixturer i rollbackens två original-självtester. De återges nu med PostgreSQL:s vanliga strängfortsättning: inget dynamiskt DDL och inga ändrade prosrc-bytes. wall_check ger noll träffar, och ett nytt lokalt återställnings-/ominstallationsprov har samma schema, definitioner, ACL och 31/31 + 13/13 + 22/22. Grinden ändras inte. JS-testet kontrollerar uttryckligen att båda kodmarkörerna finns. Geminis övriga två förslag avvisas sakligt: request har alltid konstant MAX_TOKENS=16000, och testhjälparen ska vara en bunden instansmetod. Main #882 är inmergad utan konflikt.
+
+Supabase-provgren skapad: ktjixqitcnpsekfmxhww, tom historisk 217-bas (211 historikrader, noll uppdrag/modelloggar/körningar). 15 cronjobb stängdes av, återläst noll aktiva. Native-rekonstruktionen använder befintlig recovery683 och ett förberett manifest med 92 replaydelar till 331. Första apply_migration-bekräftelsen löpte ut; ingen återställning eller kandidat har applicerats av det anropet. Det är en konkret verktygsbekräftelse för testgrenens DDL, inte identitetsverifiering. Produktionsdatabasen har inte ändrats.
