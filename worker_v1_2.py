@@ -486,14 +486,17 @@ def set_task_status(client, task_id, fields, owner=None):
     # attempts with short backoff; the last error propagates.
     # owner: write only while this worker still holds the task. If the lock
     # was lost and another executor took the task over, nothing is written.
+    # #864 M2: returns False when PostgREST confirms that no row was written
+    # (owner fencing: the task is no longer ours), otherwise True. The caller
+    # must not run follow-up work for a status it did not write.
     last_err = None
     for attempt in range(3):
         try:
             q = client.table("agent_tasks").update(fields).eq("id", task_id)
             if owner is not None:
                 q = q.eq("claimed_by", owner)
-            q.execute()
-            return
+            res = q.execute()
+            return getattr(res, "data", None) != []
         except Exception as e:
             last_err = e
             time.sleep(1 + attempt)
@@ -4163,8 +4166,13 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                              "delivery_verified": False}, task_id=task_id, worker_id=worker_id)
                 print("TASK REPORT NOT FINALIZED: uppdragets ägarskap ändrades.")
                 return
-        else:
-            set_task_status(client, task_id, final_fields, owner=worker_id)
+        elif set_task_status(client, task_id, final_fields, owner=worker_id) is False:
+            # #864 M2: a stale worker (the task was taken over) wrote nothing; it must not log the
+            # gate's outcome, register an outcome or start follow-up work for a status it did not set.
+            log_db_event(client, "task_status_not_written", {"status": final_status, "orsak": "owner_fencing"},
+                         task_id=task_id, worker_id=worker_id)
+            print("TASK NOT FINALIZED: uppdraget hålls inte längre av den här workern; statusen skrevs inte.")
+            return
         if final_status == "completed":
             # Databasgrinden (319) prövade baslinjen i statusens transaktion; dess utfall loggas här.
             logga_baslinje_provning(client, task_id, worker_id, goal)

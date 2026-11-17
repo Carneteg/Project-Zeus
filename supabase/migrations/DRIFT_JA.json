@@ -443,6 +443,13 @@
       "citat": "det ingår i ditt mandat",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-17: \"kör enligt ditt förslag\" och \"bra, fortsätt\" (rätta Qodos två uppföljningsfynd på #860 i migration 329 före 2027-02-01), samt mandatet 2026-11-16: \"det ingår i ditt mandat\" (pengafynd rättas alltid). Underlag: utredningen UTREDNING-323-QODO (bara SELECT i drift 2026-11-17) och docs/reviews/GRANSKNING-323-2026-11-16.md (delta 938fa02a: Qodo 1 M, Qodo 2 L). Avgränsad till SQL 329 med nedanstående SHA256: zeus_github_jobbpris_329 läggs till (inga rättigheter), zeus_github_slutavrakna_315 får det nya prisuppslaget (bara uppslaget; ägare och ACL kvar), v_dubbel i zeus_selftest_github_prisrad_323 räknar bara verifierade rader, och zeus_selftest_github_avrakning_329 läggs till. Historiska kvitton rörs inte. Kräver 315 och 323 i drift. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "fc8ed7b7d6898eb1d6a301a6f7c8772491e26c198f5c696b42886fb5348522e6"
+    },
+    "331": {
+      "datum": "2026-11-17",
+      "citat": "kör enligt ditt förslag",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-17: \"kör enligt ditt förslag\", med uppföljningarna av #864 (M2 i workern, M3 som 328 och ett eget slutläge för en nekad baslinje som inte hamnar i felkön). Underlag: UTREDNING-PROJEKTANALYS-2026-11-17 och GRANSKNING-PROJEKTANALYS-260895e9 (M1), SELECT i drift 2026-11-17. Avgränsad till SQL 331 med nedanstående SHA256: zeus_uppdrag_utfall (292) läser baslinjegrindens senaste händelse som ett fjärde bevis (nekad ger underkand med kalla baslinjegrind; sparad ger inget godkännande), ett partiellt index på agent_events och självtestet zeus_selftest_baslinje_utfall_331. Ingen ny status, inga nya rättigheter, agent_tasks och felkön orörda. Kräver 237, 292 och 319 i drift. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "f84b5f12c719dae9ef6bd9752fbd98bd3e8a9fa2354dd5d44ee185119904fc4d",
+      "rollback_sha256": "bbd6120170924fee5d0609ecf9873d1883824225bdb24ec21ee129fcae316761"
     }
   },
   "readback_environment_audit": {
