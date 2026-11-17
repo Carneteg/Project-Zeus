@@ -28,7 +28,7 @@ Avsnittet gäller Codex, Claude Code och varje annan assistent eller bot som arb
 - Tobias: ägare. Sätter mål och budget och ger de ja som listas nedan.
 - Claude Code: samordnar, äger kön och reservationsfilen, bygger inom sina skrivområden, granskar Codex större jobb, mergar och driftsätter.
 - Codex: bygger inom sina skrivområden, granskar Claudes större jobb och lämnar över till Claude för merge och drift.
-- Zeus, systemet: väljer modell i Växeln (modellväxeln i `supabase/functions/vaxel/`) när Zeus bygger sig själv eller ett projekt. Väljer inte mellan Claude Code och Codex. Zeus egen verkställare (`scripts/auto_merge.py`) mergar bara det Zeus själv har byggt, inom det mandat Tobias har gett och på villkoren under "Merge som BK-A" i `docs/zeus/AUTONOMI.md`.
+- Zeus, systemet: väljer modell i Växeln (modellväxeln i `supabase/functions/vaxel/`) när Zeus bygger sig själv eller ett projekt. Väljer inte mellan Claude Code och Codex. Zeus egen verkställare (`scripts/auto_merge.py`, migration 286) mergar bara det Zeus själv har byggt, inom det mandat för automatisk merge som bara Tobias sätter och återkallar, och på villkoren i skriptets huvud. Dit hör att självbyggets granskare har godkänt exakt den versionen och att granskaren kommer från en annan leverantör än byggaren; databasen nekar annars (`zeus_leveranskvitto`, migration 253).
 - Övriga assistenter, modeller och botar har ingen stående roll. De mergar inget och driftsätter inget.
 
 Reservationsfilen `docs/zeus/RESERVATIONER.json` är enda källan för vem som skriver var: migrationsnummer, skrivområden och pågående uppdrag. Ärende #143 är logg.

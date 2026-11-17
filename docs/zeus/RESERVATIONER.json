@@ -78,7 +78,8 @@
       "docs/reviews/MIGRATION-*-DRIFT-*.md",
       "docs/zeus/KEDJELAGE.md",
       "docs/zeus/RESERVATIONER.json",
-      "docs/zeus/AGARBESLUT.md"
+      "docs/zeus/AGARBESLUT.md",
+      "tests/test_reservationer.py"
     ],
     "codex": [
       "cloud/**",
@@ -153,9 +154,9 @@
       "kedjesteg": "K1",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Byggd lokalt, inte pushad; fristående granskning av slutversionen återstår. Rör C-listade filer; Claude mergar efter fristående granskarens GODKÄNN på exakt slutversion och grön CI, enligt Tobias beslut för just den här PR:en (docs/zeus/AGARBESLUT.md)",
+      "lage": "PR #887 öppen. Fristående granskning på exakt slutversion redovisas i PR:en. Rör C-listade filer; Claude mergar efter fristående granskarens GODKÄNN på exakt slutversion och grön CI, enligt Tobias beslut för just den här PR:en (docs/zeus/AGARBESLUT.md)",
       "gren": "claude/k1b-styrdokument",
-      "pr": null
+      "pr": 887
     }
   ]
 }
