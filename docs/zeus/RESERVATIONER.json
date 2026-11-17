@@ -162,7 +162,7 @@
       "kedjesteg": "M3, M4",
       "byggare": "claude",
       "granskare": "codex",
-      "lage": "byggd lokalt, rättas efter granskning",
+      "lage": "Byggd lokalt; fristående granskning gjord (GODKÄNN på f33e9079, fynden rättade); väntar på PR-plats, Codex granskning som motpart och ägarens ja (DRIFT_JA)",
       "gren": "claude/agarfragor-felklassning-335",
       "pr": null
     }

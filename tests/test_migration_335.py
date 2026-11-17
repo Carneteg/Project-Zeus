@@ -31,19 +31,22 @@ MD5_DRIFT = {
     "zeus_utredning_inblandade": "2c3df1bf647b8664f0862480c961c757",
     "zeus_modell_ranking": "70bccef08723660809fa065b1875c662",
     "zeus_modellanslutning_gate": "dc4f1aaec226747a9b84e5cb1f73269e",
+    "zeus_agarbeslut_skapa_v2": "ed9ff2a9a4d23d95e61772786b4ff9c2",
 }
 # md5 av pg_get_functiondef efter 335 (PG16, tests/db/kontrollprov_335.sh prövar dem mot databasen).
 MD5_335 = {
-    "MD5_STARTA_335": "9f5d9f7e8c87229e4e8db37d7cbccb78",
-    "MD5_ST284_335": "4b8d89238e0e7918c7e8a4889b91d442",
+    "MD5_STARTA_335": "50fd7a69c0a858f3a6ef1e9ce4907994",
+    "MD5_ST284_335": "6f873f0e32a5d39cf9b3c4b42b97b140",
     "MD5_KANDIDATER": "4c4234771cdf3c9155f8508ee6275a79",
     "MD5_STARTVAG": "b5b46c58f7b06291ababde01055c56b6",
-    "MD5_FRAGA": "dde77cc0649588580844f09383e90e55",
+    "MD5_HINDER": "b2884dbd1e5083155e5e225cc6579712",
+    "MD5_FRAGA": "34edbcc7a4d7676f9347d6ded7d36897",
     "MD5_BEHOVS": "a9588a3c47b45c88953fe361e5a1b2f5",
-    "MD5_SJALVTEST": "95140224d32abf29101d7bf20408794b",
+    "MD5_SJALVTEST": "81791b4d60b37ff312a5708a083f0149",
 }
 NYA = ("zeus_kvitto_startvag_kandidater_335(text)", "zeus_kvitto_startvag_skriva_335(text)",
-       "zeus_utredning_kontrollprov_behovs_335(jsonb)", "zeus_utredning_kontrollprov_fraga_335(uuid, jsonb, integer)",
+       "zeus_utredning_kontrollprov_behovs_335(jsonb)", "zeus_utredning_kontrollprov_hinder_335(jsonb)",
+       "zeus_utredning_kontrollprov_fraga_335(uuid, text, text)",
        "zeus_selftest_kontrollprov_335()")
 
 
@@ -88,33 +91,54 @@ class Migration335(unittest.TestCase):
         self.assertEqual(kropp(block(ATER, "zeus_selftest_larm_utreds_inte_284")), k284)
 
     def test_starta_bara_grenen_335(self):
-        """335:s starta är driftens med tre deklarationer och grenen före ägarens väg; inget tas bort."""
+        """335:s starta är driftens med nya deklarationer och grenen före nyckelvägen; inget tas bort."""
         fore = block(ATER, "zeus_utredning_starta").splitlines()
         efter = block(MIG, "zeus_utredning_starta").splitlines()
         borta = [r for r in difflib.ndiff(fore, efter) if r.startswith("- ")]
         tillagda = [r[2:] for r in difflib.ndiff(fore, efter) if r.startswith("+ ")]
         self.assertEqual(borta, [])
-        self.assertEqual(tillagda[:4], ["  v_prov jsonb;", "  v_text text;", "  v_ansvarig text;", "  v_sedan timestamptz;"])
-        self.assertTrue(tillagda[4].startswith("  v_timmar int := least(greatest(coalesce((zeus_installning('utredning.kontrollprov_timmar')"))
-        gren = "\n".join(tillagda[5:])
-        self.assertIn("v_prov := zeus_utredning_kontrollprov_behovs_335(v_inbl);", gren)
-        self.assertIn("v_ansvarig := case when a.klass = 'incident' then 'claude' else a.ansvarig end;", gren)
-        self.assertIn("where id = a.id and (nasta_atgard is distinct from v_text or ansvarig is distinct from v_ansvarig);", gren)
-        self.assertIn("if found then", gren)
+        self.assertEqual(tillagda[:8], ["  v_prov jsonb;", "  v_hinder jsonb;", "  v_text text;", "  v_orsak text;",
+                                        "  v_atgard text;", "  v_ansvarig text;", "  v_sedan timestamptz;",
+                                        "  v_timmar int := least(greatest(coalesce((zeus_installning('utredning.kontrollprov_timmar') #>> '{}')::int, 48), 1), 336);"])
+        gren = "\n".join(tillagda[8:])
         self.assertNotIn("agarfraga_269", gren)
-        claude = gren[gren.index("      v_text := left('Kontrollprov behövs (335): '"):]
+        # a) Claude-grenen: en rad per tillstånd, och en ny rad när ett nytt väntande börjar.
+        c0 = gren.index("        v_text := left('Kontrollprov behövs (335): '")
+        claude = gren[c0:gren.index("        return null;", c0)]
+        self.assertIn("v_ansvarig := case when a.klass = 'incident' then 'claude' else a.ansvarig end;", claude)
+        self.assertIn("where id = a.id and (nasta_atgard is distinct from v_text or ansvarig is distinct from v_ansvarig);", claude)
+        self.assertIn("if found or v_sedan is null then", claude)
         self.assertNotRegex(" ".join(re.findall(r"'([^']*)'", claude)), r"(?i)nyckel", "texten till Claude nämner inte nyckel")
-        # Tidsgränsen: före Claude-grenen, från första loggraden, till ägaren utan "Lägg till en nyckel".
-        tid = gren[:gren.index("      v_text := left('Kontrollprov behövs (335): '")]
-        self.assertIn("select min(s.skapad_at) into v_sedan from zeus_sjalvandring s", tid)
-        self.assertIn("if v_sedan is not null and v_sedan < now() - make_interval(hours => v_timmar) then", tid)
-        self.assertIn("'Behöver ägaren (335, kontrollprov): kontrollprovet för '", tid)
-        self.assertIn("perform zeus_utredning_kontrollprov_fraga_335(a.id, v_prov, v_timmar);", tid)
-        self.assertNotRegex(tid, r"(?i)lägg till en nyckel")
+        # L1: klockan från senaste utredningen.
+        self.assertIn("and s.skapad_at > coalesce((select max(greatest(u.skapad_at, coalesce(u.avslutad_at, u.skapad_at)))", gren)
+        self.assertIn("from zeus_utredning u where u.arende_id = a.id), '-infinity'::timestamptz);", gren)
+        self.assertIn("if v_sedan is not null and v_sedan < now() - make_interval(hours => v_timmar) then", gren)
+        # M1: hindren ger konto-vägen; nyckelvägen bara utan fungerande nyckel.
+        self.assertIn("v_hinder := zeus_utredning_kontrollprov_hinder_335(v_inbl);", gren)
+        self.assertIn("      if jsonb_array_length(v_hinder) > 0 then", gren)
+        self.assertIn("v_text := left('Behöver ägaren (335, konto): ' || v_orsak || '. ' || v_atgard, 1000);", gren)
+        # L4: frågan läggs först, ett fel fäller inte svepet.
+        self.assertIn("perform zeus_utredning_kontrollprov_fraga_335(a.id, v_orsak, v_atgard);\n      exception when others then", gren)
+        self.assertIn("'Behöver Claude (335): ägarfrågan kunde inte läggas (felkod '", gren)
+        self.assertLess(gren.index("perform zeus_utredning_kontrollprov_fraga_335("), gren.index("set ansvarig = 'agaren'"))
+        self.assertNotRegex(" ".join(re.findall(r"'([^']*)'", gren)), r"(?i)lägg till en nyckel")
         e = "\n".join(efter)
-        self.assertLess(e.index("v_prov := zeus_utredning_kontrollprov_behovs_335"), e.index("perform zeus_utredning_agarfraga_269(a.id);"))
+        self.assertLess(e.index("v_hinder := zeus_utredning_kontrollprov_hinder_335"), e.index("perform zeus_utredning_agarfraga_269(a.id);"))
         self.assertEqual(e.count("if zeus_utredning_undantagen(a.kalla) then"), 1)
         self.assertIn("a.ansvarig = 'agaren'", e)
+
+    def test_hindren_och_fragan(self):
+        h = re.search(r"create or replace function public\.zeus_utredning_kontrollprov_hinder_335.*?\$\$;", MIG, re.S).group(0)
+        self.assertIn(") k on k.status = 'fungerar'", h)
+        self.assertIn("zeus_utredning_kontrollprov_behovs_335(p_inblandade)", h)
+        for t in ("'krediterna hos leverantören är slut'", "'kvoten hos leverantören är slut'", "' till ' || to_char(",
+                  "'kontrollprovet har misslyckats '", "'saknar ett färskt skriva-kvitto, och startvägen för kontrollprov är avstängd'"):
+            self.assertIn(t, h)
+        self.assertNotIn("provider_reason", h, "ingen rå leverantörstext")
+        f = re.search(r"create or replace function public\.zeus_utredning_kontrollprov_fraga_335.*?end \$\$;", MIG, re.S).group(0)
+        for t in ("'kategori', 'konto'", "'bunt', 'utredning269:' || a.id", "beslutsklass in ('affar', 'agaratgard')"):
+            self.assertIn(t, f)
+        self.assertNotRegex(" ".join(re.findall(r"'([^']*)'", f)), r"(?i)lägg till en nyckel")
 
     def test_284_sjalvtest_en_rad(self):
         fore = block(ATER, "zeus_selftest_larm_utreds_inte_284").splitlines()
@@ -123,7 +147,8 @@ class Migration335(unittest.TestCase):
         self.assertEqual(d, [
             "-     elsif v_utr is null and not (a.ansvarig = 'agaren' and a.nasta_atgard like 'Behöver ägaren (261, nyckel)%') then",
             "+     elsif v_utr is null and not (a.ansvarig = 'agaren' and a.nasta_atgard like 'Behöver ägaren (261, nyckel)%')",
-            "+           and not (a.ansvarig = 'claude' and a.nasta_atgard like 'Kontrollprov behövs (335)%') then"])
+            "+           and not (a.ansvarig = 'claude' and a.nasta_atgard like 'Kontrollprov behövs (335)%')",
+            "+           and not (a.ansvarig = 'agaren' and a.nasta_atgard like 'Behöver ägaren (335, konto)%') then"])
 
     def test_villkoren_i_urvalet(self):
         k = re.search(r"create or replace function public\.zeus_kvitto_startvag_kandidater_335.*?\$\$;", MIG, re.S).group(0)
@@ -177,7 +202,7 @@ class Migration335(unittest.TestCase):
         for fn in NYA:
             namn = fn.split("(")[0]
             self.assertRegex(MIG, r"revoke all on function public\.%s\(" % re.escape(namn))
-        self.assertEqual(len(re.findall(r"(?m)^revoke all on function", MIG)), 5)
+        self.assertEqual(len(re.findall(r"(?m)^revoke all on function", MIG)), 6)
         efter = MIG[MIG.index("do $efter335$"):]
         for st in ("zeus_selftest_kontrollprov_335()", "zeus_selftest_utredning_till_beslut_269()", "zeus_selftest_larm_utreds_inte_284()"):
             self.assertIn("from public.%s where not ok" % st, efter, "L1: efterkontrollen kör " + st)
@@ -205,7 +230,7 @@ class Migration335(unittest.TestCase):
         self.assertIn("revoke all on function public.zeus_selftest_kontrollprov_335() from public, anon, authenticated, service_role;", MIG)
         m322 = (ROOT / "supabase/migrations/322_natt_isolering.sql").read_text(encoding="utf-8")
         self.assertIn("p.proname like 'zeus\\_selftest\\_%'", m322)
-        self.assertEqual(len(re.findall(r"^  rubriker text\[\] := array\[|^    '[1-9][0-9]?\. ", MIG, re.M)), 13)
+        self.assertEqual(len(re.findall(r"^  rubriker text\[\] := array\[|^    '[1-9][0-9]?\. ", MIG, re.M)), 17)
 
     def test_ordningen_och_listorna(self):
         u = ip.SELFTEST_UPPSKJUTNA
@@ -230,13 +255,14 @@ class Migration335(unittest.TestCase):
     def test_dbprovet(self):
         for t in ('stopp "$(printf', '"zeus_utredning_starta har en okänd källtext"', '"zeus_selftest_larm_utreds_inte_284 har en okänd källtext"',
                   '"zeus_utredning_valj_modell(jsonb) har en okänd källtext"', '"fel ägare, search_path eller ACL"',
-                  "mutant \"$(funktion zeus_kvitto_startvag_kandidater_335 | sed \"s/) k on k.status = 'fungerar'/) k on true/\")\" \"111011101111\"",
-                  "mutant \"$(funktion zeus_kvitto_startvag_skriva_335 | sed '/^    exit when v_n >= v_tak;$/d')\" \"110111111111\"",
-                  "mutant \"$STARTA\" \"011111010010\"", "gamla284:111011", 'echo "prov 335: ok"',
-                  '"111111111011"', '"101111111111"', '"111111111101"', '"111111111110"'):
+                  "mutant \"$(funktion zeus_kvitto_startvag_kandidater_335 | sed \"s/) k on k.status = 'fungerar'/) k on true/\")\" \"1110111011111111\"",
+                  "mutant \"$(funktion zeus_kvitto_startvag_skriva_335 | sed '/^    exit when v_n >= v_tak;$/d')\" \"1101111111111111\"",
+                  "mutant \"$STARTA\" \"0111110100000000\"", "gamla284:111011", 'echo "prov 335: ok"',
+                  '"1111111110111111"', '"1011111111111111"', '"1111111111011111"', '"1111111111101111"',
+                  '"1111111111010010"', '"1111111111111101"', '"1111111111111110"'):
             self.assertIn(t, PROV)
         self.assertEqual(len(re.findall(r"^stopp ", PROV, re.M)), 4)
-        self.assertEqual(len(re.findall(r"^mutant ", PROV, re.M)), 9)
+        self.assertEqual(len(re.findall(r"^mutant ", PROV, re.M)), 12)
         # Mutanterna träffar text som finns i migrationen.
         self.assertIn(") k on k.status = 'fungerar'", MIG)
         self.assertIn("\n    exit when v_n >= v_tak;\n", MIG)
@@ -244,6 +270,9 @@ class Migration335(unittest.TestCase):
                   " and l.status <> 'hoppad'\n", "or r.reason = 'connection_unavailable' and c.status = 'unavailable'",
                   "and (l.klass = 'skriva' and l.created_at", "\n     and coalesce((zeus_installning(",
                   "\n     and not coalesce((zeus_installning(", "      if v_sedan is not null and v_sedan < now()"):
+            self.assertIn(t, MIG)
+        for t in ("\n      if jsonb_array_length(v_hinder) > 0 then\n", "from zeus_utredning u where u.arende_id = a.id), '-infinity'",
+                  "\n      exception when others then\n"):
             self.assertIn(t, MIG)
 
 
