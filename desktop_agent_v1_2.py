@@ -2476,7 +2476,10 @@ def _run_agent(
             task_state["failed_actions"] += 1
             task_state["verification_attempts"] += 1
             task_state["verification_feedback"] = verification["feedback"]
-            print("COMPLETION REJECTED:", verification["feedback"])
+            # L-städningen 2026-11-17 (som PA L4): verifierarens text kan citera ägarens repo och ska inte nå stdout
+            # (Actions-loggen). Hela texten står i agent_events (verification_failed) och i utfallet.
+            print("COMPLETION REJECTED (försök %d); verifierarens skäl står i agent_events."
+                  % task_state["verification_attempts"])
             emit("verification_failed", {"feedback": verification["feedback"]})
 
             # Budget guard: stop looping once the verifier has rejected

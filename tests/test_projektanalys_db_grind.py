@@ -155,6 +155,27 @@ class FelOrsak(unittest.TestCase):
                 self.assertEqual(worker.agent_fel_orsak(outcome), "Agenten blev inte godkänd i verifieringen.")
 
 
+class VerifieringStdout(unittest.TestCase):
+    def test_verifierarens_text_nar_inte_stdout_men_agent_events(self):
+        # L-städningen 2026-11-17 (som PA L4): COMPLETION REJECTED skriver bara en fast text till stdout.
+        from types import SimpleNamespace
+        skal = "FAILED: citatet ur src/hemlig/kund_ab/nycklar.py saknas"
+        svar = SimpleNamespace(stop_reason="tool_use", content=[SimpleNamespace(
+            type="tool_use", name="finish_task", input={"summary": "klar"})])
+        handelser, ut = [], io.StringIO()
+        with mock.patch.object(agent, "ask_agent", return_value=svar), \
+             mock.patch.object(agent, "verify_completion", return_value={"verified": False, "feedback": skal}), \
+             contextlib.redirect_stdout(ut):
+            utfall = agent._run_agent("ordinary task", max_verify_attempts=1,
+                                      on_event=lambda n, d: handelser.append((n, d)))
+        ut = ut.getvalue()
+        self.assertIn("COMPLETION REJECTED (försök 1); verifierarens skäl står i agent_events.", ut)
+        for bit in ("hemlig", "nycklar", "FAILED", skal):
+            self.assertNotIn(bit, ut)
+        self.assertIn(("verification_failed", {"feedback": skal}), handelser)
+        self.assertEqual(utfall["feedback"], skal)
+
+
 class Baslinjemal(unittest.TestCase):
     def test_bara_gemena_hexsiffror_som_databasen(self):
         # PA L2: databasen (237/319) läser [0-9a-f-]{36}; versala siffror ska inte ta baslinjevägen.
