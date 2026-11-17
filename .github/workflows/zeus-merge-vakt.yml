@@ -44,6 +44,14 @@ jobs:
       - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
         with:
           python-version: '3.12'
+      # #35, Tobias ja 2026-11-17: PyYAML för merge_vakt.workflow_orsak (utan den är varje workflow C). Exakt version,
+      # bara wheel och hashar från PyPI (cp312 manylinux x86_64 och sdist); eget steg utan hemligheter i miljön.
+      - name: PyYAML (pinnad med hash)
+        run: |
+          printf '%s\n' 'PyYAML==6.0.3 \' \
+            '  --hash=sha256:ba1cc08a7ccde2d2ec775841541641e4548226580ab850948cbfda66a1befcdc \' \
+            '  --hash=sha256:d76623373421df22fb4cf8817020cbb7ef15c725b9d5e45f17e189bfc384190f' > "$RUNNER_TEMP/pyyaml.txt"
+          python3 -m pip install --quiet --require-hashes --only-binary :all: --no-deps -r "$RUNNER_TEMP/pyyaml.txt"
       - name: Rapportera pushen till mergevakten
         env:
           GITHUB_TOKEN: ${{ github.token }}
