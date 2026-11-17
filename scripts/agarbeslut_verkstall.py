@@ -49,7 +49,8 @@ miljö (till exempel via /proc), därför körs bara mains egen byggfil.
 
 Paus vid röd natt (Tobias 2026-11-17, nattlage nedan): är den senaste avslutade nattkörningen av Kontrakt på main
 röd utan en nyare grön manuell körning, eller går läget inte att läsa, rörs ingen självbyggd PR med ja i den
-körningen (ingen merge, ingen intagning av main). Claudes PR:er med Tobias ja verkställs som förut; mergas en sådan
+körningen (ingen merge, ingen intagning av main); en PR som redan är mergad rapporteras som förut, och frågan blir
+inte misslyckad på grund av tid medan pausen gäller. Claudes PR:er med Tobias ja verkställs som förut; mergas en sådan
 vid röd natt skrivs raden "röd natt: mergar ändå på Tobias ja #N".
 
 Sedan krävs grön CI på den nya headen före squash-mergen med exakt sha. Allt annat blir misslyckad med
@@ -746,7 +747,10 @@ def _besvarad(fraga):
     return datetime.datetime.fromisoformat(fraga["besvarad_at"].replace("Z", "+00:00"))
 
 
-def hantera(gh, zeus, fraga, nu, gren=None, tur=None):
+def hantera(gh, zeus, fraga, nu, gren=None, tur=None, paus=False):
+    """En fråga. paus (nattlage, paus vid röd natt) gäller självbyggda PR:er: en redan mergad eller stängd PR
+    rapporteras som förut, men ingen merge och ingen intagning av main görs, och frågan blir inte misslyckad på
+    grund av tid (VANTA_MAX) medan pausen gäller (Qodo på #883)."""
     nr = fraga["pr_nummer"]
     sjalv = sjalvbygge(fraga)
     code, pr = gh.get("/pulls/%d" % nr)
@@ -772,6 +776,9 @@ def hantera(gh, zeus, fraga, nu, gren=None, tur=None):
         return "#%d stängd" % nr
     if fraga["status"] != "ja":
         return "#%d väntar på ditt svar" % nr
+    if sjalv and paus:
+        # Före allt som mergar, tar in main eller ger upp efter 72 timmar.
+        return "#%d: ingen merge och ingen intagning av main: paus vid röd natt" % nr
 
     if pr.get("draft"):
         code, _ = gh.graphql("mutation($id:ID!){markPullRequestReadyForReview(input:{pullRequestId:$id}){clientMutationId}}",
@@ -843,21 +850,19 @@ def uppdatera_via_api(nr, head):
 
 def kor(gh, zeus, nu, gren, tur):
     """Alla frågor. Paus vid röd natt (nattlage) gäller de självbyggda PR:erna med ägarens ja, som verkställaren
-    själv tar in main i och mergar: de rörs inte i den här körningen. Övriga frågor (Claudes PR:er med Tobias ja)
-    verkställs som förut."""
+    själv tar in main i och mergar: ingen merge och ingen intagning av main i den här körningen, men en PR som redan
+    är mergad eller stängd rapporteras (hantera med paus). Övriga frågor (Claudes PR:er med Tobias ja) verkställs
+    som förut."""
     fel = 0
     natt = None
     for fraga in zeus.fragor():
         try:
             sjalv = fraga.get("status") == "ja" and sjalvbygge(fraga)
-            if sjalv:
-                if natt is None:
-                    natt = nattlage(gh, nu)
-                    print(natt[1])
-                if natt[0]:
-                    print("#%s: ingen merge och ingen intagning av main: paus vid röd natt" % fraga.get("pr_nummer"))
-                    continue
-            rad = hantera(gh, zeus, fraga, nu, gren, tur)
+            if sjalv and natt is None:
+                natt = nattlage(gh, nu)
+                print(natt[1])
+            # Qodo på #883: hantera körs också vid paus, så att en PR som Tobias mergat för hand rapporteras.
+            rad = hantera(gh, zeus, fraga, nu, gren, tur, paus=bool(sjalv and natt[0]))
             print(rad)
             if not sjalv and fraga.get("status") == "ja" and rad == "#%d mergad" % fraga["pr_nummer"]:
                 # L2: Claudes PR med Tobias ja mergas också vid röd natt, men det ska synas i loggen.

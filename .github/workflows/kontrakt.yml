@@ -194,6 +194,10 @@ jobs:
       PGPASSWORD: postgres
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          # Qodo på #883: ingen token i git config medan PR-koden körs. Inget steg här använder git mot nätet;
+          # db_ateranvand.py läser bara lokalt (git rev-parse) och får API-token via GH_TOKEN.
+          persist-credentials: false
       - name: Samma träd som en grön PR-körning (alternativ C, bara push till main)
         id: c
         if: github.event_name == 'push'
@@ -257,6 +261,10 @@ jobs:
       PGPASSWORD: postgres
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          # Qodo på #883: ingen token i git config medan PR-koden körs. Inget steg här använder git mot nätet;
+          # db_ateranvand.py läser bara lokalt (git rev-parse) och får API-token via GH_TOKEN.
+          persist-credentials: false
       - name: Samma träd som en grön PR-körning (alternativ C, bara push till main)
         id: c
         if: github.event_name == 'push'
@@ -314,6 +322,8 @@ jobs:
         with:
           # Mergecommiten och dess två föräldrar: HEAD^2 är PR-headen.
           fetch-depth: 2
+          # Bara lokala git rev-parse nedan; ingen token i git config (Qodo på #883).
+          persist-credentials: false
       - name: Beviset för main (bara när PR-mergens träd är PR-headens)
         id: trad
         if: github.event_name == 'pull_request'

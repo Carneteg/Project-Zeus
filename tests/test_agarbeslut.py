@@ -1319,6 +1319,50 @@ class PausVidRodNatt(unittest.TestCase):
         self.assertNotIn("mergar ändå", ut)
         self.assertFalse([a for a in gh.anrop if a[1].startswith("/actions/")])
 
+    def test_qodo_mergad_pr_rapporteras_under_paus(self):
+        """Qodo på #883: Tobias mergar en självbyggd PR för hand under pausen; den rapporteras som förut."""
+        rod = {"schedule": [natt(7, "failure")]}
+        kod, gh, z, gren, ut = self.kor(rod, [sjalv_ja(351)], {351: spr(351, merged=True)})
+        self.assertEqual(z.mergade, [(ORDER, HEAD)])
+        self.assertEqual(z.skrivet[0][1], "verkstalld")
+        self.assertEqual(self.puts(gh), [])
+        self.assertIn("#351 redan mergad", ut)
+        # Stängd utan merge: misslyckad som förut (inte på grund av tid).
+        kod, gh, z, gren, ut = self.kor(rod, [sjalv_ja(351)], {351: spr(351, state="closed")})
+        self.assertEqual(z.skrivet[0][1], "misslyckad")
+
+    def test_qodo_ingen_merge_eller_intagning_under_paus(self):
+        rod = {"schedule": [natt(7, "failure")]}
+        for state in ("clean", "behind", "dirty"):
+            with self.subTest(state=state):
+                kod, gh, z, gren, ut = self.kor(rod, [sjalv_ja(351)], {351: spr(351, mergeable_state=state)})
+                self.assertEqual((self.puts(gh), gren.uppdaterad, z.skrivet, z.mergade), ([], [], [], []), ut)
+                self.assertFalse([a for a in gh.anrop if a[0] != "GET"])
+                self.assertIn("#351: ingen merge och ingen intagning av main: paus vid röd natt", ut)
+
+    def test_qodo_inte_misslyckad_pa_grund_av_tid_under_paus(self):
+        """72-timmarsgränsen ger inte misslyckad medan pausen gäller (efter main, röd CI eller körande CI)."""
+        rod = {"schedule": [natt(7, "failure")]}
+        rod_ci = [dict(GRONA[0], conclusion="failure")]
+        for state, ci in (("behind", None), ("dirty", None), ("clean", rod_ci)):
+            with self.subTest(state=state):
+                prs = {351: spr(351, mergeable_state=state)}
+                gh, z = NattGitHub(prs, rod), FakeZeus()
+                if ci:
+                    gh.per_sha = {HEAD: ci}
+                z.fragor = lambda: [sjalv_ja(351, timmar=200)]
+                with contextlib.redirect_stdout(io.StringIO()):
+                    v.kor(gh, z, NU, RegistreradGren(prs), v.Tur())
+                self.assertEqual(z.skrivet, [])
+                # Utan paus ger samma läge misslyckad efter 72 timmar, som förut.
+                gh2, z2 = NattGitHub(prs, {"schedule": [natt(7, "success")]}), FakeZeus()
+                if ci:
+                    gh2.per_sha = {HEAD: ci}
+                z2.fragor = lambda: [sjalv_ja(351, timmar=200)]
+                with contextlib.redirect_stdout(io.StringIO()):
+                    v.kor(gh2, z2, NU, RegistreradGren(prs), v.Tur())
+                self.assertEqual([s[1] for s in z2.skrivet], ["misslyckad"])
+
     def test_l1_ingen_natt_efter_inforandet_ger_paus(self):
         self.assert_mergad({}, nu=v.NATT_INFORD_SENAST - datetime.timedelta(seconds=1))
         self.assertIn("ingen avslutad natt", self.assert_pausad({}, nu=v.NATT_INFORD_SENAST))

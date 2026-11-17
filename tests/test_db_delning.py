@@ -206,6 +206,12 @@ class Workflowen(unittest.TestCase):
         self.assertNotIn("permissions", self.jobb["databas"])
         self.assertIsNone(re.search(r":\s*write\b|write-all", self.text))
         self.assertNotIn("secrets.", self.text)
+        # Qodo på #883: ingen checkout i DB-jobben sparar token i git config medan PR-koden körs.
+        for namn in ("databas-del1", "databas-del2", "databas"):
+            checkouts = [s for s in self.jobb[namn]["steps"] if "actions/checkout" in s.get("uses", "")]
+            self.assertTrue(checkouts, namn)
+            for s in checkouts:
+                self.assertIs((s.get("with") or {}).get("persist-credentials"), False, namn)
 
     def test_actions_i_db_jobben_ar_pinnade(self):
         for k in ("databas-del1", "databas-del2", "databas"):
