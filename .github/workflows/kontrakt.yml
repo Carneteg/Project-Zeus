@@ -7,6 +7,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Actions-kostnad 4a (Tobias 2026-11-17): hela kedjan en gång per natt på main, även utan merge, så att DB-jobbets bas
+  # i cachen hålls färsk (GitHub tar bort en post som inte använts på sju dagar). Alla fyra jobben körs, som vid push.
+  schedule:
+    - cron: "17 2 * * *"
 
 # Kostnad (Tobias 2026-11-16): en ny push till samma PR avbryter PR:ens pågående körning, eftersom resultatet på
 # den gamla headen inte längre används. 254 av 813 PR-körningar 6–16 nov ersattes medan de körde.
@@ -174,16 +178,59 @@ jobs:
       PGUSER: postgres
       PGPASSWORD: postgres
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          # 4a: på en pull request är HEAD mergecommiten och HEAD^1 basen (main); basens migrationer tas därifrån.
+          fetch-depth: 2
       # Kastbar testdatabas: inga väntande diskskrivningar vid commit. Inget prov startar om servern, så
       # proven påverkas inte; checkpoints på upp till 270 s drog ut kedjan över tidsgränsen (#755).
       - name: Testdatabasen utan fsync
         run: >-
           psql -v ON_ERROR_STOP=1 -c "alter system set fsync = off" -c "alter system set synchronous_commit = off"
           -c "alter system set full_page_writes = off" -c "select pg_reload_conf()"
+      # Actions-kostnad 4a (Tobias 2026-11-17): basen är testdatabasen efter migrationsslingan (tests/db/selftest.sh).
+      # - Push till main och natt: hela kedjan, och basen sparas med pg_dump och manifest om nyckeln saknas i cachen.
+      #   Bara de två får spara. GitHub låter inte en pull request skriva i mains scope (en PR:s poster ligger under
+      #   refs/pull/N/merge och kan bara läsas av samma PR), och jobbet har bara contents: read, så ingen post kan
+      #   tas bort eller ersättas härifrån.
+      # - Pull request: exakt nyckel (inga restore-keys). Vid träff återställs basen, nya migrationer körs sist i
+      #   slingan och allt efter slingan körs som förut (självtester, mutationsprov, nattsviter). selftest.sh
+      #   prövar först manifestet mot arbetsträdet, dumpens sha256 och databasens fingeravtryck.
+      # - Utan träff, vid fel i något steg här eller om något inte stämmer: hela kedjan (fail-closed).
+      # Nyckeln (tests/db/bas_cache.py) är en hash av basmigrationernas namn och innehåll (listan från HEAD^1 på en PR,
+      # innehållet från PR:ens träd: en ändrad gammal migration ger en annan nyckel), alla filer under tests/db,
+      # supabase/rollback och tests/fixtures, den här filen och Postgres-versionerna.
+      - name: Basens nyckel i cachen (4a)
+        id: bas
+        continue-on-error: true
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then ref=HEAD^1; else ref=; fi
+          nyckel=$(python3 tests/db/bas_cache.py nyckel --bas-ref "$ref")
+          echo "nyckel=$nyckel" >> "$GITHUB_OUTPUT"
+          echo "$nyckel"
+      - name: Basen ur cachen (pull request)
+        id: ater
+        if: github.event_name == 'pull_request' && steps.bas.outputs.nyckel != ''
+        continue-on-error: true
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ runner.temp }}/zeus-db-bas
+          key: ${{ steps.bas.outputs.nyckel }}
+      - name: Finns basen redan (main och natt)
+        id: finns
+        if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main' && steps.bas.outputs.nyckel != ''
+        continue-on-error: true
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ runner.temp }}/zeus-db-bas
+          key: ${{ steps.bas.outputs.nyckel }}
+          lookup-only: true
       - name: Alla migrationer och alla zeus_selftest_*
         env:
           ZEUS_M4A_CI_CONTAINER: ${{ job.services.postgres.id }}
+          ZEUS_DB_BAS_ATERSTALL: ${{ steps.ater.outputs.cache-hit == 'true' && format('{0}/zeus-db-bas', runner.temp) || '' }}
+          ZEUS_DB_BAS_REF: ${{ steps.ater.outputs.cache-hit == 'true' && 'HEAD^1' || '' }}
+          ZEUS_DB_BAS_SPARA: ${{ steps.bas.outputs.nyckel != '' && steps.finns.outcome == 'success' && steps.finns.outputs.cache-hit != 'true' && format('{0}/zeus-db-bas', runner.temp) || '' }}
         run: sh tests/db/selftest.sh
       - name: Mandatreglernas lås med två samtidiga sessioner (099)
         run: sh tests/db/samtidighet_099.sh
@@ -191,6 +238,17 @@ jobs:
         run: sh tests/db/larande_kontroll.sh
       - name: Exakt 5000 kr med två samtidiga reservationer
         run: sh tests/db/budget_5000_parallel.sh
+      - name: Sparades basen (main och natt)
+        id: sparad
+        if: steps.finns.outcome == 'success' && steps.finns.outputs.cache-hit != 'true'
+        run: if [ -f "$RUNNER_TEMP/zeus-db-bas/manifest.json" ]; then echo "ja=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Spara basen (main och natt, bara efter grönt jobb)
+        if: success() && (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main' && steps.sparad.outputs.ja == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ runner.temp }}/zeus-db-bas
+          key: ${{ steps.bas.outputs.nyckel }}
 
   vaxel:
     name: Växeln (Edge Function)

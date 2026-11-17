@@ -44,12 +44,37 @@ exception when duplicate_object then null; end \$\$"
 # PostgREST:s inloggningsroll som i Supabase (239 prövar ägarens väg med session_user authenticator).
 $Q -d postgres -c "do \$\$ begin create role authenticator noinherit nologin;
 exception when duplicate_object then null; end \$\$" -c "grant anon, authenticated, service_role to authenticator"
-$Q -d "$DB" -f "$DIR/supabase_stubs.sql"
+# Actions-kostnad 4a (Tobias 2026-11-17): basen är $DB efter migrationsslingan nedan. Utan de två variablerna nedan
+# körs hela kedjan precis som förut.
+#   ZEUS_DB_BAS_SPARA=KATALOG       (main och natt) efter slingan sparas basen med pg_dump och ett manifest
+#                                   (tests/db/bas_cache.py manifest). Går det inte, körs kedjan vidare utan bas.
+#   ZEUS_DB_BAS_ATERSTALL=KATALOG   (pull request, träff i cachen) basen återställs i stället för slingans
+#   ZEUS_DB_BAS_REF=REF             basmigrationer, om manifestet stämmer med arbetsträdet (indata, dumpens sha256,
+#                                   nya migrationer sist) och databasens fingeravtryck efter pg_restore är manifestets.
+#                                   Nya migrationer körs sist i slingan, som i hela kedjan; allt efter slingan körs
+#                                   oförändrat. Stämmer något inte körs hela kedjan (fail-closed).
+bas_lista=""
+if [ -n "${ZEUS_DB_BAS_ATERSTALL:-}" ]; then
+  if bas_ut=$(python3 "$DIR/bas_cache.py" kontroll --katalog "$ZEUS_DB_BAS_ATERSTALL" --bas-ref "${ZEUS_DB_BAS_REF:-}" --db "$DB") \
+     && pg_restore -d "$DB" --exit-on-error --single-transaction "$ZEUS_DB_BAS_ATERSTALL/bas.dump" \
+     && bas_avtryck=$(python3 "$DIR/bas_cache.py" avtryck --db "$DB") \
+     && [ "$bas_avtryck" = "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["avtryck"])' "$ZEUS_DB_BAS_ATERSTALL/manifest.json")" ]; then
+    bas_lista=$(printf '%s\n' "$bas_ut" | sed -n 's/^bas //p' | tr '\n' ' ')
+    bas_fore304=$(printf '%s\n' "$bas_ut" | sed -n 's/^tillstand fore304=//p')
+    echo "bas-cache: basen återställd ($(printf '%s\n' "$bas_ut" | grep -c '^bas ') migrationer); nya: $(printf '%s\n' "$bas_ut" | sed -n 's/^ny //p' | tr '\n' ' ')"
+  else
+    echo "bas-cache: basen används inte; hela kedjan körs" >&2
+    $Q -d postgres -c "drop database if exists $DB" -c "create database $DB"
+  fi
+fi
+if [ -z "$bas_lista" ]; then $Q -d "$DB" -f "$DIR/supabase_stubs.sql"; fi
+bas_korda=""
 
 applicera() {
   # pg_cron finns inte i en vanlig Postgres; stubben i supabase_stubs.sql räcker.
   sed 's/^create extension if not exists pg_cron;/-- pg_cron (stubb)/' "$1" | $Q -d "$DB" -f - >/dev/null
   echo "migration ok: $(basename "$1")"
+  bas_korda="$bas_korda $(basename "$1")"
 }
 # 228: personuppgiftsspärren borttagen för alla leverantörer (Tobias 2026-11-05), med mutationsprov. Körs direkt efter
 # migration 228, innan 241 (Tobias 2026-11-06) tar bort kunddataspärren som provet visar: det prövar 228 som den skrevs.
@@ -298,7 +323,7 @@ m320=""
 m322=""
 m325=""
 m326=""
-fore304=""
+fore304=${bas_fore304:-}
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # Preserve historical source mutations; verify the new accounting contract at the end.
   if [ "$(basename "$f")" = "315_github_slutavrakning.sql" ]; then continue; fi
@@ -337,6 +362,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 326 (Fable ur koda-stor) kräver 325:s modellval_uppgift och 303; den prövas sist, i en kastbar kopia med 303 och 325
   # (tests/db/fable_326.sh).
   if [ "$(basename "$f")" = "326_fable_bort_koda_stor.sql" ]; then m326="$f"; continue; fi
+  # 4a: en basmigration finns redan i den återställda basen, med sina historiska prov (se överst).
+  case " $bas_lista " in *" $(basename "$f") "*) continue ;; esac
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -400,6 +427,21 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   uppskjutna=$kvar
 done
 if [ -n "$uppskjutna" ]; then echo "migrationen som ska köras efter saknas:$uppskjutna" >&2; exit 1; fi
+# 4a: basen sparas här, efter slingan (se överst), och återställs en gång på prov i en kastbar kopia, där manifestets
+# fingeravtryck tas. Ett fel här stoppar inte kedjan; då sparas ingen bas.
+if [ -n "${ZEUS_DB_BAS_SPARA:-}" ] && [ -z "$bas_lista" ]; then
+  if mkdir -p "$ZEUS_DB_BAS_SPARA" && printf '%s\n' $bas_korda > "$ZEUS_DB_BAS_SPARA/korda" \
+     && pg_dump -Fc -d "$DB" -f "$ZEUS_DB_BAS_SPARA/bas.dump" \
+     && $Q -d postgres -c "drop database if exists ${DB}_bas_$$" -c "create database ${DB}_bas_$$" \
+     && pg_restore -d "${DB}_bas_$$" --exit-on-error --single-transaction "$ZEUS_DB_BAS_SPARA/bas.dump" \
+     && bas_nyckel=$(python3 "$DIR/bas_cache.py" manifest --katalog "$ZEUS_DB_BAS_SPARA" --db "${DB}_bas_$$" \
+                     --korda "$ZEUS_DB_BAS_SPARA/korda" --tillstand "fore304=$fore304"); then
+    echo "bas-cache: basen sparad ($bas_nyckel)"
+  else
+    rm -rf "$ZEUS_DB_BAS_SPARA"; echo "bas-cache: basen kunde inte sparas" >&2
+  fi
+  dropdb --if-exists -- "${DB}_bas_$$" || true
+fi
 
 # 268: driftens tak är 5000 (ägarbeslut); replayen av 255 lämnar 10000 i testdatabasen,
 # så värdet pinnas direkt efter replayen före alla självtester.
