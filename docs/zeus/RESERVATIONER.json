@@ -51,7 +51,7 @@
       "agare": "claude",
       "gren": "claude/agarfragor-felklassning-335",
       "pr": null,
-      "syfte": "Ägarfrågor med felklassning: ingen modell blir ärende, zeus_felklassning (M4 och M6)",
+      "syfte": "Kontrollprov för klassen skriva i arbetsytan zeus (startväg 335) och inga falska ägarfrågor om nyckel när en nyckel fungerar (M3, M4). Felklassningen med Jev (M6) ingår inte och får ett eget nummer senare",
       "status": "reserverad"
     },
     {
@@ -154,6 +154,16 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Ej byggd; byggs efter #884 för att undvika konflikt i LAGE.md. Tobias mergar (bemanning och C-lista)",
       "gren": "claude/k1b-styrdokument",
+      "pr": null
+    },
+    {
+      "id": "mig-335",
+      "vad": "Kontrollprov för skriva i zeus och inga falska nyckelfrågor, migration 335",
+      "kedjesteg": "M3, M4",
+      "byggare": "claude",
+      "granskare": "codex",
+      "lage": "byggd lokalt, rättas efter granskning",
+      "gren": "claude/agarfragor-felklassning-335",
       "pr": null
     }
   ]

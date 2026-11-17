@@ -2640,6 +2640,22 @@
       "status": "migration 335",
       "sites": "att_bygga",
       "anmarkning": "2 prov (0–6, 0 = av): så många kontrollprov för skriva lägger startvägen 335 per arbetsyta och rullande dygn, för modeller med en nyckel i status fungerar men utan färskt kvitto. Oberoende av talet högst 0,05 kr i värsta fall per arbetsyta och dygn. Proven går i 273:s kö genom Växeln och dess spärrar."
+    },
+    {
+      "id": "utredning.kontrollprov_timmar",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "utredning.kontrollprov_timmar"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "utredning.kontrollprov_timmar"
+      },
+      "angra": true,
+      "status": "migration 335",
+      "sites": "att_bygga",
+      "anmarkning": "48 timmar (1–336): så länge får en utredning vänta på kontrollprov hos Claude (335) innan ärendet går till ägaren med vad som är fel: kontrollprovet för de namngivna modellerna har inte gett något kvitto. Frågan har kategori konto och ber honom pröva kortet under Nycklar eller pausa leverantören."
     }
   ],
   "ej_styrande_kolumner": {
