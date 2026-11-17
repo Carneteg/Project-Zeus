@@ -93,17 +93,17 @@
       "kedjesteg": "K2",
       "byggare": "codex",
       "granskare": "claude",
-      "lage": "PR öppen; granskas av Claude på exakt slutversion. Krock med 333 påvisad i granskningen av 839d981e",
+      "lage": "PR öppen som utkast; Claude granskar exakt slutversion när Codex anger den",
       "gren": "codex/koncis-baslinje-20261117",
       "pr": 884
     },
     {
       "id": "pr-883",
-      "vad": "CI-delning av databasjobbet, alternativ A, ingen migration",
+      "vad": "CI-delning av databasjobbet, ingen migration",
       "kedjesteg": "K0",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR öppen; väntar Tobias merge (rör C-listade filer)",
+      "lage": "PR öppen; säkerhetsrättning byggd lokalt, väntar Tobias val av alternativ och hans merge (rör C-listade filer)",
       "gren": "claude/db-jobb-delat",
       "pr": 883
     },
@@ -113,7 +113,7 @@
       "kedjesteg": "K0",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Lokal, ej pushad; granskning på slutversion och \"ja 333\" återstår",
+      "lage": "Byggd lokalt (f53527f7), deltagranskning GODKÄNN; väntar på 330 i drift och Tobias \"ja 333\"",
       "gren": "claude/l-stadning-333",
       "pr": null
     },
@@ -129,11 +129,11 @@
     },
     {
       "id": "k1",
-      "vad": "Reservationsfil, test, ROLLER, kedjeläge och PR-mall",
+      "vad": "Reservationsfil, test, ROLLER, planen i repot och kedjeläge",
       "kedjesteg": "K1",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext (planen nämner Codex)",
-      "lage": "Byggd lokalt; granskning på slutversion och Tobias merge (styrdokument, .github/) återstår",
+      "lage": "Byggd lokalt; fristående granskning på slutversion återstår. PR-mallen och de C-listade styrdokumenten kommer i en egen PR som Tobias mergar",
       "gren": "claude/k1-reservationer",
       "pr": null
     }
