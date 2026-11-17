@@ -143,9 +143,9 @@ WF_STEGNYCKLAR = {"name", "id", "if", "uses", "with", "run", "shell", "env", "wo
                   "continue-on-error", "timeout-minutes"}
 WF_RATTIGHETSVARDEN = {"read", "none"}
 # Exakt GitHubs egna runner-etiketter (Qodo High på #869): ett mönster som ubuntu-* godtog också en self-hosted runner
-# med en sådan etikett. Bara en sträng i listan; listor, group/labels och uttryck ger C.
-WF_RUNNERS = {"ubuntu-latest", "ubuntu-24.04", "ubuntu-22.04", "ubuntu-24.04-arm", "ubuntu-22.04-arm",
-              "windows-latest", "windows-2025", "windows-2022", "macos-latest", "macos-15", "macos-14", "macos-13"}
+# med en sådan etikett. Bara en sträng i listan; listor, group/labels och uttryck ger C. Bara ubuntu (L-dd-4): macOS
+# kostar tio gånger och Windows två gånger så mycket per minut, så de är C.
+WF_RUNNERS = {"ubuntu-latest", "ubuntu-24.04", "ubuntu-22.04", "ubuntu-24.04-arm", "ubuntu-22.04-arm"}
 # Extern action, pinnad till en full commit-sha (L2); docker:// och lokala ./ är aldrig BK-A.
 WF_USES = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(/[A-Za-z0-9_./-]+)?@[0-9a-f]{40}")
 WF_UTTRYCK = re.compile(r"\$\{\{(.*?)\}\}", re.S)
@@ -345,7 +345,13 @@ def _referens_ok(delar):
 def _uttryck_orsak(text, hela=False):
     """Ett GitHub-uttryck får inte indexera, anropa okända funktioner eller läsa ett kontextfält utanför
     vitlistan (skriptinjektion: github.event.*, head_ref, actor, inputs, env, outputs ...)."""
-    for u in ([text] if hela else WF_UTTRYCK.findall(text)):
+    uttryck = [text] if hela else WF_UTTRYCK.findall(text)
+    # L-dd-1: varje ${{ ska höra till ett prövat uttryck (ett oavslutat eller nästlat ${{ ger C).
+    if not hela and text.count("${{") != len(uttryck):
+        return "uttryck som inte kan avgränsas (antalet ${{ stämmer inte)"
+    for u in uttryck:
+        if "${{" in u:
+            return "nästlat uttryck"
         if "[" in u or "*" in u:
             return "indexering i ett uttryck"
         utan = re.sub(r"'(?:[^']|'')*'", "''", u)
@@ -455,7 +461,7 @@ def _struktur_orsak(data, namn, alla):
         if set(jobb) - WF_JOBBNYCKLAR:
             return "jobbet %s har %s" % (jid, ", ".join(sorted(map(str, set(jobb) - WF_JOBBNYCKLAR))))
         if not isinstance(jobb.get("runs-on"), str) or jobb["runs-on"] not in WF_RUNNERS:
-            return "jobbet %s körs inte på en GitHub-värd runner" % jid
+            return "jobbet %s körs inte på en tillåten GitHub-runner (ubuntu)" % jid
         if "permissions" in jobb and (o := _rattigheter_orsak(jobb["permissions"])):
             return o
         if "name" in jobb and (not isinstance(jobb["name"], str) or "${{" in jobb["name"]):

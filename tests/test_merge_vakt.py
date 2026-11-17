@@ -708,6 +708,11 @@ BYPASS = {
     "runs-on som lista (Qodo)": VANLIG_WF.replace("runs-on: ubuntu-latest", "runs-on: [ubuntu-latest]"),
     "runs-on labels (Qodo)": VANLIG_WF.replace("runs-on: ubuntu-latest", "runs-on: {labels: [ubuntu-latest]}"),
     "runs-on uttryck (Qodo)": VANLIG_WF.replace("runs-on: ubuntu-latest", "runs-on: ${{ vars.RUNNER }}"),
+    "runs-on macos-latest (Qodo)": VANLIG_WF.replace("runs-on: ubuntu-latest", "runs-on: macos-latest"),
+    "runs-on windows-latest (Qodo)": VANLIG_WF.replace("runs-on: ubuntu-latest", "runs-on: windows-latest"),
+    "oavslutat uttryck (L-dd-1)": VANLIG_WF + "      - run: echo ${{ github.head_ref\n",
+    "oavslutat uttryck efter ett avslutat (L-dd-1)": VANLIG_WF + "      - run: echo ${{ github.sha }} ${{ github.actor\n",
+    "nästlat uttryck (L-dd-1)": VANLIG_WF + "      - run: echo ${{ github.sha ${{ github.actor }}\n",
     # Qodo Medium på #869: skriptinjektion via kontexter som kan bära text från en angripare.
     "head_commit.message i run (Qodo)": VANLIG_WF + "      - run: echo \"${{ github.event.head_commit.message }}\"\n",
     "pull_request.title i run (Qodo)": VANLIG_WF + "      - run: echo '${{ github.event.pull_request.title }}'\n",
@@ -843,8 +848,10 @@ class WorkflowUndantag(unittest.TestCase):
                     mock.patch.object(v, "RA_CITERAD_NYCKEL", INGEN), mock.patch.object(v, "PATCH_RATTIGHET", INGEN):
                 o = orsak(text)
                 self.assertIsNotNone(o, vad)
-                self.assertTrue("runner" in o or "kontexten" in o, o)
+                self.assertTrue("runner" in o or "kontexten" in o or "uttryck" in o, o)
         self.assertNotIn("ubuntu-custom", v.WF_RUNNERS)
+        self.assertEqual({r for r in v.WF_RUNNERS if not r.startswith("ubuntu-")}, set())
+        self.assertIn("uttryck", v._uttryck_orsak("echo ${{ github.sha"))
         self.assertFalse({"ref", "ref_name", "head_ref", "base_ref", "actor", "triggering_actor"} & v.WF_GITHUB_FALT)
 
     @KRAV_YAML
