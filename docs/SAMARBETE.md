@@ -10,7 +10,8 @@ Skriv din passanteckning längst ned innan du avslutar.*
 **Ändrat 2026-11-17.** Codex är tillbaka. Tobias valde "Claude samordnar + reservationsfil": Claude samordnar, äger
 kön och reservationsfilen [zeus/RESERVATIONER.json](zeus/RESERVATIONER.json), bygger, mergar och driftsätter. Codex
 bygger och granskar igen. Större jobb granskas av motparten på exakt slutversion, övriga ändringar av en fristående
-granskare. Gällande ordning står i [AGENTS.md](../AGENTS.md) och [zeus/ROLLER.md](zeus/ROLLER.md), och Tobias beslut i
+granskare utan byggarens kontext. Den regeln står också i [zeus/AUTONOMI.md](zeus/AUTONOMI.md) ("Merge som BK-A") och
+ersätter undantaget från 2026-11-16 om att en fristående Claude-granskare räcker. Gällande ordning står i [AGENTS.md](../AGENTS.md) och [zeus/ROLLER.md](zeus/ROLLER.md), och Tobias beslut i
 [zeus/AGARBESLUT.md](zeus/AGARBESLUT.md). Där punkterna nedan säger att Codex är ute, eller att bara en fristående
 Claude-granskare granskar, gäller de inte längre. Punkterna om drift, workflows och det som kräver Tobias gäller
 som förut.

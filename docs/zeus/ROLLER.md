@@ -15,7 +15,7 @@ Tobias godkände 2026-11-17 [planen ända till ända](../plan/ANDA-TILL-ANDA-202
 
 - **Reservationsfilen** [`docs/zeus/RESERVATIONER.json`](RESERVATIONER.json) är enda källan för vem som skriver var: migrationsnummer, skrivområden och pågående uppdrag. Ett migrationsnummer reserveras där innan filen skapas. `tests/test_reservationer.py` prövar filen i CI. #143 blir logg.
 - **Läget** förs från och med 2026-11-17 i [`KEDJELAGE.md`](KEDJELAGE.md), inte i `LAGE.md`.
-- **Villkoren för merge i [AUTONOMI.md](AUTONOMI.md)** ("Merge som BK-A") gäller dessutom. Tabellen ovan lättar inte på dem.
+- **Samma granskningsregel står i [AUTONOMI.md](AUTONOMI.md)** ("Merge som BK-A"): större jobb granskas av motparten, övriga ändringar av en fristående granskare utan byggarens kontext (Tobias 2026-11-17). Övriga villkor för merge där gäller också.
 - **Är motparten inte tillgänglig inom ett dygn** tas det upp med Tobias.
 - **Övergång (Tobias 2026-11-17, "Befintlig granskning räcker (Recommended)"):** 333, #883 och kvittot för 326–331 slutförs med fristående granskning på exakt slutversion, som de har haft, i stället för motpartens granskning. Allt som byggs från och med 2026-11-17 följer regeln ovan.
 - **Rollerna ligger fast till 2026-12-15** och ändras bara av Tobias, i den här filen.

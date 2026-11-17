@@ -149,7 +149,7 @@
     },
     {
       "id": "k1b",
-      "vad": "Styrdokument: AGENTS.md som gemensam styrfil (avsnittet Gällande ordning), CLAUDE.md, docs/SAMARBETE.md, docs/zeus/ROLLER.md, docs/zeus/AGARBESLUT.md (ny), PR-mallen, en rättelserad i planen, KEDJELAGE.md och den här filen. LAGE.md ändras inte (Codex #884 ändrar den)",
+      "vad": "Styrdokument: AGENTS.md som gemensam styrfil (avsnittet Gällande ordning), CLAUDE.md, docs/SAMARBETE.md, docs/zeus/ROLLER.md, docs/zeus/AGARBESLUT.md (ny), PR-mallen, en rättelserad i planen, KEDJELAGE.md, den här filen och granskningspunkten under Merge som BK-A i docs/zeus/AUTONOMI.md (Tobias 2026-11-17 cirka 22:50). LAGE.md ändras inte (Codex #884 ändrar den)",
       "kedjesteg": "K1",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",

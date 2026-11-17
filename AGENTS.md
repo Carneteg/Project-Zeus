@@ -37,8 +37,8 @@ Reservationsfilen `docs/zeus/RESERVATIONER.json` är enda källan för vem som s
 
 1. Reservera innan du skriver. Ett migrationsnummer, en fil utanför ditt skrivområde eller ett nytt uppdrag förs in i reservationsfilen först. En skrivare per fil, utom de delade filerna där.
 2. Ange kedjesteget i PR:en. Mallen [`.github/pull_request_template.md`](.github/pull_request_template.md) har raden.
-3. Granskning sker på exakt slutversion. Större jobb (se `ROLLER.md`) granskas av motparten: Codex granskar Claude och Claude granskar Codex. Övriga ändringar granskas av en fristående granskare utan byggarens kontext. Byggaren slutgranskar aldrig sitt eget, och granskaren ändrar inte det den granskar.
-4. Claude mergar och driftsätter efter granskarens GODKÄNN på samma slutversion och grön CI (de obligatoriska kontrollerna på GitHub). Villkoren för merge i `docs/zeus/AUTONOMI.md` ("Merge som BK-A") gäller dessutom.
+3. Granskning sker på exakt slutversion. Större jobb (se `ROLLER.md`) granskas av motparten: Codex granskar Claude och Claude granskar Codex. Övriga ändringar granskas av en fristående granskare utan byggarens kontext. Samma regel står i `docs/zeus/AUTONOMI.md` ("Merge som BK-A"). Byggaren slutgranskar aldrig sitt eget, och granskaren ändrar inte det den granskar.
+4. Claude mergar och driftsätter efter granskarens GODKÄNN på samma slutversion och grön CI (de obligatoriska kontrollerna på GitHub). Övriga villkor under "Merge som BK-A" i `AUTONOMI.md` gäller också.
 5. En migration går i drift bara genom driftflödet, med en post i `supabase/migrations/DRIFT_JA.json` enligt [`docs/zeus/DRIFT.md`](docs/zeus/DRIFT.md).
 6. Filer på C-listan (filerna som alltid kräver Tobias, i [`docs/zeus/AUTONOMI.md`](docs/zeus/AUTONOMI.md)) mergar Tobias, utom där han uttryckligen har gett ett undantag. Undantagen står i `docs/SAMARBETE.md` och `docs/zeus/AGARBESLUT.md`.
 7. Ett ja från Tobias som bara finns i chatten förs in i `docs/zeus/AGARBESLUT.md` med hans ord ordagrant, senast i den PR som använder det.
