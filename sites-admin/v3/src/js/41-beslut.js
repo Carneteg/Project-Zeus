@@ -37,7 +37,7 @@ async function lasStannaIds(ko){
  const ko2=new Map(ko.map(r=>[r.id,r]));
  const stanna=new Set(rader.filter(a=>a.typ==='merge_pr'&&a.status==='vantar'&&UUID_RE.test(a.project_id||'')&&ko2.get(a.id)?.project_id===a.project_id).map(a=>a.id));
  const text=v=>typeof v==='string'?v.trim():'';
- const vid=new Map(rader.filter(a=>ko2.has(a.id)).map(a=>[a.id,{ja:text(a.vid_ja),nej:text(a.vid_nej),detaljer:text(a.detaljer)}]));
+ const vid=new Map(rader.filter(a=>ko2.has(a.id)).map(a=>[a.id,{ja:text(a.vid_ja),nej:text(a.vid_nej),detaljer:text(a.detaljer),byggplan:UUID_RE.test(a.byggplan_id||'')}]));
  const larm=rader.filter(a=>a.typ==='ovrigt'&&LARM_AV.has(a.fragat_av)&&a.status==='vantar'&&ko2.has(a.id)).map(a=>a.id);
  const baslinje=new Set(rader.filter(a=>a.bunt==='baslinje'&&a.status==='vantar'&&ko2.has(a.id)).map(a=>a.id));
  return {stanna,vid,larm,baslinje,olast};
@@ -139,6 +139,9 @@ function beslutDetaljHtml(r){
   +(r.forfaller_at?f('Förfaller',esc(tid(r.forfaller_at))):'')+(r.belopp_sek!=null?f('Belopp',esc(kr(r.belopp_sek))):'')+'</div>';
  if(r.projekt)h+='<div class="cockpit-sektion">Projekt</div><p>'+esc(r.projekt)+'</p>';
  h+='<div class="cockpit-sektion">Frågan</div><p><b>'+esc(r.rubrik)+'</b></p>'+(r.beskrivning?'<p class="dampad beslut-fulltext">'+esc(r.beskrivning)+'</p>':'');
+ // 327 L-a: byggplanens fråga (230/327). Databasen skriver rubriken och texten fram till "Motivering:" (med en
+ // inledande OBS-rad när repot inte lästes); motiveringen och delarnas titlar är modellens text och kan likna en OBS-rad.
+ if(vid.byggplan)h+='<p class="dampad" data-byggplan-kalla>Bara rubriken och början kommer från databasen: en första OBS-rad om repot (när repot inte lästes) och "Zeus föreslår … kr.". Texten efter "Motivering:" och delarnas titlar är modellens förslag; en OBS-rad där är inte databasens markering.</p>';
  if(vid.ja||vid.nej)h+='<div class="cockpit-sektion">Vad svaret betyder</div><div class="lada-vid">'
   +(vid.ja?'<p class="vid-ja"><b>Ja betyder:</b> '+esc(vid.ja)+'</p>':'')+(vid.nej?'<p class="vid-nej"><b>Nej betyder:</b> '+esc(vid.nej)+'</p>':'')+'</div>';
  if(beslutStanna.has(r.id))h+='<p class="dampad">Du kan också svara Ja, och stanna efter denna del: projektet pausas vid nästa säkra punkt innan svaret sparas.</p>';

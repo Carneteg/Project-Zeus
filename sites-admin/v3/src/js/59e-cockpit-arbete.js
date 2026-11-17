@@ -201,6 +201,11 @@ function ckArbetsbild(d={},now=Date.now()){
    :latestLog?{text:latestLog.status==='klar'?'Modellanrop avslutat':'Modellanrop misslyckades',time:ckArbIso(latestLog.updated_at||latestLog.created_at)}
    :{text:'Inget arbetssteg registrerat i lästa källor',time:null};
   if(terminal)latest={text:state==='failed'?'Körningen misslyckades':state==='cancelled'?'Körningen avbröts':'Körningen avslutad · leverans ej verifierad',time:ckArbIso(t?.completed_at||row?.klar_at||end?.created_at)||latest.time};
+  // 327 L-c: byggplan_utan_repo skrivs när uppdraget läggs och ersätts genast av senare steg som senaste händelse.
+  // Varningen läses därför bland alla uppdragets lästa händelser (den senaste av dem) och står kvar tills uppdraget
+  // är avslutat, alltså tills planen finns; därefter bär arbetsrummet och ägarfrågan den.
+  const repoEvent=terminal?null:ev.find(e=>e.event_type==='byggplan_utan_repo'||e.event_type==='repo_lasning_ej_bunden');
+  const repoWarning=repoEvent?{text:ckArbEventText(repoEvent),time:ckArbIso(repoEvent.created_at)}:null;
   const ownOrder=taskId?(a?.order||[]).filter(o=>o.task_id===taskId&&o.project_id===projectId).sort((x,y)=>String(y.uppdaterad_at).localeCompare(String(x.uppdaterad_at)))[0]:null;
   const later=ownOrder&&!oldA&&a?.orderCoverageComplete!==false?(a?.order||[]).filter(o=>o.project_id===projectId&&o.plan_id&&o.plan_id===ownOrder.plan_id&&o.del_nr>ownOrder.del_nr&&o.status==='planerad').sort((x,y)=>x.del_nr-y.del_nr)[0]:null;
   const next=later?{text:'Planerad del '+later.del_nr+': '+ckArbText(later.titel||'Utan titel')+' · ordning och modell ej bekräftade',state:'planned',model:null,taskId:later.task_id||null}
@@ -216,7 +221,7 @@ function ckArbetsbild(d={},now=Date.now()){
    &&ckArbKostnad(r.kostnad_sek)!==null):null;
   const costSek=costRun?ckArbKostnad(costRun.kostnad_sek)
    :taskId&&logCoverageComplete&&ll.length===0&&costRow?ckArbKostnad(costRow.cost_sek):null;
-  tasks.push({id:taskId?'task:'+taskId:id,taskId,projectId,title:t?ckArbTitel(t):via==='svar'?'Svar i projektdialog':ownOrder?.titel?ckArbText(ownOrder.titel):'Uppdrag utan beskrivning',provider:lastModel?.provider||null,model:lastModel?.model||null,modelState:lastModel?'observed':'unknown',modelHistory,historyPartial:!logCoverageComplete,costSek,role,status,state,active,terminal,signalAt,latest,next,source:t?'agent_tasks':'zeus_trad_korningar',sources:[...(t?['agent_tasks']:[]),...(rr.length?['zeus_trad_korningar']:[]),...(ev.length?['agent_events']:[]),...(actual.length?['zeus_vaxel_log']:[])],stale:!current||working&&!fresh(signalAt),reason,orderStatus:ownOrder?.status||null,runIds:[...new Set(rr.map(r=>r.kalla+':'+r.korning_id))]});
+  tasks.push({id:taskId?'task:'+taskId:id,taskId,projectId,title:t?ckArbTitel(t):via==='svar'?'Svar i projektdialog':ownOrder?.titel?ckArbText(ownOrder.titel):'Uppdrag utan beskrivning',provider:lastModel?.provider||null,model:lastModel?.model||null,modelState:lastModel?'observed':'unknown',modelHistory,historyPartial:!logCoverageComplete,costSek,role,status,state,active,terminal,signalAt,latest,repoWarning,next,source:t?'agent_tasks':'zeus_trad_korningar',sources:[...(t?['agent_tasks']:[]),...(rr.length?['zeus_trad_korningar']:[]),...(ev.length?['agent_events']:[]),...(actual.length?['zeus_vaxel_log']:[])],stale:!current||working&&!fresh(signalAt),reason,orderStatus:ownOrder?.status||null,runIds:[...new Set(rr.map(r=>r.kalla+':'+r.korning_id))]});
  }
  const rank={working:0,unknown:1,waiting:2,queued:3,failed:4,completed:5,cancelled:6};
  tasks.sort((x,y)=>rank[x.state]-rank[y.state]||(ckArbTid(y.latest.time)||0)-(ckArbTid(x.latest.time)||0)||x.id.localeCompare(y.id));
