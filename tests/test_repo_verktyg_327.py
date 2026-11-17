@@ -3,6 +3,7 @@ och repo_las, som bara kan nekas, och loggar repo_lasning_ej_bunden med orsaken.
 är allt som förut."""
 import contextlib
 import io
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -51,7 +52,7 @@ class Repoverktygen(unittest.TestCase):
         seen = self.kor(DB(repo=None))
         self.assertDolda(seen)
         self.assertIsNone(seen.get("board_ops"))
-        self.assertEqual(self.ej_bunden(), [{"orsak": "inget_kallrepo", "dolda": ["repo_lista", "repo_las"]}])
+        self.assertEqual(self.ej_bunden(), [{"orsak": "utan_kallrepo", "dolda": ["repo_lista", "repo_las"]}])
 
     def test_ett_lasfel_doljer_verktygen_med_felklassen(self):
         def fel(*a):
@@ -59,13 +60,13 @@ class Repoverktygen(unittest.TestCase):
         repo_las.oppna = fel
         seen = self.kor(DB())
         self.assertDolda(seen)
-        self.assertEqual([e["orsak"] for e in self.ej_bunden()], ["lasfel:ingen_nyckel"])
+        self.assertEqual(self.ej_bunden(), [{"orsak": "repo_lasfel", "felklass": "ingen_nyckel", "dolda": ["repo_lista", "repo_las"]}])
 
     def test_utan_migration_250_doljs_verktygen(self):
         repo_las.oppna = lambda *a: t250.FakeLasare()
         seen = self.kor(DB(saknas="zeus_repo_for_uppdrag"))
         self.assertDolda(seen)
-        self.assertEqual([e["orsak"] for e in self.ej_bunden()], ["repo_for_uppdrag_saknas"])
+        self.assertEqual(self.ej_bunden(), [{"orsak": "repo_ej_last", "steg": "repo_for_uppdrag_saknas", "dolda": ["repo_lista", "repo_las"]}])
 
     def test_med_bunden_lasare_ar_allt_som_forut(self):
         repo_las.oppna = lambda *a: t250.FakeLasare()
@@ -97,10 +98,22 @@ class Repoverktygen(unittest.TestCase):
 
 class Migrationen(unittest.TestCase):
     def test_handelsen_och_orsakerna_i_327(self):
-        sql = (Path(__file__).resolve().parents[1] / "supabase/migrations/327_byggplan_repovillkor.sql").read_text(encoding="utf-8")
+        """L2: workerns orsaker har samma ord som databasens (repo_lasfel, repo_ej_last), och utan_kallrepo pekar på
+        databasens fem orsaker; Kommandobryggan har klartext för alla."""
+        root = Path(__file__).resolve().parents[1]
+        sql = (root / "supabase/migrations/327_byggplan_repovillkor.sql").read_text(encoding="utf-8")
         self.assertIn("'byggplan_utan_repo'", sql)
-        for orsak in ("zeus_egen_cell", "repo_saknas", "repo_ej_klart", "organisation_utesluten", "repo_ogiltigt"):
+        db = ("zeus_egen_cell", "repo_saknas", "repo_ej_klart", "organisation_utesluten", "repo_ogiltigt", "repo_lasfel", "repo_ej_last")
+        for orsak in db:
             self.assertIn("'%s'" % orsak, sql)
+        kalla = (root / "worker_v1_2.py").read_text(encoding="utf-8")
+        worker_orsaker = set(re.findall(r'orsak="([a-z_]+)"', kalla)) | set(re.findall(r'utfall\["orsak"\] = "([a-z_]+)"', kalla))
+        self.assertEqual(worker_orsaker, {"repo_ej_last", "repo_lasfel", "utan_kallrepo"})
+        self.assertLessEqual(worker_orsaker - {"utan_kallrepo"}, set(db))
+        for f in ("54a-arbetsrum.js", "59e-cockpit-arbete.js"):
+            js = (root / "sites-admin/v3/src/js" / f).read_text(encoding="utf-8")
+            for orsak in db + ("utan_kallrepo",):
+                self.assertIn(orsak + ":", js, f)
 
 
 if __name__ == "__main__":

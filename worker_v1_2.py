@@ -1069,7 +1069,10 @@ OMPLANERA_MARKER = "[TEXTLÄGE] [OMPLANERA "
 def forbered_repo_lasning(client, task_id, worker_id, env=None, oppna=None, utfall=None):
     """(lasare eller None, block till målet, kor_modell). Ett fel stoppar inte planeringen: det sparas,
     databasen lägger ett åtkomstuppdrag, och för en omplanering körs ingen modell (inget att planera om mot).
-    utfall (327): en dict som får "orsak" när ingen läsare binds."""
+    utfall (327): en dict som får "orsak" (och "steg" eller "felklass") när ingen läsare binds. Orsakerna har samma
+    ord som databasens zeus_byggplaner.repo_orsak: repo_lasfel (läsningen misslyckades), repo_ej_last (ingen läsning
+    registrerades) och utan_kallrepo (databasen anger inget läsbart repo; den exakta orsaken, till exempel
+    zeus_egen_cell, står i uppdragets händelse byggplan_utan_repo)."""
     from cloud import repo_las
     env = os.environ if env is None else env
     utfall = {} if utfall is None else utfall
@@ -1081,12 +1084,12 @@ def forbered_repo_lasning(client, task_id, worker_id, env=None, oppna=None, utfa
         saknas = saknad_funktion(e, "zeus_repo_for_uppdrag")
         log_db_event(client, "repo_lasning_saknas" if saknas else "repo_lasning_fel",
                      {"steg": "repo_for_uppdrag", "fel": type(e).__name__}, task_id=task_id, worker_id=worker_id)
-        utfall["orsak"] = "repo_for_uppdrag_saknas" if saknas else "repo_for_uppdrag_fel"
+        utfall.update(orsak="repo_ej_last", steg="repo_for_uppdrag" + ("_saknas" if saknas else ""))
         return None, "", True
     if not info.get("repo"):
         # Inget registrerat repo (nytt projekt utan repo, Zeus egen cell): inget att läsa, inget att pröva.
         # Databasens orsak (327) står i händelsen byggplan_utan_repo.
-        utfall["orsak"] = "inget_kallrepo"
+        utfall["orsak"] = "utan_kallrepo"
         return None, "", True
     lasare, fel = None, None
     try:
@@ -1106,10 +1109,10 @@ def forbered_repo_lasning(client, task_id, worker_id, env=None, oppna=None, utfa
         # En läsning som inte kan sparas kan inte prövas; planera som förut, utan repoblocket och verktygen.
         log_db_event(client, "repo_lasning_saknas" if saknad_funktion(e, "zeus_repo_lasning_spara") else "repo_lasning_fel",
                      {"steg": "repo_lasning_spara", "fel": type(e).__name__}, task_id=task_id, worker_id=worker_id)
-        utfall["orsak"] = "lasning_ej_sparad"
+        utfall.update(orsak="repo_ej_last", steg="repo_lasning_spara")
         return None, "", True
     if lasare is None:
-        utfall["orsak"] = "lasfel:" + str(getattr(fel, "felklass", "ovrigt"))
+        utfall.update(orsak="repo_lasfel", felklass=str(getattr(fel, "felklass", "ovrigt")))
     return lasare, repo_las.block(lasare, fel), bool(svar.get("kor_modell", True))
 
 
@@ -3948,7 +3951,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         except Exception as e:
             # Ett oväntat fel stoppar inte planeringen: uppdraget planerar som förut, utan repoblocket.
             repo_lasare, repo_block, kor_modell = None, "", True
-            repo_utfall["orsak"] = "forbered_fel"
+            repo_utfall.update(orsak="repo_ej_last", steg="forbered")
             log_db_event(client, "repo_lasning_fel", {"steg": "forbered", "fel": type(e).__name__},
                          task_id=task_id, worker_id=worker_id)
         if not kor_modell:
@@ -3983,7 +3986,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         # anrop) i stället för att annonseras; alla andra verktyg finns kvar. Orsaken loggas.
         extra["allowed_tool_names"] = tuple(t["name"] for t in agent.TOOLS if t["name"] not in REPOVERKTYG)
         log_db_event(client, "repo_lasning_ej_bunden",
-                     {"orsak": repo_utfall.get("orsak") or "ingen_lasare", "dolda": list(REPOVERKTYG)},
+                     {**repo_utfall, "orsak": repo_utfall.get("orsak") or "repo_ej_last", "dolda": list(REPOVERKTYG)},
                      task_id=task_id, worker_id=worker_id)
 
     import contextlib  # local: cloud/test_runtime.py runs run_task in its own scope

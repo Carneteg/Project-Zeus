@@ -1,14 +1,16 @@
--- Återställning av 327: zeus_byggplan_planeringsmal tillbaka till driftens definition ordagrant (230, md5
--- 1b3666d86815e6f31a63d78d4e16c9a4, läst med SELECT i drift 2026-11-17), med samma ägare, ACL, security och search_path.
--- Triggern zeus_byggplan_utan_repo, dess funktion, zeus_byggplan_repo_orsak, källkontrollens hjälpare och självtestet tas
--- bort. Händelser byggplan_utan_repo som redan skrivits står kvar som historik. En andra körning ändrar ingenting.
+-- Återställning av 327: zeus_byggplan_planeringsmal och zeus_byggplan_ur_uppdrag tillbaka till driftens definitioner
+-- ordagrant (230, md5 1b3666d86815e6f31a63d78d4e16c9a4 och 349be111eb156a98d5e7b5efaffe808a, lästa med SELECT i drift
+-- 2026-11-17), med samma ägare, ACL, security och search_path. Triggrarna zeus_byggplan_utan_repo och
+-- zeus_byggplaner_repo_orsak, deras funktioner, orsaks- och raderhjälparna, källkontrollens hjälpare och självtestet tas
+-- bort. Kolumnen zeus_byggplaner.repo_orsak och händelser byggplan_utan_repo som redan skrivits står kvar som historik
+-- (kolumnen läses inte av något efter återställningen; en ny 327 använder den igen). En andra körning ändrar ingenting.
 -- Efter återställningen ber BYGGPLAN för Zeus åter om att läsa Carneteg/Project-Zeus, som inte kan bindas (felet före 327).
 
 do $kalla327r$
-declare d text; a text; s boolean; c text;
+declare d text; a text; s boolean; c text; du text; au text;
 begin
-  if to_regprocedure('public.zeus_byggplan_planeringsmal(uuid)') is null then
-    raise exception 'zeus_spärr: 327-återställning: zeus_byggplan_planeringsmal saknas; ingenting ändrat';
+  if to_regprocedure('public.zeus_byggplan_planeringsmal(uuid)') is null or to_regprocedure('public.zeus_byggplan_ur_uppdrag()') is null then
+    raise exception 'zeus_spärr: 327-återställning: zeus_byggplan_planeringsmal eller zeus_byggplan_ur_uppdrag saknas; ingenting ändrat';
   end if;
   select md5(pg_get_functiondef(p.oid)), pg_get_userbyid(p.proowner) || ' ' || coalesce(p.proacl::text, ''), p.prosecdef,
          array_to_string(p.proconfig, ',')
@@ -19,6 +21,16 @@ begin
   end if;
   if a is distinct from 'postgres {postgres=X/postgres,service_role=X/postgres}' or not s or c is distinct from 'search_path=public' then
     raise exception 'zeus_spärr: 327-återställning: oväntad ägare, ACL, security eller search_path (%); ingenting ändrat', a;
+  end if;
+  select md5(pg_get_functiondef(p.oid)),
+         pg_get_userbyid(p.proowner) || ' ' || coalesce(p.proacl::text, '') || ' ' || p.prosecdef || ' ' || array_to_string(p.proconfig, ',')
+    into du, au
+    from pg_proc p where p.oid = 'public.zeus_byggplan_ur_uppdrag()'::regprocedure;
+  if du is distinct from 'ac7c51febdbd5e3c1392e09658250047' and du is distinct from '349be111eb156a98d5e7b5efaffe808a' then
+    raise exception 'zeus_spärr: 327-återställning: okänd källa för zeus_byggplan_ur_uppdrag (md5 %); ingenting ändrat', du;
+  end if;
+  if au is distinct from 'postgres {postgres=X/postgres} true search_path=public' then
+    raise exception 'zeus_spärr: 327-återställning: oväntad ägare, ACL, security eller search_path för zeus_byggplan_ur_uppdrag (%); ingenting ändrat', au;
   end if;
 end $kalla327r$;
 
@@ -96,9 +108,54 @@ begin
 end $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.zeus_byggplan_ur_uppdrag()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_projekt uuid;
+  v_json jsonb;
+  r jsonb;
+  v_fraga uuid;
+  v_namn text;
+begin
+  begin
+    v_projekt := substring(new.goal from '^\[TEXTLÄGE\] \[BYGGPLAN ([0-9a-f-]{36})\]')::uuid;
+    v_json := substring(new.result from '```json\s*(\{.*\})\s*```')::jsonb;
+    if v_projekt is null or v_json is null then
+      raise exception 'zeus_spärr: svaret saknar ett JSON-block med planen';
+    end if;
+    r := zeus_byggplan_foresla(v_projekt, v_json -> 'delar', v_json ->> 'motivering', new.id);
+    select name into v_namn from board_projects where id = v_projekt;
+    v_fraga := zeus_agarbeslut_skapa('ovrigt',
+      left('Godkänn byggplanen för ' || v_namn || ' (version ' || (r ->> 'version') || ')', 200),
+      left('Zeus föreslår ' || jsonb_array_length(v_json -> 'delar') || ' delar för totalt ' || (r ->> 'total_sek')
+           || ' kr. Motivering: ' || coalesce(v_json ->> 'motivering', '') || E'\n\nDelar: '
+           || (select string_agg((x ->> 'nr') || '. ' || (x ->> 'titel') || ' (' || (x ->> 'uppskattad_sek') || ' kr)', '; ')
+                 from jsonb_array_elements(v_json -> 'delar') x), 4000),
+      'Planen godkänns direkt i exakt den här versionen. Zeus ger första ordern och bygger del för del inom budgeten.',
+      'Planen avslås. Med en kommentar föreslår Zeus en ny inom ett dygn, med kommentaren som underlag; utan kommentar väntar Zeus 7 dagar.',  -- 230
+      null, null, (r ->> 'total_sek')::numeric, 'zeus');
+    update zeus_agarbeslut set byggplan_id = (r ->> 'plan_id')::uuid where id = v_fraga;
+    insert into agent_events (task_id, event_type, data)
+    values (new.id, 'byggplan_foreslagen', jsonb_build_object('plan_id', r ->> 'plan_id', 'fraga', v_fraga));
+  exception when others then
+    insert into agent_events (task_id, event_type, data)
+    values (new.id, 'byggplan_forslag_nekat', jsonb_build_object('orsak', left(sqlerrm, 300)));
+  end;
+  return null;
+end $function$
+;
+
 drop trigger if exists zeus_byggplan_utan_repo on agent_tasks;
+drop trigger if exists zeus_byggplaner_repo_orsak on zeus_byggplaner;
 drop function if exists zeus_byggplan_utan_repo_327();
+drop function if exists zeus_byggplan_repo_orsak_satt_327();
 drop function if exists zeus_selftest_byggplan_repo_327();
+drop function if exists zeus_byggplan_plan_repo_orsak(uuid, uuid);
+drop function if exists zeus_byggplan_repo_obs(text, jsonb);
 drop function if exists zeus_byggplan_repo_orsak(uuid);
 drop function if exists zeus_byggplan_kalla_327(jsonb);
 
@@ -111,8 +168,15 @@ begin
                    and p.proconfig = array['search_path=public']) then
     raise exception 'zeus_spärr: 327-återställning: planeringsmålet blev inte driftens definition';
   end if;
+  if not exists (select 1 from pg_proc p where p.oid = 'public.zeus_byggplan_ur_uppdrag()'::regprocedure
+                   and md5(pg_get_functiondef(p.oid)) = '349be111eb156a98d5e7b5efaffe808a'
+                   and pg_get_userbyid(p.proowner) = 'postgres' and p.proacl::text = '{postgres=X/postgres}' and p.prosecdef
+                   and p.proconfig = array['search_path=public']) then
+    raise exception 'zeus_spärr: 327-återställning: ägarfrågans funktion blev inte driftens definition';
+  end if;
   if to_regprocedure('public.zeus_byggplan_repo_orsak(uuid)') is not null
-     or exists (select 1 from pg_trigger where tgrelid = 'agent_tasks'::regclass and tgname = 'zeus_byggplan_utan_repo') then
+     or exists (select 1 from pg_trigger where tgname in ('zeus_byggplan_utan_repo', 'zeus_byggplaner_repo_orsak')
+                  and tgrelid in ('agent_tasks'::regclass, 'zeus_byggplaner'::regclass)) then
     raise exception 'zeus_spärr: 327-återställning: 327:s objekt står kvar';
   end if;
 end $efter327r$;

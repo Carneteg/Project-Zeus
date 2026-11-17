@@ -281,6 +281,7 @@ table.pf-tabell tbody tr{cursor:pointer}table.pf-tabell tbody tr:hover{backgroun
 #arbTradar:empty{display:none}
 .arb-handelser{list-style:none;margin:8px 0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13px}
 .arb-handelser li{border-left:2px solid var(--kant);padding-left:10px;min-width:0}
+.arb-handelser li.varning{border-left:4px solid var(--varning);background:var(--varning-bg);color:var(--varning)}
 .arb-handelser .rad{gap:4px 10px;justify-content:space-between}.arb-tid{font-size:12px;white-space:nowrap}
 .arb-handelser pre{margin:4px 0 0;padding:8px;background:var(--yta-2);border-radius:var(--radie-s);font-family:var(--mono);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto}
 .arb-tidslinje{border-top:1px solid var(--kant);padding-top:8px}
