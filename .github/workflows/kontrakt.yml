@@ -167,7 +167,10 @@ jobs:
   #
   # Alternativ C (Tobias 2026-11-17): vid push till main avslutas varje del tidigt med success när mergecommitens träd är
   # exakt trädet som en grön PR-körning testade (strict + squash), med länk till den körningen (scripts/db_ateranvand.py,
-  # bara läsning: actions: read och contents: read). Inget bevis eller ett API-fel ger hela kedjan. Natten (schedule)
+  # bara läsning: actions: read och contents: read). Aldrig när ändringen rör det som styr DB-proven (Qodo på #883):
+  # .github/, supabase/, tests/db/, tests/fixtures/, scripts/ eller någon *.py, *.sh eller *.sql (skyddad() i skriptet),
+  # eftersom en sådan ändring kan göra proven till no-op bara vid pull_request. Inget bevis, en fillista som inte kan
+  # läsas helt (300 filer eller fler) eller ett API-fel ger hela kedjan. Natten (schedule)
   # återanvänder aldrig och kör hela den odelade kedjan i del 1 (ZEUS_DB_DEL=alla), som jobbet gjorde före delningen.
   # PR-körningen sparar beviset (artifact kontrakt-db-trad-<träd>) i samlingsjobbet.
   databas-del1:

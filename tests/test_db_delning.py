@@ -272,6 +272,8 @@ RUN = 4242
 TRAD = "a" * 40
 HEAD = "b" * 40
 SHA = "c" * 40
+BAS = "d" * 40
+JFR = "/repos/%s/compare/%s...%s" % ("Carneteg/Project-Zeus", BAS, HEAD)
 R = "Carneteg/Project-Zeus"
 
 
@@ -286,6 +288,10 @@ def svar(**andra):
         "/repos/%s/git/commits/%s" % (R, HEAD): {"sha": HEAD, "tree": {"sha": TRAD}},
         "/repos/%s/actions/runs/%d/jobs?filter=latest&per_page=100" % (R, RUN): {"jobs": [
             {"name": n, "status": "completed", "conclusion": "success"} for n in (dba.DEL1, dba.DEL2, dba.SAMLING)]},
+        # Main-commiten (squash) och ändringen mellan dess förälder och PR-headen.
+        "/repos/%s/git/commits/%s" % (R, SHA): {"sha": SHA, "parents": [{"sha": BAS}]},
+        "/repos/%s/compare/%s...%s" % (R, BAS, HEAD): {"status": "ahead", "files": [
+            {"filename": "docs/plan/x.md", "status": "modified"}, {"filename": "sites-admin/v3/src/js/60-a.js"}]},
     }
     s.update(andra)
     return s
@@ -391,6 +397,71 @@ class Ateranvandning(unittest.TestCase):
         kod, ut = kor(s)
         self.assertEqual(ut["ateranvand"], "ja")
         self.assertTrue(ut["korning"].endswith("/runs/%d" % RUN))
+
+    def test_skyddad_fil_ger_hela_kedjan(self):
+        """Qodo på #883 (High): en PR som rör det som styr DB-proven får aldrig återanvändning."""
+        for namn in (".github/workflows/kontrakt.yml", ".github/actions/x/action.yml", "tests/db/selftest.sh",
+                     "tests/db/delning.txt", "tests/db/ny.sql", "tests/fixtures/skyddade_sokvagar_237.json",
+                     "scripts/db_ateranvand.py", "scripts/isolerat_prov.py", "scripts/driftpaket/baslinjehinder_270.sql",
+                     "supabase/migrations/340_ny.sql", "supabase/rollback/340_ny.sql", "supabase/functions/x/index.ts",
+                     "worker_v1_2.py", "safety_v2.py", "cloud/repo_las.py", "tests/test_board_os.py",
+                     "tests/granskning.py", "docs/x/skript.sh", "docs/reviews/a/b.sql", "TESTS/DB/selftest.sh",
+                     "Worker.PY", "", " docs/a.md", "docs\\a.md"):
+            with self.subTest(namn=namn):
+                s = svar()
+                s[JFR] = {"status": "ahead", "files": [{"filename": "docs/a.md"}, {"filename": namn}]}
+                self.nej(s)
+        # Också det gamla namnet vid en flytt.
+        s = svar()
+        s[JFR] = {"status": "ahead", "files": [{"filename": "docs/selftest.txt", "previous_filename": "tests/db/selftest.sh",
+                                                "status": "renamed"}]}
+        self.nej(s)
+
+    def test_ingen_skyddad_fil_ger_ateranvandning(self):
+        """Dokumentation, Kommandobryggan, kontrakt-JSON och vanliga tester utanför tests/db (ej .py) återanvänds."""
+        for filer in ([{"filename": "docs/plan/x.md"}], [{"filename": "README.md"}, {"filename": "sites-admin/index.html"}],
+                      [{"filename": "contracts/zeus/governance.v1.json"}, {"filename": "sites-admin/test-v3-nav.cjs"}],
+                      [{"filename": "docs/b.md", "previous_filename": "docs/a.md", "status": "renamed"}], []):
+            with self.subTest(filer=filer):
+                s = svar()
+                s[JFR] = {"status": "ahead" if filer else "identical", "files": filer}
+                kod, ut = kor(s)
+                self.assertEqual(ut["ateranvand"], "ja")
+
+    def test_migration_ar_skyddad(self):
+        """Valet: en vanlig migration ger hela kedjan. psql kör den på runnern, och psql-metakommandon kan läsa
+        miljön (\\getenv GITHUB_EVENT_NAME) och bete sig olika vid pull_request och push."""
+        s = svar()
+        s[JFR] = {"status": "ahead", "files": [{"filename": "supabase/migrations/340_vanlig.sql"},
+                                               {"filename": "docs/plan/340.md"}]}
+        self.nej(s)
+
+    def test_fillistan_maste_lasas_helt(self):
+        import urllib.error
+        doc = [{"filename": "docs/a.md"}]
+        for andra in ({"status": "behind", "files": doc}, {"status": "diverged", "files": doc}, {"files": doc},
+                      {"status": None, "files": doc}, {"status": "ahead"}, {"status": "ahead", "files": None},
+                      {"status": "ahead", "files": [None]}, {"status": "ahead", "files": [{"status": "added"}]},
+                      {"status": "ahead", "files": [{"filename": "docs/a%d.md" % i} for i in range(300)]},
+                      OSError("nätet"), urllib.error.HTTPError("u", 500, "x", {}, None), [], None):
+            with self.subTest(andra=str(andra)[:60]):
+                s = svar()
+                s[JFR] = andra
+                self.nej(s)
+        # 299 filer räcker (inte avkortad).
+        s = svar()
+        s[JFR] = {"status": "ahead", "files": [{"filename": "docs/a%d.md" % i} for i in range(299)]}
+        self.assertEqual(kor(s)[1]["ateranvand"], "ja")
+
+    def test_main_commiten_maste_ha_exakt_en_foralder(self):
+        nyckel = "/repos/%s/git/commits/%s" % (R, SHA)
+        for andra in ({"sha": SHA, "parents": []}, {"sha": SHA, "parents": [{"sha": BAS}, {"sha": HEAD}]},
+                      {"sha": SHA, "parents": [{"sha": "x"}]}, {"sha": "e" * 40, "parents": [{"sha": BAS}]},
+                      {"sha": SHA}, OSError("nätet")):
+            with self.subTest(andra=str(andra)[:60]):
+                s = svar()
+                s[nyckel] = andra
+                self.nej(s)
 
     def test_ogiltig_indata(self):
         self.nej(svar(), git_trad="inte-ett-trad")

@@ -13,6 +13,10 @@ Bevis, i den här ordningen. Allt måste hålla, annars körs hela kedjan (fail-
 4. PR-headen som körningen gällde har exakt samma träd (git/commits). Det binder artifacten till innehållet: en annan
    PR kan inte låna ett namn för ett träd den inte själv har.
 5. Körningens jobb (senaste försöket): båda DB-delarna och samlingsjobbet slutade med success.
+6. Ändringen styr inte hur DB-proven körs (Qodo på #883, High): main-commiten har exakt en förälder (squash), och
+   ingen fil som PR-headen ändrar mot den föräldern (GET /compare/{förälder}...{head}, status ahead eller identical,
+   högst 299 filer, också det gamla namnet vid en flytt) är skyddad (skyddad() nedan). Annars kunde en PR göra
+   DB-stegen till no-op bara vid pull_request och få dem hoppade vid push, med samma träd.
 
 Ett fel i ett API-anrop, ett oväntat svar eller ett undantag ger "nej" och hela kedjan. Enda undantaget: ett HTTP- eller
 nätverksfel (urllib.error.HTTPError/URLError) när en enskild artifact prövas ger "nej" för just den artifacten, och
@@ -43,6 +47,30 @@ SHA = re.compile(r"^[0-9a-f]{40}$")
 REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 PER_SIDA = 100
 SIDOR = 10
+
+# Skyddat: allt som DB-jobben kör som kod och allt som DB-proven läser direkt. Bara kod kan bete sig olika vid
+# pull_request och push (samma träd i båda körningarna); en ändrad datafil som oförändrad kod läser ger samma utfall.
+#   .github/      workflowen, jobbens villkor, tjänstebilden (postgres:16) och eventuella lokala actions.
+#   supabase/     migrationer och rollback körs med psql på runnern; psql-metakommandon (\getenv, \if, \!) kan läsa
+#                 miljön och köra skal. Hela mappen, inte bara migrations/: billigt och utan gränsfall.
+#   tests/db/     selftest.sh, delning.txt, proven och deras hjälpfiler.
+#   tests/fixtures/  läses av proven.
+#   scripts/      db_ateranvand.py, isolerat_prov.py, driftpaket/ (\ir i proven) och moduler som workern importerar.
+#   *.py *.sh *.sql var som helst: DB-kedjan kör tests/db/projektanalys_grind_319.py, som importerar
+#                 tests/test_board_os.py och därmed worker_v1_2.py, desktop_agent_v1_2.py, safety_v2.py och deras
+#                 importer (rotmodulerna, cloud/, scripts/), med tests/ först i sys.path, så en ny fil var som helst
+#                 kan bli en importerad modul. Skript och SQL kan på samma sätt nås via \ir eller sh.
+SKYDDADE_MAPPAR = (".github/", "supabase/", "tests/db/", "tests/fixtures/", "scripts/")
+SKYDDADE_ANDELSER = (".py", ".sh", ".sql")
+MAX_FILER = 300   # compare listar högst 300 filer; en lista med 300 kan vara avkortad
+
+
+def skyddad(path):
+    """Sant när filen styr hur DB-proven körs (eller när sökvägen inte går att pröva)."""
+    if not isinstance(path, str) or not path or path != path.strip() or "\\" in path:
+        return True
+    p = path.lower()
+    return p.startswith(SKYDDADE_MAPPAR) or p.endswith(SKYDDADE_ANDELSER)
 
 
 class Nej(Exception):
@@ -93,7 +121,7 @@ def bevisa(repo, sha, trad, get):
             raise Nej("ingen PR-körning har sparat beviset för trädet %s" % trad)
         for a in artifacts:
             try:
-                return _en(repo, trad, namn, a, get)
+                return _en(repo, sha, trad, namn, a, get)
             except Nej as e:
                 skal.append(str(e))
             except (urllib.error.HTTPError, urllib.error.URLError) as e:
@@ -104,7 +132,35 @@ def bevisa(repo, sha, trad, get):
     raise Nej("; ".join(skal[:5]) or "inget bevis")
 
 
-def _en(repo, trad, namn, a, get):
+def _forandring(repo, sha, head, get):
+    """Nej om main-commiten inte är en squash med en förälder, om fillistan mellan föräldern och PR-headen inte kan
+    läsas helt, eller om en skyddad fil ändras."""
+    commit = get("/repos/%s/git/commits/%s" % (repo, sha))
+    foraldrar = commit.get("parents") if isinstance(commit, dict) and commit.get("sha") == sha else None
+    if not isinstance(foraldrar, list) or len(foraldrar) != 1 or not isinstance(foraldrar[0], dict) \
+            or not SHA.fullmatch(str(foraldrar[0].get("sha"))):
+        raise Nej("main-commiten %s har inte exakt en förälder" % sha[:7])
+    bas = foraldrar[0]["sha"]
+    jfr = get("/repos/%s/compare/%s...%s" % (repo, bas, head))
+    filer = jfr.get("files") if isinstance(jfr, dict) else None
+    if not isinstance(jfr, dict) or jfr.get("status") not in ("ahead", "identical") or not isinstance(filer, list):
+        raise Nej("ändringen mellan %s och %s gick inte att läsa" % (bas[:7], head[:7]))
+    if len(filer) >= MAX_FILER:
+        raise Nej("ändringen har %d filer eller fler; listan kan vara avkortad" % MAX_FILER)
+    traffar = []
+    for f in filer:
+        if not isinstance(f, dict):
+            raise Nej("oväntad filpost i ändringen")
+        for nyckel in ("filename", "previous_filename"):
+            if nyckel in f and skyddad(f[nyckel]):
+                traffar.append(str(f[nyckel]))
+        if "filename" not in f:
+            raise Nej("filpost utan namn i ändringen")
+    if traffar:
+        raise Nej("ändringen rör det som styr DB-proven: %s" % ", ".join(sorted(set(traffar))[:5]))
+
+
+def _en(repo, sha, trad, namn, a, get):
     if not isinstance(a, dict) or a.get("name") != namn or a.get("expired") is not False:
         raise Nej("artifacten är inte giltig")
     wr = a.get("workflow_run") or {}
@@ -135,6 +191,7 @@ def _en(repo, trad, namn, a, get):
         traffar = [j for j in lista if isinstance(j, dict) and j.get("name") == krav]
         if len(traffar) != 1 or traffar[0].get("status") != "completed" or traffar[0].get("conclusion") != "success":
             raise Nej("jobbet \"%s\" i körningen %d är inte grönt" % (krav, run_id))
+    _forandring(repo, sha, head, get)
     url = run.get("html_url")
     if not isinstance(url, str) or url != "https://github.com/%s/actions/runs/%d" % (repo, run_id):
         raise Nej("körningen %d saknar länk" % run_id)
