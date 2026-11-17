@@ -107,6 +107,7 @@
 #ckSkal.ck-modern .ck-work-now,#ckSkal.ck-modern .ck-work-last,#ckSkal.ck-modern .ck-work-next{overflow-wrap:anywhere;font-size:12px}
 #ckSkal.ck-modern .ck-work-now{color:var(--text)}
 #ckSkal.ck-modern .ck-work-last,#ckSkal.ck-modern .ck-work-next{color:var(--dampad)}
+#ckSkal.ck-modern .ck-work-repo{color:var(--varning)}
 #ckSkal.ck-modern .ck-work-next{margin-top:auto;padding-top:10px;border-top:1px solid var(--ck-line)}
 #ckSkal.ck-modern .ck-work-now b,#ckSkal.ck-modern .ck-work-last b,#ckSkal.ck-modern .ck-work-next b{font-size:10px;font-weight:600;letter-spacing:.55px;text-transform:uppercase;margin-right:5px}
 #ckSkal.ck-modern .ck-extra{border:1px solid var(--ck-line);border-radius:18px;margin-top:16px;padding:12px 16px;background:var(--ck-panel)}
