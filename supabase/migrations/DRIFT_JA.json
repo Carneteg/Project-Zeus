@@ -432,6 +432,12 @@
       "kalla": "Tobias svar i chatten 2026-11-16: \"3 ja\" (Fable 5.1, claude-fable-5-1, permanent bort ur klassen koda-stor) och 2026-11-17: \"Ta bort för alla (Rekommenderas)\" (routningsraden är global: provbänken och alla arbetsytor tappar Fable i koda-stor; godkänd sidoeffekt). Avgränsad till SQL 326 med nedanstående SHA256: routningsraden (koda-stor, anthropic, claude-fable-5-1) tas bort och koda-stors ordning täts, före-läget kopieras först till zeus_fable_borttag_326, zeus_selftest_modellval_uppgift (325) får nytt test 1 och zeus_selftest_fable_koda_stor_326 läggs till. Kortgrinden, priser, kort, Växeln och historik rörs inte. Kräver 325 i drift. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "91171a3ca4977bf79c9ca66b05832d5c6e1f239f87ee6b1cebdba02fdbcc6b94"
     },
+    "327": {
+      "datum": "2026-11-17",
+      "citat": "det ingår i ditt mandat",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-16: \"det ingår i ditt mandat\" (mandatet att bygga och driftsätta efter fristående Opus-granskning GODKÄNN och grön CI), Tobias stående beslut samma dag: \"sluta fråga om du har min tillåtelse att ändra sql databaswen i supabase, det har du\", och Tobias 2026-11-17: \"bra, fortsätt\" på förslaget att rätta BYGGPLAN (utredningen UTREDNING-BYGGPLAN-REPO-2026-11-17: repo_lista nekad i alla tre BYGGPLAN för Zeus sedan 2026-11-10), med tillägget samma dag att ett oläsbart repo ska synas och gå att följa upp (markeringen byggplan_utan_repo). Avgränsad till SQL 327 med nedanstående SHA256: zeus_byggplan_planeringsmal hämtar repot med zeus_projekt_kallrepo (250) och ber annars om \"repo_last\": false, repo_orsak och \"kraver_kod\": true; zeus_byggplan_repo_orsak, triggern zeus_byggplan_utan_repo (agent_events byggplan_utan_repo), kolumnen zeus_byggplaner.repo_orsak med triggern zeus_byggplaner_repo_orsak (databasens egen bedömning när planen tas emot), zeus_byggplan_ur_uppdrag (230) med \"OBS: repot lästes inte (orsak: …)\" i ägarfrågan, källkontrollens hjälpare och självtestet zeus_selftest_byggplan_repo_327 läggs till (granskningen av 5d2bb816, M1). Inga nya rättigheter och inga befintliga rader ändras. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "9359ddeb6e6ab3a82479fe6d853f1974227e87c9ccd8cee2570c3d3808fa8b41"
+    },
     "328": {
       "datum": "2026-11-17",
       "citat": "det ingår i ditt mandat",

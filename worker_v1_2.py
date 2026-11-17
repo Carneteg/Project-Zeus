@@ -1066,21 +1066,30 @@ BYGGPLAN_MARKER = "[TEXTLÄGE] [BYGGPLAN "
 OMPLANERA_MARKER = "[TEXTLÄGE] [OMPLANERA "
 
 
-def forbered_repo_lasning(client, task_id, worker_id, env=None, oppna=None):
+def forbered_repo_lasning(client, task_id, worker_id, env=None, oppna=None, utfall=None):
     """(lasare eller None, block till målet, kor_modell). Ett fel stoppar inte planeringen: det sparas,
-    databasen lägger ett åtkomstuppdrag, och för en omplanering körs ingen modell (inget att planera om mot)."""
+    databasen lägger ett åtkomstuppdrag, och för en omplanering körs ingen modell (inget att planera om mot).
+    utfall (327): en dict som får "orsak" (och "steg" eller "felklass") när ingen läsare binds. Orsakerna har samma
+    ord som databasens zeus_byggplaner.repo_orsak: repo_lasfel (läsningen misslyckades), repo_ej_last (ingen läsning
+    registrerades) och utan_kallrepo (databasen anger inget läsbart repo; den exakta orsaken, till exempel
+    zeus_egen_cell, står i uppdragets händelse byggplan_utan_repo)."""
     from cloud import repo_las
     env = os.environ if env is None else env
+    utfall = {} if utfall is None else utfall
     try:
         info = client.rpc("zeus_repo_for_uppdrag", {"p_task": task_id, "p_worker": worker_id}).execute().data or {}
     except Exception as e:
         # Före migration 250 (eller vid ett fel i anropet) planerar uppdraget som förut, utan repoblocket:
         # ett misslyckat uppdrag skulle få 189 att vänta ett dygn innan det planerar igen.
-        log_db_event(client, "repo_lasning_saknas" if saknad_funktion(e, "zeus_repo_for_uppdrag") else "repo_lasning_fel",
+        saknas = saknad_funktion(e, "zeus_repo_for_uppdrag")
+        log_db_event(client, "repo_lasning_saknas" if saknas else "repo_lasning_fel",
                      {"steg": "repo_for_uppdrag", "fel": type(e).__name__}, task_id=task_id, worker_id=worker_id)
+        utfall.update(orsak="repo_ej_last", steg="repo_for_uppdrag" + ("_saknas" if saknas else ""))
         return None, "", True
     if not info.get("repo"):
         # Inget registrerat repo (nytt projekt utan repo, Zeus egen cell): inget att läsa, inget att pröva.
+        # Databasens orsak (327) står i händelsen byggplan_utan_repo.
+        utfall["orsak"] = "utan_kallrepo"
         return None, "", True
     lasare, fel = None, None
     try:
@@ -1100,8 +1109,15 @@ def forbered_repo_lasning(client, task_id, worker_id, env=None, oppna=None):
         # En läsning som inte kan sparas kan inte prövas; planera som förut, utan repoblocket och verktygen.
         log_db_event(client, "repo_lasning_saknas" if saknad_funktion(e, "zeus_repo_lasning_spara") else "repo_lasning_fel",
                      {"steg": "repo_lasning_spara", "fel": type(e).__name__}, task_id=task_id, worker_id=worker_id)
+        utfall.update(orsak="repo_ej_last", steg="repo_lasning_spara")
         return None, "", True
+    if lasare is None:
+        utfall.update(orsak="repo_lasfel", felklass=str(getattr(fel, "felklass", "ovrigt")))
     return lasare, repo_las.block(lasare, fel), bool(svar.get("kor_modell", True))
+
+
+# 327: verktygen som bara fungerar med en bunden läsare (250). De döljs i ett planeringsuppdrag utan läsare.
+REPOVERKTYG = ("repo_lista", "repo_las")
 
 
 def spara_repo_lasta(client, task_id, worker_id, lasare):
@@ -2203,8 +2219,45 @@ def agent_fel_orsak(outcome):
     if status == "repeated_tool_failure":
         return summary or "Agenten försökte upprepa ett misslyckat verktygsanrop och stoppades."
     if status == "verification_failed":
-        return "Agenten blev inte godkänd i verifieringen" + (f": {summary[:240]}" if summary else ".")
+        # Verifierarens skäl (feedback), inte agentens egen sammanfattning: med summary såg felkön och
+        # UTREDNING-uppdragen bara agentens text och aldrig varför den underkändes (utredningen 2026-11-17).
+        feedback = (outcome.get("feedback") or "").strip()
+        return "Agenten blev inte godkänd i verifieringen" + (f": {feedback[:240]}" if feedback else ".")
     return f"Agenten slutade med status {status}" + (f": {summary[:240]}" if summary else ".")
+
+
+def logga_baslinje_provning(client, task_id, worker_id, goal):
+    """En baslinje sätts till completed utan LLM-verifierare; databasgrinden zeus_projektanalys_ur_uppdrag (319)
+    prövar den i samma transaktion som statusen och skriver projektanalys_sparad eller projektanalys_nekad (med en
+    fast orsak) för task_id. Uppdraget står som completed även när rapporten nekas, så workern läser grindens
+    senaste utfall och loggar det. Bara läsning ur agent_events (samma klient som skriver händelserna); inget nytt
+    anrop, ingen ny rättighet. Ett fel loggas med feltypen och påverkar aldrig statusen."""
+    if not agent._is_baseline_goal(goal or ""):
+        return None
+    try:
+        def senaste(typ):
+            res = (client.table("agent_events").select("event_type, data, created_at")
+                   .eq("task_id", task_id).eq("event_type", typ)
+                   .order("created_at", desc=True).limit(1).execute())
+            rows = getattr(res, "data", None) or []
+            return rows[0] if rows else None
+        nekad, sparad = senaste("projektanalys_nekad"), senaste("projektanalys_sparad")
+        if nekad and (not sparad or str(nekad.get("created_at") or "") >= str(sparad.get("created_at") or "")):
+            data = nekad.get("data") or {}
+            utfall = {"utfall": "nekad", "kod": data.get("kod"), "orsak": str(data.get("orsak") or "")[:300]}
+            print(f"  BASLINJEN NEKADES AV DATABASEN (319): {utfall['orsak'] or 'ingen orsak angiven'}")
+        elif sparad:
+            data = sparad.get("data") or {}
+            utfall = {"utfall": "sparad", "analys_id": data.get("analys_id"), "version": data.get("version")}
+            print(f"  Baslinjen godkändes av databasen och sparades (version {utfall['version']}).")
+        else:
+            utfall = {"utfall": "okand"}
+            print("  Databasgrinden (319) lämnade inget utfall för baslinjen.")
+    except Exception as e:
+        utfall = {"utfall": "fel", "fel": type(e).__name__}
+        print(f"[warn] baslinjens prövning kunde inte läsas: {type(e).__name__}")
+    log_db_event(client, "projektanalys_provning", utfall, task_id=task_id, worker_id=worker_id)
+    return utfall
 
 
 def spara_baslinje_delsvar(client, task_id, worker_id, goal, outcome):
@@ -3926,13 +3979,16 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
 
     # 250: ett planeringsuppdrag läser projektets repo innan modellen anropas.
     repo_lasare, repo_ops, repo_block = None, None, ""
+    repo_utfall, planering = {}, False
     # (Markörerna skrivs ut här: cloud/test_runtime.py kör run_task i en egen namnrymd.)
     if not task.get("rad_id") and goal.startswith(("[TEXTLÄGE] [BYGGPLAN ", "[TEXTLÄGE] [OMPLANERA ")):
+        planering = True
         try:
-            repo_lasare, repo_block, kor_modell = forbered_repo_lasning(client, task_id, worker_id)
+            repo_lasare, repo_block, kor_modell = forbered_repo_lasning(client, task_id, worker_id, utfall=repo_utfall)
         except Exception as e:
             # Ett oväntat fel stoppar inte planeringen: uppdraget planerar som förut, utan repoblocket.
             repo_lasare, repo_block, kor_modell = None, "", True
+            repo_utfall.update(orsak="repo_ej_last", steg="forbered")
             log_db_event(client, "repo_lasning_fel", {"steg": "forbered", "fel": type(e).__name__},
                          task_id=task_id, worker_id=worker_id)
         if not kor_modell:
@@ -3961,6 +4017,14 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         repo_block += ("\n\nUTREDNINGENS RAPPORTVÄG: lämna hela rapporten i finish_task.summary. "
                        "Skriv ingen fil och begär inget filgodkännande. "
                        "Saknat underlag redovisas som VÄNTA; gissa inte att leveransmålet är verifierat.")
+
+    if planering and repo_ops is None and utredning_underlag is None and extra.get("allowed_tool_names") is None:
+        # 327: ingen läsare är bunden, så repo_lista och repo_las kan bara nekas. De döljs för modellen (och nekas vid
+        # anrop) i stället för att annonseras; alla andra verktyg finns kvar. Orsaken loggas.
+        extra["allowed_tool_names"] = tuple(t["name"] for t in agent.TOOLS if t["name"] not in REPOVERKTYG)
+        log_db_event(client, "repo_lasning_ej_bunden",
+                     {**repo_utfall, "orsak": repo_utfall.get("orsak") or "repo_ej_last", "dolda": list(REPOVERKTYG)},
+                     task_id=task_id, worker_id=worker_id)
 
     import contextlib  # local: cloud/test_runtime.py runs run_task in its own scope
     # 101: a build or project task resumes from its last verified step.
@@ -4101,6 +4165,9 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                 return
         else:
             set_task_status(client, task_id, final_fields, owner=worker_id)
+        if final_status == "completed":
+            # Databasgrinden (319) prövade baslinjen i statusens transaktion; dess utfall loggas här.
+            logga_baslinje_provning(client, task_id, worker_id, goal)
         if lev or task.get("rad_id"):
             # 103: hela uppdragets utfall (byggen, projekt och rådets uppdrag).
             utf = {"completed": ("lyckad", None), "cancelled": ("avbruten", "avbrott")}.get(final_status, ("misslyckad", "annat"))

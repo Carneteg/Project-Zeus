@@ -181,6 +181,23 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
     await t.ctx.atgard(knapp('tidslinje', {task: K1}));
     assert(t.h().includes('står kvar som osäker kostnad') && !t.h().includes('<img src=x>'), 'reservationen blir inte pengar tillbaka och händelsetext escapas');
   }
+  {
+    // 327: repot kunde inte läsas syns som varning med orsaken i klartext, både från databasen och från workern.
+    const d = bas();
+    d.agent_events = [
+      {id: 94, task_id: K1, event_type: 'byggplan_utan_repo', data: {project_id: P, orsak: 'zeus_egen_cell', repo: 'Carneteg/Project-Zeus', migration: '327'}, created_at: T},
+      {id: 95, task_id: K1, event_type: 'repo_lasning_ej_bunden', data: {orsak: 'repo_lasfel', felklass: 'natverk', dolda: ['repo_lista', 'repo_las']}, created_at: T},
+      {id: 96, task_id: K1, event_type: 'byggplan_utan_repo', data: {orsak: 'ny_orsak_<x>'}, created_at: T},
+    ];
+    const t = setup(d); await t.ctx.vy(P); const events = sektion(t.h(), 'arbHandelser');
+    assert(events.includes('Repot kunde inte läsas: Zeus egen kod läses inte av planeringen'), 'byggplan_utan_repo har en egen etikett med orsaken');
+    assert(events.includes('Repot kunde inte läsas: läsningen misslyckades'), 'repo_lasning_ej_bunden har en egen etikett med orsaken');
+    assert(events.includes('Repot kunde inte läsas: ny_orsak_&lt;x&gt;'), 'en okänd orsak visas som den står, escapad');
+    assert.equal((events.match(/<li class="varning">/g) || []).length, 3, 'raderna visas som varning');
+    assert(!events.includes('Händelse registrerad'), 'inte som en generisk händelse');
+    await t.ctx.atgard(knapp('tidslinje', {task: K1}));
+    assert(t.h().includes('Repo: Carneteg/Project-Zeus.') && t.h().includes('repo_lista och repo_las doldes') && t.h().includes('Felklass: natverk.'), 'tidslinjen förklarar varningen');
+  }
   // Områdesflikar: Plan först.
   let om = sektion(h, 'arbOmraden');
   assert(om.includes('role="tablist"') && om.includes('data-arb-flik="plan" aria-selected="true"') && om.includes('3 / 10 betalda köp') && om.includes('Nästa steg:'), 'Plan: mål och nästa steg');

@@ -415,6 +415,7 @@ table.pf-tabell tbody tr{cursor:pointer}table.pf-tabell tbody tr:hover{backgroun
 #arbTradar:empty{display:none}
 .arb-handelser{list-style:none;margin:8px 0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13px}
 .arb-handelser li{border-left:2px solid var(--kant);padding-left:10px;min-width:0}
+.arb-handelser li.varning{border-left:4px solid var(--varning);background:var(--varning-bg);color:var(--varning)}
 .arb-handelser .rad{gap:4px 10px;justify-content:space-between}.arb-tid{font-size:12px;white-space:nowrap}
 .arb-handelser pre{margin:4px 0 0;padding:8px;background:var(--yta-2);border-radius:var(--radie-s);font-family:var(--mono);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto}
 .arb-tidslinje{border-top:1px solid var(--kant);padding-top:8px}
@@ -7763,7 +7764,14 @@ function arbOmradePoster(pid,uppdrag,karta,tillagg,order,forlopp){
  return ut;
 }
 const arbTal=(n,okand)=>okand?(n>0?'minst '+n:'okänt'):String(n);
-// Händelsens text (12 evText) utan ikoner. pre är den längre texten som visas under raden.
+// 327: repot kunde inte läsas. Databasens orsaker (byggplan_utan_repo, zeus_byggplaner.repo_orsak) och workerns
+// (repo_lasning_ej_bunden) i klartext; en okänd orsak visas som den står.
+const ARB_REPO_ORSAK={zeus_egen_cell:'Zeus egen kod läses inte av planeringen',repo_saknas:'projektet har inget repo',
+ repo_ej_klart:'repot är inte färdigt',organisation_utesluten:'repot ligger i en organisation som läsaren inte når',
+ repo_ogiltigt:'repot stämmer inte med projektet',repo_lasfel:'läsningen misslyckades',repo_ej_last:'ingen läsning registrerades',
+ utan_kallrepo:'projektet har inget läsbart repo'};
+const arbRepoOrsak=o=>ARB_REPO_ORSAK[o]||String(o??'okänd orsak');
+// Händelsens text (12 evText) utan ikoner. pre är den längre texten som visas under raden. varning: raden markeras.
 function arbHandelseText(ev){
  const d=ev.data||{},steg=d.step??'?',json=v=>{try{return JSON.stringify(v,null,2);}catch{return '';}};
  switch(ev.event_type){
@@ -7793,6 +7801,10 @@ function arbHandelseText(ev){
   case 'vaxel_reservation_slappt':return {t:'Osäker kostnad registrerad',pre:
    (d.kostnad_sek!=null&&Number.isFinite(Number(d.kostnad_sek))?kr(d.kostnad_sek)+' står kvar som osäker kostnad':'Kostnaden är osäker')+' tills ägaren har stämt av. Händelsen betyder inte att pengarna återbetalats.'};
   case 'felko_avfarda':return {t:'Uppdraget avfärdades',pre:null};
+  case 'byggplan_utan_repo':return {t:'Repot kunde inte läsas: '+arbRepoOrsak(d.orsak),varning:true,
+   pre:(d.repo?'Repo: '+d.repo+'. ':'')+'Planen bygger på antaganden om koden; delar som kräver befintlig kod ska ha "kraver_kod": true.'};
+  case 'repo_lasning_ej_bunden':return {t:'Repot kunde inte läsas: '+arbRepoOrsak(d.orsak),varning:true,
+   pre:'Ingen läsare var bunden, så repo_lista och repo_las doldes för modellen.'+(d.felklass?' Felklass: '+d.felklass+'.':'')+(d.steg?' Steg: '+d.steg+'.':'')};
   default:return {t:'Händelse registrerad',pre:Object.keys(d).length?json(d):null,teknisk:ev.event_type};
  }
 }
@@ -8062,8 +8074,8 @@ function arbLiveHtml(d){
  }).join('')+'</section>';
 }
 function arbHandelseRad(ev){
- const {t,pre,teknisk}=arbHandelseText(ev),text=pre==null?'':String(pre);
- return '<li><div class="rad"><span>'+esc(t)+'</span><span class="dampad arb-tid">'+esc(tid(ev.created_at))+'</span></div>'
+ const {t,pre,teknisk,varning}=arbHandelseText(ev),text=pre==null?'':String(pre);
+ return '<li'+(varning?' class="varning"':'')+'><div class="rad"><span>'+esc(t)+'</span><span class="dampad arb-tid">'+esc(tid(ev.created_at))+'</span></div>'
   +(teknisk?'<details><summary>Tekniska detaljer</summary><pre>'+esc(teknisk)+(text?'\n'+esc(text):'')+'</pre></details>'
    :text?(text.length>700?'<details><summary>Visa texten</summary><pre>'+esc(text)+'</pre></details>':'<pre>'+esc(text)+'</pre>'):'')+'</li>';
 }
@@ -8073,7 +8085,7 @@ function arbHandelserHtml(d){
  const titel=new Map(d.uppdrag.data.rader.map(t=>[t.id,arbTitel(t)]));
  const rader=d.handelser.data;
  return '<section class="kort arb-del" id="arbHandelser"><h2>Agenthändelser</h2><p class="dampad">De senaste stegen i projektets uppdrag, nyast först.</p>'
-  +(rader.length?'<ol class="arb-handelser">'+rader.map(e=>{const {t}=arbHandelseText(e);return '<li><div class="rad"><span>'+esc(t)+'</span><span class="dampad arb-tid">'+esc(tid(e.created_at))+'</span></div><span class="dampad">'+esc(titel.get(e.task_id)||'Uppdrag')+'</span></li>';}).join('')+'</ol>'
+  +(rader.length?'<ol class="arb-handelser">'+rader.map(e=>{const {t,varning}=arbHandelseText(e);return '<li'+(varning?' class="varning"':'')+'><div class="rad"><span>'+esc(t)+'</span><span class="dampad arb-tid">'+esc(tid(e.created_at))+'</span></div><span class="dampad">'+esc(titel.get(e.task_id)||'Uppdrag')+'</span></li>';}).join('')+'</ol>'
    :'<p class="dampad">Inga händelser loggade för projektets uppdrag ännu.</p>')+'</section>';
 }
 function arbUpNextHtml(d){
@@ -10028,7 +10040,16 @@ async function ckLasArbetsunderlag(extraIds=[]){
  return ut;
 }
 
+// 327: repot kunde inte läsas (byggplan_utan_repo, repo_lasning_ej_bunden) visas som varning med orsaken i klartext.
+const CK_ARB_REPO_ORSAK={zeus_egen_cell:'Zeus egen kod läses inte av planeringen',repo_saknas:'projektet har inget repo',
+ repo_ej_klart:'repot är inte färdigt',organisation_utesluten:'repot ligger i en organisation som läsaren inte når',
+ repo_ogiltigt:'repot stämmer inte med projektet',repo_lasfel:'läsningen misslyckades',repo_ej_last:'ingen läsning registrerades',
+ utan_kallrepo:'projektet har inget läsbart repo'};
 function ckArbEventText(e){
+ if(e.event_type==='byggplan_utan_repo'||e.event_type==='repo_lasning_ej_bunden'){
+  const o=e.data?.orsak;
+  return 'Varning: repot kunde inte läsas: '+(CK_ARB_REPO_ORSAK[o]||String(o??'okänd orsak'));
+ }
  const names={task_started:'Uppdraget startade',agent_decision:'Arbetssteg',agent_result:'Resultat från arbetssteg',agent_no_action:'Arbetssteg utan verktyg',agent_bad_arguments:'Arbetssteg behöver rättas',agent_verification_failed:'Verifiering underkänd',agent_completed:'Agentens delsteg avslutat · uppdraget kan fortsätta',agent_aborted:'Uppdraget avbrutet',task_finished:'Körningen avslutad · leverans ej verifierad',task_failed:'Körningen misslyckades',worker_stopped:'Körningen stoppades',approval_requested:'Väntar på godkännande',approval_granted:'Godkännande registrerat',approval_denied:'Godkännande nekat',owner_nudge:'Ägardirektiv registrerat'};
  return (names[e.event_type]||'Uppdragshändelse')+(Number.isInteger(e.data?.step)?' · steg '+e.data.step:'');
 }
