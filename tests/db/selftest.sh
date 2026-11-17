@@ -2165,6 +2165,10 @@ parallella="$parallella 315-322:$!"
 # 11/11 och inga nya röda; mutationer; återställningen, återställningen igen och 328 igen.
 if [ -z "$m328" ] || [ -z "$m319" ]; then echo "328 eller 319 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/fortsattning_nekad_328.sh" "$DB" "$m319"; then echo "prov 328 misslyckades" >&2; fail=1; fi
+# Projektanalysens grind (granskningen av projektanalysen, L5): 319:s trigger med en giltig rapport, ogiltig JSON och
+# versala hexsiffror, och workerns läsning av händelserna, i en kastbar kopia med 319 (tests/db/projektanalys_grind_319.sh).
+if [ -z "$m319" ]; then echo "319 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/projektanalys_grind_319.sh" "$DB" "$m319"; then echo "prov projektanalysens grind misslyckades" >&2; fail=1; fi
 exit $fail ) >"$PAR/328.log" 2>&1 &
 parallella="$parallella 328:$!"
 parallella_klara

@@ -36,6 +36,7 @@ function ckArbetsKort(d,t){
   +'<span class="ck-work-status '+(t.state==='unknown'?'okand':t.state==='waiting'?'blockerad':'')+'">'+esc(CK_ARBETSLAGE[t.state]||t.status)+(t.signalAt?' · '+esc(ckSedanText(new Date(t.signalAt).toISOString())):'')+'</span>'
   +'<span class="ck-work-now"><b>Nu</b> '+esc(t.title||'Uppdrag utan beskrivning')+(t.reason?'<small>'+esc(t.reason)+'</small>':'')+'</span>'
   +'<span class="ck-work-last"><b>Senast</b> '+esc(latest.text||'Inget resultat rapporterat')+'</span>'
+  +(t.repoWarning?'<span class="ck-work-last ck-work-repo" role="note"><b>Repo</b> '+esc(t.repoWarning.text)+'</span>':'')
   +'<span class="ck-work-next"><b>Härnäst</b> '+esc(next.text||'Ingen nästa uppgift registrerad')+(next.state==='planned'?'<small>Planerad · modell väljs vid start</small>':'')+'</span></button>';
 }
 function ckFoljArbetet(d,filter=null){
