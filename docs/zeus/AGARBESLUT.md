@@ -55,7 +55,7 @@ Listan är hämtad ur planens avsnitt "Beslut som behöver Tobias". Förtydligan
 | Punkt | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|
 | 1. "ja 333" | 333 är mergad i #886 med DRIFT_JA och driftsätts efter 330 och efter att kvittona för 326 och 327 är mergade, bundet till sha256 ovan | – |
-| 2. #883 | Byggs om till "Bara natt och paus" enligt (a). Claude mergar enligt (b) | – |
+| 2. #883 | Ombyggd till "Bara natt och paus" enligt (a) och mergad av Claude enligt (b), efter fristående granskarens GODKÄNN på exakt slutversion och grön CI | – |
 | 3. Styrdokumenten (K1) | Claude mergar PR:en med styrdokumenten enligt (b) | – |
 | 4. Mandattillägget (K3) | Ja:t gäller att mandattillägget byggs som planen beskriver det: en ny tilläggstabell som bara tar INSERT och läses tillsammans med mandatet, migration 334. Det är inte ett drift-ja: filen fanns inte när han svarade, och migrationen rör en ägarspärr. Mingles mandat (publicera, marknadsföra organiskt och sälja) förs in genom den nya mekanismen först när 334 är i drift | Drift-ja för 334, bundet till filens sha256, när den är byggd och granskad (en rad i ja-passet, R6). Därefter mandatet för Mingle, om mekanismen kräver hans klick |
 | 5. De fem frågorna (K2) | Svaren enligt (c), se nedan | – |
