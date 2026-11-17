@@ -62,9 +62,6 @@ C_FILER = (
     "scripts/merge_vakt.py",
     "scripts/kvalitet.py",
     "scripts/cockpit_atgarder.py",
-    # DB-kedjan i två delar (#883): provet som låser att varje självtest körs i exakt en del, att den obligatoriska
-    # kontrollen väntar på båda delarna (always()) och att natten kör hela kedjan.
-    "tests/test_db_delning.py",
     "cloud/intern_verifiering.py",
     "scripts/agarbeslut_verkstall.py",
     "cloud/sjalvbygge.py",

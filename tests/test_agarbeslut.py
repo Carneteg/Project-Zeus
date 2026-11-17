@@ -1368,5 +1368,48 @@ class PausVidRodNatt(unittest.TestCase):
         self.assertIn("ingen avslutad natt", self.assert_pausad({}, nu=v.NATT_INFORD_SENAST))
 
 
+class KontraktNatten(unittest.TestCase):
+    """Natt och paus (Tobias 2026-11-17): Kontrakt körs varje natt och manuellt på main, med exakt samma jobb som vid
+    push till main. nattlage läser körningarna av just den workflowen (NATT_WORKFLOW) per händelse, inte jobbnamn."""
+
+    def setUp(self):
+        import yaml
+        self.wf = yaml.safe_load((REPO / ".github" / "workflows" / v.NATT_WORKFLOW).read_text(encoding="utf-8"))
+        self.on = self.wf.get("on", self.wf.get(True))
+
+    def test_triggarna(self):
+        self.assertEqual(self.wf["name"], "Kontrakt")
+        self.assertEqual(self.on["push"], {"branches": ["main"]})
+        self.assertIn("pull_request", self.on)
+        self.assertEqual(self.on["schedule"], [{"cron": "41 2 * * *"}])
+        self.assertIn("workflow_dispatch", self.on)
+
+    def test_natten_kor_samma_jobb_som_push_till_main(self):
+        """Inget jobb har ett villkor på händelsen: natten och den manuella körningen kör alla jobb, också hela
+        DB-kedjan, och ingen check run på mainheaden blir "skipped". Det enda händelsevillkoret är PR-grinden
+        i python-jobbet, som läser bara det en pull request lägger till."""
+        villkor = []
+        for namn, jobb in self.wf["jobs"].items():
+            self.assertNotIn("if", jobb, namn)
+            villkor += [(namn, s["if"]) for s in jobb["steps"] if "if" in s]
+        self.assertEqual(villkor, [("python", "github.event_name == 'pull_request'")])
+
+    def test_db_jobbet_ar_ett_jobb_med_hela_kedjan(self):
+        db = self.wf["jobs"]["databas"]
+        self.assertEqual(db["name"], "Migrationer och självtester (Postgres 16 med Supabase-stubbar)")
+        self.assertEqual(db["timeout-minutes"], 60)
+        self.assertNotIn("needs", db)
+        korningar = [s["run"] for s in db["steps"] if s.get("run", "").startswith("sh ")]
+        self.assertEqual(korningar, ["sh tests/db/selftest.sh", "sh tests/db/samtidighet_099.sh",
+                                     "sh tests/db/larande_kontroll.sh", "sh tests/db/budget_5000_parallel.sh"])
+        for s in db["steps"]:
+            self.assertNotIn("ZEUS_DB_DEL", s.get("env") or {})
+        # Qodo på #883: ingen token i git config medan PR-koden körs.
+        checkout = [s for s in db["steps"] if s.get("uses", "").startswith("actions/checkout@")]
+        self.assertEqual(len(checkout), 1)
+        self.assertIs(checkout[0]["with"]["persist-credentials"], False)
+        self.assertEqual([k for k in self.wf["jobs"] if k.startswith("databas")], ["databas"])
+
+
 if __name__ == "__main__":
     unittest.main()

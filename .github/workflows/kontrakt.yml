@@ -7,11 +7,12 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Hela den odelade DB-kedjan varje natt (Tobias 2026-11-17); dess resultat styr pausen vid röd natt.
+  # Natt och paus (Tobias 2026-11-17): hela Kontrakt varje natt på main, med samma jobb som en push till main, alltså
+  # hela DB-kedjan. En röd natt pausar auto-mergen (scripts/agarbeslut_verkstall.nattlage). Inga villkor per händelse:
+  # ett överhoppat jobb skulle lägga en nyare check run "skipped" på mainheaden, som auto_merge.kontroller läser.
   schedule:
     - cron: "41 2 * * *"
-  # Manuell körning av hela den odelade kedjan på main, som natten (Tobias 2026-11-17 "paus vid röd natt"):
-  # en grön workflow_dispatch nyare än en röd natt häver pausen i auto-merge (scripts/agarbeslut_verkstall.nattlage).
+  # Manuell körning på main, som natten: en grön workflow_dispatch nyare än en röd natt häver pausen.
   workflow_dispatch:
 
 # Kostnad (Tobias 2026-11-16): en ny push till samma PR avbryter PR:ens pågående körning, eftersom resultatet på
@@ -161,17 +162,11 @@ jobs:
           ZEUS_WEBBLASARKANAL: "chrome"
         run: python3 -m unittest tests.test_modellanslutningar_browser -v
 
-  # DB-kedjan delad i två parallella jobb (Tobias 2026-11-17). Båda bygger databasen själva med alla migrationer; proven
-  # delas efter uppmätt tid (tests/db/delning.txt, ZEUS_DB_DEL), och varje prov körs i exakt en del. Den obligatoriska
-  # kontrollen har kvar sitt namn: samlingsjobbet "databas" nedan väntar på båda delarna och är grönt bara när båda är det.
-  # Varje pull request och varje push till main kör båda delarna fullt ut, utan villkor (Tobias val B 2026-11-17: bara
-  # delningen). Natten (schedule) och en manuell körning (workflow_dispatch) kör hela den odelade kedjan i
-  # del 1 (ZEUS_DB_DEL=alla), som jobbet gjorde före delningen. Behörighet: bara workflowens contents: read.
-  databas-del1:
-    name: DB-kedjan, del 1 av 2
+  databas:
+    name: Migrationer och självtester (Postgres 16 med Supabase-stubbar)
     runs-on: ubuntu-latest
-    # Varje del bygger hela kedjan och kör sina prov (tests/db/delning.txt): uppmätt 12–13 minuter per del på två kärnor,
-    # där hela kedjan tog 23. Natten kör hela den odelade kedjan här (28–40 minuter på GitHub), därav 60 (som #881).
+    # Kedjan tar 14–23 minuter; 25 gav ett avbrott mitt i proven på en långsam löpare (#755, 2026-11-12).
+    # 2026-11-17: kedjan tar nu 28–36 minuter och #870 avbröts vid 40; höjt till 60 (Tobias ja) tills jobbet delas i två.
     timeout-minutes: 60
     services:
       postgres:
@@ -187,7 +182,7 @@ jobs:
       PGUSER: postgres
       PGPASSWORD: postgres
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@v4
         with:
           # Qodo på #883: ingen token i git config medan PR-koden körs. Inget steg här använder git mot nätet.
           persist-credentials: false
@@ -197,11 +192,8 @@ jobs:
         run: >-
           psql -v ON_ERROR_STOP=1 -c "alter system set fsync = off" -c "alter system set synchronous_commit = off"
           -c "alter system set full_page_writes = off" -c "select pg_reload_conf()"
-      - name: Alla migrationer och självtesterna i del 1 (natten hela kedjan)
+      - name: Alla migrationer och alla zeus_selftest_*
         env:
-          # Natten (schedule) och en manuell körning (workflow_dispatch): alla prov i en följd, som före delningen;
-          # annars bara del 1.
-          ZEUS_DB_DEL: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'alla' || '1' }}
           ZEUS_M4A_CI_CONTAINER: ${{ job.services.postgres.id }}
         run: sh tests/db/selftest.sh
       - name: Mandatreglernas lås med två samtidiga sessioner (099)
@@ -210,63 +202,6 @@ jobs:
         run: sh tests/db/larande_kontroll.sh
       - name: Exakt 5000 kr med två samtidiga reservationer
         run: sh tests/db/budget_5000_parallel.sh
-
-  databas-del2:
-    name: DB-kedjan, del 2 av 2
-    runs-on: ubuntu-latest
-    # Se del 1. Natten kör inget här: del 1 kör då hela den odelade kedjan.
-    timeout-minutes: 40
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      PGHOST: localhost
-      PGPORT: "5432"
-      PGUSER: postgres
-      PGPASSWORD: postgres
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          # Qodo på #883: ingen token i git config medan PR-koden körs. Inget steg här använder git mot nätet.
-          persist-credentials: false
-      # Kastbar testdatabas: inga väntande diskskrivningar vid commit. Inget prov startar om servern, så
-      # proven påverkas inte; checkpoints på upp till 270 s drog ut kedjan över tidsgränsen (#755).
-      - name: Testdatabasen utan fsync
-        if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
-        run: >-
-          psql -v ON_ERROR_STOP=1 -c "alter system set fsync = off" -c "alter system set synchronous_commit = off"
-          -c "alter system set full_page_writes = off" -c "select pg_reload_conf()"
-      - name: Alla migrationer och självtesterna i del 2
-        if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
-        env:
-          ZEUS_DB_DEL: "2"
-          ZEUS_M4A_CI_CONTAINER: ${{ job.services.postgres.id }}
-        run: sh tests/db/selftest.sh
-      - name: Natten kör hela kedjan i del 1
-        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-        run: echo "Natten eller en manuell körning kör hela den odelade kedjan i del 1." | tee -a "$GITHUB_STEP_SUMMARY"
-
-  databas:
-    name: Migrationer och självtester (Postgres 16 med Supabase-stubbar)
-    needs: [databas-del1, databas-del2]
-    # Körs alltid, också när en del har fallit eller hela körningen avbryts, så att kontrollen blir röd och aldrig
-    # "skipped" (som räknas som godkänd). Med !cancelled() blev den skipped vid ett avbrott (granskningen B1).
-    if: ${{ always() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Båda delarna gröna
-        env:
-          DEL1: ${{ needs.databas-del1.result }}
-          DEL2: ${{ needs.databas-del2.result }}
-        run: |
-          echo "del 1: $DEL1, del 2: $DEL2"
-          test "$DEL1" = success && test "$DEL2" = success
 
   vaxel:
     name: Växeln (Edge Function)

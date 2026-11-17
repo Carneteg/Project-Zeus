@@ -643,7 +643,7 @@ def ja_fore(gh, efter, nu):
 
 # ---------------------------------------------------------------- paus vid röd natt (Tobias 2026-11-17 "883 Ja, paus vid röd natt")
 
-# Natten kör hela den odelade DB-kedjan på main (Kontrakt, schedule). Är den senaste avslutade nattkörningen röd
+# Natten kör hela Kontrakt, med hela DB-kedjan, på main (schedule). Är den senaste avslutade nattkörningen röd
 # mergar inget skript automatiskt och ingen gren får main intagen, tills en nyare körning av Kontrakt på main är grön:
 # en grön natt, eller en grön manuell körning (workflow_dispatch) som startade efter den röda natten. Fail-closed: ett
 # fel eller ett oväntat svar från API:t ger paus i den här körningen. Pausen gäller bara de automatiska vägarna;
