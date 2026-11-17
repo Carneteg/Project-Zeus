@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "samordnare": "claude",
+  "agare": ["claude", "codex"],
+  "regler": [
+    "Enda källan för vem som skriver var (Tobias 2026-11-17: \"Claude samordnar + reservationsfil\"). #143 är logg.",
+    "Ett migrationsnummer reserveras här, på main eller i samma PR som migrationen, innan filen skapas. Nästa lediga nummer: python3 scripts/reservationer.py.",
+    "Samordnaren (claude) för in och ändrar rader. Codex begär ett nummer hos samordnaren eller lägger raden i sin egen PR med samordnaren som granskare.",
+    "Ett nummer används aldrig igen. Ett strukets nummer står kvar med status struken.",
+    "Filer som hör till en reserverad migration (samma nummer i namnet: återställning, självtest, test) följer migrationens ägare, även inom den andres område.",
+    "Mönster under olika ägare får inte överlappa. En fil som båda måste röra står under delade och ingen annanstans; den som ändrar en delad fil anmäler det i uppdrag.",
+    "En fil som inte täcks av något mönster skrivs av den som har uppdraget och anmäler det i uppdrag.",
+    "Status för migrationer: reserverad, oppen (PR öppen), mergad, i_drift, struken."
+  ],
+  "migrationer": [
+    {
+      "nummer": 332,
+      "agare": "codex",
+      "gren": "codex/koncis-baslinje-20261117",
+      "pr": 884,
+      "syfte": "Kort startunderlag: spara fem korta svar och låt oberoende steg planeras (K2)",
+      "status": "oppen"
+    },
+    {
+      "nummer": 333,
+      "agare": "claude",
+      "gren": "claude/l-stadning-333",
+      "pr": null,
+      "syfte": "L-städning (K0)",
+      "status": "reserverad"
+    },
+    {
+      "nummer": 334,
+      "agare": "claude",
+      "gren": "claude/mandat-tillagg-334",
+      "pr": null,
+      "syfte": "Mandattillägg: zeus_projektmandat_tillagg och zeus_projekt_mandat_tillater läser båda (K3)",
+      "status": "reserverad"
+    },
+    {
+      "nummer": 335,
+      "agare": "claude",
+      "gren": "claude/agarfragor-felklassning-335",
+      "pr": null,
+      "syfte": "Ägarfrågor med felklassning: ingen modell blir ärende, zeus_felklassning (M4 och M6)",
+      "status": "reserverad"
+    },
+    {
+      "nummer": 336,
+      "agare": "claude",
+      "gren": "claude/routning-skriva-336",
+      "pr": null,
+      "syfte": "Routningsdata i klassen skriva (M1)",
+      "status": "reserverad"
+    }
+  ],
+  "omraden": {
+    "claude": [
+      "supabase/functions/vaxel/**",
+      "supabase/functions/jev-prova/**",
+      "supabase/functions/publicera/**",
+      "supabase/functions/besok/**",
+      "supabase/functions/stripe/**",
+      "supabase/functions/stripe-webhook/**",
+      ".github/**",
+      "scripts/**",
+      "tests/db/**",
+      "docs/reviews/MIGRATION-*-DRIFT-*.md",
+      "docs/zeus/KEDJELAGE.md",
+      "docs/zeus/RESERVATIONER.json"
+    ],
+    "codex": [
+      "cloud/**",
+      "sites-admin/v3/src/js/59f-baslinje.js",
+      "tests/test_baseline_report_request.py",
+      "tests/test_baslinje_*.py",
+      "tests/test_kort_baslinje_*.py",
+      "sites-admin/test-kort-baslinje-*.cjs"
+    ],
+    "delade": [
+      "supabase/migrations/STATUS.json",
+      "supabase/migrations/DRIFT_JA.json",
+      "tests/db/selftest.sh",
+      "tests/db/delning.txt",
+      "tests/test_contracts.py",
+      "docs/zeus/IDEKO.md"
+    ]
+  },
+  "uppdrag": [
+    {
+      "id": "pr-884",
+      "vad": "Kort startunderlag, migration 332",
+      "kedjesteg": "K2",
+      "byggare": "codex",
+      "granskare": "claude",
+      "lage": "PR öppen; granskas av Claude på exakt slutversion. Krock med 333 påvisad i granskningen av 839d981e",
+      "gren": "codex/koncis-baslinje-20261117",
+      "pr": 884
+    },
+    {
+      "id": "pr-883",
+      "vad": "CI-delning av databasjobbet, alternativ A, ingen migration",
+      "kedjesteg": "K0",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR öppen; väntar Tobias merge (rör C-listade filer)",
+      "gren": "claude/db-jobb-delat",
+      "pr": 883
+    },
+    {
+      "id": "mig-333",
+      "vad": "L-städning, migration 333",
+      "kedjesteg": "K0",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Lokal, ej pushad; granskning på slutversion och \"ja 333\" återstår",
+      "gren": "claude/l-stadning-333",
+      "pr": null
+    },
+    {
+      "id": "kvitto-326-331",
+      "vad": "Dygnets driftkvitto för 326–331, ingen migration",
+      "kedjesteg": "K0",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Lokal, ej pushad",
+      "gren": "claude/kvitto-326-331",
+      "pr": null
+    },
+    {
+      "id": "k1",
+      "vad": "Reservationsfil, test, ROLLER, kedjeläge och PR-mall",
+      "kedjesteg": "K1",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext (planen nämner Codex)",
+      "lage": "Byggd lokalt; granskning på slutversion och Tobias merge (styrdokument, .github/) återstår",
+      "gren": "claude/k1-reservationer",
+      "pr": null
+    }
+  ]
+}

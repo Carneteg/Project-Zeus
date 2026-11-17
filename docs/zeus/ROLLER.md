@@ -2,13 +2,22 @@
 
 Ägarbeslut Tobias 2026-11-10, ändrat 2026-11-11. Läses av alla agenter före varje uppdrag. Gäller före äldre rutiner om de krockar, utom säkerhets-, budget-, mandat- och driftgrindar, som alltid består. Det här är repots enda rollbeskrivning. Rolltexter i andra dokument är historik.
 
-## Ändring 2026-11-16: Codex utgår, Claude Code ansvarar från början till slut
+## Ändring 2026-11-17: Claude samordnar, Codex bygger och granskar igen
 
-Tobias 2026-11-16: Codex är kraftigt begränsat av nya cybersäkerhetsregler och ingår inte längre i granskning, kodning
-eller samordning. Claude Code bygger, samordnar, äger kön (#143 och `docs/zeus/LAGE.md`), mergar och driftsätter enligt
-[SAMARBETE.md](../SAMARBETE.md), avsnittet "Ägarbeslut 2026-11-16". Slutgranskaren är en fristående Claude-granskare
-som inte har byggarens kontext. Byggaren slutgranskar aldrig sin egen ändring. Det som alltid kräver ägaren står kvar.
-Där tabellerna nedan nämner Codex gäller detta avsnitt.
+Tobias godkände 2026-11-17 [planen ända till ända](../plan/ANDA-TILL-ANDA-2026-11-17.md), med valet "Claude samordnar + reservationsfil". Codex är tillbaka sedan 17/11. Avsnittet ersätter ändringen 2026-11-16 ("Codex utgår"). Där tabellerna nedan säger något annat gäller detta avsnitt.
+
+| | Claude Code | Codex |
+|---|---|---|
+| Roll | Samordnar, äger kön och reservationsfilen, bygger, granskar Codex | Bygger, granskar Claude |
+| Skrivområden | Växeln (`supabase/functions/vaxel/`), Jev, routning, mandat, ägarfrågor, publicering, sälj, support, CI, kvitton, drift | Startunderlaget (237-familjen, 332), `cloud/` med projektbygget och molnets leveranssteg |
+| Granskning | Större jobb granskas av motparten på exakt slutversion. Övriga ändringar granskas som förut av en fristående granskare utan byggarens kontext. Byggaren slutgranskar aldrig sitt eget | samma |
+| Merge och drift | Mergar och driftsätter efter GODKÄNN och grön CI. C-listan mergar Tobias | Lämnar över till Claude för merge och drift |
+
+- **Reservationsfilen** [`docs/zeus/RESERVATIONER.json`](RESERVATIONER.json) är enda källan för vem som skriver var: migrationsnummer, skrivområden och pågående uppdrag. Ett migrationsnummer reserveras där innan filen skapas. `tests/test_reservationer.py` prövar filen i CI. #143 blir logg.
+- **Läget** står i [`KEDJELAGE.md`](KEDJELAGE.md). `LAGE.md` är fryst som arkiv från 2026-11-17.
+- **Är motparten inte tillgänglig inom ett dygn** tas det upp med Tobias.
+- **Rollerna ligger fast till 2026-12-15** och ändras bara av Tobias, i den här filen.
+- `CLAUDE.md`, `AGENTS.md` och `docs/SAMARBETE.md` säger fortfarande att Codex samordnar. De står på C-listan och rättas i en egen PR som Tobias mergar. Tills dess gäller den här filen.
 
 ## Vem gör vad (ägarbeslut 2026-11-11)
 
@@ -40,7 +49,7 @@ Reglerna gäller roller. Tobias kan byta vem som har en roll utan att något ann
 
 **Samma namn, två olika saker.** Claude Code och Codex är assistenter som bygger Zeus när ägaren ber dem. Vem av dem som får ett jobb avgör ägaren, aldrig Zeus. Claude-, OpenAI-, Kimi- och övriga modeller i Växeln är arbetare som Zeus anropar, både när Zeus bygger ett projekt och när Zeus bygger sig själv. Där väljer Zeus modell bland alla leverantörer. Båda sorters bygge går samma väg i koden: arbetsytan `projekt`, klasserna `koda-liten` och `koda-stor` och samma rankning. Vilka modeller som får arbete avgörs av prov, inte av listans ordning. Läget per modell den 11 november står i [åtgärdsplanen](../granskning/ZEUS_ATGARDSPLAN.md).
 
-**Tills uppdragen till assistenterna ligger i Zeus** (steg Ä7 i åtgärdsplanen) gäller: ett uppdrag är det ägaren har bett en assistent om. Assistenten anmäler uppdraget och sitt skrivområde i #143 innan den skriver. En skrivare per fil.
+**Tills uppdragen till assistenterna ligger i Zeus** (steg Ä7 i åtgärdsplanen) gäller: ett uppdrag är det ägaren har bett en assistent om. Assistenten anmäler uppdraget och sitt skrivområde i [`RESERVATIONER.json`](RESERVATIONER.json) innan den skriver (från 2026-11-17; #143 är logg). En skrivare per fil, utom de filer som står som delade där.
 
 ## Bemanning (ändras endast av ägaren)
 
@@ -48,9 +57,10 @@ Reglerna gäller roller. Tobias kan byta vem som har en roll utan att något ann
 |---|---|---|
 | Ägare | Tobias | 2026-11-10 |
 | Koordinator | Zeus, systemet | 2026-11-11 |
-| Köägare | Claude Code | 2026-11-16 |
-| Byggare | Claude Code | 2026-11-16 |
-| Granskare | Fristående Claude-granskare utan byggarens kontext, vid större jobb | 2026-11-16 |
+| Samordnare och köägare | Claude Code: kön och reservationsfilen | 2026-11-17 |
+| Byggare | Claude Code och Codex, var och en inom sina skrivområden i reservationsfilen | 2026-11-17 |
+| Granskare | Större jobb: motparten (Codex granskar Claude, Claude granskar Codex) på exakt slutversion. Övrigt: fristående granskare utan byggarens kontext | 2026-11-17 |
+| Merge och drift | Claude Code efter GODKÄNN och grön CI. C-listan: Tobias | 2026-11-17 |
 | Förslagsställare | Kimi och andra modeller, bara när ägaren ber om det | 2026-11-11 |
 
 En roll som saknar bemanning utförs inte. Ta inte en roll du inte har.
