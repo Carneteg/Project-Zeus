@@ -13,6 +13,7 @@ Bara standardbiblioteket.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
 import subprocess
@@ -26,12 +27,28 @@ MIGRATIONER = REPO / "supabase" / "migrations"
 # Från och med detta nummer gäller reservationsfilen. Äldre nummer reserverades i #143.
 FORSTA = 332
 STATUSAR = ("reserverad", "oppen", "mergad", "i_drift", "struken")
-# Lika brett som Supabase CLI (<nummer>_*.sql): bindestreck, å/ä/ö och .SQL räknas också.
+# Upptäckten är lika bred som Supabase CLI (<nummer>_*.sql): bindestreck, å/ä/ö och .SQL räknas också, så att en
+# felnamngiven fil inte smiter förbi krockkontrollen. Vilka namn driftflödet godtar prövas separat (fel_i_filnamn).
 MIGRATIONSFIL = re.compile(r"^(\d+)_.*\.sql$", re.IGNORECASE)
+
+
+def _driftflodets_filnamn() -> re.Pattern:
+    """FILNAMN ur scripts/zeus_drift_godkand.py, laddat från filen (modulen har bara konstanter och funktioner på
+    toppnivå, så laddningen har inga sidoeffekter). Återanvänds i stället för att kopieras, så att mönstren inte
+    glider isär."""
+    spec = importlib.util.spec_from_file_location("_zeus_drift_godkand_for_reservationer",
+                                                  Path(__file__).resolve().parent / "zeus_drift_godkand.py")
+    modul = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modul)
+    return modul.FILNAMN
+
+
+DRIFTNAMN = _driftflodets_filnamn()
 # Agentgrenarna och vilken part de hör till (för regeln om andras rader).
 AGENTPREFIX = {"claude/": "claude", "codex/": "codex"}
-# Driftflödets grenar lägger aldrig till migrationer. Lägger de ändå till en prövas bara att numret är reserverat.
-# Alla andra grenar (agentgrenar, zeus/, äldre kvittogrenar, övriga) måste ha en reservation med just sin gren.
+# Driftflödets grenar lägger aldrig till migrationer. Lägger de ändå till en prövas bara att numret är reserverat;
+# ändrar eller tar de bort en migration från FORSTA nekas det. Alla andra grenar (agentgrenar, zeus/, äldre
+# kvittogrenar, övriga) måste ha en reservation med just sin gren för det de lägger till.
 BOTPREFIX = "zeus-drift-godkand/"
 RELFIL = "docs/zeus/RESERVATIONER.json"
 
@@ -46,14 +63,33 @@ def migrationsnummer(filnamn: str) -> int | None:
     return int(m.group(1)) if m else None
 
 
+def migrationsfiler_pa_disk(mapp: Path = MIGRATIONER) -> list[str]:
+    """Namnen på migrationsfilerna direkt i supabase/migrations/ (strukna/ räknas inte)."""
+    return sorted(p.name for p in mapp.iterdir() if p.is_file() and migrationsnummer(p.name) is not None)
+
+
 def nummer_pa_disk(mapp: Path = MIGRATIONER) -> list[int]:
-    """Migrationsnummer direkt i supabase/migrations/ (strukna/ räknas inte)."""
-    ut = []
-    for p in mapp.iterdir():
-        n = migrationsnummer(p.name) if p.is_file() else None
-        if n is not None:
-            ut.append(n)
-    return sorted(ut)
+    """Migrationsnummer direkt i supabase/migrations/, ett per fil (dubbletter står kvar)."""
+    return sorted(migrationsnummer(n) for n in migrationsfiler_pa_disk(mapp))
+
+
+def fel_i_filnamn(namn) -> list[str]:
+    """En migrationsfil från FORSTA måste ha ett namn som driftflödet godtar (scripts/zeus_drift_godkand.py)."""
+    fel = []
+    for n in sorted(namn):
+        nr = migrationsnummer(n)
+        if nr is not None and nr >= FORSTA and not DRIFTNAMN.match(n):
+            fel.append(f"migrationsfilen {n!r} har ett namn som driftflödet inte godtar ({DRIFTNAMN.pattern})")
+    return fel
+
+
+def _rader(data) -> dict:
+    """Raderna per nummer; bara rader vars nummer är ett heltal (inte bool), så att en trasig rad inte ger TypeError.
+    Formfelet rapporteras av fel_i_form."""
+    if not isinstance(data, dict) or not isinstance(data.get("migrationer"), list):
+        return {}
+    return {r["nummer"]: r for r in data["migrationer"]
+            if isinstance(r, dict) and isinstance(r.get("nummer"), int) and not isinstance(r.get("nummer"), bool)}
 
 
 # --- Formen -------------------------------------------------------------------------------------------------------
@@ -131,6 +167,16 @@ def fel_i_form(data) -> list[str]:
             for m in monster:
                 if m.startswith("/") or "\\" in m or ".." in m.split("/"):
                     fel.append(f"omraden.{namn}: {m!r} ska vara en relativ sökväg med /")
+        delade = omraden.get("delade", [])
+        if isinstance(delade, list):
+            for m in delade:
+                if not isinstance(m, str):
+                    continue
+                if any(t in m for t in "*?[]"):
+                    fel.append(f"omraden.delade: {m!r} ska vara en exakt filsökväg utan jokertecken")
+                for namn, monster in omraden.items():
+                    if namn != "delade" and isinstance(monster, list) and m in monster:
+                        fel.append(f"omraden.delade: {m!r} står också ordagrant under {namn}")
 
     if not isinstance(data["uppdrag"], list):
         fel.append("uppdrag ska vara en lista")
@@ -166,7 +212,7 @@ def fel_mot_filer(data: dict, pa_disk) -> list[str]:
     """Varje migrationsfil från FORSTA har en rad, inget nummer finns två gånger på disk, ingen fil finns för ett
     struket nummer, och en rad som står som mergad eller i_drift har sin fil. pa_disk är en lista med ett nummer per
     fil (dubbletter står kvar)."""
-    rader = {r.get("nummer"): r for r in data.get("migrationer", []) if isinstance(r, dict)}
+    rader = _rader(data)
     fel = []
     antal: dict[int, int] = {}
     for n in pa_disk:
@@ -186,22 +232,11 @@ def fel_mot_filer(data: dict, pa_disk) -> list[str]:
     return fel
 
 
-def fel_i_pr(data: dict, gren: str, tillagda) -> list[str]:
-    """En PR:s tillagda migrationer (nummer) prövas mot grenen. Varje gren utom driftflödets (zeus-drift-godkand/)
-    måste ha en reservation med just sin gren; driftflödets grenar prövas bara mot att numret är reserverat."""
-    rader = {r.get("nummer"): r for r in data.get("migrationer", []) if isinstance(r, dict)}
-    kravgren = not gren.startswith(BOTPREFIX)
-    fel = []
-    for n in sorted(set(tillagda)):
-        if n < FORSTA:
-            continue
-        rad = rader.get(n)
-        if rad is None:
-            fel.append(f"PR:en lägger till migration {n}, som inte är reserverad")
-        elif kravgren and rad.get("gren") != gren:
-            fel.append(f"PR:en från {gren} lägger till migration {n}, som är reserverad för {rad.get('gren')}"
-                       f" ({rad.get('agare')})")
-    return fel
+def _som_andringar(andringar) -> dict:
+    """En lista tolkas som tillagda nummer; annars {"A": [...], "M": [...], "D": [...]}."""
+    if isinstance(andringar, dict):
+        return {k: list(andringar.get(k, [])) for k in ("A", "M", "D")}
+    return {"A": list(andringar), "M": [], "D": []}
 
 
 def part_for_gren(gren: str) -> str | None:
@@ -211,21 +246,74 @@ def part_for_gren(gren: str) -> str | None:
     return None
 
 
+def fel_i_pr(data: dict, gren: str, andringar, fore: dict | None = None) -> list[str]:
+    """En PR:s migrationsändringar från FORSTA prövas mot grenen och reservationsfilen.
+
+    - Tillagd (A): numret ska vara reserverat. Varje gren utom driftflödets ska ha en rad med just sin gren, och en
+      gren med part (claude/, codex/) en rad där agare är den parten.
+    - Ändrad (M): bara radens ägare, sett till part, får ändra en befintlig migration, så att ägaren kan rätta från en
+      uppföljningsgren. Grenar utan part, driftflödets inräknat, får inte ändra en befintlig migration.
+    - Borttagen (D): nekas om inte raden samtidigt står som struken. git diff körs med --no-renames, så ett namnbyte
+      är borttagen plus tillagd; samma nummer både borttaget och tillagt räknas som en ändring av numret.
+    fore är reservationsfilen i basen (radens ägare läses där i första hand)."""
+    a = _som_andringar(andringar)
+    rader, fore_rader = _rader(data), _rader(fore)
+    tillagda, borttagna = set(a["A"]), set(a["D"])
+    andrade = set(a["M"]) | (tillagda & borttagna)
+    tillagda -= andrade
+    borttagna -= andrade
+    part = part_for_gren(gren)
+    kravgren = not gren.startswith(BOTPREFIX)
+    fel = []
+    for n in sorted(tillagda):
+        if n < FORSTA:
+            continue
+        rad = rader.get(n)
+        if rad is None:
+            fel.append(f"PR:en lägger till migration {n}, som inte är reserverad")
+            continue
+        if kravgren and rad.get("gren") != gren:
+            fel.append(f"PR:en från {gren} lägger till migration {n}, som är reserverad för {rad.get('gren')}"
+                       f" ({rad.get('agare')})")
+        if part is not None and rad.get("agare") != part:
+            fel.append(f"PR:en från {gren} ({part}) lägger till migration {n}, men raden har agare"
+                       f" {rad.get('agare')!r}")
+    for n in sorted(andrade):
+        if n < FORSTA:
+            continue
+        rad = fore_rader.get(n) or rader.get(n)
+        if rad is None:
+            fel.append(f"PR:en ändrar migration {n}, som inte är reserverad")
+        elif part is None:
+            fel.append(f"PR:en från {gren} ändrar den befintliga migrationen {n}; bara ägarens grenar"
+                       f" ({rad.get('agare')}/) får det")
+        elif rad.get("agare") != part:
+            fel.append(f"PR:en från {gren} ({part}) ändrar migration {n}, som {rad.get('agare')} äger")
+    for n in sorted(borttagna):
+        if n < FORSTA:
+            continue
+        rad = rader.get(n)
+        if rad is None or rad.get("status") != "struken":
+            fel.append(f"PR:en tar bort migration {n} utan att raden står som struken")
+    return fel
+
+
 def fel_i_andrade_rader(fore: dict | None, efter: dict, gren: str) -> list[str]:
-    """En PR får inte ändra agare eller gren på (eller ta bort) en befintlig rad som den andra parten äger. status, pr
-    och syfte får ändras. En gren utan agentprefix äger inga rader. fore är filen i basen (None = fanns inte)."""
+    """Ingen rad som finns i basen får tas bort, oavsett ägare: ett nummer som inte ska användas står kvar med status
+    struken, så att det aldrig återanvänds. agare och gren på en rad som den andra parten äger får inte ändras;
+    status, pr och syfte får det. En gren utan agentprefix äger inga rader. fore är filen i basen (None = fanns inte)."""
     if not fore:
         return []
     part = part_for_gren(gren)
-    fore_rader = {r.get("nummer"): r for r in fore.get("migrationer", []) if isinstance(r, dict)}
-    efter_rader = {r.get("nummer"): r for r in efter.get("migrationer", []) if isinstance(r, dict)}
+    fore_rader, efter_rader = _rader(fore), _rader(efter)
     fel = []
-    for n, gammal in sorted(fore_rader.items(), key=lambda x: str(x[0])):
-        if gammal.get("agare") == part:
-            continue
+    for n, gammal in sorted(fore_rader.items()):
         ny = efter_rader.get(n)
         if ny is None:
-            fel.append(f"PR:en från {gren} tar bort raden för migration {n}, som {gammal.get('agare')} äger")
+            fel.append(f"PR:en från {gren} tar bort raden för migration {n} ({gammal.get('agare')}); ett nummer som"
+                       " inte ska användas står kvar med status struken")
+            continue
+        if gammal.get("agare") == part:
             continue
         for falt in ("agare", "gren"):
             if ny.get(falt) != gammal.get(falt):
@@ -241,39 +329,67 @@ def _git(rot: Path, *args) -> subprocess.CompletedProcess | None:
         return None
 
 
-def tillagda_migrationer(rot: Path = REPO, rev: str = "HEAD^1..HEAD") -> list[int] | None:
-    """Migrationsnummer som läggs till i rev-intervallet (samma HEAD^1..HEAD som wall_check i kontrakt.yml: på en PR
-    är HEAD mergecommiten och HEAD^1 basen). None när git inte kan läsa intervallet (grund klon, ingen förälder,
-    ingen git). -z: sökvägar med å, ä, ö och mellanslag kommer ociterade."""
+def andrade_migrationer(rot: Path = REPO, rev: str = "HEAD^1..HEAD") -> dict | None:
+    """Migrationsnummer som läggs till (A), ändras (M) och tas bort (D) i rev-intervallet, med samma HEAD^1..HEAD som
+    wall_check i kontrakt.yml: på en PR är HEAD mergecommiten och HEAD^1 basen, så en fil som PR:en själv lägger till
+    syns som A även efter flera commits och efter att grenen tagit in main. --no-renames: ett namnbyte blir D plus A.
+    -z: sökvägar med å, ä, ö och mellanslag kommer ociterade. None när git inte kan läsa intervallet."""
     fran, _, till = rev.partition("..")
-    ut = _git(rot, "diff", "-z", "--name-only", "--no-renames", "--diff-filter=A", fran, till,
-              "--", "supabase/migrations/")
+    ut = _git(rot, "diff", "-z", "--name-status", "--no-renames", fran, till, "--", "supabase/migrations/")
     if ut is None or ut.returncode != 0:
         return None
-    nummer = []
-    for rad in ut.stdout.decode("utf-8", "surrogateescape").split("\0"):
-        delar = rad.split("/")
+    falt = ut.stdout.decode("utf-8", "surrogateescape").split("\0")
+    res = {"A": [], "M": [], "D": []}
+    for i in range(0, len(falt) - 1, 2):
+        status, sokvag = falt[i][:1], falt[i + 1]
+        delar = sokvag.split("/")
         if len(delar) == 3 and delar[:2] == ["supabase", "migrations"]:
             n = migrationsnummer(delar[2])
             if n is not None:
-                nummer.append(n)
-    return sorted(nummer)
+                res[status if status in ("A", "D") else "M"].append(n)
+    return {k: sorted(v) for k, v in res.items()}
+
+
+def tillagda_migrationer(rot: Path = REPO, rev: str = "HEAD^1..HEAD") -> list[int] | None:
+    """Bara de tillagda numren ur andrade_migrationer."""
+    a = andrade_migrationer(rot, rev)
+    return None if a is None else a["A"]
 
 
 def reservationer_i_rev(rot: Path = REPO, rev: str = "HEAD^1") -> tuple[bool, dict | None]:
-    """(gick_att_lasa, filen) i en revision. (True, None) när revisionen finns men inte har filen."""
+    """(gick_att_lasa, filen) i en revision. (True, None) bara när revisionen finns och inte har filen (första gången
+    filen införs). Ett git-fel eller en fil som inte är giltig JSON ger (False, None)."""
     finns = _git(rot, "rev-parse", "--verify", "-q", rev + "^{commit}")
     if finns is None or finns.returncode != 0:
         return False, None
-    ut = _git(rot, "show", f"{rev}:{RELFIL}")
-    if ut is None:
+    lista = _git(rot, "ls-tree", "--name-only", rev, "--", RELFIL)
+    if lista is None or lista.returncode != 0:
         return False, None
-    if ut.returncode != 0:
+    if not lista.stdout.strip():
         return True, None
+    ut = _git(rot, "show", f"{rev}:{RELFIL}")
+    if ut is None or ut.returncode != 0:
+        return False, None
     try:
         return True, json.loads(ut.stdout.decode("utf-8"))
     except ValueError:
-        return True, None
+        return False, None
+
+
+def pr_prov(rot: Path, data: dict, gren: str, ci: bool) -> tuple[list[str], str | None]:
+    """PR-provet: (fel, orsak_att_hoppa_over). Utan gren är det inte en PR. Kan git inte läsa HEAD^1..HEAD eller
+    basens reservationsfil fäller det i CI (kontrakt.yml har fetch-depth: 2) och hoppas över utanför CI."""
+    if not gren:
+        return [], "inte en pull request (GITHUB_HEAD_REF saknas eller är tom, som på main och lokalt)"
+    andringar = andrade_migrationer(rot, "HEAD^1..HEAD")
+    last, fore = reservationer_i_rev(rot, "HEAD^1")
+    if andringar is None or not last:
+        orsak = "git kan inte läsa HEAD^1..HEAD eller basens RESERVATIONER.json (grund klon eller ingen förälder)"
+        if ci:
+            return [orsak + ". I CI ska checkout ha fetch-depth: 2 eller mer (kontrakt.yml); utan basen prövas inte"
+                    " PR:ens migrationer och rader mot reservationsfilen"], None
+        return [], orsak + "; PR-provet hoppas över utanför CI"
+    return fel_i_pr(data, gren, andringar, fore) + fel_i_andrade_rader(fore, data, gren), None
 
 
 # --- Skrivområden -------------------------------------------------------------------------------------------------
@@ -337,8 +453,25 @@ def monster_overlappar(a: str, b: str) -> bool:
     return False
 
 
+def monster_traffar(monster: str, sokvag: str) -> bool:
+    """Matchar mönstret sökvägen? Samma betydelse av * och ** som monster_overlappar."""
+    return "*" not in sokvag and monster_overlappar(monster, sokvag)
+
+
+def vem_skriver(data: dict, sokvag: str) -> str:
+    """Ett enda svar på vem som får skriva sökvägen: "delade" (uttryckligt undantag som går före ägarmönstren),
+    en ägare, eller "ingen". Överlapp mellan ägare fälls av fel_i_omraden."""
+    omraden = data.get("omraden", {})
+    if sokvag in omraden.get("delade", []):
+        return "delade"
+    for agare, monster in omraden.items():
+        if agare != "delade" and any(monster_traffar(m, sokvag) for m in monster):
+            return agare
+    return "ingen"
+
+
 def fel_i_omraden(data: dict) -> list[str]:
-    """Mönster under olika ägare får inte överlappa. En fil som båda måste röra står under delade, inte hos en ägare."""
+    """Mönster under olika ägare får inte överlappa. delade är exakta filsökvägar som går före ägarmönstren."""
     omraden = data.get("omraden", {})
     agare = [a for a in omraden if a != "delade"]
     fel = []
@@ -366,7 +499,7 @@ def main(argv: list[str]) -> int:
     if "--prova" in argv:
         fel = fel_i_form(data)
         if not fel:
-            fel = fel_mot_filer(data, disk) + fel_i_omraden(data)
+            fel = fel_mot_filer(data, disk) + fel_i_filnamn(migrationsfiler_pa_disk()) + fel_i_omraden(data)
         for f in fel:
             print("FEL:", f)
         print("RESERVATIONER.json:", "godkänd" if not fel else f"{len(fel)} fel")

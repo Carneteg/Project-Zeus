@@ -14,6 +14,7 @@ jobbet python) har fetch-depth: 2.
 """
 import copy
 import importlib.util
+import json
 import os
 import subprocess
 import tempfile
@@ -74,19 +75,15 @@ class DagensFil(unittest.TestCase):
         self.assertNotIn(n, {r["nummer"] for r in self.data["migrationer"]})
         self.assertGreater(n, max(res.nummer_pa_disk()))
 
-    def test_pr_lagger_bara_till_reserverade_migrationer(self):
+    def test_migrationsfilernas_namn_godtas_av_driftflodet(self):
+        self.assertEqual(res.fel_i_filnamn(res.migrationsfiler_pa_disk()), [])
+
+    def test_pr_provet(self):
         gren = os.environ.get("GITHUB_HEAD_REF", "").strip()
-        if not gren:
-            self.skipTest("inte en pull request (GITHUB_HEAD_REF saknas eller är tom, som på main och lokalt)")
-        tillagda = res.tillagda_migrationer(REPO, "HEAD^1..HEAD")
-        last, fore = res.reservationer_i_rev(REPO, "HEAD^1")
-        if tillagda is None or not last:
-            orsak = "git kan inte läsa HEAD^1..HEAD (grund klon eller ingen förälder)"
-            if os.environ.get("GITHUB_ACTIONS") == "true":
-                self.fail(orsak + ". I CI ska checkout ha fetch-depth: 2 eller mer (kontrakt.yml); utan diffen"
-                          " prövas inte PR:ens migrationer mot reservationsfilen")
-            self.skipTest(orsak + "; PR-provet hoppas över utanför CI")
-        self.assertEqual(res.fel_i_pr(self.data, gren, tillagda) + res.fel_i_andrade_rader(fore, self.data, gren), [])
+        fel, hoppa = res.pr_prov(REPO, self.data, gren, os.environ.get("GITHUB_ACTIONS") == "true")
+        if hoppa:
+            self.skipTest(hoppa)
+        self.assertEqual(fel, [])
 
 
 class Negativa(unittest.TestCase):
@@ -164,9 +161,86 @@ class Negativa(unittest.TestCase):
     def test_fel_gren_nekas(self):
         d = syntetisk()
         fel = res.fel_i_pr(d, "claude/b", [332])
-        self.assertEqual(len(fel), 1)
-        self.assertIn("reserverad för codex/a", fel[0])
+        self.assertIn("reserverad för codex/a", " ".join(fel))
         self.assertEqual(res.fel_i_pr(d, "codex/a", [332]), [])
+
+    def test_ny_migration_med_annan_partens_agare_nekas(self):
+        """Fynd 3: raden för en tillagd migration ska ha grenens part som agare."""
+        d = syntetisk()
+        d["migrationer"].append({"nummer": 334, "agare": "codex", "gren": "claude/k", "pr": None, "syfte": "k",
+                                 "status": "reserverad"})
+        fel = res.fel_i_pr(d, "claude/k", [334])
+        self.assertEqual(len(fel), 1)
+        self.assertIn("raden har agare 'codex'", fel[0])
+        d["migrationer"][-1]["agare"] = "claude"
+        self.assertEqual(res.fel_i_pr(d, "claude/k", [334]), [])
+
+    def test_samordnaren_far_reservera_at_den_andra_parten(self):
+        """Fynd 3: en rad utan fil, åt codex och med codex framtida gren, går igenom från en claude-gren."""
+        fore = syntetisk()
+        efter = copy.deepcopy(fore)
+        efter["migrationer"].append({"nummer": 334, "agare": "codex", "gren": "codex/framtid", "pr": None,
+                                     "syfte": "k", "status": "reserverad"})
+        self.assertEqual(res.fel_i_pr(efter, "claude/k1", [], fore), [])
+        self.assertEqual(res.fel_i_andrade_rader(fore, efter, "claude/k1"), [])
+        self.assertEqual(res.fel_i_pr(efter, "codex/framtid", [334], fore), [])
+
+    def test_andrad_migration_bara_av_agarens_part(self):
+        """Fynd 2: en ändrad befintlig migration nekas för den andra parten och för grenar utan part."""
+        d = syntetisk()
+        andr = {"A": [], "M": [333], "D": []}
+        self.assertEqual(res.fel_i_pr(d, "claude/uppfoljning", andr, d), [])          # ägaren, annan gren
+        self.assertIn("som claude äger", " ".join(res.fel_i_pr(d, "codex/a", andr, d)))
+        for gren in ("zeus-drift-godkand/kvitto-333-run-1", "zeus/x", "kvitto-333"):
+            self.assertIn("bara ägarens grenar", " ".join(res.fel_i_pr(d, gren, andr, d)), gren)
+        self.assertIn("inte är reserverad", " ".join(res.fel_i_pr(d, "claude/b", {"M": [340]}, d)))
+        self.assertEqual(res.fel_i_pr(d, "codex/a", {"M": [331]}, d), [])               # före 332 prövas inte
+
+    def test_borttagen_migration_kraver_struken(self):
+        """Fynd 1: en borttagen fil nekas om inte raden står som struken; namnbyte inom samma nummer är en ändring."""
+        d = syntetisk()
+        self.assertIn("utan att raden står som struken", " ".join(res.fel_i_pr(d, "claude/b", {"D": [333]}, d)))
+        d["migrationer"][1]["status"] = "struken"
+        self.assertEqual(res.fel_i_pr(d, "claude/b", {"D": [333]}, d), [])
+        d = syntetisk()
+        self.assertEqual(res.fel_i_pr(d, "claude/b", {"A": [333], "D": [333]}, d), [])
+        self.assertTrue(res.fel_i_pr(d, "codex/a", {"A": [333], "D": [333]}, d))
+
+    def test_ingen_rad_i_basen_far_tas_bort_ens_egen(self):
+        """Fynd 1: en gren som tar bort sin egen rad nekas; numret står kvar som struken."""
+        fore = syntetisk()
+        efter = copy.deepcopy(fore)
+        del efter["migrationer"][1]                                                     # 333 ägs av claude
+        self.assertIn("tar bort raden för migration 333", " ".join(res.fel_i_andrade_rader(fore, efter, "claude/b")))
+        efter = copy.deepcopy(fore)
+        efter["migrationer"][1]["status"] = "struken"
+        self.assertEqual(res.fel_i_andrade_rader(fore, efter, "claude/b"), [])
+
+    def test_namn_som_driftflodet_inte_godtar_nekas(self):
+        """Fynd 5: upptäckten är bred, men namnet måste godtas av driftflödet."""
+        fel = res.fel_i_filnamn(["331_Gammal-namn.sql", "332_kort_startunderlag.sql", "337_kort-start.sql",
+                                 "338_x.SQL", "0339_a.sql", "340_Stor.sql"])
+        self.assertEqual([f.split("'")[1] for f in fel], ["0339_a.sql", "337_kort-start.sql", "338_x.SQL",
+                                                         "340_Stor.sql"])
+
+    def test_driftnamnet_ar_driftflodets_eget(self):
+        """Fynd 5: mönstret är laddat ur scripts/zeus_drift_godkand.py, inte kopierat."""
+        import re
+        text = (REPO / "scripts" / "zeus_drift_godkand.py").read_text(encoding="utf-8")
+        m = re.search(r'^FILNAMN = re\.compile\(r"([^"]+)"\)$', text, re.M)
+        self.assertIsNotNone(m)
+        self.assertEqual(res.DRIFTNAMN.pattern, m.group(1))
+
+    def test_trasigt_nummer_ger_formfel_inte_undantag(self):
+        """DL5: ett nummer som är lista, dict eller bool hoppas över i radkartan och rapporteras som formfel."""
+        d = syntetisk()
+        for trasig in ([333], {"n": 333}, True):
+            d["migrationer"].append({"nummer": trasig, "agare": "claude", "gren": "claude/x", "pr": None,
+                                     "syfte": "x", "status": "reserverad"})
+        self.assertEqual(res.fel_mot_filer(d, [332, 333]), [])
+        self.assertEqual(res.fel_i_pr(d, "claude/b", [333], d), [])
+        self.assertEqual(res.fel_i_andrade_rader(d, d, "claude/b"), [])
+        self.assertIn("nummer ska vara ett heltal", " ".join(res.fel_i_form(d)))
 
     def test_oreserverat_nummer_i_pr_nekas_for_alla_grenar(self):
         d = syntetisk()
@@ -238,13 +312,25 @@ class Negativa(unittest.TestCase):
         self.assertIn("'tests/db/**'", fel[0])
         self.assertIn("'tests/db/kort_*.sh'", fel[0])
 
-    def test_delad_fil_hos_en_agare_nekas_men_inte_under_delade(self):
-        d = syntetisk()
-        d["omraden"]["codex"].append("tests/db/selftest.sh")
-        self.assertTrue(res.fel_i_omraden(d))
+    def test_delade_ar_exakta_sokvagar_utan_dubbletter(self):
+        """Fynd 4: en jokerpost under delade och en ordagrann dubblett hos en ägare fälls."""
         d = syntetisk()
         d["omraden"]["delade"].append("cloud/**")
-        self.assertEqual(res.fel_i_omraden(d), [])
+        self.assertIn("exakt filsökväg utan jokertecken", " ".join(res.fel_i_form(d)))
+        d = syntetisk()
+        d["omraden"]["claude"].append("tests/db/selftest.sh")
+        self.assertIn("står också ordagrant under claude", " ".join(res.fel_i_form(d)))
+        self.assertEqual(res.fel_i_form(syntetisk()), [])
+
+    def test_vem_skriver_har_ett_svar(self):
+        """Fynd 4: delade går före ägarmönstren."""
+        d = res.ladda()
+        for sokvag in ("tests/db/selftest.sh", "tests/db/delning.txt"):
+            self.assertEqual(res.vem_skriver(d, sokvag), "delade", sokvag)
+        self.assertEqual(res.vem_skriver(d, "tests/db/l_stadning_333.sh"), "claude")
+        self.assertEqual(res.vem_skriver(d, "cloud/sjalvbygge.py"), "codex")
+        self.assertEqual(res.vem_skriver(d, "README.md"), "ingen")
+        self.assertEqual(res.vem_skriver(syntetisk(), "tests/db/selftest.sh"), "delade")
 
     def test_monsteroverlapp(self):
         ja = [("cloud/**", "cloud/a.py"), ("cloud/**", "**"), ("a/*.py", "a/b*"), ("tests/db/**", "tests/*/x.sh"),
@@ -321,6 +407,66 @@ class GitLasning(unittest.TestCase):
         _git(self.rot, "add", "-A")
         _git(self.rot, "commit", "-q", "-m", "pr")
         self.assertEqual(res.tillagda_migrationer(self.rot, "HEAD^1..HEAD"), [337, 338])
+
+    def _commit(self, meddelande):
+        _git(self.rot, "add", "-A")
+        _git(self.rot, "commit", "-q", "-m", meddelande)
+
+    def _skriv_reservationer(self, data):
+        fil = self.rot / "docs" / "zeus" / "RESERVATIONER.json"
+        fil.parent.mkdir(parents=True, exist_ok=True)
+        fil.write_text(json.dumps(data, ensure_ascii=False))
+
+    def test_andrade_och_borttagna_lases(self):
+        m = self.rot / "supabase" / "migrations"
+        (m / "332_a.sql").write_text("-- a\n")
+        (m / "333_b.sql").write_text("-- b\n")
+        self._commit("bas2")
+        (m / "332_a.sql").write_text("-- a ändrad\n")
+        (m / "333_b.sql").unlink()
+        (m / "334_c.sql").write_text("-- c\n")
+        self._commit("pr")
+        self.assertEqual(res.andrade_migrationer(self.rot, "HEAD^1..HEAD"), {"A": [334], "M": [332], "D": [333]})
+
+    def test_pr_prov_faller_i_ci_utan_bas(self):
+        """L3/DL1: utan förälder fäller PR-provet i CI och hoppas över utanför CI."""
+        fel, hoppa = res.pr_prov(self.rot, syntetisk(), "claude/b", ci=True)
+        self.assertIsNone(hoppa)
+        self.assertIn("fetch-depth", " ".join(fel))
+        fel, hoppa = res.pr_prov(self.rot, syntetisk(), "claude/b", ci=False)
+        self.assertEqual(fel, [])
+        self.assertIn("utanför CI", hoppa)
+        self.assertEqual(res.pr_prov(self.rot, syntetisk(), "", ci=True)[0], [])
+
+    def test_pr_prov_faller_i_ci_nar_basens_fil_inte_gar_att_lasa(self):
+        """DL4/DL1: en oläsbar reservationsfil i basen fäller i CI; en fil som inte fanns i basen är inget fel."""
+        self._skriv_reservationer(syntetisk())
+        self._commit("forsta gangen")                       # basen saknar filen: inget fel
+        self.assertEqual(res.pr_prov(self.rot, syntetisk(), "claude/b", ci=True), ([], None))
+        (self.rot / "docs" / "zeus" / "RESERVATIONER.json").write_text("{ inte json")
+        self._commit("trasig bas")
+        self._skriv_reservationer(syntetisk())
+        self._commit("pr")
+        fel, hoppa = res.pr_prov(self.rot, syntetisk(), "claude/b", ci=True)
+        self.assertIsNone(hoppa)
+        self.assertIn("basens RESERVATIONER.json", " ".join(fel))
+
+    def test_pr_prov_kor_agarregeln_och_migrationsregeln(self):
+        """DL1: PR-provet är kopplat till både raderna (basen mot PR:en) och migrationsfilerna."""
+        self._skriv_reservationer(syntetisk())
+        self._commit("bas med fil")
+        efter = syntetisk()
+        efter["migrationer"][1]["gren"] = "codex/a"         # codex skriver om Claudes rad
+        self._skriv_reservationer(efter)
+        self._commit("pr rad")
+        fel, _ = res.pr_prov(self.rot, efter, "codex/a", ci=True)
+        self.assertIn("ändrar gren på migration 333", " ".join(fel))
+        _git(self.rot, "reset", "-q", "--hard", "HEAD^")
+        (self.rot / "supabase" / "migrations" / "333_b.sql").write_text("-- b\n")
+        self._commit("pr fil")
+        fel, _ = res.pr_prov(self.rot, syntetisk(), "codex/a", ci=True)
+        self.assertIn("lägger till migration 333", " ".join(fel))
+        self.assertEqual(res.pr_prov(self.rot, syntetisk(), "claude/b", ci=True), ([], None))
 
     def test_reservationsfilen_i_basen(self):
         self.assertEqual(res.reservationer_i_rev(self.rot, "HEAD^1"), (False, None))   # ingen förälder
