@@ -28,7 +28,7 @@ Avsnittet gäller Codex, Claude Code och varje annan assistent eller bot som arb
 - Tobias: ägare. Sätter mål och budget och ger de ja som listas nedan.
 - Claude Code: samordnar, äger kön och reservationsfilen, bygger inom sina skrivområden, granskar Codex större jobb, mergar och driftsätter.
 - Codex: bygger inom sina skrivområden, granskar Claudes större jobb och lämnar över till Claude för merge och drift.
-- Zeus, systemet: väljer modell i Växeln (modellväxeln i `supabase/functions/vaxel/`) när Zeus bygger sig själv eller ett projekt. Väljer inte mellan Claude Code och Codex.
+- Zeus, systemet: väljer modell i Växeln (modellväxeln i `supabase/functions/vaxel/`) när Zeus bygger sig själv eller ett projekt. Väljer inte mellan Claude Code och Codex. Zeus egen verkställare (`scripts/auto_merge.py`) mergar bara det Zeus själv har byggt, inom det mandat Tobias har gett och på villkoren under "Merge som BK-A" i `docs/zeus/AUTONOMI.md`.
 - Övriga assistenter, modeller och botar har ingen stående roll. De mergar inget och driftsätter inget.
 
 Reservationsfilen `docs/zeus/RESERVATIONER.json` är enda källan för vem som skriver var: migrationsnummer, skrivområden och pågående uppdrag. Ärende #143 är logg.
@@ -40,16 +40,16 @@ Reservationsfilen `docs/zeus/RESERVATIONER.json` är enda källan för vem som s
 3. Granskning sker på exakt slutversion. Större jobb (se `ROLLER.md`) granskas av motparten: Codex granskar Claude och Claude granskar Codex. Övriga ändringar granskas av en fristående granskare utan byggarens kontext. Samma regel står i `docs/zeus/AUTONOMI.md` ("Merge som BK-A"). Byggaren slutgranskar aldrig sitt eget, och granskaren ändrar inte det den granskar.
 4. Claude mergar och driftsätter efter granskarens GODKÄNN på samma slutversion och grön CI (de obligatoriska kontrollerna på GitHub). Övriga villkor under "Merge som BK-A" i `AUTONOMI.md` gäller också.
 5. En migration går i drift bara genom driftflödet, med en post i `supabase/migrations/DRIFT_JA.json` enligt [`docs/zeus/DRIFT.md`](docs/zeus/DRIFT.md).
-6. Filer på C-listan (filerna som alltid kräver Tobias, i [`docs/zeus/AUTONOMI.md`](docs/zeus/AUTONOMI.md)) mergar Tobias, utom där han uttryckligen har gett ett undantag. Undantagen står i `docs/SAMARBETE.md` och `docs/zeus/AGARBESLUT.md`.
-7. Ett ja från Tobias som bara finns i chatten förs in i `docs/zeus/AGARBESLUT.md` med hans ord ordagrant, senast i den PR som använder det.
+6. Ändringar på C-listan (det som aldrig mergas utan Tobias: filerna, migrationerna och inställningarna som listas i [`docs/zeus/AUTONOMI.md`](docs/zeus/AUTONOMI.md)) mergar Tobias, utom där han uttryckligen har gett ett undantag. Ett undantag gäller bara i två fall: det står i `docs/SAMARBETE.md`, som själv står på C-listan, eller det står i `docs/zeus/AGARBESLUT.md` för en namngiven PR och granskaren har ställt raden mot Tobias ordagranna svar och säger det i utlåtandet. `AGARBESLUT.md` är ett protokoll och ger ingen befogenhet i sig.
+7. Ett ja från Tobias som bara finns i chatten förs in i `docs/zeus/AGARBESLUT.md` med hans ord ordagrant, senast i den PR som använder det. Ett ja läses snävt: ett ja till att bygga något är inte ett drift-ja, och ett drift-ja gäller bara den fil vars sha256 det är bundet till.
 
-**Kräver alltid Tobias:** destruktiv SQL; nycklar, konton och hemligheter, som aldrig lämnas i chatt eller repo; pengar som lämnar hans konto och kostnader utöver hans stående ja; budgettak, nödstopp, loopskydd och taktlarm; C-listan utom uttryckliga undantag; drift-ja för en migration som driftflödets klassare inte godkänner som lågrisk; första gången något rör andra människor, till exempel första publiceringen; projektens mandat; byte av roller. Hela listan står i `AUTONOMI.md` (klasserna BK-B och BK-C).
+**Kräver alltid Tobias:** destruktiv SQL; nycklar, konton och hemligheter, som aldrig lämnas i chatt eller repo; pengar som lämnar hans konto och kostnader utöver hans stående ja; budgettak, nödstopp, loopskydd och taktlarm; C-listan utom uttryckliga undantag; drift-ja för en migration som driftflödets klassare inte godkänner som lågrisk; första gången något rör andra människor, till exempel första publiceringen; juridik utöver avtal och villkor; en större riktningsändring av portföljen; projektens mandat; byte av roller. Hela listan står i `AUTONOMI.md` (klasserna BK-B och BK-C), och den gäller före den här sammanfattningen.
 
 **Slut på varje svar:** `Klart.` eller `Inte klart: <vad återstår> – <vem gör det> – <vad Tobias konkret ska göra, om något>.` Inget får återstå utan namngiven ägare.
 
 ## Äldre instruktioner
 
-Texten nedan gäller där den inte säger emot avsnittet ovan. Där den säger att Codex samordnar permanent (ägarbeslut 2026-11-07) eller att läget står i `LAGE.md` är den historik. Säkerhetsreglerna gäller oförändrade.
+Texten nedan gäller där den inte säger emot avsnittet ovan. Den är historik där den säger något av följande: att Codex samordnar permanent (ägarbeslut 2026-11-07); att läget står i `LAGE.md`; att AI-granskning är frivillig också för större jobb (#681), eftersom granskarens GODKÄNN krävs före merge enligt arbetsgången ovan; eller att Zeus-vakten eller en annan bot mergar utan granskarens GODKÄNN. Säkerhetsreglerna gäller oförändrade.
 
 **Ägarbeslut 2026-11-10, roller och definition av klart:** Läs [`docs/zeus/ROLLER.md`](docs/zeus/ROLLER.md) före varje uppdrag. Den anger vilken roll du har just nu (koordinator, byggare eller granskare), vad rollen får och inte får göra, och när ett uppdrag räknas som klart. Avsluta varje svar med `Klart.` eller `Inte klart: <vad> – <vem> – <vad Tobias ska göra>`.
 

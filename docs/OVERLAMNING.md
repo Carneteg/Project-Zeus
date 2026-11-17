@@ -24,7 +24,10 @@ Det här är öppna punkter som någon måste göra något åt. Det är ingen lo
 punkt tas bort när den är klar. Allt som är avslutat ligger i
 `docs/overlamningar/arkiv/`, och historiken finns i git.
 
-**Aktuellt ansvar:** Codex samordnar och bygger permanent enligt Tobias beslut 2026-11-07 16:38.
+**Aktuellt ansvar (från 2026-11-17):** Claude Code samordnar, bygger, mergar och driftsätter; Codex bygger och
+granskar. Gällande ordning står i [`AGENTS.md`](../AGENTS.md), avsnittet "Gällande ordning från 2026-11-17", och i
+[`zeus/ROLLER.md`](zeus/ROLLER.md). Resten av det här stycket är historik:
+Codex samordnar och bygger permanent enligt Tobias beslut 2026-11-07 16:38.
 Codex fördelar avgränsade uppdrag, verifierar mottagning och följer upp resultat. En skrivägare per fil
 gäller; modeller räknas inte aktiva genom enbart en skickad order. Claude gör endast beställda
 läsgranskningar utan stående bygg-, merge- eller driftuppdrag. Kvalitet följer #681 ovan.

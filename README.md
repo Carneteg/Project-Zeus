@@ -36,7 +36,10 @@
 > i överlappande delar i stället för att kapas efter 12 000 tecken. För stora
 > ägarunderlag blir ett uttryckligt läshinder. [Prov och införande](docs/reviews/BASLINJE-AGARUNDERLAG-2026-11-09.md).
 
-> **Aktuella roller:** Codex samordnar och bygger permanent enligt Tobias beslut 2026-11-07 16:38.
+> **Aktuella roller (från 2026-11-17):** Claude Code samordnar, bygger, mergar och driftsätter; Codex bygger och
+> granskar. Gällande ordning står i [`AGENTS.md`](AGENTS.md), avsnittet "Gällande ordning från 2026-11-17", och i
+> [`docs/zeus/ROLLER.md`](docs/zeus/ROLLER.md). Resten av det här stycket är historik:
+> Codex samordnar och bygger permanent enligt Tobias beslut 2026-11-07 16:38.
 > Andra modeller får avgränsade uppdrag med verifierad mottagning och en skrivägare per fil.
 > Claude gör läsgranskningar när de beställs; inga äldre rolltexter startar stående pass.
 > [Riskbaserad kvalitet](docs/zeus/KVALITET.md) enligt #681 gäller: AI-granskning är frivillig,

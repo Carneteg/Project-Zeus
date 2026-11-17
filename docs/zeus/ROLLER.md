@@ -40,7 +40,7 @@ Förtydligat samma dag:
 | Tobias, ägare | Sätter mål och budget. Beställer bygge genom att be Claude Code eller Codex. Ger de ja som alltid kräver ägaren: kostnader, nycklar och konton, C-listan och byte av bemanning | – |
 | Zeus, systemet | Koordinator. Äger uppdragen, både dem till modellerna i Växeln och dem till assistenterna. Väljer själv modell bland alla leverantörer, efter bevis, både när den bygger sig själv och när den bygger ett projekt | Markerar overifierat arbete som lyckat. Ändrar sina egna tak och spärrar. Väljer mellan Claude Code och Codex: det gör ägaren |
 | Claude Code | Bygger det ägaren ber Claude om. Kvalitetsgranskar Codex större jobb | Slutgranskar sitt eget arbete. Ger ja i ägarens ställe |
-| Codex | Bygger det ägaren ber Codex om. Kvalitetsgranskar Claudes större jobb. Äger kön: #143 och `docs/zeus/LAGE.md` | Slutgranskar sitt eget arbete. Ger ja i ägarens ställe. Delar ut uppdrag till andra |
+| Codex | Bygger det ägaren ber Codex om. Kvalitetsgranskar Claudes större jobb. Ägde kön (#143 och `docs/zeus/LAGE.md`) till 2026-11-17; sedan dess äger Claude Code kön, se ändringen överst | Slutgranskar sitt eget arbete. Ger ja i ägarens ställe. Delar ut uppdrag till andra |
 | Kimi och andra modeller i chatt | Ger förslag när ägaren ber om det | Har ingen stående roll. Är inte koordinator. Mergar och installerar inget |
 
 Reglerna gäller roller. Tobias kan byta vem som har en roll utan att något annat ändras.
