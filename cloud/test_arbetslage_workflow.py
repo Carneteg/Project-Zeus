@@ -31,13 +31,20 @@ class ArbetslageWorkflow(unittest.TestCase):
         self.assertIn("if: github.ref == 'refs/heads/main'", self.jobs)
 
     def test_the_sync_follows_ci_and_the_decision_queue(self):
+        # Actions-kostnad punkt 6 (Tobias ja 2026-11-17): synken följer Kontrakt; beslutskön synkar själv i sitt
+        # jobb synk när den har mergat något, i stället för att starta den här workflowen efter varje körning.
         self.assertIn("\n  workflow_run:\n"
-                      "    workflows: ['Kontrakt', 'Zeus ägarbeslut (verkställ ja)']\n"
+                      "    workflows: ['Kontrakt']\n"
                       "    types: [completed]\n", self.header)
         names = {p.name: re.search(r"^name: (.+)$", p.read_text(encoding="utf-8"), re.M).group(1)
                  for p in (ROOT / ".github" / "workflows").glob("*.yml")}
         self.assertIn("Kontrakt", names.values())
-        self.assertEqual(names["zeus-agarbeslut.yml"], "Zeus ägarbeslut (verkställ ja)")
+        agarbeslut = (ROOT / ".github" / "workflows" / "zeus-agarbeslut.yml").read_text(encoding="utf-8")
+        synk = agarbeslut.split("\n  synk:\n", 1)[1]
+        self.assertIn("needs.verkstall.outputs.mergad == 'true'", synk)
+        self.assertIn("group: zeus-arbetslage-synk", synk)
+        self.assertIn("run: python3 scripts/arbetslage_synk.py", synk)
+        self.assertNotIn("--torr", synk)
 
     def test_permissions_and_credentials_are_minimal(self):
         permissions = self.header.split("permissions:", 1)[1].split("concurrency:", 1)[0]
