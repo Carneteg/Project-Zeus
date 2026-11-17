@@ -105,7 +105,7 @@ for s in $R1; do case " $R0 " in *" $s "*) ;; *) fel "$s blev röd med 333" ;; e
 echo "333 OK: 333 två gånger, självtestet 9/9, inga nya röda sviter (${R1:-inga röda})"
 
 # 4. Mutationer: driftens kropp (ur återställningen) för en funktion i taget, och 327:s kommentar och 250:s villkor, var och en i en transaktion som rullas tillbaka.
-awk -v d="$TMP" '/^CREATE OR REPLACE FUNCTION public\./ { n++; f = d "/kropp" n ".sql" } f { print > f } /^end \$function\$$/ { f = "" }' "$A333"
+awk -v d="$TMP" '/^CREATE OR REPLACE FUNCTION public\./ { n++; f = d "/kropp" n ".sql" } f { print > f } /^end \$function\$$/ { close(f); f = "" }' "$A333"
 test "$(ls "$TMP"/kropp*.sql | wc -l)" = 9 || fel "återställningen har inte nio kroppar"
 mut() { printf '%s\n' 'begin;' "$1" "select string_agg(case when ok then '.' else 'R' end, '' order by n) from (select ok, row_number() over () n from zeus_selftest_l_stadning_333()) x;" 'rollback;' \
   | psql -X -q -At -v ON_ERROR_STOP=1 -d "$DB" 2>&1 | tail -1; }
