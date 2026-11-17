@@ -1172,7 +1172,8 @@ class WorkflowKostnad(unittest.TestCase):
 
 def natt(id_, slut, event="schedule", timmar=10, **kw):
     r = {"id": id_, "event": event, "head_branch": "main", "status": "completed", "conclusion": slut,
-         "head_sha": "%040x" % id_,
+         "head_sha": "%040x" % id_, "run_attempt": 1,
+         "html_url": "https://github.com/Carneteg/Project-Zeus/actions/runs/%d" % id_,
          "created_at": (NU - datetime.timedelta(hours=timmar)).isoformat().replace("+00:00", "Z")}
     r.update(kw)
     return r
@@ -1182,11 +1183,11 @@ MAIN = "e" * 40
 
 
 class NattGitHub(FlerGitHub):
-    """FlerGitHub med körningarna av Kontrakt på main per event, eller (kod, svar) för ett fel."""
+    """FlerGitHub med nattkörningarna av Kontrakt på main ({"schedule": [...]}), eller (kod, svar) för ett fel."""
 
-    def __init__(self, prs, natten, pa_main=("ahead",), innehaller="ahead", ref=None):
+    def __init__(self, prs, natten, pa_main=("ahead",), ref=None):
         super().__init__(prs)
-        self.natten, self.pa_main, self.innehaller, self.ref = natten, pa_main, innehaller, ref
+        self.natten, self.pa_main, self.ref = natten, pa_main, ref
 
     def get(self, path):
         if path == "/git/ref/heads/main":
@@ -1195,15 +1196,10 @@ class NattGitHub(FlerGitHub):
         m = re.match(r"^/compare/([0-9a-f]{40})\.\.\.([0-9a-f]{40})$", path)
         if m:
             self.anrop.append(("GET", path))
-            bas, topp = m.groups()
-            if topp != MAIN:   # nattens sha mot den manuella körningens (M1' a)
-                return 200, {"status": self.innehaller}
-            return 200, {"status": self.pa_main[0] if bas != "%040x" % 8 else self.pa_main[-1]}
-        m = re.match(r"^/actions/workflows/kontrakt\.yml/runs\?event=(\w+)&branch=main&status=completed&per_page=1$",
-                     path)
-        if m:
+            return 200, {"status": self.pa_main[0]}
+        if path == "/actions/workflows/kontrakt.yml/runs?event=schedule&branch=main&per_page=1":
             self.anrop.append(("GET", path))
-            svar = self.natten.get(m.group(1), [])
+            svar = self.natten.get("schedule", [])
             return svar if isinstance(svar, tuple) else (200, {"workflow_runs": svar[:1]})
         return super().get(path)
 
@@ -1257,11 +1253,23 @@ class PausVidRodNatt(unittest.TestCase):
             with self.subTest(svar=svar):
                 self.assertIn("kunde inte läsas", self.assert_pausad({"schedule": svar}))
 
-    def test_rod_natt_och_nyare_gron_manuell_korning(self):
-        self.assert_mergad({"schedule": [natt(7, "failure", timmar=10)],
-                            "workflow_dispatch": [natt(8, "success", event="workflow_dispatch", timmar=1)]})
-        self.assert_pausad({"schedule": [natt(7, "failure", timmar=10)],
-                            "workflow_dispatch": [natt(8, "success", event="workflow_dispatch", timmar=12)]})
+    def test_b1_omkord_rod_natt_som_blev_gron_haver(self):
+        """B1: utan workflow_dispatch hävs pausen av en omkörning av den röda nattkörningen (samma id, nytt försök)."""
+        self.assert_mergad({"schedule": [natt(7, "success", run_attempt=2)]})
+        self.assertIn("pausen hävs av nästa gröna nattkörning, eller när Tobias kör om",
+                      self.assert_pausad({"schedule": [natt(7, "failure", run_attempt=2)]}))
+
+    def test_m1_pagaende_eller_koande_natt_pausar(self):
+        """M1: under en omkörning (försök > 1) och under en ny natt räknas ingen äldre natt."""
+        for status in ("in_progress", "queued", "waiting", "pending", "requested"):
+            for forsok in (1, 2):
+                with self.subTest(status=status, forsok=forsok):
+                    ut = self.assert_pausad({"schedule": [natt(7, None, status=status, run_attempt=forsok)]})
+                    self.assertIn("nattkörning 7 pågår eller köar (%s, försök %d)" % (status, forsok), ut)
+        for falt in ({"status": None}, {"status": ""}, {"run_attempt": 0}, {"run_attempt": None},
+                     {"run_attempt": "2"}):
+            with self.subTest(falt=falt):
+                self.assertIn("kunde inte läsas", self.assert_pausad({"schedule": [natt(7, "success", **falt)]}))
 
     def test_claudes_pr_med_tobias_ja_paverkas_inte_men_loggas(self):
         """L2: Claudes PR med Tobias ja mergas också vid röd natt, med en tydlig rad i loggen."""
@@ -1281,23 +1289,41 @@ class PausVidRodNatt(unittest.TestCase):
         self.assertNotIn("mergar ändå", ut.getvalue())
         self.assertFalse([a for a in gh.anrop if a[1].startswith("/actions/")], "natten läses inte i onödan")
 
-    def test_m1_tagg_som_heter_main_haver_inte(self):
-        rod = {"schedule": [natt(7, "failure", timmar=10)],
-               "workflow_dispatch": [natt(8, "success", event="workflow_dispatch", timmar=1)]}
-        self.assert_mergad(rod, pa_main=("ahead", "identical"))
+    def test_m1_natten_maste_finnas_pa_main(self):
+        gron = {"schedule": [natt(7, "success")]}
+        self.assert_mergad(gron, pa_main=("identical",))
         for status in ("diverged", "behind"):
             with self.subTest(status=status):
-                self.assert_pausad(rod, pa_main=("ahead", status))
-        self.assert_pausad({"schedule": [natt(7, "success")]}, pa_main=("diverged",))
+                ut = self.assert_pausad(gron, pa_main=(status,))
+                self.assertIn("som inte finns på main", ut)
+                # L2: en omkörning av samma sha häver inte; raden lovar bara nästa natt.
+                self.assertIn("pausen hävs av nästa gröna nattkörning", ut)
+                for text in ("kör om", "manuell", "workflow_dispatch"):
+                    self.assertNotIn(text, ut)
 
-    def test_m1b_tagg_main_pa_gammal_main_commit_haver_inte(self):
-        """M1' a: den manuella körningen finns på main men saknar den röda nattens sha."""
-        rod = {"schedule": [natt(7, "failure", timmar=10)],
-               "workflow_dispatch": [natt(8, "success", event="workflow_dispatch", timmar=1)]}
-        for status in ("behind", "diverged"):
-            with self.subTest(status=status):
-                self.assert_pausad(rod, innehaller=status)
-        self.assert_mergad(rod, innehaller="identical")
+    def test_l1_natten_far_inte_vara_for_gammal(self):
+        """L1: slutar natten gå räknas inte den sista gröna natten för alltid. Gränsen är 50 timmar."""
+        self.assertEqual(v.NATT_MAX_ALDER, datetime.timedelta(hours=50))
+        self.assert_mergad({"schedule": [natt(7, "success", timmar=50)]})
+        ut = self.assert_pausad({"schedule": [natt(7, "success", timmar=50.01)]})
+        self.assertIn("ingen nattkörning på 50 timmar (senaste: körning 7)", ut)
+        self.assertIn("pausen hävs av nästa gröna nattkörning", ut)
+
+    def test_l2_l3_loggraden_vid_rod_natt(self):
+        """L2/L3: raden nämner varje jobb i Kontrakt och länken till körningen, aldrig en manuell körning."""
+        import yaml
+        jobb = yaml.safe_load((REPO / ".github" / "workflows" / "kontrakt.yml").read_text(encoding="utf-8"))["jobs"]
+        self.assertEqual(v.NATT_JOBB, ", ".join(jobb))
+        ut = self.assert_pausad({"schedule": [natt(7, "failure")]})
+        self.assertIn("körning 7 av Kontrakt på main slutade failure; en röd natt i vilket jobb som helst i Kontrakt "
+                      "(python, sites, databas, vaxel) pausar, och det röda jobbet syns i "
+                      "https://github.com/Carneteg/Project-Zeus/actions/runs/7", ut)
+        self.assertNotIn("manuell", ut)
+        self.assertNotIn("workflow_dispatch", ut)
+        # En oväntad länk skrivs inte ut.
+        ut = self.assert_pausad({"schedule": [natt(7, "failure", html_url="https://example.com/x\nfalsk rad")]})
+        self.assertIn("syns i körningen i GitHub", ut)
+        self.assertNotIn("example.com", ut)
 
     def test_m1b_git_ref_misslyckas_ger_paus(self):
         for ref in ((404, {}), (200, {"ref": "refs/tags/main", "object": {"type": "commit", "sha": MAIN}})):
@@ -1365,12 +1391,12 @@ class PausVidRodNatt(unittest.TestCase):
 
     def test_l1_ingen_natt_efter_inforandet_ger_paus(self):
         self.assert_mergad({}, nu=v.NATT_INFORD_SENAST - datetime.timedelta(seconds=1))
-        self.assertIn("ingen avslutad natt", self.assert_pausad({}, nu=v.NATT_INFORD_SENAST))
+        self.assertIn("ingen nattkörning på main efter 2026-11-24", self.assert_pausad({}, nu=v.NATT_INFORD_SENAST))
 
 
 class KontraktNatten(unittest.TestCase):
-    """Natt och paus (Tobias 2026-11-17): Kontrakt körs varje natt och manuellt på main, med exakt samma jobb som vid
-    push till main. nattlage läser körningarna av just den workflowen (NATT_WORKFLOW) per händelse, inte jobbnamn."""
+    """Natt och paus (Tobias 2026-11-17): Kontrakt körs varje natt på main (schedule), med exakt samma jobb som vid
+    push till main. nattlage läser schedule-körningarna av just den workflowen (NATT_WORKFLOW), inte jobbnamn."""
 
     def setUp(self):
         import yaml
@@ -1382,12 +1408,20 @@ class KontraktNatten(unittest.TestCase):
         self.assertEqual(self.on["push"], {"branches": ["main"]})
         self.assertIn("pull_request", self.on)
         self.assertEqual(self.on["schedule"], [{"cron": "41 2 * * *"}])
-        self.assertIn("workflow_dispatch", self.on)
+
+    def test_b1_ingen_workflow_dispatch(self):
+        """B1 (granskningen av 61da4290): workflow_dispatch kan startas på en PR-gren och lägga nya kontroller med
+        samma namn på PR-headen, utan publiceringsgrinden. Kontrakt startas bara av push till main, pull_request och
+        schedule (som GitHub bara kör på standardgrenen)."""
+        self.assertEqual(set(self.on), {"push", "pull_request", "schedule"})
+        self.assertNotIn("workflow_dispatch", self.on)
+        text = (REPO / ".github" / "workflows" / v.NATT_WORKFLOW).read_text("utf-8")
+        self.assertIsNone(re.search(r"^[^#\n]*workflow_dispatch", text, re.M), "workflow_dispatch utanför en kommentar")
 
     def test_natten_kor_samma_jobb_som_push_till_main(self):
-        """Inget jobb har ett villkor på händelsen: natten och den manuella körningen kör alla jobb, också hela
-        DB-kedjan, och ingen check run på mainheaden blir "skipped". Det enda händelsevillkoret är PR-grinden
-        i python-jobbet, som läser bara det en pull request lägger till."""
+        """Inget jobb har ett villkor på händelsen: natten kör alla jobb, också hela DB-kedjan, och ingen check run
+        på mainheaden blir "skipped". Det enda händelsevillkoret är PR-grinden i python-jobbet, som läser bara det
+        en pull request lägger till."""
         villkor = []
         for namn, jobb in self.wf["jobs"].items():
             self.assertNotIn("if", jobb, namn)

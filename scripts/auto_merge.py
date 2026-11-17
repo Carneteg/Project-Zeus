@@ -11,11 +11,12 @@ Villkoren, i den ordning de prövas:
               rutinmandatet från 253 har bara merge och räcker inte),
               auto-merge inte pausad, en i taget, ordern i Zeus egen cell och granskas, ingen skyddsregel (F36).
               zeus_automerge_besluta prövar samma hinder igen i samma transaktion som beslutet.
-  natten      paus vid röd natt (Tobias 2026-11-17): är den senaste avslutade körningen av Kontrakt med schedule på
-              main röd, och ingen nyare grön manuell körning (workflow_dispatch) finns, prövas ingen kandidat och
-              main tas inte in någonstans (v.nattlage). Varje körning som räknas måste ha en head_sha på main. Ett
-              API-fel ger samma paus (fail-closed); ingen avslutad natt alls ger ingen paus bara före
-              v.NATT_INFORD_SENAST. Tobias manuella merge påverkas inte.
+  natten      paus vid röd natt (Tobias 2026-11-17): är den senaste körningen av Kontrakt med schedule på main röd
+              i något jobb, pågående eller köande, äldre än v.NATT_MAX_ALDER eller på en sha utanför main, prövas
+              ingen kandidat och main tas inte in någonstans (v.nattlage). Pausen hävs av nästa gröna nattkörning
+              eller av en grön omkörning av den röda nattkörningen i GitHub. Ett API-fel ger samma paus
+              (fail-closed); ingen natt alls ger ingen paus bara före v.NATT_INFORD_SENAST. Tobias manuella merge
+              påverkas inte.
   PR:en       öppen, mot main, i Zeus eget repo (ingen fork), på självbyggets gren för just ordern.
   C-listan    ingen ändrad fil (också det gamla namnet vid en flytt) ligger i C-listan (C_LISTA nedan): listan i
               AUTONOMI.md, mergevaktens lista (scripts/merge_vakt.c_traffar) och de strängare tilläggen här (allt
@@ -731,7 +732,7 @@ def kor(gh, skriv, zeus, gren, nu, tur=None):
     kandidater = sorted(zeus.kandidater(), key=_ordning)
     if kandidater:
         # Paus vid röd natt (Tobias 2026-11-17): ingen merge och ingen intagning av main när den senaste natten på
-        # main är röd utan en nyare grön körning, eller när läget inte kunde läsas (fail-closed, v.nattlage).
+        # main inte är klar och grön, eller när läget inte kunde läsas (fail-closed, v.nattlage).
         paus, rad = v.nattlage(gh, nu or datetime.datetime.now(datetime.timezone.utc))
         print("auto-merge: " + rad)
         if paus:

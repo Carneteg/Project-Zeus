@@ -26,8 +26,8 @@ on:
   schedule:
     - cron: '*/10 * * * *'
 
-# Läsrätt på Actions (Tobias 2026-11-17 "883 Ja, paus vid röd natt"): båda skripten läser den senaste avslutade körningen
-# av Kontrakt på main (schedule, workflow_dispatch) före en automatisk merge. Bara läsning; utan den pausas allt.
+# Läsrätt på Actions (Tobias 2026-11-17 "883 Ja, paus vid röd natt"): båda skripten läser den senaste nattkörningen
+# av Kontrakt på main (schedule) före en automatisk merge. Bara läsning; utan den pausas allt.
 permissions:
   contents: write
   pull-requests: write

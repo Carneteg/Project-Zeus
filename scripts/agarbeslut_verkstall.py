@@ -47,8 +47,8 @@ görs om vid varje körning utan sparat läge:
 build.mjs körs med bara PATH, HOME och LC_ALL i miljön. Det är ingen sandlåda: node kan läsa föräldraprocessens
 miljö (till exempel via /proc), därför körs bara mains egen byggfil.
 
-Paus vid röd natt (Tobias 2026-11-17, nattlage nedan): är den senaste avslutade nattkörningen av Kontrakt på main
-röd utan en nyare grön manuell körning, eller går läget inte att läsa, rörs ingen självbyggd PR med ja i den
+Paus vid röd natt (Tobias 2026-11-17, nattlage nedan): är den senaste nattkörningen av Kontrakt på main inte klar
+och grön (röd i något jobb, pågående, för gammal), eller går läget inte att läsa, rörs ingen självbyggd PR med ja i den
 körningen (ingen merge, ingen intagning av main); en PR som redan är mergad rapporteras som förut, och frågan blir
 inte misslyckad på grund av tid medan pausen gäller. Claudes PR:er med Tobias ja verkställs som förut; mergas en sådan
 vid röd natt skrivs raden "röd natt: mergar ändå på Tobias ja #N".
@@ -643,29 +643,37 @@ def ja_fore(gh, efter, nu):
 
 # ---------------------------------------------------------------- paus vid röd natt (Tobias 2026-11-17 "883 Ja, paus vid röd natt")
 
-# Natten kör hela Kontrakt, med hela DB-kedjan, på main (schedule). Är den senaste avslutade nattkörningen röd
-# mergar inget skript automatiskt och ingen gren får main intagen, tills en nyare körning av Kontrakt på main är grön:
-# en grön natt, eller en grön manuell körning (workflow_dispatch) som startade efter den röda natten. Fail-closed: ett
-# fel eller ett oväntat svar från API:t ger paus i den här körningen. Pausen gäller bara de automatiska vägarna;
+# Natten kör hela Kontrakt (jobben python, sites, databas och vaxel) på main, bara med schedule; kontrakt.yml har
+# ingen workflow_dispatch (granskningen av 61da4290, B1). Pausen gäller tills den senaste nattkörningen är klar och
+# grön: rött i vilket jobb som helst pausar. Den hävs av nästa gröna nattkörning, eller av att Tobias kör om den röda
+# nattkörningen i GitHub ("Re-run"): samma körning får då ett nytt försök, och dess slutsats läses här. Fail-closed:
+# ett fel eller ett oväntat svar från API:t ger paus i den här körningen. Pausen gäller bara de automatiska vägarna;
 # Tobias manuella merge påverkas inte.
 #
-# M1 (deltagranskningen av 06d7e1b8): head_branch säger bara refens namn; en workflow_dispatch på en tagg som heter
-# main får också head_branch "main", med en kontrakt.yml som taggen bestämmer. Varje körning som räknas (natten och
-# den manuella hävaren) måste därför ha en head_sha som finns på main: GET /compare/{sha}...{main_sha} ger identical
-# eller ahead, där main_sha läses entydigt ur refs/heads/main (M1' b). En manuell körning häver dessutom bara när
-# dess sha innehåller den röda nattens sha (/compare/{natt}...{manuell} identical eller ahead, M1' a), så att en
-# gammal main-commit inte kan häva. Utan natt (före eller efter L1-datumet) räcker att den finns på main. Allt annat,
-# och varje fel, ger paus.
+# M1 (granskningen av 61da4290): körningen läses utan statusfilter. Pågår eller köar den senaste nattkörningen ger
+# det paus, både vid en omkörning (run_attempt > 1) och vid en ny natt. Att skilja fallen åt skulle kräva ett andra
+# anrop (den senaste avslutade körningen) och ett antagande om att försök 1 aldrig är en omkörning; vinsten vore bara
+# att auto-mergen inte väntar under nattens cirka 40 minuter kring 02:41 UTC, då sällan något väntar på merge.
 #
-# L1: ingen avslutad natt alls ger ingen paus bara före NATT_INFORD_SENAST. Ett fast datum valdes framför att läsa
-# när schedule-triggern kom in i kontrakt.yml: det kräver inget extra API-anrop eller tolkning av historiken (färre
-# felvägar), går att prova exakt och kan inte förlängas av något i repot utom en ändring av den här C-listade filen.
-# Natten körs inom ett dygn efter mergen; datumet ger en veckas marginal för att #883 ska mergas. Efter datumet
-# behandlas en tom lista som en röd natt: paus tills en grön manuell körning på main finns (eller natten kört grönt).
+# M1 (deltagranskningen av 06d7e1b8): nattens head_sha måste finnas på main (GET /compare/{sha}...{main_sha} ger
+# identical eller ahead), där main_sha läses entydigt ur refs/heads/main (M1' b). Annars, och vid varje fel, paus.
+#
+# L1 (granskningen av 61da4290): är den senaste nattkörningen äldre än NATT_MAX_ALDER har natten slutat gå (schemat
+# avstängt, workflowen inaktiverad); det ger paus, så att en gammal grön natt inte räknas för alltid. 50 timmar är två
+# missade nätter plus marginal: en enstaka försenad eller utebliven schemakörning hos GitHub pausar inte.
+#
+# L1 (deltagranskningen av 06d7e1b8): ingen nattkörning alls ger ingen paus bara före NATT_INFORD_SENAST, så att
+# första dygnet efter mergen (innan den första natten har gått) inte pausar allt. Ett fast datum valdes framför att
+# läsa när schedule-triggern kom in i kontrakt.yml: inget extra API-anrop, går att prova exakt och kan bara flyttas
+# genom en ändring av den här C-listade filen. Efter datumet ger en tom lista paus tills en natt har kört grönt.
 NATT_WORKFLOW = "kontrakt.yml"
 NATT_INFORD_SENAST = datetime.datetime(2026, 11, 24, tzinfo=datetime.timezone.utc)
-NATT_HAVS = "hävs av en grön natt eller en grön manuell körning (workflow_dispatch) av Kontrakt på main"
+NATT_MAX_ALDER = datetime.timedelta(hours=50)
+NATT_JOBB = "python, sites, databas, vaxel"
+NATT_HAVS = "hävs av nästa gröna nattkörning, eller när Tobias kör om den röda nattkörningen i GitHub och den blir grön"
+NATT_HAVS_NASTA = "hävs av nästa gröna nattkörning"
 PA_MAIN = ("identical", "ahead")   # /compare/{bas}...{topp}: topp är bas eller ligger efter den
+KORNINGSLANK = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/actions/runs/\d+(/attempts/\d+)?")
 
 
 class Nattfel(Exception):
@@ -680,56 +688,65 @@ def _innehaller(gh, bas, topp):
     return svar.get("status") in PA_MAIN
 
 
-def _senaste_korning(gh, event):
-    """Den senaste avslutade körningen av Kontrakt på main för event, eller None om ingen finns. Nattfel annars."""
-    code, svar = gh.get("/actions/workflows/%s/runs?event=%s&branch=main&status=completed&per_page=1"
-                        % (NATT_WORKFLOW, event))
+def _senaste_natt(gh):
+    """Den senaste nattkörningen av Kontrakt på main (schedule), i vilket läge som helst (inget statusfilter, M1),
+    eller None om ingen finns. Nattfel vid fel eller oväntad form."""
+    code, svar = gh.get("/actions/workflows/%s/runs?event=schedule&branch=main&per_page=1" % NATT_WORKFLOW)
     runs = svar.get("workflow_runs") if code == 200 and isinstance(svar, dict) else None
     if not isinstance(runs, list):
-        raise Nattfel("körningarna (%s) kunde inte läsas (HTTP %s)" % (event, code))
+        raise Nattfel("nattkörningarna kunde inte läsas (HTTP %s)" % code)
     if not runs:
         return None
     r = runs[0]
-    if not isinstance(r, dict) or type(r.get("id")) is not int or r.get("event") != event \
-            or r.get("head_branch") != "main" or r.get("status") != "completed" \
+    if not isinstance(r, dict) or type(r.get("id")) is not int or r.get("event") != "schedule" \
+            or r.get("head_branch") != "main" or not isinstance(r.get("status"), str) or not r["status"] \
+            or type(r.get("run_attempt")) is not int or r["run_attempt"] < 1 \
             or not SHA.fullmatch(str(r.get("head_sha"))):
-        raise Nattfel("oväntat svar för körningarna (%s)" % event)
+        raise Nattfel("oväntat svar för nattkörningarna")
     try:
         t = datetime.datetime.fromisoformat(str(r.get("created_at")).replace("Z", "+00:00"))
     except ValueError:
         raise Nattfel("körningen %d saknar läsbar tid" % r["id"]) from None
     if t.tzinfo is None:
         raise Nattfel("körningen %d saknar läsbar tid" % r["id"])
-    return {"id": r["id"], "conclusion": r.get("conclusion"), "tid": t, "head_sha": r["head_sha"]}
+    url = r.get("html_url")
+    return {"id": r["id"], "status": r["status"], "conclusion": r.get("conclusion"), "tid": t,
+            "head_sha": r["head_sha"], "forsok": r["run_attempt"],
+            "url": url if isinstance(url, str) and KORNINGSLANK.fullmatch(url) else None}
+
+
+def _paus(orsak, havs):
+    return True, ("paus vid röd natt: %s; ingen automatisk merge och ingen intagning av main i den här körningen; "
+                  "pausen %s" % (orsak, havs))
 
 
 def nattlage(gh, nu):
-    """(paus, rad). paus är sant när den senaste avslutade nattkörningen är röd (efter NATT_INFORD_SENAST också när
-    ingen finns) och ingen nyare grön manuell körning på main finns, eller när läget inte kunde läsas (fail-closed).
-    rad är orsaken för loggen."""
+    """(paus, rad). paus är sant när den senaste nattkörningen inte är klar och grön: röd i något jobb, pågående
+    eller köande (M1), äldre än NATT_MAX_ALDER (L1), på en sha utanför main, eller saknad efter NATT_INFORD_SENAST;
+    och när läget inte kunde läsas (fail-closed). rad är orsaken för loggen."""
     try:
         main = main_sha(gh)
         if main is None:
             raise Nattfel("main-headen kunde inte läsas ur refs/heads/main")
-        natt = _senaste_korning(gh, "schedule")
+        natt = _senaste_natt(gh)
         if natt is None:
             if nu < NATT_INFORD_SENAST:
                 return False, "natten (Kontrakt, schedule på main) har ännu inte körts; ingen paus vid röd natt"
-            orsak = "ingen avslutad natt på main efter %s" % NATT_INFORD_SENAST.date().isoformat()
-        elif not _innehaller(gh, natt["head_sha"], main):
-            orsak = "nattkörningen %d gällde %s, som inte finns på main" % (natt["id"], natt["head_sha"][:7])
-        elif natt["conclusion"] == "success":
+            return _paus("ingen nattkörning på main efter %s" % NATT_INFORD_SENAST.date().isoformat(), NATT_HAVS_NASTA)
+        if natt["status"] != "completed":
+            return _paus("nattkörning %d pågår eller köar (%s, försök %d) och räknas först när den är klar"
+                         % (natt["id"], natt["status"], natt["forsok"]), "hävs när den blir klar och grön")
+        if nu - natt["tid"] > NATT_MAX_ALDER:
+            return _paus("ingen nattkörning på %d timmar (senaste: körning %d)"
+                         % (NATT_MAX_ALDER.total_seconds() // 3600, natt["id"]), NATT_HAVS_NASTA)
+        if not _innehaller(gh, natt["head_sha"], main):
+            return _paus("nattkörningen %d gällde %s, som inte finns på main" % (natt["id"], natt["head_sha"][:7]),
+                         NATT_HAVS_NASTA)
+        if natt["conclusion"] == "success":
             return False, "natten är grön (körning %d)" % natt["id"]
-        else:
-            orsak = "körning %d av Kontrakt på main slutade %s" % (natt["id"], natt["conclusion"])
-        manuell = _senaste_korning(gh, "workflow_dispatch")
-        if manuell is not None and manuell["conclusion"] == "success" \
-                and (natt is None or manuell["tid"] > natt["tid"]) and _innehaller(gh, manuell["head_sha"], main) \
-                and (natt is None or _innehaller(gh, natt["head_sha"], manuell["head_sha"])):
-            return False, ("%s, men den manuella körningen %d av Kontrakt på main är grön och nyare; ingen paus"
-                           % (orsak, manuell["id"]))
-        return True, ("paus vid röd natt: %s; ingen automatisk merge och ingen intagning av main i den här "
-                      "körningen; pausen %s" % (orsak, NATT_HAVS))
+        return _paus("körning %d av Kontrakt på main slutade %s; en röd natt i vilket jobb som helst i Kontrakt (%s) "
+                     "pausar, och det röda jobbet syns i %s"
+                     % (natt["id"], natt["conclusion"], NATT_JOBB, natt["url"] or "körningen i GitHub"), NATT_HAVS)
     except Exception as e:  # noqa: BLE001  fail-closed: allt som inte är ett läsbart läge ger paus
         return True, ("paus: nattens läge kunde inte läsas (%s: %s); ingen automatisk merge och ingen intagning av "
                       "main i den här körningen" % (type(e).__name__, e))
