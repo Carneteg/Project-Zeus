@@ -142,11 +142,22 @@ WF_JOBBNYCKLAR = {"name", "runs-on", "permissions", "needs", "if", "steps", "tim
 WF_STEGNYCKLAR = {"name", "id", "if", "uses", "with", "run", "shell", "env", "working-directory",
                   "continue-on-error", "timeout-minutes"}
 WF_RATTIGHETSVARDEN = {"read", "none"}
-WF_RUNNER = re.compile(r"(ubuntu|windows|macos)-[a-z0-9.]+(-arm)?")
+# Exakt GitHubs egna runner-etiketter (Qodo High på #869): ett mönster som ubuntu-* godtog också en self-hosted runner
+# med en sådan etikett. Bara en sträng i listan; listor, group/labels och uttryck ger C.
+WF_RUNNERS = {"ubuntu-latest", "ubuntu-24.04", "ubuntu-22.04", "ubuntu-24.04-arm", "ubuntu-22.04-arm",
+              "windows-latest", "windows-2025", "windows-2022", "macos-latest", "macos-15", "macos-14", "macos-13"}
 # Extern action, pinnad till en full commit-sha (L2); docker:// och lokala ./ är aldrig BK-A.
 WF_USES = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(/[A-Za-z0-9_./-]+)?@[0-9a-f]{40}")
 WF_UTTRYCK = re.compile(r"\$\{\{(.*?)\}\}", re.S)
 WF_FUNKTIONER = {"success", "failure", "always", "cancelled", "contains", "startswith", "endswith"}
+# Skriptinjektion (Qodo Medium på #869): i ett uttryck får bara kontextfält som inte kan bära text från en angripare
+# förekomma. github.event.*, head_ref, base_ref, actor, triggering_actor, inputs, env (kan sättas via GITHUB_ENV),
+# steps/needs-outputs och matrix ger C. vars sätts bara av repots administratörer.
+WF_GITHUB_FALT = {"sha", "ref", "ref_name", "event_name", "repository", "repository_owner", "run_id", "run_number",
+                  "run_attempt", "workflow", "job", "server_url", "api_url"}
+WF_KONTEXT_FALT = {("runner", "os"), ("runner", "arch"), ("job", "status")}
+WF_LITTERALER = {"true", "false", "null"}
+WF_REFERENS = re.compile(r"(?<![A-Za-z0-9_.-])([A-Za-z_][A-Za-z0-9_-]*(?:\s*\.\s*[A-Za-z_][A-Za-z0-9_-]*)*)(\s*\()?")
 
 # Mergevaktens egen kod: en PR som ändrar något av detta får aldrig auto, oavsett vad C-listan ovan säger. Under
 # .github/ är allt egen kod utom en workflow med kanoniskt namn som inte är en grindworkflow (#35).
@@ -314,16 +325,39 @@ def _alla_strangar(nod, ut, nyckel=None):
     return ut
 
 
+def _referens_ok(delar):
+    """Sant bara för en vitlistad kontextreferens (WF_GITHUB_FALT, WF_KONTEXT_FALT, vars.X, steg- och jobbutfall)."""
+    d = [x.lower() for x in delar]
+    if len(d) == 1:
+        return d[0] in WF_LITTERALER
+    if d[0] == "github":
+        return len(d) == 2 and d[1] in WF_GITHUB_FALT
+    if d[0] == "vars":
+        return len(d) == 2
+    if d[0] == "steps":
+        return len(d) == 3 and d[2] in ("outcome", "conclusion")
+    if d[0] == "needs":
+        return len(d) == 3 and d[2] == "result"
+    return len(d) == 2 and (d[0], d[1]) in WF_KONTEXT_FALT
+
+
 def _uttryck_orsak(text, hela=False):
-    """Ett GitHub-uttryck får inte indexera, anropa okända funktioner eller ta hela github-kontexten."""
+    """Ett GitHub-uttryck får inte indexera, anropa okända funktioner eller läsa ett kontextfält utanför
+    vitlistan (skriptinjektion: github.event.*, head_ref, actor, inputs, env, outputs ...)."""
     for u in ([text] if hela else WF_UTTRYCK.findall(text)):
         if "[" in u or "*" in u:
             return "indexering i ett uttryck"
-        for f in re.findall(r"([A-Za-z_][A-Za-z0-9_]*)\s*\(", u):
-            if f.lower() not in WF_FUNKTIONER:
-                return "funktionen %s i ett uttryck" % f
-        if re.search(r"\bgithub\b(?!\s*\.\s*[A-Za-z_])", u, re.I):
-            return "hela github-kontexten i ett uttryck"
+        utan = re.sub(r"'(?:[^']|'')*'", "''", u)
+        if utan.count("'") % 2 or '"' in utan or "`" in utan:
+            return "sträng i ett uttryck som inte kan prövas"
+        for m in WF_REFERENS.finditer(utan):
+            delar = [x.strip() for x in m.group(1).split(".")]
+            if m.group(2):
+                if len(delar) != 1 or delar[0].lower() not in WF_FUNKTIONER:
+                    return "funktionen %s i ett uttryck" % m.group(1)
+                continue
+            if not _referens_ok(delar):
+                return "kontexten %s i ett uttryck (kan bära text från en angripare)" % ".".join(delar)
     return None
 
 
@@ -419,7 +453,7 @@ def _struktur_orsak(data, namn, alla):
             return "jobb som inte är en mappning"
         if set(jobb) - WF_JOBBNYCKLAR:
             return "jobbet %s har %s" % (jid, ", ".join(sorted(map(str, set(jobb) - WF_JOBBNYCKLAR))))
-        if not isinstance(jobb.get("runs-on"), str) or not WF_RUNNER.fullmatch(jobb["runs-on"]):
+        if not isinstance(jobb.get("runs-on"), str) or jobb["runs-on"] not in WF_RUNNERS:
             return "jobbet %s körs inte på en GitHub-värd runner" % jid
         if "permissions" in jobb and (o := _rattigheter_orsak(jobb["permissions"])):
             return o

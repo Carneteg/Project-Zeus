@@ -702,6 +702,30 @@ BYPASS = {
         "    runs-on:", "    concurrency:\n      group: zeus-merge-vakt-${{ github.sha }}\n      cancel-in-progress: true\n"
                        "    runs-on:"),
     "concurrency zeus-aterstall (B2)": VANLIG_WF.replace("jobs:\n", "concurrency: zeus-aterstall\njobs:\n"),
+    # Qodo High på #869: bara GitHubs egna runner-etiketter.
+    "runs-on ubuntu-custom (Qodo)": VANLIG_WF.replace("runs-on: ubuntu-latest", "runs-on: ubuntu-custom"),
+    "runs-on ubuntu-24.04-large (Qodo)": VANLIG_WF.replace("runs-on: ubuntu-latest", "runs-on: ubuntu-24.04-large"),
+    "runs-on som lista (Qodo)": VANLIG_WF.replace("runs-on: ubuntu-latest", "runs-on: [ubuntu-latest]"),
+    "runs-on labels (Qodo)": VANLIG_WF.replace("runs-on: ubuntu-latest", "runs-on: {labels: [ubuntu-latest]}"),
+    "runs-on uttryck (Qodo)": VANLIG_WF.replace("runs-on: ubuntu-latest", "runs-on: ${{ vars.RUNNER }}"),
+    # Qodo Medium på #869: skriptinjektion via kontexter som kan bära text från en angripare.
+    "head_commit.message i run (Qodo)": VANLIG_WF + "      - run: echo \"${{ github.event.head_commit.message }}\"\n",
+    "pull_request.title i run (Qodo)": VANLIG_WF + "      - run: echo '${{ github.event.pull_request.title }}'\n",
+    "head_ref i run (Qodo)": VANLIG_WF + "      - run: git checkout ${{ github.head_ref }}\n",
+    "head_ref i env (Qodo)": VANLIG_WF + "        env:\n          G: ${{ github.head_ref }}\n",
+    "base_ref i with (Qodo)": VANLIG_WF.replace("          persist-credentials: false\n",
+                                                "          persist-credentials: false\n          ref: ${{ github.base_ref }}\n"),
+    "actor (Qodo)": VANLIG_WF + "      - run: echo ${{ github.actor }}\n",
+    "triggering_actor (Qodo)": VANLIG_WF + "      - run: echo ${{ github.triggering_actor }}\n",
+    "github.event i if (Qodo)": VANLIG_WF.replace("      - run: python3",
+                                                  "      - if: github.event.pull_request.title != ''\n        run: python3"),
+    "inputs (Qodo)": VANLIG_WF + "      - run: echo ${{ inputs.x }}\n",
+    "env-kontexten (Qodo)": VANLIG_WF + "      - run: echo ${{ env.X }}\n",
+    "steps outputs (Qodo)": VANLIG_WF + "      - run: echo ${{ steps.a.outputs.x }}\n",
+    "needs outputs (Qodo)": VANLIG_WF + "      - run: echo ${{ needs.a.outputs.x }}\n",
+    "matrix (Qodo)": VANLIG_WF + "      - run: echo ${{ matrix.x }}\n",
+    "runner.name (Qodo)": VANLIG_WF + "      - run: echo ${{ runner.name }}\n",
+    "github med mellanslag (Qodo)": VANLIG_WF + "      - run: echo ${{ github . event . x }}\n",
     # L-ny-1: permissions-värden som inte är strängar.
     "permissions-värde som lista": VANLIG_WF.replace("contents: read", "contents: [read]"),
     "permissions-värde som mappning på jobbnivå": VANLIG_WF.replace(
@@ -804,6 +828,31 @@ class WorkflowUndantag(unittest.TestCase):
         """L-ny-2: en helt ny workflow har alltid permissions: i patchen och blir därför C (en fråga till Tobias)."""
         patch = "@@ -0,0 +1,%d @@\n" % len(VANLIG_WF.splitlines()) + "".join("+" + r + "\n" for r in VANLIG_WF.splitlines())
         self.assertIn("permissions", v.workflow_orsak(wf(status="added", patch=patch), VANLIG_WF, alla()))
+
+    @KRAV_YAML
+    def test_runner_och_skriptinjektion_ar_c_strukturellt(self):
+        """Qodo på #869 (04ed7a27): runs-on utanför GitHubs etiketter och kontexter som kan bära text från en
+        angripare ger C av strukturen ensam (råtextskydden avstängda)."""
+        for vad, text in BYPASS.items():
+            if "(Qodo)" not in vad:
+                continue
+            with self.subTest(vad=vad), mock.patch.object(v, "RA_ESCAPE", INGEN), \
+                    mock.patch.object(v, "RA_CITERAD_NYCKEL", INGEN), mock.patch.object(v, "PATCH_RATTIGHET", INGEN):
+                o = orsak(text)
+                self.assertIsNotNone(o, vad)
+                self.assertTrue("runner" in o or "kontexten" in o, o)
+        self.assertNotIn("ubuntu-custom", v.WF_RUNNERS)
+
+    @KRAV_YAML
+    def test_sakra_kontexter_och_runners_ar_a(self):
+        for falt in sorted(v.WF_GITHUB_FALT):
+            with self.subTest(falt=falt):
+                self.assertIsNone(orsak(VANLIG_WF + "      - run: echo ${{ github.%s }}\n" % falt))
+        for runner in sorted(v.WF_RUNNERS):
+            with self.subTest(runner=runner):
+                self.assertIsNone(orsak(VANLIG_WF.replace("runs-on: ubuntu-latest", "runs-on: " + runner)))
+        self.assertIsNone(orsak(VANLIG_WF + "      - if: github.event_name == 'push' && runner.os == 'Linux'\n"
+                                            "        run: echo ${{ steps.a.outcome }} ${{ 1 == 2 }}\n"))
 
     def test_utan_pyyaml_ar_varje_workflow_c(self):
         with mock.patch.object(v, "yaml", None):
