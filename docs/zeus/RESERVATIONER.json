@@ -108,7 +108,7 @@
     },
     {
       "id": "pr-883",
-      "vad": "CI-delning av databasjobbet, ingen migration",
+      "vad": "CI: nattkörning av hela Kontrakt och paus vid röd natt, ingen migration",
       "kedjesteg": "K0",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
