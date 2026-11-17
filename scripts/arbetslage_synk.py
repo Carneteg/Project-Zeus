@@ -17,8 +17,8 @@ Källor:
     har startat väntar på CI. Grön CI kräver dessutom exakt granskning och avstämt beslutsunderlag.
   - docs/arbetslage.json: steg som inte är PR:er (drift, beslut, kommande arbete), samma fält.
 
-Skriver en ögonblicksbild med zeus_arbetslage_synk (service_role). Körs när CI (Kontrakt) eller
-beslutskön blir klar, alltså efter varje push, PR och merge, och varje timme som reserv, med
+Skriver en ögonblicksbild med zeus_arbetslage_synk (service_role). Körs när CI (Kontrakt) blir klar,
+alltså efter varje push, PR och merge, när beslutskön har mergat något, och varje timme som reserv, med
 GitHubs egen token (GITHUB_TOKEN) och SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY. Inga värden skrivs ut.
 Alla öppna PR:er hämtas sida för sida, och stängda tills sjudygnsgränsen passerats. Bilden har högst
 200 rader (databasens tak): öppna PR:er och steg tas alltid med, och de senast mergade fyller resten.
@@ -35,6 +35,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -221,12 +222,14 @@ def hamta_github(repo: str, token: str, nu: dt.datetime | None = None, get=None)
         return bool(sista) and dt.datetime.fromisoformat(sista.replace("Z", "+00:00")) < grans
     stangda = _sidor(f"{bas}?state=closed&sort=updated&direction=desc", token, get, for_gammal)
     prs = {int(p["number"]): p for p in stangda + oppna}
-    checks = {}
-    for nr, pr in prs.items():
-        if pr.get("state") == "open":
-            sha = urllib.parse.quote(pr["head"]["sha"])
-            checks[nr] = cockpit_atgarder.pages(f"https://api.github.com/repos/{repo}/commits/{sha}/check-runs",
-                                                token, get, "check_runs")
+    oppen = [nr for nr, pr in prs.items() if pr.get("state") == "open"]
+
+    def kontroller(nr):
+        sha = urllib.parse.quote(prs[nr]["head"]["sha"])
+        return cockpit_atgarder.pages(f"https://api.github.com/repos/{repo}/commits/{sha}/check-runs",
+                                      token, get, "check_runs")
+    # Punkt 6: parallellt (cockpit_atgarder.parallellt); samma anrop och samma resultat som en seriell loop.
+    checks = dict(zip(oppen, cockpit_atgarder.parallellt(kontroller, oppen)))
     return list(prs.values()), checks
 
 
@@ -250,6 +253,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     steg = json.loads(STEG_FIL.read_text(encoding="utf-8")).get("steg", []) if STEG_FIL.exists() else []
     nu = dt.datetime.now(dt.timezone.utc)
+    start = time.monotonic()
     prs, checks = hamta_github(repo, token, nu)
     rader = ogonblicksbild(prs, checks, steg, nu)
     if repo != cockpit_atgarder.REPO:
@@ -257,6 +261,7 @@ def main(argv: list[str] | None = None) -> int:
     sparade = () if args.torr else cockpit_atgarder.tracked_prs()
     underlag = cockpit_atgarder.collect(prs, checks, token, _get, nu, sparade)
     rader = [cockpit_atgarder.apply_to_row(r, underlag[r['pr']]) if r.get('pr') in underlag else r for r in rader]
+    lasning = time.monotonic() - start
     if args.torr:
         print(json.dumps(rader, ensure_ascii=False, indent=1))
         return 0
@@ -273,6 +278,9 @@ def main(argv: list[str] | None = None) -> int:
                      nasta='Öppna Cockpit: granskningsbevis, befintligt ja och konkret åtgärd visas där.')
     svar = skriv(rader)
     print(f"arbetsläget: {svar.get('skrivna')} rader skrivna, {svar.get('borttagna')} borttagna")
+    # Punkt 6: tiderna i loggen, så att veckorapporten kan se att synken håller sig under en debiterad minut.
+    print(f"tider: GitHub {lasning:.1f} s ({len(underlag)} PR:er), avstämning och skrivning "
+          f"{time.monotonic() - start - lasning:.1f} s")
     return 0
 
 

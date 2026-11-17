@@ -11,6 +11,7 @@ import os
 import re
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 from merge_vakt import c_traffar, merge_identity
 import kvalitet
@@ -226,12 +227,32 @@ def tracked_prs():
     return {r["pr_nummer"] for r in rows}
 
 
+# Actions-kostnad punkt 6 (2026-11-17): läsningarna görs parallellt så att synken håller sig under en debiterad
+# minut. Varje PR läses som förut (samma anrop, samma andra läsning som staket); bara väntan på nätet överlappar.
+# Resultatet har samma nycklar i samma ordning som en seriell läsning. 8 samtidiga GET ligger långt under GitHubs
+# gränser (100 samtidiga, 900 punkter per minut; en synk gör cirka 300 GET).
+PARALLELLA = 8
+
+
+def parallellt(fn, poster, workers=None):
+    """[fn(x) for x in poster], med upp till workers (PARALLELLA) samtidiga anrop. Ett fel kastas som i en loop."""
+    poster = list(poster)
+    workers = PARALLELLA if workers is None else workers
+    if workers <= 1 or len(poster) <= 1:
+        return [fn(x) for x in poster]
+    with ThreadPoolExecutor(max_workers=min(workers, len(poster))) as pool:
+        return list(pool.map(fn, poster))
+
+
 def collect(prs, checks, token, get, now, tracked=()):
     """Historic unrelated merges are never inferred to be deployments."""
     selected = {int(p["number"]): p for p in prs if p.get("state") == "open" or int(p["number"]) in tracked}
-    for nr in set(tracked) - selected.keys():
-        selected[nr] = get(f"{ROOT}/pulls/{nr}", token)
-    return {nr: evidence(p, checks.get(nr, []), token, get, now) for nr, p in selected.items()}
+    saknade = sorted(set(tracked) - selected.keys())
+    for nr, pr in zip(saknade, parallellt(lambda n: get(f"{ROOT}/pulls/{n}", token), saknade)):
+        selected[nr] = pr
+    items = list(selected.items())
+    bevis = parallellt(lambda np: evidence(np[1], checks.get(np[0], []), token, get, now), items)
+    return {nr: b for (nr, _), b in zip(items, bevis)}
 
 
 def publish(items, send=rpc):
