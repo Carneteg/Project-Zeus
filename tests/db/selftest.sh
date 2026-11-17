@@ -296,6 +296,7 @@ m303=""
 m319=""
 m320=""
 m322=""
+m325=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # Preserve historical source mutations; verify the new accounting contract at the end.
@@ -326,6 +327,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "320_cockpit_fraga_uppfoljning.sql" ]; then m320="$f"; continue; fi
   # 322 (nattkörningens isolering) tar in hela självtestkatalogen och kräver 319; den prövas allra sist (se slutet).
   if [ "$(basename "$f")" = "322_natt_isolering.sql" ]; then m322="$f"; continue; fi
+  # 325 (robusta självtester) ersätter självtester som 276, 279 och 303 har lappat och kräver driftens källor; den
+  # prövas sist, i en kastbar kopia med 303 (tests/db/robusta_sjalvtester_325.sh).
+  if [ "$(basename "$f")" = "325_robusta_sjalvtester.sql" ]; then m325="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2124,6 +2128,11 @@ if ! sh "$DIR/github_prisrad_323.sh"; then echo "prov 323 misslyckades" >&2; fai
 # mot en andra körning, återställningen och en ny körning (tests/db/natt_isolering_322.sh).
 if [ -z "$m322" ]; then echo "322 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/natt_isolering_322.sh" "$DB" "$m322" "$REPO" "$m319" "$m299" "$m320"; then echo "prov 322 misslyckades" >&2; fail=1; fi
+# 325: robusta självtester. I en kastbar kopia med 303 som i drift: driftens tolv källor, okänd källa och ändrad ACL
+# stoppar, driftläget 2026-11-16/17 gör femton sviter röda, 325 två gånger gör dem gröna, mutationer i test 16,
+# återställningen, återställningen igen och 325 igen (tests/db/robusta_sjalvtester_325.sh).
+if [ -z "$m325" ] || [ -z "$m303" ]; then echo "325 eller 303 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/robusta_sjalvtester_325.sh" "$DB" "$m303"; then echo "prov 325 misslyckades" >&2; fail=1; fi
 exit $fail ) >"$PAR/315-322.log" 2>&1 &
 parallella="$parallella 315-322:$!"
 parallella_klara
