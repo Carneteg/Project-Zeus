@@ -7,6 +7,7 @@ Workflowet kör föregående betrodda revision; ny kod bedömer inte sin egen me
 Inget skript här mergar, svarar ja eller ändrar GitHub-skyddsregler.
 DB274 krävs för kvalitetskvitton; DB277 för den headbundna manuella Cockpit-vägen.
 """
+import base64
 import fnmatch
 import datetime as dt
 import json
@@ -14,6 +15,7 @@ import os
 import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 
 try:
@@ -81,11 +83,46 @@ C_NAMN = ("*secret*", "*hemlig*", "*nyckel*", "*vault*", "*credential*", ".env",
           ".pypirc")
 C_NYCKEL_DEL = re.compile(r"(^|[_.\-])keys?([_.\-]|$)")
 # Undantaget från mappregeln för supabase/migrations/ (beslut 2026-11-06 i granskningen av #578): exakt den här
-# sökvägen, så att ett kvitto (STATUS.json, docs/reviews/, kartan) kan vara BK-A. Inget prefix, inget mönster, ingen
+# sökvägen, så att ett kvitto (STATUS.json, docs/reviews/, kartan) kan vara BK-A. Inget prefix, inget regel, ingen
 # flytt till eller från en annan fil. Allt annat under supabase/migrations/ och supabase/functions/ står i C-listan.
 STATUS_UNDANTAG = "supabase/migrations/STATUS.json"
 
-# Mergevaktens egen kod: en PR som ändrar något av detta får aldrig auto, oavsett vad C-listan ovan säger.
+# Undantaget för workflows (#35; Tobias 2026-11-16 "workflows ingår också", docs/zeus/AUTONOMI.md C-listan och
+# docs/SAMARBETE.md "Workflows"): en ändring av en vanlig workflow direkt under .github/workflows/ är BK-A. Allt annat
+# under .github/ (CODEOWNERS, lokala actions, .github/scripts/, okända filer) står kvar i C via C_MAPPAR. Fail-closed:
+# en workflow är BK-A bara när workflow_orsak har prövat namnet, ändringen (patch) och hela innehållet på main och
+# inget hinder finns. Utan innehåll (c_orsak med bara en sökväg) är varje workflow C.
+WORKFLOWS = ".github/workflows/"
+WORKFLOW_NAMN = re.compile(r"^\.github/workflows/([a-z0-9][a-z0-9_-]*)\.ya?ml$")
+# Grindar för Claudes eget mandat, exakt listan i SAMARBETE.md ("ingen agent får ändra den grind den själv står under").
+GRIND_WORKFLOWS = ("zeus-drift-godkand", "zeus-merge-vakt", "zeus-agarbeslut", "zeus-aterstall")
+# Strängare än listan (vid tvekan C, samma princip): de workflows som ger de obligatoriska kontrollerna
+# (kvalitet.REQUIRED) och kvalitetsanalysen (kvalitet.ANALYS) som mergen själv prövas mot.
+KONTROLL_WORKFLOWS = ("kontrakt", "zeus-quality")
+# Hemligheter, nycklar och rättigheter i en workflow ("varje ändring som rör hur hemligheter eller nycklar hanteras"):
+# träff i den ändrade texten eller någonstans i filen ger C. Medvetet brett; ett falskt C kostar bara en fråga.
+WORKFLOW_HINDER = (
+    ("hemligheter", re.compile(r"secrets|token|api[_-]?key|passw|private[_-]?key|credential|nyckel|hemlig|vault"
+                               r"|ssh[_-]?key|\.pem\b", re.I)),
+    ("rättigheter (write, read-all, id-token)", re.compile(r"\bwrite\b|write-all|read-all|id-token", re.I)),
+    ("privilegierad utlösare", re.compile(r"pull_request_target|workflow_run|issue_comment|repository_dispatch", re.I)),
+    ("skyddad miljö (environment:)", re.compile(r"\benvironment\b", re.I)),
+    ("cache (kan förgifta privilegierade workflows)", re.compile(r"actions/cache|\bcache\b", re.I)),
+    ("lokal action eller anropad workflow (uses: ./)", re.compile(r"uses\s*:\s*['\"]?\.{1,2}/", re.I)),
+    ("egen runner (self-hosted)", re.compile(r"self-hosted", re.I)),
+)
+# Det säkra valet för actions/checkout räknas inte som hantering av nycklar (exakt värdet false, inget annat).
+SAKER_CHECKOUT = re.compile(r"persist-credentials\s*:\s*false\b", re.I)
+# Uttryckliga rättigheter överst krävs: utan dem får GITHUB_TOKEN repots standardrättigheter, som kan vara write.
+WORKFLOW_RATTIGHETER = re.compile(r"^permissions\s*:", re.M)
+# En ändring av en permissions-rad (tillagd eller borttagen) är C oavsett värde: en höjning syns inte alltid på raden.
+# Också en ändrad rad för en enskild rättighet (contents:, actions: ...), oavsett värde.
+PATCH_RATTIGHET = re.compile(r"^[+-](?![+-]).*\bpermissions\b|^[+-](?![+-])\s*(actions|attestations|checks|contents"
+                             r"|deployments|discussions|id-token|issues|models|packages|pages|pull-requests"
+                             r"|repository-projects|security-events|statuses)\s*:", re.M | re.I)
+
+# Mergevaktens egen kod: en PR som ändrar något av detta får aldrig auto, oavsett vad C-listan ovan säger. Under
+# .github/ är allt egen kod utom en workflow med kanoniskt namn som inte är en grindworkflow (#35).
 EGEN_KOD_MAPPAR = (".github/",)
 EGEN_KOD_FILER = ("scripts/merge_vakt.py", "supabase/migrations/217_larm_utanfor_flodet.sql",
                   "supabase/migrations/246_mergevakt_bk_a.sql", "scripts/kvalitet.py",
@@ -177,12 +214,61 @@ def hitta_pr(gh, sha):
 
 # ---------------------------------------------------------------- 246: bedömningen
 
-def c_orsak(path):
-    """None om filen inte står i C-listan, annars orsaken."""
+def workflow_namn_orsak(path):
+    """Namnprövningen för undantaget (#35): None om sökvägen är en vanlig workflow, annars orsaken. Exakt namn, gemener,
+    direkt under .github/workflows/; en grindworkflow, en kontrollworkflow eller ett okänt namn är C."""
+    if not isinstance(path, str):
+        return "ogiltig sökväg"
+    m = WORKFLOW_NAMN.match(path)
+    if not m:
+        return "C-listan: %s (inte en workflow med känt namn)" % WORKFLOWS
+    if m.group(1) in GRIND_WORKFLOWS:
+        return "C-listan: grindworkflow för Claudes mandat (SAMARBETE.md)"
+    if m.group(1) in KONTROLL_WORKFLOWS:
+        return "C-listan: workflow som ger mergens obligatoriska kontroller"
+    for d in path.split("/"):
+        if any(fnmatch.fnmatchcase(d, n) for n in C_NAMN) or C_NYCKEL_DEL.search(d):
+            return "C-listan: hemligheter och nycklar"
+    return None
+
+
+def workflow_orsak(fil, innehall):
+    """None om en ändring av en workflow får mergas som BK-A (#35), annars orsaken. fil är GitHubs post för ändringen
+    (filename, status, previous_filename, patch), innehall hela filen efter ändringen (str) eller None om den inte
+    kunde läsas. Allt som inte uttryckligen håller blir C."""
+    if not isinstance(fil, dict):
+        return "C-listan: %s (ändringen saknas)" % WORKFLOWS
+    namn = fil.get("filename")
+    o = workflow_namn_orsak(namn)
+    if o:
+        return o
+    if fil.get("previous_filename") is not None or fil.get("status") not in ("added", "modified"):
+        return "C-listan: %s (flytt, borttagning eller okänd ändring)" % WORKFLOWS
+    patch = fil.get("patch")
+    if not isinstance(patch, str) or not patch.strip():
+        return "C-listan: %s (ändringen kunde inte läsas)" % WORKFLOWS
+    if not isinstance(innehall, str) or not innehall.strip():
+        return "C-listan: %s (innehållet kunde inte läsas)" % WORKFLOWS
+    if PATCH_RATTIGHET.search(patch):
+        return "C-listan: workflow som ändrar permissions"
+    if not WORKFLOW_RATTIGHETER.search(innehall):
+        return "C-listan: workflow utan uttryckliga permissions överst"
+    texter = (SAKER_CHECKOUT.sub("", patch), SAKER_CHECKOUT.sub("", innehall))
+    for vad, regel in WORKFLOW_HINDER:
+        if any(regel.search(t) for t in texter):
+            return "C-listan: workflow med " + vad
+    return None
+
+
+def c_orsak(path, fil=None, innehall=None):
+    """None om filen inte står i C-listan, annars orsaken. En workflow prövas med workflow_orsak bara när ändringen
+    (fil) finns; med bara en sökväg är den C."""
     if not isinstance(path, str) or not path.strip():
         return "ogiltig sökväg"
     p = path.strip()
     lag = p.lower()
+    if fil is not None and fil.get("filename") == path and lag.startswith(WORKFLOWS):
+        return workflow_orsak(fil, innehall)
     for m in C_MAPPAR:
         if lag.startswith(m.lower()):
             return "C-listan: " + m
@@ -200,6 +286,8 @@ def egen_kod(filer):
     for f in filer:
         for namn in {f.get("filename"), f.get("previous_filename")} - {None}:
             lag = namn.strip().lower()
+            if lag.startswith(WORKFLOWS) and not workflow_namn_orsak(namn):
+                continue
             if lag.startswith(EGEN_KOD_MAPPAR) or lag in EGEN_KOD_FILER:
                 ut.add(namn)
     return sorted(ut)
@@ -210,16 +298,42 @@ def kvitto_undantag(f):
     return f.get("filename") == STATUS_UNDANTAG and f.get("previous_filename") in (None, STATUS_UNDANTAG)
 
 
-def c_traffar(filer):
+def c_traffar(filer, innehall=None):
+    """C-listans träffar för GitHubs filposter. innehall: {sökväg: hela filen på main} för workflows; utan det (eller
+    utan sökvägen där) är varje workflow C."""
     traffar = []
     for f in filer:
         for namn in {f.get("filename"), f.get("previous_filename")} - {None}:
             if namn == STATUS_UNDANTAG and kvitto_undantag(f):
                 continue
-            o = c_orsak(namn)
+            if innehall is not None and namn == f.get("filename") and namn in innehall:
+                o = c_orsak(namn, f, innehall[namn])
+            else:
+                o = c_orsak(namn)
             if o:
                 traffar.append("%s: %s" % (namn, o))
     return sorted(set(traffar))
+
+
+def workflow_innehall(gh, filer, ref):
+    """{sökväg: text} på exakt ref för varje fil som kan vara en vanlig workflow; None där den inte kunde läsas."""
+    ut = {}
+    for f in filer:
+        namn = f.get("filename")
+        if not isinstance(namn, str) or namn in ut or workflow_namn_orsak(namn):
+            continue
+        ut[namn] = None
+        try:
+            code, svar = gh.get("/contents/%s?ref=%s" % (urllib.parse.quote(namn, safe="/"), ref))
+        except Exception:  # noqa: BLE001 - ett läsfel ger C, aldrig BK-A
+            continue
+        if code == 200 and isinstance(svar, dict) and svar.get("type") == "file" and svar.get("path") == namn \
+                and svar.get("encoding") == "base64" and isinstance(svar.get("content"), str):
+            try:
+                ut[namn] = base64.b64decode(svar["content"], validate=False).decode("utf-8")
+            except (ValueError, UnicodeDecodeError):
+                ut[namn] = None
+    return ut
 
 
 def ci_lage(runs, statusar):
@@ -356,7 +470,8 @@ def bedom(gh, sha, nr, pr):
         # Också filerna i själva merge-commiten (det som kom in på main), om de skiljer sig från PR:ens.
         if isinstance(commit, dict):
             filer += [f for f in commit.get("files") or [] if isinstance(f, dict)]
-        ut["c_lista"] = c_traffar(filer)
+        # #35: en vanlig workflow prövas mot sitt innehåll på main (merge-commiten), inte bara mot namnet.
+        ut["c_lista"] = c_traffar(filer, workflow_innehall(gh, filer, sha))
         if ut["c_lista"]:
             skal.append("filer i C-listan")
         ut["egen_kod"] = egen_kod(filer)

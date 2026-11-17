@@ -565,5 +565,137 @@ class BkA(unittest.TestCase):
             self.assertIsNone(v.c_orsak(ok), ok)
 
 
+# ---------------------------------------------------------------- #35: undantaget för workflows
+
+VANLIG_WF = """name: Lint
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pyflakes cloud/
+"""
+WF_PATCH = "@@ -1 +1 @@\n-# a\n+# b"
+
+
+def wf(namn=".github/workflows/zeus-lint.yml", status="modified", patch=WF_PATCH, **extra):
+    return dict({"filename": namn, "status": status, "patch": patch}, **extra)
+
+
+def innehall_svar(namn, text, ref=SHA):
+    import base64
+    return {("GET", GH + "/contents/%s?ref=%s" % (namn, ref)): (200, {
+        "type": "file", "path": namn, "encoding": "base64", "content": base64.b64encode(text.encode()).decode()})}
+
+
+class WorkflowUndantag(unittest.TestCase):
+    """Tobias 2026-11-16 "workflows ingår också" (AUTONOMI.md C-listan, SAMARBETE.md Workflows): en vanlig workflow
+    är BK-A, grindworkflowsen, hemligheter och rättigheter är C, och allt okänt är C."""
+
+    def test_vanlig_workflow_ar_a(self):
+        self.assertIsNone(v.c_orsak(".github/workflows/zeus-lint.yml", wf(), VANLIG_WF))
+        self.assertIsNone(v.workflow_orsak(wf(status="added", patch="@@ -0,0 +1 @@\n+x"), VANLIG_WF))
+        self.assertEqual(v.c_traffar([wf()], {".github/workflows/zeus-lint.yml": VANLIG_WF}), [])
+        self.assertEqual(v.egen_kod([wf()]), [])
+
+    def test_varje_grindworkflow_ar_c(self):
+        for stam in ("zeus-drift-godkand", "zeus-merge-vakt", "zeus-agarbeslut", "zeus-aterstall"):
+            for ext in (".yml", ".yaml"):
+                namn = ".github/workflows/" + stam + ext
+                with self.subTest(namn=namn):
+                    self.assertIn("grindworkflow", v.c_orsak(namn, wf(namn), VANLIG_WF))
+                    self.assertTrue(v.c_traffar([wf(namn)], {namn: VANLIG_WF}))
+                    self.assertEqual(v.egen_kod([wf(namn)]), [namn])
+        # De som ger mergens obligatoriska kontroller och kvalitetsanalysen: C (strängare än listan).
+        for namn in (".github/workflows/kontrakt.yml", ".github/workflows/zeus-quality.yml"):
+            self.assertIsNotNone(v.c_orsak(namn, wf(namn), VANLIG_WF), namn)
+
+    def test_hemligheter_och_rattigheter_ar_c(self):
+        fall = {
+            "secrets.": VANLIG_WF + "        env:\n          K: ${{ secrets.ZEUS_KEY }}\n",
+            "secrets: inherit": VANLIG_WF.replace("  lint:\n", "  lint:\n    secrets: inherit\n"),
+            "pull_request_target": VANLIG_WF.replace("pull_request:", "pull_request_target:"),
+            "workflow_run": VANLIG_WF.replace("pull_request:", "workflow_run:"),
+            "GITHUB_TOKEN": VANLIG_WF + "        env:\n          T: ${{ github.token }}\n",
+            "write": VANLIG_WF.replace("contents: read", "contents: write"),
+            "write-all": VANLIG_WF.replace("permissions:\n  contents: read", "permissions: write-all"),
+            "id-token": VANLIG_WF.replace("contents: read", "contents: read\n  id-token: write"),
+            "environment": VANLIG_WF.replace("    runs-on:", "    environment: zeus-drift\n    runs-on:"),
+            "utan permissions": VANLIG_WF.replace("permissions:\n  contents: read\n", ""),
+            "persist-credentials true": VANLIG_WF.replace("persist-credentials: false", "persist-credentials: true"),
+            "cache": VANLIG_WF + "      - uses: actions/cache@v4\n",
+            "lokal action": VANLIG_WF + "      - uses: ./.github/actions/x\n",
+        }
+        for vad, text in fall.items():
+            with self.subTest(vad=vad):
+                self.assertIsNotNone(v.c_orsak(".github/workflows/zeus-lint.yml", wf(), text), vad)
+        # Hindret i själva ändringen räcker, också när det tas bort (borttagen rad i patchen).
+        for patch in ("@@ -1 +1 @@\n-  K: ${{ secrets.X }}\n+  K: x", "@@ -1 +1 @@\n-  contents: read\n+  contents: read",
+                      "@@ -1 +1 @@\n-on: pull_request_target\n+on: pull_request"):
+            with self.subTest(patch=patch):
+                self.assertIsNotNone(v.workflow_orsak(wf(patch=patch), VANLIG_WF))
+
+    def test_codeowners_och_resten_av_github_ar_c(self):
+        for namn in (".github/CODEOWNERS", ".github/settings.yml", ".github/scripts/koordinator-puls.mjs",
+                     ".github/actions/x/action.yml", ".github/dependabot.yml"):
+            with self.subTest(namn=namn):
+                self.assertIsNotNone(v.c_orsak(namn, wf(namn), VANLIG_WF))
+                self.assertTrue(v.c_traffar([wf(namn)], {namn: VANLIG_WF}))
+                self.assertEqual(v.egen_kod([wf(namn)]), [namn])
+
+    def test_okant_fall_ar_c(self):
+        namn = ".github/workflows/zeus-lint.yml"
+        fall = (
+            ("utan innehåll", wf(), None),
+            ("tomt innehåll", wf(), ""),
+            ("utan patch", wf(patch=None), VANLIG_WF),
+            ("borttagen", wf(status="removed"), VANLIG_WF),
+            ("flyttad", wf(status="renamed", previous_filename="docs/x.yml"), VANLIG_WF),
+            ("okänd status", wf(status="changed"), VANLIG_WF),
+        )
+        for vad, fil, text in fall:
+            with self.subTest(vad=vad):
+                self.assertIsNotNone(v.workflow_orsak(fil, text), vad)
+        # Bara en sökväg (cockpit, intern verifiering) eller ingen innehållskarta: C.
+        self.assertIsNotNone(v.c_orsak(namn))
+        self.assertTrue(v.c_traffar([wf()]))
+        self.assertTrue(v.c_traffar([wf()], {}))
+        # Okända namn och platser under .github/workflows/: C.
+        for okand in (".github/workflows/Zeus-Lint.yml", ".github/workflows/sub/x.yml", ".github/workflows/x.json",
+                      ".github/workflows/.x.yml", ".github/workflows/zeus-secret-lint.yml",
+                      ".github/workflows/x.yml.bak", ".github/workflows/README.md"):
+            with self.subTest(okand=okand):
+                self.assertIsNotNone(v.c_orsak(okand, wf(okand), VANLIG_WF))
+                self.assertEqual(v.egen_kod([wf(okand)]), [okand])
+
+    def test_bedomningen_laser_innehallet_pa_main(self):
+        namn = ".github/workflows/zeus-lint.yml"
+        filer = ("GET", GH + "/pulls/575/files?per_page=100&page=1")
+        svar = bk_a_svar({filer: (200, [wf()])})
+        svar.update(innehall_svar(namn, VANLIG_WF))
+        kod, http, logg = kor(svar)
+        a = auto_av(http)
+        self.assertEqual((a["c_lista"], a["egen_kod"]), ([], []))
+        self.assertFalse([x for x in a["skal"] if "C-listan" in x or "mergevakten själv" in x], a["skal"])
+        # Kvalitetsmodellen (#681, scripts/kvalitet.riskklass) ger fortfarande en .yml-sökväg risken kritisk, och
+        # kritisk risk blir aldrig auto. Det är ett eget beslut utanför C-listan (#35 ändrar bara C-listan).
+        self.assertEqual(a["kvalitet"]["riskklass"], "kritisk")
+        self.assertIs(a["auto"], False)
+        self.assertIn(("GET", GH + "/contents/%s?ref=%s" % (namn, SHA)), [(m, u) for m, u, *_ in http.anrop])
+        # Med hemligheter i filen, eller när innehållet inte kan läsas: fråga.
+        svar = bk_a_svar({filer: (200, [wf()])})
+        svar.update(innehall_svar(namn, VANLIG_WF + "        env:\n          K: ${{ secrets.X }}\n"))
+        BkA.assert_inte_auto(self, svar, "C-listan")
+        svar = bk_a_svar({filer: (200, [wf()])})
+        svar[("GET", GH + "/contents/%s?ref=%s" % (namn, SHA))] = (404, {"message": "Not Found"})
+        BkA.assert_inte_auto(self, svar, "C-listan")
+
+
 if __name__ == "__main__":
     unittest.main()
