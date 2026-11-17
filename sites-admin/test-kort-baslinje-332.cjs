@@ -19,3 +19,8 @@ assert(h.includes('Beroende steg väntar')&&h.includes('inget godkännande'),'in
 const old=ctx.baslinjeRapportHtml({...a,rapport:{format:'markdown',text:'Äldre rapport med egna källor'}});
 assert(old.includes('Äldre rapport med egna källor'),'äldre rapporter läsbara');
 console.log('PASS 332: kort startunderlag, fem avsnitt, okända mål, källor, escaping och äldre rapporter');
+
+const unknownCost=ctx.baslinjeKostnadHtml({budget_sek:50,modell_sek:null,actions_sek:null,summa_sek:null,uppdrag_bokford_sek:null});
+assert(unknownCost.includes('Ej bokfört')&&!unknownCost.includes('modell 0.00 kr'),'saknad kostnad är inte noll');
+const bookedCost=ctx.baslinjeKostnadHtml({budget_sek:50,modell_sek:8,actions_sek:0.2,summa_sek:8.2,uppdrag_bokford_sek:null});
+assert(bookedCost.includes('8.20 kr')&&bookedCost.includes('50.00 kr'),'bokförd summa och budget visas separat');

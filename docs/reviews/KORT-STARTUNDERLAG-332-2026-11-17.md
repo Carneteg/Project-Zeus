@@ -10,16 +10,16 @@ Ett aktuellt, validerat kort underlag får ge en preliminär startplan före bas
 
 ## Kod och prov
 
-Framåtriktad migration samt återställning 332, uppdaterad workerprompt och v3-rapportvy. Migrationen kontrollerar 17 befintliga funktionskällor/ägare/ACL och sju eventuella egna funktioner före DDL. Originaldefinitionerna kommer från läst drift/main; PostgreSQL 17-basens källor matchar. 265:s avsiktsprov behåller sina sakliga kontroller men följer aktiv mallversion och det nya kompakta exemplet.
+Framåtriktad migration samt återställning 332, uppdaterad workerprompt och v3-rapportvy. Migrationen kontrollerar 21 befintliga funktionskällor/ägare/ACL, åtta eventuella egna funktioner och uppdragstriggern före DDL. Originaldefinitionerna kommer från läst drift/main; PostgreSQL 17-basens källor matchar. Alla 21 prosrc-hashar, ACL, ägare, security-definer-flaggor och search_path är dessutom återlästa med en ren SELECT i drift 17 november och matchar föregrinden. 265:s avsiktsprov behåller sina sakliga kontroller men följer aktiv mallversion och det nya kompakta exemplet.
 
 Intern lokal verifiering med PostgreSQL 17 och hela main-basens migrationskedja:
 
-- Startkedjan 18/18: verklig 319-trigger sparar rapport, plan- och ordertrigger körs, verklig uppdragsfunktion skapar uppdrag med mandat och nekar utan; beroenden och återkallande provas.
-- Avsikt 13/13 och äldre import 22/22. Sju nya funktioner saknar execute för API-roller.
-- Två installationer; fyra negativa käll-/ACL-stopp för installation/återställning; en mutation gör startproven röda.
+- Startkedjan 31/31: verklig 319-trigger sparar rapport, plan- och ordertrigger körs, verklig uppdragsfunktion skapar uppdrag med mandat och nekar utan; beroenden och återkallande provas.
+- Avsikt 13/13 och äldre import 22/22. Sju interna funktioner saknar execute för API-roller. Kostnads-RPC:n får anropas av authenticated, kräver is_admin och ger ingen ny tabellrättighet.
+- Två installationer; fyra negativa käll-/ACL-stopp för installation/återställning; tre mutationer gör startproven, toppnyckelprovet och båda måländringsproven röda.
 - Återställning två gånger ger exakt föreschema och funktionsdefinitioner/ACL/ägare. Ominstallation ger samma schema och gröna prov. Promptversionerna är append-only.
-- DDL, startkedja 18/18, avsikt 13/13 och återställning är dessutom körda som postgres utan superuser, createrole, createdb eller bypassrls.
-- Pythonprov för prompt, äldre rapporter, 319, workergrind, isoleringsordning och driftregler; klientens riktiga rapportfunktion provas utan nätanrop. Genererad v3 är aktuell.
+- DDL, startkedja 31/31, avsikt 13/13 och återställning är dessutom körda som postgres utan superuser, createrole, createdb eller bypassrls.
+- 302 Pythonprov (9 miljöberoende hoppades över) för prompt, äldre rapporter, 319, workergrind, isoleringsordning, driftregler och kontrakt; klientens riktiga rapportfunktion provas utan nätanrop. Genererad v3 är aktuell.
 
 `tests/db/kort_startunderlag_332.sh` körs efter de historiska kontrakten i `selftest.sh`. Om #883 införs först måste provet registreras i dess delning.txt och i rätt del; inga grindar/workflows ändras här.
 
@@ -29,6 +29,22 @@ Kritisk kvalitetsrisk/C-lista: baslinjen är en arbetsflödesgrind. Detta är in
 
 Återställningen återför definitioner och NOT NULL samt lägger tillbaka gammal prompttext som ny version. Den vägrar om ett nytt kort underlag eller null-mål redan lagrats: då krävs en granskad databevarande återställningsplan. Efter ren rollback är den gamla 265-självtestens hårdkodade version-3-kontroller historiskt inaktuella mot den återställda promptens nya versionsnummer; de sakliga kontrollerna består. Ominstallation återför kompatibla versionsprov.
 
+318 och 319 har var sin redan röd kontroll lokalt före/efter (318: delrapportens saknas-lista, 319: nästa nekandeblock). 318 är 18/19 och 319 10/11 med 328 i basen. De döljs inte. De historiska fortsättningsproven 318/319/328 använder sin legacy-mall inom den egna återrullade fixturen; kort_v1 provas separat. 328 är 3/3.
+
 Det befintliga 319-självtestet har lokalt samma röda kontroll av nästa nekandeblock både före och efter 332, med 328 i basen. Det döljs inte och räknas inte som grönt. Hela nattkedjan eller faktisk modellgenerering har inte verifierats av detta riktade lokala prov.
 
 Ingen merge, installation, workerutrullning eller faktisk projektexekvering är utförd. Nästa steg är Claude-granskning, obligatorisk CI, Supabase-prov och ordinarie versionsbundet införande.
+
+## Avstämning mot Claudes fynd, #884/6953162824 och 6953174475
+
+- De sex gamla nuläge-listorna ersätts i kort_v1 av en kort faktalista med fullständiga objekt/citat samt separata kund-/intäktsfält. Stränglistor och verkliga citat på 19 tecken nekas i SQL-prov. Källan ska vara läst repo/ägarfil.
+- Prompten anger uttryckligen bygg/agare, intakt/validering, A/B och isolerad/agarbeslut. De två observerade felvärdena fråga/intäkt nekas i separata SQL-prov.
+- Kort_v1 återanvänder inga oprövade delavsnitt från nekade försök. Gammal historik bevaras; nästa försök får den fasta felkoden/orsaken och lämnar ett nytt komplett objekt. Inget manifest skapas för det korta formatet. Äldre formatets återanvändningsfunktion är inte omskriven.
+- Okända toppnycklar nekas före eventuell legacy-återanvändning; det färdiga objektet kräver exakt rapport, framtid och gap. Den gamla 319-kroppen fäller det nya negativa provet.
+- Triggern gäller INSERT samt UPDATE OF goal/projekt_id/board_project_id. Både byte till en spärrad BYGGPLAN och ett falskt PROJEKTANALYS-mål nekas; den gamla insert-triggern fäller båda proven.
+- Nya baslinjeuppdrag får budget 50 kr. Budgetguardens enda nya undantag kräver databasens interna baslinjekontext, analysmål, Zeus arbetsyta och exakt 50 kr. Ett vanligt uppdrag får inte använda undantaget. Befintliga uppdrag och globala budgetar ändras inte.
+- Rapporten läser bokförd modellkostnad från Växeln och körningskostnad från verifierade 315-kvitton. Saknad eller ofärdig kostnad är null, inte noll. Uppdragets egen cost_sek visas separat. Ingen ombokning till agent_tasks/board_ledger ingår; avstämning av dessa dubbla redovisningsvägar kvarstår som ett separat bokföringsfel. Ingen besparing eller verklig kostnad för ett nytt modellförsök påstås.
+- Baslinjens repo-/rapporttext skrivs inte längre i GOAL/DECISION på stdout. Den riktiga agentloopen provas med hemlig fixturtext; sparat resultat behåller rapporten. Vanliga mål är oförändrade.
+- Mingle-CHECK med versaler tillhör Claudes 333. Den är inte rättad av 332. Faktisk modellgenerering och driftsatt E2E är inte verifierade här. Grinden stoppar fortfarande vid första felet; ingen fullständig flerfelsvalidator har införts.
+
+CI på första headet 446050a: DB, klient och Edge var gröna. Python hittade två hårdkodade svanspositioner för 325/326 och att legacy_pass_probe körde 332 före uppskjutna beroenden. Proven jämför nu den relevanta inbördes ordningen och nattprovet skjuter upp 332. 332:s lokala DB-block tar cirka 16 sekunder, lämpligt för del 2 i #883; provet jämför även exakt samma redan röda legacykontroller före/efter.

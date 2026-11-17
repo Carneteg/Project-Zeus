@@ -1667,6 +1667,12 @@ def _is_baseline_goal(goal):
     return bool(re.match(r"^\[TEXTLÄGE\] \[PROJEKTANALYS [0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\]", goal))
 
 
+def _goal_for_stdout(goal):
+    if _is_baseline_goal(goal):
+        return goal.splitlines()[0][:300] + f" [totalt {len(goal)} tecken]"
+    return goal
+
+
 # Baslinjens rapport lämnas som strukturerad utdata (output_config.format) i stället för som ett
 # finish_task-anrop. Med tool_choice auto svarade Sonnet 5.5 med rapporten som text (2026-11-12,
 # omgång 7 och 8), och tvingat verktyg ger HTTP 400 på Sonnet 5.5, Opus 5.5 och Fable 5.1/5.2.
@@ -2236,7 +2242,7 @@ def _run_agent(
     TASK_STATE_REF["state"] = task_state
 
     print()
-    print("GOAL:", goal)
+    print("GOAL:", _goal_for_stdout(goal))
     print("FAILSAFE: move mouse to TOP-LEFT corner to abort locally.")
     print()
 
@@ -2408,7 +2414,10 @@ def _run_agent(
         # and no raw string matching on it (escaping varies by model).
         args = call.input if isinstance(call.input, dict) else {}
 
-        print("DECISION:", call.name, "ARGS:", args)
+        if _is_baseline_goal(goal):
+            print("DECISION:", call.name, "[rapport sparas;", len(str(args.get("summary") or "")), "tecken]")
+        else:
+            print("DECISION:", call.name, "ARGS:", args)
         emit("decision", {"step": step, "action": call.name, "args": maskera(args)})
 
         if call.name == "finish_task" and (allowed_tool_names is None or call.name in allowed_tool_names):

@@ -21,18 +21,26 @@ for pair in '319:rapport_uppfoljning:zeus_selftest_rapport_uppfoljning_319' '328
   $Q -d "$DB" -f "$REPO/supabase/migrations/${nr}_${fil}.sql" >"$TMP/install-$nr" 2>&1 || { cat "$TMP/install-$nr"; fel "$nr saknas"; }
  fi
 done
+# Bevara exakt samma redan röda legacykontroller; nya röda får inte döljas av formatbytet.
+for svit in rapport_loppande_318 rapport_uppfoljning_319 fortsattning_nekad_328; do
+ $Q -At -d "$DB" -c "select test from zeus_selftest_$svit() where ok is not true order by test" >"$TMP/legacy-$svit"
+done
 schema() { pg_dump --schema-only --no-owner -d "$DB" | sed '/^\\restrict /d; /^\\unrestrict /d'; }
 katalog() { $Q -At -d "$1" -c "select md5(string_agg(pg_get_functiondef(p.oid)||coalesce(p.proacl::text,'')||pg_get_userbyid(p.proowner),'|' order by p.proname,pg_get_function_identity_arguments(p.oid))) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public'"; }
 prov() {
  v=$($Q -At -d "$DB" -c "select count(*) filter(where ok is true)||'/'||count(*) from zeus_selftest_kort_startunderlag_332()")
- test "$v" = '18/18' || fel "startkedja $v"
+ test "$v" = '31/31' || fel "startkedja $v"
  v=$($Q -At -d "$DB" -c "select count(*) filter(where ok is true)||'/'||count(*) from zeus_selftest_avsikt_265()")
  test "$v" = '13/13' || fel "avsikt $v"
  v=$($Q -At -d "$DB" -c "select count(*) filter(where ok is true)||'/'||count(*) from zeus_selftest_projektimport_237()")
  test "$v" = '22/22' || fel "äldre importkontrakt $v"
  v=$($Q -At -d "$DB" -c "select count(*) from pg_proc p cross join (values('anon'),('authenticated'),('service_role')) r(n) where p.proname in ('zeus_startprofil_332','zeus_startdel_332','zeus_startklar_332','zeus_startorder_332','zeus_kort_rapport_kontroll_332','zeus_kort_framtid_kontroll_332','zeus_selftest_kort_startunderlag_332') and has_function_privilege(r.n,p.oid,'execute')")
  test "$v" = 0 || fel 'API-roll har fått execute'
- echo '332 OK: startkedja 18/18, avsikt 13/13, äldre import 22/22, inga API-rättigheter'
+ for svit in rapport_loppande_318 rapport_uppfoljning_319 fortsattning_nekad_328; do
+  $Q -At -d "$DB" -c "select test from zeus_selftest_$svit() where ok is not true order by test" >"$TMP/efter-$svit"
+  diff -u "$TMP/legacy-$svit" "$TMP/efter-$svit" || fel "nya röda i $svit"
+ done
+ echo '332 OK: startkedja 31/31, avsikt 13/13, äldre import 22/22, interna hjälpare utan API-rättigheter'
 }
 schema >"$TMP/fore"
 F0=$(katalog "$DB")
@@ -51,6 +59,25 @@ for change in "do \$x\$ begin execute replace(pg_get_functiondef('zeus_baslinje_
  test "$(katalog "${DB}_x")" = "$fore" || fel 'återställningens stopp kom efter skrivning'
  dropdb -- "${DB}_x"
 done
+# De två fynden ska bli röda med den gamla grinden/triggern var för sig.
+python - "$R" >"$TMP/gammal319.sql" <<'PYCODE'
+import re,sys
+sql=open(sys.argv[1]).read()
+m=re.search(r'CREATE OR REPLACE FUNCTION public\.zeus_projektanalys_ur_uppdrag\(\).*?AS \$function\$.*?\$function\$;',sql,re.S)
+assert m
+print(m.group())
+PYCODE
+createdb --template="$DB" -- "${DB}_x"
+$Q -d "${DB}_x" -f "$TMP/gammal319.sql" >/dev/null
+v=$($Q -At -d "${DB}_x" -c "select count(*) from zeus_selftest_kort_startunderlag_332() where test='fjärde toppnyckel nekas av verklig 319-trigger' and ok is not true")
+test "$v" = 1 || fel 'gammal 319 fällde inte toppnyckelprovet'
+dropdb -- "${DB}_x"
+createdb --template="$DB" -- "${DB}_x"
+$Q -d "${DB}_x" -c 'drop trigger zeus_237_uppdrag_baslinje on agent_tasks; create trigger zeus_237_uppdrag_baslinje before insert on agent_tasks for each row execute function zeus_uppdrag_baslinje_guard()' >/dev/null
+v=$($Q -At -d "${DB}_x" -c "select count(*) from zeus_selftest_kort_startunderlag_332() where test like 'L16:%' and ok is not true")
+test "$v" = 2 || fel 'gammal trigger fällde inte båda proven för måländring'
+dropdb -- "${DB}_x"
+echo '332 OK: gamla 319 fäller toppnyckelprovet; gammal trigger fäller båda L16-proven'
 # Mutation: utan startspärren blir negativa startprov röda.
 createdb --template="$DB" -- "${DB}_x"
 $Q -d "${DB}_x" -c 'create or replace function zeus_startdel_332(p uuid,p_analys uuid,d jsonb) returns boolean language sql stable security definer set search_path=public as $$ select true $$' >/dev/null

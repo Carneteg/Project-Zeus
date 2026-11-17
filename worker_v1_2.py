@@ -3983,7 +3983,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
     print()
     print("=" * 60)
     print("RUNNING TASK:", task_id)
-    print("GOAL:", goal)
+    print("GOAL:", agent._goal_for_stdout(goal))
     print("=" * 60)
 
     def on_event(kind, payload):

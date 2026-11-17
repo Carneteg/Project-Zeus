@@ -31,6 +31,23 @@ class KortBaslinje(unittest.TestCase):
             self.assertEqual(req['max_tokens'], 6000)
         self.assertEqual(self.request(GOAL.replace('mall 3','mall 5'))['max_tokens'],16000)
 
+    def test_riktig_baslinjeloop_loggar_inte_repo_eller_rapport(self):
+        import contextlib, io, json
+        from types import SimpleNamespace
+        agent = baseline.agent
+        report = 'HEMLIG_RAPPORT_332'
+        goal = GOAL + '\nHEMLIG_REPO_332'
+        reply = SimpleNamespace(stop_reason='end_turn', content=[SimpleNamespace(
+            type='text',text=json.dumps({'summary':report}))])
+        out = io.StringIO()
+        with mock.patch.object(agent,'ask_agent',return_value=reply), contextlib.redirect_stdout(out):
+            result = agent._run_agent(goal)
+        self.assertEqual(result['summary'],report)
+        self.assertNotIn(report,out.getvalue())
+        self.assertNotIn('HEMLIG_REPO_332',out.getvalue())
+        self.assertIn('totalt',out.getvalue())
+        self.assertEqual(agent._goal_for_stdout('vanligt uppdrag'),'vanligt uppdrag')
+
 
 if __name__ == '__main__':
     unittest.main()

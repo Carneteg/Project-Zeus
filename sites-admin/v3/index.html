@@ -2486,8 +2486,16 @@ function baslinjeKortHtml(a,r){
   +esc(im.for_vad||'Okänt – kompletteras')+' · '+esc(im.pris_ungefar||'Okänt – kompletteras')+'</p>'
   +'<p>Intäktsmål: 3 månader '+sek(f.intakt_3m_sek)+', 12 månader '+sek(f.intakt_12m_sek)+'.</p>');
  h+=sektion('Vad behöver kompletteras?',baslinjeVarde(r.oppna_fragor));
- return h+'<details><summary>Källor och stegens beroenden</summary>'+baslinjeVarde(r.nulage)
+ return h+baslinjeKostnadHtml(a.kostnad)+'<details><summary>Källor och stegens beroenden</summary>'+baslinjeVarde(r.nulage)
   +baslinjeVarde(a.gap)+'</details><p>Verifierad intäkt hämtas från databasen.</p>'+baslinjeVarde(a.intakt_db);
+}
+function baslinjeKostnadHtml(k){
+ const sek=v=>typeof v==='number'&&Number.isFinite(v)?esc(v.toFixed(2))+' kr':'Ej bokfört';
+ if(!k||typeof k!=='object')return '<p class="dampad">Rapportkostnad: uppgift saknas.</p>';
+ return '<p>Rapportkostnad: modell '+sek(k.modell_sek)+', körning '+sek(k.actions_sek)+'. Summa '+sek(k.summa_sek)
+  +'. Uppdragets budget '+sek(k.budget_sek)+'.</p>'
+  +'<p class="dampad">Kostnaden läses från Växeln och körningarnas kvitton. Uppdragets egen bokföring: '
+  +sek(k.uppdrag_bokford_sek)+'.</p>';
 }
 // Läser rapporten för frågan med ägarens session. Först när den har visats släpps Ja på kortet.
 async function oppnaBaslinjeRapport(id){
@@ -2503,6 +2511,12 @@ async function oppnaBaslinjeRapport(id){
  if(!rad){
   if(kropp)kropp.innerHTML='<p role="alert">Rapporten kunde inte läsas'+(fel?' ('+esc(fel)+')':'')+'. Proceed (Ja) släpps inte förrän den har lästs; Adjust (Nej) kan du svara ändå.</p>';
   return false;
+ }
+ if(rad.rapport?.format==='kort_v1'){
+  try{
+   const {data,error}=await sb.rpc('zeus_baslinje_kostnad_332',{p_analys:rad.analys_id});
+   if(!error&&data&&typeof data==='object'&&!Array.isArray(data))rad.kostnad=data;
+  }catch{/* En saknad kostnadsuppgift ändrar inte rapportens innehåll. */}
  }
  if(kropp)kropp.innerHTML=baslinjeRapportHtml(rad);
  beslutRapportLast.add(id);
