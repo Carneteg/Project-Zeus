@@ -101,3 +101,11 @@ vm.runInContext(`beslutVid.set('${U(999)}',{ja:'Spara',nej:'Avstå',detaljer:${J
 const fullCard=ctx.kort({...rad,id:U(999),kalla:'agarbeslut'});
 for(let i=1;i<=9;i++)assert(fullCard.includes(`${i}: bekräfta`),'alla nio fullständiga frågor syns i v3');
 assert(!fullCard.includes('<script>unsafe</script>')&&fullCard.includes('&lt;script&gt;unsafe&lt;/script&gt;'),'även v3 escaper fulltext');
+
+// 327 L-a: byggplanens fråga säger i Detaljer att bara rubriken och början är databasens; andra frågor säger det inte.
+const bp={...rad,id:U(998),kalla:'agarbeslut',rubrik:'Godkänn byggplanen för Prov (version 1) – repot lästes inte',
+  beskrivning:'OBS: repot lästes inte (orsak: repo_saknas) – …\n\nZeus föreslår 2 delar för totalt 100 kr. Motivering: OBS: repot lästes'};
+vm.runInContext(`beslutVid.set('${U(998)}',{ja:'Godkänn',nej:'Avslå',detaljer:'',byggplan:true})`,ctx);
+const bpd=ctx.detalj(bp);
+assert(bpd.includes('data-byggplan-kalla')&&bpd.includes('Bara rubriken och början kommer från databasen'),'byggplanens fråga förklarar vad som är databasens text');
+assert(!ctx.detalj({...rad,id:U(997),kalla:'agarbeslut'}).includes('data-byggplan-kalla'),'andra frågor får ingen sådan rad');
