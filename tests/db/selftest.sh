@@ -2163,6 +2163,10 @@ if ! sh "$DIR/byggplan_repo_327.sh" "$DB"; then echo "prov 327 misslyckades" >&2
 # 330 och felet, stopp vid okänd källa, 330 två gånger med självtestet 5/5 och de närmaste självtesterna, Project-Zeus utan
 # tabellspärrarna, återställningen, återställningen igen, 330 igen och mutationer (tests/db/kallrepo_import_330.sh).
 if ! sh "$DIR/kallrepo_import_330.sh" "$DB"; then echo "prov 330 misslyckades" >&2; fail=1; fi
+# 331: en nekad baslinje är underkänd i 292:s utfallsvy (körs i nummerordning ovan; inte uppskjuten). I en kastbar kopia:
+# självtestet 5/5 och 292:s 7/7, 331 igen, stopp vid okänd klassning, vy och ACL, mutationer, återställningen,
+# återställningen igen och 331 igen (tests/db/baslinje_utfall_331.sh).
+if ! sh "$DIR/baslinje_utfall_331.sh" "$DB"; then echo "prov 331 misslyckades" >&2; fail=1; fi
 exit $fail ) >"$PAR/315-322.log" 2>&1 &
 parallella="$parallella 315-322:$!"
 ( fail=0

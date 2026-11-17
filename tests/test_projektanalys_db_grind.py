@@ -96,12 +96,15 @@ class Provning(unittest.TestCase):
 
 
 class RunTask(unittest.TestCase):
-    def kor(self, outcome, goal=MAL):
+    def kor(self, outcome, goal=MAL, skrevs=None):
         ordning = []
         db = FakeDB()
         db.rows["agent_events"] = [handelse("projektanalys_nekad", {"kod": "P0001", "orsak": ORSAK})]
-        with mock.patch.object(worker, "set_task_status",
-                               side_effect=lambda c, tid, f, owner=None: ordning.append(("status", dict(f)))), \
+
+        def status(c, tid, f, owner=None):
+            ordning.append(("status", dict(f)))
+            return skrevs if f.get("status") in ("completed", "failed", "cancelled") else None
+        with mock.patch.object(worker, "set_task_status", side_effect=status), \
              mock.patch.object(worker, "log_db_event",
                                side_effect=lambda c, typ, data=None, **k: ordning.append((typ, data))), \
              contextlib.redirect_stdout(io.StringIO()):
@@ -122,6 +125,25 @@ class RunTask(unittest.TestCase):
                               ("[TEXTLÄGE] RESEARCH x", {"status": "completed", "summary": "s", "task_state": {}})):
             with self.subTest(goal=goal[:25]):
                 self.assertNotIn("projektanalys_provning", [s for s, _ in self.kor(outcome, goal)])
+
+
+    def test_inaktuell_worker_gar_inte_vidare_nar_statusen_inte_skrevs(self):
+        """#864 M2: set_task_status gav 0 rader (owner-fencing). Ingen provning loggas, inget task_finished."""
+        for outcome in ({"status": "completed", "summary": "rapport", "task_state": {}},
+                        {"status": "verification_failed", "summary": "s", "feedback": "f", "task_state": {}}):
+            with self.subTest(status=outcome["status"]):
+                ordning = self.kor(outcome, skrevs=False)
+                steg = [s for s, _ in ordning]
+                self.assertNotIn("projektanalys_provning", steg)
+                self.assertNotIn("task_finished", steg)
+                self.assertEqual(steg[-1], "task_status_not_written")
+                self.assertEqual(ordning[-1][1]["orsak"], "owner_fencing")
+
+    def test_skriven_status_gar_vidare_som_forut(self):
+        steg = [s for s, _ in self.kor({"status": "completed", "summary": "rapport", "task_state": {}}, skrevs=True)]
+        self.assertIn("projektanalys_provning", steg)
+        self.assertIn("task_finished", steg)
+        self.assertNotIn("task_status_not_written", steg)
 
 
 class FelOrsak(unittest.TestCase):
