@@ -159,8 +159,8 @@ class Migration329(unittest.TestCase):
 
     def test_status_och_drift_ja(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("329", status["ej_i_drift"])
-        self.assertNotIn("329", status["i_drift"])
+        # Före drift under ej_i_drift, efter kvittot under i_drift; aldrig båda listorna.
+        self.assertNotEqual("329" in status["ej_i_drift"], "329" in status["i_drift"])
         rad = status["driftordning"]["329"]
         for text in ("Kräver 315 och 323", "Ej i drift", "Advisors väntas oförändrade"):
             self.assertIn(text, rad)

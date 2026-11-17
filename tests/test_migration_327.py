@@ -185,7 +185,8 @@ class Migration327(unittest.TestCase):
             self.assertNotIn("327", (ROOT / "docs/reviews/nightly-isolation-2026-11-15" / f).read_text(encoding="utf-8"))
         self.assertFalse(MIG.startswith("-- körs efter:"))
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("327", status["ej_i_drift"])
+        # Före drift under ej_i_drift, efter kvittot under i_drift; aldrig båda listorna.
+        self.assertNotEqual("327" in status["ej_i_drift"], "327" in status["i_drift"])
         self.assertEqual(sorted(z.forutsattningar("327", MIG, status)), ["230", "250"])
 
     def test_drift_ja_ar_bundet_till_filen(self):

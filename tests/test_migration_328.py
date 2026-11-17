@@ -137,8 +137,8 @@ class Migration328(unittest.TestCase):
 
     def test_status_och_drift_ja(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("328", status["ej_i_drift"])
-        self.assertNotIn("328", status["i_drift"])
+        # Före drift under ej_i_drift, efter kvittot under i_drift; aldrig båda listorna.
+        self.assertNotEqual("328" in status["ej_i_drift"], "328" in status["i_drift"])
         ordning = status["driftordning"]["328"]
         self.assertTrue(ordning.startswith("Kräver 318 och 319, som är i drift."))
         self.assertIn("Återställning: supabase/rollback/328_fortsattning_nekad.sql", ordning)
