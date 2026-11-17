@@ -29,6 +29,16 @@ FORSTA = 332
 STATUSAR = ("reserverad", "oppen", "mergad", "i_drift", "struken")
 # En rad med denna status i basen stryks aldrig, och dess fil tas aldrig bort (databasen behåller migrationen).
 LAST_STATUS = ("mergad", "i_drift")
+# Tillåtna statusbyten, prövade mot basens rad. Oförändrad status är alltid tillåten. reserverad och oppen byts fritt;
+# därifrån framåt till mergad eller i_drift (av vilken part som helst) eller till struken (bara av ägaren, se
+# fel_i_andrade_rader); mergad bara till i_drift; i_drift och struken är slutlägen.
+STATUSBYTEN = {
+    "reserverad": {"oppen", "mergad", "i_drift", "struken"},
+    "oppen": {"reserverad", "mergad", "i_drift", "struken"},
+    "mergad": {"i_drift"},
+    "i_drift": set(),
+    "struken": set(),
+}
 # Upptäckten är lika bred som Supabase CLI (<nummer>_*.sql): bindestreck, å/ä/ö och .SQL räknas också, så att en
 # felnamngiven fil inte smiter förbi krockkontrollen. Vilka namn driftflödet godtar prövas separat (fel_i_filnamn).
 MIGRATIONSFIL = re.compile(r"^(\d+)_.*\.sql$", re.IGNORECASE)
@@ -328,6 +338,10 @@ def fel_i_andrade_rader(fore: dict | None, efter: dict, gren: str) -> list[str]:
             fel.append(f"PR:en från {gren} tar bort raden för migration {n} ({gammal.get('agare')}); ett nummer som"
                        " inte ska användas står kvar med status struken")
             continue
+        fran, till = gammal.get("status"), ny.get("status")
+        if fran != till and fran in STATUSBYTEN and till not in STATUSBYTEN[fran]:
+            fel.append(f"PR:en från {gren} byter status på migration {n} från {fran} till {till}, vilket ordningen"
+                       " inte tillåter (reserverad/oppen → mergad → i_drift; struken och i_drift är slutlägen)")
         if ny.get("status") == "struken" and gammal.get("status") != "struken":
             if gammal.get("status") in LAST_STATUS:
                 fel.append(f"PR:en från {gren} stryker migration {n}, som står som {gammal.get('status')}; en mergad"

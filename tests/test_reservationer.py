@@ -239,6 +239,37 @@ class Negativa(unittest.TestCase):
             self.assertIn("stryks inte", " ".join(res.fel_i_andrade_rader(fore, efter, "claude/b")), status)
             self.assertIn("tas aldrig bort", " ".join(res.fel_i_pr(efter, "claude/b", {"D": [333]}, fore)), status)
 
+    def test_otillatna_statusbyten_nekas(self):
+        """DM1: mergad/i_drift/struken går inte bakåt, så att strykspärren och engångsnumren inte kan kringgås."""
+        for fran, till in (("mergad", "oppen"), ("mergad", "reserverad"), ("i_drift", "mergad"),
+                           ("i_drift", "oppen"), ("struken", "reserverad"), ("struken", "oppen"),
+                           ("struken", "mergad"), ("i_drift", "struken"), ("mergad", "struken")):
+            fore, efter = self._stryk(fran, till)
+            for gren in ("claude/b", "codex/x", "zeus/x"):
+                self.assertIn(f"från {fran} till {till}", " ".join(res.fel_i_andrade_rader(fore, efter, gren)),
+                              (fran, till, gren))
+
+    def test_tillatna_statusbyten_godkanns(self):
+        """DM1: reserverad och oppen fritt, framåt till mergad/i_drift av vilken part som helst, mergad till i_drift,
+        oförändrad alltid. struken från reserverad/oppen av ägaren."""
+        for fran, till in (("reserverad", "oppen"), ("oppen", "reserverad"), ("reserverad", "mergad"),
+                           ("reserverad", "i_drift"), ("oppen", "mergad"), ("oppen", "i_drift"),
+                           ("mergad", "i_drift"), ("mergad", "mergad"), ("i_drift", "i_drift"),
+                           ("struken", "struken")):
+            fore, efter = self._stryk(fran, till)
+            for gren in ("claude/b", "codex/x"):
+                self.assertEqual(res.fel_i_andrade_rader(fore, efter, gren), [], (fran, till, gren))
+        for fran in ("reserverad", "oppen"):
+            fore, efter = self._stryk(fran, "struken")
+            self.assertEqual(res.fel_i_andrade_rader(fore, efter, "claude/b"), [], fran)
+
+    def test_borttagen_oreserverad_migration_nekas(self):
+        """DL8: en borttagen fil från 332 utan rad i basen eller i PR:en."""
+        d = syntetisk()
+        self.assertIn("tar bort migration 340, som inte är reserverad",
+                      " ".join(res.fel_i_pr(d, "claude/b", {"D": [340]}, d)))
+        self.assertEqual(res.fel_i_pr(d, "claude/b", {"D": [331]}, d), [])
+
     def test_agaren_tar_bort_utan_struken_nekas(self):
         fore, efter = self._stryk(status_efter="oppen")
         self.assertIn("utan att raden står som struken", " ".join(self._pr(fore, efter, "claude/b")))
