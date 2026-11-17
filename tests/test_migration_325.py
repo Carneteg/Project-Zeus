@@ -179,7 +179,9 @@ class Migration325(unittest.TestCase):
         self.assertIn('if [ "$(basename "$f")" = "325_robusta_sjalvtester.sql" ]; then m325="$f"; continue; fi', KEDJA)
         self.assertIn('elif ! sh "$DIR/robusta_sjalvtester_325.sh" "$DB" "$m303"; then', KEDJA)
         self.assertLess(KEDJA.index('sh "$DIR/natt_isolering_322.sh"'), KEDJA.index('sh "$DIR/robusta_sjalvtester_325.sh"'))
-        self.assertEqual(ip.SELFTEST_UPPSKJUTNA[-1], "325_robusta_sjalvtester.sql")
+        # 325 skjuts upp efter 303 (326 kommer efter 325, se test_migration_326).
+        self.assertLess(ip.SELFTEST_UPPSKJUTNA.index("303_leverantorsborttag_516.sql"),
+                        ip.SELFTEST_UPPSKJUTNA.index("325_robusta_sjalvtester.sql"))
         bas = [f for f in ip.bas_ordning(str(ROOT), 325, "325_robusta_sjalvtester.sql") if f]
         self.assertIn("supabase/migrations/303_leverantorsborttag_516.sql", bas)
         self.assertNotIn("supabase/migrations/325_robusta_sjalvtester.sql", bas)

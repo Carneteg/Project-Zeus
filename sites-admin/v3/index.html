@@ -8564,8 +8564,8 @@ document.addEventListener('submit',e=>{const f=e.target;if(f?.dataset?.tradForm)
 //    Codex läser och svarar på den. Skrivningen kräver bekräftelse, args och svar prövas mot
 //    kontrakten, och ett obekräftat svar låser fältet tills sidan har laddats om.
 const KARTA={
- migration:'324',
- datum:'2026-11-16',
+ migration:'325',
+ datum:'2026-11-17',
  // Varje kort: k (nyckel), rubrik, text (vad kortet är), atgarder (vad du kan göra: t text, h länk, n räknare
  // 'ko' eller 'felko'), kalla (vilken data som avgör läget, se kartaKortLage), exempel (för Säg till Codex)
  // och mig (migrationen som införde kortet).
@@ -8597,7 +8597,7 @@ const KARTA={
     atgarder:[{t:'Öppna Växeln och nycklarna',h:'#zeus/vaxeln'}],exempel:'Använd en billigare modell för idébevakningen.'},
    {k:'cloud-run',rubrik:'zeus-cloud-run',text:'Zeus egna uppdrag: idébevakning, Rådet, The board och planering.',kalla:'audit:molnet',
     atgarder:[{t:'Öppna Läge och drift',h:'#zeus'},{t:'Öppna Utveckling av Zeus',h:'#zeus/utveckling'}],exempel:'Kör idébevakningen en gång om dagen i stället för varje timme.'},
-   {k:'project-build',rubrik:'zeus-project-build',text:'En byggorder i projektets eget repo: Zeus bedömer delens storlek och väljer modell (Sonnet, Opus, Fable eller Kimi), byggaren läser och uppdaterar byggjournalen, provar i en låst container och öppnar en PR. CI och kriteriebevis krävs före merge. AI-granskning är valfri; intern verifiering redovisas som intern. Mandat, budget och nödvändiga ägarbeslut gäller. Misslyckas ett försök byter Zeus till en starkare modell.',kalla:'bygge',mig:'199',
+   {k:'project-build',rubrik:'zeus-project-build',text:'En byggorder i projektets eget repo: Zeus bedömer delens storlek och väljer modell (Sonnet, Opus eller Kimi), byggaren läser och uppdaterar byggjournalen, provar i en låst container och öppnar en PR. CI och kriteriebevis krävs före merge. AI-granskning är valfri; intern verifiering redovisas som intern. Mandat, budget och nödvändiga ägarbeslut gäller. Misslyckas ett försök byter Zeus till en starkare modell.',kalla:'bygge',mig:'199',
     atgarder:[{t:'Öppna byggkartan',h:'#byggkarta'}],exempel:'Börja alltid med den större modellen för betalflöden.'}],
    pilar:['kod, PR och förhandsvisning','↑ utfall, kostnad och lärdomar']},
   {niva:'projekt',namn:'Projektcellerna',text:'Varje projekt är en egen cell med eget repo, budget och mål.',delar:[],celler:true}
