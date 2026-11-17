@@ -151,10 +151,11 @@ WF_USES = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(/[A-Za-z0-9_./-]+)?@[0-9a
 WF_UTTRYCK = re.compile(r"\$\{\{(.*?)\}\}", re.S)
 WF_FUNKTIONER = {"success", "failure", "always", "cancelled", "contains", "startswith", "endswith"}
 # Skriptinjektion (Qodo Medium på #869): i ett uttryck får bara kontextfält som inte kan bära text från en angripare
-# förekomma. github.event.*, head_ref, base_ref, actor, triggering_actor, inputs, env (kan sättas via GITHUB_ENV),
-# steps/needs-outputs och matrix ger C. vars sätts bara av repots administratörer.
-WF_GITHUB_FALT = {"sha", "ref", "ref_name", "event_name", "repository", "repository_owner", "run_id", "run_number",
-                  "run_attempt", "workflow", "job", "server_url", "api_url"}
+# förekomma. github.event.*, head_ref, base_ref, ref, ref_name (grennamn kan innehålla $(...), och agenter med
+# skrivrätt pushar grenar), actor, triggering_actor, inputs, env (kan sättas via GITHUB_ENV), steps/needs-outputs och
+# matrix ger C. vars sätts bara av repots administratörer.
+WF_GITHUB_FALT = {"sha", "event_name", "repository", "repository_owner", "run_id", "run_number", "run_attempt",
+                  "workflow", "job", "server_url", "api_url"}
 WF_KONTEXT_FALT = {("runner", "os"), ("runner", "arch"), ("job", "status")}
 WF_LITTERALER = {"true", "false", "null"}
 WF_REFERENS = re.compile(r"(?<![A-Za-z0-9_.-])([A-Za-z_][A-Za-z0-9_-]*(?:\s*\.\s*[A-Za-z_][A-Za-z0-9_-]*)*)(\s*\()?")

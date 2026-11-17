@@ -715,6 +715,9 @@ BYPASS = {
     "head_ref i env (Qodo)": VANLIG_WF + "        env:\n          G: ${{ github.head_ref }}\n",
     "base_ref i with (Qodo)": VANLIG_WF.replace("          persist-credentials: false\n",
                                                 "          persist-credentials: false\n          ref: ${{ github.base_ref }}\n"),
+    "ref_name i run (Qodo)": VANLIG_WF + "      - run: echo ${{ github.ref_name }}\n",
+    "ref i env (Qodo)": VANLIG_WF + "        env:\n          R: ${{ github.ref }}\n",
+    "ref i if (Qodo)": VANLIG_WF.replace("      - run: python3", "      - if: github.ref == 'refs/heads/main'\n        run: python3"),
     "actor (Qodo)": VANLIG_WF + "      - run: echo ${{ github.actor }}\n",
     "triggering_actor (Qodo)": VANLIG_WF + "      - run: echo ${{ github.triggering_actor }}\n",
     "github.event i if (Qodo)": VANLIG_WF.replace("      - run: python3",
@@ -745,7 +748,7 @@ class WorkflowUndantag(unittest.TestCase):
         self.assertEqual(v.c_traffar([wf()], alla()), [])
         self.assertEqual(v.egen_kod([wf()]), [])
         # env och vars är inga hemligheter, success() och contains() är tillåtna funktioner.
-        self.assertIsNone(orsak(VANLIG_WF.replace("      - run: python3", "      - if: success() && contains(github.ref, 'main')\n"
+        self.assertIsNone(orsak(VANLIG_WF.replace("      - run: python3", "      - if: success() && contains(github.event_name, 'push')\n"
                                                   "        env:\n          K: ${{ vars.X }}\n        run: python3")))
 
     def test_varje_grindworkflow_ar_c(self):
@@ -842,6 +845,7 @@ class WorkflowUndantag(unittest.TestCase):
                 self.assertIsNotNone(o, vad)
                 self.assertTrue("runner" in o or "kontexten" in o, o)
         self.assertNotIn("ubuntu-custom", v.WF_RUNNERS)
+        self.assertFalse({"ref", "ref_name", "head_ref", "base_ref", "actor", "triggering_actor"} & v.WF_GITHUB_FALT)
 
     @KRAV_YAML
     def test_sakra_kontexter_och_runners_ar_a(self):
