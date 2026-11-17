@@ -91,6 +91,9 @@ INOM=$(jobb ubuntu-22.04 '-20 minutes' '-10 minutes -30 seconds')
 OVER=$(jobb ubuntu-22.04 '-5 minutes' '5 minutes')
 NOLL=$(jobb ubuntu-22.04 '0 seconds' '0 seconds')
 PA_GRANS=$(jobb ubuntu-22.04 '-10 minutes' '0 seconds')
+# Granskningens L1 (datafel): en dyrare verifierad rad (9,9 öre) överlappar en del av ett jobb som A ensam täcker.
+DYR="insert into zeus_github_priser_315(runner_label,giltig_fran,giltig_till,ore_per_minut,verifierad_at,kalla)
+  values('ubuntu-22.04','$T'::timestamptz-interval '15 minutes','$T'::timestamptz-interval '12 minutes',9.9,'2026-01-01','https://docs.github.com/prov329-dyr');"
 
 # 2. Negativa fall före 329 (felen finns): över gränsen och 0 sekunder på gränsen ger pris_saknas.
 FORE_INOM=$(avr 32901 '' "$INOM")
@@ -99,7 +102,9 @@ r=$(avr 32902 '' "$OVER"); test "$r" = 'pris_saknas||||' || fel "före 329, jobb
 r=$(avr 32903 '' "$NOLL"); test "$r" = 'pris_saknas||||' || fel "före 329, jobb på 0 sekunder på gränsen: $r"
 FORE_GRANS=$(avr 32904 '' "$PA_GRANS")
 case "$FORE_GRANS" in 'bokford|0.66|1|'*'|600') ;; *) fel "före 329, jobb som slutar på gränsen: $FORE_GRANS";; esac
+r=$(avr 32905 "$DYR" "$INOM"); case "$r" in 'bokford|0.66|1|'*) ;; *) fel "före 329, dyrare överlappande rad: $r";; esac
 echo "329 OK: före 329 ger ett jobb över gränsen och ett jobb på 0 sekunder på gränsen pris_saknas (Qodo High, D-L2)"
+echo "329 OK: före 329 får ett jobb som A täcker 6,6 öre fast en dyrare verifierad rad (9,9) överlappar det (granskningens L1)"
 
 # Qodos fall för 323:s del 5: en verifierad efterträdare från 2027-02-16 och ett overifierat utkast som överlappar den,
 # med tiden simulerad till 2027-02-10. Före 329 rött (falsklarm), efter 329 grönt.
@@ -161,8 +166,10 @@ test "$r" = 'pris_saknas||||' || fel "overifierad efterträdare: $r"
 r=$(avr 32918 "insert into zeus_github_priser_315(runner_label,giltig_fran,giltig_till,ore_per_minut,verifierad_at,kalla)
   values('ubuntu-22.04','$T'::timestamptz-interval '2 minutes','$T'::timestamptz+interval '2 minutes',1,'2026-01-01','https://docs.github.com/prov329-x');" "$OVER")
 test "$r" = 'pris_saknas||||' || fel "överlappande rader i kedjan: $r"
+r=$(avr 32922 "$DYR" "$INOM"); test "$r" = 'pris_saknas||||' || fel "dyrare verifierad rad överlappar ett täckt jobb (L1): $r"
 echo '329 OK: över gränsen 0,77 kr (10 min x högsta priset 7,7 öre, två prisunderlag); inom en rad och på gränsen som före 329;'
-echo '329 OK: 0 sekunder på gränsen 0,00 kr; två jobb 1,43 kr; lucka, overifierad efterträdare och överlapp ger pris_saknas'
+echo '329 OK: 0 sekunder på gränsen 0,00 kr; två jobb 1,43 kr; lucka, overifierad efterträdare, överlapp i kedjan och en dyrare
+  överlappande rad över ett täckt jobb (L1) ger pris_saknas'
 # Prisunderlaget för jobbet över gränsen är båda raderna, i tidsordning.
 r=$({ echo 'begin;'; echo "select provavrakna_grans(32919, jsonb_build_array($OVER));";
       echo "select string_agg(x->>'kalla',',' order by o) from zeus_github_kvitton_315 k, jsonb_array_elements(k.priser) with ordinality a(x,o) where k.github_run_id=32919;"; echo 'rollback;'; } \

@@ -13,7 +13,9 @@
 -- rad täcker jobbet: samma pris och samma prisunderlag som förut). Annars godtas en obruten kedja av verifierade rader
 -- utan inbördes överlapp (halvöppna fönster). Hela jobbet prissätts då med kedjans högsta pris (aldrig
 -- underskattning) och alla kedjans rader sparas som prisunderlag i kvittot (så att 323:s återställningsspärr ser dem).
--- Lucka, overifierad rad och överlapp ger pris_saknas som förut. I avräkningen byts bara uppslaget; kontrollerna,
+-- Lucka och overifierad rad ger pris_saknas som förut. Två verifierade rader som överlappar varandra inom jobbet ger
+-- pris_saknas, också när en av dem ensam täcker jobbet (granskningen L1: annars kunde en dyrare överlappande rad
+-- förbises; med korrekta prisdata överlappar inga rader och kvittot är byte-identiskt med 315:s). I avräkningen byts bara uppslaget; kontrollerna,
 -- låsen, kostnadsformeln ceil(sekunder/60) × pris / 100 och bokningen är oförändrade.
 -- Fynd 2 (Qodo Medium): v_dubbel i zeus_selftest_github_prisrad_323 (del 5) räknade också rader vars verifierad_at
 -- ligger i framtiden och gav falskt rött. Rättning: verifierad_at <= now() på båda sidor (som täckningen och
@@ -33,7 +35,8 @@
 --   5. Självtest zeus_selftest_github_avrakning_329 (3 delar; del 2 och 3 lägger in prisrader och rullar tillbaka dem).
 --   6. Efterkontroll: källor, rättigheter och 329:s självtest 3/3.
 -- Driftordning: kräver 315 och 323 i drift. Efter 329 går 323 inte att köra om (323:s källkontroll kräver 315:s
--- avräkning); 323:s och 315:s återställningar kräver att 329 återställs först.
+-- avräkning). 315:s och 323:s återställningar stoppar efter 329 med "okänd källa" för zeus_github_slutavrakna_315
+-- respektive zeus_selftest_github_prisrad_323: återställ 329 först (supabase/rollback/329_github_avrakning_grans.sql).
 -- Prov: tests/db/github_avrakning_grans_329.sh (i tests/db/selftest.sh) och tests/test_migration_329.py.
 -- Återställning: supabase/rollback/329_github_avrakning_grans.sql (315:s avräkning och 323:s självtest ordagrant).
 -- Kör: select * from zeus_selftest_github_avrakning_329(); select * from zeus_selftest_github_prisrad_323();
@@ -64,11 +67,11 @@ begin
     raise exception 'zeus_spärr: 329: zeus_selftest_github_prisrad_323() har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
   select md5(prosrc) into v from pg_proc where oid = to_regprocedure('public.zeus_github_jobbpris_329(text,timestamptz,timestamptz)');
-  if v is distinct from '5cfad0701f0e342102d62b60a81ae20e' and to_regprocedure('public.zeus_github_jobbpris_329(text,timestamptz,timestamptz)') is not null then
+  if v is distinct from '75cea17465645ce34acdb1a4f49ed5c4' and to_regprocedure('public.zeus_github_jobbpris_329(text,timestamptz,timestamptz)') is not null then
     raise exception 'zeus_spärr: 329: zeus_github_jobbpris_329 har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
   select md5(prosrc) into v from pg_proc where oid = to_regprocedure('public.zeus_selftest_github_avrakning_329()');
-  if v is distinct from 'd7b60eb17c6c3e4f34e40a1ae9ec3dba' and to_regprocedure('public.zeus_selftest_github_avrakning_329()') is not null then
+  if v is distinct from '6864512d3c3d8b0c19f6f6a708bdf634' and to_regprocedure('public.zeus_selftest_github_avrakning_329()') is not null then
     raise exception 'zeus_spärr: 329: zeus_selftest_github_avrakning_329() har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
 end $kalla329$;
@@ -84,6 +87,24 @@ declare
   kedja jsonb;
   tackt boolean;
 begin
+  -- Ordningen först: utan start och slut, eller med slut före start, finns inget pris.
+  if p_start is null or p_slut is null or p_slut < p_start then
+    return null;
+  end if;
+  -- Fönstren är halvöppna, [giltig_fran, giltig_till); jobbet är [start, slut), och ett jobb på 0 sekunder är punkten
+  -- [start, start] (på en gräns gäller raden som börjar där).
+  jobb := case when p_slut > p_start then tstzrange(p_start, p_slut, '[)') else tstzrange(p_start, p_start, '[]') end;
+  -- Två verifierade rader för etiketten som överlappar varandra och jobbet gör priset tvetydigt: pris_saknas, också
+  -- när en av dem ensam täcker hela jobbet (annars kunde en dyrare överlappande rad förbises).
+  if exists (
+       select 1 from public.zeus_github_priser_315 a
+         join public.zeus_github_priser_315 b on b.runner_label = a.runner_label and b.id <> a.id
+          and tstzrange(a.giltig_fran, a.giltig_till, '[)') && tstzrange(b.giltig_fran, b.giltig_till, '[)')
+        where a.runner_label = p_etikett and a.verifierad_at <= now() and b.verifierad_at <= now()
+          and tstzrange(a.giltig_fran, a.giltig_till, '[)') && jobb
+          and tstzrange(b.giltig_fran, b.giltig_till, '[)') && jobb) then
+    return null;
+  end if;
   -- 315:s uppslag, oförändrat: exakt en verifierad rad vars slutna fönster [giltig_fran, giltig_till] täcker hela
   -- jobbet. Då samma pris och samma prisunderlag (en rad) som före 329.
   select count(*) into n from public.zeus_github_priser_315
@@ -93,28 +114,17 @@ begin
      where runner_label = p_etikett and giltig_fran <= p_start and giltig_till >= p_slut and verifierad_at <= now();
     return jsonb_build_object('ore_per_minut', rad.ore_per_minut, 'priser', jsonb_build_array(to_jsonb(rad)));
   end if;
-  if p_start is null or p_slut is null or p_slut < p_start then
-    return null;
-  end if;
-  -- 329: annars en obruten kedja över en prisgräns. Fönstren är halvöppna, [giltig_fran, giltig_till); jobbet är
-  -- [start, slut), och ett jobb på 0 sekunder är punkten [start, start] (på en gräns gäller raden som börjar där).
-  -- Bara verifierade rader; de får inte överlappa varandra och ska tillsammans täcka hela jobbet. Hela jobbet
-  -- prissätts med kedjans högsta pris (aldrig underskattning), och alla kedjans rader blir prisunderlag.
-  jobb := case when p_slut > p_start then tstzrange(p_start, p_slut, '[)') else tstzrange(p_start, p_start, '[]') end;
+  -- 329: annars en obruten kedja över en prisgräns: verifierade rader (utan inbördes överlapp, se ovan) som
+  -- tillsammans täcker hela jobbet. Hela jobbet prissätts med kedjans högsta pris (aldrig underskattning), och alla
+  -- kedjans rader blir prisunderlag.
   select count(*), max(p.ore_per_minut), coalesce(jsonb_agg(to_jsonb(p) order by p.giltig_fran), '[]'::jsonb),
          coalesce(range_agg(tstzrange(p.giltig_fran, p.giltig_till, '[)')) @> jobb, false)
     into n, ore, kedja, tackt
     from public.zeus_github_priser_315 p
    where p.runner_label = p_etikett and p.verifierad_at <= now()
      and tstzrange(p.giltig_fran, p.giltig_till, '[)') && jobb;
-  if n = 0 or not tackt or exists (
-       select 1 from public.zeus_github_priser_315 a
-         join public.zeus_github_priser_315 b on b.runner_label = a.runner_label and b.id <> a.id
-          and tstzrange(a.giltig_fran, a.giltig_till, '[)') && tstzrange(b.giltig_fran, b.giltig_till, '[)')
-        where a.runner_label = p_etikett and a.verifierad_at <= now() and b.verifierad_at <= now()
-          and tstzrange(a.giltig_fran, a.giltig_till, '[)') && jobb
-          and tstzrange(b.giltig_fran, b.giltig_till, '[)') && jobb) then
-    return null;  -- lucka, overifierad rad eller överlapp: pris_saknas som före 329
+  if n = 0 or not tackt then
+    return null;  -- lucka eller overifierad rad: pris_saknas som före 329
   end if;
   return jsonb_build_object('ore_per_minut', ore, 'priser', kedja);
 end $$;
@@ -302,7 +312,7 @@ begin
                   and f.proacl::text = '{postgres=X/postgres,service_role=X/postgres}'
                   and f.proconfig = array['search_path=public, pg_temp'])
     and exists (select 1 from pg_proc f where f.oid = to_regprocedure('public.zeus_github_jobbpris_329(text,timestamptz,timestamptz)')
-                  and md5(f.prosrc) = '5cfad0701f0e342102d62b60a81ae20e' and not f.prosecdef and f.provolatile = 's'
+                  and md5(f.prosrc) = '75cea17465645ce34acdb1a4f49ed5c4' and not f.prosecdef and f.provolatile = 's'
                   and pg_get_userbyid(f.proowner) = 'postgres' and f.proacl::text = '{postgres=X/postgres}'
                   and f.proconfig = array['search_path=public, pg_temp'])
     and exists (select 1 from pg_proc f where f.oid = to_regprocedure('public.zeus_selftest_github_prisrad_323()')
@@ -324,7 +334,9 @@ begin
       ('ubuntu-22.04', '2099-08-01 00:00:00+00', '2099-09-01 00:00:00+00', 6.6, '2199-01-01 00:00:00+00', k),
       ('ubuntu-22.04', '2099-10-01 00:00:00+00', '2099-10-20 00:00:00+00', 6.6, '2026-11-16 14:20:00+00', k),
       ('ubuntu-22.04', '2099-10-19 12:00:00+00', '2099-10-20 00:02:00+00', 6.6, '2026-11-16 14:20:00+00', k),
-      ('ubuntu-22.04', '2099-10-20 00:02:00+00', '2099-11-01 00:00:00+00', 6.6, '2026-11-16 14:20:00+00', k);
+      ('ubuntu-22.04', '2099-10-20 00:02:00+00', '2099-11-01 00:00:00+00', 6.6, '2026-11-16 14:20:00+00', k),
+      ('ubuntu-22.04', '2099-11-01 00:00:00+00', '2099-12-01 00:00:00+00', 6.6, '2026-11-16 14:20:00+00', k),
+      ('ubuntu-22.04', '2099-11-10 00:00:00+00', '2099-11-15 00:00:00+00', 9.9, '2026-11-16 14:20:00+00', k);
     p := public.zeus_github_jobbpris_329('ubuntu-22.04', '2099-01-31 23:55:00+00', '2099-02-01 00:05:00+00');
     if p is null or (p->>'ore_per_minut')::numeric <> 7.7 or jsonb_array_length(p->'priser') <> 2
        or (p->'priser'->0->>'ore_per_minut')::numeric <> 6.6 or (p->'priser'->1->>'ore_per_minut')::numeric <> 7.7 then
@@ -348,12 +360,16 @@ begin
       msg := 'ett jobb in i en overifierad rad fick pris';
     elsif msg is null and public.zeus_github_jobbpris_329('ubuntu-22.04', '2099-10-19 23:55:00+00', '2099-10-20 00:05:00+00') is not null then
       msg := 'ett jobb över överlappande rader fick pris';
+    elsif msg is null and public.zeus_github_jobbpris_329('ubuntu-22.04', '2099-11-14 23:55:00+00', '2099-11-15 00:05:00+00') is not null then
+      msg := 'ett jobb som en rad täcker men en dyrare verifierad rad delvis överlappar fick pris';
+    elsif msg is null and public.zeus_github_jobbpris_329('ubuntu-22.04', '2099-01-10 10:05:00+00', '2099-01-10 10:00:00+00') is not null then
+      msg := 'ett jobb med slut före start fick pris';
     end if;
     raise exception 'zeus_selftest_rollback';
   exception when others then
     if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
   end;
-  test := '329 2. jobb över en prisgräns får kedjans högsta pris och båda raderna som underlag; lucka, overifierad rad och överlapp ger pris_saknas';
+  test := '329 2. jobb över en prisgräns får kedjans högsta pris och båda raderna som underlag; lucka, overifierad rad, överlapp och slut före start ger pris_saknas';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
   -- 3. Overifierade utkast ger inte "överlappande" i 323:s del 5 (Qodo Medium på #860); en verifierad överlappande
@@ -391,9 +407,9 @@ revoke all on function public.zeus_selftest_github_avrakning_329() from public, 
 do $efter329$
 begin
   if (select md5(prosrc) from pg_proc where oid = to_regprocedure('public.zeus_github_slutavrakna_315(jsonb)')) is distinct from '6194334bbc46c2778da633ca5c3623cc'
-     or (select md5(prosrc) from pg_proc where oid = to_regprocedure('public.zeus_github_jobbpris_329(text,timestamptz,timestamptz)')) is distinct from '5cfad0701f0e342102d62b60a81ae20e'
+     or (select md5(prosrc) from pg_proc where oid = to_regprocedure('public.zeus_github_jobbpris_329(text,timestamptz,timestamptz)')) is distinct from '75cea17465645ce34acdb1a4f49ed5c4'
      or (select md5(prosrc) from pg_proc where oid = to_regprocedure('public.zeus_selftest_github_prisrad_323()')) is distinct from '5914609b6d653c91401f4080eaffa46f'
-     or (select md5(prosrc) from pg_proc where oid = to_regprocedure('public.zeus_selftest_github_avrakning_329()')) is distinct from 'd7b60eb17c6c3e4f34e40a1ae9ec3dba' then
+     or (select md5(prosrc) from pg_proc where oid = to_regprocedure('public.zeus_selftest_github_avrakning_329()')) is distinct from '6864512d3c3d8b0c19f6f6a708bdf634' then
     raise exception 'zeus_spärr: 329: en funktion fick fel källtext.';
   end if;
   if exists (select 1 from public.zeus_selftest_github_avrakning_329() t where not t.ok) then

@@ -4,6 +4,7 @@
 -- Kvitton, körningar och prisrader rörs inte; kvitton som 329 skrev står kvar med sina prisunderlag.
 -- Okänd källa (varken 329:s eller före-lägets) stoppar före allt. En andra körning ändrar ingenting.
 -- Efter återställningen blir ett jobb över en prisgräns pris_saknas igen (som före 329). Ingen EXECUTE.
+-- Körs före 315:s och 323:s återställningar: de stoppar med "okänd källa" så länge 329 är installerad.
 
 do $ater329$
 declare
@@ -22,11 +23,11 @@ begin
     raise exception 'zeus_spärr: återställning 329: zeus_selftest_github_prisrad_323() har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
   select md5(prosrc) into v from pg_proc where oid = to_regprocedure('public.zeus_github_jobbpris_329(text,timestamptz,timestamptz)');
-  if v is distinct from '5cfad0701f0e342102d62b60a81ae20e' and to_regprocedure('public.zeus_github_jobbpris_329(text,timestamptz,timestamptz)') is not null then
+  if v is distinct from '75cea17465645ce34acdb1a4f49ed5c4' and to_regprocedure('public.zeus_github_jobbpris_329(text,timestamptz,timestamptz)') is not null then
     raise exception 'zeus_spärr: återställning 329: zeus_github_jobbpris_329 har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
   select md5(prosrc) into v from pg_proc where oid = to_regprocedure('public.zeus_selftest_github_avrakning_329()');
-  if v is distinct from 'd7b60eb17c6c3e4f34e40a1ae9ec3dba' and to_regprocedure('public.zeus_selftest_github_avrakning_329()') is not null then
+  if v is distinct from '6864512d3c3d8b0c19f6f6a708bdf634' and to_regprocedure('public.zeus_selftest_github_avrakning_329()') is not null then
     raise exception 'zeus_spärr: återställning 329: zeus_selftest_github_avrakning_329() har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
 end $ater329$;

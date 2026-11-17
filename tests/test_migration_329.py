@@ -87,6 +87,14 @@ class Migration329(unittest.TestCase):
         self.assertIn("max(p.ore_per_minut)", f)
         self.assertIn("a.verifierad_at <= now() and b.verifierad_at <= now()", f)
         self.assertIn("jsonb_agg(to_jsonb(p) order by p.giltig_fran)", f)
+        # Granskningen 4295a28d: ordningen prövas först (L2), och överlapp av verifierade rader inom jobbet ger
+        # pris_saknas före 315:s gren (L1).
+        ordning = f.index("if p_start is null or p_slut is null or p_slut < p_start then")
+        overlapp = f.index("a.verifierad_at <= now() and b.verifierad_at <= now()")
+        gren315 = f.index("select count(*) into n from public.zeus_github_priser_315")
+        self.assertLess(ordning, overlapp)
+        self.assertLess(overlapp, gren315)
+        self.assertEqual(f.count("a.verifierad_at <= now() and b.verifierad_at <= now()"), 1)
 
     def test_323_bara_v_dubbel(self):
         gammal, ny = funktion(M323, ST323), funktion(MIG, ST323)
@@ -136,7 +144,7 @@ class Migration329(unittest.TestCase):
         self.assertLess(KEDJA.index('sh "$DIR/github_prisrad_323.sh"'), KEDJA.index('sh "$DIR/github_avrakning_grans_329.sh"'))
         for text in ("329 kräver 315 och 323 i drift", "jobb över gränsen: $r", "'pris_saknas||||'", "bokford|0.77|2|",
                      "bokford|0.00|1|", "bokford|1.43|3|", "test \"$(lage)\" = \"$FORE\"", "test \"$(kvitton)\" = \"$KV\"",
-                     "prov329-a,https://docs.github.com/prov329-b", "zeus.prov_nu_323", "$A329", "$M315", "$M323"):
+                     "prov329-a,https://docs.github.com/prov329-b", "zeus.prov_nu_323", "prov329-dyr", "$A329", "$M315", "$M323"):
             self.assertIn(text, PROV)
         self.assertEqual(len(re.findall(r"^sparr \w+ ", PROV, re.M)), 4)
         self.assertEqual(len(re.findall(r"^mutera \w+ ", PROV, re.M)), 4)
