@@ -298,6 +298,7 @@ m320=""
 m322=""
 m325=""
 m326=""
+m328=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # Preserve historical source mutations; verify the new accounting contract at the end.
@@ -328,6 +329,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "320_cockpit_fraga_uppfoljning.sql" ]; then m320="$f"; continue; fi
   # 322 (nattkörningens isolering) tar in hela självtestkatalogen och kräver 319; den prövas allra sist (se slutet).
   if [ "$(basename "$f")" = "322_natt_isolering.sql" ]; then m322="$f"; continue; fi
+  # 328 (förra nekandet utan sparade avsnitt) ersätter två av 319:s funktioner och kräver 319, som prövas sist; den
+  # prövas därför också sist, i en kastbar kopia med 319 (tests/db/fortsattning_nekad_328.sh).
+  if [ "$(basename "$f")" = "328_fortsattning_nekad.sql" ]; then m328="$f"; continue; fi
   # 325 (robusta självtester) ersätter självtester som 276, 279 och 303 har lappat och kräver driftens källor; den
   # prövas sist, i en kastbar kopia med 303 (tests/db/robusta_sjalvtester_325.sh).
   if [ "$(basename "$f")" = "325_robusta_sjalvtester.sql" ]; then m325="$f"; continue; fi
@@ -779,7 +783,8 @@ if [ -f "$REPO/supabase/migrations/310_felko_textlage_omtagning.sql" ]; then
   $Q -d "$DB" -f "$DIR/felko_textlage_310.sql"
 fi
 # 4b: härifrån till slutet arbetar varje block bara i egna kastbara kopior. Fyra grupper körs parallellt: 271-318
-# (271:s kopia ovan och 300–318), 319, 320 och 315-322; parallella_klara (överst) väntar in dem sist.
+# (271:s kopia ovan och 300–318), 319, 320 och 315-322; parallella_klara (överst) väntar in dem sist. 328 är en femte
+# grupp av samma slag (en egen kastbar kopia med 319).
 PAR=$(mktemp -d)
 ( fail=0
 if $Q -d "$db271" -f "$DIR/sjalvtest_isolering_271.sql" && $Q -d "$db271" -f "$DIR/larande_populationer_271.sql" \
@@ -2143,5 +2148,14 @@ if [ -z "$m326" ] || [ -z "$m303" ]; then echo "326 eller 303 saknas i kedjan" >
 elif ! sh "$DIR/fable_326.sh" "$DB" "$m303"; then echo "prov 326 misslyckades" >&2; fail=1; fi
 exit $fail ) >"$PAR/315-322.log" 2>&1 &
 parallella="$parallella 315-322:$!"
+( fail=0
+# 328: nästa omgång får alltid förra nekandet, också utan sparade avsnitt (Qodo M3 på #864). I en kastbar kopia med 319
+# som i drift: stopp utan 319, vid okänd källa och med ändrad ACL; samma fixtur före och efter 328 (oförändrat med
+# sparade avsnitt och utan nekande, nekandet med felkod utan sparade avsnitt); 328 två gånger, självtestet 3/3, 319:s
+# 11/11 och inga nya röda; mutationer; återställningen, återställningen igen och 328 igen.
+if [ -z "$m328" ] || [ -z "$m319" ]; then echo "328 eller 319 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/fortsattning_nekad_328.sh" "$DB" "$m319"; then echo "prov 328 misslyckades" >&2; fail=1; fi
+exit $fail ) >"$PAR/328.log" 2>&1 &
+parallella="$parallella 328:$!"
 parallella_klara
 exit $fail
