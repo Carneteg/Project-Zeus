@@ -7,6 +7,14 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Natt och paus (Tobias 2026-11-17): hela Kontrakt varje natt, med samma jobb som en push till main, alltså hela
+  # DB-kedjan. schedule körs bara på standardgrenens senaste commit (main), aldrig på en PR-gren. En röd natt pausar
+  # auto-mergen (scripts/agarbeslut_verkstall.nattlage) tills nästa gröna natt eller en grön omkörning av den röda
+  # nattkörningen. Inga villkor per händelse: ett överhoppat jobb skulle lägga en nyare check run "skipped" på
+  # mainheaden, som auto_merge.kontroller läser. Ingen workflow_dispatch: den kan startas på vilken gren som helst och
+  # lägga nya kontroller med samma namn på en PR-head, utan publiceringsgrinden (granskningen av 61da4290, B1).
+  schedule:
+    - cron: "41 2 * * *"
 
 # Kostnad (Tobias 2026-11-16): en ny push till samma PR avbryter PR:ens pågående körning, eftersom resultatet på
 # den gamla headen inte längre används. 254 av 813 PR-körningar 6–16 nov ersattes medan de körde.
@@ -176,6 +184,9 @@ jobs:
       PGPASSWORD: postgres
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Qodo på #883: ingen token i git config medan PR-koden körs. Inget steg här använder git mot nätet.
+          persist-credentials: false
       # Kastbar testdatabas: inga väntande diskskrivningar vid commit. Inget prov startar om servern, så
       # proven påverkas inte; checkpoints på upp till 270 s drog ut kedjan över tidsgränsen (#755).
       - name: Testdatabasen utan fsync
