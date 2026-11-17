@@ -152,7 +152,14 @@ function arbOmradePoster(pid,uppdrag,karta,tillagg,order,forlopp){
  return ut;
 }
 const arbTal=(n,okand)=>okand?(n>0?'minst '+n:'okänt'):String(n);
-// Händelsens text (12 evText) utan ikoner. pre är den längre texten som visas under raden.
+// 327: repot kunde inte läsas. Databasens orsaker (byggplan_utan_repo, zeus_byggplaner.repo_orsak) och workerns
+// (repo_lasning_ej_bunden) i klartext; en okänd orsak visas som den står.
+const ARB_REPO_ORSAK={zeus_egen_cell:'Zeus egen kod läses inte av planeringen',repo_saknas:'projektet har inget repo',
+ repo_ej_klart:'repot är inte färdigt',organisation_utesluten:'repot ligger i en organisation som läsaren inte når',
+ repo_ogiltigt:'repot stämmer inte med projektet',repo_lasfel:'läsningen misslyckades',repo_ej_last:'ingen läsning registrerades',
+ utan_kallrepo:'projektet har inget läsbart repo'};
+const arbRepoOrsak=o=>ARB_REPO_ORSAK[o]||String(o??'okänd orsak');
+// Händelsens text (12 evText) utan ikoner. pre är den längre texten som visas under raden. varning: raden markeras.
 function arbHandelseText(ev){
  const d=ev.data||{},steg=d.step??'?',json=v=>{try{return JSON.stringify(v,null,2);}catch{return '';}};
  switch(ev.event_type){
@@ -182,6 +189,10 @@ function arbHandelseText(ev){
   case 'vaxel_reservation_slappt':return {t:'Osäker kostnad registrerad',pre:
    (d.kostnad_sek!=null&&Number.isFinite(Number(d.kostnad_sek))?kr(d.kostnad_sek)+' står kvar som osäker kostnad':'Kostnaden är osäker')+' tills ägaren har stämt av. Händelsen betyder inte att pengarna återbetalats.'};
   case 'felko_avfarda':return {t:'Uppdraget avfärdades',pre:null};
+  case 'byggplan_utan_repo':return {t:'Repot kunde inte läsas: '+arbRepoOrsak(d.orsak),varning:true,
+   pre:(d.repo?'Repo: '+d.repo+'. ':'')+'Planen bygger på antaganden om koden; delar som kräver befintlig kod ska ha "kraver_kod": true.'};
+  case 'repo_lasning_ej_bunden':return {t:'Repot kunde inte läsas: '+arbRepoOrsak(d.orsak),varning:true,
+   pre:'Ingen läsare var bunden, så repo_lista och repo_las doldes för modellen.'+(d.felklass?' Felklass: '+d.felklass+'.':'')+(d.steg?' Steg: '+d.steg+'.':'')};
   default:return {t:'Händelse registrerad',pre:Object.keys(d).length?json(d):null,teknisk:ev.event_type};
  }
 }
