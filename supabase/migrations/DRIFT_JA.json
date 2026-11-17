@@ -443,6 +443,12 @@
       "citat": "det ingår i ditt mandat",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-17: \"kör enligt ditt förslag\" och \"bra, fortsätt\" (rätta Qodos två uppföljningsfynd på #860 i migration 329 före 2027-02-01), samt mandatet 2026-11-16: \"det ingår i ditt mandat\" (pengafynd rättas alltid). Underlag: utredningen UTREDNING-323-QODO (bara SELECT i drift 2026-11-17) och docs/reviews/GRANSKNING-323-2026-11-16.md (delta 938fa02a: Qodo 1 M, Qodo 2 L). Avgränsad till SQL 329 med nedanstående SHA256: zeus_github_jobbpris_329 läggs till (inga rättigheter), zeus_github_slutavrakna_315 får det nya prisuppslaget (bara uppslaget; ägare och ACL kvar), v_dubbel i zeus_selftest_github_prisrad_323 räknar bara verifierade rader, och zeus_selftest_github_avrakning_329 läggs till. Historiska kvitton rörs inte. Kräver 315 och 323 i drift. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "fc8ed7b7d6898eb1d6a301a6f7c8772491e26c198f5c696b42886fb5348522e6"
+    },
+    "330": {
+      "datum": "2026-11-17",
+      "citat": "ja till dessa: Läsrätt till importerade Carneteg-repon (Mingle)",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-17: \"ja till dessa: Läsrätt till importerade Carneteg-repon (Mingle)\" (samma svar gav ja till Actions-kostnad 4a + punkt 5 och #35, som inte rör 330). Tobias samma dag: appen Zeus byggare satt till \"Only select repositories\" (Mingle och Project-Zeus) och en regel för main i Carneteg/Mingle (PR krävs, ingen force push, ingen bypass för appen). Underlag: UTREDNING-CARNETEG-LASRATT (bara SELECT i drift 2026-11-17). Carneteg/Project-Zeus ingår inte i beslutet och förblir uteslutet. Avgränsad till SQL 330 med nedanstående SHA256: zeus_projekt_kallrepo_import läggs till (inga rättigheter), zeus_projekt_kallrepo får en andra gren för ett importerat och verifierat Carneteg-repo i appens urval (i dag bara Carneteg/Mingle), zeus_repo_for_uppdrag svarar också \"importerad\", 327:s zeus_byggplan_kalla_327 godtar 330:s kallrepo, och självtestet zeus_selftest_kallrepo_import_330 läggs till. Inga nya rättigheter och inga rader ändras. C-listad: cloud/repo_las.py och worker_v1_2.py ska ligga på main före eller samtidigt. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "08c948caf43922cecd912eff60e85a8b81e9e844c5afcaac0c01b04290b50489"
     }
   },
   "readback_environment_audit": {

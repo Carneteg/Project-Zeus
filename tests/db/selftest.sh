@@ -307,6 +307,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 329 (avräkningen över en prisgräns) kräver 315 och 323 och prövas med dem i en kastbar kopia
   # (tests/db/github_avrakning_grans_329.sh).
   if [ "$(basename "$f")" = "329_github_avrakning_grans.sql" ]; then continue; fi
+  # 330 (läsrätt för importerade Carneteg-repon) ersätter 250:s zeus_projekt_kallrepo, som 327:s prov ovan kräver i
+  # nummerordning; den prövas i en kastbar kopia efter 327:s prov (tests/db/kallrepo_import_330.sh).
+  if [ "$(basename "$f")" = "330_kallrepo_import_las.sql" ]; then continue; fi
   # 276 changes the historical reviewer assertions. Run all retained legacy
   # tests against275 first; apply276 before the final nightly chain below.
   if [ "$(basename "$f")" = "276_granskare_valfri_fore_bygge.sql" ]; then m276="$f"; continue; fi
@@ -2151,6 +2154,10 @@ elif ! sh "$DIR/fable_326.sh" "$DB" "$m303"; then echo "prov 326 misslyckades" >
 # återställningen, återställningen igen, stopp vid okänd källa, ominstallationen med samma mål för ett giltigt repo och
 # markeringen för Zeus egen cell, mutationer (tests/db/byggplan_repo_327.sh).
 if ! sh "$DIR/byggplan_repo_327.sh" "$DB"; then echo "prov 327 misslyckades" >&2; fail=1; fi
+# 330: läsrätt för importerade Carneteg-repon (Mingle), aldrig Project-Zeus. I en kastbar kopia efter 327:s prov: före
+# 330 och felet, stopp vid okänd källa, 330 två gånger med självtestet 5/5 och de närmaste självtesterna, Project-Zeus utan
+# tabellspärrarna, återställningen, återställningen igen, 330 igen och mutationer (tests/db/kallrepo_import_330.sh).
+if ! sh "$DIR/kallrepo_import_330.sh" "$DB"; then echo "prov 330 misslyckades" >&2; fail=1; fi
 exit $fail ) >"$PAR/315-322.log" 2>&1 &
 parallella="$parallella 315-322:$!"
 parallella_klara
