@@ -37,7 +37,7 @@
       "gren": "claude/l-stadning-333",
       "pr": 886,
       "syfte": "L-städning (K0)",
-      "status": "oppen"
+      "status": "mergad"
     },
     {
       "nummer": 334,
@@ -123,7 +123,7 @@
       "kedjesteg": "K0",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #886 öppen. Tobias \"ja 333\" finns, bundet till sha256 84d45727… (docs/zeus/AGARBESLUT.md). Driftsätts efter 330 och efter att kvittona för 326 och 327 är mergade",
+      "lage": "Mergad i #886 med DRIFT_JA (Tobias \"ja 333\", bundet till sha256 84d45727…, docs/zeus/AGARBESLUT.md). Inte i drift: driftsätts efter 330 och efter att kvittona för 326 och 327 är mergade",
       "gren": "claude/l-stadning-333",
       "pr": 886
     },
@@ -149,7 +149,7 @@
     },
     {
       "id": "k1b",
-      "vad": "Styrdokument: AGENTS.md som gemensam styrfil (avsnittet Gällande ordning), CLAUDE.md, docs/SAMARBETE.md, docs/zeus/ROLLER.md, docs/zeus/AGARBESLUT.md (ny), PR-mallen, en rättelserad i planen, KEDJELAGE.md, den här filen och granskningspunkten under Merge som BK-A i docs/zeus/AUTONOMI.md (Tobias 2026-11-17 cirka 22:50). LAGE.md ändras inte (Codex #884 ändrar den)",
+      "vad": "Styrdokument: AGENTS.md som gemensam styrfil (avsnittet Gällande ordning), CLAUDE.md, docs/SAMARBETE.md, docs/zeus/ROLLER.md, docs/zeus/AGARBESLUT.md (ny), PR-mallen, en rättelserad i planen, KEDJELAGE.md, den här filen och granskningspunkten under Merge som BK-A i docs/zeus/AUTONOMI.md (Tobias 2026-11-17 cirka 22:33). LAGE.md ändras inte (Codex #884 ändrar den)",
       "kedjesteg": "K1",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",

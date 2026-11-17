@@ -21,7 +21,7 @@ Källa: avläsningen som ligger till grund för planen, gjord med SELECT mot dri
 
 | Steg | Vad | Ägare | Väntar på | Klart när |
 |---|---|---|---|---|
-| K0 | 330 i drift. Dygnets kvitto för 326–331. Därefter 333 (PR #886), efter 330 och efter att kvittona för 326 och 327 är mergade. #883 byggs om till "Bara natt och paus" | Claude | Tobias ja finns för 333 och för #883 ([AGARBESLUT.md](AGARBESLUT.md)); fristående granskning av slutversionerna och grön CI | `schema_migrations` har 330 och 333 |
+| K0 | Dygnets kvitto för 326–331 först (driftflödet kräver att 326 och 327 står som i drift). Sedan 330 i drift, därefter 333 (mergad i #886, inte i drift). #883 byggs om till "Bara natt och paus" | Claude | Tobias ja finns för 333 och för #883 ([AGARBESLUT.md](AGARBESLUT.md)); för #883 fristående granskning av slutversionen och grön CI | `schema_migrations` har 330 och 333 |
 | K1 | Reservationsfil, test, planen i repot och den här sidan: mergade i #885. Styrdokumenten (`AGENTS.md`, `CLAUDE.md`, `docs/SAMARBETE.md`, ROLLER, PR-mall, ägarbesluten) i uppdraget k1b | Claude bygger, fristående granskare granskar slutversionen | k1b: fristående granskning och grön CI; Claude mergar enligt Tobias beslut | testet fäller en oreserverad migration i ett negativt prov |
 | K2 | Startunderlaget: #884 (332) sparar fem korta svar och låter oberoende steg planeras | Codex bygger, Claude granskar | Codex: slutversionen av #884 | `zeus_projektanalys` har minst 1 rad för Mingle, och inga nya frågor "Baslinjerapport saknas" |
 | K3 | Mandattillägg (334), sedan Mingles mandat genom den nya mekanismen | Claude bygger, Codex granskar | Bygget; Tobias ja till migrationen finns | `zeus_projekt_mandat_tillater(Mingle,'publicera')` ger true |

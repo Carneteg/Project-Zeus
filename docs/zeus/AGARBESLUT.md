@@ -19,23 +19,23 @@ Tobias beslut, med hans egna ord, så att de finns i repot och inte bara i chatt
 | före 19:20 | Publicering: "Landningssida först (Recommended)" | En landningssida publiceras före appen (K4–K5) | – |
 | 19:20 | Godkände planen i planläget | [Planen ända till ända](../plan/ANDA-TILL-ANDA-2026-11-17.md) är ordningen för arbetet. Godkännandet är inte ett ja till de enskilda besluten i planens avsnitt "Beslut som behöver Tobias"; vart och ett ges för sig | – |
 | 21:48 | Godkände fortsättningen av planen i planläget | Som ovan | – |
-| 21:55 | #883: "B: bara delning (Recommended)" | Ersatt 22:15 av "Bara natt och paus" | – |
+| 21:55 | #883: "B: bara delning (Recommended)" | Ersatt 22:05 av "Bara natt och paus" | – |
 | 21:55 | "Ja 333" | Migration 333 med sha256 `84d45727a43b19a109f12afbc6fd50a1afd15ac49f5bfb8e5c1fc3baf5ce2634`. 333 driftsätts efter 330 och efter att kvittona för 326 och 327 är mergade. Ja:t gäller bara den filen | – |
 | 21:55 | Övergången: "Befintlig granskning räcker (Recommended)" | 333, #883 och kvittot för 326–331 slutförs med fristående granskning på exakt slutversion. Allt som byggs från och med 2026-11-17 följer den nya granskningsregeln i `ROLLER.md` | – |
-| 22:15 | #883: "Bara natt och paus (Recommended)" | Ersätter B. Beslutet togs efter rättad kostnad: B kostar cirka +60 USD per månad, inte +40. #883 byggs om enligt det här alternativet | – |
-| 22:35 | Se meddelandet nedan | Se tabellen "Vad varje ja betyder" | – |
-| 22:40 | (a) #883: "Bara natt och paus (Recommended)" | Det gäller för #883, inte alternativ A, som var planens gamla text | – |
-| 22:40 | (b) Merge av #883 och av PR:en med styrdokumenten: "Claude mergar (Recommended)" | Claude mergar just dessa två PR:er, trots att de rör filer på C-listan, efter att en fristående granskare har godkänt exakt slutversion och CI är grön. Undantaget gäller inga andra PR:er | – |
-| 22:40 | (c) Mingles fem svar: "Ja, rekommendationerna gäller" | Se "Mingles fem svar" nedan | – |
-| 22:50 | Granskning före merge: "Codex för större jobb (Recommended)". Se frågan och svaret nedan | Granskningsregeln under "Merge som BK-A" i [`AUTONOMI.md`](AUTONOMI.md): större jobb granskas av motparten, en granskare från en annan leverantör än byggaren; övriga ändringar av en fristående granskare utan byggarens kontext. Ersätter undantaget från 2026-11-16 | – |
+| 22:05 | #883: "Bara natt och paus (Recommended)" | Ersätter B. Beslutet togs efter rättad kostnad: B kostar cirka +60 USD per månad, inte +40. #883 byggs om enligt det här alternativet | – |
+| 22:10 | Se meddelandet nedan | Se tabellen "Vad varje ja betyder" | – |
+| 22:17 | (a) #883: "Bara natt och paus (Recommended)" | Det gäller för #883, inte alternativ A, som var planens gamla text | – |
+| 22:17 | (b) Merge av #883 och av PR:en med styrdokumenten: "Claude mergar (Recommended)" | Claude mergar just dessa två PR:er, trots att de rör filer på C-listan, efter att en fristående granskare har godkänt exakt slutversion och CI är grön. Undantaget gäller inga andra PR:er | – |
+| 22:17 | (c) Mingles fem svar: "Ja, rekommendationerna gäller" | Se "Mingles fem svar" nedan | – |
+| 22:33 | Granskning före merge: "Codex för större jobb (Recommended)". Se frågan och svaret nedan | Granskningsregeln under "Merge som BK-A" i [`AUTONOMI.md`](AUTONOMI.md): större jobb granskas av motparten, en granskare från en annan leverantör än byggaren; övriga ändringar av en fristående granskare utan byggarens kontext. Ersätter undantaget från 2026-11-16 | – |
 
-### Frågan och svaret cirka 22:50, ordagrant
+### Frågan och svaret cirka 22:33, ordagrant
 
 Frågan: "AUTONOMI.md kräver att en granskare från en annan leverantör än byggaren godkänner före merge. Sedan 16 november gäller ditt undantag att en fristående Claude-granskare räcker "så länge Codex är begränsat". Codex är nu tillbaka. Vad ska gälla för det jag bygger från och med i dag?"
 
 Svar: "Codex för större jobb (Recommended)", med beskrivningen: "Större jobb (databas, Växeln, arbetaren, molnkörningen, medelhög risk eller högre) granskas av Codex. Mindre ändringar, som dokument och små rättningar, granskas som i dag av en fristående Claude-granskare. Det följer planen du godkände. Jag för in regeln i AUTONOMI.md i samma PR som styrfilen."
 
-### Meddelandet cirka 22:35, ordagrant
+### Meddelandet cirka 22:10, ordagrant
 
 > Skicka till github och gör en fil som både codex och github läser och följer
 >
@@ -48,13 +48,13 @@ Svar: "Codex för större jobb (Recommended)", med beskrivningen: "Större jobb 
 > 5. Svar på de fem frågorna (K2).
 > 6. Stripe i skarpt läge (K6).
 
-Listan är hämtad ur planens avsnitt "Beslut som behöver Tobias". Förtydligandena cirka 22:40 står i tabellen ovan.
+Listan är hämtad ur planens avsnitt "Beslut som behöver Tobias". Förtydligandena cirka 22:17 står i tabellen ovan.
 
 ### Vad varje ja betyder
 
 | Punkt | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|
-| 1. "ja 333" | 333 driftsätts efter 330 och efter att kvittona för 326 och 327 är mergade, bundet till sha256 ovan | – |
+| 1. "ja 333" | 333 är mergad i #886 med DRIFT_JA och driftsätts efter 330 och efter att kvittona för 326 och 327 är mergade, bundet till sha256 ovan | – |
 | 2. #883 | Byggs om till "Bara natt och paus" enligt (a). Claude mergar enligt (b) | – |
 | 3. Styrdokumenten (K1) | Claude mergar PR:en med styrdokumenten enligt (b) | – |
 | 4. Mandattillägget (K3) | Ja:t gäller mandattillägget som planen beskriver det: en ny tilläggstabell som bara tar INSERT och läses tillsammans med mandatet. Det byggs som migration 334. Ja:t citeras i `DRIFT_JA.json`, bundet till migrationsfilens sha256 när filen finns. Avviker den byggda migrationen från planens beskrivning krävs ett nytt ja. Mingles mandat (publicera, marknadsföra organiskt och sälja) förs in genom den nya mekanismen först när 334 är i drift | Ett nytt ja bara om migrationen avviker från planen |
@@ -71,5 +71,5 @@ Listan är hämtad ur planens avsnitt "Beslut som behöver Tobias". Förtydligan
 
 ## Öppet hos Tobias
 
-- Qodos medelfynd på #886: titeln på ägarfrågan om byggplan kortas till 180 tecken även utan varning. Föreslaget till en senare migration.
+- Qodos medelfynd på #886 (mergad utan den rättningen, eftersom ja:t är bundet till filens sha256): titeln på ägarfrågan om byggplan kortas till 180 tecken även utan varning. Föreslaget till nästa migration som rör `zeus_byggplan_ur_uppdrag`.
 - Drift-ja för migrationer som inte redan har ett ja här, när filens sha256 finns.
