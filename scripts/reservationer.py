@@ -27,6 +27,8 @@ MIGRATIONER = REPO / "supabase" / "migrations"
 # Från och med detta nummer gäller reservationsfilen. Äldre nummer reserverades i #143.
 FORSTA = 332
 STATUSAR = ("reserverad", "oppen", "mergad", "i_drift", "struken")
+# En rad med denna status i basen stryks aldrig, och dess fil tas aldrig bort (databasen behåller migrationen).
+LAST_STATUS = ("mergad", "i_drift")
 # Upptäckten är lika bred som Supabase CLI (<nummer>_*.sql): bindestreck, å/ä/ö och .SQL räknas också, så att en
 # felnamngiven fil inte smiter förbi krockkontrollen. Vilka namn driftflödet godtar prövas separat (fel_i_filnamn).
 MIGRATIONSFIL = re.compile(r"^(\d+)_.*\.sql$", re.IGNORECASE)
@@ -253,8 +255,10 @@ def fel_i_pr(data: dict, gren: str, andringar, fore: dict | None = None) -> list
       gren med part (claude/, codex/) en rad där agare är den parten.
     - Ändrad (M): bara radens ägare, sett till part, får ändra en befintlig migration, så att ägaren kan rätta från en
       uppföljningsgren. Grenar utan part, driftflödets inräknat, får inte ändra en befintlig migration.
-    - Borttagen (D): nekas om inte raden samtidigt står som struken. git diff körs med --no-renames, så ett namnbyte
-      är borttagen plus tillagd; samma nummer både borttaget och tillagt räknas som en ändring av numret.
+    - Borttagen (D): prövas som en ändring (grenens part ska vara agare i basens rad), raden ska stå som struken i
+      PR:ens version, och en rad som i basen är mergad eller i_drift får aldrig få sin fil borttagen. git diff körs
+      med --no-renames, så ett namnbyte är borttagen plus tillagd; samma nummer både borttaget och tillagt räknas som
+      en ändring av numret.
     fore är reservationsfilen i basen (radens ägare läses där i första hand)."""
     a = _som_andringar(andringar)
     rader, fore_rader = _rader(data), _rader(fore)
@@ -292,16 +296,27 @@ def fel_i_pr(data: dict, gren: str, andringar, fore: dict | None = None) -> list
     for n in sorted(borttagna):
         if n < FORSTA:
             continue
-        rad = rader.get(n)
-        if rad is None or rad.get("status") != "struken":
+        bas = fore_rader.get(n) or rader.get(n)
+        if bas is None:
+            fel.append(f"PR:en tar bort migration {n}, som inte är reserverad")
+            continue
+        if bas.get("status") in LAST_STATUS:
+            fel.append(f"PR:en tar bort migration {n}, som står som {bas.get('status')}; en mergad migration eller"
+                       " en i drift tas aldrig bort")
+        if part is None or bas.get("agare") != part:
+            fel.append(f"PR:en från {gren} tar bort migration {n}, som {bas.get('agare')} äger; bara ägarens part"
+                       " får ta bort")
+        if rader.get(n, {}).get("status") != "struken":
             fel.append(f"PR:en tar bort migration {n} utan att raden står som struken")
     return fel
 
 
 def fel_i_andrade_rader(fore: dict | None, efter: dict, gren: str) -> list[str]:
     """Ingen rad som finns i basen får tas bort, oavsett ägare: ett nummer som inte ska användas står kvar med status
-    struken, så att det aldrig återanvänds. agare och gren på en rad som den andra parten äger får inte ändras;
-    status, pr och syfte får det. En gren utan agentprefix äger inga rader. fore är filen i basen (None = fanns inte)."""
+    struken, så att det aldrig återanvänds. Status struken sätts bara av radens ägare (grenens part är agare i basens
+    rad), och aldrig på en rad som i basen är mergad eller i_drift. agare och gren på en rad som den andra parten äger
+    får inte ändras; övriga statusbyten, pr och syfte får det. En gren utan agentprefix äger inga rader. fore är
+    filen i basen (None = fanns inte)."""
     if not fore:
         return []
     part = part_for_gren(gren)
@@ -313,6 +328,13 @@ def fel_i_andrade_rader(fore: dict | None, efter: dict, gren: str) -> list[str]:
             fel.append(f"PR:en från {gren} tar bort raden för migration {n} ({gammal.get('agare')}); ett nummer som"
                        " inte ska användas står kvar med status struken")
             continue
+        if ny.get("status") == "struken" and gammal.get("status") != "struken":
+            if gammal.get("status") in LAST_STATUS:
+                fel.append(f"PR:en från {gren} stryker migration {n}, som står som {gammal.get('status')}; en mergad"
+                           " migration eller en i drift stryks inte")
+            if part is None or gammal.get("agare") != part:
+                fel.append(f"PR:en från {gren} stryker migration {n}, som {gammal.get('agare')} äger; bara ägarens"
+                           " part får sätta struken")
         if gammal.get("agare") == part:
             continue
         for falt in ("agare", "gren"):

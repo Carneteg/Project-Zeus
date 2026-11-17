@@ -206,6 +206,58 @@ class Negativa(unittest.TestCase):
         self.assertEqual(res.fel_i_pr(d, "claude/b", {"A": [333], "D": [333]}, d), [])
         self.assertTrue(res.fel_i_pr(d, "codex/a", {"A": [333], "D": [333]}, d))
 
+    def _stryk(self, status_fore="oppen", status_efter="struken"):
+        fore = syntetisk()                                   # 333 ägs av claude, gren claude/b
+        fore["migrationer"][1]["status"] = status_fore
+        efter = copy.deepcopy(fore)
+        efter["migrationer"][1]["status"] = status_efter
+        return fore, efter
+
+    def _pr(self, fore, efter, gren, borttagna=(333,)):
+        return res.fel_i_pr(efter, gren, {"D": list(borttagna)}, fore) + res.fel_i_andrade_rader(fore, efter, gren)
+
+    def test_annan_part_stryker_och_tar_bort_nekas(self):
+        """DB1: codex stryker Claudes rad och tar bort filen."""
+        fore, efter = self._stryk()
+        fel = " | ".join(self._pr(fore, efter, "codex/x"))
+        self.assertIn("tar bort migration 333, som claude äger", fel)
+        self.assertIn("stryker migration 333, som claude äger", fel)
+        self.assertIn("stryker migration 333", " ".join(res.fel_i_andrade_rader(fore, efter, "codex/x")))
+
+    def test_gren_utan_part_och_botgren_stryker_nekas(self):
+        """DB1: grenar utan part, driftflödets inräknade, varken stryker eller tar bort."""
+        fore, efter = self._stryk()
+        for gren in ("zeus/x", "zeus-drift-godkand/kvitto-1", "fix-x"):
+            self.assertIn("bara ägarens part får sätta struken",
+                          " ".join(res.fel_i_andrade_rader(fore, efter, gren)), gren)
+            self.assertIn("bara ägarens part får ta bort", " ".join(self._pr(fore, efter, gren)), gren)
+
+    def test_mergad_eller_i_drift_stryks_aldrig(self):
+        """DB1: inte ens ägaren stryker en mergad rad eller en i drift, eller tar bort dess fil."""
+        for status in ("mergad", "i_drift"):
+            fore, efter = self._stryk(status)
+            self.assertIn("stryks inte", " ".join(res.fel_i_andrade_rader(fore, efter, "claude/b")), status)
+            self.assertIn("tas aldrig bort", " ".join(res.fel_i_pr(efter, "claude/b", {"D": [333]}, fore)), status)
+
+    def test_agaren_tar_bort_utan_struken_nekas(self):
+        fore, efter = self._stryk(status_efter="oppen")
+        self.assertIn("utan att raden står som struken", " ".join(self._pr(fore, efter, "claude/b")))
+
+    def test_agaren_stryker_egen_rad_och_tar_bort_filen(self):
+        """DB1, positivt: ägaren stryker sin reserverade eller öppna rad och tar bort filen i samma PR, även från en
+        annan gren med samma part. Övriga statusbyten på den andra partens rad är tillåtna."""
+        for status in ("reserverad", "oppen"):
+            fore, efter = self._stryk(status)
+            self.assertEqual(self._pr(fore, efter, "claude/b"), [], status)
+            self.assertEqual(self._pr(fore, efter, "claude/uppfoljning"), [], status)
+        fore = syntetisk()                                   # 332 ägs av codex
+        efter = copy.deepcopy(fore)
+        efter["migrationer"][0]["status"] = "mergad"
+        self.assertEqual(res.fel_i_andrade_rader(fore, efter, "claude/samordning"), [])
+        fore = copy.deepcopy(efter)
+        efter["migrationer"][0]["status"] = "i_drift"
+        self.assertEqual(res.fel_i_andrade_rader(fore, efter, "claude/samordning"), [])
+
     def test_ingen_rad_i_basen_far_tas_bort_ens_egen(self):
         """Fynd 1: en gren som tar bort sin egen rad nekas; numret står kvar som struken."""
         fore = syntetisk()
