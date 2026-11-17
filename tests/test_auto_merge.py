@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -848,6 +849,117 @@ class Kvalitet(unittest.TestCase):
                  for r in GRONA]
         skriv, z, ut = self.kor_med(checks=annan)
         self.assertEqual(skriv.puts(), [], ut)
+
+
+VANLIG_WF = """name: Lint
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 -m pyflakes cloud/
+"""
+WF = ".github/workflows/zeus-lint.yml"
+
+
+def wf(namn=WF, status="modified", patch="@@ -1 +1 @@\n-# a\n+# b", **extra):
+    return dict({"filename": namn, "status": status, "patch": patch}, **extra)
+
+
+class WorkflowUndantag(unittest.TestCase):
+    """#35: undantaget för workflows (Tobias 2026-11-16) gäller Claudes merge enligt AUTONOMI.md och SAMARBETE.md.
+    I auto-mergen av självbyggda PR:er är det av (WORKFLOW_UNDANTAG_ZEUS); påslaget följer det merge_vakt."""
+
+    def setUp(self):
+        self.av = am.WORKFLOW_UNDANTAG_ZEUS
+        self.addCleanup(setattr, am, "WORKFLOW_UNDANTAG_ZEUS", self.av)
+
+    def test_undantaget_ar_av_for_sjalvbygget(self):
+        self.assertIs(am.WORKFLOW_UNDANTAG_ZEUS, False)
+        self.assertIn("gäller Claude", am.fil_orsak(wf(), innehall={WF: VANLIG_WF}))
+        gh, skriv, z, ut = kor(filer=(wf(),), innehall={WF: VANLIG_WF})
+        self.assertEqual((skriv.puts(), z.anrop), ([], []))
+        self.assertIn("BK-C", ut)
+        self.assertFalse([a for a in gh.anrop if a[1].startswith("/contents/")], "innehållet läses inte ens")
+
+    @unittest.skipIf(am.merge_vakt.yaml is None, "PyYAML saknas: varje workflow är C")
+    def test_vanlig_workflow_ar_a_nar_undantaget_ar_pa(self):
+        am.WORKFLOW_UNDANTAG_ZEUS = True
+        self.assertIsNone(am.fil_orsak(wf(), innehall={WF: VANLIG_WF}))
+        self.assertIsNone(am.fil_orsak(wf(status="added", patch="@@ -0,0 +1 @@\n+x"), innehall={WF: VANLIG_WF}))
+
+    def test_varje_grindworkflow_ar_c(self):
+        for on in (False, True):
+            am.WORKFLOW_UNDANTAG_ZEUS = on
+            for stam in ("zeus-drift-godkand", "zeus-merge-vakt", "zeus-agarbeslut", "zeus-aterstall",
+                         "kontrakt", "zeus-quality"):
+                namn = ".github/workflows/%s.yml" % stam
+                with self.subTest(on=on, namn=namn):
+                    self.assertIsNotNone(am.fil_orsak(wf(namn), innehall={namn: VANLIG_WF}))
+                    self.assertTrue(am.c_listad(namn))
+
+    def test_hemligheter_och_pull_request_target_ar_c(self):
+        am.WORKFLOW_UNDANTAG_ZEUS = True
+        for text in (VANLIG_WF + "        env:\n          K: ${{ secrets.ZEUS_KEY }}\n",
+                     VANLIG_WF.replace("pull_request:", "pull_request_target:"),
+                     VANLIG_WF.replace("contents: read", "contents: write"),
+                     VANLIG_WF.replace("    runs-on:", "    environment: zeus-drift\n    runs-on:"),
+                     VANLIG_WF.replace("permissions:\n  contents: read\n", "")):
+            with self.subTest(text=text):
+                self.assertIsNotNone(am.fil_orsak(wf(), innehall={WF: text}))
+        # Ett namn som självbyggets spärr nekar (*token*) är C också när innehållet håller.
+        namn = ".github/workflows/zeus-token-lint.yml"
+        self.assertIsNotNone(am.fil_orsak(wf(namn), innehall={namn: VANLIG_WF}))
+
+    def test_codeowners_och_okant_ar_c(self):
+        for on in (False, True):
+            am.WORKFLOW_UNDANTAG_ZEUS = on
+            for fil, innehall in ((wf(".github/CODEOWNERS"), {".github/CODEOWNERS": VANLIG_WF}),
+                                  (wf(".github/settings.yml"), {".github/settings.yml": VANLIG_WF}),
+                                  (wf(".github/workflows/sub/x.yml"), {".github/workflows/sub/x.yml": VANLIG_WF}),
+                                  (wf(".github/workflows/x.json"), {".github/workflows/x.json": VANLIG_WF}),
+                                  (wf(), None),
+                                  (wf(patch=None), {WF: VANLIG_WF}),
+                                  (wf(status="removed"), {WF: VANLIG_WF}),
+                                  (wf(status="renamed", previous_filename="docs/x.yml"), {WF: VANLIG_WF}),
+                                  (wf("docs/x.yml", status="renamed", previous_filename=WF), {WF: VANLIG_WF})):
+                with self.subTest(on=on, fil=fil):
+                    self.assertIsNotNone(am.fil_orsak(fil, innehall=innehall))
+
+    def test_hela_vagen_med_undantaget_pa_laser_innehallet_pa_exakt_head(self):
+        am.WORKFLOW_UNDANTAG_ZEUS = True
+        gh, skriv, z, ut = kor(filer=(wf(),), innehall={WF: VANLIG_WF + "        env:\n          K: ${{ secrets.X }}\n"})
+        self.assertIn("BK-C", ut)
+        self.assertEqual((skriv.puts(), z.anrop), ([], []))
+        self.assertIn(("GET", "/contents/.github/workflows?ref=%s" % R), gh.anrop)
+
+    @unittest.skipIf(am.merge_vakt.yaml is None, "PyYAML saknas: varje workflow är C")
+    def test_bypassforsoken_ar_c_nar_undantaget_ar_pa(self):
+        """B1, M1, L1-L4 i granskningen av 6ed23c93: samma prövning som merge_vakt (tests/test_merge_vakt.BYPASS)."""
+        am.WORKFLOW_UNDANTAG_ZEUS = True
+        pin = VANLIG_WF
+        lyssnare = ("name: Grind\non:\n  workflow_run:\n    workflows: ['Kontrakt']\npermissions: {}\njobs:\n"
+                    "  g:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo\n")
+        for text in (pin + '        env:\n          K: "${{ \\x73ecrets.ZEUS_KEY }}"\n',
+                     pin.replace("  pull_request:\n", '  "\\x70ull_request_target":\n'),
+                     pin.replace("  contents: read\n", '  contents: read\n  "pull-requests": "\\x77rite"\n'),
+                     pin.replace("  pull_request:\n", "  workflow_call:\n"),
+                     pin + "      - uses: evil/act@main\n",
+                     pin.replace("        with:\n          persist-credentials: false\n", ""),
+                     pin.replace("name: Lint", "name: Kontrakt"),
+                     pin.replace("  lint:\n", "  lint:\n    name: Kvalitetsverifiering (681)\n")):
+            with self.subTest(text=text):
+                self.assertIsNotNone(am.fil_orsak(wf(), innehall={WF: text, ".github/workflows/g.yml": lyssnare}))
+        self.assertIsNone(am.fil_orsak(wf(), innehall={WF: pin, ".github/workflows/g.yml": lyssnare}))
+        self.assertIsNotNone(am.fil_orsak(wf(WF + "\n"), innehall={WF + "\n": pin}))
+        with unittest.mock.patch.object(am.merge_vakt, "yaml", None):
+            self.assertIn("PyYAML", am.fil_orsak(wf(), innehall={WF: pin}))
 
 
 if __name__ == "__main__":
