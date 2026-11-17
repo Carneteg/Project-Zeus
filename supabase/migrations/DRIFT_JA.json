@@ -425,6 +425,12 @@
       "citat": "det ingår i ditt mandat",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-16: \"det ingår i ditt mandat\" (mandatet att bygga och driftsätta efter fristående Opus-granskning GODKÄNN och grön CI), Tobias stående beslut samma dag: \"sluta fråga om du har min tillåtelse att ändra sql databaswen i supabase, det har du\", och Tobias 2026-11-17: \"ja kör igen\" / \"kör b\" (prodprovet av 325 mot drift). Prodprov 2026-11-17 med raise och rollback: alla femton sviter gröna, driftens tolv md5 oförändrade efteråt. Fristående Claude-granskning DOM: GODKÄNN på ae9171fd (inga blockerande, inga M; L1-L5). Avgränsad till SQL 325 med nedanstående SHA256. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "120ab79aca17df7499895ef6fc639a54a6c0c55b7de68badcb9a27fb378a102d"
+    },
+    "327": {
+      "datum": "2026-11-17",
+      "citat": "det ingår i ditt mandat",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-16: \"det ingår i ditt mandat\" (mandatet att bygga och driftsätta efter fristående Opus-granskning GODKÄNN och grön CI), Tobias stående beslut samma dag: \"sluta fråga om du har min tillåtelse att ändra sql databaswen i supabase, det har du\", och Tobias 2026-11-17: \"bra, fortsätt\" på förslaget att rätta BYGGPLAN (utredningen UTREDNING-BYGGPLAN-REPO-2026-11-17: repo_lista nekad i alla tre BYGGPLAN för Zeus sedan 2026-11-10), med tillägget samma dag att ett oläsbart repo ska synas och gå att följa upp (markeringen byggplan_utan_repo). Avgränsad till SQL 327 med nedanstående SHA256: zeus_byggplan_planeringsmal hämtar repot med zeus_projekt_kallrepo (250) och ber annars om \"repo_last\": false, repo_orsak och \"kraver_kod\": true; zeus_byggplan_repo_orsak, triggern zeus_byggplan_utan_repo (agent_events byggplan_utan_repo), källkontrollens hjälpare och självtestet zeus_selftest_byggplan_repo_327 läggs till. Inga nya rättigheter och inga data ändras. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "40da190cf40a20c217dac114a5d3ad5366e564ad8847248c312263248a4fe9f9"
     }
   },
   "readback_environment_audit": {

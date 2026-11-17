@@ -2133,6 +2133,10 @@ elif ! sh "$DIR/natt_isolering_322.sh" "$DB" "$m322" "$REPO" "$m319" "$m299" "$m
 # återställningen, återställningen igen och 325 igen (tests/db/robusta_sjalvtester_325.sh).
 if [ -z "$m325" ] || [ -z "$m303" ]; then echo "325 eller 303 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/robusta_sjalvtester_325.sh" "$DB" "$m303"; then echo "prov 325 misslyckades" >&2; fail=1; fi
+# 327: planeringsmålet med 250:s repovillkor (körs i nummerordning ovan; inte uppskjuten). I en kastbar kopia:
+# återställningen, återställningen igen, stopp vid okänd källa, ominstallationen med samma mål för ett giltigt repo och
+# markeringen för Zeus egen cell, mutationer (tests/db/byggplan_repo_327.sh).
+if ! sh "$DIR/byggplan_repo_327.sh" "$DB"; then echo "prov 327 misslyckades" >&2; fail=1; fi
 exit $fail ) >"$PAR/315-322.log" 2>&1 &
 parallella="$parallella 315-322:$!"
 parallella_klara
