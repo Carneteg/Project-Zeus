@@ -16,7 +16,7 @@ REPO=$(cd "$DIR/../.." && pwd)
 M325="$REPO/supabase/migrations/325_robusta_sjalvtester.sql"
 A325="$REPO/supabase/rollback/325_robusta_sjalvtester.sql"
 TMP=$(mktemp -d)
-cleanup() { dropdb --if-exists -- "$DB"; dropdb --if-exists -- "${DB}_x"; rm -rf "$TMP"; }
+cleanup() { dropdb --if-exists -- "$DB" || true; dropdb --if-exists -- "${DB}_x" || true; rm -rf "$TMP"; }
 trap cleanup EXIT
 Q="psql -X -v ON_ERROR_STOP=1 -q"
 fel() { echo "325 FEL: $1" >&2; exit 1; }
