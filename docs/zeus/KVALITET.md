@@ -31,7 +31,7 @@ Ingen automatisk merge, aktivering, produktionsmigration eller budgethöjning f�
 
 ## Samordning och rapportering
 
-Codex samordnar; en skrivägare per fil. Redovisa vilka modeller som faktiskt arbetat, exakt commit, tester och kostnad som faktisk/reserverad/uppskattad/okänd. Separat AI-review får beställas för verkligt behov, inom budget, men inte bli en dold generell leveransspärr. Redovisa byggt, testat, mergat, driftsatt och verifierat var för sig. Återanvänd giltiga ägarbeslut och bevara deras head/scope och nej-svar.
+Från 2026-11-17 samordnar Claude Code, och granskarens GODKÄNN krävs före merge enligt [`AGENTS.md`](../../AGENTS.md) ("Gällande ordning från 2026-11-17") och [`AUTONOMI.md`](AUTONOMI.md) ("Merge som BK-A"); meningen "Codex samordnar" som stod här är historik. En skrivägare per fil. Redovisa vilka modeller som faktiskt arbetat, exakt commit, tester och kostnad som faktisk/reserverad/uppskattad/okänd. Separat AI-review får beställas för verkligt behov, inom budget, men inte bli en dold generell leveransspärr. Redovisa byggt, testat, mergat, driftsatt och verifierat var för sig. Återanvänd giltiga ägarbeslut och bevara deras head/scope och nej-svar.
 
 ## Intern verifiering i befintlig leveransbindning
 
