@@ -237,7 +237,9 @@ class Migration335(unittest.TestCase):
         self.assertIn(MIG_NAMN, u)
         for f in ("279_objektivt_modellval.sql", "287_startvag_for_kvitton.sql", "295_startvag_las.sql"):
             self.assertLess(u.index(f), u.index(MIG_NAMN))
-        self.assertEqual(u[-2:], ("325_robusta_sjalvtester.sql", "326_fable_bort_koda_stor.sql"))
+        # 333 (main, #886) före 335; efter 335 bara senare nummer.
+        self.assertLess(u.index("333_l_stadning.sql"), u.index(MIG_NAMN))
+        self.assertTrue(all(int(f[:3]) > 335 for f in u[u.index(MIG_NAMN) + 1:]))
         self.assertIn('if [ "$(basename "$f")" = "335_kontrollprov_skriva.sql" ]; then m335="$f"; continue; fi', KEDJA)
         self.assertIn('elif ! sh "$DIR/kontrollprov_335.sh" "$DB"; then echo "prov 335 misslyckades" >&2; fail=1; fi', KEDJA)
         self.assertFalse(MIG.startswith("-- körs efter:"))

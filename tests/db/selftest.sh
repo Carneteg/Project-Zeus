@@ -299,6 +299,7 @@ m322=""
 m325=""
 m326=""
 m328=""
+m333=""
 m335=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -339,15 +340,18 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 328 (förra nekandet utan sparade avsnitt) ersätter två av 319:s funktioner och kräver 319, som prövas sist; den
   # prövas därför också sist, i en kastbar kopia med 319 (tests/db/fortsattning_nekad_328.sh).
   if [ "$(basename "$f")" = "328_fortsattning_nekad.sql" ]; then m328="$f"; continue; fi
-  # 335 (kontrollprov i stället för ägarfrågor om nyckel) läser 279:s rankning och 295:s startväg och lås, som skjuts
-  # upp ovan; den prövas sist, i en kastbar kopia av den färdiga kedjan (tests/db/kontrollprov_335.sh).
-  if [ "$(basename "$f")" = "335_kontrollprov_skriva.sql" ]; then m335="$f"; continue; fi
   # 325 (robusta självtester) ersätter självtester som 276, 279 och 303 har lappat och kräver driftens källor; den
   # prövas sist, i en kastbar kopia med 303 (tests/db/robusta_sjalvtester_325.sh).
   if [ "$(basename "$f")" = "325_robusta_sjalvtester.sql" ]; then m325="$f"; continue; fi
   # 326 (Fable ur koda-stor) kräver 325:s modellval_uppgift och 303; den prövas sist, i en kastbar kopia med 303 och 325
   # (tests/db/fable_326.sh).
   if [ "$(basename "$f")" = "326_fable_bort_koda_stor.sql" ]; then m326="$f"; continue; fi
+  # 333 (L-städningen och repots CHECK) ersätter funktioner ur 325, 326, 327 och 330 och kräver dem; den prövas därför
+  # sist, i en kastbar kopia med 303, 319, 325, 326, 328 och 330 som i drift (tests/db/l_stadning_333.sh).
+  if [ "$(basename "$f")" = "333_l_stadning.sql" ]; then m333="$f"; continue; fi
+  # 335 (kontrollprov i stället för ägarfrågor om nyckel) läser 279:s rankning och 295:s startväg och lås, som skjuts
+  # upp ovan; den prövas sist, i en kastbar kopia av den färdiga kedjan (tests/db/kontrollprov_335.sh).
+  if [ "$(basename "$f")" = "335_kontrollprov_skriva.sql" ]; then m335="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2190,6 +2194,14 @@ elif ! sh "$DIR/fortsattning_nekad_328.sh" "$DB" "$m319"; then echo "prov 328 mi
 # versala hexsiffror, och workerns läsning av händelserna, i en kastbar kopia med 319 (tests/db/projektanalys_grind_319.sh).
 if [ -z "$m319" ]; then echo "319 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/projektanalys_grind_319.sh" "$DB" "$m319"; then echo "prov projektanalysens grind misslyckades" >&2; fail=1; fi
+# 333: L-städningen 2026-11-17 (rad 7-11 och 14-15) och repots CHECK (E2E fynd 1). I en kastbar kopia med 303, 319, 325,
+# 326, 328 och 330 som i drift (och Codex 332, när den finns i kedjan, i båda ordningarna): driftens källor, stopp utan
+# 330 och vid okänd källa och villkor, 333 två gånger med självtestet 9/9 och inga nya röda sviter, mutationer,
+# återställningen med psql -1 (stopp med en rad som bara 333 godtar), återställningen igen och 333 igen
+# (tests/db/l_stadning_333.sh).
+if [ -z "$m333" ] || [ -z "$m303" ] || [ -z "$m319" ] || [ -z "$m325" ] || [ -z "$m326" ] || [ -z "$m328" ]; then
+  echo "333, 303, 319, 325, 326 eller 328 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/l_stadning_333.sh" "$DB" "$m303" "$m319" "$m325" "$m326" "$m328"; then echo "prov 333 misslyckades" >&2; fail=1; fi
 exit $fail ) >"$PAR/328.log" 2>&1 &
 parallella="$parallella 328:$!"
 parallella_klara

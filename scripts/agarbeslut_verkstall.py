@@ -47,6 +47,12 @@ görs om vid varje körning utan sparat läge:
 build.mjs körs med bara PATH, HOME och LC_ALL i miljön. Det är ingen sandlåda: node kan läsa föräldraprocessens
 miljö (till exempel via /proc), därför körs bara mains egen byggfil.
 
+Paus vid röd natt (Tobias 2026-11-17, nattlage nedan): är den senaste nattkörningen av Kontrakt på main inte klar
+och grön (röd i något jobb, pågående, för gammal), eller går läget inte att läsa, rörs ingen självbyggd PR med ja i den
+körningen (ingen merge, ingen intagning av main); en PR som redan är mergad rapporteras som förut, och frågan blir
+inte misslyckad på grund av tid medan pausen gäller. Claudes PR:er med Tobias ja verkställs som förut; mergas en sådan
+vid röd natt skrivs raden "röd natt: mergar ändå på Tobias ja #N".
+
 Sedan krävs grön CI på den nya headen före squash-mergen med exakt sha. Allt annat blir misslyckad med
 orsaken i klartext. Övriga frågor som förut.
 Ett nej och en obesvarad fråga verkställs aldrig. Skriptet läser och skriver bara via
@@ -598,10 +604,26 @@ def sjalv_lage(gh, fragor, nu):
 JA_FORETRADE = datetime.timedelta(minutes=30)
 
 
+def main_sha(gh):
+    """Main-headens sha, läst entydigt ur grenens ref (GET /git/ref/heads/main), eller None vid fel eller oväntad
+    form. M1' i deltagranskningen av 65b935fc: namnet "main" i /commits/main och /compare/...main kan också vara en
+    tagg; refs/heads/main kan bara vara grenen."""
+    code, svar = gh.get("/git/ref/heads/main")
+    if code != 200 or not isinstance(svar, dict) or svar.get("ref") != "refs/heads/main":
+        return None
+    obj = svar.get("object")
+    if not isinstance(obj, dict) or obj.get("type") != "commit" or not SHA.fullmatch(str(obj.get("sha"))):
+        return None
+    return obj["sha"]
+
+
 def _main_rorde(gh):
     """Tiden för senaste commit på main (committer), eller None om den inte kan läsas."""
     try:
-        code, svar = gh.get("/commits/main")
+        sha = main_sha(gh)
+        if sha is None:
+            return None
+        code, svar = gh.get("/commits/%s" % sha)
         t = datetime.datetime.fromisoformat(str(svar["commit"]["committer"]["date"]).replace("Z", "+00:00"))
     except (KeyError, TypeError, ValueError, AttributeError):
         return None
@@ -619,6 +641,117 @@ def ja_fore(gh, efter, nu):
             if nu - (max(besvarad, rorde) if rorde is not None else besvarad) <= JA_FORETRADE}
 
 
+# ---------------------------------------------------------------- paus vid röd natt (Tobias 2026-11-17 "883 Ja, paus vid röd natt")
+
+# Natten kör hela Kontrakt (jobben python, sites, databas och vaxel) på main, bara med schedule; kontrakt.yml har
+# ingen workflow_dispatch (granskningen av 61da4290, B1). Pausen gäller tills den senaste nattkörningen är klar och
+# grön: rött i vilket jobb som helst pausar. Den hävs av nästa gröna nattkörning, eller av att Tobias kör om den röda
+# nattkörningen i GitHub ("Re-run"): samma körning får då ett nytt försök, och dess slutsats läses här. Fail-closed:
+# ett fel eller ett oväntat svar från API:t ger paus i den här körningen. Pausen gäller bara de automatiska vägarna;
+# Tobias manuella merge påverkas inte.
+#
+# M1 (granskningen av 61da4290): körningen läses utan statusfilter. Pågår eller köar den senaste nattkörningen ger
+# det paus, både vid en omkörning (run_attempt > 1) och vid en ny natt. Att skilja fallen åt skulle kräva ett andra
+# anrop (den senaste avslutade körningen) och ett antagande om att försök 1 aldrig är en omkörning; vinsten vore bara
+# att auto-mergen inte väntar under nattens cirka 40 minuter kring 02:41 UTC, då sällan något väntar på merge.
+#
+# M1 (deltagranskningen av 06d7e1b8): nattens head_sha måste finnas på main (GET /compare/{sha}...{main_sha} ger
+# identical eller ahead), där main_sha läses entydigt ur refs/heads/main (M1' b). Annars, och vid varje fel, paus.
+#
+# L1 (granskningen av 61da4290): är den senaste nattkörningen äldre än NATT_MAX_ALDER har natten slutat gå (schemat
+# avstängt, workflowen inaktiverad); det ger paus, så att en gammal grön natt inte räknas för alltid. 50 timmar är två
+# missade nätter plus marginal: en enstaka försenad eller utebliven schemakörning hos GitHub pausar inte.
+#
+# L1 (deltagranskningen av 06d7e1b8): ingen nattkörning alls ger ingen paus bara före NATT_INFORD_SENAST, så att
+# första dygnet efter mergen (innan den första natten har gått) inte pausar allt. Ett fast datum valdes framför att
+# läsa när schedule-triggern kom in i kontrakt.yml: inget extra API-anrop, går att prova exakt och kan bara flyttas
+# genom en ändring av den här C-listade filen. Efter datumet ger en tom lista paus tills en natt har kört grönt.
+NATT_WORKFLOW = "kontrakt.yml"
+NATT_INFORD_SENAST = datetime.datetime(2026, 11, 24, tzinfo=datetime.timezone.utc)
+NATT_MAX_ALDER = datetime.timedelta(hours=50)
+NATT_JOBB = "python, sites, databas, vaxel"
+NATT_HAVS = "hävs av nästa gröna nattkörning, eller när Tobias kör om den röda nattkörningen i GitHub och den blir grön"
+NATT_HAVS_NASTA = "hävs av nästa gröna nattkörning"
+PA_MAIN = ("identical", "ahead")   # /compare/{bas}...{topp}: topp är bas eller ligger efter den
+KORNINGSLANK = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/actions/runs/\d+(/attempts/\d+)?")
+
+
+class Nattfel(Exception):
+    """Nattens läge kunde inte läsas säkert."""
+
+
+def _innehaller(gh, bas, topp):
+    """Sant bara när bas finns i toppens historik (compare ger identical eller ahead). Nattfel vid fel."""
+    code, svar = gh.get("/compare/%s...%s" % (bas, topp))
+    if code != 200 or not isinstance(svar, dict):
+        raise Nattfel("jämförelsen av %s med %s kunde inte läsas (HTTP %s)" % (bas[:7], topp[:7], code))
+    return svar.get("status") in PA_MAIN
+
+
+def _senaste_natt(gh):
+    """Den senaste nattkörningen av Kontrakt på main (schedule), i vilket läge som helst (inget statusfilter, M1),
+    eller None om ingen finns. Nattfel vid fel eller oväntad form."""
+    code, svar = gh.get("/actions/workflows/%s/runs?event=schedule&branch=main&per_page=1" % NATT_WORKFLOW)
+    runs = svar.get("workflow_runs") if code == 200 and isinstance(svar, dict) else None
+    if not isinstance(runs, list):
+        raise Nattfel("nattkörningarna kunde inte läsas (HTTP %s)" % code)
+    if not runs:
+        return None
+    r = runs[0]
+    if not isinstance(r, dict) or type(r.get("id")) is not int or r.get("event") != "schedule" \
+            or r.get("head_branch") != "main" or not isinstance(r.get("status"), str) or not r["status"] \
+            or type(r.get("run_attempt")) is not int or r["run_attempt"] < 1 \
+            or not SHA.fullmatch(str(r.get("head_sha"))):
+        raise Nattfel("oväntat svar för nattkörningarna")
+    try:
+        t = datetime.datetime.fromisoformat(str(r.get("created_at")).replace("Z", "+00:00"))
+    except ValueError:
+        raise Nattfel("körningen %d saknar läsbar tid" % r["id"]) from None
+    if t.tzinfo is None:
+        raise Nattfel("körningen %d saknar läsbar tid" % r["id"])
+    url = r.get("html_url")
+    return {"id": r["id"], "status": r["status"], "conclusion": r.get("conclusion"), "tid": t,
+            "head_sha": r["head_sha"], "forsok": r["run_attempt"],
+            "url": url if isinstance(url, str) and KORNINGSLANK.fullmatch(url) else None}
+
+
+def _paus(orsak, havs):
+    return True, ("paus vid röd natt: %s; ingen automatisk merge och ingen intagning av main i den här körningen; "
+                  "pausen %s" % (orsak, havs))
+
+
+def nattlage(gh, nu):
+    """(paus, rad). paus är sant när den senaste nattkörningen inte är klar och grön: röd i något jobb, pågående
+    eller köande (M1), äldre än NATT_MAX_ALDER (L1), på en sha utanför main, eller saknad efter NATT_INFORD_SENAST;
+    och när läget inte kunde läsas (fail-closed). rad är orsaken för loggen."""
+    try:
+        main = main_sha(gh)
+        if main is None:
+            raise Nattfel("main-headen kunde inte läsas ur refs/heads/main")
+        natt = _senaste_natt(gh)
+        if natt is None:
+            if nu < NATT_INFORD_SENAST:
+                return False, "natten (Kontrakt, schedule på main) har ännu inte körts; ingen paus vid röd natt"
+            return _paus("ingen nattkörning på main efter %s" % NATT_INFORD_SENAST.date().isoformat(), NATT_HAVS_NASTA)
+        if natt["status"] != "completed":
+            return _paus("nattkörning %d pågår eller köar (%s, försök %d) och räknas först när den är klar"
+                         % (natt["id"], natt["status"], natt["forsok"]), "hävs när den blir klar och grön")
+        if nu - natt["tid"] > NATT_MAX_ALDER:
+            return _paus("ingen nattkörning på %d timmar (senaste: körning %d)"
+                         % (NATT_MAX_ALDER.total_seconds() // 3600, natt["id"]), NATT_HAVS_NASTA)
+        if not _innehaller(gh, natt["head_sha"], main):
+            return _paus("nattkörningen %d gällde %s, som inte finns på main" % (natt["id"], natt["head_sha"][:7]),
+                         NATT_HAVS_NASTA)
+        if natt["conclusion"] == "success":
+            return False, "natten är grön (körning %d)" % natt["id"]
+        return _paus("körning %d av Kontrakt på main slutade %s; en röd natt i vilket jobb som helst i Kontrakt (%s) "
+                     "pausar, och det röda jobbet syns i %s"
+                     % (natt["id"], natt["conclusion"], NATT_JOBB, natt["url"] or "körningen i GitHub"), NATT_HAVS)
+    except Exception as e:  # noqa: BLE001  fail-closed: allt som inte är ett läsbart läge ger paus
+        return True, ("paus: nattens läge kunde inte läsas (%s: %s); ingen automatisk merge och ingen intagning av "
+                      "main i den här körningen" % (type(e).__name__, e))
+
+
 def markera_mergad():
     """En merge i den här körningen: workflowet synkar arbetsläget efteråt (Actions-kostnad punkt 6)."""
     fil = os.environ.get("GITHUB_OUTPUT")
@@ -631,7 +764,10 @@ def _besvarad(fraga):
     return datetime.datetime.fromisoformat(fraga["besvarad_at"].replace("Z", "+00:00"))
 
 
-def hantera(gh, zeus, fraga, nu, gren=None, tur=None):
+def hantera(gh, zeus, fraga, nu, gren=None, tur=None, paus=False):
+    """En fråga. paus (nattlage, paus vid röd natt) gäller självbyggda PR:er: en redan mergad eller stängd PR
+    rapporteras som förut, men ingen merge och ingen intagning av main görs, och frågan blir inte misslyckad på
+    grund av tid (VANTA_MAX) medan pausen gäller (Qodo på #883)."""
     nr = fraga["pr_nummer"]
     sjalv = sjalvbygge(fraga)
     code, pr = gh.get("/pulls/%d" % nr)
@@ -657,6 +793,9 @@ def hantera(gh, zeus, fraga, nu, gren=None, tur=None):
         return "#%d stängd" % nr
     if fraga["status"] != "ja":
         return "#%d väntar på ditt svar" % nr
+    if sjalv and paus:
+        # Före allt som mergar, tar in main eller ger upp efter 72 timmar.
+        return "#%d: ingen merge och ingen intagning av main: paus vid röd natt" % nr
 
     if pr.get("draft"):
         code, _ = gh.graphql("mutation($id:ID!){markPullRequestReadyForReview(input:{pullRequestId:$id}){clientMutationId}}",
@@ -726,17 +865,29 @@ def uppdatera_via_api(nr, head):
     return code == 202
 
 
-def main():
-    gh = GitHub(os.environ["GITHUB_TOKEN"])
-    zeus = Zeus(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
-    nu = datetime.datetime.now(datetime.timezone.utc)
-    gren = Gren(ROOT, "https://github.com/%s.git" % REPO, las_token=os.environ["GITHUB_TOKEN"],
-                skriv_token=app_token, uppdatera_via_api=uppdatera_via_api)
-    tur = Tur(os.environ.get(TUR_MILJO))
+def kor(gh, zeus, nu, gren, tur):
+    """Alla frågor. Paus vid röd natt (nattlage) gäller de självbyggda PR:erna med ägarens ja, som verkställaren
+    själv tar in main i och mergar: ingen merge och ingen intagning av main i den här körningen, men en PR som redan
+    är mergad eller stängd rapporteras (hantera med paus). Övriga frågor (Claudes PR:er med Tobias ja) verkställs
+    som förut."""
     fel = 0
+    natt = None
     for fraga in zeus.fragor():
         try:
-            print(hantera(gh, zeus, fraga, nu, gren, tur))
+            sjalv = fraga.get("status") == "ja" and sjalvbygge(fraga)
+            if sjalv and natt is None:
+                natt = nattlage(gh, nu)
+                print(natt[1])
+            # Qodo på #883: hantera körs också vid paus, så att en PR som Tobias mergat för hand rapporteras.
+            rad = hantera(gh, zeus, fraga, nu, gren, tur, paus=bool(sjalv and natt[0]))
+            print(rad)
+            if not sjalv and fraga.get("status") == "ja" and rad == "#%d mergad" % fraga["pr_nummer"]:
+                # L2: Claudes PR med Tobias ja mergas också vid röd natt, men det ska synas i loggen.
+                if natt is None:
+                    natt = nattlage(gh, nu)
+                    print(natt[1])
+                if natt[0]:
+                    print("röd natt: mergar ändå på Tobias ja #%s" % fraga.get("pr_nummer"))
         except Exception as e:  # en fråga får inte stoppa de andra
             fel += 1
             print("fråga %s: %s" % (fraga.get("id"), e), file=sys.stderr)
@@ -748,6 +899,15 @@ def main():
         print("uppdateringen: %s" % e, file=sys.stderr)
     fel += tur.fel
     return 1 if fel else 0
+
+
+def main():
+    gh = GitHub(os.environ["GITHUB_TOKEN"])
+    zeus = Zeus(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
+    nu = datetime.datetime.now(datetime.timezone.utc)
+    gren = Gren(ROOT, "https://github.com/%s.git" % REPO, las_token=os.environ["GITHUB_TOKEN"],
+                skriv_token=app_token, uppdatera_via_api=uppdatera_via_api)
+    return kor(gh, zeus, nu, gren, Tur(os.environ.get(TUR_MILJO)))
 
 
 if __name__ == "__main__":
