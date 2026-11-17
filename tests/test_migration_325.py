@@ -1,4 +1,4 @@
-"""325: robusta självtester. Åtta sköra självtester och testhjälparen zeus_gr_test_anrop görs oberoende av data i drift
+"""325: robusta självtester. Elva sköra självtester och testhjälparen zeus_gr_test_anrop görs oberoende av data i drift
 (kort, nycklar, mandat, månadens förbrukning, riktiga PR:er och ägarfrågor), utan att ändra produktionslogik."""
 import hashlib
 import json
@@ -31,6 +31,11 @@ DRIFT = {
     "zeus_selftest_agentaktivitet_221()": ("652bd3922b78b7148c2807473823a9b6", False, "{postgres=X/postgres}"),
     "zeus_fore261_selftest_beslutsrouting_253()": ("1d8825c7d694a60cc5780e37cc2dae35", False, "{postgres=X/postgres}"),
     "zeus_selftest_incidenter_261()": ("6dc475ce5c8661bfa6d9230b65573aba", False, "{postgres=X/postgres,service_role=X/postgres}"),
+    # Nattpasset 377b8caa (2026-11-17).
+    "zeus_selftest_beteende_262()": ("3dbb4bec18daf5a33cbdbac1d536bb04", False, "{postgres=X/postgres}"),
+    "zeus_selftest_reservation_264()": ("f4e6156d2226a482a0541b206eefa708", False, "{postgres=X/postgres}"),
+    "zeus_selftest_styrkontrakt()": ("a373ccb4c1c0b61027ed06ad7441882f", True, "{postgres=X/postgres}"),
+    "zeus_selftest_mistral()": ("0a484f660183c11e850f90b5c45c2ed7", True, "{postgres=X/postgres,service_role=X/postgres}"),
 }
 GATE = "coalesce((zeus_modellanslutning_gate_intern_279(ws, %s.provider, %s.model) ->> 'allowed')::boolean, false)"
 
@@ -59,7 +64,7 @@ def tabell(sql, tag):
 
 
 class Migration325(unittest.TestCase):
-    def test_atta_funktioner_samma_signatur_och_huvud(self):
+    def test_tolv_funktioner_samma_signatur_och_huvud(self):
         namn = [s.split("(")[0] for s in DRIFT]
         self.assertEqual(sorted(NYA), sorted(namn))
         self.assertEqual(sorted(GAMLA), sorted(namn))
@@ -73,7 +78,9 @@ class Migration325(unittest.TestCase):
             self.assertEqual(NYA[n].split("AS $function$", 1)[0], GAMLA[n].split("AS $function$", 1)[0])
         self.assertEqual(z.sjalvtester(MIG), ["zeus_selftest_inga_smatak_252", "zeus_selftest_budget",
                                               "zeus_selftest_modellval_uppgift", "zeus_selftest_modellval_anropbar",
-                                              "zeus_selftest_agentaktivitet_221", "zeus_selftest_incidenter_261"])
+                                              "zeus_selftest_agentaktivitet_221", "zeus_selftest_incidenter_261",
+                                              "zeus_selftest_beteende_262", "zeus_selftest_reservation_264",
+                                              "zeus_selftest_styrkontrakt", "zeus_selftest_mistral"])
 
     def test_aterstallningen_ar_exakt_driftens_kallor(self):
         for sig, (drift, _, _) in DRIFT.items():
@@ -83,7 +90,7 @@ class Migration325(unittest.TestCase):
         fore = MIG[:MIG.index("CREATE OR REPLACE FUNCTION")]
         self.assertTrue(fore.split("\ndo $kalla325$", 1)[0].lstrip().startswith("--"))
         rader = tabell(MIG, "kalla325")
-        self.assertEqual(len(rader), 8)
+        self.assertEqual(len(rader), 12)
         for sig, kand, egen, secdef, acl in rader:
             drift, sd, a = DRIFT[sig]
             self.assertEqual((kand, secdef, acl), (drift, "true" if sd else "false", a))
@@ -95,7 +102,7 @@ class Migration325(unittest.TestCase):
         for rad in re.findall(r"raise exception '([^']*)'", fore):
             self.assertTrue(rad.startswith("zeus_spärr: 325: "), rad)
         efter = MIG.split("do $efter325$", 1)[1]
-        self.assertEqual(len(tabell(MIG, "efter325")), 8)
+        self.assertEqual(len(tabell(MIG, "efter325")), 12)
         self.assertIn("md5(pg_get_functiondef(p.oid)) = f.egen", efter)
         # Återställningen: samma kontroll åt andra hållet.
         for sig, kand, egen, _, _ in tabell(ATER, "ater325"):
@@ -147,6 +154,18 @@ class Migration325(unittest.TestCase):
         i = NYA["zeus_selftest_incidenter_261"]
         self.assertEqual(i.count("and not (id = any(v_fore325)) and not coalesce(project_id = any(v_riktiga325), false))"), 13)
         self.assertLess(i.index("v_riktiga325 := array(select bp.id from board_projects bp);"), i.index("zeus_ide_skapa("))
+        # Nattpasset 377b8caa: klassa-modellen genom kortgrinden (262 och 264), styrkontraktets reserverade rad likaså,
+        # och mistral-provet lägger arbetsytans kort undan.
+        self.assertEqual(NYA["zeus_selftest_beteende_262"].count("and " + GATE.replace("(ws,", "(v_ws,") % ("z", "z")), 1)
+        self.assertEqual(NYA["zeus_selftest_reservation_264"].count("and " + GATE.replace("(ws,", "(v_ws,") % ("z", "z")), 8)
+        self.assertNotIn("where z.klass = 'klassa' order by z.ordning limit 1;", NYA["zeus_selftest_reservation_264"])
+        sk = NYA["zeus_selftest_styrkontrakt"]
+        self.assertEqual(sk.count("and " + GATE % ("p", "p")), 1)
+        self.assertLess(sk.index("and " + GATE % ("p", "p")), sk.index("returning id into lid;"))
+        mi = NYA["zeus_selftest_mistral"]
+        self.assertLess(mi.index("array_remove(tillatna_leverantorer, 'mistral')"), mi.index(undan))
+        self.assertIn("or secret_group in (select s.grupp_id from zeus_secrets s where s.workspace_id = ws and s.aktiv));", mi)
+        self.assertLess(mi.index(undan), mi.index("'selftest-mistral'"))
         # 269:s återställning ersätter fortfarande sin text i 261 (resten blir giltig SQL).
         self.assertEqual(i.count("from zeus_agarbeslut where status = 'vantar' and coalesce(bunt, '') not like 'utredning269:%'"), 13)
         # Allt annat är ordagrant driftens: bara de uppräknade raderna skiljer.
@@ -170,23 +189,26 @@ class Migration325(unittest.TestCase):
         for text in ("supabase/migrations/325_robusta_sjalvtester.sql", "supabase/rollback/325_robusta_sjalvtester.sql",
                      "robusta_sjalvtester_325_driftlage.sql", "grant delete on zeus_mandat to anon",
                      "grant truncate on zeus_arende to authenticated", "echo 'antal 7'",
-                     "granskning inga_smatak_252 projekt_tillagg projektbygge budget modellval_uppgift modellval_anropbar agentaktivitet_221 beslutsrouting_253 incidenter_261 utredning_till_beslut_269 "):
+                     "granskning inga_smatak_252 projekt_tillagg projektbygge budget modellval_uppgift modellval_anropbar agentaktivitet_221 beslutsrouting_253 incidenter_261 utredning_till_beslut_269 beteende_262 reservation_264 styrkontrakt mistral "):
             self.assertIn(text, PROV)
         self.assertEqual(len(re.findall(r"^okand ", PROV, re.M)), 4)
         for text in ("'claude-fable-5-1', 'koda-stor', 'unavailable'", "'gemini-3.8-flash', 'koda-liten', 'reconcile'",
                      "nyckel = 'boardos.manadstak_sek'", "'drift 325: månadens förbrukning', wz, 'cancelled', 1115",
-                     "values (822, 'kimi'", "'Automerge inom kvalitetsgränsen'", "'Drift 325 baslinje'"):
+                     "values (822, 'kimi'", "'Automerge inom kvalitetsgränsen'", "'Drift 325 baslinje'",
+                     "(wz, 'mistral', 'mistral-small-2603', 'skriva', 'reconcile')",
+                     "update zeus_routing set provider = 'mistral', model = 'mistral-small-2603' where klass = 'klassa' and ordning = 1;"):
             self.assertIn(text, LAGE)
 
     def test_status(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
         self.assertNotEqual("325" in status["ej_i_drift"], "325" in status["i_drift"])
         ordning = status["driftordning"]["325"]
-        self.assertTrue(ordning.startswith("Kräver 052, 143, 145, 157, 163, 199, 200, 221, 252, 253, 261, 269, 271, 273, 279 och 303, som är i drift."))
+        self.assertTrue(ordning.startswith("Kräver 046, 052, 143, 145, 157, 163, 199, 200, 221, 252, 253, 261, 262, 264, 269, 271, 273, 279 och 303, som är i drift."))
         for text in ("Advisors väntas bli 23/0/160/1 från 23/0/160/1", "Återställning: supabase/rollback/325_robusta_sjalvtester.sql",
                      "las_stor_223 ändras inte"):
             self.assertIn(text, ordning)
-        krav = {"052", "143", "145", "157", "163", "199", "200", "221", "252", "253", "261", "269", "271", "273", "279", "303"}
+        krav = {"046", "052", "143", "145", "157", "163", "199", "200", "221", "252", "253", "261", "262", "264", "269", "271",
+                "273", "279", "303"}
         self.assertEqual(set(z.forutsattningar("325", MIG, status)), krav)
         self.assertTrue(krav <= set(status["i_drift"]))
         drift_ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))

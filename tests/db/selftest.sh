@@ -2128,8 +2128,8 @@ if ! sh "$DIR/github_prisrad_323.sh"; then echo "prov 323 misslyckades" >&2; fai
 # mot en andra körning, återställningen och en ny körning (tests/db/natt_isolering_322.sh).
 if [ -z "$m322" ]; then echo "322 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/natt_isolering_322.sh" "$DB" "$m322" "$REPO" "$m319" "$m299" "$m320"; then echo "prov 322 misslyckades" >&2; fail=1; fi
-# 325: robusta självtester. I en kastbar kopia med 303 som i drift: driftens åtta källor, okänd källa och ändrad ACL
-# stoppar, driftläget 2026-11-16 gör elva sviter röda, 325 två gånger gör dem gröna, mutationer i test 16,
+# 325: robusta självtester. I en kastbar kopia med 303 som i drift: driftens tolv källor, okänd källa och ändrad ACL
+# stoppar, driftläget 2026-11-16/17 gör femton sviter röda, 325 två gånger gör dem gröna, mutationer i test 16,
 # återställningen, återställningen igen och 325 igen (tests/db/robusta_sjalvtester_325.sh).
 if [ -z "$m325" ] || [ -z "$m303" ]; then echo "325 eller 303 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/robusta_sjalvtester_325.sh" "$DB" "$m303"; then echo "prov 325 misslyckades" >&2; fail=1; fi
