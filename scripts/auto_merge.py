@@ -14,7 +14,8 @@ Villkoren, i den ordning de prövas:
   PR:en       öppen, mot main, i Zeus eget repo (ingen fork), på självbyggets gren för just ordern.
   C-listan    ingen ändrad fil (också det gamla namnet vid en flytt) ligger i C-listan (C_LISTA nedan): listan i
               AUTONOMI.md, mergevaktens lista (scripts/merge_vakt.c_traffar) och de strängare tilläggen här (allt
-              under .github/, cloud/, scripts/, sites-admin/ och supabase/migrations/).
+              under .github/, cloud/, scripts/, sites-admin/ och supabase/migrations/). Undantaget för workflows
+              (#35, Tobias 2026-11-16) gäller Claude, inte Zeus självbygge: WORKFLOW_UNDANTAG_ZEUS är av.
   sökvägar    varje sökväg ska vara kanonisk.
   draft       markeras klar för granskning; prövas igen vid nästa körning.
   efter main  main tas in i grenen (merge, aldrig rebase eller force) och grinden väntar på CI på den nya headen. En
@@ -99,6 +100,9 @@ C_EXTRA = (
     # cloud/ (molnadaptern, växelns klient som ger ACK:en, förbedömningen, låsfilerna) och scripts/ (körs med
     # nycklar). tests/test_auto_merge.py härleder mängden ur workflowens run:-rader och importer och kräver att
     # varje sådan fil är C-listad.
+    # Undantaget för workflows i AUTONOMI.md och SAMARBETE.md (#35, Tobias 2026-11-16 "workflows ingår också") gäller
+    # Claudes merge ("Claude mergar dem som BK-A"), inte självbyggda PR:er; därför står .github/ kvar här. Se
+    # WORKFLOW_UNDANTAG_ZEUS nedan.
     (".github/", "workflows, CODEOWNERS och lokala actions"),
     ("cloud/", "molnkod som körs med hemligheter"),
     ("scripts/", "skript som körs med nycklar"),
@@ -136,6 +140,10 @@ KLIENTPROV = re.compile(r"^sites-admin/(?:test-[a-z0-9-]+\.cjs|tests/[a-z0-9_-]+
 # (True) bara i samma PR som rättar Qodo-workflowet, och uppdatera då AUTONOMI.md.
 KLIENTPROV_UNDANTAG = False
 VANLIG_FIL = "100644"   # ett klientprov är BK-A bara som vanlig fil (ingen symlänk, inget körbart läge, ingen submodul)
+# #35: undantaget för vanliga workflows (merge_vakt.workflow_orsak: inte en grindworkflow, inga hemligheter eller
+# rättigheter i den tolkade YAML-strukturen eller råtexten, inga namnkrockar, allt läst på exakt head). AV: dokumenten ger undantaget till Claude, inte till Zeus självbygge.
+# Slå på (True) bara efter Tobias uttryckliga ja för självbygget, och uppdatera då AUTONOMI.md och SAMARBETE.md.
+WORKFLOW_UNDANTAG_ZEUS = False
 
 # De obligatoriska kontrollerna på main (jobben i .github/workflows/kontrakt.yml; provet håller listan lika).
 OBLIGATORISKA = (
@@ -179,11 +187,24 @@ def c_listad(path):
     return None
 
 
-def fil_orsak(fil, bara_klientprov=False):
-    """None om filen får mergas som BK-A, annars orsaken. bara_klientprov: varje fil i PR:en är ett klientprov."""
+def fil_orsak(fil, bara_klientprov=False, innehall=None):
+    """None om filen får mergas som BK-A, annars orsaken. bara_klientprov: varje fil i PR:en är ett klientprov.
+    innehall: {sökväg: hela filen på exakt head} för varje workflow på den sha:n (merge_vakt.workflow_innehall);
+    prövas bara när WORKFLOW_UNDANTAG_ZEUS är på."""
     namn, forra = fil.get("filename"), fil.get("previous_filename")
     if not kanonisk(namn) or (forra is not None and not kanonisk(forra)):
         return "ogiltig sökväg (inte kanonisk)"
+    if namn.lower().startswith(merge_vakt.WORKFLOWS):
+        if not WORKFLOW_UNDANTAG_ZEUS:
+            return "C-listan: .github/workflows/ (undantaget för workflows gäller Claude, inte självbygget)"
+        o = merge_vakt.workflow_orsak(fil, (innehall or {}).get(namn), innehall)
+        if o:
+            return o
+        for d in PurePosixPath(namn.lower()).parts:
+            for m in C_NAMN:
+                if fnmatch.fnmatchcase(d, m):
+                    return "C-listan: hemligheter och nycklar (" + m + ")"
+        return None
     if KLIENTPROV.match(namn) and forra is None and fil.get("status") in ("added", "modified"):
         if not KLIENTPROV_UNDANTAG:
             return "C-listan: undantaget för klientproven är avstängt (QODO_API_KEY i zeus-qodo-tester.yml)"
@@ -448,7 +469,9 @@ def hantera(gh, skriv, zeus, k, gren):
     if bara_prov and KLIENTPROV_UNDANTAG:
         lagen = fillagen(gh, head)
         filer = [dict(f, mode=(lagen or {}).get(f["filename"])) for f in filer]
-    c = ["%s (%s)" % (f["filename"], o) for f in filer if (o := fil_orsak(f, bara_prov))]
+    # #35: workflowens innehåll läses på exakt head bara när undantaget är på (annars är varje workflow C).
+    innehall = merge_vakt.workflow_innehall(gh, filer, head) if WORKFLOW_UNDANTAG_ZEUS else None
+    c = ["%s (%s)" % (f["filename"], o) for f in filer if (o := fil_orsak(f, bara_prov, innehall))]
     if c:
         return "#%d: ingen auto-merge: BK-C, filer i C-listan ändras: %s; Tobias beslutar" % (nr, "; ".join(c[:5]))
     if pr.get("draft"):
@@ -474,7 +497,7 @@ def hantera(gh, skriv, zeus, k, gren):
     blockerare = blockerande_fynd(gh, nr, head)
     if runs is None or blockerare is None:
         return "#%d väntar: kontrollerna eller granskningarna kunde inte läsas" % nr
-    skyddade = merge_vakt.c_traffar(filer)
+    skyddade = merge_vakt.c_traffar(filer, innehall)
     kv = kvalitet.fran_ci(filer, runs, head, protected=skyddade, ci_gron=True, blockerande_fynd=blockerare)
     if not kvalitet.giltig(kv, head):
         return "#%d: ingen auto-merge: kvalitetskvittot (#681) håller inte (risk %s%s)" % (

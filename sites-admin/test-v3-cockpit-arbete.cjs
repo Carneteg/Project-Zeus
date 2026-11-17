@@ -177,6 +177,14 @@ function fakeDb(data,{fail=new Set(),invalid=new Set()}={}){
   if(invalid.has(name))rows=[{invalid:true}];return Promise.resolve({error:null,data:rows}).then(resolve,reject);
  }};return q;}};
 }
+check('327: repot kunde inte läsas visas som varning med orsaken',()=>{
+ for(const [type,orsak,text] of [['byggplan_utan_repo','zeus_egen_cell','Varning: repot kunde inte läsas: Zeus egen kod läses inte av planeringen'],
+   ['repo_lasning_ej_bunden','utan_kallrepo','Varning: repot kunde inte läsas: projektet har inget läsbart repo'],
+   ['byggplan_utan_repo','okand_x','Varning: repot kunde inte läsas: okand_x']]){
+  const d=base();d.arbetsunderlag.handelser[0]={id:9,task_id:A,event_type:type,data:{orsak},created_at:iso(0.5)};
+  const m=project(d);assert.equal(by(m,A).latest.text,text);
+ }
+});
 (async()=>{
  const db=fakeDb({agent_tasks:[task(A,P),task(B,P,'pending'),task(C,Z,'completed')],agent_events:[event(1,A),event(2,C)],zeus_byggorder:[]}),c=env(db),r=await c.read([C]);
  assert(r.taskSourceAvailable&&r.eventSourceAvailable&&r.orderSourceAvailable);assert.equal(r.uppdrag.length,3);assert.equal(r.uppdrag.find(t=>t.id===C).status,'completed');

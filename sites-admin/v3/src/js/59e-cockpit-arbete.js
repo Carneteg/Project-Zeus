@@ -84,7 +84,16 @@ async function ckLasArbetsunderlag(extraIds=[]){
  return ut;
 }
 
+// 327: repot kunde inte läsas (byggplan_utan_repo, repo_lasning_ej_bunden) visas som varning med orsaken i klartext.
+const CK_ARB_REPO_ORSAK={zeus_egen_cell:'Zeus egen kod läses inte av planeringen',repo_saknas:'projektet har inget repo',
+ repo_ej_klart:'repot är inte färdigt',organisation_utesluten:'repot ligger i en organisation som läsaren inte når',
+ repo_ogiltigt:'repot stämmer inte med projektet',repo_lasfel:'läsningen misslyckades',repo_ej_last:'ingen läsning registrerades',
+ utan_kallrepo:'projektet har inget läsbart repo'};
 function ckArbEventText(e){
+ if(e.event_type==='byggplan_utan_repo'||e.event_type==='repo_lasning_ej_bunden'){
+  const o=e.data?.orsak;
+  return 'Varning: repot kunde inte läsas: '+(CK_ARB_REPO_ORSAK[o]||String(o??'okänd orsak'));
+ }
  const names={task_started:'Uppdraget startade',agent_decision:'Arbetssteg',agent_result:'Resultat från arbetssteg',agent_no_action:'Arbetssteg utan verktyg',agent_bad_arguments:'Arbetssteg behöver rättas',agent_verification_failed:'Verifiering underkänd',agent_completed:'Agentens delsteg avslutat · uppdraget kan fortsätta',agent_aborted:'Uppdraget avbrutet',task_finished:'Körningen avslutad · leverans ej verifierad',task_failed:'Körningen misslyckades',worker_stopped:'Körningen stoppades',approval_requested:'Väntar på godkännande',approval_granted:'Godkännande registrerat',approval_denied:'Godkännande nekat',owner_nudge:'Ägardirektiv registrerat'};
  return (names[e.event_type]||'Uppdragshändelse')+(Number.isInteger(e.data?.step)?' · steg '+e.data.step:'');
 }

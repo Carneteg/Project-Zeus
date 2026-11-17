@@ -201,8 +201,8 @@ function arbLiveHtml(d){
  }).join('')+'</section>';
 }
 function arbHandelseRad(ev){
- const {t,pre,teknisk}=arbHandelseText(ev),text=pre==null?'':String(pre);
- return '<li><div class="rad"><span>'+esc(t)+'</span><span class="dampad arb-tid">'+esc(tid(ev.created_at))+'</span></div>'
+ const {t,pre,teknisk,varning}=arbHandelseText(ev),text=pre==null?'':String(pre);
+ return '<li'+(varning?' class="varning"':'')+'><div class="rad"><span>'+esc(t)+'</span><span class="dampad arb-tid">'+esc(tid(ev.created_at))+'</span></div>'
   +(teknisk?'<details><summary>Tekniska detaljer</summary><pre>'+esc(teknisk)+(text?'\n'+esc(text):'')+'</pre></details>'
    :text?(text.length>700?'<details><summary>Visa texten</summary><pre>'+esc(text)+'</pre></details>':'<pre>'+esc(text)+'</pre>'):'')+'</li>';
 }
@@ -212,7 +212,7 @@ function arbHandelserHtml(d){
  const titel=new Map(d.uppdrag.data.rader.map(t=>[t.id,arbTitel(t)]));
  const rader=d.handelser.data;
  return '<section class="kort arb-del" id="arbHandelser"><h2>Agenthändelser</h2><p class="dampad">De senaste stegen i projektets uppdrag, nyast först.</p>'
-  +(rader.length?'<ol class="arb-handelser">'+rader.map(e=>{const {t}=arbHandelseText(e);return '<li><div class="rad"><span>'+esc(t)+'</span><span class="dampad arb-tid">'+esc(tid(e.created_at))+'</span></div><span class="dampad">'+esc(titel.get(e.task_id)||'Uppdrag')+'</span></li>';}).join('')+'</ol>'
+  +(rader.length?'<ol class="arb-handelser">'+rader.map(e=>{const {t,varning}=arbHandelseText(e);return '<li'+(varning?' class="varning"':'')+'><div class="rad"><span>'+esc(t)+'</span><span class="dampad arb-tid">'+esc(tid(e.created_at))+'</span></div><span class="dampad">'+esc(titel.get(e.task_id)||'Uppdrag')+'</span></li>';}).join('')+'</ol>'
    :'<p class="dampad">Inga händelser loggade för projektets uppdrag ännu.</p>')+'</section>';
 }
 function arbUpNextHtml(d){
