@@ -297,6 +297,7 @@ m319=""
 m320=""
 m322=""
 m325=""
+m326=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # Preserve historical source mutations; verify the new accounting contract at the end.
@@ -330,6 +331,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 325 (robusta självtester) ersätter självtester som 276, 279 och 303 har lappat och kräver driftens källor; den
   # prövas sist, i en kastbar kopia med 303 (tests/db/robusta_sjalvtester_325.sh).
   if [ "$(basename "$f")" = "325_robusta_sjalvtester.sql" ]; then m325="$f"; continue; fi
+  # 326 (Fable ur koda-stor) kräver 325:s modellval_uppgift och 303; den prövas sist, i en kastbar kopia med 303 och 325
+  # (tests/db/fable_326.sh).
+  if [ "$(basename "$f")" = "326_fable_bort_koda_stor.sql" ]; then m326="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2133,6 +2137,10 @@ elif ! sh "$DIR/natt_isolering_322.sh" "$DB" "$m322" "$REPO" "$m319" "$m299" "$m
 # återställningen, återställningen igen och 325 igen (tests/db/robusta_sjalvtester_325.sh).
 if [ -z "$m325" ] || [ -z "$m303" ]; then echo "325 eller 303 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/robusta_sjalvtester_325.sh" "$DB" "$m303"; then echo "prov 325 misslyckades" >&2; fail=1; fi
+# 326: Fable ur koda-stor. I en kastbar kopia med 303 och 325 som i drift: stopp utan 325, vid okänd källa och med Fable i
+# en annan klass; 326 två gånger, mutationer, återställningen, återställningen igen och 326 igen (tests/db/fable_326.sh).
+if [ -z "$m326" ] || [ -z "$m303" ]; then echo "326 eller 303 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/fable_326.sh" "$DB" "$m303"; then echo "prov 326 misslyckades" >&2; fail=1; fi
 exit $fail ) >"$PAR/315-322.log" 2>&1 &
 parallella="$parallella 315-322:$!"
 parallella_klara
