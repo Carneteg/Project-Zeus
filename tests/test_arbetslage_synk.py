@@ -216,5 +216,96 @@ class Main(unittest.TestCase):
                 os.environ["GITHUB_TOKEN"] = saved
 
 
+class Parallellt(unittest.TestCase):
+    """Actions-kostnad punkt 6: läsningen görs parallellt men ger exakt samma bild, och ett fel stoppar som förut."""
+
+    def natet(self, n_oppna=12, n_mergade=20):
+        import threading
+        import time
+        prs = [pr(100 + i, draft=bool(i % 3), head={"sha": f"{i:040x}", "ref": "claude/x"}) for i in range(n_oppna)]
+        mergade = [pr(400 + i, state="closed", merged_at="2026-10-22T08:00:00Z", merged=True,
+                      head={"sha": f"{900 + i:040x}", "ref": "claude/x"}, merge_commit_sha=f"{700 + i:040x}")
+                   for i in range(n_mergade)]
+        alla = {p["number"]: p for p in prs + mergade}
+        samtidiga, lock, anrop = [0, 0], threading.Lock(), []
+
+        def get(url, token):
+            with lock:
+                samtidiga[0] += 1
+                samtidiga[1] = max(samtidiga)
+                anrop.append(url)
+            time.sleep(0.002)
+            with lock:
+                samtidiga[0] -= 1
+            if "/check-runs" in url:
+                sha = url.split("/commits/")[1].split("/")[0]
+                return {"check_runs": [{"id": int(sha, 16) % 97 + 1, "name": n, "head_sha": sha, "status": "completed",
+                                        "conclusion": "success" if int(sha, 16) % 4 else "failure"}
+                                       for n in s.cockpit_atgarder.REQUIRED]}
+            if "/pulls?" in url:
+                q = dict(x.split("=", 1) for x in url.split("?", 1)[1].split("&"))
+                return prs if q["state"] == "open" and q["page"] == "1" else []
+            m = re.search(r"/pulls/(\d+)(/\w+)?", url)
+            if m and m.group(2) == "/files":
+                return [{"filename": f"docs/x{m.group(1)}.md", "status": "modified"}] if "page=1" in url else []
+            if m and m.group(2):
+                return []
+            if m:
+                return dict(alla[int(m.group(1))], merged=bool(alla[int(m.group(1))].get("merged_at")),
+                            mergeable_state="clean", changed_files=1, base={"ref": "main"})
+            raise AssertionError(url)
+        return get, anrop, samtidiga, {p["number"] for p in mergade}
+
+    def bild(self, workers):
+        old = s.cockpit_atgarder.PARALLELLA
+        s.cockpit_atgarder.PARALLELLA = workers
+        try:
+            get, anrop, samtidiga, sparade = self.natet()
+            prs, checks = s.hamta_github("Carneteg/Project-Zeus", "t", NU, get)
+            underlag = s.cockpit_atgarder.collect(prs, checks, "t", get, NU, sparade)
+            rader = s.ogonblicksbild(prs, checks, [], NU)
+            return prs, checks, underlag, rader, sorted(anrop), samtidiga[1]
+        finally:
+            s.cockpit_atgarder.PARALLELLA = old
+
+    def test_samma_bild_och_samma_anrop_som_seriellt(self):
+        seriell, parallell = self.bild(1), self.bild(8)
+        self.assertEqual(seriell[1], parallell[1], "check runs per PR")
+        self.assertEqual(list(seriell[2]), list(parallell[2]), "samma PR:er i samma ordning")
+        self.assertEqual(seriell[2], parallell[2], "samma bevis per PR")
+        self.assertEqual(seriell[3], parallell[3], "samma rader")
+        self.assertEqual(seriell[4], parallell[4], "samma GitHub-anrop, inga tappade")
+        self.assertEqual(seriell[5], 1)
+        self.assertGreater(parallell[5], 1)
+        self.assertLessEqual(parallell[5], 8)
+        self.assertEqual(len(parallell[2]), 12 + 20)
+        self.assertTrue(all(b["kallor_ok"] for b in parallell[2].values()))
+
+    def test_ett_fel_i_lasningen_stoppar_synken_som_forut(self):
+        natet = self.natet()[0]
+
+        def get(url, token):
+            if "/check-runs" in url and f"{3:040x}" in url:
+                raise OSError("nätet")
+            return natet(url, token)
+        with self.assertRaises(OSError):
+            s.hamta_github("Carneteg/Project-Zeus", "t", NU, get)
+
+    def test_parallellt_behaller_ordningen(self):
+        self.assertEqual(s.cockpit_atgarder.parallellt(lambda x: x * 2, range(50)), [x * 2 for x in range(50)])
+        self.assertEqual(s.cockpit_atgarder.parallellt(lambda x: x, []), [])
+
+
+class Workflow(unittest.TestCase):
+    def test_synken_triggas_av_kontrakt_och_schema_men_inte_av_agarbeslut(self):
+        wf = (ROOT / ".github" / "workflows" / "zeus-arbetslage-synk.yml").read_text(encoding="utf-8")
+        on = wf.split("\non:\n")[1].split("\npermissions:")[0]
+        self.assertIn("workflows: ['Kontrakt']\n", on)
+        self.assertIn("- cron: '7 * * * *'", on)
+        self.assertNotIn("ägarbeslut", on)
+        self.assertIn("group: zeus-arbetslage-synk\n  cancel-in-progress: false", wf)
+        self.assertIn("timeout-minutes: 5", wf)
+
+
 if __name__ == "__main__":
     unittest.main()
