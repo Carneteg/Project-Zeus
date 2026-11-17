@@ -140,6 +140,22 @@ class Negativa(unittest.TestCase):
         d["samordnare"] = "zeus"
         self.assertIn("samordnaren 'zeus' finns inte bland ägarna", res.fel_i_form(d))
 
+    def test_uppdragens_textfalt_ska_vara_strangar(self):
+        for falt, varde in (("lage", 5), ("vad", True), ("gren", None), ("id", ["x"])):
+            d = syntetisk()
+            d["uppdrag"][0][falt] = varde
+            self.assertIn(f"uppdrag[0]: {falt} ska vara en sträng", res.fel_i_form(d), falt)
+
+    def test_mergad_eller_i_drift_utan_fil_nekas(self):
+        for status in ("mergad", "i_drift"):
+            d = syntetisk()
+            d["migrationer"][1]["status"] = status
+            fel = res.fel_mot_filer(d, [331, 332])
+            self.assertEqual(len(fel), 1, fel)
+            self.assertIn(f"migration 333 står som {status} men saknas", fel[0])
+            self.assertEqual(res.fel_mot_filer(d, [331, 332, 333]), [])
+        self.assertEqual(res.fel_mot_filer(syntetisk(), [331]), [], "reserverad och oppen kräver ingen fil")
+
     def test_byggaren_granskar_inte_sitt_eget(self):
         d = syntetisk()
         d["uppdrag"][0]["granskare"] = "claude"

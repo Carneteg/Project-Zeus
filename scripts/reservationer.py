@@ -143,9 +143,13 @@ def fel_i_form(data) -> list[str]:
             for falt in ("id", "vad", "byggare", "granskare", "lage", "gren", "pr"):
                 if falt not in u:
                     fel.append(f"uppdrag[{i}]: fältet {falt} saknas")
-            if u.get("id") in ider:
-                fel.append(f"uppdrag[{i}]: id {u.get('id')!r} finns två gånger")
-            ider.add(u.get("id"))
+            for falt in ("id", "vad", "byggare", "granskare", "lage", "gren"):
+                if falt in u and not isinstance(u[falt], str):
+                    fel.append(f"uppdrag[{i}]: {falt} ska vara en sträng")
+            if isinstance(u.get("id"), str):
+                if u["id"] in ider:
+                    fel.append(f"uppdrag[{i}]: id {u['id']!r} finns två gånger")
+                ider.add(u["id"])
             if "byggare" in u and u["byggare"] not in agare:
                 fel.append(f"uppdrag[{i}]: okänd byggare {u['byggare']!r}")
             if u.get("byggare") is not None and u.get("byggare") == u.get("granskare"):
@@ -159,8 +163,9 @@ def fel_i_form(data) -> list[str]:
 # --- Migrationsfilerna --------------------------------------------------------------------------------------------
 
 def fel_mot_filer(data: dict, pa_disk) -> list[str]:
-    """Varje migrationsfil från FORSTA har en rad, inget nummer finns två gånger på disk, och ingen fil finns för ett
-    struket nummer. pa_disk är en lista med ett nummer per fil (dubbletter står kvar)."""
+    """Varje migrationsfil från FORSTA har en rad, inget nummer finns två gånger på disk, ingen fil finns för ett
+    struket nummer, och en rad som står som mergad eller i_drift har sin fil. pa_disk är en lista med ett nummer per
+    fil (dubbletter står kvar)."""
     rader = {r.get("nummer"): r for r in data.get("migrationer", []) if isinstance(r, dict)}
     fel = []
     antal: dict[int, int] = {}
@@ -175,6 +180,9 @@ def fel_mot_filer(data: dict, pa_disk) -> list[str]:
             fel.append(f"migration {n} finns i supabase/migrations/ men är inte reserverad i RESERVATIONER.json")
         elif rader[n].get("status") == "struken":
             fel.append(f"migration {n} finns i supabase/migrations/ men numret är struket")
+    for n, rad in rader.items():
+        if rad.get("status") in ("mergad", "i_drift") and n not in antal:
+            fel.append(f"migration {n} står som {rad.get('status')} men saknas i supabase/migrations/")
     return fel
 
 
