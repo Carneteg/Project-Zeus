@@ -2624,6 +2624,22 @@
       "status": "migration 306",
       "sites": "att_bygga",
       "anmarkning": "12 försök (1–1000): så många misslyckade läsförsök i följd med en felkod i underlagskön (237) ger ett incidentärende hos ägaren, ett per projekt och begäran (306). Larmet utreds inte av en modell och blir ingen fråga i beslutskön."
+    },
+    {
+      "id": "kvitto.startvag_335_per_dygn",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "kvitto.startvag_335_per_dygn"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "kvitto.startvag_335_per_dygn"
+      },
+      "angra": true,
+      "status": "migration 335",
+      "sites": "att_bygga",
+      "anmarkning": "2 prov (0–6, 0 = av): så många kontrollprov för skriva lägger startvägen 335 per arbetsyta och rullande dygn, för modeller med en nyckel i status fungerar men utan färskt kvitto. Oberoende av talet högst 0,05 kr i värsta fall per arbetsyta och dygn. Proven går i 273:s kö genom Växeln och dess spärrar."
     }
   ],
   "ej_styrande_kolumner": {

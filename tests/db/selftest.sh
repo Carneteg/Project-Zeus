@@ -299,6 +299,7 @@ m322=""
 m325=""
 m326=""
 m328=""
+m335=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # Preserve historical source mutations; verify the new accounting contract at the end.
@@ -338,6 +339,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 328 (förra nekandet utan sparade avsnitt) ersätter två av 319:s funktioner och kräver 319, som prövas sist; den
   # prövas därför också sist, i en kastbar kopia med 319 (tests/db/fortsattning_nekad_328.sh).
   if [ "$(basename "$f")" = "328_fortsattning_nekad.sql" ]; then m328="$f"; continue; fi
+  # 335 (kontrollprov i stället för ägarfrågor om nyckel) läser 279:s rankning och 295:s startväg och lås, som skjuts
+  # upp ovan; den prövas sist, i en kastbar kopia av den färdiga kedjan (tests/db/kontrollprov_335.sh).
+  if [ "$(basename "$f")" = "335_kontrollprov_skriva.sql" ]; then m335="$f"; continue; fi
   # 325 (robusta självtester) ersätter självtester som 276, 279 och 303 har lappat och kräver driftens källor; den
   # prövas sist, i en kastbar kopia med 303 (tests/db/robusta_sjalvtester_325.sh).
   if [ "$(basename "$f")" = "325_robusta_sjalvtester.sql" ]; then m325="$f"; continue; fi
@@ -2167,6 +2171,12 @@ if ! sh "$DIR/kallrepo_import_330.sh" "$DB"; then echo "prov 330 misslyckades" >
 # självtestet 5/5 och 292:s 7/7, 331 igen, stopp vid okänd klassning, vy och ACL, mutationer, återställningen,
 # återställningen igen och 331 igen (tests/db/baslinje_utfall_331.sh).
 if ! sh "$DIR/baslinje_utfall_331.sh" "$DB"; then echo "prov 331 misslyckades" >&2; fail=1; fi
+# 335: kontrollprov för skriva i arbetsytan zeus och ingen ägarfråga om nyckel när en nyckel fungerar. I en kastbar kopia
+# av den färdiga kedjan (279, 287 och 295 installerade): berörda sviter före, stopp vid okända källor och ändrad ACL, 335 två
+# gånger med självtestet 9/9 och 269, 261, 284, 306, 309, 287, 295 och 273 gröna, ett driftlikt läge (fungerande nycklar i
+# zeus), mutationer, nattpasset om 322 finns, återställningen, återställningen igen och 335 igen (tests/db/kontrollprov_335.sh).
+if [ -z "$m335" ]; then echo "335 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/kontrollprov_335.sh" "$DB"; then echo "prov 335 misslyckades" >&2; fail=1; fi
 exit $fail ) >"$PAR/315-322.log" 2>&1 &
 parallella="$parallella 315-322:$!"
 ( fail=0
