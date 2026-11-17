@@ -62,6 +62,9 @@ C_FILER = (
     "scripts/merge_vakt.py",
     "scripts/kvalitet.py",
     "scripts/cockpit_atgarder.py",
+    # Alternativ C (#883): avgör ensamt om main kör den obligatoriska DB-kedjan, och provet som låser fail-closed.
+    "scripts/db_ateranvand.py",
+    "tests/test_db_delning.py",
     "cloud/intern_verifiering.py",
     "scripts/agarbeslut_verkstall.py",
     "cloud/sjalvbygge.py",

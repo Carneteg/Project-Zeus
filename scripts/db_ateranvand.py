@@ -14,8 +14,11 @@ Bevis, i den här ordningen. Allt måste hålla, annars körs hela kedjan (fail-
    PR kan inte låna ett namn för ett träd den inte själv har.
 5. Körningens jobb (senaste försöket): båda DB-delarna och samlingsjobbet slutade med success.
 
-Ett fel i ett API-anrop, ett oväntat svar eller ett undantag ger "nej" och hela kedjan. Skriptet slutar alltid med
-exit 0; bara raden ateranvand=ja i GITHUB_OUTPUT hoppar över kedjan.
+Ett fel i ett API-anrop, ett oväntat svar eller ett undantag ger "nej" och hela kedjan. Enda undantaget: ett HTTP- eller
+nätverksfel (urllib.error.HTTPError/URLError) när en enskild artifact prövas ger "nej" för just den artifacten, och
+nästa prövas (till exempel en raderad körning som ger 404). Artifacts läses sida för sida (högst SIDOR); ett fel på
+en sida ger hela kedjan. Skriptet slutar alltid med exit 0; bara raden ateranvand=ja i GITHUB_OUTPUT hoppar över
+kedjan.
 """
 from __future__ import annotations
 
@@ -25,6 +28,7 @@ import os
 import re
 import subprocess
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -37,6 +41,8 @@ DEL2 = "DB-kedjan, del 2 av 2"
 SAMLING = "Migrationer och självtester (Postgres 16 med Supabase-stubbar)"
 SHA = re.compile(r"^[0-9a-f]{40}$")
 REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+PER_SIDA = 100
+SIDOR = 10
 
 
 class Nej(Exception):
@@ -75,17 +81,27 @@ def bevisa(repo, sha, trad, get):
     if not REPO.fullmatch(repo or "") or not SHA.fullmatch(sha or "") or not SHA.fullmatch(trad or ""):
         raise Nej("ogiltig indata")
     namn = ARTIFACT + trad
-    svar = get("/repos/%s/actions/artifacts?per_page=100&name=%s" % (repo, urllib.parse.quote(namn)))
-    artifacts = svar.get("artifacts") if isinstance(svar, dict) else None
-    if not isinstance(artifacts, list) or not artifacts:
-        raise Nej("ingen PR-körning har sparat beviset för trädet %s" % trad)
     skal = []
-    for a in artifacts:
-        try:
-            return _en(repo, trad, namn, a, get)
-        except Nej as e:
-            skal.append(str(e))
-    raise Nej("; ".join(skal[:5]))
+    for sida in range(1, SIDOR + 1):
+        # Ett fel eller ett oväntat svar på en sida går vidare som undantag: hela kedjan.
+        path = "/repos/%s/actions/artifacts?per_page=%d&name=%s" % (repo, PER_SIDA, urllib.parse.quote(namn))
+        svar = get(path if sida == 1 else path + "&page=%d" % sida)
+        artifacts = svar.get("artifacts") if isinstance(svar, dict) else None
+        if not isinstance(artifacts, list):
+            raise Nej("artifacts (sidan %d) gick inte att läsa" % sida)
+        if sida == 1 and not artifacts:
+            raise Nej("ingen PR-körning har sparat beviset för trädet %s" % trad)
+        for a in artifacts:
+            try:
+                return _en(repo, trad, namn, a, get)
+            except Nej as e:
+                skal.append(str(e))
+            except (urllib.error.HTTPError, urllib.error.URLError) as e:
+                # Bara den här artifacten faller (till exempel en raderad körning); nästa prövas.
+                skal.append("API-fel för en artifact: %s" % type(e).__name__)
+        if len(artifacts) < PER_SIDA:
+            break
+    raise Nej("; ".join(skal[:5]) or "inget bevis")
 
 
 def _en(repo, trad, namn, a, get):
@@ -120,7 +136,7 @@ def _en(repo, trad, namn, a, get):
         if len(traffar) != 1 or traffar[0].get("status") != "completed" or traffar[0].get("conclusion") != "success":
             raise Nej("jobbet \"%s\" i körningen %d är inte grönt" % (krav, run_id))
     url = run.get("html_url")
-    if not isinstance(url, str) or not url.startswith("https://github.com/%s/actions/runs/%d" % (repo, run_id)):
+    if not isinstance(url, str) or url != "https://github.com/%s/actions/runs/%d" % (repo, run_id):
         raise Nej("körningen %d saknar länk" % run_id)
     return url
 

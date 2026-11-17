@@ -135,13 +135,36 @@ class Workflowen(unittest.TestCase):
         self.assertEqual(sam["name"], REQUIRED)
         self.assertEqual(dba.SAMLING, REQUIRED)
         self.assertEqual(sam["needs"], ["databas-del1", "databas-del2"])
-        # Aldrig "skipped" när en del faller: då räknas kontrollen som godkänd av GitHub.
-        self.assertEqual(sam["if"], "${{ !cancelled() }}")
+        # Aldrig "skipped", varken när en del faller eller när körningen avbryts: då räknas kontrollen som godkänd.
+        self.assertEqual(sam["if"], "${{ always() }}")
         steg = sam["steps"][0]
         self.assertIn('test "$DEL1" = success && test "$DEL2" = success', steg["run"])
         self.assertEqual(steg["env"], {"DEL1": "${{ needs.databas-del1.result }}",
                                        "DEL2": "${{ needs.databas-del2.result }}"})
         self.assertNotIn("if", steg)
+
+    def test_samlingsjobbet_kors_alltid_och_ar_gront_bara_nar_bada_delarna_ar_success(self):
+        """B1: always(), inte !cancelled(): ett avbrutet lopp ska ge rött, inte skipped (som räknas som godkänt)."""
+        sam = self.jobb["databas"]
+        self.assertEqual(re.sub(r"\s+", "", sam["if"]), "${{always()}}")
+        self.assertNotIn("cancelled", sam["if"])
+        # Inget steg före grinden kan hoppas över, och grinden själv har inget villkor eller continue-on-error.
+        steg = sam["steps"][0]
+        self.assertNotIn("if", steg)
+        self.assertNotIn("continue-on-error", steg)
+        self.assertNotIn("continue-on-error", sam)
+        # Kör grindens skript med varje kombination av delarnas resultat: grönt bara för success/success.
+        skript = steg["run"]
+        resultat = ("success", "failure", "cancelled", "skipped", "")
+        for d1 in resultat:
+            for d2 in resultat:
+                with self.subTest(del1=d1, del2=d2):
+                    kod = subprocess.run(["sh", "-ec", skript], env={"DEL1": d1, "DEL2": d2, "PATH": os.environ["PATH"]},
+                                         capture_output=True).returncode
+                    if d1 == d2 == "success":
+                        self.assertEqual(kod, 0)
+                    else:
+                        self.assertNotEqual(kod, 0)
 
     def test_samma_kedja_i_bada_delarna(self):
         self.assertEqual(self.jobb["databas-del1"]["services"], self.jobb["databas-del2"]["services"])
@@ -351,6 +374,94 @@ class Ateranvandning(unittest.TestCase):
 
     def test_ogiltig_indata(self):
         self.nej(svar(), git_trad="inte-ett-trad")
+
+    def test_lanken_maste_vara_exakt(self):
+        """L1: exakt likhet, ingen svans, radbrytning eller annat skiftläge."""
+        nyckel = "/repos/%s/actions/runs/%d" % (R, RUN)
+        bas = "https://github.com/%s/actions/runs/%d" % (R, RUN)
+        for url in (bas + "/", bas + "0", bas + "\nateranvand=ja", bas + "?x=1", bas + " ", " " + bas,
+                    bas.replace("Project-Zeus", "project-zeus"), bas.replace("https", "http"), None, 7):
+            with self.subTest(url=url):
+                s = svar()
+                s[nyckel] = dict(s[nyckel], html_url=url)
+                self.nej(s)
+
+    def test_repo_jamfors_skiftlageskansligt(self):
+        """Geminis :105: strikt jämförelse. Annat skiftläge ger nej (utebliven besparing, aldrig hopp)."""
+        nyckel = "/repos/%s/actions/runs/%d" % (R, RUN)
+        for falt in ("repository", "head_repository"):
+            with self.subTest(falt=falt):
+                s = svar()
+                s[nyckel] = dict(s[nyckel], **{falt: {"full_name": R.lower()}})
+                self.nej(s)
+
+    def _tva_artifacts(self, fel_pa):
+        """Två artifacts; den första (körning 99) ger felet fel_pa, den andra är äkta."""
+        nyckel = "/repos/%s/actions/artifacts?per_page=100&name=kontrakt-db-trad-%s" % (R, TRAD)
+        s = svar()
+        forsta = {"name": "kontrakt-db-trad-" + TRAD, "expired": False, "workflow_run": {"id": 99}}
+        s[nyckel] = {"artifacts": [forsta] + s[nyckel]["artifacts"]}
+        s["/repos/%s/actions/runs/99" % R] = fel_pa
+        return s
+
+    def test_http_fel_for_en_artifact_provar_nasta(self):
+        """Gemini :56: HTTPError/URLError för en enskild artifact ger nej för den, och nästa prövas."""
+        import urllib.error
+        for fel in (urllib.error.HTTPError("u", 404, "Not Found", {}, None), urllib.error.HTTPError("u", 502, "x", {}, None),
+                    urllib.error.URLError("timeout")):
+            with self.subTest(fel=type(fel).__name__):
+                kod, ut = kor(self._tva_artifacts(fel))
+                self.assertEqual(ut, {"ateranvand": "ja", "korning": "https://github.com/%s/actions/runs/%d" % (R, RUN)})
+        # Bara felet för en artifact: utan någon äkta artifact blir det nej.
+        s = self._tva_artifacts(urllib.error.HTTPError("u", 404, "Not Found", {}, None))
+        s["/repos/%s/actions/runs/%d" % (R, RUN)] = urllib.error.URLError("nere")
+        self.nej(s)
+
+    def test_annat_fel_for_en_artifact_ger_hela_kedjan(self):
+        """Allt annat än HTTPError/URLError avbryter genomgången: hela kedjan, också med en äkta artifact efter."""
+        for fel in (OSError("x"), RuntimeError("x"), ValueError("x"), TimeoutError("x"), KeyError("x")):
+            with self.subTest(fel=type(fel).__name__):
+                self.nej(self._tva_artifacts(fel))
+
+    def test_http_fel_pa_listan_ger_hela_kedjan(self):
+        import urllib.error
+        nyckel = "/repos/%s/actions/artifacts?per_page=100&name=kontrakt-db-trad-%s" % (R, TRAD)
+        for fel in (urllib.error.HTTPError("u", 404, "Not Found", {}, None), urllib.error.URLError("nere")):
+            with self.subTest(fel=type(fel).__name__):
+                s = svar()
+                s[nyckel] = fel
+                self.nej(s)
+
+    def test_alla_sidor_av_artifacts_las(self):
+        """L2: den äkta artifacten på sidan 2 hittas; ett fel på en senare sida ger hela kedjan."""
+        nyckel = "/repos/%s/actions/artifacts?per_page=100&name=kontrakt-db-trad-%s" % (R, TRAD)
+        falsk = {"name": "kontrakt-db-trad-" + TRAD, "expired": True, "workflow_run": {"id": 99}}
+        s = svar()
+        akta = s[nyckel]["artifacts"]
+        s[nyckel] = {"artifacts": [falsk] * 100}
+        s[nyckel + "&page=2"] = {"artifacts": akta}
+        kod, ut = kor(s)
+        self.assertEqual(ut["ateranvand"], "ja")
+        # En kort sida är den sista: sidan 2 läses inte när sidan 1 har färre än 100.
+        s2 = dict(s)
+        s2[nyckel] = {"artifacts": [falsk] * 99}
+        self.nej(s2)
+        for fel in (OSError("x"), {"message": "Not Found"}, {"artifacts": None}):
+            with self.subTest(fel=fel):
+                s3 = dict(s)
+                s3[nyckel + "&page=2"] = fel
+                self.nej(s3)
+        # Tom sida 2 efter en full sida 1: inget bevis.
+        s4 = dict(s)
+        s4[nyckel + "&page=2"] = {"artifacts": []}
+        self.nej(s4)
+        # Högst SIDOR sidor; därefter nej, aldrig fler anrop.
+        s5 = svar()
+        s5[nyckel] = {"artifacts": [falsk] * 100}
+        for n in range(2, dba.SIDOR + 2):
+            s5[nyckel + "&page=%d" % n] = {"artifacts": [falsk] * 100}
+        s5[nyckel + "&page=%d" % (dba.SIDOR + 1)] = {"artifacts": akta}
+        self.nej(s5)
 
 
 if __name__ == "__main__":

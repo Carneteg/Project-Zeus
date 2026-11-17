@@ -284,8 +284,9 @@ jobs:
   databas:
     name: Migrationer och självtester (Postgres 16 med Supabase-stubbar)
     needs: [databas-del1, databas-del2]
-    # Körs också när en del har fallit, så att kontrollen blir röd och aldrig "skipped" (som räknas som godkänd).
-    if: ${{ !cancelled() }}
+    # Körs alltid, också när en del har fallit eller hela körningen avbryts, så att kontrollen blir röd och aldrig
+    # "skipped" (som räknas som godkänd). Med !cancelled() blev den skipped vid ett avbrott (granskningen B1).
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
