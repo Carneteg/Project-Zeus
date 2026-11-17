@@ -1,0 +1,69 @@
+#!/bin/sh
+# 332 provas efter de historiska kontrakten, bara i en kastbar lokal kopia.
+set -eu
+BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
+case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '332 kräver kastbar testdatabas' >&2; exit 1;; esac
+DIR=$(cd "$(dirname "$0")" && pwd)
+REPO=$(cd "$DIR/../.." && pwd)
+DB="${BASE}_kort332_$$"
+TMP=$(mktemp -d)
+cleanup() { dropdb --if-exists -- "$DB"; dropdb --if-exists -- "${DB}_x"; rm -rf "$TMP"; }
+trap cleanup EXIT
+Q='psql -X -v ON_ERROR_STOP=1 -q'
+M="$REPO/supabase/migrations/332_kort_startunderlag.sql"
+R="$REPO/supabase/rollback/332_kort_startunderlag.sql"
+fel() { echo "332 FEL: $1" >&2; exit 1; }
+createdb --template="$BASE" -- "$DB"
+# Huvudkedjan behåller 318 för dess historiska prov; 332 kräver driftens 319 och 328.
+for pair in '319:rapport_uppfoljning:zeus_selftest_rapport_uppfoljning_319' '328:fortsattning_nekad:zeus_selftest_fortsattning_nekad_328'; do
+ nr=${pair%%:*}; rest=${pair#*:}; fil=${rest%%:*}; fn=${rest#*:}
+ if [ "$($Q -At -d "$DB" -c "select to_regprocedure('$fn()') is null")" = t ]; then
+  $Q -d "$DB" -f "$REPO/supabase/migrations/${nr}_${fil}.sql" >"$TMP/install-$nr" 2>&1 || { cat "$TMP/install-$nr"; fel "$nr saknas"; }
+ fi
+done
+schema() { pg_dump --schema-only --no-owner -d "$DB" | sed '/^\\restrict /d; /^\\unrestrict /d'; }
+katalog() { $Q -At -d "$1" -c "select md5(string_agg(pg_get_functiondef(p.oid)||coalesce(p.proacl::text,'')||pg_get_userbyid(p.proowner),'|' order by p.proname,pg_get_function_identity_arguments(p.oid))) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public'"; }
+prov() {
+ v=$($Q -At -d "$DB" -c "select count(*) filter(where ok is true)||'/'||count(*) from zeus_selftest_kort_startunderlag_332()")
+ test "$v" = '18/18' || fel "startkedja $v"
+ v=$($Q -At -d "$DB" -c "select count(*) filter(where ok is true)||'/'||count(*) from zeus_selftest_avsikt_265()")
+ test "$v" = '13/13' || fel "avsikt $v"
+ v=$($Q -At -d "$DB" -c "select count(*) filter(where ok is true)||'/'||count(*) from zeus_selftest_projektimport_237()")
+ test "$v" = '22/22' || fel "äldre importkontrakt $v"
+ v=$($Q -At -d "$DB" -c "select count(*) from pg_proc p cross join (values('anon'),('authenticated'),('service_role')) r(n) where p.proname in ('zeus_startprofil_332','zeus_startdel_332','zeus_startklar_332','zeus_startorder_332','zeus_kort_rapport_kontroll_332','zeus_kort_framtid_kontroll_332','zeus_selftest_kort_startunderlag_332') and has_function_privilege(r.n,p.oid,'execute')")
+ test "$v" = 0 || fel 'API-roll har fått execute'
+ echo '332 OK: startkedja 18/18, avsikt 13/13, äldre import 22/22, inga API-rättigheter'
+}
+schema >"$TMP/fore"
+F0=$(katalog "$DB")
+$Q -d "$DB" -f "$M" >"$TMP/migration" 2>&1 || { cat "$TMP/migration"; fel migration; }
+$Q -d "$DB" -f "$M" >/dev/null
+prov
+schema >"$TMP/efter"
+# Okänd befintlig källa och ändrad ACL stoppas innan något skrivs.
+for change in "do \$x\$ begin execute replace(pg_get_functiondef('zeus_baslinje_kontroll(uuid,integer,jsonb)'::regprocedure),'begin','begin '); end \$x\$" 'grant execute on function zeus_startklar_332(uuid) to authenticated'; do
+ createdb --template="$DB" -- "${DB}_x"
+ $Q -d "${DB}_x" -c "$change" >/dev/null
+ fore=$(katalog "${DB}_x")
+ if $Q -d "${DB}_x" -f "$M" >"$TMP/stopp" 2>&1; then fel 'okänd källa/ACL accepterades'; fi
+ test "$(katalog "${DB}_x")" = "$fore" || fel 'stoppet kom efter skrivning'
+ if $Q -d "${DB}_x" -f "$R" >"$TMP/stopp-r" 2>&1; then fel 'återställningen accepterade okänd källa/ACL'; fi
+ test "$(katalog "${DB}_x")" = "$fore" || fel 'återställningens stopp kom efter skrivning'
+ dropdb -- "${DB}_x"
+done
+# Mutation: utan startspärren blir negativa startprov röda.
+createdb --template="$DB" -- "${DB}_x"
+$Q -d "${DB}_x" -c 'create or replace function zeus_startdel_332(p uuid,p_analys uuid,d jsonb) returns boolean language sql stable security definer set search_path=public as $$ select true $$' >/dev/null
+v=$($Q -At -d "${DB}_x" -c "select count(*) from zeus_selftest_kort_startunderlag_332() where ok is not true" 2>/dev/null) || v=exception
+case "$v" in 0) fel 'mutationen fångades inte';; esac
+dropdb -- "${DB}_x"
+$Q -d "$DB" -f "$R" >/dev/null
+$Q -d "$DB" -f "$R" >/dev/null
+schema >"$TMP/ater"
+diff -u "$TMP/fore" "$TMP/ater" || fel 'schemat återställdes inte'
+test "$(katalog "$DB")" = "$F0" || fel 'definitioner/ACL/ägare återställdes inte'
+$Q -d "$DB" -f "$M" >/dev/null
+prov
+schema >"$TMP/om"
+diff -u "$TMP/efter" "$TMP/om" || fel 'omkörningen gav annat schema'
+echo '332 OK: idempotens, fyra stopp, mutation, exakt schema/definitioner/ACL vid rollback och samma schema vid ominstallation'

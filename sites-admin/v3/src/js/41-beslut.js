@@ -174,6 +174,7 @@ function baslinjeVarde(v){
 // Hela rapporten: framtidsbilden, gapet, rapporten med varje påstående och dess filcitat, och databasens intäkt.
 function baslinjeRapportHtml(a){
  const rap=a.rapport&&typeof a.rapport==='object'?a.rapport:{};
+ if(rap.format==='kort_v1')return baslinjeKortHtml(a,rap);
  let h='<p class="dampad">Baslinje '+esc(String(a.analys_id||'').slice(0,8))+'… · version '+esc(a.version)+' · omgång '+esc(a.omgang)
   +' · '+esc(a.citat)+' prövade filcitat'+(a.projekt?' · '+esc(a.projekt):'')+'</p>';
  h+='<div class="cockpit-sektion">Framtidsbild (förslag)</div>'+baslinjeVarde(a.framtid);
@@ -186,6 +187,23 @@ function baslinjeRapportHtml(a){
   h+=baslinjeVarde(Object.fromEntries(Object.entries(rap).filter(([k])=>k!=='format')));
  }
  return h+'<div class="cockpit-sektion">Intäkt (databasen)</div>'+baslinjeVarde(a.intakt_db);
+}
+function baslinjeKortHtml(a,r){
+ const f=a.framtid||{},im=f.intaktsmodell||{};
+ const sek=v=>typeof v==='number'?esc(String(v))+' kr':'Ej fastställt';
+ const sektion=(rubrik,innehall)=>'<section class="kort-baslinje"><h3>'+rubrik+'</h3>'+innehall+'</section>';
+ let h='<p><b>'+esc(r.projektets_namn||a.projekt||'Startunderlag')+'</b> · version '+esc(a.version)+'</p>';
+ h+='<p class="dampad">Oberoende isolerade startsteg kan fortsätta inom mandat och budget. Beroende steg väntar på komplettering. Detta är inget godkännande av publicering eller kundkontakt.</p>';
+ const byggt=Array.isArray(r.nulage?.finns)?r.nulage.finns:[];
+ h+=sektion('Vad är byggt?','<ul>'+byggt.map(x=>'<li>'+esc(x.text||'')+'</li>').join('')+'</ul>');
+ h+=sektion('Vad ska byggas härnäst?',baslinjeVarde(r.action_plan));
+ h+=sektion('Vem är kunden?','<p>'+esc(f.malkund||'Okänt – kompletteras')+'</p>');
+ h+=sektion('Hur tjänar projektet pengar?','<p>'+esc(im.vem_betalar||'Okänt – kompletteras')+' · '
+  +esc(im.for_vad||'Okänt – kompletteras')+' · '+esc(im.pris_ungefar||'Okänt – kompletteras')+'</p>'
+  +'<p>Intäktsmål: 3 månader '+sek(f.intakt_3m_sek)+', 12 månader '+sek(f.intakt_12m_sek)+'.</p>');
+ h+=sektion('Vad behöver kompletteras?',baslinjeVarde(r.oppna_fragor));
+ return h+'<details><summary>Källor och stegens beroenden</summary>'+baslinjeVarde(r.nulage)
+  +baslinjeVarde(a.gap)+'</details><p>Verifierad intäkt hämtas från databasen.</p>'+baslinjeVarde(a.intakt_db);
 }
 // Läser rapporten för frågan med ägarens session. Först när den har visats släpps Ja på kortet.
 async function oppnaBaslinjeRapport(id){

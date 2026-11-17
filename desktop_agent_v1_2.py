@@ -1785,20 +1785,38 @@ def ask_agent(goal, history, task_state):
         del request["tools"]
         del request["tool_choice"]
         request["output_config"] = {**(request.get("output_config") or {}), "format": BASELINE_FORMAT}
-        request["system"].append({"type": "text", "text": (
-            "Baslinjerapport: svara med ett enda JSON-objekt med fältet summary. Hela summary, "
-            "inklusive JSON, ska rymmas inom 12 000 tecken. Behåll alla obligatoriska "
-            "fält och deras schema; använd korta texter, ett ordagrant citat på "
-            "20–150 tecken per påstående (exakt så det står i filen, aldrig en "
-            "parafras) och minsta tillåtna antal poster per lista. JSON-blocket har "
-            "exakt tre toppnycklar, rapport, framtid och gap; stäng rapport före "
-            "framtid. admin_sida citeras ur en fil i sina sokvagar. Behåll exakt "
-            "tre action_plan-steg och minst tre gapsteg. Återge inte hela källfiler "
-            "eller långa kodblock. Läs ägarens utvecklingsdokument i utdragen före "
-            "egna förslag och skilj deras krav från vad kod och tester faktiskt "
-            "bevisar. En länk utan läst innehåll är inte ett läst underlag. "
-            "Hitta aldrig på saknade källor, avsikter eller uppnådda resultat."
-        )})
+        compact_baseline = bool(re.match(
+            r'^\[TEXTLÄGE\] \[PROJEKTANALYS [0-9a-f-]{36}\] omgång [0-9]+ mall ([4-9]|[1-9][0-9]+) \[KORT_STARTUNDERLAG_332\](?:\s|$)',
+            goal))
+        if compact_baseline:
+            request["max_tokens"] = min(request["max_tokens"], 6000)
+            request["system"].append({"type": "text", "text": (
+                "Kort startunderlag enligt den versionsbundna mallen: högst cirka en sida "
+                "(350 ord synlig text). Visa vad som är byggt, vad som ska byggas, kund, "
+                "intäktsmodell och högst sex konkreta kompletteringsfrågor. "
+                "summary innehåller ett enda JSON-block med rapport, framtid och gap; "
+                "följ kort_v1-exemplet i uppdraget, inte äldre långa rapportfält. "
+                "Fakta beläggs med ordagranna filcitat på 20–150 tecken. Okänd kund "
+                "eller intäktsmodell är okänt – fråga ägaren; okända intäktsmål är null. "
+                "Markera frågeberoenden per steg; oberoende isolerat arbete kan föreslås "
+                "inom befintligt mandat och budget. Ingen modell ger Proceed, ändrar "
+                "mandat eller godkänner externa effekter. Rapporten utför inget arbete."
+            )})
+        else:
+            request["system"].append({"type": "text", "text": (
+                "Baslinjerapport: svara med ett enda JSON-objekt med fältet summary. Hela summary, "
+                "inklusive JSON, ska rymmas inom 12 000 tecken. Behåll alla obligatoriska "
+                "fält och deras schema; använd korta texter, ett ordagrant citat på "
+                "20–150 tecken per påstående (exakt så det står i filen, aldrig en "
+                "parafras) och minsta tillåtna antal poster per lista. JSON-blocket har "
+                "exakt tre toppnycklar, rapport, framtid och gap; stäng rapport före "
+                "framtid. admin_sida citeras ur en fil i sina sokvagar. Behåll exakt "
+                "tre action_plan-steg och minst tre gapsteg. Återge inte hela källfiler "
+                "eller långa kodblock. Läs ägarens utvecklingsdokument i utdragen före "
+                "egna förslag och skilj deras krav från vad kod och tester faktiskt "
+                "bevisar. En länk utan läst innehåll är inte ett läst underlag. "
+                "Hitta aldrig på saknade källor, avsikter eller uppnådda resultat."
+            )})
 
     response = _model_client().messages.create(**request)
 

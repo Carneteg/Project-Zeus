@@ -299,6 +299,7 @@ m322=""
 m325=""
 m326=""
 m328=""
+m332=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # Preserve historical source mutations; verify the new accounting contract at the end.
@@ -344,6 +345,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 326 (Fable ur koda-stor) kräver 325:s modellval_uppgift och 303; den prövas sist, i en kastbar kopia med 303 och 325
   # (tests/db/fable_326.sh).
   if [ "$(basename "$f")" = "326_fable_bort_koda_stor.sql" ]; then m326="$f"; continue; fi
+  # 332 ändrar baslinjens kontrakt; äldre tester körs först, sedan ett eget isolerat prov med 319/328.
+  if [ "$(basename "$f")" = "332_kort_startunderlag.sql" ]; then m332="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2183,4 +2186,6 @@ elif ! sh "$DIR/projektanalys_grind_319.sh" "$DB" "$m319"; then echo "prov proje
 exit $fail ) >"$PAR/328.log" 2>&1 &
 parallella="$parallella 328:$!"
 parallella_klara
+if [ -z "$m332" ]; then echo "332 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/kort_startunderlag_332.sh" "$DB"; then echo "prov 332 misslyckades" >&2; fail=1; fi
 exit $fail
