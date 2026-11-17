@@ -1,0 +1,357 @@
+"""DB-kedjan i två parallella jobb och alternativ C (Tobias 2026-11-17).
+
+Provlistan (tests/db/delning.txt) mot tests/db/selftest.sh: varje prov står exakt en gång med del 1 eller 2, och varje
+namn i listan används i skriptet. Workflowen: två delar med samma kedja, samlingsjobbet med den obligatoriska
+kontrollens namn, de tre samtidighetsproven i exakt en del, bara läsrättigheter, pinnade actions och natten utan
+återanvändning. scripts/db_ateranvand.py: bara ett fullständigt bevis ger "ja"; allt annat ger hela kedjan.
+"""
+import contextlib
+import importlib.util
+import io
+import json
+import os
+import re
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+import yaml
+
+REPO = Path(__file__).resolve().parents[1]
+SELFTEST = REPO / "tests" / "db" / "selftest.sh"
+DELNING = REPO / "tests" / "db" / "delning.txt"
+KONTRAKT = REPO / ".github" / "workflows" / "kontrakt.yml"
+REQUIRED = "Migrationer och självtester (Postgres 16 med Supabase-stubbar)"
+SAMTIDIGHET = ("tests/db/samtidighet_099.sh", "tests/db/larande_kontroll.sh", "tests/db/budget_5000_parallel.sh")
+
+_spec = importlib.util.spec_from_file_location("db_ateranvand", REPO / "scripts" / "db_ateranvand.py")
+dba = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(dba)
+
+
+def provlistan():
+    rader = []
+    for rad in DELNING.read_text(encoding="utf-8").splitlines():
+        rad = rad.split("#", 1)[0].strip()
+        if rad:
+            rader.append(rad.split())
+    return rader
+
+
+def namn_i_skriptet():
+    return re.findall(r"(?:^|\bif|&&) prov ([a-z0-9-]+); then", SELFTEST.read_text(encoding="utf-8"), re.M)
+
+
+def wf():
+    d = yaml.safe_load(KONTRAKT.read_text(encoding="utf-8"))
+    return d.get("on", d.get(True)), d["jobs"]
+
+
+class Provlistan(unittest.TestCase):
+    def test_varje_prov_exakt_en_gang_i_en_del(self):
+        rader = provlistan()
+        for r in rader:
+            self.assertEqual(len(r), 3, r)
+            self.assertIn(r[1], ("1", "2"), r)
+            self.assertRegex(r[2], r"^\d+$", r)
+        namn = [r[0] for r in rader]
+        self.assertEqual(len(namn), len(set(namn)), "dubbletter i delning.txt")
+        self.assertEqual(set(namn), set(namn_i_skriptet()))
+
+    def test_skriptet_anvander_listan_och_stoppar_vid_okant_namn(self):
+        sh = SELFTEST.read_text(encoding="utf-8")
+        self.assertIn('"$DIR/delning.txt"', sh)
+        self.assertIn("DEL=${ZEUS_DB_DEL:-alla}", sh)
+        self.assertRegex(sh, r"saknas i tests/db/delning.txt[^\n]*exit 2")
+        # Utan ZEUS_DB_DEL körs allt (hela kedjan, som natten och lokalt).
+        self.assertIn('[ "$DEL" = alla ] || [ "$DEL" = "$del_prov" ]', sh)
+
+    def _prov(self, delning, del_, namn):
+        """Kör selftest.sh:s val av del (DEL och prov()) i sh, med en egen delning.txt."""
+        sh = SELFTEST.read_text(encoding="utf-8")
+        start = sh.index("DEL=${ZEUS_DB_DEL:-alla}")
+        slut = sh.index("\n}\n", sh.index("prov() {")) + 3
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "delning.txt").write_text(delning, encoding="utf-8")
+            skript = 'DIR="%s"\nset -eu\n%s\nif prov %s; then echo kor; else echo hoppa; fi\n' % (d, sh[start:slut], namn)
+            env = dict(os.environ)
+            env.pop("ZEUS_DB_DEL", None)
+            if del_ is not None:
+                env["ZEUS_DB_DEL"] = del_
+            r = subprocess.run(["sh", "-c", skript], capture_output=True, text=True, env=env)
+        return r.returncode, r.stdout.strip()
+
+    def test_valet_av_del_i_skriptet(self):
+        lista = "# kommentar\na 1 10\nb 2 20\n"
+        self.assertEqual(self._prov(lista, None, "a"), (0, "kor"))
+        self.assertEqual(self._prov(lista, None, "b"), (0, "kor"))
+        self.assertEqual(self._prov(lista, "", "b"), (0, "kor"))
+        self.assertEqual(self._prov(lista, "1", "a"), (0, "kor"))
+        self.assertEqual(self._prov(lista, "1", "b"), (0, "hoppa"))
+        self.assertEqual(self._prov(lista, "2", "a"), (0, "hoppa"))
+        self.assertEqual(self._prov(lista, "2", "b"), (0, "kor"))
+        # Fail-closed: okänd del, okänt namn, dubblett eller fel del stoppar skriptet.
+        self.assertEqual(self._prov(lista, "3", "a")[0], 2)
+        self.assertEqual(self._prov(lista, "1", "c")[0], 2)
+        self.assertEqual(self._prov(lista + "a 2 5\n", None, "a")[0], 2)
+        self.assertEqual(self._prov("a 3 10\n", None, "a")[0], 2)
+        self.assertEqual(self._prov("a\n", "1", "a")[0], 2)
+
+    def test_ingen_del_ar_tom_och_delarna_ar_jamna(self):
+        """Delens tid: summan av blocken plus den längsta 4b-gruppen (de körs parallellt med varandra)."""
+        summa, langst = {"1": 0, "2": 0}, {"1": 0, "2": 0}
+        for n, d, s in provlistan():
+            if n.startswith("4b-"):
+                langst[d] = max(langst[d], int(s))
+            else:
+                summa[d] += int(s)
+        tid = {d: summa[d] + langst[d] for d in summa}
+        self.assertTrue(tid["1"] and tid["2"], tid)
+        self.assertLessEqual(max(tid.values()), 0.6 * sum(tid.values()), tid)
+        # Längsta delen under 20 minuter med marginal för en långsam löpare (uppmätt på två kärnor).
+        self.assertLess(max(tid.values()), 15 * 60, tid)
+
+    def test_de_uppskjutna_migrationerna_kors_i_bada_delarna(self):
+        """applicera för 276–302 står direkt i "if [ -n "$mNNN" ]", aldrig på en rad som bara en del når."""
+        sh = SELFTEST.read_text(encoding="utf-8")
+        for m in ("m276", "m279", "m280", "m281", "m285", "m287", "m294", "m295", "m297", "m302"):
+            rader = [r for r in sh.splitlines() if r.strip() == 'applicera "$%s"' % m]
+            self.assertEqual(len(rader), 1, m)
+            self.assertEqual(rader[0], '  applicera "$%s"' % m, m)
+        # 299 appliceras aldrig i kedjan (provet rullar tillbaka), som förut.
+        self.assertNotIn('applicera "$m299"', sh)
+
+
+class Workflowen(unittest.TestCase):
+    def setUp(self):
+        self.on, self.jobb = wf()
+        self.text = KONTRAKT.read_text(encoding="utf-8")
+
+    def test_tva_delar_och_samlingsjobbet_med_det_obligatoriska_namnet(self):
+        d1, d2, sam = self.jobb["databas-del1"], self.jobb["databas-del2"], self.jobb["databas"]
+        self.assertEqual(d1["name"], dba.DEL1)
+        self.assertEqual(d2["name"], dba.DEL2)
+        self.assertEqual(sam["name"], REQUIRED)
+        self.assertEqual(dba.SAMLING, REQUIRED)
+        self.assertEqual(sam["needs"], ["databas-del1", "databas-del2"])
+        # Aldrig "skipped" när en del faller: då räknas kontrollen som godkänd av GitHub.
+        self.assertEqual(sam["if"], "${{ !cancelled() }}")
+        steg = sam["steps"][0]
+        self.assertIn('test "$DEL1" = success && test "$DEL2" = success', steg["run"])
+        self.assertEqual(steg["env"], {"DEL1": "${{ needs.databas-del1.result }}",
+                                       "DEL2": "${{ needs.databas-del2.result }}"})
+        self.assertNotIn("if", steg)
+
+    def test_samma_kedja_i_bada_delarna(self):
+        self.assertEqual(self.jobb["databas-del1"]["services"], self.jobb["databas-del2"]["services"])
+        for n, del_, villkor in (
+                ("1", "${{ github.event_name == 'schedule' && 'alla' || '1' }}", "steps.c.outputs.ateranvand != 'ja'"),
+                ("2", "2", "steps.c.outputs.ateranvand != 'ja' && github.event_name != 'schedule'")):
+            j = self.jobb["databas-del" + n]
+            self.assertLessEqual(j["timeout-minutes"], 60)
+            kedja = [s for s in j["steps"] if s.get("run") == "sh tests/db/selftest.sh"]
+            self.assertEqual(len(kedja), 1)
+            self.assertEqual(kedja[0]["env"]["ZEUS_DB_DEL"], del_)
+            self.assertEqual(kedja[0]["if"], villkor)
+
+    def test_natten_kor_den_odelade_kedjan_i_del_1(self):
+        """schedule: del 1 kör alla prov i en följd (ZEUS_DB_DEL=alla), del 2 hoppar över kedjan."""
+        steg = self.jobb["databas-del2"]["steps"]
+        natt = [s for s in steg if s.get("if") == "github.event_name == 'schedule'"]
+        self.assertEqual(len(natt), 1)
+        self.assertNotIn("selftest", natt[0]["run"])
+
+    def test_samtidighetsproven_i_exakt_en_del(self):
+        for skript in SAMTIDIGHET:
+            antal = 0
+            for n in ("1", "2"):
+                for s in self.jobb["databas-del" + n]["steps"]:
+                    if s.get("run") == "sh " + skript:
+                        antal += 1
+                        self.assertEqual(s["if"], "steps.c.outputs.ateranvand != 'ja'")
+            self.assertEqual(antal, 1, skript)
+            self.assertEqual(self.text.count("sh " + skript), 1, skript)
+
+    def test_bara_lasratt_och_inga_hemligheter(self):
+        self.assertEqual(yaml.safe_load(self.text)["permissions"], {"contents": "read"})
+        for n in ("1", "2"):
+            self.assertEqual(self.jobb["databas-del" + n]["permissions"], {"contents": "read", "actions": "read"})
+        self.assertNotIn("permissions", self.jobb["databas"])
+        self.assertIsNone(re.search(r":\s*write\b|write-all", self.text))
+        self.assertNotIn("secrets.", self.text)
+
+    def test_actions_i_db_jobben_ar_pinnade(self):
+        for k in ("databas-del1", "databas-del2", "databas"):
+            for s in self.jobb[k]["steps"]:
+                if "uses" in s:
+                    self.assertRegex(s["uses"], r"^actions/[a-z-]+@[0-9a-f]{40}$")
+
+    def test_ateranvandning_bara_vid_push_och_fail_closed(self):
+        for n in ("1", "2"):
+            steg = self.jobb["databas-del" + n]["steps"]
+            c = [s for s in steg if s.get("id") == "c"]
+            self.assertEqual(len(c), 1)
+            c = c[0]
+            self.assertEqual(c["if"], "github.event_name == 'push'")
+            self.assertIs(c["continue-on-error"], True)
+            self.assertIn("scripts/db_ateranvand.py", c["run"])
+            # Steget före kedjan: allt som provar något hoppas bara över på ett uttryckligt "ja".
+            self.assertLess(steg.index(c), [i for i, s in enumerate(steg) if s.get("run") == "sh tests/db/selftest.sh"][0])
+            for s in steg:
+                if s is c or "uses" in s:
+                    continue
+                if s.get("name") == "Återanvänt resultat":
+                    self.assertEqual(s["if"], "steps.c.outputs.ateranvand == 'ja'")
+                elif s.get("if") != "github.event_name == 'schedule'":
+                    self.assertTrue(s["if"].startswith("steps.c.outputs.ateranvand != 'ja'"), s.get("name"))
+
+    def test_natten_kor_hela_kedjan(self):
+        self.assertIn("schedule", self.on)
+        self.assertTrue(self.on["schedule"][0]["cron"])
+        self.assertEqual(self.on["push"], {"branches": ["main"]})
+        self.assertIn("pull_request", self.on)
+
+    def test_beviset_sparas_bara_fran_pr_med_samma_trad(self):
+        steg = self.jobb["databas"]["steps"]
+        upp = [s for s in steg if "upload-artifact" in s.get("uses", "")]
+        self.assertEqual(len(upp), 1)
+        self.assertEqual(upp[0]["with"]["name"], dba.ARTIFACT + "${{ steps.trad.outputs.trad }}")
+        self.assertIn("github.event_name == 'pull_request'", upp[0]["if"])
+        trad = [s for s in steg if s.get("id") == "trad"][0]
+        self.assertIn("git rev-parse HEAD^2", trad["run"])
+        self.assertIn("'HEAD^2^{tree}'", trad["run"])
+        # Samlingsjobbets kontroll av delarna står först, så att beviset aldrig sparas för en röd körning.
+        self.assertLess(steg.index(steg[0]), steg.index(trad))
+
+
+RUN = 4242
+TRAD = "a" * 40
+HEAD = "b" * 40
+SHA = "c" * 40
+R = "Carneteg/Project-Zeus"
+
+
+def svar(**andra):
+    s = {
+        "/repos/%s/actions/artifacts?per_page=100&name=kontrakt-db-trad-%s" % (R, TRAD): {"artifacts": [
+            {"name": "kontrakt-db-trad-" + TRAD, "expired": False, "workflow_run": {"id": RUN}}]},
+        "/repos/%s/actions/runs/%d" % (R, RUN): {
+            "id": RUN, "path": ".github/workflows/kontrakt.yml", "event": "pull_request", "status": "completed",
+            "conclusion": "success", "head_sha": HEAD, "repository": {"full_name": R},
+            "head_repository": {"full_name": R}, "html_url": "https://github.com/%s/actions/runs/%d" % (R, RUN)},
+        "/repos/%s/git/commits/%s" % (R, HEAD): {"sha": HEAD, "tree": {"sha": TRAD}},
+        "/repos/%s/actions/runs/%d/jobs?filter=latest&per_page=100" % (R, RUN): {"jobs": [
+            {"name": n, "status": "completed", "conclusion": "success"} for n in (dba.DEL1, dba.DEL2, dba.SAMLING)]},
+    }
+    s.update(andra)
+    return s
+
+
+def kor(s, git_head=SHA, git_trad=TRAD):
+    def get(path):
+        if path not in s:
+            raise RuntimeError("oväntat anrop " + path)
+        v = s[path]
+        if isinstance(v, Exception):
+            raise v
+        return json.loads(json.dumps(v))
+
+    def git(*a):
+        return git_head if a == ("rev-parse", "HEAD") else git_trad
+
+    with tempfile.TemporaryDirectory() as d:
+        ut = os.path.join(d, "ut")
+        with contextlib.redirect_stdout(io.StringIO()):
+            kod = dba.main(["--repo", R, "--sha", SHA, "--utfil", ut], get=get, git=git)
+        rader = dict(l.split("=", 1) for l in Path(ut).read_text(encoding="utf-8").splitlines())
+    return kod, rader
+
+
+class Ateranvandning(unittest.TestCase):
+    def test_fullstandigt_bevis_ger_ja_med_lank(self):
+        kod, ut = kor(svar())
+        self.assertEqual(kod, 0)
+        self.assertEqual(ut, {"ateranvand": "ja", "korning": "https://github.com/%s/actions/runs/%d" % (R, RUN)})
+
+    def nej(self, s, **k):
+        kod, ut = kor(s, **k)
+        self.assertEqual(kod, 0)
+        self.assertEqual(ut, {"ateranvand": "nej", "korning": ""})
+
+    def test_annan_utcheckning(self):
+        self.nej(svar(), git_head="d" * 40)
+
+    def test_ingen_artifact(self):
+        s = svar()
+        s["/repos/%s/actions/artifacts?per_page=100&name=kontrakt-db-trad-%s" % (R, TRAD)] = {"artifacts": []}
+        self.nej(s)
+
+    def test_api_fel_ger_hela_kedjan(self):
+        for nyckel in svar():
+            with self.subTest(nyckel=nyckel):
+                s = svar()
+                s[nyckel] = OSError("HTTP 502")
+                self.nej(s)
+                s[nyckel] = {"message": "Not Found"}
+                self.nej(s)
+
+    def test_korningen_maste_vara_gron_kontrakt_pa_pr_i_samma_repo(self):
+        nyckel = "/repos/%s/actions/runs/%d" % (R, RUN)
+        for falt, varde in (("path", ".github/workflows/annan.yml"), ("event", "push"), ("event", "schedule"),
+                            ("status", "in_progress"), ("conclusion", "failure"), ("conclusion", None),
+                            ("head_repository", {"full_name": "fork/Project-Zeus"}),
+                            ("repository", {"full_name": "annan/repo"}), ("id", RUN + 1), ("head_sha", "x"),
+                            ("html_url", "https://example.com/")):
+            with self.subTest(falt=falt, varde=varde):
+                s = svar()
+                s[nyckel] = dict(s[nyckel], **{falt: varde})
+                self.nej(s)
+
+    def test_pr_headen_maste_ha_samma_trad(self):
+        s = svar()
+        s["/repos/%s/git/commits/%s" % (R, HEAD)] = {"sha": HEAD, "tree": {"sha": "e" * 40}}
+        self.nej(s)
+
+    def test_varje_db_jobb_maste_vara_gront(self):
+        nyckel = "/repos/%s/actions/runs/%d/jobs?filter=latest&per_page=100" % (R, RUN)
+        for namn in (dba.DEL1, dba.DEL2, dba.SAMLING):
+            for andra in ({"conclusion": "failure"}, {"conclusion": "skipped"}, {"status": "in_progress"}, None):
+                with self.subTest(namn=namn, andra=andra):
+                    s = svar()
+                    jobb = [j for j in s[nyckel]["jobs"] if j["name"] != namn]
+                    if andra is not None:
+                        jobb.append(dict({"name": namn, "status": "completed", "conclusion": "success"}, **andra))
+                    s[nyckel] = {"jobs": jobb}
+                    self.nej(s)
+        # Två jobb med samma namn räknas inte.
+        s = svar()
+        s[nyckel] = {"jobs": s[nyckel]["jobs"] + [{"name": dba.DEL1, "status": "completed", "conclusion": "failure"}]}
+        self.nej(s)
+
+    def test_utgangen_eller_fel_namn_pa_artifacten(self):
+        nyckel = "/repos/%s/actions/artifacts?per_page=100&name=kontrakt-db-trad-%s" % (R, TRAD)
+        for a in ({"expired": True}, {"name": "kontrakt-db-trad-" + "f" * 40}, {"workflow_run": {}}):
+            with self.subTest(a=a):
+                s = svar()
+                s[nyckel] = {"artifacts": [dict(s[nyckel]["artifacts"][0], **a)]}
+                self.nej(s)
+
+    def test_en_falsk_artifact_hindrar_inte_en_akta(self):
+        nyckel = "/repos/%s/actions/artifacts?per_page=100&name=kontrakt-db-trad-%s" % (R, TRAD)
+        s = svar()
+        falsk = {"name": "kontrakt-db-trad-" + TRAD, "expired": False, "workflow_run": {"id": 99}}
+        s[nyckel] = {"artifacts": [falsk] + s[nyckel]["artifacts"]}
+        s["/repos/%s/actions/runs/99" % R] = dict(s["/repos/%s/actions/runs/%d" % (R, RUN)], id=99,
+                                                  head_sha="9" * 40, html_url="https://github.com/%s/actions/runs/99" % R)
+        s["/repos/%s/git/commits/%s" % (R, "9" * 40)] = {"sha": "9" * 40, "tree": {"sha": "e" * 40}}
+        kod, ut = kor(s)
+        self.assertEqual(ut["ateranvand"], "ja")
+        self.assertTrue(ut["korning"].endswith("/runs/%d" % RUN))
+
+    def test_ogiltig_indata(self):
+        self.nej(svar(), git_trad="inte-ett-trad")
+
+
+if __name__ == "__main__":
+    unittest.main()
