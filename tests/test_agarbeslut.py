@@ -1178,18 +1178,27 @@ def natt(id_, slut, event="schedule", timmar=10, **kw):
     return r
 
 
+MAIN = "e" * 40
+
+
 class NattGitHub(FlerGitHub):
     """FlerGitHub med körningarna av Kontrakt på main per event, eller (kod, svar) för ett fel."""
 
-    def __init__(self, prs, natten, pa_main=("ahead",)):
+    def __init__(self, prs, natten, pa_main=("ahead",), innehaller="ahead", ref=None):
         super().__init__(prs)
-        self.natten, self.pa_main = natten, pa_main
+        self.natten, self.pa_main, self.innehaller, self.ref = natten, pa_main, innehaller, ref
 
     def get(self, path):
-        if path.startswith("/compare/") and path.endswith("...main"):
+        if path == "/git/ref/heads/main":
             self.anrop.append(("GET", path))
-            sha = path[len("/compare/"):-len("...main")]
-            return 200, {"status": self.pa_main[0] if sha != "%040x" % 8 else self.pa_main[-1]}
+            return self.ref or (200, {"ref": "refs/heads/main", "object": {"type": "commit", "sha": MAIN}})
+        m = re.match(r"^/compare/([0-9a-f]{40})\.\.\.([0-9a-f]{40})$", path)
+        if m:
+            self.anrop.append(("GET", path))
+            bas, topp = m.groups()
+            if topp != MAIN:   # nattens sha mot den manuella körningens (M1' a)
+                return 200, {"status": self.innehaller}
+            return 200, {"status": self.pa_main[0] if bas != "%040x" % 8 else self.pa_main[-1]}
         m = re.match(r"^/actions/workflows/kontrakt\.yml/runs\?event=(\w+)&branch=main&status=completed&per_page=1$",
                      path)
         if m:
@@ -1203,8 +1212,8 @@ class PausVidRodNatt(unittest.TestCase):
     """Verkställaren mergar och tar in main i självbyggda PR:er: vid röd natt rörs de inte. Claudes PR:er med
     Tobias ja verkställs som förut."""
 
-    def kor(self, natten, fragor, prs, nu=NU, pa_main=("ahead",)):
-        gh, z = NattGitHub(prs, natten, pa_main), FakeZeus()
+    def kor(self, natten, fragor, prs, nu=NU, pa_main=("ahead",), **kw):
+        gh, z = NattGitHub(prs, natten, pa_main, **kw), FakeZeus()
         z.fragor = lambda: list(fragor)
         gren, tur = RegistreradGren(prs), v.Tur()
         ut = io.StringIO()
@@ -1280,6 +1289,35 @@ class PausVidRodNatt(unittest.TestCase):
             with self.subTest(status=status):
                 self.assert_pausad(rod, pa_main=("ahead", status))
         self.assert_pausad({"schedule": [natt(7, "success")]}, pa_main=("diverged",))
+
+    def test_m1b_tagg_main_pa_gammal_main_commit_haver_inte(self):
+        """M1' a: den manuella körningen finns på main men saknar den röda nattens sha."""
+        rod = {"schedule": [natt(7, "failure", timmar=10)],
+               "workflow_dispatch": [natt(8, "success", event="workflow_dispatch", timmar=1)]}
+        for status in ("behind", "diverged"):
+            with self.subTest(status=status):
+                self.assert_pausad(rod, innehaller=status)
+        self.assert_mergad(rod, innehaller="identical")
+
+    def test_m1b_git_ref_misslyckas_ger_paus(self):
+        for ref in ((404, {}), (200, {"ref": "refs/tags/main", "object": {"type": "commit", "sha": MAIN}})):
+            with self.subTest(ref=ref):
+                self.assertIn("refs/heads/main", self.assert_pausad({"schedule": [natt(7, "success")]}, ref=ref))
+
+    def test_m1b_main_rorde_laser_commits_med_sha(self):
+        gh = NattGitHub({}, {})
+        v._main_rorde(gh)
+        self.assertEqual(gh.anrop[:2], [("GET", "/git/ref/heads/main"), ("GET", "/commits/" + MAIN)])
+        gh = NattGitHub({}, {}, ref=(500, {}))
+        self.assertIsNone(v._main_rorde(gh))
+        self.assertEqual(gh.anrop, [("GET", "/git/ref/heads/main")])
+
+    def test_l5_redan_mergad_ger_ingen_loggrad(self):
+        """L5: bara en merge i den här körningen ("#N mergad" exakt) ger raden, inte "#N redan mergad"."""
+        kod, gh, z, gren, ut = self.kor({"schedule": [natt(7, "failure")]}, [fraga()], {351: spr(351, merged=True)})
+        self.assertIn("#351 redan mergad", ut)
+        self.assertNotIn("mergar ändå", ut)
+        self.assertFalse([a for a in gh.anrop if a[1].startswith("/actions/")])
 
     def test_l1_ingen_natt_efter_inforandet_ger_paus(self):
         self.assert_mergad({}, nu=v.NATT_INFORD_SENAST - datetime.timedelta(seconds=1))

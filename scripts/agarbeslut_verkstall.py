@@ -603,10 +603,26 @@ def sjalv_lage(gh, fragor, nu):
 JA_FORETRADE = datetime.timedelta(minutes=30)
 
 
+def main_sha(gh):
+    """Main-headens sha, läst entydigt ur grenens ref (GET /git/ref/heads/main), eller None vid fel eller oväntad
+    form. M1' i deltagranskningen av 65b935fc: namnet "main" i /commits/main och /compare/...main kan också vara en
+    tagg; refs/heads/main kan bara vara grenen."""
+    code, svar = gh.get("/git/ref/heads/main")
+    if code != 200 or not isinstance(svar, dict) or svar.get("ref") != "refs/heads/main":
+        return None
+    obj = svar.get("object")
+    if not isinstance(obj, dict) or obj.get("type") != "commit" or not SHA.fullmatch(str(obj.get("sha"))):
+        return None
+    return obj["sha"]
+
+
 def _main_rorde(gh):
     """Tiden för senaste commit på main (committer), eller None om den inte kan läsas."""
     try:
-        code, svar = gh.get("/commits/main")
+        sha = main_sha(gh)
+        if sha is None:
+            return None
+        code, svar = gh.get("/commits/%s" % sha)
         t = datetime.datetime.fromisoformat(str(svar["commit"]["committer"]["date"]).replace("Z", "+00:00"))
     except (KeyError, TypeError, ValueError, AttributeError):
         return None
@@ -634,8 +650,11 @@ def ja_fore(gh, efter, nu):
 #
 # M1 (deltagranskningen av 06d7e1b8): head_branch säger bara refens namn; en workflow_dispatch på en tagg som heter
 # main får också head_branch "main", med en kontrakt.yml som taggen bestämmer. Varje körning som räknas (natten och
-# den manuella hävaren) måste därför ha en head_sha som finns på main: GET /compare/{sha}...main ger identical eller
-# ahead. Allt annat, och varje fel, ger paus.
+# den manuella hävaren) måste därför ha en head_sha som finns på main: GET /compare/{sha}...{main_sha} ger identical
+# eller ahead, där main_sha läses entydigt ur refs/heads/main (M1' b). En manuell körning häver dessutom bara när
+# dess sha innehåller den röda nattens sha (/compare/{natt}...{manuell} identical eller ahead, M1' a), så att en
+# gammal main-commit inte kan häva. Utan natt (före eller efter L1-datumet) räcker att den finns på main. Allt annat,
+# och varje fel, ger paus.
 #
 # L1: ingen avslutad natt alls ger ingen paus bara före NATT_INFORD_SENAST. Ett fast datum valdes framför att läsa
 # när schedule-triggern kom in i kontrakt.yml: det kräver inget extra API-anrop eller tolkning av historiken (färre
@@ -645,18 +664,18 @@ def ja_fore(gh, efter, nu):
 NATT_WORKFLOW = "kontrakt.yml"
 NATT_INFORD_SENAST = datetime.datetime(2026, 11, 24, tzinfo=datetime.timezone.utc)
 NATT_HAVS = "hävs av en grön natt eller en grön manuell körning (workflow_dispatch) av Kontrakt på main"
-PA_MAIN = ("identical", "ahead")   # /compare/{sha}...main: main är sha eller ligger efter den
+PA_MAIN = ("identical", "ahead")   # /compare/{bas}...{topp}: topp är bas eller ligger efter den
 
 
 class Nattfel(Exception):
     """Nattens läge kunde inte läsas säkert."""
 
 
-def _pa_main(gh, sha):
-    """Sant bara när sha finns i mains historik (compare ger identical eller ahead). Nattfel vid fel."""
-    code, svar = gh.get("/compare/%s...main" % sha)
+def _innehaller(gh, bas, topp):
+    """Sant bara när bas finns i toppens historik (compare ger identical eller ahead). Nattfel vid fel."""
+    code, svar = gh.get("/compare/%s...%s" % (bas, topp))
     if code != 200 or not isinstance(svar, dict):
-        raise Nattfel("jämförelsen av %s med main kunde inte läsas (HTTP %s)" % (sha[:7], code))
+        raise Nattfel("jämförelsen av %s med %s kunde inte läsas (HTTP %s)" % (bas[:7], topp[:7], code))
     return svar.get("status") in PA_MAIN
 
 
@@ -688,12 +707,15 @@ def nattlage(gh, nu):
     ingen finns) och ingen nyare grön manuell körning på main finns, eller när läget inte kunde läsas (fail-closed).
     rad är orsaken för loggen."""
     try:
+        main = main_sha(gh)
+        if main is None:
+            raise Nattfel("main-headen kunde inte läsas ur refs/heads/main")
         natt = _senaste_korning(gh, "schedule")
         if natt is None:
             if nu < NATT_INFORD_SENAST:
                 return False, "natten (Kontrakt, schedule på main) har ännu inte körts; ingen paus vid röd natt"
             orsak = "ingen avslutad natt på main efter %s" % NATT_INFORD_SENAST.date().isoformat()
-        elif not _pa_main(gh, natt["head_sha"]):
+        elif not _innehaller(gh, natt["head_sha"], main):
             orsak = "nattkörningen %d gällde %s, som inte finns på main" % (natt["id"], natt["head_sha"][:7])
         elif natt["conclusion"] == "success":
             return False, "natten är grön (körning %d)" % natt["id"]
@@ -701,7 +723,8 @@ def nattlage(gh, nu):
             orsak = "körning %d av Kontrakt på main slutade %s" % (natt["id"], natt["conclusion"])
         manuell = _senaste_korning(gh, "workflow_dispatch")
         if manuell is not None and manuell["conclusion"] == "success" \
-                and (natt is None or manuell["tid"] > natt["tid"]) and _pa_main(gh, manuell["head_sha"]):
+                and (natt is None or manuell["tid"] > natt["tid"]) and _innehaller(gh, manuell["head_sha"], main) \
+                and (natt is None or _innehaller(gh, natt["head_sha"], manuell["head_sha"])):
             return False, ("%s, men den manuella körningen %d av Kontrakt på main är grön och nyare; ingen paus"
                            % (orsak, manuell["id"]))
         return True, ("paus vid röd natt: %s; ingen automatisk merge och ingen intagning av main i den här "
@@ -836,7 +859,7 @@ def kor(gh, zeus, nu, gren, tur):
                     continue
             rad = hantera(gh, zeus, fraga, nu, gren, tur)
             print(rad)
-            if not sjalv and fraga.get("status") == "ja" and rad.endswith(" mergad"):
+            if not sjalv and fraga.get("status") == "ja" and rad == "#%d mergad" % fraga["pr_nummer"]:
                 # L2: Claudes PR med Tobias ja mergas också vid röd natt, men det ska synas i loggen.
                 if natt is None:
                     natt = nattlage(gh, nu)

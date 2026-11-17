@@ -692,10 +692,10 @@ def gron_igen(gh, zeus, lage):
     pausade = [b for b in lage.get("pausade") or [] if not b.get("gron_igen")]
     if not pausade:
         return ut
-    code, svar = gh.get("/commits/main")
-    main = (svar or {}).get("sha") if code == 200 and isinstance(svar, dict) else None
-    if not isinstance(main, str) or not v.SHA.fullmatch(main):
-        return ["main kunde inte läsas (HTTP %s); pausen står kvar" % code]
+    # M1': main-headen läses entydigt ur refs/heads/main (en tagg som heter main kan inte ge sha:n).
+    main = v.main_sha(gh)
+    if main is None:
+        return ["main kunde inte läsas (refs/heads/main); pausen står kvar"]
     ci, detalj = ci_lage(gh, main, bara_obligatoriska=True)
     for b in pausade:
         nr, sha = b["pr_nummer"], b["merge_sha"]

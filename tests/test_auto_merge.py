@@ -65,6 +65,7 @@ class FakeGitHub:
         # Paus vid röd natt: event -> körningar av Kontrakt på main (senaste först), eller (kod, svar) för ett fel.
         # Utan körningar har natten inte körts än: ingen paus.
         self.natt = {}
+        self.ref = None   # svar på /git/ref/heads/main; None: grenen pekar på main_sha
 
     def get(self, path):
         self.anrop.append(("GET", path))
@@ -83,7 +84,11 @@ class FakeGitHub:
             return 200, (self.granskningar.get(path.split("?")[0], []) if "page=1" in path else [])
         if "/files" in path:
             return 200, self.filer if "page=1" in path else []
-        if path == "/commits/main":
+        if path == "/git/ref/heads/main":
+            if self.ref is not None:
+                return self.ref
+            return 200, {"ref": "refs/heads/main", "object": {"type": "commit", "sha": self.main_sha}}
+        if path == "/commits/" + self.main_sha:
             if self.main_datum is None:
                 return 200, {"sha": self.main_sha}
             return 200, {"sha": self.main_sha, "commit": {"committer": {"date": self.main_datum}}}
@@ -1277,6 +1282,7 @@ def natt(id_, slut, event="schedule", timmar=10, **kw):
     return r
 
 
+MAIN = "e" * 40   # FakeGitHub.main_sha
 EFTER_INFORANDET = v.NATT_INFORD_SENAST + datetime.timedelta(hours=1)
 
 
@@ -1289,7 +1295,11 @@ class PausVidRodNatt(unittest.TestCase):
         gh.natt = natten
         if jfr is not None:
             orig = gh.get
-            gh.get = lambda path: jfr(path) if path.startswith("/compare/") and "...main" in path else orig(path)
+
+            def get(path):
+                m = re.match(r"^/compare/([0-9a-f]{40})\.\.\.([0-9a-f]{40})$", path)
+                return jfr(m.group(1), m.group(2)) if m else orig(path)
+            gh.get = get
         gren = TurGren({551: (p or pr())["head"]["sha"]})
         ut = io.StringIO()
         with contextlib.redirect_stdout(ut):
@@ -1370,23 +1380,27 @@ class PausVidRodNatt(unittest.TestCase):
         gh.natt = {"schedule": [natt(7, "failure")]}
         gh.natt["workflow_dispatch"] = [natt(8, "success", event="workflow_dispatch", timmar=1)]
         self.assertFalse(v.nattlage(gh, NU)[0])
-        self.assertEqual([a[1] for a in gh.anrop if a[0] == "GET"][-4:], [
+        self.assertEqual([a[1] for a in gh.anrop if a[0] == "GET"], [
+            "/git/ref/heads/main",
             "/actions/workflows/kontrakt.yml/runs?event=schedule&branch=main&status=completed&per_page=1",
-            "/compare/%040x...main" % 7,
+            "/compare/%040x...%s" % (7, MAIN),
             "/actions/workflows/kontrakt.yml/runs?event=workflow_dispatch&branch=main&status=completed&per_page=1",
-            "/compare/%040x...main" % 8])
+            "/compare/%040x...%s" % (8, MAIN),
+            "/compare/%040x...%040x" % (7, 8)])
 
     def test_m1_manuell_korning_maste_finnas_pa_main(self):
         """M1: en dispatch på en tagg som heter main har head_branch "main" men en sha utanför main: häver inte."""
         rod = {"schedule": [natt(7, "failure", timmar=10)],
                "workflow_dispatch": [natt(8, "success", event="workflow_dispatch", timmar=1)]}
-        tagg = "%040x" % 8
+        manuell = "%040x" % 8
 
         def jfr(status=None, kod=200, fel=None):
-            def svar(path):
-                if fel:
-                    raise fel
-                return (kod, {"status": status}) if tagg in path else (200, {"status": "ahead"})
+            def svar(bas, topp):
+                if bas == manuell and topp == MAIN:
+                    if fel:
+                        raise fel
+                    return kod, {"status": status}
+                return 200, {"status": "ahead"}
             return svar
         for status in ("diverged", "behind", None, ""):
             with self.subTest(status=status):
@@ -1402,12 +1416,80 @@ class PausVidRodNatt(unittest.TestCase):
         self.assert_pausad(dict(rod, workflow_dispatch=[natt(8, "success", event="workflow_dispatch", timmar=1,
                                                              head_sha=None)]))
 
+    def test_m1b_tagg_main_pa_gammal_main_commit(self):
+        """M1' a: en tagg som heter main på en gammal main-commit finns på main, men saknar den röda nattens sha:
+        en grön dispatch där häver inte. Bara en manuell körning vars sha innehåller nattens häver."""
+        rod = {"schedule": [natt(7, "failure", timmar=10)],
+               "workflow_dispatch": [natt(8, "success", event="workflow_dispatch", timmar=1)]}
+        natten, manuell = "%040x" % 7, "%040x" % 8
+
+        def jfr(status=None, kod=200, fel=None):
+            def svar(bas, topp):
+                if (bas, topp) == (natten, manuell):
+                    if fel:
+                        raise fel
+                    return kod, {"status": status}
+                return 200, {"status": "ahead"}
+            return svar
+        for status in ("behind", "diverged", None):
+            with self.subTest(status=status):
+                ut = self.assert_pausad(rod, jfr=jfr(status))
+                self.assertIn("paus vid röd natt", ut)
+        self.assert_pausad(rod, jfr=jfr("ahead", kod=404))
+        self.assert_pausad(rod, jfr=jfr(fel=OSError("nätet")))
+        for status in ("identical", "ahead"):
+            with self.subTest(status=status):
+                self.assert_mergad(rod, jfr=jfr(status))
+
+    def test_m1b_main_las_entydigt_ur_refs_heads(self):
+        """M1' b: main-headen läses ur refs/heads/main; fel eller oväntad form ger paus."""
+        gron = {"schedule": [natt(7, "success")]}
+        for ref in ((404, {}), (500, None), (200, []), (200, {"ref": "refs/tags/main", "object": {"type": "commit",
+                                                                                                  "sha": MAIN}}),
+                    (200, {"ref": "refs/heads/main", "object": {"type": "tag", "sha": MAIN}}),
+                    (200, {"ref": "refs/heads/main", "object": {"type": "commit", "sha": "main"}}),
+                    (200, {"ref": "refs/heads/main"})):
+            with self.subTest(ref=ref):
+                gh, skriv, z = FakeGitHub(), FakeGitHub(), FakeZeus()
+                gh.natt, gh.ref = gron, ref
+                with contextlib.redirect_stdout(io.StringIO()) as ut:
+                    am.kor(gh, skriv, z, TurGren({551: R}), NU, v.Tur())
+                self.assertEqual(skriv.puts(), [])
+                self.assertIn("refs/heads/main", ut.getvalue())
+        # Inget anrop använder namnet main som revision.
+        gh = FakeGitHub()
+        gh.natt = {"schedule": [natt(7, "failure")],
+                   "workflow_dispatch": [natt(8, "success", event="workflow_dispatch", timmar=1)]}
+        v.nattlage(gh, NU)
+        self.assertFalse([a for a in gh.anrop if re.search(r"(\.\.\.|/commits/)main\b", a[1])], gh.anrop)
+
+    def test_m1b_main_ror_sig_och_gron_igen_anvander_sha(self):
+        gh = FakeGitHub()
+        gh.main_datum = startad(5)
+        self.assertIsNotNone(v._main_rorde(gh))
+        self.assertIn(("GET", "/commits/" + MAIN), gh.anrop)
+        self.assertNotIn(("GET", "/commits/main"), gh.anrop)
+        # git/ref misslyckas: ingen tid, bara ja-tiden räknas (som förut).
+        gh = FakeGitHub()
+        gh.main_datum, gh.ref = startad(5), (500, {})
+        self.assertIsNone(v._main_rorde(gh))
+        self.assertFalse([a for a in gh.anrop if a[1].startswith("/commits/")])
+        # gron_igen: main läses ur refs/heads/main; fel ger att pausen står kvar.
+        lage = {"pausade": [{"id": 1, "pr_nummer": 551, "merge_sha": MERGE}]}
+        gh = FakeGitHub()
+        gh.ref = (404, {})
+        self.assertEqual(am.gron_igen(gh, FakeZeus(), lage), ["main kunde inte läsas (refs/heads/main); pausen står kvar"])
+        gh = FakeGitHub()
+        am.gron_igen(gh, FakeZeus(), lage)
+        self.assertIn(("GET", "/compare/%s...%s" % (MERGE, MAIN)), gh.anrop)
+        self.assertNotIn(("GET", "/commits/main"), gh.anrop)
+
     def test_m1_natten_maste_vara_schedule_och_finnas_pa_main(self):
         gron = {"schedule": [natt(7, "success")]}
         for status in ("diverged", "behind"):
             with self.subTest(status=status):
-                self.assert_pausad(gron, jfr=lambda path, s=status: (200, {"status": s}))
-        self.assert_pausad(gron, jfr=lambda path: (500, {}))
+                self.assert_pausad(gron, jfr=lambda bas, topp, s=status: (200, {"status": s}))
+        self.assert_pausad(gron, jfr=lambda bas, topp: (500, {}))
         self.assert_pausad({"schedule": [natt(7, "success", event="workflow_dispatch")]})
         self.assert_pausad({"schedule": [natt(7, "success", head_sha="inte-en-sha")]})
 
