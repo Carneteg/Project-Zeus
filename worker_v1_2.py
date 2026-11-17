@@ -2220,10 +2220,17 @@ def agent_fel_orsak(outcome):
     if status == "repeated_tool_failure":
         return summary or "Agenten försökte upprepa ett misslyckat verktygsanrop och stoppades."
     if status == "verification_failed":
-        # Verifierarens skäl (feedback), inte agentens egen sammanfattning: med summary såg felkön och
-        # UTREDNING-uppdragen bara agentens text och aldrig varför den underkändes (utredningen 2026-11-17).
+        # L-städningen 2026-11-17 (PA L3): bara en fast orsak och, när verifieraren inte kunde köras,
+        # undantagstypen. Verifierarens text och str(exc) kan citera ägarens repo; de står redan i
+        # agent_events (verification_failed, verification_exhausted, verification_unavailable).
         feedback = (outcome.get("feedback") or "").strip()
-        return "Agenten blev inte godkänd i verifieringen" + (f": {feedback[:240]}" if feedback else ".")
+        m = re.match(r"Verifieringen kunde inte slutföras; agentens sammanfattning sparades: "
+                     r"([A-Za-z_][A-Za-z0-9_]{0,63}):", feedback)
+        if m:
+            return (f"Agenten blev inte godkänd i verifieringen: verifieraren kunde inte köras ({m.group(1)}). "
+                    "Detaljerna står i uppdragets agent_events.")
+        return ("Agenten blev inte godkänd i verifieringen."
+                + (" Verifierarens skäl står i uppdragets agent_events." if feedback else ""))
     return f"Agenten slutade med status {status}" + (f": {summary[:240]}" if summary else ".")
 
 
@@ -2246,7 +2253,11 @@ def logga_baslinje_provning(client, task_id, worker_id, goal):
         if nekad and (not sparad or str(nekad.get("created_at") or "") >= str(sparad.get("created_at") or "")):
             data = nekad.get("data") or {}
             utfall = {"utfall": "nekad", "kod": data.get("kod"), "orsak": str(data.get("orsak") or "")[:300]}
-            print(f"  BASLINJEN NEKADES AV DATABASEN (319): {utfall['orsak'] or 'ingen orsak angiven'}")
+            # PA L4: bara felkoden till stdout (Actions-loggen); orsaken kan bära en sökväg ur ägarens repo
+            # och loggas bara i agent_events (projektanalys_provning).
+            kod = str(utfall["kod"] or "")
+            print("  BASLINJEN NEKADES AV DATABASEN (319), felkod "
+                  + (kod if re.fullmatch(r"[A-Z0-9]{5}", kod) else "okänd") + ".")
         elif sparad:
             data = sparad.get("data") or {}
             utfall = {"utfall": "sparad", "analys_id": data.get("analys_id"), "version": data.get("version")}

@@ -1664,7 +1664,7 @@ def compact_history(history, keep_last_full=2):
 
 
 def _is_baseline_goal(goal):
-    return bool(re.match(r"^\[TEXTLÄGE\] \[PROJEKTANALYS [0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\]", goal))
+    return bool(re.match(r"^\[TEXTLÄGE\] \[PROJEKTANALYS [0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\]", goal))
 
 
 # Baslinjens rapport lämnas som strukturerad utdata (output_config.format) i stället för som ett

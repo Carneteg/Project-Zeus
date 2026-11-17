@@ -1,6 +1,8 @@
 """Utredningen 2026-11-17: en PROJEKTANALYS prövas av databasgrinden zeus_projektanalys_ur_uppdrag (319), inte av
 LLM-verifieraren. Workern läser grindens utfall (projektanalys_nekad / projektanalys_sparad) efter completed och
-loggar den fasta orsaken, och felorsaken för verification_failed visar verifierarens skäl (feedback)."""
+loggar den fasta orsaken, och felorsaken för verification_failed är en fast text (L-städningen 2026-11-17, PA L3):
+verifierarens skäl står bara i agent_events. Orsaken skrivs aldrig till stdout (PA L4), och baslinjemålet kräver
+gemena hexsiffror som databasen (PA L2)."""
 import contextlib
 import io
 import sys
@@ -40,8 +42,23 @@ class Provning(unittest.TestCase):
         res, loggat, ut = self.kor(db)
         self.assertEqual(res, {"utfall": "nekad", "kod": "P0001", "orsak": ORSAK})
         self.assertEqual(loggat, [("projektanalys_provning", res, {"task_id": "t1", "worker_id": "w1"})])
-        self.assertIn("NEKADES AV DATABASEN", ut)
-        self.assertIn(ORSAK, ut)
+        self.assertIn("NEKADES AV DATABASEN (319), felkod P0001.", ut)
+        self.assertNotIn(ORSAK, ut)
+        self.assertNotIn("adminsidan", ut)
+
+    def test_orsaken_och_konstig_kod_skrivs_aldrig_till_stdout(self):
+        # PA L4: en sökväg i orsaken, eller en kod som inte är en SQLSTATE, når inte Actions-loggen.
+        sokvag = "zeus_spärr: src/hemlig/kund_ab/nycklar.py citeras inte"
+        for kod, vantat in (("P0001", "felkod P0001."), (None, "felkod okänd."),
+                            ("src/hemlig/x.py", "felkod okänd."), ("p0001\n" + sokvag, "felkod okänd.")):
+            with self.subTest(kod=kod):
+                db = FakeDB()
+                db.rows["agent_events"] = [handelse("projektanalys_nekad", {"kod": kod, "orsak": sokvag})]
+                res, loggat, ut = self.kor(db)
+                self.assertEqual(res["orsak"], sokvag)  # orsaken finns kvar i agent_events
+                self.assertIn(vantat, ut)
+                self.assertNotIn("hemlig", ut)
+                self.assertNotIn("nycklar", ut)
 
     def test_sparad_loggas_som_sparad(self):
         db = FakeDB()
@@ -108,18 +125,42 @@ class RunTask(unittest.TestCase):
 
 
 class FelOrsak(unittest.TestCase):
-    def test_verification_failed_visar_verifierarens_skal(self):
+    def test_verification_failed_ger_en_fast_orsak_utan_citat(self):
+        # PA L3: verifierarens text kan citera ägarens repo; error får bara en fast text.
         text = worker.agent_fel_orsak({"status": "verification_failed", "summary": "AGENTENS EGEN TEXT",
-                                       "feedback": "FAILED: citatet är 19 tecken " + "x" * 500})
-        self.assertTrue(text.startswith("Agenten blev inte godkänd i verifieringen: FAILED: citatet är 19 tecken"))
+                                       "feedback": "FAILED: citatet 'src/hemlig/nyckel.py' är 19 tecken " + "x" * 500})
+        self.assertEqual(text, "Agenten blev inte godkänd i verifieringen. Verifierarens skäl står i uppdragets agent_events.")
         self.assertNotIn("AGENTENS EGEN TEXT", text)
-        self.assertLessEqual(len(text), len("Agenten blev inte godkänd i verifieringen: ") + 240)
+        self.assertNotIn("hemlig", text)
+        self.assertNotIn("FAILED", text)
+
+    def test_verifierare_som_inte_kunde_koras_ger_bara_undantagstypen(self):
+        # Formen kommer från desktop_agent_v1_2.py (verification_unavailable); str(exc) följer aldrig med.
+        feedback = ("Verifieringen kunde inte slutföras; agentens sammanfattning sparades: "
+                    "RuntimeError: budget nådd för /home/ägare/repo/hemlig.py")
+        text = worker.agent_fel_orsak({"status": "verification_failed", "summary": "s", "feedback": feedback})
+        self.assertEqual(text, "Agenten blev inte godkänd i verifieringen: verifieraren kunde inte köras "
+                               "(RuntimeError). Detaljerna står i uppdragets agent_events.")
+        for falsk in ("Verifieringen kunde inte slutföras; agentens sammanfattning sparades: /etc/x: y",
+                      "FAILED: Verifieringen kunde inte slutföras; agentens sammanfattning sparades: Hemlig: z"):
+            with self.subTest(falsk=falsk):
+                text = worker.agent_fel_orsak({"status": "verification_failed", "feedback": falsk})
+                self.assertEqual(text, "Agenten blev inte godkänd i verifieringen. "
+                                       "Verifierarens skäl står i uppdragets agent_events.")
 
     def test_utan_feedback_visas_ingen_sammanfattning(self):
         for outcome in ({"status": "verification_failed", "summary": "AGENTENS EGEN TEXT"},
                         {"status": "verification_failed", "summary": "AGENTENS EGEN TEXT", "feedback": "  "}):
             with self.subTest(outcome=outcome):
                 self.assertEqual(worker.agent_fel_orsak(outcome), "Agenten blev inte godkänd i verifieringen.")
+
+
+class Baslinjemal(unittest.TestCase):
+    def test_bara_gemena_hexsiffror_som_databasen(self):
+        # PA L2: databasen (237/319) läser [0-9a-f-]{36}; versala siffror ska inte ta baslinjevägen.
+        self.assertTrue(agent._is_baseline_goal(MAL))
+        self.assertFalse(agent._is_baseline_goal(MAL.replace(PROJEKT, PROJEKT.upper())))
+        self.assertFalse(agent._is_baseline_goal(MAL.replace("14ba21a7", "14BA21a7")))
 
 
 if __name__ == "__main__":
