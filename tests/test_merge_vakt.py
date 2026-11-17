@@ -738,6 +738,52 @@ BYPASS = {
     "permissions-värde som lista": VANLIG_WF.replace("contents: read", "contents: [read]"),
     "permissions-värde som mappning på jobbnivå": VANLIG_WF.replace(
         "    runs-on:", "    permissions:\n      contents: {a: b}\n    runs-on:"),
+    # L-städningen 2026-11-17, L-69-1: ett yttre ${{ … }} i if: skalas av, men bara ett enda par i ett jobb- eller
+    # steg-if; allt annat prövas som förut.
+    "if: ${{ github.event }} på steg (L-69-1)": VANLIG_WF.replace(
+        "      - run: python3", "      - if: ${{ github.event.pull_request.title != '' }}\n        run: python3"),
+    "if: ${{ github.head_ref }} på jobb (L-69-1)": VANLIG_WF.replace(
+        "    runs-on:", "    if: ${{ github.head_ref == 'x' }}\n    runs-on:"),
+    "if: ${{ toJSON(github) }} (L-69-1)": VANLIG_WF.replace(
+        "      - run: python3", "      - if: ${{ toJSON(github) != '' }}\n        run: python3"),
+    "if: två uttryck, det andra farligt (L-69-1)": VANLIG_WF.replace(
+        "      - run: python3", "      - if: ${{ github.sha }} == ${{ github.event.x }}\n        run: python3"),
+    "if: nästlat i det yttre (L-69-1)": VANLIG_WF.replace(
+        "      - run: python3", "      - if: ${{ ${{ github.event.x }} }}\n        run: python3"),
+    "if: }} i en sträng inuti (L-69-1)": VANLIG_WF.replace(
+        "      - run: python3", "      - if: ${{ github.event.x == '}}' }}\n        run: python3"),
+    "if: text efter det yttre (L-69-1)": VANLIG_WF.replace(
+        "      - run: python3", "      - if: ${{ github.sha == 'a' }} || github.event.x\n        run: python3"),
+    "if under with skalas inte (L-69-1)": VANLIG_WF.replace(
+        "          persist-credentials: false\n", "          persist-credentials: false\n          if: ${{ github.sha }}\n"),
+    # L-dd-2: en referens direkt efter en siffra, ett bindestreck eller en punkt.
+    "1github.event i run (L-dd-2)": VANLIG_WF + "      - run: echo ${{ 1github.event.x }}\n",
+    "1github.event i if (L-dd-2)": VANLIG_WF.replace(
+        "      - run: python3", "      - if: 1github.event.x\n        run: python3"),
+    "1 -github.event (L-dd-2)": VANLIG_WF + "      - run: echo ${{ 1 -github.event.x }}\n",
+    "1.github.event (L-dd-2)": VANLIG_WF + "      - run: echo ${{ 1.github.event.x }}\n",
+    "12github.head_ref i env (L-dd-2)": VANLIG_WF + "        env:\n          K: ${{ 12github.head_ref }}\n",
+    "if: ${{ 1github.event }} (L-dd-2)": VANLIG_WF.replace(
+        "      - run: python3", "      - if: ${{ 1github.event.x }}\n        run: python3"),
+    # L-dd-3: vars.X bara i jobb- och steg-if och i env; en token med variables: write kan sätta värdet.
+    "vars i run (L-dd-3)": VANLIG_WF + "      - run: echo ${{ vars.X }}\n",
+    "VARS versalt i run (L-dd-3)": VANLIG_WF + "      - run: echo ${{ VARS.X }}\n",
+    "vars i with (L-dd-3)": VANLIG_WF.replace(
+        "          persist-credentials: false\n", "          persist-credentials: false\n          ref: ${{ vars.R }}\n"),
+    "vars i with-skript (L-dd-3)": VANLIG_WF + "      - uses: actions/github-script@%s\n        with:\n"
+                                              "          script: ${{ vars.X }}\n" % PIN,
+    "vars i env under with (L-dd-3)": VANLIG_WF.replace(
+        "          persist-credentials: false\n", "          persist-credentials: false\n          env:\n"
+                                                   "            K: ${{ vars.R }}\n"),
+    "vars i if under with (L-dd-3)": VANLIG_WF.replace(
+        "          persist-credentials: false\n", "          persist-credentials: false\n          if: vars.R\n"),
+    "vars i working-directory (L-dd-3)": VANLIG_WF + "        working-directory: ${{ vars.D }}\n",
+    "vars i shell (L-dd-3)": VANLIG_WF + "        shell: ${{ vars.S }}\n",
+    "vars i jobbets outputs (L-dd-3)": VANLIG_WF.replace(
+        "    runs-on:", "    outputs:\n      o: ${{ vars.X }}\n    runs-on:"),
+    "vars i defaults (L-dd-3)": VANLIG_WF.replace(
+        "jobs:\n", "defaults:\n  run:\n    working-directory: ${{ vars.D }}\njobs:\n"),
+    "vars som env-nyckel (L-dd-3)": VANLIG_WF + "        env:\n          ${{ vars.K }}: x\n",
 }
 
 
@@ -853,6 +899,72 @@ class WorkflowUndantag(unittest.TestCase):
         self.assertEqual({r for r in v.WF_RUNNERS if not r.startswith("ubuntu-")}, set())
         self.assertIn("uttryck", v._uttryck_orsak("echo ${{ github.sha"))
         self.assertFalse({"ref", "ref_name", "head_ref", "base_ref", "actor", "triggering_actor"} & v.WF_GITHUB_FALT)
+
+    @KRAV_YAML
+    def test_l_stadningen_rena_former_ar_a(self):
+        """L-städningen 2026-11-17: if: ${{ … }} (L-69-1), vars.X i if och env (L-dd-3) och siffror i id:n (L-dd-2) är
+        fortfarande A, med råtextskydden påslagna och avstängda."""
+        fall = {
+            "steg-if med yttre ${{ }}": VANLIG_WF.replace(
+                "      - run: python3", "      - if: ${{ github.sha == 'a' }}\n        run: python3"),
+            "jobb-if med yttre ${{ }}": VANLIG_WF.replace("    runs-on:", "    if: ${{ !cancelled() }}\n    runs-on:"),
+            "if med mellanrum runt": VANLIG_WF.replace(
+                "      - run: python3", "      - if: '  ${{ success() && runner.os == ''Linux'' }}  '\n        run: python3"),
+            "vars i steg-if": VANLIG_WF.replace("      - run: python3", "      - if: vars.X == 'a'\n        run: python3"),
+            "vars i if med yttre ${{ }}": VANLIG_WF.replace(
+                "    runs-on:", "    if: ${{ vars.X != '' }}\n    runs-on:"),
+            "vars i stegets env": VANLIG_WF + "        env:\n          K: ${{ vars.X }}\n",
+            "vars i jobbets env": VANLIG_WF.replace("    runs-on:", "    env:\n      K: ${{ vars.X }}\n    runs-on:"),
+            "vars i workflowens env": VANLIG_WF.replace("jobs:\n", "env:\n  K: ${{ vars.X }}\njobs:\n"),
+            "siffra inne i ett steg-id": VANLIG_WF + "      - run: echo ${{ steps.s3upload.outcome }} ${{ 1 == 2 }}\n",
+        }
+        for vad, text in fall.items():
+            with self.subTest(vad=vad):
+                self.assertIsNone(orsak(text), vad)
+                with mock.patch.object(v, "RA_ESCAPE", INGEN), mock.patch.object(v, "RA_CITERAD_NYCKEL", INGEN), \
+                        mock.patch.object(v, "PATCH_RATTIGHET", INGEN):
+                    self.assertIsNone(orsak(text), vad + " (bara strukturen)")
+
+    @KRAV_YAML
+    def test_l_stadningen_bypass_ger_ratt_orsak(self):
+        """Varje L-städningsbypass ger C av strukturen ensam, med den orsak som hör till fyndet."""
+        vantat = {"(L-69-1)": ("kontexten", "nästlat", "funktionen"), "(L-dd-2)": ("avgränsas",),
+                  "(L-dd-3)": ("kontexten vars", "kontexten VARS", "nästlat")}
+        for vad, text in BYPASS.items():
+            fynd = next((f for f in vantat if vad.endswith(f)), None)
+            if fynd is None:
+                continue
+            with self.subTest(vad=vad), mock.patch.object(v, "RA_ESCAPE", INGEN), \
+                    mock.patch.object(v, "RA_CITERAD_NYCKEL", INGEN), mock.patch.object(v, "PATCH_RATTIGHET", INGEN):
+                o = orsak(text)
+                self.assertIsNotNone(o, vad)
+                self.assertTrue(any(x in o for x in vantat[fynd]), "%s: %s" % (vad, o))
+
+    def test_l_stadningen_uttryck_utan_yaml(self):
+        """Uttrycksprövningen ensam (gäller också utan PyYAML)."""
+        u = v._uttryck_orsak
+        self.assertIsNone(u("github.sha == 'a'", hela=True, skala=True))
+        self.assertIsNone(u("${{ github.sha == 'a' }}", hela=True, skala=True))
+        self.assertIn("nästlat", u("${{ github.sha == 'a' }}", hela=True))  # bara exakta if skalas
+        self.assertIn("nästlat", u("${{ github.sha }} == ${{ github.sha }}", hela=True, skala=True))
+        self.assertIn("nästlat", u("${{ github.sha == '}}' }}", hela=True, skala=True))
+        self.assertIn("kontexten", u("${{ github.event.x }}", hela=True, skala=True))
+        for t in ("echo ${{ 1github.event.x }}", "echo ${{ 1 -github.event.x }}", "echo ${{ 1.github.head_ref }}",
+                  "echo ${{ 0x1F }}", "echo ${{ 1e3 }}"):
+            with self.subTest(t=t):
+                self.assertIn("avgränsas", u(t))
+        self.assertIsNone(u("echo ${{ steps.s3upload.outcome }} ${{ 12 == 3 }}"))
+        self.assertIn("kontexten vars", u("echo ${{ vars.X }}"))
+        self.assertIsNone(u("echo ${{ vars.X }}", vars_ok=True))
+        self.assertEqual(v._plats("värde", ("jobs", "j", "if")), "if")
+        self.assertEqual(v._plats("värde", ("jobs", "j", "steps", "if")), "if")
+        self.assertEqual(v._plats("värde", ("jobs", "j", "steps", "env", "K")), "env")
+        self.assertEqual(v._plats("värde", ("env", "K")), "env")
+        for vag in (("jobs", "j", "steps", "with", "if"), ("jobs", "j", "steps", "with", "env", "K"),
+                    ("jobs", "j", "steps", "run"), ("if",), ("on", "if"), ("jobs", "if"), ("jobs", "j", "env")):
+            with self.subTest(vag=vag):
+                self.assertIsNone(v._plats("värde", vag))
+        self.assertIsNone(v._plats("nyckel", ("jobs", "j", "if")))
 
     @KRAV_YAML
     def test_sakra_kontexter_och_runners_ar_a(self):

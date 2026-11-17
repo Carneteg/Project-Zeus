@@ -153,7 +153,9 @@ WF_FUNKTIONER = {"success", "failure", "always", "cancelled", "contains", "start
 # Skriptinjektion (Qodo Medium på #869): i ett uttryck får bara kontextfält som inte kan bära text från en angripare
 # förekomma. github.event.*, head_ref, base_ref, ref, ref_name (grennamn kan innehålla $(...), och agenter med
 # skrivrätt pushar grenar), actor, triggering_actor, inputs, env (kan sättas via GITHUB_ENV), steps/needs-outputs och
-# matrix ger C. vars sätts bara av repots administratörer.
+# matrix ger C. vars (L-dd-3): administratörer, och en token med variables: write, kan sätta dem, så vars.X godtas bara
+# i ett jobb- eller steg-if och som värde i en env-mappning (workflow, jobb eller steg), aldrig i run:, with: eller
+# någon annanstans (_plats).
 WF_GITHUB_FALT = {"sha", "event_name", "repository", "repository_owner", "run_id", "run_number", "run_attempt",
                   "workflow", "job", "server_url", "api_url"}
 WF_KONTEXT_FALT = {("runner", "os"), ("runner", "arch"), ("job", "status")}
@@ -310,31 +312,45 @@ def _strikt_yaml(text):
         return None
 
 
-def _alla_strangar(nod, ut, nyckel=None):
-    """Varje nyckel och strängvärde, rekursivt, utom det prövade persist-credentials: false."""
+def _alla_strangar(nod, ut, nyckel=None, vag=()):
+    """Varje nyckel och strängvärde, rekursivt, utom det prövade persist-credentials: false. vag är nycklarna från
+    roten (listindex utelämnas): för en nyckel vägen till mappningen den står i, för ett värde vägen till värdet."""
     if isinstance(nod, dict):
         for k, v in nod.items():
             if k == "persist-credentials" and v is False:
                 continue
-            ut.append(("nyckel", k, None))
-            _alla_strangar(v, ut, k)
+            ut.append(("nyckel", k, None, vag))
+            _alla_strangar(v, ut, k, vag + (k,))
     elif isinstance(nod, list):
         for v in nod:
-            _alla_strangar(v, ut, nyckel)
+            _alla_strangar(v, ut, nyckel, vag)
     elif isinstance(nod, str):
-        ut.append(("värde", nod, nyckel))
+        ut.append(("värde", nod, nyckel, vag))
     return ut
 
 
-def _referens_ok(delar):
-    """Sant bara för en vitlistad kontextreferens (WF_GITHUB_FALT, WF_KONTEXT_FALT, vars.X, steg- och jobbutfall)."""
+def _plats(typ, vag):
+    """"if" för värdet av ett jobb- eller steg-if, "env" för ett värde i en env-mappning (workflow, jobb eller steg),
+    annars None. Exakt vägen, så att ett if: eller env: under with: inte räknas (L-69-1, L-dd-3)."""
+    if typ != "värde" or not vag or not all(isinstance(k, str) for k in vag):
+        return None
+    if vag[0] == "jobs" and vag[2:] in (("if",), ("steps", "if")):
+        return "if"
+    if len(vag) >= 2 and vag[:-1] in (("env",),) or (vag[0] == "jobs" and vag[2:-1] in (("env",), ("steps", "env"))):
+        return "env"
+    return None
+
+
+def _referens_ok(delar, vars_ok=False):
+    """Sant bara för en vitlistad kontextreferens (WF_GITHUB_FALT, WF_KONTEXT_FALT, vars.X där vars_ok, steg- och
+    jobbutfall)."""
     d = [x.lower() for x in delar]
     if len(d) == 1:
         return d[0] in WF_LITTERALER
     if d[0] == "github":
         return len(d) == 2 and d[1] in WF_GITHUB_FALT
     if d[0] == "vars":
-        return len(d) == 2
+        return vars_ok and len(d) == 2
     if d[0] == "steps":
         return len(d) == 3 and d[2] in ("outcome", "conclusion")
     if d[0] == "needs":
@@ -342,9 +358,17 @@ def _referens_ok(delar):
     return len(d) == 2 and (d[0], d[1]) in WF_KONTEXT_FALT
 
 
-def _uttryck_orsak(text, hela=False):
+def _uttryck_orsak(text, hela=False, vars_ok=False, skala=False):
     """Ett GitHub-uttryck får inte indexera, anropa okända funktioner eller läsa ett kontextfält utanför
-    vitlistan (skriptinjektion: github.event.*, head_ref, actor, inputs, env, outputs ...)."""
+    vitlistan (skriptinjektion: github.event.*, head_ref, actor, inputs, env, outputs ...). hela: hela texten är ett
+    uttryck (varje if-värde); skala: texten är ett jobb- eller steg-if, där ett yttre ${{ … }} skalas av först
+    (L-69-1); vars_ok: vars.X godtas (bara i jobb- och steg-if och i env, L-dd-3)."""
+    if hela and skala:
+        # L-69-1: if: ${{ X }} är samma uttryck som if: X. Bara ett enda yttre par skalas av; finns ${{ eller }} kvar
+        # inuti prövas hela texten oskalad och ger C (nästlat uttryck).
+        m = re.fullmatch(r"\s*\$\{\{(.*)\}\}\s*", text, re.S)
+        if m and "${{" not in m.group(1) and "}}" not in m.group(1):
+            text = m.group(1)
     uttryck = [text] if hela else WF_UTTRYCK.findall(text)
     # L-dd-1: varje ${{ ska höra till ett prövat uttryck (ett oavslutat eller nästlat ${{ ger C).
     if not hela and text.count("${{") != len(uttryck):
@@ -357,14 +381,20 @@ def _uttryck_orsak(text, hela=False):
         utan = re.sub(r"'(?:[^']|'')*'", "''", u)
         if utan.count("'") % 2 or '"' in utan or "`" in utan:
             return "sträng i ett uttryck som inte kan prövas"
+        tackt = set()
         for m in WF_REFERENS.finditer(utan):
+            tackt.update(range(*m.span(1)))
             delar = [x.strip() for x in m.group(1).split(".")]
             if m.group(2):
                 if len(delar) != 1 or delar[0].lower() not in WF_FUNKTIONER:
                     return "funktionen %s i ett uttryck" % m.group(1)
                 continue
-            if not _referens_ok(delar):
+            if not _referens_ok(delar, vars_ok):
                 return "kontexten %s i ett uttryck (kan bära text från en angripare)" % ".".join(delar)
+        # L-dd-2: varje bokstav ska höra till en prövad referens. En referens direkt efter en siffra (1github.event),
+        # ett bindestreck eller en punkt ses inte av WF_REFERENS och ger C; likaså hex- och exponentliteraler.
+        if any(i not in tackt for i, c in enumerate(utan) if c.isalpha() or c == "_"):
+            return "referens som inte kan avgränsas i ett uttryck (direkt efter en siffra, - eller .)"
     return None
 
 
@@ -480,11 +510,13 @@ def _struktur_orsak(data, namn, alla):
                 med = steg.get("with")
                 if not isinstance(med, dict) or med.get("persist-credentials") is not False:
                     return "actions/checkout utan persist-credentials: false"
-    for typ, text, nyckel in _alla_strangar(data, []):
+    for typ, text, nyckel, vag in _alla_strangar(data, []):
         for vad, regel in WORKFLOW_HINDER:
             if regel.search(text):
                 return "%s (avkodad %s)" % (vad, typ)
-        o = _uttryck_orsak(text, hela=(typ == "värde" and nyckel == "if"))
+        plats = _plats(typ, vag)
+        o = _uttryck_orsak(text, hela=(typ == "värde" and nyckel == "if"), vars_ok=plats in ("if", "env"),
+                           skala=(plats == "if"))
         if o:
             return o
     return _namnkrock_orsak(data, namn, alla)
