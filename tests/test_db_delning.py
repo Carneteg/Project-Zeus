@@ -23,6 +23,7 @@ SELFTEST = REPO / "tests" / "db" / "selftest.sh"
 DELNING = REPO / "tests" / "db" / "delning.txt"
 KONTRAKT = REPO / ".github" / "workflows" / "kontrakt.yml"
 REQUIRED = "Migrationer och självtester (Postgres 16 med Supabase-stubbar)"
+NATT = "(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')"
 SAMTIDIGHET = ("tests/db/samtidighet_099.sh", "tests/db/larande_kontroll.sh", "tests/db/budget_5000_parallel.sh")
 
 _spec = importlib.util.spec_from_file_location("db_ateranvand", REPO / "scripts" / "db_ateranvand.py")
@@ -169,8 +170,9 @@ class Workflowen(unittest.TestCase):
     def test_samma_kedja_i_bada_delarna(self):
         self.assertEqual(self.jobb["databas-del1"]["services"], self.jobb["databas-del2"]["services"])
         for n, del_, villkor in (
-                ("1", "${{ github.event_name == 'schedule' && 'alla' || '1' }}", "steps.c.outputs.ateranvand != 'ja'"),
-                ("2", "2", "steps.c.outputs.ateranvand != 'ja' && github.event_name != 'schedule'")):
+                ("1", "${{ %s && 'alla' || '1' }}" % NATT, "steps.c.outputs.ateranvand != 'ja'"),
+                ("2", "2", "steps.c.outputs.ateranvand != 'ja' && github.event_name != 'schedule'"
+                           " && github.event_name != 'workflow_dispatch'")):
             j = self.jobb["databas-del" + n]
             self.assertLessEqual(j["timeout-minutes"], 60)
             kedja = [s for s in j["steps"] if s.get("run") == "sh tests/db/selftest.sh"]
@@ -179,9 +181,10 @@ class Workflowen(unittest.TestCase):
             self.assertEqual(kedja[0]["if"], villkor)
 
     def test_natten_kor_den_odelade_kedjan_i_del_1(self):
-        """schedule: del 1 kör alla prov i en följd (ZEUS_DB_DEL=alla), del 2 hoppar över kedjan."""
+        """schedule och workflow_dispatch: del 1 kör alla prov i en följd (ZEUS_DB_DEL=alla), del 2 hoppar över
+        kedjan."""
         steg = self.jobb["databas-del2"]["steps"]
-        natt = [s for s in steg if s.get("if") == "github.event_name == 'schedule'"]
+        natt = [s for s in steg if s.get("if") == NATT]
         self.assertEqual(len(natt), 1)
         self.assertNotIn("selftest", natt[0]["run"])
 
@@ -226,7 +229,7 @@ class Workflowen(unittest.TestCase):
                     continue
                 if s.get("name") == "Återanvänt resultat":
                     self.assertEqual(s["if"], "steps.c.outputs.ateranvand == 'ja'")
-                elif s.get("if") != "github.event_name == 'schedule'":
+                elif s.get("if") != NATT:
                     self.assertTrue(s["if"].startswith("steps.c.outputs.ateranvand != 'ja'"), s.get("name"))
 
     def test_natten_kor_hela_kedjan(self):
@@ -234,6 +237,17 @@ class Workflowen(unittest.TestCase):
         self.assertTrue(self.on["schedule"][0]["cron"])
         self.assertEqual(self.on["push"], {"branches": ["main"]})
         self.assertIn("pull_request", self.on)
+
+    def test_manuell_korning_som_natten_och_tidsgrans_for_ateranvandningen(self):
+        """Paus vid röd natt (Tobias 2026-11-17): workflow_dispatch finns och kör den odelade kedjan som natten.
+        L2 (deltagranskningen): steget som kör db_ateranvand.py har en tidsgräns på 5 minuter i båda delarna."""
+        self.assertIn("workflow_dispatch", self.on)
+        for n in ("1", "2"):
+            c = [s for s in self.jobb["databas-del" + n]["steps"] if s.get("id") == "c"]
+            self.assertEqual(len(c), 1)
+            self.assertEqual(c[0]["timeout-minutes"], 5)
+            self.assertIs(c[0]["continue-on-error"], True)
+        self.assertEqual(dba.SIDOR, 10)
 
     def test_beviset_sparas_bara_fran_pr_med_samma_trad(self):
         steg = self.jobb["databas"]["steps"]

@@ -10,6 +10,9 @@ on:
   # Hela kedjan varje natt, utan återanvändning (alternativ C, Tobias 2026-11-17).
   schedule:
     - cron: "41 2 * * *"
+  # Manuell körning av hela den odelade kedjan på main, som natten (Tobias 2026-11-17 "paus vid röd natt"):
+  # en grön workflow_dispatch nyare än en röd natt häver pausen i auto-merge (scripts/agarbeslut_verkstall.nattlage).
+  workflow_dispatch:
 
 # Kostnad (Tobias 2026-11-16): en ny push till samma PR avbryter PR:ens pågående körning, eftersom resultatet på
 # den gamla headen inte längre används. 254 av 813 PR-körningar 6–16 nov ersattes medan de körde.
@@ -196,6 +199,8 @@ jobs:
         if: github.event_name == 'push'
         # Fail-closed: ett fel här ger bara ateranvand=nej, och då körs hela kedjan.
         continue-on-error: true
+        # Ett hängande API-anrop avbryts; continue-on-error ger då tom utdata och hela kedjan.
+        timeout-minutes: 5
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/db_ateranvand.py --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" --utfil "$GITHUB_OUTPUT"
@@ -209,8 +214,9 @@ jobs:
       - name: Alla migrationer och självtesterna i del 1 (natten hela kedjan)
         if: steps.c.outputs.ateranvand != 'ja'
         env:
-          # Natten (schedule): alla prov i en följd, som före delningen; annars bara del 1.
-          ZEUS_DB_DEL: ${{ github.event_name == 'schedule' && 'alla' || '1' }}
+          # Natten (schedule) och en manuell körning (workflow_dispatch): alla prov i en följd, som före delningen;
+          # annars bara del 1.
+          ZEUS_DB_DEL: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'alla' || '1' }}
           ZEUS_M4A_CI_CONTAINER: ${{ job.services.postgres.id }}
         run: sh tests/db/selftest.sh
       - name: Mandatreglernas lås med två samtidiga sessioner (099)
@@ -256,25 +262,31 @@ jobs:
         if: github.event_name == 'push'
         # Fail-closed: ett fel här ger bara ateranvand=nej, och då körs hela kedjan.
         continue-on-error: true
+        # Ett hängande API-anrop avbryts; continue-on-error ger då tom utdata och hela kedjan.
+        timeout-minutes: 5
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/db_ateranvand.py --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" --utfil "$GITHUB_OUTPUT"
       # Kastbar testdatabas: inga väntande diskskrivningar vid commit. Inget prov startar om servern, så
       # proven påverkas inte; checkpoints på upp till 270 s drog ut kedjan över tidsgränsen (#755).
       - name: Testdatabasen utan fsync
-        if: steps.c.outputs.ateranvand != 'ja' && github.event_name != 'schedule'
+        if: >-
+          steps.c.outputs.ateranvand != 'ja' && github.event_name != 'schedule'
+          && github.event_name != 'workflow_dispatch'
         run: >-
           psql -v ON_ERROR_STOP=1 -c "alter system set fsync = off" -c "alter system set synchronous_commit = off"
           -c "alter system set full_page_writes = off" -c "select pg_reload_conf()"
       - name: Alla migrationer och självtesterna i del 2
-        if: steps.c.outputs.ateranvand != 'ja' && github.event_name != 'schedule'
+        if: >-
+          steps.c.outputs.ateranvand != 'ja' && github.event_name != 'schedule'
+          && github.event_name != 'workflow_dispatch'
         env:
           ZEUS_DB_DEL: "2"
           ZEUS_M4A_CI_CONTAINER: ${{ job.services.postgres.id }}
         run: sh tests/db/selftest.sh
       - name: Natten kör hela kedjan i del 1
-        if: github.event_name == 'schedule'
-        run: echo "Natten (schedule) kör hela den odelade kedjan i del 1." | tee -a "$GITHUB_STEP_SUMMARY"
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        run: echo "Natten eller en manuell körning kör hela den odelade kedjan i del 1." | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Återanvänt resultat
         if: steps.c.outputs.ateranvand == 'ja'
         env:

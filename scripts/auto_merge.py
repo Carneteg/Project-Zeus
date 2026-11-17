@@ -11,6 +11,10 @@ Villkoren, i den ordning de prövas:
               rutinmandatet från 253 har bara merge och räcker inte),
               auto-merge inte pausad, en i taget, ordern i Zeus egen cell och granskas, ingen skyddsregel (F36).
               zeus_automerge_besluta prövar samma hinder igen i samma transaktion som beslutet.
+  natten      paus vid röd natt (Tobias 2026-11-17): är den senaste avslutade körningen av Kontrakt med schedule på
+              main röd, och ingen nyare grön manuell körning (workflow_dispatch) finns, prövas ingen kandidat och
+              main tas inte in någonstans (v.nattlage). Ett API-fel ger samma paus (fail-closed); ingen avslutad natt
+              alls ger ingen paus. Tobias manuella merge påverkas inte.
   PR:en       öppen, mot main, i Zeus eget repo (ingen fork), på självbyggets gren för just ordern.
   C-listan    ingen ändrad fil (också det gamla namnet vid en flytt) ligger i C-listan (C_LISTA nedan): listan i
               AUTONOMI.md, mergevaktens lista (scripts/merge_vakt.c_traffar) och de strängare tilläggen här (allt
@@ -722,8 +726,16 @@ def kor(gh, skriv, zeus, gren, nu, tur=None):
             fel += 1
             print("auto-merge: %s" % e, file=sys.stderr)
     tur = v.Tur() if tur is None else tur
-    mergad = False
-    for k in sorted(zeus.kandidater(), key=_ordning):
+    mergad = paus = False
+    kandidater = sorted(zeus.kandidater(), key=_ordning)
+    if kandidater:
+        # Paus vid röd natt (Tobias 2026-11-17): ingen merge och ingen intagning av main när den senaste natten på
+        # main är röd utan en nyare grön körning, eller när läget inte kunde läsas (fail-closed, v.nattlage).
+        paus, rad = v.nattlage(gh)
+        print("auto-merge: " + rad)
+        if paus:
+            kandidater = []
+    for k in kandidater:
         try:
             rad = hantera(gh, skriv, zeus, k, gren, tur, nu)
             print("auto-merge: " + rad.removeprefix(MERGAD))
@@ -737,7 +749,8 @@ def kor(gh, skriv, zeus, gren, nu, tur=None):
             if isinstance(e, RapportFel):
                 mergad = True   # mergen gick igenom: ingen merge till och ingen uppdatering i den här körningen
                 break
-    if not mergad:
+    if not mergad and not paus:
+        # Paus vid röd natt: ingen intagning av main heller.
         # Punkt 5: main tas in i högst en gren, och bara när ingen självbyggd PR redan är på väg.
         try:
             if tur.efter and not tur.pa_vag:

@@ -76,7 +76,8 @@ WORKFLOWS = {
         # Actions-kostnad punkt 5 och 6 (2026-11-17): jobbet synk kör arbetslägessynken efter en merge, med samma
         # enda hemlighet och samma läsrättigheter som zeus-arbetslage-synk.yml; appens nyckel finns inte där.
         # Qodo på 300acfea: synk checkar ut refs/heads/main (efter mergen), fortfarande utan sparade uppgifter.
-        "blob": "f844bed75afe7d4101848b93651514ec3b0d088d",
+        # Paus vid röd natt (Tobias 2026-11-17): läsrätt på Actions på toppnivå; inga hemligheter flyttade.
+        "blob": "b377d2e04fa61614de074998c49c0b764739f095",
         "jobs": {"verkstall": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_BYGGARE_APP_KEY"},
                  "synk": {"SUPABASE_SERVICE_ROLE_KEY"}},
         "placements": [("verkstall", 3, "SUPABASE_SERVICE_ROLE_KEY"), ("verkstall", 3, "ZEUS_BYGGARE_APP_KEY"),

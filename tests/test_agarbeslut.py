@@ -1,6 +1,8 @@
 """183: workflowet zeus-agarbeslut verkställer bara ett ja, bara med grön CI och exakt head."""
+import contextlib
 import datetime
 import importlib.util
+import io
 import json
 import os
 import re
@@ -1146,13 +1148,16 @@ class WorkflowKostnad(unittest.TestCase):
     def test_inga_nya_rattigheter_eller_hemligheter(self):
         wf = (self.WF / "zeus-agarbeslut.yml").read_text(encoding="utf-8")
         topp = re.search(r"^permissions:\n((?:  .*\n)+)", wf, re.M).group(1)
-        self.assertEqual(topp, "  contents: write\n  pull-requests: write\n  checks: read\n")
+        self.assertEqual(topp, "  contents: write\n  pull-requests: write\n  checks: read\n  actions: read\n")
         jobb = wf.split("\n  synk:\n")[1]
         self.assertIn("    permissions:\n      contents: read\n      pull-requests: read\n      checks: read\n", jobb)
         synk = (self.WF / "zeus-arbetslage-synk.yml").read_text(encoding="utf-8")
         hem = set(re.findall(r"secrets\.([A-Z_]+)", wf + synk))
         self.assertEqual(hem, {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_BYGGARE_APP_KEY"})
-        self.assertNotIn("actions:", wf + synk)
+        # Paus vid röd natt (Tobias 2026-11-17): bara verkstall-jobbet läser Actions, och bara läsning.
+        self.assertNotIn("actions:", jobb + synk)
+        self.assertEqual(wf.count("actions: read"), 1)
+        self.assertNotIn("actions: write", wf)
 
     def test_actions_pinnade_pa_full_sha(self):
         for namn in ("zeus-agarbeslut.yml", "zeus-arbetslage-synk.yml"):
@@ -1161,6 +1166,94 @@ class WorkflowKostnad(unittest.TestCase):
             self.assertTrue(uses)
             for u in uses:
                 self.assertRegex(u, r"^[\w.-]+/[\w.-]+@[0-9a-f]{40}$", (namn, u))
+
+
+# ---------------------------------------------------------------- paus vid röd natt (Tobias 2026-11-17)
+
+def natt(id_, slut, event="schedule", timmar=10, **kw):
+    r = {"id": id_, "event": event, "head_branch": "main", "status": "completed", "conclusion": slut,
+         "created_at": (NU - datetime.timedelta(hours=timmar)).isoformat().replace("+00:00", "Z")}
+    r.update(kw)
+    return r
+
+
+class NattGitHub(FlerGitHub):
+    """FlerGitHub med körningarna av Kontrakt på main per event, eller (kod, svar) för ett fel."""
+
+    def __init__(self, prs, natten):
+        super().__init__(prs)
+        self.natten = natten
+
+    def get(self, path):
+        m = re.match(r"^/actions/workflows/kontrakt\.yml/runs\?event=(\w+)&branch=main&status=completed&per_page=1$",
+                     path)
+        if m:
+            self.anrop.append(("GET", path))
+            svar = self.natten.get(m.group(1), [])
+            return svar if isinstance(svar, tuple) else (200, {"workflow_runs": svar[:1]})
+        return super().get(path)
+
+
+class PausVidRodNatt(unittest.TestCase):
+    """Verkställaren mergar och tar in main i självbyggda PR:er: vid röd natt rörs de inte. Claudes PR:er med
+    Tobias ja verkställs som förut."""
+
+    def kor(self, natten, fragor, prs):
+        gh, z = NattGitHub(prs, natten), FakeZeus()
+        z.fragor = lambda: list(fragor)
+        gren, tur = RegistreradGren(prs), v.Tur()
+        ut = io.StringIO()
+        with contextlib.redirect_stdout(ut):
+            kod = v.kor(gh, z, NU, gren, tur)
+        return kod, gh, z, gren, ut.getvalue()
+
+    def sjalv(self, natten, state="clean"):
+        return self.kor(natten, [sjalv_ja(351)], {351: spr(351, mergeable_state=state)})
+
+    def puts(self, gh):
+        return [a for a in gh.anrop if a[0] == "PUT"]
+
+    def assert_pausad(self, natten):
+        kod, gh, z, gren, ut = self.sjalv(natten)
+        self.assertEqual((self.puts(gh), z.skrivet, z.mergade), ([], [], []), ut)
+        self.assertIn("paus vid röd natt", ut)
+        _, gh2, z2, gren2, ut2 = self.sjalv(natten, "behind")
+        self.assertEqual((gren2.uppdaterad, self.puts(gh2)), ([], []), "ingen intagning av main")
+        return ut
+
+    def assert_mergad(self, natten):
+        kod, gh, z, gren, ut = self.sjalv(natten)
+        self.assertEqual(len(self.puts(gh)), 1, ut)
+        self.assertEqual(z.mergade, [(ORDER, HEAD)])
+        return ut
+
+    def test_rod_natt_pausar_sjalvbyggda(self):
+        for slut in ("failure", "cancelled", None):
+            with self.subTest(slut=slut):
+                self.assertIn("körning 7", self.assert_pausad({"schedule": [natt(7, slut)]}))
+
+    def test_gron_natt(self):
+        self.assertIn("natten är grön", self.assert_mergad({"schedule": [natt(7, "success")]}))
+
+    def test_ingen_natt_an(self):
+        self.assertIn("har ännu inte körts", self.assert_mergad({}))
+
+    def test_api_fel_pausar(self):
+        for svar in ((500, {}), (200, {}), (200, {"workflow_runs": [natt(7, "success", head_branch="x")]})):
+            with self.subTest(svar=svar):
+                self.assertIn("kunde inte läsas", self.assert_pausad({"schedule": svar}))
+
+    def test_rod_natt_och_nyare_gron_manuell_korning(self):
+        self.assert_mergad({"schedule": [natt(7, "failure", timmar=10)],
+                            "workflow_dispatch": [natt(8, "success", event="workflow_dispatch", timmar=1)]})
+        self.assert_pausad({"schedule": [natt(7, "failure", timmar=10)],
+                            "workflow_dispatch": [natt(8, "success", event="workflow_dispatch", timmar=12)]})
+
+    def test_claudes_pr_med_tobias_ja_paverkas_inte(self):
+        kod, gh, z, gren, ut = self.kor({"schedule": [natt(7, "failure")]}, [fraga()], {351: spr(351)})
+        self.assertEqual(len(self.puts(gh)), 1)
+        self.assertEqual(z.skrivet[0][1], "verkstalld")
+        self.assertFalse([a for a in gh.anrop if a[1].startswith("/actions/")], "natten läses inte i onödan")
 
 
 if __name__ == "__main__":
