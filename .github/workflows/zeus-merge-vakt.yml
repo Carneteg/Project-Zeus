@@ -47,6 +47,8 @@ jobs:
       # #35, Tobias ja 2026-11-17: PyYAML för merge_vakt.workflow_orsak (utan den är varje workflow C). Exakt version,
       # bara wheel och hashar från PyPI (cp312 manylinux x86_64 och sdist); eget steg utan hemligheter i miljön.
       - name: PyYAML (pinnad med hash)
+        # M2: fallerar installationen körs rapporten ändå; merge_vakt.py ger då C (PyYAML saknas) och en fråga.
+        continue-on-error: true
         run: |
           printf '%s\n' 'PyYAML==6.0.3 \' \
             '  --hash=sha256:ba1cc08a7ccde2d2ec775841541641e4548226580ab850948cbfda66a1befcdc \' \

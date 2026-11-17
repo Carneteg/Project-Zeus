@@ -163,8 +163,22 @@ class Arbetsflode(unittest.TestCase):
         self.assertIn('if [ "$FORE_HAMTAD" = "success" ]; then\n            python3 scripts/merge_vakt.py\n          else', kor_steg)
         self.assertIn("python3 scripts/merge_vakt.py --utan-auto", kor_steg)
         self.assertNotIn("continue-on-error", kor_steg)
-        # Bara det första checkout-steget får misslyckas.
-        self.assertEqual(self.text.count("continue-on-error"), 1)
+        # Bara det första checkout-steget och PyYAML-steget (#35 M2, utan PyYAML blir varje workflow C) får misslyckas.
+        self.assertEqual(self.text.count("continue-on-error"), 2)
+        self.assertEqual(len([s for s in self.steg() if "continue-on-error: true" in s and
+                              ("id: fore" in s or "PyYAML (pinnad med hash)" in s)]), 2)
+
+    def test_pyyaml_steget_far_inte_stoppa_rapporten(self):
+        """M2: fallerar PyYAML-installationen körs rapporten ändå (C, PyYAML saknas); i zeus-quality.yml får steget
+        vara rött."""
+        steg = self.text[self.text.index("- name: PyYAML (pinnad med hash)"):self.text.index("- name: Rapportera pushen")]
+        self.assertIn("continue-on-error: true", steg)
+        self.assertIn("--require-hashes --only-binary :all: --no-deps", steg)
+        self.assertNotIn("secrets", steg)
+        self.assertNotIn("env:", steg)
+        kvalitet_wf = (REPO / ".github" / "workflows" / "zeus-quality.yml").read_text(encoding="utf-8")
+        q = kvalitet_wf[kvalitet_wf.index("- name: PyYAML (pinnad med hash)"):kvalitet_wf.index("- name: Kvalitetsklasser")]
+        self.assertNotIn("continue-on-error", q)
 
     def test_actions_ar_lasta_som_verkstallarens(self):
         verk = (REPO / ".github" / "workflows" / "zeus-agarbeslut.yml").read_text(encoding="utf-8")
@@ -681,6 +695,17 @@ BYPASS = {
     "permissions read-all": VANLIG_WF.replace("permissions:\n  contents: read", "permissions: read-all"),
     "utan permissions": VANLIG_WF.replace("permissions:\n  contents: read\n", ""),
     "ogiltig YAML": VANLIG_WF + "  : [\n",
+    # B2 (deltagranskningen av 3cd00fa5): concurrency-grupper gäller hela repot och kan avbryta grindarna.
+    "concurrency på workflownivå (B2)": VANLIG_WF.replace(
+        "jobs:\n", "concurrency:\n  group: zeus-merge-vakt-${{ github.sha }}\n  cancel-in-progress: true\njobs:\n"),
+    "concurrency på jobbnivå (B2)": VANLIG_WF.replace(
+        "    runs-on:", "    concurrency:\n      group: zeus-merge-vakt-${{ github.sha }}\n      cancel-in-progress: true\n"
+                       "    runs-on:"),
+    "concurrency zeus-aterstall (B2)": VANLIG_WF.replace("jobs:\n", "concurrency: zeus-aterstall\njobs:\n"),
+    # L-ny-1: permissions-värden som inte är strängar.
+    "permissions-värde som lista": VANLIG_WF.replace("contents: read", "contents: [read]"),
+    "permissions-värde som mappning på jobbnivå": VANLIG_WF.replace(
+        "    runs-on:", "    permissions:\n      contents: {a: b}\n    runs-on:"),
 }
 
 
@@ -754,6 +779,31 @@ class WorkflowUndantag(unittest.TestCase):
         text = BYPASS["pull_request_target escapad"]
         with mock.patch.object(v, "RA_ESCAPE", INGEN), mock.patch.object(v, "RA_CITERAD_NYCKEL", INGEN):
             self.assertIn("utlösare", orsak(text))
+
+    @KRAV_YAML
+    def test_concurrency_ar_c_pa_bada_nivaerna(self):
+        """B2: en concurrency-grupp (som zeus-merge-vakt-${{ github.sha }} med cancel-in-progress) ger C, också när
+        patchen inte rör raden och råtextskydden är avstängda."""
+        self.assertNotIn("concurrency", v.WF_TOPPNYCKLAR | v.WF_JOBBNYCKLAR)
+        for vad in ("concurrency på workflownivå (B2)", "concurrency på jobbnivå (B2)"):
+            with self.subTest(vad=vad), mock.patch.object(v, "RA_ESCAPE", INGEN), \
+                    mock.patch.object(v, "RA_CITERAD_NYCKEL", INGEN), mock.patch.object(v, "PATCH_RATTIGHET", INGEN):
+                self.assertIn("concurrency", orsak(BYPASS[vad]))
+
+    @KRAV_YAML
+    def test_permissions_som_inte_ar_strang_ger_orsak_inte_undantag(self):
+        """L-ny-1: contents: [read] eller en mappning ger C med orsak, inget TypeError (c_lista går inte förlorad)."""
+        for vad in ("permissions-värde som lista", "permissions-värde som mappning på jobbnivå"):
+            with self.subTest(vad=vad), mock.patch.object(v, "PATCH_RATTIGHET", INGEN):
+                self.assertIn("read/none", orsak(BYPASS[vad]))
+                self.assertTrue(v.c_traffar([wf()], alla(BYPASS[vad])))
+        self.assertIsNotNone(v._rattigheter_orsak({"contents": ["read"]}))
+        self.assertIsNotNone(v._rattigheter_orsak({"contents": {"a": "b"}}))
+
+    def test_ny_workflow_blir_aldrig_a(self):
+        """L-ny-2: en helt ny workflow har alltid permissions: i patchen och blir därför C (en fråga till Tobias)."""
+        patch = "@@ -0,0 +1,%d @@\n" % len(VANLIG_WF.splitlines()) + "".join("+" + r + "\n" for r in VANLIG_WF.splitlines())
+        self.assertIn("permissions", v.workflow_orsak(wf(status="added", patch=patch), VANLIG_WF, alla()))
 
     def test_utan_pyyaml_ar_varje_workflow_c(self):
         with mock.patch.object(v, "yaml", None):

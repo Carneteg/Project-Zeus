@@ -126,15 +126,19 @@ SAKER_CHECKOUT = re.compile(r"persist-credentials\s*:\s*false\b", re.I)
 RA_ESCAPE = re.compile(r"\"[^\"\n]*\\")
 RA_CITERAD_NYCKEL = re.compile(r"^[ \t]*(?:-[ \t]+)?[\"'][^\"'\n]*[\"'][ \t]*:", re.M)
 # En ändring av en permissions-rad (tillagd eller borttagen) är C oavsett värde: en höjning syns inte alltid på raden.
-# Också en ändrad rad för en enskild rättighet (contents:, actions: ...), oavsett värde.
+# Också en ändrad rad för en enskild rättighet (contents:, actions: ...), oavsett värde. Följd (L-ny-2): en helt ny
+# workflow (status added) kan aldrig bli A, eftersom dess patch alltid innehåller permissions: överst (som krävs).
+# Undantaget gäller i praktiken bara ändringar av befintliga workflows; en ny workflow är alltid en fråga till Tobias.
 PATCH_RATTIGHET = re.compile(r"^[+-](?![+-]).*\bpermissions\b|^[+-](?![+-])\s*[\"']?(actions|attestations|checks"
                              r"|contents|deployments|discussions|id-token|issues|models|packages|pages|pull-requests"
                              r"|repository-projects|security-events|statuses)\b", re.M | re.I)
 # Strukturella vitlistor (allt annat är C).
-WF_TOPPNYCKLAR = {"name", "run-name", "on", "permissions", "env", "defaults", "concurrency", "jobs"}
+# concurrency saknas med flit (B2): grupperna gäller hela repot, så en A-workflow kunde avbryta eller tränga undan
+# mergevakten och andra grindar (zeus-merge-vakt-${{ github.sha }}, zeus-aterstall, zeus-drift). Förekommer den: C.
+WF_TOPPNYCKLAR = {"name", "run-name", "on", "permissions", "env", "defaults", "jobs"}
 WF_UTLOSARE = {"push", "pull_request", "schedule", "workflow_dispatch"}
 WF_JOBBNYCKLAR = {"name", "runs-on", "permissions", "needs", "if", "steps", "timeout-minutes", "env", "defaults",
-                  "concurrency", "continue-on-error", "outputs"}
+                  "continue-on-error", "outputs"}
 WF_STEGNYCKLAR = {"name", "id", "if", "uses", "with", "run", "shell", "env", "working-directory",
                   "continue-on-error", "timeout-minutes"}
 WF_RATTIGHETSVARDEN = {"read", "none"}
@@ -326,7 +330,7 @@ def _uttryck_orsak(text, hela=False):
 def _rattigheter_orsak(perm):
     if not isinstance(perm, dict):
         return "permissions som inte är en lista med read/none"
-    if any(not isinstance(k, str) or v not in WF_RATTIGHETSVARDEN for k, v in perm.items()):
+    if any(not isinstance(k, str) or not isinstance(v, str) or v not in WF_RATTIGHETSVARDEN for k, v in perm.items()):
         return "permissions med annat än read/none"
     return None
 
