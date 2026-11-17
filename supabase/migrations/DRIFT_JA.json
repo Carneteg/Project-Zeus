@@ -443,6 +443,12 @@
       "citat": "det ingår i ditt mandat",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-17: \"kör enligt ditt förslag\" och \"bra, fortsätt\" (rätta Qodos två uppföljningsfynd på #860 i migration 329 före 2027-02-01), samt mandatet 2026-11-16: \"det ingår i ditt mandat\" (pengafynd rättas alltid). Underlag: utredningen UTREDNING-323-QODO (bara SELECT i drift 2026-11-17) och docs/reviews/GRANSKNING-323-2026-11-16.md (delta 938fa02a: Qodo 1 M, Qodo 2 L). Avgränsad till SQL 329 med nedanstående SHA256: zeus_github_jobbpris_329 läggs till (inga rättigheter), zeus_github_slutavrakna_315 får det nya prisuppslaget (bara uppslaget; ägare och ACL kvar), v_dubbel i zeus_selftest_github_prisrad_323 räknar bara verifierade rader, och zeus_selftest_github_avrakning_329 läggs till. Historiska kvitton rörs inte. Kräver 315 och 323 i drift. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "fc8ed7b7d6898eb1d6a301a6f7c8772491e26c198f5c696b42886fb5348522e6"
+    },
+    "328": {
+      "datum": "2026-11-17",
+      "citat": "det ingår i ditt mandat",
+      "kalla": "Tobias svar i Claude Code-chatten 2026-11-17: \"bra, fortsätt\" (fortsättningen på utredningen av projektanalysen efter #864: Qodo M3, nästa omgång ska få databasgrindens fasta orsak också när inga avsnitt sparades) och mandatet 2026-11-16: \"det ingår i ditt mandat\" (mandatet att bygga och driftsätta efter fristående Opus-granskning GODKÄNN och grön CI), med Tobias stående beslut samma dag: \"sluta fråga om du har min tillåtelse att ändra sql databaswen i supabase, det har du\". Avgränsad till SQL 328 med nedanstående SHA256: zeus_projektanalys_fortsattning_319 ger förra nekandet (felkod och fast orsak) också utan sparade avsnitt, och zeus_projektanalys_begar sparar manifestet bara med sparade avsnitt; samma signatur, ägare, ACL, security och search_path; nytt självtest zeus_selftest_fortsattning_nekad_328. Kräver 319 i drift. Registrerar beslutet men påstår ingen genomförd installation; fristående granskning, main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "c16ad5ed0d43840c1cebcfd20ca49d964ee9dbfaff53b167d622f2a588440d7f"
     }
   },
   "readback_environment_audit": {
