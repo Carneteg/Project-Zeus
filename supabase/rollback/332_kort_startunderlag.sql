@@ -4,8 +4,9 @@
 -- Nya baslinjeuppdrag får ägarens beställda 50 kr; en ny ägarskyddad RPC läser kostnadssummeringar.
 -- Isolerat test + återställning och versionsbunden granskning krävs före ordinarie driftflöde.
 -- Kör hela återställningen i en transaktion (psql -1). Vid pågående skrivning avbryts den direkt.
-lock table public.agent_tasks, public.zeus_projektanalys, public.zeus_malprofil, public.zeus_promptmallar
- in share row exclusive mode nowait;
+-- DDL:n nedan behöver ACCESS EXCLUSIVE på dessa två tabeller. Ta låsen direkt.
+lock table public.agent_tasks, public.zeus_malprofil in access exclusive mode nowait;
+lock table public.zeus_projektanalys, public.zeus_promptmallar in share row exclusive mode nowait;
 do $source332$ declare f record; p record; begin
  for f in select * from (values ('zeus_baslinje_fraga(uuid)','1a210a7d67ecba3a67cc41311e0cf2cf','029614146d0a7e0278a4049beff562bc','{postgres=X/postgres}',true),
 ('zeus_projektanalys_nekad_orsak_319(uuid,integer,text,text)','ffa7882631a8e320439ed8c1c1719b6c','9bddc24fba3c7eb3f958215c5b7599ca','{postgres=X/postgres}',false),
