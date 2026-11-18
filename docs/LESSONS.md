@@ -1,16 +1,13 @@
 # Lessons ledger
 
-2026-11-18, Polymorphic separat repo (Tobias): DNA-baslinje (`dna-schema.ts`,
-`CLAUDE.md`, compiler, control-plane) hör hemma i Polymorphics **eget** GitHub-repo,
-inte i Zeus. Zeus har bara masterfiler + pekare under `docs/projekt/polymorphic/`.
-MVP byggs **inte** i Hercules. Cursor-token kan varken skapa eller nå
-`zeus-projekt/polymorphic*`; vänta repo-URL och push-rätt innan kod pushas.
+2026-11-18, Polymorphic — Zeus äger (Tobias): Zeus bygger Polymorphic och skall
+läsa/följa `docs/projekt/polymorphic/` varje gång (CLAUDE.md, dna-schema v2.0.0,
+masterfiler, DNA P1–P3). Separat projektrepo är leveransmål; styrningen ligger i
+Zeus. MVP byggs **inte** i Hercules. Full produktstart väntar IDEKO 25-ja.
 
-2026-11-18, Polymorphic kanonfiler (Tobias): fyra filer under
-`docs/projekt/polymorphic/` är kanoniska masterfiler. Läs och följ dem varje
-gång Polymorphic berörs; kravet står i mappens README och i rot-README.
-Luckstängning/bevisplan kompletterar Masterdokument + Granskningslogg. Styrdokument
-är inte bygorder — produktbygge väntar uttryckligt Tobias ja (IDEKO 25).
+2026-11-18, Polymorphic kanonfiler (Tobias): masterfiler + DNA-baslinje under
+`docs/projekt/polymorphic/`. Läs och följ varje gång; kravet står i mappens README
+och i rot-README. Styrdokument är inte bygorder utan Tobias ja (IDEKO 25).
 
 2026-11-18, projektisolering (Tobias): Mingle och Polymorphic (och senare
 projekt) utvecklas separat. Ett projekts baslinje-, bygg- eller publiceringshinder

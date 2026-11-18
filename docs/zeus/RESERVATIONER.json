@@ -193,11 +193,11 @@
     },
     {
       "id": "polymorphic-masterfiler-20261118",
-      "vad": "Tobias: kanoniska Polymorphic-masterfiler i Zeus; DNA-baslinje+CLAUDE i separat Polymorphic-repo (ej Hercules). README kräver läs+följ varje gång. Inget produktbygge i denna PR",
+      "vad": "Tobias: Zeus äger Polymorphic — masterfiler + DNA-baslinje (CLAUDE.md, dna-schema v2.0.0, compiler, control-plane) under docs/projekt/polymorphic/; Zeus skall läsa/följa varje gång; ej Hercules. Inget fullt produktbygge i denna PR",
       "kedjesteg": "undantag (ägarbeslut / Polymorphic-styrdokument)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #896: Zeus-pekare uppdaterad. DNA-träd redo lokalt (/agent/repos/Polymorphic) men push blockerad tills Tobias ger repo-URL + Cursor-åtkomst. Bygge väntar IDEKO 25-ja",
+      "lage": "PR #896: DNA+CLAUDE landar i Zeus polymorphic-mappen. Full produktstart väntar IDEKO 25-ja",
       "gren": "cursor/polymorphic-masterfiler-1915",
       "pr": 896
     }
