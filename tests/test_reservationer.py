@@ -68,7 +68,17 @@ class DagensFil(unittest.TestCase):
 
     def test_samordnaren_ar_claude(self):
         self.assertEqual(self.data["samordnare"], "claude")
-        self.assertEqual(sorted(self.data["agare"]), ["claude", "codex"])
+        self.assertEqual(sorted(self.data["agare"]), ["claude", "codex", "cursor"])
+
+    def test_cursor_ar_en_egen_part(self):
+        """Tobias 2026-11-18: en cursor/-gren får sina egna reservationer men inte någon annans."""
+        d = syntetisk()
+        d["agare"].append("cursor")
+        d["migrationer"].append({"nummer": 334, "agare": "cursor", "gren": "cursor/k", "pr": None, "syfte": "k",
+                                 "status": "reserverad"})
+        self.assertEqual(res.fel_i_form(d), [])
+        self.assertEqual(res.fel_i_pr(d, "cursor/k", [334]), [])
+        self.assertIn("reserverad för codex/a", " ".join(res.fel_i_pr(d, "cursor/k", [332])))
 
     def test_nasta_nummer_ar_ledigt(self):
         n = res.nasta_nummer(self.data, res.nummer_pa_disk())

@@ -2,6 +2,16 @@
 
 Ägarbeslut Tobias 2026-11-10, ändrat 2026-11-11 och 2026-11-17. Läses av alla agenter före varje uppdrag. Gäller före äldre rutiner om de krockar, utom säkerhets-, budget-, mandat- och driftgrindar, som alltid består. Det här är repots fullständiga rollbeskrivning. [`AGENTS.md`](../../AGENTS.md) är den gemensamma styrfilen som alla assistenter läser; dess avsnitt "Gällande ordning från 2026-11-17" sammanfattar den här filen och länkar hit. Övriga rolltexter i andra dokument är historik.
 
+## Ändring 2026-11-18: Cursor blir likställd med Codex
+
+Tobias valde 2026-11-18 "Likställd med Codex" (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Avsnittet går före tabellerna nedan där de säger något annat.
+
+- **Cursor bygger och granskar** på samma villkor som Codex: större jobb, och granskning av Claudes och Codex större jobb. Tobias avgör vem av Claude Code, Codex och Cursor som får ett jobb. Zeus väljer inte mellan dem.
+- **Motpart** är en annan part än byggaren: Claude, Codex eller Cursor. Cursors PR anger vilken modell som kördes. Granskaren får inte vara samma modell som byggde.
+- **Cursor mergar och driftsätter inget.** Precis som Codex lämnar Cursor över till Claude. Cursor får inga nycklar till Zeus, skriver inte i Supabase och rör inte drift.
+- **Skrivområde:** inget fast område ännu. Varje uppdrag förs in i [`RESERVATIONER.json`](RESERVATIONER.json) innan Cursor skriver, på en gren som börjar med `cursor/`.
+- **Taket på tre öppna PR:er** gäller Cursor också.
+
 ## Ändring 2026-11-17: Claude samordnar, Codex bygger och granskar igen
 
 Tobias godkände 2026-11-17 [planen ända till ända](../plan/ANDA-TILL-ANDA-2026-11-17.md), med valet "Claude samordnar + reservationsfil". Codex är tillbaka sedan 17/11. Avsnittet ersätter ändringen 2026-11-16 ("Codex utgår"). Där tabellerna och texten nedan säger något annat gäller detta avsnitt. Tobias beslut med hans egna ord står i [`AGARBESLUT.md`](AGARBESLUT.md).
@@ -60,8 +70,8 @@ Reglerna gäller roller. Tobias kan byta vem som har en roll utan att något ann
 | Ägare | Tobias | 2026-11-10 |
 | Koordinator | Zeus, systemet | 2026-11-11 |
 | Samordnare och köägare | Claude Code: kön och reservationsfilen | 2026-11-17 |
-| Byggare | Claude Code och Codex, var och en inom sina skrivområden i reservationsfilen | 2026-11-17 |
-| Granskare | Större jobb: motparten (Codex granskar Claude, Claude granskar Codex) på exakt slutversion. Övrigt: fristående granskare utan byggarens kontext | 2026-11-17 |
+| Byggare | Claude Code, Codex och Cursor, var och en inom sina skrivområden och uppdrag i reservationsfilen | 2026-11-18 |
+| Granskare | Större jobb: en motpart (Claude, Codex eller Cursor, aldrig byggaren) på exakt slutversion. Övrigt: fristående granskare utan byggarens kontext | 2026-11-18 |
 | Merge och drift | Claude Code, efter motpartens GODKÄNN (större jobb) eller den fristående granskarens GODKÄNN (övrigt) på exakt slutversion och grön CI. Migrationer dessutom med DRIFT_JA enligt [DRIFT.md](DRIFT.md). C-listan: Tobias, utom där han uttryckligen har gett ett undantag | 2026-11-17 |
 | Förslagsställare | Kimi och andra modeller, bara när ägaren ber om det | 2026-11-11 |
 

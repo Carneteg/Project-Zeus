@@ -58,7 +58,7 @@ def _driftflodets_filnamn() -> re.Pattern:
 
 DRIFTNAMN = _driftflodets_filnamn()
 # Agentgrenarna och vilken part de hör till (för regeln om andras rader).
-AGENTPREFIX = {"claude/": "claude", "codex/": "codex"}
+AGENTPREFIX = {"claude/": "claude", "codex/": "codex", "cursor/": "cursor"}
 # Driftflödets grenar lägger aldrig till migrationer. Lägger de ändå till en prövas bara att numret är reserverat;
 # ändrar eller tar de bort en migration från FORSTA nekas det. Alla andra grenar (agentgrenar, zeus/, äldre
 # kvittogrenar, övriga) måste ha en reservation med just sin gren för det de lägger till.

@@ -1,7 +1,11 @@
 {
   "version": 1,
   "samordnare": "claude",
-  "agare": ["claude", "codex"],
+  "agare": [
+    "claude",
+    "codex",
+    "cursor"
+  ],
   "regler": [
     "Enda källan för vem som skriver var (Tobias 2026-11-17: \"Claude samordnar + reservationsfil\"). #143 är logg.",
     "Varje pass börjar med att läsa den här filen, i den ordning som AGENTS.md anger (avsnittet \"Gällande ordning från 2026-11-17\").",
@@ -20,7 +24,8 @@
     "Filer som hör till en reserverad migration (samma nummer i namnet: återställning, självtest, test) följer migrationens ägare, även inom den andres område.",
     "Mönster under olika ägare får inte överlappa. delade är ett uttryckligt undantag som går före ägarmönstren: exakta filsökvägar utan jokertecken, som båda får skriva; samma sökväg står inte ordagrant hos en ägare. Den som ändrar en delad fil anmäler det i uppdrag.",
     "En fil som inte täcks av något mönster, eller som ligger i den andres område, skrivs bara efter anmälan i uppdrag.",
-    "Status för migrationer: reserverad, oppen (PR öppen), mergad, i_drift, struken."
+    "Status för migrationer: reserverad, oppen (PR öppen), mergad, i_drift, struken.",
+    "Cursor är part från 2026-11-18 (Tobias: \"Likställd med Codex\", docs/zeus/ROLLER.md). Grenprefixet är cursor/. Cursor har inget fast skrivområde förrän Tobias ger det: varje uppdrag förs in under uppdrag innan Cursor skriver, med de filer det gäller, och Cursor skriver inte i Claudes eller Codex områden utan en sådan rad."
   ],
   "migrationer": [
     {
@@ -89,6 +94,7 @@
       "tests/test_kort_baslinje_*.py",
       "sites-admin/test-kort-baslinje-*.cjs"
     ],
+    "cursor": [],
     "delade": [
       "supabase/migrations/STATUS.json",
       "supabase/migrations/DRIFT_JA.json",
@@ -157,6 +163,16 @@
       "lage": "PR #887 öppen. Fristående granskning på exakt slutversion redovisas i PR:en. Rör C-listade filer; Claude mergar efter fristående granskarens GODKÄNN på exakt slutversion och grön CI, enligt Tobias beslut för just den här PR:en (docs/zeus/AGARBESLUT.md)",
       "gren": "claude/k1b-styrdokument",
       "pr": 887
+    },
+    {
+      "id": "cursor-roll",
+      "vad": "Cursor blir part: roll, reservationer och molnmiljö, ingen migration",
+      "kedjesteg": "K1",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR öppen. Rör AGENTS.md (C-listan), så Tobias mergar",
+      "gren": "claude/cursor-likstalld",
+      "pr": null
     }
   ]
 }

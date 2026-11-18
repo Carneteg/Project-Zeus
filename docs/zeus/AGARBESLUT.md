@@ -71,6 +71,14 @@ Listan är hämtad ur planens avsnitt "Beslut som behöver Tobias". Förtydligan
 
 Claudes läsning, inte Tobias ord: svaren motsvarar för Mingle kategorierna 1 (första offentliga publicering), 3 (första gången pengar tas emot) och 6 (personuppgifter, väntelistans e-postadresser) under "BK-B: Första gången" i [`AUTONOMI.md`](AUTONOMI.md). Kategorierna 2, 4, 5, 7 och 8 är inte besvarade. Svaren gäller i Zeus först när de är införda där, genom mandatmekanismen eller som Tobias svar i beslutskön; tills dess frågar grindarna i databasen som förut.
 
+## 2026-11-18
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 05:55 | "sätt upp cursor så att det optimalt kan autonomt bidra till zeus projektet" | Uppdraget att koppla Cursor till Zeus | – |
+| 05:58 | Cursors roll: "Likställd med Codex". Alternativets text: "Cursor bygger större jobb och granskar andras. Mer kapacitet, men kräver ändrade roller och större tillit till en ny leverantör." | Cursor blir part enligt [`ROLLER.md`](ROLLER.md). Ja:t gäller rollen, inte merge, drift, nycklar eller nya kostnader | Merga PR:en, eftersom den ändrar `AGENTS.md` |
+| 06:00 | Privacy Mode: "Ja, byt nu" | Cursor-kontot gick från Legacy till Privacy Mode (no training). Bytet går inte att ångra och gäller hela kontot | – |
+
 ## Öppet hos Tobias
 
 - Drift-ja för 334 (mandattillägget), bundet till filens sha256, när den är byggd och granskad.
