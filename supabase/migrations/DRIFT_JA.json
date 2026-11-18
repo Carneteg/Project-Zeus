@@ -462,6 +462,12 @@
       "sql_sha256": "f84b5f12c719dae9ef6bd9752fbd98bd3e8a9fa2354dd5d44ee185119904fc4d",
       "rollback_sha256": "bbd6120170924fee5d0609ecf9873d1883824225bdb24ec21ee129fcae316761"
     },
+    "332": {
+      "datum": "2026-11-18",
+      "citat": "godkänt på budgetregel och därefter drift ja",
+      "kalla": "Tobias i Project Zeus-chatten, ordagrant, om PR #884 efter avslutad CI, fristående granskning och isolerat Supabase-prov. Drift-ja gäller enbart 332 efter merge.",
+      "sql_sha256": "4d0232f7a9c464818c06d326adff8073a90a896dcfe7216a754c83c5ec5e972e"
+    },
     "333": {
       "datum": "2026-11-17",
       "citat": "Ja 333",
