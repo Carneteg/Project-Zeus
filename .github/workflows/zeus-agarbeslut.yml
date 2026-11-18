@@ -9,22 +9,30 @@ name: Zeus ägarbeslut (verkställ ja)
 # 286: auto-merge inom mandat (scripts/auto_merge.py) körs först. Zeus mergar en självbyggd PR utan ägarens klick
 # när Tobias har gett ett aktivt mandat för merge, CI är grön på exakt head, kvalitetskvittot (#681) ur CI håller
 # inom automerge.max_risk, ingen skyddsregel slog till och ingen fil i C-listan ändras, och bevakar CI på main
-# efteråt (revert-PR och paus vid röd). Var tionde minut, när Kontrakt blir klart och vid check_suite completed.
+# efteråt (revert-PR och paus vid röd). Var tionde minut och när Kontrakt blir klart.
 # Samma concurrency som verkställningen, så att de två aldrig mergar samma PR samtidigt.
+# Actions-kostnad punkt 5 och 6 (Tobias ja 2026-11-17):
+# - check_suite är borttagen som trigger. Den gav ungefär 60 körningar per dygn utan nytt CI-läge: GitHub startar
+#   den inte för Actions egna sviter, så Kontraktets slut kommer redan via workflow_run.
+# - Skripten tar in main i högst en gren åt gången (agarbeslut_verkstall.Tur). auto_merge.py skriver sitt läge till
+#   ZEUS_UPPDATERINGSTUR i jobbets temp-katalog och verkställaren läser det.
+# - Arbetsläget synkas härifrån bara när något har mergats (jobbet synk). Arbetslägessynken startas inte längre av
+#   varje körning här.
 on:
   workflow_dispatch:
   workflow_run:
     workflows: ['Kontrakt']
     types: [completed]
-  check_suite:
-    types: [completed]
   schedule:
     - cron: '*/10 * * * *'
 
+# Läsrätt på Actions (Tobias 2026-11-17 "883 Ja, paus vid röd natt"): båda skripten läser den senaste nattkörningen
+# av Kontrakt på main (schedule) före en automatisk merge. Bara läsning; utan den pausas allt.
 permissions:
   contents: write
   pull-requests: write
   checks: read
+  actions: read
 
 concurrency:
   group: zeus-agarbeslut
@@ -36,6 +44,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: zeus-cloud
+    outputs:
+      mergad: ${{ steps.automerge.outputs.mergad == 'true' || steps.verkstall.outputs.mergad == 'true' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -47,14 +57,17 @@ jobs:
       - name: Node för sites-admin/build.mjs (förinstallerad på runnern)
         run: node --version
       - name: Auto-merge inom mandat (286)
+        id: automerge
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SUPABASE_URL: https://zxxxmxrhvhxpvgqebqhb.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           ZEUS_BYGGARE_APP_ID: ${{ vars.ZEUS_BYGGARE_APP_ID }}
           ZEUS_BYGGARE_APP_KEY: ${{ secrets.ZEUS_BYGGARE_APP_KEY }}
+          ZEUS_UPPDATERINGSTUR: ${{ runner.temp }}/uppdateringstur.json
         run: python3 scripts/auto_merge.py
       - name: Verkställ ägarens ja
+        id: verkstall
         if: ${{ !cancelled() }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -62,4 +75,38 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           ZEUS_BYGGARE_APP_ID: ${{ vars.ZEUS_BYGGARE_APP_ID }}
           ZEUS_BYGGARE_APP_KEY: ${{ secrets.ZEUS_BYGGARE_APP_KEY }}
+          ZEUS_UPPDATERINGSTUR: ${{ runner.temp }}/uppdateringstur.json
         run: python3 scripts/agarbeslut_verkstall.py
+
+  # Punkt 6: en merge här (workflowets token startar inte Kontrakt på main) syns i Kommandobryggan direkt.
+  # Samma skript, samma läsrättigheter, samma environment och samma concurrency som zeus-arbetslage-synk.yml.
+  # Ingen merge i körningen: jobbet hoppas över och kostar inget.
+  synk:
+    needs: verkstall
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.verkstall.outputs.mergad == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: zeus-cloud
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    concurrency:
+      group: zeus-arbetslage-synk
+      cancel-in-progress: false
+    steps:
+      # Qodo på 300acfea: main som den är efter mergen (den betrodda grenen), inte körningens startversion
+      # github.sha; annars läser synken docs/arbetslage.json från före mergen.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Synka granskat arbetsläge till Kommandobryggan
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SUPABASE_URL: https://zxxxmxrhvhxpvgqebqhb.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 scripts/arbetslage_synk.py

@@ -1,8 +1,10 @@
 """286: auto-merge inom mandat (#556, ombyggd efter #681). Varje villkor med ett positivt och ett negativt fall,
 kvalitetskvittot ur CI, C-listan lika med AUTONOMI.md, revert-flödet och workflowet."""
 import base64
+import contextlib
 import datetime
 import importlib.util
+import io
 import os
 import re
 import shutil
@@ -58,10 +60,18 @@ class FakeGitHub:
         self.checks_per_sha = {}
         self.innehall = {}
         self.main_sha, self.jfr = "e" * 40, "ahead"
+        self.main_datum = None   # committer-datum för main (v.ja_fore); None: saknas i svaret
         self.granskningar = {}
+        # Paus vid röd natt: {"schedule": nattkörningar av Kontrakt på main (senaste först)}, eller (kod, svar) för
+        # ett fel. Utan körningar har natten inte körts än: ingen paus.
+        self.natt = {}
+        self.ref = None   # svar på /git/ref/heads/main; None: grenen pekar på main_sha
 
     def get(self, path):
         self.anrop.append(("GET", path))
+        if path == "/actions/workflows/kontrakt.yml/runs?event=schedule&branch=main&per_page=1":
+            svar = self.natt.get("schedule", [])
+            return svar if isinstance(svar, tuple) else (200, {"total_count": len(svar), "workflow_runs": svar[:1]})
         if path.startswith("/contents/"):
             fil, _, ref = path[len("/contents/"):].partition("?ref=")
             if fil not in self.innehall:
@@ -72,8 +82,14 @@ class FakeGitHub:
             return 200, (self.granskningar.get(path.split("?")[0], []) if "page=1" in path else [])
         if "/files" in path:
             return 200, self.filer if "page=1" in path else []
-        if path == "/commits/main":
-            return 200, {"sha": self.main_sha}
+        if path == "/git/ref/heads/main":
+            if self.ref is not None:
+                return self.ref
+            return 200, {"ref": "refs/heads/main", "object": {"type": "commit", "sha": self.main_sha}}
+        if path == "/commits/" + self.main_sha:
+            if self.main_datum is None:
+                return 200, {"sha": self.main_sha}
+            return 200, {"sha": self.main_sha, "commit": {"committer": {"date": self.main_datum}}}
         if path.startswith("/compare/"):
             return 200, {"status": self.jfr}
         if path.startswith("/commits/"):
@@ -790,7 +806,8 @@ class Workflow(unittest.TestCase):
 
     def test_schema_utlosare_och_ratt_ordning(self):
         self.assertIn("- cron: '*/10 * * * *'", self.wf)
-        self.assertRegex(self.wf, r"check_suite:\n    types: \[completed\]")
+        # Actions-kostnad punkt 6 (Tobias ja 2026-11-17): check_suite är borttagen som trigger.
+        self.assertNotIn("check_suite", self.wf.split("permissions:")[0].split("\non:")[1])
         self.assertIn("workflows: ['Kontrakt']", self.wf)
         auto = self.wf.index("python3 scripts/auto_merge.py")
         verk = self.wf.index("python3 scripts/agarbeslut_verkstall.py")
@@ -799,7 +816,7 @@ class Workflow(unittest.TestCase):
 
     def test_minimala_rattigheter_och_concurrency(self):
         perms = re.search(r"^permissions:\n((?:  .*\n)+)", self.wf, re.M).group(1)
-        self.assertEqual(perms, "  contents: write\n  pull-requests: write\n  checks: read\n")
+        self.assertEqual(perms, "  contents: write\n  pull-requests: write\n  checks: read\n  actions: read\n")
         self.assertRegex(self.wf, r"concurrency:\n  group: zeus-agarbeslut\n  cancel-in-progress: false")
         self.assertIn("if: github.ref == 'refs/heads/main'", self.wf)
         self.assertIn("persist-credentials: false", self.wf)
@@ -960,6 +977,508 @@ class WorkflowUndantag(unittest.TestCase):
         self.assertIsNotNone(am.fil_orsak(wf(WF + "\n"), innehall={WF + "\n": pin}))
         with unittest.mock.patch.object(am.merge_vakt, "yaml", None):
             self.assertIn("PyYAML", am.fil_orsak(wf(), innehall={WF: pin}))
+
+
+# ---------------------------------------------------------------- Actions-kostnad punkt 5: en uppdatering åt gången
+
+def startad(minuter):
+    """started_at för en kontroll som startade så många minuter före NU."""
+    return (NU - datetime.timedelta(minutes=minuter)).isoformat().replace("+00:00", "Z")
+
+
+class TurGren(GodkandGren):
+    """Gren som godtar headen och registrerar varje uppdatering; avvisa_nr ger avvikelse vid uppdateringen."""
+
+    def __init__(self, heads, avvisa_nr=()):
+        super().__init__()
+        self.heads, self.avvisa_nr = heads, set(avvisa_nr)
+
+    def hamta(self, nr, ref):
+        return self.heads[nr], "e" * 40
+
+    def uppdatera(self, nr, ref, granskad, head, main, repo=None):
+        if nr in self.avvisa_nr:
+            raise v.Avvikelse("main kan inte tas in utan konflikt (app.js)")
+        return super().uppdatera(nr, ref, granskad, head, main, repo)
+
+
+class SeriellUppdatering(unittest.TestCase):
+    """Punkt 5: main tas in i högst en gren per körning, lägst PR-nummer först, och bara när ingen är på väg.
+    Spärrarna och mergens villkor är desamma; en PR som inte står i tur rörs inte."""
+
+    def miljo(self, prs, fragor=(), checks_per_sha=None, filer=None):
+        z = FakeZeus()
+        z.kandidater = lambda: [kandidat(fraga="f%d" % nr, pr_nummer=nr) for nr in prs]
+        z.fragor = lambda: list(fragor)
+        gh, skriv = FakeGitHub(), FakeGitHub()
+        alla = {nr: dict(p, number=nr) for nr, p in prs.items()}
+        for g in (gh, skriv):
+            g.prs = alla
+            g.checks_per_sha = checks_per_sha or {}
+        if filer:
+            orig = gh.get
+            gh.get = lambda path: (200, filer[int(path.split("/")[2])] if "page=1" in path else []) \
+                if re.match(r"^/pulls/\d+/files", path) else orig(path)
+        gren = TurGren({nr: p["head"]["sha"] for nr, p in alla.items()})
+        return gh, skriv, z, gren
+
+    def kor(self, gh, skriv, z, gren, tur=None):
+        tur = tur or v.Tur()
+        kod = am.kor(gh, skriv, z, gren, NU, tur)
+        return kod, tur
+
+    def test_bara_nasta_i_tur_uppdateras_lagst_pr_nummer_forst(self):
+        prs = {553: pr(mergeable_state="behind"), 551: pr(mergeable_state="behind"), 552: pr(mergeable_state="dirty")}
+        gh, skriv, z, gren = self.miljo(prs)
+        kod, tur = self.kor(gh, skriv, z, gren)
+        self.assertEqual(kod, 0)
+        self.assertEqual([u[0] for u in gren.uppdaterad], [551])
+        self.assertEqual(tur.uppdaterad, 551)
+        self.assertEqual(skriv.puts(), [])
+
+    def test_ordningen_ar_deterministisk_oavsett_databasens_ordning(self):
+        for ordning in ([551, 552, 553], [553, 552, 551], [552, 553, 551]):
+            with self.subTest(ordning=ordning):
+                prs = {nr: pr(mergeable_state="behind") for nr in ordning}
+                gh, skriv, z, gren = self.miljo(prs)
+                self.kor(gh, skriv, z, gren)
+                self.assertEqual([u[0] for u in gren.uppdaterad], [551])
+
+    def test_en_pr_pa_vag_haller_turen(self):
+        ny = "c" * 40
+        korande = [dict(r, status="in_progress", conclusion=None, started_at=startad(10))
+                   if r["name"] == am.OBLIGATORISKA[0] else r for r in GRONA]
+        prs = {551: pr(mergeable_state="behind"), 552: pr(head={"sha": ny})}
+        gh, skriv, z, gren = self.miljo(prs, checks_per_sha={ny: korande})
+        gren.heads[552] = ny
+        kod, tur = self.kor(gh, skriv, z, gren)
+        self.assertEqual(gren.uppdaterad, [], "#552 har main intagen och CI körs: ingen annan uppdateras")
+        self.assertEqual(tur.pa_vag, {552})
+        self.assertEqual(skriv.puts(), [], "ingen merge utan grön CI på exakt head")
+        self.assertNotIn(("verifierad_head", "f552", ny), z.anrop)
+
+    def test_hangd_ci_haller_inte_turen(self):
+        """M1 (granskningen av 5490cd2a): den senaste kontrollen startade för mer än 75 min sedan: turen släpps."""
+        ny = "c" * 40
+        for minuter, haller in ((74, True), (76, False), (None, False)):
+            with self.subTest(minuter=minuter):
+                korande = [dict(r, status="in_progress", conclusion=None,
+                                started_at=startad(minuter) if minuter else None)
+                           if r["name"] == am.OBLIGATORISKA[0] else r for r in GRONA]
+                prs = {551: pr(mergeable_state="behind"), 552: pr(head={"sha": ny})}
+                gh, skriv, z, gren = self.miljo(prs, checks_per_sha={ny: korande})
+                gren.heads[552] = ny
+                with contextlib.redirect_stdout(io.StringIO()) as ut:
+                    _, tur = self.kor(gh, skriv, z, gren)
+                self.assertEqual(tur.pa_vag, {552} if haller else set())
+                self.assertEqual([u[0] for u in gren.uppdaterad], [] if haller else [551])
+                self.assertEqual(v.HANGD in ut.getvalue(), not haller)
+                self.assertEqual(skriv.puts(), [], "ingen merge utan grön CI på exakt head")
+
+    def test_agarens_ja_efter_main_gar_fore_auto_kandidaterna(self):
+        """M2 (granskningen av 5490cd2a): kandidat #550 och ja #10 ligger efter main. Auto-mergen tar inte in main;
+        verkställaren tar in den i #10 i samma körning. En ja-fråga som passerat 72 timmar går inte före."""
+        for timmar, auto_tar in ((1, False), (73, True)):
+            with self.subTest(timmar=timmar):
+                ja = {"id": "q10", "pr_nummer": 10, "status": "ja",
+                      "besvarad_at": (NU - datetime.timedelta(hours=timmar)).isoformat(),
+                      "zeus_sjalvbygge_pr": {"order_id": ORDER, "head_sha": R}}
+                gh, skriv, z, gren = self.miljo({550: pr(mergeable_state="behind")}, fragor=[ja])
+                gh.prs[10] = pr(number=10, mergeable_state="behind")
+                gh.main_datum = startad(5)   # main rörde sig nyss: ja-frågan är inom sitt företräde
+                fil = os.path.join(tempfile.mkdtemp(), "tur.json")
+                with contextlib.redirect_stdout(io.StringIO()):
+                    kod, tur = self.kor(gh, skriv, z, gren, v.Tur(fil))
+                self.assertEqual(kod, 0)
+                self.assertEqual([u[0] for u in gren.uppdaterad], [550] if auto_tar else [])
+                las = v.Tur(fil)
+                self.assertEqual((las.uppdaterad, las.pa_vag), (550 if auto_tar else None, set()))
+                if not auto_tar:
+                    las.efter[10] = lambda: "#10: main togs in (ccccccc); väntar på CI på den nya headen"
+                    las.kor()
+                    self.assertEqual(las.uppdaterad, 10, "verkställaren tar in main i ja-frågan samma körning")
+                self.assertEqual(skriv.puts(), [])
+
+    def test_fastnad_ja_fraga_blockerar_inte_auto_kandidaterna(self):
+        """Qodo på 300acfea (Q4): ja #10 ligger efter main men har inte fått main intagen (nekad push, tillfälligt
+        fel).
+        Företrädet gäller 30 min efter att main rörde sig eller frågan besvarades; därefter går #550 före."""
+        for main_min, ja_min, auto_tar in ((5, 300, False), (29, 300, False), (31, 300, True), (300, 10, False),
+                                           (None, 300, True), (None, 10, False)):
+            with self.subTest(main=main_min, ja=ja_min):
+                ja = {"id": "q10", "pr_nummer": 10, "status": "ja", "besvarad_at": startad(ja_min),
+                      "zeus_sjalvbygge_pr": {"order_id": ORDER, "head_sha": R}}
+                gh, skriv, z, gren = self.miljo({550: pr(mergeable_state="behind")}, fragor=[ja])
+                gh.prs[10] = pr(number=10, mergeable_state="behind")
+                gh.main_datum = startad(main_min) if main_min is not None else None
+                with contextlib.redirect_stdout(io.StringIO()):
+                    kod, tur = self.kor(gh, skriv, z, gren)
+                self.assertEqual(kod, 0)
+                self.assertEqual([u[0] for u in gren.uppdaterad], [550] if auto_tar else [])
+                self.assertEqual(skriv.puts(), [])
+
+    def test_synken_markeras_fast_rapporten_kastar(self):
+        """Qodo på 300acfea (Q2): GitHub har bekräftat mergen; synken markeras även när rapporten kastar, och
+        körningen slutar där (ingen merge till, ingen uppdatering)."""
+        for fall in ("svar", "omlast"):
+            with self.subTest(fall=fall):
+                prs = {551: pr(), 552: pr(), 553: pr(mergeable_state="behind")}
+                gh, skriv, z, gren = self.miljo(prs)
+                if fall == "omlast":   # svaret på PUT gick förlorat; PR:en läses om och är mergad
+                    skriv.merge_svar = (502, {"message": "Bad gateway"})
+                    orig = gh.get
+                    gh.get = lambda path: ((200, dict(gh.prs[551], merged=True, merge_commit_sha=MERGE))
+                                           if path == "/pulls/551" and skriv.puts() else orig(path))
+                    am_bevis = unittest.mock.patch.object(
+                        am, "_mergebelagg", lambda p, nr, head: {"merge_sha": MERGE, "head_sha": head})
+                else:
+                    am_bevis = contextlib.nullcontext()
+
+                def kastar(a, sha):
+                    raise RuntimeError("mergen kunde inte rapporteras (HTTP 500)")
+                z.mergad = kastar
+                out = os.path.join(tempfile.mkdtemp(), "out")
+                with unittest.mock.patch.dict(os.environ, {"GITHUB_OUTPUT": out}), am_bevis, \
+                        contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    kod, tur = self.kor(gh, skriv, z, gren)
+                self.assertEqual(kod, 1)
+                self.assertEqual(Path(out).read_text(encoding="utf-8"), "mergad=true\n")
+                self.assertEqual([p[1] for p in skriv.puts()], ["/pulls/551/merge"], "en merge per körning")
+                self.assertEqual(gren.uppdaterad, [])
+
+    def test_avslutad_ny_kontroll_haller_inte_turen_at_en_hangd(self):
+        """Qodo på 300acfea (Q3): en kontroll som körs sedan 90 min och en klar som startade för 5 min sedan."""
+        ny = "c" * 40
+        korande = [dict(r, status="in_progress", conclusion=None, started_at=startad(90))
+                   if r["name"] == am.OBLIGATORISKA[0] else dict(r, started_at=startad(5)) for r in GRONA]
+        prs = {551: pr(mergeable_state="behind"), 552: pr(head={"sha": ny})}
+        gh, skriv, z, gren = self.miljo(prs, checks_per_sha={ny: korande})
+        gren.heads[552] = ny
+        with contextlib.redirect_stdout(io.StringIO()):
+            _, tur = self.kor(gh, skriv, z, gren)
+        self.assertEqual((tur.pa_vag, [u[0] for u in gren.uppdaterad]), (set(), [551]))
+        self.assertEqual(skriv.puts(), [])
+
+    def test_undantag_i_en_uppdatering_ger_turen_vidare(self):
+        """M3 (granskningen av 5490cd2a): ett omappat undantag för #551 loggas, #552 prövas, ingen merge, felkod 1."""
+        prs = {551: pr(mergeable_state="behind"), 552: pr(mergeable_state="behind")}
+        gh, skriv, z, gren = self.miljo(prs)
+        orig = gren.uppdatera
+
+        def uppdatera(nr, *a):
+            if nr == 551:
+                raise OSError("node saknas")
+            return orig(nr, *a)
+        gren.uppdatera = uppdatera
+        with contextlib.redirect_stdout(io.StringIO()) as ut:
+            kod, tur = self.kor(gh, skriv, z, gren)
+        self.assertEqual((kod, [u[0] for u in gren.uppdaterad], tur.uppdaterad), (1, [552], 552))
+        self.assertIn("#551: uppdateringen gav ett fel (OSError: node saknas)", ut.getvalue())
+        self.assertEqual(skriv.puts(), [])
+
+    def test_redo_kandidater_mergas_lagst_pr_nummer_forst(self):
+        """L4 (granskningen av 5490cd2a): sorteringen av kandidaterna (_ordning), oavsett databasens ordning."""
+        for ordning in ([553, 551, 552], [551, 553], [552, 551]):
+            with self.subTest(ordning=ordning):
+                gh, skriv, z, gren = self.miljo({nr: pr() for nr in ordning})
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.kor(gh, skriv, z, gren)
+                self.assertEqual([p[1] for p in skriv.puts()], ["/pulls/551/merge"])
+        self.assertEqual(sorted([{"pr_nummer": "x"}, {"pr_nummer": 9}, {}], key=am._ordning)[0], {"pr_nummer": 9})
+
+    def test_saknad_ci_haller_inte_turen(self):
+        # Inga obligatoriska kontroller alls på headen: ingen körning är på väg, turen går vidare.
+        ny = "c" * 40
+        prs = {551: pr(mergeable_state="behind"), 552: pr(head={"sha": ny})}
+        gh, skriv, z, gren = self.miljo(prs, checks_per_sha={ny: []})
+        gren.heads[552] = ny
+        _, tur = self.kor(gh, skriv, z, gren)
+        self.assertEqual([u[0] for u in gren.uppdaterad], [551])
+
+    def test_verkstallarens_sjalvbyggda_ja_pa_vag_haller_turen(self):
+        ny = "c" * 40
+        korande = [dict(GRONA[0], status="queued", conclusion=None, started_at=startad(1))]
+        sjalv = {"id": "q1", "pr_nummer": 560, "status": "ja", "zeus_sjalvbygge_pr": {"order_id": ORDER, "head_sha": R}}
+        prs = {551: pr(mergeable_state="behind")}
+        gh, skriv, z, gren = self.miljo(prs, fragor=[sjalv], checks_per_sha={ny: korande})
+        gh.prs[560] = pr(number=560, head={"sha": ny})
+        _, tur = self.kor(gh, skriv, z, gren)
+        self.assertEqual(gren.uppdaterad, [])
+        self.assertEqual(tur.pa_vag, {560})
+
+    def test_fragorna_kan_inte_lasas_ingen_uppdatering(self):
+        gh, skriv, z, gren = self.miljo({551: pr(mergeable_state="behind")})
+
+        def fel():
+            raise RuntimeError("beslutskön kunde inte läsas (HTTP 500)")
+        z.fragor = fel
+        kod, _ = self.kor(gh, skriv, z, gren)
+        self.assertEqual((kod, gren.uppdaterad), (1, []))
+
+    def test_avvikelse_ger_turen_vidare_till_nasta(self):
+        prs = {551: pr(mergeable_state="dirty"), 552: pr(mergeable_state="behind")}
+        gh, skriv, z, gren = self.miljo(prs)
+        gren.avvisa_nr = {551}
+        _, tur = self.kor(gh, skriv, z, gren)
+        self.assertEqual([u[0] for u in gren.uppdaterad], [552])
+        self.assertEqual(tur.uppdaterad, 552)
+
+    def test_redo_pr_mergas_och_ingen_uppdateras_samma_korning(self):
+        prs = {551: pr(mergeable_state="behind"), 552: pr()}
+        gh, skriv, z, gren = self.miljo(prs)
+        out = os.path.join(tempfile.mkdtemp(), "out")
+        with unittest.mock.patch.dict(os.environ, {"GITHUB_OUTPUT": out}):
+            self.kor(gh, skriv, z, gren)
+        self.assertEqual([p[1] for p in skriv.puts()], ["/pulls/552/merge"])
+        self.assertEqual(skriv.puts()[0][2], {"merge_method": "squash", "sha": R})
+        self.assertEqual(gren.uppdaterad, [], "main rörde sig nyss; nästa körning tar nästa i tur")
+        self.assertEqual(Path(out).read_text(encoding="utf-8"), "mergad=true\n")
+
+    def test_sparrarna_ar_desamma_c_listad_pr_kommer_aldrig_i_tur(self):
+        prs = {551: pr(mergeable_state="behind"), 552: pr(mergeable_state="behind")}
+        gh, skriv, z, gren = self.miljo(prs, filer={551: [{"filename": "scripts/merge_vakt.py"}],
+                                                   552: [{"filename": "docs/plan/x.md"}]})
+        self.kor(gh, skriv, z, gren)
+        self.assertEqual([u[0] for u in gren.uppdaterad], [552])
+        for hinder in ("nödstopp", "samma leverantör"):
+            with self.subTest(hinder=hinder):
+                gh, skriv, z, gren = self.miljo({551: pr(mergeable_state="behind")})
+                z.kandidater = lambda h=hinder: [kandidat(hinder=h)]
+                self.kor(gh, skriv, z, gren)
+                self.assertEqual((gren.uppdaterad, skriv.puts()), ([], []))
+
+    def test_pr_som_inte_star_i_tur_rors_inte(self):
+        prs = {551: pr(mergeable_state="behind"), 552: pr(mergeable_state="behind")}
+        gh, skriv, z, gren = self.miljo(prs)
+        self.kor(gh, skriv, z, gren)
+        skrivande = [a for a in gh.anrop + skriv.anrop if a[0] != "GET" and "552" in str(a)]
+        self.assertEqual(skrivande, [], "#552 kan uppdateras och mergas manuellt; skriptet ändrar inget på den")
+        self.assertNotIn(552, [u[0] for u in gren.uppdaterad])
+
+    def test_laget_gar_till_verkstallaren_via_filen(self):
+        fil = os.path.join(tempfile.mkdtemp(), "tur.json")
+        gh, skriv, z, gren = self.miljo({551: pr(mergeable_state="behind")})
+        self.kor(gh, skriv, z, gren, v.Tur(fil))
+        las = v.Tur(fil)
+        self.assertEqual((las.uppdaterad, las.pa_vag), (551, set()))
+        las.efter[351] = lambda: self.fail("verkställaren får inte uppdatera när auto-mergen just uppdaterade")
+        self.assertIn("en uppdatering åt gången", las.kor()[0])
+
+    def test_hantera_utan_tur_ar_som_forut(self):
+        gren = GodkandGren()
+        gh, skriv, z, ut = kor(pr(mergeable_state="behind"), gren=gren)
+        self.assertEqual(len(gren.uppdaterad), 1)
+        self.assertIn(v.UPPDATERAD, ut)
+
+
+def natt(id_, slut, event="schedule", timmar=10, **kw):
+    """En avslutad körning av Kontrakt på main, så många timmar före NU."""
+    r = {"id": id_, "event": event, "head_branch": "main", "status": "completed", "conclusion": slut,
+         "head_sha": "%040x" % id_, "run_attempt": 1,
+         "html_url": "https://github.com/Carneteg/Project-Zeus/actions/runs/%d" % id_,
+         "created_at": (NU - datetime.timedelta(hours=timmar)).isoformat().replace("+00:00", "Z")}
+    r.update(kw)
+    return r
+
+
+MAIN = "e" * 40   # FakeGitHub.main_sha
+EFTER_INFORANDET = v.NATT_INFORD_SENAST + datetime.timedelta(hours=1)
+
+
+class PausVidRodNatt(unittest.TestCase):
+    """Tobias 2026-11-17 "883 Ja, paus vid röd natt": är den senaste nattkörningen på main inte klar och grön mergar
+    auto-mergen inget och tar inte in main någonstans. Fail-closed vid API-fel."""
+
+    def kor(self, natten, p=None, nu=NU, jfr=None):
+        gh, skriv, z = FakeGitHub(p), FakeGitHub(p), FakeZeus()
+        gh.natt = natten
+        if jfr is not None:
+            orig = gh.get
+
+            def get(path):
+                m = re.match(r"^/compare/([0-9a-f]{40})\.\.\.([0-9a-f]{40})$", path)
+                return jfr(m.group(1), m.group(2)) if m else orig(path)
+            gh.get = get
+        gren = TurGren({551: (p or pr())["head"]["sha"]})
+        ut = io.StringIO()
+        with contextlib.redirect_stdout(ut):
+            kod = am.kor(gh, skriv, z, gren, nu, v.Tur())
+        return kod, skriv, gren, ut.getvalue()
+
+    def assert_mergad(self, natten, **kw):
+        kod, skriv, gren, ut = self.kor(natten, **kw)
+        self.assertEqual((kod, len(skriv.puts())), (0, 1), ut)
+        self.assertNotIn("paus", ut.split("auto-mergad")[0].replace("ingen paus", ""))
+        return ut
+
+    def assert_pausad(self, natten, **kw):
+        kod, skriv, gren, ut = self.kor(natten, **kw)
+        self.assertEqual(skriv.puts(), [], ut)
+        self.assertEqual([a for a in skriv.anrop if a[0] != "GET"], [])
+        # Ingen intagning av main heller: en PR som ligger efter main rörs inte.
+        kod2, skriv2, gren2, ut2 = self.kor(natten, pr(mergeable_state="behind"), **kw)
+        self.assertEqual((gren2.uppdaterad, skriv2.puts()), ([], []), ut2)
+        self.assertIn("ingen automatisk merge och ingen intagning av main", ut)
+        return ut
+
+    def test_rod_natt_pausar(self):
+        for slut in ("failure", "cancelled", "timed_out", "startup_failure", None):
+            with self.subTest(slut=slut):
+                ut = self.assert_pausad({"schedule": [natt(7, slut)]})
+                self.assertIn("paus vid röd natt: körning 7", ut)
+
+    def test_gron_natt_ger_ingen_paus(self):
+        ut = self.assert_mergad({"schedule": [natt(7, "success")]})
+        self.assertIn("natten är grön (körning 7)", ut)
+
+    def test_ingen_natt_an_ger_ingen_paus_och_loggas(self):
+        ut = self.assert_mergad({"schedule": []})
+        self.assertIn("har ännu inte körts", ut)
+
+    def test_api_fel_pausar(self):
+        for svar in ((500, {}), (404, {"message": "Not Found"}), (200, {}), (200, {"workflow_runs": None}),
+                     (200, []), (200, {"workflow_runs": [None]}),
+                     (200, {"workflow_runs": [natt(7, "success", event="push")]}),
+                     (200, {"workflow_runs": [natt(7, "success", head_branch="annan")]}),
+                     (200, {"workflow_runs": [natt(7, "success", status="in_progress")]}),
+                     (200, {"workflow_runs": [natt(7, "success", id="7")]})):
+            with self.subTest(svar=svar):
+                self.assert_pausad({"schedule": svar})
+
+    def test_undantag_vid_lasning_pausar(self):
+        gh, skriv, z = FakeGitHub(), FakeGitHub(), FakeZeus()
+
+        def get(path):
+            if path.startswith("/actions/"):
+                raise OSError("nätet")
+            return FakeGitHub.get(gh, path)
+        gh.get = get
+        with contextlib.redirect_stdout(io.StringIO()) as ut:
+            am.kor(gh, skriv, z, None, NU, v.Tur())
+        self.assertEqual(skriv.puts(), [])
+        self.assertIn("nattens läge kunde inte läsas (OSError", ut.getvalue())
+
+    def test_natten_lases_med_ratt_fraga(self):
+        """En fråga om nattkörningarna, utan statusfilter (M1) och bara schedule (B1), och en jämförelse med main."""
+        gh = FakeGitHub()
+        gh.natt = {"schedule": [natt(7, "success")]}
+        self.assertFalse(v.nattlage(gh, NU)[0])
+        self.assertEqual([a[1] for a in gh.anrop if a[0] == "GET"], [
+            "/git/ref/heads/main",
+            "/actions/workflows/kontrakt.yml/runs?event=schedule&branch=main&per_page=1",
+            "/compare/%040x...%s" % (7, MAIN)])
+
+    def test_b1_omkord_rod_natt_haver_pausen(self):
+        """B1: en omkörning av den röda nattkörningen i GitHub (samma körning, nytt försök) som blir grön häver."""
+        ut = self.assert_mergad({"schedule": [natt(7, "success", run_attempt=2)]})
+        self.assertIn("natten är grön (körning 7)", ut)
+        ut = self.assert_pausad({"schedule": [natt(7, "failure", run_attempt=3)]})
+        self.assertIn("pausen hävs av nästa gröna nattkörning, eller när Tobias kör om den röda nattkörningen", ut)
+
+    def test_m1_pagaende_omkorning_eller_ny_natt_pausar(self):
+        """M1: medan den senaste nattkörningen körs om eller körs för första gången räknas ingen äldre natt."""
+        for status in ("in_progress", "queued", "waiting", "pending", "requested", "action_required"):
+            for forsok in (1, 2):
+                with self.subTest(status=status, forsok=forsok):
+                    ut = self.assert_pausad({"schedule": [natt(7, None, status=status, run_attempt=forsok)]})
+                    self.assertIn("nattkörning 7 pågår eller köar (%s, försök %d)" % (status, forsok), ut)
+                    self.assertIn("hävs när den blir klar och grön", ut)
+        # Oklart läge: paus (fail-closed).
+        for falt in ({"status": None}, {"status": 3}, {"status": ""}, {"run_attempt": None}, {"run_attempt": 0},
+                     {"run_attempt": True}, {"run_attempt": "1"}):
+            with self.subTest(falt=falt):
+                ut = self.assert_pausad({"schedule": [natt(7, "success", **falt)]})
+                self.assertIn("nattens läge kunde inte läsas", ut)
+
+    def test_l1_for_gammal_natt_pausar(self):
+        """L1: en grön natt äldre än v.NATT_MAX_ALDER (50 timmar) räknas inte; natten har slutat gå."""
+        self.assertEqual(v.NATT_MAX_ALDER, datetime.timedelta(hours=50))
+        self.assert_mergad({"schedule": [natt(7, "success", timmar=49)]})
+        self.assert_mergad({"schedule": [natt(7, "success", timmar=50)]})
+        for timmar in (50.01, 72, 24 * 30):
+            with self.subTest(timmar=timmar):
+                ut = self.assert_pausad({"schedule": [natt(7, "success", timmar=timmar)]})
+                self.assertIn("ingen nattkörning på 50 timmar (senaste: körning 7)", ut)
+                self.assertIn("pausen hävs av nästa gröna nattkörning", ut)
+                for text in ("kör om", "manuell", "workflow_dispatch"):
+                    self.assertNotIn(text, ut)
+
+    def test_l3_raden_vid_rod_natt_namnger_jobben_och_korningen(self):
+        ut = self.assert_pausad({"schedule": [natt(7, "failure")]})
+        self.assertIn("en röd natt i vilket jobb som helst i Kontrakt (python, sites, databas, vaxel) pausar", ut)
+        self.assertIn("https://github.com/Carneteg/Project-Zeus/actions/runs/7", ut)
+        for text in ("manuell", "workflow_dispatch"):
+            self.assertNotIn(text, ut)
+
+    def test_m1b_main_las_entydigt_ur_refs_heads(self):
+        """M1' b: main-headen läses ur refs/heads/main; fel eller oväntad form ger paus."""
+        gron = {"schedule": [natt(7, "success")]}
+        for ref in ((404, {}), (500, None), (200, []), (200, {"ref": "refs/tags/main", "object": {"type": "commit",
+                                                                                                  "sha": MAIN}}),
+                    (200, {"ref": "refs/heads/main", "object": {"type": "tag", "sha": MAIN}}),
+                    (200, {"ref": "refs/heads/main", "object": {"type": "commit", "sha": "main"}}),
+                    (200, {"ref": "refs/heads/main"})):
+            with self.subTest(ref=ref):
+                gh, skriv, z = FakeGitHub(), FakeGitHub(), FakeZeus()
+                gh.natt, gh.ref = gron, ref
+                with contextlib.redirect_stdout(io.StringIO()) as ut:
+                    am.kor(gh, skriv, z, TurGren({551: R}), NU, v.Tur())
+                self.assertEqual(skriv.puts(), [])
+                self.assertIn("refs/heads/main", ut.getvalue())
+        # Inget anrop använder namnet main som revision.
+        gh = FakeGitHub()
+        gh.natt = {"schedule": [natt(7, "failure")]}
+        v.nattlage(gh, NU)
+        self.assertFalse([a for a in gh.anrop if re.search(r"(\.\.\.|/commits/)main\b", a[1])], gh.anrop)
+
+    def test_m1b_main_ror_sig_och_gron_igen_anvander_sha(self):
+        gh = FakeGitHub()
+        gh.main_datum = startad(5)
+        self.assertIsNotNone(v._main_rorde(gh))
+        self.assertIn(("GET", "/commits/" + MAIN), gh.anrop)
+        self.assertNotIn(("GET", "/commits/main"), gh.anrop)
+        # git/ref misslyckas: ingen tid, bara ja-tiden räknas (som förut).
+        gh = FakeGitHub()
+        gh.main_datum, gh.ref = startad(5), (500, {})
+        self.assertIsNone(v._main_rorde(gh))
+        self.assertFalse([a for a in gh.anrop if a[1].startswith("/commits/")])
+        # gron_igen: main läses ur refs/heads/main; fel ger att pausen står kvar.
+        lage = {"pausade": [{"id": 1, "pr_nummer": 551, "merge_sha": MERGE}]}
+        gh = FakeGitHub()
+        gh.ref = (404, {})
+        self.assertEqual(am.gron_igen(gh, FakeZeus(), lage), ["main kunde inte läsas (refs/heads/main); pausen står kvar"])
+        gh = FakeGitHub()
+        am.gron_igen(gh, FakeZeus(), lage)
+        self.assertIn(("GET", "/compare/%s...%s" % (MERGE, MAIN)), gh.anrop)
+        self.assertNotIn(("GET", "/commits/main"), gh.anrop)
+
+    def test_m1_natten_maste_vara_schedule_och_finnas_pa_main(self):
+        gron = {"schedule": [natt(7, "success")]}
+        for status in ("diverged", "behind"):
+            with self.subTest(status=status):
+                self.assert_pausad(gron, jfr=lambda bas, topp, s=status: (200, {"status": s}))
+        self.assert_pausad(gron, jfr=lambda bas, topp: (500, {}))
+        self.assert_pausad({"schedule": [natt(7, "success", event="workflow_dispatch")]})
+        self.assert_pausad({"schedule": [natt(7, "success", head_sha="inte-en-sha")]})
+
+    def test_l1_ingen_natt_ger_paus_efter_inforandet(self):
+        self.assert_mergad({}, nu=v.NATT_INFORD_SENAST - datetime.timedelta(minutes=1))
+        ut = self.assert_pausad({}, nu=EFTER_INFORANDET)
+        self.assertIn("ingen nattkörning på main efter 2026-11-24", ut)
+        self.assert_pausad({"schedule": []}, nu=EFTER_INFORANDET + datetime.timedelta(days=30))
+        # Bara en grön nattkörning häver den pausen.
+        self.assert_mergad({"schedule": [natt(8, "success", created_at="2026-11-24T00:30:00Z")]},
+                           nu=EFTER_INFORANDET)
+
+    def test_l1_datumet_ar_fast_och_nara(self):
+        self.assertEqual(v.NATT_INFORD_SENAST, datetime.datetime(2026, 11, 24, tzinfo=datetime.timezone.utc))
+
+    def test_utan_kandidater_lases_natten_inte(self):
+        gh, skriv, z = FakeGitHub(), FakeGitHub(), FakeZeus()
+        z.kandidater = lambda: []
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(am.kor(gh, skriv, z, None, NU, v.Tur()), 0)
+        self.assertFalse([a for a in gh.anrop if a[1].startswith("/actions/")])
 
 
 if __name__ == "__main__":

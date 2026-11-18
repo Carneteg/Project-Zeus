@@ -115,10 +115,11 @@ class Migration328(unittest.TestCase):
     def test_kedjan_och_provet(self):
         self.assertIn('if [ "$(basename "$f")" = "328_fortsattning_nekad.sql" ]; then m328="$f"; continue; fi', KEDJA)
         self.assertIn('elif ! sh "$DIR/fortsattning_nekad_328.sh" "$DB" "$m319"; then', KEDJA)
-        # 328 kräver 319, som skjuts upp; 325 och 326 står kvar sist (test_migration_326).
+        # 328 kräver 319; 325 och 326 behåller sin inbördes ordning före senare kontrakt.
         u = ip.SELFTEST_UPPSKJUTNA
         self.assertLess(u.index("319_rapport_uppfoljning.sql"), u.index("328_fortsattning_nekad.sql"))
-        self.assertEqual(u[-2:], ("325_robusta_sjalvtester.sql", "326_fable_bort_koda_stor.sql"))
+        start = u.index("325_robusta_sjalvtester.sql")
+        self.assertEqual(u[start:start + 2], ("325_robusta_sjalvtester.sql", "326_fable_bort_koda_stor.sql"))
         bas = [f for f in ip.bas_ordning(str(ROOT), 328, "328_fortsattning_nekad.sql") if f]
         self.assertIn("supabase/migrations/319_rapport_uppfoljning.sql", bas)
         self.assertNotIn("supabase/migrations/328_fortsattning_nekad.sql", bas)

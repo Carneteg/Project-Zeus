@@ -64,7 +64,8 @@ WORKFLOWS = {
     },
     ".github/workflows/zeus-arbetslage-synk.yml": {
         # Steg 2 (2026-10-30): startar också när Kontrakt eller beslutskön blir klar; samma enda hemlighet.
-        "blob": "5ac82947606c2fcebed393500595ad8686ff8439",
+        # Actions-kostnad punkt 6 (2026-11-17): bara Kontrakt; beslutskön synkar själv efter en merge.
+        "blob": "0a93f2716bb22375feee16170e307915f6ac5df4",
         "jobs": {"sync": {"SUPABASE_SERVICE_ROLE_KEY"}},
         "placements": [("sync", 2, "SUPABASE_SERVICE_ROLE_KEY")],
     },
@@ -72,10 +73,17 @@ WORKFLOWS = {
         # 183: verkställer ägarens ja i beslutskön; hemligheterna bara i sista steget.
         # 211: appens nyckel (Zeus byggare) för att ta in main i en självbyggd PR så att CI startar.
         # 286: auto-merge inom mandat (scripts/auto_merge.py) i steget före, med samma två nycklar.
-        "blob": "9267251c9f58c916d5fa30a4511131e30a86c8ff",
-        "jobs": {"verkstall": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_BYGGARE_APP_KEY"}},
+        # Actions-kostnad punkt 5 och 6 (2026-11-17): jobbet synk kör arbetslägessynken efter en merge, med samma
+        # enda hemlighet och samma läsrättigheter som zeus-arbetslage-synk.yml; appens nyckel finns inte där.
+        # Qodo på 300acfea: synk checkar ut refs/heads/main (efter mergen), fortfarande utan sparade uppgifter.
+        # Paus vid röd natt (Tobias 2026-11-17): läsrätt på Actions på toppnivå; inga hemligheter flyttade.
+        # Granskningen av 61da4290: bara kommentaren om vad som läses ändrad (natten, ingen workflow_dispatch).
+        "blob": "0d6c389b627bbf63302d5e9b9d9be99a6da0265b",
+        "jobs": {"verkstall": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_BYGGARE_APP_KEY"},
+                 "synk": {"SUPABASE_SERVICE_ROLE_KEY"}},
         "placements": [("verkstall", 3, "SUPABASE_SERVICE_ROLE_KEY"), ("verkstall", 3, "ZEUS_BYGGARE_APP_KEY"),
-                       ("verkstall", 4, "SUPABASE_SERVICE_ROLE_KEY"), ("verkstall", 4, "ZEUS_BYGGARE_APP_KEY")],
+                       ("verkstall", 4, "SUPABASE_SERVICE_ROLE_KEY"), ("verkstall", 4, "ZEUS_BYGGARE_APP_KEY"),
+                       ("synk", 2, "SUPABASE_SERVICE_ROLE_KEY")],
     },
     ".github/workflows/zeus-forhandsvisning.yml": {
         # Alternativ A (Tobias 2026-11-05): förhandsvisning av zeus/-grenar hos Vercel. pull_request_target från main,

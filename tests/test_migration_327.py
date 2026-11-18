@@ -127,9 +127,10 @@ class Migration327(unittest.TestCase):
         self.assertNotRegex(kod(fore.split("create or replace function zeus_byggplan_kalla_327", 1)[1]),
                             r"(?i)\b(update|insert|delete|alter|drop)\b")
         # Ingen senare migration har en spärr som läser planeringsmålets definition. Undantag: 330 ersätter 327:s egen
-        # källkontroll (zeus_byggplan_kalla_327) ordagrant utom raden för kallrepo (tests/test_migration_330.py).
+        # källkontroll (zeus_byggplan_kalla_327) ordagrant utom raden för kallrepo (tests/test_migration_330.py), och 333
+        # ersätter ägarfrågan och källkontrollen igen med en egen källkontroll först (tests/test_migration_333.py).
         for f in sorted((ROOT / "supabase/migrations").glob("[0-9][0-9][0-9]_*.sql")):
-            if int(f.name[:3]) > 230 and f != MIG_FIL and f.name != "330_kallrepo_import_las.sql":
+            if int(f.name[:3]) > 230 and f != MIG_FIL and f.name not in ("330_kallrepo_import_las.sql", "333_l_stadning.sql"):
                 t = f.read_text(encoding="utf-8")
                 self.assertNotRegex(t, r"(?i)(pg_get_functiondef|prosrc)[^;]{0,200}zeus_byggplan_(planeringsmal|ur_uppdrag)", f.name)
 

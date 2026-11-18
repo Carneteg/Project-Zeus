@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "samordnare": "claude",
+  "agare": ["claude", "codex"],
+  "regler": [
+    "Enda källan för vem som skriver var (Tobias 2026-11-17: \"Claude samordnar + reservationsfil\"). #143 är logg.",
+    "Varje pass börjar med att läsa den här filen, i den ordning som AGENTS.md anger (avsnittet \"Gällande ordning från 2026-11-17\").",
+    "Vad provet är och inte är: grenens prefix (claude/, codex/) är en samordningsuppgift, inte en identitet. Båda assistenterna arbetar i samma repo under samma konto, så provet hindrar misstag, inte uppsåt. En ändring av en befintlig migration eller en strykning kräver därför alltid granskning på exakt slutversion, och migrationer kräver ägarens drift-ja enligt DRIFT.md. En PR från en fork räknas aldrig som en part, och i CI räknas en PR vars händelse (GITHUB_EVENT_PATH) inte går att läsa inte heller som en part. Reponamnen i händelsen jämförs utan hänsyn till skiftläge.",
+    "Ett migrationsnummer reserveras här, på main eller i samma PR som migrationen, innan filen skapas. Nästa lediga nummer: python3 scripts/reservationer.py.",
+    "Samordnaren (claude) för in och ändrar rader. Codex begär ett nummer hos samordnaren eller lägger raden i sin egen PR med samordnaren som granskare.",
+    "Ingen rad som finns på main får tas bort, oavsett ägare; ett nummer som inte ska användas står kvar med status struken. En PR får inte ändra agare eller gren på en rad som den andra parten äger; status, pr och syfte får ändras. En gren utan claude/ eller codex/ äger inga rader. Testet jämför filen i basen (HEAD^1) med PR:ens.",
+    "En krock fälls av testet när PR:en är uppdaterad mot main, vilket krävs före merge enligt grenskyddet på main (strikta obligatoriska kontroller, avläst 2026-11-17). En mergekonflikt i den här filen är ett extra skydd men inte garanterad.",
+    "En PR som lägger till en migration måste ha en rad med just sin gren, och från claude/ eller codex/ en rad där agare är grenens part. Bara driftflödets grenar (zeus-drift-godkand/) prövas enbart mot att numret är reserverat. Samordnaren får reservera ett nummer åt den andra parten (rad utan fil).",
+    "En befintlig migration från 332 får bara ändras eller tas bort från en gren vars part (claude/ eller codex/) är agare i basens rad, så att ägaren kan rätta från en uppföljningsgren. Andra grenar, driftflödets inräknade, ändrar eller tar inte bort befintliga migrationer. En migrationsfil tas bara bort om raden samtidigt står som struken; ett namnbyte räknas som borttagen plus tillagd.",
+    "Vad testet inte prövar: migrationer under 332 (de skyddas av granskningen, C-listan och driftflödet), och att radens ägare byter namn på sin egen migration inom samma nummer. Ett sådant namnbyte blir grönt, eftersom det räknas som en ändring av numret, och kräver granskning på exakt slutversion som andra ändringar.",
+    "Status struken sätts bara av radens ägare (grenens part är agare i basens rad); grenar utan part, driftflödets inräknade, stryker inte. En rad som står som mergad eller i_drift stryks aldrig och dess fil tas aldrig bort; skulle det behövas krävs Tobias beslut och en ändring av den här regeln i en egen PR. Övriga statusbyten följer ordningen nedan och får göras av vilken part som helst, så att samordnaren kan föra läget.",
+    "Statusbyten följer en fast ordning, prövad mot basens rad: reserverad och oppen byts fritt sinsemellan; från reserverad eller oppen får raden gå framåt till mergad eller i_drift (bokföringen kan komma i efterhand) eller bli struken (bara av ägaren); mergad får bara gå till i_drift; i_drift och struken är slutlägen. Oförändrad status är alltid tillåten.",
+    "En migrationsfil från 332 ska ha ett namn som driftflödet godtar: tre siffror, understreck, gemener, siffror och understreck, .sql.",
+    "Ett nummer används aldrig igen och finns i högst en fil. Ett struket nummer står kvar med status struken.",
+    "Filer som hör till en reserverad migration (samma nummer i namnet: återställning, självtest, test) följer migrationens ägare, även inom den andres område.",
+    "Mönster under olika ägare får inte överlappa. delade är ett uttryckligt undantag som går före ägarmönstren: exakta filsökvägar utan jokertecken, som båda får skriva; samma sökväg står inte ordagrant hos en ägare. Den som ändrar en delad fil anmäler det i uppdrag.",
+    "En fil som inte täcks av något mönster, eller som ligger i den andres område, skrivs bara efter anmälan i uppdrag.",
+    "Status för migrationer: reserverad, oppen (PR öppen), mergad, i_drift, struken."
+  ],
+  "migrationer": [
+    {
+      "nummer": 332,
+      "agare": "codex",
+      "gren": "codex/koncis-baslinje-20261117",
+      "pr": 884,
+      "syfte": "Kort startunderlag: spara fem korta svar och låt oberoende steg planeras (K2)",
+      "status": "oppen"
+    },
+    {
+      "nummer": 333,
+      "agare": "claude",
+      "gren": "claude/l-stadning-333",
+      "pr": 886,
+      "syfte": "L-städning (K0)",
+      "status": "mergad"
+    },
+    {
+      "nummer": 334,
+      "agare": "claude",
+      "gren": "claude/mandat-tillagg-334",
+      "pr": null,
+      "syfte": "Mandattillägg: zeus_projektmandat_tillagg och zeus_projekt_mandat_tillater läser båda (K3)",
+      "status": "reserverad"
+    },
+    {
+      "nummer": 335,
+      "agare": "claude",
+      "gren": "claude/agarfragor-felklassning-335",
+      "pr": null,
+      "syfte": "Ägarfrågor med felklassning: ingen modell blir ärende, zeus_felklassning (M4 och M6)",
+      "status": "reserverad"
+    },
+    {
+      "nummer": 336,
+      "agare": "claude",
+      "gren": "claude/routning-skriva-336",
+      "pr": null,
+      "syfte": "Routningsdata i klassen skriva (M1)",
+      "status": "reserverad"
+    }
+  ],
+  "omraden": {
+    "claude": [
+      "supabase/functions/vaxel/**",
+      "supabase/functions/jev-prova/**",
+      "supabase/functions/publicera/**",
+      "supabase/functions/besok/**",
+      "supabase/functions/stripe/**",
+      "supabase/functions/stripe-webhook/**",
+      ".github/**",
+      "scripts/**",
+      "tests/db/**",
+      "docs/reviews/MIGRATION-*-DRIFT-*.md",
+      "docs/zeus/KEDJELAGE.md",
+      "docs/zeus/RESERVATIONER.json",
+      "docs/zeus/AGARBESLUT.md",
+      "tests/test_reservationer.py"
+    ],
+    "codex": [
+      "cloud/**",
+      "sites-admin/v3/src/js/59f-baslinje.js",
+      "tests/test_baseline_report_request.py",
+      "tests/test_baslinje_*.py",
+      "tests/test_kort_baslinje_*.py",
+      "sites-admin/test-kort-baslinje-*.cjs"
+    ],
+    "delade": [
+      "supabase/migrations/STATUS.json",
+      "supabase/migrations/DRIFT_JA.json",
+      "tests/db/selftest.sh",
+      "tests/test_contracts.py",
+      "docs/zeus/IDEKO.md"
+    ]
+  },
+  "uppdrag": [
+    {
+      "id": "pr-884",
+      "vad": "Kort startunderlag, migration 332",
+      "kedjesteg": "K2",
+      "byggare": "codex",
+      "granskare": "claude",
+      "lage": "PR öppen som utkast; Claude granskar exakt slutversion när Codex anger den. PR:en skriver också scripts/isolerat_prov.py, som ligger i Claudes område; anmält här",
+      "gren": "codex/koncis-baslinje-20261117",
+      "pr": 884
+    },
+    {
+      "id": "pr-883",
+      "vad": "CI: nattkörning av hela Kontrakt och paus vid röd natt, ingen migration",
+      "kedjesteg": "K0",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Klar: mergad i #883 (4c84dbb7). Nattkörning av hela Kontrakt på main 02:41 UTC och paus i auto-mergen vid röd natt; ingen delning och ingen återanvändning (Tobias 2026-11-17, docs/zeus/AGARBESLUT.md)",
+      "gren": "claude/db-jobb-delat",
+      "pr": 883
+    },
+    {
+      "id": "mig-333",
+      "vad": "L-städning, migration 333",
+      "kedjesteg": "K0",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad i #886 med DRIFT_JA (Tobias \"ja 333\", bundet till sha256 84d45727…, docs/zeus/AGARBESLUT.md). Inte i drift: driftsätts efter 330 och efter att kvittona för 326 och 327 är mergade. Uppföljning hos Claude: titeln på ägarfrågan om byggplan kortas till 180 tecken även utan varning (Qodo på #886); rättas i nästa migration som rör zeus_byggplan_ur_uppdrag",
+      "gren": "claude/l-stadning-333",
+      "pr": 886
+    },
+    {
+      "id": "kvitto-326-331",
+      "vad": "Dygnets driftkvitto för 326–331, ingen migration",
+      "kedjesteg": "K0",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Lokal, ej pushad",
+      "gren": "claude/kvitto-326-331",
+      "pr": null
+    },
+    {
+      "id": "k1",
+      "vad": "Reservationsfil, test, planen i repot, kedjeläge och idékö",
+      "kedjesteg": "K1",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext (planen nämner Codex)",
+      "lage": "Klar: mergad i #885",
+      "gren": "claude/k1-reservationer",
+      "pr": 885
+    },
+    {
+      "id": "k1b",
+      "vad": "Styrdokument: AGENTS.md som gemensam styrfil (avsnittet Gällande ordning), CLAUDE.md, docs/SAMARBETE.md, docs/zeus/ROLLER.md, docs/zeus/AGARBESLUT.md (ny), PR-mallen, en rättelserad i planen, KEDJELAGE.md, den här filen och granskningspunkten under Merge som BK-A i docs/zeus/AUTONOMI.md (Tobias 2026-11-17 cirka 22:33). Anmält här, utanför skrivområdena: en historikmärkning av meningen om att Codex samordnar i README.md, docs/OVERLAMNING.md och docs/zeus/KVALITET.md. LAGE.md ändras inte (Codex #884 ändrar den)",
+      "kedjesteg": "K1",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #887 öppen. Fristående granskning på exakt slutversion redovisas i PR:en. Rör C-listade filer; Claude mergar efter fristående granskarens GODKÄNN på exakt slutversion och grön CI, enligt Tobias beslut för just den här PR:en (docs/zeus/AGARBESLUT.md)",
+      "gren": "claude/k1b-styrdokument",
+      "pr": 887
+    }
+  ]
+}

@@ -51,7 +51,7 @@ ett flöde i Kommandobryggan, inte i beslutskön.
 
 **Merge som BK-A.** Claude, och senare Zeus verkställare, verifierar och mergar själv när alla villkor håller:
 - CI är grön på exakt head;
-- en oberoende granskare från en annan leverantör än byggaren har sagt ACK på den head (från 2026-11-16, Tobias: en fristående Claude-granskare utan byggarens kontext räcker så länge Codex är begränsat, se [SAMARBETE.md](../SAMARBETE.md));
+- en oberoende granskare har sagt ACK på den head: för större jobb (definitionen i [ROLLER.md](ROLLER.md)) motparten, alltså en granskare från en annan leverantör än byggaren (Codex granskar Claude, Claude granskar Codex); för övriga ändringar räcker en fristående granskare utan byggarens kontext (Tobias 2026-11-17, ersätter undantaget från 2026-11-16, se [AGARBESLUT.md](AGARBESLUT.md));
 - ingen skyddsregel (F36) har slagit till;
 - ingen fil i C-listan är ändrad.
 
