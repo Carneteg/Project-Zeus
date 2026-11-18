@@ -17,7 +17,7 @@ do $source332$ declare f record; p record; begin
 ('zeus_projekt_infra_kontrollera(uuid,uuid,bigint)','7f7b388a11c4401a2805865f641d2030','95649889b557c053ed327822a83fece3','{postgres=X/postgres,service_role=X/postgres}',true),
 ('zeus_projekt_infra_ta(bigint)','3ecfb39309fad4763477c7cb78591621','ed50ef70643dce4751c4017abddd4010','{postgres=X/postgres,service_role=X/postgres}',true),
 ('zeus_projekt_kontext_text(uuid,integer)','d64e4fd6b7cf942bfd8cb186aeea7c0a','db0bc9f16672a4484d460254bd0364b3','{postgres=X/postgres,service_role=X/postgres}',true),
-('zeus_projektanalys_begar(uuid,text)','f10f23d9e91327cbe404c37bb760415c','aa16e97bde35903c1ae78be4f215550c','{postgres=X/postgres}',true),
+('zeus_projektanalys_begar(uuid,text)','91090276065e6610ac4933afb5d5c927','aa16e97bde35903c1ae78be4f215550c','{postgres=X/postgres}',true),
 ('zeus_projektanalys_ur_uppdrag()','da9cd8e61a0404d028f9f06113eb591d','9f518efe4baa4aa50ac9758f620d4c48','{postgres=X/postgres}',true),
 ('zeus_uppdrag_baslinje_guard()','539f6654da1a4d42a7d547039f7197ba','ee6696460f4b9b18c2290d29803f81da','{postgres=X/postgres}',true),
 ('zeus_import_byggkontext(uuid)','ecc312e5a57bd45e13fae32ce468aab3','b22beaaae0b3fbbdbe57797403eef187','{postgres=X/postgres}',true),
@@ -1021,7 +1021,8 @@ begin
   v_mal := v_fore || coalesce(v_fort ->> 'text', '') || v_efter;  -- 319
   perform set_config('zeus.forstaelse_fn', '1', true);
   insert into agent_tasks (goal, workspace_id, budget_sek)
-  values (left(v_mal, case when v_djup then 640000 else 90000 end), (select id from zeus_workspaces where slug = 'zeus'), 50)
+  values (left(v_mal, case when v_djup then 640000 else 90000 end), (select id from zeus_workspaces where slug = 'zeus'),
+        case when mall.version>=4 and strpos(mall.text,'kort_v1')>0 then 50 end)
   returning id into v_id;
   -- 319 (Qodo 5): fortsättningens manifest sparas hos uppdraget; ur_uppdrag läser det därifrån, aldrig ur målets text.
   if jsonb_typeof(v_fort -> 'avsnitt') = 'array' then  -- 319; 328: bara med sparade avsnitt, inte med bara nekandet

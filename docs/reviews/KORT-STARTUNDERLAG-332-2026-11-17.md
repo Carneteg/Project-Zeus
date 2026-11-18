@@ -77,3 +77,7 @@ Main3dcc2473 (#883/#885/#886/#887) inmergad18nov. Konflikterna behåller både33
 Grinden kontrollerar kortformatet före rensning av ägarfält. Beslutsfrågan väljer rapportformat innan den läser rapportens fält. Proven går genom slutförandetriggern med null eller ett skalärt värde i framtidsbilden och med ett extra legacyfält i en i övrigt giltig kort rapport.
 
 Återställningen körs i en transaktion (`psql -1`). Den stoppar före ändring om korta analysuppdrag väntar eller körs, eller om en annan rapportmall har aktiverats. Mallvalet för nya analysuppdrag använder ett lås som samordnas med återställningen. Proven kontrollerar att databaskatalogen och den aktiva mallen är oförändrade vid båda stoppen.
+
+Återkontrollen lade till felkön: om ett misslyckat kort uppdrag kan köras igen stoppar återställningen. Den avbryts också direkt om en samtidig skrivning hindrar att alla lås tas.
+
+I tvåsessionsprovet väntade en analysbegäran medan återställningen höll låset. Efter återställningen skapade anropet ett legacyuppdrag med ordinarie budget. 50 kr sätts bara för ett uppdrag med aktiv kort mall.

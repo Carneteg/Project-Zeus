@@ -3,9 +3,9 @@
 -- Ingen rapport godkänns automatiskt. Befintliga mandat/globalbudget/RLS och externa godkännanden består.
 -- Nya baslinjeuppdrag får ägarens beställda 50 kr; en ny ägarskyddad RPC läser kostnadssummeringar.
 -- Isolerat test + återställning och versionsbunden granskning krävs före ordinarie driftflöde.
--- Kör hela återställningen i en transaktion (psql -1). Låsen hålls till dess slut.
+-- Kör hela återställningen i en transaktion (psql -1). Vid pågående skrivning avbryts den direkt.
 lock table public.agent_tasks, public.zeus_projektanalys, public.zeus_malprofil, public.zeus_promptmallar
- in share row exclusive mode;
+ in share row exclusive mode nowait;
 do $source332$ declare f record; p record; begin
  for f in select * from (values ('zeus_baslinje_fraga(uuid)','1a210a7d67ecba3a67cc41311e0cf2cf','029614146d0a7e0278a4049beff562bc','{postgres=X/postgres}',true),
 ('zeus_projektanalys_nekad_orsak_319(uuid,integer,text,text)','ffa7882631a8e320439ed8c1c1719b6c','9bddc24fba3c7eb3f958215c5b7599ca','{postgres=X/postgres}',false),
@@ -20,7 +20,7 @@ do $source332$ declare f record; p record; begin
 ('zeus_projekt_infra_kontrollera(uuid,uuid,bigint)','7f7b388a11c4401a2805865f641d2030','95649889b557c053ed327822a83fece3','{postgres=X/postgres,service_role=X/postgres}',true),
 ('zeus_projekt_infra_ta(bigint)','3ecfb39309fad4763477c7cb78591621','ed50ef70643dce4751c4017abddd4010','{postgres=X/postgres,service_role=X/postgres}',true),
 ('zeus_projekt_kontext_text(uuid,integer)','d64e4fd6b7cf942bfd8cb186aeea7c0a','db0bc9f16672a4484d460254bd0364b3','{postgres=X/postgres,service_role=X/postgres}',true),
-('zeus_projektanalys_begar(uuid,text)','f10f23d9e91327cbe404c37bb760415c','aa16e97bde35903c1ae78be4f215550c','{postgres=X/postgres}',true),
+('zeus_projektanalys_begar(uuid,text)','91090276065e6610ac4933afb5d5c927','aa16e97bde35903c1ae78be4f215550c','{postgres=X/postgres}',true),
 ('zeus_projektanalys_ur_uppdrag()','da9cd8e61a0404d028f9f06113eb591d','9f518efe4baa4aa50ac9758f620d4c48','{postgres=X/postgres}',true),
 ('zeus_uppdrag_baslinje_guard()','539f6654da1a4d42a7d547039f7197ba','ee6696460f4b9b18c2290d29803f81da','{postgres=X/postgres}',true),
 ('zeus_import_byggkontext(uuid)','ecc312e5a57bd45e13fae32ce468aab3','b22beaaae0b3fbbdbe57797403eef187','{postgres=X/postgres}',true),
@@ -76,9 +76,10 @@ do $stop332$ declare mall_hash text; begin
   raise exception '332: okänd aktiv baslinjemall; ingen automatisk återställning';
  end if;
  if exists(select 1 from public.agent_tasks
-           where status in ('pending','claimed','running','waiting_approval')
+           where (status in ('pending','claimed','running','waiting_approval')
+                  or (status='failed' and i_felko))
              and goal ~ '^\[TEXTLÄGE\] \[PROJEKTANALYS [0-9a-f-]{36}\] omgång [0-9]+ mall [0-9]+ \[KORT_STARTUNDERLAG_332\] ') then
-  raise exception '332: aktiva korta analysuppdrag måste avslutas före återställning';
+  raise exception '332: aktiva korta analysuppdrag och omkörningsbara korta uppdrag i felkön måste hanteras före återställning';
  end if;
  if exists(select 1 from zeus_projektanalys where rapport->>'format'='kort_v1') then
   raise exception '332: startunderlag finns; återställning kräver separat plan som bevarar underlaget'; end if;

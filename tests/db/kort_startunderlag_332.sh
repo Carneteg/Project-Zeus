@@ -74,15 +74,28 @@ rollback_stopp() {
  test "$($Q -At -d "${DB}_x" -c "select sha256 from zeus_promptmallar where namn='projekt_baseline' order by version desc limit 1")" = "$mall_fore" || fel 'återställningen ändrade aktiv mall trots stopp'
  dropdb -- "${DB}_x"
 }
-rollback_stopp "begin;
- select set_config('zeus.forstaelse_fn','1',true);
- insert into agent_tasks(goal,workspace_id)
- select '[TEXTLÄGE] [PROJEKTANALYS 00000000-0000-0000-0000-000000000032] omgång 1 mall 4 [KORT_STARTUNDERLAG_332] Prov',id
- from zeus_workspaces where slug='zeus'; commit" 'aktiva korta analysuppdrag'
+kort_uppdrag="select set_config('zeus.forstaelse_fn','1',true);
+ insert into agent_tasks(id,goal,workspace_id)
+ select '00000000-0000-0000-0000-000000000332','[TEXTLÄGE] [PROJEKTANALYS 00000000-0000-0000-0000-000000000032] omgång 1 mall 4 [KORT_STARTUNDERLAG_332] Prov',id
+ from zeus_workspaces where slug='zeus';"
+rollback_stopp "begin; $kort_uppdrag commit" 'aktiva korta analysuppdrag'
+rollback_stopp "begin; $kort_uppdrag
+ select set_config('zeus.uppdrag_fn','1',true);
+ update agent_tasks set status='failed',i_felko=true,felko_at=now(),felko_orsak='Prov'
+ where id='00000000-0000-0000-0000-000000000332';
+ savepoint fore_omkorning;
+ select set_config('request.jwt.claims','{\"role\":\"authenticated\",\"email\":\"tobias.carneteg@gmail.com\"}',true);
+ select zeus_felko_atgard('00000000-0000-0000-0000-000000000332','kor_igen');
+ do \$\$ begin
+  if not exists(select 1 from agent_tasks where id='00000000-0000-0000-0000-000000000332' and status='pending') then
+   raise exception '332: felkötestet blev inte omkörningsbart';
+  end if;
+ end \$\$;
+ rollback to fore_omkorning; commit" 'omkörningsbara korta uppdrag i felkön'
 rollback_stopp "insert into zeus_promptmallar(namn,version,text,sha256,kalla)
  select namn,version+1,text||' Senare mall.',encode(sha256(convert_to(text||' Senare mall.','UTF8')),'hex'),'Rollbackprov'
  from zeus_promptmallar where namn='projekt_baseline' order by version desc limit 1" 'okänd aktiv baslinjemall'
-echo '332 OK: rollback stoppar vid aktiva korta uppdrag och okänd aktiv mall'
+echo '332 OK: rollback stoppar vid aktiva eller omkörningsbara korta uppdrag och okänd aktiv mall'
 # De två fynden ska bli röda med den gamla grinden/triggern var för sig.
 python - "$R" >"$TMP/gammal319.sql" <<'PYCODE'
 import re,sys
@@ -117,4 +130,4 @@ $Q -d "$DB" -f "$M" >/dev/null
 prov
 schema >"$TMP/om"
 diff -u "$TMP/efter" "$TMP/om" || fel 'omkörningen gav annat schema'
-echo '332 OK: idempotens, sex stopp, mutation, exakt schema/definitioner/ACL vid rollback och samma schema vid ominstallation'
+echo '332 OK: idempotens, sju stopp, mutation, exakt schema/definitioner/ACL vid rollback och samma schema vid ominstallation'
