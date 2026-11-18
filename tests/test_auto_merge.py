@@ -62,9 +62,16 @@ class FakeGitHub:
         self.main_sha, self.jfr = "e" * 40, "ahead"
         self.main_datum = None   # committer-datum för main (v.ja_fore); None: saknas i svaret
         self.granskningar = {}
+        # Paus vid röd natt: {"schedule": nattkörningar av Kontrakt på main (senaste först)}, eller (kod, svar) för
+        # ett fel. Utan körningar har natten inte körts än: ingen paus.
+        self.natt = {}
+        self.ref = None   # svar på /git/ref/heads/main; None: grenen pekar på main_sha
 
     def get(self, path):
         self.anrop.append(("GET", path))
+        if path == "/actions/workflows/kontrakt.yml/runs?event=schedule&branch=main&per_page=1":
+            svar = self.natt.get("schedule", [])
+            return svar if isinstance(svar, tuple) else (200, {"total_count": len(svar), "workflow_runs": svar[:1]})
         if path.startswith("/contents/"):
             fil, _, ref = path[len("/contents/"):].partition("?ref=")
             if fil not in self.innehall:
@@ -75,7 +82,11 @@ class FakeGitHub:
             return 200, (self.granskningar.get(path.split("?")[0], []) if "page=1" in path else [])
         if "/files" in path:
             return 200, self.filer if "page=1" in path else []
-        if path == "/commits/main":
+        if path == "/git/ref/heads/main":
+            if self.ref is not None:
+                return self.ref
+            return 200, {"ref": "refs/heads/main", "object": {"type": "commit", "sha": self.main_sha}}
+        if path == "/commits/" + self.main_sha:
             if self.main_datum is None:
                 return 200, {"sha": self.main_sha}
             return 200, {"sha": self.main_sha, "commit": {"committer": {"date": self.main_datum}}}
@@ -805,7 +816,7 @@ class Workflow(unittest.TestCase):
 
     def test_minimala_rattigheter_och_concurrency(self):
         perms = re.search(r"^permissions:\n((?:  .*\n)+)", self.wf, re.M).group(1)
-        self.assertEqual(perms, "  contents: write\n  pull-requests: write\n  checks: read\n")
+        self.assertEqual(perms, "  contents: write\n  pull-requests: write\n  checks: read\n  actions: read\n")
         self.assertRegex(self.wf, r"concurrency:\n  group: zeus-agarbeslut\n  cancel-in-progress: false")
         self.assertIn("if: github.ref == 'refs/heads/main'", self.wf)
         self.assertIn("persist-credentials: false", self.wf)
@@ -1258,6 +1269,216 @@ class SeriellUppdatering(unittest.TestCase):
         gh, skriv, z, ut = kor(pr(mergeable_state="behind"), gren=gren)
         self.assertEqual(len(gren.uppdaterad), 1)
         self.assertIn(v.UPPDATERAD, ut)
+
+
+def natt(id_, slut, event="schedule", timmar=10, **kw):
+    """En avslutad körning av Kontrakt på main, så många timmar före NU."""
+    r = {"id": id_, "event": event, "head_branch": "main", "status": "completed", "conclusion": slut,
+         "head_sha": "%040x" % id_, "run_attempt": 1,
+         "html_url": "https://github.com/Carneteg/Project-Zeus/actions/runs/%d" % id_,
+         "created_at": (NU - datetime.timedelta(hours=timmar)).isoformat().replace("+00:00", "Z")}
+    r.update(kw)
+    return r
+
+
+MAIN = "e" * 40   # FakeGitHub.main_sha
+EFTER_INFORANDET = v.NATT_INFORD_SENAST + datetime.timedelta(hours=1)
+
+
+class PausVidRodNatt(unittest.TestCase):
+    """Tobias 2026-11-17 "883 Ja, paus vid röd natt": är den senaste nattkörningen på main inte klar och grön mergar
+    auto-mergen inget och tar inte in main någonstans. Fail-closed vid API-fel."""
+
+    def kor(self, natten, p=None, nu=NU, jfr=None):
+        gh, skriv, z = FakeGitHub(p), FakeGitHub(p), FakeZeus()
+        gh.natt = natten
+        if jfr is not None:
+            orig = gh.get
+
+            def get(path):
+                m = re.match(r"^/compare/([0-9a-f]{40})\.\.\.([0-9a-f]{40})$", path)
+                return jfr(m.group(1), m.group(2)) if m else orig(path)
+            gh.get = get
+        gren = TurGren({551: (p or pr())["head"]["sha"]})
+        ut = io.StringIO()
+        with contextlib.redirect_stdout(ut):
+            kod = am.kor(gh, skriv, z, gren, nu, v.Tur())
+        return kod, skriv, gren, ut.getvalue()
+
+    def assert_mergad(self, natten, **kw):
+        kod, skriv, gren, ut = self.kor(natten, **kw)
+        self.assertEqual((kod, len(skriv.puts())), (0, 1), ut)
+        self.assertNotIn("paus", ut.split("auto-mergad")[0].replace("ingen paus", ""))
+        return ut
+
+    def assert_pausad(self, natten, **kw):
+        kod, skriv, gren, ut = self.kor(natten, **kw)
+        self.assertEqual(skriv.puts(), [], ut)
+        self.assertEqual([a for a in skriv.anrop if a[0] != "GET"], [])
+        # Ingen intagning av main heller: en PR som ligger efter main rörs inte.
+        kod2, skriv2, gren2, ut2 = self.kor(natten, pr(mergeable_state="behind"), **kw)
+        self.assertEqual((gren2.uppdaterad, skriv2.puts()), ([], []), ut2)
+        self.assertIn("ingen automatisk merge och ingen intagning av main", ut)
+        return ut
+
+    def test_rod_natt_pausar(self):
+        for slut in ("failure", "cancelled", "timed_out", "startup_failure", None):
+            with self.subTest(slut=slut):
+                ut = self.assert_pausad({"schedule": [natt(7, slut)]})
+                self.assertIn("paus vid röd natt: körning 7", ut)
+
+    def test_gron_natt_ger_ingen_paus(self):
+        ut = self.assert_mergad({"schedule": [natt(7, "success")]})
+        self.assertIn("natten är grön (körning 7)", ut)
+
+    def test_ingen_natt_an_ger_ingen_paus_och_loggas(self):
+        ut = self.assert_mergad({"schedule": []})
+        self.assertIn("har ännu inte körts", ut)
+
+    def test_api_fel_pausar(self):
+        for svar in ((500, {}), (404, {"message": "Not Found"}), (200, {}), (200, {"workflow_runs": None}),
+                     (200, []), (200, {"workflow_runs": [None]}),
+                     (200, {"workflow_runs": [natt(7, "success", event="push")]}),
+                     (200, {"workflow_runs": [natt(7, "success", head_branch="annan")]}),
+                     (200, {"workflow_runs": [natt(7, "success", status="in_progress")]}),
+                     (200, {"workflow_runs": [natt(7, "success", id="7")]})):
+            with self.subTest(svar=svar):
+                self.assert_pausad({"schedule": svar})
+
+    def test_undantag_vid_lasning_pausar(self):
+        gh, skriv, z = FakeGitHub(), FakeGitHub(), FakeZeus()
+
+        def get(path):
+            if path.startswith("/actions/"):
+                raise OSError("nätet")
+            return FakeGitHub.get(gh, path)
+        gh.get = get
+        with contextlib.redirect_stdout(io.StringIO()) as ut:
+            am.kor(gh, skriv, z, None, NU, v.Tur())
+        self.assertEqual(skriv.puts(), [])
+        self.assertIn("nattens läge kunde inte läsas (OSError", ut.getvalue())
+
+    def test_natten_lases_med_ratt_fraga(self):
+        """En fråga om nattkörningarna, utan statusfilter (M1) och bara schedule (B1), och en jämförelse med main."""
+        gh = FakeGitHub()
+        gh.natt = {"schedule": [natt(7, "success")]}
+        self.assertFalse(v.nattlage(gh, NU)[0])
+        self.assertEqual([a[1] for a in gh.anrop if a[0] == "GET"], [
+            "/git/ref/heads/main",
+            "/actions/workflows/kontrakt.yml/runs?event=schedule&branch=main&per_page=1",
+            "/compare/%040x...%s" % (7, MAIN)])
+
+    def test_b1_omkord_rod_natt_haver_pausen(self):
+        """B1: en omkörning av den röda nattkörningen i GitHub (samma körning, nytt försök) som blir grön häver."""
+        ut = self.assert_mergad({"schedule": [natt(7, "success", run_attempt=2)]})
+        self.assertIn("natten är grön (körning 7)", ut)
+        ut = self.assert_pausad({"schedule": [natt(7, "failure", run_attempt=3)]})
+        self.assertIn("pausen hävs av nästa gröna nattkörning, eller när Tobias kör om den röda nattkörningen", ut)
+
+    def test_m1_pagaende_omkorning_eller_ny_natt_pausar(self):
+        """M1: medan den senaste nattkörningen körs om eller körs för första gången räknas ingen äldre natt."""
+        for status in ("in_progress", "queued", "waiting", "pending", "requested", "action_required"):
+            for forsok in (1, 2):
+                with self.subTest(status=status, forsok=forsok):
+                    ut = self.assert_pausad({"schedule": [natt(7, None, status=status, run_attempt=forsok)]})
+                    self.assertIn("nattkörning 7 pågår eller köar (%s, försök %d)" % (status, forsok), ut)
+                    self.assertIn("hävs när den blir klar och grön", ut)
+        # Oklart läge: paus (fail-closed).
+        for falt in ({"status": None}, {"status": 3}, {"status": ""}, {"run_attempt": None}, {"run_attempt": 0},
+                     {"run_attempt": True}, {"run_attempt": "1"}):
+            with self.subTest(falt=falt):
+                ut = self.assert_pausad({"schedule": [natt(7, "success", **falt)]})
+                self.assertIn("nattens läge kunde inte läsas", ut)
+
+    def test_l1_for_gammal_natt_pausar(self):
+        """L1: en grön natt äldre än v.NATT_MAX_ALDER (50 timmar) räknas inte; natten har slutat gå."""
+        self.assertEqual(v.NATT_MAX_ALDER, datetime.timedelta(hours=50))
+        self.assert_mergad({"schedule": [natt(7, "success", timmar=49)]})
+        self.assert_mergad({"schedule": [natt(7, "success", timmar=50)]})
+        for timmar in (50.01, 72, 24 * 30):
+            with self.subTest(timmar=timmar):
+                ut = self.assert_pausad({"schedule": [natt(7, "success", timmar=timmar)]})
+                self.assertIn("ingen nattkörning på 50 timmar (senaste: körning 7)", ut)
+                self.assertIn("pausen hävs av nästa gröna nattkörning", ut)
+                for text in ("kör om", "manuell", "workflow_dispatch"):
+                    self.assertNotIn(text, ut)
+
+    def test_l3_raden_vid_rod_natt_namnger_jobben_och_korningen(self):
+        ut = self.assert_pausad({"schedule": [natt(7, "failure")]})
+        self.assertIn("en röd natt i vilket jobb som helst i Kontrakt (python, sites, databas, vaxel) pausar", ut)
+        self.assertIn("https://github.com/Carneteg/Project-Zeus/actions/runs/7", ut)
+        for text in ("manuell", "workflow_dispatch"):
+            self.assertNotIn(text, ut)
+
+    def test_m1b_main_las_entydigt_ur_refs_heads(self):
+        """M1' b: main-headen läses ur refs/heads/main; fel eller oväntad form ger paus."""
+        gron = {"schedule": [natt(7, "success")]}
+        for ref in ((404, {}), (500, None), (200, []), (200, {"ref": "refs/tags/main", "object": {"type": "commit",
+                                                                                                  "sha": MAIN}}),
+                    (200, {"ref": "refs/heads/main", "object": {"type": "tag", "sha": MAIN}}),
+                    (200, {"ref": "refs/heads/main", "object": {"type": "commit", "sha": "main"}}),
+                    (200, {"ref": "refs/heads/main"})):
+            with self.subTest(ref=ref):
+                gh, skriv, z = FakeGitHub(), FakeGitHub(), FakeZeus()
+                gh.natt, gh.ref = gron, ref
+                with contextlib.redirect_stdout(io.StringIO()) as ut:
+                    am.kor(gh, skriv, z, TurGren({551: R}), NU, v.Tur())
+                self.assertEqual(skriv.puts(), [])
+                self.assertIn("refs/heads/main", ut.getvalue())
+        # Inget anrop använder namnet main som revision.
+        gh = FakeGitHub()
+        gh.natt = {"schedule": [natt(7, "failure")]}
+        v.nattlage(gh, NU)
+        self.assertFalse([a for a in gh.anrop if re.search(r"(\.\.\.|/commits/)main\b", a[1])], gh.anrop)
+
+    def test_m1b_main_ror_sig_och_gron_igen_anvander_sha(self):
+        gh = FakeGitHub()
+        gh.main_datum = startad(5)
+        self.assertIsNotNone(v._main_rorde(gh))
+        self.assertIn(("GET", "/commits/" + MAIN), gh.anrop)
+        self.assertNotIn(("GET", "/commits/main"), gh.anrop)
+        # git/ref misslyckas: ingen tid, bara ja-tiden räknas (som förut).
+        gh = FakeGitHub()
+        gh.main_datum, gh.ref = startad(5), (500, {})
+        self.assertIsNone(v._main_rorde(gh))
+        self.assertFalse([a for a in gh.anrop if a[1].startswith("/commits/")])
+        # gron_igen: main läses ur refs/heads/main; fel ger att pausen står kvar.
+        lage = {"pausade": [{"id": 1, "pr_nummer": 551, "merge_sha": MERGE}]}
+        gh = FakeGitHub()
+        gh.ref = (404, {})
+        self.assertEqual(am.gron_igen(gh, FakeZeus(), lage), ["main kunde inte läsas (refs/heads/main); pausen står kvar"])
+        gh = FakeGitHub()
+        am.gron_igen(gh, FakeZeus(), lage)
+        self.assertIn(("GET", "/compare/%s...%s" % (MERGE, MAIN)), gh.anrop)
+        self.assertNotIn(("GET", "/commits/main"), gh.anrop)
+
+    def test_m1_natten_maste_vara_schedule_och_finnas_pa_main(self):
+        gron = {"schedule": [natt(7, "success")]}
+        for status in ("diverged", "behind"):
+            with self.subTest(status=status):
+                self.assert_pausad(gron, jfr=lambda bas, topp, s=status: (200, {"status": s}))
+        self.assert_pausad(gron, jfr=lambda bas, topp: (500, {}))
+        self.assert_pausad({"schedule": [natt(7, "success", event="workflow_dispatch")]})
+        self.assert_pausad({"schedule": [natt(7, "success", head_sha="inte-en-sha")]})
+
+    def test_l1_ingen_natt_ger_paus_efter_inforandet(self):
+        self.assert_mergad({}, nu=v.NATT_INFORD_SENAST - datetime.timedelta(minutes=1))
+        ut = self.assert_pausad({}, nu=EFTER_INFORANDET)
+        self.assertIn("ingen nattkörning på main efter 2026-11-24", ut)
+        self.assert_pausad({"schedule": []}, nu=EFTER_INFORANDET + datetime.timedelta(days=30))
+        # Bara en grön nattkörning häver den pausen.
+        self.assert_mergad({"schedule": [natt(8, "success", created_at="2026-11-24T00:30:00Z")]},
+                           nu=EFTER_INFORANDET)
+
+    def test_l1_datumet_ar_fast_och_nara(self):
+        self.assertEqual(v.NATT_INFORD_SENAST, datetime.datetime(2026, 11, 24, tzinfo=datetime.timezone.utc))
+
+    def test_utan_kandidater_lases_natten_inte(self):
+        gh, skriv, z = FakeGitHub(), FakeGitHub(), FakeZeus()
+        z.kandidater = lambda: []
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(am.kor(gh, skriv, z, None, NU, v.Tur()), 0)
+        self.assertFalse([a for a in gh.anrop if a[1].startswith("/actions/")])
 
 
 if __name__ == "__main__":

@@ -1,5 +1,10 @@
 # Kort startunderlag, kandidat 332 — 17 november 2026
 
+## Driftavstämning 18 november: Mingle är fortfarande blockerat
+
+Bilden i beslutskön stämmer med databasen: noll sparade rapporter, aktiv legacy-mall v3 och ingen driftsatt332. Senaste ja04:12UTC gav uppdrag86897c14, avslutat04:15 men nekat för saknat filcitat i nulage.anvandare_marknad.05:20 svensk tid skapades frågan igen. Föregående försök nekades på adminsidans citat. Tekniskt nekande får inte kräva ännu ett affärs-ja.332 ersätter rapportformatet men deduplicerar inte270-frågan; den delen måste samordnas med Claude och verifieras separat. K2 är inte klart förrän Mingle har en sparad rapport och frågan slutar återkomma. Produktionsdata har bara lästs.
+
+
 Tobias: ”Jag tycker inte att baslinjerapporterna skall vara stora och långa utan mer koncista och konkreta … vad som är byggt, vad som skall byggas. Vem som är kund, vad man skall tjäna pengar och hur … skall ändå projektet påbörjas så kompletterar jag”. Genomförande beställt med ”ja kör på att ändra detta”. Codex bygger denna avgränsade kandidat. Claude är underrättad i #143 och behåller projektets övriga samordning.
 
 ## Beteendet
@@ -56,3 +61,5 @@ Supabase-provgren skapad: ktjixqitcnpsekfmxhww, datalös historisk 217-bas. Reco
 Automatisk godkännandegranskning avvisade återstående breda historiska replaypaket7, även med en spärr som kräver just den tomma testbasen. Tobias har fått en uttrycklig fråga om de återstående 34 historiska delarna, kandidat/rollback och borttagning av denna provgren. Inga fler native-skrivningar görs innan svaret kommer. Detta är en verktygsgranskning av exakta databasändringar, inte identitetsverifiering. Produktionsdatabasen har inte ändrats.
 
 Efter versionsrättningen är hela `kort_startunderlag_332.sh` godkänt på en ny PG16-bas byggd från main: aktiv mall3 och 318 19/19 före; start31/31, avsikt13/13, import22/22, inga nya röda i318/319/328, idempotens, fyra stopp, mutationer, exakt rollback av schema/definitioner/ACL och ominstallation. Det är lokal CI-reproduktion med lokala Supabase-stubbar, inte nativebevis. Fem riktade Pythonprov är också gröna.
+
+Main3dcc2473 (#883/#885/#886/#887) inmergad18nov. Konflikterna behåller både332 och333 i uppskjuten ordning. Fullt PG16-prov från ren main-bas med333 installerad före332 är grönt:31/31,13/13,22/22, inga nya röda318/319/328, idempotens, fyra stopp, mutationer samt exakt schema/definitioner/ACL vid återställning och ominstallation. Detta är lokal verifiering med Supabase-stubbar, inte nativebevis eller bevis för att Mingle i drift är avblockerat. Riktade Pythonprov:3268/8,3338/8,kortbaslinje5/5,reservationer61OK med1överhoppat.
