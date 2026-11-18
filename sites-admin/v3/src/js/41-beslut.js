@@ -174,6 +174,7 @@ function baslinjeVarde(v){
 // Hela rapporten: framtidsbilden, gapet, rapporten med varje påstående och dess filcitat, och databasens intäkt.
 function baslinjeRapportHtml(a){
  const rap=a.rapport&&typeof a.rapport==='object'?a.rapport:{};
+ if(rap.format==='kort_v1')return baslinjeKortHtml(a,rap);
  let h='<p class="dampad">Baslinje '+esc(String(a.analys_id||'').slice(0,8))+'… · version '+esc(a.version)+' · omgång '+esc(a.omgang)
   +' · '+esc(a.citat)+' prövade filcitat'+(a.projekt?' · '+esc(a.projekt):'')+'</p>';
  h+='<div class="cockpit-sektion">Framtidsbild (förslag)</div>'+baslinjeVarde(a.framtid);
@@ -186,6 +187,31 @@ function baslinjeRapportHtml(a){
   h+=baslinjeVarde(Object.fromEntries(Object.entries(rap).filter(([k])=>k!=='format')));
  }
  return h+'<div class="cockpit-sektion">Intäkt (databasen)</div>'+baslinjeVarde(a.intakt_db);
+}
+function baslinjeKortHtml(a,r){
+ const f=a.framtid||{},im=f.intaktsmodell||{};
+ const sek=v=>typeof v==='number'?esc(String(v))+' kr':'Ej fastställt';
+ const sektion=(rubrik,innehall)=>'<section class="kort-baslinje"><h3>'+rubrik+'</h3>'+innehall+'</section>';
+ let h='<p><b>'+esc(r.projektets_namn||a.projekt||'Startunderlag')+'</b> · version '+esc(a.version)+'</p>';
+ h+='<p class="dampad">Planeringen följer projektets mandat. Beslutsfrågan visar om projektet behöver Proceed före byggplanen. Detta är inget godkännande av publicering eller kundkontakt.</p>';
+ const byggt=Array.isArray(r.nulage?.finns)?r.nulage.finns:[];
+ h+=sektion('Vad är byggt?','<ul>'+byggt.map(x=>'<li>'+esc(x?.text||'')+'</li>').join('')+'</ul>');
+ h+=sektion('Vad ska byggas härnäst?',baslinjeVarde(r.action_plan));
+ h+=sektion('Vem är kunden?','<p>'+esc(f.malkund||'Okänt – kompletteras')+'</p>');
+ h+=sektion('Hur tjänar projektet pengar?','<p>'+esc(im.vem_betalar||'Okänt – kompletteras')+' · '
+  +esc(im.for_vad||'Okänt – kompletteras')+' · '+esc(im.pris_ungefar||'Okänt – kompletteras')+'</p>'
+  +'<p>Intäktsmål: 3 månader '+sek(f.intakt_3m_sek)+', 12 månader '+sek(f.intakt_12m_sek)+'.</p>');
+ h+=sektion('Vad behöver kompletteras?',baslinjeVarde(r.oppna_fragor));
+ return h+baslinjeKostnadHtml(a.kostnad)+'<details><summary>Källor och stegens beroenden</summary>'+baslinjeVarde(r.nulage)
+  +baslinjeVarde(a.gap)+'</details><p>Verifierad intäkt hämtas från databasen.</p>'+baslinjeVarde(a.intakt_db);
+}
+function baslinjeKostnadHtml(k){
+ const sek=v=>typeof v==='number'&&Number.isFinite(v)?esc(v.toFixed(2))+' kr':'Ej bokfört';
+ if(!k||typeof k!=='object')return '<p class="dampad">Rapportkostnad: uppgift saknas.</p>';
+ return '<p>Rapportkostnad: modell '+sek(k.modell_sek)+', körning '+sek(k.actions_sek)+'. Summa '+sek(k.summa_sek)
+  +'. Uppdragets budget '+sek(k.budget_sek)+'.</p>'
+  +'<p class="dampad">Kostnaden läses från Växeln och körningarnas kvitton. Uppdragets egen bokföring: '
+  +sek(k.uppdrag_bokford_sek)+'.</p>';
 }
 // Läser rapporten för frågan med ägarens session. Först när den har visats släpps Ja på kortet.
 async function oppnaBaslinjeRapport(id){
@@ -201,6 +227,12 @@ async function oppnaBaslinjeRapport(id){
  if(!rad){
   if(kropp)kropp.innerHTML='<p role="alert">Rapporten kunde inte läsas'+(fel?' ('+esc(fel)+')':'')+'. Proceed (Ja) släpps inte förrän den har lästs; Adjust (Nej) kan du svara ändå.</p>';
   return false;
+ }
+ if(rad.rapport?.format==='kort_v1'){
+  try{
+   const {data,error}=await sb.rpc('zeus_baslinje_kostnad_332',{p_analys:rad.analys_id});
+   if(!error&&data&&typeof data==='object'&&!Array.isArray(data))rad.kostnad=data;
+  }catch{/* En saknad kostnadsuppgift ändrar inte rapportens innehåll. */}
  }
  if(kropp)kropp.innerHTML=baslinjeRapportHtml(rad);
  beslutRapportLast.add(id);
