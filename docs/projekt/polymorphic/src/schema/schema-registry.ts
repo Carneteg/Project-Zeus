@@ -15,6 +15,15 @@ import { DNA_WORKSPACE_JSON_SCHEMA } from "./dna-workspace.schema";
 
 export { DNA_WORKSPACE_JSON_SCHEMA };
 
+const EXPECTED_SCHEMA_ID =
+  "https://zeus.local/polymorphic/dna-workspace/2.0.0";
+
+if (DNA_WORKSPACE_JSON_SCHEMA.$id !== EXPECTED_SCHEMA_ID) {
+  throw new Error(
+    `Internal schema registry $id mismatch: ${DNA_WORKSPACE_JSON_SCHEMA.$id}`,
+  );
+}
+
 const REQUIRED_TOP_KEYS = [
   "schemaVersion",
   "metadata",
@@ -68,11 +77,11 @@ export function validateStructure(raw: unknown): ValidationIssue[] {
     }
   }
 
-  if ("schemaVersion" in obj && obj.schemaVersion !== "2.0.0") {
+  if ("schemaVersion" in obj && obj["schemaVersion"] !== "2.0.0") {
     issues.push(
       issue(
         "DNA_SCHEMA_INVALID",
-        `Unsupported schemaVersion: ${String(obj.schemaVersion)} (canonical is 2.0.0)`,
+        `Unsupported schemaVersion: ${String(obj["schemaVersion"])} (canonical is 2.0.0)`,
         "/schemaVersion",
       ),
     );
@@ -100,23 +109,35 @@ export function validateStructure(raw: unknown): ValidationIssue[] {
     }
   }
 
-  if (
-    "seedData" in obj &&
-    (obj.seedData === null ||
-      typeof obj.seedData !== "object" ||
-      Array.isArray(obj.seedData))
-  ) {
-    issues.push(
-      issue(
-        "DNA_SCHEMA_INVALID",
-        "seedData must be an object keyed by entityId",
-        "/seedData",
-      ),
-    );
+  if ("seedData" in obj) {
+    const seed = obj["seedData"];
+    if (seed === null || typeof seed !== "object" || Array.isArray(seed)) {
+      issues.push(
+        issue(
+          "DNA_SCHEMA_INVALID",
+          "seedData must be an object keyed by entityId",
+          "/seedData",
+        ),
+      );
+    } else {
+      for (const [key, val] of Object.entries(
+        seed as Record<string, unknown>,
+      )) {
+        if (!Array.isArray(val)) {
+          issues.push(
+            issue(
+              "DNA_SCHEMA_INVALID",
+              `seedData.${key} must be an array`,
+              `/seedData/${key}`,
+            ),
+          );
+        }
+      }
+    }
   }
 
   if ("metadata" in obj) {
-    const meta = obj.metadata;
+    const meta = obj["metadata"];
     if (meta === null || typeof meta !== "object" || Array.isArray(meta)) {
       issues.push(
         issue(
@@ -139,20 +160,6 @@ export function validateStructure(raw: unknown): ValidationIssue[] {
         }
       }
     }
-  }
-
-  // Cross-check registry knows this schema document version
-  if (
-    DNA_WORKSPACE_JSON_SCHEMA.$id !==
-    "https://zeus.local/polymorphic/dna-workspace/2.0.0"
-  ) {
-    issues.push(
-      issue(
-        "DNA_SCHEMA_INVALID",
-        "Internal schema registry $id mismatch",
-        "/$id",
-      ),
-    );
   }
 
   return issues;
