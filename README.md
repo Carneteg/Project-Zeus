@@ -237,7 +237,7 @@ Skilj alltid mellan kod på `main`, genomförda migrationer, aktiv worker och ve
 - Överordnad styrregel för vem som beslutar: `docs/zeus/AUTONOMI.md`.
 - Styrande mål och mandat: `docs/ZEUS-UPPDRAG.md`.
 - Installation av projektbygge, publicering och försäljning: `docs/projekt/INSTALLATION.md`.
-- **Polymorphic — kanoniska masterfiler:** läs och följ varje gång under [`docs/projekt/polymorphic/`](docs/projekt/polymorphic/) (README där listar läsordningen). Masterdokument, granskningslogg, luckstängning/bevisplan och luckstängningens granskningslogg. Styrdokument / roadmap; produktbygge väntar Tobias ja.
+- **Polymorphic — kanoniska masterfiler:** läs och följ varje gång under [`docs/projekt/polymorphic/`](docs/projekt/polymorphic/) (README där listar läsordningen). Masterdokument, granskningslogg, luckstängning/bevisplan. **Kod och DNA-baslinje ligger i Polymorphics eget GitHub-repo** (inte i Zeus); MVP byggs inte i Hercules. Produktbygge väntar Tobias ja.
 - Projektvyns kontrakt: `docs/specs/PROJEKTVY.md`.
 - Modellroller, bygg-/granskningsloop och isolerade projektceller: [`docs/specs/MODELLROLLER-OCH-PROJEKTISOLERING.md`](docs/specs/MODELLROLLER-OCH-PROJEKTISOLERING.md).
 - Vad Zeus kan, nivå för nivå (beskrivet, kodat, testat lokalt, i drift, verifierat i drift): [`docs/KAPACITETSREGISTER.md`](docs/KAPACITETSREGISTER.md).

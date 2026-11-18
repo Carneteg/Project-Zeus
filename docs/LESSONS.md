@@ -1,5 +1,11 @@
 # Lessons ledger
 
+2026-11-18, Polymorphic separat repo (Tobias): DNA-baslinje (`dna-schema.ts`,
+`CLAUDE.md`, compiler, control-plane) hör hemma i Polymorphics **eget** GitHub-repo,
+inte i Zeus. Zeus har bara masterfiler + pekare under `docs/projekt/polymorphic/`.
+MVP byggs **inte** i Hercules. Cursor-token kan varken skapa eller nå
+`zeus-projekt/polymorphic*`; vänta repo-URL och push-rätt innan kod pushas.
+
 2026-11-18, Polymorphic kanonfiler (Tobias): fyra filer under
 `docs/projekt/polymorphic/` är kanoniska masterfiler. Läs och följ dem varje
 gång Polymorphic berörs; kravet står i mappens README och i rot-README.

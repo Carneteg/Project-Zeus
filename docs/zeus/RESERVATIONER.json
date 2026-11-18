@@ -193,11 +193,11 @@
     },
     {
       "id": "polymorphic-masterfiler-20261118",
-      "vad": "Tobias: fyra kanoniska Polymorphic-filer (Masterdokument, Granskningslogg, Luckstängning/Bevisplan, Granskningslogg_Luckstängning); README kräver läs+följ varje gång. Drive-mapp som källa. Kopior under docs/projekt/polymorphic/. Inget produktbygge i denna PR",
+      "vad": "Tobias: kanoniska Polymorphic-masterfiler i Zeus; DNA-baslinje+CLAUDE i separat Polymorphic-repo (ej Hercules). README kräver läs+följ varje gång. Inget produktbygge i denna PR",
       "kedjesteg": "undantag (ägarbeslut / Polymorphic-styrdokument)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #896 öppen (utökad kanonlista + README). Bygge enligt filerna väntar Tobias ja (IDEKO 25) efter #894",
+      "lage": "PR #896: Zeus-pekare uppdaterad. DNA-träd redo lokalt (/agent/repos/Polymorphic) men push blockerad tills Tobias ger repo-URL + Cursor-åtkomst. Bygge väntar IDEKO 25-ja",
       "gren": "cursor/polymorphic-masterfiler-1915",
       "pr": 896
     }
