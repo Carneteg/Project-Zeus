@@ -19,6 +19,7 @@ begin
 end $kalla334r$;
 
 drop function if exists public.zeus_selftest_mandat_tillagg_334();
+drop function if exists public.zeus_projektmandat_tillagg_lagg(uuid, text[], text);
 drop function if exists public.zeus_projektmandat_tillagg_lagg(uuid, text[], numeric, numeric, numeric, text);
 drop trigger if exists zeus_projektmandat_tillagg_guard on public.zeus_projektmandat_tillagg;
 drop function if exists public.zeus_projektmandat_tillagg_guard();
@@ -44,7 +45,8 @@ begin
   if to_regclass('public.zeus_projektmandat_tillagg') is not null then
     raise exception 'zeus_spärr: 334-återställning efterkontroll: tabellen finns kvar';
   end if;
-  if to_regprocedure('public.zeus_projektmandat_tillagg_lagg(uuid,text[],numeric,numeric,numeric,text)') is not null
+  if to_regprocedure('public.zeus_projektmandat_tillagg_lagg(uuid,text[],text)') is not null
+     or to_regprocedure('public.zeus_projektmandat_tillagg_lagg(uuid,text[],numeric,numeric,numeric,text)') is not null
      or to_regprocedure('public.zeus_selftest_mandat_tillagg_334()') is not null then
     raise exception 'zeus_spärr: 334-återställning efterkontroll: 334-funktioner finns kvar';
   end if;

@@ -52,20 +52,26 @@ class Migration334(unittest.TestCase):
 
     def test_acl(self):
         self.assertIn(
-            "grant execute on function public.zeus_projektmandat_tillagg_lagg(uuid, text[], numeric, numeric, numeric, text)\n  to authenticated;",
+            "grant execute on function public.zeus_projektmandat_tillagg_lagg(uuid, text[], text)\n  to authenticated;",
             MIG,
         )
         self.assertIn(
-            "revoke all on function public.zeus_projektmandat_tillagg_lagg(uuid, text[], numeric, numeric, numeric, text)\n  from public, anon, service_role;",
+            "revoke all on function public.zeus_projektmandat_tillagg_lagg(uuid, text[], text)\n  from public, anon, service_role;",
             MIG,
         )
         self.assertIn("grant execute on function public.zeus_projekt_mandat_tillater(uuid, text) to authenticated, service_role;", MIG)
         self.assertIn("grant select on public.zeus_projektmandat_tillagg to authenticated, service_role;", MIG)
         self.assertIn("revoke all on function public.zeus_selftest_mandat_tillagg_334()\n  from public, anon, authenticated, service_role;", MIG)
+        # Handling-only: create table har inga budgetkolumner (133 höjer budget); drop städar ev. kandidat.
+        create = MIG.split("create table if not exists public.zeus_projektmandat_tillagg", 1)[1]
+        create = create.split(");", 1)[0]
+        self.assertNotIn("budget_", create)
+        self.assertIn("drop column if exists budget_bygge_sek", MIG)
 
     def test_aterstallningen(self):
         self.assertIn("drop table if exists public.zeus_projektmandat_tillagg;", ATER)
         self.assertIn("drop function if exists public.zeus_selftest_mandat_tillagg_334();", ATER)
+        self.assertIn("drop function if exists public.zeus_projektmandat_tillagg_lagg(uuid, text[], text);", ATER)
         self.assertIn("drop function if exists public.zeus_projektmandat_tillagg_lagg(uuid, text[], numeric, numeric, numeric, text);", ATER)
         # 073:s kropp ordagrant.
         self.assertIn(

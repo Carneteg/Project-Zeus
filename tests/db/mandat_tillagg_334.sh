@@ -27,9 +27,10 @@ tillater_md5() {
   $Q -At -d "$1" -c "select md5(pg_get_functiondef('zeus_projekt_mandat_tillater(uuid,text)'::regprocedure))"
 }
 objekt() {
-  $Q -At -d "$1" -c "select (to_regclass('public.zeus_projektmandat_tillagg') is not null)
-    || '/' || (to_regprocedure('public.zeus_projektmandat_tillagg_lagg(uuid,text[],numeric,numeric,numeric,text)') is not null)
-    || '/' || (to_regprocedure('public.zeus_selftest_mandat_tillagg_334()') is not null)"
+  # Explicit t/f — PG kan annars skriva false/true och fälla strängjämförelsen.
+  $Q -At -d "$1" -c "select case when to_regclass('public.zeus_projektmandat_tillagg') is not null then 't' else 'f' end
+    || '/' || case when to_regprocedure('public.zeus_projektmandat_tillagg_lagg(uuid,text[],text)') is not null then 't' else 'f' end
+    || '/' || case when to_regprocedure('public.zeus_selftest_mandat_tillagg_334()') is not null then 't' else 'f' end"
 }
 
 test "$(sjalvtest "$DB")" = "10/10" || fel "självtest före återställning: $(sjalvtest "$DB")"

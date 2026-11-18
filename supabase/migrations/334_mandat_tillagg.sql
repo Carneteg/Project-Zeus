@@ -3,8 +3,9 @@
 -- Problemet: zeus_projektmandat tar bara INSERT (073, spärr 122). Ett projekt med tomt mandat
 -- (t.ex. Mingle efter import) kan inte få nya handlingar utan en ny mekanism.
 --
--- Lösning: ny tabell zeus_projektmandat_tillagg (bara INSERT). zeus_projekt_mandat_tillater läser
--- basmandat och tillägg. Ägaren lägger tillägg via zeus_projektmandat_tillagg_lagg (is_admin).
+-- Lösning: ny tabell zeus_projektmandat_tillagg (bara INSERT) för handlingar. Byggbudget höjs
+-- som förut via 133 (zeus_projekt_hoj_budget); 334 blandar inte in budget. zeus_projekt_mandat_tillater
+-- läser basmandat och tillägg. Ägaren lägger tillägg via zeus_projektmandat_tillagg_lagg (is_admin).
 -- Migrationen skapar mekanismen; den för inte in Mingles mandat (det sker efter drift-ja och
 -- ägarens klick). Inga befintliga rader tas bort eller skrivs över.
 --
@@ -51,18 +52,18 @@ create table if not exists public.zeus_projektmandat_tillagg (
     check (mandat <> '{}'::text[]
            and array_position(mandat, null) is null
            and mandat <@ array['publicera', 'organiskt', 'annonser', 'salja']::text[]),
-  budget_bygge_sek numeric(10,2) check (budget_bygge_sek is null or budget_bygge_sek >= 0),
-  budget_verktyg_sek numeric(10,2) check (budget_verktyg_sek is null or budget_verktyg_sek >= 0),
-  budget_annonser_sek numeric(10,2) check (budget_annonser_sek is null or budget_annonser_sek >= 0),
   kommentar text check (kommentar is null or length(kommentar) between 1 and 2000),
   skapad_av text not null default 'agaren',
-  godkand_at timestamptz not null default now(),
-  check (not ('annonser' = any(mandat)) or coalesce(budget_annonser_sek, 0) > 0)
+  godkand_at timestamptz not null default now()
 );
+-- Om en tidigare kandidat skapade budgetkolumner: de hör till 133, inte 334.
+alter table public.zeus_projektmandat_tillagg drop column if exists budget_bygge_sek;
+alter table public.zeus_projektmandat_tillagg drop column if exists budget_verktyg_sek;
+alter table public.zeus_projektmandat_tillagg drop column if exists budget_annonser_sek;
 create index if not exists zeus_projektmandat_tillagg_projekt
   on public.zeus_projektmandat_tillagg (project_id, godkand_at desc);
 comment on table public.zeus_projektmandat_tillagg is
-  'Ägarens tillägg till ett projekts mandat (334, K3): nya handlingar och valfria budgetpåslag. Bara INSERT via zeus_projektmandat_tillagg_lagg; ändras eller tas aldrig bort.';
+  'Ägarens tillägg till ett projekts mandat (334, K3): nya handlingar. Byggbudget höjs via 133. Bara INSERT via zeus_projektmandat_tillagg_lagg; ändras eller tas aldrig bort.';
 
 create or replace function public.zeus_projektmandat_tillagg_guard()
 returns trigger language plpgsql set search_path = public, pg_temp as $$
@@ -90,12 +91,11 @@ revoke all on public.zeus_projektmandat_tillagg from anon, authenticated, servic
 grant select on public.zeus_projektmandat_tillagg to authenticated, service_role;
 
 -- ================================================================ 3. ägarens tillägg
+drop function if exists public.zeus_projektmandat_tillagg_lagg(uuid, text[], numeric, numeric, numeric, text);
+drop function if exists public.zeus_projektmandat_tillagg_lagg(uuid, text[], text);
 create or replace function public.zeus_projektmandat_tillagg_lagg(
   p_projekt uuid,
   p_mandat text[],
-  p_budget_bygge_sek numeric default null,
-  p_budget_verktyg_sek numeric default null,
-  p_budget_annonser_sek numeric default null,
   p_kommentar text default null
 ) returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
 declare
@@ -120,29 +120,25 @@ begin
      or not (p_mandat <@ array['publicera', 'organiskt', 'annonser', 'salja']::text[]) then
     raise exception 'zeus_spärr: mandatet får bara innehålla publicera, organiskt, annonser och salja';
   end if;
-  if 'annonser' = any(p_mandat) and coalesce(p_budget_annonser_sek, 0) <= 0 then
-    raise exception 'zeus_spärr: annonser kräver en annonsbudget över 0 kr i tillägget';
-  end if;
-  if (p_budget_bygge_sek is not null and p_budget_bygge_sek < 0)
-     or (p_budget_verktyg_sek is not null and p_budget_verktyg_sek < 0)
-     or (p_budget_annonser_sek is not null and p_budget_annonser_sek < 0) then
-    raise exception 'zeus_spärr: budgetpåslag får inte vara negativa';
+  -- Annonser kräver att basmandatet redan har annonsbudget; pengar höjs inte här (133 för bygge).
+  if 'annonser' = any(p_mandat)
+     and not exists (select 1 from public.zeus_projektmandat m
+                      where m.project_id = p_projekt and m.budget_annonser_sek > 0) then
+    raise exception 'zeus_spärr: annonser kräver att basmandatet har annonsbudget över 0 kr';
   end if;
   if v_kommentar is not null and length(v_kommentar) > 2000 then
     raise exception 'zeus_spärr: kommentaren får vara högst 2000 tecken';
   end if;
   perform set_config('zeus.mandat_tillagg_fn', '1', true);
-  insert into public.zeus_projektmandat_tillagg
-    (project_id, mandat, budget_bygge_sek, budget_verktyg_sek, budget_annonser_sek, kommentar, skapad_av)
-  values (p_projekt, p_mandat, p_budget_bygge_sek, p_budget_verktyg_sek, p_budget_annonser_sek,
-          v_kommentar, 'agaren')
+  insert into public.zeus_projektmandat_tillagg (project_id, mandat, kommentar, skapad_av)
+  values (p_projekt, p_mandat, v_kommentar, 'agaren')
   returning id into v_id;
   perform set_config('zeus.mandat_tillagg_fn', '', true);
   return jsonb_build_object('id', v_id, 'project_id', p_projekt, 'mandat', to_jsonb(p_mandat));
 end $$;
-revoke all on function public.zeus_projektmandat_tillagg_lagg(uuid, text[], numeric, numeric, numeric, text)
+revoke all on function public.zeus_projektmandat_tillagg_lagg(uuid, text[], text)
   from public, anon, service_role;
-grant execute on function public.zeus_projektmandat_tillagg_lagg(uuid, text[], numeric, numeric, numeric, text)
+grant execute on function public.zeus_projektmandat_tillagg_lagg(uuid, text[], text)
   to authenticated;
 
 -- ================================================================ 4. tillater läser båda
@@ -200,7 +196,7 @@ begin
       msg := 'tomt basmandat tillät handling';
     end if;
     if msg is null then
-      svar := zeus_projektmandat_tillagg_lagg(pid, array['publicera', 'organiskt', 'salja'], null, null, null, 'Självtest 334');
+      svar := zeus_projektmandat_tillagg_lagg(pid, array['publicera', 'organiskt', 'salja'], 'Självtest 334');
       if svar ->> 'id' is null then msg := 'tillägget saknade id'; end if;
     end if;
     if msg is null then
@@ -235,7 +231,7 @@ begin
     if not zeus_projekt_mandat_tillater(pid, 'publicera') then msg := 'basmandat publicera nekades'; end if;
     if msg is null and zeus_projekt_mandat_tillater(pid, 'salja') then msg := 'salja tilläts utan tillägg'; end if;
     if msg is null then
-      perform zeus_projektmandat_tillagg_lagg(pid, array['salja'], null, null, null, 'Självtest 334 B');
+      perform zeus_projektmandat_tillagg_lagg(pid, array['salja'], 'Självtest 334 B');
       if not zeus_projekt_mandat_tillater(pid, 'salja') then msg := 'salja nekades efter tillägg'; end if;
       if not zeus_projekt_mandat_tillater(pid, 'publicera') then msg := 'bas publicera försvann'; end if;
     end if;
@@ -263,13 +259,13 @@ begin
     perform set_config('zeus.ide_fn', '', true);
     perform set_config('request.jwt.claims', annan, true);
     begin
-      perform zeus_projektmandat_tillagg_lagg(pid, array['publicera'], null, null, null, 'ska nekas');
+      perform zeus_projektmandat_tillagg_lagg(pid, array['publicera'], 'ska nekas');
       msg := 'annan inloggad fick lägga tillägg';
     exception when others then null;
     end;
     perform set_config('request.jwt.claims', '', true);
     begin
-      perform zeus_projektmandat_tillagg_lagg(pid, array['publicera'], null, null, null, 'ska nekas');
+      perform zeus_projektmandat_tillagg_lagg(pid, array['publicera'], 'ska nekas');
       msg := coalesce(msg, 'utan session fick lägga tillägg');
     exception when others then null;
     end;
@@ -295,7 +291,7 @@ begin
                                     budget_verktyg_sek, budget_annonser_sek, budget_utskick_sek, mandat, kommentar, kalla)
     values (pid, ide, null, null, 0, 0, 0, 0, '{}'::text[], 'Prov för 334.', 'import');
     perform set_config('zeus.ide_fn', '', true);
-    svar := zeus_projektmandat_tillagg_lagg(pid, array['publicera'], null, null, null, 'D');
+    svar := zeus_projektmandat_tillagg_lagg(pid, array['publicera'], 'D');
     begin
       update zeus_projektmandat_tillagg set kommentar = 'ändrad' where id = (svar ->> 'id')::uuid;
       msg := 'UPDATE av tillägg gick igenom';
@@ -337,7 +333,7 @@ begin
                                     budget_verktyg_sek, budget_annonser_sek, budget_utskick_sek, mandat, kommentar, kalla)
     values (pid, ide, null, null, 0, 0, 0, 0, '{}'::text[], 'Prov för 334.', 'import');
     perform set_config('zeus.ide_fn', '', true);
-    perform zeus_projektmandat_tillagg_lagg(pid, array['publicera'], null, null, null, 'E');
+    perform zeus_projektmandat_tillagg_lagg(pid, array['publicera'], 'E');
     update board_projects set status = 'pausad' where id = pid;
     if zeus_projekt_mandat_tillater(pid, 'publicera') then msg := 'pausat projekt fick publicera'; end if;
     raise exception 'zeus_selftest_rollback';
@@ -354,7 +350,7 @@ begin
     values ('Självtest 334 F', 'Fixtur för mandattillägg 334. Rullas tillbaka.', 'aktiv')
     returning id into pid;
     begin
-      perform zeus_projektmandat_tillagg_lagg(pid, array['publicera'], null, null, null, 'F');
+      perform zeus_projektmandat_tillagg_lagg(pid, array['publicera'], 'F');
       msg := 'tillägg utan basmandat godtogs';
     exception when others then null;
     end;
@@ -381,32 +377,28 @@ begin
     values (pid, ide, null, null, 0, 0, 0, 0, '{}'::text[], 'Prov för 334.', 'import');
     perform set_config('zeus.ide_fn', '', true);
     begin
-      perform zeus_projektmandat_tillagg_lagg(pid, array['skicka_pengar'], null, null, null, 'G');
+      perform zeus_projektmandat_tillagg_lagg(pid, array['skicka_pengar'], 'G');
       msg := 'okänt mandat godtogs';
     exception when others then null;
     end;
     if msg is null then
       begin
-        perform zeus_projektmandat_tillagg_lagg(pid, array['publicera', null], null, null, null, 'G');
+        perform zeus_projektmandat_tillagg_lagg(pid, array['publicera', null], 'G');
         msg := 'mandat med NULL-element godtogs';
       exception when others then null;
       end;
     end if;
     if msg is null then
       begin
-        perform zeus_projektmandat_tillagg_lagg(pid, array['annonser'], null, null, 0, 'G');
-        msg := 'annonser utan budget godtogs';
+        perform zeus_projektmandat_tillagg_lagg(pid, array['annonser'], 'G');
+        msg := 'annonser utan basbudget godtogs';
       exception when others then null;
       end;
-    end if;
-    if msg is null then
-      perform zeus_projektmandat_tillagg_lagg(pid, array['annonser'], null, null, 10, 'G ok');
-      if not zeus_projekt_mandat_tillater(pid, 'annonser') then msg := 'annonser med budget nekades'; end if;
     end if;
     raise exception 'zeus_selftest_rollback';
   exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
   end;
-  test := '7. ogiltigt mandat och NULL-element nekas; annonser kräver budget i tillägget';
+  test := '7. ogiltigt mandat och NULL-element nekas; annonser utan basbudget nekas';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
   -- 8. Flera tillägg staplas (union av handlingar).
@@ -425,8 +417,8 @@ begin
                                     budget_verktyg_sek, budget_annonser_sek, budget_utskick_sek, mandat, kommentar, kalla)
     values (pid, ide, null, null, 0, 0, 0, 0, '{}'::text[], 'Prov för 334.', 'import');
     perform set_config('zeus.ide_fn', '', true);
-    perform zeus_projektmandat_tillagg_lagg(pid, array['publicera'], null, null, null, 'H1');
-    perform zeus_projektmandat_tillagg_lagg(pid, array['salja'], null, null, null, 'H2');
+    perform zeus_projektmandat_tillagg_lagg(pid, array['publicera'], 'H1');
+    perform zeus_projektmandat_tillagg_lagg(pid, array['salja'], 'H2');
     select count(*) into n from zeus_projektmandat_tillagg where project_id = pid;
     if n <> 2 then msg := 'förväntade 2 tilläggsrader, fick ' || n; end if;
     if msg is null then
@@ -450,12 +442,12 @@ begin
     elsif has_function_privilege('anon', 'zeus_projekt_mandat_tillater(uuid,text)', 'execute') then
       msg := 'anon har tillater';
     elsif not has_function_privilege('authenticated',
-              'zeus_projektmandat_tillagg_lagg(uuid,text[],numeric,numeric,numeric,text)', 'execute') then
+              'zeus_projektmandat_tillagg_lagg(uuid,text[],text)', 'execute') then
       msg := 'authenticated saknar lagg';
     elsif has_function_privilege('anon',
-              'zeus_projektmandat_tillagg_lagg(uuid,text[],numeric,numeric,numeric,text)', 'execute')
+              'zeus_projektmandat_tillagg_lagg(uuid,text[],text)', 'execute')
        or has_function_privilege('service_role',
-              'zeus_projektmandat_tillagg_lagg(uuid,text[],numeric,numeric,numeric,text)', 'execute') then
+              'zeus_projektmandat_tillagg_lagg(uuid,text[],text)', 'execute') then
       msg := 'lagg öppen för fel roll';
     elsif has_function_privilege('authenticated', 'zeus_projektmandat_tillagg_guard()', 'execute') then
       msg := 'guard är anropbar';
@@ -477,7 +469,7 @@ begin
       msg := 'tillater har fel md5';
     elsif to_regclass('public.zeus_projektmandat_tillagg') is null then
       msg := 'tabellen saknas';
-    elsif to_regprocedure('public.zeus_projektmandat_tillagg_lagg(uuid,text[],numeric,numeric,numeric,text)') is null then
+    elsif to_regprocedure('public.zeus_projektmandat_tillagg_lagg(uuid,text[],text)') is null then
       msg := 'lagg saknas';
     end if;
     raise exception 'zeus_selftest_rollback';
@@ -505,7 +497,7 @@ begin
   if to_regclass('public.zeus_projektmandat_tillagg') is null then
     raise exception 'zeus_spärr: 334 efterkontroll: tabellen saknas';
   end if;
-  if to_regprocedure('public.zeus_projektmandat_tillagg_lagg(uuid,text[],numeric,numeric,numeric,text)') is null then
+  if to_regprocedure('public.zeus_projektmandat_tillagg_lagg(uuid,text[],text)') is null then
     raise exception 'zeus_spärr: 334 efterkontroll: lagg saknas';
   end if;
   select count(*) filter (where ok is true), count(*) into g, n from zeus_selftest_mandat_tillagg_334();
