@@ -4,6 +4,8 @@
 
 > Rättelse efter Tobias beslut 2026-11-17: #883 följer inte alternativ A. Tobias valde "Bara natt och paus", se [`docs/zeus/AGARBESLUT.md`](../zeus/AGARBESLUT.md).
 
+> Rättelse efter Tobias beslut 2026-11-18: projekten körs **isolerat**. Mingle stoppar inte Polymorphic och omvänt; Zeus sköter varje kedja för sig. Det ersätter den seriella läsningen av "Första projekt: Mingle" och åtgärdsplanens "nytt bygge i Polymorphic väntar tills Mingle har levererat". Spår 1 nedan är fortfarande Mingles beviskedja; det är inte en paus för andra aktiva projekt. Ordagrant beslut: [`docs/zeus/AGARBESLUT.md`](../zeus/AGARBESLUT.md) 2026-11-18. Läget: [`docs/zeus/KEDJELAGE.md`](../zeus/KEDJELAGE.md).
+
 # Zeus ända till ända: från plattformsbygge till första kund
 
 Plan 2026-11-17. Ersätter äldre innehåll i den här filen. Planen är underordnad `docs/ZEUS-UPPDRAG.md` och genomförandeplanen 2026-10-26. Den ändrar inga grindar, tak eller mandat av sig själv.
@@ -60,9 +62,9 @@ Plan 2026-11-17. Ersätter äldre innehåll i den här filen. Planen är underor
 - `docs/zeus/LAGE.md` (1 640 rader) fryses som arkiv. En ny fil på en sida bär kedjeläget.
 - Rollerna ligger fast till 15 december. Bara Tobias ändrar dem, i `ROLLER.md`.
 
-## Spår 1: kedjan, med Mingle som första projekt
+## Spår 1: kedjan, med Mingle som bevisprojekt (andra projekt parallellt)
 
-Tiderna är uppskattningar. Ett steg är klart först när kriteriet går att läsa.
+Tiderna är uppskattningar. Ett steg är klart först när kriteriet går att läsa. Polymorphic (och senare projekt) följer samma kedjesteg **för sig**; de väntar inte på att Mingle ska klara K4–K8 (Tobias 2026-11-18).
 
 | Steg | Vad | Vem | Kräver Tobias | Klart när |
 |---|---|---|---|---|
@@ -74,14 +76,14 @@ Tiderna är uppskattningar. Ett steg är klart först när kriteriet går att l�
 | K5 | "Stöd Mingle"-sida med väntelista och besöksräknare | Zeus bygger via byggorder | e-post på väntelistan (personuppgifter) | besöksrader finns för projektet |
 | K6 | Erbjudande enligt vald intäktsväg, med betallänk | Claude | Stripe i skarpt läge | rad i `zeus_projekt_erbjudanden`, och betalning i `board_revenue` eller ett mätt antal anmälningar |
 | K7 | Svarsadress på sidan. Meddelanden blir ärenden och Tobias godkänner svaren | Claude | godkänna svar | ett verkligt meddelande besvarat inom ett dygn |
-| K8 | Beslut efter två veckor: fortsätt, ändra eller vila Mingle. Nästa projekt startar | Tobias | beslut | kedjeläget för projekt 2 har passerat steg 3 |
+| K8 | Beslut efter två veckor: fortsätt, ändra eller vila Mingle. Andra projekt har redan kunnat gå parallellt | Tobias | beslut om Mingle | Mingles kedjeläge efter tidsboxen är avstämt; Polymorphic mäts i egen kolumn |
 
 **De fem frågorna i K2 (förslag, Zeus ställer dem i beslutskön):**
 1. Intäktsväg för Mingle. Zeus föreslår tre: donation via "Stöd Mingle" (följer beslut 16), licens för arrangörer och partner där medlemmen aldrig betalar, eller ändra beslut 16. Rekommendation: donation nu, licens som nästa prov.
 2. Första leverans: "Stöd Mingle"-sidan (rekommenderas) eller app-pilot.
 3. Mandat: publicera, organiskt och sälja.
 4. Får väntelistan samla e-postadresser?
-5. Tidsbox: två veckor, sedan projekt 2.
+5. Tidsbox: två veckor, sedan beslut om Mingle (andra projekt väntar inte; Tobias 2026-11-18).
 
 **Villkor till Codex:** landningssidan ska räknas som ett oberoende steg i #884. Annars öppnar startunderlaget inte vägen för Mingle.
 

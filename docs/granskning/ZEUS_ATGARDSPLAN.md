@@ -92,7 +92,7 @@ Vem som kodar bäst är inte belagt, inte heller för mig. Zeus ska mäta det me
 **Två av svaren har ett pris, och jag säger det hellre nu:**
 
 - **Larm bara i Kommandobryggan** betyder att du ser ett stillestånd först när du öppnar sidan. Planen kompenserar med att en paus alltid har en sluttid och går ut av sig själv, och med att Codex börjar varje pass med att läsa läget. Det är sämre än ett mejl.
-- **Båda projekten** går emot planen från 26 oktober, som säger ett projekt i taget tills det första levererar. Jag följer ditt svar så här: Polymorphic lagas (det röda testet och baslinjen, steg K9), men nytt bygge där väntar tills Mingle har fått en förbättring i drift. Säg till om du vill att Polymorphic ska byggas vidare direkt.
+- **Båda projekten** (historik till 2026-11-18): planen från 26 oktober sa ett projekt i taget; åtgärdsplanen svarade "Mingle först, Polymorphic lagas parallellt" med nytt bygge i Polymorphic *efter* Mingle-leverans. **Ersatt 2026-11-18:** Tobias vill ha isolering — Mingle stoppar inte Polymorphic och omvänt; Zeus sköter varje projekt för sig. Se `docs/zeus/AGARBESLUT.md` 2026-11-18 och `docs/zeus/KEDJELAGE.md`.
 
 ## Övriga frågor ur granskningen: så svarar planen
 
