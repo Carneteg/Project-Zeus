@@ -14,7 +14,7 @@ Kedjesteg: K_/M_ eller undantag (säkerhet, pengar, dataförlust, rött i drift)
 
 ## Granskning
 
-<!-- Granskare (motparten för större jobb, annars fristående granskare), exakt slutversion (sha) och utlåtande. -->
+<!-- Byggarens och granskarens modell och leverantör. Granskare (motparten för större jobb, annars fristående granskare), exakt slutversion (sha) och utlåtande. -->
 
 ## Verifiering
 

@@ -51,13 +51,13 @@ ett flöde i Kommandobryggan, inte i beslutskön.
 
 **Merge som BK-A.** Claude, och senare Zeus verkställare, verifierar och mergar själv när alla villkor håller:
 - CI är grön på exakt head;
-- en oberoende granskare har sagt ACK på den head: för större jobb (definitionen i [ROLLER.md](ROLLER.md)) motparten, alltså en granskare från en annan leverantör än byggaren (Codex granskar Claude, Claude granskar Codex); för övriga ändringar räcker en fristående granskare utan byggarens kontext (Tobias 2026-11-17, ersätter undantaget från 2026-11-16, se [AGARBESLUT.md](AGARBESLUT.md));
+- en oberoende granskare har sagt ACK på den head: för större jobb (definitionen i [ROLLER.md](ROLLER.md)) motparten, alltså en granskare från en annan part och en annan modelleverantör än byggaren (parterna är Claude, Codex och Cursor); för övriga ändringar räcker en fristående granskare utan byggarens kontext (Tobias 2026-11-17, ersätter undantaget från 2026-11-16, se [AGARBESLUT.md](AGARBESLUT.md));
 - ingen skyddsregel (F36) har slagit till;
 - ingen fil i C-listan är ändrad.
 
 **C-listan.** En ändring i något av följande mergas aldrig som BK-A, utan är BK-C:
 - `.github/workflows/` (undantag från 2026-11-16, Tobias: "workflows ingår också" – Claude mergar dem som BK-A, utom de workflows som är grindar för Claudes eget mandat och ändringar i hanteringen av hemligheter, som förblir BK-C; listan står i SAMARBETE.md);
-- `docs/zeus/AUTONOMI.md`, `CLAUDE.md`, `.claude/` och `docs/SAMARBETE.md`;
+- `docs/zeus/AUTONOMI.md`, `CLAUDE.md`, `.claude/`, `.cursor/` och `docs/SAMARBETE.md`;
 - kontrakten i `contracts/` som rör rättigheter, budget eller säkerhet;
 - hantering av hemligheter och nycklar;
 - migrationer och inställningar som ändrar budgetspärrar: budgetspärrarna och taket per körning är borttagna utom

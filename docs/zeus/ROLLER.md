@@ -7,9 +7,9 @@
 Tobias valde 2026-11-18 "Likställd med Codex" (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Avsnittet går före tabellerna nedan där de säger något annat.
 
 - **Cursor bygger och granskar** på samma villkor som Codex: större jobb, och granskning av Claudes och Codex större jobb. Tobias avgör vem av Claude Code, Codex och Cursor som får ett jobb. Zeus väljer inte mellan dem.
-- **Motpart** är en annan part än byggaren: Claude, Codex eller Cursor. Cursors PR anger vilken modell som kördes. Granskaren får inte vara samma modell som byggde.
+- **Motpart** är en annan part (Claude, Codex eller Cursor) och en annan modelleverantör än byggaren. PR:en anger byggarens och granskarens modell och leverantör. Bygger Cursor med en Claude-modell kan Claude alltså inte vara motpart. Går leverantören inte att avläsa, till exempel vid Cursors Auto, godtas inte granskningen som motpartens.
 - **Cursor mergar och driftsätter inget.** Precis som Codex lämnar Cursor över till Claude. Cursor får inga nycklar till Zeus, skriver inte i Supabase och rör inte drift.
-- **Skrivområde:** inget fast område ännu. Varje uppdrag förs in i [`RESERVATIONER.json`](RESERVATIONER.json) innan Cursor skriver, på en gren som börjar med `cursor/`.
+- **Skrivområde:** inget fast område ännu. Varje uppdrag förs in i [`RESERVATIONER.json`](RESERVATIONER.json) med `byggare: cursor` och just sin gren, som börjar med `cursor/`. Reservationsprovet fäller en `cursor/`-PR utan en sådan rad. Att arbetet håller sig inom uppdraget kontrolleras av granskaren.
 - **Taket på tre öppna PR:er** gäller Cursor också.
 
 ## Ändring 2026-11-17: Claude samordnar, Codex bygger och granskar igen
@@ -71,7 +71,7 @@ Reglerna gäller roller. Tobias kan byta vem som har en roll utan att något ann
 | Koordinator | Zeus, systemet | 2026-11-11 |
 | Samordnare och köägare | Claude Code: kön och reservationsfilen | 2026-11-17 |
 | Byggare | Claude Code, Codex och Cursor, var och en inom sina skrivområden och uppdrag i reservationsfilen | 2026-11-18 |
-| Granskare | Större jobb: en motpart (Claude, Codex eller Cursor, aldrig byggaren) på exakt slutversion. Övrigt: fristående granskare utan byggarens kontext | 2026-11-18 |
+| Granskare | Större jobb: en motpart (annan part och annan modelleverantör än byggaren) på exakt slutversion. Övrigt: fristående granskare utan byggarens kontext | 2026-11-18 |
 | Merge och drift | Claude Code, efter motpartens GODKÄNN (större jobb) eller den fristående granskarens GODKÄNN (övrigt) på exakt slutversion och grön CI. Migrationer dessutom med DRIFT_JA enligt [DRIFT.md](DRIFT.md). C-listan: Tobias, utom där han uttryckligen har gett ett undantag | 2026-11-17 |
 | Förslagsställare | Kimi och andra modeller, bara när ägaren ber om det | 2026-11-11 |
 

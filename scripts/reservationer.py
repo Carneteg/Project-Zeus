@@ -263,7 +263,7 @@ def fel_i_pr(data: dict, gren: str, andringar, fore: dict | None = None, extern:
     """En PR:s migrationsändringar från FORSTA prövas mot grenen och reservationsfilen.
 
     - Tillagd (A): numret ska vara reserverat. Varje gren utom driftflödets ska ha en rad med just sin gren, och en
-      gren med part (claude/, codex/) en rad där agare är den parten.
+      gren med part (claude/, codex/, cursor/) en rad där agare är den parten.
     - Ändrad (M): bara radens ägare, sett till part, får ändra en befintlig migration, så att ägaren kan rätta från en
       uppföljningsgren. Grenar utan part, driftflödets inräknat, får inte ändra en befintlig migration.
     - Borttagen (D): prövas som en ändring (grenens part ska vara agare i basens rad), raden ska stå som struken i
@@ -424,7 +424,7 @@ def reservationer_i_rev(rot: Path = REPO, rev: str = "HEAD^1") -> tuple[bool, di
 
 def extern_orsak(ci: bool, miljo) -> str | None:
     """Varför PR:en inte får räknas som en part, eller None. Bara i CI: grenens prefix är en samordningsuppgift, inte
-    en identitet, och en gren i en fork kan heta claude/ eller codex/. Händelsen (GITHUB_EVENT_PATH, pull_request)
+    en identitet, och en gren i en fork kan heta claude/, codex/ eller cursor/. Händelsen (GITHUB_EVENT_PATH, pull_request)
     jämförs: pull_request.head.repo.full_name mot pull_request.base.repo.full_name (eller GITHUB_REPOSITORY). Går
     händelsen inte att läsa, eller saknas fälten (head.repo är null när forken är borttagen), räknas PR:en som utan
     part: stängt läge. Reponamnen jämförs med casefold(), eftersom GitHub inte skiljer på skiftläge i dem."""
@@ -463,7 +463,19 @@ def pr_prov(rot: Path, data: dict, gren: str, ci: bool, miljo=None) -> tuple[lis
         return [], orsak + "; PR-provet hoppas över utanför CI"
     extern = extern_orsak(ci, os.environ if miljo is None else miljo)
     return (fel_i_pr(data, gren, andringar, fore, extern)
-            + fel_i_andrade_rader(fore, data, gren, extern)), None
+            + fel_i_andrade_rader(fore, data, gren, extern)
+            + fel_i_cursor_uppdrag(data, gren, extern)), None
+
+
+def fel_i_cursor_uppdrag(data: dict, gren: str, extern: str | None = None) -> list[str]:
+    """Cursor har inget fast skrivområde: en cursor/-gren ska ha en uppdragsrad med just sin gren och byggare cursor.
+    Provet hindrar misstag. Att arbetet håller sig inom uppdraget avgör granskaren."""
+    if extern or part_for_gren(gren) != "cursor":
+        return []
+    for rad in data.get("uppdrag", []):
+        if isinstance(rad, dict) and rad.get("gren") == gren and rad.get("byggare") == "cursor":
+            return []
+    return [f"grenen {gren} saknar en rad under uppdrag med byggare cursor"]
 
 
 # --- Skrivområden -------------------------------------------------------------------------------------------------
