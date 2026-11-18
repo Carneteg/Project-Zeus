@@ -418,8 +418,7 @@
       "citat": "det ingår i ditt mandat",
       "kalla": "Tobias svar i Claude Code-chatten 2026-11-16: \"det ingår i ditt mandat\" (prisraden för GitHub Actions från GitHubs officiella prislista, 0,006 USD/min för Linux 2-core × kurs 11 = 6,6 öre/min), samt Tobias stående beslut samma dag: \"sluta fråga om du har min tillåtelse att ändra sql databaswen i supabase, det har du\". Fristående Claude-granskning GODKÄNN EFTER RÄTTNING på f8a4f1c5 (STATUS-baslinjen och grenens bas rättade i ddecade6). SQL 323 ändrades därefter i 938fa02a (självtestet 5 delar: kolumnrättigheter och utgångsvarning 14 dagar före, halvöppna fönster; Qodo M och granskarens L1/L2) och granskades i delta 938fa02a (GRANSKNING-323-f8a4f1c5, avsnitt Delta 938fa02a). Avgränsad till SQL 323 med nedanstående SHA256. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "95056481d718515012270f1b16e8084e83bbaf68c96f116d12b3798fd0bd1a43"
-    }
-,
+    },
     "325": {
       "datum": "2026-11-17",
       "citat": "det ingår i ditt mandat",
@@ -475,6 +474,13 @@
       "kalla": "Tobias svar i Claude Code-sessionens frågeformulär 2026-11-17 cirka 21:55 CET: \"Ja 333\", på frågan \"Migration 333 (L-städning, sha256 84d45727…) rättar bland annat regeln som i dag hindrar att Mingles repo sparas. Den är byggd och granskad lokalt och kan driftsättas i morgon efter 330. Godkänner du den?\". Samma formulär: befintlig fristående granskning räcker för 333 (\"Befintlig granskning räcker\"). Underlag: L-STADNING-2026-11-17 (rad 7-11 och 14-15; rad 12, 13 och 16 hör till Codex 332, baslinjeflödet; rad 17-18 accepteras) och E2E-PROJEKTANALYS-2026-11-17 (fynd 1; fynd 2 hör till Codex 332), SELECT i drift 2026-11-17. Avgränsad till SQL 333 med nedanstående SHA256: nio funktioner ur 325, 326, 327 och 330 ersätts med driftens kroppar plus ändringar märkta 333 (samma signatur, ägare, ACL, security och search_path), kommentaren på zeus_byggplaner.repo_orsak, CHECK zeus_repo_lasningar_repo_check godtar versaler, punkt och understreck i repodelen, och självtestet zeus_selftest_l_stadning_333 läggs till. Inget ur baslinjeflödet (318, 319, 328, 237:s vakt, grind och prompt); ingen funktion som Codex 332 ersätter, källkontrollerar eller lägger till. Inga nya rättigheter. Kräver 325, 326, 327 och 330 i drift. Återställningen körs med psql -1. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "84d45727a43b19a109f12afbc6fd50a1afd15ac49f5bfb8e5c1fc3baf5ce2634",
       "rollback_sha256": "c0f533ad8824d59c0e2b9c74866a663795e3d2310809f91fde1be286831b2aaa"
+    },
+    "334": {
+      "datum": "2026-11-18",
+      "citat": "du kan använda en underagent som verifierar 894 och 895 och sedan mergar och driftar dem",
+      "kalla": "Tobias egna ord direkt till Cursor Cloud Agent i Project Zeus-chatten 2026-11-18. Gäller merge av #894/#895 och drift av migration 334. Avgränsad till SQL 334 med nedanstående SHA256: handling-only tilläggstabell zeus_projektmandat_tillagg, zeus_projekt_mandat_lagg (handling, ej budget), och tillater läser båda källorna. Ingen Mingles mandat-INSERT i migrationen. Bugbot utan blockerare på #894. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "91233af730e263d3eb9a84e99a8d6f64a7fd51aa3f0b13bd52de9fccebd011ff",
+      "rollback_sha256": "c80e82cb5c7bc1db2f18e2de75801f15d950c7f6331430d419df6c4cac48c10c"
     }
   },
   "readback_environment_audit": {
