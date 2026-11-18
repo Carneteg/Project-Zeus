@@ -76,3 +76,7 @@ Claudes läsning, inte Tobias ord: svaren motsvarar för Mingle kategorierna 1 (
 - Drift-ja för 334 (mandattillägget), bundet till filens sha256, när den är byggd och granskad.
 - Drift-ja för övriga migrationer som inte redan har ett ja, när filens sha256 finns.
 - Ska den här filen stå på C-listan, så att varje ändring i protokollet mergas av Tobias? Tills han har svarat gäller regeln i `AGENTS.md`, punkt 6 i arbetsgången.
+
+## 2026-11-18: övertagande av337
+
+Tobias ord i Codex-chatten: ”jag vill att du tar över 337 då claude är kvotstoppad tills imon”. Codex övertar bygget av337 och dess test/återställning. Det är inget merge- eller drift-ja och ändrar inga andra roller.337 var ännu inte reserverad eller pushad vid övertagandet.

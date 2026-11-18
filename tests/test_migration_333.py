@@ -181,7 +181,7 @@ class Migration333(unittest.TestCase):
         self.assertTrue(all(int(f.rsplit("/", 1)[1][:3]) > 333 for f in senare[i333 + 1:]), senare[i333 + 1:])
         for f in ("legacy_pass_probe.py", "real_suite_probe.py"):
             t = (ROOT / "docs/reviews/nightly-isolation-2026-11-15" / f).read_text(encoding="utf-8")
-            self.assertRegex(t, r"325, ?326(?:, ?332)?, ?333[)}]")
+            self.assertRegex(t, r"325, ?326(?:, ?332)?, ?333(?:, ?337)?[)}]")
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
         self.assertIn("333", status["ej_i_drift"])
         self.assertNotIn("333", status["i_drift"])

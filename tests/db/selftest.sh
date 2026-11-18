@@ -348,6 +348,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 333 (L-städningen och repots CHECK) ersätter funktioner ur 325, 326, 327 och 330 och kräver dem; den prövas därför
   # sist, i en kastbar kopia med 303, 319, 325, 326, 328 och 330 som i drift (tests/db/l_stadning_333.sh).
   if [ "$(basename "$f")" = "333_l_stadning.sql" ]; then m333="$f"; continue; fi
+  #337 requires319 and must not change historical270 tests. Tested in its own copy.
+  if [ "$(basename "$f")" = "337_baslinjehinder_arende.sql" ]; then continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2195,4 +2197,5 @@ elif ! sh "$DIR/l_stadning_333.sh" "$DB" "$m303" "$m319" "$m325" "$m326" "$m328"
 exit $fail ) >"$PAR/328.log" 2>&1 &
 parallella="$parallella 328:$!"
 parallella_klara
+if ! sh "$DIR/baslinjehinder_337.sh" "$DB"; then echo "prov337 misslyckades" >&2; fail=1; fi
 exit $fail

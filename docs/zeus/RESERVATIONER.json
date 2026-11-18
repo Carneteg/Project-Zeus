@@ -1,7 +1,10 @@
 {
   "version": 1,
   "samordnare": "claude",
-  "agare": ["claude", "codex"],
+  "agare": [
+    "claude",
+    "codex"
+  ],
   "regler": [
     "Enda källan för vem som skriver var (Tobias 2026-11-17: \"Claude samordnar + reservationsfil\"). #143 är logg.",
     "Varje pass börjar med att läsa den här filen, i den ordning som AGENTS.md anger (avsnittet \"Gällande ordning från 2026-11-17\").",
@@ -61,6 +64,14 @@
       "gren": "claude/routning-skriva-336",
       "pr": null,
       "syfte": "Routningsdata i klassen skriva (M1)",
+      "status": "reserverad"
+    },
+    {
+      "nummer": 337,
+      "agare": "codex",
+      "gren": "codex/baslinjehinder-337-20261118",
+      "pr": null,
+      "syfte": "K2: stoppa återkommande baslinjehinder efter ja; övertaget från Claude enligt Tobias 18nov",
       "status": "reserverad"
     }
   ],
@@ -157,6 +168,16 @@
       "lage": "PR #887 öppen. Fristående granskning på exakt slutversion redovisas i PR:en. Rör C-listade filer; Claude mergar efter fristående granskarens GODKÄNN på exakt slutversion och grön CI, enligt Tobias beslut för just den här PR:en (docs/zeus/AGARBESLUT.md)",
       "gren": "claude/k1b-styrdokument",
       "pr": 887
+    },
+    {
+      "id": "mig-337",
+      "vad": "Övertagande av återfrågeloop;270-funktion, tekniskt ärende, test/rollback och ägarbeslutsprotokoll",
+      "kedjesteg": "K2",
+      "byggare": "codex",
+      "granskare": "claude",
+      "lage": "Tobias18nov: Codex tar över337 medan Claude är kvotstoppad. Scope omfattar RESERVATIONER.json, AGARBESLUT.md,337 SQL/rollback/test samt testregistrering i selftest.sh; ingen parallell Claude-skrivning. Testintegration anmäls också i scripts/isolerat_prov.py, de två docs/reviews/nightly-isolation-2026-11-15-proberna och tests/test_migration_326.py. Även333:s ordningsprov följer den nya uppskjutna337.",
+      "gren": "codex/baslinjehinder-337-20261118",
+      "pr": null
     }
   ]
 }
