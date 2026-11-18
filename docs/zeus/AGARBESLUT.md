@@ -71,6 +71,12 @@ Listan är hämtad ur planens avsnitt "Beslut som behöver Tobias". Förtydligan
 
 Claudes läsning, inte Tobias ord: svaren motsvarar för Mingle kategorierna 1 (första offentliga publicering), 3 (första gången pengar tas emot) och 6 (personuppgifter, väntelistans e-postadresser) under "BK-B: Första gången" i [`AUTONOMI.md`](AUTONOMI.md). Kategorierna 2, 4, 5, 7 och 8 är inte besvarade. Svaren gäller i Zeus först när de är införda där, genom mandatmekanismen eller som Tobias svar i beslutskön; tills dess frågar grindarna i databasen som förut.
 
+## 2026-11-18
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 07:00 | "gör detta Skrivreservation / Återstår / PR #892 / Utkast" (radbrytningarna i meddelandet visas här som snedstreck). Orden stod under en inklistrad rapport från en annan assistent, vars nästa steg löd: "Claude ska reservera .cursor/**, samordna granskningen och slutföra PR #892 när obligatoriska kontroller är gröna". Rapporten är inte Tobias ord | Samordnaren för in skrivreservationen för `.cursor/**` (uppdragsraden `pr-892` i [`RESERVATIONER.json`](RESERVATIONER.json)) och driver [#892](https://github.com/Carneteg/Project-Zeus/pull/892) ur utkast: Geminis två förslag, main, fristående granskning på exakt version och grön CI. Läst snävt: orden är inte ett ja till merge och ger Cursor ingen roll. Kvalitetsklassaren (`scripts/kvalitet.py`) ger filerna under `.cursor/` klassen kritisk, eftersom sökvägen är okänd, och då kräver merge ett eget ägarbeslut | Merge av #892: Tobias mergar själv, eller säger uttryckligen att Claude gör det. Cursors roll avgörs i [#889](https://github.com/Carneteg/Project-Zeus/pull/889) |
+
 ## Öppet hos Tobias
 
 - Drift-ja för 334 (mandattillägget), bundet till filens sha256, när den är byggd och granskad.
