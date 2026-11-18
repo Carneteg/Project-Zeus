@@ -30,7 +30,7 @@ schema() { pg_dump --schema-only --no-owner -d "$DB" | sed '/^\\restrict /d; /^\
 katalog() { $Q -At -d "$1" -c "select md5(string_agg(pg_get_functiondef(p.oid)||coalesce(p.proacl::text,'')||pg_get_userbyid(p.proowner),'|' order by p.proname,pg_get_function_identity_arguments(p.oid))) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public'"; }
 prov() {
  v=$($Q -At -d "$DB" -c "select count(*) filter(where ok is true)||'/'||count(*) from zeus_selftest_kort_startunderlag_332()")
- test "$v" = '50/50' || fel "startkedja $v"
+ test "$v" = '53/53' || fel "startkedja $v"
  v=$($Q -At -d "$DB" -c "select count(*) filter(where ok is true)||'/'||count(*) from zeus_selftest_avsikt_265()")
  test "$v" = '13/13' || fel "avsikt $v"
  v=$($Q -At -d "$DB" -c "select count(*) filter(where ok is true)||'/'||count(*) from zeus_selftest_projektimport_237()")
@@ -43,7 +43,7 @@ prov() {
   nya=$(LC_ALL=C comm -13 "$TMP/legacy-$svit" "$TMP/efter-$svit")
   test -z "$nya" || fel "nya röda i $svit: $nya"
  done
- echo '332 OK: startkedja 50/50, avsikt 13/13, äldre import 22/22, interna hjälpare utan API-rättigheter'
+ echo '332 OK: startkedja 53/53, avsikt 13/13, äldre import 22/22, interna hjälpare utan API-rättigheter'
 }
 schema >"$TMP/fore"
 F0=$(katalog "$DB")
@@ -58,10 +58,31 @@ for change in "do \$x\$ begin execute replace(pg_get_functiondef('zeus_baslinje_
  fore=$(katalog "${DB}_x")
  if $Q -d "${DB}_x" -f "$M" >"$TMP/stopp" 2>&1; then fel 'okänd källa/ACL accepterades'; fi
  test "$(katalog "${DB}_x")" = "$fore" || fel 'stoppet kom efter skrivning'
- if $Q -d "${DB}_x" -f "$R" >"$TMP/stopp-r" 2>&1; then fel 'återställningen accepterade okänd källa/ACL'; fi
+ if $Q -d "${DB}_x" -1 -f "$R" >"$TMP/stopp-r" 2>&1; then fel 'återställningen accepterade okänd källa/ACL'; fi
  test "$(katalog "${DB}_x")" = "$fore" || fel 'återställningens stopp kom efter skrivning'
  dropdb -- "${DB}_x"
 done
+# En återställning får varken stranda korta uppdrag eller ersätta en senare aktiv mall.
+rollback_stopp() {
+ createdb --template="$DB" -- "${DB}_x"
+ $Q -d "${DB}_x" -c "$1" >/dev/null
+ fore=$(katalog "${DB}_x")
+ mall_fore=$($Q -At -d "${DB}_x" -c "select sha256 from zeus_promptmallar where namn='projekt_baseline' order by version desc limit 1")
+ if $Q -d "${DB}_x" -1 -f "$R" >"$TMP/stopp-r" 2>&1; then fel "$2 saknar återställningsspärr"; fi
+ grep -F "$2" "$TMP/stopp-r" >/dev/null || { cat "$TMP/stopp-r"; fel 'fel återställningsspärr'; }
+ test "$(katalog "${DB}_x")" = "$fore" || fel 'återställningen ändrade definitioner trots stopp'
+ test "$($Q -At -d "${DB}_x" -c "select sha256 from zeus_promptmallar where namn='projekt_baseline' order by version desc limit 1")" = "$mall_fore" || fel 'återställningen ändrade aktiv mall trots stopp'
+ dropdb -- "${DB}_x"
+}
+rollback_stopp "begin;
+ select set_config('zeus.forstaelse_fn','1',true);
+ insert into agent_tasks(goal,workspace_id)
+ select '[TEXTLÄGE] [PROJEKTANALYS 00000000-0000-0000-0000-000000000032] omgång 1 mall 4 [KORT_STARTUNDERLAG_332] Prov',id
+ from zeus_workspaces where slug='zeus'; commit" 'aktiva korta analysuppdrag'
+rollback_stopp "insert into zeus_promptmallar(namn,version,text,sha256,kalla)
+ select namn,version+1,text||' Senare mall.',encode(sha256(convert_to(text||' Senare mall.','UTF8')),'hex'),'Rollbackprov'
+ from zeus_promptmallar where namn='projekt_baseline' order by version desc limit 1" 'okänd aktiv baslinjemall'
+echo '332 OK: rollback stoppar vid aktiva korta uppdrag och okänd aktiv mall'
 # De två fynden ska bli röda med den gamla grinden/triggern var för sig.
 python - "$R" >"$TMP/gammal319.sql" <<'PYCODE'
 import re,sys
@@ -87,8 +108,8 @@ $Q -d "${DB}_x" -c 'create or replace function zeus_startdel_332(p uuid,p_analys
 v=$($Q -At -d "${DB}_x" -c "select count(*) from zeus_selftest_kort_startunderlag_332() where ok is not true" 2>/dev/null) || v=exception
 case "$v" in 0) fel 'mutationen fångades inte';; esac
 dropdb -- "${DB}_x"
-$Q -d "$DB" -f "$R" >/dev/null
-$Q -d "$DB" -f "$R" >/dev/null
+$Q -d "$DB" -1 -f "$R" >/dev/null
+$Q -d "$DB" -1 -f "$R" >/dev/null
 schema >"$TMP/ater"
 diff -u "$TMP/fore" "$TMP/ater" || fel 'schemat återställdes inte'
 test "$(katalog "$DB")" = "$F0" || fel 'definitioner/ACL/ägare återställdes inte'
@@ -96,4 +117,4 @@ $Q -d "$DB" -f "$M" >/dev/null
 prov
 schema >"$TMP/om"
 diff -u "$TMP/efter" "$TMP/om" || fel 'omkörningen gav annat schema'
-echo '332 OK: idempotens, fyra stopp, mutation, exakt schema/definitioner/ACL vid rollback och samma schema vid ominstallation'
+echo '332 OK: idempotens, sex stopp, mutation, exakt schema/definitioner/ACL vid rollback och samma schema vid ominstallation'

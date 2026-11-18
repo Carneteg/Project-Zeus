@@ -4,7 +4,7 @@
 -- Nya baslinjeuppdrag får ägarens beställda 50 kr; en ny ägarskyddad RPC läser kostnadssummeringar.
 -- Isolerat test + återställning och versionsbunden granskning krävs före ordinarie driftflöde.
 do $source332$ declare f record; p record; begin
- for f in select * from (values ('zeus_baslinje_fraga(uuid)','065add24b1f9f0a227dac83f20e21a00','029614146d0a7e0278a4049beff562bc','{postgres=X/postgres}',true),
+ for f in select * from (values ('zeus_baslinje_fraga(uuid)','1a210a7d67ecba3a67cc41311e0cf2cf','029614146d0a7e0278a4049beff562bc','{postgres=X/postgres}',true),
 ('zeus_projektanalys_nekad_orsak_319(uuid,integer,text,text)','ffa7882631a8e320439ed8c1c1719b6c','9bddc24fba3c7eb3f958215c5b7599ca','{postgres=X/postgres}',false),
 ('zeus_baslinje_kontroll(uuid,integer,jsonb)','1ddd7b3bb06f5984fb65087b1aed7c4b','8c33f7517fa384bc6370740bb27ffd00','{postgres=X/postgres}',true),
 ('zeus_byggorder_baslinje_guard()','94a41f455998c11ca5c5576385da935c','8f83d79d63b8284d2ce899c6eeb49947','{postgres=X/postgres}',true),
@@ -17,8 +17,8 @@ do $source332$ declare f record; p record; begin
 ('zeus_projekt_infra_kontrollera(uuid,uuid,bigint)','7f7b388a11c4401a2805865f641d2030','95649889b557c053ed327822a83fece3','{postgres=X/postgres,service_role=X/postgres}',true),
 ('zeus_projekt_infra_ta(bigint)','3ecfb39309fad4763477c7cb78591621','ed50ef70643dce4751c4017abddd4010','{postgres=X/postgres,service_role=X/postgres}',true),
 ('zeus_projekt_kontext_text(uuid,integer)','d64e4fd6b7cf942bfd8cb186aeea7c0a','db0bc9f16672a4484d460254bd0364b3','{postgres=X/postgres,service_role=X/postgres}',true),
-('zeus_projektanalys_begar(uuid,text)','32ca82de165f81202e18ef37a622b78c','aa16e97bde35903c1ae78be4f215550c','{postgres=X/postgres}',true),
-('zeus_projektanalys_ur_uppdrag()','3bd6a7349351122828bb804e6fcc8582','9f518efe4baa4aa50ac9758f620d4c48','{postgres=X/postgres}',true),
+('zeus_projektanalys_begar(uuid,text)','f10f23d9e91327cbe404c37bb760415c','aa16e97bde35903c1ae78be4f215550c','{postgres=X/postgres}',true),
+('zeus_projektanalys_ur_uppdrag()','da9cd8e61a0404d028f9f06113eb591d','9f518efe4baa4aa50ac9758f620d4c48','{postgres=X/postgres}',true),
 ('zeus_uppdrag_baslinje_guard()','539f6654da1a4d42a7d547039f7197ba','ee6696460f4b9b18c2290d29803f81da','{postgres=X/postgres}',true),
 ('zeus_import_byggkontext(uuid)','ecc312e5a57bd45e13fae32ce468aab3','b22beaaae0b3fbbdbe57797403eef187','{postgres=X/postgres}',true),
 ('zeus_selftest_avsikt_265()','9074ce1c00e4d7d1d45b0215cd9671d1','add3839661005a738e0d9a19720779c2','{postgres=X/postgres}',true),
@@ -41,7 +41,7 @@ do $helpers332$ declare f record; p record; begin
 ('zeus_kort_rapport_kontroll_332(uuid,integer,jsonb)','55fe178ec1e39cdf136fa9f2da7f8fe2',true,'{postgres=X/postgres}'),
 ('zeus_kort_framtid_kontroll_332(jsonb,jsonb)','119af69716240fe32a71746751f8afff',false,'{postgres=X/postgres}'),
 ('zeus_baslinje_kostnad_332(uuid)','594ad01c7e593bf9feba8727ba70abed',true,'{postgres=X/postgres,authenticated=X/postgres}'),
-('zeus_selftest_kort_startunderlag_332()','448ada3f407e3563476f0b5f800b11dd',false,'{postgres=X/postgres}')) x(sig,md5,secdef,acl) loop
+('zeus_selftest_kort_startunderlag_332()','7190c0a1942bb3a487aa009142567db6',false,'{postgres=X/postgres}')) x(sig,md5,secdef,acl) loop
   select md5(prosrc) h,proacl::text acl,prosecdef,proconfig,pg_get_userbyid(proowner) owner into p
    from pg_proc where oid=to_regprocedure('public.'||f.sig);
   if found and (p.h<>f.md5 or p.acl is distinct from f.acl
@@ -259,62 +259,6 @@ begin
     return null;
   end if;
   select name into v_namn from board_projects where id = a.project_id;
-  -- Framtidsbilden och gapet först, med alla fält (typ och kraver för varje steg), sedan rapporten. Allt som inte
-  -- ryms i frågans 4 000 tecken står i vyn zeus_projekt_baslinje, och frågan säger det. Beslutskön (v3, 41-beslut.js)
-  -- visar hela rapporten med citaten ur vyn med ägarens session (knappen Hela rapporten) och släpper Proceed först
-  -- när den är läst.
-  v_text := case when a.kalla = 'agare_import'
-                 then 'Rapporten lämnades med importen (Claudes läsning av repot på ägarens uppdrag).'
-                 else 'Zeus har läst projektets filer (omgång ' || a.omgang || ', ' || a.citat || ' prövade filcitat).' end
-    || E' Proceed (Ja) låser upp planen; inget byggs förrän du svarat. Adjust (Nej) med din ändring i kommentaren ger en ny version.'
-    || E'\n\nFRAMTIDSBILD (förslag): ' || coalesce(a.framtid #>> '{intaktsmodell,vem_betalar}', '?') || ' betalar för '
-    || coalesce(a.framtid #>> '{intaktsmodell,for_vad}', '?') || ', ungefär ' || coalesce(a.framtid #>> '{intaktsmodell,pris_ungefar}', '?')
-    || coalesce(' (källa: ' || (a.framtid #>> '{intaktsmodell,kalla}') || ')', '') || '.'
-    || E'\nIntäktsmål: ' || coalesce(a.framtid ->> 'intakt_3m_sek', '?') || ' kr om 3 mån, ' || coalesce(a.framtid ->> 'intakt_12m_sek', '?') || ' kr om 12 mån.'
-    || coalesce(' ' || (a.framtid ->> 'mal_kommentar'), '')
-    || E'\nMålkund: ' || coalesce(a.framtid ->> 'malkund', '?')
-    || E'\nFår aldrig hända: ' || coalesce((select string_agg(x #>> '{}', '; ') from jsonb_array_elements(a.framtid -> 'aldrig') x), '?')
-    || E'\nKaraktär: ' || coalesce(a.framtid ->> 'karaktar', '?')
-    || coalesce(E'\nÄgarens direktiv: ' || (a.framtid ->> 'agarens_direktiv'), '')
-    || coalesce(E'\nÄgarens ord: ' || (a.framtid ->> 'agarens_ord'), '')
-    || E'\n\nGAPET as-is → future state:\n'
-    || coalesce((select string_agg((st ->> 'nr') || '. ' || (st ->> 'steg') || ' — flyttar ' || (st ->> 'flyttar') || ': ' || (st ->> 'utfall')
-                                   || ' [typ ' || coalesce(st ->> 'typ', 'bygg') || ']'
-                                   || coalesce(' [BK-' || (st ->> 'klass') || ']', '')
-                                   || coalesce(' [kräver steg ' || (select string_agg(k #>> '{}', ', ') from jsonb_array_elements(st -> 'kraver') k) || ']', ''),
-                                   E'\n' order by (st ->> 'nr')::int)
-                   from jsonb_array_elements(a.gap) st), '')
-    || E'\nAdminsida/testsida: ' || case when (a.rapport #>> '{admin_sida,finns}')::boolean
-                                        then 'finns (' || coalesce((select string_agg(x #>> '{}', ', ') from jsonb_array_elements(a.rapport #> '{admin_sida,sokvagar}') x), '?') || ')'
-                                        when (a.rapport #>> '{admin_sida,finns}')::boolean is false
-                                        then 'saknas' || case when exists (select 1 from zeus_projekt_utdrag u where u.project_id = a.project_id
-                                                                             and u.omgang = a.omgang and u.kalla = 'struktur' and u.avkortad)
-                                                              then ' (strukturen är avkortad: frånvaron är inte belagd)' else '' end
-                                        else '?' end
-    || coalesce('. ' || (a.rapport #>> '{admin_sida,text}'), '')
-    || E'\n\n⚡ ZEUS PROJECT BASELINE REPORT v' || a.version || E'\n'
-    || case when a.rapport ->> 'format' = 'markdown' then a.rapport ->> 'text'
-       else 'Projektets namn: ' || coalesce(a.rapport ->> 'projektets_namn', v_namn)
-         || E'\nPrimärt syfte: ' || coalesce(a.rapport #>> '{primart_syfte,text}', '')
-         || E'\nTeknisk stack: ' || coalesce((select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport -> 'teknisk_stack') x), '')
-         || E'\nNuvarande status: ' || coalesce(a.rapport #>> '{nuvarande_status,procent}', '?') || ' % (' || coalesce(a.rapport #>> '{nuvarande_status,fas}', '?') || '). '
-         || coalesce(a.rapport #>> '{nuvarande_status,text}', '')
-         || coalesce(' Saknas: ' || (select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport #> '{nuvarande_status,saknas}') x), '')
-         || E'\nRisker/brister: ' || coalesce((select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport -> 'risker') x), '')
-         || coalesce(E'\nBuggar och arkitektur: ' || (select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport -> 'buggar_och_arkitektur') x), '')
-         || E'\nIntegration: ' || coalesce(a.rapport #>> '{integration,typ}', '?') || '. ' || coalesce(a.rapport #>> '{integration,text}', '')
-         || coalesce(E'\nKritiska steg: ' || (select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport -> 'kritiska_steg') x), '')
-         || coalesce(E'\nFunktionsönskemål: ' || (select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport -> 'funktionsonskemal') x), '')
-         || E'\nZeus Action Plan: ' || coalesce((select string_agg((x ->> 'nr') || '. ' || (x ->> 'text'), ' ' order by (x ->> 'nr')::int) from jsonb_array_elements(a.rapport -> 'action_plan') x), '')
-         || E'\nNuläge, finns: ' || coalesce((select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport #> '{nulage,finns}') x), '')
-         || coalesce(E'\nAnvändare och marknad: ' || (select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport #> '{nulage,anvandare_marknad}') x), '')
-         || E'\nIntäkt (databasen): ' || a.intakt_db::text
-         || coalesce(E'\nKostnader: ' || (select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport #> '{nulage,kostnader}') x), '')
-         || E'\nHinder för intäkt: ' || coalesce((select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport #> '{nulage,hinder_for_intakt}') x), '')
-         || coalesce(E'\nMål och beslut i filerna: ' || (select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport #> '{nulage,mal_och_beslut}') x), '')
-         || coalesce(E'\nProvat eller avvisat: ' || (select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport #> '{nulage,provat_eller_avvisat}') x), '')
-         || coalesce(E'\nÖppna frågor: ' || (select string_agg(x #>> '{}', '; ') from jsonb_array_elements(a.rapport -> 'oppna_fragor') x), '')
-       end;
   if a.rapport->>'format'='kort_v1' then
     v_text := 'Kort startunderlag: '||v_namn||E'\nByggt: '||
       coalesce((select string_agg(x->>'text','; ') from jsonb_array_elements(a.rapport#>'{nulage,finns}') x),'okänt')||
@@ -329,6 +273,63 @@ begin
            then E'\nOberoende isolerade startsteg får planeras inom befintligt mandat och budget.'
            else E'\nProjektets byggplan väntar på Proceed.' end ||
       E'\nDetta är inget godkänt affärsupplägg.';
+  else
+    -- Framtidsbilden och gapet först, med alla fält (typ och kraver för varje steg), sedan rapporten. Allt som inte
+    -- ryms i frågans 4 000 tecken står i vyn zeus_projekt_baslinje, och frågan säger det. Beslutskön (v3, 41-beslut.js)
+    -- visar hela rapporten med citaten ur vyn med ägarens session (knappen Hela rapporten) och släpper Proceed först
+    -- när den är läst.
+    v_text := case when a.kalla = 'agare_import'
+                   then 'Rapporten lämnades med importen (Claudes läsning av repot på ägarens uppdrag).'
+                   else 'Zeus har läst projektets filer (omgång ' || a.omgang || ', ' || a.citat || ' prövade filcitat).' end
+      || E' Proceed (Ja) låser upp planen; inget byggs förrän du svarat. Adjust (Nej) med din ändring i kommentaren ger en ny version.'
+      || E'\n\nFRAMTIDSBILD (förslag): ' || coalesce(a.framtid #>> '{intaktsmodell,vem_betalar}', '?') || ' betalar för '
+      || coalesce(a.framtid #>> '{intaktsmodell,for_vad}', '?') || ', ungefär ' || coalesce(a.framtid #>> '{intaktsmodell,pris_ungefar}', '?')
+      || coalesce(' (källa: ' || (a.framtid #>> '{intaktsmodell,kalla}') || ')', '') || '.'
+      || E'\nIntäktsmål: ' || coalesce(a.framtid ->> 'intakt_3m_sek', '?') || ' kr om 3 mån, ' || coalesce(a.framtid ->> 'intakt_12m_sek', '?') || ' kr om 12 mån.'
+      || coalesce(' ' || (a.framtid ->> 'mal_kommentar'), '')
+      || E'\nMålkund: ' || coalesce(a.framtid ->> 'malkund', '?')
+      || E'\nFår aldrig hända: ' || coalesce((select string_agg(x #>> '{}', '; ') from jsonb_array_elements(a.framtid -> 'aldrig') x), '?')
+      || E'\nKaraktär: ' || coalesce(a.framtid ->> 'karaktar', '?')
+      || coalesce(E'\nÄgarens direktiv: ' || (a.framtid ->> 'agarens_direktiv'), '')
+      || coalesce(E'\nÄgarens ord: ' || (a.framtid ->> 'agarens_ord'), '')
+      || E'\n\nGAPET as-is → future state:\n'
+      || coalesce((select string_agg((st ->> 'nr') || '. ' || (st ->> 'steg') || ' — flyttar ' || (st ->> 'flyttar') || ': ' || (st ->> 'utfall')
+                                     || ' [typ ' || coalesce(st ->> 'typ', 'bygg') || ']'
+                                     || coalesce(' [BK-' || (st ->> 'klass') || ']', '')
+                                     || coalesce(' [kräver steg ' || (select string_agg(k #>> '{}', ', ') from jsonb_array_elements(st -> 'kraver') k) || ']', ''),
+                                     E'\n' order by (st ->> 'nr')::int)
+                     from jsonb_array_elements(a.gap) st), '')
+      || E'\nAdminsida/testsida: ' || case when (a.rapport #>> '{admin_sida,finns}')::boolean
+                                          then 'finns (' || coalesce((select string_agg(x #>> '{}', ', ') from jsonb_array_elements(a.rapport #> '{admin_sida,sokvagar}') x), '?') || ')'
+                                          when (a.rapport #>> '{admin_sida,finns}')::boolean is false
+                                          then 'saknas' || case when exists (select 1 from zeus_projekt_utdrag u where u.project_id = a.project_id
+                                                                               and u.omgang = a.omgang and u.kalla = 'struktur' and u.avkortad)
+                                                                then ' (strukturen är avkortad: frånvaron är inte belagd)' else '' end
+                                          else '?' end
+      || coalesce('. ' || (a.rapport #>> '{admin_sida,text}'), '')
+      || E'\n\n⚡ ZEUS PROJECT BASELINE REPORT v' || a.version || E'\n'
+      || case when a.rapport ->> 'format' = 'markdown' then a.rapport ->> 'text'
+         else 'Projektets namn: ' || coalesce(a.rapport ->> 'projektets_namn', v_namn)
+           || E'\nPrimärt syfte: ' || coalesce(a.rapport #>> '{primart_syfte,text}', '')
+           || E'\nTeknisk stack: ' || coalesce((select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport -> 'teknisk_stack') x), '')
+           || E'\nNuvarande status: ' || coalesce(a.rapport #>> '{nuvarande_status,procent}', '?') || ' % (' || coalesce(a.rapport #>> '{nuvarande_status,fas}', '?') || '). '
+           || coalesce(a.rapport #>> '{nuvarande_status,text}', '')
+           || coalesce(' Saknas: ' || (select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport #> '{nuvarande_status,saknas}') x), '')
+           || E'\nRisker/brister: ' || coalesce((select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport -> 'risker') x), '')
+           || coalesce(E'\nBuggar och arkitektur: ' || (select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport -> 'buggar_och_arkitektur') x), '')
+           || E'\nIntegration: ' || coalesce(a.rapport #>> '{integration,typ}', '?') || '. ' || coalesce(a.rapport #>> '{integration,text}', '')
+           || coalesce(E'\nKritiska steg: ' || (select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport -> 'kritiska_steg') x), '')
+           || coalesce(E'\nFunktionsönskemål: ' || (select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport -> 'funktionsonskemal') x), '')
+           || E'\nZeus Action Plan: ' || coalesce((select string_agg((x ->> 'nr') || '. ' || (x ->> 'text'), ' ' order by (x ->> 'nr')::int) from jsonb_array_elements(a.rapport -> 'action_plan') x), '')
+           || E'\nNuläge, finns: ' || coalesce((select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport #> '{nulage,finns}') x), '')
+           || coalesce(E'\nAnvändare och marknad: ' || (select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport #> '{nulage,anvandare_marknad}') x), '')
+           || E'\nIntäkt (databasen): ' || a.intakt_db::text
+           || coalesce(E'\nKostnader: ' || (select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport #> '{nulage,kostnader}') x), '')
+           || E'\nHinder för intäkt: ' || coalesce((select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport #> '{nulage,hinder_for_intakt}') x), '')
+           || coalesce(E'\nMål och beslut i filerna: ' || (select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport #> '{nulage,mal_och_beslut}') x), '')
+           || coalesce(E'\nProvat eller avvisat: ' || (select string_agg(x ->> 'text', '; ') from jsonb_array_elements(a.rapport #> '{nulage,provat_eller_avvisat}') x), '')
+           || coalesce(E'\nÖppna frågor: ' || (select string_agg(x #>> '{}', '; ') from jsonb_array_elements(a.rapport -> 'oppna_fragor') x), '')
+         end;
   end if;
   v_text := left(v_text, 3750) || E'\n\nHela rapporten med alla filcitat: knappen Hela rapporten på frågan i beslutskön'
             || ' (vyn zeus_projekt_baslinje, baslinje ' || a.id || '). Läs den innan du svarar Proceed.';
@@ -929,7 +930,7 @@ AS $function$
 declare
   v_omg int := (select omgang from zeus_projekt_underlag_ko where project_id = p);
   v_djup boolean := (select djup = 'djup' from zeus_projekt_underlag_ko where project_id = p);
-  mall zeus_promptmallar := zeus_promptmall('projekt_baseline');
+  mall zeus_promptmallar;
   b board_projects;
   imp zeus_projekt_import;
   v_utdrag text;
@@ -940,6 +941,9 @@ declare
   v_efter text;  -- 319
   v_fort jsonb;  -- 319
 begin
+  -- Samordna valet av mall med återställningen innan ett analysuppdrag skapas.
+  lock table public.agent_tasks in row exclusive mode;
+  mall := zeus_promptmall('projekt_baseline');
   if coalesce(v_omg, 0) < 1 or mall.namn is null then
     return null;
   end if;
@@ -1220,13 +1224,15 @@ begin
     if v_omg <> (select omgang from zeus_projekt_underlag_ko where project_id = p) then
       raise exception 'zeus_spärr: underlaget har ändrats sedan uppdraget lades';
     end if;
-    -- Ägarens fält skrivs aldrig av modellen: de tas bort ur förslaget (de kommer bara från ägarens svar).
-    j := jsonb_set(j, '{framtid}', coalesce(j -> 'framtid', '{}'::jsonb) - 'agarens_direktiv' - 'agarens_ord');
+    if v_kort and (j#>>'{rapport,format}' is distinct from 'kort_v1'
+                   or j#>>'{framtid,format}' is distinct from 'kort_v1') then
+      raise exception 'zeus_spärr: ange format kort_v1 i både rapport och framtid';
+    end if;
+    -- Ägarens fält skrivs aldrig av modellen. Rensa endast JSON-objekt.
+    if jsonb_typeof(j->'framtid')='object' then
+      j := jsonb_set(j, '{framtid}', (j->'framtid') - 'agarens_direktiv' - 'agarens_ord');
+    end if;
     if v_kort then
-      if j#>>'{rapport,format}' is distinct from 'kort_v1'
-         or j#>>'{framtid,format}' is distinct from 'kort_v1' then
-        raise exception 'zeus_spärr: ange format kort_v1 i både rapport och framtid';
-      end if;
       if length(j::text)>11000 then
         v_fel := array_append(v_fel, 'zeus_spärr: startunderlaget får ha högst 11000 tecken');
       end if;
@@ -3653,6 +3659,10 @@ begin
   for x in select jsonb_build_object('namn',namn,'svar',svar,'orsaker',to_jsonb(orsaker)) from (values
     ('saknat format i båda',j #- '{rapport,format}' #- '{framtid,format}',
        array['zeus_spärr: ange format kort_v1 i både rapport och framtid']),
+    ('null i framtid',jsonb_set(j,'{framtid}','null'),
+       array['zeus_spärr: ange format kort_v1 i både rapport och framtid']),
+    ('skalär i framtid',jsonb_set(j,'{framtid}','42'),
+       array['zeus_spärr: ange format kort_v1 i både rapport och framtid']),
     ('saknat framtidsformat',j #- '{framtid,format}',
        array['zeus_spärr: ange format kort_v1 i både rapport och framtid']),
     ('namn saknas',j #- '{rapport,projektets_namn}',
@@ -3694,6 +3704,8 @@ begin
                and (data->'orsaker') @> (x->'orsaker') and data->>'format'='kort_v1')));
    t:=zeus_projektanalys_begar(p,null);
   end loop;
+  -- Extra legacyfält får inte köra legacy-renderaren när kortet skapas.
+  j:=jsonb_set(j,'{rapport,risker}','{}');
   perform set_config('zeus.uppdrag_fn','1',true);
   update agent_tasks set status='completed',completed_at=now(),result='```json'||j::text||'```' where id=t;
   select id into a from zeus_projektanalys where task_id=t;
@@ -3701,6 +3713,9 @@ begin
    select data::text into err from agent_events where task_id=t and event_type='projektanalys_nekad' order by created_at desc limit 1;
    raise exception '332: den riktiga rapportgrinden sparade inte: %',err;
   end if;
+  rows_:=rows_||jsonb_build_array(jsonb_build_object('test','kort fråga renderas även med ett extra legacyfält','ok',
+    exists(select 1 from zeus_projektanalys z join zeus_agarbeslut q on q.id=z.agarbeslut_id
+           where z.id=a and q.forklaring like 'Kort startunderlag:%')));
   rows_:=rows_||jsonb_build_array(jsonb_build_object('test','319 sparar startunderlag utan att ge Proceed eller skriva målprofil','ok',
     not zeus_projekt_baslinje_godkand(p) and not exists(select 1 from zeus_malprofil where project_id=p)));
   begin

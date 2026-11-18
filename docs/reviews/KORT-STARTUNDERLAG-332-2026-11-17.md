@@ -71,3 +71,9 @@ Main3dcc2473 (#883/#885/#886/#887) inmergad18nov. Konflikterna behåller både33
 - Beslutsfrågan använder databasens startgrind för beskedet om planering före Proceed. Mingles publicering vid merge kräver Proceed. Två självmärkta interna steg med extern publicering, kundutskick eller fakturering nekas i prov. Startunderlagets utkast använder samma avgränsare som den godkända baslinjen och klipps därför ur PR-texten.
 - En befintlig analysorders mål får inte bytas. Osäkra modellkostnader gör modellsumman okänd tills de är avstämda.
 - Det lokala PG16-provet använder en kopia med 333 och 315 installerade före kandidaten. Provkvitto gäller lokal kod och testdata. Föregående Supabase-kvitto på `f36f5127` gäller sina ursprungliga SQL-filer. Den här versionen behöver ett nytt Supabase-prov och slutgranskning.
+
+## Rättning efter fristående Codex-granskning
+
+Grinden kontrollerar kortformatet före rensning av ägarfält. Beslutsfrågan väljer rapportformat innan den läser rapportens fält. Proven går genom slutförandetriggern med null eller ett skalärt värde i framtidsbilden och med ett extra legacyfält i en i övrigt giltig kort rapport.
+
+Återställningen körs i en transaktion (`psql -1`). Den stoppar före ändring om korta analysuppdrag väntar eller körs, eller om en annan rapportmall har aktiverats. Mallvalet för nya analysuppdrag använder ett lås som samordnas med återställningen. Proven kontrollerar att databaskatalogen och den aktiva mallen är oförändrade vid båda stoppen.
