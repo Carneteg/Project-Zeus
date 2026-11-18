@@ -32,7 +32,7 @@
       "gren": "codex/koncis-baslinje-20261117",
       "pr": 884,
       "syfte": "Kort startunderlag: spara fem korta svar och låt oberoende steg planeras (K2)",
-      "status": "oppen"
+      "status": "i_drift"
     },
     {
       "nummer": 333,
@@ -46,9 +46,9 @@
       "nummer": 334,
       "agare": "claude",
       "gren": "claude/mandat-tillagg-334",
-      "pr": null,
-      "syfte": "Mandattillägg: zeus_projektmandat_tillagg och zeus_projekt_mandat_tillater läser båda (K3)",
-      "status": "reserverad"
+      "pr": 894,
+      "syfte": "Mandattillägg: zeus_projektmandat_tillagg och zeus_projekt_mandat_tillater läser båda (K3); Cursor bygger under Tobias ja",
+      "status": "oppen"
     },
     {
       "nummer": 335,
@@ -192,12 +192,42 @@
       "pr": 895
     },
     {
+      "id": "mig-334",
+      "vad": "Mandattillägg, migration 334",
+      "kedjesteg": "K3",
+      "byggare": "claude",
+      "granskare": "codex",
+      "lage": "Klar: mergad i #894 (squash 32634a38). Väntar zeus-drift-godkand migration=334.",
+      "gren": "claude/mandat-tillagg-334",
+      "pr": 894
+    },
+    {
+      "id": "pr-888",
+      "vad": "335: skrivmodeller / nyckelfrågor",
+      "kedjesteg": "M3/M4",
+      "byggare": "claude",
+      "granskare": "codex",
+      "lage": "Parkerad: #888 stängd 2026-11-18 för agent-PR-taket (K3 före). Grenen kvar. Öppna igen restackad.",
+      "gren": "claude/agarfragor-felklassning-335",
+      "pr": 888
+    },
+    {
+      "id": "pr-889",
+      "vad": "Cursor likställd med Codex",
+      "kedjesteg": "K1",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Parkerad: #889 stängd 2026-11-18 för agent-PR-taket (K3 före). Grenen kvar. Öppna igen restackad.",
+      "gren": "claude/cursor-likstalld",
+      "pr": 889
+    },
+    {
       "id": "polymorphic-masterfiler-20261118",
-      "vad": "Tobias: Zeus äger Polymorphic — masterfiler + DNA-baslinje (CLAUDE.md, dna-schema v2.0.0, compiler, control-plane) under docs/projekt/polymorphic/; Zeus skall läsa/följa varje gång; ej Hercules. Inget fullt produktbygge i denna PR",
+      "vad": "Tobias: Zeus äger Polymorphic — masterfiler + DNA-baslinje under docs/projekt/polymorphic/; Zeus skall läsa/följa varje gång; ej Hercules. IDEKO 25 startad.",
       "kedjesteg": "undantag (ägarbeslut / Polymorphic-styrdokument)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #896: DNA+CLAUDE landar i Zeus polymorphic-mappen. Full produktstart väntar IDEKO 25-ja",
+      "lage": "PR #896: DNA+CLAUDE under docs/projekt/polymorphic/. Tobias \"ja ideko25\" — bygge startat (P1 Schema Registry först).",
       "gren": "cursor/polymorphic-masterfiler-1915",
       "pr": 896
     }
