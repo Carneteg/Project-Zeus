@@ -21,9 +21,13 @@ Zeus alltid har dem. MVP byggs **inte** i Hercules.
 | Sökväg | Roll |
 |---|---|
 | `src/schema/dna-schema.ts` | Kanonisk modell v2.0.0 |
+| `src/schema/dna-workspace.schema.ts` | JSON Schema-dokument för DNAWorkspace |
+| `src/schema/schema-registry.ts` | **P1** Schema Registry (struktur → SemanticCompiler) |
 | `src/schema/semantic-compiler.ts` | Semantisk kompilator / validering |
 | `src/control-plane/patch-control-plane.ts` | Patch apply, CAS, migration preview |
 | `src/runtime-server/state-graph-store.ts` | Runtime-utkast för nod/kant-store |
+
+**Läge:** P1 Schema Registry startad (Tobias "ja ideko25"). Nästa: P2 `src/auth/`.
 
 ## Plattform (ej Hercules)
 
