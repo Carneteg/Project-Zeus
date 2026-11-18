@@ -180,6 +180,16 @@
       "lage": "Klar: mergad i #892 (squash e78c5210). Tobias 2026-11-18 cirka 17:30: \"Cursor ja till 892 och 893\" (docs/zeus/AGARBESLUT.md). Ja:t gavs efter merge; fristående GODKÄNN och grön CI fanns på slutversionen. Skrivreservationen för .cursor/** i den här PR:en är avslutad med merge.",
       "gren": "cursor/891-isolerad-konfiguration",
       "pr": 892
+    },
+    {
+      "id": "projekt-isolering-20261118",
+      "vad": "Ägarbeslut: projekt körs isolerat (Mingle stoppar inte Polymorphic och omvänt); Zeus sköter varje kedja. Protokoll i AGARBESLUT, KEDJELAGE, rättelse i planen och åtgärdsplanen, LESSONS",
+      "kedjesteg": "undantag (riktningsändring / ägarbeslut)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Tobias uttryckliga prioritering 2026-11-18 (Cursor Cloud Agent-chatt, direkt till Cursor). Utfört av Cursor i Claudes skrivområde (AGARBESLUT, KEDJELAGE, RESERVATIONER). Delad fil docs/zeus/IDEKO.md anmäld här. Filer utanför mönster anmälda här: docs/plan/ANDA-TILL-ANDA-2026-11-17.md, docs/granskning/ZEUS_ATGARDSPLAN.md, docs/LESSONS.md. Ingen migration. PR #895 öppen",
+      "gren": "cursor/projekt-isolering-1915",
+      "pr": 895
     }
   ]
 }
