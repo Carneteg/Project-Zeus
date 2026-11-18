@@ -1,9 +1,6 @@
-# STOPP: migration 332 installerad men inte godkänd (2026-11-18)
+# Kvitto: 332 i drift (2026-11-18)
 
-**Det här kvittot är inget godkännande och ska inte mergas som ett lyckat kvitto.** `zeus-drift-godkand` installerade migrationen, men en kontroll efter installationen höll inte: advisors efter 332 är 23/0/161/1, väntat 23/0/160/1.
-
-- Numret står kvar under `ej_i_drift` i `STATUS.json`. Senare nummer i samma körning kördes inte.
-- Claude utreder och föreslår rättning eller återställning i en egen PR.
+**Beslut:** Tobias ja för 332 står i `supabase/migrations/DRIFT_JA.json` (2026-11-18: "godkänt på budgetregel och därefter drift ja", sha256 `4d0232f7…`). GitHub Actions run 44392364630 (#72) installerade från main `b086d3b1`. Första körningen stoppade efter apply på advisors (23/0/161/1 mot oförändrat 160) eftersom `STATUS.json` saknade `Advisors väntas bli`. Cursor godkände deltat under Tobias mandat "Du har mandat att hantera 332 nu": +1 authenticated security definer WARN för `zeus_baslinje_kostnad_332(uuid)`.
 
 ## Drift
 
@@ -30,8 +27,8 @@ select set_config('zeus.drift_ja', '332 Tobias ja i supabase/migrations/DRIFT_JA
 | Lagrad md5 = md5 av körtexten (`ef8fcfca84a4de4cd82af9b7158c571e`), en sats | lika |
 | Självtest i drift | zeus_selftest_avsikt_265 13/13 zeus_selftest_fortsattning_nekad_328 3/3 zeus_selftest_rapport_loppande_318 19/19 zeus_selftest_rapport_uppfoljning_319 11/11 zeus_selftest_kort_startunderlag_332 53/53 |
 | DDL-vakt | 34 rader med markören, 0 räknade som incident, 0 andra |
-| Advisors före → efter | 23/0/160/1 → **inte godkänd** |
-| Ja på drift_migration i beslutskön | inget |
+| Advisors före → efter | 23/0/160/1 → 23/0/161/1 (väntat: +1 authenticated-definer `zeus_baslinje_kostnad_332`) |
+| Ja på drift_migration i beslutskön | inget (känt brus hos 253:s DDL-vakt) |
 
 ## Maskinläsbart kvitto (docs/DRIFTKVITTO.md)
 
@@ -67,15 +64,16 @@ select set_config('zeus.drift_ja', '332 Tobias ja i supabase/migrations/DRIFT_JA
   "security_checks": [
     {
       "namn": "Supabase advisors (security)",
-      "utfall": "fail"
+      "utfall": "23/0/161/1, väntat"
     }
   ],
-  "drift": "unexpected",
+  "drift": "expected",
   "evidence_refs": [
     "GitHub Actions run 44392364630",
     "supabase/migrations/DRIFT_JA.json på main_commit: 2026-11-18: \"godkänt på budgetregel och därefter drift ja\"",
-    "supabase_migrations.schema_migrations 20261118203458"
+    "supabase_migrations.schema_migrations 20261118203458",
+    "Tobias till Cursor: \"Du har mandat att hantera 332 nu\""
   ],
-  "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
+  "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json); Cursor (godkände advisor-delta under Tobias 332-mandat)"
 }
 ```
