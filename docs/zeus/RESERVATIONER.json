@@ -225,7 +225,7 @@
       "id": "polymorphic-masterfiler-20261118",
       "vad": "Tobias: Zeus äger Polymorphic — masterfiler + DNA-baslinje under docs/projekt/polymorphic/; Zeus skall läsa/följa varje gång; ej Hercules. IDEKO 25 startad.",
       "kedjesteg": "undantag (ägarbeslut / Polymorphic-styrdokument)",
-      "byggare": "cursor",
+      "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "PR #896: DNA+CLAUDE under docs/projekt/polymorphic/. Tobias \"ja ideko25\" — bygge startat (P1 Schema Registry först).",
       "gren": "cursor/polymorphic-masterfiler-1915",
