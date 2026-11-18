@@ -48,7 +48,7 @@
       "gren": "claude/mandat-tillagg-334",
       "pr": null,
       "syfte": "Mandattillägg: zeus_projektmandat_tillagg och zeus_projekt_mandat_tillater läser båda (K3); Cursor bygger under Tobias ja",
-      "status": "reserverad"
+      "status": "oppen"
     },
     {
       "nummer": 335,
@@ -187,9 +187,29 @@
       "kedjesteg": "K3",
       "byggare": "claude",
       "granskare": "codex",
-      "lage": "Cursor bygger under Tobias ja 2026-11-18 \"bygg 334 så du har mitt godkännande\" (docs/zeus/AGARBESLUT.md), på reserved gren claude/mandat-tillagg-334. Inte drift-ja. PR öppnas när agent-PR-taket (3) har ledig plats (884/888/889).",
+      "lage": "Cursor bygger under Tobias ja 2026-11-18 \"bygg 334 så du har mitt godkännande\". PR öppnas nu efter att #888 och #889 parkats för agent-PR-taket. Inte drift-ja.",
       "gren": "claude/mandat-tillagg-334",
       "pr": null
+    },
+    {
+      "id": "pr-888",
+      "vad": "335: skrivmodeller / nyckelfrågor",
+      "kedjesteg": "M3/M4",
+      "byggare": "claude",
+      "granskare": "codex",
+      "lage": "Parkerad: #888 stängd 2026-11-18 för agent-PR-taket (K3 före). Grenen kvar. Öppna igen restackad.",
+      "gren": "claude/agarfragor-felklassning-335",
+      "pr": 888
+    },
+    {
+      "id": "pr-889",
+      "vad": "Cursor likställd med Codex",
+      "kedjesteg": "K1",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Parkerad: #889 stängd 2026-11-18 för agent-PR-taket (K3 före). Grenen kvar. Öppna igen restackad.",
+      "gren": "claude/cursor-likstalld",
+      "pr": 889
     }
   ]
 }
