@@ -1,6 +1,7 @@
 """335: kontrollprov för skriva i arbetsytan zeus (startvägen) och ingen ägarfråga om nyckel när en nyckel fungerar.
 Statiska prov av migrationen, återställningen och listorna; databasprovet är tests/db/kontrollprov_335.sh."""
 import difflib
+import hashlib
 import json
 import re
 import sys
@@ -279,8 +280,11 @@ class Migration335(unittest.TestCase):
         self.assertIn("0,15 kr per dygn", status["driftordning"]["335"], "L2b: kvotomförsöken och värsta fallet")
         self.assertIn("Driftnot: ett sådant fel prövas om var tionde minut", status["driftordning"]["335"])
         self.assertIn("upp till tre gånger per dygn och kort", status["driftordning"]["335"])
-        ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))["migrationer"]
-        self.assertNotIn("335", ja, "ägarens ja binds senare till SQL-filens sha256")
+        # Ägarens drift-ja (2026-11-18) är bundet till filernas sha256: ändras en fil gäller ja:t inte den nya.
+        ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))["migrationer"]["335"]
+        self.assertEqual(ja["citat"], "888 du har mitt drift ja")
+        self.assertEqual(ja["sql_sha256"], hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest())
+        self.assertEqual(ja["rollback_sha256"], hashlib.sha256((ROOT / "supabase/rollback" / MIG_NAMN).read_bytes()).hexdigest())
 
     def test_dbprovet(self):
         for t in ('stopp "$(printf', '"zeus_utredning_starta har en okänd källtext"', '"zeus_selftest_larm_utreds_inte_284 har en okänd källtext"',

@@ -164,7 +164,7 @@
       "kedjesteg": "M3, M4",
       "byggare": "claude",
       "granskare": "codex",
-      "lage": "Fristående granskning före PR: GODKÄNN efter tre rättningsrundor (redovisas i PR:en). Återstår: Codex granskning som motpart, ägarens drift-ja bundet till SQL-filens sha256 (DRIFT_JA) och grön CI. PR:en ändrar också nattproberna under docs/reviews/nightly-isolation-2026-11-15/ (335 i listan över uppskjutna migrationer) och ordningsproven i tests/test_migration_326.py och tests/test_migration_333.py.",
+      "lage": "Fristående granskning: GODKÄNN på exakt slutversion efter sex läsningar (redovisas i PR:en). Ägarens drift-ja finns (Tobias 2026-11-18 cirka 07:49: \"888 du har mitt drift ja\") och står i den delade filen supabase/migrations/DRIFT_JA.json, bundet till SQL-filens och återställningens sha256 (anmält här). Återstår: Codex granskning som motpart, om Tobias inte säger annat, och grön CI. PR:en ändrar också nattproberna under docs/reviews/nightly-isolation-2026-11-15/ (335 i listan över uppskjutna migrationer), ordningsproven i tests/test_migration_326.py och tests/test_migration_333.py och listan över godkända nummer i tests/test_zeus_drift_godkand.py.",
       "gren": "claude/agarfragor-felklassning-335",
       "pr": 888
     }
