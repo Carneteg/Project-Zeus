@@ -107,7 +107,7 @@
       "kedjesteg": "K2",
       "byggare": "codex",
       "granskare": "claude",
-      "lage": "PR öppen som utkast; Claude granskar exakt slutversion när Codex anger den. PR:en skriver också scripts/isolerat_prov.py, som ligger i Claudes område; anmält här",
+      "lage": "PR öppen som utkast; Claude granskar exakt slutversion när Codex anger den. PR:en skriver också scripts/isolerat_prov.py, som ligger i Claudes område; anmält här. I samma uppdrag anmäls protokollföring av Tobias beslut om 332 i docs/zeus/AGARBESLUT.md, den delade DRIFT_JA.json och listprovet tests/test_zeus_drift_godkand.py.",
       "gren": "codex/koncis-baslinje-20261117",
       "pr": 884
     },

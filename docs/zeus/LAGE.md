@@ -1,5 +1,9 @@
 # Läget och planen för Zeus
 
+## 17 november: kort startunderlag, kandidat 332 (Codex)
+
+Tobias har beställt korta konkreta baslinjer och start av oberoende arbete trots okända affärsuppgifter. Separat gren `codex/koncis-baslinje-20261117`; Claude underrättad i #143. Rapporten har fem avsnitt, null för okända mål och stegvisa beroenden. Inget Proceed skapas av modellen. Byggplanens ja, mandat, budget och externa beslut består. Lokalt PG17-prov av verklig rapport→plan→order→uppdrag och återställning är grönt. Ej i drift; CI, Claude-granskning och Supabase-prov återstår. [Underlag](../reviews/KORT-STARTUNDERLAG-332-2026-11-17.md). #883 överlappar testkedjan: registrera 332:s nya prov i delningen om den införs först.
+
 ## 16 november: prisraden för GitHub Actions som migration 323
 
 315 (GitHub-slutavräkning) är i drift men `zeus_github_priser_315` är tom, så varje
