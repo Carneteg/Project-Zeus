@@ -1,5 +1,12 @@
 # Lessons ledger
 
+2026-11-18, projektisolering (Tobias): Mingle och Polymorphic (och senare
+projekt) utvecklas separat. Ett projekts baslinje-, bygg- eller publiceringshinder
+får inte pausa det andra. "Första projekt: Mingle" betyder beviskedja, inte
+seriell grind. För in beslutet i `docs/zeus/AGARBESLUT.md` och spegla det i
+`KEDJELAGE.md` och planens rättelserad; vänta inte på kodspärr — kopplingen satt
+i dokumenten. Zeus äger framdriften per projekt.
+
 2026-11-16, övertagande av 311 (Claude, #809): en kandidat som väntat medan main
 fått högre migrationsnummer måste numreras om före merge; drift-grinden nekar ett
 nummer som inte är högre än föräldrens högsta. Byt alla namn konsekvent och räkna
