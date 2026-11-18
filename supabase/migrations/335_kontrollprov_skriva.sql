@@ -119,7 +119,7 @@ begin
   end if;
   -- De två funktionerna som ersätts: driftens definition eller redan 335:s (omkörning).
   v := md5(pg_get_functiondef('public.zeus_utredning_starta(uuid,text)'::regprocedure));
-  if v not in ('e10e2b7752cbddf84d3b710592005303', '9aba0d0540814576af528f12533b129d') then
+  if v not in ('e10e2b7752cbddf84d3b710592005303', '9197f245971f91070d4fba52c0f1a884') then
     raise exception 'zeus_spärr: 335: zeus_utredning_starta har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
   if to_regprocedure('public.zeus_selftest_larm_utreds_inte_284()') is null then
@@ -139,11 +139,11 @@ begin
   -- De nya funktionerna finns inte, eller är redan 335:s.
   for r in select * from (values
       ('zeus_kvitto_startvag_kandidater_335(text)', 'd4df3f2a2105385a74b9c3369fbfe79c'),
-      ('zeus_kvitto_startvag_skriva_335(text)', 'b5b46c58f7b06291ababde01055c56b6'),
+      ('zeus_kvitto_startvag_skriva_335(text)', '8c267b62e7eb8c80936852d1848b1770'),
       ('zeus_utredning_kontrollprov_behovs_335(jsonb)', 'a9588a3c47b45c88953fe361e5a1b2f5'),
       ('zeus_utredning_kontrollprov_hinder_335(jsonb)', '676f13a02ec591f453559281286b1573'),
       ('zeus_utredning_kontrollprov_fraga_335(uuid,text,text)', '34edbcc7a4d7676f9347d6ded7d36897'),
-      ('zeus_selftest_kontrollprov_335()', '516268349d21440aa231ae595cb57228')) x(fn, md5) loop
+      ('zeus_selftest_kontrollprov_335()', '4a1cc7214bf23ff873a04b064fea9a00')) x(fn, md5) loop
     if to_regprocedure('public.' || r.fn) is not null
        and md5(pg_get_functiondef(to_regprocedure('public.' || r.fn))) is distinct from r.md5 then
       raise exception 'zeus_spärr: 335: % finns med en okänd källtext. Ingenting ändrat.', r.fn;
@@ -228,8 +228,10 @@ declare
   v_borttagna int := 0;
   v_antagande constant text := 'Startprov (335): modellen saknar ett färskt kvitto för skriva i arbetsytan. Zeus provar den en gång, så att utredningarna kan välja den.';
 begin
+  -- Nödstopp eller återprovsbrytaren av: 273 tar då inga kort (zeus_modellanslutning_koa och zeus_modellanslutning_claim
+  -- avbryter), så redan köade kort står kvar orörda och provas först när läget hävs. Därför tas de inte bort här.
   if not coalesce((zeus_installning('vaxel.connection_recovery.v1') #>> '{}')::boolean, false)
-     or coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) or v_tak = 0 then
+     or coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) then
     return jsonb_build_object('av', true, 'lagda', 0, 'vackta', 0, 'tak', v_tak);
   end if;
   -- En körning i taget: två samtidiga körningar får inte gå över taket tillsammans.
@@ -240,8 +242,9 @@ begin
   if w.id is null then
     return jsonb_build_object('arbetsyta', false, 'lagda', 0, 'vackta', 0);
   end if;
-  -- Molnet av: inget prov kan tas. Inget läggs, och 335:s startkort som ingenting har rört tas bort (som 295).
-  if not coalesce((zeus_installning('exekverare.molnet') #>> '{}')::boolean, false) then
+  -- Molnet av (inget prov kan tas) eller taket 0 (startvägen avstängd): inget läggs, och 335:s startkort som ingenting
+  -- har rört tas bort (som 295), så att 273:s körare inte tar ett redan köat kort. Ett prov som har börjat slutförs.
+  if not coalesce((zeus_installning('exekverare.molnet') #>> '{}')::boolean, false) or v_tak = 0 then
     delete from zeus_modellanslutningar d
      where d.workspace_id = w.id and d.access_path = 'vaxel' and d.status = 'ready_to_probe' and d.version = 1
        and d.assumption like 'Startprov (335):%'
@@ -249,7 +252,8 @@ begin
        and not exists (select 1 from zeus_modellanslutning_prov p where p.connection_id = d.id)
        and not exists (select 1 from zeus_modellanslutning_begaran b where b.connection_id = d.id);
     get diagnostics v_borttagna = row_count;
-    return jsonb_build_object('moln', false, 'lagda', 0, 'vackta', 0, 'borttagna', v_borttagna);
+    return jsonb_build_object('av', v_tak = 0, 'moln', coalesce((zeus_installning('exekverare.molnet') #>> '{}')::boolean, false),
+                              'lagda', 0, 'vackta', 0, 'tak', v_tak, 'borttagna', v_borttagna);
   end if;
   -- Dygnstaket: startade prov i arbetsytan det senaste dygnet, och deras värsta fall i kronor.
   v_prefix := 'startvag335:' || w.slug || ':';
@@ -578,7 +582,8 @@ begin
          where id = a.id and (nasta_atgard is distinct from v_text or ansvarig is distinct from v_ansvarig);
         if found then
           perform zeus_utredning_logga('utredning', a.project_id, 'kontrollprov_fel:' || a.id, a.ansvarig, v_ansvarig,
-            v_text, jsonb_build_object('arende', a.id, 'orsak', 'agarfraga_misslyckades', 'felkod', sqlstate));
+            v_text, jsonb_build_object('arende', a.id, 'orsak', 'agarfraga_misslyckades', 'felkod', sqlstate,
+                               'fel', left(sqlerrm, 300)));
         end if;
         return null;
       end;
@@ -782,8 +787,9 @@ declare
     '14. kvot med känd tid väntar; kvot utan tid, krediter, paus och avstämning får egna texter och råd, ingen rå leverantörstext',
     '15. tidsgränsens klocka räknas från när ärendet senast gick in i läget, efter den senaste utredningen',
     '16. kan ägarfrågan inte läggas står ärendet kvar hos Claude med en loggrad, utan att starta fäller svepet',
-    '17. en modell som aldrig kan väljas (inga verktyg) döljer inte en nyckelbrist; "Nyckeln behöver inte bytas" bara utan nyckelbrist'];
-  m text[] := array_fill(null::text, array[17]);
+    '17. en modell som aldrig kan väljas (inga verktyg) döljer inte en nyckelbrist; "Nyckeln behöver inte bytas" bara utan nyckelbrist',
+    '18. taket 0 tar bort ett köat orört 335-kort i arbetsytan; ett kort som något har rört står kvar'];
+  m text[] := array_fill(null::text, array[18]);
   v_verktyg text;
   v_m2 text;
   v_sec record;
@@ -843,7 +849,7 @@ begin
   end if;
 
   -- 2-6: en isolerad testyta med fungerande nycklar för skrivvägarnas leverantörer.
-  for del in 2..6 loop
+  foreach del in array array[2, 3, 4, 5, 6, 18] loop
     begin
       select version, sha256 into gv from zeus_styrkontrakt_aktiv();
       perform set_config('request.jwt.claims', '', true);
@@ -1022,6 +1028,22 @@ begin
            or not coalesce((zeus_kvitto_startvag_skriva_335(v_slug) ->> 'av')::boolean, false)
            or (select count(*) from zeus_modellanslutningar where workspace_id = w) <> 1 then
           raise exception 'brytaren, nödstoppet eller taket 0 stängde inte av startvägen';
+        end if;
+
+      elsif del = 18 then
+        v := zeus_kvitto_startvag_skriva_335(v_slug);
+        n := (select count(*) from zeus_modellanslutningar where workspace_id = w and assumption like 'Startprov (335)%');
+        insert into zeus_modellanslutningar (workspace_id, provider, model, access_path, klass, capability, status, reason,
+                                             assumption, secret_id, secret_group, secret_set_at, next_probe_at, version)
+        select w, k_prov[1], 'selftest-335-rord', 'vaxel', 'skriva', 'tools', 'ready_to_probe', 'temporary',
+               'Startprov (335): självtest, rört', s.id, s.grupp_id, s.nyckel_satt_den, now(), 2
+          from zeus_secrets s where s.workspace_id = w and s.kind = k_prov[1] and s.aktiv;
+        update zeus_installningar set varde = '0' where nyckel = 'kvitto.startvag_335_per_dygn';
+        v2 := zeus_kvitto_startvag_skriva_335(v_slug);
+        if n < 1 or not coalesce((v2 ->> 'av')::boolean, false) or (v2 ->> 'borttagna')::int <> n
+           or (select count(*) from zeus_modellanslutningar where workspace_id = w) <> 1
+           or not exists (select 1 from zeus_modellanslutningar where workspace_id = w and model = 'selftest-335-rord') then
+          raise exception 'taket 0: %, % orörda kort före', v2, n;
         end if;
       end if;
       raise exception using errcode = 'ZK335', message = 'prov 335 rullas tillbaka';
@@ -1295,7 +1317,11 @@ begin
           select * into ar from zeus_arende where id = a1;
           if u is not null or ar.ansvarig <> 'claude' or ar.nasta_atgard not like 'Behöver Claude (335): ägarfrågan kunde inte läggas%'
              or exists (select 1 from zeus_agarbeslut where bunt = 'utredning269:' || a1)
-             or (select count(*) from zeus_sjalvandring where nyckel = 'kontrollprov_fel:' || a1) <> 1 then
+             or (select count(*) from zeus_sjalvandring where nyckel = 'kontrollprov_fel:' || a1
+                   and length(bevis ->> 'fel') > 0 and bevis ? 'felkod') <> 1
+             or position((select bevis ->> 'fel' from zeus_sjalvandring where nyckel = 'kontrollprov_fel:' || a1) in ar.nasta_atgard) > 0
+             or has_table_privilege('anon', 'zeus_sjalvandring', 'select')
+             or not (select relrowsecurity from pg_class where oid = 'zeus_sjalvandring'::regclass) then
             raise exception 'när frågan inte kunde läggas: % / %', ar.ansvarig, ar.nasta_atgard;
           end if;
         else
@@ -1431,7 +1457,7 @@ begin
     end;
   end loop;
   perform set_config('request.jwt.claims', '', true);
-  return query select rubriker[i], m[i] is null, coalesce(m[i], 'ok') from generate_series(1, 17) i;
+  return query select rubriker[i], m[i] is null, coalesce(m[i], 'ok') from generate_series(1, 18) i;
 end $$;
 revoke all on function public.zeus_selftest_kontrollprov_335() from public, anon, authenticated, service_role;
 
@@ -1448,14 +1474,14 @@ do $efter335$
 declare
   v text;
 begin
-  if md5(pg_get_functiondef('public.zeus_utredning_starta(uuid,text)'::regprocedure)) is distinct from '9aba0d0540814576af528f12533b129d'
+  if md5(pg_get_functiondef('public.zeus_utredning_starta(uuid,text)'::regprocedure)) is distinct from '9197f245971f91070d4fba52c0f1a884'
      or md5(pg_get_functiondef('public.zeus_selftest_larm_utreds_inte_284()'::regprocedure)) is distinct from '6f873f0e32a5d39cf9b3c4b42b97b140'
      or md5(pg_get_functiondef('public.zeus_kvitto_startvag_kandidater_335(text)'::regprocedure)) is distinct from 'd4df3f2a2105385a74b9c3369fbfe79c'
-     or md5(pg_get_functiondef('public.zeus_kvitto_startvag_skriva_335(text)'::regprocedure)) is distinct from 'b5b46c58f7b06291ababde01055c56b6'
+     or md5(pg_get_functiondef('public.zeus_kvitto_startvag_skriva_335(text)'::regprocedure)) is distinct from '8c267b62e7eb8c80936852d1848b1770'
      or md5(pg_get_functiondef('public.zeus_utredning_kontrollprov_behovs_335(jsonb)'::regprocedure)) is distinct from 'a9588a3c47b45c88953fe361e5a1b2f5'
      or md5(pg_get_functiondef('public.zeus_utredning_kontrollprov_hinder_335(jsonb)'::regprocedure)) is distinct from '676f13a02ec591f453559281286b1573'
      or md5(pg_get_functiondef('public.zeus_utredning_kontrollprov_fraga_335(uuid,text,text)'::regprocedure)) is distinct from '34edbcc7a4d7676f9347d6ded7d36897'
-     or md5(pg_get_functiondef('public.zeus_selftest_kontrollprov_335()'::regprocedure)) is distinct from '516268349d21440aa231ae595cb57228' then
+     or md5(pg_get_functiondef('public.zeus_selftest_kontrollprov_335()'::regprocedure)) is distinct from '4a1cc7214bf23ff873a04b064fea9a00' then
     raise exception 'zeus_spärr: 335: en definition blev inte 335:s';
   end if;
   if not exists (select 1 from pg_proc p where p.oid = 'public.zeus_utredning_starta(uuid,text)'::regprocedure

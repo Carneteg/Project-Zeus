@@ -35,14 +35,14 @@ MD5_DRIFT = {
 }
 # md5 av pg_get_functiondef efter 335 (PG16, tests/db/kontrollprov_335.sh prövar dem mot databasen).
 MD5_335 = {
-    "MD5_STARTA_335": "9aba0d0540814576af528f12533b129d",
+    "MD5_STARTA_335": "9197f245971f91070d4fba52c0f1a884",
     "MD5_ST284_335": "6f873f0e32a5d39cf9b3c4b42b97b140",
     "MD5_KANDIDATER": "d4df3f2a2105385a74b9c3369fbfe79c",
-    "MD5_STARTVAG": "b5b46c58f7b06291ababde01055c56b6",
+    "MD5_STARTVAG": "8c267b62e7eb8c80936852d1848b1770",
     "MD5_HINDER": "676f13a02ec591f453559281286b1573",
     "MD5_FRAGA": "34edbcc7a4d7676f9347d6ded7d36897",
     "MD5_BEHOVS": "a9588a3c47b45c88953fe361e5a1b2f5",
-    "MD5_SJALVTEST": "516268349d21440aa231ae595cb57228",
+    "MD5_SJALVTEST": "4a1cc7214bf23ff873a04b064fea9a00",
 }
 NYA = ("zeus_kvitto_startvag_kandidater_335(text)", "zeus_kvitto_startvag_skriva_335(text)",
        "zeus_utredning_kontrollprov_behovs_335(jsonb)", "zeus_utredning_kontrollprov_hinder_335(jsonb)",
@@ -125,6 +125,7 @@ class Migration335(unittest.TestCase):
         # L4: frågan läggs först, ett fel fäller inte svepet.
         self.assertIn("perform zeus_utredning_kontrollprov_fraga_335(a.id, v_orsak, v_atgard);\n      exception when others then", gren)
         self.assertIn("'Behöver Claude (335): ägarfrågan kunde inte läggas (felkod '", gren)
+        self.assertIn("'fel', left(sqlerrm, 300)", gren, "C: felmeddelandet i loggens jsonb, inte i ärendets text")
         self.assertLess(gren.index("perform zeus_utredning_kontrollprov_fraga_335("), gren.index("set ansvarig = 'agaren'"))
         konto = gren[:gren.index("    v_inbl_fungerar :=")]
         self.assertNotRegex(" ".join(re.findall(r"'([^']*)'", konto)), r"(?i)lägg till en nyckel")
@@ -178,6 +179,7 @@ class Migration335(unittest.TestCase):
         s = re.search(r"create or replace function public\.zeus_kvitto_startvag_skriva_335.*?end \$\$;", MIG, re.S).group(0)
         for t in ("zeus_installning('kvitto.startvag_335_per_dygn')", "exit when v_n >= v_tak;",
                   "continue when v_kr + r.varsta_kr > 0.05;", "pg_try_advisory_xact_lock(335, 335)",
+                  "if not coalesce((zeus_installning('exekverare.molnet') #>> '{}')::boolean, false) or v_tak = 0 then",
                   "pg_advisory_xact_lock(zeus_modellanslutning_parlas_295(w.id, r.provider, r.model))",
                   "zeus_installning('exekverare.molnet')", "zeus_installning('nodstopp')",
                   "zeus_installning('vaxel.connection_recovery.v1')", "'ready_to_probe', 'temporary'", "'skriva', 'tools'",
@@ -242,7 +244,7 @@ class Migration335(unittest.TestCase):
         self.assertIn("revoke all on function public.zeus_selftest_kontrollprov_335() from public, anon, authenticated, service_role;", MIG)
         m322 = (ROOT / "supabase/migrations/322_natt_isolering.sql").read_text(encoding="utf-8")
         self.assertIn("p.proname like 'zeus\\_selftest\\_%'", m322)
-        self.assertEqual(len(re.findall(r"^  rubriker text\[\] := array\[|^    '[1-9][0-9]?\. ", MIG, re.M)), 18)
+        self.assertEqual(len(re.findall(r"^  rubriker text\[\] := array\[|^    '[1-9][0-9]?\. ", MIG, re.M)), 19)
 
     def test_ordningen_och_listorna(self):
         u = ip.SELFTEST_UPPSKJUTNA
@@ -252,6 +254,19 @@ class Migration335(unittest.TestCase):
         # 333 (main, #886) före 335; efter 335 bara senare nummer.
         self.assertLess(u.index("333_l_stadning.sql"), u.index(MIG_NAMN))
         self.assertTrue(all(int(f[:3]) > 335 for f in u[u.index(MIG_NAMN) + 1:]))
+        # Nattproberna installerar uppskjutna migrationer sist, i listans ordning. 335 källkontrollerar funktioner ur
+        # 279, 287 och 295, som är uppskjutna där, så 335 måste stå i samma listor, efter 333 (CI på #888:
+        # "zeus_utredning_valj_modell(jsonb) har en okänd källtext" när 335 kördes i nummerordning före 279).
+        for f in ("legacy_pass_probe.py", "real_suite_probe.py"):
+            t = (ROOT / "docs/reviews/nightly-isolation-2026-11-15" / f).read_text(encoding="utf-8")
+            listor = re.findall(r"[({]276, ?279,[0-9, ]*[)}]", t)
+            self.assertTrue(listor, f)
+            for lista in listor:
+                nr = [int(x) for x in re.findall(r"\d{3}", lista)]
+                self.assertIn(335, nr, (f, lista))
+                self.assertLess(nr.index(333), nr.index(335), (f, lista))
+                for krav in (279, 287, 295):
+                    self.assertLess(nr.index(krav), nr.index(335), (f, lista))
         self.assertIn('if [ "$(basename "$f")" = "335_kontrollprov_skriva.sql" ]; then m335="$f"; continue; fi', KEDJA)
         self.assertIn('elif ! sh "$DIR/kontrollprov_335.sh" "$DB"; then echo "prov 335 misslyckades" >&2; fail=1; fi', KEDJA)
         self.assertFalse(MIG.startswith("-- körs efter:"))
@@ -270,15 +285,16 @@ class Migration335(unittest.TestCase):
     def test_dbprovet(self):
         for t in ('stopp "$(printf', '"zeus_utredning_starta har en okänd källtext"', '"zeus_selftest_larm_utreds_inte_284 har en okänd källtext"',
                   '"zeus_utredning_valj_modell(jsonb) har en okänd källtext"', '"fel ägare, search_path eller ACL"',
-                  "mutant \"$(funktion zeus_kvitto_startvag_kandidater_335 | sed \"s/) k on k.status = 'fungerar'/) k on true/\")\" \"11101110111111111\"",
-                  "mutant \"$(funktion zeus_kvitto_startvag_skriva_335 | sed '/^    exit when v_n >= v_tak;$/d')\" \"11011111111111111\"",
-                  "mutant \"$STARTA\" \"01111101000000000\"", "gamla284:111011", 'echo "prov 335: ok"',
-                  '"11111111101111111"', '"10111111111111111"', '"11111111110111111"', '"11111111111011111"',
-                  '"11111111110100100"', '"11111111111111011"', '"11111111111111101"', '"11111111111111110"',
-                  '"11111111111110111"'):
+                  "mutant \"$(funktion zeus_kvitto_startvag_kandidater_335 | sed \"s/) k on k.status = 'fungerar'/) k on true/\")\" \"111011101111111111\"",
+                  "mutant \"$(funktion zeus_kvitto_startvag_skriva_335 | sed '/^    exit when v_n >= v_tak;$/d')\" \"110111111111111111\"",
+                  "mutant \"$STARTA\" \"011111010000000001\"", "gamla284:111011", 'echo "prov 335: ok"',
+                  '"111111111011111111"', '"101111111111111111"', '"111111111101111111"', '"111111111110111111"',
+                  '"111111111101001001"', '"111111111111110111"', '"111111111111111011"', '"111111111111111101"',
+                  '"111111111111101111"'):
             self.assertIn(t, PROV)
         self.assertEqual(len(re.findall(r"^stopp ", PROV, re.M)), 4)
-        self.assertEqual(len(re.findall(r"^mutant ", PROV, re.M)), 15)
+        self.assertEqual(len(re.findall(r"^mutant ", PROV, re.M)), 16)
+        self.assertIn('"111110111111111110"', PROV, "B: taket 0 tar bort köade orörda kort")
         # Mutanterna träffar text som finns i migrationen.
         self.assertIn(") k on k.status = 'fungerar'", MIG)
         self.assertIn("\n    exit when v_n >= v_tak;\n", MIG)
