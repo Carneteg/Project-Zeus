@@ -164,7 +164,7 @@
       "kedjesteg": "M3, M4",
       "byggare": "claude",
       "granskare": "codex",
-      "lage": "Fristående granskning före PR: GODKÄNN efter tre rättningsrundor (redovisas i PR:en). Återstår: Codex granskning som motpart, ägarens drift-ja bundet till SQL-filens sha256 (DRIFT_JA) och grön CI",
+      "lage": "Fristående granskning före PR: GODKÄNN efter tre rättningsrundor (redovisas i PR:en). Återstår: Codex granskning som motpart, ägarens drift-ja bundet till SQL-filens sha256 (DRIFT_JA) och grön CI. PR:en ändrar också nattproberna under docs/reviews/nightly-isolation-2026-11-15/ (335 i listan över uppskjutna migrationer) och ordningsproven i tests/test_migration_326.py och tests/test_migration_333.py.",
       "gren": "claude/agarfragor-felklassning-335",
       "pr": 888
     }
