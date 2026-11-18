@@ -9,7 +9,7 @@ Källa: avläsningen som ligger till grund för planen, gjord med SELECT mot dri
 | Steg i kedjan | Mingle | Polymorphic | Var det bryts |
 |---|---|---|---|
 | 1 Idé godkänd | ja | ja | mandatet är tomt och kan inte utökas |
-| 2 Import och underlag | ja | ja | repoläsningen (330) och regeln som hindrade att Mingles repo sparades (333) är i drift sedan 2026-11-18; att Mingles repo har lästs med den nya rätten är inte avläst än |
+| 2 Import och underlag | ja | ja | repoläsningen (330) är i drift sedan 2026-11-18, och 333 har samma dag rättat regeln som hindrade att Mingles repo sparades; att Mingles repo har lästs med den nya rätten är inte avläst än |
 | 3 Startunderlag | 0 sparade, 325 försök | 0 sparade, 13 omgångar | grinden nekar hela rapporten vid första felet |
 | 4 Plan och bygge | 0 | 17 ordrar, ingen efter 7/11 | spärrat tills steg 3 finns |
 | 5 Publicerad | nej | nej | kedjan har aldrig gett en adress; enda anroparen är en avstängd exekverare |
@@ -22,8 +22,8 @@ Källa: avläsningen som ligger till grund för planen, gjord med SELECT mot dri
 | Steg | Vad | Ägare | Väntar på | Klart när |
 |---|---|---|---|---|
 | K0 | Klart 2026-11-18. Kvittot för 326, 327, 328, 329 och 331 är mergat (#890). 330 och 333 är i drift (zeus-drift-godkand körning 69, 07:01 och 07:02 svensk tid); kvittot för dem är #893. #883 ("Bara natt och paus") är mergad | Claude | Inget | Uppfyllt: `schema_migrations` har 330 och 333, avläst med SELECT 2026-11-18 07:04 svensk tid |
-| K1 | Reservationsfil, test, planen i repot och den här sidan: mergade i #885. Styrdokumenten (`AGENTS.md`, `CLAUDE.md`, `docs/SAMARBETE.md`, ROLLER, PR-mall, ägarbesluten) i uppdraget k1b | Claude bygger, fristående granskare granskar slutversionen | k1b: fristående granskning och grön CI; Claude mergar enligt Tobias beslut | testet fäller en oreserverad migration i ett negativt prov |
-| K2 | Startunderlaget: #884 (332) sparar fem korta svar och låter oberoende steg planeras | Codex bygger, Claude granskar | Claudes granskning av #884 (pågår 2026-11-18) och Codex nativeprov av 332. Frågan "Baslinjerapport saknas: Mingle" har ställts sju gånger; rättningen att den inte ställs igen efter ett ja byggs av Claude som 337 | `zeus_projektanalys` har minst 1 rad för Mingle, och inga nya frågor "Baslinjerapport saknas" |
+| K1 | Klart. Reservationsfil, test, planen i repot och den här sidan: mergade i #885. Styrdokumenten (`AGENTS.md`, `CLAUDE.md`, `docs/SAMARBETE.md`, ROLLER, PR-mall, ägarbesluten): mergade i #887 | Claude | Inget | testet fäller en oreserverad migration i ett negativt prov |
+| K2 | Startunderlaget: #884 (332) sparar fem korta svar och låter oberoende steg planeras | Codex bygger, Claude granskar | Claude har granskat #884 (godkänd efter rättning 2026-11-18): Codex rättar och anger ny version, och provar 332 i en Supabase-gren. Frågan "Baslinjerapport saknas: Mingle" har ställts sju gånger; rättningen att den inte ställs igen efter ett ja bygger Claude lokalt, och den får sitt migrationsnummer reserverat i sin egen PR | `zeus_projektanalys` har minst 1 rad för Mingle, och inga nya frågor "Baslinjerapport saknas" |
 | K3 | Mandattillägg (334), sedan Mingles mandat genom den nya mekanismen | Claude bygger, Codex granskar | Bygget (Tobias ja till att bygga finns); sedan Tobias drift-ja, bundet till filens sha256 | `zeus_projekt_mandat_tillater(Mingle,'publicera')` ger true |
 | M3/M4 | 335 (#888): Zeus prövar själv skrivmodeller med fungerande nyckel och frågar om nyckel bara när en nyckel verkligen saknas | Claude bygger, Codex granskar | Codex granskning av exakt slutversion; sedan Tobias drift-ja, bundet till filens sha256 | inga nya ägarfrågor i kategorin nyckel när en aktiv nyckel fungerar |
 
