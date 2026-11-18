@@ -1,5 +1,11 @@
 # Lessons ledger
 
+2026-11-18, Polymorphic kanonfiler (Tobias): fyra filer under
+`docs/projekt/polymorphic/` är kanoniska masterfiler. Läs och följ dem varje
+gång Polymorphic berörs; kravet står i mappens README och i rot-README.
+Luckstängning/bevisplan kompletterar Masterdokument + Granskningslogg. Styrdokument
+är inte bygorder — produktbygge väntar uttryckligt Tobias ja (IDEKO 25).
+
 2026-11-18, projektisolering (Tobias): Mingle och Polymorphic (och senare
 projekt) utvecklas separat. Ett projekts baslinje-, bygg- eller publiceringshinder
 får inte pausa det andra. "Första projekt: Mingle" betyder beviskedja, inte

@@ -193,11 +193,11 @@
     },
     {
       "id": "polymorphic-masterfiler-20261118",
-      "vad": "Tobias: Masterdokument + Granskningslogg är roadmap/masterfiler för Polymorphic; Drive-mapp som källa. Kopior under docs/projekt/polymorphic/, protokoll i AGARBESLUT, rad i IDEKO. Inget produktbygge i denna PR",
+      "vad": "Tobias: fyra kanoniska Polymorphic-filer (Masterdokument, Granskningslogg, Luckstängning/Bevisplan, Granskningslogg_Luckstängning); README kräver läs+följ varje gång. Drive-mapp som källa. Kopior under docs/projekt/polymorphic/. Inget produktbygge i denna PR",
       "kedjesteg": "undantag (ägarbeslut / Polymorphic-styrdokument)",
-      "byggare": "claude",
+      "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #896 öppen. Bygge enligt filerna väntar Tobias ja (IDEKO 25) efter #894",
+      "lage": "PR #896 öppen (utökad kanonlista + README). Bygge enligt filerna väntar Tobias ja (IDEKO 25) efter #894",
       "gren": "cursor/polymorphic-masterfiler-1915",
       "pr": 896
     }
