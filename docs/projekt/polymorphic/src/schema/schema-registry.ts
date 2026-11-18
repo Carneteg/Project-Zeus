@@ -11,7 +11,12 @@ import {
   SemanticCompiler,
   ValidationIssue,
 } from "./semantic-compiler";
-import { DNA_WORKSPACE_JSON_SCHEMA } from "./dna-workspace.schema";
+import {
+  DNA_DOMAIN_ENUM,
+  DNA_PROPERTY_TYPE_ENUM,
+  DNA_THEME_ENUM,
+  DNA_WORKSPACE_JSON_SCHEMA,
+} from "./dna-workspace.schema";
 
 export { DNA_WORKSPACE_JSON_SCHEMA };
 
@@ -38,6 +43,10 @@ const REQUIRED_TOP_KEYS = [
   "seedData",
 ] as const;
 
+const DOMAIN_SET = new Set<string>(DNA_DOMAIN_ENUM);
+const THEME_SET = new Set<string>(DNA_THEME_ENUM);
+const PROPERTY_TYPE_SET = new Set<string>(DNA_PROPERTY_TYPE_ENUM);
+
 function issue(
   code: EngineErrorCode,
   message: string,
@@ -46,10 +55,126 @@ function issue(
   return { code, message, path };
 }
 
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return v !== null && typeof v === "object" && !Array.isArray(v);
+}
+
+function requireString(
+  obj: Record<string, unknown>,
+  key: string,
+  path: string,
+  issues: ValidationIssue[],
+): void {
+  if (!(key in obj) || typeof obj[key] !== "string" || obj[key] === "") {
+    issues.push(
+      issue("DNA_SCHEMA_INVALID", `${key} must be a non-empty string`, path),
+    );
+  }
+}
+
+function requireArray(
+  obj: Record<string, unknown>,
+  key: string,
+  path: string,
+  issues: ValidationIssue[],
+): void {
+  if (!(key in obj) || !Array.isArray(obj[key])) {
+    issues.push(issue("DNA_SCHEMA_INVALID", `${key} must be an array`, path));
+  }
+}
+
+function requireObject(
+  obj: Record<string, unknown>,
+  key: string,
+  path: string,
+  issues: ValidationIssue[],
+): void {
+  if (!(key in obj) || !isPlainObject(obj[key])) {
+    issues.push(issue("DNA_SCHEMA_INVALID", `${key} must be an object`, path));
+  }
+}
+
+function requireBoolean(
+  obj: Record<string, unknown>,
+  key: string,
+  path: string,
+  issues: ValidationIssue[],
+): void {
+  if (!(key in obj) || typeof obj[key] !== "boolean") {
+    issues.push(issue("DNA_SCHEMA_INVALID", `${key} must be a boolean`, path));
+  }
+}
+
+function validateArrayItems(
+  arr: unknown[],
+  basePath: string,
+  issues: ValidationIssue[],
+  check: (item: Record<string, unknown>, path: string) => void,
+): void {
+  arr.forEach((item, idx) => {
+    const path = `${basePath}/${idx}`;
+    if (!isPlainObject(item)) {
+      issues.push(
+        issue(
+          "DNA_SCHEMA_INVALID",
+          `${basePath}[${idx}] must be an object`,
+          path,
+        ),
+      );
+      return;
+    }
+    check(item, path);
+  });
+}
+
+function validateEntityProperties(
+  props: unknown,
+  path: string,
+  issues: ValidationIssue[],
+): void {
+  if (!isPlainObject(props)) {
+    issues.push(
+      issue("DNA_SCHEMA_INVALID", "properties must be an object", path),
+    );
+    return;
+  }
+  for (const [name, prop] of Object.entries(props)) {
+    const pPath = `${path}/${name}`;
+    if (!isPlainObject(prop)) {
+      issues.push(
+        issue(
+          "DNA_SCHEMA_INVALID",
+          `property '${name}' must be an object`,
+          pPath,
+        ),
+      );
+      continue;
+    }
+    requireString(prop, "id", `${pPath}/id`, issues);
+    if (!("type" in prop) || typeof prop["type"] !== "string") {
+      issues.push(
+        issue(
+          "DNA_SCHEMA_INVALID",
+          `property '${name}' type must be a string`,
+          `${pPath}/type`,
+        ),
+      );
+    } else if (!PROPERTY_TYPE_SET.has(prop["type"] as string)) {
+      issues.push(
+        issue(
+          "DNA_SCHEMA_INVALID",
+          `Unsupported property type: ${String(prop["type"])}`,
+          `${pPath}/type`,
+        ),
+      );
+    }
+  }
+}
+
 /**
  * Lightweight structural validation (no AJV dependency in Zeus CI).
- * Checks schemaVersion, required top-level keys, and array/object shapes
- * listed in DNA_WORKSPACE_JSON_SCHEMA.
+ * Checks schemaVersion, required top-level keys, nested shapes and enums
+ * listed in DNA_WORKSPACE_JSON_SCHEMA before SemanticCompiler runs.
  */
 export function validateStructure(raw: unknown): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
@@ -109,36 +234,9 @@ export function validateStructure(raw: unknown): ValidationIssue[] {
     }
   }
 
-  if ("seedData" in obj) {
-    const seed = obj["seedData"];
-    if (seed === null || typeof seed !== "object" || Array.isArray(seed)) {
-      issues.push(
-        issue(
-          "DNA_SCHEMA_INVALID",
-          "seedData must be an object keyed by entityId",
-          "/seedData",
-        ),
-      );
-    } else {
-      for (const [key, val] of Object.entries(
-        seed as Record<string, unknown>,
-      )) {
-        if (!Array.isArray(val)) {
-          issues.push(
-            issue(
-              "DNA_SCHEMA_INVALID",
-              `seedData.${key} must be an array`,
-              `/seedData/${key}`,
-            ),
-          );
-        }
-      }
-    }
-  }
-
   if ("metadata" in obj) {
     const meta = obj["metadata"];
-    if (meta === null || typeof meta !== "object" || Array.isArray(meta)) {
+    if (!isPlainObject(meta)) {
       issues.push(
         issue(
           "DNA_SCHEMA_INVALID",
@@ -147,17 +245,234 @@ export function validateStructure(raw: unknown): ValidationIssue[] {
         ),
       );
     } else {
-      const m = meta as Record<string, unknown>;
-      for (const k of ["systemName", "domain", "activeTheme"] as const) {
-        if (!(k in m) || typeof m[k] !== "string") {
+      requireString(meta, "systemName", "/metadata/systemName", issues);
+      if (!("domain" in meta) || typeof meta["domain"] !== "string") {
+        issues.push(
+          issue(
+            "DNA_SCHEMA_INVALID",
+            "metadata.domain must be a string",
+            "/metadata/domain",
+          ),
+        );
+      } else if (!DOMAIN_SET.has(meta["domain"] as string)) {
+        issues.push(
+          issue(
+            "DNA_SCHEMA_INVALID",
+            `Unsupported metadata.domain: ${String(meta["domain"])}`,
+            "/metadata/domain",
+          ),
+        );
+      }
+      if (
+        !("activeTheme" in meta) ||
+        typeof meta["activeTheme"] !== "string"
+      ) {
+        issues.push(
+          issue(
+            "DNA_SCHEMA_INVALID",
+            "metadata.activeTheme must be a string",
+            "/metadata/activeTheme",
+          ),
+        );
+      } else if (!THEME_SET.has(meta["activeTheme"] as string)) {
+        issues.push(
+          issue(
+            "DNA_SCHEMA_INVALID",
+            `Unsupported metadata.activeTheme: ${String(meta["activeTheme"])}`,
+            "/metadata/activeTheme",
+          ),
+        );
+      }
+    }
+  }
+
+  if ("roles" in obj && Array.isArray(obj["roles"])) {
+    validateArrayItems(obj["roles"] as unknown[], "/roles", issues, (item, path) => {
+      requireString(item, "id", `${path}/id`, issues);
+      requireString(item, "name", `${path}/name`, issues);
+      requireArray(item, "capabilities", `${path}/capabilities`, issues);
+    });
+  }
+
+  if ("entities" in obj && Array.isArray(obj["entities"])) {
+    validateArrayItems(
+      obj["entities"] as unknown[],
+      "/entities",
+      issues,
+      (item, path) => {
+        requireString(item, "id", `${path}/id`, issues);
+        requireString(item, "name", `${path}/name`, issues);
+        validateEntityProperties(item["properties"], `${path}/properties`, issues);
+      },
+    );
+  }
+
+  if ("edges" in obj && Array.isArray(obj["edges"])) {
+    validateArrayItems(obj["edges"] as unknown[], "/edges", issues, (item, path) => {
+      requireString(item, "id", `${path}/id`, issues);
+      requireString(item, "fromEntityId", `${path}/fromEntityId`, issues);
+      requireString(item, "toEntityId", `${path}/toEntityId`, issues);
+      requireString(item, "relation", `${path}/relation`, issues);
+      const card = item["cardinality"];
+      if (card !== "1:1" && card !== "1:N" && card !== "N:M") {
+        issues.push(
+          issue(
+            "DNA_SCHEMA_INVALID",
+            "cardinality must be 1:1, 1:N or N:M",
+            `${path}/cardinality`,
+          ),
+        );
+      }
+    });
+  }
+
+  if ("policies" in obj && Array.isArray(obj["policies"])) {
+    validateArrayItems(
+      obj["policies"] as unknown[],
+      "/policies",
+      issues,
+      (item, path) => {
+        requireString(item, "id", `${path}/id`, issues);
+        requireString(item, "entityId", `${path}/entityId`, issues);
+        const vis = item["visibility"];
+        if (vis !== "workspace" && vis !== "relation") {
           issues.push(
             issue(
               "DNA_SCHEMA_INVALID",
-              `metadata.${k} must be a string`,
-              `/metadata/${k}`,
+              "visibility must be workspace or relation",
+              `${path}/visibility`,
             ),
           );
         }
+        requireArray(
+          item,
+          "requiredCapabilities",
+          `${path}/requiredCapabilities`,
+          issues,
+        );
+      },
+    );
+  }
+
+  if ("stateMachines" in obj && Array.isArray(obj["stateMachines"])) {
+    validateArrayItems(
+      obj["stateMachines"] as unknown[],
+      "/stateMachines",
+      issues,
+      (item, path) => {
+        requireString(item, "id", `${path}/id`, issues);
+        requireString(item, "name", `${path}/name`, issues);
+        requireString(item, "bindEntityId", `${path}/bindEntityId`, issues);
+        requireString(
+          item,
+          "bindEnumPropertyId",
+          `${path}/bindEnumPropertyId`,
+          issues,
+        );
+        requireString(item, "initialState", `${path}/initialState`, issues);
+        requireArray(item, "transitions", `${path}/transitions`, issues);
+      },
+    );
+  }
+
+  if ("pulses" in obj && Array.isArray(obj["pulses"])) {
+    validateArrayItems(
+      obj["pulses"] as unknown[],
+      "/pulses",
+      issues,
+      (item, path) => {
+        requireString(item, "id", `${path}/id`, issues);
+        requireString(item, "name", `${path}/name`, issues);
+        requireObject(item, "trigger", `${path}/trigger`, issues);
+        requireArray(item, "guards", `${path}/guards`, issues);
+        requireArray(item, "mutations", `${path}/mutations`, issues);
+        requireArray(item, "emits", `${path}/emits`, issues);
+      },
+    );
+  }
+
+  if ("lenses" in obj && Array.isArray(obj["lenses"])) {
+    validateArrayItems(
+      obj["lenses"] as unknown[],
+      "/lenses",
+      issues,
+      (item, path) => {
+        requireString(item, "id", `${path}/id`, issues);
+        requireString(item, "name", `${path}/name`, issues);
+        requireString(item, "bindEntityId", `${path}/bindEntityId`, issues);
+        requireString(item, "layout", `${path}/layout`, issues);
+        requireArray(item, "projections", `${path}/projections`, issues);
+      },
+    );
+  }
+
+  if ("bridges" in obj && Array.isArray(obj["bridges"])) {
+    validateArrayItems(
+      obj["bridges"] as unknown[],
+      "/bridges",
+      issues,
+      (item, path) => {
+        requireString(item, "id", `${path}/id`, issues);
+        requireString(item, "name", `${path}/name`, issues);
+        const proto = item["protocol"];
+        if (
+          proto !== "REST_WEBHOOK" &&
+          proto !== "MCP_STDIO" &&
+          proto !== "MCP_SSE"
+        ) {
+          issues.push(
+            issue(
+              "DNA_SCHEMA_INVALID",
+              "protocol must be REST_WEBHOOK, MCP_STDIO or MCP_SSE",
+              `${path}/protocol`,
+            ),
+          );
+        }
+        requireString(
+          item,
+          "endpointOrCommand",
+          `${path}/endpointOrCommand`,
+          issues,
+        );
+        requireArray(item, "egressAllowlist", `${path}/egressAllowlist`, issues);
+        requireBoolean(item, "idempotent", `${path}/idempotent`, issues);
+        requireBoolean(
+          item,
+          "simulatedInDemo",
+          `${path}/simulatedInDemo`,
+          issues,
+        );
+      },
+    );
+  }
+
+  if ("seedData" in obj) {
+    const seed = obj["seedData"];
+    if (!isPlainObject(seed)) {
+      issues.push(
+        issue(
+          "DNA_SCHEMA_INVALID",
+          "seedData must be an object keyed by entityId",
+          "/seedData",
+        ),
+      );
+    } else {
+      for (const [key, val] of Object.entries(seed)) {
+        const arrPath = `/seedData/${key}`;
+        if (!Array.isArray(val)) {
+          issues.push(
+            issue(
+              "DNA_SCHEMA_INVALID",
+              `seedData.${key} must be an array`,
+              arrPath,
+            ),
+          );
+          continue;
+        }
+        validateArrayItems(val as unknown[], arrPath, issues, (item, path) => {
+          requireString(item, "id", `${path}/id`, issues);
+          requireObject(item, "properties", `${path}/properties`, issues);
+        });
       }
     }
   }
@@ -175,7 +490,7 @@ export class SchemaRegistry {
 
   /**
    * Full P1 pipeline: structure → SemanticCompiler.
-   * Non-objects never reach the compiler.
+   * Non-objects / malformed nested members never reach the compiler.
    */
   static validate(raw: unknown): CompilationResult {
     const structural = validateStructure(raw);

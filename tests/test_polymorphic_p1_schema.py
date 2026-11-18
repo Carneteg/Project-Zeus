@@ -18,6 +18,7 @@ class PolymorphicP1Schema(unittest.TestCase):
             "dna-workspace.schema.ts",
             "schema-registry.ts",
             "index.ts",
+            "schema-registry.smoke.ts",
         ):
             self.assertTrue((SCHEMA / name).is_file(), name)
 
@@ -35,6 +36,47 @@ class PolymorphicP1Schema(unittest.TestCase):
         self.assertIn("SemanticCompiler.compile", reg)
         self.assertIn("validateStructure", reg)
         self.assertRegex(reg, re.compile(r"export class SchemaRegistry"))
+
+    def test_structure_rejects_null_array_members(self) -> None:
+        reg = (SCHEMA / "schema-registry.ts").read_text(encoding="utf-8")
+        self.assertIn("must be an object", reg)
+        self.assertIn("validateArrayItems", reg)
+
+    def test_structure_enforces_metadata_enums(self) -> None:
+        reg = (SCHEMA / "schema-registry.ts").read_text(encoding="utf-8")
+        self.assertIn("DOMAIN_SET", reg)
+        self.assertIn("THEME_SET", reg)
+        self.assertIn("Unsupported metadata.domain", reg)
+        self.assertIn("Unsupported metadata.activeTheme", reg)
+        js = (SCHEMA / "dna-workspace.schema.ts").read_text(encoding="utf-8")
+        self.assertIn("DNA_DOMAIN_ENUM", js)
+        self.assertIn("DNA_THEME_ENUM", js)
+        self.assertIn('"Booking"', js)
+        self.assertIn('"Nordic_Light"', js)
+
+    def test_schema_defines_nested_required_fields(self) -> None:
+        js = (SCHEMA / "dna-workspace.schema.ts").read_text(encoding="utf-8")
+        self.assertIn('required: ["id", "name", "capabilities"]', js)
+        self.assertIn('required: ["id", "name", "properties"]', js)
+        self.assertIn('required: ["id", "properties"]', js)
+        self.assertIn("ENTITY_PROPERTY", js)
+        self.assertIn("SEED_RECORD", js)
+
+    def test_structure_validates_seed_records_and_property_types(self) -> None:
+        reg = (SCHEMA / "schema-registry.ts").read_text(encoding="utf-8")
+        self.assertIn("PROPERTY_TYPE_SET", reg)
+        self.assertIn("Unsupported property type", reg)
+        self.assertIn('requireObject(item, "properties"', reg)
+        self.assertIn("seedData.", reg)
+
+    def test_smoke_covers_qodo_cases(self) -> None:
+        smoke = (SCHEMA / "schema-registry.smoke.ts").read_text(encoding="utf-8")
+        self.assertIn("entities: [null]", smoke)
+        self.assertIn("roles: [{}]", smoke)
+        self.assertIn("NotAType", smoke)
+        self.assertIn("NotADomain", smoke)
+        self.assertIn("NotATheme", smoke)
+        self.assertIn("seedData:", smoke)
 
 
 if __name__ == "__main__":

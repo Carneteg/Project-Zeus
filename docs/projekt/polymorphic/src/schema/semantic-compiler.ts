@@ -46,6 +46,14 @@ export class SemanticCompiler {
     // 2. Indexera och validera Entiteter & Properties
     dna.entities.forEach((entity, eIdx) => {
       const ePath = `/entities/${eIdx}`;
+      if (entity == null || typeof entity !== "object") {
+        issues.push({
+          code: "DNA_SCHEMA_INVALID",
+          message: `entities[${eIdx}] must be an object`,
+          path: ePath,
+        });
+        return;
+      }
       if (entityMap.has(entity.id)) {
         issues.push({
           code: "DNA_SCHEMA_INVALID",
