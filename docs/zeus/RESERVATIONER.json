@@ -134,9 +134,9 @@
       "kedjesteg": "K0",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Lokal, ej pushad",
+      "lage": "PR #890 öppen. Samlar botens kvitto-PR:er #868, #873, #874, #875 och #879, som stängs med hänvisning efter merge. Fristående granskning på exakt slutversion redovisas i PR:en. Därefter drift av 330 och sedan 333",
       "gren": "claude/kvitto-326-331",
-      "pr": null
+      "pr": 890
     },
     {
       "id": "k1",
