@@ -51,9 +51,9 @@
       "nummer": 335,
       "agare": "claude",
       "gren": "claude/agarfragor-felklassning-335",
-      "pr": null,
+      "pr": 888,
       "syfte": "Kontrollprov för klassen skriva i arbetsytan zeus (startväg 335) och inga falska ägarfrågor om nyckel när en nyckel fungerar (M3, M4). Felklassningen med Jev (M6) ingår inte och får ett eget nummer senare",
-      "status": "reserverad"
+      "status": "oppen"
     },
     {
       "nummer": 336,
@@ -166,7 +166,7 @@
       "granskare": "codex",
       "lage": "Fristående granskning före PR: GODKÄNN efter tre rättningsrundor (redovisas i PR:en). Återstår: Codex granskning som motpart, ägarens drift-ja bundet till SQL-filens sha256 (DRIFT_JA) och grön CI",
       "gren": "claude/agarfragor-felklassning-335",
-      "pr": null
+      "pr": 888
     }
   ]
 }
