@@ -1,7 +1,10 @@
 {
   "version": 1,
   "samordnare": "claude",
-  "agare": ["claude", "codex"],
+  "agare": [
+    "claude",
+    "codex"
+  ],
   "regler": [
     "Enda källan för vem som skriver var (Tobias 2026-11-17: \"Claude samordnar + reservationsfil\"). #143 är logg.",
     "Varje pass börjar med att läsa den här filen, i den ordning som AGENTS.md anger (avsnittet \"Gällande ordning från 2026-11-17\").",
@@ -144,7 +147,7 @@
       "kedjesteg": "K0",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #893 öppen, på driftflödets kvittogren. 330 och 333 är i drift sedan 2026-11-18 (zeus-drift-godkand körning 69), avläst med SELECT. Fristående granskning på exakt slutversion redovisas i PR:en",
+      "lage": "PR #893 öppen, uppdaterad mot main efter #892. 330 och 333 är i drift sedan 2026-11-18 (zeus-drift-godkand körning 69), avläst med SELECT. Fristående GODKÄNN på exakt 2b30ee06. Tobias 2026-11-18 cirka 17:30: \"Cursor ja till 892 och 893\" (docs/zeus/AGARBESLUT.md): Cursor mergar just den här PR:en efter grön CI på den uppdaterade versionen. Ger ingen stående merge- eller driftroll.",
       "gren": "zeus-drift-godkand/kvitto-330-333-run-44248170418",
       "pr": 893
     },
@@ -174,7 +177,7 @@
       "kedjesteg": "K1",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #892 öppen. Skrivreservation för uppdraget (Tobias 2026-11-18, ordagrant i docs/zeus/AGARBESLUT.md): .cursor/** skrivs bara i den här PR:en så länge uppdraget är öppet; området står inte under någon part i omraden. Merge: Claude mergar efter fristående granskarens GODKÄNN på exakt slutversion och grön CI (Tobias 2026-11-18 cirka 07:48: \"Claude, merga 892\", docs/zeus/AGARBESLUT.md). Ägarens besked behövdes eftersom kvalitetsklassaren ger den okända sökvägen .cursor/ klassen kritisk. Första versionen skrevs av Cursors molnagent på grenen (#891). Samordnaren (claude) slutför PR:en och står därför som byggare; cursor kan inte anges som byggare förrän en PR har gjort cursor till part i den här filen. Raden ger ingen stående roll och inget stående skrivområde. .cursor/environment.json läggs också till av #889 med annat innehåll; den PR som mergas sist tar in main och löser krocken",
+      "lage": "Klar: mergad i #892 (squash e78c5210). Tobias 2026-11-18 cirka 17:30: \"Cursor ja till 892 och 893\" (docs/zeus/AGARBESLUT.md). Ja:t gavs efter merge; fristående GODKÄNN och grön CI fanns på slutversionen. Skrivreservationen för .cursor/** i den här PR:en är avslutad med merge.",
       "gren": "cursor/891-isolerad-konfiguration",
       "pr": 892
     }
