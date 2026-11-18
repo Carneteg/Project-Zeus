@@ -197,9 +197,9 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic-styrdokument)",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Pågår: gren cursor/polymorphic-masterfiler-1915. Bygge enligt filerna väntar Tobias ja (IDEKO 25) efter #894",
+      "lage": "PR #896 öppen. Bygge enligt filerna väntar Tobias ja (IDEKO 25) efter #894",
       "gren": "cursor/polymorphic-masterfiler-1915",
-      "pr": null
+      "pr": 896
     }
   ]
 }
