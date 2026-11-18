@@ -48,7 +48,6 @@ class Migration334(unittest.TestCase):
         # Mekanism bara: ingen Mingles mandat-INSERT.
         self.assertNotRegex(MIG, r"(?i)insert into public\.zeus_projektmandat_tillagg[^;]*mingle")
         self.assertIn("inte i den här PR", MIG)
-        self.assertNotIn("\"334\"", (ROOT / "supabase/migrations/DRIFT_JA.json").read_text())
 
     def test_acl(self):
         self.assertIn(
@@ -92,11 +91,11 @@ class Migration334(unittest.TestCase):
         self.assertIn("073", status["driftordning"]["334"])
         self.assertIn("122", status["driftordning"]["334"])
 
-    def test_ingen_drift_ja_annu(self):
-        ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))
-        self.assertNotIn("334", ja.get("migrationer", {}))
-        # Filens sha256 finns för Tobias ja-pass (R6) men binds inte här.
-        self.assertEqual(len(hashlib.sha256(MIG_FIL.read_bytes()).hexdigest()), 64)
+    def test_drift_ja_ar_bundet_till_filen(self):
+        ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))["migrationer"]["334"]
+        self.assertEqual(ja["sql_sha256"], hashlib.sha256(MIG_FIL.read_bytes()).hexdigest())
+        self.assertEqual(ja["rollback_sha256"], hashlib.sha256(ATER_FIL.read_bytes()).hexdigest())
+        self.assertIn("mergar och driftar dem", ja["citat"])
 
     def test_reservationen(self):
         r = json.loads((ROOT / "docs/zeus/RESERVATIONER.json").read_text(encoding="utf-8"))
