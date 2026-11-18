@@ -160,3 +160,33 @@ do $backfill337$ declare p uuid;begin
  perform zeus_baslinjehinder_fraga_270(p);
  end loop;
 end $backfill337$;
+
+create or replace function public.zeus_selftest_baslinjehinder_337()
+returns table(test text, ok boolean, detalj text)
+language plpgsql set search_path=public as $self337$
+declare p uuid; ws uuid; first_question uuid; same_question boolean; no_issue boolean;
+begin
+  begin
+    perform set_config('zeus.moln_dispatch_av','1',true);
+    select id into strict ws from zeus_workspaces where slug='projekt';
+    insert into board_projects(name,thesis,status,workspace_id)
+      values('Självtest337 '||gen_random_uuid(),'Endast återrullad fixtur','aktiv',ws) returning id into p;
+    perform set_config('zeus.forstaelse_fn','1',true);
+    insert into zeus_projekt_forstaelse(project_id,kalla) values(p,'migration');
+    insert into zeus_projekt_underlag_ko(project_id,behovs,omgang,begaran) values(p,false,1,1);
+    insert into agent_tasks(goal,workspace_id,status)
+      values('[TEXTLÄGE] [PROJEKTANALYS '||p||'] omgång 1 mall 3 Självtest337',ws,'cancelled');
+    perform set_config('zeus.forstaelse_fn','',true);
+    first_question:=zeus_baslinjehinder_fraga_270(p);
+    same_question:=first_question is not null and first_question=zeus_baslinjehinder_fraga_270(p)
+      and (select count(*) from zeus_agarbeslut where project_id=p and bunt like 'baslinjehinder270:%')=1;
+    no_issue:=not exists(select 1 from zeus_baslinjehinder_arenden_337 where project_id=p);
+    raise exception using errcode='Z0337',message='rollback_selftest337';
+  exception when sqlstate 'Z0337' then
+    if sqlerrm<>'rollback_selftest337' then raise; end if;
+  end;
+  return query select '337: första ägarfrågan är unik', coalesce(same_question,false), null::text
+   union all select '337: inget ärende utan tidigare ja', coalesce(no_issue,false), null::text
+   union all select '337: testprojektet är återrullat', not exists(select 1 from board_projects where id=p), null::text;
+end $self337$;
+revoke all on function public.zeus_selftest_baslinjehinder_337() from public,anon,authenticated,service_role;

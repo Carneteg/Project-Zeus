@@ -1,5 +1,12 @@
 # Lessons ledger
 
+2026-11-18, projektisolering (Tobias): Mingle och Polymorphic (och senare
+projekt) utvecklas separat. Ett projekts baslinje-, bygg- eller publiceringshinder
+får inte pausa det andra. "Första projekt: Mingle" betyder beviskedja, inte
+seriell grind. För in beslutet i `docs/zeus/AGARBESLUT.md` och spegla det i
+`KEDJELAGE.md` och planens rättelserad; vänta inte på kodspärr — kopplingen satt
+i dokumenten. Zeus äger framdriften per projekt.
+
 2026-11-16, övertagande av 311 (Claude, #809): en kandidat som väntat medan main
 fått högre migrationsnummer måste numreras om före merge; drift-grinden nekar ett
 nummer som inte är högre än föräldrens högsta. Byt alla namn konsekvent och räkna
@@ -1119,3 +1126,13 @@ Källa: PR #832, head 3787a298, kommentar 6899884913.
 - Hoppa inte över Kontrakt-jobb per filväg: `scripts/kvalitet.fran_ci` kräver `success` (inte `skipped`) på alla fyra jobben, så kvalitetskvittot (#681) går sönder. Kvitto- och DRIFT_JA-PR:er rör dessutom STATUS.json, DRIFT_JA.json och sites-admin, där proven är relevanta.
 - Säkert: `concurrency` som bara avbryter PR-körningar (en grupp per PR-nummer). En ny head gör den gamla headens resultat oanvänt.
 - Kvarvarande multiplikator: regeln om att grenen måste vara uppdaterad, plus många öppna PR:er, ger en full körning per öppen PR efter varje merge. En sänkning av det kräver merge queue och ändringar i auto-merge-skripten, alltså ett ägarbeslut.
+
+## 2026-11-17 — Kort startunderlag och mandat är skilda saker (Codex, 332)
+
+Okänd kund eller pris ska uttryckas som okänt och blockera beroende steg, inte ersättas av en påhittad nolla eller ett automatiskt Proceed. Prova hela startvägen: en grön rapport-/planvalidator bevisar inte att uppdraget kräver byggmandat. PostgreSQL LEAST ignorerar NULL, så en saknad budgetrad kan inte ensam fungera som budgetspärr. 332:s nya undantag kräver därför uttryckligen befintligt byggmandat, aktuell rapport och matchande plan/order. Provet utan mandat ska vara rött för gammal kandidat och grönt först när uppdraget nekas. Detaljer: docs/reviews/KORT-STARTUNDERLAG-332-2026-11-17.md.
+
+2026-11-17, uppföljning mot Claudes utredning på #884: ett nekat svar kan ändå få sparade delavsnitt från z318. Ett kompakt format ska därför generera ett komplett objekt på nytt, med fast nekandeåterkoppling men utan oprövade avsnitt. Prova också befintliga uppdrags måländringar, inte bara INSERT. När en gammal självtest provar återanvändning av ett äldre format ska dess mall bindas i den återrullade fixturen; ett nytt prov måste samtidigt köra den verkliga nya mallen och visa att det nya beteendet fungerar.
+
+## 2026-11-17 — Följ upp tills införandets faktiska grind är nådd (Codex, 332)
+
+En pushad kandidat är inte slutpunkten. Följ CI och granskning, rätta fynd och utför det isolerade provet inom mandatet. Kontrollera även publiceringsgrinden lokalt mot rollbackfiler: äldre självtesters syntetiska nycklar kan annars stoppa den. Vanlig SQL-strängfortsättning kan bevara exakt original-prosrc utan att publicera en sammanhängande nyckelform; bevisa med riktig schema-/katalog-/ACL-jämförelse och ändra aldrig nyckelgrinden för detta. Ett utgånget Supabase-bekräftelseanrop är inte en tillämpad migrering: återläs basen och redovisa den konkreta verktygsbekräftelsen, inte en antagen identitetsspärr.

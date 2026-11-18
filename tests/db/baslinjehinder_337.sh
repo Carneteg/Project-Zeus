@@ -20,6 +20,7 @@ $Q -d "$DB" -f "$DIR/baslinjehinder_337_backfill.sql"
 $Q -1 -d "$DB" -f "$M" >/dev/null
 $Q -1 -d "$DB" -f "$M" >/dev/null
 $Q -d "$DB" -f "$DIR/baslinjehinder_337.sql"
+[ "$($Q -At -d "$DB" -c "select count(*) filter(where ok)||'/'||count(*) from zeus_selftest_baslinjehinder_337()")" = '3/3' ] || { echo '337 drift selftest failed';exit 1; }
 $Q -1 -d "$DB" -f "$R" >/dev/null
 [ "$(fingerprint)" = "$BEFORE" ] || { echo '337 rollback changed source/ACL';exit 1; }
 $Q -1 -d "$DB" -f "$R" >/dev/null

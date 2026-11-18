@@ -70,3 +70,5 @@ begin
     'vid_nej','Ingen ny läsning beställs. Projektets baslinjegrind och stopp står kvar.'));
 end $$;
 -- Ärendetabellen och läshjälparna bevaras: ingen historik eller ägarfråga raderas.
+
+drop function if exists public.zeus_selftest_baslinjehinder_337();

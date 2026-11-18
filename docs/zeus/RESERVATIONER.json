@@ -40,7 +40,7 @@
       "gren": "claude/l-stadning-333",
       "pr": 886,
       "syfte": "L-städning (K0)",
-      "status": "mergad"
+      "status": "i_drift"
     },
     {
       "nummer": 334,
@@ -70,9 +70,9 @@
       "nummer": 337,
       "agare": "codex",
       "gren": "codex/baslinjehinder-337-20261118",
-      "pr": null,
+      "pr": 897,
       "syfte": "K2: stoppa återkommande baslinjehinder efter ja; övertaget från Claude enligt Tobias 18nov",
-      "status": "reserverad"
+      "status": "oppen"
     }
   ],
   "omraden": {
@@ -115,7 +115,7 @@
       "kedjesteg": "K2",
       "byggare": "codex",
       "granskare": "claude",
-      "lage": "PR öppen som utkast; Claude granskar exakt slutversion när Codex anger den. PR:en skriver också scripts/isolerat_prov.py, som ligger i Claudes område; anmält här",
+      "lage": "PR öppen som utkast; Claude granskar exakt slutversion när Codex anger den. PR:en skriver också scripts/isolerat_prov.py, som ligger i Claudes område; anmält här. I samma uppdrag anmäls protokollföring av Tobias beslut om 332 i docs/zeus/AGARBESLUT.md, den delade DRIFT_JA.json och listprovet tests/test_zeus_drift_godkand.py.",
       "gren": "codex/koncis-baslinje-20261117",
       "pr": 884
     },
@@ -135,19 +135,29 @@
       "kedjesteg": "K0",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Mergad i #886 med DRIFT_JA (Tobias \"ja 333\", bundet till sha256 84d45727…, docs/zeus/AGARBESLUT.md). Inte i drift: driftsätts efter 330 och efter att kvittona för 326 och 327 är mergade. Uppföljning hos Claude: titeln på ägarfrågan om byggplan kortas till 180 tecken även utan varning (Qodo på #886); rättas i nästa migration som rör zeus_byggplan_ur_uppdrag",
+      "lage": "Klar: mergad i #886 med DRIFT_JA (Tobias \"ja 333\", bundet till sha256 84d45727…, docs/zeus/AGARBESLUT.md) och i drift sedan 2026-11-18 (zeus-drift-godkand körning 69, efter 330; kvitto i #893). Uppföljning hos Claude: titeln på ägarfrågan om byggplan kortas till 180 tecken även utan varning (Qodo på #886); rättas i nästa migration som rör zeus_byggplan_ur_uppdrag",
       "gren": "claude/l-stadning-333",
       "pr": 886
     },
     {
       "id": "kvitto-326-331",
-      "vad": "Dygnets driftkvitto för 326–331, ingen migration",
+      "vad": "Driftkvitto för 326, 327, 328, 329 och 331 (inte 330), ingen migration",
       "kedjesteg": "K0",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #890 öppen. Samlar botens kvitto-PR:er #868, #873, #874, #875 och #879, som stängs med hänvisning efter merge. Fristående granskning på exakt slutversion redovisas i PR:en. Därefter drift av 330 och sedan 333",
+      "lage": "Klar: mergad i #890. Botens kvitto-PR:er #868, #873, #874, #875 och #879 är stängda med hänvisning dit",
       "gren": "claude/kvitto-326-331",
       "pr": 890
+    },
+    {
+      "id": "kvitto-330-333",
+      "vad": "Driftkvitto för 330 och 333, ingen migration. Driftflödets kvitto (kvittofilerna, supabase/migrations/STATUS.json och kartan) plus bokföringen efter driften: proven för 330 och 333 tål att numret står under i_drift, docs/zeus/KEDJELAGE.md, den här filen, och en rad i den delade filen docs/zeus/IDEKO.md (anmäld här)",
+      "kedjesteg": "K0",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #893 öppen, uppdaterad mot main efter #892. 330 och 333 är i drift sedan 2026-11-18 (zeus-drift-godkand körning 69), avläst med SELECT. Fristående GODKÄNN på exakt 2b30ee06. Tobias 2026-11-18 cirka 17:30: \"Cursor ja till 892 och 893\" (docs/zeus/AGARBESLUT.md): Cursor mergar just den här PR:en efter grön CI på den uppdaterade versionen. Ger ingen stående merge- eller driftroll.",
+      "gren": "zeus-drift-godkand/kvitto-330-333-run-44248170418",
+      "pr": 893
     },
     {
       "id": "k1",
@@ -170,6 +180,26 @@
       "pr": 887
     },
     {
+      "id": "pr-892",
+      "vad": "Cursors konfiguration i repot: .cursor/rules/zeus-workflow.mdc (arbetsregel som pekar på AGENTS.md och styrfilerna) och .cursor/environment.json (miljökontroll utan paket, hemligheter eller nätanrop). Ingen migration, ingen kod som körs i drift",
+      "kedjesteg": "K1",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Klar: mergad i #892 (squash e78c5210). Tobias 2026-11-18 cirka 17:30: \"Cursor ja till 892 och 893\" (docs/zeus/AGARBESLUT.md). Ja:t gavs efter merge; fristående GODKÄNN och grön CI fanns på slutversionen. Skrivreservationen för .cursor/** i den här PR:en är avslutad med merge.",
+      "gren": "cursor/891-isolerad-konfiguration",
+      "pr": 892
+    },
+    {
+      "id": "projekt-isolering-20261118",
+      "vad": "Ägarbeslut: projekt körs isolerat (Mingle stoppar inte Polymorphic och omvänt); Zeus sköter varje kedja. Protokoll i AGARBESLUT, KEDJELAGE, rättelse i planen och åtgärdsplanen, LESSONS",
+      "kedjesteg": "undantag (riktningsändring / ägarbeslut)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Tobias uttryckliga prioritering 2026-11-18 (Cursor Cloud Agent-chatt, direkt till Cursor). Utfört av Cursor i Claudes skrivområde (AGARBESLUT, KEDJELAGE, RESERVATIONER). Delad fil docs/zeus/IDEKO.md anmäld här. Filer utanför mönster anmälda här: docs/plan/ANDA-TILL-ANDA-2026-11-17.md, docs/granskning/ZEUS_ATGARDSPLAN.md, docs/LESSONS.md. Ingen migration. PR #895 öppen",
+      "gren": "cursor/projekt-isolering-1915",
+      "pr": 895
+    },
+    {
       "id": "mig-337",
       "vad": "Övertagande av återfrågeloop;270-funktion, tekniskt ärende, test/rollback och ägarbeslutsprotokoll",
       "kedjesteg": "K2",
@@ -177,7 +207,7 @@
       "granskare": "claude",
       "lage": "Tobias18nov: Codex tar över337 medan Claude är kvotstoppad. Scope omfattar RESERVATIONER.json, AGARBESLUT.md,337 SQL/rollback/test samt testregistrering i selftest.sh; ingen parallell Claude-skrivning. Testintegration anmäls också i scripts/isolerat_prov.py, de två docs/reviews/nightly-isolation-2026-11-15-proberna och tests/test_migration_326.py. Även333:s ordningsprov följer den nya uppskjutna337.",
       "gren": "codex/baslinjehinder-337-20261118",
-      "pr": null
+      "pr": 897
     }
   ]
 }
