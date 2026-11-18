@@ -43,6 +43,8 @@ class Migration334(unittest.TestCase):
         self.assertIn("or exists (select 1 from zeus_projektmandat_tillagg t", MIG)
         self.assertIn("if not public.is_admin() then", MIG)
         self.assertIn("zeus.mandat_tillagg_fn", MIG)
+        self.assertIn("array_position(p_mandat, null) is not null", MIG)
+        self.assertIn("array_position(mandat, null) is null", MIG)
         # Mekanism bara: ingen Mingles mandat-INSERT.
         self.assertNotRegex(MIG, r"(?i)insert into public\.zeus_projektmandat_tillagg[^;]*mingle")
         self.assertIn("inte i den här PR", MIG)

@@ -49,6 +49,7 @@ create table if not exists public.zeus_projektmandat_tillagg (
   project_id uuid not null references public.board_projects (id),
   mandat text[] not null
     check (mandat <> '{}'::text[]
+           and array_position(mandat, null) is null
            and mandat <@ array['publicera', 'organiskt', 'annonser', 'salja']::text[]),
   budget_bygge_sek numeric(10,2) check (budget_bygge_sek is null or budget_bygge_sek >= 0),
   budget_verktyg_sek numeric(10,2) check (budget_verktyg_sek is null or budget_verktyg_sek >= 0),
@@ -99,7 +100,7 @@ create or replace function public.zeus_projektmandat_tillagg_lagg(
 ) returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   v_id uuid;
-  v_kommentar text := nullif(btrim(coalesce(p_kommentar, '')), '');
+  v_kommentar text := nullif(trim(p_kommentar), '');
 begin
   if not public.is_admin() then
     raise exception 'zeus_spärr: bara ägaren lägger till ett mandattillägg';
@@ -113,16 +114,18 @@ begin
   if not exists (select 1 from public.zeus_projektmandat m where m.project_id = p_projekt) then
     raise exception 'zeus_spärr: projektet har inget basmandat; tillägg kräver att basmandatet finns';
   end if;
+  -- array_position fångar NULL-element; <@ ensam kan bli NULL/oklar på vissa PG-versioner.
   if p_mandat is null or p_mandat = '{}'::text[]
+     or array_position(p_mandat, null) is not null
      or not (p_mandat <@ array['publicera', 'organiskt', 'annonser', 'salja']::text[]) then
     raise exception 'zeus_spärr: mandatet får bara innehålla publicera, organiskt, annonser och salja';
   end if;
   if 'annonser' = any(p_mandat) and coalesce(p_budget_annonser_sek, 0) <= 0 then
     raise exception 'zeus_spärr: annonser kräver en annonsbudget över 0 kr i tillägget';
   end if;
-  if p_budget_bygge_sek is not null and p_budget_bygge_sek < 0
-     or p_budget_verktyg_sek is not null and p_budget_verktyg_sek < 0
-     or p_budget_annonser_sek is not null and p_budget_annonser_sek < 0 then
+  if (p_budget_bygge_sek is not null and p_budget_bygge_sek < 0)
+     or (p_budget_verktyg_sek is not null and p_budget_verktyg_sek < 0)
+     or (p_budget_annonser_sek is not null and p_budget_annonser_sek < 0) then
     raise exception 'zeus_spärr: budgetpåslag får inte vara negativa';
   end if;
   if v_kommentar is not null and length(v_kommentar) > 2000 then
@@ -384,6 +387,13 @@ begin
     end;
     if msg is null then
       begin
+        perform zeus_projektmandat_tillagg_lagg(pid, array['publicera', null], null, null, null, 'G');
+        msg := 'mandat med NULL-element godtogs';
+      exception when others then null;
+      end;
+    end if;
+    if msg is null then
+      begin
         perform zeus_projektmandat_tillagg_lagg(pid, array['annonser'], null, null, 0, 'G');
         msg := 'annonser utan budget godtogs';
       exception when others then null;
@@ -396,7 +406,7 @@ begin
     raise exception 'zeus_selftest_rollback';
   exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
   end;
-  test := '7. ogiltigt mandat nekas; annonser kräver budget i tillägget';
+  test := '7. ogiltigt mandat och NULL-element nekas; annonser kräver budget i tillägget';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
   -- 8. Flera tillägg staplas (union av handlingar).
