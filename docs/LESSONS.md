@@ -1,5 +1,14 @@
 # Lessons ledger
 
+2026-11-18, Polymorphic — Zeus äger (Tobias): Zeus bygger Polymorphic och skall
+läsa/följa `docs/projekt/polymorphic/` varje gång (CLAUDE.md, dna-schema v2.0.0,
+masterfiler, DNA P1–P3). Separat projektrepo är leveransmål; styrningen ligger i
+Zeus. MVP byggs **inte** i Hercules. Full produktstart väntar IDEKO 25-ja.
+
+2026-11-18, Polymorphic kanonfiler (Tobias): masterfiler + DNA-baslinje under
+`docs/projekt/polymorphic/`. Läs och följ varje gång; kravet står i mappens README
+och i rot-README. Styrdokument är inte bygorder utan Tobias ja (IDEKO 25).
+
 2026-11-18, projektisolering (Tobias): Mingle och Polymorphic (och senare
 projekt) utvecklas separat. Ett projekts baslinje-, bygg- eller publiceringshinder
 får inte pausa det andra. "Första projekt: Mingle" betyder beviskedja, inte

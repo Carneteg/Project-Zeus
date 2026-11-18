@@ -187,7 +187,7 @@
       "kedjesteg": "undantag (riktningsändring / ägarbeslut)",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Klar: mergad i #895 (squash 7250fe97). Tobias 2026-11-18: verifiera/merga/drifta 894 och 895",
+      "lage": "Klar: mergad i #895 (squash 7250fe97).",
       "gren": "cursor/projekt-isolering-1915",
       "pr": 895
     },
@@ -197,7 +197,7 @@
       "kedjesteg": "K3",
       "byggare": "claude",
       "granskare": "codex",
-      "lage": "PR #894: merge+drift under Tobias ja 2026-11-18 (underagent verifierar, mergar och driftar 894 och 895). Handling-only; Bugbot utan blockerare; grön CI på 3515d214 före main-merge",
+      "lage": "Klar: mergad i #894 (squash 32634a38). Väntar zeus-drift-godkand migration=334.",
       "gren": "claude/mandat-tillagg-334",
       "pr": 894
     },
@@ -220,6 +220,16 @@
       "lage": "Parkerad: #889 stängd 2026-11-18 för agent-PR-taket (K3 före). Grenen kvar. Öppna igen restackad.",
       "gren": "claude/cursor-likstalld",
       "pr": 889
+    },
+    {
+      "id": "polymorphic-masterfiler-20261118",
+      "vad": "Tobias: Zeus äger Polymorphic — masterfiler + DNA-baslinje under docs/projekt/polymorphic/; Zeus skall läsa/följa varje gång; ej Hercules. IDEKO 25 startad.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic-styrdokument)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #896: DNA+CLAUDE under docs/projekt/polymorphic/. Tobias \"ja ideko25\" — bygge startat (P1 Schema Registry först).",
+      "gren": "cursor/polymorphic-masterfiler-1915",
+      "pr": 896
     }
   ]
 }

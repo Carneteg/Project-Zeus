@@ -237,6 +237,7 @@ Skilj alltid mellan kod på `main`, genomförda migrationer, aktiv worker och ve
 - Överordnad styrregel för vem som beslutar: `docs/zeus/AUTONOMI.md`.
 - Styrande mål och mandat: `docs/ZEUS-UPPDRAG.md`.
 - Installation av projektbygge, publicering och försäljning: `docs/projekt/INSTALLATION.md`.
+- **Polymorphic — Zeus äger bygget:** Zeus skall läsa och följa [`docs/projekt/polymorphic/`](docs/projekt/polymorphic/) varje gång (CLAUDE.md, `dna-schema.ts` v2.0.0, masterfiler). DNA-baslinje P1–P3 ligger där. MVP byggs inte i Hercules. Full produktstart väntar Tobias ja (IDEKO 25).
 - Projektvyns kontrakt: `docs/specs/PROJEKTVY.md`.
 - Modellroller, bygg-/granskningsloop och isolerade projektceller: [`docs/specs/MODELLROLLER-OCH-PROJEKTISOLERING.md`](docs/specs/MODELLROLLER-OCH-PROJEKTISOLERING.md).
 - Vad Zeus kan, nivå för nivå (beskrivet, kodat, testat lokalt, i drift, verifierat i drift): [`docs/KAPACITETSREGISTER.md`](docs/KAPACITETSREGISTER.md).
