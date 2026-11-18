@@ -182,12 +182,22 @@
       "pr": 892
     },
     {
+      "id": "projekt-isolering-20261118",
+      "vad": "Ägarbeslut: projekt körs isolerat (Mingle stoppar inte Polymorphic och omvänt); Zeus sköter varje kedja. Protokoll i AGARBESLUT, KEDJELAGE, rättelse i planen och åtgärdsplanen, LESSONS",
+      "kedjesteg": "undantag (riktningsändring / ägarbeslut)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Klar: mergad i #895 (squash 7250fe97). Tobias 2026-11-18: verifiera/merga/drifta 894 och 895",
+      "gren": "cursor/projekt-isolering-1915",
+      "pr": 895
+    },
+    {
       "id": "mig-334",
       "vad": "Mandattillägg, migration 334",
       "kedjesteg": "K3",
       "byggare": "claude",
       "granskare": "codex",
-      "lage": "PR #894 öppen. Cursor bygger under Tobias ja 2026-11-18 \"bygg 334 så du har mitt godkännande\". Väntar Codex GODKÄNN på exakt slutversion och grön CI. Inte drift-ja.",
+      "lage": "PR #894: merge+drift under Tobias ja 2026-11-18 (underagent verifierar, mergar och driftar 894 och 895). Handling-only; Bugbot utan blockerare; grön CI på 3515d214 före main-merge",
       "gren": "claude/mandat-tillagg-334",
       "pr": 894
     },

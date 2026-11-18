@@ -1,11 +1,20 @@
 # Lessons ledger
 
+2026-11-18, projektisolering (Tobias): Mingle och Polymorphic (och senare
+projekt) utvecklas separat. Ett projekts baslinje-, bygg- eller publiceringshinder
+får inte pausa det andra. "Första projekt: Mingle" betyder beviskedja, inte
+seriell grind. För in beslutet i `docs/zeus/AGARBESLUT.md` och spegla det i
+`KEDJELAGE.md` och planens rättelserad; vänta inte på kodspärr — kopplingen satt
+i dokumenten. Zeus äger framdriften per projekt.
+
 2026-11-18, Cursor bygger 334 under Tobias ja: ett snävt bygg-ja ("bygg 334 så du
 har mitt godkännande") ger rätt att skriva på den redan reserverade grenen
 (`claude/mandat-tillagg-334`), inte att öppna fler än tre agent-PR:er, inte
 drift-ja och ingen stående merge-roll. Pusha grenen tidigt utan PR när taket är
 nått; bokför ja:t i `AGARBESLUT.md` i samma leverans. md5(pg_get_functiondef) för
 en SQL-funktion mäts på samma PG-major som CI (här 16) innan källkontrollen låses.
+Senare samma dag: Tobias "mergar och driftar dem" för #894/#895 — snävt merge-
+och drift-ja för just de PR:erna (334 sha256 i DRIFT_JA).
 
 2026-11-16, övertagande av 311 (Claude, #809): en kandidat som väntat medan main
 fått högre migrationsnummer måste numreras om före merge; drift-grinden nekar ett
