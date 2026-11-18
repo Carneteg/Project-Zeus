@@ -76,7 +76,7 @@ Tiderna är uppskattningar. Ett steg är klart först när kriteriet går att l�
 | K5 | "Stöd Mingle"-sida med väntelista och besöksräknare | Zeus bygger via byggorder | e-post på väntelistan (personuppgifter) | besöksrader finns för projektet |
 | K6 | Erbjudande enligt vald intäktsväg, med betallänk | Claude | Stripe i skarpt läge | rad i `zeus_projekt_erbjudanden`, och betalning i `board_revenue` eller ett mätt antal anmälningar |
 | K7 | Svarsadress på sidan. Meddelanden blir ärenden och Tobias godkänner svaren | Claude | godkänna svar | ett verkligt meddelande besvarat inom ett dygn |
-| K8 | Beslut efter två veckor: fortsätt, ändra eller vila Mingle. Andra projekt har redan kunnat gå parallellt | Tobias | beslut om Mingle | Mingles kedjeläge efter tidsboxen är avstämt; Polymorphic mäts i egen kolumn |
+| K8 | Beslut efter två veckor: fortsätt, ändra eller vila Mingle. Andra projekt har redan kunnat gå parallellt | Tobias | beslut om Mingle | `zeus_agarbeslut` (eller beslutsköposten den speglar) har ett besvarat ja/nej om Mingles fortsättning efter tidsboxen; Polymorphic mäts för sig (`zeus_projektanalys` / `zeus_byggorder` per `project_id`) och spärras inte av K8 |
 
 **De fem frågorna i K2 (förslag, Zeus ställer dem i beslutskön):**
 1. Intäktsväg för Mingle. Zeus föreslår tre: donation via "Stöd Mingle" (följer beslut 16), licens för arrangörer och partner där medlemmen aldrig betalar, eller ändra beslut 16. Rekommendation: donation nu, licens som nästa prov.

@@ -85,7 +85,7 @@ Vem som kodar bäst är inte belagt, inte heller för mig. Zeus ska mäta det me
 | Samtal | Du ska kunna diskutera ett beslut och få ett ändrat förslag. Svaren ska vara begripliga. Samtalet ska leda till något |
 | Verktyg utan nyckel, som Zeely | Styrbara tjänster först. Annars förbereder Zeus och du gör stegen. Zeus loggar aldrig in som du |
 | Larm | Bara i Kommandobryggan |
-| Första projekt | Mingle först, Polymorphic lagas parallellt |
+| Första projekt | **Ersatt 2026-11-18:** projekt isolerade (Mingle stoppar inte Polymorphic). Historik: "Mingle först, Polymorphic lagas parallellt" |
 
 **Vad "lågrisk" betyder här:** ändringar som inte raderar eller skriver över data och inte rör pengar ut, nycklar, konton, budgettak, nödstopp, inloggning och behörigheter, larmen, arbetsflödena i GitHub eller styrdokumenten. De mergas av byggaren efter gröna kontroller, större jobb först efter den andras granskning, och installeras utan ditt ja. Allt annat frågar dig, i beslutskön. Nya tabeller som följer samma skyddsmönster som de befintliga räknar jag som lågrisk; ändringar i befintliga spärrar räknar jag inte dit. Säg till om du drar gränsen annorlunda.
 
