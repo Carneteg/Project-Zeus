@@ -187,9 +187,19 @@
       "kedjesteg": "undantag (riktningsändring / ägarbeslut)",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Tobias uttryckliga prioritering 2026-11-18 (Cursor Cloud Agent-chatt, direkt till Cursor). Utfört av Cursor i Claudes skrivområde (AGARBESLUT, KEDJELAGE, RESERVATIONER). Delad fil docs/zeus/IDEKO.md anmäld här. Filer utanför mönster anmälda här: docs/plan/ANDA-TILL-ANDA-2026-11-17.md, docs/granskning/ZEUS_ATGARDSPLAN.md, docs/LESSONS.md. Ingen migration. PR #895 öppen",
+      "lage": "Klar: mergad i #895 (squash 7250fe97).",
       "gren": "cursor/projekt-isolering-1915",
       "pr": 895
+    },
+    {
+      "id": "polymorphic-masterfiler-20261118",
+      "vad": "Tobias: Masterdokument + Granskningslogg är roadmap/masterfiler för Polymorphic; Drive-mapp som källa. Kopior under docs/projekt/polymorphic/, protokoll i AGARBESLUT, rad i IDEKO. Inget produktbygge i denna PR",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic-styrdokument)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Pågår: gren cursor/polymorphic-masterfiler-1915. Bygge enligt filerna väntar Tobias ja (IDEKO 25) efter #894",
+      "gren": "cursor/polymorphic-masterfiler-1915",
+      "pr": null
     }
   ]
 }
