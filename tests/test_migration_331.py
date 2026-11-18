@@ -99,7 +99,8 @@ class Migration331(unittest.TestCase):
         self.assertIn('sh "$DIR/baslinje_utfall_331.sh" "$DB"', KEDJA)
         self.assertFalse(MIG.startswith("-- körs efter:"))
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("331", status["ej_i_drift"])
+        # Före drift under ej_i_drift, efter kvittot under i_drift; aldrig båda listorna.
+        self.assertNotEqual("331" in status["ej_i_drift"], "331" in status["i_drift"])
         self.assertEqual(sorted(z.forutsattningar("331", MIG, status)), ["237", "292", "319"])
 
     def test_drift_ja_ar_bundet_till_filen(self):
