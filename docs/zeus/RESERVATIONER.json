@@ -46,7 +46,7 @@
       "nummer": 334,
       "agare": "claude",
       "gren": "claude/mandat-tillagg-334",
-      "pr": null,
+      "pr": 894,
       "syfte": "Mandattillägg: zeus_projektmandat_tillagg och zeus_projekt_mandat_tillater läser båda (K3); Cursor bygger under Tobias ja",
       "status": "oppen"
     },
@@ -187,9 +187,9 @@
       "kedjesteg": "K3",
       "byggare": "claude",
       "granskare": "codex",
-      "lage": "Cursor bygger under Tobias ja 2026-11-18 \"bygg 334 så du har mitt godkännande\". PR öppnas nu efter att #888 och #889 parkats för agent-PR-taket. Inte drift-ja.",
+      "lage": "PR #894 öppen. Cursor bygger under Tobias ja 2026-11-18 \"bygg 334 så du har mitt godkännande\". Väntar Codex GODKÄNN på exakt slutversion och grön CI. Inte drift-ja.",
       "gren": "claude/mandat-tillagg-334",
-      "pr": null
+      "pr": 894
     },
     {
       "id": "pr-888",
