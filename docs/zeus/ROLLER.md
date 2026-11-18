@@ -1,14 +1,25 @@
 # Roller och definition av klart
 
-Ägarbeslut Tobias 2026-11-10, ändrat 2026-11-11. Läses av alla agenter före varje uppdrag. Gäller före äldre rutiner om de krockar, utom säkerhets-, budget-, mandat- och driftgrindar, som alltid består. Det här är repots enda rollbeskrivning. Rolltexter i andra dokument är historik.
+Ägarbeslut Tobias 2026-11-10, ändrat 2026-11-11 och 2026-11-17. Läses av alla agenter före varje uppdrag. Gäller före äldre rutiner om de krockar, utom säkerhets-, budget-, mandat- och driftgrindar, som alltid består. Det här är repots fullständiga rollbeskrivning. [`AGENTS.md`](../../AGENTS.md) är den gemensamma styrfilen som alla assistenter läser; dess avsnitt "Gällande ordning från 2026-11-17" sammanfattar den här filen och länkar hit. Övriga rolltexter i andra dokument är historik.
 
-## Ändring 2026-11-16: Codex utgår, Claude Code ansvarar från början till slut
+## Ändring 2026-11-17: Claude samordnar, Codex bygger och granskar igen
 
-Tobias 2026-11-16: Codex är kraftigt begränsat av nya cybersäkerhetsregler och ingår inte längre i granskning, kodning
-eller samordning. Claude Code bygger, samordnar, äger kön (#143 och `docs/zeus/LAGE.md`), mergar och driftsätter enligt
-[SAMARBETE.md](../SAMARBETE.md), avsnittet "Ägarbeslut 2026-11-16". Slutgranskaren är en fristående Claude-granskare
-som inte har byggarens kontext. Byggaren slutgranskar aldrig sin egen ändring. Det som alltid kräver ägaren står kvar.
-Där tabellerna nedan nämner Codex gäller detta avsnitt.
+Tobias godkände 2026-11-17 [planen ända till ända](../plan/ANDA-TILL-ANDA-2026-11-17.md), med valet "Claude samordnar + reservationsfil". Codex är tillbaka sedan 17/11. Avsnittet ersätter ändringen 2026-11-16 ("Codex utgår"). Där tabellerna och texten nedan säger något annat gäller detta avsnitt. Tobias beslut med hans egna ord står i [`AGARBESLUT.md`](AGARBESLUT.md).
+
+| | Claude Code | Codex |
+|---|---|---|
+| Roll | Samordnar, äger kön och reservationsfilen, bygger, granskar Codex | Bygger, granskar Claude |
+| Skrivområden | Växeln (`supabase/functions/vaxel/`), Jev, routning, mandat, ägarfrågor, publicering, sälj, support, CI, kvitton, drift | Startunderlaget (237-familjen, 332), `cloud/` med projektbygget och molnets leveranssteg |
+| Granskning | Större jobb granskas av motparten på exakt slutversion. Övriga ändringar granskas av en fristående granskare utan byggarens kontext. Byggaren slutgranskar aldrig sitt eget | samma |
+| Merge och drift | Mergar och driftsätter efter motpartens GODKÄNN (större jobb) eller den fristående granskarens GODKÄNN (övriga ändringar) på exakt slutversion, grön CI och, för migrationer, DRIFT_JA enligt [DRIFT.md](DRIFT.md). C-listan mergar Tobias, utom där han uttryckligen har gett ett undantag | Lämnar över till Claude för merge och drift |
+
+- **Reservationsfilen** [`docs/zeus/RESERVATIONER.json`](RESERVATIONER.json) är enda källan för vem som skriver var: migrationsnummer, skrivområden och pågående uppdrag. Ett migrationsnummer reserveras där innan filen skapas. `tests/test_reservationer.py` prövar filen i CI. #143 blir logg.
+- **Läget** förs från och med 2026-11-17 i [`KEDJELAGE.md`](KEDJELAGE.md), inte i `LAGE.md`.
+- **Samma granskningsregel står i [AUTONOMI.md](AUTONOMI.md)** ("Merge som BK-A"): större jobb granskas av motparten, övriga ändringar av en fristående granskare utan byggarens kontext (Tobias 2026-11-17). Övriga villkor för merge där gäller också.
+- **Är motparten inte tillgänglig inom ett dygn** tas det upp med Tobias.
+- **Övergång (Tobias 2026-11-17, "Befintlig granskning räcker (Recommended)"):** 333, #883 och kvittot för 326–331 slutförs med fristående granskning på exakt slutversion, som de har haft, i stället för motpartens granskning. Allt som byggs från och med 2026-11-17 följer regeln ovan.
+- **Rollerna ligger fast till 2026-12-15** och ändras bara av Tobias, i den här filen.
+- **Gemensam styrfil:** [`AGENTS.md`](../../AGENTS.md), avsnittet "Gällande ordning från 2026-11-17", gäller Codex, Claude Code och varje annan assistent eller bot. [`CLAUDE.md`](../../CLAUDE.md) och [`docs/SAMARBETE.md`](../SAMARBETE.md) hänvisar dit. Säger de något annat om roller än den här filen gäller den här filen, och felet rättas.
 
 ## Vem gör vad (ägarbeslut 2026-11-11)
 
@@ -29,18 +40,18 @@ Förtydligat samma dag:
 | Tobias, ägare | Sätter mål och budget. Beställer bygge genom att be Claude Code eller Codex. Ger de ja som alltid kräver ägaren: kostnader, nycklar och konton, C-listan och byte av bemanning | – |
 | Zeus, systemet | Koordinator. Äger uppdragen, både dem till modellerna i Växeln och dem till assistenterna. Väljer själv modell bland alla leverantörer, efter bevis, både när den bygger sig själv och när den bygger ett projekt | Markerar overifierat arbete som lyckat. Ändrar sina egna tak och spärrar. Väljer mellan Claude Code och Codex: det gör ägaren |
 | Claude Code | Bygger det ägaren ber Claude om. Kvalitetsgranskar Codex större jobb | Slutgranskar sitt eget arbete. Ger ja i ägarens ställe |
-| Codex | Bygger det ägaren ber Codex om. Kvalitetsgranskar Claudes större jobb. Äger kön: #143 och `docs/zeus/LAGE.md` | Slutgranskar sitt eget arbete. Ger ja i ägarens ställe. Delar ut uppdrag till andra |
+| Codex | Bygger det ägaren ber Codex om. Kvalitetsgranskar Claudes större jobb. Ägde kön (#143 och `docs/zeus/LAGE.md`) till 2026-11-17; sedan dess äger Claude Code kön, se ändringen överst | Slutgranskar sitt eget arbete. Ger ja i ägarens ställe. Delar ut uppdrag till andra |
 | Kimi och andra modeller i chatt | Ger förslag när ägaren ber om det | Har ingen stående roll. Är inte koordinator. Mergar och installerar inget |
 
 Reglerna gäller roller. Tobias kan byta vem som har en roll utan att något annat ändras.
 
 **Större jobb** är allt som ändrar databasen, Växeln, arbetaren eller molnkörningen, och allt med kvalitetsrisk medel eller högre enligt [KVALITET.md](KVALITET.md). Små rättningar och rena textändringar räknas inte dit. Den som har byggt en ändring är aldrig slutgranskare av samma ändring. Granskaren läser exakt slutversion, rapporterar fynd med allvarlighetsgrad och ändrar inte koden den granskar.
 
-**Köägaren** ser till att varje uppdrag i #143 har en ägare och blir klart, för in kvitton i `docs/zeus/LAGE.md` och börjar varje pass med att läsa läget. Rött där går före allt annat. Köägaren fördelar inte arbete. Det gör ägaren, och på sikt Zeus.
+**Köägaren** ser till att varje uppdrag i #143 har en ägare och blir klart, för in kvitton i [`KEDJELAGE.md`](KEDJELAGE.md) och #143 och börjar varje pass med att läsa läget. Rött där går före allt annat. Köägaren fördelar inte arbete. Det gör ägaren, och på sikt Zeus.
 
 **Samma namn, två olika saker.** Claude Code och Codex är assistenter som bygger Zeus när ägaren ber dem. Vem av dem som får ett jobb avgör ägaren, aldrig Zeus. Claude-, OpenAI-, Kimi- och övriga modeller i Växeln är arbetare som Zeus anropar, både när Zeus bygger ett projekt och när Zeus bygger sig själv. Där väljer Zeus modell bland alla leverantörer. Båda sorters bygge går samma väg i koden: arbetsytan `projekt`, klasserna `koda-liten` och `koda-stor` och samma rankning. Vilka modeller som får arbete avgörs av prov, inte av listans ordning. Läget per modell den 11 november står i [åtgärdsplanen](../granskning/ZEUS_ATGARDSPLAN.md).
 
-**Tills uppdragen till assistenterna ligger i Zeus** (steg Ä7 i åtgärdsplanen) gäller: ett uppdrag är det ägaren har bett en assistent om. Assistenten anmäler uppdraget och sitt skrivområde i #143 innan den skriver. En skrivare per fil.
+**Tills uppdragen till assistenterna ligger i Zeus** (steg Ä7 i åtgärdsplanen) gäller: ett uppdrag är det ägaren har bett en assistent om. Assistenten anmäler uppdraget och sitt skrivområde i [`RESERVATIONER.json`](RESERVATIONER.json) innan den skriver (från 2026-11-17; #143 är logg). En skrivare per fil, utom de filer som står som delade där.
 
 ## Bemanning (ändras endast av ägaren)
 
@@ -48,9 +59,10 @@ Reglerna gäller roller. Tobias kan byta vem som har en roll utan att något ann
 |---|---|---|
 | Ägare | Tobias | 2026-11-10 |
 | Koordinator | Zeus, systemet | 2026-11-11 |
-| Köägare | Claude Code | 2026-11-16 |
-| Byggare | Claude Code | 2026-11-16 |
-| Granskare | Fristående Claude-granskare utan byggarens kontext, vid större jobb | 2026-11-16 |
+| Samordnare och köägare | Claude Code: kön och reservationsfilen | 2026-11-17 |
+| Byggare | Claude Code och Codex, var och en inom sina skrivområden i reservationsfilen | 2026-11-17 |
+| Granskare | Större jobb: motparten (Codex granskar Claude, Claude granskar Codex) på exakt slutversion. Övrigt: fristående granskare utan byggarens kontext | 2026-11-17 |
+| Merge och drift | Claude Code, efter motpartens GODKÄNN (större jobb) eller den fristående granskarens GODKÄNN (övrigt) på exakt slutversion och grön CI. Migrationer dessutom med DRIFT_JA enligt [DRIFT.md](DRIFT.md). C-listan: Tobias, utom där han uttryckligen har gett ett undantag | 2026-11-17 |
 | Förslagsställare | Kimi och andra modeller, bara när ägaren ber om det | 2026-11-11 |
 
 En roll som saknar bemanning utförs inte. Ta inte en roll du inte har.
@@ -69,7 +81,7 @@ Tobias svar 2026-11-11 på frågan hur ändringar ska godkännas: "Zeus avgör l
 
 ## Ett uppdrag, en ägare
 
-Den som startar ett uppdrag äger det tills det är klart. Det lämnas över bara uttryckligen, med mottagarens bekräftelse i #143. En modell som får en roll tar först över de öppna uppdragen för rollen i #143 och `LAGE.md`, innan något nytt påbörjas.
+Den som startar ett uppdrag äger det tills det är klart. Det lämnas över bara uttryckligen, med mottagarens bekräftelse i #143. En modell som får en roll tar först över de öppna uppdragen för rollen i reservationsfilen och [`KEDJELAGE.md`](KEDJELAGE.md), innan något nytt påbörjas.
 
 ## Högst tre öppna PR:er
 
@@ -85,7 +97,7 @@ Ett uppdrag är klart först när allt nedan stämmer. Grön CI eller öppen PR 
 2. En migration är installerad i drift via driftflödet och efterprovet är grönt.
 3. Tillfälliga resurser är borttagna: provgrenar i Supabase, arbetskopior, testdata. Tillfälliga nätregler och behörigheter är redovisade.
 4. Allt som beror på ändringen, som automationer, rapporter och instruktioner, stämmer med det som faktiskt är i drift.
-5. Kvitto finns i #143 och `LAGE.md` är uppdaterad.
+5. Kvitto finns i #143 och [`KEDJELAGE.md`](KEDJELAGE.md) är uppdaterad.
 
 ## Kontrollera i början
 

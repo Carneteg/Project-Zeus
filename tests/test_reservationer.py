@@ -408,9 +408,10 @@ class Negativa(unittest.TestCase):
     def test_vem_skriver_har_ett_svar(self):
         """Fynd 4: delade går före ägarmönstren."""
         d = res.ladda()
-        for sokvag in ("tests/db/selftest.sh", "tests/db/delning.txt"):
+        for sokvag in ("tests/db/selftest.sh", "supabase/migrations/STATUS.json"):
             self.assertEqual(res.vem_skriver(d, sokvag), "delade", sokvag)
         self.assertEqual(res.vem_skriver(d, "tests/db/l_stadning_333.sh"), "claude")
+        self.assertEqual(res.vem_skriver(d, "docs/zeus/AGARBESLUT.md"), "claude")
         self.assertEqual(res.vem_skriver(d, "cloud/sjalvbygge.py"), "codex")
         self.assertEqual(res.vem_skriver(d, "README.md"), "ingen")
         self.assertEqual(res.vem_skriver(syntetisk(), "tests/db/selftest.sh"), "delade")
@@ -627,6 +628,16 @@ class GitLasning(unittest.TestCase):
         # base saknas: GITHUB_REPOSITORY gäller.
         utan_bas = self._handelse(text=json.dumps({"pull_request": {"head": {"repo": {"full_name":
                                                                                        "Carneteg/Project-Zeus"}}}}))
+        self.assertIsNone(res.extern_orsak(True, utan_bas))
+
+    def test_reponamn_jamfors_utan_skiftlage(self):
+        """DL10: GitHub skiljer inte på skiftläge i reponamn, så samma repo med annat skiftläge är ingen fork. En
+        verklig fork med samma reponamn i annat skiftläge är fortfarande en fork."""
+        self.assertIsNone(res.extern_orsak(True, self._handelse(huvud="carneteg/project-zeus")))
+        self.assertIsNone(res.extern_orsak(True, self._handelse(bas="CARNETEG/PROJECT-ZEUS")))
+        self.assertIn("fork", res.extern_orsak(True, self._handelse(huvud="Nagon/project-zeus")))
+        utan_bas = self._handelse(text=json.dumps({"pull_request": {"head": {"repo": {"full_name":
+                                                                                       "carneteg/project-zeus"}}}}))
         self.assertIsNone(res.extern_orsak(True, utan_bas))
 
     def test_reservationsfilen_i_basen(self):

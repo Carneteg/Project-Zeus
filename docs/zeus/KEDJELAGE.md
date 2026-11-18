@@ -1,6 +1,6 @@
 # Kedjeläget
 
-Måttet på framsteg enligt regel R2 i [planen ända till ända](../plan/ANDA-TILL-ANDA-2026-11-17.md): hur långt varje projekt har kommit i kedjan, inte antal migrationer. Den här sidan ersätter [LAGE.md](LAGE.md), som fryses som arkiv när styrdokument-PR:en (uppdraget k1b) är mergad. Vem som skriver var står i [RESERVATIONER.json](RESERVATIONER.json). Sidan hålls på en sida: gammalt läge skrivs över, inte loggas.
+Måttet på framsteg enligt regel R2 i [planen ända till ända](../plan/ANDA-TILL-ANDA-2026-11-17.md): hur långt varje projekt har kommit i kedjan, inte antal migrationer. Läget förs från och med 2026-11-17 här, inte i [LAGE.md](LAGE.md). Vem som skriver var står i [RESERVATIONER.json](RESERVATIONER.json), och Tobias beslut i [AGARBESLUT.md](AGARBESLUT.md). Sidan hålls på en sida: gammalt läge skrivs över, inte loggas.
 
 ## Läget, avläst i drift 2026-11-17
 
@@ -21,12 +21,23 @@ Källa: avläsningen som ligger till grund för planen, gjord med SELECT mot dri
 
 | Steg | Vad | Ägare | Väntar på | Klart när |
 |---|---|---|---|---|
-| K0 | 330 i drift, sedan 333. #883 enligt alternativ A. Dygnets kvitto för 326–331 | Claude | Tobias: "ja 333" och merge av #883 | `schema_migrations` har 330 och 333 |
-| K1 | Reservationsfil, test, planen i repot, den här sidan. ROLLER, PR-mall och C-listade styrdokument i k1b | Claude bygger, granskas på slutversion | Tobias: merge av k1b (styrdokumenten) | testet fäller en oreserverad migration i ett negativt prov |
-| K2 | Startunderlaget: #884 (332) sparar fem korta svar och låter oberoende steg planeras | Codex bygger, Claude granskar | Tobias: svar på de fem frågorna | `zeus_projektanalys` har minst 1 rad för Mingle, och inga nya frågor "Baslinjerapport saknas" |
-| K3 | Mandattillägg (334) | Claude bygger, Codex granskar | Tobias: ja till migrationen, sedan mandatet | `zeus_projekt_mandat_tillater(Mingle,'publicera')` ger true |
+| K0 | Dygnets kvitto för 326–331 först (driftflödet kräver att 326 och 327 står som i drift). Sedan 330 i drift, därefter 333 (mergad i #886, inte i drift). #883 ("Bara natt och paus") är mergad | Claude | Tobias ja finns för 333 ([AGARBESLUT.md](AGARBESLUT.md)); kvittot och driften återstår, i den ordningen | `schema_migrations` har 330 och 333 |
+| K1 | Reservationsfil, test, planen i repot och den här sidan: mergade i #885. Styrdokumenten (`AGENTS.md`, `CLAUDE.md`, `docs/SAMARBETE.md`, ROLLER, PR-mall, ägarbesluten) i uppdraget k1b | Claude bygger, fristående granskare granskar slutversionen | k1b: fristående granskning och grön CI; Claude mergar enligt Tobias beslut | testet fäller en oreserverad migration i ett negativt prov |
+| K2 | Startunderlaget: #884 (332) sparar fem korta svar och låter oberoende steg planeras | Codex bygger, Claude granskar | Codex: slutversionen av #884 | `zeus_projektanalys` har minst 1 rad för Mingle, och inga nya frågor "Baslinjerapport saknas" |
+| K3 | Mandattillägg (334), sedan Mingles mandat genom den nya mekanismen | Claude bygger, Codex granskar | Bygget (Tobias ja till att bygga finns); sedan Tobias drift-ja, bundet till filens sha256 | `zeus_projekt_mandat_tillater(Mingle,'publicera')` ger true |
+| M4/M6 | 335, ägarfrågor med felklassning: rättas efter granskning | Claude | Claude: rättningarna | se planen |
 
 Därefter K4–K8 och spåret M1–M8 i planen. Ett steg är klart först när kriteriet går att läsa i databasen (R5).
+
+## Mingle: Tobias svar 2026-11-17
+
+Svaren på de fem frågorna i K2 ("Ja, rekommendationerna gäller", se [AGARBESLUT.md](AGARBESLUT.md)):
+
+1. Intäktsväg: donation via "Stöd Mingle" nu, och licens för arrangörer som nästa prov.
+2. Första leverans: "Stöd Mingle"-sidan.
+3. Mandat: publicera, marknadsföra organiskt och sälja. Förs in först när 334 är i drift.
+4. Väntelistan får samla e-postadresser.
+5. Tidsbox: två veckor, sedan projekt 2.
 
 ## Så läses tabellen om
 
