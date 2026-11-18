@@ -47,7 +47,7 @@
       "agare": "claude",
       "gren": "claude/mandat-tillagg-334",
       "pr": null,
-      "syfte": "Mandattillägg: zeus_projektmandat_tillagg och zeus_projekt_mandat_tillater läser båda (K3)",
+      "syfte": "Mandattillägg: zeus_projektmandat_tillagg och zeus_projekt_mandat_tillater läser båda (K3); Cursor bygger under Tobias ja",
       "status": "reserverad"
     },
     {
@@ -180,6 +180,16 @@
       "lage": "Klar: mergad i #892 (squash e78c5210). Tobias 2026-11-18 cirka 17:30: \"Cursor ja till 892 och 893\" (docs/zeus/AGARBESLUT.md). Ja:t gavs efter merge; fristående GODKÄNN och grön CI fanns på slutversionen. Skrivreservationen för .cursor/** i den här PR:en är avslutad med merge.",
       "gren": "cursor/891-isolerad-konfiguration",
       "pr": 892
+    },
+    {
+      "id": "mig-334",
+      "vad": "Mandattillägg, migration 334",
+      "kedjesteg": "K3",
+      "byggare": "claude",
+      "granskare": "codex",
+      "lage": "Cursor bygger under Tobias ja 2026-11-18 \"bygg 334 så du har mitt godkännande\" (docs/zeus/AGARBESLUT.md), på reserved gren claude/mandat-tillagg-334. Inte drift-ja. PR öppnas när agent-PR-taket (3) har ledig plats (884/888/889).",
+      "gren": "claude/mandat-tillagg-334",
+      "pr": null
     }
   ]
 }

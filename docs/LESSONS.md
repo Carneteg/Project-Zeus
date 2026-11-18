@@ -1,5 +1,12 @@
 # Lessons ledger
 
+2026-11-18, Cursor bygger 334 under Tobias ja: ett snävt bygg-ja ("bygg 334 så du
+har mitt godkännande") ger rätt att skriva på den redan reserverade grenen
+(`claude/mandat-tillagg-334`), inte att öppna fler än tre agent-PR:er, inte
+drift-ja och ingen stående merge-roll. Pusha grenen tidigt utan PR när taket är
+nått; bokför ja:t i `AGARBESLUT.md` i samma leverans. md5(pg_get_functiondef) för
+en SQL-funktion mäts på samma PG-major som CI (här 16) innan källkontrollen låses.
+
 2026-11-16, övertagande av 311 (Claude, #809): en kandidat som väntat medan main
 fått högre migrationsnummer måste numreras om före merge; drift-grinden nekar ett
 nummer som inte är högre än föräldrens högsta. Byt alla namn konsekvent och räkna
