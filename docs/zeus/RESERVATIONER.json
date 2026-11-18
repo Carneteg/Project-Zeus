@@ -237,9 +237,9 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Pågår: gren cursor/polymorphic-p1-schema-1915",
+      "lage": "PR #899 öppen. P1 Schema Registry + JSON Schema.",
       "gren": "cursor/polymorphic-p1-schema-1915",
-      "pr": null
+      "pr": 899
     }
   ]
 }
