@@ -37,7 +37,7 @@
       "gren": "claude/l-stadning-333",
       "pr": 886,
       "syfte": "L-städning (K0)",
-      "status": "mergad"
+      "status": "i_drift"
     },
     {
       "nummer": 334,
@@ -124,19 +124,29 @@
       "kedjesteg": "K0",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Mergad i #886 med DRIFT_JA (Tobias \"ja 333\", bundet till sha256 84d45727…, docs/zeus/AGARBESLUT.md). Inte i drift: driftsätts efter 330 och efter att kvittona för 326 och 327 är mergade. Uppföljning hos Claude: titeln på ägarfrågan om byggplan kortas till 180 tecken även utan varning (Qodo på #886); rättas i nästa migration som rör zeus_byggplan_ur_uppdrag",
+      "lage": "Klar: mergad i #886 med DRIFT_JA (Tobias \"ja 333\", bundet till sha256 84d45727…, docs/zeus/AGARBESLUT.md) och i drift sedan 2026-11-18 (zeus-drift-godkand körning 69, efter 330; kvitto i #893). Uppföljning hos Claude: titeln på ägarfrågan om byggplan kortas till 180 tecken även utan varning (Qodo på #886); rättas i nästa migration som rör zeus_byggplan_ur_uppdrag",
       "gren": "claude/l-stadning-333",
       "pr": 886
     },
     {
       "id": "kvitto-326-331",
-      "vad": "Dygnets driftkvitto för 326–331, ingen migration",
+      "vad": "Driftkvitto för 326, 327, 328, 329 och 331 (inte 330), ingen migration",
       "kedjesteg": "K0",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #890 öppen. Samlar botens kvitto-PR:er #868, #873, #874, #875 och #879, som stängs med hänvisning efter merge. Fristående granskning på exakt slutversion redovisas i PR:en. Därefter drift av 330 och sedan 333",
+      "lage": "Klar: mergad i #890. Botens kvitto-PR:er #868, #873, #874, #875 och #879 är stängda med hänvisning dit",
       "gren": "claude/kvitto-326-331",
       "pr": 890
+    },
+    {
+      "id": "kvitto-330-333",
+      "vad": "Driftkvitto för 330 och 333, ingen migration. Driftflödets kvitto (kvittofilerna, supabase/migrations/STATUS.json och kartan) plus bokföringen efter driften: proven för 330 och 333 tål att numret står under i_drift, docs/zeus/KEDJELAGE.md, den här filen, och en rad i den delade filen docs/zeus/IDEKO.md (anmäld här)",
+      "kedjesteg": "K0",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #893 öppen, på driftflödets kvittogren. 330 och 333 är i drift sedan 2026-11-18 (zeus-drift-godkand körning 69), avläst med SELECT. Fristående granskning på exakt slutversion redovisas i PR:en",
+      "gren": "zeus-drift-godkand/kvitto-330-333-run-44248170418",
+      "pr": 893
     },
     {
       "id": "k1",
