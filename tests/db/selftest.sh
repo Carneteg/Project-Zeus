@@ -301,6 +301,7 @@ m326=""
 m328=""
 m332=""
 m333=""
+m337=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # Preserve historical source mutations; verify the new accounting contract at the end.
@@ -351,8 +352,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 333 (L-städningen och repots CHECK) ersätter funktioner ur 325, 326, 327 och 330 och kräver dem; den prövas därför
   # sist, i en kastbar kopia med 303, 319, 325, 326, 328 och 330 som i drift (tests/db/l_stadning_333.sh).
   if [ "$(basename "$f")" = "333_l_stadning.sql" ]; then m333="$f"; continue; fi
-  #337 requires319 and must not change historical270 tests. Tested in its own copy.
-  if [ "$(basename "$f")" = "337_baslinjehinder_arende.sql" ]; then continue; fi
+  # 337 kräver 319 och provas separat efter 270:s historiska självtester.
+  if [ "$(basename "$f")" = "337_baslinjehinder_arende.sql" ]; then m337="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2202,5 +2203,6 @@ parallella="$parallella 328:$!"
 parallella_klara
 if [ -z "$m332" ]; then echo "332 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/kort_startunderlag_332.sh" "$DB"; then echo "prov 332 misslyckades" >&2; fail=1; fi
-if ! sh "$DIR/baslinjehinder_337.sh" "$DB"; then echo "prov337 misslyckades" >&2; fail=1; fi
+if [ -z "$m337" ]; then echo "337 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/baslinjehinder_337.sh" "$DB"; then echo "prov 337 misslyckades" >&2; fail=1; fi
 exit $fail
