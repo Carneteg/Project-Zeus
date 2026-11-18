@@ -4,7 +4,8 @@
 -- Nya baslinjeuppdrag får ägarens beställda 50 kr; en ny ägarskyddad RPC läser kostnadssummeringar.
 -- Isolerat test + återställning och versionsbunden granskning krävs före ordinarie driftflöde.
 do $source332$ declare f record; p record; begin
- for f in select * from (values ('zeus_baslinje_fraga(uuid)','df6c2eba8ba82523e287a78664304d34','029614146d0a7e0278a4049beff562bc','{postgres=X/postgres}',true),
+ for f in select * from (values ('zeus_baslinje_fraga(uuid)','065add24b1f9f0a227dac83f20e21a00','029614146d0a7e0278a4049beff562bc','{postgres=X/postgres}',true),
+('zeus_projektanalys_nekad_orsak_319(uuid,integer,text,text)','ffa7882631a8e320439ed8c1c1719b6c','9bddc24fba3c7eb3f958215c5b7599ca','{postgres=X/postgres}',false),
 ('zeus_baslinje_kontroll(uuid,integer,jsonb)','1ddd7b3bb06f5984fb65087b1aed7c4b','8c33f7517fa384bc6370740bb27ffd00','{postgres=X/postgres}',true),
 ('zeus_byggorder_baslinje_guard()','94a41f455998c11ca5c5576385da935c','8f83d79d63b8284d2ce899c6eeb49947','{postgres=X/postgres}',true),
 ('zeus_byggplan_baslinje_guard()','f1d4761b79a4932a10bbcfcb406207ae','bcd04e91a04c3a8c0b16817de3da7607','{postgres=X/postgres}',true),
@@ -15,12 +16,12 @@ do $source332$ declare f record; p record; begin
 ('zeus_planeringsmal_baslinje(uuid,text)','e0773169c0744ac8461c5f115efcc9d6','1b7397eeed66af0c0fe98bafb1c78d1f','{postgres=X/postgres}',true),
 ('zeus_projekt_infra_kontrollera(uuid,uuid,bigint)','7f7b388a11c4401a2805865f641d2030','95649889b557c053ed327822a83fece3','{postgres=X/postgres,service_role=X/postgres}',true),
 ('zeus_projekt_infra_ta(bigint)','3ecfb39309fad4763477c7cb78591621','ed50ef70643dce4751c4017abddd4010','{postgres=X/postgres,service_role=X/postgres}',true),
-('zeus_projekt_kontext_text(uuid,integer)','d6097846d24ab335a40ea92e46701533','db0bc9f16672a4484d460254bd0364b3','{postgres=X/postgres,service_role=X/postgres}',true),
-('zeus_projektanalys_begar(uuid,text)','14268474601dd6f9ce66bc86af41a9c0','aa16e97bde35903c1ae78be4f215550c','{postgres=X/postgres}',true),
-('zeus_projektanalys_ur_uppdrag()','74ed5792ecb53717caa396e531a41345','9f518efe4baa4aa50ac9758f620d4c48','{postgres=X/postgres}',true),
-('zeus_uppdrag_baslinje_guard()','b57e5603245bf5a7cfd4a758def6d1c5','ee6696460f4b9b18c2290d29803f81da','{postgres=X/postgres}',true),
+('zeus_projekt_kontext_text(uuid,integer)','d64e4fd6b7cf942bfd8cb186aeea7c0a','db0bc9f16672a4484d460254bd0364b3','{postgres=X/postgres,service_role=X/postgres}',true),
+('zeus_projektanalys_begar(uuid,text)','32ca82de165f81202e18ef37a622b78c','aa16e97bde35903c1ae78be4f215550c','{postgres=X/postgres}',true),
+('zeus_projektanalys_ur_uppdrag()','3bd6a7349351122828bb804e6fcc8582','9f518efe4baa4aa50ac9758f620d4c48','{postgres=X/postgres}',true),
+('zeus_uppdrag_baslinje_guard()','539f6654da1a4d42a7d547039f7197ba','ee6696460f4b9b18c2290d29803f81da','{postgres=X/postgres}',true),
 ('zeus_import_byggkontext(uuid)','ecc312e5a57bd45e13fae32ce468aab3','b22beaaae0b3fbbdbe57797403eef187','{postgres=X/postgres}',true),
-('zeus_selftest_avsikt_265()','a45f6a5e6cf8bdaf3e9d478de5322ec7','add3839661005a738e0d9a19720779c2','{postgres=X/postgres}',true),
+('zeus_selftest_avsikt_265()','9074ce1c00e4d7d1d45b0215cd9671d1','add3839661005a738e0d9a19720779c2','{postgres=X/postgres}',true),
 ('zeus_uppdrag_budget_guard()','0f3e5623ca16978055f64dd520e43eaf','8a616a6f03a29fc6d1eacc798e376d25','{postgres=X/postgres,service_role=X/postgres}',false),
 ('zeus_selftest_fortsattning_nekad_328()','7af10f26d57c46494a84e296ab4015e3','f64a313a1cb2d59234c9ea6f77dae75c','{postgres=X/postgres}',true),
 ('zeus_selftest_rapport_loppande_318()','4f8f846e87d93183946a44a221cd7a9c','d41d96d29dd9f70d6b0b9f36889fcae9','{postgres=X/postgres}',true),
@@ -34,13 +35,13 @@ do $source332$ declare f record; p record; begin
 end $source332$;
 do $helpers332$ declare f record; p record; begin
  for f in select * from (values ('zeus_startprofil_332(uuid)','0adce1b0349ad21b7beff38e46dcb004',true,'{postgres=X/postgres}'),
-('zeus_startdel_332(uuid,uuid,jsonb)','f958ae85c9f670e41fe606d6721c4d2e',true,'{postgres=X/postgres}'),
+('zeus_startdel_332(uuid,uuid,jsonb)','54dfd14e1791e59619645c430719f009',true,'{postgres=X/postgres}'),
 ('zeus_startklar_332(uuid)','b3a936ba53716dd7e39ba6162d9290e5',true,'{postgres=X/postgres}'),
 ('zeus_startorder_332(uuid)','9ee524b855bfbfd3dccec3cf270383fa',true,'{postgres=X/postgres}'),
 ('zeus_kort_rapport_kontroll_332(uuid,integer,jsonb)','55fe178ec1e39cdf136fa9f2da7f8fe2',true,'{postgres=X/postgres}'),
-('zeus_kort_framtid_kontroll_332(jsonb,jsonb)','b7cfc9f4fdd933b1690bcc86b886bad6',false,'{postgres=X/postgres}'),
-('zeus_baslinje_kostnad_332(uuid)','68a0f2991a8d7f8a68be3966e3559c94',true,'{postgres=X/postgres,authenticated=X/postgres}'),
-('zeus_selftest_kort_startunderlag_332()','0253d8478bff836f9d5b6b5c82a53511',false,'{postgres=X/postgres}')) x(sig,md5,secdef,acl) loop
+('zeus_kort_framtid_kontroll_332(jsonb,jsonb)','119af69716240fe32a71746751f8afff',false,'{postgres=X/postgres}'),
+('zeus_baslinje_kostnad_332(uuid)','594ad01c7e593bf9feba8727ba70abed',true,'{postgres=X/postgres,authenticated=X/postgres}'),
+('zeus_selftest_kort_startunderlag_332()','448ada3f407e3563476f0b5f800b11dd',false,'{postgres=X/postgres}')) x(sig,md5,secdef,acl) loop
   select md5(prosrc) h,proacl::text acl,prosecdef,proconfig,pg_get_userbyid(proowner) owner into p
    from pg_proc where oid=to_regprocedure('public.'||f.sig);
   if found and (p.h<>f.md5 or p.acl is distinct from f.acl
@@ -67,6 +68,123 @@ do $stop332$ begin
  if exists(select 1 from zeus_malprofil where intakt_3m_sek is null or intakt_12m_sek is null) then
   raise exception '332: målprofil med okänt mål finns; ingen automatisk återställning'; end if;
 end $stop332$;
+create or replace function zeus_projektanalys_nekad_orsak_319(p uuid, p_omgang int, p_kod text, p_meddelande text)
+returns text language plpgsql stable set search_path = public as $$
+declare
+  x record;
+  v text;
+  g text[];
+begin
+  for x in select * from (values
+      (1, '^zeus_spärr: ([a-z_]{1,40}) citeras ur (.*), som inte är ett ägar- eller grundarbeslut \(ägarfilen, README eller docs/DECISIONS/\); skriv "okänt – fråga ägaren" \(265\)$',
+          'zeus_spärr: \1 citeras ur @SOKVAG@, som inte är ett ägar- eller grundarbeslut (ägarfilen, README eller docs/DECISIONS/); skriv "okänt – fråga ägaren" (265)', 2, null::int),
+      (2, '^zeus_spärr: ([a-z_]{1,40}) anger en avsikt utan citat: citera ägarens beslut eller skriv "okänt – fråga ägaren" \(265\)$',
+          'zeus_spärr: \1 anger en avsikt utan citat: citera ägarens beslut eller skriv "okänt – fråga ägaren" (265)', null, null),
+      (3, '^zeus_spärr: målgruppen är okänd men framtidsbilden anger en målkund; skriv "okänt – fråga ägaren" \(265\)$',
+          'zeus_spärr: målgruppen är okänd men framtidsbilden anger en målkund; skriv "okänt – fråga ägaren" (265)', null, null),
+      (4, '^zeus_spärr: intäktsmodellen är okänd men framtidsbilden anger en; skriv "okänt – fråga ägaren" \(265\)$',
+          'zeus_spärr: intäktsmodellen är okänd men framtidsbilden anger en; skriv "okänt – fråga ägaren" (265)', null, null),
+      (5, '^zeus_spärr: Ägarens avsikt saknar ([a-z_]{1,40}): citera ägarens beslut eller skriv "okänt – fråga ägaren" \(265\)$',
+          'zeus_spärr: Ägarens avsikt saknar \1: citera ägarens beslut eller skriv "okänt – fråga ägaren" (265)', null, null),
+      (6, '^zeus_spärr: framtidsbilden saknar målkund, karaktär eller vad som aldrig får hända$',
+          'zeus_spärr: framtidsbilden saknar målkund, karaktär eller vad som aldrig får hända', null, null),
+      (7, '^zeus_spärr: gapets steg ([0-9]{1,6}) ska ha nr, steg, flyttar \(intakt eller validering\), utfall, typ \(bygg eller agare\) och klass \(A internt eller B affär; agare är alltid B\)$',
+          'zeus_spärr: gapets steg \1 ska ha nr, steg, flyttar (intakt eller validering), utfall, typ (bygg eller agare) och klass (A internt eller B affär; agare är alltid B)', null, null),
+      (8, '^zeus_spärr: framtidsbildens intäktsmodell och målkund är aldrig ett förslag \(265\)$',
+          'zeus_spärr: framtidsbildens intäktsmodell och målkund är aldrig ett förslag (265)', null, null),
+      (9, '^zeus_spärr: adminsidan beläggs inte med ett citat ur någon av sina sökvägar$',
+          'zeus_spärr: adminsidan beläggs inte med ett citat ur någon av sina sökvägar', null, null),
+      (10, '^zeus_spärr: framtidsbilden saknar intäktsmål om 3 och 12 månader i kronor$',
+          'zeus_spärr: framtidsbilden saknar intäktsmål om 3 och 12 månader i kronor', null, null),
+      (11, '^zeus_spärr: rapporten säger att adminsida saknas, men strukturen har (.*)$',
+          'zeus_spärr: rapporten säger att adminsida saknas, men strukturen har @STI@', null, 1),
+      (12, '^zeus_spärr: integrationen är fristaende, skript eller del_av_natverk$',
+          'zeus_spärr: integrationen är fristaende, skript eller del_av_natverk', null, null),
+      (13, '^zeus_spärr: ([a-z_]{1,40}) sägs vara känd, men ingen avsikt är sparad för den \(265\)$',
+          'zeus_spärr: \1 sägs vara känd, men ingen avsikt är sparad för den (265)', null, null),
+      (14, '^zeus_spärr: adminsidans sökväg (.*) finns inte i repots struktur$',
+          'zeus_spärr: adminsidans sökväg @STI@ finns inte i repots struktur', null, 1),
+      (15, '^zeus_spärr: Zeus Action Plan har exakt tre numrerade steg$',
+          'zeus_spärr: Zeus Action Plan har exakt tre numrerade steg', null, null),
+      (16, '^zeus_spärr: underlaget har ändrats sedan uppdraget lades$',
+          'zeus_spärr: underlaget har ändrats sedan uppdraget lades', null, null),
+      (17, '^zeus_spärr: ett citat för ([a-z_]{1,40}) saknar sökväg eller text \(20–150 tecken\) \(265\)$',
+          'zeus_spärr: ett citat för \1 saknar sökväg eller text (20–150 tecken) (265)', null, null),
+      (18, '^zeus_spärr: nuvarande status saknar procent \(0–100\) eller fas$',
+          'zeus_spärr: nuvarande status saknar procent (0–100) eller fas', null, null),
+      (19, '^zeus_spärr: rapporten saknar avsnittet Ägarens avsikt \(agarens_avsikt, 265\)$',
+          'zeus_spärr: rapporten saknar avsnittet Ägarens avsikt (agarens_avsikt, 265)', null, null),
+      (20, '^zeus_spärr: öppna frågor är en lista med högst 15 rader$',
+          'zeus_spärr: öppna frågor är en lista med högst 15 rader', null, null),
+      (21, '^zeus_spärr: svaret saknar ett JSON-block med rapporten$',
+          'zeus_spärr: svaret saknar ett JSON-block med rapporten', null, null),
+      (22, '^zeus_spärr: ett citat i ([a-z_][a-z_.0-9]{0,59}) saknar sökväg eller text \(20–300 tecken\)$',
+          'zeus_spärr: ett citat i \1 saknar sökväg eller text (20–300 tecken)', null, null),
+      (23, '^zeus_spärr: admin_sida finns men saknar sokvagar \(1–10\)$',
+          'zeus_spärr: admin_sida finns men saknar sokvagar (1–10)', null, null),
+      (24, '^zeus_spärr: Ägarens avsikt är aldrig ett förslag \(265\)$',
+          'zeus_spärr: Ägarens avsikt är aldrig ett förslag (265)', null, null),
+      (25, '^zeus_spärr: framtidsbilden saknar intäktsmodell \(vem betalar, för vad, ungefär hur mycket\)$',
+          'zeus_spärr: framtidsbilden saknar intäktsmodell (vem betalar, för vad, ungefär hur mycket)', null, null),
+      (26, '^zeus_spärr: ([a-z_]{1,40}) i Ägarens avsikt har ingen text \(3–300 tecken\) \(265\)$',
+          'zeus_spärr: \1 i Ägarens avsikt har ingen text (3–300 tecken) (265)', null, null),
+      (27, '^zeus_spärr: Ägarens avsikt har en okänd nyckel \(265\)$',
+          'zeus_spärr: Ägarens avsikt har en okänd nyckel (265)', null, null),
+      (28, '^zeus_spärr: ([a-z_][a-z_.0-9]{0,59}) ska vara en lista med ([0-9]{1,4})–([0-9]{1,4}) påståenden$',
+          'zeus_spärr: \1 ska vara en lista med \2–\3 påståenden', null, null),
+      (29, '^zeus_spärr: primärt syfte är högst två meningar$',
+          'zeus_spärr: primärt syfte är högst två meningar', null, null),
+      (30, '^zeus_spärr: Zeus Action Plan numreras 1, 2, 3$',
+          'zeus_spärr: Zeus Action Plan numreras 1, 2, 3', null, null),
+      (31, '^zeus_spärr: rapporten har för få filcitat \(([0-9]{1,6})\)$',
+          'zeus_spärr: rapporten har för få filcitat (\1)', null, null),
+      (32, '^zeus_spärr: ([a-z_][a-z_.0-9]{0,59}) har källor som inte är en lista$',
+          'zeus_spärr: \1 har källor som inte är en lista', null, null),
+      (33, '^zeus_spärr: påståendet ".*" i ([a-z_][a-z_.0-9]{0,59}) saknar filcitat$',
+          'zeus_spärr: påståendet "…" i \1 saknar filcitat', null, null),
+      (34, '^zeus_spärr: rapporten saknar projektets namn$',
+          'zeus_spärr: rapporten saknar projektets namn', null, null),
+      (35, '^zeus_spärr: projektet följer inte baslinjen$',
+          'zeus_spärr: projektet följer inte baslinjen', null, null),
+      (36, '^zeus_spärr: ([a-z_][a-z_.0-9]{0,59}) har ett påstående utan text \(3–600 tecken\)$',
+          'zeus_spärr: \1 har ett påstående utan text (3–600 tecken)', null, null),
+      (37, '^zeus_spärr: rapporten saknar admin_sida \(finns: true eller false\)$',
+          'zeus_spärr: rapporten saknar admin_sida (finns: true eller false)', null, null),
+      (38, '^zeus_spärr: citatet ".*" för ([a-z_]{1,40}) står inte i (.*)$',
+          'zeus_spärr: citatet "…" för \1 står inte i @SOKVAG@', 2, null),
+      (39, '^zeus_spärr: rapporten saknar nuläget \(as-is\)$',
+          'zeus_spärr: rapporten saknar nuläget (as-is)', null, null),
+      (40, '^zeus_spärr: citatet ".*" står inte i (.*)$',
+          'zeus_spärr: citatet "…" står inte i @SOKVAG@', 1, null),
+      (41, '^zeus_spärr: gapet har 3–20 steg$',
+          'zeus_spärr: gapet har 3–20 steg', null, null),
+      (42, '^zeus_spärr: rapporten saknas$',
+          'zeus_spärr: rapporten saknas', null, null)
+           ) m(nr, monster, ut, sokvag, sti) order by m.nr loop
+    if p_meddelande ~ x.monster then
+      v := regexp_replace(p_meddelande, x.monster, x.ut);
+      if x.sokvag is not null then
+        g := regexp_match(p_meddelande, x.monster);
+        -- 237:s och 265:s mallar kortar sökvägen till 120 tecken (left(..., 120)); en sökväg i utdraget godtas exakt lika
+        -- eller lika i de första 120 tecknen (Gemini på #832), och då står bara de 120 tecknen, aldrig resten av meddelandet.
+        v := replace(v, '@SOKVAG@', coalesce((select case when u.sokvag = g[x.sokvag] then g[x.sokvag] else left(g[x.sokvag], 120) end
+                                                from zeus_projekt_utdrag u where u.project_id = p and u.omgang = p_omgang
+                                                 and (u.sokvag = g[x.sokvag] or left(u.sokvag, 120) = left(g[x.sokvag], 120))
+                                               order by (u.sokvag = g[x.sokvag]) desc limit 1), '…'));
+      end if;
+      -- Adminsidans sökväg (modellens eller strukturens): bara en ren sökväg som 243:s nyckeltvätt lämnar orörd.
+      if x.sti is not null then
+        g := regexp_match(p_meddelande, x.monster);
+        v := replace(v, '@STI@', case when g[x.sti] ~ '^[A-Za-z0-9_][A-Za-z0-9_./-]{0,199}$' and g[x.sti] !~ '(^|/)\.\.(/|$)'
+                                           and zeus_kanvas_utan_nycklar(g[x.sti]) = g[x.sti]
+                                      then g[x.sti] else '…' end);
+      end if;
+      return v;
+    end if;
+  end loop;
+  return 'zeus_spärr: rapporten underkändes eller kunde inte sparas (felkod ' || coalesce(left(p_kod, 5), 'okänd') || ')';
+end $$;
+
 CREATE OR REPLACE FUNCTION public.zeus_baslinje_fraga(p_analys uuid)
  RETURNS uuid
  LANGUAGE plpgsql

@@ -30,7 +30,7 @@ schema() { pg_dump --schema-only --no-owner -d "$DB" | sed '/^\\restrict /d; /^\
 katalog() { $Q -At -d "$1" -c "select md5(string_agg(pg_get_functiondef(p.oid)||coalesce(p.proacl::text,'')||pg_get_userbyid(p.proowner),'|' order by p.proname,pg_get_function_identity_arguments(p.oid))) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public'"; }
 prov() {
  v=$($Q -At -d "$DB" -c "select count(*) filter(where ok is true)||'/'||count(*) from zeus_selftest_kort_startunderlag_332()")
- test "$v" = '31/31' || fel "startkedja $v"
+ test "$v" = '50/50' || fel "startkedja $v"
  v=$($Q -At -d "$DB" -c "select count(*) filter(where ok is true)||'/'||count(*) from zeus_selftest_avsikt_265()")
  test "$v" = '13/13' || fel "avsikt $v"
  v=$($Q -At -d "$DB" -c "select count(*) filter(where ok is true)||'/'||count(*) from zeus_selftest_projektimport_237()")
@@ -43,7 +43,7 @@ prov() {
   nya=$(LC_ALL=C comm -13 "$TMP/legacy-$svit" "$TMP/efter-$svit")
   test -z "$nya" || fel "nya röda i $svit: $nya"
  done
- echo '332 OK: startkedja 31/31, avsikt 13/13, äldre import 22/22, interna hjälpare utan API-rättigheter'
+ echo '332 OK: startkedja 50/50, avsikt 13/13, äldre import 22/22, interna hjälpare utan API-rättigheter'
 }
 schema >"$TMP/fore"
 F0=$(katalog "$DB")

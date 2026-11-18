@@ -17,7 +17,7 @@ for(const s of ['Vad är byggt?','Vad ska byggas härnäst?','Vem är kunden?','
 assert(h.includes('Ej fastställt')&&!h.includes('3 månader 0 kr'),'okänt mål är aldrig noll');
 assert(!h.includes('<script>')&&h.includes('&lt;script&gt;'),'projekttext escapas');
 assert(h.indexOf('Ett faktiskt källcitat')>h.indexOf('<details>'),'källorna finns under detaljer');
-assert(h.includes('Beroende steg väntar')&&h.includes('inget godkännande'),'ingen falsk arbets-/ägarstatus');
+assert(h.includes('om projektet behöver Proceed')&&!h.includes('startsteg kan fortsätta')&&h.includes('inget godkännande'),'ingen falsk arbets-/ägarstatus');
 const old=ctx.baslinjeRapportHtml({...a,rapport:{format:'markdown',text:'Äldre rapport med egna källor'}});
 assert(old.includes('Äldre rapport med egna källor'),'äldre rapporter läsbara');
 console.log('PASS 332: kort startunderlag, fem avsnitt, okända mål, källor, escaping och äldre rapporter');

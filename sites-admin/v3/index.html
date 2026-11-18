@@ -2477,9 +2477,9 @@ function baslinjeKortHtml(a,r){
  const sek=v=>typeof v==='number'?esc(String(v))+' kr':'Ej fastställt';
  const sektion=(rubrik,innehall)=>'<section class="kort-baslinje"><h3>'+rubrik+'</h3>'+innehall+'</section>';
  let h='<p><b>'+esc(r.projektets_namn||a.projekt||'Startunderlag')+'</b> · version '+esc(a.version)+'</p>';
- h+='<p class="dampad">Oberoende isolerade startsteg kan fortsätta inom mandat och budget. Beroende steg väntar på komplettering. Detta är inget godkännande av publicering eller kundkontakt.</p>';
+ h+='<p class="dampad">Planeringen följer projektets mandat. Beslutsfrågan visar om projektet behöver Proceed före byggplanen. Detta är inget godkännande av publicering eller kundkontakt.</p>';
  const byggt=Array.isArray(r.nulage?.finns)?r.nulage.finns:[];
- h+=sektion('Vad är byggt?','<ul>'+byggt.map(x=>'<li>'+esc(x.text||'')+'</li>').join('')+'</ul>');
+ h+=sektion('Vad är byggt?','<ul>'+byggt.map(x=>'<li>'+esc(x?.text||'')+'</li>').join('')+'</ul>');
  h+=sektion('Vad ska byggas härnäst?',baslinjeVarde(r.action_plan));
  h+=sektion('Vem är kunden?','<p>'+esc(f.malkund||'Okänt – kompletteras')+'</p>');
  h+=sektion('Hur tjänar projektet pengar?','<p>'+esc(im.vem_betalar||'Okänt – kompletteras')+' · '

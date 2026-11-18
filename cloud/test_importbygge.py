@@ -162,21 +162,22 @@ class Flodet(unittest.TestCase):
                '\n\nPROJEKTETS BASLINJE (ägarens godkända målprofil v1):\nIntäktsmål: 5000 kr om 12 månader.\n'
                'Får aldrig hända: En betalvägg\nÄgarens ord: Hemligt.\n\nRör aldrig (bara upphovspersonen): eas.json')
         for privat in (False, True):
-            with self.subTest(privat=privat):
-                self.tearDown()
-                self.setUp()
-                _, _, gh, byggare, _ = self.bygg_index(gh=FakeGitHub(privat=privat), o=importorder(mal=mal))
-                body = [b for m, p, b in gh.anrop if m == 'POST' and p.endswith('/pulls')][0]['body']
-                for hemligt in ('PROJEKTETS BASLINJE', 'Intäktsmål', 'Får aldrig hända', 'Ägarens ord', 'Hemligt'):
-                    self.assertNotIn(hemligt, body)
-                self.assertIn('Minsta sida med CI.', body)
-                self.assertIn('Gapsteg 1: Mät aktiva användare', body)
-                self.assertIn('Del 1', body)
-                self.assertEqual('Byggjournal (inte i repot)' in body, privat)
-                # Byggaren (inte repot) får hela målet.
-                forsta = byggare.anrop[0]['messages'][0]['content']
-                forsta = forsta if isinstance(forsta, str) else ''.join(b.get('text', '') for b in forsta if isinstance(b, dict))
-                self.assertIn('PROJEKTETS BASLINJE', forsta)
+            for rubrik in ("ägarens godkända målprofil v1", "kort startunderlag, utkast"):
+                with self.subTest(privat=privat, rubrik=rubrik):
+                    self.tearDown()
+                    self.setUp()
+                    _, _, gh, byggare, _ = self.bygg_index(gh=FakeGitHub(privat=privat), o=importorder(mal=mal.replace("ägarens godkända målprofil v1", rubrik)))
+                    body = [b for m, p, b in gh.anrop if m == 'POST' and p.endswith('/pulls')][0]['body']
+                    for hemligt in ('PROJEKTETS BASLINJE', 'Intäktsmål', 'Får aldrig hända', 'Ägarens ord', 'Hemligt'):
+                        self.assertNotIn(hemligt, body)
+                    self.assertIn('Minsta sida med CI.', body)
+                    self.assertIn('Gapsteg 1: Mät aktiva användare', body)
+                    self.assertIn('Del 1', body)
+                    self.assertEqual('Byggjournal (inte i repot)' in body, privat)
+                    # Byggaren (inte repot) får hela målet.
+                    forsta = byggare.anrop[0]['messages'][0]['content']
+                    forsta = forsta if isinstance(forsta, str) else ''.join(b.get('text', '') for b in forsta if isinstance(b, dict))
+                    self.assertIn('PROJEKTETS BASLINJE', forsta)
 
     def test_orderkvittot_i_repot_saknar_malprofilen(self):
         (self.seed / 'docs/zeus/orders').mkdir(parents=True)
