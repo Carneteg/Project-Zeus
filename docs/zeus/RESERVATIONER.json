@@ -1,7 +1,10 @@
 {
   "version": 1,
   "samordnare": "claude",
-  "agare": ["claude", "codex"],
+  "agare": [
+    "claude",
+    "codex"
+  ],
   "regler": [
     "Enda källan för vem som skriver var (Tobias 2026-11-17: \"Claude samordnar + reservationsfil\"). #143 är logg.",
     "Varje pass börjar med att läsa den här filen, i den ordning som AGENTS.md anger (avsnittet \"Gällande ordning från 2026-11-17\").",
@@ -37,7 +40,7 @@
       "gren": "claude/l-stadning-333",
       "pr": 886,
       "syfte": "L-städning (K0)",
-      "status": "mergad"
+      "status": "i_drift"
     },
     {
       "nummer": 334,
@@ -124,19 +127,29 @@
       "kedjesteg": "K0",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Mergad i #886 med DRIFT_JA (Tobias \"ja 333\", bundet till sha256 84d45727…, docs/zeus/AGARBESLUT.md). Inte i drift: driftsätts efter 330 och efter att kvittona för 326 och 327 är mergade. Uppföljning hos Claude: titeln på ägarfrågan om byggplan kortas till 180 tecken även utan varning (Qodo på #886); rättas i nästa migration som rör zeus_byggplan_ur_uppdrag",
+      "lage": "Klar: mergad i #886 med DRIFT_JA (Tobias \"ja 333\", bundet till sha256 84d45727…, docs/zeus/AGARBESLUT.md) och i drift sedan 2026-11-18 (zeus-drift-godkand körning 69, efter 330; kvitto i #893). Uppföljning hos Claude: titeln på ägarfrågan om byggplan kortas till 180 tecken även utan varning (Qodo på #886); rättas i nästa migration som rör zeus_byggplan_ur_uppdrag",
       "gren": "claude/l-stadning-333",
       "pr": 886
     },
     {
       "id": "kvitto-326-331",
-      "vad": "Dygnets driftkvitto för 326–331, ingen migration",
+      "vad": "Driftkvitto för 326, 327, 328, 329 och 331 (inte 330), ingen migration",
       "kedjesteg": "K0",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Lokal, ej pushad",
+      "lage": "Klar: mergad i #890. Botens kvitto-PR:er #868, #873, #874, #875 och #879 är stängda med hänvisning dit",
       "gren": "claude/kvitto-326-331",
-      "pr": null
+      "pr": 890
+    },
+    {
+      "id": "kvitto-330-333",
+      "vad": "Driftkvitto för 330 och 333, ingen migration. Driftflödets kvitto (kvittofilerna, supabase/migrations/STATUS.json och kartan) plus bokföringen efter driften: proven för 330 och 333 tål att numret står under i_drift, docs/zeus/KEDJELAGE.md, den här filen, och en rad i den delade filen docs/zeus/IDEKO.md (anmäld här)",
+      "kedjesteg": "K0",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #893 öppen, uppdaterad mot main efter #892. 330 och 333 är i drift sedan 2026-11-18 (zeus-drift-godkand körning 69), avläst med SELECT. Fristående GODKÄNN på exakt 2b30ee06. Tobias 2026-11-18 cirka 17:30: \"Cursor ja till 892 och 893\" (docs/zeus/AGARBESLUT.md): Cursor mergar just den här PR:en efter grön CI på den uppdaterade versionen. Ger ingen stående merge- eller driftroll.",
+      "gren": "zeus-drift-godkand/kvitto-330-333-run-44248170418",
+      "pr": 893
     },
     {
       "id": "k1",
@@ -157,6 +170,16 @@
       "lage": "PR #887 öppen. Fristående granskning på exakt slutversion redovisas i PR:en. Rör C-listade filer; Claude mergar efter fristående granskarens GODKÄNN på exakt slutversion och grön CI, enligt Tobias beslut för just den här PR:en (docs/zeus/AGARBESLUT.md)",
       "gren": "claude/k1b-styrdokument",
       "pr": 887
+    },
+    {
+      "id": "pr-892",
+      "vad": "Cursors konfiguration i repot: .cursor/rules/zeus-workflow.mdc (arbetsregel som pekar på AGENTS.md och styrfilerna) och .cursor/environment.json (miljökontroll utan paket, hemligheter eller nätanrop). Ingen migration, ingen kod som körs i drift",
+      "kedjesteg": "K1",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Klar: mergad i #892 (squash e78c5210). Tobias 2026-11-18 cirka 17:30: \"Cursor ja till 892 och 893\" (docs/zeus/AGARBESLUT.md). Ja:t gavs efter merge; fristående GODKÄNN och grön CI fanns på slutversionen. Skrivreservationen för .cursor/** i den här PR:en är avslutad med merge.",
+      "gren": "cursor/891-isolerad-konfiguration",
+      "pr": 892
     }
   ]
 }
