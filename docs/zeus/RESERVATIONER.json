@@ -187,9 +187,9 @@
       "kedjesteg": "undantag (riktningsändring / ägarbeslut)",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Tobias uttryckliga prioritering 2026-11-18. Utfört av Cursor i Claudes skrivområde med ägarens ja i chatten (Claude-backlog); filer utanför mönster (docs/plan/ANDA-TILL-ANDA-2026-11-17.md, docs/granskning/ZEUS_ATGARDSPLAN.md, docs/LESSONS.md) anmälda här. Ingen migration",
+      "lage": "Tobias uttryckliga prioritering 2026-11-18. Utfört av Cursor i Claudes skrivområde med ägarens ja i chatten (Claude-backlog); filer utanför mönster (docs/plan/ANDA-TILL-ANDA-2026-11-17.md, docs/granskning/ZEUS_ATGARDSPLAN.md, docs/LESSONS.md) anmälda här. Ingen migration. PR #895 öppen",
       "gren": "cursor/projekt-isolering-1915",
-      "pr": null
+      "pr": 895
     }
   ]
 }
