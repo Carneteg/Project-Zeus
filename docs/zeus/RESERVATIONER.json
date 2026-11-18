@@ -157,6 +157,16 @@
       "lage": "PR #887 öppen. Fristående granskning på exakt slutversion redovisas i PR:en. Rör C-listade filer; Claude mergar efter fristående granskarens GODKÄNN på exakt slutversion och grön CI, enligt Tobias beslut för just den här PR:en (docs/zeus/AGARBESLUT.md)",
       "gren": "claude/k1b-styrdokument",
       "pr": 887
+    },
+    {
+      "id": "pr-892",
+      "vad": "Cursors konfiguration i repot: .cursor/rules/zeus-workflow.mdc (arbetsregel som pekar på AGENTS.md och styrfilerna) och .cursor/environment.json (miljökontroll utan paket, hemligheter eller nätanrop). Ingen migration, ingen kod som körs i drift",
+      "kedjesteg": "K1",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #892 öppen. Skrivreservation för uppdraget (Tobias 2026-11-18, ordagrant i docs/zeus/AGARBESLUT.md): .cursor/** skrivs bara i den här PR:en så länge uppdraget är öppet; området står inte under någon part i omraden. Merge: Claude mergar efter fristående granskarens GODKÄNN på exakt slutversion och grön CI (Tobias 2026-11-18 cirka 07:48: \"Claude, merga 892\", docs/zeus/AGARBESLUT.md). Ägarens besked behövdes eftersom kvalitetsklassaren ger den okända sökvägen .cursor/ klassen kritisk. Första versionen skrevs av Cursors molnagent på grenen (#891). Samordnaren (claude) slutför PR:en och står därför som byggare; cursor kan inte anges som byggare förrän en PR har gjort cursor till part i den här filen. Raden ger ingen stående roll och inget stående skrivområde. .cursor/environment.json läggs också till av #889 med annat innehåll; den PR som mergas sist tar in main och löser krocken",
+      "gren": "cursor/891-isolerad-konfiguration",
+      "pr": 892
     }
   ]
 }
