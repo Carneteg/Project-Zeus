@@ -99,6 +99,9 @@ async function styrKrav(form){
 async function styrTillagg(form){
  const pid=styrVisat(),r=styrData?.drift?.data;
  if(!pid||!r||r.project_id!==pid||styrData.tillagg.fel)return false;
+ // Formuläret bär projektet det ritades för. Byter ägaren projekt medan vyn laddas kan ett gammalt formulär synas;
+ // ett tillägg kan inte tas bort, så det skickas bara för just det projektet.
+ if(form.dataset?.styrProjekt!==pid){styrMeddela('Formuläret hör till ett annat projekt. Ladda om sidan och försök igen.');return false;}
  const valda=[...(form.querySelectorAll?.('[name="mandat"]:checked')||[])].map(c=>String(c.value));
  if(valda.some(v=>!STYR_TILLAGG_HANDLINGAR.includes(v))){styrMeddela('Bara publicera, organiskt, annonser och sälja kan läggas till.');return false;}
  const mandat=STYR_TILLAGG_HANDLINGAR.filter(h=>valda.includes(h));

@@ -303,7 +303,7 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   // bas(): basmandat publicera och sälja, ett tillägg med organiskt och annonsbudget 0 kr. mingle(): tomt basmandat
   // och inga tillägg, som Mingle efter importen.
   const mingle = () => { const d = bas(); d.zeus_projekt_drift[0].mandat = []; d.zeus_projektmandat_tillagg = []; return d; };
-  const kryss = (k, kommentar = '') => form('tillagg', { kommentar, _kryss: k });
+  const kryss = (k, kommentar = '', projekt = P) => form('tillagg', { kommentar, _kryss: k }, { styrProjekt: projekt });
   s = setup(bas()); await s.ctx.vy(P); h = s.h();
   let mt = sektion(h, 'styrTillagg');
   assert(s.fragorDb.find(([x]) => x === 'zeus_projektmandat_tillagg')[1].filter.some((f) => f[0] === 'eq' && f[1] === 'project_id' && f[2] === P), 'tilläggen läses bara för projektet');
@@ -327,6 +327,12 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   assert(!/checked/.test(mt) && !mt.includes('redan givet'), 'inget är förvalt och inget är givet');
   assert(mt.includes('Gällande handlingar: <span class="dampad">inga') && mt.includes('Inga tillägg ännu'), 'Mingles mandat är tomt');
   assert(sektion(h, 'styrMandat').includes('Inget mandat registrerat'), 'utan tillägg och basmandat: inga externa handlingar');
+  // Ett formulär som ritades för ett annat projekt skickas aldrig (byte av projekt medan vyn laddas).
+  assert(mt.includes('data-styr-form="tillagg" data-styr-projekt="' + P + '"'), 'formuläret bär projektet det ritades för');
+  assert.equal(await s.ctx.form(kryss(['publicera'], '', Q)), false);
+  assert(!s.anrop.length && !s.fragor.length && s.ctx.lage().meddelande.includes('annat projekt'), 'fel projekt: inget anrop och ingen fråga');
+  assert.equal(await s.ctx.form(form('tillagg', { kommentar: '', _kryss: ['publicera'] })), false);
+  assert(!s.anrop.length && !s.fragor.length, 'formulär utan projekt: inget anrop');
   // Knappen kräver minst en vald handling, och bara de fyra.
   assert.equal(await s.ctx.form(kryss([])), false);
   assert(s.ctx.lage().meddelande === 'Välj minst en handling.' && !s.anrop.length && !s.fragor.length, 'utan vald handling: inget anrop och ingen fråga');

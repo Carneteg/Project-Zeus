@@ -261,7 +261,7 @@ function styrTillaggHtml(d){
   return '<label><input type="checkbox" name="mandat" value="'+m+'"> <span>'+namn+'</span></label>';
  }).join('');
  if(!valbara.length)return h+'<div class="arbetsytor" role="group" aria-label="Handlingar">'+kryss+'</div><p class="dampad">Inga fler handlingar kan läggas till.</p></section>';
- return h+'<details data-styr-details="tillagg"><summary>Lägg till mandat</summary><form class="formular styr-form" data-styr-form="tillagg">'
+ return h+'<details data-styr-details="tillagg"><summary>Lägg till mandat</summary><form class="formular styr-form" data-styr-form="tillagg" data-styr-projekt="'+esc(r.project_id)+'">'
   +'<p class="dampad">Kryssa i det Zeus ska få göra i projektet. Inget är förvalt, och du får bekräfta innan något sparas.</p>'
   +'<div class="arbetsytor" role="group" aria-label="Handlingar att lägga till">'+kryss+'</div>'
   +'<label>Kommentar (valfri, högst 2 000 tecken)<textarea name="kommentar" maxlength="2000" rows="2"></textarea></label>'
