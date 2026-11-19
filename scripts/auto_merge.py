@@ -79,6 +79,7 @@ C_FRAN_AUTONOMI = (
     "docs/zeus/AUTONOMI.md",
     "CLAUDE.md",
     ".claude/",
+    ".cursor/",
     "docs/SAMARBETE.md",
     "contracts/",
     "scripts/merge_vakt.py",

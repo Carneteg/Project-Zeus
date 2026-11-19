@@ -1,3 +1,5 @@
+Projekt: Zeus, Mingle, Polymorphic eller annat (PR:en räknas till det projekt den flyttar; högst 3 öppna agent-PR:er per projekt)
+
 Kedjesteg: K_/M_ eller undantag (säkerhet, pengar, dataförlust, rött i drift)
 
 <!-- Regel R1 i docs/plan/ANDA-TILL-ANDA-2026-11-17.md. Annat läggs i docs/zeus/IDEKO.md.
@@ -14,7 +16,7 @@ Kedjesteg: K_/M_ eller undantag (säkerhet, pengar, dataförlust, rött i drift)
 
 ## Granskning
 
-<!-- Granskare (motparten för större jobb, annars fristående granskare), exakt slutversion (sha) och utlåtande. -->
+<!-- Byggarens och granskarens modell och leverantör. Granskare (motparten för större jobb, annars fristående granskare), exakt slutversion (sha) och utlåtande. -->
 
 ## Verifiering
 
