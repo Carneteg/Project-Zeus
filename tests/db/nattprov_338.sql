@@ -48,6 +48,26 @@ begin
   end if;
 end $checks$;
 
+-- Missing statistics must fail even when both compared fields would have been NULL.
+do $missing_statistics$
+declare svar text;
+begin
+  foreach svar in array array['select null::jsonb', 'select ''{}''::jsonb'] loop
+    begin
+      execute format(
+        'create or replace function public.zeus_larande_statistik(p_dagar int default 30)
+         returns jsonb language sql stable security definer set search_path=public as %L',
+        svar
+      );
+      if not exists (select 1 from zeus_selftest_utfall() where test like 'statistik:%' and ok is false) then
+        raise exception '338: utfallsprovet godtog saknad statistik';
+      end if;
+      raise exception using errcode='Z0338', message='återställ statistikfunktionen';
+    exception when sqlstate 'Z0338' then null;
+    end;
+  end loop;
+end $missing_statistics$;
+
 \ir ../../supabase/rollback/338_nattprov_fixturer.sql
 
 do $rollback_check$

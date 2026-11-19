@@ -6,7 +6,7 @@ begin
   for f in select * from (values
     ('public.zeus_selftest_kallrepo_import_330()', '9f0277b2ee50ad471fd1b89ee20205e0', '4cce79d0259bef11644e8bfa57d6dd17', '{postgres=X/postgres}', false),
     ('public.zeus_selftest_l_stadning_333()', '51eeb5cad1414bbb08321fa4fa904af5', '2f4feb497fa8920f010f550108d3599f', '{postgres=X/postgres}', false),
-    ('public.zeus_selftest_utfall()', 'c4330ad3f02eb3e73bad05bb1c5ca956', '0dcb7b174ca27a097d4a09d0cff1ab36', '{postgres=X/postgres,service_role=X/postgres}', true)
+    ('public.zeus_selftest_utfall()', 'ec0687190c95ffe85a5efea796e12534', '0dcb7b174ca27a097d4a09d0cff1ab36', '{postgres=X/postgres,service_role=X/postgres}', true)
   ) as v(signature, source_md5, target_md5, acl, definer)
   loop
     if not exists (

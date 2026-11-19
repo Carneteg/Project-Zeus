@@ -7,7 +7,7 @@ begin
   for f in select * from (values
     ('public.zeus_selftest_kallrepo_import_330()', '4cce79d0259bef11644e8bfa57d6dd17', '9f0277b2ee50ad471fd1b89ee20205e0', '{postgres=X/postgres}', false),
     ('public.zeus_selftest_l_stadning_333()', '2f4feb497fa8920f010f550108d3599f', '51eeb5cad1414bbb08321fa4fa904af5', '{postgres=X/postgres}', false),
-    ('public.zeus_selftest_utfall()', '0dcb7b174ca27a097d4a09d0cff1ab36', 'c4330ad3f02eb3e73bad05bb1c5ca956', '{postgres=X/postgres,service_role=X/postgres}', true)
+    ('public.zeus_selftest_utfall()', '0dcb7b174ca27a097d4a09d0cff1ab36', 'ec0687190c95ffe85a5efea796e12534', '{postgres=X/postgres,service_role=X/postgres}', true)
   ) as v(signature, source_md5, target_md5, acl, definer)
   loop
     if not exists (
@@ -474,8 +474,8 @@ declare
   msg text;
   svar jsonb;
   st jsonb;
-  fore jsonb;
-  rundor bigint;
+  vantat jsonb;
+  vantade_mandatfel bigint;
   tid uuid;
   r1 uuid;
   t2 uuid;
@@ -513,13 +513,6 @@ begin
   -- 2. Statistiken: förstaförsök, leverans efter rättning, blockerat räknas inte som fel.
   msg := null;
   begin
-    perform set_config('request.jwt.claims', owner_claims, true);
-    fore := zeus_larande_statistik(1);
-    select coalesce(sum(r.forsok - 1), 0) into rundor
-      from (select max(forsok) as forsok from zeus_utfall
-            where created_at >= now() - interval '1 day'
-            group by rot_task_id
-            having bool_or(steg in ('leverans', 'efterkontroll', 'uppdrag') and utfall in ('lyckad', 'misslyckad'))) r;
     tid := zeus_gr_test_bygge(20);
     perform set_config('request.jwt.claims', agent_claims, true);
     r1 := zeus_bygg_rattning(tid, 'Rätta.');
@@ -529,20 +522,37 @@ begin
     perform set_config('request.jwt.claims', agent_claims, true);
     perform zeus_utfall_registrera('s:' || t2, t2, 'uppdrag', 'blockerad', 'mandat', 'Godkännandet återkallat');
     perform set_config('request.jwt.claims', owner_claims, true);
-    st := zeus_larande_statistik(1);
-    if (st ->> 'levererade')::int is distinct from (fore ->> 'levererade')::int + 1
-       or (st ->> 'avslutade')::int is distinct from (fore ->> 'avslutade')::int + 1
-       or (st ->> 'stoppade_blockerade_eller_avbrutna')::int is distinct from
-          (fore ->> 'stoppade_blockerade_eller_avbrutna')::int + 1
-       or (st -> 'fel_per_kategori' -> 'mandat') is distinct from (fore -> 'fel_per_kategori' -> 'mandat')
-       or (st -> 'fel_per_kategori' -> 'granskning_underkand' ->> 'antal')::int is distinct from
-          coalesce((fore -> 'fel_per_kategori' -> 'granskning_underkand' ->> 'antal')::int, 0) + 1
-       or (st ->> 'blockerade')::int is distinct from (fore ->> 'blockerade')::int + 1
-       or (st ->> 'osakerhet' is not null) is distinct from ((st ->> 'avslutade')::int < 10) then
-      msg := 'statistiken blev ' || st::text;
-    elsif (st ->> 'rattningsrundor_snitt')::numeric is distinct from
-          round((rundor + 1)::numeric / ((fore ->> 'avslutade')::int + 1), 2) then
-      msg := 'rättningsrundan räknades inte: ' || st::text;
+    -- Den stabila statistikfunktionen och förväntningen läser samma SQL-snapshot.
+    -- Workerdata som tillkommer samtidigt ingår därför i båda eller i ingen av dem.
+    with underlag as (
+      select * from zeus_utfall where created_at >= now() - interval '1 day'
+    ), per_rot as (
+      select rot_task_id,
+             count(*) filter (where steg in ('leverans', 'efterkontroll') and utfall = 'lyckad') > 0 as levererad,
+             count(*) filter (where steg in ('leverans', 'efterkontroll', 'uppdrag')
+                               and utfall in ('lyckad', 'misslyckad')) > 0 as avslutad,
+             count(*) filter (where utfall in ('blockerad', 'avbruten')) > 0 as stoppad,
+             max(forsok) - 1 as rattningar
+        from underlag group by rot_task_id
+    )
+    select zeus_larande_statistik(1),
+           jsonb_build_object(
+             'levererade', count(*) filter (where levererad),
+             'avslutade', count(*) filter (where avslutad),
+             'stoppade_blockerade_eller_avbrutna', count(*) filter (where stoppad and not levererad),
+             'blockerade', (select count(*) from underlag where utfall = 'blockerad'),
+             'rattningsrundor_snitt', round(avg(rattningar) filter (where avslutad), 2)
+           ),
+           (select count(*) from underlag where utfall = 'misslyckad' and kategori = 'mandat')
+      into st, vantat, vantade_mandatfel
+      from per_rot;
+
+    if not coalesce(st @> vantat, false) or not (st ? 'osakerhet')
+       or jsonb_typeof(st -> 'fel_per_kategori') is distinct from 'object'
+       or (st ->> 'osakerhet' is not null) is distinct from ((vantat ->> 'avslutade')::int < 10)
+       or coalesce((st -> 'fel_per_kategori' -> 'mandat' ->> 'antal')::bigint, 0) <> vantade_mandatfel
+       or coalesce((st -> 'fel_per_kategori' -> 'granskning_underkand' ->> 'antal')::bigint, 0) < 1 then
+      msg := 'statistiken blev ' || coalesce(st::text, 'null') || '; väntat ' || vantat::text;
     end if;
     raise exception 'zeus_selftest_rollback';
   exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
