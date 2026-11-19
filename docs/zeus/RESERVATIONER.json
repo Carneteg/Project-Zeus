@@ -70,9 +70,9 @@
       "nummer": 338,
       "agare": "codex",
       "gren": "codex/nattprov-338-20261119",
-      "pr": null,
+      "pr": 901,
       "syfte": "K0/K8: isolera nattproven för import och utfallsstatistik från verkliga projekt och dygnsdata",
-      "status": "reserverad"
+      "status": "oppen"
     }
   ],
   "omraden": {
@@ -247,7 +247,7 @@
       "granskare": "claude",
       "lage": "Tobias 19 nov: Codex tar över felsökning/rättning med underagent. Skrivområdet omfattar 338, återställning, databasprov samt STATUS, reservationsfil, tests/db/selftest.sh och tests/db/l_stadning_333.sh.",
       "gren": "codex/nattprov-338-20261119",
-      "pr": null
+      "pr": 901
     }
   ]
 }
