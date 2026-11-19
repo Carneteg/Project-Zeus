@@ -119,7 +119,7 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, versi
   const lyssnare = {};
   const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener(t, f) { (lyssnare[t] ||= []).push(f); }, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { fragor.push(t); return confirmSvar; }, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vy=vyStyrning;this.BYGGDA=BYGGDA;this.form=styrFormular;this.atgard=styrAtgard;this.lage=()=>({osaker:styrOsaker,upptagen:styrUpptagen,meddelande:styrMeddelande});', ctx);
+  vm.runInContext(kod + ';this.vy=vyStyrning;this.BYGGDA=BYGGDA;this.form=styrFormular;this.atgard=styrAtgard;this.lage=()=>({osaker:styrOsaker,upptagen:styrUpptagen,meddelande:styrMeddelande});this.tillaggHtml=styrTillaggHtml;this.data=(f)=>{styrData=f(styrData);};', ctx);
   return { ctx, nod, anrop, fragor, fragorDb, uppdateringar, lyssnare, h: () => nbsp(nod('vy').innerHTML) };
 }
 // Ett låtsasformulär: fält efter namn och ikryssade rutor för scope.
@@ -394,6 +394,19 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   const pausad = mingle(); pausad.board_projects[0].status = 'pausad';
   s = setup(pausad); await s.ctx.vy(P);
   assert(sektion(s.h(), 'styrTillagg').includes('Projektet är inte aktivt'), 'ett pausat projekt får inga handlingar förrän det återstartas');
+  // Gemini på #904: ett svar som inte är listor, eller tillägg som saknas, ger okänt läge och ingen knapp, inte ett fel i vyn.
+  s = setup(mingle()); await s.ctx.vy(P);
+  const aktiv = { data: { status: 'aktiv' } }, driftRad = { project_id: P, mandat: [], budget_annonser_sek: 0 };
+  for (const [d, vad] of [[{ drift: { data: { ...driftRad, mandat: null } }, tillagg: { data: [] }, projekt: aktiv }, 'basmandatet utan lista'],
+    [{ drift: { data: driftRad }, tillagg: { data: null }, projekt: aktiv }, 'tilläggen utan lista'],
+    [{ drift: { data: driftRad }, projekt: aktiv }, 'tilläggen saknas']]) {
+    const html = s.ctx.tillaggHtml(d);
+    assert(html.includes('role="alert"') && !html.includes('data-styr-form="tillagg"'), vad + ': okänt läge och ingen knapp');
+  }
+  for (const [andra, vad] of [[(d) => { const { tillagg, ...rest } = d; return rest; }, 'tilläggen saknas'], [(d) => ({ ...d, tillagg: { data: null } }), 'tilläggen utan lista']]) {
+    s = setup(mingle()); await s.ctx.vy(P); s.ctx.data(andra);
+    assert.equal(await s.ctx.form(kryss(['publicera'])), false, vad + ': inget tillägg skickas'); assert.equal(s.anrop.length, 0, vad + ': inget anrop');
+  }
   // Källan: kontraktsfilerna, sites-access och ingen direkt läsning av basmandatets tabell.
   assert(src.includes('@contract("rpc/zeus_projektmandat_tillagg_lagg.args.schema.json")') && src.includes('@contract("rpc/zeus_projektmandat_tillagg_lagg.response.schema.json")') && src.includes('@contract("views/zeus_projektmandat_tillagg.row.schema.json")'), 'scheman är kontraktsfilerna');
   const access = JSON.parse(read('../contracts/sites-access.json'));

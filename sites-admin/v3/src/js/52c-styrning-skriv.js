@@ -98,7 +98,7 @@ async function styrKrav(form){
 // visas som den är. Svaret räknas bara när det nämner samma projekt och samma handlingar; därefter läses vyn om.
 async function styrTillagg(form){
  const pid=styrVisat(),r=styrData?.drift?.data;
- if(!pid||!r||r.project_id!==pid||styrData.tillagg.fel)return false;
+ if(!pid||!r||r.project_id!==pid||!styrData?.tillagg||styrData.tillagg.fel||!Array.isArray(styrData.tillagg.data))return false;
  // Formuläret bär projektet det ritades för. Byter ägaren projekt medan vyn laddas kan ett gammalt formulär synas;
  // ett tillägg kan inte tas bort, så det skickas bara för just det projektet.
  if(form.dataset?.styrProjekt!==pid){styrMeddela('Formuläret hör till ett annat projekt. Ladda om sidan och försök igen.');return false;}

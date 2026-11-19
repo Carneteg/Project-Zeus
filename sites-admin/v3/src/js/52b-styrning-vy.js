@@ -238,11 +238,13 @@ function styrMandatHtml(d){
 // eller okända tillägg ger ingen knapp.
 function styrTillaggHtml(d){
  if(d.drift.fel)return styrOkand('Mandattillägg',d.drift.fel+'; basmandatet är okänt, så inget tillägg kan läggas här','styrTillagg');
- if(d.tillagg.fel)return styrOkand('Mandattillägg',d.tillagg.fel+'; tilläggen är okända, inte tomma','styrTillagg');
+ if(!d.tillagg||d.tillagg.fel)return styrOkand('Mandattillägg',(d.tillagg?.fel||'tilläggen lästes inte')+'; tilläggen är okända, inte tomma','styrTillagg');
  const r=d.drift.data,rader=d.tillagg.data,p=d.projekt.data;
  let h='<section class="kort" id="styrTillagg"><h2>Mandattillägg</h2>';
  if(!r)return h+'<p class="dampad">Projektet har inget basmandat i drift. Ett tillägg kräver basmandatet, så databasen nekar det tills det finns.</p></section>';
  const givna=styrGivnaHandlingar(r,rader);
+ // Kontraktet kräver listor, men ett oväntat svar ska ge okänt läge och ingen knapp, inte ett fel i vyn.
+ if(!givna)return styrOkand('Mandattillägg','basmandatet eller tilläggen kom inte som listor; handlingarna är okända','styrTillagg');
  h+='<p class="dampad">Ett tillägg ger projektet fler handlingar som ett eget beslut. Det kan inte ändras eller tas bort, och basmandatet och budgeten ändras inte. Mandatkontrollen i databasen läser tillägget direkt; budget, nödstopp och övriga grindar gäller som förut.</p>'
   +'<p>Gällande handlingar: '+(givna.size?[...givna.keys()].map(m=>'<span class="chip projekt">'+esc(STYR_MANDAT[m]||m)+'</span>').join(' '):'<span class="dampad">inga. Zeus får inga externa handlingar i projektet.</span>')+'</p>'
   +(p&&p.status!=='aktiv'?'<p class="styr-not" role="status">Projektet är inte aktivt. Ett tillägg sparas, men mandatkontrollen ger inga handlingar förrän projektet är återstartat.</p>':'')
