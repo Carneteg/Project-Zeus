@@ -150,6 +150,10 @@ if [ -f "$C332" ]; then
   test "$($Q -At -d "${DB}_o" -c "select to_regprocedure('zeus_selftest_kort_startunderlag_332()') is not null")" = t || fel '332 installerades inte efter 333'
   test "$(sjalvtest "${DB}_o")" = '.........' || fel "självtestet efter 333 och 332: $(sjalvtest "${DB}_o")"
   test "$(kallor "${DB}_o")" = "$(kallor "$DB")" || fel '333:s källor skiljer mellan ordningarna'
+  if [ -f "$REPO/supabase/migrations/338_nattprov_fixturer.sql" ]; then
+    $Q -d "${DB}_o" -f "$DIR/nattprov_338.sql" || fel '338:s nattprovsregression föll'
+    echo '338 OK: tre driftlika fel reproducerades, rättades och återställdes'
+  fi
   dropdb -- "${DB}_o"
   echo '333 OK: 333 före 332 går också: båda installerade, självtestet 9/9 och samma källor i båda ordningarna'
 fi

@@ -65,6 +65,14 @@
       "pr": null,
       "syfte": "Routningsdata i klassen skriva (M1)",
       "status": "reserverad"
+    },
+    {
+      "nummer": 338,
+      "agare": "codex",
+      "gren": "codex/nattprov-338-20261119",
+      "pr": null,
+      "syfte": "K0/K8: isolera nattproven för import och utfallsstatistik från verkliga projekt och dygnsdata",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -230,6 +238,16 @@
       "lage": "PR #896: DNA+CLAUDE under docs/projekt/polymorphic/. Tobias \"ja ideko25\" — bygge startat (P1 Schema Registry först).",
       "gren": "cursor/polymorphic-masterfiler-1915",
       "pr": 896
+    },
+    {
+      "id": "mig-338",
+      "vad": "Felsökning och rättning av de tre röda nattproven i #722",
+      "kedjesteg": "K0/K8",
+      "byggare": "codex",
+      "granskare": "claude",
+      "lage": "Tobias 19 nov: Codex tar över felsökning/rättning med underagent. Skrivområdet omfattar 338, återställning, databasprov samt STATUS, reservationsfil, tests/db/selftest.sh och tests/db/l_stadning_333.sh.",
+      "gren": "codex/nattprov-338-20261119",
+      "pr": null
     }
   ]
 }
