@@ -230,6 +230,16 @@
       "lage": "PR #896: DNA+CLAUDE under docs/projekt/polymorphic/. Tobias \"ja ideko25\" — bygge startat (P1 Schema Registry först).",
       "gren": "cursor/polymorphic-masterfiler-1915",
       "pr": 896
+    },
+    {
+      "id": "cockpit-atgarder-brus-20261119",
+      "vad": "Trimma Åtgärder och väntan: dölj stale mergade PR och okopplade ägarsteg (brus)",
+      "kedjesteg": "undantag (ägarbeslut / Kommandobrygga UX)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Pågår: UI-trim i 60b-cockpit-atgarder.js",
+      "gren": "cursor/cockpit-atgarder-brus-1915",
+      "pr": null
     }
   ]
 }
