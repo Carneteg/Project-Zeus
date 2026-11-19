@@ -85,14 +85,14 @@ Vem som kodar bäst är inte belagt, inte heller för mig. Zeus ska mäta det me
 | Samtal | Du ska kunna diskutera ett beslut och få ett ändrat förslag. Svaren ska vara begripliga. Samtalet ska leda till något |
 | Verktyg utan nyckel, som Zeely | Styrbara tjänster först. Annars förbereder Zeus och du gör stegen. Zeus loggar aldrig in som du |
 | Larm | Bara i Kommandobryggan |
-| Första projekt | Mingle först, Polymorphic lagas parallellt |
+| Första projekt | **Ersatt 2026-11-18:** projekt isolerade (Mingle stoppar inte Polymorphic). Historik: "Mingle först, Polymorphic lagas parallellt" |
 
 **Vad "lågrisk" betyder här:** ändringar som inte raderar eller skriver över data och inte rör pengar ut, nycklar, konton, budgettak, nödstopp, inloggning och behörigheter, larmen, arbetsflödena i GitHub eller styrdokumenten. De mergas av byggaren efter gröna kontroller, större jobb först efter den andras granskning, och installeras utan ditt ja. Allt annat frågar dig, i beslutskön. Nya tabeller som följer samma skyddsmönster som de befintliga räknar jag som lågrisk; ändringar i befintliga spärrar räknar jag inte dit. Säg till om du drar gränsen annorlunda.
 
 **Två av svaren har ett pris, och jag säger det hellre nu:**
 
 - **Larm bara i Kommandobryggan** betyder att du ser ett stillestånd först när du öppnar sidan. Planen kompenserar med att en paus alltid har en sluttid och går ut av sig själv, och med att Codex börjar varje pass med att läsa läget. Det är sämre än ett mejl.
-- **Båda projekten** går emot planen från 26 oktober, som säger ett projekt i taget tills det första levererar. Jag följer ditt svar så här: Polymorphic lagas (det röda testet och baslinjen, steg K9), men nytt bygge där väntar tills Mingle har fått en förbättring i drift. Säg till om du vill att Polymorphic ska byggas vidare direkt.
+- **Båda projekten** (historik till 2026-11-18): planen från 26 oktober sa ett projekt i taget; åtgärdsplanen svarade "Mingle först, Polymorphic lagas parallellt" med nytt bygge i Polymorphic *efter* Mingle-leverans. **Ersatt 2026-11-18:** Tobias vill ha isolering — Mingle stoppar inte Polymorphic och omvänt; Zeus sköter varje projekt för sig. Se `docs/zeus/AGARBESLUT.md` 2026-11-18 och `docs/zeus/KEDJELAGE.md`.
 
 ## Övriga frågor ur granskningen: så svarar planen
 
