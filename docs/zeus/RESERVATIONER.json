@@ -227,9 +227,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic-styrdokument)",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #896: DNA+CLAUDE under docs/projekt/polymorphic/. Tobias \"ja ideko25\" — bygge startat (P1 Schema Registry först).",
+      "lage": "Klar: mergad i #896 (squash 68c4899d). IDEKO 25 startad; P1 fortsätter på cursor/polymorphic-p1-schema-1915.",
       "gren": "cursor/polymorphic-masterfiler-1915",
       "pr": 896
+    },
+    {
+      "id": "polymorphic-p1-schema-20261118",
+      "vad": "Polymorphic P1: Schema Registry + JSON Schema-validering under docs/projekt/polymorphic/src/schema/",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #899 öppen. P1 Schema Registry + JSON Schema.",
+      "gren": "cursor/polymorphic-p1-schema-1915",
+      "pr": 899
     }
   ]
 }
