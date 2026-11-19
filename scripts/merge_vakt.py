@@ -46,6 +46,7 @@ C_MAPPAR = (
     "supabase/migrations/",
     "supabase/functions/",
     ".claude/",
+    ".cursor/",
     "contracts/",
     "supabase/functions/nyckelkontroll/",
 )
