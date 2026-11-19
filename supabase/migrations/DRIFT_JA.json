@@ -481,6 +481,13 @@
       "kalla": "Tobias egna ord direkt till Cursor Cloud Agent i Project Zeus-chatten 2026-11-18. Gäller merge av #894/#895 och drift av migration 334. Avgränsad till SQL 334 med nedanstående SHA256: handling-only tilläggstabell zeus_projektmandat_tillagg, zeus_projekt_mandat_lagg (handling, ej budget), och tillater läser båda källorna. Ingen Mingles mandat-INSERT i migrationen. Bugbot utan blockerare på #894. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "91233af730e263d3eb9a84e99a8d6f64a7fd51aa3f0b13bd52de9fccebd011ff",
       "rollback_sha256": "c80e82cb5c7bc1db2f18e2de75801f15d950c7f6331430d419df6c4cac48c10c"
+    },
+    "338": {
+      "datum": "2026-11-19",
+      "citat": "Ja 338",
+      "kalla": "Tobias meddelande i Claude Code-sessionen 2026-11-19 cirka 21:14 CET: \"901 godkänd.\" och \"Ja 338\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-19 kväll). PR #901 är migration 338. Claude hade cirka 16:12 och 21:11 bett om drift-ja:t bundet till SQL-filens kontrollsumma 2ced1cfa… och återställningens 806e1cb6…. Avgränsad till SQL 338 med nedanstående SHA256: tre självtest (zeus_selftest_kallrepo_import_330, zeus_selftest_l_stadning_333 och zeus_selftest_utfall) får egna fixturer i stället för driftdata; inga driftfunktioner, tabeller, rättigheter eller inställningar ändras. Källkontroll mot driftens definitioner före någon ändring. Codex byggde; Claude granskade som motpart (GODKÄNN EFTER RÄTTNING på 247e07f6, deltagranskning GODKÄNN på edd1e3ed). M2 (osäkerhetsgränsen) och de låga fynden ligger kvar hos Codex som uppföljning; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "2ced1cfaf28521a0fbe5af5a92c586ad4e1e64e8d579ccd350e1454ec2cd4030",
+      "rollback_sha256": "806e1cb6749b00109826502e662fda2f3ced698062ea01079080a0e28882ce85"
     }
   },
   "readback_environment_audit": {

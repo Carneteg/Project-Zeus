@@ -57,7 +57,7 @@ ett flöde i Kommandobryggan, inte i beslutskön.
 
 **C-listan.** En ändring i något av följande mergas aldrig som BK-A, utan är BK-C:
 - `.github/workflows/` (undantag från 2026-11-16, Tobias: "workflows ingår också" – Claude mergar dem som BK-A, utom de workflows som är grindar för Claudes eget mandat och ändringar i hanteringen av hemligheter, som förblir BK-C; listan står i SAMARBETE.md);
-- `docs/zeus/AUTONOMI.md`, `CLAUDE.md`, `.claude/` och `docs/SAMARBETE.md`;
+- `docs/zeus/AUTONOMI.md`, `CLAUDE.md`, `.claude/`, `.cursor/` och `docs/SAMARBETE.md`;
 - kontrakten i `contracts/` som rör rättigheter, budget eller säkerhet;
 - hantering av hemligheter och nycklar;
 - migrationer och inställningar som ändrar budgetspärrar: budgetspärrarna och taket per körning är borttagna utom
@@ -214,7 +214,7 @@ Zeus egen cell går aldrig till marknaden: den har inga faser efter Bygge och vi
 Beslutskön får bara frågor i BK-B och BK-C. En BK-A-fråga i kön räknas som ett fel. Den stängs med motiveringen
 "Zeus beslutade", och beslutet loggas i stället.
 
-"Tystnad är aldrig ett ja" gäller för frågor i BK-B och BK-C. Ett BK-A-beslut väntar inte på något svar.
+"Tystnad är aldrig ett ja" gäller för frågor i BK-B och BK-C. Ett BK-A-beslut väntar inte på något svar. Inte heller annat arbete väntar på ett svar från Tobias (2026-11-19): det som inte kräver hans beslut fortsätter enligt planen, och hans beslut krävs fortfarande för drift-ja, C-listans merge, pengar och mandat.
 
 ## Säkerhetsräcken som finns kvar
 

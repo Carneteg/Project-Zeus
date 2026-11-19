@@ -1,6 +1,16 @@
 # Roller och definition av klart
 
-Ägarbeslut Tobias 2026-11-10, ändrat 2026-11-11 och 2026-11-17. Läses av alla agenter före varje uppdrag. Gäller före äldre rutiner om de krockar, utom säkerhets-, budget-, mandat- och driftgrindar, som alltid består. Det här är repots fullständiga rollbeskrivning. [`AGENTS.md`](../../AGENTS.md) är den gemensamma styrfilen som alla assistenter läser; dess avsnitt "Gällande ordning från 2026-11-17" sammanfattar den här filen och länkar hit. Övriga rolltexter i andra dokument är historik.
+Ägarbeslut Tobias 2026-11-10, ändrat 2026-11-11, 2026-11-17 och 2026-11-19. Läses av alla agenter före varje uppdrag. Gäller före äldre rutiner om de krockar, utom säkerhets-, budget-, mandat- och driftgrindar, som alltid består. Det här är repots fullständiga rollbeskrivning. [`AGENTS.md`](../../AGENTS.md) är den gemensamma styrfilen som alla assistenter läser; dess avsnitt "Gällande ordning från 2026-11-17" sammanfattar den här filen och länkar hit. Övriga rolltexter i andra dokument är historik.
+
+## Ändring 2026-11-19: Cursor bygger Polymorphic
+
+Tobias 2026-11-18 satte upp Cursor som part. 2026-11-19 avgränsade han rollen: "låt Cursor ta Polymorphic" och "cursor skall bygga polymorphic" (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Avsnittet går före tabellerna nedan där de säger något annat.
+
+- **Zeus plattform och Mingle: oförändrat.** Claude och Codex enligt tabellerna nedan. Zeus plattform är databasen, Växeln och Jev, grindar, ägarfrågor, publicering, CI och drift.
+- **Polymorphic: Cursor bygger.** Skrivområdet är `docs/projekt/polymorphic/**` på `cursor/`-grenar, och varje uppdrag står i [`RESERVATIONER.json`](RESERVATIONER.json) med `byggare: cursor` och just sin gren. Reservationsprovet fäller en `cursor/`-PR utan en sådan rad.
+- **Cursor har ingen samordnings-, merge- eller driftroll och granskar inte Zeus.** Cursor får inga nycklar till Zeus, skriver inte i Supabase och rör inte drift.
+- **Behöver Polymorphic en ändring i Zeus plattform** (migration, grind, Växeln) gäller samma regler som för alla: numret och filerna reserveras i `RESERVATIONER.json`, en annan part granskar exakt slutversion, och Claude mergar och driftsätter efter Tobias ja. C-listan mergar Tobias.
+- **Motpart** är en annan part och en annan modelleverantör än byggaren. PR:en anger byggarens och granskarens modell och leverantör. Går leverantören inte att avläsa, till exempel vid Cursors Auto, godtas inte granskningen som motpartens.
 
 ## Ändring 2026-11-17: Claude samordnar, Codex bygger och granskar igen
 
@@ -60,8 +70,8 @@ Reglerna gäller roller. Tobias kan byta vem som har en roll utan att något ann
 | Ägare | Tobias | 2026-11-10 |
 | Koordinator | Zeus, systemet | 2026-11-11 |
 | Samordnare och köägare | Claude Code: kön och reservationsfilen | 2026-11-17 |
-| Byggare | Claude Code och Codex, var och en inom sina skrivområden i reservationsfilen | 2026-11-17 |
-| Granskare | Större jobb: motparten (Codex granskar Claude, Claude granskar Codex) på exakt slutversion. Övrigt: fristående granskare utan byggarens kontext | 2026-11-17 |
+| Byggare | Claude Code och Codex, var och en inom sina skrivområden i reservationsfilen. Polymorphic: Cursor, inom `docs/projekt/polymorphic/**` | 2026-11-19 |
+| Granskare | Större jobb: motparten (en annan part och en annan modelleverantör än byggaren; Codex granskar Claude, Claude granskar Codex) på exakt slutversion. Cursors Polymorphic-jobb granskas av Claude eller Codex. Övrigt: fristående granskare utan byggarens kontext. Cursor granskar inte Zeus | 2026-11-19 |
 | Merge och drift | Claude Code, efter motpartens GODKÄNN (större jobb) eller den fristående granskarens GODKÄNN (övrigt) på exakt slutversion och grön CI. Migrationer dessutom med DRIFT_JA enligt [DRIFT.md](DRIFT.md). C-listan: Tobias, utom där han uttryckligen har gett ett undantag | 2026-11-17 |
 | Förslagsställare | Kimi och andra modeller, bara när ägaren ber om det | 2026-11-11 |
 
@@ -85,9 +95,15 @@ Den som startar ett uppdrag äger det tills det är klart. Det lämnas över bar
 
 ## Högst tre öppna PR:er
 
-Högst 3 PR:er som agenter har öppnat får vara öppna samtidigt i repot. Kvitto-PR:er som driftflödet skapar automatiskt räknas inte. Är taket nått: slutför eller stäng en befintlig PR innan en ny öppnas, även om ägaren ber om något nytt; lägg det nya i idékön. En PR utan aktivitet i 2 dygn tas upp med ägaren med ett förslag: slutför eller stäng. Att stänga en PR är inte att kasta arbete; grenen finns kvar och kan öppnas igen.
+Högst 3 PR:er som agenter har öppnat får vara öppna samtidigt **per projekt** (Tobias 2026-11-19: "max 3 PR regeln PR gäller per projekt och inte totalt"). Projekten är Zeus (plattformen, spår 2, nattprov och styrning), Mingle (kedjestegen K2–K7 i [`ANDA-TILL-ANDA-2026-11-17.md`](../plan/ANDA-TILL-ANDA-2026-11-17.md)), Polymorphic och kommande projekt. En PR räknas till det projekt den flyttar och anger det i PR-texten. En ändring i Zeus plattform räknas till Zeus, också när ett annat projekt behöver den, och styrning utan projekt räknas till Zeus. Kvitto-PR:er som driftflödet skapar automatiskt räknas inte. Är taket nått för projektet: slutför eller stäng en befintlig PR i det projektet innan en ny öppnas, även om ägaren ber om något nytt; lägg det nya i idékön. Ett fullt tak i ett projekt stoppar inte de andra. En PR utan aktivitet i 2 dygn tas upp med ägaren med ett förslag: slutför eller stäng. Att stänga en PR är inte att kasta arbete; grenen finns kvar och kan öppnas igen.
+
+**Ingen väntar på Tobias.** Arbete som inte kräver hans beslut fortsätter enligt planen och Zeus instruktioner, även när en fråga till honom är obesvarad. Hans beslut krävs fortfarande för drift-ja, merge av C-listan, pengar och mandat.
 
 En PR som stängs utan merge läggs alltid som en rad i `docs/zeus/IDEKO.md` innan den stängs: länk till PR:en, grenens namn, vad som återstod och varför den stängdes, med status `parkerad`. Idékön är den enda listan över det som är kvar; ingen stängd PR får finnas bara i GitHub. En parkerad punkt återupptas bara med ägarens ja, och då öppnas den gamla grenen igen i stället för att arbetet görs om.
+
+## Zeus fördelar och följer upp
+
+Tobias 2026-11-19: "Tillse och säkerställ att zeus förstår sin roll att fördela och följa upp och tillse att alla projekten kan arbeta 24h med tillgängliga AI modeller." Zeus fördelar arbetet mellan projekten och mellan de modeller som finns tillgängliga, följer upp varje uppdrag och ser till att varje projekt kan arbeta dygnet runt. En stoppad del får aldrig stoppa ett projekt tyst: Zeus provar en annan modellfamilj, delar upp delen eller ställer en fråga till ägaren med alternativ i beslutskön, och oberoende delar fortsätter under tiden. Ett projekt som står still utan pågående arbete och utan väntande fråga är ett fel som Zeus ska upptäcka och rätta. Gränserna består: budgettak, mandat, nödstopp och drift-ja ändras inte av den här rollen. Tills databasen gör detta själv följer Claude upp det i samordningen.
 
 ## Definition av klart
 
