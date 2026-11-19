@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "$id": "https://zeus.contracts/rpc/zeus_baslinje_kostnad_332.args.v1.json",
+  "title": "Ägarens läsning av bokförd rapportkostnad",
+  "required": [
+    "p_analys"
+  ],
+  "properties": {
+    "p_analys": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+  }
+}

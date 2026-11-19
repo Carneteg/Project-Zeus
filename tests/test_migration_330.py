@@ -155,8 +155,8 @@ class Migration330(unittest.TestCase):
 
     def test_status_och_drift_ja(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("330", status["ej_i_drift"])
-        self.assertNotIn("330", status["i_drift"])
+        # Före drift under ej_i_drift, efter kvittot under i_drift; aldrig båda listorna.
+        self.assertNotEqual("330" in status["ej_i_drift"], "330" in status["i_drift"])
         self.assertEqual(sorted(z.forutsattningar("330", MIG, status)), ["237", "250", "327"])
         rad = status["driftordning"]["330"]
         for text in ("Kräver 237, 250 och 327", "327 är driftsatt 2026-11-17, zeus-drift-godkand körning 65, men står under ej_i_drift",

@@ -185,8 +185,8 @@ class Migration333(unittest.TestCase):
             self.assertRegex(t, r"325, ?326(?:, ?332)?, ?333(?:, ?3[3-9][0-9])*[)}]")
             self.assertNotRegex(t, r"\b333, ?(?:[0-2][0-9][0-9]|3[0-2][0-9]|33[0-3])\b")
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("333", status["ej_i_drift"])
-        self.assertNotIn("333", status["i_drift"])
+        # Före drift under ej_i_drift, efter kvittot under i_drift; aldrig båda listorna.
+        self.assertNotEqual("333" in status["ej_i_drift"], "333" in status["i_drift"])
         self.assertEqual(sorted(z.forutsattningar("333", MIG, status)), ["325", "326", "327", "330"])
         ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))["migrationer"]["333"]
         self.assertEqual(ja["sql_sha256"], hashlib.sha256(MIG_FIL.read_bytes()).hexdigest())
