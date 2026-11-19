@@ -1024,6 +1024,16 @@
    "motivering": "Styrningsgrinden C (210). Kortet Styr Zeus; bekräfta kräver orsak och är avstängd när förhandsvisningen inte är giltig."
   },
   {
+   "id": "styr.mandat-tillagg",
+   "funktion": "Lägg till mandat: ägaren ger projektet fler handlingar (publicera, organiskt, annonser, sälja) som ett mandattillägg (zeus_projektmandat_tillagg_lagg, 334)",
+   "idag": "",
+   "ny": "#projekt/styrning",
+   "niva": "projekt",
+   "skiva": 4,
+   "status": "byggd",
+   "motivering": "K3 (Tobias 2026-11-19: \"bygg knappen för Mingles mandat\"). Sektionen Mandattillägg i cellens Styrning: gällande handlingar ur basmandatet (zeus_projekt_drift) och tilläggen, kryssrutor utan förval och en bekräftelse före skrivningen. Basmandatet och budgeten ändras aldrig; mandatet ges först när ägaren själv klickar."
+  },
+  {
    "id": "cockpit.agenter",
    "funktion": "Cockpit: agentkarta med alla leverantörer, verklig aktivitet, status (aktiv, vilar, aldrig använd, avstängd), pågående körningar och kostnad per leverantör, samt byggagenterna Codex, Claude Code, Kimi och Zeus byggare via GitHub (zeus_providers, zeus_vaxel_log, zeus_trad_korningar, zeus_modell_budget_status, zeus_agent_aktivitet)",
    "idag": null,

@@ -92,6 +92,26 @@ async function styrKrav(form){
   fraga:'Spara '+args.p_bestallda.length+' beställda krav, '+args.p_acceptans.length+' acceptanspunkter och '+args.p_forslag.length+' förslag för projektet? Mandatets låsta kriterier ändras inte.',
   klart:d=>d.ny?'Produktkraven är sparade som version '+d.version+'. De följer med från nästa bygguppdrag.':'Inget ändrades: samma krav finns redan som version '+d.version+'.'});
 }
+// ---- mandattillägg (334, K3) ----
+// Ägarens knapp: nya handlingar för det visade projektet. Minst en handling krävs, bara de fyra som tillägget tar,
+// i fast ordning och utan dubbletter. Databasen nekar utan basmandat och nekar annonser utan annonsbudget; spärren
+// visas som den är. Svaret räknas bara när det nämner samma projekt och samma handlingar; därefter läses vyn om.
+async function styrTillagg(form){
+ const pid=styrVisat(),r=styrData?.drift?.data;
+ if(!pid||!r||r.project_id!==pid||styrData.tillagg.fel)return false;
+ const valda=[...(form.querySelectorAll?.('[name="mandat"]:checked')||[])].map(c=>String(c.value));
+ if(valda.some(v=>!STYR_TILLAGG_HANDLINGAR.includes(v))){styrMeddela('Bara publicera, organiskt, annonser och sälja kan läggas till.');return false;}
+ const mandat=STYR_TILLAGG_HANDLINGAR.filter(h=>valda.includes(h));
+ if(!mandat.length){styrMeddela('Välj minst en handling.');return false;}
+ const kommentar=styrVarde(form,'kommentar');
+ const args={p_projekt:pid,p_mandat:mandat,p_kommentar:kommentar||null};
+ if(!utvGiltig(STYR_V3.tillaggArgs,args)){styrMeddela('Kommentaren får vara högst 2 000 tecken.');return false;}
+ const namn=mandat.map(h=>STYR_MANDAT[h]).join(', ');
+ return styrSkriv({rpc:'zeus_projektmandat_tillagg_lagg',args,argsSchema:STYR_V3.tillaggArgs,svarSchema:STYR_V3.tillaggSvar,
+  kontroll:d=>d.project_id===pid&&d.mandat.length===mandat.length&&d.mandat.every((h,i)=>h===mandat[i]),
+  fraga:'Ge '+(styrData.projekt.data.name||'projektet')+' mandat att: '+namn+'?\nTillägget sparas som ett eget beslut och kan inte ändras eller tas bort. Basmandatet och budgeten ändras inte.'+(kommentar?'\nKommentar: '+kommentar:''),
+  klart:'Mandatet är tillagt: '+namn+'.'});
+}
 // ---- fastnade uppdrag: Kör igen och höj uppdragets budget (24, 05) ----
 function styrFastnat(id){
  const lista=styrData?styrFastnade(styrData):null;
@@ -215,6 +235,7 @@ async function styrFormular(form){
  if(typ==='hoj')return styrHoj(form);
  if(typ==='scope')return styrScope(form);
  if(typ==='krav')return styrKrav(form);
+ if(typ==='tillagg')return styrTillagg(form);
  if(typ==='ubudget')return styrUppdragBudget(form);
  if(['besluta','anta','komplettera','kvittera','verifiera','koppla'].includes(typ))return styrStegSkriv(form);
  return false;

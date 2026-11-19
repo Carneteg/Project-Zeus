@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_projektmandat_tillagg_lagg.args.v1.json",
+  "title": "RPC zeus_projektmandat_tillagg_lagg(): ägaren lägger ett mandattillägg (334)",
+  "description": "Bara ägaren (is_admin). Nya handlingar läggs till projektets mandat som en egen rad i zeus_projektmandat_tillagg, som bara tar INSERT. Basmandatet och budgeten ändras aldrig. Projektet måste ha ett basmandat, och annonser kräver att basmandatets annonsbudget är över 0 kr. Kommentaren trimmas i databasen; tom blir null. Fel kommer som zeus_spärr.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_projekt",
+    "p_mandat"
+  ],
+  "properties": {
+    "p_projekt": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_mandat": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "publicera",
+          "organiskt",
+          "annonser",
+          "salja"
+        ]
+      }
+    },
+    "p_kommentar": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 2000
+    }
+  }
+}

@@ -5,6 +5,7 @@
 // när svaret följer response-kontraktet; ett obekräftat svar låser nya försök. Kör igen hittar projektets
 // eget fastnade uppdrag oavsett arbetsyta. Inställningarna visas bara, och Zeus egna visas aldrig.
 // Kör den byggda sidan i en vm med en låtsasklient.
+// K3 (334): knappen Lägg till mandat lägger ett mandattillägg med zeus_projektmandat_tillagg_lagg; se sist i provet.
 const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
 const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
 const html = read('v3/index.html');
@@ -49,6 +50,11 @@ const bas = () => ({
     { id: T4, arbetsyta: 'projekt', mal: 'Annat projekt', forsok: 1, felko_orsak: 'x', cost_sek: 0, created_at: T, felko_at: T },
   ],
   zeus_uppdrag_budget: [T1, T2, T3].map((id, i) => ({ task_id: id, arbetsyta: 'projekt', status: i === 2 ? 'running' : 'failed', budget_sek: 10, forbrukat_sek: 9.5, reserverat_sek: 0, kvar_sek: 0.5, anrop: 3, forsok: 1, created_at: T })),
+  // 334: ett tillägg för Alfa (organiskt) och ett för Beta, som aldrig visas i Alfas styrning.
+  zeus_projektmandat_tillagg: [
+    { id: U(51), project_id: P, mandat: ['organiskt'], kommentar: 'Tidigare <ja>', skapad_av: 'agaren', godkand_at: T },
+    { id: U(53), project_id: Q, mandat: ['salja'], kommentar: 'Annat projekt', skapad_av: 'agaren', godkand_at: T },
+  ],
   zeus_installningar: [
     { nyckel: 'granskning.bygge', varde: true, standard: true, typ: 'bool', beskrivning: 'Oberoende granskning av leverans' },
     { nyckel: 'bygge.max_rattningar', varde: 2, standard: 2, typ: 'heltal', enhet: 'st', beskrivning: 'Antal rättningar' },
@@ -105,6 +111,7 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, versi
         zeus_leveranssteg_verifiera: { steg_id: a.p_steg, status: a.p_ok ? 'klar' : 'oppen', avblockerade: [], period: 1 },
         zeus_leveranssteg_ny_period: { steg_id: a.p_steg, period: a.p_period, status: 'oppen', ny: true },
         zeus_leveranssteg_koppla_uppdrag: { steg_id: a.p_steg, period: 1, task_id: a.p_task, uppdrag_status: 'running', ny: true },
+        zeus_projektmandat_tillagg_lagg: { id: U(52), project_id: a.p_projekt, mandat: a.p_mandat },
       }[n];
       return { data: svar ?? null, error: null };
     },
@@ -291,5 +298,102 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   const paritet = JSON.parse(read('v3/PARITET.json')).rader;
   for (const id of ['uppdrag.budget', 'ideer.leveranssteg', 'projekt.paus', 'projekt.forlopp', 'projekt.hoj-budget', 'projekt.produktkrav', 'projekt.mandat', 'projekt.installningar', 'projekt.kor-igen', 'projekt.mal', 'projekt.byggplan'])
     assert.equal(paritet.find((r) => r.id === id).status, 'byggd', id + ' är byggd');
+
+  // ---- mandattillägg (334, K3): knappen Lägg till mandat ----
+  // bas(): basmandat publicera och sälja, ett tillägg med organiskt och annonsbudget 0 kr. mingle(): tomt basmandat
+  // och inga tillägg, som Mingle efter importen.
+  const mingle = () => { const d = bas(); d.zeus_projekt_drift[0].mandat = []; d.zeus_projektmandat_tillagg = []; return d; };
+  const kryss = (k, kommentar = '') => form('tillagg', { kommentar, _kryss: k });
+  s = setup(bas()); await s.ctx.vy(P); h = s.h();
+  let mt = sektion(h, 'styrTillagg');
+  assert(s.fragorDb.find(([x]) => x === 'zeus_projektmandat_tillagg')[1].filter.some((f) => f[0] === 'eq' && f[1] === 'project_id' && f[2] === P), 'tilläggen läses bara för projektet');
+  assert(mt.includes('Tillägg · 1') && mt.includes('Tidigare &lt;ja&gt;') && !mt.includes('Tidigare <ja>') && !mt.includes('Annat projekt'), 'projektets tillägg visas escapade');
+  assert(/Gällande handlingar: .*Publicera.*Sälja och ta betalt.*Marknadsföra organiskt/.test(mt), 'gällande handlingar: basmandatet och tilläggen');
+  assert.equal((mt.match(/redan givet/g) || []).length, 3, 'publicera, sälja och organiskt visas som redan givna');
+  assert(mt.includes('basmandatet') && mt.includes('tillägg '), 'med varifrån de kom');
+  assert(mt.includes('name="mandat" value="annonser" disabled') && mt.includes('Kräver annonsbudget i basmandatet') && mt.includes('annonsbudget är 0 kr'), 'annonser förklaras och går inte att kryssa utan annonsbudget');
+  assert(mt.includes('Inga fler handlingar kan läggas till') && !mt.includes('data-styr-form="tillagg"'), 'utan något att välja finns ingen knapp');
+  assert(sektion(h, 'styrMandat').includes('Basmandatet låstes') && !sektion(h, 'styrMandat').includes('<form'), 'basmandatet är fortfarande en läsvy');
+
+  // Mingles läge: inget mandat, tre handlingar och annonser som kräver annonsbudget.
+  let md2 = mingle();
+  s = setup(md2, { rpcSvar: { zeus_projektmandat_tillagg_lagg: (a) => {
+    md2.zeus_projektmandat_tillagg.unshift({ id: U(52), project_id: a.p_projekt, mandat: a.p_mandat, kommentar: a.p_kommentar, skapad_av: 'agaren', godkand_at: new Date().toISOString() });
+    return { data: { id: U(52), project_id: a.p_projekt, mandat: a.p_mandat }, error: null };
+  } } });
+  await s.ctx.vy(P); h = s.h(); mt = sektion(h, 'styrTillagg');
+  assert(mt.includes('data-styr-form="tillagg"') && mt.includes('<summary>Lägg till mandat</summary>') && mt.includes('>Lägg till mandat</button>'), 'knappen Lägg till mandat');
+  for (const m of ['publicera', 'organiskt', 'salja']) assert(mt.includes('name="mandat" value="' + m + '">'), m + ' kan kryssas');
+  assert(!/checked/.test(mt) && !mt.includes('redan givet'), 'inget är förvalt och inget är givet');
+  assert(mt.includes('Gällande handlingar: <span class="dampad">inga') && mt.includes('Inga tillägg ännu'), 'Mingles mandat är tomt');
+  assert(sektion(h, 'styrMandat').includes('Inget mandat registrerat'), 'utan tillägg och basmandat: inga externa handlingar');
+  // Knappen kräver minst en vald handling, och bara de fyra.
+  assert.equal(await s.ctx.form(kryss([])), false);
+  assert(s.ctx.lage().meddelande === 'Välj minst en handling.' && !s.anrop.length && !s.fragor.length, 'utan vald handling: inget anrop och ingen fråga');
+  assert.equal(await s.ctx.form(kryss(['publicera', 'utskick'])), false);
+  assert(!s.anrop.length && s.ctx.lage().meddelande.includes('Bara publicera'), 'en okänd handling skickas aldrig');
+  assert.equal(await s.ctx.form(kryss(['publicera'], 'x'.repeat(2001))), false);
+  assert(!s.anrop.length && !s.fragor.length, 'en kommentar över 2000 tecken skickas inte');
+  const lasningar = () => s.fragorDb.filter(([x]) => x === 'zeus_projektmandat_tillagg').length, lastFore = lasningar();
+  assert.equal(await s.ctx.form(kryss(['salja', 'publicera', 'organiskt', 'publicera'], '  Tobias 17/11 (c) punkt 3  ')), true);
+  assert.deepEqual(s.anrop.pop(), ['zeus_projektmandat_tillagg_lagg', { p_projekt: P, p_mandat: ['publicera', 'organiskt', 'salja'], p_kommentar: 'Tobias 17/11 (c) punkt 3' }], 'rätt RPC och args: fast ordning, inga dubbletter, trimmad kommentar');
+  const fr = s.fragor.pop();
+  assert(fr.includes('Ge Alfa <bygge> mandat att: Publicera, Marknadsföra organiskt, Sälja och ta betalt?') && fr.includes('kan inte ändras eller tas bort') && fr.includes('Kommentar: Tobias 17/11 (c) punkt 3'), 'bekräftelse före skrivningen');
+  assert(lasningar() > lastFore && s.ctx.lage().meddelande === 'Mandatet är tillagt: Publicera, Marknadsföra organiskt, Sälja och ta betalt.', 'mandatet läses om efter lyckad skrivning');
+  mt = sektion(s.h(), 'styrTillagg');
+  assert(mt.includes('Tillägg · 1') && (mt.match(/redan givet/g) || []).length === 3 && mt.includes('Inga fler handlingar kan läggas till'), 'det omlästa mandatet visar de nya handlingarna som givna');
+  assert(sektion(s.h(), 'styrMandat').includes('Handlingarna kommer från mandattilläggen nedan'), 'basmandatet hänvisar till tilläggen');
+  // Utan kommentar skickas null; nej i bekräftelsen stoppar anropet.
+  s = setup(mingle()); await s.ctx.vy(P);
+  assert.equal(await s.ctx.form(kryss(['organiskt'])), true);
+  assert.deepEqual(s.anrop.pop(), ['zeus_projektmandat_tillagg_lagg', { p_projekt: P, p_mandat: ['organiskt'], p_kommentar: null }], 'utan kommentar skickas null');
+  s = setup(mingle(), { confirmSvar: false }); await s.ctx.vy(P);
+  assert.equal(await s.ctx.form(kryss(['publicera'])), false); assert.equal(s.anrop.length, 0, 'nej i bekräftelsen stoppar anropet');
+  // Nekad skrivning: databasens spärr visas ordagrant och låser inte. Annonsbudgeten okänd: annonser kan kryssas och förklaras.
+  const SPARR = 'annonser kräver att basmandatet har annonsbudget över 0 kr';
+  const okandBudget = mingle(); delete okandBudget.zeus_projekt_drift[0].budget_annonser_sek;
+  s = setup(okandBudget, { rpcSvar: { zeus_projektmandat_tillagg_lagg: { data: null, error: { message: 'P0001: zeus_spärr: ' + SPARR } } } }); await s.ctx.vy(P);
+  mt = sektion(s.h(), 'styrTillagg');
+  assert(mt.includes('name="mandat" value="annonser">') && mt.includes('Kräver annonsbudget i basmandatet') && mt.includes('databasen prövar den'), 'okänd annonsbudget: annonser kan kryssas och förklaras');
+  assert.equal(await s.ctx.form(kryss(['annonser'])), false);
+  assert(!s.ctx.lage().osaker && s.ctx.lage().meddelande === SPARR && s.h().includes(SPARR), 'spärren visas ordagrant');
+  await s.ctx.form(kryss(['publicera']));
+  assert.deepEqual(s.anrop.map((x) => x[0]), ['zeus_projektmandat_tillagg_lagg', 'zeus_projektmandat_tillagg_lagg'], 'en nekad skrivning låser inte vyn');
+  // Annonsbudget i basmandatet: annonser kan väljas.
+  const medAnnons = mingle(); medAnnons.zeus_projekt_drift[0].budget_annonser_sek = 300;
+  s = setup(medAnnons); await s.ctx.vy(P);
+  assert(sektion(s.h(), 'styrTillagg').includes('name="mandat" value="annonser">') && sektion(s.h(), 'styrTillagg').includes('annonsbudget är 300 kr'), 'annonser med annonsbudget');
+  assert.equal(await s.ctx.form(kryss(['annonser'])), true);
+  assert.deepEqual(s.anrop.pop()[1].p_mandat, ['annonser']);
+  // Svar som inte kan bekräftas: fel project_id, fel handlingar eller fel form låser vyn.
+  for (const [data, vad] of [[{ id: U(52), project_id: Q, mandat: ['publicera'] }, 'fel project_id'], [{ id: U(52), project_id: P, mandat: ['salja'] }, 'fel handlingar'], [{ project_id: P, mandat: ['publicera'] }, 'svar utan id']]) {
+    s = setup(mingle(), { rpcSvar: { zeus_projektmandat_tillagg_lagg: { data, error: null } } }); await s.ctx.vy(P);
+    assert.equal(await s.ctx.form(kryss(['publicera'])), false, vad + ' räknas inte');
+    assert(s.ctx.lage().osaker && s.h().includes('kunde inte bekräftas') && s.h().includes('data-styr-atgard="kontrollerat"'), vad + ' låser vyn');
+    assert.equal(await s.ctx.form(kryss(['organiskt'])), false); assert.equal(s.anrop.length, 1, vad + ': ingen ny skrivning medan läget är oklart');
+  }
+  // Okänt är okänt: ingen knapp och ingen skrivning.
+  for (const fel of ['zeus_projektmandat_tillagg', 'zeus_projekt_drift']) {
+    s = setup(mingle(), { felTabell: fel }); await s.ctx.vy(P); h = s.h();
+    assert(sektion(h, 'styrTillagg').includes('role="alert"') && !h.includes('data-styr-form="tillagg"'), fel + ' oläsbar: tilläggen okända, ingen knapp');
+    assert.equal(await s.ctx.form(kryss(['publicera'])), false); assert.equal(s.anrop.length, 0, fel + ' oläsbar: inget anrop');
+  }
+  assert(sektion(h, 'styrMandat').includes('role="alert"'), 'oläsbart basmandat visas som okänt');
+  s = setup(mingle(), { felTabell: 'zeus_projektmandat_tillagg' }); await s.ctx.vy(P);
+  assert(sektion(s.h(), 'styrMandat').includes('Mandattilläggen är okända'), 'basmandatet säger inte att Zeus saknar handlingar när tilläggen är okända');
+  const utanBas = mingle(); utanBas.zeus_projekt_drift = [];
+  s = setup(utanBas); await s.ctx.vy(P);
+  assert(sektion(s.h(), 'styrTillagg').includes('inget basmandat i drift') && !s.h().includes('data-styr-form="tillagg"'), 'utan basmandat ingen knapp');
+  assert.equal(await s.ctx.form(kryss(['publicera'])), false); assert.equal(s.anrop.length, 0, 'utan basmandat inget anrop');
+  const pausad = mingle(); pausad.board_projects[0].status = 'pausad';
+  s = setup(pausad); await s.ctx.vy(P);
+  assert(sektion(s.h(), 'styrTillagg').includes('Projektet är inte aktivt'), 'ett pausat projekt får inga handlingar förrän det återstartas');
+  // Källan: kontraktsfilerna, sites-access och ingen direkt läsning av basmandatets tabell.
+  assert(src.includes('@contract("rpc/zeus_projektmandat_tillagg_lagg.args.schema.json")') && src.includes('@contract("rpc/zeus_projektmandat_tillagg_lagg.response.schema.json")') && src.includes('@contract("views/zeus_projektmandat_tillagg.row.schema.json")'), 'scheman är kontraktsfilerna');
+  const access = JSON.parse(read('../contracts/sites-access.json'));
+  assert.equal(access.rpc.zeus_projektmandat_tillagg_lagg, 'rpc/zeus_projektmandat_tillagg_lagg.args.schema.json', 'RPC:n finns i sites-access');
+  assert(access.tables.includes('zeus_projektmandat_tillagg') && access.forbidden.includes('zeus_projektmandat') && !/'zeus_projektmandat'/.test(src), 'tilläggen läses; basmandatets tabell läses bara genom zeus_projekt_drift');
+  assert(!/service_role|sb_secret_/.test(src), 'ingen serverroll eller hemlighet');
+  assert.equal(paritet.find((r) => r.id === 'styr.mandat-tillagg')?.status, 'byggd', 'PARITET har knappen');
   console.log('test-v3-styrning: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
