@@ -46,7 +46,7 @@ Reservationsfilen `docs/zeus/RESERVATIONER.json` är enda källan för vem som s
 
 **Kräver alltid Tobias:** destruktiv SQL; nycklar, konton och hemligheter, som aldrig lämnas i chatt eller repo; pengar som lämnar hans konto och kostnader utöver hans stående ja; budgettak, nödstopp, loopskydd och taktlarm; C-listan utom uttryckliga undantag; drift-ja för en migration som driftflödets klassare inte godkänner som lågrisk; första gången något rör andra människor, till exempel första publiceringen; juridik utöver avtal och villkor; en större riktningsändring av portföljen; projektens mandat; byte av roller. Hela listan står i `AUTONOMI.md` (klasserna BK-B och BK-C), och den gäller före den här sammanfattningen.
 
-**Tak och väntan (Tobias 2026-11-19):** högst 3 öppna agent-PR:er per projekt (Zeus, Mingle, Polymorphic, kommande projekt), enligt `ROLLER.md`. Ingen väntar på Tobias svar med annat arbete; det som inte kräver hans beslut fortsätter enligt planen.
+**Tak och väntan (Tobias 2026-11-19):** högst 3 öppna agent-PR:er per projekt (Zeus, Mingle, Polymorphic, kommande projekt), enligt `ROLLER.md`. Ingen väntar på Tobias svar med annat arbete; det som inte kräver hans beslut fortsätter enligt planen. Hans beslut krävs fortfarande för drift-ja, merge av C-listan, pengar och mandat. Zeus fördelar och följer upp arbetet så att projekten kan arbeta dygnet runt (`ROLLER.md`).
 
 **Slut på varje svar:** `Klart.` eller `Inte klart: <vad återstår> – <vem gör det> – <vad Tobias konkret ska göra, om något>.` Inget får återstå utan namngiven ägare.
 

@@ -218,11 +218,11 @@
     },
     {
       "id": "pr-889",
-      "vad": "Cursor bygger Polymorphic (ägarbeslut 2026-11-19): roll, reservationer, takregel per projekt",
+      "vad": "Cursor bygger Polymorphic och Zeus fördelar och följer upp (ägarbeslut 2026-11-19): roll, reservationer, takregel per projekt",
       "kedjesteg": "K1",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Omskriven efter Tobias beslut 2026-11-19 (Cursor tar Polymorphic, taket gäller per projekt). Öppnas igen när en PR-plats är ledig för Zeus. Rör C-listade filer (AGENTS.md, AUTONOMI.md): Tobias mergar. Rör också .cursor/rules/zeus-workflow.mdc, som reserverades genom pr-892",
+      "lage": "Öppnas igen 2026-11-19 efter Tobias beslut samma dag (Cursor tar Polymorphic, taket gäller per projekt, Zeus fördelar och följer upp så att projekten kan arbeta dygnet runt). Rör C-listade filer (AGENTS.md, AUTONOMI.md, ROLLER.md): Tobias mergar. Anmält utanför Claudes område: .cursor/rules/zeus-workflow.mdc (reserverad genom pr-892), docs/plan/ANDA-TILL-ANDA-2026-11-17.md (R1), .github/pull_request_template.md, docs/zeus/AUTONOMI.md, docs/zeus/ROLLER.md och AGENTS.md.",
       "gren": "claude/cursor-likstalld",
       "pr": 889
     },

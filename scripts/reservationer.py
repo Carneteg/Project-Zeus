@@ -468,7 +468,7 @@ def pr_prov(rot: Path, data: dict, gren: str, ci: bool, miljo=None) -> tuple[lis
 
 
 def fel_i_cursor_uppdrag(data: dict, gren: str, extern: str | None = None) -> list[str]:
-    """Cursor har inget fast skrivområde: en cursor/-gren ska ha en uppdragsrad med just sin gren och byggare cursor.
+    """Cursor bygger Polymorphic (området i omraden). En cursor/-gren ska dessutom ha en uppdragsrad med just sin gren och byggare cursor.
     Provet hindrar misstag. Att arbetet håller sig inom uppdraget avgör granskaren."""
     if extern or part_for_gren(gren) != "cursor":
         return []

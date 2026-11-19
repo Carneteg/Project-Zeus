@@ -40,7 +40,7 @@ Plan 2026-11-17. Ersätter äldre innehåll i den här filen. Planen är underor
 
 ## Styrregler (det som hindrar att historien upprepas)
 
-- **R1 Kedjeregeln.** Varje PR anger vilket steg i kedjan den flyttar. Undantag: säkerhet, pengar, dataförlust och rött i drift. Annat läggs i `docs/zeus/IDEKO.md`. Taket på 3 öppna agent-PR:er gäller per projekt (Tobias 2026-11-19, se `docs/zeus/ROLLER.md`); inom Mingle får högst 1 av 3 sakna koppling till kedjan. Zeus, Polymorphic och kommande projekt har egna tak och egen kedja eller plan.
+- **R1 Kedjeregeln.** Varje PR anger vilket steg i kedjan den flyttar. Undantag: säkerhet, pengar, dataförlust och rött i drift. Annat läggs i `docs/zeus/IDEKO.md`. Taket på 3 öppna agent-PR:er gäller per projekt (Tobias 2026-11-19, se `docs/zeus/ROLLER.md`): Zeus, Mingle, Polymorphic och kommande projekt. Inom varje projekt får högst 1 av 3 sakna koppling till projektets kedja.
 - **R2 Kedjeläget är måttet.** Veckorapporten börjar med tabellen ovan, läst med SELECT. Antal migrationer redovisas inte som framsteg.
 - **R3 Ingen grind ger allt eller inget.** En grind sparar det som är godkänt, listar alla fel på en gång och gör resten till en fråga eller ett nytt delsteg.
 - **R4 Ägarfrågor handlar om affären.** Pengar, konton, mandat och riktning. Varje fråga har 2–4 svarsalternativ, en rekommendation och en rad om vad som fortsätter under tiden. Samma fråga ställs aldrig igen efter ett ja: ger ett ja inget resultat blir det ett ärende hos byggaren. Tekniska fel är ärenden, inte frågor.
