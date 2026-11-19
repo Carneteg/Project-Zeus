@@ -109,9 +109,9 @@ Tid i svensk tid. Ett och samma meddelande till Claude, cirka 21:14, svar på Cl
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
-| 21:14 | "901 godkänd." | Claude mergar [#901](https://github.com/Carneteg/Project-Zeus/pull/901) (migration 338) på exakt version när obligatorisk CI är grön. | – |
+| 21:14 | "901 godkänd." | Tobias godkänner [#901](https://github.com/Carneteg/Project-Zeus/pull/901) (migration 338). Själva mergen följer samordnarens vanliga väg: fristående GODKÄNN på exakt version och grön obligatorisk CI. | – |
 | 21:14 | "Ja 338" | Drift-ja för migration 338, bundet till SQL-filens sha256 `2ced1cfaf28521a0fbe5af5a92c586ad4e1e64e8d579ccd350e1454ec2cd4030` och återställningens `806e1cb6749b00109826502e662fda2f3ced698062ea01079080a0e28882ce85`. Införs i `supabase/migrations/DRIFT_JA.json` i #901. Ändras någon av filerna gäller ja:t inte den nya filen. | – |
-| 21:14 | "335 är okey granskningsmässigt sett." | Granskningen av migration 335 räcker som den är. Codex motpartsgranskning krävs inte för [#888](https://github.com/Carneteg/Project-Zeus/pull/888); det är ett undantag från regeln 2026-11-17 ("Codex för större jobb") och gäller bara #888. Drift-ja:t från 2026-11-18 ("888 du har mitt drift ja", SQL `8b4bd9c8…`) gäller oförändrat. Claude mergar #888 efter grön CI och driftsätter 335. | – |
+| 21:14 | "335 är okey granskningsmässigt sett." | Granskningen av migration 335 räcker som den är. Codex motpartsgranskning krävs inte för [#888](https://github.com/Carneteg/Project-Zeus/pull/888); det är ett undantag från regeln 2026-11-17 ("Codex för större jobb") och gäller bara #888. Orden ger inget nytt drift-ja. Det som redan finns gäller oförändrat: posten 335 i `supabase/migrations/DRIFT_JA.json` på #888, med citatet och SQL-filens sha256. Merge och drift följer samordnarens vanliga väg, med grön obligatorisk CI. | – |
 | 21:14 | "889 och 904, du mergar." | Claude mergar [#889](https://github.com/Carneteg/Project-Zeus/pull/889) och [#904](https://github.com/Carneteg/Project-Zeus/pull/904), som rör C-listade sökvägar, när obligatorisk CI är grön på exakt version. Ja:t gäller bara de två PR:erna. | När #904 är på main: kryssa i mandaten för Mingle under Styrning och tryck "Lägg till mandat". |
 
 ## Öppet hos Tobias
