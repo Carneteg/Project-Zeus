@@ -56,9 +56,9 @@
       "nummer": 335,
       "agare": "claude",
       "gren": "claude/agarfragor-felklassning-335",
-      "pr": null,
-      "syfte": "Ägarfrågor med felklassning: ingen modell blir ärende, zeus_felklassning (M4 och M6)",
-      "status": "reserverad"
+      "pr": 888,
+      "syfte": "Kontrollprov för klassen skriva i arbetsytan zeus (startväg 335) och inga falska ägarfrågor om nyckel när en nyckel fungerar (M3, M4). Felklassningen med Jev (M6) ingår inte och får ett eget nummer senare",
+      "status": "oppen"
     },
     {
       "nummer": 336,
@@ -220,7 +220,7 @@
       "kedjesteg": "M3/M4",
       "byggare": "claude",
       "granskare": "codex",
-      "lage": "Parkerad: #888 stängd 2026-11-18 för agent-PR-taket (K3 före). Grenen kvar. Öppna igen restackad.",
+      "lage": "Öppnad igen 2026-11-19 efter restack på main e56e6661 (mergecommit; raden sa \"Öppna igen restackad\"). Fristående granskning GODKÄNN på 32687528 (sex läsningar, redovisas i PR:en); ändringen sedan dess är bara main och drift-ja-posten. Ägarens drift-ja: Tobias 2026-11-18 cirka 07:49 \"888 du har mitt drift ja\", i den delade filen supabase/migrations/DRIFT_JA.json, bundet till SQL-filens och återställningens sha256 (anmält här). Återstår: Codex granskning som motpart om Tobias inte säger annat, grön CI, merge, drift. PR:en ändrar också nattproberna (335 bland de uppskjutna), scripts/isolerat_prov.py, ordningsproven i tests/test_migration_326.py och tests/test_migration_333.py och listan över godkända nummer i tests/test_zeus_drift_godkand.py.",
       "gren": "claude/agarfragor-felklassning-335",
       "pr": 888
     },
