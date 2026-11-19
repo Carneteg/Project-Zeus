@@ -114,4 +114,92 @@ function assert(cond: unknown, msg: string): asserts cond {
   assert(result.valid, "empty well-formed workspace should compile");
 }
 
+function assertNoCrashInvalid(
+  raw: Record<string, unknown>,
+  pathPrefix: string,
+  label: string,
+): void {
+  let threw = false;
+  let result;
+  try {
+    result = SchemaRegistry.validate(raw);
+  } catch (e) {
+    threw = true;
+    console.error(`CRASH ${label}`, e);
+  }
+  assert(!threw, `${label} must not crash`);
+  assert(result && result.valid === false, `${label} must be invalid`);
+  assert(
+    result!.issues.some((i) => i.path.startsWith(pathPrefix)),
+    `${label}: expected issue under ${pathPrefix}, got ${JSON.stringify(result!.issues)}`,
+  );
+}
+
+// 7) nested null / incomplete members must not reach SemanticCompiler
+{
+  assertNoCrashInvalid(
+    emptyWorkspace({
+      stateMachines: [
+        {
+          id: "sm1",
+          name: "S",
+          bindEntityId: "e1",
+          bindEnumPropertyId: "p1",
+          initialState: "a",
+          transitions: [null],
+        },
+      ],
+    }),
+    "/stateMachines/0/transitions/0",
+    "transitions:[null]",
+  );
+  assertNoCrashInvalid(
+    emptyWorkspace({
+      stateMachines: [
+        {
+          id: "sm1",
+          name: "S",
+          bindEntityId: "e1",
+          bindEnumPropertyId: "p1",
+          initialState: "a",
+          transitions: [{}],
+        },
+      ],
+    }),
+    "/stateMachines/0/transitions/0",
+    "transitions:[{}]",
+  );
+  assertNoCrashInvalid(
+    emptyWorkspace({
+      pulses: [
+        {
+          id: "pu1",
+          name: "P",
+          trigger: { type: "USER_ACTION" },
+          guards: [null],
+          mutations: [],
+          emits: [],
+        },
+      ],
+    }),
+    "/pulses/0/guards/0",
+    "guards:[null]",
+  );
+  assertNoCrashInvalid(
+    emptyWorkspace({
+      lenses: [
+        {
+          id: "l1",
+          name: "L",
+          bindEntityId: "e1",
+          layout: "TableList",
+          projections: [null],
+        },
+      ],
+    }),
+    "/lenses/0/projections/0",
+    "projections:[null]",
+  );
+}
+
 console.log("schema-registry.smoke OK");

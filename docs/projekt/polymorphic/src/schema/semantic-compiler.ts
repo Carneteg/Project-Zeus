@@ -204,6 +204,22 @@ export class SemanticCompiler {
         const reachable = new Set<string>([sm.initialState]);
         sm.transitions.forEach((tr, tIdx) => {
           const tPath = `${path}/transitions/${tIdx}`;
+          if (tr == null || typeof tr !== "object") {
+            issues.push({
+              code: "DNA_SCHEMA_INVALID",
+              message: `transitions[${tIdx}] must be an object`,
+              path: tPath,
+            });
+            return;
+          }
+          if (!Array.isArray(tr.allowedRoles)) {
+            issues.push({
+              code: "DNA_SCHEMA_INVALID",
+              message: `transitions[${tIdx}].allowedRoles must be an array`,
+              path: `${tPath}/allowedRoles`,
+            });
+            return;
+          }
           if (!options.has(tr.from) || !options.has(tr.to)) {
             issues.push({
               code: "DNA_SCHEMA_INVALID",

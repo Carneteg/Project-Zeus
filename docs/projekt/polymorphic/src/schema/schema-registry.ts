@@ -371,6 +371,32 @@ export function validateStructure(raw: unknown): ValidationIssue[] {
         );
         requireString(item, "initialState", `${path}/initialState`, issues);
         requireArray(item, "transitions", `${path}/transitions`, issues);
+        if (Array.isArray(item["transitions"])) {
+          validateArrayItems(
+            item["transitions"] as unknown[],
+            `${path}/transitions`,
+            issues,
+            (tr, tPath) => {
+              requireString(tr, "id", `${tPath}/id`, issues);
+              requireString(tr, "from", `${tPath}/from`, issues);
+              requireString(tr, "to", `${tPath}/to`, issues);
+              requireArray(tr, "allowedRoles", `${tPath}/allowedRoles`, issues);
+              if ("guards" in tr) {
+                requireArray(tr, "guards", `${tPath}/guards`, issues);
+                if (Array.isArray(tr["guards"])) {
+                  validateArrayItems(
+                    tr["guards"] as unknown[],
+                    `${tPath}/guards`,
+                    issues,
+                    (g, gPath) => {
+                      requireString(g, "kind", `${gPath}/kind`, issues);
+                    },
+                  );
+                }
+              }
+            },
+          );
+        }
       },
     );
   }
@@ -387,6 +413,54 @@ export function validateStructure(raw: unknown): ValidationIssue[] {
         requireArray(item, "guards", `${path}/guards`, issues);
         requireArray(item, "mutations", `${path}/mutations`, issues);
         requireArray(item, "emits", `${path}/emits`, issues);
+        if (Array.isArray(item["guards"])) {
+          validateArrayItems(
+            item["guards"] as unknown[],
+            `${path}/guards`,
+            issues,
+            (g, gPath) => {
+              requireString(g, "kind", `${gPath}/kind`, issues);
+            },
+          );
+        }
+        if (Array.isArray(item["mutations"])) {
+          validateArrayItems(
+            item["mutations"] as unknown[],
+            `${path}/mutations`,
+            issues,
+            (m, mPath) => {
+              requireString(m, "targetPropertyId", `${mPath}/targetPropertyId`, issues);
+              requireString(m, "operation", `${mPath}/operation`, issues);
+              if (!("value" in m) || !isPlainObject(m["value"])) {
+                issues.push(
+                  issue(
+                    "DNA_SCHEMA_INVALID",
+                    "mutation value must be an Expression object",
+                    `${mPath}/value`,
+                  ),
+                );
+              } else {
+                requireString(
+                  m["value"] as Record<string, unknown>,
+                  "kind",
+                  `${mPath}/value/kind`,
+                  issues,
+                );
+              }
+            },
+          );
+        }
+        if (Array.isArray(item["emits"])) {
+          validateArrayItems(
+            item["emits"] as unknown[],
+            `${path}/emits`,
+            issues,
+            (e, ePath) => {
+              requireString(e, "atom", `${ePath}/atom`, issues);
+              requireObject(e, "payload", `${ePath}/payload`, issues);
+            },
+          );
+        }
       },
     );
   }
@@ -402,6 +476,30 @@ export function validateStructure(raw: unknown): ValidationIssue[] {
         requireString(item, "bindEntityId", `${path}/bindEntityId`, issues);
         requireString(item, "layout", `${path}/layout`, issues);
         requireArray(item, "projections", `${path}/projections`, issues);
+        if (Array.isArray(item["projections"])) {
+          validateArrayItems(
+            item["projections"] as unknown[],
+            `${path}/projections`,
+            issues,
+            (p, pPath) => {
+              requireString(p, "id", `${pPath}/id`, issues);
+              requireString(p, "type", `${pPath}/type`, issues);
+            },
+          );
+        }
+        if ("filter" in item) {
+          requireArray(item, "filter", `${path}/filter`, issues);
+          if (Array.isArray(item["filter"])) {
+            validateArrayItems(
+              item["filter"] as unknown[],
+              `${path}/filter`,
+              issues,
+              (f, fPath) => {
+                requireString(f, "kind", `${fPath}/kind`, issues);
+              },
+            );
+          }
+        }
       },
     );
   }

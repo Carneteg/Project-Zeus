@@ -103,6 +103,29 @@ const POLICY_ITEM = {
   additionalProperties: true,
 } as const;
 
+const EXPRESSION_ITEM = {
+  type: "object",
+  required: ["kind"],
+  properties: {
+    kind: { type: "string", minLength: 1 },
+  },
+  additionalProperties: true,
+} as const;
+
+const TRANSITION_ITEM = {
+  type: "object",
+  required: ["id", "from", "to", "allowedRoles"],
+  properties: {
+    id: { type: "string", minLength: 1 },
+    from: { type: "string", minLength: 1 },
+    to: { type: "string", minLength: 1 },
+    allowedRoles: { type: "array", items: { type: "string" } },
+    guards: { type: "array", items: EXPRESSION_ITEM },
+    triggerPulseId: { type: "string" },
+  },
+  additionalProperties: true,
+} as const;
+
 const STATE_MACHINE_ITEM = {
   type: "object",
   required: [
@@ -119,7 +142,29 @@ const STATE_MACHINE_ITEM = {
     bindEntityId: { type: "string", minLength: 1 },
     bindEnumPropertyId: { type: "string", minLength: 1 },
     initialState: { type: "string", minLength: 1 },
-    transitions: { type: "array", items: { type: "object" } },
+    transitions: { type: "array", items: TRANSITION_ITEM },
+  },
+  additionalProperties: true,
+} as const;
+
+const MUTATION_ITEM = {
+  type: "object",
+  required: ["targetPropertyId", "operation", "value"],
+  properties: {
+    targetPropertyId: { type: "string", minLength: 1 },
+    operation: { type: "string", minLength: 1 },
+    value: EXPRESSION_ITEM,
+  },
+  additionalProperties: true,
+} as const;
+
+const EMIT_ITEM = {
+  type: "object",
+  required: ["atom", "payload"],
+  properties: {
+    atom: { type: "string", minLength: 1 },
+    bridgeId: { type: "string" },
+    payload: { type: "object" },
   },
   additionalProperties: true,
 } as const;
@@ -131,9 +176,22 @@ const PULSE_ITEM = {
     id: { type: "string", minLength: 1 },
     name: { type: "string", minLength: 1 },
     trigger: { type: "object" },
-    guards: { type: "array" },
-    mutations: { type: "array" },
-    emits: { type: "array" },
+    guards: { type: "array", items: EXPRESSION_ITEM },
+    mutations: { type: "array", items: MUTATION_ITEM },
+    emits: { type: "array", items: EMIT_ITEM },
+  },
+  additionalProperties: true,
+} as const;
+
+const PROJECTION_ITEM = {
+  type: "object",
+  required: ["id", "type"],
+  properties: {
+    id: { type: "string", minLength: 1 },
+    type: { type: "string", minLength: 1 },
+    label: { type: "string" },
+    bindPropertyId: { type: "string" },
+    actionId: { type: "string" },
   },
   additionalProperties: true,
 } as const;
@@ -146,7 +204,8 @@ const LENS_ITEM = {
     name: { type: "string", minLength: 1 },
     bindEntityId: { type: "string", minLength: 1 },
     layout: { type: "string" },
-    projections: { type: "array", items: { type: "object" } },
+    filter: { type: "array", items: EXPRESSION_ITEM },
+    projections: { type: "array", items: PROJECTION_ITEM },
   },
   additionalProperties: true,
 } as const;

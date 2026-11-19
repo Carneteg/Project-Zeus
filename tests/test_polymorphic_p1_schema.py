@@ -77,6 +77,20 @@ class PolymorphicP1Schema(unittest.TestCase):
         self.assertIn("NotADomain", smoke)
         self.assertIn("NotATheme", smoke)
         self.assertIn("seedData:", smoke)
+        self.assertIn("transitions: [null]", smoke)
+        self.assertIn("guards: [null]", smoke)
+        self.assertIn("projections: [null]", smoke)
+
+    def test_nested_transition_and_expression_shapes(self) -> None:
+        js = (SCHEMA / "dna-workspace.schema.ts").read_text(encoding="utf-8")
+        self.assertIn("TRANSITION_ITEM", js)
+        self.assertIn("EXPRESSION_ITEM", js)
+        self.assertIn("PROJECTION_ITEM", js)
+        self.assertIn('required: ["id", "from", "to", "allowedRoles"]', js)
+        reg = (SCHEMA / "schema-registry.ts").read_text(encoding="utf-8")
+        self.assertIn('requireArray(tr, "allowedRoles"', reg)
+        self.assertIn('requireString(g, "kind"', reg)
+        self.assertIn('requireString(p, "type"', reg)
 
 
 if __name__ == "__main__":
