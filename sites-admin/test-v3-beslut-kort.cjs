@@ -109,3 +109,6 @@ vm.runInContext(`beslutVid.set('${U(998)}',{ja:'Godkänn',nej:'Avslå',detaljer:
 const bpd=ctx.detalj(bp);
 assert(bpd.includes('data-byggplan-kalla')&&bpd.includes('Bara rubriken och början kommer från databasen'),'byggplanens fråga förklarar vad som är databasens text');
 assert(!ctx.detalj({...rad,id:U(997),kalla:'agarbeslut'}).includes('data-byggplan-kalla'),'andra frågor får ingen sådan rad');
+
+// 332 ingår i samma obligatoriska klientkontroll.
+require('./test-kort-baslinje-332.cjs');

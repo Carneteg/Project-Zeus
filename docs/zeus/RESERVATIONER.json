@@ -25,7 +25,7 @@
     "Mönster under olika ägare får inte överlappa. delade är ett uttryckligt undantag som går före ägarmönstren: exakta filsökvägar utan jokertecken, som alla parter får skriva; samma sökväg står inte ordagrant hos en ägare. Den som ändrar en delad fil anmäler det i uppdrag.",
     "En fil som inte täcks av något mönster, eller som ligger i den andres område, skrivs bara efter anmälan i uppdrag.",
     "Status för migrationer: reserverad, oppen (PR öppen), mergad, i_drift, struken.",
-    "Cursor är part från 2026-11-18 (Tobias: \"Likställd med Codex\", docs/zeus/ROLLER.md). Grenprefixet är cursor/. Cursor har inget fast skrivområde förrän Tobias ger det: varje uppdrag förs in under uppdrag med byggare cursor och just sin gren, och Cursor skriver inte i Claudes eller Codex områden utan att raden säger det. PR-provet fäller en cursor/-gren utan raden; att arbetet håller sig inom uppdraget avgör granskaren."
+    "Cursor är part från 2026-11-18 och bygger Polymorphic (Tobias 2026-11-19: \"låt Cursor ta Polymorphic\", se docs/zeus/AGARBESLUT.md och docs/zeus/ROLLER.md). Grenprefixet är cursor/ och skrivområdet är docs/projekt/polymorphic/**. Cursor skriver inte i Zeus plattform, Mingle eller någon annan parts område, har ingen samordnings-, merge- eller driftroll och granskar inte Zeus. Behöver Polymorphic en ändring i Zeus plattform (migration, grind, Växeln) reserveras numret och filerna här som för alla andra. Varje cursor/-gren ska ha en rad under uppdrag med byggare cursor och just sin gren; PR-provet fäller en cursor/-gren utan raden. Att arbetet håller sig inom uppdraget avgör granskaren."
   ],
   "migrationer": [
     {
@@ -34,7 +34,7 @@
       "gren": "codex/koncis-baslinje-20261117",
       "pr": 884,
       "syfte": "Kort startunderlag: spara fem korta svar och låt oberoende steg planeras (K2)",
-      "status": "oppen"
+      "status": "i_drift"
     },
     {
       "nummer": 333,
@@ -42,15 +42,15 @@
       "gren": "claude/l-stadning-333",
       "pr": 886,
       "syfte": "L-städning (K0)",
-      "status": "mergad"
+      "status": "i_drift"
     },
     {
       "nummer": 334,
       "agare": "claude",
       "gren": "claude/mandat-tillagg-334",
-      "pr": null,
-      "syfte": "Mandattillägg: zeus_projektmandat_tillagg och zeus_projekt_mandat_tillater läser båda (K3)",
-      "status": "reserverad"
+      "pr": 894,
+      "syfte": "Mandattillägg: zeus_projektmandat_tillagg och zeus_projekt_mandat_tillater läser båda (K3); Cursor bygger under Tobias ja",
+      "status": "i_drift"
     },
     {
       "nummer": 335,
@@ -94,7 +94,9 @@
       "tests/test_kort_baslinje_*.py",
       "sites-admin/test-kort-baslinje-*.cjs"
     ],
-    "cursor": [],
+    "cursor": [
+      "docs/projekt/polymorphic/**"
+    ],
     "delade": [
       "supabase/migrations/STATUS.json",
       "supabase/migrations/DRIFT_JA.json",
@@ -110,7 +112,7 @@
       "kedjesteg": "K2",
       "byggare": "codex",
       "granskare": "claude",
-      "lage": "PR öppen som utkast; Claude granskar exakt slutversion när Codex anger den. PR:en skriver också scripts/isolerat_prov.py, som ligger i Claudes område; anmält här",
+      "lage": "PR öppen som utkast; Claude granskar exakt slutversion när Codex anger den. PR:en skriver också scripts/isolerat_prov.py, som ligger i Claudes område; anmält här. I samma uppdrag anmäls protokollföring av Tobias beslut om 332 i docs/zeus/AGARBESLUT.md, den delade DRIFT_JA.json och listprovet tests/test_zeus_drift_godkand.py.",
       "gren": "codex/koncis-baslinje-20261117",
       "pr": 884
     },
@@ -130,19 +132,29 @@
       "kedjesteg": "K0",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Mergad i #886 med DRIFT_JA (Tobias \"ja 333\", bundet till sha256 84d45727…, docs/zeus/AGARBESLUT.md). Inte i drift: driftsätts efter 330 och efter att kvittona för 326 och 327 är mergade. Uppföljning hos Claude: titeln på ägarfrågan om byggplan kortas till 180 tecken även utan varning (Qodo på #886); rättas i nästa migration som rör zeus_byggplan_ur_uppdrag",
+      "lage": "Klar: mergad i #886 med DRIFT_JA (Tobias \"ja 333\", bundet till sha256 84d45727…, docs/zeus/AGARBESLUT.md) och i drift sedan 2026-11-18 (zeus-drift-godkand körning 69, efter 330; kvitto i #893). Uppföljning hos Claude: titeln på ägarfrågan om byggplan kortas till 180 tecken även utan varning (Qodo på #886); rättas i nästa migration som rör zeus_byggplan_ur_uppdrag",
       "gren": "claude/l-stadning-333",
       "pr": 886
     },
     {
       "id": "kvitto-326-331",
-      "vad": "Dygnets driftkvitto för 326–331, ingen migration",
+      "vad": "Driftkvitto för 326, 327, 328, 329 och 331 (inte 330), ingen migration",
       "kedjesteg": "K0",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Lokal, ej pushad",
+      "lage": "Klar: mergad i #890. Botens kvitto-PR:er #868, #873, #874, #875 och #879 är stängda med hänvisning dit",
       "gren": "claude/kvitto-326-331",
-      "pr": null
+      "pr": 890
+    },
+    {
+      "id": "kvitto-330-333",
+      "vad": "Driftkvitto för 330 och 333, ingen migration. Driftflödets kvitto (kvittofilerna, supabase/migrations/STATUS.json och kartan) plus bokföringen efter driften: proven för 330 och 333 tål att numret står under i_drift, docs/zeus/KEDJELAGE.md, den här filen, och en rad i den delade filen docs/zeus/IDEKO.md (anmäld här)",
+      "kedjesteg": "K0",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #893 öppen, uppdaterad mot main efter #892. 330 och 333 är i drift sedan 2026-11-18 (zeus-drift-godkand körning 69), avläst med SELECT. Fristående GODKÄNN på exakt 2b30ee06. Tobias 2026-11-18 cirka 17:30: \"Cursor ja till 892 och 893\" (docs/zeus/AGARBESLUT.md): Cursor mergar just den här PR:en efter grön CI på den uppdaterade versionen. Ger ingen stående merge- eller driftroll.",
+      "gren": "zeus-drift-godkand/kvitto-330-333-run-44248170418",
+      "pr": 893
     },
     {
       "id": "k1",
@@ -165,14 +177,84 @@
       "pr": 887
     },
     {
-      "id": "cursor-roll",
-      "vad": "Cursor blir part: roll, reservationer och molnmiljö, ingen migration",
+      "id": "pr-892",
+      "vad": "Cursors konfiguration i repot: .cursor/rules/zeus-workflow.mdc (arbetsregel som pekar på AGENTS.md och styrfilerna) och .cursor/environment.json (miljökontroll utan paket, hemligheter eller nätanrop). Ingen migration, ingen kod som körs i drift",
       "kedjesteg": "K1",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR öppen. Rör AGENTS.md (C-listan), så Tobias mergar",
+      "lage": "Klar: mergad i #892 (squash e78c5210). Tobias 2026-11-18 cirka 17:30: \"Cursor ja till 892 och 893\" (docs/zeus/AGARBESLUT.md). Ja:t gavs efter merge; fristående GODKÄNN och grön CI fanns på slutversionen. Skrivreservationen för .cursor/** i den här PR:en är avslutad med merge.",
+      "gren": "cursor/891-isolerad-konfiguration",
+      "pr": 892
+    },
+    {
+      "id": "projekt-isolering-20261118",
+      "vad": "Ägarbeslut: projekt körs isolerat (Mingle stoppar inte Polymorphic och omvänt); Zeus sköter varje kedja. Protokoll i AGARBESLUT, KEDJELAGE, rättelse i planen och åtgärdsplanen, LESSONS",
+      "kedjesteg": "undantag (riktningsändring / ägarbeslut)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Klar: mergad i #895 (squash 7250fe97).",
+      "gren": "cursor/projekt-isolering-1915",
+      "pr": 895
+    },
+    {
+      "id": "mig-334",
+      "vad": "Mandattillägg, migration 334",
+      "kedjesteg": "K3",
+      "byggare": "claude",
+      "granskare": "codex",
+      "lage": "Installerad genom run 44468004113, självtest 10/10. Advisorvarningen avstämd i #902. Mingles mandattillägg återstår.",
+      "gren": "claude/mandat-tillagg-334",
+      "pr": 894
+    },
+    {
+      "id": "pr-888",
+      "vad": "335: skrivmodeller / nyckelfrågor",
+      "kedjesteg": "M3/M4",
+      "byggare": "claude",
+      "granskare": "codex",
+      "lage": "Parkerad: #888 stängd 2026-11-18 för agent-PR-taket (K3 före). Grenen kvar. Öppna igen restackad.",
+      "gren": "claude/agarfragor-felklassning-335",
+      "pr": 888
+    },
+    {
+      "id": "pr-889",
+      "vad": "Cursor bygger Polymorphic (ägarbeslut 2026-11-19): roll, reservationer, takregel per projekt",
+      "kedjesteg": "K1",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Omskriven efter Tobias beslut 2026-11-19 (Cursor tar Polymorphic, taket gäller per projekt). Öppnas igen när en PR-plats är ledig för Zeus. Rör C-listade filer (AGENTS.md, AUTONOMI.md): Tobias mergar. Rör också .cursor/rules/zeus-workflow.mdc, som reserverades genom pr-892",
       "gren": "claude/cursor-likstalld",
       "pr": 889
+    },
+    {
+      "id": "polymorphic-masterfiler-20261118",
+      "vad": "Tobias: Zeus äger Polymorphic — masterfiler + DNA-baslinje under docs/projekt/polymorphic/; Zeus skall läsa/följa varje gång; ej Hercules. IDEKO 25 startad.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic-styrdokument)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Klar: mergad i #896 (squash 68c4899d). IDEKO 25 startad; P1 fortsätter på cursor/polymorphic-p1-schema-1915.",
+      "gren": "cursor/polymorphic-masterfiler-1915",
+      "pr": 896
+    },
+    {
+      "id": "polymorphic-p1-schema-20261118",
+      "vad": "Polymorphic P1: Schema Registry + JSON Schema-validering under docs/projekt/polymorphic/src/schema/",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Klar: mergad i #899 (squash 6a66a8f4). P1 Schema Registry på main.",
+      "gren": "cursor/polymorphic-p1-schema-1915",
+      "pr": 899
+    },
+    {
+      "id": "cockpit-atgarder-brus-20261119",
+      "vad": "Trimma Åtgärder och väntan: dölj stale mergade PR och okopplade ägarsteg (brus)",
+      "kedjesteg": "undantag (ägarbeslut / Kommandobrygga UX)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #900 öppen. Brus-trim i Åtgärder och väntan.",
+      "gren": "cursor/cockpit-atgarder-brus-1915",
+      "pr": 900
     }
   ]
 }

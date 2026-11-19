@@ -51,7 +51,7 @@ ett flöde i Kommandobryggan, inte i beslutskön.
 
 **Merge som BK-A.** Claude, och senare Zeus verkställare, verifierar och mergar själv när alla villkor håller:
 - CI är grön på exakt head;
-- en oberoende granskare har sagt ACK på den head: för större jobb (definitionen i [ROLLER.md](ROLLER.md)) motparten, alltså en granskare från en annan part och en annan modelleverantör än byggaren (parterna är Claude, Codex och Cursor); för övriga ändringar räcker en fristående granskare utan byggarens kontext (Tobias 2026-11-17, ersätter undantaget från 2026-11-16, se [AGARBESLUT.md](AGARBESLUT.md));
+- en oberoende granskare har sagt ACK på den head: för större jobb (definitionen i [ROLLER.md](ROLLER.md)) motparten, alltså en granskare från en annan leverantör än byggaren (Codex granskar Claude, Claude granskar Codex); för övriga ändringar räcker en fristående granskare utan byggarens kontext (Tobias 2026-11-17, ersätter undantaget från 2026-11-16, se [AGARBESLUT.md](AGARBESLUT.md));
 - ingen skyddsregel (F36) har slagit till;
 - ingen fil i C-listan är ändrad.
 
@@ -214,7 +214,7 @@ Zeus egen cell går aldrig till marknaden: den har inga faser efter Bygge och vi
 Beslutskön får bara frågor i BK-B och BK-C. En BK-A-fråga i kön räknas som ett fel. Den stängs med motiveringen
 "Zeus beslutade", och beslutet loggas i stället.
 
-"Tystnad är aldrig ett ja" gäller för frågor i BK-B och BK-C. Ett BK-A-beslut väntar inte på något svar.
+"Tystnad är aldrig ett ja" gäller för frågor i BK-B och BK-C. Ett BK-A-beslut väntar inte på något svar. Inte heller annat arbete väntar på ett svar från Tobias (2026-11-19): det som inte kräver hans beslut fortsätter enligt planen, och hans beslut krävs fortfarande för drift-ja, C-listans merge, pengar och mandat.
 
 ## Säkerhetsräcken som finns kvar
 

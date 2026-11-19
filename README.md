@@ -1,5 +1,7 @@
 # Project Zeus
 
+> **Korta baslinjer, kandidat 332 (17 november):** fem konkreta svar om byggt, nästa leverans, kund, intäkter och kompletteringar. Oklarheter stoppar beroende steg; oberoende isolerat arbete kan planeras inom befintligt mandat/budget. Byggd och lokalt provad, ej i drift. [Prov och återstående införande](docs/reviews/KORT-STARTUNDERLAG-332-2026-11-17.md).
+
 > **Betaladapter 324 (byggd som 311), kandidat 16 november:** Växeln binder request och försöksnummer till en atomisk reservation/logg-INSERT. Dubbletter och obekräftad avräkning stoppar före nya anrop; V5 får egna försöksnycklar och obetalda skips. Omnumrerad till 324 av Claude (main har 322). Nativeprovet på en Supabase-gren är gjort (RPC-svar, 409 vid replay, 500 vid avvikande avräkning, roller, återställning och ominstallation). Kräver migration 324 före nya Växeln; inget är infört i drift. [Risk, prov och införande](docs/reviews/VAXEL-BETALADAPTER-311-2026-11-14.md).
 
 > **SQL 284 i drift, 11 november:** merge- och installationslarm loggas utan automatiska utredningar. Torrkörning och efterprov 6/6; 26 väntande utredningar avbrutna, 82 ärenden stängda med historiken kvar. Molnet är fortsatt pausat och budgeten 5 000 kr. [Verifierat driftkvitto](docs/reviews/MIGRATION-284-DRIFT-2026-11-11.md).
@@ -235,6 +237,7 @@ Skilj alltid mellan kod på `main`, genomförda migrationer, aktiv worker och ve
 - Överordnad styrregel för vem som beslutar: `docs/zeus/AUTONOMI.md`.
 - Styrande mål och mandat: `docs/ZEUS-UPPDRAG.md`.
 - Installation av projektbygge, publicering och försäljning: `docs/projekt/INSTALLATION.md`.
+- **Polymorphic — Zeus äger bygget:** Zeus skall läsa och följa [`docs/projekt/polymorphic/`](docs/projekt/polymorphic/) varje gång (CLAUDE.md, `dna-schema.ts` v2.0.0, masterfiler). DNA-baslinje P1–P3 ligger där. MVP byggs inte i Hercules. Full produktstart väntar Tobias ja (IDEKO 25).
 - Projektvyns kontrakt: `docs/specs/PROJEKTVY.md`.
 - Modellroller, bygg-/granskningsloop och isolerade projektceller: [`docs/specs/MODELLROLLER-OCH-PROJEKTISOLERING.md`](docs/specs/MODELLROLLER-OCH-PROJEKTISOLERING.md).
 - Vad Zeus kan, nivå för nivå (beskrivet, kodat, testat lokalt, i drift, verifierat i drift): [`docs/KAPACITETSREGISTER.md`](docs/KAPACITETSREGISTER.md).

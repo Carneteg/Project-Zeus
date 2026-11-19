@@ -299,6 +299,7 @@ m322=""
 m325=""
 m326=""
 m328=""
+m332=""
 m333=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -345,6 +346,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 326 (Fable ur koda-stor) kräver 325:s modellval_uppgift och 303; den prövas sist, i en kastbar kopia med 303 och 325
   # (tests/db/fable_326.sh).
   if [ "$(basename "$f")" = "326_fable_bort_koda_stor.sql" ]; then m326="$f"; continue; fi
+  # 332 ändrar baslinjens kontrakt; äldre tester körs först, sedan ett eget isolerat prov med 319/328.
+  if [ "$(basename "$f")" = "332_kort_startunderlag.sql" ]; then m332="$f"; continue; fi
   # 333 (L-städningen och repots CHECK) ersätter funktioner ur 325, 326, 327 och 330 och kräver dem; den prövas därför
   # sist, i en kastbar kopia med 303, 319, 325, 326, 328 och 330 som i drift (tests/db/l_stadning_333.sh).
   if [ "$(basename "$f")" = "333_l_stadning.sql" ]; then m333="$f"; continue; fi
@@ -981,6 +984,11 @@ if [ "$(printf '%s\n' "$a308" | grep -cx 'st308:11/11')" = "2" ] && printf '%s\n
   echo "308: självtest 11/11, återställning, omkörning och självtest 11/11 igen ok"
 else
   echo "308: $a308" >&2; fail=1
+fi
+# 334: mandattillägg (K3). 334 körs i nummerordningen ovan; här: självtest 10/10, återställning till 073:s
+# tillater, idempotent andra återställning, 334 två gånger och självtest igen (tests/db/mandat_tillagg_334.sh).
+if [ -f "$REPO/supabase/migrations/334_mandat_tillagg.sql" ]; then
+  if ! sh "$DIR/mandat_tillagg_334.sh" "$DB"; then echo "prov 334 misslyckades" >&2; fail=1; fi
 fi
 # 309: gamla tekniska larm blir inga ägarfrågor (Tobias 2026-11-13: "Yes to build point 2"). I en kastbar kopia:
 # självtestet, återställningen (309:s text borta ur båda funktionerna, hjälpfunktionen borttagen), en ny körning av
@@ -2195,4 +2203,6 @@ elif ! sh "$DIR/l_stadning_333.sh" "$DB" "$m303" "$m319" "$m325" "$m326" "$m328"
 exit $fail ) >"$PAR/328.log" 2>&1 &
 parallella="$parallella 328:$!"
 parallella_klara
+if [ -z "$m332" ]; then echo "332 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/kort_startunderlag_332.sh" "$DB"; then echo "prov 332 misslyckades" >&2; fail=1; fi
 exit $fail

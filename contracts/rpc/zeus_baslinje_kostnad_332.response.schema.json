@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": [
+    "object",
+    "null"
+  ],
+  "additionalProperties": false,
+  "$id": "https://zeus.contracts/rpc/zeus_baslinje_kostnad_332.response.v1.json",
+  "title": "Bokförd kostnad för ett baslinjeuppdrag; null betyder saknat underlag",
+  "properties": {
+    "budget_sek": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "modell_sek": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "actions_sek": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "summa_sek": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "uppdrag_bokford_sek": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "task_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "modellrader": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "modellrader_vantar": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "budget_sek",
+    "modell_sek",
+    "actions_sek",
+    "summa_sek",
+    "uppdrag_bokford_sek",
+    "task_id",
+    "modellrader",
+    "modellrader_vantar"
+  ]
+}
