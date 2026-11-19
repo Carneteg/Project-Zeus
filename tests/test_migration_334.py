@@ -102,7 +102,11 @@ class Migration334(unittest.TestCase):
         rad = next(m for m in r["migrationer"] if m["nummer"] == 334)
         self.assertEqual(rad["agare"], "claude")
         self.assertEqual(rad["gren"], "claude/mandat-tillagg-334")
-        self.assertIn(rad["status"], ("reserverad", "oppen"))
+        status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
+        if "334" in status["i_drift"]:
+            self.assertEqual(rad["status"], "i_drift")
+        else:
+            self.assertIn(rad["status"], ("reserverad", "oppen", "mergad"))
 
 
 if __name__ == "__main__":

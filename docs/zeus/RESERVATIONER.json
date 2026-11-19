@@ -48,7 +48,7 @@
       "gren": "claude/mandat-tillagg-334",
       "pr": 894,
       "syfte": "Mandattillägg: zeus_projektmandat_tillagg och zeus_projekt_mandat_tillater läser båda (K3); Cursor bygger under Tobias ja",
-      "status": "oppen"
+      "status": "i_drift"
     },
     {
       "nummer": 335,
@@ -197,7 +197,7 @@
       "kedjesteg": "K3",
       "byggare": "claude",
       "granskare": "codex",
-      "lage": "Klar: mergad i #894 (squash 32634a38). Väntar zeus-drift-godkand migration=334.",
+      "lage": "Installerad genom run 44468004113, självtest 10/10. Advisorvarningen avstämd i #902. Mingles mandattillägg återstår.",
       "gren": "claude/mandat-tillagg-334",
       "pr": 894
     },
