@@ -988,6 +988,11 @@ if [ "$(printf '%s\n' "$a308" | grep -cx 'st308:11/11')" = "2" ] && printf '%s\n
 else
   echo "308: $a308" >&2; fail=1
 fi
+# 334: mandattillägg (K3). 334 körs i nummerordningen ovan; här: självtest 10/10, återställning till 073:s
+# tillater, idempotent andra återställning, 334 två gånger och självtest igen (tests/db/mandat_tillagg_334.sh).
+if [ -f "$REPO/supabase/migrations/334_mandat_tillagg.sql" ]; then
+  if ! sh "$DIR/mandat_tillagg_334.sh" "$DB"; then echo "prov 334 misslyckades" >&2; fail=1; fi
+fi
 # 309: gamla tekniska larm blir inga ägarfrågor (Tobias 2026-11-13: "Yes to build point 2"). I en kastbar kopia:
 # självtestet, återställningen (309:s text borta ur båda funktionerna, hjälpfunktionen borttagen), en ny körning av
 # 309, en andra körning (idempotent) och självtestet igen. Båda gångerna ska alla rader vara ok.

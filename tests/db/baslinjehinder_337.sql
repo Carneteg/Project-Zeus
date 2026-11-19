@@ -64,6 +64,23 @@ begin
  jsonb_build_object('project_id',p,'kod','P0001','orsak','private337value secret=not-for-the-issue'),clock_timestamp());
  perform zeus_baslinjehinder_fraga_270(p);
  if exists(select 1 from zeus_baslinjehinder_arenden_337 where project_id=p and orsak like '%private337value%') then raise exception '337 unsanitized reason';end if;
+ -- Exercise the consumer's fallback if the sanitizer contract changes.
+ foreach v in array array[0,1] loop
+  begin
+   execute format(
+    'create or replace function zeus_projektanalys_nekad_orsak_319(p uuid, p_omgang int, p_kod text, p_meddelande text)
+     returns text language sql stable set search_path = public as %L',
+    case when v=0 then 'select null::text' else 'select left(''x'',0)' end
+   );
+   insert into agent_events(task_id,event_type,data,created_at) values(t,'projektanalys_nekad',
+    jsonb_build_object('project_id',p,'kod','P0001'),clock_timestamp());
+   perform zeus_baslinjehinder_fraga_270(p);
+   if not exists(select 1 from zeus_baslinjehinder_arenden_337 where project_id=p
+    and orsak='Analysen avslutades med okänd felorsak.') then raise exception '337 missing fallback reason';end if;
+   raise exception using errcode='Z0337',message='restore_sanitizer';
+  exception when sqlstate 'Z0337' then null;
+  end;
+ end loop;
  select max(version)+1 into v from zeus_promptmallar where namn='projekt_baseline';
  insert into zeus_promptmallar(namn,version,text,sha256,kalla)
  select namn,v,text||E'\nProv337 ändrad mall',encode(sha256(convert_to(text||E'\nProv337 ändrad mall','UTF8')),'hex'),'Prov337 rollback'

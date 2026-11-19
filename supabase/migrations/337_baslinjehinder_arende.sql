@@ -69,10 +69,11 @@ begin
  v_omgang:=coalesce(substring(t.goal from ' omgång ([0-9]{1,9}) mall ')::int,0);
  -- Sanitize through the actual fixed-reason whitelist; never copy model text/error/result into an issue.
  v_reason:=case when e.event_type='projektanalys_nekad' then
- zeus_projektanalys_nekad_orsak_319(p,v_omgang,v_code,e.data->>'orsak')
+ coalesce(nullif(left(zeus_projektanalys_nekad_orsak_319(p,v_omgang,v_code,e.data->>'orsak'),500),''),
+          'Analysen avslutades med okänd felorsak.')
  else 'Analysen avslutades utan sparad rapport; teknisk felsökning krävs.' end;
  insert into zeus_baslinjehinder_arenden_337(project_id,agarsvar_id,task_id,event_id,kod,orsak,kallsignatur)
- values(p,b.id,t.id,e.id,v_code,left(v_reason,500),v_sig)
+ values(p,b.id,t.id,e.id,v_code,v_reason,v_sig)
  on conflict(project_id) do update set
  task_id=excluded.task_id,event_id=excluded.event_id,kod=excluded.kod,orsak=excluded.orsak,
  status=case when zeus_baslinjehinder_arenden_337.kallsignatur<>excluded.kallsignatur
