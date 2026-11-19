@@ -128,9 +128,12 @@ class Migration327(unittest.TestCase):
                             r"(?i)\b(update|insert|delete|alter|drop)\b")
         # Ingen senare migration har en spärr som läser planeringsmålets definition. Undantag: 330 ersätter 327:s egen
         # källkontroll (zeus_byggplan_kalla_327) ordagrant utom raden för kallrepo (tests/test_migration_330.py), och 333
-        # ersätter ägarfrågan och källkontrollen igen med en egen källkontroll först (tests/test_migration_333.py).
+        # ersätter ägarfrågan och källkontrollen igen med en egen källkontroll först (tests/test_migration_333.py). 338
+        # ersätter 333:s självtest ordagrant utom fixturen i test 8, och dess test 6 läser därför zeus_byggplan_ur_uppdrag
+        # i ett självtest, inte i en spärr före ändring (tests/db/nattprov_338.sql).
         for f in sorted((ROOT / "supabase/migrations").glob("[0-9][0-9][0-9]_*.sql")):
-            if int(f.name[:3]) > 230 and f != MIG_FIL and f.name not in ("330_kallrepo_import_las.sql", "333_l_stadning.sql"):
+            if int(f.name[:3]) > 230 and f != MIG_FIL and f.name not in ("330_kallrepo_import_las.sql", "333_l_stadning.sql",
+                                                                           "338_nattprov_fixturer.sql"):
                 t = f.read_text(encoding="utf-8")
                 self.assertNotRegex(t, r"(?i)(pg_get_functiondef|prosrc)[^;]{0,200}zeus_byggplan_(planeringsmal|ur_uppdrag)", f.name)
 
