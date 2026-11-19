@@ -3,27 +3,29 @@
   "samordnare": "claude",
   "agare": [
     "claude",
-    "codex"
+    "codex",
+    "cursor"
   ],
   "regler": [
     "Enda källan för vem som skriver var (Tobias 2026-11-17: \"Claude samordnar + reservationsfil\"). #143 är logg.",
     "Varje pass börjar med att läsa den här filen, i den ordning som AGENTS.md anger (avsnittet \"Gällande ordning från 2026-11-17\").",
-    "Vad provet är och inte är: grenens prefix (claude/, codex/) är en samordningsuppgift, inte en identitet. Båda assistenterna arbetar i samma repo under samma konto, så provet hindrar misstag, inte uppsåt. En ändring av en befintlig migration eller en strykning kräver därför alltid granskning på exakt slutversion, och migrationer kräver ägarens drift-ja enligt DRIFT.md. En PR från en fork räknas aldrig som en part, och i CI räknas en PR vars händelse (GITHUB_EVENT_PATH) inte går att läsa inte heller som en part. Reponamnen i händelsen jämförs utan hänsyn till skiftläge.",
+    "Vad provet är och inte är: grenens prefix (claude/, codex/, cursor/) är en samordningsuppgift, inte en identitet. Claude och Codex arbetar i samma repo under samma konto och Cursor genom sin GitHub-app, så provet hindrar misstag, inte uppsåt. En ändring av en befintlig migration eller en strykning kräver därför alltid granskning på exakt slutversion, och migrationer kräver ägarens drift-ja enligt DRIFT.md. En PR från en fork räknas aldrig som en part, och i CI räknas en PR vars händelse (GITHUB_EVENT_PATH) inte går att läsa inte heller som en part. Reponamnen i händelsen jämförs utan hänsyn till skiftläge.",
     "Ett migrationsnummer reserveras här, på main eller i samma PR som migrationen, innan filen skapas. Nästa lediga nummer: python3 scripts/reservationer.py.",
-    "Samordnaren (claude) för in och ändrar rader. Codex begär ett nummer hos samordnaren eller lägger raden i sin egen PR med samordnaren som granskare.",
-    "Ingen rad som finns på main får tas bort, oavsett ägare; ett nummer som inte ska användas står kvar med status struken. En PR får inte ändra agare eller gren på en rad som den andra parten äger; status, pr och syfte får ändras. En gren utan claude/ eller codex/ äger inga rader. Testet jämför filen i basen (HEAD^1) med PR:ens.",
+    "Samordnaren (claude) för in och ändrar rader. Codex och Cursor begär ett nummer hos samordnaren eller lägger raden i sin egen PR med samordnaren som granskare.",
+    "Ingen rad som finns på main får tas bort, oavsett ägare; ett nummer som inte ska användas står kvar med status struken. En PR får inte ändra agare eller gren på en rad som den andra parten äger; status, pr och syfte får ändras. En gren utan claude/, codex/ eller cursor/ äger inga rader. Testet jämför filen i basen (HEAD^1) med PR:ens.",
     "En krock fälls av testet när PR:en är uppdaterad mot main, vilket krävs före merge enligt grenskyddet på main (strikta obligatoriska kontroller, avläst 2026-11-17). En mergekonflikt i den här filen är ett extra skydd men inte garanterad.",
-    "En PR som lägger till en migration måste ha en rad med just sin gren, och från claude/ eller codex/ en rad där agare är grenens part. Bara driftflödets grenar (zeus-drift-godkand/) prövas enbart mot att numret är reserverat. Samordnaren får reservera ett nummer åt den andra parten (rad utan fil).",
-    "En befintlig migration från 332 får bara ändras eller tas bort från en gren vars part (claude/ eller codex/) är agare i basens rad, så att ägaren kan rätta från en uppföljningsgren. Andra grenar, driftflödets inräknade, ändrar eller tar inte bort befintliga migrationer. En migrationsfil tas bara bort om raden samtidigt står som struken; ett namnbyte räknas som borttagen plus tillagd.",
+    "En PR som lägger till en migration måste ha en rad med just sin gren, och från claude/, codex/ eller cursor/ en rad där agare är grenens part. Bara driftflödets grenar (zeus-drift-godkand/) prövas enbart mot att numret är reserverat. Samordnaren får reservera ett nummer åt den andra parten (rad utan fil).",
+    "En befintlig migration från 332 får bara ändras eller tas bort från en gren vars part (claude/, codex/ eller cursor/) är agare i basens rad, så att ägaren kan rätta från en uppföljningsgren. Andra grenar, driftflödets inräknade, ändrar eller tar inte bort befintliga migrationer. En migrationsfil tas bara bort om raden samtidigt står som struken; ett namnbyte räknas som borttagen plus tillagd.",
     "Vad testet inte prövar: migrationer under 332 (de skyddas av granskningen, C-listan och driftflödet), och att radens ägare byter namn på sin egen migration inom samma nummer. Ett sådant namnbyte blir grönt, eftersom det räknas som en ändring av numret, och kräver granskning på exakt slutversion som andra ändringar.",
     "Status struken sätts bara av radens ägare (grenens part är agare i basens rad); grenar utan part, driftflödets inräknade, stryker inte. En rad som står som mergad eller i_drift stryks aldrig och dess fil tas aldrig bort; skulle det behövas krävs Tobias beslut och en ändring av den här regeln i en egen PR. Övriga statusbyten följer ordningen nedan och får göras av vilken part som helst, så att samordnaren kan föra läget.",
     "Statusbyten följer en fast ordning, prövad mot basens rad: reserverad och oppen byts fritt sinsemellan; från reserverad eller oppen får raden gå framåt till mergad eller i_drift (bokföringen kan komma i efterhand) eller bli struken (bara av ägaren); mergad får bara gå till i_drift; i_drift och struken är slutlägen. Oförändrad status är alltid tillåten.",
     "En migrationsfil från 332 ska ha ett namn som driftflödet godtar: tre siffror, understreck, gemener, siffror och understreck, .sql.",
     "Ett nummer används aldrig igen och finns i högst en fil. Ett struket nummer står kvar med status struken.",
     "Filer som hör till en reserverad migration (samma nummer i namnet: återställning, självtest, test) följer migrationens ägare, även inom den andres område.",
-    "Mönster under olika ägare får inte överlappa. delade är ett uttryckligt undantag som går före ägarmönstren: exakta filsökvägar utan jokertecken, som båda får skriva; samma sökväg står inte ordagrant hos en ägare. Den som ändrar en delad fil anmäler det i uppdrag.",
+    "Mönster under olika ägare får inte överlappa. delade är ett uttryckligt undantag som går före ägarmönstren: exakta filsökvägar utan jokertecken, som alla parter får skriva; samma sökväg står inte ordagrant hos en ägare. Den som ändrar en delad fil anmäler det i uppdrag.",
     "En fil som inte täcks av något mönster, eller som ligger i den andres område, skrivs bara efter anmälan i uppdrag.",
-    "Status för migrationer: reserverad, oppen (PR öppen), mergad, i_drift, struken."
+    "Status för migrationer: reserverad, oppen (PR öppen), mergad, i_drift, struken.",
+    "Cursor är part från 2026-11-18 och bygger Polymorphic (Tobias 2026-11-19: \"låt Cursor ta Polymorphic\", se docs/zeus/AGARBESLUT.md och docs/zeus/ROLLER.md). Grenprefixet är cursor/ och skrivområdet är docs/projekt/polymorphic/**. Cursor skriver inte i Zeus plattform, Mingle eller någon annan parts område, har ingen samordnings-, merge- eller driftroll och granskar inte Zeus. Behöver Polymorphic en ändring i Zeus plattform (migration, grind, Växeln) reserveras numret och filerna här som för alla andra. Varje cursor/-gren ska ha en rad under uppdrag med byggare cursor och just sin gren; PR-provet fäller en cursor/-gren utan raden. Att arbetet håller sig inom uppdraget avgör granskaren."
   ],
   "migrationer": [
     {
@@ -91,6 +93,9 @@
       "tests/test_baslinje_*.py",
       "tests/test_kort_baslinje_*.py",
       "sites-admin/test-kort-baslinje-*.cjs"
+    ],
+    "cursor": [
+      "docs/projekt/polymorphic/**"
     ],
     "delade": [
       "supabase/migrations/STATUS.json",
@@ -213,11 +218,11 @@
     },
     {
       "id": "pr-889",
-      "vad": "Cursor likställd med Codex",
+      "vad": "Cursor bygger Polymorphic och Zeus fördelar och följer upp (ägarbeslut 2026-11-19): roll, reservationer, takregel per projekt",
       "kedjesteg": "K1",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Parkerad: #889 stängd 2026-11-18 för agent-PR-taket (K3 före). Grenen kvar. Öppna igen restackad.",
+      "lage": "Öppnas igen 2026-11-19 efter Tobias beslut samma dag (Cursor tar Polymorphic, taket gäller per projekt, Zeus fördelar och följer upp så att projekten kan arbeta dygnet runt). Rör C-listade filer (AGENTS.md, AUTONOMI.md, ROLLER.md): Tobias mergar. Anmält utanför Claudes område: .cursor/rules/zeus-workflow.mdc (reserverad genom pr-892), docs/plan/ANDA-TILL-ANDA-2026-11-17.md (R1), .github/pull_request_template.md, docs/zeus/AUTONOMI.md, docs/zeus/ROLLER.md och AGENTS.md.",
       "gren": "claude/cursor-likstalld",
       "pr": 889
     },
