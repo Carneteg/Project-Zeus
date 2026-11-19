@@ -86,11 +86,16 @@ class PolymorphicP1Schema(unittest.TestCase):
         self.assertIn("TRANSITION_ITEM", js)
         self.assertIn("EXPRESSION_ITEM", js)
         self.assertIn("PROJECTION_ITEM", js)
-        self.assertIn('required: ["id", "from", "to", "allowedRoles"]', js)
+        self.assertIn(
+            'required: ["id", "from", "to", "allowedRoles", "guards"]', js
+        )
         reg = (SCHEMA / "schema-registry.ts").read_text(encoding="utf-8")
         self.assertIn('requireArray(tr, "allowedRoles"', reg)
+        self.assertIn('requireArray(tr, "guards"', reg)
         self.assertIn('requireString(g, "kind"', reg)
         self.assertIn('requireString(p, "type"', reg)
+        smoke = (SCHEMA / "schema-registry.smoke.ts").read_text(encoding="utf-8")
+        self.assertIn("transitions without guards key", smoke)
 
 
 if __name__ == "__main__":

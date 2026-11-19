@@ -220,6 +220,14 @@ export class SemanticCompiler {
             });
             return;
           }
+          if (!Array.isArray(tr.guards)) {
+            issues.push({
+              code: "DNA_SCHEMA_INVALID",
+              message: `transitions[${tIdx}].guards must be an array`,
+              path: `${tPath}/guards`,
+            });
+            return;
+          }
           if (!options.has(tr.from) || !options.has(tr.to)) {
             issues.push({
               code: "DNA_SCHEMA_INVALID",
@@ -269,12 +277,37 @@ export class SemanticCompiler {
     const bridgeIds = new Set(dna.bridges.map((b) => b.id));
     dna.pulses.forEach((pulse, pIdx) => {
       const pPath = `/pulses/${pIdx}`;
+      if (pulse == null || typeof pulse !== "object") {
+        issues.push({
+          code: "DNA_SCHEMA_INVALID",
+          message: `pulses[${pIdx}] must be an object`,
+          path: pPath,
+        });
+        return;
+      }
+      if (!pulse.trigger || typeof pulse.trigger !== "object") {
+        issues.push({
+          code: "DNA_SCHEMA_INVALID",
+          message: `pulses[${pIdx}].trigger must be an object`,
+          path: `${pPath}/trigger`,
+        });
+        return;
+      }
       if (pulse.trigger.targetEntityId && !entityMap.has(pulse.trigger.targetEntityId)) {
         issues.push({
           code: "DNA_REF_NOT_FOUND",
           message: `Pulse targetEntityId '${pulse.trigger.targetEntityId}' not found.`,
           path: `${pPath}/trigger/targetEntityId`,
         });
+      }
+
+      if (!Array.isArray(pulse.guards) || !Array.isArray(pulse.mutations) || !Array.isArray(pulse.emits)) {
+        issues.push({
+          code: "DNA_SCHEMA_INVALID",
+          message: `pulses[${pIdx}] requires guards, mutations and emits arrays`,
+          path: pPath,
+        });
+        return;
       }
 
       pulse.guards.forEach((g, gIdx) => {
@@ -364,6 +397,14 @@ export class SemanticCompiler {
 
     // 7. Validera Linser rekursivt (AT-05, AT-16)
     const validateLens = (lens: DNAWorkspace["lenses"][number], path: string, depth: number) => {
+      if (lens == null || typeof lens !== "object") {
+        issues.push({
+          code: "DNA_SCHEMA_INVALID",
+          message: `Lens at ${path} must be an object`,
+          path,
+        });
+        return;
+      }
       if (depth > 3) {
         issues.push({
           code: "DNA_SCHEMA_INVALID",
@@ -378,7 +419,23 @@ export class SemanticCompiler {
           path: `${path}/bindEntityId`,
         });
       }
+      if (!Array.isArray(lens.projections)) {
+        issues.push({
+          code: "DNA_SCHEMA_INVALID",
+          message: `Lens projections must be an array`,
+          path: `${path}/projections`,
+        });
+        return;
+      }
       lens.projections.forEach((proj, prIdx) => {
+        if (proj == null || typeof proj !== "object") {
+          issues.push({
+            code: "DNA_SCHEMA_INVALID",
+            message: `projections[${prIdx}] must be an object`,
+            path: `${path}/projections/${prIdx}`,
+          });
+          return;
+        }
         if (proj.bindPropertyId && !propertyIndex.has(proj.bindPropertyId)) {
           issues.push({
             code: "DNA_REF_NOT_FOUND",

@@ -381,18 +381,16 @@ export function validateStructure(raw: unknown): ValidationIssue[] {
               requireString(tr, "from", `${tPath}/from`, issues);
               requireString(tr, "to", `${tPath}/to`, issues);
               requireArray(tr, "allowedRoles", `${tPath}/allowedRoles`, issues);
-              if ("guards" in tr) {
-                requireArray(tr, "guards", `${tPath}/guards`, issues);
-                if (Array.isArray(tr["guards"])) {
-                  validateArrayItems(
-                    tr["guards"] as unknown[],
-                    `${tPath}/guards`,
-                    issues,
-                    (g, gPath) => {
-                      requireString(g, "kind", `${gPath}/kind`, issues);
-                    },
-                  );
-                }
+              requireArray(tr, "guards", `${tPath}/guards`, issues);
+              if (Array.isArray(tr["guards"])) {
+                validateArrayItems(
+                  tr["guards"] as unknown[],
+                  `${tPath}/guards`,
+                  issues,
+                  (g, gPath) => {
+                    requireString(g, "kind", `${gPath}/kind`, issues);
+                  },
+                );
               }
             },
           );

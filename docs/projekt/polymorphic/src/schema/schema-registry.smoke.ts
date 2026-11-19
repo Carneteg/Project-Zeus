@@ -171,6 +171,30 @@ function assertNoCrashInvalid(
   );
   assertNoCrashInvalid(
     emptyWorkspace({
+      stateMachines: [
+        {
+          id: "sm1",
+          name: "S",
+          bindEntityId: "e1",
+          bindEnumPropertyId: "p1",
+          initialState: "a",
+          transitions: [
+            {
+              id: "t1",
+              from: "a",
+              to: "b",
+              allowedRoles: [],
+              // guards intentionally omitted
+            },
+          ],
+        },
+      ],
+    }),
+    "/stateMachines/0/transitions/0/guards",
+    "transitions without guards key",
+  );
+  assertNoCrashInvalid(
+    emptyWorkspace({
       pulses: [
         {
           id: "pu1",

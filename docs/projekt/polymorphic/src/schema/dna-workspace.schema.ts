@@ -114,7 +114,7 @@ const EXPRESSION_ITEM = {
 
 const TRANSITION_ITEM = {
   type: "object",
-  required: ["id", "from", "to", "allowedRoles"],
+  required: ["id", "from", "to", "allowedRoles", "guards"],
   properties: {
     id: { type: "string", minLength: 1 },
     from: { type: "string", minLength: 1 },
