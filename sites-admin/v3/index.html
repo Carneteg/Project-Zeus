@@ -11586,8 +11586,11 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
   let ansvarig=m?.ansvarig||'Zeus',nasta=m?.nasta||'Zeus säkerställer versionsbundet underlag och stämmer av beslutskön.';
   let knapp=null,saknas=false;
   if(!fresh||fel.length){
+   // Mergade PR utan färskt underlag är historikbrus — inte triage (Tobias 2026-11-19).
+   if(r.pr_lage==='mergad')continue;
    const kändVäntan=!m&&!fel.length&&r.lage==='vantar'&&/granskning/i.test(r.vantar_pa||'');
-   grupp=m?.granskning&&m.granskning!=='klar'||kändVäntan?'vantar':'kommande';
+   // Öppna PR med inaktuellt underlag hör till Zeus-väntan, inte "kommande beslut".
+   grupp='vantar';
    blockerare=kändVäntan?r.vantar_pa+' · detaljerat underlag saknas':!fresh?'Underlaget saknas, är inaktuellt eller gäller en annan kodversion':'Källor kunde inte läsas fullständigt';
    ansvarig='Zeus';nasta='Läs om och verifiera källorna. Inget nytt svar krävs innan underlaget är klart.';
   }else if(grupp==='lost'){
@@ -11612,13 +11615,8 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
     {text:'Granskning '+(m?.granskning||'okänd'),url:m&&ckAtgardLank(m.granskning_url,r.pr,'review')}],
    tid:m?.kontrollerad_at||r.synkad_at,head:r.head_sha});
  }
- // Ägarberoende steg utan en maskinell koppling till beslutskön är kommande,
- // aldrig en gissad Ja-knapp eller ett bevis på att kön är tom.
- for(const r of arbete.filter(x=>x.typ==='steg'&&x.lage!=='klar'&&x.ansvarig==='tobias')){
-  grupper.kommande.push({id:'steg-'+r.nyckel,rubrik:r.sak,ansvarig:'Zeus',blockerare:'Steget saknar verifierad koppling till ett svarbart beslut',
-   konsekvens:r.vantar_pa||'Steget väntar på avstämt underlag.',nasta:r.nasta||'Zeus säkerställer underlag och giltiga tidigare godkännanden.',
-   knapp:null,saknas:true,bevis:[{text:'Arbetsläge · '+r.nyckel,url:null}],tid:r.synkad_at});
- }
+ // Ägarsteg utan beslutskoppling syns inte i triage (Tobias 2026-11-19: brus).
+ // Zeus kopplar dem i arbetsläget/beslutskön innan de blir svarbara.
  // Verkliga beslut utan PR behålls. En köpost för en PR utan arbetsrad får inte
  // bli tyst noll eller svarbar utan granskning: Zeus får ett avstämningsbehov.
  for(const b of ko||[]){
