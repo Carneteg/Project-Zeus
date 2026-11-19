@@ -13,7 +13,7 @@ do $source337$ begin
 end $source337$;
 do $helpers337$ begin
  if to_regprocedure('public.zeus_baslinjehinder_signatur_337()') is not null and not exists(select 1 from pg_proc where oid=to_regprocedure('public.zeus_baslinjehinder_signatur_337()') and md5(prosrc)='1aa4cf93a79d3f16c9f87a8d2c0a16f6' and proacl::text='{postgres=X/postgres}' and pg_get_userbyid(proowner)='postgres' and not prosecdef and proconfig=array['search_path=public']) then raise exception '337 unknown helper zeus_baslinjehinder_signatur_337()'; end if;
- if to_regprocedure('public.zeus_baslinjehinder_arende_337(uuid)') is not null and not exists(select 1 from pg_proc where oid=to_regprocedure('public.zeus_baslinjehinder_arende_337(uuid)') and md5(prosrc)='574c5b9096447548d1cf6933c7b5325e' and proacl::text='{postgres=X/postgres}' and pg_get_userbyid(proowner)='postgres' and not prosecdef and proconfig=array['search_path=public']) then raise exception '337 unknown helper zeus_baslinjehinder_arende_337(uuid)'; end if;
+ if to_regprocedure('public.zeus_baslinjehinder_arende_337(uuid)') is not null and not exists(select 1 from pg_proc where oid=to_regprocedure('public.zeus_baslinjehinder_arende_337(uuid)') and md5(prosrc)='eeac6ce29720b82031d4809cecd66572' and proacl::text='{postgres=X/postgres}' and pg_get_userbyid(proowner)='postgres' and not prosecdef and proconfig=array['search_path=public']) then raise exception '337 unknown helper zeus_baslinjehinder_arende_337(uuid)'; end if;
 end $helpers337$;
 do $table337$ begin
  if to_regclass('public.zeus_baslinjehinder_arenden_337') is not null then
@@ -55,8 +55,11 @@ begin
  -- Caller holds the project's row lock. A prior executed YES is evidence, not a new approval.
  select * into b from zeus_agarbeslut where project_id=p and bunt like 'baslinjehinder270:'||p||':%'
  and status='verkstalld' and svar='ja' and verkstalld_at is not null
- order by verkstalld_at,id limit 1;
+ order by verkstalld_at desc,id desc limit 1;
  if not found then return false; end if;
+ -- A saved report ends this approval's retry cycle, even after Adjust.
+ if exists(select 1 from zeus_projektanalys where project_id=p
+           and skapad_at>=coalesce(b.besvarad_at,b.verkstalld_at)) then return false; end if;
  select * into t from agent_tasks where goal like '[TEXTLÄGE] [PROJEKTANALYS '||p||']%'
  and status in ('completed','failed','cancelled') and created_at>=coalesce(b.besvarad_at,b.verkstalld_at)
  order by coalesce(completed_at,created_at) desc,created_at desc,id desc limit 1;
@@ -75,14 +78,14 @@ begin
  insert into zeus_baslinjehinder_arenden_337(project_id,agarsvar_id,task_id,event_id,kod,orsak,kallsignatur)
  values(p,b.id,t.id,e.id,v_code,v_reason,v_sig)
  on conflict(project_id) do update set
- task_id=excluded.task_id,event_id=excluded.event_id,kod=excluded.kod,orsak=excluded.orsak,
+ agarsvar_id=excluded.agarsvar_id,task_id=excluded.task_id,event_id=excluded.event_id,kod=excluded.kod,orsak=excluded.orsak,
  status=case when zeus_baslinjehinder_arenden_337.kallsignatur<>excluded.kallsignatur
  and zeus_baslinjehinder_arenden_337.task_id=excluded.task_id then 'redo_for_omprov' else 'oppen' end,
  uppdaterad_at=clock_timestamp()
- where (zeus_baslinjehinder_arenden_337.task_id,zeus_baslinjehinder_arenden_337.event_id,
+ where (zeus_baslinjehinder_arenden_337.agarsvar_id,zeus_baslinjehinder_arenden_337.task_id,zeus_baslinjehinder_arenden_337.event_id,
  zeus_baslinjehinder_arenden_337.kod,zeus_baslinjehinder_arenden_337.orsak,
  zeus_baslinjehinder_arenden_337.status) is distinct from
- (excluded.task_id,excluded.event_id,excluded.kod,excluded.orsak,
+ (excluded.agarsvar_id,excluded.task_id,excluded.event_id,excluded.kod,excluded.orsak,
  case when zeus_baslinjehinder_arenden_337.kallsignatur<>excluded.kallsignatur
  and zeus_baslinjehinder_arenden_337.task_id=excluded.task_id then 'redo_for_omprov' else 'oppen' end);
  -- Keep the original signature until a genuinely new attempt: changed policy does not silently spend money.

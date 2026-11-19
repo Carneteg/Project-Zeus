@@ -98,3 +98,7 @@ Claudes läsning, inte Tobias ord: svaren motsvarar för Mingle kategorierna 1 (
 ## 2026-11-18: övertagande av337
 
 Tobias ord i Codex-chatten: ”jag vill att du tar över 337 då claude är kvotstoppad tills imon”. Codex övertar bygget av337 och dess test/återställning. Det är inget merge- eller drift-ja och ändrar inga andra roller.337 var ännu inte reserverad eller pushad vid övertagandet.
+
+## 2026-11-19: merge och drift för #897
+
+Tobias ord i Codex-chatten: ”du har mitt godkännande av merge och drift ja.” Beslutet gavs för #897 på `f12403d4d7f3ba5f0eb9ac2882b121b769fa6271`. Drift-ja avser SQL med sha256 `ebc3e123673e4247a63a8dc331e8150a2f283b341620de36049e351d5a0aa696`. Därefter rättades fyndet om en förbrukad baslinjebeställning. Nytt drift-ja behövs för den ändrade SQL-filen.

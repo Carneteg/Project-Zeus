@@ -90,12 +90,22 @@ begin
  if (select count(*) from zeus_agarbeslut where project_id=p)<>n then raise exception '337 template change silently asked again';end if;
  -- An actual saved report must receive its ordinary Proceed question, never a missing-report question.
  perform set_config('zeus.forstaelse_fn','1',true);
- insert into zeus_projektanalys(project_id,version,omgang,mall_version,status,rapport,framtid,gap,intakt_db,citat)
- values(p,1,2,v,'vantar_svar','{}','{}','[]','{}',1) returning id into a;
+ insert into zeus_projektanalys(project_id,version,omgang,mall_version,status,rapport,framtid,gap,intakt_db,citat,skapad_at)
+ values(p,1,2,v,'vantar_svar','{}','{}','[]','{}',1,clock_timestamp()) returning id into a;
  perform set_config('zeus.forstaelse_fn','',true);
  b:=zeus_baslinjehinder_fraga_270(p);
  if b is null or not exists(select 1 from zeus_projektanalys where id=a and agarbeslut_id=b) then raise exception '337 saved report blocked';end if;
  if not exists(select 1 from zeus_baslinjehinder_arenden_337 where project_id=p and status='lost') then raise exception '337 issue not closed after saved report';end if;
+ -- A later failed replacement must prompt the owner after the earlier report used up the yes.
+ perform set_config('zeus.forstaelse_fn','1',true);
+ update zeus_projektanalys set status='justeras' where id=a;
+ update zeus_projekt_underlag_ko set begaran=3,omgang=3 where project_id=p;
+ insert into agent_tasks(goal,workspace_id,status,created_at,completed_at)
+ values('[TEXTLÄGE] [PROJEKTANALYS '||p||'] omgång 3 mall '||v||' Prov337',ws,'failed',clock_timestamp(),clock_timestamp());
+ perform set_config('zeus.forstaelse_fn','',true);
+ b:=zeus_baslinjehinder_fraga_270(p);
+ if not exists(select 1 from zeus_agarbeslut where id=b and status='vantar' and bunt='baslinjehinder270:'||p||':3')
+ then raise exception '337 old yes suppressed the next baseline question';end if;
  if exists(select 1 from pg_proc x cross join(values('anon'),('authenticated'),('service_role'))r(n)
  where x.proname in('zeus_baslinjehinder_arende_337','zeus_baslinjehinder_signatur_337') and has_function_privilege(r.n,x.oid,'execute')) then raise exception '337 exposed helper';end if;
  if has_table_privilege('anon','zeus_baslinjehinder_arenden_337','select') or has_table_privilege('service_role','zeus_baslinjehinder_arenden_337','insert') then raise exception '337 exposed write';end if;
