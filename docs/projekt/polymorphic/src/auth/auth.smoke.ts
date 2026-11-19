@@ -19,11 +19,12 @@ import {
 } from "./authz";
 import { resolveCapabilities } from "./capabilities";
 import {
+  authorizeEdgeRead,
   authorizeNodeRead,
   type RelationFact,
 } from "./data-policy-evaluator";
 import { acceptStreamGeneration, switchPersona } from "./persona";
-import type { Principal } from "./principal";
+import { requirePrincipal, type Principal } from "./principal";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -312,7 +313,45 @@ function workspace(
   assert(!stale.allowed, "stale generation discarded");
   const ok = acceptStreamGeneration(switched.principal!, 2);
   assert(ok.allowed, "current generation accepted");
+  const nanGen = acceptStreamGeneration(switched.principal!, Number.NaN);
+  assert(!nanGen.allowed, "NaN generation must be denied");
   console.log("AT-23 OK");
+}
+
+// --- Edge endpoint entityId must match edge definition ---
+{
+  const capsA = resolveCapabilities(["role_kund_a"], roles);
+  const ctx = { capabilities: capsA, relations: relationsForA };
+  const edge = {
+    edgeId: "edge_1",
+    fromEntityId: "ent_booking",
+    toEntityId: "ent_message",
+  };
+  const mismatch = authorizeEdgeRead(
+    policies,
+    edge,
+    { nodeId: "node_b1", entityId: "ent_message" }, // wrong entity on from
+    { nodeId: "node_msg_a", entityId: "ent_message" },
+    ctx,
+  );
+  assert(!mismatch.allowed, "entityId mismatch on edge from must deny");
+  assert(mismatch.code === "POLICY_DENIED", mismatch.code);
+  console.log("Edge entity match OK");
+}
+
+// --- Principal memberships must be an array ---
+{
+  const bad = {
+    subject: "x",
+    tenantId: TENANT_A,
+    sessionId: "s",
+    streamGeneration: 1,
+    memberships: null as unknown as Principal["memberships"],
+  };
+  const d = requirePrincipal(bad);
+  assert(!d.allowed, "null memberships must deny");
+  assert(d.code === "AUTH_REQUIRED", d.code);
+  console.log("Principal shape OK");
 }
 
 // --- Audit append-only + audit:read ---

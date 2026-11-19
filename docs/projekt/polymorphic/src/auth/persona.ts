@@ -98,16 +98,11 @@ export function acceptStreamGeneration(
   principal: Principal,
   messageGeneration: number,
 ): AuthDecision {
-  if (messageGeneration < principal.streamGeneration) {
+  // Use !== so NaN cannot slip past both < and > comparisons.
+  if (messageGeneration !== principal.streamGeneration) {
     return deny(
       "STALE_STREAM_GENERATION",
-      "Message generation older than principal streamGeneration",
-    );
-  }
-  if (messageGeneration > principal.streamGeneration) {
-    return deny(
-      "STALE_STREAM_GENERATION",
-      "Message generation ahead of principal streamGeneration",
+      "Message generation does not match principal streamGeneration",
     );
   }
   return { allowed: true };

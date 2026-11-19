@@ -167,6 +167,22 @@ export function authorizeEdgeRead(
   toNode: NodeSubject,
   ctx: PolicyEvalContext,
 ): AuthDecision {
+  // Callers must not swap entity types onto edge endpoints (policy bypass).
+  if (fromNode.entityId !== edge.fromEntityId) {
+    return deny(
+      "POLICY_DENIED",
+      "Edge fromNode entityId mismatch",
+      `edge:${edge.edgeId}/from`,
+    );
+  }
+  if (toNode.entityId !== edge.toEntityId) {
+    return deny(
+      "POLICY_DENIED",
+      "Edge toNode entityId mismatch",
+      `edge:${edge.edgeId}/to`,
+    );
+  }
+
   // Edge readable only if both endpoints are readable under policy.
   const fromDec = authorizeNodeRead(policies, fromNode, ctx);
   if (!fromDec.allowed) {

@@ -69,6 +69,9 @@ export function requirePrincipal(
   if (!principal.tenantId) {
     return deny("AUTH_REQUIRED", "Principal tenantId required");
   }
+  if (!Array.isArray(principal.memberships)) {
+    return deny("AUTH_REQUIRED", "Principal memberships must be an array");
+  }
   return allow();
 }
 
