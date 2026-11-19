@@ -103,6 +103,17 @@ Tid i svensk tid. Orden är hämtade ur Tobias chatt med Claude. Raderna gäller
 | 16:02 | "Jag skulle säga att max 3 PR regeln PR gäller per projekt och inte totalt. Så 3 för Zeus och 3 för Polymorphic etc et . Viktigt att man inte fastnar på något i väntan på mitt svar utan att man fortsätter bygga enligt ZEUS instruktioner." | Högst tre öppna agent-PR:er per projekt: Zeus, Mingle, Polymorphic och kommande projekt. En PR räknas till det projekt den flyttar. Ingen väntar på Tobias svar med annat arbete; arbete som inte kräver hans beslut fortsätter enligt planen. Hans beslut krävs fortfarande för drift-ja, C-listans merge, pengar och mandat | Merga #889 |
 | 16:10 | "Tillse och säkerställ att zeus förstår sin roll att fördela och följa upp och tillse att alla projekten kan arbeta 24h med tillgängliga AI modeller." | Zeus roll står i [`ROLLER.md`](ROLLER.md), avsnittet "Zeus fördelar och följer upp": Zeus fördelar arbetet mellan projekten och de tillgängliga modellerna, följer upp varje stoppad del och ser till att inget projekt står still utan att något händer eller en fråga ställs. Genomförs i databasen genom en ny migration för uppföljning av stoppade byggdelar (byggs nu; numret reserveras i dess PR) och spår 2 i planen (fler modeller i arbete). Ger inga nya pengar och inget nytt mandat | Höjt molntak för arbete dygnet runt (i dag 100 kr per månad), när Claude har ett räknat förslag; drift-ja för den migrationen |
 
+## 2026-11-19 kväll: merge och drift
+
+Tid i svensk tid. Ett och samma meddelande till Claude, cirka 21:14, svar på Claudes lista över vad som väntade på Tobias. Raderna gäller direkt; ingen av dem väntar på att #889 mergas.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 21:14 | "901 godkänd." | Claude mergar [#901](https://github.com/Carneteg/Project-Zeus/pull/901) (migration 338) på exakt version när obligatorisk CI är grön. | – |
+| 21:14 | "Ja 338" | Drift-ja för migration 338, bundet till SQL-filens sha256 `2ced1cfaf28521a0fbe5af5a92c586ad4e1e64e8d579ccd350e1454ec2cd4030` och återställningens `806e1cb6749b00109826502e662fda2f3ced698062ea01079080a0e28882ce85`. Införs i `supabase/migrations/DRIFT_JA.json` i #901. Ändras någon av filerna gäller ja:t inte den nya filen. | – |
+| 21:14 | "335 är okey granskningsmässigt sett." | Granskningen av migration 335 räcker som den är. Codex motpartsgranskning krävs inte för [#888](https://github.com/Carneteg/Project-Zeus/pull/888); det är ett undantag från regeln 2026-11-17 ("Codex för större jobb") och gäller bara #888. Drift-ja:t från 2026-11-18 ("888 du har mitt drift ja", SQL `8b4bd9c8…`) gäller oförändrat. Claude mergar #888 efter grön CI och driftsätter 335. | – |
+| 21:14 | "889 och 904, du mergar." | Claude mergar [#889](https://github.com/Carneteg/Project-Zeus/pull/889) och [#904](https://github.com/Carneteg/Project-Zeus/pull/904), som rör C-listade sökvägar, när obligatorisk CI är grön på exakt version. Ja:t gäller bara de två PR:erna. | När #904 är på main: kryssa i mandaten för Mingle under Styrning och tryck "Lägg till mandat". |
+
 ## Öppet hos Tobias
 
 - Mingles mandattillägg återstår efter driftavstämningen för 334 i #902.
