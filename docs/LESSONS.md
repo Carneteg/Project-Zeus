@@ -1,3 +1,5 @@
+2026-11-18, Polymorphic P1 (Tobias ja ideko25): Schema Registry + JSON Schema under docs/projekt/polymorphic/src/schema/; strukturvalidering före SemanticCompiler. Nästa P2 auth. RESERVATIONER.byggare är bara claude|codex (Cursor-arbete under samordnaren).
+
 # Lessons ledger
 
 2026-11-18, Polymorphic — Zeus äger (Tobias): Zeus bygger Polymorphic och skall
