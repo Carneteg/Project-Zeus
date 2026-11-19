@@ -237,9 +237,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #899 öppen. P1 Schema Registry + JSON Schema.",
+      "lage": "Klar: mergad i #899 (squash 6a66a8f4). P1 Schema Registry på main.",
       "gren": "cursor/polymorphic-p1-schema-1915",
       "pr": 899
+    },
+    {
+      "id": "cockpit-atgarder-brus-20261119",
+      "vad": "Trimma Åtgärder och väntan: dölj stale mergade PR och okopplade ägarsteg (brus)",
+      "kedjesteg": "undantag (ägarbeslut / Kommandobrygga UX)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #900 öppen. Brus-trim i Åtgärder och väntan.",
+      "gren": "cursor/cockpit-atgarder-brus-1915",
+      "pr": 900
     }
   ]
 }
