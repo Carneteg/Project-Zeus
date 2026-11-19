@@ -1,15 +1,16 @@
 -- 339: fixtur som efterliknar driftens stopp 2026-11-19 (lästa med SELECT), bara i en kastbar kopia
 -- (tests/db/stopp_339.sh). Inga nycklar, inga anrop utåt; nycklarna är 190:s provnycklar och 279:s provbevis.
 --   P: som Polymorphic plan v5, sekventiell (inga beror_pa), del 1 koda-stor: tre underkända försök med
---      anthropic/claude-sonnet-5-5 (ci_rod) och 251:s utredningsorder med moonshot/kimi-k3 (miljö), stoppad när
---      ägaren avfärdade uppdraget.
+--      anthropic/claude-sonnet-5-5 (ci_rod) och 251:s utredningsorder med moonshot/kimi-k3 (miljö; 251:s räkning 1 för
+--      delen, som i drift), stoppad när ägaren avfärdade uppdraget. Som i drift utan godkänd baslinje (inskriven med
+--      förplanen, ingen Proceed), och stoppvaktens fråga "inget nästa steg" väntar (ställd för 25 timmar sedan).
 --   Z: som Zeus egen cell plan v5 med beror_pa (4 beror på 3, 5 på 4): del 1 godkänd; del 2 tre försök med
 --      anthropic/claude-sonnet-5-5 och ägarens modellval (som 346), stoppad; del 3 moonshot/kimi-k3, stoppad.
 --   Q: plan med beror_pa (3 beror på 1), del 1 stoppad (anthropic, koda-liten): del 2 är oberoende.
 --   S: godkänd plan utan order, inget har hänt på två dygn (stillastående).
 --   F: godkänd plan, skapad nyss (inte stillastående).
---   R: stoppad del med en väntande fråga om delen ("Byggorder stoppad").
--- Stoppvaktens fråga "inget nästa steg" (208) besvarades för P, Z, S och F för 16 timmar sedan, som i drift, så att
+--   R: stoppad del med en väntande fråga om delen ("Byggorder stoppad", som i drift utan project_id).
+-- Stoppvaktens fråga "inget nästa steg" (208) besvarades för Z, S och F för 16 timmar sedan, som i drift, så att
 -- den inte frågar igen inom dygnet.
 \set ON_ERROR_STOP on
 create table if not exists prov339 (namn text primary key, id uuid not null);
@@ -141,8 +142,19 @@ begin
     perform zeus_arende_uppdatera(o, 'lost', 'Prov 339: fixturen.');
   end loop;
 
-  -- Stoppvaktens "inget nästa steg" (208) för 16 timmar sedan, besvarad (som i drift), för P, Z, S och F.
-  for p in select x.namn, x.st from (values ('P', 'misslyckad'), ('Z', 'verkstalld'), ('S', 'misslyckad'), ('F', 'misslyckad')) x(namn, st) loop
+  -- 251:s utredning av P del 1 (ordern P1_3 är utredningsordern, som i drift: zeus_nasta_atgard_antal 1).
+  insert into zeus_sjalvandring (vad, project_id, nyckel, fran, till, motivering, bevis)
+  values ('nasta_atgard', (select id from prov339 where namn = 'P'), 'utredning:' || (select id from prov339 where namn = 'P1_3'),
+          'stopp', 'utredningsorder ' || (select id from prov339 where namn = 'P1_3'), 'Prov 339: 251:s utredning som i drift.',
+          jsonb_build_object('typ', 'order', 'order', (select id from prov339 where namn = 'P1_3'),
+                             'plan', (select id from prov339 where namn = 'P_plan'), 'del_nr', 1, 'klass', 'A'));
+  -- P utan godkänd baslinje, som Polymorphic i drift: inskriven med förplanen, underlagskön i omgång 13, ingen Proceed.
+  perform zeus_forstaelse_skriv_in((select id from prov339 where namn = 'P'), 'migration');
+  perform set_config('zeus.forstaelse_fn', '1', true);
+  update zeus_projekt_underlag_ko set omgang = 13 where project_id = (select id from prov339 where namn = 'P');
+  perform set_config('zeus.forstaelse_fn', '', true);
+  -- Stoppvaktens "inget nästa steg" (208) för 16 timmar sedan, besvarad (som i drift), för Z, S och F.
+  for p in select x.namn, x.st from (values ('Z', 'verkstalld'), ('S', 'misslyckad'), ('F', 'misslyckad')) x(namn, st) loop
     pid := (select id from prov339 where namn = p.namn);
     insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, prioritet, status, skapad_at,
                                  besvarad_at, verkstalld_at, resultat, rekommendation)
@@ -153,13 +165,36 @@ begin
     insert into zeus_stoppvakt (typ, agarbeslut_id, project_id, order_id, skapad_at)
     values ('stillastaende', b, pid, null, now() - interval '16 hours');
   end loop;
+  -- P: stoppvaktens "inget nästa steg" väntar, ställd för 25 timmar sedan (Polymorphic i drift har en väntande).
+  insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, prioritet, skapad_at, rekommendation)
+  values ('ovrigt', 'Projektet har inget nästa steg: Prov 339 P', 'Rekommendation: Ja – låt Zeus föreslå nästa del.',
+          'Zeus lägger ett planeringsuppdrag.', 'Inget görs nu.', 'stoppvakt', (select id from prov339 where namn = 'P'), 'hog',
+          now() - interval '25 hours', 'Ja – låt Zeus föreslå nästa del')
+  returning id into b;
+  insert into zeus_stoppvakt (typ, agarbeslut_id, project_id, order_id, skapad_at)
+  values ('stillastaende', b, (select id from prov339 where namn = 'P'), null, now() - interval '25 hours');
+  insert into prov339 values ('P_nasta_steg', b) on conflict (namn) do update set id = excluded.id;
   -- F: projektet har en aktivitet nyss (planen godkänd nu); den gamla frågan ändrar inte det.
-  -- R: en väntande fråga om just den stoppade delen (185:s rubrik).
-  insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, prioritet, status)
-  values ('ovrigt', 'Byggorder stoppad: R del 1', 'Del 1 underkändes 3 gånger. Prov 339.', 'Zeus föreslår en ny version.',
-          'Delen ligger kvar stoppad.', 'zeus', (select id from prov339 where namn = 'R'), 'normal', 'vantar');
-  -- Fixturens tider: allt i P, Z, Q och R hände för 12 dygn sedan.
-  update zeus_agarbeslut set skapad_at = gammal where project_id = (select id from prov339 where namn = 'R');
+  -- R: en väntande fråga om just den stoppade delen (185:s rubrik och förklaring; i drift utan project_id), ställd när
+  -- delen stoppades för 12 dygn sedan.
+  insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, prioritet, status, skapad_at)
+  values ('ovrigt', 'Byggorder stoppad: R del 1', 'Del 1 underkändes 3 gånger. Prov 339.',
+          'Zeus föreslår en ny version av byggplanen för den här delen, som du godkänner.',
+          'Delen ligger kvar stoppad. Inget mer byggs i projektet förrän du bestämmer något.', 'zeus', null, 'normal', 'vantar',
+          gammal + interval '6 minutes')
+  returning id into b;
+  insert into prov339 values ('R_fraga', b) on conflict (namn) do update set id = excluded.id;
+  -- Q: en äldre "Byggorder stoppad" om del 1 som ägaren besvarade nej, ställd före delens senaste order (Q1_0). Den
+  -- gäller inte den nya ordern (granskningen B2: bara frågor ställda efter delens senaste order).
+  insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, prioritet, status, skapad_at)
+  values ('ovrigt', 'Byggorder stoppad: Q del 1', 'Del 1 underkändes 2 gånger. Prov 339: en äldre fråga.',
+          'Zeus föreslår en ny version av byggplanen för den här delen, som du godkänner.',
+          'Delen ligger kvar stoppad. Inget mer byggs i projektet förrän du bestämmer något.', 'zeus',
+          (select id from prov339 where namn = 'Q'), 'normal', 'vantar', gammal - interval '1 day')
+  returning id into b;
+  perform set_config('request.jwt.claims', agare, true);
+  update zeus_agarbeslut set status = 'nej', besvarad_at = gammal - interval '1 day' where id = b;
+  perform set_config('request.jwt.claims', '', true);
 end $fixtur339$;
 
 -- Driftens inställningar 2026-11-19 och 190/279:s provnycklar och provbevis (anthropic, moonshot) i arbetsytan projekt.

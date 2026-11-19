@@ -2210,10 +2210,11 @@ parallella_klara
 if [ -z "$m332" ]; then echo "332 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/kort_startunderlag_332.sh" "$DB"; then echo "prov 332 misslyckades" >&2; fail=1; fi
 # 339: en stoppad del stoppar aldrig ett projekt tyst. I en kastbar kopia med 303, 319, 325, 326, 328, 330, 332 och 333 som i
-# drift: driftens fyra källor, en fixtur som efterliknar driftens stopp (före 339: ingen order och ingen fråga), stopp vid
-# en okänd källa, 339 två gånger (självtestet 9/9, inga nya röda i de berörda sviterna), efter-provet (ett försök med en
-# annan modellfamilj, frågor, idempotens, oberoende del, ägarens svar, stillastående och nödstopp), tolv mutationer,
-# återställningen med psql -1, återställningen igen och 339 igen (tests/db/stopp_339.sh).
+# drift: driftens fyra källor, en fixtur som efterliknar driftens stopp (före 339: ingen order och ingen ny fråga), stopp
+# vid en okänd källa, 339 två gånger (självtestet 11/11, inga nya röda i de berörda sviterna), efter-provet (utdelningen och
+# projektläget, hinder, tillfälligt hinder, ärendevägen, ägarens svar, tekniskt fel, försök med en annan modellfamilj,
+# frågor, idempotens, oberoende del, stillastående och nödstopp), två svep samtidigt, mutationer (fyra åt gången, med de
+# berörda sviterna), återställningen med psql -1 på data, återställningen igen och 339 igen (tests/db/stopp_339.sh).
 if [ -z "$m339" ] || [ -z "$m303" ] || [ -z "$m319" ] || [ -z "$m325" ] || [ -z "$m326" ] || [ -z "$m328" ] || [ -z "$m333" ]; then
   echo "339, 303, 319, 325, 326, 328 eller 333 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/stopp_339.sh" "$DB" "$m303" "$m319" "$m325" "$m326" "$m328" "$m333"; then echo "prov 339 misslyckades" >&2; fail=1; fi
