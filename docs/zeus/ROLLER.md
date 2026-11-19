@@ -99,11 +99,11 @@ Högst 3 PR:er som agenter har öppnat får vara öppna samtidigt **per projekt*
 
 **Ingen väntar på Tobias.** Arbete som inte kräver hans beslut fortsätter enligt planen och Zeus instruktioner, även när en fråga till honom är obesvarad. Hans beslut krävs fortfarande för drift-ja, merge av C-listan, pengar och mandat.
 
+En PR som stängs utan merge läggs alltid som en rad i `docs/zeus/IDEKO.md` innan den stängs: länk till PR:en, grenens namn, vad som återstod och varför den stängdes, med status `parkerad`. Idékön är den enda listan över det som är kvar; ingen stängd PR får finnas bara i GitHub. En parkerad punkt återupptas bara med ägarens ja, och då öppnas den gamla grenen igen i stället för att arbetet görs om.
+
 ## Zeus fördelar och följer upp
 
 Tobias 2026-11-19: "Tillse och säkerställ att zeus förstår sin roll att fördela och följa upp och tillse att alla projekten kan arbeta 24h med tillgängliga AI modeller." Zeus fördelar arbetet mellan projekten och mellan de modeller som finns tillgängliga, följer upp varje uppdrag och ser till att varje projekt kan arbeta dygnet runt. En stoppad del får aldrig stoppa ett projekt tyst: Zeus provar en annan modellfamilj, delar upp delen eller ställer en fråga till ägaren med alternativ i beslutskön, och oberoende delar fortsätter under tiden. Ett projekt som står still utan pågående arbete och utan väntande fråga är ett fel som Zeus ska upptäcka och rätta. Gränserna består: budgettak, mandat, nödstopp och drift-ja ändras inte av den här rollen. Tills databasen gör detta själv följer Claude upp det i samordningen.
-
-En PR som stängs utan merge läggs alltid som en rad i `docs/zeus/IDEKO.md` innan den stängs: länk till PR:en, grenens namn, vad som återstod och varför den stängdes, med status `parkerad`. Idékön är den enda listan över det som är kvar; ingen stängd PR får finnas bara i GitHub. En parkerad punkt återupptas bara med ägarens ja, och då öppnas den gamla grenen igen i stället för att arbetet görs om.
 
 ## Definition av klart
 
