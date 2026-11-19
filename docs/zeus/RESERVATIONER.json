@@ -65,6 +65,14 @@
       "pr": null,
       "syfte": "Routningsdata i klassen skriva (M1)",
       "status": "reserverad"
+    },
+    {
+      "nummer": 339,
+      "agare": "claude",
+      "gren": "claude/uppfoljning-339",
+      "pr": null,
+      "syfte": "En stoppad del stoppar aldrig ett projekt tyst: försök med annan modellfamilj, fråga, oberoende delar och stillastående (Tobias 2026-11-19)",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -250,6 +258,16 @@
       "lage": "PR #900 öppen. Brus-trim i Åtgärder och väntan.",
       "gren": "cursor/cockpit-atgarder-brus-1915",
       "pr": 900
+    },
+    {
+      "id": "mig-339",
+      "vad": "339: en stoppad del stoppar aldrig ett projekt tyst (försök med annan modellfamilj, fråga i beslutskön, oberoende delar fortsätter, stillastående blir ärende)",
+      "kedjesteg": "undantag (ägarbeslut Tobias 2026-11-19: fördela, följa upp, arbeta 24h)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Byggd lokalt på grenen claude/uppfoljning-339 (ingen push, ingen PR). Skrivområdet: 339, återställningen, tests/db/stopp_339*, tests/test_migration_339.py, STATUS, reservationsfilen, tests/db/selftest.sh, isolerat_prov.py, nattproberna och listregexen i test_migration_326/333.",
+      "gren": "claude/uppfoljning-339",
+      "pr": null
     }
   ]
 }

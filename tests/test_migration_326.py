@@ -153,7 +153,7 @@ class Migration326(unittest.TestCase):
         for p in ("docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py",
                   "docs/reviews/nightly-isolation-2026-11-15/real_suite_probe.py"):
             text = (ROOT / p).read_text(encoding="utf-8")
-            self.assertRegex(text, r"303, ?325, ?326(?:, ?33[23])*[)}]", p)
+            self.assertRegex(text, r"303, ?325, ?326(?:, ?33[2-9])*[)}]", p)
         for text in ("supabase/migrations/325_robusta_sjalvtester.sql", "supabase/migrations/326_fable_bort_koda_stor.sql",
                      "supabase/rollback/326_fable_bort_koda_stor.sql", "robusta_sjalvtester_325_driftlage.sql",
                      MD5_325, MD5_326, "test \"$r\" = 6/6", "test \"$m\" = 010011", "echo 'antal 7'",
