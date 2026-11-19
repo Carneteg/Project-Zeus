@@ -245,11 +245,13 @@ function styrTillaggHtml(d){
  const givna=styrGivnaHandlingar(r,rader);
  // Kontraktet kräver listor, men ett oväntat svar ska ge okänt läge och ingen knapp, inte ett fel i vyn.
  if(!givna)return styrOkand('Mandattillägg','basmandatet eller tilläggen kom inte som listor; handlingarna är okända','styrTillagg');
+ // Läsningen tar de senaste STYR_TILLAGG_MAX tilläggen. Når den gränsen kan äldre tillägg saknas, och då kan
+ // handlingarna inte räknas: ingen knapp, så att inget redan givet visas som nytt.
+ if(rader.length>=STYR_TILLAGG_MAX)return styrOkand('Mandattillägg','projektet har minst '+STYR_TILLAGG_MAX+' tillägg och alla kan inte läsas här; handlingarna är okända','styrTillagg');
  h+='<p class="dampad">Ett tillägg ger projektet fler handlingar som ett eget beslut. Det kan inte ändras eller tas bort, och basmandatet och budgeten ändras inte. Mandatkontrollen i databasen läser tillägget direkt; budget, nödstopp och övriga grindar gäller som förut.</p>'
   +'<p>Gällande handlingar: '+(givna.size?[...givna.keys()].map(m=>'<span class="chip projekt">'+esc(STYR_MANDAT[m]||m)+'</span>').join(' '):'<span class="dampad">inga. Zeus får inga externa handlingar i projektet.</span>')+'</p>'
   +(p&&p.status!=='aktiv'?'<p class="styr-not" role="status">Projektet är inte aktivt. Ett tillägg sparas, men mandatkontrollen ger inga handlingar förrän projektet är återstartat.</p>':'')
   +(rader.length?'<h3>Tillägg · '+rader.length+'</h3><ul class="styr-tillagg">'+rader.map(t=>'<li><b>'+esc(t.mandat.map(m=>STYR_MANDAT[m]||m).join(', '))+'</b> <span class="dampad">'+esc(tid(t.godkand_at))+(t.kommentar?' · '+esc(t.kommentar):'')+'</span></li>').join('')+'</ul>'
-   +(rader.length>=STYR_TILLAGG_MAX?'<p class="styr-not" role="status">Fler än '+STYR_TILLAGG_MAX+' tillägg; äldre visas inte.</p>':'')
    :'<p class="dampad">Inga tillägg ännu.</p>');
  const ab=r.budget_annonser_sek==null?null:Number(r.budget_annonser_sek),utanAnnonsbudget=ab!==null&&!(ab>0);
  const valbara=STYR_TILLAGG_HANDLINGAR.filter(m=>!givna.has(m)&&!(m==='annonser'&&utanAnnonsbudget));

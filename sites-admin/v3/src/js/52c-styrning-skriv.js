@@ -13,6 +13,9 @@ const styrTalVarde=v=>v===''?NaN:Number(String(v).replace(/\s/g,'').replace(',',
 function styrMeddela(t){styrMeddelande=t;const s=$('styrStatus');if(s)s.textContent=t;}
 // Bara det projekt som visas kan ändras, och bara när vyn inte är låst.
 const styrVisat=()=>styrKan()&&styrData.projekt.data&&styrData.projekt.data.id===styrData.pid?styrData.pid:null;
+// Visas Styrning för projektet fortfarande? Byter ägaren projekt eller vy medan ett anrop pågår ska svaret varken
+// läsa om det gamla projektet i den nya vyn eller skriva i dess statusrad (samma mönster som blVisas i 59f).
+const styrVisasFor=pid=>(!aktuellRutt||aktuellRutt.id==='projekt/styrning')&&(!valtProjekt||valtProjekt===pid);
 const styrSteg=id=>styrData?.steg?.data?.find(s=>s.steg_id===id)||null;
 // Ett anrop utan bekräftelsefråga. Returnerar {data} när svaret är bekräftat, {sparr} vid databasens spärr.
 // Kastar när svaret inte kan bekräftas.
@@ -28,12 +31,19 @@ async function styrSkriv({rpc,args,argsSchema,svarSchema,kontroll,fraga,klart}){
  if(!confirm(fraga))return false;
  styrUpptagen=true;styrMeddela('Skickar…');
  let ok=false;
+ // Svaret gäller alltid projektet pid. Visas ett annat projekt eller en annan vy när det kommer, går beskedet
+ // bara som en toast; den vyn ritas om med sina egna data. Ett obekräftat svar låser ändå alla vyer.
+ const besked=(t,ocksaToast)=>{if(styrVisasFor(pid)){styrMeddela(t);if(ocksaToast)toast(t);}else toast(t);};
  try{
   const r=await styrAnrop(rpc,args,d=>schemaCheck(svarSchema,d)&&kontroll(d));
-  if(r.sparr){styrMeddela(r.sparr);return false;}
-  styrMeddela(typeof klart==='function'?klart(r.data):klart);toast(styrMeddelande);ok=true;return true;
- }catch{styrOsaker=true;styrMeddela(STYR_OBEKRAFTAT);return false;}
- finally{styrUpptagen=false;if(ok)await vyStyrning(pid);else await styrRita();}
+  if(r.sparr){besked(r.sparr,false);return false;}
+  besked(typeof klart==='function'?klart(r.data):klart,true);ok=true;return true;
+ }catch{styrOsaker=true;besked(STYR_OBEKRAFTAT,false);if(!styrVisasFor(pid))styrMeddelande=STYR_OBEKRAFTAT;return false;}
+ finally{
+  styrUpptagen=false;
+  if(styrVisasFor(pid)){if(ok)await vyStyrning(pid);else await styrRita();}
+  else if(styrData&&styrVisasFor(styrData.pid))await styrRita();
+ }
 }
 
 // ---- paus och återstart (24f, 02 projectPause) ----
@@ -98,7 +108,7 @@ async function styrKrav(form){
 // visas som den är. Svaret räknas bara när det nämner samma projekt och samma handlingar; därefter läses vyn om.
 async function styrTillagg(form){
  const pid=styrVisat(),r=styrData?.drift?.data;
- if(!pid||!r||r.project_id!==pid||!styrData?.tillagg||styrData.tillagg.fel||!Array.isArray(styrData.tillagg.data))return false;
+ if(!pid||!r||r.project_id!==pid||!styrData?.tillagg||styrData.tillagg.fel||!Array.isArray(styrData.tillagg.data)||styrData.tillagg.data.length>=STYR_TILLAGG_MAX)return false;
  // Formuläret bär projektet det ritades för. Byter ägaren projekt medan vyn laddas kan ett gammalt formulär synas;
  // ett tillägg kan inte tas bort, så det skickas bara för just det projektet.
  if(form.dataset?.styrProjekt!==pid){styrMeddela('Formuläret hör till ett annat projekt. Ladda om sidan och försök igen.');return false;}

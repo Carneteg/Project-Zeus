@@ -119,7 +119,7 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, versi
   const lyssnare = {};
   const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener(t, f) { (lyssnare[t] ||= []).push(f); }, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { fragor.push(t); return confirmSvar; }, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vy=vyStyrning;this.BYGGDA=BYGGDA;this.form=styrFormular;this.atgard=styrAtgard;this.lage=()=>({osaker:styrOsaker,upptagen:styrUpptagen,meddelande:styrMeddelande});this.tillaggHtml=styrTillaggHtml;this.data=(f)=>{styrData=f(styrData);};', ctx);
+  vm.runInContext(kod + ';this.vy=vyStyrning;this.BYGGDA=BYGGDA;this.form=styrFormular;this.atgard=styrAtgard;this.lage=()=>({osaker:styrOsaker,upptagen:styrUpptagen,meddelande:styrMeddelande});this.tillaggHtml=styrTillaggHtml;this.data=(f)=>{styrData=f(styrData);};this.rutt=(id,p)=>{aktuellRutt=id?{id}:null;valtProjekt=p??null;};', ctx);
   return { ctx, nod, anrop, fragor, fragorDb, uppdateringar, lyssnare, h: () => nbsp(nod('vy').innerHTML) };
 }
 // Ett låtsasformulär: fält efter namn och ikryssade rutor för scope.
@@ -407,6 +407,42 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
     s = setup(mingle()); await s.ctx.vy(P); s.ctx.data(andra);
     assert.equal(await s.ctx.form(kryss(['publicera'])), false, vad + ': inget tillägg skickas'); assert.equal(s.anrop.length, 0, vad + ': inget anrop');
   }
+  // Qodo på #904: byter ägaren projekt medan skrivningen pågår läses det gamla projektet inte om i den nya vyn,
+  // och beskedet skrivs inte i den nya vyns statusrad.
+  {
+    let slapp; const vantan = new Promise((r) => { slapp = r; });
+    s = setup(mingle(), { rpcSvar: { zeus_projektmandat_tillagg_lagg: async (a) => { await vantan; return { data: { id: U(52), project_id: a.p_projekt, mandat: a.p_mandat }, error: null }; } } });
+    s.ctx.rutt('projekt/styrning', P); await s.ctx.vy(P);
+    const skickat = s.ctx.form(kryss(['publicera']));
+    s.ctx.rutt('projekt/styrning', Q); await s.ctx.vy(Q);
+    const lasP = () => s.fragorDb.filter(([, q]) => q.filter.some((f) => f[0] === 'eq' && f[2] === P)).length, fore = lasP();
+    slapp(); assert.equal(await skickat, true, 'tillägget för P är bekräftat');
+    assert.equal(lasP(), fore, 'P läses inte om när Q visas');
+    assert(!s.h().includes('data-styr-projekt="' + P + '"') && !s.h().includes('Mandatet är tillagt'), 'P:s formulär och besked hamnar inte i Q:s vy');
+    // Samma projekt kvar: vyn läses om som förut.
+    s = setup(mingle()); s.ctx.rutt('projekt/styrning', P); await s.ctx.vy(P);
+    const fore2 = s.fragorDb.length; assert.equal(await s.ctx.form(kryss(['publicera'])), true);
+    assert(s.fragorDb.length > fore2 && s.h().includes('Mandatet är tillagt'), 'samma projekt: omläst och beskedet syns');
+    // En annan vy när ett obekräftat svar kommer: vyn skrivs inte över, men låset gäller och syns i Styrning.
+    let slapp2; const vantan2 = new Promise((r) => { slapp2 = r; });
+    s = setup(mingle(), { rpcSvar: { zeus_projektmandat_tillagg_lagg: async () => { await vantan2; return { data: null, error: { message: 'nät' } }; } } });
+    s.ctx.rutt('projekt/styrning', P); await s.ctx.vy(P);
+    const skickat2 = s.ctx.form(kryss(['publicera']));
+    s.ctx.rutt('cockpit', P); s.nod('vy').innerHTML = 'COCKPIT';
+    slapp2(); assert.equal(await skickat2, false);
+    assert.equal(s.nod('vy').innerHTML, 'COCKPIT', 'en annan vy skrivs inte över');
+    assert(s.ctx.lage().osaker, 'ett obekräftat svar låser ändå');
+    s.ctx.rutt('projekt/styrning', P); await s.ctx.vy(P);
+    assert(s.h().includes('kunde inte bekräftas'), 'låset syns när Styrning visas igen');
+  }
+  // Qodo på #904: läsningen tar de senaste 100 tilläggen. Vid gränsen är handlingarna okända och ingen knapp visas.
+  const manga = mingle(); manga.zeus_projektmandat_tillagg = Array.from({ length: 100 }, (_, i) => ({ id: U(1000 + i), project_id: P, mandat: ['organiskt'], kommentar: null, skapad_av: 'agaren', godkand_at: T }));
+  s = setup(manga); await s.ctx.vy(P);
+  assert(sektion(s.h(), 'styrTillagg').includes('role="alert"') && !s.h().includes('data-styr-form="tillagg"'), 'minst 100 tillägg: okänt och ingen knapp');
+  assert.equal(await s.ctx.form(kryss(['publicera'])), false); assert.equal(s.anrop.length, 0, 'minst 100 tillägg: inget anrop');
+  const nastan = mingle(); nastan.zeus_projektmandat_tillagg = manga.zeus_projektmandat_tillagg.slice(1);
+  s = setup(nastan); await s.ctx.vy(P);
+  assert(s.h().includes('data-styr-form="tillagg"'), '99 tillägg: knappen finns');
   // Källan: kontraktsfilerna, sites-access och ingen direkt läsning av basmandatets tabell.
   assert(src.includes('@contract("rpc/zeus_projektmandat_tillagg_lagg.args.schema.json")') && src.includes('@contract("rpc/zeus_projektmandat_tillagg_lagg.response.schema.json")') && src.includes('@contract("views/zeus_projektmandat_tillagg.row.schema.json")'), 'scheman är kontraktsfilerna');
   const access = JSON.parse(read('../contracts/sites-access.json'));
