@@ -26,7 +26,9 @@ test('staged rollout preserves recorded review waiting without granting owner ac
  const s=base();s.arenden.data=[];Object.assign(s.arbete.data[0],{lage:'vantar',vantar_pa:'Blockerad av granskning (Gemini)'});
  const b=c.project(d,s,NOW);assert.equal(b.antal.vantar,1);assert.equal(b.antal.nu,0);
  assert.match(b.grupper.vantar[0].blockerare,/Blockerad av granskning/);assert.equal(b.grupper.vantar[0].knapp,null);
- s.arbete.data[0].vantar_pa='Godkänd av text';assert.equal(c.project(d,s,NOW).antal.kommande,1,'PR-text kan aldrig skapa redo');
+ s.arbete.data[0].vantar_pa='Godkänd av text';
+ const b2=c.project(d,s,NOW);assert.equal(b2.antal.kommande,0,'PR-text kan aldrig skapa redo');
+ assert.equal(b2.antal.vantar,1);assert.equal(b2.grupper.vantar[0].knapp,null);
 });
 function ready(){const s=base(),m=s.arenden.data[0].underlag;Object.assign(m,{grupp:'nu',ansvarig:'Du',blockerare:'',granskning:'klar',granskning_url:m.lank+'#pullrequestreview-1',redo:true,beslut_id:UUID});return s;}
 function question(s,status='vantar'){s.svar.data=[{id:UUID,typ:'ovrigt',status,pr_nummer:666,bunt:'cockpit272:666:'+HEAD,fragat_av:'cockpit_atgard'}];s.ko.data=status==='vantar'?[{id:UUID,kalla:'agarbeslut',rubrik:'Skyddad merge'}]:[];return s;}
@@ -64,7 +66,25 @@ test('316: a yes waiting for valid quality evidence shows no merge button; valid
 });
 test('new head cannot inherit old approval',()=>{
  const s=question(ready(),'ja');s.arenden.data[0].underlag.giltigt_ja=true;s.arbete.data[0].head_sha='b'.repeat(40);
- const b=c.project(d,s,NOW);assert.equal(b.antal.nu,0);assert.equal(b.grupper.kommande[0].knapp,null);
+ const b=c.project(d,s,NOW);assert.equal(b.antal.nu,0);assert.equal(b.grupper.vantar[0].knapp,null);
+});
+test('stale merged PR is noise and not triage',()=>{
+ const s=base();
+ Object.assign(s.arbete.data[0],{pr:898,nyckel:'pr-898',sak:'Kvitto 332',pr_lage:'mergad',head_sha:HEAD});
+ s.arenden.data=[{id:UUID,underlag:Object.assign({},s.arenden.data[0]?.underlag||{},{
+  pr:898,head_sha:HEAD,pr_lage:'mergad',kontrollerad_at:new Date(NOW-76*60000).toISOString(),
+  grupp:'vantar',ansvarig:'Zeus',ci:'gron',granskning:'saknas',kallor_ok:true,redo:false,
+  lank:'https://github.com/Carneteg/Project-Zeus/pull/898'})}];
+ const b=c.project(d,s,NOW);
+ assert.equal(b.antal.vantar,0);assert.equal(b.antal.kommande,0);assert.equal(b.antal.nu,0);
+ assert.equal(Object.values(b.grupper).flat().some(r=>String(r.id).includes('898')),false);
+});
+test('open PR with stale underlag waits on Zeus, not upcoming decisions',()=>{
+ const s=base();
+ s.arenden.data[0].underlag.kontrollerad_at=new Date(NOW-76*60000).toISOString();
+ const b=c.project(d,s,NOW);
+ assert.equal(b.antal.nu,0);assert.equal(b.antal.kommande,0);assert.equal(b.antal.vantar,1);
+ assert.equal(b.grupper.vantar[0].ansvarig,'Zeus');
 });
 test('every read error yields unknown counts, never zero',()=>{
  for(const key of ['arbete','arenden','svar','ko','larm','agar']){
@@ -133,9 +153,10 @@ test('proof URLs and text cannot inject HTML or scripts',()=>{
 test('fresh empty reads really are zero',()=>{
  const s=base();s.arbete.data=[];s.arenden.data=[];assert.equal(c.project(d,s,NOW).antal.nu,0);
 });
-test('owner-dependent backlog step without linked question is upcoming',()=>{
+test('owner-dependent backlog step without linked question is hidden noise',()=>{
  const s=base();s.arbete.data.push({typ:'steg',nyckel:'baseline',sak:'Läs baslinjen',ansvarig:'tobias',lage:'stoppad',synkad_at:new Date(NOW).toISOString()});
- const b=c.project(d,s,NOW);assert.equal(b.antal.kommande,1);assert.equal(b.saknade,1);assert.equal(b.grupper.kommande[0].knapp,null);
+ const b=c.project(d,s,NOW);assert.equal(b.antal.kommande,0);assert.equal(b.saknade,0);
+ assert.equal(Object.values(b.grupper).flat().some(r=>r.id==='steg-baseline'),false);
 });
 test('all required labels appear in the existing decision surface',()=>{
  c.set(base());const h=c.html(d);for(const x of ['Behöver min åtgärd nu','Väntar på Zeus eller extern part','Kommande beslut','Ansvarig','Blockerare','Konsekvens','Nästa steg','Bevis'])assert.ok(h.includes(x),x);

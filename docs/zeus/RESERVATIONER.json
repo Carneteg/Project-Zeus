@@ -48,7 +48,7 @@
       "gren": "claude/mandat-tillagg-334",
       "pr": 894,
       "syfte": "Mandattillägg: zeus_projektmandat_tillagg och zeus_projekt_mandat_tillater läser båda (K3); Cursor bygger under Tobias ja",
-      "status": "oppen"
+      "status": "i_drift"
     },
     {
       "nummer": 335,
@@ -205,7 +205,7 @@
       "kedjesteg": "K3",
       "byggare": "claude",
       "granskare": "codex",
-      "lage": "Klar: mergad i #894 (squash 32634a38). Väntar zeus-drift-godkand migration=334.",
+      "lage": "Installerad genom run 44468004113, självtest 10/10. Advisorvarningen avstämd i #902. Mingles mandattillägg återstår.",
       "gren": "claude/mandat-tillagg-334",
       "pr": 894
     },
@@ -255,9 +255,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #899 öppen. P1 Schema Registry + JSON Schema.",
+      "lage": "Klar: mergad i #899 (squash 6a66a8f4). P1 Schema Registry på main.",
       "gren": "cursor/polymorphic-p1-schema-1915",
       "pr": 899
+    },
+    {
+      "id": "cockpit-atgarder-brus-20261119",
+      "vad": "Trimma Åtgärder och väntan: dölj stale mergade PR och okopplade ägarsteg (brus)",
+      "kedjesteg": "undantag (ägarbeslut / Kommandobrygga UX)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #900 öppen. Brus-trim i Åtgärder och väntan.",
+      "gren": "cursor/cockpit-atgarder-brus-1915",
+      "pr": 900
     }
   ]
 }

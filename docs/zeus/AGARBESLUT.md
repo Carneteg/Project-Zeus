@@ -91,6 +91,10 @@ Claudes läsning, inte Tobias ord: svaren motsvarar för Mingle kategorierna 1 (
 
 ## Öppet hos Tobias
 
-- Kör `zeus-drift-godkand` med `migration=334` (Cursor får 403 på workflow_dispatch). DRIFT_JA och #894 är redan på main (`32634a38`, sql_sha256 `91233af7…`).
+- Mingles mandattillägg återstår efter driftavstämningen för 334 i #902.
 - Drift-ja för övriga migrationer som inte redan har ett ja, när filens sha256 finns.
 - Ska den här filen stå på C-listan, så att varje ändring i protokollet mergas av Tobias? Tills han har svarat gäller regeln i `AGENTS.md`, punkt 6 i arbetsgången.
+
+## 2026-11-19: driftavstämning för 334
+
+Tobias till Codex, om den tillfälliga rollen: ”du kan ta claudes roll just nu”. Efter Codex utredning av stoppet och förslag att avstämma den tillkommande varningen: ”Då bör du lösa 334”. Avstämningen i #902 gäller den redan installerade SQL-versionen och exakt en tillkommande advisorvarning för mandatfunktionen.
