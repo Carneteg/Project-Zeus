@@ -46,6 +46,8 @@ class PolymorphicP2Auth(unittest.TestCase):
         self.assertIn("streamGeneration", src)
         self.assertIn("membershipFor", src)
         self.assertIn("Array.isArray(principal.memberships)", src)
+        self.assertIn("membershipShapeOk", src)
+        self.assertIn("subjectNodeIds", src)
 
     def test_capabilities_match_dna_schema(self) -> None:
         caps = (AUTH / "capabilities.ts").read_text(encoding="utf-8")
@@ -75,13 +77,21 @@ class PolymorphicP2Auth(unittest.TestCase):
         self.assertIn('visibility === "relation"', src)
         self.assertIn("fromNode.entityId !== edge.fromEntityId", src)
         self.assertIn("toNode.entityId !== edge.toEntityId", src)
+        self.assertIn("workspaceWideRead", src)
+        self.assertIn("filterRelationsForPrincipal", src)
+        self.assertIn("subjectNodeIds.has(f.fromNodeId)", src)
+        # baseline grants always required
+        self.assertIn('Missing capability: node:read', src)
+        self.assertIn('Missing capability: property:read', src)
 
     def test_audit_append_only_and_redaction(self) -> None:
         src = (AUTH / "audit.ts").read_text(encoding="utf-8")
         self.assertIn("AppendOnlyAuditLog", src)
         self.assertIn("append-only", src.lower())
         self.assertIn("audit:read", src)
-        self.assertIn("FORBIDDEN_DETAIL_KEYS", src)
+        self.assertIn("DETAIL_ALLOWLIST", src)
+        self.assertIn("rolesByWorkspace", src)
+        self.assertIn("membershipFor", src)
         self.assertRegex(src, re.compile(r"delete\([^)]*\):\s*never"))
         self.assertRegex(src, re.compile(r"clear\(\):\s*never"))
 
@@ -94,9 +104,7 @@ class PolymorphicP2Auth(unittest.TestCase):
         self.assertIn("clearClientCache", src)
         self.assertIn("acceptStreamGeneration", src)
         self.assertIn("STALE_STREAM_GENERATION", src)
-        self.assertIn(
-            "messageGeneration !== principal.streamGeneration", src
-        )
+        self.assertIn("Number.isSafeInteger", src)
 
     def test_authz_gate_wires_policy(self) -> None:
         src = (AUTH / "authz.ts").read_text(encoding="utf-8")
@@ -105,6 +113,9 @@ class PolymorphicP2Auth(unittest.TestCase):
         self.assertIn("authorizeWorkspaceOperation", src)
         self.assertIn("membershipFor", src)
         self.assertIn("resolveCapabilities", src)
+        self.assertIn("filterRelationsForPrincipal", src)
+        self.assertIn("workspaceWideRead", src)
+        self.assertIn('caps.has("dna:read")', src)
 
     def test_smoke_covers_acceptance_tests(self) -> None:
         smoke = (AUTH / "auth.smoke.ts").read_text(encoding="utf-8")
@@ -116,10 +127,13 @@ class PolymorphicP2Auth(unittest.TestCase):
         self.assertIn("switchPersona", smoke)
         self.assertIn("AppendOnlyAuditLog", smoke)
         self.assertIn("prop_secret_note", smoke)
-        self.assertIn("default deny", smoke.lower())
-        self.assertIn("entityId mismatch", smoke)
+        self.assertIn("entity mismatch", smoke)
         self.assertIn("Number.NaN", smoke)
         self.assertIn("null memberships", smoke)
+        self.assertIn("Relation isolation", smoke)
+        self.assertIn("foreign edge must not grant", smoke)
+        self.assertIn("workspaceWideRead", smoke)
+        self.assertIn("POSITIVE_INFINITY", smoke)
 
     def test_readme_and_claude_point_to_p2(self) -> None:
         readme = README.read_text(encoding="utf-8")

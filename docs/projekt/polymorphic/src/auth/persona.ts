@@ -4,10 +4,9 @@
  * Streams close, caches clear, streamGeneration increments.
  */
 
-import type { Id } from "../schema/dna-schema";
-import { deny, type AuthDecision, type Principal } from "./principal";
+import type { Capability, Id } from "../schema/dna-schema";
 import { requireCapabilities } from "./capabilities";
-import type { Capability } from "../schema/dna-schema";
+import { deny, type AuthDecision, type Principal } from "./principal";
 
 export type DemoPersona = "Admin" | "Kund_A" | "Kund_B";
 
@@ -76,6 +75,7 @@ export function switchPersona(
     memberships: seat.principal.memberships.map((m) => ({
       ...m,
       roleIds: [...m.roleIds],
+      subjectNodeIds: m.subjectNodeIds ? [...m.subjectNodeIds] : undefined,
       persona: targetPersona,
     })),
     streamGeneration: nextGen,
@@ -93,13 +93,16 @@ export function switchPersona(
   };
 }
 
-/** Drop events/messages from a prior stream generation (AT-23). */
+/** Drop events/messages that are not the current stream generation (AT-23). */
 export function acceptStreamGeneration(
   principal: Principal,
   messageGeneration: number,
 ): AuthDecision {
-  // Use !== so NaN cannot slip past both < and > comparisons.
-  if (messageGeneration !== principal.streamGeneration) {
+  if (
+    typeof messageGeneration !== "number" ||
+    !Number.isSafeInteger(messageGeneration) ||
+    messageGeneration !== principal.streamGeneration
+  ) {
     return deny(
       "STALE_STREAM_GENERATION",
       "Message generation does not match principal streamGeneration",

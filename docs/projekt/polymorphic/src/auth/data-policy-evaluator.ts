@@ -31,10 +31,17 @@ export interface PolicyEvalContext {
   /** Effective capabilities for this workspace session. */
   capabilities: ReadonlySet<Capability>;
   /**
-   * Edges the principal is allowed to use for relation checks
-   * (already filtered to edges visible to this principal, or seed for demo).
+   * Relation facts already filtered to edges that touch the principal's
+   * subject nodes (server-anchored). Never pass the full workspace graph.
    */
   relations: readonly RelationFact[];
+  /**
+   * Explicit workspace-wide read grant (admin). Bypasses relation
+   * requirements only — not capability or policy existence checks (§10.1).
+   */
+  workspaceWideRead: boolean;
+  /** Principal-owned / subject node IDs used to anchor relation checks. */
+  subjectNodeIds: ReadonlySet<Id>;
 }
 
 function policyForEntity(
@@ -44,24 +51,34 @@ function policyForEntity(
   return policies.find((p) => p.entityId === entityId);
 }
 
+/**
+ * Relation is satisfied only when an edge touches the target node AND the
+ * principal's subject node is the other endpoint (not another customer's).
+ */
 function relationSatisfied(
   nodeId: Id,
   required: NonNullable<DataPolicy["requiredRelations"]>,
   facts: readonly RelationFact[],
+  subjectNodeIds: ReadonlySet<Id>,
 ): boolean {
   return required.every((req) =>
     facts.some((f) => {
       if (f.relation !== req.relation) return false;
-      if (req.direction === "out") return f.fromNodeId === nodeId;
-      return f.toNodeId === nodeId;
+      if (req.direction === "out") {
+        // Edge leaves nodeId; principal must own that node (from-side).
+        return f.fromNodeId === nodeId && subjectNodeIds.has(nodeId);
+      }
+      // direction "in": edge enters nodeId; principal must own the from-side.
+      return f.toNodeId === nodeId && subjectNodeIds.has(f.fromNodeId);
     }),
   );
 }
 
 /**
  * Authorize reading a node instance before serialization (AT-22).
- * Missing policy ⇒ deny. Workspace visibility needs capabilities only;
- * relation visibility also needs requiredRelations against facts.
+ * Missing policy ⇒ deny. Always requires node:read, then policy caps.
+ * Relation visibility needs requiredRelations against principal-anchored facts
+ * unless workspaceWideRead is set (admin).
  */
 export function authorizeNodeRead(
   policies: readonly DataPolicy[],
@@ -77,20 +94,8 @@ export function authorizeNodeRead(
     );
   }
 
-  const caps = requireCapabilities(
-    ctx.capabilities,
-    policy.requiredCapabilities,
-    `policy:${policy.id}/requiredCapabilities`,
-  );
-  if (!caps.allowed) return caps;
-
-  // node:read is the baseline read gate when policy does not list it explicitly
-  // but callers typically include it in requiredCapabilities. If empty list,
-  // still require node:read so "empty requiredCapabilities" is not open access.
-  if (
-    policy.requiredCapabilities.length === 0 &&
-    !ctx.capabilities.has("node:read")
-  ) {
+  // Baseline: every node read needs node:read, then policy extras.
+  if (!ctx.capabilities.has("node:read")) {
     return deny(
       "CAPABILITY_DENIED",
       "Missing capability: node:read",
@@ -98,7 +103,17 @@ export function authorizeNodeRead(
     );
   }
 
+  const caps = requireCapabilities(
+    ctx.capabilities,
+    policy.requiredCapabilities,
+    `policy:${policy.id}/requiredCapabilities`,
+  );
+  if (!caps.allowed) return caps;
+
   if (policy.visibility === "relation") {
+    if (ctx.workspaceWideRead) {
+      return allow();
+    }
     const needed = policy.requiredRelations ?? [];
     if (needed.length === 0) {
       return deny(
@@ -107,7 +122,14 @@ export function authorizeNodeRead(
         `policy:${policy.id}`,
       );
     }
-    if (!relationSatisfied(node.nodeId, needed, ctx.relations)) {
+    if (
+      !relationSatisfied(
+        node.nodeId,
+        needed,
+        ctx.relations,
+        ctx.subjectNodeIds,
+      )
+    ) {
       return deny(
         "RELATION_REQUIRED",
         "Principal lacks required relation to node",
@@ -121,7 +143,7 @@ export function authorizeNodeRead(
 
 /**
  * Authorize a single property on an already-authorized node.
- * A permitted edge/node does not auto-allow every property (§10.2).
+ * Always requires property:read; propertyRules add further caps (§10.2).
  */
 export function authorizePropertyRead(
   policies: readonly DataPolicy[],
@@ -132,17 +154,17 @@ export function authorizePropertyRead(
   const nodeDecision = authorizeNodeRead(policies, node, ctx);
   if (!nodeDecision.allowed) return nodeDecision;
 
+  if (!ctx.capabilities.has("property:read")) {
+    return deny(
+      "PROPERTY_DENIED",
+      "Missing capability: property:read",
+      `property:${propertyId}`,
+    );
+  }
+
   const policy = policyForEntity(policies, node.entityId)!;
   const rule = policy.propertyRules?.find((r) => r.propertyId === propertyId);
   if (!rule) {
-    // No property rule: inherit node allow + property:read
-    if (!ctx.capabilities.has("property:read")) {
-      return deny(
-        "PROPERTY_DENIED",
-        "Missing capability: property:read",
-        `property:${propertyId}`,
-      );
-    }
     return allow();
   }
 
@@ -156,18 +178,34 @@ export function authorizePropertyRead(
   return allow();
 }
 
+export interface EdgeSubject {
+  edgeId: Id;
+  fromEntityId: Id;
+  toEntityId: Id;
+  relation: string;
+  fromNodeId: Id;
+  toNodeId: Id;
+}
+
 /**
- * Authorize an edge as its own subject. Having the edge does not authorize
- * the target node; callers must authorize both ends separately (§10.2).
+ * Authorize an edge as its own subject. Endpoint allow ≠ edge allow (§10.2).
+ * Requires matching entity types, both endpoints readable, and either
+ * workspaceWideRead or a principal-anchored relation fact for this edge.
  */
 export function authorizeEdgeRead(
   policies: readonly DataPolicy[],
-  edge: { edgeId: Id; fromEntityId: Id; toEntityId: Id },
+  edge: EdgeSubject,
   fromNode: NodeSubject,
   toNode: NodeSubject,
   ctx: PolicyEvalContext,
 ): AuthDecision {
-  // Callers must not swap entity types onto edge endpoints (policy bypass).
+  if (fromNode.nodeId !== edge.fromNodeId || toNode.nodeId !== edge.toNodeId) {
+    return deny(
+      "POLICY_DENIED",
+      "Edge nodeId mismatch",
+      `edge:${edge.edgeId}`,
+    );
+  }
   if (fromNode.entityId !== edge.fromEntityId) {
     return deny(
       "POLICY_DENIED",
@@ -183,7 +221,6 @@ export function authorizeEdgeRead(
     );
   }
 
-  // Edge readable only if both endpoints are readable under policy.
   const fromDec = authorizeNodeRead(policies, fromNode, ctx);
   if (!fromDec.allowed) {
     return deny(
@@ -200,6 +237,23 @@ export function authorizeEdgeRead(
       `edge:${edge.edgeId}/to`,
     );
   }
+
+  if (!ctx.workspaceWideRead) {
+    const known = ctx.relations.some(
+      (f) =>
+        f.fromNodeId === edge.fromNodeId &&
+        f.toNodeId === edge.toNodeId &&
+        f.relation === edge.relation,
+    );
+    if (!known) {
+      return deny(
+        "RELATION_REQUIRED",
+        "Edge not in principal-anchored relations",
+        `edge:${edge.edgeId}`,
+      );
+    }
+  }
+
   return allow();
 }
 
@@ -210,4 +264,16 @@ export function filterAuthorizedNodes(
   ctx: PolicyEvalContext,
 ): NodeSubject[] {
   return nodes.filter((n) => authorizeNodeRead(policies, n, ctx).allowed);
+}
+
+/** Keep only relation facts that touch at least one principal subject node. */
+export function filterRelationsForPrincipal(
+  relations: readonly RelationFact[],
+  subjectNodeIds: ReadonlySet<Id>,
+): RelationFact[] {
+  if (subjectNodeIds.size === 0) return [];
+  return relations.filter(
+    (f) =>
+      subjectNodeIds.has(f.fromNodeId) || subjectNodeIds.has(f.toNodeId),
+  );
 }

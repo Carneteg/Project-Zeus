@@ -14,6 +14,11 @@ export interface WorkspaceMembership {
   roleIds: Id[];
   /** Demo persona label when session is a pre-authorized demo seat. */
   persona?: "Admin" | "Kund_A" | "Kund_B" | string;
+  /**
+   * Graph node IDs that represent this principal in the workspace
+   * (server-known). Used to anchor relation-scoped DataPolicy checks.
+   */
+  subjectNodeIds?: Id[];
 }
 
 /**
@@ -59,6 +64,20 @@ export function allow(): AuthDecision {
   return { allowed: true };
 }
 
+function membershipShapeOk(m: unknown): m is WorkspaceMembership {
+  if (!m || typeof m !== "object") return false;
+  const o = m as Record<string, unknown>;
+  if (typeof o.workspaceId !== "string" || !o.workspaceId) return false;
+  if (typeof o.tenantId !== "string" || !o.tenantId) return false;
+  if (!Array.isArray(o.roleIds)) return false;
+  if (!o.roleIds.every((r) => typeof r === "string")) return false;
+  if (o.subjectNodeIds !== undefined) {
+    if (!Array.isArray(o.subjectNodeIds)) return false;
+    if (!o.subjectNodeIds.every((r) => typeof r === "string")) return false;
+  }
+  return true;
+}
+
 /** Require an authenticated principal object (AT-24 / AUTH_REQUIRED). */
 export function requirePrincipal(
   principal: Principal | null | undefined,
@@ -71,6 +90,16 @@ export function requirePrincipal(
   }
   if (!Array.isArray(principal.memberships)) {
     return deny("AUTH_REQUIRED", "Principal memberships must be an array");
+  }
+  if (!principal.memberships.every(membershipShapeOk)) {
+    return deny("AUTH_REQUIRED", "Principal membership entry malformed");
+  }
+  if (
+    typeof principal.streamGeneration !== "number" ||
+    !Number.isSafeInteger(principal.streamGeneration) ||
+    principal.streamGeneration < 0
+  ) {
+    return deny("AUTH_REQUIRED", "Principal streamGeneration invalid");
   }
   return allow();
 }

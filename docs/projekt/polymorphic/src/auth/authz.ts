@@ -14,6 +14,7 @@ import {
   authorizeNodeRead,
   authorizePropertyRead,
   filterAuthorizedNodes,
+  filterRelationsForPrincipal,
   type NodeSubject,
   type PolicyEvalContext,
   type RelationFact,
@@ -30,6 +31,10 @@ export interface WorkspaceAuthContext {
   tenantId: Id;
   roles: readonly RoleDefinition[];
   policies: readonly DataPolicy[];
+  /**
+   * Full workspace relation graph from the server. resolveSession filters
+   * this to the principal's subjectNodeIds before policy evaluation.
+   */
   relations: readonly RelationFact[];
 }
 
@@ -38,6 +43,14 @@ export interface ResolvedSession {
   membershipRoleIds: Id[];
   capabilities: ReadonlySet<Capability>;
   policyCtx: PolicyEvalContext;
+}
+
+/**
+ * dna:read is the explicit workspace-wide grant for admins (§10.1):
+ * bypasses relation requirements only, not capability checks.
+ */
+function workspaceWideFromCaps(caps: ReadonlySet<Capability>): boolean {
+  return caps.has("dna:read");
 }
 
 export function resolveSession(
@@ -54,9 +67,16 @@ export function resolveSession(
   }
 
   const capabilities = resolveCapabilities(membership.roleIds, workspace.roles);
+  const subjectNodeIds = new Set(membership.subjectNodeIds ?? []);
+  const relations = filterRelationsForPrincipal(
+    workspace.relations,
+    subjectNodeIds,
+  );
   const policyCtx: PolicyEvalContext = {
     capabilities,
-    relations: workspace.relations,
+    relations,
+    subjectNodeIds,
+    workspaceWideRead: workspaceWideFromCaps(capabilities),
   };
 
   return {

@@ -1,14 +1,15 @@
 /**
  * Polymorphic P2 — Append-only audit log (§12.2).
  * No secrets, full prompts, bridge credentials, or unnecessary PII.
- * Reading requires audit:read.
+ * Reading requires audit:read per workspace membership.
  */
 
-import type { Capability, Id } from "../schema/dna-schema";
-import { requireCapabilities } from "./capabilities";
+import type { Id, RoleDefinition } from "../schema/dna-schema";
+import { resolveCapabilities, requireCapabilities } from "./capabilities";
 import {
   allow,
   deny,
+  membershipFor,
   type AuthDecision,
   type Principal,
 } from "./principal";
@@ -27,9 +28,26 @@ export interface AuditEvent {
   resourceRef?: string;
   outcome: AuditOutcome;
   code?: string;
-  /** Redacted details only — never secrets or raw prompts. */
+  /** Allowlisted scalar details only. */
   detail?: Record<string, string | number | boolean | null>;
 }
+
+/** Only these detail keys may be stored. */
+const DETAIL_ALLOWLIST = new Set([
+  "path",
+  "requested",
+  "returned",
+  "code",
+  "entityId",
+  "nodeId",
+  "edgeId",
+  "propertyId",
+  "outcome",
+]);
+
+const MAX_OP_LEN = 120;
+const MAX_REF_LEN = 120;
+const SAFE_ID = /^[A-Za-z0-9_.:\-/=]+$/;
 
 export interface AuditAppendInput {
   actor: Principal;
@@ -41,17 +59,12 @@ export interface AuditAppendInput {
   detail?: Record<string, string | number | boolean | null>;
 }
 
-const FORBIDDEN_DETAIL_KEYS = new Set([
-  "secret",
-  "secretRef",
-  "password",
-  "token",
-  "apiKey",
-  "prompt",
-  "fullPrompt",
-  "credentials",
-  "authorization",
-]);
+function sanitizeToken(value: string | undefined, max: number): string | undefined {
+  if (value === undefined) return undefined;
+  const trimmed = value.slice(0, max);
+  if (!SAFE_ID.test(trimmed)) return "[redacted]";
+  return trimmed;
+}
 
 function redactDetail(
   detail: AuditAppendInput["detail"],
@@ -59,19 +72,14 @@ function redactDetail(
   if (!detail) return undefined;
   const out: Record<string, string | number | boolean | null> = {};
   for (const [k, v] of Object.entries(detail)) {
-    if (FORBIDDEN_DETAIL_KEYS.has(k)) continue;
-    const lower = k.toLowerCase();
-    if (
-      lower.includes("secret") ||
-      lower.includes("password") ||
-      lower.includes("token") ||
-      lower.includes("prompt")
-    ) {
-      continue;
+    if (!DETAIL_ALLOWLIST.has(k)) continue;
+    if (typeof v === "string") {
+      out[k] = sanitizeToken(v, MAX_REF_LEN) ?? null;
+    } else if (typeof v === "number" || typeof v === "boolean" || v === null) {
+      out[k] = v;
     }
-    out[k] = v;
   }
-  return out;
+  return Object.keys(out).length ? out : undefined;
 }
 
 let seq = 0;
@@ -96,10 +104,10 @@ export class AppendOnlyAuditLog {
       tenantId: input.actor.tenantId,
       workspaceId: input.workspaceId,
       sessionId: input.actor.sessionId,
-      operation: input.operation,
-      resourceRef: input.resourceRef,
+      operation: sanitizeToken(input.operation, MAX_OP_LEN) ?? "unknown",
+      resourceRef: sanitizeToken(input.resourceRef, MAX_REF_LEN),
       outcome: input.outcome,
-      code: input.code,
+      code: input.code ? sanitizeToken(input.code, MAX_OP_LEN) : undefined,
       detail: redactDetail(input.detail),
     };
     Object.freeze(event);
@@ -118,18 +126,15 @@ export class AppendOnlyAuditLog {
   }
 
   /**
-   * Read events for a tenant/workspace. Requires audit:read on the caller's
-   * capability set. Cross-tenant reads are denied.
+   * Read events. Requires membership + audit:read for each workspace.
+   * workspaceId is required — tenant-wide aggregate without filter is denied.
+   * Capabilities are derived from trusted roles, never a caller-supplied set alone.
    */
   read(
     reader: Principal,
-    capabilities: ReadonlySet<Capability>,
-    filter: { tenantId: Id; workspaceId?: Id },
+    rolesByWorkspace: ReadonlyMap<Id, readonly RoleDefinition[]>,
+    filter: { tenantId: Id; workspaceId: Id },
   ): { decision: AuthDecision; events: readonly AuditEvent[] } {
-    const cap = requireCapabilities(capabilities, ["audit:read"]);
-    if (!cap.allowed) {
-      return { decision: cap, events: [] };
-    }
     if (reader.tenantId !== filter.tenantId) {
       return {
         decision: deny(
@@ -139,13 +144,27 @@ export class AppendOnlyAuditLog {
         events: [],
       };
     }
-    const events = this.events.filter((e) => {
-      if (e.tenantId !== filter.tenantId) return false;
-      if (filter.workspaceId && e.workspaceId !== filter.workspaceId) {
-        return false;
-      }
-      return true;
-    });
+
+    const { decision, membership } = membershipFor(
+      reader,
+      filter.workspaceId,
+      filter.tenantId,
+    );
+    if (!decision.allowed || !membership) {
+      return { decision, events: [] };
+    }
+
+    const roles = rolesByWorkspace.get(filter.workspaceId) ?? [];
+    const capabilities = resolveCapabilities(membership.roleIds, roles);
+    const cap = requireCapabilities(capabilities, ["audit:read"]);
+    if (!cap.allowed) {
+      return { decision: cap, events: [] };
+    }
+
+    const events = this.events.filter(
+      (e) =>
+        e.tenantId === filter.tenantId && e.workspaceId === filter.workspaceId,
+    );
     return { decision: allow(), events: Object.freeze([...events]) };
   }
 
