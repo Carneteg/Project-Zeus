@@ -237,9 +237,9 @@
       "kedjesteg": "undantag (ägarbeslut / Kommandobrygga UX)",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Pågår: UI-trim i 60b-cockpit-atgarder.js",
+      "lage": "PR #900 öppen. Brus-trim i Åtgärder och väntan.",
       "gren": "cursor/cockpit-atgarder-brus-1915",
-      "pr": null
+      "pr": 900
     }
   ]
 }
