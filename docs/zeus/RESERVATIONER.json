@@ -339,6 +339,16 @@
       "pr": 917
     },
     {
+      "id": "polymorphic-g1-exit-20261120",
+      "vad": "Polymorphic G1-exit + hosted/G2/G3-scaffold: PCS-Public/JCS/replay, cost ledger, AT/ST-harness, memory durable, dogfood CLI, offers utan betalning. Ingen Zeus-Supabase-drift, inga Stripe-nycklar.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G1–G3)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Gren cursor/polymorphic-g1-exit-092a. Anmält: docs/projekt/polymorphic/** (pcs, g1, g2, g3, server/hosted, memory-store, cost-ledger, reports, README, package.json).",
+      "gren": "cursor/polymorphic-g1-exit-092a",
+      "pr": null
+    },
+    {
       "id": "mig-341",
       "vad": "Hälsa utan modell, migration 341: zeus_halsa (felhändelser, hjärtslag per cron-jobb, modellfamiljer, byggordrar, ärenden utan läsare, ja utan effekt, nattpasset), svepet zeus-halsa-svep och städningen zeus_fraga_stada med registret zeus_fraga_giltighet",
       "kedjesteg": "Steg 1 i planen efter utredningen 2026-11-20",

@@ -16,25 +16,25 @@ MVP byggs **inte** i Hercules.
 
 ## Läge
 
-- **P1–P13 bibliotek + Demo Lab** på `cursor/polymorphic-demo-lab-092a` (#917)
-- **N1** HTTP API (`src/server/http-api.ts`) + health
-- **N2** Durable file store (`src/runtime-server/durable-store.ts`)
-- **N3** LLM provider mock/http (`src/gateway/llm-provider.ts`)
-- **N4** React client shell (`client-app/`)
-- Inte G3 (Stripe/partners). Inte Zeus-Supabase som produktstore.
+- **P1–P13 + Demo Lab + N1–N4** (gren/PR #917) + **G1/G2/G3-scaffold** (denna gren)
+- **G1:** PCS-Public 0.1, replay, JCS, cost ledger, AT/ST-harness — se `reports/G1-exit-2026-11-20.md`
+- **Hosted:** `npm run start:hosted` (`POLY_DURABLE=memory` för process-CAS); första publika publicering = BK-B
+- **G2:** `npm run g2:dogfood` — `reports/G2-dogfood-2026-11-20.md`
+- **G3:** erbjudande-/intent-scaffold utan kortavgift — `reports/G3-scaffold-2026-11-20.md`
+- Inte Zeus-Supabase som produktstore. Inga Stripe-nycklar i repo.
 
 ## Byggkö (Cursor fortsätter automatiskt)
 
-Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **nästa steg utan att fråga Tobias**, tills G1-exit eller BK-B/BK-C-grind (nycklar, pengar, C-lista utan undantag).
+Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **nästa steg utan att fråga Tobias**, tills BK-B/BK-C-grind (nycklar, pengar, C-lista utan undantag).
 
 | Steg | Vad | Status |
 |---|---|---|
-| N0 | Landa PR-kö (#921 merge-roll, stäng supersedade, #917 main-in) | pågår |
-| N1 | HTTP Client API + `/health/*` | gjort i denna gren |
-| N2 | Durable adapter (fil) bakom graph/revision/outbox | gjort i denna gren |
-| N3 | Intent LLM provider (mock + env) | gjort i denna gren |
-| N4 | React client shell | gjort i denna gren |
-| G1-exit | AT/ST-rapporter mot N1–N3 | `docs/projekt/polymorphic/reports/G1-*.md` |
+| N0 | Landa PR-kö (#921 → #917) | pågår (CI) |
+| N1–N4 | HTTP API, durable fil, LLM, React shell | gjort |
+| G1-exit | PCS/replay/JCS + AT/ST + ledger | gjort (mock; keyed LLM skip) |
+| Hosted | `start:hosted` + memory durable | gjort (publicering BK-B) |
+| G2 | Dogfood CLI + kostnadsbaslinje | gjort (scaffold) |
+| G3 | Offers + payment intent (ingen avgift) | scaffold; betalning BK-C |
 
 ## Kör lokalt
 
@@ -42,9 +42,12 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 cd docs/projekt/polymorphic
 npm install
 npm run smoke:durable && npm run smoke:llm && npm run smoke:api
+npm run g1:harness
+npm run g3:offers-smoke
 npm run dev:api    # :8787
-npm run dev        # Demo Lab :5173 (proxy /api → :8787)
-npm run dev:client # React shell :5174
+npm run start:hosted  # 0.0.0.0, POLY_DURABLE=memory optional
+npm run dev        # Demo Lab :5173
+npm run g2:dogfood -- --port 8787
 ```
 
 `POLY_LLM_API_KEY` optional — utan nyckel används mock (simulerad badge).
@@ -56,9 +59,14 @@ npm run dev:client # React shell :5174
 | `src/schema/` | P1 Schema Registry |
 | `src/auth/` | P2 AuthZ library |
 | `src/control-plane/` | P3/P7 |
-| `src/runtime-server/` | P4–P6, P8, health, durable |
+| `src/runtime-server/` | P4–P6, P8, health, durable, ledger, memory-store |
+| `src/pcs/` | G1 JCS / replay / PCS-Public |
+| `src/g1/` | AT/ST harness |
+| `src/g2/` | Dogfood CLI |
+| `src/g3/` | Offers / payment intent scaffold |
 | `src/client/` | P9–P12 helpers + ActionDispatcher |
 | `src/gateway/` | IntentGateway + LLM provider |
-| `src/server/` | HTTP API |
+| `src/server/` | HTTP API + hosted entry |
 | `demo/` | Vite Demo Lab |
 | `client-app/` | React shell |
+| `reports/` | G1/G2/G3 råa rapporter |

@@ -12,6 +12,9 @@ import { ActionDispatcher } from "../client/action-dispatcher";
 import { DurableStore } from "../runtime-server/durable-store";
 import { HealthProbe } from "../runtime-server/health";
 import { GraphRepository } from "../runtime-server/graph-repository";
+import { CostLedger } from "../runtime-server/cost-ledger";
+import { PcsPublic } from "../pcs/pcs-public";
+import { OfferBook } from "../g3/offers";
 import { demoDna } from "../../demo/lab-dna";
 
 export interface ApiContext {
@@ -23,6 +26,9 @@ export interface ApiContext {
   graph: GraphRepository;
   durable: DurableStore;
   llm: LlmProvider;
+  ledger: CostLedger;
+  pcs: PcsPublic;
+  offers: OfferBook;
   workspaceId: string;
 }
 
@@ -60,6 +66,9 @@ export function createApiContext(dataDir?: string): ApiContext {
     graph,
     durable,
     llm: createLlmProvider(),
+    ledger: new CostLedger(),
+    pcs: new PcsPublic(),
+    offers: new OfferBook(),
     workspaceId: "ws_demo",
   };
 }
@@ -137,6 +146,23 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           sessionId: body.sessionId,
           answers: body.answers,
         });
+        ctx.ledger.record({
+          category: "G",
+          operation: "intent-session",
+          provider: llm.provider,
+          simulated: llm.simulated,
+          tokensIn: llm.usage?.inputTokens ?? 0,
+          tokensOut: llm.usage?.outputTokens ?? 0,
+          milliOre: llm.simulated ? 0 : 1,
+        });
+        const replay = ctx.pcs.record({
+          kind: "intent",
+          requestId,
+          workspaceId: ws,
+          input: body,
+          result,
+          simulated: llm.simulated,
+        });
         send(res, 200, {
           ...result,
           llm: {
@@ -145,7 +171,25 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
             usage: llm.usage,
             badge: llm.simulated ? "[Atom.Bridge / MCP Simulated]" : undefined,
           },
+          replay,
         });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/pcs/manifest` && method === "GET") {
+        send(res, 200, ctx.pcs.getManifest());
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/pcs/verify` && method === "POST") {
+        const raw = await readBody(req);
+        const body = raw ? JSON.parse(raw) : {};
+        send(res, 200, ctx.pcs.verify(body));
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/ledger` && method === "GET") {
+        send(res, 200, { entries: ctx.ledger.list(), summary: ctx.ledger.summary() });
         return;
       }
 
@@ -207,6 +251,25 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           current.version,
         );
         send(res, 200, { version: next.version, hash: ctx.durable.contentHash(next) });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/offers` && method === "GET") {
+        send(res, 200, { offers: ctx.offers.listOffers() });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/offers/intent` && method === "POST") {
+        const raw = await readBody(req);
+        const body = raw ? JSON.parse(raw) : {};
+        const intent = ctx.offers.recordIntent(
+          String(body.offerId ?? "pilot-monthly"),
+          String(body.partnerId ?? "partner_demo"),
+        );
+        send(res, 200, {
+          intent,
+          note: "No card charged (BK-C). POLY_G3_SIMULATE_PAY=1 → simulated_paid.",
+        });
         return;
       }
 

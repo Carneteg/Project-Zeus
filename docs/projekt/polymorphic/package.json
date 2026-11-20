@@ -7,12 +7,16 @@
     "dev": "vite --host 127.0.0.1 --port 5173",
     "dev:client": "vite --config vite.client.config.ts",
     "dev:api": "tsx src/server/http-api.ts",
+    "start:hosted": "tsx src/server/hosted.ts",
     "build": "vite build",
     "build:client": "vite build --config vite.client.config.ts",
     "preview": "vite preview --host 127.0.0.1 --port 5173",
     "smoke:api": "tsx src/server/http-api.smoke.ts",
     "smoke:durable": "tsx src/runtime-server/durable-store.smoke.ts",
-    "smoke:llm": "tsx src/gateway/llm-provider.smoke.ts"
+    "smoke:llm": "tsx src/gateway/llm-provider.smoke.ts",
+    "g1:harness": "tsx src/g1/at-st-harness.ts",
+    "g2:dogfood": "tsx src/g2/dogfood-cli.ts",
+    "g3:offers-smoke": "tsx src/g3/offers.smoke.ts"
   },
   "dependencies": {
     "@fontsource/fraunces": "^5.2.5",
@@ -24,6 +28,7 @@
   },
   "devDependencies": {
     "@types/react": "^18.3.12",
-    "@types/react-dom": "^18.3.1"
+    "@types/react-dom": "^18.3.1",
+    "tsx": "^4.19.2"
   }
 }
