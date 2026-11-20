@@ -123,6 +123,15 @@ Tid i svensk tid. Svar till Claude på frågan om de tre stoppade delarna (Zeus 
 | 06:42 | "ja 339" | (1) Stoppvaktens nej 2026-11-07 läses som orsaken till stoppet, inte som ett stående nej till delarna: Zeus del 3 får ett försök med en annan modellfamilj (Opus, högst 80 kr i modell, troligt 5–35 kr), och Zeus del 2 och Polymorphic del 1 blir ärenden hos Claude (Polymorphic lämnas vidare till Cursor). (2) Drift-ja för migration 339, bundet till SQL-filens sha256 `033c339308aa0e6e459fb62f0716564679d6de4259126a3b391fcd33c1b051de` och återställningens `81c0d63e7a531feb74c13c66449475708eb06b9da88408540830ce4c147dc15d`. Införs i `supabase/migrations/DRIFT_JA.json` i [#907](https://github.com/Carneteg/Project-Zeus/pull/907). Ändras någon av filerna gäller ja:t inte den nya filen. Ja:t gäller inte merge av #907. | – |
 | 06:44 | "907 du mergar" | Svar på Claudes fråga om merge, eftersom #907 rör C-listan (`supabase/migrations/`). Claude mergar [#907](https://github.com/Carneteg/Project-Zeus/pull/907) när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. Ja:t gäller bara #907. | – |
 
+## 2026-11-20: 335
+
+Tid i svensk tid. Claude hade skrivit att torrkörningen av 335 stoppade på självtestets fall 8 ("en inblandad modell uteslöt fel antal"), att felet låg i självtestet och inte i driftfunktionerna, att rättningen ger nya filer (SQL 49fad728…, återställning a76231bf…) och att det tidigare drift-ja:t därför inte gäller, och bett om "ja 335" bundet till dem.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 06:57 | "ja 335" | Drift-ja för migration 335, bundet till SQL-filens sha256 `49fad728c154803167b92881d90f894f9ef1f40d079601e6e82cc340b75a4a86` och återställningens `a76231bfb82979172666f6290b08406cad86b48acbefe075503db64758ab366c`. Ersätter posten från 2026-11-18 i `supabase/migrations/DRIFT_JA.json`. Ändras någon av filerna gäller ja:t inte den nya filen. Ja:t gäller inte merge. | – |
+| 07:07 | "916 du mergar" | Svar på Claudes fråga om merge, eftersom [#916](https://github.com/Carneteg/Project-Zeus/pull/916) rör C-listan (`supabase/migrations/`). Claude mergar #916 när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. Ja:t gäller bara #916. | – |
+
 ## Öppet hos Tobias
 
 - Mingles mandattillägg återstår efter driftavstämningen för 334 i #902.

@@ -27,7 +27,7 @@ begin
       ('zeus_utredning_kontrollprov_behovs_335(jsonb)', 'a9588a3c47b45c88953fe361e5a1b2f5'),
       ('zeus_utredning_kontrollprov_hinder_335(jsonb)', '676f13a02ec591f453559281286b1573'),
       ('zeus_utredning_kontrollprov_fraga_335(uuid,text,text)', '34edbcc7a4d7676f9347d6ded7d36897'),
-      ('zeus_selftest_kontrollprov_335()', '4a1cc7214bf23ff873a04b064fea9a00')) x(fn, md5) loop
+      ('zeus_selftest_kontrollprov_335()', '964ce76f9d3cbbdfbb069a908cf9c1ff')) x(fn, md5) loop
     if to_regprocedure('public.' || r.fn) is not null
        and md5(pg_get_functiondef(to_regprocedure('public.' || r.fn))) is distinct from r.md5 then
       raise exception 'zeus_spärr: återställning 335: % har en okänd källtext. Ingenting ändrat.', r.fn;
