@@ -508,7 +508,7 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G2)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #949 öppen (rebased på main efter #943). Anmält: docs/projekt/polymorphic/**.",
+      "lage": "Mergad #949 (5a5e70ce).",
       "gren": "cursor/polymorphic-surreal-adapter-d2af",
       "pr": 949
     },
@@ -518,9 +518,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §4–§5)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #951. Anmält: docs/projekt/polymorphic/**.",
+      "lage": "Mergad #951 (8bd33d42).",
       "gren": "cursor/polymorphic-guide-facades-092a",
       "pr": 951
+    },
+    {
+      "id": "polymorphic-lens-ws-20261120",
+      "vad": "Lens live streaming over WebSocket /ws (CURSOR_MASTER_BUILD_GUIDE §7); keep SSE /api/stream. Zero-Client / default-deny persona filter.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §7)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #946 öppen (rebased på main efter #951). Anmält: docs/projekt/polymorphic/**.",
+      "gren": "cursor/polymorphic-lens-ws-75e1",
+      "pr": 946
     }
   ]
 }

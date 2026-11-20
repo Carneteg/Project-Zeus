@@ -33,6 +33,7 @@
     "smoke:guide-align": "tsx src/runtime-server/guide-align.smoke.ts",
     "smoke:gatekeeper": "tsx src/runtime-server/gatekeeper-gateway.smoke.ts",
     "smoke:policy-engine": "tsx src/auth/policy-engine.smoke.ts",
+    "smoke:lens-ws": "tsx src/server/lens-ws.smoke.ts",
     "test": "tsx --test tests/e2e-padel-guide.test.ts",
     "e2e:padel": "tsx --test tests/e2e-padel-guide.test.ts"
   },
@@ -42,11 +43,13 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "typescript": "^5.6.3",
-    "vite": "^5.4.11"
+    "vite": "^5.4.11",
+    "ws": "^8.23.0"
   },
   "devDependencies": {
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
+    "@types/ws": "^8.18.2",
     "tsx": "^4.19.2"
   }
 }

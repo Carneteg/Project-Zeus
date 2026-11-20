@@ -27,15 +27,15 @@ const guideGatekeeper = createDefaultGatekeeper();
 type Send = (res: ServerResponse, status: number, body: unknown) => void;
 type ReadBody = (req: IncomingMessage) => Promise<string>;
 
-const PERSONA_SUBJECT: Record<string, string> = {
+export const PERSONA_SUBJECT: Record<string, string> = {
   admin: "node_user_admin",
   kund_a: "node_user_kund_a",
   kund_b: "node_user_kund_b",
 };
 
-function personaKey(req: IncomingMessage): string {
-  const raw = String(req.headers["x-persona"] ?? "admin").toLowerCase();
-  return PERSONA_SUBJECT[raw] ? raw : "admin";
+export function normalizePersona(raw: string): string {
+  const key = String(raw ?? "admin").toLowerCase();
+  return PERSONA_SUBJECT[key] ? key : "admin";
 }
 
 function errorPayload(err: unknown): { code: string; message: string } {
@@ -52,7 +52,12 @@ function errorPayload(err: unknown): { code: string; message: string } {
   return { code, message };
 }
 
-function authorizeNode(
+function personaKey(req: IncomingMessage): string {
+  return normalizePersona(String(req.headers["x-persona"] ?? "admin"));
+}
+
+/** Default-deny node filter shared by HTTP lens routes and `/ws`. */
+export function authorizeNode(
   ctx: ApiContext,
   persona: string,
   nodeId: Id,
@@ -94,8 +99,10 @@ export async function handleGuideRoutes(args: {
   res: ServerResponse;
   send: Send;
   readBody: ReadBody;
+  /** Optional Lens `/ws` hub broadcast after graph/DNA mutations. */
+  onLensChange?: (reason: string) => void;
 }): Promise<boolean> {
-  const { ctx, url, method, req, res, send, readBody } = args;
+  const { ctx, url, method, req, res, send, readBody, onLensChange } = args;
   const ws = ctx.workspaceId;
   const persona = personaKey(req);
 
@@ -154,6 +161,7 @@ export async function handleGuideRoutes(args: {
       const lockedDna = lockDna(usePadel ? PADEL_DNA_V1 : envelope.dnaWorkspace);
       ctx.plane.forceSetDna(lockedDna, 1);
       if (usePadel) seedPadelGraph(ctx);
+      onLensChange?.("GENESIS_READY");
       send(res, 200, {
         envelope: readyEnvelope(lockedDna, prompt),
         telemetry: telemetry ?? emptyTelemetry(),
@@ -165,7 +173,7 @@ export async function handleGuideRoutes(args: {
     }
   }
 
-  // SSE stand-in for guide WebSocket lens stream (no `ws` dependency)
+  // SSE lens stream (kept alongside WebSocket `/ws`)
   if (
     (url.pathname === `/workspaces/${ws}/stream` || url.pathname === "/api/stream") &&
     method === "GET"
@@ -356,6 +364,7 @@ export async function handleGuideRoutes(args: {
       actor: persona,
       committedAt: result.committedAt,
     });
+    onLensChange?.("PATCH_COMMITTED");
     send(res, 200, result);
     return true;
   }
@@ -444,6 +453,7 @@ export async function handleGuideRoutes(args: {
       properties: nextProps,
       provenance: node.provenance,
     });
+    onLensChange?.("NODE_UPDATED");
     send(res, 200, { node: updated, bridgeResults });
     return true;
   }
@@ -487,6 +497,7 @@ export async function handleGuideRoutes(args: {
       },
       provenance: node.provenance,
     });
+    onLensChange?.("STATE_TRANSITION");
     send(res, 200, { node: updated, transition: result });
     return true;
   }
@@ -515,6 +526,7 @@ export async function handleGuideRoutes(args: {
         provenance: b1.provenance,
       });
     }
+    onLensChange?.("REVISION_RESTORED");
     send(res, 200, {
       restoredRevision: snap.revision,
       description: snap.patchId,
