@@ -279,6 +279,14 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
         return;
       }
 
+      if (url.pathname === `/workspaces/${ws}/offers/intents` && method === "GET") {
+        send(res, 200, {
+          intents: ctx.offers.listIntents(),
+          note: "Local book only; no Stripe (BK-C).",
+        });
+        return;
+      }
+
       if (url.pathname === `/workspaces/${ws}/partners` && method === "GET") {
         send(res, 200, {
           partners: ctx.partners.list(),
