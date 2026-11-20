@@ -1,5 +1,6 @@
 /**
  * Guide §8 — stream hook. Prefer WebSocket `/ws`; fall back to SSE `/api/stream?live=1`.
+ * Connection lifecycle is independent of persona/lensId (in-band SWITCH_PERSONA / SUBSCRIBE_LENS).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -34,7 +35,10 @@ export interface StreamState {
 
 function wsBaseFromApi(apiBaseUrl: string): string {
   try {
-    const u = new URL(apiBaseUrl, typeof window !== "undefined" ? window.location.href : "http://127.0.0.1");
+    const u = new URL(
+      apiBaseUrl,
+      typeof window !== "undefined" ? window.location.href : "http://127.0.0.1",
+    );
     u.protocol = u.protocol === "https:" ? "wss:" : "ws:";
     u.pathname = "/ws";
     u.search = "";
@@ -42,7 +46,9 @@ function wsBaseFromApi(apiBaseUrl: string): string {
     return u.toString().replace(/\/$/, "");
   } catch {
     const proto =
-      typeof window !== "undefined" && window.location.protocol === "https:" ? "wss:" : "ws:";
+      typeof window !== "undefined" && window.location.protocol === "https:"
+        ? "wss:"
+        : "ws:";
     const host =
       typeof window !== "undefined" ? window.location.host : "127.0.0.1:8787";
     return `${proto}//${host}/ws`;
@@ -74,7 +80,10 @@ export function usePolymorphicStream(options: {
   const wsRef = useRef<WebSocket | null>(null);
   const esRef = useRef<EventSource | null>(null);
   const genRef = useRef(1);
+  const personaRef = useRef<PersonaKey>(initialPersona);
+  const lensIdRef = useRef(lensId);
   const [persona, setPersona] = useState<PersonaKey>(initialPersona);
+  const [activeLensId, setActiveLensId] = useState(lensId);
 
   const [state, setState] = useState<StreamState>({
     connected: false,
@@ -87,10 +96,14 @@ export function usePolymorphicStream(options: {
     error: null,
   });
 
+  personaRef.current = persona;
+  lensIdRef.current = activeLensId;
+
   const applyMessage = useCallback((msg: StreamMsg) => {
     if (msg.type === "CACHE_FLUSH_REQUIRED") {
       const gen = msg.streamGeneration ?? genRef.current + 1;
       genRef.current = gen;
+      if (msg.persona) personaRef.current = msg.persona;
       setState((prev) => ({
         ...prev,
         persona: msg.persona ?? prev.persona,
@@ -98,6 +111,7 @@ export function usePolymorphicStream(options: {
         projection: null,
         error: null,
       }));
+      if (msg.persona) setPersona(msg.persona);
       return;
     }
 
@@ -105,6 +119,7 @@ export function usePolymorphicStream(options: {
       const gen = msg.streamGeneration ?? genRef.current;
       if (gen < genRef.current) return;
       genRef.current = gen;
+      if (msg.persona) personaRef.current = msg.persona;
       setState((prev) => ({
         ...prev,
         connected: true,
@@ -117,6 +132,7 @@ export function usePolymorphicStream(options: {
         },
         error: null,
       }));
+      if (msg.persona) setPersona(msg.persona);
       return;
     }
 
@@ -125,6 +141,7 @@ export function usePolymorphicStream(options: {
     }
   }, []);
 
+  // Connection lifecycle: only apiBaseUrl / preferWebSocket rebuild the socket.
   useEffect(() => {
     wsRef.current?.close();
     esRef.current?.close();
@@ -132,10 +149,25 @@ export function usePolymorphicStream(options: {
     esRef.current = null;
 
     let cancelled = false;
+    let opened = false;
+    let reconnectAttempt = 0;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const clearReconnect = () => {
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+    };
 
     const startSse = () => {
       if (cancelled) return;
-      const url = `${apiBaseUrl}/api/stream?live=1&persona=${encodeURIComponent(persona)}`;
+      clearReconnect();
+      wsRef.current?.close();
+      wsRef.current = null;
+      esRef.current?.close();
+      const p = personaRef.current;
+      const url = `${apiBaseUrl}/api/stream?live=1&persona=${encodeURIComponent(p)}`;
       const es = new EventSource(url);
       esRef.current = es;
       es.onopen = () =>
@@ -143,7 +175,7 @@ export function usePolymorphicStream(options: {
           ...prev,
           connected: true,
           transport: "sse",
-          persona,
+          persona: p,
           error: null,
         }));
       es.onerror = () => setState((prev) => ({ ...prev, connected: false }));
@@ -156,76 +188,133 @@ export function usePolymorphicStream(options: {
       };
     };
 
+    const connectWs = () => {
+      if (cancelled) return;
+      esRef.current?.close();
+      esRef.current = null;
+      const p = personaRef.current;
+      const lid = lensIdRef.current;
+      const url = `${wsBaseFromApi(apiBaseUrl)}?persona=${encodeURIComponent(p)}&lensId=${encodeURIComponent(lid)}`;
+      const ws = new WebSocket(url);
+      wsRef.current = ws;
+      opened = false;
+
+      ws.onopen = () => {
+        opened = true;
+        reconnectAttempt = 0;
+        setState((prev) => ({
+          ...prev,
+          connected: true,
+          transport: "ws",
+          persona: personaRef.current,
+          error: null,
+        }));
+      };
+      ws.onmessage = (event) => {
+        try {
+          applyMessage(JSON.parse(String(event.data)) as StreamMsg);
+        } catch {
+          /* ignore */
+        }
+      };
+      ws.onerror = () => {
+        // Handled via onclose / fallback
+      };
+      ws.onclose = () => {
+        if (cancelled) return;
+        setState((prev) =>
+          prev.transport === "ws" ? { ...prev, connected: false } : prev,
+        );
+        if (!opened) {
+          // Never established — fall back to SSE once
+          startSse();
+          return;
+        }
+        // Dropped after open: brief reconnect with backoff, then SSE
+        reconnectAttempt += 1;
+        if (reconnectAttempt > 3) {
+          startSse();
+          return;
+        }
+        const delayMs = Math.min(1000 * 2 ** (reconnectAttempt - 1), 4000);
+        clearReconnect();
+        reconnectTimer = setTimeout(() => {
+          if (!cancelled) connectWs();
+        }, delayMs);
+      };
+    };
+
     if (!preferWebSocket || typeof WebSocket === "undefined") {
       startSse();
-      return () => {
-        cancelled = true;
-        esRef.current?.close();
-      };
+    } else {
+      connectWs();
     }
-
-    const url = `${wsBaseFromApi(apiBaseUrl)}?persona=${encodeURIComponent(persona)}&lensId=${encodeURIComponent(lensId)}`;
-    const ws = new WebSocket(url);
-    wsRef.current = ws;
-    let opened = false;
-
-    ws.onopen = () => {
-      opened = true;
-      setState((prev) => ({
-        ...prev,
-        connected: true,
-        transport: "ws",
-        persona,
-        error: null,
-      }));
-    };
-    ws.onmessage = (event) => {
-      try {
-        applyMessage(JSON.parse(String(event.data)) as StreamMsg);
-      } catch {
-        /* ignore */
-      }
-    };
-    ws.onerror = () => {
-      if (!opened && !cancelled) {
-        ws.close();
-        startSse();
-      }
-    };
-    ws.onclose = () => {
-      setState((prev) =>
-        prev.transport === "ws" ? { ...prev, connected: false } : prev,
-      );
-    };
 
     return () => {
       cancelled = true;
-      ws.close();
+      clearReconnect();
+      wsRef.current?.close();
       esRef.current?.close();
       wsRef.current = null;
       esRef.current = null;
     };
-  }, [apiBaseUrl, persona, lensId, preferWebSocket, applyMessage]);
+  }, [apiBaseUrl, preferWebSocket, applyMessage]);
 
-  const switchPersona = useCallback(
-    (next: PersonaKey) => {
-      const ws = wsRef.current;
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type: "SWITCH_PERSONA", persona: next }));
-        setPersona(next);
-        return;
-      }
-      genRef.current += 1;
+  // In-band persona / lens updates when WS is open; SSE reconnects on persona.
+  useEffect(() => {
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: "SUBSCRIBE_LENS", lensId: activeLensId }));
+      return;
+    }
+  }, [activeLensId]);
+
+  // Keep lensId prop in sync without tearing down WS
+  useEffect(() => {
+    setActiveLensId(lensId);
+  }, [lensId]);
+
+  const switchPersona = useCallback((next: PersonaKey) => {
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      personaRef.current = next;
       setPersona(next);
-      setState((prev) => ({
-        ...prev,
-        persona: next,
-        streamGeneration: genRef.current,
-        projection: null,
-      }));
-    },
-    [],
-  );
+      ws.send(JSON.stringify({ type: "SWITCH_PERSONA", persona: next }));
+      return;
+    }
+    // SSE path: bump gen and reconnect EventSource with new persona
+    genRef.current += 1;
+    personaRef.current = next;
+    setPersona(next);
+    setState((prev) => ({
+      ...prev,
+      persona: next,
+      streamGeneration: genRef.current,
+      projection: null,
+    }));
+    if (esRef.current) {
+      esRef.current.close();
+      const url = `${apiBaseUrl}/api/stream?live=1&persona=${encodeURIComponent(next)}`;
+      const es = new EventSource(url);
+      esRef.current = es;
+      es.onopen = () =>
+        setState((prev) => ({
+          ...prev,
+          connected: true,
+          transport: "sse",
+          persona: next,
+          error: null,
+        }));
+      es.onerror = () => setState((prev) => ({ ...prev, connected: false }));
+      es.onmessage = (event) => {
+        try {
+          applyMessage(JSON.parse(String(event.data)) as StreamMsg);
+        } catch {
+          /* ignore */
+        }
+      };
+    }
+  }, [apiBaseUrl, applyMessage]);
 
   const updateNodeProperty = useCallback(
     async (nodeId: string, propertyId: string, value: unknown) => {

@@ -152,6 +152,11 @@ export function attachLensWebSocket(server: Server, ctx: ApiContext): LensWsHub 
       }
     });
 
+    // Prevent uncaughtException on abrupt disconnect / network errors.
+    ws.on("error", () => {
+      /* swallow — close handler removes the session */
+    });
+
     ws.on("close", () => {
       sessions.delete(session);
     });
