@@ -4,12 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Polymorphic — Demo Lab</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Sora:wght@400;500;600&display=swap"
-      rel="stylesheet"
-    />
+    <meta name="referrer" content="no-referrer" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
@@ -19,11 +14,14 @@
       <p class="brand">Polymorphic</p>
       <h1>Demo Lab</h1>
       <p class="lede">
-        Testa DNA-motorn live: persona, intent, seed, lens, patch, migration och
-        X-Ray — enligt masterfilerna.
+        Testa DNA-motorn live: persona, intent, seed, lens, patch, migration,
+        pulse, outbox och X-Ray — enligt masterfilerna.
       </p>
       <a class="cta" href="#lab">Öppna labbet</a>
-      <p class="sample-note">Kör på sample-data i webbläsaren. Ingen moln-LLM.</p>
+      <p class="sample-note">
+        Sample-data i webbläsaren (ingen moln-LLM). Startar som Kund B — byt till
+        Admin för skrivflöden. Inte en produktionsgräns.
+      </p>
     </header>
 
     <main id="lab" class="lab">
@@ -93,8 +91,26 @@
           <pre id="mig-out" class="out"></pre>
         </article>
 
+        <article class="panel" id="panel-pulse">
+          <h2>6. Pulse orchestrator</h2>
+          <p class="hint">AT-20/21: mutationer med budget; emit till outbox.</p>
+          <div class="actions">
+            <button type="button" id="btn-pulse">Kör status-pulse</button>
+          </div>
+          <pre id="pulse-out" class="out"></pre>
+        </article>
+
+        <article class="panel" id="panel-outbox">
+          <h2>7. Outbox / mock-bridge</h2>
+          <p class="hint">AT-17/19: mock-badge och timeout-policy för demo.</p>
+          <div class="actions">
+            <button type="button" id="btn-outbox">Enqueue mock emit</button>
+          </div>
+          <pre id="outbox-out" class="out"></pre>
+        </article>
+
         <article class="panel" id="panel-xray">
-          <h2>6. X-Ray + Scrubber</h2>
+          <h2>8. X-Ray + Scrubber</h2>
           <p class="hint">AT-27: bara riktig telemetri. AT-28: scrub är read-only.</p>
           <div class="actions">
             <button type="button" id="btn-xray">Visa X-Ray</button>

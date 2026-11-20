@@ -1,14 +1,14 @@
 /**
  * Polymorphic Demo Lab — browser harness for P2–P12 sample flows.
+ * Sample-data only; auth checks go through lab-host (property-level too).
  */
-import {
-  AppendOnlyAuditLog,
-  authorizeAndFilterNodes,
-  resolveCapabilities,
-  switchPersona,
-  type DemoPersona,
-  type Principal,
-} from "@poly/auth";
+import "@fontsource/fraunces/500.css";
+import "@fontsource/fraunces/700.css";
+import "@fontsource/sora/400.css";
+import "@fontsource/sora/500.css";
+import "@fontsource/sora/600.css";
+
+import { AppendOnlyAuditLog, type DemoPersona, type Principal } from "@poly/auth";
 import {
   applyClarifying,
   applyProposed,
@@ -32,27 +32,31 @@ import {
 import { PatchControlPlane } from "@poly/control-plane/patch-control-plane";
 import { RevisionStore } from "@poly/control-plane/revision-store";
 import { GraphRepository } from "@poly/runtime-server/graph-repository";
-import { LensQueryService } from "@poly/runtime-server/lens-query";
+import { PulseOrchestrator } from "@poly/runtime-server/pulse-orchestrator";
+import {
+  decorateMock,
+  Outbox,
+  MOCK_BADGE,
+  timeoutPolicy,
+} from "@poly/runtime-server/outbox";
 import { SeedImporter } from "@poly/runtime-server/seed-import";
 import type { DNAPatch, ExecutionTelemetry, Id } from "@poly/schema/dna-schema";
+import { SEED_BATCH_ID, demoDna, eightSeedRecords } from "./lab-dna";
 import {
-  TENANT,
-  WORKSPACE,
-  ROLES,
-  POLICIES,
-  SEED_BATCH_ID,
-  buildSeats,
-  demoDna,
-  eightSeedRecords,
-} from "./lab-dna";
+  initialPrincipal,
+  principalCaps,
+  publicCapsSummary,
+  queryLensAuthorized,
+  switchDemoPersona,
+} from "./lab-host";
+import { clearChildren, el } from "./dom-safe";
 
 const $ = <T extends HTMLElement>(id: string) => {
-  const el = document.getElementById(id);
-  if (!el) throw new Error(`#${id} missing`);
-  return el as T;
+  const elNode = document.getElementById(id);
+  if (!elNode) throw new Error(`#${id} missing`);
+  return elNode as T;
 };
 
-const seats = buildSeats();
 const audit = new AppendOnlyAuditLog();
 const dna0 = demoDna();
 const plane = new PatchControlPlane(dna0);
@@ -60,11 +64,14 @@ const gatekeeper = new IntentGatekeeper(() => plane.getActiveRevision().revision
 const revisions = new RevisionStore(dna0, "demo");
 const seed = new SeedImporter();
 const graph = new GraphRepository();
+// Empty machine-bound set so demo SET on prop_slot is allowed (AT-20 binds enums).
+const pulse = new PulseOrchestrator(new Set());
+const outbox = new Outbox();
 let migGuard = new MigrationGuard(structuredClone(dna0), { ent_court: 3 });
 let liveCounts: Record<Id, number> = { ent_court: 3, ent_booking: 5 };
 
-let principal: Principal = structuredClone(seats[0]!.principal);
-let personaUi: PersonaUiState = createPersonaUi("Admin", principal.sessionId);
+let principal: Principal = initialPrincipal();
+let personaUi: PersonaUiState = createPersonaUi("Kund B", principal.sessionId);
 let intentUi: IntentUiModel = initialIntentUi();
 let lastPreview: ReturnType<PatchControlPlane["createPreview"]> | null = null;
 let lastMigPreview: ReturnType<MigrationGuard["preview"]> | null = null;
@@ -84,80 +91,67 @@ const LABEL_MAP: Record<DemoPersona, PersonaLabel> = {
 
 function log(msg: string, kind: "ok" | "warn" | "err" | "" = "") {
   const ol = $("event-log");
-  const li = document.createElement("li");
-  if (kind) li.className = kind;
-  const t = new Date().toLocaleTimeString("sv-SE");
-  li.textContent = `${t} · ${msg}`;
+  const li = el("li", { className: kind, text: `${new Date().toLocaleTimeString("sv-SE")} · ${msg}` });
   ol.prepend(li);
 }
 
 function caps() {
-  const m = principal.memberships.find((x) => x.workspaceId === WORKSPACE);
-  return resolveCapabilities(m?.roleIds ?? [], ROLES);
+  return principalCaps(principal);
 }
 
-function authWorkspace() {
-  return {
-    workspaceId: WORKSPACE,
-    tenantId: TENANT,
-    roles: ROLES,
-    policies: POLICIES,
-    relations: [],
-  };
+function requireWriteCap(cap: "dna:patch" | "migration:preview"): boolean {
+  if (caps().has(cap)) return true;
+  log(`Saknar ${cap} — byt till Admin-labbsäte`, "err");
+  return false;
 }
 
 function renderMeta() {
+  const host = $("session-meta");
+  clearChildren(host);
   const m = principal.memberships[0]!;
-  const c = [...caps()].sort().join(", ") || "(inga)";
-  $("session-meta").innerHTML = `
-    <div><span>Persona</span><strong>${LABEL_MAP[(m.persona ?? "Admin") as DemoPersona]}</strong></div>
-    <div><span>Session</span><strong>${principal.sessionId.slice(0, 14)}…</strong></div>
-    <div><span>streamGen</span><strong>${principal.streamGeneration}</strong></div>
-    <div><span>Revision</span><strong>${plane.getActiveRevision().revision}</strong></div>
-    <div><span>Caps</span><strong title="${c}">${c.length > 48 ? c.slice(0, 48) + "…" : c}</strong></div>
-  `;
+  const persona = LABEL_MAP[(m.persona ?? "Kund_B") as DemoPersona];
+  const rows: Array<[string, string]> = [
+    ["Persona", persona],
+    ["Session", `${principal.sessionId.slice(0, 14)}…`],
+    ["streamGen", String(principal.streamGeneration)],
+    ["Revision", String(plane.getActiveRevision().revision)],
+    ["Caps", publicCapsSummary(principal)],
+  ];
+  for (const [k, v] of rows) {
+    const row = el("div");
+    row.append(el("span", { text: k }), el("strong", { text: v }));
+    if (k === "Caps") row.querySelector("strong")!.title = v;
+    host.append(row);
+  }
 }
 
 function renderPersonas() {
   const host = $("persona-buttons");
-  host.innerHTML = "";
+  clearChildren(host);
   (["Admin", "Kund A", "Kund B"] as PersonaLabel[]).forEach((label) => {
-    const btn = document.createElement("button");
+    const btn = el("button", { text: label });
     btn.type = "button";
-    btn.textContent = label;
     if (personaUi.active === label) btn.classList.add("active");
     btn.addEventListener("click", () => onPersona(label));
-    host.appendChild(btn);
+    host.append(btn);
   });
 }
 
 function onPersona(label: PersonaLabel) {
   const target = PERSONA_MAP[label];
-  const adminSeat = seats.find((s) => s.persona === "Admin")!;
-  // Switch must be invoked with a principal that holds demo:persona_switch.
-  // Demo UX: Admin can switch freely; customers bounce via Admin seat rights.
-  const actor =
-    caps().has("demo:persona_switch") ? principal : adminSeat.principal;
-  const actorCaps = resolveCapabilities(
-    actor.memberships[0]!.roleIds,
-    ROLES,
-  );
   const newSessionId = `sess_${Date.now().toString(36)}`;
-  const result = switchPersona(actor, actorCaps, seats, target, newSessionId);
-  if (!result.decision.allowed || !result.principal) {
-    log(`Persona ${label} nekad: ${result.decision.code}`, "err");
+  const result = switchDemoPersona(principal, target, newSessionId);
+  if (!result.ok) {
+    log(`Persona ${label} nekad: ${result.code}`, "err");
     return;
   }
   principal = result.principal;
   personaUi = switchPersonaUi(personaUi, label, newSessionId);
-  personaUi.streamGeneration = result.streamGeneration ?? personaUi.streamGeneration;
-  log(
-    `Persona → ${label} (gen ${principal.streamGeneration}, cache clear)`,
-    "ok",
-  );
+  personaUi.streamGeneration = result.streamGeneration;
+  log(`Persona → ${label} (gen ${principal.streamGeneration}, cache clear)`, "ok");
   renderPersonas();
   renderMeta();
-  $("lens-cards").innerHTML = "";
+  clearChildren($("lens-cards"));
   $("lens-out").textContent = "Cache rensad efter persona-byte (AT-23).";
 }
 
@@ -168,21 +162,16 @@ function showOut(id: string, value: unknown) {
 
 function renderQuestions() {
   const host = $("intent-questions");
-  host.innerHTML = "";
+  clearChildren(host);
   if (intentUi.state !== "clarifying") return;
   for (const q of intentUi.questions) {
-    const card = document.createElement("div");
-    card.className = "q-card";
-    const p = document.createElement("p");
-    p.textContent = q.text;
-    card.appendChild(p);
-    const opts = document.createElement("div");
-    opts.className = "q-opts";
+    const card = el("div", { className: "q-card" });
+    card.append(el("p", { text: q.text }));
+    const opts = el("div", { className: "q-opts" });
     for (const o of q.options) {
-      const b = document.createElement("button");
+      const b = el("button", { text: o.label });
       b.type = "button";
       b.className = intentUi.answers[q.id] === o.id ? "active" : "ghost";
-      b.textContent = o.label;
       b.addEventListener("click", () => {
         intentUi = answerQuestion(intentUi, q.id, o.id);
         const outcome = gatekeeper.handle({
@@ -195,28 +184,21 @@ function renderQuestions() {
         });
         applyIntentOutcome(outcome);
       });
-      opts.appendChild(b);
+      opts.append(b);
     }
-    card.appendChild(opts);
-    host.appendChild(card);
+    card.append(opts);
+    host.append(card);
   }
 }
 
-function applyIntentOutcome(
-  outcome: ReturnType<IntentGatekeeper["handle"]>,
-) {
+function applyIntentOutcome(outcome: ReturnType<IntentGatekeeper["handle"]>) {
   if (outcome.state === "CLARIFYING") {
     intentUi = applyClarifying(intentUi, outcome.sessionId, outcome.questions);
     showOut("intent-out", outcome);
     log("Intent CLARIFYING — inget proposal än (AT-03)", "warn");
   } else if (outcome.state === "PROPOSED") {
-    intentUi = applyProposed(
-      { ...intentUi, answers: intentUi.answers },
-      outcome.proposalId,
-    );
-    // ensure canCommit after answers present
     intentUi = {
-      ...intentUi,
+      ...applyProposed({ ...intentUi, answers: intentUi.answers }, outcome.proposalId),
       state: "proposed",
       proposalId: outcome.proposalId,
       canCommit: Object.keys(intentUi.answers).length > 0,
@@ -234,15 +216,15 @@ function applyIntentOutcome(
 }
 
 function onIntent() {
-  const input = ($("intent-input") as HTMLTextAreaElement).value;
   intentUi = initialIntentUi();
-  const outcome = gatekeeper.handle({
-    requestId: `req_${Date.now()}`,
-    mode: "CREATE",
-    input,
-    clientCapabilities: ["dna-2.0.0"],
-  });
-  applyIntentOutcome(outcome);
+  applyIntentOutcome(
+    gatekeeper.handle({
+      requestId: `req_${Date.now()}`,
+      mode: "CREATE",
+      input: ($("intent-input") as HTMLTextAreaElement).value,
+      clientCapabilities: ["dna-2.0.0"],
+    }),
+  );
 }
 
 function syncGraphFromSeed() {
@@ -271,8 +253,7 @@ function onSeed() {
     syncGraphFromSeed();
     liveCounts = {
       ent_court: seed.listNodes().filter((n) => n.entityId === "ent_court").length,
-      ent_booking: seed.listNodes().filter((n) => n.entityId === "ent_booking")
-        .length,
+      ent_booking: seed.listNodes().filter((n) => n.entityId === "ent_booking").length,
     };
     migGuard = new MigrationGuard(
       structuredClone(plane.getActiveRevision().dna),
@@ -289,86 +270,67 @@ function onSeed() {
   renderMeta();
 }
 
-function onSeedRetry() {
-  onSeed();
-}
-
 function onLens() {
   const lens = plane.getActiveRevision().dna.lenses[0];
   if (!lens) {
     showOut("lens-out", "Ingen lens i DNA");
     return;
   }
-  if (seed.listNodes().length === 0) {
-    // seed a minimal graph if empty so lens is demonstrable
-    onSeed();
-  }
-  const subjects = graph.listNodesByEntity(lens.bindEntityId).map((n) => ({
-    nodeId: n.id,
-    entityId: n.entityId,
-  }));
-  const filtered = authorizeAndFilterNodes(
-    principal,
-    authWorkspace(),
-    subjects,
-    audit,
-  );
-  const allowedIds = new Set(filtered.nodes.map((n) => n.nodeId));
-  const svc = new LensQueryService(graph, (node) => allowedIds.has(node.id));
-  const raw = svc.query({
-    lens,
-    streamGeneration: principal.streamGeneration,
-    activeStreamGeneration: principal.streamGeneration,
-  });
+  if (seed.listNodes().length === 0) onSeed();
+
+  const raw = queryLensAuthorized({ principal, graph, lens, audit });
   const vm = renderLensViewModel({
     lensId: raw.lensId,
     layout: raw.layout,
     stale: raw.stale,
     nodes: raw.nodes.map((n) => ({ nodeId: n.nodeId, props: n.properties })),
   });
+
   const host = $("lens-cards");
-  host.innerHTML = "";
-  if (!filtered.decision.allowed || vm.nodes.length === 0) {
-    const empty = document.createElement("p");
-    empty.className = "hint";
+  clearChildren(host);
+  if (!raw.decision.allowed || vm.nodes.length === 0) {
     const noRead = !caps().has("node:read");
-    empty.textContent = !filtered.decision.allowed
-      ? `Authz nekade: ${filtered.decision.code} (AT-22).`
-      : noRead
-        ? "AT-22: saknar node:read — lens returnerar 0 noder (ingen läcka)."
-        : "Inga noder efter authz+lens.";
-    host.appendChild(empty);
+    host.append(
+      el("p", {
+        className: "hint",
+        text: !raw.decision.allowed
+          ? `Authz nekade: ${raw.decision.code ?? "?"} (AT-22).`
+          : noRead
+            ? "AT-22: saknar node:read — lens returnerar 0 noder (ingen läcka)."
+            : "Inga noder efter authz+lens.",
+      }),
+    );
     log(
-      !filtered.decision.allowed
-        ? `Lens nekad ${filtered.decision.code}`
+      !raw.decision.allowed
+        ? `Lens nekad ${raw.decision.code}`
         : noRead
           ? "Lens tom: Kund utan node:read (AT-22)"
           : "Lens tom efter filter",
-      !filtered.decision.allowed || noRead ? "err" : "warn",
+      !raw.decision.allowed || noRead ? "err" : "warn",
     );
   } else {
     for (const n of vm.nodes) {
-      const card = document.createElement("div");
-      card.className = "card";
+      const card = el("div", { className: "card" });
       const title = String(n.props.prop_title ?? n.nodeId);
-      card.innerHTML = `<h3>${title}</h3><p>${Object.entries(n.props)
+      card.append(el("h3", { text: title }));
+      const lines = Object.entries(n.props)
         .map(([k, v]) => `${k}: ${JSON.stringify(v)}`)
-        .join(" · ")}</p>`;
-      host.appendChild(card);
+        .join(" · ");
+      card.append(el("p", { text: lines }));
+      host.append(card);
     }
-    log(`Lens ${vm.lensId}: ${vm.nodes.length} noder (status ${vm.status})`, "ok");
+    log(`Lens ${vm.lensId}: ${vm.nodes.length} noder (property-authz ok)`, "ok");
   }
   showOut("lens-out", {
-    authz: filtered.decision,
-    returned: filtered.nodes.length,
-    view: vm,
-    note: "Lens filter ≠ behörighet (AT-16/22)",
+    authz: raw.decision,
+    returned: raw.nodes.length,
+    propertyKeys: raw.nodes.map((n) => Object.keys(n.properties)),
+    note: "Node + property authz via lab-host (AT-16/22)",
   });
 }
 
 function renamePatch(): DNAPatch {
   renameOpsDone += 1;
-  const name = `CourtRenamed_${renameOpsDone}`;
   return {
     schemaVersion: "2.0.0",
     patchId: `patch_rename_${renameOpsDone}_${Date.now().toString(36)}`,
@@ -377,13 +339,14 @@ function renamePatch(): DNAPatch {
       {
         op: "entity.rename",
         entityId: "ent_court",
-        newName: name,
+        newName: `CourtRenamed_${renameOpsDone}`,
       },
     ],
   };
 }
 
 function onPreview() {
+  if (!requireWriteCap("dna:patch")) return;
   try {
     const patch = renamePatch();
     const t0 = performance.now();
@@ -399,7 +362,7 @@ function onPreview() {
     };
     showOut("patch-out", lastPreview);
     log(
-      `Preview ${lastPreview.previewId} risk=${lastPreview.risk} token=${lastPreview.impactToken.slice(0, 18)}…`,
+      `Preview ${lastPreview.previewId} risk=${lastPreview.risk}`,
       "ok",
     );
   } catch (e) {
@@ -410,6 +373,7 @@ function onPreview() {
 }
 
 function onCommit() {
+  if (!requireWriteCap("dna:patch")) return;
   if (!lastPreview) {
     log("Kör preview först", "warn");
     return;
@@ -422,10 +386,9 @@ function onCommit() {
       liveCounts,
       true,
     );
-    const tCommitMs = Math.round(performance.now() - t0);
     lastTelemetry = {
-      tValidateMs: lastTelemetry?.tValidateMs ?? tCommitMs,
-      tCommitMs,
+      tValidateMs: lastTelemetry?.tValidateMs ?? 0,
+      tCommitMs: Math.round(performance.now() - t0),
       tPushMs: 2,
       tRenderMs: 8,
     };
@@ -452,6 +415,7 @@ function onCommit() {
 }
 
 function onStale() {
+  if (!requireWriteCap("dna:patch")) return;
   try {
     const base = plane.getActiveRevision().revision;
     const patchA: DNAPatch = {
@@ -477,13 +441,15 @@ function onStale() {
       patchId: prevA.frozenPatch.patchId,
       actor: "race",
     });
-    const prevB = plane.createPreview("stale_b", "p", patchB, liveCounts);
-    void prevB;
+    plane.createPreview("stale_b", "p", patchB, liveCounts);
     showOut("patch-out", "unexpected: B should be STALE");
   } catch (e) {
     const err = e instanceof PatchControlError ? e : null;
     showOut("patch-out", { code: err?.code ?? "ERROR", message: String(e) });
-    log(`STALE prov: ${err?.code ?? e}`, err?.code === "STALE_BASE_REVISION" ? "ok" : "err");
+    log(
+      `STALE prov: ${err?.code ?? e}`,
+      err?.code === "STALE_BASE_REVISION" ? "ok" : "err",
+    );
     renderMeta();
   }
 }
@@ -511,14 +477,16 @@ function propertyRenamePatch(): DNAPatch {
 }
 
 function onMigPreview() {
+  if (!caps().has("migration:preview") && !caps().has("dna:patch")) {
+    log("Saknar migration:preview / dna:patch — byt till Admin", "err");
+    return;
+  }
   try {
-    // Keep guard DNA in sync with plane
     migGuard = new MigrationGuard(
       structuredClone(plane.getActiveRevision().dna),
       liveCounts,
     );
     const patch = propertyRenamePatch();
-    // patch baseRevision must match guard's plane (fresh)
     patch.baseRevision = migGuard.activeRevision();
     lastMigPreview = migGuard.preview(
       `mig_req_${Date.now()}`,
@@ -537,15 +505,19 @@ function onMigPreview() {
     const box = $("migration-modal");
     if (modal.open) {
       box.hidden = false;
-      box.innerHTML = `<strong>Migration Guard</strong><br/>Risk ${modal.risk} · ${modal.affectedNodes} noder · pulses: ${modal.pulses.join(", ") || "—"} · lenses: ${modal.lenses.join(", ") || "—"}`;
+      clearChildren(box);
+      box.append(
+        el("strong", { text: "Migration Guard" }),
+        document.createElement("br"),
+        document.createTextNode(
+          `Risk ${modal.risk} · ${modal.affectedNodes} noder · pulses: ${modal.pulses.join(", ") || "—"} · lenses: ${modal.lenses.join(", ") || "—"}`,
+        ),
+      );
     } else {
       box.hidden = true;
     }
     showOut("mig-out", { preview: lastMigPreview, modal });
-    log(
-      `Migration preview ${lastMigPreview.previewId} (AT-14 deps listade)`,
-      "ok",
-    );
+    log(`Migration preview ${lastMigPreview.previewId}`, "ok");
   } catch (e) {
     const err = e instanceof PatchControlError ? e : null;
     showOut("mig-out", { code: err?.code ?? "ERROR", message: String(e) });
@@ -571,20 +543,7 @@ function onMigImpact() {
     showOut("mig-out", "unexpected commit");
   } catch (e) {
     const err = e instanceof PatchControlError ? e : null;
-    const modal = buildMigrationModal({
-      risk: lastMigPreview.risk,
-      requiresApproval: true,
-      affectedNodes: lastMigPreview.affected.nodesCount,
-      pulses: lastMigPreview.affected.pulses,
-      lenses: lastMigPreview.affected.lenses,
-      destructive: [],
-      migrationInProgress: false,
-    });
-    showOut("mig-out", {
-      code: err?.code ?? "ERROR",
-      message: String(e),
-      modal,
-    });
+    showOut("mig-out", { code: err?.code ?? "ERROR", message: String(e) });
     log(
       `IMPACT_CHANGED förväntat: ${err?.code}`,
       err?.code === "IMPACT_CHANGED" ? "ok" : "err",
@@ -601,7 +560,7 @@ function onXray() {
   showOut("xray-out", model);
   log(
     has
-      ? `X-Ray telemetri (riktiga klockor): validate=${model.telemetry?.tValidateMs ?? "—"}ms`
+      ? `X-Ray telemetri: validate=${model.telemetry?.tValidateMs ?? "—"}ms`
       : "X-Ray nekad (saknar xray:read)",
     has ? "ok" : "err",
   );
@@ -622,18 +581,73 @@ function onScrub() {
   showOut("xray-out", {
     scrub: frame,
     activeRevisionUnchanged: head.revision,
-    note: "Scrub är read-only (AT-28) — aktiv revision orörd",
+    note: "Scrub är read-only (AT-28)",
   });
   log(
-    `Scrub rev ${frame.revision} (readOnly=${frame.readOnly}); aktiv kvar ${head.revision}`,
+    `Scrub rev ${frame.revision} (readOnly); aktiv kvar ${head.revision}`,
     "ok",
   );
+}
+
+function onPulse() {
+  const rule = {
+    id: "pulse_demo_slot",
+    name: "SlotPulse",
+    trigger: { type: "USER_ACTION" as const },
+    guards: [],
+    mutations: [
+      {
+        targetPropertyId: "prop_slot" as Id,
+        operation: "SET" as const,
+        value: {
+          kind: "literal" as const,
+          valueType: "Text" as const,
+          value: "18:30",
+        },
+      },
+    ],
+    emits: [
+      {
+        atom: "Atom.Bridge.Invoke",
+        bridgeId: "br_demo" as Id,
+        payload: {
+          event: { kind: "literal" as const, valueType: "Text" as const, value: "slot_changed" },
+        },
+      },
+    ],
+  };
+  const result = pulse.run(rule, {}, { prop_slot: "18:00" });
+  showOut("pulse-out", result);
+  log(
+    result.ok
+      ? `Pulse OK: ${result.mutationsApplied} mutation(er), depth ${result.depth}`
+      : `Pulse fail: ${result.code}`,
+    result.ok ? "ok" : "err",
+  );
+}
+
+function onOutbox() {
+  const entry = outbox.enqueue({
+    atom: "Atom.Bridge.Invoke",
+    bridgeId: "br_demo",
+    payload: { hello: "padel" },
+    idempotent: true,
+    simulatedInDemo: true,
+  });
+  const decorated = decorateMock(entry);
+  showOut("outbox-out", {
+    badge: decorated.payload._simulationBadge,
+    expected: MOCK_BADGE,
+    timeoutPolicy: timeoutPolicy(true),
+    note: "AT-17 mock-badge; AT-19 idempotent → RETRY",
+  });
+  log(`Outbox enqueue + mock-badge (${MOCK_BADGE})`, "ok");
 }
 
 function bind() {
   $("btn-intent").addEventListener("click", onIntent);
   $("btn-seed").addEventListener("click", onSeed);
-  $("btn-seed-retry").addEventListener("click", onSeedRetry);
+  $("btn-seed-retry").addEventListener("click", onSeed);
   $("btn-lens").addEventListener("click", onLens);
   $("btn-preview").addEventListener("click", onPreview);
   $("btn-commit").addEventListener("click", onCommit);
@@ -642,9 +656,11 @@ function bind() {
   $("btn-mig-impact").addEventListener("click", onMigImpact);
   $("btn-xray").addEventListener("click", onXray);
   $("btn-scrub").addEventListener("click", onScrub);
+  $("btn-pulse").addEventListener("click", onPulse);
+  $("btn-outbox").addEventListener("click", onOutbox);
 }
 
 bind();
 renderPersonas();
 renderMeta();
-log("Demo Lab redo — sample-data, ingen moln-LLM", "ok");
+log("Demo Lab redo — sample-data, property-authz, lokala fonts", "ok");

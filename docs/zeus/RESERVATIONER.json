@@ -290,7 +290,7 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #917 öppen från cursor/polymorphic-demo-lab-092a (head eec5043b). Anmält: docs/projekt/polymorphic/** inklusive demo/; tests/test_polymorphic_p*.py anmäls här; docs/zeus/RESERVATIONER.json bara denna uppdragsrad. Öppna Polymorphic-fas-PR:er (#905,#909–#915) överskrider taket 3 — samordnare bör merga i ordning.",
+      "lage": "PR #917: säkerhetsfix + pulse/outbox-paneler; publish polymorphic-lab-922d. Head uppdateras. Anmält: docs/projekt/polymorphic/**; tests/test_polymorphic_p*.py; RESERVATIONER.json bara denna rad. Fas-PR-tak överskridet (#905,#909–#915).",
       "gren": "cursor/polymorphic-demo-lab-092a",
       "pr": 917
     }

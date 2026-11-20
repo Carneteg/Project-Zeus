@@ -228,15 +228,27 @@ export function eightSeedRecords() {
     ent_court: [
       {
         id: "seed_c1",
-        properties: { prop_title: "Bana 1", prop_price: 320, prop_secret_note: "admin-only" },
+        properties: {
+          prop_title: "Bana 1",
+          prop_price: 320,
+          prop_secret_note: "sample-note-a",
+        },
       },
       {
         id: "seed_c2",
-        properties: { prop_title: "Bana 2", prop_price: 280, prop_secret_note: "hidden" },
+        properties: {
+          prop_title: "Bana 2",
+          prop_price: 280,
+          prop_secret_note: "sample-note-b",
+        },
       },
       {
         id: "seed_c3",
-        properties: { prop_title: "Bana 3", prop_price: 350, prop_secret_note: "vip" },
+        properties: {
+          prop_title: "Bana 3",
+          prop_price: 350,
+          prop_secret_note: "sample-note-c",
+        },
       },
     ],
     ent_booking: [
