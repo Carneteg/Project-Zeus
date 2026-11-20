@@ -432,9 +432,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G2–G3)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #936 öppen. Anmält: docs/projekt/polymorphic/**. Rebased på main efter #939.",
+      "lage": "Mergad #936 (c281a03d).",
       "gren": "cursor/polymorphic-guide-align-092a",
       "pr": 936
+    },
+    {
+      "id": "polymorphic-gatekeeper-20261120",
+      "vad": "Guide §6 Active Gatekeeper: gatekeeper-gateway.ts + HeuristicStructuredLLM + smoke. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #941. Anmält: docs/projekt/polymorphic/**. Rebased på main efter #936.",
+      "gren": "cursor/polymorphic-gatekeeper-092a",
+      "pr": 941
     }
   ]
 }
