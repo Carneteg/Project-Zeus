@@ -21,7 +21,6 @@ import {
   readyEnvelope,
 } from "./single-genesis";
 import type { ApiContext } from "./http-api";
-import { LensQueryService } from "../runtime-server/lens-query";
 
 type Send = (res: ServerResponse, status: number, body: unknown) => void;
 type ReadBody = (req: IncomingMessage) => Promise<string>;
@@ -122,7 +121,9 @@ export async function handleGuideRoutes(args: {
     (url.pathname === `/workspaces/${ws}/stream` || url.pathname === "/api/stream") &&
     method === "GET"
   ) {
-    const persona = personaKey(req);
+    const qPersona = String(url.searchParams.get("persona") ?? "").toLowerCase();
+    const persona = PERSONA_SUBJECT[qPersona] ? qPersona : personaKey(req);
+    const live = url.searchParams.get("live") === "1";
     res.writeHead(200, {
       "content-type": "text/event-stream; charset=utf-8",
       "cache-control": "no-cache",
@@ -147,20 +148,59 @@ export async function handleGuideRoutes(args: {
           persona: p,
           streamGeneration: gen,
           projection: {
+            lensId: view.lensId,
+            lensName: lens.name,
+            layout: view.layout,
+            workspaceRevision: ctx.plane.getActiveRevision().revision,
             rows: view.nodes.map((n) => ({
               nodeId: n.nodeId,
+              entityId: n.entityId,
               properties: n.properties,
+              provenance: ctx.graph.getNode(n.nodeId)?.provenance ?? "seed",
             })),
           },
         })}\n\n`,
       );
     };
+    if (live) {
+      pushLens(persona, 1);
+      const heartbeat = setInterval(() => {
+        try {
+          res.write(`: ping\n\n`);
+        } catch {
+          clearInterval(heartbeat);
+        }
+      }, 15000);
+      req.on("close", () => clearInterval(heartbeat));
+      return true;
+    }
+    // E2E / default: demo persona switch flush then end
     pushLens(persona, 1);
     res.write(
-      `data: ${JSON.stringify({ type: "CACHE_FLUSH_REQUIRED", streamGeneration: 2 })}\n\n`,
+      `data: ${JSON.stringify({
+        type: "CACHE_FLUSH_REQUIRED",
+        persona: "kund_a",
+        streamGeneration: 2,
+      })}\n\n`,
     );
     pushLens("kund_a", 2);
     res.end();
+    return true;
+  }
+
+  if (
+    (url.pathname === `/workspaces/${ws}/time-machine/snapshots` ||
+      url.pathname === "/api/time-machine/snapshots") &&
+    method === "GET"
+  ) {
+    send(res, 200, {
+      snapshots: ctx.revisions.list().map((r) => ({
+        revision: r.revision,
+        description: r.patchId,
+        timestamp: new Date(0).toISOString(),
+        nodeCount: ctx.graph.listNodes().length,
+      })),
+    });
     return true;
   }
 
