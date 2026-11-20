@@ -1113,8 +1113,10 @@ async function onHttpPcsVerify() {
         clientCapabilities: ["dna:patch", "llm"],
       }),
     });
-    const intentBody = (await intentRes.json()) as { replay?: unknown };
-    if (!intentBody.replay) {
+    const intentBody = (await intentRes.json()) as {
+      replay?: unknown;
+    } | null;
+    if (!intentBody?.replay) {
       showOut("http-out", { status: intentRes.status, body: intentBody });
       log("HTTP PCS verify: no replay", "err");
       return;

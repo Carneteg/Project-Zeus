@@ -213,7 +213,7 @@ function App() {
                   clientCapabilities: ["dna:patch", "llm"],
                 }),
               });
-              const replay = (body as { replay?: unknown }).replay;
+              const replay = (body as { replay?: unknown } | null)?.replay;
               if (!replay) return;
               await call(`/workspaces/${WS}/pcs/verify`, {
                 method: "POST",

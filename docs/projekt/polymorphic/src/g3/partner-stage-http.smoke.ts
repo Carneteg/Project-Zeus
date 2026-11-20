@@ -12,8 +12,11 @@ async function main() {
     body: JSON.stringify({ name: "HTTP Stage", domain: "booking" }),
   });
   if (!create.ok) throw new Error(`create ${create.status}`);
-  const created = (await create.json()) as { partner: { id: string } };
-  const id = created.partner.id;
+  const created = (await create.json()) as {
+    partner?: { id?: string };
+  } | null;
+  const id = created?.partner?.id;
+  if (!id) throw new Error("partner id missing in response");
 
   const ok = await fetch(`${base}/workspaces/ws_demo/partners/${id}/stage`, {
     method: "POST",

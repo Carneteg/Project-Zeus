@@ -168,7 +168,7 @@
             body: JSON.stringify({ name: name, domain: domain }),
           });
           const j = await r.json();
-          lastPartnerId = j.partner && j.partner.id;
+          lastPartnerId = j?.partner?.id;
           out.textContent = JSON.stringify(j, null, 2);
           status.textContent = r.ok ? "ok " + r.status : "fail " + r.status;
           status.className = r.ok ? "ok" : "bad";
@@ -214,7 +214,7 @@
             }),
           });
           const j = await r.json();
-          const replay = j.replay;
+          const replay = j?.replay;
           if (!replay) {
             out.textContent = JSON.stringify(j, null, 2);
             status.textContent = "fail no replay";
