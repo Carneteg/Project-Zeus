@@ -30,7 +30,7 @@ export function buildXray(args: {
       note: "no telemetry yet",
     };
   }
-  // Copy only real clocks — never invent 1.2s / 0ms examples.
+  // Copy only real clocks — never invent example latencies.
   return {
     authorized: true,
     telemetry: {

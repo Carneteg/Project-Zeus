@@ -1,5 +1,5 @@
 /**
- * P12 — Persona Switcher UI (AT-22/23).
+ * P12 — Persona Switcher UI (AT-22, AT-23).
  * Wraps demo seat switching: close streams, clear cache, bump generation.
  */
 export type PersonaLabel = "Admin" | "Kund A" | "Kund B";
