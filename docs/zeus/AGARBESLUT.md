@@ -168,6 +168,9 @@ Tid i svensk tid. Claude hade skrivit att 341 (hälsa utan modell) fått fristå
 | 12:05 | "ja 341" | Givet efter att torrkörningen stoppat på självtestets fall 15 och innan den rättade filen fanns. Inte bundet till någon fil; Claude bad om ett ja på den rättade filens sha256. | – |
 | 12:16 | "ja 341 f4311641" | Drift-ja för den rättade 341, bundet till SQL-filens sha256 `f4311641387a540eacadaae531d60a8ada3c6a3f53d72b5f359aebc633c229db` (återställningen oförändrad `20a7ca66…df67d3`). Ersätter ja:t 10:25 i `supabase/migrations/DRIFT_JA.json`. Ändras filen gäller ja:t inte den nya filen. Ja:t gäller drift, inte merge av rättnings-PR:en. | – |
 | 12:21 | "ja 336 c9b498e2, 336 du mergar, 341-rättningen du mergar" (delen "341-rättningen du mergar") | Claude mergar rättnings-PR:en för 341 (`zeus_fraga_stada` hoppar över låsta frågor, provet för en låst fråga, DRIFT_JA för f4311641…), som rör C-listan (`supabase/migrations/`), när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. Delarna om 336 står i 336:s PR. | – |
+| 14:45 | "ja 341 e7e029c8" (frågeformulär) | Drift-ja för den rättade 341, bundet till SQL-filens sha256 `e7e029c8742d11f04b2afb51a06f42fef2447f38ea08a0afe56c33e7f31fb49d` (återställningen oförändrad `20a7ca66…df67d3`). Ersätter ja:t 12:16 för f4311641…, som flyttas till `ersatta_godkannanden` i DRIFT_JA. Ändras filen gäller ja:t inte den nya filen. "341-rättningen du mergar" (12:21) gäller fortfarande rättnings-PR:en #927. | – |
+
+Rättelse (Claude, 14:47): orsaken som angavs 12:16–12:21, att torrkörningen föll på lock_timeout 1s, var fel. Den granskningen av 7b02a4db återskapade: självtestets fall 15 använde en literal `'pg_temp…'::regprocedure`, och torrkörningen anropar självtestet två gånger i samma transaktion, så att det andra anropet pekade på en återrullad funktion. Tobias ord ovan står kvar oförändrade.
 
 ## Öppet hos Tobias
 

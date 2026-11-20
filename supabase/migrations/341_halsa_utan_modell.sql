@@ -704,10 +704,10 @@ begin
   if zeus_request_role() not in ('service_role', '') then
     raise exception 'zeus_spärr: bara Zeus städar beslutskön';
   end if;
-  -- En fråga som en annan transaktion har låst hoppas över och prövas vid nästa svep (drift 2026-11-20: torrkörningen
-  -- med lock_timeout 1s föll när en riktig fråga var låst).
+  -- En fråga som en annan transaktion har låst hoppas över och prövas vid nästa svep, så att svepet aldrig väntar på
+  -- ett ägarsvar. no key update krockar inte med främmande nycklar som pekar på frågan.
   for q in select b.id from zeus_agarbeslut b where b.status = 'vantar' and b.svar is null
-            order by b.skapad_at, b.id for update of b skip locked loop
+            order by b.skapad_at, b.id for no key update of b skip locked loop
     exit when n >= v_max;
     v := null;
     for g in select x.producent, x.funktion, x.efter from zeus_fraga_giltighet x where x.aktiv order by x.ordning, x.producent loop
@@ -1435,7 +1435,10 @@ begin
     create function pg_temp.selftest_halsa_kastar(p uuid) returns text language plpgsql as $f$
     begin raise exception 'självtest 341: producenten felar'; end $f$;
     insert into zeus_fraga_giltighet (producent, ordning, funktion, beskrivning)
-    values ('prov_kastar', 1, 'pg_temp.selftest_halsa_kastar(uuid)'::regprocedure, 'Prov för 341.');
+    -- to_regprocedure slås upp vid körning: en literal '...'::regprocedure blir ett fast oid i den sparade planen och
+    -- pekar vid nästa anrop i samma session på en återrullad funktion (torrkörningen 2026-11-20 anropar självtestet två
+    -- gånger i samma transaktion: 15/15 och sedan 14/15).
+    values ('prov_kastar', 1, to_regprocedure('pg_temp.selftest_halsa_kastar(uuid)'), 'Prov för 341.');
     a := zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'selftest_halsa', 'signatur', 'prov341:kastar',
       'rubrik', 'Självtest 341: kastar', 'ansvarig', 'claude'));
     insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, status, bunt, kategori)

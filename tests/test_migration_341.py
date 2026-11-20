@@ -161,7 +161,7 @@ class Migration341(unittest.TestCase):
         # Tobias drift-ja 2026-11-20 ("ja 341") är bundet till filernas sha256: ändras en fil gäller ja:t inte den nya.
         import hashlib
         ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))["migrationer"]["341"]
-        self.assertEqual(ja["citat"], "ja 341")
+        self.assertEqual(ja["citat"], "ja 341 e7e029c8")
         for fil, nyckel in (("supabase/migrations/341_halsa_utan_modell.sql", "sql_sha256"),
                             ("supabase/rollback/341_halsa_utan_modell.sql", "rollback_sha256")):
             self.assertEqual(hashlib.sha256((ROOT / fil).read_bytes()).hexdigest(), ja[nyckel], fil)

@@ -279,9 +279,19 @@ if [ "$($Q -At -d "$DB" -c "select to_regprocedure('zeus_natt.command()') is not
   echo "341: nattpasset har sviten med och grön (15/15)"
 fi
 
-# ---------------------------------------------------------------- 6. en låst fråga (drift 2026-11-20, lock_timeout 1s)
-# En annan session håller en väntande fråga låst som en producent vill göra inaktuell. Städningen och självtestet
-# ska gå igenom med lock_timeout 1s (som torrkörningen) och hoppa över den låsta frågan.
+# ---------------------------------------------------------------- 6. torrkörningens mönster och en låst fråga
+# a. Som zeus-drift-godkand:s torrkörning (run 44722846748): 341 och självtestet två gånger i samma transaktion, som
+#    rullas tillbaka. Båda anropen ska ge 15/15 (före rättningen gav det andra 14/15, fall 15).
+# b. En annan session håller en väntande fråga låst som en producent vill göra inaktuell. Städningen och självtestet
+#    ska gå igenom med lock_timeout 1s utan att vänta, och nästa svep tar frågan.
+kopia "$BASE" "${DB}_torr"
+t=$( { echo 'begin;'; sed 's/^create extension if not exists pg_cron;/-- pg_cron (stubb)/' "$M341";
+       echo "select 'torr:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_halsa_341();";
+       echo "select 'torr:' || count(*) filter (where ok) || '/' || count(*) from zeus_selftest_halsa_341();";
+       echo 'rollback;'; } | $Q -At -d "${DB}_torr" -f - 2>&1 | grep '^torr:' | tr '\n' ' ')
+slang "${DB}_torr"
+[ "$t" = "torr:15/15 torr:15/15 " ] || fel "torrkörningens mönster: självtestet två gånger i samma transaktion gav $t"
+echo "341: torrkörningens mönster (341 och självtestet två gånger i en transaktion som rullas tillbaka) ger 15/15 och 15/15"
 kopia "$DB" "${DB}_las"
 # Frågan är en utredningsfråga för ett öppet ärende hos claude, alltså inaktuell enligt producenten utredning269.
 L=$($Q -At -d "${DB}_las" -c "select zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'selftest_halsa', 'signatur', 'prov341:las',
@@ -291,7 +301,12 @@ L=$($Q -At -d "${DB}_las" -c "insert into zeus_agarbeslut (typ, rubrik, forklari
           'Ditt beslut sparas.', 'Inget händer.', 'zeus', 'vantar', 'utredning269:$L', 'nyckel') returning id" | tail -1)
 PGAPPNAME=prov341las psql -X -q -d "${DB}_las" -c "begin; select 1 from zeus_agarbeslut where id = '$L' for update; select pg_sleep(60); commit;" >/dev/null 2>&1 &
 LPID=$!
-sleep 2
+# Vänta tills låssessionen sover i pg_sleep, alltså efter select ... for update (högst 20 sekunder), inte en fast
+# väntetid (Gemini #927). Radlåset syns inte i pg_locks; att sessionen har nått pg_sleep visar att det är taget.
+i=0
+until [ "$($Q -At -d "${DB}_las" -c "select count(*) from pg_stat_activity where application_name = 'prov341las' and wait_event = 'PgSleep'")" -gt 0 ]; do
+  i=$((i + 1)); [ "$i" -le 100 ] || fel "låst fråga: låset togs inte inom 20 sekunder"; sleep 0.2
+done
 s1=$($Q -At -d "${DB}_las" -c "set lock_timeout = '1s'; select zeus_fraga_stada(500) ->> 'stadade'" 2>&1) || s1="fel: $s1"
 s2=$($Q -At -d "${DB}_las" -c "set lock_timeout = '1s'; select count(*) filter (where ok) || '/' || count(*) from zeus_selftest_halsa_341()" 2>&1) || s2="fel: $s2"
 # Avsluta låsets session på servern (att döda klienten släpper inte låset under pg_sleep).
