@@ -344,7 +344,7 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #917: main inmergad (inkl. #921). Anmält: docs/projekt/polymorphic/**; tests/test_polymorphic_*.py; docs/zeus/IDEKO.md.",
+      "lage": "Mergad #917 (47f570fb). Demo Lab på main.",
       "gren": "cursor/polymorphic-demo-lab-092a",
       "pr": 917
     },

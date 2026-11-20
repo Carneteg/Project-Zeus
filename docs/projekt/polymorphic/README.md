@@ -29,7 +29,7 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 
 | Steg | Vad | Status |
 |---|---|---|
-| N0 | Landa PR-kö (#921 → #917 → #926) | #921 mergad; #917/#926 CI |
+| N0 | Landa PR-kö (#921 → #917 → #926) | #921+#917 mergade; #926 CI |
 | N1–N4 | HTTP API, durable fil, LLM, React shell | gjort |
 | G1-exit | PCS/replay/JCS + AT/ST + ledger | gjort (mock; keyed LLM skip) |
 | Hosted | `start:hosted` + memory durable | gjort (publicering BK-B) |
