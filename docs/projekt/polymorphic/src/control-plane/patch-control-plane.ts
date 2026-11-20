@@ -416,6 +416,13 @@ export class PatchControlPlane {
           break;
 
         case "seed.replace":
+          // Single-Genesis (CURSOR_MASTER_BUILD_GUIDE): no full seed swap after v1
+          if (this.currentDna.metadata.genesisLocked) {
+            throw new PatchControlError(
+              "CAPABILITY_DENIED",
+              "Workspace nature is locked after Genesis. Full seed replacement is disabled; use incremental patches.",
+            );
+          }
           dna.seedData = structuredClone(op.records);
           break;
       }

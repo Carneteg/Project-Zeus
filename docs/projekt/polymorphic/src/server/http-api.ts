@@ -17,6 +17,12 @@ import { PcsPublic } from "../pcs/pcs-public";
 import { OfferBook } from "../g3/offers";
 import { PartnerIntake } from "../g3/partner-intake";
 import { SessionStore } from "../auth/session-store";
+import {
+  IntegrationAuthVault,
+  IntegrationFabric,
+  type IntegrationProtocol,
+} from "../runtime-server/integration-fabric";
+import { AutoMcpServer } from "../runtime-server/auto-mcp-server";
 import { demoDna } from "../../demo/lab-dna";
 
 export interface ApiContext {
@@ -33,6 +39,9 @@ export interface ApiContext {
   offers: OfferBook;
   partners: PartnerIntake;
   sessions: SessionStore;
+  vault: IntegrationAuthVault;
+  fabric: IntegrationFabric;
+  mcp: AutoMcpServer;
   workspaceId: string;
 }
 
@@ -61,6 +70,12 @@ export function createApiContext(dataDir?: string): ApiContext {
       /* ignore cardinality on cold load demos */
     }
   }
+  const vault = new IntegrationAuthVault();
+  const fabric = new IntegrationFabric(vault);
+  const mcp = new AutoMcpServer(
+    () => plane.getActiveRevision().dna,
+    () => graph,
+  );
   return {
     plane,
     revisions,
@@ -75,6 +90,9 @@ export function createApiContext(dataDir?: string): ApiContext {
     offers: new OfferBook(),
     partners: new PartnerIntake(),
     sessions: new SessionStore(),
+    vault,
+    fabric,
+    mcp,
     workspaceId: "ws_demo",
   };
 }
@@ -124,12 +142,52 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
         send(res, r.status, r.body);
         return;
       }
+      // Guide / cloud health alias (Railway/Render-style)
+      if (url.pathname === "/health" && method === "GET") {
+        const rev = ctx.plane.getActiveRevision();
+        send(res, 200, {
+          status: "ok",
+          genesisLocked: Boolean(rev.dna.metadata.genesisLocked),
+          revision: rev.revision,
+          defaultLensId: AutoMcpServer.defaultLensId(rev.dna),
+        });
+        return;
+      }
+
+      // Autogenererad MCP-yta för externa AI-agenter
+      if (url.pathname === "/mcp" && method === "POST") {
+        const raw = await readBody(req);
+        const body = raw ? JSON.parse(raw) : {};
+        const rpc = await ctx.mcp.handleRequest(body);
+        send(res, 200, rpc);
+        return;
+      }
 
       const ws = ctx.workspaceId;
 
       if (url.pathname === `/workspaces/${ws}/intent-sessions` && method === "POST") {
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
+        const mode =
+          body.mode === "CORRECT" || body.mode === "correction"
+            ? "CORRECT"
+            : body.mode === "EXTEND"
+              ? "EXTEND"
+              : "CREATE";
+        // Single-Genesis: CREATE blocked once workspace nature is locked
+        if (
+          mode === "CREATE" &&
+          ctx.plane.getActiveRevision().dna.metadata.genesisLocked
+        ) {
+          send(res, 409, {
+            error: {
+              code: "STATE_CONFLICT",
+              message:
+                "Workspace genesis is already locked. Use CORRECT/EXTEND or /api/patch for adjustments.",
+            },
+          });
+          return;
+        }
         const requestId = body.requestId ?? `req_${Date.now()}`;
         const llm = await ctx.llm.complete({
           requestId,
@@ -139,12 +197,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
         });
         const result = ctx.gateway.handle({
           requestId,
-          mode:
-            body.mode === "CORRECT" || body.mode === "correction"
-              ? "CORRECT"
-              : body.mode === "EXTEND"
-                ? "EXTEND"
-                : "CREATE",
+          mode,
           input: String(body.input ?? ""),
           clientCapabilities: Array.isArray(body.clientCapabilities)
             ? body.clientCapabilities
@@ -180,6 +233,75 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           replay,
         });
         return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/lenses/default` && method === "GET") {
+        const dna = ctx.plane.getActiveRevision().dna;
+        const lensId = AutoMcpServer.defaultLensId(dna);
+        send(res, 200, {
+          lensId,
+          lenses: dna.lenses.map((l) => ({ id: l.id, name: l.name, layout: l.layout })),
+          note: "Dynamic start view — first #Lens after Genesis (not hard-coded).",
+        });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/integrations/discover-mcp` && method === "POST") {
+        const raw = await readBody(req);
+        const body = raw ? JSON.parse(raw) : {};
+        const capabilities = await ctx.fabric.discoverMcpCapabilities(
+          String(body.endpointUrl ?? "http://127.0.0.1/mcp"),
+          body.bearerToken ? String(body.bearerToken) : undefined,
+        );
+        send(res, 200, { capabilities, badge: "[Atom.Bridge / MCP Simulated]" });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/integrations/connect` && method === "POST") {
+        const raw = await readBody(req);
+        const body = raw ? JSON.parse(raw) : {};
+        ctx.vault.saveConnection(
+          {
+            bridgeId: String(body.bridgeId ?? "bridge_demo"),
+            workspaceId: ws,
+            protocol: (body.protocol as IntegrationProtocol) ?? "MCP_HTTP",
+            endpointUrl: String(body.endpointUrl ?? "http://127.0.0.1/mcp"),
+            authType: body.authType ?? "NONE",
+            grantedScopes: Array.isArray(body.grantedScopes) ? body.grantedScopes : [],
+          },
+          body.rawToken ? String(body.rawToken) : undefined,
+        );
+        send(res, 200, {
+          connected: true,
+          bridgeId: String(body.bridgeId ?? "bridge_demo"),
+          note: "Token stored in process vault only; never logged.",
+        });
+        return;
+      }
+
+      {
+        const wh = url.pathname.match(
+          new RegExp(`^/workspaces/${ws}/webhooks/([^/]+)$`),
+        );
+        if (wh && method === "POST") {
+          const raw = await readBody(req);
+          const body = raw ? JSON.parse(raw) : {};
+          const vnode = ctx.fabric.projectExternalToVirtualNode({
+            sourceBridgeId: wh[1]!,
+            externalId: String(body.externalId ?? `ext_${Date.now()}`),
+            mappedEntityId: String(body.mappedEntityId ?? "ent_court"),
+            rawPayload: (body.payload as Record<string, unknown>) ?? {},
+            fieldMap: (body.fieldMap as Record<string, string>) ?? {},
+          });
+          ctx.graph.upsertNode({
+            id: vnode.virtualNodeId,
+            entityId: vnode.mappedEntityId,
+            properties: vnode.properties,
+            provenance: "system",
+          });
+          send(res, 200, { virtualNode: vnode });
+          return;
+        }
       }
 
       if (url.pathname === `/workspaces/${ws}/pcs/manifest` && method === "GET") {

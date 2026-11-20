@@ -104,7 +104,7 @@ function App() {
                 body: JSON.stringify({
                   requestId: `req_${Date.now()}`,
                   input: "byt status på bokning",
-                  mode: "CREATE",
+                  mode: "CORRECT",
                   clientCapabilities: ["dna:patch", "llm"],
                 }),
               });
@@ -209,7 +209,7 @@ function App() {
                 body: JSON.stringify({
                   requestId: `req_verify_${Date.now()}`,
                   input: "pcs verify roundtrip",
-                  mode: "CREATE",
+                  mode: "CORRECT",
                   clientCapabilities: ["dna:patch", "llm"],
                 }),
               });
@@ -238,7 +238,7 @@ function App() {
                   requestId: `req_wedge_${Date.now()}`,
                   input:
                     "Create Booking entity with start Instant and status enum Open|Confirmed|Cancelled",
-                  mode: "CREATE",
+                  mode: "CORRECT",
                   clientCapabilities: ["dna:patch", "llm"],
                 }),
               });

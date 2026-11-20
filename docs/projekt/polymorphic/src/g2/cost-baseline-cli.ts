@@ -33,7 +33,7 @@ async function main() {
         body: JSON.stringify({
           requestId: `cost_${fix.id}_${Date.now()}`,
           input: fix.intentPrompt,
-          mode: "CREATE",
+          mode: "CORRECT",
           clientCapabilities: ["dna:patch", "llm"],
         }),
       });
