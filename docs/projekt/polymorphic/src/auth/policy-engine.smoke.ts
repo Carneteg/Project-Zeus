@@ -17,18 +17,20 @@ function assert(cond: unknown, msg: string): asserts cond {
 const dna = structuredClone(PADEL_DNA_V1);
 const engine = new PolicyEngine(dna);
 
-const readerRole = dna.roles.find((r) =>
-  r.capabilities.includes("node:read"),
-);
 const writerRole = dna.roles.find((r) =>
   r.capabilities.includes("property:write"),
 );
-assert(readerRole, "padel DNA has reader role");
+const readerOnlyRole = dna.roles.find(
+  (r) =>
+    r.capabilities.includes("node:read") &&
+    !r.capabilities.includes("property:write"),
+);
 assert(writerRole, "padel DNA has writer role");
+assert(readerOnlyRole, "padel DNA has read-only role");
 
 const admin: Principal = {
   userId: "u_admin",
-  roleIds: [readerRole.id, writerRole.id],
+  roleIds: [writerRole.id],
   streamGeneration: 1,
 };
 
@@ -86,7 +88,7 @@ engine.assertPropertyWritable(admin, entityId, smProp, true);
 // Non-machine-bound: viaStateMachineTransition must NOT skip property:write
 const noWrite: Principal = {
   userId: "u_ro",
-  roleIds: [readerRole.id],
+  roleIds: [readerOnlyRole.id],
   streamGeneration: 1,
 };
 const freeProp = "prop_user_name";
