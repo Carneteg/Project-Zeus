@@ -79,14 +79,25 @@ export async function runG1Harness(port = 18787): Promise<CheckRow[]> {
     // Intent session via HTTP + cost ledger
     {
       const before = ledger.list().length;
-      const r = await httpJson(port, "POST", "/workspaces/ws_demo/intent-sessions", {
-        requestId: "g1_intent_1",
-        input: "add a Booking entity with start Instant",
+      const blocked = await httpJson(port, "POST", "/workspaces/ws_demo/intent-sessions", {
+        requestId: "g1_intent_create_blocked",
+        input: "create a brand new CRM system",
         mode: "CREATE",
         clientCapabilities: ["dna:patch", "llm"],
       });
+      push(
+        "AT-genesis-lock",
+        "CREATE after genesis → 409 STATE_CONFLICT",
+        blocked.status === 409,
+      );
+      const r = await httpJson(port, "POST", "/workspaces/ws_demo/intent-sessions", {
+        requestId: "g1_intent_1",
+        input: "add a Booking entity with start Instant",
+        mode: "CORRECT",
+        clientCapabilities: ["dna:patch", "llm"],
+      });
       const ok = r.status === 200;
-      push("AT-intent-http", "POST intent-sessions returns 200", ok);
+      push("AT-intent-http", "POST intent-sessions CORRECT returns 200", ok);
       push("AT-ledger-g", "Cost ledger records G entry", ledger.list().length > before);
     }
 

@@ -208,6 +208,19 @@ Tid i svensk tid. Claude hade skrivit att 336 (gpt-6-luna in i skriva, gpt-6.1-s
 |---|---|---|---|
 | 12:21 | "ja 336 c9b498e2, 336 du mergar, 341-rättningen du mergar" | (1) Drift-ja för migration 336, bundet till SQL-filens sha256 `c9b498e2344f6dca557b2e713cd26f0664943a364a9ca7265bec67a3e7bea362` och återställningens `3f1c4cb65ce2353bcd47377402eb8fd5408e354baa2ea5bc1964a7c5014b51d2`, infört i `supabase/migrations/DRIFT_JA.json`. Ändras någon av filerna gäller ja:t inte den nya filen. (2) Claude mergar 336-PR:en, som rör C-listan (`supabase/migrations/`), när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. (3) "341-rättningen du mergar" gäller 341:s rättnings-PR och står där. | – |
 
+## 2026-11-20: samordning med Cursor och 341 i drift
+
+Tid i svensk tid. Cursors merger av Polymorphic-PR:er gjorde gång på gång Claudes C-listade PR:er inaktuella mot main ("Require branches to be up to date"), så att varje merge krävde main in och en ny CI-körning på cirka 55 minuter. Claude föreslog en merge-kö. Merge-kön visade sig inte finnas för ett privat repo på ett personligt konto, och Zeus egna merge-skript (`scripts/auto_merge.py`, `scripts/agarbeslut_verkstall.py`) mergar via REST. Merge-kö-förberedelsen (lokal gren, 64424dc0) pushades aldrig.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 14:45 | "Merge-kö i GitHub" (frågeformulär) | Samordningen med Cursor ska ske via en merge-kö. Tobias slår på den själv. | – |
+| 15:25 | "slå på merge kön", sedan "PR först, sedan kön (Rekommenderas)" (frågeformulär) | Claude har inget verktyg för grenskyddet. Först en PR som gör workflows redo för kön, sedan slår Tobias på den. | – |
+| 15:26 | "du har mitt merge ja men vad har jag kvar att besluta om i övrigt" | Merge-ja för merge-kö-PR:en. Den blev aldrig öppnad (se nästa rad). | – |
+| 15:41 | "Stäng av 'up to date' (Rekommenderas)" (frågeformulär) | I stället för en merge-kö avmarkerar Tobias "Require branches to be up to date" i grenskyddet för main. De tre obligatoriska kontrollerna och enforce_admins gäller oförändrat. En PR mergas när dess egen CI är grön, utan att main måste tas in först. | – |
+| 15:50 | "klart, up to date är avmarkerat" | Gjort av Tobias. | – |
+| 16:20 | "Behåll 341, rätta med 344 (Rekommenderas)" (frågeformulär) | 341 installerades 15:53 (självtest 15/15) men stoppade efter apply på advisors: +2 RLS utan policy (privata tabeller, prognosmiss) och +2 unsupported_reg_types (regprocedure-kolumner i `zeus_fraga_giltighet`). 341 ligger kvar i drift, och kvittot registrerar advisors 25/0/162/1. Migration 344 byter kolumnerna till text och tar bort varningarna. | Drift-ja för 344 när den är granskad. |
+
 ## Öppet hos Tobias
 
 - Mingles mandattillägg återstår efter driftavstämningen för 334 i #902.

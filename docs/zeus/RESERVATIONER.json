@@ -56,15 +56,15 @@
       "nummer": 335,
       "agare": "claude",
       "gren": "claude/agarfragor-felklassning-335",
-      "pr": 888,
+      "pr": 916,
       "syfte": "Kontrollprov för klassen skriva i arbetsytan zeus (startväg 335) och inga falska ägarfrågor om nyckel när en nyckel fungerar (M3, M4). Felklassningen med Jev (M6) ingår inte och får ett eget nummer senare",
-      "status": "oppen"
+      "status": "i_drift"
     },
     {
       "nummer": 336,
       "agare": "claude",
       "gren": "claude/routning-skriva-336",
-      "pr": null,
+      "pr": 942,
       "syfte": "Routningsdata i klassen skriva (M1)",
       "status": "oppen"
     },
@@ -82,23 +82,23 @@
       "gren": "claude/uppfoljning-339",
       "pr": 907,
       "syfte": "En stoppad del stoppar aldrig ett projekt tyst: försök med annan modellfamilj, fråga eller ärende hos Claude, oberoende delar och stillastående (Tobias 2026-11-19)",
-      "status": "oppen"
+      "status": "i_drift"
     },
     {
       "nummer": 340,
       "agare": "claude",
       "gren": "claude/utredning-markering-340",
-      "pr": null,
+      "pr": 920,
       "syfte": "Rött i drift 2026-11-20 (R1-undantag): utredningens mål citerar ärendet utan hakparentesmärkningar ([RÅD, [SYSTEMKARTA] ...), och ett ärende som felar stoppar inte utredningssvepet",
-      "status": "reserverad"
+      "status": "i_drift"
     },
     {
       "nummer": 341,
       "agare": "claude",
       "gren": "claude/halsa-341",
-      "pr": null,
+      "pr": 925,
       "syfte": "Planens steg 1 (Utredning 20 november): hälsa utan modell. zeus_halsa med sju deterministiska regler, ett svep varje timme som gör röda fynd till ärenden hos Claude, och en allmän städning av väntande ägarfrågor vars orsak är borta",
-      "status": "reserverad"
+      "status": "i_drift"
     },
     {
       "nummer": 342,
@@ -107,6 +107,22 @@
       "pr": 939,
       "syfte": "Planens steg 3b (Utredning 20 november): molnsvepet och avslutet tar begäranslåset före budgetlåset, samma ordning som begäran och fyllningen, så att deadlocken (40P01, moln_begaran_fel) sedan 315 upphör",
       "status": "oppen"
+    },
+    {
+      "nummer": 343,
+      "agare": "claude",
+      "gren": "claude/rokprov-343",
+      "pr": null,
+      "syfte": "Rökprovet för bygget (R1, planens steg 3d): sandlådeprojekt, nattlig drivare med tak 20 kr per natt, hälsoregel rokprov och Mingles rad i zeus_projektbyggen (Tobias 2026-11-20)",
+      "status": "reserverad"
+    },
+    {
+      "nummer": 344,
+      "agare": "claude",
+      "gren": "claude/giltighet-text-344",
+      "pr": null,
+      "syfte": "Rättning av 341 (Tobias 2026-11-20: \"Behåll 341, rätta med 344\"): zeus_fraga_giltighet.funktion och .efter från regprocedure till text, så att advisors unsupported_reg_types försvinner",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -412,7 +428,7 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / styrdokument)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #933. Anmält: docs/projekt/polymorphic/CURSOR_MASTER_BUILD_GUIDE.md + README.",
+      "lage": "Mergad #933 (ed5a11f9). CURSOR_MASTER_BUILD_GUIDE.md på main.",
       "gren": "cursor/polymorphic-master-guide-092a",
       "pr": 933
     },
@@ -427,6 +443,36 @@
       "pr": 939
     },
     {
+      "id": "polymorphic-guide-align-20261120",
+      "vad": "CURSOR_MASTER_BUILD_GUIDE align: Single-Genesis, Fabric/MCP HTTP, default lens, 8 padel-E2E, IntentBox/DeltaPatch. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G2–G3)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #936 (c281a03d).",
+      "gren": "cursor/polymorphic-guide-align-092a",
+      "pr": 936
+    },
+    {
+      "id": "polymorphic-gatekeeper-20261120",
+      "vad": "Guide §6 Active Gatekeeper: gatekeeper-gateway.ts + HeuristicStructuredLLM + smoke. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #941 (8f713a51).",
+      "gren": "cursor/polymorphic-gatekeeper-092a",
+      "pr": 941
+    },
+    {
+      "id": "polymorphic-gk-wire-20261120",
+      "vad": "Wire GatekeeperGateway into /api/intent (guide-http) after #941. Beachhead behåller padel DNA.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6–§7)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #944. Anmält: docs/projekt/polymorphic/**.",
+      "gren": "cursor/polymorphic-gk-wire-092a",
+      "pr": 944
+    },
+    {
       "id": "mig-336",
       "vad": "Routningsdata i klassen skriva (M1), migration 336: openai/gpt-6.1-sol ut ur skriva (tar inte verktyg i Chat Completions, 317 hopp på 7 dygn), openai/gpt-6-luna sist, skriva tät",
       "kedjesteg": "Utredningen UTREDNING-ROUTNING-M1M2 (2026-11-20), rättning 6A",
@@ -434,7 +480,7 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Byggd lokalt på grenen, ingen PR ännu. Skrivområdet: supabase/migrations/336_routning_skriva_luna.sql, supabase/rollback/336_routning_skriva_luna.sql, tests/db/routning_skriva_336.sh och tests/test_migration_336.py (336:s egna), scripts/isolerat_prov.py (SELFTEST_UPPSKJUTNA) och den här filen (Claudes område), de delade tests/db/selftest.sh och supabase/migrations/STATUS.json, och nattproberna docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (anmälda här). Ersätter zeus_selftest_nya_leverantorer_225, zeus_selftest_openai_aistudio_244 och zeus_selftest_utan_sparr_241 (bara villkoret att deepseek står sist). Rör inte Växeln eller 266:s lista. Återstår: granskning på exakt slutversion, grön CI, merge, Tobias drift-ja bundet till filens sha256 i DRIFT_JA.json, drift.",
       "gren": "claude/routning-skriva-336",
-      "pr": null
+      "pr": 942
     }
   ]
 }

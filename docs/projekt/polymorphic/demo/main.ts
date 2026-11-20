@@ -1068,7 +1068,7 @@ async function onHttpG2Fixture(id: string, input: string) {
     body: JSON.stringify({
       requestId: `req_g2_${id}_${Date.now().toString(36)}`,
       input,
-      mode: "CREATE",
+      mode: "CORRECT",
       clientCapabilities: ["dna:patch", "llm"],
     }),
   });
@@ -1109,7 +1109,7 @@ async function onHttpPcsVerify() {
       body: JSON.stringify({
         requestId: `req_verify_${Date.now().toString(36)}`,
         input: "pcs verify roundtrip",
-        mode: "CREATE",
+        mode: "CORRECT",
         clientCapabilities: ["dna:patch", "llm"],
       }),
     });

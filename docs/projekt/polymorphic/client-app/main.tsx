@@ -9,6 +9,11 @@ import "@fontsource/sora/600.css";
 
 import { useState, useTransition } from "react";
 import { createRoot } from "react-dom/client";
+import { IntentBox } from "./IntentBox";
+import { DeltaPatchBox } from "./DeltaPatchBox";
+import { usePolymorphicStream } from "./usePolymorphicStream";
+import { PolymorphicEngine } from "./PolymorphicEngine";
+import { ControlBar, XRayInspector } from "./ControlBarAndXRay";
 
 const API =
   (import.meta as ImportMeta & { env?: { VITE_POLY_API?: string } }).env
@@ -20,7 +25,11 @@ function App() {
   const [out, setOut] = useState("Ready.");
   const [badge, setBadge] = useState("");
   const [status, setStatus] = useState("—");
+  const [genesisLocked, setGenesisLocked] = useState(true);
+  const [xrayOpen, setXrayOpen] = useState(true);
   const [pending, start] = useTransition();
+  const { state: stream, switchPersona, updateNodeProperty } =
+    usePolymorphicStream({ apiBaseUrl: API, initialPersona: "admin" });
 
   async function call(path: string, init?: RequestInit) {
     let res: Response;
@@ -57,15 +66,46 @@ function App() {
   }
 
   return (
-    <main>
+    <main className="shell">
+      <ControlBar
+        apiBaseUrl={API}
+        persona={stream.persona}
+        activeRevision={stream.projection?.workspaceRevision}
+        connected={stream.connected}
+        xrayOpen={xrayOpen}
+        onSwitchPersona={switchPersona}
+        onToggleXray={() => setXrayOpen((v) => !v)}
+        onRestored={() => {
+          setStatus("restored");
+          setOut("Time machine restore requested.");
+        }}
+      />
+      <div className="shell-body">
+        <div className="shell-main">
       <p className="eyebrow">Polymorphic</p>
       <h1 className="brand">Client shell</h1>
       <p className="lead">
-        React mot HTTP API (sample-data): health, PCS, intent, ledger, offers.
-        Ingen Stripe-avgift. Mock-LLM utan nyckel.
+        React mot HTTP API + SSE lens stream (guide WS stand-in). Sample-data,
+        mock-LLM, 0 LOC generated.
       </p>
       {badge ? <p className="badge">{badge}</p> : null}
       <p className="status">{status}</p>
+      {stream.error ? <p className="badge">{stream.error}</p> : null}
+
+      <IntentBox
+        apiBase={API}
+        genesisLocked={genesisLocked}
+        onProjected={() => setGenesisLocked(true)}
+      />
+      <DeltaPatchBox apiBase={API} workspaceId={WS} />
+
+      <PolymorphicEngine
+        projection={stream.projection}
+        bridgeResults={stream.lastBridgeResults}
+        onMutateProperty={(nodeId, propertyId, value) => {
+          void updateNodeProperty(nodeId, propertyId, value).catch(() => {});
+        }}
+      />
 
       <div className="row">
         <button
@@ -75,7 +115,11 @@ function App() {
             run("health", async () => {
               const live = await call("/health/live");
               const ready = await call("/health/ready");
-              setOut(JSON.stringify({ live, ready }, null, 2));
+              const h = await call("/health");
+              if (h && typeof h === "object" && "genesisLocked" in h) {
+                setGenesisLocked(Boolean((h as { genesisLocked?: boolean }).genesisLocked));
+              }
+              setOut(JSON.stringify({ live, ready, health: h }, null, 2));
             })
           }
         >
@@ -104,7 +148,7 @@ function App() {
                 body: JSON.stringify({
                   requestId: `req_${Date.now()}`,
                   input: "byt status på bokning",
-                  mode: "CREATE",
+                  mode: "CORRECT",
                   clientCapabilities: ["dna:patch", "llm"],
                 }),
               });
@@ -209,7 +253,7 @@ function App() {
                 body: JSON.stringify({
                   requestId: `req_verify_${Date.now()}`,
                   input: "pcs verify roundtrip",
-                  mode: "CREATE",
+                  mode: "CORRECT",
                   clientCapabilities: ["dna:patch", "llm"],
                 }),
               });
@@ -238,7 +282,7 @@ function App() {
                   requestId: `req_wedge_${Date.now()}`,
                   input:
                     "Create Booking entity with start Instant and status enum Open|Confirmed|Cancelled",
-                  mode: "CREATE",
+                  mode: "CORRECT",
                   clientCapabilities: ["dna:patch", "llm"],
                 }),
               });
@@ -344,6 +388,15 @@ function App() {
         </button>
       </div>
       <pre>{out}</pre>
+        </div>
+        {xrayOpen ? (
+          <XRayInspector
+            apiBaseUrl={API}
+            telemetry={stream.lastTelemetry}
+            streamGeneration={stream.streamGeneration}
+          />
+        ) : null}
+      </div>
     </main>
   );
 }
