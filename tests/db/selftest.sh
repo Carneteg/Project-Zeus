@@ -303,6 +303,7 @@ m332=""
 m333=""
 m335=""
 m338=""
+m340=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # Preserve historical source mutations; verify the new accounting contract at the end.
@@ -358,6 +359,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "335_kontrollprov_skriva.sql" ]; then m335="$f"; continue; fi
   # 338 prövas efter 333 och 332 i 333:s kastbara kopia.
   if [ "$(basename "$f")" = "338_nattprov_fixturer.sql" ]; then m338="$f"; continue; fi
+  # 340 (utredningens mål utan hakparentesmärkningar och svepets felhantering per ärende) ersätter 261:s mål och 269:s
+  # svep, och dess självtest kör 306:s; den prövas sist, i en kastbar kopia av den färdiga kedjan, med 335 före och efter
+  # (tests/db/utredning_markering_340.sh).
+  if [ "$(basename "$f")" = "340_utredning_markering.sql" ]; then m340="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2218,4 +2223,12 @@ parallella="$parallella 328:$!"
 parallella_klara
 if [ -z "$m332" ]; then echo "332 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/kort_startunderlag_332.sh" "$DB"; then echo "prov 332 misslyckades" >&2; fail=1; fi
+# 340: utredningens mål citerar ärendet utan hakparentesmärkningar, och ett ärende som felar stoppar inte svepet (rött i
+# drift 2026-11-20: 306 1/10). I en kastbar kopia av den färdiga kedjan: driftens källor, reproduktionen före 340 (svepet
+# faller på [RÅD och [SYSTEMKARTA], 306 1/10), stopp vid okänd källa och ändrad ACL, 340 två gånger med självtestet 6/6
+# och inga nya röda bland de berörda sviterna, reproduktionen efter 340 (306 10/10), målen före och efter, ordningen,
+# mutationer, 335 före och efter 340 (och 339 när den finns i kedjan), nattpasset om 322 finns, återställningen,
+# återställningen igen och 340 igen (tests/db/utredning_markering_340.sh).
+if [ -z "$m340" ]; then echo "340 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/utredning_markering_340.sh" "$DB"; then echo "prov 340 misslyckades" >&2; fail=1; fi
 exit $fail
