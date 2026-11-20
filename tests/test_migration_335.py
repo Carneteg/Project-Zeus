@@ -274,8 +274,8 @@ class Migration335(unittest.TestCase):
         bas = [f for f in ip.bas_ordning(str(ROOT), 999) if f]
         self.assertLess(bas.index("supabase/migrations/295_startvag_las.sql"), bas.index("supabase/migrations/" + MIG_NAMN))
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("335", status["ej_i_drift"])
-        self.assertNotIn("335", status["i_drift"])
+        # Före drift under ej_i_drift, efter kvittot under i_drift; aldrig båda listorna (som 333).
+        self.assertNotEqual("335" in status["ej_i_drift"], "335" in status["i_drift"])
         self.assertEqual(sorted(z.forutsattningar("335", MIG, status)), ["261", "269", "273", "279", "284", "295"])
         self.assertIn("0,15 kr per dygn", status["driftordning"]["335"], "L2b: kvotomförsöken och värsta fallet")
         self.assertIn("Driftnot: ett sådant fel prövas om var tionde minut", status["driftordning"]["335"])
