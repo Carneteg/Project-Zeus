@@ -511,6 +511,16 @@
       "lage": "PR #949 öppen (rebased på main efter #943). Anmält: docs/projekt/polymorphic/**.",
       "gren": "cursor/polymorphic-surreal-adapter-d2af",
       "pr": 949
+    },
+    {
+      "id": "polymorphic-guide-facades-20261120",
+      "vad": "Guide filkarta: PolicyEngine (auth/policy-engine.ts) + patch-applier.ts re-export. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §4–§5)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Gren cursor/polymorphic-guide-facades-092a. Anmält: docs/projekt/polymorphic/**.",
+      "gren": "cursor/polymorphic-guide-facades-092a",
+      "pr": null
     }
   ]
 }

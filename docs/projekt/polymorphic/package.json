@@ -32,6 +32,7 @@
     "g3:stage-http-smoke": "tsx src/g3/partner-stage-http.smoke.ts",
     "smoke:guide-align": "tsx src/runtime-server/guide-align.smoke.ts",
     "smoke:gatekeeper": "tsx src/runtime-server/gatekeeper-gateway.smoke.ts",
+    "smoke:policy-engine": "tsx src/auth/policy-engine.smoke.ts",
     "test": "tsx --test tests/e2e-padel-guide.test.ts",
     "e2e:padel": "tsx --test tests/e2e-padel-guide.test.ts"
   },
