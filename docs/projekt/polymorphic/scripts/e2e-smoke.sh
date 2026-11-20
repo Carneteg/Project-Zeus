@@ -13,5 +13,10 @@ for i in $(seq 1 40); do
 done
 curl -sf "http://127.0.0.1:$PORT/" | grep -q 'Hosted shell'
 curl -sf -X POST "http://127.0.0.1:$PORT/workspaces/ws_demo/sessions/demo-admin" | grep -q sessionId
+curl -sf "http://127.0.0.1:$PORT/workspaces/ws_demo/pcs/manifest" | grep -q '"pcsVersion"'
+curl -sf "http://127.0.0.1:$PORT/workspaces/ws_demo/offers" | grep -q pilot-monthly
 npx tsx src/g2/dogfood-cli.ts --port "$PORT"
+npx tsx src/g2/forbidden-diff-cli.ts --port "$PORT"
+npx tsx src/g2/cost-baseline-cli.ts --port "$PORT"
+npx tsx src/g3/offers.smoke.ts
 echo e2e-smoke OK

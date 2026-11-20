@@ -12,6 +12,15 @@ import type { DurableStore } from "../runtime-server/durable-store";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const shellPath = join(here, "hosted-shell.html");
+const clientDist = join(here, "../../dist-client");
+
+function contentType(filePath: string): string {
+  if (filePath.endsWith(".html")) return "text/html; charset=utf-8";
+  if (filePath.endsWith(".js")) return "text/javascript; charset=utf-8";
+  if (filePath.endsWith(".css")) return "text/css; charset=utf-8";
+  if (filePath.endsWith(".svg")) return "image/svg+xml";
+  return "application/octet-stream";
+}
 
 async function main() {
   const port = Number(process.env.PORT ?? process.env.POLY_API_PORT ?? 8787);
@@ -47,6 +56,21 @@ async function main() {
       const html = readFileSync(shellPath, "utf8");
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       res.end(html);
+      return;
+    }
+    // Optional built React client: npm run build:client → /app/
+    if (url.pathname === "/app" || url.pathname.startsWith("/app/")) {
+      const rel =
+        url.pathname === "/app" || url.pathname === "/app/"
+          ? "index.html"
+          : url.pathname.slice("/app/".length);
+      const filePath = join(clientDist, rel);
+      if (!filePath.startsWith(clientDist) || !existsSync(filePath)) {
+        res.writeHead(404).end("client not built — npm run build:client");
+        return;
+      }
+      res.writeHead(200, { "content-type": contentType(filePath) });
+      res.end(readFileSync(filePath));
       return;
     }
     previous?.(req, res);

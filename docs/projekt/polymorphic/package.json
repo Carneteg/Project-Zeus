@@ -17,6 +17,7 @@
     "g1:harness": "tsx src/g1/at-st-harness.ts",
     "g2:dogfood": "tsx src/g2/dogfood-cli.ts",
     "g2:forbidden-diff": "tsx src/g2/forbidden-diff-cli.ts",
+    "g2:cost-baseline": "tsx src/g2/cost-baseline-cli.ts",
     "g3:offers-smoke": "tsx src/g3/offers.smoke.ts",
     "e2e:smoke": "bash scripts/e2e-smoke.sh",
     "smoke:session": "tsx src/auth/session-store.smoke.ts",

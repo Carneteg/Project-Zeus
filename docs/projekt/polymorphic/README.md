@@ -35,7 +35,7 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 | Hosted | `start:hosted` + memory durable | gjort (publicering BK-B) |
 | G2 | Dogfood CLI + kostnadsbaslinje | gjort (scaffold) |
 | G3 | Offers + payment intent (ingen avgift) | scaffold; betalning BK-C |
-| G2-harden | Demo Lab API-wire + forbidden-diff + discovery-scorecard | pågår (gren `cursor/polymorphic-g2-harden-092a`) |
+| G2-harden | Demo Lab API-wire + forbidden-diff + cost-baseline + client-app | #928 (stack på #926) |
 
 ## Kör lokalt
 
@@ -50,7 +50,12 @@ npm run start:hosted  # 0.0.0.0, POLY_DURABLE=memory optional
 npm run dev        # Demo Lab :5173
 npm run g2:dogfood -- --port 8787
 npm run g2:forbidden-diff -- --port 8787
+npm run g2:cost-baseline -- --port 8787
+npm run build:client   # optional → hosted /app/
+npm run e2e:smoke
 ```
+
+Hosted: `/` shell, `/app/` React-client om `dist-client` finns.
 
 `POLY_LLM_API_KEY` optional — utan nyckel används mock (simulerad badge).
 
