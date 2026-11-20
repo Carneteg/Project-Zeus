@@ -303,6 +303,7 @@ m332=""
 m333=""
 m335=""
 m338=""
+m339=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # Preserve historical source mutations; verify the new accounting contract at the end.
@@ -358,6 +359,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "335_kontrollprov_skriva.sql" ]; then m335="$f"; continue; fi
   # 338 prövas efter 333 och 332 i 333:s kastbara kopia.
   if [ "$(basename "$f")" = "338_nattprov_fixturer.sql" ]; then m338="$f"; continue; fi
+  # 339 (en stoppad del stoppar aldrig ett projekt tyst) ersätter 332:s zeus_moln_nasta_bygge och kräver 333; den prövas
+  # sist, i en kastbar kopia med 303, 319, 325, 326, 328, 330, 332 och 333 som i drift (tests/db/stopp_339.sh).
+  if [ "$(basename "$f")" = "339_stopp_aldrig_tyst.sql" ]; then m339="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2218,4 +2222,13 @@ parallella="$parallella 328:$!"
 parallella_klara
 if [ -z "$m332" ]; then echo "332 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/kort_startunderlag_332.sh" "$DB"; then echo "prov 332 misslyckades" >&2; fail=1; fi
+# 339: en stoppad del stoppar aldrig ett projekt tyst. I en kastbar kopia med 303, 319, 325, 326, 328, 330, 332 och 333 som i
+# drift: driftens fyra källor, en fixtur som efterliknar driftens stopp (före 339: ingen order och ingen ny fråga), stopp
+# vid en okänd källa, 339 två gånger (självtestet 11/11, inga nya röda i de berörda sviterna), efter-provet (utdelningen och
+# projektläget, hinder, tillfälligt hinder, ärendevägen, ägarens svar, tekniskt fel, försök med en annan modellfamilj,
+# frågor, idempotens, oberoende del, stillastående och nödstopp), två svep samtidigt, mutationer (fyra åt gången, med de
+# berörda sviterna), återställningen med psql -1 på data, återställningen igen och 339 igen (tests/db/stopp_339.sh).
+if [ -z "$m339" ] || [ -z "$m303" ] || [ -z "$m319" ] || [ -z "$m325" ] || [ -z "$m326" ] || [ -z "$m328" ] || [ -z "$m333" ]; then
+  echo "339, 303, 319, 325, 326, 328 eller 333 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/stopp_339.sh" "$DB" "$m303" "$m319" "$m325" "$m326" "$m328" "$m333"; then echo "prov 339 misslyckades" >&2; fail=1; fi
 exit $fail

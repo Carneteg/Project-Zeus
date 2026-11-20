@@ -75,6 +75,14 @@
       "pr": 901,
       "syfte": "K0/K8: isolera nattproven för import och utfallsstatistik från verkliga projekt och dygnsdata",
       "status": "oppen"
+    },
+    {
+      "nummer": 339,
+      "agare": "claude",
+      "gren": "claude/uppfoljning-339",
+      "pr": 907,
+      "syfte": "En stoppad del stoppar aldrig ett projekt tyst: försök med annan modellfamilj, fråga eller ärende hos Claude, oberoende delar och stillastående (Tobias 2026-11-19)",
+      "status": "oppen"
     }
   ],
   "omraden": {
@@ -285,12 +293,22 @@
       "pr": 904
     },
     {
+      "id": "mig-339",
+      "vad": "339: en stoppad del stoppar aldrig ett projekt tyst (försök med annan modellfamilj, fråga i beslutskön eller ärende hos Claude, ägarens svar gäller, oberoende delar fortsätter, stillastående blir ärende)",
+      "kedjesteg": "undantag (ägarbeslut Tobias 2026-11-19: fördela, följa upp, arbeta 24h)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #907. Version 2 efter granskningen GRANSKNING-339-f6a9caef (B1, B2, M1-M5, L1-L4), fristående GODKÄNN på f59fd64b, main in (efbc2700), Geminis medelfynd om beroendekontrollen rättat. Skrivområdet: 339, återställningen, tests/db/stopp_339*, tests/test_migration_339.py, STATUS, reservationsfilen, tests/db/selftest.sh, isolerat_prov.py, nattproberna och listregexen i test_migration_326/333.",
+      "gren": "claude/uppfoljning-339",
+      "pr": 907
+    },
+    {
       "id": "polymorphic-demo-lab-20261120",
-      "vad": "Polymorphic P4–P13 och Demo Lab på en gren: graph/lens (AT-16/30), expression VM och pulse (AT-06/20/21), outbox (AT-17–19), migration guard (AT-12–15), seed (AT-25/26), client P9–P12 (AT-03/23/27/28/29), state machine, fault-harness (ST-08), IntentGateway (AT-02) och Vite-hemsidan utan Admin-eskalering. Ingen migration, ingen Supabase, ingen merge till main och ingen drift.",
+      "vad": "Polymorphic P4–P13 och Demo Lab på en gren: graph/lens, pulse/VM, outbox, migration, seed, client, IntentGateway, Action/Health, HTTP API (N1+) och Vite-lab. Ingen Zeus-Supabase-drift.",
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #917: ActionDispatcher (§8.6) + HealthProbe live/ready i Demo Lab; republish efter varje bygg. Anmält: docs/projekt/polymorphic/**; tests/test_polymorphic_*.py.",
+      "lage": "PR #917: main inmergad; #905/#909 stängda som supersedade. Byggkö N0→N4 i README. Anmält: docs/projekt/polymorphic/**; tests/test_polymorphic_*.py; docs/zeus/IDEKO.md (parkerade rader).",
       "gren": "cursor/polymorphic-demo-lab-092a",
       "pr": 917
     }
