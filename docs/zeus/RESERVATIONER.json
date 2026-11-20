@@ -518,9 +518,9 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §4–§5)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Gren cursor/polymorphic-guide-facades-092a. Anmält: docs/projekt/polymorphic/**.",
+      "lage": "PR #951. Anmält: docs/projekt/polymorphic/**.",
       "gren": "cursor/polymorphic-guide-facades-092a",
-      "pr": null
+      "pr": 951
     }
   ]
 }
