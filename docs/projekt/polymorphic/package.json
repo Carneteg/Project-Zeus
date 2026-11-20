@@ -14,6 +14,7 @@
     "smoke:api": "tsx src/server/http-api.smoke.ts",
     "smoke:durable": "tsx src/runtime-server/durable-store.smoke.ts",
     "smoke:llm": "tsx src/gateway/llm-provider.smoke.ts",
+    "smoke:structured-llm": "tsx src/gateway/structured-llm.smoke.ts",
     "g1:harness": "tsx src/g1/at-st-harness.ts",
     "g1:replay-smoke": "tsx src/pcs/pcs-replay.smoke.ts",
     "g2:dogfood": "tsx src/g2/dogfood-cli.ts",

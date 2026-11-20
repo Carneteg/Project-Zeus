@@ -49,7 +49,8 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 | Lens-ws | WebSocket `/ws` live lens stream (SSE kept) | gjort (#946) |
 | Surreal | Non-prod SurrealDB graph-store adapter (fail-closed default) | gjort (#949) |
 | Guide-facades | `policy-engine.ts` + `patch-applier.ts` (guide §4–§5) | gjort (#951) |
-| Policy-wire | PolicyEngine in `authorizeNode` (lens HTTP+/ws) | pågår |
+| Policy-wire | PolicyEngine in `authorizeNode` (lens HTTP+/ws) | gjort (#953) |
+| GK-LLM-parity | Full Gatekeeper envelope parity (structured LLM; mock-safe) | pågår (#952) |
 
 ## Kör lokalt
 
@@ -78,7 +79,8 @@ npm run smoke:durable-file
 
 Hosted: `/` shell, `/app/` React-client om `dist-client` finns. PCS verify + partner stage i UI.
 
-`POLY_LLM_API_KEY` optional — utan nyckel används mock (simulerad badge).
+`POLY_LLM_API_KEY` optional — utan nyckel används heuristic/mock Gatekeeper-envelopes
+(simulerad badge). Med nyckel: structured HTTP-klient, fail-closed vid transport-/JSON-fel.
 
 ## DNA-baslinje
 

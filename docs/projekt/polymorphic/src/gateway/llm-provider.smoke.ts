@@ -1,4 +1,5 @@
 import { MockLlmProvider, createLlmProvider } from "./llm-provider";
+import { parseGatekeeperEnvelope } from "../runtime-server/gatekeeper-gateway";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -13,6 +14,18 @@ function assert(cond: unknown, msg: string): asserts cond {
     outputHint: "intent_proposal",
   });
   assert(r.simulated && r.provider === "mock", "mock");
+}
+
+{
+  const mock = new MockLlmProvider();
+  const r = await mock.complete({
+    requestId: "r2",
+    system: "sys",
+    user: "Bygg ett bokningssystem",
+    outputHint: "gatekeeper_envelope",
+  });
+  const env = parseGatekeeperEnvelope(JSON.parse(r.text));
+  assert(env.status === "CLARIFYING", "gatekeeper_envelope clarifying");
 }
 
 {

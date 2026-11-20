@@ -2,6 +2,8 @@
  * N3 — Intent LLM provider boundary (Master §4.4).
  * Never receives DB handles, tools, or secret values — only text + schema hints.
  * Mock fallback when POLY_LLM_API_KEY / provider unset.
+ * Gatekeeper structured path uses StructuredLLMClient (see structured-llm.ts);
+ * outputHint "gatekeeper_envelope" returns guide-parity GatekeeperEnvelope JSON.
  */
 export type LlmProviderKind = "mock" | "http";
 
@@ -10,7 +12,7 @@ export interface LlmStructuredRequest {
   system: string;
   user: string;
   /** Schema hint only — provider must not execute against DB. */
-  outputHint: "intent_proposal" | "clarifying";
+  outputHint: "intent_proposal" | "clarifying" | "gatekeeper_envelope";
 }
 
 export interface LlmStructuredResponse {
@@ -25,11 +27,66 @@ export interface LlmProvider {
   complete(req: LlmStructuredRequest): Promise<LlmStructuredResponse>;
 }
 
+function mockGatekeeperEnvelopeText(user: string): string {
+  const vague =
+    user.length < 40 ||
+    /\b(bygg|skapa|gör|system|app|fixixa|ändra)\b/i.test(user);
+  if (vague || /clarify|\?/i.test(user)) {
+    return JSON.stringify({
+      status: "CLARIFYING",
+      domainDetected: "Custom_Hybrid",
+      explanationToUser:
+        "Preferensram krävs innan Genesis. Inga gissningar tillåts.",
+      questions: [
+        {
+          id: "q_actors",
+          question: "Vilka aktörer ska se olika vyer?",
+          mappedAtom: "#Lens",
+          options: ["Admin + kunder", "Bara admin", "Teamroller"],
+        },
+        {
+          id: "q_status",
+          question: "Behövs statusmaskin för livscykel?",
+          mappedAtom: "StateMachine",
+          options: ["Ja (Open→Done)", "Nej", "Ja med Cancel"],
+        },
+        {
+          id: "q_pulse",
+          question: "Automatiska regler vid händelser?",
+          mappedAtom: "!Pulse",
+          options: ["Ja", "Nej", "Senare"],
+        },
+      ],
+    });
+  }
+  return JSON.stringify({
+    status: "PATCH_PROPOSAL",
+    explanationToUser: "Mock Gatekeeper patch proposal (provider boundary).",
+    patch: {
+      schemaVersion: "2.0.0",
+      patchId: "patch_mock_provider_01",
+      baseRevision: 1,
+      operations: [],
+    },
+  });
+}
+
 export class MockLlmProvider implements LlmProvider {
   readonly kind = "mock" as const;
 
   async complete(req: LlmStructuredRequest): Promise<LlmStructuredResponse> {
-    const clarifying = /\?|eller|vilken|clarify/i.test(req.user);
+    if (req.outputHint === "gatekeeper_envelope") {
+      const text = mockGatekeeperEnvelopeText(req.user);
+      return {
+        provider: "mock",
+        simulated: true,
+        text,
+        usage: { inputTokens: req.user.length, outputTokens: text.length },
+      };
+    }
+    const clarifying =
+      req.outputHint === "clarifying" ||
+      /\?|eller|vilken|clarify/i.test(req.user);
     const text = clarifying
       ? JSON.stringify({
           state: "CLARIFYING",
@@ -63,7 +120,9 @@ export class HttpLlmProvider implements LlmProvider {
 
   constructor(
     private readonly endpoint =
-      process.env.POLY_LLM_ENDPOINT ?? "https://api.openai.com/v1/chat/completions",
+      process.env.POLY_LLM_ENDPOINT ??
+      process.env.POLY_LLM_BASE_URL ??
+      "https://api.openai.com/v1/chat/completions",
     private readonly model = process.env.POLY_LLM_MODEL ?? "gpt-4o-mini",
   ) {}
 

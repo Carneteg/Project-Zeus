@@ -19,7 +19,7 @@ import {
   padelClarifyEnvelope,
   readyEnvelope,
 } from "./single-genesis";
-import { createDefaultGatekeeper } from "../runtime-server/gatekeeper-gateway";
+import { createEnvGatekeeper } from "../gateway/structured-llm";
 import {
   PolicyEngine,
   type LiveEdge,
@@ -28,7 +28,7 @@ import {
 } from "../auth/policy-engine";
 import type { ApiContext } from "./http-api";
 
-const guideGatekeeper = createDefaultGatekeeper();
+const guideGatekeeper = createEnvGatekeeper();
 
 type Send = (res: ServerResponse, status: number, body: unknown) => void;
 type ReadBody = (req: IncomingMessage) => Promise<string>;
