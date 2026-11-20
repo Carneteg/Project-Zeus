@@ -452,9 +452,9 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6–§7)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR öppnas. Anmält: docs/projekt/polymorphic/**. Efter #941.",
+      "lage": "PR #944. Anmält: docs/projekt/polymorphic/**.",
       "gren": "cursor/polymorphic-gk-wire-092a",
-      "pr": null
+      "pr": 944
     }
   ]
 }
