@@ -1,5 +1,5 @@
 /**
- * P8 — Atomic seed import (Ö-06, AT-25/26).
+ * P8 — Atomic seed import (Ö-06, AT-25, AT-26).
  * 6–10 seed nodes total; business pulses and external emits disabled during import.
  */
 import type { Id, SeedRecord } from "../schema/dna-schema";
