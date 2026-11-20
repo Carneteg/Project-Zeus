@@ -127,7 +127,7 @@ class Migration339(unittest.TestCase):
         self.assertGreaterEqual(PROV.count("\nmutera "), 30)
         for g in range(1, 11):  # granskarens G1-G10
             self.assertIn("'G%d " % g, PROV)
-        self.assertIn("rr=$(roda \"$d\")", PROV)
+        self.assertIn("rr=$(roda \"${d}r\")", PROV)
         self.assertIn("lasprov", PROV)
         for steg in ("stopp_339_fixtur.sql", "stopp_339_fore.sql", "stopp_339_efter.sql", "$Q -1 -d \"$DB\" -f \"$A339\""):
             self.assertIn(steg, PROV)
