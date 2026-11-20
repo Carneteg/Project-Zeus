@@ -510,6 +510,13 @@
       "kalla": "Tobias meddelande i Claude Code-sessionen 2026-11-20 cirka 09:10 CET: \"ja 340, 920 du mergar\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-20: 340). Svar på Claudes fråga om drift-ja för 340 bundet till SQL b685bf66… och återställningen 579d26a8… (versionen efter Geminis rättning i 48004e47). PR #920 är migration 340. Avgränsad till SQL 340 med nedanstående SHA256: zeus_utredning_mal citerar ärendetexten utan hakparentesmärkningar och zeus_utredning_svep startar varje ärende i en egen subtransaktion; inga nya rättigheter eller tak; källkontroll mot driftens två definitioner före ändring. Claude byggde; fristående granskare GODKÄNN EFTER RÄTTNING på 7f41f440 (M1 rättad i 281172a2), GODKÄNN på 8df64a91 och 48004e47. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "b685bf66e66506d8c79ef622cc447b5fd69ab1af64cc4ca2e871fd239d7ba897",
       "rollback_sha256": "579d26a804024ff8a5150cd6726c2c2d0919c9dcaa9d7ecf7bccd1c70f30a500"
+    },
+    "341": {
+      "datum": "2026-11-20",
+      "citat": "ja 341",
+      "kalla": "Tobias meddelande i Claude Code-sessionen 2026-11-20 cirka 10:25 CET: \"ja 341, 341 du mergar, publicera Växeln\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-20: 341). Svar på Claudes fråga om drift-ja för 341 bundet till SQL feaa227f… och återställningen 20a7ca66… (versionen efter granskningen på ee63d9d8). Avgränsad till SQL 341 med nedanstående SHA256: zeus_halsa (sju deterministiska regler), svep varje timme som öppnar ärenden klass arbete hos claude (högst 10 per svep, inga ägarfrågor) och städning av ägarfrågor vars orsak är borta (cockpit272, stoppvaktens inget nästa steg, utredning269 med 269:s båda fall, nyckel mot samma urval som utredningens modellval). Inga befintliga funktioner ändras; inga nya rättigheter till API-roller. Claude byggde; fristående Opus-granskare UNDERKÄNN på ee63d9d8 (B1, B2), GODKÄNN på 89f16a20. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "feaa227f44f67dd87df87ee457ec35776fdc73207fe60f69f8dec0055cf64b75",
+      "rollback_sha256": "20a7ca66247869c766ba8d1a879be2ef3070434f5c6342faddf19c6d27df67d3"
     }
   },
   "readback_environment_audit": {

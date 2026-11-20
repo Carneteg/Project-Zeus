@@ -158,6 +158,14 @@ Tid i svensk tid. Claude hade skrivit att databasjobbet i CI nu tar 52 minuter (
 | 09:31 | "okej, kör vidare och höj gränsen" | `timeout-minutes` för jobbet "Migrationer och självtester" i `.github/workflows/kontrakt.yml` höjs från 60 till 90. Inget annat i arbetsflödet ändras. Ja:t gäller ändringen, inte merge: arbetsflödet står på C-listan. | – |
 | 09:43 | "922 du mergar" | Claude mergar [#922](https://github.com/Carneteg/Project-Zeus/pull/922), som rör C-listan (`.github/`), när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. Ja:t gäller bara #922. | – |
 
+## 2026-11-20: 341
+
+Tid i svensk tid. Claude hade skrivit att 341 (hälsa utan modell) fått fristående GODKÄNN på 89f16a20 efter rättningen av B1 och B2, att main med 339 och 340 är intagen, och bett om "ja 341" (drift-ja bundet till SQL feaa227f… och återställningen 20a7ca66…), "341 du mergar" och "publicera Växeln".
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 10:25 | "ja 341, 341 du mergar, publicera Växeln" | (1) Drift-ja för migration 341, bundet till SQL-filens sha256 `feaa227f44f67dd87df87ee457ec35776fdc73207fe60f69f8dec0055cf64b75` och återställningens `20a7ca66247869c766ba8d1a879be2ef3070434f5c6342faddf19c6d27df67d3`, infört i `supabase/migrations/DRIFT_JA.json`. Ändras någon av filerna gäller ja:t inte den nya filen. (2) Claude mergar 341-PR:en, som rör C-listan (`supabase/migrations/`, `contracts/`, `sites-admin/v3/index.html`), när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. (3) "publicera Växeln" gäller #924 och står i den PR:en. | – |
+
 ## Öppet hos Tobias
 
 - Mingles mandattillägg återstår efter driftavstämningen för 334 i #902.
