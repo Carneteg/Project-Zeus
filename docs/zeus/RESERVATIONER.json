@@ -265,6 +265,16 @@
       "pr": 899
     },
     {
+      "id": "polymorphic-p3-control-plane-20261120",
+      "vad": "Polymorphic P3: Proposal/gatekeeper, revision store, preview/commit CAS under docs/projekt/polymorphic/src/control-plane/",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Öppen: P3 enligt Master §8/§13. Anmält: RESERVATIONER.json, tests/test_polymorphic_p3_control_plane.py, docs/LESSONS.md.",
+      "gren": "cursor/polymorphic-p3-control-plane-092a",
+      "pr": null
+    },
+    {
       "id": "cockpit-atgarder-brus-20261119",
       "vad": "Trimma Åtgärder och väntan: dölj stale mergade PR och okopplade ägarsteg (brus)",
       "kedjesteg": "undantag (ägarbeslut / Kommandobrygga UX)",
