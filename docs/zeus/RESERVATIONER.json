@@ -99,6 +99,14 @@
       "pr": null,
       "syfte": "Planens steg 1 (Utredning 20 november): hälsa utan modell. zeus_halsa med sju deterministiska regler, ett svep varje timme som gör röda fynd till ärenden hos Claude, och en allmän städning av väntande ägarfrågor vars orsak är borta",
       "status": "reserverad"
+    },
+    {
+      "nummer": 342,
+      "agare": "claude",
+      "gren": "claude/moln-lasordning-342",
+      "pr": null,
+      "syfte": "Planens steg 3b (Utredning 20 november): molnsvepet och avslutet tar begäranslåset före budgetlåset, samma ordning som begäran och fyllningen, så att deadlocken (40P01, moln_begaran_fel) sedan 315 upphör",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -336,6 +344,16 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Byggd lokalt på grenen, ingen PR ännu. Skrivområdet: supabase/migrations/341_halsa_utan_modell.sql, supabase/rollback/341_halsa_utan_modell.sql, tests/db/halsa_341.sh och tests/test_migration_341.py (341:s egna), scripts/isolerat_prov.py (SELFTEST_UPPSKJUTNA) och den här filen (Claudes område), de delade tests/db/selftest.sh och supabase/migrations/STATUS.json, nattproberna docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (utan ägarmönster; anmälda här), och de nio inställningarna halsa.* i contracts/installningar.json med kontrollsumman och statuslistan i tests/test_contracts.py och den byggda sites-admin/v3/index.html (node sites-admin/build.mjs; som 335). Rör C-listade sökvägar (contracts/, sites-admin/): kvalitetsklass kritisk; merge kräver ägarbeslut. Ändrar inga befintliga funktioner: inte 262:s zeus_beteendevakt_kor, 335:s zeus_utredning_starta, 339:s zeus_stoppvakt och zeus_stopp_*, eller 340:s zeus_utredning_mal och zeus_utredning_svep. Återstår: granskning på exakt slutversion, grön CI, merge, Tobias drift-ja bundet till filens sha256 i DRIFT_JA.json, drift.",
       "gren": "claude/halsa-341",
+      "pr": null
+    },
+    {
+      "id": "mig-342",
+      "vad": "Molnets låsordning, migration 342: zeus_moln_svep och zeus_moln_klar tar begäranslåset (advisory) före budgetlåset",
+      "kedjesteg": "Steg 3b i planen efter utredningen 2026-11-20 (fel i drift: deadlock 40P01 i molnsvepet)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Byggd lokalt på grenen, ingen PR ännu. Skrivområdet: supabase/migrations/342_moln_lasordning.sql, supabase/rollback/342_moln_lasordning.sql, tests/db/moln_lasordning_342.sh och tests/test_migration_342.py (342:s egna), scripts/isolerat_prov.py (SELFTEST_UPPSKJUTNA) och den här filen (Claudes område), de delade tests/db/selftest.sh och supabase/migrations/STATUS.json, nattproberna docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (utan ägarmönster; anmälda här), och listprovet i tests/test_migration_341.py (341 är inte längre sist i listorna). Ändrar inte zeus_moln_begar_intern (281), zeus_parallelbygge_fyll (212), zeus_moln_start eller budgetlåset. Återstår: granskning på exakt slutversion, grön CI, merge, Tobias drift-ja bundet till filens sha256 i DRIFT_JA.json, drift.",
+      "gren": "claude/moln-lasordning-342",
       "pr": null
     }
   ]

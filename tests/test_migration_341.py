@@ -141,15 +141,19 @@ class Migration341(unittest.TestCase):
         self.assertIn("revoke all on function zeus_selftest_halsa_341() from public, anon, authenticated, service_role;", MIG)
 
     def test_listorna_341_sist(self):
-        self.assertEqual(ip.SELFTEST_UPPSKJUTNA[-1], MIG_NAMN)
+        # 341 kommer efter alla lägre nummer; bara senare migrationer (342 …) får ligga efter.
+        u = ip.SELFTEST_UPPSKJUTNA
+        self.assertTrue(all(x[:3] > "341" for x in u[u.index(MIG_NAMN) + 1:]), u)
+        self.assertLess(u.index("340_utredning_markering.sql"), u.index(MIG_NAMN))
         self.assertIn('if [ "$(basename "$f")" = "341_halsa_utan_modell.sql" ]; then m341="$f"; continue; fi', KEDJA)
         sista = KEDJA[KEDJA.rindex("# 341: hälsa utan modell"):]
-        self.assertIn('elif ! sh "$DIR/halsa_341.sh" "$DB" "$m299" "$m319" "$m320" "$m322"; then echo "prov 341 misslyckades" >&2; fail=1; fi\nexit $fail\n', sista)
+        self.assertIn('elif ! sh "$DIR/halsa_341.sh" "$DB" "$m299" "$m319" "$m320" "$m322"; then echo "prov 341 misslyckades" >&2; fail=1; fi\n', sista)
+        self.assertTrue(KEDJA.endswith("\nexit $fail\n"))
         legacy = (ROOT / "docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py").read_text(encoding="utf-8")
         real = (ROOT / "docs/reviews/nightly-isolation-2026-11-15/real_suite_probe.py").read_text(encoding="utf-8")
-        self.assertRegex(legacy, r"deferred = \([0-9, ]*, 341\)")
-        self.assertRegex(real, r"deferred=\{[0-9,]*,341\}")
-        self.assertRegex(real, r"for nr in \([0-9,]*,341\):")
+        self.assertRegex(legacy, r"deferred = \([0-9, ]*, 340, 341(, 34[2-9]|, 3[5-9][0-9])*\)")
+        self.assertRegex(real, r"deferred=\{[0-9,]*,340,341(,34[2-9]|,3[5-9][0-9])*\}")
+        self.assertRegex(real, r"for nr in \([0-9,]*,340,341(,34[2-9]|,3[5-9][0-9])*\):")
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
         # Före drift under ej_i_drift, efter kvittot under i_drift; aldrig båda listorna.
         self.assertNotEqual("341" in status["ej_i_drift"], "341" in status["i_drift"])
