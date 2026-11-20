@@ -120,7 +120,8 @@ Tid i svensk tid. Claude hade skrivit att torrkörningen av 335 stoppade på sj�
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
-| 06:57 | "ja 335" | Drift-ja för migration 335, bundet till SQL-filens sha256 `49fad728c154803167b92881d90f894f9ef1f40d079601e6e82cc340b75a4a86` och återställningens `a76231bfb82979172666f6290b08406cad86b48acbefe075503db64758ab366c`. Ersätter posten från 2026-11-18 i `supabase/migrations/DRIFT_JA.json`. Ändras någon av filerna gäller ja:t inte den nya filen. Ja:t gäller inte merge. | Merge av PR:en för 335 (C-listan: `supabase/migrations/`). |
+| 06:57 | "ja 335" | Drift-ja för migration 335, bundet till SQL-filens sha256 `49fad728c154803167b92881d90f894f9ef1f40d079601e6e82cc340b75a4a86` och återställningens `a76231bfb82979172666f6290b08406cad86b48acbefe075503db64758ab366c`. Ersätter posten från 2026-11-18 i `supabase/migrations/DRIFT_JA.json`. Ändras någon av filerna gäller ja:t inte den nya filen. Ja:t gäller inte merge. | – |
+| 07:07 | "916 du mergar" | Svar på Claudes fråga om merge, eftersom [#916](https://github.com/Carneteg/Project-Zeus/pull/916) rör C-listan (`supabase/migrations/`). Claude mergar #916 när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. Ja:t gäller bara #916. | – |
 
 ## Öppet hos Tobias
 
