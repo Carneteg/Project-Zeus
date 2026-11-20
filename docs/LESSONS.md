@@ -1,4 +1,6 @@
-2026-11-19, Polymorphic P2 auth: Principal + capabilities + DataPolicy-evaluator (default deny) + append-only audit + persona switch under docs/projekt/polymorphic/src/auth/. Smoke täcker AT-22–AT-24 (npx tsx auth.smoke.ts). Skriv bara under polymorphic/** tills #889 mergats med Cursor som part i RESERVATIONER; anmäl uppdrag till Claude.
+2026-11-20, Polymorphic Gemini-plan: behåll P2 #905 (granskningsrättningar), stäng dubblett #908; en fas=en PR; AT i smoke; max 3 Polymorphic-PR. Nästa P3 proposal+CAS.
+
+2026-11-19, Polymorphic P2 auth: Principal + capabilities + DataPolicy-evaluator (default deny) + append-only audit + persona switch under docs/projekt/polymorphic/src/auth/. Smoke täcker AT-22–AT-24 (npx tsx auth.smoke.ts). *Superseded delvis: #889 mergad, Cursor är part; P2-PR är #905.*
 
 2026-11-18, Polymorphic P1 (Tobias ja ideko25): Schema Registry + JSON Schema under docs/projekt/polymorphic/src/schema/; strukturvalidering före SemanticCompiler. Nästa P2 auth. RESERVATIONER.byggare är bara claude|codex (Cursor-arbete under samordnaren).
 

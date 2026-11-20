@@ -28,7 +28,7 @@ Zeus alltid har dem. MVP byggs **inte** i Hercules.
 | `src/control-plane/patch-control-plane.ts` | Patch apply, CAS, migration preview |
 | `src/runtime-server/state-graph-store.ts` | Runtime-utkast för nod/kant-store |
 
-**Läge:** P1 Schema Registry på main (#899). P2 `src/auth/` startad (AT-22–AT-24). Nästa: P3 `src/control-plane/` (proposal, migration planner, patch applier).
+**Läge:** P1 på main (#899). P2 auth i #905 (AT-22–AT-24; #908 stängd som dubblett). Nästa: P3 control-plane (proposal, migration planner, patch applier).
 
 ## Plattform (ej Hercules)
 

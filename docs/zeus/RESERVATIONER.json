@@ -265,6 +265,16 @@
       "pr": 899
     },
     {
+      "id": "polymorphic-p2-auth-20261119",
+      "vad": "Polymorphic P2: Principal, Capabilities, DataPolicy-evaluator, persona och revisions-audit under docs/projekt/polymorphic/src/auth/",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #905 öppen (synkad mot main). #908 stängd som dubblett. Anmält: docs/zeus/RESERVATIONER.json (denna rad), docs/zeus/IDEKO.md, docs/LESSONS.md.",
+      "gren": "cursor/polymorphic-p2-auth-1915",
+      "pr": 905
+    },
+    {
       "id": "cockpit-atgarder-brus-20261119",
       "vad": "Trimma Åtgärder och väntan: dölj stale mergade PR och okopplade ägarsteg (brus)",
       "kedjesteg": "undantag (ägarbeslut / Kommandobrygga UX)",
