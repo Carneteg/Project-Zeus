@@ -38,6 +38,20 @@ function personaKey(req: IncomingMessage): string {
   return PERSONA_SUBJECT[raw] ? raw : "admin";
 }
 
+function errorPayload(err: unknown): { code: string; message: string } {
+  const code =
+    err && typeof err === "object" && "code" in err
+      ? String((err as { code: unknown }).code)
+      : "LLM_UNAVAILABLE";
+  const message =
+    err instanceof Error
+      ? err.message
+      : err && typeof err === "object" && "message" in err
+        ? String((err as { message: unknown }).message)
+        : String(err);
+  return { code, message };
+}
+
 function authorizeNode(
   ctx: ApiContext,
   persona: string,
@@ -146,13 +160,7 @@ export async function handleGuideRoutes(args: {
       });
       return true;
     } catch (err) {
-      const code =
-        err && typeof err === "object" && "code" in err
-          ? String((err as { code: string }).code)
-          : "LLM_UNAVAILABLE";
-      send(res, 502, {
-        error: { code, message: err instanceof Error ? err.message : String(err) },
-      });
+      send(res, 502, { error: errorPayload(err) });
       return true;
     }
   }
@@ -285,9 +293,11 @@ export async function handleGuideRoutes(args: {
       }
       // Explicit body.patch wins; else Gatekeeper patch (heuristik ger rain-pulse för "regn")
       const patch: DNAPatch =
-        body.patch && typeof body.patch === "object"
+        body.patch &&
+        typeof body.patch === "object" &&
+        !Array.isArray(body.patch)
           ? (body.patch as DNAPatch)
-          : /regn|rain/i.test(instruction)
+          : /regn|rain|rabatt/i.test(instruction)
             ? rainDiscountPatch(rev.revision)
             : envelope.patch;
       const live: Record<string, number> = {};
@@ -308,16 +318,7 @@ export async function handleGuideRoutes(args: {
       });
       return true;
     } catch (err) {
-      const code =
-        err && typeof err === "object" && "code" in err
-          ? String((err as { code: string }).code)
-          : "LLM_UNAVAILABLE";
-      send(res, 502, {
-        error: {
-          code,
-          message: err instanceof Error ? err.message : String(err),
-        },
-      });
+      send(res, 502, { error: errorPayload(err) });
       return true;
     }
   }
