@@ -6,13 +6,13 @@ Mock/local stack. Not a commercial claim. Keyed LLM cost is separate (BK-C).
 {
   "g2": "cost-baseline",
   "port": 8799,
-  "wallMs": 35,
+  "wallMs": 33,
   "fixtures": [
     {
       "id": "wedge-booking",
       "kind": "wedge",
       "ok": true,
-      "ms": 26
+      "ms": 24
     },
     {
       "id": "contrast-inventory",
@@ -22,14 +22,14 @@ Mock/local stack. Not a commercial claim. Keyed LLM cost is separate (BK-C).
     }
   ],
   "ledger": {
-    "entries": 18,
-    "tokensIn": 1440,
-    "tokensOut": 2367,
+    "entries": 26,
+    "tokensIn": 2080,
+    "tokensOut": 3419,
     "milliOre": 0,
     "byCategory": {
       "G": {
-        "tokensIn": 1440,
-        "tokensOut": 2367,
+        "tokensIn": 2080,
+        "tokensOut": 3419,
         "milliOre": 0
       },
       "B": {
@@ -48,7 +48,7 @@ Mock/local stack. Not a commercial claim. Keyed LLM cost is separate (BK-C).
         "milliOre": 0
       }
     },
-    "contentHash": "sha256:5098749e21db547502aeba44a001e189960a8a5600f9b19843253a1cb78489d9"
+    "contentHash": "sha256:e8f362608c502554c3015a7b8298caf14b19be5ffcf9872b3e4403ffe0078f20"
   },
   "forbiddenDiff": {
     "exit": "ok",

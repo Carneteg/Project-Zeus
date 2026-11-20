@@ -15,6 +15,7 @@
     "smoke:durable": "tsx src/runtime-server/durable-store.smoke.ts",
     "smoke:llm": "tsx src/gateway/llm-provider.smoke.ts",
     "g1:harness": "tsx src/g1/at-st-harness.ts",
+    "g1:replay-smoke": "tsx src/pcs/pcs-replay.smoke.ts",
     "g2:dogfood": "tsx src/g2/dogfood-cli.ts",
     "g2:forbidden-diff": "tsx src/g2/forbidden-diff-cli.ts",
     "g2:cost-baseline": "tsx src/g2/cost-baseline-cli.ts",

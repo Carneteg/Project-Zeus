@@ -15,6 +15,7 @@ curl -sf "http://127.0.0.1:$PORT/" | grep -q 'Hosted shell'
 curl -sf -X POST "http://127.0.0.1:$PORT/workspaces/ws_demo/sessions/demo-admin" | grep -q sessionId
 curl -sf "http://127.0.0.1:$PORT/workspaces/ws_demo/pcs/manifest" | grep -q '"pcsVersion"'
 curl -sf "http://127.0.0.1:$PORT/workspaces/ws_demo/offers" | grep -q pilot-monthly
+npx tsx src/pcs/pcs-replay.smoke.ts
 npx tsx src/g2/dogfood-cli.ts --port "$PORT"
 npx tsx src/g2/forbidden-diff-cli.ts --port "$PORT"
 npx tsx src/g2/cost-baseline-cli.ts --port "$PORT"
