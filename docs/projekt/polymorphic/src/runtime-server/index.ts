@@ -10,3 +10,4 @@ export * from "./fault-harness";
 export * from "./event-stream";
 export * from "./capability-register";
 export * from "./health";
+export * from "./durable-store";

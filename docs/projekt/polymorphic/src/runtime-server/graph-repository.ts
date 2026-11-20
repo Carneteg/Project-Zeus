@@ -111,6 +111,14 @@ export class GraphRepository {
       .map((n) => structuredClone(n));
   }
 
+  listNodes(): RuntimeNode[] {
+    return [...this.nodes.values()].map((n) => structuredClone(n));
+  }
+
+  listEdges(): RuntimeEdge[] {
+    return [...this.edges.values()].map((e) => structuredClone(e));
+  }
+
   private assertCardinality(
     c: EdgeConstraint,
     fromNodeId: Id,

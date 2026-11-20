@@ -981,6 +981,40 @@ function bind() {
   $("btn-health-ready").addEventListener("click", onHealthReady);
   $("btn-health-degrade").addEventListener("click", onHealthDegrade);
   $("btn-health-ok").addEventListener("click", onHealthOk);
+  $("btn-http-health").addEventListener("click", onHttpHealth);
+  $("btn-http-intent").addEventListener("click", onHttpIntent);
+}
+
+async function onHttpHealth() {
+  try {
+    const res = await fetch("/api/health/ready");
+    const body = await res.json();
+    showOut("http-out", { status: res.status, body });
+    log(`HTTP ready ${res.status}`, res.ok ? "ok" : "warn");
+  } catch (e) {
+    showOut("http-out", { error: String(e) });
+    log("HTTP API otillgänglig — starta npm run dev:api", "err");
+  }
+}
+
+async function onHttpIntent() {
+  try {
+    const res = await fetch("/api/workspaces/ws_demo/intent-sessions", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        requestId: `req_http_${Date.now().toString(36)}`,
+        input: "byt status på bokning",
+        clientCapabilities: ["dna:patch"],
+      }),
+    });
+    const body = await res.json();
+    showOut("http-out", { status: res.status, body });
+    log(`HTTP intent ${res.status}`, res.ok ? "ok" : "err");
+  } catch (e) {
+    showOut("http-out", { error: String(e) });
+    log("HTTP API otillgänglig — starta npm run dev:api", "err");
+  }
 }
 
 bind();

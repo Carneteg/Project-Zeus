@@ -1,11 +1,9 @@
 # Polymorphic — Zeus äger bygget
 
 **Zeus äger projektet Polymorphic.** Zeus bygger det och **skall läsa och följa**
-riktlinjerna nedan **varje gång** (analys, plan, granskning, byggorder, bevis).
-Avvikelse kräver nytt uttryckligt ja från Tobias.
+riktlinjerna nedan **varje gång**. Avvikelse kräver nytt uttryckligt ja från Tobias.
 
-Produktkod kan leva i projektrepot; **styrning och DNA-baslinje** ligger här så
-Zeus alltid har dem. MVP byggs **inte** i Hercules.
+MVP byggs **inte** i Hercules.
 
 ## Läsordning (obligatorisk)
 
@@ -16,39 +14,51 @@ Zeus alltid har dem. MVP byggs **inte** i Hercules.
 5. [Polymorphic_AI_Engine_Luckstangning_och_Bevisplan.md](Polymorphic_AI_Engine_Luckstangning_och_Bevisplan.md)
 6. [Polymorphic_AI_Engine_Granskningslogg_Luckstangning.md](Polymorphic_AI_Engine_Granskningslogg_Luckstangning.md)
 
-## DNA-baslinje (P1–P3)
+## Läge
+
+- **P1–P13 bibliotek + Demo Lab** på `cursor/polymorphic-demo-lab-092a` (#917)
+- **N1** HTTP API (`src/server/http-api.ts`) + health
+- **N2** Durable file store (`src/runtime-server/durable-store.ts`)
+- **N3** LLM provider mock/http (`src/gateway/llm-provider.ts`)
+- **N4** React client shell (`client-app/`)
+- Inte G3 (Stripe/partners). Inte Zeus-Supabase som produktstore.
+
+## Byggkö (Cursor fortsätter automatiskt)
+
+Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **nästa steg utan att fråga Tobias**, tills G1-exit eller BK-B/BK-C-grind (nycklar, pengar, C-lista utan undantag).
+
+| Steg | Vad | Status |
+|---|---|---|
+| N0 | Landa PR-kö (#921 merge-roll, stäng supersedade, #917 main-in) | pågår |
+| N1 | HTTP Client API + `/health/*` | gjort i denna gren |
+| N2 | Durable adapter (fil) bakom graph/revision/outbox | gjort i denna gren |
+| N3 | Intent LLM provider (mock + env) | gjort i denna gren |
+| N4 | React client shell | gjort i denna gren |
+| G1-exit | AT/ST-rapporter mot N1–N3 | `docs/projekt/polymorphic/reports/G1-*.md` |
+
+## Kör lokalt
+
+```bash
+cd docs/projekt/polymorphic
+npm install
+npm run smoke:durable && npm run smoke:llm && npm run smoke:api
+npm run dev:api    # :8787
+npm run dev        # Demo Lab :5173 (proxy /api → :8787)
+npm run dev:client # React shell :5174
+```
+
+`POLY_LLM_API_KEY` optional — utan nyckel används mock (simulerad badge).
+
+## DNA-baslinje
 
 | Sökväg | Roll |
 |---|---|
-| `src/schema/dna-schema.ts` | Kanonisk modell v2.0.0 |
-| `src/schema/dna-workspace.schema.ts` | JSON Schema-dokument för DNAWorkspace |
-| `src/schema/schema-registry.ts` | **P1** Schema Registry (struktur → SemanticCompiler) |
-| `src/schema/semantic-compiler.ts` | Semantisk kompilator / validering |
-| `src/control-plane/patch-control-plane.ts` | Patch apply, CAS, migration preview |
-| `src/runtime-server/state-graph-store.ts` | Runtime-utkast för nod/kant-store |
-| `src/auth/` | **P2** AuthN/AuthZ, DataPolicy, persona, audit |
-| `src/runtime-server/` | **P4–P8** graph, lens, pulse VM, outbox, seed |
-| `src/client/` | **P9–P12** view-model, scrubber, X-Ray, persona UI |
-| `demo/` | Browser Demo Lab (Vite) för P2–P12 sample-flöden |
-
-**Läge:** P1 på main. P2–P13 och Demo Lab ligger samlat på `cursor/polymorphic-demo-lab-092a` (#917); #910–#915 är infogade med merge-commits. Nästa: fristående granskning på exakt slutversion och grön CI. Zeus-plattformsbehov och ST-01–07 väntar på uppmätt miljö.
-
-## Demo Lab (browser)
-
-Interaktiv hemsida för att testa flödena P2–P12 på sample-data:
-
-- Katalog: [`demo/`](demo/)
-- Start: `cd docs/projekt/polymorphic && npm install && npm run dev`
-- Se [`demo/README.md`](demo/README.md)
-
-## Plattform (ej Hercules)
-
-- **Databas:** noder och kanter med fria egenskaper
-- **DNA:** workspace med versionerade `DNAPatch`
-- **AI:** AI Gateway → servervaliderad structured output
-- **Runtime:** React-renderare för linser
-- **Pulses:** avgränsad regelmotor utan fri källkod
-
-Källa (Drive): https://drive.google.com/drive/folders/1DhDSkHCEpha9DbG9Fu8hV12TGPIYBswn?usp=sharing
-
-Ordagrant: `docs/zeus/AGARBESLUT.md` (2026-11-18). Idékö punkt 25: full produktstart väntar Tobias ja.
+| `src/schema/` | P1 Schema Registry |
+| `src/auth/` | P2 AuthZ library |
+| `src/control-plane/` | P3/P7 |
+| `src/runtime-server/` | P4–P6, P8, health, durable |
+| `src/client/` | P9–P12 helpers + ActionDispatcher |
+| `src/gateway/` | IntentGateway + LLM provider |
+| `src/server/` | HTTP API |
+| `demo/` | Vite Demo Lab |
+| `client-app/` | React shell |

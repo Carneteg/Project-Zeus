@@ -1,0 +1,251 @@
+/**
+ * N1 — HTTP Client API surface (Master §8.2) + /health/live|/ready.
+ * Sample-data / local durable store. No Zeus Supabase. No secrets in responses.
+ */
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { IntentGatekeeper } from "../control-plane/proposal";
+import { PatchControlPlane } from "../control-plane/patch-control-plane";
+import { RevisionStore } from "../control-plane/revision-store";
+import { IntentGateway } from "../gateway/intent-gateway";
+import { createLlmProvider, type LlmProvider } from "../gateway/llm-provider";
+import { ActionDispatcher } from "../client/action-dispatcher";
+import { DurableStore } from "../runtime-server/durable-store";
+import { HealthProbe } from "../runtime-server/health";
+import { GraphRepository } from "../runtime-server/graph-repository";
+import { demoDna } from "../../demo/lab-dna";
+
+export interface ApiContext {
+  plane: PatchControlPlane;
+  revisions: RevisionStore;
+  gateway: IntentGateway;
+  actions: ActionDispatcher;
+  health: HealthProbe;
+  graph: GraphRepository;
+  durable: DurableStore;
+  llm: LlmProvider;
+  workspaceId: string;
+}
+
+export function createApiContext(dataDir?: string): ApiContext {
+  const dna0 = demoDna();
+  const plane = new PatchControlPlane(dna0);
+  const revisions = new RevisionStore(dna0, "api");
+  const gatekeeper = new IntentGatekeeper(() => plane.getActiveRevision().revision);
+  const gateway = new IntentGateway(gatekeeper, "live");
+  const actions = new ActionDispatcher(() => true);
+  actions.seedNode({ id: "node_8", version: 16, state: "open" });
+  const health = new HealthProbe();
+  for (const n of ["schema-registry", "graph", "outbox", "intent-gateway"]) {
+    health.setCheck(n, "ok");
+  }
+  const graph = new GraphRepository();
+  const durable = new DurableStore(
+    dataDir ? `${dataDir}/store.json` : DurableStore.defaultPath(),
+  );
+  const snap = durable.load();
+  for (const n of snap.nodes) graph.upsertNode(n);
+  for (const e of snap.edges) {
+    try {
+      graph.link(e);
+    } catch {
+      /* ignore cardinality on cold load demos */
+    }
+  }
+  return {
+    plane,
+    revisions,
+    gateway,
+    actions,
+    health,
+    graph,
+    durable,
+    llm: createLlmProvider(),
+    workspaceId: "ws_demo",
+  };
+}
+
+function readBody(req: IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", reject);
+  });
+}
+
+function send(res: ServerResponse, status: number, body: unknown): void {
+  const payload = JSON.stringify(body, null, 2);
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "access-control-allow-origin": "*",
+    "access-control-allow-methods": "GET,POST,OPTIONS",
+    "access-control-allow-headers": "content-type,authorization",
+  });
+  res.end(payload);
+}
+
+export function createHttpServer(ctx: ApiContext, port = 8787) {
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
+    const method = req.method ?? "GET";
+    if (method === "OPTIONS") {
+      res.writeHead(204, {
+        "access-control-allow-origin": "*",
+        "access-control-allow-methods": "GET,POST,OPTIONS",
+        "access-control-allow-headers": "content-type,authorization",
+      });
+      res.end();
+      return;
+    }
+
+    try {
+      if (url.pathname === "/health/live" && method === "GET") {
+        const r = ctx.health.live();
+        send(res, r.status, r.body);
+        return;
+      }
+      if (url.pathname === "/health/ready" && method === "GET") {
+        const r = ctx.health.ready();
+        send(res, r.status, r.body);
+        return;
+      }
+
+      const ws = ctx.workspaceId;
+
+      if (url.pathname === `/workspaces/${ws}/intent-sessions` && method === "POST") {
+        const raw = await readBody(req);
+        const body = raw ? JSON.parse(raw) : {};
+        const requestId = body.requestId ?? `req_${Date.now()}`;
+        const llm = await ctx.llm.complete({
+          requestId,
+          system: "DNA intent only. Never emit application source code.",
+          user: String(body.input ?? ""),
+          outputHint: "intent_proposal",
+        });
+        const result = ctx.gateway.handle({
+          requestId,
+          mode:
+            body.mode === "CORRECT" || body.mode === "correction"
+              ? "CORRECT"
+              : body.mode === "EXTEND"
+                ? "EXTEND"
+                : "CREATE",
+          input: String(body.input ?? ""),
+          clientCapabilities: Array.isArray(body.clientCapabilities)
+            ? body.clientCapabilities
+            : ["dna:patch"],
+          sessionId: body.sessionId,
+          answers: body.answers,
+        });
+        send(res, 200, {
+          ...result,
+          llm: {
+            provider: llm.provider,
+            simulated: llm.simulated,
+            usage: llm.usage,
+            badge: llm.simulated ? "[Atom.Bridge / MCP Simulated]" : undefined,
+          },
+        });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/actions/default` && method === "POST") {
+        const raw = await readBody(req);
+        const body = raw ? JSON.parse(raw) : {};
+        const out = ctx.actions.dispatch({
+          requestId: body.requestId ?? `req_act_${Date.now()}`,
+          eventId: body.eventId ?? `evt_${Date.now()}`,
+          nodeId: body.nodeId ?? "node_8",
+          expectedNodeVersion: Number(body.expectedNodeVersion ?? 16),
+          input: body.input ?? { to: "Confirmed" },
+        });
+        send(res, out.status === "COMMITTED" ? 200 : 409, out);
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/dna` && method === "GET") {
+        const rev = ctx.plane.getActiveRevision();
+        send(res, 200, {
+          revision: rev.revision,
+          contentHash: rev.contentHash,
+          dna: rev.dna,
+        });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/revisions` && method === "GET") {
+        send(res, 200, {
+          revisions: ctx.revisions.list().map((r) => ({
+            revision: r.revision,
+            contentHash: r.contentHash,
+            patchId: r.patchId,
+            actor: r.actor,
+            committedAt: r.committedAt,
+          })),
+        });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/durable/checkpoint` && method === "POST") {
+        const current = ctx.durable.load();
+        const next = ctx.durable.save(
+          {
+            version: current.version,
+            nodes: ctx.graph.listNodes(),
+            edges: ctx.graph.listEdges(),
+            revisions: ctx.revisions.list().map((r) => ({
+              revision: r.revision,
+              parentRevision: r.parentRevision,
+              contentHash: r.contentHash,
+              patchId: r.patchId,
+              actor: r.actor,
+              committedAt: r.committedAt,
+              dna: r.dna,
+            })),
+            outbox: current.outbox,
+          },
+          current.version,
+        );
+        send(res, 200, { version: next.version, hash: ctx.durable.contentHash(next) });
+        return;
+      }
+
+      send(res, 404, { error: { code: "NOT_FOUND", path: url.pathname } });
+    } catch (e) {
+      const code =
+        e && typeof e === "object" && "code" in e
+          ? String((e as { code: string }).code)
+          : "INTERNAL";
+      send(res, code === "STALE_STORE_VERSION" ? 409 : 500, {
+        error: { code, message: e instanceof Error ? e.message : String(e) },
+      });
+    }
+  });
+
+  return {
+    listen: () =>
+      new Promise<void>((resolve) => {
+        server.listen(port, "127.0.0.1", () => resolve());
+      }),
+    close: () =>
+      new Promise<void>((resolve, reject) => {
+        server.close((err) => (err ? reject(err) : resolve()));
+      }),
+    port,
+    server,
+  };
+}
+
+async function main() {
+  const ctx = createApiContext();
+  const api = createHttpServer(ctx, Number(process.env.POLY_API_PORT ?? 8787));
+  await api.listen();
+  console.log(`Polymorphic HTTP API on http://127.0.0.1:${api.port}`);
+}
+
+const isDirect =
+  process.argv[1]?.endsWith("http-api.ts") ||
+  process.argv[1]?.endsWith("http-api.js");
+if (isDirect) {
+  void main();
+}
