@@ -107,6 +107,14 @@
       "pr": null,
       "syfte": "K2 (#903): förtydliga gapstegets beroenden i mallen och skilj typfel från framåtberoenden",
       "status": "reserverad"
+    },
+    {
+      "nummer": 343,
+      "agare": "codex",
+      "gren": "codex/k2-validerade-startsteg",
+      "pr": null,
+      "syfte": "K2: återanvänd validerade oberoende steg efter ett nekat kort startunderlag",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -146,6 +154,16 @@
     ]
   },
   "uppdrag": [
+    {
+      "id": "k2-validerade-startsteg",
+      "vad": "Zeus gör validerade oberoende steg startklara efter ett nekat Mingle-underlag",
+      "kedjesteg": "K2",
+      "byggare": "codex",
+      "granskare": "claude",
+      "lage": "Anmälda filer: migration och rollback 343, gemensamt prov i tests/db/k2_acceptans_342_337.sql, scripts/isolerat_prov.py, tests/db/kort_startunderlag_332.sh, delade tests/db/selftest.sh och STATUS.json samt AGARBESLUT.md.",
+      "gren": "codex/k2-validerade-startsteg",
+      "pr": null
+    },
     {
       "id": "mingle-k2-903",
       "vad": "Rätta Mingles korta startunderlag (#903)",

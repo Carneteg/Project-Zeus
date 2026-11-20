@@ -151,3 +151,22 @@ if [ -f "$M342" ]; then
   test "$(katalog "$DB")" = "$efter342" || fel '342:s ominstallation ändrade katalogen'
   echo '342 OK: Mingles gapsteg, oförändrade 332-prov, idempotens och återställning'
 fi
+
+if [ -n "${3:-}" ]; then
+  M337="$REPO/supabase/migrations/337_baslinjehinder_arende.sql"
+  if [ ! -f "$M337" ]; then
+    fel '343: gemensamt K2-prov väntar på migration 337'
+  else
+    R343="$REPO/supabase/rollback/343_validerade_startsteg.sql"
+    $Q -1 -d "$DB" -f "$M337"
+    fore343=$(katalog "$DB")
+    $Q -d "$DB" -f "$3" -f "$3"
+    $Q -d "$DB" -c "set zeus.prov_krav_autonomi='1'" -f "$DIR/k2_acceptans_342_337.sql"
+    efter343=$(katalog "$DB")
+    $Q -d "$DB" -f "$R343" -f "$R343"
+    test "$(katalog "$DB")" = "$fore343" || fel '343:s återställning ändrade katalogen'
+    $Q -d "$DB" -f "$3"
+    test "$(katalog "$DB")" = "$efter343" || fel '343:s ominstallation ändrade katalogen'
+    $Q -d "$DB" -c "set zeus.prov_krav_autonomi='1'" -f "$DIR/k2_acceptans_342_337.sql"
+  fi
+fi

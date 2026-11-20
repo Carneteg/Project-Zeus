@@ -210,3 +210,7 @@ Tobias till Codex, om den tillfälliga rollen: ”du kan ta claudes roll just nu
 ## 2026-11-20: Mingles startunderlag (#903)
 
 Tobias till Codex: ”vi följer din din rekommendatino, börja bygg”. Byggstart för K2-rättningen i #903. Merge och drift-ja beslutas separat.
+
+## 2026-11-20: K2, validerade startsteg efter nekande
+
+Tobias till Codex: ”instämmer, vi kör på det”, följt av ”kör på”. Byggstart för Zeus egen återhämtning.
