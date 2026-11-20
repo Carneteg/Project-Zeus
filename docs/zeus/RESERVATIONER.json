@@ -364,9 +364,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G2)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #930 mot main (ersätter stängda stack-#928). Anmält: docs/projekt/polymorphic/**.",
+      "lage": "Mergad #930 (66a6afa4). G2-harden på main.",
       "gren": "cursor/polymorphic-g2-harden-092a",
       "pr": 930
+    },
+    {
+      "id": "polymorphic-g2-discovery-20261120",
+      "vad": "Polymorphic efter #930: discovery-fill CLI, partner stage HTTP, hosted checkpoint, stage smoke. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G2)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Gren cursor/polymorphic-g2-discovery-092a. Anmält: docs/projekt/polymorphic/**.",
+      "gren": "cursor/polymorphic-g2-discovery-092a",
+      "pr": null
     },
     {
       "id": "mig-341",
