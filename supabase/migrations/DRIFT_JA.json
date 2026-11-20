@@ -490,6 +490,13 @@
       "rollback_sha256": "a76231bfb82979172666f6290b08406cad86b48acbefe075503db64758ab366c",
       "ersatter_sql_sha256": "8b4bd9c8276b09f8043e42440e2a0dfe00995a4ffab41fea1ae2df18d40e3197"
     },
+    "336": {
+      "datum": "2026-11-20",
+      "citat": "ja 336 c9b498e2",
+      "kalla": "Tobias meddelande i Claude Code-sessionen 2026-11-20 cirka 12:21 CET: \"ja 336 c9b498e2, 336 du mergar, 341-rättningen du mergar\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-20: 336). Svar på Claudes fråga om drift-ja för 336 bundet till SQL c9b498e2… och återställningen 3f1c4cb6… (Claude hade först angett fel sha 305582f7… ur byggarens rapport och rättat det före svaret). Avgränsad till SQL 336 med nedanstående SHA256: i zeus_routing klass skriva tas openai/gpt-6.1-sol bort och openai/gpt-6-luna läggs sist (sonnet, mistral, deepseek, luna); övriga klasser orörda; självtesterna 225, 241 och 244 ersätts bara i villkoret att deepseek står sist; nytt självtest zeus_selftest_routning_skriva_336. Följdeffekt som Tobias fått beskriven: efter 335:s kontrollprov blir luna förstaval för utredningar (279, 341), med oprövad kvalitet i verktygsloopen. Claude byggde; fristående Opus-granskare GODKÄNN EFTER RÄTTNING på 7003e2e8 (M1, L2: bara STATUS-text, rättad i 47afa239). Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "c9b498e2344f6dca557b2e713cd26f0664943a364a9ca7265bec67a3e7bea362",
+      "rollback_sha256": "3f1c4cb65ce2353bcd47377402eb8fd5408e354baa2ea5bc1964a7c5014b51d2"
+    },
     "338": {
       "datum": "2026-11-19",
       "citat": "Ja 338",

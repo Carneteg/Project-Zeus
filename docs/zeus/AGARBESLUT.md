@@ -166,6 +166,14 @@ Tid i svensk tid. Claude hade skrivit att 341 (hälsa utan modell) fått fristå
 |---|---|---|---|
 | 10:25 | "ja 341, 341 du mergar, publicera Växeln" | (1) Drift-ja för migration 341, bundet till SQL-filens sha256 `feaa227f44f67dd87df87ee457ec35776fdc73207fe60f69f8dec0055cf64b75` och återställningens `20a7ca66247869c766ba8d1a879be2ef3070434f5c6342faddf19c6d27df67d3`, infört i `supabase/migrations/DRIFT_JA.json`. Ändras någon av filerna gäller ja:t inte den nya filen. (2) Claude mergar 341-PR:en, som rör C-listan (`supabase/migrations/`, `contracts/`, `sites-admin/v3/index.html`), när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. (3) "publicera Växeln" gäller #924 och står i den PR:en. | – |
 
+## 2026-11-20: 336
+
+Tid i svensk tid. Claude hade skrivit att 336 (gpt-6-luna in i skriva, gpt-6.1-sol ut ur skriva) fått fristående GODKÄNN EFTER RÄTTNING på 7003e2e8, att rättningen gäller STATUS-texten (följdeffekten att luna blir förstaval för utredningar efter 335:s kontrollprov, och återställningsordningen), att den tidigare angivna kontrollsumman 305582f7… var fel och rätt är SQL c9b498e2… och återställningen 3f1c4cb6…, och bett om "ja 336 c9b498e2" och "336 du mergar".
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 12:21 | "ja 336 c9b498e2, 336 du mergar, 341-rättningen du mergar" | (1) Drift-ja för migration 336, bundet till SQL-filens sha256 `c9b498e2344f6dca557b2e713cd26f0664943a364a9ca7265bec67a3e7bea362` och återställningens `3f1c4cb65ce2353bcd47377402eb8fd5408e354baa2ea5bc1964a7c5014b51d2`, infört i `supabase/migrations/DRIFT_JA.json`. Ändras någon av filerna gäller ja:t inte den nya filen. (2) Claude mergar 336-PR:en, som rör C-listan (`supabase/migrations/`), när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. (3) "341-rättningen du mergar" gäller 341:s rättnings-PR och står där. | – |
+
 ## Öppet hos Tobias
 
 - Mingles mandattillägg återstår efter driftavstämningen för 334 i #902.

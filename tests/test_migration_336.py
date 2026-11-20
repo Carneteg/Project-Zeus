@@ -250,9 +250,11 @@ class Migration336(unittest.TestCase):
         self.assertEqual(len(rad), 1)
         self.assertEqual((rad[0]["agare"], rad[0]["gren"], rad[0]["status"]), ("claude", "claude/routning-skriva-336", "oppen"))
         self.assertTrue([u for u in res["uppdrag"] if u["id"] == "mig-336" and u["gren"] == "claude/routning-skriva-336"])
-        # Inget drift-ja ännu.
+        # Tobias drift-ja 2026-11-20 12:21, bundet till filernas sha256.
         ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))["migrationer"]
-        self.assertNotIn("336", ja)
+        self.assertEqual(ja["336"]["citat"], "ja 336 c9b498e2")
+        self.assertEqual(ja["336"]["sql_sha256"], hashlib.sha256((ROOT / "supabase/migrations/336_routning_skriva_luna.sql").read_bytes()).hexdigest())
+        self.assertEqual(ja["336"]["rollback_sha256"], hashlib.sha256((ROOT / "supabase/rollback/336_routning_skriva_luna.sql").read_bytes()).hexdigest())
 
 
 if __name__ == "__main__":
