@@ -65,7 +65,7 @@ begin
   end if;
   for f in select * from (values
       ('zeus_utredning_mal(zeus_arende,integer,integer)', '93878d7d73d7c92f59ebec56dbb7f72a', 'b24725c284e773c21b70aae38fe04db3', false, '{postgres=X/postgres}', 's'),
-      ('zeus_utredning_svep()', '183d3ed3cbe5e9449327f82766df9643', '801085db0d40febf364815ce8e5e5c8f', true, '{postgres=X/postgres,service_role=X/postgres}', 'v')
+      ('zeus_utredning_svep()', '183d3ed3cbe5e9449327f82766df9643', 'd311b7fdba3d120df45b9ca3f47df821', true, '{postgres=X/postgres,service_role=X/postgres}', 'v')
     ) v(sig, drift, egen, secdef, acl, vol)
   loop
     if to_regprocedure('public.' || f.sig) is null then
@@ -121,7 +121,7 @@ $function$;
 revoke all on function public.zeus_utredning_mal(zeus_arende, integer, integer) from public, anon, authenticated, service_role;
 
 -- ================================================================ 3. zeus_utredning_svep (269 med 340:s ändring i del d)
--- md5 183d3ed3cbe5e9449327f82766df9643 -> 801085db0d40febf364815ce8e5e5c8f. Ägare, ACL och search_path bevaras av create or replace.
+-- md5 183d3ed3cbe5e9449327f82766df9643 -> d311b7fdba3d120df45b9ca3f47df821. Ägare, ACL och search_path bevaras av create or replace.
 CREATE OR REPLACE FUNCTION public.zeus_utredning_svep()
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -203,6 +203,7 @@ begin
   --    ärenden som alltid felar aldrig tar alla tio platserna.
   v_felade_fore := array(select distinct e.data ->> 'arende' from agent_events e
                           where e.event_type = 'utredning_261_fel' and e.data ->> 'del' = 'svep_arende'
+                            and e.data ->> 'arende' is not null
                             and e.created_at > now() - interval '24 hours');
   for r in
     select a.id from zeus_arende a
@@ -497,7 +498,7 @@ declare
 begin
   for f in select * from (values
       ('zeus_utredning_mal(zeus_arende,integer,integer)', 'b24725c284e773c21b70aae38fe04db3', false, '{postgres=X/postgres}', 's'),
-      ('zeus_utredning_svep()', '801085db0d40febf364815ce8e5e5c8f', true, '{postgres=X/postgres,service_role=X/postgres}', 'v')
+      ('zeus_utredning_svep()', 'd311b7fdba3d120df45b9ca3f47df821', true, '{postgres=X/postgres,service_role=X/postgres}', 'v')
     ) v(sig, egen, secdef, acl, vol)
   loop
     if not exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.' || f.sig)

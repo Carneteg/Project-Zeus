@@ -15,7 +15,7 @@ declare
 begin
   for f in select * from (values
       ('zeus_utredning_mal(zeus_arende,integer,integer)', 'b24725c284e773c21b70aae38fe04db3', '93878d7d73d7c92f59ebec56dbb7f72a'),
-      ('zeus_utredning_svep()', '801085db0d40febf364815ce8e5e5c8f', '183d3ed3cbe5e9449327f82766df9643')
+      ('zeus_utredning_svep()', 'd311b7fdba3d120df45b9ca3f47df821', '183d3ed3cbe5e9449327f82766df9643')
     ) v(sig, egen, drift)
   loop
     if to_regprocedure('public.' || f.sig) is null then

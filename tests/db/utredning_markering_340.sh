@@ -221,7 +221,7 @@ echo "340 stopp: 3/3 (okänd källa i målet och i svepet, ändrad ACL på svepe
 $Q -d "$DB" -f "$M340" >/dev/null
 EFTER=$(avtryck "$DB")
 [ "$(md5av "$DB" 'zeus_utredning_mal(zeus_arende,integer,integer)')" = b24725c284e773c21b70aae38fe04db3 ] || fel "målet efter 340: $EFTER"
-[ "$(md5av "$DB" 'zeus_utredning_svep()')" = 801085db0d40febf364815ce8e5e5c8f ] || fel "svepet efter 340: $EFTER"
+[ "$(md5av "$DB" 'zeus_utredning_svep()')" = d311b7fdba3d120df45b9ca3f47df821 ] || fel "svepet efter 340: $EFTER"
 [ "$(sjalvtest "$DB")" = 111111 ] || fel "självtestet: $(sjalvtest "$DB")"
 # Bara målet, svepet och självtestet ändras; starten, stoppvakten och rättigheterna står kvar.
 [ "$(printf '%s' "$EFTER" | cut -d' ' -f3-4)" = "$(printf '%s' "$FORE" | cut -d' ' -f3-4)" ] || fel "starten eller stoppvakten ändrades"

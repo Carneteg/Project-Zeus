@@ -24,7 +24,7 @@ PROV = (ROOT / "tests/db/utredning_markering_340.sh").read_text(encoding="utf-8"
 # md5 av pg_get_functiondef, lästa med SELECT i drift 2026-11-20 (lika i en PG16-kedja).
 MD5_DRIFT = {"zeus_utredning_mal": "93878d7d73d7c92f59ebec56dbb7f72a", "zeus_utredning_svep": "183d3ed3cbe5e9449327f82766df9643"}
 # Efter 340 (PG16; databasprovet prövar dem mot databasen).
-MD5_340 = {"zeus_utredning_mal": "b24725c284e773c21b70aae38fe04db3", "zeus_utredning_svep": "801085db0d40febf364815ce8e5e5c8f",
+MD5_340 = {"zeus_utredning_mal": "b24725c284e773c21b70aae38fe04db3", "zeus_utredning_svep": "d311b7fdba3d120df45b9ca3f47df821",
            "zeus_selftest_utredning_markering_340": "b48c5d01cbe761279658598699e8af09"}
 
 
@@ -115,11 +115,14 @@ class Migration340(unittest.TestCase):
             "                            'sammanfattning', v_sammanf);"])
         d = efter[efter.index(d0):efter.index(e0)]
         self.assertIn("     order by a.id::text = any(v_felade_fore), a.skapad_at limit 10\n", d)
+        # Gemini #920: en loggrad utan ärende-id får inte ge null i listan (då slutar loggningen och sorteringen vänds).
+        self.assertIn("                            and e.data ->> 'arende' is not null\n", d)
         self.assertIn("    begin\n      if zeus_utredning_starta(r.id, 'svep') is not null then\n", d)
         self.assertIn("    exception when others then\n      v_felade := v_felade + 1;\n      if not r.id::text = any(v_felade_fore) then\n", d)
         self.assertIn("values ('utredning_261_fel', jsonb_build_object('del', 'svep_arende', 'arende', r.id, 'felkod', sqlstate,", d)
         self.assertIn("'fel', left(sqlerrm, 300)));", d)
         self.assertIn("where e.event_type = 'utredning_261_fel' and e.data ->> 'del' = 'svep_arende'\n"
+                      "                            and e.data ->> 'arende' is not null\n"
                       "                            and e.created_at > now() - interval '24 hours');", d)
         # Urvalet är oförändrat utom ordningen.
         u_fore = fore[fore.index(d0):fore.index("     order by a.skapad_at limit 10")]
@@ -209,7 +212,7 @@ class Migration340(unittest.TestCase):
                   '$Q -1 -d "$DB" -f "$A340"', 'echo "prov 340: ok"', "zeus_selftest_kontrollprov_335", "zeus_selftest_stopp_339"):
             self.assertIn(t, PROV)
         for d in ("93878d7d73d7c92f59ebec56dbb7f72a", "183d3ed3cbe5e9449327f82766df9643",
-                  "b24725c284e773c21b70aae38fe04db3", "801085db0d40febf364815ce8e5e5c8f"):
+                  "b24725c284e773c21b70aae38fe04db3", "d311b7fdba3d120df45b9ca3f47df821"):
             self.assertIn(d, PROV)
 
 
