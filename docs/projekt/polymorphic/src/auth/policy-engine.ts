@@ -48,11 +48,11 @@ export class PolicyEngine {
   private readonly machineBoundProperties: Set<Id>;
 
   constructor(private readonly dna: DNAWorkspace) {
-    for (const role of dna.roles) {
-      this.capabilitiesByRole.set(role.id, new Set(role.capabilities));
+    for (const role of dna.roles ?? []) {
+      this.capabilitiesByRole.set(role.id, new Set(role.capabilities ?? []));
     }
 
-    for (const policy of dna.policies) {
+    for (const policy of dna.policies ?? []) {
       const list = this.policiesByEntity.get(policy.entityId) ?? [];
       list.push(policy);
       this.policiesByEntity.set(policy.entityId, list);
@@ -126,17 +126,18 @@ export class PolicyEngine {
     viaStateMachineTransition = false,
   ): void {
     const caps = this.getEffectiveCapabilities(principal);
-    if (!caps.has("property:write") && !viaStateMachineTransition) {
+    const isMachineBound = this.machineBoundProperties.has(propertyId);
+    // Only machine-bound writes may skip property:write (via SM transition).
+    const bypassWriteCap = viaStateMachineTransition && isMachineBound;
+
+    if (!caps.has("property:write") && !bypassWriteCap) {
       throw new AuthzError(
         "CAPABILITY_DENIED",
         `Principal '${principal.userId}' cannot write property '${propertyId}'.`,
       );
     }
 
-    if (
-      this.machineBoundProperties.has(propertyId) &&
-      !viaStateMachineTransition
-    ) {
+    if (isMachineBound && !viaStateMachineTransition) {
       throw new AuthzError(
         "STATE_CONFLICT",
         `Property '${propertyId}' on entity '${entityId}' is bound to a StateMachine and cannot be mutated directly via SET.`,
@@ -151,7 +152,7 @@ export class PolicyEngine {
     node: LiveNode,
     edges: LiveEdge[],
   ): boolean {
-    for (const reqCap of policy.requiredCapabilities) {
+    for (const reqCap of policy.requiredCapabilities ?? []) {
       if (!caps.has(reqCap)) return false;
     }
 
@@ -192,7 +193,7 @@ export class PolicyEngine {
     for (const pol of matchingPolicies) {
       const rule = pol.propertyRules?.find((r) => r.propertyId === propertyId);
       if (!rule) return true;
-      if (rule.allowCapabilities.some((c) => caps.has(c))) return true;
+      if (rule.allowCapabilities?.some((c) => caps.has(c))) return true;
     }
     return false;
   }

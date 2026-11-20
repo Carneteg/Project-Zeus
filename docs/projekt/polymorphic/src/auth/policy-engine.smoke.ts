@@ -83,4 +83,22 @@ try {
 
 engine.assertPropertyWritable(admin, entityId, smProp, true);
 
+// Non-machine-bound: viaStateMachineTransition must NOT skip property:write
+const noWrite: Principal = {
+  userId: "u_ro",
+  roleIds: [readerRole.id],
+  streamGeneration: 1,
+};
+const freeProp = "prop_user_name";
+assert(freeProp !== smProp, "test prop must not be machine-bound");
+try {
+  engine.assertPropertyWritable(noWrite, entityId, freeProp, true);
+  throw new Error("expected CAPABILITY_DENIED for non-bound via SM flag");
+} catch (e) {
+  assert(
+    e instanceof AuthzError && e.code === "CAPABILITY_DENIED",
+    "SM flag must not bypass write on unbound props",
+  );
+}
+
 console.log("policy-engine smoke ok");
