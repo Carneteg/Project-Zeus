@@ -83,6 +83,14 @@
       "pr": 907,
       "syfte": "En stoppad del stoppar aldrig ett projekt tyst: försök med annan modellfamilj, fråga eller ärende hos Claude, oberoende delar och stillastående (Tobias 2026-11-19)",
       "status": "oppen"
+    },
+    {
+      "nummer": 340,
+      "agare": "claude",
+      "gren": "claude/utredning-markering-340",
+      "pr": null,
+      "syfte": "Rött i drift 2026-11-20 (R1-undantag): utredningens mål citerar ärendet utan hakparentesmärkningar ([RÅD, [SYSTEMKARTA] ...), och ett ärende som felar stoppar inte utredningssvepet",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -303,12 +311,22 @@
       "pr": 907
     },
     {
+      "id": "mig-340",
+      "vad": "Utredningens mål utan märkningar och svepets felhantering per ärende, migration 340",
+      "kedjesteg": "R1-undantag: rött i drift (nattpasset 2026-11-20, 306 1/10)",
+      "byggare": "claude",
+      "granskare": "codex",
+      "lage": "Byggd lokalt på grenen, ingen PR ännu. Skrivområdet: supabase/migrations/340_utredning_markering.sql, supabase/rollback/340_utredning_markering.sql, tests/db/utredning_markering_340.sh och tests/test_migration_340.py (340:s egna), scripts/isolerat_prov.py (SELFTEST_UPPSKJUTNA) och den här filen (Claudes område), de delade tests/db/selftest.sh och supabase/migrations/STATUS.json, och nattproberna docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (utan ägarmönster; anmälda här). Ändrar inte zeus_utredning_starta (335), zeus_stoppvakt (339) eller 049:s spärr. Återstår: granskning på exakt slutversion, grön CI, merge, Tobias drift-ja bundet till filens sha256 i DRIFT_JA.json, drift.",
+      "gren": "claude/utredning-markering-340",
+      "pr": null
+    },
+    {
       "id": "polymorphic-demo-lab-20261120",
       "vad": "Polymorphic P4–P13 och Demo Lab på en gren: graph/lens, pulse/VM, outbox, migration, seed, client, IntentGateway, Action/Health, HTTP API (N1+) och Vite-lab. Ingen Zeus-Supabase-drift.",
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #917: main inmergad; #905/#909 stängda som supersedade. Byggkö N0→N4 i README. Anmält: docs/projekt/polymorphic/**; tests/test_polymorphic_*.py; docs/zeus/IDEKO.md (parkerade rader).",
+      "lage": "PR #917: main inmergad (inkl. 340); #905/#909 stängda. Byggkö N0→N4 i README. Anmält: docs/projekt/polymorphic/**; tests/test_polymorphic_*.py; docs/zeus/IDEKO.md.",
       "gren": "cursor/polymorphic-demo-lab-092a",
       "pr": 917
     }
