@@ -280,9 +280,11 @@ class Migration335(unittest.TestCase):
         self.assertIn("0,15 kr per dygn", status["driftordning"]["335"], "L2b: kvotomförsöken och värsta fallet")
         self.assertIn("Driftnot: ett sådant fel prövas om var tionde minut", status["driftordning"]["335"])
         self.assertIn("upp till tre gånger per dygn och kort", status["driftordning"]["335"])
-        # Ägarens drift-ja (2026-11-18) är bundet till filernas sha256: ändras en fil gäller ja:t inte den nya.
+        # Ägarens drift-ja (2026-11-20, efter rättningen av fall 8; ersätter ja:t 2026-11-18) är bundet till filernas
+        # sha256: ändras en fil gäller ja:t inte den nya.
         ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))["migrationer"]["335"]
-        self.assertEqual(ja["citat"], "888 du har mitt drift ja")
+        self.assertEqual(ja["citat"], "ja 335")
+        self.assertEqual(ja["ersatter_sql_sha256"], "8b4bd9c8276b09f8043e42440e2a0dfe00995a4ffab41fea1ae2df18d40e3197")
         self.assertEqual(ja["sql_sha256"], hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest())
         self.assertEqual(ja["rollback_sha256"], hashlib.sha256((ROOT / "supabase/rollback" / MIG_NAMN).read_bytes()).hexdigest())
 

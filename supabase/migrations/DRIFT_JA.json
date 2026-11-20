@@ -483,11 +483,12 @@
       "rollback_sha256": "c80e82cb5c7bc1db2f18e2de75801f15d950c7f6331430d419df6c4cac48c10c"
     },
     "335": {
-      "datum": "2026-11-18",
-      "citat": "888 du har mitt drift ja",
-      "kalla": "Tobias meddelande i Claude Code-sessionen 2026-11-18 cirka 07:49 CET: \"888 du har mitt drift ja\". PR #888 är migration 335. Samordnaren hade samma dag (cirka 06:40 och 07:12 CET) skrivit till honom att drift-ja:t för #888 binds till SQL-filens kontrollsumma 8b4bd9c8… på version 32687528. Avgränsad till SQL 335 med nedanstående SHA256: ny schemalagd startväg zeus_kvitto_startvag_skriva_335 (varje timme; högst 2 kontrollprov och 0,05 kr per arbetsyta och dygn, värsta fall cirka 0,15 kr per dygn med kvotomförsöken från 273), zeus_utredning_starta ersätts så att ägaren inte får frågan om nyckel när en modell med fungerande nyckel kan prövas, hjälpfunktioner, två inställningar och självtestet zeus_selftest_kontrollprov_335 (18 fall); 284:s självtest ersätts. Källkontroll mot driftens 15 funktioner före någon ändring. Inga nya API-rättigheter. Kräver 261, 269, 273, 279, 284 och 295 i drift. Ändras SQL-filen gäller ja:t inte den nya filen. Ja:t är ett drift-ja och inget undantag från granskningen: Codex granskar exakt slutversion före merge (Tobias 2026-11-17 cirka 22:33: \"Codex för större jobb\"), om Tobias inte säger annat. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
-      "sql_sha256": "8b4bd9c8276b09f8043e42440e2a0dfe00995a4ffab41fea1ae2df18d40e3197",
-      "rollback_sha256": "525caad5c2e94c73ec873d23643c89a342f69f66ef7ec664e9b0135d432d0e50"
+      "datum": "2026-11-20",
+      "citat": "ja 335",
+      "kalla": "Tobias meddelande i Claude Code-sessionen 2026-11-20 cirka 06:57 CET: \"ja 335\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-20). Svar på Claudes besked strax före: rättningen av självtestets fall 8 (en inblandad modell i stället för alla utom en; driftfunktionerna orörda) ger nya filer, det tidigare drift-ja:t (\"888 du har mitt drift ja\", 2026-11-18, SQL 8b4bd9c8…, återställning 525caad5…) gäller inte dem, och Claude ber om \"ja 335\" bundet till 49fad728…/a76231bf…. Avgränsad till SQL 335 med nedanstående SHA256, med samma innehåll som det tidigare ja:t gällde utom självtestets fall 8 och dess md5-lås: startvägen zeus_kvitto_startvag_skriva_335 (högst 2 kontrollprov och 0,05 kr per arbetsyta och dygn), zeus_utredning_starta så att ägaren inte får frågan om nyckel när en modell med fungerande nyckel kan prövas, hjälpfunktioner, två inställningar och självtestet (18 fall); 284:s självtest ersätts. Ändras SQL-filen gäller ja:t inte den nya filen. Ja:t gäller inte merge (supabase/migrations/ står på C-listan). Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "49fad728c154803167b92881d90f894f9ef1f40d079601e6e82cc340b75a4a86",
+      "rollback_sha256": "a76231bfb82979172666f6290b08406cad86b48acbefe075503db64758ab366c",
+      "ersatter_sql_sha256": "8b4bd9c8276b09f8043e42440e2a0dfe00995a4ffab41fea1ae2df18d40e3197"
     },
     "338": {
       "datum": "2026-11-19",
