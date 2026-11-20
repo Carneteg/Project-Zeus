@@ -110,6 +110,21 @@ export class MockLlmProvider implements LlmProvider {
   }
 }
 
+/** POLY_LLM_ENDPOINT as-is; POLY_LLM_BASE_URL appends `/chat/completions` if missing. */
+export function resolveLlmEndpoint(
+  endpoint = process.env.POLY_LLM_ENDPOINT,
+  baseUrl = process.env.POLY_LLM_BASE_URL,
+): string {
+  if (endpoint?.trim()) return endpoint.trim();
+  if (baseUrl?.trim()) {
+    const base = baseUrl.trim().replace(/\/$/, "");
+    return base.endsWith("/chat/completions")
+      ? base
+      : `${base}/chat/completions`;
+  }
+  return "https://api.openai.com/v1/chat/completions";
+}
+
 /**
  * Optional HTTP provider. Reads key from env at call time; never logs the key.
  * Falls back to mock when unset or on network failure (demo-safe).
@@ -119,10 +134,7 @@ export class HttpLlmProvider implements LlmProvider {
   private fallback = new MockLlmProvider();
 
   constructor(
-    private readonly endpoint =
-      process.env.POLY_LLM_ENDPOINT ??
-      process.env.POLY_LLM_BASE_URL ??
-      "https://api.openai.com/v1/chat/completions",
+    private readonly endpoint = resolveLlmEndpoint(),
     private readonly model = process.env.POLY_LLM_MODEL ?? "gpt-4o-mini",
   ) {}
 

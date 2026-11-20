@@ -7,9 +7,10 @@ import {
   StructuredHttpLlmClient,
   createEnvGatekeeper,
   createStructuredLlmClient,
+  resolveStructuredLlmEndpoint,
   structuredLlmMode,
 } from "./structured-llm";
-import { MockLlmProvider } from "./llm-provider";
+import { MockLlmProvider, resolveLlmEndpoint } from "./llm-provider";
 import { parseGatekeeperEnvelope } from "../runtime-server/gatekeeper-gateway";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -63,10 +64,39 @@ function assert(cond: unknown, msg: string): asserts cond {
   assert(env.questions.length >= 3, "provider clarifying questions");
 }
 
+{
+  assert(
+    resolveStructuredLlmEndpoint(undefined, "https://api.openai.com/v1") ===
+      "https://api.openai.com/v1/chat/completions",
+    "BASE_URL appends /chat/completions",
+  );
+  assert(
+    resolveStructuredLlmEndpoint(
+      undefined,
+      "https://api.openai.com/v1/chat/completions",
+    ) === "https://api.openai.com/v1/chat/completions",
+    "BASE_URL already complete",
+  );
+  assert(
+    resolveStructuredLlmEndpoint(
+      "https://custom.example/v1/chat/completions",
+      "https://ignored",
+    ) === "https://custom.example/v1/chat/completions",
+    "ENDPOINT wins",
+  );
+  assert(
+    resolveLlmEndpoint(undefined, "http://127.0.0.1:11434/v1/") ===
+      "http://127.0.0.1:11434/v1/chat/completions",
+    "provider BASE_URL strip trailing slash + append",
+  );
+}
+
 console.log(
   JSON.stringify({
     structuredLlm: "ok",
     mode: structuredLlmMode(),
     providerEnvelopeParity: true,
+    endpointNormalize: true,
+    fetchTimeoutMs: 15000,
   }),
 );

@@ -1,4 +1,8 @@
-import { MockLlmProvider, createLlmProvider } from "./llm-provider";
+import {
+  MockLlmProvider,
+  createLlmProvider,
+  resolveLlmEndpoint,
+} from "./llm-provider";
 import { parseGatekeeperEnvelope } from "../runtime-server/gatekeeper-gateway";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -34,6 +38,14 @@ function assert(cond: unknown, msg: string): asserts cond {
   const p = createLlmProvider();
   assert(p.kind === "mock", "fallback");
   if (prev !== undefined) process.env.POLY_LLM_API_KEY = prev;
+}
+
+{
+  assert(
+    resolveLlmEndpoint(undefined, "https://api.openai.com/v1") ===
+      "https://api.openai.com/v1/chat/completions",
+    "BASE_URL append",
+  );
 }
 
 console.log("llm-provider.smoke OK");

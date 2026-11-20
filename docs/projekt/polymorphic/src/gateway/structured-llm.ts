@@ -20,12 +20,24 @@ Return ONLY a JSON object matching GatekeeperEnvelope:
 Never emit application source code.
 `.trim();
 
+/** Resolve OpenAI-compatible chat completions URL. POLY_LLM_ENDPOINT wins as-is;
+ * POLY_LLM_BASE_URL appends `/chat/completions` when missing (avoid 404/405 on base). */
+export function resolveStructuredLlmEndpoint(
+  endpoint = process.env.POLY_LLM_ENDPOINT,
+  baseUrl = process.env.POLY_LLM_BASE_URL,
+): string {
+  if (endpoint?.trim()) return endpoint.trim();
+  if (baseUrl?.trim()) {
+    const base = baseUrl.trim().replace(/\/$/, "");
+    return base.endsWith("/chat/completions")
+      ? base
+      : `${base}/chat/completions`;
+  }
+  return "https://api.openai.com/v1/chat/completions";
+}
+
 function llmEndpoint(): string {
-  return (
-    process.env.POLY_LLM_ENDPOINT ??
-    process.env.POLY_LLM_BASE_URL ??
-    "https://api.openai.com/v1/chat/completions"
-  );
+  return resolveStructuredLlmEndpoint();
 }
 
 function llmModel(): string {
@@ -75,6 +87,7 @@ export class StructuredHttpLlmClient implements StructuredLLMClient {
           ],
           response_format: { type: "json_object" },
         }),
+        signal: AbortSignal.timeout(15_000),
       });
     } catch (err) {
       throw new Error(`Structured LLM transport failed: ${String(err)}`);
