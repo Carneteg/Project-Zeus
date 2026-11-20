@@ -15,6 +15,7 @@ import { GraphRepository } from "../runtime-server/graph-repository";
 import { CostLedger } from "../runtime-server/cost-ledger";
 import { PcsPublic } from "../pcs/pcs-public";
 import { OfferBook } from "../g3/offers";
+import { PartnerIntake } from "../g3/partner-intake";
 import { demoDna } from "../../demo/lab-dna";
 
 export interface ApiContext {
@@ -29,6 +30,7 @@ export interface ApiContext {
   ledger: CostLedger;
   pcs: PcsPublic;
   offers: OfferBook;
+  partners: PartnerIntake;
   workspaceId: string;
 }
 
@@ -69,6 +71,7 @@ export function createApiContext(dataDir?: string): ApiContext {
     ledger: new CostLedger(),
     pcs: new PcsPublic(),
     offers: new OfferBook(),
+    partners: new PartnerIntake(),
     workspaceId: "ws_demo",
   };
 }
@@ -270,6 +273,26 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           intent,
           note: "No card charged (BK-C). POLY_G3_SIMULATE_PAY=1 → simulated_paid.",
         });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/partners` && method === "GET") {
+        send(res, 200, {
+          partners: ctx.partners.list(),
+          funnel: ctx.partners.funnel(),
+        });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/partners` && method === "POST") {
+        const raw = await readBody(req);
+        const body = raw ? JSON.parse(raw) : {};
+        const lead = ctx.partners.add({
+          name: String(body.name ?? "unnamed"),
+          domain: String(body.domain ?? "unknown"),
+          biasNotes: body.biasNotes ? String(body.biasNotes) : undefined,
+        });
+        send(res, 200, { partner: lead, funnel: ctx.partners.funnel() });
         return;
       }
 

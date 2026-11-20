@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Polymorphic — Hosted shell</title>
+    <style>
+      :root {
+        --ink: #1a1814;
+        --paper: #f3efe6;
+        --accent: #0f6b5c;
+        --muted: #5c564c;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: "Sora", "Segoe UI", sans-serif;
+        background:
+          radial-gradient(ellipse at 20% 0%, #d9efe8 0%, transparent 50%),
+          linear-gradient(160deg, #f7f3ea, #e8e0d2);
+        color: var(--ink);
+        min-height: 100vh;
+      }
+      main { max-width: 720px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+      .brand { font-size: 0.85rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+      h1 { font-family: "Fraunces", Georgia, serif; font-weight: 500; font-size: 2.4rem; margin: 0.3rem 0 0.6rem; }
+      .lede { color: var(--muted); max-width: 36rem; }
+      .sample { font-size: 0.85rem; color: var(--muted); margin-top: 0.75rem; }
+      section { margin-top: 2rem; }
+      h2 { font-size: 1rem; margin: 0 0 0.6rem; }
+      pre {
+        background: rgba(26, 24, 20, 0.06);
+        border-radius: 8px;
+        padding: 0.9rem 1rem;
+        overflow: auto;
+        font-size: 0.8rem;
+      }
+      .row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.6rem 0 1rem; }
+      button, a.btn {
+        appearance: none; border: 1px solid var(--ink); background: transparent;
+        color: var(--ink); padding: 0.55rem 0.9rem; border-radius: 6px; cursor: pointer;
+        text-decoration: none; font: inherit;
+      }
+      button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .ok { color: var(--accent); }
+      .bad { color: #8b2e1a; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="brand">Polymorphic</p>
+      <h1>Hosted shell</h1>
+      <p class="lede">
+        G1-kärna mot HTTP API: health, PCS-Public, ledger och offers. Sample-data —
+        ingen Stripe-avgift, mock-LLM utan nyckel.
+      </p>
+      <p class="sample">BK-B gäller första publika publicering; BK-C för riktiga nycklar/pengar.</p>
+
+      <section>
+        <h2>Kontroller</h2>
+        <div class="row">
+          <button class="primary" id="btn-health" type="button">Health</button>
+          <button type="button" id="btn-pcs">PCS manifest</button>
+          <button type="button" id="btn-intent">Intent (mock)</button>
+          <button type="button" id="btn-ledger">Ledger</button>
+          <button type="button" id="btn-offers">Offers</button>
+        </div>
+        <p id="status" class="sample">—</p>
+        <pre id="out">{}</pre>
+      </section>
+    </main>
+    <script>
+      const out = document.getElementById("out");
+      const status = document.getElementById("status");
+      const ws = "ws_demo";
+      async function call(path, opts) {
+        status.textContent = "…";
+        status.className = "sample";
+        try {
+          const r = await fetch(path, opts);
+          const j = await r.json();
+          out.textContent = JSON.stringify(j, null, 2);
+          status.textContent = r.ok ? "ok " + r.status : "fail " + r.status;
+          status.className = r.ok ? "ok" : "bad";
+        } catch (e) {
+          status.textContent = String(e);
+          status.className = "bad";
+        }
+      }
+      document.getElementById("btn-health").onclick = () => call("/health/live");
+      document.getElementById("btn-pcs").onclick = () =>
+        call("/workspaces/" + ws + "/pcs/manifest");
+      document.getElementById("btn-intent").onclick = () =>
+        call("/workspaces/" + ws + "/intent-sessions", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            requestId: "hosted_" + Date.now(),
+            input: "hosted shell: add Note entity",
+            mode: "CREATE",
+            clientCapabilities: ["dna:patch", "llm"],
+          }),
+        });
+      document.getElementById("btn-ledger").onclick = () =>
+        call("/workspaces/" + ws + "/ledger");
+      document.getElementById("btn-offers").onclick = () =>
+        call("/workspaces/" + ws + "/offers");
+    </script>
+  </body>
+</html>
