@@ -70,6 +70,27 @@
         <p id="status" class="sample">—</p>
         <pre id="out">{}</pre>
       </section>
+
+      <section>
+        <h2>Erbjudande (ingen avgift)</h2>
+        <p class="sample">POST intent → blocked_bk_c om inte POLY_G3_SIMULATE_PAY=1.</p>
+        <div class="row">
+          <select id="offer-id" aria-label="Erbjudande">
+            <option value="pilot-monthly">pilot-monthly</option>
+            <option value="seat-builder">seat-builder</option>
+          </select>
+          <button type="button" id="btn-offer-intent" class="primary">Skapa payment intent</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Partner intake</h2>
+        <div class="row">
+          <input id="partner-name" type="text" placeholder="Namn" value="Demo Partner" />
+          <input id="partner-domain" type="text" placeholder="Domän" value="booking" />
+          <button type="button" id="btn-partner-submit">Skicka lead</button>
+        </div>
+      </section>
     </main>
     <script>
       const out = document.getElementById("out");
@@ -113,6 +134,23 @@
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ name: "Demo Partner", domain: "booking" }),
         });
+      document.getElementById("btn-offer-intent").onclick = () => {
+        const offerId = document.getElementById("offer-id").value;
+        call("/workspaces/" + ws + "/offers/intent", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ offerId: offerId, partnerId: "partner_demo" }),
+        });
+      };
+      document.getElementById("btn-partner-submit").onclick = () => {
+        const name = document.getElementById("partner-name").value || "Demo Partner";
+        const domain = document.getElementById("partner-domain").value || "booking";
+        call("/workspaces/" + ws + "/partners", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name: name, domain: domain }),
+        });
+      };
       document.getElementById("btn-session").onclick = async () => {
         status.textContent = "…";
         try {

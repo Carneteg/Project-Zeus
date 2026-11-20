@@ -359,6 +359,16 @@
       "pr": 926
     },
     {
+      "id": "polymorphic-g2-harden-20261120",
+      "vad": "Polymorphic G2-harden parallellt med #926 CI: Demo Lab HTTP-wire (PCS/ledger/offers/G2 fixtures), forbidden-diff CLI, discovery-scorecard, hosted offer/partner UI. Ingen Zeus-Supabase-drift, inga Stripe-nycklar.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G2)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Gren cursor/polymorphic-g2-harden-092a (baserad på #926-head). Anmält: docs/projekt/polymorphic/** (g2, demo, hosted-shell, README, package.json) och denna reservationsrad.",
+      "gren": "cursor/polymorphic-g2-harden-092a",
+      "pr": null
+    },
+    {
       "id": "mig-341",
       "vad": "Hälsa utan modell, migration 341: zeus_halsa (felhändelser, hjärtslag per cron-jobb, modellfamiljer, byggordrar, ärenden utan läsare, ja utan effekt, nattpasset), svepet zeus-halsa-svep och städningen zeus_fraga_stada med registret zeus_fraga_giltighet",
       "kedjesteg": "Steg 1 i planen efter utredningen 2026-11-20",
