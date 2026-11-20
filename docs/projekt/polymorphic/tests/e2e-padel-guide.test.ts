@@ -111,6 +111,25 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
     assert.ok(sse.includes("LENS_PROJECTION"), "sse projection");
     assert.ok(sse.includes("CACHE_FLUSH_REQUIRED"), "sse flush");
     assert.ok(sse.includes('"streamGeneration":2'), "generation bump");
+
+    // Live SSE (client reconnect): single persona, no demo flush
+    const liveRes = await fetch(`${baseUrl}/api/stream?live=1&persona=kund_b`, {
+      headers: { accept: "text/event-stream" },
+    });
+    assert.equal(liveRes.status, 200);
+    // Abort after first chunk — live streams stay open with heartbeats
+    const liveReader = liveRes.body!.getReader();
+    const { value } = await liveReader.read();
+    await liveReader.cancel();
+    const liveChunk = new TextDecoder().decode(value);
+    assert.ok(liveChunk.includes("LENS_PROJECTION"), "live projection");
+    assert.ok(liveChunk.includes("kund_b"), "live persona");
+    assert.ok(!liveChunk.includes("CACHE_FLUSH_REQUIRED"), "no demo flush");
+
+    const snaps = (await (
+      await fetch(`${baseUrl}/api/time-machine/snapshots`)
+    ).json()) as { snapshots: Array<{ revision: number }> };
+    assert.ok(Array.isArray(snaps.snapshots));
   });
 
   it("4. StateMachine-vakt blockerar direkt SET men tillåter transition", async () => {
