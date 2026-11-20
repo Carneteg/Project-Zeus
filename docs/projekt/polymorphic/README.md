@@ -38,7 +38,7 @@ Zeus alltid har dem. MVP byggs **inte** i Hercules.
 Interaktiv hemsida för att testa flödena P2–P12 på sample-data:
 
 - Katalog: [`demo/`](demo/)
-- Start: `cd docs/projekt/polymorphic/demo && npm install && npm run dev`
+- Start: `cd docs/projekt/polymorphic && npm install && npm run dev`
 - Se [`demo/README.md`](demo/README.md)
 
 ## Plattform (ej Hercules)

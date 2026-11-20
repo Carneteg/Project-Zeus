@@ -4,13 +4,15 @@ Browserharness för att prova Polymorphic P2–P12 på sample-data.
 
 ## Starta
 
+Publicering och lokalt bygge körs från **föräldrakatalogen** (så `src/` ingår):
+
 ```bash
-cd docs/projekt/polymorphic/demo
+cd docs/projekt/polymorphic
 npm install
 npm run dev
 ```
 
-Öppna `http://127.0.0.1:5173`.
+Öppna `http://127.0.0.1:5173`. (`demo/npm run dev` delegerar hit.)
 
 ## Vad du kan testa
 
