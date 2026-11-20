@@ -1830,6 +1830,17 @@ def ask_agent(goal, history, task_state):
     return response
 
 
+_VERDICT_OK = re.compile(r"^\W*(VERIFIED|VERIFIERAD|VERIFIERAT)\b", re.IGNORECASE)
+
+
+def verdict_verified(verdict):
+    """True only when the verifier's reply starts with an approving verdict.
+
+    Models sometimes answer in Swedish ("VERIFIERAT ..."). Anything else,
+    including FAILED/UNDERKÄND or an empty reply, stays a rejection."""
+    return bool(_VERDICT_OK.match(verdict or ""))
+
+
 def verify_completion(goal, summary, history, task_state, external_evidence=None):
     recent_history = json.dumps(
         [_compact_entry(x, _VERIFY_TRIM_LIMIT) for x in history[-12:]],
@@ -1873,6 +1884,8 @@ def verify_completion(goal, summary, history, task_state, external_evidence=None
             "Return VERIFIED only when every explicit requirement has "
             "sufficient and current evidence. Otherwise return FAILED: "
             "followed by a short, specific description of what is missing. "
+            "The first word of your reply must be exactly VERIFIED or "
+            "FAILED, in English, whatever language the goal is written in. "
             "FINISH_TASK IS NOT EVIDENCE: you are being called AS the agent "
             "calls finish_task, so that call can never appear in the action "
             "history you are shown. Its absence proves nothing and must "
@@ -1915,7 +1928,7 @@ def verify_completion(goal, summary, history, task_state, external_evidence=None
     verdict = "\n".join(
         b.text for b in verification.content if b.type == "text"
     ).strip()
-    verified = verdict.upper().startswith("VERIFIED")
+    verified = verdict_verified(verdict)
 
     return {"verified": verified, "feedback": verdict}
 
