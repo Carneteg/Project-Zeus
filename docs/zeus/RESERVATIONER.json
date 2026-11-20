@@ -290,7 +290,7 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #917: AT-30 event-stream + capability-register i Demo Lab; republish efter varje bygg. Anmält: docs/projekt/polymorphic/**; tests/test_polymorphic_*.py.",
+      "lage": "PR #917: ActionDispatcher (§8.6) + HealthProbe live/ready i Demo Lab; republish efter varje bygg. Anmält: docs/projekt/polymorphic/**; tests/test_polymorphic_*.py.",
       "gren": "cursor/polymorphic-demo-lab-092a",
       "pr": 917
     }

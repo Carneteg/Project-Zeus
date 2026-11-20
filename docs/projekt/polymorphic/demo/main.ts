@@ -51,6 +51,8 @@ import {
   CapabilityRegister,
   CapabilityRegisterError,
 } from "@poly/runtime-server/capability-register";
+import { HealthProbe } from "@poly/runtime-server/health";
+import { ActionDispatcher } from "@poly/client/action-dispatcher";
 import type { DNAPatch, ExecutionTelemetry, Id } from "@poly/schema/dna-schema";
 import { SEED_BATCH_ID, WORKSPACE, demoDna, eightSeedRecords } from "./lab-dna";
 import {
@@ -89,6 +91,17 @@ bridges.register({
   simulatedInDemo: true,
   envClass: "demo",
 });
+const health = new HealthProbe();
+for (const n of ["schema-registry", "graph", "outbox", "intent-gateway"]) {
+  health.setCheck(n, "ok");
+}
+const actions = new ActionDispatcher((req) => {
+  // Demo authz: node:write on the active principal (server must re-check).
+  void req;
+  return caps().has("node:write");
+});
+actions.seedNode({ id: "node_8", version: 16, state: "open" });
+let lastActionEventId = "evt_client_generated_unique_9";
 let streamCursor: StreamCursor = { lastSeq: 0, streamGeneration: 1 };
 let migGuard = new MigrationGuard(structuredClone(dna0), { ent_court: 3 });
 let liveCounts: Record<Id, number> = { ent_court: 3, ent_booking: 5 };
@@ -845,6 +858,98 @@ function onBridgeInvoke() {
   }
 }
 
+function onActionCommit() {
+  const node = actions.getNode("node_8");
+  if (!node) {
+    log("Action: node_8 saknas", "err");
+    return;
+  }
+  lastActionEventId = `evt_${Date.now().toString(36)}`;
+  const result = actions.dispatch({
+    requestId: `req_act_${Date.now().toString(36)}`,
+    eventId: lastActionEventId,
+    nodeId: "node_8",
+    expectedNodeVersion: node.version,
+    input: { to: "Confirmed" },
+  });
+  showOut("action-out", result);
+  log(
+    result.status === "COMMITTED"
+      ? `Action COMMITTED → ${result.state} v${result.nodeVersion}`
+      : `Action ${result.status}`,
+    result.status === "COMMITTED" ? "ok" : "err",
+  );
+}
+
+function onActionIdempotent() {
+  const node = actions.getNode("node_8");
+  const result = actions.dispatch({
+    requestId: `req_act_replay_${Date.now().toString(36)}`,
+    eventId: lastActionEventId,
+    nodeId: "node_8",
+    expectedNodeVersion: node?.version ?? 0,
+    input: { to: "Confirmed" },
+  });
+  showOut("action-out", result);
+  log(`Action replay: ${result.status}`, result.status === "COMMITTED" ? "ok" : "warn");
+}
+
+function onActionConflict() {
+  const node = actions.getNode("node_8");
+  const result = actions.dispatch({
+    requestId: `req_act_conflict_${Date.now().toString(36)}`,
+    eventId: lastActionEventId,
+    nodeId: "node_8",
+    expectedNodeVersion: node?.version ?? 0,
+    input: { to: "Cancelled" },
+  });
+  showOut("action-out", result);
+  log(`Action konflikt: ${result.status}`, result.status === "IDEMPOTENCY_CONFLICT" ? "warn" : "err");
+}
+
+function onActionStale() {
+  const result = actions.dispatch({
+    requestId: `req_act_stale_${Date.now().toString(36)}`,
+    eventId: `evt_stale_${Date.now().toString(36)}`,
+    nodeId: "node_8",
+    expectedNodeVersion: 1,
+    input: { to: "Confirmed" },
+  });
+  showOut("action-out", result);
+  log(`Action stale: ${result.status}`, result.status === "STALE_NODE_VERSION" ? "warn" : "err");
+}
+
+function onHealthLive() {
+  const r = health.live();
+  showOut("health-out", r);
+  log(`Health live ${r.status}`, "ok");
+}
+
+function onHealthReady() {
+  const r = health.ready();
+  showOut("health-out", r);
+  log(
+    r.body.ready ? "Health ready OK" : "Health ready 503",
+    r.body.ready ? "ok" : "warn",
+  );
+}
+
+function onHealthDegrade() {
+  health.setCheck("outbox", "degraded", "demo forced");
+  const r = health.ready();
+  showOut("health-out", r);
+  log("Outbox degraderad → ready 503", "warn");
+}
+
+function onHealthOk() {
+  for (const n of ["schema-registry", "graph", "outbox", "intent-gateway"]) {
+    health.setCheck(n, "ok");
+  }
+  const r = health.ready();
+  showOut("health-out", r);
+  log("Alla health-checks OK", "ok");
+}
+
 function bind() {
   $("btn-intent").addEventListener("click", onIntent);
   $("btn-llm").addEventListener("click", onToggleLlm);
@@ -868,6 +973,14 @@ function bind() {
   $("btn-stream-resume").addEventListener("click", onStreamResume);
   $("btn-stream-bump").addEventListener("click", onStreamBump);
   $("btn-bridge").addEventListener("click", onBridgeInvoke);
+  $("btn-action").addEventListener("click", onActionCommit);
+  $("btn-action-idem").addEventListener("click", onActionIdempotent);
+  $("btn-action-conflict").addEventListener("click", onActionConflict);
+  $("btn-action-stale").addEventListener("click", onActionStale);
+  $("btn-health-live").addEventListener("click", onHealthLive);
+  $("btn-health-ready").addEventListener("click", onHealthReady);
+  $("btn-health-degrade").addEventListener("click", onHealthDegrade);
+  $("btn-health-ok").addEventListener("click", onHealthOk);
 }
 
 bind();

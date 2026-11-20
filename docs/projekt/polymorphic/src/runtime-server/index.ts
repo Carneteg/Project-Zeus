@@ -9,3 +9,4 @@ export * from "./state-machine";
 export * from "./fault-harness";
 export * from "./event-stream";
 export * from "./capability-register";
+export * from "./health";

@@ -164,6 +164,30 @@
           </div>
           <pre id="bridge-out" class="out"></pre>
         </article>
+
+        <article class="panel" id="panel-action">
+          <h2>13. Action (§8.6)</h2>
+          <p class="hint">CAS + eventId-idempotens. Kräver node:write. Andra payload på samma eventId → IDEMPOTENCY_CONFLICT.</p>
+          <div class="actions">
+            <button type="button" id="btn-action">Dispatch Confirmed</button>
+            <button type="button" id="btn-action-idem" class="ghost">Replay samma eventId</button>
+            <button type="button" id="btn-action-conflict" class="ghost">Konflikt-payload</button>
+            <button type="button" id="btn-action-stale" class="ghost">Stale version</button>
+          </div>
+          <pre id="action-out" class="out"></pre>
+        </article>
+
+        <article class="panel" id="panel-health">
+          <h2>14. Health live/ready</h2>
+          <p class="hint">/health/live alltid 200; /health/ready kräver schema, graph, outbox, intent-gateway.</p>
+          <div class="actions">
+            <button type="button" id="btn-health-live">Live</button>
+            <button type="button" id="btn-health-ready">Ready</button>
+            <button type="button" id="btn-health-degrade" class="ghost">Degradera outbox</button>
+            <button type="button" id="btn-health-ok" class="ghost">Markera alla OK</button>
+          </div>
+          <pre id="health-out" class="out"></pre>
+        </article>
       </section>
     </main>
 
