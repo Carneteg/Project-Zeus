@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # File durable: checkpoint → kill → reload → version advanced.
 set -euo pipefail
-PORT="${POLY_API_PORT:-8797}"
+PORT="${POLY_API_PORT:-$((18000 + RANDOM % 1000))}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DATA="$(mktemp -d /tmp/poly-durable-XXXX)"
 cd "$ROOT"

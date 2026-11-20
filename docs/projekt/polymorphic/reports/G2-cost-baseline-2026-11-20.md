@@ -5,8 +5,8 @@ Mock/local stack. Not a commercial claim. Keyed LLM cost is separate (BK-C).
 ```json
 {
   "g2": "cost-baseline",
-  "port": 8799,
-  "wallMs": 33,
+  "port": 18703,
+  "wallMs": 34,
   "fixtures": [
     {
       "id": "wedge-booking",

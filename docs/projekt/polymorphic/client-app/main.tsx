@@ -217,8 +217,13 @@ function App() {
                 `/workspaces/${WS}/sessions/demo-admin`,
                 { method: "POST" },
               );
-              const sid = (issued.principal as { sessionId?: string } | undefined)
-                ?.sessionId;
+              const sid =
+                issued &&
+                typeof issued === "object" &&
+                "principal" in issued
+                  ? (issued.principal as { sessionId?: string } | undefined)
+                      ?.sessionId
+                  : undefined;
               if (!sid) return;
               await call(`/workspaces/${WS}/sessions/me`, {
                 headers: { authorization: `Bearer ${sid}` },

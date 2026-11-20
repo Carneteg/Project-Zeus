@@ -4,7 +4,7 @@
  * First public publish remains BK-B (Tobias ja).
  */
 import { readFileSync, existsSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApiContext, createHttpServer } from "./http-api";
 import { MemoryDurableStore } from "../runtime-server/memory-store";
@@ -12,7 +12,7 @@ import type { DurableStore } from "../runtime-server/durable-store";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const shellPath = join(here, "hosted-shell.html");
-const clientDist = join(here, "../../dist-client");
+const clientDist = resolve(here, "../../dist-client");
 
 function contentType(filePath: string): string {
   if (filePath.endsWith(".html")) return "text/html; charset=utf-8";
@@ -64,8 +64,14 @@ async function main() {
         url.pathname === "/app" || url.pathname === "/app/"
           ? "index.html"
           : url.pathname.slice("/app/".length);
-      const filePath = join(clientDist, rel);
-      if (!filePath.startsWith(clientDist) || !existsSync(filePath)) {
+      if (rel.includes("\0") || rel.split("/").includes("..")) {
+        res.writeHead(400).end("bad path");
+        return;
+      }
+      const filePath = resolve(clientDist, rel);
+      const underRoot =
+        filePath === clientDist || filePath.startsWith(clientDist + sep);
+      if (!underRoot || !existsSync(filePath)) {
         res.writeHead(404).end("client not built — npm run build:client");
         return;
       }

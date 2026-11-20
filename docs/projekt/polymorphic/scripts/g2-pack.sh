@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Full G2 pack against a running API (or starts hosted briefly).
 set -euo pipefail
-PORT="${POLY_API_PORT:-8798}"
+PORT="${POLY_API_PORT:-$((18000 + RANDOM % 1000))}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 STARTED=0
