@@ -70,6 +70,8 @@
           <button type="button" id="btn-revisions">Revisions</button>
           <button type="button" id="btn-graph">Graph store</button>
           <button type="button" id="btn-checkpoint">Durable checkpoint</button>
+          <button type="button" id="btn-funnel">Partner funnel</button>
+          <button type="button" id="btn-pcs-verify">PCS verify</button>
         </div>
         <p id="status" class="sample">—</p>
         <pre id="out">{}</pre>
@@ -93,6 +95,14 @@
           <input id="partner-name" type="text" placeholder="Namn" value="Demo Partner" />
           <input id="partner-domain" type="text" placeholder="Domän" value="booking" />
           <button type="button" id="btn-partner-submit">Skicka lead</button>
+          <select id="partner-stage" aria-label="Stage">
+            <option value="lead">lead</option>
+            <option value="screened">screened</option>
+            <option value="accepted">accepted</option>
+            <option value="declined">declined</option>
+            <option value="paused">paused</option>
+          </select>
+          <button type="button" id="btn-partner-stage">Sätt stage på senaste</button>
         </div>
       </section>
     </main>
@@ -146,13 +156,38 @@
           body: JSON.stringify({ offerId: offerId, partnerId: "partner_demo" }),
         });
       };
-      document.getElementById("btn-partner-submit").onclick = () => {
+      let lastPartnerId = null;
+      document.getElementById("btn-partner-submit").onclick = async () => {
         const name = document.getElementById("partner-name").value || "Demo Partner";
         const domain = document.getElementById("partner-domain").value || "booking";
-        call("/workspaces/" + ws + "/partners", {
+        status.textContent = "…";
+        try {
+          const r = await fetch("/workspaces/" + ws + "/partners", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ name: name, domain: domain }),
+          });
+          const j = await r.json();
+          lastPartnerId = j.partner && j.partner.id;
+          out.textContent = JSON.stringify(j, null, 2);
+          status.textContent = r.ok ? "ok " + r.status : "fail " + r.status;
+          status.className = r.ok ? "ok" : "bad";
+        } catch (e) {
+          status.textContent = String(e);
+          status.className = "bad";
+        }
+      };
+      document.getElementById("btn-partner-stage").onclick = () => {
+        if (!lastPartnerId) {
+          status.textContent = "skapa lead först";
+          status.className = "bad";
+          return;
+        }
+        const stage = document.getElementById("partner-stage").value;
+        call("/workspaces/" + ws + "/partners/" + lastPartnerId + "/stage", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ name: name, domain: domain }),
+          body: JSON.stringify({ stage: stage }),
         });
       };
       document.getElementById("btn-dna").onclick = () =>
@@ -163,6 +198,39 @@
         call("/workspaces/" + ws + "/graph-store");
       document.getElementById("btn-checkpoint").onclick = () =>
         call("/workspaces/" + ws + "/durable/checkpoint", { method: "POST" });
+      document.getElementById("btn-funnel").onclick = () =>
+        call("/workspaces/" + ws + "/partners");
+      document.getElementById("btn-pcs-verify").onclick = async () => {
+        status.textContent = "…";
+        try {
+          const r = await fetch("/workspaces/" + ws + "/intent-sessions", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              requestId: "hosted_verify_" + Date.now(),
+              input: "pcs verify roundtrip",
+              mode: "CREATE",
+              clientCapabilities: ["dna:patch", "llm"],
+            }),
+          });
+          const j = await r.json();
+          const replay = j.replay;
+          if (!replay) {
+            out.textContent = JSON.stringify(j, null, 2);
+            status.textContent = "fail no replay";
+            status.className = "bad";
+            return;
+          }
+          await call("/workspaces/" + ws + "/pcs/verify", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(replay),
+          });
+        } catch (e) {
+          status.textContent = String(e);
+          status.className = "bad";
+        }
+      };
       document.getElementById("btn-session").onclick = async () => {
         status.textContent = "…";
         try {

@@ -16,6 +16,13 @@ curl -sf -X POST "http://127.0.0.1:$PORT/workspaces/ws_demo/sessions/demo-admin"
 curl -sf "http://127.0.0.1:$PORT/workspaces/ws_demo/pcs/manifest" | grep -q '"pcsVersion"'
 curl -sf "http://127.0.0.1:$PORT/workspaces/ws_demo/offers" | grep -q pilot-monthly
 npx tsx src/pcs/pcs-replay.smoke.ts
+# HTTP pcs verify roundtrip
+REPLAY=$(curl -sf -X POST "http://127.0.0.1:$PORT/workspaces/ws_demo/intent-sessions" \
+  -H 'content-type: application/json' \
+  -d '{"requestId":"e2e_verify","input":"pcs verify","mode":"CREATE","clientCapabilities":["dna:patch","llm"]}' \
+  | python3 -c 'import sys,json; print(json.dumps(json.load(sys.stdin)["replay"]))')
+echo "$REPLAY" | curl -sf -X POST "http://127.0.0.1:$PORT/workspaces/ws_demo/pcs/verify" \
+  -H 'content-type: application/json' -d @- | grep -q '"ok": true'
 npx tsx src/g2/dogfood-cli.ts --port "$PORT"
 npx tsx src/g2/forbidden-diff-cli.ts --port "$PORT"
 npx tsx src/g2/cost-baseline-cli.ts --port "$PORT"

@@ -171,6 +171,65 @@ function App() {
           className="ghost"
           disabled={pending}
           onClick={() =>
+            run("offer-intent", async () => {
+              await call(`/workspaces/${WS}/offers/intent`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                  offerId: "pilot-monthly",
+                  partnerId: "partner_demo",
+                }),
+              });
+            })
+          }
+        >
+          Offer intent
+        </button>
+        <button
+          type="button"
+          className="ghost"
+          disabled={pending}
+          onClick={() =>
+            run("funnel", async () => {
+              await call(`/workspaces/${WS}/partners`);
+            })
+          }
+        >
+          Funnel
+        </button>
+        <button
+          type="button"
+          className="ghost"
+          disabled={pending}
+          onClick={() =>
+            run("pcs-verify", async () => {
+              const body = await call(`/workspaces/${WS}/intent-sessions`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                  requestId: `req_verify_${Date.now()}`,
+                  input: "pcs verify roundtrip",
+                  mode: "CREATE",
+                  clientCapabilities: ["dna:patch", "llm"],
+                }),
+              });
+              const replay = (body as { replay?: unknown }).replay;
+              if (!replay) return;
+              await call(`/workspaces/${WS}/pcs/verify`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify(replay),
+              });
+            })
+          }
+        >
+          PCS verify
+        </button>
+        <button
+          type="button"
+          className="ghost"
+          disabled={pending}
+          onClick={() =>
             run("g2-wedge", async () => {
               await call(`/workspaces/${WS}/intent-sessions`, {
                 method: "POST",
