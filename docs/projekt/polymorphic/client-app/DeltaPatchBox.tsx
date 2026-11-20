@@ -6,7 +6,7 @@ import { useState } from "react";
 interface ClarificationQuestion {
   id: string;
   question: string;
-  options: string[];
+  options?: string[] | null;
   mappedAtom?: string;
 }
 
@@ -60,7 +60,7 @@ export function DeltaPatchBox(props: { apiBase: string; workspaceId?: string }) 
           JSON.stringify(
             {
               status: res.status,
-              error: body.error ?? body,
+              error: body?.error ?? body,
             },
             null,
             2,
@@ -71,13 +71,16 @@ export function DeltaPatchBox(props: { apiBase: string; workspaceId?: string }) 
         return;
       }
 
-      if (body.status === "CLARIFYING") {
-        const qs = body.questions ?? [];
+      if (body?.status === "CLARIFYING") {
+        const qs = (body.questions ?? []).filter(
+          (q): q is ClarificationQuestion =>
+            !!q && typeof q === "object" && typeof q.id === "string",
+        );
         setQuestions(qs);
         setExplanation(body.explanationToUser ?? null);
         const initial: Record<string, string> = {};
         for (const q of qs) {
-          if (q.options[0]) initial[q.id] = q.options[0];
+          if (q.options?.[0]) initial[q.id] = q.options[0];
         }
         setAnswers(initial);
         setPreview(null);
@@ -85,7 +88,7 @@ export function DeltaPatchBox(props: { apiBase: string; workspaceId?: string }) 
         return;
       }
 
-      if (body.status === "MIGRATION_PREVIEW" && body.preview?.frozenPatch) {
+      if (body?.status === "MIGRATION_PREVIEW" && body.preview?.frozenPatch) {
         setQuestions(null);
         setExplanation(body.explanationToUser ?? null);
         setPreview(body.preview);
@@ -202,7 +205,7 @@ export function DeltaPatchBox(props: { apiBase: string; workspaceId?: string }) 
                 ) : null}
               </p>
               <div className="row">
-                {q.options.map((opt) => (
+                {(q.options ?? []).map((opt) => (
                   <button
                     key={opt}
                     type="button"
