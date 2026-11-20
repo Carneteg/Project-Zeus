@@ -20,6 +20,7 @@
     "g2:forbidden-diff": "tsx src/g2/forbidden-diff-cli.ts",
     "g2:cost-baseline": "tsx src/g2/cost-baseline-cli.ts",
     "g2:pack": "bash scripts/g2-pack.sh",
+    "g2:discovery-fill": "tsx src/g2/discovery-fill-cli.ts",
     "g3:offers-smoke": "tsx src/g3/offers.smoke.ts",
     "g3:funnel-smoke": "tsx src/g3/partner-funnel.smoke.ts",
     "e2e:smoke": "bash scripts/e2e-smoke.sh",

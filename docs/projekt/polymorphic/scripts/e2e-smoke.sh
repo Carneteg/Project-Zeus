@@ -21,6 +21,13 @@ npx tsx src/g2/forbidden-diff-cli.ts --port "$PORT"
 npx tsx src/g2/cost-baseline-cli.ts --port "$PORT"
 npx tsx src/g3/offers.smoke.ts
 npx tsx src/g3/partner-funnel.smoke.ts
+# partner stage (declined counted)
+PID=$(curl -sf -X POST "http://127.0.0.1:$PORT/workspaces/ws_demo/partners" \
+  -H 'content-type: application/json' \
+  -d '{"name":"E2E Partner","domain":"booking"}' | python3 -c 'import sys,json; print(json.load(sys.stdin)["partner"]["id"])')
+curl -sf -X POST "http://127.0.0.1:$PORT/workspaces/ws_demo/partners/$PID/stage" \
+  -H 'content-type: application/json' \
+  -d '{"stage":"declined"}' | grep -q '"declined": 1'
 # session revoke
 SID=$(curl -sf -X POST "http://127.0.0.1:$PORT/workspaces/ws_demo/sessions/demo-admin" | python3 -c 'import sys,json; print(json.load(sys.stdin)["principal"]["sessionId"])')
 curl -sf -X POST "http://127.0.0.1:$PORT/workspaces/ws_demo/sessions/revoke" -H "authorization: Bearer $SID" | grep -q '"revoked": true'

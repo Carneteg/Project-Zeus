@@ -299,6 +299,30 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
         return;
       }
 
+      {
+        const stageMatch = url.pathname.match(
+          new RegExp(`^/workspaces/${ws}/partners/([^/]+)/stage$`),
+        );
+        if (stageMatch && method === "POST") {
+          const raw = await readBody(req);
+          const body = raw ? JSON.parse(raw) : {};
+          const stage = String(body.stage ?? "lead");
+          const allowed = ["lead", "screened", "accepted", "declined", "paused"];
+          if (!allowed.includes(stage)) {
+            send(res, 400, {
+              error: { code: "BAD_STAGE", message: `stage must be one of ${allowed.join(",")}` },
+            });
+            return;
+          }
+          const partner = ctx.partners.setStage(
+            stageMatch[1]!,
+            stage as "lead" | "screened" | "accepted" | "declined" | "paused",
+          );
+          send(res, 200, { partner, funnel: ctx.partners.funnel() });
+          return;
+        }
+      }
+
       if (url.pathname === `/workspaces/${ws}/sessions/demo-admin` && method === "POST") {
         const principal = ctx.sessions.bootstrapDemoAdmin();
         send(res, 200, { principal, note: "Server-issued demo session; not a production authn." });

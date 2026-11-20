@@ -19,4 +19,5 @@ fi
 npx tsx src/g2/dogfood-cli.ts --port "$PORT"
 npx tsx src/g2/forbidden-diff-cli.ts --port "$PORT"
 npx tsx src/g2/cost-baseline-cli.ts --port "$PORT"
+npx tsx src/g2/discovery-fill-cli.ts --port "$PORT"
 echo "g2-pack OK (port=$PORT started=$STARTED)"
