@@ -80,7 +80,12 @@ export class HttpLlmProvider implements LlmProvider {
         body: JSON.stringify({
           model: this.model,
           messages: [
-            { role: "system", content: req.system },
+            {
+              role: "system",
+              content: /json/i.test(req.system)
+                ? req.system
+                : `${req.system} Respond in valid JSON format.`,
+            },
             { role: "user", content: req.user },
           ],
           response_format: { type: "json_object" },

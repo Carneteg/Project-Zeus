@@ -52,21 +52,21 @@ export function applyStateTransition(args: {
     );
   }
 
-  const allowed = candidates.find((t) =>
+  const roleAllowed = candidates.filter((t) =>
     t.allowedRoles.some((r) => roleIds.includes(r)),
   );
-  if (!allowed) {
+  if (roleAllowed.length === 0) {
     throw new StateMachineError(
       "CAPABILITY_DENIED",
       `No allowed role for ${currentState} → ${toState}`,
     );
   }
 
-  const guard = evalGuards(allowed.guards, ctx);
-  if (guard !== "TRUE") {
+  const passing = roleAllowed.find((t) => evalGuards(t.guards, ctx) === "TRUE");
+  if (!passing) {
     throw new StateMachineError(
       "PRECONDITION_FAILED",
-      `Guards not TRUE (got ${guard}) for transition ${allowed.id}`,
+      `Guards not TRUE for any allowed transition ${currentState} → ${toState}`,
     );
   }
 
@@ -74,7 +74,7 @@ export function applyStateTransition(args: {
     ok: true,
     from: currentState,
     to: toState,
-    transitionId: allowed.id,
+    transitionId: passing.id,
   };
 }
 

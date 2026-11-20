@@ -65,8 +65,8 @@ function relationSatisfied(
     facts.some((f) => {
       if (f.relation !== req.relation) return false;
       if (req.direction === "out") {
-        // Edge leaves nodeId; principal must own that node (from-side).
-        return f.fromNodeId === nodeId && subjectNodeIds.has(nodeId);
+        // Edge leaves nodeId; principal must own the destination (to-side).
+        return f.fromNodeId === nodeId && subjectNodeIds.has(f.toNodeId);
       }
       // direction "in": edge enters nodeId; principal must own the from-side.
       return f.toNodeId === nodeId && subjectNodeIds.has(f.fromNodeId);
