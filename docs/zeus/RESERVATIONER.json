@@ -394,9 +394,9 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR öppnas. Anmält: docs/projekt/polymorphic/**; reservationsrad i densamma (Claude granskar raden).",
+      "lage": "PR #935 öppen. Anmält: docs/projekt/polymorphic/**; reservationsrad i densamma (Claude granskar raden).",
       "gren": "cursor/polymorphic-single-genesis-969d",
-      "pr": null
+      "pr": 935
     },
     {
       "id": "mig-341",
