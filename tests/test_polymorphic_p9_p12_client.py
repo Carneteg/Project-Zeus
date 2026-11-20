@@ -25,7 +25,7 @@ class PolymorphicP9P12(unittest.TestCase):
     def test_markers(self) -> None:
         xray = (CLIENT / "xray-inspector.ts").read_text(encoding="utf-8")
         self.assertIn("AT-27", xray)
-        self.assertIn("Never invent", xray)
+        self.assertIn("never invent", xray)
         self.assertNotIn("1.2s", xray)
         self.assertNotIn('"0ms"', xray)
         persona = (CLIENT / "persona-switcher-ui.ts").read_text(encoding="utf-8")
