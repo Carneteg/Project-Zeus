@@ -19,14 +19,16 @@ class VerdictTest(unittest.TestCase):
     def test_godkanda_svar(self):
         for text in ("VERIFIED", "VERIFIED: allt finns", "verified.",
                      "VERIFIERAT ÅTGÄRD: AVFÄRDA", "Verifierad – orsaken är känd",
-                     "**VERIFIED**", "\n  VERIFIED"):
+                     "**VERIFIED**", "\n  VERIFIED", "VERIFIED - allt finns", "Verifierat. Orsaken är känd"):
             with self.subTest(text=text):
                 self.assertTrue(agent.verdict_verified(text))
 
     def test_underkanda_svar(self):
         for text in ("FAILED: källa saknas", "UNDERKÄND", "", None,
                      "UNVERIFIED", "NOT VERIFIED", "VERIFIEDX",
-                     "Jag kan inte avgöra. VERIFIED", "FAILED, not VERIFIED"):
+                     "Jag kan inte avgöra. VERIFIED", "FAILED, not VERIFIED",
+                     "Verifierat att källan saknas", "VERIFIED but the citation is missing",
+                     "Verified, however the test is red", "verifierad men ofullständig"):
             with self.subTest(text=text):
                 self.assertFalse(agent.verdict_verified(text))
 

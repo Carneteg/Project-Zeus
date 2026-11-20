@@ -1830,7 +1830,9 @@ def ask_agent(goal, history, task_state):
     return response
 
 
-_VERDICT_OK = re.compile(r"^\W*(VERIFIED|VERIFIERAD|VERIFIERAT)\b", re.IGNORECASE)
+# Godkänt bara om ordet följs av radslut, skiljetecken eller ett ord i versaler ("VERIFIERAT ÅTGÄRD: ..."),
+# så att ett svenskt underkännande som "Verifierat att X saknas" eller "VERIFIED but ..." inte godkänns.
+_VERDICT_OK = re.compile(r"^\W*(?i:VERIFIED|VERIFIERAD|VERIFIERAT)[*_\"'`]*(?:\s*$|\s*[:.!\-–—]|\s+[A-ZÅÄÖ]{2,}\b)")
 
 
 def verdict_verified(verdict):
