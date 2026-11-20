@@ -138,7 +138,8 @@ Tid i svensk tid. Claude hade skrivit att databasjobbet i CI nu tar 52 minuter (
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
-| 09:31 | "okej, kör vidare och höj gränsen" | `timeout-minutes` för jobbet "Migrationer och självtester" i `.github/workflows/kontrakt.yml` höjs från 60 till 90. Inget annat i arbetsflödet ändras. Ja:t gäller ändringen, inte merge: arbetsflödet står på C-listan. | Merge av PR:en (eller "du mergar"). |
+| 09:31 | "okej, kör vidare och höj gränsen" | `timeout-minutes` för jobbet "Migrationer och självtester" i `.github/workflows/kontrakt.yml` höjs från 60 till 90. Inget annat i arbetsflödet ändras. Ja:t gäller ändringen, inte merge: arbetsflödet står på C-listan. | – |
+| 09:43 | "922 du mergar" | Claude mergar [#922](https://github.com/Carneteg/Project-Zeus/pull/922), som rör C-listan (`.github/`), när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. Ja:t gäller bara #922. | – |
 
 ## Öppet hos Tobias
 
