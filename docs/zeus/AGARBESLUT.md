@@ -149,6 +149,14 @@ Tid i svensk tid. Claude hade skrivit att 340 (PR #920) fått fristående GODKÄ
 |---|---|---|---|
 | 09:10 | "ja 340, 920 du mergar" | (1) Drift-ja för migration 340, bundet till SQL-filens sha256 `b685bf66e66506d8c79ef622cc447b5fd69ab1af64cc4ca2e871fd239d7ba897` och återställningens `579d26a804024ff8a5150cd6726c2c2d0919c9dcaa9d7ecf7bccd1c70f30a500`, infört i `supabase/migrations/DRIFT_JA.json` i [#920](https://github.com/Carneteg/Project-Zeus/pull/920). Ändras någon av filerna gäller ja:t inte den nya filen. (2) Claude mergar #920, som rör C-listan (`supabase/migrations/`), när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. Ja:t gäller bara #920. | – |
 
+## 2026-11-20: rören (#924)
+
+Tid i svensk tid. Claude hade skrivit att PR #924 (verifieringen godkänner svenska domslut; Växeln släpper `effort` i OpenAI-formatet) rör C-listade filer (`desktop_agent_v1_2.py`, `supabase/functions/`) och att Tobias mergar eller säger "924 du mergar".
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 10:15 | "924 du mergar" | Claude mergar [#924](https://github.com/Carneteg/Project-Zeus/pull/924) när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen, och publicerar därefter Växeln från main. Ja:t gäller bara #924. | – |
+
 ## Öppet hos Tobias
 
 - Mingles mandattillägg återstår efter driftavstämningen för 334 i #902.
