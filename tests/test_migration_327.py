@@ -129,9 +129,16 @@ class Migration327(unittest.TestCase):
         # Ingen senare migration har en spärr som läser planeringsmålets definition. Undantag: 330 ersätter 327:s egen
         # källkontroll (zeus_byggplan_kalla_327) ordagrant utom raden för kallrepo (tests/test_migration_330.py), och 333
         # ersätter ägarfrågan och källkontrollen igen med en egen källkontroll först (tests/test_migration_333.py).
+        # 338 ersätter 333:s självtest ordagrant utom fixturen i test 8. Dess test 6 läser zeus_byggplan_ur_uppdrag i
+        # självtestet, inte i en spärr före ändring (tests/db/nattprov_338.sql). Undantaget gäller bara den funktionen:
+        # resten av 338 prövas som alla andra filer.
+        sjalvtest_338 = re.compile(r"(?s)CREATE OR REPLACE FUNCTION public\.zeus_selftest_l_stadning_333\(\)\n.*?\nend \$function\$;\n")
         for f in sorted((ROOT / "supabase/migrations").glob("[0-9][0-9][0-9]_*.sql")):
             if int(f.name[:3]) > 230 and f != MIG_FIL and f.name not in ("330_kallrepo_import_las.sql", "333_l_stadning.sql"):
                 t = f.read_text(encoding="utf-8")
+                if f.name == "338_nattprov_fixturer.sql":
+                    t, n = sjalvtest_338.subn("", t)
+                    self.assertEqual(n, 1, "338 ska ersätta 333:s självtest exakt en gång")
                 self.assertNotRegex(t, r"(?i)(pg_get_functiondef|prosrc)[^;]{0,200}zeus_byggplan_(planeringsmal|ur_uppdrag)", f.name)
 
     def test_inget_utanfor_uppdraget(self):

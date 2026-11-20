@@ -68,7 +68,30 @@ class DagensFil(unittest.TestCase):
 
     def test_samordnaren_ar_claude(self):
         self.assertEqual(self.data["samordnare"], "claude")
-        self.assertEqual(sorted(self.data["agare"]), ["claude", "codex"])
+        self.assertEqual(sorted(self.data["agare"]), ["claude", "codex", "cursor"])
+
+    def test_cursor_ar_en_egen_part(self):
+        """Tobias 2026-11-18: en cursor/-gren får sina egna reservationer men inte någon annans."""
+        d = syntetisk()
+        d["agare"].append("cursor")
+        d["migrationer"].append({"nummer": 334, "agare": "cursor", "gren": "cursor/k", "pr": None, "syfte": "k",
+                                 "status": "reserverad"})
+        self.assertEqual(res.fel_i_form(d), [])
+        self.assertEqual(res.fel_i_pr(d, "cursor/k", [334]), [])
+        self.assertIn("reserverad för codex/a", " ".join(res.fel_i_pr(d, "cursor/k", [332])))
+        self.assertEqual(res.part_for_gren("cursor/x"), "cursor")
+        self.assertEqual(res.fel_i_pr(d, "cursor/ny", {"M": [334]}, d), [])      # ägaren rättar från en annan gren
+        self.assertIn("som codex äger", " ".join(res.fel_i_pr(d, "cursor/k", {"M": [332]}, d)))
+
+    def test_cursorgren_kraver_uppdragsrad(self):
+        d = syntetisk()
+        self.assertIn("saknar en rad", " ".join(res.fel_i_cursor_uppdrag(d, "cursor/k")))
+        d["uppdrag"].append({"id": "c", "vad": "c", "byggare": "claude", "granskare": "codex", "lage": "c",
+                             "gren": "cursor/k", "pr": None})
+        self.assertTrue(res.fel_i_cursor_uppdrag(d, "cursor/k"))                  # fel byggare räcker inte
+        d["uppdrag"][-1]["byggare"] = "cursor"
+        self.assertEqual(res.fel_i_cursor_uppdrag(d, "cursor/k"), [])
+        self.assertEqual(res.fel_i_cursor_uppdrag(syntetisk(), "claude/b"), [])   # gäller bara cursor/
 
     def test_nasta_nummer_ar_ledigt(self):
         n = res.nasta_nummer(self.data, res.nummer_pa_disk())

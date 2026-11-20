@@ -181,7 +181,9 @@ class Migration333(unittest.TestCase):
         self.assertTrue(all(int(f.rsplit("/", 1)[1][:3]) > 333 for f in senare[i333 + 1:]), senare[i333 + 1:])
         for f in ("legacy_pass_probe.py", "real_suite_probe.py"):
             t = (ROOT / "docs/reviews/nightly-isolation-2026-11-15" / f).read_text(encoding="utf-8")
-            self.assertRegex(t, r"325, ?326(?:, ?332)?, ?333(?:, ?33[4-9])*[)}]")
+            # Efter 333 får bara senare nummer stå (335 lades till i #888).
+            self.assertRegex(t, r"325, ?326(?:, ?332)?, ?333(?:, ?3[3-9][0-9])*[)}]")
+            self.assertNotRegex(t, r"\b333, ?(?:[0-2][0-9][0-9]|3[0-2][0-9]|33[0-3])\b")
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
         # Före drift under ej_i_drift, efter kvittot under i_drift; aldrig båda listorna.
         self.assertNotEqual("333" in status["ej_i_drift"], "333" in status["i_drift"])

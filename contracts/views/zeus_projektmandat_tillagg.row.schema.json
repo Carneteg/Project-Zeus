@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_projektmandat_tillagg.row.v1.json",
+  "title": "Tabell zeus_projektmandat_tillagg: ägarens mandattillägg (334)",
+  "description": "Bara ägaren läser (RLS is_admin). En rad per tillägg: nya handlingar för ett projekt utöver basmandatet i zeus_projektmandat. Skrivs bara av zeus_projektmandat_tillagg_lagg (bara INSERT); raderna ändras eller tas aldrig bort. zeus_projekt_mandat_tillater läser basmandatet och tilläggen. Sites: filter project_id, order godkand_at desc.",
+  "type": "object",
+  "required": [
+    "id",
+    "project_id",
+    "mandat",
+    "kommentar",
+    "skapad_av",
+    "godkand_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "mandat": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "enum": [
+          "publicera",
+          "organiskt",
+          "annonser",
+          "salja"
+        ]
+      }
+    },
+    "kommentar": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 2000
+    },
+    "skapad_av": {
+      "type": "string"
+    },
+    "godkand_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

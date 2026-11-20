@@ -285,7 +285,7 @@ class BkA(unittest.TestCase):
 
     def test_c_listad_fil_ger_fraga(self):
         for namn in (".github/workflows/zeus-drift.yml", "scripts/merge_vakt.py", "cloud/github_app.py", "CLAUDE.md",
-                     "docs/zeus/AUTONOMI.md", ".claude/settings.json", "contracts/zeus/governance.v1.json",
+                     "docs/zeus/AUTONOMI.md", ".claude/settings.json", ".cursor/environment.json", "contracts/zeus/governance.v1.json",
                      "cloud/vercel_keys.py", "supabase/functions/nyckelkontroll/index.ts", "cloud/skydd.py",
                      "cloud/projektpr.py", "desktop_agent_v1_2.py", "docs/BESLUTSKO.md", "config/.env.prod",
                      "cloud/preview_http.py", "cloud/projektbygge.py", "cloud/forbedomning.py", "cloud/bevis.py",
