@@ -508,7 +508,7 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G2)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Mergad #949 (5a5e70ce).",
+      "lage": "Mergad #949 (5a5e70ce). Surreal adapter på main.",
       "gren": "cursor/polymorphic-surreal-adapter-d2af",
       "pr": 949
     },
@@ -518,7 +518,7 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §4–§5)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Mergad #951 (8bd33d42).",
+      "lage": "Mergad #951 (8bd33d42). PolicyEngine + patch-applier på main.",
       "gren": "cursor/polymorphic-guide-facades-092a",
       "pr": 951
     },
@@ -528,9 +528,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §7)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #946 öppen (rebased på main efter #951). Anmält: docs/projekt/polymorphic/**.",
+      "lage": "Mergad #946 (32ddaabd). Lens /ws på main.",
       "gren": "cursor/polymorphic-lens-ws-75e1",
       "pr": 946
+    },
+    {
+      "id": "polymorphic-byggko-surreal-sync-20261120",
+      "vad": "Synka Polymorphic Byggkö/Läge efter #949 Surreal + #951 PolicyEngine + #946 Lens /ws + #943 Byggkö: markera Surreal, Guide-facades och Lens-ws som gjort; nästa/pågår = Gatekeeper LLM parity (#952). Ingen kod-/driftsändring.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #950 öppen (rebased på main efter #946). Anmält: docs/projekt/polymorphic/README.md + denna fil (uppdrag).",
+      "gren": "cursor/polymorphic-byggko-surreal-sync-1109",
+      "pr": 950
     }
   ]
 }

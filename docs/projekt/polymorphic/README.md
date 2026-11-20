@@ -18,7 +18,8 @@ MVP byggs **inte** i Hercules.
 ## Läge
 
 - **P1–P13 + Demo Lab + N1–N4** (#917) + **G1/G2/G3-scaffold** (#926) på main
-- **G2 harden/discovery/UI** (#930–#932) + **master guide** (#933) + **guide-align + padel-E2E** (#936) + **Gatekeeper** (#941/#944/#945) + **DeltaPatchBox CLARIFYING** (#948) på main; denna gren: Lens `/ws` (#946)
+- **G2 harden/discovery/UI** (#930–#932) + **master guide** (#933) + **guide-align + padel-E2E** (#936) + **Gatekeeper** (#941/#944/#945) + **DeltaPatchBox CLARIFYING** (#948) + **Surreal** (#949) + **PolicyEngine/patch-applier** (#951) + **Lens `/ws`** (#946) på main (`32ddaabd`)
+- **Byggkö sync** (#943) på main; nästa: Gatekeeper LLM parity (#952)
 - **G1:** PCS-Public 0.1, replay, JCS, cost ledger, sessions, graph-store adapter, AT/ST-harness (22 pass) — `reports/G1-exit-2026-11-20.md`
 - **Hosted:** `npm run start:hosted` (`POLY_DURABLE=memory` för process-CAS); första publika publicering = BK-B
 - **G2:** `npm run g2:dogfood` — `reports/G2-dogfood-2026-11-20.md`
@@ -46,9 +47,10 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 | Gatekeeper-wire | Wire Gatekeeper into `/api/intent` | gjort (#944) |
 | Gatekeeper-patch | Gatekeeper on `/api/patch/propose` | gjort (#945) |
 | Delta-clarify | DeltaPatchBox CLARIFYING + approve | gjort (#948) |
-| Lens-ws | WebSocket `/ws` live lens stream (SSE kept) | pågår (#946) |
+| Lens-ws | WebSocket `/ws` live lens stream (SSE kept) | gjort (#946) |
 | Surreal | Non-prod SurrealDB graph-store adapter (fail-closed default) | gjort (#949) |
 | Guide-facades | `policy-engine.ts` + `patch-applier.ts` (guide §4–§5) | gjort (#951) |
+| GK-LLM-parity | Full Gatekeeper envelope + optional keyed structured LLM | pågår (#952) |
 
 ## Kör lokalt
 
