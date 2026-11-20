@@ -35,7 +35,8 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 | Hosted | `start:hosted` + memory durable | gjort (publicering BK-B) |
 | G2 | Dogfood CLI + kostnadsbaslinje | gjort (scaffold) |
 | G3 | Offers + payment intent (ingen avgift) | scaffold; betalning BK-C |
-| G2-harden | Demo Lab API-wire + forbidden-diff + cost-baseline + client-app | #928 (stack på #926) |
+| G2-harden | Demo Lab API-wire + forbidden-diff + cost-baseline + client-app | gjort (#930) |
+| G2-discovery | discovery-fill + partner stage HTTP + checkpoint | pågår |
 
 ## Kör lokalt
 
