@@ -329,6 +329,16 @@
       "pr": null
     },
     {
+      "id": "cursor-polymorphic-merge-20261120",
+      "vad": "Ägarbeslut 2026-11-20: Cursor får stående merge-mandat för Polymorphic-PR:er. För in i ROLLER.md, AGENTS.md, AUTONOMI.md, AGARBESLUT.md och .cursor/rules/zeus-workflow.mdc. Ingen migration, ingen drift.",
+      "kedjesteg": "undantag (ägarbeslut / roller)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #921: Tobias ja «du kan merga 921» / «alltid merga själv». Anmält: AGENTS.md, docs/zeus/ROLLER.md, docs/zeus/AUTONOMI.md, docs/zeus/AGARBESLUT.md, .cursor/rules/zeus-workflow.mdc, docs/zeus/RESERVATIONER.json.",
+      "gren": "cursor/polymorphic-merge-roll-092a",
+      "pr": 921
+    },
+    {
       "id": "mig-341",
       "vad": "Hälsa utan modell, migration 341: zeus_halsa (felhändelser, hjärtslag per cron-jobb, modellfamiljer, byggordrar, ärenden utan läsare, ja utan effekt, nattpasset), svepet zeus-halsa-svep och städningen zeus_fraga_stada med registret zeus_fraga_giltighet",
       "kedjesteg": "Steg 1 i planen efter utredningen 2026-11-20",
