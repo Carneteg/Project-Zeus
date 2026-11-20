@@ -290,7 +290,7 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #917 på cursor/polymorphic-demo-lab-092a. #910–#915 är infogade med merge-commits (ingen rebase, ingen force-push) och stängs med hänvisning hit. Grenen innehåller main t.o.m. a32d57b4 och 3638d866 (IntentGateway, ingen Admin-eskalering). Anmält: docs/projekt/polymorphic/**; tests/test_polymorphic_*.py; den här raden i RESERVATIONER.json; en lektionsrad i docs/LESSONS.md. Ingen IDEKO-parkering: arbetet fortsätter i den här PR:en och grenarna behålls.",
+      "lage": "PR #917: AT-30 event-stream + capability-register i Demo Lab; republish efter varje bygg. Anmält: docs/projekt/polymorphic/**; tests/test_polymorphic_*.py.",
       "gren": "cursor/polymorphic-demo-lab-092a",
       "pr": 917
     }

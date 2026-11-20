@@ -7,3 +7,5 @@ export * from "./outbox";
 export * from "./seed-import";
 export * from "./state-machine";
 export * from "./fault-harness";
+export * from "./event-stream";
+export * from "./capability-register";

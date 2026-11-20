@@ -46,8 +46,13 @@ import {
   StateMachineError,
 } from "@poly/runtime-server/state-machine";
 import { runFaultSuite } from "@poly/runtime-server/fault-harness";
+import { EventStream, type StreamCursor } from "@poly/runtime-server/event-stream";
+import {
+  CapabilityRegister,
+  CapabilityRegisterError,
+} from "@poly/runtime-server/capability-register";
 import type { DNAPatch, ExecutionTelemetry, Id } from "@poly/schema/dna-schema";
-import { SEED_BATCH_ID, demoDna, eightSeedRecords } from "./lab-dna";
+import { SEED_BATCH_ID, WORKSPACE, demoDna, eightSeedRecords } from "./lab-dna";
 import {
   bootstrapSampleSession,
   initialPrincipal,
@@ -75,6 +80,16 @@ const graph = new GraphRepository();
 // Empty machine-bound set so demo SET on prop_slot is allowed (AT-20 binds enums).
 const pulse = new PulseOrchestrator(new Set());
 const outbox = new Outbox();
+const eventStream = new EventStream(WORKSPACE);
+const bridges = new CapabilityRegister();
+bridges.register({
+  bridgeId: "br_demo",
+  atom: "Atom.Bridge.Invoke",
+  requiredCapability: "bridge:invoke",
+  simulatedInDemo: true,
+  envClass: "demo",
+});
+let streamCursor: StreamCursor = { lastSeq: 0, streamGeneration: 1 };
 let migGuard = new MigrationGuard(structuredClone(dna0), { ent_court: 3 });
 let liveCounts: Record<Id, number> = { ent_court: 3, ent_booking: 5 };
 
@@ -785,6 +800,51 @@ function onFaultSuite() {
   );
 }
 
+function onStreamPub() {
+  const ev = eventStream.publish("node.upserted", {
+    nodeId: `n_${Date.now().toString(36)}`,
+  });
+  showOut("stream-out", { published: ev, cursor: streamCursor });
+  log(`Stream event seq=${ev.seq} gen=${ev.streamGeneration}`, "ok");
+}
+
+function onStreamResume() {
+  const result = eventStream.resume(streamCursor);
+  if (result.status === "ok") {
+    streamCursor = result.cursor;
+    showOut("stream-out", result);
+    log(`Resume OK: ${result.events.length} event(s)`, "ok");
+  } else {
+    streamCursor = result.cursor;
+    eventStream.snapshotHint();
+    showOut("stream-out", result);
+    log(`AT-30 stale: ${result.reason} → resnapshot`, "warn");
+  }
+}
+
+function onStreamBump() {
+  const gen = eventStream.bumpGeneration();
+  streamCursor = { lastSeq: 0, streamGeneration: gen };
+  showOut("stream-out", { bumpedTo: gen, cursor: streamCursor });
+  log(`Stream generation → ${gen} (buffer cleared)`, "warn");
+}
+
+function onBridgeInvoke() {
+  try {
+    const out = bridges.authorizeInvoke({
+      bridgeId: "br_demo",
+      granted: caps(),
+      payload: { action: "notify" },
+    });
+    showOut("bridge-out", out);
+    log(`Bridge invoke OK (badge=${String(out.payload._simulationBadge)})`, "ok");
+  } catch (e) {
+    const err = e instanceof CapabilityRegisterError ? e : null;
+    showOut("bridge-out", { code: err?.code ?? "ERROR", message: String(e) });
+    log(`Bridge nekad: ${err?.code ?? e}`, "err");
+  }
+}
+
 function bind() {
   $("btn-intent").addEventListener("click", onIntent);
   $("btn-llm").addEventListener("click", onToggleLlm);
@@ -804,6 +864,10 @@ function bind() {
   $("btn-outbox").addEventListener("click", onOutbox);
   $("btn-sm").addEventListener("click", onStateMachine);
   $("btn-fault").addEventListener("click", onFaultSuite);
+  $("btn-stream-pub").addEventListener("click", onStreamPub);
+  $("btn-stream-resume").addEventListener("click", onStreamResume);
+  $("btn-stream-bump").addEventListener("click", onStreamBump);
+  $("btn-bridge").addEventListener("click", onBridgeInvoke);
 }
 
 bind();

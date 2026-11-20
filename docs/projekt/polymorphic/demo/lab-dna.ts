@@ -34,6 +34,7 @@ export const ROLES: RoleDefinition[] = [
       "state:transition",
       "migration:preview",
       "migration:approve",
+      "bridge:invoke",
     ],
   },
   {
