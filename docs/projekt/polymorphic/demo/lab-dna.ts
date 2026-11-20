@@ -112,7 +112,31 @@ export function demoDna(): DNAWorkspace {
       },
     ],
     policies: POLICIES,
-    stateMachines: [],
+    stateMachines: [
+      {
+        id: "sm_booking",
+        name: "BookingSM",
+        bindEntityId: "ent_booking",
+        bindEnumPropertyId: "prop_status",
+        initialState: "open",
+        transitions: [
+          {
+            id: "tr_book",
+            from: "open",
+            to: "booked",
+            allowedRoles: ["role_admin"],
+            guards: [],
+          },
+          {
+            id: "tr_cancel",
+            from: "booked",
+            to: "cancelled",
+            allowedRoles: ["role_admin"],
+            guards: [],
+          },
+        ],
+      },
+    ],
     pulses: [
       {
         id: "pulse_price_guard",
@@ -142,6 +166,22 @@ export function demoDna(): DNAWorkspace {
             id: "proj_secret",
             type: "TextDisplay",
             bindPropertyId: "prop_secret_note",
+          },
+        ],
+        childLenses: [
+          {
+            id: "lens_bookings",
+            name: "Bookings",
+            bindEntityId: "ent_booking",
+            layout: "TableList",
+            projections: [
+              { id: "proj_slot", type: "TextDisplay", bindPropertyId: "prop_slot" },
+              {
+                id: "proj_status",
+                type: "TextDisplay",
+                bindPropertyId: "prop_status",
+              },
+            ],
           },
         ],
       },

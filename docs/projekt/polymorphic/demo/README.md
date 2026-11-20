@@ -24,6 +24,8 @@ npm run dev
 | Lens + DataPolicy | AT-16/22/30 | `LensQueryService` + authz |
 | Patch preview/commit | AT-08/09 | `PatchControlPlane` |
 | Migration Guard | AT-12/14/15 | `MigrationGuard` |
-| X-Ray + Scrubber | AT-27/28 | client X-Ray / scrubber |
+| X-Ray + Scrubber + Restore | AT-27/28/29 | client X-Ray / scrubber / restore |
+| State Machine | AT-20 | `applyStateTransition` |
+| P13 Fault harness | ST-08 (lokalt) | `runFaultSuite` |
 
 Ingen moln-LLM, inga hemligheter, ingen Supabase. Vite aliasar Node `crypto` till `shims/crypto-browser.ts`.

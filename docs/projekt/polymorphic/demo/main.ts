@@ -18,6 +18,7 @@ import {
   createPersonaUi,
   initialIntentUi,
   renderLensViewModel,
+  restorePreview,
   scrubToRevision,
   switchPersonaUi,
   type IntentUiModel,
@@ -40,6 +41,11 @@ import {
   timeoutPolicy,
 } from "@poly/runtime-server/outbox";
 import { SeedImporter } from "@poly/runtime-server/seed-import";
+import {
+  applyStateTransition,
+  StateMachineError,
+} from "@poly/runtime-server/state-machine";
+import { runFaultSuite } from "@poly/runtime-server/fault-harness";
 import type { DNAPatch, ExecutionTelemetry, Id } from "@poly/schema/dna-schema";
 import { SEED_BATCH_ID, demoDna, eightSeedRecords } from "./lab-dna";
 import {
@@ -279,11 +285,32 @@ function onLens() {
   if (seed.listNodes().length === 0) onSeed();
 
   const raw = queryLensAuthorized({ principal, graph, lens, audit });
+  const child =
+    lens.childLenses?.[0] &&
+    queryLensAuthorized({
+      principal,
+      graph,
+      lens: lens.childLenses[0],
+      audit,
+    });
   const vm = renderLensViewModel({
     lensId: raw.lensId,
     layout: raw.layout,
     stale: raw.stale,
     nodes: raw.nodes.map((n) => ({ nodeId: n.nodeId, props: n.properties })),
+    childLenses: child
+      ? [
+          {
+            lensId: child.lensId,
+            layout: child.layout,
+            stale: child.stale,
+            nodes: child.nodes.map((n) => ({
+              nodeId: n.nodeId,
+              props: n.properties,
+            })),
+          },
+        ]
+      : undefined,
   });
 
   const host = $("lens-cards");
@@ -320,12 +347,34 @@ function onLens() {
       host.append(card);
     }
     log(`Lens ${vm.lensId}: ${vm.nodes.length} noder (property-authz ok)`, "ok");
+    if (vm.childLenses?.length) {
+      const childVm = vm.childLenses[0]!;
+      host.append(
+        el("p", {
+          className: "hint",
+          text: `Nästlad ${childVm.lensId}: ${childVm.nodes.length} bokningar (AT-16)`,
+        }),
+      );
+      for (const n of childVm.nodes) {
+        const card = el("div", { className: "card" });
+        card.append(
+          el("h3", { text: String(n.props.prop_slot ?? n.nodeId) }),
+          el("p", {
+            text: Object.entries(n.props)
+              .map(([k, v]) => `${k}: ${JSON.stringify(v)}`)
+              .join(" · "),
+          }),
+        );
+        host.append(card);
+      }
+    }
   }
   showOut("lens-out", {
     authz: raw.decision,
     returned: raw.nodes.length,
+    childReturned: child?.nodes.length ?? 0,
     propertyKeys: raw.nodes.map((n) => Object.keys(n.properties)),
-    note: "Node + property authz via lab-host (AT-16/22)",
+    note: "Node + property authz + nested lens (AT-16/22)",
   });
 }
 
@@ -644,6 +693,60 @@ function onOutbox() {
   log(`Outbox enqueue + mock-badge (${MOCK_BADGE})`, "ok");
 }
 
+function onRestore() {
+  const list = revisions.list();
+  const target = list[0]!;
+  const preview = restorePreview({
+    fromRevision: target.revision,
+    missingRequired: ["prop_new_required_after_schema_change"],
+  });
+  showOut("xray-out", preview);
+  log(
+    preview.requiresChoice
+      ? `Restore kräver val: ${preview.options.join("|")} (AT-29)`
+      : "Restore kan gå vidare",
+    preview.requiresChoice ? "warn" : "ok",
+  );
+}
+
+function onStateMachine() {
+  if (!caps().has("state:transition") && !caps().has("dna:patch")) {
+    log("Saknar state:transition — byt till Admin", "err");
+    return;
+  }
+  const sm = plane.getActiveRevision().dna.stateMachines[0];
+  if (!sm) {
+    showOut("sm-out", "Ingen state machine i DNA");
+    return;
+  }
+  try {
+    const result = applyStateTransition({
+      machine: sm,
+      currentState: "open",
+      toState: "booked",
+      roleIds: principal.memberships[0]?.roleIds ?? [],
+    });
+    showOut("sm-out", result);
+    log(`State ${result.from} → ${result.to} (${result.transitionId})`, "ok");
+  } catch (e) {
+    const err = e instanceof StateMachineError ? e : null;
+    showOut("sm-out", { code: err?.code ?? "ERROR", message: String(e) });
+    log(`StateMachine: ${err?.code ?? e}`, "err");
+  }
+}
+
+function onFaultSuite() {
+  const results = runFaultSuite();
+  const allOk = results.every((r) => r.ok);
+  showOut("fault-out", results);
+  log(
+    allOk
+      ? `P13 fault-svit OK (${results.length} fall)`
+      : `P13 fault-svit misslyckades: ${results.filter((r) => !r.ok).map((r) => r.id).join(",")}`,
+    allOk ? "ok" : "err",
+  );
+}
+
 function bind() {
   $("btn-intent").addEventListener("click", onIntent);
   $("btn-seed").addEventListener("click", onSeed);
@@ -656,11 +759,14 @@ function bind() {
   $("btn-mig-impact").addEventListener("click", onMigImpact);
   $("btn-xray").addEventListener("click", onXray);
   $("btn-scrub").addEventListener("click", onScrub);
+  $("btn-restore").addEventListener("click", onRestore);
   $("btn-pulse").addEventListener("click", onPulse);
   $("btn-outbox").addEventListener("click", onOutbox);
+  $("btn-sm").addEventListener("click", onStateMachine);
+  $("btn-fault").addEventListener("click", onFaultSuite);
 }
 
 bind();
 renderPersonas();
 renderMeta();
-log("Demo Lab redo — sample-data, property-authz, lokala fonts", "ok");
+log("Demo Lab redo — P13 fault + state machine + nested lens", "ok");

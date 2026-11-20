@@ -10,7 +10,13 @@ RS = Path(__file__).resolve().parents[1] / "docs" / "projekt" / "polymorphic" / 
 
 class PolymorphicP5(unittest.TestCase):
     def test_files(self) -> None:
-        for n in ("expression-vm.ts", "pulse-orchestrator.ts", "pulse.smoke.ts"):
+        for n in (
+            "expression-vm.ts",
+            "pulse-orchestrator.ts",
+            "pulse.smoke.ts",
+            "state-machine.ts",
+            "state-machine.smoke.ts",
+        ):
             self.assertTrue((RS / n).is_file(), n)
 
     def test_markers(self) -> None:

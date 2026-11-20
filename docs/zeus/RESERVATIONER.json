@@ -286,11 +286,11 @@
     },
     {
       "id": "polymorphic-demo-lab-20261120",
-      "vad": "Polymorphic Demo Lab: Vite-hemsida under docs/projekt/polymorphic/demo/ som tränar P2–P12 (intent, seed, lens/authz, patch, migration, X-Ray/scrub) på sample-data. Samlar även fasmodulerna P2–P12 på grenen så labbet kan importera dem. Ingen migration, ingen Supabase, ingen merge/drift.",
+      "vad": "Polymorphic Demo Lab + P13: Vite-hemsida under docs/projekt/polymorphic/ som tränar P2–P13 (inkl. state machine, nested lens, restore, fault-harness). Ingen migration, ingen Supabase, ingen merge/drift.",
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #917: säkerhetsfix + pulse/outbox-paneler; publish polymorphic-lab-922d. Head uppdateras. Anmält: docs/projekt/polymorphic/**; tests/test_polymorphic_p*.py; RESERVATIONER.json bara denna rad. Fas-PR-tak överskridet (#905,#909–#915).",
+      "lage": "PR #917: P13 fault-harness + state-machine + nested lens + restore i Demo Lab. Anmält: docs/projekt/polymorphic/**; tests/test_polymorphic_p*.py; RESERVATIONER.json bara denna rad. Fas-PR-tak överskridet.",
       "gren": "cursor/polymorphic-demo-lab-092a",
       "pr": 917
     }

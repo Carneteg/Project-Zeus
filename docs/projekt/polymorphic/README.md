@@ -31,7 +31,7 @@ Zeus alltid har dem. MVP byggs **inte** i Hercules.
 | `src/client/` | **P9–P12** view-model, scrubber, X-Ray, persona UI |
 | `demo/` | Browser Demo Lab (Vite) för P2–P12 sample-flöden |
 
-**Läge:** P1 på main. P2–P12-moduler under `src/` (auth, control-plane, runtime-server, client) med lokala smoke. Nästa produktsteg: merga fas-PR:er i ordning, sedan Zeus-plattformsbehov.
+**Läge:** P1 på main. P2–P12 + P13 fault-harness/state-machine under `src/` med lokala smoke och Demo Lab. Nästa: merga fas-PR:er i ordning (tak 3), sedan Zeus-plattformsbehov / ST-01–07 i uppmätt miljö.
 
 ## Demo Lab (browser)
 

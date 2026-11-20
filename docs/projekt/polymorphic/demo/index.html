@@ -110,13 +110,32 @@
         </article>
 
         <article class="panel" id="panel-xray">
-          <h2>8. X-Ray + Scrubber</h2>
-          <p class="hint">AT-27: bara riktig telemetri. AT-28: scrub är read-only.</p>
+          <h2>8. X-Ray + Scrubber + Restore</h2>
+          <p class="hint">AT-27 telemetri · AT-28 scrub · AT-29 restore-as-new.</p>
           <div class="actions">
             <button type="button" id="btn-xray">Visa X-Ray</button>
             <button type="button" id="btn-scrub">Scrub revision</button>
+            <button type="button" id="btn-restore" class="ghost">Restore preview</button>
           </div>
           <pre id="xray-out" class="out"></pre>
+        </article>
+
+        <article class="panel" id="panel-sm">
+          <h2>9. State Machine</h2>
+          <p class="hint">AT-20: transition open→booked (inte generisk SET).</p>
+          <div class="actions">
+            <button type="button" id="btn-sm">Transition open → booked</button>
+          </div>
+          <pre id="sm-out" class="out"></pre>
+        </article>
+
+        <article class="panel" id="panel-fault">
+          <h2>10. P13 Fault harness</h2>
+          <p class="hint">ST-08-stil lokalt: dubbel-submit, LLM-nacke, stale cursor, bad DNA, migration race.</p>
+          <div class="actions">
+            <button type="button" id="btn-fault">Kör fault-svit</button>
+          </div>
+          <pre id="fault-out" class="out"></pre>
         </article>
       </section>
     </main>

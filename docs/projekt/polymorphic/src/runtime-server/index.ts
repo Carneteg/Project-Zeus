@@ -5,3 +5,5 @@ export * from "./expression-vm";
 export * from "./pulse-orchestrator";
 export * from "./outbox";
 export * from "./seed-import";
+export * from "./state-machine";
+export * from "./fault-harness";
