@@ -314,11 +314,20 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
             });
             return;
           }
-          const partner = ctx.partners.setStage(
-            stageMatch[1]!,
-            stage as "lead" | "screened" | "accepted" | "declined" | "paused",
-          );
-          send(res, 200, { partner, funnel: ctx.partners.funnel() });
+          try {
+            const partner = ctx.partners.setStage(
+              stageMatch[1]!,
+              stage as "lead" | "screened" | "accepted" | "declined" | "paused",
+            );
+            send(res, 200, { partner, funnel: ctx.partners.funnel() });
+          } catch (err) {
+            send(res, 404, {
+              error: {
+                code: "PARTNER_NOT_FOUND",
+                message: err instanceof Error ? err.message : "Partner not found",
+              },
+            });
+          }
           return;
         }
       }

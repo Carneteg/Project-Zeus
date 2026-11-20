@@ -20,7 +20,7 @@ async function main() {
   const fixtureMs: Record<string, number> = {};
   for (const fix of G2_FIXTURES) {
     const t0 = Date.now();
-    await fetch(`${base}/workspaces/ws_demo/intent-sessions`, {
+    const res = await fetch(`${base}/workspaces/ws_demo/intent-sessions`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -30,9 +30,17 @@ async function main() {
         clientCapabilities: ["dna:patch", "llm"],
       }),
     });
+    if (!res.ok) {
+      throw new Error(
+        `Failed to post intent-session for ${fix.id}: ${res.status} ${res.statusText}`,
+      );
+    }
     fixtureMs[fix.id] = Date.now() - t0;
   }
   const lr = await fetch(`${base}/workspaces/ws_demo/ledger`);
+  if (!lr.ok) {
+    throw new Error(`Failed to fetch ledger: ${lr.status} ${lr.statusText}`);
+  }
   const ledger = (await lr.json()) as {
     summary?: { tokensIn?: number; contentHash?: string };
   };
