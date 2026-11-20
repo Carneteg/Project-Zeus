@@ -240,6 +240,11 @@ class Migration342(unittest.TestCase):
             self.assertIn(t, PROV)
         for d in list(MD5_DRIFT.values()) + [MD5_342["zeus_moln_svep"], MD5_342["zeus_moln_klar"]]:
             self.assertIn(d, PROV)
+        # selftest.sh hoppar över 315 i kedjan; provet lägger 315 på sin kopia när mallen saknar den.
+        self.assertIn('if [ "$(basename "$f")" = "315_github_slutavrakning.sql" ]; then continue; fi', KEDJA)
+        self.assertIn("select to_regprocedure('zeus_selftest_github_avrakning_315()') is null", PROV)
+        self.assertIn('$Q -d "$DB" -f "$M315" >/dev/null', PROV)
+        self.assertLess(PROV.index('$Q -d "$DB" -f "$M315" >/dev/null'), PROV.index('FORE=$(avtryck "$DB")'))
         # Provets mutationer flyttar eller tar bort exakt den rad som 342 lägger till.
         self.assertIn("LA=\"%s\"" % LAS_A, PROV)
         self.assertIn('index($0, "  perform public.zeus_budget_globalt_lasa();") == 1 { print la }', PROV)

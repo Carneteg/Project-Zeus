@@ -2,7 +2,8 @@
 # 342: molnsvepet och avslutet tar begäranslåset (A) före budgetlåset (B), samma ordning som begäran och fyllningen.
 # Bara kastbara lokala databaser (zeus_selftest*). Inga nycklar, inga anrop utåt.
 # $1 kedjans databas (mall, utan 342). Mallen kan vara selftest.sh-kedjan eller en driftlik bas
-# (scripts/isolerat_prov.bas_ordning, med 322, 335 och 339–341).
+# (scripts/isolerat_prov.bas_ordning, med 315, 322, 335 och 339–341). selftest.sh-kedjan har 315 bara i kastbara
+# kopior; saknas 315 i mallen lägger provet den på sin kopia först, så att före-läget är driftens.
 # A = pg_advisory_xact_lock(hashtext('zeus_moln_begar')), B = zeus_budget_globalt_lasa().
 # 1. Före 342: driftens källor (md5(pg_get_functiondef), lästa med SELECT i drift 2026-11-20).
 # 2. Reproduktion före 342 med två samtidiga sessioner: svepet och avslutet väntar på B utan att hålla A, svepet håller
@@ -23,6 +24,7 @@ DB="${BASE}_lasordning342_$$"
 DIR=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$DIR/../.." && pwd)
 M342="$REPO/supabase/migrations/342_moln_lasordning.sql"
+M315="$REPO/supabase/migrations/315_github_slutavrakning.sql"
 A342="$REPO/supabase/rollback/342_moln_lasordning.sql"
 TMP=$(mktemp -d)
 cleanup() {
@@ -34,6 +36,10 @@ Q="psql -X -v ON_ERROR_STOP=1 -q"
 fel() { echo "342 FEL: $1" >&2; exit 1; }
 kopia() { $Q -d postgres -c "create database \"$2\" template \"$1\" strategy file_copy"; }
 kopia "$BASE" "$DB"
+if [ "$($Q -At -d "$DB" -c "select to_regprocedure('zeus_selftest_github_avrakning_315()') is null")" = t ]; then
+  PGOPTIONS="-c client_min_messages=warning" $Q -d "$DB" -f "$M315" >/dev/null
+  echo "342 mallen: 315 saknades i kedjans databas och lades på provets kopia"
+fi
 
 SVEP='zeus_moln_svep()'
 KLAR='zeus_moln_klar(uuid,text,integer,text)'
