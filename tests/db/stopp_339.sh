@@ -13,7 +13,7 @@
 #    svar, tekniskt fel, fel i en rad, försök med annan familj, frågor, idempotens, oberoende del, stillastående, nödstopp.
 # 6. Två svep samtidigt: det andra väntar på det första (advisory lock) och gör inget dubbelt.
 # 7. Mutationer (fyra åt gången): var och en fångas av självtestet, efter-provet, provet med två svep eller en ny röd
-#    svit bland de berörda (roda).
+#    svit bland de berörda (roda), i den ordningen; proven slutar vid det första som fångar (CI-jobbets tidsgräns).
 # 8. Återställningen med psql -1 ger exakt före-lägets schema, också med data, en andra gång ändrar ingenting, och 339
 #    igen ger 11/11.
 set -eu
@@ -29,7 +29,7 @@ C332="$REPO/supabase/migrations/332_kort_startunderlag.sql"
 TMP=$(mktemp -d)
 cleanup() {
   for d in "$DB" "${DB}_fore" "${DB}_x" "${DB}_r" "${DB}_l"; do dropdb --if-exists -- "$d" >/dev/null 2>&1 || true; done
-  for n in $(seq 1 60); do dropdb --if-exists -- "${DB}_m$n" >/dev/null 2>&1 || true; done
+  for n in $(seq 1 60); do for x in '' l r; do dropdb --if-exists -- "${DB}_m$n$x" >/dev/null 2>&1 || true; done; done
   rm -rf "$TMP"
 }
 trap cleanup EXIT
@@ -170,13 +170,22 @@ subprocess.run(["psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-d", db], input=d.
                capture_output=True)
 PY
   fi
+  # Varje prov får en egen kopia av det muterade läget (efter-provet skriver data). Proven körs från det snabbaste och
+  # slutar vid det första som fångar mutationen: utslaget är detsamma, och en mutation som inte fångas går igenom alla.
   kopia "$d" "${d}l" >/dev/null
-  rr=$(roda "$d")
-  nya=""; for s in $rr; do case " $R1 " in *" $s "*) ;; *) nya="$nya $s";; esac; done
+  kopia "$d" "${d}r" >/dev/null
+  ef='ej körd'; ls='ej körd'; nya=' (ej körd)'
   st=$($Q -At -d "$d" -c "select count(*) filter (where ok) || '/' || count(*) from zeus_selftest_stopp_339()" 2>/dev/null) || st=fel
-  if $Q -d "$d" -f "$DIR/stopp_339_efter.sql" >"$TMP/m$1" 2>&1; then ef=gron; else ef=$(grep -o '339 FEL: [^:]*' "$TMP/m$1" | head -1); ef=${ef:-fel}; fi
-  ls=$(lasprov "${d}l" "$TMP/l$1")
+  if [ "$st" = "$SJALVTEST" ]; then
+    if $Q -d "$d" -f "$DIR/stopp_339_efter.sql" >"$TMP/m$1" 2>&1; then ef=gron; else ef=$(grep -o '339 FEL: [^:]*' "$TMP/m$1" | head -1); ef=${ef:-fel}; fi
+  fi
+  if [ "$ef" = gron ]; then ls=$(lasprov "${d}l" "$TMP/l$1"); fi
+  if [ "$ls" = gron ]; then
+    rr=$(roda "${d}r")
+    nya=""; for s in $rr; do case " $R1 " in *" $s "*) ;; *) nya="$nya $s";; esac; done
+  fi
   dropdb -- "${d}l" >/dev/null 2>&1 || true
+  dropdb -- "${d}r" >/dev/null 2>&1 || true
   dropdb -- "$d" >/dev/null 2>&1 || true
   if [ "$st" != "$SJALVTEST" ] || [ "$ef" != gron ] || [ "$ls" != gron ] || [ -n "$nya" ]; then
     echo "339 mutation $1 fångas ($5): självtest $st, efter-prov: $ef, två svep: $ls, nya röda sviter:${nya:- inga}"
