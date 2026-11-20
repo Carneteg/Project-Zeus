@@ -306,6 +306,7 @@ m336=""
 m338=""
 m339=""
 m340=""
+m341=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # Preserve historical source mutations; verify the new accounting contract at the end.
@@ -371,6 +372,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # svep, och dess självtest kör 306:s; den prövas sist, i en kastbar kopia av den färdiga kedjan, med 335 före och efter
   # (tests/db/utredning_markering_340.sh).
   if [ "$(basename "$f")" = "340_utredning_markering.sql" ]; then m340="$f"; continue; fi
+  # 341 (hälsa utan modell) läser 279:s rankning och 322:s nattpass, som skjuts upp ovan; den prövas sist, i en kastbar
+  # kopia av den färdiga kedjan (tests/db/halsa_341.sh).
+  if [ "$(basename "$f")" = "341_halsa_utan_modell.sql" ]; then m341="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2255,4 +2259,12 @@ elif ! sh "$DIR/utredning_markering_340.sh" "$DB"; then echo "prov 340 misslycka
 # (tests/db/routning_skriva_336.sh).
 if [ -z "$m336" ] || [ -z "$m303" ] || [ -z "$m335" ]; then echo "336, 303 eller 335 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/routning_skriva_336.sh" "$DB" "$m303" "$m335"; then echo "prov 336 misslyckades" >&2; fail=1; fi
+# 341: hälsa utan modell (planens steg 1, 2026-11-20). I en kastbar kopia av den färdiga kedjan: 341 två gånger med
+# självtestet 15/15 och inga befintliga funktioner ändrade, reproduktionen (152 deadlock ger ett ärende som stängs när de
+# upphör, ett jobb som slutat köra ger rött, Cockpits fråga för en mergad PR blir inaktuell, inga ägarfrågor),
+# mutationer, 339 och 340 före och efter när de finns, nattpasset om 322 finns, återställningen, återställningen igen och
+# 341 igen (tests/db/halsa_341.sh). Kedjans databas har 322 bara i kopior, så 299, 319, 320 och 322 läggs på provets kopia.
+if [ -z "$m341" ]; then echo "341 saknas i kedjan" >&2; fail=1
+elif [ -z "$m299" ] || [ -z "$m319" ] || [ -z "$m320" ] || [ -z "$m322" ]; then echo "299, 319, 320 eller 322 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/halsa_341.sh" "$DB" "$m299" "$m319" "$m320" "$m322"; then echo "prov 341 misslyckades" >&2; fail=1; fi
 exit $fail

@@ -172,7 +172,8 @@ class Migration340(unittest.TestCase):
 
     def test_ordningen_och_listorna(self):
         u = ip.SELFTEST_UPPSKJUTNA
-        self.assertEqual(u[-1], MIG_NAMN)
+        # 340 kommer efter alla lägre nummer; bara senare migrationer (341 …) får ligga efter.
+        self.assertTrue(all(x[:3] > "340" for x in u[u.index(MIG_NAMN) + 1:]), u)
         self.assertLess(u.index("335_kontrollprov_skriva.sql"), u.index(MIG_NAMN))
         self.assertIn('if [ "$(basename "$f")" = "340_utredning_markering.sql" ]; then m340="$f"; continue; fi', KEDJA)
         self.assertIn('elif ! sh "$DIR/utredning_markering_340.sh" "$DB"; then echo "prov 340 misslyckades" >&2; fail=1; fi', KEDJA)
@@ -183,9 +184,12 @@ class Migration340(unittest.TestCase):
             listor = re.findall(r"[({]276, ?279,[0-9, ]*[)}]", t)
             self.assertTrue(listor, f)
             for lista in listor:
-                self.assertEqual(re.findall(r"\d{3}", lista)[-1], "340", (f, lista))
+                nr = re.findall(r"\d{3}", lista)
+                self.assertEqual([n for n in nr if n <= "340"][-1], "340", (f, lista))
+                self.assertTrue(all(n > "340" for n in nr[nr.index("340") + 1:]), (f, lista))
         bas = [f for f in ip.bas_ordning(str(ROOT), 999) if f]
-        self.assertEqual(bas[-1], "supabase/migrations/" + MIG_NAMN)
+        i340 = bas.index("supabase/migrations/" + MIG_NAMN)
+        self.assertTrue(all(b.split("/")[-1][:3] > "340" for b in bas[i340 + 1:]), bas[i340:])
         self.assertLess(bas.index("supabase/migrations/306_underlagshinder_larm.sql"), bas.index("supabase/migrations/" + MIG_NAMN))
 
     def test_status_reservation_och_driftordning(self):
