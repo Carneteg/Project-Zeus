@@ -38,6 +38,20 @@ function personaKey(req: IncomingMessage): string {
   return PERSONA_SUBJECT[raw] ? raw : "admin";
 }
 
+function errorPayload(err: unknown): { code: string; message: string } {
+  const code =
+    err && typeof err === "object" && "code" in err
+      ? String((err as { code: unknown }).code)
+      : "LLM_UNAVAILABLE";
+  const message =
+    err instanceof Error
+      ? err.message
+      : err && typeof err === "object" && "message" in err
+        ? String((err as { message: unknown }).message)
+        : String(err);
+  return { code, message };
+}
+
 function authorizeNode(
   ctx: ApiContext,
   persona: string,
@@ -146,13 +160,7 @@ export async function handleGuideRoutes(args: {
       });
       return true;
     } catch (err) {
-      const code =
-        err && typeof err === "object" && "code" in err
-          ? String((err as { code: string }).code)
-          : "LLM_UNAVAILABLE";
-      send(res, 502, {
-        error: { code, message: err instanceof Error ? err.message : String(err) },
-      });
+      send(res, 502, { error: errorPayload(err) });
       return true;
     }
   }
@@ -254,28 +262,65 @@ export async function handleGuideRoutes(args: {
     const body = raw ? JSON.parse(raw) : {};
     const rev = ctx.plane.getActiveRevision();
     const instruction = String(body.instruction ?? "");
-    const patch: DNAPatch =
-      body.patch ??
-      (instruction.toLowerCase().includes("regn")
-        ? rainDiscountPatch(rev.revision)
-        : rainDiscountPatch(rev.revision));
-    const live: Record<string, number> = {};
-    for (const n of ctx.graph.listNodes()) {
-      live[n.entityId] = (live[n.entityId] ?? 0) + 1;
+    try {
+      const { envelope, telemetry } = await guideGatekeeper.negotiateDeltaPatch(
+        instruction,
+        rev.dna,
+        rev.revision,
+        typeof body.clarificationAnswer === "string"
+          ? body.clarificationAnswer
+          : undefined,
+      );
+      if (envelope.status === "CLARIFYING") {
+        send(res, 200, {
+          status: "CLARIFYING",
+          explanationToUser: envelope.explanationToUser,
+          questions: envelope.questions,
+          telemetry,
+        });
+        return true;
+      }
+      if (envelope.status !== "PATCH_PROPOSAL" || !envelope.patch) {
+        send(res, 400, {
+          error: {
+            code: "DNA_SCHEMA_INVALID",
+            message: `Unexpected gatekeeper status for /api/patch/propose: ${
+              (envelope as { status?: string }).status ?? "missing"
+            }`,
+          },
+        });
+        return true;
+      }
+      // Explicit body.patch wins; else Gatekeeper patch (heuristik ger rain-pulse för "regn")
+      const patch: DNAPatch =
+        body.patch &&
+        typeof body.patch === "object" &&
+        !Array.isArray(body.patch)
+          ? (body.patch as DNAPatch)
+          : /regn|rain|rabatt/i.test(instruction)
+            ? rainDiscountPatch(rev.revision)
+            : envelope.patch;
+      const live: Record<string, number> = {};
+      for (const n of ctx.graph.listNodes()) {
+        live[n.entityId] = (live[n.entityId] ?? 0) + 1;
+      }
+      const preview = ctx.plane.createPreview(
+        body.requestId ?? `req_${Date.now()}`,
+        body.proposalId ?? `prop_${Date.now()}`,
+        patch,
+        live,
+      );
+      send(res, 200, {
+        status: "MIGRATION_PREVIEW",
+        explanationToUser: envelope.explanationToUser,
+        preview,
+        telemetry,
+      });
+      return true;
+    } catch (err) {
+      send(res, 502, { error: errorPayload(err) });
+      return true;
     }
-    const preview = ctx.plane.createPreview(
-      body.requestId ?? `req_${Date.now()}`,
-      body.proposalId ?? `prop_${Date.now()}`,
-      patch,
-      live,
-    );
-    send(res, 200, {
-      status: "MIGRATION_PREVIEW",
-      explanationToUser: "Lägger till regnrabatt-pulse (guide mock).",
-      preview,
-      telemetry: { tValidateMs: 0 },
-    });
-    return true;
   }
 
   if (

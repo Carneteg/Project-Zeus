@@ -468,9 +468,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6–§7)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #944. Anmält: docs/projekt/polymorphic/**.",
+      "lage": "Mergad #944 (0b07b2e1).",
       "gren": "cursor/polymorphic-gk-wire-092a",
       "pr": 944
+    },
+    {
+      "id": "polymorphic-gk-patch-20261120",
+      "vad": "Wire Gatekeeper negotiateDeltaPatch into /api/patch/propose; rain heuristic. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6–§7)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #945. Anmält: docs/projekt/polymorphic/**.",
+      "gren": "cursor/polymorphic-gk-patch-092a",
+      "pr": 945
     }
   ]
 }
