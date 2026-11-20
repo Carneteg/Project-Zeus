@@ -1832,8 +1832,8 @@ def ask_agent(goal, history, task_state):
 
 # Godkänt bara om ordet följs av radslut, skiljetecken eller ett ord i versaler ("VERIFIERAT ÅTGÄRD: ..."),
 # så att ett svenskt underkännande som "Verifierat att X saknas" eller "VERIFIED but ..." inte godkänns.
-_VERDICT_OK = re.compile(r"^\W*(?i:VERIFIED|VERIFIERAD|VERIFIERAT)[*_\"'`]*(?:[ \t]*(?:\n|$)|[ \t]*[:.!\-–—]|[ \t]+[A-ZÅÄÖ]{2,}\b)")
-_VERDICT_NEKAR = re.compile(r"(?i)\b(?:not|no|nej|ej|inte|failed|underkänd|underkänt)\b")
+_VERDICT_OK = re.compile(r"^\W*(?i:VERIFIED|VERIFIERAD|VERIFIERAT)[*_\"'`]*(?:[ \t\r]*(?:\n|$)|[ \t]*[:.!\-–—]|[ \t]+[A-ZÅÄÖ]{2,}\b)")
+_VERDICT_NEKAR = re.compile(r"(?i)^(?:not|no|nej|ej|inte|failed|underkänd|underkänt)$")
 
 
 def verdict_verified(verdict):
@@ -1842,11 +1842,18 @@ def verdict_verified(verdict):
     Models sometimes answer in Swedish ("VERIFIERAT ..."). Anything else,
     including FAILED/UNDERKÄND or an empty reply, stays a rejection."""
     text = verdict or ""
-    if not _VERDICT_OK.match(text):
+    m = _VERDICT_OK.match(text)
+    if not m:
         return False
-    # Ett nekande ord på domslutets första rad ("VERIFIED NOT", "Verifierad: nej") underkänner alltid.
-    forsta = text.strip().split("\n", 1)[0]
-    return not _VERDICT_NEKAR.search(forsta)
+    # Bara själva domslutet prövas för nekande ord: orden mellan domordet och första skiljetecknet
+    # (högst tre) och första ordet efter det ("VERIFIED NOT", "Verifierad: nej"). Motiveringen efter
+    # domslutet ("VÄNTA – underlaget räcker inte") får innehålla nekande ord.
+    rest = re.sub(r"^\W*\w+[*_\"'`]*", "", text, count=1).split("\n", 1)[0]
+    delar = re.split(r"[:.!\-–—]", rest, maxsplit=1)
+    falt = re.findall(r"\w+", delar[0])[:3]
+    if len(delar) > 1:
+        falt += re.findall(r"\w+", delar[1])[:1]
+    return not any(_VERDICT_NEKAR.match(o) for o in falt)
 
 
 def verify_completion(goal, summary, history, task_state, external_evidence=None):

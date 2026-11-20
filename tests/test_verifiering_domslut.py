@@ -20,7 +20,8 @@ class VerdictTest(unittest.TestCase):
         for text in ("VERIFIED", "VERIFIED: allt finns", "verified.",
                      "VERIFIERAT ÅTGÄRD: AVFÄRDA", "Verifierad – orsaken är känd",
                      "**VERIFIED**", "\n  VERIFIED", "VERIFIED - allt finns", "Verifierat. Orsaken är känd",
-                     "VERIFIED\n\nAll good", "VERIFIED\nall requirements met"):
+                     "VERIFIED\n\nAll good", "VERIFIED\nall requirements met",
+                     "VERIFIERAT ÅTGÄRD: VÄNTA – underlaget räcker inte", "VERIFIED\r\nAll good"):
             with self.subTest(text=text):
                 self.assertTrue(agent.verdict_verified(text))
 
