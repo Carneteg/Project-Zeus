@@ -126,7 +126,17 @@ export async function handleGuideRoutes(args: {
       }
       // Beachhead: lock padel DNA when domain is Booking; otherwise use gatekeeper DNA
       const usePadel =
-        envelope.domainDetected === "Booking" || /padel|bana|hall/i.test(prompt);
+        envelope.domainDetected?.toLowerCase() === "booking" ||
+        /padel|bana|hall|bokning/i.test(prompt);
+      if (!usePadel && !envelope.dnaWorkspace) {
+        send(res, 400, {
+          error: {
+            code: "DNA_SCHEMA_INVALID",
+            message: "Missing dnaWorkspace in READY_TO_PROJECT envelope",
+          },
+        });
+        return true;
+      }
       const lockedDna = lockDna(usePadel ? PADEL_DNA_V1 : envelope.dnaWorkspace);
       ctx.plane.forceSetDna(lockedDna, 1);
       if (usePadel) seedPadelGraph(ctx);
