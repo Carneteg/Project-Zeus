@@ -270,9 +270,9 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Öppen: P3 enligt Master §8/§13. Anmält: RESERVATIONER.json, tests/test_polymorphic_p3_control_plane.py, docs/LESSONS.md.",
+      "lage": "PR #909 öppen: P3 Proposal/CAS. Anmält: RESERVATIONER, tests/test_polymorphic_p3_control_plane.py, docs/LESSONS.md.",
       "gren": "cursor/polymorphic-p3-control-plane-092a",
-      "pr": null
+      "pr": 909
     },
     {
       "id": "cockpit-atgarder-brus-20261119",

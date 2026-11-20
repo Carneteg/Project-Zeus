@@ -1,3 +1,5 @@
+2026-11-20, Polymorphic P3: IntentGatekeeper (AT-03) + PatchControlPlane CAS/idempotens/tmp_ (AT-08–11); deep-clone entity.add så preview inte muterar patch. Smoke: control-plane.smoke.ts.
+
 2026-11-18, Polymorphic P1 (Tobias ja ideko25): Schema Registry + JSON Schema under docs/projekt/polymorphic/src/schema/; strukturvalidering före SemanticCompiler. Nästa P2 auth. RESERVATIONER.byggare är bara claude|codex (Cursor-arbete under samordnaren).
 
 # Lessons ledger
