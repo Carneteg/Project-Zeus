@@ -7,6 +7,7 @@ declare
   gap jsonb := jsonb_build_array(bygg, bygg || '{"nr":2}', agare);
   fel jsonb;
   mall public.zeus_promptmallar;
+  diagnos constant text := 'zeus_spärr: steg 3: kraver ska innehålla heltal för tidigare steg. Ange ägarfrågans nummer i vantar_pa.';
 begin
   select * into strict mall from public.zeus_promptmallar
     where namn = 'projekt_baseline' order by version desc limit 1;
@@ -16,6 +17,10 @@ begin
     raise exception 'Fel mall eller kontrollsumma efter 342';
   end if;
 
+  if public.zeus_projektanalys_nekad_orsak_319(null, 1, 'P0001', diagnos) is distinct from diagnos
+     or public.zeus_projektanalys_nekad_orsak_319(null, 1, 'P0001', diagnos || ' opålitlig text') like '%opålitlig text%' then
+    raise exception '342 tappar en säker diagnos eller släpper igenom opålitlig text';
+  end if;
   perform public.zeus_kort_framtid_kontroll_332(framtid, gap);
   perform public.zeus_kort_framtid_kontroll_332(framtid, jsonb_set(gap, '{2,kraver}', '[]'));
 
@@ -24,7 +29,7 @@ begin
       perform public.zeus_kort_framtid_kontroll_332(framtid, jsonb_set(gap, '{2,kraver}', fel));
       raise exception 'Godtog ogiltigt krav: %', fel using errcode = 'XX000';
     exception when raise_exception then
-      if sqlerrm not like 'zeus_spärr: steg 3: kraver ska innehålla heltal%vantar_pa.' then
+      if sqlerrm is distinct from diagnos then
         raise;
       end if;
     end;

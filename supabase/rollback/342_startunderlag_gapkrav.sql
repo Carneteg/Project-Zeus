@@ -50,12 +50,27 @@ begin
   end loop;
  end loop;
 end $body342$;
+  sanitizer regprocedure := 'public.zeus_projektanalys_nekad_orsak_319(uuid,integer,text,text)'::regprocedure;
+  sanitizer_body text := (select prosrc from pg_catalog.pg_proc where oid = sanitizer);
+  target_sanitizer text;
   latest public.zeus_promptmallar;
   target_prompt text;
 begin
-  if md5(current_body) not in ('4b026bf5ffd4e77c75241c2cc98aaaf7', '119af69716240fe32a71746751f8afff') then
+  if md5(current_body) not in ('edfb9c4d15df321f9c0e779a41ec5a52', '119af69716240fe32a71746751f8afff') then
     raise exception '342: okänd definition för kort startunderlag';
   end if;
+
+  case md5(sanitizer_body)
+    when '347cdda1141487c50b0873b3c06e9eea' then
+      target_sanitizer := replace(sanitizer_body, $fran342$  if p_kod='P0001' and p_meddelande ~ '^zeus_spärr: steg [1-5]: kraver ska innehålla heltal för tidigare steg[.] Ange ägarfrågans nummer i vantar_pa[.]$' then
+    return p_meddelande;
+  end if;
+  -- Fasta 332-orsaker kan visas ordagrant. Modellens text loggas aldrig.$fran342$, $till342$  -- Fasta 332-orsaker kan visas ordagrant. Modellens text loggas aldrig.$till342$);
+    when 'ffa7882631a8e320439ed8c1c1719b6c' then
+      target_sanitizer := sanitizer_body;
+    else
+      raise exception '342: okänd definition för filtrering av rapportfel';
+  end case;
 
   lock table public.zeus_promptmallar in share row exclusive mode;
   select * into latest from public.zeus_promptmallar
@@ -71,6 +86,9 @@ begin
 
   if current_body <> target_body then
     execute replace(pg_get_functiondef(validator), current_body, target_body);
+  end if;
+  if sanitizer_body <> target_sanitizer then
+    execute replace(pg_get_functiondef(sanitizer), sanitizer_body, target_sanitizer);
   end if;
 end
 $kontroll342$;
