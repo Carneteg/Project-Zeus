@@ -6275,6 +6275,9 @@ document.addEventListener('submit',e=>{
 // sidas 24f (paus), 19 (förlopp, budget, scope, höj budget), 21 (produktkrav), 24e (mål), 17
 // (leveranssteg), 24 (Kör bygget igen), 05 (uppdragets budget) och 02 (projektinställningar, här bara
 // läsvy). Byggplanen och byggordrarna (185) läses med zeus_byggplan_lage; planen godkänns i Beslutskön.
+// Mandattillägg (334, K3): basmandatet läses ur zeus_projekt_drift (vyn över zeus_projektmandat, som Sites inte
+// läser direkt enligt sites-access.json) och tilläggen ur zeus_projektmandat_tillagg; ägaren lägger nya handlingar
+// med zeus_projektmandat_tillagg_lagg.
 // Varje källa läses för sig och prövas mot sitt kontrakt (eller en lokal formprövning där kontrakt
 // saknas). En källa som inte kan läsas visas som okänd, aldrig som tom eller 0. Vyn visar aldrig Zeus
 // egna inställningar eller hälsa; inställningarna nedan är de som styr projekten (granskning.*,
@@ -6306,7 +6309,10 @@ const STYR_V3={
  periodSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_leveranssteg_ny_period.response.v1.json","title":"RPC zeus_leveranssteg_ny_period(): svar","description":"Stegets period och status; ny är falskt när perioden redan var öppnad.","type":"object","additionalProperties":false,"required":["steg_id","period","status","ny"],"properties":{"steg_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"period":{"type":"integer","minimum":2},"status":{"enum":["oppen","kvitterad","klar"]},"ny":{"type":"boolean"}}},
  kopplaArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_leveranssteg_koppla_uppdrag.args.v1.json","title":"RPC zeus_leveranssteg_koppla_uppdrag(): koppla ett projektuppdrag till ett automatiskt steg (124)","description":"Ägaren eller workern, aldrig ett agentargument. Uppdraget måste vara ett projektuppdrag (som bara databasen skapar inom mandatet) i stegets projekt. Gäller stegets aktuella period; ett nytt uppdrag kan bara ersätta ett som har misslyckats eller avbrutits.","type":"object","additionalProperties":false,"required":["p_steg","p_task"],"properties":{"p_steg":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_task":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}}},
  kopplaSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_leveranssteg_koppla_uppdrag.response.v1.json","title":"RPC zeus_leveranssteg_koppla_uppdrag(): svar","description":"Kopplingen för perioden; ny är falskt när samma uppdrag redan var kopplat.","type":"object","additionalProperties":false,"required":["steg_id","period","task_id","uppdrag_status","ny"],"properties":{"steg_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"period":{"type":"integer","minimum":1},"task_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"uppdrag_status":{"type":"string"},"ny":{"type":"boolean"}}},
- ubudget:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_uppdrag_budget.row.v1.json","title":"Vy zeus_uppdrag_budget: budget mot förbrukning per uppdrag (055)","description":"Bara läsning, bara ägaren. Bara metadata: inget mål eller resultat. budget_sek är uppdragets budget (standard uppdrag.standardbudget_sek; bara ägaren sätter en egen). forbrukat_sek är växelns faktiska kostnad (klar och fel), reserverat_sek är anrop som pågår, kvar_sek = budget − förbrukat − reserverat. Alla försök (forsok) räknas in. Växeln nekar ett anrop som skulle gå över budgeten (budget_spärr).","type":"object","required":["task_id","status","budget_sek","forbrukat_sek","reserverat_sek","kvar_sek","anrop","forsok","created_at"],"properties":{"task_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"arbetsyta":{"type":["string","null"]},"source":{"type":["string","null"]},"status":{"enum":["pending","claimed","running","waiting_approval","completed","failed","cancelled","done_test"]},"budget_sek":{"type":["number","string"]},"forbrukat_sek":{"type":["number","string"]},"reserverat_sek":{"type":["number","string"]},"kvar_sek":{"type":["number","string"]},"anrop":{"type":"integer","minimum":0},"forsok":{"type":"integer","minimum":0},"created_at":{"type":"string"},"completed_at":{"type":["string","null"]}}}
+ ubudget:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_uppdrag_budget.row.v1.json","title":"Vy zeus_uppdrag_budget: budget mot förbrukning per uppdrag (055)","description":"Bara läsning, bara ägaren. Bara metadata: inget mål eller resultat. budget_sek är uppdragets budget (standard uppdrag.standardbudget_sek; bara ägaren sätter en egen). forbrukat_sek är växelns faktiska kostnad (klar och fel), reserverat_sek är anrop som pågår, kvar_sek = budget − förbrukat − reserverat. Alla försök (forsok) räknas in. Växeln nekar ett anrop som skulle gå över budgeten (budget_spärr).","type":"object","required":["task_id","status","budget_sek","forbrukat_sek","reserverat_sek","kvar_sek","anrop","forsok","created_at"],"properties":{"task_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"arbetsyta":{"type":["string","null"]},"source":{"type":["string","null"]},"status":{"enum":["pending","claimed","running","waiting_approval","completed","failed","cancelled","done_test"]},"budget_sek":{"type":["number","string"]},"forbrukat_sek":{"type":["number","string"]},"reserverat_sek":{"type":["number","string"]},"kvar_sek":{"type":["number","string"]},"anrop":{"type":"integer","minimum":0},"forsok":{"type":"integer","minimum":0},"created_at":{"type":"string"},"completed_at":{"type":["string","null"]}}},
+ tillagg:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_projektmandat_tillagg.row.v1.json","title":"Tabell zeus_projektmandat_tillagg: ägarens mandattillägg (334)","description":"Bara ägaren läser (RLS is_admin). En rad per tillägg: nya handlingar för ett projekt utöver basmandatet i zeus_projektmandat. Skrivs bara av zeus_projektmandat_tillagg_lagg (bara INSERT); raderna ändras eller tas aldrig bort. zeus_projekt_mandat_tillater läser basmandatet och tilläggen. Sites: filter project_id, order godkand_at desc.","type":"object","required":["id","project_id","mandat","kommentar","skapad_av","godkand_at"],"properties":{"id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"mandat":{"type":"array","minItems":1,"items":{"enum":["publicera","organiskt","annonser","salja"]}},"kommentar":{"type":["string","null"],"maxLength":2000},"skapad_av":{"type":"string"},"godkand_at":{"type":"string","format":"date-time"}}},
+ tillaggArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projektmandat_tillagg_lagg.args.v1.json","title":"RPC zeus_projektmandat_tillagg_lagg(): ägaren lägger ett mandattillägg (334)","description":"Bara ägaren (is_admin). Nya handlingar läggs till projektets mandat som en egen rad i zeus_projektmandat_tillagg, som bara tar INSERT. Basmandatet och budgeten ändras aldrig. Projektet måste ha ett basmandat, och annonser kräver att basmandatets annonsbudget är över 0 kr. Kommentaren trimmas i databasen; tom blir null. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_projekt","p_mandat"],"properties":{"p_projekt":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_mandat":{"type":"array","minItems":1,"maxItems":4,"uniqueItems":true,"items":{"enum":["publicera","organiskt","annonser","salja"]}},"p_kommentar":{"type":["string","null"],"minLength":1,"maxLength":2000}}},
+ tillaggSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projektmandat_tillagg_lagg.response.v1.json","title":"RPC zeus_projektmandat_tillagg_lagg(): svar","description":"Det sparade tillägget: radens id, projektet och handlingarna som lades till (334).","type":"object","additionalProperties":false,"required":["id","project_id","mandat"],"properties":{"id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"mandat":{"type":"array","minItems":1,"items":{"enum":["publicera","organiskt","annonser","salja"]}}}}
 };
 // zeus_projektmal_satt har inget svarskontrakt; funktionen (171) svarar med projektet och det sparade målet.
 const STYR_MAL_SVAR={type:'object',required:['project_id','mal','enhet','kalla'],properties:{project_id:{type:'string'},mal:{type:['number','null']},enhet:{enum:['betalda_kop','anvandare','besokare','annat',null]},kalla:{enum:['stripe','besok',null]}}};
@@ -6325,6 +6331,8 @@ const STYR_PLAN_STATUS={forslag:['Förslag, väntar på ditt ja','hog'],godkand:
 const STYR_ORDER_STATUS={planerad:['Planerad',''],byggs:['Byggs','projekt'],granskas:['Granskas','hog'],godkand:['Godkänd','projekt'],underkand:['Underkänd','fel'],stoppad:['Stoppad','fel']};
 const STYR_INST_PREFIX=['granskning.','bygge.','projekt.'];
 const STYR_UPPDRAG_MAX=500,STYR_UPPDRAG_BUDGET_MAX=500;
+// De fyra handlingar ett mandattillägg får innehålla (334), i den ordning de visas och skickas.
+const STYR_TILLAGG_HANDLINGAR=['publicera','organiskt','annonser','salja'],STYR_TILLAGG_MAX=100;
 const styrUuid=v=>typeof v==='string'&&PF_UUID.test(v);
 
 // ---- lokal formprövning där kontrakt saknas (agent_tasks, zeus_byggplan_lage) ----
@@ -6391,6 +6399,15 @@ function styrInstVarde(r){
  return String(typeof v==='object'?JSON.stringify(v):v)+(r.enhet?' '+r.enhet:'');
 }
 const styrRader=text=>String(text??'').split('\n').map(x=>x.trim()).filter(Boolean);
+// Gällande handlingar (334): basmandatet och ägarens tillägg, som Map från handling till var den kom ifrån
+// (det äldsta beslutet). null när basmandatet eller tilläggen är okända, så att inget visas som givet på gissning.
+function styrGivnaHandlingar(drift,tillagg){
+ if(!drift||!Array.isArray(drift.mandat)||!Array.isArray(tillagg))return null;
+ const ut=new Map(drift.mandat.map(h=>[h,'basmandatet']));
+ for(const t of [...tillagg].sort((a,b)=>String(a.godkand_at).localeCompare(String(b.godkand_at))))
+  for(const h of t.mandat)if(!ut.has(h))ut.set(h,'tillägg '+tid(t.godkand_at));
+ return ut;
+}
 
 // ---- läsning: varje källa för sig ----
 async function styrLasVy(namn,schema,bygg){
@@ -6401,7 +6418,7 @@ async function styrLasVy(namn,schema,bygg){
 const styrEn=d=>d[0]||null;
 async function lasStyrning(pid){
  const egen=q=>q.eq('project_id',pid);
- const [version,projekt,forlopp,infra,drift,mal,krav,steg,utf,mtid,uppdrag,plan,inst]=await Promise.all([
+ const [version,projekt,forlopp,infra,drift,mal,krav,steg,utf,mtid,uppdrag,plan,inst,tillagg]=await Promise.all([
   las(async()=>{const {data,error}=await sb.rpc('zeus_contract_version');return !error&&schemaCheck(V3_NYCKEL.version,data)&&['nycklar','arbetsytor','vaxel','installningar'].every(k=>data[k]===2);}),
   las(async()=>{const d=await lasTabell(sb.from('board_projects').select('*').eq('id',pid).limit(1),'Projektet');if(!d.every(pfArProjekt))throw new Error('Projektet har oväntad form');return styrEn(d);}),
   las(async()=>styrEn(await lasVy('zeus_projekt_forlopp',PF_V3.forlopp,q=>egen(q).limit(1)))),
@@ -6423,6 +6440,12 @@ async function lasStyrning(pid){
    const d=await lasTabell(sb.from('zeus_installningar').select('*').or(STYR_INST_PREFIX.map(p=>'nyckel.like.'+p+'*').join(',')).order('nyckel'),'Projektinställningarna');
    if(d.some(r=>!schemaCheck(DRIFT_V3.installning,r)))throw new Error('Projektinställningarna följer inte kontraktet');
    return d.filter(r=>STYR_INST_PREFIX.some(p=>r.nyckel.startsWith(p)));
+  }),
+  // Ägarens mandattillägg (334), nyaste först. RLS släpper bara fram dem för ägaren.
+  las(async()=>{
+   const d=await lasVy('zeus_projektmandat_tillagg',STYR_V3.tillagg,q=>egen(q).order('godkand_at',{ascending:false}).limit(STYR_TILLAGG_MAX));
+   if(d.some(r=>r.project_id!==pid))throw new Error('Mandattilläggen gäller ett annat projekt');
+   return d;
   })
  ]);
  // Felkön och uppdragens budget läses för just projektets uppdrag, i alla arbetsytor.
@@ -6433,7 +6456,7 @@ async function lasStyrning(pid){
  const budgetIds=rader.filter(t=>STYR_AKTIV.includes(t.status)||t.status==='failed'&&t.i_felko===true).map(t=>t.id).slice(0,100);
  const ubudget=uppdrag.fel?{fel:'Projektets uppdrag kunde inte läsas, så uppdragens budget är okänd'}
   :budgetIds.length?await las(()=>lasVy('zeus_uppdrag_budget',STYR_V3.ubudget,q=>q.in('task_id',budgetIds).limit(100))):{data:[]};
- return {pid,version,projekt,forlopp,infra,drift,mal,krav,steg,utf,mtid,uppdrag,felko,ubudget,plan,inst};
+ return {pid,version,projekt,forlopp,infra,drift,mal,krav,steg,utf,mtid,uppdrag,felko,ubudget,plan,inst,tillagg};
 }
 // ---------- v3: Styrning → visning ----------
 // Varje sektion ritas ur sin egen källa. Formulär ligger i <details>, så att omritningen var 20:e
@@ -6657,16 +6680,56 @@ function styrKravHtml(d){
   +'<div class="rad"><button type="submit" class="primar"'+styrAv()+'>Spara produktkrav</button></div></form></details></section>';
 }
 
-// ---- mandat (02, zeus_projekt_drift) och projektinställningar (läsvy) ----
+// ---- mandat (02, zeus_projekt_drift), mandattillägg (334) och projektinställningar (läsvy) ----
 function styrMandatHtml(d){
  if(d.drift.fel)return styrOkand('Mandat och budget per post',d.drift.fel+'; mandatet är okänt','styrMandat');
  const r=d.drift.data;
  if(!r)return '<section class="kort" id="styrMandat"><h2>Mandat och budget per post</h2><p class="dampad">Projektet har inget godkänt mandat i drift ännu. Mandat och budget sätts när du godkänner idén.</p></section>';
  const post=(namn,anvant,budget,ord)=>'<div><span>'+esc(namn)+'</span><b class="num">'+(anvant===undefined?kr(budget):kr(anvant)+' '+ord+' '+kr(budget))+'</b></div>';
- return '<section class="kort" id="styrMandat"><h2>Mandat och budget per post</h2><p class="dampad">Mandatet låstes när du godkände idén och kan inte ändras i efterhand. Byggbudgeten höjs under Förlopp och budget.</p>'
-  +'<div class="rad">'+(r.mandat.length?r.mandat.map(m=>'<span class="chip projekt">'+esc(STYR_MANDAT[m]||m)+'</span>').join(''):'<span class="dampad">Inget mandat registrerat: Zeus får inga externa handlingar.</span>')+'</div>'
+ const tillagg=d.tillagg?.fel?null:d.tillagg?.data||null;
+ const utanBas=tillagg===null?'Basmandatet har inga handlingar. Mandattilläggen är okända.':tillagg.length?'Basmandatet har inga handlingar. Handlingarna kommer från mandattilläggen nedan.':'Inget mandat registrerat: Zeus får inga externa handlingar.';
+ return '<section class="kort" id="styrMandat"><h2>Mandat och budget per post</h2><p class="dampad">Basmandatet låstes när du godkände idén och ändras aldrig. Fler handlingar läggs till som mandattillägg nedan. Byggbudgeten höjs under Förlopp och budget.</p>'
+  +'<div class="rad">'+(r.mandat.length?r.mandat.map(m=>'<span class="chip projekt">'+esc(STYR_MANDAT[m]||m)+'</span>').join(''):'<span class="dampad">'+esc(utanBas)+'</span>')+'</div>'
   +'<div class="kund-tal styr-poster">'+post('Bygge',r.forbrukat_bygge_sek??0,r.budget_bygge_sek,'av')+post('Utskick',r.forbrukat_utskick_sek,r.budget_utskick_sek,'av')+post('Annonser bokade',r.bokat_annonser_sek,r.budget_annonser_sek,'av')+post('Verktyg',undefined,r.budget_verktyg_sek)+'</div>'
   +'<h3>Stoppvillkor</h3><p>'+esc(r.stoppvillkor||'Inget stoppvillkor registrerat.')+'</p></section>';
+}
+// Ägarens knapp för nya handlingar (334, K3). Basmandatet och budgeten ändras aldrig. En handling som redan finns
+// visas som given, annonser förklaras (kräver annonsbudget i basmandatet) och inget är förvalt. Okänt basmandat
+// eller okända tillägg ger ingen knapp.
+function styrTillaggHtml(d){
+ if(d.drift.fel)return styrOkand('Mandattillägg',d.drift.fel+'; basmandatet är okänt, så inget tillägg kan läggas här','styrTillagg');
+ if(!d.tillagg||d.tillagg.fel)return styrOkand('Mandattillägg',(d.tillagg?.fel||'tilläggen lästes inte')+'; tilläggen är okända, inte tomma','styrTillagg');
+ const r=d.drift.data,rader=d.tillagg.data,p=d.projekt.data;
+ let h='<section class="kort" id="styrTillagg"><h2>Mandattillägg</h2>';
+ if(!r)return h+'<p class="dampad">Projektet har inget basmandat i drift. Ett tillägg kräver basmandatet, så databasen nekar det tills det finns.</p></section>';
+ const givna=styrGivnaHandlingar(r,rader);
+ // Kontraktet kräver listor, men ett oväntat svar ska ge okänt läge och ingen knapp, inte ett fel i vyn.
+ if(!givna)return styrOkand('Mandattillägg','basmandatet eller tilläggen kom inte som listor; handlingarna är okända','styrTillagg');
+ // Läsningen tar de senaste STYR_TILLAGG_MAX tilläggen. Når den gränsen kan äldre tillägg saknas, och då kan
+ // handlingarna inte räknas: ingen knapp, så att inget redan givet visas som nytt.
+ if(rader.length>=STYR_TILLAGG_MAX)return styrOkand('Mandattillägg','projektet har minst '+STYR_TILLAGG_MAX+' tillägg och alla kan inte läsas här; handlingarna är okända','styrTillagg');
+ h+='<p class="dampad">Ett tillägg ger projektet fler handlingar som ett eget beslut. Det kan inte ändras eller tas bort, och basmandatet och budgeten ändras inte. Mandatkontrollen i databasen läser tillägget direkt; budget, nödstopp och övriga grindar gäller som förut.</p>'
+  +'<p>Gällande handlingar: '+(givna.size?[...givna.keys()].map(m=>'<span class="chip projekt">'+esc(STYR_MANDAT[m]||m)+'</span>').join(' '):'<span class="dampad">inga. Zeus får inga externa handlingar i projektet.</span>')+'</p>'
+  +(p&&p.status!=='aktiv'?'<p class="styr-not" role="status">Projektet är inte aktivt. Ett tillägg sparas, men mandatkontrollen ger inga handlingar förrän projektet är återstartat.</p>':'')
+  +(rader.length?'<h3>Tillägg · '+rader.length+'</h3><ul class="styr-tillagg">'+rader.map(t=>'<li><b>'+esc(t.mandat.map(m=>STYR_MANDAT[m]||m).join(', '))+'</b> <span class="dampad">'+esc(tid(t.godkand_at))+(t.kommentar?' · '+esc(t.kommentar):'')+'</span></li>').join('')+'</ul>'
+   :'<p class="dampad">Inga tillägg ännu.</p>');
+ const ab=r.budget_annonser_sek==null?null:Number(r.budget_annonser_sek),utanAnnonsbudget=ab!==null&&!(ab>0);
+ const valbara=STYR_TILLAGG_HANDLINGAR.filter(m=>!givna.has(m)&&!(m==='annonser'&&utanAnnonsbudget));
+ const kryss=STYR_TILLAGG_HANDLINGAR.map(m=>{
+  const namn='<b>'+esc(STYR_MANDAT[m])+'</b>';
+  if(givna.has(m))return '<label><input type="checkbox" disabled> <span>'+namn+' <span class="chip projekt">redan givet</span> <span class="dampad">'+esc(givna.get(m))+'</span></span></label>';
+  if(m==='annonser'){
+   const text='Kräver annonsbudget i basmandatet. '+(ab===null?'Annonsbudgeten är okänd; databasen prövar den när du lägger till.':utanAnnonsbudget?'Basmandatets annonsbudget är 0 kr, så databasen nekar annonser.':'Basmandatets annonsbudget är '+kr(ab)+'.');
+   return '<label><input type="checkbox" name="mandat" value="annonser"'+(utanAnnonsbudget?' disabled':'')+'> <span>'+namn+' <span class="dampad">'+esc(text)+'</span></span></label>';
+  }
+  return '<label><input type="checkbox" name="mandat" value="'+m+'"> <span>'+namn+'</span></label>';
+ }).join('');
+ if(!valbara.length)return h+'<div class="arbetsytor" role="group" aria-label="Handlingar">'+kryss+'</div><p class="dampad">Inga fler handlingar kan läggas till.</p></section>';
+ return h+'<details data-styr-details="tillagg"><summary>Lägg till mandat</summary><form class="formular styr-form" data-styr-form="tillagg" data-styr-projekt="'+esc(r.project_id)+'">'
+  +'<p class="dampad">Kryssa i det Zeus ska få göra i projektet. Inget är förvalt, och du får bekräfta innan något sparas.</p>'
+  +'<div class="arbetsytor" role="group" aria-label="Handlingar att lägga till">'+kryss+'</div>'
+  +'<label>Kommentar (valfri, högst 2 000 tecken)<textarea name="kommentar" maxlength="2000" rows="2"></textarea></label>'
+  +'<div class="rad"><button type="submit" class="primar"'+styrAv()+'>Lägg till mandat</button></div></form></details></section>';
 }
 function styrInstHtml(d){
  if(d.inst.fel)return styrOkand('Projektinställningar',d.inst.fel,'styrInst');
@@ -6678,7 +6741,7 @@ function styrInstHtml(d){
 function ritaStyrning(d){
  const h=styrHuvud(d);
  if(d.projekt.fel||!d.projekt.data)return h;
- return h+styrMalHtml(d)+'<section id="styrFasgrind"></section><section class="kort" id="styrTidslinje"></section>'+styrForloppHtml(d)+styrFastnadeHtml(d)+styrUppdragBudgetHtml(d)+styrPlanHtml(d)+styrStegHtml(d)+styrKravHtml(d)+styrMandatHtml(d)+styrInstHtml(d);
+ return h+styrMalHtml(d)+'<section id="styrFasgrind"></section><section class="kort" id="styrTidslinje"></section>'+styrForloppHtml(d)+styrFastnadeHtml(d)+styrUppdragBudgetHtml(d)+styrPlanHtml(d)+styrStegHtml(d)+styrKravHtml(d)+styrMandatHtml(d)+styrTillaggHtml(d)+styrInstHtml(d);
 }
 // Fasgrinden och tidslinjen byggs av andra delar (53, 53b); sektionerna ritas av dem när funktionerna finns.
 async function styrRita(){
@@ -6714,6 +6777,9 @@ const styrTalVarde=v=>v===''?NaN:Number(String(v).replace(/\s/g,'').replace(',',
 function styrMeddela(t){styrMeddelande=t;const s=$('styrStatus');if(s)s.textContent=t;}
 // Bara det projekt som visas kan ändras, och bara när vyn inte är låst.
 const styrVisat=()=>styrKan()&&styrData.projekt.data&&styrData.projekt.data.id===styrData.pid?styrData.pid:null;
+// Visas Styrning för projektet fortfarande? Byter ägaren projekt eller vy medan ett anrop pågår ska svaret varken
+// läsa om det gamla projektet i den nya vyn eller skriva i dess statusrad (samma mönster som blVisas i 59f).
+const styrVisasFor=pid=>(!aktuellRutt||aktuellRutt.id==='projekt/styrning')&&(!valtProjekt||valtProjekt===pid);
 const styrSteg=id=>styrData?.steg?.data?.find(s=>s.steg_id===id)||null;
 // Ett anrop utan bekräftelsefråga. Returnerar {data} när svaret är bekräftat, {sparr} vid databasens spärr.
 // Kastar när svaret inte kan bekräftas.
@@ -6729,12 +6795,19 @@ async function styrSkriv({rpc,args,argsSchema,svarSchema,kontroll,fraga,klart}){
  if(!confirm(fraga))return false;
  styrUpptagen=true;styrMeddela('Skickar…');
  let ok=false;
+ // Svaret gäller alltid projektet pid. Visas ett annat projekt eller en annan vy när det kommer, går beskedet
+ // bara som en toast; den vyn ritas om med sina egna data. Ett obekräftat svar låser ändå alla vyer.
+ const besked=(t,ocksaToast)=>{if(styrVisasFor(pid)){styrMeddela(t);if(ocksaToast)toast(t);}else toast(t);};
  try{
   const r=await styrAnrop(rpc,args,d=>schemaCheck(svarSchema,d)&&kontroll(d));
-  if(r.sparr){styrMeddela(r.sparr);return false;}
-  styrMeddela(typeof klart==='function'?klart(r.data):klart);toast(styrMeddelande);ok=true;return true;
- }catch{styrOsaker=true;styrMeddela(STYR_OBEKRAFTAT);return false;}
- finally{styrUpptagen=false;if(ok)await vyStyrning(pid);else await styrRita();}
+  if(r.sparr){besked(r.sparr,false);return false;}
+  besked(typeof klart==='function'?klart(r.data):klart,true);ok=true;return true;
+ }catch{styrOsaker=true;besked(STYR_OBEKRAFTAT,false);if(!styrVisasFor(pid))styrMeddelande=STYR_OBEKRAFTAT;return false;}
+ finally{
+  styrUpptagen=false;
+  if(styrVisasFor(pid)){if(ok)await vyStyrning(pid);else await styrRita();}
+  else if(styrData&&styrVisasFor(styrData.pid))await styrRita();
+ }
 }
 
 // ---- paus och återstart (24f, 02 projectPause) ----
@@ -6792,6 +6865,29 @@ async function styrKrav(form){
  return styrSkriv({rpc:'zeus_projekt_satt_produktkrav',args,argsSchema:STYR_V3.kravArgs,svarSchema:STYR_V3.kravSvar,kontroll:d=>d.project_id===pid,
   fraga:'Spara '+args.p_bestallda.length+' beställda krav, '+args.p_acceptans.length+' acceptanspunkter och '+args.p_forslag.length+' förslag för projektet? Mandatets låsta kriterier ändras inte.',
   klart:d=>d.ny?'Produktkraven är sparade som version '+d.version+'. De följer med från nästa bygguppdrag.':'Inget ändrades: samma krav finns redan som version '+d.version+'.'});
+}
+// ---- mandattillägg (334, K3) ----
+// Ägarens knapp: nya handlingar för det visade projektet. Minst en handling krävs, bara de fyra som tillägget tar,
+// i fast ordning och utan dubbletter. Databasen nekar utan basmandat och nekar annonser utan annonsbudget; spärren
+// visas som den är. Svaret räknas bara när det nämner samma projekt och samma handlingar; därefter läses vyn om.
+async function styrTillagg(form){
+ const pid=styrVisat(),r=styrData?.drift?.data;
+ if(!pid||!r||r.project_id!==pid||!styrData?.tillagg||styrData.tillagg.fel||!Array.isArray(styrData.tillagg.data)||styrData.tillagg.data.length>=STYR_TILLAGG_MAX)return false;
+ // Formuläret bär projektet det ritades för. Byter ägaren projekt medan vyn laddas kan ett gammalt formulär synas;
+ // ett tillägg kan inte tas bort, så det skickas bara för just det projektet.
+ if(form.dataset?.styrProjekt!==pid){styrMeddela('Formuläret hör till ett annat projekt. Ladda om sidan och försök igen.');return false;}
+ const valda=[...(form.querySelectorAll?.('[name="mandat"]:checked')||[])].map(c=>String(c.value));
+ if(valda.some(v=>!STYR_TILLAGG_HANDLINGAR.includes(v))){styrMeddela('Bara publicera, organiskt, annonser och sälja kan läggas till.');return false;}
+ const mandat=STYR_TILLAGG_HANDLINGAR.filter(h=>valda.includes(h));
+ if(!mandat.length){styrMeddela('Välj minst en handling.');return false;}
+ const kommentar=styrVarde(form,'kommentar');
+ const args={p_projekt:pid,p_mandat:mandat,p_kommentar:kommentar||null};
+ if(!utvGiltig(STYR_V3.tillaggArgs,args)){styrMeddela('Kommentaren får vara högst 2 000 tecken.');return false;}
+ const namn=mandat.map(h=>STYR_MANDAT[h]).join(', ');
+ return styrSkriv({rpc:'zeus_projektmandat_tillagg_lagg',args,argsSchema:STYR_V3.tillaggArgs,svarSchema:STYR_V3.tillaggSvar,
+  kontroll:d=>d.project_id===pid&&d.mandat.length===mandat.length&&d.mandat.every((h,i)=>h===mandat[i]),
+  fraga:'Ge '+(styrData.projekt.data.name||'projektet')+' mandat att: '+namn+'?\nTillägget sparas som ett eget beslut och kan inte ändras eller tas bort. Basmandatet och budgeten ändras inte.'+(kommentar?'\nKommentar: '+kommentar:''),
+  klart:'Mandatet är tillagt: '+namn+'.'});
 }
 // ---- fastnade uppdrag: Kör igen och höj uppdragets budget (24, 05) ----
 function styrFastnat(id){
@@ -6916,6 +7012,7 @@ async function styrFormular(form){
  if(typ==='hoj')return styrHoj(form);
  if(typ==='scope')return styrScope(form);
  if(typ==='krav')return styrKrav(form);
+ if(typ==='tillagg')return styrTillagg(form);
  if(typ==='ubudget')return styrUppdragBudget(form);
  if(['besluta','anta','komplettera','kvittera','verifiera','koppla'].includes(typ))return styrStegSkriv(form);
  return false;
