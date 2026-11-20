@@ -43,7 +43,7 @@ MD5_335 = {
     "MD5_HINDER": "676f13a02ec591f453559281286b1573",
     "MD5_FRAGA": "34edbcc7a4d7676f9347d6ded7d36897",
     "MD5_BEHOVS": "a9588a3c47b45c88953fe361e5a1b2f5",
-    "MD5_SJALVTEST": "4a1cc7214bf23ff873a04b064fea9a00",
+    "MD5_SJALVTEST": "964ce76f9d3cbbdfbb069a908cf9c1ff",
 }
 NYA = ("zeus_kvitto_startvag_kandidater_335(text)", "zeus_kvitto_startvag_skriva_335(text)",
        "zeus_utredning_kontrollprov_behovs_335(jsonb)", "zeus_utredning_kontrollprov_hinder_335(jsonb)",
@@ -280,9 +280,11 @@ class Migration335(unittest.TestCase):
         self.assertIn("0,15 kr per dygn", status["driftordning"]["335"], "L2b: kvotomförsöken och värsta fallet")
         self.assertIn("Driftnot: ett sådant fel prövas om var tionde minut", status["driftordning"]["335"])
         self.assertIn("upp till tre gånger per dygn och kort", status["driftordning"]["335"])
-        # Ägarens drift-ja (2026-11-18) är bundet till filernas sha256: ändras en fil gäller ja:t inte den nya.
+        # Ägarens drift-ja (2026-11-20, efter rättningen av fall 8; ersätter ja:t 2026-11-18) är bundet till filernas
+        # sha256: ändras en fil gäller ja:t inte den nya.
         ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))["migrationer"]["335"]
-        self.assertEqual(ja["citat"], "888 du har mitt drift ja")
+        self.assertEqual(ja["citat"], "ja 335")
+        self.assertEqual(ja["ersatter_sql_sha256"], "8b4bd9c8276b09f8043e42440e2a0dfe00995a4ffab41fea1ae2df18d40e3197")
         self.assertEqual(ja["sql_sha256"], hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest())
         self.assertEqual(ja["rollback_sha256"], hashlib.sha256((ROOT / "supabase/rollback" / MIG_NAMN).read_bytes()).hexdigest())
 

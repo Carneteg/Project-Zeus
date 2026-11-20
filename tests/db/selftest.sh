@@ -303,6 +303,7 @@ m332=""
 m333=""
 m335=""
 m338=""
+m339=""
 m340=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -359,6 +360,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "335_kontrollprov_skriva.sql" ]; then m335="$f"; continue; fi
   # 338 prövas efter 333 och 332 i 333:s kastbara kopia.
   if [ "$(basename "$f")" = "338_nattprov_fixturer.sql" ]; then m338="$f"; continue; fi
+  # 339 (en stoppad del stoppar aldrig ett projekt tyst) ersätter 332:s zeus_moln_nasta_bygge och kräver 333; den prövas
+  # sist, i en kastbar kopia med 303, 319, 325, 326, 328, 330, 332 och 333 som i drift (tests/db/stopp_339.sh).
+  if [ "$(basename "$f")" = "339_stopp_aldrig_tyst.sql" ]; then m339="$f"; continue; fi
   # 340 (utredningens mål utan hakparentesmärkningar och svepets felhantering per ärende) ersätter 261:s mål och 269:s
   # svep, och dess självtest kör 306:s; den prövas sist, i en kastbar kopia av den färdiga kedjan, med 335 före och efter
   # (tests/db/utredning_markering_340.sh).
@@ -2223,6 +2227,15 @@ parallella="$parallella 328:$!"
 parallella_klara
 if [ -z "$m332" ]; then echo "332 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/kort_startunderlag_332.sh" "$DB"; then echo "prov 332 misslyckades" >&2; fail=1; fi
+# 339: en stoppad del stoppar aldrig ett projekt tyst. I en kastbar kopia med 303, 319, 325, 326, 328, 330, 332 och 333 som i
+# drift: driftens fyra källor, en fixtur som efterliknar driftens stopp (före 339: ingen order och ingen ny fråga), stopp
+# vid en okänd källa, 339 två gånger (självtestet 11/11, inga nya röda i de berörda sviterna), efter-provet (utdelningen och
+# projektläget, hinder, tillfälligt hinder, ärendevägen, ägarens svar, tekniskt fel, försök med en annan modellfamilj,
+# frågor, idempotens, oberoende del, stillastående och nödstopp), två svep samtidigt, mutationer (fyra åt gången, med de
+# berörda sviterna), återställningen med psql -1 på data, återställningen igen och 339 igen (tests/db/stopp_339.sh).
+if [ -z "$m339" ] || [ -z "$m303" ] || [ -z "$m319" ] || [ -z "$m325" ] || [ -z "$m326" ] || [ -z "$m328" ] || [ -z "$m333" ]; then
+  echo "339, 303, 319, 325, 326, 328 eller 333 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/stopp_339.sh" "$DB" "$m303" "$m319" "$m325" "$m326" "$m328" "$m333"; then echo "prov 339 misslyckades" >&2; fail=1; fi
 # 340: utredningens mål citerar ärendet utan hakparentesmärkningar, och ett ärende som felar stoppar inte svepet (rött i
 # drift 2026-11-20: 306 1/10). I en kastbar kopia av den färdiga kedjan: driftens källor, reproduktionen före 340 (svepet
 # faller på [RÅD och [SYSTEMKARTA], 306 1/10), stopp vid okänd källa och ändrad ACL, 340 två gånger med självtestet 6/6
