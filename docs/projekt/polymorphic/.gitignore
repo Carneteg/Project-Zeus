@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-client/
+.poly-data/
+.vite/
+.DS_Store
+demo/node_modules/
+demo/dist/
+*.tmp
