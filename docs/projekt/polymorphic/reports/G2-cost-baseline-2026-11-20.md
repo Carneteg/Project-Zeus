@@ -22,14 +22,14 @@ Mock/local stack. Not a commercial claim. Keyed LLM cost is separate (BK-C).
     }
   ],
   "ledger": {
-    "entries": 26,
-    "tokensIn": 2080,
-    "tokensOut": 3419,
+    "entries": 6,
+    "tokensIn": 480,
+    "tokensOut": 789,
     "milliOre": 0,
     "byCategory": {
       "G": {
-        "tokensIn": 2080,
-        "tokensOut": 3419,
+        "tokensIn": 480,
+        "tokensOut": 789,
         "milliOre": 0
       },
       "B": {
@@ -48,7 +48,7 @@ Mock/local stack. Not a commercial claim. Keyed LLM cost is separate (BK-C).
         "milliOre": 0
       }
     },
-    "contentHash": "sha256:e8f362608c502554c3015a7b8298caf14b19be5ffcf9872b3e4403ffe0078f20"
+    "contentHash": "sha256:d100b576994099697db3aa0465a8f7897047dac8b1a9887f443b0638047c5e62"
   },
   "forbiddenDiff": {
     "exit": "ok",

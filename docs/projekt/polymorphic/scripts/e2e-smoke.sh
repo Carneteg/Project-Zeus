@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-PORT="${POLY_API_PORT:-8799}"
+PORT="${POLY_API_PORT:-$((18000 + RANDOM % 1000))}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 POLY_API_PORT="$PORT" POLY_DURABLE=memory npx tsx src/server/hosted.ts >/tmp/poly-e2e-api.log 2>&1 &
@@ -21,4 +21,9 @@ npx tsx src/g2/forbidden-diff-cli.ts --port "$PORT"
 npx tsx src/g2/cost-baseline-cli.ts --port "$PORT"
 npx tsx src/g3/offers.smoke.ts
 npx tsx src/g3/partner-funnel.smoke.ts
+# session revoke
+SID=$(curl -sf -X POST "http://127.0.0.1:$PORT/workspaces/ws_demo/sessions/demo-admin" | python3 -c 'import sys,json; print(json.load(sys.stdin)["principal"]["sessionId"])')
+curl -sf -X POST "http://127.0.0.1:$PORT/workspaces/ws_demo/sessions/revoke" -H "authorization: Bearer $SID" | grep -q '"revoked": true'
+CODE=$(curl -s -o /dev/null -w '%{http_code}' -H "authorization: Bearer $SID" "http://127.0.0.1:$PORT/workspaces/ws_demo/sessions/me")
+test "$CODE" = "401"
 echo e2e-smoke OK

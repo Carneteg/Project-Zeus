@@ -317,6 +317,21 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
         return;
       }
 
+      if (url.pathname === `/workspaces/${ws}/sessions/revoke` && method === "POST") {
+        const auth = req.headers.authorization ?? "";
+        const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+        if (!token) {
+          send(res, 401, { error: { code: "AUTH_REQUIRED", message: "Bearer sessionId required" } });
+          return;
+        }
+        const ok = ctx.sessions.revoke(token);
+        send(res, ok ? 200 : 404, {
+          revoked: ok,
+          note: "Server-side revoke only; client token becomes dead.",
+        });
+        return;
+      }
+
       if (url.pathname === `/workspaces/${ws}/graph-store` && method === "GET") {
         send(res, 200, {
           kind: process.env.POLY_GRAPH_STORE ?? "file-via-durable",
@@ -353,10 +368,12 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
 }
 
 async function main() {
-  const ctx = createApiContext();
+  const ctx = createApiContext(process.env.POLY_DATA_DIR);
   const api = createHttpServer(ctx, Number(process.env.POLY_API_PORT ?? 8787));
   await api.listen();
-  console.log(`Polymorphic HTTP API on http://127.0.0.1:${api.port}`);
+  console.log(
+    `Polymorphic HTTP API on http://127.0.0.1:${api.port} data=${process.env.POLY_DATA_DIR ?? "default"}`,
+  );
 }
 
 const isDirect =
