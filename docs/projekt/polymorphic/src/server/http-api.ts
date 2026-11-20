@@ -1,10 +1,12 @@
 /**
  * N1 — HTTP Client API surface (Master §8.2) + /health/live|/ready.
+ * Single-Genesis: GET /health + POST /api/intent|/api/patch/* (guide §1 rule 2).
  * Sample-data / local durable store. No Zeus Supabase. No secrets in responses.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { DNAPatch } from "../schema/dna-schema";
 import { IntentGatekeeper } from "../control-plane/proposal";
-import { PatchControlPlane } from "../control-plane/patch-control-plane";
+import { PatchControlError, PatchControlPlane } from "../control-plane/patch-control-plane";
 import { RevisionStore } from "../control-plane/revision-store";
 import { IntentGateway } from "../gateway/intent-gateway";
 import { createLlmProvider, type LlmProvider } from "../gateway/llm-provider";
@@ -18,6 +20,13 @@ import { OfferBook } from "../g3/offers";
 import { PartnerIntake } from "../g3/partner-intake";
 import { SessionStore } from "../auth/session-store";
 import { demoDna } from "../../demo/lab-dna";
+import {
+  clarifyingFromOutcome,
+  emptyTelemetry,
+  intentShouldClarify,
+  lockDna,
+  readyEnvelope,
+} from "./single-genesis";
 
 export interface ApiContext {
   plane: PatchControlPlane;
@@ -34,10 +43,17 @@ export interface ApiContext {
   partners: PartnerIntake;
   sessions: SessionStore;
   workspaceId: string;
+  /** Single-Genesis lock (true after first READY_TO_PROJECT or demo boot). */
+  genesisLocked: boolean;
 }
 
-export function createApiContext(dataDir?: string): ApiContext {
-  const dna0 = demoDna();
+export function createApiContext(
+  dataDir?: string,
+  opts?: { genesisOpen?: boolean },
+): ApiContext {
+  const genesisOpen =
+    opts?.genesisOpen === true || process.env.POLY_GENESIS === "open";
+  const dna0 = genesisOpen ? demoDna() : lockDna(demoDna());
   const plane = new PatchControlPlane(dna0);
   const revisions = new RevisionStore(dna0, "api");
   const gatekeeper = new IntentGatekeeper(() => plane.getActiveRevision().revision);
@@ -76,6 +92,8 @@ export function createApiContext(dataDir?: string): ApiContext {
     partners: new PartnerIntake(),
     sessions: new SessionStore(),
     workspaceId: "ws_demo",
+    // Demo lab boots locked; POLY_GENESIS=open proves first-project-then-lock.
+    genesisLocked: !genesisOpen,
   };
 }
 
@@ -114,14 +132,219 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
     }
 
     try {
+      // Guide-compatible health (genesisLocked + revision).
+      if (url.pathname === "/health" && method === "GET") {
+        const rev = ctx.plane.getActiveRevision();
+        send(res, 200, {
+          status: "ok",
+          genesisLocked: ctx.genesisLocked,
+          revision: rev.revision,
+        });
+        return;
+      }
       if (url.pathname === "/health/live" && method === "GET") {
         const r = ctx.health.live();
-        send(res, r.status, r.body);
+        send(res, r.status, {
+          ...r.body,
+          genesisLocked: ctx.genesisLocked,
+        });
         return;
       }
       if (url.pathname === "/health/ready" && method === "GET") {
         const r = ctx.health.ready();
         send(res, r.status, r.body);
+        return;
+      }
+
+      // Single-Genesis: Frågerutan (locked → 409 STATE_CONFLICT).
+      if (url.pathname === "/api/intent" && method === "POST") {
+        if (ctx.genesisLocked) {
+          send(res, 409, {
+            error: {
+              code: "STATE_CONFLICT",
+              message:
+                "Workspace genesis is already locked. Use /api/patch/propose for functionality adjustments.",
+            },
+          });
+          return;
+        }
+        const raw = await readBody(req);
+        const body = raw ? JSON.parse(raw) : {};
+        const prompt = String(body.prompt ?? body.input ?? "");
+        const answeredPreferences =
+          body.answeredPreferences && typeof body.answeredPreferences === "object"
+            ? (body.answeredPreferences as Record<string, string>)
+            : undefined;
+        const requestId = String(body.requestId ?? `req_genesis_${Date.now()}`);
+        const t0 = performance.now();
+
+        if (intentShouldClarify(prompt, answeredPreferences)) {
+          const outcome = ctx.gateway.handle({
+            requestId,
+            mode: "CREATE",
+            input: prompt || "Bygg något?",
+            clientCapabilities: ["dna-2.0.0", "dna:patch"],
+            answers: answeredPreferences,
+          });
+          const telemetry = {
+            ...emptyTelemetry(),
+            tLlmMs: Number((performance.now() - t0).toFixed(2)),
+          };
+          // Ambiguity already decided — never fall through to genesis (AT-03).
+          if (outcome.outcome.state === "CLARIFYING") {
+            send(res, 200, {
+              envelope: clarifyingFromOutcome(outcome.outcome, prompt),
+              telemetry,
+            });
+            return;
+          }
+          send(res, 200, {
+            envelope: {
+              status: "CLARIFYING",
+              domainDetected: "Generic",
+              explanationToUser:
+                "Avsikten är tvetydig. Svara på kryssfrågorna innan Genesis (AT-03).",
+              questions: [
+                {
+                  id: "q_domain",
+                  question: "Vilken domän?",
+                  mappedAtom: "#Lens",
+                  options: ["Booking", "CRM", "Other"],
+                },
+                {
+                  id: "q_actors",
+                  question: "Vilka roller?",
+                  mappedAtom: "StateMachine",
+                  options: ["Admin+Kund", "Bara Admin", "Fler roller"],
+                },
+                {
+                  id: "q_seed",
+                  question: "Seed-omfattning?",
+                  mappedAtom: "!Pulse",
+                  options: ["6 noder", "8 noder", "10 noder"],
+                },
+              ],
+            },
+            telemetry,
+          });
+          return;
+        }
+
+        const locked = lockDna(demoDna());
+        ctx.plane = new PatchControlPlane(locked);
+        ctx.revisions = new RevisionStore(locked, "genesis");
+        ctx.genesisLocked = true;
+        const telemetry = {
+          ...emptyTelemetry(),
+          tLlmMs: Number((performance.now() - t0).toFixed(2)),
+          tValidateMs: 0.1,
+        };
+        send(res, 200, {
+          envelope: readyEnvelope(locked, prompt || "demo genesis"),
+          telemetry,
+        });
+        return;
+      }
+
+      // Patch propose: server MigrationPreview over PatchControlPlane.
+      if (url.pathname === "/api/patch/propose" && method === "POST") {
+        if (!ctx.genesisLocked) {
+          send(res, 404, {
+            error: {
+              code: "OBJECT_NOT_FOUND",
+              message: "No active workspace loaded.",
+            },
+          });
+          return;
+        }
+        const raw = await readBody(req);
+        const body = raw ? JSON.parse(raw) : {};
+        const patch = body.patch as DNAPatch | undefined;
+        if (!patch || !patch.patchId || !Array.isArray(patch.operations)) {
+          send(res, 400, {
+            error: {
+              code: "DNA_SCHEMA_INVALID",
+              message: "Body must include patch { patchId, baseRevision, operations }.",
+            },
+          });
+          return;
+        }
+        try {
+          const preview = ctx.plane.createPreview(
+            String(body.requestId ?? `req_patch_${Date.now()}`),
+            String(body.proposalId ?? `prop_${Date.now()}`),
+            patch,
+            (body.liveNodeCountByEntity as Record<string, number>) ?? {},
+          );
+          send(res, 200, {
+            envelope: {
+              status: "PATCH_PROPOSAL",
+              explanationToUser: "Serverberäknad migration preview (AT-12).",
+              patch: preview.frozenPatch,
+            },
+            preview,
+            telemetry: emptyTelemetry(),
+          });
+        } catch (err) {
+          const code =
+            err instanceof PatchControlError ? err.code : "INTERNAL";
+          send(res, code === "STALE_BASE_REVISION" ? 409 : 400, {
+            error: {
+              code,
+              message: err instanceof Error ? err.message : String(err),
+            },
+          });
+        }
+        return;
+      }
+
+      if (url.pathname === "/api/patch/commit" && method === "POST") {
+        if (!ctx.genesisLocked) {
+          send(res, 404, {
+            error: {
+              code: "OBJECT_NOT_FOUND",
+              message: "No active workspace loaded.",
+            },
+          });
+          return;
+        }
+        const raw = await readBody(req);
+        const body = raw ? JSON.parse(raw) : {};
+        const patch = body.patch as DNAPatch | undefined;
+        if (!patch || !body.impactToken) {
+          send(res, 400, {
+            error: {
+              code: "DNA_SCHEMA_INVALID",
+              message: "Body must include patch and impactToken.",
+            },
+          });
+          return;
+        }
+        try {
+          const result = ctx.plane.commitPatch(
+            patch,
+            String(body.impactToken),
+            (body.liveNodeCountByEntity as Record<string, number>) ?? {},
+            Boolean(body.approvedByHuman),
+          );
+          send(res, 200, { result, genesisLocked: ctx.genesisLocked });
+        } catch (err) {
+          const code =
+            err instanceof PatchControlError ? err.code : "INTERNAL";
+          const status =
+            code === "STALE_BASE_REVISION" ||
+            code === "IDEMPOTENCY_CONFLICT" ||
+            code === "IMPACT_CHANGED" ||
+            code === "MIGRATION_IN_PROGRESS"
+              ? 409
+              : 400;
+          send(res, status, {
+            error: {
+              code,
+              message: err instanceof Error ? err.message : String(err),
+            },
+          });
+        }
         return;
       }
 
@@ -218,7 +441,14 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
         send(res, 200, {
           revision: rev.revision,
           contentHash: rev.contentHash,
-          dna: rev.dna,
+          genesisLocked: ctx.genesisLocked,
+          dna: {
+            ...rev.dna,
+            metadata: {
+              ...rev.dna.metadata,
+              genesisLocked: ctx.genesisLocked,
+            },
+          },
         });
         return;
       }

@@ -37,7 +37,9 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 | G3 | Offers + payment intent (ingen avgift) | scaffold; betalning BK-C |
 | G2-harden | Demo Lab API-wire + forbidden-diff + cost-baseline + client-app | gjort (#930) |
 | G2-discovery | discovery-fill + partner stage HTTP + checkpoint | gjort (#931) |
-| G2-ui-polish | Demo Lab/hosted PCS verify + funnel + stage-http e2e | pågår |
+| G2-ui-polish | Demo Lab/hosted PCS verify + funnel + stage-http e2e | gjort (#932) |
+| Master-guide | Publicera CURSOR_MASTER_BUILD_GUIDE.md | #933 (öppen, docs) |
+| Single-Genesis | `/api/intent` 409-lås + `/api/patch/*` | denna gren |
 
 ## Kör lokalt
 

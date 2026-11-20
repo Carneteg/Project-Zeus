@@ -11,6 +11,11 @@ for i in $(seq 1 40); do
   curl -sf "http://127.0.0.1:$PORT/health/live" >/dev/null && break
   sleep 0.25
 done
+# Single-Genesis: demo hosted boot is locked
+curl -sf "http://127.0.0.1:$PORT/health" | grep -q '"genesisLocked": true'
+CODE_G=$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$PORT/api/intent" \
+  -H 'content-type: application/json' -d '{"prompt":"Bygg om"}')
+test "$CODE_G" = "409"
 curl -sf "http://127.0.0.1:$PORT/" | grep -q 'Hosted shell'
 curl -sf -X POST "http://127.0.0.1:$PORT/workspaces/ws_demo/sessions/demo-admin" | grep -q sessionId
 curl -sf "http://127.0.0.1:$PORT/workspaces/ws_demo/pcs/manifest" | grep -q '"pcsVersion"'

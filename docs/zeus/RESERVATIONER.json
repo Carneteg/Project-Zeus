@@ -384,9 +384,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G2)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #932. Anmält: docs/projekt/polymorphic/**.",
+      "lage": "Mergad #932 (1dba2091). G2-ui-polish på main.",
       "gren": "cursor/polymorphic-g2-ui-polish-092a",
       "pr": 932
+    },
+    {
+      "id": "polymorphic-single-genesis-20261120",
+      "vad": "Polymorphic Single-Genesis HTTP: genesisLocked på /health, POST /api/intent → 409 när låst, POLY_GENESIS=open first-project, /api/patch/propose+commit. Ingen Zeus-Supabase-drift, inga nycklar.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR öppnas. Anmält: docs/projekt/polymorphic/**; reservationsrad i densamma (Claude granskar raden).",
+      "gren": "cursor/polymorphic-single-genesis-969d",
+      "pr": null
     },
     {
       "id": "mig-341",

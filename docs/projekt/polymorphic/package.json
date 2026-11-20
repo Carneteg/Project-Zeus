@@ -12,6 +12,7 @@
     "build:client": "vite build --config vite.client.config.ts",
     "preview": "vite preview --host 127.0.0.1 --port 5173",
     "smoke:api": "tsx src/server/http-api.smoke.ts",
+    "smoke:genesis": "tsx src/server/single-genesis.smoke.ts",
     "smoke:durable": "tsx src/runtime-server/durable-store.smoke.ts",
     "smoke:llm": "tsx src/gateway/llm-provider.smoke.ts",
     "g1:harness": "tsx src/g1/at-st-harness.ts",

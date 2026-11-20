@@ -93,6 +93,8 @@ export interface DNAWorkspace {
     systemName: string;
     domain: DomainType;
     activeTheme: ThemeType;
+    /** Single-Genesis: true after first successful /api/intent projection (guide v2). */
+    genesisLocked?: boolean;
   };
   roles: RoleDefinition[];
   entities: EntityNode[];
