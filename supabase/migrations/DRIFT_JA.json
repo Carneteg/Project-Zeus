@@ -520,10 +520,17 @@
     },
     "341": {
       "datum": "2026-11-20",
-      "citat": "ja 341",
-      "kalla": "Tobias meddelande i Claude Code-sessionen 2026-11-20 cirka 10:25 CET: \"ja 341, 341 du mergar, publicera Växeln\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-20: 341). Svar på Claudes fråga om drift-ja för 341 bundet till SQL feaa227f… och återställningen 20a7ca66… (versionen efter granskningen på ee63d9d8). Avgränsad till SQL 341 med nedanstående SHA256: zeus_halsa (sju deterministiska regler), svep varje timme som öppnar ärenden klass arbete hos claude (högst 10 per svep, inga ägarfrågor) och städning av ägarfrågor vars orsak är borta (cockpit272, stoppvaktens inget nästa steg, utredning269 med 269:s båda fall, nyckel mot samma urval som utredningens modellval). Inga befintliga funktioner ändras; inga nya rättigheter till API-roller. Claude byggde; fristående Opus-granskare UNDERKÄNN på ee63d9d8 (B1, B2), GODKÄNN på 89f16a20. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
-      "sql_sha256": "feaa227f44f67dd87df87ee457ec35776fdc73207fe60f69f8dec0055cf64b75",
+      "citat": "ja 341 e7e029c8",
+      "kalla": "Tobias svar i Claude Code-sessionen 2026-11-20 cirka 14:45 CET (frågeformulär): \"ja 341 e7e029c8\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-20: 341). Svar på Claudes fråga om drift-ja för den rättade 341 bunden till SQL e7e029c8… (återställningen oförändrad 20a7ca66…). Ersätter ja:t 12:16 för f4311641… (ersatta_godkannanden). Orsaken till att zeus-drift-godkand run 44722846748 stoppade (självtestet 14/15, fall 15): fall 15 registrerade en tillfällig pg_temp-funktion med en literal '...'::regprocedure, som blir ett fast oid i den sparade planen; torrkörningen anropar självtestet två gånger i samma transaktion och det andra anropet pekade på en återrullad funktion (granskningen 7b02a4db, B1). Rättningen: fall 15 slår upp funktionen med to_regprocedure vid körning; zeus_fraga_stada väljer väntande frågor med for no key update ... skip locked; tests/db/halsa_341.sh kör torrkörningens mönster (två anrop i en återrullad transaktion, 15/15 och 15/15) och en låst fråga. I övrigt samma innehåll som feaa227f… Inga befintliga funktioner ändras; inga nya rättigheter till API-roller. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "e7e029c8742d11f04b2afb51a06f42fef2447f38ea08a0afe56c33e7f31fb49d",
       "rollback_sha256": "20a7ca66247869c766ba8d1a879be2ef3070434f5c6342faddf19c6d27df67d3"
+    },
+    "342": {
+      "datum": "2026-11-20",
+      "citat": "ja 342 b9dc910c",
+      "kalla": "Tobias svar i Claude Code-sessionen 2026-11-20 cirka 14:45 CET (frågeformulär): \"ja 342 b9dc910c, 342 du mergar\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-20: 342). Svar på Claudes fråga om drift-ja för 342 bundet till SQL b9dc910c… och återställningen ee101fa8…, efter fristående Opus GODKÄNN på ee971b94 med medelfyndet M1 (avslutet zeus_moln_klar väntar på advisory-låset i första satsen och kan få tidsgräns i stället för att vänta; följs upp i drift). Avgränsad till SQL 342 med nedanstående SHA256: zeus_moln_svep och zeus_moln_klar tar pg_advisory_xact_lock(hashtext('zeus_moln_begar')) före zeus_budget_globalt_lasa(), som zeus_moln_begar_intern redan gör; i övrigt driftens text ordagrant; nytt självtest zeus_selftest_moln_lasordning_342. Byggare Fable (Tobias \"ja prova fable\"), granskare Opus. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "b9dc910c81e286d53798ca91e5589bf00755c5cd871539d3549d7ad96cb36aa5",
+      "rollback_sha256": "ee101fa818a56423cf39d3c29eed3f6bafb9eafdd59f95433929638913cf5e21"
     }
   },
   "readback_environment_audit": {
@@ -567,6 +574,17 @@
         "pr": 799
       },
       "orsak": "SQL310 rättas efter reproducerat276-fel och granskningsfynd. Det villkorade ja:t bevaras som historik för den gamla hashen; gäller inte nya bytes. Nytt hashbundet ja krävs före införande."
+    },
+    "341_2026_11_20_f4311641": {
+      "tidigare_beslut": {
+        "datum": "2026-11-20",
+        "citat": "ja 341",
+        "kalla": "Tobias meddelande i Claude Code-sessionen 2026-11-20 cirka 12:16 CET: \"ja 341 f4311641\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-20: 341). Svar på Claudes fråga om drift-ja för den rättade 341 bunden till SQL f4311641… (återställningen oförändrad 20a7ca66…). Ersätter ja:t 10:25 för feaa227f…, som stoppades i zeus-drift-godkand:s torrkörning (run 44722846748, självtestet 14/15, fall 15). Rättningen: zeus_fraga_stada hoppar över en väntande fråga som en annan transaktion har låst (for update skip locked) och tar den vid nästa svep; i övrigt samma innehåll som feaa227f… (zeus_halsa, timsvep med ärenden klass arbete hos claude, städning av ägarfrågor vars orsak är borta). Inga befintliga funktioner ändras; inga nya rättigheter till API-roller. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+        "sql_sha256": "f4311641387a540eacadaae531d60a8ada3c6a3f53d72b5f359aebc633c229db",
+        "rollback_sha256": "20a7ca66247869c766ba8d1a879be2ef3070434f5c6342faddf19c6d27df67d3"
+      },
+      "ersatt_av": "ja 341 e7e029c8 (2026-11-20 cirka 14:45 CET)",
+      "orsak": "Rättningen f4311641 tog inte bort orsaken till fall 15 (granskningen 7b02a4db, UNDERKÄNN B1); filen ändrades till e7e029c8."
     }
   },
   "foreslag_drift_ja": {
