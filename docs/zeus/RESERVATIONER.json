@@ -374,9 +374,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G2)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #931. Anmält: docs/projekt/polymorphic/**.",
+      "lage": "Mergad #931 (7ac4a276). Discovery-fill + partner stage på main.",
       "gren": "cursor/polymorphic-g2-discovery-092a",
       "pr": 931
+    },
+    {
+      "id": "polymorphic-g2-ui-polish-20261120",
+      "vad": "Polymorphic UI-polish efter #931: Demo Lab/hosted/client PCS verify+funnel+checkpoint, partner-stage-http smoke, e2e utökad. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G2)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #932. Anmält: docs/projekt/polymorphic/**.",
+      "gren": "cursor/polymorphic-g2-ui-polish-092a",
+      "pr": 932
     },
     {
       "id": "mig-341",

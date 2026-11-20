@@ -27,7 +27,8 @@
     "e2e:smoke": "bash scripts/e2e-smoke.sh",
     "smoke:durable-file": "bash scripts/durable-file-smoke.sh",
     "smoke:session": "tsx src/auth/session-store.smoke.ts",
-    "smoke:graph-store": "tsx src/runtime-server/graph-store-adapter.smoke.ts"
+    "smoke:graph-store": "tsx src/runtime-server/graph-store-adapter.smoke.ts",
+    "g3:stage-http-smoke": "tsx src/g3/partner-stage-http.smoke.ts"
   },
   "dependencies": {
     "@fontsource/fraunces": "^5.2.5",

@@ -36,7 +36,8 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 | G2 | Dogfood CLI + kostnadsbaslinje | gjort (scaffold) |
 | G3 | Offers + payment intent (ingen avgift) | scaffold; betalning BK-C |
 | G2-harden | Demo Lab API-wire + forbidden-diff + cost-baseline + client-app | gjort (#930) |
-| G2-discovery | discovery-fill + partner stage HTTP + checkpoint | pågår |
+| G2-discovery | discovery-fill + partner stage HTTP + checkpoint | gjort (#931) |
+| G2-ui-polish | Demo Lab/hosted PCS verify + funnel + stage-http e2e | pågår |
 
 ## Kör lokalt
 
@@ -52,11 +53,15 @@ npm run dev        # Demo Lab :5173
 npm run g2:dogfood -- --port 8787
 npm run g2:forbidden-diff -- --port 8787
 npm run g2:cost-baseline -- --port 8787
+npm run g2:discovery-fill -- --port 8787
+npm run g2:pack
+npm run g3:stage-smoke
 npm run build:client   # optional → hosted /app/
 npm run e2e:smoke
+npm run smoke:durable-file
 ```
 
-Hosted: `/` shell, `/app/` React-client om `dist-client` finns.
+Hosted: `/` shell, `/app/` React-client om `dist-client` finns. PCS verify + partner stage i UI.
 
 `POLY_LLM_API_KEY` optional — utan nyckel används mock (simulerad badge).
 
