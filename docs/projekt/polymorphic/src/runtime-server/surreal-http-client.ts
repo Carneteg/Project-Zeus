@@ -83,16 +83,18 @@ export class SurrealHttpClient {
     return undefined;
   }
 
-  async sql<T = unknown>(
-    query: string,
-    variables?: Record<string, unknown>,
-  ): Promise<T> {
+  /**
+   * POST raw SurrealQL to /sql (Content-Type: text/plain).
+   * Do not wrap in JSON {query, variables} — Surreal rejects that on /sql.
+   */
+  async sql<T = unknown>(query: string): Promise<T> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.cfg.timeoutMs ?? 3000);
     let res: Response;
     try {
       const headers: Record<string, string> = {
         Accept: "application/json",
+        "Content-Type": "text/plain",
         "surreal-ns": this.cfg.namespace,
         "surreal-db": this.cfg.database,
         // Legacy Surreal 1.x header aliases still accepted by many local builds
@@ -102,20 +104,10 @@ export class SurrealHttpClient {
       const auth = this.authHeader();
       if (auth) headers.Authorization = auth;
 
-      let body: string;
-      if (variables && Object.keys(variables).length > 0) {
-        headers["Content-Type"] = "application/json";
-        // Surreal accepts either `query`+`variables` or `sql`+`variables`
-        body = JSON.stringify({ query, sql: query, variables });
-      } else {
-        headers["Content-Type"] = "text/plain";
-        body = query;
-      }
-
       res = await fetch(`${this.cfg.url}/sql`, {
         method: "POST",
         headers,
-        body,
+        body: query,
         signal: controller.signal,
       });
     } catch (e) {

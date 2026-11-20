@@ -71,13 +71,10 @@ export class SurrealGraphStore {
     return this.client.endpoint;
   }
 
-  /** Ping + ensure table + hydrate mirror into GraphRepository. */
+  /** Ping + hydrate mirror into GraphRepository (tables auto-create on write). */
   async ready(): Promise<void> {
     try {
       await this.client.ping();
-      await this.client.sql(
-        `DEFINE TABLE IF NOT EXISTS ${SNAPSHOT_TABLE} SCHEMALESS;`,
-      );
       const remote = await this.fetchRemote();
       this.mirror = remote;
       this.hydrate(remote);
@@ -165,9 +162,10 @@ export class SurrealGraphStore {
       );
     }
 
-    await this.client.sql(`UPSERT ${SNAPSHOT_ID} CONTENT $doc;`, {
-      doc: { snapshot: next },
-    });
+    // JSON is a SurrealQL object-literal subset — inline CONTENT, no /sql variables.
+    await this.client.sql(
+      `UPSERT ${SNAPSHOT_ID} CONTENT { snapshot: ${JSON.stringify(next)} };`,
+    );
     this.mirror = next;
     return structuredClone(next);
   }
