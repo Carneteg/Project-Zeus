@@ -26,7 +26,7 @@ async function main() {
       body: JSON.stringify({
         requestId: `disc_${fix.id}_${Date.now()}`,
         input: fix.intentPrompt,
-        mode: "CREATE",
+        mode: "CORRECT",
         clientCapabilities: ["dna:patch", "llm"],
       }),
     });

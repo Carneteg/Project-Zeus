@@ -28,7 +28,10 @@
     "smoke:durable-file": "bash scripts/durable-file-smoke.sh",
     "smoke:session": "tsx src/auth/session-store.smoke.ts",
     "smoke:graph-store": "tsx src/runtime-server/graph-store-adapter.smoke.ts",
-    "g3:stage-http-smoke": "tsx src/g3/partner-stage-http.smoke.ts"
+    "g3:stage-http-smoke": "tsx src/g3/partner-stage-http.smoke.ts",
+    "smoke:guide-align": "tsx src/runtime-server/guide-align.smoke.ts",
+    "test": "tsx --test tests/e2e-padel-guide.test.ts",
+    "e2e:padel": "tsx --test tests/e2e-padel-guide.test.ts"
   },
   "dependencies": {
     "@fontsource/fraunces": "^5.2.5",

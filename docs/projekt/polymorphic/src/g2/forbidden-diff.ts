@@ -80,7 +80,7 @@ export async function runForbiddenDiff(
         body: JSON.stringify({
           requestId: `fdiff_${fix.id}_${Date.now()}`,
           input: fix.intentPrompt,
-          mode: "CREATE",
+          mode: "CORRECT",
           clientCapabilities: ["dna:patch", "llm"],
         }),
       });
