@@ -124,30 +124,32 @@ export class GraphRepository {
     fromNodeId: Id,
     toNodeId: Id,
   ): void {
-    if (c.cardinality === "1:1" || c.cardinality === "1:N") {
+    if (c.cardinality === "1:1") {
       const existingFrom = [...this.edges.values()].filter(
         (e) =>
           e.edgeDefinitionId === c.edgeDefinitionId &&
           e.fromNodeId === fromNodeId,
       );
-      if (c.cardinality === "1:1" && existingFrom.length >= 1) {
+      if (existingFrom.length >= 1) {
         throw new GraphRepositoryError(
           "CARDINALITY_VIOLATION",
           `1:1 already linked from ${fromNodeId}`,
         );
       }
-      if (c.cardinality === "1:1") {
-        const existingTo = [...this.edges.values()].filter(
-          (e) =>
-            e.edgeDefinitionId === c.edgeDefinitionId &&
-            e.toNodeId === toNodeId,
+    }
+
+    // 1:1 and 1:N: each destination may have at most one inbound edge of this def.
+    if (c.cardinality === "1:1" || c.cardinality === "1:N") {
+      const existingTo = [...this.edges.values()].filter(
+        (e) =>
+          e.edgeDefinitionId === c.edgeDefinitionId &&
+          e.toNodeId === toNodeId,
+      );
+      if (existingTo.length >= 1) {
+        throw new GraphRepositoryError(
+          "CARDINALITY_VIOLATION",
+          `${c.cardinality} already linked to ${toNodeId}`,
         );
-        if (existingTo.length >= 1) {
-          throw new GraphRepositoryError(
-            "CARDINALITY_VIOLATION",
-            `1:1 already linked to ${toNodeId}`,
-          );
-        }
       }
     }
   }

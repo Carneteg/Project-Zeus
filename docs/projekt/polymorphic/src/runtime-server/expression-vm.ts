@@ -81,6 +81,16 @@ export function evalExpression(expr: Expression, ctx: EvalContext): unknown {
     }
     case "call": {
       const args = expr.args.map((a) => evalExpression(a, ctx));
+      if (["ADD", "SUB", "MUL", "DIV"].includes(expr.function)) {
+        if (
+          args[0] === null ||
+          args[0] === undefined ||
+          args[1] === null ||
+          args[1] === undefined
+        ) {
+          return null;
+        }
+      }
       switch (expr.function) {
         case "ADD":
           return num(args[0]) + num(args[1]);
