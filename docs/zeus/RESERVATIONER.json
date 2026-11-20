@@ -107,6 +107,14 @@
       "pr": 939,
       "syfte": "Planens steg 3b (Utredning 20 november): molnsvepet och avslutet tar begäranslåset före budgetlåset, samma ordning som begäran och fyllningen, så att deadlocken (40P01, moln_begaran_fel) sedan 315 upphör",
       "status": "oppen"
+    },
+    {
+      "nummer": 337,
+      "agare": "codex",
+      "gren": "codex/baslinjehinder-337-20261118",
+      "pr": 897,
+      "syfte": "K2: stoppa återkommande baslinjehinder efter ja; övertaget från Claude enligt Tobias 18nov",
+      "status": "oppen"
     }
   ],
   "omraden": {
@@ -146,6 +154,16 @@
     ]
   },
   "uppdrag": [
+    {
+      "id": "mig-337",
+      "vad": "Övertagande av återfrågeloop;270-funktion, tekniskt ärende, test/rollback och ägarbeslutsprotokoll",
+      "kedjesteg": "K2",
+      "byggare": "codex",
+      "granskare": "claude",
+      "lage": "Tobias18nov: Codex tar över337 medan Claude är kvotstoppad. Scope omfattar RESERVATIONER.json, AGARBESLUT.md,337 SQL/rollback/test samt testregistrering i selftest.sh; ingen parallell Claude-skrivning. Testintegration anmäls också i scripts/isolerat_prov.py, de två docs/reviews/nightly-isolation-2026-11-15-proberna och tests/test_migration_326.py. Även333:s ordningsprov följer den nya uppskjutna337.",
+      "gren": "codex/baslinjehinder-337-20261118",
+      "pr": 897
+    },
     {
       "id": "pr-884",
       "vad": "Kort startunderlag, migration 332",
