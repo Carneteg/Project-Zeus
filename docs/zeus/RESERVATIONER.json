@@ -186,7 +186,7 @@
       "kedjesteg": "K2",
       "byggare": "codex",
       "granskare": "claude",
-      "lage": "Anmälda filer: migration 343/344, återställning, SQL- och kedjeprov, scripts/isolerat_prov.py, tests/db/selftest.sh och tests/db/kort_startunderlag_332.sh samt delade STATUS.json och protokoll i AGARBESLUT.md.",
+      "lage": "Anmälda filer: migration 343/344, återställning, SQL- och kedjeprov, scripts/isolerat_prov.py, nattproberna legacy_pass_probe.py och real_suite_probe.py, tests/db/selftest.sh och tests/db/kort_startunderlag_332.sh samt delade STATUS.json och protokoll i AGARBESLUT.md.",
       "gren": "codex/k2-validerade-startsteg",
       "pr": null
     },
