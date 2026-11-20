@@ -89,7 +89,7 @@ def main():
             database='postgres')
         sql('create database zeus_selftest_legacy;', database='postgres')
         sql((ROOT / 'tests/db/supabase_stubs.sql').read_text())
-        deferred = (276, 279, 280, 281, 285, 287, 294, 295, 297, 299, 302, 303, 325, 326, 332, 333, 335, 338)
+        deferred = (276, 279, 280, 281, 285, 287, 294, 295, 297, 299, 302, 303, 325, 326, 332, 333, 335, 338, 339)
         later, pending, done = {}, [], set()
 
         def apply(path):
