@@ -65,6 +65,7 @@
           <button type="button" id="btn-ledger">Ledger</button>
           <button type="button" id="btn-offers">Offers</button>
           <button type="button" id="btn-partners">Partners</button>
+          <button type="button" id="btn-session">Demo session</button>
         </div>
         <p id="status" class="sample">—</p>
         <pre id="out">{}</pre>
@@ -112,6 +113,35 @@
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ name: "Demo Partner", domain: "booking" }),
         });
+      document.getElementById("btn-session").onclick = async () => {
+        status.textContent = "…";
+        try {
+          const r = await fetch("/workspaces/" + ws + "/sessions/demo-admin", {
+            method: "POST",
+          });
+          const j = await r.json();
+          const sid = j.principal && j.principal.sessionId;
+          if (sid) {
+            const me = await fetch("/workspaces/" + ws + "/sessions/me", {
+              headers: { authorization: "Bearer " + sid },
+            });
+            out.textContent = JSON.stringify(
+              { issued: j, me: await me.json() },
+              null,
+              2,
+            );
+            status.textContent = me.ok ? "ok session" : "fail me";
+            status.className = me.ok ? "ok" : "bad";
+          } else {
+            out.textContent = JSON.stringify(j, null, 2);
+            status.textContent = "fail issue";
+            status.className = "bad";
+          }
+        } catch (e) {
+          status.textContent = String(e);
+          status.className = "bad";
+        }
+      };
     </script>
   </body>
 </html>
