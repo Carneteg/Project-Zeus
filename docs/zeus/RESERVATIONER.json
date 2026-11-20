@@ -329,6 +329,46 @@
       "pr": null
     },
     {
+      "id": "cursor-polymorphic-merge-20261120",
+      "vad": "Ägarbeslut 2026-11-20: Cursor får stående merge-mandat för Polymorphic-PR:er. För in i ROLLER.md, AGENTS.md, AUTONOMI.md, AGARBESLUT.md och .cursor/rules/zeus-workflow.mdc. Ingen migration, ingen drift.",
+      "kedjesteg": "undantag (ägarbeslut / roller)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #921 (828179e5). Stående Polymorphic-merge gäller.",
+      "gren": "cursor/polymorphic-merge-roll-092a",
+      "pr": 921
+    },
+    {
+      "id": "polymorphic-demo-lab-20261120",
+      "vad": "Polymorphic P4–P13 och Demo Lab på en gren: graph/lens, pulse/VM, outbox, migration, seed, client, IntentGateway, Action/Health, HTTP API (N1+) och Vite-lab. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #917 (47f570fb). Demo Lab på main.",
+      "gren": "cursor/polymorphic-demo-lab-092a",
+      "pr": 917
+    },
+    {
+      "id": "polymorphic-g1-exit-20261120",
+      "vad": "Polymorphic G1-exit + hosted/G2/G3-scaffold: PCS-Public/JCS/replay, cost ledger, AT/ST-harness, memory durable, dogfood CLI, offers utan betalning. Ingen Zeus-Supabase-drift, inga Stripe-nycklar.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G1–G3)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #926 (78485289). G1-exit + hosted/G2/G3-scaffold på main.",
+      "gren": "cursor/polymorphic-g1-exit-092a",
+      "pr": 926
+    },
+    {
+      "id": "polymorphic-g2-harden-20261120",
+      "vad": "Polymorphic G2-harden: Demo Lab HTTP-wire, forbidden-diff, cost-baseline, client-app /app, durable-file smoke, session revoke, funnel/replay smokes. Ingen Zeus-Supabase-drift, inga Stripe-nycklar.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G2)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #930 mot main (ersätter stängda stack-#928). Anmält: docs/projekt/polymorphic/**.",
+      "gren": "cursor/polymorphic-g2-harden-092a",
+      "pr": 930
+    },
+    {
       "id": "mig-341",
       "vad": "Hälsa utan modell, migration 341: zeus_halsa (felhändelser, hjärtslag per cron-jobb, modellfamiljer, byggordrar, ärenden utan läsare, ja utan effekt, nattpasset), svepet zeus-halsa-svep och städningen zeus_fraga_stada med registret zeus_fraga_giltighet",
       "kedjesteg": "Steg 1 i planen efter utredningen 2026-11-20",

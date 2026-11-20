@@ -1,11 +1,9 @@
 # Polymorphic — Zeus äger bygget
 
 **Zeus äger projektet Polymorphic.** Zeus bygger det och **skall läsa och följa**
-riktlinjerna nedan **varje gång** (analys, plan, granskning, byggorder, bevis).
-Avvikelse kräver nytt uttryckligt ja från Tobias.
+riktlinjerna nedan **varje gång**. Avvikelse kräver nytt uttryckligt ja från Tobias.
 
-Produktkod kan leva i projektrepot; **styrning och DNA-baslinje** ligger här så
-Zeus alltid har dem. MVP byggs **inte** i Hercules.
+MVP byggs **inte** i Hercules.
 
 ## Läsordning (obligatorisk)
 
@@ -16,27 +14,66 @@ Zeus alltid har dem. MVP byggs **inte** i Hercules.
 5. [Polymorphic_AI_Engine_Luckstangning_och_Bevisplan.md](Polymorphic_AI_Engine_Luckstangning_och_Bevisplan.md)
 6. [Polymorphic_AI_Engine_Granskningslogg_Luckstangning.md](Polymorphic_AI_Engine_Granskningslogg_Luckstangning.md)
 
-## DNA-baslinje (P1–P3)
+## Läge
+
+- **P1–P13 + Demo Lab + N1–N4** (gren/PR #917) + **G1/G2/G3-scaffold** (denna gren)
+- **G1:** PCS-Public 0.1, replay, JCS, cost ledger, sessions, graph-store adapter, AT/ST-harness (22 pass) — `reports/G1-exit-2026-11-20.md`
+- **Hosted:** `npm run start:hosted` (`POLY_DURABLE=memory` för process-CAS); första publika publicering = BK-B
+- **G2:** `npm run g2:dogfood` — `reports/G2-dogfood-2026-11-20.md`
+- **G3:** erbjudande-/intent-scaffold utan kortavgift — `reports/G3-scaffold-2026-11-20.md`
+- Inte Zeus-Supabase som produktstore. Inga Stripe-nycklar i repo.
+
+## Byggkö (Cursor fortsätter automatiskt)
+
+Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **nästa steg utan att fråga Tobias**, tills BK-B/BK-C-grind (nycklar, pengar, C-lista utan undantag).
+
+| Steg | Vad | Status |
+|---|---|---|
+| N0 | Landa PR-kö (#921 → #917 → #926) | gjort (#921+#917+#926 på main) |
+| N1–N4 | HTTP API, durable fil, LLM, React shell | gjort |
+| G1-exit | PCS/replay/JCS + AT/ST + ledger | gjort (mock; keyed LLM skip) |
+| Hosted | `start:hosted` + memory durable | gjort (publicering BK-B) |
+| G2 | Dogfood CLI + kostnadsbaslinje | gjort (scaffold) |
+| G3 | Offers + payment intent (ingen avgift) | scaffold; betalning BK-C |
+| G2-harden | Demo Lab API-wire + forbidden-diff + cost-baseline + client-app | #928 (stack på #926) |
+
+## Kör lokalt
+
+```bash
+cd docs/projekt/polymorphic
+npm install
+npm run smoke:durable && npm run smoke:llm && npm run smoke:api
+npm run g1:harness
+npm run g3:offers-smoke
+npm run dev:api    # :8787
+npm run start:hosted  # 0.0.0.0, POLY_DURABLE=memory optional
+npm run dev        # Demo Lab :5173
+npm run g2:dogfood -- --port 8787
+npm run g2:forbidden-diff -- --port 8787
+npm run g2:cost-baseline -- --port 8787
+npm run build:client   # optional → hosted /app/
+npm run e2e:smoke
+```
+
+Hosted: `/` shell, `/app/` React-client om `dist-client` finns.
+
+`POLY_LLM_API_KEY` optional — utan nyckel används mock (simulerad badge).
+
+## DNA-baslinje
 
 | Sökväg | Roll |
 |---|---|
-| `src/schema/dna-schema.ts` | Kanonisk modell v2.0.0 |
-| `src/schema/dna-workspace.schema.ts` | JSON Schema-dokument för DNAWorkspace |
-| `src/schema/schema-registry.ts` | **P1** Schema Registry (struktur → SemanticCompiler) |
-| `src/schema/semantic-compiler.ts` | Semantisk kompilator / validering |
-| `src/control-plane/patch-control-plane.ts` | Patch apply, CAS, migration preview |
-| `src/runtime-server/state-graph-store.ts` | Runtime-utkast för nod/kant-store |
-
-**Läge:** P1 Schema Registry startad (Tobias "ja ideko25"). Nästa: P2 `src/auth/`.
-
-## Plattform (ej Hercules)
-
-- **Databas:** noder och kanter med fria egenskaper
-- **DNA:** workspace med versionerade `DNAPatch`
-- **AI:** AI Gateway → servervaliderad structured output
-- **Runtime:** React-renderare för linser
-- **Pulses:** avgränsad regelmotor utan fri källkod
-
-Källa (Drive): https://drive.google.com/drive/folders/1DhDSkHCEpha9DbG9Fu8hV12TGPIYBswn?usp=sharing
-
-Ordagrant: `docs/zeus/AGARBESLUT.md` (2026-11-18). Idékö punkt 25: full produktstart väntar Tobias ja.
+| `src/schema/` | P1 Schema Registry |
+| `src/auth/` | P2 AuthZ library |
+| `src/control-plane/` | P3/P7 |
+| `src/runtime-server/` | P4–P6, P8, health, durable, ledger, memory-store |
+| `src/pcs/` | G1 JCS / replay / PCS-Public |
+| `src/g1/` | AT/ST harness |
+| `src/g2/` | Dogfood CLI |
+| `src/g3/` | Offers / payment intent scaffold |
+| `src/client/` | P9–P12 helpers + ActionDispatcher |
+| `src/gateway/` | IntentGateway + LLM provider |
+| `src/server/` | HTTP API + hosted entry |
+| `demo/` | Vite Demo Lab |
+| `client-app/` | React shell |
+| `reports/` | G1/G2/G3 råa rapporter |

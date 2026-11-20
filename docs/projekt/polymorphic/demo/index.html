@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Polymorphic — Demo Lab</title>
+    <meta name="referrer" content="no-referrer" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="atmosphere" aria-hidden="true"></div>
+
+    <header class="hero">
+      <p class="brand">Polymorphic</p>
+      <h1>Demo Lab</h1>
+      <p class="lede">
+        Testa DNA-motorn live: persona, intent, seed, lens, patch, migration,
+        pulse, outbox och X-Ray — enligt masterfilerna.
+      </p>
+      <a class="cta" href="#lab">Öppna labbet</a>
+      <p class="sample-note">
+        Sample-data i webbläsaren. Startar som Admin (kan byta persona). Kund-säten
+        kan inte eskalera tillbaka — använd ”Återställ Admin-session”. Inte en
+        produktionsgräns.
+      </p>
+    </header>
+
+    <main id="lab" class="lab">
+      <aside class="rail">
+        <div class="persona-block">
+          <h2>Persona</h2>
+          <div class="persona-row" id="persona-buttons"></div>
+          <div class="actions" style="margin-top: 0.6rem">
+            <button type="button" id="btn-bootstrap-admin" class="ghost">
+              Återställ Admin-session
+            </button>
+          </div>
+          <dl class="meta" id="session-meta"></dl>
+        </div>
+        <div class="log-block">
+          <h2>Händelselogg</h2>
+          <ol id="event-log" class="event-log"></ol>
+        </div>
+      </aside>
+
+      <section class="panels">
+        <article class="panel" id="panel-intent">
+          <h2>1. Intent → Proposal</h2>
+          <p class="hint">AT-03: tvetydig intent ger CLARIFYING innan proposal.</p>
+          <textarea id="intent-input" rows="3">Bygg bokning eller CRM för padel?</textarea>
+          <div class="actions">
+            <button type="button" id="btn-intent">Skicka intent</button>
+            <button type="button" id="btn-llm" class="ghost">Simulera LLM nere</button>
+          </div>
+          <div id="intent-questions" class="questions"></div>
+          <pre id="intent-out" class="out"></pre>
+        </article>
+
+        <article class="panel" id="panel-seed">
+          <h2>2. Seed import</h2>
+          <p class="hint">AT-25/26: 6–10 noder, idempotent seedBatchId.</p>
+          <div class="actions">
+            <button type="button" id="btn-seed">Importera 8 seednoder</button>
+            <button type="button" id="btn-seed-retry" class="ghost">Retry samma batch</button>
+          </div>
+          <pre id="seed-out" class="out"></pre>
+        </article>
+
+        <article class="panel" id="panel-lens">
+          <h2>3. Lens + DataPolicy</h2>
+          <p class="hint">AT-22: Kund B ser inte Admin-rader. Lens ≠ behörighet.</p>
+          <div class="actions">
+            <button type="button" id="btn-lens">Kör lens-query</button>
+          </div>
+          <div id="lens-cards" class="cards"></div>
+          <pre id="lens-out" class="out"></pre>
+        </article>
+
+        <article class="panel" id="panel-patch">
+          <h2>4. Patch preview / commit</h2>
+          <p class="hint">AT-08/09: CAS + idempotens. Preview innan commit.</p>
+          <div class="actions">
+            <button type="button" id="btn-preview">Preview rename</button>
+            <button type="button" id="btn-commit">Commit med impactToken</button>
+            <button type="button" id="btn-stale" class="ghost">Provokera STALE</button>
+          </div>
+          <pre id="patch-out" class="out"></pre>
+        </article>
+
+        <article class="panel" id="panel-migration">
+          <h2>5. Migration Guard</h2>
+          <p class="hint">AT-12/15: impact-ändring och quiesced lock.</p>
+          <div id="migration-modal" class="modal" hidden></div>
+          <div class="actions">
+            <button type="button" id="btn-mig-preview">Migration preview</button>
+            <button type="button" id="btn-mig-impact" class="ghost">Ändra impact → IMPACT_CHANGED</button>
+          </div>
+          <pre id="mig-out" class="out"></pre>
+        </article>
+
+        <article class="panel" id="panel-pulse">
+          <h2>6. Pulse orchestrator</h2>
+          <p class="hint">AT-20/21: mutationer med budget; emit till outbox.</p>
+          <div class="actions">
+            <button type="button" id="btn-pulse">Kör status-pulse</button>
+          </div>
+          <pre id="pulse-out" class="out"></pre>
+        </article>
+
+        <article class="panel" id="panel-outbox">
+          <h2>7. Outbox / mock-bridge</h2>
+          <p class="hint">AT-17/19: mock-badge och timeout-policy för demo.</p>
+          <div class="actions">
+            <button type="button" id="btn-outbox">Enqueue mock emit</button>
+          </div>
+          <pre id="outbox-out" class="out"></pre>
+        </article>
+
+        <article class="panel" id="panel-xray">
+          <h2>8. X-Ray + Scrubber + Restore</h2>
+          <p class="hint">AT-27 telemetri · AT-28 scrub · AT-29 restore-as-new.</p>
+          <div class="actions">
+            <button type="button" id="btn-xray">Visa X-Ray</button>
+            <button type="button" id="btn-scrub">Scrub revision</button>
+            <button type="button" id="btn-restore" class="ghost">Restore preview</button>
+          </div>
+          <pre id="xray-out" class="out"></pre>
+        </article>
+
+        <article class="panel" id="panel-sm">
+          <h2>9. State Machine</h2>
+          <p class="hint">AT-20: transition open→booked (inte generisk SET).</p>
+          <div class="actions">
+            <button type="button" id="btn-sm">Transition open → booked</button>
+          </div>
+          <pre id="sm-out" class="out"></pre>
+        </article>
+
+        <article class="panel" id="panel-fault">
+          <h2>10. P13 Fault harness</h2>
+          <p class="hint">ST-08-stil lokalt: dubbel-submit, LLM-nacke, stale cursor, bad DNA, migration race.</p>
+          <div class="actions">
+            <button type="button" id="btn-fault">Kör fault-svit</button>
+          </div>
+          <pre id="fault-out" class="out"></pre>
+        </article>
+
+        <article class="panel" id="panel-stream">
+          <h2>11. Event stream (AT-30)</h2>
+          <p class="hint">Publicera event, resume, bump generation → stale/resnapshot.</p>
+          <div class="actions">
+            <button type="button" id="btn-stream-pub">Publicera event</button>
+            <button type="button" id="btn-stream-resume">Resume cursor</button>
+            <button type="button" id="btn-stream-bump" class="ghost">Bump generation</button>
+          </div>
+          <pre id="stream-out" class="out"></pre>
+        </article>
+
+        <article class="panel" id="panel-bridge">
+          <h2>12. Bridge capability register</h2>
+          <p class="hint">AT-17: invoke kräver bridge:invoke; demo tvingar mock-badge.</p>
+          <div class="actions">
+            <button type="button" id="btn-bridge">Invoke br_demo</button>
+          </div>
+          <pre id="bridge-out" class="out"></pre>
+        </article>
+
+        <article class="panel" id="panel-action">
+          <h2>13. Action (§8.6)</h2>
+          <p class="hint">CAS + eventId-idempotens. Kräver node:write. Andra payload på samma eventId → IDEMPOTENCY_CONFLICT.</p>
+          <div class="actions">
+            <button type="button" id="btn-action">Dispatch Confirmed</button>
+            <button type="button" id="btn-action-idem" class="ghost">Replay samma eventId</button>
+            <button type="button" id="btn-action-conflict" class="ghost">Konflikt-payload</button>
+            <button type="button" id="btn-action-stale" class="ghost">Stale version</button>
+          </div>
+          <pre id="action-out" class="out"></pre>
+        </article>
+
+        <article class="panel" id="panel-health">
+          <h2>14. Health live/ready</h2>
+          <p class="hint">/health/live alltid 200; /health/ready kräver schema, graph, outbox, intent-gateway.</p>
+          <div class="actions">
+            <button type="button" id="btn-health-live">Live</button>
+            <button type="button" id="btn-health-ready">Ready</button>
+            <button type="button" id="btn-health-degrade" class="ghost">Degradera outbox</button>
+            <button type="button" id="btn-health-ok" class="ghost">Markera alla OK</button>
+          </div>
+          <pre id="health-out" class="out"></pre>
+        </article>
+
+        <article class="panel" id="panel-http">
+          <h2>15. HTTP API (N1 + G1/G3)</h2>
+          <p class="hint">Anropar process på :8787 via Vite-proxy <code>/api</code>. Kräver <code>npm run dev:api</code>.</p>
+          <div class="actions">
+            <button type="button" id="btn-http-health">GET /api/health/ready</button>
+            <button type="button" id="btn-http-intent" class="ghost">POST intent-sessions</button>
+            <button type="button" id="btn-http-pcs" class="ghost">PCS manifest</button>
+            <button type="button" id="btn-http-ledger" class="ghost">Ledger</button>
+            <button type="button" id="btn-http-offers" class="ghost">Offers</button>
+            <button type="button" id="btn-http-wedge" class="ghost">G2 wedge intent</button>
+            <button type="button" id="btn-http-contrast" class="ghost">G2 contrast intent</button>
+            <button type="button" id="btn-http-offer-intent" class="ghost">G3 offer intent</button>
+            <button type="button" id="btn-http-partner" class="ghost">G3 partner lead</button>
+          </div>
+          <pre id="http-out" class="out"></pre>
+        </article>
+      </section>
+    </main>
+
+    <script type="module" src="/main.ts"></script>
+  </body>
+</html>

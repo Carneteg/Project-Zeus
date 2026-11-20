@@ -1,0 +1,384 @@
+/**
+ * N1 — HTTP Client API surface (Master §8.2) + /health/live|/ready.
+ * Sample-data / local durable store. No Zeus Supabase. No secrets in responses.
+ */
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { IntentGatekeeper } from "../control-plane/proposal";
+import { PatchControlPlane } from "../control-plane/patch-control-plane";
+import { RevisionStore } from "../control-plane/revision-store";
+import { IntentGateway } from "../gateway/intent-gateway";
+import { createLlmProvider, type LlmProvider } from "../gateway/llm-provider";
+import { ActionDispatcher } from "../client/action-dispatcher";
+import { DurableStore } from "../runtime-server/durable-store";
+import { HealthProbe } from "../runtime-server/health";
+import { GraphRepository } from "../runtime-server/graph-repository";
+import { CostLedger } from "../runtime-server/cost-ledger";
+import { PcsPublic } from "../pcs/pcs-public";
+import { OfferBook } from "../g3/offers";
+import { PartnerIntake } from "../g3/partner-intake";
+import { SessionStore } from "../auth/session-store";
+import { demoDna } from "../../demo/lab-dna";
+
+export interface ApiContext {
+  plane: PatchControlPlane;
+  revisions: RevisionStore;
+  gateway: IntentGateway;
+  actions: ActionDispatcher;
+  health: HealthProbe;
+  graph: GraphRepository;
+  durable: DurableStore;
+  llm: LlmProvider;
+  ledger: CostLedger;
+  pcs: PcsPublic;
+  offers: OfferBook;
+  partners: PartnerIntake;
+  sessions: SessionStore;
+  workspaceId: string;
+}
+
+export function createApiContext(dataDir?: string): ApiContext {
+  const dna0 = demoDna();
+  const plane = new PatchControlPlane(dna0);
+  const revisions = new RevisionStore(dna0, "api");
+  const gatekeeper = new IntentGatekeeper(() => plane.getActiveRevision().revision);
+  const gateway = new IntentGateway(gatekeeper, "live");
+  const actions = new ActionDispatcher(() => true);
+  actions.seedNode({ id: "node_8", version: 16, state: "open" });
+  const health = new HealthProbe();
+  for (const n of ["schema-registry", "graph", "outbox", "intent-gateway"]) {
+    health.setCheck(n, "ok");
+  }
+  const graph = new GraphRepository();
+  const durable = new DurableStore(
+    dataDir ? `${dataDir}/store.json` : DurableStore.defaultPath(),
+  );
+  const snap = durable.load();
+  for (const n of snap.nodes) graph.upsertNode(n);
+  for (const e of snap.edges) {
+    try {
+      graph.link(e);
+    } catch {
+      /* ignore cardinality on cold load demos */
+    }
+  }
+  return {
+    plane,
+    revisions,
+    gateway,
+    actions,
+    health,
+    graph,
+    durable,
+    llm: createLlmProvider(),
+    ledger: new CostLedger(),
+    pcs: new PcsPublic(),
+    offers: new OfferBook(),
+    partners: new PartnerIntake(),
+    sessions: new SessionStore(),
+    workspaceId: "ws_demo",
+  };
+}
+
+function readBody(req: IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", reject);
+  });
+}
+
+function send(res: ServerResponse, status: number, body: unknown): void {
+  const payload = JSON.stringify(body, null, 2);
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "access-control-allow-origin": "*",
+    "access-control-allow-methods": "GET,POST,OPTIONS",
+    "access-control-allow-headers": "content-type,authorization",
+  });
+  res.end(payload);
+}
+
+export function createHttpServer(ctx: ApiContext, port = 8787) {
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
+    const method = req.method ?? "GET";
+    if (method === "OPTIONS") {
+      res.writeHead(204, {
+        "access-control-allow-origin": "*",
+        "access-control-allow-methods": "GET,POST,OPTIONS",
+        "access-control-allow-headers": "content-type,authorization",
+      });
+      res.end();
+      return;
+    }
+
+    try {
+      if (url.pathname === "/health/live" && method === "GET") {
+        const r = ctx.health.live();
+        send(res, r.status, r.body);
+        return;
+      }
+      if (url.pathname === "/health/ready" && method === "GET") {
+        const r = ctx.health.ready();
+        send(res, r.status, r.body);
+        return;
+      }
+
+      const ws = ctx.workspaceId;
+
+      if (url.pathname === `/workspaces/${ws}/intent-sessions` && method === "POST") {
+        const raw = await readBody(req);
+        const body = raw ? JSON.parse(raw) : {};
+        const requestId = body.requestId ?? `req_${Date.now()}`;
+        const llm = await ctx.llm.complete({
+          requestId,
+          system: "DNA intent only. Never emit application source code.",
+          user: String(body.input ?? ""),
+          outputHint: "intent_proposal",
+        });
+        const result = ctx.gateway.handle({
+          requestId,
+          mode:
+            body.mode === "CORRECT" || body.mode === "correction"
+              ? "CORRECT"
+              : body.mode === "EXTEND"
+                ? "EXTEND"
+                : "CREATE",
+          input: String(body.input ?? ""),
+          clientCapabilities: Array.isArray(body.clientCapabilities)
+            ? body.clientCapabilities
+            : ["dna:patch"],
+          sessionId: body.sessionId,
+          answers: body.answers,
+        });
+        ctx.ledger.record({
+          category: "G",
+          operation: "intent-session",
+          provider: llm.provider,
+          simulated: llm.simulated,
+          tokensIn: llm.usage?.inputTokens ?? 0,
+          tokensOut: llm.usage?.outputTokens ?? 0,
+          milliOre: llm.simulated ? 0 : 1,
+        });
+        const replay = ctx.pcs.record({
+          kind: "intent",
+          requestId,
+          workspaceId: ws,
+          input: body,
+          result,
+          simulated: llm.simulated,
+        });
+        send(res, 200, {
+          ...result,
+          llm: {
+            provider: llm.provider,
+            simulated: llm.simulated,
+            usage: llm.usage,
+            badge: llm.simulated ? "[Atom.Bridge / MCP Simulated]" : undefined,
+          },
+          replay,
+        });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/pcs/manifest` && method === "GET") {
+        send(res, 200, ctx.pcs.getManifest());
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/pcs/verify` && method === "POST") {
+        const raw = await readBody(req);
+        const body = raw ? JSON.parse(raw) : {};
+        send(res, 200, ctx.pcs.verify(body));
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/ledger` && method === "GET") {
+        send(res, 200, { entries: ctx.ledger.list(), summary: ctx.ledger.summary() });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/actions/default` && method === "POST") {
+        const raw = await readBody(req);
+        const body = raw ? JSON.parse(raw) : {};
+        const out = ctx.actions.dispatch({
+          requestId: body.requestId ?? `req_act_${Date.now()}`,
+          eventId: body.eventId ?? `evt_${Date.now()}`,
+          nodeId: body.nodeId ?? "node_8",
+          expectedNodeVersion: Number(body.expectedNodeVersion ?? 16),
+          input: body.input ?? { to: "Confirmed" },
+        });
+        send(res, out.status === "COMMITTED" ? 200 : 409, out);
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/dna` && method === "GET") {
+        const rev = ctx.plane.getActiveRevision();
+        send(res, 200, {
+          revision: rev.revision,
+          contentHash: rev.contentHash,
+          dna: rev.dna,
+        });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/revisions` && method === "GET") {
+        send(res, 200, {
+          revisions: ctx.revisions.list().map((r) => ({
+            revision: r.revision,
+            contentHash: r.contentHash,
+            patchId: r.patchId,
+            actor: r.actor,
+            committedAt: r.committedAt,
+          })),
+        });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/durable/checkpoint` && method === "POST") {
+        const current = ctx.durable.load();
+        const next = ctx.durable.save(
+          {
+            version: current.version,
+            nodes: ctx.graph.listNodes(),
+            edges: ctx.graph.listEdges(),
+            revisions: ctx.revisions.list().map((r) => ({
+              revision: r.revision,
+              parentRevision: r.parentRevision,
+              contentHash: r.contentHash,
+              patchId: r.patchId,
+              actor: r.actor,
+              committedAt: r.committedAt,
+              dna: r.dna,
+            })),
+            outbox: current.outbox,
+          },
+          current.version,
+        );
+        send(res, 200, { version: next.version, hash: ctx.durable.contentHash(next) });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/offers` && method === "GET") {
+        send(res, 200, { offers: ctx.offers.listOffers() });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/offers/intent` && method === "POST") {
+        const raw = await readBody(req);
+        const body = raw ? JSON.parse(raw) : {};
+        const intent = ctx.offers.recordIntent(
+          String(body.offerId ?? "pilot-monthly"),
+          String(body.partnerId ?? "partner_demo"),
+        );
+        send(res, 200, {
+          intent,
+          note: "No card charged (BK-C). POLY_G3_SIMULATE_PAY=1 → simulated_paid.",
+        });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/partners` && method === "GET") {
+        send(res, 200, {
+          partners: ctx.partners.list(),
+          funnel: ctx.partners.funnel(),
+        });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/partners` && method === "POST") {
+        const raw = await readBody(req);
+        const body = raw ? JSON.parse(raw) : {};
+        const lead = ctx.partners.add({
+          name: String(body.name ?? "unnamed"),
+          domain: String(body.domain ?? "unknown"),
+          biasNotes: body.biasNotes ? String(body.biasNotes) : undefined,
+        });
+        send(res, 200, { partner: lead, funnel: ctx.partners.funnel() });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/sessions/demo-admin` && method === "POST") {
+        const principal = ctx.sessions.bootstrapDemoAdmin();
+        send(res, 200, { principal, note: "Server-issued demo session; not a production authn." });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/sessions/me` && method === "GET") {
+        const auth = req.headers.authorization ?? "";
+        const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+        const principal = token ? ctx.sessions.get(token) : undefined;
+        if (!principal) {
+          send(res, 401, { error: { code: "AUTH_REQUIRED", message: "Bearer sessionId required" } });
+          return;
+        }
+        send(res, 200, { principal });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/sessions/revoke` && method === "POST") {
+        const auth = req.headers.authorization ?? "";
+        const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+        if (!token) {
+          send(res, 401, { error: { code: "AUTH_REQUIRED", message: "Bearer sessionId required" } });
+          return;
+        }
+        const ok = ctx.sessions.revoke(token);
+        send(res, ok ? 200 : 404, {
+          revoked: ok,
+          note: "Server-side revoke only; client token becomes dead.",
+        });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/graph-store` && method === "GET") {
+        send(res, 200, {
+          kind: process.env.POLY_GRAPH_STORE ?? "file-via-durable",
+          surreal: process.env.POLY_SURREAL_URL ? "url-set-driver-pending" : "unset",
+          note: "Use POLY_GRAPH_STORE=memory|file|surreal; surreal fails closed without driver.",
+        });
+        return;
+      }
+
+      send(res, 404, { error: { code: "NOT_FOUND", path: url.pathname } });
+    } catch (e) {
+      const code =
+        e && typeof e === "object" && "code" in e
+          ? String((e as { code: string }).code)
+          : "INTERNAL";
+      send(res, code === "STALE_STORE_VERSION" ? 409 : 500, {
+        error: { code, message: e instanceof Error ? e.message : String(e) },
+      });
+    }
+  });
+
+  return {
+    listen: () =>
+      new Promise<void>((resolve) => {
+        server.listen(port, "127.0.0.1", () => resolve());
+      }),
+    close: () =>
+      new Promise<void>((resolve, reject) => {
+        server.close((err) => (err ? reject(err) : resolve()));
+      }),
+    port,
+    server,
+  };
+}
+
+async function main() {
+  const ctx = createApiContext(process.env.POLY_DATA_DIR);
+  const api = createHttpServer(ctx, Number(process.env.POLY_API_PORT ?? 8787));
+  await api.listen();
+  console.log(
+    `Polymorphic HTTP API on http://127.0.0.1:${api.port} data=${process.env.POLY_DATA_DIR ?? "default"}`,
+  );
+}
+
+const isDirect =
+  process.argv[1]?.endsWith("http-api.ts") ||
+  process.argv[1]?.endsWith("http-api.js");
+if (isDirect) {
+  void main();
+}

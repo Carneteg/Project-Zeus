@@ -1,0 +1,43 @@
+{
+  "name": "polymorphic-lab",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5173",
+    "dev:client": "vite --config vite.client.config.ts",
+    "dev:api": "tsx src/server/http-api.ts",
+    "start:hosted": "tsx src/server/hosted.ts",
+    "build": "vite build",
+    "build:client": "vite build --config vite.client.config.ts",
+    "preview": "vite preview --host 127.0.0.1 --port 5173",
+    "smoke:api": "tsx src/server/http-api.smoke.ts",
+    "smoke:durable": "tsx src/runtime-server/durable-store.smoke.ts",
+    "smoke:llm": "tsx src/gateway/llm-provider.smoke.ts",
+    "g1:harness": "tsx src/g1/at-st-harness.ts",
+    "g1:replay-smoke": "tsx src/pcs/pcs-replay.smoke.ts",
+    "g2:dogfood": "tsx src/g2/dogfood-cli.ts",
+    "g2:forbidden-diff": "tsx src/g2/forbidden-diff-cli.ts",
+    "g2:cost-baseline": "tsx src/g2/cost-baseline-cli.ts",
+    "g2:pack": "bash scripts/g2-pack.sh",
+    "g3:offers-smoke": "tsx src/g3/offers.smoke.ts",
+    "g3:funnel-smoke": "tsx src/g3/partner-funnel.smoke.ts",
+    "e2e:smoke": "bash scripts/e2e-smoke.sh",
+    "smoke:durable-file": "bash scripts/durable-file-smoke.sh",
+    "smoke:session": "tsx src/auth/session-store.smoke.ts",
+    "smoke:graph-store": "tsx src/runtime-server/graph-store-adapter.smoke.ts"
+  },
+  "dependencies": {
+    "@fontsource/fraunces": "^5.2.5",
+    "@fontsource/sora": "^5.2.5",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "tsx": "^4.19.2"
+  }
+}
