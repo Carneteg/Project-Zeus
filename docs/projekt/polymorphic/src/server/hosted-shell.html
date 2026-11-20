@@ -66,6 +66,9 @@
           <button type="button" id="btn-offers">Offers</button>
           <button type="button" id="btn-partners">Partners</button>
           <button type="button" id="btn-session">Demo session</button>
+          <button type="button" id="btn-dna">DNA</button>
+          <button type="button" id="btn-revisions">Revisions</button>
+          <button type="button" id="btn-graph">Graph store</button>
         </div>
         <p id="status" class="sample">—</p>
         <pre id="out">{}</pre>
@@ -151,6 +154,12 @@
           body: JSON.stringify({ name: name, domain: domain }),
         });
       };
+      document.getElementById("btn-dna").onclick = () =>
+        call("/workspaces/" + ws + "/dna");
+      document.getElementById("btn-revisions").onclick = () =>
+        call("/workspaces/" + ws + "/revisions");
+      document.getElementById("btn-graph").onclick = () =>
+        call("/workspaces/" + ws + "/graph-store");
       document.getElementById("btn-session").onclick = async () => {
         status.textContent = "…";
         try {

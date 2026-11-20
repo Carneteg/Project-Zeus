@@ -228,6 +228,42 @@ function App() {
         >
           Session
         </button>
+        <button
+          type="button"
+          className="ghost"
+          disabled={pending}
+          onClick={() =>
+            run("dna", async () => {
+              await call(`/workspaces/${WS}/dna`);
+            })
+          }
+        >
+          DNA
+        </button>
+        <button
+          type="button"
+          className="ghost"
+          disabled={pending}
+          onClick={() =>
+            run("revisions", async () => {
+              await call(`/workspaces/${WS}/revisions`);
+            })
+          }
+        >
+          Revisions
+        </button>
+        <button
+          type="button"
+          className="ghost"
+          disabled={pending}
+          onClick={() =>
+            run("graph-store", async () => {
+              await call(`/workspaces/${WS}/graph-store`);
+            })
+          }
+        >
+          Graph store
+        </button>
       </div>
       <pre>{out}</pre>
     </main>
