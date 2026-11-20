@@ -42,7 +42,7 @@ try:
  assert r.returncode==0,r.stderr
  r=run(['docker','exec',NAME,'createdb','-U','postgres','zeus_selftest_nightfix']);assert r.returncode==0,r.stderr
  sql((SRC/'tests/db/supabase_stubs.sql').read_text())
- deferred={276,279,280,281,285,287,294,295,297,299,302,303,325,326,332,333,335,338,341};later={};pending=[];done=set()
+ deferred={276,279,280,281,285,287,294,295,297,299,302,303,325,326,332,333,335,338,339,340,341};later={};pending=[];done=set()
  def apply(p):
   text=re.sub(r'^create extension if not exists pg_cron;$','-- same pg_cron stub as CI',p.read_text(),flags=re.M)
   sql(text);done.add(int(p.name[:3]))
@@ -53,7 +53,7 @@ try:
   if nr in deferred:later[nr]=p
   elif match and int(match[1])not in done:pending.append((int(match[1]),p))
   else:apply(p)
- for nr in (276,279,280,281,285,287,294,295,297,299,302,303,325,326,332,333,335,338,341):
+ for nr in (276,279,280,281,285,287,294,295,297,299,302,303,325,326,332,333,335,338,339,340,341):
   if nr in later:apply(later[nr])
  assert not pending,pending
  sql("update zeus_installningar set varde='5000' where nyckel='budget.manadstak_totalt_sek';")

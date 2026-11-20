@@ -483,11 +483,12 @@
       "rollback_sha256": "c80e82cb5c7bc1db2f18e2de75801f15d950c7f6331430d419df6c4cac48c10c"
     },
     "335": {
-      "datum": "2026-11-18",
-      "citat": "888 du har mitt drift ja",
-      "kalla": "Tobias meddelande i Claude Code-sessionen 2026-11-18 cirka 07:49 CET: \"888 du har mitt drift ja\". PR #888 är migration 335. Samordnaren hade samma dag (cirka 06:40 och 07:12 CET) skrivit till honom att drift-ja:t för #888 binds till SQL-filens kontrollsumma 8b4bd9c8… på version 32687528. Avgränsad till SQL 335 med nedanstående SHA256: ny schemalagd startväg zeus_kvitto_startvag_skriva_335 (varje timme; högst 2 kontrollprov och 0,05 kr per arbetsyta och dygn, värsta fall cirka 0,15 kr per dygn med kvotomförsöken från 273), zeus_utredning_starta ersätts så att ägaren inte får frågan om nyckel när en modell med fungerande nyckel kan prövas, hjälpfunktioner, två inställningar och självtestet zeus_selftest_kontrollprov_335 (18 fall); 284:s självtest ersätts. Källkontroll mot driftens 15 funktioner före någon ändring. Inga nya API-rättigheter. Kräver 261, 269, 273, 279, 284 och 295 i drift. Ändras SQL-filen gäller ja:t inte den nya filen. Ja:t är ett drift-ja och inget undantag från granskningen: Codex granskar exakt slutversion före merge (Tobias 2026-11-17 cirka 22:33: \"Codex för större jobb\"), om Tobias inte säger annat. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
-      "sql_sha256": "8b4bd9c8276b09f8043e42440e2a0dfe00995a4ffab41fea1ae2df18d40e3197",
-      "rollback_sha256": "525caad5c2e94c73ec873d23643c89a342f69f66ef7ec664e9b0135d432d0e50"
+      "datum": "2026-11-20",
+      "citat": "ja 335",
+      "kalla": "Tobias meddelande i Claude Code-sessionen 2026-11-20 cirka 06:57 CET: \"ja 335\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-20). Svar på Claudes besked strax före: rättningen av självtestets fall 8 (en inblandad modell i stället för alla utom en; driftfunktionerna orörda) ger nya filer, det tidigare drift-ja:t (\"888 du har mitt drift ja\", 2026-11-18, SQL 8b4bd9c8…, återställning 525caad5…) gäller inte dem, och Claude ber om \"ja 335\" bundet till 49fad728…/a76231bf…. Avgränsad till SQL 335 med nedanstående SHA256, med samma innehåll som det tidigare ja:t gällde utom självtestets fall 8 och dess md5-lås: startvägen zeus_kvitto_startvag_skriva_335 (högst 2 kontrollprov och 0,05 kr per arbetsyta och dygn), zeus_utredning_starta så att ägaren inte får frågan om nyckel när en modell med fungerande nyckel kan prövas, hjälpfunktioner, två inställningar och självtestet (18 fall); 284:s självtest ersätts. Ändras SQL-filen gäller ja:t inte den nya filen. Ja:t gäller inte merge (supabase/migrations/ står på C-listan). Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "49fad728c154803167b92881d90f894f9ef1f40d079601e6e82cc340b75a4a86",
+      "rollback_sha256": "a76231bfb82979172666f6290b08406cad86b48acbefe075503db64758ab366c",
+      "ersatter_sql_sha256": "8b4bd9c8276b09f8043e42440e2a0dfe00995a4ffab41fea1ae2df18d40e3197"
     },
     "338": {
       "datum": "2026-11-19",
@@ -495,6 +496,20 @@
       "kalla": "Tobias meddelande i Claude Code-sessionen 2026-11-19 cirka 21:14 CET: \"901 godkänd.\" och \"Ja 338\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-19 kväll). PR #901 är migration 338. Claude hade cirka 16:12 och 21:11 bett om drift-ja:t bundet till SQL-filens kontrollsumma 2ced1cfa… och återställningens 806e1cb6…. Avgränsad till SQL 338 med nedanstående SHA256: tre självtest (zeus_selftest_kallrepo_import_330, zeus_selftest_l_stadning_333 och zeus_selftest_utfall) får egna fixturer i stället för driftdata; inga driftfunktioner, tabeller, rättigheter eller inställningar ändras. Källkontroll mot driftens definitioner före någon ändring. Codex byggde; Claude granskade som motpart (GODKÄNN EFTER RÄTTNING på 247e07f6, deltagranskning GODKÄNN på edd1e3ed). M2 (osäkerhetsgränsen) och de låga fynden ligger kvar hos Codex som uppföljning; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "2ced1cfaf28521a0fbe5af5a92c586ad4e1e64e8d579ccd350e1454ec2cd4030",
       "rollback_sha256": "806e1cb6749b00109826502e662fda2f3ced698062ea01079080a0e28882ce85"
+    },
+    "339": {
+      "datum": "2026-11-20",
+      "citat": "ja 339",
+      "kalla": "Tobias meddelande i Claude Code-sessionen 2026-11-20 cirka 06:42 CET: \"ja 339\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-20). Svar på Claudes fråga strax före: om Zeus ska försöka del 3 (#512) en gång till med Opus för högst 80 kr, där del 2 (#510) och Polymorphic del 1 blir ärenden hos Claude, och att \"ja 339\" gäller både försöket och drift-ja bundet till SQL 033c3393… och återställningen 81c0d63e…. PR #907 är migration 339. Avgränsad till SQL 339 med nedanstående SHA256: en stoppad del i en godkänd plan får ett försök med annan modellfamilj, en fråga med ja och nej, eller ett ärende hos claude; stoppvaktens nej från 2026-11-07 (\"Uppdraget avfärdas\") läses som orsaken till stoppet, inte som ett stående nej till delen. Inga nya rättigheter eller tak. Källkontroll mot driftens fyra definitioner före någon ändring. Claude byggde; fristående granskare GODKÄNN på f59fd64b, efbc2700 och a5de5806. Ändras SQL-filen gäller ja:t inte den nya filen. Ja:t gäller inte merge av #907, som rör C-listan (supabase/migrations/). Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "033c339308aa0e6e459fb62f0716564679d6de4259126a3b391fcd33c1b051de",
+      "rollback_sha256": "81c0d63e7a531feb74c13c66449475708eb06b9da88408540830ce4c147dc15d"
+    },
+    "340": {
+      "datum": "2026-11-20",
+      "citat": "ja 340",
+      "kalla": "Tobias meddelande i Claude Code-sessionen 2026-11-20 cirka 09:10 CET: \"ja 340, 920 du mergar\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-20: 340). Svar på Claudes fråga om drift-ja för 340 bundet till SQL b685bf66… och återställningen 579d26a8… (versionen efter Geminis rättning i 48004e47). PR #920 är migration 340. Avgränsad till SQL 340 med nedanstående SHA256: zeus_utredning_mal citerar ärendetexten utan hakparentesmärkningar och zeus_utredning_svep startar varje ärende i en egen subtransaktion; inga nya rättigheter eller tak; källkontroll mot driftens två definitioner före ändring. Claude byggde; fristående granskare GODKÄNN EFTER RÄTTNING på 7f41f440 (M1 rättad i 281172a2), GODKÄNN på 8df64a91 och 48004e47. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "b685bf66e66506d8c79ef622cc447b5fd69ab1af64cc4ca2e871fd239d7ba897",
+      "rollback_sha256": "579d26a804024ff8a5150cd6726c2c2d0919c9dcaa9d7ecf7bccd1c70f30a500"
     }
   },
   "readback_environment_audit": {
