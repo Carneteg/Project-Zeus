@@ -182,6 +182,15 @@ Tid i svensk tid. Claude hade skrivit att 341 (hälsa utan modell) fått fristå
 
 Rättelse (Claude, 14:47): orsaken som angavs 12:16–12:21, att torrkörningen föll på lock_timeout 1s, var fel. Den granskningen av 7b02a4db återskapade: självtestets fall 15 använde en literal `'pg_temp…'::regprocedure`, och torrkörningen anropar självtestet två gånger i samma transaktion, så att det andra anropet pekade på en återrullad funktion. Tobias ord ovan står kvar oförändrade.
 
+## 2026-11-20: rören (#924)
+
+Tid i svensk tid. Claude hade skrivit att PR #924 (verifieringen godkänner svenska domslut; Växeln släpper `effort` i OpenAI-formatet) rör C-listade filer (`desktop_agent_v1_2.py`, `supabase/functions/`) och att Tobias mergar eller säger "924 du mergar".
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 10:15 | "924 du mergar" | Claude mergar [#924](https://github.com/Carneteg/Project-Zeus/pull/924) när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. Ja:t gäller bara merge av #924, inte publicering av Växeln. | – |
+| 10:25 | "ja 341, 341 du mergar, publicera Växeln" (delen "publicera Växeln") | Claude publicerar Växeln (edge function `vaxel`) från main efter merge av #924, med repots ordinarie publiceringsväg. Ja:t gäller den publiceringen, inget annat. | – |
+
 ## Öppet hos Tobias
 
 - Mingles mandattillägg återstår efter driftavstämningen för 334 i #902.
