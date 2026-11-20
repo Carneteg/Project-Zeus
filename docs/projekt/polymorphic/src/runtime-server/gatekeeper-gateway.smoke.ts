@@ -72,12 +72,42 @@ async function main() {
   }
   if (!threw) throw new Error("expected STALE_BASE_REVISION");
 
+  // Malformed LLM payloads must not TypeError
+  const nullGk = new GatekeeperGateway({
+    async completeJson<T>(): Promise<T> {
+      return null as T;
+    },
+  });
+  let malformed = false;
+  try {
+    await nullGk.negotiateInitialIntent("x");
+  } catch (e) {
+    malformed =
+      e instanceof GatekeeperError && e.code === "DNA_SCHEMA_INVALID";
+  }
+  if (!malformed) throw new Error("expected DNA_SCHEMA_INVALID on null LLM");
+
+  const patchMissing = new GatekeeperGateway({
+    async completeJson<T>(): Promise<T> {
+      return { status: "PATCH_PROPOSAL" } as T;
+    },
+  });
+  let missingPatch = false;
+  try {
+    await patchMissing.negotiateDeltaPatch("x", dna, 1);
+  } catch (e) {
+    missingPatch =
+      e instanceof GatekeeperError && e.code === "DNA_SCHEMA_INVALID";
+  }
+  if (!missingPatch) throw new Error("expected DNA_SCHEMA_INVALID missing patch");
+
   console.log(
     JSON.stringify({
       gatekeeper: "ok",
       clarifyingQuestions: vague.envelope.questions.length,
       readyDomain: ready.envelope.domainDetected,
       patchBase: patch.envelope.patch.baseRevision,
+      defensive: true,
     }),
   );
 }

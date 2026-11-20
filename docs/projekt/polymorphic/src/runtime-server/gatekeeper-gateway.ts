@@ -306,14 +306,31 @@ export class GatekeeperGateway {
     const tLlmMs = performance.now() - tLlmStart;
 
     const tValidateStart = performance.now();
+    if (!raw || typeof raw !== "object" || !("status" in raw)) {
+      throw new GatekeeperError(
+        "DNA_SCHEMA_INVALID",
+        "Invalid or malformed response structure from LLM.",
+      );
+    }
+
     if (raw.status === "CLARIFYING") {
-      if (!raw.questions || raw.questions.length === 0) {
+      if (
+        !raw.questions ||
+        !Array.isArray(raw.questions) ||
+        raw.questions.length === 0
+      ) {
         throw new GatekeeperError(
           "DNA_SCHEMA_INVALID",
           "CLARIFYING response must contain questions.",
         );
       }
     } else if (raw.status === "READY_TO_PROJECT") {
+      if (!raw.dnaWorkspace) {
+        throw new GatekeeperError(
+          "DNA_SCHEMA_INVALID",
+          "READY_TO_PROJECT response must contain dnaWorkspace.",
+        );
+      }
       const compiled = SemanticCompiler.compile(raw.dnaWorkspace);
       if (!compiled.valid) {
         const first = compiled.issues[0] ?? {
@@ -325,6 +342,11 @@ export class GatekeeperGateway {
           `Generated DNA failed compilation: ${first.message}`,
         );
       }
+    } else {
+      throw new GatekeeperError(
+        "DNA_SCHEMA_INVALID",
+        `Unexpected status "${String((raw as { status?: string }).status)}" for initial intent negotiation.`,
+      );
     }
 
     return {
@@ -382,13 +404,35 @@ export class GatekeeperGateway {
     const tLlmMs = performance.now() - tLlmStart;
 
     const tValidateStart = performance.now();
-    if (
-      raw.status === "PATCH_PROPOSAL" &&
-      raw.patch.baseRevision !== activeRevision
-    ) {
+    if (!raw || typeof raw !== "object" || !("status" in raw)) {
       throw new GatekeeperError(
-        "STALE_BASE_REVISION",
-        `LLM returned patch for baseRevision ${raw.patch.baseRevision}, expected ${activeRevision}.`,
+        "DNA_SCHEMA_INVALID",
+        "Invalid or malformed response structure from LLM.",
+      );
+    }
+
+    if (raw.status === "PATCH_PROPOSAL") {
+      if (!raw.patch || typeof raw.patch !== "object") {
+        throw new GatekeeperError(
+          "DNA_SCHEMA_INVALID",
+          "PATCH_PROPOSAL response must contain a patch.",
+        );
+      }
+      if (raw.patch.baseRevision !== activeRevision) {
+        throw new GatekeeperError(
+          "STALE_BASE_REVISION",
+          `LLM returned patch for baseRevision ${raw.patch.baseRevision}, expected ${activeRevision}.`,
+        );
+      }
+    } else if (raw.status === "READY_TO_PROJECT") {
+      throw new GatekeeperError(
+        "DNA_SCHEMA_INVALID",
+        "READY_TO_PROJECT status is not allowed for delta patch negotiation.",
+      );
+    } else if (raw.status !== "CLARIFYING") {
+      throw new GatekeeperError(
+        "DNA_SCHEMA_INVALID",
+        `Unexpected status "${String((raw as { status?: string }).status)}" for delta patch negotiation.`,
       );
     }
 
