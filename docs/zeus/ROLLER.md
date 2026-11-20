@@ -1,14 +1,21 @@
 # Roller och definition av klart
 
-Ägarbeslut Tobias 2026-11-10, ändrat 2026-11-11, 2026-11-17 och 2026-11-19. Läses av alla agenter före varje uppdrag. Gäller före äldre rutiner om de krockar, utom säkerhets-, budget-, mandat- och driftgrindar, som alltid består. Det här är repots fullständiga rollbeskrivning. [`AGENTS.md`](../../AGENTS.md) är den gemensamma styrfilen som alla assistenter läser; dess avsnitt "Gällande ordning från 2026-11-17" sammanfattar den här filen och länkar hit. Övriga rolltexter i andra dokument är historik.
+Ägarbeslut Tobias 2026-11-10, ändrat 2026-11-11, 2026-11-17, 2026-11-19 och 2026-11-20. Läses av alla agenter före varje uppdrag. Gäller före äldre rutiner om de krockar, utom säkerhets-, budget-, mandat- och driftgrindar, som alltid består. Det här är repots fullständiga rollbeskrivning. [`AGENTS.md`](../../AGENTS.md) är den gemensamma styrfilen som alla assistenter läser; dess avsnitt "Gällande ordning från 2026-11-17" sammanfattar den här filen och länkar hit. Övriga rolltexter i andra dokument är historik.
+
+## Ändring 2026-11-20: Cursor mergar Polymorphic
+
+Tobias 2026-11-20: "ändra reglerna så att du kan merga" (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Avsnittet går före 2026-11-19 där de krockar om just merge av Polymorphic.
+
+- **Polymorphic-merge: Cursor.** Efter granskarens GODKÄNN på exakt slutversion och grön obligatorisk CI får Cursor merga PR:er som hör till projektet Polymorphic (skrivområde `docs/projekt/polymorphic/**` och i uppdraget anmälda `tests/test_polymorphic_*.py`), under villkoren i [AUTONOMI.md](AUTONOMI.md) ("Merge som BK-A").
+- **Oförändrat:** ingen samordningsroll, ingen merge av Zeus plattform eller Mingle, ingen drift eller SQL mot Supabase, ingen merge av C-listan (Tobias), ingen granskning av Zeus. Claude mergar och driftsätter Zeus och Mingle som förut.
 
 ## Ändring 2026-11-19: Cursor bygger Polymorphic
 
-Tobias 2026-11-18 satte upp Cursor som part. 2026-11-19 avgränsade han rollen: "låt Cursor ta Polymorphic" och "cursor skall bygga polymorphic" (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Avsnittet går före tabellerna nedan där de säger något annat.
+Tobias 2026-11-18 satte upp Cursor som part. 2026-11-19 avgränsade han rollen: "låt Cursor ta Polymorphic" och "cursor skall bygga polymorphic" (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Avsnittet går före tabellerna nedan där de säger något annat. Merge av Polymorphic: se ändringen 2026-11-20 ovan.
 
 - **Zeus plattform och Mingle: oförändrat.** Claude och Codex enligt tabellerna nedan. Zeus plattform är databasen, Växeln och Jev, grindar, ägarfrågor, publicering, CI och drift.
 - **Polymorphic: Cursor bygger.** Skrivområdet är `docs/projekt/polymorphic/**` på `cursor/`-grenar, och varje uppdrag står i [`RESERVATIONER.json`](RESERVATIONER.json) med `byggare: cursor` och just sin gren. Reservationsprovet fäller en `cursor/`-PR utan en sådan rad.
-- **Cursor har ingen samordnings-, merge- eller driftroll och granskar inte Zeus.** Cursor får inga nycklar till Zeus, skriver inte i Supabase och rör inte drift.
+- **Cursor har ingen samordnings- eller driftroll och granskar inte Zeus.** Cursor får inga nycklar till Zeus, skriver inte i Supabase och rör inte drift. Merge gäller bara Polymorphic enligt 2026-11-20.
 - **Behöver Polymorphic en ändring i Zeus plattform** (migration, grind, Växeln) gäller samma regler som för alla: numret och filerna reserveras i `RESERVATIONER.json`, en annan part granskar exakt slutversion, och Claude mergar och driftsätter efter Tobias ja. C-listan mergar Tobias.
 - **Motpart** är en annan part och en annan modelleverantör än byggaren. PR:en anger byggarens och granskarens modell och leverantör. Går leverantören inte att avläsa, till exempel vid Cursors Auto, godtas inte granskningen som motpartens.
 
@@ -72,7 +79,7 @@ Reglerna gäller roller. Tobias kan byta vem som har en roll utan att något ann
 | Samordnare och köägare | Claude Code: kön och reservationsfilen | 2026-11-17 |
 | Byggare | Claude Code och Codex, var och en inom sina skrivområden i reservationsfilen. Polymorphic: Cursor, inom `docs/projekt/polymorphic/**` | 2026-11-19 |
 | Granskare | Större jobb: motparten (en annan part och en annan modelleverantör än byggaren; Codex granskar Claude, Claude granskar Codex) på exakt slutversion. Cursors Polymorphic-jobb granskas av Claude eller Codex. Övrigt: fristående granskare utan byggarens kontext. Cursor granskar inte Zeus | 2026-11-19 |
-| Merge och drift | Claude Code, efter motpartens GODKÄNN (större jobb) eller den fristående granskarens GODKÄNN (övrigt) på exakt slutversion och grön CI. Migrationer dessutom med DRIFT_JA enligt [DRIFT.md](DRIFT.md). C-listan: Tobias, utom där han uttryckligen har gett ett undantag | 2026-11-17 |
+| Merge och drift | Claude Code för Zeus och Mingle, efter motpartens GODKÄNN (större jobb) eller den fristående granskarens GODKÄNN (övrigt) på exakt slutversion och grön CI. Migrationer dessutom med DRIFT_JA enligt [DRIFT.md](DRIFT.md). **Polymorphic-merge: Cursor** (Tobias 2026-11-20), samma gransknings- och CI-villkor, utan drift. C-listan: Tobias, utom där han uttryckligen har gett ett undantag | 2026-11-20 |
 | Förslagsställare | Kimi och andra modeller, bara när ägaren ber om det | 2026-11-11 |
 
 En roll som saknar bemanning utförs inte. Ta inte en roll du inte har.
