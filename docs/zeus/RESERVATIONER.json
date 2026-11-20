@@ -528,9 +528,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §7)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #946 öppen (rebased på main efter #951). Anmält: docs/projekt/polymorphic/**.",
+      "lage": "Mergad #946 (32ddaabd).",
       "gren": "cursor/polymorphic-lens-ws-75e1",
       "pr": 946
+    },
+    {
+      "id": "polymorphic-policy-wire-20261120",
+      "vad": "Wire guide PolicyEngine into authorizeNode (lens HTTP+/ws) with beachhead fallback. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §4/§7)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #953. Anmält: docs/projekt/polymorphic/**.",
+      "gren": "cursor/polymorphic-policy-wire-092a",
+      "pr": 953
     }
   ]
 }

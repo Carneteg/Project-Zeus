@@ -46,9 +46,10 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 | Gatekeeper-wire | Wire Gatekeeper into `/api/intent` | gjort (#944) |
 | Gatekeeper-patch | Gatekeeper on `/api/patch/propose` | gjort (#945) |
 | Delta-clarify | DeltaPatchBox CLARIFYING + approve | gjort (#948) |
-| Lens-ws | WebSocket `/ws` live lens stream (SSE kept) | pågår (#946) |
+| Lens-ws | WebSocket `/ws` live lens stream (SSE kept) | gjort (#946) |
 | Surreal | Non-prod SurrealDB graph-store adapter (fail-closed default) | gjort (#949) |
 | Guide-facades | `policy-engine.ts` + `patch-applier.ts` (guide §4–§5) | gjort (#951) |
+| Policy-wire | PolicyEngine in `authorizeNode` (lens HTTP+/ws) | pågår |
 
 ## Kör lokalt
 
