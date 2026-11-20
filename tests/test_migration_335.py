@@ -43,7 +43,7 @@ MD5_335 = {
     "MD5_HINDER": "676f13a02ec591f453559281286b1573",
     "MD5_FRAGA": "34edbcc7a4d7676f9347d6ded7d36897",
     "MD5_BEHOVS": "a9588a3c47b45c88953fe361e5a1b2f5",
-    "MD5_SJALVTEST": "4a1cc7214bf23ff873a04b064fea9a00",
+    "MD5_SJALVTEST": "964ce76f9d3cbbdfbb069a908cf9c1ff",
 }
 NYA = ("zeus_kvitto_startvag_kandidater_335(text)", "zeus_kvitto_startvag_skriva_335(text)",
        "zeus_utredning_kontrollprov_behovs_335(jsonb)", "zeus_utredning_kontrollprov_hinder_335(jsonb)",
