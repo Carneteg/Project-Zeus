@@ -498,9 +498,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #943. Anmält: docs/projekt/polymorphic/README.md + denna fil (uppdrag).",
+      "lage": "Mergad #943 (9c221cdd).",
       "gren": "cursor/polymorphic-byggko-sync-e7ed",
       "pr": 943
+    },
+    {
+      "id": "polymorphic-surreal-adapter-20261120",
+      "vad": "Non-prod SurrealDB graph-store adapter (HTTP): fail-closed när unset/unreachable; smoke skippar live utan POLY_SURREAL_URL. Ingen Zeus-Supabase-produktstore, inga hemligheter, ingen BK-B/BK-C.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G2)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #949 öppen (rebased på main efter #943). Anmält: docs/projekt/polymorphic/**.",
+      "gren": "cursor/polymorphic-surreal-adapter-d2af",
+      "pr": 949
     }
   ]
 }
