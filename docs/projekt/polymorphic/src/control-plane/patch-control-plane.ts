@@ -59,7 +59,11 @@ export class PatchControlPlane {
   public forceSetDna(dna: DNAWorkspace, revision: number): void {
     const check = SemanticCompiler.compile(dna);
     if (!check.valid) {
-      throw new PatchControlError(check.issues[0].code, check.issues[0].message, check.issues[0].path);
+      const issue = check.issues?.[0] ?? {
+        code: "DNA_SCHEMA_INVALID" as const,
+        message: "Unknown compilation error",
+      };
+      throw new PatchControlError(issue.code, issue.message, issue.path);
     }
     this.currentDna = structuredClone(dna);
     this.currentRevision = revision;

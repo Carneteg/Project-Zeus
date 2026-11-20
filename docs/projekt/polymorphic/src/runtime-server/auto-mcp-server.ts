@@ -37,6 +37,13 @@ export class AutoMcpServer {
   ) {}
 
   async handleRequest(req: JsonRpcRequest): Promise<JsonRpcResponse> {
+    if (!req || typeof req !== "object" || typeof req.method !== "string") {
+      return this.rpcError(
+        req && typeof req === "object" ? (req as JsonRpcRequest).id ?? null : null,
+        -32600,
+        "Invalid Request: 'method' is required and must be a string.",
+      );
+    }
     const dna = this.getDna();
 
     if (req.method === "initialize") {

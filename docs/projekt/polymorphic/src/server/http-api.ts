@@ -253,7 +253,11 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
 
       if (url.pathname === `/workspaces/${ws}/intent-sessions` && method === "POST") {
         const raw = await readBody(req);
-        const body = raw ? JSON.parse(raw) : {};
+        const parsed = raw ? JSON.parse(raw) : {};
+        const body =
+          parsed && typeof parsed === "object" && !Array.isArray(parsed)
+            ? (parsed as Record<string, unknown>)
+            : {};
         const mode =
           body.mode === "CORRECT" || body.mode === "correction"
             ? "CORRECT"

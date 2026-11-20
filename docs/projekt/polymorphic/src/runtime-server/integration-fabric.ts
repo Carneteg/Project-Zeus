@@ -100,7 +100,11 @@ export class IntegrationAuthVault {
   }
 
   private decrypt(packed: string): string {
-    const [ivHex, tagHex, dataHex] = packed.split(":");
+    const parts = packed.split(":");
+    if (parts.length !== 3) {
+      throw new Error("Malformed encrypted token format.");
+    }
+    const [ivHex, tagHex, dataHex] = parts;
     const decipher = crypto.createDecipheriv(
       "aes-256-gcm",
       this.encryptionKey,
@@ -160,19 +164,26 @@ export class IntegrationFabric {
         }>;
       };
     };
-    return (body.result?.tools ?? []).map((t) => {
-      const reqSet = new Set(t.inputSchema?.required ?? []);
-      const mappedSchema: Record<string, { type: string; required?: boolean }> = {};
-      for (const [k, v] of Object.entries(t.inputSchema?.properties ?? {})) {
-        mappedSchema[k] = { type: v.type, required: reqSet.has(k) };
-      }
-      return {
-        toolName: t.name,
-        description: t.description ?? "",
-        requiredScopes: [`mcp:tool:${t.name}`],
-        inputSchema: mappedSchema,
-      };
-    });
+    return (body.result?.tools ?? [])
+      .filter(
+        (t): t is NonNullable<typeof t> =>
+          !!t && typeof t === "object" && typeof t.name === "string",
+      )
+      .map((t) => {
+        const reqSet = new Set(t.inputSchema?.required ?? []);
+        const mappedSchema: Record<string, { type: string; required?: boolean }> = {};
+        for (const [k, v] of Object.entries(t.inputSchema?.properties ?? {})) {
+          if (v && typeof v === "object" && typeof v.type === "string") {
+            mappedSchema[k] = { type: v.type, required: reqSet.has(k) };
+          }
+        }
+        return {
+          toolName: t.name,
+          description: t.description ?? "",
+          requiredScopes: [`mcp:tool:${t.name}`],
+          inputSchema: mappedSchema,
+        };
+      });
   }
 
   async dispatchOutbox(

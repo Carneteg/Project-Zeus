@@ -20,8 +20,8 @@ export function DeltaPatchBox(props: { apiBase: string; workspaceId?: string }) 
       const proposeBody = (await propose.json()) as {
         status?: string;
         preview?: { impactToken?: string; frozenPatch?: unknown };
-      };
-      if (!propose.ok || !proposeBody.preview?.frozenPatch) {
+      } | null;
+      if (!propose.ok || !proposeBody?.preview?.frozenPatch) {
         setOut(JSON.stringify({ status: propose.status, body: proposeBody }, null, 2));
         return;
       }

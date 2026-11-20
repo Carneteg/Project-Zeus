@@ -176,7 +176,16 @@ export async function handleGuideRoutes(args: {
   ) {
     const raw = await readBody(req);
     const body = raw ? JSON.parse(raw) : {};
-    const patch = body.patch as DNAPatch;
+    const patch = body?.patch as DNAPatch | undefined;
+    if (!patch || typeof patch !== "object") {
+      send(res, 400, {
+        error: {
+          code: "DNA_SCHEMA_INVALID",
+          message: "Missing or invalid 'patch' in request body.",
+        },
+      });
+      return true;
+    }
     const live: Record<string, number> = {};
     for (const n of ctx.graph.listNodes()) {
       live[n.entityId] = (live[n.entityId] ?? 0) + 1;
