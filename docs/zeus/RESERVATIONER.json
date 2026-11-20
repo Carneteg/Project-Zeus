@@ -308,9 +308,9 @@
       "kedjesteg": "undantag (ägarbeslut / roller)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Öppen. Anmält utanför Cursors skrivområde (C-lista / styrning): AGENTS.md, docs/zeus/ROLLER.md, docs/zeus/AUTONOMI.md, docs/zeus/AGARBESLUT.md, .cursor/rules/zeus-workflow.mdc, docs/zeus/RESERVATIONER.json.",
+      "lage": "PR #921 öppen (C-lista: Tobias mergar). Anmält: AGENTS.md, docs/zeus/ROLLER.md, docs/zeus/AUTONOMI.md, docs/zeus/AGARBESLUT.md, .cursor/rules/zeus-workflow.mdc, docs/zeus/RESERVATIONER.json.",
       "gren": "cursor/polymorphic-merge-roll-092a",
-      "pr": null
+      "pr": 921
     }
   ]
 }
