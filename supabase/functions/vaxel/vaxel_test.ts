@@ -301,8 +301,16 @@ Deno.test("Mistral: det som inte går att översätta hoppar över modellen med 
   const base = { messages: [{ role: "user", content: "x" }], max_tokens: 10 };
   const bild = toOpenAIChat({ ...base, messages: [{ role: "user", content: [{ type: "image", source: {} }] }] }, "m");
   assert("orsak" in bild && bild.orsak.includes("image"));
-  assert("orsak" in toOpenAIChat({ ...base, output_config: { effort: "low" } }, "m"));
+  assert("orsak" in toOpenAIChat({ ...base, output_config: { effort: "low", format: { type: "json_schema" } } }, "m"));
+  assert("orsak" in toOpenAIChat({ ...base, output_config: { format: { type: "json_schema" } } }, "m"));
+  assert("orsak" in toOpenAIChat({ ...base, output_config: "low" }, "m"));
   assert("orsak" in toOpenAIChat({ ...base, tools: [{ type: "web_search_20250305", name: "web_search" }] }, "m"));
+});
+
+Deno.test("M2: output_config med bara effort släpps och översättningen går igenom", () => {
+  const r = toOpenAIChat({ messages: [{ role: "user", content: "x" }], max_tokens: 10, output_config: { effort: "low" } }, "m");
+  assert("body" in r);
+  assert(!("output_config" in r.body) && !("effort" in r.body) && !("reasoning_effort" in r.body), JSON.stringify(r.body));
 });
 
 Deno.test("Mistral: svaret blir kontraktets format och klarar svarsschemat", () => {
