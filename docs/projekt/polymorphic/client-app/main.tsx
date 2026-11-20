@@ -1,6 +1,12 @@
 /**
- * N4 — Minimal React client shell against N1 HTTP API (sample-data).
+ * N4 — React client shell against HTTP API (sample-data).
+ * G1/G2/G3 surface: health, PCS, intent, ledger, offers, partners.
  */
+import "@fontsource/fraunces/500.css";
+import "@fontsource/fraunces/700.css";
+import "@fontsource/sora/400.css";
+import "@fontsource/sora/600.css";
+
 import { useState, useTransition } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -8,38 +14,65 @@ const API =
   (import.meta as ImportMeta & { env?: { VITE_POLY_API?: string } }).env
     ?.VITE_POLY_API ?? "";
 
+const WS = "ws_demo";
+
 function App() {
   const [out, setOut] = useState("Ready.");
   const [badge, setBadge] = useState("");
+  const [status, setStatus] = useState("—");
   const [pending, start] = useTransition();
 
   async function call(path: string, init?: RequestInit) {
-    const res = await fetch(`${API}${path}`, init);
+    let res: Response;
+    try {
+      res = await fetch(`${API}${path}`, init);
+    } catch (e) {
+      setStatus("nätverksfel");
+      setOut(String(e));
+      throw e;
+    }
     const text = await res.text();
     let parsed: unknown = text;
     try {
       parsed = JSON.parse(text);
     } catch {
-      /* keep text */
+      setStatus(`status ${res.status} ogiltig JSON`);
+      setOut(text.slice(0, 400));
+      return { __raw: true, status: res.status } as Record<string, unknown>;
     }
+    setStatus(res.ok ? `ok ${res.status}` : `fail ${res.status}`);
     setOut(JSON.stringify({ status: res.status, body: parsed }, null, 2));
     return parsed as Record<string, unknown>;
   }
 
+  function run(label: string, fn: () => Promise<void>) {
+    start(async () => {
+      setStatus(`… ${label}`);
+      try {
+        await fn();
+      } catch {
+        /* call() already set out */
+      }
+    });
+  }
+
   return (
     <main>
-      <h1 className="brand">Polymorphic</h1>
+      <p className="eyebrow">Polymorphic</p>
+      <h1 className="brand">Client shell</h1>
       <p className="lead">
-        React-skal mot HTTP API (sample-data). Health, intent och action — ingen
-        Zeus-drift.
+        React mot HTTP API (sample-data): health, PCS, intent, ledger, offers.
+        Ingen Stripe-avgift. Mock-LLM utan nyckel.
       </p>
       {badge ? <p className="badge">{badge}</p> : null}
+      <p className="status">{status}</p>
+
       <div className="row">
         <button
           type="button"
           disabled={pending}
           onClick={() =>
-            start(async () => {
+            run("health", async () => {
               const live = await call("/health/live");
               const ready = await call("/health/ready");
               setOut(JSON.stringify({ live, ready }, null, 2));
@@ -50,16 +83,29 @@ function App() {
         </button>
         <button
           type="button"
+          className="ghost"
           disabled={pending}
           onClick={() =>
-            start(async () => {
-              const body = await call("/workspaces/ws_demo/intent-sessions", {
+            run("pcs", async () => {
+              await call(`/workspaces/${WS}/pcs/manifest`);
+            })
+          }
+        >
+          PCS
+        </button>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() =>
+            run("intent", async () => {
+              const body = await call(`/workspaces/${WS}/intent-sessions`, {
                 method: "POST",
                 headers: { "content-type": "application/json" },
                 body: JSON.stringify({
                   requestId: `req_${Date.now()}`,
                   input: "byt status på bokning",
-                  clientCapabilities: ["dna:patch"],
+                  mode: "CREATE",
+                  clientCapabilities: ["dna:patch", "llm"],
                 }),
               });
               const llm = body.llm as
@@ -79,8 +125,8 @@ function App() {
           className="ghost"
           disabled={pending}
           onClick={() =>
-            start(async () => {
-              await call("/workspaces/ws_demo/actions/default", {
+            run("action", async () => {
+              await call(`/workspaces/${WS}/actions/default`, {
                 method: "POST",
                 headers: { "content-type": "application/json" },
                 body: JSON.stringify({
@@ -95,6 +141,133 @@ function App() {
           }
         >
           Action
+        </button>
+        <button
+          type="button"
+          className="ghost"
+          disabled={pending}
+          onClick={() =>
+            run("ledger", async () => {
+              await call(`/workspaces/${WS}/ledger`);
+            })
+          }
+        >
+          Ledger
+        </button>
+        <button
+          type="button"
+          className="ghost"
+          disabled={pending}
+          onClick={() =>
+            run("offers", async () => {
+              await call(`/workspaces/${WS}/offers`);
+            })
+          }
+        >
+          Offers
+        </button>
+        <button
+          type="button"
+          className="ghost"
+          disabled={pending}
+          onClick={() =>
+            run("g2-wedge", async () => {
+              await call(`/workspaces/${WS}/intent-sessions`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                  requestId: `req_wedge_${Date.now()}`,
+                  input:
+                    "Create Booking entity with start Instant and status enum Open|Confirmed|Cancelled",
+                  mode: "CREATE",
+                  clientCapabilities: ["dna:patch", "llm"],
+                }),
+              });
+            })
+          }
+        >
+          G2 wedge
+        </button>
+        <button
+          type="button"
+          className="ghost"
+          disabled={pending}
+          onClick={() =>
+            run("partner", async () => {
+              await call(`/workspaces/${WS}/partners`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                  name: "Client Partner",
+                  domain: "booking",
+                }),
+              });
+            })
+          }
+        >
+          Partner
+        </button>
+        <button
+          type="button"
+          className="ghost"
+          disabled={pending}
+          onClick={() =>
+            run("session", async () => {
+              const issued = await call(
+                `/workspaces/${WS}/sessions/demo-admin`,
+                { method: "POST" },
+              );
+              const sid =
+                issued &&
+                typeof issued === "object" &&
+                "principal" in issued
+                  ? (issued.principal as { sessionId?: string } | undefined)
+                      ?.sessionId
+                  : undefined;
+              if (!sid) return;
+              await call(`/workspaces/${WS}/sessions/me`, {
+                headers: { authorization: `Bearer ${sid}` },
+              });
+            })
+          }
+        >
+          Session
+        </button>
+        <button
+          type="button"
+          className="ghost"
+          disabled={pending}
+          onClick={() =>
+            run("dna", async () => {
+              await call(`/workspaces/${WS}/dna`);
+            })
+          }
+        >
+          DNA
+        </button>
+        <button
+          type="button"
+          className="ghost"
+          disabled={pending}
+          onClick={() =>
+            run("revisions", async () => {
+              await call(`/workspaces/${WS}/revisions`);
+            })
+          }
+        >
+          Revisions
+        </button>
+        <button
+          type="button"
+          className="ghost"
+          disabled={pending}
+          onClick={() =>
+            run("graph-store", async () => {
+              await call(`/workspaces/${WS}/graph-store`);
+            })
+          }
+        >
+          Graph store
         </button>
       </div>
       <pre>{out}</pre>

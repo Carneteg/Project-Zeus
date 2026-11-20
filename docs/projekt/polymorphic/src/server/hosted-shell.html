@@ -54,7 +54,7 @@
         G1-kärna mot HTTP API: health, PCS-Public, ledger och offers. Sample-data —
         ingen Stripe-avgift, mock-LLM utan nyckel.
       </p>
-      <p class="sample">BK-B gäller första publika publicering; BK-C för riktiga nycklar/pengar.</p>
+      <p class="sample">BK-B gäller första publika publicering; BK-C för riktiga nycklar/pengar. React-client: <a href="/app/">/app/</a> (efter <code>npm run build:client</code>).</p>
 
       <section>
         <h2>Kontroller</h2>
@@ -66,9 +66,33 @@
           <button type="button" id="btn-offers">Offers</button>
           <button type="button" id="btn-partners">Partners</button>
           <button type="button" id="btn-session">Demo session</button>
+          <button type="button" id="btn-dna">DNA</button>
+          <button type="button" id="btn-revisions">Revisions</button>
+          <button type="button" id="btn-graph">Graph store</button>
         </div>
         <p id="status" class="sample">—</p>
         <pre id="out">{}</pre>
+      </section>
+
+      <section>
+        <h2>Erbjudande (ingen avgift)</h2>
+        <p class="sample">POST intent → blocked_bk_c om inte POLY_G3_SIMULATE_PAY=1.</p>
+        <div class="row">
+          <select id="offer-id" aria-label="Erbjudande">
+            <option value="pilot-monthly">pilot-monthly</option>
+            <option value="seat-builder">seat-builder</option>
+          </select>
+          <button type="button" id="btn-offer-intent" class="primary">Skapa payment intent</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Partner intake</h2>
+        <div class="row">
+          <input id="partner-name" type="text" placeholder="Namn" value="Demo Partner" />
+          <input id="partner-domain" type="text" placeholder="Domän" value="booking" />
+          <button type="button" id="btn-partner-submit">Skicka lead</button>
+        </div>
       </section>
     </main>
     <script>
@@ -113,6 +137,29 @@
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ name: "Demo Partner", domain: "booking" }),
         });
+      document.getElementById("btn-offer-intent").onclick = () => {
+        const offerId = document.getElementById("offer-id").value;
+        call("/workspaces/" + ws + "/offers/intent", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ offerId: offerId, partnerId: "partner_demo" }),
+        });
+      };
+      document.getElementById("btn-partner-submit").onclick = () => {
+        const name = document.getElementById("partner-name").value || "Demo Partner";
+        const domain = document.getElementById("partner-domain").value || "booking";
+        call("/workspaces/" + ws + "/partners", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name: name, domain: domain }),
+        });
+      };
+      document.getElementById("btn-dna").onclick = () =>
+        call("/workspaces/" + ws + "/dna");
+      document.getElementById("btn-revisions").onclick = () =>
+        call("/workspaces/" + ws + "/revisions");
+      document.getElementById("btn-graph").onclick = () =>
+        call("/workspaces/" + ws + "/graph-store");
       document.getElementById("btn-session").onclick = async () => {
         status.textContent = "…";
         try {

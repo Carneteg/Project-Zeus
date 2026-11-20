@@ -6,6 +6,7 @@ const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   root: path.resolve(rootDir, "client-app"),
+  base: "/app/",
   server: {
     host: "127.0.0.1",
     port: 5174,

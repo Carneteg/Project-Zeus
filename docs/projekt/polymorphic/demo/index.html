@@ -190,11 +190,18 @@
         </article>
 
         <article class="panel" id="panel-http">
-          <h2>15. HTTP API (N1)</h2>
+          <h2>15. HTTP API (N1 + G1/G3)</h2>
           <p class="hint">Anropar process på :8787 via Vite-proxy <code>/api</code>. Kräver <code>npm run dev:api</code>.</p>
           <div class="actions">
             <button type="button" id="btn-http-health">GET /api/health/ready</button>
             <button type="button" id="btn-http-intent" class="ghost">POST intent-sessions</button>
+            <button type="button" id="btn-http-pcs" class="ghost">PCS manifest</button>
+            <button type="button" id="btn-http-ledger" class="ghost">Ledger</button>
+            <button type="button" id="btn-http-offers" class="ghost">Offers</button>
+            <button type="button" id="btn-http-wedge" class="ghost">G2 wedge intent</button>
+            <button type="button" id="btn-http-contrast" class="ghost">G2 contrast intent</button>
+            <button type="button" id="btn-http-offer-intent" class="ghost">G3 offer intent</button>
+            <button type="button" id="btn-http-partner" class="ghost">G3 partner lead</button>
           </div>
           <pre id="http-out" class="out"></pre>
         </article>

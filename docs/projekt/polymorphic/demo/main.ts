@@ -983,38 +983,114 @@ function bind() {
   $("btn-health-ok").addEventListener("click", onHealthOk);
   $("btn-http-health").addEventListener("click", onHttpHealth);
   $("btn-http-intent").addEventListener("click", onHttpIntent);
+  $("btn-http-pcs").addEventListener("click", onHttpPcs);
+  $("btn-http-ledger").addEventListener("click", onHttpLedger);
+  $("btn-http-offers").addEventListener("click", onHttpOffers);
+  $("btn-http-wedge").addEventListener("click", () =>
+    onHttpG2Fixture(
+      "wedge-booking",
+      "Create Booking entity with start Instant and status enum Open|Confirmed|Cancelled",
+    ),
+  );
+  $("btn-http-contrast").addEventListener("click", () =>
+    onHttpG2Fixture(
+      "contrast-inventory",
+      "Create Sku entity with quantity number and warehouse ref — no booking semantics",
+    ),
+  );
+  $("btn-http-offer-intent").addEventListener("click", onHttpOfferIntent);
+  $("btn-http-partner").addEventListener("click", onHttpPartner);
+}
+
+async function httpJson(path: string, init?: RequestInit) {
+  let res: Response;
+  try {
+    res = await fetch(path, init);
+  } catch (e) {
+    showOut("http-out", { error: String(e) });
+    log("HTTP API otillgänglig — starta npm run dev:api", "err");
+    return null;
+  }
+  try {
+    const body = await res.json();
+    showOut("http-out", { status: res.status, body });
+    return { ok: res.ok, status: res.status };
+  } catch {
+    showOut("http-out", {
+      status: res.status,
+      error: "Kunde inte tolka JSON-svar",
+    });
+    log(`HTTP API svarade med status ${res.status} men ogiltig JSON`, "err");
+    return { ok: res.ok, status: res.status };
+  }
 }
 
 async function onHttpHealth() {
-  try {
-    const res = await fetch("/api/health/ready");
-    const body = await res.json();
-    showOut("http-out", { status: res.status, body });
-    log(`HTTP ready ${res.status}`, res.ok ? "ok" : "warn");
-  } catch (e) {
-    showOut("http-out", { error: String(e) });
-    log("HTTP API otillgänglig — starta npm run dev:api", "err");
-  }
+  const r = await httpJson("/api/health/ready");
+  if (r) log(`HTTP ready ${r.status}`, r.ok ? "ok" : "warn");
 }
 
 async function onHttpIntent() {
-  try {
-    const res = await fetch("/api/workspaces/ws_demo/intent-sessions", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        requestId: `req_http_${Date.now().toString(36)}`,
-        input: "byt status på bokning",
-        clientCapabilities: ["dna:patch"],
-      }),
-    });
-    const body = await res.json();
-    showOut("http-out", { status: res.status, body });
-    log(`HTTP intent ${res.status}`, res.ok ? "ok" : "err");
-  } catch (e) {
-    showOut("http-out", { error: String(e) });
-    log("HTTP API otillgänglig — starta npm run dev:api", "err");
-  }
+  const r = await httpJson("/api/workspaces/ws_demo/intent-sessions", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      requestId: `req_http_${Date.now().toString(36)}`,
+      input: "byt status på bokning",
+      clientCapabilities: ["dna:patch"],
+    }),
+  });
+  if (r) log(`HTTP intent ${r.status}`, r.ok ? "ok" : "err");
+}
+
+async function onHttpPcs() {
+  const r = await httpJson("/api/workspaces/ws_demo/pcs/manifest");
+  if (r) log(`HTTP PCS ${r.status}`, r.ok ? "ok" : "err");
+}
+
+async function onHttpLedger() {
+  const r = await httpJson("/api/workspaces/ws_demo/ledger");
+  if (r) log(`HTTP ledger ${r.status}`, r.ok ? "ok" : "err");
+}
+
+async function onHttpOffers() {
+  const r = await httpJson("/api/workspaces/ws_demo/offers");
+  if (r) log(`HTTP offers ${r.status}`, r.ok ? "ok" : "err");
+}
+
+async function onHttpG2Fixture(id: string, input: string) {
+  const r = await httpJson("/api/workspaces/ws_demo/intent-sessions", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      requestId: `req_g2_${id}_${Date.now().toString(36)}`,
+      input,
+      mode: "CREATE",
+      clientCapabilities: ["dna:patch", "llm"],
+    }),
+  });
+  if (r) log(`HTTP G2 ${id} ${r.status}`, r.ok ? "ok" : "err");
+}
+
+async function onHttpOfferIntent() {
+  const r = await httpJson("/api/workspaces/ws_demo/offers/intent", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      offerId: "pilot-monthly",
+      partnerId: "partner_demo",
+    }),
+  });
+  if (r) log(`HTTP G3 offer intent ${r.status}`, r.ok ? "ok" : "err");
+}
+
+async function onHttpPartner() {
+  const r = await httpJson("/api/workspaces/ws_demo/partners", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Demo Lab Partner", domain: "booking" }),
+  });
+  if (r) log(`HTTP G3 partner ${r.status}`, r.ok ? "ok" : "err");
 }
 
 bind();

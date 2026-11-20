@@ -29,12 +29,13 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 
 | Steg | Vad | Status |
 |---|---|---|
-| N0 | Landa PR-kö (#921 → #917 → #926) | #921+#917 mergade; #926 CI |
+| N0 | Landa PR-kö (#921 → #917 → #926) | gjort (#921+#917+#926 på main) |
 | N1–N4 | HTTP API, durable fil, LLM, React shell | gjort |
 | G1-exit | PCS/replay/JCS + AT/ST + ledger | gjort (mock; keyed LLM skip) |
 | Hosted | `start:hosted` + memory durable | gjort (publicering BK-B) |
 | G2 | Dogfood CLI + kostnadsbaslinje | gjort (scaffold) |
 | G3 | Offers + payment intent (ingen avgift) | scaffold; betalning BK-C |
+| G2-harden | Demo Lab API-wire + forbidden-diff + cost-baseline + client-app | #928 (stack på #926) |
 
 ## Kör lokalt
 
@@ -48,7 +49,13 @@ npm run dev:api    # :8787
 npm run start:hosted  # 0.0.0.0, POLY_DURABLE=memory optional
 npm run dev        # Demo Lab :5173
 npm run g2:dogfood -- --port 8787
+npm run g2:forbidden-diff -- --port 8787
+npm run g2:cost-baseline -- --port 8787
+npm run build:client   # optional → hosted /app/
+npm run e2e:smoke
 ```
+
+Hosted: `/` shell, `/app/` React-client om `dist-client` finns.
 
 `POLY_LLM_API_KEY` optional — utan nyckel används mock (simulerad badge).
 

@@ -354,9 +354,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G1–G3)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #926. Anmält: docs/projekt/polymorphic/** (pcs, g1, g2, g3, server/hosted, memory-store, cost-ledger, session-store, graph-store-adapter, reports, README, package.json).",
+      "lage": "Mergad #926 (78485289). G1-exit + hosted/G2/G3-scaffold på main.",
       "gren": "cursor/polymorphic-g1-exit-092a",
       "pr": 926
+    },
+    {
+      "id": "polymorphic-g2-harden-20261120",
+      "vad": "Polymorphic G2-harden: Demo Lab HTTP-wire, forbidden-diff, cost-baseline, client-app /app, durable-file smoke, session revoke, funnel/replay smokes. Ingen Zeus-Supabase-drift, inga Stripe-nycklar.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G2)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #930 mot main (ersätter stängda stack-#928). Anmält: docs/projekt/polymorphic/**.",
+      "gren": "cursor/polymorphic-g2-harden-092a",
+      "pr": 930
     },
     {
       "id": "mig-341",
