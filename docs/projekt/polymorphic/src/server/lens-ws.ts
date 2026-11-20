@@ -9,7 +9,7 @@ import type { Id } from "../schema/dna-schema";
 import { LensQueryService } from "../runtime-server/lens-query";
 import { AutoMcpServer } from "../runtime-server/auto-mcp-server";
 import type { ApiContext } from "./http-api";
-import { authorizeNode, normalizePersona } from "./guide-http";
+import { createNodeAuthorizer, normalizePersona } from "./guide-http";
 
 export interface LensWsHub {
   broadcast(reason: string): void;
@@ -40,8 +40,9 @@ function buildProjection(ctx: ApiContext, persona: string, lensId: Id, gen: numb
   if (!lens) {
     throw new Error("No lens in workspace");
   }
+  const allow = createNodeAuthorizer(ctx, persona);
   const svc = new LensQueryService(ctx.graph, (node) =>
-    authorizeNode(ctx, persona, node.id, node.entityId),
+    allow(node.id, node.entityId),
   );
   const view = svc.query({
     lens,

@@ -3,7 +3,7 @@
  * Patch propose/commit, lens persona filter, node update, transition, xray, restore.
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { DNAPatch, Id } from "../schema/dna-schema";
+import type { DNAPatch, DNAWorkspace, Id } from "../schema/dna-schema";
 import { LensQueryService } from "../runtime-server/lens-query";
 import { applyStateTransition } from "../runtime-server/state-machine";
 import { MOCK_BADGE } from "../runtime-server/outbox";
@@ -95,10 +95,79 @@ function authorizeNodeBeachhead(
   return ctx.graph.edgesFrom(subject, "Made").some((e) => e.toNodeId === nodeId);
 }
 
+/** Cache PolicyEngine per DNA object (immutable after lock/forceSet). */
+const policyEngineCache = new WeakMap<object, PolicyEngine>();
+
+function policyEngineFor(dna: DNAWorkspace): PolicyEngine {
+  let engine = policyEngineCache.get(dna);
+  if (!engine) {
+    engine = new PolicyEngine(dna);
+    policyEngineCache.set(dna, engine);
+  }
+  return engine;
+}
+
+function mapLiveEdges(ctx: ApiContext): LiveEdge[] {
+  return ctx.graph.listEdges().map((e) => ({
+    id: e.id,
+    edgeDefinitionId: e.edgeDefinitionId,
+    relation: e.relation,
+    fromNodeId: e.fromNodeId,
+    toNodeId: e.toNodeId,
+  }));
+}
+
+/**
+ * Build a per-request authorizer so PolicyEngine + edge map are created once
+ * for a whole lens query (avoids O(N·E) remapping per node).
+ */
+export function createNodeAuthorizer(
+  ctx: ApiContext,
+  persona: string,
+): (nodeId: Id, entityId: Id) => boolean {
+  const dna = ctx.plane.getActiveRevision().dna;
+  const policies = dna.policies ?? [];
+  if (policies.length === 0) {
+    return (nodeId, entityId) =>
+      authorizeNodeBeachhead(ctx, persona, nodeId, entityId);
+  }
+
+  let engine: PolicyEngine;
+  let edges: LiveEdge[];
+  let principal: GuidePolicyPrincipal;
+  try {
+    engine = policyEngineFor(dna);
+    edges = mapLiveEdges(ctx);
+    principal = personaToGuidePrincipal(persona);
+  } catch {
+    return (nodeId, entityId) =>
+      authorizeNodeBeachhead(ctx, persona, nodeId, entityId);
+  }
+
+  return (nodeId, entityId) => {
+    const entityPolicies = policies.filter((p) => p.entityId === entityId);
+    if (entityPolicies.length === 0) {
+      return authorizeNodeBeachhead(ctx, persona, nodeId, entityId);
+    }
+    const node = ctx.graph.getNode(nodeId);
+    if (!node) return false;
+    try {
+      const live: LiveNode = {
+        id: node.id,
+        entityId: node.entityId,
+        provenance: node.provenance === "runtime" ? "runtime" : "seed",
+        properties: { ...(node.properties as Record<Id, unknown>) },
+      };
+      return engine.filterReadableNodes(principal, [live], edges).length > 0;
+    } catch {
+      return authorizeNodeBeachhead(ctx, persona, nodeId, entityId);
+    }
+  };
+}
+
 /**
  * Default-deny node filter shared by HTTP lens routes and `/ws`.
- * Uses guide PolicyEngine when the active DNA declares policies for the entity;
- * otherwise falls back to the padel beachhead persona/Made rules.
+ * Prefer `createNodeAuthorizer` inside multi-node lens queries.
  */
 export function authorizeNode(
   ctx: ApiContext,
@@ -106,37 +175,7 @@ export function authorizeNode(
   nodeId: Id,
   entityId: Id,
 ): boolean {
-  const dna = ctx.plane.getActiveRevision().dna;
-  const entityPolicies = (dna.policies ?? []).filter(
-    (p) => p.entityId === entityId,
-  );
-  if (entityPolicies.length === 0) {
-    return authorizeNodeBeachhead(ctx, persona, nodeId, entityId);
-  }
-
-  const node = ctx.graph.getNode(nodeId);
-  if (!node) return false;
-
-  try {
-    const engine = new PolicyEngine(dna);
-    const principal = personaToGuidePrincipal(persona);
-    const live: LiveNode = {
-      id: node.id,
-      entityId: node.entityId,
-      provenance: node.provenance === "runtime" ? "runtime" : "seed",
-      properties: { ...(node.properties as Record<Id, unknown>) },
-    };
-    const edges: LiveEdge[] = ctx.graph.listEdges().map((e) => ({
-      id: e.id,
-      edgeDefinitionId: e.edgeDefinitionId,
-      relation: e.relation,
-      fromNodeId: e.fromNodeId,
-      toNodeId: e.toNodeId,
-    }));
-    return engine.filterReadableNodes(principal, [live], edges).length > 0;
-  } catch {
-    return authorizeNodeBeachhead(ctx, persona, nodeId, entityId);
-  }
+  return createNodeAuthorizer(ctx, persona)(nodeId, entityId);
 }
 
 export function seedPadelGraph(ctx: ApiContext): void {
@@ -259,8 +298,9 @@ export async function handleGuideRoutes(args: {
     const lens = dna.lenses[0];
     const pushLens = (p: string, gen: number) => {
       if (!lens) return;
+      const allow = createNodeAuthorizer(ctx, p);
       const svc = new LensQueryService(ctx.graph, (node) =>
-        authorizeNode(ctx, p, node.id, node.entityId),
+        allow(node.id, node.entityId),
       );
       const view = svc.query({
         lens,
@@ -451,8 +491,9 @@ export async function handleGuideRoutes(args: {
         send(res, 404, { error: { code: "OBJECT_NOT_FOUND", message: "lens" } });
         return true;
       }
+      const allow = createNodeAuthorizer(ctx, persona);
       const svc = new LensQueryService(ctx.graph, (node) =>
-        authorizeNode(ctx, persona, node.id, node.entityId),
+        allow(node.id, node.entityId),
       );
       const view = svc.query({
         lens,
