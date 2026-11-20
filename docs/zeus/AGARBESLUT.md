@@ -132,6 +132,15 @@ Tid i svensk tid. Claude hade skrivit att torrkörningen av 335 stoppade på sj�
 | 06:57 | "ja 335" | Drift-ja för migration 335, bundet till SQL-filens sha256 `49fad728c154803167b92881d90f894f9ef1f40d079601e6e82cc340b75a4a86` och återställningens `a76231bfb82979172666f6290b08406cad86b48acbefe075503db64758ab366c`. Ersätter posten från 2026-11-18 i `supabase/migrations/DRIFT_JA.json`. Ändras någon av filerna gäller ja:t inte den nya filen. Ja:t gäller inte merge. | – |
 | 07:07 | "916 du mergar" | Svar på Claudes fråga om merge, eftersom [#916](https://github.com/Carneteg/Project-Zeus/pull/916) rör C-listan (`supabase/migrations/`). Claude mergar #916 när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. Ja:t gäller bara #916. | – |
 
+## 2026-11-20: Polymorphic-PR:erna och den schemalagda läsaren
+
+Tid i svensk tid. Claude hade berättat att Cursor har sju öppna Polymorphic-PR:er (#910–#915 och #917), över taket tre per projekt, och frågat om Cursor ska få beskedet att stänga eller slå ihop dem. Tidigare samma morgon hade Claude föreslagit steg 2 i den reviderade planen (en schemalagd session läser Claudes ärenden var fjärde timme).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 07:34 | "ja till steg 2, kör" | En schemalagd genomgång av Claudes ärenden var fjärde timme (in i Claudes session), med rapport i lägesfilen och besked till Tobias bara när något kräver honom eller har fastnat i mer än ett dygn. Tobias skapade dessutom en fristående daglig rutin i claude.ai. Ja:t gäller inga nya tak och ingen ny behörighet. | – |
+| 08:25 | "ja, be Cursor slå ihop dem" | Claude bad Cursor i [#917](https://github.com/Carneteg/Project-Zeus/pull/917) slå ihop Polymorphic P4–P13 och Demo Lab till en PR (mergecommit, ingen rebase eller force-push), stänga #910–#915 och ta in main. Merge sker som vanligt efter fristående GODKÄNN och grön CI. | – |
+
 ## Öppet hos Tobias
 
 - Mingles mandattillägg återstår efter driftavstämningen för 334 i #902.
