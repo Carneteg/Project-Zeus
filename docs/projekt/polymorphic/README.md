@@ -47,7 +47,7 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 | Gatekeeper-patch | Gatekeeper on `/api/patch/propose` | gjort (#945) |
 | Delta-clarify | DeltaPatchBox CLARIFYING + approve | gjort (#948) |
 | Lens-ws | Lens `/ws` (guide §7; SSE stand-in today) | pågår (#946) |
-| Surreal | Non-prod SurrealDB graph-store adapter | öppen (#949) |
+| Surreal | Non-prod SurrealDB graph-store adapter (fail-closed default) | öppen (#949) |
 
 ## Kör lokalt
 
@@ -55,6 +55,7 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 cd docs/projekt/polymorphic
 npm install
 npm run smoke:durable && npm run smoke:llm && npm run smoke:api
+npm run smoke:graph-store   # Surreal live optional via POLY_SURREAL_URL
 npm run g1:harness
 npm run g3:offers-smoke
 npm run dev:api    # :8787

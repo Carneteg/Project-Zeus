@@ -586,10 +586,12 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/graph-store` && method === "GET") {
+        const surrealUrl = (process.env.POLY_SURREAL_URL ?? "").trim();
         send(res, 200, {
           kind: process.env.POLY_GRAPH_STORE ?? "file-via-durable",
-          surreal: process.env.POLY_SURREAL_URL ? "url-set-driver-pending" : "unset",
-          note: "Use POLY_GRAPH_STORE=memory|file|surreal; surreal fails closed without driver.",
+          surreal: surrealUrl ? "url-set-nonprod-adapter" : "unset",
+          note:
+            "Use POLY_GRAPH_STORE=memory|file|surreal. Surreal is non-prod HTTP adapter; unset/unreachable fails closed. Prefer SurrealGraphStore.connect() / openGraphStore(\"surreal\").",
         });
         return;
       }
