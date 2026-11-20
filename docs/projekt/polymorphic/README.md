@@ -26,8 +26,20 @@ Zeus alltid har dem. MVP byggs **inte** i Hercules.
 | `src/schema/semantic-compiler.ts` | Semantisk kompilator / validering |
 | `src/control-plane/patch-control-plane.ts` | Patch apply, CAS, migration preview |
 | `src/runtime-server/state-graph-store.ts` | Runtime-utkast för nod/kant-store |
+| `src/auth/` | **P2** AuthN/AuthZ, DataPolicy, persona, audit |
+| `src/runtime-server/` | **P4–P8** graph, lens, pulse VM, outbox, seed |
+| `src/client/` | **P9–P12** view-model, scrubber, X-Ray, persona UI |
+| `demo/` | Browser Demo Lab (Vite) för P2–P12 sample-flöden |
 
-**Läge:** P1 Schema Registry startad (Tobias "ja ideko25"). Nästa: P2 `src/auth/`.
+**Läge:** P1 på main. P2–P12-moduler under `src/` (auth, control-plane, runtime-server, client) med lokala smoke. Nästa produktsteg: merga fas-PR:er i ordning, sedan Zeus-plattformsbehov.
+
+## Demo Lab (browser)
+
+Interaktiv hemsida för att testa flödena P2–P12 på sample-data:
+
+- Katalog: [`demo/`](demo/)
+- Start: `cd docs/projekt/polymorphic/demo && npm install && npm run dev`
+- Se [`demo/README.md`](demo/README.md)
 
 ## Plattform (ej Hercules)
 

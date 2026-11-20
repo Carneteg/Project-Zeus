@@ -1,0 +1,39 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "baseUrl": ".",
+    "paths": {
+      "@poly/*": ["../src/*"],
+      "crypto": ["./shims/crypto-browser.ts"]
+    }
+  },
+  "include": [
+    "./main.ts",
+    "./lab-dna.ts",
+    "./shims/**/*.ts",
+    "../src/auth/audit.ts",
+    "../src/auth/authz.ts",
+    "../src/auth/capabilities.ts",
+    "../src/auth/data-policy-evaluator.ts",
+    "../src/auth/index.ts",
+    "../src/auth/persona.ts",
+    "../src/auth/principal.ts",
+    "../src/client/**/*.ts",
+    "../src/control-plane/migration-guard.ts",
+    "../src/control-plane/patch-control-plane.ts",
+    "../src/control-plane/proposal.ts",
+    "../src/control-plane/revision-store.ts",
+    "../src/runtime-server/graph-repository.ts",
+    "../src/runtime-server/lens-query.ts",
+    "../src/runtime-server/seed-import.ts",
+    "../src/schema/**/*.ts"
+  ],
+  "exclude": ["../src/**/*.smoke.ts", "./vite.config.ts", "./dist", "./node_modules"]
+}

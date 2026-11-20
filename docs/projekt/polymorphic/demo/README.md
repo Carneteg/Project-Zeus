@@ -1,0 +1,27 @@
+# Polymorphic Demo Lab
+
+Browserharness för att prova Polymorphic P2–P12 på sample-data.
+
+## Starta
+
+```bash
+cd docs/projekt/polymorphic/demo
+npm install
+npm run dev
+```
+
+Öppna `http://127.0.0.1:5173`.
+
+## Vad du kan testa
+
+| Panel | Master / AT | Modul |
+|---|---|---|
+| Persona | AT-22/23 | `src/auth` + client persona UI |
+| Intent → Proposal | AT-03 | `IntentGatekeeper` |
+| Seed import | AT-25/26 | `SeedImporter` |
+| Lens + DataPolicy | AT-16/22/30 | `LensQueryService` + authz |
+| Patch preview/commit | AT-08/09 | `PatchControlPlane` |
+| Migration Guard | AT-12/14/15 | `MigrationGuard` |
+| X-Ray + Scrubber | AT-27/28 | client X-Ray / scrubber |
+
+Ingen moln-LLM, inga hemligheter, ingen Supabase. Vite aliasar Node `crypto` till `shims/crypto-browser.ts`.
