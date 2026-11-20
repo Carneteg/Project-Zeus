@@ -132,6 +132,14 @@ Tid i svensk tid. Claude hade skrivit att torrkörningen av 335 stoppade på sj�
 | 06:57 | "ja 335" | Drift-ja för migration 335, bundet till SQL-filens sha256 `49fad728c154803167b92881d90f894f9ef1f40d079601e6e82cc340b75a4a86` och återställningens `a76231bfb82979172666f6290b08406cad86b48acbefe075503db64758ab366c`. Ersätter posten från 2026-11-18 i `supabase/migrations/DRIFT_JA.json`. Ändras någon av filerna gäller ja:t inte den nya filen. Ja:t gäller inte merge. | – |
 | 07:07 | "916 du mergar" | Svar på Claudes fråga om merge, eftersom [#916](https://github.com/Carneteg/Project-Zeus/pull/916) rör C-listan (`supabase/migrations/`). Claude mergar #916 när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. Ja:t gäller bara #916. | – |
 
+## 2026-11-20: tidsgränsen för CI:s databasjobb
+
+Tid i svensk tid. Claude hade skrivit att databasjobbet i CI nu tar 52 minuter (kvittot #918) mot gränsen 60, att 341:s prov kommer till, och föreslagit att gränsen höjs eller proven kortas (arbetsflödet står på C-listan).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 09:31 | "okej, kör vidare och höj gränsen" | `timeout-minutes` för jobbet "Migrationer och självtester" i `.github/workflows/kontrakt.yml` höjs från 60 till 90. Inget annat i arbetsflödet ändras. Ja:t gäller ändringen, inte merge: arbetsflödet står på C-listan. | Merge av PR:en (eller "du mergar"). |
+
 ## Öppet hos Tobias
 
 - Mingles mandattillägg återstår efter driftavstämningen för 334 i #902.
