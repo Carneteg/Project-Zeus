@@ -998,6 +998,8 @@ function bind() {
       "Create Sku entity with quantity number and warehouse ref — no booking semantics",
     ),
   );
+  $("btn-http-offer-intent").addEventListener("click", onHttpOfferIntent);
+  $("btn-http-partner").addEventListener("click", onHttpPartner);
 }
 
 async function httpJson(path: string, init?: RequestInit) {
@@ -1068,6 +1070,27 @@ async function onHttpG2Fixture(id: string, input: string) {
     }),
   });
   if (r) log(`HTTP G2 ${id} ${r.status}`, r.ok ? "ok" : "err");
+}
+
+async function onHttpOfferIntent() {
+  const r = await httpJson("/api/workspaces/ws_demo/offers/intent", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      offerId: "pilot-monthly",
+      partnerId: "partner_demo",
+    }),
+  });
+  if (r) log(`HTTP G3 offer intent ${r.status}`, r.ok ? "ok" : "err");
+}
+
+async function onHttpPartner() {
+  const r = await httpJson("/api/workspaces/ws_demo/partners", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Demo Lab Partner", domain: "booking" }),
+  });
+  if (r) log(`HTTP G3 partner ${r.status}`, r.ok ? "ok" : "err");
 }
 
 bind();
