@@ -132,6 +132,14 @@ Tid i svensk tid. Claude hade skrivit att torrkörningen av 335 stoppade på sj�
 | 06:57 | "ja 335" | Drift-ja för migration 335, bundet till SQL-filens sha256 `49fad728c154803167b92881d90f894f9ef1f40d079601e6e82cc340b75a4a86` och återställningens `a76231bfb82979172666f6290b08406cad86b48acbefe075503db64758ab366c`. Ersätter posten från 2026-11-18 i `supabase/migrations/DRIFT_JA.json`. Ändras någon av filerna gäller ja:t inte den nya filen. Ja:t gäller inte merge. | – |
 | 07:07 | "916 du mergar" | Svar på Claudes fråga om merge, eftersom [#916](https://github.com/Carneteg/Project-Zeus/pull/916) rör C-listan (`supabase/migrations/`). Claude mergar #916 när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. Ja:t gäller bara #916. | – |
 
+## 2026-11-20: Cursor mergar Polymorphic
+
+Tid i svensk tid. Tobias till Cursor Cloud Agent i Project Zeus-chatten.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 07:51 | "publicera och ändra reglerna så att du kan merga" | **Stående merge-mandat för Cursor på Polymorphic-PR:er.** Cursor får merga PR:er som hör till projektet Polymorphic (inom `docs/projekt/polymorphic/**` och i uppdraget anmälda `tests/test_polymorphic_*.py`), efter granskarens GODKÄNN på exakt slutversion och grön obligatorisk CI, under villkoren i `AUTONOMI.md` ("Merge som BK-A"). Läst snävt: ingen samordningsroll, ingen merge av Zeus plattform eller Mingle, ingen drift eller SQL mot Supabase, ingen merge av C-listan (den här rolländringen ingår i C-listan och mergas av Tobias). Publicering av Demo Lab på Cursor Hosting är separat från Zeus-drift. Ersätter formuleringen "ingen … merge- … roll" från 2026-11-19 för just Polymorphic-merge. | Merga PR:en som för in ändringen i `ROLLER.md` / `AGENTS.md` / `AUTONOMI.md` (C-listan) |
+
 ## Öppet hos Tobias
 
 - Mingles mandattillägg återstår efter driftavstämningen för 334 i #902.

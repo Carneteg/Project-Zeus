@@ -301,6 +301,16 @@
       "lage": "PR #907. Version 2 efter granskningen GRANSKNING-339-f6a9caef (B1, B2, M1-M5, L1-L4), fristående GODKÄNN på f59fd64b, main in (efbc2700), Geminis medelfynd om beroendekontrollen rättat. Skrivområdet: 339, återställningen, tests/db/stopp_339*, tests/test_migration_339.py, STATUS, reservationsfilen, tests/db/selftest.sh, isolerat_prov.py, nattproberna och listregexen i test_migration_326/333.",
       "gren": "claude/uppfoljning-339",
       "pr": 907
+    },
+    {
+      "id": "cursor-polymorphic-merge-20261120",
+      "vad": "Ägarbeslut 2026-11-20: Cursor får stående merge-mandat för Polymorphic-PR:er. För in i ROLLER.md, AGENTS.md, AUTONOMI.md, AGARBESLUT.md och .cursor/rules/zeus-workflow.mdc. Ingen migration, ingen drift, ingen merge till main av denna PR (C-listan: Tobias mergar).",
+      "kedjesteg": "undantag (ägarbeslut / roller)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Öppen. Anmält utanför Cursors skrivområde (C-lista / styrning): AGENTS.md, docs/zeus/ROLLER.md, docs/zeus/AUTONOMI.md, docs/zeus/AGARBESLUT.md, .cursor/rules/zeus-workflow.mdc, docs/zeus/RESERVATIONER.json.",
+      "gren": "cursor/polymorphic-merge-roll-092a",
+      "pr": null
     }
   ]
 }
