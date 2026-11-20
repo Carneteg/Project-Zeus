@@ -155,7 +155,8 @@ Tid i svensk tid. Claude hade skrivit att PR #924 (verifieringen godkänner sven
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
-| 10:15 | "924 du mergar" | Claude mergar [#924](https://github.com/Carneteg/Project-Zeus/pull/924) när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. Ja:t gäller bara merge av #924, inte publicering av Växeln. | Publicering av Växeln efter merge (eget ja). |
+| 10:15 | "924 du mergar" | Claude mergar [#924](https://github.com/Carneteg/Project-Zeus/pull/924) när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. Ja:t gäller bara merge av #924, inte publicering av Växeln. | – |
+| 10:27 | "ja 341, 341 du mergar, publicera Växeln" (delen "publicera Växeln") | Claude publicerar Växeln (edge function `vaxel`) från main efter merge av #924, med repots ordinarie publiceringsväg. Ja:t gäller den publiceringen, inget annat. | – |
 
 ## Öppet hos Tobias
 
