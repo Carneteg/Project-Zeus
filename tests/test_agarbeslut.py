@@ -1431,7 +1431,7 @@ class KontraktNatten(unittest.TestCase):
     def test_db_jobbet_ar_ett_jobb_med_hela_kedjan(self):
         db = self.wf["jobs"]["databas"]
         self.assertEqual(db["name"], "Migrationer och självtester (Postgres 16 med Supabase-stubbar)")
-        self.assertEqual(db["timeout-minutes"], 60)
+        self.assertEqual(db["timeout-minutes"], 90)
         self.assertNotIn("needs", db)
         korningar = [s["run"] for s in db["steps"] if s.get("run", "").startswith("sh ")]
         self.assertEqual(korningar, ["sh tests/db/selftest.sh", "sh tests/db/samtidighet_099.sh",
