@@ -132,7 +132,7 @@ schema >"$TMP/om"
 diff -u "$TMP/efter" "$TMP/om" || fel 'omkörningen gav annat schema'
 echo '332 OK: idempotens, sju stopp, mutation, exakt schema/definitioner/ACL vid rollback och samma schema vid ominstallation'
 
-M342="$REPO/supabase/migrations/342_startunderlag_gapkrav.sql"
+M342=${2:-"$REPO/supabase/migrations/342_startunderlag_gapkrav.sql"}
 R342="$REPO/supabase/rollback/342_startunderlag_gapkrav.sql"
 if [ -f "$M342" ]; then
   mallantal() {

@@ -306,6 +306,7 @@ m338=""
 m339=""
 m340=""
 m341=""
+m342=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # Preserve historical source mutations; verify the new accounting contract at the end.
@@ -353,8 +354,6 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "326_fable_bort_koda_stor.sql" ]; then m326="$f"; continue; fi
   # 332 ändrar baslinjens kontrakt; äldre tester körs först, sedan ett eget isolerat prov med 319/328.
   if [ "$(basename "$f")" = "332_kort_startunderlag.sql" ]; then m332="$f"; continue; fi
-  # 342 kräver 332 och provas i samma kastbara kopia, efter 332:s historiska prov.
-  if [ "$(basename "$f")" = "342_startunderlag_gapkrav.sql" ]; then continue; fi
   # 333 (L-städningen och repots CHECK) ersätter funktioner ur 325, 326, 327 och 330 och kräver dem; den prövas därför
   # sist, i en kastbar kopia med 303, 319, 325, 326, 328 och 330 som i drift (tests/db/l_stadning_333.sh).
   if [ "$(basename "$f")" = "333_l_stadning.sql" ]; then m333="$f"; continue; fi
@@ -373,6 +372,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 341 (hälsa utan modell) läser 279:s rankning och 322:s nattpass, som skjuts upp ovan; den prövas sist, i en kastbar
   # kopia av den färdiga kedjan (tests/db/halsa_341.sh).
   if [ "$(basename "$f")" = "341_halsa_utan_modell.sql" ]; then m341="$f"; continue; fi
+  # 342 kräver 332 och provas i samma kastbara kopia, efter 332:s historiska prov.
+  if [ "$(basename "$f")" = "342_startunderlag_gapkrav.sql" ]; then m342="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2232,7 +2233,7 @@ exit $fail ) >"$PAR/328.log" 2>&1 &
 parallella="$parallella 328:$!"
 parallella_klara
 if [ -z "$m332" ]; then echo "332 saknas i kedjan" >&2; fail=1
-elif ! sh "$DIR/kort_startunderlag_332.sh" "$DB"; then echo "prov 332 misslyckades" >&2; fail=1; fi
+elif ! sh "$DIR/kort_startunderlag_332.sh" "$DB" "$m342"; then echo "prov 332 misslyckades" >&2; fail=1; fi
 # 339: en stoppad del stoppar aldrig ett projekt tyst. I en kastbar kopia med 303, 319, 325, 326, 328, 330, 332 och 333 som i
 # drift: driftens fyra källor, en fixtur som efterliknar driftens stopp (före 339: ingen order och ingen ny fråga), stopp
 # vid en okänd källa, 339 två gånger (självtestet 11/11, inga nya röda i de berörda sviterna), efter-provet (utdelningen och
