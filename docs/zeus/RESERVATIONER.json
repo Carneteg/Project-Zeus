@@ -96,9 +96,9 @@
       "nummer": 341,
       "agare": "claude",
       "gren": "claude/halsa-341",
-      "pr": null,
+      "pr": 925,
       "syfte": "Planens steg 1 (Utredning 20 november): hälsa utan modell. zeus_halsa med sju deterministiska regler, ett svep varje timme som gör röda fynd till ärenden hos Claude, och en allmän städning av väntande ägarfrågor vars orsak är borta",
-      "status": "reserverad"
+      "status": "i_drift"
     },
     {
       "nummer": 342,
@@ -107,6 +107,22 @@
       "pr": 939,
       "syfte": "Planens steg 3b (Utredning 20 november): molnsvepet och avslutet tar begäranslåset före budgetlåset, samma ordning som begäran och fyllningen, så att deadlocken (40P01, moln_begaran_fel) sedan 315 upphör",
       "status": "oppen"
+    },
+    {
+      "nummer": 343,
+      "agare": "claude",
+      "gren": "claude/rokprov-343",
+      "pr": null,
+      "syfte": "Rökprovet för bygget (R1, planens steg 3d): sandlådeprojekt, nattlig drivare med tak 20 kr per natt, hälsoregel rokprov och Mingles rad i zeus_projektbyggen (Tobias 2026-11-20)",
+      "status": "reserverad"
+    },
+    {
+      "nummer": 344,
+      "agare": "claude",
+      "gren": "claude/giltighet-text-344",
+      "pr": null,
+      "syfte": "Rättning av 341 (Tobias 2026-11-20: \"Behåll 341, rätta med 344\"): zeus_fraga_giltighet.funktion och .efter från regprocedure till text, så att advisors unsupported_reg_types försvinner",
+      "status": "reserverad"
     }
   ],
   "omraden": {
