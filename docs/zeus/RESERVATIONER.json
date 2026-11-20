@@ -408,7 +408,7 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G2)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #932. Anmält: docs/projekt/polymorphic/**.",
+      "lage": "Mergad #932 (1dba2091). G2 UI polish på main.",
       "gren": "cursor/polymorphic-g2-ui-polish-092a",
       "pr": 932
     },
@@ -448,7 +448,7 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G2–G3)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Mergad #936 (c281a03d).",
+      "lage": "Mergad #936 (c281a03d). Guide-align + padel-E2E på main.",
       "gren": "cursor/polymorphic-guide-align-092a",
       "pr": 936
     },
@@ -458,7 +458,7 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Mergad #941 (8f713a51).",
+      "lage": "Mergad #941 (8f713a51). Active Gatekeeper på main.",
       "gren": "cursor/polymorphic-gatekeeper-092a",
       "pr": 941
     },
@@ -468,7 +468,7 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6–§7)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Mergad #944 (0b07b2e1).",
+      "lage": "Mergad #944 (0b07b2e1). Gatekeeper-wire på main.",
       "gren": "cursor/polymorphic-gk-wire-092a",
       "pr": 944
     },
@@ -478,7 +478,7 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6–§7)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Mergad #945 (78e0a552).",
+      "lage": "Mergad #945 (78e0a552). Gatekeeper on /api/patch/propose på main.",
       "gren": "cursor/polymorphic-gk-patch-092a",
       "pr": 945
     },
@@ -488,9 +488,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §8)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #948. Anmält: docs/projekt/polymorphic/**.",
+      "lage": "Mergad #948 (efa58636). DeltaPatchBox CLARIFYING + approve på main.",
       "gren": "cursor/polymorphic-delta-clarify-092a",
       "pr": 948
+    },
+    {
+      "id": "polymorphic-byggko-sync-20261120",
+      "vad": "Synka Polymorphic Byggkö/Läge efter #932+#936+#941+#944+#945+#948: markera G2-ui-polish t.o.m. DeltaPatchBox som gjort; nästa Lens /ws (#946), därefter Surreal (#949). Ingen kod-/driftsändring.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #943. Anmält: docs/projekt/polymorphic/README.md + denna fil (uppdrag).",
+      "gren": "cursor/polymorphic-byggko-sync-e7ed",
+      "pr": 943
     }
   ]
 }

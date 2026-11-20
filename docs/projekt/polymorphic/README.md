@@ -17,7 +17,8 @@ MVP byggs **inte** i Hercules.
 
 ## Läge
 
-- **P1–P13 + Demo Lab + N1–N4** (gren/PR #917) + **G1/G2/G3-scaffold** (denna gren)
+- **P1–P13 + Demo Lab + N1–N4** (#917) + **G1/G2/G3-scaffold** (#926) på main
+- **G2 harden/discovery/UI** (#930–#932) + **master guide** (#933) + **guide-align + padel-E2E** (#936) + **Gatekeeper** (#941/#944/#945) + **DeltaPatchBox CLARIFYING** (#948) på main (`efa58636`)
 - **G1:** PCS-Public 0.1, replay, JCS, cost ledger, sessions, graph-store adapter, AT/ST-harness (22 pass) — `reports/G1-exit-2026-11-20.md`
 - **Hosted:** `npm run start:hosted` (`POLY_DURABLE=memory` för process-CAS); första publika publicering = BK-B
 - **G2:** `npm run g2:dogfood` — `reports/G2-dogfood-2026-11-20.md`
@@ -38,9 +39,15 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 | G3 | Offers + payment intent (ingen avgift) | scaffold; betalning BK-C |
 | G2-harden | Demo Lab API-wire + forbidden-diff + cost-baseline + client-app | gjort (#930) |
 | G2-discovery | discovery-fill + partner stage HTTP + checkpoint | gjort (#931) |
-| G2-ui-polish | Demo Lab/hosted PCS verify + funnel + stage-http e2e | pågår (#932) |
-| Guide-align | Single-Genesis + MCP/Fabric HTTP + default lens | pågår |
-| Guide-padel-e2e | 8 padel-E2E + IntentBox/DeltaPatch + patch propose/commit | pågår |
+| G2-ui-polish | Demo Lab/hosted PCS verify + funnel + stage-http e2e | gjort (#932) |
+| Guide-align | Single-Genesis + MCP/Fabric HTTP + default lens | gjort (#936) |
+| Guide-padel-e2e | 8 padel-E2E + IntentBox/DeltaPatch + patch propose/commit | gjort (#936) |
+| Gatekeeper | Active Gatekeeper gateway (guide §6) | gjort (#941) |
+| Gatekeeper-wire | Wire Gatekeeper into `/api/intent` | gjort (#944) |
+| Gatekeeper-patch | Gatekeeper on `/api/patch/propose` | gjort (#945) |
+| Delta-clarify | DeltaPatchBox CLARIFYING + approve | gjort (#948) |
+| Lens-ws | Lens `/ws` (guide §7; SSE stand-in today) | pågår (#946) |
+| Surreal | Non-prod SurrealDB graph-store adapter | öppen (#949) |
 
 ## Kör lokalt
 
