@@ -20,6 +20,12 @@ import {
   readyEnvelope,
 } from "./single-genesis";
 import { createDefaultGatekeeper } from "../runtime-server/gatekeeper-gateway";
+import {
+  PolicyEngine,
+  type LiveEdge,
+  type LiveNode,
+  type Principal as GuidePolicyPrincipal,
+} from "../auth/policy-engine";
 import type { ApiContext } from "./http-api";
 
 const guideGatekeeper = createDefaultGatekeeper();
@@ -56,8 +62,26 @@ function personaKey(req: IncomingMessage): string {
   return normalizePersona(String(req.headers["x-persona"] ?? "admin"));
 }
 
-/** Default-deny node filter shared by HTTP lens routes and `/ws`. */
-export function authorizeNode(
+function personaToGuidePrincipal(persona: string): GuidePolicyPrincipal {
+  const subject = PERSONA_SUBJECT[persona] as Id | undefined;
+  if (persona === "admin") {
+    return {
+      userId: "u_admin",
+      roleIds: ["role_admin"],
+      actorNodeId: subject,
+      streamGeneration: 1,
+    };
+  }
+  return {
+    userId: `u_${persona}`,
+    roleIds: ["role_customer"],
+    actorNodeId: subject,
+    streamGeneration: 1,
+  };
+}
+
+/** Beachhead default-deny (persona ↔ Made) when DNA has no policies for the entity. */
+function authorizeNodeBeachhead(
   ctx: ApiContext,
   persona: string,
   nodeId: Id,
@@ -69,6 +93,50 @@ export function authorizeNode(
   if (entityId === "ent_user") return nodeId === subject;
   if (entityId !== "ent_booking") return false;
   return ctx.graph.edgesFrom(subject, "Made").some((e) => e.toNodeId === nodeId);
+}
+
+/**
+ * Default-deny node filter shared by HTTP lens routes and `/ws`.
+ * Uses guide PolicyEngine when the active DNA declares policies for the entity;
+ * otherwise falls back to the padel beachhead persona/Made rules.
+ */
+export function authorizeNode(
+  ctx: ApiContext,
+  persona: string,
+  nodeId: Id,
+  entityId: Id,
+): boolean {
+  const dna = ctx.plane.getActiveRevision().dna;
+  const entityPolicies = (dna.policies ?? []).filter(
+    (p) => p.entityId === entityId,
+  );
+  if (entityPolicies.length === 0) {
+    return authorizeNodeBeachhead(ctx, persona, nodeId, entityId);
+  }
+
+  const node = ctx.graph.getNode(nodeId);
+  if (!node) return false;
+
+  try {
+    const engine = new PolicyEngine(dna);
+    const principal = personaToGuidePrincipal(persona);
+    const live: LiveNode = {
+      id: node.id,
+      entityId: node.entityId,
+      provenance: node.provenance === "runtime" ? "runtime" : "seed",
+      properties: { ...(node.properties as Record<Id, unknown>) },
+    };
+    const edges: LiveEdge[] = ctx.graph.listEdges().map((e) => ({
+      id: e.id,
+      edgeDefinitionId: e.edgeDefinitionId,
+      relation: e.relation,
+      fromNodeId: e.fromNodeId,
+      toNodeId: e.toNodeId,
+    }));
+    return engine.filterReadableNodes(principal, [live], edges).length > 0;
+  } catch {
+    return authorizeNodeBeachhead(ctx, persona, nodeId, entityId);
+  }
 }
 
 export function seedPadelGraph(ctx: ApiContext): void {
