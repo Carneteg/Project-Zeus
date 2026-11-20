@@ -23,6 +23,7 @@
     "g2:discovery-fill": "tsx src/g2/discovery-fill-cli.ts",
     "g3:offers-smoke": "tsx src/g3/offers.smoke.ts",
     "g3:funnel-smoke": "tsx src/g3/partner-funnel.smoke.ts",
+    "g3:stage-smoke": "tsx src/g3/partner-stage.smoke.ts",
     "e2e:smoke": "bash scripts/e2e-smoke.sh",
     "smoke:durable-file": "bash scripts/durable-file-smoke.sh",
     "smoke:session": "tsx src/auth/session-store.smoke.ts",
