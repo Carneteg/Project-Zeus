@@ -32,7 +32,13 @@ function dna(): DNAWorkspace {
         name: "PriceGuard",
         trigger: { type: "NODE_UPDATED" },
         guards: [],
-        mutations: [],
+        mutations: [
+          {
+            targetPropertyId: "prop_price",
+            operation: "SET",
+            value: { kind: "literal", valueType: "Number", value: 0 },
+          },
+        ],
         emits: [],
       },
     ],
