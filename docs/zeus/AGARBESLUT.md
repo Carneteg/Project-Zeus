@@ -215,3 +215,7 @@ Tobias till Codex, om den tillfälliga rollen: ”du kan ta claudes roll just nu
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
 | 15:30 | "bygg knappen för Mingles mandat" (i chatten med Claude) | Claude bygger ägarknappen Lägg till mandat i Kommandobryggans Styrning (v3, K3, uppdragsraden `k3-mandatknapp` i [`RESERVATIONER.json`](RESERVATIONER.json)). Knappen anropar 334:s `zeus_projektmandat_tillagg_lagg` med Tobias inloggning, efter en bekräftelse; ingen migration och ingen ändring i databasen. Knappen ger inget mandat själv: Mingles mandat ges först när Tobias själv kryssar i handlingarna och klickar. Mandatet han sagt ja till står i 17/11 (c) punkt 3: "publicera, marknadsföra organiskt och sälja" (i tillägget `publicera`, `organiskt` och `salja`). Läst snävt: ja:t är byggmandat, inte merge-ja. Ändringen rör C-listade sökvägar (`contracts/`, `sites-admin/`), och `scripts/kvalitet.py` ger klassen kritisk | Merge av knappen (C-listan). Därefter klicket för Mingle i Styrning |
+
+## 2026-11-20: K2, godkännande och omnumrering
+
+Tobias till Codex: ”du har mitt merge och drift ja”. Det avser K2-arbetet som redovisades i #940 och dess beroenden. Claude hann ta 342 i #939; kandidaterna från #938 och #940 behöver nya nummer. Detta protokoll registrerar yttrandet; hashbunden driftpost för ändrade filer är en separat kontrollpunkt.

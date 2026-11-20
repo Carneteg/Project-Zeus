@@ -131,3 +131,42 @@ prov
 schema >"$TMP/om"
 diff -u "$TMP/efter" "$TMP/om" || fel 'omkörningen gav annat schema'
 echo '332 OK: idempotens, sju stopp, mutation, exakt schema/definitioner/ACL vid rollback och samma schema vid ominstallation'
+
+M343=${2:-"$REPO/supabase/migrations/343_startunderlag_gapkrav.sql"}
+R343="$REPO/supabase/rollback/343_startunderlag_gapkrav.sql"
+if [ -f "$M343" ]; then
+  mallantal() {
+    $Q -At -d "$DB" -c "select count(*) from zeus_promptmallar where namn='projekt_baseline'"
+  }
+  fore343=$(katalog "$DB")
+  antal343=$(mallantal)
+  $Q -d "$DB" -f "$M343" -f "$M343" -f "$DIR/startunderlag_gapkrav_343.sql"
+  test "$(mallantal)" = "$((antal343 + 1))" || fel '343 skapade inte exakt en ny mallversion'
+  prov
+  efter343=$(katalog "$DB")
+  $Q -d "$DB" -f "$R343" -f "$R343"
+  test "$(katalog "$DB")" = "$fore343" || fel '343:s återställning ändrade katalogen'
+  test "$(mallantal)" = "$((antal343 + 2))" || fel '343:s återställning skapade inte exakt en ny mallversion'
+  $Q -d "$DB" -f "$M343" -f "$DIR/startunderlag_gapkrav_343.sql"
+  test "$(katalog "$DB")" = "$efter343" || fel '343:s ominstallation ändrade katalogen'
+  echo '343 OK: Mingles gapsteg, oförändrade 332-prov, idempotens och återställning'
+fi
+
+if [ -n "${3:-}" ]; then
+  M337="$REPO/supabase/migrations/337_baslinjehinder_arende.sql"
+  if [ ! -f "$M337" ]; then
+    fel '344: gemensamt K2-prov väntar på migration 337'
+  else
+    R344="$REPO/supabase/rollback/344_validerade_startsteg.sql"
+    $Q -1 -d "$DB" -f "$M337"
+    fore344=$(katalog "$DB")
+    $Q -d "$DB" -f "$3" -f "$3"
+    $Q -d "$DB" -c "set zeus.prov_krav_autonomi='1'" -f "$DIR/k2_acceptans_343_337.sql"
+    efter344=$(katalog "$DB")
+    $Q -d "$DB" -f "$R344" -f "$R344"
+    test "$(katalog "$DB")" = "$fore344" || fel '344:s återställning ändrade katalogen'
+    $Q -d "$DB" -f "$3"
+    test "$(katalog "$DB")" = "$efter344" || fel '344:s ominstallation ändrade katalogen'
+    $Q -d "$DB" -c "set zeus.prov_krav_autonomi='1'" -f "$DIR/k2_acceptans_343_337.sql"
+  fi
+fi

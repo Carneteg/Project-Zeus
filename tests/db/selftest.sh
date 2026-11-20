@@ -307,6 +307,8 @@ m339=""
 m340=""
 m341=""
 m342=""
+m343=""
+m344=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # Preserve historical source mutations; verify the new accounting contract at the end.
@@ -376,6 +378,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 342 prövas sist, i en kastbar kopia av den färdiga kedjan där provet först lägger 315
   # (tests/db/moln_lasordning_342.sh).
   if [ "$(basename "$f")" = "342_moln_lasordning.sql" ]; then m342="$f"; continue; fi
+  if [ "$(basename "$f")" = "343_startunderlag_gapkrav.sql" ]; then m343="$f"; continue; fi
+  if [ "$(basename "$f")" = "344_validerade_startsteg.sql" ]; then m344="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2235,7 +2239,7 @@ exit $fail ) >"$PAR/328.log" 2>&1 &
 parallella="$parallella 328:$!"
 parallella_klara
 if [ -z "$m332" ]; then echo "332 saknas i kedjan" >&2; fail=1
-elif ! sh "$DIR/kort_startunderlag_332.sh" "$DB"; then echo "prov 332 misslyckades" >&2; fail=1; fi
+elif ! sh "$DIR/kort_startunderlag_332.sh" "$DB" "$m343" "$m344"; then echo "prov 332 misslyckades" >&2; fail=1; fi
 # 339: en stoppad del stoppar aldrig ett projekt tyst. I en kastbar kopia med 303, 319, 325, 326, 328, 330, 332 och 333 som i
 # drift: driftens fyra källor, en fixtur som efterliknar driftens stopp (före 339: ingen order och ingen ny fråga), stopp
 # vid en okänd källa, 339 två gånger (självtestet 11/11, inga nya röda i de berörda sviterna), efter-provet (utdelningen och

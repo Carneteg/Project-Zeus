@@ -107,6 +107,22 @@
       "pr": 939,
       "syfte": "Planens steg 3b (Utredning 20 november): molnsvepet och avslutet tar begäranslåset före budgetlåset, samma ordning som begäran och fyllningen, så att deadlocken (40P01, moln_begaran_fel) sedan 315 upphör",
       "status": "oppen"
+    },
+    {
+      "nummer": 343,
+      "agare": "codex",
+      "gren": "codex/k2-inforande-343-344",
+      "pr": null,
+      "syfte": "K2 (#938): förtydliga beroenden och bevara den säkra diagnosen",
+      "status": "reserverad"
+    },
+    {
+      "nummer": 344,
+      "agare": "codex",
+      "gren": "codex/k2-inforande-343-344",
+      "pr": null,
+      "syfte": "K2 (#940): använd validerade oberoende steg efter ett nekat kort startunderlag",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -146,6 +162,16 @@
     ]
   },
   "uppdrag": [
+    {
+      "id": "k2-inforande-343-344",
+      "vad": "Förbered #938 och #940 på main efter nummerkrock med Claude 342",
+      "kedjesteg": "K2",
+      "byggare": "codex",
+      "granskare": "claude",
+      "lage": "Anmälda filer: migration 343/344, återställning, SQL- och kedjeprov, scripts/isolerat_prov.py, tests/db/selftest.sh och tests/db/kort_startunderlag_332.sh samt delade STATUS.json och protokoll i AGARBESLUT.md.",
+      "gren": "codex/k2-inforande-343-344",
+      "pr": null
+    },
     {
       "id": "pr-884",
       "vad": "Kort startunderlag, migration 332",
