@@ -364,9 +364,9 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G2)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Gren cursor/polymorphic-g2-harden-092a (baserad på #926-head). Anmält: docs/projekt/polymorphic/** (g2, demo, hosted-shell, README, package.json) och denna reservationsrad.",
+      "lage": "PR #928 (stack ovanpå #926). Anmält: docs/projekt/polymorphic/** (g2, demo, hosted-shell, README, package.json) och denna reservationsrad.",
       "gren": "cursor/polymorphic-g2-harden-092a",
-      "pr": null
+      "pr": 928
     },
     {
       "id": "mig-341",
