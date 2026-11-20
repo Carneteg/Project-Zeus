@@ -106,12 +106,15 @@ end $kalla339$;
 
 -- ================================================================ 2. hjälpare
 -- Planen anger beroenden: varje del har beror_pa som en lista (212). Annars är planen sekventiell (del n väntar på n-1).
+-- case i stället för and: SQL lovar ingen ordning för and, och jsonb_array_length och jsonb_array_elements felar för
+-- annat än en lista (Gemini på #907). Null, ett objekt eller en skalär ger false.
 create or replace function public.zeus_byggplan_beroenden_angivna_339(p_delar jsonb)
 returns boolean language sql immutable set search_path = public as $$
-  select coalesce(jsonb_typeof(p_delar) = 'array' and jsonb_array_length(p_delar) > 0
-                  and not exists (select 1 from jsonb_array_elements(p_delar) d
-                                   where jsonb_typeof(d) is distinct from 'object'
-                                      or jsonb_typeof(d -> 'beror_pa') is distinct from 'array'), false)
+  select case when jsonb_typeof(p_delar) is distinct from 'array' then false
+              when jsonb_array_length(p_delar) = 0 then false
+              else not exists (select 1 from jsonb_array_elements(p_delar) d
+                                where jsonb_typeof(d) is distinct from 'object'
+                                   or jsonb_typeof(d -> 'beror_pa') is distinct from 'array') end
 $$;
 revoke all on function public.zeus_byggplan_beroenden_angivna_339(jsonb) from public, anon, authenticated, service_role;
 

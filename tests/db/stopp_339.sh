@@ -137,6 +137,9 @@ $Q -d "$DB" -f "$DIR/stopp_339_efter.sql" >"$TMP/efter" 2>&1 || { cat "$TMP/efte
 sed -n 's/.*NOTICE:  //p' "$TMP/efter" | grep '^339 OK'
 grep -q "339 efter: $SJALVTEST" "$TMP/efter" || fel 'självtestet efter efter-provet'
 
+# 5b. Beroendekontrollen felar aldrig för annat än en lista (Gemini på #907): null, objekt, skalär och tom lista ger false.
+test "$($Q -At -d "$DB" -c "select string_agg(coalesce(zeus_byggplan_beroenden_angivna_339(x)::text, 'null'), ',' order by n) from (values (1, null::jsonb), (2, '{\"a\": 1}'::jsonb), (3, '\"x\"'::jsonb), (4, '[]'::jsonb), (5, '[{\"beror_pa\": []}]'::jsonb), (6, '[{\"beror_pa\": 1}]'::jsonb), (7, '[1]'::jsonb)) v(n, x)")" = "false,false,false,false,true,false,false" || fel 'beroendekontrollen för annat än en lista'
+
 # 6. Två svep samtidigt.
 kopia "${DB}_fore" "${DB}_l"
 $Q -d "${DB}_l" -f "$M339" >/dev/null 2>&1 || fel '339 i kopian för två svep'
@@ -192,7 +195,7 @@ mutera 'zeus_stopp_forsok_hinder_339(uuid)' "if v_agar ->> 'modell' is not null 
 mutera 'zeus_stopp_forsok_hinder_339(uuid)' 'where x.plan_id = o.plan_id and x.del_nr = o.del_nr and x.bygg_leverantor is not null' \
   'where false and x.plan_id = o.plan_id and x.del_nr = o.del_nr and x.bygg_leverantor is not null' 'familjer som redan byggt delen utesluts inte'
 mutera 'zeus_stopp_bunt_339(uuid,integer)' "p_del::text" "p_del::text || ':' || left(md5(clock_timestamp()::text), 6)" 'bunten är inte stabil (samma fråga igen)'
-mutera 'zeus_byggplan_beroenden_angivna_339(jsonb)' "select coalesce(jsonb_typeof(p_delar) = 'array'" "select false and coalesce(jsonb_typeof(p_delar) = 'array'" 'beroenden räknas aldrig som angivna'
+mutera 'zeus_byggplan_beroenden_angivna_339(jsonb)' "else not exists (select 1 from jsonb_array_elements(p_delar) d" "else false and not exists (select 1 from jsonb_array_elements(p_delar) d" 'beroenden räknas aldrig som angivna'
 mutera 'zeus_stopp_svar_339()' "update zeus_agarbeslut set status = 'verkstalld', verkstalld_at = now(),
              resultat = 'Delen står kvar stoppad." "update zeus_agarbeslut set status = 'inaktuell', verkstalld_at = now(),
              resultat = 'Delen står kvar stoppad." 'ägarens nej verkställs inte'

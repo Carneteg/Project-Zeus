@@ -80,9 +80,9 @@
       "nummer": 339,
       "agare": "claude",
       "gren": "claude/uppfoljning-339",
-      "pr": null,
+      "pr": 907,
       "syfte": "En stoppad del stoppar aldrig ett projekt tyst: försök med annan modellfamilj, fråga eller ärende hos Claude, oberoende delar och stillastående (Tobias 2026-11-19)",
-      "status": "reserverad"
+      "status": "oppen"
     }
   ],
   "omraden": {
@@ -298,9 +298,9 @@
       "kedjesteg": "undantag (ägarbeslut Tobias 2026-11-19: fördela, följa upp, arbeta 24h)",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Version 2 efter granskningen GRANSKNING-339-f6a9caef (B1, B2, M1-M5, L1-L4) byggd lokalt på grenen claude/uppfoljning-339 (ingen push, ingen PR). Skrivområdet: 339, återställningen, tests/db/stopp_339*, tests/test_migration_339.py, STATUS, reservationsfilen, tests/db/selftest.sh, isolerat_prov.py, nattproberna och listregexen i test_migration_326/333.",
+      "lage": "PR #907. Version 2 efter granskningen GRANSKNING-339-f6a9caef (B1, B2, M1-M5, L1-L4), fristående GODKÄNN på f59fd64b, main in (efbc2700), Geminis medelfynd om beroendekontrollen rättat. Skrivområdet: 339, återställningen, tests/db/stopp_339*, tests/test_migration_339.py, STATUS, reservationsfilen, tests/db/selftest.sh, isolerat_prov.py, nattproberna och listregexen i test_migration_326/333.",
       "gren": "claude/uppfoljning-339",
-      "pr": null
+      "pr": 907
     }
   ]
 }
