@@ -15,12 +15,14 @@ import {
 } from "../g1/padel-fixture";
 import {
   emptyTelemetry,
-  intentShouldClarify,
   lockDna,
   padelClarifyEnvelope,
   readyEnvelope,
 } from "./single-genesis";
+import { createDefaultGatekeeper } from "../runtime-server/gatekeeper-gateway";
 import type { ApiContext } from "./http-api";
+
+const guideGatekeeper = createDefaultGatekeeper();
 
 type Send = (res: ServerResponse, status: number, body: unknown) => void;
 type ReadBody = (req: IncomingMessage) => Promise<string>;
@@ -99,21 +101,50 @@ export async function handleGuideRoutes(args: {
     }
     const prompt = String(body.prompt ?? body.input ?? "");
     const answers = body.answeredPreferences as Record<string, string> | undefined;
-    if (intentShouldClarify(prompt, answers)) {
+    try {
+      const { envelope, telemetry } = await guideGatekeeper.negotiateInitialIntent(
+        prompt,
+        answers,
+      );
+      if (envelope.status === "CLARIFYING") {
+        // Beachhead UX: padel-specific questions when prompt looks like padel/booking
+        const padelish = /padel|bana|hall|bokning/i.test(prompt);
+        send(res, 200, {
+          envelope: padelish ? padelClarifyEnvelope(prompt) : envelope,
+          telemetry,
+        });
+        return true;
+      }
+      if (envelope.status !== "READY_TO_PROJECT") {
+        send(res, 400, {
+          error: {
+            code: "DNA_SCHEMA_INVALID",
+            message: `Unexpected gatekeeper status for /api/intent: ${envelope.status}`,
+          },
+        });
+        return true;
+      }
+      // Beachhead: lock padel DNA when domain is Booking; otherwise use gatekeeper DNA
+      const usePadel =
+        envelope.domainDetected === "Booking" || /padel|bana|hall/i.test(prompt);
+      const lockedDna = lockDna(usePadel ? PADEL_DNA_V1 : envelope.dnaWorkspace);
+      ctx.plane.forceSetDna(lockedDna, 1);
+      if (usePadel) seedPadelGraph(ctx);
       send(res, 200, {
-        envelope: padelClarifyEnvelope(prompt),
-        telemetry: emptyTelemetry(),
+        envelope: readyEnvelope(lockedDna, prompt),
+        telemetry: telemetry ?? emptyTelemetry(),
+      });
+      return true;
+    } catch (err) {
+      const code =
+        err && typeof err === "object" && "code" in err
+          ? String((err as { code: string }).code)
+          : "LLM_UNAVAILABLE";
+      send(res, 502, {
+        error: { code, message: err instanceof Error ? err.message : String(err) },
       });
       return true;
     }
-    const lockedDna = lockDna(PADEL_DNA_V1);
-    ctx.plane.forceSetDna(lockedDna, 1);
-    seedPadelGraph(ctx);
-    send(res, 200, {
-      envelope: readyEnvelope(lockedDna, prompt),
-      telemetry: emptyTelemetry(),
-    });
-    return true;
   }
 
   // SSE stand-in for guide WebSocket lens stream (no `ws` dependency)

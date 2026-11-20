@@ -445,6 +445,16 @@
       "lage": "PR #941. Anmält: docs/projekt/polymorphic/**. Rebased på main efter #936.",
       "gren": "cursor/polymorphic-gatekeeper-092a",
       "pr": 941
+    },
+    {
+      "id": "polymorphic-gk-wire-20261120",
+      "vad": "Wire GatekeeperGateway into /api/intent (guide-http) after #941. Beachhead behåller padel DNA.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6–§7)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Lokal gren cursor/polymorphic-gk-wire-092a; push efter #941 merge.",
+      "gren": "cursor/polymorphic-gk-wire-092a",
+      "pr": null
     }
   ]
 }
