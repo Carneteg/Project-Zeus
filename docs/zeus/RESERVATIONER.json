@@ -270,9 +270,9 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Öppen: P2 auth enligt CLAUDE.md / Master §10. Anmält här utanför Cursors område: docs/zeus/RESERVATIONER.json (denna rad), tests/test_polymorphic_p2_auth.py och docs/LESSONS.md (P2-lärdom).",
+      "lage": "PR #908 öppen: P2 auth enligt CLAUDE.md / Master §10. Anmält här utanför Cursors område: docs/zeus/RESERVATIONER.json (denna rad), tests/test_polymorphic_p2_auth.py och docs/LESSONS.md (P2-lärdom).",
       "gren": "cursor/polymorphic-p2-auth-092a",
-      "pr": null
+      "pr": 908
     },
     {
       "id": "cockpit-atgarder-brus-20261119",
