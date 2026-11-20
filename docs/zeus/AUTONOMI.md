@@ -49,11 +49,12 @@ Allt internt, inom de tak som gäller:
 Varje BK-A-beslut loggas i `zeus_sjalvandring` (203) och kan ångras med `zeus_sjalvandring_angra`. Beslutet visas i
 ett flöde i Kommandobryggan, inte i beslutskön.
 
-**Merge som BK-A.** Claude, och senare Zeus verkställare, verifierar och mergar själv när alla villkor håller:
+**Merge som BK-A.** Claude (Zeus och Mingle), Cursor (bara Polymorphic-PR:er, Tobias 2026-11-20), och senare Zeus verkställare, verifierar och mergar när alla villkor håller:
 - CI är grön på exakt head;
-- en oberoende granskare har sagt ACK på den head: för större jobb (definitionen i [ROLLER.md](ROLLER.md)) motparten, alltså en granskare från en annan leverantör än byggaren (Codex granskar Claude, Claude granskar Codex); för övriga ändringar räcker en fristående granskare utan byggarens kontext (Tobias 2026-11-17, ersätter undantaget från 2026-11-16, se [AGARBESLUT.md](AGARBESLUT.md));
+- en oberoende granskare har sagt ACK på den head: för större jobb (definitionen i [ROLLER.md](ROLLER.md)) motparten, alltså en granskare från en annan leverantör än byggaren (Codex granskar Claude, Claude granskar Codex; Cursors Polymorphic-jobb granskas av Claude eller Codex); för övriga ändringar räcker en fristående granskare utan byggarens kontext (Tobias 2026-11-17, ersätter undantaget från 2026-11-16, se [AGARBESLUT.md](AGARBESLUT.md));
 - ingen skyddsregel (F36) har slagit till;
-- ingen fil i C-listan är ändrad.
+- ingen fil i C-listan är ändrad;
+- Cursor mergar aldrig Zeus-, Mingle- eller C-liste-PR:er och driftsätter aldrig.
 
 **C-listan.** En ändring i något av följande mergas aldrig som BK-A, utan är BK-C:
 - `.github/workflows/` (undantag från 2026-11-16, Tobias: "workflows ingår också" – Claude mergar dem som BK-A, utom de workflows som är grindar för Claudes eget mandat och ändringar i hanteringen av hemligheter, som förblir BK-C; listan står i SAMARBETE.md);
