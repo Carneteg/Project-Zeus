@@ -52,11 +52,15 @@ npm run dev        # Demo Lab :5173
 npm run g2:dogfood -- --port 8787
 npm run g2:forbidden-diff -- --port 8787
 npm run g2:cost-baseline -- --port 8787
+npm run g2:discovery-fill -- --port 8787
+npm run g2:pack
+npm run g3:stage-smoke
 npm run build:client   # optional → hosted /app/
 npm run e2e:smoke
+npm run smoke:durable-file
 ```
 
-Hosted: `/` shell, `/app/` React-client om `dist-client` finns.
+Hosted: `/` shell, `/app/` React-client om `dist-client` finns. PCS verify + partner stage i UI.
 
 `POLY_LLM_API_KEY` optional — utan nyckel används mock (simulerad badge).
 
