@@ -95,7 +95,8 @@
     "zeus_kontrollkvitto": "rpc/zeus_kontrollkvitto.args.schema.json",
     "zeus_modellanslutningar_lista": null,
     "zeus_modellanslutning_atgard": "rpc/zeus_modellanslutning_atgard.args.schema.json",
-    "zeus_baslinje_kostnad_332": "rpc/zeus_baslinje_kostnad_332.args.schema.json"
+    "zeus_baslinje_kostnad_332": "rpc/zeus_baslinje_kostnad_332.args.schema.json",
+    "zeus_projektmandat_tillagg_lagg": "rpc/zeus_projektmandat_tillagg_lagg.args.schema.json"
   },
   "functions": {
     "nyckelkontroll": "nyckelkontroll/request.schema.json",
@@ -204,7 +205,8 @@
     "zeus_kanvas_logg",
     "zeus_kanvas_samtal",
     "zeus_arende",
-    "zeus_mandat"
+    "zeus_mandat",
+    "zeus_projektmandat_tillagg"
   ],
   "forbidden": [
     "zeus_secrets",
