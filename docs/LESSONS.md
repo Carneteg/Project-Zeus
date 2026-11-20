@@ -1,4 +1,6 @@
-2026-11-18, Polymorphic P1 (Tobias ja ideko25): Schema Registry + JSON Schema under docs/projekt/polymorphic/src/schema/; strukturvalidering före SemanticCompiler. Nästa P2 auth. RESERVATIONER.byggare är bara claude|codex (Cursor-arbete under samordnaren).
+2026-11-20, Polymorphic P2 (Cursor, IDEKO 25): `docs/projekt/polymorphic/src/auth/` — Principal/capabilities, DataPolicy default deny (AT-22/24), machine-bound SET-deny (AT-20), persona switch + streamGeneration (AT-23), append-only audit without secrets. Smoke: `npx tsx docs/projekt/polymorphic/src/auth/auth.smoke.ts`. Python lock: `tests/test_polymorphic_p2_auth.py`. Cursor-uppdrag krävs i RESERVATIONER med byggare cursor före skriv. Nästa: P3 control-plane.
+
+2026-11-18, Polymorphic P1 (Tobias ja ideko25): Schema Registry + JSON Schema under docs/projekt/polymorphic/src/schema/; strukturvalidering före SemanticCompiler. Nästa P2 auth. RESERVATIONER.byggare är bara claude|codex (Cursor-arbete under samordnaren). *Superseded 2026-11-19/20: Cursor är part och bygger Polymorphic (#889); byggare cursor tillåten.*
 
 # Lessons ledger
 
