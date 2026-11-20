@@ -310,6 +310,7 @@ Deno.test("Mistral: det som inte går att översätta hoppar över modellen med 
 Deno.test("M2: output_config med bara effort släpps och översättningen går igenom", () => {
   const r = toOpenAIChat({ messages: [{ role: "user", content: "x" }], max_tokens: 10, output_config: { effort: "low" } }, "m");
   assert("body" in r);
+  assert("body" in toOpenAIChat({ messages: [{ role: "user", content: "x" }], max_tokens: 10, output_config: null }, "m"));
   assert(!("output_config" in r.body) && !("effort" in r.body) && !("reasoning_effort" in r.body), JSON.stringify(r.body));
 });
 
