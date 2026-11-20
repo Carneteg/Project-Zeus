@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_projektmandat_tillagg_lagg.response.v1.json",
+  "title": "RPC zeus_projektmandat_tillagg_lagg(): svar",
+  "description": "Det sparade tillägget: radens id, projektet och handlingarna som lades till (334).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "project_id",
+    "mandat"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "mandat": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "enum": [
+          "publicera",
+          "organiskt",
+          "annonser",
+          "salja"
+        ]
+      }
+    }
+  }
+}

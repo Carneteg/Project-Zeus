@@ -117,7 +117,7 @@ CHECKSUMS = {
     "fordelning/agenter/fordelaren.json": "3466c7c3ed8d928c98d4676cad23195e4292b5e9abd45b24955db536fe33733e",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "7f5050eab46f016d925e824ed43b6a1173875700a382600071c1043f530ac797",
+    "installningar.json": "ce9d0d15b887ad3ff6edb65b7320b613cd4533158574a9ad16254f65baeee0ae",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -194,6 +194,9 @@ CHECKSUMS = {
     "rpc/zeus_projektfil_registrera.args.schema.json": "45a969bf6b2d8538c343ed512ad5e989cd048f92e8f2a4e9a89761b58cf0ecb8",
     "rpc/zeus_projekt_hoj_budget.args.schema.json": "4363e678010a3e7b4dba25c7adc715b7492de576f456155e69ac8cf5bde505b1",
     "rpc/zeus_projekt_hoj_budget.response.schema.json": "126ae7cb4fd88bc16953db5043fe43f05d8a9a5033e46016c22e646dacfeab54",
+    "rpc/zeus_projektmandat_tillagg_lagg.args.schema.json": "0d7b53dbb83e5e641025ab5073618639109d1fb75ce43a9a04631e9847325275",
+    "rpc/zeus_projektmandat_tillagg_lagg.response.schema.json": "faa20ad94fea216e5de69291544001a8acf413fe563e3b0688692f60fbe11cbb",
+    "views/zeus_projektmandat_tillagg.row.schema.json": "742672022b7d166ba149a0ec22e52ae9d2b9824fbcce75e1151e2789d77b3c5c",
     "rpc/zeus_projekt_pausa.args.schema.json": "489bf127362541f2720c4c8341ebc23f3d6602139f5c38398d3e5d72e5081b39",
     "rpc/zeus_projekt_pausa.response.schema.json": "a107c2e9e7d04590b5a09442dceb0e531cad80c26f310767d1e34c1e3a2d6b4e",
     "rpc/zeus_projekt_satt_scope.args.schema.json": "824ffb4dbb572412adb8edb8c8ff6e054e1f802e18a335cd34e28d21c36e4cda",
@@ -263,7 +266,7 @@ CHECKSUMS = {
     "rpc/zeus_modell_budget_satt.args.schema.json": "d3a8c08c4664d0478bd9e942e36b62cab618d10fd385f5e5b3403e325943fe71",
     "rpc/zeus_modell_budget_satt.response.schema.json": "9192c093c7eb1e4bb82e174c8b813bd7d265406d584b63faf0e8ded006774285",
     "views/zeus_modell_budget_status.row.schema.json": "0679c3141a2203a8c7613eb6b2494db54545d88c12796beca9b8a881d27ff5ad",
-    "sites-access.json": "c4cfc7b9adbefde55d07d25a7198f1bf18ed13e958e40e6d2bc5a1f9dcef9650",
+    "sites-access.json": "4b65c7f028708259e56a8fd9ae8bb0346266f9bcc9450575bb82e9e903ecbe94",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
     "storage/zeus-projektfiler.json": "df3802be5792fe94066be8d6c6620912bed29bf483df65a9503be02fd0bd8140",
     "zeus-dialog/error.schema.json": "3f47102ec9b9c0444b8367e36939d8feed891ce46ca327bb546629b55beef2c2",
@@ -1665,7 +1668,7 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172", "migration 178", "migration 180", "migration 184", "migration 186", "migration 187", "migration 188", "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224", "migration 225", "migration 227", "migration 229", "migration 230", "migration 250", "migration 251", "migration 252", "migration 240", "migration 261", "migration 262", "migration 286", "migration 306"))
+            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172", "migration 178", "migration 180", "migration 184", "migration 186", "migration 187", "migration 188", "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224", "migration 225", "migration 227", "migration 229", "migration 230", "migration 250", "migration 251", "migration 252", "migration 240", "migration 261", "migration 262", "migration 286", "migration 306", "migration 335"))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])

@@ -220,16 +220,56 @@ function styrKravHtml(d){
   +'<div class="rad"><button type="submit" class="primar"'+styrAv()+'>Spara produktkrav</button></div></form></details></section>';
 }
 
-// ---- mandat (02, zeus_projekt_drift) och projektinställningar (läsvy) ----
+// ---- mandat (02, zeus_projekt_drift), mandattillägg (334) och projektinställningar (läsvy) ----
 function styrMandatHtml(d){
  if(d.drift.fel)return styrOkand('Mandat och budget per post',d.drift.fel+'; mandatet är okänt','styrMandat');
  const r=d.drift.data;
  if(!r)return '<section class="kort" id="styrMandat"><h2>Mandat och budget per post</h2><p class="dampad">Projektet har inget godkänt mandat i drift ännu. Mandat och budget sätts när du godkänner idén.</p></section>';
  const post=(namn,anvant,budget,ord)=>'<div><span>'+esc(namn)+'</span><b class="num">'+(anvant===undefined?kr(budget):kr(anvant)+' '+ord+' '+kr(budget))+'</b></div>';
- return '<section class="kort" id="styrMandat"><h2>Mandat och budget per post</h2><p class="dampad">Mandatet låstes när du godkände idén och kan inte ändras i efterhand. Byggbudgeten höjs under Förlopp och budget.</p>'
-  +'<div class="rad">'+(r.mandat.length?r.mandat.map(m=>'<span class="chip projekt">'+esc(STYR_MANDAT[m]||m)+'</span>').join(''):'<span class="dampad">Inget mandat registrerat: Zeus får inga externa handlingar.</span>')+'</div>'
+ const tillagg=d.tillagg?.fel?null:d.tillagg?.data||null;
+ const utanBas=tillagg===null?'Basmandatet har inga handlingar. Mandattilläggen är okända.':tillagg.length?'Basmandatet har inga handlingar. Handlingarna kommer från mandattilläggen nedan.':'Inget mandat registrerat: Zeus får inga externa handlingar.';
+ return '<section class="kort" id="styrMandat"><h2>Mandat och budget per post</h2><p class="dampad">Basmandatet låstes när du godkände idén och ändras aldrig. Fler handlingar läggs till som mandattillägg nedan. Byggbudgeten höjs under Förlopp och budget.</p>'
+  +'<div class="rad">'+(r.mandat.length?r.mandat.map(m=>'<span class="chip projekt">'+esc(STYR_MANDAT[m]||m)+'</span>').join(''):'<span class="dampad">'+esc(utanBas)+'</span>')+'</div>'
   +'<div class="kund-tal styr-poster">'+post('Bygge',r.forbrukat_bygge_sek??0,r.budget_bygge_sek,'av')+post('Utskick',r.forbrukat_utskick_sek,r.budget_utskick_sek,'av')+post('Annonser bokade',r.bokat_annonser_sek,r.budget_annonser_sek,'av')+post('Verktyg',undefined,r.budget_verktyg_sek)+'</div>'
   +'<h3>Stoppvillkor</h3><p>'+esc(r.stoppvillkor||'Inget stoppvillkor registrerat.')+'</p></section>';
+}
+// Ägarens knapp för nya handlingar (334, K3). Basmandatet och budgeten ändras aldrig. En handling som redan finns
+// visas som given, annonser förklaras (kräver annonsbudget i basmandatet) och inget är förvalt. Okänt basmandat
+// eller okända tillägg ger ingen knapp.
+function styrTillaggHtml(d){
+ if(d.drift.fel)return styrOkand('Mandattillägg',d.drift.fel+'; basmandatet är okänt, så inget tillägg kan läggas här','styrTillagg');
+ if(!d.tillagg||d.tillagg.fel)return styrOkand('Mandattillägg',(d.tillagg?.fel||'tilläggen lästes inte')+'; tilläggen är okända, inte tomma','styrTillagg');
+ const r=d.drift.data,rader=d.tillagg.data,p=d.projekt.data;
+ let h='<section class="kort" id="styrTillagg"><h2>Mandattillägg</h2>';
+ if(!r)return h+'<p class="dampad">Projektet har inget basmandat i drift. Ett tillägg kräver basmandatet, så databasen nekar det tills det finns.</p></section>';
+ const givna=styrGivnaHandlingar(r,rader);
+ // Kontraktet kräver listor, men ett oväntat svar ska ge okänt läge och ingen knapp, inte ett fel i vyn.
+ if(!givna)return styrOkand('Mandattillägg','basmandatet eller tilläggen kom inte som listor; handlingarna är okända','styrTillagg');
+ // Läsningen tar de senaste STYR_TILLAGG_MAX tilläggen. Når den gränsen kan äldre tillägg saknas, och då kan
+ // handlingarna inte räknas: ingen knapp, så att inget redan givet visas som nytt.
+ if(rader.length>=STYR_TILLAGG_MAX)return styrOkand('Mandattillägg','projektet har minst '+STYR_TILLAGG_MAX+' tillägg och alla kan inte läsas här; handlingarna är okända','styrTillagg');
+ h+='<p class="dampad">Ett tillägg ger projektet fler handlingar som ett eget beslut. Det kan inte ändras eller tas bort, och basmandatet och budgeten ändras inte. Mandatkontrollen i databasen läser tillägget direkt; budget, nödstopp och övriga grindar gäller som förut.</p>'
+  +'<p>Gällande handlingar: '+(givna.size?[...givna.keys()].map(m=>'<span class="chip projekt">'+esc(STYR_MANDAT[m]||m)+'</span>').join(' '):'<span class="dampad">inga. Zeus får inga externa handlingar i projektet.</span>')+'</p>'
+  +(p&&p.status!=='aktiv'?'<p class="styr-not" role="status">Projektet är inte aktivt. Ett tillägg sparas, men mandatkontrollen ger inga handlingar förrän projektet är återstartat.</p>':'')
+  +(rader.length?'<h3>Tillägg · '+rader.length+'</h3><ul class="styr-tillagg">'+rader.map(t=>'<li><b>'+esc(t.mandat.map(m=>STYR_MANDAT[m]||m).join(', '))+'</b> <span class="dampad">'+esc(tid(t.godkand_at))+(t.kommentar?' · '+esc(t.kommentar):'')+'</span></li>').join('')+'</ul>'
+   :'<p class="dampad">Inga tillägg ännu.</p>');
+ const ab=r.budget_annonser_sek==null?null:Number(r.budget_annonser_sek),utanAnnonsbudget=ab!==null&&!(ab>0);
+ const valbara=STYR_TILLAGG_HANDLINGAR.filter(m=>!givna.has(m)&&!(m==='annonser'&&utanAnnonsbudget));
+ const kryss=STYR_TILLAGG_HANDLINGAR.map(m=>{
+  const namn='<b>'+esc(STYR_MANDAT[m])+'</b>';
+  if(givna.has(m))return '<label><input type="checkbox" disabled> <span>'+namn+' <span class="chip projekt">redan givet</span> <span class="dampad">'+esc(givna.get(m))+'</span></span></label>';
+  if(m==='annonser'){
+   const text='Kräver annonsbudget i basmandatet. '+(ab===null?'Annonsbudgeten är okänd; databasen prövar den när du lägger till.':utanAnnonsbudget?'Basmandatets annonsbudget är 0 kr, så databasen nekar annonser.':'Basmandatets annonsbudget är '+kr(ab)+'.');
+   return '<label><input type="checkbox" name="mandat" value="annonser"'+(utanAnnonsbudget?' disabled':'')+'> <span>'+namn+' <span class="dampad">'+esc(text)+'</span></span></label>';
+  }
+  return '<label><input type="checkbox" name="mandat" value="'+m+'"> <span>'+namn+'</span></label>';
+ }).join('');
+ if(!valbara.length)return h+'<div class="arbetsytor" role="group" aria-label="Handlingar">'+kryss+'</div><p class="dampad">Inga fler handlingar kan läggas till.</p></section>';
+ return h+'<details data-styr-details="tillagg"><summary>Lägg till mandat</summary><form class="formular styr-form" data-styr-form="tillagg" data-styr-projekt="'+esc(r.project_id)+'">'
+  +'<p class="dampad">Kryssa i det Zeus ska få göra i projektet. Inget är förvalt, och du får bekräfta innan något sparas.</p>'
+  +'<div class="arbetsytor" role="group" aria-label="Handlingar att lägga till">'+kryss+'</div>'
+  +'<label>Kommentar (valfri, högst 2 000 tecken)<textarea name="kommentar" maxlength="2000" rows="2"></textarea></label>'
+  +'<div class="rad"><button type="submit" class="primar"'+styrAv()+'>Lägg till mandat</button></div></form></details></section>';
 }
 function styrInstHtml(d){
  if(d.inst.fel)return styrOkand('Projektinställningar',d.inst.fel,'styrInst');
@@ -241,7 +281,7 @@ function styrInstHtml(d){
 function ritaStyrning(d){
  const h=styrHuvud(d);
  if(d.projekt.fel||!d.projekt.data)return h;
- return h+styrMalHtml(d)+'<section id="styrFasgrind"></section><section class="kort" id="styrTidslinje"></section>'+styrForloppHtml(d)+styrFastnadeHtml(d)+styrUppdragBudgetHtml(d)+styrPlanHtml(d)+styrStegHtml(d)+styrKravHtml(d)+styrMandatHtml(d)+styrInstHtml(d);
+ return h+styrMalHtml(d)+'<section id="styrFasgrind"></section><section class="kort" id="styrTidslinje"></section>'+styrForloppHtml(d)+styrFastnadeHtml(d)+styrUppdragBudgetHtml(d)+styrPlanHtml(d)+styrStegHtml(d)+styrKravHtml(d)+styrMandatHtml(d)+styrTillaggHtml(d)+styrInstHtml(d);
 }
 // Fasgrinden och tidslinjen byggs av andra delar (53, 53b); sektionerna ritas av dem när funktionerna finns.
 async function styrRita(){

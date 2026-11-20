@@ -3,6 +3,9 @@
 // sidas 24f (paus), 19 (förlopp, budget, scope, höj budget), 21 (produktkrav), 24e (mål), 17
 // (leveranssteg), 24 (Kör bygget igen), 05 (uppdragets budget) och 02 (projektinställningar, här bara
 // läsvy). Byggplanen och byggordrarna (185) läses med zeus_byggplan_lage; planen godkänns i Beslutskön.
+// Mandattillägg (334, K3): basmandatet läses ur zeus_projekt_drift (vyn över zeus_projektmandat, som Sites inte
+// läser direkt enligt sites-access.json) och tilläggen ur zeus_projektmandat_tillagg; ägaren lägger nya handlingar
+// med zeus_projektmandat_tillagg_lagg.
 // Varje källa läses för sig och prövas mot sitt kontrakt (eller en lokal formprövning där kontrakt
 // saknas). En källa som inte kan läsas visas som okänd, aldrig som tom eller 0. Vyn visar aldrig Zeus
 // egna inställningar eller hälsa; inställningarna nedan är de som styr projekten (granskning.*,
@@ -34,7 +37,10 @@ const STYR_V3={
  periodSvar:@contract("rpc/zeus_leveranssteg_ny_period.response.schema.json"),
  kopplaArgs:@contract("rpc/zeus_leveranssteg_koppla_uppdrag.args.schema.json"),
  kopplaSvar:@contract("rpc/zeus_leveranssteg_koppla_uppdrag.response.schema.json"),
- ubudget:@contract("views/zeus_uppdrag_budget.row.schema.json")
+ ubudget:@contract("views/zeus_uppdrag_budget.row.schema.json"),
+ tillagg:@contract("views/zeus_projektmandat_tillagg.row.schema.json"),
+ tillaggArgs:@contract("rpc/zeus_projektmandat_tillagg_lagg.args.schema.json"),
+ tillaggSvar:@contract("rpc/zeus_projektmandat_tillagg_lagg.response.schema.json")
 };
 // zeus_projektmal_satt har inget svarskontrakt; funktionen (171) svarar med projektet och det sparade målet.
 const STYR_MAL_SVAR={type:'object',required:['project_id','mal','enhet','kalla'],properties:{project_id:{type:'string'},mal:{type:['number','null']},enhet:{enum:['betalda_kop','anvandare','besokare','annat',null]},kalla:{enum:['stripe','besok',null]}}};
@@ -53,6 +59,8 @@ const STYR_PLAN_STATUS={forslag:['Förslag, väntar på ditt ja','hog'],godkand:
 const STYR_ORDER_STATUS={planerad:['Planerad',''],byggs:['Byggs','projekt'],granskas:['Granskas','hog'],godkand:['Godkänd','projekt'],underkand:['Underkänd','fel'],stoppad:['Stoppad','fel']};
 const STYR_INST_PREFIX=['granskning.','bygge.','projekt.'];
 const STYR_UPPDRAG_MAX=500,STYR_UPPDRAG_BUDGET_MAX=500;
+// De fyra handlingar ett mandattillägg får innehålla (334), i den ordning de visas och skickas.
+const STYR_TILLAGG_HANDLINGAR=['publicera','organiskt','annonser','salja'],STYR_TILLAGG_MAX=100;
 const styrUuid=v=>typeof v==='string'&&PF_UUID.test(v);
 
 // ---- lokal formprövning där kontrakt saknas (agent_tasks, zeus_byggplan_lage) ----
@@ -119,6 +127,15 @@ function styrInstVarde(r){
  return String(typeof v==='object'?JSON.stringify(v):v)+(r.enhet?' '+r.enhet:'');
 }
 const styrRader=text=>String(text??'').split('\n').map(x=>x.trim()).filter(Boolean);
+// Gällande handlingar (334): basmandatet och ägarens tillägg, som Map från handling till var den kom ifrån
+// (det äldsta beslutet). null när basmandatet eller tilläggen är okända, så att inget visas som givet på gissning.
+function styrGivnaHandlingar(drift,tillagg){
+ if(!drift||!Array.isArray(drift.mandat)||!Array.isArray(tillagg))return null;
+ const ut=new Map(drift.mandat.map(h=>[h,'basmandatet']));
+ for(const t of [...tillagg].sort((a,b)=>String(a.godkand_at).localeCompare(String(b.godkand_at))))
+  for(const h of t.mandat)if(!ut.has(h))ut.set(h,'tillägg '+tid(t.godkand_at));
+ return ut;
+}
 
 // ---- läsning: varje källa för sig ----
 async function styrLasVy(namn,schema,bygg){
@@ -129,7 +146,7 @@ async function styrLasVy(namn,schema,bygg){
 const styrEn=d=>d[0]||null;
 async function lasStyrning(pid){
  const egen=q=>q.eq('project_id',pid);
- const [version,projekt,forlopp,infra,drift,mal,krav,steg,utf,mtid,uppdrag,plan,inst]=await Promise.all([
+ const [version,projekt,forlopp,infra,drift,mal,krav,steg,utf,mtid,uppdrag,plan,inst,tillagg]=await Promise.all([
   las(async()=>{const {data,error}=await sb.rpc('zeus_contract_version');return !error&&schemaCheck(V3_NYCKEL.version,data)&&['nycklar','arbetsytor','vaxel','installningar'].every(k=>data[k]===2);}),
   las(async()=>{const d=await lasTabell(sb.from('board_projects').select('*').eq('id',pid).limit(1),'Projektet');if(!d.every(pfArProjekt))throw new Error('Projektet har oväntad form');return styrEn(d);}),
   las(async()=>styrEn(await lasVy('zeus_projekt_forlopp',PF_V3.forlopp,q=>egen(q).limit(1)))),
@@ -151,6 +168,12 @@ async function lasStyrning(pid){
    const d=await lasTabell(sb.from('zeus_installningar').select('*').or(STYR_INST_PREFIX.map(p=>'nyckel.like.'+p+'*').join(',')).order('nyckel'),'Projektinställningarna');
    if(d.some(r=>!schemaCheck(DRIFT_V3.installning,r)))throw new Error('Projektinställningarna följer inte kontraktet');
    return d.filter(r=>STYR_INST_PREFIX.some(p=>r.nyckel.startsWith(p)));
+  }),
+  // Ägarens mandattillägg (334), nyaste först. RLS släpper bara fram dem för ägaren.
+  las(async()=>{
+   const d=await lasVy('zeus_projektmandat_tillagg',STYR_V3.tillagg,q=>egen(q).order('godkand_at',{ascending:false}).limit(STYR_TILLAGG_MAX));
+   if(d.some(r=>r.project_id!==pid))throw new Error('Mandattilläggen gäller ett annat projekt');
+   return d;
   })
  ]);
  // Felkön och uppdragens budget läses för just projektets uppdrag, i alla arbetsytor.
@@ -161,5 +184,5 @@ async function lasStyrning(pid){
  const budgetIds=rader.filter(t=>STYR_AKTIV.includes(t.status)||t.status==='failed'&&t.i_felko===true).map(t=>t.id).slice(0,100);
  const ubudget=uppdrag.fel?{fel:'Projektets uppdrag kunde inte läsas, så uppdragens budget är okänd'}
   :budgetIds.length?await las(()=>lasVy('zeus_uppdrag_budget',STYR_V3.ubudget,q=>q.in('task_id',budgetIds).limit(100))):{data:[]};
- return {pid,version,projekt,forlopp,infra,drift,mal,krav,steg,utf,mtid,uppdrag,felko,ubudget,plan,inst};
+ return {pid,version,projekt,forlopp,infra,drift,mal,krav,steg,utf,mtid,uppdrag,felko,ubudget,plan,inst,tillagg};
 }
