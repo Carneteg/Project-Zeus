@@ -1000,6 +1000,9 @@ function bind() {
   );
   $("btn-http-offer-intent").addEventListener("click", onHttpOfferIntent);
   $("btn-http-partner").addEventListener("click", onHttpPartner);
+  $("btn-http-funnel").addEventListener("click", onHttpFunnel);
+  $("btn-http-pcs-verify").addEventListener("click", onHttpPcsVerify);
+  $("btn-http-checkpoint").addEventListener("click", onHttpCheckpoint);
 }
 
 async function httpJson(path: string, init?: RequestInit) {
@@ -1091,6 +1094,48 @@ async function onHttpPartner() {
     body: JSON.stringify({ name: "Demo Lab Partner", domain: "booking" }),
   });
   if (r) log(`HTTP G3 partner ${r.status}`, r.ok ? "ok" : "err");
+}
+
+async function onHttpFunnel() {
+  const r = await httpJson("/api/workspaces/ws_demo/partners");
+  if (r) log(`HTTP G3 funnel ${r.status}`, r.ok ? "ok" : "err");
+}
+
+async function onHttpPcsVerify() {
+  try {
+    const intentRes = await fetch("/api/workspaces/ws_demo/intent-sessions", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        requestId: `req_verify_${Date.now().toString(36)}`,
+        input: "pcs verify roundtrip",
+        mode: "CREATE",
+        clientCapabilities: ["dna:patch", "llm"],
+      }),
+    });
+    const intentBody = (await intentRes.json()) as { replay?: unknown };
+    if (!intentBody.replay) {
+      showOut("http-out", { status: intentRes.status, body: intentBody });
+      log("HTTP PCS verify: no replay", "err");
+      return;
+    }
+    const r = await httpJson("/api/workspaces/ws_demo/pcs/verify", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(intentBody.replay),
+    });
+    if (r) log(`HTTP PCS verify ${r.status}`, r.ok ? "ok" : "err");
+  } catch (e) {
+    showOut("http-out", { error: String(e) });
+    log("HTTP API otillgänglig — starta npm run dev:api", "err");
+  }
+}
+
+async function onHttpCheckpoint() {
+  const r = await httpJson("/api/workspaces/ws_demo/durable/checkpoint", {
+    method: "POST",
+  });
+  if (r) log(`HTTP checkpoint ${r.status}`, r.ok ? "ok" : "err");
 }
 
 bind();
