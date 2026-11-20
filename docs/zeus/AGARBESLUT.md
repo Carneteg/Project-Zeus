@@ -166,6 +166,15 @@ Tid i svensk tid. Claude hade skrivit att 341 (hälsa utan modell) fått fristå
 |---|---|---|---|
 | 10:25 | "ja 341, 341 du mergar, publicera Växeln" | (1) Drift-ja för migration 341, bundet till SQL-filens sha256 `feaa227f44f67dd87df87ee457ec35776fdc73207fe60f69f8dec0055cf64b75` och återställningens `20a7ca66247869c766ba8d1a879be2ef3070434f5c6342faddf19c6d27df67d3`, infört i `supabase/migrations/DRIFT_JA.json`. Ändras någon av filerna gäller ja:t inte den nya filen. (2) Claude mergar 341-PR:en, som rör C-listan (`supabase/migrations/`, `contracts/`, `sites-admin/v3/index.html`), när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. (3) "publicera Växeln" gäller #924 och står i den PR:en. | – |
 
+## 2026-11-20: 342
+
+Tid i svensk tid. Tobias svarade 11:04 "och ja prova fable" på Claudes förslag att Fable bygger nästa stora del och Opus granskar. Fable byggde 342 (låsordningen i molnsvepet, planens steg 3b). Claude hade skrivit att fristående Opus gav GODKÄNN på ee971b94 med medelfyndet M1 (avslutet kan få tidsgräns) och bett om drift-ja och merge-ja.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 11:04 | "och ja prova fable" | Nästa stora del byggs av Fable och granskas av Opus, som ett prov. Gäller arbetsdelningen, inget drift- eller merge-ja. | – |
+| 14:45 | "ja 342 b9dc910c, 342 du mergar" (frågeformulär) | (1) Drift-ja för migration 342, bundet till SQL-filens sha256 `b9dc910c81e286d53798ca91e5589bf00755c5cd871539d3549d7ad96cb36aa5` och återställningens `ee101fa818a56423cf39d3c29eed3f6bafb9eafdd59f95433929638913cf5e21`, infört i `supabase/migrations/DRIFT_JA.json`. Ändras någon av filerna gäller ja:t inte den nya filen. (2) Claude mergar 342-PR:en (C-listan) när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. | – |
+
 ## Öppet hos Tobias
 
 - Mingles mandattillägg återstår efter driftavstämningen för 334 i #902.

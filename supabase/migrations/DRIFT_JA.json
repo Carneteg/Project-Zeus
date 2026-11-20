@@ -517,6 +517,13 @@
       "kalla": "Tobias meddelande i Claude Code-sessionen 2026-11-20 cirka 10:25 CET: \"ja 341, 341 du mergar, publicera Växeln\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-20: 341). Svar på Claudes fråga om drift-ja för 341 bundet till SQL feaa227f… och återställningen 20a7ca66… (versionen efter granskningen på ee63d9d8). Avgränsad till SQL 341 med nedanstående SHA256: zeus_halsa (sju deterministiska regler), svep varje timme som öppnar ärenden klass arbete hos claude (högst 10 per svep, inga ägarfrågor) och städning av ägarfrågor vars orsak är borta (cockpit272, stoppvaktens inget nästa steg, utredning269 med 269:s båda fall, nyckel mot samma urval som utredningens modellval). Inga befintliga funktioner ändras; inga nya rättigheter till API-roller. Claude byggde; fristående Opus-granskare UNDERKÄNN på ee63d9d8 (B1, B2), GODKÄNN på 89f16a20. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "feaa227f44f67dd87df87ee457ec35776fdc73207fe60f69f8dec0055cf64b75",
       "rollback_sha256": "20a7ca66247869c766ba8d1a879be2ef3070434f5c6342faddf19c6d27df67d3"
+    },
+    "342": {
+      "datum": "2026-11-20",
+      "citat": "ja 342 b9dc910c",
+      "kalla": "Tobias svar i Claude Code-sessionen 2026-11-20 cirka 14:45 CET (frågeformulär): \"ja 342 b9dc910c, 342 du mergar\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-20: 342). Svar på Claudes fråga om drift-ja för 342 bundet till SQL b9dc910c… och återställningen ee101fa8…, efter fristående Opus GODKÄNN på ee971b94 med medelfyndet M1 (avslutet zeus_moln_klar väntar på advisory-låset i första satsen och kan få tidsgräns i stället för att vänta; följs upp i drift). Avgränsad till SQL 342 med nedanstående SHA256: zeus_moln_svep och zeus_moln_klar tar pg_advisory_xact_lock(hashtext('zeus_moln_begar')) före zeus_budget_globalt_lasa(), som zeus_moln_begar_intern redan gör; i övrigt driftens text ordagrant; nytt självtest zeus_selftest_moln_lasordning_342. Byggare Fable (Tobias \"ja prova fable\"), granskare Opus. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "b9dc910c81e286d53798ca91e5589bf00755c5cd871539d3549d7ad96cb36aa5",
+      "rollback_sha256": "ee101fa818a56423cf39d3c29eed3f6bafb9eafdd59f95433929638913cf5e21"
     }
   },
   "readback_environment_audit": {
