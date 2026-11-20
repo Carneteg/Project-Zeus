@@ -56,9 +56,9 @@
       "nummer": 335,
       "agare": "claude",
       "gren": "claude/agarfragor-felklassning-335",
-      "pr": 888,
+      "pr": 916,
       "syfte": "Kontrollprov för klassen skriva i arbetsytan zeus (startväg 335) och inga falska ägarfrågor om nyckel när en nyckel fungerar (M3, M4). Felklassningen med Jev (M6) ingår inte och får ett eget nummer senare",
-      "status": "oppen"
+      "status": "i_drift"
     },
     {
       "nummer": 336,
@@ -82,23 +82,23 @@
       "gren": "claude/uppfoljning-339",
       "pr": 907,
       "syfte": "En stoppad del stoppar aldrig ett projekt tyst: försök med annan modellfamilj, fråga eller ärende hos Claude, oberoende delar och stillastående (Tobias 2026-11-19)",
-      "status": "oppen"
+      "status": "i_drift"
     },
     {
       "nummer": 340,
       "agare": "claude",
       "gren": "claude/utredning-markering-340",
-      "pr": null,
+      "pr": 920,
       "syfte": "Rött i drift 2026-11-20 (R1-undantag): utredningens mål citerar ärendet utan hakparentesmärkningar ([RÅD, [SYSTEMKARTA] ...), och ett ärende som felar stoppar inte utredningssvepet",
-      "status": "reserverad"
+      "status": "i_drift"
     },
     {
       "nummer": 341,
       "agare": "claude",
       "gren": "claude/halsa-341",
-      "pr": null,
+      "pr": 925,
       "syfte": "Planens steg 1 (Utredning 20 november): hälsa utan modell. zeus_halsa med sju deterministiska regler, ett svep varje timme som gör röda fynd till ärenden hos Claude, och en allmän städning av väntande ägarfrågor vars orsak är borta",
-      "status": "reserverad"
+      "status": "i_drift"
     },
     {
       "nummer": 342,
@@ -107,6 +107,22 @@
       "pr": 939,
       "syfte": "Planens steg 3b (Utredning 20 november): molnsvepet och avslutet tar begäranslåset före budgetlåset, samma ordning som begäran och fyllningen, så att deadlocken (40P01, moln_begaran_fel) sedan 315 upphör",
       "status": "oppen"
+    },
+    {
+      "nummer": 343,
+      "agare": "claude",
+      "gren": "claude/rokprov-343",
+      "pr": null,
+      "syfte": "Rökprovet för bygget (R1, planens steg 3d): sandlådeprojekt, nattlig drivare med tak 20 kr per natt, hälsoregel rokprov och Mingles rad i zeus_projektbyggen (Tobias 2026-11-20)",
+      "status": "reserverad"
+    },
+    {
+      "nummer": 344,
+      "agare": "claude",
+      "gren": "claude/giltighet-text-344",
+      "pr": null,
+      "syfte": "Rättning av 341 (Tobias 2026-11-20: \"Behåll 341, rätta med 344\"): zeus_fraga_giltighet.funktion och .efter från regprocedure till text, så att advisors unsupported_reg_types försvinner",
+      "status": "reserverad"
     }
   ],
   "omraden": {
