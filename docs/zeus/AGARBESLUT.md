@@ -165,6 +165,9 @@ Tid i svensk tid. Claude hade skrivit att 341 (hälsa utan modell) fått fristå
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
 | 10:25 | "ja 341, 341 du mergar, publicera Växeln" | (1) Drift-ja för migration 341, bundet till SQL-filens sha256 `feaa227f44f67dd87df87ee457ec35776fdc73207fe60f69f8dec0055cf64b75` och återställningens `20a7ca66247869c766ba8d1a879be2ef3070434f5c6342faddf19c6d27df67d3`, infört i `supabase/migrations/DRIFT_JA.json`. Ändras någon av filerna gäller ja:t inte den nya filen. (2) Claude mergar 341-PR:en, som rör C-listan (`supabase/migrations/`, `contracts/`, `sites-admin/v3/index.html`), när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. (3) "publicera Växeln" gäller #924 och står i den PR:en. | – |
+| 12:05 | "ja 341" | Givet efter att torrkörningen stoppat på självtestets fall 15 och innan den rättade filen fanns. Inte bundet till någon fil; Claude bad om ett ja på den rättade filens sha256. | – |
+| 12:16 | "ja 341 f4311641" | Drift-ja för den rättade 341, bundet till SQL-filens sha256 `f4311641387a540eacadaae531d60a8ada3c6a3f53d72b5f359aebc633c229db` (återställningen oförändrad `20a7ca66…df67d3`). Ersätter ja:t 10:25 i `supabase/migrations/DRIFT_JA.json`. Ändras filen gäller ja:t inte den nya filen. Ja:t gäller drift, inte merge av rättnings-PR:en. | – |
+| 12:21 | "ja 336 c9b498e2, 336 du mergar, 341-rättningen du mergar" (delen "341-rättningen du mergar") | Claude mergar rättnings-PR:en för 341 (`zeus_fraga_stada` hoppar över låsta frågor, provet för en låst fråga, DRIFT_JA för f4311641…), som rör C-listan (`supabase/migrations/`), när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. Delarna om 336 står i 336:s PR. | – |
 
 ## Öppet hos Tobias
 

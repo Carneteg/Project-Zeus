@@ -704,7 +704,10 @@ begin
   if zeus_request_role() not in ('service_role', '') then
     raise exception 'zeus_spärr: bara Zeus städar beslutskön';
   end if;
-  for q in select b.id from zeus_agarbeslut b where b.status = 'vantar' and b.svar is null order by b.skapad_at, b.id loop
+  -- En fråga som en annan transaktion har låst hoppas över och prövas vid nästa svep (drift 2026-11-20: torrkörningen
+  -- med lock_timeout 1s föll när en riktig fråga var låst).
+  for q in select b.id from zeus_agarbeslut b where b.status = 'vantar' and b.svar is null
+            order by b.skapad_at, b.id for update of b skip locked loop
     exit when n >= v_max;
     v := null;
     for g in select x.producent, x.funktion, x.efter from zeus_fraga_giltighet x where x.aktiv order by x.ordning, x.producent loop
