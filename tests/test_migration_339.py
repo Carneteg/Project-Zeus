@@ -146,7 +146,7 @@ class Migration339(unittest.TestCase):
         for f in ("legacy_pass_probe.py", "real_suite_probe.py"):
             t = (ROOT / "docs/reviews/nightly-isolation-2026-11-15" / f).read_text(encoding="utf-8")
             # 335 och 338 (mergade före 339) står mellan 333 och 339.
-            self.assertRegex(t, r"333(?:, ?33[4-8])*, ?339[)}]", f)
+            self.assertRegex(t, r"333(?:, ?33[4-8])*, ?339(?:, ?34[0-9])*[)}]", f)
 
     def test_status_och_reservationen(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
