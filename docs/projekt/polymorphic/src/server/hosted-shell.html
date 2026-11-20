@@ -64,6 +64,7 @@
           <button type="button" id="btn-intent">Intent (mock)</button>
           <button type="button" id="btn-ledger">Ledger</button>
           <button type="button" id="btn-offers">Offers</button>
+          <button type="button" id="btn-partners">Partners</button>
         </div>
         <p id="status" class="sample">—</p>
         <pre id="out">{}</pre>
@@ -105,6 +106,12 @@
         call("/workspaces/" + ws + "/ledger");
       document.getElementById("btn-offers").onclick = () =>
         call("/workspaces/" + ws + "/offers");
+      document.getElementById("btn-partners").onclick = () =>
+        call("/workspaces/" + ws + "/partners", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name: "Demo Partner", domain: "booking" }),
+        });
     </script>
   </body>
 </html>
