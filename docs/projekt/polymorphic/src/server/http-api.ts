@@ -233,6 +233,11 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
         const locked = lockDna(demoDna());
         ctx.plane = new PatchControlPlane(locked);
         ctx.revisions = new RevisionStore(locked, "genesis");
+        // Gatekeeper closed over the pre-genesis plane — rebuild gateway (Gemini high).
+        const gatekeeper = new IntentGatekeeper(
+          () => ctx.plane.getActiveRevision().revision,
+        );
+        ctx.gateway = new IntentGateway(gatekeeper, "live");
         ctx.genesisLocked = true;
         const telemetry = {
           ...emptyTelemetry(),
@@ -288,7 +293,13 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
         } catch (err) {
           const code =
             err instanceof PatchControlError ? err.code : "INTERNAL";
-          send(res, code === "STALE_BASE_REVISION" ? 409 : 400, {
+          const status =
+            code === "STALE_BASE_REVISION"
+              ? 409
+              : code === "INTERNAL"
+                ? 500
+                : 400;
+          send(res, status, {
             error: {
               code,
               message: err instanceof Error ? err.message : String(err),
@@ -337,7 +348,9 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
             code === "IMPACT_CHANGED" ||
             code === "MIGRATION_IN_PROGRESS"
               ? 409
-              : 400;
+              : code === "INTERNAL"
+                ? 500
+                : 400;
           send(res, status, {
             error: {
               code,
