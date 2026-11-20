@@ -99,6 +99,14 @@
       "pr": null,
       "syfte": "Planens steg 1 (Utredning 20 november): hälsa utan modell. zeus_halsa med sju deterministiska regler, ett svep varje timme som gör röda fynd till ärenden hos Claude, och en allmän städning av väntande ägarfrågor vars orsak är borta",
       "status": "reserverad"
+    },
+    {
+      "nummer": 344,
+      "agare": "claude",
+      "gren": "claude/giltighet-text-344",
+      "pr": null,
+      "syfte": "Rättning efter 341 (Tobias 2026-11-20: \"Behåll 341, rätta med 344\"): zeus_fraga_giltighet.funktion och .efter blir text i stället för regprocedure (advisors unsupported_reg_types, som blockerar pg_upgrade); triggern och städningen löser upp texten med to_regprocedure vid körning",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -407,6 +415,16 @@
       "lage": "PR #933. Anmält: docs/projekt/polymorphic/CURSOR_MASTER_BUILD_GUIDE.md + README.",
       "gren": "cursor/polymorphic-master-guide-092a",
       "pr": 933
+    },
+    {
+      "id": "mig-344",
+      "vad": "Registrets kolumner som text i stället för regprocedure, migration 344 (rättar 341:s två advisorvarningar unsupported_reg_types)",
+      "kedjesteg": "Steg 1 i planen efter utredningen 2026-11-20 (rättning av 341)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Byggd lokalt på grenen, ingen PR ännu. Skrivområdet: supabase/migrations/344_giltighet_text.sql, supabase/rollback/344_giltighet_text.sql, tests/db/giltighet_344.sh och tests/test_migration_344.py (344:s egna), scripts/zeus_drift_godkand.py och tests/test_zeus_drift_godkand.py (övriga advisors får minska till ett angivet värde), scripts/isolerat_prov.py (SELFTEST_UPPSKJUTNA) och den här filen (Claudes område), de delade tests/db/selftest.sh och supabase/migrations/STATUS.json, och nattproberna docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (utan ägarmönster; anmälda här). 343 (rökprovet) rörs inte. Återstår: granskning på exakt slutversion, grön CI, merge, Tobias drift-ja bundet till filens sha256 i DRIFT_JA.json, drift.",
+      "gren": "claude/giltighet-text-344",
+      "pr": null
     }
   ]
 }
