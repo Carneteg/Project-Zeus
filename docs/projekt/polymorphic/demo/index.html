@@ -19,8 +19,9 @@
       </p>
       <a class="cta" href="#lab">Öppna labbet</a>
       <p class="sample-note">
-        Sample-data i webbläsaren (ingen moln-LLM). Startar som Kund B — byt till
-        Admin för skrivflöden. Inte en produktionsgräns.
+        Sample-data i webbläsaren. Startar som Admin (kan byta persona). Kund-säten
+        kan inte eskalera tillbaka — använd ”Återställ Admin-session”. Inte en
+        produktionsgräns.
       </p>
     </header>
 
@@ -29,6 +30,11 @@
         <div class="persona-block">
           <h2>Persona</h2>
           <div class="persona-row" id="persona-buttons"></div>
+          <div class="actions" style="margin-top: 0.6rem">
+            <button type="button" id="btn-bootstrap-admin" class="ghost">
+              Återställ Admin-session
+            </button>
+          </div>
           <dl class="meta" id="session-meta"></dl>
         </div>
         <div class="log-block">
@@ -44,6 +50,7 @@
           <textarea id="intent-input" rows="3">Bygg bokning eller CRM för padel?</textarea>
           <div class="actions">
             <button type="button" id="btn-intent">Skicka intent</button>
+            <button type="button" id="btn-llm" class="ghost">Simulera LLM nere</button>
           </div>
           <div id="intent-questions" class="questions"></div>
           <pre id="intent-out" class="out"></pre>

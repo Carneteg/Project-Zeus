@@ -18,8 +18,8 @@ npm run dev
 
 | Panel | Master / AT | Modul |
 |---|---|---|
-| Persona | AT-22/23 | `src/auth` + client persona UI |
-| Intent → Proposal | AT-03 | `IntentGatekeeper` |
+| Persona | AT-22/23 | `lab-host` (ingen Admin-eskalering) |
+| Intent → Proposal | AT-03 / AT-02 | `IntentGateway` + `IntentGatekeeper` |
 | Seed import | AT-25/26 | `SeedImporter` |
 | Lens + DataPolicy | AT-16/22/30 | `LensQueryService` + authz |
 | Patch preview/commit | AT-08/09 | `PatchControlPlane` |

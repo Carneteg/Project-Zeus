@@ -286,11 +286,11 @@
     },
     {
       "id": "polymorphic-demo-lab-20261120",
-      "vad": "Polymorphic P4–P13 och Demo Lab på en gren: graph/lens (AT-16/30), expression VM och pulse (AT-06/20/21), outbox (AT-17–19), migration guard (AT-12–15), seed (AT-25/26), client P9–P12 (AT-03/23/27/28/29), state machine, fault-harness (ST-08) och Vite-hemsidan. Ingen migration, ingen Supabase, ingen merge till main och ingen drift.",
+      "vad": "Polymorphic P4–P13 och Demo Lab på en gren: graph/lens (AT-16/30), expression VM och pulse (AT-06/20/21), outbox (AT-17–19), migration guard (AT-12–15), seed (AT-25/26), client P9–P12 (AT-03/23/27/28/29), state machine, fault-harness (ST-08), IntentGateway (AT-02) och Vite-hemsidan utan Admin-eskalering. Ingen migration, ingen Supabase, ingen merge till main och ingen drift.",
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #917 på cursor/polymorphic-demo-lab-092a. #910–#915 är infogade med merge-commits (ingen rebase, ingen force-push) och stängs med hänvisning hit. Grenen innehåller main t.o.m. a32d57b4. Anmält: docs/projekt/polymorphic/**; tests/test_polymorphic_p*.py; den här raden i RESERVATIONER.json; en lektionsrad i docs/LESSONS.md. Ingen IDEKO-parkering: arbetet fortsätter i den här PR:en och grenarna behålls.",
+      "lage": "PR #917 på cursor/polymorphic-demo-lab-092a. #910–#915 är infogade med merge-commits (ingen rebase, ingen force-push) och stängs med hänvisning hit. Grenen innehåller main t.o.m. a32d57b4 och 3638d866 (IntentGateway, ingen Admin-eskalering). Anmält: docs/projekt/polymorphic/**; tests/test_polymorphic_*.py; den här raden i RESERVATIONER.json; en lektionsrad i docs/LESSONS.md. Ingen IDEKO-parkering: arbetet fortsätter i den här PR:en och grenarna behålls.",
       "gren": "cursor/polymorphic-demo-lab-092a",
       "pr": 917
     }

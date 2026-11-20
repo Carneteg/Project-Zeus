@@ -20,12 +20,12 @@ import {
   renderLensViewModel,
   restorePreview,
   scrubToRevision,
-  switchPersonaUi,
   type IntentUiModel,
   type PersonaLabel,
   type PersonaUiState,
 } from "@poly/client";
 import { IntentGatekeeper } from "@poly/control-plane/proposal";
+import { IntentGateway } from "@poly/gateway/intent-gateway";
 import {
   MigrationGuard,
   PatchControlError,
@@ -49,6 +49,7 @@ import { runFaultSuite } from "@poly/runtime-server/fault-harness";
 import type { DNAPatch, ExecutionTelemetry, Id } from "@poly/schema/dna-schema";
 import { SEED_BATCH_ID, demoDna, eightSeedRecords } from "./lab-dna";
 import {
+  bootstrapSampleSession,
   initialPrincipal,
   principalCaps,
   publicCapsSummary,
@@ -67,6 +68,7 @@ const audit = new AppendOnlyAuditLog();
 const dna0 = demoDna();
 const plane = new PatchControlPlane(dna0);
 const gatekeeper = new IntentGatekeeper(() => plane.getActiveRevision().revision);
+const gateway = new IntentGateway(gatekeeper, "live");
 const revisions = new RevisionStore(dna0, "demo");
 const seed = new SeedImporter();
 const graph = new GraphRepository();
@@ -77,7 +79,7 @@ let migGuard = new MigrationGuard(structuredClone(dna0), { ent_court: 3 });
 let liveCounts: Record<Id, number> = { ent_court: 3, ent_booking: 5 };
 
 let principal: Principal = initialPrincipal();
-let personaUi: PersonaUiState = createPersonaUi("Kund B", principal.sessionId);
+let personaUi: PersonaUiState = createPersonaUi("Admin", principal.sessionId);
 let intentUi: IntentUiModel = initialIntentUi();
 let lastPreview: ReturnType<PatchControlPlane["createPreview"]> | null = null;
 let lastMigPreview: ReturnType<MigrationGuard["preview"]> | null = null;
@@ -143,22 +145,42 @@ function renderPersonas() {
   });
 }
 
+function applyPrincipal(next: Principal, label: PersonaLabel, note: string) {
+  principal = next;
+  personaUi = createPersonaUi(label, next.sessionId);
+  personaUi.streamGeneration = next.streamGeneration;
+  log(note, "ok");
+  renderPersonas();
+  renderMeta();
+  clearChildren($("lens-cards"));
+  $("lens-out").textContent = "Cache rensad (ny sample-session / persona).";
+}
+
 function onPersona(label: PersonaLabel) {
   const target = PERSONA_MAP[label];
   const newSessionId = `sess_${Date.now().toString(36)}`;
   const result = switchDemoPersona(principal, target, newSessionId);
   if (!result.ok) {
-    log(`Persona ${label} nekad: ${result.code}`, "err");
+    log(
+      `Persona ${label} nekad: ${result.code} — ingen Admin-eskalering. Använd ”Återställ Admin-session”.`,
+      "err",
+    );
     return;
   }
-  principal = result.principal;
-  personaUi = switchPersonaUi(personaUi, label, newSessionId);
-  personaUi.streamGeneration = result.streamGeneration;
-  log(`Persona → ${label} (gen ${principal.streamGeneration}, cache clear)`, "ok");
-  renderPersonas();
-  renderMeta();
-  clearChildren($("lens-cards"));
-  $("lens-out").textContent = "Cache rensad efter persona-byte (AT-23).";
+  applyPrincipal(
+    result.principal,
+    label,
+    `Persona → ${label} (gen ${result.streamGeneration}, AT-23)`,
+  );
+}
+
+function onBootstrapAdmin() {
+  const sid = `sess_${Date.now().toString(36)}`;
+  applyPrincipal(
+    bootstrapSampleSession("Admin", sid),
+    "Admin",
+    "Ny Admin sample-session (bootstrap, inte privilege-switch)",
+  );
 }
 
 function showOut(id: string, value: unknown) {
@@ -180,7 +202,7 @@ function renderQuestions() {
       b.className = intentUi.answers[q.id] === o.id ? "active" : "ghost";
       b.addEventListener("click", () => {
         intentUi = answerQuestion(intentUi, q.id, o.id);
-        const outcome = gatekeeper.handle({
+        const handled = gateway.handle({
           requestId: `req_${Date.now()}`,
           mode: "CREATE",
           input: ($("intent-input") as HTMLTextAreaElement).value,
@@ -188,7 +210,9 @@ function renderQuestions() {
           sessionId: intentUi.sessionId,
           answers: intentUi.answers,
         });
-        applyIntentOutcome(outcome);
+        applyIntentOutcome(handled.outcome, {
+          refusedCodeRequest: handled.refusedCodeRequest,
+        });
       });
       opts.append(b);
     }
@@ -197,7 +221,10 @@ function renderQuestions() {
   }
 }
 
-function applyIntentOutcome(outcome: ReturnType<IntentGatekeeper["handle"]>) {
+function applyIntentOutcome(
+  outcome: ReturnType<IntentGatekeeper["handle"]>,
+  extra?: { refusedCodeRequest?: boolean },
+) {
   if (outcome.state === "CLARIFYING") {
     intentUi = applyClarifying(intentUi, outcome.sessionId, outcome.questions);
     showOut("intent-out", outcome);
@@ -214,7 +241,7 @@ function applyIntentOutcome(outcome: ReturnType<IntentGatekeeper["handle"]>) {
     log(`Proposal ${outcome.proposalId} (ej patch) — AT-03`, "ok");
   } else {
     intentUi = { ...initialIntentUi(), state: "rejected" };
-    showOut("intent-out", outcome);
+    showOut("intent-out", { ...outcome, refusedCodeRequest: extra?.refusedCodeRequest });
     log(`Intent REJECTED: ${outcome.reason}`, "err");
   }
   renderQuestions();
@@ -223,14 +250,25 @@ function applyIntentOutcome(outcome: ReturnType<IntentGatekeeper["handle"]>) {
 
 function onIntent() {
   intentUi = initialIntentUi();
-  applyIntentOutcome(
-    gatekeeper.handle({
-      requestId: `req_${Date.now()}`,
-      mode: "CREATE",
-      input: ($("intent-input") as HTMLTextAreaElement).value,
-      clientCapabilities: ["dna-2.0.0"],
-    }),
-  );
+  const handled = gateway.handle({
+    requestId: `req_${Date.now()}`,
+    mode: "CREATE",
+    input: ($("intent-input") as HTMLTextAreaElement).value,
+    clientCapabilities: ["dna-2.0.0"],
+    sessionId: intentUi.sessionId,
+    answers: intentUi.answers,
+  });
+  applyIntentOutcome(handled.outcome, {
+    refusedCodeRequest: handled.refusedCodeRequest,
+  });
+}
+
+function onToggleLlm() {
+  const next = gateway.getMode() === "live" ? "unavailable" : "live";
+  gateway.setMode(next);
+  log(`Gateway-läge: ${next}`, next === "live" ? "ok" : "warn");
+  $("btn-llm").textContent =
+    next === "live" ? "Simulera LLM nere" : "Återställ LLM live";
 }
 
 function syncGraphFromSeed() {
@@ -749,6 +787,8 @@ function onFaultSuite() {
 
 function bind() {
   $("btn-intent").addEventListener("click", onIntent);
+  $("btn-llm").addEventListener("click", onToggleLlm);
+  $("btn-bootstrap-admin").addEventListener("click", onBootstrapAdmin);
   $("btn-seed").addEventListener("click", onSeed);
   $("btn-seed-retry").addEventListener("click", onSeed);
   $("btn-lens").addEventListener("click", onLens);
@@ -769,4 +809,4 @@ function bind() {
 bind();
 renderPersonas();
 renderMeta();
-log("Demo Lab redo — P13 fault + state machine + nested lens", "ok");
+log("Demo Lab redo — ingen Admin-eskalering; IntentGateway AT-02", "ok");
