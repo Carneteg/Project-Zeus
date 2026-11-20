@@ -203,16 +203,58 @@ export class HeuristicStructuredLLM implements StructuredLLMClient {
     if (/baseRevision|Korrigeringsinstruktion|Aktiv revision/i.test(text)) {
       const revMatch = text.match(/baseRevision\):\s*(\d+)/i);
       const baseRevision = revMatch ? Number(revMatch[1]) : 1;
+      const rainish = /regn|rain|rabatt/i.test(text);
       const envelope: GatekeeperEnvelope = {
         status: "PATCH_PROPOSAL",
-        explanationToUser: "Föreslagen Delta-Patch (heuristik).",
+        explanationToUser: rainish
+          ? "Föreslagen Delta-Patch: regnrabatt-pulse (heuristik)."
+          : "Föreslagen Delta-Patch (heuristik).",
         patch: {
           schemaVersion: "2.0.0",
-          patchId: `patch_heur_${baseRevision}_${Date.now()}`,
+          patchId: rainish
+            ? "patch_rain_discount_01"
+            : `patch_heur_${baseRevision}_${Date.now()}`,
           baseRevision,
-          operations: [
-            { op: "entity.rename", entityId: "ent_item", newName: "ItemUpdated" },
-          ],
+          operations: rainish
+            ? [
+                {
+                  op: "pulse.upsert",
+                  value: {
+                    id: "pulse_rain_discount",
+                    name: "RainDiscountOutdoor30",
+                    trigger: {
+                      type: "NODE_UPDATED",
+                      targetEntityId: "ent_booking",
+                    },
+                    guards: [],
+                    mutations: [
+                      {
+                        targetPropertyId: "prop_total_price",
+                        operation: "SET",
+                        value: {
+                          kind: "literal",
+                          valueType: "Number",
+                          value: 280,
+                        },
+                      },
+                    ],
+                    emits: [
+                      {
+                        atom: "Atom.Bridge.Invoke",
+                        bridgeId: "bridge_fortnox_mcp",
+                        payload: {},
+                      },
+                    ],
+                  },
+                },
+              ]
+            : [
+                {
+                  op: "entity.rename",
+                  entityId: "ent_item",
+                  newName: "ItemUpdated",
+                },
+              ],
         },
       };
       return envelope as T;
