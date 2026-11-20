@@ -9,6 +9,8 @@ import "@fontsource/sora/600.css";
 
 import { useState, useTransition } from "react";
 import { createRoot } from "react-dom/client";
+import { IntentBox } from "./IntentBox";
+import { DeltaPatchBox } from "./DeltaPatchBox";
 
 const API =
   (import.meta as ImportMeta & { env?: { VITE_POLY_API?: string } }).env
@@ -20,6 +22,7 @@ function App() {
   const [out, setOut] = useState("Ready.");
   const [badge, setBadge] = useState("");
   const [status, setStatus] = useState("—");
+  const [genesisLocked, setGenesisLocked] = useState(true);
   const [pending, start] = useTransition();
 
   async function call(path: string, init?: RequestInit) {
@@ -67,6 +70,13 @@ function App() {
       {badge ? <p className="badge">{badge}</p> : null}
       <p className="status">{status}</p>
 
+      <IntentBox
+        apiBase={API}
+        genesisLocked={genesisLocked}
+        onProjected={() => setGenesisLocked(true)}
+      />
+      <DeltaPatchBox apiBase={API} workspaceId={WS} />
+
       <div className="row">
         <button
           type="button"
@@ -75,7 +85,11 @@ function App() {
             run("health", async () => {
               const live = await call("/health/live");
               const ready = await call("/health/ready");
-              setOut(JSON.stringify({ live, ready }, null, 2));
+              const h = await call("/health");
+              if (h && typeof h === "object" && "genesisLocked" in h) {
+                setGenesisLocked(Boolean((h as { genesisLocked?: boolean }).genesisLocked));
+              }
+              setOut(JSON.stringify({ live, ready, health: h }, null, 2));
             })
           }
         >

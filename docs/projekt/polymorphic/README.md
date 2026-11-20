@@ -39,7 +39,8 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 | G2-harden | Demo Lab API-wire + forbidden-diff + cost-baseline + client-app | gjort (#930) |
 | G2-discovery | discovery-fill + partner stage HTTP + checkpoint | gjort (#931) |
 | G2-ui-polish | Demo Lab/hosted PCS verify + funnel + stage-http e2e | pågår (#932) |
-| Guide-align | Single-Genesis + MCP/Fabric HTTP + default lens (CURSOR_MASTER_BUILD_GUIDE) | pågår |
+| Guide-align | Single-Genesis + MCP/Fabric HTTP + default lens | pågår |
+| Guide-padel-e2e | 8 padel-E2E + IntentBox/DeltaPatch + patch propose/commit | pågår |
 
 ## Kör lokalt
 

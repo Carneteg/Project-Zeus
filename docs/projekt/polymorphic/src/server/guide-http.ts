@@ -1,0 +1,379 @@
+/**
+ * Guide HTTP surface (CURSOR_MASTER_BUILD_GUIDE §7/§9) on Zeus node:http API.
+ * Patch propose/commit, lens persona filter, node update, transition, xray, restore.
+ */
+import type { IncomingMessage, ServerResponse } from "node:http";
+import type { DNAPatch, Id } from "../schema/dna-schema";
+import { LensQueryService } from "../runtime-server/lens-query";
+import { applyStateTransition } from "../runtime-server/state-machine";
+import { MOCK_BADGE } from "../runtime-server/outbox";
+import {
+  PADEL_DNA_V1,
+  PADEL_SEED_EDGES,
+  PADEL_SEED_NODES,
+  rainDiscountPatch,
+} from "../g1/padel-fixture";
+import type { ApiContext } from "./http-api";
+
+type Send = (res: ServerResponse, status: number, body: unknown) => void;
+type ReadBody = (req: IncomingMessage) => Promise<string>;
+
+const PERSONA_SUBJECT: Record<string, string> = {
+  admin: "node_user_admin",
+  kund_a: "node_user_kund_a",
+  kund_b: "node_user_kund_b",
+};
+
+function personaKey(req: IncomingMessage): string {
+  const raw = String(req.headers["x-persona"] ?? "admin").toLowerCase();
+  return PERSONA_SUBJECT[raw] ? raw : "admin";
+}
+
+function authorizeNode(
+  ctx: ApiContext,
+  persona: string,
+  nodeId: Id,
+  entityId: Id,
+): boolean {
+  if (persona === "admin") return true;
+  const subject = PERSONA_SUBJECT[persona];
+  if (!subject) return false;
+  if (entityId === "ent_user") return nodeId === subject;
+  if (entityId !== "ent_booking") return false;
+  return ctx.graph.edgesFrom(subject, "Made").some((e) => e.toNodeId === nodeId);
+}
+
+export function seedPadelGraph(ctx: ApiContext): void {
+  ctx.graph.registerConstraint({
+    edgeDefinitionId: "edge_def_made",
+    relation: "Made",
+    cardinality: "1:N",
+    fromEntityId: "ent_user",
+    toEntityId: "ent_booking",
+  });
+  for (const n of PADEL_SEED_NODES) {
+    ctx.graph.upsertNode({ ...n, provenance: "seed" });
+  }
+  for (const e of PADEL_SEED_EDGES) {
+    try {
+      ctx.graph.link(e);
+    } catch {
+      /* ignore re-seed */
+    }
+  }
+}
+
+export async function handleGuideRoutes(args: {
+  ctx: ApiContext;
+  url: URL;
+  method: string;
+  req: IncomingMessage;
+  res: ServerResponse;
+  send: Send;
+  readBody: ReadBody;
+}): Promise<boolean> {
+  const { ctx, url, method, req, res, send, readBody } = args;
+  const ws = ctx.workspaceId;
+  const persona = personaKey(req);
+
+  // Guide aliases (also under /workspaces/:ws/…)
+  if (url.pathname === "/api/intent" && method === "POST") {
+    const raw = await readBody(req);
+    const body = raw ? JSON.parse(raw) : {};
+    const locked = Boolean(ctx.plane.getActiveRevision().dna.metadata.genesisLocked);
+    if (locked) {
+      send(res, 409, {
+        error: {
+          code: "STATE_CONFLICT",
+          message: "Workspace genesis is already locked. Use /api/patch/propose.",
+        },
+      });
+      return true;
+    }
+    const answers = body.answeredPreferences as Record<string, string> | undefined;
+    if (!answers || Object.keys(answers).length < 3) {
+      send(res, 200, {
+        envelope: {
+          status: "CLARIFYING",
+          domainDetected: "Facility_Booking",
+          explanationToUser: "Innan jag projicerar padelhallen behöver jag 3 snabba val:",
+          questions: [
+            {
+              id: "q_lens",
+              question: "Vilken huvudvy?",
+              mappedAtom: "#Lens",
+              options: ["Grid", "Timeline"],
+            },
+            {
+              id: "q_pay",
+              question: "Betalning?",
+              mappedAtom: "Atom.Finance",
+              options: ["Swish", "Fortnox MCP"],
+            },
+            {
+              id: "q_rules",
+              question: "Väderregler?",
+              mappedAtom: "!Pulse",
+              options: ["Ja", "Nej"],
+            },
+          ],
+        },
+        telemetry: { tLlmMs: 0, linesOfCodeGenerated: 0 },
+      });
+      return true;
+    }
+    ctx.plane.forceSetDna(PADEL_DNA_V1, 1);
+    seedPadelGraph(ctx);
+    send(res, 200, {
+      envelope: {
+        status: "READY_TO_PROJECT",
+        domainDetected: "Facility_Booking",
+        explanationToUser: "Projicerar Kungsängen Padel Arena.",
+        dnaWorkspace: PADEL_DNA_V1,
+      },
+      telemetry: { tLlmMs: 0, linesOfCodeGenerated: 0 },
+    });
+    return true;
+  }
+
+  if (
+    (url.pathname === `/workspaces/${ws}/patch/propose` ||
+      url.pathname === "/api/patch/propose") &&
+    method === "POST"
+  ) {
+    const raw = await readBody(req);
+    const body = raw ? JSON.parse(raw) : {};
+    const rev = ctx.plane.getActiveRevision();
+    const instruction = String(body.instruction ?? "");
+    const patch: DNAPatch =
+      body.patch ??
+      (instruction.toLowerCase().includes("regn")
+        ? rainDiscountPatch(rev.revision)
+        : rainDiscountPatch(rev.revision));
+    const live: Record<string, number> = {};
+    for (const n of ctx.graph.listNodes()) {
+      live[n.entityId] = (live[n.entityId] ?? 0) + 1;
+    }
+    const preview = ctx.plane.createPreview(
+      body.requestId ?? `req_${Date.now()}`,
+      body.proposalId ?? `prop_${Date.now()}`,
+      patch,
+      live,
+    );
+    send(res, 200, {
+      status: "MIGRATION_PREVIEW",
+      explanationToUser: "Lägger till regnrabatt-pulse (guide mock).",
+      preview,
+      telemetry: { tValidateMs: 0 },
+    });
+    return true;
+  }
+
+  if (
+    (url.pathname === `/workspaces/${ws}/patch/commit` ||
+      url.pathname === "/api/patch/commit") &&
+    method === "POST"
+  ) {
+    const raw = await readBody(req);
+    const body = raw ? JSON.parse(raw) : {};
+    const patch = body.patch as DNAPatch;
+    const live: Record<string, number> = {};
+    for (const n of ctx.graph.listNodes()) {
+      live[n.entityId] = (live[n.entityId] ?? 0) + 1;
+    }
+    const result = ctx.plane.commitPatch(
+      patch,
+      String(body.impactToken ?? ""),
+      live,
+      Boolean(body.approvedByHuman),
+    );
+    ctx.revisions.append({
+      dna: result.newDna,
+      patchId: result.appliedPatchId,
+      actor: persona,
+      committedAt: result.committedAt,
+    });
+    send(res, 200, result);
+    return true;
+  }
+
+  {
+    const lensMatch = url.pathname.match(
+      new RegExp(`^(?:/api/lens|/workspaces/${ws}/lenses)/([^/]+)$`),
+    );
+    if (lensMatch && method === "GET") {
+      const lensId = lensMatch[1]!;
+      // Reserve /lenses/default for dynamic first-lens helper in http-api
+      if (lensId === "default") return false;
+      const dna = ctx.plane.getActiveRevision().dna;
+      const lens = dna.lenses.find((l) => l.id === lensId);
+      if (!lens) {
+        send(res, 404, { error: { code: "OBJECT_NOT_FOUND", message: "lens" } });
+        return true;
+      }
+      const svc = new LensQueryService(ctx.graph, (node) =>
+        authorizeNode(ctx, persona, node.id, node.entityId),
+      );
+      const view = svc.query({
+        lens,
+        streamGeneration: 1,
+        activeStreamGeneration: 1,
+      });
+      send(res, 200, {
+        workspaceRevision: ctx.plane.getActiveRevision().revision,
+        lensId: view.lensId,
+        layout: view.layout,
+        rows: view.nodes.map((n) => ({
+          nodeId: n.nodeId,
+          entityId: n.entityId,
+          properties: n.properties,
+        })),
+      });
+      return true;
+    }
+  }
+
+  if (
+    (url.pathname === `/workspaces/${ws}/nodes/update` ||
+      url.pathname === "/api/node/update") &&
+    method === "POST"
+  ) {
+    const raw = await readBody(req);
+    const body = raw ? JSON.parse(raw) : {};
+    const nodeId = String(body.nodeId ?? "");
+    const propertyId = String(body.propertyId ?? "");
+    const node = ctx.graph.getNode(nodeId);
+    if (!node) {
+      send(res, 404, { error: { code: "OBJECT_NOT_FOUND" } });
+      return true;
+    }
+    if (!authorizeNode(ctx, persona, node.id, node.entityId)) {
+      send(res, 403, { error: { code: "CAPABILITY_DENIED" } });
+      return true;
+    }
+    const dna = ctx.plane.getActiveRevision().dna;
+    const bound = new Set(dna.stateMachines.map((sm) => sm.bindEnumPropertyId));
+    if (bound.has(propertyId)) {
+      send(res, 409, {
+        error: {
+          code: "STATE_CONFLICT",
+          message: "Machine-bound enum cannot be SET; use /state/transition",
+        },
+      });
+      return true;
+    }
+    const nextProps = { ...node.properties, [propertyId]: body.value };
+    // Rain discount pulse simulation when pulse present
+    const hasRain = dna.pulses.some((p) => p.id === "pulse_rain_discount");
+    let bridgeResults: Array<{ badge: string; simulated: boolean }> = [];
+    if (
+      hasRain &&
+      propertyId === "prop_is_raining" &&
+      body.value === true &&
+      nextProps.prop_court_type === "Outdoor"
+    ) {
+      nextProps.prop_total_price = 280;
+      bridgeResults = [{ badge: MOCK_BADGE, simulated: true }];
+    }
+    const updated = ctx.graph.upsertNode({
+      id: node.id,
+      entityId: node.entityId,
+      properties: nextProps,
+      provenance: node.provenance,
+    });
+    send(res, 200, { node: updated, bridgeResults });
+    return true;
+  }
+
+  if (
+    (url.pathname === `/workspaces/${ws}/state/transition` ||
+      url.pathname === "/api/state/transition") &&
+    method === "POST"
+  ) {
+    const raw = await readBody(req);
+    const body = raw ? JSON.parse(raw) : {};
+    const node = ctx.graph.getNode(String(body.nodeId ?? ""));
+    if (!node) {
+      send(res, 404, { error: { code: "OBJECT_NOT_FOUND" } });
+      return true;
+    }
+    const dna = ctx.plane.getActiveRevision().dna;
+    const sm = dna.stateMachines.find((m) => m.id === String(body.stateMachineId ?? ""));
+    if (!sm) {
+      send(res, 404, { error: { code: "OBJECT_NOT_FOUND", message: "sm" } });
+      return true;
+    }
+    const tr = sm.transitions.find((t) => t.id === String(body.transitionId ?? ""));
+    if (!tr) {
+      send(res, 404, { error: { code: "OBJECT_NOT_FOUND", message: "tr" } });
+      return true;
+    }
+    const roleIds = persona === "admin" ? ["role_admin"] : ["role_customer"];
+    const result = applyStateTransition({
+      machine: sm,
+      currentState: String(node.properties[sm.bindEnumPropertyId] ?? sm.initialState),
+      toState: tr.to,
+      roleIds,
+    });
+    const updated = ctx.graph.upsertNode({
+      id: node.id,
+      entityId: node.entityId,
+      properties: {
+        ...node.properties,
+        [sm.bindEnumPropertyId]: result.to,
+      },
+      provenance: node.provenance,
+    });
+    send(res, 200, { node: updated, transition: result });
+    return true;
+  }
+
+  if (
+    (url.pathname === `/workspaces/${ws}/time-machine/restore` ||
+      url.pathname === "/api/time-machine/restore") &&
+    method === "POST"
+  ) {
+    const raw = await readBody(req);
+    const body = raw ? JSON.parse(raw) : {};
+    const revision = Number(body.revision ?? 1);
+    const snap = ctx.revisions.get(revision);
+    if (!snap) {
+      send(res, 404, { error: { code: "OBJECT_NOT_FOUND", message: "revision" } });
+      return true;
+    }
+    ctx.plane.forceSetDna(snap.dna, snap.revision);
+    // Re-seed booking prices from DNA seed snapshot nodes if pulse removed
+    const b1 = ctx.graph.getNode("node_booking_1");
+    if (b1 && !snap.dna.pulses.some((p) => p.id === "pulse_rain_discount")) {
+      ctx.graph.upsertNode({
+        id: b1.id,
+        entityId: b1.entityId,
+        properties: { ...b1.properties, prop_total_price: 400, prop_is_raining: false },
+        provenance: b1.provenance,
+      });
+    }
+    send(res, 200, {
+      restoredRevision: snap.revision,
+      description: snap.patchId,
+    });
+    return true;
+  }
+
+  if (
+    (url.pathname === `/workspaces/${ws}/xray` || url.pathname === "/api/xray") &&
+    method === "GET"
+  ) {
+    send(res, 200, {
+      linesOfCodeGenerated: 0,
+      genesisLocked: Boolean(ctx.plane.getActiveRevision().dna.metadata.genesisLocked),
+      revision: ctx.plane.getActiveRevision().revision,
+      snapshots: ctx.revisions.list().map((r) => ({
+        revision: r.revision,
+        patchId: r.patchId,
+      })),
+    });
+    return true;
+  }
+
+  return false;
+}

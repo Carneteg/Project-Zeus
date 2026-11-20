@@ -24,6 +24,9 @@ import {
 } from "../runtime-server/integration-fabric";
 import { AutoMcpServer } from "../runtime-server/auto-mcp-server";
 import { demoDna } from "../../demo/lab-dna";
+import { PADEL_DNA_V1 } from "../g1/padel-fixture";
+import { handleGuideRoutes, seedPadelGraph } from "./guide-http";
+import type { DNAWorkspace } from "../schema/dna-schema";
 
 export interface ApiContext {
   plane: PatchControlPlane;
@@ -43,10 +46,70 @@ export interface ApiContext {
   fabric: IntegrationFabric;
   mcp: AutoMcpServer;
   workspaceId: string;
+  fixture: "demo" | "padel" | "empty";
 }
 
-export function createApiContext(dataDir?: string): ApiContext {
-  const dna0 = demoDna();
+export type ApiFixture = "demo" | "padel" | "empty";
+
+function emptyDna(): DNAWorkspace {
+  return {
+    schemaVersion: "2.0.0",
+    metadata: {
+      systemName: "Uninitialized",
+      domain: "Custom_Hybrid",
+      activeTheme: "Nordic_Light",
+      genesisLocked: false,
+    },
+    roles: [
+      {
+        id: "role_admin",
+        name: "Admin",
+        capabilities: ["dna:patch", "dna:read", "lens:query", "node:read"],
+      },
+    ],
+    entities: [
+      {
+        id: "ent_placeholder",
+        name: "Placeholder",
+        properties: {
+          title: { id: "prop_title", type: "Text", required: true },
+        },
+      },
+    ],
+    edges: [],
+    policies: [
+      {
+        id: "pol_ph",
+        entityId: "ent_placeholder",
+        visibility: "workspace",
+        requiredCapabilities: ["node:read"],
+      },
+    ],
+    stateMachines: [],
+    pulses: [],
+    lenses: [
+      {
+        id: "lens_default",
+        name: "Default",
+        bindEntityId: "ent_placeholder",
+        layout: "TableList",
+        projections: [
+          { id: "p1", type: "TextDisplay", bindPropertyId: "prop_title" },
+        ],
+      },
+    ],
+    bridges: [],
+    seedData: {},
+  };
+}
+
+export function createApiContext(
+  dataDir?: string,
+  opts?: { fixture?: ApiFixture },
+): ApiContext {
+  const fixture = opts?.fixture ?? (process.env.POLY_FIXTURE as ApiFixture) ?? "demo";
+  const dna0 =
+    fixture === "padel" ? PADEL_DNA_V1 : fixture === "empty" ? emptyDna() : demoDna();
   const plane = new PatchControlPlane(dna0);
   const revisions = new RevisionStore(dna0, "api");
   const gatekeeper = new IntentGatekeeper(() => plane.getActiveRevision().revision);
@@ -61,13 +124,15 @@ export function createApiContext(dataDir?: string): ApiContext {
   const durable = new DurableStore(
     dataDir ? `${dataDir}/store.json` : DurableStore.defaultPath(),
   );
-  const snap = durable.load();
-  for (const n of snap.nodes) graph.upsertNode(n);
-  for (const e of snap.edges) {
-    try {
-      graph.link(e);
-    } catch {
-      /* ignore cardinality on cold load demos */
+  if (fixture === "demo") {
+    const snap = durable.load();
+    for (const n of snap.nodes) graph.upsertNode(n);
+    for (const e of snap.edges) {
+      try {
+        graph.link(e);
+      } catch {
+        /* ignore cardinality on cold load demos */
+      }
     }
   }
   const vault = new IntegrationAuthVault();
@@ -76,7 +141,7 @@ export function createApiContext(dataDir?: string): ApiContext {
     () => plane.getActiveRevision().dna,
     () => graph,
   );
-  return {
+  const ctx: ApiContext = {
     plane,
     revisions,
     gateway,
@@ -94,7 +159,10 @@ export function createApiContext(dataDir?: string): ApiContext {
     fabric,
     mcp,
     workspaceId: "ws_demo",
+    fixture,
   };
+  if (fixture === "padel") seedPadelGraph(ctx);
+  return ctx;
 }
 
 function readBody(req: IncomingMessage): Promise<string> {
@@ -112,7 +180,7 @@ function send(res: ServerResponse, status: number, body: unknown): void {
     "content-type": "application/json; charset=utf-8",
     "access-control-allow-origin": "*",
     "access-control-allow-methods": "GET,POST,OPTIONS",
-    "access-control-allow-headers": "content-type,authorization",
+    "access-control-allow-headers": "content-type,authorization,x-persona",
   });
   res.end(payload);
 }
@@ -125,13 +193,27 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       res.writeHead(204, {
         "access-control-allow-origin": "*",
         "access-control-allow-methods": "GET,POST,OPTIONS",
-        "access-control-allow-headers": "content-type,authorization",
+        "access-control-allow-headers": "content-type,authorization,x-persona",
       });
       res.end();
       return;
     }
 
     try {
+      if (
+        await handleGuideRoutes({
+          ctx,
+          url,
+          method,
+          req,
+          res,
+          send,
+          readBody,
+        })
+      ) {
+        return;
+      }
+
       if (url.pathname === "/health/live" && method === "GET") {
         const r = ctx.health.live();
         send(res, r.status, r.body);
@@ -158,6 +240,10 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       if (url.pathname === "/mcp" && method === "POST") {
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
+        const persona = String(req.headers["x-persona"] ?? "").toLowerCase();
+        if (persona && body && typeof body === "object") {
+          body.params = { ...(body.params ?? {}), persona };
+        }
         const rpc = await ctx.mcp.handleRequest(body);
         send(res, 200, rpc);
         return;

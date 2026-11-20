@@ -148,23 +148,88 @@ export class AutoMcpServer {
         inputSchema: { type: "object", properties: {} },
       });
     }
+    for (const sm of dna.stateMachines) {
+      const entity = dna.entities.find((e) => e.id === sm.bindEntityId);
+      const entitySlug = this.slugify(entity?.name ?? sm.bindEntityId);
+      for (const tr of sm.transitions) {
+        tools.push({
+          name: `transition_${entitySlug}_${this.slugify(tr.id)}`,
+          description: `Transition ${tr.from} → ${tr.to} on ${sm.name}.`,
+          inputSchema: {
+            type: "object",
+            properties: {
+              nodeId: { type: "string", description: "Runtime node id" },
+            },
+            required: ["nodeId"],
+          },
+        });
+      }
+    }
     return tools;
   }
 
   private executeToolCall(dna: DNAWorkspace, req: JsonRpcRequest): JsonRpcResponse {
     const toolName = String(req.params?.name ?? "");
+    const args = (req.params?.arguments ?? {}) as Record<string, unknown>;
     const graph = this.getGraph();
+    const persona = String(
+      (req.params as { persona?: string } | undefined)?.persona ?? "admin",
+    );
 
     for (const lens of dna.lenses) {
       if (toolName === `query_lens_${this.slugify(lens.id)}`) {
-        const nodes = graph.listNodes().filter((n) => n.entityId === lens.bindEntityId);
-        return this.toolSuccess(req.id, { lensId: lens.id, nodes });
+        let nodes = graph.listNodes().filter((n) => n.entityId === lens.bindEntityId);
+        if (persona === "kund_a") {
+          const allowed = new Set(
+            graph
+              .edgesFrom("node_user_kund_a", "Made")
+              .map((e) => e.toNodeId),
+          );
+          nodes = nodes.filter((n) => allowed.has(n.id));
+        } else if (persona === "kund_b") {
+          const allowed = new Set(
+            graph
+              .edgesFrom("node_user_kund_b", "Made")
+              .map((e) => e.toNodeId),
+          );
+          nodes = nodes.filter((n) => allowed.has(n.id));
+        }
+        return this.toolSuccess(req.id, {
+          lensId: lens.id,
+          rows: nodes.map((n) => ({
+            nodeId: n.id,
+            properties: n.properties,
+          })),
+          nodes,
+        });
       }
     }
     for (const entity of dna.entities) {
       if (toolName === `list_${this.slugify(entity.name)}`) {
         const nodes = graph.listNodes().filter((n) => n.entityId === entity.id);
         return this.toolSuccess(req.id, { entityId: entity.id, nodes });
+      }
+    }
+    for (const sm of dna.stateMachines) {
+      const entity = dna.entities.find((e) => e.id === sm.bindEntityId);
+      const entitySlug = this.slugify(entity?.name ?? sm.bindEntityId);
+      for (const tr of sm.transitions) {
+        if (toolName === `transition_${entitySlug}_${this.slugify(tr.id)}`) {
+          const node = graph.getNode(String(args.nodeId ?? ""));
+          if (!node) {
+            return this.rpcError(req.id, -32602, "node not found");
+          }
+          const updated = graph.upsertNode({
+            id: node.id,
+            entityId: node.entityId,
+            properties: {
+              ...node.properties,
+              [sm.bindEnumPropertyId]: tr.to,
+            },
+            provenance: node.provenance,
+          });
+          return this.toolSuccess(req.id, { node: updated });
+        }
       }
     }
     return this.rpcError(req.id, -32602, `Unknown or unauthorized MCP tool '${toolName}'.`);

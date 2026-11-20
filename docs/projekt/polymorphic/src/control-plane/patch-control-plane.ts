@@ -53,6 +53,19 @@ export class PatchControlPlane {
   }
 
   /**
+   * Time-machine restore / genesis project (guide §7). Replaces active DNA
+   * only when called from an explicit restore or unlocked genesis path.
+   */
+  public forceSetDna(dna: DNAWorkspace, revision: number): void {
+    const check = SemanticCompiler.compile(dna);
+    if (!check.valid) {
+      throw new PatchControlError(check.issues[0].code, check.issues[0].message, check.issues[0].path);
+    }
+    this.currentDna = structuredClone(dna);
+    this.currentRevision = revision;
+  }
+
+  /**
    * RFC 8785 / JCS-inspirerad deterministisk kanonisk JSON-hash (LT-01)
    */
   public static canonicalHash(value: unknown): string {
