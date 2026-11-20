@@ -141,6 +141,14 @@ Tid i svensk tid. Claude hade berättat att Cursor har sju öppna Polymorphic-PR
 | 07:34 | "ja till steg 2, kör" | En schemalagd genomgång av Claudes ärenden var fjärde timme (in i Claudes session), med rapport i lägesfilen och besked till Tobias bara när något kräver honom eller har fastnat i mer än ett dygn. Tobias skapade dessutom en fristående daglig rutin i claude.ai. Ja:t gäller inga nya tak och ingen ny behörighet. | – |
 | 08:25 | "ja, be Cursor slå ihop dem" | Claude bad Cursor i [#917](https://github.com/Carneteg/Project-Zeus/pull/917) slå ihop Polymorphic P4–P13 och Demo Lab till en PR (mergecommit, ingen rebase eller force-push), stänga #910–#915 och ta in main. Merge sker som vanligt efter fristående GODKÄNN och grön CI. | – |
 
+## 2026-11-20: 340
+
+Tid i svensk tid. Claude hade skrivit att 340 (PR #920) fått fristående GODKÄNN på 48004e47, efter Geminis rättning (null i listan över felade ärenden), att filerna därmed fått nya kontrollsummor (SQL b685bf66…, återställning 579d26a8…), och bett om "ja 340" och "920 du mergar".
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 09:10 | "ja 340, 920 du mergar" | (1) Drift-ja för migration 340, bundet till SQL-filens sha256 `b685bf66e66506d8c79ef622cc447b5fd69ab1af64cc4ca2e871fd239d7ba897` och återställningens `579d26a804024ff8a5150cd6726c2c2d0919c9dcaa9d7ecf7bccd1c70f30a500`, infört i `supabase/migrations/DRIFT_JA.json` i [#920](https://github.com/Carneteg/Project-Zeus/pull/920). Ändras någon av filerna gäller ja:t inte den nya filen. (2) Claude mergar #920, som rör C-listan (`supabase/migrations/`), när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. Ja:t gäller bara #920. | – |
+
 ## Öppet hos Tobias
 
 - Mingles mandattillägg återstår efter driftavstämningen för 334 i #902.

@@ -503,6 +503,13 @@
       "kalla": "Tobias meddelande i Claude Code-sessionen 2026-11-20 cirka 06:42 CET: \"ja 339\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-20). Svar på Claudes fråga strax före: om Zeus ska försöka del 3 (#512) en gång till med Opus för högst 80 kr, där del 2 (#510) och Polymorphic del 1 blir ärenden hos Claude, och att \"ja 339\" gäller både försöket och drift-ja bundet till SQL 033c3393… och återställningen 81c0d63e…. PR #907 är migration 339. Avgränsad till SQL 339 med nedanstående SHA256: en stoppad del i en godkänd plan får ett försök med annan modellfamilj, en fråga med ja och nej, eller ett ärende hos claude; stoppvaktens nej från 2026-11-07 (\"Uppdraget avfärdas\") läses som orsaken till stoppet, inte som ett stående nej till delen. Inga nya rättigheter eller tak. Källkontroll mot driftens fyra definitioner före någon ändring. Claude byggde; fristående granskare GODKÄNN på f59fd64b, efbc2700 och a5de5806. Ändras SQL-filen gäller ja:t inte den nya filen. Ja:t gäller inte merge av #907, som rör C-listan (supabase/migrations/). Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "033c339308aa0e6e459fb62f0716564679d6de4259126a3b391fcd33c1b051de",
       "rollback_sha256": "81c0d63e7a531feb74c13c66449475708eb06b9da88408540830ce4c147dc15d"
+    },
+    "340": {
+      "datum": "2026-11-20",
+      "citat": "ja 340",
+      "kalla": "Tobias meddelande i Claude Code-sessionen 2026-11-20 cirka 09:10 CET: \"ja 340, 920 du mergar\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-20: 340). Svar på Claudes fråga om drift-ja för 340 bundet till SQL b685bf66… och återställningen 579d26a8… (versionen efter Geminis rättning i 48004e47). PR #920 är migration 340. Avgränsad till SQL 340 med nedanstående SHA256: zeus_utredning_mal citerar ärendetexten utan hakparentesmärkningar och zeus_utredning_svep startar varje ärende i en egen subtransaktion; inga nya rättigheter eller tak; källkontroll mot driftens två definitioner före ändring. Claude byggde; fristående granskare GODKÄNN EFTER RÄTTNING på 7f41f440 (M1 rättad i 281172a2), GODKÄNN på 8df64a91 och 48004e47. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "b685bf66e66506d8c79ef622cc447b5fd69ab1af64cc4ca2e871fd239d7ba897",
+      "rollback_sha256": "579d26a804024ff8a5150cd6726c2c2d0919c9dcaa9d7ecf7bccd1c70f30a500"
     }
   },
   "readback_environment_audit": {
