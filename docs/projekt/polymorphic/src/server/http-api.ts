@@ -16,6 +16,7 @@ import { CostLedger } from "../runtime-server/cost-ledger";
 import { PcsPublic } from "../pcs/pcs-public";
 import { OfferBook } from "../g3/offers";
 import { PartnerIntake } from "../g3/partner-intake";
+import { SessionStore } from "../auth/session-store";
 import { demoDna } from "../../demo/lab-dna";
 
 export interface ApiContext {
@@ -31,6 +32,7 @@ export interface ApiContext {
   pcs: PcsPublic;
   offers: OfferBook;
   partners: PartnerIntake;
+  sessions: SessionStore;
   workspaceId: string;
 }
 
@@ -72,6 +74,7 @@ export function createApiContext(dataDir?: string): ApiContext {
     pcs: new PcsPublic(),
     offers: new OfferBook(),
     partners: new PartnerIntake(),
+    sessions: new SessionStore(),
     workspaceId: "ws_demo",
   };
 }
@@ -293,6 +296,33 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           biasNotes: body.biasNotes ? String(body.biasNotes) : undefined,
         });
         send(res, 200, { partner: lead, funnel: ctx.partners.funnel() });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/sessions/demo-admin` && method === "POST") {
+        const principal = ctx.sessions.bootstrapDemoAdmin();
+        send(res, 200, { principal, note: "Server-issued demo session; not a production authn." });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/sessions/me` && method === "GET") {
+        const auth = req.headers.authorization ?? "";
+        const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+        const principal = token ? ctx.sessions.get(token) : undefined;
+        if (!principal) {
+          send(res, 401, { error: { code: "AUTH_REQUIRED", message: "Bearer sessionId required" } });
+          return;
+        }
+        send(res, 200, { principal });
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/graph-store` && method === "GET") {
+        send(res, 200, {
+          kind: process.env.POLY_GRAPH_STORE ?? "file-via-durable",
+          surreal: process.env.POLY_SURREAL_URL ? "url-set-driver-pending" : "unset",
+          note: "Use POLY_GRAPH_STORE=memory|file|surreal; surreal fails closed without driver.",
+        });
         return;
       }
 

@@ -17,7 +17,7 @@ MVP byggs **inte** i Hercules.
 ## Läge
 
 - **P1–P13 + Demo Lab + N1–N4** (gren/PR #917) + **G1/G2/G3-scaffold** (denna gren)
-- **G1:** PCS-Public 0.1, replay, JCS, cost ledger, AT/ST-harness — se `reports/G1-exit-2026-11-20.md`
+- **G1:** PCS-Public 0.1, replay, JCS, cost ledger, sessions, graph-store adapter, AT/ST-harness (22 pass) — `reports/G1-exit-2026-11-20.md`
 - **Hosted:** `npm run start:hosted` (`POLY_DURABLE=memory` för process-CAS); första publika publicering = BK-B
 - **G2:** `npm run g2:dogfood` — `reports/G2-dogfood-2026-11-20.md`
 - **G3:** erbjudande-/intent-scaffold utan kortavgift — `reports/G3-scaffold-2026-11-20.md`

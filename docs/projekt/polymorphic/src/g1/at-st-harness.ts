@@ -228,6 +228,24 @@ export async function runG1Harness(port = 18787): Promise<CheckRow[]> {
 
     const summary = ledger.summary();
     push("G1-ledger-summary", "Cost summary hash present", summary.contentHash.startsWith("sha256:"));
+
+    // Session + partners + graph-store meta
+    {
+      const s = await httpJson(port, "POST", "/workspaces/ws_demo/sessions/demo-admin", {});
+      push("AT-session-issue", "Demo admin session issued", s.status === 200);
+      const sid = (s.json as { principal?: { sessionId?: string } })?.principal?.sessionId ?? "";
+      const me = await fetch(`http://127.0.0.1:${port}/workspaces/ws_demo/sessions/me`, {
+        headers: { authorization: `Bearer ${sid}` },
+      });
+      push("AT-session-me", "Bearer session resolves", me.status === 200);
+      const p = await httpJson(port, "POST", "/workspaces/ws_demo/partners", {
+        name: "Harness Co",
+        domain: "booking",
+      });
+      push("AT-partners", "Partner intake records lead", p.status === 200);
+      const gs = await httpJson(port, "GET", "/workspaces/ws_demo/graph-store");
+      push("AT-graph-store-meta", "Graph store meta endpoint", gs.status === 200);
+    }
   } finally {
     await api.close();
   }
