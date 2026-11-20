@@ -107,6 +107,10 @@ def main():
             if number == 322:
                 # 322 is this package numbered; the probe installs runner.sql itself on the base before it.
                 continue
+            if number == 341:
+                # 341 requires 322's zeus_natt.pass/result, which this probe only creates later via runner.sql.
+                # 341 reads the night pass and does not touch the three legacy consumers measured here.
+                continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
                 later[number] = path
