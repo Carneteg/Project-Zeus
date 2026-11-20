@@ -364,9 +364,9 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G2)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #928 omöppnas mot main efter #926. Anmält: docs/projekt/polymorphic/**.",
+      "lage": "PR #930 mot main (ersätter stängda stack-#928). Anmält: docs/projekt/polymorphic/**.",
       "gren": "cursor/polymorphic-g2-harden-092a",
-      "pr": 928
+      "pr": 930
     },
     {
       "id": "mig-341",
