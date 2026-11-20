@@ -31,7 +31,7 @@ Zeus alltid har dem. MVP byggs **inte** i Hercules.
 | `src/client/` | **P9–P12** view-model, scrubber, X-Ray, persona UI |
 | `demo/` | Browser Demo Lab (Vite) för P2–P12 sample-flöden |
 
-**Läge:** P1 på main. P2–P12 + P13 fault-harness/state-machine under `src/` med lokala smoke och Demo Lab. Nästa: merga fas-PR:er i ordning (tak 3), sedan Zeus-plattformsbehov / ST-01–07 i uppmätt miljö.
+**Läge:** P1 på main. P2–P13 och Demo Lab ligger samlat på `cursor/polymorphic-demo-lab-092a` (#917); #910–#915 är infogade med merge-commits. Nästa: fristående granskning på exakt slutversion och grön CI. Zeus-plattformsbehov och ST-01–07 väntar på uppmätt miljö.
 
 ## Demo Lab (browser)
 
