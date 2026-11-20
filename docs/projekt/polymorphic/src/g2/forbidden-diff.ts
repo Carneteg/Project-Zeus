@@ -34,13 +34,31 @@ function sortedKeys(obj: unknown): string[] {
   return Object.keys(obj as Record<string, unknown>).sort();
 }
 
+function emptyFail(message: string): ForbiddenDiffReport {
+  return {
+    g2: "forbidden-diff",
+    pcsVersion: null,
+    atomIds: [],
+    atomSetHash: "",
+    probes: [],
+    forbidden: [message],
+    exit: "fail",
+  };
+}
+
 export async function runForbiddenDiff(
   baseUrl: string,
 ): Promise<ForbiddenDiffReport> {
   const forbidden: string[] = [];
   const probes: FixtureProbe[] = [];
 
-  const manifestRes = await fetch(`${baseUrl}/workspaces/ws_demo/pcs/manifest`);
+  let manifestRes: Response;
+  try {
+    manifestRes = await fetch(`${baseUrl}/workspaces/ws_demo/pcs/manifest`);
+  } catch (e) {
+    return emptyFail(`pcs.manifest fetch failed: ${String(e)}`);
+  }
+
   if (!manifestRes.ok) {
     forbidden.push(`pcs.manifest status ${manifestRes.status}`);
   }
@@ -50,36 +68,42 @@ export async function runForbiddenDiff(
   };
   const atomIds = (manifest.atoms ?? []).map((a) => a.id).sort();
   const atomSetHash = stableHash(atomIds);
-  if (manifest.pcsVersion !== "0.1") {
+  if (manifestRes.ok && manifest.pcsVersion !== "0.1") {
     forbidden.push(`pcsVersion expected 0.1 got ${manifest.pcsVersion ?? "null"}`);
   }
 
   for (const fix of G2_FIXTURES) {
-    const r = await fetch(`${baseUrl}/workspaces/ws_demo/intent-sessions`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        requestId: `fdiff_${fix.id}_${Date.now()}`,
-        input: fix.intentPrompt,
-        mode: "CREATE",
-        clientCapabilities: ["dna:patch", "llm"],
-      }),
-    });
-    const body = await r.json().catch(() => ({}));
-    const keys = sortedKeys(body);
-    probes.push({
-      fixtureId: fix.id,
-      kind: fix.kind,
-      intentStatus: r.status,
-      intentKeys: keys,
-      intentHash: stableHash({ status: r.status, keys }),
-      expectedAtoms: fix.expectedAtoms,
-    });
-    if (!r.ok) forbidden.push(`fixture.${fix.id} status ${r.status}`);
-    for (const atom of fix.expectedAtoms) {
-      if (!atomIds.includes(atom)) {
-        forbidden.push(`fixture.${fix.id} missing atom ${atom} in PCS`);
+    try {
+      const r = await fetch(`${baseUrl}/workspaces/ws_demo/intent-sessions`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          requestId: `fdiff_${fix.id}_${Date.now()}`,
+          input: fix.intentPrompt,
+          mode: "CREATE",
+          clientCapabilities: ["dna:patch", "llm"],
+        }),
+      });
+      const body = await r.json().catch(() => ({}));
+      const keys = sortedKeys(body);
+      probes.push({
+        fixtureId: fix.id,
+        kind: fix.kind,
+        intentStatus: r.status,
+        intentKeys: keys,
+        intentHash: stableHash({ status: r.status, keys }),
+        expectedAtoms: fix.expectedAtoms,
+      });
+      if (!r.ok) forbidden.push(`fixture.${fix.id} status ${r.status}`);
+      if (manifestRes.ok) {
+        for (const atom of fix.expectedAtoms) {
+          if (!atomIds.includes(atom)) {
+            forbidden.push(`fixture.${fix.id} missing atom ${atom} in PCS`);
+          }
+        }
       }
+    } catch (e) {
+      forbidden.push(`fixture.${fix.id} fetch failed: ${String(e)}`);
     }
   }
 
@@ -87,7 +111,9 @@ export async function runForbiddenDiff(
   if (probes.length >= 2) {
     const keySig = probes.map((p) => p.intentKeys.join(","));
     if (new Set(keySig).size > 1) {
-      forbidden.push("intent response key shape differs across fixtures (forbidden domain fork)");
+      forbidden.push(
+        "intent response key shape differs across fixtures (forbidden domain fork)",
+      );
     }
   }
 

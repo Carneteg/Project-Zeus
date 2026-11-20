@@ -1001,15 +1001,25 @@ function bind() {
 }
 
 async function httpJson(path: string, init?: RequestInit) {
+  let res: Response;
   try {
-    const res = await fetch(path, init);
-    const body = await res.json();
-    showOut("http-out", { status: res.status, body });
-    return { ok: res.ok, status: res.status };
+    res = await fetch(path, init);
   } catch (e) {
     showOut("http-out", { error: String(e) });
     log("HTTP API otillgänglig — starta npm run dev:api", "err");
     return null;
+  }
+  try {
+    const body = await res.json();
+    showOut("http-out", { status: res.status, body });
+    return { ok: res.ok, status: res.status };
+  } catch {
+    showOut("http-out", {
+      status: res.status,
+      error: "Kunde inte tolka JSON-svar",
+    });
+    log(`HTTP API svarade med status ${res.status} men ogiltig JSON`, "err");
+    return { ok: res.ok, status: res.status };
   }
 }
 
