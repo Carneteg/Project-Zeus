@@ -75,6 +75,22 @@
       "pr": 901,
       "syfte": "K0/K8: isolera nattproven för import och utfallsstatistik från verkliga projekt och dygnsdata",
       "status": "oppen"
+    },
+    {
+      "nummer": 339,
+      "agare": "claude",
+      "gren": "claude/uppfoljning-339",
+      "pr": 907,
+      "syfte": "En stoppad del stoppar aldrig ett projekt tyst: försök med annan modellfamilj, fråga eller ärende hos Claude, oberoende delar och stillastående (Tobias 2026-11-19)",
+      "status": "oppen"
+    },
+    {
+      "nummer": 340,
+      "agare": "claude",
+      "gren": "claude/utredning-markering-340",
+      "pr": null,
+      "syfte": "Rött i drift 2026-11-20 (R1-undantag): utredningens mål citerar ärendet utan hakparentesmärkningar ([RÅD, [SYSTEMKARTA] ...), och ett ärende som felar stoppar inte utredningssvepet",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -283,6 +299,26 @@
       "lage": "PR #904. Anmält här, utanför Claudes skrivområde (sites-admin/** och contracts/** saknar ägare): sites-admin/v3/src/js/52a-styrning.js, sites-admin/v3/src/js/52b-styrning-vy.js, sites-admin/v3/src/js/52c-styrning-skriv.js, den byggda sites-admin/v3/index.html (node sites-admin/build.mjs), sites-admin/v3/PARITET.json (raden styr.mandat-tillagg) och klientprovet sites-admin/test-v3-styrning.cjs; kontrakten contracts/rpc/zeus_projektmandat_tillagg_lagg.args.schema.json, contracts/rpc/zeus_projektmandat_tillagg_lagg.response.schema.json, contracts/views/zeus_projektmandat_tillagg.row.schema.json, exemplen contracts/rpc/examples/zeus_projektmandat_tillagg_lagg.*.json (fem filer) och contracts/sites-access.json (RPC:n och tabellen zeus_projektmandat_tillagg). Den delade tests/test_contracts.py ändras (kontrollsummorna). Codex område rörs inte (59f-baslinje.js, test-kort-baslinje-*.cjs). Rör C-listade sökvägar (contracts/, sites-admin/): kvalitetsklass kritisk enligt scripts/kvalitet.py; merge kräver ägarbeslut",
       "gren": "claude/mandat-knapp-k3",
       "pr": 904
+    },
+    {
+      "id": "mig-339",
+      "vad": "339: en stoppad del stoppar aldrig ett projekt tyst (försök med annan modellfamilj, fråga i beslutskön eller ärende hos Claude, ägarens svar gäller, oberoende delar fortsätter, stillastående blir ärende)",
+      "kedjesteg": "undantag (ägarbeslut Tobias 2026-11-19: fördela, följa upp, arbeta 24h)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #907. Version 2 efter granskningen GRANSKNING-339-f6a9caef (B1, B2, M1-M5, L1-L4), fristående GODKÄNN på f59fd64b, main in (efbc2700), Geminis medelfynd om beroendekontrollen rättat. Skrivområdet: 339, återställningen, tests/db/stopp_339*, tests/test_migration_339.py, STATUS, reservationsfilen, tests/db/selftest.sh, isolerat_prov.py, nattproberna och listregexen i test_migration_326/333.",
+      "gren": "claude/uppfoljning-339",
+      "pr": 907
+    },
+    {
+      "id": "mig-340",
+      "vad": "Utredningens mål utan märkningar och svepets felhantering per ärende, migration 340",
+      "kedjesteg": "R1-undantag: rött i drift (nattpasset 2026-11-20, 306 1/10)",
+      "byggare": "claude",
+      "granskare": "codex",
+      "lage": "Byggd lokalt på grenen, ingen PR ännu. Skrivområdet: supabase/migrations/340_utredning_markering.sql, supabase/rollback/340_utredning_markering.sql, tests/db/utredning_markering_340.sh och tests/test_migration_340.py (340:s egna), scripts/isolerat_prov.py (SELFTEST_UPPSKJUTNA) och den här filen (Claudes område), de delade tests/db/selftest.sh och supabase/migrations/STATUS.json, och nattproberna docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (utan ägarmönster; anmälda här). Ändrar inte zeus_utredning_starta (335), zeus_stoppvakt (339) eller 049:s spärr. Återstår: granskning på exakt slutversion, grön CI, merge, Tobias drift-ja bundet till filens sha256 i DRIFT_JA.json, drift.",
+      "gren": "claude/utredning-markering-340",
+      "pr": null
     }
   ]
 }
