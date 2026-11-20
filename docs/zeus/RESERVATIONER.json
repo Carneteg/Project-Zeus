@@ -329,12 +329,22 @@
       "pr": null
     },
     {
+      "id": "cursor-polymorphic-merge-20261120",
+      "vad": "Ägarbeslut 2026-11-20: Cursor får stående merge-mandat för Polymorphic-PR:er. För in i ROLLER.md, AGENTS.md, AUTONOMI.md, AGARBESLUT.md och .cursor/rules/zeus-workflow.mdc. Ingen migration, ingen drift.",
+      "kedjesteg": "undantag (ägarbeslut / roller)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #921 (828179e5). Stående Polymorphic-merge gäller.",
+      "gren": "cursor/polymorphic-merge-roll-092a",
+      "pr": 921
+    },
+    {
       "id": "polymorphic-demo-lab-20261120",
       "vad": "Polymorphic P4–P13 och Demo Lab på en gren: graph/lens, pulse/VM, outbox, migration, seed, client, IntentGateway, Action/Health, HTTP API (N1+) och Vite-lab. Ingen Zeus-Supabase-drift.",
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #917: main inmergad (inkl. 340); #905/#909 stängda. Byggkö N0→N4 i README. Anmält: docs/projekt/polymorphic/**; tests/test_polymorphic_*.py; docs/zeus/IDEKO.md.",
+      "lage": "PR #917: main inmergad (inkl. #921). Anmält: docs/projekt/polymorphic/**; tests/test_polymorphic_*.py; docs/zeus/IDEKO.md.",
       "gren": "cursor/polymorphic-demo-lab-092a",
       "pr": 917
     },
