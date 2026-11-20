@@ -131,3 +131,23 @@ prov
 schema >"$TMP/om"
 diff -u "$TMP/efter" "$TMP/om" || fel 'omkörningen gav annat schema'
 echo '332 OK: idempotens, sju stopp, mutation, exakt schema/definitioner/ACL vid rollback och samma schema vid ominstallation'
+
+M342="$REPO/supabase/migrations/342_startunderlag_gapkrav.sql"
+R342="$REPO/supabase/rollback/342_startunderlag_gapkrav.sql"
+if [ -f "$M342" ]; then
+  mallantal() {
+    $Q -At -d "$DB" -c "select count(*) from zeus_promptmallar where namn='projekt_baseline'"
+  }
+  fore342=$(katalog "$DB")
+  antal342=$(mallantal)
+  $Q -d "$DB" -f "$M342" -f "$M342" -f "$DIR/startunderlag_gapkrav_342.sql"
+  test "$(mallantal)" = "$((antal342 + 1))" || fel '342 skapade inte exakt en ny mallversion'
+  prov
+  efter342=$(katalog "$DB")
+  $Q -d "$DB" -f "$R342" -f "$R342"
+  test "$(katalog "$DB")" = "$fore342" || fel '342:s återställning ändrade katalogen'
+  test "$(mallantal)" = "$((antal342 + 2))" || fel '342:s återställning skapade inte exakt en ny mallversion'
+  $Q -d "$DB" -f "$M342" -f "$DIR/startunderlag_gapkrav_342.sql"
+  test "$(katalog "$DB")" = "$efter342" || fel '342:s ominstallation ändrade katalogen'
+  echo '342 OK: Mingles gapsteg, oförändrade 332-prov, idempotens och återställning'
+fi

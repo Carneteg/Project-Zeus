@@ -99,6 +99,14 @@
       "pr": null,
       "syfte": "Planens steg 1 (Utredning 20 november): hälsa utan modell. zeus_halsa med sju deterministiska regler, ett svep varje timme som gör röda fynd till ärenden hos Claude, och en allmän städning av väntande ägarfrågor vars orsak är borta",
       "status": "reserverad"
+    },
+    {
+      "nummer": 342,
+      "agare": "codex",
+      "gren": "codex/mingle-k2-903",
+      "pr": null,
+      "syfte": "K2 (#903): förtydliga gapstegets beroenden i mallen och skilj typfel från framåtberoenden",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -138,6 +146,16 @@
     ]
   },
   "uppdrag": [
+    {
+      "id": "mingle-k2-903",
+      "vad": "Rätta Mingles korta startunderlag (#903)",
+      "kedjesteg": "K2",
+      "byggare": "codex",
+      "granskare": "claude",
+      "lage": "Anmälda filer: 342:s migration, återställning och SQL-prov, delade STATUS.json och tests/db/selftest.sh, Claudes tests/db/kort_startunderlag_332.sh samt protokollföring i AGARBESLUT.md.",
+      "gren": "codex/mingle-k2-903",
+      "pr": null
+    },
     {
       "id": "pr-884",
       "vad": "Kort startunderlag, migration 332",
