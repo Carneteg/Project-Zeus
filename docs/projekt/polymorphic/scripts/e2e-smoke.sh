@@ -19,4 +19,5 @@ npx tsx src/g2/dogfood-cli.ts --port "$PORT"
 npx tsx src/g2/forbidden-diff-cli.ts --port "$PORT"
 npx tsx src/g2/cost-baseline-cli.ts --port "$PORT"
 npx tsx src/g3/offers.smoke.ts
+npx tsx src/g3/partner-funnel.smoke.ts
 echo e2e-smoke OK
