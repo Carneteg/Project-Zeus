@@ -28,6 +28,8 @@ npx tsx src/g2/forbidden-diff-cli.ts --port "$PORT"
 npx tsx src/g2/cost-baseline-cli.ts --port "$PORT"
 npx tsx src/g3/offers.smoke.ts
 npx tsx src/g3/partner-funnel.smoke.ts
+npx tsx src/g3/partner-stage.smoke.ts
+POLY_API_PORT="$PORT" npx tsx src/g3/partner-stage-http.smoke.ts
 # partner stage (declined counted)
 PID=$(curl -sf -X POST "http://127.0.0.1:$PORT/workspaces/ws_demo/partners" \
   -H 'content-type: application/json' \
