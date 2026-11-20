@@ -1830,6 +1830,32 @@ def ask_agent(goal, history, task_state):
     return response
 
 
+# Godkänt bara om ordet följs av radslut, skiljetecken eller ett ord i versaler ("VERIFIERAT ÅTGÄRD: ..."),
+# så att ett svenskt underkännande som "Verifierat att X saknas" eller "VERIFIED but ..." inte godkänns.
+_VERDICT_OK = re.compile(r"^\W*(?i:VERIFIED|VERIFIERAD|VERIFIERAT)[*_\"'`]*(?:[ \t\r]*(?:\n|$)|[ \t]*[:.!\-–—]|[ \t]+[A-ZÅÄÖ]{2,}\b)")
+_VERDICT_NEKAR = re.compile(r"(?i)^(?:not|no|nej|ej|inte|failed|underkänd|underkänt)$")
+
+
+def verdict_verified(verdict):
+    """True only when the verifier's reply starts with an approving verdict.
+
+    Models sometimes answer in Swedish ("VERIFIERAT ..."). Anything else,
+    including FAILED/UNDERKÄND or an empty reply, stays a rejection."""
+    text = verdict or ""
+    m = _VERDICT_OK.match(text)
+    if not m:
+        return False
+    # Bara själva domslutet prövas för nekande ord: orden mellan domordet och första skiljetecknet
+    # (högst tre) och första ordet efter det ("VERIFIED NOT", "Verifierad: nej"). Motiveringen efter
+    # domslutet ("VÄNTA – underlaget räcker inte") får innehålla nekande ord.
+    rest = re.sub(r"^\W*\w+[*_\"'`]*", "", text, count=1).split("\n", 1)[0]
+    delar = re.split(r"[:.!\-–—]", rest, maxsplit=1)
+    falt = re.findall(r"\w+", delar[0])[:3]
+    if len(delar) > 1:
+        falt += re.findall(r"\w+", delar[1])[:1]
+    return not any(_VERDICT_NEKAR.match(o) for o in falt)
+
+
 def verify_completion(goal, summary, history, task_state, external_evidence=None):
     recent_history = json.dumps(
         [_compact_entry(x, _VERIFY_TRIM_LIMIT) for x in history[-12:]],
@@ -1873,6 +1899,8 @@ def verify_completion(goal, summary, history, task_state, external_evidence=None
             "Return VERIFIED only when every explicit requirement has "
             "sufficient and current evidence. Otherwise return FAILED: "
             "followed by a short, specific description of what is missing. "
+            "The first word of your reply must be exactly VERIFIED or "
+            "FAILED, in English, whatever language the goal is written in. "
             "FINISH_TASK IS NOT EVIDENCE: you are being called AS the agent "
             "calls finish_task, so that call can never appear in the action "
             "history you are shown. Its absence proves nothing and must "
@@ -1915,7 +1943,7 @@ def verify_completion(goal, summary, history, task_state, external_evidence=None
     verdict = "\n".join(
         b.text for b in verification.content if b.type == "text"
     ).strip()
-    verified = verdict.upper().startswith("VERIFIED")
+    verified = verdict_verified(verdict)
 
     return {"verified": verified, "feedback": verdict}
 

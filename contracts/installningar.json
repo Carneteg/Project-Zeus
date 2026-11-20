@@ -2656,6 +2656,150 @@
       "status": "migration 335",
       "sites": "att_bygga",
       "anmarkning": "48 timmar (1–336): så länge får en utredning vänta på kontrollprov hos Claude (335) innan ärendet går till ägaren med vad som är fel: kontrollprovet för de namngivna modellerna har inte gett något kvitto. Frågan har kategori konto och ber honom pröva kortet under Nycklar eller pausa leverantören."
+    },
+    {
+      "id": "halsa.fel_antal",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "halsa.fel_antal"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "halsa.fel_antal"
+      },
+      "angra": true,
+      "status": "migration 341",
+      "sites": "att_bygga",
+      "anmarkning": "10 händelser (1–10000): en felhändelse i agent_events fler gånger än så på halsa.fel_timmar är rött i hälsan (341) och blir ett ärende hos Claude."
+    },
+    {
+      "id": "halsa.fel_timmar",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "halsa.fel_timmar"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "halsa.fel_timmar"
+      },
+      "angra": true,
+      "status": "migration 341",
+      "sites": "att_bygga",
+      "anmarkning": "6 timmar (1–72): fönstret för upprepade felhändelser i hälsan (341)."
+    },
+    {
+      "id": "halsa.bygg_timmar",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "halsa.bygg_timmar"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "halsa.bygg_timmar"
+      },
+      "angra": true,
+      "status": "migration 341",
+      "sites": "att_bygga",
+      "anmarkning": "24 timmar (1–336): en godkänd plan där en del inte rört sig så länge är rött i hälsan (341)."
+    },
+    {
+      "id": "halsa.familj_min",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "halsa.familj_min"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "halsa.familj_min"
+      },
+      "angra": true,
+      "status": "migration 341",
+      "sites": "att_bygga",
+      "anmarkning": "2 familjer (1–6): så många leverantörsfamiljer med färskt kvitto krävs per klass som används, annars är det rött i hälsan (341)."
+    },
+    {
+      "id": "halsa.ja_timmar",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "halsa.ja_timmar"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "halsa.ja_timmar"
+      },
+      "angra": true,
+      "status": "migration 341",
+      "sites": "att_bygga",
+      "anmarkning": "24 timmar (1–336): ett ja i beslutskön som inte verkställts så länge är rött i hälsan (341)."
+    },
+    {
+      "id": "halsa.arende_timmar",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "halsa.arende_timmar"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "halsa.arende_timmar"
+      },
+      "angra": true,
+      "status": "migration 341",
+      "sites": "att_bygga",
+      "anmarkning": "12 timmar (1–336): ett öppet ärende hos claude, codex eller cursor äldre än så är rött i hälsan (341)."
+    },
+    {
+      "id": "halsa.natt_timmar",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "halsa.natt_timmar"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "halsa.natt_timmar"
+      },
+      "angra": true,
+      "status": "migration 341",
+      "sites": "att_bygga",
+      "anmarkning": "48 timmar (24–336): inget nattpass så länge är rött i hälsan (341)."
+    },
+    {
+      "id": "halsa.max_nya_per_svep",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "halsa.max_nya_per_svep"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "halsa.max_nya_per_svep"
+      },
+      "angra": true,
+      "status": "migration 341",
+      "sites": "att_bygga",
+      "anmarkning": "10 ärenden (0–50): högst så många nya ärenden per timsvep i hälsan (341). 0 stänger av nya ärenden; befintliga uppdateras och stängs."
+    },
+    {
+      "id": "halsa.max_stadade_per_svep",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "halsa.max_stadade_per_svep"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "halsa.max_stadade_per_svep"
+      },
+      "angra": true,
+      "status": "migration 341",
+      "sites": "att_bygga",
+      "anmarkning": "50 frågor (0–500): högst så många väntande ägarfrågor görs inaktuella per svep när orsaken är borta (341)."
     }
   ],
   "ej_styrande_kolumner": {

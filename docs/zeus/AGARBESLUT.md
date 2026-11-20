@@ -141,6 +141,16 @@ Tid i svensk tid. Claude hade berättat att Cursor har sju öppna Polymorphic-PR
 | 07:34 | "ja till steg 2, kör" | En schemalagd genomgång av Claudes ärenden var fjärde timme (in i Claudes session), med rapport i lägesfilen och besked till Tobias bara när något kräver honom eller har fastnat i mer än ett dygn. Tobias skapade dessutom en fristående daglig rutin i claude.ai. Ja:t gäller inga nya tak och ingen ny behörighet. | – |
 | 08:25 | "ja, be Cursor slå ihop dem" | Claude bad Cursor i [#917](https://github.com/Carneteg/Project-Zeus/pull/917) slå ihop Polymorphic P4–P13 och Demo Lab till en PR (mergecommit, ingen rebase eller force-push), stänga #910–#915 och ta in main. Merge sker som vanligt efter fristående GODKÄNN och grön CI. | – |
 
+## 2026-11-20: Cursor mergar Polymorphic
+
+Tid i svensk tid. Tobias till Cursor Cloud Agent i Project Zeus-chatten.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 07:51 | "publicera och ändra reglerna så att du kan merga" | **Stående merge-mandat för Cursor på Polymorphic-PR:er.** Cursor får merga PR:er som hör till projektet Polymorphic (inom `docs/projekt/polymorphic/**` och i uppdraget anmälda `tests/test_polymorphic_*.py`), efter granskarens GODKÄNN på exakt slutversion och grön obligatorisk CI, under villkoren i `AUTONOMI.md` ("Merge som BK-A"). Läst snävt: ingen samordningsroll, ingen merge av Zeus plattform eller Mingle, ingen drift eller SQL mot Supabase, ingen merge av C-listan utan uttryckligt undantag. Publicering av Demo Lab på Cursor Hosting är separat från Zeus-drift. Ersätter formuleringen "ingen … merge- … roll" från 2026-11-19 för just Polymorphic-merge. | – |
+| 08:08 | "du kan merga 921" | Cursor får merga just [#921](https://github.com/Carneteg/Project-Zeus/pull/921) (C-listan: `AGENTS.md`, `AUTONOMI.md`, `.cursor/`, m.fl.) när obligatorisk CI är grön på exakt slutversion. Ja:t gäller bara den PR:en; det ger ingen stående C-liste-merge. | – |
+| 08:10 | "du kan alltid merga själv" | **Stående:** Cursor mergar egna Polymorphic-PR:er (och uttryckliga C-liste-undantag som #921) efter grön obligatorisk CI och gällande granskning, utan nytt ja per PR. Ingen drift/SQL, ingen merge av andras Zeus/Mingle-PR:er. | – |
+
 ## 2026-11-20: 340
 
 Tid i svensk tid. Claude hade skrivit att 340 (PR #920) fått fristående GODKÄNN på 48004e47, efter Geminis rättning (null i listan över felade ärenden), att filerna därmed fått nya kontrollsummor (SQL b685bf66…, återställning 579d26a8…), och bett om "ja 340" och "920 du mergar".
@@ -157,6 +167,29 @@ Tid i svensk tid. Claude hade skrivit att databasjobbet i CI nu tar 52 minuter (
 |---|---|---|---|
 | 09:31 | "okej, kör vidare och höj gränsen" | `timeout-minutes` för jobbet "Migrationer och självtester" i `.github/workflows/kontrakt.yml` höjs från 60 till 90. Inget annat i arbetsflödet ändras. Ja:t gäller ändringen, inte merge: arbetsflödet står på C-listan. | – |
 | 09:43 | "922 du mergar" | Claude mergar [#922](https://github.com/Carneteg/Project-Zeus/pull/922), som rör C-listan (`.github/`), när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. Ja:t gäller bara #922. | – |
+
+## 2026-11-20: 341
+
+Tid i svensk tid. Claude hade skrivit att 341 (hälsa utan modell) fått fristående GODKÄNN på 89f16a20 efter rättningen av B1 och B2, att main med 339 och 340 är intagen, och bett om "ja 341" (drift-ja bundet till SQL feaa227f… och återställningen 20a7ca66…), "341 du mergar" och "publicera Växeln".
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 10:25 | "ja 341, 341 du mergar, publicera Växeln" | (1) Drift-ja för migration 341, bundet till SQL-filens sha256 `feaa227f44f67dd87df87ee457ec35776fdc73207fe60f69f8dec0055cf64b75` och återställningens `20a7ca66247869c766ba8d1a879be2ef3070434f5c6342faddf19c6d27df67d3`, infört i `supabase/migrations/DRIFT_JA.json`. Ändras någon av filerna gäller ja:t inte den nya filen. (2) Claude mergar 341-PR:en, som rör C-listan (`supabase/migrations/`, `contracts/`, `sites-admin/v3/index.html`), när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. (3) "publicera Växeln" gäller #924 och står i den PR:en. | – |
+| 12:05 | "ja 341" | Givet efter att torrkörningen stoppat på självtestets fall 15 och innan den rättade filen fanns. Inte bundet till någon fil; Claude bad om ett ja på den rättade filens sha256. | – |
+| 12:16 | "ja 341 f4311641" | Drift-ja för den rättade 341, bundet till SQL-filens sha256 `f4311641387a540eacadaae531d60a8ada3c6a3f53d72b5f359aebc633c229db` (återställningen oförändrad `20a7ca66…df67d3`). Ersätter ja:t 10:25 i `supabase/migrations/DRIFT_JA.json`. Ändras filen gäller ja:t inte den nya filen. Ja:t gäller drift, inte merge av rättnings-PR:en. | – |
+| 12:21 | "ja 336 c9b498e2, 336 du mergar, 341-rättningen du mergar" (delen "341-rättningen du mergar") | Claude mergar rättnings-PR:en för 341 (`zeus_fraga_stada` hoppar över låsta frågor, provet för en låst fråga, DRIFT_JA för f4311641…), som rör C-listan (`supabase/migrations/`), när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. Delarna om 336 står i 336:s PR. | – |
+| 14:45 | "ja 341 e7e029c8" (frågeformulär) | Drift-ja för den rättade 341, bundet till SQL-filens sha256 `e7e029c8742d11f04b2afb51a06f42fef2447f38ea08a0afe56c33e7f31fb49d` (återställningen oförändrad `20a7ca66…df67d3`). Ersätter ja:t 12:16 för f4311641…, som flyttas till `ersatta_godkannanden` i DRIFT_JA. Ändras filen gäller ja:t inte den nya filen. "341-rättningen du mergar" (12:21) gäller fortfarande rättnings-PR:en #927. | – |
+
+Rättelse (Claude, 14:47): orsaken som angavs 12:16–12:21, att torrkörningen föll på lock_timeout 1s, var fel. Den granskningen av 7b02a4db återskapade: självtestets fall 15 använde en literal `'pg_temp…'::regprocedure`, och torrkörningen anropar självtestet två gånger i samma transaktion, så att det andra anropet pekade på en återrullad funktion. Tobias ord ovan står kvar oförändrade.
+
+## 2026-11-20: rören (#924)
+
+Tid i svensk tid. Claude hade skrivit att PR #924 (verifieringen godkänner svenska domslut; Växeln släpper `effort` i OpenAI-formatet) rör C-listade filer (`desktop_agent_v1_2.py`, `supabase/functions/`) och att Tobias mergar eller säger "924 du mergar".
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 10:15 | "924 du mergar" | Claude mergar [#924](https://github.com/Carneteg/Project-Zeus/pull/924) när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. Ja:t gäller bara merge av #924, inte publicering av Växeln. | – |
+| 10:25 | "ja 341, 341 du mergar, publicera Växeln" (delen "publicera Växeln") | Claude publicerar Växeln (edge function `vaxel`) från main efter merge av #924, med repots ordinarie publiceringsväg. Ja:t gäller den publiceringen, inget annat. | – |
 
 ## Öppet hos Tobias
 

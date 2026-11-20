@@ -280,7 +280,8 @@ export class PatchControlPlane {
           }
           const newId = `ent_${crypto.randomUUID().slice(0, 8)}`;
           idMappings[op.tmpId] = newId;
-          dna.entities.push({ ...op.value, id: newId });
+          // Deep clone so preview/commit cannot mutate the caller's patch payload (AT-10).
+          dna.entities.push({ ...structuredClone(op.value), id: newId });
           break;
         }
 

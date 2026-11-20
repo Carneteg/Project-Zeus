@@ -1,6 +1,16 @@
-2026-11-18, Polymorphic P1 (Tobias ja ideko25): Schema Registry + JSON Schema under docs/projekt/polymorphic/src/schema/; strukturvalidering före SemanticCompiler. Nästa P2 auth. RESERVATIONER.byggare är bara claude|codex (Cursor-arbete under samordnaren).
+2026-11-18, Polymorphic P1 (Tobias ja ideko25): Schema Registry + JSON Schema under docs/projekt/polymorphic/src/schema/; strukturvalidering före SemanticCompiler. Nästa P2 auth. Ersatt 2026-11-20: meningen om att RESERVATIONER.byggare bara är claude|codex gäller inte längre (se lektionsraden samma datum).
 
 # Lessons ledger
+
+2026-11-20, Polymorphic-PR-tak: slå ihop fas-PR:er med `git merge --no-ff` in i den
+gren som ska leva kvar. Ingen rebase och ingen force-push. Har integrationsgrenen
+redan samma blobbar, lös krocken med `-X ours` så att senare kod blir kvar och
+den andra grenen ändå blir förälder. Låt en enda uppdragsrad peka på den
+sammanslagna `cursor/`-grenen med `byggare: cursor`. Meningen från 2026-11-18 om
+att byggare bara är claude|codex är ersatt: provet kräver byggare cursor på en
+cursor/-gren (Tobias 2026-11-19). Stäng de gamla PR:erna med hänvisning till den
+sammanslagna. Lägg dem inte som parkerade i IDEKO när arbetet fortsätter där;
+grenarna ska vara kvar.
 
 2026-11-18, Polymorphic — Zeus äger (Tobias): Zeus bygger Polymorphic och skall
 läsa/följa `docs/projekt/polymorphic/` varje gång (CLAUDE.md, dna-schema v2.0.0,

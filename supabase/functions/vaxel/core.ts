@@ -818,7 +818,15 @@ const textOf = (c: unknown): string | null => {
  *  en orsak att hoppa över modellen. */
 export function toOpenAIChat(request: Record<string, unknown>, model: string, provider?: string):
   { body: Record<string, unknown> } | { orsak: string } {
-  if ("output_config" in request) return { orsak: "output_config stöds inte i OpenAI-formatet" };
+  // M2 (2026-11-20): bara effort släpps (det är en kostnadsinställning, inte ett krav på svaret); allt annat i
+  // output_config, till exempel format, hoppar fortfarande över modellen.
+  // Ett utelämnat värde (null eller undefined) räknas som att fältet saknas (Gemini #924).
+  if ("output_config" in request && request.output_config != null) {
+    const oc = request.output_config;
+    const ovriga = typeof oc === "object" && !Array.isArray(oc)
+      ? Object.keys(oc as Record<string, unknown>).filter((k) => k !== "effort") : ["?"];
+    if (ovriga.length) return { orsak: "output_config stöds inte i OpenAI-formatet" };
+  }
   const messages: Record<string, unknown>[] = [];
   if (request.system !== undefined) {
     const s = textOf(request.system);
