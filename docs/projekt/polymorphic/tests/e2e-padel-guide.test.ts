@@ -1,6 +1,6 @@
 /**
- * Guide §9 — 8 padel E2E scenarios, Zeus-adapted (node:http, no Express/ws).
- * Scenario 3 WebSocket part is HTTP-only here (persona lens filter).
+ * Guide §9 — 8 padel E2E scenarios, Zeus-adapted (node:http + WebSocket `/ws`).
+ * Scenario 3 covers HTTP persona filter, SSE stand-in, and live `/ws`.
  */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -8,6 +8,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AddressInfo } from "node:net";
+import WebSocket from "ws";
 import { createApiContext, createHttpServer } from "../src/server/http-api";
 import type { DNAPatch } from "../src/schema/dna-schema";
 
@@ -81,7 +82,7 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
     assert.equal(second.status, 409);
   });
 
-  it("3. Persona Switcher filtrerar på servern via ~Edge (HTTP)", async () => {
+  it("3. Persona Switcher filtrerar på servern via ~Edge (HTTP & WebSocket)", async () => {
     const adminView = (await (
       await fetch(`${baseUrl}/api/lens/lens_bookings`, {
         headers: { "x-persona": "admin" },
@@ -102,7 +103,7 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
     assert.equal(kundAView.rows.length, 2);
     assert.equal(kundBView.rows.length, 1);
 
-    // SSE persona switch (guide WS stand-in)
+    // SSE persona switch (kept as stand-in / fallback)
     const streamRes = await fetch(`${baseUrl}/api/stream`, {
       headers: { "x-persona": "admin", accept: "text/event-stream" },
     });
@@ -117,7 +118,6 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
       headers: { accept: "text/event-stream" },
     });
     assert.equal(liveRes.status, 200);
-    // Abort after first chunk — live streams stay open with heartbeats
     const liveReader = liveRes.body!.getReader();
     const { value } = await liveReader.read();
     await liveReader.cancel();
@@ -125,6 +125,43 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
     assert.ok(liveChunk.includes("LENS_PROJECTION"), "live projection");
     assert.ok(liveChunk.includes("kund_b"), "live persona");
     assert.ok(!liveChunk.includes("CACHE_FLUSH_REQUIRED"), "no demo flush");
+
+    // Guide §7 WebSocket `/ws`
+    const port = Number(new URL(baseUrl).port);
+    const ws = new WebSocket(
+      `ws://127.0.0.1:${port}/ws?persona=admin&lensId=default`,
+    );
+    const messages: Array<Record<string, unknown>> = [];
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("ws timeout")), 5000);
+      ws.on("error", (err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+      ws.on("message", (data) => {
+        const parsed = JSON.parse(String(data)) as Record<string, unknown>;
+        messages.push(parsed);
+        if (messages.length === 1) {
+          ws.send(JSON.stringify({ type: "SWITCH_PERSONA", persona: "kund_a" }));
+        } else if (messages.length >= 3) {
+          clearTimeout(timer);
+          ws.close();
+          resolve();
+        }
+      });
+    });
+    assert.equal(messages[0]?.type, "LENS_PROJECTION");
+    assert.equal(
+      ((messages[0]?.projection as { rows: unknown[] })?.rows ?? []).length,
+      3,
+    );
+    assert.equal(messages[1]?.type, "CACHE_FLUSH_REQUIRED");
+    assert.equal(messages[1]?.streamGeneration, 2);
+    assert.equal(messages[2]?.type, "LENS_PROJECTION");
+    assert.equal(
+      ((messages[2]?.projection as { rows: unknown[] })?.rows ?? []).length,
+      2,
+    );
 
     const snaps = (await (
       await fetch(`${baseUrl}/api/time-machine/snapshots`)

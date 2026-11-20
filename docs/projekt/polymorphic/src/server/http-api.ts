@@ -26,6 +26,7 @@ import { AutoMcpServer } from "../runtime-server/auto-mcp-server";
 import { demoDna } from "../../demo/lab-dna";
 import { PADEL_DNA_V1 } from "../g1/padel-fixture";
 import { handleGuideRoutes, seedPadelGraph } from "./guide-http";
+import { attachLensWebSocket, type LensWsHub } from "./lens-ws";
 import type { DNAWorkspace } from "../schema/dna-schema";
 
 export interface ApiContext {
@@ -186,6 +187,7 @@ function send(res: ServerResponse, status: number, body: unknown): void {
 }
 
 export function createHttpServer(ctx: ApiContext, port = 8787) {
+  let lensHub: LensWsHub | null = null;
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
     const method = req.method ?? "GET";
@@ -209,6 +211,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           res,
           send,
           readBody,
+          onLensChange: (reason) => lensHub?.broadcast(reason),
         })
       ) {
         return;
@@ -608,6 +611,8 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
     }
   });
 
+  lensHub = attachLensWebSocket(server, ctx);
+
   return {
     listen: () =>
       new Promise<void>((resolve) => {
@@ -615,10 +620,12 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }),
     close: () =>
       new Promise<void>((resolve, reject) => {
+        lensHub?.close();
         server.close((err) => (err ? reject(err) : resolve()));
       }),
     port,
     server,
+    lensHub,
   };
 }
 
