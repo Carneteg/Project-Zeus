@@ -114,6 +114,15 @@ Tid i svensk tid. Ett och samma meddelande till Claude, cirka 21:14, svar på Cl
 | 21:14 | "335 är okey granskningsmässigt sett." | Granskningen av migration 335 räcker som den är. Codex motpartsgranskning krävs inte för [#888](https://github.com/Carneteg/Project-Zeus/pull/888); det är ett undantag från regeln 2026-11-17 ("Codex för större jobb") och gäller bara #888. Orden ger inget nytt drift-ja. Det som redan finns gäller oförändrat: posten 335 i `supabase/migrations/DRIFT_JA.json` på #888, med citatet och SQL-filens sha256. Merge och drift följer samordnarens vanliga väg, med grön obligatorisk CI. | – |
 | 21:14 | "889 och 904, du mergar." | Claude mergar [#889](https://github.com/Carneteg/Project-Zeus/pull/889) och [#904](https://github.com/Carneteg/Project-Zeus/pull/904), som rör C-listade sökvägar, när obligatorisk CI är grön på exakt version. Ja:t gäller bara de två PR:erna. | När #904 är på main: kryssa i mandaten för Mingle under Styrning och tryck "Lägg till mandat". |
 
+## 2026-11-20: 335
+
+Tid i svensk tid. Claude hade skrivit att torrkörningen av 335 stoppade på självtestets fall 8 ("en inblandad modell uteslöt fel antal"), att felet låg i självtestet och inte i driftfunktionerna, att rättningen ger nya filer (SQL 49fad728…, återställning a76231bf…) och att det tidigare drift-ja:t därför inte gäller, och bett om "ja 335" bundet till dem.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 06:57 | "ja 335" | Drift-ja för migration 335, bundet till SQL-filens sha256 `49fad728c154803167b92881d90f894f9ef1f40d079601e6e82cc340b75a4a86` och återställningens `a76231bfb82979172666f6290b08406cad86b48acbefe075503db64758ab366c`. Ersätter posten från 2026-11-18 i `supabase/migrations/DRIFT_JA.json`. Ändras någon av filerna gäller ja:t inte den nya filen. Ja:t gäller inte merge. | – |
+| 07:07 | "916 du mergar" | Svar på Claudes fråga om merge, eftersom [#916](https://github.com/Carneteg/Project-Zeus/pull/916) rör C-listan (`supabase/migrations/`). Claude mergar #916 när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. Ja:t gäller bara #916. | – |
+
 ## Öppet hos Tobias
 
 - Mingles mandattillägg återstår efter driftavstämningen för 334 i #902.

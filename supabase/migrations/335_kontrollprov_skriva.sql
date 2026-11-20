@@ -143,7 +143,7 @@ begin
       ('zeus_utredning_kontrollprov_behovs_335(jsonb)', 'a9588a3c47b45c88953fe361e5a1b2f5'),
       ('zeus_utredning_kontrollprov_hinder_335(jsonb)', '676f13a02ec591f453559281286b1573'),
       ('zeus_utredning_kontrollprov_fraga_335(uuid,text,text)', '34edbcc7a4d7676f9347d6ded7d36897'),
-      ('zeus_selftest_kontrollprov_335()', '4a1cc7214bf23ff873a04b064fea9a00')) x(fn, md5) loop
+      ('zeus_selftest_kontrollprov_335()', '964ce76f9d3cbbdfbb069a908cf9c1ff')) x(fn, md5) loop
     if to_regprocedure('public.' || r.fn) is not null
        and md5(pg_get_functiondef(to_regprocedure('public.' || r.fn))) is distinct from r.md5 then
       raise exception 'zeus_spärr: 335: % finns med en okänd källtext. Ingenting ändrat.', r.fn;
@@ -1136,7 +1136,7 @@ begin
           raise exception 'med fungerande nycklar gav hjälpfunktionen en tom lista';
         elsif jsonb_array_length(zeus_utredning_kontrollprov_behovs_335(jsonb_build_object('modeller', v))) <> 0 then
           raise exception 'inblandade modeller räknades som icke-inblandade';
-        elsif jsonb_array_length(zeus_utredning_kontrollprov_behovs_335(jsonb_build_object('modeller', v - 0))) <> jsonb_array_length(v) - 1 then
+        elsif jsonb_array_length(zeus_utredning_kontrollprov_behovs_335(jsonb_build_object('modeller', jsonb_build_array(v -> 0)))) <> jsonb_array_length(v) - 1 then
           raise exception 'en inblandad modell uteslöt fel antal';
         end if;
 
@@ -1481,7 +1481,7 @@ begin
      or md5(pg_get_functiondef('public.zeus_utredning_kontrollprov_behovs_335(jsonb)'::regprocedure)) is distinct from 'a9588a3c47b45c88953fe361e5a1b2f5'
      or md5(pg_get_functiondef('public.zeus_utredning_kontrollprov_hinder_335(jsonb)'::regprocedure)) is distinct from '676f13a02ec591f453559281286b1573'
      or md5(pg_get_functiondef('public.zeus_utredning_kontrollprov_fraga_335(uuid,text,text)'::regprocedure)) is distinct from '34edbcc7a4d7676f9347d6ded7d36897'
-     or md5(pg_get_functiondef('public.zeus_selftest_kontrollprov_335()'::regprocedure)) is distinct from '4a1cc7214bf23ff873a04b064fea9a00' then
+     or md5(pg_get_functiondef('public.zeus_selftest_kontrollprov_335()'::regprocedure)) is distinct from '964ce76f9d3cbbdfbb069a908cf9c1ff' then
     raise exception 'zeus_spärr: 335: en definition blev inte 335:s';
   end if;
   if not exists (select 1 from pg_proc p where p.oid = 'public.zeus_utredning_starta(uuid,text)'::regprocedure
