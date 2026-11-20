@@ -442,7 +442,7 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #941. Anmält: docs/projekt/polymorphic/**. Rebased på main efter #936.",
+      "lage": "Mergad #941 (8f713a51).",
       "gren": "cursor/polymorphic-gatekeeper-092a",
       "pr": 941
     },
@@ -452,7 +452,7 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6–§7)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Lokal gren cursor/polymorphic-gk-wire-092a; push efter #941 merge.",
+      "lage": "PR öppnas. Anmält: docs/projekt/polymorphic/**. Efter #941.",
       "gren": "cursor/polymorphic-gk-wire-092a",
       "pr": null
     }
