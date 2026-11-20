@@ -66,7 +66,7 @@
       "gren": "claude/routning-skriva-336",
       "pr": null,
       "syfte": "Routningsdata i klassen skriva (M1)",
-      "status": "reserverad"
+      "status": "oppen"
     },
     {
       "nummer": 338,
@@ -318,6 +318,16 @@
       "granskare": "codex",
       "lage": "Byggd lokalt på grenen, ingen PR ännu. Skrivområdet: supabase/migrations/340_utredning_markering.sql, supabase/rollback/340_utredning_markering.sql, tests/db/utredning_markering_340.sh och tests/test_migration_340.py (340:s egna), scripts/isolerat_prov.py (SELFTEST_UPPSKJUTNA) och den här filen (Claudes område), de delade tests/db/selftest.sh och supabase/migrations/STATUS.json, och nattproberna docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (utan ägarmönster; anmälda här). Ändrar inte zeus_utredning_starta (335), zeus_stoppvakt (339) eller 049:s spärr. Återstår: granskning på exakt slutversion, grön CI, merge, Tobias drift-ja bundet till filens sha256 i DRIFT_JA.json, drift.",
       "gren": "claude/utredning-markering-340",
+      "pr": null
+    },
+    {
+      "id": "mig-336",
+      "vad": "Routningsdata i klassen skriva (M1), migration 336: openai/gpt-6.1-sol ut ur skriva (tar inte verktyg i Chat Completions, 317 hopp på 7 dygn), openai/gpt-6-luna sist, skriva tät",
+      "kedjesteg": "Utredningen UTREDNING-ROUTNING-M1M2 (2026-11-20), rättning 6A",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Byggd lokalt på grenen, ingen PR ännu. Skrivområdet: supabase/migrations/336_routning_skriva_luna.sql, supabase/rollback/336_routning_skriva_luna.sql, tests/db/routning_skriva_336.sh och tests/test_migration_336.py (336:s egna), scripts/isolerat_prov.py (SELFTEST_UPPSKJUTNA) och den här filen (Claudes område), de delade tests/db/selftest.sh och supabase/migrations/STATUS.json, och nattproberna docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (anmälda här). Ersätter zeus_selftest_nya_leverantorer_225, zeus_selftest_openai_aistudio_244 och zeus_selftest_utan_sparr_241 (bara villkoret att deepseek står sist). Rör inte Växeln eller 266:s lista. Återstår: granskning på exakt slutversion, grön CI, merge, Tobias drift-ja bundet till filens sha256 i DRIFT_JA.json, drift.",
+      "gren": "claude/routning-skriva-336",
       "pr": null
     }
   ]
