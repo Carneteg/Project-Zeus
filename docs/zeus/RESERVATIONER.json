@@ -99,6 +99,14 @@
       "pr": null,
       "syfte": "Planens steg 1 (Utredning 20 november): hälsa utan modell. zeus_halsa med sju deterministiska regler, ett svep varje timme som gör röda fynd till ärenden hos Claude, och en allmän städning av väntande ägarfrågor vars orsak är borta",
       "status": "reserverad"
+    },
+    {
+      "nummer": 342,
+      "agare": "claude",
+      "gren": "claude/moln-lasordning-342",
+      "pr": 939,
+      "syfte": "Planens steg 3b (Utredning 20 november): molnsvepet och avslutet tar begäranslåset före budgetlåset, samma ordning som begäran och fyllningen, så att deadlocken (40P01, moln_begaran_fel) sedan 315 upphör",
+      "status": "oppen"
     }
   ],
   "omraden": {
@@ -407,6 +415,16 @@
       "lage": "PR #933. Anmält: docs/projekt/polymorphic/CURSOR_MASTER_BUILD_GUIDE.md + README.",
       "gren": "cursor/polymorphic-master-guide-092a",
       "pr": 933
+    },
+    {
+      "id": "mig-342",
+      "vad": "Molnets låsordning, migration 342: zeus_moln_svep och zeus_moln_klar tar begäranslåset (advisory) före budgetlåset",
+      "kedjesteg": "Steg 3b i planen efter utredningen 2026-11-20 (fel i drift: deadlock 40P01 i molnsvepet)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #939 (utkast). Byggare Fable, granskning Opus GODKÄNN på ee971b94 och deltagranskning GODKÄNN på eeff3d0a. Skrivområdet: supabase/migrations/342_moln_lasordning.sql, supabase/rollback/342_moln_lasordning.sql, tests/db/moln_lasordning_342.sh och tests/test_migration_342.py (342:s egna), scripts/isolerat_prov.py (SELFTEST_UPPSKJUTNA) och den här filen (Claudes område), de delade tests/db/selftest.sh och supabase/migrations/STATUS.json, nattproberna docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (utan ägarmönster; anmälda här), och listprovet i tests/test_migration_341.py (341 är inte längre sist i listorna). Ändrar inte zeus_moln_begar_intern (281), zeus_parallelbygge_fyll (212), zeus_moln_start eller budgetlåset. Återstår: granskning på exakt slutversion, grön CI, merge, Tobias drift-ja bundet till filens sha256 i DRIFT_JA.json, drift.",
+      "gren": "claude/moln-lasordning-342",
+      "pr": 939
     }
   ]
 }
