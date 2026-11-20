@@ -290,9 +290,9 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Öppen: P9–P12 client. Anmält RESERVATIONER + tests/test_polymorphic_p9_p12_client.py.",
+      "lage": "PR #915 öppen: P9–P12 client. Anmält RESERVATIONER + tests/test_polymorphic_p9_p12_client.py.",
       "gren": "cursor/polymorphic-p9-p12-client-092a",
-      "pr": null
+      "pr": 915
     }
   ]
 }
