@@ -140,6 +140,7 @@ Tid i svensk tid. Tobias till Cursor Cloud Agent i Project Zeus-chatten.
 |---|---|---|---|
 | 07:51 | "publicera och ändra reglerna så att du kan merga" | **Stående merge-mandat för Cursor på Polymorphic-PR:er.** Cursor får merga PR:er som hör till projektet Polymorphic (inom `docs/projekt/polymorphic/**` och i uppdraget anmälda `tests/test_polymorphic_*.py`), efter granskarens GODKÄNN på exakt slutversion och grön obligatorisk CI, under villkoren i `AUTONOMI.md` ("Merge som BK-A"). Läst snävt: ingen samordningsroll, ingen merge av Zeus plattform eller Mingle, ingen drift eller SQL mot Supabase, ingen merge av C-listan utan uttryckligt undantag. Publicering av Demo Lab på Cursor Hosting är separat från Zeus-drift. Ersätter formuleringen "ingen … merge- … roll" från 2026-11-19 för just Polymorphic-merge. | – |
 | 08:08 | "du kan merga 921" | Cursor får merga just [#921](https://github.com/Carneteg/Project-Zeus/pull/921) (C-listan: `AGENTS.md`, `AUTONOMI.md`, `.cursor/`, m.fl.) när obligatorisk CI är grön på exakt slutversion. Ja:t gäller bara den PR:en; det ger ingen stående C-liste-merge. | – |
+| 08:10 | "du kan alltid merga själv" | **Stående:** Cursor mergar egna Polymorphic-PR:er (och uttryckliga C-liste-undantag som #921) efter grön obligatorisk CI och gällande granskning, utan nytt ja per PR. Ingen drift/SQL, ingen merge av andras Zeus/Mingle-PR:er. | – |
 
 ## Öppet hos Tobias
 
