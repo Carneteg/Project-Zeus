@@ -81,7 +81,9 @@ class Migration341(unittest.TestCase):
 
     def test_svepet_som_beteendevakten(self):
         kor = MIG[MIG.index("create or replace function zeus_halsa_kor("):MIG.index("end $$;", MIG.index("create or replace function zeus_halsa_kor("))]
-        self.assertIn("'klass', 'incident', 'kalla', 'halsa', 'signatur', f.signatur, 'ansvarig', 'claude',", kor)
+        # Granskningen B2: arbete hos claude, så att 261:s utredning (incident, eller arbete hos zeus) aldrig tar dem.
+        self.assertIn("'klass', 'arbete', 'kalla', 'halsa', 'signatur', f.signatur, 'ansvarig', 'claude',", kor)
+        self.assertNotIn("'klass', 'incident'", kor)
         self.assertIn("if v_ny and nya >= v_max then", kor)
         self.assertIn("perform zeus_arende_uppdatera(a.id, 'lost', 'Hälsan (341): regeln ' || a.regel || ' är grön igen.');", kor)
         self.assertIn("if coalesce(a.regel, '') = any (v_felande) or a.regel is null then", kor)
@@ -93,7 +95,6 @@ class Migration341(unittest.TestCase):
     def test_stadningen_och_registret(self):
         for producent, fn in (("cockpit272", "zeus_fraga_giltig_cockpit272_341(uuid)"),
                               ("stoppvakt_nasta_steg", "zeus_fraga_giltig_nasta_steg_341(uuid)"),
-                              ("nyckel_utredning", "zeus_fraga_giltig_nyckel_341(uuid)"),
                               ("utredning269", "zeus_fraga_giltig_utredning269_341(uuid)")):
             self.assertRegex(MIG, r"\('%s', [0-9]+, '%s'," % (producent, re.escape(fn)))
         stada = MIG[MIG.index("create or replace function zeus_fraga_stada("):]
@@ -104,8 +105,14 @@ class Migration341(unittest.TestCase):
         self.assertIn("a.underlag ->> 'kallor_ok' = 'true' and a.underlag ->> 'pr_lage' = 'mergad'", cp)
         self.assertNotIn("http", cp)
         ny = MIG[MIG.index("create or replace function zeus_fraga_giltig_nyckel_341"):MIG.index("revoke all on function zeus_fraga_giltig_nyckel_341")]
-        self.assertIn("to_regprocedure('zeus_kvitto_startvag_skriva_335(text)') is not null", ny)
-        self.assertIn("s.aktiv and s.status = 'fungerar'", ny)
+        # Granskningen M1: samma urval som zeus_utredning_valj_modell, inte bara en nyckel.
+        self.assertIn("cross join lateral zeus_modell_ranking('zeus', k, true) r", ny)
+        self.assertIn("where r.eligible and zeus_utredning_anropbar(r.provider, r.model)) x", ny)
+        self.assertIn("v.klass = 'skriva'", ny)
+        # B1: 269:s fall (b).
+        u = MIG[MIG.index("create or replace function zeus_fraga_giltig_utredning269_341"):MIG.index("revoke all on function zeus_fraga_giltig_utredning269_341")]
+        self.assertIn("u.status = 'misslyckad') >= m.v_max", u)
+        self.assertIn("'zeus_fraga_giltig_nyckel_341(uuid)', 'zeus_fraga_efter_nyckel_341(uuid)',", MIG)
 
     def test_installningarna_registrerade_och_aterstallda(self):
         reg = json.loads((ROOT / "contracts/installningar.json").read_text(encoding="utf-8"))
@@ -119,6 +126,7 @@ class Migration341(unittest.TestCase):
     def test_aterstallningen_tar_bort_allt(self):
         for namn in set(skapade(MIG, "function")):
             self.assertRegex(ATER, r"drop function if exists %s\(" % namn)
+        self.assertIn("where kalla = 'halsa' and status in ('oppen', 'pagar');", ATER)
         for namn in set(skapade(MIG, "table")):
             self.assertIn("drop table if exists %s;" % namn, ATER)
         self.assertIn("drop view if exists zeus_halsa;", ATER)
@@ -158,11 +166,14 @@ class Migration341(unittest.TestCase):
         par = re.findall(r'^ "([a-z_0-9]+)": \("(.*)", "(.*)"\),$', block, re.M)
         self.assertGreaterEqual(len(par), 6)
         namn = re.search(r'^MUTATIONER="([^"]+)"$', PROV, re.M).group(1).split()
-        self.assertEqual(sorted(namn), sorted(p[0] for p in par))
+        listor = re.findall(r'^ "([a-z_0-9]+)": \[', block, re.M)
+        self.assertEqual(sorted(namn), sorted([p[0] for p in par] + listor))
         for p, gammal, _ in par:
             gammal = gammal.encode().decode("unicode_escape").encode("latin-1").decode("utf-8")
             self.assertEqual(MIG.count(gammal), 1, p)
-        for m in ("utan_felregeln", "utan_hjartslaget", "utan_stadningen_i_svepet", "utan_cockpit272", "stanger_aldrig", "utan_tak"):
+        for m in ("utan_felregeln", "utan_hjartslaget", "utan_stadningen_i_svepet", "utan_cockpit272", "stanger_aldrig", "utan_tak",
+                  "halsan_som_incident", "utredning269_utan_fall_b", "cockpit272_utan_kallor_ok", "nyckel_bara_nyckel",
+                  "bygg_samma_timme", "familj_lika_rott", "ja_verkstallt_raknas", "natt_utan_deadline"):
             self.assertIn(m, namn)
 
 

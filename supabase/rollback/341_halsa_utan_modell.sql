@@ -1,5 +1,5 @@
 -- Återställning av 341: svepet, vyn, reglerna, städningen, registret, loggen, självtestet och inställningarna tas
--- bort. Inga befintliga funktioner ändrades av 341, så inget behöver återställas. Ärenden (kalla halsa) och frågor som
+-- bort, och hälsans öppna ärenden stängs. Inga befintliga funktioner ändrades av 341, så inget behöver återställas. Stängda ärenden (kalla halsa) och frågor som
 -- 341 hann göra inaktuella står kvar som historik och öppnas inte igen. En inställning som ägaren har ändrat (varde
 -- skilt från standard) står kvar. En andra körning ändrar ingenting.
 
@@ -13,6 +13,12 @@ begin
   end if;
 end $cron341r$;
 
+-- Hälsans öppna ärenden stängs: ingen stänger dem annars (granskningen L4 på ee63d9d8).
+update zeus_arende
+   set status = 'stangd', stangd_at = now(), uppdaterad_at = now(),
+       utfall = '341 återställd: hälsan följer inte längre upp ärendet.'
+ where kalla = 'halsa' and status in ('oppen', 'pagar');
+
 drop function if exists zeus_selftest_halsa_341();
 drop view if exists zeus_halsa;
 drop function if exists zeus_halsa_kor(timestamptz);
@@ -23,6 +29,7 @@ drop function if exists zeus_fraga_giltig_cockpit272_341(uuid);
 drop function if exists zeus_fraga_giltig_nasta_steg_341(uuid);
 drop function if exists zeus_fraga_giltig_utredning269_341(uuid);
 drop function if exists zeus_fraga_giltig_nyckel_341(uuid);
+drop function if exists zeus_fraga_efter_nyckel_341(uuid);
 drop function if exists zeus_halsa_fynd(timestamptz);
 drop function if exists zeus_halsa_regel_natt(timestamptz);
 drop function if exists zeus_halsa_regel_fel(timestamptz);

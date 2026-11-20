@@ -11,7 +11,9 @@
 #    b. ett jobb som slutat köra (zeus-sjalvtester, senast lyckat för 50 timmar sedan) ger rött och ett ärende, och
 #       ärendet stängs när jobbet lyckas igen; ett friskt minutjobb är grönt;
 #    c. Cockpits fråga för #888 (bunden till en äldre head än den mergade, ärendet löst) blir inaktuell i svepet;
-#    d. inga ägarfrågor.
+#    d. inga ägarfrågor;
+#    e. 261:s utredningssvep (269:s version, och 340:s när den finns) startar inget för hälsans ärenden (arbete hos
+#       claude), men tar en incident hos zeus.
 # 3. Mutationer: varje försvagad variant (utan efterkontrollen) fångas av självtestet eller av reproduktionen.
 # 4. 339 och 340 före och efter 341, när de finns och deras spärrar godtar mallen.
 # Nattpasset (322, om det finns): sviten är med och grön.
@@ -48,7 +50,7 @@ avtryck() { $Q -At -d "$1" -c "select md5(coalesce((select string_agg(p.oid::reg
 # Befintliga funktioner (allt utom 341:s egna).
 befintliga() { $Q -At -d "$1" -c "select md5(string_agg(p.oid::regprocedure::text || '=' || md5(pg_get_functiondef(p.oid)), ',' order by p.oid::regprocedure::text))
   from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f'
-    and p.proname not like 'zeus\_halsa\_%' and p.proname not like 'zeus\_fraga\_giltig%'
+    and p.proname not like 'zeus\_halsa\_%' and p.proname not like 'zeus\_fraga\_giltig%' and p.proname <> 'zeus_fraga_efter_nyckel_341'
     and p.proname not in ('zeus_halsa_kor', 'zeus_fraga_stada', 'zeus_selftest_halsa_341')"; }
 sjalvtest() { $Q -At -d "$1" -c "select count(*) filter (where ok) || '/' || count(*) from zeus_selftest_halsa_341()" 2>/dev/null || echo fel; }
 svit() { $Q -At -d "$1" -c "select count(*) filter (where ok is true) || '/' || count(*) from $2()" 2>/dev/null || echo fel; }
@@ -76,16 +78,6 @@ mig "$DB" "$M341" || fel "341 en andra gång: $(tail -3 "$TMP/mig.err")"
 [ "$(befintliga "$DB")" = "$fore_bef" ] || fel "341 ändrade en befintlig funktion"
 [ "$(sjalvtest "$DB")" = "15/15" ] || fel "självtestet efter 341: $(sjalvtest "$DB")"
 echo "341: installerad två gånger, samma avtryck, inga befintliga funktioner ändrade, självtestet 15/15"
-# Nyckelfrågan kräver 335 (i drift sedan 2026-11-20). Saknar mallen 335 prövas grenen med en stubbe för 335:s startväg.
-STUBB335="create function public.zeus_kvitto_startvag_skriva_335(text) returns jsonb language sql as \$\$ select '{}'::jsonb \$\$"
-HAR335=$($Q -At -d "$DB" -c "select to_regprocedure('zeus_kvitto_startvag_skriva_335(text)') is not null")
-if [ "$HAR335" = f ]; then
-  kopia "$DB" "${DB}_s"
-  $Q -d "${DB}_s" -c "$STUBB335"
-  [ "$(sjalvtest "${DB}_s")" = "15/15" ] || fel "självtestet med 335:s startväg (stubbe): $(sjalvtest "${DB}_s")"
-  slang "${DB}_s"
-  echo "341: självtestet 15/15 också med 335:s startväg (stubbe; mallen saknar 335)"
-fi
 
 # ---------------------------------------------------------------- 2. reproduktionen
 # Kör i databasen $1. Skriver en rad per kontroll: "repro <namn> ok" eller "repro <namn> FEL <detalj>".
@@ -124,7 +116,7 @@ create temp table r1 as select zeus_halsa_kor(now()) as r;
 create temp table r2 as select zeus_halsa_kor(now()) as r;
 select 'repro deadlock_ett_arende ' || case when (select count(*) from zeus_arende where kalla = 'halsa' and signatur = 'halsa:fel:moln_begaran_fel') = 1
   and exists (select 1 from zeus_arende where kalla = 'halsa' and signatur = 'halsa:fel:moln_begaran_fel' and status = 'oppen' and antal = 2
-              and klass = 'incident' and ansvarig = 'claude' and beskrivning like 'Vad: 152 händelser moln_begaran_fel%')
+              and klass = 'arbete' and ansvarig = 'claude' and beskrivning like 'Vad: 152 händelser moln_begaran_fel%')
   then 'ok' else 'FEL ' || coalesce((select string_agg(status || ' ' || antal || ' ' || left(beskrivning, 60), '; ') from zeus_arende where kalla = 'halsa' and signatur = 'halsa:fel:moln_begaran_fel'), 'inget ärende') end;
 select 'repro jobb_slutat ' || case when exists (select 1 from zeus_arende where kalla = 'halsa' and signatur = 'halsa:hjarta:zeus-sjalvtester' and status = 'oppen')
   and not exists (select 1 from zeus_arende where kalla = 'halsa' and signatur in ('halsa:hjarta:zeus-moln-svep', 'halsa:hjarta:zeus-halsa-svep'))
@@ -136,6 +128,23 @@ select 'repro cockpit888 ' || case when (select status from zeus_agarbeslut wher
 select 'repro inga_agarfragor ' || case when (select count(*) from zeus_agarbeslut where status = 'vantar') <= (select n from fragor_fore)
   and not exists (select 1 from zeus_agarbeslut where skapad_at >= (select min(kord_at) from zeus_halsa_logg) and status = 'vantar')
   then 'ok' else 'FEL nya frågor' end;
+-- Granskningen B2: 261:s utredningssvep (driftens 269-version eller 340:s) startar inget för hälsans ärenden. En
+-- incident hos zeus är kontroll: den ska svepet ta (en utredning, eller ägaren när ingen modell finns).
+create temp table kontroll as select zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'prov_kontroll',
+  'signatur', 'prov341:kontroll', 'rubrik', 'Kontroll 341: incident hos zeus', 'ansvarig', 'zeus')) as id;
+create temp table svepfel (fel text);
+-- Äldst i kön, så att svepets tio platser (ordnade efter skapad_at) säkert når både kontrollen och hälsans ärenden.
+update zeus_arende set skapad_at = timestamptz '2000-01-01 00:00:00+00' where kalla in ('halsa', 'prov_kontroll') and status = 'oppen';
+do $s$ begin perform zeus_utredning_svep(); exception when others then insert into svepfel values (sqlerrm); end $s$;
+select 'repro utredning_tar_inte_halsan ' || case
+  when exists (select 1 from svepfel) then 'FEL svepet föll: ' || (select fel from svepfel limit 1)
+  when not (exists (select 1 from zeus_utredning u where u.arende_id = (select id from kontroll))
+            or (select ansvarig from zeus_arende where id = (select id from kontroll)) <> 'zeus') then 'FEL svepet tog inte kontrollen'
+  when exists (select 1 from zeus_utredning u join zeus_arende a on a.id = u.arende_id where a.kalla = 'halsa')
+    or exists (select 1 from zeus_arende a where a.kalla = 'halsa' and a.status in ('oppen', 'pagar') and (a.ansvarig <> 'claude' or a.klass <> 'arbete'))
+    or exists (select 1 from zeus_agarbeslut b join zeus_arende a on b.bunt = 'utredning269:' || a.id where a.kalla = 'halsa')
+    then 'FEL utredningen tog ett hälsoärende'
+  else 'ok' end;
 -- Händelserna upphör (de flyttas bakåt), jobbet lyckas igen.
 update agent_events set created_at = created_at - interval '7 hours' where event_type = 'moln_begaran_fel';
 insert into cron.job_run_details (jobid, status, start_time, end_time) values (3, 'succeeded', now(), now());
@@ -150,7 +159,7 @@ kopia "$DB" "${DB}_r"
 repro "${DB}_r" > "$TMP/repro.txt" 2>&1 || true
 slang "${DB}_r"
 cat "$TMP/repro.txt"
-[ "$(grep -c '^repro .* ok$' "$TMP/repro.txt")" = 6 ] || fel "reproduktionen är inte grön"
+[ "$(grep -c '^repro .* ok$' "$TMP/repro.txt")" = 7 ] || fel "reproduktionen är inte grön"
 # Före 341 (samma fixtur utan svepet): frågan för #888 står kvar som i drift.
 kopia "$BASE" "${DB}_f"
 $Q -At -d "${DB}_f" -c "select set_config('request.jwt.claims', '', false)" \
@@ -160,7 +169,7 @@ $Q -At -d "${DB}_f" -c "select set_config('request.jwt.claims', '', false)" \
 [ "$($Q -At -d "${DB}_f" -c "select status from zeus_agarbeslut where pr_nummer = 888")" = vantar ] || fel "fixturen före 341"
 [ "$($Q -At -d "${DB}_f" -c "select count(*) from pg_proc where proname like 'zeus\_halsa\_%' or proname = 'zeus_fraga_stada'")" = 0 ] || fel "mallen har redan 341"
 slang "${DB}_f"
-echo "341: reproduktionen 6/6 (före 341 finns inget svep eller städning, och frågan för #888 står kvar)"
+echo "341: reproduktionen 7/7 (före 341 finns inget svep eller städning, och frågan för #888 står kvar)"
 
 # ---------------------------------------------------------------- 3. mutationer
 # Varje rad: namn|python-ersättning (gammal text -> ny text). Efterkontrollen tas bort, så att varianten installeras.
@@ -183,13 +192,26 @@ M = {
  "nasta_steg_utan_uppdrag": ("   where t.status in ('pending', 'claimed', 'running', 'waiting_approval')\n     and (t.projekt_id", "   where false and t.status in ('pending', 'claimed', 'running', 'waiting_approval')\n     and (t.projekt_id"),
  "felande_regel_stanger": ("    if coalesce(a.regel, '') = any (v_felande) or a.regel is null then", "    if a.regel is null then"),
  "utan_nyckelproducent": ("  ('nyckel_utredning', 25, 'zeus_fraga_giltig_nyckel_341(uuid)',", "  ('nyckel_utredning', 25, 'zeus_fraga_giltig_utredning269_341(uuid)',"),
- "ny_arende_per_svep": ("        'klass', 'incident', 'kalla', 'halsa', 'signatur', f.signatur, 'ansvarig', 'claude',", "        'klass', 'incident', 'kalla', 'halsa', 'signatur', f.signatur || ':' || to_char(clock_timestamp(), 'US'), 'ansvarig', 'claude',"),
+ "halsan_som_incident": ("        'klass', 'arbete', 'kalla', 'halsa', 'signatur', f.signatur, 'ansvarig', 'claude',", "        'klass', 'incident', 'kalla', 'halsa', 'signatur', f.signatur, 'ansvarig', 'claude',"),
+ "utredning269_utan_fall_b": ("         and not (m.v_max > 0 and (select count(*) from zeus_utredning u where u.arende_id = a.id and u.status = 'misslyckad') >= m.v_max)\n", ""),
+ "cockpit272_utan_kallor_ok": ("                          and a.underlag ->> 'kallor_ok' = 'true' and a.underlag ->> 'pr_lage' = 'mergad'", "                          and a.underlag ->> 'pr_lage' = 'mergad'"),
+ "nyckel_bara_nyckel": [("       where r.eligible and zeus_utredning_anropbar(r.provider, r.model)) x", "       where (r.eligible or r.reason = 'fresh_role_receipt_missing') and zeus_utredning_anropbar(r.provider, r.model)) x"),
+                        ("        join lateral (select v.id from zeus_vaxel_log v join zeus_workspaces w on w.id = v.workspace_id\n                       where w.slug = 'zeus' and v.provider = r.provider", "        left join lateral (select v.id from zeus_vaxel_log v join zeus_workspaces w on w.id = v.workspace_id\n                       where w.slug = 'zeus' and v.provider = r.provider")],
+ "nyckel_utan_efter": ("  ('nyckel_utredning', 25, 'zeus_fraga_giltig_nyckel_341(uuid)', 'zeus_fraga_efter_nyckel_341(uuid)',", "  ('nyckel_utredning', 25, 'zeus_fraga_giltig_nyckel_341(uuid)', null,"),
+ "bygg_samma_timme": ("   where f.senast < p_nu - make_interval(hours => g.h)", "   where f.senast < p_nu + make_interval(hours => g.h)"),
+ "familj_lika_rott": ("   where cardinality(f.familjer) < g.n", "   where cardinality(f.familjer) <= g.n"),
+ "ja_verkstallt_raknas": ("    join zeus_agarbeslut b on b.status = 'ja' and", "    join zeus_agarbeslut b on b.status in ('ja', 'verkstalld') and"),
+ "natt_utan_deadline": ("      or (p.status = 'running' and p.deadline < p_nu)\n", ""),
+ "svepet_undantar_sig": ("     and not (j.jobname = 'zeus-halsa-svep' and j.senast_ok is null and j.senast >= p_nu - interval '2 hours')", "     and j.jobname is distinct from 'zeus-halsa-svep'"),
+ "ny_arende_per_svep": ("        'klass', 'arbete', 'kalla', 'halsa', 'signatur', f.signatur, 'ansvarig', 'claude',", "        'klass', 'arbete', 'kalla', 'halsa', 'signatur', f.signatur || ':' || to_char(clock_timestamp(), 'US'), 'ansvarig', 'claude',"),
 }
-gammal, ny = M[namn]
-assert s.count(gammal) == 1, (namn, s.count(gammal))
-open(dst, "w", encoding="utf-8").write(s.replace(gammal, ny))
+par = M[namn] if isinstance(M[namn], list) else [M[namn]]
+for gammal, ny in par:
+    assert s.count(gammal) == 1, (namn, s.count(gammal))
+    s = s.replace(gammal, ny)
+open(dst, "w", encoding="utf-8").write(s)
 PY
-MUTATIONER="utan_felregeln utan_hjartslaget utan_stadningen_i_svepet utan_cockpit272 stanger_aldrig utan_tak fel_troskel ett_intervall okant_schema_gront egna_arenden_raknas nasta_steg_utan_uppdrag felande_regel_stanger ny_arende_per_svep utan_nyckelproducent"
+MUTATIONER="utan_felregeln utan_hjartslaget utan_stadningen_i_svepet utan_cockpit272 stanger_aldrig utan_tak fel_troskel ett_intervall okant_schema_gront egna_arenden_raknas nasta_steg_utan_uppdrag felande_regel_stanger ny_arende_per_svep utan_nyckelproducent halsan_som_incident utredning269_utan_fall_b cockpit272_utan_kallor_ok nyckel_bara_nyckel nyckel_utan_efter bygg_samma_timme familj_lika_rott ja_verkstallt_raknas natt_utan_deadline svepet_undantar_sig"
 fangade=0; alla=0
 for m in $MUTATIONER; do
   alla=$((alla + 1))
@@ -198,14 +220,13 @@ for m in $MUTATIONER; do
   if ! mig "${DB}_m" "$TMP/mut.sql"; then
     echo "mutation $m: installerades inte ($(tail -1 "$TMP/mig.err"))"; slang "${DB}_m"; fel "mutationen $m ska gå att installera"
   fi
-  if [ "$HAR335" = f ] && [ "$m" = utan_nyckelproducent ]; then $Q -d "${DB}_m" -c "$STUBB335"; fi
   st=$(sjalvtest "${DB}_m")
   rp=$(repro "${DB}_m" 2>&1 | grep -c '^repro .* ok$' || true)
   slang "${DB}_m"
-  if [ "$st" != "15/15" ] || [ "$rp" != 6 ]; then
-    fangade=$((fangade + 1)); echo "mutation $m: fångas (självtestet $st, reproduktionen $rp/6)"
+  if [ "$st" != "15/15" ] || [ "$rp" != 7 ]; then
+    fangade=$((fangade + 1)); echo "mutation $m: fångas (självtestet $st, reproduktionen $rp/7)"
   else
-    echo "mutation $m: FÅNGAS INTE (självtestet $st, reproduktionen $rp/6)"
+    echo "mutation $m: FÅNGAS INTE (självtestet $st, reproduktionen $rp/7)"
   fi
 done
 echo "341: mutationer $fangade/$alla"
@@ -228,18 +249,18 @@ for f in "$M339" "$M340"; do
   kopia "$BASE" "${DB}_x"
   mig "${DB}_x" "$M341" || fel "341 före $nr"
   mig "${DB}_x" "$f" || fel "$nr efter 341: $(tail -3 "$TMP/mig.err")"
-  a=$(sjalvtest "${DB}_x"); b=$(svit "${DB}_x" "$st")
+  a=$(sjalvtest "${DB}_x"); b=$(svit "${DB}_x" "$st"); rp=$(repro "${DB}_x" 2>&1 | grep -c '^repro .* ok$' || true)
   slang "${DB}_x"
-  [ "$a" = "15/15" ] && [ "${b%/*}" = "${b#*/}" ] && [ "$b" != fel ] || fel "$nr efter 341: 341 $a, $st $b"
-  echo "341: med $nr före och efter, 341 15/15 och $st $b"
+  [ "$a" = "15/15" ] && [ "${b%/*}" = "${b#*/}" ] && [ "$b" != fel ] && [ "$rp" = 7 ] || fel "$nr efter 341: 341 $a, $st $b, reproduktionen $rp/7"
+  echo "341: med $nr före och efter, 341 15/15, $st $b och reproduktionen 7/7 (också utredningssvepet i $nr:s version)"
 done
 if [ -f "$M339" ] && [ -f "$M340" ]; then
   kopia "$BASE" "${DB}_x"
   if mig "${DB}_x" "$M339" && mig "${DB}_x" "$M340"; then
     mig "${DB}_x" "$M341" || fel "341 efter 339 och 340: $(tail -3 "$TMP/mig.err")"
     a=$(sjalvtest "${DB}_x"); repro "${DB}_x" > "$TMP/repro2.txt" 2>&1 || true
-    [ "$a" = "15/15" ] && [ "$(grep -c '^repro .* ok$' "$TMP/repro2.txt")" = 6 ] || fel "341 efter 339 och 340: $a, $(cat "$TMP/repro2.txt")"
-    echo "341: efter 339 och 340, självtestet 15/15 och reproduktionen 6/6"
+    [ "$a" = "15/15" ] && [ "$(grep -c '^repro .* ok$' "$TMP/repro2.txt")" = 7 ] || fel "341 efter 339 och 340: $a, $(cat "$TMP/repro2.txt")"
+    echo "341: efter 339 och 340, självtestet 15/15 och reproduktionen 7/7"
   else
     echo "341: 339 och 340 tillsammans godtar inte mallen; hoppas över"
   fi
