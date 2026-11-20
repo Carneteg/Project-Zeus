@@ -5,7 +5,7 @@ Mock/local stack. Not a commercial claim. Keyed LLM cost is separate (BK-C).
 ```json
 {
   "g2": "cost-baseline",
-  "port": 18151,
+  "port": 18816,
   "wallMs": 33,
   "fixtures": [
     {
@@ -18,7 +18,7 @@ Mock/local stack. Not a commercial claim. Keyed LLM cost is separate (BK-C).
       "id": "contrast-inventory",
       "kind": "contrast",
       "ok": true,
-      "ms": 2
+      "ms": 3
     }
   ],
   "ledger": {

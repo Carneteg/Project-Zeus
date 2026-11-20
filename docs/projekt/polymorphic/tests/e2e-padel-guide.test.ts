@@ -101,6 +101,16 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
     assert.equal(adminView.rows.length, 3);
     assert.equal(kundAView.rows.length, 2);
     assert.equal(kundBView.rows.length, 1);
+
+    // SSE persona switch (guide WS stand-in)
+    const streamRes = await fetch(`${baseUrl}/api/stream`, {
+      headers: { "x-persona": "admin", accept: "text/event-stream" },
+    });
+    assert.equal(streamRes.status, 200);
+    const sse = await streamRes.text();
+    assert.ok(sse.includes("LENS_PROJECTION"), "sse projection");
+    assert.ok(sse.includes("CACHE_FLUSH_REQUIRED"), "sse flush");
+    assert.ok(sse.includes('"streamGeneration":2'), "generation bump");
   });
 
   it("4. StateMachine-vakt blockerar direkt SET men tillåter transition", async () => {

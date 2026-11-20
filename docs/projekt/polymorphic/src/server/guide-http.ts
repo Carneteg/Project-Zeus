@@ -13,7 +13,15 @@ import {
   PADEL_SEED_NODES,
   rainDiscountPatch,
 } from "../g1/padel-fixture";
+import {
+  emptyTelemetry,
+  intentShouldClarify,
+  lockDna,
+  padelClarifyEnvelope,
+  readyEnvelope,
+} from "./single-genesis";
 import type { ApiContext } from "./http-api";
+import { LensQueryService } from "../runtime-server/lens-query";
 
 type Send = (res: ServerResponse, status: number, body: unknown) => void;
 type ReadBody = (req: IncomingMessage) => Promise<string>;
@@ -90,49 +98,69 @@ export async function handleGuideRoutes(args: {
       });
       return true;
     }
+    const prompt = String(body.prompt ?? body.input ?? "");
     const answers = body.answeredPreferences as Record<string, string> | undefined;
-    if (!answers || Object.keys(answers).length < 3) {
+    if (intentShouldClarify(prompt, answers)) {
       send(res, 200, {
-        envelope: {
-          status: "CLARIFYING",
-          domainDetected: "Facility_Booking",
-          explanationToUser: "Innan jag projicerar padelhallen behöver jag 3 snabba val:",
-          questions: [
-            {
-              id: "q_lens",
-              question: "Vilken huvudvy?",
-              mappedAtom: "#Lens",
-              options: ["Grid", "Timeline"],
-            },
-            {
-              id: "q_pay",
-              question: "Betalning?",
-              mappedAtom: "Atom.Finance",
-              options: ["Swish", "Fortnox MCP"],
-            },
-            {
-              id: "q_rules",
-              question: "Väderregler?",
-              mappedAtom: "!Pulse",
-              options: ["Ja", "Nej"],
-            },
-          ],
-        },
-        telemetry: { tLlmMs: 0, linesOfCodeGenerated: 0 },
+        envelope: padelClarifyEnvelope(prompt),
+        telemetry: emptyTelemetry(),
       });
       return true;
     }
-    ctx.plane.forceSetDna(PADEL_DNA_V1, 1);
+    const lockedDna = lockDna(PADEL_DNA_V1);
+    ctx.plane.forceSetDna(lockedDna, 1);
     seedPadelGraph(ctx);
     send(res, 200, {
-      envelope: {
-        status: "READY_TO_PROJECT",
-        domainDetected: "Facility_Booking",
-        explanationToUser: "Projicerar Kungsängen Padel Arena.",
-        dnaWorkspace: PADEL_DNA_V1,
-      },
-      telemetry: { tLlmMs: 0, linesOfCodeGenerated: 0 },
+      envelope: readyEnvelope(lockedDna, prompt),
+      telemetry: emptyTelemetry(),
     });
+    return true;
+  }
+
+  // SSE stand-in for guide WebSocket lens stream (no `ws` dependency)
+  if (
+    (url.pathname === `/workspaces/${ws}/stream` || url.pathname === "/api/stream") &&
+    method === "GET"
+  ) {
+    const persona = personaKey(req);
+    res.writeHead(200, {
+      "content-type": "text/event-stream; charset=utf-8",
+      "cache-control": "no-cache",
+      connection: "keep-alive",
+      "access-control-allow-origin": "*",
+    });
+    const dna = ctx.plane.getActiveRevision().dna;
+    const lens = dna.lenses[0];
+    const pushLens = (p: string, gen: number) => {
+      if (!lens) return;
+      const svc = new LensQueryService(ctx.graph, (node) =>
+        authorizeNode(ctx, p, node.id, node.entityId),
+      );
+      const view = svc.query({
+        lens,
+        streamGeneration: gen,
+        activeStreamGeneration: gen,
+      });
+      res.write(
+        `data: ${JSON.stringify({
+          type: "LENS_PROJECTION",
+          persona: p,
+          streamGeneration: gen,
+          projection: {
+            rows: view.nodes.map((n) => ({
+              nodeId: n.nodeId,
+              properties: n.properties,
+            })),
+          },
+        })}\n\n`,
+      );
+    };
+    pushLens(persona, 1);
+    res.write(
+      `data: ${JSON.stringify({ type: "CACHE_FLUSH_REQUIRED", streamGeneration: 2 })}\n\n`,
+    );
+    pushLens("kund_a", 2);
+    res.end();
     return true;
   }
 
