@@ -48,6 +48,8 @@
 --                    byggs, en order eller plan har lagts efter frågan, en molnkörning är begärd), eller inte längre
 --                    är aktivt. 339:s zeus_stopp_nasta_steg_inaktuell_339 gör samma fråga inaktuell när 339 tar ett
 --                    stopp; 341 rör inte 339 och den som kommer först avslutar frågan.
+--      nyckel_utredning  261/269:s nyckelfråga (kategori nyckel) när 335 är installerad och arbetsytan zeus har en
+--                    fungerande nyckel för en skrivleverantör: 335 kör då kontrollprov, och ingen nyckel behövs.
 --      utredning269  en utredningsfråga (bunt utredning269:<ärende>) när ärendet är avslutat, borta eller inte
 --                    längre ligger hos ägaren (335 flyttar sådana ärenden till Claude). 309 gör samma sak för
 --                    beteendevaktens ärenden.
@@ -598,11 +600,34 @@ returns text language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function zeus_fraga_giltig_utredning269_341(uuid) from public, anon, authenticated, service_role;
 
+-- 261/269:s nyckelfråga ("Behöver ägaren (261, nyckel): ingen modell kan anropas för utredningen i arbetsytan zeus.
+-- Lägg till en nyckel.", kategori nyckel, bunt utredning269:<ärende>) gäller inte längre när 335 är installerad och
+-- arbetsytan zeus har en aktiv nyckel i status fungerar för en leverantör som står i routningen för skriva, är tillåten i
+-- arbetsytan och har en adapter: då lägger 335 kontrollprov för modeller utan färskt kvitto, och ingen nyckel behöver
+-- läggas till. 335 städar inte frågor som redan ställts (8 väntande i drift 2026-11-20 07:10 UTC).
+create or replace function zeus_fraga_giltig_nyckel_341(p_fraga uuid)
+returns text language sql stable security definer set search_path = public as $$
+  select 'En aktiv nyckel finns för skriva i arbetsytan zeus (' || string_agg(distinct s.kind, ', ' order by s.kind)
+         || ', status fungerar), och 335 lägger kontrollprov för modeller utan färskt kvitto; '
+         || 'ingen nyckel behöver läggas till.'
+    from zeus_agarbeslut q
+    join zeus_workspaces w on w.slug = 'zeus'
+    join zeus_secrets s on s.workspace_id = w.id and s.aktiv and s.status = 'fungerar'
+   where q.id = p_fraga and q.kategori = 'nyckel' and q.bunt like 'utredning269:%'
+     and to_regprocedure('zeus_kvitto_startvag_skriva_335(text)') is not null
+     and s.kind = any (w.tillatna_leverantorer) and s.kind = any (zeus_vaxel_implementerade())
+     and exists (select 1 from zeus_routing r where r.klass = 'skriva' and r.provider = s.kind)
+  having count(*) > 0
+$$;
+revoke all on function zeus_fraga_giltig_nyckel_341(uuid) from public, anon, authenticated, service_role;
+
 insert into zeus_fraga_giltighet (producent, ordning, funktion, beskrivning) values
   ('cockpit272', 10, 'zeus_fraga_giltig_cockpit272_341(uuid)',
    'Cockpits fråga om skyddad merge gäller tills Cockpits verifierade läsning visar att PR:en är mergad eller stängd (341).'),
   ('stoppvakt_nasta_steg', 20, 'zeus_fraga_giltig_nasta_steg_341(uuid)',
    'Stoppvaktens "Projektet har inget nästa steg" gäller tills projektet rör sig eller inte längre är aktivt (341).'),
+  ('nyckel_utredning', 25, 'zeus_fraga_giltig_nyckel_341(uuid)',
+   'En utredningsfråga om att lägga till en nyckel gäller tills arbetsytan zeus har en fungerande nyckel för skriva och 335 kör kontrollprov (341).'),
   ('utredning269', 30, 'zeus_fraga_giltig_utredning269_341(uuid)',
    'En utredningsfråga gäller så länge ärendet är öppet och ligger hos ägaren (341).')
 on conflict (producent) do nothing;
@@ -757,7 +782,7 @@ language plpgsql set search_path = public as $$
 declare
   agare text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
   namn text[] := array[
-    '1. rättigheter: ingen API-roll kör hälsan eller självtestet, svepet och städningen bara service_role, vyn bara service_role, registret har tre producenter',
+    '1. rättigheter: ingen API-roll kör hälsan eller självtestet, svepet och städningen bara service_role, vyn bara service_role, registret har fyra producenter',
     '2. cron-scheman: de som används i drift tolkas rätt, okända ger null',
     '3. fel: 152 deadlock-händelser på sex timmar är rött med antal 152, 10 är grönt och 11 rött, och utan nya händelser är regeln grön sju timmar senare',
     '4. hjärtslag: ett jobb inom två intervall (minst fem minuter) är grönt; äldre, aldrig lyckat, okänt schema och oläsbart cron är rött; inaktivt jobb och svepet självt räknas inte',
@@ -770,7 +795,7 @@ declare
     '11. svepet: taket på nya ärenden och nödstoppet',
     '12. städning cockpit272: en mergad PR:s fråga för en äldre head blir inaktuell, en öppen PR:s och en med oläst underlag står kvar, ett ja rörs inte',
     '13. städning nästa steg: frågan står kvar när projektet står still och blir inaktuell när ett uppdrag väntar eller projektet pausas',
-    '14. städning utredning269: frågan står kvar när ärendet är öppet hos ägaren och blir inaktuell när ärendet är löst eller ligger hos Claude',
+    '14. städning utredning269: frågan står kvar när ärendet är öppet hos ägaren och blir inaktuell när ärendet är löst eller ligger hos Claude; en nyckelfråga blir inaktuell när zeus har en fungerande skrivnyckel och 335 finns, annars står den kvar',
     '15. registret: en giltighetsfunktion med fel signatur nekas, en producent som felar loggas och stoppar inte de andra'];
   fel text[] := array_fill(null::text, array[15]);
   i int;
@@ -812,7 +837,7 @@ begin
        or has_table_privilege('service_role', 'zeus_fraga_giltighet', 'select') then
       fel[1] := 'vyn eller tabellerna har fel rättigheter';
     elsif (select array_agg(producent order by ordning) from zeus_fraga_giltighet where aktiv)
-          is distinct from array['cockpit272', 'stoppvakt_nasta_steg', 'utredning269'] then
+          is distinct from array['cockpit272', 'stoppvakt_nasta_steg', 'nyckel_utredning', 'utredning269'] then
       fel[1] := 'registret: ' || coalesce((select string_agg(producent, ',' order by ordning) from zeus_fraga_giltighet), 'tomt');
     elsif (select count(*) from zeus_halsa_regelnamn() u) <> 1 or cardinality(zeus_halsa_regelnamn()) <> 7 then
       fel[1] := 'reglerna är inte sju';
@@ -1220,7 +1245,7 @@ begin
       'rubrik', 'Självtest 341: utredning', 'ansvarig', 'agaren'));
     insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, status, bunt, kategori)
     values ('ovrigt', 'Utredning behöver ditt beslut: självtest 341', 'Ärende ' || a || '. Prov för 341.', 'Ditt beslut sparas.',
-            'Inget händer.', 'zeus', 'vantar', 'utredning269:' || a, 'nyckel')
+            'Inget händer.', 'zeus', 'vantar', 'utredning269:' || a, 'riktning')
     returning id into q;
     r := zeus_fraga_stada(500);
     if (select status from zeus_agarbeslut where id = q) <> 'vantar' then
@@ -1243,6 +1268,35 @@ begin
     r := zeus_fraga_stada(500);
     if fel[14] is null and (select resultat from zeus_agarbeslut where id = q2) not like 'Inaktuell (341, utredning269): Ärendet är avslutat (lost: Löst i självtest 341.)%' then
       fel[14] := 'ett löst ärende: ' || coalesce((select status || ' ' || coalesce(resultat, '') from zeus_agarbeslut where id = q2), '');
+    end if;
+    -- Nyckelfrågan (335 i drift 2026-11-20): ärendet öppet hos ägaren, kategori nyckel.
+    a := zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'selftest_halsa', 'signatur', 'prov341:nyckel',
+      'rubrik', 'Självtest 341: nyckel', 'ansvarig', 'agaren'));
+    insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, status, bunt, kategori)
+    values ('ovrigt', 'Utredning behöver ditt beslut: självtest 341 nyckel', 'Ärende ' || a || '. Prov för 341.', 'Ditt beslut sparas.',
+            'Inget händer.', 'zeus', 'vantar', 'utredning269:' || a, 'nyckel')
+    returning id into q3;
+    -- Utan fungerande skrivnyckel i zeus står frågan kvar.
+    perform set_config('zeus.secret_fn', '1', true);
+    update zeus_secrets set status = 'fel_nyckel'
+     where workspace_id = (select id from zeus_workspaces where slug = 'zeus') and aktiv and status = 'fungerar'
+       and kind in (select provider from zeus_routing where klass = 'skriva');
+    r := zeus_fraga_stada(500);
+    if fel[14] is null and (select status from zeus_agarbeslut where id = q3) <> 'vantar' then
+      fel[14] := 'en nyckelfråga blev inaktuell utan fungerande skrivnyckel';
+    end if;
+    -- Med en fungerande skrivnyckel: inaktuell om 335 finns, annars kvar.
+    insert into zeus_secrets (grupp_id, workspace_id, kind, label, vault_secret_id, last4, status)
+    select gen_random_uuid(), w.id, 'anthropic', 'selftest 341', gen_random_uuid(), 'xxxx', 'fungerar'
+      from zeus_workspaces w where w.slug = 'zeus';
+    perform set_config('zeus.secret_fn', '', true);
+    r := zeus_fraga_stada(500);
+    if fel[14] is null and to_regprocedure('zeus_kvitto_startvag_skriva_335(text)') is not null
+       and (select resultat from zeus_agarbeslut where id = q3) not like 'Inaktuell (341, nyckel_utredning): En aktiv nyckel finns för skriva i arbetsytan zeus (%anthropic%' then
+      fel[14] := 'en nyckelfråga med fungerande nyckel och 335: ' || coalesce((select status || ' ' || coalesce(resultat, '') from zeus_agarbeslut where id = q3), '');
+    elsif fel[14] is null and to_regprocedure('zeus_kvitto_startvag_skriva_335(text)') is null
+       and (select status from zeus_agarbeslut where id = q3) <> 'vantar' then
+      fel[14] := 'en nyckelfråga blev inaktuell fast 335 saknas';
     end if;
     raise exception '%', rulla;
   exception when others then if sqlerrm <> rulla then fel[14] := coalesce(fel[14], sqlerrm); end if;

@@ -93,6 +93,7 @@ class Migration341(unittest.TestCase):
     def test_stadningen_och_registret(self):
         for producent, fn in (("cockpit272", "zeus_fraga_giltig_cockpit272_341(uuid)"),
                               ("stoppvakt_nasta_steg", "zeus_fraga_giltig_nasta_steg_341(uuid)"),
+                              ("nyckel_utredning", "zeus_fraga_giltig_nyckel_341(uuid)"),
                               ("utredning269", "zeus_fraga_giltig_utredning269_341(uuid)")):
             self.assertRegex(MIG, r"\('%s', [0-9]+, '%s'," % (producent, re.escape(fn)))
         stada = MIG[MIG.index("create or replace function zeus_fraga_stada("):]
@@ -102,6 +103,9 @@ class Migration341(unittest.TestCase):
         cp = MIG[MIG.index("create or replace function zeus_fraga_giltig_cockpit272_341"):MIG.index("revoke all on function zeus_fraga_giltig_cockpit272_341")]
         self.assertIn("a.underlag ->> 'kallor_ok' = 'true' and a.underlag ->> 'pr_lage' = 'mergad'", cp)
         self.assertNotIn("http", cp)
+        ny = MIG[MIG.index("create or replace function zeus_fraga_giltig_nyckel_341"):MIG.index("revoke all on function zeus_fraga_giltig_nyckel_341")]
+        self.assertIn("to_regprocedure('zeus_kvitto_startvag_skriva_335(text)') is not null", ny)
+        self.assertIn("s.aktiv and s.status = 'fungerar'", ny)
 
     def test_installningarna_registrerade_och_aterstallda(self):
         reg = json.loads((ROOT / "contracts/installningar.json").read_text(encoding="utf-8"))
@@ -132,7 +136,7 @@ class Migration341(unittest.TestCase):
         self.assertEqual(ip.SELFTEST_UPPSKJUTNA[-1], MIG_NAMN)
         self.assertIn('if [ "$(basename "$f")" = "341_halsa_utan_modell.sql" ]; then m341="$f"; continue; fi', KEDJA)
         sista = KEDJA[KEDJA.rindex("# 341: hälsa utan modell"):]
-        self.assertIn('elif ! sh "$DIR/halsa_341.sh" "$DB"; then echo "prov 341 misslyckades" >&2; fail=1; fi\nexit $fail\n', sista)
+        self.assertIn('elif ! sh "$DIR/halsa_341.sh" "$DB" "$m299" "$m319" "$m320" "$m322"; then echo "prov 341 misslyckades" >&2; fail=1; fi\nexit $fail\n', sista)
         legacy = (ROOT / "docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py").read_text(encoding="utf-8")
         real = (ROOT / "docs/reviews/nightly-isolation-2026-11-15/real_suite_probe.py").read_text(encoding="utf-8")
         self.assertRegex(legacy, r"deferred = \([0-9, ]*, 341\)")

@@ -1,6 +1,8 @@
 #!/bin/sh
 # 341: hälsa utan modell. Bara kastbara lokala databaser (zeus_selftest*). Inga nycklar, inga anrop utåt.
 # $1 kedjans databas (mall, utan 341): selftest.sh-kedjan eller en driftlik bas (scripts/isolerat_prov.bas_ordning).
+# $2-$5 (frivilliga) 299, 319, 320 och 322: selftest.sh-kedjan har 322 bara i kastbara kopior, så när mallen saknar
+# zeus_natt läggs de fyra på en egen kopia först, som i drift (tests/db/natt_isolering_322.sh gör likadant).
 # ZEUS_341_M339 och ZEUS_341_M340 pekar på 339:s och 340:s migrationer om de inte ligger i repot.
 # 1. 341 två gånger: samma avtryck, självtestet 15/15, och ingen befintlig funktion ändras.
 # 2. Reproduktionen (driftens läge 2026-11-20) i en kopia med riktiga cron-tabeller:
@@ -27,7 +29,7 @@ M340=${ZEUS_341_M340:-$REPO/supabase/migrations/340_utredning_markering.sql}
 TMP=$(mktemp -d)
 KOPIOR=""
 cleanup() {
-  for d in "$DB" $KOPIOR; do dropdb --if-exists -- "$d" >/dev/null 2>&1 || true; done
+  for d in "$DB" $KOPIOR "${DB}_bas"; do dropdb --if-exists -- "$d" >/dev/null 2>&1 || true; done
   rm -rf "$TMP"
 }
 trap cleanup EXIT
@@ -39,7 +41,7 @@ mig() { sed 's/^create extension if not exists pg_cron;/-- pg_cron (stubb)/' "$2
 # Alla funktioner, vyer, tabeller och 341:s inställningar i public (och zeus_natt), som ett avtryck.
 avtryck() { $Q -At -d "$1" -c "select md5(coalesce((select string_agg(p.oid::regprocedure::text || '=' || md5(pg_get_functiondef(p.oid))
       || '|' || coalesce(p.proacl::text, ''), ',' order by p.oid::regprocedure::text)
-    from pg_proc p where p.pronamespace in ('public'::regnamespace, 'zeus_natt'::regnamespace) and p.prokind = 'f'), '')
+    from pg_proc p where p.pronamespace in ('public'::regnamespace, coalesce(to_regnamespace('zeus_natt'), 'public'::regnamespace)) and p.prokind = 'f'), '')
   || coalesce((select string_agg(c.relname || ':' || c.relkind::text || ':' || coalesce(c.relacl::text, ''), ',' order by c.relname)
     from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v')), '')
   || coalesce((select string_agg(nyckel || '=' || varde::text, ',' order by nyckel) from zeus_installningar where nyckel like 'halsa.%'), ''))"; }
@@ -51,8 +53,18 @@ befintliga() { $Q -At -d "$1" -c "select md5(string_agg(p.oid::regprocedure::tex
 sjalvtest() { $Q -At -d "$1" -c "select count(*) filter (where ok) || '/' || count(*) from zeus_selftest_halsa_341()" 2>/dev/null || echo fel; }
 svit() { $Q -At -d "$1" -c "select count(*) filter (where ok is true) || '/' || count(*) from $2()" 2>/dev/null || echo fel; }
 
-kopia "$BASE" "$DB"
 for f in "$M341" "$A341"; do [ -f "$f" ] || fel "saknas: $f"; done
+# Mallen utan 322: 299, 319, 320 och 322 på en egen kopia, som blir mallen för resten av provet.
+if [ "$($Q -At -d "$BASE" -c "select to_regnamespace('zeus_natt') is null")" = t ]; then
+  [ "$#" -ge 5 ] || fel "mallen saknar 322 (zeus_natt); ange 299, 319, 320 och 322"
+  kopia "$BASE" "${DB}_bas"
+  for f in "$2" "$3" "$4" "$5"; do
+    mig "${DB}_bas" "$f" || fel "$(basename "$f") på mallen: $(tail -3 "$TMP/mig.err")"
+  done
+  BASE="${DB}_bas"
+  echo "341: mallen saknade 322; 299, 319, 320 och 322 lagda på en kopia"
+fi
+kopia "$BASE" "$DB"
 fore=$(avtryck "$DB")
 fore_bef=$(befintliga "$DB")
 
@@ -64,6 +76,16 @@ mig "$DB" "$M341" || fel "341 en andra gång: $(tail -3 "$TMP/mig.err")"
 [ "$(befintliga "$DB")" = "$fore_bef" ] || fel "341 ändrade en befintlig funktion"
 [ "$(sjalvtest "$DB")" = "15/15" ] || fel "självtestet efter 341: $(sjalvtest "$DB")"
 echo "341: installerad två gånger, samma avtryck, inga befintliga funktioner ändrade, självtestet 15/15"
+# Nyckelfrågan kräver 335 (i drift sedan 2026-11-20). Saknar mallen 335 prövas grenen med en stubbe för 335:s startväg.
+STUBB335="create function public.zeus_kvitto_startvag_skriva_335(text) returns jsonb language sql as \$\$ select '{}'::jsonb \$\$"
+HAR335=$($Q -At -d "$DB" -c "select to_regprocedure('zeus_kvitto_startvag_skriva_335(text)') is not null")
+if [ "$HAR335" = f ]; then
+  kopia "$DB" "${DB}_s"
+  $Q -d "${DB}_s" -c "$STUBB335"
+  [ "$(sjalvtest "${DB}_s")" = "15/15" ] || fel "självtestet med 335:s startväg (stubbe): $(sjalvtest "${DB}_s")"
+  slang "${DB}_s"
+  echo "341: självtestet 15/15 också med 335:s startväg (stubbe; mallen saknar 335)"
+fi
 
 # ---------------------------------------------------------------- 2. reproduktionen
 # Kör i databasen $1. Skriver en rad per kontroll: "repro <namn> ok" eller "repro <namn> FEL <detalj>".
@@ -160,13 +182,14 @@ M = {
  "egna_arenden_raknas": ("and a.ansvarig in ('claude', 'codex', 'cursor') and a.kalla <> 'halsa'", "and a.ansvarig in ('claude', 'codex', 'cursor')"),
  "nasta_steg_utan_uppdrag": ("   where t.status in ('pending', 'claimed', 'running', 'waiting_approval')\n     and (t.projekt_id", "   where false and t.status in ('pending', 'claimed', 'running', 'waiting_approval')\n     and (t.projekt_id"),
  "felande_regel_stanger": ("    if coalesce(a.regel, '') = any (v_felande) or a.regel is null then", "    if a.regel is null then"),
+ "utan_nyckelproducent": ("  ('nyckel_utredning', 25, 'zeus_fraga_giltig_nyckel_341(uuid)',", "  ('nyckel_utredning', 25, 'zeus_fraga_giltig_utredning269_341(uuid)',"),
  "ny_arende_per_svep": ("        'klass', 'incident', 'kalla', 'halsa', 'signatur', f.signatur, 'ansvarig', 'claude',", "        'klass', 'incident', 'kalla', 'halsa', 'signatur', f.signatur || ':' || to_char(clock_timestamp(), 'US'), 'ansvarig', 'claude',"),
 }
 gammal, ny = M[namn]
 assert s.count(gammal) == 1, (namn, s.count(gammal))
 open(dst, "w", encoding="utf-8").write(s.replace(gammal, ny))
 PY
-MUTATIONER="utan_felregeln utan_hjartslaget utan_stadningen_i_svepet utan_cockpit272 stanger_aldrig utan_tak fel_troskel ett_intervall okant_schema_gront egna_arenden_raknas nasta_steg_utan_uppdrag felande_regel_stanger ny_arende_per_svep"
+MUTATIONER="utan_felregeln utan_hjartslaget utan_stadningen_i_svepet utan_cockpit272 stanger_aldrig utan_tak fel_troskel ett_intervall okant_schema_gront egna_arenden_raknas nasta_steg_utan_uppdrag felande_regel_stanger ny_arende_per_svep utan_nyckelproducent"
 fangade=0; alla=0
 for m in $MUTATIONER; do
   alla=$((alla + 1))
@@ -175,6 +198,7 @@ for m in $MUTATIONER; do
   if ! mig "${DB}_m" "$TMP/mut.sql"; then
     echo "mutation $m: installerades inte ($(tail -1 "$TMP/mig.err"))"; slang "${DB}_m"; fel "mutationen $m ska gå att installera"
   fi
+  if [ "$HAR335" = f ] && [ "$m" = utan_nyckelproducent ]; then $Q -d "${DB}_m" -c "$STUBB335"; fi
   st=$(sjalvtest "${DB}_m")
   rp=$(repro "${DB}_m" 2>&1 | grep -c '^repro .* ok$' || true)
   slang "${DB}_m"

@@ -22,6 +22,7 @@ drop function if exists zeus_fraga_giltighet_kontroll_341();
 drop function if exists zeus_fraga_giltig_cockpit272_341(uuid);
 drop function if exists zeus_fraga_giltig_nasta_steg_341(uuid);
 drop function if exists zeus_fraga_giltig_utredning269_341(uuid);
+drop function if exists zeus_fraga_giltig_nyckel_341(uuid);
 drop function if exists zeus_halsa_fynd(timestamptz);
 drop function if exists zeus_halsa_regel_natt(timestamptz);
 drop function if exists zeus_halsa_regel_fel(timestamptz);

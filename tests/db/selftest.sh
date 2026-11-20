@@ -2226,7 +2226,8 @@ elif ! sh "$DIR/kort_startunderlag_332.sh" "$DB"; then echo "prov 332 misslyckad
 # självtestet 15/15 och inga befintliga funktioner ändrade, reproduktionen (152 deadlock ger ett ärende som stängs när de
 # upphör, ett jobb som slutat köra ger rött, Cockpits fråga för en mergad PR blir inaktuell, inga ägarfrågor),
 # mutationer, 339 och 340 före och efter när de finns, nattpasset om 322 finns, återställningen, återställningen igen och
-# 341 igen (tests/db/halsa_341.sh).
+# 341 igen (tests/db/halsa_341.sh). Kedjans databas har 322 bara i kopior, så 299, 319, 320 och 322 läggs på provets kopia.
 if [ -z "$m341" ]; then echo "341 saknas i kedjan" >&2; fail=1
-elif ! sh "$DIR/halsa_341.sh" "$DB"; then echo "prov 341 misslyckades" >&2; fail=1; fi
+elif [ -z "$m299" ] || [ -z "$m319" ] || [ -z "$m320" ] || [ -z "$m322" ]; then echo "299, 319, 320 eller 322 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/halsa_341.sh" "$DB" "$m299" "$m319" "$m320" "$m322"; then echo "prov 341 misslyckades" >&2; fail=1; fi
 exit $fail
