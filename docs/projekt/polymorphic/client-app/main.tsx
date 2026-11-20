@@ -269,6 +269,20 @@ function App() {
         >
           Graph store
         </button>
+        <button
+          type="button"
+          className="ghost"
+          disabled={pending}
+          onClick={() =>
+            run("checkpoint", async () => {
+              await call(`/workspaces/${WS}/durable/checkpoint`, {
+                method: "POST",
+              });
+            })
+          }
+        >
+          Checkpoint
+        </button>
       </div>
       <pre>{out}</pre>
     </main>
