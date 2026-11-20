@@ -8,11 +8,12 @@ MVP byggs **inte** i Hercules.
 ## Läsordning (obligatorisk)
 
 1. [CLAUDE.md](CLAUDE.md) — arkitektur- och säkerhetsinvarianter (P0–P12)
-2. [src/schema/dna-schema.ts](src/schema/dna-schema.ts) — kanoniskt DNA/patch-schema v2.0.0
-3. [Polymorphic_AI_Engine_Masterdokument.md](Polymorphic_AI_Engine_Masterdokument.md)
-4. [Polymorphic_AI_Engine_Granskningslogg.md](Polymorphic_AI_Engine_Granskningslogg.md)
-5. [Polymorphic_AI_Engine_Luckstangning_och_Bevisplan.md](Polymorphic_AI_Engine_Luckstangning_och_Bevisplan.md)
-6. [Polymorphic_AI_Engine_Granskningslogg_Luckstangning.md](Polymorphic_AI_Engine_Granskningslogg_Luckstangning.md)
+2. [CURSOR_MASTER_BUILD_GUIDE.md](CURSOR_MASTER_BUILD_GUIDE.md) — mål, byggstenar, filkarta och roadmap (v2.0.0)
+3. [src/schema/dna-schema.ts](src/schema/dna-schema.ts) — kanoniskt DNA/patch-schema v2.0.0
+4. [Polymorphic_AI_Engine_Masterdokument.md](Polymorphic_AI_Engine_Masterdokument.md)
+5. [Polymorphic_AI_Engine_Granskningslogg.md](Polymorphic_AI_Engine_Granskningslogg.md)
+6. [Polymorphic_AI_Engine_Luckstangning_och_Bevisplan.md](Polymorphic_AI_Engine_Luckstangning_och_Bevisplan.md)
+7. [Polymorphic_AI_Engine_Granskningslogg_Luckstangning.md](Polymorphic_AI_Engine_Granskningslogg_Luckstangning.md)
 
 ## Läge
 
