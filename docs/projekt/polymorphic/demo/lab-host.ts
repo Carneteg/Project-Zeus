@@ -2,8 +2,10 @@
  * Demo Lab auth gateway — single place that applies node + property authz
  * before anything reaches the UI. Seats stay module-private (not on window).
  *
- * This is still an in-browser sample lab: mutations do not leave the tab.
- * Production Polymorphic must enforce the same checks on the server.
+ * Sample lab only: no mid-session privilege escalation. Persona switch uses
+ * the *current* principal's capabilities (AT-23). To get Admin again after
+ * switching to Kund, use bootstrapSampleSession("Admin") which starts a
+ * new sample session (same as a reload), not an elevated switch.
  */
 import {
   authorizeAndFilterNodes,
@@ -32,13 +34,35 @@ export function listSeatLabels(): DemoPersona[] {
   return seats.map((s) => s.persona);
 }
 
+/** Start with Admin so demo:persona_switch is available without escalation. */
 export function initialPrincipal(): Principal {
-  // Least-privilege default for first paint; UI can switch to Admin lab seat.
-  return structuredClone(seats.find((s) => s.persona === "Kund_B")!.principal);
+  return structuredClone(seats.find((s) => s.persona === "Admin")!.principal);
 }
 
-export function adminSeatPrincipal(): Principal {
-  return structuredClone(seats.find((s) => s.persona === "Admin")!.principal);
+/**
+ * Bootstrap a fresh sample seat (reload semantics). Not a privilege-escalating
+ * switch — does not carry over the previous session's rights.
+ */
+export function bootstrapSampleSession(
+  persona: DemoPersona,
+  newSessionId: string,
+): Principal {
+  const seat = seats.find((s) => s.persona === persona);
+  if (!seat) {
+    throw new Error(`No sample seat for ${persona}`);
+  }
+  return {
+    subject: seat.principal.subject,
+    tenantId: seat.principal.tenantId,
+    sessionId: newSessionId,
+    streamGeneration: 1,
+    memberships: seat.principal.memberships.map((m) => ({
+      ...m,
+      roleIds: [...m.roleIds],
+      subjectNodeIds: m.subjectNodeIds ? [...m.subjectNodeIds] : undefined,
+      persona,
+    })),
+  };
 }
 
 export function authWorkspace() {
@@ -56,17 +80,20 @@ export function principalCaps(principal: Principal) {
   return resolveCapabilities(m?.roleIds ?? [], ROLES);
 }
 
+/**
+ * AT-23 persona switch — only if *current* holds demo:persona_switch.
+ * Never substitutes another bundled principal to escalate.
+ */
 export function switchDemoPersona(
   current: Principal,
   target: DemoPersona,
   newSessionId: string,
 ): { ok: true; principal: Principal; streamGeneration: number } | { ok: false; code?: string } {
-  const actorCaps = principalCaps(current);
-  const actor = actorCaps.has("demo:persona_switch")
-    ? current
-    : adminSeatPrincipal();
-  const caps = principalCaps(actor);
-  const result = switchPersona(actor, caps, seats, target, newSessionId);
+  const caps = principalCaps(current);
+  if (!caps.has("demo:persona_switch")) {
+    return { ok: false, code: "CAPABILITY_DENIED" };
+  }
+  const result = switchPersona(current, caps, seats, target, newSessionId);
   if (!result.decision.allowed || !result.principal) {
     return { ok: false, code: result.decision.code };
   }

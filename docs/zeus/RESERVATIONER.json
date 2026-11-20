@@ -290,7 +290,7 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #917: P13 fault-harness + state-machine + nested lens + restore i Demo Lab. Anmält: docs/projekt/polymorphic/**; tests/test_polymorphic_p*.py; RESERVATIONER.json bara denna rad. Fas-PR-tak överskridet.",
+      "lage": "PR #917: ingen Admin-eskalering i lab-host; IntentGateway (AT-02/LLM_UNAVAILABLE). Anmält: docs/projekt/polymorphic/**; tests/test_polymorphic_*.py; RESERVATIONER.json denna rad.",
       "gren": "cursor/polymorphic-demo-lab-092a",
       "pr": 917
     }
