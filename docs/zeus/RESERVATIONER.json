@@ -75,6 +75,14 @@
       "pr": 901,
       "syfte": "K0/K8: isolera nattproven för import och utfallsstatistik från verkliga projekt och dygnsdata",
       "status": "oppen"
+    },
+    {
+      "nummer": 341,
+      "agare": "claude",
+      "gren": "claude/halsa-341",
+      "pr": null,
+      "syfte": "Planens steg 1 (Utredning 20 november): hälsa utan modell. zeus_halsa med sju deterministiska regler, ett svep varje timme som gör röda fynd till ärenden hos Claude, och en allmän städning av väntande ägarfrågor vars orsak är borta",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -283,6 +291,16 @@
       "lage": "PR #904. Anmält här, utanför Claudes skrivområde (sites-admin/** och contracts/** saknar ägare): sites-admin/v3/src/js/52a-styrning.js, sites-admin/v3/src/js/52b-styrning-vy.js, sites-admin/v3/src/js/52c-styrning-skriv.js, den byggda sites-admin/v3/index.html (node sites-admin/build.mjs), sites-admin/v3/PARITET.json (raden styr.mandat-tillagg) och klientprovet sites-admin/test-v3-styrning.cjs; kontrakten contracts/rpc/zeus_projektmandat_tillagg_lagg.args.schema.json, contracts/rpc/zeus_projektmandat_tillagg_lagg.response.schema.json, contracts/views/zeus_projektmandat_tillagg.row.schema.json, exemplen contracts/rpc/examples/zeus_projektmandat_tillagg_lagg.*.json (fem filer) och contracts/sites-access.json (RPC:n och tabellen zeus_projektmandat_tillagg). Den delade tests/test_contracts.py ändras (kontrollsummorna). Codex område rörs inte (59f-baslinje.js, test-kort-baslinje-*.cjs). Rör C-listade sökvägar (contracts/, sites-admin/): kvalitetsklass kritisk enligt scripts/kvalitet.py; merge kräver ägarbeslut",
       "gren": "claude/mandat-knapp-k3",
       "pr": 904
+    },
+    {
+      "id": "mig-341",
+      "vad": "Hälsa utan modell, migration 341: zeus_halsa (felhändelser, hjärtslag per cron-jobb, modellfamiljer, byggordrar, ärenden utan läsare, ja utan effekt, nattpasset), svepet zeus-halsa-svep och städningen zeus_fraga_stada med registret zeus_fraga_giltighet",
+      "kedjesteg": "Steg 1 i planen efter utredningen 2026-11-20",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Byggd lokalt på grenen, ingen PR ännu. Skrivområdet: supabase/migrations/341_halsa_utan_modell.sql, supabase/rollback/341_halsa_utan_modell.sql, tests/db/halsa_341.sh och tests/test_migration_341.py (341:s egna), scripts/isolerat_prov.py (SELFTEST_UPPSKJUTNA) och den här filen (Claudes område), de delade tests/db/selftest.sh och supabase/migrations/STATUS.json, nattproberna docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (utan ägarmönster; anmälda här), och de nio inställningarna halsa.* i contracts/installningar.json med kontrollsumman och statuslistan i tests/test_contracts.py och den byggda sites-admin/v3/index.html (node sites-admin/build.mjs; som 335). Rör C-listade sökvägar (contracts/, sites-admin/): kvalitetsklass kritisk; merge kräver ägarbeslut. Ändrar inga befintliga funktioner: inte 262:s zeus_beteendevakt_kor, 335:s zeus_utredning_starta, 339:s zeus_stoppvakt och zeus_stopp_*, eller 340:s zeus_utredning_mal och zeus_utredning_svep. Återstår: granskning på exakt slutversion, grön CI, merge, Tobias drift-ja bundet till filens sha256 i DRIFT_JA.json, drift.",
+      "gren": "claude/halsa-341",
+      "pr": null
     }
   ]
 }
