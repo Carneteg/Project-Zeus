@@ -301,6 +301,7 @@ m326=""
 m328=""
 m332=""
 m333=""
+m337=""
 m335=""
 m338=""
 m339=""
@@ -362,6 +363,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 335 (kontrollprov i stället för ägarfrågor om nyckel) läser 279:s rankning och 295:s startväg och lås, som skjuts
   # upp ovan; den prövas sist, i en kastbar kopia av den färdiga kedjan (tests/db/kontrollprov_335.sh).
   if [ "$(basename "$f")" = "335_kontrollprov_skriva.sql" ]; then m335="$f"; continue; fi
+  # 337 provas separat efter 270:s historiska självtester.
+  if [ "$(basename "$f")" = "337_baslinjehinder_arende.sql" ]; then m337="$f"; continue; fi
   # 338 prövas efter 333 och 332 i 333:s kastbara kopia.
   if [ "$(basename "$f")" = "338_nattprov_fixturer.sql" ]; then m338="$f"; continue; fi
   # 339 (en stoppad del stoppar aldrig ett projekt tyst) ersätter 332:s zeus_moln_nasta_bygge och kräver 333; den prövas
@@ -2240,6 +2243,8 @@ parallella="$parallella 328:$!"
 parallella_klara
 if [ -z "$m332" ]; then echo "332 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/kort_startunderlag_332.sh" "$DB" "$m343" "$m344"; then echo "prov 332 misslyckades" >&2; fail=1; fi
+if [ -z "$m337" ]; then echo "337 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/baslinjehinder_337.sh" "$DB"; then echo "prov 337 misslyckades" >&2; fail=1; fi
 # 339: en stoppad del stoppar aldrig ett projekt tyst. I en kastbar kopia med 303, 319, 325, 326, 328, 330, 332 och 333 som i
 # drift: driftens fyra källor, en fixtur som efterliknar driftens stopp (före 339: ingen order och ingen ny fråga), stopp
 # vid en okänd källa, 339 två gånger (självtestet 11/11, inga nya röda i de berörda sviterna), efter-provet (utdelningen och
