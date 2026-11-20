@@ -151,14 +151,20 @@ class Migration341(unittest.TestCase):
         self.assertRegex(real, r"deferred=\{[0-9,]*,341\}")
         self.assertRegex(real, r"for nr in \([0-9,]*,341\):")
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("341", status["ej_i_drift"])
+        # Före drift under ej_i_drift, efter kvittot under i_drift; aldrig båda listorna.
+        self.assertNotEqual("341" in status["ej_i_drift"], "341" in status["i_drift"])
         self.assertIn("341", status["driftordning"])
         res = json.loads((ROOT / "docs/zeus/RESERVATIONER.json").read_text(encoding="utf-8"))
         m = [x for x in res["migrationer"] if x["nummer"] == 341]
         self.assertEqual(len(m), 1)
         self.assertEqual(m[0]["gren"], "claude/halsa-341")
-        drift_ja = (ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8")
-        self.assertNotIn('"341"', drift_ja)
+        # Tobias drift-ja 2026-11-20 ("ja 341") är bundet till filernas sha256: ändras en fil gäller ja:t inte den nya.
+        import hashlib
+        ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))["migrationer"]["341"]
+        self.assertEqual(ja["citat"], "ja 341")
+        for fil, nyckel in (("supabase/migrations/341_halsa_utan_modell.sql", "sql_sha256"),
+                            ("supabase/rollback/341_halsa_utan_modell.sql", "rollback_sha256")):
+            self.assertEqual(hashlib.sha256((ROOT / fil).read_bytes()).hexdigest(), ja[nyckel], fil)
 
     def test_provets_mutationer_traffar_migrationen(self):
         """Varje mutation i halsa_341.sh ska träffa exakt ett ställe i migrationen (annars prövar den ingenting)."""
