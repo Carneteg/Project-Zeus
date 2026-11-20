@@ -354,17 +354,17 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G1–G3)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #926. Anmält: docs/projekt/polymorphic/** (pcs, g1, g2, g3, server/hosted, memory-store, cost-ledger, session-store, graph-store-adapter, reports, README, package.json).",
+      "lage": "Mergad #926 (78485289). G1-exit + hosted/G2/G3-scaffold på main.",
       "gren": "cursor/polymorphic-g1-exit-092a",
       "pr": 926
     },
     {
       "id": "polymorphic-g2-harden-20261120",
-      "vad": "Polymorphic G2-harden parallellt med #926 CI: Demo Lab HTTP-wire (PCS/ledger/offers/G2 fixtures), forbidden-diff CLI, discovery-scorecard, hosted offer/partner UI. Ingen Zeus-Supabase-drift, inga Stripe-nycklar.",
+      "vad": "Polymorphic G2-harden: Demo Lab HTTP-wire, forbidden-diff, cost-baseline, client-app /app, durable-file smoke, session revoke, funnel/replay smokes. Ingen Zeus-Supabase-drift, inga Stripe-nycklar.",
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G2)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #928 (stack ovanpå #926). Anmält: docs/projekt/polymorphic/** (g2, demo, hosted-shell, README, package.json) och denna reservationsrad.",
+      "lage": "PR #928 omöppnas mot main efter #926. Anmält: docs/projekt/polymorphic/**.",
       "gren": "cursor/polymorphic-g2-harden-092a",
       "pr": 928
     },
