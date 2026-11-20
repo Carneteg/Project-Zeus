@@ -13,3 +13,4 @@ export * from "./health";
 export * from "./durable-store";
 export * from "./integration-fabric";
 export * from "./auto-mcp-server";
+export * from "./gatekeeper-gateway";
