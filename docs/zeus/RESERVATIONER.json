@@ -538,9 +538,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §4/§7)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #953. Anmält: docs/projekt/polymorphic/**.",
+      "lage": "Mergad #953 (8fb87dec).",
       "gren": "cursor/polymorphic-policy-wire-092a",
       "pr": 953
+    },
+    {
+      "id": "polymorphic-gk-llm-parity-20261120",
+      "vad": "Full LLM Gatekeeper envelope parity beyond beachhead/heuristic mocks: parseGatekeeperEnvelope fail-closed, StructuredHttpLlmClient optional keyed path, heuristic delta CLARIFYING. Ingen Zeus-Supabase-drift, inga hemligheter, ingen BK-B/BK-C.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #952 öppen (rebased på main efter #953). Anmält: docs/projekt/polymorphic/**.",
+      "gren": "cursor/polymorphic-gk-llm-parity-0e8d",
+      "pr": 952
     }
   ]
 }
