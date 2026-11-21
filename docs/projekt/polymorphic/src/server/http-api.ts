@@ -116,7 +116,7 @@ function emptyDna(): DNAWorkspace {
 
 export function createApiContext(
   dataDir?: string,
-  opts?: { fixture?: ApiFixture },
+  opts?: { fixture?: ApiFixture; vaultMasterKeyHex?: string },
 ): ApiContext {
   const fixture = opts?.fixture ?? (process.env.POLY_FIXTURE as ApiFixture) ?? "demo";
   const dna0 =
@@ -146,7 +146,8 @@ export function createApiContext(
       }
     }
   }
-  const vault = new IntegrationAuthVault();
+  // Env-only master key (VAULT_MASTER_KEY); never commit real secrets.
+  const vault = new IntegrationAuthVault(opts?.vaultMasterKeyHex);
   const fabric = new IntegrationFabric(vault);
   const mcp = new AutoMcpServer(
     () => plane.getActiveRevision().dna,
