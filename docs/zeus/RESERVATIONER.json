@@ -633,16 +633,6 @@
       "pr": 961
     },
     {
-      "id": "polymorphic-confirm-pulse-20261121",
-      "vad": "Padel confirmNotifyPulse (STATE_TRANSITION) in DNA + e2e bridgeResults. Ingen Zeus-Supabase-drift.",
-      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6/§9)",
-      "byggare": "cursor",
-      "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Mergad #964 (2daf825e).",
-      "gren": "cursor/polymorphic-confirm-pulse-092a",
-      "pr": 964
-    },
-    {
       "id": "polymorphic-client-facades-20261121",
       "vad": "Guide src/client facades + Dockerfile/local CI. Ingen Zeus-Supabase-drift.",
       "kedjesteg": "undantag (ägarbeslut / Polymorphic CURSOR_MASTER_BUILD_GUIDE §8)",
@@ -653,14 +643,34 @@
       "pr": 962
     },
     {
+      "id": "polymorphic-confirm-pulse-20261121",
+      "vad": "Padel confirmNotifyPulse (STATE_TRANSITION) in DNA + e2e bridgeResults. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6/§9)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #964 (2daf825e).",
+      "gren": "cursor/polymorphic-confirm-pulse-092a",
+      "pr": 964
+    },
+    {
       "id": "polymorphic-demo-lab-harden-20261121",
       "vad": "Hosted Demo Lab security harden: SessionStore-bound persona, mutation auth, CORS allowlist, fail-closed fabric/LLM defaults. Cursor Hosting republish. Ingen Zeus-Supabase-drift.",
       "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #971 öppen. Round-4: no cold admin mint (POLY_DEMO_ALLOW_ADMIN_MINT=1 only); session on sensitive workspace reads. Anmält: docs/projekt/polymorphic/**. Väntar fristående GODKÄNN + grön CI.",
+      "lage": "Mergad #971 (430415ef).",
       "gren": "cursor/polymorphic-demo-lab-harden-e4c9",
       "pr": 971
+    },
+    {
+      "id": "polymorphic-byggko-xray-done-20261121",
+      "vad": "Byggkö/Läge-sync: XRay-outbox (#958), Confirm-pulse (#964), Client-facades (#962) gjort; öppet Vault-harden (#968) + Drift-guard (#970). Ingen kod-/driftsändring.",
+      "kedjesteg": "undantag (Byggkö-sync)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #967 (rebase efter #971). Anmält: docs/projekt/polymorphic/README.md och docs/zeus/RESERVATIONER.json. Väntar ny fristående GODKÄNN på Exact efter tip-flytt.",
+      "gren": "cursor/polymorphic-byggko-xray-done-f85c",
+      "pr": 967
     }
   ]
 }
