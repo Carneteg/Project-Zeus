@@ -888,9 +888,9 @@
       "kedjesteg": "M1–M3 (spår 2), uppföljning av #991",
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
-      "lage": "PR öppnas från cursor/vaxel-991-l-rattning-934a (Cloud Agent-suffix -934a; #1004 har gren utan suffix). Bygger L1–L3 + kontrakt.yml ovanpå #1000 tip f1b6fabb.",
+      "lage": "PR #1005 stackad på #1000. L1–L3 + kontrakt.yml. Tip 5fa2f1ae. Väntar egen underagent + Gemini (C-lista); Claude/Tobias mergar.",
       "gren": "cursor/vaxel-991-l-rattning-934a",
-      "pr": null
+      "pr": 1005
     }
   ]
 }
