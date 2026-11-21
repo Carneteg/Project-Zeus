@@ -571,11 +571,35 @@ export async function handleGuideRoutes(args: {
     const tCommitMs = Number((performance.now() - tCommitStart).toFixed(2));
     if (pulse.outboxEntries.length > 0) {
       ctx.outboxLog.push(...pulse.outboxEntries);
+      // Cap in-memory X-Ray log (demo process lifetime).
+      const maxOutbox = 1000;
+      if (ctx.outboxLog.length > maxOutbox) {
+        ctx.outboxLog.splice(0, ctx.outboxLog.length - maxOutbox);
+      }
     }
-    const bridgeResults =
-      pulse.outboxEntries.length > 0
-        ? await ctx.fabric.dispatchOutbox(ctx.workspaceId, pulse.outboxEntries)
-        : [];
+    // Local graph commit already succeeded; dispatch failures must not 500 the client.
+    let bridgeResults: Awaited<
+      ReturnType<typeof ctx.fabric.dispatchOutbox>
+    > = [];
+    if (pulse.outboxEntries.length > 0) {
+      try {
+        bridgeResults = await ctx.fabric.dispatchOutbox(
+          ctx.workspaceId,
+          pulse.outboxEntries,
+        );
+      } catch {
+        bridgeResults = pulse.outboxEntries.map((e) => ({
+          outboxId: e.id,
+          bridgeId: e.bridgeId ?? "unknown",
+          protocol: "SIMULATED" as const,
+          badge: "[Atom.Bridge / MCP Simulated]",
+          simulated: true,
+          status: "ERROR" as const,
+          responsePayload: { error: "dispatch_failed_after_commit" },
+          dispatchedAt: new Date().toISOString(),
+        }));
+      }
+    }
     onLensChange?.("NODE_UPDATED");
     send(res, 200, {
       node: updated,

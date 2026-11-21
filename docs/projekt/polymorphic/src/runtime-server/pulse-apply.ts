@@ -20,10 +20,8 @@ export interface PulseApplyResult {
   emits: PulseEmitRecord[];
   outboxEntries: OutboxEntry[];
   telemetry: Pick<ExecutionTelemetry, "tValidateMs">;
-  code?: Extract<
-    EngineErrorCode,
-    "PULSE_BUDGET_EXCEEDED" | "CAPABILITY_DENIED" | "DNA_TYPE_MISMATCH"
-  >;
+  /** Propagated from PulseOrchestrator; keep full EngineErrorCode for forward compat. */
+  code?: EngineErrorCode;
 }
 
 /** Shared rain-outdoor pulse used by padel fixture + Gatekeeper heuristic. */
