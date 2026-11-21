@@ -227,14 +227,14 @@ Tid i svensk tid (Europe/Stockholm). Svar till Cursor i chatten, medan Polymorph
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
-| 04:01 | "Förbered bygge under tiden. Tar bort regeln att du max får ha 3 PR" | Taket på högst 3 öppna agent-PR:er per projekt (2026-11-19) är upphävt. Agenter får öppna fler PR:er parallellt utan att stänga eller parkera andra för takets skull. "Ingen väntar på Tobias"-regeln och övriga grindar (C-lista, drift-ja, pengar, mandat, fristående GODKÄNN, grön CI) består. Införs i `ROLLER.md`, `AGENTS.md`, PR-mallen och R1 i `ANDA-TILL-ANDA-2026-11-17.md`. | Merga den här C-listade PR:en när CI är grön |
+| 04:01 | "Förbered bygge under tiden. Tar bort regeln att du max får ha 3 PR" | Taket på högst 3 öppna agent-PR:er per projekt (2026-11-19) är upphävt. Agenter får öppna fler PR:er parallellt utan att stänga eller parkera andra för takets skull. "Ingen väntar på Tobias"-regeln och övriga grindar (C-lista, drift-ja, pengar, mandat, fristående GODKÄNN, grön CI) består. Införs i `ROLLER.md`, `AGENTS.md`, PR-mallen och R1 i `ANDA-TILL-ANDA-2026-11-17.md`. | – |
+| 04:11 | "Godkänn 961" | Merge-ja för [#961](https://github.com/Carneteg/Project-Zeus/pull/961) (C-listan: `AGENTS.md`, `docs/zeus/ROLLER.md`, `docs/zeus/AGARBESLUT.md`, m.fl.). Cursor (eller Claude) mergar när obligatorisk CI är grön på exakt slutversion. Ja:t gäller bara #961. | – |
 
 ## Öppet hos Tobias
 
 - Mingles mandattillägg återstår efter driftavstämningen för 334 i #902.
 - Drift-ja för övriga migrationer som inte redan har ett ja, när filens sha256 finns.
 - Ska den här filen stå på C-listan, så att varje ändring i protokollet mergas av Tobias? Tills han har svarat gäller regeln i `AGENTS.md`, punkt 6 i arbetsgången.
-- Merge av PR som upphäver 3-PR-taket (C-listan: `AGENTS.md`, `ROLLER.md`, m.fl.).
 
 ## 2026-11-19: driftavstämning för 334
 
