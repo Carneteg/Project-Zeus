@@ -14,6 +14,7 @@ import { DeltaPatchBox } from "./DeltaPatchBox";
 import { usePolymorphicStream } from "./usePolymorphicStream";
 import { PolymorphicEngine } from "./PolymorphicEngine";
 import { ControlBar, XRayInspector } from "./ControlBarAndXRay";
+import { authJsonHeaders } from "./demoSession";
 
 const API =
   (import.meta as ImportMeta & { env?: { VITE_POLY_API?: string } }).env
@@ -29,12 +30,24 @@ function App() {
   const [xrayOpen, setXrayOpen] = useState(true);
   const [pending, start] = useTransition();
   const { state: stream, switchPersona, updateNodeProperty, mergeTelemetry } =
-    usePolymorphicStream({ apiBaseUrl: API, initialPersona: "admin" });
+    usePolymorphicStream({ apiBaseUrl: API, initialPersona: "kund_a" });
 
   async function call(path: string, init?: RequestInit) {
     let res: Response;
     try {
-      res = await fetch(`${API}${path}`, init);
+      const headers = new Headers(init?.headers);
+      const needsSession =
+        path.startsWith(`/workspaces/`) &&
+        !path.includes("/sessions/demo") &&
+        !path.includes("/sessions/demo-admin") &&
+        !headers.has("authorization");
+      if (needsSession) {
+        const auth = await authJsonHeaders(API, stream.persona || "kund_a");
+        for (const [k, v] of Object.entries(auth)) {
+          if (!headers.has(k)) headers.set(k, v);
+        }
+      }
+      res = await fetch(`${API}${path}`, { ...init, headers });
     } catch (e) {
       setStatus("nätverksfel");
       setOut(String(e));
@@ -321,10 +334,11 @@ function App() {
           disabled={pending}
           onClick={() =>
             run("session", async () => {
-              const issued = await call(
-                `/workspaces/${WS}/sessions/demo-admin`,
-                { method: "POST" },
-              );
+              const issued = await call(`/workspaces/${WS}/sessions/demo`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ persona: "kund_a" }),
+              });
               const sid =
                 issued &&
                 typeof issued === "object" &&
