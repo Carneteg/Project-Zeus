@@ -21,7 +21,7 @@ $Q -d "$DB" -f "$DIR/baslinjehinder_337_backfill.sql"
 $Q -1 -d "$DB" -f "$M" >/dev/null
 $Q -1 -d "$DB" -f "$M" >/dev/null
 $Q -d "$DB" -f "$DIR/baslinjehinder_337.sql"
-[ "$($Q -At -d "$DB" -c "select count(*) filter(where ok)||'/'||count(*) from zeus_selftest_baslinjehinder_337()")" = '3/3' ] || { echo '337 drift selftest failed';exit 1; }
+[ "$($Q -At -d "$DB" -c "select count(*) filter(where ok)||'/'||count(*) from zeus_selftest_baslinjehinder_337()")" = '4/4' ] || { echo '337 drift selftest failed';exit 1; }
 $Q -1 -d "$DB" -f "$R" >/dev/null
 [ "$(fingerprint)" = "$BEFORE" ] || { echo '337 rollback changed source/ACL';exit 1; }
 $Q -1 -d "$DB" -f "$R" >/dev/null
@@ -30,6 +30,8 @@ $Q -1 -d "$DB" -f "$M" >/dev/null
 $Q -d "$DB" -c 'do $m$ begin execute replace(pg_get_functiondef('\''zeus_baslinjehinder_fraga_270(uuid)'\''::regprocedure),'\''if zeus_baslinjehinder_arende_337(bp.id)'\'','\''if false'\'');end $m$' >/dev/null
 if $Q -d "$DB" -f "$DIR/baslinjehinder_337.sql" >"$TMP/mutation" 2>&1; then echo '337 mutation survived';exit 1;fi
 grep -Fq '337 repeated question after yes and rejection' "$TMP/mutation" || { cat "$TMP/mutation";exit 1; }
+[ "$($Q -At -d "$DB" -c "select count(*) from zeus_selftest_baslinjehinder_337() where not ok")" = 1 ] ||
+ { echo '337 drift selftest missed the disabled case branch';exit 1; }
 CHANGED=$(fingerprint)
 if $Q -1 -d "$DB" -f "$M" >"$TMP/guard" 2>&1;then echo '337 unknown source accepted';exit 1;fi
 [ "$(fingerprint)" = "$CHANGED" ] || exit 1

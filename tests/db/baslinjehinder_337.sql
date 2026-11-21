@@ -53,6 +53,10 @@ begin
  if not exists(select 1 from zeus_baslinjehinder_arenden_337 where project_id=p and task_id=t and ansvarig='codex' and status='oppen'
  and agarsvar_id=b and event_id is not null and length(orsak)>0) then raise exception '337 missing traceable issue';end if;
  if not exists(select 1 from zeus_agarbeslut where id=tx and status='inaktuell') then raise exception '337 duplicate left waiting';end if;
+ if not exists(select 1 from zeus_arende where project_id=p and task_id=t and ansvarig='codex'
+   and kalla='baslinjehinder' and klass='info' and status='oppen') then
+   raise exception '337 information case missing from the ordinary case list';
+ end if;
  if not exists(select 1 from jsonb_array_elements(zeus_projektens_lage()) l
    where l->>'project_id'=p::text and l->>'station'='baslinje' and l->>'lage'='blockerad'
      and l->>'vem'='zeus' and l->>'nasta_steg'='Tekniskt ärende hos Codex') then
@@ -75,6 +79,9 @@ begin
  select uppdaterad_at into stamp from zeus_baslinjehinder_arenden_337 where project_id=p;
  select count(*) into n from zeus_agarbeslut where project_id=p;
  perform zeus_baslinjehinder_fraga_270(p);perform zeus_baslinjehinder_fraga_270(p);
+ if (select count(*) from zeus_arende where kalla='baslinjehinder' and project_id=p and antal=1)<>1 then
+   raise exception '337 repeated sweep duplicated or counted an unchanged information case';
+ end if;
  if (select count(*) from zeus_agarbeslut where project_id=p)<>n or
  (select count(*) from zeus_baslinjehinder_arenden_337 where project_id=p)<>1 or
  (select uppdaterad_at from zeus_baslinjehinder_arenden_337 where project_id=p)<>stamp then raise exception '337 non-idempotent sweep';end if;
@@ -120,6 +127,9 @@ begin
    raise exception '337 saved report did not preserve Proceed/Adjust status';
  end if;
  if not exists(select 1 from zeus_baslinjehinder_arenden_337 where project_id=p and status='lost') then raise exception '337 issue not closed after saved report';end if;
+ if not exists(select 1 from zeus_arende where project_id=p and kalla='baslinjehinder' and status='lost') then
+   raise exception '337 ordinary information case not resolved after a saved report';
+ end if;
  -- A later failed replacement must prompt the owner after the earlier report used up the yes.
  perform set_config('zeus.forstaelse_fn','1',true);
  update zeus_projektanalys set status='justeras' where id=a;
