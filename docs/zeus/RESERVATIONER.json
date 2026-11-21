@@ -833,6 +833,16 @@
       "pr": 987
     },
     {
+      "id": "arbetslage-per-handelse-20261121",
+      "vad": "Arbetslägessynken läser bara händelsens PR:er vid workflow_run (GITHUB_TOKEN-kvoten på 1000 REST/h stoppar zeus-drift-godkand). Gäller alla workflow_run (även beslutskökens synkjobb); full genomgång bara vid schedule/workflow_dispatch. Ingen delbild skrivs (RPC:n ersätter hela källans bild).",
+      "kedjesteg": "undantag (drift: GITHUB_TOKEN-kvoten stoppar zeus-drift-godkand)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Byggt, ej pushat. Anmält: scripts/arbetslage_synk.py, tests/test_arbetslage_synk.py, docs/zeus/RESERVATIONER.json.",
+      "gren": "claude/arbetslage-per-handelse",
+      "pr": null
+    },
+    {
       "id": "polymorphic-byggko-hmac-done-20261121",
       "vad": "Byggkö/Läge-sync: markera Webhook-hmac (#987) gjort efter merge; Fabric-dns-pin (#989) pågår. Ingen kod-/driftsändring.",
       "kedjesteg": "undantag (Byggkö-sync)",
