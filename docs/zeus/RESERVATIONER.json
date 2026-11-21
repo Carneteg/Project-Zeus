@@ -628,9 +628,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6/§9)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #964 (rebase efter #961). Anmält: docs/projekt/polymorphic/**.",
+      "lage": "Mergad #964 (2daf825e).",
       "gren": "cursor/polymorphic-confirm-pulse-092a",
       "pr": 964
+    },
+    {
+      "id": "polymorphic-client-facades-20261121",
+      "vad": "Guide src/client facades + Dockerfile/local CI. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic CURSOR_MASTER_BUILD_GUIDE §8)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #962 (rebase efter #964). Anmält: docs/projekt/polymorphic/**.",
+      "gren": "cursor/polymorphic-client-facades-092a",
+      "pr": 962
     }
   ]
 }
