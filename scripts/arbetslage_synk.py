@@ -275,9 +275,12 @@ def handelse_prs(env: dict | None = None) -> list[int] | None:
         raise ValueError("händelsefilen kunde inte läsas") from None
     if len(raw) > MAX_HANDELSE:
         raise ValueError("händelsefilen är för stor")
+    def _nej_konstant(c):
+        raise ValueError(c)
+
     try:
         handelse = json.loads(raw.decode("utf-8"), object_pairs_hook=_strikt,
-                              parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))
+                              parse_constant=_nej_konstant)
     except (ValueError, RecursionError):
         raise ValueError("händelsefilen är inte giltig JSON") from None
     run = handelse.get("workflow_run") if isinstance(handelse, dict) else None

@@ -327,8 +327,10 @@ class PerHandelse(unittest.TestCase):
         return get, anrop
 
     def handelse(self, prs, **extra):
+        import shutil
         import tempfile
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         f = Path(d) / "event.json"
         f.write_text(json.dumps({"workflow_run": {"pull_requests": prs, **extra}}), encoding="utf-8")
         return {"GITHUB_EVENT_NAME": "workflow_run", "GITHUB_WORKFLOW": self.FLODE, "GITHUB_EVENT_PATH": str(f)}
@@ -368,8 +370,10 @@ class PerHandelse(unittest.TestCase):
 
     def test_felaktig_handelse_stanger_utan_anrop(self):
         import os
+        import shutil
         import tempfile
         d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         skrivs = {"dubbel": '{"workflow_run": {"pull_requests": [], "pull_requests": []}}', "ej_json": "{",
                   "ingen_lista": '{"workflow_run": {"pull_requests": null}}', "ingen_run": "[]",
                   "nr_som_text": '{"workflow_run": {"pull_requests": [{"number": "1", "base": {"ref": "main"}}]}}',
