@@ -42,8 +42,10 @@
     "smoke:pulse-apply": "POLY_DEMO_ALLOW_ADMIN_MINT=1 tsx src/runtime-server/pulse-apply.smoke.ts",
     "smoke:client-facades": "tsx src/client/client-facades.smoke.ts",
     "smoke:vault": "POLY_DEMO_ALLOW_ADMIN_MINT=1 tsx src/runtime-server/integration-auth-vault.smoke.ts",
-    "test": "POLY_DEMO_ALLOW_ADMIN_MINT=1 tsx --test tests/e2e-padel-guide.test.ts",
-    "e2e:padel": "POLY_DEMO_ALLOW_ADMIN_MINT=1 tsx --test tests/e2e-padel-guide.test.ts"
+    "smoke:drift-guard": "tsx src/runtime-server/drift-guard.smoke.ts",
+    "test": "POLY_DEMO_ALLOW_ADMIN_MINT=1 tsx --test tests/e2e-padel-demo.test.ts",
+    "e2e:padel": "POLY_DEMO_ALLOW_ADMIN_MINT=1 tsx --test tests/e2e-padel-demo.test.ts",
+    "e2e:padel:guide": "POLY_DEMO_ALLOW_ADMIN_MINT=1 tsx --test tests/e2e-padel-guide.test.ts"
   },
   "dependencies": {
     "@fontsource/fraunces": "^5.2.5",

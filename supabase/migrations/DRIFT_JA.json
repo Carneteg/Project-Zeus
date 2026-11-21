@@ -545,6 +545,13 @@
       "kalla": "Tobias svar i Claude Code-sessionen 2026-11-21 cirka 09:10 CET (frågeformulär): \"ja 347 ebd20d9d, du mergar (Rekommenderas)\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-21: 347). Svar på Claudes fråga om drift-ja för 347 bundet till SQL ebd20d9d… och återställningen 4b69d264…, efter fristående granskning GODKÄNN EFTER RÄTTNING på d4634ace (M1 AGARBESLUT, L1 kontrollerad_at; rättade i 308fae9d), deltagranskning av rättningen och main-mergen GODKÄNN EFTER RÄTTNING på 213e1fd9 (M2 tre provbilder, borttagna i d0ff733f) och GODKÄNN på d0ff733f. Avgränsad till SQL 347 med nedanstående SHA256: svepet zeus-vaktarende-svep stänger merge_vakt- och ddl_vakt-ärenden med belägg i databasen, och vyn zeus_vaktarende_stangda_vecka (bara service_role). Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "ebd20d9d1bd6da1e4274c6dd0cf426775d35e605a3fe17f8cbb3ee9ba37345bb",
       "rollback_sha256": "4b69d2649f39722a330fb984dd3a9a47b88eddf5fcac2fb50e5cdf2ed3257d61"
+    },
+    "348": {
+      "datum": "2026-11-21",
+      "citat": "drift ja 348",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-21 cirka 08:47 CET: \"drift ja 348\", och cirka 09:00 CET: \"348 du mergar\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-21: 348). Svar efter Claudes besked att 348 (nattprovens fixturer för 335 och 261) fått fristående Opus GODKÄNN på d01f471a och att drift-ja behövs bundet till SQL 73a696c4…; ja:t läses snävt och binds till den granskade filen (SQL 73a696c4…, återställning 526d4123…). Medelfyndet M1 (pausen i 261 del 9 bör bara gälla aktiva projekt) rättas inte i 348 utan i en senare migration, eftersom en ny sha skulle kräva ett nytt ja. Avgränsad till SQL 348 med nedanstående SHA256: zeus_selftest_kontrollprov_335 och zeus_selftest_incidenter_261 får egna fixturer i återrullade block; inga driftfunktioner ändras. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "73a696c4b68b308e9b0d789fec42da793610c33da1317616a0aad7cfea0f1dc4",
+      "rollback_sha256": "526d4123d8812421da5fced5678fa73809d1ed47085b387ecbc05164e8cffa59"
     }
   },
   "readback_environment_audit": {

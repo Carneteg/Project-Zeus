@@ -1,6 +1,6 @@
 /**
- * Guide filkarta composition — same wiring as client-app/main.tsx shell.
- * Vite still boots client-app/; this module is the guide-path entry.
+ * Guide filkarta composition (CURSOR_MASTER_BUILD_GUIDE §8).
+ * Vite boots src/client/main.tsx → this App; pieces re-export from client-app/.
  */
 import { useState } from "react";
 import { IntentBox } from "./IntentBox";
