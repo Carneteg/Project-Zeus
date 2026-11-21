@@ -699,7 +699,7 @@
       "kedjesteg": "undantag (Byggkö-sync)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #967 öppen (rebase efter #968). Anmält: docs/projekt/polymorphic/README.md och docs/zeus/RESERVATIONER.json. Väntar ny fristående GODKÄNN på Exact efter tip-flytt.",
+      "lage": "Supersedad av polymorphic-guide-tsconfig-20261121 (Drift-guard/Guide-vite redan på main). PR #967 DIRTY — stängs av koordinator när lämpligt.",
       "gren": "cursor/polymorphic-byggko-xray-done-f85c",
       "pr": 967
     },
@@ -739,9 +739,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #970 (rebase efter #972). Anmält: docs/projekt/polymorphic/** + docs/zeus/RESERVATIONER.json.",
+      "lage": "Mergad #970 (675fbd64).",
       "gren": "cursor/polymorphic-drift-guard-427e",
       "pr": 970
+    },
+    {
+      "id": "polymorphic-guide-tsconfig-20261121",
+      "vad": "Guide §3 tsconfig.json + build:server/typecheck; fix strict TS i src/client-app/demo. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic CURSOR_MASTER_BUILD_GUIDE §3)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR öppnas på cursor/polymorphic-guide-tsconfig-092a. Anmält: docs/projekt/polymorphic/** + docs/zeus/RESERVATIONER.json.",
+      "gren": "cursor/polymorphic-guide-tsconfig-092a",
+      "pr": null
     }
   ]
 }

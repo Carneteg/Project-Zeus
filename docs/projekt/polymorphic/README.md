@@ -18,7 +18,7 @@ MVP byggs **inte** i Hercules.
 ## Läge
 
 - **P1–P13 + Demo Lab + N1–N4** (#917) + **G1/G2/G3-scaffold** (#926) på main
-- **G2 harden/discovery/UI** (#930–#932) + **master guide** (#933) + **guide-align + padel-E2E** (#936) + **Gatekeeper** (#941/#944/#945/#952) + **DeltaPatchBox CLARIFYING** (#948) + **Lens `/ws`** (#946) + **Surreal** (#949) + **PolicyEngine** (#953) + **X-Ray telemetry** (#954) + **launcher** (#956) + **Pulse-wire** (#955) + **Pulse-transition** (#959) + **XRay-outbox** (#958) + **Confirm-pulse** (#964) + **Client-facades** (#962) + **Vault-harden** (#968) + **Guide-vite** (#972) + **E2E-launcher** (#977) på main; öppet: Byggkö-sync (#967); denna gren: Drift-guard (#970)
+- **G2 harden/discovery/UI** (#930–#932) + **master guide** (#933) + **guide-align + padel-E2E** (#936) + **Gatekeeper** (#941/#944/#945/#952) + **DeltaPatchBox CLARIFYING** (#948) + **Lens `/ws`** (#946) + **Surreal** (#949) + **PolicyEngine** (#953) + **X-Ray telemetry** (#954) + **launcher** (#956) + **Pulse-wire** (#955) + **Pulse-transition** (#959) + **XRay-outbox** (#958) + **Confirm-pulse** (#964) + **Client-facades** (#962) + **Vault-harden** (#968) + **Guide-vite** (#972) + **E2E-launcher** (#977) + **Drift-guard** (#970) på main; öppet: Guide-tsconfig (denna gren); Byggkö-sync (#967) supersedad
 - **G1:** PCS-Public 0.1, replay, JCS, cost ledger, sessions, graph-store adapter, AT/ST-harness (22 pass) — `reports/G1-exit-2026-11-20.md`
 - **Hosted:** `npm run start:hosted` (`POLY_DURABLE=memory` för process-CAS); första publika publicering = BK-B
 - **G2:** `npm run g2:dogfood` — `reports/G2-dogfood-2026-11-20.md`
@@ -61,7 +61,8 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 | Vault-harden | IntegrationAuthVault smoke + fail-closed env key | gjort (#968) |
 | Guide-vite | Root `index.html` → `src/client/main.tsx` client build | gjort (#972) |
 | E2E-launcher | §9 e2e via `createPolymorphicServer` + `e2e-padel-demo.test.ts` | gjort (#977) |
-| Drift-guard | Fabric live dispatch Drift Guard (422/401) + smoke | pågår (#970) |
+| Drift-guard | Fabric live dispatch Drift Guard (422/401) + smoke | gjort (#970) |
+| Guide-tsconfig | Guide `tsconfig.json` + `build:server` typecheck | pågår |
 
 ## Kör lokalt
 
@@ -83,6 +84,8 @@ npm run g2:cost-baseline -- --port 8787
 npm run g2:discovery-fill -- --port 8787
 npm run g2:pack
 npm run g3:stage-smoke
+npm run typecheck      # tsc --noEmit (guide tsconfig)
+npm run build          # typecheck + Demo Lab vite build
 npm run build:client   # optional → hosted /app/
 npm run smoke:lens-ws   # WebSocket /ws
 npm run smoke:hosted-auth  # SessionStore persona + CORS

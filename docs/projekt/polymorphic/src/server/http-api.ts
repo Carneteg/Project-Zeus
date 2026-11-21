@@ -329,7 +329,22 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           });
           return;
         }
-        const requestId = body.requestId ?? `req_${Date.now()}`;
+        const requestId =
+          typeof body.requestId === "string" && body.requestId
+            ? body.requestId
+            : `req_${Date.now()}`;
+        const sessionId =
+          typeof body.sessionId === "string" ? body.sessionId : undefined;
+        const answers =
+          body.answers &&
+          typeof body.answers === "object" &&
+          !Array.isArray(body.answers)
+            ? Object.fromEntries(
+                Object.entries(body.answers as Record<string, unknown>).filter(
+                  (entry): entry is [string, string] => typeof entry[1] === "string",
+                ),
+              )
+            : undefined;
         const llm = await ctx.llm.complete({
           requestId,
           system: "DNA intent only. Never emit application source code.",
@@ -341,10 +356,10 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           mode,
           input: String(body.input ?? ""),
           clientCapabilities: Array.isArray(body.clientCapabilities)
-            ? body.clientCapabilities
+            ? body.clientCapabilities.map(String)
             : ["dna:patch"],
-          sessionId: body.sessionId,
-          answers: body.answers,
+          sessionId,
+          answers,
         });
         ctx.ledger.record({
           category: "G",
