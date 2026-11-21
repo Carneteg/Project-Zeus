@@ -94,6 +94,7 @@ SELFTEST_UPPSKJUTNA = (
     "340_utredning_markering.sql",
     "341_halsa_utan_modell.sql",
     "342_moln_lasordning.sql",
+    "344_giltighet_text.sql",
     "345_startunderlag_gapkrav.sql",
     "346_validerade_startsteg.sql",
 )
