@@ -53,9 +53,9 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 | GK-LLM-parity | Full Gatekeeper envelope parity (structured LLM; mock-safe) | gjort (#952) |
 | XRay-telemetry | Intent/DeltaPatch → X-Ray ExecutionTelemetry | gjort (#954) |
 | Launcher | Guide `src/server.ts` + `src/index.ts` (+ `npm start`) | gjort (#956) |
-| Pulse-wire | PulseOrchestrator on `/api/node/update` + outbox/X-Ray | pågår (#955) |
+| Pulse-wire | PulseOrchestrator on `/api/node/update` + outbox/X-Ray | gjort (#955) |
+| Pulse-transition | PulseOrchestrator on `/api/state/transition` | gjort (#959) |
 | XRay-outbox | Client X-Ray shows `/api/xray` outboxLog + last bridge | pågår (#958) |
-| Pulse-transition | PulseOrchestrator on `/api/state/transition` | pågår |
 
 ## Kör lokalt
 
