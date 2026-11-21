@@ -558,9 +558,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §1/§8)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #954 (rebase efter #952). Anmält: docs/projekt/polymorphic/**.",
+      "lage": "Mergad #954 (90335cde).",
       "gren": "cursor/polymorphic-xray-telemetry-092a",
       "pr": 954
+    },
+    {
+      "id": "polymorphic-launcher-20261121",
+      "vad": "Guide filkarta: src/server.ts + src/index.ts launcher facades (createPolymorphicServer / npm start → hosted). Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §7)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #956 (rebase efter #954). Anmält: docs/projekt/polymorphic/**.",
+      "gren": "cursor/polymorphic-launcher-092a",
+      "pr": 956
     }
   ]
 }
