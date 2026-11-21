@@ -749,9 +749,9 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic CURSOR_MASTER_BUILD_GUIDE §3)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR öppnas på cursor/polymorphic-guide-tsconfig-092a. Anmält: docs/projekt/polymorphic/** + docs/zeus/RESERVATIONER.json.",
+      "lage": "PR #982. Anmält: docs/projekt/polymorphic/** + docs/zeus/RESERVATIONER.json.",
       "gren": "cursor/polymorphic-guide-tsconfig-092a",
-      "pr": null
+      "pr": 982
     }
   ]
 }
