@@ -207,6 +207,38 @@ export function pinnedEgressHeaders(
   return headers;
 }
 
+/** Fetch Response ctor accepts 200–599 only; map missing/out-of-range → 500. */
+export function clampFabricResponseStatus(statusCode: number | undefined): number {
+  const code = statusCode ?? 500;
+  if (code < 200 || code > 599) return 500;
+  return code;
+}
+
+/**
+ * Build a Fetch Response from a Node HTTP response without throwing on
+ * null-body statuses (204/205/304) or invalid status codes.
+ */
+export function fabricNodeResponseToFetch(
+  statusCode: number | undefined,
+  headers: Headers,
+  body: Buffer,
+): Response {
+  const status = clampFabricResponseStatus(statusCode);
+  // WHATWG: 204/205/304 must not carry a body — even an empty Buffer throws.
+  const nullBody = status === 204 || status === 205 || status === 304;
+  return new Response(nullBody ? null : new Uint8Array(body), {
+    status,
+    headers,
+  });
+}
+
+/** Strip URL brackets so IPv6 literals pass net.isIP (URL.hostname keeps []). */
+export function fabricLogicalHostForSni(hostname: string): string | undefined {
+  const host = hostname.replace(/^\[|\]$/g, "");
+  if (!host || net.isIP(host)) return undefined;
+  return host;
+}
+
 /**
  * Connect to `connectIp` while keeping Host/SNI as the logical hostname.
  * Avoids DNS rebinding between resolve-check and TCP connect.
@@ -227,11 +259,10 @@ export async function pinnedFabricFetch(
   }
 
   return new Promise<Response>((resolve, reject) => {
-    // RFC 6066: SNI must be a DNS hostname, never a literal IP.
-    const sniHost =
-      isHttps && !net.isIP(target.url.hostname)
-        ? target.url.hostname
-        : undefined;
+    // RFC 6066: SNI must be a DNS hostname, never a literal IP (incl. bracketed IPv6).
+    const sniHost = isHttps
+      ? fabricLogicalHostForSni(target.url.hostname)
+      : undefined;
     const req = transport.request(
       {
         host: target.connectIp,
@@ -251,22 +282,26 @@ export async function pinnedFabricFetch(
         const chunks: Buffer[] = [];
         res.on("data", (chunk: Buffer) => chunks.push(chunk));
         res.on("end", () => {
-          const out = new Headers();
-          for (const [key, value] of Object.entries(res.headers)) {
-            if (value == null) continue;
-            if (Array.isArray(value)) {
-              for (const item of value) out.append(key, item);
-            } else {
-              out.set(key, value);
+          try {
+            const out = new Headers();
+            for (const [key, value] of Object.entries(res.headers)) {
+              if (value == null) continue;
+              if (Array.isArray(value)) {
+                for (const item of value) out.append(key, item);
+              } else {
+                out.set(key, value);
+              }
             }
+            resolve(
+              fabricNodeResponseToFetch(
+                res.statusCode,
+                out,
+                Buffer.concat(chunks),
+              ),
+            );
+          } catch (err) {
+            reject(err);
           }
-          resolve(
-            new Response(Buffer.concat(chunks), {
-              // Fetch Response rejects status 0; fall back to 500.
-              status: res.statusCode ?? 500,
-              headers: out,
-            }),
-          );
         });
       },
     );
