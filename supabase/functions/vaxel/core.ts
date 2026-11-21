@@ -1134,10 +1134,11 @@ export function fromOpenAIResponses(data: Record<string, unknown>): { content: B
   const outputTok = Number(u.output_tokens ?? 0) || 0;
   const status = typeof data.status === "string" ? data.status : "";
   const incomplete = ((data.incomplete_details ?? {}) as Record<string, unknown>).reason;
-  // max_output_tokens går före tool_use: projektbygge hoppar verktyg vid max_tokens
-  // och skulle annars köra ofullständiga function_call (B2 i granskning).
+  // Prioritet: felstatus → max_tokens → tool_use → övrigt. projektbygge hoppar
+  // verktyg vid max_tokens; failed/cancelled får aldrig se ut som lyckat tool_use.
   let stop: string | null = null;
-  if (incomplete === "max_output_tokens") stop = "max_tokens";
+  if (status === "failed" || status === "cancelled") stop = "error";
+  else if (incomplete === "max_output_tokens") stop = "max_tokens";
   else if (sawTool) stop = "tool_use";
   else if (status) stop = RESPONSES_STOP[status] ?? status;
   return {

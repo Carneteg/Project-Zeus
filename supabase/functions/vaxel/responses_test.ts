@@ -185,6 +185,12 @@ Deno.test("3a: failed/cancelled ger stop_reason error (M1)", () => {
   assertEquals(fromOpenAIResponses({
     status: "cancelled", output: [], usage: { input_tokens: 1, output_tokens: 0 },
   }).stop_reason, "error");
+  // function_call i failed-svar får inte vinna över error
+  assertEquals(fromOpenAIResponses({
+    status: "failed",
+    output: [{ type: "function_call", call_id: "c", name: "write_file", arguments: "{}" }],
+    usage: { input_tokens: 1, output_tokens: 1 },
+  }).stop_reason, "error");
 });
 
 Deno.test("3a: routningsdata (kontrollprov): klassa/koda-liten/koda-stor får openai/gpt-6.1-sol via Responses", () => {
