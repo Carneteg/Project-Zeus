@@ -123,6 +123,14 @@
       "pr": null,
       "syfte": "Rättning av 341 (Tobias 2026-11-20: \"Behåll 341, rätta med 344\"): zeus_fraga_giltighet.funktion och .efter från regprocedure till text, så att advisors unsupported_reg_types försvinner",
       "status": "reserverad"
+    },
+    {
+      "nummer": 348,
+      "agare": "codex",
+      "gren": "codex/zeus-natt-722",
+      "pr": null,
+      "syfte": "K0/K8: isolera kontrollprov 335 och ge spårbara fel i incidentprov 261 (#722)",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -162,6 +170,16 @@
     ]
   },
   "uppdrag": [
+    {
+      "id": "mig-348",
+      "vad": "Rätta Zeus nattprov 335 och felsöka 261/269 (#722)",
+      "kedjesteg": "K0/K8",
+      "byggare": "codex",
+      "granskare": "fristående granskare",
+      "lage": "Tobias bad Codex rätta och verifiera medan Claude är upptagen. Skrivområde: migrations- och återställningsfil 348, tests/db/nattprov_348.sh, tests/db/selftest.sh, scripts/isolerat_prov.py, STATUS.json samt denna reservation.",
+      "gren": "codex/zeus-natt-722",
+      "pr": null
+    },
     {
       "id": "pr-884",
       "vad": "Kort startunderlag, migration 332",
