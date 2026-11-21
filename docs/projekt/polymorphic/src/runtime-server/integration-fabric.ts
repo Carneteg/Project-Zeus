@@ -11,8 +11,8 @@ import http from "node:http";
 import https from "node:https";
 import net from "node:net";
 import type { Id } from "../schema/dna-schema";
-import type { OutboxEntry } from "./outbox";
-import { MOCK_BADGE } from "./outbox";
+import type { OutboxEntry, TimeoutPolicy } from "./outbox";
+import { MOCK_BADGE, timeoutPolicy } from "./outbox";
 
 /** Gate result: logical URL (Host/SNI) + resolved IP used for the TCP connect. */
 export type FabricEgressTarget = {
@@ -363,6 +363,8 @@ export interface FabricDispatchResult {
   badge: string;
   simulated: boolean;
   status: "OK" | "DRIFT_DETECTED" | "AUTH_REQUIRED" | "ERROR";
+  /** AT-19: set on ERROR — RETRY if idempotent, else MANUAL_RECONCILE. */
+  timeoutPolicy?: TimeoutPolicy;
   driftProposal?: { message: string; failedPayload: Record<string, unknown> };
   responsePayload: Record<string, unknown>;
   dispatchedAt: string;
@@ -667,17 +669,32 @@ export class IntegrationFabric {
         string,
         unknown
       >;
+      if (res.ok) {
+        return {
+          outboxId: entry.id,
+          bridgeId,
+          protocol: conn.record.protocol,
+          badge: `${conn.record.protocol}: ${bridgeId}`,
+          simulated: false,
+          status: "OK",
+          responsePayload: json,
+          dispatchedAt,
+        };
+      }
+      // AT-19: non-2xx (not drift/auth) → ERROR + timeout policy
       return {
         outboxId: entry.id,
         bridgeId,
         protocol: conn.record.protocol,
         badge: `${conn.record.protocol}: ${bridgeId}`,
         simulated: false,
-        status: res.ok ? "OK" : "ERROR",
-        responsePayload: json,
+        status: "ERROR",
+        timeoutPolicy: timeoutPolicy(entry.idempotent),
+        responsePayload: { ...json, httpStatus: res.status },
         dispatchedAt,
       };
     } catch (err) {
+      // AT-19: transport/timeout failure → ERROR + timeout policy
       return {
         outboxId: entry.id,
         bridgeId,
@@ -685,6 +702,7 @@ export class IntegrationFabric {
         badge: `Error: ${bridgeId}`,
         simulated: false,
         status: "ERROR",
+        timeoutPolicy: timeoutPolicy(entry.idempotent),
         responsePayload: { message: String(err) },
         dispatchedAt,
       };

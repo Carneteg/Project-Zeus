@@ -838,9 +838,19 @@
       "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #989 (rebase efter #993). Anmält: docs/projekt/polymorphic/** + RESERVATIONER.",
+      "lage": "Mergad #989 (abab7323).",
       "gren": "cursor/polymorphic-fabric-dns-pin-092a",
       "pr": 989
+    },
+    {
+      "id": "polymorphic-outbox-at19-20261121",
+      "vad": "AT-19: timeoutPolicy on FabricDispatchResult ERROR (RETRY vs MANUAL_RECONCILE) in dispatchLive; Byggkö after #989. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic CURSOR_MASTER_BUILD_GUIDE §6 AT-19)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Öppen på denna gren. Anmält: docs/projekt/polymorphic/** + RESERVATIONER.",
+      "gren": "cursor/polymorphic-outbox-at19-66c0",
+      "pr": null
     }
   ]
 }

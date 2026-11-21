@@ -123,6 +123,33 @@ async function main() {
   ]);
   assert(auth[0]?.status === "AUTH_REQUIRED", "401 → AUTH_REQUIRED");
 
+  vault.saveConnection({
+    bridgeId: "bridge_500",
+    workspaceId: "ws_demo",
+    protocol: "REST_OPENAPI",
+    endpointUrl: `${base}/nope`,
+    authType: "NONE",
+    grantedScopes: [],
+  });
+  const errRetry = await fabric.dispatchOutbox("ws_demo", [
+    entry({ id: "ob_err_retry", bridgeId: "bridge_500", idempotent: true }),
+  ]);
+  assert(errRetry[0]?.status === "ERROR", "500 → ERROR");
+  assert(errRetry[0]?.timeoutPolicy === "RETRY", "AT-19 idempotent → RETRY");
+
+  const errManual = await fabric.dispatchOutbox("ws_demo", [
+    entry({
+      id: "ob_err_manual",
+      bridgeId: "bridge_500",
+      idempotent: false,
+    }),
+  ]);
+  assert(errManual[0]?.status === "ERROR", "500 → ERROR (manual)");
+  assert(
+    errManual[0]?.timeoutPolicy === "MANUAL_RECONCILE",
+    "AT-19 non-idempotent → MANUAL_RECONCILE",
+  );
+
   // Gated fabric (default): connected bridge stays queued, no network.
   const gated = new IntegrationFabric(vault);
   const queued = await gated.dispatchOutbox("ws_demo", [
@@ -142,7 +169,15 @@ async function main() {
     JSON.stringify(
       {
         driftGuard: "ok",
-        paths: ["simulated", "OK", "DRIFT_DETECTED", "AUTH_REQUIRED", "gated"],
+        paths: [
+          "simulated",
+          "OK",
+          "DRIFT_DETECTED",
+          "AUTH_REQUIRED",
+          "ERROR_RETRY",
+          "ERROR_MANUAL",
+          "gated",
+        ],
         exit: "ok",
       },
       null,
