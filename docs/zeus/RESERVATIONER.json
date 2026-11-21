@@ -862,6 +862,16 @@
       "lage": "PR öppnas. Tobias mergar (AGENTS.md och AGARBESLUT.md står på C-listan).",
       "gren": "claude/kimi-part-20261121",
       "pr": null
+    },
+    {
+      "id": "kimi-styrning-projektvakt-20261121",
+      "vad": "Kommandobryggans Styrning, uppföljning av granskningen av #904 (L1–L3): samma projektvakt som i Lägg till mandat ska finnas i budgethöjningen och i Godkänn förslag (sites-admin/v3/src/js/52c-styrning-skriv.js, styrGodkannForslag och budgetvägen), så att en knapp aldrig verkar på ett annat projekt än det som visas. Lägg till ett klientprov för omritning efter projektbyte. Bygg sedan om v3/index.html med repots byggsteg och uppdatera kontrollsummorna.",
+      "kedjesteg": "steg 5 (Kommandobryggan), uppföljning av K3",
+      "byggare": "kimi",
+      "granskare": "fristående granskare från en annan leverantör än Kimi (sites-admin/v3/index.html står på C-listan)",
+      "lage": "Ej påbörjat. Anmält: sites-admin/v3/src/js/52a-styrning.js, 52b-styrning-vy.js, 52c-styrning-skriv.js, den byggda sites-admin/v3/index.html och ett prov under sites-admin/ eller tests/. Ingen drift och ingen SQL. Tobias mergar (C-listan).",
+      "gren": "kimi/styrning-projektvakt",
+      "pr": null
     }
   ]
 }

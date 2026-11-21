@@ -7,6 +7,7 @@
 Tobias 2026-11-21 cirka 18:23: "Byggare nu, egen PR-gräns" (frågeformulär, på Claudes fråga om hur Kimi ska hjälpa till med Zeus) (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Avsnittet går före "Övriga modeller" i ändringen 2026-11-21 nedan, där de krockar för just Kimi.
 
 - **Kimi är en egen part nu**, inte först när Zeus är mogen. Kimi bygger de Zeus-uppdrag som Claude lägger i [`RESERVATIONER.json`](RESERVATIONER.json) med `byggare: kimi`, på `kimi/`-grenar. Reservationsprovet fäller en `kimi/`-PR utan en sådan rad.
+- **Åtkomst:** Kimi når repot genom GitHub (Tobias cirka 18:25: "kimi kommer åt via github").
 - **Eget PR-utrymme:** Kimi får ha minst 3–5 egna öppna PR:er, som de andra parterna.
 - **Samma gränser som Cursor:** ingen samordnings- eller driftroll, inga nycklar till Zeus, ingen skrivning i Zeus databas (repo-filer inom ett anmält uppdrag går bra), ingen merge och ingen granskning av Zeus plattform. Claude mergar och driftsätter Kimis arbete efter granskning, och C-listan mergar Tobias.
 - **Granskning:** Kimis arbete granskas av en annan part eller av en fristående granskare utan byggarens kontext, på exakt slutversion. För BK-C och C-listan ska granskaren komma från en annan leverantör än Kimi (Moonshot).
