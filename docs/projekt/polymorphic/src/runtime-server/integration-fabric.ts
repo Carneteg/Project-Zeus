@@ -20,27 +20,95 @@ export class FabricSsrfError extends Error {
   }
 }
 
+/** Expand IPv6 (incl. ::) to eight lowercase hex hextets for stable SSRF checks. */
+function expandIpv6(ip: string): string | null {
+  const raw = ip.trim().toLowerCase();
+  if (!net.isIPv6(raw)) return null;
+  // Strip zone id (fe80::1%eth0)
+  const v = raw.split("%")[0]!;
+  // Dotted IPv4 tail (::ffff:127.0.0.1) → two hextets
+  const dotted = v.match(/^(.*:)(\d+\.\d+\.\d+\.\d+)$/);
+  let core = v;
+  if (dotted) {
+    const octets = dotted[2]!.split(".").map((p) => Number(p));
+    if (
+      octets.length !== 4 ||
+      octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)
+    ) {
+      return null;
+    }
+    const [a, b, c, d] = octets as [number, number, number, number];
+    core = `${dotted[1]}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  if ((core.match(/::/g) ?? []).length > 1) return null;
+  const [left, right = ""] = core.split("::");
+  const leftParts = left ? left.split(":") : [];
+  const rightParts = right ? right.split(":") : [];
+  if (leftParts.length + rightParts.length > 8) return null;
+  const fill = 8 - leftParts.length - rightParts.length;
+  const parts = [
+    ...leftParts,
+    ...Array.from({ length: Math.max(fill, 0) }, () => "0"),
+    ...rightParts,
+  ];
+  if (parts.length !== 8) return null;
+  return parts.map((h) => h.padStart(4, "0")).join(":");
+}
+
 /** True for IPv4/IPv6 addresses that must never be egress targets (SSRF). */
 export function isBlockedFabricIp(ip: string): boolean {
-  const v = ip.trim().toLowerCase();
-  if (v === "::1" || v === "0:0:0:0:0:0:0:1") return true;
-  if (v.startsWith("fe80:") || v.startsWith("fc") || v.startsWith("fd")) return true;
-  if (v === "::" || v === "0:0:0:0:0:0:0:0") return true;
-  // IPv4-mapped IPv6
-  const mapped = v.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-  if (mapped) return isBlockedFabricIp(mapped[1]!);
-  if (!net.isIPv4(v)) return false;
-  const parts = v.split(".").map((p) => Number(p));
-  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
-    return true;
+  const v = ip.trim().toLowerCase().split("%")[0]!;
+
+  if (net.isIPv4(v)) {
+    const parts = v.split(".").map((p) => Number(p));
+    if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+      return true;
+    }
+    const [a, b] = parts as [number, number, number, number];
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true; // link-local / cloud metadata
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+    if (a >= 224) return true; // multicast / reserved
+    return false;
   }
-  const [a, b] = parts as [number, number, number, number];
-  if (a === 0 || a === 10 || a === 127) return true;
-  if (a === 169 && b === 254) return true; // link-local / cloud metadata
-  if (a === 172 && b >= 16 && b <= 31) return true;
-  if (a === 192 && b === 168) return true;
-  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
-  if (a >= 224) return true; // multicast / reserved
+
+  const expanded = expandIpv6(v);
+  if (!expanded) {
+    // Unknown / unparseable — fail closed when it looked like an IP family.
+    return net.isIP(v) !== 0;
+  }
+
+  // Unspecified + loopback
+  if (expanded === "0000:0000:0000:0000:0000:0000:0000:0000") return true;
+  if (expanded === "0000:0000:0000:0000:0000:0000:0000:0001") return true;
+
+  // IPv4-mapped / IPv4-compatible → reuse IPv4 rules
+  if (
+    expanded.startsWith("0000:0000:0000:0000:0000:ffff:") ||
+    expanded.startsWith("0000:0000:0000:0000:0000:0000:")
+  ) {
+    const hextets = expanded.split(":");
+    const hi = Number.parseInt(hextets[6]!, 16);
+    const lo = Number.parseInt(hextets[7]!, 16);
+    const mapped = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+    // Only treat as IPv4-mapped when prefix is ::ffff: or historically ::a.b.c.d
+    if (expanded.startsWith("0000:0000:0000:0000:0000:ffff:")) {
+      return isBlockedFabricIp(mapped);
+    }
+    // IPv4-compatible ::a.b.c.d (deprecated) — block private/mapped the same way
+    if (expanded.startsWith("0000:0000:0000:0000:0000:0000:") && mapped !== "0.0.0.1") {
+      return isBlockedFabricIp(mapped);
+    }
+  }
+
+  const prefix = Number.parseInt(expanded.slice(0, 4), 16);
+  // ULA fc00::/7, link-local fe80::/10, site-local fec0::/10, multicast ff00::/8
+  if ((prefix & 0xfe00) === 0xfc00) return true; // fc00::/7
+  if ((prefix & 0xffc0) === 0xfe80) return true; // fe80::/10
+  if ((prefix & 0xffc0) === 0xfec0) return true; // fec0::/10
+  if ((prefix & 0xff00) === 0xff00) return true; // ff00::/8
   return false;
 }
 
@@ -75,7 +143,15 @@ export async function assertSafeFabricEgressUrl(rawUrl: string): Promise<URL> {
   }
 
   if (net.isIP(host)) {
-    if (isBlockedFabricIp(host)) {
+    // Normalize literals (expanded/compressed IPv6 variants) before the blocklist.
+    let normalized = host;
+    try {
+      const record = await dns.lookup(host, { verbatim: true });
+      normalized = record.address;
+    } catch {
+      // Fall through with the raw literal; isBlockedFabricIp expands IPv6 itself.
+    }
+    if (isBlockedFabricIp(normalized) || isBlockedFabricIp(host)) {
       throw new FabricSsrfError(`Fabric IP blocked (SSRF): ${host}`);
     }
     return url;

@@ -34,12 +34,30 @@ async function main() {
   assert(isBlockedFabricIp("192.168.1.1"), "rfc1918 192");
   assert(isBlockedFabricIp("169.254.169.254"), "link-local/metadata");
   assert(isBlockedFabricIp("::1"), "loopback v6");
+  assert(
+    isBlockedFabricIp("0000:0000:0000:0000:0000:0000:0000:0001"),
+    "expanded loopback v6",
+  );
   assert(isBlockedFabricIp("::ffff:127.0.0.1"), "v4-mapped loopback");
+  assert(
+    isBlockedFabricIp("0000:0000:0000:0000:0000:ffff:7f00:1"),
+    "expanded v4-mapped loopback",
+  );
+  assert(isBlockedFabricIp("fe80::1"), "link-local v6");
+  assert(isBlockedFabricIp("fec0::1"), "site-local v6");
+  assert(isBlockedFabricIp("ff02::1"), "multicast v6");
+  assert(isBlockedFabricIp("fc00::1"), "ula fc");
   assert(!isBlockedFabricIp("8.8.8.8"), "public v4 allowed by IP helper");
+  assert(!isBlockedFabricIp("2001:4860:4860::8888"), "public v6 allowed");
 
   await expectDenied("file:///etc/passwd", "scheme");
   await expectDenied("ftp://example.com/x", "scheme");
   await expectDenied("http://127.0.0.1/mcp", "blocked");
+  await expectDenied("http://[::1]/mcp", "blocked");
+  await expectDenied(
+    "http://[0000:0000:0000:0000:0000:0000:0000:0001]/mcp",
+    "blocked",
+  );
   await expectDenied("http://169.254.169.254/latest/meta-data/", "blocked");
   await expectDenied("https://user:secret@example.com/mcp", "credentials");
 
