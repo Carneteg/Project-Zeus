@@ -3,6 +3,7 @@ export * from "./graph-repository";
 export * from "./lens-query";
 export * from "./expression-vm";
 export * from "./pulse-orchestrator";
+export * from "./pulse-apply";
 export * from "./outbox";
 export * from "./seed-import";
 export * from "./state-machine";

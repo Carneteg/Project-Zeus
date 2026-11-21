@@ -14,6 +14,7 @@ import type {
   SystemAtomType,
 } from "../schema/dna-schema";
 import { SemanticCompiler } from "../schema/semantic-compiler";
+import { rainDiscountPulse } from "./pulse-apply";
 
 export type GatekeeperMappedAtom =
   | SystemAtomType
@@ -474,33 +475,7 @@ export class HeuristicStructuredLLM implements StructuredLLMClient {
             ? [
                 {
                   op: "pulse.upsert",
-                  value: {
-                    id: "pulse_rain_discount",
-                    name: "RainDiscountOutdoor30",
-                    trigger: {
-                      type: "NODE_UPDATED",
-                      targetEntityId: "ent_booking",
-                    },
-                    guards: [],
-                    mutations: [
-                      {
-                        targetPropertyId: "prop_total_price",
-                        operation: "SET",
-                        value: {
-                          kind: "literal",
-                          valueType: "Number",
-                          value: 280,
-                        },
-                      },
-                    ],
-                    emits: [
-                      {
-                        atom: "Atom.Bridge.Invoke",
-                        bridgeId: "bridge_fortnox_mcp",
-                        payload: {},
-                      },
-                    ],
-                  },
+                  value: rainDiscountPulse(),
                 },
               ]
             : [

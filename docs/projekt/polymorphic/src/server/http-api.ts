@@ -12,6 +12,7 @@ import { ActionDispatcher } from "../client/action-dispatcher";
 import { DurableStore } from "../runtime-server/durable-store";
 import { HealthProbe } from "../runtime-server/health";
 import { GraphRepository } from "../runtime-server/graph-repository";
+import type { OutboxEntry } from "../runtime-server/outbox";
 import { CostLedger } from "../runtime-server/cost-ledger";
 import { PcsPublic } from "../pcs/pcs-public";
 import { OfferBook } from "../g3/offers";
@@ -46,6 +47,8 @@ export interface ApiContext {
   vault: IntegrationAuthVault;
   fabric: IntegrationFabric;
   mcp: AutoMcpServer;
+  /** Append-only outbox log for X-Ray (post-commit dispatch records). */
+  outboxLog: OutboxEntry[];
   workspaceId: string;
   fixture: "demo" | "padel" | "empty";
 }
@@ -159,6 +162,7 @@ export function createApiContext(
     vault,
     fabric,
     mcp,
+    outboxLog: [],
     workspaceId: "ws_demo",
     fixture,
   };

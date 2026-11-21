@@ -3,6 +3,7 @@
  * Zeus schema: enumOptions, DomainType Booking, Apple_Minimal theme.
  */
 import type { DNAPatch, DNAWorkspace } from "../schema/dna-schema";
+import { rainDiscountPulse } from "../runtime-server/pulse-apply";
 
 export const PADEL_DNA_V1: DNAWorkspace = {
   schemaVersion: "2.0.0",
@@ -223,6 +224,7 @@ export const PADEL_SEED_EDGES = [
 ] as const;
 
 export function rainDiscountPatch(baseRevision: number): DNAPatch {
+  // Guards live in rainDiscountPulse() so PulseOrchestrator (not hardcoded HTTP) enforces Outdoor+rain.
   return {
     schemaVersion: "2.0.0",
     patchId: "patch_rain_discount_01",
@@ -230,26 +232,7 @@ export function rainDiscountPatch(baseRevision: number): DNAPatch {
     operations: [
       {
         op: "pulse.upsert",
-        value: {
-          id: "pulse_rain_discount",
-          name: "RainDiscountOutdoor30",
-          trigger: { type: "NODE_UPDATED", targetEntityId: "ent_booking" },
-          guards: [],
-          mutations: [
-            {
-              targetPropertyId: "prop_total_price",
-              operation: "SET",
-              value: { kind: "literal", valueType: "Number", value: 280 },
-            },
-          ],
-          emits: [
-            {
-              atom: "Atom.Bridge.Invoke",
-              bridgeId: "bridge_fortnox_mcp",
-              payload: {},
-            },
-          ],
-        },
+        value: rainDiscountPulse(),
       },
     ],
   };
