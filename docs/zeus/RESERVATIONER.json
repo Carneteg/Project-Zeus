@@ -648,9 +648,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic CURSOR_MASTER_BUILD_GUIDE §8)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #962 (rebase efter #964). Anmält: docs/projekt/polymorphic/**.",
+      "lage": "Mergad #962 (da08c71a).",
       "gren": "cursor/polymorphic-client-facades-092a",
       "pr": 962
+    },
+    {
+      "id": "polymorphic-demo-lab-harden-20261121",
+      "vad": "Hosted Demo Lab security harden: SessionStore-bound persona, mutation auth, CORS allowlist, fail-closed fabric/LLM defaults. Cursor Hosting republish. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR öppnas. Anmält: docs/projekt/polymorphic/** (+ denna reservationsrad).",
+      "gren": "cursor/polymorphic-demo-lab-harden-e4c9",
+      "pr": null
     }
   ]
 }

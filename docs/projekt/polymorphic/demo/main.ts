@@ -1005,10 +1005,27 @@ function bind() {
   $("btn-http-checkpoint").addEventListener("click", onHttpCheckpoint);
 }
 
+let demoBearer: string | null = null;
+async function ensureDemoBearer(): Promise<string> {
+  if (demoBearer) return demoBearer;
+  const res = await fetch("/api/workspaces/ws_demo/sessions/demo", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ persona: "admin" }),
+  });
+  if (!res.ok) throw new Error(`session mint ${res.status}`);
+  const body = (await res.json()) as { principal: { sessionId: string } };
+  demoBearer = body.principal.sessionId;
+  return demoBearer;
+}
+
 async function httpJson(path: string, init?: RequestInit) {
   let res: Response;
   try {
-    res = await fetch(path, init);
+    const sid = await ensureDemoBearer();
+    const headers = new Headers(init?.headers);
+    if (!headers.has("authorization")) headers.set("authorization", `Bearer ${sid}`);
+    res = await fetch(path, { ...init, headers });
   } catch (e) {
     showOut("http-out", { error: String(e) });
     log("HTTP API otillgänglig — starta npm run dev:api", "err");

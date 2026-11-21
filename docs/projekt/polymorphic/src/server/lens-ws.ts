@@ -1,15 +1,21 @@
 /**
  * Guide §7 — Lens live stream over WebSocket `/ws`.
- * Persona/lensId query; SWITCH_PERSONA / SUBSCRIBE_LENS; LENS_PROJECTION push.
- * Authz matches HTTP lens routes (default-deny). SSE `/api/stream` remains.
+ * Requires `sessionId` query bound to SessionStore; persona from that session only.
+ * SWITCH_PERSONA updates SessionStore seat (AT-23). SSE `/api/stream` remains.
  */
+import type { IncomingMessage } from "node:http";
 import type { Server } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
 import type { Id } from "../schema/dna-schema";
 import { LensQueryService } from "../runtime-server/lens-query";
 import { AutoMcpServer } from "../runtime-server/auto-mcp-server";
 import type { ApiContext } from "./http-api";
-import { createNodeAuthorizer, normalizePersona } from "./guide-http";
+import { createNodeAuthorizer } from "./guide-http";
+import {
+  asDemoPersonaKey,
+  personaKeyFromPrincipal,
+  type DemoPersonaKey,
+} from "./request-auth";
 
 export interface LensWsHub {
   broadcast(reason: string): void;
@@ -19,7 +25,8 @@ export interface LensWsHub {
 
 interface ClientSession {
   ws: WebSocket;
-  persona: string;
+  sessionId: string;
+  persona: DemoPersonaKey;
   streamGeneration: number;
   activeLensId: Id;
 }
@@ -69,6 +76,17 @@ function sendJson(ws: WebSocket, payload: unknown): void {
   ws.send(JSON.stringify(payload));
 }
 
+function sessionIdFromUpgrade(req: IncomingMessage, url: URL): string | null {
+  const q = url.searchParams.get("sessionId")?.trim();
+  if (q) return q;
+  const auth = req.headers.authorization;
+  if (typeof auth === "string" && auth.startsWith("Bearer ")) {
+    const token = auth.slice(7).trim();
+    return token || null;
+  }
+  return null;
+}
+
 export function attachLensWebSocket(server: Server, ctx: ApiContext): LensWsHub {
   const wss = new WebSocketServer({ server, path: "/ws" });
   const sessions = new Set<ClientSession>();
@@ -110,13 +128,36 @@ export function attachLensWebSocket(server: Server, ctx: ApiContext): LensWsHub 
 
   wss.on("connection", (ws, req) => {
     const url = new URL(req.url ?? "/ws", "http://127.0.0.1");
-    const persona = normalizePersona(url.searchParams.get("persona") ?? "admin");
+    const sessionId = sessionIdFromUpgrade(req, url);
+    if (!sessionId) {
+      sendJson(ws, {
+        type: "ERROR",
+        code: "AUTH_REQUIRED",
+        message: "sessionId query or Bearer required",
+      });
+      ws.close(1008, "AUTH_REQUIRED");
+      return;
+    }
+    const principal = ctx.sessions.get(sessionId);
+    if (!principal) {
+      sendJson(ws, {
+        type: "ERROR",
+        code: "AUTH_REQUIRED",
+        message: "Unknown or revoked session",
+      });
+      ws.close(1008, "AUTH_REQUIRED");
+      return;
+    }
+
+    const persona = personaKeyFromPrincipal(principal);
     const lensParam = url.searchParams.get("lensId") ?? "default";
+    // Query `persona` is ignored for authz — SessionStore wins.
 
     const session: ClientSession = {
       ws,
+      sessionId,
       persona,
-      streamGeneration: 1,
+      streamGeneration: principal.streamGeneration,
       activeLensId: resolveLensId(ctx, lensParam),
     };
     sessions.add(session);
@@ -129,9 +170,19 @@ export function attachLensWebSocket(server: Server, ctx: ApiContext): LensWsHub 
           | { type: "SUBSCRIBE_LENS"; lensId: string };
 
         if (msg.type === "SWITCH_PERSONA") {
-          const next = normalizePersona(msg.persona);
+          const next = asDemoPersonaKey(msg.persona);
+          const updated = ctx.sessions.switchDemoSeat(session.sessionId, next);
+          if (!updated) {
+            sendJson(ws, {
+              type: "ERROR",
+              code: "AUTH_REQUIRED",
+              message: "Session revoked",
+            });
+            ws.close(1008, "AUTH_REQUIRED");
+            return;
+          }
           session.persona = next;
-          session.streamGeneration += 1;
+          session.streamGeneration = updated.streamGeneration;
           sendJson(ws, {
             type: "CACHE_FLUSH_REQUIRED",
             persona: next,

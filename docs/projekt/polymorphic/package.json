@@ -38,6 +38,7 @@
     "smoke:gatekeeper": "tsx src/runtime-server/gatekeeper-gateway.smoke.ts",
     "smoke:policy-engine": "tsx src/auth/policy-engine.smoke.ts",
     "smoke:lens-ws": "tsx src/server/lens-ws.smoke.ts",
+    "smoke:hosted-auth": "tsx src/server/hosted-auth.smoke.ts",
     "smoke:pulse-apply": "tsx src/runtime-server/pulse-apply.smoke.ts",
     "smoke:client-facades": "tsx src/client/client-facades.smoke.ts",
     "test": "tsx --test tests/e2e-padel-guide.test.ts",
