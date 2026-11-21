@@ -8,6 +8,7 @@ import {
   IntegrationFabric,
   assertSafeFabricEgressUrl,
   isBlockedFabricIp,
+  pinnedEgressHeaders,
 } from "./integration-fabric";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -72,10 +73,19 @@ async function main() {
     else process.env.POLY_FABRIC_FETCH_HOSTS = prevHosts;
   }
 
-  // Public literal IP allowed when no allowlist
+  // Public literal IP allowed when no allowlist; pin uses the same IP
   delete process.env.POLY_FABRIC_FETCH_HOSTS;
-  const publicUrl = await assertSafeFabricEgressUrl("https://8.8.8.8/mcp");
-  assert(publicUrl.hostname === "8.8.8.8", "public IP passes gate");
+  const publicTarget = await assertSafeFabricEgressUrl("https://8.8.8.8/mcp");
+  assert(publicTarget.url.hostname === "8.8.8.8", "public IP passes gate");
+  assert(publicTarget.connectIp === "8.8.8.8", "literal IP is connect pin");
+  const pinHeaders = pinnedEgressHeaders(publicTarget, {
+    headers: { "content-type": "application/json" },
+  });
+  assert(pinHeaders.host === "8.8.8.8", "Host header stays logical host");
+  assert(
+    pinHeaders["content-type"] === "application/json",
+    "caller headers preserved",
+  );
 
   // Live path without injected fetch: loopback target must fail closed (SSRF)
   const prevAllow = process.env.POLY_FABRIC_ALLOW_FETCH;
@@ -126,6 +136,7 @@ async function main() {
           "scheme",
           "credentials",
           "allowlist",
+          "dnsPin",
           "liveDiscoverDenied",
           "injectedFetchBypass",
         ],

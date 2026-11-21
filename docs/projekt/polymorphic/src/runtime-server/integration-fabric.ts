@@ -7,10 +7,18 @@
  */
 import crypto from "node:crypto";
 import dns from "node:dns/promises";
+import http from "node:http";
+import https from "node:https";
 import net from "node:net";
 import type { Id } from "../schema/dna-schema";
 import type { OutboxEntry } from "./outbox";
 import { MOCK_BADGE } from "./outbox";
+
+/** Gate result: logical URL (Host/SNI) + resolved IP used for the TCP connect. */
+export type FabricEgressTarget = {
+  url: URL;
+  connectIp: string;
+};
 
 export class FabricSsrfError extends Error {
   readonly code = "FABRIC_SSRF_DENIED";
@@ -114,9 +122,12 @@ export function isBlockedFabricIp(ip: string): boolean {
 
 /**
  * Validate egress URL before live fabric fetch.
+ * Returns the logical URL plus the IP that must be used for TCP connect (DNS pin).
  * Injected-fetch tests skip this (caller controls destinations).
  */
-export async function assertSafeFabricEgressUrl(rawUrl: string): Promise<URL> {
+export async function assertSafeFabricEgressUrl(
+  rawUrl: string,
+): Promise<FabricEgressTarget> {
   let url: URL;
   try {
     url = new URL(rawUrl);
@@ -154,7 +165,7 @@ export async function assertSafeFabricEgressUrl(rawUrl: string): Promise<URL> {
     if (isBlockedFabricIp(normalized) || isBlockedFabricIp(host)) {
       throw new FabricSsrfError(`Fabric IP blocked (SSRF): ${host}`);
     }
-    return url;
+    return { url, connectIp: normalized };
   }
 
   let records: { address: string; family: number }[];
@@ -173,7 +184,92 @@ export async function assertSafeFabricEgressUrl(rawUrl: string): Promise<URL> {
       );
     }
   }
-  return url;
+  // Prefer IPv4 for the pin when both exist (simpler path logging / smoke).
+  const preferred = records.find((r) => r.family === 4) ?? records[0]!;
+  return { url, connectIp: preferred.address };
+}
+
+/** Build headers for a DNS-pinned request (Host stays the logical hostname). */
+export function pinnedEgressHeaders(
+  target: FabricEgressTarget,
+  init?: RequestInit,
+): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (init?.headers) {
+    new Headers(init.headers as HeadersInit).forEach((value, key) => {
+      headers[key] = value;
+    });
+  }
+  if (!Object.keys(headers).some((k) => k.toLowerCase() === "host")) {
+    headers.host = target.url.hostname;
+  }
+  return headers;
+}
+
+/**
+ * Connect to `connectIp` while keeping Host/SNI as the logical hostname.
+ * Avoids DNS rebinding between resolve-check and TCP connect.
+ */
+export async function pinnedFabricFetch(
+  target: FabricEgressTarget,
+  init?: RequestInit,
+): Promise<Response> {
+  const isHttps = target.url.protocol === "https:";
+  const transport = isHttps ? https : http;
+  const headers = pinnedEgressHeaders(target, init);
+  const method = (init?.method ?? "GET").toUpperCase();
+  let bodyBuf: Buffer | undefined;
+  if (init?.body != null) {
+    if (typeof init.body === "string") bodyBuf = Buffer.from(init.body);
+    else if (Buffer.isBuffer(init.body)) bodyBuf = init.body;
+    else bodyBuf = Buffer.from(await new Response(init.body).arrayBuffer());
+  }
+
+  return new Promise<Response>((resolve, reject) => {
+    const req = transport.request(
+      {
+        host: target.connectIp,
+        servername: isHttps ? target.url.hostname : undefined,
+        port: target.url.port
+          ? Number(target.url.port)
+          : isHttps
+            ? 443
+            : 80,
+        path: `${target.url.pathname}${target.url.search}`,
+        method,
+        headers,
+        timeout: 30_000,
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk: Buffer) => chunks.push(chunk));
+        res.on("end", () => {
+          const out = new Headers();
+          for (const [key, value] of Object.entries(res.headers)) {
+            if (value == null) continue;
+            if (Array.isArray(value)) {
+              for (const item of value) out.append(key, item);
+            } else {
+              out.set(key, value);
+            }
+          }
+          resolve(
+            new Response(Buffer.concat(chunks), {
+              status: res.statusCode ?? 0,
+              headers: out,
+            }),
+          );
+        });
+      },
+    );
+    req.on("error", reject);
+    req.on("timeout", () => {
+      req.destroy();
+      reject(new Error("fabric fetch timeout"));
+    });
+    if (bodyBuf) req.write(bodyBuf);
+    req.end();
+  });
 }
 
 export type IntegrationProtocol = "MCP_HTTP" | "REST_OPENAPI" | "WEBHOOK_IN";
@@ -336,13 +432,16 @@ export class IntegrationFabric {
     rawUrl: string,
     init?: RequestInit,
   ): Promise<Response> {
-    const url = this.skipSsrfGate
-      ? new URL(rawUrl)
-      : await assertSafeFabricEgressUrl(rawUrl);
-    return this.fetchImpl(url.toString(), {
-      ...init,
-      redirect: "error",
-    });
+    if (this.skipSsrfGate) {
+      return this.fetchImpl(rawUrl, {
+        ...init,
+        redirect: "error",
+      });
+    }
+    const target = await assertSafeFabricEgressUrl(rawUrl);
+    // Default live path: pin TCP to resolved IP (Host/SNI keep logical name).
+    // Custom fetchImpl (non-skip) is unused here — skipSsrfGate covers injected tests.
+    return pinnedFabricFetch(target, init);
   }
 
   async discoverMcpCapabilities(

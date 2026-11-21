@@ -828,9 +828,19 @@
       "kedjesteg": "undantag (Byggkö-sync)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #993. Anmält: README + RESERVATIONER.",
+      "lage": "Mergad #993 (19ba8230).",
       "gren": "cursor/polymorphic-byggko-hmac-done-66c0",
       "pr": 993
+    },
+    {
+      "id": "polymorphic-fabric-dns-pin-20261121",
+      "vad": "Fabric live egress DNS-pin: connect to resolved IP with Host/SNI = logical host; smoke dnsPin. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #989 (rebase efter #993). Anmält: docs/projekt/polymorphic/** + RESERVATIONER.",
+      "gren": "cursor/polymorphic-fabric-dns-pin-092a",
+      "pr": 989
     }
   ]
 }

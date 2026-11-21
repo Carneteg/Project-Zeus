@@ -65,7 +65,7 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 | Guide-tsconfig | Guide `tsconfig.json` + `build:server` typecheck | gjort (#982) |
 | Fabric-ssrf | Live fabric fetch SSRF gate + smoke | gjort (#984) |
 | Webhook-hmac | AT-18 inbound webhook HMAC + replay gate | gjort (#987) |
-| Fabric-dns-pin | Live fabric egress DNS-pin to resolved IP | pågår (#989) |
+| Fabric-dns-pin | Pin live fabric TCP to resolved IP (Host/SNI kept) | pågår (#989) |
 
 ## Kör lokalt
 
