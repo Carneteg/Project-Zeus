@@ -39,6 +39,7 @@
     "smoke:policy-engine": "tsx src/auth/policy-engine.smoke.ts",
     "smoke:lens-ws": "tsx src/server/lens-ws.smoke.ts",
     "smoke:pulse-apply": "tsx src/runtime-server/pulse-apply.smoke.ts",
+    "smoke:client-facades": "tsx src/client/client-facades.smoke.ts",
     "test": "tsx --test tests/e2e-padel-guide.test.ts",
     "e2e:padel": "tsx --test tests/e2e-padel-guide.test.ts"
   },
