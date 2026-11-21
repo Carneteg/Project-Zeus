@@ -466,10 +466,10 @@ def pr_prov(rot: Path, data: dict, gren: str, ci: bool, miljo=None) -> tuple[lis
     extern = extern_orsak(ci, os.environ if miljo is None else miljo)
     return (fel_i_pr(data, gren, andringar, fore, extern)
             + fel_i_andrade_rader(fore, data, gren, extern)
-            + fel_i_cursor_uppdrag(data, gren, extern)), None
+            + fel_i_uppdragspart(data, gren, extern)), None
 
 
-def fel_i_cursor_uppdrag(data: dict, gren: str, extern: str | None = None) -> list[str]:
+def fel_i_uppdragspart(data: dict, gren: str, extern: str | None = None) -> list[str]:
     """Cursor och Kimi bygger bara på uppdrag (Tobias 2026-11-19 och 2026-11-21). En cursor/- eller kimi/-gren ska ha en
     uppdragsrad med just sin gren och byggaren som grenen hör till. Provet hindrar misstag. Att arbetet håller sig inom
     uppdraget avgör granskaren."""

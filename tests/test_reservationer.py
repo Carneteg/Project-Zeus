@@ -87,23 +87,23 @@ class DagensFil(unittest.TestCase):
         """Tobias 2026-11-21 ("Byggare nu, egen PR-gräns"): Kimi bygger Zeus-uppdrag på kimi/-grenar, som Cursor."""
         d = syntetisk()
         self.assertEqual(res.part_for_gren("kimi/x"), "kimi")
-        self.assertIn("byggare kimi", " ".join(res.fel_i_cursor_uppdrag(d, "kimi/k")))
+        self.assertIn("byggare kimi", " ".join(res.fel_i_uppdragspart(d, "kimi/k")))
         d["uppdrag"].append({"id": "k", "vad": "k", "byggare": "cursor", "granskare": "claude", "lage": "k",
                              "gren": "kimi/k", "pr": None})
-        self.assertTrue(res.fel_i_cursor_uppdrag(d, "kimi/k"))                    # fel byggare räcker inte
+        self.assertTrue(res.fel_i_uppdragspart(d, "kimi/k"))                    # fel byggare räcker inte
         d["uppdrag"][-1]["byggare"] = "kimi"
-        self.assertEqual(res.fel_i_cursor_uppdrag(d, "kimi/k"), [])
+        self.assertEqual(res.fel_i_uppdragspart(d, "kimi/k"), [])
         self.assertIn("reserverad för codex/a", " ".join(res.fel_i_pr(d, "kimi/k", [332])))
 
     def test_cursorgren_kraver_uppdragsrad(self):
         d = syntetisk()
-        self.assertIn("saknar en rad", " ".join(res.fel_i_cursor_uppdrag(d, "cursor/k")))
+        self.assertIn("saknar en rad", " ".join(res.fel_i_uppdragspart(d, "cursor/k")))
         d["uppdrag"].append({"id": "c", "vad": "c", "byggare": "claude", "granskare": "codex", "lage": "c",
                              "gren": "cursor/k", "pr": None})
-        self.assertTrue(res.fel_i_cursor_uppdrag(d, "cursor/k"))                  # fel byggare räcker inte
+        self.assertTrue(res.fel_i_uppdragspart(d, "cursor/k"))                  # fel byggare räcker inte
         d["uppdrag"][-1]["byggare"] = "cursor"
-        self.assertEqual(res.fel_i_cursor_uppdrag(d, "cursor/k"), [])
-        self.assertEqual(res.fel_i_cursor_uppdrag(syntetisk(), "claude/b"), [])   # gäller bara cursor/
+        self.assertEqual(res.fel_i_uppdragspart(d, "cursor/k"), [])
+        self.assertEqual(res.fel_i_uppdragspart(syntetisk(), "claude/b"), [])   # gäller bara cursor/
 
     def test_nasta_nummer_ar_ledigt(self):
         n = res.nasta_nummer(self.data, res.nummer_pa_disk())
