@@ -300,6 +300,7 @@ Tid i svensk tid. Claude hade lagt fram en plan där Cursor byggde Polymorphic o
 | 15:34 | "992 du mergar" | Merge-ja till Claude för #992 (C-listan: `AGENTS.md`, `docs/zeus/ROLLER.md`, `docs/zeus/AUTONOMI.md`, `docs/zeus/AGARBESLUT.md`). Mergen sker efter grön obligatorisk CI och fristående GODKÄNN på exakt version. Ja:t gäller bara #992. | – |
 | 18:23 | "Byggare nu, egen PR-gräns" (frågeformulär, på Claudes fråga om hur Kimi ska hjälpa till med Zeus) | Kimi blir egen part nu och bygger Zeus-uppdrag på `kimi/`-grenar, med minst 3–5 egna öppna PR:er. Samma gränser som Cursor: ingen drift, inga nycklar, ingen skrivning i Zeus databas, ingen merge. Claude fördelar uppdragen i `RESERVATIONER.json`. Införs i `ROLLER.md`, `AGENTS.md` och `scripts/reservationer.py`. | – |
 | 18:25 | "kimi kommer åt via github" | Kimi arbetar i repot genom GitHub, på `kimi/`-grenar. Claude lägger Kimis uppdrag i `RESERVATIONER.json`; första uppdraget är `kimi-styrning-projektvakt-20261121`. | – |
+| 18:26 | "1001 du mergar" | Merge-ja till Claude för #1001 (C-listan: `AGENTS.md`, `docs/zeus/ROLLER.md`, `docs/zeus/AGARBESLUT.md`), efter grön obligatorisk CI och fristående GODKÄNN på exakt version. Ja:t gäller bara #1001. | – |
 
 ## Öppet hos Tobias
 

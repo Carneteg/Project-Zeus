@@ -114,6 +114,7 @@ def evidence(pr, runs, token, get, now):
     out = {"version": 1, "pr": nr, "head_sha": pr.get("head", {}).get("sha"),
            "rubrik": (pr.get("title") or f"PR #{nr}")[:180],
            "byggare": ("Cursor" if pr.get("head", {}).get("ref", "").startswith("cursor/")
+                       else "Kimi" if pr.get("head", {}).get("ref", "").startswith("kimi/")
                        else "Codex" if "codex" in pr.get("head", {}).get("ref", "") else "Zeus"),
            "kontrollerad_at": now.isoformat(), "ci": "okand", "granskning": "okand",
            "granskning_url": None, "agare_kravs": None, "kallor_ok": False,
