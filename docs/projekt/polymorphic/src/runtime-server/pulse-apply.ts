@@ -27,6 +27,39 @@ export interface PulseApplyResult {
 }
 
 /** Shared rain-outdoor pulse used by padel fixture + Gatekeeper heuristic. */
+/** Demo pulse: booking Confirmed → notify flag + Fortnox emit.
+ * Guard uses node.prop_status (schema-known) — afterTransition sets Confirmed before pulses run.
+ */
+export function confirmNotifyPulse(): PulseRule {
+  return {
+    id: "pulse_confirm_notify",
+    name: "ConfirmNotify",
+    trigger: { type: "STATE_TRANSITION", targetEntityId: "ent_booking" },
+    guards: [
+      {
+        kind: "binary",
+        operator: "==",
+        left: { kind: "ref", context: "node", propertyId: "prop_status" },
+        right: { kind: "literal", valueType: "Text", value: "Confirmed" },
+      },
+    ],
+    mutations: [
+      {
+        targetPropertyId: "prop_notify",
+        operation: "SET",
+        value: { kind: "literal", valueType: "Boolean", value: true },
+      },
+    ],
+    emits: [
+      {
+        atom: "Atom.Bridge.Invoke",
+        bridgeId: "bridge_fortnox_mcp",
+        payload: {},
+      },
+    ],
+  };
+}
+
 export function rainDiscountPulse(): PulseRule {
   return {
     id: "pulse_rain_discount",

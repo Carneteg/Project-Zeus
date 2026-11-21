@@ -531,6 +531,13 @@
       "kalla": "Tobias svar i Claude Code-sessionen 2026-11-20 cirka 14:45 CET (frågeformulär): \"ja 342 b9dc910c, 342 du mergar\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-20: 342). Svar på Claudes fråga om drift-ja för 342 bundet till SQL b9dc910c… och återställningen ee101fa8…, efter fristående Opus GODKÄNN på ee971b94 med medelfyndet M1 (avslutet zeus_moln_klar väntar på advisory-låset i första satsen och kan få tidsgräns i stället för att vänta; följs upp i drift). Avgränsad till SQL 342 med nedanstående SHA256: zeus_moln_svep och zeus_moln_klar tar pg_advisory_xact_lock(hashtext('zeus_moln_begar')) före zeus_budget_globalt_lasa(), som zeus_moln_begar_intern redan gör; i övrigt driftens text ordagrant; nytt självtest zeus_selftest_moln_lasordning_342. Byggare Fable (Tobias \"ja prova fable\"), granskare Opus. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "b9dc910c81e286d53798ca91e5589bf00755c5cd871539d3549d7ad96cb36aa5",
       "rollback_sha256": "ee101fa818a56423cf39d3c29eed3f6bafb9eafdd59f95433929638913cf5e21"
+    },
+    "344": {
+      "datum": "2026-11-21",
+      "citat": "ja 344 96bb2a34",
+      "kalla": "Tobias svar i Claude Code-sessionen 2026-11-21 cirka 06:20 CET (frågeformulär): \"ja 344 96bb2a34, du mergar (Rekommenderas)\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-21: 344). Svar på Claudes fråga om drift-ja för 344 bundet till SQL 96bb2a34… och återställningen 9acb91b8…, efter fristående Opus GODKÄNN EFTER RÄTTNING på 3f4ac96a (M1 källkontroll, L2 search_path) och fristående deltagranskning GODKÄNN på 34045894. Avgränsad till SQL 344 med nedanstående SHA256: zeus_fraga_giltighet.funktion och .efter från regprocedure till text, upplösning vid körning och källkontroll mot 341:s eller 344:s läge; rättning av 341 enligt Tobias \"Behåll 341, rätta med 344 (Rekommenderas)\". Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "96bb2a341259617856a6503b5f4ab9be529be22f190eaa84e93d75fea31f2e29",
+      "rollback_sha256": "9acb91b8bd850166ff380c83753c7664cc74f0c572f2516ba502213adf58b7b4"
     }
   },
   "readback_environment_audit": {
