@@ -3,7 +3,10 @@
  * Zeus schema: enumOptions, DomainType Booking, Apple_Minimal theme.
  */
 import type { DNAPatch, DNAWorkspace } from "../schema/dna-schema";
-import { rainDiscountPulse } from "../runtime-server/pulse-apply";
+import {
+  confirmNotifyPulse,
+  rainDiscountPulse,
+} from "../runtime-server/pulse-apply";
 
 export const PADEL_DNA_V1: DNAWorkspace = {
   schemaVersion: "2.0.0",
@@ -78,6 +81,7 @@ export const PADEL_DNA_V1: DNAWorkspace = {
           enumOptions: ["Pending", "Confirmed"],
           required: true,
         },
+        notify: { id: "prop_notify", type: "Boolean" },
       },
     },
   ],
@@ -123,7 +127,7 @@ export const PADEL_DNA_V1: DNAWorkspace = {
       ],
     },
   ],
-  pulses: [],
+  pulses: [confirmNotifyPulse()],
   lenses: [
     {
       id: "lens_bookings",
@@ -175,6 +179,7 @@ export const PADEL_SEED_NODES = [
       prop_is_raining: false,
       prop_total_price: 400,
       prop_status: "Pending",
+      prop_notify: false,
     },
   },
   {
@@ -185,6 +190,7 @@ export const PADEL_SEED_NODES = [
       prop_is_raining: false,
       prop_total_price: 450,
       prop_status: "Confirmed",
+      prop_notify: false,
     },
   },
   {
@@ -195,6 +201,7 @@ export const PADEL_SEED_NODES = [
       prop_is_raining: false,
       prop_total_price: 400,
       prop_status: "Pending",
+      prop_notify: false,
     },
   },
 ] as const;
