@@ -15,6 +15,8 @@ export function IntentBox(props: {
   apiBase: string;
   genesisLocked: boolean;
   onProjected?: () => void;
+  /** Guide §1 — feed real ExecutionTelemetry into X-Ray. */
+  onTelemetry?: (t: Record<string, number | undefined>) => void;
 }) {
   const [prompt, setPrompt] = useState("");
   const [out, setOut] = useState("");
@@ -48,9 +50,11 @@ export function IntentBox(props: {
           questions?: ClarificationQuestion[];
           explanationToUser?: string;
         };
+        telemetry?: Record<string, number | undefined>;
         code?: string;
         message?: string;
       };
+      if (body?.telemetry) props.onTelemetry?.(body.telemetry);
       setOut(JSON.stringify({ status: res.status, body }, null, 2));
       if (!res.ok || !body.envelope) {
         throw new Error(`${body.code ?? "ERROR"}: ${body.message ?? res.status}`);

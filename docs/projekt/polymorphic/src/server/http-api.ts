@@ -12,6 +12,7 @@ import { ActionDispatcher } from "../client/action-dispatcher";
 import { DurableStore } from "../runtime-server/durable-store";
 import { HealthProbe } from "../runtime-server/health";
 import { GraphRepository } from "../runtime-server/graph-repository";
+import type { OutboxEntry } from "../runtime-server/outbox";
 import { CostLedger } from "../runtime-server/cost-ledger";
 import { PcsPublic } from "../pcs/pcs-public";
 import { OfferBook } from "../g3/offers";
@@ -26,6 +27,7 @@ import { AutoMcpServer } from "../runtime-server/auto-mcp-server";
 import { demoDna } from "../../demo/lab-dna";
 import { PADEL_DNA_V1 } from "../g1/padel-fixture";
 import { handleGuideRoutes, seedPadelGraph } from "./guide-http";
+import { attachLensWebSocket, type LensWsHub } from "./lens-ws";
 import type { DNAWorkspace } from "../schema/dna-schema";
 
 export interface ApiContext {
@@ -45,6 +47,8 @@ export interface ApiContext {
   vault: IntegrationAuthVault;
   fabric: IntegrationFabric;
   mcp: AutoMcpServer;
+  /** Append-only outbox log for X-Ray (post-commit dispatch records). */
+  outboxLog: OutboxEntry[];
   workspaceId: string;
   fixture: "demo" | "padel" | "empty";
 }
@@ -158,6 +162,7 @@ export function createApiContext(
     vault,
     fabric,
     mcp,
+    outboxLog: [],
     workspaceId: "ws_demo",
     fixture,
   };
@@ -186,6 +191,7 @@ function send(res: ServerResponse, status: number, body: unknown): void {
 }
 
 export function createHttpServer(ctx: ApiContext, port = 8787) {
+  let lensHub: LensWsHub | null = null;
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
     const method = req.method ?? "GET";
@@ -209,6 +215,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           res,
           send,
           readBody,
+          onLensChange: (reason) => lensHub?.broadcast(reason),
         })
       ) {
         return;
@@ -586,10 +593,12 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/graph-store` && method === "GET") {
+        const surrealUrl = (process.env.POLY_SURREAL_URL ?? "").trim();
         send(res, 200, {
           kind: process.env.POLY_GRAPH_STORE ?? "file-via-durable",
-          surreal: process.env.POLY_SURREAL_URL ? "url-set-driver-pending" : "unset",
-          note: "Use POLY_GRAPH_STORE=memory|file|surreal; surreal fails closed without driver.",
+          surreal: surrealUrl ? "url-set-nonprod-adapter" : "unset",
+          note:
+            "Use POLY_GRAPH_STORE=memory|file|surreal. Surreal is non-prod HTTP adapter; unset/unreachable fails closed. Prefer SurrealGraphStore.connect() / openGraphStore(\"surreal\").",
         });
         return;
       }
@@ -606,6 +615,8 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
     }
   });
 
+  lensHub = attachLensWebSocket(server, ctx);
+
   return {
     listen: () =>
       new Promise<void>((resolve) => {
@@ -613,10 +624,12 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }),
     close: () =>
       new Promise<void>((resolve, reject) => {
+        lensHub?.close();
         server.close((err) => (err ? reject(err) : resolve()));
       }),
     port,
     server,
+    lensHub,
   };
 }
 

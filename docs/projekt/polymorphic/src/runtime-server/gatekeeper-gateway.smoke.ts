@@ -1,14 +1,30 @@
 /**
  * Smoke: Active Gatekeeper — CLARIFYING → READY → PATCH with baseRevision check.
+ * Full envelope parity + fail-closed parse; heuristic mock (no API key).
  */
 import {
   GatekeeperError,
   GatekeeperGateway,
   HeuristicStructuredLLM,
   heuristicReadyDna,
+  parseGatekeeperEnvelope,
 } from "./gatekeeper-gateway";
+import {
+  createStructuredLlmClient,
+  structuredLlmMode,
+} from "../gateway/structured-llm";
 
 async function main() {
+  const prevKey = process.env.POLY_LLM_API_KEY;
+  delete process.env.POLY_LLM_API_KEY;
+  if (structuredLlmMode() !== "heuristic") {
+    throw new Error("expected heuristic mode without POLY_LLM_API_KEY");
+  }
+  const envClient = createStructuredLlmClient();
+  if (!(envClient instanceof HeuristicStructuredLLM)) {
+    throw new Error("createStructuredLlmClient must be heuristic without key");
+  }
+
   const gk = new GatekeeperGateway(new HeuristicStructuredLLM());
 
   const vague = await gk.negotiateInitialIntent(
@@ -45,6 +61,16 @@ async function main() {
   }
   if (patch.envelope.patch.baseRevision !== 3) {
     throw new Error("patch baseRevision must match active revision");
+  }
+
+  const vagueDelta = await gk.negotiateDeltaPatch("fixixa något", dna, 2);
+  if (vagueDelta.envelope.status !== "CLARIFYING") {
+    throw new Error(
+      `expected delta CLARIFYING, got ${vagueDelta.envelope.status}`,
+    );
+  }
+  if (vagueDelta.envelope.questions.length < 3) {
+    throw new Error("delta CLARIFYING needs >= 3 questions");
   }
 
   // Stale baseRevision from a malicious LLM client
@@ -89,7 +115,7 @@ async function main() {
 
   const patchMissing = new GatekeeperGateway({
     async completeJson<T>(): Promise<T> {
-      return { status: "PATCH_PROPOSAL" } as T;
+      return { status: "PATCH_PROPOSAL", explanationToUser: "x" } as T;
     },
   });
   let missingPatch = false;
@@ -101,13 +127,59 @@ async function main() {
   }
   if (!missingPatch) throw new Error("expected DNA_SCHEMA_INVALID missing patch");
 
+  // parseGatekeeperEnvelope: reject 2-question CLARIFYING (parity / fail-closed)
+  let shortQs = false;
+  try {
+    parseGatekeeperEnvelope({
+      status: "CLARIFYING",
+      domainDetected: "Booking",
+      explanationToUser: "x",
+      questions: [
+        {
+          id: "a",
+          question: "q1?",
+          mappedAtom: "#Lens",
+          options: ["1"],
+        },
+        {
+          id: "b",
+          question: "q2?",
+          mappedAtom: "!Pulse",
+          options: ["1"],
+        },
+      ],
+    });
+  } catch (e) {
+    shortQs =
+      e instanceof GatekeeperError && e.code === "DNA_SCHEMA_INVALID";
+  }
+  if (!shortQs) throw new Error("expected fail-closed on <3 clarifying questions");
+
+  // READY without dnaWorkspace
+  let noDna = false;
+  try {
+    parseGatekeeperEnvelope({
+      status: "READY_TO_PROJECT",
+      domainDetected: "Booking",
+      explanationToUser: "x",
+    });
+  } catch (e) {
+    noDna = e instanceof GatekeeperError && e.code === "DNA_SCHEMA_INVALID";
+  }
+  if (!noDna) throw new Error("expected fail-closed READY without dnaWorkspace");
+
+  if (prevKey !== undefined) process.env.POLY_LLM_API_KEY = prevKey;
+
   console.log(
     JSON.stringify({
       gatekeeper: "ok",
       clarifyingQuestions: vague.envelope.questions.length,
       readyDomain: ready.envelope.domainDetected,
       patchBase: patch.envelope.patch.baseRevision,
+      deltaClarify: true,
       defensive: true,
+      structuredMode: "heuristic",
+      envelopeParity: true,
     }),
   );
 }
