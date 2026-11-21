@@ -691,7 +691,7 @@
       "kedjesteg": "undantag (drift / API-gräns för GITHUB_TOKEN)",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Byggd lokalt på grenen, ingen PR ännu. Skrivområdet: scripts/pr_drift_report.py, tests/test_pr_drift_report.py och den här filen. Återstår: granskning på exakt slutversion, grön CI, merge.",
+      "lage": "Byggd lokalt på grenen, ingen PR ännu. Skrivområdet: scripts/pr_drift_report.py, tests/test_pr_drift_report.py, scripts/zeus_drift_godkand.py och tests/test_zeus_drift_godkand.py (klassarens tempkatalog städas vid processens slut; 1554 kvarlämnade zeus-klassare-* fyllde /tmp) och den här filen. Återstår: granskning på exakt slutversion, grön CI, merge.",
       "gren": "claude/driftrapport-per-pr",
       "pr": null
     }
