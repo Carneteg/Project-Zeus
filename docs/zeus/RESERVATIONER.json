@@ -800,7 +800,7 @@
       "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #987. Anmält: docs/projekt/polymorphic/** + docs/zeus/RESERVATIONER.json + docs/zeus/IDEKO.md.",
+      "lage": "PR #987 (rebased på main efter #983). Anmält: docs/projekt/polymorphic/** + RESERVATIONER + IDEKO (park #985). LESSONS ej i scope.",
       "gren": "cursor/polymorphic-webhook-hmac-66c0",
       "pr": 987
     }

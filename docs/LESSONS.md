@@ -2,11 +2,6 @@
 
 # Lessons ledger
 
-2026-11-21, parallella Cursor-grenar på samma Byggkö-rad: när två agenter
-öppnar samma lucka (t.ex. Guide-tsconfig #981 vs #982) vinner den som först
-mergar; den andra stängs som supersedad och parkeras i IDEKO. Rebasa inte en
-DIRTY duplicat in i main — stäng och gå vidare till nästa Byggkö-rad.
-
 2026-11-21, PR-tak upphävt (Tobias): "Tar bort regeln att du max får ha 3 PR".
 Högst-3-taket per projekt gäller inte längre. Fortsätt öppna parallella
 Polymorphic-PR:er under CI-väntan. C-listade styrfiler som speglar beslutet
