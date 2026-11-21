@@ -6,9 +6,9 @@
 
 Tobias 2026-11-21 cirka 15:28: "informera codex och cursor att vid granskning kan de använda en underagent istället för dig som granskare" (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Avsnittet går före granskningsreglerna nedan där de krockar.
 
-- **Codex och Cursor behöver inte vänta på Claude.** Deras arbete får granskas av en underagent som de själva startar, i stället för av Claude. Det gäller också större jobb.
+- **Codex och Cursor behöver inte vänta på Claude.** Deras arbete får granskas av en underagent i stället för av Claude (*Claudes tolkning:* byggaren startar själv underagenten). Det gäller också större jobb.
 - **Underagenten ska vara fristående.** Den får inte ha byggarens kontext, ska granska exakt slutversion (sha), får inte ändra det den granskar och ska lämna GODKÄNN, GODKÄNN EFTER RÄTTNING eller UNDERKÄNN med fynd. Utlåtandet läggs som kommentar på PR:en, med underagentens modell och leverantör.
-- *Claudes tolkning, som Tobias kan ändra:* kravet på en annan modelleverantör än byggaren (motpart) gäller inte när en underagent granskar Codex eller Cursor. Byggaren slutgranskar fortfarande aldrig sitt eget i samma kontext.
+- *Claudes tolkning, som Tobias kan ändra:* kravet på en annan modelleverantör än byggaren (motpart) gäller inte när en underagent granskar Codex eller Cursor. Undantag: för BK-C ([AUTONOMI.md](AUTONOMI.md)) och C-listan gäller kravet på en granskare från en annan leverantör som förut. Byggaren slutgranskar fortfarande aldrig sitt eget i samma kontext.
 - **Oförändrat:** grön CI, DRIFT_JA för migrationer, C-listan till Tobias, och att Claude mergar och driftsätter Zeus och Mingle. Claude får fortfarande granska när det behövs.
 
 ## Ändring 2026-11-21: alla arbetar med Zeus, Claude fördelar
@@ -99,7 +99,7 @@ Reglerna gäller roller. Tobias kan byta vem som har en roll utan att något ann
 | Koordinator | Zeus, systemet | 2026-11-11 |
 | Samordnare och köägare | Claude Code: kön och reservationsfilen | 2026-11-17 |
 | Byggare | Claude Code, Codex och Cursor, var och en inom sina skrivområden och anmälda uppdrag i reservationsfilen. Claude fördelar uppdragen | 2026-11-21 |
-| Granskare | Större jobb: motparten (en annan part och en annan modelleverantör än byggaren; Codex granskar Claude, Claude granskar Codex) på exakt slutversion. Cursors Polymorphic-jobb granskas av Claude eller Codex. Övrigt: fristående granskare utan byggarens kontext. Cursor granskar inte Zeus | 2026-11-19 |
+| Granskare | Se också ändringen 2026-11-21 (15:28) överst: Codex och Cursor får använda en fristående underagent. Större jobb: motparten (en annan part och en annan modelleverantör än byggaren; Codex granskar Claude, Claude granskar Codex) på exakt slutversion. Cursors Polymorphic-jobb granskas av Claude eller Codex. Övrigt: fristående granskare utan byggarens kontext. Cursor granskar inte Zeus | 2026-11-19 |
 | Merge och drift | Claude Code för Zeus och Mingle, efter motpartens GODKÄNN (större jobb) eller den fristående granskarens GODKÄNN (övrigt) på exakt slutversion och grön CI. Migrationer dessutom med DRIFT_JA enligt [DRIFT.md](DRIFT.md). **Polymorphic-merge: Cursor** (Tobias 2026-11-20), samma gransknings- och CI-villkor, utan drift. C-listan: Tobias, utom där han uttryckligen har gett ett undantag | 2026-11-20 |
 | Förslagsställare | Kimi och andra modeller, bara när ägaren ber om det | 2026-11-11 |
 
