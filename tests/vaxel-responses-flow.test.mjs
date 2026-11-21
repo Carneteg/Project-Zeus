@@ -40,6 +40,8 @@ async function runScenario(kind) {
   const patches = [];
   const reservations = [];
   const providerCalls = [];
+  const rapportCalls = [];
+  const withRecovery = kind === "failed" || kind === "incomplete_other";
   globalThis.fetch = async (url, init = {}) => {
     const u = new URL(url);
     const body = init.body ? JSON.parse(init.body) : {};
@@ -51,6 +53,14 @@ async function runScenario(kind) {
           status: "failed",
           output: [],
           usage: { input_tokens: 20, output_tokens: 0, input_tokens_details: { cached_tokens: 4 } },
+        });
+      }
+      if (kind === "incomplete_other") {
+        return Response.json({
+          status: "incomplete",
+          incomplete_details: { reason: "content_filter" },
+          output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: "del" }] }],
+          usage: { input_tokens: 10, output_tokens: 2 },
         });
       }
       if (kind === "failed_no_usage") {
@@ -80,6 +90,10 @@ async function runScenario(kind) {
     if (path === "zeus_modellanslutning_opgate") return Response.json({ allowed: true });
     if (path === "zeus_modellanslutning_gate") return Response.json({ allowed: true });
     if (path === "zeus_modellanslutning_kandidat") return Response.json({ allowed: true });
+    if (path === "zeus_modellanslutning_rapport") {
+      rapportCalls.push(body);
+      return Response.json({ ok: true });
+    }
     if (path === "zeus_secrets" && u.searchParams.get("limit") === "1") {
       return Response.json([{ id: "synthetic-openai", nyckel_satt_den: "2020-01-01T00:00:00Z" }]);
     }
@@ -101,6 +115,11 @@ async function runScenario(kind) {
       }]);
     }
     if (path === "zeus_edge_read_secret_bunden") return Response.json("sk-test-only");
+    if (path === "zeus_installningar") {
+      return Response.json(withRecovery
+        ? [{ nyckel: "vaxel.connection_recovery.v1", varde: true }]
+        : []);
+    }
     return baseDb(path, patches, reservations);
   };
 
@@ -120,7 +139,7 @@ async function runScenario(kind) {
     body: JSON.stringify(request),
   }));
   const text = await response.text();
-  return { response, text, patches, reservations, providerCalls };
+  return { response, text, patches, reservations, providerCalls, rapportCalls };
 }
 
 test("Responses flow: /v1/responses URL, settlement, cached tokens", async () => {
@@ -140,7 +159,7 @@ test("Responses flow: /v1/responses URL, settlement, cached tokens", async () =>
 });
 
 test("Responses flow: failed status → 502 with settlement fel (not klar)", async () => {
-  const { response, text, patches, providerCalls } = await runScenario("failed");
+  const { response, text, patches, providerCalls, rapportCalls } = await runScenario("failed");
   assert.equal(response.status, 502, text);
   assert.equal(providerCalls.length, 1);
   assert.match(providerCalls[0].url, /\/v1\/responses$/);
@@ -149,6 +168,16 @@ test("Responses flow: failed status → 502 with settlement fel (not klar)", asy
   // Verklig kostnad från usage (cached 4 → in 16), inte 0-kr-genväg
   const fel = patches.find((p) => p.status === "fel");
   assert.ok(fel && fel.kostnad_sek > 0, JSON.stringify(fel));
+  // L3: failed-vägen anropar modellanslutning_rapport (rejectCandidate syns i nästa forsök)
+  assert.ok(rapportCalls.length >= 1, "zeus_modellanslutning_rapport saknas på failed-vägen");
+});
+
+test("Responses flow: incomplete utan max_output_tokens → 502 (L1), inte HTTP 200", async () => {
+  const { response, text, patches, rapportCalls } = await runScenario("incomplete_other");
+  assert.equal(response.status, 502, text);
+  assert.ok(patches.some((p) => p.status === "fel" && String(p.fel || "").startsWith("responses_incomplete")));
+  assert.ok(!patches.some((p) => p.status === "klar"));
+  assert.ok(rapportCalls.length >= 1);
 });
 
 function assertReservationKept(patches, reservations) {

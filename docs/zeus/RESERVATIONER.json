@@ -878,9 +878,19 @@
       "kedjesteg": "M1–M3 (spår 2), följer upp #991",
       "byggare": "cursor",
       "granskare": "fristående granskare från en annan leverantör (supabase/functions/ står på C-listan)",
-      "lage": "PR #1000: M1–M3 + flödesprov + positivt M2. Merge-commit med main efter #1002. Tobias \"1000 du mergar\". Väntar deltagranskning + grön CI; Claude mergar.",
+      "lage": "PR #1000 tip f1b6fabb: GODKÄNN (Grok deltagranskning) + CI pågår/grön. Claude mergar (C-lista). L-rättningen fortsätter i vaxel-991-L-rattning-20261121.",
       "gren": "cursor/vaxel-991-rattning-934a",
       "pr": 1000
+    },
+    {
+      "id": "vaxel-991-L-rattning-20261121",
+      "vad": "Växelns L1–L3 från efterhandsgranskningen av #991: (L1) incomplete av annat skäl än max_output_tokens ger stop_reason incomplete och HTTP 200 (core.ts kring rad 1087 och 1143); (L2) blandade samtal låser fast vid Responses; (L3) felvägen för failed hoppar över rejectCandidate och zeus_modellanslutning_rapport. Plus Groks L: flödesprovet körs i kontrakt.yml. Ingen publicering och ingen drift: Claude publicerar Växeln från main.",
+      "kedjesteg": "M1–M3 (spår 2), uppföljning av #991",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
+      "lage": "PR öppnas från cursor/vaxel-991-l-rattning-934a (Cloud Agent-suffix -934a; #1004 har gren utan suffix). Bygger L1–L3 + kontrakt.yml ovanpå #1000 tip f1b6fabb.",
+      "gren": "cursor/vaxel-991-l-rattning-934a",
+      "pr": null
     }
   ]
 }

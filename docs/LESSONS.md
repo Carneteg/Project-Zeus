@@ -1197,3 +1197,7 @@ En pushad kandidat är inte slutpunkten. Följ CI och granskning, rätta fynd oc
 ## 2026-11-21 — Responses failed/cancelled: kasta vid saknad/ogiltig usage, släpp inte reservation (M1)
 
 Efter #991: felvägen får inte bokföra 0 kr. Kasta `usage_missing`/`cost_invalid` så reservationen behålls. Opaka `openai_responses_item` bara med `role=assistant` och `type=reasoning`. Flödesprov med fetch-mock, inte bara strängassert.
+
+## 2026-11-21 — Responses L1–L3 (#991 uppföljning)
+
+incomplete av annat skäl än `max_output_tokens` → `stop_reason error` och HTTP 502 (inte 200). Historik med `openai_responses_item` ska hålla kvar Responses-vägen även utan verktyg (L2). Failed/cancelled med giltig usage ska anropa `rejectCandidate` och `zeus_modellanslutning_rapport` (L3). Kör `tests/vaxel-responses-flow.test.mjs` i `kontrakt.yml`.

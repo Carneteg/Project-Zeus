@@ -906,8 +906,10 @@ Deno.serve(async (req: Request) => {
           : openai ? fromOpenAIChat(data)
           : { content: data.content ?? [], stop_reason: data.stop_reason ?? null,
               usage: raw as Usage };
-        // Responses failed/cancelled: betala vad usage säger men aldrig HTTP 200/klar.
-        // Ogiltig usage/kostnad: kasta (behåll reservation), samma som vanliga vägen — inte 0 kr.
+        // Responses failed/cancelled/övrig incomplete (stop_reason error, inkl. L1):
+        // betala vad usage säger men aldrig HTTP 200/klar. max_output_tokens → max_tokens
+        // går vidare som vanlig 200. Ogiltig usage/kostnad: kasta (behåll reservation).
+        // L3: samma rejectCandidate + modellanslutning_rapport som HTTP-felvägen / catch.
         if (usedResponses && (svar.stop_reason === "error" ||
             data.status === "failed" || data.status === "cancelled")) {
           const usageEarly = normalizeProviderUsage(svar.usage, "per_call");
@@ -923,6 +925,15 @@ Deno.serve(async (req: Request) => {
             tokens_out: u.output_tokens ?? 0, fel,
             ...cacheFields(u),
           });
+          rejectCandidate(route, `responses_${String(data.status ?? "error")}`);
+          if (recoveryEnabled) {
+            try {
+              await db("rpc/zeus_modellanslutning_rapport", {method: "POST", body: JSON.stringify({
+                p_anrop_id: anropId, p_reason: "temporary", p_reset_at: null,
+                p_capability: Array.isArray(r.request.tools) && r.request.tools.length ? "tools" : "text",
+              })});
+            } catch { /* Missing metadata never releases the original reservation. */ }
+          }
           // Samma som HTTP-felvägen: avsluta kontrollprovet så leasen inte går till reconcile.
           if (recoveryProbe) {
             await db("rpc/zeus_modellanslutning_slutfor", {method: "POST",
