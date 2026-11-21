@@ -126,6 +126,14 @@
       "status": "i_drift"
     },
     {
+      "nummer": 347,
+      "agare": "claude",
+      "gren": "claude/vaktarenden-347",
+      "pr": null,
+      "syfte": "Följd av 341 (planens steg 1, Utredning 20 november): ett deterministiskt svep utan modell som stänger kända brusärenden från merge_vakt och ddl_vakt hos Claude, bara när det finns belägg i databasen. 345 och 346 är givna till Codex och står inte här än",
+      "status": "reserverad"
+    },
+    {
       "nummer": 348,
       "agare": "claude",
       "gren": "claude/nattprov-348",
@@ -633,6 +641,16 @@
       "lage": "Mergad #958 (a49582a0).",
       "gren": "cursor/polymorphic-xray-outbox-092a",
       "pr": 958
+    },
+    {
+      "id": "mig-347",
+      "vad": "Vaktärenden med belägg stängs av ett svep utan modell, migration 347: merge_vakt (mergad PR med gröna obligatoriska kontroller enligt Zeus verifierade GitHub-läsning) och ddl_vakt (markören zeus.drift_ja och migrationen i schema_migrations)",
+      "kedjesteg": "Planens steg 1 (Utredning 20 november), följd av 341: hälsoregeln \"Ärenden som ingen läser\" och den schemalagda läsaren drunknar i brus",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Byggd lokalt på grenen, ingen PR än. Skrivområdet: supabase/migrations/347_vaktarenden_belagg.sql, supabase/rollback/347_vaktarenden_belagg.sql, tests/db/vaktarenden_347.sh och tests/test_migration_347.py (347:s egna), scripts/isolerat_prov.py (SELFTEST_UPPSKJUTNA) och den här filen (Claudes område), de delade tests/db/selftest.sh och supabase/migrations/STATUS.json, och nattproberna docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (anmälda här). Tre nya funktioner, vyn zeus_vaktarende_stangda_vecka och cron-jobbet zeus-vaktarende-svep; Tobias valda alternativ 2026-11-21 (frågeformulär) \"Alla 85, med veckosummering (Rekommenderas)\" står med frågan och alternativets beskrivning i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-21: 347; vyn är byggarens underlag för veckosummeringen och ingen rapport läser den än; ingen befintlig funktion, tabell eller inställning ändras. Återstår: granskning på exakt slutversion av en fristående granskare, PR och grön CI, merge (C-listan: ändrar vad som följer på larmen i 217/253/284), Tobias drift-ja bundet till filens sha256 i DRIFT_JA.json, drift.",
+      "gren": "claude/vaktarenden-347",
+      "pr": null
     },
     {
       "id": "polymorphic-pr-cap-lift-20261121",
