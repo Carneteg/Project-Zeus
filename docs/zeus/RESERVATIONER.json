@@ -828,9 +828,9 @@
       "kedjesteg": "undantag (Byggkö-sync)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Öppen på denna gren. Anmält: README + RESERVATIONER.",
+      "lage": "PR #993. Anmält: README + RESERVATIONER.",
       "gren": "cursor/polymorphic-byggko-hmac-done-66c0",
-      "pr": null
+      "pr": 993
     }
   ]
 }
