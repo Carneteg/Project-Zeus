@@ -709,9 +709,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic CURSOR_MASTER_BUILD_GUIDE §9)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #977 (rebase efter #968). Anmält: docs/projekt/polymorphic/**.",
+      "lage": "Mergad #977 (b078c6b2).",
       "gren": "cursor/polymorphic-e2e-launcher-092a",
       "pr": 977
+    },
+    {
+      "id": "polymorphic-guide-vite-20261121",
+      "vad": "Guide Vite: root index.html → src/client/main.tsx; build:client dist-client. Fix confirmNotifyPulse JSDoc. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic CURSOR_MASTER_BUILD_GUIDE §8)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #972 (rebase efter #977). Anmält: docs/projekt/polymorphic/**.",
+      "gren": "cursor/polymorphic-guide-vite-092a",
+      "pr": 972
     }
   ]
 }
