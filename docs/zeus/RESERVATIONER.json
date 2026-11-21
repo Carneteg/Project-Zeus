@@ -122,7 +122,7 @@
       "agare": "claude",
       "gren": "claude/rokprov-343",
       "pr": null,
-      "syfte": "Rökprovet för bygget (R1, planens steg 3d): sandlådeprojekt, nattlig drivare med tak 20 kr per natt, hälsoregel rokprov och Mingles rad i zeus_projektbyggen (Tobias 2026-11-20)",
+      "syfte": "Rökprovets steg R1 (utredningen K4, Tobias 2026-11-20): en sandlåda som fasta rader, en nattlig drivare som lägger en plan med en del (plan, byggorder, moln, PR), taket rokprov.tak_sek_per_natt 20 kr, hälsoregeln rokprov i 341:s zeus_halsa och Mingles rad i zeus_projektbyggen",
       "status": "reserverad"
     },
     {
@@ -132,6 +132,14 @@
       "pr": 963,
       "syfte": "Rättning av 341 (Tobias 2026-11-20: \"Behåll 341, rätta med 344\"): zeus_fraga_giltighet.funktion och .efter från regprocedure till text, så att advisors unsupported_reg_types försvinner",
       "status": "i_drift"
+    },
+    {
+      "nummer": 347,
+      "agare": "claude",
+      "gren": "claude/vaktarenden-347",
+      "pr": null,
+      "syfte": "Följd av 341 (planens steg 1, Utredning 20 november): ett deterministiskt svep utan modell som stänger kända brusärenden från merge_vakt och ddl_vakt hos Claude, bara när det finns belägg i databasen. 345 och 346 är givna till Codex och står inte här än",
+      "status": "reserverad"
     },
     {
       "nummer": 348,
@@ -453,6 +461,16 @@
       "pr": null
     },
     {
+      "id": "mig-343",
+      "vad": "Rökprovet R1, migration 343: sandlådan Rökprovets sandlåda som fasta rader, drivaren zeus-rokprov-start (00:20 UTC), svepet zeus-rokprov-svep, taket 20 kr per natt på Växelns reservationer, hälsoregeln rokprov, inga ägarfrågor om sandlådan (trigger på zeus_agarbeslut) och Mingles rad i zeus_projektbyggen",
+      "kedjesteg": "K4 (rökprovet, steg R1; Tobias 2026-11-20)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Byggd lokalt på grenen (byggd av Fable 5.2 i provet Fable bygger, Opus granskar), ingen PR ännu. Grenen utgår från claude/halsa-341-fall15 (#927), eftersom 343 kräver 341:s rättade fil. Skrivområdet: supabase/migrations/343_rokprov_natt.sql, supabase/rollback/343_rokprov_natt.sql, tests/db/rokprov_343.sh och tests/test_migration_343.py (343:s egna), scripts/isolerat_prov.py (SELFTEST_UPPSKJUTNA) och den här filen (Claudes område), de delade tests/db/selftest.sh och supabase/migrations/STATUS.json, nattproberna docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (utan ägarmönster; anmälda här), tests/test_migration_341.py (listprovet tål senare nummer, samma ändring som 342 gör på sin gren), och de tre inställningarna rokprov.* i contracts/installningar.json med kontrollsumman och statuslistan i den delade tests/test_contracts.py och den byggda sites-admin/v3/index.html (node sites-admin/build.mjs; som 341). Rör C-listade sökvägar (contracts/, sites-admin/): kvalitetsklass kritisk; merge kräver ägarbeslut. Ersätter med md5-kontroll före och efter: zeus_nasta_plan_hinder (332), zeus_stoppvakt (339), zeus_projekt_dispatch och zeus_projekt_komponent_dispatch (importerade repon får inga projektuppdrag) och 341:s zeus_halsa_regelnamn, zeus_halsa_rubrik, zeus_halsa_fynd och zeus_selftest_halsa_341. Ändrar inte zeus_byggplan_planera, zeus_byggorder_nasta, zeus_moln_nasta_bygge, zeus_stopp_svep_339, zeus_halsa_kor eller Växelns övriga spärrar. Zeus egen kod och cloud/ rörs inte. 342 (claude/moln-lasordning-342) är inte mergad; listorna tål att den kommer in före eller efter. Återstår: granskning på exakt slutversion, grön CI, merge, Tobias drift-ja bundet till filens sha256 i DRIFT_JA.json, drift efter 341.",
+      "gren": "claude/rokprov-343",
+      "pr": null
+    },
+    {
       "id": "polymorphic-master-guide-20261120",
       "vad": "Publicera CURSOR_MASTER_BUILD_GUIDE.md under docs/projekt/polymorphic/ så Zeus/Cursor/andra kan läsa styrning, byggstenar och roadmap. Ingen kod-/driftsändring.",
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / styrdokument)",
@@ -653,6 +671,16 @@
       "pr": 958
     },
     {
+      "id": "mig-347",
+      "vad": "Vaktärenden med belägg stängs av ett svep utan modell, migration 347: merge_vakt (mergad PR med gröna obligatoriska kontroller enligt Zeus verifierade GitHub-läsning) och ddl_vakt (markören zeus.drift_ja och migrationen i schema_migrations)",
+      "kedjesteg": "Planens steg 1 (Utredning 20 november), följd av 341: hälsoregeln \"Ärenden som ingen läser\" och den schemalagda läsaren drunknar i brus",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Byggd lokalt på grenen, ingen PR än. Skrivområdet: supabase/migrations/347_vaktarenden_belagg.sql, supabase/rollback/347_vaktarenden_belagg.sql, tests/db/vaktarenden_347.sh och tests/test_migration_347.py (347:s egna), scripts/isolerat_prov.py (SELFTEST_UPPSKJUTNA) och den här filen (Claudes område), de delade tests/db/selftest.sh och supabase/migrations/STATUS.json, och nattproberna docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (anmälda här). Tre nya funktioner, vyn zeus_vaktarende_stangda_vecka och cron-jobbet zeus-vaktarende-svep; Tobias valda alternativ 2026-11-21 (frågeformulär) \"Alla 85, med veckosummering (Rekommenderas)\" står med frågan och alternativets beskrivning i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-21: 347; vyn är byggarens underlag för veckosummeringen och ingen rapport läser den än; ingen befintlig funktion, tabell eller inställning ändras. Återstår: granskning på exakt slutversion av en fristående granskare, PR och grön CI, merge (C-listan: ändrar vad som följer på larmen i 217/253/284), Tobias drift-ja bundet till filens sha256 i DRIFT_JA.json, drift.",
+      "gren": "claude/vaktarenden-347",
+      "pr": null
+    },
+    {
       "id": "polymorphic-pr-cap-lift-20261121",
       "vad": "Tobias 2026-11-21: upphäv högst-3 agent-PR-tak + merge-ja Godkänn 961. C-lista.",
       "kedjesteg": "undantag (ägarbeslut)",
@@ -768,9 +796,9 @@
       "kedjesteg": "M1–M3 (spår 2) och steg 3a i utredningen 2026-11-20",
       "byggare": "cursor",
       "granskare": "claude eller fristående granskare från en annan leverantör",
-      "lage": "Lagt 2026-11-21 av samordnaren efter Tobias \"Claude bestämmer löpande\". Startar när Cursors öppna Polymorphic-PR:er är slutförda. Anmält: supabase/functions/vaxel/**, supabase/functions/_shared/vertex.ts och tests/vaxel*.",
-      "gren": "cursor/vaxel-familjer",
-      "pr": null
+      "lage": "PR #991: Responses-adapter (gpt-6.1-sol/astra/terra) + Deno-kontrollprov. OPENAI_CHAT_VERKTYG/266 oförändrad (paritet). Ranking/hälsa kräver Claudes uppföljningsmigration för verktygskompatibel. Anmält: supabase/functions/vaxel/** och en lektionsrad i docs/LESSONS.md.",
+      "gren": "cursor/vaxel-familjer-934a",
+      "pr": 991
     },
     {
       "id": "polymorphic-drift-guard-20261121",
@@ -808,9 +836,39 @@
       "kedjesteg": "undantag (Byggkö-sync)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #986. Anmält: README + RESERVATIONER.",
+      "lage": "Mergad #986 (16276799).",
       "gren": "cursor/polymorphic-byggko-ssrf-done-092a",
       "pr": 986
+    },
+    {
+      "id": "polymorphic-webhook-hmac-20261121",
+      "vad": "AT-18 inbound webhook HMAC gate on /webhooks/:bridgeId (x-poly-timestamp/nonce/signature, vault rawToken, replay nonces) + smoke:webhook-hmac; Byggkö efter #984; parkera supersedade #981/#980. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #987 (a6cf7815).",
+      "gren": "cursor/polymorphic-webhook-hmac-66c0",
+      "pr": 987
+    },
+    {
+      "id": "polymorphic-byggko-hmac-done-20261121",
+      "vad": "Byggkö/Läge-sync: markera Webhook-hmac (#987) gjort efter merge; Fabric-dns-pin (#989) pågår. Ingen kod-/driftsändring.",
+      "kedjesteg": "undantag (Byggkö-sync)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #993 (19ba8230).",
+      "gren": "cursor/polymorphic-byggko-hmac-done-66c0",
+      "pr": 993
+    },
+    {
+      "id": "polymorphic-fabric-dns-pin-20261121",
+      "vad": "Fabric live egress DNS-pin: connect to resolved IP with Host/SNI = logical host; smoke dnsPin. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #989 (rebase efter #993). Anmält: docs/projekt/polymorphic/** + RESERVATIONER.",
+      "gren": "cursor/polymorphic-fabric-dns-pin-092a",
+      "pr": 989
     }
   ]
 }

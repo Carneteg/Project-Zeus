@@ -98,9 +98,9 @@ export function probeRequest(claim: RecoveryClaim): VaxelRequest {
     exekverare: "connection-recovery", idempotency_key: claim.idempotency_key, request};
 }
 
-// Tankeblock (thinking, redacted_thinking) räknas inte: modeller med ständigt tänkande, som Opus 5.5 och
-// Sonnet 5.5, svarar med ett tankeblock före verktygsanropet eller texten.
-const TANKEBLOCK = new Set(["thinking", "redacted_thinking"]);
+// Tankeblock och opaka Responses-items (reasoning med encrypted_content) räknas inte:
+// Opus/Sonnet svarar med thinking före verktyg; sol/astra/terra kan lägga openai_responses_item före tool_use.
+const TANKEBLOCK = new Set(["thinking", "redacted_thinking", "openai_responses_item"]);
 const blockTyp = (b: unknown) => b && typeof b === "object" ? (b as {type?: unknown}).type : undefined;
 export function probeCapabilityOK(claim: RecoveryClaim, content: unknown): boolean {
   if (!Array.isArray(content)) return false;
@@ -121,7 +121,7 @@ export function probeCapabilityOK(claim: RecoveryClaim, content: unknown): boole
 const KANDA_STOPP = new Set(["end_turn", "tool_use", "max_tokens", "stop_sequence", "refusal", "pause_turn"]);
 export const probeStopp = (r: unknown): string => typeof r === "string" && KANDA_STOPP.has(r) ? r : r == null ? "inget" : "annat";
 
-const KANDA_BLOCK = new Set(["text", "tool_use", "thinking", "redacted_thinking", "server_tool_use", "web_search_tool_result", "image", "document"]);
+const KANDA_BLOCK = new Set(["text", "tool_use", "thinking", "redacted_thinking", "openai_responses_item", "server_tool_use", "web_search_tool_result", "image", "document"]);
 
 /** Svarets form för loggen när ett kontrollprov underkänns: bara blocktyper och verktygsnamn, aldrig innehåll. */
 export function probeForm(content: unknown): string {
