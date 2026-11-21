@@ -176,7 +176,7 @@
       "kedjesteg": "K0/K8",
       "byggare": "codex",
       "granskare": "fristående granskare",
-      "lage": "Tobias bad Codex rätta och verifiera medan Claude är upptagen. Skrivområde: migrations- och återställningsfil 348, tests/db/nattprov_348.sh, tests/db/selftest.sh, scripts/isolerat_prov.py, STATUS.json samt denna reservation.",
+      "lage": "Tobias bad Codex rätta och verifiera medan Claude är upptagen. Skrivområde: migrations- och återställningsfil 348, tests/db/nattprov_348.sh, tests/db/selftest.sh, scripts/isolerat_prov.py, legacy_pass_probe.py, STATUS.json samt denna reservation.",
       "gren": "codex/zeus-natt-722",
       "pr": null
     },
