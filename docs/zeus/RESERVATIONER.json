@@ -611,6 +611,16 @@
       "lage": "PR #958 (rebase efter #959 / 69997827). Anmält: docs/projekt/polymorphic/**.",
       "gren": "cursor/polymorphic-xray-outbox-092a",
       "pr": 958
+    },
+    {
+      "id": "polymorphic-pr-cap-lift-20261121",
+      "vad": "Tobias 2026-11-21: upphäv högst-3 agent-PR-tak + merge-ja Godkänn 961. C-lista.",
+      "kedjesteg": "undantag (ägarbeslut)",
+      "byggare": "cursor",
+      "granskare": "Tobias (C-lista)",
+      "lage": "Tobias merge-ja Godkänn 961. PR #961 (rebase efter #958). C-lista.",
+      "gren": "cursor/polymorphic-pr-cap-lift-092a",
+      "pr": 961
     }
   ]
 }
