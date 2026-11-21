@@ -3,11 +3,102 @@
  * AES-256-GCM vault + MCP/REST discovery + Drift Guard + simulated dispatch badge.
  * No production secrets in repo; VAULT_MASTER_KEY optional via env.
  * Live fetch stays off unless POLY_FABRIC_ALLOW_FETCH=1 or an injected fetch (smoke/tests).
+ * When live: SSRF gate (https/http only, no private/link-local/metadata IPs; optional host allowlist).
  */
 import crypto from "node:crypto";
+import dns from "node:dns/promises";
+import net from "node:net";
 import type { Id } from "../schema/dna-schema";
 import type { OutboxEntry } from "./outbox";
 import { MOCK_BADGE } from "./outbox";
+
+export class FabricSsrfError extends Error {
+  readonly code = "FABRIC_SSRF_DENIED";
+  constructor(message: string) {
+    super(message);
+    this.name = "FabricSsrfError";
+  }
+}
+
+/** True for IPv4/IPv6 addresses that must never be egress targets (SSRF). */
+export function isBlockedFabricIp(ip: string): boolean {
+  const v = ip.trim().toLowerCase();
+  if (v === "::1" || v === "0:0:0:0:0:0:0:1") return true;
+  if (v.startsWith("fe80:") || v.startsWith("fc") || v.startsWith("fd")) return true;
+  if (v === "::" || v === "0:0:0:0:0:0:0:0") return true;
+  // IPv4-mapped IPv6
+  const mapped = v.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+  if (mapped) return isBlockedFabricIp(mapped[1]!);
+  if (!net.isIPv4(v)) return false;
+  const parts = v.split(".").map((p) => Number(p));
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+    return true;
+  }
+  const [a, b] = parts as [number, number, number, number];
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 169 && b === 254) return true; // link-local / cloud metadata
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+  if (a >= 224) return true; // multicast / reserved
+  return false;
+}
+
+/**
+ * Validate egress URL before live fabric fetch.
+ * Injected-fetch tests skip this (caller controls destinations).
+ */
+export async function assertSafeFabricEgressUrl(rawUrl: string): Promise<URL> {
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    throw new FabricSsrfError(`Invalid fabric URL: ${rawUrl}`);
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    throw new FabricSsrfError(`Fabric URL scheme denied: ${url.protocol}`);
+  }
+  if (url.username || url.password) {
+    throw new FabricSsrfError("Fabric URL must not include credentials");
+  }
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  if (!host) throw new FabricSsrfError("Fabric URL missing host");
+
+  const allowHosts = (process.env.POLY_FABRIC_FETCH_HOSTS ?? "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  if (allowHosts.length > 0 && !allowHosts.includes(host.toLowerCase())) {
+    throw new FabricSsrfError(
+      `Fabric host not in POLY_FABRIC_FETCH_HOSTS allowlist: ${host}`,
+    );
+  }
+
+  if (net.isIP(host)) {
+    if (isBlockedFabricIp(host)) {
+      throw new FabricSsrfError(`Fabric IP blocked (SSRF): ${host}`);
+    }
+    return url;
+  }
+
+  let records: { address: string; family: number }[];
+  try {
+    records = await dns.lookup(host, { all: true, verbatim: true });
+  } catch {
+    throw new FabricSsrfError(`Fabric host DNS lookup failed: ${host}`);
+  }
+  if (!records.length) {
+    throw new FabricSsrfError(`Fabric host resolved empty: ${host}`);
+  }
+  for (const r of records) {
+    if (isBlockedFabricIp(r.address)) {
+      throw new FabricSsrfError(
+        `Fabric host resolves to blocked IP (SSRF): ${host} → ${r.address}`,
+      );
+    }
+  }
+  return url;
+}
 
 export type IntegrationProtocol = "MCP_HTTP" | "REST_OPENAPI" | "WEBHOOK_IN";
 
@@ -146,11 +237,14 @@ export class IntegrationAuthVault {
 export class IntegrationFabric {
   private readonly fetchImpl: FabricFetch;
   private readonly allowLiveFetch: boolean;
+  /** Injected fetch (smokes) skips SSRF gate — production path always gates. */
+  private readonly skipSsrfGate: boolean;
 
   constructor(
     private readonly vault: IntegrationAuthVault,
     options: IntegrationFabricOptions = {},
   ) {
+    this.skipSsrfGate = options.fetchImpl !== undefined;
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.allowLiveFetch =
       options.allowLiveFetch === true ||
@@ -160,6 +254,19 @@ export class IntegrationFabric {
 
   private liveDispatchEnabled(): boolean {
     return this.allowLiveFetch;
+  }
+
+  private async safeFetch(
+    rawUrl: string,
+    init?: RequestInit,
+  ): Promise<Response> {
+    const url = this.skipSsrfGate
+      ? new URL(rawUrl)
+      : await assertSafeFabricEgressUrl(rawUrl);
+    return this.fetchImpl(url.toString(), {
+      ...init,
+      redirect: "error",
+    });
   }
 
   async discoverMcpCapabilities(
@@ -177,7 +284,7 @@ export class IntegrationFabric {
         },
       ];
     }
-    const res = await this.fetchImpl(endpointUrl, {
+    const res = await this.safeFetch(endpointUrl, {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -296,7 +403,7 @@ export class IntegrationFabric {
           }
         : entry.payload;
 
-      const res = await this.fetchImpl(conn.record.endpointUrl, {
+      const res = await this.safeFetch(conn.record.endpointUrl, {
         method: "POST",
         headers: {
           "content-type": "application/json",

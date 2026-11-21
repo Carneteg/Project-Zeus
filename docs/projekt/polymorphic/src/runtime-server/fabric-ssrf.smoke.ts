@@ -1,0 +1,125 @@
+/**
+ * Fabric SSRF gate smoke: blocked schemes/IPs/creds/allowlist before live egress.
+ * No network fetch to private targets; no POLY_FABRIC_ALLOW_FETCH required for unit asserts.
+ */
+import {
+  FabricSsrfError,
+  IntegrationAuthVault,
+  IntegrationFabric,
+  assertSafeFabricEgressUrl,
+  isBlockedFabricIp,
+} from "./integration-fabric";
+
+function assert(cond: unknown, msg: string): asserts cond {
+  if (!cond) throw new Error(msg);
+}
+
+async function expectDenied(url: string, needle: string): Promise<void> {
+  try {
+    await assertSafeFabricEgressUrl(url);
+    throw new Error(`expected deny for ${url}`);
+  } catch (err) {
+    assert(err instanceof FabricSsrfError, `FabricSsrfError for ${url}`);
+    assert(
+      String(err.message).toLowerCase().includes(needle.toLowerCase()),
+      `message for ${url} should mention ${needle}: ${String(err)}`,
+    );
+  }
+}
+
+async function main() {
+  assert(isBlockedFabricIp("127.0.0.1"), "loopback v4");
+  assert(isBlockedFabricIp("10.0.0.1"), "rfc1918 10");
+  assert(isBlockedFabricIp("172.16.5.1"), "rfc1918 172");
+  assert(isBlockedFabricIp("192.168.1.1"), "rfc1918 192");
+  assert(isBlockedFabricIp("169.254.169.254"), "link-local/metadata");
+  assert(isBlockedFabricIp("::1"), "loopback v6");
+  assert(isBlockedFabricIp("::ffff:127.0.0.1"), "v4-mapped loopback");
+  assert(!isBlockedFabricIp("8.8.8.8"), "public v4 allowed by IP helper");
+
+  await expectDenied("file:///etc/passwd", "scheme");
+  await expectDenied("ftp://example.com/x", "scheme");
+  await expectDenied("http://127.0.0.1/mcp", "blocked");
+  await expectDenied("http://169.254.169.254/latest/meta-data/", "blocked");
+  await expectDenied("https://user:secret@example.com/mcp", "credentials");
+
+  const prevHosts = process.env.POLY_FABRIC_FETCH_HOSTS;
+  process.env.POLY_FABRIC_FETCH_HOSTS = "allowed.example";
+  try {
+    await expectDenied("https://other.example/mcp", "allowlist");
+    // Public IP still denied when allowlist is set and host is not listed
+    await expectDenied("https://8.8.8.8/mcp", "allowlist");
+  } finally {
+    if (prevHosts === undefined) delete process.env.POLY_FABRIC_FETCH_HOSTS;
+    else process.env.POLY_FABRIC_FETCH_HOSTS = prevHosts;
+  }
+
+  // Public literal IP allowed when no allowlist
+  delete process.env.POLY_FABRIC_FETCH_HOSTS;
+  const publicUrl = await assertSafeFabricEgressUrl("https://8.8.8.8/mcp");
+  assert(publicUrl.hostname === "8.8.8.8", "public IP passes gate");
+
+  // Live path without injected fetch: loopback target must fail closed (SSRF)
+  const prevAllow = process.env.POLY_FABRIC_ALLOW_FETCH;
+  process.env.POLY_FABRIC_ALLOW_FETCH = "1";
+  try {
+    const vault = new IntegrationAuthVault();
+    const fabric = new IntegrationFabric(vault, { allowLiveFetch: true });
+    let denied = false;
+    try {
+      await fabric.discoverMcpCapabilities("http://127.0.0.1:9/mcp");
+    } catch (err) {
+      denied = err instanceof FabricSsrfError;
+      assert(denied, `live discover SSRF: ${String(err)}`);
+    }
+    assert(denied, "live discover must hit SSRF gate");
+  } finally {
+    if (prevAllow === undefined) delete process.env.POLY_FABRIC_ALLOW_FETCH;
+    else process.env.POLY_FABRIC_ALLOW_FETCH = prevAllow;
+  }
+
+  // Injected fetch still reaches loopback (smokes / drift-guard)
+  const vault2 = new IntegrationAuthVault();
+  let hit = false;
+  const fabricInjected = new IntegrationFabric(vault2, {
+    allowLiveFetch: true,
+    fetchImpl: async () => {
+      hit = true;
+      return new Response(
+        JSON.stringify({
+          result: { tools: [{ name: "t", description: "d", inputSchema: {} }] },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    },
+  });
+  const caps = await fabricInjected.discoverMcpCapabilities(
+    "http://127.0.0.1:9/mcp",
+  );
+  assert(hit, "injected fetch used");
+  assert(caps.length >= 1, "injected discovery returns tools");
+
+  console.log(
+    JSON.stringify(
+      {
+        fabricSsrf: "ok",
+        checks: [
+          "blockedIp",
+          "scheme",
+          "credentials",
+          "allowlist",
+          "liveDiscoverDenied",
+          "injectedFetchBypass",
+        ],
+        exit: "ok",
+      },
+      null,
+      2,
+    ),
+  );
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
