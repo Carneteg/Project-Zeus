@@ -148,7 +148,10 @@
       "tests/test_baseline_report_request.py",
       "tests/test_baslinje_*.py",
       "tests/test_kort_baslinje_*.py",
-      "sites-admin/test-kort-baslinje-*.cjs"
+      "sites-admin/test-kort-baslinje-*.cjs",
+      "sites-admin/v3/src/js/40-hem.js",
+      "sites-admin/v3/src/js/40b-hem-*.js",
+      "sites-admin/test-v3-hem*.cjs"
     ],
     "cursor": [
       "docs/projekt/polymorphic/**"
@@ -651,6 +654,16 @@
       "lage": "Mergad #962 (da08c71a).",
       "gren": "cursor/polymorphic-client-facades-092a",
       "pr": 962
+    },
+    {
+      "id": "kommandobryggan-hem-fyra-block-20261121",
+      "vad": "Kommandobryggans startsida med fyra block (Väntar på dig, Pågår nu, Klart senaste 7 dagarna, Pengar); detaljvyerna flyttas under Under huven",
+      "kedjesteg": "steg 5 i planen 20 november (Kommandobryggan)",
+      "byggare": "codex",
+      "granskare": "claude",
+      "lage": "Reserverat 2026-11-21 på Tobias begäran i chatten (Codex rapport om läget i drift). Designplan: #143 (issuecomment-6810860046). Skrivområde: 40-hem.js, nya 40b-hem-*.js och test-v3-hem*.cjs. sites-admin/v3/index.html är C-listad (bygget): Tobias mergar.",
+      "gren": "codex/kommandobryggan-hem",
+      "pr": null
     },
     {
       "id": "polymorphic-demo-lab-harden-20261121",
