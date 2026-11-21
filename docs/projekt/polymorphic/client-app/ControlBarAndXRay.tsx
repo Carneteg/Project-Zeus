@@ -141,9 +141,18 @@ export function XRayInspector(props: {
         });
       })
       .catch(() => setXray(null));
-  }, [props.apiBaseUrl, props.telemetry, props.streamGeneration]);
+    // Depend on primitive telemetry clocks (not the Record identity) so
+    // outbox refetches after mutations without a fetch-per-render storm.
+  }, [
+    props.apiBaseUrl,
+    props.streamGeneration,
+    props.telemetry.tCommitMs,
+    props.telemetry.tValidateMs,
+    props.telemetry.tLlmMs,
+  ]);
 
   const outbox = xray?.outboxLog ?? [];
+  const bridges = props.lastBridgeResults;
 
   return (
     <aside className="panel xray">
@@ -177,10 +186,10 @@ export function XRayInspector(props: {
           ))}
         </ul>
       ) : null}
-      {(props.lastBridgeResults?.length ?? 0) > 0 ? (
+      {bridges && bridges.length > 0 ? (
         <p className="muted">
           Last bridge:{" "}
-          {props.lastBridgeResults!
+          {bridges
             .map((b) => b.badge ?? (b.simulated ? "simulated" : "ok"))
             .join(", ")}
         </p>
