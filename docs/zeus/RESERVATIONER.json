@@ -130,7 +130,15 @@
       "gren": "claude/giltighet-text-344",
       "pr": 963,
       "syfte": "Rättning av 341 (Tobias 2026-11-20: \"Behåll 341, rätta med 344\"): zeus_fraga_giltighet.funktion och .efter från regprocedure till text, så att advisors unsupported_reg_types försvinner",
-      "status": "oppen"
+      "status": "i_drift"
+    },
+    {
+      "nummer": 348,
+      "agare": "claude",
+      "gren": "claude/nattprov-348",
+      "pr": null,
+      "syfte": "Rött i drift (R1-undantag): nattpasset 2026-11-21 är rött. zeus_selftest_kontrollprov_335 (del 7-17) och zeus_selftest_incidenter_261 (del 13, 269 följer) läser driftens kvitton och verkliga projekt; egna fixturer i de återrullade blocken gör dem oberoende av driftdata",
+      "status": "reserverad"
     },
     {
       "nummer": 345,
@@ -172,7 +180,10 @@
       "tests/test_baseline_report_request.py",
       "tests/test_baslinje_*.py",
       "tests/test_kort_baslinje_*.py",
-      "sites-admin/test-kort-baslinje-*.cjs"
+      "sites-admin/test-kort-baslinje-*.cjs",
+      "sites-admin/v3/src/js/40-hem.js",
+      "sites-admin/v3/src/js/40b-hem-*.js",
+      "sites-admin/test-v3-hem*.cjs"
     ],
     "cursor": [
       "docs/projekt/polymorphic/**"
@@ -692,9 +703,89 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic CURSOR_MASTER_BUILD_GUIDE §8)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #962 (rebase efter #964). Anmält: docs/projekt/polymorphic/**.",
+      "lage": "Mergad #962 (da08c71a).",
       "gren": "cursor/polymorphic-client-facades-092a",
       "pr": 962
+    },
+    {
+      "id": "mig-348",
+      "vad": "Nattprovens fixturer, migration 348: zeus_selftest_kontrollprov_335 får egna skrivvägar i provet och zeus_selftest_incidenter_261 pausar de verkliga projekten före stoppvakten i del 9",
+      "kedjesteg": "undantag: rött i drift (nattpasset 2026-11-21 02:15 UTC)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Gren claude/nattprov-348. Skrivområdet: supabase/migrations/348_nattprov_fixturer_335_261.sql, supabase/rollback/348_nattprov_fixturer_335_261.sql, tests/db/nattprov_348.sh och tests/db/nattprov_348_fixtur.sql (348:s egna), scripts/isolerat_prov.py (SELFTEST_UPPSKJUTNA), tests/db/selftest.sh och supabase/migrations/STATUS.json (delade), de två nattproberna i docs/reviews/nightly-isolation-2026-11-15/ och testerna för listorna (anmälda här).",
+      "gren": "claude/nattprov-348",
+      "pr": null
+    },
+    {
+      "id": "kommandobryggan-hem-fyra-block-20261121",
+      "vad": "Kommandobryggans startsida med fyra block (Väntar på dig, Pågår nu, Klart senaste 7 dagarna, Pengar); detaljvyerna flyttas under Under huven",
+      "kedjesteg": "steg 5 i planen 20 november (Kommandobryggan)",
+      "byggare": "codex",
+      "granskare": "claude",
+      "lage": "Reserverat 2026-11-21 på Tobias begäran i chatten (Codex rapport om läget i drift). Designplan: #143 (issuecomment-6810860046). Skrivområde: 40-hem.js, nya 40b-hem-*.js och test-v3-hem*.cjs. sites-admin/v3/index.html är C-listad (bygget): Tobias mergar.",
+      "gren": "codex/kommandobryggan-hem",
+      "pr": null
+    },
+    {
+      "id": "polymorphic-demo-lab-harden-20261121",
+      "vad": "Hosted Demo Lab security harden: SessionStore-bound persona, mutation auth, CORS allowlist, fail-closed fabric/LLM defaults. Cursor Hosting republish. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #971 (430415ef).",
+      "gren": "cursor/polymorphic-demo-lab-harden-e4c9",
+      "pr": 971
+    },
+    {
+      "id": "polymorphic-byggko-xray-done-20261121",
+      "vad": "Byggkö/Läge-sync: XRay-outbox gjort (#958); Client-facades (#962) och Confirm-pulse (#964) pågår. Ingen kod-/driftsändring.",
+      "kedjesteg": "undantag (Byggkö-sync)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #967 öppen (rebase efter #968). Anmält: docs/projekt/polymorphic/README.md och docs/zeus/RESERVATIONER.json. Väntar ny fristående GODKÄNN på Exact efter tip-flytt.",
+      "gren": "cursor/polymorphic-byggko-xray-done-f85c",
+      "pr": 967
+    },
+    {
+      "id": "polymorphic-vault-harden-20261121",
+      "vad": "IntegrationAuthVault smoke/harden: fail-closed VAULT_MASTER_KEY, AES-GCM round-trip, connect HTTP never echoes token. Env-only keys; no secrets in repo. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #968 (4c16006a).",
+      "gren": "cursor/polymorphic-vault-harden-bc8c",
+      "pr": 968
+    },
+    {
+      "id": "polymorphic-e2e-launcher-20261121",
+      "vad": "Guide §9: e2e boots createPolymorphicServer + tests/e2e-padel-demo.test.ts filkarta. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic CURSOR_MASTER_BUILD_GUIDE §9)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #977 (b078c6b2).",
+      "gren": "cursor/polymorphic-e2e-launcher-092a",
+      "pr": 977
+    },
+    {
+      "id": "polymorphic-guide-vite-20261121",
+      "vad": "Guide Vite: root index.html → src/client/main.tsx; build:client dist-client. Fix confirmNotifyPulse JSDoc. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic CURSOR_MASTER_BUILD_GUIDE §8)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #972 (61c0d544).",
+      "gren": "cursor/polymorphic-guide-vite-092a",
+      "pr": 972
+    },
+    {
+      "id": "polymorphic-drift-guard-20261121",
+      "vad": "Drift Guard on IntegrationFabric.dispatchOutbox (400/422→DRIFT_DETECTED, 401/403→AUTH_REQUIRED) + smoke:drift-guard. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #970 (rebase efter #972). Anmält: docs/projekt/polymorphic/** + docs/zeus/RESERVATIONER.json.",
+      "gren": "cursor/polymorphic-drift-guard-427e",
+      "pr": 970
     }
   ]
 }

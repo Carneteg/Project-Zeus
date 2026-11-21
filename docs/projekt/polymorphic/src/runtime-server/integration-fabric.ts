@@ -1,7 +1,8 @@
 /**
  * Integration Fabric (CURSOR_MASTER_BUILD_GUIDE §6) — Zeus-adapted.
- * AES-256-GCM vault + MCP/REST discovery + simulated dispatch badge.
+ * AES-256-GCM vault + MCP/REST discovery + Drift Guard + simulated dispatch badge.
  * No production secrets in repo; VAULT_MASTER_KEY optional via env.
+ * Live fetch stays off unless POLY_FABRIC_ALLOW_FETCH=1 or an injected fetch (smoke/tests).
  */
 import crypto from "node:crypto";
 import type { Id } from "../schema/dna-schema";
@@ -9,6 +10,18 @@ import type { OutboxEntry } from "./outbox";
 import { MOCK_BADGE } from "./outbox";
 
 export type IntegrationProtocol = "MCP_HTTP" | "REST_OPENAPI" | "WEBHOOK_IN";
+
+export type FabricFetch = (
+  input: string | URL | Request,
+  init?: RequestInit,
+) => Promise<Response>;
+
+export interface IntegrationFabricOptions {
+  /** Override fetch for Drift Guard smokes (no SSRF gate needed). */
+  fetchImpl?: FabricFetch;
+  /** Force live dispatch even without POLY_FABRIC_ALLOW_FETCH (tests only). */
+  allowLiveFetch?: boolean;
+}
 
 export interface DiscoveredCapability {
   toolName: string;
@@ -49,14 +62,26 @@ export interface FabricDispatchResult {
   dispatchedAt: string;
 }
 
+/** 64 hex chars = 32 bytes for AES-256-GCM. Empty/unset → ephemeral demo key. */
+export function resolveVaultMasterKey(masterKeyHex?: string): Buffer {
+  const hex = masterKeyHex ?? process.env.VAULT_MASTER_KEY;
+  if (hex === undefined || hex === "") {
+    return crypto.randomBytes(32);
+  }
+  if (!/^[0-9a-fA-F]{64}$/.test(hex)) {
+    throw new Error(
+      "VAULT_MASTER_KEY_INVALID: expected 64 hex chars (32 bytes), or unset for ephemeral demo key",
+    );
+  }
+  return Buffer.from(hex, "hex");
+}
+
 export class IntegrationAuthVault {
   private readonly store = new Map<string, SecretVaultRecord>();
   private readonly encryptionKey: Buffer;
 
   constructor(masterKeyHex?: string) {
-    const hex = masterKeyHex ?? process.env.VAULT_MASTER_KEY;
-    this.encryptionKey =
-      hex && hex.length === 64 ? Buffer.from(hex, "hex") : crypto.randomBytes(32);
+    this.encryptionKey = resolveVaultMasterKey(masterKeyHex);
   }
 
   saveConnection(
@@ -119,14 +144,30 @@ export class IntegrationAuthVault {
 }
 
 export class IntegrationFabric {
-  constructor(private readonly vault: IntegrationAuthVault) {}
+  private readonly fetchImpl: FabricFetch;
+  private readonly allowLiveFetch: boolean;
+
+  constructor(
+    private readonly vault: IntegrationAuthVault,
+    options: IntegrationFabricOptions = {},
+  ) {
+    this.fetchImpl = options.fetchImpl ?? fetch;
+    this.allowLiveFetch =
+      options.allowLiveFetch === true ||
+      options.fetchImpl !== undefined ||
+      process.env.POLY_FABRIC_ALLOW_FETCH === "1";
+  }
+
+  private liveDispatchEnabled(): boolean {
+    return this.allowLiveFetch;
+  }
 
   async discoverMcpCapabilities(
     endpointUrl: string,
     bearerToken?: string,
   ): Promise<DiscoveredCapability[]> {
     // Local/demo: refuse arbitrary SSRF to unknown hosts unless POLY_FABRIC_ALLOW_FETCH=1
-    if (process.env.POLY_FABRIC_ALLOW_FETCH !== "1") {
+    if (process.env.POLY_FABRIC_ALLOW_FETCH !== "1" && !this.allowLiveFetch) {
       return [
         {
           toolName: "demo_echo",
@@ -136,7 +177,7 @@ export class IntegrationFabric {
         },
       ];
     }
-    const res = await fetch(endpointUrl, {
+    const res = await this.fetchImpl(endpointUrl, {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -209,19 +250,120 @@ export class IntegrationFabric {
         });
         continue;
       }
-      // Live path reserved; MVP keeps simulated until BK-C keys
-      results.push({
+      if (!this.liveDispatchEnabled()) {
+        // Connected but live egress off (default): queue marker, no network.
+        results.push({
+          outboxId: entry.id,
+          bridgeId,
+          protocol: conn.record.protocol,
+          badge: `${conn.record.protocol}: ${bridgeId}`,
+          simulated: false,
+          status: "OK",
+          responsePayload: {
+            queued: true,
+            note: "live dispatch gated (set POLY_FABRIC_ALLOW_FETCH=1)",
+          },
+          dispatchedAt: new Date().toISOString(),
+        });
+        continue;
+      }
+      results.push(await this.dispatchLive(conn, entry, bridgeId));
+    }
+    return results;
+  }
+
+  /**
+   * Drift Guard (guide §6): 400/422 → DRIFT_DETECTED + delta proposal;
+   * 401/403 → AUTH_REQUIRED; other failures → ERROR; 2xx → OK.
+   */
+  private async dispatchLive(
+    conn: { record: SecretVaultRecord; accessToken?: string },
+    entry: OutboxEntry,
+    bridgeId: Id,
+  ): Promise<FabricDispatchResult> {
+    const dispatchedAt = new Date().toISOString();
+    try {
+      const isMcp = conn.record.protocol === "MCP_HTTP";
+      const bodyPayload = isMcp
+        ? {
+            jsonrpc: "2.0",
+            id: entry.id,
+            method: "tools/call",
+            params: {
+              name: entry.payload._toolName ?? entry.atom,
+              arguments: entry.payload,
+            },
+          }
+        : entry.payload;
+
+      const res = await this.fetchImpl(conn.record.endpointUrl, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...(conn.accessToken
+            ? { authorization: `Bearer ${conn.accessToken}` }
+            : {}),
+        },
+        body: JSON.stringify(bodyPayload),
+      });
+
+      if (res.status === 422 || res.status === 400) {
+        const errText = await res.text();
+        return {
+          outboxId: entry.id,
+          bridgeId,
+          protocol: conn.record.protocol,
+          badge: `Drift Detected: ${bridgeId}`,
+          simulated: false,
+          status: "DRIFT_DETECTED",
+          driftProposal: {
+            message: `Externt schema avvek (${res.status}). Skapa en Delta-Patch för att uppdatera fältmappningen: ${errText}`,
+            failedPayload: entry.payload,
+          },
+          responsePayload: { error: errText },
+          dispatchedAt,
+        };
+      }
+
+      if (res.status === 401 || res.status === 403) {
+        return {
+          outboxId: entry.id,
+          bridgeId,
+          protocol: conn.record.protocol,
+          badge: `Auth Required: ${bridgeId}`,
+          simulated: false,
+          status: "AUTH_REQUIRED",
+          responsePayload: { status: res.status },
+          dispatchedAt,
+        };
+      }
+
+      const json = (await res.json().catch(() => ({}))) as Record<
+        string,
+        unknown
+      >;
+      return {
         outboxId: entry.id,
         bridgeId,
         protocol: conn.record.protocol,
         badge: `${conn.record.protocol}: ${bridgeId}`,
         simulated: false,
-        status: "OK",
-        responsePayload: { queued: true, note: "live dispatch not enabled in Zeus MVP" },
-        dispatchedAt: new Date().toISOString(),
-      });
+        status: res.ok ? "OK" : "ERROR",
+        responsePayload: json,
+        dispatchedAt,
+      };
+    } catch (err) {
+      return {
+        outboxId: entry.id,
+        bridgeId,
+        protocol: conn.record.protocol,
+        badge: `Error: ${bridgeId}`,
+        simulated: false,
+        status: "ERROR",
+        responsePayload: { message: String(err) },
+        dispatchedAt,
+      };
     }
-    return results;
   }
 
   projectExternalToVirtualNode(params: {
