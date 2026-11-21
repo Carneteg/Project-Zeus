@@ -6,7 +6,10 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { DNAPatch, DNAWorkspace, Id } from "../schema/dna-schema";
 import { LensQueryService } from "../runtime-server/lens-query";
 import { applyStateTransition } from "../runtime-server/state-machine";
-import { applyNodeUpdatedPulses } from "../runtime-server/pulse-apply";
+import {
+  applyNodeUpdatedPulses,
+  applyPulsesForTrigger,
+} from "../runtime-server/pulse-apply";
 import {
   PADEL_DNA_V1,
   PADEL_SEED_EDGES,
@@ -636,23 +639,85 @@ export async function handleGuideRoutes(args: {
       return true;
     }
     const roleIds = persona === "admin" ? ["role_admin"] : ["role_customer"];
+    const fromState = String(
+      node.properties[sm.bindEnumPropertyId] ?? sm.initialState,
+    );
     const result = applyStateTransition({
       machine: sm,
-      currentState: String(node.properties[sm.bindEnumPropertyId] ?? sm.initialState),
+      currentState: fromState,
       toState: tr.to,
       roleIds,
     });
+    const afterTransition = {
+      ...node.properties,
+      [sm.bindEnumPropertyId]: result.to,
+    };
+    const pulse = applyPulsesForTrigger({
+      dna,
+      entityId: node.entityId,
+      properties: afterTransition,
+      triggerType: "STATE_TRANSITION",
+      trigger: {
+        from: fromState,
+        to: result.to,
+        stateMachineId: sm.id,
+        transitionId: tr.id,
+      },
+    });
+    if (pulse.code) {
+      send(res, pulse.code === "PULSE_BUDGET_EXCEEDED" ? 422 : 409, {
+        error: {
+          code: pulse.code,
+          message: `Pulse apply failed: ${pulse.code}`,
+        },
+        telemetry: pulse.telemetry,
+      });
+      return true;
+    }
+    const tCommitStart = performance.now();
     const updated = ctx.graph.upsertNode({
       id: node.id,
       entityId: node.entityId,
-      properties: {
-        ...node.properties,
-        [sm.bindEnumPropertyId]: result.to,
-      },
+      properties: pulse.properties,
       provenance: node.provenance,
     });
+    const tCommitMs = Number((performance.now() - tCommitStart).toFixed(2));
+    if (pulse.outboxEntries.length > 0) {
+      ctx.outboxLog.push(...pulse.outboxEntries);
+      const maxOutbox = 1000;
+      if (ctx.outboxLog.length > maxOutbox) {
+        ctx.outboxLog.splice(0, ctx.outboxLog.length - maxOutbox);
+      }
+    }
+    let bridgeResults: Awaited<
+      ReturnType<typeof ctx.fabric.dispatchOutbox>
+    > = [];
+    if (pulse.outboxEntries.length > 0) {
+      try {
+        bridgeResults = await ctx.fabric.dispatchOutbox(
+          ctx.workspaceId,
+          pulse.outboxEntries,
+        );
+      } catch {
+        bridgeResults = pulse.outboxEntries.map((e) => ({
+          outboxId: e.id,
+          bridgeId: e.bridgeId ?? "unknown",
+          protocol: "SIMULATED" as const,
+          badge: "[Atom.Bridge / MCP Simulated]",
+          simulated: true,
+          status: "ERROR" as const,
+          responsePayload: { error: "dispatch_failed_after_commit" },
+          dispatchedAt: new Date().toISOString(),
+        }));
+      }
+    }
     onLensChange?.("STATE_TRANSITION");
-    send(res, 200, { node: updated, transition: result });
+    send(res, 200, {
+      node: updated,
+      transition: result,
+      bridgeResults,
+      telemetry: { ...pulse.telemetry, tCommitMs },
+    });
     return true;
   }
 
