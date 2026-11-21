@@ -671,6 +671,26 @@
       "lage": "PR #967 (rebase efter #971). Anmält: docs/projekt/polymorphic/README.md och docs/zeus/RESERVATIONER.json. Väntar ny fristående GODKÄNN på Exact efter tip-flytt.",
       "gren": "cursor/polymorphic-byggko-xray-done-f85c",
       "pr": 967
+    },
+    {
+      "id": "polymorphic-vault-harden-20261121",
+      "vad": "IntegrationAuthVault smoke/harden: fail-closed VAULT_MASTER_KEY, AES-GCM round-trip, connect HTTP never echoes token. Env-only keys; no secrets in repo. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #968 öppen. Anmält: docs/projekt/polymorphic/** + docs/zeus/RESERVATIONER.json.",
+      "gren": "cursor/polymorphic-vault-harden-bc8c",
+      "pr": 968
+    },
+    {
+      "id": "polymorphic-drift-guard-20261121",
+      "vad": "Drift Guard on IntegrationFabric.dispatchOutbox (400/422→DRIFT_DETECTED, 401/403→AUTH_REQUIRED) + smoke:drift-guard. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #970 öppen. Anmält: docs/projekt/polymorphic/** + docs/zeus/RESERVATIONER.json.",
+      "gren": "cursor/polymorphic-drift-guard-427e",
+      "pr": 970
     }
   ]
 }
