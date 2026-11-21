@@ -699,7 +699,7 @@
       "kedjesteg": "undantag (Byggkö-sync)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Supersedad av polymorphic-guide-tsconfig-20261121 (Drift-guard/Guide-vite redan på main). PR #967 DIRTY — stängs av koordinator när lämpligt.",
+      "lage": "Stängd/supersedad (Guide-tsconfig #982 + Fabric-ssrf #984 på main).",
       "gren": "cursor/polymorphic-byggko-xray-done-f85c",
       "pr": 967
     },
@@ -769,9 +769,19 @@
       "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #984 (rebase efter #982). Anmält: docs/projekt/polymorphic/** + docs/zeus/RESERVATIONER.json.",
+      "lage": "Mergad #984 (85d646ed).",
       "gren": "cursor/polymorphic-fabric-ssrf-e4c9",
       "pr": 984
+    },
+    {
+      "id": "polymorphic-byggko-ssrf-done-20261121",
+      "vad": "Byggkö/Läge-sync: markera Fabric-ssrf (#984) gjort efter merge. Ingen kod-/driftsändring.",
+      "kedjesteg": "undantag (Byggkö-sync)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #986. Anmält: README + RESERVATIONER.",
+      "gren": "cursor/polymorphic-byggko-ssrf-done-092a",
+      "pr": 986
     }
   ]
 }
