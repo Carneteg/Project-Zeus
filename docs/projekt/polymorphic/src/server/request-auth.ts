@@ -79,7 +79,7 @@ export function requireAdminSeat(auth: AuthOk): AuthFail | null {
   return null;
 }
 
-/** Hosted default: admin mint locked unless POLY_DEMO_ALLOW_ADMIN_MINT=1. */
+/** Hosting fail-closed: admin mint only when POLY_DEMO_ALLOW_ADMIN_MINT=1. */
 export function adminMintAllowed(): boolean {
   return (process.env.POLY_DEMO_ALLOW_ADMIN_MINT ?? "").trim() === "1";
 }

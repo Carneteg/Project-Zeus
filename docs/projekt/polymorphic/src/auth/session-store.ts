@@ -79,11 +79,12 @@ export class SessionStore {
 
   /**
    * Issue a pre-authorized demo seat.
-   * Admin mint: unlocked with POLY_DEMO_ALLOW_ADMIN_MINT=1, else first process mint only.
+   * Admin mint: Hosting fail-closed — requires POLY_DEMO_ALLOW_ADMIN_MINT=1
+   * (no cold-process first-caller free mint).
    */
   bootstrapDemoSeat(seat: DemoSeatKey = "admin"): Principal {
     if (seat === "admin") {
-      if (!envAllowsAdminMint() && this.adminMints >= 1) {
+      if (!envAllowsAdminMint()) {
         throw new DemoSeatDeniedError(
           "Admin demo seat mint locked (set POLY_DEMO_ALLOW_ADMIN_MINT=1 for tests/local)",
         );

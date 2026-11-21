@@ -26,13 +26,14 @@ assert(store.get(admin.sessionId) === undefined, "gone");
 
 delete process.env.POLY_DEMO_ALLOW_ADMIN_MINT;
 const locked = new SessionStore();
-locked.bootstrapDemoSeat("admin");
 let denied = false;
 try {
   locked.bootstrapDemoSeat("admin");
 } catch (e) {
   denied = e instanceof DemoSeatDeniedError;
 }
-assert(denied, "second admin mint denied without unlock");
+assert(denied, "admin mint denied without unlock (no cold first mint)");
+const kund = locked.bootstrapDemoSeat("kund_a");
+assert(kund.memberships[0]?.persona === "Kund_A", "kund mint ok without unlock");
 
 console.log("session-store.smoke OK");

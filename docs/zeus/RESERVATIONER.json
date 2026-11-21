@@ -658,7 +658,7 @@
       "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #971 öppen. Round-3: reject invalid persona mint (never admin). Anmält: docs/projekt/polymorphic/**. Väntar fristående GODKÄNN på ny Exact + grön CI.",
+      "lage": "PR #971 öppen. Round-4: no cold admin mint (POLY_DEMO_ALLOW_ADMIN_MINT=1 only); session on sensitive workspace reads. Anmält: docs/projekt/polymorphic/**. Väntar fristående GODKÄNN + grön CI.",
       "gren": "cursor/polymorphic-demo-lab-harden-e4c9",
       "pr": 971
     }

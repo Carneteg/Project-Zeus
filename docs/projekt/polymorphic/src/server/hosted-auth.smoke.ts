@@ -129,22 +129,20 @@ try {
   assert(goodMsg.persona === "kund_b", "ws persona from session");
   goodWs.close();
 
-  // Admin mint lock when unlock unset: use a fresh store via second context
+  // Admin mint locked without env — no cold first-caller free mint
   delete process.env.POLY_DEMO_ALLOW_ADMIN_MINT;
   const dir2 = mkdtempSync(join(tmpdir(), "poly-auth2-"));
   const ctx2 = createApiContext(dir2, { fixture: "padel" });
-  const first = ctx2.sessions.bootstrapDemoSeat("admin");
-  assert(!!first.sessionId, "first admin ok");
   let locked = false;
   try {
     ctx2.sessions.bootstrapDemoSeat("admin");
   } catch {
     locked = true;
   }
-  assert(locked, "second admin mint locked without env");
+  assert(locked, "admin mint locked without env (including first call)");
   rmSync(dir2, { recursive: true, force: true });
 
-  // Unknown persona must not mint Admin (Hosting cold-process fail-open regression)
+  // Hosting cold process: no admin via HTTP; sensitive reads need session
   const dir3 = mkdtempSync(join(tmpdir(), "poly-auth3-"));
   const ctx3 = createApiContext(dir3, { fixture: "padel" });
   const api3 = createHttpServer(ctx3, 0);
@@ -154,6 +152,31 @@ try {
   const port3 = (api3.server.address() as AddressInfo).port;
   const base3 = `http://127.0.0.1:${port3}`;
   try {
+    const coldAdmin = await fetch(`${base3}/workspaces/ws_demo/sessions/demo`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ persona: "admin" }),
+    });
+    assert(coldAdmin.status === 403, `cold admin mint must 403, got ${coldAdmin.status}`);
+
+    const coldAdminAlias = await fetch(
+      `${base3}/workspaces/ws_demo/sessions/demo-admin`,
+      { method: "POST" },
+    );
+    assert(
+      coldAdminAlias.status === 403,
+      `demo-admin must 403 without unlock, got ${coldAdminAlias.status}`,
+    );
+
+    const dnaNoAuth = await fetch(`${base3}/workspaces/ws_demo/dna`);
+    assert(dnaNoAuth.status === 401, `dna without session must 401, got ${dnaNoAuth.status}`);
+
+    const partnersNoAuth = await fetch(`${base3}/workspaces/ws_demo/partners`);
+    assert(
+      partnersNoAuth.status === 401,
+      `partners without session must 401, got ${partnersNoAuth.status}`,
+    );
+
     const badPersona = await fetch(`${base3}/workspaces/ws_demo/sessions/demo`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -162,8 +185,7 @@ try {
     assert(badPersona.status === 400, `invalid persona must 400, got ${badPersona.status}`);
     const badBody = (await badPersona.json()) as {
       error?: { code?: string };
-      persona?: string;
-      principal?: { memberships?: { persona?: string; roleIds?: string[] }[] };
+      principal?: unknown;
     };
     assert(
       badBody.error?.code === "INVALID_PERSONA",
@@ -179,7 +201,7 @@ try {
     assert(defaultMint.status === 200, "omitted persona defaults kund_a");
     const def = (await defaultMint.json()) as {
       persona: string;
-      principal: { memberships: { persona: string; roleIds: string[] }[] };
+      principal: { sessionId: string; memberships: { persona: string; roleIds: string[] }[] };
     };
     assert(def.persona === "kund_a", `default persona kund_a, got ${def.persona}`);
     assert(
@@ -190,6 +212,11 @@ try {
       !def.principal.memberships[0]?.roleIds.includes("role_admin"),
       "default mint must not include role_admin",
     );
+
+    const dnaOk = await fetch(`${base3}/workspaces/ws_demo/dna`, {
+      headers: { authorization: `Bearer ${def.principal.sessionId}` },
+    });
+    assert(dnaOk.status === 200, `dna with kund session must 200, got ${dnaOk.status}`);
   } finally {
     await api3.close();
     rmSync(dir3, { recursive: true, force: true });

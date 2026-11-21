@@ -33,7 +33,7 @@
     "smoke:session": "POLY_DEMO_ALLOW_ADMIN_MINT=1 tsx src/auth/session-store.smoke.ts",
     "smoke:graph-store": "POLY_DEMO_ALLOW_ADMIN_MINT=1 tsx src/runtime-server/graph-store-adapter.smoke.ts",
     "smoke:surreal": "POLY_DEMO_ALLOW_ADMIN_MINT=1 tsx src/runtime-server/graph-store-adapter.smoke.ts",
-    "g3:stage-http-smoke": "tsx src/g3/partner-stage-http.smoke.ts",
+    "g3:stage-http-smoke": "POLY_DEMO_ALLOW_ADMIN_MINT=1 tsx src/g3/partner-stage-http.smoke.ts",
     "smoke:guide-align": "POLY_DEMO_ALLOW_ADMIN_MINT=1 tsx src/runtime-server/guide-align.smoke.ts",
     "smoke:gatekeeper": "POLY_DEMO_ALLOW_ADMIN_MINT=1 tsx src/runtime-server/gatekeeper-gateway.smoke.ts",
     "smoke:policy-engine": "POLY_DEMO_ALLOW_ADMIN_MINT=1 tsx src/auth/policy-engine.smoke.ts",

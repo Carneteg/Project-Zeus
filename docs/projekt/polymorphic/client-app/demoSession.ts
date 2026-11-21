@@ -6,7 +6,7 @@ let cached: { sessionId: string; persona: string } | null = null;
 
 export async function ensureDemoSession(
   apiBase: string,
-  persona = "admin",
+  persona = "kund_a",
 ): Promise<string> {
   if (cached && cached.persona === persona) return cached.sessionId;
   const tryMint = async (seat: string) => {
@@ -20,7 +20,7 @@ export async function ensureDemoSession(
     return { sessionId: body.principal.sessionId, persona: seat };
   };
   let minted = await tryMint(persona);
-  // Hosting: admin mint may be locked after the first process seat — fall back.
+  // Hosting: admin mint requires POLY_DEMO_ALLOW_ADMIN_MINT=1 — fall back to kund_a.
   if (!minted && persona === "admin") {
     minted = await tryMint("kund_a");
   }
@@ -31,7 +31,7 @@ export async function ensureDemoSession(
 
 export async function authJsonHeaders(
   apiBase: string,
-  persona = "admin",
+  persona = "kund_a",
 ): Promise<Record<string, string>> {
   const sid = await ensureDemoSession(apiBase, persona);
   return {
