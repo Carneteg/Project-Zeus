@@ -123,6 +123,14 @@
       "pr": null,
       "syfte": "Rättning av 341 (Tobias 2026-11-20: \"Behåll 341, rätta med 344\"): zeus_fraga_giltighet.funktion och .efter från regprocedure till text, så att advisors unsupported_reg_types försvinner",
       "status": "reserverad"
+    },
+    {
+      "nummer": 347,
+      "agare": "claude",
+      "gren": "claude/vaktarenden-347",
+      "pr": null,
+      "syfte": "Följd av 341 (planens steg 1, Utredning 20 november): ett deterministiskt svep utan modell som stänger kända brusärenden från merge_vakt och ddl_vakt hos Claude, bara när det finns belägg i databasen. 345 och 346 är givna till Codex och står inte här än",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -591,6 +599,16 @@
       "lage": "Byggd lokalt på grenen, PR #942. Skrivområdet: supabase/migrations/336_routning_skriva_luna.sql, supabase/rollback/336_routning_skriva_luna.sql, tests/db/routning_skriva_336.sh och tests/test_migration_336.py (336:s egna), scripts/isolerat_prov.py (SELFTEST_UPPSKJUTNA) och den här filen (Claudes område), de delade tests/db/selftest.sh och supabase/migrations/STATUS.json, och nattproberna docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (anmälda här). Ersätter zeus_selftest_nya_leverantorer_225, zeus_selftest_openai_aistudio_244 och zeus_selftest_utan_sparr_241 (bara villkoret att deepseek står sist). Rör inte Växeln eller 266:s lista. Återstår: granskning på exakt slutversion, grön CI, merge, Tobias drift-ja bundet till filens sha256 i DRIFT_JA.json, drift.",
       "gren": "claude/routning-skriva-336",
       "pr": 942
+    },
+    {
+      "id": "mig-347",
+      "vad": "Vaktärenden med belägg stängs av ett svep utan modell, migration 347: merge_vakt (mergad PR med gröna obligatoriska kontroller enligt Zeus verifierade GitHub-läsning) och ddl_vakt (markören zeus.drift_ja och migrationen i schema_migrations)",
+      "kedjesteg": "Planens steg 1 (Utredning 20 november), följd av 341: hälsoregeln \"Ärenden som ingen läser\" och den schemalagda läsaren drunknar i brus",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Reserverad. Bygge pågår på grenen.",
+      "gren": "claude/vaktarenden-347",
+      "pr": null
     }
   ]
 }
