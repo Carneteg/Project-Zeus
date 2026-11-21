@@ -86,6 +86,12 @@ async function main() {
     pinHeaders["content-type"] === "application/json",
     "caller headers preserved",
   );
+  const portTarget = await assertSafeFabricEgressUrl("https://8.8.8.8:8443/mcp");
+  const portHeaders = pinnedEgressHeaders(portTarget);
+  assert(
+    portHeaders.host === "8.8.8.8:8443",
+    "Host header keeps non-default port",
+  );
 
   // Live path without injected fetch: loopback target must fail closed (SSRF)
   const prevAllow = process.env.POLY_FABRIC_ALLOW_FETCH;

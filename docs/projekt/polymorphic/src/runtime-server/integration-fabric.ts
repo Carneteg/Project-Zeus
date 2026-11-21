@@ -201,7 +201,8 @@ export function pinnedEgressHeaders(
     });
   }
   if (!Object.keys(headers).some((k) => k.toLowerCase() === "host")) {
-    headers.host = target.url.hostname;
+    // url.host includes non-default ports; hostname alone would drop :8080.
+    headers.host = target.url.host;
   }
   return headers;
 }
@@ -226,10 +227,15 @@ export async function pinnedFabricFetch(
   }
 
   return new Promise<Response>((resolve, reject) => {
+    // RFC 6066: SNI must be a DNS hostname, never a literal IP.
+    const sniHost =
+      isHttps && !net.isIP(target.url.hostname)
+        ? target.url.hostname
+        : undefined;
     const req = transport.request(
       {
         host: target.connectIp,
-        servername: isHttps ? target.url.hostname : undefined,
+        servername: sniHost,
         port: target.url.port
           ? Number(target.url.port)
           : isHttps
@@ -241,6 +247,7 @@ export async function pinnedFabricFetch(
         timeout: 30_000,
       },
       (res) => {
+        res.on("error", reject);
         const chunks: Buffer[] = [];
         res.on("data", (chunk: Buffer) => chunks.push(chunk));
         res.on("end", () => {
@@ -255,7 +262,8 @@ export async function pinnedFabricFetch(
           }
           resolve(
             new Response(Buffer.concat(chunks), {
-              status: res.statusCode ?? 0,
+              // Fetch Response rejects status 0; fall back to 500.
+              status: res.statusCode ?? 500,
               headers: out,
             }),
           );
