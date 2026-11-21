@@ -11,7 +11,7 @@
     "Varje pass börjar med att läsa den här filen, i den ordning som AGENTS.md anger (avsnittet \"Gällande ordning från 2026-11-17\").",
     "Vad provet är och inte är: grenens prefix (claude/, codex/, cursor/) är en samordningsuppgift, inte en identitet. Claude och Codex arbetar i samma repo under samma konto och Cursor genom sin GitHub-app, så provet hindrar misstag, inte uppsåt. En ändring av en befintlig migration eller en strykning kräver därför alltid granskning på exakt slutversion, och migrationer kräver ägarens drift-ja enligt DRIFT.md. En PR från en fork räknas aldrig som en part, och i CI räknas en PR vars händelse (GITHUB_EVENT_PATH) inte går att läsa inte heller som en part. Reponamnen i händelsen jämförs utan hänsyn till skiftläge.",
     "Ett migrationsnummer reserveras här, på main eller i samma PR som migrationen, innan filen skapas. Nästa lediga nummer: python3 scripts/reservationer.py.",
-    "Samordnaren (claude) för in och ändrar rader. Codex och Cursor begär ett nummer hos samordnaren eller lägger raden i sin egen PR med samordnaren som granskare.",
+    "Samordnaren (claude) för in och ändrar rader. Codex och Cursor begär ett nummer hos samordnaren eller lägger raden i sin egen PR; samordnaren läser raden för samordning, och granskningen följer kanon 2026-11-21 19:30 (egen underagent från samma leverantör, plus Gemini för C-listan).",
     "Ingen rad som finns på main får tas bort, oavsett ägare; ett nummer som inte ska användas står kvar med status struken. En PR får inte ändra agare eller gren på en rad som den andra parten äger; status, pr och syfte får ändras. En gren utan claude/, codex/ eller cursor/ äger inga rader. Testet jämför filen i basen (HEAD^1) med PR:ens.",
     "En krock fälls av testet när PR:en är uppdaterad mot main, vilket krävs före merge enligt grenskyddet på main (strikta obligatoriska kontroller, avläst 2026-11-17). En mergekonflikt i den här filen är ett extra skydd men inte garanterad.",
     "En PR som lägger till en migration måste ha en rad med just sin gren, och från claude/, codex/ eller cursor/ en rad där agare är grenens part. Bara driftflödets grenar (zeus-drift-godkand/) prövas enbart mot att numret är reserverat. Samordnaren får reservera ett nummer åt den andra parten (rad utan fil).",
@@ -26,7 +26,8 @@
     "En fil som inte täcks av något mönster, eller som ligger i den andres område, skrivs bara efter anmälan i uppdrag.",
     "Status för migrationer: reserverad, oppen (PR öppen), mergad, i_drift, struken.",
     "Cursor är part från 2026-11-18. Grenprefixet är cursor/. Från 2026-11-21 (Tobias: \"alla skall jobba med zeus [...] men du styr arbetsfördelningen\", se docs/zeus/AGARBESLUT.md och docs/zeus/ROLLER.md) slutför Cursor de öppna Polymorphic-PR:erna och bygger sedan de Zeus-uppdrag som samordnaren lägger här. Ett sådant uppdrag anmäler sitt skrivområde, även inom en annan parts område (regeln om anmälan i uppdrag). Cursor har ingen samordnings- eller driftroll, får inga nycklar till Zeus, skriver inte i Zeus databas (repo-filer inom ett anmält uppdrag går bra) och mergar bara Polymorphic; Claude publicerar och driftsätter Cursors Zeus-arbete efter granskning. Varje cursor/-gren ska ha en rad under uppdrag med byggare cursor och just sin gren; PR-provet fäller en cursor/-gren utan raden. Att arbetet håller sig inom uppdraget avgör granskaren.",
-    "Varje part (claude, codex, cursor) får ha minst 3–5 egna öppna PR:er samtidigt i stället för ett gemensamt tak (Tobias 2026-11-21). Samordnarens tillämpning, som Tobias kan ändra: ingen part stänger eller parkerar en annan parts PR för att göra plats."
+    "Varje part (claude, codex, cursor) får ha minst 3–5 egna öppna PR:er samtidigt i stället för ett gemensamt tak (Tobias 2026-11-21). Samordnarens tillämpning, som Tobias kan ändra: ingen part stänger eller parkerar en annan parts PR för att göra plats.",
+    "Kanon från 2026-11-21 19:30 (Tobias, se AGENTS.md överst, docs/zeus/ROLLER.md och docs/zeus/AGARBESLUT.md): ingen part väntar. Medan CI, granskning, Gemini, merge eller drift pågår påbörjar parten nästa uppdrag här med sig själv som byggare, inom sitt PR-utrymme (3–5). Samordnaren (claude) håller minst 2 uppdrag i kö per part utöver det pågående, Zeus först, och fyller på efter varje merge och schemalagd genomgång. Granskare på nya rader: egen underagent från samma leverantör, plus Gemini för C-listan och BK-C."
   ],
   "migrationer": [
     {
@@ -139,6 +140,14 @@
       "gren": "claude/nattprov-348",
       "pr": null,
       "syfte": "Rött i drift (R1-undantag): nattpasset 2026-11-21 är rött. zeus_selftest_kontrollprov_335 (del 7-17) och zeus_selftest_incidenter_261 (del 13, 269 följer) läser driftens kvitton och verkliga projekt; egna fixturer i de återrullade blocken gör dem oberoende av driftdata",
+      "status": "reserverad"
+    },
+    {
+      "nummer": 349,
+      "agare": "claude",
+      "gren": "claude/moln-dispatch-timeout",
+      "pr": null,
+      "syfte": "Uppföljning av fyndet M i #1002: zeus_moln_dispatch (188 rad 242) skickar timeout_min = zeus_moln_korning_timeout_min(korning) till workflowet i dispatchens inputs",
       "status": "reserverad"
     }
   ],
@@ -861,6 +870,56 @@
       "lage": "PR #989 (rebase efter #993). Anmält: docs/projekt/polymorphic/** + RESERVATIONER.",
       "gren": "cursor/polymorphic-fabric-dns-pin-092a",
       "pr": 989
+    },
+    {
+      "id": "vaxel-991-L-rattning-20261121",
+      "vad": "Växelns L1–L3 från efterhandsgranskningen av #991: (L1) incomplete av annat skäl än max_output_tokens ger stop_reason incomplete och HTTP 200 (core.ts kring rad 1087 och 1143); (L2) blandade samtal låser fast vid Responses; (L3) felvägen för failed hoppar över rejectCandidate och zeus_modellanslutning_rapport. Ingen publicering och ingen drift: Claude publicerar Växeln från main.",
+      "kedjesteg": "M1–M3 (spår 2), uppföljning av #991",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
+      "lage": "Köat 2026-11-21 (kanon 19:30). Börjar efter att #1000 är mergad. Anmält skrivområde: supabase/functions/vaxel/** och tests/vaxel*.",
+      "gren": "cursor/vaxel-991-l-rattning",
+      "pr": null
+    },
+    {
+      "id": "vaxel-kontrollprov-koda-liten-20261121",
+      "vad": "Deno-kontrollprov och routningsdata så att klassen koda-liten har minst två valbara familjer i Växelns egna prov. Ingen SQL, ingen publicering och ingen drift.",
+      "kedjesteg": "M1–M3 (spår 2)",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
+      "lage": "Köat 2026-11-21 (kanon 19:30). Anmält skrivområde: supabase/functions/vaxel/** och tests/vaxel*.",
+      "gren": "cursor/vaxel-koda-liten",
+      "pr": null
+    },
+    {
+      "id": "codex-k2-kraver-20261121",
+      "vad": "Ärende #903: gapstegets kraver ska vara stegnummer, inte text, och mallen ska definiera fältet.",
+      "kedjesteg": "K2 (startunderlaget)",
+      "byggare": "codex",
+      "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
+      "lage": "Köat 2026-11-21 (kanon 19:30). Ingen befintlig rad täckte #903. Skrivområde: Codex område för startunderlaget; en migration reserveras här först.",
+      "gren": "codex/k2-kraver",
+      "pr": null
+    },
+    {
+      "id": "moln-dispatch-timeout-20261121",
+      "vad": "Migration 349: zeus_moln_dispatch (188 rad 242) skickar timeout_min = zeus_moln_korning_timeout_min(korning) till workflowet. Uppföljning av fyndet M i #1002.",
+      "kedjesteg": "K4 (molnets leveranssteg)",
+      "byggare": "claude",
+      "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
+      "lage": "Köat 2026-11-21 (kanon 19:30). Migrationsnummer 349 reserverat under migrationer. Kräver DRIFT_JA enligt DRIFT.md.",
+      "gren": "claude/moln-dispatch-timeout",
+      "pr": null
+    },
+    {
+      "id": "moln-ore-per-minut-20261121",
+      "vad": "343 L2: moln.ore_per_minut är 0 i drift och ska få ett riktigt värde. Kostnaden för GitHubs runner hämtas ur 323:s slutavräkning, och värdet sätts med en migration som kräver drift-ja.",
+      "kedjesteg": "K4 (molnets leveranssteg), uppföljning av 343",
+      "byggare": "claude",
+      "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
+      "lage": "Bara reservationen, ingen kod än. Migrationsnumret reserveras här när arbetet börjar.",
+      "gren": "claude/moln-ore-per-minut",
+      "pr": null
     }
   ]
 }
