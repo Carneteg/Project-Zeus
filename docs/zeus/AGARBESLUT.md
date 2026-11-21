@@ -221,6 +221,23 @@ Tid i svensk tid. Cursors merger av Polymorphic-PR:er gjorde gång på gång Cla
 | 15:50 | "klart, up to date är avmarkerat" | Gjort av Tobias. | – |
 | 16:20 | "Behåll 341, rätta med 344 (Rekommenderas)" (frågeformulär) | 341 installerades 15:53 (självtest 15/15) men stoppade efter apply på advisors: +2 RLS utan policy (privata tabeller, prognosmiss) och +2 unsupported_reg_types (regprocedure-kolumner i `zeus_fraga_giltighet`). 341 ligger kvar i drift, och kvittot registrerar advisors 25/0/162/1. Migration 344 byter kolumnerna till text och tar bort varningarna. | Drift-ja för 344 när den är granskad. |
 
+## 2026-11-21: PR-tak borttaget
+
+Tid i svensk tid (Europe/Stockholm). Svar till Cursor i chatten, medan Polymorphic-CI väntade.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 04:01 | "Förbered bygge under tiden. Tar bort regeln att du max får ha 3 PR" | Taket på högst 3 öppna agent-PR:er per projekt (2026-11-19) är upphävt. Agenter får öppna fler PR:er parallellt utan att stänga eller parkera andra för takets skull. "Ingen väntar på Tobias"-regeln och övriga grindar (C-lista, drift-ja, pengar, mandat, fristående GODKÄNN, grön CI) består. Införs i `ROLLER.md`, `AGENTS.md`, PR-mallen och R1 i `ANDA-TILL-ANDA-2026-11-17.md`. | – |
+| 04:11 | "Godkänn 961" | Merge-ja för [#961](https://github.com/Carneteg/Project-Zeus/pull/961) (C-listan: `AGENTS.md`, `docs/zeus/ROLLER.md`, `docs/zeus/AGARBESLUT.md`, m.fl.). Cursor (eller Claude) mergar när obligatorisk CI är grön på exakt slutversion. Ja:t gäller bara #961. | – |
+
+## 2026-11-21: 344
+
+Tid i svensk tid. Claude hade skrivit att 344 (registret zeus_fraga_giltighet med text i stället för regprocedure, rättning av 341) fått fristående Opus GODKÄNN EFTER RÄTTNING på 3f4ac96a (M1: källkontroll saknades; L2: search_path i återställningen), att rättningen fått fristående GODKÄNN på 34045894, och bett om drift-ja bundet till SQL 96bb2a34… och merge-ja för #963.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 06:20 | "ja 344 96bb2a34, du mergar (Rekommenderas)" (frågeformulär) | (1) Drift-ja för migration 344, bundet till SQL-filens sha256 `96bb2a341259617856a6503b5f4ab9be529be22f190eaa84e93d75fea31f2e29` och återställningens `9acb91b8bd850166ff380c83753c7664cc74f0c572f2516ba502213adf58b7b4`, infört i `supabase/migrations/DRIFT_JA.json`. Ändras någon av filerna gäller ja:t inte den nya filen. (2) Claude mergar #963 (C-listan) när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. | – |
+
 ## 2026-11-21: 347
 
 Tid i svensk tid (CET). Frågeformulär från Claude till Tobias, ordagrant.

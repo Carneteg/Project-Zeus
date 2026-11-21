@@ -237,9 +237,9 @@ class Migration347(unittest.TestCase):
         self.assertTrue(KEDJA.endswith("\nexit $fail\n"))
         legacy = (ROOT / "docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py").read_text(encoding="utf-8")
         real = (ROOT / "docs/reviews/nightly-isolation-2026-11-15/real_suite_probe.py").read_text(encoding="utf-8")
-        self.assertRegex(legacy, r"deferred = \([0-9, ]*, 342, 347(, 34[89]|, 3[5-9][0-9])*\)")
-        self.assertRegex(real, r"deferred=\{[0-9,]*,342,347(,34[89]|,3[5-9][0-9])*\}")
-        self.assertRegex(real, r"for nr in \([0-9,]*,342,347(,34[89]|,3[5-9][0-9])*\):")
+        self.assertRegex(legacy, r"deferred = \([0-9, ]*, 342(, 344)?, 347(, 34[89]|, 3[5-9][0-9])*\)")
+        self.assertRegex(real, r"deferred=\{[0-9,]*,342(,344)?,347(,34[89]|,3[5-9][0-9])*\}")
+        self.assertRegex(real, r"for nr in \([0-9,]*,342(,344)?,347(,34[89]|,3[5-9][0-9])*\):")
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
         self.assertNotEqual("347" in status["ej_i_drift"], "347" in status["i_drift"])
         text = status["driftordning"]["347"]
@@ -255,8 +255,9 @@ class Migration347(unittest.TestCase):
         self.assertEqual((rad[0]["agare"], rad[0]["gren"]), ("claude", "claude/vaktarenden-347"))
         self.assertTrue([x for x in res["uppdrag"] if x["id"] == "mig-347" and x["gren"] == "claude/vaktarenden-347"])
         # 343 och 344 (Claudes) står kvar orörda; 345 och 346 är Codex nummer och reserveras inte här.
-        for nr in (343, 344):
-            self.assertEqual([m["status"] for m in res["migrationer"] if m["nummer"] == nr], ["reserverad"])
+        # 343 är reserverad; 344 kan ha gått vidare på main (oppen eller i_drift) när main tas in.
+        self.assertEqual([m["status"] for m in res["migrationer"] if m["nummer"] == 343], ["reserverad"])
+        self.assertIn([m["status"] for m in res["migrationer"] if m["nummer"] == 344], (["reserverad"], ["oppen"], ["i_drift"]))
         for nr in (345, 346):
             self.assertEqual([m for m in res["migrationer"] if m["nummer"] == nr and m["agare"] != "codex"], [])
 

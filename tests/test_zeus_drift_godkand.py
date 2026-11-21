@@ -300,7 +300,7 @@ class Forbered(unittest.TestCase):
         """Tobias 2026-11-07: grinden är listan supabase/migrations/DRIFT_JA.json. Ett nummer som väntar i
         STATUS.json men saknas i listan stoppas i forbered, före varje nyckel."""
         self.assertEqual(sorted(z.las_drift_ja()),
-                         ['237', '240', '243', '247', '248', '249', '250', '251', '252', '253', '261', '262', '263', '264', '265', '267', '268', '269', '270', '271', '272', '273', '274', '275', '276', '277', '278', '279', '280', '281', '282', '283', '284', '285', '286', '287', '292', '293', '294', '295', '297', '299', '300', '301', '302', '303', '304', '305', '306', '307', '308', '309', '310', '312', '313', '314', '315', '316', '317', '318', '319', '320', '322', '323', '324', '325', '326', '327', '328', '329', '330', '331', '332', '333', '334', '335', '336', '338', '339', '340', '341', '342'])
+                         ['237', '240', '243', '247', '248', '249', '250', '251', '252', '253', '261', '262', '263', '264', '265', '267', '268', '269', '270', '271', '272', '273', '274', '275', '276', '277', '278', '279', '280', '281', '282', '283', '284', '285', '286', '287', '292', '293', '294', '295', '297', '299', '300', '301', '302', '303', '304', '305', '306', '307', '308', '309', '310', '312', '313', '314', '315', '316', '317', '318', '319', '320', '322', '323', '324', '325', '326', '327', '328', '329', '330', '331', '332', '333', '334', '335', '336', '338', '339', '340', '341', '342', '344'])
         for nr in ("131", "222"):
             with self.subTest(nr=nr), self.assertRaisesRegex(z.Stopp, "står inte i supabase/migrations/DRIFT_JA"):
                 z.forbered([nr], self.status)
@@ -1321,6 +1321,93 @@ class Korning(unittest.TestCase):
         self.assertIn("driftordningen väntar 13/0/147/1 före", fel)
         self.assertEqual(api.applicerade_namn(), [z.migrationsfil("247").name[:-4]])
         self.assertEqual(k.kvitton[0]["stopp_fore_apply"]["nr"], "249")
+
+
+class OvrigaMinskar(unittest.TestCase):
+    """344 (Tobias 2026-11-20: "Behåll 341, rätta med 344"): en migration får ange att övriga advisors (femte hinken)
+    minskar, med "Advisors väntas bli a/b/c/d (+n övriga) från e/f/g/h (+m övriga)". Bara en minskning till exakt
+    det angivna värdet godtas; utan angivelse gäller dagens regel (övriga oförändrade)."""
+
+    OVRIGA = [lint("unsupported_reg_types", "WARN", "reg_funktion"), lint("unsupported_reg_types", "WARN", "reg_efter")]
+
+    def kor(self, ordning, advisors):
+        status = fryst()
+        status["driftordning"]["131"] = ordning
+        with prov_ja():
+            plan = z.forbered(["131"], status)
+        api = FakeApi()
+        api.advisors = advisors
+        k, _ = korning(api)
+        fel = None
+        try:
+            k.kor(plan, json.loads(z.plan_till_json(plan)), status)
+        except z.Stopp as e:
+            fel = e.orsak
+        return k, api, fel
+
+    def test_texten_tolkas(self):
+        status = {"driftordning": {"344": "Kräver 341. Advisors väntas bli 25/0/162/1 (+0 övriga) från 25/0/162/1 (+2 övriga).",
+                                   "1": "Advisors väntas bli 1/2/3/4 från 1/2/3/3."}}
+        self.assertEqual(z.forvantat_fore("344", status), (25, 0, 162, 1, 2))
+        self.assertEqual(z.forvantat_efter("344", (25, 0, 162, 1, 2), status), (25, 0, 162, 1, 0))
+        self.assertEqual(z.forvantat_fore("1", status), (1, 2, 3, 3))
+        self.assertEqual(z.forvantat_efter("1", (1, 2, 3, 3, 5), status), (1, 2, 3, 4, 5))
+        with self.assertRaisesRegex(z.Stopp, "övriga får bara minska"):
+            z.forvantat_efter("344", (25, 0, 162, 1, 0), {"driftordning": {"344": "Advisors väntas bli 25/0/162/1 (+1 övriga)."}})
+
+    def test_minskning_till_angivet_varde_godtas(self):
+        k, api, fel = self.kor("Advisors väntas bli 13/0/145/1 (+0 övriga) från 13/0/145/1 (+2 övriga).",
+                               [lints() + self.OVRIGA, lints()])
+        self.assertIsNone(fel)
+        self.assertEqual(len(api.applicerat), 1)
+        self.assertEqual((k.kvitton[0]["advisors_fore"], k.kvitton[0]["advisors_efter"]), ("13/0/145/1 (+2 övriga)", "13/0/145/1"))
+        self.assertTrue(k.kvitton[0]["advisors_ok"])
+        # Utan "från": samma minskning godtas också.
+        k, api, fel = self.kor("Advisors väntas bli 13/0/145/1 (+1 övriga).", [lints() + self.OVRIGA, lints() + self.OVRIGA[:1]])
+        self.assertIsNone(fel)
+        self.assertEqual(k.kvitton[0]["advisors_efter"], "13/0/145/1 (+1 övriga)")
+
+    def test_avvikande_varde_stoppar(self):
+        for efter in (lints() + self.OVRIGA[:1], lints() + self.OVRIGA, lints(146)):
+            with self.subTest(efter=z.hinkar_text(z.advisor_hinkar(efter))):
+                k, api, fel = self.kor("Advisors väntas bli 13/0/145/1 (+0 övriga) från 13/0/145/1 (+2 övriga).",
+                                       [lints() + self.OVRIGA, efter])
+                self.assertIn("advisors efter 131 är %s, väntat 13/0/145/1" % z.hinkar_text(z.advisor_hinkar(efter)), fel)
+                self.assertTrue(fel.endswith("väntat 13/0/145/1"), fel)
+                self.assertEqual(len(api.applicerat), 1)
+                self.assertNotIn("advisors_ok", k.kvitton[0])
+        # Läget före stämmer inte med "från ... (+m övriga)": inget körs.
+        k, api, fel = self.kor("Advisors väntas bli 13/0/145/1 (+0 övriga) från 13/0/145/1 (+2 övriga).",
+                               [lints() + self.OVRIGA[:1]])
+        self.assertIn("advisors före 131 är 13/0/145/1 (+1 övriga), driftordningen väntar 13/0/145/1 (+2 övriga) före; inget körs", fel)
+        self.assertEqual(api.applicerat, [])
+
+    def test_okning_stoppar_fore_apply(self):
+        for ordning in ("Advisors väntas bli 13/0/145/1 (+3 övriga).",
+                        "Advisors väntas bli 13/0/145/1 (+3 övriga) från 13/0/145/1 (+2 övriga)."):
+            with self.subTest(ordning=ordning):
+                k, api, fel = self.kor(ordning, [lints() + self.OVRIGA])
+                self.assertIn("anger 3 övriga advisors efter, fler än 2 före; övriga får bara minska", fel)
+                self.assertEqual(api.applicerat, [])
+                self.assertFalse([b for u, m, _, b in api.anrop if u.endswith("/database/query")
+                                  and (b or {}).get("query", "").startswith("begin;")])
+        # Utan angivelse ger fler övriga efter ett stopp efter apply, som förut.
+        k, api, fel = self.kor("Advisors väntas bli 13/0/145/1 från 13/0/145/1.", [lints() + self.OVRIGA[:1], lints() + self.OVRIGA])
+        self.assertIn("advisors efter 131 är 13/0/145/1 (+2 övriga), väntat 13/0/145/1 (+1 övriga)", fel)
+
+    def test_utan_angivelse_galler_dagens_regel(self):
+        k, api, fel = self.kor("Advisors väntas bli 13/0/145/1 från 13/0/145/1.", [lints() + self.OVRIGA, lints()])
+        self.assertIn("advisors efter 131 är 13/0/145/1, väntat 13/0/145/1 (+2 övriga)", fel)
+        self.assertEqual(len(api.applicerat), 1)
+        k, api, fel = self.kor("Advisors väntas bli 13/0/145/1 från 13/0/145/1.", [lints() + self.OVRIGA, lints() + self.OVRIGA])
+        self.assertIsNone(fel)
+        self.assertEqual(k.kvitton[0]["advisors_efter"], "13/0/145/1 (+2 övriga)")
+
+    def test_repots_344(self):
+        status = json.loads(z.STATUS.read_text(encoding="utf-8"))
+        self.assertEqual(z.forvantat_fore("344", status), (25, 0, 162, 1, 2))
+        self.assertEqual(z.forvantat_efter("344", (25, 0, 162, 1, 2), status), (25, 0, 162, 1, 0))
+        self.assertEqual(len(z.ADVISORS_VANTAS.findall(status["driftordning"]["344"])), 1)
 
 
 class Kvittot(unittest.TestCase):

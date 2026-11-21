@@ -4,10 +4,11 @@
  */
 import {
   rainDiscountPulse,
+  confirmNotifyPulse,
   applyNodeUpdatedPulses,
   applyPulsesForTrigger,
 } from "./pulse-apply";
-import type { DNAWorkspace, PulseRule } from "../schema/dna-schema";
+import type { DNAWorkspace } from "../schema/dna-schema";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -89,35 +90,7 @@ const dna = {
   assert(r.properties.prop_total_price === 400, "wrong entity skipped");
 }
 
-const confirmPulse: PulseRule = {
-  id: "pulse_on_confirm",
-  name: "ConfirmNotify",
-  trigger: { type: "STATE_TRANSITION", targetEntityId: "ent_booking" },
-  guards: [
-    {
-      kind: "binary",
-      operator: "==",
-      left: { kind: "ref", context: "trigger", propertyId: "to" },
-      right: { kind: "literal", valueType: "Text", value: "Confirmed" },
-    },
-  ],
-  mutations: [
-    {
-      targetPropertyId: "prop_notify",
-      operation: "SET",
-      value: { kind: "literal", valueType: "Boolean", value: true },
-    },
-  ],
-  emits: [
-    {
-      atom: "Atom.Bridge.Invoke",
-      bridgeId: "bridge_fortnox_mcp",
-      payload: {},
-    },
-  ],
-};
-
-const dnaTr = { ...dna, pulses: [confirmPulse] } as DNAWorkspace;
+const dnaTr = { ...dna, pulses: [confirmNotifyPulse()] } as DNAWorkspace;
 
 {
   const r = applyPulsesForTrigger({
