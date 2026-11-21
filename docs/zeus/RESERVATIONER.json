@@ -56,17 +56,25 @@
       "nummer": 335,
       "agare": "claude",
       "gren": "claude/agarfragor-felklassning-335",
-      "pr": 888,
+      "pr": 916,
       "syfte": "Kontrollprov för klassen skriva i arbetsytan zeus (startväg 335) och inga falska ägarfrågor om nyckel när en nyckel fungerar (M3, M4). Felklassningen med Jev (M6) ingår inte och får ett eget nummer senare",
-      "status": "oppen"
+      "status": "i_drift"
     },
     {
       "nummer": 336,
       "agare": "claude",
       "gren": "claude/routning-skriva-336",
-      "pr": null,
+      "pr": 942,
       "syfte": "Routningsdata i klassen skriva (M1)",
-      "status": "reserverad"
+      "status": "i_drift"
+    },
+    {
+      "nummer": 337,
+      "agare": "codex",
+      "gren": "codex/baslinjehinder-337-20261118",
+      "pr": 897,
+      "syfte": "K2: stoppa återkommande baslinjehinder efter ja; övertaget från Claude enligt Tobias 18nov",
+      "status": "oppen"
     },
     {
       "nummer": 338,
@@ -82,23 +90,23 @@
       "gren": "claude/uppfoljning-339",
       "pr": 907,
       "syfte": "En stoppad del stoppar aldrig ett projekt tyst: försök med annan modellfamilj, fråga eller ärende hos Claude, oberoende delar och stillastående (Tobias 2026-11-19)",
-      "status": "oppen"
+      "status": "i_drift"
     },
     {
       "nummer": 340,
       "agare": "claude",
       "gren": "claude/utredning-markering-340",
-      "pr": null,
+      "pr": 920,
       "syfte": "Rött i drift 2026-11-20 (R1-undantag): utredningens mål citerar ärendet utan hakparentesmärkningar ([RÅD, [SYSTEMKARTA] ...), och ett ärende som felar stoppar inte utredningssvepet",
-      "status": "reserverad"
+      "status": "i_drift"
     },
     {
       "nummer": 341,
       "agare": "claude",
       "gren": "claude/halsa-341",
-      "pr": null,
+      "pr": 925,
       "syfte": "Planens steg 1 (Utredning 20 november): hälsa utan modell. zeus_halsa med sju deterministiska regler, ett svep varje timme som gör röda fynd till ärenden hos Claude, och en allmän städning av väntande ägarfrågor vars orsak är borta",
-      "status": "reserverad"
+      "status": "i_drift"
     },
     {
       "nummer": 342,
@@ -106,15 +114,23 @@
       "gren": "claude/moln-lasordning-342",
       "pr": 939,
       "syfte": "Planens steg 3b (Utredning 20 november): molnsvepet och avslutet tar begäranslåset före budgetlåset, samma ordning som begäran och fyllningen, så att deadlocken (40P01, moln_begaran_fel) sedan 315 upphör",
-      "status": "oppen"
+      "status": "i_drift"
     },
     {
-      "nummer": 337,
-      "agare": "codex",
-      "gren": "codex/baslinjehinder-337-20261118",
-      "pr": 897,
-      "syfte": "K2: stoppa återkommande baslinjehinder efter ja; övertaget från Claude enligt Tobias 18nov",
-      "status": "oppen"
+      "nummer": 343,
+      "agare": "claude",
+      "gren": "claude/rokprov-343",
+      "pr": null,
+      "syfte": "Rökprovet för bygget (R1, planens steg 3d): sandlådeprojekt, nattlig drivare med tak 20 kr per natt, hälsoregel rokprov och Mingles rad i zeus_projektbyggen (Tobias 2026-11-20)",
+      "status": "reserverad"
+    },
+    {
+      "nummer": 344,
+      "agare": "claude",
+      "gren": "claude/giltighet-text-344",
+      "pr": null,
+      "syfte": "Rättning av 341 (Tobias 2026-11-20: \"Behåll 341, rätta med 344\"): zeus_fraga_giltighet.funktion och .efter från regprocedure till text, så att advisors unsupported_reg_types försvinner",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -410,7 +426,7 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G2)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #932. Anmält: docs/projekt/polymorphic/**.",
+      "lage": "Mergad #932 (1dba2091). G2 UI polish på main.",
       "gren": "cursor/polymorphic-g2-ui-polish-092a",
       "pr": 932
     },
@@ -430,7 +446,7 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / styrdokument)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #933. Anmält: docs/projekt/polymorphic/CURSOR_MASTER_BUILD_GUIDE.md + README.",
+      "lage": "Mergad #933 (ed5a11f9). CURSOR_MASTER_BUILD_GUIDE.md på main.",
       "gren": "cursor/polymorphic-master-guide-092a",
       "pr": 933
     },
@@ -443,6 +459,196 @@
       "lage": "PR #939 (utkast). Byggare Fable, granskning Opus GODKÄNN på ee971b94 och deltagranskning GODKÄNN på eeff3d0a. Skrivområdet: supabase/migrations/342_moln_lasordning.sql, supabase/rollback/342_moln_lasordning.sql, tests/db/moln_lasordning_342.sh och tests/test_migration_342.py (342:s egna), scripts/isolerat_prov.py (SELFTEST_UPPSKJUTNA) och den här filen (Claudes område), de delade tests/db/selftest.sh och supabase/migrations/STATUS.json, nattproberna docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (utan ägarmönster; anmälda här), och listprovet i tests/test_migration_341.py (341 är inte längre sist i listorna). Ändrar inte zeus_moln_begar_intern (281), zeus_parallelbygge_fyll (212), zeus_moln_start eller budgetlåset. Återstår: granskning på exakt slutversion, grön CI, merge, Tobias drift-ja bundet till filens sha256 i DRIFT_JA.json, drift.",
       "gren": "claude/moln-lasordning-342",
       "pr": 939
+    },
+    {
+      "id": "polymorphic-guide-align-20261120",
+      "vad": "CURSOR_MASTER_BUILD_GUIDE align: Single-Genesis, Fabric/MCP HTTP, default lens, 8 padel-E2E, IntentBox/DeltaPatch. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G2–G3)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #936 (c281a03d). Guide-align + padel-E2E på main.",
+      "gren": "cursor/polymorphic-guide-align-092a",
+      "pr": 936
+    },
+    {
+      "id": "polymorphic-gatekeeper-20261120",
+      "vad": "Guide §6 Active Gatekeeper: gatekeeper-gateway.ts + HeuristicStructuredLLM + smoke. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #941 (8f713a51). Active Gatekeeper på main.",
+      "gren": "cursor/polymorphic-gatekeeper-092a",
+      "pr": 941
+    },
+    {
+      "id": "polymorphic-gk-wire-20261120",
+      "vad": "Wire GatekeeperGateway into /api/intent (guide-http) after #941. Beachhead behåller padel DNA.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6–§7)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #944 (0b07b2e1). Gatekeeper-wire på main.",
+      "gren": "cursor/polymorphic-gk-wire-092a",
+      "pr": 944
+    },
+    {
+      "id": "polymorphic-gk-patch-20261120",
+      "vad": "Wire Gatekeeper negotiateDeltaPatch into /api/patch/propose; rain heuristic. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6–§7)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #945 (78e0a552). Gatekeeper on /api/patch/propose på main.",
+      "gren": "cursor/polymorphic-gk-patch-092a",
+      "pr": 945
+    },
+    {
+      "id": "polymorphic-delta-clarify-20261120",
+      "vad": "DeltaPatchBox: CLARIFYING UI + separat propose/commit efter Gatekeeper på /api/patch/propose. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §8)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #948 (efa58636). DeltaPatchBox CLARIFYING + approve på main.",
+      "gren": "cursor/polymorphic-delta-clarify-092a",
+      "pr": 948
+    },
+    {
+      "id": "polymorphic-byggko-sync-20261120",
+      "vad": "Synka Polymorphic Byggkö/Läge efter #932+#936+#941+#944+#945+#948: markera G2-ui-polish t.o.m. DeltaPatchBox som gjort; nästa Lens /ws (#946), därefter Surreal (#949). Ingen kod-/driftsändring.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #943 (9c221cdd).",
+      "gren": "cursor/polymorphic-byggko-sync-e7ed",
+      "pr": 943
+    },
+    {
+      "id": "polymorphic-surreal-adapter-20261120",
+      "vad": "Non-prod SurrealDB graph-store adapter (HTTP): fail-closed när unset/unreachable; smoke skippar live utan POLY_SURREAL_URL. Ingen Zeus-Supabase-produktstore, inga hemligheter, ingen BK-B/BK-C.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Bevisplan G2)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #949 (5a5e70ce).",
+      "gren": "cursor/polymorphic-surreal-adapter-d2af",
+      "pr": 949
+    },
+    {
+      "id": "polymorphic-guide-facades-20261120",
+      "vad": "Guide filkarta: PolicyEngine (auth/policy-engine.ts) + patch-applier.ts re-export. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §4–§5)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #951 (8bd33d42).",
+      "gren": "cursor/polymorphic-guide-facades-092a",
+      "pr": 951
+    },
+    {
+      "id": "polymorphic-lens-ws-20261120",
+      "vad": "Lens live streaming over WebSocket /ws (CURSOR_MASTER_BUILD_GUIDE §7); keep SSE /api/stream. Zero-Client / default-deny persona filter.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §7)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #946 (32ddaabd).",
+      "gren": "cursor/polymorphic-lens-ws-75e1",
+      "pr": 946
+    },
+    {
+      "id": "polymorphic-policy-wire-20261120",
+      "vad": "Wire guide PolicyEngine into authorizeNode (lens HTTP+/ws) with beachhead fallback. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §4/§7)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #953 (8fb87dec).",
+      "gren": "cursor/polymorphic-policy-wire-092a",
+      "pr": 953
+    },
+    {
+      "id": "polymorphic-gk-llm-parity-20261120",
+      "vad": "Full LLM Gatekeeper envelope parity beyond beachhead/heuristic mocks: parseGatekeeperEnvelope fail-closed, StructuredHttpLlmClient optional keyed path, heuristic delta CLARIFYING. Ingen Zeus-Supabase-drift, inga hemligheter, ingen BK-B/BK-C.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #952 (869d3604).",
+      "gren": "cursor/polymorphic-gk-llm-parity-0e8d",
+      "pr": 952
+    },
+    {
+      "id": "polymorphic-xray-telemetry-20261121",
+      "vad": "Client: IntentBox/DeltaPatchBox feed ExecutionTelemetry into X-Ray via mergeTelemetry. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §1/§8)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #954 (90335cde).",
+      "gren": "cursor/polymorphic-xray-telemetry-092a",
+      "pr": 954
+    },
+    {
+      "id": "polymorphic-launcher-20261121",
+      "vad": "Guide filkarta: src/server.ts + src/index.ts launcher facades (createPolymorphicServer / npm start → hosted). Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §7)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #956 (a104ff3c).",
+      "gren": "cursor/polymorphic-launcher-092a",
+      "pr": 956
+    },
+    {
+      "id": "polymorphic-pulse-wire-20261121",
+      "vad": "Wire PulseOrchestrator into /api/node/update (DNA guards + outbox via IntegrationFabric); X-Ray outboxLog. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6/§7)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #955 (a5f3916c).",
+      "gren": "cursor/polymorphic-pulse-wire-092a",
+      "pr": 955
+    },
+    {
+      "id": "mig-336",
+      "vad": "Routningsdata i klassen skriva (M1), migration 336: openai/gpt-6.1-sol ut ur skriva (tar inte verktyg i Chat Completions, 317 hopp på 7 dygn), openai/gpt-6-luna sist, skriva tät",
+      "kedjesteg": "Utredningen UTREDNING-ROUTNING-M1M2 (2026-11-20), rättning 6A",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Byggd lokalt på grenen, PR #942. Skrivområdet: supabase/migrations/336_routning_skriva_luna.sql, supabase/rollback/336_routning_skriva_luna.sql, tests/db/routning_skriva_336.sh och tests/test_migration_336.py (336:s egna), scripts/isolerat_prov.py (SELFTEST_UPPSKJUTNA) och den här filen (Claudes område), de delade tests/db/selftest.sh och supabase/migrations/STATUS.json, och nattproberna docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (anmälda här). Ersätter zeus_selftest_nya_leverantorer_225, zeus_selftest_openai_aistudio_244 och zeus_selftest_utan_sparr_241 (bara villkoret att deepseek står sist). Rör inte Växeln eller 266:s lista. Återstår: granskning på exakt slutversion, grön CI, merge, Tobias drift-ja bundet till filens sha256 i DRIFT_JA.json, drift.",
+      "gren": "claude/routning-skriva-336",
+      "pr": 942
+    },
+    {
+      "id": "polymorphic-pulse-transition-20261121",
+      "vad": "Wire PulseOrchestrator STATE_TRANSITION into /api/state/transition (applyPulsesForTrigger). Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6/§7)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #959 (69997827).",
+      "gren": "cursor/polymorphic-pulse-transition-092a",
+      "pr": 959
+    },
+    {
+      "id": "polymorphic-xray-outbox-20261121",
+      "vad": "Client X-Ray: show /api/xray outboxLog + lastBridgeResults (guide §8). Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §8)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #958 (a49582a0).",
+      "gren": "cursor/polymorphic-xray-outbox-092a",
+      "pr": 958
+    },
+    {
+      "id": "polymorphic-pr-cap-lift-20261121",
+      "vad": "Tobias 2026-11-21: upphäv högst-3 agent-PR-tak + merge-ja Godkänn 961. C-lista.",
+      "kedjesteg": "undantag (ägarbeslut)",
+      "byggare": "cursor",
+      "granskare": "Tobias (C-lista)",
+      "lage": "Mergad #961 (a5aa56a1). C-lista Tobias Godkänn 961.",
+      "gren": "cursor/polymorphic-pr-cap-lift-092a",
+      "pr": 961
+    },
+    {
+      "id": "polymorphic-confirm-pulse-20261121",
+      "vad": "Padel confirmNotifyPulse (STATE_TRANSITION) in DNA + e2e bridgeResults. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6/§9)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #964 (rebase efter #961). Anmält: docs/projekt/polymorphic/**.",
+      "gren": "cursor/polymorphic-confirm-pulse-092a",
+      "pr": 964
     }
   ]
 }

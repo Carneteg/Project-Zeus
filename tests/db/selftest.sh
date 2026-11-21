@@ -303,6 +303,7 @@ m332=""
 m333=""
 m337=""
 m335=""
+m336=""
 m338=""
 m339=""
 m340=""
@@ -361,6 +362,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 335 (kontrollprov i stället för ägarfrågor om nyckel) läser 279:s rankning och 295:s startväg och lås, som skjuts
   # upp ovan; den prövas sist, i en kastbar kopia av den färdiga kedjan (tests/db/kontrollprov_335.sh).
   if [ "$(basename "$f")" = "335_kontrollprov_skriva.sql" ]; then m335="$f"; continue; fi
+  # 336 (routningsdata i skriva: sol ut, luna sist) kräver 303:s version av 225:s självtest och 335:s startväg, som skjuts
+  # upp ovan; den prövas sist, i en kastbar kopia av den färdiga kedjan med 303 och 335 (tests/db/routning_skriva_336.sh).
+  if [ "$(basename "$f")" = "336_routning_skriva_luna.sql" ]; then m336="$f"; continue; fi
   # 337 provas separat efter 270:s historiska självtester.
   if [ "$(basename "$f")" = "337_baslinjehinder_arende.sql" ]; then m337="$f"; continue; fi
   # 338 prövas efter 333 och 332 i 333:s kastbara kopia.
@@ -2258,6 +2262,13 @@ elif ! sh "$DIR/stopp_339.sh" "$DB" "$m303" "$m319" "$m325" "$m326" "$m328" "$m3
 # återställningen igen och 340 igen (tests/db/utredning_markering_340.sh).
 if [ -z "$m340" ]; then echo "340 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/utredning_markering_340.sh" "$DB"; then echo "prov 340 misslyckades" >&2; fail=1; fi
+# 336: routningsdata i skriva (M1, utredningen 2026-11-20): gpt-6.1-sol ut (tar inte verktyg i Chat Completions), gpt-6-luna
+# sist. I en kastbar kopia av den färdiga kedjan med 303 och 335 som i drift: stopp utan 335, vid okänd källa, med sol två
+# gånger och med luna redan i skriva; mutation före 336 (225:s självtest); 336 två gånger med självtestet 6/6 och inga nya
+# röda bland de berörda sviterna, mutationer, återställningen, återställningen igen och 336 igen
+# (tests/db/routning_skriva_336.sh).
+if [ -z "$m336" ] || [ -z "$m303" ] || [ -z "$m335" ]; then echo "336, 303 eller 335 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/routning_skriva_336.sh" "$DB" "$m303" "$m335"; then echo "prov 336 misslyckades" >&2; fail=1; fi
 # 341: hälsa utan modell (planens steg 1, 2026-11-20). I en kastbar kopia av den färdiga kedjan: 341 två gånger med
 # självtestet 15/15 och inga befintliga funktioner ändrade, reproduktionen (152 deadlock ger ett ärende som stängs när de
 # upphör, ett jobb som slutat köra ger rött, Cockpits fråga för en mergad PR blir inaktuell, inga ägarfrågor),

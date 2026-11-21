@@ -1,4 +1,4 @@
-Projekt: Zeus, Mingle, Polymorphic eller annat (PR:en räknas till det projekt den flyttar; högst 3 öppna agent-PR:er per projekt)
+Projekt: Zeus, Mingle, Polymorphic eller annat (PR:en räknas till det projekt den flyttar)
 
 Kedjesteg: K_/M_ eller undantag (säkerhet, pengar, dataförlust, rött i drift)
 

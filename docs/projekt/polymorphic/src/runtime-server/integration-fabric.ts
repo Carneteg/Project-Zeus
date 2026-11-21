@@ -1,0 +1,247 @@
+/**
+ * Integration Fabric (CURSOR_MASTER_BUILD_GUIDE §6) — Zeus-adapted.
+ * AES-256-GCM vault + MCP/REST discovery + simulated dispatch badge.
+ * No production secrets in repo; VAULT_MASTER_KEY optional via env.
+ */
+import crypto from "node:crypto";
+import type { Id } from "../schema/dna-schema";
+import type { OutboxEntry } from "./outbox";
+import { MOCK_BADGE } from "./outbox";
+
+export type IntegrationProtocol = "MCP_HTTP" | "REST_OPENAPI" | "WEBHOOK_IN";
+
+export interface DiscoveredCapability {
+  toolName: string;
+  description: string;
+  requiredScopes: string[];
+  inputSchema: Record<string, { type: string; required?: boolean }>;
+}
+
+export interface SecretVaultRecord {
+  bridgeId: Id;
+  workspaceId: Id;
+  protocol: IntegrationProtocol;
+  endpointUrl: string;
+  authType: "OAUTH2_PKCE" | "BEARER" | "NONE";
+  grantedScopes: string[];
+  encryptedAccessToken?: string;
+  expiresAt?: string;
+}
+
+export interface VirtualNodeProjection {
+  virtualNodeId: Id;
+  sourceBridgeId: Id;
+  externalId: string;
+  mappedEntityId: Id;
+  properties: Record<string, unknown>;
+  syncedAt: string;
+}
+
+export interface FabricDispatchResult {
+  outboxId: string;
+  bridgeId: Id;
+  protocol: IntegrationProtocol | "SIMULATED";
+  badge: string;
+  simulated: boolean;
+  status: "OK" | "DRIFT_DETECTED" | "AUTH_REQUIRED" | "ERROR";
+  driftProposal?: { message: string; failedPayload: Record<string, unknown> };
+  responsePayload: Record<string, unknown>;
+  dispatchedAt: string;
+}
+
+export class IntegrationAuthVault {
+  private readonly store = new Map<string, SecretVaultRecord>();
+  private readonly encryptionKey: Buffer;
+
+  constructor(masterKeyHex?: string) {
+    const hex = masterKeyHex ?? process.env.VAULT_MASTER_KEY;
+    this.encryptionKey =
+      hex && hex.length === 64 ? Buffer.from(hex, "hex") : crypto.randomBytes(32);
+  }
+
+  saveConnection(
+    record: Omit<SecretVaultRecord, "encryptedAccessToken">,
+    rawToken?: string,
+  ): void {
+    const encryptedAccessToken = rawToken ? this.encrypt(rawToken) : undefined;
+    this.store.set(`${record.workspaceId}:${record.bridgeId}`, {
+      ...record,
+      encryptedAccessToken,
+    });
+  }
+
+  getConnectionWithToken(
+    workspaceId: Id,
+    bridgeId: Id,
+    requiredScopes: string[] = [],
+  ): { record: SecretVaultRecord; accessToken?: string } | null {
+    const record = this.store.get(`${workspaceId}:${bridgeId}`);
+    if (!record) return null;
+    const missing = requiredScopes.filter((s) => !record.grantedScopes.includes(s));
+    if (missing.length > 0) {
+      throw new Error(
+        `AUTH_SCOPE_MISSING: Bridge '${bridgeId}' lacks scopes: ${missing.join(", ")}`,
+      );
+    }
+    return {
+      record,
+      accessToken: record.encryptedAccessToken
+        ? this.decrypt(record.encryptedAccessToken)
+        : undefined,
+    };
+  }
+
+  private encrypt(plain: string): string {
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv("aes-256-gcm", this.encryptionKey, iv);
+    const enc = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    return `${iv.toString("hex")}:${tag.toString("hex")}:${enc.toString("hex")}`;
+  }
+
+  private decrypt(packed: string): string {
+    const parts = packed.split(":");
+    if (parts.length !== 3) {
+      throw new Error("Malformed encrypted token format.");
+    }
+    const [ivHex, tagHex, dataHex] = parts;
+    const decipher = crypto.createDecipheriv(
+      "aes-256-gcm",
+      this.encryptionKey,
+      Buffer.from(ivHex!, "hex"),
+    );
+    decipher.setAuthTag(Buffer.from(tagHex!, "hex"));
+    return Buffer.concat([
+      decipher.update(Buffer.from(dataHex!, "hex")),
+      decipher.final(),
+    ]).toString("utf8");
+  }
+}
+
+export class IntegrationFabric {
+  constructor(private readonly vault: IntegrationAuthVault) {}
+
+  async discoverMcpCapabilities(
+    endpointUrl: string,
+    bearerToken?: string,
+  ): Promise<DiscoveredCapability[]> {
+    // Local/demo: refuse arbitrary SSRF to unknown hosts unless POLY_FABRIC_ALLOW_FETCH=1
+    if (process.env.POLY_FABRIC_ALLOW_FETCH !== "1") {
+      return [
+        {
+          toolName: "demo_echo",
+          description: "Simulated MCP tool (set POLY_FABRIC_ALLOW_FETCH=1 for live discovery)",
+          requiredScopes: ["mcp:tool:demo_echo"],
+          inputSchema: { message: { type: "string", required: true } },
+        },
+      ];
+    }
+    const res = await fetch(endpointUrl, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...(bearerToken ? { authorization: `Bearer ${bearerToken}` } : {}),
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: `disc_${Date.now()}`,
+        method: "tools/list",
+        params: {},
+      }),
+    });
+    if (!res.ok) {
+      throw new Error(`MCP discovery failed (${res.status}) for ${endpointUrl}`);
+    }
+    const body = (await res.json()) as {
+      result?: {
+        tools?: Array<{
+          name: string;
+          description?: string;
+          inputSchema?: {
+            properties?: Record<string, { type: string }>;
+            required?: string[];
+          };
+        }>;
+      };
+    };
+    return (body.result?.tools ?? [])
+      .filter(
+        (t): t is NonNullable<typeof t> =>
+          !!t && typeof t === "object" && typeof t.name === "string",
+      )
+      .map((t) => {
+        const reqSet = new Set(t.inputSchema?.required ?? []);
+        const mappedSchema: Record<string, { type: string; required?: boolean }> = {};
+        for (const [k, v] of Object.entries(t.inputSchema?.properties ?? {})) {
+          if (v && typeof v === "object" && typeof v.type === "string") {
+            mappedSchema[k] = { type: v.type, required: reqSet.has(k) };
+          }
+        }
+        return {
+          toolName: t.name,
+          description: t.description ?? "",
+          requiredScopes: [`mcp:tool:${t.name}`],
+          inputSchema: mappedSchema,
+        };
+      });
+  }
+
+  async dispatchOutbox(
+    workspaceId: Id,
+    entries: OutboxEntry[],
+  ): Promise<FabricDispatchResult[]> {
+    const results: FabricDispatchResult[] = [];
+    for (const entry of entries) {
+      const bridgeId = entry.bridgeId ?? "default_mcp_mock";
+      const conn = entry.simulatedInDemo
+        ? null
+        : this.vault.getConnectionWithToken(workspaceId, bridgeId);
+      if (!conn) {
+        results.push({
+          outboxId: entry.id,
+          bridgeId,
+          protocol: "SIMULATED",
+          badge: MOCK_BADGE,
+          simulated: true,
+          status: "OK",
+          responsePayload: { mocked: true, echoedPayload: entry.payload },
+          dispatchedAt: new Date().toISOString(),
+        });
+        continue;
+      }
+      // Live path reserved; MVP keeps simulated until BK-C keys
+      results.push({
+        outboxId: entry.id,
+        bridgeId,
+        protocol: conn.record.protocol,
+        badge: `${conn.record.protocol}: ${bridgeId}`,
+        simulated: false,
+        status: "OK",
+        responsePayload: { queued: true, note: "live dispatch not enabled in Zeus MVP" },
+        dispatchedAt: new Date().toISOString(),
+      });
+    }
+    return results;
+  }
+
+  projectExternalToVirtualNode(params: {
+    sourceBridgeId: Id;
+    externalId: string;
+    mappedEntityId: Id;
+    rawPayload: Record<string, unknown>;
+    fieldMap: Record<string, string>;
+  }): VirtualNodeProjection {
+    const properties: Record<string, unknown> = {};
+    for (const [internalPropId, externalKey] of Object.entries(params.fieldMap)) {
+      properties[internalPropId] = params.rawPayload[externalKey] ?? null;
+    }
+    return {
+      virtualNodeId: `vnode_${params.sourceBridgeId}_${params.externalId}`,
+      sourceBridgeId: params.sourceBridgeId,
+      externalId: params.externalId,
+      mappedEntityId: params.mappedEntityId,
+      properties,
+      syncedAt: new Date().toISOString(),
+    };
+  }
+}
