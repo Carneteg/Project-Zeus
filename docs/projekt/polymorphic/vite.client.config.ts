@@ -14,6 +14,12 @@ export default defineConfig({
     proxy: {
       "/health": "http://127.0.0.1:8787",
       "/workspaces": "http://127.0.0.1:8787",
+      "/api": "http://127.0.0.1:8787",
+      "/mcp": "http://127.0.0.1:8787",
+      "/ws": {
+        target: "ws://127.0.0.1:8787",
+        ws: true,
+      },
     },
   },
   build: {

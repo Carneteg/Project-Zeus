@@ -53,6 +53,23 @@ export class PatchControlPlane {
   }
 
   /**
+   * Time-machine restore / genesis project (guide §7). Replaces active DNA
+   * only when called from an explicit restore or unlocked genesis path.
+   */
+  public forceSetDna(dna: DNAWorkspace, revision: number): void {
+    const check = SemanticCompiler.compile(dna);
+    if (!check.valid) {
+      const issue = check.issues?.[0] ?? {
+        code: "DNA_SCHEMA_INVALID" as const,
+        message: "Unknown compilation error",
+      };
+      throw new PatchControlError(issue.code, issue.message, issue.path);
+    }
+    this.currentDna = structuredClone(dna);
+    this.currentRevision = revision;
+  }
+
+  /**
    * RFC 8785 / JCS-inspirerad deterministisk kanonisk JSON-hash (LT-01)
    */
   public static canonicalHash(value: unknown): string {
@@ -416,6 +433,13 @@ export class PatchControlPlane {
           break;
 
         case "seed.replace":
+          // Single-Genesis (CURSOR_MASTER_BUILD_GUIDE): no full seed swap after v1
+          if (this.currentDna.metadata.genesisLocked) {
+            throw new PatchControlError(
+              "CAPABILITY_DENIED",
+              "Workspace nature is locked after Genesis. Full seed replacement is disabled; use incremental patches.",
+            );
+          }
           dna.seedData = structuredClone(op.records);
           break;
       }

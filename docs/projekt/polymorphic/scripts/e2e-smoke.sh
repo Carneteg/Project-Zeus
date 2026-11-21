@@ -19,7 +19,7 @@ npx tsx src/pcs/pcs-replay.smoke.ts
 # HTTP pcs verify roundtrip
 REPLAY=$(curl -sf -X POST "http://127.0.0.1:$PORT/workspaces/ws_demo/intent-sessions" \
   -H 'content-type: application/json' \
-  -d '{"requestId":"e2e_verify","input":"pcs verify","mode":"CREATE","clientCapabilities":["dna:patch","llm"]}' \
+  -d '{"requestId":"e2e_verify","input":"pcs verify","mode":"CORRECT","clientCapabilities":["dna:patch","llm"]}' \
   | python3 -c 'import sys,json; print(json.dumps(json.load(sys.stdin)["replay"]))')
 echo "$REPLAY" | curl -sf -X POST "http://127.0.0.1:$PORT/workspaces/ws_demo/pcs/verify" \
   -H 'content-type: application/json' -d @- | grep -q '"ok": true'
@@ -30,6 +30,7 @@ npx tsx src/g3/offers.smoke.ts
 npx tsx src/g3/partner-funnel.smoke.ts
 npx tsx src/g3/partner-stage.smoke.ts
 POLY_API_PORT="$PORT" npx tsx src/g3/partner-stage-http.smoke.ts
+npx tsx src/runtime-server/guide-align.smoke.ts
 # partner stage (declined counted)
 PID=$(curl -sf -X POST "http://127.0.0.1:$PORT/workspaces/ws_demo/partners" \
   -H 'content-type: application/json' \

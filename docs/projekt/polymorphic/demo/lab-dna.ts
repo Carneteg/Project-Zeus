@@ -77,6 +77,7 @@ export function demoDna(): DNAWorkspace {
       systemName: "PolymorphicDemoLab",
       domain: "Booking",
       activeTheme: "Nordic_Light",
+      genesisLocked: true,
     },
     roles: ROLES,
     entities: [

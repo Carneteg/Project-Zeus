@@ -1,10 +1,13 @@
 /**
  * Graph store adapter boundary (Master: all access via GraphRepository).
- * Memory/File for MVP; Surreal stub documents the intended production path.
+ * Memory/File for MVP; Surreal HTTP adapter for optional non-prod persistence.
+ * Default remains fail-closed when Surreal is unset or unreachable.
  */
 import { GraphRepository, type RuntimeEdge, type RuntimeNode } from "./graph-repository";
 import { DurableStore, type DurableSnapshot } from "./durable-store";
 import { MemoryDurableStore } from "./memory-store";
+import { SurrealGraphStore } from "./surreal-graph-store";
+import { SurrealHttpError } from "./surreal-http-client";
 
 export type GraphStoreKind = "memory" | "file" | "surreal";
 
@@ -14,6 +17,8 @@ export interface GraphStoreAdapter {
   load(): DurableSnapshot;
   checkpoint(): DurableSnapshot;
 }
+
+export { SurrealGraphStore, SurrealHttpError };
 
 export class MemoryGraphStore implements GraphStoreAdapter {
   readonly kind = "memory" as const;
@@ -93,22 +98,19 @@ export class FileGraphStore implements GraphStoreAdapter {
 }
 
 /**
- * SurrealDB path — not connected in MVP. Selecting it fails closed until
- * POLY_SURREAL_URL is bound (BK-C secrets) and a real driver is wired.
+ * @deprecated Use SurrealGraphStore.connect() / openGraphStore("surreal").
+ * Instantiation still fails closed (never a silent fake DB).
  */
 export class SurrealGraphStoreStub implements GraphStoreAdapter {
   readonly kind = "surreal" as const;
   readonly graph = new GraphRepository();
 
   constructor() {
-    const url = process.env.POLY_SURREAL_URL;
-    if (!url) {
-      throw new Error(
-        "SurrealGraphStoreStub: POLY_SURREAL_URL unset — use memory/file until BK-C key + driver",
-      );
-    }
-    throw new Error(
-      "SurrealGraphStoreStub: driver not implemented — URL seen but refuse silent fake DB",
+    // Validate env the same way as the real adapter, then refuse sync stub use.
+    SurrealGraphStore.fromEnv();
+    throw new SurrealHttpError(
+      "UNREACHABLE",
+      'SurrealGraphStoreStub removed — use SurrealGraphStore.connect() or openGraphStore("surreal")',
     );
   }
 
@@ -124,9 +126,23 @@ export class SurrealGraphStoreStub implements GraphStoreAdapter {
 export function createGraphStore(
   kind: GraphStoreKind = (process.env.POLY_GRAPH_STORE as GraphStoreKind) || "memory",
 ): GraphStoreAdapter {
-  if (kind === "file") return new FileGraphStore(process.env.POLY_DATA_DIR
-    ? `${process.env.POLY_DATA_DIR}/store.json`
-    : undefined);
-  if (kind === "surreal") return new SurrealGraphStoreStub();
+  if (kind === "file") {
+    return new FileGraphStore(
+      process.env.POLY_DATA_DIR ? `${process.env.POLY_DATA_DIR}/store.json` : undefined,
+    );
+  }
+  if (kind === "surreal") {
+    // Sync factory: require URL (fail closed if unset). Caller must await ready()
+    // or use SurrealGraphStore.connect() before load/checkpointAsync.
+    return SurrealGraphStore.fromEnv();
+  }
   return new MemoryGraphStore();
+}
+
+/** Async open — preferred entry for Surreal (ping + hydrate, fail-closed). */
+export async function openGraphStore(
+  kind: GraphStoreKind = (process.env.POLY_GRAPH_STORE as GraphStoreKind) || "memory",
+): Promise<GraphStoreAdapter> {
+  if (kind === "surreal") return SurrealGraphStore.connect();
+  return createGraphStore(kind);
 }
