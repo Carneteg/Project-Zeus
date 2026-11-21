@@ -920,6 +920,11 @@ Deno.serve(async (req: Request) => {
             tokens_out: u.output_tokens ?? 0, fel,
             ...(usageEarly.ok ? cacheFields(u) : {}),
           });
+          // Samma som HTTP-felvägen: avsluta kontrollprovet så leasen inte går till reconcile.
+          if (recoveryProbe) {
+            await db("rpc/zeus_modellanslutning_slutfor", {method: "POST",
+              body: JSON.stringify({p_probe: recoveryProbe.probe_id, p_anrop_id: anropId, p_capability_ok: false})});
+          }
           return json(502, errorBody("leverantor_fel", fel, trace, anropId, hoppade));
         }
         // Nuvarande HTTP-adaptrar rapporterar per anrop. Stateful adapters får

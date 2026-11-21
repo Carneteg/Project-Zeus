@@ -219,4 +219,11 @@ Deno.test("3a: index.ts använder Responses-väg för openai/gpt-6.1-sol med ver
   assert(src.includes("fromOpenAIResponses"));
   assert(src.includes("openAIResponsesUrl"));
   assert(src.includes("usedResponses"));
+  // Kontrollprov vid Responses failed/cancelled måste slutföras (inte lämnas till reconcile).
+  assert(/responses_\$\{String\(data\.status/.test(src) || src.includes("responses_${String(data.status"));
+  const failedIdx = src.indexOf("Responses failed/cancelled");
+  const slutforAfter = src.indexOf("zeus_modellanslutning_slutfor", failedIdx);
+  const returnAfter = src.indexOf('errorBody("leverantor_fel"', failedIdx);
+  assert(failedIdx >= 0 && slutforAfter > failedIdx && slutforAfter < returnAfter,
+    "slutfor saknas mellan Responses-failed och 502-return");
 });
