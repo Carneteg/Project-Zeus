@@ -644,16 +644,6 @@
       "pr": 961
     },
     {
-      "id": "polymorphic-confirm-pulse-20261121",
-      "vad": "Padel confirmNotifyPulse (STATE_TRANSITION) in DNA + e2e bridgeResults. Ingen Zeus-Supabase-drift.",
-      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6/§9)",
-      "byggare": "cursor",
-      "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Mergad #964 (2daf825e).",
-      "gren": "cursor/polymorphic-confirm-pulse-092a",
-      "pr": 964
-    },
-    {
       "id": "polymorphic-client-facades-20261121",
       "vad": "Guide src/client facades + Dockerfile/local CI. Ingen Zeus-Supabase-drift.",
       "kedjesteg": "undantag (ägarbeslut / Polymorphic CURSOR_MASTER_BUILD_GUIDE §8)",
@@ -695,11 +685,11 @@
     },
     {
       "id": "polymorphic-byggko-xray-done-20261121",
-      "vad": "Byggkö/Läge-sync: XRay-outbox gjort (#958); Client-facades (#962) och Confirm-pulse (#964) pågår. Ingen kod-/driftsändring.",
+      "vad": "Byggkö/Läge-sync: XRay-outbox (#958), Confirm-pulse (#964), Client-facades (#962), Vault-harden (#968), Guide-vite (#972), E2E-launcher (#977), Drift-guard (#970) gjort. Ingen kod-/driftsändring.",
       "kedjesteg": "undantag (Byggkö-sync)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #967 öppen (rebase efter #968). Anmält: docs/projekt/polymorphic/README.md och docs/zeus/RESERVATIONER.json. Väntar ny fristående GODKÄNN på Exact efter tip-flytt.",
+      "lage": "PR #967 öppen (rebase efter #970 / 675fbd64). Anmält: docs/projekt/polymorphic/README.md och docs/zeus/RESERVATIONER.json. Väntar ny fristående GODKÄNN på Exact efter tip-flytt.",
       "gren": "cursor/polymorphic-byggko-xray-done-f85c",
       "pr": 967
     },
@@ -739,7 +729,7 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #970 (rebase efter #972). Anmält: docs/projekt/polymorphic/** + docs/zeus/RESERVATIONER.json.",
+      "lage": "Mergad #970 (675fbd64).",
       "gren": "cursor/polymorphic-drift-guard-427e",
       "pr": 970
     }
