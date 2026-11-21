@@ -5,7 +5,7 @@
 -- Kör atomiskt (apply_migration eller psql -1). Historiska ärenden bevaras även vid återställning.
 do $source337$ begin
  if not exists(select 1 from pg_proc where oid=to_regprocedure('public.zeus_baslinjehinder_fraga_270(uuid)')
- and md5(prosrc) in ('b4aacc6a5488a55ca48bbc38621f8f82','23e889d7bea5501dbdb2e0f011def47a')
+ and md5(prosrc) in ('b4aacc6a5488a55ca48bbc38621f8f82','36d0ef443bdef52247545b4d92c06510')
  and proacl::text='{postgres=X/postgres}' and pg_get_userbyid(proowner)='postgres'
  and prosecdef and proconfig=array['search_path=public']) then raise exception '337: unknown source or privileges'; end if;
  if to_regprocedure('public.zeus_projektanalys_nekad_orsak_319(uuid,integer,text,text)') is null
@@ -13,7 +13,7 @@ do $source337$ begin
 end $source337$;
 do $helpers337$ begin
  if to_regprocedure('public.zeus_baslinjehinder_signatur_337()') is not null and not exists(select 1 from pg_proc where oid=to_regprocedure('public.zeus_baslinjehinder_signatur_337()') and md5(prosrc)='1aa4cf93a79d3f16c9f87a8d2c0a16f6' and proacl::text='{postgres=X/postgres}' and pg_get_userbyid(proowner)='postgres' and not prosecdef and proconfig=array['search_path=public']) then raise exception '337 unknown helper zeus_baslinjehinder_signatur_337()'; end if;
- if to_regprocedure('public.zeus_baslinjehinder_arende_337(uuid)') is not null and not exists(select 1 from pg_proc where oid=to_regprocedure('public.zeus_baslinjehinder_arende_337(uuid)') and md5(prosrc)='eeac6ce29720b82031d4809cecd66572' and proacl::text='{postgres=X/postgres}' and pg_get_userbyid(proowner)='postgres' and not prosecdef and proconfig=array['search_path=public']) then raise exception '337 unknown helper zeus_baslinjehinder_arende_337(uuid)'; end if;
+ if to_regprocedure('public.zeus_baslinjehinder_arende_337(uuid)') is not null and not exists(select 1 from pg_proc where oid=to_regprocedure('public.zeus_baslinjehinder_arende_337(uuid)') and md5(prosrc)='116390ea4e2dab19a0fc4cbafb8c9105' and proacl::text='{postgres=X/postgres}' and pg_get_userbyid(proowner)='postgres' and not prosecdef and proconfig=array['search_path=public']) then raise exception '337 unknown helper zeus_baslinjehinder_arende_337(uuid)'; end if;
 end $helpers337$;
 do $table337$ begin
  if to_regclass('public.zeus_baslinjehinder_arenden_337') is not null then
@@ -88,6 +88,17 @@ begin
  (excluded.agarsvar_id,excluded.task_id,excluded.event_id,excluded.kod,excluded.orsak,
  case when zeus_baslinjehinder_arenden_337.kallsignatur<>excluded.kallsignatur
  and zeus_baslinjehinder_arenden_337.task_id=excluded.task_id then 'redo_for_omprov' else 'oppen' end);
+ -- One ordinary information case per blocked project, updated only when its evidence changes.
+ update zeus_arende set task_id=t.id,beskrivning=v_reason,uppdaterad_at=clock_timestamp()
+ where kalla='baslinjehinder' and signatur='baslinjehinder337:'||p and status in ('oppen','pagar')
+ and (task_id,beskrivning) is distinct from (t.id,v_reason);
+ if not exists(select 1 from zeus_arende where kalla='baslinjehinder' and signatur='baslinjehinder337:'||p
+               and status in ('oppen','pagar')) then
+   perform zeus_arende_oppna(jsonb_build_object('klass','info','kalla','baslinjehinder',
+     'signatur','baslinjehinder337:'||p,'ansvarig','codex','project_id',p,'task_id',t.id,
+     'rubrik','Tekniskt baslinjehinder','beskrivning',v_reason,
+     'nasta_atgard','Codex utreder varför analysen avslutades utan sparad baslinje.'));
+ end if;
  -- Keep the original signature until a genuinely new attempt: changed policy does not silently spend money.
  if exists(select 1 from zeus_baslinjehinder_arenden_337 where project_id=p and task_id<>t.id) then
  raise exception '337 issue update failed'; end if;
@@ -111,6 +122,9 @@ begin
   if a.status in ('vantar_svar','godkand') then
     update zeus_baslinjehinder_arenden_337 set status='lost',uppdaterad_at=clock_timestamp()
     where project_id=bp.id and status<>'lost';
+    update zeus_arende set status='lost',stangd_at=clock_timestamp(),uppdaterad_at=clock_timestamp(),
+      utfall='En baslinjerapport har sparats.'
+    where kalla='baslinjehinder' and signatur='baslinjehinder337:'||bp.id and status in ('oppen','pagar');
   end if;
   -- Överspelade frågor ska lämna kön. SKIP LOCKED väntar inte på ett pågående ägarsvar.
   update zeus_agarbeslut set status='inaktuell',resultat='Baslinjeläget har ändrats; se aktuell läsning eller rapport.'
@@ -206,7 +220,7 @@ end $backfill337$;
 create or replace function public.zeus_selftest_baslinjehinder_337()
 returns table(test text, ok boolean, detalj text)
 language plpgsql set search_path=public as $self337$
-declare p uuid; ws uuid; first_question uuid; same_question boolean; no_issue boolean;
+declare p uuid; ws uuid; first_question uuid; same_question boolean; no_issue boolean; handled boolean;
 begin
   begin
     perform set_config('zeus.moln_dispatch_av','1',true);
@@ -223,12 +237,27 @@ begin
     same_question:=first_question is not null and first_question=zeus_baslinjehinder_fraga_270(p)
       and (select count(*) from zeus_agarbeslut where project_id=p and bunt like 'baslinjehinder270:%')=1;
     no_issue:=not exists(select 1 from zeus_baslinjehinder_arenden_337 where project_id=p);
+    -- Synthetic executed approval with a terminal task, wholly inside the rollback fixture.
+    perform set_config('zeus.svar_backfill','1',true);
+    update zeus_agarbeslut
+       set status='verkstalld',svar='ja',besvarad_at=now()-interval '1 second',
+           verkstalld_at=now()-interval '1 second'
+     where id=first_question;
+    perform set_config('zeus.svar_backfill','',true);
+    handled:=zeus_baslinjehinder_fraga_270(p) is null;
+    perform zeus_baslinjehinder_fraga_270(p);
+    handled:=handled and (select count(*) from zeus_baslinjehinder_arenden_337
+      where project_id=p and status='oppen' and agarsvar_id=first_question)=1
+      and (select count(*) from zeus_arende where project_id=p and kalla='baslinjehinder'
+        and status='oppen' and ansvarig='codex' and antal=1)=1
+      and not exists(select 1 from zeus_agarbeslut where project_id=p and status='vantar');
     raise exception using errcode='Z0337',message='rollback_selftest337';
   exception when sqlstate 'Z0337' then
     if sqlerrm<>'rollback_selftest337' then raise; end if;
   end;
   return query select '337: första ägarfrågan är unik', coalesce(same_question,false), null::text
    union all select '337: inget ärende utan tidigare ja', coalesce(no_issue,false), null::text
+   union all select '337: verkställt ja ger ett ärende efter avslutad analys och två svep', coalesce(handled,false), null::text
    union all select '337: testprojektet är återrullat', not exists(select 1 from board_projects where id=p), null::text;
 end $self337$;
 revoke all on function public.zeus_selftest_baslinjehinder_337() from public,anon,authenticated,service_role;

@@ -43,7 +43,7 @@ end $lage337$;
 -- Kör atomiskt (apply_migration eller psql -1). Historiska ärenden bevaras även vid återställning.
 do $source337$ begin
  if not exists(select 1 from pg_proc where oid=to_regprocedure('public.zeus_baslinjehinder_fraga_270(uuid)')
- and md5(prosrc) in ('b4aacc6a5488a55ca48bbc38621f8f82','23e889d7bea5501dbdb2e0f011def47a')
+ and md5(prosrc) in ('b4aacc6a5488a55ca48bbc38621f8f82','36d0ef443bdef52247545b4d92c06510')
  and proacl::text='{postgres=X/postgres}' and pg_get_userbyid(proowner)='postgres'
  and prosecdef and proconfig=array['search_path=public']) then raise exception '337: unknown source or privileges'; end if;
  if to_regprocedure('public.zeus_projektanalys_nekad_orsak_319(uuid,integer,text,text)') is null
@@ -51,7 +51,7 @@ do $source337$ begin
 end $source337$;
 do $helpers337$ begin
  if to_regprocedure('public.zeus_baslinjehinder_signatur_337()') is not null and not exists(select 1 from pg_proc where oid=to_regprocedure('public.zeus_baslinjehinder_signatur_337()') and md5(prosrc)='1aa4cf93a79d3f16c9f87a8d2c0a16f6' and proacl::text='{postgres=X/postgres}' and pg_get_userbyid(proowner)='postgres' and not prosecdef and proconfig=array['search_path=public']) then raise exception '337 unknown helper zeus_baslinjehinder_signatur_337()'; end if;
- if to_regprocedure('public.zeus_baslinjehinder_arende_337(uuid)') is not null and not exists(select 1 from pg_proc where oid=to_regprocedure('public.zeus_baslinjehinder_arende_337(uuid)') and md5(prosrc)='eeac6ce29720b82031d4809cecd66572' and proacl::text='{postgres=X/postgres}' and pg_get_userbyid(proowner)='postgres' and not prosecdef and proconfig=array['search_path=public']) then raise exception '337 unknown helper zeus_baslinjehinder_arende_337(uuid)'; end if;
+ if to_regprocedure('public.zeus_baslinjehinder_arende_337(uuid)') is not null and not exists(select 1 from pg_proc where oid=to_regprocedure('public.zeus_baslinjehinder_arende_337(uuid)') and md5(prosrc)='116390ea4e2dab19a0fc4cbafb8c9105' and proacl::text='{postgres=X/postgres}' and pg_get_userbyid(proowner)='postgres' and not prosecdef and proconfig=array['search_path=public']) then raise exception '337 unknown helper zeus_baslinjehinder_arende_337(uuid)'; end if;
 end $helpers337$;
 create or replace function zeus_baslinjehinder_fraga_270(p_projekt uuid)
 returns uuid language plpgsql security definer set search_path = public as $$
@@ -110,3 +110,9 @@ end $$;
 -- Ärendetabellen och läshjälparna bevaras: ingen historik eller ägarfråga raderas.
 
 drop function if exists public.zeus_selftest_baslinjehinder_337();
+
+-- Ärendehistoriken står kvar, men 337:s projektion är inte längre aktiv.
+update public.zeus_arende
+   set status='stangd',stangd_at=clock_timestamp(),uppdaterad_at=clock_timestamp(),
+       utfall='Migration 337 återställd.'
+ where kalla='baslinjehinder' and signatur like 'baslinjehinder337:%' and status in ('oppen','pagar');
