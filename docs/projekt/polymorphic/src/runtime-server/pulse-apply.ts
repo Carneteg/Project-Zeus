@@ -1,5 +1,5 @@
 /**
- * Apply DNA PulseRules on NODE_UPDATED via PulseOrchestrator.
+ * Apply DNA PulseRules via PulseOrchestrator (NODE_UPDATED / STATE_TRANSITION).
  * Replaces hardcoded rain-discount simulation in guide-http.
  */
 import type {
@@ -14,6 +14,8 @@ import {
   type PulseEmitRecord,
 } from "./pulse-orchestrator";
 import type { OutboxEntry } from "./outbox";
+
+export type PulseTriggerType = NonNullable<PulseRule["trigger"]>["type"];
 
 export interface PulseApplyResult {
   properties: Record<Id, unknown>;
@@ -61,10 +63,13 @@ export function rainDiscountPulse(): PulseRule {
   };
 }
 
-export function applyNodeUpdatedPulses(params: {
+export function applyPulsesForTrigger(params: {
   dna: DNAWorkspace;
   entityId: Id;
   properties: Record<Id, unknown>;
+  triggerType: PulseTriggerType;
+  /** Extra trigger bag fields (e.g. from/to state for STATE_TRANSITION). */
+  trigger?: Record<string, unknown>;
 }): PulseApplyResult {
   const t0 = performance.now();
   const bound = new Set(
@@ -73,9 +78,10 @@ export function applyNodeUpdatedPulses(params: {
   const orch = new PulseOrchestrator(bound, params.dna.stateMachines ?? []);
   let props: Record<Id, unknown> = { ...params.properties };
   const emits: PulseEmitRecord[] = [];
+  const triggerBag = { ...props, ...(params.trigger ?? {}) };
 
   for (const rule of params.dna.pulses ?? []) {
-    if (rule.trigger?.type !== "NODE_UPDATED") continue;
+    if (rule.trigger?.type !== params.triggerType) continue;
     if (
       rule.trigger.targetEntityId &&
       rule.trigger.targetEntityId !== params.entityId
@@ -84,7 +90,7 @@ export function applyNodeUpdatedPulses(params: {
     }
     const result = orch.run(
       rule,
-      { node: props, trigger: props },
+      { node: props, trigger: triggerBag },
       props,
     );
     if (!result.ok) {
@@ -127,4 +133,13 @@ export function applyNodeUpdatedPulses(params: {
       tValidateMs: Number((performance.now() - t0).toFixed(2)),
     },
   };
+}
+
+/** @deprecated Prefer applyPulsesForTrigger({ triggerType: "NODE_UPDATED" }) */
+export function applyNodeUpdatedPulses(params: {
+  dna: DNAWorkspace;
+  entityId: Id;
+  properties: Record<Id, unknown>;
+}): PulseApplyResult {
+  return applyPulsesForTrigger({ ...params, triggerType: "NODE_UPDATED" });
 }
