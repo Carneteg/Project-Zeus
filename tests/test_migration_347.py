@@ -237,9 +237,9 @@ class Migration347(unittest.TestCase):
         self.assertTrue(KEDJA.endswith("\nexit $fail\n"))
         legacy = (ROOT / "docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py").read_text(encoding="utf-8")
         real = (ROOT / "docs/reviews/nightly-isolation-2026-11-15/real_suite_probe.py").read_text(encoding="utf-8")
-        self.assertRegex(legacy, r"deferred = \([0-9, ]*, 342(, 343)?(, 344)?, 347(, 34[89]|, 3[5-9][0-9])*\)")
-        self.assertRegex(real, r"deferred=\{[0-9,]*,342(,343)?(,344)?,347(,34[89]|,3[5-9][0-9])*\}")
-        self.assertRegex(real, r"for nr in \([0-9,]*,342(,343)?(,344)?,347(,34[89]|,3[5-9][0-9])*\):")
+        self.assertRegex(legacy, r"deferred = \([0-9, ]*, 342(, 343)?(, 344)?(, 345)?(, 346)?, 347(, 34[89]|, 3[5-9][0-9])*\)")
+        self.assertRegex(real, r"deferred=\{[0-9,]*,342(,343)?(,344)?(,345)?(,346)?,347(,34[89]|,3[5-9][0-9])*\}")
+        self.assertRegex(real, r"for nr in \([0-9,]*,342(,343)?(,344)?(,345)?(,346)?,347(,34[89]|,3[5-9][0-9])*\):")
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
         self.assertNotEqual("347" in status["ej_i_drift"], "347" in status["i_drift"])
         text = status["driftordning"]["347"]

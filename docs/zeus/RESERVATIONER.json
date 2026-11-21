@@ -162,7 +162,7 @@
       "agare": "codex",
       "gren": "codex/k2-validerade-startsteg",
       "pr": 940,
-      "syfte": "K2 (#940): använd validerade oberoende steg efter ett nekat kort startunderlag",
+      "syfte": "K2 (#940): använd validerade oberoende steg efter ett nekat kort startunderlag; anmält ordningsprov: tests/test_migration_347.py",
       "status": "oppen"
     }
   ],
