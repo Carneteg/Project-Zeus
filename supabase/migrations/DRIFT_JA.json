@@ -539,6 +539,13 @@
       "sql_sha256": "96bb2a341259617856a6503b5f4ab9be529be22f190eaa84e93d75fea31f2e29",
       "rollback_sha256": "9acb91b8bd850166ff380c83753c7664cc74f0c572f2516ba502213adf58b7b4"
     },
+    "347": {
+      "datum": "2026-11-21",
+      "citat": "ja 347 ebd20d9d",
+      "kalla": "Tobias svar i Claude Code-sessionen 2026-11-21 cirka 09:10 CET (frågeformulär): \"ja 347 ebd20d9d, du mergar (Rekommenderas)\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-21: 347). Svar på Claudes fråga om drift-ja för 347 bundet till SQL ebd20d9d… och återställningen 4b69d264…, efter fristående granskning GODKÄNN EFTER RÄTTNING på d4634ace (M1 AGARBESLUT, L1 kontrollerad_at; rättade i 308fae9d), deltagranskning av rättningen och main-mergen GODKÄNN EFTER RÄTTNING på 213e1fd9 (M2 tre provbilder, borttagna i d0ff733f) och GODKÄNN på d0ff733f. Avgränsad till SQL 347 med nedanstående SHA256: svepet zeus-vaktarende-svep stänger merge_vakt- och ddl_vakt-ärenden med belägg i databasen, och vyn zeus_vaktarende_stangda_vecka (bara service_role). Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "ebd20d9d1bd6da1e4274c6dd0cf426775d35e605a3fe17f8cbb3ee9ba37345bb",
+      "rollback_sha256": "4b69d2649f39722a330fb984dd3a9a47b88eddf5fcac2fb50e5cdf2ed3257d61"
+    },
     "348": {
       "datum": "2026-11-21",
       "citat": "drift ja 348",

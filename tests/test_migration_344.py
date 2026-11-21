@@ -144,7 +144,7 @@ class Migration344(unittest.TestCase):
                                    "zeus_selftest_giltighet_text_344"})
 
     def test_listorna(self):
-        # 344 kommer efter alla lägre nummer; bara senare migrationer (348 …) får ligga efter.
+        # 344 kommer efter alla lägre nummer; bara senare migrationer (347, 348 …) får ligga efter.
         u = ip.SELFTEST_UPPSKJUTNA
         self.assertTrue(all(x[:3] > "344" for x in u[u.index(MIG_NAMN) + 1:]), u)
         self.assertLess(u.index("341_halsa_utan_modell.sql"), u.index(MIG_NAMN))

@@ -50,6 +50,16 @@ try {
 }
 assert(replay, "AT-18 replay denied");
 
+const ttlMap = new Map<string, number>();
+const now = Date.now();
+ttlMap.set("stale", now - 400_000);
+verifyWebhook("secret", { signature: signWebhook("secret", new Date(now).toISOString(), "fresh", body), timestamp: new Date(now).toISOString(), nonce: "fresh", body }, {
+  nowMs: now,
+  seenNonces: ttlMap,
+});
+assert(!ttlMap.has("stale"), "TTL prune drops stale nonce");
+assert(ttlMap.has("fresh"), "fresh nonce retained");
+
 assert(timeoutPolicy(true) === "RETRY", "AT-19 idempotent retry");
 assert(timeoutPolicy(false) === "MANUAL_RECONCILE", "AT-19 non-idempotent");
 
