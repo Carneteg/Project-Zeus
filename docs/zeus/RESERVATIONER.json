@@ -66,7 +66,7 @@
       "gren": "claude/routning-skriva-336",
       "pr": 942,
       "syfte": "Routningsdata i klassen skriva (M1)",
-      "status": "oppen"
+      "status": "i_drift"
     },
     {
       "nummer": 338,
@@ -106,7 +106,7 @@
       "gren": "claude/moln-lasordning-342",
       "pr": 939,
       "syfte": "Planens steg 3b (Utredning 20 november): molnsvepet och avslutet tar begäranslåset före budgetlåset, samma ordning som begäran och fyllningen, så att deadlocken (40P01, moln_begaran_fel) sedan 315 upphör",
-      "status": "oppen"
+      "status": "i_drift"
     },
     {
       "nummer": 343,
