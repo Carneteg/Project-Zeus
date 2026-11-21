@@ -122,7 +122,7 @@
       "gren": "claude/giltighet-text-344",
       "pr": 963,
       "syfte": "Rättning av 341 (Tobias 2026-11-20: \"Behåll 341, rätta med 344\"): zeus_fraga_giltighet.funktion och .efter från regprocedure till text, så att advisors unsupported_reg_types försvinner",
-      "status": "oppen"
+      "status": "i_drift"
     }
   ],
   "omraden": {
