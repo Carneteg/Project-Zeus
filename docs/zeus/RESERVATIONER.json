@@ -583,7 +583,6 @@
       "pr": 955
     },
     {
-<<<<<<< HEAD
       "id": "mig-336",
       "vad": "Routningsdata i klassen skriva (M1), migration 336: openai/gpt-6.1-sol ut ur skriva (tar inte verktyg i Chat Completions, 317 hopp på 7 dygn), openai/gpt-6-luna sist, skriva tät",
       "kedjesteg": "Utredningen UTREDNING-ROUTNING-M1M2 (2026-11-20), rättning 6A",
@@ -592,16 +591,16 @@
       "lage": "Byggd lokalt på grenen, PR #942. Skrivområdet: supabase/migrations/336_routning_skriva_luna.sql, supabase/rollback/336_routning_skriva_luna.sql, tests/db/routning_skriva_336.sh och tests/test_migration_336.py (336:s egna), scripts/isolerat_prov.py (SELFTEST_UPPSKJUTNA) och den här filen (Claudes område), de delade tests/db/selftest.sh och supabase/migrations/STATUS.json, och nattproberna docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (anmälda här). Ersätter zeus_selftest_nya_leverantorer_225, zeus_selftest_openai_aistudio_244 och zeus_selftest_utan_sparr_241 (bara villkoret att deepseek står sist). Rör inte Växeln eller 266:s lista. Återstår: granskning på exakt slutversion, grön CI, merge, Tobias drift-ja bundet till filens sha256 i DRIFT_JA.json, drift.",
       "gren": "claude/routning-skriva-336",
       "pr": 942
-=======
+    },
+    {
       "id": "polymorphic-pulse-transition-20261121",
-      "vad": "Wire PulseOrchestrator STATE_TRANSITION into /api/state/transition (applyPulsesForTrigger). Stacked on #955. Ingen Zeus-Supabase-drift.",
+      "vad": "Wire PulseOrchestrator STATE_TRANSITION into /api/state/transition (applyPulsesForTrigger). Ingen Zeus-Supabase-drift.",
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6/§7)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR öppnas (stack_on #955). Anmält: docs/projekt/polymorphic/**.",
+      "lage": "PR #959 (rebase efter #942). Anmält: docs/projekt/polymorphic/**.",
       "gren": "cursor/polymorphic-pulse-transition-092a",
-      "pr": null
->>>>>>> a65ab3b9 (Polymorphic: run PulseOrchestrator on STATE_TRANSITION)
+      "pr": 959
     }
   ]
 }
