@@ -223,14 +223,25 @@ Tid i svensk tid. Cursors merger av Polymorphic-PR:er gjorde gång på gång Cla
 
 ## 2026-11-21: 347
 
-Tid i svensk tid (CET), natten och morgonen 21 november. Raderna är förda från samordnarens logg över chatten och frågeformulären; den som granskar PR:en ställer dem mot Tobias egna ord enligt punkterna överst i filen.
+Tid i svensk tid (CET). Frågeformulär från Claude till Tobias, ordagrant.
+
+Frågan: "Migration 347 stänger automatiskt merge-vaktens varningar \"Merge utan leveranskvitto\", men bara när PR:en är mergad och de obligatoriska kontrollerna var gröna på merge-commiten. Av 85 sådana ärenden rör 57 C-listade filer, och 20 hade granskningsfynd enligt Cockpit. Vilka får stängas automatiskt?"
+
+Alternativen var "Alla 85, med veckosummering (Rekommenderas)", "Utan C-lista och fynd" och "Utan C-lista". Det valda alternativets beskrivning: "Mergad och grön räcker för att stänga. C-listade och de med fynd räknas upp i veckorapporten, så att du ser dem utan att de ligger öppna. Mina ärenden går från 107 till 20."
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
-| 01:20 | "Ja på dessa" | Om listan 1–6 ur [planen](../plan/ANDA-TILL-ANDA-2026-11-17.md) 17/11: ja 333, #883 och dess merge, styrdokumenten för K1, mandattillägget för K3 och Mingles mandat, svaren på K2:s frågor och Stripe i skarpt läge. Allt utom svaren på K2-frågorna var redan klart: 333 i drift sedan 18/11, #883 mergad 17/11, K1 i #885 och #887, 334 i drift och Mingles mandat inlagt 20/11, och `stripe.livelage` redan sant i drift. Raden ger inget nytt drift- eller merge-ja. | – |
-| 01:22 | K2-svaren (frågeformulär): "Donation nu, licens sen (Rekommenderas)", "Stöd Mingle-sidan (Rekommenderas)", "Det gör den redan, finns över 100 pers på väntelistan" och "Tills vi har 200 på väntelistan men då slutar vi inte utan skalar. Att avbryta finns inte" | Svar på K2:s frågor 1, 2, 4 och 5 för Mingle (fråga 3, mandatet, var redan besvarad). Intäktsvägen är donation nu och licens senare, via stöd på Mingle-sidan. Sidan har redan en väntelista med över 100 personer, som ska bevaras när Zeus tar över publiceringen. Målet är 200 på väntelistan; därefter skalas projektet, det avbryts inte. | – |
-| 04:09 | "Vi behöver fortsätta bygga zeus. Fokus på det, så tar denne hand om mingle o nya ideer." | Läst snävt: Claude bygger Zeus plattform. Mingle och nya idéer hanteras av Zeus, inte av Claude för hand. Raden ändrar inga roller i [`ROLLER.md`](ROLLER.md) och ger inget mandat. | – |
-| 06:04 | "Alla 85, med veckosummering (Rekommenderas)" (frågeformulär) | Om migration 347: villkoret mergad och gröna obligatoriska kontroller på merge-commiten räcker för att svepet ska stänga ett mergeärende. Också de C-listade PR:erna och PR:erna med granskningsfynd stängs (85 av 89 vid läsningen 21/11), och de räknas upp i en veckosummering: vyn `zeus_vaktarende_stangda_vecka` i 347. Svaret är inget drift-ja och inget merge-ja för 347. | Drift-ja för 347 när den är granskad, bundet till filens sha256. |
+| 06:04 | "Alla 85, med veckosummering (Rekommenderas)" (frågeformulär, valt alternativ) | Enligt alternativets beskrivning: mergad och grön räcker för att 347 ska stänga ett sådant mergeärende, också när PR:en rör C-listade filer eller hade granskningsfynd, och de C-listade och de med fynd ska räknas upp i veckorapporten. Talen 85, 57, 20 och 107 till 20 är frågans, räknade av byggaren i drift 21/11. Byggarens lösning, inte Tobias ord: vyn `zeus_vaktarende_stangda_vecka` i 347 är underlaget för uppräkningen; veckorapporten läser den inte än. Svaret är inget drift-ja och inget merge-ja för 347. | Drift-ja för 347 när den är granskad, bundet till filens sha256. |
+
+## 2026-11-21: planens lista, K2-svaren och fokus på Zeus
+
+Tid i svensk tid (CET), natten 21 november. Det som står som "samordnarens avstämning" är Claudes kontroll av läget och inte Tobias ord.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 01:20 | "Ja på dessa" | Svar på Claudes lista 1–6 ur [planen](../plan/ANDA-TILL-ANDA-2026-11-17.md) 17/11, avsnittet "Beslut som behöver Tobias". Raden ger inget nytt drift- eller merge-ja. Samordnarens avstämning (inte Tobias ord): allt utom svaren på K2-frågorna var redan klart när han svarade: 333 i drift sedan 18/11, #883 mergad 17/11, K1 i #885 och #887, 334 i drift och Mingles mandat inlagt 20/11, och `stripe.livelage` redan sant i drift. | – |
+| 01:22 | K2-svaren (frågeformulär): "Donation nu, licens sen (Rekommenderas)", "Stöd Mingle-sidan (Rekommenderas)", "Det gör den redan, finns över 100 pers på väntelistan" och "Tills vi har 200 på väntelistan men då slutar vi inte utan skalar. Att avbryta finns inte" | Svar på K2:s frågor 1, 2, 4 och 5 för Mingle (fråga 3, mandatet, var redan besvarad). Intäktsvägen är donation nu och licens senare, via stöd på Mingle-sidan. Sidan har redan en väntelista med över 100 personer. Målet är 200 på väntelistan; därefter skalas projektet, det avbryts inte. Samordnarens följdslutsats (inte Tobias ord): väntelistan ska bevaras när Zeus tar över publiceringen. | – |
+| 04:09 | "Vi behöver fortsätta bygga zeus. Fokus på det, så tar denne hand om mingle o nya ideer." | Fokus ligger på att bygga Zeus. Samordnarens läsning (inte Tobias ord), läst snävt: Claude bygger Zeus plattform, och Mingle och nya idéer hanteras av Zeus, inte av Claude för hand. Raden ändrar inga roller i [`ROLLER.md`](ROLLER.md) och ger inget mandat. | – |
 
 ## Öppet hos Tobias
 

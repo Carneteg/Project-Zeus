@@ -229,6 +229,9 @@ M = {
  "merge_oppet_cockpitarende": ("    if c.id is null or c.status <> 'lost'\n", "    if c.id is null\n"),
  "merge_annan_sha": ("       or c.underlag ->> 'merge_sha' is distinct from a.head_sha\n", ""),
  "merge_utan_identitet": ("       or not coalesce(zeus_merge_identitet_277(c.underlag -> 'merge_identity', a.pr_nummer, a.head_sha), false) then", "       then"),
+ "merge_lastid_ogiltig": ("    if v_las is null\n       or v_las < (c.underlag", "    if v_las < (c.underlag"),
+ "merge_lasning_fore_mergen": ("       or v_las < (c.underlag #>> '{merge_identity,merged_at}')::timestamptz\n", ""),
+ "merge_lasning_i_framtiden": ("       or v_las > now() then", "       then"),
  "merge_aldsta_lasningen": ("     order by x.uppdaterad_at desc, x.skapad_at desc, x.id limit 1;", "     order by x.uppdaterad_at, x.skapad_at, x.id limit 1;"),
  "merge_utan_rapport": ("    if m.id is null\n       or exists (select 1 from zeus_merge_rapport x", "    if exists (select 1 from zeus_merge_rapport x"),
  "merge_rapport_annan_sha": ("    if m.id is null\n       or exists (select 1 from zeus_merge_rapport x\n                   where x.arende_id = a.id and (x.sha <> a.head_sha or x.pr_nummer is distinct from a.pr_nummer)) then", "    if m.id is null then"),
@@ -265,7 +268,7 @@ for gammal, ny in par:
     s = s.replace(gammal, ny)
 open(dst, "w", encoding="utf-8").write(s)
 PY
-MUTATIONER="merge_utan_grona_kontroller merge_utan_verifierat merge_utan_kallor_ok merge_utan_mergad merge_oppet_cockpitarende merge_annan_sha merge_utan_identitet merge_aldsta_lasningen merge_utan_rapport merge_rapport_annan_sha ddl_en_rad_racker ddl_utan_rader ddl_flera_poster ddl_utan_nyckel ddl_utan_version ddl_utan_markorrad ddl_utan_namn ddl_trots_314_nej ddl_utan_markor_i_underlaget ddl_annat_program svep_stanger_utan_belagg svep_utan_nodstopp svep_utan_rollkontroll svep_tar_agarens svep_tar_pagaende svep_trots_utredning svep_utan_tak svep_utan_logg svep_utan_utfall svep_for_service_role belagg_for_inloggade vy_utan_sju_dygn vy_utan_c_listad vy_utan_granskningsfynd vy_for_inloggade"
+MUTATIONER="merge_utan_grona_kontroller merge_utan_verifierat merge_utan_kallor_ok merge_utan_mergad merge_oppet_cockpitarende merge_annan_sha merge_utan_identitet merge_lastid_ogiltig merge_lasning_fore_mergen merge_lasning_i_framtiden merge_aldsta_lasningen merge_utan_rapport merge_rapport_annan_sha ddl_en_rad_racker ddl_utan_rader ddl_flera_poster ddl_utan_nyckel ddl_utan_version ddl_utan_markorrad ddl_utan_namn ddl_trots_314_nej ddl_utan_markor_i_underlaget ddl_annat_program svep_stanger_utan_belagg svep_utan_nodstopp svep_utan_rollkontroll svep_tar_agarens svep_tar_pagaende svep_trots_utredning svep_utan_tak svep_utan_logg svep_utan_utfall svep_for_service_role belagg_for_inloggade vy_utan_sju_dygn vy_utan_c_listad vy_utan_granskningsfynd vy_for_inloggade"
 fangade=0; alla=0
 for m in $MUTATIONER; do
   alla=$((alla + 1))

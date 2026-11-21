@@ -98,7 +98,10 @@ class Migration347(unittest.TestCase):
                     "or c.underlag ->> 'pr_lage' is distinct from 'mergad'",
                     "or c.underlag ->> 'merge_ci' is distinct from 'gron'",
                     "or c.underlag ->> 'merge_sha' is distinct from a.head_sha",
-                    "or not coalesce(zeus_merge_identitet_277(c.underlag -> 'merge_identity', a.pr_nummer, a.head_sha), false) then"):
+                    "or not coalesce(zeus_merge_identitet_277(c.underlag -> 'merge_identity', a.pr_nummer, a.head_sha), false) then",
+                    "v_las := (c.underlag ->> 'kontrollerad_at')::timestamptz;",
+                    "or v_las < (c.underlag #>> '{merge_identity,merged_at}')::timestamptz",
+                    "or v_las > now() then"):
             self.assertIn(rad, b)
         # merge_ci är de obligatoriska kontrollerna på merge-commiten i Cockpits läsning (inte PR:ens head).
         cockpit = (ROOT / "scripts/cockpit_atgarder.py").read_text(encoding="utf-8")
@@ -186,6 +189,10 @@ class Migration347(unittest.TestCase):
         self.assertIn("## 2026-11-21: 347", beslut)
         self.assertIn('"Alla 85, med veckosummering (Rekommenderas)"', beslut)
         self.assertIn('"Alla 85, med veckosummering (Rekommenderas)"', MIG)
+        # Frågan, alternativets beskrivning och de andra alternativen står ordagrant i protokollet.
+        for ord_ in ("Vilka får stängas automatiskt?", "Mergad och grön räcker för att stänga.", '"Utan C-lista och fynd"', '"Utan C-lista"'):
+            self.assertIn(ord_, beslut)
+        self.assertIn("Mergad och grön räcker för att stänga.", MIG)
 
     def test_torrkorningen_inga_regprocedure_literaler(self):
         """Torrkörningen kör självtestet två gånger i samma transaktion: inga parse-tid-literaler på egna objekt, och
@@ -260,13 +267,13 @@ class Migration347(unittest.TestCase):
         listor = re.findall(r'^ "([a-z_0-9]+)": \[', block, re.M)
         namn = re.search(r'^MUTATIONER="([^"]+)"$', PROV, re.M).group(1).split()
         self.assertEqual(sorted(namn), sorted([p[0] for p in par] + listor))
-        self.assertGreaterEqual(len(namn), 35)
+        self.assertGreaterEqual(len(namn), 38)
         fore_efterkontroll = MIG[:MIG.index("-- ================================================================ efterkontroll")]
         for p, gammal, ny in par:
             gammal = gammal.encode().decode("unicode_escape").encode("latin-1").decode("utf-8")
             self.assertEqual(fore_efterkontroll.count(gammal), 1, p)
             self.assertNotEqual(gammal, ny, p)
-        for m in ("merge_utan_grona_kontroller", "merge_utan_verifierat", "merge_annan_sha", "merge_utan_identitet",
+        for m in ("merge_utan_grona_kontroller", "merge_utan_verifierat", "merge_annan_sha", "merge_utan_identitet", "merge_lastid_ogiltig", "merge_lasning_fore_mergen", "merge_lasning_i_framtiden",
                   "ddl_en_rad_racker", "ddl_flera_poster", "ddl_utan_nyckel", "ddl_utan_version", "ddl_trots_314_nej",
                   "svep_stanger_utan_belagg", "svep_utan_nodstopp", "svep_tar_agarens", "svep_trots_utredning", "svep_utan_logg",
                   "svep_for_service_role", "vy_utan_sju_dygn", "vy_utan_c_listad", "vy_for_inloggade"):

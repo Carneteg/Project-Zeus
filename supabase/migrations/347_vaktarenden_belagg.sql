@@ -18,7 +18,9 @@
 --          pr_lage mergad och merge_ci gron. merge_ci är de fyra obligatoriska kontrollerna (REQUIRED i
 --          cockpit_atgarder.py) lästa på merge-commiten, inte på PR:ens head;
 --        - Cockpits merge_sha är ärendets sha, och mergebeviset (repo, base main, pr, head_sha, merge_sha, merged_at)
---          håller enligt 277:s zeus_merge_identitet_277.
+--          håller enligt 277:s zeus_merge_identitet_277;
+--        - läsningens tid (kontrollerad_at) går att tolka som en tid och ligger mellan mergen (merged_at) och nu. En
+--          läsning utan giltig tid, gjord före mergen eller daterad i framtiden ger inget belägg (och inget fel).
 --      En push utan PR (merge:push:<sha>) har ingen sådan läsning och står kvar. Det gör också en merge vars
 --      kontroller är röda, körs eller inte har lästs än; den stängs av ett senare svep om läsningen blir grön.
 --    ddl_vakt (signatur ddl:migration:<NNN>): samma prövning som 314:s kontroll vid commit, gjord i efterhand:
@@ -37,11 +39,15 @@
 --    Ett ärende med belägg stängs (status stangd) med zeus_arende_uppdatera; orsaken och belägget står i utfall, och
 --    hela belägget loggas i agent_events (vaktarende_stangt). Ett fel på ett ärende loggas (vaktarende_fel) och
 --    stoppar inte de andra. Nödstoppet stoppar svepet. Nya ärenden av samma slag stängs av samma svep.
--- 3. Vyn zeus_vaktarende_stangda_vecka (Tobias 2026-11-21: "Alla 85, med veckosummering (Rekommenderas)"): de senaste
---    sju dygnens automatiska stängningar, en rad per stängning: pr, kalla, signatur, stangd_at, c_listad (fil i
---    C-listan enligt mergevakten), granskning_fynd (Cockpits granskning säger fynd) och belagg. Också C-listade PR:er
---    och PR:er med granskningsfynd stängs på mergad och gröna kontroller; vyn räknar upp dem för veckosummeringen.
---    Läses som 341:s vy zeus_halsa: bara service_role (och ägaren postgres), aldrig anon eller authenticated.
+-- 3. Vyn zeus_vaktarende_stangda_vecka: de senaste sju dygnens automatiska stängningar, en rad per stängning: pr,
+--    kalla, signatur, stangd_at, c_listad (fil i C-listan enligt mergevakten), granskning_fynd (Cockpits granskning
+--    säger fynd) och belagg. Läses som 341:s vy zeus_halsa: bara service_role (och ägaren postgres), aldrig anon
+--    eller authenticated.
+--    Tobias 2026-11-21, frågeformulär, valt alternativ: "Alla 85, med veckosummering (Rekommenderas)", med
+--    alternativets beskrivning "Mergad och grön räcker för att stänga. C-listade och de med fynd räknas upp i
+--    veckorapporten, så att du ser dem utan att de ligger öppna. Mina ärenden går från 107 till 20." Frågan och de
+--    andra alternativen står i docs/zeus/AGARBESLUT.md. Att vyn är underlaget för den uppräkningen är byggarens
+--    lösning, inte Tobias ord; ingen rapport läser vyn än.
 -- 4. zeus_selftest_vaktarenden_347 (9 delar), rullas tillbaka.
 --
 -- Eget cron-jobb och inte inbakat i 341:s zeus_halsa_kor: då ersätts ingen befintlig funktion (ingen källkontroll att
@@ -91,6 +97,7 @@ declare
   v_ratt int;
   v_run text[];
   v_poster jsonb;
+  v_las timestamptz;
 begin
   select * into a from zeus_arende where id = p_arende;
   if a.id is null then
@@ -123,6 +130,17 @@ begin
        or c.underlag -> 'pr' is distinct from to_jsonb(a.pr_nummer)
        or c.underlag ->> 'head_sha' is distinct from c.underlag #>> '{merge_identity,head_sha}'
        or not coalesce(zeus_merge_identitet_277(c.underlag -> 'merge_identity', a.pr_nummer, a.head_sha), false) then
+      return null;
+    end if;
+    -- Läsningens tid ska gå att tolka och ligga mellan mergen och nu. Ett ogiltigt värde ger inget belägg, inget fel.
+    begin
+      v_las := (c.underlag ->> 'kontrollerad_at')::timestamptz;
+    exception when others then
+      v_las := null;
+    end;
+    if v_las is null
+       or v_las < (c.underlag #>> '{merge_identity,merged_at}')::timestamptz
+       or v_las > now() then
       return null;
     end if;
     return jsonb_build_object(
@@ -292,7 +310,7 @@ declare
   namn text[] := array[
     '1. rättigheter: ingen API-roll kör belägget, svepet eller självtestet, veckovyn läses bara av service_role, och jobbet zeus-vaktarende-svep finns där cron finns',
     '2. merge med belägg: mergad med gröna kontroller på merge-commiten enligt Cockpits verifierade läsning stängs, med orsak och belägg i utfall och i agent_events; veckovyn visar stängningen med c_listad och granskning_fynd i sju dygn',
-    '3. merge utan belägg står kvar: ingen läsning, röda eller pågående kontroller, annan sha, falskt mergebevis, oläst källa, en senare läsning som inte är verifierad, en rapport med annan sha, en push utan PR',
+    '3. merge utan belägg står kvar: ingen läsning, röda eller pågående kontroller, annan sha, falskt mergebevis, oläst källa, en läsning utan giltig tid, före mergen eller i framtiden, en senare läsning som inte är verifierad, en rapport med annan sha, en push utan PR',
     '4. ddl med belägg: markören från zeus-drift-godkand på varje rad och posten i schema_migrations med samma nummer, nyckel, version och markörrad stänger ärendet, och veckovyn visar det',
     '5. ddl utan belägg står kvar: ingen markör, en rad utan markör, annat program, ingen post, annan run, annan version, markörraden inte först, två poster för numret, 314:s eget nej',
     '6. undantagen: ärenden hos ägaren, pågående ärenden, ärenden med en pågående utredning, ärenden som en order väntar på och andra källor rörs inte, också med belägg',
@@ -457,7 +475,12 @@ begin
         ('annan head än mergebeviset', jsonb_build_object('head_sha', s2)),
         ('mergebevis för ett annat repo', jsonb_build_object('merge_identity', (u_ok -> 'merge_identity') || '{"repo":"Annan/Repo"}'::jsonb)),
         ('mergebevis för en annan sha', jsonb_build_object('merge_identity', (u_ok -> 'merge_identity') || jsonb_build_object('merge_sha', s2))),
-        ('mergebevis saknas', jsonb_build_object('merge_identity', null))) t(vad, andring)
+        ('mergebevis saknas', jsonb_build_object('merge_identity', null)),
+        ('läsningens tid är inte en tid', jsonb_build_object('kontrollerad_at', 'skräp')),
+        ('läsningens tid saknas', jsonb_build_object('kontrollerad_at', null)),
+        ('läsningens tid är ett tal', jsonb_build_object('kontrollerad_at', 12345)),
+        ('läsningen är gjord före mergen', jsonb_build_object('kontrollerad_at', '2001-03-04T04:59:59+00:00')),
+        ('läsningen är daterad i framtiden', jsonb_build_object('kontrollerad_at', '2999-01-01T00:00:00+00:00'))) t(vad, andring)
     loop
       update zeus_arende set underlag = u_ok || variant.andring where id = c;
       if zeus_vaktarende_belagg_347(a) is not null then
