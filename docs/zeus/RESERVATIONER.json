@@ -858,7 +858,7 @@
       "kedjesteg": "M1–M3 (spår 2), följer upp #991",
       "byggare": "cursor",
       "granskare": "fristående granskare från en annan leverantör (supabase/functions/ står på C-listan)",
-      "lage": "PR #1000: M1–M3 rättade. Exact slutversion cd325312. Anmält: supabase/functions/vaxel/**, tests/vaxel*. Mergas av Claude/Tobias (C-lista), inte Cursor. Väntar GODKÄNN från annan leverantör + grön CI.",
+      "lage": "PR #1000: M1–M3 rättade. Exact slutversion 0ffc12f6 (inkl. reservationsuppdatering). Anmält: supabase/functions/vaxel/**, tests/vaxel*. Mergas av Claude/Tobias (C-lista). Väntar GODKÄNN + grön CI.",
       "gren": "cursor/vaxel-991-rattning-934a",
       "pr": 1000
     },
@@ -868,9 +868,9 @@
       "kedjesteg": "K4 / steg 3d (rökprovet), uppföljning L1",
       "byggare": "cursor",
       "granskare": "fristående granskare från en annan leverantör (.github/ står på C-listan)",
-      "lage": "PR öppnas på cursor/moln-timeout-rokprov-934a (timeout_min + tak 215). Anmält: .github/workflows/zeus-project-build.yml och tests/test_moln_timeout_workflow.py. Tobias mergar (C-lista).",
+      "lage": "PR #1002: timeout_min + tak 215. Exact slutversion 94228741. Anmält: .github/workflows/zeus-project-build.yml, tests/test_moln_timeout_workflow.py, cloud/test_projektpr.py. Tobias mergar (C-lista). Väntar GODKÄNN + grön CI. Dispatch-SQL (skicka timeout) är separat uppföljning.",
       "gren": "cursor/moln-timeout-rokprov-934a",
-      "pr": null
+      "pr": 1002
     }
   ]
 }
