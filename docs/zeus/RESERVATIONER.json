@@ -818,9 +818,19 @@
       "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #987 (rebased på main efter #983). Anmält: docs/projekt/polymorphic/** + RESERVATIONER + IDEKO (park #985). LESSONS ej i scope.",
+      "lage": "Mergad #987 (a6cf7815).",
       "gren": "cursor/polymorphic-webhook-hmac-66c0",
       "pr": 987
+    },
+    {
+      "id": "polymorphic-byggko-hmac-done-20261121",
+      "vad": "Byggkö/Läge-sync: markera Webhook-hmac (#987) gjort efter merge; Fabric-dns-pin (#989) pågår. Ingen kod-/driftsändring.",
+      "kedjesteg": "undantag (Byggkö-sync)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Öppen på denna gren. Anmält: README + RESERVATIONER.",
+      "gren": "cursor/polymorphic-byggko-hmac-done-66c0",
+      "pr": null
     }
   ]
 }
