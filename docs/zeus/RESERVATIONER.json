@@ -101,7 +101,7 @@
       "status": "reserverad"
     },
     {
-      "nummer": 342,
+      "nummer": 345,
       "agare": "codex",
       "gren": "codex/mingle-k2-903",
       "pr": null,
@@ -152,7 +152,7 @@
       "kedjesteg": "K2",
       "byggare": "codex",
       "granskare": "claude",
-      "lage": "Anmälda filer: 342:s migration, återställning och SQL-prov, delade STATUS.json och tests/db/selftest.sh, Claudes tests/db/kort_startunderlag_332.sh och scripts/isolerat_prov.py samt protokollföring i AGARBESLUT.md.",
+      "lage": "Anmälda filer: 345:s migration, återställning och SQL-prov, delade STATUS.json och tests/db/selftest.sh, Claudes tests/db/kort_startunderlag_332.sh och scripts/isolerat_prov.py samt protokollföring i AGARBESLUT.md.",
       "gren": "codex/mingle-k2-903",
       "pr": null
     },

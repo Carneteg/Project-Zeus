@@ -1,5 +1,5 @@
--- Kör efter 342, i en isolerad databas med migration 332 som bas.
-do $prov342$
+-- Kör efter 345, i en isolerad databas med migration 332 som bas.
+do $prov345$
 declare
   framtid jsonb := '{"format":"kort_v1","malkund":"okänt","intaktsmodell":{"vem_betalar":"okänt","for_vad":"okänt","pris_ungefar":"okänt"},"intakt_3m_sek":null,"intakt_12m_sek":null,"aldrig":[],"karaktar":"okänt"}';
   bygg jsonb := '{"nr":1,"steg":"Inventera tester","utfall":"Testläget dokumenterat","flyttar":"validering","typ":"bygg","klass":"A","arbetsform":"isolerad","kraver":[],"avsikt":[],"vantar_pa":[]}';
@@ -14,12 +14,12 @@ begin
   if strpos(mall.text, 'kraver innehåller heltal för tidigare gapsteg') = 0
      or strpos(mall.text, 'Ange ägarfrågornas nummer i vantar_pa') = 0
      or mall.sha256 <> encode(sha256(convert_to(mall.text, 'UTF8')), 'hex') then
-    raise exception 'Fel mall eller kontrollsumma efter 342';
+    raise exception 'Fel mall eller kontrollsumma efter 345';
   end if;
 
   if public.zeus_projektanalys_nekad_orsak_319(null, 1, 'P0001', diagnos) is distinct from diagnos
      or public.zeus_projektanalys_nekad_orsak_319(null, 1, 'P0001', diagnos || ' opålitlig text') like '%opålitlig text%' then
-    raise exception '342 tappar en säker diagnos eller släpper igenom opålitlig text';
+    raise exception '345 tappar en säker diagnos eller släpper igenom opålitlig text';
   end if;
   perform public.zeus_kort_framtid_kontroll_332(framtid, gap);
   perform public.zeus_kort_framtid_kontroll_332(framtid, jsonb_set(gap, '{2,kraver}', '[]'));
@@ -44,4 +44,4 @@ begin
     end if;
   end;
 end
-$prov342$;
+$prov345$;

@@ -1,9 +1,9 @@
--- Återställning av 342. Kräver 332. Promptversioner bevaras för sparade rapporter.
-do $kontroll342$
+-- Återställning av 345. Kräver 332. Promptversioner bevaras för sparade rapporter.
+do $kontroll345$
 declare
   validator regprocedure := 'public.zeus_kort_framtid_kontroll_332(jsonb,jsonb)'::regprocedure;
   current_body text := (select prosrc from pg_catalog.pg_proc where oid = validator);
-  target_body text := $body342$
+  target_body text := $body345$
 declare s jsonb; k jsonb; n integer:=0; t text;
 begin
  if length(f::text||g::text)>5000 or jsonb_typeof(f->'intaktsmodell') is distinct from 'object' then
@@ -49,7 +49,7 @@ begin
     raise exception 'zeus_spärr: frågeberoenden anger frågans nummer 1–6'; end if;
   end loop;
  end loop;
-end $body342$;
+end $body345$;
   sanitizer regprocedure := 'public.zeus_projektanalys_nekad_orsak_319(uuid,integer,text,text)'::regprocedure;
   sanitizer_body text := (select prosrc from pg_catalog.pg_proc where oid = sanitizer);
   target_sanitizer text;
@@ -57,19 +57,19 @@ end $body342$;
   target_prompt text;
 begin
   if md5(current_body) not in ('edfb9c4d15df321f9c0e779a41ec5a52', '119af69716240fe32a71746751f8afff') then
-    raise exception '342: okänd definition för kort startunderlag';
+    raise exception '345: okänd definition för kort startunderlag';
   end if;
 
   case md5(sanitizer_body)
     when '347cdda1141487c50b0873b3c06e9eea' then
-      target_sanitizer := replace(sanitizer_body, $fran342$  if p_kod='P0001' and p_meddelande ~ '^zeus_spärr: steg [1-5]: kraver ska innehålla heltal för tidigare steg[.] Ange ägarfrågans nummer i vantar_pa[.]$' then
+      target_sanitizer := replace(sanitizer_body, $fran345$  if p_kod='P0001' and p_meddelande ~ '^zeus_spärr: steg [1-5]: kraver ska innehålla heltal för tidigare steg[.] Ange ägarfrågans nummer i vantar_pa[.]$' then
     return p_meddelande;
   end if;
-  -- Fasta 332-orsaker kan visas ordagrant. Modellens text loggas aldrig.$fran342$, $till342$  -- Fasta 332-orsaker kan visas ordagrant. Modellens text loggas aldrig.$till342$);
+  -- Fasta 332-orsaker kan visas ordagrant. Modellens text loggas aldrig.$fran345$, $till345$  -- Fasta 332-orsaker kan visas ordagrant. Modellens text loggas aldrig.$till345$);
     when 'ffa7882631a8e320439ed8c1c1719b6c' then
       target_sanitizer := sanitizer_body;
     else
-      raise exception '342: okänd definition för filtrering av rapportfel';
+      raise exception '345: okänd definition för filtrering av rapportfel';
   end case;
 
   lock table public.zeus_promptmallar in share row exclusive mode;
@@ -79,9 +79,9 @@ begin
     target_prompt := replace(latest.text, 'Gapsteg: kraver innehåller heltal för tidigare gapsteg (t.ex. [1] i steg 2) eller [] om steget saknar stegberoenden. Ange ägarfrågornas nummer i vantar_pa. Ange de avsiktsnycklar steget kräver i avsikt.', 'Gapsteg: ange vantar_pa med frågenummer och avsikt med de avsiktsnycklar steget kräver.');
     insert into public.zeus_promptmallar(namn, version, text, sha256, kalla)
       values ('projekt_baseline', latest.version + 1, target_prompt,
-        encode(sha256(convert_to(target_prompt, 'UTF8')), 'hex'), 'Återställning av 342');
+        encode(sha256(convert_to(target_prompt, 'UTF8')), 'hex'), 'Återställning av 345');
   elsif encode(sha256(convert_to(latest.text, 'UTF8')), 'hex') is distinct from '432ab74fa53ef680443401164efa9c771e7445d2baf9bcbea058ac72c636a63b' then
-    raise exception '342: okänd baslinjemall';
+    raise exception '345: okänd baslinjemall';
   end if;
 
   if current_body <> target_body then
@@ -91,4 +91,4 @@ begin
     execute replace(pg_get_functiondef(sanitizer), sanitizer_body, target_sanitizer);
   end if;
 end
-$kontroll342$;
+$kontroll345$;
