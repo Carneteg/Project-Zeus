@@ -568,9 +568,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §7)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #956 (rebase efter #954). Anmält: docs/projekt/polymorphic/**.",
+      "lage": "Mergad #956 (a104ff3c).",
       "gren": "cursor/polymorphic-launcher-092a",
       "pr": 956
+    },
+    {
+      "id": "polymorphic-pulse-wire-20261121",
+      "vad": "Wire PulseOrchestrator into /api/node/update (DNA guards + outbox via IntegrationFabric); X-Ray outboxLog. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6/§7)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #955 (rebase efter #956). Anmält: docs/projekt/polymorphic/**.",
+      "gren": "cursor/polymorphic-pulse-wire-092a",
+      "pr": 955
     },
     {
       "id": "mig-344",

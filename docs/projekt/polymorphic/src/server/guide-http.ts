@@ -6,7 +6,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { DNAPatch, DNAWorkspace, Id } from "../schema/dna-schema";
 import { LensQueryService } from "../runtime-server/lens-query";
 import { applyStateTransition } from "../runtime-server/state-machine";
-import { MOCK_BADGE } from "../runtime-server/outbox";
+import { applyNodeUpdatedPulses } from "../runtime-server/pulse-apply";
 import {
   PADEL_DNA_V1,
   PADEL_SEED_EDGES,
@@ -533,7 +533,9 @@ export async function handleGuideRoutes(args: {
       return true;
     }
     const dna = ctx.plane.getActiveRevision().dna;
-    const bound = new Set(dna.stateMachines.map((sm) => sm.bindEnumPropertyId));
+    const bound = new Set(
+      (dna.stateMachines ?? []).map((sm) => sm.bindEnumPropertyId),
+    );
     if (bound.has(propertyId)) {
       send(res, 409, {
         error: {
@@ -544,26 +546,69 @@ export async function handleGuideRoutes(args: {
       return true;
     }
     const nextProps = { ...node.properties, [propertyId]: body.value };
-    // Rain discount pulse simulation when pulse present
-    const hasRain = dna.pulses.some((p) => p.id === "pulse_rain_discount");
-    let bridgeResults: Array<{ badge: string; simulated: boolean }> = [];
-    if (
-      hasRain &&
-      propertyId === "prop_is_raining" &&
-      body.value === true &&
-      nextProps.prop_court_type === "Outdoor"
-    ) {
-      nextProps.prop_total_price = 280;
-      bridgeResults = [{ badge: MOCK_BADGE, simulated: true }];
+    const pulse = applyNodeUpdatedPulses({
+      dna,
+      entityId: node.entityId,
+      properties: nextProps,
+    });
+    if (pulse.code) {
+      send(res, pulse.code === "PULSE_BUDGET_EXCEEDED" ? 422 : 409, {
+        error: {
+          code: pulse.code,
+          message: `Pulse apply failed: ${pulse.code}`,
+        },
+        telemetry: pulse.telemetry,
+      });
+      return true;
     }
+    const tCommitStart = performance.now();
     const updated = ctx.graph.upsertNode({
       id: node.id,
       entityId: node.entityId,
-      properties: nextProps,
+      properties: pulse.properties,
       provenance: node.provenance,
     });
+    const tCommitMs = Number((performance.now() - tCommitStart).toFixed(2));
+    if (pulse.outboxEntries.length > 0) {
+      ctx.outboxLog.push(...pulse.outboxEntries);
+      // Cap in-memory X-Ray log (demo process lifetime).
+      const maxOutbox = 1000;
+      if (ctx.outboxLog.length > maxOutbox) {
+        ctx.outboxLog.splice(0, ctx.outboxLog.length - maxOutbox);
+      }
+    }
+    // Local graph commit already succeeded; dispatch failures must not 500 the client.
+    let bridgeResults: Awaited<
+      ReturnType<typeof ctx.fabric.dispatchOutbox>
+    > = [];
+    if (pulse.outboxEntries.length > 0) {
+      try {
+        bridgeResults = await ctx.fabric.dispatchOutbox(
+          ctx.workspaceId,
+          pulse.outboxEntries,
+        );
+      } catch {
+        bridgeResults = pulse.outboxEntries.map((e) => ({
+          outboxId: e.id,
+          bridgeId: e.bridgeId ?? "unknown",
+          protocol: "SIMULATED" as const,
+          badge: "[Atom.Bridge / MCP Simulated]",
+          simulated: true,
+          status: "ERROR" as const,
+          responsePayload: { error: "dispatch_failed_after_commit" },
+          dispatchedAt: new Date().toISOString(),
+        }));
+      }
+    }
     onLensChange?.("NODE_UPDATED");
-    send(res, 200, { node: updated, bridgeResults });
+    send(res, 200, {
+      node: updated,
+      bridgeResults,
+      telemetry: {
+        ...pulse.telemetry,
+        tCommitMs,
+      },
+    });
     return true;
   }
 
@@ -651,6 +696,7 @@ export async function handleGuideRoutes(args: {
       linesOfCodeGenerated: 0,
       genesisLocked: Boolean(ctx.plane.getActiveRevision().dna.metadata.genesisLocked),
       revision: ctx.plane.getActiveRevision().revision,
+      outboxLog: ctx.outboxLog,
       snapshots: ctx.revisions.list().map((r) => ({
         revision: r.revision,
         patchId: r.patchId,

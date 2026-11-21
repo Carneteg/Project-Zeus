@@ -18,7 +18,7 @@ MVP byggs **inte** i Hercules.
 ## Läge
 
 - **P1–P13 + Demo Lab + N1–N4** (#917) + **G1/G2/G3-scaffold** (#926) på main
-- **G2 harden/discovery/UI** (#930–#932) + **master guide** (#933) + **guide-align + padel-E2E** (#936) + **Gatekeeper** (#941/#944/#945/#952) + **DeltaPatchBox CLARIFYING** (#948) + **Lens `/ws`** (#946) + **PolicyEngine** (#953) + **X-Ray telemetry** (#954) på main; denna gren: guide `src/server.ts`/`src/index.ts` launcher facades (#956)
+- **G2 harden/discovery/UI** (#930–#932) + **master guide** (#933) + **guide-align + padel-E2E** (#936) + **Gatekeeper** (#941/#944/#945/#952) + **DeltaPatchBox CLARIFYING** (#948) + **Lens `/ws`** (#946) + **Surreal** (#949) + **PolicyEngine** (#953) + **X-Ray telemetry** (#954) + **launcher** (#956) på main; denna gren: PulseOrchestrator på `/api/node/update` (#955)
 - **G1:** PCS-Public 0.1, replay, JCS, cost ledger, sessions, graph-store adapter, AT/ST-harness (22 pass) — `reports/G1-exit-2026-11-20.md`
 - **Hosted:** `npm run start:hosted` (`POLY_DURABLE=memory` för process-CAS); första publika publicering = BK-B
 - **G2:** `npm run g2:dogfood` — `reports/G2-dogfood-2026-11-20.md`
@@ -52,8 +52,9 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 | Policy-wire | PolicyEngine in `authorizeNode` (lens HTTP+/ws) | gjort (#953) |
 | GK-LLM-parity | Full Gatekeeper envelope parity (structured LLM; mock-safe) | gjort (#952) |
 | XRay-telemetry | Intent/DeltaPatch → X-Ray ExecutionTelemetry | gjort (#954) |
+| Launcher | Guide `src/server.ts` + `src/index.ts` (+ `npm start`) | gjort (#956) |
 | Pulse-wire | PulseOrchestrator on `/api/node/update` + outbox/X-Ray | pågår (#955) |
-| Launcher | Guide `src/server.ts` + `src/index.ts` (+ `npm start`) | pågår (#956) |
+| XRay-outbox | Client X-Ray shows `/api/xray` outboxLog + last bridge | pågår (#958) |
 
 ## Kör lokalt
 
@@ -77,6 +78,7 @@ npm run g2:pack
 npm run g3:stage-smoke
 npm run build:client   # optional → hosted /app/
 npm run smoke:lens-ws   # WebSocket /ws
+npm run smoke:pulse-apply
 npm test               # 8 padel E2E incl. /ws
 npm run e2e:smoke
 npm run smoke:durable-file
