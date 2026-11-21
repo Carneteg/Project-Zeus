@@ -12,7 +12,7 @@ import { AutoMcpServer } from "../runtime-server/auto-mcp-server";
 import type { ApiContext } from "./http-api";
 import { createNodeAuthorizer } from "./guide-http";
 import {
-  asDemoPersonaKey,
+  parseDemoPersonaKey,
   personaKeyFromPrincipal,
   type DemoPersonaKey,
 } from "./request-auth";
@@ -170,25 +170,44 @@ export function attachLensWebSocket(server: Server, ctx: ApiContext): LensWsHub 
           | { type: "SUBSCRIBE_LENS"; lensId: string };
 
         if (msg.type === "SWITCH_PERSONA") {
-          const next = asDemoPersonaKey(msg.persona);
-          const updated = ctx.sessions.switchDemoSeat(session.sessionId, next);
-          if (!updated) {
+          const next = parseDemoPersonaKey(msg.persona);
+          if (!next) {
             sendJson(ws, {
               type: "ERROR",
-              code: "AUTH_REQUIRED",
-              message: "Session revoked",
+              code: "INVALID_PERSONA",
+              message: "persona must be admin, kund_a, or kund_b",
             });
-            ws.close(1008, "AUTH_REQUIRED");
             return;
           }
-          session.persona = next;
-          session.streamGeneration = updated.streamGeneration;
-          sendJson(ws, {
-            type: "CACHE_FLUSH_REQUIRED",
-            persona: next,
-            streamGeneration: session.streamGeneration,
-          });
-          pushProjection(session, "PERSONA_SWITCHED");
+          try {
+            const updated = ctx.sessions.switchDemoSeat(session.sessionId, next);
+            if (!updated) {
+              sendJson(ws, {
+                type: "ERROR",
+                code: "AUTH_REQUIRED",
+                message: "Session revoked",
+              });
+              ws.close(1008, "AUTH_REQUIRED");
+              return;
+            }
+            session.persona = next;
+            session.streamGeneration = updated.streamGeneration;
+            sendJson(ws, {
+              type: "CACHE_FLUSH_REQUIRED",
+              persona: next,
+              streamGeneration: session.streamGeneration,
+            });
+            pushProjection(session, "PERSONA_SWITCHED");
+          } catch (err) {
+            sendJson(ws, {
+              type: "ERROR",
+              code:
+                err instanceof Error && "code" in err
+                  ? String((err as { code: string }).code)
+                  : "CAPABILITY_DENIED",
+              message: err instanceof Error ? err.message : "Switch denied",
+            });
+          }
           return;
         }
 

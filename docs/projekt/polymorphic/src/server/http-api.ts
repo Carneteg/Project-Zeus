@@ -29,8 +29,8 @@ import { PADEL_DNA_V1 } from "../g1/padel-fixture";
 import { handleGuideRoutes, seedPadelGraph } from "./guide-http";
 import { attachLensWebSocket, type LensWsHub } from "./lens-ws";
 import {
-  asDemoPersonaKey,
   corsHeaderFields,
+  parseDemoPersonaKey,
   requireAdminSeat,
   requireSession,
   type DemoPersonaKey,
@@ -615,7 +615,20 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
         // Default kund_a on Hosting (admin mint locked unless env / first process seat).
-        const seat = asDemoPersonaKey(String(body.persona ?? "kund_a"));
+        const seat = parseDemoPersonaKey(
+          body.persona === undefined || body.persona === null
+            ? "kund_a"
+            : String(body.persona),
+        );
+        if (!seat) {
+          reply(400, {
+            error: {
+              code: "INVALID_PERSONA",
+              message: "persona must be admin, kund_a, or kund_b",
+            },
+          });
+          return;
+        }
         try {
           const principal = ctx.sessions.bootstrapDemoSeat(seat);
           reply(200, {
@@ -659,7 +672,16 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
         }
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
-        const seat = asDemoPersonaKey(String(body.persona ?? ""));
+        const seat = parseDemoPersonaKey(String(body.persona ?? ""));
+        if (!seat) {
+          reply(400, {
+            error: {
+              code: "INVALID_PERSONA",
+              message: "persona must be admin, kund_a, or kund_b",
+            },
+          });
+          return;
+        }
         try {
           const principal = ctx.sessions.switchDemoSeat(auth.sessionId, seat);
           if (!principal) {

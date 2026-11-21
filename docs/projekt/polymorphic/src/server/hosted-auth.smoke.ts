@@ -144,6 +144,57 @@ try {
   assert(locked, "second admin mint locked without env");
   rmSync(dir2, { recursive: true, force: true });
 
+  // Unknown persona must not mint Admin (Hosting cold-process fail-open regression)
+  const dir3 = mkdtempSync(join(tmpdir(), "poly-auth3-"));
+  const ctx3 = createApiContext(dir3, { fixture: "padel" });
+  const api3 = createHttpServer(ctx3, 0);
+  await new Promise<void>((resolve) => {
+    api3.server.listen(0, "127.0.0.1", () => resolve());
+  });
+  const port3 = (api3.server.address() as AddressInfo).port;
+  const base3 = `http://127.0.0.1:${port3}`;
+  try {
+    const badPersona = await fetch(`${base3}/workspaces/ws_demo/sessions/demo`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ persona: "not-a-seat" }),
+    });
+    assert(badPersona.status === 400, `invalid persona must 400, got ${badPersona.status}`);
+    const badBody = (await badPersona.json()) as {
+      error?: { code?: string };
+      persona?: string;
+      principal?: { memberships?: { persona?: string; roleIds?: string[] }[] };
+    };
+    assert(
+      badBody.error?.code === "INVALID_PERSONA",
+      `expected INVALID_PERSONA, got ${badBody.error?.code}`,
+    );
+    assert(!badBody.principal, "invalid persona must not return a principal");
+
+    const defaultMint = await fetch(`${base3}/workspaces/ws_demo/sessions/demo`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    assert(defaultMint.status === 200, "omitted persona defaults kund_a");
+    const def = (await defaultMint.json()) as {
+      persona: string;
+      principal: { memberships: { persona: string; roleIds: string[] }[] };
+    };
+    assert(def.persona === "kund_a", `default persona kund_a, got ${def.persona}`);
+    assert(
+      def.principal.memberships[0]?.persona === "Kund_A",
+      "default seat must be Kund_A, never Admin",
+    );
+    assert(
+      !def.principal.memberships[0]?.roleIds.includes("role_admin"),
+      "default mint must not include role_admin",
+    );
+  } finally {
+    await api3.close();
+    rmSync(dir3, { recursive: true, force: true });
+  }
+
   console.log("hosted-auth.smoke OK", { admin: admin.principal.sessionId.slice(0, 12) });
 } finally {
   if (prevMint === undefined) delete process.env.POLY_DEMO_ALLOW_ADMIN_MINT;

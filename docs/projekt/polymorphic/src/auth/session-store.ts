@@ -90,7 +90,10 @@ export class SessionStore {
       }
       this.adminMints += 1;
     }
-    const spec = SEAT_SPECS[seat] ?? SEAT_SPECS.admin;
+    const spec = SEAT_SPECS[seat];
+    if (!spec) {
+      throw new DemoSeatDeniedError(`Unknown demo seat: ${String(seat)}`);
+    }
     return this.issue({
       subject: spec.subject,
       tenantId: "tenant_demo",
@@ -126,7 +129,10 @@ export class SessionStore {
         "Cannot switch to admin demo seat without POLY_DEMO_ALLOW_ADMIN_MINT=1",
       );
     }
-    const spec = SEAT_SPECS[seat] ?? SEAT_SPECS.admin;
+    const spec = SEAT_SPECS[seat];
+    if (!spec) {
+      throw new DemoSeatDeniedError(`Unknown demo seat: ${String(seat)}`);
+    }
     const next: Principal = {
       subject: spec.subject,
       tenantId: current.tenantId,

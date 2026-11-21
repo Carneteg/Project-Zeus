@@ -10,9 +10,27 @@ export type DemoPersonaKey = "admin" | "kund_a" | "kund_b";
 
 const DEMO_KEYS = new Set<DemoPersonaKey>(["admin", "kund_a", "kund_b"]);
 
+/**
+ * Parse a client-supplied demo seat key. Unknown/empty → null (never admin).
+ * Callers must reject with 400 / WS ERROR — do not mint on null.
+ */
+export function parseDemoPersonaKey(
+  raw: string | null | undefined,
+): DemoPersonaKey | null {
+  const key = String(raw ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "_");
+  if (!key) return null;
+  return DEMO_KEYS.has(key as DemoPersonaKey) ? (key as DemoPersonaKey) : null;
+}
+
+/**
+ * @deprecated Prefer parseDemoPersonaKey for client input (reject null).
+ * Kept for callers that already validated; unknown → kund_a (never admin).
+ */
 export function asDemoPersonaKey(raw: string | null | undefined): DemoPersonaKey {
-  const key = String(raw ?? "admin").toLowerCase().replace(/\s+/g, "_");
-  return DEMO_KEYS.has(key as DemoPersonaKey) ? (key as DemoPersonaKey) : "admin";
+  return parseDemoPersonaKey(raw) ?? "kund_a";
 }
 
 export function bearerToken(req: IncomingMessage): string | null {
@@ -22,10 +40,13 @@ export function bearerToken(req: IncomingMessage): string | null {
   return token || null;
 }
 
-/** Map SessionStore membership persona label → demo key. */
+/**
+ * Map SessionStore membership persona label → demo key.
+ * Unknown labels fail closed to kund_a (never admin).
+ */
 export function personaKeyFromPrincipal(principal: Principal): DemoPersonaKey {
-  const raw = String(principal.memberships[0]?.persona ?? "Admin");
-  return asDemoPersonaKey(raw);
+  const raw = String(principal.memberships[0]?.persona ?? "");
+  return parseDemoPersonaKey(raw) ?? "kund_a";
 }
 
 export type AuthOk = {
