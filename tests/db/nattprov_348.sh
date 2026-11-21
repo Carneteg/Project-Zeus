@@ -37,7 +37,7 @@ NY='0d16e12c09235f71d305d3a69e3fc724 d977a75ab20fdd452de1a0df2d77df34'
 kallor() { $Q -At -d "$1" -c "select md5(pg_get_functiondef(to_regprocedure('$S335'))) || ' ' || md5(pg_get_functiondef(to_regprocedure('$S261')))"; }
 avtryck() { $Q -At -d "$1" -c "select string_agg(s || '=' || coalesce((select md5(pg_get_functiondef(p.oid)) || '|' || coalesce(p.proacl::text, '')
     || '|' || p.proowner::regrole::text || '|' || p.prosecdef || '|' || p.provolatile::text || '|' || coalesce(array_to_string(p.proconfig, ','), '')
-    from pg_proc p where p.oid = to_regprocedure(s)), 'saknas'), ' ' order by o)
+    from pg_proc p where p.oid = to_regprocedure(s)), 'saknas'), chr(10) order by o)
   from unnest(array['$S335', '$S261', 'zeus_selftest_utredning_till_beslut_269()', 'zeus_stoppvakt()',
                     'zeus_utredning_kontrollprov_behovs_335(jsonb)', 'zeus_kvitto_startvag_kandidater_335(text)']) with ordinality u(s, o)"; }
 monster() { $Q -At -d "$1" -c "select string_agg(case when ok then '1' else '0' end, '' order by n) from (select ok, row_number() over () n from $2) x"; }
@@ -50,9 +50,11 @@ schema() { pg_dump --schema-only --no-owner -d "$1" | sed '/^\\restrict /d; /^\\
 kopia "$BASE" "$DB"
 if [ "$($Q -At -d "$DB" -c "select to_regprocedure('$S335') is null")" = t ]; then
   for n in 303 319 325 326 328 332 330 333 335 339 340 336; do
-    f=$(ls "$REPO"/supabase/migrations/${n}_*.sql)
-    sed 's/^create extension if not exists pg_cron;/-- pg_cron (stubb)/' "$f" | PGOPTIONS="-c client_min_messages=warning" $Q -d "$DB" -f - >/dev/null 2>"$TMP/kedja" \
-      || { tail -5 "$TMP/kedja" >&2; fel "$(basename "$f") gick inte att köra i kopian"; }
+    for f in "$REPO"/supabase/migrations/${n}_*.sql; do
+      test -f "$f" || fel "migration $n saknas i repot"
+      sed 's/^create extension if not exists pg_cron;/-- pg_cron (stubb)/' "$f" | PGOPTIONS="-c client_min_messages=warning" $Q -d "$DB" -f - >/dev/null 2>"$TMP/kedja" \
+        || { tail -5 "$TMP/kedja" >&2; fel "$(basename "$f") gick inte att köra i kopian"; }
+    done
   done
   echo '348 mallen: 303, 319, 325, 326, 328, 332, 330, 333, 335, 339, 340 och 336 lades på provets kopia'
 fi
@@ -110,9 +112,9 @@ EFTER=$(avtryck "$DB")
 test "$(kallor "$DB")" = "$NY" || fel "källorna efter 348: $(kallor "$DB")"
 $Q -1 -d "$DB" -f "$M348" >"$TMP/i2" 2>&1 || { cat "$TMP/i2" >&2; fel '348 gick inte att installera en andra gång'; }
 test "$(avtryck "$DB")" = "$EFTER" || fel 'den andra installationen ändrade avtrycket'
-test "$(printf '%s\n' "$FORE" | tr ' ' '\n' | sed -n '3,6p')" = "$(printf '%s\n' "$EFTER" | tr ' ' '\n' | sed -n '3,6p')" \
+test "$(printf '%s\n' "$FORE" | sed -n '3,6p')" = "$(printf '%s\n' "$EFTER" | sed -n '3,6p')" \
   || fel 'en annan funktion än de två självtesterna ändrades'
-test "$(printf '%s\n' "$FORE" | tr ' ' '\n' | sed -n '1,2p' | cut -d'|' -f2-)" = "$(printf '%s\n' "$EFTER" | tr ' ' '\n' | sed -n '1,2p' | cut -d'|' -f2-)" \
+test "$(printf '%s\n' "$FORE" | sed -n '1,2p' | cut -d'|' -f2-)" = "$(printf '%s\n' "$EFTER" | sed -n '1,2p' | cut -d'|' -f2-)" \
   || fel 'ACL, ägare, security, volatilitet eller search_path ändrades'
 r=$(alla "$DB"); test "$r" = "$GRON" || fel "efter 348 med driftens läge: $r"
 $Q -1 -d "${DB}_utan" -f "$M348" >/dev/null 2>&1 || fel '348 utan driftens läge'
