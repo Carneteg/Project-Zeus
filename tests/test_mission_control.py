@@ -83,6 +83,19 @@ class MissionControl(unittest.TestCase):
         self.assertEqual(p.get_attribute("#mcLada", "aria-hidden"), "true")
         self.assertEqual(fel, [])
 
+    def test_hem_visar_ovriga_block_nar_pagar_nu_inte_svarar(self):
+        p, fel = self._sida(EKONOMI)
+        p.clock.install()
+        p.evaluate("""() => {
+            window.__ckHang = {zeus_pagar_nu:true};
+            location.hash = '#hem';
+        }""")
+        p.clock.run_for(6200)
+        self.assertTrue(p.get_by_role("heading", name="Väntar på dig", exact=True).is_visible())
+        self.assertTrue(p.get_by_role("heading", name="Pengar", exact=True).is_visible())
+        self.assertTrue(p.get_by_text("Agenternas arbete och driftkön kunde inte läsas.", exact=False).is_visible())
+        self.assertEqual(fel, [])
+
     def test_matrad_och_count_up_slutar_pa_last_varde(self):
         # Portföljens mätrad prövas i test-v3-o9.cjs; provdatan här har inga board_projects.
         for url in (HEM, EKONOMI):

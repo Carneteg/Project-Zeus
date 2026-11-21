@@ -6,7 +6,7 @@ const HEM_AGENTNAMN={claude_code:'Claude',codex:'Codex',kimi:'Kimi',zeus_byggare
 // projekt (utan arkiverade), produkter i produktion (bygget klart och publicerat, zeus_projekt_drift) och jobb
 // som körs med färsk livssignal. Ett tal som inte kan läsas visas som okänt, aldrig som 0.
 let hemVisaArkiv=false;
-const hemEllerNull=p=>Promise.resolve(p).catch(()=>null);
+const HEM_LASTID_MS=6000;
 function hemTal(nyckel,etikett,varde,under,farg){
  return varde===null?'<div class="mat"><div class="etikett">'+esc(etikett)+'</div><div class="varde '+esc(farg)+'">okänt</div><div class="und">'+esc(under)+'</div></div>'
   :mcMat({nyckel,etikett,varde,fmt:'int',under,farg});
@@ -57,21 +57,31 @@ function hemUnderHuven(innehall){
 }
 async function vyHem(){
  const vy=$('vy'),nr=sekvNy('hem');
- // Beställ, vad händer nu, förlopp och tidslogg (58-leverans.js) läses var för sig och visas även om kön inte kan läsas.
- const lev=lasHemLeverans().then(d=>(hemData=d));
+ let timer;
+ const tidsfel=new Error('Källan svarade inte i tid');
+ const tidsgrans=new Promise((_,reject)=>{timer=setTimeout(()=>reject(tidsfel),HEM_LASTID_MS);});
+ const lasInomTid=p=>Promise.race([tidsgrans,p]);
+ const valfri=p=>lasInomTid(p).catch(()=>null);
+ const lasa=fn=>las(()=>lasInomTid(fn()));
+ const otillganglig={fel:tidsfel.message};
+ const lev=lasInomTid(lasHemLeverans()).catch(()=>Object.fromEntries(
+  ['katalog','scheman','nodstopp','aktiva','bestallning','tidslogg','vecka'].map(k=>[k,otillganglig])
+ ));
  const nu=Date.now();
  const senaste=new Date(nu-7*24*60*60*1000).toISOString();
- const levererade=las(()=>lasVy('zeus_bestallning_status',UTV_V3.bestallning,q=>q.eq('status','levererad').gte('updated_at',senaste).order('updated_at',{ascending:false})));
+ const levererade=lasa(()=>lasVy('zeus_bestallning_status',UTV_V3.bestallning,q=>q.eq('status','levererad').gte('updated_at',senaste).order('updated_at',{ascending:false})));
  try{
-  const [ko,celler,trappa,audit,,status,drift,jobb,pagarData,korningar]=await Promise.all([lasBeslutsko(),lasCeller(),lasTrappan(),lasAudit().catch(()=>null),lasPuls(),
-   hemEllerNull(lasProjektStatus()),hemEllerNull(lasVy('zeus_projekt_drift',STYR_V3.drift,q=>q.limit(200))),hemEllerNull(lasJobbLage()),
-   las(()=>lasVy('zeus_pagar_nu',HEM_PAGAR_SCHEMA,q=>q.order('uppdaterad_at',{ascending:false}))),lasKorningar()
+  const [ko,celler,trappa,audit,,status,drift,jobb,pagarData,korningar]=await Promise.all([
+   lasInomTid(lasBeslutsko()),lasInomTid(lasCeller()),valfri(lasTrappan()),valfri(lasAudit()),valfri(lasPuls()),
+   valfri(lasProjektStatus()),valfri(lasVy('zeus_projekt_drift',STYR_V3.drift,q=>q.limit(200))),valfri(lasJobbLage()),
+   lasa(()=>lasVy('zeus_pagar_nu',HEM_PAGAR_SCHEMA,q=>q.order('uppdaterad_at',{ascending:false}))),valfri(lasKorningar())
   ]);
-  // Ja/Nej-texterna till korten under Väntar på dig (samma läsning som Beslutskön); kan de inte läsas visas korten utan dem.
-  const info=await lasStannaIds(ko).catch(()=>null);
+  // Beslut utan verifierad klassificering visas som oklassificerade.
+  const info=await valfri(lasStannaIds(ko));
   const vid=info?.vid||new Map();
   const [d,klaraData]=await Promise.all([lev,levererade]);
   if(!sekvAktuell('hem',nr)||aktuellRutt&&aktuellRutt.id!=='hem')return;
+  hemData=d;
   // Arkiverade och avvecklade celler döljs som standard, med samma regel som i Cockpit.
   const statusPer=new Map((status||[]).map(p=>[p.project_id,p]));
   const allaProj=celler.filter(c=>c.niva==='projekt'),arkiverade=allaProj.filter(c=>arArkiverad(statusPer.get(c.project_id)));
@@ -155,9 +165,10 @@ async function vyHem(){
  }catch(e){
   // En läsning som faller efter ett vybyte får varken skriva över den nya vyn eller dess verifierade beslutsantal.
   const d=await lev;if(!sekvAktuell('hem',nr)||aktuellRutt&&aktuellRutt.id!=='hem')return;
+  hemData=d;
   satBeslutAntal(null);
   // Källan är otillgänglig: senast kända Hem med sin ålder, sedan det som ändå kunde läsas.
   vy.innerHTML=kallaOtillganglig('hem',e)+(SENAST_OK.get('hem')?.html?'':ritaHemBestall(d)+hemUnderHuven(ritaHanderNu(d)+ritaForlopp(d)+ritaTidslogg(d)));
- }
+ }finally{if(typeof clearTimeout==='function')clearTimeout(timer);}
 }
 document.addEventListener('click',e=>{if(e.target?.closest?.('button[data-hem-arkiv]')){hemVisaArkiv=!hemVisaArkiv;vyHem();}});
