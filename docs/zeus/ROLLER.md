@@ -1,6 +1,18 @@
 # Roller och definition av klart
 
-Ägarbeslut Tobias 2026-11-10, ändrat 2026-11-11, 2026-11-17, 2026-11-19 och 2026-11-20. Läses av alla agenter före varje uppdrag. Gäller före äldre rutiner om de krockar, utom säkerhets-, budget-, mandat- och driftgrindar, som alltid består. Det här är repots fullständiga rollbeskrivning. [`AGENTS.md`](../../AGENTS.md) är den gemensamma styrfilen som alla assistenter läser; dess avsnitt "Gällande ordning från 2026-11-17" sammanfattar den här filen och länkar hit. Övriga rolltexter i andra dokument är historik.
+Ägarbeslut Tobias 2026-11-10, ändrat 2026-11-11, 2026-11-17, 2026-11-19, 2026-11-20 och 2026-11-21. Läses av alla agenter före varje uppdrag. Gäller före äldre rutiner om de krockar, utom säkerhets-, budget-, mandat- och driftgrindar, som alltid består. Det här är repots fullständiga rollbeskrivning. [`AGENTS.md`](../../AGENTS.md) är den gemensamma styrfilen som alla assistenter läser; dess avsnitt "Gällande ordning från 2026-11-17" sammanfattar den här filen och länkar hit. Övriga rolltexter i andra dokument är historik.
+
+## Ändring 2026-11-21: alla arbetar med Zeus, Claude fördelar
+
+Tobias 2026-11-21: "alla skall jobba med zeus, du, codex och cursor [...] men du styr arbetsfördelningen" och "Claude arbetsfördelar inte bara utan kodar också" (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Avsnittet går före 2026-11-19 och 2026-11-20 där de krockar.
+
+- **Alla parter bygger Zeus.** Claude Code, Codex och Cursor arbetar på Zeus plattform. Claude fördelar uppdragen löpande efter vad som är mest akut (rött i drift först, R1). Varje uppdrag står som en rad i [`RESERVATIONER.json`](RESERVATIONER.json) med byggare, granskare, gren och anmält skrivområde. Raden är beskedet: ingen part behöver ett meddelande vid sidan av. Fördelningen kan bytas där när som helst.
+- **Claude Code bygger och samordnar.** Claude skriver kod och migrationer (databas och drift) och fördelar, granskar, mergar och driftsätter. Det Claude bygger granskas av en annan part eller en fristående granskare, aldrig av Claude själv.
+- **Codex** bygger sina uppdrag: i dag Kommandobryggans startsida, startunderlaget (K2) och molnets leveranssteg (K4).
+- **Cursor** slutför de öppna Polymorphic-PR:erna (#967, #970, #972), genom merge eller stängning. Sedan vilar Polymorphic, och Cursor bygger de Zeus-uppdrag som Claude lägger i reservationsfilen. Första uppdraget är Växeln, spår 2: minst två modellfamiljer per klass. Cursor har fortfarande ingen samordnings- eller driftroll, får inga nycklar till Zeus, skriver inte i Zeus databas (repo-filer inom ett anmält uppdrag går bra, till exempel `supabase/functions/vaxel/**`) och granskar inte Zeus plattform. Claude publicerar och driftsätter Cursors Zeus-arbete efter granskning. Cursor mergar fortfarande bara Polymorphic.
+- **Eget PR-utrymme per part.** Varje part (Claude, Codex, Cursor) får ha minst 3–5 egna öppna PR:er samtidigt, i stället för ett gemensamt tak (Tobias ord). Det gemensamma taket är upphävt sedan 2026-11-21 04:01. *Claudes tillämpning, som Tobias kan ändra:* inget övre tak per part förs in, ingen part stänger eller parkerar en annan parts PR för att göra plats, och kvitto-PR:er från driftflödet räknas inte.
+- **Övriga modeller** hjälper till när Zeus är mogen (Tobias ord). *Claudes tolkning, som Tobias kan ändra:* mogen betyder att rökprovet för bygget (343) har varit grönt tre nätter i rad. De arbetar då genom Zeus byggordrar, och Claude fördelar uppdragen. De mergar och driftsätter inget själva.
+- **Oförändrat:** granskning av en annan part på exakt slutversion, grön CI, DRIFT_JA för migrationer, C-listan till Tobias (utom uttryckliga undantag) och alla säkerhets-, budget-, mandat- och driftgrindar.
 
 ## Ändring 2026-11-20: Cursor mergar Polymorphic
 
@@ -15,7 +27,7 @@ Tobias 2026-11-18 satte upp Cursor som part. 2026-11-19 avgränsade han rollen: 
 
 - **Zeus plattform och Mingle: oförändrat.** Claude och Codex enligt tabellerna nedan. Zeus plattform är databasen, Växeln och Jev, grindar, ägarfrågor, publicering, CI och drift.
 - **Polymorphic: Cursor bygger.** Skrivområdet är `docs/projekt/polymorphic/**` på `cursor/`-grenar, och varje uppdrag står i [`RESERVATIONER.json`](RESERVATIONER.json) med `byggare: cursor` och just sin gren. Reservationsprovet fäller en `cursor/`-PR utan en sådan rad.
-- **Cursor har ingen samordnings- eller driftroll och granskar inte Zeus.** Cursor får inga nycklar till Zeus, skriver inte i Supabase och rör inte drift. Merge gäller bara Polymorphic enligt 2026-11-20.
+- **Cursor har ingen samordnings- eller driftroll och granskar inte Zeus.** Cursor får inga nycklar till Zeus, skriver inte i Zeus databas och rör inte drift. Merge gäller bara Polymorphic enligt 2026-11-20.
 - **Behöver Polymorphic en ändring i Zeus plattform** (migration, grind, Växeln) gäller samma regler som för alla: numret och filerna reserveras i `RESERVATIONER.json`, en annan part granskar exakt slutversion, och Claude mergar och driftsätter efter Tobias ja. C-listan mergar Tobias.
 - **Motpart** är en annan part och en annan modelleverantör än byggaren. PR:en anger byggarens och granskarens modell och leverantör. Går leverantören inte att avläsa, till exempel vid Cursors Auto, godtas inte granskningen som motpartens.
 
@@ -77,7 +89,7 @@ Reglerna gäller roller. Tobias kan byta vem som har en roll utan att något ann
 | Ägare | Tobias | 2026-11-10 |
 | Koordinator | Zeus, systemet | 2026-11-11 |
 | Samordnare och köägare | Claude Code: kön och reservationsfilen | 2026-11-17 |
-| Byggare | Claude Code och Codex, var och en inom sina skrivområden i reservationsfilen. Polymorphic: Cursor, inom `docs/projekt/polymorphic/**` | 2026-11-19 |
+| Byggare | Claude Code, Codex och Cursor, var och en inom sina skrivområden och anmälda uppdrag i reservationsfilen. Claude fördelar uppdragen | 2026-11-21 |
 | Granskare | Större jobb: motparten (en annan part och en annan modelleverantör än byggaren; Codex granskar Claude, Claude granskar Codex) på exakt slutversion. Cursors Polymorphic-jobb granskas av Claude eller Codex. Övrigt: fristående granskare utan byggarens kontext. Cursor granskar inte Zeus | 2026-11-19 |
 | Merge och drift | Claude Code för Zeus och Mingle, efter motpartens GODKÄNN (större jobb) eller den fristående granskarens GODKÄNN (övrigt) på exakt slutversion och grön CI. Migrationer dessutom med DRIFT_JA enligt [DRIFT.md](DRIFT.md). **Polymorphic-merge: Cursor** (Tobias 2026-11-20), samma gransknings- och CI-villkor, utan drift. C-listan: Tobias, utom där han uttryckligen har gett ett undantag | 2026-11-20 |
 | Förslagsställare | Kimi och andra modeller, bara när ägaren ber om det | 2026-11-11 |

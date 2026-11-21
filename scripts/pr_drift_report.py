@@ -26,7 +26,7 @@ UUID = re.compile(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\Z")
 UTC = dt.timezone.utc
 MAX_ZIP = 512000
 MAX_JSON = 256000
-STAGES = {"forvillkor", "lasunderlag", "pr_lista", "pr_lasning", "kommentarlista",
+STAGES = {"forvillkor", "handelse", "lasunderlag", "pr_lista", "pr_lasning", "kommentarlista",
           "kallomkontroll", "headomkontroll", "kommentarskrivning"}
 STAGE = "forvillkor"
 
@@ -365,12 +365,53 @@ def owned_comment(comment):
             and user.get("login") == "github-actions[bot]" and user.get("type") == "Bot")
 
 
-def publish(api, now):
+MAX_EVENT = 4_000_000
+SKIP = object()
+
+
+def event_pr(path):
+    """The pull_request_target event's own PR number, SKIP, or a fixed-label failure.
+
+    Never falls back to every open PR: an unreadable event stops this run (fail-closed).
+    """
+    stage("handelse")
+    require(isinstance(path, str) and bool(path))
+    try:
+        with open(path, "rb") as handle:
+            raw = handle.read(MAX_EVENT + 1)
+    except OSError:
+        raise Invalid("Händelsefilen kunde inte läsas") from None
+    require(len(raw) <= MAX_EVENT)
+    try:
+        event = decode(raw)
+    except (ValueError, RecursionError):
+        raise Invalid("Händelsefilen är inte giltig JSON") from None
+    require(type(event) is dict)
+    pr = event.get("pull_request")
+    require(type(pr) is dict)
+    number = positive(pr.get("number"))
+    base = pr.get("base")
+    require(type(base) is dict and base.get("ref") == "main")
+    changes = event.get("changes")
+    # Title/body edits do not affect the report; "base" is present only when it changed.
+    if event.get("action") == "edited" and type(changes) is dict and "base" not in changes:
+        return SKIP
+    return number
+
+
+def publish(api, now, only=None):
+    """Publish on every open main PR, or only on PR `only` (pull_request_target).
+
+    Coalesced pull_request_target runs (the shared concurrency group keeps only the
+    newest pending run) can therefore miss a PR until the next workflow_run receipt
+    run, a workflow_dispatch, or the next event on that PR repairs it.
+    """
     stage("lasunderlag")
     run, receipt, message = source_report(api, now)
     count = 0
     stage("pr_lista")
-    for item in api.pages("/pulls?state=open&base=main"):
+    items = [{"number": positive(only)}] if only is not None else api.pages("/pulls?state=open&base=main")
+    for item in items:
         number = positive(item.get("number"))
         stage("pr_lasning")
         pr = api.request(f"/pulls/{number}")
@@ -394,7 +435,7 @@ def publish(api, now):
         stage("headomkontroll")
         fresh = api.request(f"/pulls/{number}")
         if not target(fresh) or fresh["head"]["sha"] != pr["head"]["sha"]:
-            continue  # The next synchronize event fans out and repairs this PR too.
+            continue  # The new head's synchronize event (or the next full run) repairs this PR.
         if owned:
             if owned[0]["body"] == body:
                 continue
@@ -414,7 +455,14 @@ def main():
             and os.environ.get("GITHUB_REF") == "refs/heads/main"
             and os.environ.get("GITHUB_EVENT_NAME") in
             ("pull_request_target", "workflow_run", "workflow_dispatch"))
-    count = publish(GitHub(os.environ.get("ZEUS_REPORT_GITHUB_TOKEN")), dt.datetime.now(UTC))
+    only = None
+    if os.environ["GITHUB_EVENT_NAME"] == "pull_request_target":
+        # Only this event's PR; workflow_run/workflow_dispatch still repair all open PRs.
+        only = event_pr(os.environ.get("GITHUB_EVENT_PATH"))
+        if only is SKIP:
+            print("Driftrapporten hoppades över: bara titel eller text ändrades.")
+            return
+    count = publish(GitHub(os.environ.get("ZEUS_REPORT_GITHUB_TOKEN")), dt.datetime.now(UTC), only)
     print(f"Driftrapport publicerad på {count} PR.")
 
 

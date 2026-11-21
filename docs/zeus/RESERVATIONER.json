@@ -25,7 +25,8 @@
     "Mönster under olika ägare får inte överlappa. delade är ett uttryckligt undantag som går före ägarmönstren: exakta filsökvägar utan jokertecken, som alla parter får skriva; samma sökväg står inte ordagrant hos en ägare. Den som ändrar en delad fil anmäler det i uppdrag.",
     "En fil som inte täcks av något mönster, eller som ligger i den andres område, skrivs bara efter anmälan i uppdrag.",
     "Status för migrationer: reserverad, oppen (PR öppen), mergad, i_drift, struken.",
-    "Cursor är part från 2026-11-18 och bygger Polymorphic (Tobias 2026-11-19: \"låt Cursor ta Polymorphic\", se docs/zeus/AGARBESLUT.md och docs/zeus/ROLLER.md). Grenprefixet är cursor/ och skrivområdet är docs/projekt/polymorphic/**. Cursor skriver inte i Zeus plattform, Mingle eller någon annan parts område, har ingen samordnings-, merge- eller driftroll och granskar inte Zeus. Behöver Polymorphic en ändring i Zeus plattform (migration, grind, Växeln) reserveras numret och filerna här som för alla andra. Varje cursor/-gren ska ha en rad under uppdrag med byggare cursor och just sin gren; PR-provet fäller en cursor/-gren utan raden. Att arbetet håller sig inom uppdraget avgör granskaren."
+    "Cursor är part från 2026-11-18. Grenprefixet är cursor/. Från 2026-11-21 (Tobias: \"alla skall jobba med zeus [...] men du styr arbetsfördelningen\", se docs/zeus/AGARBESLUT.md och docs/zeus/ROLLER.md) slutför Cursor de öppna Polymorphic-PR:erna och bygger sedan de Zeus-uppdrag som samordnaren lägger här. Ett sådant uppdrag anmäler sitt skrivområde, även inom en annan parts område (regeln om anmälan i uppdrag). Cursor har ingen samordnings- eller driftroll, får inga nycklar till Zeus, skriver inte i Zeus databas (repo-filer inom ett anmält uppdrag går bra) och mergar bara Polymorphic; Claude publicerar och driftsätter Cursors Zeus-arbete efter granskning. Varje cursor/-gren ska ha en rad under uppdrag med byggare cursor och just sin gren; PR-provet fäller en cursor/-gren utan raden. Att arbetet håller sig inom uppdraget avgör granskaren.",
+    "Varje part (claude, codex, cursor) får ha minst 3–5 egna öppna PR:er samtidigt i stället för ett gemensamt tak (Tobias 2026-11-21). Samordnarens tillämpning, som Tobias kan ändra: ingen part stänger eller parkerar en annan parts PR för att göra plats."
   ],
   "migrationer": [
     {
@@ -743,7 +744,7 @@
       "kedjesteg": "undantag (Byggkö-sync)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #967 öppen (rebase efter #968). Anmält: docs/projekt/polymorphic/README.md och docs/zeus/RESERVATIONER.json. Väntar ny fristående GODKÄNN på Exact efter tip-flytt.",
+      "lage": "Stängd/supersedad (Guide-tsconfig #982 + Fabric-ssrf #984 på main).",
       "gren": "cursor/polymorphic-byggko-xray-done-f85c",
       "pr": 967
     },
@@ -756,6 +757,16 @@
       "lage": "Mergad #968 (4c16006a).",
       "gren": "cursor/polymorphic-vault-harden-bc8c",
       "pr": 968
+    },
+    {
+      "id": "driftrapport-per-pr-20261121",
+      "vad": "Driftrapporten (scripts/pr_drift_report.py) behandlar vid pull_request_target bara händelsens egen PR (GITHUB_EVENT_PATH, fail-closed) och hoppar över edited utan basändring, så att GITHUB_TOKEN inte tar slut (403 i publish/rapportera/kvitto sedan 2026-11-21). workflow_run och workflow_dispatch går fortfarande igenom alla öppna PR. Workflowet ändras inte.",
+      "kedjesteg": "undantag (drift / API-gräns för GITHUB_TOKEN)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Byggd lokalt på grenen, ingen PR ännu. Skrivområdet: scripts/pr_drift_report.py, tests/test_pr_drift_report.py, scripts/zeus_drift_godkand.py och tests/test_zeus_drift_godkand.py (klassarens tempkatalog städas vid processens slut; 1554 kvarlämnade zeus-klassare-* fyllde /tmp) och den här filen. Återstår: granskning på exakt slutversion, grön CI, merge.",
+      "gren": "claude/driftrapport-per-pr",
+      "pr": null
     },
     {
       "id": "polymorphic-e2e-launcher-20261121",
@@ -778,14 +789,54 @@
       "pr": 972
     },
     {
+      "id": "vaxel-familjer-per-klass-20261121",
+      "vad": "Växeln spår 2 (M1–M3): minst två valbara modellfamiljer per klass, för hälsoärendena \"för få familjer\" (klassa, koda-liten, koda-stor). Responses-adaptern för gpt-6.1-sol, routningsdata och kontrollprov i Deno-proven. Ingen publicering och ingen drift: Claude publicerar Växeln från main efter granskning.",
+      "kedjesteg": "M1–M3 (spår 2) och steg 3a i utredningen 2026-11-20",
+      "byggare": "cursor",
+      "granskare": "claude eller fristående granskare från en annan leverantör",
+      "lage": "Lagt 2026-11-21 av samordnaren efter Tobias \"Claude bestämmer löpande\". Startar när Cursors öppna Polymorphic-PR:er är slutförda. Anmält: supabase/functions/vaxel/**, supabase/functions/_shared/vertex.ts och tests/vaxel*.",
+      "gren": "cursor/vaxel-familjer",
+      "pr": null
+    },
+    {
       "id": "polymorphic-drift-guard-20261121",
       "vad": "Drift Guard on IntegrationFabric.dispatchOutbox (400/422→DRIFT_DETECTED, 401/403→AUTH_REQUIRED) + smoke:drift-guard. Ingen Zeus-Supabase-drift.",
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #970 (rebase efter #972). Anmält: docs/projekt/polymorphic/** + docs/zeus/RESERVATIONER.json.",
+      "lage": "Mergad #970 (675fbd64).",
       "gren": "cursor/polymorphic-drift-guard-427e",
       "pr": 970
+    },
+    {
+      "id": "polymorphic-guide-tsconfig-20261121",
+      "vad": "Guide §3 tsconfig.json + build:server/typecheck; fix strict TS i src/client-app/demo. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic CURSOR_MASTER_BUILD_GUIDE §3)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #982 (488e59e2).",
+      "gren": "cursor/polymorphic-guide-tsconfig-092a",
+      "pr": 982
+    },
+    {
+      "id": "polymorphic-fabric-ssrf-20261121",
+      "vad": "Fabric live-fetch SSRF gate: http/https only, block private/link-local/metadata IPs + DNS check, optional POLY_FABRIC_FETCH_HOSTS, redirect:error; smoke:fabric-ssrf. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Mergad #984 (85d646ed).",
+      "gren": "cursor/polymorphic-fabric-ssrf-e4c9",
+      "pr": 984
+    },
+    {
+      "id": "polymorphic-byggko-ssrf-done-20261121",
+      "vad": "Byggkö/Läge-sync: markera Fabric-ssrf (#984) gjort efter merge. Ingen kod-/driftsändring.",
+      "kedjesteg": "undantag (Byggkö-sync)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #986. Anmält: README + RESERVATIONER.",
+      "gren": "cursor/polymorphic-byggko-ssrf-done-092a",
+      "pr": 986
     }
   ]
 }
