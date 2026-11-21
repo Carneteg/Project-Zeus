@@ -420,7 +420,7 @@ Deno.test("Qodo #638: tool_choice none eller auto utan verktyg räknas inte som 
   // Mutation: varje tool_choice räknas som verktyg (rättelsen i cce3601a).
   const allaTc: typeof toOpenAIChat = (r, m, p) =>
     p === "openai" && r.tool_choice !== undefined && !(Array.isArray(r.tools) && r.tools.length)
-      ? { orsak: `${m} tar inte verktyg i Chat Completions (kräver OpenAI:s Responses API, som växeln saknar)` }
+      ? { orsak: `${m} tar inte verktyg i Chat Completions (kräver OpenAI:s Responses API)` }
       : toOpenAIChat(r, m, p);
   assert(provaToolChoice(allaTc).some((x) => x.includes("tool_choice none")));
   // Mutation: tool_choice skickas även utan verktyg.

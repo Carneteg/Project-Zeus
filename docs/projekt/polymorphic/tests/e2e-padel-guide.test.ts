@@ -12,6 +12,7 @@ import type { AddressInfo } from "node:net";
 import WebSocket from "ws";
 import { createPolymorphicServer } from "../src/server";
 import type { DNAPatch } from "../src/schema/dna-schema";
+import { signWebhook } from "../src/runtime-server/outbox";
 
 async function mintSession(base: string, persona: string): Promise<string> {
   const res = await fetch(`${base}/workspaces/ws_demo/sessions/demo`, {
@@ -376,20 +377,49 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
 
   it("8. Webhook Virtual @Node Federation projicerar extern data", async () => {
     const sid = await mintSession(baseUrl, "admin");
-    const res = await fetch(`${baseUrl}/workspaces/ws_demo/webhooks/bridge_fortnox_mcp`, {
-      method: "POST",
-      headers: authHeaders(sid),
-      body: JSON.stringify({
-        externalId: "ext_99",
-        mappedEntityId: "ent_booking",
-        fieldMap: {
-          prop_court_type: "court",
-          prop_total_price: "amount",
-          prop_status: "state",
-        },
-        payload: { court: "Outdoor", amount: 550, state: "Confirmed" },
-      }),
+    const webhookSecret = "e2e-fortnox-webhook-secret";
+    const connect = await fetch(
+      `${baseUrl}/workspaces/ws_demo/integrations/connect`,
+      {
+        method: "POST",
+        headers: authHeaders(sid),
+        body: JSON.stringify({
+          bridgeId: "bridge_fortnox_mcp",
+          endpointUrl: "http://127.0.0.1/mcp",
+          protocol: "MCP_HTTP",
+          authType: "NONE",
+          grantedScopes: [],
+          rawToken: webhookSecret,
+        }),
+      },
+    );
+    assert.equal(connect.status, 200, "connect webhook secret");
+
+    const body = JSON.stringify({
+      externalId: "ext_99",
+      mappedEntityId: "ent_booking",
+      fieldMap: {
+        prop_court_type: "court",
+        prop_total_price: "amount",
+        prop_status: "state",
+      },
+      payload: { court: "Outdoor", amount: 550, state: "Confirmed" },
     });
+    const ts = new Date().toISOString();
+    const nonce = "e2e-wh-n1";
+    const res = await fetch(
+      `${baseUrl}/workspaces/ws_demo/webhooks/bridge_fortnox_mcp`,
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-poly-timestamp": ts,
+          "x-poly-nonce": nonce,
+          "x-poly-signature": signWebhook(webhookSecret, ts, nonce, body),
+        },
+        body,
+      },
+    );
     assert.equal(res.status, 200);
 
     const adminView = (await (

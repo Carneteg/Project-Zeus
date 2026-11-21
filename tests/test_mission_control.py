@@ -10,7 +10,7 @@ test-v3-design.cjs inte kan mäta:
   * prefers-reduced-motion: inga animationer alls på Hem och i Beslutskön, och all text finns kvar;
   * mobil (390 px): ingen horisontell rullning, även i Ekonomi och Portfölj (O9);
   * O9 (#496): Beslutsköns detaljlåda öppnas, visar frågan och stängs med Esc; Hem och Ekonomi
-    har mätraden, och count-up slutar på det lästa värdet.
+    har mätraden, på Hem under Under huven, och count-up slutar på det lästa värdet.
 """
 import unittest
 
@@ -87,6 +87,12 @@ class MissionControl(unittest.TestCase):
         # Portföljens mätrad prövas i test-v3-o9.cjs; provdatan här har inga board_projects.
         for url in (HEM, EKONOMI):
             p, fel = self._sida(url, "dark")
+            if url == HEM:
+                detaljer = p.locator("details").filter(has=p.get_by_text("Under huven", exact=True))
+                self.assertIsNone(detaljer.get_attribute("open"))
+                self.assertFalse(detaljer.get_by_role("region", name="Nyckeltal").is_visible())
+                detaljer.get_by_text("Under huven", exact=True).click()
+                self.assertTrue(detaljer.get_by_role("region", name="Nyckeltal").is_visible())
             self.assertGreaterEqual(p.locator(".matrad .mat").count(), 3, f"{url}: mätraden finns")
             p.wait_for_timeout(800)
             for el in p.query_selector_all("[data-mc-tal][data-mc-varde]:not([data-mc-varde=''])"):

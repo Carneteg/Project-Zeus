@@ -2,6 +2,18 @@
 
 # Lessons ledger
 
+2026-11-21, Växeln Responses (Cursor, steg 3a): OpenAI gpt-6.1-sol/astra/terra
+med verktyg går via /v1/responses (toOpenAIResponses), inte Chat Completions.
+OPENAI_CHAT_VERKTYG och zeus_utredning_verktygskompatibel (266) hålls synkade och
+listar bara gpt-6-luna tills Claude landar en uppföljningsmigration; annars faller
+tests/test_utredning_tool_parity_266.py. Ranking/hälsa "för få familjer" blir
+grön först efter den migrationen + färskt kvitto. store=false på Responses kräver
+include reasoning.encrypted_content och opakt block openai_responses_item i
+content så reasoning rundturas; incomplete/max_output_tokens ger stop_reason
+max_tokens även om function_call finns (projektbygge hoppar verktyg vid
+max_tokens); failed/cancelled → fel/502, aldrig klar/200.
+
+
 2026-11-21, PR-tak upphävt (Tobias): "Tar bort regeln att du max får ha 3 PR".
 Högst-3-taket per projekt gäller inte längre. Fortsätt öppna parallella
 Polymorphic-PR:er under CI-väntan. C-listade styrfiler som speglar beslutet
