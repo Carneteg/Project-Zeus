@@ -18,7 +18,7 @@ MVP byggs **inte** i Hercules.
 ## Läge
 
 - **P1–P13 + Demo Lab + N1–N4** (#917) + **G1/G2/G3-scaffold** (#926) på main
-- **G2 harden/discovery/UI** (#930–#932) + **master guide** (#933) + **guide-align + padel-E2E** (#936) + **Gatekeeper** (#941/#944/#945/#952) + **DeltaPatchBox CLARIFYING** (#948) + **Lens `/ws`** (#946) + **Surreal** (#949) + **PolicyEngine** (#953) + **X-Ray telemetry** (#954) + **launcher** (#956) + **Pulse-wire** (#955) + **Pulse-transition** (#959) + **XRay-outbox** (#958) + **Confirm-pulse** (#964) på main; denna gren: guide `src/client/*` facades + Dockerfile (#962)
+- **G2 harden/discovery/UI** (#930–#932) + **master guide** (#933) + **guide-align + padel-E2E** (#936) + **Gatekeeper** (#941/#944/#945/#952) + **DeltaPatchBox CLARIFYING** (#948) + **Lens `/ws`** (#946) + **Surreal** (#949) + **PolicyEngine** (#953) + **X-Ray telemetry** (#954) + **launcher** (#956) + **Pulse-wire** (#955) + **Pulse-transition** (#959) + **XRay-outbox** (#958) + **Confirm-pulse** (#964) + **Client-facades** (#962) på main; denna gren: Vault-harden (#968)
 - **G1:** PCS-Public 0.1, replay, JCS, cost ledger, sessions, graph-store adapter, AT/ST-harness (22 pass) — `reports/G1-exit-2026-11-20.md`
 - **Hosted:** `npm run start:hosted` (`POLY_DURABLE=memory` för process-CAS); första publika publicering = BK-B
 - **G2:** `npm run g2:dogfood` — `reports/G2-dogfood-2026-11-20.md`
@@ -57,7 +57,8 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 | Pulse-transition | PulseOrchestrator on `/api/state/transition` | gjort (#959) |
 | XRay-outbox | Client X-Ray shows `/api/xray` outboxLog + last bridge | gjort (#958) |
 | Confirm-pulse | Padel Confirm STATE_TRANSITION pulse + e2e bridgeResults | gjort (#964) |
-| Client-facades | Guide `src/client/*` facades + Dockerfile/local CI | pågår (#962) |
+| Client-facades | Guide `src/client/*` facades + Dockerfile/local CI | gjort (#962) |
+| Vault-harden | IntegrationAuthVault smoke + fail-closed env key | pågår (#968) |
 
 ## Kör lokalt
 
@@ -81,7 +82,9 @@ npm run g2:pack
 npm run g3:stage-smoke
 npm run build:client   # optional → hosted /app/
 npm run smoke:lens-ws   # WebSocket /ws
+npm run smoke:hosted-auth  # SessionStore persona + CORS
 npm run smoke:pulse-apply
+npm run smoke:vault    # IntegrationAuthVault AES-GCM + env-only key
 npm test               # 8 padel E2E incl. /ws
 npm run e2e:smoke
 npm run smoke:durable-file
@@ -91,6 +94,11 @@ Hosted: `/` shell, `/app/` React-client om `dist-client` finns. PCS verify + par
 
 `POLY_LLM_API_KEY` optional — utan nyckel används heuristic/mock Gatekeeper-envelopes
 (simulerad badge). Med nyckel: structured HTTP-klient, fail-closed vid transport-/JSON-fel.
+
+Hosted auth: mint `POST /workspaces/ws_demo/sessions/demo` then send `Authorization: Bearer <sessionId>`
+(or `sessionId` query for EventSource/WS). Persona comes from SessionStore only — `x-persona` is ignored.
+`POLY_FABRIC_ALLOW_FETCH` defaults fail-closed; `POLY_CORS_ORIGINS` never `*`.
+Admin demo seat mint: first process seat only unless `POLY_DEMO_ALLOW_ADMIN_MINT=1`. Time-machine restore / genesis / DNA patch / integrations are admin-seat only; state-transition and MCP list/read use the same persona row filter as lens.
 
 ## DNA-baslinje
 
