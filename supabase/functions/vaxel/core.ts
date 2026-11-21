@@ -972,9 +972,12 @@ export function openaiRequestUsesTools(request: Record<string, unknown>): boolea
 
 /** true när historiken redan har opaka Responses-items (reasoning) som måste rundturas via /v1/responses. */
 export function openaiRequestHasResponsesItems(request: Record<string, unknown>): boolean {
-  for (const m of (request.messages ?? []) as { content?: unknown }[]) {
+  const messages = request.messages;
+  if (!Array.isArray(messages)) return false;
+  for (const m of messages as { content?: unknown }[]) {
+    if (!m) continue;
     for (const b of blocks(m.content)) {
-      if (b.type === "openai_responses_item") return true;
+      if (b?.type === "openai_responses_item") return true;
     }
   }
   return false;
