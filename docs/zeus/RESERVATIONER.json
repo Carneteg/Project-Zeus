@@ -848,9 +848,9 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic CURSOR_MASTER_BUILD_GUIDE §6 AT-19)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Öppen på denna gren. Anmält: docs/projekt/polymorphic/** + RESERVATIONER.",
+      "lage": "Öppen PR #997. Exact tip 1da25d04. Väntar GODKÄNN + grön CI.",
       "gren": "cursor/polymorphic-outbox-at19-66c0",
-      "pr": null
+      "pr": 997
     }
   ]
 }
