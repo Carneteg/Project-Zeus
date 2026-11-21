@@ -9,14 +9,23 @@ export async function ensureDemoSession(
   persona = "admin",
 ): Promise<string> {
   if (cached && cached.persona === persona) return cached.sessionId;
-  const res = await fetch(`${apiBase}/workspaces/ws_demo/sessions/demo`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ persona }),
-  });
-  if (!res.ok) throw new Error(`session mint failed: ${res.status}`);
-  const body = (await res.json()) as { principal: { sessionId: string } };
-  cached = { sessionId: body.principal.sessionId, persona };
+  const tryMint = async (seat: string) => {
+    const res = await fetch(`${apiBase}/workspaces/ws_demo/sessions/demo`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ persona: seat }),
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { principal: { sessionId: string } };
+    return { sessionId: body.principal.sessionId, persona: seat };
+  };
+  let minted = await tryMint(persona);
+  // Hosting: admin mint may be locked after the first process seat — fall back.
+  if (!minted && persona === "admin") {
+    minted = await tryMint("kund_a");
+  }
+  if (!minted) throw new Error(`session mint failed for ${persona}`);
+  cached = minted;
   return cached.sessionId;
 }
 

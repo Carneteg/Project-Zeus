@@ -96,6 +96,7 @@ Hosted: `/` shell, `/app/` React-client om `dist-client` finns. PCS verify + par
 Hosted auth: mint `POST /workspaces/ws_demo/sessions/demo` then send `Authorization: Bearer <sessionId>`
 (or `sessionId` query for EventSource/WS). Persona comes from SessionStore only — `x-persona` is ignored.
 `POLY_FABRIC_ALLOW_FETCH` defaults fail-closed; `POLY_CORS_ORIGINS` never `*`.
+Admin demo seat mint: first process seat only unless `POLY_DEMO_ALLOW_ADMIN_MINT=1`. Time-machine restore / genesis / DNA patch / integrations are admin-seat only; state-transition and MCP list/read use the same persona row filter as lens.
 
 ## DNA-baslinje
 

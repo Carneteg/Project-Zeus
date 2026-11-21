@@ -35,8 +35,22 @@ const SEAT_SPECS: Record<
   },
 };
 
+export class DemoSeatDeniedError extends Error {
+  readonly code = "CAPABILITY_DENIED";
+  constructor(message: string) {
+    super(message);
+    this.name = "DemoSeatDeniedError";
+  }
+}
+
+function envAllowsAdminMint(): boolean {
+  return (process.env.POLY_DEMO_ALLOW_ADMIN_MINT ?? "").trim() === "1";
+}
+
 export class SessionStore {
   private sessions = new Map<string, Principal>();
+  /** Open admin mint count this process (Hosting: at most one unless env unlock). */
+  private adminMints = 0;
 
   issue(partial: Omit<Principal, "sessionId" | "streamGeneration"> & {
     sessionId?: string;
@@ -63,8 +77,19 @@ export class SessionStore {
     return this.sessions.delete(sessionId);
   }
 
-  /** Issue a pre-authorized demo seat. Persona is server-chosen, never client-spoofed later. */
+  /**
+   * Issue a pre-authorized demo seat.
+   * Admin mint: unlocked with POLY_DEMO_ALLOW_ADMIN_MINT=1, else first process mint only.
+   */
   bootstrapDemoSeat(seat: DemoSeatKey = "admin"): Principal {
+    if (seat === "admin") {
+      if (!envAllowsAdminMint() && this.adminMints >= 1) {
+        throw new DemoSeatDeniedError(
+          "Admin demo seat mint locked (set POLY_DEMO_ALLOW_ADMIN_MINT=1 for tests/local)",
+        );
+      }
+      this.adminMints += 1;
+    }
     const spec = SEAT_SPECS[seat] ?? SEAT_SPECS.admin;
     return this.issue({
       subject: spec.subject,
@@ -89,10 +114,18 @@ export class SessionStore {
   /**
    * Switch an existing authenticated session to another demo seat (AT-23).
    * Same sessionId; streamGeneration bumps. Rights do not accumulate.
+   * Switch into admin requires unlock env or an already-admin session.
    */
   switchDemoSeat(sessionId: string, seat: DemoSeatKey): Principal | undefined {
     const current = this.sessions.get(sessionId);
     if (!current) return undefined;
+    const currentPersona = String(current.memberships[0]?.persona ?? "");
+    const alreadyAdmin = currentPersona.toLowerCase() === "admin";
+    if (seat === "admin" && !alreadyAdmin && !envAllowsAdminMint()) {
+      throw new DemoSeatDeniedError(
+        "Cannot switch to admin demo seat without POLY_DEMO_ALLOW_ADMIN_MINT=1",
+      );
+    }
     const spec = SEAT_SPECS[seat] ?? SEAT_SPECS.admin;
     const next: Principal = {
       subject: spec.subject,

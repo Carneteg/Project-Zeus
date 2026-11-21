@@ -17,7 +17,7 @@ import { CostLedger } from "../runtime-server/cost-ledger";
 import { PcsPublic } from "../pcs/pcs-public";
 import { OfferBook } from "../g3/offers";
 import { PartnerIntake } from "../g3/partner-intake";
-import { SessionStore } from "../auth/session-store";
+import { DemoSeatDeniedError, SessionStore } from "../auth/session-store";
 import {
   IntegrationAuthVault,
   IntegrationFabric,
@@ -31,6 +31,7 @@ import { attachLensWebSocket, type LensWsHub } from "./lens-ws";
 import {
   asDemoPersonaKey,
   corsHeaderFields,
+  requireAdminSeat,
   requireSession,
   type DemoPersonaKey,
 } from "./request-auth";
@@ -212,6 +213,24 @@ function requireMutationAuth(
   return auth.persona;
 }
 
+function requireAdminMutationAuth(
+  ctx: ApiContext,
+  req: IncomingMessage,
+  res: ServerResponse,
+): DemoPersonaKey | null {
+  const auth = requireSession(ctx, req);
+  if (!auth.ok) {
+    send(res, auth.status, auth.body, req);
+    return null;
+  }
+  const denied = requireAdminSeat(auth);
+  if (denied) {
+    send(res, denied.status, denied.body, req);
+    return null;
+  }
+  return auth.persona;
+}
+
 export function createHttpServer(ctx: ApiContext, port = 8787) {
   let lensHub: LensWsHub | null = null;
   const server = createServer(async (req, res) => {
@@ -281,7 +300,8 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       const ws = ctx.workspaceId;
 
       if (url.pathname === `/workspaces/${ws}/intent-sessions` && method === "POST") {
-        if (!requireMutationAuth(ctx, req, res)) return;
+        // Intent sessions can mutate DNA proposals — admin seat only.
+        if (!requireAdminMutationAuth(ctx, req, res)) return;
         const raw = await readBody(req);
         const parsed = raw ? JSON.parse(raw) : {};
         const body =
@@ -368,7 +388,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
 
       if (url.pathname === `/workspaces/${ws}/integrations/discover-mcp` && method === "POST") {
         // Live fetch only when POLY_FABRIC_ALLOW_FETCH=1 (fail-closed otherwise).
-        if (!requireMutationAuth(ctx, req, res)) return;
+        if (!requireAdminMutationAuth(ctx, req, res)) return;
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
         const capabilities = await ctx.fabric.discoverMcpCapabilities(
@@ -380,7 +400,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/integrations/connect` && method === "POST") {
-        if (!requireMutationAuth(ctx, req, res)) return;
+        if (!requireAdminMutationAuth(ctx, req, res)) return;
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
         ctx.vault.saveConnection(
@@ -407,7 +427,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           new RegExp(`^/workspaces/${ws}/webhooks/([^/]+)$`),
         );
         if (wh && method === "POST") {
-          if (!requireMutationAuth(ctx, req, res)) return;
+          if (!requireAdminMutationAuth(ctx, req, res)) return;
           const raw = await readBody(req);
           const body = raw ? JSON.parse(raw) : {};
           const vnode = ctx.fabric.projectExternalToVirtualNode({
@@ -484,7 +504,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/durable/checkpoint` && method === "POST") {
-        if (!requireMutationAuth(ctx, req, res)) return;
+        if (!requireAdminMutationAuth(ctx, req, res)) return;
         const current = ctx.durable.load();
         const next = ctx.durable.save(
           {
@@ -594,23 +614,40 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       if (url.pathname === `/workspaces/${ws}/sessions/demo` && method === "POST") {
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
-        const seat = asDemoPersonaKey(String(body.persona ?? "admin"));
-        const principal = ctx.sessions.bootstrapDemoSeat(seat);
-        reply(200, {
-          principal,
-          persona: seat,
-          note: "Server-issued demo seat; persona bound to SessionStore (not production authn).",
-        });
+        // Default kund_a on Hosting (admin mint locked unless env / first process seat).
+        const seat = asDemoPersonaKey(String(body.persona ?? "kund_a"));
+        try {
+          const principal = ctx.sessions.bootstrapDemoSeat(seat);
+          reply(200, {
+            principal,
+            persona: seat,
+            note: "Server-issued demo seat; persona bound to SessionStore (not production authn).",
+          });
+        } catch (err) {
+          if (err instanceof DemoSeatDeniedError) {
+            reply(403, { error: { code: err.code, message: err.message } });
+            return;
+          }
+          throw err;
+        }
         return;
       }
 
       if (url.pathname === `/workspaces/${ws}/sessions/demo-admin` && method === "POST") {
-        const principal = ctx.sessions.bootstrapDemoSeat("admin");
-        reply(200, {
-          principal,
-          persona: "admin",
-          note: "Server-issued demo session; not a production authn.",
-        });
+        try {
+          const principal = ctx.sessions.bootstrapDemoSeat("admin");
+          reply(200, {
+            principal,
+            persona: "admin",
+            note: "Server-issued demo session; not a production authn.",
+          });
+        } catch (err) {
+          if (err instanceof DemoSeatDeniedError) {
+            reply(403, { error: { code: err.code, message: err.message } });
+            return;
+          }
+          throw err;
+        }
         return;
       }
 
@@ -623,16 +660,24 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
         const seat = asDemoPersonaKey(String(body.persona ?? ""));
-        const principal = ctx.sessions.switchDemoSeat(auth.sessionId, seat);
-        if (!principal) {
-          reply(401, { error: { code: "AUTH_REQUIRED", message: "Unknown session" } });
-          return;
+        try {
+          const principal = ctx.sessions.switchDemoSeat(auth.sessionId, seat);
+          if (!principal) {
+            reply(401, { error: { code: "AUTH_REQUIRED", message: "Unknown session" } });
+            return;
+          }
+          reply(200, {
+            principal,
+            persona: seat,
+            note: "AT-23 demo seat switch; streamGeneration bumped; rights do not accumulate.",
+          });
+        } catch (err) {
+          if (err instanceof DemoSeatDeniedError) {
+            reply(403, { error: { code: err.code, message: err.message } });
+            return;
+          }
+          throw err;
         }
-        reply(200, {
-          principal,
-          persona: seat,
-          note: "AT-23 demo seat switch; streamGeneration bumped; rights do not accumulate.",
-        });
         return;
       }
 

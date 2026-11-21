@@ -30,7 +30,11 @@ import {
   type Principal as GuidePolicyPrincipal,
 } from "../auth/policy-engine";
 import type { ApiContext } from "./http-api";
-import { corsHeaderFields, requireSession } from "./request-auth";
+import {
+  corsHeaderFields,
+  requireAdminSeat,
+  requireSession,
+} from "./request-auth";
 
 const guideGatekeeper = createEnvGatekeeper();
 
@@ -246,6 +250,12 @@ export async function handleGuideRoutes(args: {
 
   // Guide aliases (also under /workspaces/:ws/…)
   if (url.pathname === "/api/intent" && method === "POST") {
+    // Genesis / forceSetDna — admin seat only (shared demo DNA).
+    const denied = requireAdminSeat(auth);
+    if (denied) {
+      send(res, denied.status, denied.body);
+      return true;
+    }
     const raw = await readBody(req);
     const body = raw ? JSON.parse(raw) : {};
     const locked = Boolean(ctx.plane.getActiveRevision().dna.metadata.genesisLocked);
@@ -396,6 +406,11 @@ export async function handleGuideRoutes(args: {
       url.pathname === "/api/patch/propose") &&
     method === "POST"
   ) {
+    const denied = requireAdminSeat(auth);
+    if (denied) {
+      send(res, denied.status, denied.body);
+      return true;
+    }
     const raw = await readBody(req);
     const body = raw ? JSON.parse(raw) : {};
     const rev = ctx.plane.getActiveRevision();
@@ -466,6 +481,11 @@ export async function handleGuideRoutes(args: {
       url.pathname === "/api/patch/commit") &&
     method === "POST"
   ) {
+    const denied = requireAdminSeat(auth);
+    if (denied) {
+      send(res, denied.status, denied.body);
+      return true;
+    }
     const raw = await readBody(req);
     const body = raw ? JSON.parse(raw) : {};
     const patch = body?.patch as DNAPatch | undefined;
@@ -646,6 +666,11 @@ export async function handleGuideRoutes(args: {
       send(res, 404, { error: { code: "OBJECT_NOT_FOUND" } });
       return true;
     }
+    // Same row-level filter as lens queries (default-deny).
+    if (!authorizeNode(ctx, persona, node.id, node.entityId)) {
+      send(res, 403, { error: { code: "CAPABILITY_DENIED" } });
+      return true;
+    }
     const dna = ctx.plane.getActiveRevision().dna;
     const sm = dna.stateMachines.find((m) => m.id === String(body.stateMachineId ?? ""));
     if (!sm) {
@@ -745,6 +770,12 @@ export async function handleGuideRoutes(args: {
       url.pathname === "/api/time-machine/restore") &&
     method === "POST"
   ) {
+    // Shared DNA rollback — admin seat only (Hosting security).
+    const denied = requireAdminSeat(auth);
+    if (denied) {
+      send(res, denied.status, denied.body);
+      return true;
+    }
     const raw = await readBody(req);
     const body = raw ? JSON.parse(raw) : {};
     const revision = Number(body.revision ?? 1);

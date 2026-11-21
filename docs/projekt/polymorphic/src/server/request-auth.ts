@@ -41,6 +41,28 @@ export type AuthFail = {
   body: { error: { code: string; message: string } };
 };
 
+/** Admin-only demo ops (restore, genesis, DNA patch commit, etc.). */
+export function requireAdminSeat(auth: AuthOk): AuthFail | null {
+  if (auth.persona !== "admin") {
+    return {
+      ok: false,
+      status: 403,
+      body: {
+        error: {
+          code: "CAPABILITY_DENIED",
+          message: "Admin demo seat required for this operation",
+        },
+      },
+    };
+  }
+  return null;
+}
+
+/** Hosted default: admin mint locked unless POLY_DEMO_ALLOW_ADMIN_MINT=1. */
+export function adminMintAllowed(): boolean {
+  return (process.env.POLY_DEMO_ALLOW_ADMIN_MINT ?? "").trim() === "1";
+}
+
 /**
  * Resolve authenticated demo principal. Fail closed without session.
  * Token from Authorization Bearer, or `sessionId` query (EventSource cannot set headers).

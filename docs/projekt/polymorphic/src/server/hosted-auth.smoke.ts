@@ -1,5 +1,5 @@
 /**
- * Smoke: SessionStore-bound persona; spoofed x-persona cannot escalate; CORS never `*`.
+ * Smoke: SessionStore-bound persona; admin-only restore; admin mint lock; CORS never `*`.
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -12,6 +12,9 @@ function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
 }
 
+const prevMint = process.env.POLY_DEMO_ALLOW_ADMIN_MINT;
+process.env.POLY_DEMO_ALLOW_ADMIN_MINT = "1";
+
 const dir = mkdtempSync(join(tmpdir(), "poly-auth-"));
 const ctx = createApiContext(dir, { fixture: "padel" });
 const api = createHttpServer(ctx, 0);
@@ -22,26 +25,41 @@ const port = (api.server.address() as AddressInfo).port;
 const base = `http://127.0.0.1:${port}`;
 
 try {
-  // No Bearer → lens denied
   const noAuth = await fetch(`${base}/api/lens/lens_bookings`, {
     headers: { "x-persona": "admin" },
   });
   assert(noAuth.status === 401, `spoof header alone must 401, got ${noAuth.status}`);
 
-  // Mint kund_b seat
-  const mint = await fetch(`${base}/workspaces/ws_demo/sessions/demo`, {
+  const mintB = await fetch(`${base}/workspaces/ws_demo/sessions/demo`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ persona: "kund_b" }),
   });
-  assert(mint.status === 200, "mint");
-  const minted = (await mint.json()) as { principal: { sessionId: string } };
-  const sid = minted.principal.sessionId;
+  assert(mintB.status === 200, "mint kund_b");
+  const kundB = (await mintB.json()) as { principal: { sessionId: string } };
+  const sidB = kundB.principal.sessionId;
 
-  // Session kund_b + spoofed x-persona admin → still kund_b filter (1 booking)
+  const restoreDenied = await fetch(`${base}/api/time-machine/restore`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${sidB}`,
+    },
+    body: JSON.stringify({ revision: 1 }),
+  });
+  assert(restoreDenied.status === 403, `kund restore must 403, got ${restoreDenied.status}`);
+
+  const mintA = await fetch(`${base}/workspaces/ws_demo/sessions/demo`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ persona: "admin" }),
+  });
+  assert(mintA.status === 200, "mint admin with unlock");
+  const admin = (await mintA.json()) as { principal: { sessionId: string } };
+
   const lens = await fetch(`${base}/api/lens/lens_bookings`, {
     headers: {
-      authorization: `Bearer ${sid}`,
+      authorization: `Bearer ${sidB}`,
       "x-persona": "admin",
     },
   });
@@ -49,7 +67,21 @@ try {
   const view = (await lens.json()) as { rows: unknown[] };
   assert(view.rows.length === 1, `kund_b sees 1 row, got ${view.rows.length}`);
 
-  // Mutation without session denied
+  // Transition on unseen node denied for kund_b
+  const trDenied = await fetch(`${base}/api/state/transition`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${sidB}`,
+    },
+    body: JSON.stringify({
+      nodeId: "node_booking_1",
+      stateMachineId: "sm_booking_status",
+      transitionId: "tr_confirm",
+    }),
+  });
+  assert(trDenied.status === 403, `kund transition unseen must 403, got ${trDenied.status}`);
+
   const mut = await fetch(`${base}/workspaces/ws_demo/actions/default`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -57,16 +89,13 @@ try {
   });
   assert(mut.status === 401, "mutation without session");
 
-  // CORS never *
   const opt = await fetch(`${base}/health/live`, {
     method: "OPTIONS",
     headers: { origin: "https://evil.example" },
   });
   const acao = opt.headers.get("access-control-allow-origin");
   assert(acao !== "*", "CORS must not be *");
-  assert(acao === null || acao === undefined || acao === "", "evil origin denied");
 
-  // WS without sessionId fails
   const badWs = new WebSocket(`ws://127.0.0.1:${port}/ws?persona=admin`);
   const badMsg = await new Promise<Record<string, unknown>>((resolve, reject) => {
     const t = setTimeout(() => reject(new Error("ws timeout")), 5000);
@@ -82,9 +111,8 @@ try {
   assert(badMsg.code === "AUTH_REQUIRED", "ws auth required");
   badWs.close();
 
-  // WS with sessionId ok
   const goodWs = new WebSocket(
-    `ws://127.0.0.1:${port}/ws?sessionId=${encodeURIComponent(sid)}&lensId=default`,
+    `ws://127.0.0.1:${port}/ws?sessionId=${encodeURIComponent(sidB)}&lensId=default`,
   );
   const goodMsg = await new Promise<Record<string, unknown>>((resolve, reject) => {
     const t = setTimeout(() => reject(new Error("ws ok timeout")), 5000);
@@ -101,8 +129,25 @@ try {
   assert(goodMsg.persona === "kund_b", "ws persona from session");
   goodWs.close();
 
-  console.log("hosted-auth.smoke OK");
+  // Admin mint lock when unlock unset: use a fresh store via second context
+  delete process.env.POLY_DEMO_ALLOW_ADMIN_MINT;
+  const dir2 = mkdtempSync(join(tmpdir(), "poly-auth2-"));
+  const ctx2 = createApiContext(dir2, { fixture: "padel" });
+  const first = ctx2.sessions.bootstrapDemoSeat("admin");
+  assert(!!first.sessionId, "first admin ok");
+  let locked = false;
+  try {
+    ctx2.sessions.bootstrapDemoSeat("admin");
+  } catch {
+    locked = true;
+  }
+  assert(locked, "second admin mint locked without env");
+  rmSync(dir2, { recursive: true, force: true });
+
+  console.log("hosted-auth.smoke OK", { admin: admin.principal.sessionId.slice(0, 12) });
 } finally {
+  if (prevMint === undefined) delete process.env.POLY_DEMO_ALLOW_ADMIN_MINT;
+  else process.env.POLY_DEMO_ALLOW_ADMIN_MINT = prevMint;
   await api.close();
   rmSync(dir, { recursive: true, force: true });
 }

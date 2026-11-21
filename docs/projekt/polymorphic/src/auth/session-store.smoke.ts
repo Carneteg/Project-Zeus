@@ -1,9 +1,10 @@
-import { SessionStore } from "./session-store";
+import { DemoSeatDeniedError, SessionStore } from "./session-store";
 
 function assert(c: boolean, m: string) {
   if (!c) throw new Error(m);
 }
 
+process.env.POLY_DEMO_ALLOW_ADMIN_MINT = "1";
 const store = new SessionStore();
 const admin = store.bootstrapDemoAdmin();
 assert(admin.sessionId.startsWith("sess_"), "session id");
@@ -22,4 +23,16 @@ assert(switched?.sessionId === kundB.sessionId, "same session id");
 assert(store.get("missing") === undefined, "miss");
 assert(store.revoke(admin.sessionId) === true, "revoke");
 assert(store.get(admin.sessionId) === undefined, "gone");
+
+delete process.env.POLY_DEMO_ALLOW_ADMIN_MINT;
+const locked = new SessionStore();
+locked.bootstrapDemoSeat("admin");
+let denied = false;
+try {
+  locked.bootstrapDemoSeat("admin");
+} catch (e) {
+  denied = e instanceof DemoSeatDeniedError;
+}
+assert(denied, "second admin mint denied without unlock");
+
 console.log("session-store.smoke OK");
