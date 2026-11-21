@@ -768,7 +768,7 @@
       "kedjesteg": "M1–M3 (spår 2) och steg 3a i utredningen 2026-11-20",
       "byggare": "cursor",
       "granskare": "claude eller fristående granskare från en annan leverantör",
-      "lage": "PR #991: Responses-adapter (gpt-6.1-sol/astra/terra) + Deno-kontrollprov. OPENAI_CHAT_VERKTYG/266 oförändrad (paritet). Ranking/hälsa kräver Claudes uppföljningsmigration för verktygskompatibel. Anmält: supabase/functions/vaxel/** och en lektionsrad i docs/LESSONS.md.",
+      "lage": "Mergad #991 (8f45290b). Ranking/hälsa kräver Claudes uppföljningsmigration (oförändrat från PR-not).",
       "gren": "cursor/vaxel-familjer-934a",
       "pr": 991
     },
@@ -838,7 +838,7 @@
       "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #989 (rebase efter #993). Anmält: docs/projekt/polymorphic/** + RESERVATIONER.",
+      "lage": "Mergad #989 (abab7323).",
       "gren": "cursor/polymorphic-fabric-dns-pin-092a",
       "pr": 989
     }
