@@ -7,13 +7,17 @@
     "dev": "vite --host 127.0.0.1 --port 5173",
     "dev:client": "vite --config vite.client.config.ts",
     "dev:api": "tsx src/server/http-api.ts",
+    "dev:server": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
     "start:hosted": "tsx src/server/hosted.ts",
+    "smoke:launcher": "tsx src/server.smoke.ts",
     "build": "vite build",
     "build:client": "vite build --config vite.client.config.ts",
     "preview": "vite preview --host 127.0.0.1 --port 5173",
     "smoke:api": "tsx src/server/http-api.smoke.ts",
     "smoke:durable": "tsx src/runtime-server/durable-store.smoke.ts",
     "smoke:llm": "tsx src/gateway/llm-provider.smoke.ts",
+    "smoke:structured-llm": "tsx src/gateway/structured-llm.smoke.ts",
     "g1:harness": "tsx src/g1/at-st-harness.ts",
     "g1:replay-smoke": "tsx src/pcs/pcs-replay.smoke.ts",
     "g2:dogfood": "tsx src/g2/dogfood-cli.ts",
@@ -28,9 +32,12 @@
     "smoke:durable-file": "bash scripts/durable-file-smoke.sh",
     "smoke:session": "tsx src/auth/session-store.smoke.ts",
     "smoke:graph-store": "tsx src/runtime-server/graph-store-adapter.smoke.ts",
+    "smoke:surreal": "tsx src/runtime-server/graph-store-adapter.smoke.ts",
     "g3:stage-http-smoke": "tsx src/g3/partner-stage-http.smoke.ts",
     "smoke:guide-align": "tsx src/runtime-server/guide-align.smoke.ts",
     "smoke:gatekeeper": "tsx src/runtime-server/gatekeeper-gateway.smoke.ts",
+    "smoke:policy-engine": "tsx src/auth/policy-engine.smoke.ts",
+    "smoke:lens-ws": "tsx src/server/lens-ws.smoke.ts",
     "test": "tsx --test tests/e2e-padel-guide.test.ts",
     "e2e:padel": "tsx --test tests/e2e-padel-guide.test.ts"
   },
@@ -40,11 +47,13 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "typescript": "^5.6.3",
-    "vite": "^5.4.11"
+    "vite": "^5.4.11",
+    "ws": "^8.23.0"
   },
   "devDependencies": {
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
+    "@types/ws": "^8.18.2",
     "tsx": "^4.19.2"
   }
 }

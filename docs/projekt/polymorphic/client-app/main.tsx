@@ -28,7 +28,7 @@ function App() {
   const [genesisLocked, setGenesisLocked] = useState(true);
   const [xrayOpen, setXrayOpen] = useState(true);
   const [pending, start] = useTransition();
-  const { state: stream, switchPersona, updateNodeProperty } =
+  const { state: stream, switchPersona, updateNodeProperty, mergeTelemetry } =
     usePolymorphicStream({ apiBaseUrl: API, initialPersona: "admin" });
 
   async function call(path: string, init?: RequestInit) {
@@ -96,8 +96,13 @@ function App() {
         apiBase={API}
         genesisLocked={genesisLocked}
         onProjected={() => setGenesisLocked(true)}
+        onTelemetry={mergeTelemetry}
       />
-      <DeltaPatchBox apiBase={API} workspaceId={WS} />
+      <DeltaPatchBox
+        apiBase={API}
+        workspaceId={WS}
+        onTelemetry={mergeTelemetry}
+      />
 
       <PolymorphicEngine
         projection={stream.projection}

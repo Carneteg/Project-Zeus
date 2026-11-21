@@ -3,7 +3,7 @@
  * Patch propose/commit, lens persona filter, node update, transition, xray, restore.
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { DNAPatch, Id } from "../schema/dna-schema";
+import type { DNAPatch, DNAWorkspace, Id } from "../schema/dna-schema";
 import { LensQueryService } from "../runtime-server/lens-query";
 import { applyStateTransition } from "../runtime-server/state-machine";
 import { MOCK_BADGE } from "../runtime-server/outbox";
@@ -19,26 +19,69 @@ import {
   padelClarifyEnvelope,
   readyEnvelope,
 } from "./single-genesis";
-import { createDefaultGatekeeper } from "../runtime-server/gatekeeper-gateway";
+import { createEnvGatekeeper } from "../gateway/structured-llm";
+import {
+  PolicyEngine,
+  type LiveEdge,
+  type LiveNode,
+  type Principal as GuidePolicyPrincipal,
+} from "../auth/policy-engine";
 import type { ApiContext } from "./http-api";
 
-const guideGatekeeper = createDefaultGatekeeper();
+const guideGatekeeper = createEnvGatekeeper();
 
 type Send = (res: ServerResponse, status: number, body: unknown) => void;
 type ReadBody = (req: IncomingMessage) => Promise<string>;
 
-const PERSONA_SUBJECT: Record<string, string> = {
+export const PERSONA_SUBJECT: Record<string, string> = {
   admin: "node_user_admin",
   kund_a: "node_user_kund_a",
   kund_b: "node_user_kund_b",
 };
 
-function personaKey(req: IncomingMessage): string {
-  const raw = String(req.headers["x-persona"] ?? "admin").toLowerCase();
-  return PERSONA_SUBJECT[raw] ? raw : "admin";
+export function normalizePersona(raw: string): string {
+  const key = String(raw ?? "admin").toLowerCase();
+  return PERSONA_SUBJECT[key] ? key : "admin";
 }
 
-function authorizeNode(
+function errorPayload(err: unknown): { code: string; message: string } {
+  const code =
+    err && typeof err === "object" && "code" in err
+      ? String((err as { code: unknown }).code)
+      : "LLM_UNAVAILABLE";
+  const message =
+    err instanceof Error
+      ? err.message
+      : err && typeof err === "object" && "message" in err
+        ? String((err as { message: unknown }).message)
+        : String(err);
+  return { code, message };
+}
+
+function personaKey(req: IncomingMessage): string {
+  return normalizePersona(String(req.headers["x-persona"] ?? "admin"));
+}
+
+function personaToGuidePrincipal(persona: string): GuidePolicyPrincipal {
+  const subject = PERSONA_SUBJECT[persona] as Id | undefined;
+  if (persona === "admin") {
+    return {
+      userId: "u_admin",
+      roleIds: ["role_admin"],
+      actorNodeId: subject,
+      streamGeneration: 1,
+    };
+  }
+  return {
+    userId: `u_${persona}`,
+    roleIds: ["role_customer"],
+    actorNodeId: subject,
+    streamGeneration: 1,
+  };
+}
+
+/** Beachhead default-deny (persona ↔ Made) when DNA has no policies for the entity. */
+function authorizeNodeBeachhead(
   ctx: ApiContext,
   persona: string,
   nodeId: Id,
@@ -50,6 +93,89 @@ function authorizeNode(
   if (entityId === "ent_user") return nodeId === subject;
   if (entityId !== "ent_booking") return false;
   return ctx.graph.edgesFrom(subject, "Made").some((e) => e.toNodeId === nodeId);
+}
+
+/** Cache PolicyEngine per DNA object (immutable after lock/forceSet). */
+const policyEngineCache = new WeakMap<object, PolicyEngine>();
+
+function policyEngineFor(dna: DNAWorkspace): PolicyEngine {
+  let engine = policyEngineCache.get(dna);
+  if (!engine) {
+    engine = new PolicyEngine(dna);
+    policyEngineCache.set(dna, engine);
+  }
+  return engine;
+}
+
+function mapLiveEdges(ctx: ApiContext): LiveEdge[] {
+  return ctx.graph.listEdges().map((e) => ({
+    id: e.id,
+    edgeDefinitionId: e.edgeDefinitionId,
+    relation: e.relation,
+    fromNodeId: e.fromNodeId,
+    toNodeId: e.toNodeId,
+  }));
+}
+
+/**
+ * Build a per-request authorizer so PolicyEngine + edge map are created once
+ * for a whole lens query (avoids O(N·E) remapping per node).
+ */
+export function createNodeAuthorizer(
+  ctx: ApiContext,
+  persona: string,
+): (nodeId: Id, entityId: Id) => boolean {
+  const dna = ctx.plane.getActiveRevision().dna;
+  const policies = dna.policies ?? [];
+  if (policies.length === 0) {
+    return (nodeId, entityId) =>
+      authorizeNodeBeachhead(ctx, persona, nodeId, entityId);
+  }
+
+  let engine: PolicyEngine;
+  let edges: LiveEdge[];
+  let principal: GuidePolicyPrincipal;
+  try {
+    engine = policyEngineFor(dna);
+    edges = mapLiveEdges(ctx);
+    principal = personaToGuidePrincipal(persona);
+  } catch {
+    return (nodeId, entityId) =>
+      authorizeNodeBeachhead(ctx, persona, nodeId, entityId);
+  }
+
+  return (nodeId, entityId) => {
+    const entityPolicies = policies.filter((p) => p.entityId === entityId);
+    if (entityPolicies.length === 0) {
+      return authorizeNodeBeachhead(ctx, persona, nodeId, entityId);
+    }
+    const node = ctx.graph.getNode(nodeId);
+    if (!node) return false;
+    try {
+      const live: LiveNode = {
+        id: node.id,
+        entityId: node.entityId,
+        provenance: node.provenance === "runtime" ? "runtime" : "seed",
+        properties: { ...(node.properties as Record<Id, unknown>) },
+      };
+      return engine.filterReadableNodes(principal, [live], edges).length > 0;
+    } catch {
+      return authorizeNodeBeachhead(ctx, persona, nodeId, entityId);
+    }
+  };
+}
+
+/**
+ * Default-deny node filter shared by HTTP lens routes and `/ws`.
+ * Prefer `createNodeAuthorizer` inside multi-node lens queries.
+ */
+export function authorizeNode(
+  ctx: ApiContext,
+  persona: string,
+  nodeId: Id,
+  entityId: Id,
+): boolean {
+  return createNodeAuthorizer(ctx, persona)(nodeId, entityId);
 }
 
 export function seedPadelGraph(ctx: ApiContext): void {
@@ -80,8 +206,10 @@ export async function handleGuideRoutes(args: {
   res: ServerResponse;
   send: Send;
   readBody: ReadBody;
+  /** Optional Lens `/ws` hub broadcast after graph/DNA mutations. */
+  onLensChange?: (reason: string) => void;
 }): Promise<boolean> {
-  const { ctx, url, method, req, res, send, readBody } = args;
+  const { ctx, url, method, req, res, send, readBody, onLensChange } = args;
   const ws = ctx.workspaceId;
   const persona = personaKey(req);
 
@@ -140,24 +268,19 @@ export async function handleGuideRoutes(args: {
       const lockedDna = lockDna(usePadel ? PADEL_DNA_V1 : envelope.dnaWorkspace);
       ctx.plane.forceSetDna(lockedDna, 1);
       if (usePadel) seedPadelGraph(ctx);
+      onLensChange?.("GENESIS_READY");
       send(res, 200, {
         envelope: readyEnvelope(lockedDna, prompt),
         telemetry: telemetry ?? emptyTelemetry(),
       });
       return true;
     } catch (err) {
-      const code =
-        err && typeof err === "object" && "code" in err
-          ? String((err as { code: string }).code)
-          : "LLM_UNAVAILABLE";
-      send(res, 502, {
-        error: { code, message: err instanceof Error ? err.message : String(err) },
-      });
+      send(res, 502, { error: errorPayload(err) });
       return true;
     }
   }
 
-  // SSE stand-in for guide WebSocket lens stream (no `ws` dependency)
+  // SSE lens stream (kept alongside WebSocket `/ws`)
   if (
     (url.pathname === `/workspaces/${ws}/stream` || url.pathname === "/api/stream") &&
     method === "GET"
@@ -175,8 +298,9 @@ export async function handleGuideRoutes(args: {
     const lens = dna.lenses[0];
     const pushLens = (p: string, gen: number) => {
       if (!lens) return;
+      const allow = createNodeAuthorizer(ctx, p);
       const svc = new LensQueryService(ctx.graph, (node) =>
-        authorizeNode(ctx, p, node.id, node.entityId),
+        allow(node.id, node.entityId),
       );
       const view = svc.query({
         lens,
@@ -254,28 +378,65 @@ export async function handleGuideRoutes(args: {
     const body = raw ? JSON.parse(raw) : {};
     const rev = ctx.plane.getActiveRevision();
     const instruction = String(body.instruction ?? "");
-    const patch: DNAPatch =
-      body.patch ??
-      (instruction.toLowerCase().includes("regn")
-        ? rainDiscountPatch(rev.revision)
-        : rainDiscountPatch(rev.revision));
-    const live: Record<string, number> = {};
-    for (const n of ctx.graph.listNodes()) {
-      live[n.entityId] = (live[n.entityId] ?? 0) + 1;
+    try {
+      const { envelope, telemetry } = await guideGatekeeper.negotiateDeltaPatch(
+        instruction,
+        rev.dna,
+        rev.revision,
+        typeof body.clarificationAnswer === "string"
+          ? body.clarificationAnswer
+          : undefined,
+      );
+      if (envelope.status === "CLARIFYING") {
+        send(res, 200, {
+          status: "CLARIFYING",
+          explanationToUser: envelope.explanationToUser,
+          questions: envelope.questions,
+          telemetry,
+        });
+        return true;
+      }
+      if (envelope.status !== "PATCH_PROPOSAL" || !envelope.patch) {
+        send(res, 400, {
+          error: {
+            code: "DNA_SCHEMA_INVALID",
+            message: `Unexpected gatekeeper status for /api/patch/propose: ${
+              (envelope as { status?: string }).status ?? "missing"
+            }`,
+          },
+        });
+        return true;
+      }
+      // Explicit body.patch wins; else Gatekeeper patch (heuristik ger rain-pulse för "regn")
+      const patch: DNAPatch =
+        body.patch &&
+        typeof body.patch === "object" &&
+        !Array.isArray(body.patch)
+          ? (body.patch as DNAPatch)
+          : /regn|rain|rabatt/i.test(instruction)
+            ? rainDiscountPatch(rev.revision)
+            : envelope.patch;
+      const live: Record<string, number> = {};
+      for (const n of ctx.graph.listNodes()) {
+        live[n.entityId] = (live[n.entityId] ?? 0) + 1;
+      }
+      const preview = ctx.plane.createPreview(
+        body.requestId ?? `req_${Date.now()}`,
+        body.proposalId ?? `prop_${Date.now()}`,
+        patch,
+        live,
+      );
+      send(res, 200, {
+        status: "MIGRATION_PREVIEW",
+        explanationToUser: envelope.explanationToUser,
+        preview,
+        telemetry,
+      });
+      return true;
+    } catch (err) {
+      send(res, 502, { error: errorPayload(err) });
+      return true;
     }
-    const preview = ctx.plane.createPreview(
-      body.requestId ?? `req_${Date.now()}`,
-      body.proposalId ?? `prop_${Date.now()}`,
-      patch,
-      live,
-    );
-    send(res, 200, {
-      status: "MIGRATION_PREVIEW",
-      explanationToUser: "Lägger till regnrabatt-pulse (guide mock).",
-      preview,
-      telemetry: { tValidateMs: 0 },
-    });
-    return true;
   }
 
   if (
@@ -311,6 +472,7 @@ export async function handleGuideRoutes(args: {
       actor: persona,
       committedAt: result.committedAt,
     });
+    onLensChange?.("PATCH_COMMITTED");
     send(res, 200, result);
     return true;
   }
@@ -329,8 +491,9 @@ export async function handleGuideRoutes(args: {
         send(res, 404, { error: { code: "OBJECT_NOT_FOUND", message: "lens" } });
         return true;
       }
+      const allow = createNodeAuthorizer(ctx, persona);
       const svc = new LensQueryService(ctx.graph, (node) =>
-        authorizeNode(ctx, persona, node.id, node.entityId),
+        allow(node.id, node.entityId),
       );
       const view = svc.query({
         lens,
@@ -399,6 +562,7 @@ export async function handleGuideRoutes(args: {
       properties: nextProps,
       provenance: node.provenance,
     });
+    onLensChange?.("NODE_UPDATED");
     send(res, 200, { node: updated, bridgeResults });
     return true;
   }
@@ -442,6 +606,7 @@ export async function handleGuideRoutes(args: {
       },
       provenance: node.provenance,
     });
+    onLensChange?.("STATE_TRANSITION");
     send(res, 200, { node: updated, transition: result });
     return true;
   }
@@ -470,6 +635,7 @@ export async function handleGuideRoutes(args: {
         provenance: b1.provenance,
       });
     }
+    onLensChange?.("REVISION_RESTORED");
     send(res, 200, {
       restoredRevision: snap.revision,
       description: snap.patchId,

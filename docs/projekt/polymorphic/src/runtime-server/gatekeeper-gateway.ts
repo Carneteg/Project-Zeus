@@ -1,7 +1,9 @@
 /**
  * Guide §6 — Active Gatekeeper (CURSOR_MASTER_BUILD_GUIDE).
  * Zeus-adapted: deterministic HeuristicStructuredLLM when no live LLM;
- * never generates application source code — only GatekeeperEnvelope JSON.
+ * optional keyed StructuredHttpLlmClient via createStructuredLlmClient().
+ * Never generates application source code — only GatekeeperEnvelope JSON.
+ * Fail-closed / default-deny on malformed LLM payloads.
  */
 import type {
   DNAPatch,
@@ -71,11 +73,183 @@ Du är Systemarkitekten i Polymorphic AI Engine (Schema v2.0.0, Single-Genesis).
 Du genererar ALDRIG källkod (React, SQL, Python). Du returnerar ENDAST strikt JSON enligt GatekeeperEnvelope.
 
 REGLER (ICKE-UNDERGIVEN AI):
-1. Vid vag initial beställning: returnera CLARIFYING med 3-4 kryssfrågor mappade mot Atomer.
+1. Vid vag initial beställning eller tvetydig korrigering: returnera CLARIFYING med 3-4 kryssfrågor mappade mot Atomer (#Lens, !Pulse, StateMachine, Atom.Finance, Atom.Comms, Atom.Bridge).
 2. Efter besvarad preferensram: READY_TO_PROJECT med komplett DNAWorkspace (schemaVersion "2.0.0").
-3. Efter Genesis: PATCH_PROPOSAL med DNAPatch (exakt baseRevision).
+3. Efter Genesis: PATCH_PROPOSAL med DNAPatch (exakt baseRevision); aldrig READY_TO_PROJECT på delta.
 4. simulatedInDemo: true på Atom.Bridge utan live-anslutning.
 `;
+
+/** JSON Schema hint shared with keyed StructuredHttpLlmClient (guide tool_choice parity). */
+export const GATEKEEPER_ENVELOPE_INPUT_SCHEMA = {
+  type: "object",
+  properties: {
+    status: {
+      type: "string",
+      enum: ["CLARIFYING", "READY_TO_PROJECT", "PATCH_PROPOSAL"],
+    },
+    domainDetected: { type: "string" },
+    explanationToUser: { type: "string" },
+    questions: { type: "array", items: { type: "object" } },
+    dnaWorkspace: { type: "object" },
+    patch: { type: "object" },
+  },
+  required: ["status", "explanationToUser"],
+} as const;
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+function assertClarifyingQuestions(
+  questions: unknown,
+): ClarificationQuestion[] {
+  if (!Array.isArray(questions) || questions.length < 3 || questions.length > 4) {
+    throw new GatekeeperError(
+      "DNA_SCHEMA_INVALID",
+      "CLARIFYING requires 3–4 questions.",
+    );
+  }
+  const out: ClarificationQuestion[] = [];
+  for (const q of questions) {
+    if (!isRecord(q)) {
+      throw new GatekeeperError(
+        "DNA_SCHEMA_INVALID",
+        "CLARIFYING question must be an object.",
+      );
+    }
+    const id = q.id;
+    const question = q.question;
+    const mappedAtom = q.mappedAtom;
+    const options = q.options;
+    if (typeof id !== "string" || !id) {
+      throw new GatekeeperError(
+        "DNA_SCHEMA_INVALID",
+        "CLARIFYING question.id required.",
+      );
+    }
+    if (typeof question !== "string" || !question) {
+      throw new GatekeeperError(
+        "DNA_SCHEMA_INVALID",
+        "CLARIFYING question.question required.",
+      );
+    }
+    if (typeof mappedAtom !== "string" || !mappedAtom) {
+      throw new GatekeeperError(
+        "DNA_SCHEMA_INVALID",
+        "CLARIFYING question.mappedAtom required.",
+      );
+    }
+    if (
+      !Array.isArray(options) ||
+      options.length === 0 ||
+      !options.every((o) => typeof o === "string" && o.length > 0)
+    ) {
+      throw new GatekeeperError(
+        "DNA_SCHEMA_INVALID",
+        "CLARIFYING question.options must be a non-empty string array.",
+      );
+    }
+    out.push({
+      id,
+      question,
+      mappedAtom: mappedAtom as GatekeeperMappedAtom,
+      options,
+    });
+  }
+  return out;
+}
+
+/**
+ * Fail-closed structural parse of LLM JSON → GatekeeperEnvelope.
+ * Does not run SemanticCompiler (that stays in GatekeeperGateway).
+ */
+export function parseGatekeeperEnvelope(raw: unknown): GatekeeperEnvelope {
+  if (!isRecord(raw) || typeof raw.status !== "string") {
+    throw new GatekeeperError(
+      "DNA_SCHEMA_INVALID",
+      "Invalid or malformed GatekeeperEnvelope.",
+    );
+  }
+  const explanationToUser = raw.explanationToUser;
+  if (typeof explanationToUser !== "string" || !explanationToUser) {
+    throw new GatekeeperError(
+      "DNA_SCHEMA_INVALID",
+      "GatekeeperEnvelope.explanationToUser required.",
+    );
+  }
+
+  if (raw.status === "CLARIFYING") {
+    const domainDetected =
+      typeof raw.domainDetected === "string" ? raw.domainDetected : "Custom_Hybrid";
+    return {
+      status: "CLARIFYING",
+      domainDetected,
+      explanationToUser,
+      questions: assertClarifyingQuestions(raw.questions),
+    };
+  }
+
+  if (raw.status === "READY_TO_PROJECT") {
+    if (!isRecord(raw.dnaWorkspace)) {
+      throw new GatekeeperError(
+        "DNA_SCHEMA_INVALID",
+        "READY_TO_PROJECT response must contain dnaWorkspace.",
+      );
+    }
+    const domainDetected =
+      typeof raw.domainDetected === "string" ? raw.domainDetected : "Custom_Hybrid";
+    return {
+      status: "READY_TO_PROJECT",
+      domainDetected,
+      explanationToUser,
+      dnaWorkspace: raw.dnaWorkspace as unknown as DNAWorkspace,
+    };
+  }
+
+  if (raw.status === "PATCH_PROPOSAL") {
+    if (!isRecord(raw.patch)) {
+      throw new GatekeeperError(
+        "DNA_SCHEMA_INVALID",
+        "PATCH_PROPOSAL response must contain a patch.",
+      );
+    }
+    const patch = raw.patch;
+    if (typeof patch.schemaVersion !== "string" || !patch.schemaVersion) {
+      throw new GatekeeperError(
+        "DNA_SCHEMA_INVALID",
+        "PATCH_PROPOSAL.patch.schemaVersion required.",
+      );
+    }
+    if (typeof patch.patchId !== "string" || !patch.patchId) {
+      throw new GatekeeperError(
+        "DNA_SCHEMA_INVALID",
+        "PATCH_PROPOSAL.patch.patchId required.",
+      );
+    }
+    if (typeof patch.baseRevision !== "number" || !Number.isFinite(patch.baseRevision)) {
+      throw new GatekeeperError(
+        "DNA_SCHEMA_INVALID",
+        "PATCH_PROPOSAL.patch.baseRevision must be a number.",
+      );
+    }
+    if (!Array.isArray(patch.operations)) {
+      throw new GatekeeperError(
+        "DNA_SCHEMA_INVALID",
+        "PATCH_PROPOSAL.patch.operations must be an array.",
+      );
+    }
+    return {
+      status: "PATCH_PROPOSAL",
+      explanationToUser,
+      patch: patch as unknown as DNAPatch,
+    };
+  }
+
+  throw new GatekeeperError(
+    "DNA_SCHEMA_INVALID",
+    `Unexpected GatekeeperEnvelope status "${String(raw.status)}".`,
+  );
+}
 
 /** Minimal DNA that SemanticCompiler accepts (demo / heuristic READY path). */
 export function heuristicReadyDna(domain: DomainType): DNAWorkspace {
@@ -188,8 +362,76 @@ function needsClarify(
   return vague;
 }
 
+function defaultClarifyQuestions(): ClarificationQuestion[] {
+  return [
+    {
+      id: "q_actors",
+      question: "Vilka aktörer ska se olika vyer?",
+      mappedAtom: "#Lens",
+      options: ["Admin + kunder", "Bara admin", "Teamroller"],
+    },
+    {
+      id: "q_status",
+      question: "Behövs statusmaskin för livscykel?",
+      mappedAtom: "StateMachine",
+      options: ["Ja (Open→Done)", "Nej", "Ja med Cancel"],
+    },
+    {
+      id: "q_pulse",
+      question: "Automatiska regler vid händelser?",
+      mappedAtom: "!Pulse",
+      options: ["Ja", "Nej", "Senare"],
+    },
+    {
+      id: "q_bridge",
+      question: "Extern integration i demot?",
+      mappedAtom: "Atom.Bridge",
+      options: ["Simulerad MCP", "Ingen", "Webhook"],
+    },
+  ];
+}
+
+function defaultDeltaClarifyQuestions(): ClarificationQuestion[] {
+  return [
+    {
+      id: "q_delta_target",
+      question: "Vilken entitet eller egenskap ska ändras?",
+      mappedAtom: "#Lens",
+      options: ["Bokning/status", "Pris/betalning", "Annan"],
+    },
+    {
+      id: "q_delta_pulse",
+      question: "Ska ändringen vara en automatisk regel (!Pulse)?",
+      mappedAtom: "!Pulse",
+      options: ["Ja", "Nej", "Osäker"],
+    },
+    {
+      id: "q_delta_bridge",
+      question: "Ska extern integration påverkas?",
+      mappedAtom: "Atom.Bridge",
+      options: ["Simulerad MCP", "Ingen", "Senare"],
+    },
+  ];
+}
+
+function needsDeltaClarify(instruction: string, hasClarification: boolean): boolean {
+  if (hasClarification) return false;
+  const p = instruction.trim().toLowerCase();
+  if (!p) return true;
+  // Concrete heuristics keep demo/E2E green without guessing vague corrections
+  if (/regn|rain|rabatt|byt namn|rename|entity\.rename|pulse\.upsert/i.test(p)) {
+    return false;
+  }
+  if (p.length < 24) return true;
+  if (/\b(fixixa|ändra|gör|nåt|något|uppdatera|förbättra)\b/i.test(p) && p.length < 60) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * Deterministic StructuredLLM for demo/CI — no API key, 0 LOC generated.
+ * Full GatekeeperEnvelope parity (CLARIFYING / READY_TO_PROJECT / PATCH_PROPOSAL).
  */
 export class HeuristicStructuredLLM implements StructuredLLMClient {
   async completeJson<T>(params: {
@@ -203,16 +445,71 @@ export class HeuristicStructuredLLM implements StructuredLLMClient {
     if (/baseRevision|Korrigeringsinstruktion|Aktiv revision/i.test(text)) {
       const revMatch = text.match(/baseRevision\):\s*(\d+)/i);
       const baseRevision = revMatch ? Number(revMatch[1]) : 1;
+      const instruction =
+        text.match(/Korrigeringsinstruktion:\s*(.+)/)?.[1]?.trim() ?? text;
+      const hasClarification = /Användarens förtydligande:\s*\S+/i.test(text);
+      if (needsDeltaClarify(instruction, hasClarification)) {
+        const envelope: GatekeeperEnvelope = {
+          status: "CLARIFYING",
+          domainDetected: domain,
+          explanationToUser:
+            "Tvetydig korrigering. Preferensram krävs innan patch-förslag. Inga gissningar tillåts.",
+          questions: defaultDeltaClarifyQuestions(),
+        };
+        return envelope as T;
+      }
+      const rainish = /regn|rain|rabatt/i.test(text);
       const envelope: GatekeeperEnvelope = {
         status: "PATCH_PROPOSAL",
-        explanationToUser: "Föreslagen Delta-Patch (heuristik).",
+        explanationToUser: rainish
+          ? "Föreslagen Delta-Patch: regnrabatt-pulse (heuristik)."
+          : "Föreslagen Delta-Patch (heuristik).",
         patch: {
           schemaVersion: "2.0.0",
-          patchId: `patch_heur_${baseRevision}_${Date.now()}`,
+          patchId: rainish
+            ? "patch_rain_discount_01"
+            : `patch_heur_${baseRevision}_${Date.now()}`,
           baseRevision,
-          operations: [
-            { op: "entity.rename", entityId: "ent_item", newName: "ItemUpdated" },
-          ],
+          operations: rainish
+            ? [
+                {
+                  op: "pulse.upsert",
+                  value: {
+                    id: "pulse_rain_discount",
+                    name: "RainDiscountOutdoor30",
+                    trigger: {
+                      type: "NODE_UPDATED",
+                      targetEntityId: "ent_booking",
+                    },
+                    guards: [],
+                    mutations: [
+                      {
+                        targetPropertyId: "prop_total_price",
+                        operation: "SET",
+                        value: {
+                          kind: "literal",
+                          valueType: "Number",
+                          value: 280,
+                        },
+                      },
+                    ],
+                    emits: [
+                      {
+                        atom: "Atom.Bridge.Invoke",
+                        bridgeId: "bridge_fortnox_mcp",
+                        payload: {},
+                      },
+                    ],
+                  },
+                },
+              ]
+            : [
+                {
+                  op: "entity.rename",
+                  entityId: "ent_item",
+                  newName: "ItemUpdated",
+                },
+              ],
         },
       };
       return envelope as T;
@@ -238,32 +535,7 @@ export class HeuristicStructuredLLM implements StructuredLLMClient {
         domainDetected: domain,
         explanationToUser:
           "Preferensram krävs innan Genesis. Inga gissningar tillåts.",
-        questions: [
-          {
-            id: "q_actors",
-            question: "Vilka aktörer ska se olika vyer?",
-            mappedAtom: "#Lens",
-            options: ["Admin + kunder", "Bara admin", "Teamroller"],
-          },
-          {
-            id: "q_status",
-            question: "Behövs statusmaskin för livscykel?",
-            mappedAtom: "StateMachine",
-            options: ["Ja (Open→Done)", "Nej", "Ja med Cancel"],
-          },
-          {
-            id: "q_pulse",
-            question: "Automatiska regler vid händelser?",
-            mappedAtom: "!Pulse",
-            options: ["Ja", "Nej", "Senare"],
-          },
-          {
-            id: "q_bridge",
-            question: "Extern integration i demot?",
-            mappedAtom: "Atom.Bridge",
-            options: ["Simulerad MCP", "Ingen", "Webhook"],
-          },
-        ],
+        questions: defaultClarifyQuestions(),
       };
       return envelope as T;
     }
@@ -290,14 +562,15 @@ export class GatekeeperGateway {
       ? `Ursprunglig avsikt: ${userPrompt}\nBekräftade val från krav-checklista: ${JSON.stringify(answeredPreferences)}`
       : `Användarens avsikt (inga val bekräftade ännu): ${userPrompt}`;
 
-    let raw: GatekeeperEnvelope;
+    let llmRaw: unknown;
     try {
-      raw = await this.llm.completeJson<GatekeeperEnvelope>({
+      llmRaw = await this.llm.completeJson<unknown>({
         systemPrompt: ACTIVE_GATEKEEPER_SYSTEM_PROMPT,
         userPrompt: combinedPrompt,
         schemaName: "GatekeeperEnvelope",
       });
     } catch (err) {
+      if (err instanceof GatekeeperError) throw err;
       throw new GatekeeperError(
         "LLM_UNAVAILABLE",
         `LLM gateway failed: ${String(err)}`,
@@ -306,31 +579,20 @@ export class GatekeeperGateway {
     const tLlmMs = performance.now() - tLlmStart;
 
     const tValidateStart = performance.now();
-    if (!raw || typeof raw !== "object" || !("status" in raw)) {
+    let raw: GatekeeperEnvelope;
+    try {
+      raw = parseGatekeeperEnvelope(llmRaw);
+    } catch (err) {
+      if (err instanceof GatekeeperError) throw err;
       throw new GatekeeperError(
         "DNA_SCHEMA_INVALID",
-        "Invalid or malformed response structure from LLM.",
+        `Invalid or malformed response structure from LLM: ${String(err)}`,
       );
     }
 
     if (raw.status === "CLARIFYING") {
-      if (
-        !raw.questions ||
-        !Array.isArray(raw.questions) ||
-        raw.questions.length === 0
-      ) {
-        throw new GatekeeperError(
-          "DNA_SCHEMA_INVALID",
-          "CLARIFYING response must contain questions.",
-        );
-      }
+      // already validated by parseGatekeeperEnvelope
     } else if (raw.status === "READY_TO_PROJECT") {
-      if (!raw.dnaWorkspace) {
-        throw new GatekeeperError(
-          "DNA_SCHEMA_INVALID",
-          "READY_TO_PROJECT response must contain dnaWorkspace.",
-        );
-      }
       const compiled = SemanticCompiler.compile(raw.dnaWorkspace);
       if (!compiled.valid) {
         const first = compiled.issues[0] ?? {
@@ -345,7 +607,7 @@ export class GatekeeperGateway {
     } else {
       throw new GatekeeperError(
         "DNA_SCHEMA_INVALID",
-        `Unexpected status "${String((raw as { status?: string }).status)}" for initial intent negotiation.`,
+        `Unexpected status "${raw.status}" for initial intent negotiation.`,
       );
     }
 
@@ -388,14 +650,15 @@ export class GatekeeperGateway {
       clarificationAnswer ? `Användarens förtydligande: ${clarificationAnswer}` : "",
     ].join("\n");
 
-    let raw: GatekeeperEnvelope;
+    let llmRaw: unknown;
     try {
-      raw = await this.llm.completeJson<GatekeeperEnvelope>({
+      llmRaw = await this.llm.completeJson<unknown>({
         systemPrompt: ACTIVE_GATEKEEPER_SYSTEM_PROMPT,
         userPrompt: prompt,
         schemaName: "GatekeeperEnvelope",
       });
     } catch (err) {
+      if (err instanceof GatekeeperError) throw err;
       throw new GatekeeperError(
         "LLM_UNAVAILABLE",
         `LLM gateway failed: ${String(err)}`,
@@ -404,20 +667,18 @@ export class GatekeeperGateway {
     const tLlmMs = performance.now() - tLlmStart;
 
     const tValidateStart = performance.now();
-    if (!raw || typeof raw !== "object" || !("status" in raw)) {
+    let raw: GatekeeperEnvelope;
+    try {
+      raw = parseGatekeeperEnvelope(llmRaw);
+    } catch (err) {
+      if (err instanceof GatekeeperError) throw err;
       throw new GatekeeperError(
         "DNA_SCHEMA_INVALID",
-        "Invalid or malformed response structure from LLM.",
+        `Invalid or malformed response structure from LLM: ${String(err)}`,
       );
     }
 
     if (raw.status === "PATCH_PROPOSAL") {
-      if (!raw.patch || typeof raw.patch !== "object") {
-        throw new GatekeeperError(
-          "DNA_SCHEMA_INVALID",
-          "PATCH_PROPOSAL response must contain a patch.",
-        );
-      }
       if (raw.patch.baseRevision !== activeRevision) {
         throw new GatekeeperError(
           "STALE_BASE_REVISION",
@@ -432,7 +693,7 @@ export class GatekeeperGateway {
     } else if (raw.status !== "CLARIFYING") {
       throw new GatekeeperError(
         "DNA_SCHEMA_INVALID",
-        `Unexpected status "${String((raw as { status?: string }).status)}" for delta patch negotiation.`,
+        `Unexpected status "${(raw as { status?: string }).status}" for delta patch negotiation.`,
       );
     }
 
@@ -446,6 +707,9 @@ export class GatekeeperGateway {
   }
 }
 
-export function createDefaultGatekeeper(): GatekeeperGateway {
-  return new GatekeeperGateway(new HeuristicStructuredLLM());
+/** Heuristic-only gatekeeper (tests / explicit mock). Prefer createEnvGatekeeper for HTTP. */
+export function createDefaultGatekeeper(
+  llm: StructuredLLMClient = new HeuristicStructuredLLM(),
+): GatekeeperGateway {
+  return new GatekeeperGateway(llm);
 }

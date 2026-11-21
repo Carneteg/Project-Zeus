@@ -17,7 +17,8 @@ MVP byggs **inte** i Hercules.
 
 ## Läge
 
-- **P1–P13 + Demo Lab + N1–N4** (gren/PR #917) + **G1/G2/G3-scaffold** (denna gren)
+- **P1–P13 + Demo Lab + N1–N4** (#917) + **G1/G2/G3-scaffold** (#926) på main
+- **G2 harden/discovery/UI** (#930–#932) + **master guide** (#933) + **guide-align + padel-E2E** (#936) + **Gatekeeper** (#941/#944/#945/#952) + **DeltaPatchBox CLARIFYING** (#948) + **Lens `/ws`** (#946) + **PolicyEngine** (#953) + **X-Ray telemetry** (#954) på main; denna gren: guide `src/server.ts`/`src/index.ts` launcher facades (#956)
 - **G1:** PCS-Public 0.1, replay, JCS, cost ledger, sessions, graph-store adapter, AT/ST-harness (22 pass) — `reports/G1-exit-2026-11-20.md`
 - **Hosted:** `npm run start:hosted` (`POLY_DURABLE=memory` för process-CAS); första publika publicering = BK-B
 - **G2:** `npm run g2:dogfood` — `reports/G2-dogfood-2026-11-20.md`
@@ -38,9 +39,21 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 | G3 | Offers + payment intent (ingen avgift) | scaffold; betalning BK-C |
 | G2-harden | Demo Lab API-wire + forbidden-diff + cost-baseline + client-app | gjort (#930) |
 | G2-discovery | discovery-fill + partner stage HTTP + checkpoint | gjort (#931) |
-| G2-ui-polish | Demo Lab/hosted PCS verify + funnel + stage-http e2e | pågår (#932) |
-| Guide-align | Single-Genesis + MCP/Fabric HTTP + default lens | pågår |
-| Guide-padel-e2e | 8 padel-E2E + IntentBox/DeltaPatch + patch propose/commit | pågår |
+| G2-ui-polish | Demo Lab/hosted PCS verify + funnel + stage-http e2e | gjort (#932) |
+| Guide-align | Single-Genesis + MCP/Fabric HTTP + default lens | gjort (#936) |
+| Guide-padel-e2e | 8 padel-E2E + IntentBox/DeltaPatch + patch propose/commit | gjort (#936) |
+| Gatekeeper | Active Gatekeeper gateway (guide §6) | gjort (#941) |
+| Gatekeeper-wire | Wire Gatekeeper into `/api/intent` | gjort (#944) |
+| Gatekeeper-patch | Gatekeeper on `/api/patch/propose` | gjort (#945) |
+| Delta-clarify | DeltaPatchBox CLARIFYING + approve | gjort (#948) |
+| Lens-ws | WebSocket `/ws` live lens stream (SSE kept) | gjort (#946) |
+| Surreal | Non-prod SurrealDB graph-store adapter (fail-closed default) | gjort (#949) |
+| Guide-facades | `policy-engine.ts` + `patch-applier.ts` (guide §4–§5) | gjort (#951) |
+| Policy-wire | PolicyEngine in `authorizeNode` (lens HTTP+/ws) | gjort (#953) |
+| GK-LLM-parity | Full Gatekeeper envelope parity (structured LLM; mock-safe) | gjort (#952) |
+| XRay-telemetry | Intent/DeltaPatch → X-Ray ExecutionTelemetry | gjort (#954) |
+| Pulse-wire | PulseOrchestrator on `/api/node/update` + outbox/X-Ray | pågår (#955) |
+| Launcher | Guide `src/server.ts` + `src/index.ts` (+ `npm start`) | pågår (#956) |
 
 ## Kör lokalt
 
@@ -48,10 +61,13 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 cd docs/projekt/polymorphic
 npm install
 npm run smoke:durable && npm run smoke:llm && npm run smoke:api
+npm run smoke:graph-store   # Surreal live optional via POLY_SURREAL_URL
 npm run g1:harness
 npm run g3:offers-smoke
 npm run dev:api    # :8787
 npm run start:hosted  # 0.0.0.0, POLY_DURABLE=memory optional
+npm start          # guide entry → same as start:hosted (src/index.ts)
+npm run smoke:launcher
 npm run dev        # Demo Lab :5173
 npm run g2:dogfood -- --port 8787
 npm run g2:forbidden-diff -- --port 8787
@@ -60,13 +76,16 @@ npm run g2:discovery-fill -- --port 8787
 npm run g2:pack
 npm run g3:stage-smoke
 npm run build:client   # optional → hosted /app/
+npm run smoke:lens-ws   # WebSocket /ws
+npm test               # 8 padel E2E incl. /ws
 npm run e2e:smoke
 npm run smoke:durable-file
 ```
 
 Hosted: `/` shell, `/app/` React-client om `dist-client` finns. PCS verify + partner stage i UI.
 
-`POLY_LLM_API_KEY` optional — utan nyckel används mock (simulerad badge).
+`POLY_LLM_API_KEY` optional — utan nyckel används heuristic/mock Gatekeeper-envelopes
+(simulerad badge). Med nyckel: structured HTTP-klient, fail-closed vid transport-/JSON-fel.
 
 ## DNA-baslinje
 
