@@ -1,4 +1,4 @@
--- Kör mot en kastbar databas med 332, 337 och 343. Syntetisk reproduktion av Mingle #903.
+-- Kör mot en kastbar databas med 332, 337 och 345. Syntetisk reproduktion av Mingle #903.
 -- Sätt zeus.prov_krav_autonomi till '1' i samma psql-session för den strikta K2-grinden.
 begin;
 select set_config('zeus.moln_dispatch_av','1',true);

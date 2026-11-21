@@ -1,9 +1,9 @@
--- 344: K2. Byggbara startsteg ur det nekade uppdraget. Kräver 337 och 343.
-do $start344$
+-- 346: K2. Byggbara startsteg ur det nekade uppdraget. Kräver 337 och 345.
+do $start346$
 declare
   fn regprocedure := 'public.zeus_startprofil_332(uuid)'::regprocedure;
   fore text := (select prosrc from pg_catalog.pg_proc where oid=fn);
-  efter text := $profil344$
+  efter text := $profil346$
 declare m zeus_malprofil; a zeus_projektanalys;
   t agent_tasks;
   hinder zeus_baslinjehinder_arenden_337;
@@ -80,24 +80,24 @@ begin
  m.id:=t.id; m.project_id:=p; m.version:=mall; m.status:='utkast';
  m.profil:=framtid; m.gap:=gap; m.analys_id:=t.id;
  return m;
-end $profil344$;
+end $profil346$;
 begin
   if md5(fore) = 'efc498ff8831fbcca19d30889df79b05' then return; end if;
   if md5(fore) is distinct from '0adce1b0349ad21b7beff38e46dcb004' then
-    raise exception '344: okänd startprofil';
+    raise exception '346: okänd startprofil';
   end if;
   if to_regclass('public.zeus_baslinjehinder_arenden_337') is null
      or to_regprocedure('public.zeus_baslinjehinder_signatur_337()') is null
      or (select md5(prosrc) from pg_catalog.pg_proc
          where oid=to_regprocedure('public.zeus_kort_framtid_kontroll_332(jsonb,jsonb)'))
         is distinct from 'edfb9c4d15df321f9c0e779a41ec5a52' then
-    raise exception '344: kräver den granskade 337/343-kedjan';
+    raise exception '346: kräver den granskade 337/345-kedjan';
   end if;
   execute replace(pg_get_functiondef(fn), fore, efter);
 end
-$start344$;
+$start346$;
 
-create or replace function public.zeus_selftest_k2_344()
+create or replace function public.zeus_selftest_k2_346()
 returns table(test text, ok boolean, detalj text)
 language sql stable set search_path=public as $prov$
  select 'startprofil utan projekt stängd',
@@ -105,4 +105,4 @@ language sql stable set search_path=public as $prov$
   and not has_function_privilege('authenticated','public.zeus_startprofil_332(uuid)','execute')
   and not has_function_privilege('anon','public.zeus_startprofil_332(uuid)','execute'), null::text;
 $prov$;
-revoke all on function public.zeus_selftest_k2_344() from public,anon,authenticated,service_role;
+revoke all on function public.zeus_selftest_k2_346() from public,anon,authenticated,service_role;
