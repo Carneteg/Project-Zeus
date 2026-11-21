@@ -123,6 +123,14 @@
       "pr": 963,
       "syfte": "Rättning av 341 (Tobias 2026-11-20: \"Behåll 341, rätta med 344\"): zeus_fraga_giltighet.funktion och .efter från regprocedure till text, så att advisors unsupported_reg_types försvinner",
       "status": "i_drift"
+    },
+    {
+      "nummer": 348,
+      "agare": "claude",
+      "gren": "claude/nattprov-348",
+      "pr": null,
+      "syfte": "Rött i drift (R1-undantag): nattpasset 2026-11-21 är rött. zeus_selftest_kontrollprov_335 (del 7-17) och zeus_selftest_incidenter_261 (del 13, 269 följer) läser driftens kvitton och verkliga projekt; egna fixturer i de återrullade blocken gör dem oberoende av driftdata",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -654,6 +662,16 @@
       "lage": "Mergad #962 (da08c71a).",
       "gren": "cursor/polymorphic-client-facades-092a",
       "pr": 962
+    },
+    {
+      "id": "mig-348",
+      "vad": "Nattprovens fixturer, migration 348: zeus_selftest_kontrollprov_335 får egna skrivvägar i provet och zeus_selftest_incidenter_261 pausar de verkliga projekten före stoppvakten i del 9",
+      "kedjesteg": "undantag: rött i drift (nattpasset 2026-11-21 02:15 UTC)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Gren claude/nattprov-348. Skrivområdet: supabase/migrations/348_nattprov_fixturer_335_261.sql, supabase/rollback/348_nattprov_fixturer_335_261.sql, tests/db/nattprov_348.sh och tests/db/nattprov_348_fixtur.sql (348:s egna), scripts/isolerat_prov.py (SELFTEST_UPPSKJUTNA), tests/db/selftest.sh och supabase/migrations/STATUS.json (delade), de två nattproberna i docs/reviews/nightly-isolation-2026-11-15/ och testerna för listorna (anmälda här).",
+      "gren": "claude/nattprov-348",
+      "pr": null
     },
     {
       "id": "kommandobryggan-hem-fyra-block-20261121",
