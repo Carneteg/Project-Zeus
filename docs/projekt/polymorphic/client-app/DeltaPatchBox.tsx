@@ -59,7 +59,7 @@ export function DeltaPatchBox(props: {
         message?: string;
         error?: { code?: string; message?: string };
       };
-      if (body.telemetry) props.onTelemetry?.(body.telemetry);
+      if (body?.telemetry) props.onTelemetry?.(body.telemetry);
 
       if (!res.ok) {
         setOut(

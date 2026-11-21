@@ -54,7 +54,7 @@ export function IntentBox(props: {
         code?: string;
         message?: string;
       };
-      if (body.telemetry) props.onTelemetry?.(body.telemetry);
+      if (body?.telemetry) props.onTelemetry?.(body.telemetry);
       setOut(JSON.stringify({ status: res.status, body }, null, 2));
       if (!res.ok || !body.envelope) {
         throw new Error(`${body.code ?? "ERROR"}: ${body.message ?? res.status}`);
