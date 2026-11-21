@@ -45,7 +45,7 @@ check('available connection and an excluded writing selection are both visible',
  const h=s.api.mfHTML({},[route],[blocked]);
  assert.match(h,/Anslutningskort: zeus \/ vaxel: Tillgänglig efter kontrollprov/);
  assert.match(h,/Senaste sparade urval: Hoppades över · skriva/);
- assert.match(h,/Växeln hoppar över modellen efter det senaste misslyckade anropet/);
+ assert.match(h,/Vid det sparade urvalet hoppade Växeln över modellen/);
  s.ctx.maState.error=true;
  assert.match(s.api.mfHTML({},[route],[blocked]),/Anslutningskort: Okänd i utsnittet/);
 });
