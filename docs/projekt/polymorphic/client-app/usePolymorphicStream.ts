@@ -178,7 +178,7 @@ export function usePolymorphicStream(options: {
           ...prev,
           connected: true,
           transport: "sse",
-          persona: p,
+          persona: personaRef.current ?? prev.persona,
           error: null,
         }));
       es.onerror = () => setState((prev) => ({ ...prev, connected: false }));
