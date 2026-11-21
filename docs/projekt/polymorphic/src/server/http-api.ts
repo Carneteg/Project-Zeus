@@ -330,11 +330,13 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           return;
         }
         const requestId =
-          typeof body.requestId === "string" && body.requestId
-            ? body.requestId
+          typeof body.requestId === "string" && body.requestId.trim()
+            ? body.requestId.trim()
             : `req_${Date.now()}`;
         const sessionId =
-          typeof body.sessionId === "string" ? body.sessionId : undefined;
+          typeof body.sessionId === "string" && body.sessionId.trim()
+            ? body.sessionId.trim()
+            : undefined;
         const answers =
           body.answers &&
           typeof body.answers === "object" &&
@@ -356,7 +358,9 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           mode,
           input: String(body.input ?? ""),
           clientCapabilities: Array.isArray(body.clientCapabilities)
-            ? body.clientCapabilities.map(String)
+            ? body.clientCapabilities.filter(
+                (c): c is string => typeof c === "string",
+              )
             : ["dna:patch"],
           sessionId,
           answers,
