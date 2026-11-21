@@ -778,7 +778,7 @@
       "kedjesteg": "M1–M3 (spår 2) och steg 3a i utredningen 2026-11-20",
       "byggare": "cursor",
       "granskare": "claude eller fristående granskare från en annan leverantör",
-      "lage": "PR #991: Responses-adapter (gpt-6.1-sol/astra/terra) + Deno-kontrollprov. OPENAI_CHAT_VERKTYG/266 oförändrad (paritet). Ranking/hälsa kräver Claudes uppföljningsmigration för verktygskompatibel. Anmält: supabase/functions/vaxel/** och en lektionsrad i docs/LESSONS.md.",
+      "lage": "PR #991: Responses-adapter (gpt-6.1-sol/astra/terra) + Deno-kontrollprov. OPENAI_CHAT_VERKTYG/266 oförändrad (paritet). Ranking/hälsa kräver Claudes uppföljningsmigration för verktygskompatibel. Anmält: supabase/functions/vaxel/** och en lektionsrad i docs/LESSONS.md. Levererat: #991 mergad 2026-11-21 (8f45290b). Rättningen fortsätter i vaxel-991-rattning-20261121.",
       "gren": "cursor/vaxel-familjer-934a",
       "pr": 991
     },
@@ -858,17 +858,17 @@
       "kedjesteg": "M1–M3 (spår 2), följer upp #991",
       "byggare": "cursor",
       "granskare": "fristående granskare från en annan leverantör (supabase/functions/ står på C-listan)",
-      "lage": "Ej påbörjat. Utlåtandet står som kommentar i #991. Anmält: supabase/functions/vaxel/** och tests/vaxel*. Mergas av Claude eller Tobias enligt C-listan, inte av Cursor.",
+      "lage": "Ej påbörjat. Utlåtandet står som kommentar i #991. Anmält: supabase/functions/vaxel/** och tests/vaxel*. Mergas av Claude eller Tobias enligt C-listan, inte av Cursor. Tar över skrivområdet från vaxel-familjer-per-klass-20261121, som är levererad.",
       "gren": "cursor/vaxel-991-rattning",
       "pr": null
     },
     {
       "id": "moln-timeout-rokprov-20261121",
-      "vad": "343 L1: en molnkörning som hänger kan kosta upp till cirka 15,84 kr, eftersom GitHub-jobbet har timeout-minutes: 240 medan Zeus tidsgräns är zeus_moln_order_timeout_min (207). Sätt jobbets timeout så att den aldrig överstiger Zeus tidsgräns (till exempel från orderns timeout i dispatch-indata, med ett fast övre tak), med ett prov som läser workflowfilen.",
+      "vad": "343 L1 (granskningen av 414434a1, se PR #988): en molnkörning som hänger kan kosta upp till cirka 15,84 kr, eftersom GitHub-jobbet i zeus-project-build.yml har timeout-minutes: 240 medan Zeus tidsgräns är zeus_moln_order_timeout_min (207). Sätt jobbets timeout så att den aldrig överstiger Zeus tidsgräns (till exempel från orderns timeout i dispatch-indata, med ett fast övre tak), med ett prov som läser workflowfilen.",
       "kedjesteg": "K4 / steg 3d (rökprovet), uppföljning L1",
       "byggare": "cursor",
       "granskare": "fristående granskare från en annan leverantör (.github/ står på C-listan)",
-      "lage": "Ej påbörjat. Anmält: molnets workflow under .github/workflows/ och ett prov i tests/. Ingen drift och ingen SQL. Tobias mergar (C-listan).",
+      "lage": "Ej påbörjat. Anmält: .github/workflows/zeus-project-build.yml och ett prov i tests/. Ingen drift och ingen SQL. Tobias mergar (C-listan).",
       "gren": "cursor/moln-timeout-rokprov",
       "pr": null
     }
