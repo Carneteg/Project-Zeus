@@ -58,7 +58,9 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 | XRay-outbox | Client X-Ray shows `/api/xray` outboxLog + last bridge | gjort (#958) |
 | Confirm-pulse | Padel Confirm STATE_TRANSITION pulse + e2e bridgeResults | gjort (#964) |
 | Client-facades | Guide `src/client/*` facades + Dockerfile/local CI | gjort (#962) |
-| Vault-harden | IntegrationAuthVault smoke + fail-closed env key | pågår (#968) |
+| Vault-harden | IntegrationAuthVault smoke + fail-closed env key | gjort (#968) |
+| Guide-vite | Root `index.html` → `src/client/main.tsx` client build | pågår (#972) |
+| E2E-launcher | §9 e2e via `createPolymorphicServer` + `e2e-padel-demo.test.ts` | pågår (#977) |
 
 ## Kör lokalt
 

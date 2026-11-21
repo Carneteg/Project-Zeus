@@ -668,9 +668,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #968: ÄNDRA-fix — smoke:vault admin session+Bearer after #971 auth gate. Anmält: docs/projekt/polymorphic/** + docs/zeus/RESERVATIONER.json. Väntar fristående GODKÄNN på nytt Exact.",
+      "lage": "Mergad #968 (4c16006a).",
       "gren": "cursor/polymorphic-vault-harden-bc8c",
       "pr": 968
+    },
+    {
+      "id": "polymorphic-e2e-launcher-20261121",
+      "vad": "Guide §9: e2e boots createPolymorphicServer + tests/e2e-padel-demo.test.ts filkarta. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic CURSOR_MASTER_BUILD_GUIDE §9)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #977 (rebase efter #968). Anmält: docs/projekt/polymorphic/**.",
+      "gren": "cursor/polymorphic-e2e-launcher-092a",
+      "pr": 977
     }
   ]
 }

@@ -1,5 +1,6 @@
 /**
  * Guide §9 — 8 padel E2E scenarios, Zeus-adapted (node:http + WebSocket `/ws`).
+ * Boots via createPolymorphicServer (guide filkarta `src/server.ts`).
  * Scenario 3 covers HTTP persona filter, SSE stand-in, and live `/ws`.
  */
 import { describe, it, before, after } from "node:test";
@@ -9,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AddressInfo } from "node:net";
 import WebSocket from "ws";
-import { createApiContext, createHttpServer } from "../src/server/http-api";
+import { createPolymorphicServer } from "../src/server";
 import type { DNAPatch } from "../src/schema/dna-schema";
 
 async function mintSession(base: string, persona: string): Promise<string> {
@@ -39,8 +40,11 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
 
   before(async () => {
     const dir = mkdtempSync(join(tmpdir(), "poly-padel-"));
-    const ctx = createApiContext(dir, { fixture: "padel" });
-    const api = createHttpServer(ctx, 0);
+    const api = createPolymorphicServer({
+      port: 0,
+      dataDir: dir,
+      fixture: "padel",
+    });
     await new Promise<void>((resolve) => {
       api.server.listen(0, "127.0.0.1", () => resolve());
     });
@@ -52,8 +56,11 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
       );
 
     const dir2 = mkdtempSync(join(tmpdir(), "poly-empty-"));
-    const empty = createApiContext(dir2, { fixture: "empty" });
-    const api2 = createHttpServer(empty, 0);
+    const api2 = createPolymorphicServer({
+      port: 0,
+      dataDir: dir2,
+      fixture: "empty",
+    });
     await new Promise<void>((resolve) => {
       api2.server.listen(0, "127.0.0.1", () => resolve());
     });
