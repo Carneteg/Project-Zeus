@@ -1,0 +1,350 @@
+/**
+ * Guide §9 — 8 padel E2E scenarios, Zeus-adapted (node:http + WebSocket `/ws`).
+ * Scenario 3 covers HTTP persona filter, SSE stand-in, and live `/ws`.
+ */
+import { describe, it, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { AddressInfo } from "node:net";
+import WebSocket from "ws";
+import { createApiContext, createHttpServer } from "../src/server/http-api";
+import type { DNAPatch } from "../src/schema/dna-schema";
+
+describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
+  let baseUrl = "";
+  let closeServer: () => Promise<void>;
+  let emptyBase = "";
+  let closeEmpty: () => Promise<void>;
+
+  before(async () => {
+    const dir = mkdtempSync(join(tmpdir(), "poly-padel-"));
+    const ctx = createApiContext(dir, { fixture: "padel" });
+    const api = createHttpServer(ctx, 0);
+    await new Promise<void>((resolve) => {
+      api.server.listen(0, "127.0.0.1", () => resolve());
+    });
+    const port = (api.server.address() as AddressInfo).port;
+    baseUrl = `http://127.0.0.1:${port}`;
+    closeServer = () =>
+      new Promise((resolve, reject) =>
+        api.server.close((err) => (err ? reject(err) : resolve())),
+      );
+
+    const dir2 = mkdtempSync(join(tmpdir(), "poly-empty-"));
+    const empty = createApiContext(dir2, { fixture: "empty" });
+    const api2 = createHttpServer(empty, 0);
+    await new Promise<void>((resolve) => {
+      api2.server.listen(0, "127.0.0.1", () => resolve());
+    });
+    emptyBase = `http://127.0.0.1:${(api2.server.address() as AddressInfo).port}`;
+    closeEmpty = () =>
+      new Promise((resolve, reject) =>
+        api2.server.close((err) => (err ? reject(err) : resolve())),
+      );
+  });
+
+  after(async () => {
+    await closeServer();
+    await closeEmpty();
+  });
+
+  it("1. Active Gatekeeper blockerar vag prompt och returnerar CLARIFYING", async () => {
+    const res = await fetch(`${emptyBase}/api/intent`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ prompt: "Bygg ett bokningssystem för min padelhall" }),
+    });
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { envelope: { status: string } };
+    assert.equal(body.envelope.status, "CLARIFYING");
+  });
+
+  it("2. Bekräftade val skapar v1 och låser Single-Genesis", async () => {
+    const res = await fetch(`${emptyBase}/api/intent`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        prompt: "Bygg ett bokningssystem för min padelhall",
+        answeredPreferences: { q_lens: "Grid", q_pay: "Fortnox MCP", q_rules: "Ja" },
+      }),
+    });
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { envelope: { status: string } };
+    assert.equal(body.envelope.status, "READY_TO_PROJECT");
+
+    const second = await fetch(`${emptyBase}/api/intent`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ prompt: "Byt till ett CRM-system" }),
+    });
+    assert.equal(second.status, 409);
+  });
+
+  it("3. Persona Switcher filtrerar på servern via ~Edge (HTTP & WebSocket)", async () => {
+    const adminView = (await (
+      await fetch(`${baseUrl}/api/lens/lens_bookings`, {
+        headers: { "x-persona": "admin" },
+      })
+    ).json()) as { rows: unknown[] };
+    const kundAView = (await (
+      await fetch(`${baseUrl}/api/lens/lens_bookings`, {
+        headers: { "x-persona": "kund_a" },
+      })
+    ).json()) as { rows: unknown[] };
+    const kundBView = (await (
+      await fetch(`${baseUrl}/api/lens/lens_bookings`, {
+        headers: { "x-persona": "kund_b" },
+      })
+    ).json()) as { rows: unknown[] };
+
+    assert.equal(adminView.rows.length, 3);
+    assert.equal(kundAView.rows.length, 2);
+    assert.equal(kundBView.rows.length, 1);
+
+    // SSE persona switch (kept as stand-in / fallback)
+    const streamRes = await fetch(`${baseUrl}/api/stream`, {
+      headers: { "x-persona": "admin", accept: "text/event-stream" },
+    });
+    assert.equal(streamRes.status, 200);
+    const sse = await streamRes.text();
+    assert.ok(sse.includes("LENS_PROJECTION"), "sse projection");
+    assert.ok(sse.includes("CACHE_FLUSH_REQUIRED"), "sse flush");
+    assert.ok(sse.includes('"streamGeneration":2'), "generation bump");
+
+    // Live SSE (client reconnect): single persona, no demo flush
+    const liveRes = await fetch(`${baseUrl}/api/stream?live=1&persona=kund_b`, {
+      headers: { accept: "text/event-stream" },
+    });
+    assert.equal(liveRes.status, 200);
+    const liveReader = liveRes.body!.getReader();
+    const { value } = await liveReader.read();
+    await liveReader.cancel();
+    const liveChunk = new TextDecoder().decode(value);
+    assert.ok(liveChunk.includes("LENS_PROJECTION"), "live projection");
+    assert.ok(liveChunk.includes("kund_b"), "live persona");
+    assert.ok(!liveChunk.includes("CACHE_FLUSH_REQUIRED"), "no demo flush");
+
+    // Guide §7 WebSocket `/ws`
+    const port = Number(new URL(baseUrl).port);
+    const ws = new WebSocket(
+      `ws://127.0.0.1:${port}/ws?persona=admin&lensId=default`,
+    );
+    const messages: Array<Record<string, unknown>> = [];
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("ws timeout")), 5000);
+      ws.on("error", (err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+      ws.on("message", (data) => {
+        const parsed = JSON.parse(String(data)) as Record<string, unknown>;
+        messages.push(parsed);
+        if (messages.length === 1) {
+          ws.send(JSON.stringify({ type: "SWITCH_PERSONA", persona: "kund_a" }));
+        } else if (messages.length >= 3) {
+          clearTimeout(timer);
+          ws.close();
+          resolve();
+        }
+      });
+    });
+    assert.equal(messages[0]?.type, "LENS_PROJECTION");
+    assert.equal(
+      ((messages[0]?.projection as { rows: unknown[] })?.rows ?? []).length,
+      3,
+    );
+    assert.equal(messages[1]?.type, "CACHE_FLUSH_REQUIRED");
+    assert.equal(messages[1]?.streamGeneration, 2);
+    assert.equal(messages[2]?.type, "LENS_PROJECTION");
+    assert.equal(
+      ((messages[2]?.projection as { rows: unknown[] })?.rows ?? []).length,
+      2,
+    );
+
+    const snaps = (await (
+      await fetch(`${baseUrl}/api/time-machine/snapshots`)
+    ).json()) as { snapshots: Array<{ revision: number }> };
+    assert.ok(Array.isArray(snaps.snapshots));
+  });
+
+  it("4. StateMachine-vakt blockerar direkt SET men tillåter transition", async () => {
+    const blockedRes = await fetch(`${baseUrl}/api/node/update`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-persona": "admin" },
+      body: JSON.stringify({
+        nodeId: "node_booking_1",
+        propertyId: "prop_status",
+        value: "Confirmed",
+      }),
+    });
+    assert.equal(blockedRes.status, 409);
+
+    const okRes = await fetch(`${baseUrl}/api/state/transition`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-persona": "admin" },
+      body: JSON.stringify({
+        nodeId: "node_booking_1",
+        stateMachineId: "sm_booking_status",
+        transitionId: "tr_confirm",
+      }),
+    });
+    assert.equal(okRes.status, 200);
+    const okBody = (await okRes.json()) as {
+      node?: { properties?: Record<string, unknown> };
+      bridgeResults?: Array<{ badge?: string; simulated?: boolean }>;
+    };
+    assert.equal(okBody.node?.properties?.prop_status, "Confirmed");
+    assert.equal(okBody.node?.properties?.prop_notify, true);
+    assert.ok(
+      (okBody.bridgeResults?.length ?? 0) >= 1,
+      "STATE_TRANSITION pulse emits Fortnox mock",
+    );
+    assert.ok(
+      okBody.bridgeResults?.some((b) => b.simulated === true),
+      "simulated badge",
+    );
+  });
+
+  it("5. Delta-Patch förhandsvisas, verkställs och triggar Fabric Auto-Mock", async () => {
+    const proposeBody = (await (
+      await fetch(`${baseUrl}/api/patch/propose`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-persona": "admin" },
+        body: JSON.stringify({
+          instruction: "Lägg till 30 % regnrabatt på utomhusbanor",
+        }),
+      })
+    ).json()) as {
+      status: string;
+      preview: { impactToken: string; frozenPatch: DNAPatch };
+    };
+
+    assert.equal(proposeBody.status, "MIGRATION_PREVIEW");
+
+    const commitRes = await fetch(`${baseUrl}/api/patch/commit`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-persona": "admin" },
+      body: JSON.stringify({
+        patch: proposeBody.preview.frozenPatch,
+        impactToken: proposeBody.preview.impactToken,
+        approvedByHuman: true,
+        description: "v2: Regnrabatt 30%",
+      }),
+    });
+    assert.equal(commitRes.status, 200);
+
+    const updateBody = (await (
+      await fetch(`${baseUrl}/api/node/update`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-persona": "admin" },
+        body: JSON.stringify({
+          nodeId: "node_booking_1",
+          propertyId: "prop_is_raining",
+          value: true,
+        }),
+      })
+    ).json()) as {
+      node: { properties: Record<string, unknown> };
+      bridgeResults: Array<{ badge: string; simulated: boolean }>;
+    };
+
+    assert.equal(updateBody.node.properties.prop_total_price, 280);
+    assert.equal(updateBody.bridgeResults[0]?.badge, "[Atom.Bridge / MCP Simulated]");
+  });
+
+  it("6. Tidsmaskin återställer v2 -> v1 och X-Ray visar 0 rader kod", async () => {
+    const restoreRes = await fetch(`${baseUrl}/api/time-machine/restore`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-persona": "admin" },
+      body: JSON.stringify({ revision: 1 }),
+    });
+    assert.equal(restoreRes.status, 200);
+
+    const view = (await (
+      await fetch(`${baseUrl}/api/lens/lens_bookings`, {
+        headers: { "x-persona": "admin" },
+      })
+    ).json()) as {
+      workspaceRevision: number;
+      rows: Array<{ nodeId: string; properties: Record<string, unknown> }>;
+    };
+
+    assert.equal(view.workspaceRevision, 1);
+    assert.equal(
+      view.rows.find((r) => r.nodeId === "node_booking_1")!.properties.prop_total_price,
+      400,
+    );
+
+    const xray = (await (await fetch(`${baseUrl}/api/xray`)).json()) as {
+      linesOfCodeGenerated: number;
+    };
+    assert.equal(xray.linesOfCodeGenerated, 0);
+  });
+
+  it("7. Autogenererad MCP-server exponerar verktyg och ~Edge", async () => {
+    const listBody = (await (
+      await fetch(`${baseUrl}/mcp`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-persona": "kund_a" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/list",
+          params: {},
+        }),
+      })
+    ).json()) as { result: { tools: Array<{ name: string }> } };
+
+    const names = listBody.result.tools.map((t) => t.name);
+    assert.ok(names.includes("query_lens_lens_bookings"));
+    assert.ok(names.includes("transition_booking_tr_confirm"));
+
+    const queryBody = (await (
+      await fetch(`${baseUrl}/mcp`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-persona": "kund_a" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/call",
+          params: {
+            name: "query_lens_lens_bookings",
+            arguments: {},
+          },
+        }),
+      })
+    ).json()) as { result: { structuredContent: { rows: unknown[] } } };
+
+    assert.equal(queryBody.result.structuredContent.rows.length, 2);
+  });
+
+  it("8. Webhook Virtual @Node Federation projicerar extern data", async () => {
+    const res = await fetch(`${baseUrl}/workspaces/ws_demo/webhooks/bridge_fortnox_mcp`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-persona": "admin" },
+      body: JSON.stringify({
+        externalId: "ext_99",
+        mappedEntityId: "ent_booking",
+        fieldMap: {
+          prop_court_type: "court",
+          prop_total_price: "amount",
+          prop_status: "state",
+        },
+        payload: { court: "Outdoor", amount: 550, state: "Confirmed" },
+      }),
+    });
+    assert.equal(res.status, 200);
+
+    const adminView = (await (
+      await fetch(`${baseUrl}/api/lens/lens_bookings`, {
+        headers: { "x-persona": "admin" },
+      })
+    ).json()) as { rows: Array<{ nodeId: string }> };
+
+    assert.ok(
+      adminView.rows.some((r) => r.nodeId === "vnode_bridge_fortnox_mcp_ext_99"),
+    );
+  });
+});

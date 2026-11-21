@@ -22,6 +22,10 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (p) => p.replace(/^\/api/, ""),
       },
+      "/ws": {
+        target: "ws://127.0.0.1:8787",
+        ws: true,
+      },
     },
   },
   build: {

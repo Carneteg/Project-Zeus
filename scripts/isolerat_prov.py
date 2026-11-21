@@ -87,6 +87,7 @@ SELFTEST_UPPSKJUTNA = (
     "332_kort_startunderlag.sql",
     "333_l_stadning.sql",
     "335_kontrollprov_skriva.sql",
+    "336_routning_skriva_luna.sql",
     "337_baslinjehinder_arende.sql",
     "338_nattprov_fixturer.sql",
     "339_stopp_aldrig_tyst.sql",

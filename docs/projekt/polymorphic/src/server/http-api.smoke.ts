@@ -25,6 +25,7 @@ try {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         requestId: "req_smoke",
+        mode: "CORRECT",
         input: "byt namn på bana 1",
         clientCapabilities: ["dna:patch"],
       }),
