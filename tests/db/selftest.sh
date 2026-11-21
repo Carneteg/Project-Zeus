@@ -312,6 +312,7 @@ m343=""
 m344=""
 m347=""
 m348=""
+m349=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # Preserve historical source mutations; verify the new accounting contract at the end.
@@ -396,6 +397,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 348 (nattprovens fixturer för 335 och 261) ersätter 333:s och 335:s självtester, som skjuts upp ovan; den prövas sist,
   # i en kastbar kopia av den färdiga kedjan där provet lägger driftens migrationer (tests/db/nattprov_348.sh).
   if [ "$(basename "$f")" = "348_nattprov_fixturer_335_261.sql" ]; then m348="$f"; continue; fi
+  # 349 (dispatchens timeout_min) ersätter 188:s zeus_moln_dispatch; den prövas sist, i en kastbar kopia av den färdiga
+  # kedjan (tests/db/moln_dispatch_timeout_349.sh).
+  if [ "$(basename "$f")" = "349_moln_dispatch_timeout.sql" ]; then m349="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2329,4 +2333,11 @@ elif ! sh "$DIR/vaktarenden_347.sh" "$DB" "$m299" "$m319" "$m320" "$m322"; then 
 # (tests/db/nattprov_348.sh).
 if [ -z "$m348" ]; then echo "348 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/nattprov_348.sh" "$DB"; then echo "prov 348 misslyckades" >&2; fail=1; fi
+# 349: molnets dispatch skickar körningens tidsgräns (timeout_min) till zeus-project-build.yml (uppföljning av #1002). I en
+# kastbar kopia av den färdiga kedjan: 188:s källa, stopp vid okänd källa och ändrad ACL, torrkörningens mönster två
+# gånger, 349 två gånger med självtestet 5/5, hela vägen genom dispatch med en stubb av net.http_post (projektbygget får
+# korning_id och timeout_min, zeus-cloud-run.yml bara korning_id), mutationer, återställningen, återställningen igen och
+# 349 igen (tests/db/moln_dispatch_timeout_349.sh).
+if [ -z "$m349" ]; then echo "349 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/moln_dispatch_timeout_349.sh" "$DB"; then echo "prov 349 misslyckades" >&2; fail=1; fi
 exit $fail

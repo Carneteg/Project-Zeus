@@ -140,6 +140,14 @@
       "pr": null,
       "syfte": "Rött i drift (R1-undantag): nattpasset 2026-11-21 är rött. zeus_selftest_kontrollprov_335 (del 7-17) och zeus_selftest_incidenter_261 (del 13, 269 följer) läser driftens kvitton och verkliga projekt; egna fixturer i de återrullade blocken gör dem oberoende av driftdata",
       "status": "reserverad"
+    },
+    {
+      "nummer": 349,
+      "agare": "claude",
+      "gren": "claude/moln-dispatch-timeout",
+      "pr": null,
+      "syfte": "Uppföljning av fyndet M i #1002: zeus_moln_dispatch (188 rad 242) skickar timeout_min = zeus_moln_korning_timeout_min(korning) till workflowet i dispatchens inputs",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -861,6 +869,16 @@
       "lage": "PR #989 (rebase efter #993). Anmält: docs/projekt/polymorphic/** + RESERVATIONER.",
       "gren": "cursor/polymorphic-fabric-dns-pin-092a",
       "pr": 989
+    },
+    {
+      "id": "moln-dispatch-timeout-20261121",
+      "vad": "Migration 349: zeus_moln_dispatch (188 rad 242) skickar timeout_min = zeus_moln_korning_timeout_min(korning) till workflowet. Uppföljning av fyndet M i #1002.",
+      "kedjesteg": "K4 (molnets leveranssteg)",
+      "byggare": "claude",
+      "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
+      "lage": "Köat 2026-11-21 (kanon 19:30). Migrationsnummer 349 reserverat under migrationer. Kräver DRIFT_JA enligt DRIFT.md.",
+      "gren": "claude/moln-dispatch-timeout",
+      "pr": null
     }
   ]
 }
