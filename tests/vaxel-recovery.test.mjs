@@ -42,6 +42,8 @@ test('synthetic relevant capability must return exact nonce and correct tool',()
   // Tankeblock före svaret räknas inte; två verktygsanrop gör det.
   assert.ok(probeCapabilityOK(c,[{type:'thinking',thinking:''},{type:'tool_use',name:'recovery_echo',input:{nonce:id}}]));
   assert.ok(probeCapabilityOK(c,[{type:'redacted_thinking',data:'x'},{type:'tool_use',name:'recovery_echo',input:{nonce:id}}]));
+  // Responses store:false: opaque reasoning-item före tool_use (sol/astra/terra).
+  assert.ok(probeCapabilityOK(c,[{type:'openai_responses_item',item:{type:'reasoning',encrypted_content:'x'}},{type:'tool_use',name:'recovery_echo',input:{nonce:id}}]));
   assert.equal(probeCapabilityOK(c,[{type:'tool_use',name:'recovery_echo',input:{nonce:id}},{type:'tool_use',name:'recovery_echo',input:{nonce:id}}]),false);
   assert.equal(probeCapabilityOK(c,[{type:'thinking',thinking:''}]),false);
   assert.ok(probeCapabilityOK(claim,[{type:'thinking',thinking:''},{type:'text',text:`RECOVERY_OK:${id}`}]));
