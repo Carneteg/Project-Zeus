@@ -13,6 +13,21 @@ const api = createHttpServer(ctx, 8791);
 await api.listen();
 
 try {
+  const mint = await fetch(
+    `http://127.0.0.1:${api.port}/workspaces/ws_demo/sessions/demo`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ persona: "admin" }),
+    },
+  );
+  assert(mint.status === 200, "mint session");
+  const minted = (await mint.json()) as { principal: { sessionId: string } };
+  const authHeaders = {
+    "content-type": "application/json",
+    authorization: `Bearer ${minted.principal.sessionId}`,
+  };
+
   const live = await fetch(`http://127.0.0.1:${api.port}/health/live`);
   assert(live.status === 200, "live");
   const ready = await fetch(`http://127.0.0.1:${api.port}/health/ready`);
@@ -22,7 +37,7 @@ try {
     `http://127.0.0.1:${api.port}/workspaces/ws_demo/intent-sessions`,
     {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: authHeaders,
       body: JSON.stringify({
         requestId: "req_smoke",
         mode: "CORRECT",
@@ -42,7 +57,7 @@ try {
     `http://127.0.0.1:${api.port}/workspaces/ws_demo/actions/default`,
     {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: authHeaders,
       body: JSON.stringify({
         requestId: "req_act",
         eventId: "evt_smoke",
@@ -56,7 +71,7 @@ try {
 
   const cp = await fetch(
     `http://127.0.0.1:${api.port}/workspaces/ws_demo/durable/checkpoint`,
-    { method: "POST" },
+    { method: "POST", headers: authHeaders },
   );
   assert(cp.status === 200, "checkpoint");
   console.log("http-api.smoke OK");

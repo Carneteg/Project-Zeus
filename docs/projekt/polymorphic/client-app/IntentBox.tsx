@@ -3,6 +3,7 @@
  * Clarifying questions from Active Gatekeeper before READY_TO_PROJECT.
  */
 import { useState } from "react";
+import { authJsonHeaders } from "./demoSession";
 
 interface ClarificationQuestion {
   id: string;
@@ -39,9 +40,10 @@ export function IntentBox(props: {
   async function submit(answeredPreferences?: Record<string, string>) {
     setLoading(true);
     try {
+      const headers = await authJsonHeaders(props.apiBase, "admin");
       const res = await fetch(`${props.apiBase}/api/intent`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers,
         body: JSON.stringify({ prompt, answeredPreferences }),
       });
       const body = (await res.json()) as {

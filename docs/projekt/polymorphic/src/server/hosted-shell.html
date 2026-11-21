@@ -110,11 +110,31 @@
       const out = document.getElementById("out");
       const status = document.getElementById("status");
       const ws = "ws_demo";
+      let sessionId = null;
+      async function ensureKundSession() {
+        if (sessionId) return sessionId;
+        const r = await fetch("/workspaces/" + ws + "/sessions/demo", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ persona: "kund_a" }),
+        });
+        const j = await r.json();
+        if (!r.ok || !j.principal || !j.principal.sessionId) {
+          throw new Error("kund session mint failed");
+        }
+        sessionId = j.principal.sessionId;
+        return sessionId;
+      }
       async function call(path, opts) {
         status.textContent = "…";
         status.className = "sample";
         try {
-          const r = await fetch(path, opts);
+          const headers = Object.assign({}, (opts && opts.headers) || {});
+          if (path.indexOf("/workspaces/") === 0 && path.indexOf("/sessions/demo") === -1) {
+            const sid = await ensureKundSession();
+            if (!headers.authorization) headers.authorization = "Bearer " + sid;
+          }
+          const r = await fetch(path, Object.assign({}, opts, { headers: headers }));
           const j = await r.json();
           out.textContent = JSON.stringify(j, null, 2);
           status.textContent = r.ok ? "ok " + r.status : "fail " + r.status;
@@ -234,27 +254,18 @@
       document.getElementById("btn-session").onclick = async () => {
         status.textContent = "…";
         try {
-          const r = await fetch("/workspaces/" + ws + "/sessions/demo-admin", {
-            method: "POST",
+          sessionId = null;
+          const sid = await ensureKundSession();
+          const me = await fetch("/workspaces/" + ws + "/sessions/me", {
+            headers: { authorization: "Bearer " + sid },
           });
-          const j = await r.json();
-          const sid = j.principal && j.principal.sessionId;
-          if (sid) {
-            const me = await fetch("/workspaces/" + ws + "/sessions/me", {
-              headers: { authorization: "Bearer " + sid },
-            });
-            out.textContent = JSON.stringify(
-              { issued: j, me: await me.json() },
-              null,
-              2,
-            );
-            status.textContent = me.ok ? "ok session" : "fail me";
-            status.className = me.ok ? "ok" : "bad";
-          } else {
-            out.textContent = JSON.stringify(j, null, 2);
-            status.textContent = "fail issue";
-            status.className = "bad";
-          }
+          out.textContent = JSON.stringify(
+            { sessionId: sid, me: await me.json() },
+            null,
+            2,
+          );
+          status.textContent = me.ok ? "ok kund session" : "fail me";
+          status.className = me.ok ? "ok" : "bad";
         } catch (e) {
           status.textContent = String(e);
           status.className = "bad";

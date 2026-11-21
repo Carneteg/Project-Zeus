@@ -238,6 +238,15 @@ Tid i svensk tid. Claude hade skrivit att 344 (registret zeus_fraga_giltighet me
 |---|---|---|---|
 | 06:20 | "ja 344 96bb2a34, du mergar (Rekommenderas)" (frågeformulär) | (1) Drift-ja för migration 344, bundet till SQL-filens sha256 `96bb2a341259617856a6503b5f4ab9be529be22f190eaa84e93d75fea31f2e29` och återställningens `9acb91b8bd850166ff380c83753c7664cc74f0c572f2516ba502213adf58b7b4`, infört i `supabase/migrations/DRIFT_JA.json`. Ändras någon av filerna gäller ja:t inte den nya filen. (2) Claude mergar #963 (C-listan) när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. | – |
 
+## 2026-11-21: 348
+
+Tid i svensk tid. Claude hade skrivit att 348 (nattprovens fixturer för 335 och 261) fått fristående Opus GODKÄNN på d01f471a, att drift-ja behövs bundet till sha256 73a696c4… före nattpasset, och att medelfyndet M1 rättas i en senare migration.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 08:47 | "drift ja 348" | Drift-ja för migration 348, läst snävt och bundet till den granskade SQL-filens sha256 `73a696c4b68b308e9b0d789fec42da793610c33da1317616a0aad7cfea0f1dc4` och återställningens `526d4123d8812421da5fced5678fa73809d1ed47085b387ecbc05164e8cffa59`, i `supabase/migrations/DRIFT_JA.json`. Ändras filen gäller ja:t inte. | – |
+| 09:00 | "348 du mergar" | Merge-ja för 348-PR:en (C-listad) till Claude, efter grön CI och granskarens GODKÄNN på exakt version. | – |
+
 ## Öppet hos Tobias
 
 - Mingles mandattillägg återstår efter driftavstämningen för 334 i #902.

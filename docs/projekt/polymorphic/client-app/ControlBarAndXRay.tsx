@@ -2,6 +2,7 @@
  * Guide §8 — persona switcher, time machine, X-Ray (0 LOC invariant).
  */
 import { useEffect, useState } from "react";
+import { authJsonHeaders } from "./demoSession";
 import type { PersonaKey } from "./usePolymorphicStream";
 
 interface SnapshotSummary {
@@ -24,21 +25,25 @@ export function ControlBar(props: {
   const [snapshots, setSnapshots] = useState<SnapshotSummary[]>([]);
 
   useEffect(() => {
-    fetch(`${props.apiBaseUrl}/api/time-machine/snapshots`)
-      .then((r) => r.json())
-      .then((d: { snapshots?: SnapshotSummary[] }) =>
-        setSnapshots(d.snapshots ?? []),
-      )
-      .catch(() => setSnapshots([]));
-  }, [props.apiBaseUrl, props.activeRevision]);
+    void (async () => {
+      try {
+        const headers = await authJsonHeaders(props.apiBaseUrl, props.persona);
+        const r = await fetch(`${props.apiBaseUrl}/api/time-machine/snapshots`, {
+          headers,
+        });
+        const d = (await r.json()) as { snapshots?: SnapshotSummary[] };
+        setSnapshots(d.snapshots ?? []);
+      } catch {
+        setSnapshots([]);
+      }
+    })();
+  }, [props.apiBaseUrl, props.activeRevision, props.persona]);
 
   async function restore(revision: number) {
+    const headers = await authJsonHeaders(props.apiBaseUrl, props.persona);
     await fetch(`${props.apiBaseUrl}/api/time-machine/restore`, {
       method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-persona": "admin",
-      },
+      headers,
       body: JSON.stringify({ revision }),
     });
     props.onRestored();

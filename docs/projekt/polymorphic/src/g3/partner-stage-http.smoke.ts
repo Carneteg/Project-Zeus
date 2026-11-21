@@ -5,10 +5,25 @@
 const port = Number(process.env.POLY_API_PORT ?? 8787);
 const base = `http://127.0.0.1:${port}`;
 
-async function main() {
-  const create = await fetch(`${base}/workspaces/ws_demo/partners`, {
+async function mintAdmin(): Promise<Record<string, string>> {
+  const mint = await fetch(`${base}/workspaces/ws_demo/sessions/demo`, {
     method: "POST",
     headers: { "content-type": "application/json" },
+    body: JSON.stringify({ persona: "admin" }),
+  });
+  if (!mint.ok) throw new Error(`mint ${mint.status}`);
+  const body = (await mint.json()) as { principal: { sessionId: string } };
+  return {
+    "content-type": "application/json",
+    authorization: `Bearer ${body.principal.sessionId}`,
+  };
+}
+
+async function main() {
+  const headers = await mintAdmin();
+  const create = await fetch(`${base}/workspaces/ws_demo/partners`, {
+    method: "POST",
+    headers,
     body: JSON.stringify({ name: "HTTP Stage", domain: "booking" }),
   });
   if (!create.ok) throw new Error(`create ${create.status}`);
@@ -20,7 +35,7 @@ async function main() {
 
   const ok = await fetch(`${base}/workspaces/ws_demo/partners/${id}/stage`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers,
     body: JSON.stringify({ stage: "screened" }),
   });
   if (!ok.ok) throw new Error(`stage ${ok.status}`);
@@ -29,7 +44,7 @@ async function main() {
     `${base}/workspaces/ws_demo/partners/partner_missing/stage`,
     {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers,
       body: JSON.stringify({ stage: "declined" }),
     },
   );
