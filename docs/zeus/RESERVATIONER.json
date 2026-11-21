@@ -601,6 +601,16 @@
       "lage": "PR #959 (rebase efter #942). Anmält: docs/projekt/polymorphic/**.",
       "gren": "cursor/polymorphic-pulse-transition-092a",
       "pr": 959
+    },
+    {
+      "id": "polymorphic-xray-outbox-20261121",
+      "vad": "Client X-Ray: show /api/xray outboxLog + lastBridgeResults (guide §8). Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §8)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #958 (rebase efter #959). Anmält: docs/projekt/polymorphic/**.",
+      "gren": "cursor/polymorphic-xray-outbox-092a",
+      "pr": 958
     }
   ]
 }

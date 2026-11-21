@@ -399,6 +399,7 @@ function App() {
             apiBaseUrl={API}
             telemetry={stream.lastTelemetry}
             streamGeneration={stream.streamGeneration}
+            lastBridgeResults={stream.lastBridgeResults}
           />
         ) : null}
       </div>

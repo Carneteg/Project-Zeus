@@ -95,22 +95,55 @@ export function ControlBar(props: {
   );
 }
 
+interface XrayOutboxEntry {
+  id?: string;
+  atom?: string;
+  bridgeId?: string;
+  simulatedInDemo?: boolean;
+}
+
 export function XRayInspector(props: {
   apiBaseUrl: string;
   telemetry: Record<string, number | undefined>;
   streamGeneration: number;
+  /** Optional live bridge results from last node/patch mutation. */
+  lastBridgeResults?: Array<{ badge?: string; simulated?: boolean }>;
 }) {
   const [xray, setXray] = useState<{
     linesOfCodeGenerated: number;
     snapshots?: unknown[];
+    outboxLog?: XrayOutboxEntry[];
   } | null>(null);
 
   useEffect(() => {
     fetch(`${props.apiBaseUrl}/api/xray`)
       .then((r) => r.json())
-      .then(setXray)
+      .then((body: unknown) => {
+        if (!body || typeof body !== "object" || Array.isArray(body)) {
+          setXray(null);
+          return;
+        }
+        const b = body as {
+          linesOfCodeGenerated?: number;
+          snapshots?: unknown[];
+          outboxLog?: unknown;
+        };
+        const outboxLog = Array.isArray(b.outboxLog)
+          ? (b.outboxLog as XrayOutboxEntry[])
+          : [];
+        setXray({
+          linesOfCodeGenerated:
+            typeof b.linesOfCodeGenerated === "number"
+              ? b.linesOfCodeGenerated
+              : 0,
+          snapshots: b.snapshots,
+          outboxLog,
+        });
+      })
       .catch(() => setXray(null));
   }, [props.apiBaseUrl, props.telemetry, props.streamGeneration]);
+
+  const outbox = xray?.outboxLog ?? [];
 
   return (
     <aside className="panel xray">
@@ -132,6 +165,26 @@ export function XRayInspector(props: {
           </div>
         ))}
       </dl>
+      <p className="muted">Outbox / Integration Fabric ({outbox.length})</p>
+      {outbox.length > 0 ? (
+        <ul className="xray-outbox">
+          {outbox.slice(-8).map((e, i) => (
+            <li key={e.id ?? `${e.atom ?? "emit"}-${i}`}>
+              <code>{e.atom ?? "emit"}</code>
+              {e.bridgeId ? ` → ${e.bridgeId}` : ""}
+              {e.simulatedInDemo ? " [simulated]" : ""}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {(props.lastBridgeResults?.length ?? 0) > 0 ? (
+        <p className="muted">
+          Last bridge:{" "}
+          {props.lastBridgeResults!
+            .map((b) => b.badge ?? (b.simulated ? "simulated" : "ok"))
+            .join(", ")}
+        </p>
+      ) : null}
     </aside>
   );
 }
