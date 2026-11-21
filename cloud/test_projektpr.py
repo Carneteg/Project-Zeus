@@ -1002,7 +1002,11 @@ class Workflowet(unittest.TestCase):
         src = (ROOT / '.github' / 'workflows' / 'zeus-project-build.yml').read_text()
         self.assertIn("github.ref == 'refs/heads/main' && github.run_attempt == 1", src)
         self.assertIn('group: zeus-build-${{ inputs.korning_id }}', src)  # en exekverare åt gången, som molnkörningen
-        self.assertIn('timeout-minutes: 240', src)  # 207: högsta godkända tid 200 min plus CI och granskning
+        # 343 L1 / 207: timeout från indata, aldrig över Zeus-taket 215 (tid_tak 200 + 15).
+        self.assertIn('timeout_min:', src)
+        self.assertIn('inputs.timeout_min', src)
+        self.assertNotRegex(src, r'(?m)^\s*timeout-minutes:\s*240\s*$')
+        self.assertIn('215', src)
         self.assertIn('persist-credentials: false', src)
         for line in src.splitlines():
             if 'uses:' in line:
