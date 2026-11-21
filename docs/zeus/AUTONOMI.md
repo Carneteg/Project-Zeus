@@ -51,7 +51,10 @@ ett flöde i Kommandobryggan, inte i beslutskön.
 
 **Merge som BK-A.** Claude (Zeus och Mingle), Cursor (bara Polymorphic-PR:er, Tobias 2026-11-20), och senare Zeus verkställare, verifierar och mergar när alla villkor håller:
 - CI är grön på exakt head;
-- en oberoende granskare har sagt ACK på den head: för större jobb (definitionen i [ROLLER.md](ROLLER.md)) motparten, alltså en granskare från en annan leverantör än byggaren (Codex granskar Claude, Claude granskar Codex; Cursors Polymorphic-jobb granskas av Claude eller Codex); för övriga ändringar räcker en fristående granskare utan byggarens kontext (Tobias 2026-11-17, ersätter undantaget från 2026-11-16, se [AGARBESLUT.md](AGARBESLUT.md));
+- en oberoende granskare har sagt ACK på den head:
+  - för större jobb (definitionen i [ROLLER.md](ROLLER.md)) motparten, alltså en granskare från en annan leverantör än byggaren (Codex granskar Claude, Claude granskar Codex; Cursors Polymorphic-jobb granskas av Claude eller Codex);
+  - för övriga ändringar räcker en fristående granskare utan byggarens kontext (Tobias 2026-11-17, ersätter undantaget från 2026-11-16, se [AGARBESLUT.md](AGARBESLUT.md));
+  - Codex och Cursor får i stället låta en fristående underagent granska sitt arbete, också större jobb (Tobias 2026-11-21, se [ROLLER.md](ROLLER.md)), utom för BK-C nedan, där granskaren fortfarande ska komma från en annan leverantör;
 - ingen skyddsregel (F36) har slagit till;
 - ingen fil i C-listan är ändrad;
 - Cursor mergar aldrig Zeus-, Mingle- eller C-liste-PR:er och driftsätter aldrig.
