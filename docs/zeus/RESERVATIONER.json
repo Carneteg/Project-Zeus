@@ -548,9 +548,39 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #952 öppen (rebased på main efter #953). Anmält: docs/projekt/polymorphic/**.",
+      "lage": "Mergad #952 (869d3604).",
       "gren": "cursor/polymorphic-gk-llm-parity-0e8d",
       "pr": 952
+    },
+    {
+      "id": "polymorphic-xray-telemetry-20261121",
+      "vad": "Client: IntentBox/DeltaPatchBox feed ExecutionTelemetry into X-Ray via mergeTelemetry. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §1/§8)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #954 öppen. Anmält: docs/projekt/polymorphic/**.",
+      "gren": "cursor/polymorphic-xray-telemetry-092a",
+      "pr": 954
+    },
+    {
+      "id": "polymorphic-pulse-wire-20261121",
+      "vad": "Wire PulseOrchestrator into /api/node/update (DNA guards + outbox via IntegrationFabric); X-Ray outboxLog. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6/§7)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #955 öppen. Anmält: docs/projekt/polymorphic/**.",
+      "gren": "cursor/polymorphic-pulse-wire-092a",
+      "pr": 955
+    },
+    {
+      "id": "polymorphic-byggko-gk-done-20261121",
+      "vad": "Byggkö/Läge sync: GK-LLM-parity (#952) gjort på main; X-Ray (#954) och Pulse-wire (#955) pågår. Anmält: docs/projekt/polymorphic/** och docs/zeus/RESERVATIONER.json.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Byggkö-sync)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR öppnas från cursor/polymorphic-byggko-gk-done-4deb. Anmält: docs/projekt/polymorphic/** och docs/zeus/RESERVATIONER.json.",
+      "gren": "cursor/polymorphic-byggko-gk-done-4deb",
+      "pr": null
     }
   ]
 }
