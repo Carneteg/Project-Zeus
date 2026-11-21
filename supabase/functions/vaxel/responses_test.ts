@@ -178,6 +178,27 @@ Deno.test("3a: reasoning med encrypted_content rundturas opakt vid store:false (
     `ordning fel: rs=${rsIdx} msg=${msgIdx} fc=${fcIdx} out=${outIdx}`);
 });
 
+Deno.test("3a: openai_responses_item nekas utan assistant/reasoning (M2)", () => {
+  const bas = {
+    messages: [{
+      role: "user",
+      content: [{ type: "openai_responses_item", item: { type: "reasoning", encrypted_content: "x" } }],
+    }],
+    max_tokens: 10,
+    tools: BYGG.tools,
+  };
+  assert("orsak" in toOpenAIResponses(bas, "gpt-6.1-sol"));
+  const felTyp = {
+    messages: [{
+      role: "assistant",
+      content: [{ type: "openai_responses_item", item: { type: "message", content: "x" } }],
+    }],
+    max_tokens: 10,
+    tools: BYGG.tools,
+  };
+  assert("orsak" in toOpenAIResponses(felTyp, "gpt-6.1-sol"));
+});
+
 Deno.test("3a: failed/cancelled ger stop_reason error (M1)", () => {
   assertEquals(fromOpenAIResponses({
     status: "failed", output: [], usage: { input_tokens: 1, output_tokens: 0 },

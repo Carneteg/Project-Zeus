@@ -11,7 +11,10 @@ grön först efter den migrationen + färskt kvitto. store=false på Responses k
 include reasoning.encrypted_content och opakt block openai_responses_item i
 content så reasoning rundturas; incomplete/max_output_tokens ger stop_reason
 max_tokens även om function_call finns (projektbygge hoppar verktyg vid
-max_tokens); failed/cancelled → fel/502, aldrig klar/200.
+max_tokens); failed/cancelled → fel/502, aldrig klar/200. Efterhandsgranskning
+#991: failed-vägen får inte bokföra 0 kr vid ogiltig usage (kasta usage_missing);
+openai_responses_item bara assistant+reasoning; flödesprov med fetch-mock krävs.
+supabase/functions/ är C-lista — Cursor mergar inte den PR:en.
 
 
 2026-11-21, PR-tak upphävt (Tobias): "Tar bort regeln att du max får ha 3 PR".
