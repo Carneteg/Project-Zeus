@@ -159,7 +159,7 @@ export function createNodeAuthorizer(
       const live: LiveNode = {
         id: node.id,
         entityId: node.entityId,
-        provenance: node.provenance === "runtime" ? "runtime" : "seed",
+        provenance: node.provenance === "seed" ? "seed" : "runtime",
         properties: { ...(node.properties as Record<Id, unknown>) },
       };
       return engine.filterReadableNodes(principal, [live], edges).length > 0;

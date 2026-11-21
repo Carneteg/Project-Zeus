@@ -181,7 +181,12 @@ export class AutoMcpServer {
   /** Beachhead Made-edge filter aligned with guide authorizeNodeBeachhead. */
   private nodesVisibleToPersona(
     persona: string,
-    nodes: Array<{ id: Id; entityId: Id; properties: Record<string, unknown>; provenance: string }>,
+    nodes: Array<{
+      id: Id;
+      entityId: Id;
+      properties: Record<string, unknown>;
+      provenance?: string;
+    }>,
   ) {
     if (persona === "admin") return nodes;
     const subject =
