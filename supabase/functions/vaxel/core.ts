@@ -996,6 +996,9 @@ export function toOpenAIResponses(request: Record<string, unknown>, model: strin
       ? Object.keys(oc as Record<string, unknown>).filter((k) => k !== "effort") : ["?"];
     if (ovriga.length) return { orsak: "output_config stöds inte i OpenAI-formatet" };
   }
+  // Opakt block för Responses-items som måste rundturas med store:false
+  // (t.ex. reasoning med encrypted_content). Behålls oförändrat i content.
+  const OPAQUE = "openai_responses_item";
   const input: Record<string, unknown>[] = [];
   if (request.system !== undefined) {
     const s = textOf(request.system);
@@ -1003,22 +1006,36 @@ export function toOpenAIResponses(request: Record<string, unknown>, model: strin
     if (s) input.push({ type: "message", role: "system", content: s });
   }
   for (const m of request.messages as { role: string; content: unknown }[]) {
-    const texts: string[] = [];
-    const calls: Record<string, unknown>[] = [];
-    const results: Record<string, unknown>[] = [];
+    // Ordning spelar roll för Responses (reasoning före text/function_call).
+    const pendingTexts: string[] = [];
+    const flushTexts = () => {
+      if (!pendingTexts.length) return;
+      input.push({ type: "message", role: m.role, content: pendingTexts.join("\n") });
+      pendingTexts.length = 0;
+    };
     for (const b of blocks(m.content)) {
-      if (b.type === "text") texts.push(String(b.text ?? ""));
-      else if (b.type === "tool_use" && m.role === "assistant") {
-        calls.push({
+      if (b.type === "text") {
+        pendingTexts.push(String(b.text ?? ""));
+      } else if (b.type === OPAQUE) {
+        flushTexts();
+        const item = b.item;
+        if (!item || typeof item !== "object" || Array.isArray(item)) {
+          return { orsak: "openai_responses_item saknar giltigt item" };
+        }
+        input.push(item as Record<string, unknown>);
+      } else if (b.type === "tool_use" && m.role === "assistant") {
+        flushTexts();
+        input.push({
           type: "function_call",
           call_id: responsesCallId(String(b.id)),
           name: String(b.name ?? ""),
           arguments: JSON.stringify(b.input ?? {}),
         });
       } else if (b.type === "tool_result" && m.role === "user") {
+        flushTexts();
         const out = textOf(b.content ?? "");
         if (out === null) return { orsak: "ett verktygssvar innehåller annat än text" };
-        results.push({
+        input.push({
           type: "function_call_output",
           call_id: responsesCallId(String(b.tool_use_id)),
           output: out,
@@ -1027,15 +1044,15 @@ export function toOpenAIResponses(request: Record<string, unknown>, model: strin
         return { orsak: `innehållet ${String(b.type)} stöds inte i OpenAI Responses` };
       }
     }
-    input.push(...results);
-    if (texts.length) input.push({ type: "message", role: m.role, content: texts.join("\n") });
-    input.push(...calls);
+    flushTexts();
   }
   const body: Record<string, unknown> = {
     model,
     input,
     max_output_tokens: request.max_tokens,
     store: false,
+    // Krävs när store:false så att reasoning kan skickas tillbaka nästa tur.
+    include: ["reasoning.encrypted_content"],
   };
   if (Array.isArray(request.tools) && request.tools.length) {
     const tools: Record<string, unknown>[] = [];
@@ -1066,9 +1083,10 @@ export function toOpenAIResponses(request: Record<string, unknown>, model: strin
 
 const RESPONSES_STOP: Record<string, string> = {
   completed: "end_turn",
-  incomplete: "max_tokens",
+  // incomplete utan max_output_tokens: behåll statusnamnet; max_tokens sätts nedan.
+  incomplete: "incomplete",
   failed: "error",
-  cancelled: "end_turn",
+  cancelled: "error",
 };
 
 /** Responses-svar till kontraktets content, stop_reason och usage (input_tokens/output_tokens). */
@@ -1077,7 +1095,10 @@ export function fromOpenAIResponses(data: Record<string, unknown>): { content: B
   let sawTool = false;
   for (const item of (data.output ?? []) as Record<string, unknown>[]) {
     const typ = String(item.type ?? "");
-    if (typ === "message") {
+    if (typ === "reasoning") {
+      // Opakt: klienten skickar tillbaka hela itemet nästa tur (store:false).
+      content.push({ type: "openai_responses_item", item });
+    } else if (typ === "message") {
       // Officiellt är content en array av delar; vissa svar/mockar kan ge en sträng.
       if (typeof item.content === "string") {
         if (item.content) content.push({ type: "text", text: item.content });
@@ -1113,9 +1134,11 @@ export function fromOpenAIResponses(data: Record<string, unknown>): { content: B
   const outputTok = Number(u.output_tokens ?? 0) || 0;
   const status = typeof data.status === "string" ? data.status : "";
   const incomplete = ((data.incomplete_details ?? {}) as Record<string, unknown>).reason;
+  // max_output_tokens går före tool_use: projektbygge hoppar verktyg vid max_tokens
+  // och skulle annars köra ofullständiga function_call (B2 i granskning).
   let stop: string | null = null;
-  if (sawTool) stop = "tool_use";
-  else if (incomplete === "max_output_tokens") stop = "max_tokens";
+  if (incomplete === "max_output_tokens") stop = "max_tokens";
+  else if (sawTool) stop = "tool_use";
   else if (status) stop = RESPONSES_STOP[status] ?? status;
   return {
     content,

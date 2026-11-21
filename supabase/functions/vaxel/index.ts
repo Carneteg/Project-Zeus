@@ -901,6 +901,22 @@ Deno.serve(async (req: Request) => {
           : openai ? fromOpenAIChat(data)
           : { content: data.content ?? [], stop_reason: data.stop_reason ?? null,
               usage: raw as Usage };
+        // Responses failed/cancelled: betala vad usage säger men aldrig HTTP 200/klar.
+        if (usedResponses && (svar.stop_reason === "error" ||
+            data.status === "failed" || data.status === "cancelled")) {
+          const usageEarly = normalizeProviderUsage(svar.usage, "per_call");
+          const u = usageEarly.ok ? usageEarly.usage : { input_tokens: 0, output_tokens: 0 };
+          const costEarly = usageEarly.ok ? actualCostSek(u, price!) : 0;
+          const fel = `responses_${String(data.status ?? "error")}`.slice(0, 500);
+          await finish(anropId, {
+            status: "fel", kostnad_sek: Number.isFinite(costEarly) ? costEarly : 0,
+            latency_ms: Date.now() - started,
+            tokens_in: (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0),
+            tokens_out: u.output_tokens ?? 0, fel,
+            ...(usageEarly.ok ? cacheFields(u) : {}),
+          });
+          return json(502, errorBody("leverantor_fel", fel, trace, anropId, hoppade));
+        }
         // Nuvarande HTTP-adaptrar rapporterar per anrop. Stateful adapters får
         // inte läggas till utan att välja kumulativt läge och binda en verifierad
         // sessionscheckpoint; annars kan återupptagning dubbel- eller underbokföras.

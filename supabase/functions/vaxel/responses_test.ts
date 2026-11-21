@@ -65,6 +65,7 @@ Deno.test("3a: toOpenAIResponses bygger function tools + historik; Chat Completi
   assert("body" in t, JSON.stringify(t));
   assertEquals(t.body.model, "gpt-6.1-sol");
   assertEquals(t.body.store, false);
+  assertEquals(t.body.include, ["reasoning.encrypted_content"]);
   assertEquals(t.body.max_output_tokens, 200);
   assertEquals(t.body.tool_choice, "auto");
   const tools = t.body.tools as Record<string, unknown>[];
@@ -119,6 +120,71 @@ Deno.test("3a: fromOpenAIResponses tål content som sträng och null input_token
   assertEquals(s.content, [{ type: "text", text: "hej" }]);
   assertEquals(s.stop_reason, "end_turn");
   assertEquals(s.usage, { input_tokens: 3, output_tokens: 1 });
+});
+
+Deno.test("3a: incomplete/max_output_tokens ger max_tokens även med function_call (B2)", () => {
+  const s = fromOpenAIResponses({
+    status: "incomplete",
+    incomplete_details: { reason: "max_output_tokens" },
+    output: [
+      { type: "function_call", call_id: "call_x", name: "write_file", arguments: '{"path":"a.ts"}' },
+    ],
+    usage: { input_tokens: 10, output_tokens: 5 },
+  });
+  assertEquals(s.stop_reason, "max_tokens");
+  assertEquals(s.content[0].type, "tool_use");
+});
+
+Deno.test("3a: reasoning med encrypted_content rundturas opakt vid store:false (B1)", () => {
+  const reasoning = {
+    type: "reasoning",
+    id: "rs_1",
+    encrypted_content: "enc_blob_test",
+    summary: [],
+  };
+  const s = fromOpenAIResponses({
+    status: "completed",
+    output: [
+      reasoning,
+      { type: "message", role: "assistant", content: [{ type: "output_text", text: "skriver" }] },
+      { type: "function_call", call_id: "call_1", name: "write_file", arguments: '{"path":"a.ts"}' },
+    ],
+    usage: { input_tokens: 20, output_tokens: 8 },
+  });
+  assertEquals(s.content[0], { type: "openai_responses_item", item: reasoning });
+  assertEquals(s.content[1], { type: "text", text: "skriver" });
+  assertEquals(s.stop_reason, "tool_use");
+
+  const req = {
+    messages: [
+      { role: "assistant", content: s.content },
+      { role: "user", content: [{ type: "tool_result", tool_use_id: "call_1", content: "ok" }] },
+    ],
+    max_tokens: 50,
+    tools: BYGG.tools,
+  };
+  const t = toOpenAIResponses(req, "gpt-6.1-sol");
+  assert("body" in t, JSON.stringify(t));
+  assertEquals(t.body.include, ["reasoning.encrypted_content"]);
+  assertEquals(t.body.store, false);
+  const input = t.body.input as Record<string, unknown>[];
+  const rsIdx = input.findIndex((x) => x.type === "reasoning");
+  const msgIdx = input.findIndex((x) => x.type === "message" && x.role === "assistant");
+  const fcIdx = input.findIndex((x) => x.type === "function_call");
+  const outIdx = input.findIndex((x) => x.type === "function_call_output");
+  assert(rsIdx >= 0, "reasoning saknas i nästa input");
+  assertEquals(input[rsIdx].encrypted_content, "enc_blob_test");
+  assert(rsIdx < msgIdx && msgIdx < fcIdx && fcIdx < outIdx,
+    `ordning fel: rs=${rsIdx} msg=${msgIdx} fc=${fcIdx} out=${outIdx}`);
+});
+
+Deno.test("3a: failed/cancelled ger stop_reason error (M1)", () => {
+  assertEquals(fromOpenAIResponses({
+    status: "failed", output: [], usage: { input_tokens: 1, output_tokens: 0 },
+  }).stop_reason, "error");
+  assertEquals(fromOpenAIResponses({
+    status: "cancelled", output: [], usage: { input_tokens: 1, output_tokens: 0 },
+  }).stop_reason, "error");
 });
 
 Deno.test("3a: routningsdata (kontrollprov): klassa/koda-liten/koda-stor får openai/gpt-6.1-sol via Responses", () => {
