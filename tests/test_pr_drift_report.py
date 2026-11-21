@@ -452,6 +452,139 @@ class PublishTests(unittest.TestCase):
             api.assert_not_called()
 
 
+class CountingAPI(FakeAPI):
+    """Several open main PRs; every GitHub call (request or page) is counted."""
+
+    NUMBERS = (123, 124, 125, 126, 127, 128, 129, 130, 131, 132)
+
+    def __init__(self):
+        super().__init__()
+        self.calls = []
+
+    def request(self, path, method="GET", body=None, archive=False):
+        self.calls.append((method, path))
+        number = re.fullmatch(r"/pulls/(\d+)", path)
+        if number and method == "GET":
+            return dict(copy.deepcopy(PR), number=int(number.group(1)))
+        return super().request(path, method, body, archive)
+
+    def pages(self, path):
+        self.calls.append(("PAGES", path))
+        if path == "/pulls?state=open&base=main":
+            return [{"number": n} for n in self.NUMBERS]
+        if re.fullmatch(r"/issues/\d+/comments", path):
+            return []
+        raise AssertionError(path)
+
+    def touched(self):
+        return {int(n) for _, path in self.calls for n in re.findall(r"/(?:pulls|issues)/(\d+)", path)}
+
+
+class EventScopeTests(unittest.TestCase):
+    SOURCE_CALLS = 3  # latest_run, artifact list, artifact zip
+
+    def setUp(self):
+        import tempfile
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+
+    def event_file(self, content):
+        # Ett eget filnamn per anrop: fallen byggs innan de körs, och en delad fil skulle låta alla läsa det sista.
+        self._n = getattr(self, "_n", 0) + 1
+        path = Path(self.dir.name) / f"event-{self._n}.json"
+        path.write_text(content if isinstance(content, str) else json.dumps(content))
+        return str(path)
+
+    def run_main(self, event_name, event_path=None):
+        api = CountingAPI()
+        env = {"GITHUB_REPOSITORY": m.REPO, "GITHUB_REF": "refs/heads/main",
+               "GITHUB_EVENT_NAME": event_name, "ZEUS_REPORT_GITHUB_TOKEN": "test-token"}
+        if event_path is not None:
+            env["GITHUB_EVENT_PATH"] = event_path
+        with patch.dict(os.environ, env, clear=True), patch.object(m, "GitHub", return_value=api), \
+                patch.object(m.sys, "stdout", io.StringIO()):
+            m.main()
+        return api
+
+    def pr_event(self, number=125, ref="main", **extra):
+        return dict({"action": "synchronize",
+                     "pull_request": {"number": number, "base": {"ref": ref}}}, **extra)
+
+    def test_pull_request_target_reads_and_writes_only_its_own_pr(self):
+        api = self.run_main("pull_request_target", self.event_file(self.pr_event()))
+        self.assertEqual(api.touched(), {125})
+        self.assertNotIn(("PAGES", "/pulls?state=open&base=main"), api.calls)
+        self.assertEqual(api.writes, [("/issues/125/comments", "POST", api.writes[0][2])])
+
+    def test_pull_request_target_call_budget(self):
+        api = self.run_main("pull_request_target", self.event_file(self.pr_event()))
+        # GET pull, comment page, source recheck, GET pull again, write.
+        self.assertLessEqual(len(api.calls), self.SOURCE_CALLS + 6)
+        self.assertEqual(len(api.calls), self.SOURCE_CALLS + 5)
+        full = self.run_main("workflow_dispatch")
+        self.assertEqual(len(full.calls), self.SOURCE_CALLS + 1 + 5 * len(CountingAPI.NUMBERS))
+
+    def test_workflow_run_and_dispatch_still_cover_all_open_prs(self):
+        for name in ("workflow_run", "workflow_dispatch"):
+            with self.subTest(event=name):
+                api = self.run_main(name, self.event_file(self.pr_event()))
+                self.assertEqual(api.touched(), set(CountingAPI.NUMBERS))
+                self.assertEqual(len(api.writes), len(CountingAPI.NUMBERS))
+
+    def test_missing_or_broken_event_file_fails_closed_without_network(self):
+        cases = [None, str(Path(self.dir.name) / "missing.json"), self.event_file("{not json"),
+                 self.event_file('{"pull_request": {"number": 1}, "pull_request": {"number": 2}}'),
+                 self.event_file([]), self.event_file({"action": "synchronize"}),
+                 self.event_file(self.pr_event(number=0)), self.event_file(self.pr_event(number="125")),
+                 self.event_file(self.pr_event(number=True)),
+                 self.event_file({"pull_request": {"number": 125}}),
+                 self.event_file(self.pr_event(ref="develop"))]
+        for path in cases:
+            with self.subTest(path=path):
+                env = {"GITHUB_REPOSITORY": m.REPO, "GITHUB_REF": "refs/heads/main",
+                       "GITHUB_EVENT_NAME": "pull_request_target", "ZEUS_REPORT_GITHUB_TOKEN": "t"}
+                if path is not None:
+                    env["GITHUB_EVENT_PATH"] = path
+                error = io.StringIO()
+                with patch.dict(os.environ, env, clear=True), patch.object(m, "GitHub") as api, \
+                        patch.object(m.sys, "stderr", error):
+                    self.assertEqual(m.entrypoint(), 1)
+                api.assert_not_called()
+                self.assertIn("Steg=handelse; kategori=kontroll.", error.getvalue())
+
+    def test_title_or_body_edit_is_skipped_but_base_change_is_published(self):
+        for changes in ({"title": {"from": "x"}}, {"body": {"from": "y"}}, {}):
+            with self.subTest(changes=changes):
+                path = self.event_file(self.pr_event(action="edited", changes=changes))
+                with patch.dict(os.environ, {"GITHUB_REPOSITORY": m.REPO, "GITHUB_REF": "refs/heads/main",
+                                             "GITHUB_EVENT_NAME": "pull_request_target",
+                                             "GITHUB_EVENT_PATH": path}, clear=True), \
+                        patch.object(m, "GitHub") as api, patch.object(m.sys, "stdout", io.StringIO()):
+                    m.main()
+                api.assert_not_called()
+        changed = self.pr_event(action="edited", changes={"base": {"ref": {"from": "develop"}}})
+        api = self.run_main("pull_request_target", self.event_file(changed))
+        self.assertEqual(api.touched(), {125})
+        self.assertEqual(len(api.writes), 1)
+
+    def test_single_pr_keeps_target_ownership_and_recheck_guards(self):
+        api = CountingAPI()
+        api.request = lambda path, method="GET", body=None, archive=False: (
+            dict(copy.deepcopy(PR), number=125, state="closed") if path == "/pulls/125"
+            else CountingAPI.request(api, path, method, body, archive))
+        self.assertEqual(m.publish(api, NOW, 125), 0)
+        self.assertEqual(api.writes, [])
+        api = FakeAPI()
+        api.before_recheck = lambda a: a.pr["head"].update(sha="c" * 40)
+        self.assertEqual(m.publish(api, NOW, 123), 0)
+        self.assertEqual(api.writes, [])
+        api = FakeAPI()
+        api.comments = [{"id": 987, "body": m.MARKER + "\n<!-- source:43:1 -->\nnewer",
+                         "user": {"id": 41898282, "type": "Bot", "login": "github-actions[bot]"}}]
+        self.assertEqual(m.publish(api, NOW, 123), 0)
+        self.assertEqual(api.writes, [])
+
+
 class TransportTests(unittest.TestCase):
     def test_permission_diagnosis_uses_closed_labels_not_raw_headers(self):
         for header, expected in (("issues=write, pull_requests=write", "issues_and_pr_write"),
