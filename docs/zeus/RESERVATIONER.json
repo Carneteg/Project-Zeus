@@ -780,7 +780,7 @@
       "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Mergad #984 (85d646ed).",
+      "lage": "Mergad #984 (85d646ed) från Exact 6eecd030. Republish polymorphic-lab-922d väntar Tobias Publish (awaitingUser).",
       "gren": "cursor/polymorphic-fabric-ssrf-e4c9",
       "pr": 984
     },
