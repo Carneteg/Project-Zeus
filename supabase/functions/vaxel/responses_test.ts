@@ -199,6 +199,25 @@ Deno.test("3a: openai_responses_item nekas utan assistant/reasoning (M2)", () =>
   assert("orsak" in toOpenAIResponses(felTyp, "gpt-6.1-sol"));
 });
 
+Deno.test("3a: openai_responses_item släpps igenom med assistant + reasoning (M2 positiv)", () => {
+  const ok = {
+    messages: [{
+      role: "assistant",
+      content: [{
+        type: "openai_responses_item",
+        item: { type: "reasoning", id: "rs_pos", encrypted_content: "enc_pos", summary: [] },
+      }],
+    }],
+    max_tokens: 10,
+    tools: BYGG.tools,
+  };
+  const t = toOpenAIResponses(ok, "gpt-6.1-sol");
+  assert("body" in t, JSON.stringify(t));
+  const input = t.body.input as Record<string, unknown>[];
+  assert(input.some((x) => x.type === "reasoning" && x.encrypted_content === "enc_pos"),
+    "assistant+reasoning ska bli reasoning i input");
+});
+
 Deno.test("3a: failed/cancelled ger stop_reason error (M1)", () => {
   assertEquals(fromOpenAIResponses({
     status: "failed", output: [], usage: { input_tokens: 1, output_tokens: 0 },
