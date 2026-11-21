@@ -81,6 +81,7 @@ npm run g2:pack
 npm run g3:stage-smoke
 npm run build:client   # optional → hosted /app/
 npm run smoke:lens-ws   # WebSocket /ws
+npm run smoke:hosted-auth  # SessionStore persona + CORS
 npm run smoke:pulse-apply
 npm test               # 8 padel E2E incl. /ws
 npm run e2e:smoke
@@ -91,6 +92,11 @@ Hosted: `/` shell, `/app/` React-client om `dist-client` finns. PCS verify + par
 
 `POLY_LLM_API_KEY` optional — utan nyckel används heuristic/mock Gatekeeper-envelopes
 (simulerad badge). Med nyckel: structured HTTP-klient, fail-closed vid transport-/JSON-fel.
+
+Hosted auth: mint `POST /workspaces/ws_demo/sessions/demo` then send `Authorization: Bearer <sessionId>`
+(or `sessionId` query for EventSource/WS). Persona comes from SessionStore only — `x-persona` is ignored.
+`POLY_FABRIC_ALLOW_FETCH` defaults fail-closed; `POLY_CORS_ORIGINS` never `*`.
+Admin demo seat mint: first process seat only unless `POLY_DEMO_ALLOW_ADMIN_MINT=1`. Time-machine restore / genesis / DNA patch / integrations are admin-seat only; state-transition and MCP list/read use the same persona row filter as lens.
 
 ## DNA-baslinje
 
