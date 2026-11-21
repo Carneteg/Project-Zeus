@@ -108,6 +108,35 @@ async function main() {
   });
   assert(replay.status === 409, `replay → 409, got ${replay.status}`);
 
+  const badJson = "{not-json";
+  const badTs = new Date().toISOString();
+  const badNonce = "n-bad-json";
+  const badJsonRes = await fetch(
+    `${base}/workspaces/ws_demo/webhooks/bridge_demo`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-poly-timestamp": badTs,
+        "x-poly-nonce": badNonce,
+        "x-poly-signature": signWebhook(secret, badTs, badNonce, badJson),
+      },
+      body: badJson,
+    },
+  );
+  assert(badJsonRes.status === 400, `bad JSON → 400, got ${badJsonRes.status}`);
+
+  const tooBig = "x".repeat(1024 * 1024 + 8);
+  const big = await fetch(`${base}/workspaces/ws_demo/webhooks/bridge_demo`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "content-length": String(tooBig.length),
+    },
+    body: tooBig,
+  });
+  assert(big.status === 413, `oversize → 413, got ${big.status}`);
+
   await new Promise<void>((resolve, reject) => {
     api.server.close((err) => (err ? reject(err) : resolve()));
   });
@@ -115,7 +144,14 @@ async function main() {
     JSON.stringify(
       {
         webhookHmac: "ok",
-        checks: ["missingSecret", "badHmac", "validProject", "replay"],
+        checks: [
+          "missingSecret",
+          "badHmac",
+          "validProject",
+          "replay",
+          "badJson",
+          "payloadTooLarge",
+        ],
         exit: "ok",
       },
       null,
