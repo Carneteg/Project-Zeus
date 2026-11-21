@@ -2,6 +2,16 @@
 
 Ägarbeslut Tobias 2026-11-10, ändrat 2026-11-11, 2026-11-17, 2026-11-19, 2026-11-20 och 2026-11-21. Läses av alla agenter före varje uppdrag. Gäller före äldre rutiner om de krockar, utom säkerhets-, budget-, mandat- och driftgrindar, som alltid består. Det här är repots fullständiga rollbeskrivning. [`AGENTS.md`](../../AGENTS.md) är den gemensamma styrfilen som alla assistenter läser; dess avsnitt "Gällande ordning från 2026-11-17" sammanfattar den här filen och länkar hit. Övriga rolltexter i andra dokument är historik.
 
+## Ändring 2026-11-21 (18:23): Kimi bygger Zeus-uppdrag
+
+Tobias 2026-11-21 cirka 18:23: "Byggare nu, egen PR-gräns" (frågeformulär, på Claudes fråga om hur Kimi ska hjälpa till med Zeus) (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Avsnittet går före "Övriga modeller" i ändringen 2026-11-21 nedan, där de krockar för just Kimi.
+
+- **Kimi är en egen part nu**, inte först när Zeus är mogen. Kimi bygger de Zeus-uppdrag som Claude lägger i [`RESERVATIONER.json`](RESERVATIONER.json) med `byggare: kimi`, på `kimi/`-grenar. Reservationsprovet fäller en `kimi/`-PR utan en sådan rad.
+- **Eget PR-utrymme:** Kimi får ha minst 3–5 egna öppna PR:er, som de andra parterna.
+- **Samma gränser som Cursor:** ingen samordnings- eller driftroll, inga nycklar till Zeus, ingen skrivning i Zeus databas (repo-filer inom ett anmält uppdrag går bra), ingen merge och ingen granskning av Zeus plattform. Claude mergar och driftsätter Kimis arbete efter granskning, och C-listan mergar Tobias.
+- **Granskning:** Kimis arbete granskas av en annan part eller av en fristående granskare utan byggarens kontext, på exakt slutversion. För BK-C och C-listan ska granskaren komma från en annan leverantör än Kimi (Moonshot).
+- *Claudes tolkning, som Tobias kan ändra:* övriga modeller utom Kimi väntar fortfarande tills Zeus är mogen.
+
 ## Ändring 2026-11-21 (15:28): underagent som granskare för Codex och Cursor
 
 Tobias 2026-11-21 cirka 15:28: "informera codex och cursor att vid granskning kan de använda en underagent istället för dig som granskare" (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Avsnittet går före granskningsreglerna nedan där de krockar.

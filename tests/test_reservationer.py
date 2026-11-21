@@ -68,7 +68,7 @@ class DagensFil(unittest.TestCase):
 
     def test_samordnaren_ar_claude(self):
         self.assertEqual(self.data["samordnare"], "claude")
-        self.assertEqual(sorted(self.data["agare"]), ["claude", "codex", "cursor"])
+        self.assertEqual(sorted(self.data["agare"]), ["claude", "codex", "cursor", "kimi"])
 
     def test_cursor_ar_en_egen_part(self):
         """Tobias 2026-11-18: en cursor/-gren får sina egna reservationer men inte någon annans."""
@@ -82,6 +82,18 @@ class DagensFil(unittest.TestCase):
         self.assertEqual(res.part_for_gren("cursor/x"), "cursor")
         self.assertEqual(res.fel_i_pr(d, "cursor/ny", {"M": [334]}, d), [])      # ägaren rättar från en annan gren
         self.assertIn("som codex äger", " ".join(res.fel_i_pr(d, "cursor/k", {"M": [332]}, d)))
+
+    def test_kimigren_kraver_uppdragsrad(self):
+        """Tobias 2026-11-21 ("Byggare nu, egen PR-gräns"): Kimi bygger Zeus-uppdrag på kimi/-grenar, som Cursor."""
+        d = syntetisk()
+        self.assertEqual(res.part_for_gren("kimi/x"), "kimi")
+        self.assertIn("byggare kimi", " ".join(res.fel_i_cursor_uppdrag(d, "kimi/k")))
+        d["uppdrag"].append({"id": "k", "vad": "k", "byggare": "cursor", "granskare": "claude", "lage": "k",
+                             "gren": "kimi/k", "pr": None})
+        self.assertTrue(res.fel_i_cursor_uppdrag(d, "kimi/k"))                    # fel byggare räcker inte
+        d["uppdrag"][-1]["byggare"] = "kimi"
+        self.assertEqual(res.fel_i_cursor_uppdrag(d, "kimi/k"), [])
+        self.assertIn("reserverad för codex/a", " ".join(res.fel_i_pr(d, "kimi/k", [332])))
 
     def test_cursorgren_kraver_uppdragsrad(self):
         d = syntetisk()

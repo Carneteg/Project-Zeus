@@ -4,15 +4,16 @@
   "agare": [
     "claude",
     "codex",
-    "cursor"
+    "cursor",
+    "kimi"
   ],
   "regler": [
     "Enda källan för vem som skriver var (Tobias 2026-11-17: \"Claude samordnar + reservationsfil\"). #143 är logg.",
     "Varje pass börjar med att läsa den här filen, i den ordning som AGENTS.md anger (avsnittet \"Gällande ordning från 2026-11-17\").",
-    "Vad provet är och inte är: grenens prefix (claude/, codex/, cursor/) är en samordningsuppgift, inte en identitet. Claude och Codex arbetar i samma repo under samma konto och Cursor genom sin GitHub-app, så provet hindrar misstag, inte uppsåt. En ändring av en befintlig migration eller en strykning kräver därför alltid granskning på exakt slutversion, och migrationer kräver ägarens drift-ja enligt DRIFT.md. En PR från en fork räknas aldrig som en part, och i CI räknas en PR vars händelse (GITHUB_EVENT_PATH) inte går att läsa inte heller som en part. Reponamnen i händelsen jämförs utan hänsyn till skiftläge.",
+    "Vad provet är och inte är: grenens prefix (claude/, codex/, cursor/, kimi/) är en samordningsuppgift, inte en identitet. Claude och Codex arbetar i samma repo under samma konto och Cursor genom sin GitHub-app, så provet hindrar misstag, inte uppsåt. En ändring av en befintlig migration eller en strykning kräver därför alltid granskning på exakt slutversion, och migrationer kräver ägarens drift-ja enligt DRIFT.md. En PR från en fork räknas aldrig som en part, och i CI räknas en PR vars händelse (GITHUB_EVENT_PATH) inte går att läsa inte heller som en part. Reponamnen i händelsen jämförs utan hänsyn till skiftläge.",
     "Ett migrationsnummer reserveras här, på main eller i samma PR som migrationen, innan filen skapas. Nästa lediga nummer: python3 scripts/reservationer.py.",
-    "Samordnaren (claude) för in och ändrar rader. Codex och Cursor begär ett nummer hos samordnaren eller lägger raden i sin egen PR med samordnaren som granskare.",
-    "Ingen rad som finns på main får tas bort, oavsett ägare; ett nummer som inte ska användas står kvar med status struken. En PR får inte ändra agare eller gren på en rad som den andra parten äger; status, pr och syfte får ändras. En gren utan claude/, codex/ eller cursor/ äger inga rader. Testet jämför filen i basen (HEAD^1) med PR:ens.",
+    "Samordnaren (claude) för in och ändrar rader. Codex, Cursor och Kimi begär ett nummer hos samordnaren eller lägger raden i sin egen PR med samordnaren som granskare.",
+    "Ingen rad som finns på main får tas bort, oavsett ägare; ett nummer som inte ska användas står kvar med status struken. En PR får inte ändra agare eller gren på en rad som den andra parten äger; status, pr och syfte får ändras. En gren utan claude/, codex/, cursor/ eller kimi/ äger inga rader. Testet jämför filen i basen (HEAD^1) med PR:ens.",
     "En krock fälls av testet när PR:en är uppdaterad mot main, vilket krävs före merge enligt grenskyddet på main (strikta obligatoriska kontroller, avläst 2026-11-17). En mergekonflikt i den här filen är ett extra skydd men inte garanterad.",
     "En PR som lägger till en migration måste ha en rad med just sin gren, och från claude/, codex/ eller cursor/ en rad där agare är grenens part. Bara driftflödets grenar (zeus-drift-godkand/) prövas enbart mot att numret är reserverat. Samordnaren får reservera ett nummer åt den andra parten (rad utan fil).",
     "En befintlig migration från 332 får bara ändras eller tas bort från en gren vars part (claude/, codex/ eller cursor/) är agare i basens rad, så att ägaren kan rätta från en uppföljningsgren. Andra grenar, driftflödets inräknade, ändrar eller tar inte bort befintliga migrationer. En migrationsfil tas bara bort om raden samtidigt står som struken; ett namnbyte räknas som borttagen plus tillagd.",
@@ -851,6 +852,16 @@
       "lage": "PR #989 (rebase efter #993). Anmält: docs/projekt/polymorphic/** + RESERVATIONER.",
       "gren": "cursor/polymorphic-fabric-dns-pin-092a",
       "pr": 989
+    },
+    {
+      "id": "kimi-part-20261121",
+      "vad": "Kimi blir egen part som bygger Zeus-uppdrag på kimi/-grenar: AGENTPREFIX och uppdragskravet i scripts/reservationer.py, prov, ROLLER, AGENTS och AGARBESLUT.",
+      "kedjesteg": "undantag (ägarbeslut 2026-11-21, arbetsfördelning)",
+      "byggare": "claude",
+      "granskare": "fristående granskare från en annan leverantör (C-listan)",
+      "lage": "PR öppnas. Tobias mergar (AGENTS.md och AGARBESLUT.md står på C-listan).",
+      "gren": "claude/kimi-part-20261121",
+      "pr": null
     }
   ]
 }
