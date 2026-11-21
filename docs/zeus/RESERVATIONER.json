@@ -548,9 +548,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #952 öppen (rebased på main efter #953). Anmält: docs/projekt/polymorphic/**.",
+      "lage": "Mergad #952 (869d3604).",
       "gren": "cursor/polymorphic-gk-llm-parity-0e8d",
       "pr": 952
+    },
+    {
+      "id": "polymorphic-xray-telemetry-20261121",
+      "vad": "Client: IntentBox/DeltaPatchBox feed ExecutionTelemetry into X-Ray via mergeTelemetry. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §1/§8)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #954 (rebase efter #952). Anmält: docs/projekt/polymorphic/**.",
+      "gren": "cursor/polymorphic-xray-telemetry-092a",
+      "pr": 954
     }
   ]
 }

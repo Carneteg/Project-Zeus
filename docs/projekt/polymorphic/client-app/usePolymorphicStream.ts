@@ -349,5 +349,16 @@ export function usePolymorphicStream(options: {
     [apiBaseUrl, state.persona, state.streamGeneration],
   );
 
-  return { state, switchPersona, updateNodeProperty };
+  const mergeTelemetry = useCallback(
+    (telemetry: Record<string, number | undefined> | undefined | null) => {
+      if (!telemetry || typeof telemetry !== "object") return;
+      setState((prev) => ({
+        ...prev,
+        lastTelemetry: { ...prev.lastTelemetry, ...telemetry },
+      }));
+    },
+    [],
+  );
+
+  return { state, switchPersona, updateNodeProperty, mergeTelemetry };
 }

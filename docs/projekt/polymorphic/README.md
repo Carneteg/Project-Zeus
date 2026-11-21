@@ -50,7 +50,8 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 | Surreal | Non-prod SurrealDB graph-store adapter (fail-closed default) | gjort (#949) |
 | Guide-facades | `policy-engine.ts` + `patch-applier.ts` (guide §4–§5) | gjort (#951) |
 | Policy-wire | PolicyEngine in `authorizeNode` (lens HTTP+/ws) | gjort (#953) |
-| GK-LLM-parity | Full Gatekeeper envelope parity (structured LLM; mock-safe) | pågår (#952) |
+| GK-LLM-parity | Full Gatekeeper envelope parity (structured LLM; mock-safe) | gjort (#952) |
+| XRay-telemetry | Intent/DeltaPatch → X-Ray ExecutionTelemetry | pågår (#954) |
 
 ## Kör lokalt
 
