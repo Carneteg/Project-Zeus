@@ -27,7 +27,7 @@ Tobias 2026-11-18 satte upp Cursor som part. 2026-11-19 avgränsade han rollen: 
 
 - **Zeus plattform och Mingle: oförändrat.** Claude och Codex enligt tabellerna nedan. Zeus plattform är databasen, Växeln och Jev, grindar, ägarfrågor, publicering, CI och drift.
 - **Polymorphic: Cursor bygger.** Skrivområdet är `docs/projekt/polymorphic/**` på `cursor/`-grenar, och varje uppdrag står i [`RESERVATIONER.json`](RESERVATIONER.json) med `byggare: cursor` och just sin gren. Reservationsprovet fäller en `cursor/`-PR utan en sådan rad.
-- **Cursor har ingen samordnings- eller driftroll och granskar inte Zeus.** Cursor får inga nycklar till Zeus, skriver inte i Supabase och rör inte drift. Merge gäller bara Polymorphic enligt 2026-11-20.
+- **Cursor har ingen samordnings- eller driftroll och granskar inte Zeus.** Cursor får inga nycklar till Zeus, skriver inte i Zeus databas och rör inte drift. Merge gäller bara Polymorphic enligt 2026-11-20.
 - **Behöver Polymorphic en ändring i Zeus plattform** (migration, grind, Växeln) gäller samma regler som för alla: numret och filerna reserveras i `RESERVATIONER.json`, en annan part granskar exakt slutversion, och Claude mergar och driftsätter efter Tobias ja. C-listan mergar Tobias.
 - **Motpart** är en annan part och en annan modelleverantör än byggaren. PR:en anger byggarens och granskarens modell och leverantör. Går leverantören inte att avläsa, till exempel vid Cursors Auto, godtas inte granskningen som motpartens.
 
