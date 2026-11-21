@@ -49,14 +49,26 @@ export interface FabricDispatchResult {
   dispatchedAt: string;
 }
 
+/** 64 hex chars = 32 bytes for AES-256-GCM. Empty/unset → ephemeral demo key. */
+export function resolveVaultMasterKey(masterKeyHex?: string): Buffer {
+  const hex = masterKeyHex ?? process.env.VAULT_MASTER_KEY;
+  if (hex === undefined || hex === "") {
+    return crypto.randomBytes(32);
+  }
+  if (!/^[0-9a-fA-F]{64}$/.test(hex)) {
+    throw new Error(
+      "VAULT_MASTER_KEY_INVALID: expected 64 hex chars (32 bytes), or unset for ephemeral demo key",
+    );
+  }
+  return Buffer.from(hex, "hex");
+}
+
 export class IntegrationAuthVault {
   private readonly store = new Map<string, SecretVaultRecord>();
   private readonly encryptionKey: Buffer;
 
   constructor(masterKeyHex?: string) {
-    const hex = masterKeyHex ?? process.env.VAULT_MASTER_KEY;
-    this.encryptionKey =
-      hex && hex.length === 64 ? Buffer.from(hex, "hex") : crypto.randomBytes(32);
+    this.encryptionKey = resolveVaultMasterKey(masterKeyHex);
   }
 
   saveConnection(

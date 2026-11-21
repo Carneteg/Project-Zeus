@@ -156,7 +156,10 @@
       "tests/test_baseline_report_request.py",
       "tests/test_baslinje_*.py",
       "tests/test_kort_baslinje_*.py",
-      "sites-admin/test-kort-baslinje-*.cjs"
+      "sites-admin/test-kort-baslinje-*.cjs",
+      "sites-admin/v3/src/js/40-hem.js",
+      "sites-admin/v3/src/js/40b-hem-*.js",
+      "sites-admin/test-v3-hem*.cjs"
     ],
     "cursor": [
       "docs/projekt/polymorphic/**"
@@ -671,14 +674,34 @@
       "pr": null
     },
     {
+      "id": "kommandobryggan-hem-fyra-block-20261121",
+      "vad": "Kommandobryggans startsida med fyra block (Väntar på dig, Pågår nu, Klart senaste 7 dagarna, Pengar); detaljvyerna flyttas under Under huven",
+      "kedjesteg": "steg 5 i planen 20 november (Kommandobryggan)",
+      "byggare": "codex",
+      "granskare": "claude",
+      "lage": "Reserverat 2026-11-21 på Tobias begäran i chatten (Codex rapport om läget i drift). Designplan: #143 (issuecomment-6810860046). Skrivområde: 40-hem.js, nya 40b-hem-*.js och test-v3-hem*.cjs. sites-admin/v3/index.html är C-listad (bygget): Tobias mergar.",
+      "gren": "codex/kommandobryggan-hem",
+      "pr": null
+    },
+    {
       "id": "polymorphic-demo-lab-harden-20261121",
       "vad": "Hosted Demo Lab security harden: SessionStore-bound persona, mutation auth, CORS allowlist, fail-closed fabric/LLM defaults. Cursor Hosting republish. Ingen Zeus-Supabase-drift.",
       "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #971 öppen. Round-4: no cold admin mint (POLY_DEMO_ALLOW_ADMIN_MINT=1 only); session on sensitive workspace reads. Anmält: docs/projekt/polymorphic/**. Väntar fristående GODKÄNN + grön CI.",
+      "lage": "Mergad #971 (430415ef).",
       "gren": "cursor/polymorphic-demo-lab-harden-e4c9",
       "pr": 971
+    },
+    {
+      "id": "polymorphic-vault-harden-20261121",
+      "vad": "IntegrationAuthVault smoke/harden: fail-closed VAULT_MASTER_KEY, AES-GCM round-trip, connect HTTP never echoes token. Env-only keys; no secrets in repo. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #968: ÄNDRA-fix — smoke:vault admin session+Bearer after #971 auth gate. Anmält: docs/projekt/polymorphic/** + docs/zeus/RESERVATIONER.json. Väntar fristående GODKÄNN på nytt Exact.",
+      "gren": "cursor/polymorphic-vault-harden-bc8c",
+      "pr": 968
     }
   ]
 }
