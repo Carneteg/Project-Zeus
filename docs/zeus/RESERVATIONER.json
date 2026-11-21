@@ -578,9 +578,9 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / Byggkö-sync)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR öppnas från cursor/polymorphic-byggko-gk-done-4deb. Anmält: docs/projekt/polymorphic/** och docs/zeus/RESERVATIONER.json.",
+      "lage": "PR #957. Anmält: docs/projekt/polymorphic/** och docs/zeus/RESERVATIONER.json.",
       "gren": "cursor/polymorphic-byggko-gk-done-4deb",
-      "pr": null
+      "pr": 957
     }
   ]
 }
