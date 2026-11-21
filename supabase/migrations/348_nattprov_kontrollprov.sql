@@ -7,7 +7,7 @@ declare
   v_definition text;
 begin
   select prosrc into strict v_kalla from pg_proc where oid = v_funktion;
-  if md5(v_kalla) = '5f8d4e05a0664af208277a7e64cfefa2' then
+  if md5(v_kalla) = '5fa1c58b716f046b69252c270987ad90' then
     return;
   end if;
   if md5(v_kalla) is distinct from '776bb607251a89531a14d5baa2f51997' then
@@ -18,12 +18,13 @@ begin
       update zeus_providers set aktiv = true where id in ('anthropic', 'deepseek', 'openai');
       insert into zeus_model_prices (provider, model, tier, sek_per_mtok_in, sek_per_mtok_out, aktiv, kalla)
       values ('anthropic', 'selftest-348', 'billig', 4, 6, true, 'selftest 348'),
-             ('deepseek', 'selftest-348', 'billig', 5, 8, true, 'selftest 348');
+             ('deepseek', 'selftest-348', 'billig', 5, 8, true, 'selftest 348'),
+             ('openai', 'selftest-348-utan-verktyg', 'billig', 1, 2, true, 'selftest 348');
       delete from zeus_routing where klass = 'skriva';
       insert into zeus_routing (klass, ordning, provider, model)
       values ('skriva', 1, 'anthropic', 'selftest-348'),
              ('skriva', 2, 'deepseek', 'selftest-348'),
-             ('skriva', 3, 'openai', 'gpt-6.1-sol');
+             ('skriva', 3, 'openai', 'selftest-348-utan-verktyg');
       insert into zeus_model_prices (provider, model, tier, sek_per_mtok_in, sek_per_mtok_out, aktiv, kalla)
       values ('deepseek', 'selftest-348-dyr', 'billig', 10, 10, true, 'selftest 348');
       insert into zeus_routing (klass, ordning, provider, model)
@@ -38,12 +39,13 @@ begin
       update zeus_providers set aktiv = true where id in ('anthropic', 'deepseek', 'openai');
       insert into zeus_model_prices (provider, model, tier, sek_per_mtok_in, sek_per_mtok_out, aktiv, kalla)
       values ('anthropic', 'selftest-348', 'billig', 4, 6, true, 'selftest 348'),
-             ('deepseek', 'selftest-348', 'billig', 5, 8, true, 'selftest 348');
+             ('deepseek', 'selftest-348', 'billig', 5, 8, true, 'selftest 348'),
+             ('openai', 'selftest-348-utan-verktyg', 'billig', 1, 2, true, 'selftest 348');
       delete from zeus_routing where klass = 'skriva';
       insert into zeus_routing (klass, ordning, provider, model)
       values ('skriva', 1, 'anthropic', 'selftest-348'),
              ('skriva', 2, 'deepseek', 'selftest-348'),
-             ('skriva', 3, 'openai', 'gpt-6.1-sol');
+             ('skriva', 3, 'openai', 'selftest-348-utan-verktyg');
       wz := (select id from zeus_workspaces where slug = 'zeus');
       update zeus_workspaces set status = 'aktiv', vaxel_pa = true,
              tillatna_leverantorer = array['anthropic', 'deepseek', 'openai']
@@ -56,7 +58,7 @@ begin
 
   v_kalla := replace(v_kalla, $fore348$          m[17] := null;  -- routningen har ingen skrivmodell utan verktyg; fallet kan inte uppstå$fore348$, $efter348$          raise exception 'fixturen saknar en skrivmodell utan verktyg';$efter348$);
 
-  if md5(v_kalla) is distinct from '5f8d4e05a0664af208277a7e64cfefa2' then
+  if md5(v_kalla) is distinct from '5fa1c58b716f046b69252c270987ad90' then
     raise exception '348: källändringen för % gav oväntad definition', v_funktion;
   end if;
   v_definition := pg_get_functiondef(v_funktion);
@@ -71,7 +73,7 @@ declare
   v_definition text;
 begin
   select prosrc into strict v_kalla from pg_proc where oid = v_funktion;
-  if md5(v_kalla) = '71ad9736400ea1f3566e392f302c5fdd' then
+  if md5(v_kalla) = '28b8b904312791bd31a875e934ef4f1e' then
     return;
   end if;
   if md5(v_kalla) is distinct from 'e9e807e194c3dee10ab3b724444bafcf' then
@@ -81,13 +83,17 @@ begin
   v_kalla := replace(v_kalla, $fore348$  v_fore325 uuid[]; v_riktiga325 uuid[];$fore348$, $efter348$  v_fore325 uuid[]; v_riktiga325 uuid[];
   v_prov348 int := 1;
   v_antal348 int;
+  v_baslinje348 uuid[];
   v_fraga348 text;
   v_fragor348 text;$efter348$);
 
+  v_kalla := replace(v_kalla, $fore348$    n0 := (select count(*) from zeus_agarbeslut where status = 'vantar' and coalesce(bunt, '') not like 'utredning269:%' and not (id = any(v_fore325)) and not (coalesce(bunt, '') like 'baslinjehinder270:%' and coalesce(project_id = any(v_riktiga325), false)));$fore348$, $efter348$    select count(*), coalesce(array_agg(id), array[]::uuid[]) into n0, v_baslinje348
+    from (select id from zeus_agarbeslut where status = 'vantar' and coalesce(bunt, '') not like 'utredning269:%' and not (id = any(v_fore325)) and not (coalesce(bunt, '') like 'baslinjehinder270:%' and coalesce(project_id = any(v_riktiga325), false))) baslinje348;$efter348$);
+
   v_kalla := replace(v_kalla, $fore348$      v_nya := v_nya + greatest((select count(*) from zeus_agarbeslut where status = 'vantar' and coalesce(bunt, '') not like 'utredning269:%' and not (id = any(v_fore325)) and not (coalesce(bunt, '') like 'baslinjehinder270:%' and coalesce(project_id = any(v_riktiga325), false))) - n0, 0);  -- prov 13$fore348$, $efter348$      select count(*), min(format('klass=%s kategori=%s buntfamilj=%s testprojekt=%s',
-        beslutsklass, kategori, split_part(bunt, ':', 1), project_id is not distinct from p))
+        beslutsklass, kategori, split_part(bunt, ':', 1), project_id is not distinct from p)) filter (where id <> all(v_baslinje348))
       into v_antal348, v_fraga348
-      from (select beslutsklass, kategori, bunt, project_id from zeus_agarbeslut
+      from (select id, beslutsklass, kategori, bunt, project_id from zeus_agarbeslut
              where status = 'vantar' and coalesce(bunt, '') not like 'utredning269:%' and not (id = any(v_fore325)) and not (coalesce(bunt, '') like 'baslinjehinder270:%' and coalesce(project_id = any(v_riktiga325), false))) fragor348;
       if v_antal348 > n0 then
         v_nya := v_nya + v_antal348 - n0;
@@ -158,7 +164,7 @@ begin
                           and kategori = 'aterupptagning' and rubrik like 'Projektet har inget nästa steg:%')
                     ), false) and not (id = any(v_fore325))$efter348$);
 
-  if md5(v_kalla) is distinct from '71ad9736400ea1f3566e392f302c5fdd' then
+  if md5(v_kalla) is distinct from '28b8b904312791bd31a875e934ef4f1e' then
     raise exception '348: källändringen för % gav oväntad definition', v_funktion;
   end if;
   v_definition := pg_get_functiondef(v_funktion);
