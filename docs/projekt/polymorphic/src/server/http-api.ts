@@ -13,6 +13,10 @@ import { DurableStore } from "../runtime-server/durable-store";
 import { HealthProbe } from "../runtime-server/health";
 import { GraphRepository } from "../runtime-server/graph-repository";
 import type { OutboxEntry } from "../runtime-server/outbox";
+import {
+  BridgeGatewayError,
+  verifyWebhook,
+} from "../runtime-server/outbox";
 import { CostLedger } from "../runtime-server/cost-ledger";
 import { PcsPublic } from "../pcs/pcs-public";
 import { OfferBook } from "../g3/offers";
@@ -56,6 +60,8 @@ export interface ApiContext {
   mcp: AutoMcpServer;
   /** Append-only outbox log for X-Ray (post-commit dispatch records). */
   outboxLog: OutboxEntry[];
+  /** AT-18 replay protection for inbound webhooks (process-local). */
+  webhookNonces: Set<string>;
   workspaceId: string;
   fixture: "demo" | "padel" | "empty";
 }
@@ -171,6 +177,7 @@ export function createApiContext(
     fabric,
     mcp,
     outboxLog: [],
+    webhookNonces: new Set<string>(),
     workspaceId: "ws_demo",
     fixture,
   };
@@ -448,11 +455,44 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           new RegExp(`^/workspaces/${ws}/webhooks/([^/]+)$`),
         );
         if (wh && method === "POST") {
-          if (!requireAdminMutationAuth(ctx, req, res)) return;
+          // AT-18: HMAC + timestamp + nonce (no session auth — external bridges).
+          const bridgeId = wh[1]!;
           const raw = await readBody(req);
+          const timestamp = String(req.headers["x-poly-timestamp"] ?? "");
+          const nonce = String(req.headers["x-poly-nonce"] ?? "");
+          const signature = String(req.headers["x-poly-signature"] ?? "");
+          const vaulted = ctx.vault.getConnectionWithToken(ws, bridgeId);
+          const secret = vaulted?.accessToken;
+          if (!secret) {
+            reply(401, {
+              error: {
+                code: "AUTH_REQUIRED",
+                message:
+                  "Webhook HMAC secret missing — connect bridge with rawToken first (AT-18)",
+              },
+            });
+            return;
+          }
+          try {
+            verifyWebhook(
+              secret,
+              { signature, timestamp, nonce, body: raw },
+              { seenNonces: ctx.webhookNonces },
+            );
+          } catch (err) {
+            if (err instanceof BridgeGatewayError) {
+              const status =
+                err.code === "IDEMPOTENCY_CONFLICT" ? 409 : 401;
+              reply(status, {
+                error: { code: err.code, message: err.message },
+              });
+              return;
+            }
+            throw err;
+          }
           const body = raw ? JSON.parse(raw) : {};
           const vnode = ctx.fabric.projectExternalToVirtualNode({
-            sourceBridgeId: wh[1]!,
+            sourceBridgeId: bridgeId,
             externalId: String(body.externalId ?? `ext_${Date.now()}`),
             mappedEntityId: String(body.mappedEntityId ?? "ent_court"),
             rawPayload: (body.payload as Record<string, unknown>) ?? {},
