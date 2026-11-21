@@ -26,7 +26,6 @@ export interface PulseApplyResult {
   code?: EngineErrorCode;
 }
 
-/** Shared rain-outdoor pulse used by padel fixture + Gatekeeper heuristic. */
 /** Demo pulse: booking Confirmed → notify flag + Fortnox emit.
  * Guard uses node.prop_status (schema-known) — afterTransition sets Confirmed before pulses run.
  */
@@ -60,6 +59,7 @@ export function confirmNotifyPulse(): PulseRule {
   };
 }
 
+/** Shared rain-outdoor pulse used by padel fixture + Gatekeeper heuristic. */
 export function rainDiscountPulse(): PulseRule {
   return {
     id: "pulse_rain_discount",

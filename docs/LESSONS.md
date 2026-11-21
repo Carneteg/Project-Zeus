@@ -1172,3 +1172,5 @@ Okänd kund eller pris ska uttryckas som okänt och blockera beroende steg, inte
 ## 2026-11-17 — Följ upp tills införandets faktiska grind är nådd (Codex, 332)
 
 En pushad kandidat är inte slutpunkten. Följ CI och granskning, rätta fynd och utför det isolerade provet inom mandatet. Kontrollera även publiceringsgrinden lokalt mot rollbackfiler: äldre självtesters syntetiska nycklar kan annars stoppa den. Vanlig SQL-strängfortsättning kan bevara exakt original-prosrc utan att publicera en sammanhängande nyckelform; bevisa med riktig schema-/katalog-/ACL-jämförelse och ändra aldrig nyckelgrinden för detta. Ett utgånget Supabase-bekräftelseanrop är inte en tillämpad migrering: återläs basen och redovisa den konkreta verktygsbekräftelsen, inte en antagen identitetsspärr.
+
+2026-11-21, Polymorphic merge-kö: efter C-lista-merge (#961) restacka öppna cursor/-PR:er innan merge-async; prior GODKÄNN gäller bara Exact slutversion. Ignorera `publish`/`rapportera`/`Vercel`/`forhandsvisning` som soft-fail vid merge-poll.
