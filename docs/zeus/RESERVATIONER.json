@@ -848,9 +848,9 @@
       "kedjesteg": "undantag (Byggkö-sync / reservationskvitto)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR öppnas. Anmält: docs/projekt/polymorphic/README.md + docs/zeus/RESERVATIONER.json.",
+      "lage": "PR #996. Anmält: README + RESERVATIONER.",
       "gren": "cursor/polymorphic-dns-pin-kvito-092a",
-      "pr": null
+      "pr": 996
     }
   ]
 }
