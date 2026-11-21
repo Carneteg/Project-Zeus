@@ -16,11 +16,28 @@ curl -sf -X POST "http://127.0.0.1:$PORT/workspaces/ws_demo/sessions/demo-admin"
 curl -sf "http://127.0.0.1:$PORT/workspaces/ws_demo/pcs/manifest" | grep -q '"pcsVersion"'
 curl -sf "http://127.0.0.1:$PORT/workspaces/ws_demo/offers" | grep -q pilot-monthly
 npx tsx src/pcs/pcs-replay.smoke.ts
+# HTTP pcs verify roundtrip
+REPLAY=$(curl -sf -X POST "http://127.0.0.1:$PORT/workspaces/ws_demo/intent-sessions" \
+  -H 'content-type: application/json' \
+  -d '{"requestId":"e2e_verify","input":"pcs verify","mode":"CORRECT","clientCapabilities":["dna:patch","llm"]}' \
+  | python3 -c 'import sys,json; print(json.dumps(json.load(sys.stdin)["replay"]))')
+echo "$REPLAY" | curl -sf -X POST "http://127.0.0.1:$PORT/workspaces/ws_demo/pcs/verify" \
+  -H 'content-type: application/json' -d @- | grep -q '"ok": true'
 npx tsx src/g2/dogfood-cli.ts --port "$PORT"
 npx tsx src/g2/forbidden-diff-cli.ts --port "$PORT"
 npx tsx src/g2/cost-baseline-cli.ts --port "$PORT"
 npx tsx src/g3/offers.smoke.ts
 npx tsx src/g3/partner-funnel.smoke.ts
+npx tsx src/g3/partner-stage.smoke.ts
+POLY_API_PORT="$PORT" npx tsx src/g3/partner-stage-http.smoke.ts
+npx tsx src/runtime-server/guide-align.smoke.ts
+# partner stage (declined counted)
+PID=$(curl -sf -X POST "http://127.0.0.1:$PORT/workspaces/ws_demo/partners" \
+  -H 'content-type: application/json' \
+  -d '{"name":"E2E Partner","domain":"booking"}' | python3 -c 'import sys,json; print(json.load(sys.stdin)["partner"]["id"])')
+curl -sf -X POST "http://127.0.0.1:$PORT/workspaces/ws_demo/partners/$PID/stage" \
+  -H 'content-type: application/json' \
+  -d '{"stage":"declined"}' | grep -q '"declined": 1'
 # session revoke
 SID=$(curl -sf -X POST "http://127.0.0.1:$PORT/workspaces/ws_demo/sessions/demo-admin" | python3 -c 'import sys,json; print(json.load(sys.stdin)["principal"]["sessionId"])')
 curl -sf -X POST "http://127.0.0.1:$PORT/workspaces/ws_demo/sessions/revoke" -H "authorization: Bearer $SID" | grep -q '"revoked": true'

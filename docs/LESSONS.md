@@ -2,15 +2,21 @@
 
 # Lessons ledger
 
-2026-11-20, Polymorphic-PR-tak: slå ihop fas-PR:er med `git merge --no-ff` in i den
-gren som ska leva kvar. Ingen rebase och ingen force-push. Har integrationsgrenen
-redan samma blobbar, lös krocken med `-X ours` så att senare kod blir kvar och
-den andra grenen ändå blir förälder. Låt en enda uppdragsrad peka på den
-sammanslagna `cursor/`-grenen med `byggare: cursor`. Meningen från 2026-11-18 om
-att byggare bara är claude|codex är ersatt: provet kräver byggare cursor på en
-cursor/-gren (Tobias 2026-11-19). Stäng de gamla PR:erna med hänvisning till den
-sammanslagna. Lägg dem inte som parkerade i IDEKO när arbetet fortsätter där;
-grenarna ska vara kvar.
+2026-11-21, PR-tak upphävt (Tobias): "Tar bort regeln att du max får ha 3 PR".
+Högst-3-taket per projekt gäller inte längre. Fortsätt öppna parallella
+Polymorphic-PR:er under CI-väntan. C-listade styrfiler som speglar beslutet
+(`AGENTS.md`, `ROLLER.md`, `AGARBESLUT.md`, …) mergas av Tobias/Claude — Cursor
+öppnar PR men mergar dem inte. Supersedes 2026-11-20 Polymorphic-PR-tak-raden
+vad gäller taket; sammanslagningsmönstret för fas-PR:er kan fortfarande användas.
+
+2026-11-20, Polymorphic-PR-tak (historik; taket upphävt 2026-11-21): slå ihop
+fas-PR:er med `git merge --no-ff` in i den gren som ska leva kvar när man vill
+hålla en integrationsgren. Ingen rebase och ingen force-push. Har
+integrationsgrenen redan samma blobbar, lös krocken med `-X ours` så att senare
+kod blir kvar och den andra grenen ändå blir förälder. Låt en enda uppdragsrad
+peka på den sammanslagna `cursor/`-grenen med `byggare: cursor`. Meningen från
+2026-11-18 om att byggare bara är claude|codex är ersatt: provet kräver byggare
+cursor på en cursor/-gren (Tobias 2026-11-19).
 
 2026-11-18, Polymorphic — Zeus äger (Tobias): Zeus bygger Polymorphic och skall
 läsa/följa `docs/projekt/polymorphic/` varje gång (CLAUDE.md, dna-schema v2.0.0,
@@ -1166,3 +1172,5 @@ Okänd kund eller pris ska uttryckas som okänt och blockera beroende steg, inte
 ## 2026-11-17 — Följ upp tills införandets faktiska grind är nådd (Codex, 332)
 
 En pushad kandidat är inte slutpunkten. Följ CI och granskning, rätta fynd och utför det isolerade provet inom mandatet. Kontrollera även publiceringsgrinden lokalt mot rollbackfiler: äldre självtesters syntetiska nycklar kan annars stoppa den. Vanlig SQL-strängfortsättning kan bevara exakt original-prosrc utan att publicera en sammanhängande nyckelform; bevisa med riktig schema-/katalog-/ACL-jämförelse och ändra aldrig nyckelgrinden för detta. Ett utgånget Supabase-bekräftelseanrop är inte en tillämpad migrering: återläs basen och redovisa den konkreta verktygsbekräftelsen, inte en antagen identitetsspärr.
+
+2026-11-21, Polymorphic merge-kö: efter C-lista-merge (#961) restacka öppna cursor/-PR:er innan merge-async; prior GODKÄNN gäller bara Exact slutversion. Ignorera `publish`/`rapportera`/`Vercel`/`forhandsvisning` som soft-fail vid merge-poll.

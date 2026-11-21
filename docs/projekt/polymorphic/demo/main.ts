@@ -1000,12 +1000,32 @@ function bind() {
   );
   $("btn-http-offer-intent").addEventListener("click", onHttpOfferIntent);
   $("btn-http-partner").addEventListener("click", onHttpPartner);
+  $("btn-http-funnel").addEventListener("click", onHttpFunnel);
+  $("btn-http-pcs-verify").addEventListener("click", onHttpPcsVerify);
+  $("btn-http-checkpoint").addEventListener("click", onHttpCheckpoint);
+}
+
+let demoBearer: string | null = null;
+async function ensureDemoBearer(): Promise<string> {
+  if (demoBearer) return demoBearer;
+  const res = await fetch("/api/workspaces/ws_demo/sessions/demo", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ persona: "admin" }),
+  });
+  if (!res.ok) throw new Error(`session mint ${res.status}`);
+  const body = (await res.json()) as { principal: { sessionId: string } };
+  demoBearer = body.principal.sessionId;
+  return demoBearer;
 }
 
 async function httpJson(path: string, init?: RequestInit) {
   let res: Response;
   try {
-    res = await fetch(path, init);
+    const sid = await ensureDemoBearer();
+    const headers = new Headers(init?.headers);
+    if (!headers.has("authorization")) headers.set("authorization", `Bearer ${sid}`);
+    res = await fetch(path, { ...init, headers });
   } catch (e) {
     showOut("http-out", { error: String(e) });
     log("HTTP API otillgänglig — starta npm run dev:api", "err");
@@ -1065,7 +1085,7 @@ async function onHttpG2Fixture(id: string, input: string) {
     body: JSON.stringify({
       requestId: `req_g2_${id}_${Date.now().toString(36)}`,
       input,
-      mode: "CREATE",
+      mode: "CORRECT",
       clientCapabilities: ["dna:patch", "llm"],
     }),
   });
@@ -1091,6 +1111,50 @@ async function onHttpPartner() {
     body: JSON.stringify({ name: "Demo Lab Partner", domain: "booking" }),
   });
   if (r) log(`HTTP G3 partner ${r.status}`, r.ok ? "ok" : "err");
+}
+
+async function onHttpFunnel() {
+  const r = await httpJson("/api/workspaces/ws_demo/partners");
+  if (r) log(`HTTP G3 funnel ${r.status}`, r.ok ? "ok" : "err");
+}
+
+async function onHttpPcsVerify() {
+  try {
+    const intentRes = await fetch("/api/workspaces/ws_demo/intent-sessions", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        requestId: `req_verify_${Date.now().toString(36)}`,
+        input: "pcs verify roundtrip",
+        mode: "CORRECT",
+        clientCapabilities: ["dna:patch", "llm"],
+      }),
+    });
+    const intentBody = (await intentRes.json()) as {
+      replay?: unknown;
+    } | null;
+    if (!intentBody?.replay) {
+      showOut("http-out", { status: intentRes.status, body: intentBody });
+      log("HTTP PCS verify: no replay", "err");
+      return;
+    }
+    const r = await httpJson("/api/workspaces/ws_demo/pcs/verify", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(intentBody.replay),
+    });
+    if (r) log(`HTTP PCS verify ${r.status}`, r.ok ? "ok" : "err");
+  } catch (e) {
+    showOut("http-out", { error: String(e) });
+    log("HTTP API otillgänglig — starta npm run dev:api", "err");
+  }
+}
+
+async function onHttpCheckpoint() {
+  const r = await httpJson("/api/workspaces/ws_demo/durable/checkpoint", {
+    method: "POST",
+  });
+  if (r) log(`HTTP checkpoint ${r.status}`, r.ok ? "ok" : "err");
 }
 
 bind();

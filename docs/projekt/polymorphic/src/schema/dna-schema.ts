@@ -93,6 +93,11 @@ export interface DNAWorkspace {
     systemName: string;
     domain: DomainType;
     activeTheme: ThemeType;
+    /**
+     * Single-Genesis: true after v1 workspace exists.
+     * Blocks seed.replace and CREATE intent (409 STATE_CONFLICT).
+     */
+    genesisLocked?: boolean;
   };
   roles: RoleDefinition[];
   entities: EntityNode[];

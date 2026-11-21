@@ -100,9 +100,9 @@ Tobias svar 2026-11-11 på frågan hur ändringar ska godkännas: "Zeus avgör l
 
 Den som startar ett uppdrag äger det tills det är klart. Det lämnas över bara uttryckligen, med mottagarens bekräftelse i #143. En modell som får en roll tar först över de öppna uppdragen för rollen i reservationsfilen och [`KEDJELAGE.md`](KEDJELAGE.md), innan något nytt påbörjas.
 
-## Högst tre öppna PR:er
+## Öppna PR:er (inget tak)
 
-Högst 3 PR:er som agenter har öppnat får vara öppna samtidigt **per projekt** (Tobias 2026-11-19: "max 3 PR regeln PR gäller per projekt och inte totalt"). Projekten är Zeus (plattformen, spår 2, nattprov och styrning), Mingle (kedjestegen K2–K7 i [`ANDA-TILL-ANDA-2026-11-17.md`](../plan/ANDA-TILL-ANDA-2026-11-17.md)), Polymorphic och kommande projekt. En PR räknas till det projekt den flyttar och anger det i PR-texten. En ändring i Zeus plattform räknas till Zeus, också när ett annat projekt behöver den, och styrning utan projekt räknas till Zeus. Kvitto-PR:er som driftflödet skapar automatiskt räknas inte. Är taket nått för projektet: slutför eller stäng en befintlig PR i det projektet innan en ny öppnas, även om ägaren ber om något nytt; lägg det nya i idékön. Ett fullt tak i ett projekt stoppar inte de andra. En PR utan aktivitet i 2 dygn tas upp med ägaren med ett förslag: slutför eller stäng. Att stänga en PR är inte att kasta arbete; grenen finns kvar och kan öppnas igen.
+Taket på högst 3 öppna agent-PR:er per projekt (Tobias 2026-11-19) är **upphävt** (Tobias 2026-11-21: "Tar bort regeln att du max får ha 3 PR"). Agenter får öppna fler PR:er parallellt. En PR anger fortfarande vilket projekt den flyttar. En PR utan aktivitet i 2 dygn tas upp med ägaren med ett förslag: slutför eller stäng. Att stänga en PR är inte att kasta arbete; grenen finns kvar och kan öppnas igen.
 
 **Ingen väntar på Tobias.** Arbete som inte kräver hans beslut fortsätter enligt planen och Zeus instruktioner, även när en fråga till honom är obesvarad. Hans beslut krävs fortfarande för drift-ja, merge av C-listan, pengar och mandat.
 

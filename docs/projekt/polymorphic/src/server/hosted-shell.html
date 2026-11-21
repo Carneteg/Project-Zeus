@@ -69,6 +69,9 @@
           <button type="button" id="btn-dna">DNA</button>
           <button type="button" id="btn-revisions">Revisions</button>
           <button type="button" id="btn-graph">Graph store</button>
+          <button type="button" id="btn-checkpoint">Durable checkpoint</button>
+          <button type="button" id="btn-funnel">Partner funnel</button>
+          <button type="button" id="btn-pcs-verify">PCS verify</button>
         </div>
         <p id="status" class="sample">—</p>
         <pre id="out">{}</pre>
@@ -92,6 +95,14 @@
           <input id="partner-name" type="text" placeholder="Namn" value="Demo Partner" />
           <input id="partner-domain" type="text" placeholder="Domän" value="booking" />
           <button type="button" id="btn-partner-submit">Skicka lead</button>
+          <select id="partner-stage" aria-label="Stage">
+            <option value="lead">lead</option>
+            <option value="screened">screened</option>
+            <option value="accepted">accepted</option>
+            <option value="declined">declined</option>
+            <option value="paused">paused</option>
+          </select>
+          <button type="button" id="btn-partner-stage">Sätt stage på senaste</button>
         </div>
       </section>
     </main>
@@ -99,11 +110,31 @@
       const out = document.getElementById("out");
       const status = document.getElementById("status");
       const ws = "ws_demo";
+      let sessionId = null;
+      async function ensureKundSession() {
+        if (sessionId) return sessionId;
+        const r = await fetch("/workspaces/" + ws + "/sessions/demo", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ persona: "kund_a" }),
+        });
+        const j = await r.json();
+        if (!r.ok || !j.principal || !j.principal.sessionId) {
+          throw new Error("kund session mint failed");
+        }
+        sessionId = j.principal.sessionId;
+        return sessionId;
+      }
       async function call(path, opts) {
         status.textContent = "…";
         status.className = "sample";
         try {
-          const r = await fetch(path, opts);
+          const headers = Object.assign({}, (opts && opts.headers) || {});
+          if (path.indexOf("/workspaces/") === 0 && path.indexOf("/sessions/demo") === -1) {
+            const sid = await ensureKundSession();
+            if (!headers.authorization) headers.authorization = "Bearer " + sid;
+          }
+          const r = await fetch(path, Object.assign({}, opts, { headers: headers }));
           const j = await r.json();
           out.textContent = JSON.stringify(j, null, 2);
           status.textContent = r.ok ? "ok " + r.status : "fail " + r.status;
@@ -145,13 +176,38 @@
           body: JSON.stringify({ offerId: offerId, partnerId: "partner_demo" }),
         });
       };
-      document.getElementById("btn-partner-submit").onclick = () => {
+      let lastPartnerId = null;
+      document.getElementById("btn-partner-submit").onclick = async () => {
         const name = document.getElementById("partner-name").value || "Demo Partner";
         const domain = document.getElementById("partner-domain").value || "booking";
-        call("/workspaces/" + ws + "/partners", {
+        status.textContent = "…";
+        try {
+          const r = await fetch("/workspaces/" + ws + "/partners", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ name: name, domain: domain }),
+          });
+          const j = await r.json();
+          lastPartnerId = j?.partner?.id;
+          out.textContent = JSON.stringify(j, null, 2);
+          status.textContent = r.ok ? "ok " + r.status : "fail " + r.status;
+          status.className = r.ok ? "ok" : "bad";
+        } catch (e) {
+          status.textContent = String(e);
+          status.className = "bad";
+        }
+      };
+      document.getElementById("btn-partner-stage").onclick = () => {
+        if (!lastPartnerId) {
+          status.textContent = "skapa lead först";
+          status.className = "bad";
+          return;
+        }
+        const stage = document.getElementById("partner-stage").value;
+        call("/workspaces/" + ws + "/partners/" + lastPartnerId + "/stage", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ name: name, domain: domain }),
+          body: JSON.stringify({ stage: stage }),
         });
       };
       document.getElementById("btn-dna").onclick = () =>
@@ -160,30 +216,56 @@
         call("/workspaces/" + ws + "/revisions");
       document.getElementById("btn-graph").onclick = () =>
         call("/workspaces/" + ws + "/graph-store");
+      document.getElementById("btn-checkpoint").onclick = () =>
+        call("/workspaces/" + ws + "/durable/checkpoint", { method: "POST" });
+      document.getElementById("btn-funnel").onclick = () =>
+        call("/workspaces/" + ws + "/partners");
+      document.getElementById("btn-pcs-verify").onclick = async () => {
+        status.textContent = "…";
+        try {
+          const r = await fetch("/workspaces/" + ws + "/intent-sessions", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              requestId: "hosted_verify_" + Date.now(),
+              input: "pcs verify roundtrip",
+              mode: "CREATE",
+              clientCapabilities: ["dna:patch", "llm"],
+            }),
+          });
+          const j = await r.json();
+          const replay = j?.replay;
+          if (!replay) {
+            out.textContent = JSON.stringify(j, null, 2);
+            status.textContent = "fail no replay";
+            status.className = "bad";
+            return;
+          }
+          await call("/workspaces/" + ws + "/pcs/verify", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(replay),
+          });
+        } catch (e) {
+          status.textContent = String(e);
+          status.className = "bad";
+        }
+      };
       document.getElementById("btn-session").onclick = async () => {
         status.textContent = "…";
         try {
-          const r = await fetch("/workspaces/" + ws + "/sessions/demo-admin", {
-            method: "POST",
+          sessionId = null;
+          const sid = await ensureKundSession();
+          const me = await fetch("/workspaces/" + ws + "/sessions/me", {
+            headers: { authorization: "Bearer " + sid },
           });
-          const j = await r.json();
-          const sid = j.principal && j.principal.sessionId;
-          if (sid) {
-            const me = await fetch("/workspaces/" + ws + "/sessions/me", {
-              headers: { authorization: "Bearer " + sid },
-            });
-            out.textContent = JSON.stringify(
-              { issued: j, me: await me.json() },
-              null,
-              2,
-            );
-            status.textContent = me.ok ? "ok session" : "fail me";
-            status.className = me.ok ? "ok" : "bad";
-          } else {
-            out.textContent = JSON.stringify(j, null, 2);
-            status.textContent = "fail issue";
-            status.className = "bad";
-          }
+          out.textContent = JSON.stringify(
+            { sessionId: sid, me: await me.json() },
+            null,
+            2,
+          );
+          status.textContent = me.ok ? "ok kund session" : "fail me";
+          status.className = me.ok ? "ok" : "bad";
         } catch (e) {
           status.textContent = String(e);
           status.className = "bad";
