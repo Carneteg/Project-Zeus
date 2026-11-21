@@ -11,8 +11,9 @@
 # 4. Det driftlika provet (repro): Mingles rad; en natt i den riktiga sandlådan (plan, order, provisioneringen tar
 #    projektets eget repo, molnet tar ordern); Mingle får inget projektuppdrag ens med publicera; stoppvakten,
 #    planeringen, stoppförslagen, utdelningen och fasgrinden
-#    ställer ingen fråga och köper ingen plan åt sandlådan, men gör det åt kontrollprojektet; taket nekar; natten
-#    stängs vid sluttiden; hälsan ger ett ärende hos Claude och ingen fråga.
+#    ställer ingen fråga och köper ingen plan åt sandlådan, men gör det åt kontrollprojektet; taket nekar, också en
+#    molnkörning som inte ryms (urvalet väljer inte ordern och triggern nekar); natten stängs vid sluttiden; hälsan ger
+#    ett ärende hos Claude och ingen fråga.
 # 5. Självtestet mot driftlika data: medan en natt pågår i den riktiga sandlådan ger det 10/10 och rör inte raderna.
 # 6. Torrkörningens mönster: 343 och självtestet två gånger i en transaktion som rullas tillbaka (10/10 och 10/10).
 # 7. Mutationer: varje försvagad variant fångas av självtestet eller av det driftlika provet.
@@ -75,13 +76,13 @@ efteravtryck() { $Q -At -d "$1" -c "select md5($schema_sql
   || coalesce((select string_agg(x.project_id::text || x.kriterium, ',' order by x.project_id, x.kriterium) from zeus_stoppforslag_logg x), '')
   || (select count(*) || ':' || count(*) filter (where status = 'cancelled') from agent_tasks)
   || (select count(*) from zeus_agarbeslut) || ':' || (select count(*) from zeus_byggplaner) || ':' || (select count(*) from zeus_byggorder))"; }
-# De åtta källor som 343 ersätter.
+# De nio källor som 343 ersätter.
 kallor() { $Q -At -d "$1" -c "select string_agg(coalesce(md5(pg_get_functiondef(to_regprocedure(s))), 'saknas'), ' ' order by o)
   from unnest(array['zeus_nasta_plan_hinder(uuid)', 'zeus_stoppvakt()', 'zeus_projekt_dispatch()', 'zeus_projekt_komponent_dispatch()',
                     'zeus_halsa_regelnamn()', 'zeus_halsa_rubrik(text)',
-                    'zeus_halsa_fynd(timestamp with time zone)', 'zeus_selftest_halsa_341()']) with ordinality u(s, o)"; }
-FORE_K='fa0ea3a99b3deb257c81ed9cf878411c b5c6150bc7c662fe73ad89473dfcf60c f8515dd58b4d7cdd59ecc24f5e9cceff aaf57803828c2d4cd4772d1f7ad17ea0 0abe3159fb889aa24e8f4838c2d25b1d a1df7be40087a3026ae89a3dba4da2a3 402e4e8d5ab2f34a4f0bf27596f3b979 ce6450f4cf502ed140e66234dfd45e20'
-EFTER_K='ea1bf7abaa1b8ea57a1211035ed16bcb cf4a3a682a3c029d9b0eed4be5b6df3d 20ae529d987c69022ca80652abd2b48f 4b7e9cd2e22d771e61b1a61d0e7af168 71d0b5f5dccce6c6332bc52212c7420b 312bf6fab58de3bcd4263a97e96d7711 beca5dc06516fd77e982a03d0e2681d4 8b7873bd9cfc6829c474da292aa47ab7'
+                    'zeus_halsa_fynd(timestamp with time zone)', 'zeus_selftest_halsa_341()', 'zeus_moln_nasta_bygge()']) with ordinality u(s, o)"; }
+FORE_K='fa0ea3a99b3deb257c81ed9cf878411c b5c6150bc7c662fe73ad89473dfcf60c f8515dd58b4d7cdd59ecc24f5e9cceff aaf57803828c2d4cd4772d1f7ad17ea0 0abe3159fb889aa24e8f4838c2d25b1d a1df7be40087a3026ae89a3dba4da2a3 402e4e8d5ab2f34a4f0bf27596f3b979 ce6450f4cf502ed140e66234dfd45e20 8c84f95fa90d6a5b9e962466565100f7'
+EFTER_K='ea1bf7abaa1b8ea57a1211035ed16bcb cf4a3a682a3c029d9b0eed4be5b6df3d 20ae529d987c69022ca80652abd2b48f 4b7e9cd2e22d771e61b1a61d0e7af168 71d0b5f5dccce6c6332bc52212c7420b 312bf6fab58de3bcd4263a97e96d7711 beca5dc06516fd77e982a03d0e2681d4 8b7873bd9cfc6829c474da292aa47ab7 0edb045353b654083928bf25d919b18b'
 sjalvtest() { $Q -At -d "$1" -c "select count(*) filter (where ok) || '/' || count(*) from zeus_selftest_rokprov_343()" 2>/dev/null || echo fel; }
 svit() { $Q -At -d "$1" -c "select count(*) filter (where ok is true) || '/' || count(*) from $2()" 2>/dev/null || echo fel; }
 # De berörda sviterna (stoppvakten, planeringen, byggordrarna, beslutskön, taken och hälsan); röda före och efter jämförs.
@@ -173,7 +174,7 @@ echo "343: installerad två gånger, samma avtryck, självtestet $SJALVTEST, 341
 
 # ---------------------------------------------------------------- 4. det driftlika provet
 # Kör i databasen $1 (fixturen och 343). Skriver en rad per kontroll: "repro <namn> ok" eller "repro <namn> FEL <detalj>".
-REPRO=13
+REPRO=14
 repro() {
   $Q -At -d "$1" <<'SQL'
 \set P '\'c0a80343-7f3b-4d2e-9b1a-343000000001\''
@@ -295,9 +296,32 @@ select 'repro taket_nekar ' || case when (select utfall from nek) like 'budget_s
     and (select count(*) from zeus_vaxel_log where trace_id like 'prov-343:%') = 2
   then 'ok' else 'FEL ' || coalesce((select utfall from nek), 'inget utfall') || ', kostnad '
     || zeus_rokprov_natt_kostnad((select natt from tid), :P::uuid) end;
--- 5 kr till når taket (20 kr); svepet stänger natten.
+-- Molnkörningen: vid 15 kr ryms en körning (värsta fall 2,40 kr) och urvalet väljer sandlådans order. 3 kr till
+-- (18 kr): urvalet väljer den inte längre, och en körning som ändå begärs nekas av triggern.
+create temp table mv as select zeus_moln_nasta_bygge() as fore;
 insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, status, kostnad_sek, trace_id)
-select w.id, 'bbbbbbbb-0343-4000-8000-000000000001', 'koda-liten', pr.provider, pr.model, 'reserverad', 5, 'prov-343:4'
+select w.id, 'bbbbbbbb-0343-4000-8000-000000000001', 'koda-liten', pr.provider, pr.model, 'reserverad', 3, 'prov-343:5'
+  from zeus_workspaces w, pr where w.slug = 'projekt';
+create temp table mnek (utfall text);
+do $t$ begin
+  perform set_config('zeus.moln_korning_fn', '1', true);
+  insert into zeus_moln_korningar (task_id, forsok, byggorder_id)
+  select t.id, t.forsok, o.id from zeus_byggorder o join agent_tasks t on t.id = o.task_id
+   where o.project_id = 'c0a80343-7f3b-4d2e-9b1a-343000000001'::uuid and o.status = 'planerad';
+  insert into mnek values ('släpptes igenom');
+exception when others then insert into mnek values (sqlerrm);
+end $t$;
+select 'repro molnet_ryms_inte ' || case when (select fore from mv) = (select o.id from zeus_byggorder o where o.project_id = :P::uuid and o.status = 'planerad')
+    and zeus_moln_nasta_bygge() is distinct from (select o.id from zeus_byggorder o where o.project_id = :P::uuid and o.status = 'planerad')
+    and (select utfall from mnek) like 'budget_spärr: rökprovets tak är 20 kr per natt%molnkörningen kan kosta upp till 2.40 kr (343)'
+    and not exists (select 1 from zeus_moln_korningar k join zeus_byggorder o on o.id = k.byggorder_id where o.project_id = :P::uuid)
+    and zeus_rokprov_natt_kostnad((select natt from tid), :P::uuid) = 18
+  then 'ok' else 'FEL urvalet vid 15 kr ' || coalesce((select fore::text from mv), 'inget') || ', vid 18 kr '
+    || coalesce(zeus_moln_nasta_bygge()::text, 'inget') || ', körningen ' || coalesce((select utfall from mnek), 'inget utfall')
+    || ', kostnad ' || zeus_rokprov_natt_kostnad((select natt from tid), :P::uuid) end;
+-- 2 kr till når taket (20 kr); svepet stänger natten.
+insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, status, kostnad_sek, trace_id)
+select w.id, 'bbbbbbbb-0343-4000-8000-000000000001', 'koda-liten', pr.provider, pr.model, 'reserverad', 2, 'prov-343:4'
   from zeus_workspaces w, pr where w.slug = 'projekt';
 create temp table sv as select zeus_rokprov_svep((select t_in from tid)) as r;
 select 'repro svepet_stanger_vid_taket ' || case when exists (select 1 from zeus_rokprov x where x.project_id = :P::uuid and x.avslut = 'tak' and x.tak_natt and x.kostnad_sek = 20)
@@ -414,6 +438,12 @@ M = {
  "provvardet_via_api": ("$' and zeus_request_role() = '' then\n    return v::uuid;", "$' then\n    return v::uuid;"),
  "mingle_utan_adress": ("      values (v_mingle, 'mingle', 'https://minglemingle.se/', now(),", "      values (v_mingle, 'mingle', null, now(),"),
  "utan_avgjord_natt": ("        v_avslut := 'avgjord';", "        v_avslut := null;"),
+ "moln_utan_tak": ("  if v_hinder is not null then\n    raise exception 'budget_spärr: % (343)', v_hinder;", "  if false then\n    raise exception 'budget_spärr: % (343)', v_hinder;"),
+ "moln_taket_utan_korningen": ("  if v_kostnad + v_korning > v_tak then\n    return 'rökprovets tak är '", "  if v_kostnad > v_tak then\n    return 'rökprovets tak är '"),
+ "urvalet_utan_tak": ers("zeus_moln_nasta_bygge()", "and zeus_rokprov_moln_hinder(o.project_id) is null", "and true"),
+ "bindningen_utan_carneteg_org": ("  if v_org !~ '^[A-Za-z0-9][A-Za-z0-9-]{0,38}$' or lower(v_org) = 'carneteg' then", "  if v_org !~ '^[A-Za-z0-9][A-Za-z0-9-]{0,38}$' then"),
+ "bindningen_utan_sjalv": ("    if i.sjalv then\n      return 'sandlådans infra är Zeus egen cell';\n    end if;\n", ""),
+ "dampar_bunt_med_annat_projekt": ("          and (new.bunt is null\n               or not exists", "          and (true\n               or not exists"),
  "api_far_kora_drivaren": ("revoke all on function zeus_rokprov_starta(timestamptz) from public, anon, authenticated, service_role;", "revoke all on function zeus_rokprov_starta(timestamptz) from public, anon, authenticated;\ngrant execute on function zeus_rokprov_starta(timestamptz) to service_role;"),
 }
 m = M[namn]
@@ -431,7 +461,8 @@ MUTATIONER="utan_tak taket_raknar_bara_klara taket_utan_molnkorningar taket_for_
   utan_dampning dampar_bara_med_projekt arendet_hos_zeus dampningen_efter_routningen planeringen_ser_sandladan stoppvakten_fragar utdelningen_tar_importerade
   regeln_ej_inkopplad halsan_gron_under_malet halsan_utan_saknad_natt halsan_utan_taket halsan_utan_sandladan bindningen_utan_repo
   bindningen_utan_import drivaren_utan_bindning drivaren_tva_per_natt mandat_med_publicera systemkartan_kvar
-  utan_stoppforslagens_markering aldre_natt_stanger_ny steget_backar provvardet_via_api mingle_utan_adress utan_avgjord_natt api_far_kora_drivaren"
+  utan_stoppforslagens_markering aldre_natt_stanger_ny steget_backar provvardet_via_api mingle_utan_adress utan_avgjord_natt api_far_kora_drivaren
+  moln_utan_tak moln_taket_utan_korningen urvalet_utan_tak bindningen_utan_carneteg_org bindningen_utan_sjalv dampar_bunt_med_annat_projekt"
 fangade=0; alla=0
 for m in $MUTATIONER; do
   alla=$((alla + 1))
@@ -478,7 +509,7 @@ u=$($Q -At -d "${DB}_repro" -c "select (select status || '/' || phase from board
   || ' godkända planer ' || (select count(*) from zeus_byggplaner where project_id = 'c0a80343-7f3b-4d2e-9b1a-343000000001' and status in ('forslag', 'godkand'))
   || ' ärenden ' || (select count(*) from zeus_arende where status in ('oppen', 'pagar') and (kalla = 'rokprov' or signatur like 'halsa:rokprov:%'))
   || ' kvar ' || (select count(*) from pg_proc where proname like 'zeus\_rokprov\_%' or proname in ('zeus_halsa_regel_rokprov', 'zeus_selftest_rokprov_343'))
-  || ' triggrar ' || (select count(*) from pg_trigger where tgname in ('zeus_vaxel_zzz_rokprov_tak', 'zeus_agarbeslut_q_rokprov_343'))
+  || ' triggrar ' || (select count(*) from pg_trigger where tgname in ('zeus_vaxel_zzz_rokprov_tak', 'zeus_agarbeslut_q_rokprov_343', 'zeus_moln_zz_rokprov_tak'))
   || ' mingle ' || (select count(*) from zeus_projektbyggen where slug = 'mingle')")
 # Mingles rad ändrades i det driftlika provet (status bygger) och står därför kvar; den orörda raden tas bort i b.
 [ "$u" = 'dödad/Avvecklat planer 2 öppna 0 godkända planer 0 ärenden 0 kvar 0 triggrar 0 mingle 1' ] || fel "en använd sandlåda efter återställningen: $u"

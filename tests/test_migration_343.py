@@ -20,7 +20,7 @@ SJALVTEST = MIG[MIG.index("create or replace function zeus_selftest_rokprov_343(
                 MIG.index("-- ================================================================ efterkontroll")]
 DRIFT = MIG[:MIG.index("create or replace function zeus_selftest_rokprov_343()")]
 SANDLADA = "c0a80343-7f3b-4d2e-9b1a-343000000001"
-# De åtta källor som 343 ersätter: md5 av pg_get_functiondef före och efter.
+# De nio källor som 343 ersätter: md5 av pg_get_functiondef före och efter.
 ERSATTA = {
     "zeus_nasta_plan_hinder(uuid)": ("fa0ea3a99b3deb257c81ed9cf878411c", "ea1bf7abaa1b8ea57a1211035ed16bcb"),
     "zeus_stoppvakt()": ("b5c6150bc7c662fe73ad89473dfcf60c", "cf4a3a682a3c029d9b0eed4be5b6df3d"),
@@ -30,10 +30,12 @@ ERSATTA = {
     "zeus_halsa_rubrik(text)": ("a1df7be40087a3026ae89a3dba4da2a3", "312bf6fab58de3bcd4263a97e96d7711"),
     "zeus_halsa_fynd(timestamp with time zone)": ("402e4e8d5ab2f34a4f0bf27596f3b979", "beca5dc06516fd77e982a03d0e2681d4"),
     "zeus_selftest_halsa_341()": ("ce6450f4cf502ed140e66234dfd45e20", "8b7873bd9cfc6829c474da292aa47ab7"),
+    "zeus_moln_nasta_bygge()": ("8c84f95fa90d6a5b9e962466565100f7", "0edb045353b654083928bf25d919b18b"),
 }
-# Funktioner som 343 inte får röra: planeringen, ordrarna, molnet, 339:s svep och hälsans svep.
+# Funktioner som 343 inte får röra: planeringen, ordrarna, molnet (utom urvalet zeus_moln_nasta_bygge, som ersätts
+# exakt ovan), 339:s svep och hälsans svep.
 ANDRAS_INTE = ("zeus_byggplan_planera", "zeus_byggplan_foresla", "zeus_byggplan_godkann_intern", "zeus_byggorder_nasta",
-               "zeus_moln_nasta_bygge", "zeus_moln_svep", "zeus_stopp_svep_339", "zeus_halsa_kor", "zeus_fraga_stada",
+               "zeus_moln_begar_bygge_intern", "zeus_moln_bygghinder", "zeus_moln_svep", "zeus_stopp_svep_339", "zeus_halsa_kor", "zeus_fraga_stada",
                "zeus_projekt_uppdrag", "zeus_stoppforslag", "zeus_vaxel_ide_tak_guard", "zeus_agarbeslut_routning")
 INSTALLNINGAR = {"rokprov.pa": "bool", "rokprov.tak_sek_per_natt": "heltal", "rokprov.mal_steg": "text"}
 
@@ -103,7 +105,8 @@ class Migration343(unittest.TestCase):
         self.assertEqual(set(skapade(MIG, "table")), {"zeus_rokprov"})
         self.assertEqual(set(skapade(MIG, "view")), {"zeus_rokprov_lage"})
         self.assertEqual(sorted(re.findall(r"(?m)^create trigger ([a-z0-9_]+) before insert on ([a-z_]+)$", MIG)),
-                         [("zeus_agarbeslut_q_rokprov_343", "zeus_agarbeslut"), ("zeus_vaxel_zzz_rokprov_tak", "zeus_vaxel_log")])
+                         [("zeus_agarbeslut_q_rokprov_343", "zeus_agarbeslut"), ("zeus_moln_zz_rokprov_tak", "zeus_moln_korningar"),
+                          ("zeus_vaxel_zzz_rokprov_tak", "zeus_vaxel_log")])
         self.assertNotIn("pg_temp.", MIG)
 
     def test_rattigheter(self):
@@ -143,6 +146,15 @@ class Migration343(unittest.TestCase):
         self.assertIn("v_natt date := (now() at time zone 'UTC')::date;", g)
         # Efter Växelns budgetspärr (som tar det gemensamma låset), alltså sist bland triggrarna före insert.
         self.assertGreater("zeus_vaxel_zzz_rokprov_tak", "zeus_vaxel_zz_utredning_guard")
+        # Molnkörningarna (granskningen av a9a5b2d4, M1): triggern efter 212:s parallellvakt (som tar budgetlåset), samma
+        # hinder i urvalet, körningen räknad med hela tidsgränsen.
+        mg = MIG[MIG.index("create or replace function zeus_rokprov_moln_tak_guard_343()"):MIG.index("create trigger zeus_moln_zz_rokprov_tak")]
+        self.assertIn("raise exception 'budget_spärr: % (343)', v_hinder;", mg)
+        self.assertGreater("zeus_moln_zz_rokprov_tak", "zeus_moln_z_parallel_guard")
+        mh = MIG[MIG.index("create or replace function zeus_rokprov_moln_hinder("):MIG.index("revoke all on function zeus_rokprov_moln_hinder(")]
+        self.assertIn("if v_kostnad + v_korning > v_tak then", mh)
+        self.assertIn("greatest(zeus_beteende_tal('bygge.tid_auto_max_min', 30), 1)", mh)
+        self.assertIn("and zeus_rokprov_moln_hinder(o.project_id) is null", MIG[MIG.index("do $ersatt343$"):MIG.index("end $ersatt343$;")])
         k = MIG[MIG.index("create or replace function zeus_rokprov_natt_kostnad("):MIG.index("revoke all on function zeus_rokprov_natt_kostnad(")]
         self.assertIn("v.status in ('reserverad', 'klar', 'fel', 'osaker')", k)
         self.assertIn("zeus_moln_korningar k join zeus_byggorder o on o.id = k.byggorder_id", k)
@@ -205,6 +217,7 @@ class Migration343(unittest.TestCase):
         self.assertIn("drop view if exists zeus_rokprov_lage;", ATER)
         self.assertIn("drop trigger if exists zeus_vaxel_zzz_rokprov_tak on zeus_vaxel_log;", ATER)
         self.assertIn("drop trigger if exists zeus_agarbeslut_q_rokprov_343 on zeus_agarbeslut;", ATER)
+        self.assertIn("drop trigger if exists zeus_moln_zz_rokprov_tak on zeus_moln_korningar;", ATER)
         # Kontrollen först, sedan cron, stängningen (medan funktionerna finns), triggrarna, källorna och sist raderna.
         ordning = [ATER.index(x) for x in ("do $kontroll343r$", "do $cron343r$", "do $stang343r$", "drop trigger if exists",
                                            "do $ersatt343r$", "drop function if exists", "drop table if exists zeus_rokprov;",
@@ -243,7 +256,7 @@ class Migration343(unittest.TestCase):
         self.assertNotRegex(k, r"(?i)\bcreate\s+(or\s+replace\s+)?(temp\s+|temporary\s+)?(function|table|view|trigger|type|schema|index)\b")
         self.assertNotIn("pg_temp", SJALVTEST)
         self.assertNotRegex(SJALVTEST, r"'::regprocedure|'::regproc\b|'::regtype|'::regoper")
-        self.assertEqual(set(re.findall(r"'([a-z_.]+)'::regclass", SJALVTEST)), {"zeus_vaxel_log", "zeus_agarbeslut"})
+        self.assertEqual(set(re.findall(r"'([a-z_.]+)'::regclass", SJALVTEST)), {"zeus_vaxel_log", "zeus_agarbeslut", "zeus_moln_korningar"})
         self.assertEqual(set(re.findall(r"'([a-z_.]+)'::regnamespace", SJALVTEST)), {"public"})
         # Funktioner slås upp vid körning.
         self.assertIn("to_regprocedure('public.' || rad.fn)", SJALVTEST)
@@ -258,8 +271,7 @@ class Migration343(unittest.TestCase):
 
     def test_ordningen_och_listorna(self):
         u = ip.SELFTEST_UPPSKJUTNA
-        # 343 kommer efter 341 och alla lägre nummer; bara senare migrationer får ligga efter. 342 (inte mergad än) får
-        # komma in före 343 utan att provet ändras.
+        # 343 kommer efter 341 och alla lägre nummer; bara senare migrationer får ligga efter (342 ligger före 343).
         self.assertTrue(all(x[:3] > "343" for x in u[u.index(MIG_NAMN) + 1:]), u)
         self.assertTrue(all(x[:3] < "343" for x in u[:u.index(MIG_NAMN)] if x[:3] >= "332"), u)
         self.assertLess(u.index("341_halsa_utan_modell.sql"), u.index(MIG_NAMN))
@@ -321,15 +333,16 @@ class Migration343(unittest.TestCase):
         for p, gammal, _ in par + listor:
             gammal = gammal.encode().decode("unicode_escape").encode("latin-1").decode("utf-8")
             self.assertEqual(MIG.count(gammal), 1, p)
-        # Mutationerna efter installationen ändrar en av de åtta ersatta källorna.
+        # Mutationerna efter installationen ändrar en av de nio ersatta källorna.
         for p, fn, _, _ in efter:
             self.assertIn(fn, ERSATTA, p)
         # Taket, hälsoregeln och "inga ägarfrågor" har var sin mutation (minst).
         for m in ("utan_tak", "svepet_stoppar_inte_vid_taket", "halsan_gron_under_malet", "regeln_ej_inkopplad", "utan_dampning",
-                  "stoppvakten_fragar", "planeringen_ser_sandladan", "utdelningen_tar_importerade", "bindningen_utan_repo", "mandat_med_publicera"):
+                  "stoppvakten_fragar", "planeringen_ser_sandladan", "utdelningen_tar_importerade", "bindningen_utan_repo", "mandat_med_publicera",
+                  "moln_utan_tak", "urvalet_utan_tak", "bindningen_utan_carneteg_org", "bindningen_utan_sjalv", "dampar_bunt_med_annat_projekt"):
             self.assertIn(m, namn)
-        self.assertIn("REPRO=13", PROV)
-        self.assertEqual(len(re.findall(r"^select 'repro [a-z_]+ ' \|\| case", PROV, re.M)), 13)
+        self.assertIn("REPRO=14", PROV)
+        self.assertEqual(len(re.findall(r"^select 'repro [a-z_]+ ' \|\| case", PROV, re.M)), 14)
 
     def test_inget_utanfor_uppdraget(self):
         """Övertagandet av Mingles sida ingår inte i R1, och Zeus egen kod rörs aldrig."""

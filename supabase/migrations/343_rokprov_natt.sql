@@ -22,7 +22,10 @@
 -- 3. Taket rokprov.tak_sek_per_natt (20). Natten är UTC-dygnet. zeus_rokprov_natt_kostnad summerar Växelns rader
 --    (reserverad, klar, fel, osaker) för sandlådans uppdrag och molnkörningarna för dess ordrar (en pågående körning
 --    räknas med hela tidsgränsen, 2,40 kr). Triggern zeus_vaxel_zzz_rokprov_tak på zeus_vaxel_log nekar en
---    reservation som skulle gå över taket (budget_spärr, Växeln svarar 402). Svepet zeus_rokprov_svep (var femte
+--    reservation som skulle gå över taket (budget_spärr, Växeln svarar 402). Triggern zeus_moln_zz_rokprov_tak på
+--    zeus_moln_korningar nekar på samma sätt en körning för sandlådans order när nattens kostnad plus körningens värsta
+--    fall (hela tidsgränsen) går över taket, och urvalet zeus_moln_nasta_bygge väljer då inte ordern
+--    (zeus_rokprov_moln_hinder), så att triggern aldrig stoppar svepet för andra projekt. Svepet zeus_rokprov_svep (var femte
 --    minut) stoppar kvarvarande ordrar och ersätter planen när mindre än 1 kr återstår, när nattens sluttid 04:30 UTC
 --    har passerat, eller när natten är avgjord; inga rättningsordrar går på dagen.
 -- 4. Inga ägarfrågor om sandlådan: triggern zeus_agarbeslut_q_rokprov_343 gör varje väntande fråga om sandlådan till
@@ -42,8 +45,8 @@
 --    Carneteg/zeus-produkter åt projekt med publicera; de två hoppar därför över importerade repon. (Mingle fick
 --    publicera, organiskt och salja som mandattillägg 2026-11-20 14:29 UTC, läst med SELECT.)
 --
--- Ersätter (md5 av pg_get_functiondef; de fyra första lästa med SELECT i drift 2026-11-20, 341:s ur repot, eftersom
--- 341 inte är i drift än):
+-- Ersätter (md5 av pg_get_functiondef; de fyra första lästa med SELECT i drift 2026-11-20, 341:s ur repot och
+-- zeus_moln_nasta_bygge som 339:s efter-md5; 339 och 341 är i drift, och kontrollen överst stoppar vid en annan källa):
 --   zeus_nasta_plan_hinder(uuid)      fa0ea3a99b3deb257c81ed9cf878411c -> ea1bf7abaa1b8ea57a1211035ed16bcb
 --   zeus_stoppvakt()                  b5c6150bc7c662fe73ad89473dfcf60c -> cf4a3a682a3c029d9b0eed4be5b6df3d
 --   zeus_projekt_dispatch()           f8515dd58b4d7cdd59ecc24f5e9cceff -> 20ae529d987c69022ca80652abd2b48f
@@ -52,9 +55,10 @@
 --   zeus_halsa_rubrik(text)           a1df7be40087a3026ae89a3dba4da2a3 -> 312bf6fab58de3bcd4263a97e96d7711
 --   zeus_halsa_fynd(timestamptz)      402e4e8d5ab2f34a4f0bf27596f3b979 -> beca5dc06516fd77e982a03d0e2681d4
 --   zeus_selftest_halsa_341()         ce6450f4cf502ed140e66234dfd45e20 -> 8b7873bd9cfc6829c474da292aa47ab7
+--   zeus_moln_nasta_bygge()           8c84f95fa90d6a5b9e962466565100f7 -> 0edb045353b654083928bf25d919b18b
 -- Rättigheter: ingen API-roll kör något av det nya; service_role läser vyn zeus_rokprov_lage. Självtest
 -- zeus_selftest_rokprov_343 (rullas tillbaka, eget fixturprojekt). Prov tests/db/rokprov_343.sh.
--- Kräver 185, 186, 229, 253, 332, 339 och 341. Återställning: supabase/rollback/343_rokprov_natt.sql (före 341:s
+-- Kräver 185, 186, 229, 253, 332, 339 och 341 (alla i drift; 342 är också i drift och rör inte 343:s källor). Återställning: supabase/rollback/343_rokprov_natt.sql (före 341:s
 -- och 339:s).
 
 -- ================================================================ kontroll överst, innan något skapas
@@ -89,7 +93,8 @@ begin
       ('zeus_halsa_regelnamn()', '0abe3159fb889aa24e8f4838c2d25b1d', '71d0b5f5dccce6c6332bc52212c7420b'),
       ('zeus_halsa_rubrik(text)', 'a1df7be40087a3026ae89a3dba4da2a3', '312bf6fab58de3bcd4263a97e96d7711'),
       ('zeus_halsa_fynd(timestamp with time zone)', '402e4e8d5ab2f34a4f0bf27596f3b979', 'beca5dc06516fd77e982a03d0e2681d4'),
-      ('zeus_selftest_halsa_341()', 'ce6450f4cf502ed140e66234dfd45e20', '8b7873bd9cfc6829c474da292aa47ab7')) x(fn, fore, efter) loop
+      ('zeus_selftest_halsa_341()', 'ce6450f4cf502ed140e66234dfd45e20', '8b7873bd9cfc6829c474da292aa47ab7'),
+      ('zeus_moln_nasta_bygge()', '8c84f95fa90d6a5b9e962466565100f7', '0edb045353b654083928bf25d919b18b')) x(fn, fore, efter) loop
     v := md5(pg_get_functiondef(to_regprocedure('public.' || r.fn)));
     if v is distinct from r.fore and v is distinct from r.efter then
       raise exception 'zeus_spärr: 343: % har en okänd källtext (md5 %). Ingenting ändrat.', r.fn, v;
@@ -334,6 +339,71 @@ drop trigger if exists zeus_vaxel_zzz_rokprov_tak on zeus_vaxel_log;
 create trigger zeus_vaxel_zzz_rokprov_tak before insert on zeus_vaxel_log
   for each row execute function zeus_rokprov_tak_guard_343();
 
+-- ================================================================ taket: molnkörningarna
+-- Ryms en molnkörning för projektets order i nattens tak (null = ja, eller projektet är inte sandlådan)? Körningen
+-- räknas med sitt värsta fall, hela tidsgränsen (bygge.tid_auto_max_min x moln.ore_per_minut), som i
+-- zeus_rokprov_natt_kostnad. Kan projektet inte bedömas räknas det inte som sandlådan (felet får aldrig stoppa andra
+-- projekts körningar); går summan inte att räkna för sandlådan ryms körningen inte.
+create or replace function zeus_rokprov_moln_hinder(p_projekt uuid)
+returns text language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare
+  v_ar boolean;
+  v_tak numeric;
+  v_natt date := (now() at time zone 'UTC')::date;
+  v_kostnad numeric;
+  v_korning numeric;
+begin
+  begin
+    v_ar := p_projekt is not null and p_projekt = zeus_rokprov_projekt();
+  exception when others then
+    return null;
+  end;
+  if not coalesce(v_ar, false) then
+    return null;
+  end if;
+  begin
+    v_tak := greatest(zeus_beteende_tal('rokprov.tak_sek_per_natt', 20), 0);
+    v_korning := greatest(zeus_beteende_tal('bygge.tid_auto_max_min', 30), 1)
+                 * greatest(zeus_beteende_tal('moln.ore_per_minut', 8), 0) / 100.0;
+    v_kostnad := zeus_rokprov_natt_kostnad(v_natt, p_projekt);
+  exception when others then
+    return 'rökprovets tak gick inte att pröva: ' || left(sqlerrm, 300);
+  end;
+  if v_kostnad + v_korning > v_tak then
+    return 'rökprovets tak är ' || v_tak || ' kr per natt (rokprov.tak_sek_per_natt); natten ' || v_natt || ' har kostat '
+           || round(v_kostnad, 2) || ' kr och molnkörningen kan kosta upp till ' || round(v_korning, 2) || ' kr';
+  end if;
+  return null;
+end $$;
+revoke all on function zeus_rokprov_moln_hinder(uuid) from public, anon, authenticated, service_role;
+
+-- Efter 212:s zeus_moln_z_parallel_guard, som tar det gemensamma budgetlåset; summan läses alltså under låset.
+-- Urvalet zeus_moln_nasta_bygge prövar samma hinder (ersättningen nedan), så att triggern bara nekar vid ett lopp.
+create or replace function zeus_rokprov_moln_tak_guard_343()
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_projekt uuid;
+  v_hinder text;
+begin
+  if new.byggorder_id is null then
+    return new;
+  end if;
+  begin
+    select o.project_id into v_projekt from zeus_byggorder o where o.id = new.byggorder_id;
+  exception when others then
+    return new;
+  end;
+  v_hinder := zeus_rokprov_moln_hinder(v_projekt);
+  if v_hinder is not null then
+    raise exception 'budget_spärr: % (343)', v_hinder;
+  end if;
+  return new;
+end $$;
+revoke all on function zeus_rokprov_moln_tak_guard_343() from public, anon, authenticated, service_role;
+drop trigger if exists zeus_moln_zz_rokprov_tak on zeus_moln_korningar;
+create trigger zeus_moln_zz_rokprov_tak before insert on zeus_moln_korningar
+  for each row execute function zeus_rokprov_moln_tak_guard_343();
+
 -- ================================================================ inga ägarfrågor om sandlådan
 -- En väntande fråga om sandlådan blir ett ärende hos Claude och raden släpps inte in (som 253:s routning gör med
 -- tekniska frågor; producenterna tål redan att raden uteblir). Träff: frågans projekt (253:s
@@ -357,7 +427,13 @@ begin
           and (coalesce(new.rubrik, '') ~ 'Rökprovets nattmarkör [0-9]{4}-[0-9]{2}-[0-9]{2}'
                or exists (select 1 from zeus_byggorder o
                            where o.project_id = v_projekt and o.created_at > now() - interval '7 days'
-                             and position(o.id::text in coalesce(new.rubrik, '') || ' ' || coalesce(new.forklaring, '')) > 0)));
+                             and position(o.id::text in coalesce(new.rubrik, '') || ' ' || coalesce(new.forklaring, '')) > 0))
+          -- En fråga i en bunt dämpas bara när varje order som den nämner tillhör sandlådan.
+          and (new.bunt is null
+               or not exists (select 1 from regexp_matches(coalesce(new.rubrik, '') || ' ' || coalesce(new.forklaring, ''),
+                                                           '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', 'g') m
+                                join zeus_byggorder o on o.id = m[1]::uuid
+                               where o.project_id is distinct from v_projekt)));
   exception when others then
     return new;
   end;
@@ -721,7 +797,12 @@ begin
       -- 341:s självtest räknar reglerna; med rokprov är de åtta.
       ('zeus_selftest_halsa_341()', 'ce6450f4cf502ed140e66234dfd45e20', '8b7873bd9cfc6829c474da292aa47ab7',
        array[E'cardinality(zeus_halsa_regelnamn()) <> 7 then\n      fel[1] := ''reglerna är inte sju'';'],
-       array[E'cardinality(zeus_halsa_regelnamn()) <> 8 then\n      fel[1] := ''reglerna är inte åtta (sju i 341 och rokprov i 343)'';'])
+       array[E'cardinality(zeus_halsa_regelnamn()) <> 8 then\n      fel[1] := ''reglerna är inte åtta (sju i 341 och rokprov i 343)'';']),
+      -- zeus_moln_nasta_bygge: en order i sandlådan väljs bara när dess körning ryms i nattens tak, samma prov som
+      -- triggern zeus_moln_zz_rokprov_tak (som 224 gör med 212:s gränser för samtidiga körningar).
+      ('zeus_moln_nasta_bygge()', '8c84f95fa90d6a5b9e962466565100f7', '0edb045353b654083928bf25d919b18b',
+       array[E'         or zeus_byggplan_beroenden_angivna_339(pl.delar))\n'],
+       array[E'         or zeus_byggplan_beroenden_angivna_339(pl.delar))\n    -- 343: en order i rökprovets sandlåda väljs bara när körningen ryms i nattens tak; utan villkoret skulle\n    -- insert-triggern zeus_moln_zz_rokprov_tak kasta och stoppa hela svepet (zeus_parallelbygge_fyll).\n    and zeus_rokprov_moln_hinder(o.project_id) is null\n'])
     ) x(fn, fore, efter, fran, till) loop
     d := pg_get_functiondef(to_regprocedure('public.' || r.fn));
     continue when md5(d) = r.efter;
@@ -835,16 +916,16 @@ language plpgsql set search_path = public as $$
 declare
   agare text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
   namn text[] := array[
-    '1. rättigheter och registrering: ingen API-roll kör rökprovets funktioner, vyn bara service_role, triggrarna i rätt ordning, inställningarna, åtta hälsoregler, cron-scheman som hälsan tolkar, de åtta ersatta källorna',
+    '1. rättigheter och registrering: ingen API-roll kör rökprovets funktioner, vyn bara service_role, triggrarna i rätt ordning, inställningarna, åtta hälsoregler, cron-scheman som hälsan tolkar, de nio ersatta källorna',
     '2. sandlådan: projektet, idén och mandatet (utan publicera, med byggbudget), inget systemkarteuppdrag, stoppförslagen förmarkerade, bindningen gäller bara utanför API:t',
     '3. Mingle: projektet mingle med importerat repo Carneteg/Mingle har en rad i zeus_projektbyggen med en adress',
     '4. drivaren: en natt ger en godkänd plan med en del (15 kr) och en planerad order med nattens markör; en andra start gör ingenting; avstängt och nödstopp startar inget; ingen plan köps och ingen fråga ställs',
-    '5. bindningen: Carneteg/zeus-produkter, ett importerat repo, ett annat repo, ett pausat projekt och en tom organisation nekas; en nekad natt får en rad med hindret och ingen plan',
+    '5. bindningen: Carneteg/zeus-produkter, ett importerat repo, Zeus egen cell, ett annat repo, ett pausat projekt, en tom organisation och organisationen Carneteg nekas; en nekad natt får en rad med hindret och ingen plan',
     '6. stegen: order, moln, bygge, pr och mergad läses ur ordern och molnkörningen och sparas av svepet; en begärd körning räknas med hela tidsgränsen; ett nått steg backar inte',
-    '7. taket: reservationer upp till taket går igenom, nästa nekas (budget_spärr), en överhoppad modell och ett annat projekts uppdrag räknas inte; svepet stoppar ordern, ersätter planen och avbryter uppdraget',
+    '7. taket: reservationer upp till taket går igenom, nästa nekas (budget_spärr), en molnkörning som inte ryms nekas och väljs inte, en överhoppad modell och ett annat projekts uppdrag räknas inte; svepet stoppar ordern, ersätter planen och avbryter uppdraget',
     '8. svepet: natten står öppen före sluttiden, stängs efter den (ordern stoppad, planen ersatt), en andra gång ändras inget, en avgjord natt stängs direkt, en plan utanför natten stängs, och en äldre öppen natt stänger inte den nya nattens order',
     '9. hälsoregeln: grön när målet nåddes och före första natten, röd när natten saknas, när den inte nådde målet (med steget som brast), när taket nåddes och när sandlådan inte går att använda; tyst när rökprovet är av; svepet ger ett ärende hos Claude och ingen fråga',
-    '10. inga ägarfrågor: en fråga om sandlådan (också med kostnad, via en order i texten eller nattens deltitel) blir ett ärende hos Claude och ingen rad; en annan fråga släpps in; stoppvakten och planeringen hoppar över sandlådan'];
+    '10. inga ägarfrågor: en fråga om sandlådan (också med kostnad, via en order i texten eller nattens deltitel) blir ett ärende hos Claude och ingen rad; en annan fråga, och en fråga i en bunt som också nämner ett annat projekts order, släpps in; stoppvakten och planeringen hoppar över sandlådan'];
   fel text[] := array_fill(null::text, array[10]);
   v_sand constant uuid := 'c0a80343-7f3b-4d2e-9b1a-343000000001';
   v_natt date := (now() at time zone 'UTC')::date;
@@ -857,6 +938,8 @@ declare
   o1 uuid;
   tk uuid;
   t2 uuid;
+  pid2 uuid;
+  o2 uuid;
   q uuid;
   a uuid;
   r jsonb;
@@ -887,6 +970,12 @@ begin
        or exists (select 1 from pg_trigger t where t.tgrelid = 'zeus_vaxel_log'::regclass and not t.tgisinternal
                     and (t.tgtype & 2) = 2 and (t.tgtype & 4) = 4 and t.tgname > 'zeus_vaxel_zzz_rokprov_tak') then
       fel[1] := 'takets trigger saknas, är avstängd eller går inte sist';
+    elsif (select count(*) from pg_trigger t where t.tgrelid = 'zeus_moln_korningar'::regclass and not t.tgisinternal
+              and t.tgname = 'zeus_moln_zz_rokprov_tak' and t.tgenabled = 'O' and t.tgtype = 7) <> 1
+       or not exists (select 1 from pg_trigger t where t.tgrelid = 'zeus_moln_korningar'::regclass and t.tgname = 'zeus_moln_z_parallel_guard')
+       or exists (select 1 from pg_trigger t where t.tgrelid = 'zeus_moln_korningar'::regclass and not t.tgisinternal
+                    and (t.tgtype & 2) = 2 and (t.tgtype & 4) = 4 and t.tgname > 'zeus_moln_zz_rokprov_tak') then
+      fel[1] := 'molnkörningarnas tak-trigger saknas, är avstängd eller går inte sist';
     elsif (select count(*) from pg_trigger t where t.tgrelid = 'zeus_agarbeslut'::regclass and not t.tgisinternal
               and t.tgname = 'zeus_agarbeslut_q_rokprov_343' and t.tgenabled = 'O' and t.tgtype = 7) <> 1
        or not ('zeus_agarbeslut_projekt_fran_plan' < 'zeus_agarbeslut_q_rokprov_343' and 'zeus_agarbeslut_q_rokprov_343' < 'zeus_agarbeslut_routning')
@@ -910,7 +999,8 @@ begin
           ('zeus_halsa_regelnamn()', '71d0b5f5dccce6c6332bc52212c7420b'),
           ('zeus_halsa_rubrik(text)', '312bf6fab58de3bcd4263a97e96d7711'),
           ('zeus_halsa_fynd(timestamp with time zone)', 'beca5dc06516fd77e982a03d0e2681d4'),
-          ('zeus_selftest_halsa_341()', '8b7873bd9cfc6829c474da292aa47ab7')) x(fn, m) loop
+          ('zeus_selftest_halsa_341()', '8b7873bd9cfc6829c474da292aa47ab7'),
+          ('zeus_moln_nasta_bygge()', '0edb045353b654083928bf25d919b18b')) x(fn, m) loop
         if md5(pg_get_functiondef(to_regprocedure('public.' || rad.fn))) is distinct from rad.m then
           fel[1] := coalesce(fel[1] || '; ', '') || rad.fn || ' har inte 343:s källa';
         end if;
@@ -1092,7 +1182,27 @@ begin
       if fel[5] is null and coalesce(zeus_rokprov_hinder(pid), '') not like 'projekt.github_org%' then
         fel[5] := 'en tom organisation: ' || coalesce(zeus_rokprov_hinder(pid), 'inget hinder');
       end if;
+      update zeus_installningar set varde = '"Carneteg"' where nyckel = 'projekt.github_org';
+      if fel[5] is null and coalesce(zeus_rokprov_hinder(pid), '') not like 'projekt.github_org%' then
+        fel[5] := 'organisationen Carneteg: ' || coalesce(zeus_rokprov_hinder(pid), 'inget hinder');
+      end if;
       update zeus_installningar set varde = '"zeus-projekt"' where nyckel = 'projekt.github_org';
+      -- Zeus egen cell (raden med sjalv, Carneteg/Project-Zeus). 228:s vakt binder sjalv till projektet project-zeus,
+      -- som slugkontrollen redan nekar; provet sätter därför markeringen på fixturens rad med triggrarna avstängda för
+      -- två satser (session_replication_role, bara i den här deltransaktionen). Får rollen inte sätta värdet hoppas
+      -- fallet över; databasprovet (tests/db/rokprov_343.sh) kör det alltid.
+      begin
+        perform set_config('session_replication_role', 'replica', true);
+        update zeus_projekt_infra set sjalv = false where sjalv and project_id <> pid;
+        update zeus_projekt_infra set repo = 'Carneteg/Project-Zeus', slug = 'project-zeus', sjalv = true where project_id = pid;
+        perform set_config('session_replication_role', 'origin', true);
+        if fel[5] is null and zeus_rokprov_hinder(pid) is distinct from 'sandlådans infra är Zeus egen cell' then
+          fel[5] := 'Zeus egen cell: ' || coalesce(zeus_rokprov_hinder(pid), 'inget hinder');
+        end if;
+        raise exception '%', rulla;
+      exception when others then
+        if sqlerrm <> rulla and sqlstate <> '42501' then fel[5] := coalesce(fel[5], 'Zeus egen cell: ' || sqlerrm); end if;
+      end;
       update board_projects set status = 'pausad' where id = pid;
       if fel[5] is null and coalesce(zeus_rokprov_hinder(pid), '') not like 'sandlådans projekt är inte aktivt%' then
         fel[5] := 'ett pausat projekt: ' || coalesce(zeus_rokprov_hinder(pid), 'inget hinder');
@@ -1210,6 +1320,33 @@ begin
         end;
         if fel[7] is null and zeus_rokprov_natt_kostnad(v_natt, pid) <> 19 then
           fel[7] := 'nattens kostnad efter 12 + 7 kr: ' || zeus_rokprov_natt_kostnad(v_natt, pid);
+        end if;
+        -- Molnkörningarna: vid 19 kr ryms ingen körning (värsta fall 30 min x 8 öre = 2,40 kr). Triggern nekar,
+        -- urvalet zeus_moln_nasta_bygge prövar samma hinder, ett annat projekt nekas inte, och med taket 22 kr ryms den.
+        if fel[7] is null then
+          if zeus_rokprov_moln_hinder(pid) is null or zeus_rokprov_moln_hinder(gen_random_uuid()) is not null
+             or zeus_rokprov_moln_hinder(null) is not null then
+            fel[7] := 'molnkörningens hinder vid 19 kr: ' || coalesce(zeus_rokprov_moln_hinder(pid), 'inget');
+          elsif position('and zeus_rokprov_moln_hinder(o.project_id) is null'
+                         in pg_get_functiondef(to_regprocedure('public.zeus_moln_nasta_bygge()'))) = 0 then
+            fel[7] := 'urvalet zeus_moln_nasta_bygge prövar inte rökprovets tak';
+          else
+            begin
+              perform set_config('zeus.moln_korning_fn', '1', true);
+              insert into zeus_moln_korningar (task_id, forsok, byggorder_id) values (tk, 0, o1);
+              fel[7] := 'en molnkörning över taket (19 + 2,40 av 20 kr) gick igenom';
+            exception when others then
+              if sqlerrm not like 'budget_spärr: rökprovets tak är 20 kr per natt%molnkörningen kan kosta upp till 2.40 kr (343)' then
+                fel[7] := 'fel nej för en molnkörning över taket: ' || sqlerrm;
+              end if;
+            end;
+            perform set_config('zeus.moln_korning_fn', '', true);
+            update zeus_installningar set varde = '22' where nyckel = 'rokprov.tak_sek_per_natt';
+            if fel[7] is null and zeus_rokprov_moln_hinder(pid) is not null then
+              fel[7] := 'en molnkörning som ryms (19 + 2,40 av 22 kr) nekades: ' || zeus_rokprov_moln_hinder(pid);
+            end if;
+            update zeus_installningar set varde = '20' where nyckel = 'rokprov.tak_sek_per_natt';
+          end if;
         end if;
         if fel[7] is null then
           begin
@@ -1429,6 +1566,38 @@ begin
         if fel[10] is null and (q is null or (select b.status from zeus_agarbeslut b where b.id = q) <> 'vantar'
                                 or (select count(*) from zeus_agarbeslut) <> n + 2) then
           fel[10] := 'en fråga som inte rör sandlådan, eller en rad som inte väntar, släpptes inte in';
+        end if;
+      end if;
+      -- En fråga i en bunt dämpas bara när varje order som den nämner tillhör sandlådan: med ett annat projekts order
+      -- går den förbi dämpningen, med bara sandlådans order dämpas den.
+      if fel[10] is null then
+        perform set_config('request.jwt.claims', agare, true);
+        insert into board_projects (name, thesis, status, phase, next_action, slug)
+        values ('Självtest 343 b', 'Fixtur för självtest 343. Rullas tillbaka.', 'aktiv', 'Validering', 'Prov för 343.', 'selftest-rokprov-343-b')
+        returning id into pid2;
+        perform set_config('request.jwt.claims', '', true);
+        insert into zeus_ideer (workspace_id, titel, kort, kalla, status, project_id)
+        values (ws, 'Självtest 343 b', '{"sammanfattning":"Fixtur för självtest 343."}'::jsonb, 'tobias', 'godkand', pid2)
+        returning id into ide;
+        insert into zeus_projektmandat (project_id, ide_id, budget_bygge_sek, budget_verktyg_sek, budget_annonser_sek, mandat, kommentar, kalla)
+        values (pid2, ide, 600, 0, 0, '{}', 'Fixtur för självtest 343.', 'import');
+        r := zeus_byggplan_foresla(pid2, (select b.delar from zeus_byggplaner b where b.project_id = pid order by b.created_at desc limit 1),
+                                   'Självtest 343: ett annat projekts plan.', null);
+        r := zeus_byggplan_godkann_intern((r ->> 'plan_id')::uuid, r ->> 'sha256');
+        o2 := (r ->> 'forsta_order')::uuid;
+        n2 := (select count(*) from agent_events e where e.event_type = 'rokprov_fraga_dampad' and e.data ->> 'project_id' = pid::text);
+        insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, bunt)
+        values ('ovrigt', 'Självtest 343: en bunt med två projekt', 'Order ' || o1 || ' och order ' || o2 || ' står still. Prov för 343.',
+                'Något händer.', 'Inget händer.', 'zeus', 'selftest343:bunt:' || o2);
+        if o2 is null or (select count(*) from agent_events e where e.event_type = 'rokprov_fraga_dampad' and e.data ->> 'project_id' = pid::text) <> n2 then
+          fel[10] := 'en fråga i en bunt som också nämner ett annat projekts order dämpades (order ' || coalesce(o2::text, 'saknas') || ')';
+        else
+          insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, bunt)
+          values ('ovrigt', 'Självtest 343: en bunt med sandlådans order', 'Order ' || o1 || ' står still. Prov för 343.',
+                  'Något händer.', 'Inget händer.', 'zeus', 'selftest343:bunt:' || o1);
+          if (select count(*) from agent_events e where e.event_type = 'rokprov_fraga_dampad' and e.data ->> 'project_id' = pid::text) <> n2 + 1 then
+            fel[10] := 'en fråga i en bunt med bara sandlådans order dämpades inte';
+          end if;
         end if;
       end if;
       -- Planeringen och stoppvakten: hindret gäller sandlådan och bara den.
