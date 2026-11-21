@@ -489,7 +489,9 @@ class EventScopeTests(unittest.TestCase):
         self.addCleanup(self.dir.cleanup)
 
     def event_file(self, content):
-        path = Path(self.dir.name) / "event.json"
+        # Ett eget filnamn per anrop: fallen byggs innan de körs, och en delad fil skulle låta alla läsa det sista.
+        self._n = getattr(self, "_n", 0) + 1
+        path = Path(self.dir.name) / f"event-{self._n}.json"
         path.write_text(content if isinstance(content, str) else json.dumps(content))
         return str(path)
 
