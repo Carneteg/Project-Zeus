@@ -25,6 +25,14 @@ Alla öppna PR:er hämtas sida för sida, och stängda tills sjudygnsgränsen pa
 Ryms inte öppna PR:er och steg i 200 rader skrivs ingenting (fail-closed). Workflowen
 `.github/workflows/zeus-arbetslage-synk.yml` kör synken från standardgrenen med samma granskade script och skyddade environment.
 
+Per händelse (GITHUB_TOKEN har 1000 REST-anrop per timme och repo): vid workflow_run från arbetsläges-
+workflowen läses bara PR:erna i `workflow_run.pull_requests[]` med base main (samma mönster som event_pr i
+pr_drift_report.py). Den delvisa körningen publicerar bara Cockpits bevis för dem (cirka 7 anrop per PR) och
+SKRIVER INGEN ögonblicksbild: zeus_arbetslage_synk ersätter hela källans bild och tar bort alla rader som
+inte är med, och service_role kan inte läsa tabellen för att slå ihop. Hela bilden skrivs av schema,
+workflow_dispatch och av beslutskökens synkjobb (vid merge), som kör full genomgång som förut.
+Fel i händelsen (saknad fil, ogiltig JSON, fel typer, för stor) stänger körningen utan anrop.
+
   python3 scripts/arbetslage_synk.py --torr   # visar bilden, skriver inget
 """
 from __future__ import annotations
@@ -233,6 +241,87 @@ def hamta_github(repo: str, token: str, nu: dt.datetime | None = None, get=None)
     return list(prs.values()), checks
 
 
+ARBETSLAGE_FLODE = "Zeus arbetsläge sync"  # name: i zeus-arbetslage-synk.yml; andra flöden (beslutskön) kör alltid full bild
+MAX_HANDELSE = 4_000_000
+MAX_PR_I_HANDELSE = 20
+
+
+def _strikt(par):
+    ut = {}
+    for k, v in par:
+        if k in ut:
+            raise ValueError("dubblerad nyckel")
+        ut[k] = v
+    return ut
+
+
+def handelse_prs(env: dict | None = None) -> list[int] | None:
+    """None = full genomgång (schedule, workflow_dispatch, push, beslutskökens synk, lokalt).
+    Annars PR-numren (högst MAX_PR_I_HANDELSE, kan vara tom) ur workflow_run.pull_requests[] med base main.
+    Ogiltig händelse kastar ValueError: körningen stängs i stället för att falla tillbaka på alla PR:er."""
+    env = os.environ if env is None else env
+    if env.get("GITHUB_EVENT_NAME") != "workflow_run" or env.get("GITHUB_WORKFLOW") != ARBETSLAGE_FLODE:
+        return None
+    path = env.get("GITHUB_EVENT_PATH")
+    if not isinstance(path, str) or not path:
+        raise ValueError("händelsefilen saknas")
+    try:
+        with open(path, "rb") as f:
+            raw = f.read(MAX_HANDELSE + 1)
+    except OSError:
+        raise ValueError("händelsefilen kunde inte läsas") from None
+    if len(raw) > MAX_HANDELSE:
+        raise ValueError("händelsefilen är för stor")
+    try:
+        handelse = json.loads(raw.decode("utf-8"), object_pairs_hook=_strikt,
+                              parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))
+    except (ValueError, RecursionError):
+        raise ValueError("händelsefilen är inte giltig JSON") from None
+    run = handelse.get("workflow_run") if isinstance(handelse, dict) else None
+    lista = run.get("pull_requests") if isinstance(run, dict) else None
+    if not isinstance(lista, list) or len(lista) > MAX_PR_I_HANDELSE:
+        raise ValueError("workflow_run.pull_requests saknas eller är för lång")
+    nummer = set()
+    for p in lista:
+        bas = p.get("base") if isinstance(p, dict) else None
+        nr = p.get("number") if isinstance(p, dict) else None
+        if not isinstance(bas, dict) or not isinstance(bas.get("ref"), str) or type(nr) is not int or nr <= 0:
+            raise ValueError("en PR i händelsen har fel typer")
+        repo = bas.get("repo")
+        if repo is not None and (not isinstance(repo, dict) or repo.get("url") != cockpit_atgarder.ROOT):
+            raise ValueError("en PR i händelsen hör till ett annat repo")
+        if bas["ref"] == "main":
+            nummer.add(nr)
+    return sorted(nummer)
+
+
+def delvis_genomgang(repo: str, token: str, nummer: list[int], nu: dt.datetime, get=None) -> dict:
+    """Bara PR:erna i händelsen: en läsning av PR:en, CI på dess head och Cockpits bevis (publiceras mot 272).
+    Skriver ingen ögonblicksbild (se huvudet). Stängda PR:er och PR:er mot annat än main hoppas över."""
+    get = get or _get
+    if repo != cockpit_atgarder.REPO:
+        raise ValueError("Cockpits avstämning är bunden till Zeus eget repo")
+    lasta = cockpit_atgarder.parallellt(lambda n: get(f"{cockpit_atgarder.ROOT}/pulls/{n}", token), nummer)
+    oppna = {}
+    for nr, p in zip(nummer, lasta):
+        if not isinstance(p, dict) or p.get("number") != nr:
+            raise ValueError("GitHub svarade inte med rätt PR")
+        if p.get("state") == "open" and (p.get("base") or {}).get("ref") == "main":
+            oppna[nr] = p
+    nycklar = list(oppna)
+
+    def kontroller(nr):
+        sha = urllib.parse.quote(oppna[nr]["head"]["sha"])
+        return cockpit_atgarder.pages(f"{cockpit_atgarder.ROOT}/commits/{sha}/check-runs", token, get, "check_runs")
+    checks = dict(zip(nycklar, cockpit_atgarder.parallellt(kontroller, nycklar)))
+    underlag = cockpit_atgarder.collect(list(oppna.values()), checks, token, get, nu)
+    try:
+        cockpit_atgarder.publish(underlag)
+    except cockpit_atgarder.DatabaseNotReady:
+        print("Cockpits beslutsavstämning väntar på godkänd 272.", file=sys.stderr)
+    return underlag
+
+
 def skriv(rader: list[dict]) -> dict:
     url = os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1/rpc/zeus_arbetslage_synk"
     key = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
@@ -251,8 +340,18 @@ def main(argv: list[str] | None = None) -> int:
     if not token:
         print("GITHUB_TOKEN saknas; inget hämtades.", file=sys.stderr)
         return 2
-    steg = json.loads(STEG_FIL.read_text(encoding="utf-8")).get("steg", []) if STEG_FIL.exists() else []
     nu = dt.datetime.now(dt.timezone.utc)
+    if not args.torr:
+        try:
+            nummer = handelse_prs()
+        except ValueError as exc:
+            print(f"Ogiltig händelse ({exc}); körningen stängs utan anrop.", file=sys.stderr)
+            return 2
+        if nummer is not None:
+            underlag = delvis_genomgang(repo, token, nummer, nu)
+            print(f"arbetsläget: delvis körning, bevis för {len(underlag)} PR:er; ögonblicksbilden skrivs av schemat")
+            return 0
+    steg = json.loads(STEG_FIL.read_text(encoding="utf-8")).get("steg", []) if STEG_FIL.exists() else []
     start = time.monotonic()
     prs, checks = hamta_github(repo, token, nu)
     rader = ogonblicksbild(prs, checks, steg, nu)
