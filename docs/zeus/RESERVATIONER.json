@@ -768,9 +768,9 @@
       "kedjesteg": "M1–M3 (spår 2) och steg 3a i utredningen 2026-11-20",
       "byggare": "cursor",
       "granskare": "claude eller fristående granskare från en annan leverantör",
-      "lage": "Lagt 2026-11-21 av samordnaren efter Tobias \"Claude bestämmer löpande\". Startar när Cursors öppna Polymorphic-PR:er är slutförda. Anmält: supabase/functions/vaxel/**, supabase/functions/_shared/vertex.ts och tests/vaxel*.",
-      "gren": "cursor/vaxel-familjer",
-      "pr": null
+      "lage": "PR #991: Responses-adapter (gpt-6.1-sol/astra/terra) + Deno-kontrollprov. OPENAI_CHAT_VERKTYG/266 oförändrad (paritet). Ranking/hälsa kräver Claudes uppföljningsmigration för verktygskompatibel. Anmält: supabase/functions/vaxel/** och en lektionsrad i docs/LESSONS.md.",
+      "gren": "cursor/vaxel-familjer-934a",
+      "pr": 991
     },
     {
       "id": "polymorphic-drift-guard-20261121",
