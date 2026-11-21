@@ -248,7 +248,10 @@ class Migration336(unittest.TestCase):
         res = json.loads((ROOT / "docs/zeus/RESERVATIONER.json").read_text(encoding="utf-8"))
         rad = [m for m in res["migrationer"] if m["nummer"] == 336]
         self.assertEqual(len(rad), 1)
-        self.assertEqual((rad[0]["agare"], rad[0]["gren"], rad[0]["status"]), ("claude", "claude/routning-skriva-336", "oppen"))
+        self.assertEqual((rad[0]["agare"], rad[0]["gren"]), ("claude", "claude/routning-skriva-336"))
+        # Kvittot efter drift sätter i_drift (som 335 och 339).
+        self.assertIn(rad[0]["status"], ("oppen", "i_drift"))
+        self.assertEqual(rad[0]["status"] == "i_drift", "336" in status["i_drift"])
         self.assertTrue([u for u in res["uppdrag"] if u["id"] == "mig-336" and u["gren"] == "claude/routning-skriva-336"])
         # Tobias drift-ja 2026-11-20 12:21, bundet till filernas sha256.
         ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))["migrationer"]
