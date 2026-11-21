@@ -308,6 +308,7 @@ m339=""
 m340=""
 m341=""
 m342=""
+m347=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # Preserve historical source mutations; verify the new accounting contract at the end.
@@ -380,6 +381,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 342 prövas sist, i en kastbar kopia av den färdiga kedjan där provet först lägger 315
   # (tests/db/moln_lasordning_342.sh).
   if [ "$(basename "$f")" = "342_moln_lasordning.sql" ]; then m342="$f"; continue; fi
+  # 347 (vaktärenden med belägg) läser Cockpits ärenden och nattpasset prövar sviten; 320 och 322 skjuts upp ovan, så 347
+  # prövas sist, i en kastbar kopia av den färdiga kedjan (tests/db/vaktarenden_347.sh).
+  if [ "$(basename "$f")" = "347_vaktarenden_belagg.sql" ]; then m347="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2279,4 +2283,12 @@ elif ! sh "$DIR/halsa_341.sh" "$DB" "$m299" "$m319" "$m320" "$m322"; then echo "
 # nattpasset om 322 finns, återställningen, återställningen igen och 342 igen (tests/db/moln_lasordning_342.sh).
 if [ -z "$m342" ]; then echo "342 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/moln_lasordning_342.sh" "$DB"; then echo "prov 342 misslyckades" >&2; fail=1; fi
+# 347: vaktärenden med belägg stängs av ett svep utan modell (följd av 341, 2026-11-21). I en kastbar kopia av den färdiga
+# kedjan, med 299, 319, 320 och 322 lagda först: 347 två gånger med självtestet 9/9 och inga befintliga funktioner
+# ändrade, reproduktionen av driftens läge (#811 och migration 312 stängs med belägg; #901, #955, en push och en session
+# utan markör står kvar), mutationer, torrkörningens mönster, ett låst ärende, nattpasset, återställningen,
+# återställningen igen och 347 igen (tests/db/vaktarenden_347.sh).
+if [ -z "$m347" ]; then echo "347 saknas i kedjan" >&2; fail=1
+elif [ -z "$m299" ] || [ -z "$m319" ] || [ -z "$m320" ] || [ -z "$m322" ]; then echo "347 kräver 299, 319, 320 och 322 i kedjan" >&2; fail=1
+elif ! sh "$DIR/vaktarenden_347.sh" "$DB" "$m299" "$m319" "$m320" "$m322"; then echo "prov 347 misslyckades" >&2; fail=1; fi
 exit $fail

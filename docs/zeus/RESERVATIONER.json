@@ -606,7 +606,7 @@
       "kedjesteg": "Planens steg 1 (Utredning 20 november), följd av 341: hälsoregeln \"Ärenden som ingen läser\" och den schemalagda läsaren drunknar i brus",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Reserverad. Bygge pågår på grenen.",
+      "lage": "Byggd lokalt på grenen, ingen PR än. Skrivområdet: supabase/migrations/347_vaktarenden_belagg.sql, supabase/rollback/347_vaktarenden_belagg.sql, tests/db/vaktarenden_347.sh och tests/test_migration_347.py (347:s egna), scripts/isolerat_prov.py (SELFTEST_UPPSKJUTNA) och den här filen (Claudes område), de delade tests/db/selftest.sh och supabase/migrations/STATUS.json, och nattproberna docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (anmälda här). Tre nya funktioner och cron-jobbet zeus-vaktarende-svep; ingen befintlig funktion, tabell eller inställning ändras. Återstår: granskning på exakt slutversion av en fristående granskare, PR och grön CI, merge (C-listan: ändrar vad som följer på larmen i 217/253/284), Tobias drift-ja bundet till filens sha256 i DRIFT_JA.json, drift.",
       "gren": "claude/vaktarenden-347",
       "pr": null
     }
