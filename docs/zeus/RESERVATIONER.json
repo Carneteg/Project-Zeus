@@ -778,7 +778,7 @@
       "kedjesteg": "M1–M3 (spår 2) och steg 3a i utredningen 2026-11-20",
       "byggare": "cursor",
       "granskare": "claude eller fristående granskare från en annan leverantör",
-      "lage": "PR #991: Responses-adapter (gpt-6.1-sol/astra/terra) + Deno-kontrollprov. OPENAI_CHAT_VERKTYG/266 oförändrad (paritet). Ranking/hälsa kräver Claudes uppföljningsmigration för verktygskompatibel. Anmält: supabase/functions/vaxel/** och en lektionsrad i docs/LESSONS.md.",
+      "lage": "PR #991: Responses-adapter (gpt-6.1-sol/astra/terra) + Deno-kontrollprov. OPENAI_CHAT_VERKTYG/266 oförändrad (paritet). Ranking/hälsa kräver Claudes uppföljningsmigration för verktygskompatibel. Anmält: supabase/functions/vaxel/** och en lektionsrad i docs/LESSONS.md. Levererat: #991 mergad 2026-11-21 (8f45290b). Rättningen fortsätter i vaxel-991-rattning-20261121.",
       "gren": "cursor/vaxel-familjer-934a",
       "pr": 991
     },
@@ -848,9 +848,29 @@
       "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #989 (rebase efter #993). Anmält: docs/projekt/polymorphic/** + RESERVATIONER.",
+      "lage": "Mergad #989. Pausad vidare Polymorphic-följd (Tobias 2026-11-21). Cursor tar Zeus-uppdrag.",
       "gren": "cursor/polymorphic-fabric-dns-pin-092a",
       "pr": 989
+    },
+    {
+      "id": "moln-timeout-rokprov-20261121",
+      "vad": "343 L1 (granskningen av 414434a1, se PR #988): en molnkörning som hänger kan kosta upp till cirka 15,84 kr, eftersom GitHub-jobbet i zeus-project-build.yml har timeout-minutes: 240 medan Zeus tidsgräns är zeus_moln_order_timeout_min (207). Sätt jobbets timeout så att den aldrig överstiger Zeus tidsgräns (till exempel från orderns timeout i dispatch-indata, med ett fast övre tak), med ett prov som läser workflowfilen.",
+      "kedjesteg": "K4 / steg 3d (rökprovet), uppföljning L1",
+      "byggare": "cursor",
+      "granskare": "fristående granskare från en annan leverantör (.github/ står på C-listan)",
+      "lage": "PR #1002: timeout_min + tak 215. Anmält: .github/workflows/zeus-project-build.yml, tests/test_moln_timeout_workflow.py, cloud/test_projektpr.py, cloud/test_workflow_secret_boundary.py. Tobias mergar (C-lista). Väntar GODKÄNN + grön CI. Dispatch-SQL separat.",
+      "gren": "cursor/moln-timeout-rokprov-934a",
+      "pr": 1002
+    },
+    {
+      "id": "vaxel-991-rattning-20261121",
+      "vad": "Rätta fynden från efterhandsgranskningen av #991 (8f45290b): M1 felvägen för failed/cancelled ska kasta usage_missing/cost_invalid och behålla reservationen; M2 openai_responses_item bara assistant+reasoning; M3 flödesprov med fetch-mock. Ingen publicering.",
+      "kedjesteg": "M1–M3 (spår 2), följer upp #991",
+      "byggare": "cursor",
+      "granskare": "fristående granskare från en annan leverantör (supabase/functions/ står på C-listan)",
+      "lage": "PR #1000. Mergas av Claude/Tobias (C-lista).",
+      "gren": "cursor/vaxel-991-rattning-934a",
+      "pr": 1000
     }
   ]
 }

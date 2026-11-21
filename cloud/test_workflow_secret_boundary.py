@@ -53,7 +53,8 @@ WORKFLOWS = {
     # Candidate 315: internal source/placement check, pending Claude's final review.
     # Bind stays in the existing credential step after tests, never in setup or generated code.
     ".github/workflows/zeus-project-build.yml": {
-        "blob": "5e199414ed7f60698e54a59621883d3f06ced096",
+        # 343 L1 (#1002): timeout_min-indata + tak 215; hemligheterna kvar i samma byggsteg (index 6).
+        "blob": "33e2349ee880138135a0cb4e1f606e9a2554196a",
         "jobs": {"build_order": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_BYGGARE_APP_KEY"}},
         "placements": [("build_order", 6, "SUPABASE_SERVICE_ROLE_KEY"), ("build_order", 6, "ZEUS_BYGGARE_APP_KEY")],
     },
