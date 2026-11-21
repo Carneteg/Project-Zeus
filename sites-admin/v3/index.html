@@ -2211,11 +2211,8 @@ function hemBestallningslista(kalla,urval,tomText){
  if(!poster.length)return '<p>'+esc(tomText)+'</p>';
  return '<ul class="utv-lista">'+poster.map(r=>'<li><b>'+esc(r.titel||'Beställning')+'</b><span class="dampad">'+esc(UTV_BEST_STATUS[r.status]||'Okänd status')+'</span></li>').join('')+'</ul>';
 }
-function hemPagarLista(kalla,jobb,celler){
- const antal=jobbAntal(jobb);
- const jobbText=antal===null?'Pågående jobb kunde inte verifieras.':antal===1?'1 jobb körs med färsk signal.':antal+' jobb körs med färsk signal.';
- if(kalla.fel)return '<p>'+esc(jobbText)+'</p><p>Agenternas arbete och driftkön kunde inte läsas.</p>';
- const rader=kalla.data.map(r=>{
+function hemPagarLista(kalla,jobb,celler,korningar){
+ const rader=(kalla.data||[]).map(r=>{
   const rubrik=esc(r.rubrik);
   const last=Date.parse(r.kalla_at);
   const metadata=[HEM_AGENTNAMN[r.agent],Number.isFinite(last)?'Avläst '+tid(r.kalla_at):null].filter(Boolean).join(' · ');
@@ -2224,16 +2221,27 @@ function hemPagarLista(kalla,jobb,celler){
  });
  const namn=new Map(celler.filter(c=>c.niva==='projekt').map(c=>[c.project_id,String(c.namn).split(':')[0]]));
  const initiativ=new Map();
- if(antal!==null){
-  for(const t of jobb.uppdrag.filter(t=>jobb.farska.has(t.id))){
-   const projekt=t.board_project_id||t.projekt_id;
-   const rubrik=projekt?(namn.get(projekt)||'Projekt med okänt namn'):'Utan projektkoppling';
-   initiativ.set(rubrik,(initiativ.get(rubrik)||0)+1);
+ function laggTill(projekt,slag){
+  if(!initiativ.has(projekt))initiativ.set(projekt,{jobb:0,moln:0});
+  initiativ.get(projekt)[slag]++;
+ }
+ const moln=ckPagaende(korningar,jobb).filter(r=>r.kalla==='moln');
+ for(const korning of moln)laggTill(korning.project_id,'moln');
+ const molnJobb=new Set(moln.map(r=>r.task_id).filter(Boolean));
+ if(jobbAntal(jobb)!==null){
+  for(const t of jobb.uppdrag.filter(t=>jobb.farska.has(t.id)&&!molnJobb.has(t.id))){
+   laggTill(t.board_project_id||t.projekt_id||null,'jobb');
   }
  }
- const korningar=[...initiativ].map(([rubrik,n])=>'<li><b>'+esc(rubrik)+'</b><span class="dampad">'+n+' jobb med färsk signal</span></li>');
- rader.push(...korningar);
- return '<p>'+esc(jobbText)+'</p>'+(rader.length?'<ul class="utv-lista">'+rader.join('')+'</ul>':'<p>Inga öppna kodändringar eller väntande installationer rapporterade.</p>');
+ for(const [projekt,antal] of initiativ){
+  const rubrik=projekt?(namn.get(projekt)||'Projekt med okänt namn'):'Utan projektkoppling';
+  const status=[antal.moln&&antal.moln+' i molnet',antal.jobb&&antal.jobb+' jobb med färsk signal'].filter(Boolean).join(' · ');
+  rader.push('<li><b>'+esc(rubrik)+'</b><span class="dampad">'+esc(status)+'</span></li>');
+ }
+ const fel=[kalla.fel&&'Agenternas arbete och driftkön kunde inte läsas.',
+  jobbAntal(jobb)===null&&'Pågående jobb kunde inte verifieras.',
+  korningar===null&&'Molnkörningarna kunde inte läsas.'].filter(Boolean).join(' ');
+ return (fel?'<p>'+esc(fel)+'</p>':'')+(rader.length?'<ul class="utv-lista">'+rader.join('')+'</ul>':fel?'':'<p>Inget pågående arbete rapporterat.</p>');
 }
 function hemUnderHuven(innehall){
  return '<details class="kort"'+(hemVisaArkiv||hemBestallOsaker||hemTidOsaker?' open':'')+'><summary>Under huven</summary>'+innehall+'</details>';
@@ -2246,9 +2254,9 @@ async function vyHem(){
  const senaste=new Date(nu-7*24*60*60*1000).toISOString();
  const levererade=las(()=>lasVy('zeus_bestallning_status',UTV_V3.bestallning,q=>q.eq('status','levererad').gte('updated_at',senaste).order('updated_at',{ascending:false})));
  try{
-  const [ko,celler,trappa,audit,,status,drift,jobb,pagarData]=await Promise.all([lasBeslutsko(),lasCeller(),lasTrappan(),lasAudit().catch(()=>null),lasPuls(),
+  const [ko,celler,trappa,audit,,status,drift,jobb,pagarData,korningar]=await Promise.all([lasBeslutsko(),lasCeller(),lasTrappan(),lasAudit().catch(()=>null),lasPuls(),
    hemEllerNull(lasProjektStatus()),hemEllerNull(lasVy('zeus_projekt_drift',STYR_V3.drift,q=>q.limit(200))),hemEllerNull(lasJobbLage()),
-   las(()=>lasVy('zeus_pagar_nu',HEM_PAGAR_SCHEMA,q=>q.order('uppdaterad_at',{ascending:false})))
+   las(()=>lasVy('zeus_pagar_nu',HEM_PAGAR_SCHEMA,q=>q.order('uppdaterad_at',{ascending:false}))),lasKorningar()
   ]);
   // Ja/Nej-texterna till korten under Väntar på dig (samma läsning som Beslutskön); kan de inte läsas visas korten utan dem.
   const info=await lasStannaIds(ko).catch(()=>null);
@@ -2321,7 +2329,7 @@ async function vyHem(){
   h+='<a class="projektkort" href="#ideer" style="align-items:center;justify-content:center;border-style:dashed;color:var(--dampad)">+ Beställ ett nytt projekt</a></section>';
   h+=ritaTidslogg(d);
   const stoppVarning=d.nodstopp.data?.varde===true?'<p><a href="#zeus">Nödstoppet är på</a></p>':'';
-  const pagar=stoppVarning+driftVarning+hemPagarLista(pagarData,jobb,celler);
+  const pagar=stoppVarning+driftVarning+hemPagarLista(pagarData,jobb,celler,korningar);
   const klart=hemBestallningslista(klaraData,r=>r.status==='levererad'&&Date.parse(r.updated_at)>=Date.parse(senaste)&&Date.parse(r.updated_at)<=nu,'Inga levererade beställningar de senaste sju dagarna.');
   const pengar=Number.isFinite(totKost)?kr(totKost)+(harTak?' av '+takText:' · '+takText):'Månadens kostnad kunde inte läsas';
   const varning=harTak&&totKost>=totTak?' · budgettaket är nått':'';
