@@ -858,7 +858,7 @@
       "kedjesteg": "M1–M3 (spår 2), följer upp #991",
       "byggare": "cursor",
       "granskare": "fristående granskare från en annan leverantör (supabase/functions/ står på C-listan)",
-      "lage": "PR #1000: M1–M3 rättade. Exact slutversion 0ffc12f6 (inkl. reservationsuppdatering). Anmält: supabase/functions/vaxel/**, tests/vaxel*. Mergas av Claude/Tobias (C-lista). Väntar GODKÄNN + grön CI.",
+      "lage": "PR #1000: M1–M3 + flödesprov för usage_missing/cancelled. Anmält: supabase/functions/vaxel/**, tests/vaxel*. Mergas av Claude/Tobias (C-lista). Väntar GODKÄNN på ny head + grön CI.",
       "gren": "cursor/vaxel-991-rattning-934a",
       "pr": 1000
     },

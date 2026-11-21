@@ -53,6 +53,19 @@ async function runScenario(kind) {
           usage: { input_tokens: 20, output_tokens: 0, input_tokens_details: { cached_tokens: 4 } },
         });
       }
+      if (kind === "failed_no_usage") {
+        return Response.json({ status: "failed", output: [] });
+      }
+      if (kind === "cancelled_empty_usage") {
+        return Response.json({ status: "cancelled", output: [], usage: {} });
+      }
+      if (kind === "failed_string_tokens") {
+        return Response.json({
+          status: "failed",
+          output: [],
+          usage: { input_tokens: "20", output_tokens: 0 },
+        });
+      }
       return Response.json({
         status: "completed",
         output: [
@@ -136,4 +149,32 @@ test("Responses flow: failed status → 502 with settlement fel (not klar)", asy
   // Verklig kostnad från usage (cached 4 → in 16), inte 0-kr-genväg
   const fel = patches.find((p) => p.status === "fel");
   assert.ok(fel && fel.kostnad_sek > 0, JSON.stringify(fel));
+});
+
+function assertReservationKept(patches, reservations) {
+  assert.ok(reservations.length >= 1, "reservation skapas");
+  assert.ok(!patches.some((p) => p.status === "klar"));
+  assert.ok(!patches.some((p) => Object.prototype.hasOwnProperty.call(p, "kostnad_sek")),
+    "ingen kostnad_sek vid usage_missing — reservation behålls");
+  assert.ok(!patches.some((p) => p.status === "fel"),
+    "fel-status med kostnad bokförs inte vid saknad usage");
+}
+
+test("Responses flow: failed utan usage → 502, behåller reservation (M1)", async () => {
+  const { response, text, patches, reservations } = await runScenario("failed_no_usage");
+  assert.equal(response.status, 502, text);
+  assertReservationKept(patches, reservations);
+  assert.ok(patches.some((p) => String(p.fel || "").includes("reservation behålls")));
+});
+
+test("Responses flow: cancelled med tom usage → 502, behåller reservation (M1)", async () => {
+  const { response, text, patches, reservations } = await runScenario("cancelled_empty_usage");
+  assert.equal(response.status, 502, text);
+  assertReservationKept(patches, reservations);
+});
+
+test("Responses flow: failed med sträng-tokens → 502, behåller reservation (M1)", async () => {
+  const { response, text, patches, reservations } = await runScenario("failed_string_tokens");
+  assert.equal(response.status, 502, text);
+  assertReservationKept(patches, reservations);
 });
