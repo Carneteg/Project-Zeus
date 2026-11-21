@@ -17,7 +17,9 @@ for (const scenario of ['cheaper','reversed','load','incompatible-tools','unavai
       scenario==='key-microepoch-changed'&&provider==='mistral'?'2026-11-09T11:00:00.123456Z':'2020-01-01T00:00:00Z';
     const routes=[{provider:'anthropic',model:'claude-test',ordning:1},
       {provider:'mistral',model:'mistral-test',ordning:99},
-      ...(scenario==='incompatible-tools'?[{provider:'openai',model:'gpt-6.1-sol',ordning:0}]:[])];
+      // Modell utan Chat Completions-verktyg och utan Responses-väg hoppas över.
+      // gpt-6.1-sol är anropbar via Responses (steg 3a) och ska inte användas här.
+      ...(scenario==='incompatible-tools'?[{provider:'openai',model:'gpt-test-no-tools',ordning:0}]:[])];
     if(scenario==='reversed')routes.reverse();
     globalThis.fetch=async(url,init={})=>{
       const u=new URL(url),path=u.pathname.split('/').pop(),b=init.body?JSON.parse(init.body):{};

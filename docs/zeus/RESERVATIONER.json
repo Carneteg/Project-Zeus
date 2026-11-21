@@ -768,9 +768,9 @@
       "kedjesteg": "M1–M3 (spår 2) och steg 3a i utredningen 2026-11-20",
       "byggare": "cursor",
       "granskare": "claude eller fristående granskare från en annan leverantör",
-      "lage": "Lagt 2026-11-21 av samordnaren efter Tobias \"Claude bestämmer löpande\". Startar när Cursors öppna Polymorphic-PR:er är slutförda. Anmält: supabase/functions/vaxel/**, supabase/functions/_shared/vertex.ts och tests/vaxel*.",
-      "gren": "cursor/vaxel-familjer",
-      "pr": null
+      "lage": "PR #991: Responses-adapter (gpt-6.1-sol/astra/terra) + Deno-kontrollprov. OPENAI_CHAT_VERKTYG/266 oförändrad (paritet). Ranking/hälsa kräver Claudes uppföljningsmigration för verktygskompatibel. Anmält: supabase/functions/vaxel/** och en lektionsrad i docs/LESSONS.md.",
+      "gren": "cursor/vaxel-familjer-934a",
+      "pr": 991
     },
     {
       "id": "polymorphic-drift-guard-20261121",
@@ -818,7 +818,7 @@
       "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #987 (rebased på main efter #983). Anmält: docs/projekt/polymorphic/** + RESERVATIONER + IDEKO (park #985). LESSONS ej i scope.",
+      "lage": "Mergad #987 (a6cf7815).",
       "gren": "cursor/polymorphic-webhook-hmac-66c0",
       "pr": 987
     },
@@ -831,6 +831,16 @@
       "lage": "Byggt, ej pushat. Anmält: scripts/arbetslage_synk.py, tests/test_arbetslage_synk.py, docs/zeus/RESERVATIONER.json.",
       "gren": "claude/arbetslage-per-handelse",
       "pr": null
+    },
+    {
+      "id": "polymorphic-byggko-hmac-done-20261121",
+      "vad": "Byggkö/Läge-sync: markera Webhook-hmac (#987) gjort efter merge; Fabric-dns-pin (#989) pågår. Ingen kod-/driftsändring.",
+      "kedjesteg": "undantag (Byggkö-sync)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #993. Anmält: README + RESERVATIONER.",
+      "gren": "cursor/polymorphic-byggko-hmac-done-66c0",
+      "pr": 993
     }
   ]
 }
