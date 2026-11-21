@@ -296,6 +296,155 @@ class Parallellt(unittest.TestCase):
         self.assertEqual(s.cockpit_atgarder.parallellt(lambda x: x, []), [])
 
 
+class PerHandelse(unittest.TestCase):
+    """GITHUB_TOKEN-kvoten: en workflow_run läser bara sin egen PR och skriver aldrig en delbild som raderar andra."""
+
+    FLODE = "Zeus arbetsläge sync"
+    FLODEN = ("Zeus arbetsläge sync", "Zeus ägarbeslut (verkställ ja)", "Något helt annat")
+
+    def natet(self, n_oppna=12):
+        prs = [pr(100 + i, draft=False, head={"sha": f"{i + 1:040x}", "ref": "claude/x"}) for i in range(n_oppna)]
+        alla = {p["number"]: p for p in prs}
+        anrop = []
+
+        def get(url, token):
+            anrop.append(url)
+            if "/check-runs" in url:
+                sha = url.split("/commits/")[1].split("/")[0]
+                return {"check_runs": [{"id": 1, "name": n, "head_sha": sha, "status": "completed", "conclusion": "success"}
+                                       for n in s.cockpit_atgarder.REQUIRED]}
+            if "/pulls?" in url:
+                q = dict(x.split("=", 1) for x in url.split("?", 1)[1].split("&"))
+                return prs if q["state"] == "open" and q["page"] == "1" else []
+            m = re.search(r"/pulls/(\d+)(/\w+)?", url)
+            if m and m.group(2) == "/files":
+                return [{"filename": f"docs/x{m.group(1)}.md", "status": "modified"}] if "page=1" in url else []
+            if m and m.group(2):
+                return []
+            if m:
+                return dict(alla[int(m.group(1))], merged=False, mergeable_state="clean", changed_files=1, base={"ref": "main"})
+            raise AssertionError(url)
+        return get, anrop
+
+    def handelse(self, prs, **extra):
+        import shutil
+        import tempfile
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        f = Path(d) / "event.json"
+        f.write_text(json.dumps({"workflow_run": {"pull_requests": prs, **extra}}), encoding="utf-8")
+        return {"GITHUB_EVENT_NAME": "workflow_run", "GITHUB_WORKFLOW": self.FLODE, "GITHUB_EVENT_PATH": str(f)}
+
+    def event_pr(self, nr, base="main"):
+        return {"number": nr, "base": {"ref": base, "repo": {"url": s.cockpit_atgarder.ROOT}}}
+
+    def kor(self, env, get):
+        """main() med falsk GitHub och falsk Supabase. Returnerar (exitkod, publicerade PR, skrivna bilder)."""
+        import os
+        from unittest import mock
+        publicerade, skrivna = [], []
+        with mock.patch.dict(os.environ, {**env, "GITHUB_TOKEN": "t", "SUPABASE_URL": "https://x.example",
+                                           "SUPABASE_SERVICE_ROLE_KEY": "k"}, clear=False), \
+                mock.patch.object(s, "_get", get), \
+                mock.patch.object(s, "skriv", lambda rader: skrivna.append(rader) or {"skrivna": len(rader), "borttagna": 0}), \
+                mock.patch.object(s.cockpit_atgarder, "tracked_prs", lambda: set()), \
+                mock.patch.object(s.cockpit_atgarder, "publish", lambda u, send=None: publicerade.extend(u) or
+                                  {nr: {} for nr in u}), \
+                mock.patch("sys.stdout"), mock.patch("sys.stderr"):
+            kod = s.main([])
+        return kod, publicerade, skrivna
+
+    def test_workflow_run_med_en_pr_laser_bara_den_prn(self):
+        get, anrop = self.natet()
+        kod, publicerade, skrivna = self.kor(self.handelse([self.event_pr(103)]), get)
+        self.assertEqual((kod, publicerade, skrivna), (0, [103], []))
+        self.assertFalse([u for u in anrop if "/pulls?" in u], "ingen listning av alla PR:er")
+        self.assertTrue(all("/pulls/103" in u or f"/commits/{4:040x}/" in u for u in anrop), anrop)
+        self.assertLessEqual(len(anrop), 8, anrop)
+
+    def test_pr_mot_annat_an_main_och_tom_handelse_gor_inga_anrop(self):
+        for prs in ([], [self.event_pr(103, base="annan")]):
+            get, anrop = self.natet()
+            self.assertEqual(self.kor(self.handelse(prs), get), (0, [], []))
+            self.assertEqual(anrop, [])
+
+    def test_felaktig_handelse_stanger_utan_anrop(self):
+        import os
+        import shutil
+        import tempfile
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        skrivs = {"dubbel": '{"workflow_run": {"pull_requests": [], "pull_requests": []}}', "ej_json": "{",
+                  "ingen_lista": '{"workflow_run": {"pull_requests": null}}', "ingen_run": "[]",
+                  "nr_som_text": '{"workflow_run": {"pull_requests": [{"number": "1", "base": {"ref": "main"}}]}}',
+                  "nr_bool": '{"workflow_run": {"pull_requests": [{"number": true, "base": {"ref": "main"}}]}}',
+                  "nr_noll": '{"workflow_run": {"pull_requests": [{"number": 0, "base": {"ref": "main"}}]}}',
+                  "utan_base": '{"workflow_run": {"pull_requests": [{"number": 5}]}}',
+                  "annat_repo": '{"workflow_run": {"pull_requests": [{"number": 5, "base": {"ref": "main", "repo": {"url": "x"}}}]}}',
+                  "nan": '{"workflow_run": {"pull_requests": [], "x": NaN}}',
+                  "for_manga": json.dumps({"workflow_run": {"pull_requests": [self.event_pr(i + 1) for i in range(21)]}}),
+                  "for_stor": " " * (s.MAX_HANDELSE + 1) + "{}"}
+        miljoer = {k: {"GITHUB_EVENT_NAME": "workflow_run", "GITHUB_WORKFLOW": self.FLODE,
+                       "GITHUB_EVENT_PATH": str(d / k)} for k in skrivs}
+        for k, v in skrivs.items():
+            (d / k).write_text(v, encoding="utf-8")
+        miljoer["saknas"] = {"GITHUB_EVENT_NAME": "workflow_run", "GITHUB_WORKFLOW": self.FLODE,
+                             "GITHUB_EVENT_PATH": str(d / "finns_inte")}
+        miljoer["ingen_sokvag"] = {"GITHUB_EVENT_NAME": "workflow_run", "GITHUB_WORKFLOW": self.FLODE,
+                                   "GITHUB_EVENT_PATH": ""}
+        for namn, env in miljoer.items():
+            get, anrop = self.natet()
+            self.assertEqual(self.kor(env, get), (2, [], []), namn)
+            self.assertEqual(anrop, [], namn)
+
+    def test_workflow_run_fran_bada_floden_och_okant_flode_ger_delkorning(self):
+        agarbeslut = open(ROOT / ".github" / "workflows" / "zeus-agarbeslut.yml", encoding="utf-8").read()
+        self.assertTrue(agarbeslut.startswith("name: Zeus ägarbeslut (verkställ ja)"))
+        for namn in self.FLODEN:
+            get, anrop = self.natet()
+            env = {**self.handelse([self.event_pr(103)]), "GITHUB_WORKFLOW": namn}
+            self.assertEqual(self.kor(env, get), (0, [103], []), namn)
+            self.assertLessEqual(len(anrop), 8, namn)
+
+    def test_schema_och_dispatch_och_okand_handelse_kor_full_genomgang_som_forut(self):
+        for env in ({"GITHUB_EVENT_NAME": "schedule", "GITHUB_WORKFLOW": self.FLODEN[0]},
+                    {"GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_WORKFLOW": self.FLODEN[1]},
+                    {"GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_WORKFLOW": self.FLODEN[0]},
+                    {"GITHUB_EVENT_NAME": "nagot_nytt", "GITHUB_WORKFLOW": self.FLODEN[2]}):
+            get, anrop = self.natet()
+            kod, publicerade, skrivna = self.kor(env, get)
+            self.assertEqual(kod, 0, env)
+            self.assertEqual(sorted(publicerade), list(range(100, 112)), env)
+            self.assertEqual(len(skrivna), 1, "hela bilden skrivs")
+            self.assertEqual(sorted(r["pr"] for r in skrivna[0] if r.get("pr")), list(range(100, 112)))
+            self.assertTrue([u for u in anrop if "/pulls?state=open" in u])
+            self.assertGreater(len(anrop), 12 * 5)
+
+    def test_en_delvis_korning_skriver_ingen_bild_som_tar_bort_andra_prs_lage(self):
+        # zeus_arbetslage_synk raderar källans rader som saknas i bilden, och service_role kan inte läsa tabellen
+        # för att slå ihop. Därför får en delvis körning aldrig anropa skriv().
+        get, _ = self.natet()
+        _, _, skrivna = self.kor(self.handelse([self.event_pr(100), self.event_pr(101)]), get)
+        self.assertEqual(skrivna, [])
+        import inspect
+        self.assertNotIn("skriv(", inspect.getsource(s.delvis_genomgang))
+
+    def test_delvis_antal_anrop_ar_begransat_per_pr_och_mycket_under_full_genomgang(self):
+        get, delvis = self.natet(30)
+        self.kor(self.handelse([self.event_pr(100)]), get)
+        get2, full = self.natet(30)
+        self.kor({"GITHUB_EVENT_NAME": "schedule"}, get2)
+        self.assertLessEqual(len(delvis), 8)
+        self.assertGreater(len(full), 30 * 5)
+
+    def test_stangd_pr_i_handelsen_ger_inget_bevis(self):
+        get, anrop = self.natet()
+        inre = get
+        get = lambda u, t: dict(inre(u, t), state="closed") if re.search(r"/pulls/\d+$", u) else inre(u, t)
+        self.assertEqual(self.kor(self.handelse([self.event_pr(100)]), get), (0, [], []))
+        self.assertEqual(len(anrop), 1)
+
+
 class Workflow(unittest.TestCase):
     def test_synken_triggas_av_kontrakt_och_schema_men_inte_av_agarbeslut(self):
         wf = (ROOT / ".github" / "workflows" / "zeus-arbetslage-synk.yml").read_text(encoding="utf-8")

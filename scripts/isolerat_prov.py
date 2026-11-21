@@ -93,6 +93,7 @@ SELFTEST_UPPSKJUTNA = (
     "340_utredning_markering.sql",
     "341_halsa_utan_modell.sql",
     "342_moln_lasordning.sql",
+    "343_rokprov_natt.sql",
     "344_giltighet_text.sql",
     "347_vaktarenden_belagg.sql",
     "348_nattprov_fixturer_335_261.sql",

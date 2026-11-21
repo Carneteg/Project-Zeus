@@ -208,6 +208,20 @@ Tid i svensk tid. Claude hade skrivit att 336 (gpt-6-luna in i skriva, gpt-6.1-s
 |---|---|---|---|
 | 12:21 | "ja 336 c9b498e2, 336 du mergar, 341-rättningen du mergar" | (1) Drift-ja för migration 336, bundet till SQL-filens sha256 `c9b498e2344f6dca557b2e713cd26f0664943a364a9ca7265bec67a3e7bea362` och återställningens `3f1c4cb65ce2353bcd47377402eb8fd5408e354baa2ea5bc1964a7c5014b51d2`, infört i `supabase/migrations/DRIFT_JA.json`. Ändras någon av filerna gäller ja:t inte den nya filen. (2) Claude mergar 336-PR:en, som rör C-listan (`supabase/migrations/`), när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. (3) "341-rättningen du mergar" gäller 341:s rättnings-PR och står där. | – |
 
+## 2026-11-20: rökprovet för bygget (343) och Mingles sida
+
+Tid i svensk tid. Claude hade frågat hur det nattliga rökprovet för bygget (planens steg 3d, K4) ska merga, vilket tak det ska ha och vilka projekt som får automerge, och om Mingles webbplats. Svaren kom i frågeformulär mellan cirka 10:25 och 14:44. Den exakta minuten finns inte i protokollet, men orden återges ordagrant.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 10:25–14:44 | "Auto i sandlåda" (frågeformulär) | Rökprovets PR:er mergas automatiskt, men bara i ett sandlådeprojekt. Inget mergas automatiskt i Zeus plattform. | – |
+| 10:25–14:44 | "20 kr per natt" (frågeformulär) | Rökprovet har ett kostnadstak på 20 kr per natt för modeller och moln. Taket gäller i databasen (343:s takspärr). | – |
+| 10:25–14:44 | "Som i dag: alla Zeus-projekt" (frågeformulär) | Automerge-mandatet ändras inte av 343: det gäller som i dag, för alla Zeus-projekt inom det mandat Tobias har satt. | – |
+| 10:25–14:44 | "https://minglemingle.se/" och "Zeus får ta över sidan", källkoden "I ett GitHub-repo" (frågeformulär) | Mingles rad i `zeus_projektbyggen` får adressen https://minglemingle.se/. Zeus får ta över sidan. Källan är `Carneteg/Mingle` (`public/` publiceras till Netlify-projektet minglemingle, verifierat genom läsning 2026-11-20). Domän och konton ändras inte utan Tobias. | Drift-ja för 343, bundet till filens sha256, när granskningen är klar. |
+| 2026-11-21 15:34 | "Godkännt byggbudget på 600 kr" | Sandlådans byggbudget i 343 (600 kr, räcker till ungefär 30–40 nätter) är godkänd. Taket per natt är fortfarande 20 kr. | – |
+| 2026-11-21 15:48 | "drift ja för 343" | Drift-ja för migration 343. Ja:t gavs medan rättningen av M1 pågick, och Claude band det till SQL-filen för den version som får fristående GODKÄNN efter rättningen: sha256 `7748d14626c45d32230a2f1c21a1ff723194b538ace528cb892ca1a2ad67a15e`, återställningen `2d399242cef51c569be45e35a1bcae9f539355d9dc9d35789662d7a4c06d62dd`, i `supabase/migrations/DRIFT_JA.json`. Ändras filen gäller ja:t inte. Tobias får sha:n innan något körs i drift. | – |
+| 2026-11-21 16:09 | "988 du mergar" | Merge-ja till Claude för #988 (343, C-listad). Mergen sker efter grön obligatorisk CI och fristående GODKÄNN på exakt version. Ja:t gäller bara #988. | – |
+
 ## 2026-11-20: samordning med Cursor och 341 i drift
 
 Tid i svensk tid. Cursors merger av Polymorphic-PR:er gjorde gång på gång Claudes C-listade PR:er inaktuella mot main ("Require branches to be up to date"), så att varje merge krävde main in och en ny CI-körning på cirka 55 minuter. Claude föreslog en merge-kö. Merge-kön visade sig inte finnas för ett privat repo på ett personligt konto, och Zeus egna merge-skript (`scripts/auto_merge.py`, `scripts/agarbeslut_verkstall.py`) mergar via REST. Merge-kö-förberedelsen (lokal gren, 64424dc0) pushades aldrig.

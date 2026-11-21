@@ -7,8 +7,14 @@ import {
   IntegrationAuthVault,
   IntegrationFabric,
   assertSafeFabricEgressUrl,
+  clampFabricResponseStatus,
+  fabricLogicalHostForSni,
+  fabricNodeResponseToFetch,
   isBlockedFabricIp,
+  pinnedEgressHeaders,
+  pinnedFabricFetch,
 } from "./integration-fabric";
+import http from "node:http";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -72,10 +78,85 @@ async function main() {
     else process.env.POLY_FABRIC_FETCH_HOSTS = prevHosts;
   }
 
-  // Public literal IP allowed when no allowlist
+  // Public literal IP allowed when no allowlist; pin uses the same IP
   delete process.env.POLY_FABRIC_FETCH_HOSTS;
-  const publicUrl = await assertSafeFabricEgressUrl("https://8.8.8.8/mcp");
-  assert(publicUrl.hostname === "8.8.8.8", "public IP passes gate");
+  const publicTarget = await assertSafeFabricEgressUrl("https://8.8.8.8/mcp");
+  assert(publicTarget.url.hostname === "8.8.8.8", "public IP passes gate");
+  assert(publicTarget.connectIp === "8.8.8.8", "literal IP is connect pin");
+  const pinHeaders = pinnedEgressHeaders(publicTarget, {
+    headers: { "content-type": "application/json" },
+  });
+  assert(pinHeaders.host === "8.8.8.8", "Host header stays logical host");
+  assert(
+    pinHeaders["content-type"] === "application/json",
+    "caller headers preserved",
+  );
+  const portTarget = await assertSafeFabricEgressUrl("https://8.8.8.8:8443/mcp");
+  const portHeaders = pinnedEgressHeaders(portTarget);
+  assert(
+    portHeaders.host === "8.8.8.8:8443",
+    "Host header keeps non-default port",
+  );
+
+  // Null-body statuses must not throw (Fetch Response ctor rules)
+  assert(clampFabricResponseStatus(undefined) === 500, "missing status → 500");
+  assert(clampFabricResponseStatus(0) === 500, "status 0 → 500");
+  assert(clampFabricResponseStatus(99) === 500, "status 99 → 500");
+  assert(clampFabricResponseStatus(204) === 204, "204 kept");
+  for (const code of [204, 205, 304] as const) {
+    const r = fabricNodeResponseToFetch(code, new Headers(), Buffer.alloc(0));
+    assert(r.status === code, `null-body status ${code}`);
+    assert(r.body === null, `body null for ${code}`);
+  }
+  const ok200 = fabricNodeResponseToFetch(
+    200,
+    new Headers({ "content-type": "text/plain" }),
+    Buffer.from("ok"),
+  );
+  assert(ok200.status === 200, "200 with body");
+  assert((await ok200.text()) === "ok", "200 body readable");
+
+  // SNI: bracketed IPv6 hostname must not become servername
+  assert(
+    fabricLogicalHostForSni("[2001:4860:4860::8888]") === undefined,
+    "bracketed IPv6 → no SNI",
+  );
+  assert(
+    fabricLogicalHostForSni("2001:4860:4860::8888") === undefined,
+    "bare IPv6 → no SNI",
+  );
+  assert(fabricLogicalHostForSni("8.8.8.8") === undefined, "IPv4 → no SNI");
+  assert(
+    fabricLogicalHostForSni("mcp.example.com") === "mcp.example.com",
+    "DNS hostname → SNI",
+  );
+
+  // Live pinned fetch against local 204 must settle (no uncaughtException)
+  await new Promise<void>((resolve, reject) => {
+    const server = http.createServer((_req, res) => {
+      res.writeHead(204);
+      res.end();
+    });
+    server.listen(0, "127.0.0.1", async () => {
+      try {
+        const addr = server.address();
+        assert(addr && typeof addr === "object", "server address");
+        const target = {
+          url: new URL(`http://127.0.0.1:${addr.port}/mcp`),
+          connectIp: "127.0.0.1",
+        };
+        const res = await pinnedFabricFetch(target);
+        assert(res.status === 204, "pinned 204 settles");
+        assert(res.body === null, "pinned 204 null body");
+        resolve();
+      } catch (err) {
+        reject(err);
+      } finally {
+        server.close();
+      }
+    });
+    server.on("error", reject);
+  });
 
   // Live path without injected fetch: loopback target must fail closed (SSRF)
   const prevAllow = process.env.POLY_FABRIC_ALLOW_FETCH;
@@ -126,6 +207,10 @@ async function main() {
           "scheme",
           "credentials",
           "allowlist",
+          "dnsPin",
+          "nullBodyStatus",
+          "sniNoIp",
+          "pinned204Settles",
           "liveDiscoverDenied",
           "injectedFetchBypass",
         ],
