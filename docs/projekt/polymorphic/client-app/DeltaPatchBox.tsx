@@ -15,7 +15,11 @@ interface PreviewPayload {
   frozenPatch?: unknown;
 }
 
-export function DeltaPatchBox(props: { apiBase: string; workspaceId?: string }) {
+export function DeltaPatchBox(props: {
+  apiBase: string;
+  workspaceId?: string;
+  onTelemetry?: (t: Record<string, number | undefined>) => void;
+}) {
   const ws = props.workspaceId ?? "ws_demo";
   const [instruction, setInstruction] = useState("");
   const [out, setOut] = useState("");
@@ -50,10 +54,12 @@ export function DeltaPatchBox(props: { apiBase: string; workspaceId?: string }) 
         explanationToUser?: string;
         questions?: ClarificationQuestion[];
         preview?: PreviewPayload;
+        telemetry?: Record<string, number | undefined>;
         code?: string;
         message?: string;
         error?: { code?: string; message?: string };
       };
+      if (body?.telemetry) props.onTelemetry?.(body.telemetry);
 
       if (!res.ok) {
         setOut(
