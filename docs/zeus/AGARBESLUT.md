@@ -221,11 +221,20 @@ Tid i svensk tid. Cursors merger av Polymorphic-PR:er gjorde gång på gång Cla
 | 15:50 | "klart, up to date är avmarkerat" | Gjort av Tobias. | – |
 | 16:20 | "Behåll 341, rätta med 344 (Rekommenderas)" (frågeformulär) | 341 installerades 15:53 (självtest 15/15) men stoppade efter apply på advisors: +2 RLS utan policy (privata tabeller, prognosmiss) och +2 unsupported_reg_types (regprocedure-kolumner i `zeus_fraga_giltighet`). 341 ligger kvar i drift, och kvittot registrerar advisors 25/0/162/1. Migration 344 byter kolumnerna till text och tar bort varningarna. | Drift-ja för 344 när den är granskad. |
 
+## 2026-11-21: PR-tak borttaget
+
+Tid i svensk tid (Europe/Stockholm). Svar till Cursor i chatten, medan Polymorphic-CI väntade.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 04:01 | "Förbered bygge under tiden. Tar bort regeln att du max får ha 3 PR" | Taket på högst 3 öppna agent-PR:er per projekt (2026-11-19) är upphävt. Agenter får öppna fler PR:er parallellt utan att stänga eller parkera andra för takets skull. "Ingen väntar på Tobias"-regeln och övriga grindar (C-lista, drift-ja, pengar, mandat, fristående GODKÄNN, grön CI) består. Införs i `ROLLER.md`, `AGENTS.md`, PR-mallen och R1 i `ANDA-TILL-ANDA-2026-11-17.md`. | Merga den här C-listade PR:en när CI är grön |
+
 ## Öppet hos Tobias
 
 - Mingles mandattillägg återstår efter driftavstämningen för 334 i #902.
 - Drift-ja för övriga migrationer som inte redan har ett ja, när filens sha256 finns.
 - Ska den här filen stå på C-listan, så att varje ändring i protokollet mergas av Tobias? Tills han har svarat gäller regeln i `AGENTS.md`, punkt 6 i arbetsgången.
+- Merge av PR som upphäver 3-PR-taket (C-listan: `AGENTS.md`, `ROLLER.md`, m.fl.).
 
 ## 2026-11-19: driftavstämning för 334
 
