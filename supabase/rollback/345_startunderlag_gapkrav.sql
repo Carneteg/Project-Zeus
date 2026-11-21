@@ -92,3 +92,5 @@ begin
   end if;
 end
 $kontroll345$;
+
+drop function if exists public.zeus_selftest_k2_345();

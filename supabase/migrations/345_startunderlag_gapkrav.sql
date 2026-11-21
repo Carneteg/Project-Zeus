@@ -96,3 +96,12 @@ begin
   end if;
 end
 $kontroll345$;
+
+create or replace function public.zeus_selftest_k2_345()
+returns table(test text, ok boolean, detalj text)
+language sql stable set search_path=public as $prov$
+ select 'säker gapdiagnos', public.zeus_projektanalys_nekad_orsak_319(null,1,'P0001',fel)=fel
+ and public.zeus_projektanalys_nekad_orsak_319(null,1,'P0001',fel||' extern text') not like '%extern text%', null::text
+ from (values ('zeus_spärr: steg 3: kraver ska innehålla heltal för tidigare steg. Ange ägarfrågans nummer i vantar_pa.')) v(fel);
+$prov$;
+revoke all on function public.zeus_selftest_k2_345() from public,anon,authenticated,service_role;
