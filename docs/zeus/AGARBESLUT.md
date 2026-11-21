@@ -249,6 +249,7 @@ Alternativen var "Alla 85, med veckosummering (Rekommenderas)", "Utan C-lista oc
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
 | 06:04 | "Alla 85, med veckosummering (Rekommenderas)" (frågeformulär, valt alternativ) | Enligt alternativets beskrivning: mergad och grön räcker för att 347 ska stänga ett sådant mergeärende, också när PR:en rör C-listade filer eller hade granskningsfynd, och de C-listade och de med fynd ska räknas upp i veckorapporten. Talen 85, 57, 20 och 107 till 20 är frågans, räknade av byggaren i drift 21/11. Byggarens lösning, inte Tobias ord: vyn `zeus_vaktarende_stangda_vecka` i 347 är underlaget för uppräkningen; veckorapporten läser den inte än. Svaret är inget drift-ja och inget merge-ja för 347. | Drift-ja för 347 när den är granskad, bundet till filens sha256. |
+| 09:10 | "ja 347 ebd20d9d, du mergar (Rekommenderas)" (frågeformulär) | (1) Drift-ja för migration 347, bundet till SQL-filens sha256 `ebd20d9d1bd6da1e4274c6dd0cf426775d35e605a3fe17f8cbb3ee9ba37345bb` och återställningens `4b69d2649f39722a330fb984dd3a9a47b88eddf5fcac2fb50e5cdf2ed3257d61`, i `supabase/migrations/DRIFT_JA.json`. (2) Merge-ja för 347-PR:en (#966, C-listad) till Claude, efter grön CI och granskarens GODKÄNN på exakt version. Ändras filen gäller ja:t inte. | – |
 
 ## 2026-11-21: planens lista, K2-svaren och fokus på Zeus
 
