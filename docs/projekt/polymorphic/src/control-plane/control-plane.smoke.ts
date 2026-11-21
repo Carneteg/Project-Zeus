@@ -294,14 +294,16 @@ const plane2 = new PatchControlPlane(emptyDna());
 // Revision store append
 {
   const store = new RevisionStore(emptyDna(), "tester");
-  assert(store.head.revision === 1, "initial revision 1");
+  assert(store.list().length === 1, "seed revision");
+  assert(store.list()[0]!.revision === 1, "initial revision 1");
   store.append({
     dna: emptyDna(),
     patchId: "patch_x",
     actor: "tester",
   });
-  assert(store.head.revision === 2, "append bumps");
-  assert(store.head.parentRevision === 1, "parent linked");
+  const head = store.list()[store.list().length - 1]!;
+  assert(head.revision === 2, "append bumps");
+  assert(head.parentRevision === 1, "parent linked");
 }
 
 console.log("control-plane.smoke OK");
