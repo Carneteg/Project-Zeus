@@ -1,3 +1,41 @@
+-- Projektläget behåller 313/339:s övriga beteende och prioritering.
+do $lage337$
+declare
+  fn regprocedure := 'public.zeus_projektens_lage()'::regprocedure;
+  body text;
+  next_body text;
+  source_hash text;
+  target_hash text;
+begin
+  select prosrc into strict body from pg_proc where oid = fn;
+  source_hash := md5(body);
+  select v.target into target_hash from (values
+      ('51210ec5b51d896f354c60d7e0974afe', '976a6b52a4daf89cfa18da7b81b1060a'),
+      ('25a5bab0da74ed5170f685f847613fc6', 'f4c21f6985901b966d6d0a61a3561c9c')
+  ) v(source, target) where v.source = source_hash or v.target = source_hash;
+  if not found then raise exception '337: okänd källa för projektläget'; end if;
+  if target_hash = source_hash then return; end if;
+  next_body := replace(body, $old337$    -- Den tekniska väntan syns utan att beställa en analys eller en ny ägarfråga.
+    if v_station = 'baslinje' and not v_bas_svar
+       and exists (select 1 from zeus_baslinjehinder_arenden_337 a
+                   where a.project_id = bp.id and a.status in ('oppen', 'redo_for_omprov'))
+       and not exists (select 1 from zeus_projekt_underlag_ko u where u.project_id = bp.id
+                       and (u.behovs or u.pagaende_omgang is not null))
+       and not exists (select 1 from agent_tasks t
+                       where t.goal like '[TEXTLÄGE] [PROJEKTANALYS ' || bp.id || ']%'
+                         and t.status in ('pending', 'claimed', 'running', 'waiting_approval')) then
+      v_lage := 'blockerad'; v_vem := 'zeus';
+      v_nasta := 'Tekniskt ärende hos Codex';
+      v_varfor := 'Ditt ja gav ingen sparad baslinje. Codex behöver hantera det tekniska hindret.';
+    end if;
+
+    -- Väntar något på ägaren gäller det före Zeus eget arbete (som Hem); ett hinder står kvar som varför.$old337$, $new337$    -- Väntar något på ägaren gäller det före Zeus eget arbete (som Hem); ett hinder står kvar som varför.$new337$);
+  if md5(next_body) is distinct from target_hash then
+    raise exception '337: oväntat projektläge efter ändring';
+  end if;
+  execute replace(pg_get_functiondef(fn), body, next_body);
+end $lage337$;
+
 -- 337: tidigare ja + nekad baslinje blir tekniskt ärende, inte samma fråga igen.
 -- KedjestegK2. Tobias18nov: Codex tar över337 när Claude är kvotstoppad.
 -- Ingen analys, Proceed, modellkostnad, mandatändring eller automatisk omstart.

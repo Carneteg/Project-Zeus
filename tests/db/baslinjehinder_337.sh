@@ -14,7 +14,8 @@ createdb --template="$BASE" -- "$DB"
 if [ "$($Q -At -d "$DB" -c "select to_regprocedure('zeus_projektanalys_nekad_orsak_319(uuid,integer,text,text)') is null")" = t ]; then
  $Q -1 -d "$DB" -f "$REPO/supabase/migrations/319_rapport_uppfoljning.sql" >"$TMP/319" 2>&1 || { cat "$TMP/319";exit 1; }
 fi
-fingerprint() { $Q -At -d "$DB" -c "select md5(prosrc)||coalesce(proacl::text,'') from pg_proc where oid='zeus_baslinjehinder_fraga_270(uuid)'::regprocedure"; }
+fingerprint() { $Q -At -d "$DB" -c "select md5(string_agg(pg_get_functiondef(oid) || coalesce(proacl::text,''), '' order by proname))
+  from pg_proc where oid in ('zeus_baslinjehinder_fraga_270(uuid)'::regprocedure,'zeus_projektens_lage()'::regprocedure)"; }
 BEFORE=$(fingerprint)
 $Q -d "$DB" -f "$DIR/baslinjehinder_337_backfill.sql"
 $Q -1 -d "$DB" -f "$M" >/dev/null

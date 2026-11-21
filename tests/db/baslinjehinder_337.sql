@@ -3,10 +3,17 @@ begin;
 select set_config('zeus.moln_dispatch_av','1',true);
 create temp table fall337(p uuid,b uuid,t uuid) on commit drop;
 do $setup$
-declare p uuid;b uuid;ws uuid;
+declare p uuid;b uuid;ws uuid;ide uuid;
 begin
  select id into ws from zeus_workspaces where slug='projekt';
  insert into board_projects(name,thesis,status,workspace_id) values('Prov337','Ingen modelltrafik','aktiv',ws) returning id into p;
+ perform set_config('zeus.ide_fn','1',true);
+ insert into zeus_ideer(workspace_id,titel,kort,kalla,status,project_id)
+ values(ws,'Prov337','{"problem":"Prov av projektläget"}','import','godkand',p) returning id into ide;
+ insert into zeus_projektmandat(project_id,ide_id,budget_bygge_sek,budget_verktyg_sek,budget_annonser_sek,
+                               budget_utskick_sek,mandat,kommentar,kalla)
+ values(p,ide,100,0,0,0,'{}','Prov337','import');
+ perform set_config('zeus.ide_fn','',true);
  perform set_config('zeus.forstaelse_fn','1',true);
  insert into zeus_projekt_forstaelse(project_id,kalla) values(p,'migration');
  insert into zeus_projekt_underlag_ko(project_id,behovs,omgang,begaran) values(p,false,1,1);
@@ -46,6 +53,19 @@ begin
  if not exists(select 1 from zeus_baslinjehinder_arenden_337 where project_id=p and task_id=t and ansvarig='codex' and status='oppen'
  and agarsvar_id=b and event_id is not null and length(orsak)>0) then raise exception '337 missing traceable issue';end if;
  if not exists(select 1 from zeus_agarbeslut where id=tx and status='inaktuell') then raise exception '337 duplicate left waiting';end if;
+ if not exists(select 1 from jsonb_array_elements(zeus_projektens_lage()) l
+   where l->>'project_id'=p::text and l->>'station'='baslinje' and l->>'lage'='blockerad'
+     and l->>'vem'='zeus' and l->>'nasta_steg'='Tekniskt ärende hos Codex') then
+   raise exception '337 open technical issue is not visible in project status';
+ end if;
+ perform set_config('zeus.forstaelse_fn','1',true);
+ update zeus_projekt_underlag_ko set behovs=true where project_id=p;
+ if not exists(select 1 from jsonb_array_elements(zeus_projektens_lage()) l
+   where l->>'project_id'=p::text and l->>'lage'='zeus_arbetar') then
+   raise exception '337 technical issue hid a requested analysis';
+ end if;
+ update zeus_projekt_underlag_ko set behovs=false where project_id=p;
+ perform set_config('zeus.forstaelse_fn','',true);
  begin
   perform set_config('role','authenticated',true);
   if exists(select 1 from zeus_baslinjehinder_arenden_337) then raise exception '337 nonowner read issue';end if;
@@ -95,6 +115,10 @@ begin
  perform set_config('zeus.forstaelse_fn','',true);
  b:=zeus_baslinjehinder_fraga_270(p);
  if b is null or not exists(select 1 from zeus_projektanalys where id=a and agarbeslut_id=b) then raise exception '337 saved report blocked';end if;
+ if not exists(select 1 from jsonb_array_elements(zeus_projektens_lage()) l
+   where l->>'project_id'=p::text and l->>'lage'='vantar_dig' and l->>'vem'='tobias') then
+   raise exception '337 saved report did not preserve Proceed/Adjust status';
+ end if;
  if not exists(select 1 from zeus_baslinjehinder_arenden_337 where project_id=p and status='lost') then raise exception '337 issue not closed after saved report';end if;
  -- A later failed replacement must prompt the owner after the earlier report used up the yes.
  perform set_config('zeus.forstaelse_fn','1',true);

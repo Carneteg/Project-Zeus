@@ -367,13 +367,13 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 336 (routningsdata i skriva: sol ut, luna sist) kräver 303:s version av 225:s självtest och 335:s startväg, som skjuts
   # upp ovan; den prövas sist, i en kastbar kopia av den färdiga kedjan med 303 och 335 (tests/db/routning_skriva_336.sh).
   if [ "$(basename "$f")" = "336_routning_skriva_luna.sql" ]; then m336="$f"; continue; fi
-  # 337 provas separat efter 270:s historiska självtester.
-  if [ "$(basename "$f")" = "337_baslinjehinder_arende.sql" ]; then m337="$f"; continue; fi
   # 338 prövas efter 333 och 332 i 333:s kastbara kopia.
   if [ "$(basename "$f")" = "338_nattprov_fixturer.sql" ]; then m338="$f"; continue; fi
   # 339 (en stoppad del stoppar aldrig ett projekt tyst) ersätter 332:s zeus_moln_nasta_bygge och kräver 333; den prövas
   # sist, i en kastbar kopia med 303, 319, 325, 326, 328, 330, 332 och 333 som i drift (tests/db/stopp_339.sh).
   if [ "$(basename "$f")" = "339_stopp_aldrig_tyst.sql" ]; then m339="$f"; continue; fi
+  # 337 provas separat efter 270:s historiska självtester.
+  if [ "$(basename "$f")" = "337_baslinjehinder_arende.sql" ]; then m337="$f"; continue; fi
   # 340 (utredningens mål utan hakparentesmärkningar och svepets felhantering per ärende) ersätter 261:s mål och 269:s
   # svep, och dess självtest kör 306:s; den prövas sist, i en kastbar kopia av den färdiga kedjan, med 335 före och efter
   # (tests/db/utredning_markering_340.sh).
