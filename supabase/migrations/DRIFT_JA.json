@@ -532,6 +532,13 @@
       "sql_sha256": "b9dc910c81e286d53798ca91e5589bf00755c5cd871539d3549d7ad96cb36aa5",
       "rollback_sha256": "ee101fa818a56423cf39d3c29eed3f6bafb9eafdd59f95433929638913cf5e21"
     },
+    "343": {
+      "datum": "2026-11-21",
+      "citat": "drift ja för 343",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-21 cirka 15:48 CET: \"drift ja för 343\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-20: rökprovet för bygget (343)). Ja:t gavs medan Claude rättade granskningens M1 (taket för molnkörningar). Claude band det till SQL-filen för den version som får fristående GODKÄNN efter rättningen och lovade att visa sha256 för Tobias före drift. Avgränsat till SQL 343 med nedanstående SHA256: sandlådan, den nattliga drivaren, taket rokprov.tak_sek_per_natt 20 kr för modeller och moln, hälsoregeln rokprov och Mingles rad i zeus_projektbyggen. Byggbudgeten 600 kr är godkänd av Tobias 2026-11-21 cirka 15:34. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "7748d14626c45d32230a2f1c21a1ff723194b538ace528cb892ca1a2ad67a15e",
+      "rollback_sha256": "2d399242cef51c569be45e35a1bcae9f539355d9dc9d35789662d7a4c06d62dd"
+    },
     "344": {
       "datum": "2026-11-21",
       "citat": "ja 344 96bb2a34",

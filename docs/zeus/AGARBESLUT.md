@@ -218,6 +218,8 @@ Tid i svensk tid. Claude hade frågat hur det nattliga rökprovet för bygget (p
 | 10:25–14:44 | "20 kr per natt" (frågeformulär) | Rökprovet har ett kostnadstak på 20 kr per natt för modeller och moln. Taket gäller i databasen (343:s takspärr). | – |
 | 10:25–14:44 | "Som i dag: alla Zeus-projekt" (frågeformulär) | Automerge-mandatet ändras inte av 343: det gäller som i dag, för alla Zeus-projekt inom det mandat Tobias har satt. | – |
 | 10:25–14:44 | "https://minglemingle.se/" och "Zeus får ta över sidan", källkoden "I ett GitHub-repo" (frågeformulär) | Mingles rad i `zeus_projektbyggen` får adressen https://minglemingle.se/. Zeus får ta över sidan. Källan är `Carneteg/Mingle` (`public/` publiceras till Netlify-projektet minglemingle, verifierat genom läsning 2026-11-20). Domän och konton ändras inte utan Tobias. | Drift-ja för 343, bundet till filens sha256, när granskningen är klar. |
+| 2026-11-21 15:34 | "Godkännt byggbudget på 600 kr" | Sandlådans byggbudget i 343 (600 kr, räcker till ungefär 30–40 nätter) är godkänd. Taket per natt är fortfarande 20 kr. | – |
+| 2026-11-21 15:48 | "drift ja för 343" | Drift-ja för migration 343. Ja:t gavs medan rättningen av M1 pågick, och Claude band det till SQL-filen för den version som får fristående GODKÄNN efter rättningen: sha256 `7748d14626c45d32230a2f1c21a1ff723194b538ace528cb892ca1a2ad67a15e`, återställningen `2d399242cef51c569be45e35a1bcae9f539355d9dc9d35789662d7a4c06d62dd`, i `supabase/migrations/DRIFT_JA.json`. Ändras filen gäller ja:t inte. Tobias får sha:n innan något körs i drift. | Merge av #988 (C-listan). |
 
 ## 2026-11-20: samordning med Cursor och 341 i drift
 
