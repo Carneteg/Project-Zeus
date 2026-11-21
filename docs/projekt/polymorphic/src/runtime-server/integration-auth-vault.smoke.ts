@@ -95,7 +95,7 @@ async function main() {
     );
   }
 
-  // HTTP connect: accepts rawToken, response never echoes it.
+  // HTTP connect (admin-gated after Demo Lab harden): mint admin session + Bearer.
   const dir = mkdtempSync(join(tmpdir(), "poly-vault-"));
   const ctx = createApiContext(dir, { vaultMasterKeyHex: DEMO_KEY });
   const api = createHttpServer(ctx, 0);
@@ -106,9 +106,21 @@ async function main() {
   assert(addr && typeof addr === "object", "port");
   const base = `http://127.0.0.1:${addr.port}`;
 
-  const connect = await fetch(`${base}/workspaces/ws_demo/integrations/connect`, {
+  const mint = await fetch(`${base}/workspaces/ws_demo/sessions/demo`, {
     method: "POST",
     headers: { "content-type": "application/json" },
+    body: JSON.stringify({ persona: "admin" }),
+  });
+  assert(mint.ok, "mint admin (POLY_DEMO_ALLOW_ADMIN_MINT=1)");
+  const minted = (await mint.json()) as { principal: { sessionId: string } };
+  const auth = {
+    "content-type": "application/json",
+    authorization: `Bearer ${minted.principal.sessionId}`,
+  };
+
+  const connect = await fetch(`${base}/workspaces/ws_demo/integrations/connect`, {
+    method: "POST",
+    headers: auth,
     body: JSON.stringify({
       bridgeId: "bridge_http_vault",
       protocol: "MCP_HTTP",

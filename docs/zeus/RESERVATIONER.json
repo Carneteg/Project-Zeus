@@ -668,7 +668,7 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #968 (rebase efter #971). Anmält: docs/projekt/polymorphic/** + docs/zeus/RESERVATIONER.json. Väntar ny fristående GODKÄNN på Exact efter tip-flytt.",
+      "lage": "PR #968: ÄNDRA-fix — smoke:vault admin session+Bearer after #971 auth gate. Anmält: docs/projekt/polymorphic/** + docs/zeus/RESERVATIONER.json. Väntar fristående GODKÄNN på nytt Exact.",
       "gren": "cursor/polymorphic-vault-harden-bc8c",
       "pr": 968
     }
