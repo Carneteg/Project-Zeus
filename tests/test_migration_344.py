@@ -44,6 +44,33 @@ class Migration344(unittest.TestCase):
                      "zeus_selftest_halsa_341()"):
             self.assertIn(krav, kontroll)
 
+    def test_kallkontrollen_fore_allt(self):
+        """Granskningen av 3f4ac96a, M1: driftens (341:s) md5 och regprocedure, eller 344:s egna och text; annars stopp."""
+        forsta = min(m.start() for m in re.finditer(r"(?im)^(create|insert|alter|drop|grant|revoke|update|delete) ", MIG))
+        self.assertLess(MIG.index("do $kalla344$"), forsta)
+        self.assertLess(MIG.index("end $ordning344$;"), MIG.index("do $kalla344$"))
+        k = stycke(MIG, "do $kalla344$", "end $kalla344$;")
+        self.assertIn("(k = 'da8dc7a09f10830470aa6969fb18bcae' and s = 'cc9ed2e3251b12b12058861f5b5953d9'\n"
+                      "           and typer = 'efter:regprocedure,funktion:regprocedure')", k)
+        self.assertIn("(k = 'd71187f705bf961f4a7060a57273e268' and s = 'fa233d5073d59558788b97729f469d6f'\n"
+                      "              and typer = 'efter:text,funktion:text')", k)
+        self.assertIn("to_regprocedure('public.zeus_fraga_giltighet_kontroll_341()')", k)
+        self.assertIn("to_regprocedure('public.zeus_fraga_stada(integer)')", k)
+        self.assertIn("'e97eb732d8c2ded0cfbc0ea485631401'", k)
+        self.assertIn("'32773180258500dbe5318bffdcc1f813'", k)
+        self.assertEqual(k.count("raise exception 'zeus_spärr: 344: okänd källa"), 3)
+        self.assertNotRegex(kod(k), r"(?i)\b(create|alter|insert|update|delete|drop|grant|revoke|execute)\b")
+        # Provet: handändringarna stoppar, och varje källmutation träffar exakt ett ställe i migrationen.
+        self.assertIn('fel "källkontrollen, fallet $c: $u"', PROV)
+        self.assertIn('[ "$kf" = "$ka" ] || fel "alla källmutationer fångades inte"', PROV)
+        block = PROV[PROV.index("K = {"):PROV.index("\n}\n", PROV.index("K = {"))]
+        par = re.findall(r'^ "([a-z_0-9]+)": \("(.*?)",\s*"(.*?)"\),$', block, re.M | re.S)
+        namn = re.search(r'^KMUTATIONER="([^"]+)"$', PROV, re.M).group(1).split()
+        self.assertEqual(sorted(namn), sorted([p[0] for p in par] + ["utan_kallkontroll"]))
+        for p, gammal, _ in par:
+            gammal = gammal.encode().decode("unicode_escape").encode("latin-1").decode("utf-8")
+            self.assertEqual(MIG.count(gammal), 1, p)
+
     def test_kolumnerna_blir_text_med_postgresqls_form(self):
         self.assertIn("alter table zeus_fraga_giltighet\n  alter column funktion type text using funktion::regprocedure::text,\n"
                       "  alter column efter type text using efter::regprocedure::text;", MIG)
@@ -89,8 +116,12 @@ class Migration344(unittest.TestCase):
     def test_aterstallningen_ar_341_ordagrant(self):
         self.assertIn(TRIGGER_341, ATER)
         self.assertIn(STADA_341, ATER)
-        self.assertIn("alter table zeus_fraga_giltighet\n  alter column funktion type regprocedure using funktion::regprocedure,\n"
-                      "  alter column efter type regprocedure using efter::regprocedure;", ATER)
+        self.assertIn("  alter table zeus_fraga_giltighet\n    alter column funktion type regprocedure using funktion::regprocedure,\n"
+                      "    alter column efter type regprocedure using efter::regprocedure;", ATER)
+        # Texten tolkas med search_path = public, lokalt för transaktionen, före ::regprocedure (granskningen, L2).
+        typ = stycke(ATER, "do $typ344$", "end $typ344$;")
+        self.assertLess(typ.index("perform set_config('search_path', 'public', true);"), typ.index("::regprocedure"))
+        self.assertEqual(kod(ATER).count("::regprocedure"), kod(typ).count("::regprocedure"))
         self.assertIn("drop function if exists zeus_selftest_giltighet_text_344();", ATER)
         self.assertIn("drop function if exists zeus_fraga_giltighet_upplos_344(text);", ATER)
         # Upplösningen tas bort sist, när ingen funktion längre anropar den.

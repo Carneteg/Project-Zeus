@@ -9,6 +9,9 @@
 # 2. Svepet efter 344: Cockpits fråga för en mergad PR blir inaktuell som i 341 (driftens #888).
 # 3. Torrkörningens mönster: 344 och självtestet två gånger i en transaktion som rullas tillbaka (5/5 och 5/5).
 # 4. Mutationer: varje försvagad variant (utan efterkontrollen) fångas av självtestet eller av kolumnkontrollen.
+# 4b. Källkontrollen: en handändrad kontrolltrigger, städning eller upplösning (före eller efter 344), eller kolumner
+#    som redan är text med 341:s funktioner, stoppar 344 med "okänd källa" utan att något ändras. Varje variant utan
+#    källkontrollen eller utan en av dess delar fångas: den installeras i något av fallen.
 # 5. Nattpasset (322, om det finns): sviten är med och grön.
 # 6. Återställningen ger exakt 341:s läge (md5 av funktionsdefinitionerna och kolumntyperna), en andra gång ändrar
 #    ingenting, och 344 igen ger efter-läget.
@@ -189,6 +192,99 @@ for m in $MUTATIONER; do
 done
 echo "344: mutationer $fangade/$alla"
 [ "$fangade" = "$alla" ] || fel "alla mutationer fångades inte"
+
+# ---------------------------------------------------------------- 4b. källkontrollen
+# Fallen: en kopia av mallen med 341 (eller 341 och 344) och en handändring. Varje fall ska stoppa på okänd källa
+# utan att något ändras.
+fall() {
+  case "$1" in
+    trigger341) echo "341|select pg_get_functiondef('zeus_fraga_giltighet_kontroll_341()'::regprocedure)|return new;|return new; -- handändrad" ;;
+    stada341) echo "341|select pg_get_functiondef('zeus_fraga_stada(integer)'::regprocedure)|v_max int :=|v_max int := /* handändrad */" ;;
+    stada344) echo "344|select pg_get_functiondef('zeus_fraga_stada(integer)'::regprocedure)|v_max int :=|v_max int := /* handändrad */" ;;
+    trigger344) echo "344|select pg_get_functiondef('zeus_fraga_giltighet_kontroll_341()'::regprocedure)|return new;|return new; -- handändrad" ;;
+    upplos344) echo "344|select pg_get_functiondef('zeus_fraga_giltighet_upplos_344(text)'::regprocedure)|return f;|return f; -- handändrad" ;;
+    text341) echo "341|alter table zeus_fraga_giltighet alter column funktion type text using funktion::text, alter column efter type text using efter::text||" ;;
+  esac
+}
+FALL="trigger341 stada341 stada344 trigger344 upplos344 text341"
+kopia "$BASE" "${DB}_k341"
+mig "${DB}_k341" "$M341" || fel "341 för källkontrollen"
+kopia "${DB}_k341" "${DB}_k344"
+mig "${DB}_k344" "$M344" || fel "344 för källkontrollen"
+# Gör handändringen i fallet $1 på databasen $2.
+handandra() {
+  f=$(fall "$1"); f=${f#*|}; sats=${f%%|*}; f=${f#*|}; gammal=${f%%|*}; ny=${f#*|}
+  if [ -z "$gammal" ]; then
+    $Q -d "$2" -c "$sats" >/dev/null
+  else
+    $Q -At -d "$2" -c "$sats" > "$TMP/def.sql" || return 1
+    python3 - "$TMP/def.sql" "$gammal" "$ny" <<'PY' || return 1
+import sys
+p, gammal, ny = sys.argv[1:4]
+s = open(p, encoding="utf-8").read()
+assert s.count(gammal) == 1, (gammal, s.count(gammal))
+open(p, "w", encoding="utf-8").write(s.replace(gammal, ny) + ";\n")
+PY
+    $Q -d "$2" -f "$TMP/def.sql" >/dev/null
+  fi
+}
+# $1 fall, $2 migrationen: "stopp" om den stoppar på okänd källa utan att något ändras, annars vad som hände.
+kalla_prov() {
+  case "$(fall "$1")" in 341*) mall="${DB}_k341";; *) mall="${DB}_k344";; esac
+  kopia "$mall" "${DB}_kf"
+  if ! handandra "$1" "${DB}_kf"; then slang "${DB}_kf"; echo "handändringen $1 gick inte"; return; fi
+  a=$(avtryck "${DB}_kf"); da=$(delar "${DB}_kf")
+  if mig "${DB}_kf" "$2"; then
+    slang "${DB}_kf"; echo "installerades"; return
+  fi
+  if ! grep -q 'zeus_spärr: 344: okänd källa' "$TMP/mig.err"; then
+    slang "${DB}_kf"; echo "föll av annat skäl: $(tail -1 "$TMP/mig.err")"; return
+  fi
+  b=$(avtryck "${DB}_kf"); db=$(delar "${DB}_kf"); slang "${DB}_kf"
+  if [ "$a" = "$b" ] && [ "$da" = "$db" ]; then echo stopp; else echo "stoppade men ändrade avtrycket"; fi
+}
+for c in $FALL; do
+  u=$(kalla_prov "$c" "$M344")
+  [ "$u" = stopp ] || fel "källkontrollen, fallet $c: $u"
+done
+echo "344: källkontrollen stoppar på okänd källa utan ändring i alla fall ($FALL)"
+cat > "$TMP/kmut.py" <<'PY'
+import sys
+src, dst, namn = sys.argv[1], sys.argv[2], sys.argv[3]
+s = open(src, encoding="utf-8").read()
+blocket = s[s.index("-- ================================================================ källkontroll"):s.index("end $kalla344$;\n") + len("end $kalla344$;\n")]
+K = {
+ "utan_kallkontroll": (blocket, ""),
+ "kallkontroll_utan_stada": ("k = 'da8dc7a09f10830470aa6969fb18bcae' and s = 'cc9ed2e3251b12b12058861f5b5953d9'", "k = 'da8dc7a09f10830470aa6969fb18bcae'"),
+ "kallkontroll_utan_trigger": ("k = 'da8dc7a09f10830470aa6969fb18bcae' and s = 'cc9ed2e3251b12b12058861f5b5953d9'", "s = 'cc9ed2e3251b12b12058861f5b5953d9'"),
+ "kallkontroll_utan_typer": ("\n           and typer = 'efter:regprocedure,funktion:regprocedure')", ")"),
+ "kallkontroll_utan_egen_stada": ("k = 'd71187f705bf961f4a7060a57273e268' and s = 'fa233d5073d59558788b97729f469d6f'", "k = 'd71187f705bf961f4a7060a57273e268'"),
+ "kallkontroll_utan_egen_trigger": ("k = 'd71187f705bf961f4a7060a57273e268' and s = 'fa233d5073d59558788b97729f469d6f'", "s = 'fa233d5073d59558788b97729f469d6f'"),
+ "kallkontroll_utan_upplosning": ("if to_regprocedure('public.zeus_fraga_giltighet_upplos_344(text)') is not null", "if false"),
+}
+gammal, ny = K[namn]
+assert gammal and s.count(gammal) == 1, (namn, s.count(gammal))
+open(dst, "w", encoding="utf-8").write(s.replace(gammal, ny))
+PY
+KMUTATIONER="utan_kallkontroll kallkontroll_utan_stada kallkontroll_utan_trigger kallkontroll_utan_typer kallkontroll_utan_egen_stada kallkontroll_utan_egen_trigger kallkontroll_utan_upplosning"
+kf=0; ka=0
+for m in $KMUTATIONER; do
+  ka=$((ka + 1))
+  python3 "$TMP/kmut.py" "$M344" "$TMP/kmut.sql" "$m" || fel "källmutationen $m kunde inte göras"
+  # Utan handändring ska varianten gå att installera på 341:s läge (en kopia), annars prövar den ingenting.
+  kopia "${DB}_k341" "${DB}_kn"
+  if ! mig "${DB}_kn" "$TMP/kmut.sql"; then slang "${DB}_kn"; fel "källmutationen $m ska gå att installera: $(tail -1 "$TMP/mig.err")"; fi
+  slang "${DB}_kn"
+  vad=""
+  for c in $FALL; do
+    u=$(kalla_prov "$c" "$TMP/kmut.sql")
+    [ "$u" = stopp ] || vad="$vad $c: $u;"
+  done
+  if [ -n "$vad" ]; then kf=$((kf + 1)); echo "källmutation $m: fångas ($vad)"; else echo "källmutation $m: FÅNGAS INTE"; fi
+done
+slang "${DB}_k341"; slang "${DB}_k344"
+echo "344: källmutationer $kf/$ka"
+[ "$kf" = "$ka" ] || fel "alla källmutationer fångades inte"
 
 # ---------------------------------------------------------------- 5. nattpasset (322): sviten är med och grön
 if [ "$($Q -At -d "$DB" -c "select to_regprocedure('zeus_natt.command()') is not null")" = t ]; then

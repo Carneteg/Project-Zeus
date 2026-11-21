@@ -24,9 +24,15 @@ begin
 end $$;
 revoke all on function zeus_fraga_giltighet_kontroll_341() from public, anon, authenticated, service_role;
 
-alter table zeus_fraga_giltighet
-  alter column funktion type regprocedure using funktion::regprocedure,
-  alter column efter type regprocedure using efter::regprocedure;
+-- Texten står i formen för search_path = public; ::regprocedure ska tolka den så, oberoende av sessionen. search_path
+-- sätts lokalt för transaktionen (set local), i ett do-block så att det gäller också när filen körs utan begin.
+do $typ344$
+begin
+  perform set_config('search_path', 'public', true);
+  alter table zeus_fraga_giltighet
+    alter column funktion type regprocedure using funktion::regprocedure,
+    alter column efter type regprocedure using efter::regprocedure;
+end $typ344$;
 
 -- 341: städningen.
 -- Prövar varje väntande fråga utan svar mot registret, äldst först. En producent som felar loggas (halsa_fel) och

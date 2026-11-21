@@ -19,6 +19,8 @@
 -- Självtest zeus_selftest_giltighet_text_344 (5 delar, rullas tillbaka; del 5 kör 341:s självtest, 15/15).
 -- Inga nya tabeller, inga nya rättigheter (hjälpfunktionen och självtestet kan inte köras av någon API-roll),
 -- inga ändrade rader utom registrets kolumntyp. 341:s självtest ändras inte; det är grönt med text (tests/db/giltighet_344.sh).
+-- Källkontroll före allt: de två ersatta funktionerna har driftens (341:s) md5 och kolumnerna är regprocedure, eller så
+-- är allt redan 344:s; annars stannar migrationen innan något ändras (granskningen av 3f4ac96a, M1).
 -- Kräver 341. Prov tests/db/giltighet_344.sh. Återställning: supabase/rollback/344_giltighet_text.sql.
 
 -- ================================================================ kontroll överst, innan något skapas
@@ -30,6 +32,40 @@ begin
     raise exception '344 kräver 341 (zeus_fraga_giltighet, zeus_fraga_stada och självtestet). Ingenting ändrat.';
   end if;
 end $ordning344$;
+
+-- ================================================================ källkontroll (före allt; inget ändras vid ett stopp)
+-- De två funktioner som skrivs över har driftens md5(pg_get_functiondef) (341, lästa med SELECT i drift 2026-11-21,
+-- lika med 341 i en PG16-kedja) och kolumnerna är regprocedure, eller så är allt redan 344:s (en andra körning).
+-- Upplösningen och självtestet har 344:s källa om de finns. Annars stannar migrationen innan något ändras.
+do $kalla344$
+declare
+  k text;
+  s text;
+  typer text;
+begin
+  select md5(pg_get_functiondef(p.oid)) into k from pg_proc p where p.oid = to_regprocedure('public.zeus_fraga_giltighet_kontroll_341()');
+  select md5(pg_get_functiondef(p.oid)) into s from pg_proc p where p.oid = to_regprocedure('public.zeus_fraga_stada(integer)');
+  select string_agg(a.attname || ':' || format_type(a.atttypid, a.atttypmod), ',' order by a.attname) into typer
+    from pg_attribute a where a.attrelid = to_regclass('public.zeus_fraga_giltighet') and a.attname in ('funktion', 'efter')
+     and not a.attisdropped;
+  if not ((k = 'da8dc7a09f10830470aa6969fb18bcae' and s = 'cc9ed2e3251b12b12058861f5b5953d9'
+           and typer = 'efter:regprocedure,funktion:regprocedure')
+          or (k = 'd71187f705bf961f4a7060a57273e268' and s = 'fa233d5073d59558788b97729f469d6f'
+              and typer = 'efter:text,funktion:text')) then
+    raise exception 'zeus_spärr: 344: okänd källa (zeus_fraga_giltighet_kontroll_341 md5 %, zeus_fraga_stada md5 %, kolumner %); ingenting ändrat',
+      k, s, coalesce(typer, '-');
+  end if;
+  if to_regprocedure('public.zeus_fraga_giltighet_upplos_344(text)') is not null
+     and (select md5(pg_get_functiondef(p.oid)) from pg_proc p where p.oid = to_regprocedure('public.zeus_fraga_giltighet_upplos_344(text)'))
+         is distinct from 'e97eb732d8c2ded0cfbc0ea485631401' then
+    raise exception 'zeus_spärr: 344: okänd källa för zeus_fraga_giltighet_upplos_344(text); ingenting ändrat';
+  end if;
+  if to_regprocedure('public.zeus_selftest_giltighet_text_344()') is not null
+     and (select md5(pg_get_functiondef(p.oid)) from pg_proc p where p.oid = to_regprocedure('public.zeus_selftest_giltighet_text_344()'))
+         is distinct from '32773180258500dbe5318bffdcc1f813' then
+    raise exception 'zeus_spärr: 344: okänd källa för zeus_selftest_giltighet_text_344(); ingenting ändrat';
+  end if;
+end $kalla344$;
 
 -- ================================================================ upplösningen
 -- Den giltiga funktionen bakom texten, eller null: saknas, fel signatur eller text som inte går att tolka.
