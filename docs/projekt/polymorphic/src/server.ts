@@ -17,6 +17,7 @@ export {
 
 import { createApiContext, createHttpServer } from "./server/http-api";
 import type { ApiFixture } from "./server/http-api";
+import type { Server } from "node:http";
 
 export interface PolymorphicServerOptions {
   port?: number;
@@ -29,7 +30,15 @@ export interface PolymorphicServerOptions {
  * Prefer `npm run start:hosted` / `src/index.ts` for the shell UI on 0.0.0.0.
  */
 export function createPolymorphicServer(options: PolymorphicServerOptions = {}) {
-  const port = options.port ?? Number(process.env.PORT ?? process.env.POLY_API_PORT ?? 8787);
+  // Use || so empty env strings do not become Number("") === 0 (ephemeral port).
+  const port =
+    options.port ??
+    Number(process.env.PORT || process.env.POLY_API_PORT || 8787);
   const ctx = createApiContext(options.dataDir, { fixture: options.fixture });
-  return { ...createHttpServer(ctx, port), ctx, port };
+  return { ...createHttpServer(ctx, port), ctx, port } as {
+    server: Server;
+    port: number;
+    ctx: ReturnType<typeof createApiContext>;
+    listen: () => Promise<void>;
+  };
 }
