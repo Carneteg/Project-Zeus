@@ -89,7 +89,7 @@ def main():
             database='postgres')
         sql('create database zeus_selftest_legacy;', database='postgres')
         sql((ROOT / 'tests/db/supabase_stubs.sql').read_text())
-        deferred = (276, 279, 280, 281, 285, 287, 294, 295, 297, 299, 302, 303, 325, 326, 332, 333, 335, 336, 338, 339, 340, 341, 342)
+        deferred = (276, 279, 280, 281, 285, 287, 294, 295, 297, 299, 302, 303, 325, 326, 332, 333, 335, 336, 338, 339, 340, 341, 342, 344)
         later, pending, done = {}, [], set()
 
         def apply(path):
@@ -107,9 +107,10 @@ def main():
             if number == 322:
                 # 322 is this package numbered; the probe installs runner.sql itself on the base before it.
                 continue
-            if number == 341:
+            if number in (341, 344):
                 # 341 requires 322's zeus_natt.pass/result, which this probe only creates later via runner.sql.
-                # 341 reads the night pass and does not touch the three legacy consumers measured here.
+                # 341 reads the night pass and does not touch the three legacy consumers measured here; 344 only
+                # changes 341's registry and requires 341.
                 continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
