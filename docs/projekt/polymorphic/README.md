@@ -18,7 +18,7 @@ MVP byggs **inte** i Hercules.
 ## Läge
 
 - **P1–P13 + Demo Lab + N1–N4** (#917) + **G1/G2/G3-scaffold** (#926) på main
-- **G2 harden/discovery/UI** (#930–#932) + **master guide** (#933) + **guide-align + padel-E2E** (#936) + **Gatekeeper** (#941/#944/#945/#952) + **DeltaPatchBox CLARIFYING** (#948) + **Lens `/ws`** (#946) + **Surreal** (#949) + **PolicyEngine** (#953) på main; nästa öppna: X-Ray telemetry (#954) och Pulse-wire (#955)
+- **G2 harden/discovery/UI** (#930–#932) + **master guide** (#933) + **guide-align + padel-E2E** (#936) + **Gatekeeper** (#941/#944/#945/#952) + **DeltaPatchBox CLARIFYING** (#948) + **Lens `/ws`** (#946) + **Surreal** (#949) + **Guide-facades** (#951) + **PolicyEngine** (#953) på main; nästa öppna: X-Ray telemetry (#954) och Pulse-wire (#955)
 - **G1:** PCS-Public 0.1, replay, JCS, cost ledger, sessions, graph-store adapter, AT/ST-harness (22 pass) — `reports/G1-exit-2026-11-20.md`
 - **Hosted:** `npm run start:hosted` (`POLY_DURABLE=memory` för process-CAS); första publika publicering = BK-B
 - **G2:** `npm run g2:dogfood` — `reports/G2-dogfood-2026-11-20.md`
