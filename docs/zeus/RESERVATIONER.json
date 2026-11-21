@@ -808,9 +808,19 @@
       "kedjesteg": "undantag (Byggkö-sync)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #986. Anmält: README + RESERVATIONER.",
+      "lage": "Mergad #986 (16276799).",
       "gren": "cursor/polymorphic-byggko-ssrf-done-092a",
       "pr": 986
+    },
+    {
+      "id": "polymorphic-webhook-hmac-20261121",
+      "vad": "AT-18 inbound webhook HMAC gate on /webhooks/:bridgeId (x-poly-timestamp/nonce/signature, vault rawToken, replay nonces) + smoke:webhook-hmac; Byggkö efter #984; parkera supersedade #981/#980. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #987 (rebased på main efter #983). Anmält: docs/projekt/polymorphic/** + RESERVATIONER + IDEKO (park #985). LESSONS ej i scope.",
+      "gren": "cursor/polymorphic-webhook-hmac-66c0",
+      "pr": 987
     }
   ]
 }

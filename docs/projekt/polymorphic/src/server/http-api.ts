@@ -13,6 +13,10 @@ import { DurableStore } from "../runtime-server/durable-store";
 import { HealthProbe } from "../runtime-server/health";
 import { GraphRepository } from "../runtime-server/graph-repository";
 import type { OutboxEntry } from "../runtime-server/outbox";
+import {
+  BridgeGatewayError,
+  verifyWebhook,
+} from "../runtime-server/outbox";
 import { CostLedger } from "../runtime-server/cost-ledger";
 import { PcsPublic } from "../pcs/pcs-public";
 import { OfferBook } from "../g3/offers";
@@ -56,9 +60,14 @@ export interface ApiContext {
   mcp: AutoMcpServer;
   /** Append-only outbox log for X-Ray (post-commit dispatch records). */
   outboxLog: OutboxEntry[];
+  /** AT-18 replay protection for inbound webhooks (nonce → seenAtMs, TTL-pruned). */
+  webhookNonces: Map<string, number>;
   workspaceId: string;
   fixture: "demo" | "padel" | "empty";
 }
+
+/** Max inbound webhook body (unauthenticated path — DoS bound). */
+export const WEBHOOK_MAX_BODY_BYTES = 1024 * 1024;
 
 export type ApiFixture = "demo" | "padel" | "empty";
 
@@ -171,6 +180,7 @@ export function createApiContext(
     fabric,
     mcp,
     outboxLog: [],
+    webhookNonces: new Map<string, number>(),
     workspaceId: "ws_demo",
     fixture,
   };
@@ -178,10 +188,26 @@ export function createApiContext(
   return ctx;
 }
 
-function readBody(req: IncomingMessage): Promise<string> {
+function readBody(
+  req: IncomingMessage,
+  maxBytes = Number.POSITIVE_INFINITY,
+): Promise<string> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
-    req.on("data", (c) => chunks.push(c));
+    let size = 0;
+    req.on("data", (c: Buffer) => {
+      size += c.length;
+      if (size > maxBytes) {
+        const err = new Error("PAYLOAD_TOO_LARGE") as Error & {
+          code: string;
+        };
+        err.code = "PAYLOAD_TOO_LARGE";
+        req.destroy();
+        reject(err);
+        return;
+      }
+      chunks.push(c);
+    });
     req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
     req.on("error", reject);
   });
@@ -448,11 +474,88 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           new RegExp(`^/workspaces/${ws}/webhooks/([^/]+)$`),
         );
         if (wh && method === "POST") {
-          if (!requireAdminMutationAuth(ctx, req, res)) return;
-          const raw = await readBody(req);
-          const body = raw ? JSON.parse(raw) : {};
+          // AT-18: HMAC + timestamp + nonce (no session auth — external bridges).
+          const bridgeId = wh[1]!;
+          const contentLength = Number(req.headers["content-length"] ?? NaN);
+          if (
+            Number.isFinite(contentLength) &&
+            contentLength > WEBHOOK_MAX_BODY_BYTES
+          ) {
+            req.resume();
+            reply(413, {
+              error: {
+                code: "PAYLOAD_TOO_LARGE",
+                message: `Payload too large (max ${WEBHOOK_MAX_BODY_BYTES} bytes)`,
+              },
+            });
+            return;
+          }
+          const vaulted = ctx.vault.getConnectionWithToken(ws, bridgeId);
+          const secret = vaulted?.accessToken;
+          if (!secret) {
+            req.resume();
+            reply(401, {
+              error: {
+                code: "AUTH_REQUIRED",
+                message:
+                  "Webhook HMAC secret missing — connect bridge with rawToken first (AT-18)",
+              },
+            });
+            return;
+          }
+          let raw: string;
+          try {
+            raw = await readBody(req, WEBHOOK_MAX_BODY_BYTES);
+          } catch (err) {
+            const code =
+              err && typeof err === "object" && "code" in err
+                ? String((err as { code: unknown }).code)
+                : "";
+            if (code === "PAYLOAD_TOO_LARGE") {
+              reply(413, {
+                error: {
+                  code: "PAYLOAD_TOO_LARGE",
+                  message: `Payload too large (max ${WEBHOOK_MAX_BODY_BYTES} bytes)`,
+                },
+              });
+              return;
+            }
+            throw err;
+          }
+          const timestamp = String(req.headers["x-poly-timestamp"] ?? "");
+          const nonce = String(req.headers["x-poly-nonce"] ?? "");
+          const signature = String(req.headers["x-poly-signature"] ?? "");
+          try {
+            verifyWebhook(
+              secret,
+              { signature, timestamp, nonce, body: raw },
+              { seenNonces: ctx.webhookNonces },
+            );
+          } catch (err) {
+            if (err instanceof BridgeGatewayError) {
+              const status =
+                err.code === "IDEMPOTENCY_CONFLICT" ? 409 : 401;
+              reply(status, {
+                error: { code: err.code, message: err.message },
+              });
+              return;
+            }
+            throw err;
+          }
+          let body: Record<string, unknown>;
+          try {
+            body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+          } catch {
+            reply(400, {
+              error: {
+                code: "BAD_REQUEST",
+                message: "Invalid JSON payload",
+              },
+            });
+            return;
+          }
           const vnode = ctx.fabric.projectExternalToVirtualNode({
-            sourceBridgeId: wh[1]!,
+            sourceBridgeId: bridgeId,
             externalId: String(body.externalId ?? `ext_${Date.now()}`),
             mappedEntityId: String(body.mappedEntityId ?? "ent_court"),
             rawPayload: (body.payload as Record<string, unknown>) ?? {},

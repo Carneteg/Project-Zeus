@@ -2,6 +2,7 @@
  * Guide-align smoke: Single-Genesis 409, default lens, MCP initialize, fabric discover, webhook.
  */
 import { createApiContext, createHttpServer } from "../server/http-api";
+import { signWebhook } from "./outbox";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -94,15 +95,38 @@ async function main() {
   const dj = (await disc.json()) as { capabilities?: unknown[] };
   assert(Array.isArray(dj.capabilities) && dj.capabilities.length > 0, "caps");
 
-  const wh = await fetch(`${base}/workspaces/ws_demo/webhooks/bridge_demo`, {
+  const webhookSecret = "guide-align-webhook-secret";
+  const connectWh = await fetch(`${base}/workspaces/ws_demo/integrations/connect`, {
     method: "POST",
     headers: auth,
     body: JSON.stringify({
-      externalId: "ext_1",
-      mappedEntityId: "ent_court",
-      fieldMap: { prop_title: "name" },
-      payload: { name: "Extern bana" },
+      bridgeId: "bridge_demo",
+      endpointUrl: "http://127.0.0.1/mcp",
+      protocol: "MCP_HTTP",
+      authType: "NONE",
+      grantedScopes: [],
+      rawToken: webhookSecret,
     }),
+  });
+  assert(connectWh.ok, "connect webhook secret");
+
+  const whBody = JSON.stringify({
+    externalId: "ext_1",
+    mappedEntityId: "ent_court",
+    fieldMap: { prop_title: "name" },
+    payload: { name: "Extern bana" },
+  });
+  const whTs = new Date().toISOString();
+  const whNonce = "guide-align-n1";
+  const wh = await fetch(`${base}/workspaces/ws_demo/webhooks/bridge_demo`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-poly-timestamp": whTs,
+      "x-poly-nonce": whNonce,
+      "x-poly-signature": signWebhook(webhookSecret, whTs, whNonce, whBody),
+    },
+    body: whBody,
   });
   assert(wh.ok, "webhook");
   const wj = (await wh.json()) as { virtualNode?: { virtualNodeId?: string } };
