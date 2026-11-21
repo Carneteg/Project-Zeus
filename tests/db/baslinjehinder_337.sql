@@ -99,13 +99,14 @@ begin
  -- A later failed replacement must prompt the owner after the earlier report used up the yes.
  perform set_config('zeus.forstaelse_fn','1',true);
  update zeus_projektanalys set status='justeras' where id=a;
- update zeus_projekt_underlag_ko set begaran=3,omgang=3 where project_id=p;
+ -- Adjust preserves the request number. Simulate its terminal replacement on that same request.
+ update zeus_projekt_underlag_ko set omgang=3 where project_id=p;
  insert into agent_tasks(goal,workspace_id,status,created_at,completed_at)
  values('[TEXTLÄGE] [PROJEKTANALYS '||p||'] omgång 3 mall '||v||' Prov337',ws,'failed',clock_timestamp(),clock_timestamp());
  perform set_config('zeus.forstaelse_fn','',true);
  b:=zeus_baslinjehinder_fraga_270(p);
- if not exists(select 1 from zeus_agarbeslut where id=b and status='vantar' and bunt='baslinjehinder270:'||p||':3')
- then raise exception '337 old yes suppressed the next baseline question';end if;
+ if not exists(select 1 from zeus_agarbeslut where id=b and status='vantar' and bunt='baslinjehinder270:'||p||':'||(select begaran from zeus_projekt_underlag_ko where project_id=p))
+ then raise exception '337 inactive question suppressed the next baseline question';end if;
  if exists(select 1 from pg_proc x cross join(values('anon'),('authenticated'),('service_role'))r(n)
  where x.proname in('zeus_baslinjehinder_arende_337','zeus_baslinjehinder_signatur_337') and has_function_privilege(r.n,x.oid,'execute')) then raise exception '337 exposed helper';end if;
  if has_table_privilege('anon','zeus_baslinjehinder_arenden_337','select') or has_table_privilege('service_role','zeus_baslinjehinder_arenden_337','insert') then raise exception '337 exposed write';end if;

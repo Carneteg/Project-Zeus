@@ -5,7 +5,7 @@
 -- Kör atomiskt (apply_migration eller psql -1). Historiska ärenden bevaras även vid återställning.
 do $source337$ begin
  if not exists(select 1 from pg_proc where oid=to_regprocedure('public.zeus_baslinjehinder_fraga_270(uuid)')
- and md5(prosrc) in ('b4aacc6a5488a55ca48bbc38621f8f82','a7b7d73aec82e6619c6af33756153c30')
+ and md5(prosrc) in ('b4aacc6a5488a55ca48bbc38621f8f82','23e889d7bea5501dbdb2e0f011def47a')
  and proacl::text='{postgres=X/postgres}' and pg_get_userbyid(proowner)='postgres'
  and prosecdef and proconfig=array['search_path=public']) then raise exception '337: unknown source or privileges'; end if;
  if to_regprocedure('public.zeus_projektanalys_nekad_orsak_319(uuid,integer,text,text)') is null
