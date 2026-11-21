@@ -50,8 +50,8 @@ class Migration341(unittest.TestCase):
             self.assertNotIn(namn, ANDRAS_INTE)
             self.assertFalse(namn.startswith("zeus_stopp_"), namn)
         for f in sorted((ROOT / "supabase/migrations").glob("[0-9][0-9][0-9]_*.sql")):
-            if f.name == MIG_NAMN:
-                continue
+            if f.name[:3] >= MIG_NAMN[:3]:
+                continue  # 341 själv och senare migrationer (344 ersätter zeus_fraga_stada)
             tidigare = set(skapade(f.read_text(encoding="utf-8"), "function"))
             self.assertEqual(nya & tidigare, set(), f.name)
         # Ingen befintlig funktion skrivs om via execute eller ankare.
