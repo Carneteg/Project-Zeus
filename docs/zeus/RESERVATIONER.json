@@ -759,9 +759,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic CURSOR_MASTER_BUILD_GUIDE §3)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #982. Anmält: docs/projekt/polymorphic/** + docs/zeus/RESERVATIONER.json.",
+      "lage": "Mergad #982 (488e59e2).",
       "gren": "cursor/polymorphic-guide-tsconfig-092a",
       "pr": 982
+    },
+    {
+      "id": "polymorphic-fabric-ssrf-20261121",
+      "vad": "Fabric live-fetch SSRF gate: http/https only, block private/link-local/metadata IPs + DNS check, optional POLY_FABRIC_FETCH_HOSTS, redirect:error; smoke:fabric-ssrf. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #984 (rebase efter #982). Anmält: docs/projekt/polymorphic/** + docs/zeus/RESERVATIONER.json.",
+      "gren": "cursor/polymorphic-fabric-ssrf-e4c9",
+      "pr": 984
     }
   ]
 }

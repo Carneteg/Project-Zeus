@@ -18,7 +18,7 @@ MVP byggs **inte** i Hercules.
 ## Läge
 
 - **P1–P13 + Demo Lab + N1–N4** (#917) + **G1/G2/G3-scaffold** (#926) på main
-- **G2 harden/discovery/UI** (#930–#932) + **master guide** (#933) + **guide-align + padel-E2E** (#936) + **Gatekeeper** (#941/#944/#945/#952) + **DeltaPatchBox CLARIFYING** (#948) + **Lens `/ws`** (#946) + **Surreal** (#949) + **PolicyEngine** (#953) + **X-Ray telemetry** (#954) + **launcher** (#956) + **Pulse-wire** (#955) + **Pulse-transition** (#959) + **XRay-outbox** (#958) + **Confirm-pulse** (#964) + **Client-facades** (#962) + **Vault-harden** (#968) + **Guide-vite** (#972) + **E2E-launcher** (#977) + **Drift-guard** (#970) på main; öppet: Guide-tsconfig (denna gren); Byggkö-sync (#967) supersedad
+- **G2 harden/discovery/UI** (#930–#932) + **master guide** (#933) + **guide-align + padel-E2E** (#936) + **Gatekeeper** (#941/#944/#945/#952) + **DeltaPatchBox CLARIFYING** (#948) + **Lens `/ws`** (#946) + **Surreal** (#949) + **PolicyEngine** (#953) + **X-Ray telemetry** (#954) + **launcher** (#956) + **Pulse-wire** (#955) + **Pulse-transition** (#959) + **XRay-outbox** (#958) + **Confirm-pulse** (#964) + **Client-facades** (#962) + **Vault-harden** (#968) + **Guide-vite** (#972) + **E2E-launcher** (#977) + **Drift-guard** (#970) + **Guide-tsconfig** (#982) på main; öppet: Fabric-ssrf (#984)
 - **G1:** PCS-Public 0.1, replay, JCS, cost ledger, sessions, graph-store adapter, AT/ST-harness (22 pass) — `reports/G1-exit-2026-11-20.md`
 - **Hosted:** `npm run start:hosted` (`POLY_DURABLE=memory` för process-CAS); första publika publicering = BK-B
 - **G2:** `npm run g2:dogfood` — `reports/G2-dogfood-2026-11-20.md`
@@ -62,7 +62,8 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 | Guide-vite | Root `index.html` → `src/client/main.tsx` client build | gjort (#972) |
 | E2E-launcher | §9 e2e via `createPolymorphicServer` + `e2e-padel-demo.test.ts` | gjort (#977) |
 | Drift-guard | Fabric live dispatch Drift Guard (422/401) + smoke | gjort (#970) |
-| Guide-tsconfig | Guide `tsconfig.json` + `build:server` typecheck | pågår |
+| Guide-tsconfig | Guide `tsconfig.json` + `build:server` typecheck | gjort (#982) |
+| Fabric-ssrf | Live fabric fetch SSRF gate + smoke | pågår (#984) |
 
 ## Kör lokalt
 
@@ -92,6 +93,7 @@ npm run smoke:hosted-auth  # SessionStore persona + CORS
 npm run smoke:pulse-apply
 npm run smoke:vault    # IntegrationAuthVault AES-GCM + env-only key
 npm run smoke:drift-guard
+npm run smoke:fabric-ssrf
 npm test               # 8 padel E2E incl. /ws
 npm run e2e:smoke
 npm run smoke:durable-file
@@ -104,7 +106,8 @@ Hosted: `/` shell, `/app/` React-client om `dist-client` finns. PCS verify + par
 
 Hosted auth: mint `POST /workspaces/ws_demo/sessions/demo` then send `Authorization: Bearer <sessionId>`
 (or `sessionId` query for EventSource/WS). Persona comes from SessionStore only — `x-persona` is ignored.
-`POLY_FABRIC_ALLOW_FETCH` defaults fail-closed; `POLY_CORS_ORIGINS` never `*`.
+`POLY_FABRIC_ALLOW_FETCH` defaults fail-closed; live fetch uses SSRF gate
+(`POLY_FABRIC_FETCH_HOSTS` optional allowlist). `POLY_CORS_ORIGINS` never `*`.
 Admin demo seat mint: first process seat only unless `POLY_DEMO_ALLOW_ADMIN_MINT=1`. Time-machine restore / genesis / DNA patch / integrations are admin-seat only; state-transition and MCP list/read use the same persona row filter as lens.
 
 ## DNA-baslinje
