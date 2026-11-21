@@ -270,6 +270,19 @@ Tid i svensk tid (CET), natten 21 november. Det som står som "samordnarens avst
 | 01:22 | K2-svaren (frågeformulär): "Donation nu, licens sen (Rekommenderas)", "Stöd Mingle-sidan (Rekommenderas)", "Det gör den redan, finns över 100 pers på väntelistan" och "Tills vi har 200 på väntelistan men då slutar vi inte utan skalar. Att avbryta finns inte" | Svar på K2:s frågor 1, 2, 4 och 5 för Mingle (fråga 3, mandatet, var redan besvarad). Intäktsvägen är donation nu och licens senare, via stöd på Mingle-sidan. Sidan har redan en väntelista med över 100 personer. Målet är 200 på väntelistan; därefter skalas projektet, det avbryts inte. Samordnarens följdslutsats (inte Tobias ord): väntelistan ska bevaras när Zeus tar över publiceringen. | – |
 | 04:09 | "Vi behöver fortsätta bygga zeus. Fokus på det, så tar denne hand om mingle o nya ideer." | Fokus ligger på att bygga Zeus. Samordnarens läsning (inte Tobias ord), läst snävt: Claude bygger Zeus plattform, och Mingle och nya idéer hanteras av Zeus, inte av Claude för hand. Raden ändrar inga roller i [`ROLLER.md`](ROLLER.md) och ger inget mandat. | – |
 
+## 2026-11-21: alla arbetar med Zeus
+
+Tid i svensk tid. Claude hade lagt fram en plan där Cursor byggde Polymorphic och Codex Mingle och Cockpit, medan Zeus egen kö (347, 343, Växeln) väntade.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 11:40 | "Jag känner att vi tappar fokus på zeus. Förslagsvis så skall alla jobba med zeus, du, codex och cursor och sen de öveiga modellerna när de är igång men du styr arbetsfördelningen" | Claude Code, Codex och Cursor arbetar alla på Zeus. Claude fördelar uppdragen genom `RESERVATIONER.json`. Införs i `ROLLER.md` (ändringen 2026-11-21) och `AGENTS.md`. | – |
+| 11:45 | "Pausa, Cursor slutför öppna (Rekommenderas)" (frågeformulär) | Cursor slutför #967, #970 och #972 genom merge eller stängning. Sedan vilar Polymorphic. | – |
+| 11:45 | "Claude bestämmer löpande" (frågeformulär) | Cursor får inget fast spår. Claude lägger uppdragen i reservationsfilen och kan byta dem. Första uppdraget är Växeln, spår 2 (minst två modellfamiljer per klass). | – |
+| 11:45 | "Ja, du mergar (Rekommenderas)" (frågeformulär) | Merge-ja till Claude för PR:en om arbetsfördelningen (C-listad: `AGENTS.md`, `docs/zeus/ROLLER.md`, `docs/zeus/AGARBESLUT.md`), efter grön CI och en fristående granskares GODKÄNN på exakt version. Ja:t gäller bara den PR:en. | – |
+| 12:00 | "Claude arbetsfördelar inte bara utan kodar också. Samt varje AI modell måste få ha minst 3-5 öppna prs själva istället för gemensamma 3 innan" | Claude bygger själv, utöver att fördela. Varje part får ha minst 3–5 egna öppna PR:er. Det gemensamma taket är redan upphävt (04:01). Claudes tillämpning, som Tobias kan ändra: inget övre tak per part införs, och ingen part stänger en annan parts PR för att göra plats. | – |
+| 12:00 | "Så snart zeus är mogen, så skall de andra AI modellerna hjälpa till också" | Övriga modeller börjar bidra genom Zeus byggordrar när Zeus är mogen. Claude läser det som att rökprovet för bygget (343) har varit grönt tre nätter i rad. Claude fördelar deras uppdrag. | Bekräfta eller ändra vad "mogen" betyder. |
+
 ## Öppet hos Tobias
 
 - Mingles mandattillägg återstår efter driftavstämningen för 334 i #902.
