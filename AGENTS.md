@@ -26,11 +26,11 @@ Avsnittet gäller Codex, Claude Code och varje annan assistent eller bot som arb
 **Vem gör vad** (fullständigt i `ROLLER.md`; rollerna ändras bara av Tobias):
 
 - Tobias: ägare. Sätter mål och budget och ger de ja som listas nedan.
-- Claude Code: samordnar, äger kön och reservationsfilen, bygger inom sina skrivområden, granskar Codex större jobb, mergar och driftsätter.
+- Claude Code: samordnar och fördelar uppdragen löpande (Tobias 2026-11-21), äger kön och reservationsfilen, bygger själv (kod och migrationer), granskar, mergar och driftsätter.
 - Codex: bygger inom sina skrivområden, granskar Claudes större jobb och lämnar över till Claude för merge och drift.
-- Cursor: bygger Polymorphic (Tobias 2026-11-19), inom `docs/projekt/polymorphic/**` på `cursor/`-grenar, och mergar Polymorphic-PR:er efter granskarens GODKÄNN och grön CI (Tobias 2026-11-20). Ingen samordnings- eller driftroll, ingen merge av Zeus/Mingle eller C-listan, och granskar inte Zeus plattform. Se `ROLLER.md`.
+- Cursor: slutför de öppna Polymorphic-PR:erna och bygger sedan de Zeus-uppdrag som Claude lägger i `RESERVATIONER.json` (Tobias 2026-11-21), på `cursor/`-grenar. Mergar bara Polymorphic (Tobias 2026-11-20). Ingen samordnings- eller driftroll, inga nycklar till Zeus och ingen merge av Zeus/Mingle eller C-listan. Se `ROLLER.md`.
 - Zeus, systemet: väljer modell i Växeln (modellväxeln i `supabase/functions/vaxel/`) när Zeus bygger sig själv eller ett projekt. Väljer inte mellan Claude Code och Codex. Zeus egen verkställare (`scripts/auto_merge.py`, migration 286) mergar bara det Zeus själv har byggt, inom det mandat för automatisk merge som bara Tobias sätter och återkallar, och på villkoren i skriptets huvud. Dit hör att självbyggets granskare har godkänt exakt den versionen och att granskaren kommer från en annan leverantör än byggaren; databasen nekar annars (`zeus_leveranskvitto`, migration 253).
-- Övriga assistenter, modeller och botar har ingen stående roll. De mergar inget och driftsätter inget.
+- Alla parter (Claude Code, Codex, Cursor) arbetar på Zeus, och var och en får ha minst 3–5 egna öppna PR:er utan gemensamt tak (Tobias 2026-11-21). Övriga assistenter, modeller och botar har ingen stående roll förrän Zeus är mogen (rökprovet 343 grönt tre nätter i rad); då arbetar de genom Zeus byggordrar som Claude fördelar. De mergar inget och driftsätter inget.
 
 Reservationsfilen `docs/zeus/RESERVATIONER.json` är enda källan för vem som skriver var: migrationsnummer, skrivområden och pågående uppdrag. Ärende #143 är logg.
 

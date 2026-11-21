@@ -1,6 +1,18 @@
 # Roller och definition av klart
 
-Ägarbeslut Tobias 2026-11-10, ändrat 2026-11-11, 2026-11-17, 2026-11-19 och 2026-11-20. Läses av alla agenter före varje uppdrag. Gäller före äldre rutiner om de krockar, utom säkerhets-, budget-, mandat- och driftgrindar, som alltid består. Det här är repots fullständiga rollbeskrivning. [`AGENTS.md`](../../AGENTS.md) är den gemensamma styrfilen som alla assistenter läser; dess avsnitt "Gällande ordning från 2026-11-17" sammanfattar den här filen och länkar hit. Övriga rolltexter i andra dokument är historik.
+Ägarbeslut Tobias 2026-11-10, ändrat 2026-11-11, 2026-11-17, 2026-11-19, 2026-11-20 och 2026-11-21. Läses av alla agenter före varje uppdrag. Gäller före äldre rutiner om de krockar, utom säkerhets-, budget-, mandat- och driftgrindar, som alltid består. Det här är repots fullständiga rollbeskrivning. [`AGENTS.md`](../../AGENTS.md) är den gemensamma styrfilen som alla assistenter läser; dess avsnitt "Gällande ordning från 2026-11-17" sammanfattar den här filen och länkar hit. Övriga rolltexter i andra dokument är historik.
+
+## Ändring 2026-11-21: alla arbetar med Zeus, Claude fördelar
+
+Tobias 2026-11-21: "alla skall jobba med zeus, du, codex och cursor [...] men du styr arbetsfördelningen" och "Claude arbetsfördelar inte bara utan kodar också" (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Avsnittet går före 2026-11-19 och 2026-11-20 där de krockar.
+
+- **Alla parter bygger Zeus.** Claude Code, Codex och Cursor arbetar på Zeus plattform. Claude fördelar uppdragen löpande efter vad som är mest akut (rött i drift först, R1). Varje uppdrag står som en rad i [`RESERVATIONER.json`](RESERVATIONER.json) med byggare, granskare, gren och anmält skrivområde. Raden är beskedet: ingen part behöver ett meddelande vid sidan av. Fördelningen kan bytas där när som helst.
+- **Claude Code bygger och samordnar.** Claude skriver kod och migrationer (databas och drift) och fördelar, granskar, mergar och driftsätter. Det Claude bygger granskas av en annan part eller en fristående granskare, aldrig av Claude själv.
+- **Codex** bygger sina uppdrag: i dag Kommandobryggans startsida, startunderlaget (K2) och molnets leveranssteg (K4).
+- **Cursor** slutför de öppna Polymorphic-PR:erna (#967, #970, #972), genom merge eller stängning. Sedan vilar Polymorphic, och Cursor bygger de Zeus-uppdrag som Claude lägger i reservationsfilen. Första uppdraget är Växeln, spår 2: minst två modellfamiljer per klass. Cursor har fortfarande ingen samordnings- eller driftroll, får inga nycklar till Zeus och skriver inte i Supabase. Claude publicerar och driftsätter Cursors Zeus-arbete efter granskning. Cursor mergar fortfarande bara Polymorphic.
+- **Eget PR-utrymme per part.** Varje part (Claude, Codex, Cursor) får ha minst 3–5 egna öppna PR:er samtidigt. Det finns inget gemensamt tak (upphävt 2026-11-21 04:01) och inget övre tak per part. Ingen part stänger eller parkerar en annan parts PR för att göra plats. Kvitto-PR:er från driftflödet räknas inte.
+- **Övriga modeller** hjälper till när Zeus är mogen, det vill säga när rökprovet för bygget (343) har varit grönt tre nätter i rad. De arbetar då genom Zeus byggordrar, och Claude fördelar uppdragen. De mergar och driftsätter inget själva.
+- **Oförändrat:** granskning av en annan part på exakt slutversion, grön CI, DRIFT_JA för migrationer, C-listan till Tobias (utom uttryckliga undantag) och alla säkerhets-, budget-, mandat- och driftgrindar.
 
 ## Ändring 2026-11-20: Cursor mergar Polymorphic
 

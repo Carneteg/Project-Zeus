@@ -25,7 +25,8 @@
     "Mönster under olika ägare får inte överlappa. delade är ett uttryckligt undantag som går före ägarmönstren: exakta filsökvägar utan jokertecken, som alla parter får skriva; samma sökväg står inte ordagrant hos en ägare. Den som ändrar en delad fil anmäler det i uppdrag.",
     "En fil som inte täcks av något mönster, eller som ligger i den andres område, skrivs bara efter anmälan i uppdrag.",
     "Status för migrationer: reserverad, oppen (PR öppen), mergad, i_drift, struken.",
-    "Cursor är part från 2026-11-18 och bygger Polymorphic (Tobias 2026-11-19: \"låt Cursor ta Polymorphic\", se docs/zeus/AGARBESLUT.md och docs/zeus/ROLLER.md). Grenprefixet är cursor/ och skrivområdet är docs/projekt/polymorphic/**. Cursor skriver inte i Zeus plattform, Mingle eller någon annan parts område, har ingen samordnings-, merge- eller driftroll och granskar inte Zeus. Behöver Polymorphic en ändring i Zeus plattform (migration, grind, Växeln) reserveras numret och filerna här som för alla andra. Varje cursor/-gren ska ha en rad under uppdrag med byggare cursor och just sin gren; PR-provet fäller en cursor/-gren utan raden. Att arbetet håller sig inom uppdraget avgör granskaren."
+    "Cursor är part från 2026-11-18. Grenprefixet är cursor/. Från 2026-11-21 (Tobias: \"alla skall jobba med zeus [...] men du styr arbetsfördelningen\", se docs/zeus/AGARBESLUT.md och docs/zeus/ROLLER.md) slutför Cursor de öppna Polymorphic-PR:erna och bygger sedan de Zeus-uppdrag som samordnaren lägger här. Ett sådant uppdrag anmäler sitt skrivområde, även inom en annan parts område (regeln om anmälan i uppdrag). Cursor har ingen samordnings- eller driftroll, får inga nycklar till Zeus, skriver inte i Supabase och mergar bara Polymorphic; Claude publicerar och driftsätter Cursors Zeus-arbete efter granskning. Varje cursor/-gren ska ha en rad under uppdrag med byggare cursor och just sin gren; PR-provet fäller en cursor/-gren utan raden. Att arbetet håller sig inom uppdraget avgör granskaren.",
+    "Varje part (claude, codex, cursor) får ha minst 3–5 egna öppna PR:er samtidigt, utan gemensamt tak (Tobias 2026-11-21). Ingen part stänger eller parkerar en annan parts PR för att göra plats."
   ],
   "migrationer": [
     {
@@ -722,6 +723,16 @@
       "lage": "PR #972 (rebase efter #977). Anmält: docs/projekt/polymorphic/**.",
       "gren": "cursor/polymorphic-guide-vite-092a",
       "pr": 972
+    },
+    {
+      "id": "vaxel-familjer-per-klass-20261121",
+      "vad": "Växeln spår 2 (M1–M3): minst två valbara modellfamiljer per klass, för hälsoärendena \"för få familjer\" (klassa, koda-liten, koda-stor). Responses-adaptern för gpt-6.1-sol, routningsdata och kontrollprov i Deno-proven. Ingen publicering och ingen drift: Claude publicerar Växeln från main efter granskning.",
+      "kedjesteg": "M1–M3 (spår 2) och steg 3a i utredningen 2026-11-20",
+      "byggare": "cursor",
+      "granskare": "claude eller fristående granskare från en annan leverantör",
+      "lage": "Lagt 2026-11-21 av samordnaren efter Tobias \"Claude bestämmer löpande\". Startar när Cursors öppna Polymorphic-PR:er är slutförda. Anmält: supabase/functions/vaxel/**, supabase/functions/_shared/vertex.ts och tests/vaxel*.",
+      "gren": "cursor/vaxel-familjer",
+      "pr": null
     }
   ]
 }
