@@ -1668,7 +1668,18 @@ class Installningar(unittest.TestCase):
         for i in self.reg["installningar"]:
             self.assertEqual(i["kommandobryggan"]["falt"], i["id"])
             self.assertTrue(i["kommandobryggan"]["vy"])
-            self.assertIn(i["status"], ("i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046", "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073", "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095", "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115", "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172", "migration 178", "migration 180", "migration 184", "migration 186", "migration 187", "migration 188", "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224", "migration 225", "migration 227", "migration 229", "migration 230", "migration 250", "migration 251", "migration 252", "migration 240", "migration 261", "migration 262", "migration 286", "migration 306", "migration 335", "migration 341", "migration 343"))
+            self.assertIn(i["status"], (
+                "i_drift", "migration 038", "migration 042", "migration 044", "migration 045", "migration 046",
+                "migration 047", "migration 049", "migration 054", "migration 055", "migration 061", "migration 073",
+                "migration 075", "migration 079", "migration 081", "migration 085", "migration 089", "migration 095",
+                "migration 097", "migration 105", "migration 107", "migration 110", "migration 114", "migration 115",
+                "migration 117", "migration 119", "migration 128", "migration 146", "migration 162", "migration 172",
+                "migration 178", "migration 180", "migration 184", "migration 186", "migration 187", "migration 188",
+                "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224",
+                "migration 225", "migration 227", "migration 229", "migration 230", "migration 250", "migration 251",
+                "migration 252", "migration 240", "migration 261", "migration 262", "migration 286", "migration 306",
+                "migration 335", "migration 341", "migration 343",
+            ))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
             self.assertTrue("tabell" in k or "rpc" in k, i["id"])

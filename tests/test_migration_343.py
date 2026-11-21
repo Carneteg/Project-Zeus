@@ -30,7 +30,7 @@ ERSATTA = {
     "zeus_halsa_rubrik(text)": ("a1df7be40087a3026ae89a3dba4da2a3", "312bf6fab58de3bcd4263a97e96d7711"),
     "zeus_halsa_fynd(timestamp with time zone)": ("402e4e8d5ab2f34a4f0bf27596f3b979", "beca5dc06516fd77e982a03d0e2681d4"),
     "zeus_selftest_halsa_341()": ("ce6450f4cf502ed140e66234dfd45e20", "8b7873bd9cfc6829c474da292aa47ab7"),
-    "zeus_moln_nasta_bygge()": ("8c84f95fa90d6a5b9e962466565100f7", "0edb045353b654083928bf25d919b18b"),
+    "zeus_moln_nasta_bygge()": ("8c84f95fa90d6a5b9e962466565100f7", "6a8c7d05d062e8435ca45123d1c559d7"),
 }
 # Funktioner som 343 inte får röra: planeringen, ordrarna, molnet (utom urvalet zeus_moln_nasta_bygge, som ersätts
 # exakt ovan), 339:s svep och hälsans svep.
@@ -78,7 +78,9 @@ class Migration343(unittest.TestCase):
         self.assertIn("FORE_K='%s'" % " ".join(v[0] for v in ERSATTA.values()), PROV)
         self.assertIn("EFTER_K='%s'" % " ".join(v[1] for v in ERSATTA.values()), PROV)
         # Samma textbitar åt båda hållen: återställningen byter tillbaka exakt det migrationen bytte.
-        bitar = lambda t: re.findall(r"(?m)^ +(?:array\[)?E'.*$", t)  # noqa: E731
+        def bitar(t):
+            return re.findall(r"(?m)^ +(?:array\[)?E'.*$", t)
+
         self.assertEqual(bitar(block), bitar(ater))
         self.assertGreaterEqual(len(bitar(block)), 18)
         # Källan kontrolleras före bytet, textbiten ska finnas exakt en gång, och resultatet kontrolleras efter.
@@ -147,15 +149,29 @@ class Migration343(unittest.TestCase):
         # Efter Växelns budgetspärr (som tar det gemensamma låset), alltså sist bland triggrarna före insert.
         self.assertGreater("zeus_vaxel_zzz_rokprov_tak", "zeus_vaxel_zz_utredning_guard")
         # Molnkörningarna (granskningen av a9a5b2d4, M1): triggern efter 212:s parallellvakt (som tar budgetlåset), samma
-        # hinder i urvalet, körningen räknad med hela tidsgränsen.
+        # hinder i urvalet, körningen räknad med orderns hela tidsgräns (207), inte bygge.tid_auto_max_min.
         mg = MIG[MIG.index("create or replace function zeus_rokprov_moln_tak_guard_343()"):MIG.index("create trigger zeus_moln_zz_rokprov_tak")]
         self.assertIn("raise exception 'budget_spärr: % (343)', v_hinder;", mg)
         self.assertGreater("zeus_moln_zz_rokprov_tak", "zeus_moln_z_parallel_guard")
         mh = MIG[MIG.index("create or replace function zeus_rokprov_moln_hinder("):MIG.index("revoke all on function zeus_rokprov_moln_hinder(")]
         self.assertIn("if v_kostnad + v_korning > v_tak then", mh)
-        self.assertIn("greatest(zeus_beteende_tal('bygge.tid_auto_max_min', 30), 1)", mh)
-        self.assertIn("and zeus_rokprov_moln_hinder(o.project_id) is null", MIG[MIG.index("do $ersatt343$"):MIG.index("end $ersatt343$;")])
+        self.assertIn("create or replace function zeus_rokprov_moln_hinder(p_projekt uuid, p_order uuid)", mh)
+        self.assertIn("v_korning := zeus_moln_order_timeout_min(p_order)", mh)
+        self.assertNotIn("tid_auto_max_min", mh)
+        self.assertIn("v_hinder := zeus_rokprov_moln_hinder(v_projekt, new.byggorder_id);", mg)
+        self.assertIn("and zeus_rokprov_moln_hinder(o.project_id, o.id) is null", MIG[MIG.index("do $ersatt343$"):MIG.index("end $ersatt343$;")])
+        self.assertIn("drop function if exists zeus_rokprov_moln_hinder(uuid, uuid);", ATER)
         k = MIG[MIG.index("create or replace function zeus_rokprov_natt_kostnad("):MIG.index("revoke all on function zeus_rokprov_natt_kostnad(")]
+        self.assertIn("else zeus_moln_korning_timeout_min(k.id)", k)
+        self.assertNotIn("tid_auto_max_min", k)
+        # Självtestet prövar godkänd tid 30 min: 51 min och 4,08 kr; nekas vid 16 kr, släpps vid 15 kr.
+        self.assertIn("update zeus_byggorder set godkand_min = 30 where id = o1;", SJALVTEST)
+        self.assertIn("molnkörningen kan kosta upp till 4.08 kr (343)", SJALVTEST)
+        self.assertIn("zeus_rokprov_natt_kostnad(v_natt, pid) <> 19.08", SJALVTEST)
+        # Zeus egen cell: bara 42501 från set_config fångas, i en egen deltransaktion, och utfallet säger att fallet hoppades.
+        self.assertIn("exception when insufficient_privilege then\n          notis[5] := 'ok; Zeus egen cell: hoppat (42501)';", SJALVTEST)
+        self.assertNotIn("sqlstate <> '42501'", SJALVTEST)
+        self.assertIn("detalj := coalesce(fel[i], notis[i], 'ok');", SJALVTEST)
         self.assertIn("v.status in ('reserverad', 'klar', 'fel', 'osaker')", k)
         self.assertIn("zeus_moln_korningar k join zeus_byggorder o on o.id = k.byggorder_id", k)
         s = MIG[MIG.index("create or replace function zeus_rokprov_svep("):MIG.index("revoke all on function zeus_rokprov_svep(")]
@@ -341,8 +357,11 @@ class Migration343(unittest.TestCase):
                   "stoppvakten_fragar", "planeringen_ser_sandladan", "utdelningen_tar_importerade", "bindningen_utan_repo", "mandat_med_publicera",
                   "moln_utan_tak", "urvalet_utan_tak", "bindningen_utan_carneteg_org", "bindningen_utan_sjalv", "dampar_bunt_med_annat_projekt"):
             self.assertIn(m, namn)
-        self.assertIn("REPRO=14", PROV)
-        self.assertEqual(len(re.findall(r"^select 'repro [a-z_]+ ' \|\| case", PROV, re.M)), 14)
+        self.assertIn("REPRO=15", PROV)
+        self.assertEqual(len(re.findall(r"^select 'repro [a-z_]+ ' \|\| case", PROV, re.M)), 15)
+        # Molnkörningens tidsgräns: hindret, triggern, urvalet och den pågående körningens kostnad.
+        for m in ("moln_hinder_tid_auto", "kostnad_pagaende_tid_auto", "moln_trigger_utan_order", "urvalet_utan_order"):
+            self.assertIn(m, namn)
 
     def test_inget_utanfor_uppdraget(self):
         """Övertagandet av Mingles sida ingår inte i R1, och Zeus egen kod rörs aldrig."""

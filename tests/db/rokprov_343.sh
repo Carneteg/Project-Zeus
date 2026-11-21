@@ -13,7 +13,8 @@
 #    planeringen, stoppförslagen, utdelningen och fasgrinden
 #    ställer ingen fråga och köper ingen plan åt sandlådan, men gör det åt kontrollprojektet; taket nekar, också en
 #    molnkörning som inte ryms (urvalet väljer inte ordern och triggern nekar); natten stängs vid sluttiden; hälsan ger
-#    ett ärende hos Claude och ingen fråga.
+#    ett ärende hos Claude och ingen fråga. Molnkörningen räknas med orderns tidsgräns (207): med 30 godkända minuter
+#    51 min och 4,08 kr, så att den ryms vid 15 kr men nekas vid 16 kr.
 # 5. Självtestet mot driftlika data: medan en natt pågår i den riktiga sandlådan ger det 10/10 och rör inte raderna.
 # 6. Torrkörningens mönster: 343 och självtestet två gånger i en transaktion som rullas tillbaka (10/10 och 10/10).
 # 7. Mutationer: varje försvagad variant fångas av självtestet eller av det driftlika provet.
@@ -82,7 +83,7 @@ kallor() { $Q -At -d "$1" -c "select string_agg(coalesce(md5(pg_get_functiondef(
                     'zeus_halsa_regelnamn()', 'zeus_halsa_rubrik(text)',
                     'zeus_halsa_fynd(timestamp with time zone)', 'zeus_selftest_halsa_341()', 'zeus_moln_nasta_bygge()']) with ordinality u(s, o)"; }
 FORE_K='fa0ea3a99b3deb257c81ed9cf878411c b5c6150bc7c662fe73ad89473dfcf60c f8515dd58b4d7cdd59ecc24f5e9cceff aaf57803828c2d4cd4772d1f7ad17ea0 0abe3159fb889aa24e8f4838c2d25b1d a1df7be40087a3026ae89a3dba4da2a3 402e4e8d5ab2f34a4f0bf27596f3b979 ce6450f4cf502ed140e66234dfd45e20 8c84f95fa90d6a5b9e962466565100f7'
-EFTER_K='ea1bf7abaa1b8ea57a1211035ed16bcb cf4a3a682a3c029d9b0eed4be5b6df3d 20ae529d987c69022ca80652abd2b48f 4b7e9cd2e22d771e61b1a61d0e7af168 71d0b5f5dccce6c6332bc52212c7420b 312bf6fab58de3bcd4263a97e96d7711 beca5dc06516fd77e982a03d0e2681d4 8b7873bd9cfc6829c474da292aa47ab7 0edb045353b654083928bf25d919b18b'
+EFTER_K='ea1bf7abaa1b8ea57a1211035ed16bcb cf4a3a682a3c029d9b0eed4be5b6df3d 20ae529d987c69022ca80652abd2b48f 4b7e9cd2e22d771e61b1a61d0e7af168 71d0b5f5dccce6c6332bc52212c7420b 312bf6fab58de3bcd4263a97e96d7711 beca5dc06516fd77e982a03d0e2681d4 8b7873bd9cfc6829c474da292aa47ab7 6a8c7d05d062e8435ca45123d1c559d7'
 sjalvtest() { $Q -At -d "$1" -c "select count(*) filter (where ok) || '/' || count(*) from zeus_selftest_rokprov_343()" 2>/dev/null || echo fel; }
 svit() { $Q -At -d "$1" -c "select count(*) filter (where ok is true) || '/' || count(*) from $2()" 2>/dev/null || echo fel; }
 # De berörda sviterna (stoppvakten, planeringen, byggordrarna, beslutskön, taken och hälsan); röda före och efter jämförs.
@@ -174,7 +175,7 @@ echo "343: installerad två gånger, samma avtryck, självtestet $SJALVTEST, 341
 
 # ---------------------------------------------------------------- 4. det driftlika provet
 # Kör i databasen $1 (fixturen och 343). Skriver en rad per kontroll: "repro <namn> ok" eller "repro <namn> FEL <detalj>".
-REPRO=14
+REPRO=15
 repro() {
   $Q -At -d "$1" <<'SQL'
 \set P '\'c0a80343-7f3b-4d2e-9b1a-343000000001\''
@@ -296,11 +297,53 @@ select 'repro taket_nekar ' || case when (select utfall from nek) like 'budget_s
     and (select count(*) from zeus_vaxel_log where trace_id like 'prov-343:%') = 2
   then 'ok' else 'FEL ' || coalesce((select utfall from nek), 'inget utfall') || ', kostnad '
     || zeus_rokprov_natt_kostnad((select natt from tid), :P::uuid) end;
--- Molnkörningen: vid 15 kr ryms en körning (värsta fall 2,40 kr) och urvalet väljer sandlådans order. 3 kr till
--- (18 kr): urvalet väljer den inte längre, och en körning som ändå begärs nekas av triggern.
+-- Molnkörningen: vid 15 kr ryms en körning (värsta fall 2,40 kr utan godkänd tid) och urvalet väljer sandlådans order.
 create temp table mv as select zeus_moln_nasta_bygge() as fore;
+-- Godkänd tid 30 min (224:s automatiska tak): körningens tidsgräns är 207:s 51 min, som 262:s hängvakt bokför, alltså
+-- 4,08 kr. Vid 15 kr ryms den (urvalet väljer ordern) och räknas medan den pågår med 4,08 kr (19,08 kr). 1 kr till
+-- (16 kr): urvalet väljer den inte och triggern nekar, fast 30 min x 8 öre (2,40 kr) skulle rymmas. Utan godkänd tid
+-- väljs ordern igen vid 16 kr.
+select set_config('zeus.byggorder_fn', '1', false) \gset s_
+update zeus_byggorder set godkand_min = 30 where project_id = :P::uuid and status = 'planerad';
+select set_config('zeus.byggorder_fn', '', false) \gset s_
+create temp table gv as select zeus_moln_nasta_bygge() as vid15, null::uuid as vid16;
+create temp table gnek (steg text, utfall text);
+do $t$ begin
+  perform set_config('zeus.moln_korning_fn', '1', true);
+  insert into zeus_moln_korningar (task_id, forsok, byggorder_id)
+  select t.id, t.forsok, o.id from zeus_byggorder o join agent_tasks t on t.id = o.task_id
+   where o.project_id = 'c0a80343-7f3b-4d2e-9b1a-343000000001'::uuid and o.status = 'planerad';
+  raise exception 'rullas tillbaka: %', zeus_rokprov_natt_kostnad((now() at time zone 'UTC')::date, 'c0a80343-7f3b-4d2e-9b1a-343000000001'::uuid);
+exception when others then insert into gnek values ('15', sqlerrm);
+end $t$;
 insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, status, kostnad_sek, trace_id)
-select w.id, 'bbbbbbbb-0343-4000-8000-000000000001', 'koda-liten', pr.provider, pr.model, 'reserverad', 3, 'prov-343:5'
+select w.id, 'bbbbbbbb-0343-4000-8000-000000000001', 'koda-liten', pr.provider, pr.model, 'reserverad', 1, 'prov-343:6'
+  from zeus_workspaces w, pr where w.slug = 'projekt';
+update gv set vid16 = zeus_moln_nasta_bygge();
+do $t$ begin
+  perform set_config('zeus.moln_korning_fn', '1', true);
+  insert into zeus_moln_korningar (task_id, forsok, byggorder_id)
+  select t.id, t.forsok, o.id from zeus_byggorder o join agent_tasks t on t.id = o.task_id
+   where o.project_id = 'c0a80343-7f3b-4d2e-9b1a-343000000001'::uuid and o.status = 'planerad';
+  insert into gnek values ('16', 'släpptes igenom');
+exception when others then insert into gnek values ('16', sqlerrm);
+end $t$;
+select set_config('zeus.byggorder_fn', '1', false) \gset s_
+update zeus_byggorder set godkand_min = null where project_id = :P::uuid and status = 'planerad';
+select set_config('zeus.byggorder_fn', '', false) \gset s_
+select 'repro molnet_godkand_tid ' || case when (select vid15 from gv) = (select o.id from zeus_byggorder o where o.project_id = :P::uuid and o.status = 'planerad')
+    and (select utfall from gnek where steg = '15') = 'rullas tillbaka: 19.08'
+    and (select vid16 from gv) is distinct from (select o.id from zeus_byggorder o where o.project_id = :P::uuid and o.status = 'planerad')
+    and (select utfall from gnek where steg = '16') like 'budget_spärr: rökprovets tak är 20 kr per natt%molnkörningen kan kosta upp till 4.08 kr (343)'
+    and zeus_moln_nasta_bygge() = (select o.id from zeus_byggorder o where o.project_id = :P::uuid and o.status = 'planerad')
+    and not exists (select 1 from zeus_moln_korningar k join zeus_byggorder o on o.id = k.byggorder_id where o.project_id = :P::uuid)
+    and zeus_rokprov_natt_kostnad((select natt from tid), :P::uuid) = 16
+  then 'ok' else 'FEL urvalet vid 15 kr ' || coalesce((select vid15::text from gv), 'inget') || ', vid 16 kr '
+    || coalesce((select vid16::text from gv), 'inget') || ', körningarna ' || coalesce((select string_agg(steg || ': ' || utfall, ' | ') from gnek), 'inget utfall')
+    || ', kostnad ' || zeus_rokprov_natt_kostnad((select natt from tid), :P::uuid) end;
+-- 2 kr till (18 kr): urvalet väljer ordern inte längre (18 + 2,40 > 20), och en körning som ändå begärs nekas av triggern.
+insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, status, kostnad_sek, trace_id)
+select w.id, 'bbbbbbbb-0343-4000-8000-000000000001', 'koda-liten', pr.provider, pr.model, 'reserverad', 2, 'prov-343:5'
   from zeus_workspaces w, pr where w.slug = 'projekt';
 create temp table mnek (utfall text);
 do $t$ begin
@@ -440,7 +483,11 @@ M = {
  "utan_avgjord_natt": ("        v_avslut := 'avgjord';", "        v_avslut := null;"),
  "moln_utan_tak": ("  if v_hinder is not null then\n    raise exception 'budget_spärr: % (343)', v_hinder;", "  if false then\n    raise exception 'budget_spärr: % (343)', v_hinder;"),
  "moln_taket_utan_korningen": ("  if v_kostnad + v_korning > v_tak then\n    return 'rökprovets tak är '", "  if v_kostnad > v_tak then\n    return 'rökprovets tak är '"),
- "urvalet_utan_tak": ers("zeus_moln_nasta_bygge()", "and zeus_rokprov_moln_hinder(o.project_id) is null", "and true"),
+ "urvalet_utan_tak": ers("zeus_moln_nasta_bygge()", "and zeus_rokprov_moln_hinder(o.project_id, o.id) is null", "and true"),
+ "moln_hinder_tid_auto": ("    v_korning := zeus_moln_order_timeout_min(p_order)\n", "    v_korning := greatest(zeus_beteende_tal('bygge.tid_auto_max_min', 30), 1)\n"),
+ "kostnad_pagaende_tid_auto": ("                                else zeus_moln_korning_timeout_min(k.id)\n", "                                else greatest(zeus_beteende_tal('bygge.tid_auto_max_min', 30), 1)\n"),
+ "moln_trigger_utan_order": ("  v_hinder := zeus_rokprov_moln_hinder(v_projekt, new.byggorder_id);", "  v_hinder := zeus_rokprov_moln_hinder(v_projekt, null);"),
+ "urvalet_utan_order": ers("zeus_moln_nasta_bygge()", "zeus_rokprov_moln_hinder(o.project_id, o.id)", "zeus_rokprov_moln_hinder(o.project_id, null)"),
  "bindningen_utan_carneteg_org": ("  if v_org !~ '^[A-Za-z0-9][A-Za-z0-9-]{0,38}$' or lower(v_org) = 'carneteg' then", "  if v_org !~ '^[A-Za-z0-9][A-Za-z0-9-]{0,38}$' then"),
  "bindningen_utan_sjalv": ("    if i.sjalv then\n      return 'sandlådans infra är Zeus egen cell';\n    end if;\n", ""),
  "dampar_bunt_med_annat_projekt": ("          and (new.bunt is null\n               or not exists", "          and (true\n               or not exists"),
@@ -462,7 +509,8 @@ MUTATIONER="utan_tak taket_raknar_bara_klara taket_utan_molnkorningar taket_for_
   regeln_ej_inkopplad halsan_gron_under_malet halsan_utan_saknad_natt halsan_utan_taket halsan_utan_sandladan bindningen_utan_repo
   bindningen_utan_import drivaren_utan_bindning drivaren_tva_per_natt mandat_med_publicera systemkartan_kvar
   utan_stoppforslagens_markering aldre_natt_stanger_ny steget_backar provvardet_via_api mingle_utan_adress utan_avgjord_natt api_far_kora_drivaren
-  moln_utan_tak moln_taket_utan_korningen urvalet_utan_tak bindningen_utan_carneteg_org bindningen_utan_sjalv dampar_bunt_med_annat_projekt"
+  moln_utan_tak moln_taket_utan_korningen urvalet_utan_tak bindningen_utan_carneteg_org bindningen_utan_sjalv dampar_bunt_med_annat_projekt
+  moln_hinder_tid_auto kostnad_pagaende_tid_auto moln_trigger_utan_order urvalet_utan_order"
 fangade=0; alla=0
 for m in $MUTATIONER; do
   alla=$((alla + 1))

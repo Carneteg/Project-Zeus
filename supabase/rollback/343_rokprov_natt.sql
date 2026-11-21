@@ -32,7 +32,7 @@ begin
       ('zeus_halsa_rubrik(text)', 'a1df7be40087a3026ae89a3dba4da2a3', '312bf6fab58de3bcd4263a97e96d7711'),
       ('zeus_halsa_fynd(timestamp with time zone)', '402e4e8d5ab2f34a4f0bf27596f3b979', 'beca5dc06516fd77e982a03d0e2681d4'),
       ('zeus_selftest_halsa_341()', 'ce6450f4cf502ed140e66234dfd45e20', '8b7873bd9cfc6829c474da292aa47ab7'),
-      ('zeus_moln_nasta_bygge()', '8c84f95fa90d6a5b9e962466565100f7', '0edb045353b654083928bf25d919b18b')) x(fn, fore, efter) loop
+      ('zeus_moln_nasta_bygge()', '8c84f95fa90d6a5b9e962466565100f7', '6a8c7d05d062e8435ca45123d1c559d7')) x(fn, fore, efter) loop
     continue when to_regprocedure('public.' || r.fn) is null;
     v := md5(pg_get_functiondef(to_regprocedure('public.' || r.fn)));
     if v is distinct from r.fore and v is distinct from r.efter then
@@ -104,9 +104,9 @@ begin
       ('zeus_selftest_halsa_341()', 'ce6450f4cf502ed140e66234dfd45e20', '8b7873bd9cfc6829c474da292aa47ab7',
        array[E'cardinality(zeus_halsa_regelnamn()) <> 7 then\n      fel[1] := ''reglerna är inte sju'';'],
        array[E'cardinality(zeus_halsa_regelnamn()) <> 8 then\n      fel[1] := ''reglerna är inte åtta (sju i 341 och rokprov i 343)'';']),
-      ('zeus_moln_nasta_bygge()', '8c84f95fa90d6a5b9e962466565100f7', '0edb045353b654083928bf25d919b18b',
+      ('zeus_moln_nasta_bygge()', '8c84f95fa90d6a5b9e962466565100f7', '6a8c7d05d062e8435ca45123d1c559d7',
        array[E'         or zeus_byggplan_beroenden_angivna_339(pl.delar))\n'],
-       array[E'         or zeus_byggplan_beroenden_angivna_339(pl.delar))\n    -- 343: en order i rökprovets sandlåda väljs bara när körningen ryms i nattens tak; utan villkoret skulle\n    -- insert-triggern zeus_moln_zz_rokprov_tak kasta och stoppa hela svepet (zeus_parallelbygge_fyll).\n    and zeus_rokprov_moln_hinder(o.project_id) is null\n'])
+       array[E'         or zeus_byggplan_beroenden_angivna_339(pl.delar))\n    -- 343: en order i rökprovets sandlåda väljs bara när körningen ryms i nattens tak; utan villkoret skulle\n    -- insert-triggern zeus_moln_zz_rokprov_tak kasta och stoppa hela svepet (zeus_parallelbygge_fyll).\n    and zeus_rokprov_moln_hinder(o.project_id, o.id) is null\n'])
     ) x(fn, fore, efter, fran, till) loop
     continue when to_regprocedure('public.' || r.fn) is null;
     d := pg_get_functiondef(to_regprocedure('public.' || r.fn));
@@ -147,7 +147,8 @@ drop function if exists zeus_rokprov_starta(timestamptz);
 drop function if exists zeus_rokprov_fraga_dampa_343();
 drop function if exists zeus_rokprov_tak_guard_343();
 drop function if exists zeus_rokprov_moln_tak_guard_343();
-drop function if exists zeus_rokprov_moln_hinder(uuid);
+drop function if exists zeus_rokprov_moln_hinder(uuid, uuid);
+drop function if exists zeus_rokprov_moln_hinder(uuid);  -- signaturen före rättningen av taket (cf7a835b)
 drop function if exists zeus_rokprov_stang(uuid, text);
 drop function if exists zeus_rokprov_nadd(uuid);
 drop function if exists zeus_rokprov_hinder(uuid);
