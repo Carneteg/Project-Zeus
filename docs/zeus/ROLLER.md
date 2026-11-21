@@ -115,7 +115,7 @@ Reglerna gäller roller. Tobias kan byta vem som har en roll utan att något ann
 | Samordnare och köägare | Claude Code: kön och reservationsfilen | 2026-11-17 |
 | Byggare | Claude Code, Codex och Cursor, var och en inom sina skrivområden och anmälda uppdrag i reservationsfilen. Claude fördelar uppdragen | 2026-11-21 |
 | Granskare | Varje parts egen fristående underagent från samma leverantör (Codex–Codex, Cursor–Cursor, Kimi–Kimi, Claude–Claude) på exakt slutversion. BK-C och C-listan: dessutom Geminis granskning (Gemini Code Assist) på samma head. Claude granskar inte andras arbete. Se ändringen 2026-11-21 (19:30) överst | 2026-11-21 |
-| Merge och drift | Claude Code för Zeus och Mingle, efter underagentens GODKÄNN (och för C-listan Geminis granskning) på exakt slutversion och grön CI. Migrationer dessutom med DRIFT_JA enligt [DRIFT.md](DRIFT.md). **Polymorphic-merge: Cursor** (Tobias 2026-11-20), samma gransknings- och CI-villkor, utan drift. C-listan: Tobias, utom där han uttryckligen har gett ett undantag | 2026-11-20 |
+| Merge och drift | Claude Code för Zeus och Mingle, efter underagentens GODKÄNN (och för C-listan och BK-C Geminis granskning) på exakt slutversion och grön CI. Migrationer dessutom med DRIFT_JA enligt [DRIFT.md](DRIFT.md). **Polymorphic-merge: Cursor** (Tobias 2026-11-20), samma gransknings- och CI-villkor, utan drift. C-listan: Tobias, utom där han uttryckligen har gett ett undantag | 2026-11-20 |
 | Förslagsställare | Kimi och andra modeller, bara när ägaren ber om det | 2026-11-11 |
 
 En roll som saknar bemanning utförs inte. Ta inte en roll du inte har.

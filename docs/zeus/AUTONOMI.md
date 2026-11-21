@@ -160,8 +160,9 @@ Grundregeln:
    - BK-B: som BK-A, plus att en människa granskar och godkänner.
    - BK-C: full granskning, det vill säga grön CI, en oberoende granskare från en annan leverantör som går igenom
      varje ändrad rad mot kraven och risken, och en människa som godkänner exakt den head som mergas. För parternas
-     PR:er (Claude, Codex, Cursor, Kimi) är det från 2026-11-21 19:30 den egna underagentens GODKÄNN plus Geminis
-     granskning på samma head (villkoren för merge ovan).
+     PR:er (Claude, Codex, Cursor, Kimi) ersätts granskaren från en annan leverantör från 2026-11-21 19:30 av den
+     egna underagentens GODKÄNN plus Geminis granskning på samma head (villkoren för merge ovan). Kravet på en
+     människa som godkänner exakt den head som mergas står kvar.
 4. **Samma fel två gånger.** Ordern stoppas som förut. Nästa steg är exakt en undersökningsorder med en annan väg
    eller en annan modell, inte en fråga till Tobias. Undersökningsordern omfattas själv av försöken (`attempts` i
    `contracts/zeus/governance.v1.json`), eskaleringstrappan och taken. Misslyckas den går frågan till Tobias.
