@@ -858,9 +858,9 @@
       "kedjesteg": "M1–M3 (spår 2), följer upp #991",
       "byggare": "cursor",
       "granskare": "fristående granskare från en annan leverantör (supabase/functions/ står på C-listan)",
-      "lage": "Pågår: M1–M3 rättade lokalt på cursor/vaxel-991-rattning-934a. Anmält: supabase/functions/vaxel/**, tests/vaxel*. Mergas av Claude/Tobias (C-lista), inte Cursor.",
+      "lage": "PR #1000: M1–M3 rättade. Exact slutversion cd325312. Anmält: supabase/functions/vaxel/**, tests/vaxel*. Mergas av Claude/Tobias (C-lista), inte Cursor. Väntar GODKÄNN från annan leverantör + grön CI.",
       "gren": "cursor/vaxel-991-rattning-934a",
-      "pr": null
+      "pr": 1000
     },
     {
       "id": "moln-timeout-rokprov-20261121",
@@ -868,7 +868,7 @@
       "kedjesteg": "K4 / steg 3d (rökprovet), uppföljning L1",
       "byggare": "cursor",
       "granskare": "fristående granskare från en annan leverantör (.github/ står på C-listan)",
-      "lage": "Ej påbörjat. Anmält: .github/workflows/zeus-project-build.yml och ett prov i tests/. Ingen drift och ingen SQL. Tobias mergar (C-listan).",
+      "lage": "PR öppnas på cursor/moln-timeout-rokprov-934a (timeout_min + tak 215). Anmält: .github/workflows/zeus-project-build.yml och tests/test_moln_timeout_workflow.py. Tobias mergar (C-lista).",
       "gren": "cursor/moln-timeout-rokprov-934a",
       "pr": null
     }
