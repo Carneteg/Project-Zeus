@@ -11,6 +11,17 @@ Tobias 2026-11-21 cirka 19:30 och 19:40 (ordagrant i [`AGARBESLUT.md`](AGARBESLU
 3. **C-listan och BK-C:** underagentens GODKÄNN plus Geminis granskning (Gemini Code Assist) på samma head. *Claudes tolkning, som Tobias kan ändra:* Geminis fynd om säkerhet, pengar och dataförlust ska vara åtgärdade. Tobias mergar C-listan om han inte säger "NNN du mergar". Oförändrat: grön obligatorisk CI, DRIFT_JA för migrationer, och att Claude driftsätter.
 4. **Claude håller kön fylld.** Varje part (Codex, Cursor, Kimi, Claude) ska ha uppdrag i kö så att den aldrig står still, med Zeus först. *Claudes tolkning, som Tobias kan ändra:* minst 2 uppdrag utöver det pågående. Claude fyller på efter varje merge och varje schemalagd genomgång.
 
+## Ändring 2026-11-21 (18:23): Kimi bygger Zeus-uppdrag
+
+Tobias 2026-11-21 cirka 18:23: "Byggare nu, egen PR-gräns" (frågeformulär, på Claudes fråga om hur Kimi ska hjälpa till med Zeus) (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Avsnittet går före "Övriga modeller" i ändringen 2026-11-21 nedan, där de krockar för just Kimi.
+
+- **Kimi är en egen part nu**, inte först när Zeus är mogen. Kimi bygger de Zeus-uppdrag som Claude lägger i [`RESERVATIONER.json`](RESERVATIONER.json) med `byggare: kimi`, på `kimi/`-grenar. Reservationsprovet fäller en `kimi/`-PR utan en sådan rad.
+- **Åtkomst:** Kimi når repot genom GitHub (Tobias cirka 18:25: "kimi kommer åt via github").
+- **Eget PR-utrymme:** Kimi får ha minst 3–5 egna öppna PR:er, som de andra parterna.
+- **Samma gränser som Cursor:** ingen samordnings- eller driftroll, inga nycklar till Zeus, ingen skrivning i Zeus databas (repo-filer inom ett anmält uppdrag går bra), ingen merge och ingen granskning av Zeus plattform. Claude mergar och driftsätter Kimis arbete efter granskning, och C-listan mergar Tobias.
+- **Granskning** (*ersatt av ändringen 19:30 ovan:* Kimi granskas av en egen Kimi-underagent, och för BK-C och C-listan dessutom av Gemini): Kimis arbete granskas av en annan part eller av en fristående granskare utan byggarens kontext, på exakt slutversion. För BK-C och C-listan ska granskaren komma från en annan leverantör än Kimi (Moonshot).
+- *Claudes tolkning, som Tobias kan ändra:* övriga modeller utom Kimi väntar fortfarande tills Zeus är mogen.
+
 ## Ändring 2026-11-21 (15:28): underagent som granskare för Codex och Cursor
 
 *Ersatt där det krockar av ändringen 19:30 ovan:* underagenten kommer från samma leverantör för varje part, också Claude, och för BK-C och C-listan gäller underagent plus Gemini i stället för en granskare från en annan leverantör.
