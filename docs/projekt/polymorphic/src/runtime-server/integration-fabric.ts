@@ -665,10 +665,12 @@ export class IntegrationFabric {
         };
       }
 
-      const json = (await res.json().catch(() => ({}))) as Record<
-        string,
-        unknown
-      >;
+      const raw = await res.json().catch(() => ({}));
+      // Keep responsePayload a plain object (arrays/scalars/null → wrap).
+      const responseObj: Record<string, unknown> =
+        typeof raw === "object" && raw !== null && !Array.isArray(raw)
+          ? (raw as Record<string, unknown>)
+          : { data: raw };
       if (res.ok) {
         return {
           outboxId: entry.id,
@@ -677,7 +679,7 @@ export class IntegrationFabric {
           badge: `${conn.record.protocol}: ${bridgeId}`,
           simulated: false,
           status: "OK",
-          responsePayload: json,
+          responsePayload: responseObj,
           dispatchedAt,
         };
       }
@@ -690,7 +692,7 @@ export class IntegrationFabric {
         simulated: false,
         status: "ERROR",
         timeoutPolicy: timeoutPolicy(entry.idempotent),
-        responsePayload: { ...json, httpStatus: res.status },
+        responsePayload: { ...responseObj, httpStatus: res.status },
         dispatchedAt,
       };
     } catch (err) {
