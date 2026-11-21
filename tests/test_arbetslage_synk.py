@@ -299,7 +299,8 @@ class Parallellt(unittest.TestCase):
 class PerHandelse(unittest.TestCase):
     """GITHUB_TOKEN-kvoten: en workflow_run läser bara sin egen PR och skriver aldrig en delbild som raderar andra."""
 
-    FLODE = s.ARBETSLAGE_FLODE
+    FLODE = "Zeus arbetsläge sync"
+    FLODEN = ("Zeus arbetsläge sync", "Zeus ägarbeslut (verkställ ja)", "Något helt annat")
 
     def natet(self, n_oppna=12):
         prs = [pr(100 + i, draft=False, head={"sha": f"{i + 1:040x}", "ref": "claude/x"}) for i in range(n_oppna)]
@@ -392,11 +393,20 @@ class PerHandelse(unittest.TestCase):
             self.assertEqual(self.kor(env, get), (2, [], []), namn)
             self.assertEqual(anrop, [], namn)
 
-    def test_schema_dispatch_och_beslutskon_kor_full_genomgang_som_forut(self):
-        for env in ({"GITHUB_EVENT_NAME": "schedule", "GITHUB_WORKFLOW": self.FLODE},
-                    {"GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_WORKFLOW": self.FLODE},
-                    {"GITHUB_EVENT_NAME": "workflow_run", "GITHUB_WORKFLOW": "Zeus ägarbeslut (verkställ ja)",
-                     "GITHUB_EVENT_PATH": "/finns/inte"}):
+    def test_workflow_run_fran_bada_floden_och_okant_flode_ger_delkorning(self):
+        agarbeslut = open(ROOT / ".github" / "workflows" / "zeus-agarbeslut.yml", encoding="utf-8").read()
+        self.assertTrue(agarbeslut.startswith("name: Zeus ägarbeslut (verkställ ja)"))
+        for namn in self.FLODEN:
+            get, anrop = self.natet()
+            env = {**self.handelse([self.event_pr(103)]), "GITHUB_WORKFLOW": namn}
+            self.assertEqual(self.kor(env, get), (0, [103], []), namn)
+            self.assertLessEqual(len(anrop), 8, namn)
+
+    def test_schema_och_dispatch_och_okand_handelse_kor_full_genomgang_som_forut(self):
+        for env in ({"GITHUB_EVENT_NAME": "schedule", "GITHUB_WORKFLOW": self.FLODEN[0]},
+                    {"GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_WORKFLOW": self.FLODEN[1]},
+                    {"GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_WORKFLOW": self.FLODEN[0]},
+                    {"GITHUB_EVENT_NAME": "nagot_nytt", "GITHUB_WORKFLOW": self.FLODEN[2]}):
             get, anrop = self.natet()
             kod, publicerade, skrivna = self.kor(env, get)
             self.assertEqual(kod, 0, env)

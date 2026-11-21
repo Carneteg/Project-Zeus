@@ -25,12 +25,15 @@ Alla öppna PR:er hämtas sida för sida, och stängda tills sjudygnsgränsen pa
 Ryms inte öppna PR:er och steg i 200 rader skrivs ingenting (fail-closed). Workflowen
 `.github/workflows/zeus-arbetslage-synk.yml` kör synken från standardgrenen med samma granskade script och skyddade environment.
 
-Per händelse (GITHUB_TOKEN har 1000 REST-anrop per timme och repo): vid workflow_run från arbetsläges-
-workflowen läses bara PR:erna i `workflow_run.pull_requests[]` med base main (samma mönster som event_pr i
-pr_drift_report.py). Den delvisa körningen publicerar bara Cockpits bevis för dem (cirka 7 anrop per PR) och
-SKRIVER INGEN ögonblicksbild: zeus_arbetslage_synk ersätter hela källans bild och tar bort alla rader som
-inte är med, och service_role kan inte läsa tabellen för att slå ihop. Hela bilden skrivs av schema,
-workflow_dispatch och av beslutskökens synkjobb (vid merge), som kör full genomgång som förut.
+Per händelse (GITHUB_TOKEN har 1000 REST-anrop per timme och repo): vid varje workflow_run, oavsett vilket flöde
+som kör (zeus-arbetslage-synk.yml eller synkjobbet i zeus-agarbeslut.yml, och ett okänt flöde också), läses bara
+PR:erna i `workflow_run.pull_requests[]` med base main (samma mönster som event_pr i pr_drift_report.py). Den
+delvisa körningen publicerar bara Cockpits bevis för dem (cirka 7 anrop per PR) och SKRIVER INGEN ögonblicksbild:
+zeus_arbetslage_synk ersätter hela källans bild och tar bort alla rader som inte är med, och service_role kan
+inte läsa tabellen för att slå ihop.
+KONSEKVENS (godtagen av ägaren): tabellen zeus_arbetslage uppdateras bara av full genomgång, alltså schemat (en
+gång i timmen), workflow_dispatch (beslutsköns dispatch efter ett ja ingår) och okänt GITHUB_EVENT_NAME. Felriktningen
+är medvetet att spara anrop, eftersom kvoten annars stoppar driften.
 Fel i händelsen (saknad fil, ogiltig JSON, fel typer, för stor) stänger körningen utan anrop.
 
   python3 scripts/arbetslage_synk.py --torr   # visar bilden, skriver inget
@@ -241,7 +244,6 @@ def hamta_github(repo: str, token: str, nu: dt.datetime | None = None, get=None)
     return list(prs.values()), checks
 
 
-ARBETSLAGE_FLODE = "Zeus arbetsläge sync"  # name: i zeus-arbetslage-synk.yml; andra flöden (beslutskön) kör alltid full bild
 MAX_HANDELSE = 4_000_000
 MAX_PR_I_HANDELSE = 20
 
@@ -256,11 +258,12 @@ def _strikt(par):
 
 
 def handelse_prs(env: dict | None = None) -> list[int] | None:
-    """None = full genomgång (schedule, workflow_dispatch, push, beslutskökens synk, lokalt).
+    """None = full genomgång (schedule, workflow_dispatch, annat eller okänt GITHUB_EVENT_NAME, lokalt).
+    Varje workflow_run ger delkörning, vilket flöde det än är.
     Annars PR-numren (högst MAX_PR_I_HANDELSE, kan vara tom) ur workflow_run.pull_requests[] med base main.
     Ogiltig händelse kastar ValueError: körningen stängs i stället för att falla tillbaka på alla PR:er."""
     env = os.environ if env is None else env
-    if env.get("GITHUB_EVENT_NAME") != "workflow_run" or env.get("GITHUB_WORKFLOW") != ARBETSLAGE_FLODE:
+    if env.get("GITHUB_EVENT_NAME") != "workflow_run":
         return None
     path = env.get("GITHUB_EVENT_PATH")
     if not isinstance(path, str) or not path:

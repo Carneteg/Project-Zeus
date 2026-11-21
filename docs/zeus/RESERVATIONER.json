@@ -824,7 +824,7 @@
     },
     {
       "id": "arbetslage-per-handelse-20261121",
-      "vad": "Arbetslägessynken läser bara händelsens PR:er vid workflow_run (GITHUB_TOKEN-kvoten på 1000 REST/h stoppar zeus-drift-godkand). Full genomgång kvar vid schedule/workflow_dispatch och beslutskökens synk. Ingen delbild skrivs (RPC:n ersätter hela källans bild).",
+      "vad": "Arbetslägessynken läser bara händelsens PR:er vid workflow_run (GITHUB_TOKEN-kvoten på 1000 REST/h stoppar zeus-drift-godkand). Gäller alla workflow_run (även beslutskökens synkjobb); full genomgång bara vid schedule/workflow_dispatch. Ingen delbild skrivs (RPC:n ersätter hela källans bild).",
       "kedjesteg": "undantag (drift: GITHUB_TOKEN-kvoten stoppar zeus-drift-godkand)",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
