@@ -306,6 +306,7 @@ m338=""
 m339=""
 m340=""
 m341=""
+m342=""
 m344=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -372,6 +373,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 341 (hälsa utan modell) läser 279:s rankning och 322:s nattpass, som skjuts upp ovan; den prövas sist, i en kastbar
   # kopia av den färdiga kedjan (tests/db/halsa_341.sh).
   if [ "$(basename "$f")" = "341_halsa_utan_modell.sql" ]; then m341="$f"; continue; fi
+  # 342 (molnets låsordning) ersätter 315:s svep och avslut. 315 hoppas över ovan och finns bara i kastbara kopior, så
+  # 342 prövas sist, i en kastbar kopia av den färdiga kedjan där provet först lägger 315
+  # (tests/db/moln_lasordning_342.sh).
+  if [ "$(basename "$f")" = "342_moln_lasordning.sql" ]; then m342="$f"; continue; fi
   # 344 (registrets kolumner som text) kräver 341 och prövas med den i en kastbar kopia (tests/db/giltighet_344.sh).
   if [ "$(basename "$f")" = "344_giltighet_text.sql" ]; then m344="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
@@ -2259,6 +2264,13 @@ elif ! sh "$DIR/utredning_markering_340.sh" "$DB"; then echo "prov 340 misslycka
 if [ -z "$m341" ]; then echo "341 saknas i kedjan" >&2; fail=1
 elif [ -z "$m299" ] || [ -z "$m319" ] || [ -z "$m320" ] || [ -z "$m322" ]; then echo "299, 319, 320 eller 322 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/halsa_341.sh" "$DB" "$m299" "$m319" "$m320" "$m322"; then echo "prov 341 misslyckades" >&2; fail=1; fi
+# 342: molnsvepet och avslutet tar begäranslåset före budgetlåset (planens steg 3b, 2026-11-20; deadlock 40P01 i drift
+# sedan 315). I en kastbar kopia av den färdiga kedjan, med 315 lagd först: driftens källor, reproduktionen före 342 med två samtidiga
+# sessioner (deadlock), stopp vid okänd källa och ändrad ACL, 342 två gånger med självtestet 5/5 och inga nya röda bland
+# de berörda sviterna, två sessioner efter 342 (A före B på alla vägar, ingen deadlock), ett driftlikt läge, mutationer,
+# nattpasset om 322 finns, återställningen, återställningen igen och 342 igen (tests/db/moln_lasordning_342.sh).
+if [ -z "$m342" ]; then echo "342 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/moln_lasordning_342.sh" "$DB"; then echo "prov 342 misslyckades" >&2; fail=1; fi
 # 344: registret zeus_fraga_giltighet med text i stället för regprocedure (advisors unsupported_reg_types efter 341). I
 # en kastbar kopia med 341: självtesten 5/5 och 15/15, inga reg*-kolumner, 344 två gånger, svepet, torrkörningens
 # mönster, mutationer, nattpasset och återställningen till exakt 341:s läge (tests/db/giltighet_344.sh).
