@@ -37,9 +37,15 @@ class MolnTimeoutWorkflow(unittest.TestCase):
             r"(?m)^\s*timeout-minutes:\s*240\s*$",
             msg="fast 240 överstiger Zeus tidsgräns (343 L1)",
         )
+        # NumberToken: fromJSON kring inputs.timeout_min (inte rå strängoperand).
         self.assertRegex(
             self.src,
-            r"(?m)^\s*timeout-minutes:\s*\$\{\{\s*inputs\.timeout_min\b",
+            r"(?m)^\s*timeout-minutes:\s*\$\{\{\s*fromJSON\(\s*inputs\.timeout_min\s*\)",
+        )
+        self.assertGreaterEqual(
+            self.src.count("fromJSON(inputs.timeout_min)"),
+            3,
+            msg="jämförelser och slutoperand ska använda fromJSON",
         )
 
     def test_validering_avvisar_over_tak(self):
