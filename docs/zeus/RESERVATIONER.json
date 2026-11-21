@@ -793,6 +793,16 @@
       "lage": "PR #986. Anmält: README + RESERVATIONER.",
       "gren": "cursor/polymorphic-byggko-ssrf-done-092a",
       "pr": 986
+    },
+    {
+      "id": "polymorphic-fabric-ssrf-kvito-20261121",
+      "vad": "Reservationskvitto: #984 mergad (85d646ed). Endast docs/zeus/RESERVATIONER.json. Ingen kod-/Supabase-drift.",
+      "kedjesteg": "undantag (Byggkö-sync / reservationskvitto)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR #985 rebase på main efter konflikt. Anmält: docs/zeus/RESERVATIONER.json. Väntar ny GODKÄNN på Exact tip.",
+      "gren": "cursor/polymorphic-fabric-ssrf-kvito-e4c9",
+      "pr": 985
     }
   ]
 }
