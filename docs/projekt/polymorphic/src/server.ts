@@ -23,6 +23,8 @@ export interface PolymorphicServerOptions {
   port?: number;
   dataDir?: string;
   fixture?: ApiFixture;
+  /** Optional AES-256-GCM master key (64 hex). Defaults to VAULT_MASTER_KEY env. */
+  vaultMasterKeyHex?: string;
 }
 
 /**
@@ -34,7 +36,10 @@ export function createPolymorphicServer(options: PolymorphicServerOptions = {}) 
   const port =
     options.port ??
     Number(process.env.PORT || process.env.POLY_API_PORT || 8787);
-  const ctx = createApiContext(options.dataDir, { fixture: options.fixture });
+  const ctx = createApiContext(options.dataDir, {
+    fixture: options.fixture,
+    vaultMasterKeyHex: options.vaultMasterKeyHex,
+  });
   return { ...createHttpServer(ctx, port), ctx, port } as {
     server: Server;
     port: number;
