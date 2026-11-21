@@ -2,6 +2,15 @@
 
 Ägarbeslut Tobias 2026-11-10, ändrat 2026-11-11, 2026-11-17, 2026-11-19, 2026-11-20 och 2026-11-21. Läses av alla agenter före varje uppdrag. Gäller före äldre rutiner om de krockar, utom säkerhets-, budget-, mandat- och driftgrindar, som alltid består. Det här är repots fullständiga rollbeskrivning. [`AGENTS.md`](../../AGENTS.md) är den gemensamma styrfilen som alla assistenter läser; dess avsnitt "Gällande ordning från 2026-11-17" sammanfattar den här filen och länkar hit. Övriga rolltexter i andra dokument är historik.
 
+## Ändring 2026-11-21 (15:28): underagent som granskare för Codex och Cursor
+
+Tobias 2026-11-21 cirka 15:28: "informera codex och cursor att vid granskning kan de använda en underagent istället för dig som granskare" (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Avsnittet går före granskningsreglerna nedan där de krockar.
+
+- **Codex och Cursor behöver inte vänta på Claude.** Deras arbete får granskas av en underagent som de själva startar, i stället för av Claude. Det gäller också större jobb.
+- **Underagenten ska vara fristående.** Den får inte ha byggarens kontext, ska granska exakt slutversion (sha), får inte ändra det den granskar och ska lämna GODKÄNN, GODKÄNN EFTER RÄTTNING eller UNDERKÄNN med fynd. Utlåtandet läggs som kommentar på PR:en, med underagentens modell och leverantör.
+- *Claudes tolkning, som Tobias kan ändra:* kravet på en annan modelleverantör än byggaren (motpart) gäller inte när en underagent granskar Codex eller Cursor. Byggaren slutgranskar fortfarande aldrig sitt eget i samma kontext.
+- **Oförändrat:** grön CI, DRIFT_JA för migrationer, C-listan till Tobias, och att Claude mergar och driftsätter Zeus och Mingle. Claude får fortfarande granska när det behövs.
+
 ## Ändring 2026-11-21: alla arbetar med Zeus, Claude fördelar
 
 Tobias 2026-11-21: "alla skall jobba med zeus, du, codex och cursor [...] men du styr arbetsfördelningen" och "Claude arbetsfördelar inte bara utan kodar också" (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Avsnittet går före 2026-11-19 och 2026-11-20 där de krockar.
