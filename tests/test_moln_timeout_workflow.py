@@ -44,7 +44,7 @@ class MolnTimeoutWorkflow(unittest.TestCase):
 
     def test_validering_avvisar_over_tak(self):
         self.assertIn("TARGET_TIMEOUT_MIN", self.src)
-        self.assertRegex(self.src, r"TARGET_TIMEOUT_MIN\s*>\s*215|215\s*\)")
+        self.assertRegex(self.src, r"TARGET_TIMEOUT_MIN\s*(?:>\s*215|215\s*\))")
 
 
 if __name__ == "__main__":
