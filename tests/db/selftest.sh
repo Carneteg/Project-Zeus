@@ -308,6 +308,7 @@ m339=""
 m340=""
 m341=""
 m342=""
+m344=""
 m348=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -381,6 +382,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 342 prövas sist, i en kastbar kopia av den färdiga kedjan där provet först lägger 315
   # (tests/db/moln_lasordning_342.sh).
   if [ "$(basename "$f")" = "342_moln_lasordning.sql" ]; then m342="$f"; continue; fi
+  # 344 (registrets kolumner som text) kräver 341 och prövas med den i en kastbar kopia (tests/db/giltighet_344.sh).
+  if [ "$(basename "$f")" = "344_giltighet_text.sql" ]; then m344="$f"; continue; fi
   # 348 (nattprovens fixturer för 335 och 261) ersätter 333:s och 335:s självtester, som skjuts upp ovan; den prövas sist,
   # i en kastbar kopia av den färdiga kedjan där provet lägger driftens migrationer (tests/db/nattprov_348.sh).
   if [ "$(basename "$f")" = "348_nattprov_fixturer_335_261.sql" ]; then m348="$f"; continue; fi
@@ -2283,6 +2286,12 @@ elif ! sh "$DIR/halsa_341.sh" "$DB" "$m299" "$m319" "$m320" "$m322"; then echo "
 # nattpasset om 322 finns, återställningen, återställningen igen och 342 igen (tests/db/moln_lasordning_342.sh).
 if [ -z "$m342" ]; then echo "342 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/moln_lasordning_342.sh" "$DB"; then echo "prov 342 misslyckades" >&2; fail=1; fi
+# 344: registret zeus_fraga_giltighet med text i stället för regprocedure (advisors unsupported_reg_types efter 341). I
+# en kastbar kopia med 341: självtesten 5/5 och 15/15, inga reg*-kolumner, 344 två gånger, svepet, torrkörningens
+# mönster, mutationer, nattpasset och återställningen till exakt 341:s läge (tests/db/giltighet_344.sh).
+if [ -z "$m344" ]; then echo "344 saknas i kedjan" >&2; fail=1
+elif [ -z "$m299" ] || [ -z "$m319" ] || [ -z "$m320" ] || [ -z "$m322" ]; then echo "299, 319, 320 eller 322 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/giltighet_344.sh" "$DB" "$m299" "$m319" "$m320" "$m322"; then echo "prov 344 misslyckades" >&2; fail=1; fi
 # 348: nattprovens fixturer för 335 och 261 (rött i drift 2026-11-21). I en kastbar kopia av den färdiga kedjan med 303,
 # 319, 325, 326, 328, 330, 332, 333, 335, 336, 339 och 340: driftens källor, driftens läge (335 del 7-16, 261 del 13 och 269
 # röda före 348), stopp vid okänd källa och ändrad ACL, torrkörningens mönster två gånger, 348 två gånger med 335 18/18,

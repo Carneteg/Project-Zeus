@@ -30,7 +30,8 @@ Fyra lägen, ett per jobb:
      a/b/c/d" i dess driftordning), och bara om inget är registrerat reservvärdet i koden (se baslinje).
   För varje migration, i ordning; första fel stoppar och inget mer ändras:
   3. migrationen finns inte redan i drift (list_migrations), och anger driftordningen "Advisors väntas bli a/b/c/d
-     från e/f/g/h" är advisors före just e/f/g/h (annars körs inget);
+     från e/f/g/h" är advisors före just e/f/g/h (annars körs inget); med "från e/f/g/h (+m övriga)" också exakt m
+     övriga, och "a/b/c/d (+n övriga)" godtas bara om n är högst övriga före;
   4. ett ja på drift_migration för NNN i beslutskön skrivs ut om det finns (läses, skrivs aldrig);
   5. torrkörning: begin, transaktionens id, markören, hela filen, självtesterna och ett avslutande raise, rollback.
      Är transaktionens id ett annat vid självtesterna har transaktionen brutits: ingen apply, STOPP-kvitto med
@@ -52,7 +53,8 @@ Fyra lägen, ett per jobb:
      (exakt FORSTA_SATSER_314) ger ärendet ddl:migration:314 hos 253:s vakt. Med 314 stoppar också noll loggrader
      när filen har schemaändringar (har_schemaandring: create, alter eller drop på toppnivå;
      varje drop räknas, även på zeus_ddl_logg, eftersom vakten loggar varje drop);
- 10. advisors mot förväntat läge (oförändrat, eller vad driftordningen anger: "Advisors väntas bli a/b/c/d");
+ 10. advisors mot förväntat läge (oförändrat, eller vad driftordningen anger: "Advisors väntas bli a/b/c/d"); övriga
+     oförändrade, utom när driftordningen anger "a/b/c/d (+n övriga)": då exakt n (bara en minskning);
  11. väntande larm efter körningen listas.
 
 --kvitto-skriv (jobbet bygg, ingen hemlighet, ingen token): kvittot, STATUS.json (NNN till i_drift),
@@ -124,8 +126,12 @@ BASLINJE_RESERV = (13, 0, 137, 1)
 ADVISORS_I_DRIFT = re.compile(r"\bAdvisors\s+([0-9]+)/([0-9]+)/([0-9]+)/([0-9]+)", re.I)
 # Driftordningen för ett nummer under ej_i_drift: "Advisors väntas bli a/b/c/d", gärna med "från e/f/g/h". Med
 # "från" prövas läget före innan något körs, så att en körning i fel ordning stoppar före apply och inte efter.
-ADVISORS_VANTAS = re.compile(r"Advisors väntas bli ([0-9]+)/([0-9]+)/([0-9]+)/([0-9]+)"
-                             r"(?: från ([0-9]+)/([0-9]+)/([0-9]+)/([0-9]+))?", re.I)
+# Övriga lints (femte hinken) följer annars läget före. En migration som tar bort övriga anger det smalt:
+# "Advisors väntas bli a/b/c/d (+n övriga) från e/f/g/h (+m övriga)" (344: "25/0/162/1 (+0 övriga) från 25/0/162/1
+# (+2 övriga)"). Bara en minskning godtas: n högst läget före, och med "(+m övriga)" efter "från" ska läget före vara
+# exakt m. Efter körningen ska övriga vara exakt n.
+ADVISORS_VANTAS = re.compile(r"Advisors väntas bli ([0-9]+)/([0-9]+)/([0-9]+)/([0-9]+)(?: \(\+([0-9]+) övriga\))?"
+                             r"(?: från ([0-9]+)/([0-9]+)/([0-9]+)/([0-9]+)(?: \(\+([0-9]+) övriga\))?)?", re.I)
 DESTRUKTIV = re.compile(r"\b(drop|delete|truncate)\b", re.I)
 SJALVTEST = re.compile(r"\bcreate\s+(?:or\s+replace\s+)?function\s+(?:public\.)?(zeus_selftest_[a-z0-9_]+)\s*\(\s*\)",
                        re.I)
@@ -1273,20 +1279,29 @@ def _vantas(nr, status):
 
 
 def forvantat_fore(nr, status):
-    """Läget före nr som driftordningen anger ("Advisors väntas bli a/b/c/d från e/f/g/h"), annars None."""
+    """Läget före nr som driftordningen anger ("Advisors väntas bli a/b/c/d från e/f/g/h"), annars None. Med
+    "från e/f/g/h (+m övriga)" fem värden, så att också övriga prövas före."""
     m = _vantas(nr, status)
-    if m and m.group(5) is not None:
-        return tuple(int(x) for x in m.groups()[4:])
+    if m and m.group(6) is not None:
+        fran = tuple(int(x) for x in m.group(6, 7, 8, 9))
+        return fran + (int(m.group(10)),) if m.group(10) is not None else fran
     return None
 
 
 def forvantat_efter(nr, fore, status):
     """Vad advisors ska visa efter nr: driftordningens "Advisors väntas bli a/b/c/d", annars oförändrat.
-    Övriga lints (femte hinken) får aldrig ändras."""
+    Övriga lints (femte hinken) följer läget före. Enda undantaget: driftordningen anger "(+n övriga)" efter a/b/c/d,
+    och n är högst läget före; då ska övriga bli exakt n. En ökning stoppar (Stopp), före apply när en() frågar."""
     m = _vantas(nr, status)
-    if m:
-        return tuple(int(x) for x in m.groups()[:4]) + (fore[4],)
-    return tuple(fore)
+    if not m:
+        return tuple(fore)
+    ovriga = fore[4]
+    if m.group(5) is not None:
+        ovriga = int(m.group(5))
+        if ovriga > fore[4]:
+            raise Stopp("driftordningen för %s anger %d övriga advisors efter, fler än %d före; övriga får bara minska"
+                        % (nr, ovriga, fore[4]))
+    return tuple(int(x) for x in m.group(1, 2, 3, 4)) + (ovriga,)
 
 
 # ---------------------------------------------------------------- läsningar i drift (bara select)
@@ -1539,9 +1554,10 @@ class Korning:
         if any(str(m.get("name", "")).startswith(nr + "_") for m in self.sb.migrationer()):
             raise Stopp("%s finns redan i drift (list_migrations); inget körs" % nr)
         fran = forvantat_fore(nr, status)
-        if fran is not None and tuple(fore[:4]) != fran:
+        if fran is not None and tuple(fore[:len(fran)]) != fran:
             raise Stopp("advisors före %s är %s, driftordningen väntar %s före; inget körs" % (
                 nr, hinkar_text(fore), hinkar_text(fran)))
+        forvantat_efter(nr, fore, status)  # en ökning av övriga stoppar här, före apply
         arenden = har_arenden(self.sb)
         ja = agarens_ja(self.sb, nr)
         ja_id = ja[0].get("id") if ja else None

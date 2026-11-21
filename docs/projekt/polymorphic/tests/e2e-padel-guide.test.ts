@@ -191,6 +191,20 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
       }),
     });
     assert.equal(okRes.status, 200);
+    const okBody = (await okRes.json()) as {
+      node?: { properties?: Record<string, unknown> };
+      bridgeResults?: Array<{ badge?: string; simulated?: boolean }>;
+    };
+    assert.equal(okBody.node?.properties?.prop_status, "Confirmed");
+    assert.equal(okBody.node?.properties?.prop_notify, true);
+    assert.ok(
+      (okBody.bridgeResults?.length ?? 0) >= 1,
+      "STATE_TRANSITION pulse emits Fortnox mock",
+    );
+    assert.ok(
+      okBody.bridgeResults?.some((b) => b.simulated === true),
+      "simulated badge",
+    );
   });
 
   it("5. Delta-Patch förhandsvisas, verkställs och triggar Fabric Auto-Mock", async () => {
