@@ -1990,6 +1990,29 @@ class Workflow(unittest.TestCase):
         self.assertEqual(d[True]["workflow_dispatch"]["inputs"]["migration"]["type"], "string")
 
 
+class KlassarensTempkatalog(unittest.TestCase):
+    """Klassarens tempkatalog lever med processen och städas när den avslutas."""
+
+    def test_katalogen_finns_under_korningen_och_ar_borta_efter_processen(self):
+        import subprocess
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True,
+                              text=True, check=True).stdout.strip()
+        kod = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]);"
+               "from scripts import zeus_drift_godkand as z;"
+               "m = z.klassare_for(Path(sys.argv[1]), sys.argv[2]);"
+               "k = Path(m.__file__).resolve().parents[1];"
+               "assert k.name.startswith('zeus-klassare-') and k.is_dir(), k;"
+               "assert z.klassare_for(Path(sys.argv[1]), sys.argv[2]) is m;"
+               "assert k.is_dir();"
+               "print(k)")
+        r = subprocess.run([sys.executable, "-c", kod, str(ROOT), head], capture_output=True,
+                           text=True, timeout=120)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        katalog = Path(r.stdout.strip().splitlines()[-1])
+        self.assertTrue(katalog.name.startswith("zeus-klassare-"))
+        self.assertFalse(katalog.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
 

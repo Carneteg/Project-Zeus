@@ -72,6 +72,7 @@ Nyckeln läses bara ur miljön, skickas bara i Authorization-huvudet till api.su
 SQL-fel skrivs aldrig ordagrant (sakert_fel), och självtesternas svar bär bara räkneverk (_rakneverk).
 """
 import argparse
+import atexit
 import base64
 import datetime
 import hashlib
@@ -80,6 +81,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import stat
 import subprocess
 import sys
@@ -933,6 +935,8 @@ def klassare_for(rot, forald):
     except Stopp:
         raise Stopp("klassaren finns inte i %s" % forald[:7]) from None
     katalog = Path(tempfile.mkdtemp(prefix="zeus-klassare-"))
+    # _KLASSARE behöver katalogen så länge processen lever; städa först vid processens slut.
+    atexit.register(shutil.rmtree, katalog, ignore_errors=True)
     (katalog / "scripts").mkdir()
     (katalog / MIGRATIONSKATALOG).mkdir(parents=True)
     fil = katalog / "scripts" / ("drift_klassa_%s.py" % forald[:12])

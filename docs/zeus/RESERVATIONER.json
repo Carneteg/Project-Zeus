@@ -714,6 +714,16 @@
       "pr": 968
     },
     {
+      "id": "driftrapport-per-pr-20261121",
+      "vad": "Driftrapporten (scripts/pr_drift_report.py) behandlar vid pull_request_target bara händelsens egen PR (GITHUB_EVENT_PATH, fail-closed) och hoppar över edited utan basändring, så att GITHUB_TOKEN inte tar slut (403 i publish/rapportera/kvitto sedan 2026-11-21). workflow_run och workflow_dispatch går fortfarande igenom alla öppna PR. Workflowet ändras inte.",
+      "kedjesteg": "undantag (drift / API-gräns för GITHUB_TOKEN)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "Byggd lokalt på grenen, ingen PR ännu. Skrivområdet: scripts/pr_drift_report.py, tests/test_pr_drift_report.py, scripts/zeus_drift_godkand.py och tests/test_zeus_drift_godkand.py (klassarens tempkatalog städas vid processens slut; 1554 kvarlämnade zeus-klassare-* fyllde /tmp) och den här filen. Återstår: granskning på exakt slutversion, grön CI, merge.",
+      "gren": "claude/driftrapport-per-pr",
+      "pr": null
+    },
+    {
       "id": "polymorphic-e2e-launcher-20261121",
       "vad": "Guide §9: e2e boots createPolymorphicServer + tests/e2e-padel-demo.test.ts filkarta. Ingen Zeus-Supabase-drift.",
       "kedjesteg": "undantag (ägarbeslut / Polymorphic CURSOR_MASTER_BUILD_GUIDE §9)",
