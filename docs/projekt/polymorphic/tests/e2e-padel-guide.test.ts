@@ -45,8 +45,12 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
       dataDir: dir,
       fixture: "padel",
     });
-    await new Promise<void>((resolve) => {
-      api.server.listen(0, "127.0.0.1", () => resolve());
+    await new Promise<void>((resolve, reject) => {
+      api.server.once("error", reject);
+      api.server.listen(0, "127.0.0.1", () => {
+        api.server.off("error", reject);
+        resolve();
+      });
     });
     const port = (api.server.address() as AddressInfo).port;
     baseUrl = `http://127.0.0.1:${port}`;
@@ -61,8 +65,12 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
       dataDir: dir2,
       fixture: "empty",
     });
-    await new Promise<void>((resolve) => {
-      api2.server.listen(0, "127.0.0.1", () => resolve());
+    await new Promise<void>((resolve, reject) => {
+      api2.server.once("error", reject);
+      api2.server.listen(0, "127.0.0.1", () => {
+        api2.server.off("error", reject);
+        resolve();
+      });
     });
     emptyBase = `http://127.0.0.1:${(api2.server.address() as AddressInfo).port}`;
     closeEmpty = () =>
