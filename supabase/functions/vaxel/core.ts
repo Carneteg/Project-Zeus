@@ -1078,13 +1078,18 @@ export function fromOpenAIResponses(data: Record<string, unknown>): { content: B
   for (const item of (data.output ?? []) as Record<string, unknown>[]) {
     const typ = String(item.type ?? "");
     if (typ === "message") {
-      const parts = Array.isArray(item.content) ? item.content as Block[] : [];
-      const texts: string[] = [];
-      for (const p of parts) {
-        if (p.type === "output_text" || p.type === "text") texts.push(String(p.text ?? ""));
+      // Officiellt är content en array av delar; vissa svar/mockar kan ge en sträng.
+      if (typeof item.content === "string") {
+        if (item.content) content.push({ type: "text", text: item.content });
+      } else {
+        const parts = Array.isArray(item.content) ? item.content as Block[] : [];
+        const texts: string[] = [];
+        for (const p of parts) {
+          if (p.type === "output_text" || p.type === "text") texts.push(String(p.text ?? ""));
+        }
+        const text = texts.join("");
+        if (text) content.push({ type: "text", text });
       }
-      const text = texts.join("");
-      if (text) content.push({ type: "text", text });
     } else if (typ === "function_call") {
       sawTool = true;
       let input: unknown = {};

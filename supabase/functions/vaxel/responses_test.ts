@@ -110,6 +110,17 @@ Deno.test("3a: fromOpenAIResponses mappar output_text, function_call och usage",
   assertEquals(s.usage, { input_tokens: 36, output_tokens: 12, cache_read_input_tokens: 4 });
 });
 
+Deno.test("3a: fromOpenAIResponses tål content som sträng och null input_tokens_details", () => {
+  const s = fromOpenAIResponses({
+    status: "completed",
+    output: [{ type: "message", role: "assistant", content: "hej" }],
+    usage: { input_tokens: 3, output_tokens: 1, input_tokens_details: null },
+  });
+  assertEquals(s.content, [{ type: "text", text: "hej" }]);
+  assertEquals(s.stop_reason, "end_turn");
+  assertEquals(s.usage, { input_tokens: 3, output_tokens: 1 });
+});
+
 Deno.test("3a: routningsdata (kontrollprov): klassa/koda-liten/koda-stor får openai/gpt-6.1-sol via Responses", () => {
   // Speglar hälsans mål (341): minst två familjer. Anthropic finns; OpenAI sol blir anropbar när verktyg
   // går via Responses. Chat Completions-vägen fortsätter hoppa över sol med verktyg.

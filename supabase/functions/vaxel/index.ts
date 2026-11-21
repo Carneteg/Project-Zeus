@@ -858,13 +858,9 @@ Deno.serve(async (req: Request) => {
           throw new Error("usage_missing");
         }
         if (usedResponses) {
-          const details = raw.input_tokens_details;
-          const cached = details === undefined
-            ? 0
-            : details && typeof details === "object"
-            ? ((details as Record<string, unknown>).cached_tokens ?? 0)
-            : null;
-          if (!token(cached) || (cached as number) > (raw.input_tokens as number)) {
+          // null/undefined details = ingen cacheinfo (0), inte usage_missing (Gemini på #991).
+          const cached = (raw.input_tokens_details as Record<string, unknown> | null | undefined)?.cached_tokens ?? 0;
+          if (!token(cached) || cached > (raw.input_tokens as number)) {
             throw new Error("usage_missing");
           }
           if (raw.total_tokens !== undefined && !token(raw.total_tokens)) throw new Error("usage_missing");
