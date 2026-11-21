@@ -699,9 +699,9 @@
       "kedjesteg": "undantag (Byggkö-sync)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #967 öppen (rebase efter #970 / 675fbd64). Anmält: docs/projekt/polymorphic/README.md och docs/zeus/RESERVATIONER.json. Väntar ny fristående GODKÄNN på Exact efter tip-flytt.",
+      "lage": "PR #980 öppen (replacement för stängd #967; rebase efter #970 / 675fbd64). Anmält: docs/projekt/polymorphic/README.md och docs/zeus/RESERVATIONER.json. Väntar ny fristående GODKÄNN på Exact efter tip-flytt.",
       "gren": "cursor/polymorphic-byggko-xray-done-f85c",
-      "pr": 967
+      "pr": 980
     },
     {
       "id": "polymorphic-vault-harden-20261121",
