@@ -779,9 +779,9 @@
       "kedjesteg": "undantag (Byggkö-sync)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR öppnas på cursor/polymorphic-byggko-ssrf-done-092a.",
+      "lage": "PR #986. Anmält: README + RESERVATIONER.",
       "gren": "cursor/polymorphic-byggko-ssrf-done-092a",
-      "pr": null
+      "pr": 986
     }
   ]
 }
