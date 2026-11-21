@@ -54,7 +54,7 @@ ett flöde i Kommandobryggan, inte i beslutskön.
 - en oberoende granskare har sagt GODKÄNN på den head. Från 2026-11-21 19:30 (Tobias, kanon, se [ROLLER.md](ROLLER.md) och [AGARBESLUT.md](AGARBESLUT.md); ersätter kraven på motpart och annan leverantör från 2026-11-17 och 15:28):
   - varje part (Claude, Codex, Cursor, Kimi) granskar sitt arbete med en fristående underagent från samma leverantör. Underagenten saknar byggarens kontext, granskar exakt slutversion (sha), ändrar inget och skriver GODKÄNN, GODKÄNN EFTER RÄTTNING eller UNDERKÄNN som kommentar på PR:en, med modell och leverantör. Claude granskar inte andras arbete;
   - för BK-C och C-listan: underagentens GODKÄNN plus Geminis granskning (Gemini Code Assist) på samma head, med Geminis fynd om säkerhet, pengar och dataförlust åtgärdade. Tobias mergar C-listan om han inte säger "NNN du mergar";
-- ingen part väntar: medan CI, granskning, Gemini, merge eller drift pågår påbörjar parten nästa uppdrag med sig själv som byggare i [RESERVATIONER.json](RESERVATIONER.json), och Claude håller minst 2 uppdrag i kö per part utöver det pågående, med Zeus först;
+- ingen part väntar: medan CI, granskning, Gemini, merge eller drift pågår påbörjar parten nästa uppdrag med sig själv som byggare i [RESERVATIONER.json](RESERVATIONER.json), och Claude håller uppdrag i kö per part, med Zeus först (*Claudes tolkning, som Tobias kan ändra:* minst 2 utöver det pågående);
 - ingen skyddsregel (F36) har slagit till;
 - ingen fil i C-listan är ändrad;
 - Cursor mergar aldrig Zeus-, Mingle- eller C-liste-PR:er och driftsätter aldrig.

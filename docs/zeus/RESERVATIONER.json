@@ -786,7 +786,7 @@
       "vad": "Växeln spår 2 (M1–M3): minst två valbara modellfamiljer per klass, för hälsoärendena \"för få familjer\" (klassa, koda-liten, koda-stor). Responses-adaptern för gpt-6.1-sol, routningsdata och kontrollprov i Deno-proven. Ingen publicering och ingen drift: Claude publicerar Växeln från main efter granskning.",
       "kedjesteg": "M1–M3 (spår 2) och steg 3a i utredningen 2026-11-20",
       "byggare": "cursor",
-      "granskare": "claude eller fristående granskare från en annan leverantör",
+      "granskare": "egen underagent (samma leverantör) + Gemini för C-listan (kanon 2026-11-21 19:30)",
       "lage": "PR #991: Responses-adapter (gpt-6.1-sol/astra/terra) + Deno-kontrollprov. OPENAI_CHAT_VERKTYG/266 oförändrad (paritet). Ranking/hälsa kräver Claudes uppföljningsmigration för verktygskompatibel. Anmält: supabase/functions/vaxel/** och en lektionsrad i docs/LESSONS.md.",
       "gren": "cursor/vaxel-familjer-934a",
       "pr": 991
@@ -887,7 +887,7 @@
       "kedjesteg": "M1–M3 (spår 2)",
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
-      "lage": "Köat 2026-11-21 (kanon 19:30). Anmält skrivområde: supabase/functions/vaxel/** och tests/vaxel*.",
+      "lage": "Köat 2026-11-21 (kanon 19:30). Anmält skrivområde: supabase/functions/vaxel/** och tests/vaxel*. Börjar efter att vaxel-991-L-rattning-20261121 är mergad (samma skrivområde).",
       "gren": "cursor/vaxel-koda-liten",
       "pr": null
     },
@@ -907,7 +907,7 @@
       "kedjesteg": "K4 (molnets leveranssteg)",
       "byggare": "claude",
       "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
-      "lage": "Köat 2026-11-21 (kanon 19:30). Migrationsnummer 349 reserverat under migrationer. Kräver DRIFT_JA enligt DRIFT.md.",
+      "lage": "Köat 2026-11-21 (kanon 19:30). Migrationsnummer 349 reserverat under migrationer. Kräver DRIFT_JA enligt DRIFT.md. Får driftsättas först när #1002 (indata timeout_min i zeus-project-build.yml) är mergad.",
       "gren": "claude/moln-dispatch-timeout",
       "pr": null
     },
