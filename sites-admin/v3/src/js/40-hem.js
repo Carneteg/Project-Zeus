@@ -63,10 +63,7 @@ async function vyHem(){
  const lasInomTid=p=>Promise.race([tidsgrans,p]);
  const valfri=p=>lasInomTid(p).catch(()=>null);
  const lasa=fn=>las(()=>lasInomTid(fn()));
- const otillganglig={fel:tidsfel.message};
- const lev=lasInomTid(lasHemLeverans()).catch(()=>Object.fromEntries(
-  ['katalog','scheman','nodstopp','aktiva','bestallning','tidslogg','vecka'].map(k=>[k,otillganglig])
- ));
+ const lev=lasHemLeverans(lasa);
  const nu=Date.now();
  const senaste=new Date(nu-7*24*60*60*1000).toISOString();
  const levererade=lasa(()=>lasVy('zeus_bestallning_status',UTV_V3.bestallning,q=>q.eq('status','levererad').gte('updated_at',senaste).order('updated_at',{ascending:false})));
