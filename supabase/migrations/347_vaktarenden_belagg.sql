@@ -37,7 +37,12 @@
 --    Ett ärende med belägg stängs (status stangd) med zeus_arende_uppdatera; orsaken och belägget står i utfall, och
 --    hela belägget loggas i agent_events (vaktarende_stangt). Ett fel på ett ärende loggas (vaktarende_fel) och
 --    stoppar inte de andra. Nödstoppet stoppar svepet. Nya ärenden av samma slag stängs av samma svep.
--- 3. zeus_selftest_vaktarenden_347 (9 delar), rullas tillbaka.
+-- 3. Vyn zeus_vaktarende_stangda_vecka (Tobias 2026-11-21: "Alla 85, med veckosummering (Rekommenderas)"): de senaste
+--    sju dygnens automatiska stängningar, en rad per stängning: pr, kalla, signatur, stangd_at, c_listad (fil i
+--    C-listan enligt mergevakten), granskning_fynd (Cockpits granskning säger fynd) och belagg. Också C-listade PR:er
+--    och PR:er med granskningsfynd stängs på mergad och gröna kontroller; vyn räknar upp dem för veckosummeringen.
+--    Läses som 341:s vy zeus_halsa: bara service_role (och ägaren postgres), aldrig anon eller authenticated.
+-- 4. zeus_selftest_vaktarenden_347 (9 delar), rullas tillbaka.
 --
 -- Eget cron-jobb och inte inbakat i 341:s zeus_halsa_kor: då ersätts ingen befintlig funktion (ingen källkontroll att
 -- hålla i takt med 343 och 344, som rör hälsan), ett fel här kan inte stoppa hälsosvepet, och återställningen är att ta
@@ -45,7 +50,8 @@
 --
 -- Rör inga befintliga funktioner eller tabeller: inte vakterna (zeus_merge_vakt, zeus_ddl_vakt, 314:s kontroll), inte
 -- 284:s undantag, inte Cockpit och inte hälsan. Migrationen ändrar inga rader; svepet gör det, första gången minut 49.
--- Rättigheter: ingen API-roll (anon, authenticated, service_role) får köra något av det nya.
+-- Rättigheter: ingen API-roll (anon, authenticated, service_role) får köra någon av funktionerna. Vyn läses bara av
+-- service_role, som 341:s zeus_halsa; anon och authenticated får ingenting.
 -- Kräver 217, 253, 261, 277 och 314. Återställning: supabase/rollback/347_vaktarenden_belagg.sql.
 -- Prov: tests/db/vaktarenden_347.sh (i tests/db/selftest.sh) och tests/test_migration_347.py.
 
@@ -251,6 +257,22 @@ begin
 end $$;
 revoke all on function public.zeus_vaktarende_svep(int) from public, anon, authenticated, service_role;
 
+-- ================================================================ 3. veckosummeringen
+-- En rad per automatisk stängning de senaste sju dygnen, ur svepets egna loggrader (agent_events vaktarende_stangt)
+-- och ärendet. För veckorapporten och Kommandobryggan; bara service_role läser (som zeus_halsa i 341).
+create or replace view public.zeus_vaktarende_stangda_vecka as
+select a.pr_nummer as pr, a.kalla, a.signatur, a.stangd_at,
+       coalesce(e.data #> '{belagg,c_lista}' = 'true'::jsonb, false) as c_listad,
+       coalesce(e.data #>> '{belagg,granskning}' = 'fynd', false) as granskning_fynd,
+       e.data -> 'belagg' as belagg
+  from agent_events e
+  join zeus_arende a on a.id::text = e.data ->> 'arende'
+ where e.event_type = 'vaktarende_stangt' and e.created_at > now() - interval '7 days'
+   and a.status = 'stangd' and a.kalla in ('merge_vakt', 'ddl_vakt')
+ order by a.stangd_at desc, a.signatur;
+revoke all on public.zeus_vaktarende_stangda_vecka from public, anon, authenticated, service_role;
+grant select on public.zeus_vaktarende_stangda_vecka to service_role;
+
 -- Varje timme, minut 49: före hälsans svep (minut 53), så att regeln arende räknar det som återstår.
 do $cron347$
 begin
@@ -260,7 +282,7 @@ begin
   end if;
 end $cron347$;
 
--- ================================================================ 3. självtestet
+-- ================================================================ 4. självtestet
 -- Varje del körs i en deltransaktion som alltid rullas tillbaka. Fixturerna har egna namn (PR 9993470–9993479,
 -- migration 997), så provet går också mot driftens data. Svepet i provet kan röra driftens ärenden; allt rullas tillbaka.
 create or replace function public.zeus_selftest_vaktarenden_347()
@@ -268,10 +290,10 @@ returns table (test text, ok boolean, detalj text)
 language plpgsql set search_path = public, pg_temp as $$
 declare
   namn text[] := array[
-    '1. rättigheter: ingen API-roll kör belägget, svepet eller självtestet, och jobbet zeus-vaktarende-svep finns där cron finns',
-    '2. merge med belägg: mergad med gröna kontroller på merge-commiten enligt Cockpits verifierade läsning stängs, med orsak och belägg i utfall och i agent_events',
+    '1. rättigheter: ingen API-roll kör belägget, svepet eller självtestet, veckovyn läses bara av service_role, och jobbet zeus-vaktarende-svep finns där cron finns',
+    '2. merge med belägg: mergad med gröna kontroller på merge-commiten enligt Cockpits verifierade läsning stängs, med orsak och belägg i utfall och i agent_events; veckovyn visar stängningen med c_listad och granskning_fynd i sju dygn',
     '3. merge utan belägg står kvar: ingen läsning, röda eller pågående kontroller, annan sha, falskt mergebevis, oläst källa, en senare läsning som inte är verifierad, en rapport med annan sha, en push utan PR',
-    '4. ddl med belägg: markören från zeus-drift-godkand på varje rad och posten i schema_migrations med samma nummer, nyckel, version och markörrad stänger ärendet',
+    '4. ddl med belägg: markören från zeus-drift-godkand på varje rad och posten i schema_migrations med samma nummer, nyckel, version och markörrad stänger ärendet, och veckovyn visar det',
     '5. ddl utan belägg står kvar: ingen markör, en rad utan markör, annat program, ingen post, annan run, annan version, markörraden inte först, två poster för numret, 314:s eget nej',
     '6. undantagen: ärenden hos ägaren, pågående ärenden, ärenden med en pågående utredning, ärenden som en order väntar på och andra källor rörs inte, också med belägg',
     '7. nödstoppet stoppar svepet, och en API-roll som inte är Zeus nekas',
@@ -320,6 +342,13 @@ begin
         fel[1] := coalesce(fel[1] || '; ', '') || v || ' kan köras av en API-roll';
       end if;
     end loop;
+    if has_table_privilege('anon', 'public.zeus_vaktarende_stangda_vecka', 'select')
+       or has_table_privilege('authenticated', 'public.zeus_vaktarende_stangda_vecka', 'select')
+       or has_table_privilege('public', 'public.zeus_vaktarende_stangda_vecka', 'select')
+       or not has_table_privilege('service_role', 'public.zeus_vaktarende_stangda_vecka', 'select')
+       or has_table_privilege('service_role', 'public.zeus_vaktarende_stangda_vecka', 'insert, update, delete') then
+      fel[1] := coalesce(fel[1] || '; ', '') || 'veckovyn har fel rättigheter';
+    end if;
     if to_regclass('cron.job') is not null then
       execute $q$select count(*) from cron.job where jobname = 'zeus-vaktarende-svep' and schedule = '49 * * * *' and active
                          and command like '%select zeus_vaktarende_svep()%'$q$ into n;
@@ -340,8 +369,20 @@ begin
     insert into zeus_merge_rapport (sha, pr_nummer, merged_by, kontrollerad_at, via_verkstallare, arende_id)
     values (s1, nr, 'Carneteg', now(), false, a);
     c := zeus_arende_oppna(jsonb_build_object('klass', 'info', 'kalla', 'cockpit_arbetslage', 'signatur', 'pr:' || nr,
-      'rubrik', 'Merge #' || nr || ': självtest 347', 'pr_nummer', nr, 'head_sha', h1, 'underlag', u_ok));
+      'rubrik', 'Merge #' || nr || ': självtest 347', 'pr_nummer', nr, 'head_sha', h1,
+      'underlag', u_ok || jsonb_build_object('granskning', 'fynd')));
     perform zeus_arende_uppdatera(c, 'lost', 'Merge verifierad (självtest 347).');
+    -- Ett mergeärende till, utan fil i C-listan och utan granskningsfynd.
+    a2 := zeus_arende_oppna(jsonb_build_object('klass', 'info', 'kalla', 'merge_vakt', 'signatur', 'merge:pr:' || (nr + 1),
+      'rubrik', 'Merge utan leveranskvitto: PR #' || (nr + 1), 'ansvarig', 'claude', 'pr_nummer', nr + 1, 'head_sha', s2,
+      'underlag', jsonb_build_object('c_lista', false, 'merged_by', 'Carneteg')));
+    insert into zeus_merge_rapport (sha, pr_nummer, merged_by, kontrollerad_at, via_verkstallare, arende_id)
+    values (s2, nr + 1, 'Carneteg', now(), false, a2);
+    perform zeus_arende_uppdatera(zeus_arende_oppna(jsonb_build_object('klass', 'info', 'kalla', 'cockpit_arbetslage',
+      'signatur', 'pr:' || (nr + 1), 'rubrik', 'Merge #' || (nr + 1) || ': självtest 347', 'pr_nummer', nr + 1, 'head_sha', h1,
+      'underlag', u_ok || jsonb_build_object('pr', nr + 1, 'merge_sha', s2,
+        'merge_identity', (u_ok -> 'merge_identity') || jsonb_build_object('pr', nr + 1, 'merge_sha', s2)))),
+      'lost', 'Merge verifierad (självtest 347).');
     b := zeus_vaktarende_belagg_347(a);
     r := zeus_vaktarende_svep(1000);
     if b is null or b ->> 'slag' <> 'merge_vakt' or b ->> 'merge_sha' <> s1 or b ->> 'cockpit_arende' <> c::text then
@@ -355,8 +396,25 @@ begin
              and e.data #>> '{belagg,merge_sha}' = s1 and e.data #>> '{belagg,merge_ci}' = 'gron'
              and e.data ->> 'signatur' = 'merge:pr:' || nr) <> 1 then
       fel[2] := 'stängningen loggades inte med belägget';
-    elsif (select x.status from zeus_arende x where x.id = c) <> 'lost' or (r #>> '{per_kalla,merge_vakt}')::int < 1 then
+    elsif (select x.status from zeus_arende x where x.id = c) <> 'lost' or (r #>> '{per_kalla,merge_vakt}')::int < 2 then
       fel[2] := 'Cockpits ärende ändrades eller räkningen är fel: ' || r::text;
+    elsif (select count(*) from zeus_vaktarende_stangda_vecka w where w.pr = nr and w.kalla = 'merge_vakt'
+             and w.signatur = 'merge:pr:' || nr and w.stangd_at is not null and w.c_listad and w.granskning_fynd
+             and w.belagg ->> 'merge_sha' = s1 and w.belagg ->> 'merge_ci' = 'gron') <> 1 then
+      fel[2] := 'veckovyn visar inte den C-listade stängningen med granskningsfynd';
+    elsif (select count(*) from zeus_vaktarende_stangda_vecka w where w.pr = nr + 1 and not w.c_listad and not w.granskning_fynd
+             and w.belagg ->> 'merge_sha' = s2) <> 1 then
+      fel[2] := 'veckovyn visar inte stängningen utan C-lista och fynd, eller märker den fel';
+    else
+      -- Sex dygn gammal syns, åtta dygn gammal syns inte.
+      update agent_events e set created_at = now() - interval '6 days'
+       where e.event_type = 'vaktarende_stangt' and e.data ->> 'arende' = a::text;
+      update agent_events e set created_at = now() - interval '8 days'
+       where e.event_type = 'vaktarende_stangt' and e.data ->> 'arende' = a2::text;
+      if (select count(*) from zeus_vaktarende_stangda_vecka w where w.pr = nr) <> 1
+         or (select count(*) from zeus_vaktarende_stangda_vecka w where w.pr = nr + 1) <> 0 then
+        fel[2] := 'veckovyn håller inte sju dygn';
+      end if;
     end if;
     raise exception '%', rulla;
   exception when others then if sqlerrm <> rulla then fel[2] := coalesce(fel[2], sqlerrm); end if;
@@ -484,6 +542,9 @@ begin
                  and e.data #>> '{belagg,post,idempotency_key}' = 'zeus-drift-godkand-' || mig || '-' || run) <> 1
               or (r #>> '{per_kalla,ddl_vakt}')::int < 1 then
           fel[4] := 'stängningen loggades inte med belägget: ' || r::text;
+        elsif (select count(*) from zeus_vaktarende_stangda_vecka w where w.kalla = 'ddl_vakt' and w.signatur = 'ddl:migration:' || mig
+                 and w.pr is null and not w.c_listad and not w.granskning_fynd and w.belagg ->> 'run' = run) <> 1 then
+          fel[4] := 'veckovyn visar inte ddl-stängningen';
         end if;
       else
         -- Posten i olika felaktiga former.
@@ -724,4 +785,13 @@ begin
       raise exception '347: % kan köras av en API-roll', v;
     end if;
   end loop;
+  if to_regclass('public.zeus_vaktarende_stangda_vecka') is null then
+    raise exception '347: veckovyn saknas efter installationen';
+  end if;
+  if has_table_privilege('anon', 'public.zeus_vaktarende_stangda_vecka', 'select')
+     or has_table_privilege('authenticated', 'public.zeus_vaktarende_stangda_vecka', 'select')
+     or has_table_privilege('public', 'public.zeus_vaktarende_stangda_vecka', 'select')
+     or not has_table_privilege('service_role', 'public.zeus_vaktarende_stangda_vecka', 'select') then
+    raise exception '347: veckovyn har fel rättigheter';
+  end if;
 end $efter347$;

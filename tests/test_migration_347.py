@@ -55,8 +55,8 @@ class Migration347(unittest.TestCase):
         self.assertEqual(z.forutsattningar("347", MIG, status), ["217", "253", "261", "277", "314"])
 
     def test_bara_nya_funktioner_och_inga_tabeller(self):
-        """347 skapar tre nya funktioner och inget annat: ingen befintlig funktion ersätts (ingen källkontroll behövs),
-        ingen tabell, vy, trigger, typ eller inställning."""
+        """347 skapar tre nya funktioner och en ny vy och inget annat: ingen befintlig funktion ersätts (ingen källkontroll
+        behövs), ingen tabell, trigger, typ eller inställning."""
         self.assertEqual(sorted(skapade(MIG, "function")), EGNA)
         for f in sorted((ROOT / "supabase/migrations").glob("[0-9][0-9][0-9]_*.sql")):
             if f.name == MIG_NAMN:
@@ -68,11 +68,12 @@ class Migration347(unittest.TestCase):
         for namn in ANDRAS_INTE:
             self.assertNotRegex(k, r"(?i)create or replace function (public\.)?%s\(" % namn)
         self.assertNotIn("pg_get_functiondef", MIG)
-        for slag in ("table", "view", "trigger", "type", "index", "policy", "schema", "event trigger"):
+        self.assertEqual(skapade(MIG, "view"), ["zeus_vaktarende_stangda_vecka"])
+        for slag in ("table", "trigger", "type", "index", "policy", "schema", "event trigger"):
             self.assertNotRegex(k, r"(?im)^\s*(create|alter|drop) (or replace )?%s\b" % slag, slag)
         self.assertNotRegex(k, r"(?i)\binsert into zeus_installningar\b")
-        # Installationen ändrar inga rader: på toppnivå står bara funktionerna, do-blocken och revoke.
-        self.assertNotRegex(k, r"(?im)^(insert|update|delete|truncate|alter|drop|grant|select|perform)\b")
+        # Installationen ändrar inga rader: på toppnivå står bara funktionerna, vyn, do-blocken, revoke och vyns grant.
+        self.assertNotRegex(k, r"(?im)^(insert|update|delete|truncate|alter|drop|perform)\b")
 
     def test_inga_modellanrop_agarfragor_eller_uppdrag(self):
         k = kod(DRIFT)
@@ -158,13 +159,33 @@ class Migration347(unittest.TestCase):
     def test_inga_rattigheter_till_api_roller(self):
         for sig in SIGNATURER:
             self.assertIn("revoke all on function %s from public, anon, authenticated, service_role;" % sig, MIG)
-        self.assertNotRegex(kod(MIG), r"(?im)^\s*grant\b")
-        self.assertNotRegex(kod(MIG), r"(?i)\bgrant (execute|select|all|usage)\b")
+        # Den enda rättigheten som ges: service_role läser veckovyn, som 341:s zeus_halsa. Aldrig anon eller authenticated.
+        self.assertEqual(re.findall(r"(?im)^\s*grant\b.*$", kod(MIG)),
+                         ["grant select on public.zeus_vaktarende_stangda_vecka to service_role;"])
+        self.assertIn("revoke all on public.zeus_vaktarende_stangda_vecka from public, anon, authenticated, service_role;", MIG)
+        m341 = (ROOT / "supabase/migrations/341_halsa_utan_modell.sql").read_text(encoding="utf-8")
+        self.assertIn("revoke all on zeus_halsa from public, anon, authenticated, service_role;\ngrant select on zeus_halsa to service_role;", m341)
         efter = MIG[MIG.index("do $efter347$"):]
         for roll in ("anon", "authenticated", "service_role", "public"):
             self.assertIn("has_function_privilege('%s', v, 'execute')" % roll, efter)
         for namn in ("zeus_vaktarende_belagg_347", "zeus_vaktarende_svep"):
             self.assertIn("security definer set search_path = public, pg_temp", kropp(namn).split(" as $$")[0])
+
+    def test_veckovyn(self):
+        """Tobias 2026-11-21: "Alla 85, med veckosummering (Rekommenderas)"."""
+        v = MIG[MIG.index("create or replace view public.zeus_vaktarende_stangda_vecka as"):MIG.index("revoke all on public.zeus_vaktarende_stangda_vecka")]
+        for rad in ("select a.pr_nummer as pr, a.kalla, a.signatur, a.stangd_at,",
+                    "coalesce(e.data #> '{belagg,c_lista}' = 'true'::jsonb, false) as c_listad,",
+                    "coalesce(e.data #>> '{belagg,granskning}' = 'fynd', false) as granskning_fynd,",
+                    "e.data -> 'belagg' as belagg",
+                    "where e.event_type = 'vaktarende_stangt' and e.created_at > now() - interval '7 days'"):
+            self.assertIn(rad, v)
+        self.assertIn("drop view if exists public.zeus_vaktarende_stangda_vecka;", ATER)
+        self.assertLess(ATER.index("drop view if exists"), ATER.index("drop function if exists public.zeus_vaktarende_svep"))
+        beslut = (ROOT / "docs/zeus/AGARBESLUT.md").read_text(encoding="utf-8")
+        self.assertIn("## 2026-11-21: 347", beslut)
+        self.assertIn('"Alla 85, med veckosummering (Rekommenderas)"', beslut)
+        self.assertIn('"Alla 85, med veckosummering (Rekommenderas)"', MIG)
 
     def test_torrkorningen_inga_regprocedure_literaler(self):
         """Torrkörningen kör självtestet två gånger i samma transaktion: inga parse-tid-literaler på egna objekt, och
@@ -216,7 +237,8 @@ class Migration347(unittest.TestCase):
         self.assertNotEqual("347" in status["ej_i_drift"], "347" in status["i_drift"])
         text = status["driftordning"]["347"]
         for ord_ in ("Kräver 217, 253, 261, 277 och 314", "tests/db/vaktarenden_347.sh", "supabase/rollback/347_vaktarenden_belagg.sql",
-                     "Advisors väntas oförändrade", "zeus-vaktarende-svep", "C-lista"):
+                     "Advisors väntas oförändrade", "zeus-vaktarende-svep", "C-lista", "zeus_vaktarende_stangda_vecka",
+                     "Alla 85, med veckosummering (Rekommenderas)"):
             self.assertIn(ord_, text)
         # Ingen ändrad advisor-prognos: texten får inte bära ett väntat värde som driftflödet skulle läsa.
         self.assertIsNone(z.ADVISORS_VANTAS.search(text))
@@ -238,7 +260,7 @@ class Migration347(unittest.TestCase):
         listor = re.findall(r'^ "([a-z_0-9]+)": \[', block, re.M)
         namn = re.search(r'^MUTATIONER="([^"]+)"$', PROV, re.M).group(1).split()
         self.assertEqual(sorted(namn), sorted([p[0] for p in par] + listor))
-        self.assertGreaterEqual(len(namn), 25)
+        self.assertGreaterEqual(len(namn), 35)
         fore_efterkontroll = MIG[:MIG.index("-- ================================================================ efterkontroll")]
         for p, gammal, ny in par:
             gammal = gammal.encode().decode("unicode_escape").encode("latin-1").decode("utf-8")
@@ -247,7 +269,7 @@ class Migration347(unittest.TestCase):
         for m in ("merge_utan_grona_kontroller", "merge_utan_verifierat", "merge_annan_sha", "merge_utan_identitet",
                   "ddl_en_rad_racker", "ddl_flera_poster", "ddl_utan_nyckel", "ddl_utan_version", "ddl_trots_314_nej",
                   "svep_stanger_utan_belagg", "svep_utan_nodstopp", "svep_tar_agarens", "svep_trots_utredning", "svep_utan_logg",
-                  "svep_for_service_role"):
+                  "svep_for_service_role", "vy_utan_sju_dygn", "vy_utan_c_listad", "vy_for_inloggade"):
             self.assertIn(m, namn)
         self.assertIn('[ "$fangade" = "$alla" ] || fel "alla mutationer fångades inte"', PROV)
         self.assertIn('[ "$t" = "torr:9/9 torr:9/9 " ] || fel "torrkörningens mönster', PROV)

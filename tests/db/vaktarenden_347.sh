@@ -9,7 +9,7 @@
 # 2. Reproduktionen (driftens läge 2026-11-21): #811 (mergad, gröna kontroller på merge-commiten, fil i C-listan) och
 #    migration 312 (markören från zeus-drift-godkand och posten i schema_migrations) stängs med orsak och belägg;
 #    #901 (röda kontroller på merge-commiten), #955 (kontrollerna körs), en push utan PR och en session utan markör
-#    står kvar; inga ägarfrågor; när Cockpit sedan läser #955 som grön stänger nästa svep den; ett svep till stänger
+#    står kvar; veckovyn räknar upp de två stängningarna (#811 som C-listad); inga ägarfrågor; när Cockpit sedan läser #955 som grön stänger nästa svep den; ett svep till stänger
 #    ingenting. Före 347 finns inget svep.
 # 3. Mutationer: varje försvagad variant (utan efterkontrollen) fångas av självtestet eller av reproduktionen.
 # 4. Torrkörningens mönster: 347 och självtestet två gånger i samma transaktion, som rullas tillbaka.
@@ -178,6 +178,12 @@ select 'repro loggat_med_belagg ' || case when (select count(*) from agent_event
   and (select r from r1) @> '{"stangda": 2, "per_kalla": {"merge_vakt": 1, "ddl_vakt": 1}, "fel": 0, "tak_natt": false}'::jsonb
   and not exists (select 1 from agent_events where event_type = 'vaktarende_fel')
   then 'ok' else 'FEL ' || (select r::text from r1) end;
+select 'repro veckovyn ' || case when (select count(*) from zeus_vaktarende_stangda_vecka) = 2
+  and exists (select 1 from zeus_vaktarende_stangda_vecka where pr = 811 and kalla = 'merge_vakt' and c_listad and not granskning_fynd
+                and stangd_at is not null and belagg ->> 'merge_sha' = 'f1e2d3c4b5a69788796a5b4c3d2e1f0011223344')
+  and exists (select 1 from zeus_vaktarende_stangda_vecka where pr is null and kalla = 'ddl_vakt' and signatur = 'ddl:migration:312'
+                and not c_listad and not granskning_fynd and belagg #>> '{post,name}' = '312_paus_lasordning')
+  then 'ok' else 'FEL ' || coalesce((select string_agg(signatur || ' ' || c_listad || ' ' || granskning_fynd, '; ') from zeus_vaktarende_stangda_vecka), 'tom') end;
 select 'repro inga_agarfragor ' || case when (select count(*) from zeus_agarbeslut) = (select fragor from fore)
   and (select count(*) from agent_tasks) = (select uppdrag from fore) then 'ok' else 'FEL nya frågor eller uppdrag' end;
 -- Cockpit läser #955 igen: kontrollerna på merge-commiten är gröna (som zeus_cockpit_rapportera_272 skriver ärendet).
@@ -193,7 +199,7 @@ select 'repro merge_955_stangs_nar_gron ' || case when (select status from zeus_
   then 'ok' else 'FEL ' || (select r::text from r2) || ' ' || (select r::text from r3) end;
 SQL
 }
-REPRO=9
+REPRO=10
 kopia "$DB" "${DB}_r"
 repro "${DB}_r" > "$TMP/repro.txt" 2>&1 || true
 slang "${DB}_r"
@@ -247,6 +253,10 @@ M = {
                     ("                                                      'orsak', 'belägg i databasen (347)', 'belagg', b, 'vakt', 347));", "                                                      'orsak', 'belägg i databasen (347)', 'belagg', b, 'vakt', 347) as x) y where false;")],
  "svep_utan_utfall": ("      perform zeus_arende_uppdatera(r.id, 'stangd', v_utfall, 'Ingen åtgärd: stängt med belägg av vaktärendesvepet (347).');", "      perform zeus_arende_uppdatera(r.id, 'stangd', 'Stängt (347).', 'Ingen åtgärd: stängt med belägg av vaktärendesvepet (347).');"),
  "svep_for_service_role": ("revoke all on function public.zeus_vaktarende_svep(int) from public, anon, authenticated, service_role;", "revoke all on function public.zeus_vaktarende_svep(int) from public, anon, authenticated; grant execute on function public.zeus_vaktarende_svep(int) to service_role;"),
+ "vy_utan_sju_dygn": (" where e.event_type = 'vaktarende_stangt' and e.created_at > now() - interval '7 days'\n", " where e.event_type = 'vaktarende_stangt'\n"),
+ "vy_utan_c_listad": ("       coalesce(e.data #> '{belagg,c_lista}' = 'true'::jsonb, false) as c_listad,", "       false as c_listad,"),
+ "vy_utan_granskningsfynd": ("       coalesce(e.data #>> '{belagg,granskning}' = 'fynd', false) as granskning_fynd,", "       false as granskning_fynd,"),
+ "vy_for_inloggade": ("grant select on public.zeus_vaktarende_stangda_vecka to service_role;", "grant select on public.zeus_vaktarende_stangda_vecka to service_role, authenticated;"),
  "belagg_for_inloggade": ("revoke all on function public.zeus_vaktarende_belagg_347(uuid) from public, anon, authenticated, service_role;", "revoke all on function public.zeus_vaktarende_belagg_347(uuid) from public, anon, service_role; grant execute on function public.zeus_vaktarende_belagg_347(uuid) to authenticated;"),
 }
 par = M[namn] if isinstance(M[namn], list) else [M[namn]]
@@ -255,7 +265,7 @@ for gammal, ny in par:
     s = s.replace(gammal, ny)
 open(dst, "w", encoding="utf-8").write(s)
 PY
-MUTATIONER="merge_utan_grona_kontroller merge_utan_verifierat merge_utan_kallor_ok merge_utan_mergad merge_oppet_cockpitarende merge_annan_sha merge_utan_identitet merge_aldsta_lasningen merge_utan_rapport merge_rapport_annan_sha ddl_en_rad_racker ddl_utan_rader ddl_flera_poster ddl_utan_nyckel ddl_utan_version ddl_utan_markorrad ddl_utan_namn ddl_trots_314_nej ddl_utan_markor_i_underlaget ddl_annat_program svep_stanger_utan_belagg svep_utan_nodstopp svep_utan_rollkontroll svep_tar_agarens svep_tar_pagaende svep_trots_utredning svep_utan_tak svep_utan_logg svep_utan_utfall svep_for_service_role belagg_for_inloggade"
+MUTATIONER="merge_utan_grona_kontroller merge_utan_verifierat merge_utan_kallor_ok merge_utan_mergad merge_oppet_cockpitarende merge_annan_sha merge_utan_identitet merge_aldsta_lasningen merge_utan_rapport merge_rapport_annan_sha ddl_en_rad_racker ddl_utan_rader ddl_flera_poster ddl_utan_nyckel ddl_utan_version ddl_utan_markorrad ddl_utan_namn ddl_trots_314_nej ddl_utan_markor_i_underlaget ddl_annat_program svep_stanger_utan_belagg svep_utan_nodstopp svep_utan_rollkontroll svep_tar_agarens svep_tar_pagaende svep_trots_utredning svep_utan_tak svep_utan_logg svep_utan_utfall svep_for_service_role belagg_for_inloggade vy_utan_sju_dygn vy_utan_c_listad vy_utan_granskningsfynd vy_for_inloggade"
 fangade=0; alla=0
 for m in $MUTATIONER; do
   alla=$((alla + 1))

@@ -1,4 +1,4 @@
--- Återställning av 347: cron-jobbet, svepet, belägget och självtestet tas bort. 347 ändrade inga befintliga funktioner
+-- Återställning av 347: cron-jobbet, veckovyn, svepet, belägget och självtestet tas bort. 347 ändrade inga befintliga funktioner
 -- eller tabeller, så inget annat behöver återställas. Ärenden som svepet hann stänga (utfall "Stängt med belägg (347,
 -- utan modell): …") står kvar som historik och öppnas inte igen, liksom raderna vaktarende_stangt i agent_events.
 -- Nya vaktärenden står sedan öppna som före 347. En andra körning ändrar ingenting.
@@ -13,6 +13,7 @@ begin
   end if;
 end $cron347r$;
 
+drop view if exists public.zeus_vaktarende_stangda_vecka;
 drop function if exists public.zeus_selftest_vaktarenden_347();
 drop function if exists public.zeus_vaktarende_svep(int);
 drop function if exists public.zeus_vaktarende_belagg_347(uuid);

@@ -221,6 +221,17 @@ Tid i svensk tid. Cursors merger av Polymorphic-PR:er gjorde gång på gång Cla
 | 15:50 | "klart, up to date är avmarkerat" | Gjort av Tobias. | – |
 | 16:20 | "Behåll 341, rätta med 344 (Rekommenderas)" (frågeformulär) | 341 installerades 15:53 (självtest 15/15) men stoppade efter apply på advisors: +2 RLS utan policy (privata tabeller, prognosmiss) och +2 unsupported_reg_types (regprocedure-kolumner i `zeus_fraga_giltighet`). 341 ligger kvar i drift, och kvittot registrerar advisors 25/0/162/1. Migration 344 byter kolumnerna till text och tar bort varningarna. | Drift-ja för 344 när den är granskad. |
 
+## 2026-11-21: 347
+
+Tid i svensk tid (CET), natten och morgonen 21 november. Raderna är förda från samordnarens logg över chatten och frågeformulären; den som granskar PR:en ställer dem mot Tobias egna ord enligt punkterna överst i filen.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 01:20 | "Ja på dessa" | Om listan 1–6 ur [planen](../plan/ANDA-TILL-ANDA-2026-11-17.md) 17/11: ja 333, #883 och dess merge, styrdokumenten för K1, mandattillägget för K3 och Mingles mandat, svaren på K2:s frågor och Stripe i skarpt läge. Allt utom svaren på K2-frågorna var redan klart: 333 i drift sedan 18/11, #883 mergad 17/11, K1 i #885 och #887, 334 i drift och Mingles mandat inlagt 20/11, och `stripe.livelage` redan sant i drift. Raden ger inget nytt drift- eller merge-ja. | – |
+| 01:22 | K2-svaren (frågeformulär): "Donation nu, licens sen (Rekommenderas)", "Stöd Mingle-sidan (Rekommenderas)", "Det gör den redan, finns över 100 pers på väntelistan" och "Tills vi har 200 på väntelistan men då slutar vi inte utan skalar. Att avbryta finns inte" | Svar på K2:s frågor 1, 2, 4 och 5 för Mingle (fråga 3, mandatet, var redan besvarad). Intäktsvägen är donation nu och licens senare, via stöd på Mingle-sidan. Sidan har redan en väntelista med över 100 personer, som ska bevaras när Zeus tar över publiceringen. Målet är 200 på väntelistan; därefter skalas projektet, det avbryts inte. | – |
+| 04:09 | "Vi behöver fortsätta bygga zeus. Fokus på det, så tar denne hand om mingle o nya ideer." | Läst snävt: Claude bygger Zeus plattform. Mingle och nya idéer hanteras av Zeus, inte av Claude för hand. Raden ändrar inga roller i [`ROLLER.md`](ROLLER.md) och ger inget mandat. | – |
+| 06:04 | "Alla 85, med veckosummering (Rekommenderas)" (frågeformulär) | Om migration 347: villkoret mergad och gröna obligatoriska kontroller på merge-commiten räcker för att svepet ska stänga ett mergeärende. Också de C-listade PR:erna och PR:erna med granskningsfynd stängs (85 av 89 vid läsningen 21/11), och de räknas upp i en veckosummering: vyn `zeus_vaktarende_stangda_vecka` i 347. Svaret är inget drift-ja och inget merge-ja för 347. | Drift-ja för 347 när den är granskad, bundet till filens sha256. |
+
 ## Öppet hos Tobias
 
 - Mingles mandattillägg återstår efter driftavstämningen för 334 i #902.
