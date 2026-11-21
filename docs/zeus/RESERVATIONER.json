@@ -699,7 +699,7 @@
       "kedjesteg": "undantag (Byggkö-sync)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #967 öppen (rebase efter #968). Anmält: docs/projekt/polymorphic/README.md och docs/zeus/RESERVATIONER.json. Väntar ny fristående GODKÄNN på Exact efter tip-flytt.",
+      "lage": "Stängd #967 (konflikt/inaktuell). Synk efter #972+#970 i cursor/polymorphic-tsconfig-byggko-66c0. IDEKO parkerad.",
       "gren": "cursor/polymorphic-byggko-xray-done-f85c",
       "pr": 967
     },
@@ -739,9 +739,19 @@
       "kedjesteg": "undantag (ägarbeslut / Polymorphic IDEKO 25 / CURSOR_MASTER_BUILD_GUIDE §6)",
       "byggare": "cursor",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "PR #970 (rebase efter #972). Anmält: docs/projekt/polymorphic/** + docs/zeus/RESERVATIONER.json.",
+      "lage": "Mergad #970 (675fbd64).",
       "gren": "cursor/polymorphic-drift-guard-427e",
       "pr": 970
+    },
+    {
+      "id": "polymorphic-tsconfig-byggko-20261121",
+      "vad": "Guide root tsconfig.json + build:server (tsc --noEmit); Byggkö sync efter #972+#970; parkera #967. Anmält: docs/projekt/polymorphic/**, docs/zeus/RESERVATIONER.json, docs/zeus/IDEKO.md (delad).",
+      "kedjesteg": "undantag (ägarbeslut / Polymorphic CURSOR_MASTER_BUILD_GUIDE §3)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR öppnas. Anmält: docs/projekt/polymorphic/** + RESERVATIONER + IDEKO.",
+      "gren": "cursor/polymorphic-tsconfig-byggko-66c0",
+      "pr": null
     }
   ]
 }

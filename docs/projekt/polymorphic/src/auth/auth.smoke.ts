@@ -240,7 +240,7 @@ function workspace(
     entityId: "ent_message",
   });
   assert(!aSeesB.allowed, "Kund A must not see Kund B message");
-  assert(aSeesB.code === "RELATION_REQUIRED", aSeesB.code);
+  assert(aSeesB.code === "RELATION_REQUIRED", String(aSeesB.code));
 
   // Bait: B's edge to a node A is not related to — still deny for A
   const bait = authorizeSingleNode(kundA, ws, {
