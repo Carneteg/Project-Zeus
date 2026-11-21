@@ -841,6 +841,16 @@
       "lage": "Mergad #989 (abab7323).",
       "gren": "cursor/polymorphic-fabric-dns-pin-092a",
       "pr": 989
+    },
+    {
+      "id": "polymorphic-dns-pin-kvito-20261121",
+      "vad": "Reservationskvitto: #989 mergad (abab7323); Byggkö Fabric-dns-pin gjort. Endast README + RESERVATIONER. Ingen kod-/Supabase-drift.",
+      "kedjesteg": "undantag (Byggkö-sync / reservationskvitto)",
+      "byggare": "cursor",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "lage": "PR öppnas. Anmält: docs/projekt/polymorphic/README.md + docs/zeus/RESERVATIONER.json.",
+      "gren": "cursor/polymorphic-dns-pin-kvito-092a",
+      "pr": null
     }
   ]
 }
