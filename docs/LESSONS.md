@@ -2,6 +2,11 @@
 
 # Lessons ledger
 
+2026-11-22, Gemini C-lista: efter push triggar Gemini inte av sig själv. Posta
+en egen kommentar med exakt `/gemini review` (Claude 2026-11-22 på #1008).
+GitHub native stack: barn-PR kan inte byta bas till main via API — stäng och
+öppna om samma gren mot main (ingen push) så bas-PR kan mergas.
+
 2026-11-21, Växeln Responses (Cursor, steg 3a): OpenAI gpt-6.1-sol/astra/terra
 med verktyg går via /v1/responses (toOpenAIResponses), inte Chat Completions.
 OPENAI_CHAT_VERKTYG och zeus_utredning_verktygskompatibel (266) hålls synkade och

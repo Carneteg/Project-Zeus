@@ -233,19 +233,18 @@ Deno.test("3a: failed/cancelled ger stop_reason error (M1)", () => {
   }).stop_reason, "error");
 });
 
-Deno.test("3a: routningsdata (kontrollprov): klassa/koda-liten/koda-stor får openai/gpt-6.1-sol via Responses", () => {
-  // Speglar hälsans mål (341): minst två familjer. Anthropic finns; OpenAI sol blir anropbar när verktyg
-  // går via Responses. Chat Completions-vägen fortsätter hoppa över sol med verktyg.
-  const klasser = ["klassa", "koda-liten", "koda-stor"] as const;
+Deno.test("3a: routningsdata (kontrollprov): klassa/koda-liten/koda-stor får openai/gpt-6.1-sol via Responses", async () => {
+  // Speglar hälsans mål (341). Fullt koda-liten-familjeprov: koda_liten_familjer_test.ts.
+  const { KODA_LITEN_ROUTING } = await import("./koda_liten_routing.ts");
+  const familjer = [...new Set(KODA_LITEN_ROUTING.map((r) => r.provider))];
+  assertEquals(familjer.length >= 2, true);
   const verktygReq = {
     messages: [{ role: "user", content: "Klassa detta." }],
     max_tokens: 50,
     tools: BYGG.tools,
     tool_choice: { type: "auto" },
   };
-  for (const _klass of klasser) {
-    const familjer = ["anthropic", "openai"];
-    assertEquals(familjer.length >= 2, true);
+  for (const _klass of ["klassa", "koda-liten", "koda-stor"] as const) {
     assert(needsOpenAIResponses("openai", "gpt-6.1-sol", verktygReq));
     assert("body" in toOpenAIResponses(verktygReq, "gpt-6.1-sol"));
     assert("orsak" in toOpenAIChat(verktygReq, "gpt-6.1-sol", "openai"));
