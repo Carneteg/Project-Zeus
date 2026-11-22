@@ -202,14 +202,24 @@
   },
   "uppdrag": [
     {
+      "id": "pr-1003",
+      "vad": "Kommandobryggan Hem: avgränsa projektpulsen till aktuell läsning",
+      "kedjesteg": "steg 5 i utredningen 20 november",
+      "byggare": "codex",
+      "granskare": "egen Codex-underagent och Gemini",
+      "lage": "Skrivområde: 40-hem.js, 59-puls.js, byggfilen och test_mission_control.py.",
+      "gren": "codex/kommandobryggan-hem-timeout",
+      "pr": 1003
+    },
+    {
       "id": "mingle-k2-903",
       "vad": "Rätta Mingles korta startunderlag (#903)",
       "kedjesteg": "K2",
       "byggare": "codex",
-      "granskare": "claude",
+      "granskare": "egen Codex-underagent och Gemini",
       "lage": "Anmälda filer: 345:s migration, återställning och SQL-prov, delade STATUS.json och tests/db/selftest.sh, Claudes tests/db/kort_startunderlag_332.sh och scripts/isolerat_prov.py samt protokollföring i AGARBESLUT.md.",
       "gren": "codex/mingle-k2-903",
-      "pr": null
+      "pr": 938
     },
     {
       "id": "pr-884",
