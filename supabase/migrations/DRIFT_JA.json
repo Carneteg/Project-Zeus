@@ -559,6 +559,13 @@
       "kalla": "Tobias i Claude Code-sessionen 2026-11-21 cirka 08:47 CET: \"drift ja 348\", och cirka 09:00 CET: \"348 du mergar\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-21: 348). Svar efter Claudes besked att 348 (nattprovens fixturer för 335 och 261) fått fristående Opus GODKÄNN på d01f471a och att drift-ja behövs bundet till SQL 73a696c4…; ja:t läses snävt och binds till den granskade filen (SQL 73a696c4…, återställning 526d4123…). Medelfyndet M1 (pausen i 261 del 9 bör bara gälla aktiva projekt) rättas inte i 348 utan i en senare migration, eftersom en ny sha skulle kräva ett nytt ja. Avgränsad till SQL 348 med nedanstående SHA256: zeus_selftest_kontrollprov_335 och zeus_selftest_incidenter_261 får egna fixturer i återrullade block; inga driftfunktioner ändras. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "73a696c4b68b308e9b0d789fec42da793610c33da1317616a0aad7cfea0f1dc4",
       "rollback_sha256": "526d4123d8812421da5fced5678fa73809d1ed47085b387ecbc05164e8cffa59"
+    },
+    "350": {
+      "datum": "2026-11-22",
+      "citat": "ja 350 a9a7e8e6",
+      "kalla": "Tobias meddelande i Claude Code-sessionen 2026-11-22 cirka 09:25 CET: \"\\\"ja 350 a9a7e8e6\\\" och \\\"1010 du mergar\\\".\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-22). Svar på Claudes fråga om drift-ja för 350 bundet till SQL a9a7e8e6… och återställningen 8b185a05…, efter fristående granskning (Claude-underagent, Opus) GODKÄNN EFTER RÄTTNING på 412667e7 (M lägesvyn, L 265 och blanktecken) och GODKÄNN på cde4d7bb (M införd som känd följd med uppdraget rokprov-lagevy-20261122), Gemini utan fynd. Avgränsad till SQL 350 med nedanstående SHA256: rökprovets sandlåda (zeus_rokprov_projekt(), 343) undantas från baslinjespärren i zeus_projekt_baslinje_godkand, zeus_byggplan_baslinje_guard och zeus_underlag_finns; alla andra projekt utan Proceed nekas som förut. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "a9a7e8e6c7ce1258d774f3af725cb14ad9cefcc43addb1ede1e978d518b6b7c5",
+      "rollback_sha256": "8b185a05c8c908e03b2250732341ca1303e906b629db4b9753d002ded895402e"
     }
   },
   "readback_environment_audit": {
