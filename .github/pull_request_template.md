@@ -16,7 +16,7 @@ Kedjesteg: K_/M_ eller undantag (säkerhet, pengar, dataförlust, rött i drift)
 
 ## Granskning
 
-<!-- Byggarens och granskarens modell och leverantör. Granskare (egen fristående underagent från samma leverantör, plus Gemini för C-listan och BK-C; kanon 2026-11-21 i AGENTS.md), exakt slutversion (sha) och utlåtande. -->
+<!-- Ange byggarens och den fristående underagentens modell, leverantör och utlåtande på exakt slutversion (sha). Följ gällande kanon i AGENTS.md. -->
 
 ## Verifiering
 

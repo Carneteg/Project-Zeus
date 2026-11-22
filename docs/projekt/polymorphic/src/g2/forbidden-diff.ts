@@ -4,6 +4,7 @@
  */
 import { createHash } from "node:crypto";
 import { G2_FIXTURES, type DogfoodFixture } from "./fixtures";
+import { demoAdminAuthHeaders } from "./http-session";
 
 export interface FixtureProbe {
   fixtureId: string;
@@ -52,9 +53,18 @@ export async function runForbiddenDiff(
   const forbidden: string[] = [];
   const probes: FixtureProbe[] = [];
 
+  let auth: Record<string, string> = {};
+  try {
+    auth = await demoAdminAuthHeaders(baseUrl);
+  } catch (e) {
+    return emptyFail(`demo-admin mint failed: ${String(e)}`);
+  }
+
   let manifestRes: Response;
   try {
-    manifestRes = await fetch(`${baseUrl}/workspaces/ws_demo/pcs/manifest`);
+    manifestRes = await fetch(`${baseUrl}/workspaces/ws_demo/pcs/manifest`, {
+      headers: auth,
+    });
   } catch (e) {
     return emptyFail(`pcs.manifest fetch failed: ${String(e)}`);
   }
@@ -76,7 +86,7 @@ export async function runForbiddenDiff(
     try {
       const r = await fetch(`${baseUrl}/workspaces/ws_demo/intent-sessions`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { ...auth, "content-type": "application/json" },
         body: JSON.stringify({
           requestId: `fdiff_${fix.id}_${Date.now()}`,
           input: fix.intentPrompt,

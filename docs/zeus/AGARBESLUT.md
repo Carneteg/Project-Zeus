@@ -1,6 +1,23 @@
 # Ägarbeslut
 
-Tobias beslut, med hans egna ord, så att de finns i repot och inte bara i chatten. En rad per beslut: datum och ungefärlig tid, hans ord ordagrant, vad beslutet betyder i praktiken och vad som återstår hos honom. Regeln står i [`AGENTS.md`](../../AGENTS.md), avsnittet "Gällande ordning från 2026-11-17": ett ja som bara finns i chatten förs in här senast i den PR som använder det.
+## 2026-11-22: driftgodkännande för 337
+
+Tobias i Codex-chatten: ”337 drift ja”. Godkännandet avser den mergade migrationen i #897 (`e3c29535`), med SQL SHA-256 `b3d4c5d85ec29cb705e7d3f7412a2f6c5cf8c2552849551fa1964b276d8ad92b` och återställning SHA-256 `0c16220d910337546d96c66f834b06869c250545429ab5749ea9f71581b4a174`. Posten i `DRIFT_JA.json` binder beslutet till filerna. Driftkvitto tillkommer efter körningen.
+
+## 2026-11-22: Codex och Cursor arbetar på Zeus
+
+Tobias i Codex-chatten:
+
+> jag tycker att vi ändrar kanon reglerna för vilka ai modeller som jobbar med det här.
+> Jag tänker att du och cursor är de som endast jobbar med Zeus för en period, tills jag säger till.
+>
+> Kimi och Google Gemini och Claude är därmed placerad på paus tills vidare.
+>
+> Du tar hand om planering men du kan följa och överta och redigera Claudes tidigare planering.
+
+Codex äger planering och samordning under perioden. Codex och Cursor granskas av sina egna fristående underagenter enligt gällande kanon.
+
+Tobias beslut, med hans egna ord, så att de finns i repot och inte bara i chatten. En rad per beslut: datum och ungefärlig tid, hans ord ordagrant, vad beslutet betyder i praktiken och vad som återstår hos honom. Regeln står i [`AGENTS.md`](../../AGENTS.md), avsnittet "Arbetsregler och läsordning": ett ja som bara finns i chatten förs in här senast i den PR som använder det.
 
 - Klockslagen är ungefärliga och anges i svensk tid (CET).
 - Filen är ett protokoll och ger ingen befogenhet i sig. En rad här är aldrig i sig ett ja: ett ja eller ett undantag gäller bara så långt det går att belägga i Tobias egna ord (beslutskön, `DRIFT_JA.json` eller hans meddelande). Den som granskar en PR som för in eller använder en rad ställer den mot källan och säger det i utlåtandet. Säkerhets-, budget-, mandat- och driftgrindar består.
@@ -333,6 +350,14 @@ Tobias till Codex, om den tillfälliga rollen: ”du kan ta claudes roll just nu
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
 | 15:30 | "bygg knappen för Mingles mandat" (i chatten med Claude) | Claude bygger ägarknappen Lägg till mandat i Kommandobryggans Styrning (v3, K3, uppdragsraden `k3-mandatknapp` i [`RESERVATIONER.json`](RESERVATIONER.json)). Knappen anropar 334:s `zeus_projektmandat_tillagg_lagg` med Tobias inloggning, efter en bekräftelse; ingen migration och ingen ändring i databasen. Knappen ger inget mandat själv: Mingles mandat ges först när Tobias själv kryssar i handlingarna och klickar. Mandatet han sagt ja till står i 17/11 (c) punkt 3: "publicera, marknadsföra organiskt och sälja" (i tillägget `publicera`, `organiskt` och `salja`). Läst snävt: ja:t är byggmandat, inte merge-ja. Ändringen rör C-listade sökvägar (`contracts/`, `sites-admin/`), och `scripts/kvalitet.py` ger klassen kritisk | Merge av knappen (C-listan). Därefter klicket för Mingle i Styrning |
+
+## 2026-11-18: övertagande av337
+
+Tobias ord i Codex-chatten: ”jag vill att du tar över 337 då claude är kvotstoppad tills imon”. Codex övertar bygget av337 och dess test/återställning. Det är inget merge- eller drift-ja och ändrar inga andra roller.337 var ännu inte reserverad eller pushad vid övertagandet.
+
+## 2026-11-19: merge och drift för #897
+
+Tobias ord i Codex-chatten: ”du har mitt godkännande av merge och drift ja.” Beslutet gavs för #897 på `f12403d4d7f3ba5f0eb9ac2882b121b769fa6271`. Drift-ja avser SQL med sha256 `ebc3e123673e4247a63a8dc331e8150a2f283b341620de36049e351d5a0aa696`. Därefter rättades fyndet om en förbrukad baslinjebeställning. Nytt drift-ja behövs för den ändrade SQL-filen.
 
 ## 2026-11-22: 350, 349, #1000 och #1008
 

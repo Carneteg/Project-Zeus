@@ -124,12 +124,14 @@ export async function requireCursorViewer(
 /**
  * Resolve authenticated demo principal. Fail closed without session.
  * Token from Authorization Bearer, or `sessionId` query (EventSource cannot set headers).
+ * When the session was minted with a Cursor viewer, that same verified viewer must
+ * present on every use (opaque Bearer alone is not enough on Hosting).
  */
-export function requireSession(
+export async function requireSession(
   ctx: ApiContext,
   req: IncomingMessage,
   url?: URL,
-): AuthOk | AuthFail {
+): Promise<AuthOk | AuthFail> {
   const q = url?.searchParams.get("sessionId")?.trim() || null;
   const token = bearerToken(req) ?? q;
   if (!token) {
@@ -154,6 +156,38 @@ export function requireSession(
         error: {
           code: "AUTH_REQUIRED",
           message: "Unknown or revoked session",
+        },
+      },
+    };
+  }
+  const bound = principal.cursorViewerSub?.trim();
+  if (bound) {
+    const identity = await getIdentity(req);
+    if (!identity.verified || identity.sub !== bound) {
+      return {
+        ok: false,
+        status: 401,
+        body: {
+          error: {
+            code: "CURSOR_AUTH_REQUIRED",
+            message:
+              "Signed-in Cursor viewer must match the session mint (Bearer alone is not enough)",
+          },
+        },
+      };
+    }
+  } else if (
+    (process.env.CURSOR_APP_ID ?? "").trim() ||
+    (process.env.VERCEL ?? "").trim()
+  ) {
+    // Hosting: reject legacy unbound sessions.
+    return {
+      ok: false,
+      status: 401,
+      body: {
+        error: {
+          code: "CURSOR_AUTH_REQUIRED",
+          message: "Re-mint demo session (Cursor viewer binding required)",
         },
       },
     };

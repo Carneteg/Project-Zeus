@@ -11,6 +11,7 @@ import { LensQueryService } from "../runtime-server/lens-query";
 import { AutoMcpServer } from "../runtime-server/auto-mcp-server";
 import type { ApiContext } from "./http-api";
 import { createNodeAuthorizer } from "./guide-http";
+import { getIdentity } from "../../cursor/identity.js";
 import {
   parseDemoPersonaKey,
   personaKeyFromPrincipal,
@@ -127,6 +128,7 @@ export function attachLensWebSocket(server: Server, ctx: ApiContext): LensWsHub 
   }
 
   wss.on("connection", (ws, req) => {
+    void (async () => {
     const url = new URL(req.url ?? "/ws", "http://127.0.0.1");
     const sessionId = sessionIdFromUpgrade(req, url);
     if (!sessionId) {
@@ -146,6 +148,30 @@ export function attachLensWebSocket(server: Server, ctx: ApiContext): LensWsHub 
         message: "Unknown or revoked session",
       });
       ws.close(1008, "AUTH_REQUIRED");
+      return;
+    }
+    const bound = principal.cursorViewerSub?.trim();
+    if (bound) {
+      const identity = await getIdentity(req);
+      if (!identity.verified || identity.sub !== bound) {
+        sendJson(ws, {
+          type: "ERROR",
+          code: "CURSOR_AUTH_REQUIRED",
+          message: "Signed-in Cursor viewer must match the session mint",
+        });
+        ws.close(1008, "CURSOR_AUTH_REQUIRED");
+        return;
+      }
+    } else if (
+      (process.env.CURSOR_APP_ID ?? "").trim() ||
+      (process.env.VERCEL ?? "").trim()
+    ) {
+      sendJson(ws, {
+        type: "ERROR",
+        code: "CURSOR_AUTH_REQUIRED",
+        message: "Re-mint demo session (Cursor viewer binding required)",
+      });
+      ws.close(1008, "CURSOR_AUTH_REQUIRED");
       return;
     }
 
@@ -230,6 +256,14 @@ export function attachLensWebSocket(server: Server, ctx: ApiContext): LensWsHub 
 
     ws.on("close", () => {
       sessions.delete(session);
+    });
+    })().catch((err) => {
+      console.error("Lens WS connection error:", err);
+      try {
+        ws.close(1011, "INTERNAL_ERROR");
+      } catch {
+        /* already closed */
+      }
     });
   });
 

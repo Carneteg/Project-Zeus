@@ -234,25 +234,39 @@ function send(
   res.end(payload);
 }
 
-function requireMutationAuth(
+async function requireMutationAuth(
   ctx: ApiContext,
   req: IncomingMessage,
   res: ServerResponse,
-): DemoPersonaKey | null {
-  const auth = requireSession(ctx, req);
+): Promise<DemoPersonaKey | null> {
+  const auth = await requireSession(ctx, req);
   if (!auth.ok) {
     send(res, auth.status, auth.body, req);
     return null;
   }
+  try {
+    ctx.sessions.assertActionRate(auth.sessionId);
+  } catch (err) {
+    if (err instanceof SessionLimitError) {
+      send(
+        res,
+        429,
+        { error: { code: err.code, message: err.message } },
+        req,
+      );
+      return null;
+    }
+    throw err;
+  }
   return auth.persona;
 }
 
-function requireAdminMutationAuth(
+async function requireAdminMutationAuth(
   ctx: ApiContext,
   req: IncomingMessage,
   res: ServerResponse,
-): DemoPersonaKey | null {
-  const auth = requireSession(ctx, req);
+): Promise<DemoPersonaKey | null> {
+  const auth = await requireSession(ctx, req);
   if (!auth.ok) {
     send(res, auth.status, auth.body, req);
     return null;
@@ -261,6 +275,20 @@ function requireAdminMutationAuth(
   if (denied) {
     send(res, denied.status, denied.body, req);
     return null;
+  }
+  try {
+    ctx.sessions.assertActionRate(auth.sessionId);
+  } catch (err) {
+    if (err instanceof SessionLimitError) {
+      send(
+        res,
+        429,
+        { error: { code: err.code, message: err.message } },
+        req,
+      );
+      return null;
+    }
+    throw err;
   }
   return auth.persona;
 }
@@ -318,7 +346,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
 
       // Autogenererad MCP-yta för externa AI-agenter
       if (url.pathname === "/mcp" && method === "POST") {
-        const persona = requireMutationAuth(ctx, req, res);
+        const persona = await requireMutationAuth(ctx, req, res);
         if (!persona) return;
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
@@ -335,7 +363,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
 
       if (url.pathname === `/workspaces/${ws}/intent-sessions` && method === "POST") {
         // Intent sessions can mutate DNA proposals — admin seat only.
-        if (!requireAdminMutationAuth(ctx, req, res)) return;
+        if (!(await requireAdminMutationAuth(ctx, req, res))) return;
         const raw = await readBody(req);
         const parsed = raw ? JSON.parse(raw) : {};
         const body =
@@ -429,7 +457,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/lenses/default` && method === "GET") {
-        if (!requireMutationAuth(ctx, req, res)) return;
+        if (!(await requireMutationAuth(ctx, req, res))) return;
         const dna = ctx.plane.getActiveRevision().dna;
         const lensId = AutoMcpServer.defaultLensId(dna);
         reply(200, {
@@ -442,7 +470,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
 
       if (url.pathname === `/workspaces/${ws}/integrations/discover-mcp` && method === "POST") {
         // Live fetch only when POLY_FABRIC_ALLOW_FETCH=1 (fail-closed otherwise).
-        if (!requireAdminMutationAuth(ctx, req, res)) return;
+        if (!(await requireAdminMutationAuth(ctx, req, res))) return;
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
         const capabilities = await ctx.fabric.discoverMcpCapabilities(
@@ -454,7 +482,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/integrations/connect` && method === "POST") {
-        if (!requireAdminMutationAuth(ctx, req, res)) return;
+        if (!(await requireAdminMutationAuth(ctx, req, res))) return;
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
         ctx.vault.saveConnection(
@@ -580,13 +608,13 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/pcs/manifest` && method === "GET") {
-        if (!requireMutationAuth(ctx, req, res)) return;
+        if (!(await requireMutationAuth(ctx, req, res))) return;
         reply(200, ctx.pcs.getManifest());
         return;
       }
 
       if (url.pathname === `/workspaces/${ws}/pcs/verify` && method === "POST") {
-        if (!requireMutationAuth(ctx, req, res)) return;
+        if (!(await requireMutationAuth(ctx, req, res))) return;
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
         reply(200, ctx.pcs.verify(body));
@@ -594,13 +622,13 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/ledger` && method === "GET") {
-        if (!requireMutationAuth(ctx, req, res)) return;
+        if (!(await requireMutationAuth(ctx, req, res))) return;
         reply(200, { entries: ctx.ledger.list(), summary: ctx.ledger.summary() });
         return;
       }
 
       if (url.pathname === `/workspaces/${ws}/actions/default` && method === "POST") {
-        if (!requireMutationAuth(ctx, req, res)) return;
+        if (!(await requireMutationAuth(ctx, req, res))) return;
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
         const out = ctx.actions.dispatch({
@@ -615,7 +643,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/dna` && method === "GET") {
-        if (!requireMutationAuth(ctx, req, res)) return;
+        if (!(await requireMutationAuth(ctx, req, res))) return;
         const rev = ctx.plane.getActiveRevision();
         reply(200, {
           revision: rev.revision,
@@ -626,7 +654,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/revisions` && method === "GET") {
-        if (!requireMutationAuth(ctx, req, res)) return;
+        if (!(await requireMutationAuth(ctx, req, res))) return;
         reply(200, {
           revisions: ctx.revisions.list().map((r) => ({
             revision: r.revision,
@@ -640,7 +668,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/durable/checkpoint` && method === "POST") {
-        if (!requireAdminMutationAuth(ctx, req, res)) return;
+        if (!(await requireAdminMutationAuth(ctx, req, res))) return;
         const current = ctx.durable.load();
         const next = ctx.durable.save(
           {
@@ -665,12 +693,13 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/offers` && method === "GET") {
+        if (!(await requireMutationAuth(ctx, req, res))) return;
         reply(200, { offers: ctx.offers.listOffers() });
         return;
       }
 
       if (url.pathname === `/workspaces/${ws}/offers/intent` && method === "POST") {
-        if (!requireMutationAuth(ctx, req, res)) return;
+        if (!(await requireMutationAuth(ctx, req, res))) return;
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
         const intent = ctx.offers.recordIntent(
@@ -685,7 +714,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/offers/intents` && method === "GET") {
-        if (!requireMutationAuth(ctx, req, res)) return;
+        if (!(await requireMutationAuth(ctx, req, res))) return;
         reply(200, {
           intents: ctx.offers.listIntents(),
           note: "Local book only; no Stripe (BK-C).",
@@ -694,7 +723,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/partners` && method === "GET") {
-        if (!requireMutationAuth(ctx, req, res)) return;
+        if (!(await requireMutationAuth(ctx, req, res))) return;
         reply(200, {
           partners: ctx.partners.list(),
           funnel: ctx.partners.funnel(),
@@ -703,7 +732,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/partners` && method === "POST") {
-        if (!requireMutationAuth(ctx, req, res)) return;
+        if (!(await requireMutationAuth(ctx, req, res))) return;
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
         const lead = ctx.partners.add({
@@ -720,7 +749,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           new RegExp(`^/workspaces/${ws}/partners/([^/]+)/stage$`),
         );
         if (stageMatch && method === "POST") {
-          if (!requireMutationAuth(ctx, req, res)) return;
+          if (!(await requireMutationAuth(ctx, req, res))) return;
           const raw = await readBody(req);
           const body = raw ? JSON.parse(raw) : {};
           const stage = String(body.stage ?? "lead");
@@ -773,11 +802,13 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           return;
         }
         try {
-          const principal = ctx.sessions.bootstrapDemoSeat(seat);
+          const principal = ctx.sessions.bootstrapDemoSeat(seat, {
+            cursorViewerSub: viewer.principal.subject,
+          });
           reply(200, {
             principal,
             persona: seat,
-            note: "Server-issued demo seat; persona bound to SessionStore (Cursor viewer required).",
+            note: "Server-issued demo seat; persona + Cursor viewer bound to SessionStore.",
           });
         } catch (err) {
           if (err instanceof DemoSeatDeniedError) {
@@ -801,11 +832,13 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           return;
         }
         try {
-          const principal = ctx.sessions.bootstrapDemoSeat("admin");
+          const principal = ctx.sessions.bootstrapDemoSeat("admin", {
+            cursorViewerSub: viewer.principal.subject,
+          });
           reply(200, {
             principal,
             persona: "admin",
-            note: "Server-issued demo session; Cursor viewer required; not production authn.",
+            note: "Server-issued demo session; Cursor viewer bound; not production authn.",
           });
         } catch (err) {
           if (err instanceof DemoSeatDeniedError) {
@@ -822,7 +855,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/sessions/switch` && method === "POST") {
-        const auth = requireSession(ctx, req);
+        const auth = await requireSession(ctx, req);
         if (!auth.ok) {
           reply(auth.status, auth.body);
           return;
@@ -861,7 +894,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/sessions/me` && method === "GET") {
-        const auth = requireSession(ctx, req);
+        const auth = await requireSession(ctx, req);
         if (!auth.ok) {
           reply(auth.status, auth.body);
           return;
@@ -871,7 +904,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/sessions/revoke` && method === "POST") {
-        const auth = requireSession(ctx, req);
+        const auth = await requireSession(ctx, req);
         if (!auth.ok) {
           reply(auth.status, auth.body);
           return;
@@ -885,7 +918,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/graph-store` && method === "GET") {
-        if (!requireMutationAuth(ctx, req, res)) return;
+        if (!(await requireMutationAuth(ctx, req, res))) return;
         const surrealUrl = (process.env.POLY_SURREAL_URL ?? "").trim();
         reply(200, {
           kind: process.env.POLY_GRAPH_STORE ?? "file-via-durable",
