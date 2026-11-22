@@ -68,13 +68,13 @@ async function vyHem(){
  const senaste=new Date(nu-7*24*60*60*1000).toISOString();
  const levererade=lasa(()=>lasVy('zeus_bestallning_status',UTV_V3.bestallning,q=>q.eq('status','levererad').gte('updated_at',senaste).order('updated_at',{ascending:false})));
  try{
-  const [ko,celler,trappa,audit,,status,drift,jobb,pagarData,korningar]=await Promise.all([
-   lasInomTid(lasBeslutsko()),lasInomTid(lasCeller()),valfri(lasTrappan()),valfri(lasAudit()),valfri(lasPuls()),
+  const beslut=lasInomTid(lasBeslutsko()).then(async ko=>({ko,info:await valfri(lasStannaIds(ko))}));
+  const [{ko,info},celler,trappa,audit,puls,status,drift,jobb,pagarData,korningar]=await Promise.all([
+   beslut,lasInomTid(lasCeller()),valfri(lasTrappan()),valfri(lasAudit()),valfri(lasPulsResultat()),
    valfri(lasProjektStatus()),valfri(lasVy('zeus_projekt_drift',STYR_V3.drift,q=>q.limit(200))),valfri(lasJobbLage()),
    lasa(()=>lasVy('zeus_pagar_nu',HEM_PAGAR_SCHEMA,q=>q.order('uppdaterad_at',{ascending:false}))),valfri(lasKorningar())
   ]);
   // Beslut utan verifierad klassificering visas som oklassificerade.
-  const info=await valfri(lasStannaIds(ko));
   const vid=info?.vid||new Map();
   const [d,klaraData]=await Promise.all([lev,levererade]);
   if(!sekvAktuell('hem',nr)||aktuellRutt&&aktuellRutt.id!=='hem')return;
@@ -131,7 +131,10 @@ async function vyHem(){
   h+='<section class="rutnat" aria-label="Läget i månaden">';
   // Perioderna hålls isär (Cockpit A): intäkten är sedan start, så nettot är också sedan start (netto_sek).
   h+='<div class="siffra"><div class="etikett">Netto sedan start, projekt</div><div class="varde">'+kr(projNetto)+'</div><div class="under">Intäkt '+kr(projIntakt)+' · kostnad sedan start '+kr(projTotalt)+' · i månaden '+kr(projKost)+' · <a href="#ekonomi">per cell</a></div></div>';
-  h+='<div class="siffra"><div class="etikett">Nästa milstolpe</div><div class="varde" style="font-family:var(--font);font-size:20px;font-weight:600">'+(nasta?krHel(nasta)+' i månaden':'Första kronan')+'</div><div class="stapel projekt" role="img" aria-label="'+andel+' procent av milstolpen"><span style="width:'+andel+'%"></span></div><div class="under">Trappan: '+TRAPPAN.map(krHel).join(' → ')+'</div></div>';
+  h+='<div class="siffra"><div class="etikett">Nästa milstolpe</div><div class="varde" style="font-family:var(--font);font-size:20px;font-weight:600">'
+   +(trappa?(nasta?krHel(nasta)+' i månaden':'Första kronan'):'Okänd')+'</div>'
+   +(trappa?'<div class="stapel projekt" role="img" aria-label="'+andel+' procent av milstolpen"><span style="width:'+andel+'%"></span></div>':'')
+   +'<div class="under">Trappan: '+TRAPPAN.map(krHel).join(' → ')+'</div></div>';
   h+='<div class="siffra zeus"><div class="etikett">Zeus eget arbete · i månaden</div><div class="varde">'+kr(zeus?.forbrukat_manad_sek)+'</div><div class="under">Räknas inte på projekten · hela Zeus i månaden '+kr(tot?.forbrukat_manad_sek)+' av taket '+esc(takText)+'</div></div>';
   h+='</section>';
   h+=ritaHanderNu(d)+ritaForlopp(d);
@@ -139,7 +142,7 @@ async function vyHem(){
    +(arkiverade.length?'<p><button type="button" class="mini" data-hem-arkiv aria-pressed="'+hemVisaArkiv+'">'+esc((hemVisaArkiv?'Dölj arkiverade (':'Visa arkiverade (')+arkiverade.length+')')+'</button></p>':'')
    +'<section class="rutnat" aria-label="Projektceller">';
   for(const c of proj){
-   h+='<a class="projektkort" href="#projekt/'+esc(c.project_id)+'"><span class="chip projekt">Projektcell</span><span class="namn">'+esc(String(c.namn).split(':')[0])+'</span><span class="dampad">'+esc(String(c.namn).split(':').slice(1).join(':').trim())+'</span><span class="puls-rad">'+pulsKort(c.project_id)+'</span>'
+   h+='<a class="projektkort" href="#projekt/'+esc(c.project_id)+'"><span class="chip projekt">Projektcell</span><span class="namn">'+esc(String(c.namn).split(':')[0])+'</span><span class="dampad">'+esc(String(c.namn).split(':').slice(1).join(':').trim())+'</span><span class="puls-rad">'+pulsKort(c.project_id,puls??{data:null,fel:'Okänt – pulsen svarade inte i tid'})+'</span>'
     +'<span class="tal"><span>Budget<b>'+esc(cellBudgetText(c,celler))+'</b></span><span>Förbrukat<b>'+kr(c.forbrukat_totalt_sek)+'</b></span><span>Intäkt<b>'+kr(c.intakt_verifierad_sek)+'</b></span></span></a>';
   }
   h+='<a class="projektkort" href="#ideer" style="align-items:center;justify-content:center;border-style:dashed;color:var(--dampad)">+ Beställ ett nytt projekt</a></section>';
