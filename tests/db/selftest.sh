@@ -393,6 +393,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "343_rokprov_natt.sql" ]; then m343="$f"; continue; fi
   # 344 (registrets kolumner som text) kräver 341 och prövas med den i en kastbar kopia (tests/db/giltighet_344.sh).
   if [ "$(basename "$f")" = "344_giltighet_text.sql" ]; then m344="$f"; continue; fi
+  # 345 kräver 332 och provas i samma kastbara kopia, efter 332:s historiska prov.
+  if [ "$(basename "$f")" = "345_startunderlag_gapkrav.sql" ]; then m345="$f"; continue; fi
   # 347 (vaktärenden med belägg) läser Cockpits ärenden och nattpasset prövar sviten; 320 och 322 skjuts upp ovan, så 347
   # prövas sist, i en kastbar kopia av den färdiga kedjan (tests/db/vaktarenden_347.sh).
   if [ "$(basename "$f")" = "347_vaktarenden_belagg.sql" ]; then m347="$f"; continue; fi
@@ -405,8 +407,6 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 350 (rökprovets sandlåda utanför baslinjen) ersätter 237:s och 332:s grindar och kräver 343, som bara finns i kastbara
   # kopior; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/rokprov_baslinje_350.sh).
   if [ "$(basename "$f")" = "350_rokprov_baslinje.sql" ]; then m350="$f"; continue; fi
-  # 345 kräver 332 och provas i samma kastbara kopia, efter 332:s historiska prov.
-  if [ "$(basename "$f")" = "345_startunderlag_gapkrav.sql" ]; then m345="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
