@@ -1,6 +1,19 @@
 # Ägarbeslut
 
-Tobias beslut, med hans egna ord, så att de finns i repot och inte bara i chatten. En rad per beslut: datum och ungefärlig tid, hans ord ordagrant, vad beslutet betyder i praktiken och vad som återstår hos honom. Regeln står i [`AGENTS.md`](../../AGENTS.md), avsnittet "Gällande ordning från 2026-11-17": ett ja som bara finns i chatten förs in här senast i den PR som använder det.
+## 2026-11-22: Codex och Cursor arbetar på Zeus
+
+Tobias i Codex-chatten:
+
+> jag tycker att vi ändrar kanon reglerna för vilka ai modeller som jobbar med det här.
+> Jag tänker att du och cursor är de som endast jobbar med Zeus för en period, tills jag säger till.
+>
+> Kimi och Google Gemini och Claude är därmed placerad på paus tills vidare.
+>
+> Du tar hand om planering men du kan följa och överta och redigera Claudes tidigare planering.
+
+Codex äger planering och samordning under perioden. Codex och Cursor granskas av sina egna fristående underagenter enligt gällande kanon.
+
+Tobias beslut, med hans egna ord, så att de finns i repot och inte bara i chatten. En rad per beslut: datum och ungefärlig tid, hans ord ordagrant, vad beslutet betyder i praktiken och vad som återstår hos honom. Regeln står i [`AGENTS.md`](../../AGENTS.md), avsnittet "Arbetsregler och läsordning": ett ja som bara finns i chatten förs in här senast i den PR som använder det.
 
 - Klockslagen är ungefärliga och anges i svensk tid (CET).
 - Filen är ett protokoll och ger ingen befogenhet i sig. En rad här är aldrig i sig ett ja: ett ja eller ett undantag gäller bara så långt det går att belägga i Tobias egna ord (beslutskön, `DRIFT_JA.json` eller hans meddelande). Den som granskar en PR som för in eller använder en rad ställer den mot källan och säger det i utlåtandet. Säkerhets-, budget-, mandat- och driftgrindar består.

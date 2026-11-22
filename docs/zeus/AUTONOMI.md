@@ -49,15 +49,15 @@ Allt internt, inom de tak som gäller:
 Varje BK-A-beslut loggas i `zeus_sjalvandring` (203) och kan ångras med `zeus_sjalvandring_angra`. Beslutet visas i
 ett flöde i Kommandobryggan, inte i beslutskön.
 
-**Merge som BK-A.** Claude (Zeus och Mingle), Cursor (bara Polymorphic-PR:er, Tobias 2026-11-20), och senare Zeus verkställare, verifierar och mergar när alla villkor håller:
-- CI är grön på exakt head;
-- en oberoende granskare har sagt GODKÄNN på den head. Från 2026-11-21 19:30 (Tobias, kanon, se [ROLLER.md](ROLLER.md) och [AGARBESLUT.md](AGARBESLUT.md); ersätter kraven på motpart och annan leverantör från 2026-11-17 och 15:28):
-  - varje part (Claude, Codex, Cursor, Kimi) granskar sitt arbete med en fristående underagent från samma leverantör. Underagenten saknar byggarens kontext, granskar exakt slutversion (sha), ändrar inget och skriver GODKÄNN, GODKÄNN EFTER RÄTTNING eller UNDERKÄNN som kommentar på PR:en, med modell och leverantör. Claude granskar inte andras arbete;
-  - för BK-C och C-listan: underagentens GODKÄNN plus Geminis granskning (Gemini Code Assist) på samma head, med Geminis fynd om säkerhet, pengar och dataförlust åtgärdade. Tobias mergar C-listan om han inte säger "NNN du mergar";
-- ingen part väntar: medan CI, granskning, Gemini, merge eller drift pågår påbörjar parten nästa uppdrag med sig själv som byggare i [RESERVATIONER.json](RESERVATIONER.json), och Claude håller uppdrag i kö per part, med Zeus först (*Claudes tolkning, som Tobias kan ändra:* minst 2 utöver det pågående);
+**Merge som BK-A.** Under ägarbeslutet den 22 november gäller bemanningen i [AGENTS.md](../../AGENTS.md). För arbete som byggts av Codex eller Cursor får merge utföras av Tobias eller med uttrycklig delegering enligt ägarbeslutet. Villkoren är:
+- obligatorisk CI är grön på exakt head;
+- en fristående underagent från byggarens leverantör har kommenterat GODKÄNN på exakt head, med modell och leverantör;
 - ingen skyddsregel (F36) har slagit till;
-- ingen fil i C-listan är ändrad;
-- Cursor mergar aldrig Zeus-, Mingle- eller C-liste-PR:er och driftsätter aldrig.
+- ingen fil i C-listan är ändrad.
+
+Zeus egen verkställare följer sitt separata mandat för självbyggen, inklusive kravet på granskare från en annan leverantör.
+
+För BK-C och C-listan krävs samma granskning på exakt head och Tobias mergebeslut. Den extra Gemini-granskningen är pausad. Cursor bygger reserverade Zeus-uppdrag. Se [ROLLER.md](ROLLER.md) för planering, arbetsfördelning och ansvar för överlämning till drift.
 
 **C-listan.** En ändring i något av följande mergas aldrig som BK-A, utan är BK-C:
 - `.github/workflows/` (undantag från 2026-11-16, Tobias: "workflows ingår också" – Claude mergar dem som BK-A, utom de workflows som är grindar för Claudes eget mandat och ändringar i hanteringen av hemligheter, som förblir BK-C; listan står i SAMARBETE.md);
@@ -158,11 +158,9 @@ Grundregeln:
 3. **Granskningens djup följer beslutsklassen.**
    - BK-A: grön CI och en oberoende granskare (villkoren för merge ovan).
    - BK-B: som BK-A, plus att en människa granskar och godkänner.
-   - BK-C: full granskning, det vill säga grön CI, en oberoende granskare från en annan leverantör som går igenom
-     varje ändrad rad mot kraven och risken, och en människa som godkänner exakt den head som mergas. För parternas
-     PR:er (Claude, Codex, Cursor, Kimi) ersätts granskaren från en annan leverantör från 2026-11-21 19:30 av den
-     egna underagentens GODKÄNN plus Geminis granskning på samma head (villkoren för merge ovan). Kravet på en
-     människa som godkänner exakt den head som mergas står kvar.
+   - BK-C: grön obligatorisk CI, full granskning av varje ändrad rad mot krav och risk och mänskligt godkännande av exakt den version som mergas.
+     Codex och Cursor använder en fristående underagent från byggarens leverantör enligt [gällande kanon](../../AGENTS.md).
+     För Zeus självbyggen gäller det separata kravet på granskare från en annan leverantör.
 4. **Samma fel två gånger.** Ordern stoppas som förut. Nästa steg är exakt en undersökningsorder med en annan väg
    eller en annan modell, inte en fråga till Tobias. Undersökningsordern omfattas själv av försöken (`attempts` i
    `contracts/zeus/governance.v1.json`), eskaleringstrappan och taken. Misslyckas den går frågan till Tobias.
@@ -286,7 +284,7 @@ Migration 059 ändras inte i fas 0. Fas 0 ändrar bara dokument. Triggrarna i 05
 
 - Dokumentet gäller från merge.
 - Kod som fortfarande frågar ägaren i BK-A-fall ändras i migrationerna 229–233 och 235, och i planens fas 1–3.
-- Fram till dess får Claude verkställa BK-A-frågor utan Tobias klick, även merge enligt villkoren ovan. Claude loggar
+- Före pausen den 22 november fick Claude verkställa BK-A-frågor utan Tobias klick, även merge. Claude loggade
   varje sådant beslut med vad, varför och hur det ångras: i `zeus_sjalvandring` där en verkställare finns, annars i
   passposten i `docs/SAMARBETE.md` och på PR:en. Frågan i beslutskön stängs med motiveringen "Zeus beslutade".
 - Under övergången gäller BK-B och BK-C fullt ut. En fråga som rör en fil i C-listan, destruktiv SQL, nycklar,

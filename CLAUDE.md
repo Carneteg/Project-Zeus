@@ -1,6 +1,8 @@
 # Project Zeus — project instructions
 
-**Gällande ordning från 2026-11-17:** avsnittet "Gällande ordning från 2026-11-17 (läs först)" i [`AGENTS.md`](AGENTS.md) gäller även Claude Code och går före äldre text här. Rolltexterna nedan (Codex samordnar 2026-11-07, Codex är ute 2026-11-16) är historik. Säkerhets-, budget-, mandat- och driftgrindar består.
+> Aktiv bemanning från 2026-11-22 följer [kanon i AGENTS.md](AGENTS.md). Codex samordnar. Claude, Kimi och Gemini är pausade.
+
+**Arbetsregler och läsordning:** avsnittet "Arbetsregler och läsordning" i [`AGENTS.md`](AGENTS.md) gäller även Claude Code och går före äldre text här. Rolltexterna nedan (Codex samordnar 2026-11-07, Codex är ute 2026-11-16) är historik. Säkerhets-, budget-, mandat- och driftgrindar består.
 
 **Ägarbeslut 2026-11-10, roller och definition av klart:** Läs [`docs/zeus/ROLLER.md`](docs/zeus/ROLLER.md) före varje uppdrag. Den anger vilken roll du har just nu (koordinator, byggare eller granskare), vad rollen får och inte får göra, och när ett uppdrag räknas som klart. Har du ingen roll i bemanningstabellen: bygg, granska eller merga inget. Avsluta varje svar med `Klart.` eller `Inte klart: <vad> – <vem> – <vad Tobias ska göra>`.
 
