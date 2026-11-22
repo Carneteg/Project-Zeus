@@ -665,6 +665,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/offers` && method === "GET") {
+        if (!requireMutationAuth(ctx, req, res)) return;
         reply(200, { offers: ctx.offers.listOffers() });
         return;
       }
