@@ -11,7 +11,9 @@
 
 Codex och Cursor arbetar endast med Zeus under perioden. Varje byggare får sin slutversion granskad av en fristående underagent från samma leverantör. Den extra Gemini-granskningen för C-listan och BK-C är pausad. [Gällande kanon](../../AGENTS.md)
 
-Ägarbeslut Tobias 2026-11-10, ändrat 2026-11-11, 2026-11-17, 2026-11-19, 2026-11-20 och 2026-11-21. Läses av alla agenter före varje uppdrag. Gäller före äldre rutiner om de krockar, utom säkerhets-, budget-, mandat- och driftgrindar, som alltid består. Det här är repots fullständiga rollbeskrivning. [`AGENTS.md`](../../AGENTS.md) är den gemensamma styrfilen som alla assistenter läser; dess avsnitt "Gällande ordning från 2026-11-17" sammanfattar den här filen och länkar hit. Övriga rolltexter i andra dokument är historik.
+## Tidigare beslut och rutiner
+
+Avsnitten nedan dokumenterar tidigare bemanning, arbetsfördelning och rutiner. Det aktiva beslutet ovan och [AGENTS.md](../../AGENTS.md) styr perioden. Säkerhets-, budget-, mandat- och driftgrindarna gäller fortsatt.
 
 ## Ändring 2026-11-22: Kimi utgår ur Zeus
 
@@ -102,7 +104,7 @@ Tobias godkände 2026-11-17 [planen ända till ända](../plan/ANDA-TILL-ANDA-202
 - **Är motparten inte tillgänglig inom ett dygn** tas det upp med Tobias.
 - **Övergång (Tobias 2026-11-17, "Befintlig granskning räcker (Recommended)"):** 333, #883 och kvittot för 326–331 slutförs med fristående granskning på exakt slutversion, som de har haft, i stället för motpartens granskning. Allt som byggs från och med 2026-11-17 följer regeln ovan.
 - **Rollerna ligger fast till 2026-12-15** och ändras bara av Tobias, i den här filen.
-- **Gemensam styrfil:** [`AGENTS.md`](../../AGENTS.md), avsnittet "Gällande ordning från 2026-11-17", gäller Codex, Claude Code och varje annan assistent eller bot. [`CLAUDE.md`](../../CLAUDE.md) och [`docs/SAMARBETE.md`](../SAMARBETE.md) hänvisar dit. Säger de något annat om roller än den här filen gäller den här filen, och felet rättas.
+- **Gemensam styrfil:** [`AGENTS.md`](../../AGENTS.md), avsnittet "Arbetsregler och läsordning", gäller Codex, Claude Code och varje annan assistent eller bot. [`CLAUDE.md`](../../CLAUDE.md) och [`docs/SAMARBETE.md`](../SAMARBETE.md) hänvisar dit. Säger de något annat om roller än den här filen gäller den här filen, och felet rättas.
 
 ## Vem gör vad (ägarbeslut 2026-11-11)
 
