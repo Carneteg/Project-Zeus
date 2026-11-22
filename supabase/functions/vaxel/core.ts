@@ -1022,7 +1022,12 @@ export function toOpenAIResponses(request: Record<string, unknown>, model: strin
         if (!item || typeof item !== "object" || Array.isArray(item)) {
           return { orsak: "openai_responses_item saknar giltigt item" };
         }
-        input.push(item as Record<string, unknown>);
+        const rec = item as Record<string, unknown>;
+        // Bara assistant + reasoning får rundturas (M2 efterhandsgranskning #991).
+        if (m.role !== "assistant" || rec.type !== "reasoning") {
+          return { orsak: "openai_responses_item kräver role assistant och type reasoning" };
+        }
+        input.push(rec);
       } else if (b.type === "tool_use" && m.role === "assistant") {
         flushTexts();
         input.push({

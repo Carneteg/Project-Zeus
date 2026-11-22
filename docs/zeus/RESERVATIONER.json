@@ -899,17 +899,17 @@
       "kedjesteg": "K4 / steg 3d (rökprovet), uppföljning L1",
       "byggare": "cursor",
       "granskare": "fristående granskare från en annan leverantör (.github/ står på C-listan)",
-      "lage": "PR #1002: timeout_min + tak 215. Anmält: .github/workflows/zeus-project-build.yml, tests/test_moln_timeout_workflow.py, cloud/test_projektpr.py, cloud/test_workflow_secret_boundary.py. Tobias mergar (C-lista). Väntar GODKÄNN + grön CI. Dispatch-SQL separat.",
+      "lage": "Mergad #1002 (e6d9acdf). Dispatch-SQL (timeout_min) kvar hos Claude.",
       "gren": "cursor/moln-timeout-rokprov-934a",
       "pr": 1002
     },
     {
       "id": "vaxel-991-rattning-20261121",
-      "vad": "Rätta fynden från efterhandsgranskningen av #991 (8f45290b): M1 felvägen för failed/cancelled ska kasta usage_missing/cost_invalid och behålla reservationen; M2 openai_responses_item bara assistant+reasoning; M3 flödesprov med fetch-mock. Ingen publicering.",
+      "vad": "Rätta fynden från efterhandsgranskningen av #991 (8f45290b): M1 felvägen för failed/cancelled i index.ts:911–925 ska kasta usage_missing/cost_invalid och behålla reservationen i stället för att bokföra 0 kr; M2 core.ts:1019–1025 släpper bara openai_responses_item med role assistant och type reasoning; M3 ett riktigt flödesprov med fetch-mock för en hel Responses-runda (URL, zeus_vaxel_log-raden, cachade tokens, 502 vid failed). Ingen publicering och ingen drift: Claude publicerar Växeln efter granskning.",
       "kedjesteg": "M1–M3 (spår 2), följer upp #991",
       "byggare": "cursor",
       "granskare": "fristående granskare från en annan leverantör (supabase/functions/ står på C-listan)",
-      "lage": "PR #1000. Mergas av Claude/Tobias (C-lista).",
+      "lage": "PR #1000: M1–M3 + flödesprov + positivt M2. Merge-commit med main efter #1002. Tobias \"1000 du mergar\". Väntar deltagranskning + grön CI; Claude mergar.",
       "gren": "cursor/vaxel-991-rattning-934a",
       "pr": 1000
     },
