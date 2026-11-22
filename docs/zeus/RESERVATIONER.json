@@ -962,6 +962,16 @@
       "lage": "Bara reservationen, ingen kod än. Migrationsnumret reserveras här när arbetet börjar.",
       "gren": "claude/moln-ore-per-minut",
       "pr": null
+    },
+    {
+      "id": "polymorphic-lab-sec-20261122",
+      "vad": "Demo Lab Hosting security notes: default body cap, remove fixed VAULT_MASTER_KEY from .env.example, Cursor identity gate on demo session mint, SessionStore TTL/cap/rate limit. Republish polymorphic-lab-922d. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "lage": "PR öppnas. Anmält: docs/projekt/polymorphic/** inkl. cursor/identity*. Hosting republish efter merge/CI när mandat finns.",
+      "gren": "cursor/polymorphic-lab-sec-e4c9",
+      "pr": null
     }
   ]
 }

@@ -21,7 +21,11 @@ import { CostLedger } from "../runtime-server/cost-ledger";
 import { PcsPublic } from "../pcs/pcs-public";
 import { OfferBook } from "../g3/offers";
 import { PartnerIntake } from "../g3/partner-intake";
-import { DemoSeatDeniedError, SessionStore } from "../auth/session-store";
+import {
+  DemoSeatDeniedError,
+  SessionLimitError,
+  SessionStore,
+} from "../auth/session-store";
 import {
   IntegrationAuthVault,
   IntegrationFabric,
@@ -36,6 +40,7 @@ import {
   corsHeaderFields,
   parseDemoPersonaKey,
   requireAdminSeat,
+  requireCursorViewer,
   requireSession,
   type DemoPersonaKey,
 } from "./request-auth";
@@ -68,6 +73,8 @@ export interface ApiContext {
 
 /** Max inbound webhook body (unauthenticated path — DoS bound). */
 export const WEBHOOK_MAX_BODY_BYTES = 1024 * 1024;
+/** Default max JSON/body for authenticated and demo routes (DoS bound). */
+export const DEFAULT_MAX_BODY_BYTES = 1024 * 1024;
 
 export type ApiFixture = "demo" | "padel" | "empty";
 
@@ -190,7 +197,7 @@ export function createApiContext(
 
 function readBody(
   req: IncomingMessage,
-  maxBytes = Number.POSITIVE_INFINITY,
+  maxBytes = DEFAULT_MAX_BODY_BYTES,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
@@ -743,6 +750,11 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/sessions/demo` && method === "POST") {
+        const viewer = await requireCursorViewer(req);
+        if (!viewer.ok) {
+          reply(viewer.status, viewer.body);
+          return;
+        }
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
         // Default kund_a. Admin requires POLY_DEMO_ALLOW_ADMIN_MINT=1 (Hosting: unset).
@@ -765,11 +777,15 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           reply(200, {
             principal,
             persona: seat,
-            note: "Server-issued demo seat; persona bound to SessionStore (not production authn).",
+            note: "Server-issued demo seat; persona bound to SessionStore (Cursor viewer required).",
           });
         } catch (err) {
           if (err instanceof DemoSeatDeniedError) {
             reply(403, { error: { code: err.code, message: err.message } });
+            return;
+          }
+          if (err instanceof SessionLimitError) {
+            reply(429, { error: { code: err.code, message: err.message } });
             return;
           }
           throw err;
@@ -778,17 +794,26 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/sessions/demo-admin` && method === "POST") {
-        // Alias for admin mint — same POLY_DEMO_ALLOW_ADMIN_MINT=1 gate (Hosting: locked).
+        // Alias for admin mint — Cursor viewer + POLY_DEMO_ALLOW_ADMIN_MINT=1 (Hosting: locked).
+        const viewer = await requireCursorViewer(req);
+        if (!viewer.ok) {
+          reply(viewer.status, viewer.body);
+          return;
+        }
         try {
           const principal = ctx.sessions.bootstrapDemoSeat("admin");
           reply(200, {
             principal,
             persona: "admin",
-            note: "Server-issued demo session; not a production authn.",
+            note: "Server-issued demo session; Cursor viewer required; not production authn.",
           });
         } catch (err) {
           if (err instanceof DemoSeatDeniedError) {
             reply(403, { error: { code: err.code, message: err.message } });
+            return;
+          }
+          if (err instanceof SessionLimitError) {
+            reply(429, { error: { code: err.code, message: err.message } });
             return;
           }
           throw err;
@@ -877,7 +902,15 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
         e && typeof e === "object" && "code" in e
           ? String((e as { code: string }).code)
           : "INTERNAL";
-      reply(code === "STALE_STORE_VERSION" ? 409 : 500, {
+      const status =
+        code === "STALE_STORE_VERSION"
+          ? 409
+          : code === "PAYLOAD_TOO_LARGE"
+            ? 413
+            : code === "SESSION_LIMIT"
+              ? 429
+              : 500;
+      reply(status, {
         error: { code, message: e instanceof Error ? e.message : String(e) },
       });
     }
