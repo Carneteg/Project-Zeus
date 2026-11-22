@@ -83,9 +83,12 @@ dist/
 PORT=3000
 ANTHROPIC_API_KEY=REPLACE_WITH_ANTHROPIC_KEY
 CLAUDE_MODEL=claude-sonnet-4-5
-# 64 hex-tecken (32 bytes) för AES-256-GCM kryptering i IntegrationAuthVault
-VAULT_MASTER_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+# 64 hex-tecken (32 bytes) för AES-256-GCM i IntegrationAuthVault.
+# Generera lokalt (kopiera aldrig en exempelsträng till Hosting):
+#   openssl rand -hex 32
+# VAULT_MASTER_KEY=
 ```
+
 
 ### `package.json`
 ```json
