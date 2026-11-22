@@ -66,8 +66,8 @@ class DagensFil(unittest.TestCase):
     def test_skrivomraden_overlappar_inte(self):
         self.assertEqual(res.fel_i_omraden(self.data), [])
 
-    def test_samordnaren_ar_claude(self):
-        self.assertEqual(self.data["samordnare"], "claude")
+    def test_samordnaren_ar_codex(self):
+        self.assertEqual(self.data["samordnare"], "codex")
         self.assertEqual(sorted(self.data["agare"]), ["claude", "codex", "cursor", "kimi"])
 
     def test_cursor_ar_en_egen_part(self):

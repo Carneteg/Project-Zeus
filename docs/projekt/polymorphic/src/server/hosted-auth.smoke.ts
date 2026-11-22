@@ -177,6 +177,12 @@ try {
       `partners without session must 401, got ${partnersNoAuth.status}`,
     );
 
+    const offersNoAuth = await fetch(`${base3}/workspaces/ws_demo/offers`);
+    assert(
+      offersNoAuth.status === 401,
+      `offers without session must 401, got ${offersNoAuth.status}`,
+    );
+
     const badPersona = await fetch(`${base3}/workspaces/ws_demo/sessions/demo`, {
       method: "POST",
       headers: { "content-type": "application/json" },
