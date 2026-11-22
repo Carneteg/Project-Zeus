@@ -148,7 +148,7 @@
       "nummer": 349,
       "agare": "claude",
       "gren": "claude/moln-dispatch-timeout",
-      "pr": null,
+      "pr": 1007,
       "syfte": "Uppföljning av fyndet M i #1002: zeus_moln_dispatch (188 rad 242) skickar timeout_min = zeus_moln_korning_timeout_min(korning) till workflowet i dispatchens inputs",
       "status": "reserverad"
     },
@@ -977,7 +977,7 @@
       "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
       "lage": "Köat 2026-11-21 (kanon 19:30). Migrationsnummer 349 reserverat under migrationer. Kräver DRIFT_JA enligt DRIFT.md. Får driftsättas först när #1002 (indata timeout_min i zeus-project-build.yml) är mergad.",
       "gren": "claude/moln-dispatch-timeout",
-      "pr": null
+      "pr": 1007
     },
     {
       "id": "moln-ore-per-minut-20261121",
@@ -1008,6 +1008,16 @@
       "lage": "Köat 2026-11-22 efter granskningen av 350. Kräver eget migrationsnummer och DRIFT_JA.",
       "gren": "claude/rokprov-lagevy",
       "pr": null
+    },
+    {
+      "id": "polymorphic-lab-sec-20261122",
+      "vad": "Demo Lab Hosting security notes: default body cap, remove fixed VAULT_MASTER_KEY from .env.example, Cursor identity gate on demo session mint, SessionStore TTL/cap/rate limit. Republish polymorphic-lab-922d. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "lage": "PR #1011 restackad på main (#1003/#1010). Ny Exact kräver ny GODKÄNN. Hosting republish efter merge.",
+      "gren": "cursor/polymorphic-lab-sec-e4c9",
+      "pr": 1011
     }
   ]
 }

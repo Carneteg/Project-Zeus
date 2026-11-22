@@ -64,6 +64,7 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 | Drift-guard | Fabric live dispatch Drift Guard (422/401) + smoke | gjort (#970) |
 | Guide-tsconfig | Guide `tsconfig.json` + `build:server` typecheck | gjort (#982) |
 | Fabric-ssrf | Live fabric fetch SSRF gate + smoke | gjort (#984) |
+| Lab-sec | Hosting security notes: body cap, vault example, Cursor mint auth, session TTL/cap | pågår |
 | Webhook-hmac | AT-18 inbound webhook HMAC + replay gate | gjort (#987) |
 | Fabric-dns-pin | Pin live fabric TCP to resolved IP (Host/SNI kept) | pågår (#989) |
 
@@ -107,8 +108,10 @@ Hosted: `/` shell, `/app/` React-client om `dist-client` finns. PCS verify + par
 `POLY_LLM_API_KEY` optional — utan nyckel används heuristic/mock Gatekeeper-envelopes
 (simulerad badge). Med nyckel: structured HTTP-klient, fail-closed vid transport-/JSON-fel.
 
-Hosted auth: mint `POST /workspaces/ws_demo/sessions/demo` then send `Authorization: Bearer <sessionId>`
+Hosted auth: mint `POST /workspaces/ws_demo/sessions/demo` (requires signed-in Cursor
+viewer on Hosting; local uses simulated viewer) then send `Authorization: Bearer <sessionId>`
 (or `sessionId` query for EventSource/WS). Persona comes from SessionStore only — `x-persona` is ignored.
+Sessions are capped/TTL'd; request bodies default to 1 MiB max.
 `POLY_FABRIC_ALLOW_FETCH` defaults fail-closed; live fetch uses SSRF gate
 (`POLY_FABRIC_FETCH_HOSTS` optional allowlist). Inbound `/webhooks/:bridgeId`
 requires AT-18 HMAC headers (`x-poly-timestamp` / `x-poly-nonce` /
