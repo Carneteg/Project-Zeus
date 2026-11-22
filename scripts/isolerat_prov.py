@@ -90,6 +90,7 @@ SELFTEST_UPPSKJUTNA = (
     "336_routning_skriva_luna.sql",
     "338_nattprov_fixturer.sql",
     "339_stopp_aldrig_tyst.sql",
+    "337_baslinjehinder_arende.sql",
     "340_utredning_markering.sql",
     "341_halsa_utan_modell.sql",
     "342_moln_lasordning.sql",

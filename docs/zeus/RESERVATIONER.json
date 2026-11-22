@@ -73,6 +73,14 @@
       "status": "i_drift"
     },
     {
+      "nummer": 337,
+      "agare": "codex",
+      "gren": "codex/baslinjehinder-337-20261118",
+      "pr": 897,
+      "syfte": "K2: stoppa återkommande baslinjehinder efter ja; övertaget från Claude enligt Tobias 18nov",
+      "status": "oppen"
+    },
+    {
       "nummer": 338,
       "agare": "codex",
       "gren": "codex/nattprov-338-20261119",
@@ -228,6 +236,16 @@
       "lage": "Skrivområde: 40-hem.js, 59-puls.js, byggfilen och test_mission_control.py.",
       "gren": "codex/kommandobryggan-hem-timeout",
       "pr": 1003
+    },
+    {
+      "id": "mig-337",
+      "vad": "Övertagande av återfrågeloop;270-funktion, tekniskt ärende, test/rollback och ägarbeslutsprotokoll",
+      "kedjesteg": "K2",
+      "byggare": "codex",
+      "granskare": "egen Codex-underagent och Gemini",
+      "lage": "Tobias18nov: Codex tar över337 medan Claude är kvotstoppad. Scope omfattar RESERVATIONER.json, AGARBESLUT.md,337 SQL/rollback/test samt testregistrering i selftest.sh; ingen parallell Claude-skrivning. Testintegration anmäls också i scripts/isolerat_prov.py, de två docs/reviews/nightly-isolation-2026-11-15-proberna och tests/test_migration_326.py. Även333:s ordningsprov följer den nya uppskjutna337. Ordningsproven för 336, 339 och 344 uppdateras för de nya beroendena.",
+      "gren": "codex/baslinjehinder-337-20261118",
+      "pr": 897
     },
     {
       "id": "pr-884",

@@ -214,6 +214,11 @@ class Migration336(unittest.TestCase):
         self.assertEqual(u[u.index("335_kontrollprov_skriva.sql") + 1], MIG_NAMN)
         # Nummerordning bland de sena: 336 efter 335 och före alla högre nummer.
         efter = u[u.index("335_kontrollprov_skriva.sql"):]
+        # 337 ändrar projektläget från 339 och måste därför ligga efter 339.
+        baslinjehinder = "337_baslinjehinder_arende.sql"
+        if baslinjehinder in efter:
+            self.assertLess(efter.index("339_stopp_aldrig_tyst.sql"), efter.index(baslinjehinder))
+            efter.remove(baslinjehinder)
         self.assertEqual(efter, sorted(efter))
         bas = [f for f in ip.bas_ordning(str(ROOT), 336, MIG_NAMN) if f]
         self.assertIn("supabase/migrations/335_kontrollprov_skriva.sql", bas)
@@ -225,6 +230,9 @@ class Migration336(unittest.TestCase):
             for lista in re.findall(r"[({]276, ?279,[0-9, ]*[)}]", text):
                 nr = re.findall(r"\d{3}", lista)
                 self.assertIn("336", nr, (p, lista))
+                if "337" in nr:
+                    self.assertLess(nr.index("339"), nr.index("337"), (p, lista))
+                    nr.remove("337")
                 self.assertEqual(nr, sorted(nr), (p, lista))
         for text in ("supabase/migrations/" + MIG_NAMN, "supabase/rollback/" + MIG_NAMN, MD5_303, MD5_244, MD5_244_336, MD5_241, MD5_241_336,
                      "001011 'sol tillbaka i skriva'", "101001 'luna borta ur skriva'", "111001 'lunas pris inaktivt'",
