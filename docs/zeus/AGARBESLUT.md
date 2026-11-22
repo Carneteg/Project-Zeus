@@ -342,3 +342,10 @@ Tobias till Codex, om den tillfälliga rollen: ”du kan ta claudes roll just nu
 | 09:25 | "\"ja 349 1b1400fc\" och \"1007 du mergar\"." | Drift-ja för 349 bundet till SQL `1b1400fc…` och merge-ja till Claude för #1007, på samma villkor. Förs in i DRIFT_JA i #1007. | – |
 | 09:25 | "#1000 – Tobias – tryck \"Squash and merge\" i GitHubs webbsida. Ge mig länken" | Tobias mergar #1000 själv i webben; GitHubs API nekar Claude (403, stackad PR). | Merge av #1000 i webben |
 | 09:25 | "\"1008 du mergar\"." | Merge-ja till Claude för #1008 (Cursor, Växelns L1–L3, ersätter #1005), efter att main tagits in efter #1000, grön obligatorisk CI och Cursors underagent plus Gemini på exakt version. Ja:et gäller bara #1008. | – |
+
+## 2026-11-22: Kimi utgår och #1014
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 12:00 | "1014 du kan merga" | Merge-ja till Claude för #1014 (Cursor, kontrollprov för `koda-liten` i Växeln, C-listan), efter grön obligatorisk CI och Cursors underagent plus Gemini på exakt version, med Geminis fynd om krasch åtgärdat. Ja:et gäller bara #1014. | – |
+| 12:05 | "tror vi behöver ta ut kimi från det här projektet då den inte hittar" | Kimi utgår som part i Project Zeus (ROLLER 2026-11-22). Kimis uppdrag `kimi-styrning-projektvakt-20261121` flyttas till Claude, och ärende #1009 stängs. Läst snävt: gäller inte Kimi-modellerna i Växeln och inga andra parter. Kimi tas in igen bara på nytt ja. | Merge av denna PR (AGENTS.md, ROLLER.md och AGARBESLUT.md står på C-listan) |

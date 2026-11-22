@@ -2,6 +2,16 @@
 
 Ägarbeslut Tobias 2026-11-10, ändrat 2026-11-11, 2026-11-17, 2026-11-19, 2026-11-20 och 2026-11-21. Läses av alla agenter före varje uppdrag. Gäller före äldre rutiner om de krockar, utom säkerhets-, budget-, mandat- och driftgrindar, som alltid består. Det här är repots fullständiga rollbeskrivning. [`AGENTS.md`](../../AGENTS.md) är den gemensamma styrfilen som alla assistenter läser; dess avsnitt "Gällande ordning från 2026-11-17" sammanfattar den här filen och länkar hit. Övriga rolltexter i andra dokument är historik.
 
+## Ändring 2026-11-22: Kimi utgår ur Zeus
+
+Tobias 2026-11-22 cirka 12:05, ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md): "tror vi behöver ta ut kimi från det här projektet då den inte hittar". Han skrev det efter att Kimi rapporterat att dess GitHub-koppling inte kunde läsa ärende #1009 (två tomma svar och ett transportfel). Avsnittet går före ändringen 2026-11-21 (18:23) nedan och före varje omnämnande av Kimi som part.
+
+- **Kimi är inte längre part i Zeus.** Kimi bygger inget, granskar inget och har inget skrivområde eller PR-utrymme i Zeus. Kanonens punkter om egen underagent och om kön (19:30 nedan) gäller Claude, Codex och Cursor.
+- **Kimis uppdrag går till Claude:** `kimi-styrning-projektvakt-20261121` byggs av Claude på `claude/styrning-projektvakt`. Ärende #1009 stängs.
+- **Kimi tas in igen bara på ett nytt ja från Tobias**, och först efter ett läsprov som syns på GitHub, till exempel en kommentar på ett ärende. *Claudes tolkning, som Tobias kan ändra.*
+- Ja:t gäller bara Kimi som part i Project Zeus. Kimi-modellerna i Växeln (Moonshot) berörs inte; de väljs som förut av prov och rankning.
+- Avsnitten om Kimi nedan står kvar som historik.
+
 ## Ändring 2026-11-21 (19:30): ingen väntar, egen underagent granskar
 
 Tobias 2026-11-21 cirka 19:30 och 19:40 (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Kanon, också överst i [`AGENTS.md`](../../AGENTS.md) och under "Merge som BK-A" i [AUTONOMI.md](AUTONOMI.md). Avsnittet går före alla äldre avsnitt och tabeller nedan där de krockar, särskilt 15:28 och raderna om motpart och annan leverantör. Gäller varje part (Claude, Codex, Cursor, och Kimi när Kimi är part).

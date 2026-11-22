@@ -27,7 +27,7 @@
     "En fil som inte täcks av något mönster, eller som ligger i den andres område, skrivs bara efter anmälan i uppdrag.",
     "Status för migrationer: reserverad, oppen (PR öppen), mergad, i_drift, struken.",
     "Cursor är part från 2026-11-18. Grenprefixet är cursor/. Från 2026-11-21 (Tobias: \"alla skall jobba med zeus [...] men du styr arbetsfördelningen\", se docs/zeus/AGARBESLUT.md och docs/zeus/ROLLER.md) slutför Cursor de öppna Polymorphic-PR:erna och bygger sedan de Zeus-uppdrag som samordnaren lägger här. Ett sådant uppdrag anmäler sitt skrivområde, även inom en annan parts område (regeln om anmälan i uppdrag). Cursor har ingen samordnings- eller driftroll, får inga nycklar till Zeus, skriver inte i Zeus databas (repo-filer inom ett anmält uppdrag går bra) och mergar bara Polymorphic; Claude publicerar och driftsätter Cursors Zeus-arbete efter granskning. Varje cursor/-gren ska ha en rad under uppdrag med byggare cursor och just sin gren; PR-provet fäller en cursor/-gren utan raden. Att arbetet håller sig inom uppdraget avgör granskaren.",
-    "Kimi är part från 2026-11-21 (Tobias: \"Byggare nu, egen PR-gräns\" och \"kimi kommer åt via github\", se docs/zeus/AGARBESLUT.md och docs/zeus/ROLLER.md). Grenprefixet är kimi/. En kimi/-gren ska ha en rad under uppdrag med just sin gren och byggare kimi. Samma gränser som Cursor: ingen drift, inga nycklar, ingen skrivning i Zeus databas och ingen merge.",
+    "Kimi är part från 2026-11-21 (Tobias: \"Byggare nu, egen PR-gräns\" och \"kimi kommer åt via github\", se docs/zeus/AGARBESLUT.md och docs/zeus/ROLLER.md). Grenprefixet är kimi/. En kimi/-gren ska ha en rad under uppdrag med just sin gren och byggare kimi. Samma gränser som Cursor: ingen drift, inga nycklar, ingen skrivning i Zeus databas och ingen merge. Utgår 2026-11-22 (Tobias: \"tror vi behöver ta ut kimi från det här projektet då den inte hittar\", se ROLLER 2026-11-22): Kimi är inte längre part, så ingen ny kimi/-rad läggs in. Prefixet står kvar i provet som historik.",
     "Varje part (claude, codex, cursor, kimi) får ha minst 3–5 egna öppna PR:er samtidigt i stället för ett gemensamt tak (Tobias 2026-11-21). Samordnarens tillämpning, som Tobias kan ändra: ingen part stänger eller parkerar en annan parts PR för att göra plats.",
     "Kanon från 2026-11-21 19:30 (Tobias, se AGENTS.md överst, docs/zeus/ROLLER.md och docs/zeus/AGARBESLUT.md): ingen part väntar. Medan CI, granskning, Gemini, merge eller drift pågår påbörjar parten nästa uppdrag här med sig själv som byggare, inom sitt PR-utrymme (3–5). Samordnaren (claude) håller minst 2 uppdrag i kö per part utöver det pågående, Zeus först, och fyller på efter varje merge och schemalagd genomgång. Granskare på nya rader: egen underagent från samma leverantör, plus Gemini för C-listan och BK-C."
   ],
@@ -148,7 +148,7 @@
       "nummer": 349,
       "agare": "claude",
       "gren": "claude/moln-dispatch-timeout",
-      "pr": null,
+      "pr": 1007,
       "syfte": "Uppföljning av fyndet M i #1002: zeus_moln_dispatch (188 rad 242) skickar timeout_min = zeus_moln_korning_timeout_min(korning) till workflowet i dispatchens inputs",
       "status": "reserverad"
     },
@@ -905,10 +905,10 @@
       "id": "kimi-styrning-projektvakt-20261121",
       "vad": "Kommandobryggans Styrning, uppföljning av granskningen av #904 (L1–L3): samma projektvakt som i Lägg till mandat ska finnas i budgethöjningen och i Godkänn förslag (sites-admin/v3/src/js/52c-styrning-skriv.js, styrGodkannForslag och budgetvägen), så att en knapp aldrig verkar på ett annat projekt än det som visas. Lägg till ett klientprov för omritning efter projektbyte. Bygg sedan om v3/index.html med repots byggsteg och uppdatera kontrollsummorna.",
       "kedjesteg": "steg 5 (Kommandobryggan), uppföljning av K3",
-      "byggare": "kimi",
-      "granskare": "fristående granskare från en annan leverantör än Kimi (sites-admin/v3/index.html står på C-listan)",
-      "lage": "Ej påbörjat. Anmält: sites-admin/v3/src/js/52a-styrning.js, 52b-styrning-vy.js, 52c-styrning-skriv.js, den byggda sites-admin/v3/index.html och ett prov under sites-admin/ eller tests/. Ingen drift och ingen SQL. Tobias mergar (C-listan).",
-      "gren": "kimi/styrning-projektvakt",
+      "byggare": "claude",
+      "granskare": "egen Claude-underagent (Anthropic) och Gemini (sites-admin/v3/index.html står på C-listan)",
+      "lage": "Flyttat från Kimi till Claude 2026-11-22 (ROLLER: Kimi utgår). Ej påbörjat. Anmält: sites-admin/v3/src/js/52a-styrning.js, 52b-styrning-vy.js, 52c-styrning-skriv.js, den byggda sites-admin/v3/index.html och ett prov under sites-admin/ eller tests/. Ingen drift och ingen SQL. Tobias mergar (C-listan).",
+      "gren": "claude/styrning-projektvakt",
       "pr": null
     },
     {
@@ -969,7 +969,7 @@
       "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
       "lage": "Köat 2026-11-21 (kanon 19:30). Migrationsnummer 349 reserverat under migrationer. Kräver DRIFT_JA enligt DRIFT.md. Får driftsättas först när #1002 (indata timeout_min i zeus-project-build.yml) är mergad.",
       "gren": "claude/moln-dispatch-timeout",
-      "pr": null
+      "pr": 1007
     },
     {
       "id": "moln-ore-per-minut-20261121",
@@ -1000,6 +1000,16 @@
       "lage": "Köat 2026-11-22 efter granskningen av 350. Kräver eget migrationsnummer och DRIFT_JA.",
       "gren": "claude/rokprov-lagevy",
       "pr": null
+    },
+    {
+      "id": "polymorphic-lab-sec-20261122",
+      "vad": "Demo Lab Hosting security notes: default body cap, remove fixed VAULT_MASTER_KEY from .env.example, Cursor identity gate on demo session mint, SessionStore TTL/cap/rate limit. Republish polymorphic-lab-922d. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "lage": "PR #1011 restackad på main (#1003/#1010). Ny Exact kräver ny GODKÄNN. Hosting republish efter merge.",
+      "gren": "cursor/polymorphic-lab-sec-e4c9",
+      "pr": 1011
     }
   ]
 }
