@@ -36,8 +36,14 @@ try {
     body: JSON.stringify({ persona: "kund_b" }),
   });
   assert(mintB.status === 200, "mint kund_b");
-  const kundB = (await mintB.json()) as { principal: { sessionId: string } };
+  const kundB = (await mintB.json()) as {
+    principal: { sessionId: string; cursorViewerSub?: string };
+  };
   const sidB = kundB.principal.sessionId;
+  assert(
+    Boolean(kundB.principal.cursorViewerSub),
+    "mint must bind cursorViewerSub",
+  );
 
   const restoreDenied = await fetch(`${base}/api/time-machine/restore`, {
     method: "POST",

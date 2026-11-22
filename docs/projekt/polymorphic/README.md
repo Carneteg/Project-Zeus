@@ -65,7 +65,8 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 | Guide-tsconfig | Guide `tsconfig.json` + `build:server` typecheck | gjort (#982) |
 | Fabric-ssrf | Live fabric fetch SSRF gate + smoke | gjort (#984) |
 | Lab-sec | Hosting security notes: body cap, vault example, Cursor mint auth, session TTL/cap | gjort (#1011) |
-| Offers-auth | GET `/offers` requireSession (Hosting security note) | pågår |
+| Offers-auth | GET `/offers` requireSession (Hosting security note) | gjort (#1018) |
+| Lab-sec2 | Guide vault sample scrub; session↔Cursor viewer bind; per-session action rate | pågår |
 | Webhook-hmac | AT-18 inbound webhook HMAC + replay gate | gjort (#987) |
 | Fabric-dns-pin | Pin live fabric TCP to resolved IP (Host/SNI kept) | gjort (#989) |
 
