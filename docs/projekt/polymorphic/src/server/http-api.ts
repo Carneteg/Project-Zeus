@@ -901,7 +901,9 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       const code =
         e && typeof e === "object" && "code" in e
           ? String((e as { code: string }).code)
-          : "INTERNAL";
+          : e instanceof SyntaxError
+            ? "BAD_REQUEST"
+            : "INTERNAL";
       const status =
         code === "STALE_STORE_VERSION"
           ? 409
@@ -909,7 +911,9 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
             ? 413
             : code === "SESSION_LIMIT"
               ? 429
-              : 500;
+              : code === "BAD_REQUEST"
+                ? 400
+                : 500;
       reply(status, {
         error: { code, message: e instanceof Error ? e.message : String(e) },
       });
