@@ -6,6 +6,7 @@ Rökprovets drivare (343) nekades första natten av 332:s byggplansgrind: 237:s 
 baslinjen, och sandlådan kan aldrig få Proceed. 350 undantar exakt sandlådan, bunden till 343:s zeus_rokprov_projekt(),
 i zeus_projekt_baslinje_godkand (237), zeus_byggplan_baslinje_guard (332) och zeus_underlag_finns (237)."""
 import difflib
+import hashlib
 import json
 import re
 import sys
@@ -222,9 +223,11 @@ class Migration350(unittest.TestCase):
         self.assertEqual(z.transaktionskontroll(MIG), [])
         self.assertEqual(z.transaktionskontroll(ATER), [])
         self.assertEqual(z.sjalvtester(MIG), ["zeus_selftest_rokprov_baslinje_350"])
-        # Ingen DRIFT_JA-post i den här grenen.
+        # Tobias drift-ja 2026-11-22 är bundet till exakt SQL-filen och återställningen.
         ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))["migrationer"]
-        self.assertNotIn("350", ja)
+        self.assertEqual(ja["350"]["citat"], "ja 350 a9a7e8e6")
+        self.assertEqual(ja["350"]["sql_sha256"], hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest())
+        self.assertEqual(ja["350"]["rollback_sha256"], hashlib.sha256((ROOT / "supabase/rollback" / MIG_NAMN).read_bytes()).hexdigest())
         res = json.loads((ROOT / "docs/zeus/RESERVATIONER.json").read_text(encoding="utf-8"))
         rad = [m for m in res["migrationer"] if m["nummer"] == 350]
         self.assertEqual(len(rad), 1)
