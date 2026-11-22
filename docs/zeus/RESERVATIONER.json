@@ -1055,9 +1055,9 @@
       "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
-      "lage": "Tobias \"kör nästa steg\" 2026-11-22 efter erbjudna Hosting-fynd. Anmält: docs/projekt/polymorphic/**.",
+      "lage": "PR #1021. Hosting republish efter GODKÄNN+CI.",
       "gren": "cursor/polymorphic-lab-sec2-e4c9",
-      "pr": null
+      "pr": 1021
     }
   ]
 }
