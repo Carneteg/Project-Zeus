@@ -209,8 +209,8 @@ class Migration350(unittest.TestCase):
 
     def test_status_reservation_och_driftordning(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("350", status["ej_i_drift"])
-        self.assertNotIn("350", status["i_drift"])
+        # Före driften står 350 under ej_i_drift, efter driften (kvittot, run 45011449257) under i_drift – aldrig båda.
+        self.assertNotEqual("350" in status["ej_i_drift"], "350" in status["i_drift"])
         text = status["driftordning"]["350"]
         for ord_ in ("Rött i drift", "tests/db/rokprov_baslinje_350.sh", "supabase/rollback/350_rokprov_baslinje.sql",
                      "zeus_rokprov_projekt()", "Advisors", "återställs före 343"):
