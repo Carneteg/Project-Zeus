@@ -1000,6 +1000,16 @@
       "lage": "Köat 2026-11-22 efter granskningen av 350. Kräver eget migrationsnummer och DRIFT_JA.",
       "gren": "claude/rokprov-lagevy",
       "pr": null
+    },
+    {
+      "id": "polymorphic-lab-sec-20261122",
+      "vad": "Demo Lab Hosting security notes: default body cap, remove fixed VAULT_MASTER_KEY from .env.example, Cursor identity gate on demo session mint, SessionStore TTL/cap/rate limit. Republish polymorphic-lab-922d. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "lage": "PR #1011 restackad på main (#1003/#1010). Ny Exact kräver ny GODKÄNN. Hosting republish efter merge.",
+      "gren": "cursor/polymorphic-lab-sec-e4c9",
+      "pr": 1011
     }
   ]
 }
