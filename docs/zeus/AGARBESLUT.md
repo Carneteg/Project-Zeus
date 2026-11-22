@@ -1,6 +1,19 @@
 # Ägarbeslut
 
-Tobias beslut, med hans egna ord, så att de finns i repot och inte bara i chatten. En rad per beslut: datum och ungefärlig tid, hans ord ordagrant, vad beslutet betyder i praktiken och vad som återstår hos honom. Regeln står i [`AGENTS.md`](../../AGENTS.md), avsnittet "Gällande ordning från 2026-11-17": ett ja som bara finns i chatten förs in här senast i den PR som använder det.
+## 2026-11-22: Codex och Cursor arbetar på Zeus
+
+Tobias i Codex-chatten:
+
+> jag tycker att vi ändrar kanon reglerna för vilka ai modeller som jobbar med det här.
+> Jag tänker att du och cursor är de som endast jobbar med Zeus för en period, tills jag säger till.
+>
+> Kimi och Google Gemini och Claude är därmed placerad på paus tills vidare.
+>
+> Du tar hand om planering men du kan följa och överta och redigera Claudes tidigare planering.
+
+Codex äger planering och samordning under perioden. Codex och Cursor granskas av sina egna fristående underagenter enligt gällande kanon.
+
+Tobias beslut, med hans egna ord, så att de finns i repot och inte bara i chatten. En rad per beslut: datum och ungefärlig tid, hans ord ordagrant, vad beslutet betyder i praktiken och vad som återstår hos honom. Regeln står i [`AGENTS.md`](../../AGENTS.md), avsnittet "Arbetsregler och läsordning": ett ja som bara finns i chatten förs in här senast i den PR som använder det.
 
 - Klockslagen är ungefärliga och anges i svensk tid (CET).
 - Filen är ett protokoll och ger ingen befogenhet i sig. En rad här är aldrig i sig ett ja: ett ja eller ett undantag gäller bara så långt det går att belägga i Tobias egna ord (beslutskön, `DRIFT_JA.json` eller hans meddelande). Den som granskar en PR som för in eller använder en rad ställer den mot källan och säger det i utlåtandet. Säkerhets-, budget-, mandat- och driftgrindar består.
@@ -333,3 +346,19 @@ Tobias till Codex, om den tillfälliga rollen: ”du kan ta claudes roll just nu
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
 | 15:30 | "bygg knappen för Mingles mandat" (i chatten med Claude) | Claude bygger ägarknappen Lägg till mandat i Kommandobryggans Styrning (v3, K3, uppdragsraden `k3-mandatknapp` i [`RESERVATIONER.json`](RESERVATIONER.json)). Knappen anropar 334:s `zeus_projektmandat_tillagg_lagg` med Tobias inloggning, efter en bekräftelse; ingen migration och ingen ändring i databasen. Knappen ger inget mandat själv: Mingles mandat ges först när Tobias själv kryssar i handlingarna och klickar. Mandatet han sagt ja till står i 17/11 (c) punkt 3: "publicera, marknadsföra organiskt och sälja" (i tillägget `publicera`, `organiskt` och `salja`). Läst snävt: ja:t är byggmandat, inte merge-ja. Ändringen rör C-listade sökvägar (`contracts/`, `sites-admin/`), och `scripts/kvalitet.py` ger klassen kritisk | Merge av knappen (C-listan). Därefter klicket för Mingle i Styrning |
+
+## 2026-11-22: 350, 349, #1000 och #1008
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 09:25 | "\"ja 350 a9a7e8e6\" och \"1010 du mergar\"." | Drift-ja för 350 bundet till SQL `a9a7e8e6…` och återställningen `8b185a05…` (DRIFT_JA.json), och merge-ja till Claude för #1010 (C-listan) efter grön obligatorisk CI och underagentens GODKÄNN plus Gemini på exakt version. Ja:et gäller bara 350 och #1010. | – |
+| 09:25 | "\"ja 349 1b1400fc\" och \"1007 du mergar\"." | Drift-ja för 349 bundet till SQL `1b1400fc…` och merge-ja till Claude för #1007, på samma villkor. Förs in i DRIFT_JA i #1007. | – |
+| 09:25 | "#1000 – Tobias – tryck \"Squash and merge\" i GitHubs webbsida. Ge mig länken" | Tobias mergar #1000 själv i webben; GitHubs API nekar Claude (403, stackad PR). | Merge av #1000 i webben |
+| 09:25 | "\"1008 du mergar\"." | Merge-ja till Claude för #1008 (Cursor, Växelns L1–L3, ersätter #1005), efter att main tagits in efter #1000, grön obligatorisk CI och Cursors underagent plus Gemini på exakt version. Ja:et gäller bara #1008. | – |
+
+## 2026-11-22: Kimi utgår och #1014
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 12:00 | "1014 du kan merga" | Merge-ja till Claude för #1014 (Cursor, kontrollprov för `koda-liten` i Växeln, C-listan), efter grön obligatorisk CI och Cursors underagent plus Gemini på exakt version, med Geminis fynd om krasch åtgärdat. Ja:et gäller bara #1014. | – |
+| 12:05 | "tror vi behöver ta ut kimi från det här projektet då den inte hittar" | Kimi utgår som part i Project Zeus (ROLLER 2026-11-22). Kimis uppdrag `kimi-styrning-projektvakt-20261121` flyttas till Claude, och ärende #1009 stängs. Läst snävt: gäller inte Kimi-modellerna i Växeln och inga andra parter. Kimi tas in igen bara på nytt ja. | Merge av denna PR (AGENTS.md, ROLLER.md och AGARBESLUT.md står på C-listan) |

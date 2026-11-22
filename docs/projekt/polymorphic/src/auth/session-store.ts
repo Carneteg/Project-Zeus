@@ -1,10 +1,20 @@
 /**
  * Server-side session store (P2). Client tokens only look up sessions — never grant roles.
+ * Bounded in-memory store: max size, TTL, and mint rate limit (Hosting DoS bound).
  */
 import { randomUUID } from "node:crypto";
 import type { Principal } from "./principal";
 
 export type DemoSeatKey = "admin" | "kund_a" | "kund_b";
+
+/** Cap live demo sessions per process. */
+export const SESSION_MAX = 64;
+/** Demo session TTL (ms). */
+export const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
+/** Max demo seat mints per rolling window. */
+export const SESSION_MINT_RATE_MAX = 30;
+/** Rolling window for mint rate (ms). */
+export const SESSION_MINT_RATE_WINDOW_MS = 60_000;
 
 const SEAT_SPECS: Record<
   DemoSeatKey,
@@ -43,19 +53,63 @@ export class DemoSeatDeniedError extends Error {
   }
 }
 
+export class SessionLimitError extends Error {
+  readonly code = "SESSION_LIMIT";
+  constructor(message: string) {
+    super(message);
+    this.name = "SessionLimitError";
+  }
+}
+
 function envAllowsAdminMint(): boolean {
   return (process.env.POLY_DEMO_ALLOW_ADMIN_MINT ?? "").trim() === "1";
 }
 
+type StoredSession = { principal: Principal; expiresAt: number };
+
 export class SessionStore {
-  private sessions = new Map<string, Principal>();
+  private sessions = new Map<string, StoredSession>();
   /** Open admin mint count this process (Hosting: at most one unless env unlock). */
   private adminMints = 0;
+  /** Mint timestamps within the rate window. */
+  private mintAt: number[] = [];
+
+  private now(): number {
+    return Date.now();
+  }
+
+  private pruneExpired(now = this.now()): void {
+    for (const [id, row] of this.sessions) {
+      if (row.expiresAt <= now) this.sessions.delete(id);
+    }
+  }
+
+  private assertMintRate(now = this.now()): void {
+    const cut = now - SESSION_MINT_RATE_WINDOW_MS;
+    this.mintAt = this.mintAt.filter((t) => t > cut);
+    if (this.mintAt.length >= SESSION_MINT_RATE_MAX) {
+      throw new SessionLimitError(
+        `Demo session mint rate exceeded (max ${SESSION_MINT_RATE_MAX}/${SESSION_MINT_RATE_WINDOW_MS / 1000}s)`,
+      );
+    }
+    this.mintAt.push(now);
+  }
+
+  private assertCapacity(now = this.now()): void {
+    this.pruneExpired(now);
+    if (this.sessions.size >= SESSION_MAX) {
+      throw new SessionLimitError(
+        `Demo session cap reached (max ${SESSION_MAX} live sessions)`,
+      );
+    }
+  }
 
   issue(partial: Omit<Principal, "sessionId" | "streamGeneration"> & {
     sessionId?: string;
     streamGeneration?: number;
   }): Principal {
+    const now = this.now();
+    this.assertCapacity(now);
     const sessionId = partial.sessionId ?? `sess_${randomUUID()}`;
     const principal: Principal = {
       subject: partial.subject,
@@ -64,17 +118,32 @@ export class SessionStore {
       memberships: structuredClone(partial.memberships),
       streamGeneration: partial.streamGeneration ?? 1,
     };
-    this.sessions.set(sessionId, principal);
+    this.sessions.set(sessionId, {
+      principal,
+      expiresAt: now + SESSION_TTL_MS,
+    });
     return structuredClone(principal);
   }
 
   get(sessionId: string): Principal | undefined {
-    const p = this.sessions.get(sessionId);
-    return p ? structuredClone(p) : undefined;
+    const now = this.now();
+    const row = this.sessions.get(sessionId);
+    if (!row) return undefined;
+    if (row.expiresAt <= now) {
+      this.sessions.delete(sessionId);
+      return undefined;
+    }
+    return structuredClone(row.principal);
   }
 
   revoke(sessionId: string): boolean {
     return this.sessions.delete(sessionId);
+  }
+
+  /** Live session count after prune (tests / health). */
+  size(): number {
+    this.pruneExpired();
+    return this.sessions.size;
   }
 
   /**
@@ -83,6 +152,7 @@ export class SessionStore {
    * (no cold-process first-caller free mint).
    */
   bootstrapDemoSeat(seat: DemoSeatKey = "admin"): Principal {
+    this.assertMintRate();
     if (seat === "admin") {
       if (!envAllowsAdminMint()) {
         throw new DemoSeatDeniedError(
@@ -121,8 +191,13 @@ export class SessionStore {
    * Switch into admin requires unlock env or an already-admin session.
    */
   switchDemoSeat(sessionId: string, seat: DemoSeatKey): Principal | undefined {
-    const current = this.sessions.get(sessionId);
-    if (!current) return undefined;
+    const now = this.now();
+    const row = this.sessions.get(sessionId);
+    if (!row || row.expiresAt <= now) {
+      if (row) this.sessions.delete(sessionId);
+      return undefined;
+    }
+    const current = row.principal;
     const currentPersona = String(current.memberships[0]?.persona ?? "");
     const alreadyAdmin = currentPersona.toLowerCase() === "admin";
     if (seat === "admin" && !alreadyAdmin && !envAllowsAdminMint()) {
@@ -149,7 +224,10 @@ export class SessionStore {
       ],
       streamGeneration: current.streamGeneration + 1,
     };
-    this.sessions.set(sessionId, next);
+    this.sessions.set(sessionId, {
+      principal: next,
+      expiresAt: now + SESSION_TTL_MS,
+    });
     return structuredClone(next);
   }
 }
