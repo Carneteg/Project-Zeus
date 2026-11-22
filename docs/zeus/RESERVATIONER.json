@@ -947,8 +947,8 @@
       "kedjesteg": "M1–M3 (spår 2)",
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
-      "lage": "Köat 2026-11-21 (kanon 19:30). Anmält skrivområde: supabase/functions/vaxel/** och tests/vaxel*. Börjar efter att vaxel-991-L-rattning-20261121 är mergad (samma skrivområde).",
-      "gren": "cursor/vaxel-koda-liten",
+      "lage": "Byggs parallellt med #1008 (kanon ingen väntar): nya filer koda_liten_routing.ts + Deno/Node-kontrollprov; rör inte core/index/responses_test. Ingen SQL/publicering/drift. C-lista (supabase/functions/): Cursor mergar inte.",
+      "gren": "cursor/vaxel-koda-liten-a678",
       "pr": null
     },
     {
