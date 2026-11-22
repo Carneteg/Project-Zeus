@@ -257,7 +257,14 @@ export function attachLensWebSocket(server: Server, ctx: ApiContext): LensWsHub 
     ws.on("close", () => {
       sessions.delete(session);
     });
-    })();
+    })().catch((err) => {
+      console.error("Lens WS connection error:", err);
+      try {
+        ws.close(1011, "INTERNAL_ERROR");
+      } catch {
+        /* already closed */
+      }
+    });
   });
 
   return {
