@@ -148,7 +148,7 @@
       "nummer": 349,
       "agare": "claude",
       "gren": "claude/moln-dispatch-timeout",
-      "pr": null,
+      "pr": 1007,
       "syfte": "Uppföljning av fyndet M i #1002: zeus_moln_dispatch (188 rad 242) skickar timeout_min = zeus_moln_korning_timeout_min(korning) till workflowet i dispatchens inputs",
       "status": "reserverad"
     },
@@ -969,7 +969,7 @@
       "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
       "lage": "Köat 2026-11-21 (kanon 19:30). Migrationsnummer 349 reserverat under migrationer. Kräver DRIFT_JA enligt DRIFT.md. Får driftsättas först när #1002 (indata timeout_min i zeus-project-build.yml) är mergad.",
       "gren": "claude/moln-dispatch-timeout",
-      "pr": null
+      "pr": 1007
     },
     {
       "id": "moln-ore-per-minut-20261121",
