@@ -1,5 +1,16 @@
 # Roller och definition av klart
 
+## Ägarbeslut 2026-11-22: aktiv bemanning och planering
+
+| Part | Uppgift under perioden |
+|---|---|
+| Tobias | Äger målen, budgeten, C-listans merge och reserverade driftbeslut. Återaktiverar pausade parter. |
+| Codex | Planerar, prioriterar och fördelar Zeus-arbetet. Äger kön och reservationsfilen. Följer, övertar och redigerar Claudes befintliga planering vid behov och bygger reserverade Zeus-uppdrag. |
+| Cursor | Bygger reserverade Zeus-uppdrag enligt Codex planering. Befogenheterna för merge och drift följer kanon i AGENTS.md. |
+| Claude, Kimi och Google Gemini | Pausade som assistenter och granskare tills Tobias säger till. |
+
+Codex och Cursor arbetar endast med Zeus under perioden. Varje byggare får sin slutversion granskad av en fristående underagent från samma leverantör. Den extra Gemini-granskningen för C-listan och BK-C är pausad. [Gällande kanon](../../AGENTS.md)
+
 Ägarbeslut Tobias 2026-11-10, ändrat 2026-11-11, 2026-11-17, 2026-11-19, 2026-11-20 och 2026-11-21. Läses av alla agenter före varje uppdrag. Gäller före äldre rutiner om de krockar, utom säkerhets-, budget-, mandat- och driftgrindar, som alltid består. Det här är repots fullständiga rollbeskrivning. [`AGENTS.md`](../../AGENTS.md) är den gemensamma styrfilen som alla assistenter läser; dess avsnitt "Gällande ordning från 2026-11-17" sammanfattar den här filen och länkar hit. Övriga rolltexter i andra dokument är historik.
 
 ## Ändring 2026-11-22: Kimi utgår ur Zeus

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "samordnare": "claude",
+  "samordnare": "codex",
   "agare": [
     "claude",
     "codex",
@@ -8,11 +8,11 @@
     "kimi"
   ],
   "regler": [
-    "Enda källan för vem som skriver var (Tobias 2026-11-17: \"Claude samordnar + reservationsfil\"). #143 är logg.",
+    "Codex samordnar från 2026-11-22. Codex och Cursor arbetar bara med Zeus. Claude, Kimi och Gemini är pausade. Äldre ägarfält och grenprefix bevarar historiken och används för kontroll av migrationsägarskap. #143 är logg.",
     "Varje pass börjar med att läsa den här filen, i den ordning som AGENTS.md anger (avsnittet \"Gällande ordning från 2026-11-17\").",
     "Vad provet är och inte är: grenens prefix (claude/, codex/, cursor/, kimi/) är en samordningsuppgift, inte en identitet. Claude och Codex arbetar i samma repo under samma konto och Cursor genom sin GitHub-app, så provet hindrar misstag, inte uppsåt. En ändring av en befintlig migration eller en strykning kräver därför alltid granskning på exakt slutversion, och migrationer kräver ägarens drift-ja enligt DRIFT.md. En PR från en fork räknas aldrig som en part, och i CI räknas en PR vars händelse (GITHUB_EVENT_PATH) inte går att läsa inte heller som en part. Reponamnen i händelsen jämförs utan hänsyn till skiftläge.",
     "Ett migrationsnummer reserveras här, på main eller i samma PR som migrationen, innan filen skapas. Nästa lediga nummer: python3 scripts/reservationer.py.",
-    "Samordnaren (claude) för in och ändrar rader. Codex, Cursor och Kimi begär ett nummer hos samordnaren eller lägger raden i sin egen PR; samordnaren läser raden för samordning, och granskningen följer kanon 2026-11-21 19:30 (egen underagent från samma leverantör, plus Gemini för C-listan och BK-C).",
+    "Codex ansvarar för reservationsfilen och får överta och redigera Claudes planering. Cursor begär nummer hos Codex eller för in numret i sin PR. Varje byggare använder en fristående underagent från samma leverantör på exakt head. Gemini-granskningen är pausad.",
     "Ingen rad som finns på main får tas bort, oavsett ägare; ett nummer som inte ska användas står kvar med status struken. En PR får inte ändra agare eller gren på en rad som den andra parten äger; status, pr och syfte får ändras. En gren utan claude/, codex/, cursor/ eller kimi/ äger inga rader. Testet jämför filen i basen (HEAD^1) med PR:ens.",
     "En krock fälls av testet när PR:en är uppdaterad mot main, vilket krävs före merge enligt grenskyddet på main (strikta obligatoriska kontroller, avläst 2026-11-17). En mergekonflikt i den här filen är ett extra skydd men inte garanterad.",
     "En PR som lägger till en migration måste ha en rad med just sin gren, och från claude/, codex/, cursor/ eller kimi/ en rad där agare är grenens part. Bara driftflödets grenar (zeus-drift-godkand/) prövas enbart mot att numret är reserverat. Samordnaren får reservera ett nummer åt den andra parten (rad utan fil).",
@@ -26,10 +26,10 @@
     "Mönster under olika ägare får inte överlappa. delade är ett uttryckligt undantag som går före ägarmönstren: exakta filsökvägar utan jokertecken, som alla parter får skriva; samma sökväg står inte ordagrant hos en ägare. Den som ändrar en delad fil anmäler det i uppdrag.",
     "En fil som inte täcks av något mönster, eller som ligger i den andres område, skrivs bara efter anmälan i uppdrag.",
     "Status för migrationer: reserverad, oppen (PR öppen), mergad, i_drift, struken.",
-    "Cursor är part från 2026-11-18. Grenprefixet är cursor/. Från 2026-11-21 (Tobias: \"alla skall jobba med zeus [...] men du styr arbetsfördelningen\", se docs/zeus/AGARBESLUT.md och docs/zeus/ROLLER.md) slutför Cursor de öppna Polymorphic-PR:erna och bygger sedan de Zeus-uppdrag som samordnaren lägger här. Ett sådant uppdrag anmäler sitt skrivområde, även inom en annan parts område (regeln om anmälan i uppdrag). Cursor har ingen samordnings- eller driftroll, får inga nycklar till Zeus, skriver inte i Zeus databas (repo-filer inom ett anmält uppdrag går bra) och mergar bara Polymorphic; Claude publicerar och driftsätter Cursors Zeus-arbete efter granskning. Varje cursor/-gren ska ha en rad under uppdrag med byggare cursor och just sin gren; PR-provet fäller en cursor/-gren utan raden. Att arbetet håller sig inom uppdraget avgör granskaren.",
+    "Cursor bygger Zeus-uppdrag som Codex fördelar här. Uppdraget anger skrivområde och exakt cursor/-gren. PR-provet kräver en uppdragsrad för grenen. Cursor har ingen driftroll och får inga Zeus-nycklar.",
     "Kimi är part från 2026-11-21 (Tobias: \"Byggare nu, egen PR-gräns\" och \"kimi kommer åt via github\", se docs/zeus/AGARBESLUT.md och docs/zeus/ROLLER.md). Grenprefixet är kimi/. En kimi/-gren ska ha en rad under uppdrag med just sin gren och byggare kimi. Samma gränser som Cursor: ingen drift, inga nycklar, ingen skrivning i Zeus databas och ingen merge. Utgår 2026-11-22 (Tobias: \"tror vi behöver ta ut kimi från det här projektet då den inte hittar\", se ROLLER 2026-11-22): Kimi är inte längre part, så ingen ny kimi/-rad läggs in. Prefixet står kvar i provet som historik.",
     "Varje part (claude, codex, cursor, kimi) får ha minst 3–5 egna öppna PR:er samtidigt i stället för ett gemensamt tak (Tobias 2026-11-21). Samordnarens tillämpning, som Tobias kan ändra: ingen part stänger eller parkerar en annan parts PR för att göra plats.",
-    "Kanon från 2026-11-21 19:30 (Tobias, se AGENTS.md överst, docs/zeus/ROLLER.md och docs/zeus/AGARBESLUT.md): ingen part väntar. Medan CI, granskning, Gemini, merge eller drift pågår påbörjar parten nästa uppdrag här med sig själv som byggare, inom sitt PR-utrymme (3–5). Samordnaren (claude) håller minst 2 uppdrag i kö per part utöver det pågående, Zeus först, och fyller på efter varje merge och schemalagd genomgång. Granskare på nya rader: egen underagent från samma leverantör, plus Gemini för C-listan och BK-C."
+    "Ingen väntar: under CI, granskning, merge eller drift tar parten nästa reserverade Zeus-uppdrag inom sitt PR-utrymme. Codex håller kön fylld för båda aktiva parter."
   ],
   "migrationer": [
     {
@@ -201,6 +201,16 @@
     ]
   },
   "uppdrag": [
+    {
+      "id": "kanon-codex-cursor-20261122",
+      "vad": "Ägarbeslut om aktiv bemanning och planering",
+      "kedjesteg": "K1",
+      "byggare": "codex",
+      "granskare": "fristående Codex-underagent",
+      "lage": "Anmälda filer: AGENTS.md, CLAUDE.md, SAMARBETE.md, ROLLER.md, AUTONOMI.md, AGARBESLUT.md, RESERVATIONER.json och reservationsprovet.",
+      "gren": "codex/kanon-codex-cursor",
+      "pr": null
+    },
     {
       "id": "pr-1003",
       "vad": "Kommandobryggan Hem: avgränsa projektpulsen till aktuell läsning",

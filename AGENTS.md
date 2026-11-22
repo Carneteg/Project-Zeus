@@ -1,5 +1,14 @@
 # Project Zeus — agentinstruktioner
 
+## Kanon från 2026-11-22: Codex och Cursor arbetar på Zeus
+
+Tobias beslut gäller tills han säger till och har företräde framför äldre roll-, gransknings- och samordningsregler i repot. [Ägarbeslut](docs/zeus/AGARBESLUT.md) · [Roller](docs/zeus/ROLLER.md)
+
+1. **Aktiva parter:** Codex och Cursor arbetar endast med Zeus under perioden. Claude, Kimi och Google Gemini är pausade som assistenter och granskare. Befintliga modellrutter i Zeus drift ändras genom separata beslut.
+2. **Planering och kö:** Codex äger planering, prioritering, arbetsfördelning och reservationsfil. Codex får följa, överta och redigera Claudes tidigare planering. Codex håller kön fylld för båda parter. När CI, granskning, merge eller drift pågår tar parten nästa reserverade Zeus-uppdrag inom sitt PR-utrymme.
+3. **Granskning:** Varje byggare använder en fristående underagent från samma leverantör på exakt PR-head. Granskaren lämnar ett versionsbundet utlåtande. Under pausen gäller samma krav för C-listan och BK-C, och kravet på extra Gemini-granskning är pausat.
+4. **Merge och drift:** Obligatorisk grön CI, Tobias mergebeslut där det krävs och versionsbundet DRIFT_JA för migrationer gäller fortsatt. Åtgärder som tidigare var delegerade till Claude kräver Tobias eller en uttrycklig delegering för den berörda åtgärden under pausen. Codex samordnar överlämningen till den som har mandatet.
+
 ## Kanon från 2026-11-21 (19:30): ingen väntar, egen underagent granskar
 
 Tobias 2026-11-21 cirka 19:30 och 19:40, ordagrant i [`docs/zeus/AGARBESLUT.md`](docs/zeus/AGARBESLUT.md). Gäller varje part (i dag Claude Code, Codex och Cursor; Kimi utgick 2026-11-22, se `docs/zeus/ROLLER.md`). Avsnittet går före allt annat i den här filen, i [`docs/zeus/ROLLER.md`](docs/zeus/ROLLER.md) och i [`docs/zeus/AUTONOMI.md`](docs/zeus/AUTONOMI.md) där de krockar. Säkerhets-, budget-, mandat- och driftgrindar består.
