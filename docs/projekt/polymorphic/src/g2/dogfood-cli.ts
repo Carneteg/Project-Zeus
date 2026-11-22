@@ -5,6 +5,7 @@
  * Usage: npx tsx src/g2/dogfood-cli.ts [--port 8787]
  */
 import { G2_FIXTURES } from "./fixtures";
+import { demoAdminAuthHeaders } from "./http-session";
 
 const port = Number(
   process.argv.includes("--port")
@@ -16,6 +17,7 @@ async function main() {
   const base = `http://127.0.0.1:${port}`;
   const started = Date.now();
   const steps: Array<{ step: string; ok: boolean; ms: number; detail?: string }> = [];
+  const auth = await demoAdminAuthHeaders(base);
 
   async function step(name: string, fn: () => Promise<string | void>) {
     const t0 = Date.now();
@@ -38,7 +40,9 @@ async function main() {
   });
 
   await step("pcs.manifest", async () => {
-    const r = await fetch(`${base}/workspaces/ws_demo/pcs/manifest`);
+    const r = await fetch(`${base}/workspaces/ws_demo/pcs/manifest`, {
+      headers: auth,
+    });
     if (!r.ok) throw new Error(`status ${r.status}`);
     const j = (await r.json()) as { pcsVersion?: string; atoms?: Array<{ id: string }> };
     if (j.pcsVersion !== "0.1") throw new Error("bad pcsVersion");
@@ -49,7 +53,7 @@ async function main() {
     await step(`fixture.${fix.id}`, async () => {
       const r = await fetch(`${base}/workspaces/ws_demo/intent-sessions`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { ...auth, "content-type": "application/json" },
         body: JSON.stringify({
           requestId: `dogfood_${fix.id}_${Date.now()}`,
           input: fix.intentPrompt,
@@ -63,7 +67,7 @@ async function main() {
   }
 
   await step("ledger.read", async () => {
-    const r = await fetch(`${base}/workspaces/ws_demo/ledger`);
+    const r = await fetch(`${base}/workspaces/ws_demo/ledger`, { headers: auth });
     if (!r.ok) throw new Error(`status ${r.status}`);
     const j = (await r.json()) as { summary?: { tokensIn?: number; contentHash?: string } };
     return `tokensIn=${j.summary?.tokensIn ?? 0} hash=${j.summary?.contentHash ?? ""}`;
