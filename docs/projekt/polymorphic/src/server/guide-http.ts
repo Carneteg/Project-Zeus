@@ -30,6 +30,7 @@ import {
   type Principal as GuidePolicyPrincipal,
 } from "../auth/policy-engine";
 import type { ApiContext } from "./http-api";
+import { SessionLimitError } from "../auth/session-store";
 import {
   corsHeaderFields,
   requireAdminSeat,
@@ -241,10 +242,19 @@ export async function handleGuideRoutes(args: {
 
   // Guide routes require a SessionStore-issued Bearer session.
   // Persona is taken from that session only (never x-persona / query).
-  const auth = requireSession(ctx, req, url);
+  const auth = await requireSession(ctx, req, url);
   if (!auth.ok) {
     send(res, auth.status, auth.body);
     return true;
+  }
+  try {
+    ctx.sessions.assertActionRate(auth.sessionId);
+  } catch (err) {
+    if (err instanceof SessionLimitError) {
+      send(res, 429, { error: { code: err.code, message: err.message } });
+      return true;
+    }
+    throw err;
   }
   const persona = auth.persona;
 

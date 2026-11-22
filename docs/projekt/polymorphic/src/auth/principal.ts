@@ -32,6 +32,11 @@ export interface Principal {
   memberships: WorkspaceMembership[];
   /** Monotonic generation; bumped on persona switch (AT-23). */
   streamGeneration: number;
+  /**
+   * Cursor Hosting viewer `sub` captured at demo mint.
+   * Session use must match getIdentity().sub (opaque Bearer alone is not enough).
+   */
+  cursorViewerSub?: string;
 }
 
 export type AuthDecisionCode =

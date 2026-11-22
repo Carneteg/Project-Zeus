@@ -1045,9 +1045,19 @@
       "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
-      "lage": "PR #1018. Gemini medium (null JSON body) rättad. Hosting republish efter GODKÄNN+CI.",
+      "lage": "Klar: mergad #1018 (5566da51) + Hosting republish polymorphic-lab-922d.",
       "gren": "cursor/polymorphic-offers-auth-e4c9",
       "pr": 1018
+    },
+    {
+      "id": "polymorphic-lab-sec2-20261122",
+      "vad": "Hosting security notes (non-blocking efter #1018): scrub VAULT_MASTER_KEY-exempel i master guide; bind demo-session till Cursor viewer sub; per-session action rate-limit. Republish polymorphic-lab-922d. Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "lage": "PR #1021. Hosting republish efter GODKÄNN+CI.",
+      "gren": "cursor/polymorphic-lab-sec2-e4c9",
+      "pr": 1021
     }
   ]
 }

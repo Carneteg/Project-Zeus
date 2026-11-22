@@ -1,5 +1,6 @@
 import {
   DemoSeatDeniedError,
+  SESSION_ACTION_RATE_MAX,
   SESSION_MAX,
   SessionLimitError,
   SessionStore,
@@ -76,5 +77,19 @@ try {
   overCap = e instanceof SessionLimitError;
 }
 assert(overCap, "session cap enforced");
+
+const rated = new SessionStore();
+const seat = rated.bootstrapDemoSeat("kund_a", { cursorViewerSub: "user:test" });
+assert(seat.cursorViewerSub === "user:test", "viewer sub stored");
+for (let i = 0; i < SESSION_ACTION_RATE_MAX; i++) {
+  rated.assertActionRate(seat.sessionId);
+}
+let overAction = false;
+try {
+  rated.assertActionRate(seat.sessionId);
+} catch (e) {
+  overAction = e instanceof SessionLimitError;
+}
+assert(overAction, "per-session action rate enforced");
 
 console.log("session-store.smoke OK");

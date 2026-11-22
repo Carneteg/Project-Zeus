@@ -15,6 +15,10 @@ export const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
 export const SESSION_MINT_RATE_MAX = 30;
 /** Rolling window for mint rate (ms). */
 export const SESSION_MINT_RATE_WINDOW_MS = 60_000;
+/** Max authenticated mutations / reads that count as actions per session window. */
+export const SESSION_ACTION_RATE_MAX = 120;
+/** Rolling window for per-session action rate (ms). */
+export const SESSION_ACTION_RATE_WINDOW_MS = 60_000;
 
 const SEAT_SPECS: Record<
   DemoSeatKey,
@@ -73,6 +77,8 @@ export class SessionStore {
   private adminMints = 0;
   /** Mint timestamps within the rate window. */
   private mintAt: number[] = [];
+  /** Per-session action timestamps within the action rate window. */
+  private actionAt = new Map<string, number[]>();
 
   private now(): number {
     return Date.now();
@@ -117,12 +123,32 @@ export class SessionStore {
       sessionId,
       memberships: structuredClone(partial.memberships),
       streamGeneration: partial.streamGeneration ?? 1,
+      ...(partial.cursorViewerSub
+        ? { cursorViewerSub: partial.cursorViewerSub }
+        : {}),
     };
     this.sessions.set(sessionId, {
       principal,
       expiresAt: now + SESSION_TTL_MS,
     });
     return structuredClone(principal);
+  }
+
+  /**
+   * Per-session action rate (mutations / LLM / authenticated workspace reads).
+   * Hosting DoS bound after opaque Bearer is presented.
+   */
+  assertActionRate(sessionId: string): void {
+    const now = this.now();
+    const cut = now - SESSION_ACTION_RATE_WINDOW_MS;
+    const prev = (this.actionAt.get(sessionId) ?? []).filter((t) => t > cut);
+    if (prev.length >= SESSION_ACTION_RATE_MAX) {
+      throw new SessionLimitError(
+        `Demo session action rate exceeded (max ${SESSION_ACTION_RATE_MAX}/${SESSION_ACTION_RATE_WINDOW_MS / 1000}s)`,
+      );
+    }
+    prev.push(now);
+    this.actionAt.set(sessionId, prev);
   }
 
   get(sessionId: string): Principal | undefined {
@@ -137,6 +163,7 @@ export class SessionStore {
   }
 
   revoke(sessionId: string): boolean {
+    this.actionAt.delete(sessionId);
     return this.sessions.delete(sessionId);
   }
 
@@ -151,7 +178,10 @@ export class SessionStore {
    * Admin mint: Hosting fail-closed — requires POLY_DEMO_ALLOW_ADMIN_MINT=1
    * (no cold-process first-caller free mint).
    */
-  bootstrapDemoSeat(seat: DemoSeatKey = "admin"): Principal {
+  bootstrapDemoSeat(
+    seat: DemoSeatKey = "admin",
+    opts?: { cursorViewerSub?: string },
+  ): Principal {
     this.assertMintRate();
     if (seat === "admin") {
       if (!envAllowsAdminMint()) {
@@ -165,6 +195,7 @@ export class SessionStore {
     if (!spec) {
       throw new DemoSeatDeniedError(`Unknown demo seat: ${String(seat)}`);
     }
+    const viewerSub = opts?.cursorViewerSub?.trim();
     return this.issue({
       subject: spec.subject,
       tenantId: "tenant_demo",
@@ -177,6 +208,7 @@ export class SessionStore {
           subjectNodeIds: [...spec.subjectNodeIds],
         },
       ],
+      ...(viewerSub ? { cursorViewerSub: viewerSub } : {}),
     });
   }
 
@@ -223,6 +255,9 @@ export class SessionStore {
         },
       ],
       streamGeneration: current.streamGeneration + 1,
+      ...(current.cursorViewerSub
+        ? { cursorViewerSub: current.cursorViewerSub }
+        : {}),
     };
     this.sessions.set(sessionId, {
       principal: next,
