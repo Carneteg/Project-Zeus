@@ -1,8 +1,10 @@
 /**
  * Hosted Demo Lab request auth: persona and rights come only from SessionStore.
  * Client x-persona / persona query are never trusted as authority.
+ * Demo seat mint requires a Cursor app viewer (private/team Hosting identity).
  */
 import type { IncomingMessage } from "node:http";
+import { getIdentity } from "../../cursor/identity.js";
 import type { Principal } from "../auth/principal";
 import type { ApiContext } from "./http-api";
 
@@ -82,6 +84,41 @@ export function requireAdminSeat(auth: AuthOk): AuthFail | null {
 /** Hosting fail-closed: admin mint only when POLY_DEMO_ALLOW_ADMIN_MINT=1. */
 export function adminMintAllowed(): boolean {
   return (process.env.POLY_DEMO_ALLOW_ADMIN_MINT ?? "").trim() === "1";
+}
+
+/**
+ * Gate demo session mint on Cursor Hosting identity (private/team viewer).
+ * Locally (no CURSOR_APP_ID/VERCEL) getIdentity returns the simulated viewer.
+ */
+export async function requireCursorViewer(
+  req: IncomingMessage,
+): Promise<AuthOk | AuthFail> {
+  const identity = await getIdentity(req);
+  if (!identity.verified) {
+    return {
+      ok: false,
+      status: 401,
+      body: {
+        error: {
+          code: "CURSOR_AUTH_REQUIRED",
+          message: `Signed-in Cursor viewer required to mint demo sessions (${identity.reason})`,
+        },
+      },
+    };
+  }
+  // Synthetic AuthOk — mint paths do not use SessionStore yet.
+  return {
+    ok: true,
+    principal: {
+      subject: identity.sub,
+      tenantId: "tenant_demo",
+      sessionId: `cursor_${identity.sub}`,
+      memberships: [],
+      streamGeneration: 1,
+    },
+    persona: "kund_a",
+    sessionId: `cursor_${identity.sub}`,
+  };
 }
 
 /**
