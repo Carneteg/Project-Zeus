@@ -244,8 +244,11 @@ class Migration349(unittest.TestCase):
 
     def test_ordningen_och_listorna(self):
         u = ip.SELFTEST_UPPSKJUTNA
-        self.assertEqual(u[-1], MIG_NAMN)
-        self.assertTrue(all(x[:3] < "349" for x in u[:-1]), u)
+        # 350 (#1010) kom till main före 349 och står sist; 349 ska stå närmast före, efter alla lägre nummer.
+        self.assertIn(MIG_NAMN, u)
+        i = u.index(MIG_NAMN)
+        self.assertTrue(all(x[:3] < "349" for x in u[:i]), u)
+        self.assertTrue(all(x[:3] > "349" for x in u[i + 1:]), u)
         self.assertIn('if [ "$(basename "$f")" = "349_moln_dispatch_timeout.sql" ]; then m349="$f"; continue; fi', KEDJA)
         self.assertIn('elif ! sh "$DIR/moln_dispatch_timeout_349.sh" "$DB"; then echo "prov 349 misslyckades" >&2; fail=1; fi', KEDJA)
         self.assertLess(KEDJA.index('sh "$DIR/nattprov_348.sh" "$DB"'), KEDJA.index('sh "$DIR/moln_dispatch_timeout_349.sh" "$DB"'))
@@ -256,9 +259,12 @@ class Migration349(unittest.TestCase):
             listor = re.findall(r"[({]276, ?279,[0-9, ]*[)}]", t)
             self.assertTrue(listor, f)
             for lista in listor:
-                self.assertEqual(re.findall(r"\d{3}", lista)[-1], "349", (f, lista))
+                nr = re.findall(r"\d{3}", lista)
+                self.assertIn("349", nr, (f, lista))
+                self.assertTrue(all(x > "349" for x in nr[nr.index("349") + 1:]), (f, lista))
         bas = [f for f in ip.bas_ordning(str(ROOT), 999) if f]
-        self.assertEqual(bas[-1], "supabase/migrations/" + MIG_NAMN)
+        self.assertIn("supabase/migrations/" + MIG_NAMN, bas)
+        self.assertTrue(all(x.rsplit("/", 1)[-1][:3] > "349" for x in bas[bas.index("supabase/migrations/" + MIG_NAMN) + 1:]), bas[-3:])
 
     def test_status_reservation_och_driftordning(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))

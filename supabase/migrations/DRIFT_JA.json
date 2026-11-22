@@ -566,6 +566,13 @@
       "kalla": "Tobias meddelande i Claude Code-sessionen 2026-11-22 cirka 09:25 CET: \"\\\"ja 349 1b1400fc\\\" och \\\"1007 du mergar\\\".\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-22, som förs in i #1010). Svar på Claudes fråga om drift-ja för 349 bundet till SQL 1b1400fc… och återställningen 9c6666ac…, efter fristående granskning (Claude-underagent, Opus) GODKÄNN på b4b69e56 (inga B/M; L1–L4), Gemini utan fynd. Avgränsad till SQL 349 med nedanstående SHA256: zeus_moln_dispatch skickar timeout_min = zeus_moln_korning_timeout_min(korning) (30..215) till zeus-project-build.yml via zeus_moln_dispatch_inputs; övriga workflows får bara korning_id. Kräver #1002 på main (e6d9acdf, uppfyllt). Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "1b1400fc661b74992c961f765eef7f3eb4ddd35afb8d74b777aed63960bc0a22",
       "rollback_sha256": "9c6666acbfe6bac7957a4e9f81a0997769136706f2242901c69dbb56ba65331f"
+    },
+    "350": {
+      "datum": "2026-11-22",
+      "citat": "ja 350 a9a7e8e6",
+      "kalla": "Tobias meddelande i Claude Code-sessionen 2026-11-22 cirka 09:25 CET: \"\\\"ja 350 a9a7e8e6\\\" och \\\"1010 du mergar\\\".\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-22). Svar på Claudes fråga om drift-ja för 350 bundet till SQL a9a7e8e6… och återställningen 8b185a05…, efter fristående granskning (Claude-underagent, Opus) GODKÄNN EFTER RÄTTNING på 412667e7 (M lägesvyn, L 265 och blanktecken) och GODKÄNN på cde4d7bb (M införd som känd följd med uppdraget rokprov-lagevy-20261122), Gemini utan fynd. Avgränsad till SQL 350 med nedanstående SHA256: rökprovets sandlåda (zeus_rokprov_projekt(), 343) undantas från baslinjespärren i zeus_projekt_baslinje_godkand, zeus_byggplan_baslinje_guard och zeus_underlag_finns; alla andra projekt utan Proceed nekas som förut. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "a9a7e8e6c7ce1258d774f3af725cb14ad9cefcc43addb1ede1e978d518b6b7c5",
+      "rollback_sha256": "8b185a05c8c908e03b2250732341ca1303e906b629db4b9753d002ded895402e"
     }
   },
   "readback_environment_audit": {

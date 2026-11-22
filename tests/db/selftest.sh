@@ -313,6 +313,7 @@ m344=""
 m347=""
 m348=""
 m349=""
+m350=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # Preserve historical source mutations; verify the new accounting contract at the end.
@@ -400,6 +401,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 349 (dispatchens timeout_min) ersätter 188:s zeus_moln_dispatch; den prövas sist, i en kastbar kopia av den färdiga
   # kedjan (tests/db/moln_dispatch_timeout_349.sh).
   if [ "$(basename "$f")" = "349_moln_dispatch_timeout.sql" ]; then m349="$f"; continue; fi
+  # 350 (rökprovets sandlåda utanför baslinjen) ersätter 237:s och 332:s grindar och kräver 343, som bara finns i kastbara
+  # kopior; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/rokprov_baslinje_350.sh).
+  if [ "$(basename "$f")" = "350_rokprov_baslinje.sql" ]; then m350="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2340,4 +2344,11 @@ elif ! sh "$DIR/nattprov_348.sh" "$DB"; then echo "prov 348 misslyckades" >&2; f
 # 349 igen (tests/db/moln_dispatch_timeout_349.sh).
 if [ -z "$m349" ]; then echo "349 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/moln_dispatch_timeout_349.sh" "$DB"; then echo "prov 349 misslyckades" >&2; fail=1; fi
+# 350: rökprovets sandlåda (343) utanför baslinjen (rött i drift 2026-11-22: drivaren nekades av 332:s byggplansgrind). På
+# en egen driftlik bas i driftens ordning (scripts/isolerat_prov.bas_ordning): driftens fel återskapat, stopp vid okänd
+# källa och ändrad ACL, torrkörningens mönster två gånger, 350 två gånger med självtestet 5/5 och inga nya röda bland de
+# berörda sviterna, det driftlika provet (natten når molnet, inget underlag och inga frågor, ett vanligt projekt nekas),
+# mutationer, nattpasset, återställningen, återställningen igen och 350 igen (tests/db/rokprov_baslinje_350.sh).
+if [ -z "$m350" ]; then echo "350 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/rokprov_baslinje_350.sh" "$DB"; then echo "prov 350 misslyckades" >&2; fail=1; fi
 exit $fail
