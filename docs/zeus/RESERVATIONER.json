@@ -969,9 +969,9 @@
       "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
-      "lage": "PR öppnas. Anmält: docs/projekt/polymorphic/** inkl. cursor/identity*. Hosting republish efter merge/CI när mandat finns.",
+      "lage": "PR #1011. Anmält: docs/projekt/polymorphic/** inkl. cursor/identity*. Hosting republish efter GODKÄNN+CI.",
       "gren": "cursor/polymorphic-lab-sec-e4c9",
-      "pr": null
+      "pr": 1011
     }
   ]
 }
