@@ -24,8 +24,10 @@ export const KODA_LITEN_ROUTNING: readonly RoutRad[] = [
   { ordning: 5, provider: "deepseek", model: "deepseek-flash" },
 ];
 
-/** true när Växeln kan skicka ett koda-liten-anrop med verktyg till raden. */
+/** true när Växeln kan skicka ett koda-liten-anrop med verktyg till raden.
+ *  messages som saknas eller inte är en lista ska ge false, inte ett TypeError i adaptern. */
 export function kodaLitenAnropbar(route: RoutRad, request: Record<string, unknown>): boolean {
+  if (!Array.isArray(request?.messages)) return false;
   if (!IMPLEMENTERADE.includes(route.provider)) return false;
   // Jev har ett eget schema och hör till typat_beslut. Vertex kräver region och servicekonto.
   if (route.provider === "jev" || route.provider === "gemini_vertex_eu") return false;

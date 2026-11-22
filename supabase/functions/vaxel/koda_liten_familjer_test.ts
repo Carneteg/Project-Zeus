@@ -29,6 +29,17 @@ Deno.test("koda-liten: routningsdata ger minst två valbara familjer med verktyg
   }
 });
 
+Deno.test("koda-liten: messages som saknas eller inte är en lista kraschar inte", () => {
+  const openai = KODA_LITEN_ROUTNING.find((r) => r.provider === "openai")!;
+  const anthropic = KODA_LITEN_ROUTNING.find((r) => r.provider === "anthropic")!;
+  const fel = [{}, { messages: null }, { messages: "nej" }, { messages: 1 }, { messages: { role: "user" } }];
+  for (const request of fel) {
+    assertEquals(kodaLitenAnropbar(openai, request), false);
+    assertEquals(kodaLitenAnropbar(anthropic, request), false);
+    assertEquals(valbaraFamiljer(KODA_LITEN_ROUTNING, request), []);
+  }
+});
+
 Deno.test("koda-liten: en ensam familj räcker inte, och en okänd OpenAI-modell hoppas över", () => {
   const baraAnthropic: RoutRad[] = [{ ordning: 1, provider: "anthropic", model: "claude-sonnet-5-5" }];
   assertEquals(valbaraFamiljer(baraAnthropic, VERKTYG), ["anthropic"]);
