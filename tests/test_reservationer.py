@@ -68,7 +68,7 @@ class DagensFil(unittest.TestCase):
 
     def test_samordnaren_ar_claude(self):
         self.assertEqual(self.data["samordnare"], "claude")
-        self.assertEqual(sorted(self.data["agare"]), ["claude", "codex", "cursor"])
+        self.assertEqual(sorted(self.data["agare"]), ["claude", "codex", "cursor", "kimi"])
 
     def test_cursor_ar_en_egen_part(self):
         """Tobias 2026-11-18: en cursor/-gren får sina egna reservationer men inte någon annans."""
@@ -83,15 +83,27 @@ class DagensFil(unittest.TestCase):
         self.assertEqual(res.fel_i_pr(d, "cursor/ny", {"M": [334]}, d), [])      # ägaren rättar från en annan gren
         self.assertIn("som codex äger", " ".join(res.fel_i_pr(d, "cursor/k", {"M": [332]}, d)))
 
+    def test_kimigren_kraver_uppdragsrad(self):
+        """Tobias 2026-11-21 ("Byggare nu, egen PR-gräns"): Kimi bygger Zeus-uppdrag på kimi/-grenar, som Cursor."""
+        d = syntetisk()
+        self.assertEqual(res.part_for_gren("kimi/x"), "kimi")
+        self.assertIn("byggare kimi", " ".join(res.fel_i_uppdragspart(d, "kimi/k")))
+        d["uppdrag"].append({"id": "k", "vad": "k", "byggare": "cursor", "granskare": "claude", "lage": "k",
+                             "gren": "kimi/k", "pr": None})
+        self.assertTrue(res.fel_i_uppdragspart(d, "kimi/k"))                    # fel byggare räcker inte
+        d["uppdrag"][-1]["byggare"] = "kimi"
+        self.assertEqual(res.fel_i_uppdragspart(d, "kimi/k"), [])
+        self.assertIn("reserverad för codex/a", " ".join(res.fel_i_pr(d, "kimi/k", [332])))
+
     def test_cursorgren_kraver_uppdragsrad(self):
         d = syntetisk()
-        self.assertIn("saknar en rad", " ".join(res.fel_i_cursor_uppdrag(d, "cursor/k")))
+        self.assertIn("saknar en rad", " ".join(res.fel_i_uppdragspart(d, "cursor/k")))
         d["uppdrag"].append({"id": "c", "vad": "c", "byggare": "claude", "granskare": "codex", "lage": "c",
                              "gren": "cursor/k", "pr": None})
-        self.assertTrue(res.fel_i_cursor_uppdrag(d, "cursor/k"))                  # fel byggare räcker inte
+        self.assertTrue(res.fel_i_uppdragspart(d, "cursor/k"))                  # fel byggare räcker inte
         d["uppdrag"][-1]["byggare"] = "cursor"
-        self.assertEqual(res.fel_i_cursor_uppdrag(d, "cursor/k"), [])
-        self.assertEqual(res.fel_i_cursor_uppdrag(syntetisk(), "claude/b"), [])   # gäller bara cursor/
+        self.assertEqual(res.fel_i_uppdragspart(d, "cursor/k"), [])
+        self.assertEqual(res.fel_i_uppdragspart(syntetisk(), "claude/b"), [])   # gäller bara cursor/
 
     def test_nasta_nummer_ar_ledigt(self):
         n = res.nasta_nummer(self.data, res.nummer_pa_disk())
