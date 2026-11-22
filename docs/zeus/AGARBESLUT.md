@@ -1,5 +1,9 @@
 # Ägarbeslut
 
+## 2026-11-22: driftgodkännande för 337
+
+Tobias i Codex-chatten: ”337 drift ja”. Godkännandet avser den mergade migrationen i #897 (`e3c29535`), med SQL SHA-256 `b3d4c5d85ec29cb705e7d3f7412a2f6c5cf8c2552849551fa1964b276d8ad92b` och återställning SHA-256 `0c16220d910337546d96c66f834b06869c250545429ab5749ea9f71581b4a174`. Posten i `DRIFT_JA.json` binder beslutet till filerna. Driftkvitto tillkommer efter körningen.
+
 ## 2026-11-22: Codex och Cursor arbetar på Zeus
 
 Tobias i Codex-chatten:
