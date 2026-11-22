@@ -1,4 +1,5 @@
 // M3 (#991 rattning): hel Responses-runda med fetch-mock — URL, logg-rad, cache, 502 vid failed.
+// L1–L3: incomplete_other → 502; failed anropar zeus_modellanslutning_rapport.
 import { paymentFixtureHandler } from "./vaxel-payment-fixture.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
