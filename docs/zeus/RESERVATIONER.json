@@ -929,8 +929,8 @@
       "kedjesteg": "M1–M3 (spår 2)",
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
-      "lage": "Köat 2026-11-21 (kanon 19:30). Anmält skrivområde: supabase/functions/vaxel/** och tests/vaxel*. Börjar efter att vaxel-991-L-rattning-20261121 är mergad (samma skrivområde).",
-      "gren": "cursor/vaxel-koda-liten",
+      "lage": "Pågår 2026-11-22. Kanon #1004: börjar utan att vänta på #1008. Anmält skrivområde: supabase/functions/vaxel/** och tests/vaxel*. Ingen SQL, ingen publicering, ingen drift.",
+      "gren": "cursor/vaxel-koda-liten-a755",
       "pr": null
     },
     {
