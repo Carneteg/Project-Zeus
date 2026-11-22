@@ -2279,9 +2279,9 @@ async function vyHem(){
   const iProduktion=drift?drift.filter(r=>r.projekt_status==='aktiv'&&r.bygg_status==='klar'&&r.url&&/^https:/i.test(String(r.url))).length:null;
   const jobbNu=jobbAntal(jobb);
   const larm=new Set(info?.larm||[]);
-  const olast=info?.olast||new Set();
-  const agarKo=info?ko.filter(r=>!larm.has(r.id)&&!olast.has(r.id)):[];
-  const oklassade=ko.length&&(!info||olast.size);
+  const olast=info?.olast??new Set(ko.filter(r=>r.kalla==='agarbeslut').map(r=>r.id));
+  const agarKo=ko.filter(r=>!larm.has(r.id)&&!olast.has(r.id));
+  const oklassade=olast.size>0;
   const nP=agarKo.filter(r=>r.niva==='projekt').length,nZ=agarKo.length-nP;
   satBeslutAntal(ko.length);
   pcNotisKo(ko);
