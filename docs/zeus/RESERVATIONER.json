@@ -194,6 +194,16 @@
   },
   "uppdrag": [
     {
+      "id": "pr-1003",
+      "vad": "Kommandobryggan Hem: avgränsa projektpulsen till aktuell läsning",
+      "kedjesteg": "steg 5 i utredningen 20 november",
+      "byggare": "codex",
+      "granskare": "egen Codex-underagent och Gemini",
+      "lage": "Skrivområde: 40-hem.js, 59-puls.js, byggfilen och test_mission_control.py.",
+      "gren": "codex/kommandobryggan-hem-timeout",
+      "pr": 1003
+    },
+    {
       "id": "pr-884",
       "vad": "Kort startunderlag, migration 332",
       "kedjesteg": "K2",
