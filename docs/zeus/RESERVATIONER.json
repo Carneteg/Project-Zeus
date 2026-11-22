@@ -1017,9 +1017,9 @@
       "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
-      "lage": "Tobias \"ok rätta\" 2026-11-22. Anmält: docs/projekt/polymorphic/**.",
+      "lage": "PR #1018. Gemini medium (null JSON body) rättad. Hosting republish efter GODKÄNN+CI.",
       "gren": "cursor/polymorphic-offers-auth-e4c9",
-      "pr": null
+      "pr": 1018
     }
   ]
 }

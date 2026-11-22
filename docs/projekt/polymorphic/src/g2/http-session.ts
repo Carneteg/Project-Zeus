@@ -11,8 +11,10 @@ export async function demoAdminAuthHeaders(
   if (!r.ok) {
     throw new Error(`demo-admin mint status ${r.status}`);
   }
-  const body = (await r.json()) as { principal?: { sessionId?: string } };
-  const sid = body.principal?.sessionId?.trim();
+  const body = (await r.json()) as
+    | { principal?: { sessionId?: string } }
+    | null;
+  const sid = body?.principal?.sessionId?.trim();
   if (!sid) throw new Error("demo-admin mint missing sessionId");
   return { authorization: `Bearer ${sid}` };
 }
