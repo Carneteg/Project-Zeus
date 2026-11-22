@@ -153,6 +153,14 @@
       "status": "reserverad"
     },
     {
+      "nummer": 350,
+      "agare": "claude",
+      "gren": "claude/rokprov-baslinje",
+      "pr": null,
+      "syfte": "Rött i drift (R1-undantag): rökprovets första natt 2026-11-22 föll på 332:s byggplansgrind (ingen Proceed på sandlådans baslinje). Sandlådan (343:s zeus_rokprov_projekt()) behandlas som ett projekt utanför baslinjen i zeus_projekt_baslinje_godkand, zeus_byggplan_baslinje_guard och zeus_underlag_finns",
+      "status": "reserverad"
+    },
+    {
       "nummer": 345,
       "agare": "codex",
       "gren": "codex/mingle-k2-903",
@@ -210,16 +218,6 @@
       "lage": "Skrivområde: 40-hem.js, 59-puls.js, byggfilen och test_mission_control.py.",
       "gren": "codex/kommandobryggan-hem-timeout",
       "pr": 1003
-    },
-    {
-      "id": "mingle-k2-903",
-      "vad": "Rätta Mingles korta startunderlag (#903)",
-      "kedjesteg": "K2",
-      "byggare": "codex",
-      "granskare": "egen Codex-underagent och Gemini",
-      "lage": "Anmälda filer: 345:s migration, återställning och SQL-prov, delade STATUS.json och tests/db/selftest.sh, Claudes tests/db/kort_startunderlag_332.sh och scripts/isolerat_prov.py samt protokollföring i AGARBESLUT.md.",
-      "gren": "codex/mingle-k2-903",
-      "pr": 938
     },
     {
       "id": "pr-884",
@@ -967,9 +965,9 @@
       "kedjesteg": "K2 (startunderlaget)",
       "byggare": "codex",
       "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
-      "lage": "Köat 2026-11-21 (kanon 19:30). Ingen befintlig rad täckte #903. Skrivområde: Codex område för startunderlaget; en migration reserveras här först.",
-      "gren": "codex/k2-kraver",
-      "pr": null
+      "lage": "PR #938, migration 345. Skrivområde: migration, återställning, riktade SQL-prov, STATUS, testkedja och ägarprotokoll. Uppdraget gäller mallen och diagnosen i #903.",
+      "gren": "codex/mingle-k2-903",
+      "pr": 938
     },
     {
       "id": "moln-dispatch-timeout-20261121",
@@ -989,6 +987,26 @@
       "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
       "lage": "Bara reservationen, ingen kod än. Migrationsnumret reserveras här när arbetet börjar.",
       "gren": "claude/moln-ore-per-minut",
+      "pr": null
+    },
+    {
+      "id": "rokprov-baslinje-20261122",
+      "vad": "Migration 350: rökprovets drivare (343) nekades första natten av baslinjens spärr (332). Sandlådan undantas exakt, via zeus_rokprov_projekt(), i grindarna för plan, order, uppdrag, provisionering och molnet och i underlagsinsamlingen; ett vanligt projekt utan Proceed nekas som förut.",
+      "kedjesteg": "Rött i drift (R1-undantag), K4 rökprovet R1",
+      "byggare": "claude",
+      "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
+      "lage": "Byggd 2026-11-22 på claude/rokprov-baslinje. Migrationsnummer 350 reserverat under migrationer. Kräver DRIFT_JA enligt DRIFT.md; ingen post än.",
+      "gren": "claude/rokprov-baslinje",
+      "pr": null
+    },
+    {
+      "id": "rokprov-lagevy-20261122",
+      "vad": "Uppföljning av M i granskningen av 350 (#1010): zeus_projektens_lage (313, ändrad i 339) ska inte visa rökprovets sandlåda i stationen baslinje när zeus_rokprov_utan_baslinje_350 gäller; se också 265:s direkta läsning av zeus_projekt_forstaelse (L).",
+      "kedjesteg": "K4 (rökprovet för bygget)",
+      "byggare": "claude",
+      "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
+      "lage": "Köat 2026-11-22 efter granskningen av 350. Kräver eget migrationsnummer och DRIFT_JA.",
+      "gren": "claude/rokprov-lagevy",
       "pr": null
     }
   ]
