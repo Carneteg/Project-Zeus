@@ -1,4 +1,9 @@
-import { DemoSeatDeniedError, SessionStore } from "./session-store";
+import {
+  DemoSeatDeniedError,
+  SESSION_MAX,
+  SessionLimitError,
+  SessionStore,
+} from "./session-store";
 
 function assert(c: boolean, m: string) {
   if (!c) throw new Error(m);
@@ -35,5 +40,41 @@ try {
 assert(denied, "admin mint denied without unlock (no cold first mint)");
 const kund = locked.bootstrapDemoSeat("kund_a");
 assert(kund.memberships[0]?.persona === "Kund_A", "kund mint ok without unlock");
+
+const capped = new SessionStore();
+for (let i = 0; i < SESSION_MAX; i++) {
+  capped.issue({
+    subject: `u${i}`,
+    tenantId: "tenant_demo",
+    memberships: [
+      {
+        workspaceId: "ws_demo",
+        tenantId: "tenant_demo",
+        roleIds: ["role_customer"],
+        persona: "Kund_A",
+        subjectNodeIds: ["node_user_kund_a"],
+      },
+    ],
+  });
+}
+let overCap = false;
+try {
+  capped.issue({
+    subject: "overflow",
+    tenantId: "tenant_demo",
+    memberships: [
+      {
+        workspaceId: "ws_demo",
+        tenantId: "tenant_demo",
+        roleIds: ["role_customer"],
+        persona: "Kund_A",
+        subjectNodeIds: ["node_user_kund_a"],
+      },
+    ],
+  });
+} catch (e) {
+  overCap = e instanceof SessionLimitError;
+}
+assert(overCap, "session cap enforced");
 
 console.log("session-store.smoke OK");

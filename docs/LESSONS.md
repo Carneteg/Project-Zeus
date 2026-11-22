@@ -1201,3 +1201,5 @@ Efter #991: felvägen får inte bokföra 0 kr. Kasta `usage_missing`/`cost_inval
 ## 2026-11-21 — Responses L1–L3 (#991 uppföljning)
 
 incomplete av annat skäl än `max_output_tokens` → `stop_reason error` och HTTP 502 (inte 200). Historik med `openai_responses_item` ska hålla kvar Responses-vägen även utan verktyg (L2). Failed/cancelled med giltig usage ska anropa `rejectCandidate` och `zeus_modellanslutning_rapport` (L3). Kör `tests/vaxel-responses-flow.test.mjs` i `kontrakt.yml`.
+
+2026-11-22, Polymorphic Lab-sec (Cursor, Hosting notes): Demo session mint kräver Cursor viewer (getIdentity); SessionStore har TTL/cap/rate; readBody default 1 MiB; .env.example får inte bära fast VAULT_MASTER_KEY. Privat Hosting + sample data tills hemligheter sätts.
