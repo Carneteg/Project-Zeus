@@ -2800,6 +2800,54 @@
       "status": "migration 341",
       "sites": "att_bygga",
       "anmarkning": "50 frågor (0–500): högst så många väntande ägarfrågor görs inaktuella per svep när orsaken är borta (341)."
+    },
+    {
+      "id": "rokprov.pa",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "rokprov.pa"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "rokprov.pa"
+      },
+      "angra": true,
+      "status": "migration 343",
+      "sites": "att_bygga",
+      "anmarkning": "Sant: det nattliga rökprovet i sandlådan körs (343). Av: ingen ny natt startar och hälsoregeln rokprov är tyst."
+    },
+    {
+      "id": "rokprov.tak_sek_per_natt",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "rokprov.tak_sek_per_natt"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "rokprov.tak_sek_per_natt"
+      },
+      "angra": true,
+      "status": "migration 343",
+      "sites": "att_bygga",
+      "anmarkning": "20 kr (1–500): högsta kostnad per natt (UTC-dygn) för rökprovets sandlåda, modellanrop och molnkörningar (343). Tobias 2026-11-20: 20 kr per natt."
+    },
+    {
+      "id": "rokprov.mal_steg",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "rokprov.mal_steg"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "rokprov.mal_steg"
+      },
+      "angra": true,
+      "status": "migration 343",
+      "sites": "att_bygga",
+      "anmarkning": "pr (order, moln, bygge, pr eller mergad): steget varje natts rökprov ska nå; under målet är rött i hälsan (343)."
     }
   ],
   "ej_styrande_kolumner": {

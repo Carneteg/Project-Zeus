@@ -2,6 +2,21 @@
 
 # Lessons ledger
 
+2026-11-21, Växeln Responses (Cursor, steg 3a): OpenAI gpt-6.1-sol/astra/terra
+med verktyg går via /v1/responses (toOpenAIResponses), inte Chat Completions.
+OPENAI_CHAT_VERKTYG och zeus_utredning_verktygskompatibel (266) hålls synkade och
+listar bara gpt-6-luna tills Claude landar en uppföljningsmigration; annars faller
+tests/test_utredning_tool_parity_266.py. Ranking/hälsa "för få familjer" blir
+grön först efter den migrationen + färskt kvitto. store=false på Responses kräver
+include reasoning.encrypted_content och opakt block openai_responses_item i
+content så reasoning rundturas; incomplete/max_output_tokens ger stop_reason
+max_tokens även om function_call finns (projektbygge hoppar verktyg vid
+max_tokens); failed/cancelled → fel/502, aldrig klar/200. Efterhandsgranskning
+#991: failed-vägen får inte bokföra 0 kr vid ogiltig usage (kasta usage_missing);
+openai_responses_item bara assistant+reasoning; flödesprov med fetch-mock krävs.
+supabase/functions/ är C-lista — Cursor mergar inte den PR:en.
+
+
 2026-11-21, PR-tak upphävt (Tobias): "Tar bort regeln att du max får ha 3 PR".
 Högst-3-taket per projekt gäller inte längre. Fortsätt öppna parallella
 Polymorphic-PR:er under CI-väntan. C-listade styrfiler som speglar beslutet
@@ -1172,3 +1187,13 @@ Okänd kund eller pris ska uttryckas som okänt och blockera beroende steg, inte
 ## 2026-11-17 — Följ upp tills införandets faktiska grind är nådd (Codex, 332)
 
 En pushad kandidat är inte slutpunkten. Följ CI och granskning, rätta fynd och utför det isolerade provet inom mandatet. Kontrollera även publiceringsgrinden lokalt mot rollbackfiler: äldre självtesters syntetiska nycklar kan annars stoppa den. Vanlig SQL-strängfortsättning kan bevara exakt original-prosrc utan att publicera en sammanhängande nyckelform; bevisa med riktig schema-/katalog-/ACL-jämförelse och ändra aldrig nyckelgrinden för detta. Ett utgånget Supabase-bekräftelseanrop är inte en tillämpad migrering: återläs basen och redovisa den konkreta verktygsbekräftelsen, inte en antagen identitetsspärr.
+
+2026-11-21, Polymorphic merge-kö: efter C-lista-merge (#961) restacka öppna cursor/-PR:er innan merge-async; prior GODKÄNN gäller bara Exact slutversion. Ignorera `publish`/`rapportera`/`Vercel`/`forhandsvisning` som soft-fail vid merge-poll.
+
+## 2026-11-21 — Molnjobbets timeout-minutes får inte överstiga Zeus tidsgräns (343 L1)
+
+`zeus-project-build.yml` hade fast `timeout-minutes: 240` medan Zeus bokför/svepet vid `zeus_moln_korning_timeout_min` (högst 215 = tid_tak 200 + 15). En hängd körning kunde då kosta ~15,84 kr. Sätt jobbets timeout från dispatch-indata `timeout_min` med fast övre tak 215; default 215 tills `zeus_moln_dispatch` skickar orderns värde. Bevisa med ett prov som läser workflowfilen (`tests/test_moln_timeout_workflow.py`). SQL-uppdatering av dispatch är separat (C-lista + drift).
+
+## 2026-11-21 — Responses failed/cancelled: kasta vid saknad/ogiltig usage, släpp inte reservation (M1)
+
+Efter #991: felvägen får inte bokföra 0 kr. Kasta `usage_missing`/`cost_invalid` så reservationen behålls. Opaka `openai_responses_item` bara med `role=assistant` och `type=reasoning`. Flödesprov med fetch-mock, inte bara strängassert.

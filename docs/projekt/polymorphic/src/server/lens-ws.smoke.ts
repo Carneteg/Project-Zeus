@@ -1,5 +1,5 @@
 /**
- * Smoke: WebSocket `/ws` CONNECTED projection + persona filter.
+ * Smoke: WebSocket `/ws` CONNECTED projection + SessionStore persona filter.
  */
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,8 +15,19 @@ await new Promise<void>((resolve) => {
   api.server.listen(0, "127.0.0.1", () => resolve());
 });
 const port = (api.server.address() as AddressInfo).port;
+const base = `http://127.0.0.1:${port}`;
 
-const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?persona=kund_b&lensId=default`);
+const mint = await fetch(`${base}/workspaces/ws_demo/sessions/demo`, {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ persona: "kund_b" }),
+});
+if (!mint.ok) throw new Error(`mint failed ${mint.status}`);
+const { principal } = (await mint.json()) as { principal: { sessionId: string } };
+
+const ws = new WebSocket(
+  `ws://127.0.0.1:${port}/ws?sessionId=${encodeURIComponent(principal.sessionId)}&lensId=default`,
+);
 const msg = await new Promise<Record<string, unknown>>((resolve, reject) => {
   const t = setTimeout(() => reject(new Error("timeout")), 5000);
   ws.on("error", (e) => {
@@ -35,6 +46,9 @@ if (msg.type !== "LENS_PROJECTION") {
 const rows = (msg.projection as { rows: unknown[] }).rows;
 if (rows.length !== 1) {
   throw new Error(`kund_b should see 1 booking, got ${rows.length}`);
+}
+if (msg.persona !== "kund_b") {
+  throw new Error(`persona should be kund_b, got ${String(msg.persona)}`);
 }
 
 ws.close();

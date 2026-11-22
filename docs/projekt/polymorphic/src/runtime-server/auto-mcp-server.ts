@@ -109,9 +109,11 @@ export class AutoMcpServer {
           if (!lens) {
             return this.rpcError(req.id, -32602, `Unknown lens '${lensId}'`);
           }
-          const nodes = this.getGraph()
+          const persona = this.personaFromParams(req);
+          const raw = this.getGraph()
             .listNodes()
             .filter((n) => n.entityId === lens.bindEntityId);
+          const nodes = this.nodesVisibleToPersona(persona, raw);
           return {
             jsonrpc: "2.0",
             id: req.id,
@@ -175,32 +177,50 @@ export class AutoMcpServer {
     return tools;
   }
 
+
+  /** Beachhead Made-edge filter aligned with guide authorizeNodeBeachhead. */
+  private nodesVisibleToPersona(
+    persona: string,
+    nodes: Array<{
+      id: Id;
+      entityId: Id;
+      properties: Record<string, unknown>;
+      provenance?: string;
+    }>,
+  ) {
+    if (persona === "admin") return nodes;
+    const subject =
+      persona === "kund_a"
+        ? "node_user_kund_a"
+        : persona === "kund_b"
+          ? "node_user_kund_b"
+          : null;
+    if (!subject) return [];
+    const graph = this.getGraph();
+    return nodes.filter((n) => {
+      if (n.entityId === "ent_user") return n.id === subject;
+      if (n.entityId !== "ent_booking") return false;
+      return graph.edgesFrom(subject, "Made").some((e) => e.toNodeId === n.id);
+    });
+  }
+
+  private personaFromParams(req: JsonRpcRequest): string {
+    const p = String((req.params as { persona?: string } | undefined)?.persona ?? "").toLowerCase();
+    if (p === "kund_a" || p === "kund_b" || p === "admin") return p;
+    // Fail closed: unknown/missing persona → empty customer view, never admin default.
+    return "kund_a";
+  }
+
   private executeToolCall(dna: DNAWorkspace, req: JsonRpcRequest): JsonRpcResponse {
     const toolName = String(req.params?.name ?? "");
     const args = (req.params?.arguments ?? {}) as Record<string, unknown>;
     const graph = this.getGraph();
-    const persona = String(
-      (req.params as { persona?: string } | undefined)?.persona ?? "admin",
-    );
+    const persona = this.personaFromParams(req);
 
     for (const lens of dna.lenses) {
       if (toolName === `query_lens_${this.slugify(lens.id)}`) {
-        let nodes = graph.listNodes().filter((n) => n.entityId === lens.bindEntityId);
-        if (persona === "kund_a") {
-          const allowed = new Set(
-            graph
-              .edgesFrom("node_user_kund_a", "Made")
-              .map((e) => e.toNodeId),
-          );
-          nodes = nodes.filter((n) => allowed.has(n.id));
-        } else if (persona === "kund_b") {
-          const allowed = new Set(
-            graph
-              .edgesFrom("node_user_kund_b", "Made")
-              .map((e) => e.toNodeId),
-          );
-          nodes = nodes.filter((n) => allowed.has(n.id));
-        }
+        const raw = graph.listNodes().filter((n) => n.entityId === lens.bindEntityId);
+        const nodes = this.nodesVisibleToPersona(persona, raw);
         return this.toolSuccess(req.id, {
           lensId: lens.id,
           rows: nodes.map((n) => ({
@@ -213,7 +233,8 @@ export class AutoMcpServer {
     }
     for (const entity of dna.entities) {
       if (toolName === `list_${this.slugify(entity.name)}`) {
-        const nodes = graph.listNodes().filter((n) => n.entityId === entity.id);
+        const raw = graph.listNodes().filter((n) => n.entityId === entity.id);
+        const nodes = this.nodesVisibleToPersona(persona, raw);
         return this.toolSuccess(req.id, { entityId: entity.id, nodes });
       }
     }
@@ -225,6 +246,14 @@ export class AutoMcpServer {
           const node = graph.getNode(String(args.nodeId ?? ""));
           if (!node) {
             return this.rpcError(req.id, -32602, "node not found");
+          }
+          const visible = this.nodesVisibleToPersona(persona, [node]);
+          if (visible.length === 0) {
+            return this.rpcError(req.id, -32602, "CAPABILITY_DENIED");
+          }
+          // Customer seats cannot run transitions (admin-only mutation surface).
+          if (persona !== "admin") {
+            return this.rpcError(req.id, -32602, "CAPABILITY_DENIED");
           }
           const updated = graph.upsertNode({
             id: node.id,

@@ -183,7 +183,9 @@ export class HttpLlmProvider implements LlmProvider {
   }
 }
 
+/** Mock by default. Paid HTTP only when POLY_LLM_API_KEY is non-empty (explicit opt-in). */
 export function createLlmProvider(): LlmProvider {
-  if (process.env.POLY_LLM_API_KEY) return new HttpLlmProvider();
+  const key = (process.env.POLY_LLM_API_KEY ?? "").trim();
+  if (key) return new HttpLlmProvider();
   return new MockLlmProvider();
 }

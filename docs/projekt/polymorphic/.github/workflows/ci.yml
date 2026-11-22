@@ -1,0 +1,25 @@
+# Guide filkarta — local Polymorphic CI when this tree is a standalone repo.
+# Zeus root CI remains authoritative for Project-Zeus PRs.
+name: Polymorphic CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm install
+      - run: npm run build
+      - run: npm test

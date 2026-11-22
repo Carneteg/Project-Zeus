@@ -1,6 +1,49 @@
 # Roller och definition av klart
 
-Ägarbeslut Tobias 2026-11-10, ändrat 2026-11-11, 2026-11-17, 2026-11-19 och 2026-11-20. Läses av alla agenter före varje uppdrag. Gäller före äldre rutiner om de krockar, utom säkerhets-, budget-, mandat- och driftgrindar, som alltid består. Det här är repots fullständiga rollbeskrivning. [`AGENTS.md`](../../AGENTS.md) är den gemensamma styrfilen som alla assistenter läser; dess avsnitt "Gällande ordning från 2026-11-17" sammanfattar den här filen och länkar hit. Övriga rolltexter i andra dokument är historik.
+Ägarbeslut Tobias 2026-11-10, ändrat 2026-11-11, 2026-11-17, 2026-11-19, 2026-11-20 och 2026-11-21. Läses av alla agenter före varje uppdrag. Gäller före äldre rutiner om de krockar, utom säkerhets-, budget-, mandat- och driftgrindar, som alltid består. Det här är repots fullständiga rollbeskrivning. [`AGENTS.md`](../../AGENTS.md) är den gemensamma styrfilen som alla assistenter läser; dess avsnitt "Gällande ordning från 2026-11-17" sammanfattar den här filen och länkar hit. Övriga rolltexter i andra dokument är historik.
+
+## Ändring 2026-11-21 (19:30): ingen väntar, egen underagent granskar
+
+Tobias 2026-11-21 cirka 19:30 och 19:40 (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Kanon, också överst i [`AGENTS.md`](../../AGENTS.md) och under "Merge som BK-A" i [AUTONOMI.md](AUTONOMI.md). Avsnittet går före alla äldre avsnitt och tabeller nedan där de krockar, särskilt 15:28 och raderna om motpart och annan leverantör. Gäller varje part (Claude, Codex, Cursor, och Kimi när Kimi är part).
+
+1. **Ingen väntar.** När en part väntar på CI, granskning, Gemini, merge eller drift påbörjar den direkt nästa uppdrag med sig själv som byggare i [`RESERVATIONER.json`](RESERVATIONER.json), inom sitt eget PR-utrymme (3–5). Väntan rapporteras men är aldrig ett skäl att stå still. Finns inget uppdrag säger parten det i sin PR eller sitt ärende, och Claude lägger ett nytt.
+2. **Egen underagent granskar.** Varje part granskar sitt arbete med en fristående underagent från samma leverantör (Codex med en Codex-underagent, Cursor med Cursor, Kimi med Kimi, Claude med Claude). Underagenten saknar byggarens kontext, granskar exakt slutversion (sha), ändrar inget och skriver GODKÄNN, GODKÄNN EFTER RÄTTNING eller UNDERKÄNN som kommentar på PR:en, med modell och leverantör. Claude granskar inte längre andras arbete. *Claudes tolkning, som Tobias kan ändra:* Claude får fortfarande läsa för samordning och för att stoppa rött i drift.
+3. **C-listan och BK-C:** underagentens GODKÄNN plus Geminis granskning (Gemini Code Assist) på samma head. *Claudes tolkning, som Tobias kan ändra:* Geminis fynd om säkerhet, pengar och dataförlust ska vara åtgärdade. Tobias mergar C-listan om han inte säger "NNN du mergar". Oförändrat: grön obligatorisk CI, DRIFT_JA för migrationer, och att Claude driftsätter.
+4. **Claude håller kön fylld.** Varje part (Codex, Cursor, Kimi, Claude) ska ha uppdrag i kö så att den aldrig står still, med Zeus först. *Claudes tolkning, som Tobias kan ändra:* minst 2 uppdrag utöver det pågående. Claude fyller på efter varje merge och varje schemalagd genomgång.
+
+## Ändring 2026-11-21 (18:23): Kimi bygger Zeus-uppdrag
+
+Tobias 2026-11-21 cirka 18:23: "Byggare nu, egen PR-gräns" (frågeformulär, på Claudes fråga om hur Kimi ska hjälpa till med Zeus) (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Avsnittet går före "Övriga modeller" i ändringen 2026-11-21 nedan, där de krockar för just Kimi.
+
+- **Kimi är en egen part nu**, inte först när Zeus är mogen. Kimi bygger de Zeus-uppdrag som Claude lägger i [`RESERVATIONER.json`](RESERVATIONER.json) med `byggare: kimi`, på `kimi/`-grenar. Reservationsprovet fäller en `kimi/`-PR utan en sådan rad.
+- **Åtkomst:** Kimi når repot genom GitHub (Tobias cirka 18:25: "kimi kommer åt via github").
+- **Eget PR-utrymme:** Kimi får ha minst 3–5 egna öppna PR:er, som de andra parterna.
+- **Samma gränser som Cursor:** ingen samordnings- eller driftroll, inga nycklar till Zeus, ingen skrivning i Zeus databas (repo-filer inom ett anmält uppdrag går bra), ingen merge och ingen granskning av Zeus plattform. Claude mergar och driftsätter Kimis arbete efter granskning, och C-listan mergar Tobias.
+- **Granskning** (*ersatt av ändringen 19:30 ovan:* Kimi granskas av en egen Kimi-underagent, och för BK-C och C-listan dessutom av Gemini): Kimis arbete granskas av en annan part eller av en fristående granskare utan byggarens kontext, på exakt slutversion. För BK-C och C-listan ska granskaren komma från en annan leverantör än Kimi (Moonshot).
+- *Claudes tolkning, som Tobias kan ändra:* övriga modeller utom Kimi väntar fortfarande tills Zeus är mogen.
+
+## Ändring 2026-11-21 (15:28): underagent som granskare för Codex och Cursor
+
+*Ersatt där det krockar av ändringen 19:30 ovan:* underagenten kommer från samma leverantör för varje part, också Claude, och för BK-C och C-listan gäller underagent plus Gemini i stället för en granskare från en annan leverantör.
+
+Tobias 2026-11-21 cirka 15:28: "informera codex och cursor att vid granskning kan de använda en underagent istället för dig som granskare" (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Avsnittet går före granskningsreglerna nedan där de krockar.
+
+- **Codex och Cursor behöver inte vänta på Claude.** Deras arbete får granskas av en underagent i stället för av Claude (*Claudes tolkning:* byggaren startar själv underagenten). Det gäller också större jobb.
+- **Underagenten ska vara fristående.** Den får inte ha byggarens kontext, ska granska exakt slutversion (sha), får inte ändra det den granskar och ska lämna GODKÄNN, GODKÄNN EFTER RÄTTNING eller UNDERKÄNN med fynd. Utlåtandet läggs som kommentar på PR:en, med underagentens modell och leverantör.
+- *Claudes tolkning, som Tobias kan ändra:* kravet på en annan modelleverantör än byggaren (motpart) gäller inte när en underagent granskar Codex eller Cursor. Undantag: för BK-C ([AUTONOMI.md](AUTONOMI.md)) och C-listan gäller kravet på en granskare från en annan leverantör som förut. Byggaren slutgranskar fortfarande aldrig sitt eget i samma kontext.
+- **Oförändrat:** grön CI, DRIFT_JA för migrationer, C-listan till Tobias, och att Claude mergar och driftsätter Zeus och Mingle. Claude får fortfarande granska när det behövs.
+
+## Ändring 2026-11-21: alla arbetar med Zeus, Claude fördelar
+
+Tobias 2026-11-21: "alla skall jobba med zeus, du, codex och cursor [...] men du styr arbetsfördelningen" och "Claude arbetsfördelar inte bara utan kodar också" (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Avsnittet går före 2026-11-19 och 2026-11-20 där de krockar.
+
+- **Alla parter bygger Zeus.** Claude Code, Codex och Cursor arbetar på Zeus plattform. Claude fördelar uppdragen löpande efter vad som är mest akut (rött i drift först, R1). Varje uppdrag står som en rad i [`RESERVATIONER.json`](RESERVATIONER.json) med byggare, granskare, gren och anmält skrivområde. Raden är beskedet: ingen part behöver ett meddelande vid sidan av. Fördelningen kan bytas där när som helst.
+- **Claude Code bygger och samordnar.** Claude skriver kod och migrationer (databas och drift) och fördelar, mergar och driftsätter. Granskning: se ändringen 19:30 ovan (egen Claude-underagent; Claude granskar inte andras arbete).
+- **Codex** bygger sina uppdrag: i dag Kommandobryggans startsida, startunderlaget (K2) och molnets leveranssteg (K4).
+- **Cursor** slutför de öppna Polymorphic-PR:erna (#967, #970, #972), genom merge eller stängning. Sedan vilar Polymorphic, och Cursor bygger de Zeus-uppdrag som Claude lägger i reservationsfilen. Första uppdraget är Växeln, spår 2: minst två modellfamiljer per klass. Cursor har fortfarande ingen samordnings- eller driftroll, får inga nycklar till Zeus, skriver inte i Zeus databas (repo-filer inom ett anmält uppdrag går bra, till exempel `supabase/functions/vaxel/**`) och granskar inte Zeus plattform. Claude publicerar och driftsätter Cursors Zeus-arbete efter granskning. Cursor mergar fortfarande bara Polymorphic.
+- **Eget PR-utrymme per part.** Varje part (Claude, Codex, Cursor) får ha minst 3–5 egna öppna PR:er samtidigt, i stället för ett gemensamt tak (Tobias ord). Det gemensamma taket är upphävt sedan 2026-11-21 04:01. *Claudes tillämpning, som Tobias kan ändra:* inget övre tak per part förs in, ingen part stänger eller parkerar en annan parts PR för att göra plats, och kvitto-PR:er från driftflödet räknas inte.
+- **Övriga modeller** hjälper till när Zeus är mogen (Tobias ord). *Claudes tolkning, som Tobias kan ändra:* mogen betyder att rökprovet för bygget (343) har varit grönt tre nätter i rad. De arbetar då genom Zeus byggordrar, och Claude fördelar uppdragen. De mergar och driftsätter inget själva.
+- **Oförändrat:** granskning på exakt slutversion (av vem: se ändringen 19:30 ovan), grön CI, DRIFT_JA för migrationer, C-listan till Tobias (utom uttryckliga undantag) och alla säkerhets-, budget-, mandat- och driftgrindar.
 
 ## Ändring 2026-11-20: Cursor mergar Polymorphic
 
@@ -15,11 +58,13 @@ Tobias 2026-11-18 satte upp Cursor som part. 2026-11-19 avgränsade han rollen: 
 
 - **Zeus plattform och Mingle: oförändrat.** Claude och Codex enligt tabellerna nedan. Zeus plattform är databasen, Växeln och Jev, grindar, ägarfrågor, publicering, CI och drift.
 - **Polymorphic: Cursor bygger.** Skrivområdet är `docs/projekt/polymorphic/**` på `cursor/`-grenar, och varje uppdrag står i [`RESERVATIONER.json`](RESERVATIONER.json) med `byggare: cursor` och just sin gren. Reservationsprovet fäller en `cursor/`-PR utan en sådan rad.
-- **Cursor har ingen samordnings- eller driftroll och granskar inte Zeus.** Cursor får inga nycklar till Zeus, skriver inte i Supabase och rör inte drift. Merge gäller bara Polymorphic enligt 2026-11-20.
+- **Cursor har ingen samordnings- eller driftroll och granskar inte Zeus.** Cursor får inga nycklar till Zeus, skriver inte i Zeus databas och rör inte drift. Merge gäller bara Polymorphic enligt 2026-11-20.
 - **Behöver Polymorphic en ändring i Zeus plattform** (migration, grind, Växeln) gäller samma regler som för alla: numret och filerna reserveras i `RESERVATIONER.json`, en annan part granskar exakt slutversion, och Claude mergar och driftsätter efter Tobias ja. C-listan mergar Tobias.
-- **Motpart** är en annan part och en annan modelleverantör än byggaren. PR:en anger byggarens och granskarens modell och leverantör. Går leverantören inte att avläsa, till exempel vid Cursors Auto, godtas inte granskningen som motpartens.
+- *Ersatt 2026-11-21 19:30 (se överst): krav på motpart gäller inte längre.* **Motpart** är en annan part och en annan modelleverantör än byggaren. PR:en anger byggarens och granskarens modell och leverantör. Går leverantören inte att avläsa, till exempel vid Cursors Auto, godtas inte granskningen som motpartens.
 
 ## Ändring 2026-11-17: Claude samordnar, Codex bygger och granskar igen
+
+*Granskningsreglerna i det här avsnittet (motpart, Codex granskar Claude och Claude granskar Codex) är ersatta av ändringen 2026-11-21 (19:30) överst: egen underagent från samma leverantör, plus Gemini för BK-C och C-listan.*
 
 Tobias godkände 2026-11-17 [planen ända till ända](../plan/ANDA-TILL-ANDA-2026-11-17.md), med valet "Claude samordnar + reservationsfil". Codex är tillbaka sedan 17/11. Avsnittet ersätter ändringen 2026-11-16 ("Codex utgår"). Där tabellerna och texten nedan säger något annat gäller detta avsnitt. Tobias beslut med hans egna ord står i [`AGARBESLUT.md`](AGARBESLUT.md).
 
@@ -39,6 +84,8 @@ Tobias godkände 2026-11-17 [planen ända till ända](../plan/ANDA-TILL-ANDA-202
 - **Gemensam styrfil:** [`AGENTS.md`](../../AGENTS.md), avsnittet "Gällande ordning från 2026-11-17", gäller Codex, Claude Code och varje annan assistent eller bot. [`CLAUDE.md`](../../CLAUDE.md) och [`docs/SAMARBETE.md`](../SAMARBETE.md) hänvisar dit. Säger de något annat om roller än den här filen gäller den här filen, och felet rättas.
 
 ## Vem gör vad (ägarbeslut 2026-11-11)
+
+*Granskningsreglerna i det här avsnittet (motpart, Codex granskar Claude och Claude granskar Codex) är ersatta av ändringen 2026-11-21 (19:30) överst: egen underagent från samma leverantör, plus Gemini för BK-C och C-listan.*
 
 Tobias ord 2026-11-11, ordagrant:
 
@@ -77,9 +124,9 @@ Reglerna gäller roller. Tobias kan byta vem som har en roll utan att något ann
 | Ägare | Tobias | 2026-11-10 |
 | Koordinator | Zeus, systemet | 2026-11-11 |
 | Samordnare och köägare | Claude Code: kön och reservationsfilen | 2026-11-17 |
-| Byggare | Claude Code och Codex, var och en inom sina skrivområden i reservationsfilen. Polymorphic: Cursor, inom `docs/projekt/polymorphic/**` | 2026-11-19 |
-| Granskare | Större jobb: motparten (en annan part och en annan modelleverantör än byggaren; Codex granskar Claude, Claude granskar Codex) på exakt slutversion. Cursors Polymorphic-jobb granskas av Claude eller Codex. Övrigt: fristående granskare utan byggarens kontext. Cursor granskar inte Zeus | 2026-11-19 |
-| Merge och drift | Claude Code för Zeus och Mingle, efter motpartens GODKÄNN (större jobb) eller den fristående granskarens GODKÄNN (övrigt) på exakt slutversion och grön CI. Migrationer dessutom med DRIFT_JA enligt [DRIFT.md](DRIFT.md). **Polymorphic-merge: Cursor** (Tobias 2026-11-20), samma gransknings- och CI-villkor, utan drift. C-listan: Tobias, utom där han uttryckligen har gett ett undantag | 2026-11-20 |
+| Byggare | Claude Code, Codex och Cursor, var och en inom sina skrivområden och anmälda uppdrag i reservationsfilen. Claude fördelar uppdragen | 2026-11-21 |
+| Granskare | Varje parts egen fristående underagent från samma leverantör (Codex–Codex, Cursor–Cursor, Kimi–Kimi, Claude–Claude) på exakt slutversion. BK-C och C-listan: dessutom Geminis granskning (Gemini Code Assist) på samma head. Claude granskar inte andras arbete. Se ändringen 2026-11-21 (19:30) överst | 2026-11-21 |
+| Merge och drift | Claude Code för Zeus och Mingle, efter underagentens GODKÄNN (och för C-listan och BK-C Geminis granskning) på exakt slutversion och grön CI. Migrationer dessutom med DRIFT_JA enligt [DRIFT.md](DRIFT.md). **Polymorphic-merge: Cursor** (Tobias 2026-11-20), samma gransknings- och CI-villkor, utan drift. C-listan: Tobias, utom där han uttryckligen har gett ett undantag | 2026-11-20 |
 | Förslagsställare | Kimi och andra modeller, bara när ägaren ber om det | 2026-11-11 |
 
 En roll som saknar bemanning utförs inte. Ta inte en roll du inte har.

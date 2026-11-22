@@ -46,7 +46,8 @@ MJUK_ANDEL = 0.8            # 216: andel av försökets tak där byggaren får e
 # 252: databasens zeus_obegransad_sek(). Ett kostnadstak på minst detta är inget tak (inga småtak, Tobias 2026-11-06);
 # det enda penningtaket är det gemensamma månadstaket, som växeln prövar vid varje anrop.
 OBEGRANSAD_SEK = 99_999_999
-# 207: högsta tid för ett försök (zeus_tid_tak_min: högst 200 min); molnjobbet får 240 min (zeus-project-build.yml).
+# 207/343 L1: högsta tid för ett försök (zeus_tid_tak_min: högst 200 min); molnjobbet tar
+# timeout_min från dispatch (zeus_moln_korning_timeout_min), med fast övre tak 215 i zeus-project-build.yml.
 MAX_TID_MIN = 200
 MAX_FIL = 200_000           # byte per fil som läses eller skrivs
 MAX_UTDATA = 12_000         # tecken av ett kommandos utdata till modellen

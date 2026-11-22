@@ -531,6 +531,34 @@
       "kalla": "Tobias svar i Claude Code-sessionen 2026-11-20 cirka 14:45 CET (frågeformulär): \"ja 342 b9dc910c, 342 du mergar\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-20: 342). Svar på Claudes fråga om drift-ja för 342 bundet till SQL b9dc910c… och återställningen ee101fa8…, efter fristående Opus GODKÄNN på ee971b94 med medelfyndet M1 (avslutet zeus_moln_klar väntar på advisory-låset i första satsen och kan få tidsgräns i stället för att vänta; följs upp i drift). Avgränsad till SQL 342 med nedanstående SHA256: zeus_moln_svep och zeus_moln_klar tar pg_advisory_xact_lock(hashtext('zeus_moln_begar')) före zeus_budget_globalt_lasa(), som zeus_moln_begar_intern redan gör; i övrigt driftens text ordagrant; nytt självtest zeus_selftest_moln_lasordning_342. Byggare Fable (Tobias \"ja prova fable\"), granskare Opus. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "b9dc910c81e286d53798ca91e5589bf00755c5cd871539d3549d7ad96cb36aa5",
       "rollback_sha256": "ee101fa818a56423cf39d3c29eed3f6bafb9eafdd59f95433929638913cf5e21"
+    },
+    "343": {
+      "datum": "2026-11-21",
+      "citat": "drift ja för 343",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-21 cirka 15:48 CET: \"drift ja för 343\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-20: rökprovet för bygget (343)). Ja:t gavs medan Claude rättade granskningens M1 (taket för molnkörningar). Claude band det till SQL-filen för den version som får fristående GODKÄNN efter rättningen och lovade att visa sha256 för Tobias före drift. Avgränsat till SQL 343 med nedanstående SHA256: sandlådan, den nattliga drivaren, taket rokprov.tak_sek_per_natt 20 kr för modeller och moln, hälsoregeln rokprov och Mingles rad i zeus_projektbyggen. Byggbudgeten 600 kr är godkänd av Tobias 2026-11-21 cirka 15:34. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "7748d14626c45d32230a2f1c21a1ff723194b538ace528cb892ca1a2ad67a15e",
+      "rollback_sha256": "2d399242cef51c569be45e35a1bcae9f539355d9dc9d35789662d7a4c06d62dd"
+    },
+    "344": {
+      "datum": "2026-11-21",
+      "citat": "ja 344 96bb2a34",
+      "kalla": "Tobias svar i Claude Code-sessionen 2026-11-21 cirka 06:20 CET (frågeformulär): \"ja 344 96bb2a34, du mergar (Rekommenderas)\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-21: 344). Svar på Claudes fråga om drift-ja för 344 bundet till SQL 96bb2a34… och återställningen 9acb91b8…, efter fristående Opus GODKÄNN EFTER RÄTTNING på 3f4ac96a (M1 källkontroll, L2 search_path) och fristående deltagranskning GODKÄNN på 34045894. Avgränsad till SQL 344 med nedanstående SHA256: zeus_fraga_giltighet.funktion och .efter från regprocedure till text, upplösning vid körning och källkontroll mot 341:s eller 344:s läge; rättning av 341 enligt Tobias \"Behåll 341, rätta med 344 (Rekommenderas)\". Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "96bb2a341259617856a6503b5f4ab9be529be22f190eaa84e93d75fea31f2e29",
+      "rollback_sha256": "9acb91b8bd850166ff380c83753c7664cc74f0c572f2516ba502213adf58b7b4"
+    },
+    "347": {
+      "datum": "2026-11-21",
+      "citat": "ja 347 ebd20d9d",
+      "kalla": "Tobias svar i Claude Code-sessionen 2026-11-21 cirka 09:10 CET (frågeformulär): \"ja 347 ebd20d9d, du mergar (Rekommenderas)\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-21: 347). Svar på Claudes fråga om drift-ja för 347 bundet till SQL ebd20d9d… och återställningen 4b69d264…, efter fristående granskning GODKÄNN EFTER RÄTTNING på d4634ace (M1 AGARBESLUT, L1 kontrollerad_at; rättade i 308fae9d), deltagranskning av rättningen och main-mergen GODKÄNN EFTER RÄTTNING på 213e1fd9 (M2 tre provbilder, borttagna i d0ff733f) och GODKÄNN på d0ff733f. Avgränsad till SQL 347 med nedanstående SHA256: svepet zeus-vaktarende-svep stänger merge_vakt- och ddl_vakt-ärenden med belägg i databasen, och vyn zeus_vaktarende_stangda_vecka (bara service_role). Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "ebd20d9d1bd6da1e4274c6dd0cf426775d35e605a3fe17f8cbb3ee9ba37345bb",
+      "rollback_sha256": "4b69d2649f39722a330fb984dd3a9a47b88eddf5fcac2fb50e5cdf2ed3257d61"
+    },
+    "348": {
+      "datum": "2026-11-21",
+      "citat": "drift ja 348",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-21 cirka 08:47 CET: \"drift ja 348\", och cirka 09:00 CET: \"348 du mergar\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-21: 348). Svar efter Claudes besked att 348 (nattprovens fixturer för 335 och 261) fått fristående Opus GODKÄNN på d01f471a och att drift-ja behövs bundet till SQL 73a696c4…; ja:t läses snävt och binds till den granskade filen (SQL 73a696c4…, återställning 526d4123…). Medelfyndet M1 (pausen i 261 del 9 bör bara gälla aktiva projekt) rättas inte i 348 utan i en senare migration, eftersom en ny sha skulle kräva ett nytt ja. Avgränsad till SQL 348 med nedanstående SHA256: zeus_selftest_kontrollprov_335 och zeus_selftest_incidenter_261 får egna fixturer i återrullade block; inga driftfunktioner ändras. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "73a696c4b68b308e9b0d789fec42da793610c33da1317616a0aad7cfea0f1dc4",
+      "rollback_sha256": "526d4123d8812421da5fced5678fa73809d1ed47085b387ecbc05164e8cffa59"
     }
   },
   "readback_environment_audit": {

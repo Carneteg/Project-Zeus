@@ -19,7 +19,8 @@
 //      budget 0, över budget, isolering, lås, otillåten leverantör, dubblett
 //   7. leverantören anropas (Anthropics format, eller OpenAI-format för
 //      OpenAI, Gemini via AI Studio, Mistral, Moonshot, DeepSeek, MiMo och
-//      Gemini via Vertex AI i EU, översatt fram och tillbaka);
+//      Gemini via Vertex AI i EU, översatt fram och tillbaka; OpenAI-modeller
+//      som kräver verktyg via Responses API går till /v1/responses);
 //      svarar den inte, saknar krediter eller avvisar nyckeln prövas nästa
 //      modell; de två sista sätter nyckelns status (zeus_edge_report_check)
 //   8. loggraden avslutas med verkliga tokens och kostnad
@@ -42,11 +43,11 @@
 // JSON som stämmer exakt mot schemat, annars blir det fel och inget av svaret skickas vidare (jev.ts). Jev nås
 // aldrig från någon annan klass: en sådan rad i routningen, ett lås eller en order hoppas över.
 import {
-  actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, openAIHeaders, type Lock, type Byggorder, orderLock, type Utredning, utredningLock,
-  keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, type Price, providerUnavailable, responseBody, type Route,
+  actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, fromOpenAIResponses, openAIHeaders, type Lock, type Byggorder, orderLock, type Utredning, utredningLock,
+  keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, openAIResponsesUrl, type Price, providerUnavailable, responseBody, type Route,
   avvisatOversattAnrop, kaskadSkip, serviceRoleCaller, settingInt, shouldFallBack,
   GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type PrisSnapshot, planRoutes, researchAvrakning,
-  type ResearchUsage, type Skipped, toOpenAIChat, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
+  type ResearchUsage, type Skipped, toOpenAIChat, toOpenAIResponses, needsOpenAIResponses, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
 import { assess, evidence, rank, SELECTION_VERSION, freshCapability, timestampMicros, PROVBANK_REASON, UNVERIFIED_REASON, type Assessment } from "./selection.ts";
@@ -435,7 +436,10 @@ Deno.serve(async (req: Request) => {
         if (!blocker && !nyckel.has(route.provider)) blocker = "active_key_missing";
         if (!blocker && (!keyEpoch || timestampMicros(keyEpoch)===null)) blocker="key_epoch_unknown";
         if (!blocker && (OPENAI_FORMAT.includes(route.provider) || VERTEX.includes(route.provider))) {
-          const translated = toOpenAIChat(r.request, VERTEX.includes(route.provider) ? vertexModel(route.model) : route.model, route.provider);
+          const modelNamn = VERTEX.includes(route.provider) ? vertexModel(route.model) : route.model;
+          const translated = needsOpenAIResponses(route.provider, modelNamn, r.request)
+            ? toOpenAIResponses(r.request, modelNamn)
+            : toOpenAIChat(r.request, modelNamn, route.provider);
           if ("orsak" in translated) blocker = translated.orsak;
         }
         let recoveredAvailable = false;
@@ -591,16 +595,24 @@ Deno.serve(async (req: Request) => {
       const openai = OPENAI_FORMAT.includes(route.provider) || vertex;
       let url = ANTHROPIC_URL;
       let payload: Record<string, unknown> = { model: route.model, ...r.request };
+      let usedResponses = false;
       const region = vertex ? vertexRegion(settings) : null;
       if (jev) {
         // 247: bara modell, kontext och frågorna; styrkontraktet och chattfälten skickas aldrig till Jev.
         url = JEV_URL;
         payload = jevBody(route.model, jevKontext, jevSchema!);
       } else if (openai) {
-        const t = toOpenAIChat(r.request, vertex ? vertexModel(route.model) : route.model, route.provider);
+        const modelNamn = vertex ? vertexModel(route.model) : route.model;
+        usedResponses = needsOpenAIResponses(route.provider, modelNamn, r.request);
+        const t = usedResponses ? toOpenAIResponses(r.request, modelNamn)
+          : toOpenAIChat(r.request, modelNamn, route.provider);
         if ("orsak" in t) { await skip(route, steg, t.orsak); continue; }
         if (vertex) {
           if (!region) { await skip(route, steg, "leverantor.gemini_vertex_eu.region är inte en EU-region"); continue; }
+        } else if (usedResponses) {
+          const u = openAIResponsesUrl(route.provider);
+          if (!u) { await skip(route, steg, "Responses-adaptern gäller bara openai"); continue; }
+          url = u;
         } else {
           const u = openAIUrl(route.provider, settings);
           if (!u) { await skip(route, steg, `leverantor.${route.provider}.bas_url är inte leverantörens egen adress`); continue; }
@@ -838,11 +850,26 @@ Deno.serve(async (req: Request) => {
           typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
         const raw = rawUsage && typeof rawUsage === "object"
           ? rawUsage as Record<string, unknown> : null;
-        const requiredUsage = openai ? ["prompt_tokens", "completion_tokens"] : ["input_tokens", "output_tokens"];
+        // Chat Completions: prompt_tokens/completion_tokens. Responses API: input_tokens/output_tokens.
+        const requiredUsage = usedResponses || !openai
+          ? ["input_tokens", "output_tokens"]
+          : ["prompt_tokens", "completion_tokens"];
         if (!raw || requiredUsage.some((k) => !token(raw[k]))) {
           throw new Error("usage_missing");
         }
-        if (openai) {
+        if (usedResponses) {
+          // null/undefined details = ingen cacheinfo (0), inte usage_missing (Gemini på #991).
+          const details = raw.input_tokens_details;
+          const cached = details == null
+            ? 0
+            : details && typeof details === "object"
+            ? ((details as Record<string, unknown>).cached_tokens ?? 0)
+            : null;
+          if (!token(cached) || (cached as number) > (raw.input_tokens as number)) {
+            throw new Error("usage_missing");
+          }
+          if (raw.total_tokens !== undefined && !token(raw.total_tokens)) throw new Error("usage_missing");
+        } else if (openai) {
           const details = raw.prompt_tokens_details;
           const cached = details === undefined
             ? 0
@@ -875,9 +902,34 @@ Deno.serve(async (req: Request) => {
             if (raw[k] !== undefined && !token(raw[k])) throw new Error("usage_missing");
           }
         }
-        const svar = openai ? fromOpenAIChat(data)
+        const svar = usedResponses ? fromOpenAIResponses(data)
+          : openai ? fromOpenAIChat(data)
           : { content: data.content ?? [], stop_reason: data.stop_reason ?? null,
               usage: raw as Usage };
+        // Responses failed/cancelled: betala vad usage säger men aldrig HTTP 200/klar.
+        // Ogiltig usage/kostnad: kasta (behåll reservation), samma som vanliga vägen — inte 0 kr.
+        if (usedResponses && (svar.stop_reason === "error" ||
+            data.status === "failed" || data.status === "cancelled")) {
+          const usageEarly = normalizeProviderUsage(svar.usage, "per_call");
+          if (!usageEarly.ok) throw new Error(usageEarly.error || "usage_missing");
+          const u = usageEarly.usage;
+          const costEarly = actualCostSek(u, price!);
+          if (!Number.isFinite(costEarly) || costEarly < 0) throw new Error("cost_invalid");
+          const fel = `responses_${String(data.status ?? "error")}`.slice(0, 500);
+          await finish(anropId, {
+            status: "fel", kostnad_sek: costEarly,
+            latency_ms: Date.now() - started,
+            tokens_in: (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0),
+            tokens_out: u.output_tokens ?? 0, fel,
+            ...cacheFields(u),
+          });
+          // Samma som HTTP-felvägen: avsluta kontrollprovet så leasen inte går till reconcile.
+          if (recoveryProbe) {
+            await db("rpc/zeus_modellanslutning_slutfor", {method: "POST",
+              body: JSON.stringify({p_probe: recoveryProbe.probe_id, p_anrop_id: anropId, p_capability_ok: false})});
+          }
+          return json(502, errorBody("leverantor_fel", fel, trace, anropId, hoppade));
+        }
         // Nuvarande HTTP-adaptrar rapporterar per anrop. Stateful adapters får
         // inte läggas till utan att välja kumulativt läge och binda en verifierad
         // sessionscheckpoint; annars kan återupptagning dubbel- eller underbokföras.

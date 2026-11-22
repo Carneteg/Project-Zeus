@@ -30,6 +30,11 @@ import {
   type Principal as GuidePolicyPrincipal,
 } from "../auth/policy-engine";
 import type { ApiContext } from "./http-api";
+import {
+  corsHeaderFields,
+  requireAdminSeat,
+  requireSession,
+} from "./request-auth";
 
 const guideGatekeeper = createEnvGatekeeper();
 
@@ -59,10 +64,6 @@ function errorPayload(err: unknown): { code: string; message: string } {
         ? String((err as { message: unknown }).message)
         : String(err);
   return { code, message };
-}
-
-function personaKey(req: IncomingMessage): string {
-  return normalizePersona(String(req.headers["x-persona"] ?? "admin"));
 }
 
 function personaToGuidePrincipal(persona: string): GuidePolicyPrincipal {
@@ -158,7 +159,7 @@ export function createNodeAuthorizer(
       const live: LiveNode = {
         id: node.id,
         entityId: node.entityId,
-        provenance: node.provenance === "runtime" ? "runtime" : "seed",
+        provenance: node.provenance === "seed" ? "seed" : "runtime",
         properties: { ...(node.properties as Record<Id, unknown>) },
       };
       return engine.filterReadableNodes(principal, [live], edges).length > 0;
@@ -214,10 +215,47 @@ export async function handleGuideRoutes(args: {
 }): Promise<boolean> {
   const { ctx, url, method, req, res, send, readBody, onLensChange } = args;
   const ws = ctx.workspaceId;
-  const persona = personaKey(req);
+
+  const guidePath =
+    url.pathname === "/api/intent" ||
+    url.pathname === "/api/stream" ||
+    url.pathname === `/workspaces/${ws}/stream` ||
+    url.pathname === "/api/time-machine/snapshots" ||
+    url.pathname === `/workspaces/${ws}/time-machine/snapshots` ||
+    url.pathname === "/api/patch/propose" ||
+    url.pathname === `/workspaces/${ws}/patch/propose` ||
+    url.pathname === "/api/patch/commit" ||
+    url.pathname === `/workspaces/${ws}/patch/commit` ||
+    url.pathname === "/api/node/update" ||
+    url.pathname === `/workspaces/${ws}/nodes/update` ||
+    url.pathname === "/api/state/transition" ||
+    url.pathname === `/workspaces/${ws}/state/transition` ||
+    url.pathname === "/api/time-machine/restore" ||
+    url.pathname === `/workspaces/${ws}/time-machine/restore` ||
+    url.pathname === "/api/xray" ||
+    url.pathname === `/workspaces/${ws}/xray` ||
+    /^\/api\/lens\/[^/]+$/.test(url.pathname) ||
+    new RegExp(`^/workspaces/${ws}/lenses/[^/]+$`).test(url.pathname);
+
+  if (!guidePath) return false;
+
+  // Guide routes require a SessionStore-issued Bearer session.
+  // Persona is taken from that session only (never x-persona / query).
+  const auth = requireSession(ctx, req, url);
+  if (!auth.ok) {
+    send(res, auth.status, auth.body);
+    return true;
+  }
+  const persona = auth.persona;
 
   // Guide aliases (also under /workspaces/:ws/…)
   if (url.pathname === "/api/intent" && method === "POST") {
+    // Genesis / forceSetDna — admin seat only (shared demo DNA).
+    const denied = requireAdminSeat(auth);
+    if (denied) {
+      send(res, denied.status, denied.body);
+      return true;
+    }
     const raw = await readBody(req);
     const body = raw ? JSON.parse(raw) : {};
     const locked = Boolean(ctx.plane.getActiveRevision().dna.metadata.genesisLocked);
@@ -288,14 +326,13 @@ export async function handleGuideRoutes(args: {
     (url.pathname === `/workspaces/${ws}/stream` || url.pathname === "/api/stream") &&
     method === "GET"
   ) {
-    const qPersona = String(url.searchParams.get("persona") ?? "").toLowerCase();
-    const persona = PERSONA_SUBJECT[qPersona] ? qPersona : personaKey(req);
+    // Query `persona` is ignored for authz — session persona wins (default-deny).
     const live = url.searchParams.get("live") === "1";
     res.writeHead(200, {
       "content-type": "text/event-stream; charset=utf-8",
       "cache-control": "no-cache",
       connection: "keep-alive",
-      "access-control-allow-origin": "*",
+      ...corsHeaderFields(req),
     });
     const dna = ctx.plane.getActiveRevision().dna;
     const lens = dna.lenses[0];
@@ -331,7 +368,7 @@ export async function handleGuideRoutes(args: {
       );
     };
     if (live) {
-      pushLens(persona, 1);
+      pushLens(persona, auth.principal.streamGeneration);
       const heartbeat = setInterval(() => {
         try {
           res.write(`: ping\n\n`);
@@ -342,16 +379,8 @@ export async function handleGuideRoutes(args: {
       req.on("close", () => clearInterval(heartbeat));
       return true;
     }
-    // E2E / default: demo persona switch flush then end
-    pushLens(persona, 1);
-    res.write(
-      `data: ${JSON.stringify({
-        type: "CACHE_FLUSH_REQUIRED",
-        persona: "kund_a",
-        streamGeneration: 2,
-      })}\n\n`,
-    );
-    pushLens("kund_a", 2);
+    // E2E / default: single authenticated projection (no client-driven persona flush)
+    pushLens(persona, auth.principal.streamGeneration);
     res.end();
     return true;
   }
@@ -377,6 +406,11 @@ export async function handleGuideRoutes(args: {
       url.pathname === "/api/patch/propose") &&
     method === "POST"
   ) {
+    const denied = requireAdminSeat(auth);
+    if (denied) {
+      send(res, denied.status, denied.body);
+      return true;
+    }
     const raw = await readBody(req);
     const body = raw ? JSON.parse(raw) : {};
     const rev = ctx.plane.getActiveRevision();
@@ -447,6 +481,11 @@ export async function handleGuideRoutes(args: {
       url.pathname === "/api/patch/commit") &&
     method === "POST"
   ) {
+    const denied = requireAdminSeat(auth);
+    if (denied) {
+      send(res, denied.status, denied.body);
+      return true;
+    }
     const raw = await readBody(req);
     const body = raw ? JSON.parse(raw) : {};
     const patch = body?.patch as DNAPatch | undefined;
@@ -627,6 +666,11 @@ export async function handleGuideRoutes(args: {
       send(res, 404, { error: { code: "OBJECT_NOT_FOUND" } });
       return true;
     }
+    // Same row-level filter as lens queries (default-deny).
+    if (!authorizeNode(ctx, persona, node.id, node.entityId)) {
+      send(res, 403, { error: { code: "CAPABILITY_DENIED" } });
+      return true;
+    }
     const dna = ctx.plane.getActiveRevision().dna;
     const sm = dna.stateMachines.find((m) => m.id === String(body.stateMachineId ?? ""));
     if (!sm) {
@@ -726,6 +770,12 @@ export async function handleGuideRoutes(args: {
       url.pathname === "/api/time-machine/restore") &&
     method === "POST"
   ) {
+    // Shared DNA rollback — admin seat only (Hosting security).
+    const denied = requireAdminSeat(auth);
+    if (denied) {
+      send(res, denied.status, denied.body);
+      return true;
+    }
     const raw = await readBody(req);
     const body = raw ? JSON.parse(raw) : {};
     const revision = Number(body.revision ?? 1);
