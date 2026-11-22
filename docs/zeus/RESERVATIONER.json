@@ -207,9 +207,9 @@
       "kedjesteg": "K1",
       "byggare": "codex",
       "granskare": "fristående Codex-underagent",
-      "lage": "Anmälda filer: AGENTS.md, CLAUDE.md, SAMARBETE.md, ROLLER.md, AUTONOMI.md, AGARBESLUT.md, RESERVATIONER.json och reservationsprovet.",
+      "lage": "Anmälda filer: AGENTS.md, CLAUDE.md, SAMARBETE.md, ROLLER.md, AUTONOMI.md, AGARBESLUT.md, RESERVATIONER.json och reservationsprovet. Även PR-mallen.",
       "gren": "codex/kanon-codex-cursor",
-      "pr": null
+      "pr": 1019
     },
     {
       "id": "pr-1003",
@@ -787,7 +787,7 @@
       "kedjesteg": "undantag (drift / API-gräns för GITHUB_TOKEN)",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Byggd lokalt på grenen, ingen PR ännu. Skrivområdet: scripts/pr_drift_report.py, tests/test_pr_drift_report.py, scripts/zeus_drift_godkand.py och tests/test_zeus_drift_godkand.py (klassarens tempkatalog städas vid processens slut; 1554 kvarlämnade zeus-klassare-* fyllde /tmp) och den här filen. Återstår: granskning på exakt slutversion, grön CI, merge.",
+      "lage": "Pausad i väntan på Codex övertagande. Byggd lokalt på grenen, ingen PR ännu. Skrivområdet: scripts/pr_drift_report.py, tests/test_pr_drift_report.py, scripts/zeus_drift_godkand.py och tests/test_zeus_drift_godkand.py (klassarens tempkatalog städas vid processens slut; 1554 kvarlämnade zeus-klassare-* fyllde /tmp) och den här filen. Återstår: granskning på exakt slutversion, grön CI, merge.",
       "gren": "claude/driftrapport-per-pr",
       "pr": null
     },
@@ -877,7 +877,7 @@
       "kedjesteg": "undantag (drift: GITHUB_TOKEN-kvoten stoppar zeus-drift-godkand)",
       "byggare": "claude",
       "granskare": "fristående granskare utan byggarens kontext",
-      "lage": "Byggt, ej pushat. Anmält: scripts/arbetslage_synk.py, tests/test_arbetslage_synk.py, docs/zeus/RESERVATIONER.json.",
+      "lage": "Pausad i väntan på Codex övertagande. Byggt, ej pushat. Anmält: scripts/arbetslage_synk.py, tests/test_arbetslage_synk.py, docs/zeus/RESERVATIONER.json.",
       "gren": "claude/arbetslage-per-handelse",
       "pr": null
     },
@@ -915,10 +915,10 @@
       "id": "kimi-styrning-projektvakt-20261121",
       "vad": "Kommandobryggans Styrning, uppföljning av granskningen av #904 (L1–L3): samma projektvakt som i Lägg till mandat ska finnas i budgethöjningen och i Godkänn förslag (sites-admin/v3/src/js/52c-styrning-skriv.js, styrGodkannForslag och budgetvägen), så att en knapp aldrig verkar på ett annat projekt än det som visas. Lägg till ett klientprov för omritning efter projektbyte. Bygg sedan om v3/index.html med repots byggsteg och uppdatera kontrollsummorna.",
       "kedjesteg": "steg 5 (Kommandobryggan), uppföljning av K3",
-      "byggare": "claude",
-      "granskare": "egen Claude-underagent (Anthropic) och Gemini (sites-admin/v3/index.html står på C-listan)",
-      "lage": "Flyttat från Kimi till Claude 2026-11-22 (ROLLER: Kimi utgår). Ej påbörjat. Anmält: sites-admin/v3/src/js/52a-styrning.js, 52b-styrning-vy.js, 52c-styrning-skriv.js, den byggda sites-admin/v3/index.html och ett prov under sites-admin/ eller tests/. Ingen drift och ingen SQL. Tobias mergar (C-listan).",
-      "gren": "claude/styrning-projektvakt",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "lage": "Cursor parallelluppdrag medan Växeln väntar. Skrivområde: Styrning 52a–52c, klientprov och byggd v3/index.html. Prova projektbyte före bekräftelse av budgethöjning eller förslag.",
+      "gren": "cursor/zeus-styrning-projektvakt",
       "pr": null
     },
     {
@@ -943,23 +943,23 @@
     },
     {
       "id": "vaxel-991-L-rattning-20261121",
-      "vad": "Växelns L1–L3 från efterhandsgranskningen av #991: (L1) incomplete av annat skäl än max_output_tokens ger stop_reason incomplete och HTTP 200 (core.ts kring rad 1087 och 1143); (L2) blandade samtal låser fast vid Responses; (L3) felvägen för failed hoppar över rejectCandidate och zeus_modellanslutning_rapport. Ingen publicering och ingen drift: Claude publicerar Växeln från main.",
+      "vad": "Växeln M1–M3: slutför #1008 med felsvar, Responses-val och flödesprov i Kontrakt.",
       "kedjesteg": "M1–M3 (spår 2), uppföljning av #991",
       "byggare": "cursor",
-      "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
-      "lage": "Köat 2026-11-21 (kanon 19:30). Börjar efter att #1000 är mergad. Anmält skrivområde: supabase/functions/vaxel/** och tests/vaxel*.",
-      "gren": "cursor/vaxel-991-l-rattning",
-      "pr": null
+      "granskare": "fristående Cursor-underagent",
+      "lage": "Cursor prioritet 1. Synka main, kör Växelns flödesprov och se till att fristående Cursor-granskning och obligatorisk CI gäller samma head. Skrivområde: supabase/functions/vaxel/**, tests/vaxel* och den anmälda Kontrakt-workflowdelen.",
+      "gren": "cursor/vaxel-991-l-rattning-934a",
+      "pr": 1008
     },
     {
       "id": "vaxel-kontrollprov-koda-liten-20261121",
       "vad": "Deno-kontrollprov och routningsdata så att klassen koda-liten har minst två valbara familjer i Växelns egna prov. Ingen SQL, ingen publicering och ingen drift.",
       "kedjesteg": "M1–M3 (spår 2)",
       "byggare": "cursor",
-      "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
-      "lage": "Köat 2026-11-21 (kanon 19:30). Anmält skrivområde: supabase/functions/vaxel/** och tests/vaxel*. Börjar efter att vaxel-991-L-rattning-20261121 är mergad (samma skrivområde).",
-      "gren": "cursor/vaxel-koda-liten",
-      "pr": null
+      "granskare": "fristående Cursor-underagent",
+      "lage": "Cursor prioritet 2 efter #1008. #1014 är enda aktiva kandidaten. #1013 och #1015 parkeras. Skrivområde: supabase/functions/vaxel/** och tests/vaxel*. Leverera kontrollprov för minst två valbara modellfamiljer med verktyg.",
+      "gren": "cursor/vaxel-koda-liten-a755",
+      "pr": 1014
     },
     {
       "id": "codex-k2-kraver-20261121",
@@ -1007,7 +1007,7 @@
       "kedjesteg": "K4 (rökprovet för bygget)",
       "byggare": "claude",
       "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
-      "lage": "Köat 2026-11-22 efter granskningen av 350. Kräver eget migrationsnummer och DRIFT_JA.",
+      "lage": "Pausad i väntan på Codex övertagande. Köat 2026-11-22 efter granskningen av 350. Kräver eget migrationsnummer och DRIFT_JA.",
       "gren": "claude/rokprov-lagevy",
       "pr": null
     },
