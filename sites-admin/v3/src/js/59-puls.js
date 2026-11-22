@@ -8,21 +8,27 @@ const PULS_LAGEN={arbetar:['Zeus arbetar','ok'],koar:['Står på tur','lank'],va
  star_still:['Står still','fel'],klar:['Klar','ok'],pausad:['Pausad','dampad']};
 let pulsData=null,pulsFel='';
 function pulsSaknas(e){const k=String(e?.code||''),m=String(e?.message||'');return k==='42883'||k==='PGRST202'||/does not exist|schema cache/i.test(m);}
-async function lasPuls(){
+async function lasPulsResultat(){
  try{
   const {data,error}=await sb.rpc('zeus_projekt_puls');
-  if(error){pulsData=null;pulsFel=pulsSaknas(error)?PULS_EJ_DRIFT:'Okänt – pulsen kunde inte läsas';return null;}
-  if(!schemaCheck(PULS_V3.svar,data)){pulsData=null;pulsFel='Okänt – pulsen följer inte kontraktet';return null;}
-  pulsData=new Map(data.map(r=>[r.project_id,r]));pulsFel='';return pulsData;
- }catch{pulsData=null;pulsFel='Okänt – pulsen kunde inte läsas';return null;}
+  if(error)return {data:null,fel:pulsSaknas(error)?PULS_EJ_DRIFT:'Okänt – pulsen kunde inte läsas'};
+  if(!schemaCheck(PULS_V3.svar,data))return {data:null,fel:'Okänt – pulsen följer inte kontraktet'};
+  return {data:new Map(data.map(r=>[r.project_id,r])),fel:''};
+ }catch{return {data:null,fel:'Okänt – pulsen kunde inte läsas'};}
+}
+async function lasPuls(){
+ const {data,fel}=await lasPulsResultat();
+ pulsData=data;
+ pulsFel=fel;
+ return data;
 }
 function pulsKlocka(v){if(!v)return '';const d=new Date(v);if(Number.isNaN(d.getTime()))return '';
  const idag=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Stockholm'})===d.toLocaleDateString('sv-SE',{timeZone:'Europe/Stockholm'});
  return idag?d.toLocaleTimeString('sv-SE',{timeZone:'Europe/Stockholm',hour:'2-digit',minute:'2-digit'}):tid(v);}
 // Kort form för projektkort: läge, rubrik och en stapel för delarna.
-function pulsKort(projektId){
- if(!pulsData)return '<span class="puls puls-okand dampad" role="status">'+esc(pulsFel||'Okänt – pulsen är inte läst')+'</span>';
- const r=pulsData.get(projektId);
+function pulsKort(projektId,{data=pulsData,fel=pulsFel}={}){
+ if(!data)return '<span class="puls puls-okand dampad" role="status">'+esc(fel||'Okänt – pulsen är inte läst')+'</span>';
+ const r=data.get(projektId);
  if(!r)return '<span class="puls puls-okand dampad" role="status">Okänt – projektet saknas i pulsen</span>';
  const [namn,farg]=PULS_LAGEN[r.lage];
  const delar=r.delar>0?Math.max(0,Math.min(100,Math.round(100*r.klara/r.delar))):0;

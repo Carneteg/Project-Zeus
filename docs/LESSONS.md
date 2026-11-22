@@ -11,7 +11,10 @@ grön först efter den migrationen + färskt kvitto. store=false på Responses k
 include reasoning.encrypted_content och opakt block openai_responses_item i
 content så reasoning rundturas; incomplete/max_output_tokens ger stop_reason
 max_tokens även om function_call finns (projektbygge hoppar verktyg vid
-max_tokens); failed/cancelled → fel/502, aldrig klar/200.
+max_tokens); failed/cancelled → fel/502, aldrig klar/200. Efterhandsgranskning
+#991: failed-vägen får inte bokföra 0 kr vid ogiltig usage (kasta usage_missing);
+openai_responses_item bara assistant+reasoning; flödesprov med fetch-mock krävs.
+supabase/functions/ är C-lista — Cursor mergar inte den PR:en.
 
 
 2026-11-21, PR-tak upphävt (Tobias): "Tar bort regeln att du max får ha 3 PR".
@@ -1194,3 +1197,5 @@ En pushad kandidat är inte slutpunkten. Följ CI och granskning, rätta fynd oc
 ## 2026-11-21 — Responses failed/cancelled: kasta vid saknad/ogiltig usage, släpp inte reservation (M1)
 
 Efter #991: felvägen får inte bokföra 0 kr. Kasta `usage_missing`/`cost_invalid` så reservationen behålls. Opaka `openai_responses_item` bara med `role=assistant` och `type=reasoning`. Flödesprov med fetch-mock, inte bara strängassert.
+
+2026-11-22, Polymorphic Lab-sec (Cursor, Hosting notes): Demo session mint kräver Cursor viewer (getIdentity); SessionStore har TTL/cap/rate; readBody default 1 MiB; .env.example får inte bära fast VAULT_MASTER_KEY. Privat Hosting + sample data tills hemligheter sätts.

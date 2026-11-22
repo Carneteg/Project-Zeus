@@ -907,18 +907,21 @@ Deno.serve(async (req: Request) => {
           : { content: data.content ?? [], stop_reason: data.stop_reason ?? null,
               usage: raw as Usage };
         // Responses failed/cancelled: betala vad usage säger men aldrig HTTP 200/klar.
+        // Ogiltig usage/kostnad: kasta (behåll reservation), samma som vanliga vägen — inte 0 kr.
         if (usedResponses && (svar.stop_reason === "error" ||
             data.status === "failed" || data.status === "cancelled")) {
           const usageEarly = normalizeProviderUsage(svar.usage, "per_call");
-          const u = usageEarly.ok ? usageEarly.usage : { input_tokens: 0, output_tokens: 0 };
-          const costEarly = usageEarly.ok ? actualCostSek(u, price!) : 0;
+          if (!usageEarly.ok) throw new Error(usageEarly.error || "usage_missing");
+          const u = usageEarly.usage;
+          const costEarly = actualCostSek(u, price!);
+          if (!Number.isFinite(costEarly) || costEarly < 0) throw new Error("cost_invalid");
           const fel = `responses_${String(data.status ?? "error")}`.slice(0, 500);
           await finish(anropId, {
-            status: "fel", kostnad_sek: Number.isFinite(costEarly) ? costEarly : 0,
+            status: "fel", kostnad_sek: costEarly,
             latency_ms: Date.now() - started,
             tokens_in: (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0),
             tokens_out: u.output_tokens ?? 0, fel,
-            ...(usageEarly.ok ? cacheFields(u) : {}),
+            ...cacheFields(u),
           });
           // Samma som HTTP-felvägen: avsluta kontrollprovet så leasen inte går till reconcile.
           if (recoveryProbe) {

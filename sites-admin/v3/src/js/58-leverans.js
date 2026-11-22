@@ -20,19 +20,19 @@ function levSteg(r){
 let hemData=null,hemBestallOsaker=false,hemTidOsaker=false;
 const hemUpptagen=new Set();
 // Bara dessa tre källor visas på Zeus startsida. Historik/tidslogg läses enbart på Hem.
-async function lasHemBas(){
+async function lasHemBas(lasKalla=las){
  const [katalog,scheman,nodstopp]=await Promise.all([
-  las(()=>lasVy('zeus_rad_katalog',UTV_V3.radKatalog,q=>q)),
-  las(async()=>{const d=await lasTabell(sb.from('agent_schedules').select('*').order('run_at'),'Scheman');if(!d.every(arSchema))throw new Error('Scheman har oväntad form');return d;}),
-  las(async()=>{const d=await lasTabell(sb.from('zeus_installningar').select('*').eq('nyckel','nodstopp'),'Nödstoppet');if(d.length!==1||!schemaCheck(DRIFT_V3.installning,d[0])||typeof d[0].varde!=='boolean')throw new Error('Nödstoppets läge kunde inte verifieras');return d[0];})
+  lasKalla(()=>lasVy('zeus_rad_katalog',UTV_V3.radKatalog,q=>q)),
+  lasKalla(async()=>{const d=await lasTabell(sb.from('agent_schedules').select('*').order('run_at'),'Scheman');if(!d.every(arSchema))throw new Error('Scheman har oväntad form');return d;}),
+  lasKalla(async()=>{const d=await lasTabell(sb.from('zeus_installningar').select('*').eq('nyckel','nodstopp'),'Nödstoppet');if(d.length!==1||!schemaCheck(DRIFT_V3.installning,d[0])||typeof d[0].varde!=='boolean')throw new Error('Nödstoppets läge kunde inte verifieras');return d[0];})
  ]);
  return {katalog,scheman,nodstopp};
 }
-async function lasHemLeverans(){
- const del=(namn,schema,bygg)=>las(()=>lasVy(namn,schema,bygg));
+async function lasHemLeverans(lasKalla=las){
+ const del=(namn,schema,bygg)=>lasKalla(()=>lasVy(namn,schema,bygg));
  const [bas,aktiva,bestallning,tidslogg,vecka]=await Promise.all([
-  lasHemBas(),
-  las(async()=>{const d=await lasTabell(sb.from('agent_tasks').select('id,status').in('status',LEV_AKTIVA).limit(500),'Uppdragen');if(!d.every(t=>t&&typeof t.id==='string'&&LEV_AKTIVA.includes(t.status)))throw new Error('Uppdragen har oväntad form');return d;}),
+  lasHemBas(lasKalla),
+  lasKalla(async()=>{const d=await lasTabell(sb.from('agent_tasks').select('id,status').in('status',LEV_AKTIVA).limit(500),'Uppdragen');if(!d.every(t=>t&&typeof t.id==='string'&&LEV_AKTIVA.includes(t.status)))throw new Error('Uppdragen har oväntad form');return d;}),
   del('zeus_bestallning_status',UTV_V3.bestallning,q=>q.order('created_at',{ascending:false}).limit(100)),
   del('zeus_tidslogg',LEV_V3.tidslogg,q=>q.order('created_at',{ascending:false}).limit(20)),
   del('zeus_agartid_vecka',LEV_V3.vecka,q=>q.order('vecka',{ascending:false}).limit(4))
