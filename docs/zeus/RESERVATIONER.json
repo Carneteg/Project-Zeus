@@ -931,7 +931,7 @@
       "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
       "lage": "Pågår 2026-11-22. Kanon #1004: börjar utan att vänta på #1008. Anmält skrivområde: supabase/functions/vaxel/** och tests/vaxel*. Ingen SQL, ingen publicering, ingen drift.",
       "gren": "cursor/vaxel-koda-liten-a755",
-      "pr": null
+      "pr": 1014
     },
     {
       "id": "codex-k2-kraver-20261121",
