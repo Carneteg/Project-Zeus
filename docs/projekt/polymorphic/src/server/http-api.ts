@@ -13,11 +13,19 @@ import { DurableStore } from "../runtime-server/durable-store";
 import { HealthProbe } from "../runtime-server/health";
 import { GraphRepository } from "../runtime-server/graph-repository";
 import type { OutboxEntry } from "../runtime-server/outbox";
+import {
+  BridgeGatewayError,
+  verifyWebhook,
+} from "../runtime-server/outbox";
 import { CostLedger } from "../runtime-server/cost-ledger";
 import { PcsPublic } from "../pcs/pcs-public";
 import { OfferBook } from "../g3/offers";
 import { PartnerIntake } from "../g3/partner-intake";
-import { SessionStore } from "../auth/session-store";
+import {
+  DemoSeatDeniedError,
+  SessionLimitError,
+  SessionStore,
+} from "../auth/session-store";
 import {
   IntegrationAuthVault,
   IntegrationFabric,
@@ -28,6 +36,14 @@ import { demoDna } from "../../demo/lab-dna";
 import { PADEL_DNA_V1 } from "../g1/padel-fixture";
 import { handleGuideRoutes, seedPadelGraph } from "./guide-http";
 import { attachLensWebSocket, type LensWsHub } from "./lens-ws";
+import {
+  corsHeaderFields,
+  parseDemoPersonaKey,
+  requireAdminSeat,
+  requireCursorViewer,
+  requireSession,
+  type DemoPersonaKey,
+} from "./request-auth";
 import type { DNAWorkspace } from "../schema/dna-schema";
 
 export interface ApiContext {
@@ -49,9 +65,16 @@ export interface ApiContext {
   mcp: AutoMcpServer;
   /** Append-only outbox log for X-Ray (post-commit dispatch records). */
   outboxLog: OutboxEntry[];
+  /** AT-18 replay protection for inbound webhooks (nonce → seenAtMs, TTL-pruned). */
+  webhookNonces: Map<string, number>;
   workspaceId: string;
   fixture: "demo" | "padel" | "empty";
 }
+
+/** Max inbound webhook body (unauthenticated path — DoS bound). */
+export const WEBHOOK_MAX_BODY_BYTES = 1024 * 1024;
+/** Default max JSON/body for authenticated and demo routes (DoS bound). */
+export const DEFAULT_MAX_BODY_BYTES = 1024 * 1024;
 
 export type ApiFixture = "demo" | "padel" | "empty";
 
@@ -109,7 +132,7 @@ function emptyDna(): DNAWorkspace {
 
 export function createApiContext(
   dataDir?: string,
-  opts?: { fixture?: ApiFixture },
+  opts?: { fixture?: ApiFixture; vaultMasterKeyHex?: string },
 ): ApiContext {
   const fixture = opts?.fixture ?? (process.env.POLY_FIXTURE as ApiFixture) ?? "demo";
   const dna0 =
@@ -139,7 +162,8 @@ export function createApiContext(
       }
     }
   }
-  const vault = new IntegrationAuthVault();
+  // Env-only master key (VAULT_MASTER_KEY); never commit real secrets.
+  const vault = new IntegrationAuthVault(opts?.vaultMasterKeyHex);
   const fabric = new IntegrationFabric(vault);
   const mcp = new AutoMcpServer(
     () => plane.getActiveRevision().dna,
@@ -163,6 +187,7 @@ export function createApiContext(
     fabric,
     mcp,
     outboxLog: [],
+    webhookNonces: new Map<string, number>(),
     workspaceId: "ws_demo",
     fixture,
   };
@@ -170,24 +195,102 @@ export function createApiContext(
   return ctx;
 }
 
-function readBody(req: IncomingMessage): Promise<string> {
+function readBody(
+  req: IncomingMessage,
+  maxBytes = DEFAULT_MAX_BODY_BYTES,
+): Promise<string> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
-    req.on("data", (c) => chunks.push(c));
+    let size = 0;
+    req.on("data", (c: Buffer) => {
+      size += c.length;
+      if (size > maxBytes) {
+        const err = new Error("PAYLOAD_TOO_LARGE") as Error & {
+          code: string;
+        };
+        err.code = "PAYLOAD_TOO_LARGE";
+        req.destroy();
+        reject(err);
+        return;
+      }
+      chunks.push(c);
+    });
     req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
     req.on("error", reject);
   });
 }
 
-function send(res: ServerResponse, status: number, body: unknown): void {
+function send(
+  res: ServerResponse,
+  status: number,
+  body: unknown,
+  req?: IncomingMessage,
+): void {
   const payload = JSON.stringify(body, null, 2);
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
-    "access-control-allow-origin": "*",
-    "access-control-allow-methods": "GET,POST,OPTIONS",
-    "access-control-allow-headers": "content-type,authorization,x-persona",
+    ...(req ? corsHeaderFields(req) : {}),
   });
   res.end(payload);
+}
+
+async function requireMutationAuth(
+  ctx: ApiContext,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<DemoPersonaKey | null> {
+  const auth = await requireSession(ctx, req);
+  if (!auth.ok) {
+    send(res, auth.status, auth.body, req);
+    return null;
+  }
+  try {
+    ctx.sessions.assertActionRate(auth.sessionId);
+  } catch (err) {
+    if (err instanceof SessionLimitError) {
+      send(
+        res,
+        429,
+        { error: { code: err.code, message: err.message } },
+        req,
+      );
+      return null;
+    }
+    throw err;
+  }
+  return auth.persona;
+}
+
+async function requireAdminMutationAuth(
+  ctx: ApiContext,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<DemoPersonaKey | null> {
+  const auth = await requireSession(ctx, req);
+  if (!auth.ok) {
+    send(res, auth.status, auth.body, req);
+    return null;
+  }
+  const denied = requireAdminSeat(auth);
+  if (denied) {
+    send(res, denied.status, denied.body, req);
+    return null;
+  }
+  try {
+    ctx.sessions.assertActionRate(auth.sessionId);
+  } catch (err) {
+    if (err instanceof SessionLimitError) {
+      send(
+        res,
+        429,
+        { error: { code: err.code, message: err.message } },
+        req,
+      );
+      return null;
+    }
+    throw err;
+  }
+  return auth.persona;
 }
 
 export function createHttpServer(ctx: ApiContext, port = 8787) {
@@ -196,14 +299,12 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
     const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
     const method = req.method ?? "GET";
     if (method === "OPTIONS") {
-      res.writeHead(204, {
-        "access-control-allow-origin": "*",
-        "access-control-allow-methods": "GET,POST,OPTIONS",
-        "access-control-allow-headers": "content-type,authorization,x-persona",
-      });
+      res.writeHead(204, corsHeaderFields(req));
       res.end();
       return;
     }
+
+    const reply = (status: number, body: unknown) => send(res, status, body, req);
 
     try {
       if (
@@ -213,7 +314,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           method,
           req,
           res,
-          send,
+          send: (r, status, body) => send(r, status, body, req),
           readBody,
           onLensChange: (reason) => lensHub?.broadcast(reason),
         })
@@ -223,18 +324,18 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
 
       if (url.pathname === "/health/live" && method === "GET") {
         const r = ctx.health.live();
-        send(res, r.status, r.body);
+        reply(r.status, r.body);
         return;
       }
       if (url.pathname === "/health/ready" && method === "GET") {
         const r = ctx.health.ready();
-        send(res, r.status, r.body);
+        reply(r.status, r.body);
         return;
       }
       // Guide / cloud health alias (Railway/Render-style)
       if (url.pathname === "/health" && method === "GET") {
         const rev = ctx.plane.getActiveRevision();
-        send(res, 200, {
+        reply(200, {
           status: "ok",
           genesisLocked: Boolean(rev.dna.metadata.genesisLocked),
           revision: rev.revision,
@@ -245,20 +346,24 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
 
       // Autogenererad MCP-yta för externa AI-agenter
       if (url.pathname === "/mcp" && method === "POST") {
+        const persona = await requireMutationAuth(ctx, req, res);
+        if (!persona) return;
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
-        const persona = String(req.headers["x-persona"] ?? "").toLowerCase();
-        if (persona && body && typeof body === "object") {
+        if (body && typeof body === "object") {
+          // Persona from SessionStore only — never client x-persona.
           body.params = { ...(body.params ?? {}), persona };
         }
         const rpc = await ctx.mcp.handleRequest(body);
-        send(res, 200, rpc);
+        reply(200, rpc);
         return;
       }
 
       const ws = ctx.workspaceId;
 
       if (url.pathname === `/workspaces/${ws}/intent-sessions` && method === "POST") {
+        // Intent sessions can mutate DNA proposals — admin seat only.
+        if (!(await requireAdminMutationAuth(ctx, req, res))) return;
         const raw = await readBody(req);
         const parsed = raw ? JSON.parse(raw) : {};
         const body =
@@ -276,7 +381,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           mode === "CREATE" &&
           ctx.plane.getActiveRevision().dna.metadata.genesisLocked
         ) {
-          send(res, 409, {
+          reply(409, {
             error: {
               code: "STATE_CONFLICT",
               message:
@@ -285,7 +390,24 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           });
           return;
         }
-        const requestId = body.requestId ?? `req_${Date.now()}`;
+        const requestId =
+          typeof body.requestId === "string" && body.requestId.trim()
+            ? body.requestId.trim()
+            : `req_${Date.now()}`;
+        const sessionId =
+          typeof body.sessionId === "string" && body.sessionId.trim()
+            ? body.sessionId.trim()
+            : undefined;
+        const answers =
+          body.answers &&
+          typeof body.answers === "object" &&
+          !Array.isArray(body.answers)
+            ? Object.fromEntries(
+                Object.entries(body.answers as Record<string, unknown>).filter(
+                  (entry): entry is [string, string] => typeof entry[1] === "string",
+                ),
+              )
+            : undefined;
         const llm = await ctx.llm.complete({
           requestId,
           system: "DNA intent only. Never emit application source code.",
@@ -297,10 +419,12 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           mode,
           input: String(body.input ?? ""),
           clientCapabilities: Array.isArray(body.clientCapabilities)
-            ? body.clientCapabilities
+            ? body.clientCapabilities.filter(
+                (c): c is string => typeof c === "string",
+              )
             : ["dna:patch"],
-          sessionId: body.sessionId,
-          answers: body.answers,
+          sessionId,
+          answers,
         });
         ctx.ledger.record({
           category: "G",
@@ -319,7 +443,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           result,
           simulated: llm.simulated,
         });
-        send(res, 200, {
+        reply(200, {
           ...result,
           llm: {
             provider: llm.provider,
@@ -333,9 +457,10 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/lenses/default` && method === "GET") {
+        if (!(await requireMutationAuth(ctx, req, res))) return;
         const dna = ctx.plane.getActiveRevision().dna;
         const lensId = AutoMcpServer.defaultLensId(dna);
-        send(res, 200, {
+        reply(200, {
           lensId,
           lenses: dna.lenses.map((l) => ({ id: l.id, name: l.name, layout: l.layout })),
           note: "Dynamic start view — first #Lens after Genesis (not hard-coded).",
@@ -344,17 +469,20 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/integrations/discover-mcp` && method === "POST") {
+        // Live fetch only when POLY_FABRIC_ALLOW_FETCH=1 (fail-closed otherwise).
+        if (!(await requireAdminMutationAuth(ctx, req, res))) return;
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
         const capabilities = await ctx.fabric.discoverMcpCapabilities(
           String(body.endpointUrl ?? "http://127.0.0.1/mcp"),
           body.bearerToken ? String(body.bearerToken) : undefined,
         );
-        send(res, 200, { capabilities, badge: "[Atom.Bridge / MCP Simulated]" });
+        reply(200, { capabilities, badge: "[Atom.Bridge / MCP Simulated]" });
         return;
       }
 
       if (url.pathname === `/workspaces/${ws}/integrations/connect` && method === "POST") {
+        if (!(await requireAdminMutationAuth(ctx, req, res))) return;
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
         ctx.vault.saveConnection(
@@ -368,7 +496,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           },
           body.rawToken ? String(body.rawToken) : undefined,
         );
-        send(res, 200, {
+        reply(200, {
           connected: true,
           bridgeId: String(body.bridgeId ?? "bridge_demo"),
           note: "Token stored in process vault only; never logged.",
@@ -381,10 +509,88 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           new RegExp(`^/workspaces/${ws}/webhooks/([^/]+)$`),
         );
         if (wh && method === "POST") {
-          const raw = await readBody(req);
-          const body = raw ? JSON.parse(raw) : {};
+          // AT-18: HMAC + timestamp + nonce (no session auth — external bridges).
+          const bridgeId = wh[1]!;
+          const contentLength = Number(req.headers["content-length"] ?? NaN);
+          if (
+            Number.isFinite(contentLength) &&
+            contentLength > WEBHOOK_MAX_BODY_BYTES
+          ) {
+            req.resume();
+            reply(413, {
+              error: {
+                code: "PAYLOAD_TOO_LARGE",
+                message: `Payload too large (max ${WEBHOOK_MAX_BODY_BYTES} bytes)`,
+              },
+            });
+            return;
+          }
+          const vaulted = ctx.vault.getConnectionWithToken(ws, bridgeId);
+          const secret = vaulted?.accessToken;
+          if (!secret) {
+            req.resume();
+            reply(401, {
+              error: {
+                code: "AUTH_REQUIRED",
+                message:
+                  "Webhook HMAC secret missing — connect bridge with rawToken first (AT-18)",
+              },
+            });
+            return;
+          }
+          let raw: string;
+          try {
+            raw = await readBody(req, WEBHOOK_MAX_BODY_BYTES);
+          } catch (err) {
+            const code =
+              err && typeof err === "object" && "code" in err
+                ? String((err as { code: unknown }).code)
+                : "";
+            if (code === "PAYLOAD_TOO_LARGE") {
+              reply(413, {
+                error: {
+                  code: "PAYLOAD_TOO_LARGE",
+                  message: `Payload too large (max ${WEBHOOK_MAX_BODY_BYTES} bytes)`,
+                },
+              });
+              return;
+            }
+            throw err;
+          }
+          const timestamp = String(req.headers["x-poly-timestamp"] ?? "");
+          const nonce = String(req.headers["x-poly-nonce"] ?? "");
+          const signature = String(req.headers["x-poly-signature"] ?? "");
+          try {
+            verifyWebhook(
+              secret,
+              { signature, timestamp, nonce, body: raw },
+              { seenNonces: ctx.webhookNonces },
+            );
+          } catch (err) {
+            if (err instanceof BridgeGatewayError) {
+              const status =
+                err.code === "IDEMPOTENCY_CONFLICT" ? 409 : 401;
+              reply(status, {
+                error: { code: err.code, message: err.message },
+              });
+              return;
+            }
+            throw err;
+          }
+          let body: Record<string, unknown>;
+          try {
+            body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+          } catch {
+            reply(400, {
+              error: {
+                code: "BAD_REQUEST",
+                message: "Invalid JSON payload",
+              },
+            });
+            return;
+          }
           const vnode = ctx.fabric.projectExternalToVirtualNode({
-            sourceBridgeId: wh[1]!,
+            sourceBridgeId: bridgeId,
             externalId: String(body.externalId ?? `ext_${Date.now()}`),
             mappedEntityId: String(body.mappedEntityId ?? "ent_court"),
             rawPayload: (body.payload as Record<string, unknown>) ?? {},
@@ -396,29 +602,33 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
             properties: vnode.properties,
             provenance: "system",
           });
-          send(res, 200, { virtualNode: vnode });
+          reply(200, { virtualNode: vnode });
           return;
         }
       }
 
       if (url.pathname === `/workspaces/${ws}/pcs/manifest` && method === "GET") {
-        send(res, 200, ctx.pcs.getManifest());
+        if (!(await requireMutationAuth(ctx, req, res))) return;
+        reply(200, ctx.pcs.getManifest());
         return;
       }
 
       if (url.pathname === `/workspaces/${ws}/pcs/verify` && method === "POST") {
+        if (!(await requireMutationAuth(ctx, req, res))) return;
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
-        send(res, 200, ctx.pcs.verify(body));
+        reply(200, ctx.pcs.verify(body));
         return;
       }
 
       if (url.pathname === `/workspaces/${ws}/ledger` && method === "GET") {
-        send(res, 200, { entries: ctx.ledger.list(), summary: ctx.ledger.summary() });
+        if (!(await requireMutationAuth(ctx, req, res))) return;
+        reply(200, { entries: ctx.ledger.list(), summary: ctx.ledger.summary() });
         return;
       }
 
       if (url.pathname === `/workspaces/${ws}/actions/default` && method === "POST") {
+        if (!(await requireMutationAuth(ctx, req, res))) return;
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
         const out = ctx.actions.dispatch({
@@ -428,13 +638,14 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           expectedNodeVersion: Number(body.expectedNodeVersion ?? 16),
           input: body.input ?? { to: "Confirmed" },
         });
-        send(res, out.status === "COMMITTED" ? 200 : 409, out);
+        reply(out.status === "COMMITTED" ? 200 : 409, out);
         return;
       }
 
       if (url.pathname === `/workspaces/${ws}/dna` && method === "GET") {
+        if (!(await requireMutationAuth(ctx, req, res))) return;
         const rev = ctx.plane.getActiveRevision();
-        send(res, 200, {
+        reply(200, {
           revision: rev.revision,
           contentHash: rev.contentHash,
           dna: rev.dna,
@@ -443,7 +654,8 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/revisions` && method === "GET") {
-        send(res, 200, {
+        if (!(await requireMutationAuth(ctx, req, res))) return;
+        reply(200, {
           revisions: ctx.revisions.list().map((r) => ({
             revision: r.revision,
             contentHash: r.contentHash,
@@ -456,6 +668,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/durable/checkpoint` && method === "POST") {
+        if (!(await requireAdminMutationAuth(ctx, req, res))) return;
         const current = ctx.durable.load();
         const next = ctx.durable.save(
           {
@@ -475,23 +688,25 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           },
           current.version,
         );
-        send(res, 200, { version: next.version, hash: ctx.durable.contentHash(next) });
+        reply(200, { version: next.version, hash: ctx.durable.contentHash(next) });
         return;
       }
 
       if (url.pathname === `/workspaces/${ws}/offers` && method === "GET") {
-        send(res, 200, { offers: ctx.offers.listOffers() });
+        if (!(await requireMutationAuth(ctx, req, res))) return;
+        reply(200, { offers: ctx.offers.listOffers() });
         return;
       }
 
       if (url.pathname === `/workspaces/${ws}/offers/intent` && method === "POST") {
+        if (!(await requireMutationAuth(ctx, req, res))) return;
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
         const intent = ctx.offers.recordIntent(
           String(body.offerId ?? "pilot-monthly"),
           String(body.partnerId ?? "partner_demo"),
         );
-        send(res, 200, {
+        reply(200, {
           intent,
           note: "No card charged (BK-C). POLY_G3_SIMULATE_PAY=1 → simulated_paid.",
         });
@@ -499,7 +714,8 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/offers/intents` && method === "GET") {
-        send(res, 200, {
+        if (!(await requireMutationAuth(ctx, req, res))) return;
+        reply(200, {
           intents: ctx.offers.listIntents(),
           note: "Local book only; no Stripe (BK-C).",
         });
@@ -507,7 +723,8 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/partners` && method === "GET") {
-        send(res, 200, {
+        if (!(await requireMutationAuth(ctx, req, res))) return;
+        reply(200, {
           partners: ctx.partners.list(),
           funnel: ctx.partners.funnel(),
         });
@@ -515,6 +732,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/partners` && method === "POST") {
+        if (!(await requireMutationAuth(ctx, req, res))) return;
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
         const lead = ctx.partners.add({
@@ -522,7 +740,7 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           domain: String(body.domain ?? "unknown"),
           biasNotes: body.biasNotes ? String(body.biasNotes) : undefined,
         });
-        send(res, 200, { partner: lead, funnel: ctx.partners.funnel() });
+        reply(200, { partner: lead, funnel: ctx.partners.funnel() });
         return;
       }
 
@@ -531,12 +749,13 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
           new RegExp(`^/workspaces/${ws}/partners/([^/]+)/stage$`),
         );
         if (stageMatch && method === "POST") {
+          if (!(await requireMutationAuth(ctx, req, res))) return;
           const raw = await readBody(req);
           const body = raw ? JSON.parse(raw) : {};
           const stage = String(body.stage ?? "lead");
           const allowed = ["lead", "screened", "accepted", "declined", "paused"];
           if (!allowed.includes(stage)) {
-            send(res, 400, {
+            reply(400, {
               error: { code: "BAD_STAGE", message: `stage must be one of ${allowed.join(",")}` },
             });
             return;
@@ -546,9 +765,9 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
               stageMatch[1]!,
               stage as "lead" | "screened" | "accepted" | "declined" | "paused",
             );
-            send(res, 200, { partner, funnel: ctx.partners.funnel() });
+            reply(200, { partner, funnel: ctx.partners.funnel() });
           } catch (err) {
-            send(res, 404, {
+            reply(404, {
               error: {
                 code: "PARTNER_NOT_FOUND",
                 message: err instanceof Error ? err.message : "Partner not found",
@@ -559,33 +778,139 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
         }
       }
 
+      if (url.pathname === `/workspaces/${ws}/sessions/demo` && method === "POST") {
+        const viewer = await requireCursorViewer(req);
+        if (!viewer.ok) {
+          reply(viewer.status, viewer.body);
+          return;
+        }
+        const raw = await readBody(req);
+        const body = raw ? JSON.parse(raw) : {};
+        // Default kund_a. Admin requires POLY_DEMO_ALLOW_ADMIN_MINT=1 (Hosting: unset).
+        const seat = parseDemoPersonaKey(
+          body.persona === undefined || body.persona === null
+            ? "kund_a"
+            : String(body.persona),
+        );
+        if (!seat) {
+          reply(400, {
+            error: {
+              code: "INVALID_PERSONA",
+              message: "persona must be admin, kund_a, or kund_b",
+            },
+          });
+          return;
+        }
+        try {
+          const principal = ctx.sessions.bootstrapDemoSeat(seat, {
+            cursorViewerSub: viewer.principal.subject,
+          });
+          reply(200, {
+            principal,
+            persona: seat,
+            note: "Server-issued demo seat; persona + Cursor viewer bound to SessionStore.",
+          });
+        } catch (err) {
+          if (err instanceof DemoSeatDeniedError) {
+            reply(403, { error: { code: err.code, message: err.message } });
+            return;
+          }
+          if (err instanceof SessionLimitError) {
+            reply(429, { error: { code: err.code, message: err.message } });
+            return;
+          }
+          throw err;
+        }
+        return;
+      }
+
       if (url.pathname === `/workspaces/${ws}/sessions/demo-admin` && method === "POST") {
-        const principal = ctx.sessions.bootstrapDemoAdmin();
-        send(res, 200, { principal, note: "Server-issued demo session; not a production authn." });
+        // Alias for admin mint — Cursor viewer + POLY_DEMO_ALLOW_ADMIN_MINT=1 (Hosting: locked).
+        const viewer = await requireCursorViewer(req);
+        if (!viewer.ok) {
+          reply(viewer.status, viewer.body);
+          return;
+        }
+        try {
+          const principal = ctx.sessions.bootstrapDemoSeat("admin", {
+            cursorViewerSub: viewer.principal.subject,
+          });
+          reply(200, {
+            principal,
+            persona: "admin",
+            note: "Server-issued demo session; Cursor viewer bound; not production authn.",
+          });
+        } catch (err) {
+          if (err instanceof DemoSeatDeniedError) {
+            reply(403, { error: { code: err.code, message: err.message } });
+            return;
+          }
+          if (err instanceof SessionLimitError) {
+            reply(429, { error: { code: err.code, message: err.message } });
+            return;
+          }
+          throw err;
+        }
+        return;
+      }
+
+      if (url.pathname === `/workspaces/${ws}/sessions/switch` && method === "POST") {
+        const auth = await requireSession(ctx, req);
+        if (!auth.ok) {
+          reply(auth.status, auth.body);
+          return;
+        }
+        const raw = await readBody(req);
+        const body = raw ? JSON.parse(raw) : {};
+        const seat = parseDemoPersonaKey(String(body.persona ?? ""));
+        if (!seat) {
+          reply(400, {
+            error: {
+              code: "INVALID_PERSONA",
+              message: "persona must be admin, kund_a, or kund_b",
+            },
+          });
+          return;
+        }
+        try {
+          const principal = ctx.sessions.switchDemoSeat(auth.sessionId, seat);
+          if (!principal) {
+            reply(401, { error: { code: "AUTH_REQUIRED", message: "Unknown session" } });
+            return;
+          }
+          reply(200, {
+            principal,
+            persona: seat,
+            note: "AT-23 demo seat switch; streamGeneration bumped; rights do not accumulate.",
+          });
+        } catch (err) {
+          if (err instanceof DemoSeatDeniedError) {
+            reply(403, { error: { code: err.code, message: err.message } });
+            return;
+          }
+          throw err;
+        }
         return;
       }
 
       if (url.pathname === `/workspaces/${ws}/sessions/me` && method === "GET") {
-        const auth = req.headers.authorization ?? "";
-        const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-        const principal = token ? ctx.sessions.get(token) : undefined;
-        if (!principal) {
-          send(res, 401, { error: { code: "AUTH_REQUIRED", message: "Bearer sessionId required" } });
+        const auth = await requireSession(ctx, req);
+        if (!auth.ok) {
+          reply(auth.status, auth.body);
           return;
         }
-        send(res, 200, { principal });
+        reply(200, { principal: auth.principal, persona: auth.persona });
         return;
       }
 
       if (url.pathname === `/workspaces/${ws}/sessions/revoke` && method === "POST") {
-        const auth = req.headers.authorization ?? "";
-        const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-        if (!token) {
-          send(res, 401, { error: { code: "AUTH_REQUIRED", message: "Bearer sessionId required" } });
+        const auth = await requireSession(ctx, req);
+        if (!auth.ok) {
+          reply(auth.status, auth.body);
           return;
         }
-        const ok = ctx.sessions.revoke(token);
-        send(res, ok ? 200 : 404, {
+        const ok = ctx.sessions.revoke(auth.sessionId);
+        reply(ok ? 200 : 404, {
           revoked: ok,
           note: "Server-side revoke only; client token becomes dead.",
         });
@@ -593,8 +918,9 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
       }
 
       if (url.pathname === `/workspaces/${ws}/graph-store` && method === "GET") {
+        if (!(await requireMutationAuth(ctx, req, res))) return;
         const surrealUrl = (process.env.POLY_SURREAL_URL ?? "").trim();
-        send(res, 200, {
+        reply(200, {
           kind: process.env.POLY_GRAPH_STORE ?? "file-via-durable",
           surreal: surrealUrl ? "url-set-nonprod-adapter" : "unset",
           note:
@@ -603,13 +929,25 @@ export function createHttpServer(ctx: ApiContext, port = 8787) {
         return;
       }
 
-      send(res, 404, { error: { code: "NOT_FOUND", path: url.pathname } });
+      reply(404, { error: { code: "NOT_FOUND", path: url.pathname } });
     } catch (e) {
       const code =
         e && typeof e === "object" && "code" in e
           ? String((e as { code: string }).code)
-          : "INTERNAL";
-      send(res, code === "STALE_STORE_VERSION" ? 409 : 500, {
+          : e instanceof SyntaxError
+            ? "BAD_REQUEST"
+            : "INTERNAL";
+      const status =
+        code === "STALE_STORE_VERSION"
+          ? 409
+          : code === "PAYLOAD_TOO_LARGE"
+            ? 413
+            : code === "SESSION_LIMIT"
+              ? 429
+              : code === "BAD_REQUEST"
+                ? 400
+                : 500;
+      reply(status, {
         error: { code, message: e instanceof Error ? e.message : String(e) },
       });
     }

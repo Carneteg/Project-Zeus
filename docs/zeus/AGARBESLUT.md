@@ -1,6 +1,23 @@
 # Ägarbeslut
 
-Tobias beslut, med hans egna ord, så att de finns i repot och inte bara i chatten. En rad per beslut: datum och ungefärlig tid, hans ord ordagrant, vad beslutet betyder i praktiken och vad som återstår hos honom. Regeln står i [`AGENTS.md`](../../AGENTS.md), avsnittet "Gällande ordning från 2026-11-17": ett ja som bara finns i chatten förs in här senast i den PR som använder det.
+## 2026-11-22: driftgodkännande för 337
+
+Tobias i Codex-chatten: ”337 drift ja”. Godkännandet avser den mergade migrationen i #897 (`e3c29535`), med SQL SHA-256 `b3d4c5d85ec29cb705e7d3f7412a2f6c5cf8c2552849551fa1964b276d8ad92b` och återställning SHA-256 `0c16220d910337546d96c66f834b06869c250545429ab5749ea9f71581b4a174`. Posten i `DRIFT_JA.json` binder beslutet till filerna. Driftkvitto tillkommer efter körningen.
+
+## 2026-11-22: Codex och Cursor arbetar på Zeus
+
+Tobias i Codex-chatten:
+
+> jag tycker att vi ändrar kanon reglerna för vilka ai modeller som jobbar med det här.
+> Jag tänker att du och cursor är de som endast jobbar med Zeus för en period, tills jag säger till.
+>
+> Kimi och Google Gemini och Claude är därmed placerad på paus tills vidare.
+>
+> Du tar hand om planering men du kan följa och överta och redigera Claudes tidigare planering.
+
+Codex äger planering och samordning under perioden. Codex och Cursor granskas av sina egna fristående underagenter enligt gällande kanon.
+
+Tobias beslut, med hans egna ord, så att de finns i repot och inte bara i chatten. En rad per beslut: datum och ungefärlig tid, hans ord ordagrant, vad beslutet betyder i praktiken och vad som återstår hos honom. Regeln står i [`AGENTS.md`](../../AGENTS.md), avsnittet "Arbetsregler och läsordning": ett ja som bara finns i chatten förs in här senast i den PR som använder det.
 
 - Klockslagen är ungefärliga och anges i svensk tid (CET).
 - Filen är ett protokoll och ger ingen befogenhet i sig. En rad här är aldrig i sig ett ja: ett ja eller ett undantag gäller bara så långt det går att belägga i Tobias egna ord (beslutskön, `DRIFT_JA.json` eller hans meddelande). Den som granskar en PR som för in eller använder en rad ställer den mot källan och säger det i utlåtandet. Säkerhets-, budget-, mandat- och driftgrindar består.
@@ -208,6 +225,20 @@ Tid i svensk tid. Claude hade skrivit att 336 (gpt-6-luna in i skriva, gpt-6.1-s
 |---|---|---|---|
 | 12:21 | "ja 336 c9b498e2, 336 du mergar, 341-rättningen du mergar" | (1) Drift-ja för migration 336, bundet till SQL-filens sha256 `c9b498e2344f6dca557b2e713cd26f0664943a364a9ca7265bec67a3e7bea362` och återställningens `3f1c4cb65ce2353bcd47377402eb8fd5408e354baa2ea5bc1964a7c5014b51d2`, infört i `supabase/migrations/DRIFT_JA.json`. Ändras någon av filerna gäller ja:t inte den nya filen. (2) Claude mergar 336-PR:en, som rör C-listan (`supabase/migrations/`), när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. (3) "341-rättningen du mergar" gäller 341:s rättnings-PR och står där. | – |
 
+## 2026-11-20: rökprovet för bygget (343) och Mingles sida
+
+Tid i svensk tid. Claude hade frågat hur det nattliga rökprovet för bygget (planens steg 3d, K4) ska merga, vilket tak det ska ha och vilka projekt som får automerge, och om Mingles webbplats. Svaren kom i frågeformulär mellan cirka 10:25 och 14:44. Den exakta minuten finns inte i protokollet, men orden återges ordagrant.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 10:25–14:44 | "Auto i sandlåda" (frågeformulär) | Rökprovets PR:er mergas automatiskt, men bara i ett sandlådeprojekt. Inget mergas automatiskt i Zeus plattform. | – |
+| 10:25–14:44 | "20 kr per natt" (frågeformulär) | Rökprovet har ett kostnadstak på 20 kr per natt för modeller och moln. Taket gäller i databasen (343:s takspärr). | – |
+| 10:25–14:44 | "Som i dag: alla Zeus-projekt" (frågeformulär) | Automerge-mandatet ändras inte av 343: det gäller som i dag, för alla Zeus-projekt inom det mandat Tobias har satt. | – |
+| 10:25–14:44 | "https://minglemingle.se/" och "Zeus får ta över sidan", källkoden "I ett GitHub-repo" (frågeformulär) | Mingles rad i `zeus_projektbyggen` får adressen https://minglemingle.se/. Zeus får ta över sidan. Källan är `Carneteg/Mingle` (`public/` publiceras till Netlify-projektet minglemingle, verifierat genom läsning 2026-11-20). Domän och konton ändras inte utan Tobias. | Drift-ja för 343, bundet till filens sha256, när granskningen är klar. |
+| 2026-11-21 15:34 | "Godkännt byggbudget på 600 kr" | Sandlådans byggbudget i 343 (600 kr, räcker till ungefär 30–40 nätter) är godkänd. Taket per natt är fortfarande 20 kr. | – |
+| 2026-11-21 15:48 | "drift ja för 343" | Drift-ja för migration 343. Ja:t gavs medan rättningen av M1 pågick, och Claude band det till SQL-filen för den version som får fristående GODKÄNN efter rättningen: sha256 `7748d14626c45d32230a2f1c21a1ff723194b538ace528cb892ca1a2ad67a15e`, återställningen `2d399242cef51c569be45e35a1bcae9f539355d9dc9d35789662d7a4c06d62dd`, i `supabase/migrations/DRIFT_JA.json`. Ändras filen gäller ja:t inte. Tobias får sha:n innan något körs i drift. | – |
+| 2026-11-21 16:09 | "988 du mergar" | Merge-ja till Claude för #988 (343, C-listad). Mergen sker efter grön obligatorisk CI och fristående GODKÄNN på exakt version. Ja:t gäller bara #988. | – |
+
 ## 2026-11-20: samordning med Cursor och 341 i drift
 
 Tid i svensk tid. Cursors merger av Polymorphic-PR:er gjorde gång på gång Claudes C-listade PR:er inaktuella mot main ("Require branches to be up to date"), så att varje merge krävde main in och en ny CI-körning på cirka 55 minuter. Claude föreslog en merge-kö. Merge-kön visade sig inte finnas för ett privat repo på ett personligt konto, och Zeus egna merge-skript (`scripts/auto_merge.py`, `scripts/agarbeslut_verkstall.py`) mergar via REST. Merge-kö-förberedelsen (lokal gren, 64424dc0) pushades aldrig.
@@ -238,6 +269,72 @@ Tid i svensk tid. Claude hade skrivit att 344 (registret zeus_fraga_giltighet me
 |---|---|---|---|
 | 06:20 | "ja 344 96bb2a34, du mergar (Rekommenderas)" (frågeformulär) | (1) Drift-ja för migration 344, bundet till SQL-filens sha256 `96bb2a341259617856a6503b5f4ab9be529be22f190eaa84e93d75fea31f2e29` och återställningens `9acb91b8bd850166ff380c83753c7664cc74f0c572f2516ba502213adf58b7b4`, infört i `supabase/migrations/DRIFT_JA.json`. Ändras någon av filerna gäller ja:t inte den nya filen. (2) Claude mergar #963 (C-listan) när obligatorisk CI är grön på exakt version och den fristående granskarens GODKÄNN gäller den versionen. | – |
 
+## 2026-11-21: 348
+
+Tid i svensk tid. Claude hade skrivit att 348 (nattprovens fixturer för 335 och 261) fått fristående Opus GODKÄNN på d01f471a, att drift-ja behövs bundet till sha256 73a696c4… före nattpasset, och att medelfyndet M1 rättas i en senare migration.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 08:47 | "drift ja 348" | Drift-ja för migration 348, läst snävt och bundet till den granskade SQL-filens sha256 `73a696c4b68b308e9b0d789fec42da793610c33da1317616a0aad7cfea0f1dc4` och återställningens `526d4123d8812421da5fced5678fa73809d1ed47085b387ecbc05164e8cffa59`, i `supabase/migrations/DRIFT_JA.json`. Ändras filen gäller ja:t inte. | – |
+| 09:00 | "348 du mergar" | Merge-ja för 348-PR:en (C-listad) till Claude, efter grön CI och granskarens GODKÄNN på exakt version. | – |
+
+## 2026-11-21: 347
+
+Tid i svensk tid (CET). Frågeformulär från Claude till Tobias, ordagrant.
+
+Frågan: "Migration 347 stänger automatiskt merge-vaktens varningar \"Merge utan leveranskvitto\", men bara när PR:en är mergad och de obligatoriska kontrollerna var gröna på merge-commiten. Av 85 sådana ärenden rör 57 C-listade filer, och 20 hade granskningsfynd enligt Cockpit. Vilka får stängas automatiskt?"
+
+Alternativen var "Alla 85, med veckosummering (Rekommenderas)", "Utan C-lista och fynd" och "Utan C-lista". Det valda alternativets beskrivning: "Mergad och grön räcker för att stänga. C-listade och de med fynd räknas upp i veckorapporten, så att du ser dem utan att de ligger öppna. Mina ärenden går från 107 till 20."
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 06:04 | "Alla 85, med veckosummering (Rekommenderas)" (frågeformulär, valt alternativ) | Enligt alternativets beskrivning: mergad och grön räcker för att 347 ska stänga ett sådant mergeärende, också när PR:en rör C-listade filer eller hade granskningsfynd, och de C-listade och de med fynd ska räknas upp i veckorapporten. Talen 85, 57, 20 och 107 till 20 är frågans, räknade av byggaren i drift 21/11. Byggarens lösning, inte Tobias ord: vyn `zeus_vaktarende_stangda_vecka` i 347 är underlaget för uppräkningen; veckorapporten läser den inte än. Svaret är inget drift-ja och inget merge-ja för 347. | Drift-ja för 347 när den är granskad, bundet till filens sha256. |
+| 09:10 | "ja 347 ebd20d9d, du mergar (Rekommenderas)" (frågeformulär) | (1) Drift-ja för migration 347, bundet till SQL-filens sha256 `ebd20d9d1bd6da1e4274c6dd0cf426775d35e605a3fe17f8cbb3ee9ba37345bb` och återställningens `4b69d2649f39722a330fb984dd3a9a47b88eddf5fcac2fb50e5cdf2ed3257d61`, i `supabase/migrations/DRIFT_JA.json`. (2) Merge-ja för 347-PR:en (#966, C-listad) till Claude, efter grön CI och granskarens GODKÄNN på exakt version. Ändras filen gäller ja:t inte. | – |
+
+## 2026-11-21: planens lista, K2-svaren och fokus på Zeus
+
+Tid i svensk tid (CET), natten 21 november. Det som står som "samordnarens avstämning" är Claudes kontroll av läget och inte Tobias ord.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 01:20 | "Ja på dessa" | Svar på Claudes lista 1–6 ur [planen](../plan/ANDA-TILL-ANDA-2026-11-17.md) 17/11, avsnittet "Beslut som behöver Tobias". Raden ger inget nytt drift- eller merge-ja. Samordnarens avstämning (inte Tobias ord): allt utom svaren på K2-frågorna var redan klart när han svarade: 333 i drift sedan 18/11, #883 mergad 17/11, K1 i #885 och #887, 334 i drift och Mingles mandat inlagt 20/11, och `stripe.livelage` redan sant i drift. | – |
+| 01:22 | K2-svaren (frågeformulär): "Donation nu, licens sen (Rekommenderas)", "Stöd Mingle-sidan (Rekommenderas)", "Det gör den redan, finns över 100 pers på väntelistan" och "Tills vi har 200 på väntelistan men då slutar vi inte utan skalar. Att avbryta finns inte" | Svar på K2:s frågor 1, 2, 4 och 5 för Mingle (fråga 3, mandatet, var redan besvarad). Intäktsvägen är donation nu och licens senare, via stöd på Mingle-sidan. Sidan har redan en väntelista med över 100 personer. Målet är 200 på väntelistan; därefter skalas projektet, det avbryts inte. Samordnarens följdslutsats (inte Tobias ord): väntelistan ska bevaras när Zeus tar över publiceringen. | – |
+| 04:09 | "Vi behöver fortsätta bygga zeus. Fokus på det, så tar denne hand om mingle o nya ideer." | Fokus ligger på att bygga Zeus. Samordnarens läsning (inte Tobias ord), läst snävt: Claude bygger Zeus plattform, och Mingle och nya idéer hanteras av Zeus, inte av Claude för hand. Raden ändrar inga roller i [`ROLLER.md`](ROLLER.md) och ger inget mandat. | – |
+
+## 2026-11-21: alla arbetar med Zeus
+
+Tid i svensk tid. Claude hade lagt fram en plan där Cursor byggde Polymorphic och Codex Mingle och Cockpit, medan Zeus egen kö (347, 343, Växeln) väntade.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 11:40 | "Jag känner att vi tappar fokus på zeus. Förslagsvis så skall alla jobba med zeus, du, codex och cursor och sen de öveiga modellerna när de är igång men du styr arbetsfördelningen" | Claude Code, Codex och Cursor arbetar alla på Zeus. Claude fördelar uppdragen genom `RESERVATIONER.json`. Införs i `ROLLER.md` (ändringen 2026-11-21) och `AGENTS.md`. | – |
+| 11:45 | "Pausa, Cursor slutför öppna (Rekommenderas)" (frågeformulär) | Cursor slutför #967, #970 och #972 genom merge eller stängning. Sedan vilar Polymorphic. | – |
+| 11:45 | "Claude bestämmer löpande" (frågeformulär) | Cursor får inget fast spår. Claude lägger uppdragen i reservationsfilen och kan byta dem. Första uppdraget är Växeln, spår 2 (minst två modellfamiljer per klass). | – |
+| 11:45 | "Ja, du mergar (Rekommenderas)" (frågeformulär) | Merge-ja till Claude för PR:en om arbetsfördelningen (C-listad: `AGENTS.md`, `docs/zeus/ROLLER.md`, `docs/zeus/AGARBESLUT.md`), efter grön CI och en fristående granskares GODKÄNN på exakt version. Ja:t gäller bara den PR:en. | – |
+| 12:00 | "Claude arbetsfördelar inte bara utan kodar också. Samt varje AI modell måste få ha minst 3-5 öppna prs själva istället för gemensamma 3 innan" | Claude bygger själv, utöver att fördela. Varje part får ha minst 3–5 egna öppna PR:er. Det gemensamma taket är redan upphävt (04:01). Claudes tillämpning, som Tobias kan ändra: inget övre tak per part införs, och ingen part stänger en annan parts PR för att göra plats. | – |
+| 12:00 | "Så snart zeus är mogen, så skall de andra AI modellerna hjälpa till också" | Övriga modeller börjar bidra genom Zeus byggordrar när Zeus är mogen. Claude läser det som att rökprovet för bygget (343) har varit grönt tre nätter i rad. Claude fördelar deras uppdrag. | Bekräfta eller ändra vad "mogen" betyder. |
+| 15:28 | "informera codex och cursor att vid granskning kan de använda en underagent istället för dig som granskare" | Codex och Cursor får låta en fristående underagent granska sitt arbete i stället för Claude. Underagenten saknar byggarens kontext, granskar exakt slutversion och skriver sitt utlåtande på PR:en. Införs i `ROLLER.md`, `AGENTS.md` och `AUTONOMI.md`. Claudes tolkning: kravet på annan leverantör gäller då inte, utom för BK-C och C-listan, och byggaren startar själv underagenten. CI, DRIFT_JA, C-listan och att Claude mergar och driftsätter Zeus är oförändrade. | – (besvarat 19:40 med "Behåll med Gemini (Rekommenderas)", se avsnittet "ingen väntar, egen underagent granskar"; regeln ersatt 19:30) |
+| 15:34 | "992 du mergar" | Merge-ja till Claude för #992 (C-listan: `AGENTS.md`, `docs/zeus/ROLLER.md`, `docs/zeus/AUTONOMI.md`, `docs/zeus/AGARBESLUT.md`). Mergen sker efter grön obligatorisk CI och fristående GODKÄNN på exakt version. Ja:t gäller bara #992. | – |
+| 18:23 | "Byggare nu, egen PR-gräns" (frågeformulär, på Claudes fråga om hur Kimi ska hjälpa till med Zeus) | Kimi blir egen part nu och bygger Zeus-uppdrag på `kimi/`-grenar, med minst 3–5 egna öppna PR:er. Samma gränser som Cursor: ingen drift, inga nycklar, ingen skrivning i Zeus databas, ingen merge. Claude fördelar uppdragen i `RESERVATIONER.json`. Införs i `ROLLER.md`, `AGENTS.md` och `scripts/reservationer.py`. | – |
+| 18:25 | "kimi kommer åt via github" | Kimi arbetar i repot genom GitHub, på `kimi/`-grenar. Claude lägger Kimis uppdrag i `RESERVATIONER.json`; första uppdraget är `kimi-styrning-projektvakt-20261121`. | – |
+| 18:26 | "1001 du mergar" | Merge-ja till Claude för #1001 (C-listan: `AGENTS.md`, `docs/zeus/ROLLER.md`, `docs/zeus/AGARBESLUT.md`), efter grön obligatorisk CI och fristående GODKÄNN på exakt version. Ja:t gäller bara #1001. | – |
+
+## 2026-11-21: ingen väntar, egen underagent granskar
+
+Tid i svensk tid. Kvällen 21 november, medan CI, Gemini och merge av #1000 och #1002 pågick. Regeln är kanon i `AGENTS.md` (överst), `docs/zeus/ROLLER.md` (ändringen 19:30) och `docs/zeus/AUTONOMI.md` ("Merge som BK-A").
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 17:01 | "jag gav tillåtelse till det" | Cursors merge av #991 (Växeln, spår 2, Zeus plattform) var tillåten. Ja:t gäller bara #991; Cursor mergar fortfarande inte annat Zeus. Efterhandsgranskningen av #991 gav L1–L3, som rättas i uppdraget `vaxel-991-L-rattning-20261121`. | – |
+| 19:15 | "1000 du mergar" | Merge-ja till Claude för #1000, efter grön obligatorisk CI och granskarens GODKÄNN på exakt version. Ja:t gäller bara #1000. | – |
+| 19:15 | "1002 du mergar" | Merge-ja till Claude för #1002, efter grön obligatorisk CI och granskarens GODKÄNN på exakt version. Ja:t gäller bara #1002. Fyndet M i #1002 följs upp i `moln-dispatch-timeout-20261121`. | – |
+| 19:30 | "jag märker att alla ai modellerna sitter och väntar när ci och sånt görs i bakgrunden. Jag vill att du lägger en kanon regel som säger att de automatiskt påbörjar ett nytt jobb medans de väntar på detta. Likaså så vill jag inte att du är granskare längre utan att varje ai modell istället tillämpar en underagent som agerar granskare. Så för codex, en codex underagent, kimi likaså etc etc. Det gör att vi inte blir så beroende av dig. Det som däremot är viktigt är att du ser till att ha uppgifter till dem alla så att de inte står still på grund utav det. Prioritera Zeus i första hand" | Kanon för varje part: (1) ingen väntar; medan CI, granskning, Gemini, merge eller drift pågår påbörjar parten nästa uppdrag med sig själv som byggare i `RESERVATIONER.json`, inom sitt PR-utrymme (3–5). (2) Varje part granskar med en fristående underagent från samma leverantör (Codex–Codex, Cursor–Cursor, Kimi–Kimi, Claude–Claude); Claude granskar inte längre andras arbete men får läsa för samordning och för att stoppa rött i drift. (3) Claude håller minst 2 uppdrag i kö per part utöver det pågående, Zeus först, och fyller på efter varje merge och schemalagd genomgång. Ersätter granskningsreglerna 17/11 (22:33) och 21/11 (15:28) där de krockar. | Merge av PR:en som för in regeln (C-listan: `AGENTS.md`, `docs/zeus/AUTONOMI.md`), om han inte säger "NNN du mergar". |
+| 19:40 | "Behåll med Gemini (Rekommenderas)" (frågeformulär) | Frågan gällde om spärren "granskare från en annan leverantör" för BK-C och C-listan ska tas bort när varje modell granskar med sin egen underagent. Svaret: spärren behålls genom Gemini. För BK-C och C-listan krävs underagentens GODKÄNN plus Geminis granskning (Gemini Code Assist) på samma head, och Geminis fynd om säkerhet, pengar och dataförlust ska vara åtgärdade. Tobias mergar C-listan om han inte säger "NNN du mergar". Grön obligatorisk CI, DRIFT_JA och att Claude driftsätter är oförändrade. Besvarar 15:28:s öppna punkt om leverantör. | – |
+| 20:19 | "1004 du mergar" | Merge-ja till Claude för #1004 (C-listan: `AGENTS.md`, `docs/zeus/ROLLER.md`, `docs/zeus/AUTONOMI.md`, `docs/zeus/AGARBESLUT.md`, `.github/pull_request_template.md`), efter grön obligatorisk CI och underagentens GODKÄNN plus Geminis granskning på exakt version. Ja:t gäller bara #1004. | – |
+| 20:26 | "1005 du mergar" | Merge-ja till Claude för #1005 (Cursor, Växelns L1–L3 och flödesprovet i `.github/workflows/kontrakt.yml`; C-listan), efter grön obligatorisk CI och Cursors underagent plus Geminis granskning på exakt version. Ja:t gäller bara #1005. *Claudes tolkning:* #1005 stängdes 20:28 och samma gren öppnades som #1008. Ja:t flyttas inte till #1008 utan ett nytt ord från Tobias. | – |
+
+**Återstår (Claude):** Kimis andra uppdrag läggs i `RESERVATIONER.json` efter mergen av #1001, eftersom `kimi` inte är en ägare på main förrän dess. Kimis första uppdrag finns i #1001.
+
 ## Öppet hos Tobias
 
 - Mingles mandattillägg återstår efter driftavstämningen för 334 i #902.
@@ -253,3 +350,27 @@ Tobias till Codex, om den tillfälliga rollen: ”du kan ta claudes roll just nu
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
 | 15:30 | "bygg knappen för Mingles mandat" (i chatten med Claude) | Claude bygger ägarknappen Lägg till mandat i Kommandobryggans Styrning (v3, K3, uppdragsraden `k3-mandatknapp` i [`RESERVATIONER.json`](RESERVATIONER.json)). Knappen anropar 334:s `zeus_projektmandat_tillagg_lagg` med Tobias inloggning, efter en bekräftelse; ingen migration och ingen ändring i databasen. Knappen ger inget mandat själv: Mingles mandat ges först när Tobias själv kryssar i handlingarna och klickar. Mandatet han sagt ja till står i 17/11 (c) punkt 3: "publicera, marknadsföra organiskt och sälja" (i tillägget `publicera`, `organiskt` och `salja`). Läst snävt: ja:t är byggmandat, inte merge-ja. Ändringen rör C-listade sökvägar (`contracts/`, `sites-admin/`), och `scripts/kvalitet.py` ger klassen kritisk | Merge av knappen (C-listan). Därefter klicket för Mingle i Styrning |
+
+## 2026-11-18: övertagande av337
+
+Tobias ord i Codex-chatten: ”jag vill att du tar över 337 då claude är kvotstoppad tills imon”. Codex övertar bygget av337 och dess test/återställning. Det är inget merge- eller drift-ja och ändrar inga andra roller.337 var ännu inte reserverad eller pushad vid övertagandet.
+
+## 2026-11-19: merge och drift för #897
+
+Tobias ord i Codex-chatten: ”du har mitt godkännande av merge och drift ja.” Beslutet gavs för #897 på `f12403d4d7f3ba5f0eb9ac2882b121b769fa6271`. Drift-ja avser SQL med sha256 `ebc3e123673e4247a63a8dc331e8150a2f283b341620de36049e351d5a0aa696`. Därefter rättades fyndet om en förbrukad baslinjebeställning. Nytt drift-ja behövs för den ändrade SQL-filen.
+
+## 2026-11-22: 350, 349, #1000 och #1008
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 09:25 | "\"ja 350 a9a7e8e6\" och \"1010 du mergar\"." | Drift-ja för 350 bundet till SQL `a9a7e8e6…` och återställningen `8b185a05…` (DRIFT_JA.json), och merge-ja till Claude för #1010 (C-listan) efter grön obligatorisk CI och underagentens GODKÄNN plus Gemini på exakt version. Ja:et gäller bara 350 och #1010. | – |
+| 09:25 | "\"ja 349 1b1400fc\" och \"1007 du mergar\"." | Drift-ja för 349 bundet till SQL `1b1400fc…` och merge-ja till Claude för #1007, på samma villkor. Förs in i DRIFT_JA i #1007. | – |
+| 09:25 | "#1000 – Tobias – tryck \"Squash and merge\" i GitHubs webbsida. Ge mig länken" | Tobias mergar #1000 själv i webben; GitHubs API nekar Claude (403, stackad PR). | Merge av #1000 i webben |
+| 09:25 | "\"1008 du mergar\"." | Merge-ja till Claude för #1008 (Cursor, Växelns L1–L3, ersätter #1005), efter att main tagits in efter #1000, grön obligatorisk CI och Cursors underagent plus Gemini på exakt version. Ja:et gäller bara #1008. | – |
+
+## 2026-11-22: Kimi utgår och #1014
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 12:00 | "1014 du kan merga" | Merge-ja till Claude för #1014 (Cursor, kontrollprov för `koda-liten` i Växeln, C-listan), efter grön obligatorisk CI och Cursors underagent plus Gemini på exakt version, med Geminis fynd om krasch åtgärdat. Ja:et gäller bara #1014. | – |
+| 12:05 | "tror vi behöver ta ut kimi från det här projektet då den inte hittar" | Kimi utgår som part i Project Zeus (ROLLER 2026-11-22). Kimis uppdrag `kimi-styrning-projektvakt-20261121` flyttas till Claude, och ärende #1009 stängs. Läst snävt: gäller inte Kimi-modellerna i Växeln och inga andra parter. Kimi tas in igen bara på nytt ja. | Merge av denna PR (AGENTS.md, ROLLER.md och AGARBESLUT.md står på C-listan) |

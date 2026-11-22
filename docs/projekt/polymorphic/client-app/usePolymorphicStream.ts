@@ -82,6 +82,7 @@ export function usePolymorphicStream(options: {
   const genRef = useRef(1);
   const personaRef = useRef<PersonaKey>(initialPersona);
   const lensIdRef = useRef(lensId);
+  const sessionIdRef = useRef<string | null>(null);
   const [persona, setPersona] = useState<PersonaKey>(initialPersona);
   const [activeLensId, setActiveLensId] = useState(lensId);
 
@@ -141,12 +142,13 @@ export function usePolymorphicStream(options: {
     }
   }, []);
 
-  // Connection lifecycle: only apiBaseUrl / preferWebSocket rebuild the socket.
+  // Connection lifecycle: mint SessionStore seat, then WS/SSE with sessionId.
   useEffect(() => {
     wsRef.current?.close();
     esRef.current?.close();
     wsRef.current = null;
     esRef.current = null;
+    sessionIdRef.current = null;
 
     let cancelled = false;
     let opened = false;
@@ -162,12 +164,13 @@ export function usePolymorphicStream(options: {
 
     const startSse = () => {
       if (cancelled) return;
+      const sid = sessionIdRef.current;
+      if (!sid) return;
       clearReconnect();
       wsRef.current?.close();
       wsRef.current = null;
       esRef.current?.close();
-      const p = personaRef.current;
-      const url = `${apiBaseUrl}/api/stream?live=1&persona=${encodeURIComponent(p)}`;
+      const url = `${apiBaseUrl}/api/stream?live=1&sessionId=${encodeURIComponent(sid)}`;
       const es = new EventSource(url);
       esRef.current = es;
       es.onopen = () =>
@@ -175,7 +178,7 @@ export function usePolymorphicStream(options: {
           ...prev,
           connected: true,
           transport: "sse",
-          persona: p,
+          persona: personaRef.current ?? prev.persona,
           error: null,
         }));
       es.onerror = () => setState((prev) => ({ ...prev, connected: false }));
@@ -190,11 +193,12 @@ export function usePolymorphicStream(options: {
 
     const connectWs = () => {
       if (cancelled) return;
+      const sid = sessionIdRef.current;
+      if (!sid) return;
       esRef.current?.close();
       esRef.current = null;
-      const p = personaRef.current;
       const lid = lensIdRef.current;
-      const url = `${wsBaseFromApi(apiBaseUrl)}?persona=${encodeURIComponent(p)}&lensId=${encodeURIComponent(lid)}`;
+      const url = `${wsBaseFromApi(apiBaseUrl)}?sessionId=${encodeURIComponent(sid)}&lensId=${encodeURIComponent(lid)}`;
       const ws = new WebSocket(url);
       wsRef.current = ws;
       opened = false;
@@ -244,11 +248,31 @@ export function usePolymorphicStream(options: {
       };
     };
 
-    if (!preferWebSocket || typeof WebSocket === "undefined") {
-      startSse();
-    } else {
-      connectWs();
-    }
+    void (async () => {
+      try {
+        const res = await fetch(`${apiBaseUrl}/workspaces/ws_demo/sessions/demo`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ persona: personaRef.current }),
+        });
+        if (!res.ok) throw new Error(`session mint ${res.status}`);
+        const body = (await res.json()) as { principal: { sessionId: string } };
+        if (cancelled) return;
+        sessionIdRef.current = body.principal.sessionId;
+        if (!preferWebSocket || typeof WebSocket === "undefined") {
+          startSse();
+        } else {
+          connectWs();
+        }
+      } catch (err) {
+        if (cancelled) return;
+        setState((prev) => ({
+          ...prev,
+          connected: false,
+          error: err instanceof Error ? err.message : String(err),
+        }));
+      }
+    })();
 
     return () => {
       cancelled = true;
@@ -282,7 +306,8 @@ export function usePolymorphicStream(options: {
       ws.send(JSON.stringify({ type: "SWITCH_PERSONA", persona: next }));
       return;
     }
-    // SSE path: bump gen and reconnect EventSource with new persona
+    // SSE path: server switch then reconnect with same sessionId
+    const sid = sessionIdRef.current;
     genRef.current += 1;
     personaRef.current = next;
     setPersona(next);
@@ -292,9 +317,18 @@ export function usePolymorphicStream(options: {
       streamGeneration: genRef.current,
       projection: null,
     }));
-    if (esRef.current) {
-      esRef.current.close();
-      const url = `${apiBaseUrl}/api/stream?live=1&persona=${encodeURIComponent(next)}`;
+    if (!sid || !esRef.current) return;
+    esRef.current.close();
+    void (async () => {
+      await fetch(`${apiBaseUrl}/workspaces/ws_demo/sessions/switch`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${sid}`,
+        },
+        body: JSON.stringify({ persona: next }),
+      });
+      const url = `${apiBaseUrl}/api/stream?live=1&sessionId=${encodeURIComponent(sid)}`;
       const es = new EventSource(url);
       esRef.current = es;
       es.onopen = () =>
@@ -313,7 +347,7 @@ export function usePolymorphicStream(options: {
           /* ignore */
         }
       };
-    }
+    })();
   }, [apiBaseUrl, applyMessage]);
 
   const updateNodeProperty = useCallback(
@@ -322,7 +356,9 @@ export function usePolymorphicStream(options: {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          "x-persona": state.persona,
+          authorization: sessionIdRef.current
+            ? `Bearer ${sessionIdRef.current}`
+            : "",
           "x-stream-gen": String(state.streamGeneration),
         },
         body: JSON.stringify({ nodeId, propertyId, value }),

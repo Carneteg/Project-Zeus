@@ -300,7 +300,7 @@ class Forbered(unittest.TestCase):
         """Tobias 2026-11-07: grinden är listan supabase/migrations/DRIFT_JA.json. Ett nummer som väntar i
         STATUS.json men saknas i listan stoppas i forbered, före varje nyckel."""
         self.assertEqual(sorted(z.las_drift_ja()),
-                         ['237', '240', '243', '247', '248', '249', '250', '251', '252', '253', '261', '262', '263', '264', '265', '267', '268', '269', '270', '271', '272', '273', '274', '275', '276', '277', '278', '279', '280', '281', '282', '283', '284', '285', '286', '287', '292', '293', '294', '295', '297', '299', '300', '301', '302', '303', '304', '305', '306', '307', '308', '309', '310', '312', '313', '314', '315', '316', '317', '318', '319', '320', '322', '323', '324', '325', '326', '327', '328', '329', '330', '331', '332', '333', '334', '335', '336', '338', '339', '340', '341', '342', '344'])
+                         ['237', '240', '243', '247', '248', '249', '250', '251', '252', '253', '261', '262', '263', '264', '265', '267', '268', '269', '270', '271', '272', '273', '274', '275', '276', '277', '278', '279', '280', '281', '282', '283', '284', '285', '286', '287', '292', '293', '294', '295', '297', '299', '300', '301', '302', '303', '304', '305', '306', '307', '308', '309', '310', '312', '313', '314', '315', '316', '317', '318', '319', '320', '322', '323', '324', '325', '326', '327', '328', '329', '330', '331', '332', '333', '334', '335', '336', '337', '338', '339', '340', '341', '342', '343', '344', '347', '348', '349', '350'])
         for nr in ("131", "222"):
             with self.subTest(nr=nr), self.assertRaisesRegex(z.Stopp, "står inte i supabase/migrations/DRIFT_JA"):
                 z.forbered([nr], self.status)
@@ -1988,6 +1988,29 @@ class Workflow(unittest.TestCase):
         self.assertEqual(d["jobs"]["kor"]["environment"], "zeus-drift")
         self.assertEqual(d["jobs"]["kvitto"]["needs"], ["kor", "bygg"])
         self.assertEqual(d[True]["workflow_dispatch"]["inputs"]["migration"]["type"], "string")
+
+
+class KlassarensTempkatalog(unittest.TestCase):
+    """Klassarens tempkatalog lever med processen och städas när den avslutas."""
+
+    def test_katalogen_finns_under_korningen_och_ar_borta_efter_processen(self):
+        import subprocess
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True,
+                              text=True, check=True).stdout.strip()
+        kod = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]);"
+               "from scripts import zeus_drift_godkand as z;"
+               "m = z.klassare_for(Path(sys.argv[1]), sys.argv[2]);"
+               "k = Path(m.__file__).resolve().parents[1];"
+               "assert k.name.startswith('zeus-klassare-') and k.is_dir(), k;"
+               "assert z.klassare_for(Path(sys.argv[1]), sys.argv[2]) is m;"
+               "assert k.is_dir();"
+               "print(k)")
+        r = subprocess.run([sys.executable, "-c", kod, str(ROOT), head], capture_output=True,
+                           text=True, timeout=120)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        katalog = Path(r.stdout.strip().splitlines()[-1])
+        self.assertTrue(katalog.name.startswith("zeus-klassare-"))
+        self.assertFalse(katalog.exists())
 
 
 if __name__ == "__main__":

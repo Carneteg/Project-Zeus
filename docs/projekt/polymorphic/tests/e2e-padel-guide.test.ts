@@ -1,5 +1,6 @@
 /**
  * Guide §9 — 8 padel E2E scenarios, Zeus-adapted (node:http + WebSocket `/ws`).
+ * Boots via createPolymorphicServer (guide filkarta `src/server.ts`).
  * Scenario 3 covers HTTP persona filter, SSE stand-in, and live `/ws`.
  */
 import { describe, it, before, after } from "node:test";
@@ -9,8 +10,28 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AddressInfo } from "node:net";
 import WebSocket from "ws";
-import { createApiContext, createHttpServer } from "../src/server/http-api";
+import { createPolymorphicServer } from "../src/server";
 import type { DNAPatch } from "../src/schema/dna-schema";
+import { signWebhook } from "../src/runtime-server/outbox";
+
+async function mintSession(base: string, persona: string): Promise<string> {
+  const res = await fetch(`${base}/workspaces/ws_demo/sessions/demo`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ persona }),
+  });
+  assert.equal(res.status, 200, `mint ${persona}`);
+  const body = (await res.json()) as { principal: { sessionId: string } };
+  return body.principal.sessionId;
+}
+
+function authHeaders(sessionId: string, extra: Record<string, string> = {}) {
+  return {
+    "content-type": "application/json",
+    authorization: `Bearer ${sessionId}`,
+    ...extra,
+  };
+}
 
 describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
   let baseUrl = "";
@@ -20,10 +41,17 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
 
   before(async () => {
     const dir = mkdtempSync(join(tmpdir(), "poly-padel-"));
-    const ctx = createApiContext(dir, { fixture: "padel" });
-    const api = createHttpServer(ctx, 0);
-    await new Promise<void>((resolve) => {
-      api.server.listen(0, "127.0.0.1", () => resolve());
+    const api = createPolymorphicServer({
+      port: 0,
+      dataDir: dir,
+      fixture: "padel",
+    });
+    await new Promise<void>((resolve, reject) => {
+      api.server.once("error", reject);
+      api.server.listen(0, "127.0.0.1", () => {
+        api.server.off("error", reject);
+        resolve();
+      });
     });
     const port = (api.server.address() as AddressInfo).port;
     baseUrl = `http://127.0.0.1:${port}`;
@@ -33,10 +61,17 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
       );
 
     const dir2 = mkdtempSync(join(tmpdir(), "poly-empty-"));
-    const empty = createApiContext(dir2, { fixture: "empty" });
-    const api2 = createHttpServer(empty, 0);
-    await new Promise<void>((resolve) => {
-      api2.server.listen(0, "127.0.0.1", () => resolve());
+    const api2 = createPolymorphicServer({
+      port: 0,
+      dataDir: dir2,
+      fixture: "empty",
+    });
+    await new Promise<void>((resolve, reject) => {
+      api2.server.once("error", reject);
+      api2.server.listen(0, "127.0.0.1", () => {
+        api2.server.off("error", reject);
+        resolve();
+      });
     });
     emptyBase = `http://127.0.0.1:${(api2.server.address() as AddressInfo).port}`;
     closeEmpty = () =>
@@ -51,9 +86,10 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
   });
 
   it("1. Active Gatekeeper blockerar vag prompt och returnerar CLARIFYING", async () => {
+    const sid = await mintSession(emptyBase, "admin");
     const res = await fetch(`${emptyBase}/api/intent`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: authHeaders(sid),
       body: JSON.stringify({ prompt: "Bygg ett bokningssystem för min padelhall" }),
     });
     assert.equal(res.status, 200);
@@ -62,9 +98,10 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
   });
 
   it("2. Bekräftade val skapar v1 och låser Single-Genesis", async () => {
+    const sid = await mintSession(emptyBase, "admin");
     const res = await fetch(`${emptyBase}/api/intent`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: authHeaders(sid),
       body: JSON.stringify({
         prompt: "Bygg ett bokningssystem för min padelhall",
         answeredPreferences: { q_lens: "Grid", q_pay: "Fortnox MCP", q_rules: "Ja" },
@@ -76,26 +113,30 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
 
     const second = await fetch(`${emptyBase}/api/intent`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: authHeaders(sid),
       body: JSON.stringify({ prompt: "Byt till ett CRM-system" }),
     });
     assert.equal(second.status, 409);
   });
 
   it("3. Persona Switcher filtrerar på servern via ~Edge (HTTP & WebSocket)", async () => {
+    const adminSid = await mintSession(baseUrl, "admin");
+    const kundASid = await mintSession(baseUrl, "kund_a");
+    const kundBSid = await mintSession(baseUrl, "kund_b");
+
     const adminView = (await (
       await fetch(`${baseUrl}/api/lens/lens_bookings`, {
-        headers: { "x-persona": "admin" },
+        headers: authHeaders(adminSid),
       })
     ).json()) as { rows: unknown[] };
     const kundAView = (await (
       await fetch(`${baseUrl}/api/lens/lens_bookings`, {
-        headers: { "x-persona": "kund_a" },
+        headers: authHeaders(kundASid),
       })
     ).json()) as { rows: unknown[] };
     const kundBView = (await (
       await fetch(`${baseUrl}/api/lens/lens_bookings`, {
-        headers: { "x-persona": "kund_b" },
+        headers: authHeaders(kundBSid),
       })
     ).json()) as { rows: unknown[] };
 
@@ -103,19 +144,26 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
     assert.equal(kundAView.rows.length, 2);
     assert.equal(kundBView.rows.length, 1);
 
-    // SSE persona switch (kept as stand-in / fallback)
+    // Spoofed x-persona must not escalate kund_b session
+    const spoof = (await (
+      await fetch(`${baseUrl}/api/lens/lens_bookings`, {
+        headers: authHeaders(kundBSid, { "x-persona": "admin" }),
+      })
+    ).json()) as { rows: unknown[] };
+    assert.equal(spoof.rows.length, 1);
+
+    // SSE fallback: authenticated projection (no client-driven flush)
     const streamRes = await fetch(`${baseUrl}/api/stream`, {
-      headers: { "x-persona": "admin", accept: "text/event-stream" },
+      headers: { ...authHeaders(adminSid), accept: "text/event-stream" },
     });
     assert.equal(streamRes.status, 200);
     const sse = await streamRes.text();
     assert.ok(sse.includes("LENS_PROJECTION"), "sse projection");
-    assert.ok(sse.includes("CACHE_FLUSH_REQUIRED"), "sse flush");
-    assert.ok(sse.includes('"streamGeneration":2'), "generation bump");
+    assert.ok(sse.includes("admin"), "sse persona from session");
 
-    // Live SSE (client reconnect): single persona, no demo flush
-    const liveRes = await fetch(`${baseUrl}/api/stream?live=1&persona=kund_b`, {
-      headers: { accept: "text/event-stream" },
+    // Live SSE
+    const liveRes = await fetch(`${baseUrl}/api/stream?live=1`, {
+      headers: { ...authHeaders(kundBSid), accept: "text/event-stream" },
     });
     assert.equal(liveRes.status, 200);
     const liveReader = liveRes.body!.getReader();
@@ -124,12 +172,11 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
     const liveChunk = new TextDecoder().decode(value);
     assert.ok(liveChunk.includes("LENS_PROJECTION"), "live projection");
     assert.ok(liveChunk.includes("kund_b"), "live persona");
-    assert.ok(!liveChunk.includes("CACHE_FLUSH_REQUIRED"), "no demo flush");
 
-    // Guide §7 WebSocket `/ws`
+    // Guide §7 WebSocket `/ws` with sessionId
     const port = Number(new URL(baseUrl).port);
     const ws = new WebSocket(
-      `ws://127.0.0.1:${port}/ws?persona=admin&lensId=default`,
+      `ws://127.0.0.1:${port}/ws?sessionId=${encodeURIComponent(adminSid)}&lensId=default`,
     );
     const messages: Array<Record<string, unknown>> = [];
     await new Promise<void>((resolve, reject) => {
@@ -164,15 +211,18 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
     );
 
     const snaps = (await (
-      await fetch(`${baseUrl}/api/time-machine/snapshots`)
+      await fetch(`${baseUrl}/api/time-machine/snapshots`, {
+        headers: authHeaders(adminSid),
+      })
     ).json()) as { snapshots: Array<{ revision: number }> };
     assert.ok(Array.isArray(snaps.snapshots));
   });
 
   it("4. StateMachine-vakt blockerar direkt SET men tillåter transition", async () => {
+    const sid = await mintSession(baseUrl, "admin");
     const blockedRes = await fetch(`${baseUrl}/api/node/update`, {
       method: "POST",
-      headers: { "content-type": "application/json", "x-persona": "admin" },
+      headers: authHeaders(sid),
       body: JSON.stringify({
         nodeId: "node_booking_1",
         propertyId: "prop_status",
@@ -183,7 +233,7 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
 
     const okRes = await fetch(`${baseUrl}/api/state/transition`, {
       method: "POST",
-      headers: { "content-type": "application/json", "x-persona": "admin" },
+      headers: authHeaders(sid),
       body: JSON.stringify({
         nodeId: "node_booking_1",
         stateMachineId: "sm_booking_status",
@@ -208,10 +258,11 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
   });
 
   it("5. Delta-Patch förhandsvisas, verkställs och triggar Fabric Auto-Mock", async () => {
+    const sid = await mintSession(baseUrl, "admin");
     const proposeBody = (await (
       await fetch(`${baseUrl}/api/patch/propose`, {
         method: "POST",
-        headers: { "content-type": "application/json", "x-persona": "admin" },
+        headers: authHeaders(sid),
         body: JSON.stringify({
           instruction: "Lägg till 30 % regnrabatt på utomhusbanor",
         }),
@@ -225,7 +276,7 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
 
     const commitRes = await fetch(`${baseUrl}/api/patch/commit`, {
       method: "POST",
-      headers: { "content-type": "application/json", "x-persona": "admin" },
+      headers: authHeaders(sid),
       body: JSON.stringify({
         patch: proposeBody.preview.frozenPatch,
         impactToken: proposeBody.preview.impactToken,
@@ -238,7 +289,7 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
     const updateBody = (await (
       await fetch(`${baseUrl}/api/node/update`, {
         method: "POST",
-        headers: { "content-type": "application/json", "x-persona": "admin" },
+        headers: authHeaders(sid),
         body: JSON.stringify({
           nodeId: "node_booking_1",
           propertyId: "prop_is_raining",
@@ -255,16 +306,17 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
   });
 
   it("6. Tidsmaskin återställer v2 -> v1 och X-Ray visar 0 rader kod", async () => {
+    const sid = await mintSession(baseUrl, "admin");
     const restoreRes = await fetch(`${baseUrl}/api/time-machine/restore`, {
       method: "POST",
-      headers: { "content-type": "application/json", "x-persona": "admin" },
+      headers: authHeaders(sid),
       body: JSON.stringify({ revision: 1 }),
     });
     assert.equal(restoreRes.status, 200);
 
     const view = (await (
       await fetch(`${baseUrl}/api/lens/lens_bookings`, {
-        headers: { "x-persona": "admin" },
+        headers: authHeaders(sid),
       })
     ).json()) as {
       workspaceRevision: number;
@@ -277,17 +329,20 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
       400,
     );
 
-    const xray = (await (await fetch(`${baseUrl}/api/xray`)).json()) as {
+    const xray = (await (
+      await fetch(`${baseUrl}/api/xray`, { headers: authHeaders(sid) })
+    ).json()) as {
       linesOfCodeGenerated: number;
     };
     assert.equal(xray.linesOfCodeGenerated, 0);
   });
 
   it("7. Autogenererad MCP-server exponerar verktyg och ~Edge", async () => {
+    const sid = await mintSession(baseUrl, "kund_a");
     const listBody = (await (
       await fetch(`${baseUrl}/mcp`, {
         method: "POST",
-        headers: { "content-type": "application/json", "x-persona": "kund_a" },
+        headers: authHeaders(sid),
         body: JSON.stringify({
           jsonrpc: "2.0",
           id: 1,
@@ -304,7 +359,7 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
     const queryBody = (await (
       await fetch(`${baseUrl}/mcp`, {
         method: "POST",
-        headers: { "content-type": "application/json", "x-persona": "kund_a" },
+        headers: authHeaders(sid),
         body: JSON.stringify({
           jsonrpc: "2.0",
           id: 2,
@@ -321,25 +376,55 @@ describe("Polymorphic guide v2.0 — padel E2E (Zeus)", () => {
   });
 
   it("8. Webhook Virtual @Node Federation projicerar extern data", async () => {
-    const res = await fetch(`${baseUrl}/workspaces/ws_demo/webhooks/bridge_fortnox_mcp`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-persona": "admin" },
-      body: JSON.stringify({
-        externalId: "ext_99",
-        mappedEntityId: "ent_booking",
-        fieldMap: {
-          prop_court_type: "court",
-          prop_total_price: "amount",
-          prop_status: "state",
-        },
-        payload: { court: "Outdoor", amount: 550, state: "Confirmed" },
-      }),
+    const sid = await mintSession(baseUrl, "admin");
+    const webhookSecret = "e2e-fortnox-webhook-secret";
+    const connect = await fetch(
+      `${baseUrl}/workspaces/ws_demo/integrations/connect`,
+      {
+        method: "POST",
+        headers: authHeaders(sid),
+        body: JSON.stringify({
+          bridgeId: "bridge_fortnox_mcp",
+          endpointUrl: "http://127.0.0.1/mcp",
+          protocol: "MCP_HTTP",
+          authType: "NONE",
+          grantedScopes: [],
+          rawToken: webhookSecret,
+        }),
+      },
+    );
+    assert.equal(connect.status, 200, "connect webhook secret");
+
+    const body = JSON.stringify({
+      externalId: "ext_99",
+      mappedEntityId: "ent_booking",
+      fieldMap: {
+        prop_court_type: "court",
+        prop_total_price: "amount",
+        prop_status: "state",
+      },
+      payload: { court: "Outdoor", amount: 550, state: "Confirmed" },
     });
+    const ts = new Date().toISOString();
+    const nonce = "e2e-wh-n1";
+    const res = await fetch(
+      `${baseUrl}/workspaces/ws_demo/webhooks/bridge_fortnox_mcp`,
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-poly-timestamp": ts,
+          "x-poly-nonce": nonce,
+          "x-poly-signature": signWebhook(webhookSecret, ts, nonce, body),
+        },
+        body,
+      },
+    );
     assert.equal(res.status, 200);
 
     const adminView = (await (
       await fetch(`${baseUrl}/api/lens/lens_bookings`, {
-        headers: { "x-persona": "admin" },
+        headers: authHeaders(sid),
       })
     ).json()) as { rows: Array<{ nodeId: string }> };
 

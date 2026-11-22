@@ -2,6 +2,7 @@
  * Guide §8 — Korrigeringsrutan: Gatekeeper propose → optional CLARIFYING → commit.
  */
 import { useState } from "react";
+import { authJsonHeaders } from "./demoSession";
 
 interface ClarificationQuestion {
   id: string;
@@ -35,14 +36,12 @@ export function DeltaPatchBox(props: {
     setLoading(true);
     setOut("");
     try {
+      const headers = await authJsonHeaders(props.apiBase, "admin");
       const res = await fetch(
         `${props.apiBase}/workspaces/${ws}/patch/propose`,
         {
           method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "x-persona": "admin",
-          },
+          headers,
           body: JSON.stringify({
             instruction,
             clarificationAnswer,
@@ -124,14 +123,12 @@ export function DeltaPatchBox(props: {
     if (!preview?.frozenPatch) return;
     setLoading(true);
     try {
+      const headers = await authJsonHeaders(props.apiBase, "admin");
       const res = await fetch(
         `${props.apiBase}/workspaces/${ws}/patch/commit`,
         {
           method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "x-persona": "admin",
-          },
+          headers,
           body: JSON.stringify({
             patch: preview.frozenPatch,
             impactToken: preview.impactToken,

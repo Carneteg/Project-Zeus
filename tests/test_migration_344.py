@@ -144,18 +144,20 @@ class Migration344(unittest.TestCase):
                                    "zeus_selftest_giltighet_text_344"})
 
     def test_listorna(self):
-        self.assertEqual(ip.SELFTEST_UPPSKJUTNA[-1], MIG_NAMN)
+        # 344 kommer efter alla lägre nummer; bara senare migrationer (347, 348 …) får ligga efter.
         u = ip.SELFTEST_UPPSKJUTNA
+        self.assertTrue(all(x[:3] > "344" for x in u[u.index(MIG_NAMN) + 1:]), u)
         self.assertLess(u.index("341_halsa_utan_modell.sql"), u.index(MIG_NAMN))
         self.assertIn('if [ "$(basename "$f")" = "344_giltighet_text.sql" ]; then m344="$f"; continue; fi', KEDJA)
         sista = KEDJA[KEDJA.rindex("# 344: registret"):]
-        self.assertIn('elif ! sh "$DIR/giltighet_344.sh" "$DB" "$m299" "$m319" "$m320" "$m322"; then echo "prov 344 misslyckades" >&2; fail=1; fi\nexit $fail\n', sista)
+        self.assertIn('elif ! sh "$DIR/giltighet_344.sh" "$DB" "$m299" "$m319" "$m320" "$m322"; then echo "prov 344 misslyckades" >&2; fail=1; fi\n', sista)
+        self.assertTrue(KEDJA.endswith("\nexit $fail\n"))
         legacy = (ROOT / "docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py").read_text(encoding="utf-8")
         real = (ROOT / "docs/reviews/nightly-isolation-2026-11-15/real_suite_probe.py").read_text(encoding="utf-8")
-        self.assertRegex(legacy, r"deferred = \([0-9, ]*, 341(, 34[23])*, 344\)")
+        self.assertRegex(legacy, r"deferred = \([0-9, ]*, 341(, 34[23])*, 344(, 34[5-9]|, 3[5-9][0-9])*\)")
         self.assertIn("if number in (341, 344):", legacy)
-        self.assertRegex(real, r"deferred=\{[0-9,]*,341(,34[23])*,344\}")
-        self.assertRegex(real, r"for nr in \([0-9,]*,341(,34[23])*,344\):")
+        self.assertRegex(real, r"deferred=\{[0-9,]*,341(,34[23])*,344(,34[5-9]|,3[5-9][0-9])*\}")
+        self.assertRegex(real, r"for nr in \([0-9,]*,341(,34[23])*,344(,34[5-9]|,3[5-9][0-9])*\):")
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
         self.assertNotEqual("344" in status["ej_i_drift"], "344" in status["i_drift"])
         ordning = status["driftordning"]["344"]

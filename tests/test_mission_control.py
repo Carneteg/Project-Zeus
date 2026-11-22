@@ -10,7 +10,7 @@ test-v3-design.cjs inte kan mäta:
   * prefers-reduced-motion: inga animationer alls på Hem och i Beslutskön, och all text finns kvar;
   * mobil (390 px): ingen horisontell rullning, även i Ekonomi och Portfölj (O9);
   * O9 (#496): Beslutsköns detaljlåda öppnas, visar frågan och stängs med Esc; Hem och Ekonomi
-    har mätraden, och count-up slutar på det lästa värdet.
+    har mätraden, på Hem under Under huven, och count-up slutar på det lästa värdet.
 """
 import unittest
 
@@ -83,10 +83,42 @@ class MissionControl(unittest.TestCase):
         self.assertEqual(p.get_attribute("#mcLada", "aria-hidden"), "true")
         self.assertEqual(fel, [])
 
+    def test_hem_visar_ovriga_block_nar_pagar_nu_inte_svarar(self):
+        p, fel = self._sida(EKONOMI)
+        p.clock.install()
+        p.evaluate("""() => {
+            window.__ckHang = {zeus_pagar_nu:true};
+            location.hash = '#hem';
+        }""")
+        p.clock.run_for(6200)
+        self.assertTrue(p.get_by_role("heading", name="Väntar på dig", exact=True).is_visible())
+        self.assertTrue(p.get_by_role("heading", name="Pengar", exact=True).is_visible())
+        self.assertTrue(p.get_by_text("Agenternas arbete och driftkön kunde inte läsas.", exact=False).is_visible())
+        self.assertEqual(fel, [])
+
+    def test_hem_bevarar_oavhangig_kalla_nar_schema_inte_svarar(self):
+        p, fel = self._sida(EKONOMI)
+        p.clock.install()
+        p.evaluate("""() => {
+            window.__ckHang = {agent_schedules:true};
+            location.hash = '#hem';
+        }""")
+        p.clock.run_for(6200)
+        p.get_by_text("Under huven", exact=True).click()
+        self.assertTrue(p.get_by_text("Okänt: Källan svarade inte i tid", exact=True).is_visible())
+        self.assertTrue(p.get_by_text("Ingen tid loggad.", exact=True).is_visible())
+        self.assertEqual(fel, [])
+
     def test_matrad_och_count_up_slutar_pa_last_varde(self):
         # Portföljens mätrad prövas i test-v3-o9.cjs; provdatan här har inga board_projects.
         for url in (HEM, EKONOMI):
             p, fel = self._sida(url, "dark")
+            if url == HEM:
+                detaljer = p.locator("details").filter(has=p.get_by_text("Under huven", exact=True))
+                self.assertIsNone(detaljer.get_attribute("open"))
+                self.assertFalse(detaljer.get_by_role("region", name="Nyckeltal").is_visible())
+                detaljer.get_by_text("Under huven", exact=True).click()
+                self.assertTrue(detaljer.get_by_role("region", name="Nyckeltal").is_visible())
             self.assertGreaterEqual(p.locator(".matrad .mat").count(), 3, f"{url}: mätraden finns")
             p.wait_for_timeout(800)
             for el in p.query_selector_all("[data-mc-tal][data-mc-varde]:not([data-mc-varde=''])"):

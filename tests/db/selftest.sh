@@ -301,6 +301,7 @@ m326=""
 m328=""
 m332=""
 m333=""
+m337=""
 m335=""
 m336=""
 m338=""
@@ -308,7 +309,12 @@ m339=""
 m340=""
 m341=""
 m342=""
+m343=""
 m344=""
+m347=""
+m348=""
+m349=""
+m350=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # Preserve historical source mutations; verify the new accounting contract at the end.
@@ -370,6 +376,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 339 (en stoppad del stoppar aldrig ett projekt tyst) ersätter 332:s zeus_moln_nasta_bygge och kräver 333; den prövas
   # sist, i en kastbar kopia med 303, 319, 325, 326, 328, 330, 332 och 333 som i drift (tests/db/stopp_339.sh).
   if [ "$(basename "$f")" = "339_stopp_aldrig_tyst.sql" ]; then m339="$f"; continue; fi
+  # 337 provas separat efter 270:s historiska självtester.
+  if [ "$(basename "$f")" = "337_baslinjehinder_arende.sql" ]; then m337="$f"; continue; fi
   # 340 (utredningens mål utan hakparentesmärkningar och svepets felhantering per ärende) ersätter 261:s mål och 269:s
   # svep, och dess självtest kör 306:s; den prövas sist, i en kastbar kopia av den färdiga kedjan, med 335 före och efter
   # (tests/db/utredning_markering_340.sh).
@@ -381,8 +389,24 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 342 prövas sist, i en kastbar kopia av den färdiga kedjan där provet först lägger 315
   # (tests/db/moln_lasordning_342.sh).
   if [ "$(basename "$f")" = "342_moln_lasordning.sql" ]; then m342="$f"; continue; fi
+  # 343 (nattligt rökprov) ersätter 339:s zeus_stoppvakt och tre av 341:s funktioner, som bara finns i kastbara kopior;
+  # den prövas sist, i en kastbar kopia av den färdiga kedjan där provet först lägger driftens migrationer
+  # (tests/db/rokprov_343.sh).
+  if [ "$(basename "$f")" = "343_rokprov_natt.sql" ]; then m343="$f"; continue; fi
   # 344 (registrets kolumner som text) kräver 341 och prövas med den i en kastbar kopia (tests/db/giltighet_344.sh).
   if [ "$(basename "$f")" = "344_giltighet_text.sql" ]; then m344="$f"; continue; fi
+  # 347 (vaktärenden med belägg) läser Cockpits ärenden och nattpasset prövar sviten; 320 och 322 skjuts upp ovan, så 347
+  # prövas sist, i en kastbar kopia av den färdiga kedjan (tests/db/vaktarenden_347.sh).
+  if [ "$(basename "$f")" = "347_vaktarenden_belagg.sql" ]; then m347="$f"; continue; fi
+  # 348 (nattprovens fixturer för 335 och 261) ersätter 333:s och 335:s självtester, som skjuts upp ovan; den prövas sist,
+  # i en kastbar kopia av den färdiga kedjan där provet lägger driftens migrationer (tests/db/nattprov_348.sh).
+  if [ "$(basename "$f")" = "348_nattprov_fixturer_335_261.sql" ]; then m348="$f"; continue; fi
+  # 349 (dispatchens timeout_min) ersätter 188:s zeus_moln_dispatch; den prövas sist, i en kastbar kopia av den färdiga
+  # kedjan (tests/db/moln_dispatch_timeout_349.sh).
+  if [ "$(basename "$f")" = "349_moln_dispatch_timeout.sql" ]; then m349="$f"; continue; fi
+  # 350 (rökprovets sandlåda utanför baslinjen) ersätter 237:s och 332:s grindar och kräver 343, som bara finns i kastbara
+  # kopior; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/rokprov_baslinje_350.sh).
+  if [ "$(basename "$f")" = "350_rokprov_baslinje.sql" ]; then m350="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2243,6 +2267,8 @@ parallella="$parallella 328:$!"
 parallella_klara
 if [ -z "$m332" ]; then echo "332 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/kort_startunderlag_332.sh" "$DB"; then echo "prov 332 misslyckades" >&2; fail=1; fi
+if [ -z "$m337" ]; then echo "337 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/baslinjehinder_337.sh" "$DB"; then echo "prov 337 misslyckades" >&2; fail=1; fi
 # 339: en stoppad del stoppar aldrig ett projekt tyst. I en kastbar kopia med 303, 319, 325, 326, 328, 330, 332 och 333 som i
 # drift: driftens fyra källor, en fixtur som efterliknar driftens stopp (före 339: ingen order och ingen ny fråga), stopp
 # vid en okänd källa, 339 två gånger (självtestet 11/11, inga nya röda i de berörda sviterna), efter-provet (utdelningen och
@@ -2282,10 +2308,52 @@ elif ! sh "$DIR/halsa_341.sh" "$DB" "$m299" "$m319" "$m320" "$m322"; then echo "
 # nattpasset om 322 finns, återställningen, återställningen igen och 342 igen (tests/db/moln_lasordning_342.sh).
 if [ -z "$m342" ]; then echo "342 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/moln_lasordning_342.sh" "$DB"; then echo "prov 342 misslyckades" >&2; fail=1; fi
+# 343: nattligt rökprov R1 (Tobias 2026-11-20: sandlåda, 20 kr per natt). I en kastbar kopia av den färdiga kedjan, med
+# driftens 299, 303, 319, 320, 322, 328, 325, 326, 330, 332, 333, 339 och 341 lagda först: fixturen (Mingle, ett
+# kontrollprojekt), stopp vid okänd källa, 343 två gånger med självtestet 10/10 och 341:s 15/15, det driftlika provet (en
+# natt, provisioneringen, molnet, inga ägarfrågor och ingen köpt plan, taket, sluttiden, hälsans ärende), självtestet mot
+# en pågående natt, torrkörningens mönster, mutationer, nattpasset, och återställningen av en använd och en oanvänd
+# sandlåda (tests/db/rokprov_343.sh).
+if [ -z "$m343" ]; then echo "343 saknas i kedjan" >&2; fail=1
+elif [ -z "$m299" ] || [ -z "$m303" ] || [ -z "$m319" ] || [ -z "$m320" ] || [ -z "$m322" ] || [ -z "$m325" ] || [ -z "$m326" ] \
+     || [ -z "$m328" ] || [ -z "$m332" ] || [ -z "$m333" ] || [ -z "$m339" ] || [ -z "$m341" ]; then
+  echo "299, 303, 319, 320, 322, 325, 326, 328, 332, 333, 339 eller 341 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/rokprov_343.sh" "$DB" "$m299" "$m303" "$m319" "$m320" "$m322" "$m328" "$m325" "$m326" \
+       "$REPO/supabase/migrations/330_kallrepo_import_las.sql" "$m332" "$m333" "$m339" "$m341"; then
+  echo "prov 343 misslyckades" >&2; fail=1; fi
 # 344: registret zeus_fraga_giltighet med text i stället för regprocedure (advisors unsupported_reg_types efter 341). I
 # en kastbar kopia med 341: självtesten 5/5 och 15/15, inga reg*-kolumner, 344 två gånger, svepet, torrkörningens
 # mönster, mutationer, nattpasset och återställningen till exakt 341:s läge (tests/db/giltighet_344.sh).
 if [ -z "$m344" ]; then echo "344 saknas i kedjan" >&2; fail=1
 elif [ -z "$m299" ] || [ -z "$m319" ] || [ -z "$m320" ] || [ -z "$m322" ]; then echo "299, 319, 320 eller 322 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/giltighet_344.sh" "$DB" "$m299" "$m319" "$m320" "$m322"; then echo "prov 344 misslyckades" >&2; fail=1; fi
+# 347: vaktärenden med belägg stängs av ett svep utan modell (följd av 341, 2026-11-21). I en kastbar kopia av den färdiga
+# kedjan, med 299, 319, 320 och 322 lagda först: 347 två gånger med självtestet 9/9 och inga befintliga funktioner
+# ändrade, reproduktionen av driftens läge (#811 och migration 312 stängs med belägg; #901, #955, en push och en session
+# utan markör står kvar), mutationer, torrkörningens mönster, ett låst ärende, nattpasset, återställningen,
+# återställningen igen och 347 igen (tests/db/vaktarenden_347.sh).
+if [ -z "$m347" ]; then echo "347 saknas i kedjan" >&2; fail=1
+elif [ -z "$m299" ] || [ -z "$m319" ] || [ -z "$m320" ] || [ -z "$m322" ]; then echo "347 kräver 299, 319, 320 och 322 i kedjan" >&2; fail=1
+elif ! sh "$DIR/vaktarenden_347.sh" "$DB" "$m299" "$m319" "$m320" "$m322"; then echo "prov 347 misslyckades" >&2; fail=1; fi
+# 348: nattprovens fixturer för 335 och 261 (rött i drift 2026-11-21). I en kastbar kopia av den färdiga kedjan med 303,
+# 319, 325, 326, 328, 330, 332, 333, 335, 336, 339 och 340: driftens källor, driftens läge (335 del 7-16, 261 del 13 och 269
+# röda före 348), stopp vid okänd källa och ändrad ACL, torrkörningens mönster två gånger, 348 två gånger med 335 18/18,
+# 261 16/16 och 269 5/5 med och utan driftens läge, mutationer, återställningen, återställningen igen och 348 igen
+# (tests/db/nattprov_348.sh).
+if [ -z "$m348" ]; then echo "348 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/nattprov_348.sh" "$DB"; then echo "prov 348 misslyckades" >&2; fail=1; fi
+# 349: molnets dispatch skickar körningens tidsgräns (timeout_min) till zeus-project-build.yml (uppföljning av #1002). I en
+# kastbar kopia av den färdiga kedjan: 188:s källa, stopp vid okänd källa och ändrad ACL, torrkörningens mönster två
+# gånger, 349 två gånger med självtestet 5/5, hela vägen genom dispatch med en stubb av net.http_post (projektbygget får
+# korning_id och timeout_min, zeus-cloud-run.yml bara korning_id), mutationer, återställningen, återställningen igen och
+# 349 igen (tests/db/moln_dispatch_timeout_349.sh).
+if [ -z "$m349" ]; then echo "349 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/moln_dispatch_timeout_349.sh" "$DB"; then echo "prov 349 misslyckades" >&2; fail=1; fi
+# 350: rökprovets sandlåda (343) utanför baslinjen (rött i drift 2026-11-22: drivaren nekades av 332:s byggplansgrind). På
+# en egen driftlik bas i driftens ordning (scripts/isolerat_prov.bas_ordning): driftens fel återskapat, stopp vid okänd
+# källa och ändrad ACL, torrkörningens mönster två gånger, 350 två gånger med självtestet 5/5 och inga nya röda bland de
+# berörda sviterna, det driftlika provet (natten når molnet, inget underlag och inga frågor, ett vanligt projekt nekas),
+# mutationer, nattpasset, återställningen, återställningen igen och 350 igen (tests/db/rokprov_baslinje_350.sh).
+if [ -z "$m350" ]; then echo "350 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/rokprov_baslinje_350.sh" "$DB"; then echo "prov 350 misslyckades" >&2; fail=1; fi
 exit $fail

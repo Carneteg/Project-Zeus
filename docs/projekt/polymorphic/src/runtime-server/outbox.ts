@@ -94,18 +94,29 @@ export function assertMockBadgePresent(payload: Record<string, unknown>): void {
   }
 }
 
-/** AT-18: HMAC + timestamp + nonce; reject replay. */
+/** AT-18: HMAC + timestamp + nonce; reject replay. Map nonces carry seen-at for TTL prune. */
 export function verifyWebhook(
   secret: string,
   env: WebhookEnvelope,
-  opts: { nowMs?: number; maxSkewMs?: number; seenNonces: Set<string> },
+  opts: {
+    nowMs?: number;
+    maxSkewMs?: number;
+    seenNonces: Set<string> | Map<string, number>;
+  },
 ): void {
   const now = opts.nowMs ?? Date.now();
+  const maxSkew = opts.maxSkewMs ?? 300_000;
   const ts = Date.parse(env.timestamp);
-  if (!Number.isFinite(ts) || Math.abs(now - ts) > (opts.maxSkewMs ?? 300_000)) {
+  if (!Number.isFinite(ts) || Math.abs(now - ts) > maxSkew) {
     throw new BridgeGatewayError("PRECONDITION_FAILED", "timestamp skew");
   }
-  if (opts.seenNonces.has(env.nonce)) {
+  const store = opts.seenNonces;
+  if (store instanceof Map) {
+    for (const [nonce, seenAt] of store) {
+      if (now - seenAt > maxSkew) store.delete(nonce);
+    }
+  }
+  if (store.has(env.nonce)) {
     throw new BridgeGatewayError("IDEMPOTENCY_CONFLICT", "replay nonce (AT-18)");
   }
   const expected = createHmac("sha256", secret)
@@ -116,7 +127,8 @@ export function verifyWebhook(
   if (a.length !== b.length || !timingSafeEqual(a, b)) {
     throw new BridgeGatewayError("PRECONDITION_FAILED", "bad HMAC (AT-18)");
   }
-  opts.seenNonces.add(env.nonce);
+  if (store instanceof Map) store.set(env.nonce, now);
+  else store.add(env.nonce);
 }
 
 /** AT-19: idempotent may retry; non-idempotent requires manual reconcile after timeout. */
