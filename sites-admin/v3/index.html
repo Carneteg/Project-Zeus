@@ -8795,8 +8795,8 @@ document.addEventListener('submit',e=>{const f=e.target;if(f?.dataset?.tradForm)
 //    Codex läser och svarar på den. Skrivningen kräver bekräftelse, args och svar prövas mot
 //    kontrakten, och ett obekräftat svar låser fältet tills sidan har laddats om.
 const KARTA={
- migration:'348',
- datum:'2026-11-21',
+ migration:'350',
+ datum:'2026-11-22',
  // Varje kort: k (nyckel), rubrik, text (vad kortet är), atgarder (vad du kan göra: t text, h länk, n räknare
  // 'ko' eller 'felko'), kalla (vilken data som avgör läget, se kartaKortLage), exempel (för Säg till Codex)
  // och mig (migrationen som införde kortet).
@@ -11961,13 +11961,14 @@ function maMount(){if(!maActive())return;const vy=$('vy');if(!vy)return;const fo
  // toggle bubblar inte. Fånga bara på det egna kortområdet, även när routern återställt HTML ur minnet.
  if(!box.__maToggleBound&&typeof box.addEventListener==='function'){box.addEventListener('toggle',maToggle,true);box.__maToggleBound=true;}
  const html=maHTML();if(box.innerHTML!==html){box.innerHTML=html;maRestoreFocus(focus);}}
+function maRenderRead(){maMount();if(typeof mfMount==='function')mfMount();}
 async function maRead(){
- if(typeof sb==='undefined'||!sb?.auth?.getSession){maState.error=true;maMount();return;}
+ if(typeof sb==='undefined'||!sb?.auth?.getSession){maState.error=true;maRenderRead();return;}
  if(maState.inflight)return maState.inflight;
  const epoch=maState.epoch,serial=++maState.serial,client=sb;
  const work=(async()=>{try{
   const session=await client.auth.getSession(),owner=session?.data?.session?.user?.id;
-  if(!owner||session.error){if(epoch===maState.epoch){maClear();maState.error=true;maMount();}return;}
+  if(!owner||session.error){if(epoch===maState.epoch){maClear();maState.error=true;maRenderRead();}return;}
   if(epoch!==maState.epoch||client!==sb)return;
   if(maState.owner&&maState.owner!==owner){maClear();return;}
   maState.owner=owner;
@@ -11978,7 +11979,7 @@ async function maRead(){
   maState.cloudChecks=c&&typeof c.configured==='boolean'&&validTime(c.last_dispatch_at)&&validTime(c.last_verified_run_at)?c:null;
   maState.rows=data.connections;maState.error=null;maState.readAt=new Date().toISOString();
  }catch{if(epoch===maState.epoch&&serial===maState.serial)maState.error=true;}
- finally{if(epoch===maState.epoch&&serial===maState.serial){maState.inflight=null;maMount();}}})();
+ finally{if(epoch===maState.epoch&&serial===maState.serial){maState.inflight=null;maRenderRead();}}})();
  maState.inflight=work;return work;
 }
 function maPayload(row,action,draft){
@@ -12027,7 +12028,7 @@ if(typeof BYGGDA!=='undefined'&&BYGGDA.cockpit){const original=BYGGDA.cockpit;BY
 // Återanvänder samma uppdragsprojektion som kartan och läser endast ägarens data.
 const MF_MAX=1000,MF_SIGNAL_MS=600000,MF_CAPABILITY_MS=86400000;
 const mfState={routing:null,events:null,catalogue:null,catalogueError:null,error:null,readAt:null,owner:null,epoch:0,inflight:null};
-const MF_REASON={eligible:'Verifierad rollförmåga, jämförd kostnad och belastning',unverified_first_call:'Inget färskt kvitto än: får ett första anrop efter verifierade modeller',unacknowledged_recent_failure:'Driftstörning: senaste anropet misslyckades utan kvitto. Felsök innan modellen får mer arbete',provbank_without_receipt:'Provbänkens kontrollprov utan tidigare kvitto',active_price_missing:'Aktuellt pris saknas',bounded_attempts_or_operation_blocked:'Försöksgräns eller spärr för uppdraget',transport_result_unknown:'Osäkert leverantörsutfall måste stämmas av',active_key_missing:'Aktiv nyckel saknas',key_epoch_unknown:'Nyckelversionen kunde inte verifieras',key_read_unverified:'Nyckelläsningen kunde inte bindas till verifierad version',load_unknown:'Belastningen är okänd',fresh_role_receipt_missing:'Färskt förmågekvitto för arbetsrollen saknas',cost_unknown:'Förväntad kostnad är okänd',evidence_read_failed:'Förmåga eller belastning kunde inte läsas',connection_unavailable:'Anslutningen är otillgänglig',missing_tools:'Verktygsstöd saknas',tools_incompatible:'Verktygsstöd saknas',metadata_and_fresh_role_receipt:'Verifierad rollförmåga, jämförd kostnad och belastning',budget_or_price_ceiling:'Ryms inte i budget eller gällande pristak',previous_attempt_failed:'Tidigare försök med modellen misslyckades',provider_unavailable:'Leverantören är avstängd',key_unavailable:'Verifierad nyckel saknas',adapter_missing:'Anropsväg saknas',provider_not_allowed:'Leverantören är inte tillåten i arbetsytan',workspace_unavailable:'Arbetsytan är inte körbar',no_verified_capable_model:'Ingen verifierad modell klarar uppdragets samlade krav',cost_reconciliation_required:'Tidigare kostnad eller verkställighet måste stämmas av',selection_constraint:'Ingen modell vald efter uppdragets övriga villkor'};
+const MF_REASON={eligible:'Verifierad rollförmåga, jämförd kostnad och belastning',unverified_first_call:'Inget färskt kvitto än: får ett första anrop efter verifierade modeller',unacknowledged_recent_failure:'Vid det sparade urvalet hoppade Växeln över modellen eftersom det senaste anropet hade misslyckats',provbank_without_receipt:'Provbänkens kontrollprov utan tidigare kvitto',active_price_missing:'Aktuellt pris saknas',bounded_attempts_or_operation_blocked:'Försöksgräns eller spärr för uppdraget',transport_result_unknown:'Osäkert leverantörsutfall måste stämmas av',active_key_missing:'Aktiv nyckel saknas',key_epoch_unknown:'Nyckelversionen kunde inte verifieras',key_read_unverified:'Nyckelläsningen kunde inte bindas till verifierad version',load_unknown:'Belastningen är okänd',fresh_role_receipt_missing:'Färskt förmågekvitto för arbetsrollen saknas',cost_unknown:'Förväntad kostnad är okänd',evidence_read_failed:'Förmåga eller belastning kunde inte läsas',connection_unavailable:'Anslutningen är otillgänglig',missing_tools:'Verktygsstöd saknas',tools_incompatible:'Verktygsstöd saknas',metadata_and_fresh_role_receipt:'Verifierad rollförmåga, jämförd kostnad och belastning',budget_or_price_ceiling:'Ryms inte i budget eller gällande pristak',previous_attempt_failed:'Tidigare försök med modellen misslyckades',provider_unavailable:'Leverantören är avstängd',key_unavailable:'Verifierad nyckel saknas',adapter_missing:'Anropsväg saknas',provider_not_allowed:'Leverantören är inte tillåten i arbetsytan',workspace_unavailable:'Arbetsytan är inte körbar',no_verified_capable_model:'Ingen verifierad modell klarar uppdragets samlade krav',cost_reconciliation_required:'Tidigare kostnad eller verkställighet måste stämmas av',selection_constraint:'Ingen modell vald efter uppdragets övriga villkor'};
 const mfKey=r=>JSON.stringify([r.provider,r.model]);
 const mfTime=t=>{const n=typeof t==='number'?t:Date.parse(t);return Number.isFinite(n)?n:null;};
 const mfFresh=(t,now,max)=>{const n=mfTime(t);return n!==null&&n<=now&&now-n<max;};
@@ -12117,9 +12118,15 @@ function mfHTML(d={},routing=mfState.routing,events=mfState.events){
  const partial=!Array.isArray(mfState.catalogue)||mfState.catalogue.length>=MF_MAX||routing.length>=MF_MAX||events.length>=MF_MAX||d.arbetsunderlag?.partiell||d.arbetsunderlag?.eventCoverageComplete===false||d.arbetsunderlag?.logCoverageComplete!==true;
  h+='<p class="dampad">'+(partial?'Ofullständigt utsnitt. ':'')+'Antal och kostnader gäller lästa anrop, inte hela historiken. Saknad uppdragstilldelning räknas inte som modellens tomma kö.</p>';
  if(!rows.length)return h+'<p>Inga modeller i det lästa registret eller urvalsunderlaget.</p>';
+ const connection=r=>r.connections.length?r.connections.map(c=>esc(c.workspace+' / '+c.access_path+': '+maStatus(c))).join(' · '):'Okänd i utsnittet';
+ const selection=r=>r.latest?({selected:'Vald',excluded:'Hoppades över',lower_rank:'Valbar, annan modell valdes'}[r.latest.candidate.outcome]):'Saknas i utsnittet';
  const task=t=>esc(t.title||t.taskId||'Uppdrag')+(t.projectId?' · '+esc((d.projekt||[]).find(p=>p.id===t.projectId||p.project_id===t.projectId)?.namn||t.projectId):' · Projekt ej verifierat');
  return h+rows.map(r=>'<article class="mf-card"><header><div><h3>'+esc(r.provider+' / '+r.model)+'</h3><p>Registrerad: '+(r.registered?'Ja':r.registrationKnown?'Nej':'Okänd')+' · Arbetsroller: '+esc([...r.classes].join(', ')||'Ingen aktuell route')+'</p></div><span class="mf-state">'+esc(r.status)+'</span></header>'
-  +'<p>Anropbar vid senaste urval: '+(r.verified?'Verifierad':'Ej verifierad')+'</p><p>'+esc(r.reason)+'</p>'
+  +'<p>Anslutningskort: '+connection(r)+'</p>'
+  +'<p>Senaste sparade urval: '+esc(selection(r))+(r.latest?' · '+esc(r.latest.event.data.klass)+' · '+esc(maTime(r.latest.event.created_at)):'')+'</p>'
+  +'<p>Anropbar vid senaste urval: '+(r.latest?(r.latest.candidate.eligible?'Ja':'Nej'):'Okänt')+'</p>'
+  +(r.latest?'<p>Urvalsorsak: '+esc(mfReason(r.latest.candidate))+'</p>':'')
+  +'<p>Aktuellt läge: '+esc(r.reason)+'</p>'
   +'<p>Senaste verifierade modellanrop: '+esc(r.signal?maTime(r.signal):'Okänt')+'</p>'
   +'<p>Aktiva uppdrag: '+(r.active.length?r.active.map(task).join('; '):'Inga verifierade i utsnittet')+'</p>'
   +'<p>Köade med sparad modelltilldelning: '+(r.queued.length?r.queued.map(task).join('; '):'Inga verifierade i utsnittet')+'</p>'

@@ -33,6 +33,14 @@
   ],
   "migrationer": [
     {
+      "nummer": 346,
+      "agare": "codex",
+      "gren": "codex/k2-validerade-startsteg",
+      "pr": 940,
+      "syfte": "K2 (#940): använd validerade oberoende steg efter ett nekat kort startunderlag; anmält ordningsprov: tests/test_migration_347.py",
+      "status": "oppen"
+    },
+    {
       "nummer": 332,
       "agare": "codex",
       "gren": "codex/koncis-baslinje-20261117",
@@ -218,6 +226,16 @@
   },
   "uppdrag": [
     {
+      "id": "k2-inforande-345-346",
+      "vad": "K2: validerade oberoende startsteg efter en nekad baslinje",
+      "kedjesteg": "K2",
+      "byggare": "codex",
+      "granskare": "fristående Codex-underagent",
+      "lage": "PR #940: migration 346, återställning och strikt K2-acceptansprov. Förutsätter 337 och 345.",
+      "gren": "codex/k2-validerade-startsteg",
+      "pr": 940
+    },
+    {
       "id": "kanon-codex-cursor-20261122",
       "vad": "Ägarbeslut om aktiv bemanning och planering",
       "kedjesteg": "K1",
@@ -246,6 +264,16 @@
       "lage": "Tobias18nov: Codex tar över337 medan Claude är kvotstoppad. Scope omfattar RESERVATIONER.json, AGARBESLUT.md,337 SQL/rollback/test samt testregistrering i selftest.sh; ingen parallell Claude-skrivning. Testintegration anmäls också i scripts/isolerat_prov.py, de två docs/reviews/nightly-isolation-2026-11-15-proberna och tests/test_migration_326.py. Även333:s ordningsprov följer den nya uppskjutna337. Ordningsproven för 336, 339 och 344 uppdateras för de nya beroendena.",
       "gren": "codex/baslinjehinder-337-20261118",
       "pr": 897
+    },
+    {
+      "id": "zeus-688-anslutning-urval",
+      "vad": "Visa modellens anslutningsstatus och Växelns urvalsbeslut separat i Cockpit (#688)",
+      "kedjesteg": "M1",
+      "byggare": "codex",
+      "granskare": "fristående granskare",
+      "lage": "Tobias bad Codex hoppa på nästa Zeus-uppdrag. Skrivområde: sites-admin/v3/src/js/60d-modellfordelning.js, 60c-modellanslutningar.js, genererad sites-admin/v3/index.html, sites-admin/test-v3-modellfordelning.cjs, sites-admin/test-v3-modellanslutningar.cjs tests/vaxel-selection.test.mjs och reservationen.",
+      "gren": "codex/zeus-688-anslutning-urval",
+      "pr": 974
     },
     {
       "id": "pr-884",
@@ -943,7 +971,7 @@
       "kedjesteg": "steg 5 (Kommandobryggan), uppföljning av K3",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "PR #1023. Anmält (utanför Cursor Polymorphic-område): sites-admin/v3/src/js/52b-styrning-vy.js, sites-admin/v3/src/js/52c-styrning-skriv.js, sites-admin/test-v3-styrning.cjs, sites-admin/v3/index.html (node sites-admin/build.mjs), docs/zeus/RESERVATIONER.json, docs/LESSONS.md. C-lista (sites-admin/): Claude/Tobias mergar efter Exact GODKÄNN + grön CI.",
+      "lage": "PR #1023. Remirge main efter #1025/#940. Anmält: sites-admin/v3/src/js/52b-styrning-vy.js, sites-admin/v3/src/js/52c-styrning-skriv.js, sites-admin/test-v3-styrning.cjs, sites-admin/v3/index.html (node sites-admin/build.mjs), docs/zeus/RESERVATIONER.json, docs/LESSONS.md. C-lista (sites-admin/): Tobias mergar efter Exact GODKÄNN + grön CI.",
       "gren": "cursor/zeus-styrning-projektvakt-934a",
       "pr": 1023
     },
@@ -1063,9 +1091,19 @@
       "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
-      "lage": "PR #1021. Hosting republish efter GODKÄNN+CI.",
+      "lage": "Klar: mergad #1021 (71ab2272) + Hosting republish polymorphic-lab-922d.",
       "gren": "cursor/polymorphic-lab-sec2-e4c9",
       "pr": 1021
+    },
+    {
+      "id": "polymorphic-byggko-close-20261123",
+      "vad": "Stäng Cursor Polymorphic-byggkö i README/RESERVATIONER: Lab-sec2 gjort (#1021); nästa steg är BK-B/C eller discovery (inte auto-kö). Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (Polymorphic dokument / kö-stängning)",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "lage": "PR #1025. Merge efter GODKÄNN+CI.",
+      "gren": "cursor/polymorphic-byggko-close-e4c9",
+      "pr": 1025
     }
   ]
 }

@@ -66,13 +66,14 @@ function maMount(){if(!maActive())return;const vy=$('vy');if(!vy)return;const fo
  // toggle bubblar inte. Fånga bara på det egna kortområdet, även när routern återställt HTML ur minnet.
  if(!box.__maToggleBound&&typeof box.addEventListener==='function'){box.addEventListener('toggle',maToggle,true);box.__maToggleBound=true;}
  const html=maHTML();if(box.innerHTML!==html){box.innerHTML=html;maRestoreFocus(focus);}}
+function maRenderRead(){maMount();if(typeof mfMount==='function')mfMount();}
 async function maRead(){
- if(typeof sb==='undefined'||!sb?.auth?.getSession){maState.error=true;maMount();return;}
+ if(typeof sb==='undefined'||!sb?.auth?.getSession){maState.error=true;maRenderRead();return;}
  if(maState.inflight)return maState.inflight;
  const epoch=maState.epoch,serial=++maState.serial,client=sb;
  const work=(async()=>{try{
   const session=await client.auth.getSession(),owner=session?.data?.session?.user?.id;
-  if(!owner||session.error){if(epoch===maState.epoch){maClear();maState.error=true;maMount();}return;}
+  if(!owner||session.error){if(epoch===maState.epoch){maClear();maState.error=true;maRenderRead();}return;}
   if(epoch!==maState.epoch||client!==sb)return;
   if(maState.owner&&maState.owner!==owner){maClear();return;}
   maState.owner=owner;
@@ -83,7 +84,7 @@ async function maRead(){
   maState.cloudChecks=c&&typeof c.configured==='boolean'&&validTime(c.last_dispatch_at)&&validTime(c.last_verified_run_at)?c:null;
   maState.rows=data.connections;maState.error=null;maState.readAt=new Date().toISOString();
  }catch{if(epoch===maState.epoch&&serial===maState.serial)maState.error=true;}
- finally{if(epoch===maState.epoch&&serial===maState.serial){maState.inflight=null;maMount();}}})();
+ finally{if(epoch===maState.epoch&&serial===maState.serial){maState.inflight=null;maRenderRead();}}})();
  maState.inflight=work;return work;
 }
 function maPayload(row,action,draft){
