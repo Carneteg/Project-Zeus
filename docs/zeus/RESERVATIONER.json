@@ -1122,7 +1122,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "Byggs på cursor/ideer-tal-fel-26e9. Skrivområde: sites-admin/v3/src/js/05-schema.js, 50a-ideer.js, 50b-ideer-vy.js, test-v3-ideer.cjs, byggd index, overlamning, delade RESERVATIONER.json. Claude mergar efter GODKÄNN+CI (C-lista sites-admin).",
+      "lage": "PR öppnas på cursor/ideer-tal-fel-26e9. Exact GODKÄNN väntas. Claude mergar efter GODKÄNN+CI (C-lista sites-admin).",
       "gren": "cursor/ideer-tal-fel-26e9",
       "pr": null
     }
