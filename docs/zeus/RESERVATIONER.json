@@ -1112,7 +1112,7 @@
       "byggare": "codex",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "cursor",
-      "lage": "I kö från 2026-11-23 (Claude fyllde kön på Tobias påpekande). Ta uppdraget, skriv överlämningsfil i docs/zeus/overlamning/ och öppna PR från grenen. Skrivområde: cloud/** (provision.py eller projektpr.py med prov). Behövs en databasfunktion: migration enligt reservationsregeln.",
+      "lage": "I kö från 2026-11-23 (Claude fyllde kön på Tobias påpekande). Ta uppdraget, skriv överlämningsfil i docs/zeus/overlamning/ (mappen skapas av #1027; skapa den annars) och öppna PR från grenen. Skrivområde: cloud/** (provision.py eller projektpr.py med prov). Behövs en databasfunktion: migration enligt reservationsregeln.",
       "gren": "codex/url-egen-repovag",
       "pr": null
     },
@@ -1123,7 +1123,7 @@
       "byggare": "codex",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "cursor",
-      "lage": "I kö från 2026-11-23 (Claude fyllde kön på Tobias påpekande). Ta uppdraget, skriv överlämningsfil i docs/zeus/overlamning/ och öppna PR från grenen. Skrivområde: cloud/** och den del av worker_v1_2.py som tolkar byggplanen, med riktade prov.",
+      "lage": "I kö från 2026-11-23 (Claude fyllde kön på Tobias påpekande). Ta uppdraget, skriv överlämningsfil i docs/zeus/overlamning/ (mappen skapas av #1027; skapa den annars) och öppna PR från grenen. Skrivområde: en ny migration (numret reserveras här enligt regeln) som ersätter tolkningen av byggplanssvaret i 327/230 (spärren 'svaret saknar ett JSON-block med planen'), med riktade SQL-prov som återger de nekade svaren. Drift kräver DRIFT_JA.",
       "gren": "codex/byggplan-jsonblock",
       "pr": null
     },
@@ -1134,7 +1134,7 @@
       "byggare": "codex",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "I kö från 2026-11-23 (Claude fyllde kön på Tobias påpekande). Ta uppdraget, skriv överlämningsfil i docs/zeus/overlamning/ och öppna PR från grenen. Skrivområde: cloud/** och verifieringsdelen i worker_v1_2.py, med riktade prov. Ändras en databasregel: migration enligt reservationsregeln.",
+      "lage": "I kö från 2026-11-23 (Claude fyllde kön på Tobias påpekande). Ta uppdraget, skriv överlämningsfil i docs/zeus/overlamning/ (mappen skapas av #1027; skapa den annars) och öppna PR från grenen. Skrivområde: verifieringen av spaningen i desktop_agent_v1_2.py (sök zeus_formaga) och dess prov; ett prov återger de nekade svaren 21–23/11 och visar att de nu godkänns. Ändras en databasregel: migration enligt reservationsregeln.",
       "gren": "codex/spaning-verifierare",
       "pr": null
     },
@@ -1145,7 +1145,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "I kö från 2026-11-23 (Claude fyllde kön på Tobias påpekande). Ta uppdraget, skriv överlämningsfil i docs/zeus/overlamning/ och öppna PR från grenen. Skrivområde: projektmall/** (index.html och tests/). cloud/provision.py läses bara för MALL_MAX och ändras inte.",
+      "lage": "I kö från 2026-11-23 (Claude fyllde kön på Tobias påpekande). Ta uppdraget, skriv överlämningsfil i docs/zeus/overlamning/ (mappen skapas av #1027; skapa den annars) och öppna PR från grenen. Skrivområde: projektmall/** (index.html och tests/). Funktionen besok (Claudes område) anropas men ändras inte. cloud/provision.py läses bara för MALL_MAX och ändras inte.",
       "gren": "cursor/projektmall-besok",
       "pr": null
     },
@@ -1156,7 +1156,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "I kö från 2026-11-23 (Claude fyllde kön på Tobias påpekande). Ta uppdraget, skriv överlämningsfil i docs/zeus/overlamning/ och öppna PR från grenen. Skrivområde: supabase/functions/vaxel/** (bara prov och evalfiler) och tests/vaxel*. Ingen publicering av Växeln.",
+      "lage": "I kö från 2026-11-23 (Claude fyllde kön på Tobias påpekande). Ta uppdraget, skriv överlämningsfil i docs/zeus/overlamning/ (mappen skapas av #1027; skapa den annars) och öppna PR från grenen. Skrivområde: bara nya filer under tests/vaxel-eval/ (inspelade svar som fixturer, inga levande anrop i CI). Rör inte supabase/functions/vaxel/** eller tests/vaxel*-filer som #1008 och #1014 ändrar. Ingen publicering av Växeln.",
       "gren": "cursor/vaxeln-eval-klassa",
       "pr": null
     }
