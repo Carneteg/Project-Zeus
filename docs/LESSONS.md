@@ -944,6 +944,7 @@ föreslås, och rätta byggreglerna först (`deploymentEnabled`, `ignoreCommand`
 
 ## Cockpitens samstämmighet (2026-11-07, Codex)
 
+- 2026-11-23, Idéer tal-fel: en rad som bryter `zeus_ide_status.row` ska bli felrad (titel + fält), inte kasta hela `ideLasRader`. Filtrera rökprovets sandlåda (idé `…343000000002` / projekt `…343000000001`) före schema. Ändra klientproven som tidigare krävde att hela sidan dog.
 - 2026-11-11, importer och idékort: 237 skapar en godkänd importidé med
   project_id och kortets problem/import.repo, inte de åtta idéfälten. Läs
   importer som projekt i Portfölj. Avgränsa idétrattens/Mottagets frågor före
