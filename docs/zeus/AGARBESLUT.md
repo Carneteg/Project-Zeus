@@ -1,5 +1,16 @@
 # Ägarbeslut
 
+## 2026-11-23 kväll: merge, drift och leveranstestet Elpriskollen
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 18:40 | "1029 du mergar och även 1027" | Merge-ja till Claude för #1027 (kanon 2026-11-23) och #1029 (kö till Codex och Cursor), efter GODKÄNN på exakt head och grön CI. Gäller bara de två. | – |
+| 18:35 | "1. Du har mitt mandat att skapa ideen" | Claude skapade idén Elpriskollen (zeus_ide_skapa, idé 3d474baf) i ägarens namn, eftersom funktionen bara tar emot ägaren. Gäller bara den idén. | – |
+| 19:10 | "Godkänn den du med mitt mandat" | Claude godkände idén i ägarens namn (zeus_ide_godkann_kriterier): byggbudget 300 kr, verktyg, annonser och utskick 0 kr, mandat tomt (publicera läggs till som tillägg efter bygget), fem acceptanskriterier. Projekt 34892b56. | – |
+| 19:15 | "sätt målprofilen med mitt mandat" | Gick inte: zeus_malprofil_satt kräver ägarens egen inloggning (zeus_agarens_session), och Claude kringgick inte spärren. | – |
+| 19:20 | "uppladdad, svara Proceed" | Tobias laddade upp ägarfilen själv. Claude svarar Proceed på baslinjefrågan för Elpriskollen i ägarens namn när den ställs. Gäller bara den frågan. | – |
+| 19:25 | "kör 337 och 345, ja 346 badf2d02, 1026 du mergar" | Drift av 337 och 345 enligt befintliga drift-ja; drift-ja för 346 bundet till SQL badf2d02… (DRIFT_JA.json); merge-ja till Claude för #1026. | – |
+
 ## 2026-11-23: tre parter med reserv och överlämning (ersätter kanon 2026-11-22)
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
