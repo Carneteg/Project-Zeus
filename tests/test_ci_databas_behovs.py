@@ -62,7 +62,7 @@ class Workflow(unittest.TestCase):
         efter = [s for s in steg[idx + 1:]]
         self.assertTrue(any("selftest.sh" in s.get("run", "") for s in efter))
         for s in efter:
-            self.assertEqual(s.get("if"), "steps.vag.outputs.databas == 'true'", s.get("name"))
+            self.assertEqual(s.get("if"), "steps.vag.outputs.databas != 'false'", s.get("name"))
 
     def test_ovriga_jobb_ar_orörda(self):
         for namn in ("python", "sites", "vaxel"):
@@ -84,6 +84,89 @@ class Skript(unittest.TestCase):
             self.assertEqual(pathlib.Path(ut).read_text(encoding="utf-8"), "databas=true\n")
         finally:
             os.unlink(ut)
+
+
+def _git(cwd, *args):
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=cwd, check=True,
+                   capture_output=True)
+
+
+class RiktigDiff(unittest.TestCase):
+    """Granskningen av 8e7e3805: B1 (omdöpning), M1 (saknad output), M2 (felväg) mot riktiga git-repon."""
+
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = self.tmp.name
+        _git(self.repo, "init", "-q")
+        for rel, text in (("supabase/migrations/351_x.sql", "select 1;\n" * 20), ("docs/zeus/a.md", "a\n")):
+            p = pathlib.Path(self.repo, rel)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(text, encoding="utf-8")
+        _git(self.repo, "add", "-A")
+        _git(self.repo, "commit", "-q", "-m", "bas")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def kor(self, **env_extra):
+        import os
+        import tempfile
+        with tempfile.NamedTemporaryFile("r", suffix=".txt", delete=False) as f:
+            ut = f.name
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GITHUB_")}
+        env.update({"GITHUB_EVENT_NAME": "pull_request", "GITHUB_OUTPUT": ut}, **env_extra)
+        if env.get("GITHUB_OUTPUT") is None:
+            env.pop("GITHUB_OUTPUT")
+        r = subprocess.run([sys.executable, "-I", str(REPO / "scripts/ci_databas_behovs.py")], env=env, cwd=self.repo,
+                           capture_output=True, text=True)
+        try:
+            return r, pathlib.Path(ut).read_text(encoding="utf-8")
+        finally:
+            os.unlink(ut)
+
+    def test_b1_flytt_av_migration_in_i_saker_mapp_kor_kedjan(self):
+        _git(self.repo, "mv", "supabase/migrations/351_x.sql", "docs/zeus/351_x.sql")
+        _git(self.repo, "commit", "-q", "-m", "flytt")
+        self.assertIn("supabase/migrations/351_x.sql", cdb.andrade_filer(self.repo))
+        r, ut = self.kor()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(ut, "databas=true\n")
+
+    def test_bara_sakra_filer_ger_false_och_en_notis(self):
+        pathlib.Path(self.repo, "docs/zeus/ö.md").write_text("ö\n", encoding="utf-8")
+        _git(self.repo, "add", "-A")
+        _git(self.repo, "commit", "-q", "-m", "doc")
+        self.assertEqual(cdb.andrade_filer(self.repo), ["docs/zeus/ö.md"])
+        r, ut = self.kor()
+        self.assertEqual(ut, "databas=false\n")
+        self.assertIn("::notice", r.stdout)
+
+    def test_m2_saknad_bas_kor_kedjan(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as ny:
+            _git(ny, "init", "-q")
+            pathlib.Path(ny, "docs").mkdir()
+            pathlib.Path(ny, "docs/x.md").write_text("x\n", encoding="utf-8")
+            _git(ny, "add", "-A")
+            _git(ny, "commit", "-q", "-m", "ensam")
+            self.assertIsNone(cdb.andrade_filer(ny))
+
+    def test_m1_saknad_output_i_actions_faller_synligt(self):
+        import os
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GITHUB_")}
+        env.update({"GITHUB_EVENT_NAME": "push", "GITHUB_ACTIONS": "true"})
+        r = subprocess.run([sys.executable, "-I", str(REPO / "scripts/ci_databas_behovs.py")], env=env, cwd=self.repo,
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1)
+
+    def test_m3_skriptet_ar_c_listat_i_mergevakten(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("merge_vakt", REPO / "scripts" / "merge_vakt.py")
+        mv = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mv)
+        self.assertIn("scripts/ci_databas_behovs.py", mv.C_FILER)
+        self.assertIn("scripts/ci_databas_behovs.py", mv.EGEN_KOD_FILER)
 
 
 if __name__ == "__main__":

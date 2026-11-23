@@ -51,14 +51,16 @@ def beslut(handelse: str, filer: list[str] | None) -> tuple[bool, str]:
     return False, f"alla {len(filer)} ändrade filer ligger utanför databaskedjan: de dyra stegen hoppas över"
 
 
-def andrade_filer() -> list[str] | None:
+def andrade_filer(cwd: str | None = None) -> list[str] | None:
     # På en pull request är HEAD mergecommiten och HEAD^1 basen (checkout med fetch-depth 2).
+    # --no-renames: en flytt syns som både borttagen och ny sökväg, så en fil som kedjan läser inte kan flyttas
+    # in i en säker mapp utan att kedjan körs. -z: sökvägar med å, ä och ö kommer ociterade.
     try:
-        ut = subprocess.run(["git", "diff", "--name-only", "HEAD^1", "HEAD"], check=True,
-                            capture_output=True, text=True, timeout=60).stdout
+        ut = subprocess.run(["git", "diff", "-z", "--no-renames", "--name-only", "HEAD^1", "HEAD"], check=True,
+                            capture_output=True, text=True, timeout=60, cwd=cwd).stdout
     except (subprocess.SubprocessError, OSError):
         return None
-    return [r for r in ut.splitlines() if r.strip()]
+    return [r for r in ut.split("\0") if r]
 
 
 def main() -> int:
@@ -67,9 +69,17 @@ def main() -> int:
     kor, motiv = beslut(handelse, filer)
     print(motiv)
     utfil = os.environ.get("GITHUB_OUTPUT")
-    if utfil:
-        with open(utfil, "a", encoding="utf-8") as f:
-            f.write(f"databas={'true' if kor else 'false'}\n")
+    if not utfil:
+        # I Actions måste beslutet skrivas; annars ska jobbet falla synligt, inte hoppa över tyst.
+        return 1 if os.environ.get("GITHUB_ACTIONS") == "true" else 0
+    with open(utfil, "a", encoding="utf-8") as f:
+        f.write(f"databas={'true' if kor else 'false'}\n")
+    if not kor:
+        print(f"::notice title=Snabbspår::Databaskedjan kördes inte: {motiv}")
+        sammanfattning = os.environ.get("GITHUB_STEP_SUMMARY")
+        if sammanfattning:
+            with open(sammanfattning, "a", encoding="utf-8") as f:
+                f.write(f"**Snabbspår:** databaskedjan kördes inte på den här PR-headen. {motiv}.\n")
     return 0
 
 

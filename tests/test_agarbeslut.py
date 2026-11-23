@@ -1428,7 +1428,7 @@ class KontraktNatten(unittest.TestCase):
             villkor += [(namn, s["if"]) for s in jobb["steps"] if "if" in s]
         # Snabbspåret (2026-11-24): databasjobbets dyra steg styrs av steget "vag", som bara kan säga nej på en
         # pull request. Natten och push till main kör alltid hela kedjan (scripts/ci_databas_behovs.beslut).
-        snabb = [v for v in villkor if v == ("databas", "steps.vag.outputs.databas == 'true'")]
+        snabb = [v for v in villkor if v == ("databas", "steps.vag.outputs.databas != 'false'")]
         self.assertEqual(len(snabb), 5)
         self.assertEqual([v for v in villkor if v not in snabb], [("python", "github.event_name == 'pull_request'")])
         spec = importlib.util.spec_from_file_location("ci_databas_behovs", REPO / "scripts" / "ci_databas_behovs.py")

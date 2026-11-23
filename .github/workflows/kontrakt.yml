@@ -201,23 +201,23 @@ jobs:
       # Kastbar testdatabas: inga väntande diskskrivningar vid commit. Inget prov startar om servern, så
       # proven påverkas inte; checkpoints på upp till 270 s drog ut kedjan över tidsgränsen (#755).
       - name: Testdatabasen utan fsync
-        if: steps.vag.outputs.databas == 'true'
+        if: steps.vag.outputs.databas != 'false'
         run: >-
           psql -v ON_ERROR_STOP=1 -c "alter system set fsync = off" -c "alter system set synchronous_commit = off"
           -c "alter system set full_page_writes = off" -c "select pg_reload_conf()"
       - name: Alla migrationer och alla zeus_selftest_*
-        if: steps.vag.outputs.databas == 'true'
+        if: steps.vag.outputs.databas != 'false'
         env:
           ZEUS_M4A_CI_CONTAINER: ${{ job.services.postgres.id }}
         run: sh tests/db/selftest.sh
       - name: Mandatreglernas lås med två samtidiga sessioner (099)
-        if: steps.vag.outputs.databas == 'true'
+        if: steps.vag.outputs.databas != 'false'
         run: sh tests/db/samtidighet_099.sh
       - name: Gemensamt budgettak med två samtidiga sessioner (146)
-        if: steps.vag.outputs.databas == 'true'
+        if: steps.vag.outputs.databas != 'false'
         run: sh tests/db/larande_kontroll.sh
       - name: Exakt 5000 kr med två samtidiga reservationer
-        if: steps.vag.outputs.databas == 'true'
+        if: steps.vag.outputs.databas != 'false'
         run: sh tests/db/budget_5000_parallel.sh
 
   vaxel:
