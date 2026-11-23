@@ -970,9 +970,24 @@ export function openaiRequestUsesTools(request: Record<string, unknown>): boolea
   return false;
 }
 
-/** true när openai-modellen ska gå via /v1/responses (verktyg + modell i OPENAI_RESPONSES_MODELS). */
+/** true när historiken redan har opaka Responses-items (reasoning) som måste rundturas via /v1/responses. */
+export function openaiRequestHasResponsesItems(request: Record<string, unknown>): boolean {
+  const messages = request.messages;
+  if (!Array.isArray(messages)) return false;
+  for (const m of messages as { content?: unknown }[]) {
+    if (!m) continue;
+    for (const b of blocks(m.content)) {
+      if (b?.type === "openai_responses_item") return true;
+    }
+  }
+  return false;
+}
+
+/** true när openai-modellen ska gå via /v1/responses (verktyg eller opaka items + modell i OPENAI_RESPONSES_MODELS).
+ *  L2: blandade samtal med openai_responses_item får inte falla tillbaka till Chat Completions. */
 export function needsOpenAIResponses(provider: string | undefined, model: string, request: Record<string, unknown>): boolean {
-  return provider === "openai" && OPENAI_RESPONSES_MODELS.includes(model) && openaiRequestUsesTools(request);
+  if (provider !== "openai" || !OPENAI_RESPONSES_MODELS.includes(model)) return false;
+  return openaiRequestUsesTools(request) || openaiRequestHasResponsesItems(request);
 }
 
 /** call_id för Responses: behåll OpenAI:s call_…, annars ett stabilt avtryck (inte Mistrals 9-teckenskrav). */
@@ -1088,8 +1103,8 @@ export function toOpenAIResponses(request: Record<string, unknown>, model: strin
 
 const RESPONSES_STOP: Record<string, string> = {
   completed: "end_turn",
-  // incomplete utan max_output_tokens: behåll statusnamnet; max_tokens sätts nedan.
-  incomplete: "incomplete",
+  // L1: incomplete av annat skäl än max_output_tokens mappas till error nedan (inte HTTP 200).
+  incomplete: "error",
   failed: "error",
   cancelled: "error",
 };
@@ -1139,11 +1154,13 @@ export function fromOpenAIResponses(data: Record<string, unknown>): { content: B
   const outputTok = Number(u.output_tokens ?? 0) || 0;
   const status = typeof data.status === "string" ? data.status : "";
   const incomplete = ((data.incomplete_details ?? {}) as Record<string, unknown>).reason;
-  // Prioritet: felstatus → max_tokens → tool_use → övrigt. projektbygge hoppar
-  // verktyg vid max_tokens; failed/cancelled får aldrig se ut som lyckat tool_use.
+  // Prioritet: felstatus → max_tokens → övrig incomplete (L1) → tool_use → övrigt.
+  // projektbygge hoppar verktyg vid max_tokens; failed/cancelled/övrig incomplete
+  // får aldrig se ut som lyckat tool_use eller HTTP 200.
   let stop: string | null = null;
   if (status === "failed" || status === "cancelled") stop = "error";
   else if (incomplete === "max_output_tokens") stop = "max_tokens";
+  else if (status === "incomplete") stop = "error";
   else if (sawTool) stop = "tool_use";
   else if (status) stop = RESPONSES_STOP[status] ?? status;
   return {
