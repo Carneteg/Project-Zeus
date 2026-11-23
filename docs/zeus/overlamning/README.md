@@ -1,0 +1,21 @@
+# Överlämning per uppdrag
+
+En fil per pågående uppdrag: `<uppdrag-id>.md`, där id är samma som i `RESERVATIONER.json`. Den uppdateras vid varje
+push, så att reserven kan ta över utan chatthistorik (kanon 2026-11-23 i `AGENTS.md`). Filen tas bort i samma PR som
+gör uppdraget klart, eller när uppdraget stryks.
+
+Mall (håll den kort, högst cirka 20 rader):
+
+```markdown
+# <uppdrag-id>
+
+- Mål: <en mening, och vilken effekt som ska gå att läsa i databasen>
+- Ägare / reserv: <part> / <part>
+- Gren och sha: <gren> @ <sha>, PR #<n> eller ingen
+- Gjort: <punkter>
+- Nästa steg: <det första konkreta steget för den som tar över>
+- Hinder: <vem eller vad som blockerar, eller inga>
+- Senast uppdaterad: <ÅÅÅÅ-MM-DD HH:MM CET> av <part>
+```
+
+Inga hemligheter, nycklar eller personuppgifter i filerna.
