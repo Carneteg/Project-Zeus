@@ -1073,9 +1073,9 @@
       "kedjesteg": "undantag (Polymorphic dokument / kö-stängning)",
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
-      "lage": "Tobias «fortsätt» 2026-11-23 efter lägesfråga. Anmält: docs/projekt/polymorphic/** + RESERVATIONER.",
+      "lage": "PR #1025. Merge efter GODKÄNN+CI.",
       "gren": "cursor/polymorphic-byggko-close-e4c9",
-      "pr": null
+      "pr": 1025
     }
   ]
 }
