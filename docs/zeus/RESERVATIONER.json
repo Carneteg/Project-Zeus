@@ -33,6 +33,14 @@
   ],
   "migrationer": [
     {
+      "nummer": 346,
+      "agare": "codex",
+      "gren": "codex/k2-validerade-startsteg",
+      "pr": 940,
+      "syfte": "K2 (#940): använd validerade oberoende steg efter ett nekat kort startunderlag; anmält ordningsprov: tests/test_migration_347.py",
+      "status": "oppen"
+    },
+    {
       "nummer": 332,
       "agare": "codex",
       "gren": "codex/koncis-baslinje-20261117",
@@ -217,6 +225,16 @@
     ]
   },
   "uppdrag": [
+    {
+      "id": "k2-inforande-345-346",
+      "vad": "K2: validerade oberoende startsteg efter en nekad baslinje",
+      "kedjesteg": "K2",
+      "byggare": "codex",
+      "granskare": "fristående Codex-underagent",
+      "lage": "PR #940: migration 346, återställning och strikt K2-acceptansprov. Förutsätter 337 och 345.",
+      "gren": "codex/k2-validerade-startsteg",
+      "pr": 940
+    },
     {
       "id": "kanon-codex-cursor-20261122",
       "vad": "Ägarbeslut om aktiv bemanning och planering",
