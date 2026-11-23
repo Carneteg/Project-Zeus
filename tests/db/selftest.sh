@@ -315,6 +315,7 @@ m347=""
 m348=""
 m349=""
 m350=""
+m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # Preserve historical source mutations; verify the new accounting contract at the end.
@@ -395,6 +396,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "343_rokprov_natt.sql" ]; then m343="$f"; continue; fi
   # 344 (registrets kolumner som text) kräver 341 och prövas med den i en kastbar kopia (tests/db/giltighet_344.sh).
   if [ "$(basename "$f")" = "344_giltighet_text.sql" ]; then m344="$f"; continue; fi
+  # 345 kräver 332 och provas i samma kastbara kopia, efter 332:s historiska prov.
+  if [ "$(basename "$f")" = "345_startunderlag_gapkrav.sql" ]; then m345="$f"; continue; fi
   # 347 (vaktärenden med belägg) läser Cockpits ärenden och nattpasset prövar sviten; 320 och 322 skjuts upp ovan, så 347
   # prövas sist, i en kastbar kopia av den färdiga kedjan (tests/db/vaktarenden_347.sh).
   if [ "$(basename "$f")" = "347_vaktarenden_belagg.sql" ]; then m347="$f"; continue; fi
@@ -2266,7 +2269,7 @@ exit $fail ) >"$PAR/328.log" 2>&1 &
 parallella="$parallella 328:$!"
 parallella_klara
 if [ -z "$m332" ]; then echo "332 saknas i kedjan" >&2; fail=1
-elif ! sh "$DIR/kort_startunderlag_332.sh" "$DB"; then echo "prov 332 misslyckades" >&2; fail=1; fi
+elif ! sh "$DIR/kort_startunderlag_332.sh" "$DB" "$m345"; then echo "prov 332 misslyckades" >&2; fail=1; fi
 if [ -z "$m337" ]; then echo "337 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/baslinjehinder_337.sh" "$DB"; then echo "prov 337 misslyckades" >&2; fail=1; fi
 # 339: en stoppad del stoppar aldrig ett projekt tyst. I en kastbar kopia med 303, 319, 325, 326, 328, 330, 332 och 333 som i
