@@ -16,8 +16,10 @@ projekten ligger i repot. Det här är bara inställningar som pekar på deras o
   Zeus eget projekt, och `features=database,docs,debugging` stänger av konton, funktioner, lagring och grenar.
   Inloggningen sker med OAuth i webbläsaren första gången. Ingen nyckel står i repot.
 - **github-las:** `X-MCP-Readonly: true` gör att bara läsande verktyg finns. `X-MCP-Toolsets` begränsar till
-  repos, issues, pull_requests och actions, och `X-MCP-Lockdown` döljer innehåll från användare utan
-  skrivrätt. Token läses från miljövariabeln `GITHUB_MCP_LASTOKEN` och skrivs aldrig in i repot.
+  repos, issues, pull_requests och actions. `X-MCP-Lockdown` döljer innehåll från användare utan
+  skrivrätt, men GitHub kallar det ett filter efter bästa förmåga, inte en säkerhetsgräns. Skyddet är
+  läsläget och att token bara har läsrätt. Token läses från miljövariabeln `GITHUB_MCP_LASTOKEN` och
+  skrivs aldrig in i repot.
 
 Regeln "i drift bara SELECT" gäller som förut. Kopplingarna ger ingen ny rättighet: skrivning, merge och
 drift går samma väg som tidigare (PR, CI, `zeus-drift-godkand`).

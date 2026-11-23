@@ -1,6 +1,6 @@
 ---
 description: "Cursor rules for JavaScript and TypeScript development with code quality integration."
-globs: **/*
+globs: **/*.js,**/*.jsx,**/*.mjs,**/*.cjs,**/*.ts,**/*.tsx
 alwaysApply: false
 ---
 
