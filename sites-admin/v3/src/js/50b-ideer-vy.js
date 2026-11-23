@@ -197,12 +197,19 @@ function ideListkort(r){
  const p=ideProcess(r),rek=ideRekommendation(r),vald=r.ide_id===ideValdId;
  return '<button type="button" class="ide-listkort'+(vald?' vald':'')+'" data-ide-valj="'+esc(r.ide_id)+'" aria-pressed="'+vald+'"><span class="dampad">'+esc(ideKallaText(r))+'</span><strong>'+esc(r.titel)+'</strong>'+ideChip(p.lage,p.rubrik)+(rek?'<span class="dampad">Rekommendation ('+esc(rek.kalla)+'): '+esc(rek.text)+'</span>':'')+'</button>';
 }
+function ideKontraktFelHtml(){
+ if(!ideKontraktFel.length)return '';
+ return '<section class="kort ide-kontrakt-fel" aria-label="Idéer som inte följer kontraktet"><h3>Kunde inte visas som idé</h3><p class="dampad">En rad som bryter mot kontraktet stoppar inte övriga idéer.</p><ul class="ide-lista-punkt">'
+  +ideKontraktFel.map(x=>'<li class="ide-felrad" data-ide-kontrakt-fel="'+(x.ide_id?esc(x.ide_id):'')+'" data-ide-kontrakt-falt="'+esc(x.falt)+'"><strong>'+esc(x.titel)+'</strong> · fält <code>'+esc(x.falt)+'</code> följer inte kontraktet</li>').join('')
+  +'</ul></section>';
+}
 function ideTrattHtml(){
  const d=ideData?.rader;
  if(!d||d.fel)return kortFel('Idétratten',d?.fel||'Idéerna kunde inte läsas','ideTratt');
  const v=ideVald(),tom={vantar:'Inga idéer väntar på ditt beslut.',analys:'Inga idéer analyseras just nu.',blockerad:'Inga blockerade analyser.',godkand:'Inga godkända idéer ännu.',avslagen:'Inga avslagna idéer.'};
  const underlag=ideFlik==='analys'?ideAnalyserasUnderlag().map(x=>'<div class="ide-listkort ide-listkort-underlag" data-ide-underlag-vantar="'+esc(x.underlag_id)+'"><span class="dampad">Ditt underlag</span><strong>'+esc(x.filnamn)+'</strong>'+ideChip('kors','Underlag analyseras – idékort skapas')+'<span class="dampad">Kortet dyker upp här när analysen är klar.</span></div>').join(''):'';
- let h='<div class="filter" role="tablist" aria-label="Idétratten">'+IDE_FLIKAR.map(([k,l])=>'<button type="button" role="tab" data-ide-flik="'+k+'" aria-selected="'+(k===ideFlik)+'">'+esc(l)+' · <span class="num">'+v.antal(k)+'</span></button>').join('')+'</div>';
+ let h=ideKontraktFelHtml();
+ h+='<div class="filter" role="tablist" aria-label="Idétratten">'+IDE_FLIKAR.map(([k,l])=>'<button type="button" role="tab" data-ide-flik="'+k+'" aria-selected="'+(k===ideFlik)+'">'+esc(l)+' · <span class="num">'+v.antal(k)+'</span></button>').join('')+'</div>';
  h+='<div class="ide-tratt" id="ideTratt"><div class="ide-lista" role="tabpanel">'+(v.lista.length||underlag?underlag+v.lista.map(ideListkort).join(''):'<p class="tom">'+esc(tom[ideFlik])+'</p>')+'</div>'
   +'<div class="ide-detalj">'+(v.rad?ideKortHtml(v.rad):'<p class="tom">Välj en idé i listan.</p>')+'</div></div>';
  return h;
