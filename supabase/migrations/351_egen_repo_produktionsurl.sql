@@ -80,3 +80,24 @@ revoke all on function public.zeus_produktionsurl_ta(bigint),
   from public, anon, authenticated, service_role;
 grant execute on function public.zeus_produktionsurl_ta(bigint),
   public.zeus_produktionsurl_kvitto(uuid, uuid, bigint, text) to service_role;
+
+-- Driftprovet läser bara katalogen och hämtar aldrig en Vercel-nyckel.
+create function public.zeus_selftest_produktionsurl_351()
+returns table(test text, ok boolean, detalj text)
+language sql stable set search_path = public, pg_temp as $$
+  select 'bara service_role får hämta och kvittera produktionsjobb',
+         count(*) = 2 and coalesce(bool_and(
+           has_function_privilege('service_role', f.oid, 'EXECUTE')
+           and not has_function_privilege('anon', f.oid, 'EXECUTE')
+           and not has_function_privilege('authenticated', f.oid, 'EXECUTE')
+           and f.prosecdef
+           and 'search_path=public, pg_temp' = any(f.proconfig)
+         ), false), null::text
+  from pg_proc f
+  where f.oid in (
+    to_regprocedure('public.zeus_produktionsurl_ta(bigint)'),
+    to_regprocedure('public.zeus_produktionsurl_kvitto(uuid,uuid,bigint,text)')
+  )
+$$;
+revoke all on function public.zeus_selftest_produktionsurl_351()
+  from public, anon, authenticated, service_role;
