@@ -72,7 +72,7 @@ function styrForloppHtml(d){
   +'<div class="stapel projekt" role="meter" aria-label="Förbrukad byggbudget" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><span style="width:'+pct+'%"></span></div>')
   +'<p>'+(r.bygg_status==='klar'?'Bygget är klart.':'Trolig total: <b class="num">'+kr(r.trolig_total_sek)+'</b> (ungefär '+esc(r.uppdrag_kvar_uppskattning)+' bygguppdrag kvar à '+kr(r.kostnad_per_uppdrag_uppskattning)+'). Uppskattning från systemkartan och snittkostnaden hittills.')+'</p>'
   +(safeUrl(r.url)&&/^https:/.test(r.url)?'<p><a href="'+esc(safeUrl(r.url))+'" target="_blank" rel="noopener noreferrer">Öppna publicerad adress</a></p>':'<p class="dampad">Ingen publicerad adress ännu.</p>');
- if(!egenCell)h+='<details data-styr-details="hoj"'+(r.kraver_atgard?' open':'')+'><summary>Höj byggbudgeten</summary><form class="formular styr-form" data-styr-form="hoj">'
+ if(!egenCell)h+='<details data-styr-details="hoj"'+(r.kraver_atgard?' open':'')+'><summary>Höj byggbudgeten</summary><form class="formular styr-form" data-styr-form="hoj" data-styr-projekt="'+esc(r.project_id)+'">'
   +'<p class="dampad">Läggs till som ett eget beslut; mandatet ändras inte. Högst 5 000 kr åt gången.</p>'
   +'<label>Belopp (kr)<input name="belopp" type="number" min="1" max="5000" step="1" inputmode="numeric" required></label>'
   +'<label>Varför<input name="motivering" maxlength="500" required placeholder="Till exempel: bygg klart betalningen"></label>'
@@ -149,7 +149,7 @@ function styrStegAtgarder(s,titel,uppdrag){
  const verifiera=styrStegForm('verifiera',s,'<label>Utfall<select name="ok"><option value="1">Verifiera: steget är utfört</option><option value="0">Underkänn: steget öppnas igen</option></select></label><label>Hur du kontrollerade (3–300 tecken)<input name="hur" minlength="3" maxlength="300" required></label>','Spara verifieringen');
  if(s.status==='kvitterad')return '<details data-styr-details="ver-'+esc(s.steg_id)+'"><summary>Verifiera eller underkänn</summary>'+verifiera+'</details>';
  let h='';
- if(styrHarForslag(s))h+='<div class="rad">'+styrKnapp('godkann','Godkänn Zeus förslag: '+(STYR_LAGE[s.foreslaget_lage]||s.foreslaget_lage),' data-steg="'+esc(s.steg_id)+'"','primar')+'</div>';
+ if(styrHarForslag(s))h+='<div class="rad">'+styrKnapp('godkann','Godkänn Zeus förslag: '+(STYR_LAGE[s.foreslaget_lage]||s.foreslaget_lage),' data-steg="'+esc(s.steg_id)+'" data-styr-projekt="'+esc(s.project_id)+'"','primar')+'</div>';
  // Zeus nya förslag för ett steg du redan beslutat (gäller först när du antar det).
  const f=s.forslag_detaljer||{},dep=s.forslag_vantar_pa||[];
  if(s.agarbeslutat&&(Object.keys(f).length||dep.length))h+='<div class="styr-ruta"><b>Zeus nya förslag</b> <span class="dampad">(gäller först när du antar det)</span><ul>'
@@ -190,7 +190,7 @@ function styrStegHtml(d){
  h+='<div class="rad"><span class="chip projekt">'+A.automatiskt+' av '+A.total+' automatiskt</span><span class="chip hog">'+A.manuellt_godkant+' manuellt godkänt</span><span class="chip fel">'+A.blockerat+' blockerat</span></div>'
   +'<p class="dampad">'+(d.utf.fel?'Utförandeläget kunde inte läsas. ':'')+(A.sjalvstandig?'Alla steg är automatiska.':'Projektet är inte självständigt så länge något steg är manuellt eller blockerat.')+' Zeus föreslår; bara du byter läge.</p>';
  const forslag=steg.filter(styrHarForslag);
- if(forslag.length)h+='<div class="styr-ruta varn"><b>'+forslag.length+' steg väntar på ditt godkännande.</b> Zeus förslag står vid varje steg.<div class="rad">'+styrKnapp('godkann-alla','Godkänn Zeus förslag för alla '+forslag.length+' steg','','primar')+'</div></div>';
+ if(forslag.length)h+='<div class="styr-ruta varn"><b>'+forslag.length+' steg väntar på ditt godkännande.</b> Zeus förslag står vid varje steg.<div class="rad">'+styrKnapp('godkann-alla','Godkänn Zeus förslag för alla '+forslag.length+' steg',' data-styr-projekt="'+esc(d.pid)+'"','primar')+'</div></div>';
  if(d.mtid.fel)h+='<p class="dampad">Den manuella tiden kunde inte läsas och är okänd.</p>';
  else if(mtid)h+='<p>Manuellt arbete: '+esc(Number(mtid.aterkommande_min_manad||0).toLocaleString('sv-SE'))+' min i månaden återkommande · '+esc(mtid.faktisk_min_30d||0)+' min kvitterat senaste 30 dagarna · '+esc(mtid.faktisk_min_totalt||0)+' min totalt.</p>';
  h+='<ol class="styr-steg">'+steg.map(s=>{

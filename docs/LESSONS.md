@@ -1209,6 +1209,10 @@ incomplete av annat skäl än `max_output_tokens` → `stop_reason error` och HT
 
 2026-11-23, Polymorphic byggkö-stängning: när Demo Lab/G1–G2/Hosting-sec är på main är nästa steg BK-B/C eller discovery — inte fler auto-kö-rader. Markera Lab-sec2 gjort och skriv «Nästa (Tobias grind)» i README.
 
+## 2026-11-22 — Styrning projektvakt även för budget och Godkänn förslag (#904 L1–L3)
+
+Mandattilläggets `data-styr-projekt` + jämförelse mot `styrVisat()` räcker inte ensamt. Budgethöjning och Godkänn förslag (inklusive Godkänn alla) ska bära samma projekt-id i DOM och nekas om det inte matchar det visade projektet. Prova omritning efter projektbyte (P → Q → P) så att gamla knappar inte syns i den nya vyn.
+
 ## 2026-11-23 — Cursor kvitto efter C-lista-merge
 
 När Tobias mergar C-lista-PR:er (#1008/#1014): uppdatera `RESERVATIONER.json` till Mergad och parkera stängda kvitto-PR:er (t.ex. #996) i IDEKO i samma pass. Ta nästa rad med byggare cursor; ta inte `kimi-styrning-projektvakt` om ROLLER/kanon pekar om den till Claude.

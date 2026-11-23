@@ -971,9 +971,9 @@
       "kedjesteg": "steg 5 (Kommandobryggan), uppföljning av K3",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "Cursor parallelluppdrag medan Växeln väntar. Skrivområde: Styrning 52a–52c, klientprov och byggd v3/index.html. Prova projektbyte före bekräftelse av budgethöjning eller förslag.",
-      "gren": "cursor/zeus-styrning-projektvakt",
-      "pr": null
+      "lage": "Mergad #1023 (a3f9b5b9). Tobias 2026-11-23: \"du kn merga 1023 och 1024\".",
+      "gren": "cursor/zeus-styrning-projektvakt-934a",
+      "pr": 1023
     },
     {
       "id": "moln-timeout-rokprov-20261121",
@@ -1111,7 +1111,7 @@
       "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "PR #1024. Anmält: docs/zeus/RESERVATIONER.json, docs/zeus/IDEKO.md, docs/LESSONS.md. Remirge main efter #1025/#940; väntar Exact GODKÄNN + grön CI.",
+      "lage": "PR #1024. Rematch main efter #1023. Tobias 2026-11-23: \"du kn merga 1023 och 1024\". Anmält: docs/zeus/RESERVATIONER.json, docs/zeus/IDEKO.md, docs/LESSONS.md, docs/zeus/AGARBESLUT.md.",
       "gren": "cursor/zeus-kvitto-1008-1014-ideko-996-092a",
       "pr": 1024
     }
