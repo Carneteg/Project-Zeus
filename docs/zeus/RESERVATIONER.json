@@ -871,7 +871,7 @@
       "kedjesteg": "M1–M3 (spår 2) och steg 3a i utredningen 2026-11-20",
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör) + Gemini för C-listan (kanon 2026-11-21 19:30)",
-      "lage": "PR #1031. Rematch main efter #1024. Claude mergar efter Exact GODKÄNN+CI.",
+      "lage": "Mergad #991. Uppföljning L1–L3 via #1008; koda-liten via #1014.",
       "gren": "cursor/vaxel-familjer-934a",
       "pr": 991
     },
@@ -1114,6 +1114,17 @@
       "lage": "PR #1024. Rematch main efter #1023. Tobias 2026-11-23: \"du kn merga 1023 och 1024\". Anmält: docs/zeus/RESERVATIONER.json, docs/zeus/IDEKO.md, docs/LESSONS.md, docs/zeus/AGARBESLUT.md.",
       "gren": "cursor/zeus-kvitto-1008-1014-ideko-996-092a",
       "pr": 1024
+    },
+    {
+      "id": "vaxeln-eval-klassa-20261123",
+      "vad": "Frysta evals för Växeln (inspirerat av gastown gt-model-eval, MIT): 10 provfall för klassen klassa där rätt svar inte antyds i prompten (klass A), körbara mot två modellfamiljer, med resultat och kostnad per modell. Underlag för att flytta arbete till billigare modeller. Klart när provet körs lokalt med inspelade svar och CI grön.",
+      "kedjesteg": "M3",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "claude",
+      "lage": "PR #1031. Rematch main efter #1024. Exact GODKÄNN måste förnyas på ny tip. Claude mergar efter GODKÄNN+CI.",
+      "gren": "cursor/vaxeln-eval-klassa-26e9",
+      "pr": 1031
     }
   ]
 }
