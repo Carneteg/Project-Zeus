@@ -161,12 +161,14 @@ if [ -n "${3:-}" ]; then
     $Q -1 -d "$DB" -f "$M337"
     fore344=$(katalog "$DB")
     $Q -d "$DB" -f "$3" -f "$3"
+    test "$($Q -At -d "$DB" -c "select count(*) filter (where ok is true) || '/' || count(*) from public.zeus_selftest_k2_346()")" = 1/1 || fel '346:s självtest misslyckades'
     $Q -d "$DB" -c "set zeus.prov_krav_autonomi='1'" -f "$DIR/k2_acceptans_345_337.sql"
     efter346=$(katalog "$DB")
     $Q -d "$DB" -f "$R346" -f "$R346"
     test "$(katalog "$DB")" = "$fore344" || fel '346:s återställning ändrade katalogen'
     $Q -d "$DB" -f "$3"
     test "$(katalog "$DB")" = "$efter346" || fel '346:s ominstallation ändrade katalogen'
+    test "$($Q -At -d "$DB" -c "select count(*) filter (where ok is true) || '/' || count(*) from public.zeus_selftest_k2_346()")" = 1/1 || fel '346:s självtest misslyckades'
     $Q -d "$DB" -c "set zeus.prov_krav_autonomi='1'" -f "$DIR/k2_acceptans_345_337.sql"
   fi
 fi
