@@ -871,7 +871,7 @@
       "kedjesteg": "M1–M3 (spår 2) och steg 3a i utredningen 2026-11-20",
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör) + Gemini för C-listan (kanon 2026-11-21 19:30)",
-      "lage": "Mergad #991. Uppföljning L1–L3 via #1008; koda-liten via #1014.",
+      "lage": "PR #1031. Rematch main efter #1024. Claude mergar efter Exact GODKÄNN+CI.",
       "gren": "cursor/vaxel-familjer-934a",
       "pr": 991
     },
