@@ -1,5 +1,11 @@
 # Ägarbeslut
 
+## 2026-11-23: MCP-kopplingar i läsläge och regelfil i projektmallen
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 06:50 | "okey då tycker jag att du installerar dem och du har mitt uttryckliga ja" | Uttrycklig delegering till Claude, trots pausen i #1019, att installera det som analysen rekommenderade: supabase-mcp och github-mcp-server i läsläge (`.mcp.json`, `.cursor/mcp.json`, `docs/zeus/MCP.md`) och en regelfil från awesome-cursorrules i `projektmall/`. Läst snävt: ingen ändring i `cloud/`, ingen ny leverantör (e2b) och ingen merge. | Merge av denna PR (`.cursor/` står på C-listan); en läs-token i `GITHUB_MCP_LASTOKEN` och OAuth-godkännande för Supabase |
+
 ## 2026-11-22: driftgodkännande för 337
 
 Tobias i Codex-chatten: ”337 drift ja”. Godkännandet avser den mergade migrationen i #897 (`e3c29535`), med SQL SHA-256 `b3d4c5d85ec29cb705e7d3f7412a2f6c5cf8c2552849551fa1964b276d8ad92b` och återställning SHA-256 `0c16220d910337546d96c66f834b06869c250545429ab5749ea9f71581b4a174`. Posten i `DRIFT_JA.json` binder beslutet till filerna. Driftkvitto tillkommer efter körningen.
