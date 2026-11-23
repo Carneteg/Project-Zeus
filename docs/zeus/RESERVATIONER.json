@@ -1122,9 +1122,9 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR öppnas på cursor/ideer-tal-fel-26e9. Exact GODKÄNN väntas. Claude mergar efter GODKÄNN+CI (C-lista sites-admin).",
+      "lage": "PR #1038. Exact GODKÄNN väntas på tip efter denna commit. Claude mergar efter GODKÄNN+CI (C-lista sites-admin).",
       "gren": "cursor/ideer-tal-fel-26e9",
-      "pr": null
+      "pr": 1038
     }
   ]
 }
