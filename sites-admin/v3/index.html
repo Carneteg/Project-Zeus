@@ -1618,6 +1618,32 @@ function schemaCheck(s,v) {
   }
   return true;
 }
+// Första fältet som bryter mot schemat (punktstig). null när raden är giltig.
+// Används när en enda trasig rad inte får stoppa hela listan (Idéer).
+function schemaFel(s,v,stig=''){
+  const har=stig||'(rot)';
+  if(s.const!==undefined&&v!==s.const)return har;
+  if(s.enum&&!s.enum.includes(v))return har;
+  if(s.type){
+    const t=Array.isArray(s.type)?s.type:[s.type];
+    if(!t.some(x=>x==='null'?v===null:x==='array'?Array.isArray(v):x==='object'?v!==null&&typeof v==='object'&&!Array.isArray(v):x==='integer'?Number.isInteger(v):x==='number'?typeof v==='number'&&Number.isFinite(v):typeof v===x))return har;
+  }
+  if(typeof v==='string'&&((s.minLength!==undefined&&[...v].length<s.minLength)||(s.maxLength!==undefined&&[...v].length>s.maxLength)||(s.pattern&&!new RegExp(s.pattern).test(v))))return har;
+  if(typeof v==='number'&&((s.minimum!==undefined&&v<s.minimum)||(s.maximum!==undefined&&v>s.maximum)))return har;
+  if(Array.isArray(v)){
+    if((s.minItems!==undefined&&v.length<s.minItems)||(s.maxItems!==undefined&&v.length>s.maxItems)||(s.uniqueItems&&new Set(v.map(x=>JSON.stringify(x))).size!==v.length))return har;
+    if(s.items){for(let i=0;i<v.length;i++){const f=schemaFel(s.items,v[i],stig?stig+'['+i+']':'['+i+']');if(f)return f;}}
+  }
+  if(v!==null&&typeof v==='object'&&!Array.isArray(v)){
+    for(const k of(s.required||[])){if(!Object.hasOwn(v,k))return stig?stig+'.'+k:k;}
+    for(const [k,x] of Object.entries(v)){
+      const nasta=stig?stig+'.'+k:k;
+      if(s.properties?.[k]){const f=schemaFel(s.properties[k],x,nasta);if(f)return f;}
+      else if(s.additionalProperties===false)return nasta;
+    }
+  }
+  return null;
+}
 // ---------- v3: rutter och meny i tre nivåer ----------
 // Global gäller båda. Projekt (grön) är cellerna. Zeus · systemet (blålila) är kontrollplanet.
 // Ingen projektvy visar Zeus inställningar och ingen Zeus-vy visar projektdata.
@@ -5549,20 +5575,32 @@ function ideKartaHtml(row,dis=''){
   +(finns.length?'<details data-ide-oppen="karta-finns"><summary>Det som redan finns ('+finns.length+')</summary><ul class="ide-lista-punkt">'+finns.map(c=>'<li><strong>'+esc(c.namn)+'</strong> · '+esc(c.kalla||'')+'</li>').join('')+'</ul></details>':'')
   +'<p class="dampad">Version '+esc(row.version)+' · ritad '+esc(tid(row.ritad_at))+'. '+(ide?'Kartan är information och stoppar inte godkännandet.':'Kartan är information och stoppar inte bygget.')+'</p>'+(pagar?'<p class="dampad">En ny version ritas just nu.</p>':knapp);
 }
+// Rökprovets sandlåda (343): projekt …001, idé …002. Hör inte hemma i idétratten.
+const IDE_ROKPROV_PROJEKT='c0a80343-7f3b-4d2e-9b1a-343000000001';
+const IDE_ROKPROV_IDE='c0a80343-7f3b-4d2e-9b1a-343000000002';
+const ideArRokprov=x=>x?.ide_id===IDE_ROKPROV_IDE||x?.project_id===IDE_ROKPROV_PROJEKT;
+// Trasiga kontrakt raderas inte: visas som felrader (titel + fält) utan att stoppa listan.
+let ideKontraktFel=[];
 // ---- läsning: varje källa för sig ----
 async function ideLasRader(){
- const rader=[];let offset=0,total=null;
+ const rader=[];const fel=[];let offset=0,total=null;ideKontraktFel=[];
  do{
   // Importerna i237 har redan projekt och inget fullständigt idékort. Filtrera på
   // servern så att även sidräkning/totalantal gäller samma vanliga idéer.
   const r=await sb.from('zeus_ide_status').select('*',{count:'exact'}).neq('kalla','import').order('created_at',{ascending:false}).order('ide_id',{ascending:false}).range(offset,offset+199);
   if(r.error||!Array.isArray(r.data)||!Number.isInteger(r.count))throw new Error('Idéerna kunde inte läsas');
-  if(r.data.some(x=>!schemaCheck(IDE_V3.rad,x)))throw new Error('En idé följer inte kontraktet');
   if(total!==null&&r.count!==total)throw new Error('Idélistan ändrades under läsningen');total=r.count;
   if(!r.data.length&&offset<total)throw new Error('Idélistan blev ofullständig');
-  rader.push(...r.data);offset+=r.data.length;
+  for(const x of r.data){
+   if(ideArRokprov(x))continue;
+   const falt=schemaFel(IDE_V3.rad,x);
+   if(falt){fel.push({ide_id:x.ide_id,titel:typeof x.titel==='string'&&x.titel?x.titel:'(utan titel)',falt});continue;}
+   rader.push(x);
+  }
+  offset+=r.data.length;
  }while(offset<total);
  if(new Set(rader.map(x=>x.ide_id)).size!==rader.length)throw new Error('Idélistan ändrades under läsningen');
+ ideKontraktFel=fel;
  return rader;
 }
 const IDE_UPP_PREFIX='[TEXTLÄGE] [IDÉUNDERLAG] ';
@@ -5622,6 +5660,7 @@ async function ideLasValda(){
 }
 async function vyIdeer(){
  const [rader,underlag]=await Promise.all([las(ideLasRader),las(ideLasUnderlag)]);
+ if(rader.fel)ideKontraktFel=[];
  ideData={rader,underlag};if(!underlag.fel)ideUppKontrollerad=Date.now();
  await ideLasValda();
  ideRita();
@@ -5827,12 +5866,19 @@ function ideListkort(r){
  const p=ideProcess(r),rek=ideRekommendation(r),vald=r.ide_id===ideValdId;
  return '<button type="button" class="ide-listkort'+(vald?' vald':'')+'" data-ide-valj="'+esc(r.ide_id)+'" aria-pressed="'+vald+'"><span class="dampad">'+esc(ideKallaText(r))+'</span><strong>'+esc(r.titel)+'</strong>'+ideChip(p.lage,p.rubrik)+(rek?'<span class="dampad">Rekommendation ('+esc(rek.kalla)+'): '+esc(rek.text)+'</span>':'')+'</button>';
 }
+function ideKontraktFelHtml(){
+ if(!ideKontraktFel.length)return '';
+ return '<section class="kort ide-kontrakt-fel" aria-label="Idéer som inte följer kontraktet"><h3>Kunde inte visas som idé</h3><p class="dampad">En rad som bryter mot kontraktet stoppar inte övriga idéer.</p><ul class="ide-lista-punkt">'
+  +ideKontraktFel.map(x=>'<li class="ide-felrad" data-ide-kontrakt-fel="'+(x.ide_id?esc(x.ide_id):'')+'" data-ide-kontrakt-falt="'+esc(x.falt)+'"><strong>'+esc(x.titel)+'</strong> · fält <code>'+esc(x.falt)+'</code> följer inte kontraktet</li>').join('')
+  +'</ul></section>';
+}
 function ideTrattHtml(){
  const d=ideData?.rader;
  if(!d||d.fel)return kortFel('Idétratten',d?.fel||'Idéerna kunde inte läsas','ideTratt');
  const v=ideVald(),tom={vantar:'Inga idéer väntar på ditt beslut.',analys:'Inga idéer analyseras just nu.',blockerad:'Inga blockerade analyser.',godkand:'Inga godkända idéer ännu.',avslagen:'Inga avslagna idéer.'};
  const underlag=ideFlik==='analys'?ideAnalyserasUnderlag().map(x=>'<div class="ide-listkort ide-listkort-underlag" data-ide-underlag-vantar="'+esc(x.underlag_id)+'"><span class="dampad">Ditt underlag</span><strong>'+esc(x.filnamn)+'</strong>'+ideChip('kors','Underlag analyseras – idékort skapas')+'<span class="dampad">Kortet dyker upp här när analysen är klar.</span></div>').join(''):'';
- let h='<div class="filter" role="tablist" aria-label="Idétratten">'+IDE_FLIKAR.map(([k,l])=>'<button type="button" role="tab" data-ide-flik="'+k+'" aria-selected="'+(k===ideFlik)+'">'+esc(l)+' · <span class="num">'+v.antal(k)+'</span></button>').join('')+'</div>';
+ let h=ideKontraktFelHtml();
+ h+='<div class="filter" role="tablist" aria-label="Idétratten">'+IDE_FLIKAR.map(([k,l])=>'<button type="button" role="tab" data-ide-flik="'+k+'" aria-selected="'+(k===ideFlik)+'">'+esc(l)+' · <span class="num">'+v.antal(k)+'</span></button>').join('')+'</div>';
  h+='<div class="ide-tratt" id="ideTratt"><div class="ide-lista" role="tabpanel">'+(v.lista.length||underlag?underlag+v.lista.map(ideListkort).join(''):'<p class="tom">'+esc(tom[ideFlik])+'</p>')+'</div>'
   +'<div class="ide-detalj">'+(v.rad?ideKortHtml(v.rad):'<p class="tom">Välj en idé i listan.</p>')+'</div></div>';
  return h;
