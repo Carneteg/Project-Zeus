@@ -98,7 +98,9 @@ function mfHTML(d={},routing=mfState.routing,events=mfState.events){
  return h+rows.map(r=>'<article class="mf-card"><header><div><h3>'+esc(r.provider+' / '+r.model)+'</h3><p>Registrerad: '+(r.registered?'Ja':r.registrationKnown?'Nej':'Okänd')+' · Arbetsroller: '+esc([...r.classes].join(', ')||'Ingen aktuell route')+'</p></div><span class="mf-state">'+esc(r.status)+'</span></header>'
   +'<p>Anslutningskort: '+connection(r)+'</p>'
   +'<p>Senaste sparade urval: '+esc(selection(r))+(r.latest?' · '+esc(r.latest.event.data.klass)+' · '+esc(maTime(r.latest.event.created_at)):'')+'</p>'
-  +'<p>Anropbar vid senaste urval: '+(r.verified?'Verifierad':'Ej verifierad')+'</p><p>'+esc(r.reason)+'</p>'
+  +'<p>Anropbar vid senaste urval: '+(r.latest?(r.latest.candidate.eligible?'Ja':'Nej'):'Okänt')+'</p>'
+  +(r.latest?'<p>Urvalsorsak: '+esc(mfReason(r.latest.candidate))+'</p>':'')
+  +'<p>Aktuellt läge: '+esc(r.reason)+'</p>'
   +'<p>Senaste verifierade modellanrop: '+esc(r.signal?maTime(r.signal):'Okänt')+'</p>'
   +'<p>Aktiva uppdrag: '+(r.active.length?r.active.map(task).join('; '):'Inga verifierade i utsnittet')+'</p>'
   +'<p>Köade med sparad modelltilldelning: '+(r.queued.length?r.queued.map(task).join('; '):'Inga verifierade i utsnittet')+'</p>'

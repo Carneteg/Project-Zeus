@@ -49,6 +49,15 @@ check('available connection and an excluded writing selection are both visible',
  s.ctx.maState.error=true;
  assert.match(s.api.mfHTML({},[route],[blocked]),/Anslutningskort: Okänd i utsnittet/);
 });
+check('a later pause preserves the saved eligible selection and reason',()=>{
+ const s=setup();
+ s.ctx.maState.rows=[{...route,workspace:'zeus',access_path:'vaxel',status:'paused'}];
+ const h=s.api.mfHTML(s.ctx.ckData,[route],[event()]);
+ assert.match(h,/Anslutningskort: zeus \/ vaxel: paused/);
+ assert.match(h,/Anropbar vid senaste urval: Ja/);
+ assert.match(h,/Urvalsorsak: Verifierad rollförmåga/);
+ assert.match(h,/Aktuellt läge: Anslutningen väntar på åtgärd/);
+});
 check('queue assignment requires latest selected model, not last used model',()=>{const s=setup(),task={taskId:'task',state:'queued',provider:'anthropic',model:'test'};
  assert.equal(s.api.mfProjection({tasks:[task]},[route],[])[0].queued.length,0);
  assert.equal(s.api.mfProjection({tasks:[task]},[route],[event()])[0].queued.length,1);
