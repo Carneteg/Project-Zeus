@@ -843,7 +843,7 @@
       "kedjesteg": "M1–M3 (spår 2) och steg 3a i utredningen 2026-11-20",
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör) + Gemini för C-listan (kanon 2026-11-21 19:30)",
-      "lage": "PR #991: Responses-adapter (gpt-6.1-sol/astra/terra) + Deno-kontrollprov. OPENAI_CHAT_VERKTYG/266 oförändrad (paritet). Ranking/hälsa kräver Claudes uppföljningsmigration för verktygskompatibel. Anmält: supabase/functions/vaxel/** och en lektionsrad i docs/LESSONS.md. Levererat: #991 mergad 2026-11-21 (8f45290b). Rättningen fortsätter i vaxel-991-rattning-20261121.",
+      "lage": "Mergad #991. Uppföljning L1–L3 via #1008; koda-liten via #1014.",
       "gren": "cursor/vaxel-familjer-934a",
       "pr": 991
     },
@@ -973,7 +973,7 @@
       "kedjesteg": "M1–M3 (spår 2), uppföljning av #991",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent + Gemini för C-listan",
-      "lage": "Cursor prioritet 1. PR #1008. Remerged main efter #1019 (RESERVATIONER). GODKÄNN omgranskas på ny tip. Mergas av Claude/Tobias (C-lista). Skrivområde: supabase/functions/vaxel/**, tests/vaxel* och den anmälda Kontrakt-workflowdelen.",
+      "lage": "Mergad #1008 (96482db8). L1–L3 + flödesprov i kontrakt.yml på main.",
       "gren": "cursor/vaxel-991-l-rattning-934a",
       "pr": 1008
     },
@@ -983,7 +983,7 @@
       "kedjesteg": "M1–M3 (spår 2)",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent + Gemini för C-listan",
-      "lage": "Cursor prioritet 2. PR #1014 enda aktiva kandidaten (#1013/#1015 stängda). Remerged main efter #1019. GODKÄNN omgranskas på ny tip. Skrivområde: supabase/functions/vaxel/** och tests/vaxel*.",
+      "lage": "Mergad #1014 (ec51d537). koda-liten ≥2 valbara familjer på main.",
       "gren": "cursor/vaxel-koda-liten-a755",
       "pr": 1014
     },

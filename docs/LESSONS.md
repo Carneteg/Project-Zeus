@@ -1206,3 +1206,7 @@ incomplete av annat skäl än `max_output_tokens` → `stop_reason error` och HT
 2026-11-22, Polymorphic Offers-auth: GET `/workspaces/*/offers` ska kräva `requireSession`/`requireMutationAuth` som partners och offers/intents. e2e-smoke och hosted-auth.smoke ska asserta 401 utan Bearer.
 
 2026-11-22, Polymorphic Lab-sec2: Demo-session mint sparar `cursorViewerSub`; `requireSession` kräver samma Cursor viewer. Per-session action rate (SESSION_ACTION_RATE_*). Master guide får inte visa färdig VAULT_MASTER_KEY-hex — bara `openssl rand -hex 32`.
+
+## 2026-11-23 — Cursor kvitto efter C-lista-merge
+
+När Tobias mergar C-lista-PR:er (#1008/#1014): uppdatera `RESERVATIONER.json` till Mergad och parkera stängda kvitto-PR:er (t.ex. #996) i IDEKO i samma pass. Ta nästa rad med byggare cursor; ta inte `kimi-styrning-projektvakt` om ROLLER/kanon pekar om den till Claude.
