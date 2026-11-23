@@ -1088,17 +1088,6 @@
       "pr": null
     },
     {
-      "id": "kommandobryggan-ideer-tal-fel-20261123",
-      "vad": "Idésidan i v3 visar ingenting när en enda idé bryter mot contracts/views/zeus_ide_status.row.schema.json ('En idé följer inte kontraktet'). Sidan har varit tom sedan 21/11 eftersom Rökprovets sandlåda (343) saknar idékort och har 0 ronder. Visa en idé som bryter mot kontraktet som en felrad med titel och vilket fält som brister, och visa resten som vanligt; filtrera bort idéer som hör till rökprovets sandlåda. Klart när idésidan visar idéerna med sandlådan i drift och klienttesterna går igenom.",
-      "kedjesteg": "K2 (ägarens beslut om idéer)",
-      "byggare": "cursor",
-      "granskare": "egen underagent (samma leverantör)",
-      "reserv": "claude",
-      "lage": "I kö från 2026-11-23 20:10 (Tobias: \"ja kalla elpris, inklistrat till cursor\"). Skriv överlämningsfil i docs/zeus/overlamning/ och öppna PR från grenen. Skrivområde: sites-admin/v3/src/js/50a-ideer.js, 50b-ideer-vy.js vid behov, byggd sites-admin/v3/index.html och ett nytt klienttest i sites-admin/. Ingen databasändring.",
-      "gren": "cursor/ideer-tal-fel",
-      "pr": null
-    },
-    {
       "id": "polymorphic-lab-sec-20261122",
       "vad": "Demo Lab Hosting security notes: default body cap, remove fixed VAULT_MASTER_KEY from .env.example, Cursor identity gate on demo session mint, SessionStore TTL/cap/rate limit. Republish polymorphic-lab-922d. Ingen Zeus-Supabase-drift.",
       "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
