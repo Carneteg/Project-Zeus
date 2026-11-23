@@ -1,6 +1,6 @@
 -- K4: färdig provisionering och lyckad produktionsdrift har separata kvitton.
 create function public.zeus_produktionsurl_ta(p_run_id bigint) returns jsonb
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   jobb zeus_projekt_infra;
 begin
@@ -41,7 +41,7 @@ end $$;
 create function public.zeus_produktionsurl_kvitto(
   p_project uuid, p_lease uuid, p_run_id bigint, p_url text
 ) returns boolean
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   jobb zeus_projekt_infra;
   bygge zeus_projektbyggen;
