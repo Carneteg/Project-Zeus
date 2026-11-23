@@ -971,7 +971,7 @@
       "kedjesteg": "steg 5 (Kommandobryggan), uppföljning av K3",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "PR #1023. Remirge main efter #1025/#940. Anmält: sites-admin/v3/src/js/52b-styrning-vy.js, sites-admin/v3/src/js/52c-styrning-skriv.js, sites-admin/test-v3-styrning.cjs, sites-admin/v3/index.html (node sites-admin/build.mjs), docs/zeus/RESERVATIONER.json, docs/LESSONS.md. C-lista (sites-admin/): Tobias mergar efter Exact GODKÄNN + grön CI.",
+      "lage": "Mergad #1023 (a3f9b5b9). Projektvakt i budgethöjning och Godkänn förslag live på main.",
       "gren": "cursor/zeus-styrning-projektvakt-934a",
       "pr": 1023
     },
