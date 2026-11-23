@@ -1066,6 +1066,16 @@
       "lage": "PR #1021. Hosting republish efter GODKÄNN+CI.",
       "gren": "cursor/polymorphic-lab-sec2-e4c9",
       "pr": 1021
+    },
+    {
+      "id": "cursor-kvitto-1008-1014-ideko-996-20261123",
+      "vad": "Kvitto efter Tobias merge av #1008/#1014: markera Mergad i reservationsfilen, parkera stängda #996 i IDEKO, kort LESSONS-rad.",
+      "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "lage": "PR #1024. Anmält: docs/zeus/RESERVATIONER.json, docs/zeus/IDEKO.md, docs/LESSONS.md. Väntar Exact GODKÄNN + grön obligatorisk CI.",
+      "gren": "cursor/zeus-kvitto-1008-1014-ideko-996-092a",
+      "pr": 1024
     }
   ]
 }
