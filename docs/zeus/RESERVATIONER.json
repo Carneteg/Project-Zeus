@@ -167,6 +167,14 @@
       "pr": null,
       "syfte": "Rött i drift (R1-undantag): rökprovets första natt 2026-11-22 föll på 332:s byggplansgrind (ingen Proceed på sandlådans baslinje). Sandlådan (343:s zeus_rokprov_projekt()) behandlas som ett projekt utanför baslinjen i zeus_projekt_baslinje_godkand, zeus_byggplan_baslinje_guard och zeus_underlag_finns",
       "status": "reserverad"
+    },
+    {
+      "nummer": 345,
+      "agare": "codex",
+      "gren": "codex/mingle-k2-903",
+      "pr": 938,
+      "syfte": "K2 (#903): förtydliga gapstegets beroenden i mallen och skilj typfel från framåtberoenden",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -995,9 +1003,9 @@
       "kedjesteg": "K2 (startunderlaget)",
       "byggare": "codex",
       "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
-      "lage": "Köat 2026-11-21 (kanon 19:30). Ingen befintlig rad täckte #903. Skrivområde: Codex område för startunderlaget; en migration reserveras här först.",
-      "gren": "codex/k2-kraver",
-      "pr": null
+      "lage": "PR #938, migration 345. Skrivområde: migration, återställning, riktade SQL-prov, STATUS, testkedja och ägarprotokoll. Uppdraget gäller mallen och diagnosen i #903.",
+      "gren": "codex/mingle-k2-903",
+      "pr": 938
     },
     {
       "id": "moln-dispatch-timeout-20261121",
