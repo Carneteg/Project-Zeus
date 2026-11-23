@@ -1114,6 +1114,17 @@
       "lage": "PR #1024. Rematch main efter #1023. Tobias 2026-11-23: \"du kn merga 1023 och 1024\". Anmält: docs/zeus/RESERVATIONER.json, docs/zeus/IDEKO.md, docs/LESSONS.md, docs/zeus/AGARBESLUT.md.",
       "gren": "cursor/zeus-kvitto-1008-1014-ideko-996-092a",
       "pr": 1024
+    },
+    {
+      "id": "kommandobryggan-ideer-tal-fel-20261123",
+      "vad": "I sites-admin/v3/src/js/50a-ideer.js (ideLasRader) får en enda idé som bryter mot zeus_ide_status.row.schema.json inte stoppa hela sidan. Visa den som en felrad med titeln och vilket fält som brister, och visa resten som vanligt. Filtrera bort idéer som hör till rökprovets sandlåda (projekt c0a80343-…-343000000002) från listan. Lägg till test i klienttesterna.",
+      "kedjesteg": "K2",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "claude",
+      "lage": "Byggs på cursor/ideer-tal-fel-26e9. Skrivområde: sites-admin/v3/src/js/05-schema.js, 50a-ideer.js, 50b-ideer-vy.js, test-v3-ideer.cjs, byggd index, overlamning, delade RESERVATIONER.json. Claude mergar efter GODKÄNN+CI (C-lista sites-admin).",
+      "gren": "cursor/ideer-tal-fel-26e9",
+      "pr": null
     }
   ]
 }

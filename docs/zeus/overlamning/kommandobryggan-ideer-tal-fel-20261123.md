@@ -1,0 +1,9 @@
+# kommandobryggan-ideer-tal-fel-20261123
+
+- Mål: En idé som bryter `zeus_ide_status.row` stoppar inte hela Idéer-sidan; felrad med titel + fält. Rökprovets sandlåda (343: idé …002 / projekt …001) filtreras bort.
+- Ägare / reserv: cursor / claude
+- Gren och sha: cursor/ideer-tal-fel-26e9 (tip sätts vid push), PR TBD
+- Gjort: `schemaFel` i 05-schema.js; `ideLasRader` tål trasiga rader + filtrerar sandlåda; felrader i 50b; klientprov i `test-v3-ideer.cjs`.
+- Nästa steg: fristående GODKÄNN; grön CI; Claude mergar (C-lista sites-admin).
+- Hinder: inga
+- Senast uppdaterad: 2026-11-23 av cursor
