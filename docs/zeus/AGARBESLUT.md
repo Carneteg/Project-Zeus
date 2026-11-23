@@ -4,7 +4,7 @@
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
-| 11:30 | "Jag tycker ett problem är att dina begränsningar slår in i tokes och då måste codex ta över, hur löser vi detta? Vi har även cursor i detta" | Bakgrund: arbetet ska inte hänga på en enskild parts kvot. | – |
+| 11:30 | "Jag tycker ett problem är att dina begränsningar slår in i tokes och då måste codex ta över, hur löser vi detta? Vi har även cursor i detta" | Bakgrund: arbetet ska inte hänga på en enskild parts kvot. Claudes förslag i samma chatt, som Tobias svarade på: överlämningsfil per uppdrag i repot; ordinarie och reserv per område (databas Claude/Codex, Växeln och projektmallen Cursor/Claude, molnet och planering Codex/Cursor) där reserven tar över efter 4 timmar utan push; mindre uppdrag; Cursor som reserv för Codex. | – |
 | 11:40 | "Du kan göra ändringen, den låter klok" och "Du kan skriva ändringen. Bortse från 1019 order utan uppdaterq den istället" | Claude skriver ändringen trots #1019 och uppdaterar kanon: Claude, Codex och Cursor är aktiva; varje område har ordinarie och reserv; reserven tar över efter 4 timmar utan push; överlämningsfil per uppdrag i `docs/zeus/overlamning/`; små uppdrag. Codex äger fortsatt planering och reservationsfil. Kimi och Gemini är inte parter. | Merge av denna PR (`AGENTS.md`, `ROLLER.md` och `AGARBESLUT.md` står på C-listan) |
 
 ## 2026-11-22: driftgodkännande för 337

@@ -11,6 +11,8 @@ Tobias 2026-11-23, ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md): "Du kan skriva 
 | Molnet, startunderlaget och Kommandobryggans hem (`cloud/`, baslinjen, `40-hem.js`) | Codex | Cursor |
 | Planering, kö och reservationsfil | Codex | Claude |
 
+Tabellen bygger på förslaget som Tobias godkände; fördelningen av databas och drift till Claude är *Claudes tolkning, som Tobias kan ändra*.
+
 - **Reserven tar över** när ordinarie inte har pushat eller uppdaterat överlämningen på 4 timmar medan uppdraget är öppet. Reserven fortsätter på samma gren från överlämningsfilen och skriver bytet i uppdragsraden (`byggare`, `lage`).
 - **Överlämningsfil** för varje pågående uppdrag: `docs/zeus/overlamning/<uppdrag-id>.md` (mall i `overlamning/README.md`). Den uppdateras vid varje push.
 - **Små uppdrag:** högst en PR och cirka ett dygns arbete.
