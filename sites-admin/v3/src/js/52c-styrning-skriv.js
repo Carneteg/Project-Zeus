@@ -76,6 +76,9 @@ async function styrMal(form,taBort=false){
 async function styrHoj(form){
  const pid=styrVisat(),r=styrData?.forlopp?.data;
  if(!pid||!r)return false;
+ // Formuläret bär projektet det ritades för. Byter ägaren projekt medan vyn laddas kan ett gammalt
+ // formulär synas; en höjning får bara gälla just det projektet som visas.
+ if(form.dataset?.styrProjekt!==pid){styrMeddela('Formuläret hör till ett annat projekt. Ladda om sidan och försök igen.');return false;}
  const args={p_projekt:pid,p_belopp_sek:styrTalVarde(styrVarde(form,'belopp')),p_motivering:styrVarde(form,'motivering')};
  if(!Number.isFinite(args.p_belopp_sek)||!utvGiltig(STYR_V3.hojArgs,args)){styrMeddela('Ange 1–5000 kr och skriv varför (minst 3 tecken).');return false;}
  const ny=Number(r.budget_bygge_sek||0)+args.p_belopp_sek;
@@ -216,8 +219,10 @@ async function styrPeriod(id,period){
 }
 // Ett eller alla förslag med en bekräftelse. Varje steg prövas mot sin version; ett steg som ändrats
 // under tiden nekas av databasen och hoppas över. Ett obekräftat svar stoppar resten och låser vyn.
-async function styrGodkannForslag(id){
+// Knappen bär projektet den ritades för, samma projektvakt som mandattillägg och budgethöjning.
+async function styrGodkannForslag(id,knappsProjekt){
  const pid=styrVisat();if(!pid)return false;
+ if(knappsProjekt!==pid){styrMeddela('Knappen hör till ett annat projekt. Ladda om sidan och försök igen.');return false;}
  const val=(styrData.steg.data||[]).filter(styrHarForslag).filter(s=>!id||s.steg_id===id);
  if(!val.length)return false;
  const lista=val.map(s=>({s,args:{p_steg:s.steg_id,p_lage:s.foreslaget_lage,p_motivering:styrAutoMotivering(s.foreslaget_lage),p_version:s.version}}));
@@ -261,8 +266,8 @@ async function styrAtgard(t){
  if(d.styrAtgard==='malbort')return styrMal(null,true);
  if(d.styrAtgard==='korigen')return styrKorIgen(d.task);
  if(d.styrAtgard==='period')return styrPeriod(d.steg,Number(d.period));
- if(d.styrAtgard==='godkann')return styrGodkannForslag(d.steg);
- if(d.styrAtgard==='godkann-alla')return styrGodkannForslag(null);
+ if(d.styrAtgard==='godkann')return styrGodkannForslag(d.steg,d.styrProjekt);
+ if(d.styrAtgard==='godkann-alla')return styrGodkannForslag(null,d.styrProjekt);
  return false;
 }
 document.addEventListener('submit',e=>{const f=e.target?.closest?.('[data-styr-form]');if(!f)return;e.preventDefault();if(styrKan())styrFormular(f);});

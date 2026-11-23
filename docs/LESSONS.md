@@ -1206,3 +1206,7 @@ incomplete av annat skäl än `max_output_tokens` → `stop_reason error` och HT
 2026-11-22, Polymorphic Offers-auth: GET `/workspaces/*/offers` ska kräva `requireSession`/`requireMutationAuth` som partners och offers/intents. e2e-smoke och hosted-auth.smoke ska asserta 401 utan Bearer.
 
 2026-11-22, Polymorphic Lab-sec2: Demo-session mint sparar `cursorViewerSub`; `requireSession` kräver samma Cursor viewer. Per-session action rate (SESSION_ACTION_RATE_*). Master guide får inte visa färdig VAULT_MASTER_KEY-hex — bara `openssl rand -hex 32`.
+
+## 2026-11-22 — Styrning projektvakt även för budget och Godkänn förslag (#904 L1–L3)
+
+Mandattilläggets `data-styr-projekt` + jämförelse mot `styrVisat()` räcker inte ensamt. Budgethöjning och Godkänn förslag (inklusive Godkänn alla) ska bära samma projekt-id i DOM och nekas om det inte matchar det visade projektet. Prova omritning efter projektbyte (P → Q → P) så att gamla knappar inte syns i den nya vyn.
