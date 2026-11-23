@@ -20,6 +20,26 @@ let passed=0;async function test(name,fn){await fn();passed++;console.log('ok '+
  await test('svensk sommartid',()=>{const s=setup();assert.equal(s.api.maStockholmISO('2026-07-09T09:00'),'2026-07-09T07:00:00.000Z');});
  await test('obefintlig och dubbel svensk tid nekas',()=>{const s=setup();assert.throws(()=>s.api.maStockholmISO('2026-03-29T02:30'),/finns inte/);assert.throws(()=>s.api.maStockholmISO('2026-10-25T02:30'),/två gånger/);assert.throws(()=>s.api.maStockholmISO('2026-02-30T09:00'),/finns inte/);});
  await test('befintlig cockpit läser kort och återmonterar efter lokal omritning',async()=>{const s=setup();await s.context.BYGGDA.cockpit();assert.equal(s.baseCalls(),1);assert(s.nodes.get('modellanslutningar').innerHTML.includes('Krediter slut'));s.context.ckApplicera();assert.equal(s.renderCalls(),1);assert(s.nodes.has('modellanslutningar'));});
+ await test('statusknappen uppdaterar också Modellfördelning, även vid läsfel',async()=>{
+  let status='available';
+  const s=setup({read:()=>status===null?{error:{}}:{data:{connections:[row({
+    status,last_success_at:'2026-11-08T13:00:00Z'
+  })]}}});
+  const distribution=fs.readFileSync(path.join(__dirname,'v3/src/js/60d-modellfordelning.js'),'utf8');
+  vm.runInContext(distribution+";mfState.routing=[{provider:'moonshot',model:'kimi',klass:'skriva'}];mfState.events=[];",s.context);
+  await s.api.maRead();
+  const summary=()=>s.nodes.get('modellfordelning').innerHTML;
+  assert.match(summary(),/Tillgänglig efter kontrollprov/);
+  const refresh=async()=>{
+   s.listeners.click[0]({target:{closest:()=>({hasAttribute:k=>k==='data-ma-refresh'})}});
+   await s.api.maState.inflight;
+  };
+  status='paused';await refresh();
+  assert.match(summary(),/Manuellt pausad/);
+  assert.doesNotMatch(summary(),/Tillgänglig efter kontrollprov/);
+  status=null;await refresh();
+  assert.match(summary(),/Anslutningskort: Okänd i utsnittet/);
+ });
  await test('proveniens, uppdrag, reserv och okänt saldo skiljs åt',async()=>{const s=setup();await s.api.maRead();const h=s.api.maHTML();for(const t of ['Leverantörens uppgifter','Din uppgift','Zeus antagande','Granskning','Arbetet fortsätter med reservmodell: mistral / tested','Saldo: Okänt'])assert(h.includes(t));assert(!h.includes('Saldo: 0'));});
  await test('konkret blockerat steg visas även om annat arbete har reserv',()=>{const s=setup(),h=s.api.maCard(row({blocked_step:'Oberoende granskning saknar behörig modell'}));assert(h.includes('Blockerat steg: Oberoende granskning'));assert(h.includes('Ett berört uppdrag fortsätter'));});
  await test('läsfel är okänt, aldrig inga drabbade anslutningar',async()=>{const s=setup({read:()=>({error:{message:'nej'}})});await s.api.maRead();assert(s.api.maHTML().includes('Status är okänd, inte noll'));assert(!s.api.maHTML().includes('Inga drabbade'));});

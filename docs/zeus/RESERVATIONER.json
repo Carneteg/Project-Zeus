@@ -248,6 +248,16 @@
       "pr": 897
     },
     {
+      "id": "zeus-688-anslutning-urval",
+      "vad": "Visa modellens anslutningsstatus och Växelns urvalsbeslut separat i Cockpit (#688)",
+      "kedjesteg": "M1",
+      "byggare": "codex",
+      "granskare": "fristående granskare",
+      "lage": "Tobias bad Codex hoppa på nästa Zeus-uppdrag. Skrivområde: sites-admin/v3/src/js/60d-modellfordelning.js, 60c-modellanslutningar.js, genererad sites-admin/v3/index.html, sites-admin/test-v3-modellfordelning.cjs, sites-admin/test-v3-modellanslutningar.cjs tests/vaxel-selection.test.mjs och reservationen.",
+      "gren": "codex/zeus-688-anslutning-urval",
+      "pr": 974
+    },
+    {
       "id": "pr-884",
       "vad": "Kort startunderlag, migration 332",
       "kedjesteg": "K2",
