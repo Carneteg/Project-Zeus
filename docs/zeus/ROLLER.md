@@ -1,6 +1,25 @@
 # Roller och definition av klart
 
-## Ägarbeslut 2026-11-22: aktiv bemanning och planering
+## Ägarbeslut 2026-11-23: tre parter med reserv och överlämning
+
+Tobias 2026-11-23, ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md): "Du kan skriva ändringen. Bortse från 1019 order utan uppdaterq den istället". Beslutet ersätter ägarbeslutet 2026-11-22 nedan. Bakgrund: när en parts kvot tar slut ska en annan part kunna ta över utan att tråden tappas.
+
+| Område | Ordinarie | Reserv |
+|---|---|---|
+| Databas, migrationer och drift (`supabase/migrations/`, `tests/db/`, `scripts/`) | Claude | Codex |
+| Växeln och projektmallen (`supabase/functions/vaxel/`, `projektmall/`) | Cursor | Claude |
+| Molnet, startunderlaget och Kommandobryggans hem (`cloud/`, baslinjen, `40-hem.js`) | Codex | Cursor |
+| Planering, kö och reservationsfil | Codex | Claude |
+
+Tabellen bygger på förslaget som Tobias godkände; fördelningen av databas och drift till Claude är *Claudes tolkning, som Tobias kan ändra*.
+
+- **Reserven tar över** när ordinarie inte har pushat eller uppdaterat överlämningen på 4 timmar medan uppdraget är öppet. Reserven fortsätter på samma gren från överlämningsfilen och skriver bytet i uppdragsraden (`byggare`, `lage`).
+- **Överlämningsfil** för varje pågående uppdrag: `docs/zeus/overlamning/<uppdrag-id>.md` (mall i `overlamning/README.md`). Den uppdateras vid varje push.
+- **Små uppdrag:** högst en PR och cirka ett dygns arbete.
+- Skrivområdena i `RESERVATIONER.json` gäller som förut. Reserven får skriva i ordinarie partens område, men bara för det övertagna uppdraget.
+- Granskning, merge och drift följer kanon i [AGENTS.md](../../AGENTS.md).
+
+## Ägarbeslut 2026-11-22: aktiv bemanning och planering (ersatt 2026-11-23)
 
 | Part | Uppgift under perioden |
 |---|---|
@@ -13,7 +32,7 @@ Codex och Cursor arbetar endast med Zeus under perioden. Varje byggare får sin 
 
 ## Tidigare beslut och rutiner
 
-Avsnitten nedan dokumenterar tidigare bemanning, arbetsfördelning och rutiner. Det aktiva beslutet ovan och [AGENTS.md](../../AGENTS.md) styr perioden. Säkerhets-, budget-, mandat- och driftgrindarna gäller fortsatt.
+Avsnitten nedan dokumenterar tidigare bemanning, arbetsfördelning och rutiner. Det aktiva beslutet 2026-11-23 överst och [AGENTS.md](../../AGENTS.md) styr perioden. Säkerhets-, budget-, mandat- och driftgrindarna gäller fortsatt.
 
 ## Ändring 2026-11-22: Kimi utgår ur Zeus
 

@@ -193,6 +193,18 @@ class Negativa(unittest.TestCase):
         d["uppdrag"][0]["granskare"] = "claude"
         self.assertIn("byggaren granskar aldrig sitt eget", " ".join(res.fel_i_form(d)))
 
+    def test_reserv_godtas_och_kontrolleras(self):
+        """Kanon 2026-11-23: valfri reserv som är en känd part och inte byggaren."""
+        d = syntetisk()
+        d["uppdrag"][0]["reserv"] = "codex"
+        self.assertEqual(res.fel_i_form(d), [])
+        d["uppdrag"][0]["reserv"] = None
+        self.assertEqual(res.fel_i_form(d), [])
+        d["uppdrag"][0]["reserv"] = "okand"
+        self.assertIn("okänd reserv", " ".join(res.fel_i_form(d)))
+        d["uppdrag"][0]["reserv"] = "claude"
+        self.assertIn("reserven kan inte vara byggaren", " ".join(res.fel_i_form(d)))
+
     def test_fel_gren_nekas(self):
         d = syntetisk()
         fel = res.fel_i_pr(d, "claude/b", [332])

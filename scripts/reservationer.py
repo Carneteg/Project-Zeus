@@ -215,6 +215,12 @@ def fel_i_form(data) -> list[str]:
                 fel.append(f"uppdrag[{i}]: okänd byggare {u['byggare']!r}")
             if u.get("byggare") is not None and u.get("byggare") == u.get("granskare"):
                 fel.append(f"uppdrag[{i}]: byggaren granskar aldrig sitt eget")
+            if "reserv" in u:
+                # Kanon 2026-11-23: reserven tar över efter 4 timmar utan push. Valfritt fält.
+                if u["reserv"] is not None and (not isinstance(u["reserv"], str) or u["reserv"] not in agare):
+                    fel.append(f"uppdrag[{i}]: okänd reserv {u['reserv']!r}")
+                elif u["reserv"] is not None and u["reserv"] == u.get("byggare"):
+                    fel.append(f"uppdrag[{i}]: reserven kan inte vara byggaren")
             pr = u.get("pr")
             if pr is not None and (not isinstance(pr, int) or isinstance(pr, bool) or pr < 1):
                 fel.append(f"uppdrag[{i}]: pr ska vara ett PR-nummer eller null")
