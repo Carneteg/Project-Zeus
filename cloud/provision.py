@@ -857,8 +857,8 @@ def production_url(job, *, request=bounded_request):
     if (not isinstance(source, dict) or source.get('type') != 'github'
             or source.get('ref') != 'main' or not _sha(source.get('sha'))
             or _repo_id(source.get('repoId')) != _repo_id(job['repo_id'])
-            or not isinstance(settings, dict) or 'rootDirectory' not in settings
-            or settings['rootDirectory'] not in (None, '')):
+            or not isinstance(settings, dict)
+            or settings.get('rootDirectory') not in (None, '')):
         return None
     return 'https://' + hostname
 

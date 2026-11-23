@@ -36,6 +36,11 @@ class ProductionURLTest(unittest.TestCase):
             ('api.vercel.com', '/v4/aliases/' + self.hostname + '?teamId=team_xyz'),
             ('api.vercel.com', '/v13/deployments/dpl_xyz?teamId=team_xyz&withGitRepoInfo=true')])
 
+    def test_root_directory_can_be_omitted(self):
+        deployment = {**self.deployment, 'projectSettings': {}}
+        self.run_worker(expected_url='https://' + self.hostname, expected='klar',
+                        responses=[(200, self.alias), (200, deployment)])
+
     def test_missing_alias_waits_and_later_ready_can_be_saved(self):
         self.run_worker(expected_url=None, responses=[(404, {})])
         self.run_worker(expected_url='https://' + self.hostname, expected='klar')
