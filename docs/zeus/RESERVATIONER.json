@@ -1106,6 +1106,7 @@
       "pr": 1025
     },
     {
+<<<<<<< HEAD
       "id": "cursor-kvitto-1008-1014-ideko-996-20261123",
       "vad": "Kvitto efter Tobias merge av #1008/#1014: markera Mergad i reservationsfilen, parkera stängda #996 i IDEKO, kort LESSONS-rad.",
       "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
@@ -1114,6 +1115,28 @@
       "lage": "PR #1024. Rematch main efter #1023. Tobias 2026-11-23: \"du kn merga 1023 och 1024\". Anmält: docs/zeus/RESERVATIONER.json, docs/zeus/IDEKO.md, docs/LESSONS.md, docs/zeus/AGARBESLUT.md.",
       "gren": "cursor/zeus-kvitto-1008-1014-ideko-996-092a",
       "pr": 1024
+=======
+      "id": "kommandobryggan-ladda-upp-underlag-20261123",
+      "vad": "På projektkortet i v3, när projektet saknar underlag för baslinjen, visa en tydlig knapp Ladda upp underlag som leder till Under huven → Projektfiler. Lägg till test.",
+      "kedjesteg": "K2",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "claude",
+      "lage": "PR pågår. Skrivområde: sites-admin/v3/src/js/59f-baslinje.js (och byggd index.html via build.mjs), sites-admin/test-v3-ladda-upp-underlag.cjs, docs/zeus/overlamning/, delade RESERVATIONER.json. Claude mergar efter GODKÄNN+CI (C-lista sites-admin).",
+      "gren": "cursor/ladda-upp-underlag-26e9",
+      "pr": null
+    },
+    {
+      "id": "kommandobryggan-satt-malprofil-20261123",
+      "vad": "Formulär i v3 (59f-baslinje.js) som anropar zeus_malprofil_satt(p_projekt, p_framtid, p_gap) med ägarens inloggning. Formatet kontrolleras av zeus_framtid_kontroll. Lägg till test.",
+      "kedjesteg": "K2",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "claude",
+      "lage": "I kö efter ladda-upp-underlag. Skrivområde: sites-admin/v3/src/js/59f-baslinje.js (+ build), test, overlamning, delade RESERVATIONER.json. Claude mergar efter GODKÄNN+CI.",
+      "gren": "cursor/satt-malprofil-26e9",
+      "pr": null
+>>>>>>> 46c058d1 (K2: CTA Ladda upp underlag när baslinjen saknar källa)
     }
   ]
 }

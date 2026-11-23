@@ -9892,6 +9892,15 @@ async function vyProjektUnderhuven(projekt){
  const d=await lasUnderhuven(projekt);
  if(gen!==uhGen||aktuellRutt&&aktuellRutt.id!=='projekt/underhuven')return;
  uhData=d;uhRita();
+ // CTA "Ladda upp underlag" (59f): scrolla till Projektfiler när ägaren kom hit via knappen.
+ try{
+  if(sessionStorage.getItem('zeus-bl-ladda-upp')===projekt){
+   sessionStorage.removeItem('zeus-bl-ladda-upp');
+   const s=$('uhFiler'),inp=s&&s.querySelector('input[type="file"]');
+   if(s)s.scrollIntoView({behavior:'smooth',block:'start'});
+   if(inp&&typeof inp.focus==='function')inp.focus();
+  }
+ }catch(_){}
 }
 function uhMeddela(t){uhMeddelande=t;const s=$('uhStatus');if(s)s.textContent=t;}
 const uhFil=id=>uhData&&!uhData.filer.fel?uhData.filer.data.find(f=>f.id===id)||null:null;
@@ -10475,17 +10484,33 @@ function blSparrad(b){
  if(!b.uppdrag.fel&&b.uppdrag.data)return 'Analysen av den senaste läsningen pågår.';
  return null;
 }
+// När baslinjen saknar underlag: tydlig CTA till Under huven → Projektfiler (#uhFiler).
+function blLaddaUppHtml(pid){
+ return '<p class="bl-ladda-upp"><button type="button" class="primar" data-bl-ladda-upp="'+esc(pid)+'">Ladda upp underlag</button>'
+  +' <span class="dampad">Öppnar <a href="#projekt/'+esc(pid)+'/underhuven">Under huven → Projektfiler</a>.</span></p>';
+}
+function blGaTillProjektfiler(pid){
+ if(!PF_UUID.test(String(pid)))return false;
+ const paPlats=aktuellRutt?.id==='projekt/underhuven'&&valtProjekt===pid;
+ const fokus=()=>{const s=$('uhFiler');if(!s)return false;s.scrollIntoView({behavior:'smooth',block:'start'});
+  const inp=s.querySelector('input[type="file"]');if(inp&&typeof inp.focus==='function')inp.focus();return true;};
+ if(paPlats){if(fokus())return true;uhRita();return fokus();}
+ try{sessionStorage.setItem('zeus-bl-ladda-upp',pid);}catch(_){}
+ location.hash='#projekt/'+pid+'/underhuven';
+ return true;
+}
 function blHtml(d){
  const b=d.baslinje,pid=d.pid;
  if(!b)return '';
- const k=b.ko.data,a=b.analys.data,sparr=blSparrad(b),m=blMeddelanden.get(pid)||'';
+ const k=b.ko.data,a=b.analys.data,sparr=blSparrad(b),m=blMeddelanden.get(pid)||'',kalla=blKalla(b);
  let h='<section class="kort" id="blBaslinje"><h2>Baslinje</h2>';
  if(b.analys.fel)h+='<p role="alert">Baslinjerna kunde inte läsas. Senaste rapporten är okänd.</p>';
  else h+=a?'<p>Senaste baslinje: version <b>'+esc(String(a.version))+'</b> med mall v'+esc(String(a.mall_version))+', '+esc(BL_STATUS[a.status]||a.status)+' <span class="dampad">('+esc(tid(a.skapad_at))+')</span></p>':'<p class="dampad">Ingen baslinjerapport än.</p>';
  if(b.ko.fel)h+='<p role="alert">Läsningskön kunde inte läsas. Om en läsning redan är beställd är okänt; databasens spärrar gäller.</p>';
  else if(k)h+='<p class="dampad">Läsdjup: '+(k.djup==='djup'?'djup (alla textfiler)':'standard')+(k.omgang?' · senast lästa omgång '+k.omgang:'')+'</p>'+(k.hinder?'<p role="alert">Hinder: '+esc(k.hinder)+'</p>':'');
  if(b.uppdrag.fel)h+='<p class="dampad">Om en analys redan pågår kunde inte läsas.</p>';
- if(blKalla(b)===null)h+='<p class="dampad">Om det finns något för Zeus att läsa kunde inte avgöras; databasens spärrar gäller.</p>';
+ if(kalla===null)h+='<p class="dampad">Om det finns något för Zeus att läsa kunde inte avgöras; databasens spärrar gäller.</p>';
+ if(kalla==='ingen')h+=blLaddaUppHtml(pid);
  h+='<p><button type="button" data-bl-ny="'+esc(pid)+'"'+(sparr||blUpptagna.has(pid)?' disabled':'')+'>Starta ny baslinje</button>'+(sparr?' <span class="dampad">'+esc(sparr)+'</span>':'')+'</p>';
  return h+'<p class="dampad" role="status" id="blStatus">'+esc(m)+'</p></section>';
 }
@@ -10536,7 +10561,11 @@ async function blNy(pid){
   if(blVisas(pid)){if(ok)await vyProjektUnderhuven(pid);else uhRita();}
  }
 }
-document.addEventListener('click',e=>{const b=e.target?.closest?.('[data-bl-ny]');if(b&&!b.disabled)blNy(b.dataset.blNy);});
+document.addEventListener('click',e=>{
+ const ladda=e.target?.closest?.('[data-bl-ladda-upp]');
+ if(ladda){e.preventDefault();blGaTillProjektfiler(ladda.dataset.blLaddaUpp);return;}
+ const b=e.target?.closest?.('[data-bl-ny]');if(b&&!b.disabled)blNy(b.dataset.blNy);
+});
 // ---------- v3: projektens läge (308, projektresan etapp 1) ----------
 // En källa för station, läge, vem som agerar, nästa steg och det som väntar på ägaren: zeus_projektens_lage().
 // Arbetsrum, Portfölj, Cockpit och Zeus just nu läser samma rad, så att vyerna inte säger emot varandra
