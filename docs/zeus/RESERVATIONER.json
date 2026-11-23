@@ -1122,9 +1122,9 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR pågår. Skrivområde: sites-admin/v3/src/js/59f-baslinje.js (och byggd index.html via build.mjs), sites-admin/test-v3-ladda-upp-underlag.cjs, docs/zeus/overlamning/, delade RESERVATIONER.json. Claude mergar efter GODKÄNN+CI (C-lista sites-admin).",
+      "lage": "PR #1034. Exact GODKÄNN väntas. Skrivområde: sites-admin/v3 (59f, 59b), buildad v3/index.html, test-v3-ladda-upp-underlag.cjs, overlamning, delade RESERVATIONER.json. Claude mergar efter GODKÄNN+CI (C-lista).",
       "gren": "cursor/ladda-upp-underlag-26e9",
-      "pr": null
+      "pr": 1034
     },
     {
       "id": "kommandobryggan-satt-malprofil-20261123",
