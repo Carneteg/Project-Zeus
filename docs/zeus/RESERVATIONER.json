@@ -971,9 +971,9 @@
       "kedjesteg": "steg 5 (Kommandobryggan), uppföljning av K3",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "Cursor parallelluppdrag medan Växeln väntar. Skrivområde: Styrning 52a–52c, klientprov och byggd v3/index.html. Prova projektbyte före bekräftelse av budgethöjning eller förslag.",
-      "gren": "cursor/zeus-styrning-projektvakt",
-      "pr": null
+      "lage": "PR #1023. Remirge main efter #1025/#940. Anmält: sites-admin/v3/src/js/52b-styrning-vy.js, sites-admin/v3/src/js/52c-styrning-skriv.js, sites-admin/test-v3-styrning.cjs, sites-admin/v3/index.html (node sites-admin/build.mjs), docs/zeus/RESERVATIONER.json, docs/LESSONS.md. C-lista (sites-admin/): Tobias mergar efter Exact GODKÄNN + grön CI.",
+      "gren": "cursor/zeus-styrning-projektvakt-934a",
+      "pr": 1023
     },
     {
       "id": "moln-timeout-rokprov-20261121",
