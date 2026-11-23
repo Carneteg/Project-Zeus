@@ -1133,7 +1133,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1036. Rematch main efter #1024. Omgranskas på ny tip. Claude mergar efter GODKÄNN+CI (C-lista sites-admin).",
+      "lage": "PR #1036. Main inne (8e778632). Varje uppdrags-id en gång. Svar från zeus_malprofil_satt läses som jsonb-objekt eller enradig lista. Claude mergar efter GODKÄNN+CI (C-lista sites-admin).",
       "gren": "cursor/satt-malprofil-26e9",
       "pr": 1036
     }

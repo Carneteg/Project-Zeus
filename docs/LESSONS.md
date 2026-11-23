@@ -1217,3 +1217,7 @@ Mandattilläggets `data-styr-projekt` + jämförelse mot `styrVisat()` räcker i
 ## 2026-11-23 — Cursor kvitto efter C-lista-merge
 
 När Tobias mergar C-lista-PR:er (#1008/#1014): uppdatera `RESERVATIONER.json` till Mergad och parkera stängda kvitto-PR:er (t.ex. #996) i IDEKO i samma pass. Ta nästa rad med byggare cursor; ta inte `kimi-styrning-projektvakt` om ROLLER/kanon pekar om den till Claude.
+
+## 2026-11-23 — Målprofilens RPC-svar och unika uppdrags-id
+
+`zeus_malprofil_satt` (237, i drift) är `returns jsonb` och lämnar ett objekt `{malprofil_id, version}`. PostgREST ger en lista bara för `RETURNS TABLE`/`SETOF`. Klienten ska ändå läsa båda formerna (`blMalprofilRad`) och provet ska täcka båda, så ett list-svar inte visas som misslyckad sparning. När två PR:er lägger uppdragsrader sist i `RESERVATIONER.json`: merga main och behåll varje uppdrags-id exakt en gång. Kopiera inte en annan PR:s rad in i den egna.

@@ -107,6 +107,13 @@ function blMalprofilHtml(pid){
   +'<div class="rad"><button type="submit" class="primar"'+(blUpptagna.has(pid)?' disabled':'')+'>Spara målprofil</button></div>'
   +'</form></details>';
 }
+// 237 zeus_malprofil_satt returns jsonb: PostgREST lämnar objektet {malprofil_id, version}.
+// En RETURNS TABLE/SETOF ger i stället en lista. Båda är sparade när första raden har id och version.
+function blMalprofilRad(data){
+ const rad=Array.isArray(data)?data[0]:data;
+ if(!rad||typeof rad!=='object'||Array.isArray(rad)||rad.malprofil_id==null||rad.version==null)return null;
+ return rad;
+}
 function blHtml(d){
  const b=d.baslinje,pid=d.pid;
  if(!b)return '';
@@ -190,9 +197,10 @@ async function blMalprofilSpara(pid,form){
    else blSatt(pid,BL_OBEKRAFTAT);
    return false;
   }
-  if(!res.data||res.data.malprofil_id==null||res.data.version==null){blSatt(pid,BL_OBEKRAFTAT);return false;}
+  const rad=blMalprofilRad(res.data);
+  if(!rad){blSatt(pid,BL_OBEKRAFTAT);return false;}
   ok=true;
-  blSatt(pid,'Målprofil version '+res.data.version+' är sparad.');
+  blSatt(pid,'Målprofil version '+rad.version+' är sparad.');
   toast('Målprofilen är sparad.');
   return true;
  }finally{

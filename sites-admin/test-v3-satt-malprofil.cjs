@@ -9,7 +9,7 @@ const end=src.indexOf('function blHtml(');
 assert(start>=0&&end>start,'markörer');
 const ctx={esc:s=>String(s??''),blUpptagna:new Set()};
 vm.createContext(ctx);
-vm.runInContext('const blUpptagna=this.blUpptagna;\n'+src.slice(start,end)+';this.blMalprofilFranForm=blMalprofilFranForm;this.blMalprofilHtml=blMalprofilHtml;',ctx);
+vm.runInContext('const blUpptagna=this.blUpptagna;\n'+src.slice(start,end)+';this.blMalprofilFranForm=blMalprofilFranForm;this.blMalprofilHtml=blMalprofilHtml;this.blMalprofilRad=blMalprofilRad;',ctx);
 
 const fd=new Map([
  ['malkund','Småföretagare'],['karaktar','Enkel bokningsyta utan onödig friktion'],
@@ -35,4 +35,17 @@ assert.match(html,/data-bl-malprofil=/);
 assert.match(html,/zeus_malprofil_satt/);
 assert.match(html,/zeus_framtid_kontroll/);
 assert.match(html,/>Spara målprofil</);
-console.log('PASS v3 satt-malprofil: form → framtid/gap för zeus_malprofil_satt');
+const sparad={malprofil_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',version:2};
+assert.deepStrictEqual(ctx.blMalprofilRad(sparad),sparad);
+assert.deepStrictEqual(ctx.blMalprofilRad([sparad]),sparad);
+assert.equal(ctx.blMalprofilRad({malprofil_id:'x',version:0}).version,0);
+assert.equal(ctx.blMalprofilRad([{malprofil_id:'x',version:0}]).version,0);
+assert.equal(ctx.blMalprofilRad(null),null);
+assert.equal(ctx.blMalprofilRad([]),null);
+assert.equal(ctx.blMalprofilRad({version:1}),null);
+assert.equal(ctx.blMalprofilRad([{malprofil_id:'x'}]),null);
+assert.equal(ctx.blMalprofilRad([{version:1},sparad]),null);
+assert.match(src,/const rad=blMalprofilRad\(res\.data\)/);
+assert.match(src,/Målprofil version '\+rad\.version\+'/);
+assert.doesNotMatch(src,/res\.data\.malprofil_id/);
+console.log('PASS v3 satt-malprofil: form → framtid/gap, svar som objekt och som lista');
