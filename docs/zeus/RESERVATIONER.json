@@ -1111,9 +1111,9 @@
       "kedjesteg": "steg 5 (Kommandobryggan), bokföring",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "Öppen bokförings-PR.",
+      "lage": "PR #1028. Bokför Mergad #1023 i RESERVATIONER.",
       "gren": "cursor/styrning-projektvakt-bokforing-934a",
-      "pr": null
+      "pr": 1028
     }
   ]
 }
