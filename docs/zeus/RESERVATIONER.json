@@ -1063,9 +1063,19 @@
       "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
-      "lage": "PR #1021. Hosting republish efter GODKÄNN+CI.",
+      "lage": "Klar: mergad #1021 (71ab2272) + Hosting republish polymorphic-lab-922d.",
       "gren": "cursor/polymorphic-lab-sec2-e4c9",
       "pr": 1021
+    },
+    {
+      "id": "polymorphic-byggko-close-20261123",
+      "vad": "Stäng Cursor Polymorphic-byggkö i README/RESERVATIONER: Lab-sec2 gjort (#1021); nästa steg är BK-B/C eller discovery (inte auto-kö). Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (Polymorphic dokument / kö-stängning)",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "lage": "Tobias «fortsätt» 2026-11-23 efter lägesfråga. Anmält: docs/projekt/polymorphic/** + RESERVATIONER.",
+      "gren": "cursor/polymorphic-byggko-close-e4c9",
+      "pr": null
     }
   ]
 }
