@@ -1104,6 +1104,16 @@
       "lage": "PR #1025. Merge efter GODKÄNN+CI.",
       "gren": "cursor/polymorphic-byggko-close-e4c9",
       "pr": 1025
+    },
+    {
+      "id": "styrning-projektvakt-bokforing-20261123",
+      "vad": "Bokför Mergad #1023 (styrning projektvakt) i RESERVATIONER efter C-lista-merge.",
+      "kedjesteg": "steg 5 (Kommandobryggan), bokföring",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "lage": "Öppen bokförings-PR.",
+      "gren": "cursor/styrning-projektvakt-bokforing-934a",
+      "pr": null
     }
   ]
 }
