@@ -871,7 +871,7 @@
       "kedjesteg": "M1–M3 (spår 2) och steg 3a i utredningen 2026-11-20",
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör) + Gemini för C-listan (kanon 2026-11-21 19:30)",
-      "lage": "PR #991: Responses-adapter (gpt-6.1-sol/astra/terra) + Deno-kontrollprov. OPENAI_CHAT_VERKTYG/266 oförändrad (paritet). Ranking/hälsa kräver Claudes uppföljningsmigration för verktygskompatibel. Anmält: supabase/functions/vaxel/** och en lektionsrad i docs/LESSONS.md. Levererat: #991 mergad 2026-11-21 (8f45290b). Rättningen fortsätter i vaxel-991-rattning-20261121.",
+      "lage": "Mergad #991. Uppföljning L1–L3 via #1008; koda-liten via #1014.",
       "gren": "cursor/vaxel-familjer-934a",
       "pr": 991
     },
@@ -971,7 +971,7 @@
       "kedjesteg": "steg 5 (Kommandobryggan), uppföljning av K3",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "PR #1023. Remirge main efter #1025/#940. Anmält: sites-admin/v3/src/js/52b-styrning-vy.js, sites-admin/v3/src/js/52c-styrning-skriv.js, sites-admin/test-v3-styrning.cjs, sites-admin/v3/index.html (node sites-admin/build.mjs), docs/zeus/RESERVATIONER.json, docs/LESSONS.md. C-lista (sites-admin/): Tobias mergar efter Exact GODKÄNN + grön CI.",
+      "lage": "Mergad #1023 (a3f9b5b9). Tobias 2026-11-23: \"du kn merga 1023 och 1024\".",
       "gren": "cursor/zeus-styrning-projektvakt-934a",
       "pr": 1023
     },
@@ -1001,7 +1001,7 @@
       "kedjesteg": "M1–M3 (spår 2), uppföljning av #991",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent + Gemini för C-listan",
-      "lage": "Cursor prioritet 1. PR #1008. Remerged main efter #1019 (RESERVATIONER). GODKÄNN omgranskas på ny tip. Mergas av Claude/Tobias (C-lista). Skrivområde: supabase/functions/vaxel/**, tests/vaxel* och den anmälda Kontrakt-workflowdelen.",
+      "lage": "Mergad #1008 (96482db8). L1–L3 + flödesprov i kontrakt.yml på main.",
       "gren": "cursor/vaxel-991-l-rattning-934a",
       "pr": 1008
     },
@@ -1011,7 +1011,7 @@
       "kedjesteg": "M1–M3 (spår 2)",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent + Gemini för C-listan",
-      "lage": "Cursor prioritet 2. PR #1014 enda aktiva kandidaten (#1013/#1015 stängda). Remerged main efter #1019. GODKÄNN omgranskas på ny tip. Skrivområde: supabase/functions/vaxel/** och tests/vaxel*.",
+      "lage": "Mergad #1014 (ec51d537). koda-liten ≥2 valbara familjer på main.",
       "gren": "cursor/vaxel-koda-liten-a755",
       "pr": 1014
     },
@@ -1101,9 +1101,19 @@
       "kedjesteg": "undantag (Polymorphic dokument / kö-stängning)",
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
-      "lage": "PR #1025. Merge efter GODKÄNN+CI.",
+      "lage": "Mergad #1025 (8eb40273). Polymorphic-byggkö stängd; nästa är BK-B/C eller discovery.",
       "gren": "cursor/polymorphic-byggko-close-e4c9",
       "pr": 1025
+    },
+    {
+      "id": "cursor-kvitto-1008-1014-ideko-996-20261123",
+      "vad": "Kvitto efter Tobias merge av #1008/#1014: markera Mergad i reservationsfilen, parkera stängda #996 i IDEKO, kort LESSONS-rad.",
+      "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "lage": "PR #1024. Rematch main efter #1023. Tobias 2026-11-23: \"du kn merga 1023 och 1024\". Anmält: docs/zeus/RESERVATIONER.json, docs/zeus/IDEKO.md, docs/LESSONS.md, docs/zeus/AGARBESLUT.md.",
+      "gren": "cursor/zeus-kvitto-1008-1014-ideko-996-092a",
+      "pr": 1024
     }
   ]
 }

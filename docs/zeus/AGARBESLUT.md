@@ -388,3 +388,9 @@ Tobias ord i Codex-chatten: ”du har mitt godkännande av merge och drift ja.�
 |---|---|---|---|
 | 12:00 | "1014 du kan merga" | Merge-ja till Claude för #1014 (Cursor, kontrollprov för `koda-liten` i Växeln, C-listan), efter grön obligatorisk CI och Cursors underagent plus Gemini på exakt version, med Geminis fynd om krasch åtgärdat. Ja:et gäller bara #1014. | – |
 | 12:05 | "tror vi behöver ta ut kimi från det här projektet då den inte hittar" | Kimi utgår som part i Project Zeus (ROLLER 2026-11-22). Kimis uppdrag `kimi-styrning-projektvakt-20261121` flyttas till Claude, och ärende #1009 stängs. Läst snävt: gäller inte Kimi-modellerna i Växeln och inga andra parter. Kimi tas in igen bara på nytt ja. | Merge av denna PR (AGENTS.md, ROLLER.md och AGARBESLUT.md står på C-listan) |
+
+## 2026-11-23: Cursor merge av #1023 och #1024
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 17:38 | "du kn merga 1023 och 1024" | Merge-ja till Cursor för just [#1023](https://github.com/Carneteg/Project-Zeus/pull/1023) (Styrning projektvakt, C-lista `sites-admin/`) och [#1024](https://github.com/Carneteg/Project-Zeus/pull/1024) (kvitto #1008/#1014 + IDEKO #996), efter Exact GODKÄNN och grön obligatorisk CI på respektive tip. Ger ingen stående merge- eller driftroll utöver Polymorphic. | – |
