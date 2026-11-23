@@ -1114,6 +1114,17 @@
       "lage": "PR #1024. Rematch main efter #1023. Tobias 2026-11-23: \"du kn merga 1023 och 1024\". Anmält: docs/zeus/RESERVATIONER.json, docs/zeus/IDEKO.md, docs/LESSONS.md, docs/zeus/AGARBESLUT.md.",
       "gren": "cursor/zeus-kvitto-1008-1014-ideko-996-092a",
       "pr": 1024
+    },
+    {
+      "id": "kommandobryggan-satt-malprofil-20261123",
+      "vad": "Formulär i v3 (59f-baslinje.js) som anropar zeus_malprofil_satt(p_projekt, p_framtid, p_gap) med ägarens inloggning. Formatet kontrolleras av zeus_framtid_kontroll. Lägg till test.",
+      "kedjesteg": "K2",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "claude",
+      "lage": "PR #1036. Rematch main efter #1024. Omgranskas på ny tip. Claude mergar efter GODKÄNN+CI (C-lista sites-admin).",
+      "gren": "cursor/satt-malprofil-26e9",
+      "pr": 1036
     }
   ]
 }
