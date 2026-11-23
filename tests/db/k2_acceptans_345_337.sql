@@ -53,19 +53,19 @@ select set_config('request.jwt.claims','',true);
 do $prov$
 declare
  p uuid; t uuid; a uuid; r jsonb; f jsonb; g jsonb; j jsonb;
- event_data jsonb; d jsonb; senare uuid; fragor integer; tidigare_uppdrag integer;
+ event_data jsonb; d jsonb; senare uuid; plan uuid; fragor integer; tidigare_uppdrag integer;
 begin
   select x.p,x.r,x.f,x.g into strict p,r,f,g from fixtur_k2 x;
   perform set_config('zeus.forstaelse_fn','1',true);
   update zeus_projekt_underlag_ko set behovs=false,omgang=1,pagaende_omgang=null where project_id=p;
   perform set_config('zeus.forstaelse_fn','',true);
   select count(*) into fragor from zeus_agarbeslut where project_id=p;
-  g:=jsonb_set(g,'{1}',g->2||'{"nr":2}');
+  g:=jsonb_set(g,'{1}',g->2||'{"nr":2,"kraver":[1]}');
   g:=jsonb_set(g,'{2}',g->1||'{"nr":3,"klass":"B","typ":"agare","arbetsform":"agarbeslut","avsikt":["intaktsmodell"],"vantar_pa":[1,2],"kraver":["agarsvar"]}');
   j:=jsonb_build_object('rapport',r,'framtid',f,'gap',g);
   t:=zeus_projektanalys_begar(p,null);
   perform set_config('zeus.uppdrag_fn','1',true);
-  update agent_tasks set status='completed',completed_at=clock_timestamp(),result='```json'||j::text||'```' where id=t;
+  update agent_tasks set status='completed',completed_at=clock_timestamp(),result='```json'||jsonb_pretty(j)||'```' where id=t;
   select data into strict event_data from agent_events where task_id=t and event_type='projektanalys_nekad';
   if event_data->>'format' is distinct from 'kort_v1' then raise exception 'Fixturen utlöste inte kort rapportgrind'; end if;
 
@@ -84,18 +84,32 @@ begin
     (select count(*) from agent_tasks where goal like '[TEXTLÄGE] [PROJEKTANALYS '||p||']%')-tidigare_uppdrag,
     event_data->'orsaker';
 
-  if current_setting('zeus.prov_krav_autonomi',true)='1'
-     and (a is null or not zeus_startklar_332(p)) then
-    raise exception 'K2: Zeus gjorde inte något oberoende steg startklart efter nekandet';
+  d:='{"nr":1,"gap_steg":1,"titel":"Inventera tester","mal":"Dokumentera testernas verkliga utfall.","sokvagar":["tests/"],"klart_nar":["Utfallet dokumenterat"],"uppskattad_sek":1,"beror_pa":[]}';
+  if current_setting('zeus.prov_krav_autonomi',true)='1' then
+    if a is not null or not zeus_startklar_332(p)
+       or not zeus_startdel_332(p,t,d)
+       or zeus_startdel_332(p,t,jsonb_set(d,'{gap_steg}','2'))
+       or zeus_startdel_332(p,t,jsonb_set(d,'{gap_steg}','3'))
+       or zeus_projekt_baslinje_godkand(p) then
+      raise exception 'K2: bara validerade oberoende steg ska vara startklara utan en godkänd baslinje';
+    end if;
+    perform set_config('zeus.byggorder_fn','1',true);
+    insert into zeus_byggplaner(project_id,version,delar,total_sek,sha256,status,motivering)
+      values(p,1,jsonb_build_array(d),1,repeat('b',64),'forslag','[BASELINE '||t||'] Oberoende startplan.')
+      returning id into plan;
+    if plan is null then raise exception 'Riktiga plangrinden godkände inte steget'; end if;
+    perform set_config('zeus.byggorder_fn','',true);
   end if;
 
   -- Positiv kontroll: samma underlag med giltigt steg 3 genom verklig rapporttrigger.
   senare:=zeus_projektanalys_begar(p,null);
+  if current_setting('zeus.prov_krav_autonomi',true)='1' and zeus_startdel_332(p,t,d) then
+    raise exception 'Ett nyare försök lämnade den äldre startprofilen aktiv';
+  end if;
   perform set_config('zeus.uppdrag_fn','1',true);
   update agent_tasks set status='completed',completed_at=clock_timestamp(),
     result='```json'||jsonb_set(j,'{gap,2,kraver}','[]')::text||'```' where id=senare;
   select id into strict a from zeus_projektanalys where task_id=senare;
-  d:='{"nr":1,"gap_steg":1,"titel":"Inventera tester","mal":"Dokumentera testernas verkliga utfall.","sokvagar":["tests/"],"klart_nar":["Utfallet dokumenterat"],"uppskattad_sek":1,"beror_pa":[]}';
   if not zeus_startdel_332(p,a,d) or zeus_startdel_332(p,a,jsonb_set(d,'{gap_steg}','3')) then
     raise exception 'Positiv kontroll: isolerat steg ska gå vidare, ägarsteget ska vänta';
   end if;
