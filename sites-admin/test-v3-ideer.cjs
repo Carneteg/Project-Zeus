@@ -170,10 +170,14 @@ const godkannForm = (o = {}, x = {}) => form('godkann', { ideId: U(1), boardSha:
   assert(h.includes('data-ide-valj="' + U(1) + '"'), 'en riktig237-import får inte underkänna de vanliga idéerna');
   await s.ctx.flik('godkand'); h = s.h();
   assert(h.includes('data-ide-valj="' + U(4) + '"') && !h.includes('Importerat projekt'), 'vanliga godkända idéer finns kvar, importprojekt läses i Portfölj');
+  // En enda trasig idé blir felrad; övriga visas som vanligt (tal-fel).
   const trasigtKort = bas();
   trasigtKort.zeus_ide_status[0].kort = { problem: 'Ofullständig vanlig idé' };
-  s = setup(trasigtKort); await s.ctx.vy();
-  assert(s.h().includes('En idé följer inte kontraktet'), 'en vanlig idé utan de obligatoriska fälten nekas fortfarande');
+  s = setup(trasigtKort); await s.ctx.vy(); h = s.h();
+  assert(h.includes('data-ide-kontrakt-fel="' + U(1) + '"') && h.includes('data-ide-kontrakt-falt="kort.malgrupp"') && /ide-felrad/.test(h), 'trasig idé visas som felrad med fält');
+  assert(h.includes('&lt;img src=x onerror=alert(1)&gt;') && h.includes('kort.malgrupp'), 'felraden har escapad titel och fält');
+  assert(h.includes('data-ide-flik="vantar"') && h.includes('data-ide-valj="' + U(6) + '"'), 'övriga giltiga idéer syns kvar');
+  assert(!h.includes('En idé följer inte kontraktet') && !h.includes('Inget visas som OK'), 'en trasig rad stoppar inte hela sidan');
 
   s = setup(bas(), { felTabell: 'zeus_ide_status' }); await s.ctx.vy(); h = s.h();
   assert(h.includes('Idéerna kunde inte läsas') && h.includes('Inget visas som OK') && !h.includes('data-ide-flik') && !h.includes('Inga idéer väntar'), 'okända idéer');
@@ -186,9 +190,22 @@ const godkannForm = (o = {}, x = {}) => form('godkann', { ideId: U(1), boardSha:
   assert(h.includes('Systemkartan kunde inte hämtas') && h.includes('data-ide-form="godkann"'), 'okänd karta stoppar inte beslutet');
   const trasig = bas(); trasig.zeus_ide_status[2].status = 'okand';
   s = setup(trasig); await s.ctx.vy(); h = s.h();
-  assert(h.includes('En idé följer inte kontraktet') && !h.includes('data-ide-flik'), 'en rad som bryter kontraktet visas aldrig');
+  assert(h.includes('data-ide-kontrakt-fel="' + U(3) + '"') && h.includes('data-ide-kontrakt-falt="status"') && h.includes('data-ide-flik'), 'ogiltig status blir felrad, tratten lever');
+  assert(h.includes('data-ide-valj="' + U(1) + '"'), 'giltiga idéer syns trots en trasig rad');
   const trasigU = bas(); trasigU.zeus_ide_underlag_status[0].storlek = 0;
   s = setup(trasigU); await s.ctx.vy(); assert(s.h().includes('Underlagens status kunde inte hämtas'), 'ett underlag som bryter kontraktet');
+  // Rökprovets sandlåda (343: idé …002 / projekt …001) filtreras bort från listan.
+  const rok = bas();
+  rok.zeus_ide_status.push(ide(800, {
+    ide_id: 'c0a80343-7f3b-4d2e-9b1a-343000000002',
+    titel: 'Rökprovets sandlåda',
+    status: 'godkand',
+    project_id: 'c0a80343-7f3b-4d2e-9b1a-343000000001',
+    kort: { sammanfattning: 'sandlåda', beslut: 'auto', migration: '343' },
+  }));
+  s = setup(rok); await s.ctx.vy(); h = s.h();
+  assert(!h.includes('Rökprovets sandlåda') && !h.includes('343000000002') && !h.includes('data-ide-kontrakt-fel="c0a80343'), 'rökprovets sandlåda visas inte i idétratten');
+  assert(h.includes('data-ide-valj="' + U(1) + '"'), 'övriga idéer syns när sandlådan filtreras bort');
   const manga = { ...bas(), zeus_ide_status: Array.from({ length: 401 }, (_, i) => ide(1000 + i, {})) };
   s = setup(manga); await s.ctx.vy();
   assert.equal(s.anrop.filter((a) => a[0] === 'las' && a[1] === 'zeus_ide_status').length, 3, 'hela listan läses i sidor');

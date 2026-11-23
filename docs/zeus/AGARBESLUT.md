@@ -1,11 +1,28 @@
 # Ägarbeslut
 
+## 2026-11-23 kväll: merge, drift och leveranstestet Elpriskollen
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 18:40 | "1029 du mergar och även 1027" | Merge-ja till Claude för #1027 (kanon 2026-11-23) och #1029 (kö till Codex och Cursor), efter GODKÄNN på exakt head och grön CI. Gäller bara de två. | – |
+| 18:35 | "1. Du har mitt mandat att skapa ideen" | Claude skapade idén Elpriskollen (zeus_ide_skapa, idé 3d474baf) i ägarens namn, eftersom funktionen bara tar emot ägaren. Gäller bara den idén. | – |
+| 19:10 | "Godkänn den du med mitt mandat" | Claude godkände idén i ägarens namn (zeus_ide_godkann_kriterier): byggbudget 300 kr, verktyg, annonser och utskick 0 kr, mandat tomt (publicera läggs till som tillägg efter bygget), fem acceptanskriterier. Projekt 34892b56. | – |
+| 19:15 | "sätt målprofilen med mitt mandat" | Gick inte: zeus_malprofil_satt kräver ägarens egen inloggning (zeus_agarens_session), och Claude kringgick inte spärren. | – |
+| 19:20 | "uppladdad, svara Proceed" | Tobias laddade upp ägarfilen själv. Claude svarar Proceed på baslinjefrågan för Elpriskollen i ägarens namn när den ställs. Gäller bara den frågan. | – |
+| 19:25 | "kör 337 och 345, ja 346 badf2d02, 1026 du mergar" | Drift av 337 och 345 enligt befintliga drift-ja; drift-ja för 346 bundet till SQL badf2d02… (DRIFT_JA.json); merge-ja till Claude för #1026. | – |
+
 ## 2026-11-23: tre parter med reserv och överlämning (ersätter kanon 2026-11-22)
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
 | 11:30 | "Jag tycker ett problem är att dina begränsningar slår in i tokes och då måste codex ta över, hur löser vi detta? Vi har även cursor i detta" | Bakgrund: arbetet ska inte hänga på en enskild parts kvot. Claudes förslag i samma chatt, som Tobias svarade på: överlämningsfil per uppdrag i repot; ordinarie och reserv per område (databas Claude/Codex, Växeln och projektmallen Cursor/Claude, molnet och planering Codex/Cursor) där reserven tar över efter 4 timmar utan push; mindre uppdrag; Cursor som reserv för Codex. | – |
 | 11:40 | "Du kan göra ändringen, den låter klok" och "Du kan skriva ändringen. Bortse från 1019 order utan uppdaterq den istället" | Claude skriver ändringen trots #1019 och uppdaterar kanon: Claude, Codex och Cursor är aktiva; varje område har ordinarie och reserv; reserven tar över efter 4 timmar utan push; överlämningsfil per uppdrag i `docs/zeus/overlamning/`; små uppdrag. Codex äger fortsatt planering och reservationsfil. Kimi och Gemini är inte parter. | Merge av denna PR (`AGENTS.md`, `ROLLER.md` och `AGARBESLUT.md` står på C-listan) |
+
+## 2026-11-23: MCP-kopplingar i läsläge och regelfil i projektmallen
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 06:50 | "okey då tycker jag att du installerar dem och du har mitt uttryckliga ja" | Uttrycklig delegering till Claude, trots pausen i #1019, att installera det som analysen rekommenderade: supabase-mcp och github-mcp-server i läsläge (`.mcp.json`, `.cursor/mcp.json`, `docs/zeus/MCP.md`) och en regelfil från awesome-cursorrules i `projektmall/`. Läst snävt: ingen ändring i `cloud/`, ingen ny leverantör (e2b) och ingen merge. | Merge av denna PR (`.cursor/` står på C-listan); en läs-token i `GITHUB_MCP_LASTOKEN` och OAuth-godkännande för Supabase |
 
 ## 2026-11-22: driftgodkännande för 337
 
