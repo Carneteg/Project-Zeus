@@ -7,7 +7,7 @@ function setup({routing=[],events=[],catalogue=[],fail=false,catalogueFail=false
  const node=id=>{if(!nodes.has(id))nodes.set(id,{id,innerHTML:'',setAttribute(){},appendChild(e){nodes.set(e.id,e);},remove(){nodes.delete(id);}});return nodes.get(id);};node('vy');
  const ctx={Date:FixedDate,Intl,Set,Map,Number,Object,String,Array,Promise,Error,console,
   esc:v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
-  maTime:t=>t||'Okänt',maAmount:n=>String(n),ckArbObserveratAnrop:l=>['klar','fel'].includes(l.status),ckArbetsbild:d=>({tasks:d.tasks||[]}),
+  maTime:t=>t||'Okänt',maAmount:n=>String(n),maStatus:r=>r.status==='available'?'Tillgänglig efter kontrollprov':r.status,ckArbObserveratAnrop:l=>['klar','fel'].includes(l.status),ckArbetsbild:d=>({tasks:d.tasks||[]}),
   maState:{rows:[],error:null},ckData:{leverantorer:[{id:'anthropic',aktiv:true}]},aktuellRutt:{id:'cockpit'},$:(id)=>nodes.get(id)||null,
   document:{createElement:()=>({innerHTML:'',setAttribute(){}})},ckApplicera:()=>{},BYGGDA:{cockpit:async()=>{base++;}},
   sb:{auth:{getSession:async()=>({data:{session:owner?{user:{id:owner}}:null}}),onAuthStateChange:f=>auth.push(f)},from:t=>{const q={select:()=>q,order:()=>q,limit:()=>q,eq:()=>q,then:(a,b)=>Promise.resolve(fail||t==='zeus_model_prices_idag'&&catalogueFail?{error:{}}:{data:t==='zeus_routing'?routing:t==='zeus_model_prices_idag'?catalogue:events}).then(a,b)};return q;}}};
@@ -35,6 +35,28 @@ check('quota, tools and uncertain connection remain distinct',()=>{const s=setup
  const r=s.api.mfProjection({},[route],[event()],[{...route,workspace:'zeus',access_path:'vaxel',status:'unavailable',reason:'quota'}])[0];assert.equal(r.status,'Kvotstopp');assert.equal(r.verified,false);
  assert.equal(s.api.mfProjection({},[route],[event({data:{version:'objective-routing-1',klass:'skriva',candidates:[{...candidate,eligible:false,reason:'missing_tools',outcome:'excluded'}]}})])[0].status,'Saknar verktyg');
  assert.equal(s.api.mfProjection({},[route],[event()],[{...route,workspace:'zeus',access_path:'vaxel',status:'reconcile'}])[0].status,'Blockerad');
+});
+check('available connection and an excluded writing selection are both visible',()=>{
+ const s=setup();
+ s.ctx.maState.rows=[{...route,workspace:'zeus',access_path:'vaxel',status:'available'}];
+ const blocked=event({data:{version:'objective-routing-2',klass:'skriva',candidates:[
+  {...candidate,eligible:false,reason:'unacknowledged_recent_failure',outcome:'excluded'}
+ ]}});
+ const h=s.api.mfHTML({},[route],[blocked]);
+ assert.match(h,/Anslutningskort: zeus \/ vaxel: Tillgänglig efter kontrollprov/);
+ assert.match(h,/Senaste sparade urval: Hoppades över · skriva/);
+ assert.match(h,/Vid det sparade urvalet hoppade Växeln över modellen/);
+ s.ctx.maState.error=true;
+ assert.match(s.api.mfHTML({},[route],[blocked]),/Anslutningskort: Okänd i utsnittet/);
+});
+check('a later pause preserves the saved eligible selection and reason',()=>{
+ const s=setup();
+ s.ctx.maState.rows=[{...route,workspace:'zeus',access_path:'vaxel',status:'paused'}];
+ const h=s.api.mfHTML(s.ctx.ckData,[route],[event()]);
+ assert.match(h,/Anslutningskort: zeus \/ vaxel: paused/);
+ assert.match(h,/Anropbar vid senaste urval: Ja/);
+ assert.match(h,/Urvalsorsak: Verifierad rollförmåga/);
+ assert.match(h,/Aktuellt läge: Anslutningen väntar på åtgärd/);
 });
 check('queue assignment requires latest selected model, not last used model',()=>{const s=setup(),task={taskId:'task',state:'queued',provider:'anthropic',model:'test'};
  assert.equal(s.api.mfProjection({tasks:[task]},[route],[])[0].queued.length,0);

@@ -6613,7 +6613,7 @@ function styrForloppHtml(d){
   +'<div class="stapel projekt" role="meter" aria-label="Förbrukad byggbudget" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><span style="width:'+pct+'%"></span></div>')
   +'<p>'+(r.bygg_status==='klar'?'Bygget är klart.':'Trolig total: <b class="num">'+kr(r.trolig_total_sek)+'</b> (ungefär '+esc(r.uppdrag_kvar_uppskattning)+' bygguppdrag kvar à '+kr(r.kostnad_per_uppdrag_uppskattning)+'). Uppskattning från systemkartan och snittkostnaden hittills.')+'</p>'
   +(safeUrl(r.url)&&/^https:/.test(r.url)?'<p><a href="'+esc(safeUrl(r.url))+'" target="_blank" rel="noopener noreferrer">Öppna publicerad adress</a></p>':'<p class="dampad">Ingen publicerad adress ännu.</p>');
- if(!egenCell)h+='<details data-styr-details="hoj"'+(r.kraver_atgard?' open':'')+'><summary>Höj byggbudgeten</summary><form class="formular styr-form" data-styr-form="hoj">'
+ if(!egenCell)h+='<details data-styr-details="hoj"'+(r.kraver_atgard?' open':'')+'><summary>Höj byggbudgeten</summary><form class="formular styr-form" data-styr-form="hoj" data-styr-projekt="'+esc(r.project_id)+'">'
   +'<p class="dampad">Läggs till som ett eget beslut; mandatet ändras inte. Högst 5 000 kr åt gången.</p>'
   +'<label>Belopp (kr)<input name="belopp" type="number" min="1" max="5000" step="1" inputmode="numeric" required></label>'
   +'<label>Varför<input name="motivering" maxlength="500" required placeholder="Till exempel: bygg klart betalningen"></label>'
@@ -6690,7 +6690,7 @@ function styrStegAtgarder(s,titel,uppdrag){
  const verifiera=styrStegForm('verifiera',s,'<label>Utfall<select name="ok"><option value="1">Verifiera: steget är utfört</option><option value="0">Underkänn: steget öppnas igen</option></select></label><label>Hur du kontrollerade (3–300 tecken)<input name="hur" minlength="3" maxlength="300" required></label>','Spara verifieringen');
  if(s.status==='kvitterad')return '<details data-styr-details="ver-'+esc(s.steg_id)+'"><summary>Verifiera eller underkänn</summary>'+verifiera+'</details>';
  let h='';
- if(styrHarForslag(s))h+='<div class="rad">'+styrKnapp('godkann','Godkänn Zeus förslag: '+(STYR_LAGE[s.foreslaget_lage]||s.foreslaget_lage),' data-steg="'+esc(s.steg_id)+'"','primar')+'</div>';
+ if(styrHarForslag(s))h+='<div class="rad">'+styrKnapp('godkann','Godkänn Zeus förslag: '+(STYR_LAGE[s.foreslaget_lage]||s.foreslaget_lage),' data-steg="'+esc(s.steg_id)+'" data-styr-projekt="'+esc(s.project_id)+'"','primar')+'</div>';
  // Zeus nya förslag för ett steg du redan beslutat (gäller först när du antar det).
  const f=s.forslag_detaljer||{},dep=s.forslag_vantar_pa||[];
  if(s.agarbeslutat&&(Object.keys(f).length||dep.length))h+='<div class="styr-ruta"><b>Zeus nya förslag</b> <span class="dampad">(gäller först när du antar det)</span><ul>'
@@ -6731,7 +6731,7 @@ function styrStegHtml(d){
  h+='<div class="rad"><span class="chip projekt">'+A.automatiskt+' av '+A.total+' automatiskt</span><span class="chip hog">'+A.manuellt_godkant+' manuellt godkänt</span><span class="chip fel">'+A.blockerat+' blockerat</span></div>'
   +'<p class="dampad">'+(d.utf.fel?'Utförandeläget kunde inte läsas. ':'')+(A.sjalvstandig?'Alla steg är automatiska.':'Projektet är inte självständigt så länge något steg är manuellt eller blockerat.')+' Zeus föreslår; bara du byter läge.</p>';
  const forslag=steg.filter(styrHarForslag);
- if(forslag.length)h+='<div class="styr-ruta varn"><b>'+forslag.length+' steg väntar på ditt godkännande.</b> Zeus förslag står vid varje steg.<div class="rad">'+styrKnapp('godkann-alla','Godkänn Zeus förslag för alla '+forslag.length+' steg','','primar')+'</div></div>';
+ if(forslag.length)h+='<div class="styr-ruta varn"><b>'+forslag.length+' steg väntar på ditt godkännande.</b> Zeus förslag står vid varje steg.<div class="rad">'+styrKnapp('godkann-alla','Godkänn Zeus förslag för alla '+forslag.length+' steg',' data-styr-projekt="'+esc(d.pid)+'"','primar')+'</div></div>';
  if(d.mtid.fel)h+='<p class="dampad">Den manuella tiden kunde inte läsas och är okänd.</p>';
  else if(mtid)h+='<p>Manuellt arbete: '+esc(Number(mtid.aterkommande_min_manad||0).toLocaleString('sv-SE'))+' min i månaden återkommande · '+esc(mtid.faktisk_min_30d||0)+' min kvitterat senaste 30 dagarna · '+esc(mtid.faktisk_min_totalt||0)+' min totalt.</p>';
  h+='<ol class="styr-steg">'+steg.map(s=>{
@@ -6921,6 +6921,9 @@ async function styrMal(form,taBort=false){
 async function styrHoj(form){
  const pid=styrVisat(),r=styrData?.forlopp?.data;
  if(!pid||!r)return false;
+ // Formuläret bär projektet det ritades för. Byter ägaren projekt medan vyn laddas kan ett gammalt
+ // formulär synas; en höjning får bara gälla just det projektet som visas.
+ if(form.dataset?.styrProjekt!==pid){styrMeddela('Formuläret hör till ett annat projekt. Ladda om sidan och försök igen.');return false;}
  const args={p_projekt:pid,p_belopp_sek:styrTalVarde(styrVarde(form,'belopp')),p_motivering:styrVarde(form,'motivering')};
  if(!Number.isFinite(args.p_belopp_sek)||!utvGiltig(STYR_V3.hojArgs,args)){styrMeddela('Ange 1–5000 kr och skriv varför (minst 3 tecken).');return false;}
  const ny=Number(r.budget_bygge_sek||0)+args.p_belopp_sek;
@@ -7061,8 +7064,10 @@ async function styrPeriod(id,period){
 }
 // Ett eller alla förslag med en bekräftelse. Varje steg prövas mot sin version; ett steg som ändrats
 // under tiden nekas av databasen och hoppas över. Ett obekräftat svar stoppar resten och låser vyn.
-async function styrGodkannForslag(id){
+// Knappen bär projektet den ritades för, samma projektvakt som mandattillägg och budgethöjning.
+async function styrGodkannForslag(id,knappsProjekt){
  const pid=styrVisat();if(!pid)return false;
+ if(knappsProjekt!==pid){styrMeddela('Knappen hör till ett annat projekt. Ladda om sidan och försök igen.');return false;}
  const val=(styrData.steg.data||[]).filter(styrHarForslag).filter(s=>!id||s.steg_id===id);
  if(!val.length)return false;
  const lista=val.map(s=>({s,args:{p_steg:s.steg_id,p_lage:s.foreslaget_lage,p_motivering:styrAutoMotivering(s.foreslaget_lage),p_version:s.version}}));
@@ -7106,8 +7111,8 @@ async function styrAtgard(t){
  if(d.styrAtgard==='malbort')return styrMal(null,true);
  if(d.styrAtgard==='korigen')return styrKorIgen(d.task);
  if(d.styrAtgard==='period')return styrPeriod(d.steg,Number(d.period));
- if(d.styrAtgard==='godkann')return styrGodkannForslag(d.steg);
- if(d.styrAtgard==='godkann-alla')return styrGodkannForslag(null);
+ if(d.styrAtgard==='godkann')return styrGodkannForslag(d.steg,d.styrProjekt);
+ if(d.styrAtgard==='godkann-alla')return styrGodkannForslag(null,d.styrProjekt);
  return false;
 }
 document.addEventListener('submit',e=>{const f=e.target?.closest?.('[data-styr-form]');if(!f)return;e.preventDefault();if(styrKan())styrFormular(f);});
@@ -8790,8 +8795,8 @@ document.addEventListener('submit',e=>{const f=e.target;if(f?.dataset?.tradForm)
 //    Codex läser och svarar på den. Skrivningen kräver bekräftelse, args och svar prövas mot
 //    kontrakten, och ett obekräftat svar låser fältet tills sidan har laddats om.
 const KARTA={
- migration:'348',
- datum:'2026-11-21',
+ migration:'350',
+ datum:'2026-11-22',
  // Varje kort: k (nyckel), rubrik, text (vad kortet är), atgarder (vad du kan göra: t text, h länk, n räknare
  // 'ko' eller 'felko'), kalla (vilken data som avgör läget, se kartaKortLage), exempel (för Säg till Codex)
  // och mig (migrationen som införde kortet).
@@ -11956,13 +11961,14 @@ function maMount(){if(!maActive())return;const vy=$('vy');if(!vy)return;const fo
  // toggle bubblar inte. Fånga bara på det egna kortområdet, även när routern återställt HTML ur minnet.
  if(!box.__maToggleBound&&typeof box.addEventListener==='function'){box.addEventListener('toggle',maToggle,true);box.__maToggleBound=true;}
  const html=maHTML();if(box.innerHTML!==html){box.innerHTML=html;maRestoreFocus(focus);}}
+function maRenderRead(){maMount();if(typeof mfMount==='function')mfMount();}
 async function maRead(){
- if(typeof sb==='undefined'||!sb?.auth?.getSession){maState.error=true;maMount();return;}
+ if(typeof sb==='undefined'||!sb?.auth?.getSession){maState.error=true;maRenderRead();return;}
  if(maState.inflight)return maState.inflight;
  const epoch=maState.epoch,serial=++maState.serial,client=sb;
  const work=(async()=>{try{
   const session=await client.auth.getSession(),owner=session?.data?.session?.user?.id;
-  if(!owner||session.error){if(epoch===maState.epoch){maClear();maState.error=true;maMount();}return;}
+  if(!owner||session.error){if(epoch===maState.epoch){maClear();maState.error=true;maRenderRead();}return;}
   if(epoch!==maState.epoch||client!==sb)return;
   if(maState.owner&&maState.owner!==owner){maClear();return;}
   maState.owner=owner;
@@ -11973,7 +11979,7 @@ async function maRead(){
   maState.cloudChecks=c&&typeof c.configured==='boolean'&&validTime(c.last_dispatch_at)&&validTime(c.last_verified_run_at)?c:null;
   maState.rows=data.connections;maState.error=null;maState.readAt=new Date().toISOString();
  }catch{if(epoch===maState.epoch&&serial===maState.serial)maState.error=true;}
- finally{if(epoch===maState.epoch&&serial===maState.serial){maState.inflight=null;maMount();}}})();
+ finally{if(epoch===maState.epoch&&serial===maState.serial){maState.inflight=null;maRenderRead();}}})();
  maState.inflight=work;return work;
 }
 function maPayload(row,action,draft){
@@ -12022,7 +12028,7 @@ if(typeof BYGGDA!=='undefined'&&BYGGDA.cockpit){const original=BYGGDA.cockpit;BY
 // Återanvänder samma uppdragsprojektion som kartan och läser endast ägarens data.
 const MF_MAX=1000,MF_SIGNAL_MS=600000,MF_CAPABILITY_MS=86400000;
 const mfState={routing:null,events:null,catalogue:null,catalogueError:null,error:null,readAt:null,owner:null,epoch:0,inflight:null};
-const MF_REASON={eligible:'Verifierad rollförmåga, jämförd kostnad och belastning',unverified_first_call:'Inget färskt kvitto än: får ett första anrop efter verifierade modeller',unacknowledged_recent_failure:'Driftstörning: senaste anropet misslyckades utan kvitto. Felsök innan modellen får mer arbete',provbank_without_receipt:'Provbänkens kontrollprov utan tidigare kvitto',active_price_missing:'Aktuellt pris saknas',bounded_attempts_or_operation_blocked:'Försöksgräns eller spärr för uppdraget',transport_result_unknown:'Osäkert leverantörsutfall måste stämmas av',active_key_missing:'Aktiv nyckel saknas',key_epoch_unknown:'Nyckelversionen kunde inte verifieras',key_read_unverified:'Nyckelläsningen kunde inte bindas till verifierad version',load_unknown:'Belastningen är okänd',fresh_role_receipt_missing:'Färskt förmågekvitto för arbetsrollen saknas',cost_unknown:'Förväntad kostnad är okänd',evidence_read_failed:'Förmåga eller belastning kunde inte läsas',connection_unavailable:'Anslutningen är otillgänglig',missing_tools:'Verktygsstöd saknas',tools_incompatible:'Verktygsstöd saknas',metadata_and_fresh_role_receipt:'Verifierad rollförmåga, jämförd kostnad och belastning',budget_or_price_ceiling:'Ryms inte i budget eller gällande pristak',previous_attempt_failed:'Tidigare försök med modellen misslyckades',provider_unavailable:'Leverantören är avstängd',key_unavailable:'Verifierad nyckel saknas',adapter_missing:'Anropsväg saknas',provider_not_allowed:'Leverantören är inte tillåten i arbetsytan',workspace_unavailable:'Arbetsytan är inte körbar',no_verified_capable_model:'Ingen verifierad modell klarar uppdragets samlade krav',cost_reconciliation_required:'Tidigare kostnad eller verkställighet måste stämmas av',selection_constraint:'Ingen modell vald efter uppdragets övriga villkor'};
+const MF_REASON={eligible:'Verifierad rollförmåga, jämförd kostnad och belastning',unverified_first_call:'Inget färskt kvitto än: får ett första anrop efter verifierade modeller',unacknowledged_recent_failure:'Vid det sparade urvalet hoppade Växeln över modellen eftersom det senaste anropet hade misslyckats',provbank_without_receipt:'Provbänkens kontrollprov utan tidigare kvitto',active_price_missing:'Aktuellt pris saknas',bounded_attempts_or_operation_blocked:'Försöksgräns eller spärr för uppdraget',transport_result_unknown:'Osäkert leverantörsutfall måste stämmas av',active_key_missing:'Aktiv nyckel saknas',key_epoch_unknown:'Nyckelversionen kunde inte verifieras',key_read_unverified:'Nyckelläsningen kunde inte bindas till verifierad version',load_unknown:'Belastningen är okänd',fresh_role_receipt_missing:'Färskt förmågekvitto för arbetsrollen saknas',cost_unknown:'Förväntad kostnad är okänd',evidence_read_failed:'Förmåga eller belastning kunde inte läsas',connection_unavailable:'Anslutningen är otillgänglig',missing_tools:'Verktygsstöd saknas',tools_incompatible:'Verktygsstöd saknas',metadata_and_fresh_role_receipt:'Verifierad rollförmåga, jämförd kostnad och belastning',budget_or_price_ceiling:'Ryms inte i budget eller gällande pristak',previous_attempt_failed:'Tidigare försök med modellen misslyckades',provider_unavailable:'Leverantören är avstängd',key_unavailable:'Verifierad nyckel saknas',adapter_missing:'Anropsväg saknas',provider_not_allowed:'Leverantören är inte tillåten i arbetsytan',workspace_unavailable:'Arbetsytan är inte körbar',no_verified_capable_model:'Ingen verifierad modell klarar uppdragets samlade krav',cost_reconciliation_required:'Tidigare kostnad eller verkställighet måste stämmas av',selection_constraint:'Ingen modell vald efter uppdragets övriga villkor'};
 const mfKey=r=>JSON.stringify([r.provider,r.model]);
 const mfTime=t=>{const n=typeof t==='number'?t:Date.parse(t);return Number.isFinite(n)?n:null;};
 const mfFresh=(t,now,max)=>{const n=mfTime(t);return n!==null&&n<=now&&now-n<max;};
@@ -12112,9 +12118,15 @@ function mfHTML(d={},routing=mfState.routing,events=mfState.events){
  const partial=!Array.isArray(mfState.catalogue)||mfState.catalogue.length>=MF_MAX||routing.length>=MF_MAX||events.length>=MF_MAX||d.arbetsunderlag?.partiell||d.arbetsunderlag?.eventCoverageComplete===false||d.arbetsunderlag?.logCoverageComplete!==true;
  h+='<p class="dampad">'+(partial?'Ofullständigt utsnitt. ':'')+'Antal och kostnader gäller lästa anrop, inte hela historiken. Saknad uppdragstilldelning räknas inte som modellens tomma kö.</p>';
  if(!rows.length)return h+'<p>Inga modeller i det lästa registret eller urvalsunderlaget.</p>';
+ const connection=r=>r.connections.length?r.connections.map(c=>esc(c.workspace+' / '+c.access_path+': '+maStatus(c))).join(' · '):'Okänd i utsnittet';
+ const selection=r=>r.latest?({selected:'Vald',excluded:'Hoppades över',lower_rank:'Valbar, annan modell valdes'}[r.latest.candidate.outcome]):'Saknas i utsnittet';
  const task=t=>esc(t.title||t.taskId||'Uppdrag')+(t.projectId?' · '+esc((d.projekt||[]).find(p=>p.id===t.projectId||p.project_id===t.projectId)?.namn||t.projectId):' · Projekt ej verifierat');
  return h+rows.map(r=>'<article class="mf-card"><header><div><h3>'+esc(r.provider+' / '+r.model)+'</h3><p>Registrerad: '+(r.registered?'Ja':r.registrationKnown?'Nej':'Okänd')+' · Arbetsroller: '+esc([...r.classes].join(', ')||'Ingen aktuell route')+'</p></div><span class="mf-state">'+esc(r.status)+'</span></header>'
-  +'<p>Anropbar vid senaste urval: '+(r.verified?'Verifierad':'Ej verifierad')+'</p><p>'+esc(r.reason)+'</p>'
+  +'<p>Anslutningskort: '+connection(r)+'</p>'
+  +'<p>Senaste sparade urval: '+esc(selection(r))+(r.latest?' · '+esc(r.latest.event.data.klass)+' · '+esc(maTime(r.latest.event.created_at)):'')+'</p>'
+  +'<p>Anropbar vid senaste urval: '+(r.latest?(r.latest.candidate.eligible?'Ja':'Nej'):'Okänt')+'</p>'
+  +(r.latest?'<p>Urvalsorsak: '+esc(mfReason(r.latest.candidate))+'</p>':'')
+  +'<p>Aktuellt läge: '+esc(r.reason)+'</p>'
   +'<p>Senaste verifierade modellanrop: '+esc(r.signal?maTime(r.signal):'Okänt')+'</p>'
   +'<p>Aktiva uppdrag: '+(r.active.length?r.active.map(task).join('; '):'Inga verifierade i utsnittet')+'</p>'
   +'<p>Köade med sparad modelltilldelning: '+(r.queued.length?r.queued.map(task).join('; '):'Inga verifierade i utsnittet')+'</p>'

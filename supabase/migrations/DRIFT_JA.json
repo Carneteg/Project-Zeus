@@ -580,6 +580,13 @@
       "kalla": "Tobias meddelande i Claude Code-sessionen 2026-11-22 cirka 09:25 CET: \"\\\"ja 350 a9a7e8e6\\\" och \\\"1010 du mergar\\\".\" (orden står i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-22). Svar på Claudes fråga om drift-ja för 350 bundet till SQL a9a7e8e6… och återställningen 8b185a05…, efter fristående granskning (Claude-underagent, Opus) GODKÄNN EFTER RÄTTNING på 412667e7 (M lägesvyn, L 265 och blanktecken) och GODKÄNN på cde4d7bb (M införd som känd följd med uppdraget rokprov-lagevy-20261122), Gemini utan fynd. Avgränsad till SQL 350 med nedanstående SHA256: rökprovets sandlåda (zeus_rokprov_projekt(), 343) undantas från baslinjespärren i zeus_projekt_baslinje_godkand, zeus_byggplan_baslinje_guard och zeus_underlag_finns; alla andra projekt utan Proceed nekas som förut. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; main-CI, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "a9a7e8e6c7ce1258d774f3af725cb14ad9cefcc43addb1ede1e978d518b6b7c5",
       "rollback_sha256": "8b185a05c8c908e03b2250732341ca1303e906b629db4b9753d002ded895402e"
+    },
+    "345": {
+      "datum": "2026-11-22",
+      "citat": "du kan ge dem mitt drift ja redan nu",
+      "kalla": "Tobias meddelande i Kimi-sessionen 2026-11-22 cirka 16:45 CET: \"du kan ge dem mitt drift ja redan nu\" — svar på frågan om drift-ja för 337 (#897) och 345 (#938) får registreras i DRIFT_JA.json i förväg, så att zeus-drift-godkand kan köras direkt när SQL-filen landar på main. 337 registrerades samma dag via Codex-chatten och #897 mergades. Avgränsat till SQL 345 i #938 (K2-rättningen för #903, head 68267e1e, byte-verifierad mot git-blob 637cebb2, återställning blob 79a82df6) med nedanstående SHA256: heltalskontroll av kraver i zeus_kort_framtid_kontroll_332, vitlistundantag i zeus_projektanalys_nekad_orsak_319, ny promptversion för projekt_baseline och självtestet zeus_selftest_k2_345. Kräver 332 i drift. Ja:t är bundet till filens bytes och gäller oavsett om den landar via #938 eller #940 (samma SQL enligt #938:s beskrivning). Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; merge, torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "7f04002e69023ea667ecbbaf6ba4f260ddafcaeb97fe265d2a3d3dfe00f25163",
+      "rollback_sha256": "b26751b63ab096c20456a35bdae65fe69aaac7003c1b086495da72b4d9df3eed"
     }
   },
   "readback_environment_audit": {

@@ -97,6 +97,7 @@ SELFTEST_UPPSKJUTNA = (
     "343_rokprov_natt.sql",
     "344_giltighet_text.sql",
     "345_startunderlag_gapkrav.sql",
+    "346_validerade_startsteg.sql",
     "347_vaktarenden_belagg.sql",
     "348_nattprov_fixturer_335_261.sql",
     "349_moln_dispatch_timeout.sql",

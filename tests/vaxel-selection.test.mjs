@@ -97,5 +97,5 @@ test('Kommandobryggan läser objective-routing-2', async()=>{
   assert.equal(ctx.__mf.mfEvent(ev(UNVERIFIED_REASON,true,'selected')),true);
   assert.equal(ctx.__mf.mfEvent(ev(UNACKNOWLEDGED_REASON,false,'excluded')),true);
   for(const r of [UNVERIFIED_REASON,UNACKNOWLEDGED_REASON,PROVBANK_REASON])assert.ok(ctx.__mf.MF_REASON[r],r);
-  assert.match(ctx.__mf.mfReason({reason:UNACKNOWLEDGED_REASON}),/Driftstörning/);
+  assert.match(ctx.__mf.mfReason({reason:UNACKNOWLEDGED_REASON}),/Vid det sparade urvalet.*senaste anropet hade misslyckats/);
 });

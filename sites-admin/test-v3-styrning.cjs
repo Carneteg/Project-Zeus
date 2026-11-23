@@ -167,7 +167,9 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   const pl = sektion(h, 'styrPlan');
   assert(pl.includes('Version 2') && pl.includes('Förslag, väntar på ditt ja') && pl.includes('href="#beslut"') && pl.includes('Kassan först &lt;viktigt&gt;') && pl.includes('Kassan v1') && pl.includes('Tidigare versioner (1)'), 'byggplanen och ordrarna');
   const st = sektion(h, 'styrSteg');
-  assert(st.includes('1 steg väntar på ditt godkännande') && st.includes('data-styr-atgard="godkann" data-steg="' + S1 + '"') && st.includes('data-styr-atgard="period" data-steg="' + S4 + '" data-period="2"'), 'förslag och nästa period');
+  assert(st.includes('1 steg väntar på ditt godkännande') && st.includes('data-styr-atgard="godkann" data-steg="' + S1 + '" data-styr-projekt="' + P + '"') && st.includes('data-styr-atgard="period" data-steg="' + S4 + '" data-period="2"'), 'förslag och nästa period');
+  assert(sektion(h, 'styrForlopp').includes('data-styr-form="hoj" data-styr-projekt="' + P + '"'), 'budgetformuläret bär projektet det ritades för');
+  assert(st.includes('data-styr-atgard="godkann-alla" data-styr-projekt="' + P + '"'), 'Godkänn alla bär projektet');
   assert(st.includes('data-styr-form="verifiera" data-styr-steg="' + S2 + '"') && st.includes('data-styr-form="koppla" data-styr-steg="' + S3 + '"') && st.includes(T3) && !st.includes('value="' + T1 + '"'), 'verifiera och koppla ett projektuppdrag som inte misslyckats');
   assert(sektion(h, 'styrKrav').includes('Ett nyhetsbrev &lt;senare&gt;'), 'produktkraven escapas');
   const md = sektion(h, 'styrMandat');
@@ -191,22 +193,22 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   s = setup(bas(), { rpcSvar: { zeus_projekt_pausa: { data: { project_id: Q, status: 'pausad' }, error: null } } }); await s.ctx.vy(P);
   assert.equal(await s.ctx.atgard(knapp('paus', { pausa: 'true' })), false, 'svar för fel projekt räknas inte');
   assert(s.ctx.lage().osaker && s.h().includes('kunde inte bekräftas') && s.h().includes('data-styr-atgard="kontrollerat"'), 'osäkert läge visas');
-  assert.equal(await s.ctx.form(form('hoj', { belopp: '100', motivering: 'Bygg klart' })), false);
+  assert.equal(await s.ctx.form(form('hoj', { belopp: '100', motivering: 'Bygg klart' }, { styrProjekt: P })), false);
   assert.equal(s.anrop.length, 1, 'ingen ny skrivning medan läget är oklart');
   await s.ctx.atgard(knapp('kontrollerat'));
   assert(!s.ctx.lage().osaker, 'låset släpps efter omläsning och ägarens intygande');
 
   // Databasens spärr visas och låser inte.
   s = setup(bas(), { rpcSvar: { zeus_projekt_hoj_budget: { data: null, error: { message: 'x zeus_spärr: bara ägaren höjer' } } } }); await s.ctx.vy(P);
-  assert.equal(await s.ctx.form(form('hoj', { belopp: '100', motivering: 'Bygg klart' })), false);
+  assert.equal(await s.ctx.form(form('hoj', { belopp: '100', motivering: 'Bygg klart' }, { styrProjekt: P })), false);
   assert(!s.ctx.lage().osaker && s.ctx.lage().meddelande === 'bara ägaren höjer', 'spärren visas som den är');
 
   // ---- höj budget, scope, mål, produktkrav ----
   s = setup(bas()); await s.ctx.vy(P);
-  assert.equal(await s.ctx.form(form('hoj', { belopp: '6000', motivering: 'För mycket' })), false);
-  assert.equal(await s.ctx.form(form('hoj', { belopp: '0', motivering: 'Noll' })), false);
+  assert.equal(await s.ctx.form(form('hoj', { belopp: '6000', motivering: 'För mycket' }, { styrProjekt: P })), false);
+  assert.equal(await s.ctx.form(form('hoj', { belopp: '0', motivering: 'Noll' }, { styrProjekt: P })), false);
   assert.equal(s.anrop.length, 0, 'belopp utanför kontraktet skickas aldrig');
-  assert.equal(await s.ctx.form(form('hoj', { belopp: '100', motivering: 'Bygg klart kassan' })), true);
+  assert.equal(await s.ctx.form(form('hoj', { belopp: '100', motivering: 'Bygg klart kassan' }, { styrProjekt: P })), true);
   assert.deepEqual(s.anrop.pop(), ['zeus_projekt_hoj_budget', { p_projekt: P, p_belopp_sek: 100, p_motivering: 'Bygg klart kassan' }]);
   assert(s.fragor.pop().includes('Ny byggbudget blir 600 kr'), 'bekräftelsen visar den nya budgeten');
   assert.equal(await s.ctx.form(form('scope', { instruktion: '', _kryss: ['Betalning', 'Blogg'] })), true);
@@ -242,7 +244,7 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
 
   // ---- leveranssteg ----
   s = setup(bas()); await s.ctx.vy(P);
-  assert.equal(await s.ctx.atgard(knapp('godkann-alla')), true);
+  assert.equal(await s.ctx.atgard(knapp('godkann-alla', { styrProjekt: P })), true);
   assert.deepEqual(s.anrop.pop(), ['zeus_leveranssteg_besluta', { p_steg: S1, p_lage: 'automatiskt', p_motivering: 'Tobias godkände Zeus förslag (Automatiskt) i Kommandobryggan.', p_version: 2 }], 'förslaget godkänns med Zeus motivering och stegets version');
   assert(s.fragor.pop().includes('• Steg 21: Automatiskt'), 'bekräftelsen listar stegen');
   assert.equal(await s.ctx.atgard(knapp('period', { steg: S4, period: '3' })), false, 'bara nästa period');
@@ -270,7 +272,7 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   // ---- okänt är okänt ----
   s = setup(bas(), { felTabell: 'zeus_projekt_forlopp' }); await s.ctx.vy(P); h = s.h();
   assert(sektion(h, 'styrForlopp').includes('role="alert"') && sektion(h, 'styrForlopp').includes('okänt, inte tomt') && sektion(h, 'styrSteg').includes('Steg 21'), 'ett oläsbart förlopp är okänt; resten visas');
-  assert(await s.ctx.form(form('hoj', { belopp: '100', motivering: 'Bygg klart' })) === false && !s.anrop.length, 'ingen budgethöjning när förloppet är okänt');
+  assert(await s.ctx.form(form('hoj', { belopp: '100', motivering: 'Bygg klart' }, { styrProjekt: P })) === false && !s.anrop.length, 'ingen budgethöjning när förloppet är okänt');
   s = setup(bas(), { felTabell: 'agent_tasks' }); await s.ctx.vy(P); h = s.h();
   assert(sektion(h, 'styrFastnade').includes('role="alert"') && !sektion(h, 'styrFastnade').includes('Inga av projektets') && sektion(h, 'styrUbudget').includes('role="alert"'), 'oläsbara uppdrag gör felkön okänd, inte tom');
   s = setup(bas(), { felTabell: 'zeus_felko' }); await s.ctx.vy(P);
@@ -450,5 +452,28 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   assert(access.tables.includes('zeus_projektmandat_tillagg') && access.forbidden.includes('zeus_projektmandat') && !/'zeus_projektmandat'/.test(src), 'tilläggen läses; basmandatets tabell läses bara genom zeus_projekt_drift');
   assert(!/service_role|sb_secret_/.test(src), 'ingen serverroll eller hemlighet');
   assert.equal(paritet.find((r) => r.id === 'styr.mandat-tillagg')?.status, 'byggd', 'PARITET har knappen');
+
+  // Uppföljning #904 L1–L3: samma projektvakt i budgethöjning och Godkänn förslag; omritning efter projektbyte.
+  {
+    s = setup(bas()); s.ctx.rutt('projekt/styrning', P); await s.ctx.vy(P);
+    assert.equal(await s.ctx.form(form('hoj', { belopp: '100', motivering: 'Bygg klart' }, { styrProjekt: Q })), false, 'budgetformulär från annat projekt skickas inte');
+    assert.equal(s.anrop.length, 0);
+    assert(s.ctx.lage().meddelande.includes('annat projekt'), 'budget: besked om fel projekt');
+    assert.equal(await s.ctx.atgard(knapp('godkann', { steg: S1, styrProjekt: Q })), false, 'Godkänn-förslag från annat projekt skickas inte');
+    assert.equal(await s.ctx.atgard(knapp('godkann-alla', { styrProjekt: Q })), false, 'Godkänn alla från annat projekt skickas inte');
+    assert.equal(s.anrop.length, 0);
+    assert(s.ctx.lage().meddelande.includes('annat projekt'), 'förslag: besked om fel projekt');
+    assert.equal(await s.ctx.form(form('hoj', { belopp: '50', motivering: 'Rätt projekt' }, { styrProjekt: P })), true, 'rätt projekts budgetformulär går igenom');
+    assert.deepEqual(s.anrop.pop(), ['zeus_projekt_hoj_budget', { p_projekt: P, p_belopp_sek: 50, p_motivering: 'Rätt projekt' }]);
+    assert.equal(await s.ctx.atgard(knapp('godkann', { steg: S1, styrProjekt: P })), true, 'rätt projekts Godkänn-förslag går igenom');
+    assert.equal(s.anrop.pop()[0], 'zeus_leveranssteg_besluta');
+    // Omritning efter projektbyte: P:s knappar försvinner, och när P visas igen bär de P.
+    s = setup(bas()); s.ctx.rutt('projekt/styrning', P); await s.ctx.vy(P);
+    assert(s.h().includes('data-styr-form="hoj" data-styr-projekt="' + P + '"') && s.h().includes('data-styr-atgard="godkann-alla" data-styr-projekt="' + P + '"'), 'P:s vy bär P');
+    s.ctx.rutt('projekt/styrning', Q); await s.ctx.vy(Q);
+    assert(!s.h().includes('data-styr-projekt="' + P + '"'), 'efter projektbyte ritas inte P:s budget- eller förslagsknapp');
+    s.ctx.rutt('projekt/styrning', P); await s.ctx.vy(P);
+    assert(s.h().includes('data-styr-form="hoj" data-styr-projekt="' + P + '"') && s.h().includes('data-styr-atgard="godkann" data-steg="' + S1 + '" data-styr-projekt="' + P + '"'), 'tillbaka till P: formulär och knappar bär P igen');
+  }
   console.log('test-v3-styrning: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

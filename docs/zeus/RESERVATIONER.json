@@ -8,11 +8,11 @@
     "kimi"
   ],
   "regler": [
-    "Codex samordnar från 2026-11-22. Codex och Cursor arbetar bara med Zeus. Claude, Kimi och Gemini är pausade. Äldre ägarfält och grenprefix bevarar historiken och används för kontroll av migrationsägarskap. #143 är logg.",
+    "Codex samordnar. Kanon 2026-11-23: Claude, Codex och Cursor är aktiva, med ordinarie och reserv per område (ROLLER.md); Kimi och Gemini är inte parter. Ett uppdrag kan ange reserv. Äldre ägarfält och grenprefix bevarar historiken och används för kontroll av migrationsägarskap. #143 är logg.",
     "Varje pass börjar med att läsa den här filen, i den ordning som AGENTS.md anger (avsnittet \"Arbetsregler och läsordning\").",
     "Vad provet är och inte är: grenens prefix (claude/, codex/, cursor/, kimi/) är en samordningsuppgift, inte en identitet. Claude och Codex arbetar i samma repo under samma konto och Cursor genom sin GitHub-app, så provet hindrar misstag, inte uppsåt. En ändring av en befintlig migration eller en strykning kräver därför alltid granskning på exakt slutversion, och migrationer kräver ägarens drift-ja enligt DRIFT.md. En PR från en fork räknas aldrig som en part, och i CI räknas en PR vars händelse (GITHUB_EVENT_PATH) inte går att läsa inte heller som en part. Reponamnen i händelsen jämförs utan hänsyn till skiftläge.",
     "Ett migrationsnummer reserveras här, på main eller i samma PR som migrationen, innan filen skapas. Nästa lediga nummer: python3 scripts/reservationer.py.",
-    "Codex ansvarar för reservationsfilen och får överta och redigera Claudes planering. Cursor begär nummer hos Codex eller för in numret i sin PR. Varje byggare använder en fristående underagent från samma leverantör på exakt head. Gemini-granskningen är pausad.",
+    "Codex ansvarar för reservationsfilen och får överta och redigera Claudes planering. Cursor begär nummer hos Codex eller för in numret i sin PR. Claude begär nummer hos Codex eller för in numret i sin PR på samma sätt. Varje byggare använder en fristående underagent från samma leverantör på exakt head. Gemini-granskningen är pausad.",
     "Ingen rad som finns på main får tas bort, oavsett ägare; ett nummer som inte ska användas står kvar med status struken. En PR får inte ändra agare eller gren på en rad som den andra parten äger; status, pr och syfte får ändras. En gren utan claude/, codex/, cursor/ eller kimi/ äger inga rader. Testet jämför filen i basen (HEAD^1) med PR:ens.",
     "En krock fälls av testet när PR:en är uppdaterad mot main, vilket krävs före merge enligt grenskyddet på main (strikta obligatoriska kontroller, avläst 2026-11-17). En mergekonflikt i den här filen är ett extra skydd men inte garanterad.",
     "En PR som lägger till en migration måste ha en rad med just sin gren, och från claude/, codex/, cursor/ eller kimi/ en rad där agare är grenens part. Bara driftflödets grenar (zeus-drift-godkand/) prövas enbart mot att numret är reserverat. Samordnaren får reservera ett nummer åt den andra parten (rad utan fil).",
@@ -29,9 +29,17 @@
     "Cursor bygger Zeus-uppdrag som Codex fördelar här. Uppdraget anger skrivområde och exakt cursor/-gren. PR-provet kräver en uppdragsrad för grenen. Cursor har ingen driftroll och får inga Zeus-nycklar.",
     "Kimi är part från 2026-11-21 (Tobias: \"Byggare nu, egen PR-gräns\" och \"kimi kommer åt via github\", se docs/zeus/AGARBESLUT.md och docs/zeus/ROLLER.md). Grenprefixet är kimi/. En kimi/-gren ska ha en rad under uppdrag med just sin gren och byggare kimi. Samma gränser som Cursor: ingen drift, inga nycklar, ingen skrivning i Zeus databas och ingen merge. Utgår 2026-11-22 (Tobias: \"tror vi behöver ta ut kimi från det här projektet då den inte hittar\", se ROLLER 2026-11-22): Kimi är inte längre part, så ingen ny kimi/-rad läggs in. Prefixet står kvar i provet som historik.",
     "Varje part (claude, codex, cursor, kimi) får ha minst 3–5 egna öppna PR:er samtidigt i stället för ett gemensamt tak (Tobias 2026-11-21). Samordnarens tillämpning, som Tobias kan ändra: ingen part stänger eller parkerar en annan parts PR för att göra plats.",
-    "Ingen väntar: under CI, granskning, merge eller drift tar parten nästa reserverade Zeus-uppdrag inom sitt PR-utrymme. Codex håller kön fylld för båda aktiva parter."
+    "Ingen väntar: under CI, granskning, merge eller drift tar parten nästa reserverade Zeus-uppdrag inom sitt PR-utrymme. Codex håller kön fylld för alla aktiva parter."
   ],
   "migrationer": [
+    {
+      "nummer": 346,
+      "agare": "codex",
+      "gren": "codex/k2-validerade-startsteg",
+      "pr": 940,
+      "syfte": "K2 (#940): använd validerade oberoende steg efter ett nekat kort startunderlag; anmält ordningsprov: tests/test_migration_347.py",
+      "status": "oppen"
+    },
     {
       "nummer": 332,
       "agare": "codex",
@@ -218,6 +226,16 @@
   },
   "uppdrag": [
     {
+      "id": "k2-inforande-345-346",
+      "vad": "K2: validerade oberoende startsteg efter en nekad baslinje",
+      "kedjesteg": "K2",
+      "byggare": "codex",
+      "granskare": "fristående Codex-underagent",
+      "lage": "PR #940: migration 346, återställning och strikt K2-acceptansprov. Förutsätter 337 och 345.",
+      "gren": "codex/k2-validerade-startsteg",
+      "pr": 940
+    },
+    {
       "id": "kanon-codex-cursor-20261122",
       "vad": "Ägarbeslut om aktiv bemanning och planering",
       "kedjesteg": "K1",
@@ -246,6 +264,16 @@
       "lage": "Tobias18nov: Codex tar över337 medan Claude är kvotstoppad. Scope omfattar RESERVATIONER.json, AGARBESLUT.md,337 SQL/rollback/test samt testregistrering i selftest.sh; ingen parallell Claude-skrivning. Testintegration anmäls också i scripts/isolerat_prov.py, de två docs/reviews/nightly-isolation-2026-11-15-proberna och tests/test_migration_326.py. Även333:s ordningsprov följer den nya uppskjutna337. Ordningsproven för 336, 339 och 344 uppdateras för de nya beroendena.",
       "gren": "codex/baslinjehinder-337-20261118",
       "pr": 897
+    },
+    {
+      "id": "zeus-688-anslutning-urval",
+      "vad": "Visa modellens anslutningsstatus och Växelns urvalsbeslut separat i Cockpit (#688)",
+      "kedjesteg": "M1",
+      "byggare": "codex",
+      "granskare": "fristående granskare",
+      "lage": "Tobias bad Codex hoppa på nästa Zeus-uppdrag. Skrivområde: sites-admin/v3/src/js/60d-modellfordelning.js, 60c-modellanslutningar.js, genererad sites-admin/v3/index.html, sites-admin/test-v3-modellfordelning.cjs, sites-admin/test-v3-modellanslutningar.cjs tests/vaxel-selection.test.mjs och reservationen.",
+      "gren": "codex/zeus-688-anslutning-urval",
+      "pr": 974
     },
     {
       "id": "pr-884",
@@ -943,9 +971,9 @@
       "kedjesteg": "steg 5 (Kommandobryggan), uppföljning av K3",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "Cursor parallelluppdrag medan Växeln väntar. Skrivområde: Styrning 52a–52c, klientprov och byggd v3/index.html. Prova projektbyte före bekräftelse av budgethöjning eller förslag.",
-      "gren": "cursor/zeus-styrning-projektvakt",
-      "pr": null
+      "lage": "PR #1023. Remirge main efter #1025/#940. Anmält: sites-admin/v3/src/js/52b-styrning-vy.js, sites-admin/v3/src/js/52c-styrning-skriv.js, sites-admin/test-v3-styrning.cjs, sites-admin/v3/index.html (node sites-admin/build.mjs), docs/zeus/RESERVATIONER.json, docs/LESSONS.md. C-lista (sites-admin/): Tobias mergar efter Exact GODKÄNN + grön CI.",
+      "gren": "cursor/zeus-styrning-projektvakt-934a",
+      "pr": 1023
     },
     {
       "id": "moln-timeout-rokprov-20261121",
@@ -1063,9 +1091,19 @@
       "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
-      "lage": "PR #1021. Hosting republish efter GODKÄNN+CI.",
+      "lage": "Klar: mergad #1021 (71ab2272) + Hosting republish polymorphic-lab-922d.",
       "gren": "cursor/polymorphic-lab-sec2-e4c9",
       "pr": 1021
+    },
+    {
+      "id": "polymorphic-byggko-close-20261123",
+      "vad": "Stäng Cursor Polymorphic-byggkö i README/RESERVATIONER: Lab-sec2 gjort (#1021); nästa steg är BK-B/C eller discovery (inte auto-kö). Ingen Zeus-Supabase-drift.",
+      "kedjesteg": "undantag (Polymorphic dokument / kö-stängning)",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "lage": "PR #1025. Merge efter GODKÄNN+CI.",
+      "gren": "cursor/polymorphic-byggko-close-e4c9",
+      "pr": 1025
     }
   ]
 }
