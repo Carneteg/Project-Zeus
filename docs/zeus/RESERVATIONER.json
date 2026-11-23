@@ -981,17 +981,17 @@
       "kedjesteg": "M1–M3 (spår 2), följer upp #991",
       "byggare": "cursor",
       "granskare": "fristående granskare från en annan leverantör (supabase/functions/ står på C-listan)",
-      "lage": "PR #1000: M1–M3 + flödesprov + positivt M2. Merge-commit med main efter #1002. Tobias \"1000 du mergar\". Väntar deltagranskning + grön CI; Claude mergar.",
+      "lage": "Mergad #1000. L-rättningen fortsätter i vaxel-991-L-rattning-20261121 (#1008).",
       "gren": "cursor/vaxel-991-rattning-934a",
       "pr": 1000
     },
     {
       "id": "vaxel-991-L-rattning-20261121",
-      "vad": "Växeln M1–M3: slutför #1008 med felsvar, Responses-val och flödesprov i Kontrakt.",
+      "vad": "Växelns L1–L3 från efterhandsgranskningen av #991: (L1) incomplete av annat skäl än max_output_tokens ger stop_reason error och HTTP 502 (inte incomplete/200); (L2) blandade samtal med openai_responses_item låser Responses även utan verktyg; (L3) felvägen för failed anropar rejectCandidate och zeus_modellanslutning_rapport. Plus Groks L: flödesprovet körs i kontrakt.yml. Ingen publicering och ingen drift: Claude publicerar Växeln från main.",
       "kedjesteg": "M1–M3 (spår 2), uppföljning av #991",
       "byggare": "cursor",
-      "granskare": "fristående Cursor-underagent",
-      "lage": "Cursor prioritet 1. Synka main, kör Växelns flödesprov och se till att fristående Cursor-granskning och obligatorisk CI gäller samma head. Skrivområde: supabase/functions/vaxel/**, tests/vaxel* och den anmälda Kontrakt-workflowdelen.",
+      "granskare": "fristående Cursor-underagent + Gemini för C-listan",
+      "lage": "Cursor prioritet 1. PR #1008. Remerged main efter #1019 (RESERVATIONER). GODKÄNN omgranskas på ny tip. Mergas av Claude/Tobias (C-lista). Skrivområde: supabase/functions/vaxel/**, tests/vaxel* och den anmälda Kontrakt-workflowdelen.",
       "gren": "cursor/vaxel-991-l-rattning-934a",
       "pr": 1008
     },
@@ -1000,8 +1000,8 @@
       "vad": "Deno-kontrollprov och routningsdata så att klassen koda-liten har minst två valbara familjer i Växelns egna prov. Ingen SQL, ingen publicering och ingen drift.",
       "kedjesteg": "M1–M3 (spår 2)",
       "byggare": "cursor",
-      "granskare": "fristående Cursor-underagent",
-      "lage": "Cursor prioritet 2 efter #1008. #1014 är enda aktiva kandidaten. #1013 och #1015 parkeras. Skrivområde: supabase/functions/vaxel/** och tests/vaxel*. Leverera kontrollprov för minst två valbara modellfamiljer med verktyg.",
+      "granskare": "fristående Cursor-underagent + Gemini för C-listan",
+      "lage": "Cursor prioritet 2. PR #1014 enda aktiva kandidaten (#1013/#1015 stängda). Remerged main efter #1019. GODKÄNN omgranskas på ny tip. Skrivområde: supabase/functions/vaxel/** och tests/vaxel*.",
       "gren": "cursor/vaxel-koda-liten-a755",
       "pr": 1014
     },

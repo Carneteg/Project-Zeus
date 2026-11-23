@@ -41,6 +41,32 @@ Deno.test("3a: needsOpenAIResponses bara openai + Responses-modell + verktyg", (
   assert(openaiRequestUsesTools({ messages: BYGG.messages, max_tokens: 10 }));
 });
 
+Deno.test("L2: blandat samtal med openai_responses_item låser Responses även utan verktyg", () => {
+  const blandat = {
+    messages: [{
+      role: "assistant",
+      content: [
+        { type: "openai_responses_item", item: { type: "reasoning", id: "rs_1", encrypted_content: "enc" } },
+        { type: "text", text: "fortsätter" },
+      ],
+    }],
+    max_tokens: 10,
+  };
+  assert(needsOpenAIResponses("openai", "gpt-6.1-sol", blandat));
+  assert(!needsOpenAIResponses("openai", "gpt-6-luna", blandat));
+  assert(!openaiRequestUsesTools(blandat));
+});
+
+Deno.test("L1: incomplete utan max_output_tokens ger stop_reason error (inte incomplete)", () => {
+  const s = fromOpenAIResponses({
+    status: "incomplete",
+    incomplete_details: { reason: "content_filter" },
+    output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: "del" }] }],
+    usage: { input_tokens: 4, output_tokens: 1 },
+  });
+  assertEquals(s.stop_reason, "error");
+});
+
 Deno.test("3a: openAIResponsesUrl är fast openai-adress; andra leverantörer nekas", () => {
   assertEquals(openAIResponsesUrl("openai"), "https://api.openai.com/v1/responses");
   assertEquals(openAIResponsesUrl("deepseek"), null);
