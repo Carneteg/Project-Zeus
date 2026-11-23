@@ -138,16 +138,37 @@ if [ -f "$M345" ]; then
   mallantal() {
     $Q -At -d "$DB" -c "select count(*) from zeus_promptmallar where namn='projekt_baseline'"
   }
-  fore342=$(katalog "$DB")
+  fore343=$(katalog "$DB")
   antal345=$(mallantal)
   $Q -d "$DB" -f "$M345" -f "$M345" -f "$DIR/startunderlag_gapkrav_345.sql"
   test "$(mallantal)" = "$((antal345 + 1))" || fel '345 skapade inte exakt en ny mallversion'
   prov
   efter345=$(katalog "$DB")
   $Q -d "$DB" -f "$R345" -f "$R345"
-  test "$(katalog "$DB")" = "$fore342" || fel '345:s återställning ändrade katalogen'
+  test "$(katalog "$DB")" = "$fore343" || fel '345:s återställning ändrade katalogen'
   test "$(mallantal)" = "$((antal345 + 2))" || fel '345:s återställning skapade inte exakt en ny mallversion'
   $Q -d "$DB" -f "$M345" -f "$DIR/startunderlag_gapkrav_345.sql"
   test "$(katalog "$DB")" = "$efter345" || fel '345:s ominstallation ändrade katalogen'
   echo '345 OK: Mingles gapsteg, oförändrade 332-prov, idempotens och återställning'
+fi
+
+if [ -n "${3:-}" ]; then
+  M337="$REPO/supabase/migrations/337_baslinjehinder_arende.sql"
+  if [ ! -f "$M337" ]; then
+    fel '346: gemensamt K2-prov väntar på migration 337'
+  else
+    R346="$REPO/supabase/rollback/346_validerade_startsteg.sql"
+    $Q -1 -d "$DB" -f "$M337"
+    fore344=$(katalog "$DB")
+    $Q -d "$DB" -f "$3" -f "$3"
+    test "$($Q -At -d "$DB" -c "select count(*) filter (where ok is true) || '/' || count(*) from public.zeus_selftest_k2_346()")" = 1/1 || fel '346:s självtest misslyckades'
+    $Q -d "$DB" -c "set zeus.prov_krav_autonomi='1'" -f "$DIR/k2_acceptans_345_337.sql"
+    efter346=$(katalog "$DB")
+    $Q -d "$DB" -f "$R346" -f "$R346"
+    test "$(katalog "$DB")" = "$fore344" || fel '346:s återställning ändrade katalogen'
+    $Q -d "$DB" -f "$3"
+    test "$(katalog "$DB")" = "$efter346" || fel '346:s ominstallation ändrade katalogen'
+    test "$($Q -At -d "$DB" -c "select count(*) filter (where ok is true) || '/' || count(*) from public.zeus_selftest_k2_346()")" = 1/1 || fel '346:s självtest misslyckades'
+    $Q -d "$DB" -c "set zeus.prov_krav_autonomi='1'" -f "$DIR/k2_acceptans_345_337.sql"
+  fi
 fi

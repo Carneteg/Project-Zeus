@@ -18,7 +18,8 @@ MVP byggs **inte** i Hercules.
 ## Läge
 
 - **P1–P13 + Demo Lab + N1–N4** (#917) + **G1/G2/G3-scaffold** (#926) på main
-- **G2 harden/discovery/UI** (#930–#932) + **master guide** (#933) + **guide-align + padel-E2E** (#936) + **Gatekeeper** (#941/#944/#945/#952) + **DeltaPatchBox CLARIFYING** (#948) + **Lens `/ws`** (#946) + **Surreal** (#949) + **PolicyEngine** (#953) + **X-Ray telemetry** (#954) + **launcher** (#956) + **Pulse-wire** (#955) + **Pulse-transition** (#959) + **XRay-outbox** (#958) + **Confirm-pulse** (#964) + **Client-facades** (#962) + **Vault-harden** (#968) + **Guide-vite** (#972) + **E2E-launcher** (#977) + **Drift-guard** (#970) + **Guide-tsconfig** (#982) + **Fabric-ssrf** (#984) + **Webhook-hmac** (#987) på main; öppet: Fabric-dns-pin (#989). Stängda supersedade: #981/#980/#967/#985
+- **G2 harden → Hosting-sec** (#930–#1021) på main (inkl. Fabric-dns-pin #989, Lab-sec #1011/#1018/#1021). Stängda supersedade: #981/#980/#967/#985
+- **Cursor-byggkö (kod utan BK-B/C):** klar. Nästa produktsteg kräver Tobias ja (BK-B publik URL, BK-C betalning/LLM-nyckel, eller discovery/partners)
 - **G1:** PCS-Public 0.1, replay, JCS, cost ledger, sessions, graph-store adapter, AT/ST-harness (22 pass) — `reports/G1-exit-2026-11-20.md`
 - **Hosted:** `npm run start:hosted` (`POLY_DURABLE=memory` för process-CAS); första publika publicering = BK-B
 - **G2:** `npm run g2:dogfood` — `reports/G2-dogfood-2026-11-20.md`
@@ -66,9 +67,11 @@ Efter varje avslutat steg (grön CI + merge när mandat finns) startar Cursor **
 | Fabric-ssrf | Live fabric fetch SSRF gate + smoke | gjort (#984) |
 | Lab-sec | Hosting security notes: body cap, vault example, Cursor mint auth, session TTL/cap | gjort (#1011) |
 | Offers-auth | GET `/offers` requireSession (Hosting security note) | gjort (#1018) |
-| Lab-sec2 | Guide vault sample scrub; session↔Cursor viewer bind; per-session action rate | pågår |
+| Lab-sec2 | Guide vault sample scrub; session↔Cursor viewer bind; per-session action rate | gjort (#1021) |
 | Webhook-hmac | AT-18 inbound webhook HMAC + replay gate | gjort (#987) |
 | Fabric-dns-pin | Pin live fabric TCP to resolved IP (Host/SNI kept) | gjort (#989) |
+
+**Nästa (inte auto-kö — Tobias grind):** G3 riktig betalning (BK-C); keyed LLM (BK-C); första publika produkt-URL om privat Hosting inte räcker (BK-B); discovery beachhead / design partners (produkt, inte mer Demo Lab-kod).
 
 ## Kör lokalt
 
