@@ -1726,7 +1726,8 @@ _GITHUB_SCOUTING_PREFIX = "[TEXTLÄGE] [IDÉBEVAKNING] [GITHUB] "
 _GITHUB_SCOUTING_REPORT = (
     "For daily GitHub scouting, classify each reported internal improvement in the final "
     "summary on its own line: zeus_formaga | source URL | what was observed and how it "
-    "could improve Zeus. This line is a recommendation to review, with no idea_submit "
+    "could improve Zeus. In this scheduled task, the final report line is the handoff for "
+    "learning/component review. It requires no idea_submit "
     "or claim that an idea was saved. If no business idea qualifies, state 'Inga idéer' "
     "and explain which sources were checked and why the candidates failed the criteria. "
     "A source you could not access is a limitation and is not proof of a completed search. "
@@ -1945,11 +1946,13 @@ def verify_completion(goal, summary, history, task_state, external_evidence=None
             "does change state."
             + (
                 " " + _GITHUB_SCOUTING_REPORT
-                + " A sourced zeus_formaga report line satisfies the classification "
-                "requirement without a saved business idea or a separate tool call. "
+                +  " A sourced zeus_formaga report line satisfies the "
+                "classification and review-handoff requirements without a saved business idea "
+                "or a separate tool call. "
                 "The observations and source checks must be supported by recorded evidence. "
                 "If that evidence supports a reasoned 'Inga idéer' result, accept it as "
-                "a valid scouting outcome even when there is no internal recommendation. "
+                "a valid scouting outcome when the evidence does not identify a concrete internal "
+                "recommendation. A missing label does not, by itself, establish that there was an internal finding. "
                 "Require tool evidence for any claimed business-idea submission."
                 if goal.startswith(_GITHUB_SCOUTING_PREFIX) else ""
             )

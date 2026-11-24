@@ -1110,9 +1110,9 @@
       "byggare": "codex",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "I kö från 2026-11-23 (Claude fyllde kön på Tobias påpekande). Ta uppdraget, skriv överlämningsfil i docs/zeus/overlamning/ (mappen skapas av #1027; skapa den annars) och öppna PR från grenen. Skrivområde: verifieringen av spaningen i desktop_agent_v1_2.py (sök zeus_formaga) och dess prov; ett prov återger de nekade svaren 21–23/11 och visar att de nu godkänns. Ändras en databasregel: migration enligt reservationsregeln.",
+      "lage": "PR #1053. Rapportformat och verifiering för daglig GitHub-spaning. Exakt granskning, CI och två godkända ordinarie morgonpass återstår.",
       "gren": "codex/spaning-verifierare",
-      "pr": null
+      "pr": 1053
     },
     {
       "id": "polymorphic-lab-sec-20261122",

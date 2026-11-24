@@ -46,7 +46,11 @@ class VerdictTest(unittest.TestCase):
         self.assertIn("exactly VERIFIED or FAILED", client.messages.create.call_args.kwargs["system"])
 
     def test_daglig_githubspaning_har_samma_rapportformat_i_bada_prompterna(self):
-        goal = "[TEXTLÄGE] [IDÉBEVAKNING] [GITHUB] Gå igenom GitHub"
+        goal = (
+            "[TEXTLÄGE] [IDÉBEVAKNING] [GITHUB] Gå igenom GitHub Trending och sök-API:t. "
+            "Lägg varje kvalificerad affärsidé med idea_submit. Om fyndet i stället kan förbättra "
+            "Zeus, sätt zeus_formaga och skicka det till lärande-/komponentgranskning."
+        )
         client = mock.Mock()
         client.messages.create.return_value = SimpleNamespace(content=[
             SimpleNamespace(type="text", text="VERIFIED")])
@@ -56,14 +60,20 @@ class VerdictTest(unittest.TestCase):
             producer = client.messages.create.call_args.kwargs["system"]
             self.assertIn("zeus_formaga | source URL", producer[-1]["text"])
             for report in (
-                "zeus_formaga | https://github.com/a/b | En snabbare metod för rapporter.",
-                "Inga idéer. GitHub Trending granskades. Inga belägg för efterfrågan.",
+                # Sammandrag av 21 november: ett internt UI-fynd avvisades av idea_submit.
+                "zeus_formaga | https://github.com/heydamir/unslop | Metod för intern UI-granskning.",
+                # Sammandrag av 22 november: inga externa fynd med tillräckliga belägg.
+                "Inga idéer. GitHub Trending och sök-API:t granskades. Belägg för efterfrågan saknas.",
+                # Sammandrag av 23 november: ett möjligt internt ramverk behöver egen rad.
+                "Inga idéer. zeus_formaga | https://github.com/obra/superpowers | Utvärdera arbetsflöden.",
             ):
                 with self.subTest(report=report):
                     agent.verify_completion(goal, report, [], {})
                     request = client.messages.create.call_args.kwargs
                     self.assertIn(producer[-1]["text"], request["system"])
                     self.assertIn("must be supported by recorded evidence", request["system"])
+                    self.assertIn("classification and review-handoff requirements", request["system"])
+                    self.assertIn(goal, request["messages"][0]["content"])
                     self.assertIn(report, request["messages"][0]["content"])
 
             agent.verify_completion("[TEXTLÄGE] [IDÉBEVAKNING] Leta idéer", "rapport", [], {})
