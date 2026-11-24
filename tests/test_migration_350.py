@@ -67,10 +67,14 @@ class Migration350(unittest.TestCase):
         """Spärrens text fanns bara i 237, 240 och 332 (350 bär den vidare); den som kastar den är 332:s byggplansgrind."""
         med = sorted(p.name for p in (ROOT / "supabase/migrations").glob("[0-9][0-9][0-9]_*.sql")
                      if "svarat Proceed på projektets baslinje" in p.read_text(encoding="utf-8"))
-        self.assertEqual(med, ["237_projektimport.sql", "240_bygg_importerat_repo.sql", "332_kort_startunderlag.sql", MIG_NAMN])
+        # 352 bär 350:s självtest vidare (källvakten för zeus_underlag_finns) och därmed texten.
+        self.assertEqual(med, ["237_projektimport.sql", "240_bygg_importerat_repo.sql", "332_kort_startunderlag.sql", MIG_NAMN,
+                               "352_underlag_godkand_ide.sql"])
         self.assertEqual(senaste("zeus_byggplan_baslinje_guard"), ["237_projektimport.sql", "332_kort_startunderlag.sql", MIG_NAMN])
         self.assertEqual(senaste("zeus_projekt_baslinje_godkand"), ["237_projektimport.sql", MIG_NAMN])
-        self.assertEqual(senaste("zeus_underlag_finns"), ["237_projektimport.sql", MIG_NAMN])
+        # 352 (underlag från godkänd idé) ersätter 350:s zeus_underlag_finns med idégrenen; 350:s källa står i 352:s
+        # återställning och i tests/test_migration_352.py.
+        self.assertEqual(senaste("zeus_underlag_finns"), ["237_projektimport.sql", MIG_NAMN, "352_underlag_godkand_ide.sql"])
         self.assertIn("raise exception '%s';" % SPARR, block(M332, "zeus_byggplan_baslinje_guard"))
         self.assertIn("raise exception '%s';" % SPARR, block(ATER, "zeus_byggplan_baslinje_guard"))
         # 343:s sandlåda och pekaren: bara utanför API:t.
@@ -199,14 +203,12 @@ class Migration350(unittest.TestCase):
             self.assertTrue(listor, f)
             for lista in listor:
                 nr = re.findall(r"\d{3}", lista)
-                self.assertIn("350", nr, (f, lista))
-                self.assertTrue(all(x > "350" for x in nr[nr.index("350") + 1:]), (f, lista))
+                self.assertEqual([n for n in nr if n <= "350"][-1], "350", (f, lista))
         # Den äldre proben installerar aldrig 341 och 343 och därför inte heller 350.
         legacy = (ROOT / "docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py").read_text(encoding="utf-8")
         self.assertIn("if number == 350:", legacy)
         bas = [f for f in ip.bas_ordning(str(ROOT), 999) if f]
-        self.assertIn("supabase/migrations/" + MIG_NAMN, bas)
-        self.assertTrue(all(x.rsplit("/", 1)[-1][:3] > "350" for x in bas[bas.index("supabase/migrations/" + MIG_NAMN) + 1:]), bas[-3:])
+        self.assertEqual([f for f in bas if f <= "supabase/migrations/350_~"][-1], "supabase/migrations/" + MIG_NAMN)
         bas350 = [f for f in ip.bas_ordning(str(ROOT), 350) if f]
         self.assertIn("supabase/migrations/343_rokprov_natt.sql", bas350)
         self.assertNotIn("supabase/migrations/" + MIG_NAMN, bas350)
