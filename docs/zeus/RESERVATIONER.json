@@ -33,6 +33,14 @@
   ],
   "migrationer": [
     {
+      "nummer": 358,
+      "agare": "codex",
+      "gren": "codex/rokprov-lagevy",
+      "pr": null,
+      "syfte": "K4: rökprovets sandlåda ska inte visas i baslinjestationen. Delade filer: STATUS, självtestkedjan och scripts/isolerat_prov.py. Driftlik regression körs med basen i tests/db/underlag_ide_352.sh.",
+      "status": "reserverad"
+    },
+    {
       "nummer": 346,
       "agare": "codex",
       "gren": "codex/k2-validerade-startsteg",
@@ -1075,10 +1083,10 @@
       "id": "rokprov-lagevy-20261122",
       "vad": "Uppföljning av M i granskningen av 350 (#1010): zeus_projektens_lage (313, ändrad i 339) ska inte visa rökprovets sandlåda i stationen baslinje när zeus_rokprov_utan_baslinje_350 gäller; se också 265:s direkta läsning av zeus_projekt_forstaelse (L).",
       "kedjesteg": "K4 (rökprovet för bygget)",
-      "byggare": "claude",
-      "granskare": "egen underagent (samma leverantör) + Gemini för C-listan",
-      "lage": "Pausad i väntan på Codex övertagande. Köat 2026-11-22 efter granskningen av 350. Kräver eget migrationsnummer och DRIFT_JA.",
-      "gren": "claude/rokprov-lagevy",
+      "byggare": "codex",
+      "granskare": "fristående Codex-underagent",
+      "lage": "Tobias godkände bygget 2026-11-24. Codex tog över. Migration 358, återställning och riktat databasprov på egen gren.",
+      "gren": "codex/rokprov-lagevy",
       "pr": null
     },
     {
