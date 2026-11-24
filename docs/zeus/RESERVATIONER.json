@@ -36,9 +36,9 @@
       "nummer": 358,
       "agare": "codex",
       "gren": "codex/rokprov-lagevy",
-      "pr": null,
-      "syfte": "K4: rökprovets sandlåda ska inte visas i baslinjestationen. Delade filer: STATUS, självtestkedjan och scripts/isolerat_prov.py. Driftlik regression körs med basen i tests/db/underlag_ide_352.sh.",
-      "status": "reserverad"
+      "pr": 1056,
+      "syfte": "K4: rökprovets sandlåda ska inte visas i baslinjestationen. Delade filer: STATUS, självtestkedjan och scripts/isolerat_prov.py. Driftlik regression körs med basen i tests/db/underlag_ide_352.sh. Nattprobernas ordning uppdateras.",
+      "status": "oppen"
     },
     {
       "nummer": 346,
@@ -1087,7 +1087,7 @@
       "granskare": "fristående Codex-underagent",
       "lage": "Tobias godkände bygget 2026-11-24. Codex tog över. Migration 358, återställning och riktat databasprov på egen gren.",
       "gren": "codex/rokprov-lagevy",
-      "pr": null
+      "pr": 1056
     },
     {
       "id": "underlag-ide-352-20261124",

@@ -25,14 +25,16 @@ create or replace function public.zeus_selftest_rokprov_lagevy_358()
 returns table(test text, ok boolean, detalj text)
 language sql stable set search_path = public as $$
   select 'rökprovets sandlåda syns utan baslinjestation',
-         coalesce(r.rad->>'station' <> 'baslinje', false),
-         coalesce(r.rad->>'station', 'sandlådan saknas i projektläget')
+         zeus_rokprov_utan_baslinje_350(s.id) is true and coalesce(r.rad->>'station' <> 'baslinje', false),
+         case
+           when zeus_rokprov_utan_baslinje_350(s.id) is not true then '350:s undantag gäller inte sandlådan'
+           else coalesce(r.rad->>'station', 'sandlådan saknas i projektläget')
+         end
     from (select zeus_rokprov_projekt() as id) s
     left join lateral (
       select e as rad from jsonb_array_elements(zeus_projektens_lage()) e
        where e->>'project_id' = s.id::text
     ) r on true
-   where zeus_rokprov_utan_baslinje_350(s.id)
   union all
   select 'projektläget läser den gemensamma baslinjegrinden',
          position('if not zeus_projekt_baslinje_godkand(bp.id) then' in p.prosrc) > 0,
