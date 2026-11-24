@@ -36,7 +36,7 @@ Data läses ur vyer och tabeller som Kommandobryggan redan läser. Ny databaskod
 ## 3b. Fliken Roadmap och byggare (Tobias 2026-11-24: "det vore bra om vi kunde ha en flik i kommandobryggan om vad som är på road map och vad som byggs av respektive ai modell, likt den designen jag skickade innan")
 
 Byggd som referensbilderna: ett kort per byggare med vad den bygger nu.
-- **Ett kort per byggare:** Claude, Codex och Cursor (från `docs/zeus/RESERVATIONER.json`, fältet `uppdrag`: `byggare`, `vad`, `lage`, `pr`, `gren`) och Zeus egna modeller (byggordrar och molnkörningar per leverantör, från databasen). Kortet visar etikett med antal pågående, de tre aktuella uppdragen med PR-nummer och läge (bygger, granskas, väntar CI, väntar Tobias), samt reserv.
+- **Ett kort per byggare:** Claude, Codex och Cursor (från `docs/zeus/RESERVATIONER.json`, fältet `uppdrag`: `byggare`, `vad`, `lage`, `pr`, `gren`) och Zeus egna modeller (byggordrar och molnkörningar per leverantör, från databasen). Kortet visar etikett med antal pågående, de tre aktuella uppdragen (ordning: väntar på Tobias, granskas, bygger, köad; inom samma läge i filens ordning) med PR-nummer och läge (bygger, granskas, väntar CI, väntar Tobias), samt reserv.
 - **Roadmap i tre kolumner:** Nu, Nästa, Senare. Källa: befintlig rutt `zeus/roadmap` och uppdragsraderna utan PR. Varje rad visar ägare och kedjesteg (K1–K8, M1–M8).
 - **Behöver dig:** det i roadmapen som väntar på Tobias (drift-ja, merge-ja på C-listan, beslut).
 - **Senaste:** mergade PR:er och driftsättningar med tid och vem som byggde.
@@ -53,7 +53,7 @@ I `sites-admin/v3/src/js/60b-cockpit-atgarder.js`:
 ## 5. Full bredd på dator (Tobias 2026-11-24: "designen ... mobil anpassad på flera sidor ... det gör det svårläst")
 
 `sites-admin/v3/src/css/07-forenklad.css` rad 27 begränsar `.innehall` till 1020 px på alla sidor (840 px för inställningar, rad 32). På en bred skärm blir innehållet en smal kolumn med liten text.
-- Ta bort taket på 1020 px. Innehållet använder skärmens bredd upp till cirka 1800 px, med kort i flera kolumner.
+- Ersätt taket på 1020 px med `max-width: 1800px` på `.innehall` (även raden för inställningar). Innehållet använder skärmens bredd upp till 1800 px, med kort i flera kolumner.
 - Grundtexten är minst 15 px. Etiketter är minst 12 px.
 - Mobilregler (`@media (max-width: …)`) får finnas kvar för smala skärmar, men styr inte layouten på dator.
 

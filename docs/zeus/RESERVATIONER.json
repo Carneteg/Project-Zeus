@@ -1155,7 +1155,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "Köad 2026-11-24 på Tobias \"kör\". Claude mergar efter GODKÄNN och grön CI (sites-admin är inte C-lista).",
+      "lage": "Köad 2026-11-24 på Tobias \"kör\". sites-admin/ är C-lista (scripts/auto_merge.py): Tobias mergar efter GODKÄNN och grön CI, om han inte säger \"NNN du mergar\".",
       "gren": "cursor/kommandobryggan-flikar",
       "pr": null
     },
