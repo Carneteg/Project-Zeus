@@ -1,5 +1,18 @@
 # Ägarbeslut
 
+## 2026-11-24: drift-ja för 355
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 15:20 | "ja 355, 20 du mergar" | Drift-ja för migration 355 (självtesternas fixturer oberoende av platstaket, 343 fall 9), bundet till SQL-filens sha256 `491d97bba8aa30168a88873aa58a2a5e25e7d0d1ab45000d8ea798fb89a2844f` och återställningens `0d8de9c987a4b94382746fc3f1231e7989da17a0b0c261b4378938275ebb9d89`, infört i `supabase/migrations/DRIFT_JA.json`. Merge-ja till Claude för Polymorphic #20 (eget repo), inte för #1048. | – |
+| 15:30 | "21 du mergar", "Billing löst", "1048 du mergar" | Merge-ja till Claude för Polymorphic #21 och för [#1048](https://github.com/Carneteg/Project-Zeus/pull/1048) (C-listan), efter GODKÄNN på exakt head och grön CI. Tobias höjde Actions-budgeten på kontot; Actions går igen från cirka 16:06 CET. | – |
+
+## 2026-11-24: drift av 352
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 07:50 | "ja 352 - du mergar och drift ja" | Drift-ja för migration 352, bundet till SQL-filens sha256 `090eaeb99bd6153d3ae45ff6233371e6750fa194bf9b0b71bfa1a2b9d7b441a8` och återställningens `ecb6821cde7b5adfe23cd5a1e33b48b72c3d68927a35e56d951f7ebb70c86a06`, infört i `supabase/migrations/DRIFT_JA.json`. Merge-ja för [#1041](https://github.com/Carneteg/Project-Zeus/pull/1041) (C-lista). | – |
+
 ## 2026-11-23 kväll: merge, drift och leveranstestet Elpriskollen
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
