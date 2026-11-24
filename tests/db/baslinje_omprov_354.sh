@@ -11,7 +11,8 @@
 # 4. Torrkörningens mönster (begin, filen, självtestet två gånger, rollback): 8/8 två gånger, ingenting kvar.
 # 5. 354 två gånger: samma avtryck, självtestet 8/8 och 337:s, 332:s och 346:s självtester gröna.
 # 6. Det driftlika provet: ett nytt försök en gång på det tidigare jat, ingen ny fråga, nekat försök blir ärende hos
-#    Claude med felen, inget tredje försök, Proceed ges inte; ett projekt utan ja får sin första fråga som förut.
+#    Claude med felen, inget tredje försök, en andra ändring av mall eller grind ger inget nytt försök på samma ja,
+#    Proceed ges inte; ett projekt utan ja får sin första fråga som förut.
 # 7. Mutationer: varje försvagad del fångas av självtestet eller av det driftlika provet.
 # Nattpasset (322): sviten är med och grön.
 # 8. Återställningen ger före-lägets källor och schema (omprovens logg står kvar som historik) och driftens fel igen,
@@ -40,7 +41,7 @@ P='aaaaaaaa-0354-4000-8000-000000000001'
 K='aaaaaaaa-0354-4000-8000-000000000003'
 # md5(prosrc) före 354, samma som i drift 2026-11-24 (läst med SELECT).
 FORE_K='da9cd8e61a0404d028f9f06113eb591d 116390ea4e2dab19a0fc4cbafb8c9105 88154f0a44b31fbcc5b9cd9a688ce537 25a5bab0da74ed5170f685f847613fc6 1de5daae4ee15a998cc5db687a7e24e7'
-EFTER_K='4b0a9aabf928a1161c8d0e9ba9461b2f e58acf6e02eb1ee0756b806c172ceedf 6d2ccbe521a03519eb9cfe5c20660c02 6b312a0e61439674674205b63b9d9475 9af7989f6cae6307e4a852b28b0b2ee4'
+EFTER_K='929f0f241eb1a8bb71ec89f63a714041 e58acf6e02eb1ee0756b806c172ceedf 6d2ccbe521a03519eb9cfe5c20660c02 6b312a0e61439674674205b63b9d9475 9af7989f6cae6307e4a852b28b0b2ee4'
 kallor() { $Q -At -d "$1" -c "select string_agg(coalesce((select md5(prosrc) from pg_proc where oid = to_regprocedure(s)), 'saknas'), ' ' order by o)
   from unnest(array['zeus_projektanalys_ur_uppdrag()', 'zeus_baslinjehinder_arende_337(uuid)', 'zeus_baslinjehinder_svep_270()',
                     'zeus_projektens_lage()', 'zeus_selftest_baslinjehinder_337()']) with ordinality u(s, o)"; }
@@ -211,7 +212,7 @@ echo "354 OK: 354 två gånger (samma avtryck, bara de fem ändrade funktionerna
 
 # ---------------------------------------------------------------- 6. det driftlika provet
 # Skriver en rad per kontroll: "repro <namn> ok" eller "repro <namn> FEL <detalj>".
-REPRO=6
+REPRO=7
 repro() {
   svep "$1"
   $Q -At -d "$1" <<SQL 2>&1 | grep '^repro ' || true
@@ -259,6 +260,19 @@ SQL
 select 'repro inget_tredje ' || case when (select not behovs and begaran = 3 from zeus_projekt_underlag_ko where project_id = '$P')
    and not exists (select 1 from zeus_agarbeslut where project_id = '$P' and status = 'vantar')
    and (select count(*) from zeus_baslinje_omprov_354 where project_id = '$P') = 1 then 'ok' else 'FEL' end;
+-- En andra ändring av mall eller grind (ny signatur) ger inget nytt försök på samma ja.
+update zeus_baslinjehinder_arenden_337 set kallsignatur = md5('före nästa grind') where project_id = '$P';
+SQL
+  svep "$1"; svep "$1"
+  $Q -At -d "$1" <<SQL 2>&1 | grep '^repro ' || true
+select 'repro samma_ja ' || case when (select status from zeus_baslinjehinder_arenden_337 where project_id = '$P') = 'redo_for_omprov'
+   and (select not behovs and begaran = 3 from zeus_projekt_underlag_ko where project_id = '$P')
+   and (select count(*) from zeus_baslinje_omprov_354 where project_id = '$P') = 1
+   and not exists (select 1 from zeus_agarbeslut where project_id = '$P' and status = 'vantar')
+   -- Svepet frågar efter jat; loggens nyckel (projekt, ja) är bara en sista spärr och får inte behövas.
+   and not exists (select 1 from agent_events where event_type = 'baslinje_omprov_354_fel')
+   and not exists (select 1 from zeus_arende where project_id = '$P' and kalla = 'baslinje_omprov') then 'ok'
+  else 'FEL ' || coalesce((select behovs || '/' || begaran from zeus_projekt_underlag_ko where project_id = '$P'), '?') end;
 select 'repro proceed ' || case when not zeus_projekt_baslinje_godkand('$P')
    and not exists (select 1 from zeus_malprofil where project_id = '$P') then 'ok' else 'FEL' end;
 SQL
@@ -269,7 +283,7 @@ slang "${DB}_repro"
 n=$(printf '%s\n' "$ut" | grep -c ' ok$' || true)
 [ "$n" = "$REPRO" ] || fel "det driftlika provet: $ut"
 test "$(avtryck "$DB")" = "$EFTER" || fel 'det driftlika provet lämnade något kvar i mallen'
-echo "354 OK: det driftlika provet $n/$REPRO (ett nytt försök en gång på det tidigare jat, ingen ny fråga; nekat försök blir ärende hos Claude med felen och syns i projektläget; inget tredje försök; Proceed ges inte; projektet utan ja får sin första fråga som förut)"
+echo "354 OK: det driftlika provet $n/$REPRO (ett nytt försök en gång på det tidigare jat, ingen ny fråga; nekat försök blir ärende hos Claude med felen och syns i projektläget; inget tredje försök, inte heller efter en andra ändring av mall eller grind; Proceed ges inte; projektet utan ja får sin första fråga som förut)"
 
 # ---------------------------------------------------------------- 7. mutationer
 # $1 funktionen, $2 gammal text, $3 ny text, $4 del som ska bli röd (eller 'repro'), $5 namn. Allt rullas tillbaka.
@@ -306,6 +320,7 @@ mutera 'zeus_baslinje_omprov_354(uuid)' "interval '12 hours'" "interval '100 hou
 mutera 'zeus_baslinje_omprov_354(uuid)' "if o.status = 'bestalld' and o.bestalld_at" "if false and o.bestalld_at" 7 'tystnad när försöket inte körs'
 mutera 'zeus_baslinjehinder_svep_270()' 'perform zeus_baslinje_omprov_svep_354();' 'null;' repro 'svepet utan omprovet'
 mutera 'zeus_baslinje_omprov_svep_354()' "select project_id from zeus_baslinjehinder_arenden_337 where status = 'redo_for_omprov'" "select project_id from zeus_baslinjehinder_arenden_337 where false" repro 'omprovssvepet utan redo_for_omprov'
+mutera 'zeus_baslinje_omprov_354(uuid)' "where r.project_id = p and r.agarsvar_id = b.id) then" "where false) then" repro 'nytt försök på samma ja efter en andra ändring av mall eller grind'
 mutera 'zeus_projektens_lage()' "v_nasta := 'Tekniskt ärende hos Claude';" "v_nasta := 'Tekniskt ärende hos Codex';" repro 'projektläget säger Codex'
 
 # ---------------------------------------------------------------- nattpasset (322): sviten är med och grön

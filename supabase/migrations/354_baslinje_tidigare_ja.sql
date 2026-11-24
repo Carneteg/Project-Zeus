@@ -23,7 +23,8 @@
 --      filter) och de avsnitt delrapporten sparade; ägarens fråga blir inaktuell som förut, med texten "hos Claude".
 --      Tabellen zeus_baslinjehinder_arenden_337 godtar ansvarig claude (standard claude).
 --   4. zeus_baslinje_omprov_354 och tabellen zeus_baslinje_omprov_354: ett ärende i redo_for_omprov (mall eller grind
---      ändrad sedan försöket) med ägarens verkställda ja ger exakt ett nytt försök per ja och nekat uppdrag, på samma
+--      ändrad sedan försöket) med ägarens verkställda ja ger exakt ett nytt försök per ja (unikt på projekt och ja;
+--      en senare ändring av mall eller grind ger inget nytt betalt försök på samma ja), på samma
 --      väg som zeus_projektanalys_igen (237): underlaget begärs igen. Ingen ny ägarfråga. Följer upp: sparad rapport,
 --      nytt nekat försök (ärendet hos Claude) eller inget försök inom 12 timmar (eget ärende hos Claude).
 --   5. zeus_baslinjehinder_svep_270 (stoppvakten var tionde minut) kör omprovssvepet efter frågesvepet; ett fel blir
@@ -37,7 +38,7 @@ do $kalla354$
 declare r record;
 begin
   for r in select * from (values
-      ('public.zeus_projektanalys_ur_uppdrag()', array['da9cd8e61a0404d028f9f06113eb591d','4b0a9aabf928a1161c8d0e9ba9461b2f'], true),
+      ('public.zeus_projektanalys_ur_uppdrag()', array['da9cd8e61a0404d028f9f06113eb591d','929f0f241eb1a8bb71ec89f63a714041'], true),
       ('public.zeus_baslinjehinder_arende_337(uuid)', array['116390ea4e2dab19a0fc4cbafb8c9105','e58acf6e02eb1ee0756b806c172ceedf'], false),
       ('public.zeus_baslinjehinder_svep_270()', array['88154f0a44b31fbcc5b9cd9a688ce537','6d2ccbe521a03519eb9cfe5c20660c02'], true),
       ('public.zeus_projektens_lage()', array['25a5bab0da74ed5170f685f847613fc6','6b312a0e61439674674205b63b9d9475'], true),
@@ -70,9 +71,9 @@ begin
       ('public.zeus_gap_agarsteg_354(jsonb)', '2d67879536c8053ccabbcc35ec403bca'),
       ('public.zeus_gap_agarsteg_rattningar_354(jsonb)', '9b90833ffa270325fbd4b419ec21be7d'),
       ('public.zeus_baslinje_rattat_arende_354(uuid,uuid,text[])', '6abc785491ebafadcd2a16a2c1025554'),
-      ('public.zeus_baslinje_omprov_354(uuid)', '06d6f4cf6cad2ff00bc0e3e54343c1f1'),
+      ('public.zeus_baslinje_omprov_354(uuid)', '3ded9119fc97508e860474d2ce47430f'),
       ('public.zeus_baslinje_omprov_svep_354()', '1fa377a63f9a302b52fd0b8c05267f85'),
-      ('public.zeus_selftest_baslinje_omprov_354()', '42896cdb60434697c202ebbd7142e3d2')
+      ('public.zeus_selftest_baslinje_omprov_354()', 'd6fc89b90a3b27374b1eed2ad5dfd507')
     ) v(sig, efter) loop
     if to_regprocedure(r.sig) is not null and not exists (
          select 1 from pg_catalog.pg_proc p where p.oid = to_regprocedure(r.sig) and md5(p.prosrc) = r.efter
@@ -85,6 +86,10 @@ begin
          where attrelid = to_regclass('public.zeus_baslinje_omprov_354') and attnum > 0 and not attisdropped)
          is distinct from array['project_id','agarsvar_id','fore_task_id','begaran','status','task_id','analys_id',
                                 'bestalld_at','uppdaterad_at']
+       or (select array_agg(a.attname::text order by a.attname) from pg_index i
+             join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any (i.indkey)
+            where i.indrelid = to_regclass('public.zeus_baslinje_omprov_354') and i.indisprimary)
+          is distinct from array['agarsvar_id','project_id']
        or not exists (select 1 from pg_class where oid = to_regclass('public.zeus_baslinje_omprov_354') and relrowsecurity
                       and pg_get_userbyid(relowner) = 'postgres')
        or exists (select 1 from (values ('anon'), ('authenticated'), ('service_role')) x(n)
@@ -105,7 +110,7 @@ update public.zeus_arende
        nasta_atgard = 'Claude följer upp: Tobias tidigare ja gäller (354). Ett nytt försök beställs en gång när mallen eller grinden har ändrats; annars utreder Claude felen.'
  where kalla = 'baslinjehinder' and status in ('oppen', 'pagar') and ansvarig <> 'claude';
 
--- ---------------------------------------------------------------- omprovens logg
+-- ---------------------------------------------------------------- omprovens logg (ett försök per projekt och ja)
 create table if not exists public.zeus_baslinje_omprov_354(
   project_id uuid not null references board_projects(id),
   agarsvar_id uuid not null references zeus_agarbeslut(id),
@@ -116,7 +121,7 @@ create table if not exists public.zeus_baslinje_omprov_354(
   analys_id uuid,
   bestalld_at timestamptz not null default clock_timestamp(),
   uppdaterad_at timestamptz not null default clock_timestamp(),
-  primary key (project_id, agarsvar_id, fore_task_id)
+  primary key (project_id, agarsvar_id)
 );
 alter table public.zeus_baslinje_omprov_354 enable row level security;
 revoke all on public.zeus_baslinje_omprov_354 from public, anon, authenticated, service_role;
@@ -175,7 +180,7 @@ declare
   next_body text;
 begin
   select prosrc into strict body from pg_proc where oid = fn;
-  if md5(body) = '4b0a9aabf928a1161c8d0e9ba9461b2f' then return; end if;
+  if md5(body) = '929f0f241eb1a8bb71ec89f63a714041' then return; end if;
   next_body := replace(body, $a$  v_fel text[] := array[]::text[];
 begin$a$, $b$  v_fel text[] := array[]::text[];
   v_rattat text[] := array[]::text[];  -- 354
@@ -196,7 +201,15 @@ begin$b$);
     if cardinality(v_rattat)>0 then
       perform zeus_baslinje_rattat_arende_354(p, new.id, v_rattat);
     end if;$b$);
-  if md5(next_body) is distinct from '4b0a9aabf928a1161c8d0e9ba9461b2f' then
+  -- 354: rättningen syns också när svaret ändå nekas (spårbarhet).
+  next_body := replace(next_body, $a$                    else '{}'::jsonb end);
+  end;
+  return null;$a$,
+    $b$                    else '{}'::jsonb end
+            || case when cardinality(v_rattat)>0 then jsonb_build_object('rattat_354', to_jsonb(v_rattat)) else '{}'::jsonb end);  -- 354
+  end;
+  return null;$b$);
+  if md5(next_body) is distinct from '929f0f241eb1a8bb71ec89f63a714041' then
     raise exception 'zeus_spärr: 354: oväntad rapportgrind efter ändring (%)', md5(next_body);
   end if;
   execute replace(pg_get_functiondef(fn), body, next_body);
@@ -280,7 +293,7 @@ begin
 end $$;
 revoke all on function public.zeus_baslinjehinder_arende_337(uuid) from public,anon,authenticated,service_role;
 
--- ---------------------------------------------------------------- 4. ett nytt försök en gång, på ägarens tidigare ja
+-- ---------------------------------------------------------------- 4. ett nytt försök en gång per ja, på ägarens tidigare ja
 create or replace function public.zeus_baslinje_omprov_354(p uuid)
 returns text language plpgsql set search_path = public as $$
 declare bp board_projects; q zeus_projekt_underlag_ko; h zeus_baslinjehinder_arenden_337; o zeus_baslinje_omprov_354;
@@ -351,8 +364,7 @@ begin
              and (a.status in ('vantar_svar', 'godkand') or a.skapad_at >= coalesce(b.besvarad_at, b.verkstalld_at)))
      or exists (select 1 from agent_tasks x where x.goal like '[TEXTLÄGE] [PROJEKTANALYS ' || p || ']%'
                 and x.status in ('pending', 'claimed', 'running', 'waiting_approval'))
-     or exists (select 1 from zeus_baslinje_omprov_354 r where r.project_id = p and r.agarsvar_id = b.id
-                and r.fore_task_id = h.task_id) then
+     or exists (select 1 from zeus_baslinje_omprov_354 r where r.project_id = p and r.agarsvar_id = b.id) then
     return null;
   end if;
   insert into zeus_baslinje_omprov_354(project_id, agarsvar_id, fore_task_id, begaran)
@@ -614,6 +626,8 @@ begin
        and (select not behovs and begaran = 2 from zeus_projekt_underlag_ko where project_id = p2)
        and not exists (select 1 from zeus_agarbeslut b where b.project_id = p2 and b.status = 'vantar');
     perform zeus_baslinjehinder_fraga_270(p2);
+    -- En andra ändring av mall eller grind ger inget nytt försök på samma ja.
+    update zeus_baslinjehinder_arenden_337 set status = 'redo_for_omprov' where project_id = p2;
     ok6 := ok6 and zeus_baslinje_omprov_354(p2) is null
        and (select not behovs and begaran = 2 from zeus_projekt_underlag_ko where project_id = p2)
        and (select count(*) from zeus_agarbeslut b where b.project_id = p2 and b.bunt like 'baslinjehinder270:%') = 1;

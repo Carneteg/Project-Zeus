@@ -33,7 +33,7 @@ FORE = {"zeus_projektanalys_ur_uppdrag()": "da9cd8e61a0404d028f9f06113eb591d",
         "zeus_baslinjehinder_svep_270()": "88154f0a44b31fbcc5b9cd9a688ce537",
         "zeus_projektens_lage()": "25a5bab0da74ed5170f685f847613fc6",
         "zeus_selftest_baslinjehinder_337()": "1de5daae4ee15a998cc5db687a7e24e7"}
-EFTER = {"zeus_projektanalys_ur_uppdrag()": "4b0a9aabf928a1161c8d0e9ba9461b2f",
+EFTER = {"zeus_projektanalys_ur_uppdrag()": "929f0f241eb1a8bb71ec89f63a714041",
          "zeus_baslinjehinder_arende_337(uuid)": "e58acf6e02eb1ee0756b806c172ceedf",
          "zeus_baslinjehinder_svep_270()": "6d2ccbe521a03519eb9cfe5c20660c02",
          "zeus_projektens_lage()": "6b312a0e61439674674205b63b9d9475",
@@ -103,7 +103,9 @@ class Migration354(unittest.TestCase):
         grind = MIG[MIG.index("do $grind354$"):MIG.index("end $grind354$;")]
         self.assertIn("v_rattat := zeus_gap_agarsteg_rattningar_354(j->'gap');", grind)
         self.assertIn("perform zeus_baslinje_rattat_arende_354(p, new.id, v_rattat);", grind)
-        self.assertEqual(grind.count("replace("), 4)  # tre ersättningar och execute replace
+        # Rättningen står också i projektanalys_nekad (spårbarhet).
+        self.assertEqual(grind.count("jsonb_build_object('rattat_354', to_jsonb(v_rattat))"), 2)
+        self.assertEqual(grind.count("replace("), 5)  # fyra ersättningar och execute replace
 
     def test_arendet_hos_claude_med_alla_fel(self):
         a = funktion(MIG, "zeus_baslinjehinder_arende_337")
@@ -128,8 +130,10 @@ class Migration354(unittest.TestCase):
         o = funktion(MIG, "zeus_baslinje_omprov_354")
         self.assertIn("if h.project_id is null or h.status <> 'redo_for_omprov' then return null; end if;", o)
         self.assertIn("and status = 'verkstalld' and svar = 'ja' and bunt like 'baslinjehinder270:' || p || ':%';", o)
-        self.assertIn("r.agarsvar_id = b.id\n                and r.fore_task_id = h.task_id", o)
-        self.assertIn("primary key (project_id, agarsvar_id, fore_task_id)", MIG)
+        # En gång per ja: loggen är unik på projekt och ja, och svepet frågar bara efter jat.
+        self.assertIn("or exists (select 1 from zeus_baslinje_omprov_354 r where r.project_id = p and r.agarsvar_id = b.id) then", o)
+        self.assertNotIn("r.fore_task_id", o)
+        self.assertIn("primary key (project_id, agarsvar_id)\n", MIG)
         self.assertIn("update zeus_projekt_underlag_ko set behovs = true, orsak = 'agaren', begaran = begaran + 1", o)
         self.assertIn("interval '12 hours'", o)
         self.assertNotIn("zeus_agarbeslut_skapa", MIG)
@@ -203,10 +207,10 @@ class Migration354(unittest.TestCase):
 
     def test_dbprovet(self):
         self.assertEqual(len(re.findall(r"^stopp ", PROV, re.M)), 7)
-        self.assertEqual(len(re.findall(r"^mutera ", PROV, re.M)), 13)
-        self.assertEqual(len(re.findall(r"^mutera .* repro '", PROV, re.M)), 3)
+        self.assertEqual(len(re.findall(r"^mutera ", PROV, re.M)), 14)
+        self.assertEqual(len(re.findall(r"^mutera .* repro '", PROV, re.M)), 4)
         for t in ("FORE_K='%s'" % " ".join(FORE.values()), "EFTER_K='%s'" % " ".join(EFTER.values()),
-                  "echo 'prov 354: ok'", '$Q -1 -d "$DB" -f "$A354"', 'test "$t" = " 8/8 8/8"', "REPRO=6",
+                  "echo 'prov 354: ok'", '$Q -1 -d "$DB" -f "$A354"', 'test "$t" = " 8/8 8/8"', "REPRO=7",
                   "ip.bas_ordning('.', 354)", "zeus_agarbeslut_svara(b, 'ja', null)",
                   "test \"$(stilla \"$DB\")\" = 'redo_for_omprov|codex|false/2|0|1|0'"):
             self.assertIn(t, PROV)

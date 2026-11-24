@@ -4,7 +4,7 @@
 -- som historik (ingen rad tas bort), liksom stängda ärenden och händelser. Efter återställningen beställs inget nytt
 -- försök på ett tidigare ja (driftens läge före 354). En andra körning ändrar ingenting. Körs före 346:s och 337:s.
 --
---   zeus_projektanalys_ur_uppdrag()          4b0a9aabf928a1161c8d0e9ba9461b2f -> da9cd8e61a0404d028f9f06113eb591d
+--   zeus_projektanalys_ur_uppdrag()          929f0f241eb1a8bb71ec89f63a714041 -> da9cd8e61a0404d028f9f06113eb591d
 --   zeus_baslinjehinder_arende_337(uuid)     e58acf6e02eb1ee0756b806c172ceedf -> 116390ea4e2dab19a0fc4cbafb8c9105
 --   zeus_baslinjehinder_svep_270()           6d2ccbe521a03519eb9cfe5c20660c02 -> 88154f0a44b31fbcc5b9cd9a688ce537
 --   zeus_projektens_lage()                   6b312a0e61439674674205b63b9d9475 -> 25a5bab0da74ed5170f685f847613fc6
@@ -15,7 +15,7 @@ do $kalla354r$
 declare r record;
 begin
   for r in select * from (values
-      ('public.zeus_projektanalys_ur_uppdrag()', array['da9cd8e61a0404d028f9f06113eb591d','4b0a9aabf928a1161c8d0e9ba9461b2f']),
+      ('public.zeus_projektanalys_ur_uppdrag()', array['da9cd8e61a0404d028f9f06113eb591d','929f0f241eb1a8bb71ec89f63a714041']),
       ('public.zeus_baslinjehinder_arende_337(uuid)', array['116390ea4e2dab19a0fc4cbafb8c9105','e58acf6e02eb1ee0756b806c172ceedf']),
       ('public.zeus_baslinjehinder_svep_270()', array['88154f0a44b31fbcc5b9cd9a688ce537','6d2ccbe521a03519eb9cfe5c20660c02']),
       ('public.zeus_projektens_lage()', array['25a5bab0da74ed5170f685f847613fc6','6b312a0e61439674674205b63b9d9475']),
@@ -35,8 +35,15 @@ declare
 begin
   select prosrc into strict body from pg_proc where oid = fn;
   if md5(body) = 'da9cd8e61a0404d028f9f06113eb591d' then return; end if;
-  if md5(body) is distinct from '4b0a9aabf928a1161c8d0e9ba9461b2f' then raise exception 'zeus_spärr: 354 (återställning): okänd källa för %', fn; end if;
+  if md5(body) is distinct from '929f0f241eb1a8bb71ec89f63a714041' then raise exception 'zeus_spärr: 354 (återställning): okänd källa för %', fn; end if;
   next_body := body;
+  next_body := replace(next_body, $a$                    else '{}'::jsonb end
+            || case when cardinality(v_rattat)>0 then jsonb_build_object('rattat_354', to_jsonb(v_rattat)) else '{}'::jsonb end);  -- 354
+  end;
+  return null;$a$,
+    $b$                    else '{}'::jsonb end);
+  end;
+  return null;$b$);
   next_body := replace(next_body, $a$    values (new.id, 'projektanalys_sparad', jsonb_build_object('project_id', p, 'analys_id', v_id, 'version', v_version, 'citat', n)
             || case when cardinality(v_rattat)>0 then jsonb_build_object('rattat_354', to_jsonb(v_rattat)) else '{}'::jsonb end);
     if cardinality(v_rattat)>0 then
