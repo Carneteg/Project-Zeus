@@ -1,5 +1,12 @@
 # Ägarbeslut
 
+## 2026-11-24: fasgrinden utan efterfrågebevis och milstolpe (migration 357)
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 2026-11-24, tid ej angiven | "att den kräver efterfrågebevis tycker jag skall bort helt, det är jag som avgör det och inte zeus", "så den frågan/kravet skall aldrig ställas" | Standardkravet `efterfragebevis` (steg 2, Validering till Bygge) tas bort ur fasgrinden för alla projekt. Varken grinden, nästa steg, någon fråga, något ärende eller någon vakt får kräva efterfrågebevis för ett steg. Tabellen `zeus_efterfragebevis` och funktionen för att lägga in bevis finns kvar, så att Tobias kan lägga in bevis frivilligt. Migration 357 (`supabase/migrations/357_fasgrind_agaren_avgor.sql`). | Drift-ja för 357 (BK-C), bundet till SQL-filens och återställningens sha256. |
+| 2026-11-24, tid ej angiven | "ta bort" (svar på frågan om grindkravet "Ett aktivt initiativ med en milstolpe", steg 0 till 1) | Standardkravet `milstolpe_satt` (steg 1) tas bort på samma sätt, i samma migration 357. Initiativ och milstolpar finns kvar som frivilliga, och Tobias egna kill-kriterier gäller som förut (standardkravet `inga_kill`). Steg upp kräver fortfarande ägarens ja i beslutskön för Lansering och uppåt. | – |
+
 ## 2026-11-24: Cursors kö och Växelns planlås
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
