@@ -1176,7 +1176,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1030. Claude-order 2026-11-24: gemensam RESERVATIONER-rad (CI kräver gren). Main efter #1037. Claude mergar efter Exact GODKÄNN+CI.",
+      "lage": "PR #1030. Main efter #1044; gemensam RESERVATIONER (CI + ingen krock). Claude mergar efter Exact GODKÄNN+CI.",
       "gren": "cursor/projektmall-besok-26e9",
       "pr": 1030
     },
@@ -1187,7 +1187,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1031. Claude-order 2026-11-24: gemensam RESERVATIONER-rad (CI kräver gren). Main efter #1037. Claude mergar efter Exact GODKÄNN+CI.",
+      "lage": "PR #1031. Main efter #1044; gemensam RESERVATIONER (CI + ingen krock). Claude mergar efter Exact GODKÄNN+CI.",
       "gren": "cursor/vaxeln-eval-klassa-26e9",
       "pr": 1031
     },
@@ -1198,7 +1198,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1034. Claude-order 2026-11-24: gemensam RESERVATIONER-rad (CI kräver gren). Main efter #1037. Claude mergar efter Exact GODKÄNN+CI.",
+      "lage": "PR #1034. Main efter #1044; gemensam RESERVATIONER (CI + ingen krock). Claude mergar efter Exact GODKÄNN+CI.",
       "gren": "cursor/ladda-upp-underlag-26e9",
       "pr": 1034
     },
@@ -1209,7 +1209,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1036. Claude-order 2026-11-24: gemensam RESERVATIONER-rad (CI kräver gren). Main efter #1037. Claude mergar efter Exact GODKÄNN+CI.",
+      "lage": "PR #1036. Main efter #1044; gemensam RESERVATIONER (CI + ingen krock). Claude mergar efter Exact GODKÄNN+CI.",
       "gren": "cursor/satt-malprofil-26e9",
       "pr": 1036
     }
