@@ -52,6 +52,7 @@ C_MAPPAR = (
 )
 C_FILER = (
     "CLAUDE.md",
+    "scripts/ci_databas_behovs.py",
     "AGENTS.md",
     "docs/zeus/AUTONOMI.md",
     "docs/zeus/KVALITET.md",
@@ -169,7 +170,7 @@ EGEN_KOD_MAPPAR = (".github/",)
 EGEN_KOD_FILER = ("scripts/merge_vakt.py", "supabase/migrations/217_larm_utanfor_flodet.sql",
                   "supabase/migrations/246_mergevakt_bk_a.sql", "scripts/kvalitet.py",
                   "scripts/cockpit_atgarder.py", "supabase/migrations/274_riskbaserad_kvalitet.sql",
-                  "docs/zeus/KVALITET.md", "cloud/intern_verifiering.py")
+                  "docs/zeus/KVALITET.md", "cloud/intern_verifiering.py", "scripts/ci_databas_behovs.py")
 KODBLOCK = re.compile(r"^[ \t]*(```|~~~).*?(^[ \t]*\1[^\n]*$|\Z)", re.M | re.S)
 # HTML-kommentarer syns inte i den renderade kommentaren; en ACK-rad där räknas inte (en oavslutad till slutet).
 HTML_KOMMENTAR = re.compile(r"<!--.*?(-->|\Z)", re.S)
