@@ -30,6 +30,16 @@ select set_config('zeus.drift_ja', '352 Tobias ja i supabase/migrations/DRIFT_JA
 | Advisors före → efter | 26/0/162/1 → 26/0/162/1 |
 | Ja på drift_migration i beslutskön | inget |
 
+## Avläsning efter drift (Claude, 2026-11-24 cirka 19:55 UTC)
+
+Läst med SELECT och självtester i ett DO-block som avslutas med raise (inget sparas):
+
+| Kontroll | Utfall |
+|---|---|
+| `supabase_migrations.schema_migrations` | `20261124195148` / `352_underlag_godkand_ide` finns, efter `20261124192526` / `355_sjalvtest_platstak` |
+| `zeus_selftest_underlag_ide_352` | 7/7 |
+| `zeus_selftest_rokprov_baslinje_350` | 5/5 (installationsvakten som stoppade 352 före 355) |
+
 ## Väntande larm efter körningen
 
 - ärende a3f8d3f0 merge_vakt (1 gånger): Push till main utan PR: c305723
