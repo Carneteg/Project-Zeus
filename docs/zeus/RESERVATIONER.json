@@ -1133,7 +1133,7 @@
       "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "PR #1024. Rematch main efter #1023. Tobias 2026-11-23: \"du kn merga 1023 och 1024\". Anmält: docs/zeus/RESERVATIONER.json, docs/zeus/IDEKO.md, docs/LESSONS.md, docs/zeus/AGARBESLUT.md.",
+      "lage": "Mergad #1024 (cdf51f41). #1008/#1014 Mergad, #996 i IDEKO, #1023 bokförd Mergad.",
       "gren": "cursor/zeus-kvitto-1008-1014-ideko-996-092a",
       "pr": 1024
     },
@@ -1149,15 +1149,14 @@
       "pr": 1038
     },
     {
-      "id": "kommandobryggan-satt-malprofil-20261123",
-      "vad": "Formulär i v3 (59f-baslinje.js) som anropar zeus_malprofil_satt(p_projekt, p_framtid, p_gap) med ägarens inloggning. Formatet kontrolleras av zeus_framtid_kontroll. Lägg till test.",
-      "kedjesteg": "K2",
+      "id": "cursor-kvitto-1024-mergad-20261123",
+      "vad": "Bokför Mergad #1024 i RESERVATIONER efter Tobias merge.",
+      "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
       "byggare": "cursor",
-      "granskare": "egen underagent (samma leverantör)",
-      "reserv": "claude",
-      "lage": "PR #1036. Main inne (8e778632). Varje uppdrags-id en gång. Svar från zeus_malprofil_satt läses som jsonb-objekt eller enradig lista. Claude mergar efter GODKÄNN+CI (C-lista sites-admin).",
-      "gren": "cursor/satt-malprofil-26e9",
-      "pr": 1036
+      "granskare": "fristående Cursor-underagent",
+      "lage": "PR #1037. Anmält: docs/zeus/RESERVATIONER.json. Väntar Exact GODKÄNN + grön CI.",
+      "gren": "cursor/zeus-kvitto-1024-mergad-092a",
+      "pr": 1037
     }
   ]
 }
