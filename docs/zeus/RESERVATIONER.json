@@ -191,6 +191,14 @@
       "pr": 1041,
       "syfte": "K1: underlag från godkänd idé. Ett projekt med godkänd idé men utan läsbart repo och ägarfiler får idékortet och de låsta acceptanskriterierna som citerbart utdrag (källan ide) och en underlagsomgång utan molnet, i stället för frågan om ägarfil. Ersätter zeus_underlag_finns (350), zeus_projektforstaelse_svep och zeus_pastaende_kontroll (237) och källvakterna i 350:s självtest och 265:s omslag kring 237:s självtest. Delad fil: supabase/migrations/STATUS.json.",
       "status": "oppen"
+    },
+    {
+      "nummer": 356,
+      "agare": "claude",
+      "gren": "claude/plan-omforsok-356",
+      "pr": null,
+      "syfte": "Projektmotorn steg 1 (Tobias 2026-11-24: \"zeus måste ta kommandot här\", \"Ja motor\"): ett planeringsuppdrag vars förslag nekas efter ett modellsvar blir failed med orsaken, räknas inte mot dygnsspärren och får ett nytt försök i timplaneringen bara med en annan modellfamilj som har ett godtaget planförslag (högst 3 per dygn); annars ett ärende hos claude, aldrig tystnad. Ersätter zeus_nasta_plan_hinder (343), zeus_nasta_plan_lagg och zeus_byggplan_planera (230) och källvakten i 343:s självtest. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "reserverad"
     }
   ],
   "omraden": {

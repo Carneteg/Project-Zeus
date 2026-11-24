@@ -101,7 +101,9 @@ class Migration343(unittest.TestCase):
         for f in sorted((ROOT / "supabase/migrations").glob("[0-9][0-9][0-9]_*.sql")):
             if f.name == MIG_NAMN:
                 continue
-            self.assertEqual(nya & set(skapade(f.read_text(encoding="utf-8"), "function")), set(), f.name)
+            # 356 ersätter självtestet med en enda ändring: hindrets nya md5 i källvakten (tests/test_migration_356.py).
+            tillatna = {"zeus_selftest_rokprov_343"} if f.name == "356_plan_omforsok.sql" else set()
+            self.assertEqual(nya & set(skapade(f.read_text(encoding="utf-8"), "function")) - tillatna, set(), f.name)
         for namn in ANDRAS_INTE:
             self.assertNotRegex(kod(MIG), r"(?i)create or replace function (public\.)?%s\(" % namn)
         self.assertEqual(set(skapade(MIG, "table")), {"zeus_rokprov"})

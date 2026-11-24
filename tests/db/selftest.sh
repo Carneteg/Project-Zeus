@@ -318,6 +318,7 @@ m348=""
 m349=""
 m350=""
 m352=""
+m356=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -417,6 +418,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 352 (underlag från godkänd idé) ersätter 350:s zeus_underlag_finns och 237:s svep och kräver 350; den prövas sist, på
   # en egen driftlik bas i driftens ordning (tests/db/underlag_ide_352.sh).
   if [ "$(basename "$f")" = "352_underlag_godkand_ide.sql" ]; then m352="$f"; continue; fi
+  # 356 (ett nekat planförslag stannar aldrig tyst) ersätter 343:s hinder och självtest och 230:s läggning och timplanering;
+  # 343 finns bara i kastbara kopior, så 356 prövas sist, på en egen driftlik bas i driftens ordning
+  # (tests/db/plan_omforsok_356.sh).
+  if [ "$(basename "$f")" = "356_plan_omforsok.sql" ]; then m356="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2373,4 +2378,11 @@ elif ! sh "$DIR/rokprov_baslinje_350.sh" "$DB"; then echo "prov 350 misslyckades
 # idéutdrag kvar) och 352 igen (tests/db/underlag_ide_352.sh).
 if [ -z "$m352" ]; then echo "352 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/underlag_ide_352.sh" "$DB"; then echo "prov 352 misslyckades" >&2; fail=1; fi
+# 356: ett nekat planförslag stannar aldrig tyst (Elpriskollen 24/11: förslaget nekades, uppdraget stod som completed och
+# dygnsspärren höll nästa försök ett dygn). På en egen driftlik bas i driftens ordning: driftens läge återskapat, stopp vid
+# okänd källa, ACL, hjälpare och trigger, torrkörningens mönster två gånger, 356 två gånger med självtestet 9/9 och inga
+# nya röda bland de berörda sviterna, det driftlika provet och Elpriskollens läge (nekat före 356), mutationer,
+# nattpasset, återställningen, återställningen igen och 356 igen (tests/db/plan_omforsok_356.sh).
+if [ -z "$m356" ]; then echo "356 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/plan_omforsok_356.sh" "$DB"; then echo "prov 356 misslyckades" >&2; fail=1; fi
 exit $fail

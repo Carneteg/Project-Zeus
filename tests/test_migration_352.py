@@ -233,8 +233,9 @@ class Migration352(unittest.TestCase):
 
     def test_ordningen_och_listorna(self):
         u = ip.SELFTEST_UPPSKJUTNA
-        self.assertEqual(u[-1], MIG_NAMN)
-        self.assertEqual(u[-2], "350_rokprov_baslinje.sql")
+        i = u.index(MIG_NAMN)
+        self.assertEqual(u[i - 1], "350_rokprov_baslinje.sql")
+        self.assertTrue(all(x[:3] > "352" for x in u[i + 1:]), u)
         self.assertIn('if [ "$(basename "$f")" = "352_underlag_godkand_ide.sql" ]; then m352="$f"; continue; fi', KEDJA)
         self.assertIn('elif ! sh "$DIR/underlag_ide_352.sh" "$DB"; then echo "prov 352 misslyckades" >&2; fail=1; fi', KEDJA)
         self.assertLess(KEDJA.index('sh "$DIR/rokprov_baslinje_350.sh" "$DB"'), KEDJA.index('sh "$DIR/underlag_ide_352.sh" "$DB"'))
@@ -244,11 +245,11 @@ class Migration352(unittest.TestCase):
             listor = re.findall(r"[({]276, ?279,[0-9, ]*[)}]", t)
             self.assertTrue(listor, f)
             for lista in listor:
-                self.assertEqual(re.findall(r"\d{3}", lista)[-2:], ["350", "352"], (f, lista))
+                self.assertEqual([n for n in re.findall(r"\d{3}", lista) if n <= "352"][-2:], ["350", "352"], (f, lista))
         legacy = (ROOT / "docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py").read_text(encoding="utf-8")
         self.assertIn("if number == 352:", legacy)
         bas = [f for f in ip.bas_ordning(str(ROOT), 999) if f]
-        self.assertEqual(bas[-1], "supabase/migrations/" + MIG_NAMN)
+        self.assertEqual([f for f in bas if f <= "supabase/migrations/352_~"][-1], "supabase/migrations/" + MIG_NAMN)
         bas352 = [f for f in ip.bas_ordning(str(ROOT), 352) if f]
         self.assertEqual(bas352[-1], "supabase/migrations/350_rokprov_baslinje.sql")
         self.assertNotIn("supabase/migrations/" + MIG_NAMN, bas352)
