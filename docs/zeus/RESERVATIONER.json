@@ -1193,7 +1193,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "Köad 2026-11-24 av Claude (Tobias: \"cursor verkar inte ha något att göra\", \"publicera Växeln\"). supabase/functions/vaxel/ är C-lista: Tobias mergar efter GODKÄNN och grön CI, om han inte säger \"NNN du mergar\". Claude publicerar Växeln efter merge.",
+      "lage": "Köad 2026-11-24 av Claude (se AGARBESLUT 2026-11-24, Cursors kö och Växelns planlås). supabase/functions/vaxel/ är C-lista: Tobias mergar efter GODKÄNN och grön CI, om han inte säger \"NNN du mergar\". Tobias publiceringsja (\"Publicera växeln\") gäller just detta planlås: Claude publicerar Växeln från main efter merge.",
       "gren": "cursor/vaxel-planlas-familj",
       "pr": null
     },
@@ -1204,7 +1204,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "Köad 2026-11-24 av Claude, efter vaxel-planlas-familj-20261124. C-lista som ovan.",
+      "lage": "Köad 2026-11-24 av Claude, efter vaxel-planlas-familj-20261124. supabase/functions/vaxel/ är C-lista: Tobias mergar efter GODKÄNN och grön CI, om han inte säger \"NNN du mergar\". Publicering kräver ett nytt ja från Tobias.",
       "gren": "cursor/vaxel-strukturerat-svar",
       "pr": null
     },
