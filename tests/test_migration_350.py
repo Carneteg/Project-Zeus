@@ -185,8 +185,9 @@ class Migration350(unittest.TestCase):
 
     def test_ordningen_och_listorna(self):
         u = ip.SELFTEST_UPPSKJUTNA
-        self.assertEqual(u[-1], MIG_NAMN)
-        self.assertTrue(all(x[:3] < "350" for x in u[:-1]), u)
+        i = u.index(MIG_NAMN)
+        self.assertTrue(all(x[:3] < "350" for x in u[:i]), u)
+        self.assertTrue(all(x[:3] > "350" for x in u[i+1:]), u)
         self.assertIn('if [ "$(basename "$f")" = "350_rokprov_baslinje.sql" ]; then m350="$f"; continue; fi', KEDJA)
         self.assertIn('elif ! sh "$DIR/rokprov_baslinje_350.sh" "$DB"; then echo "prov 350 misslyckades" >&2; fail=1; fi', KEDJA)
         self.assertLess(KEDJA.index('sh "$DIR/nattprov_348.sh" "$DB"'), KEDJA.index('sh "$DIR/rokprov_baslinje_350.sh" "$DB"'))
@@ -197,11 +198,13 @@ class Migration350(unittest.TestCase):
             listor = re.findall(r"[({]276, ?279,[0-9, ]*[)}]", t)
             self.assertTrue(listor, f)
             for lista in listor:
-                self.assertEqual(re.findall(r"\d{3}", lista)[-1], "350", (f, lista))
+                nummer = re.findall(r"\d{3}", lista)
+                self.assertIn("350", nummer, (f, lista))
+                self.assertTrue(all(n > "350" for n in nummer[nummer.index("350")+1:]), (f, lista))
         # Den äldre proben installerar aldrig 341 och 343 och därför inte heller 350.
         legacy = (ROOT / "docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py").read_text(encoding="utf-8")
         self.assertIn("if number == 350:", legacy)
-        bas = [f for f in ip.bas_ordning(str(ROOT), 999) if f]
+        bas = [f for f in ip.bas_ordning(str(ROOT), 351) if f]
         self.assertEqual(bas[-1], "supabase/migrations/" + MIG_NAMN)
         bas350 = [f for f in ip.bas_ordning(str(ROOT), 350) if f]
         self.assertIn("supabase/migrations/343_rokprov_natt.sql", bas350)

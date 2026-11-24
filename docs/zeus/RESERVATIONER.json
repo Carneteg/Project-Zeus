@@ -37,7 +37,7 @@
       "agare": "codex",
       "gren": "codex/byggplan-jsonblock",
       "pr": 1043,
-      "syfte": "K2/K4: ta emot byggplanens JSON och ange exakt svarsformat. Anmälda filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, tests/db/l_stadning_333.sh och scripts/isolerat_prov.py.",
+      "syfte": "K2/K4: ta emot byggplanens JSON och ange exakt svarsformat. Anmälda filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, tests/db/l_stadning_333.sh, scripts/isolerat_prov.py, tests/test_migration_327.py, tests/test_migration_350.py och den äldre nattproben.",
       "status": "oppen"
     },
     {
