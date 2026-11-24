@@ -594,6 +594,13 @@
       "kalla": "Tobias i Claude Code-sessionen 2026-11-23 cirka 19:25 CET, ordagrant: \"kör 337 och 345, ja 346 badf2d02, 1026 du mergar\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-23). Svar på Claudes fråga om drift-ja för 346 (#940, mergad 9a7052d8) bundet till SQL badf2d02…. Avgränsat till SQL 346 med nedanstående SHA256: validerade oberoende startsteg efter nekat kort underlag (zeus_startprofil_332 m.fl.). Kräver 332, 337 och 345 i drift. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "badf2d029057b47cdca14a9145768a6598f2ec0108c4dd85e46b8a627e53a675",
       "rollback_sha256": "127a496c9aab480fb19d97fae19ffbae6ea315a222a4c25299acb7df14ba21c8"
+    },
+    "352": {
+      "datum": "2026-11-24",
+      "citat": "ja 352 - du mergar och drift ja",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-24 cirka 07:50 CET, ordagrant: \"ja 352 - du mergar och drift ja\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-24). Svar på Claudes fråga om drift-ja och merge-ja för 352 (#1041, head 882d476e) bundet till SQL 090eaeb9…. Avgränsat till SQL 352 med nedanstående SHA256: underlag från den godkända idén (idékort och låsta acceptanskriterier) räknas som underlag för ett helt nytt projekt. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "090eaeb99bd6153d3ae45ff6233371e6750fa194bf9b0b71bfa1a2b9d7b441a8",
+      "rollback_sha256": "ecb6821cde7b5adfe23cd5a1e33b48b72c3d68927a35e56d951f7ebb70c86a06"
     }
   },
   "readback_environment_audit": {

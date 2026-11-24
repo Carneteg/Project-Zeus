@@ -67,10 +67,14 @@ class Migration350(unittest.TestCase):
         """Spärrens text fanns bara i 237, 240 och 332 (350 bär den vidare); den som kastar den är 332:s byggplansgrind."""
         med = sorted(p.name for p in (ROOT / "supabase/migrations").glob("[0-9][0-9][0-9]_*.sql")
                      if "svarat Proceed på projektets baslinje" in p.read_text(encoding="utf-8"))
-        self.assertEqual(med, ["237_projektimport.sql", "240_bygg_importerat_repo.sql", "332_kort_startunderlag.sql", MIG_NAMN])
+        # 352 bär 350:s självtest vidare (källvakten för zeus_underlag_finns) och därmed texten.
+        self.assertEqual(med, ["237_projektimport.sql", "240_bygg_importerat_repo.sql", "332_kort_startunderlag.sql", MIG_NAMN,
+                               "352_underlag_godkand_ide.sql"])
         self.assertEqual(senaste("zeus_byggplan_baslinje_guard"), ["237_projektimport.sql", "332_kort_startunderlag.sql", MIG_NAMN])
         self.assertEqual(senaste("zeus_projekt_baslinje_godkand"), ["237_projektimport.sql", MIG_NAMN])
-        self.assertEqual(senaste("zeus_underlag_finns"), ["237_projektimport.sql", MIG_NAMN])
+        # 352 (underlag från godkänd idé) ersätter 350:s zeus_underlag_finns med idégrenen; 350:s källa står i 352:s
+        # återställning och i tests/test_migration_352.py.
+        self.assertEqual(senaste("zeus_underlag_finns"), ["237_projektimport.sql", MIG_NAMN, "352_underlag_godkand_ide.sql"])
         self.assertIn("raise exception '%s';" % SPARR, block(M332, "zeus_byggplan_baslinje_guard"))
         self.assertIn("raise exception '%s';" % SPARR, block(ATER, "zeus_byggplan_baslinje_guard"))
         # 343:s sandlåda och pekaren: bara utanför API:t.
