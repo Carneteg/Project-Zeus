@@ -1,7 +1,7 @@
 -- 352: underlag från godkänd idé. Ett projekt med en godkänd idé men utan läsbart repo och utan ägarfiler får idékortet
 -- och de låsta acceptanskriterierna som citerbart underlag för baslinjen, utan molnet. K1 (baslinjen) för nya idéprojekt.
 --
--- Läget: ett helt nytt projekt (till exempel Elpriskollen) skrivs in i baslinjen av 237:s timsvep
+-- Läget: ett helt nytt idéprojekt (som Elpriskollen före sin ägarfil 23/11) skrivs in i baslinjen av 237:s timsvep
 -- (zeus_projektforstaelse_svep, cron 41 * * * *). Det har varken repo eller ägarfiler, så zeus_underlag_finns (237/350)
 -- är falskt, provisioneringen tar inget insamlingsjobb (zeus_projekt_underlag_ta, 262:s zeus_underlag_start_vantar),
 -- ingen omgång blir klar och ingen analys begärs. Svepet ställer i stället frågan "Underlag saknas" med åtgärden
@@ -14,11 +14,16 @@
 --      utdrag, så att molnet inte kan lägga ett utdrag som ser ut att vara ägarens godkända idé.
 --   2. Nya hjälpare (inte security definer, ingen API-roll):
 --      zeus_ide_kalla_352(projekt): projektets godkända idé (mandatet pekar på den, status godkand), aldrig importens
---        platshållare (zeus_ideer.kalla import), rökprovets sandlåda (350), Zeus egen cell eller ett importerat repo.
---      zeus_ide_varde_352(jsonb) och zeus_ide_text_352(projekt): idékortets fält och de låsta kriterierna som text.
+--        platshållare (zeus_ideer.kalla import), rökprovets sandlåda (350), Zeus egen cell, ett importerat repo eller
+--        ett eget repo som inte är klart (det väntar på repot som före 352).
+--      zeus_ide_varde_352(jsonb) och zeus_ide_text_352(projekt): titeln, de låsta kriterierna och designreferensen
+--        först, sedan idékortets fält (utom efterfrågan och GitHub-delen) som text; "senast ändrat" när idén ändrats
+--        efter godkännandet.
 --      zeus_ide_last_352(projekt): idéns omgång är läst och ingen ny begäran väntar (kön har inte behovs).
 --      zeus_ide_omgang_352(projekt): skriver en ny omgång med utdraget ide/kort (högst 12 000 tecken, sha256 av
---        texten) och markerar underlagsomgången klar som 237:s kvitto gör (omgang, behovs av, hindret och frågan om
+--        texten; kapas bara i kortets fält, aldrig i kriterierna) och, när kortet har dem, utdraget ide/efterfragan
+--        (efterfrågans webbcitat och GitHub-delen ur idéns research), och markerar underlagsomgången klar som 237:s
+--        kvitto gör (omgang, behovs av, hindret och frågan om
 --        hindret borta, händelsen projektunderlag), och begär analysen (zeus_projektanalys_begar). Bara när kön
 --        behöver en omgång (behovs eller omgång 0), ingen lease gäller och projektet saknar annat underlag; annars
 --        ingenting (idempotent).
@@ -28,8 +33,9 @@
 --      zeus_nasta_plan_hinder (332/343) ser då underlaget utan att ändras. Molnets två läsare kräver behovs, och då
 --      är idégrenen falsk: provisioneringen startas aldrig för ett projekt som bara har sin idé. Sandlådan förblir
 --      undantagen (350:s yttre villkor och zeus_ide_kalla_352).
---   5. zeus_pastaende_kontroll (237): nuläget och syftet får beläggas med utdraget ide (projektets eget godkända
---      material), som med repo och agarfil. Citaten prövas ordagrant som förut. Ägarens avsikt (265) beläggs
+--   5. zeus_pastaende_kontroll (237): nuläget och syftet får beläggas med utdraget ide/kort (projektets eget godkända
+--      material), som med repo och agarfil, men inte med ide/efterfragan (webbcitat om omvärlden). Citaten prövas
+--      ordagrant som förut. Ägarens avsikt (265) beläggs
 --      fortfarande bara med ägarfil, README eller docs/DECISIONS/; ur idékortet blir den "okänt – fråga ägaren".
 --   6. zeus_selftest_rokprov_baslinje_350: samma källa med zeus_underlag_finns nya md5 (källvakten i del 1).
 --   7. zeus_selftest_projektimport_237 (265:s omslag kring 237:s prov): sätter också zeus.fore352_prov, så att 237:s
@@ -44,12 +50,12 @@
 -- drift-ja, och kontrollen överst stoppar vid en annan källa):
 --   zeus_underlag_finns(uuid)                                 9a028b475d60d6ccd76f2484a1afbdce -> 263888e91b79882f31ae2e6b8ef305e5
 --   zeus_projektforstaelse_svep()                             cf3177db3e71e975786e2ea5a8323177 -> 21731b55c139fcb815dc4143358c3437
---   zeus_pastaende_kontroll(uuid,integer,text,jsonb,boolean)  49ed4c99b568384c0b15f811742a11a1 -> 649a3b597dbeb1884cacf9b0e2044039
+--   zeus_pastaende_kontroll(uuid,integer,text,jsonb,boolean)  49ed4c99b568384c0b15f811742a11a1 -> 8f2bb4a62454a6f0a43f7fe7135b641f
 --   zeus_selftest_rokprov_baslinje_350()                      6f4118222b499b7cf480a2d58f10d088 -> 1e33dab9da2456ba46f74f1e0539fc85
 --   zeus_selftest_projektimport_237()                         9107706a439f9c1c76cec4118e69cd69 -> 3ec066a5f5d2dbfe8522cd109f722c6d
 --   zeus_projekt_utdrag_kalla_check: kalla in (repo, struktur, commits, agarfil) -> samma och ide
--- Nya: zeus_ide_kalla_352(uuid) efb6517816e9f86b3be69f3e84cdcc34, zeus_ide_varde_352(jsonb) 9932ad962490d2e8fd2bc1f519403f16, zeus_ide_text_352(uuid) c8d7063af868d330dbf29b9220609d0e,
--- zeus_ide_last_352(uuid) 23fb9385a9fbd3fc194b070d4caeed22, zeus_ide_omgang_352(uuid) 0969077912395ccf9c63a31329fb1235, zeus_selftest_underlag_ide_352() 59b6ebb16efb70c99118749848da62b0.
+-- Nya: zeus_ide_kalla_352(uuid) 334e7e2236eb2f0e5c2471245021b0da, zeus_ide_varde_352(jsonb) 9932ad962490d2e8fd2bc1f519403f16, zeus_ide_text_352(uuid) 6cce12ccc9c711761b1694d143a8fa1f,
+-- zeus_ide_last_352(uuid) 23fb9385a9fbd3fc194b070d4caeed22, zeus_ide_omgang_352(uuid) d4444e8d42e63c2af9b50a46d707c878, zeus_selftest_underlag_ide_352() 1443d3ed3f2be29b27e20d5b2d407af3.
 -- Kräver: 350:s zeus_rokprov_utan_baslinje_350 (e0e4f6bbac21da0d42682610c01b61b3).
 -- Ägare, ACL ({postgres=X/postgres}), security definer, volatilitet och search_path för de ersatta är oförändrade
 -- (create or replace behåller dem; revoke-satserna är originalens). Inga rader, triggrar, inställningar eller cron-jobb
@@ -79,7 +85,7 @@ begin
   for r in select * from (values
       ('public.zeus_underlag_finns(uuid)', '9a028b475d60d6ccd76f2484a1afbdce', '263888e91b79882f31ae2e6b8ef305e5', true, 's'),
       ('public.zeus_projektforstaelse_svep()', 'cf3177db3e71e975786e2ea5a8323177', '21731b55c139fcb815dc4143358c3437', true, 'v'),
-      ('public.zeus_pastaende_kontroll(uuid,integer,text,jsonb,boolean)', '49ed4c99b568384c0b15f811742a11a1', '649a3b597dbeb1884cacf9b0e2044039', true, 's'),
+      ('public.zeus_pastaende_kontroll(uuid,integer,text,jsonb,boolean)', '49ed4c99b568384c0b15f811742a11a1', '8f2bb4a62454a6f0a43f7fe7135b641f', true, 's'),
       ('public.zeus_selftest_rokprov_baslinje_350()', '6f4118222b499b7cf480a2d58f10d088', '1e33dab9da2456ba46f74f1e0539fc85', false, 'v'),
       ('public.zeus_selftest_projektimport_237()', '9107706a439f9c1c76cec4118e69cd69', '3ec066a5f5d2dbfe8522cd109f722c6d', true, 'v')) x(fn, fore, efter, secdef, vol) loop
     if to_regprocedure(r.fn) is null then
@@ -96,12 +102,12 @@ begin
     end if;
   end loop;
   for r in select * from (values
-      ('public.zeus_ide_kalla_352(uuid)', 'efb6517816e9f86b3be69f3e84cdcc34'),
+      ('public.zeus_ide_kalla_352(uuid)', '334e7e2236eb2f0e5c2471245021b0da'),
       ('public.zeus_ide_varde_352(jsonb)', '9932ad962490d2e8fd2bc1f519403f16'),
-      ('public.zeus_ide_text_352(uuid)', 'c8d7063af868d330dbf29b9220609d0e'),
+      ('public.zeus_ide_text_352(uuid)', '6cce12ccc9c711761b1694d143a8fa1f'),
       ('public.zeus_ide_last_352(uuid)', '23fb9385a9fbd3fc194b070d4caeed22'),
-      ('public.zeus_ide_omgang_352(uuid)', '0969077912395ccf9c63a31329fb1235'),
-      ('public.zeus_selftest_underlag_ide_352()', '59b6ebb16efb70c99118749848da62b0')) x(fn, efter) loop
+      ('public.zeus_ide_omgang_352(uuid)', 'd4444e8d42e63c2af9b50a46d707c878'),
+      ('public.zeus_selftest_underlag_ide_352()', '1443d3ed3f2be29b27e20d5b2d407af3')) x(fn, efter) loop
     if to_regprocedure(r.fn) is not null and md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.efter then
       raise exception 'zeus_spärr: 352: okänd källa för %; ingenting ändrat', r.fn;
     end if;
@@ -124,7 +130,8 @@ alter table public.zeus_projekt_utdrag drop constraint zeus_projekt_utdrag_kalla
 
 -- ================================================================ 3. hjälparna (nya)
 -- Projektets godkända idé, för ett projekt som Zeus läser underlag för. Importens idérad är en platshållare för repot
--- (237) och räknas inte; sandlådan (350), Zeus egen cell och ett importerat repo räknas aldrig.
+-- (237) och räknas inte; sandlådan (350), Zeus egen cell och ett importerat repo räknas aldrig. Ett eget repo som inte
+-- är klart (provisioneringen pågår eller är blockerad) väntar på repot som före 352.
 create or replace function public.zeus_ide_kalla_352(p uuid)
 returns uuid language sql stable set search_path = public as $$
   select i.id
@@ -133,7 +140,7 @@ returns uuid language sql stable set search_path = public as $$
      and not zeus_rokprov_utan_baslinje_350(p)
      -- 237:s självtest prövar världen före 352 (zeus.fore352_prov, transaktionslokal, som 265:s zeus.fore265_prov).
      and coalesce(current_setting('zeus.fore352_prov', true), '') <> '1'
-     and not exists (select 1 from zeus_projekt_infra x where x.project_id = p and (x.sjalv or x.importerad))
+     and not exists (select 1 from zeus_projekt_infra x where x.project_id = p and (x.sjalv or x.importerad or x.status <> 'klar'))
 $$;
 revoke all on function public.zeus_ide_kalla_352(uuid) from public, anon, authenticated, service_role;
 
@@ -158,7 +165,11 @@ begin
 end $$;
 revoke all on function public.zeus_ide_varde_352(jsonb) from public, anon, authenticated, service_role;
 
--- Idékortet och de låsta acceptanskriterierna som utdragets text (null utan godkänd idé).
+-- Idékortet och de låsta acceptanskriterierna som utdraget ide/kort (null utan godkänd idé). Titeln, kriterierna och
+-- designreferensen står först (högst cirka 4 000 tecken enligt 073 och 118), kortets fält sist: kapas texten vid 12 000
+-- tecken försvinner bara slutet av kortet, aldrig kriterierna. Efterfrågan (webbcitat ur idéns research) och
+-- GitHub-delen står inte här utan i utdraget ide/efterfragan (zeus_ide_omgang_352): de beskriver omvärlden och får inte
+-- belägga projektets nuläge eller syfte (zeus_pastaende_kontroll).
 create or replace function public.zeus_ide_text_352(p uuid)
 returns text language plpgsql stable set search_path = public as $$
 declare
@@ -175,25 +186,14 @@ begin
   end if;
   select * into m from zeus_projektmandat where project_id = p;
   t := 'Projektets godkända idé (idékortet, godkänt av ägaren '
-       || to_char(m.godkand_at at time zone 'Europe/Stockholm', 'YYYY-MM-DD')
+       || coalesce(to_char(m.godkand_at at time zone 'Europe/Stockholm', 'YYYY-MM-DD'), 'okänt datum')
+       || case when i.updated_at > m.godkand_at
+               then ', senast ändrat ' || to_char(i.updated_at at time zone 'Europe/Stockholm', 'YYYY-MM-DD') else '' end
        || E'). Projektet har inget läsbart repo och inga ägarfiler; det här är dess underlag.\n'
-       || 'Titel: ' || i.titel || E'\n';
-  for rad in select x.k, x.v, coalesce(l.etikett, x.k) as etikett, coalesce(l.o, 100) as o
-               from jsonb_each(i.kort) x(k, v)
-               left join (values ('sammanfattning', 'Sammanfattning', 1), ('problem', 'Problem', 2), ('losning', 'Lösning', 3),
-                                 ('malgrupp', 'Målgrupp', 4), ('intaktsmodell', 'Intäktsmodell', 5),
-                                 ('konkurrenter', 'Konkurrenter', 6), ('kostnad', 'Kostnad', 7), ('risker', 'Risker', 8),
-                                 ('stoppvillkor', 'Stoppvillkor', 9), ('anvandning', 'Användning', 10),
-                                 ('intern_formaga', 'Intern förmåga', 11)) l(k, etikett, o) on l.k = x.k
-              order by 4, 1 loop
-    v := left(btrim(coalesce(zeus_ide_varde_352(rad.v), '')), 3000);
-    if v <> '' then
-      t := t || rad.etikett || ': ' || v || E'\n';
-    end if;
-  end loop;
+       || 'Titel: ' || coalesce(i.titel, '') || E'\n';
   if jsonb_typeof(m.acceptanskriterier) = 'array' and jsonb_array_length(m.acceptanskriterier) > 0 then
     t := t || E'Acceptanskriterier (låsta av ägaren när idén godkändes):\n';
-    for v in select e #>> '{}' from jsonb_array_elements(m.acceptanskriterier) with ordinality x(e, o) order by o loop
+    for v in select coalesce(e #>> '{}', '') from jsonb_array_elements(m.acceptanskriterier) with ordinality x(e, o) order by o loop
       nr := nr + 1;
       t := t || nr || '. ' || v || E'\n';
     end loop;
@@ -203,6 +203,21 @@ begin
   if m.designreferens is not null then
     t := t || 'Designreferens: ' || m.designreferens || E'\n';
   end if;
+  t := t || E'Idékortet:\n';
+  for rad in select x.k, x.v, coalesce(l.etikett, x.k) as etikett, coalesce(l.o, 100) as o
+               from jsonb_each(i.kort) x(k, v)
+               left join (values ('sammanfattning', 'Sammanfattning', 1), ('problem', 'Problem', 2), ('losning', 'Lösning', 3),
+                                 ('malgrupp', 'Målgrupp', 4), ('intaktsmodell', 'Intäktsmodell', 5),
+                                 ('konkurrenter', 'Konkurrenter', 6), ('kostnad', 'Kostnad', 7), ('risker', 'Risker', 8),
+                                 ('stoppvillkor', 'Stoppvillkor', 9), ('anvandning', 'Användning', 10),
+                                 ('intern_formaga', 'Intern förmåga', 11)) l(k, etikett, o) on l.k = x.k
+              where x.k not in ('efterfragan', 'github')
+              order by 4, 1 loop
+    v := left(btrim(coalesce(zeus_ide_varde_352(rad.v), '')), 3000);
+    if v <> '' then
+      t := t || rad.etikett || ': ' || v || E'\n';
+    end if;
+  end loop;
   return zeus_text_ren(t);
 end $$;
 revoke all on function public.zeus_ide_text_352(uuid) from public, anon, authenticated, service_role;
@@ -226,6 +241,7 @@ declare
   k zeus_projekt_underlag_ko;
   v_ide uuid;
   v_text text;
+  v_eft text;
   v_avk boolean := false;
   v_omg int;
 begin
@@ -253,11 +269,25 @@ begin
     v_text := left(v_text, 12000);
     v_avk := true;
   end if;
+  -- Efterfrågan och GitHub-delen ur idéns research: ett eget utdrag (ide/efterfragan), som inte belägger nuläget.
+  select zeus_text_ren(E'Efterfrågan ur idéns research (webbkällor om omvärlden, inte projektets nuläge):\n'
+           || coalesce((select string_agg('- ' || zeus_ide_varde_352(e), E'\n' order by o)
+                          from jsonb_array_elements(case when jsonb_typeof(d.kort -> 'efterfragan') = 'array'
+                                                         then d.kort -> 'efterfragan' else '[]'::jsonb end) with ordinality x(e, o)
+                         where jsonb_typeof(e) <> 'null') || E'\n', '')
+           || coalesce('GitHub: ' || zeus_ide_varde_352(d.kort -> 'github') || E'\n', ''))
+    into v_eft
+    from zeus_ideer d where d.id = v_ide and (d.kort ? 'efterfragan' or d.kort ? 'github');
   v_omg := greatest(coalesce((select max(u.omgang) from zeus_projekt_utdrag u where u.project_id = p), 0),
                     k.omgang, coalesce(k.pagaende_omgang, 0)) + 1;
   perform set_config('zeus.forstaelse_fn', '1', true);
   insert into zeus_projekt_utdrag (project_id, omgang, kalla, sokvag, del, sha, text, last, avkortad)
   values (p, v_omg, 'ide', 'ide/kort', 1, encode(sha256(convert_to(v_text, 'UTF8')), 'hex'), v_text, true, v_avk);
+  if v_eft is not null then
+    insert into zeus_projekt_utdrag (project_id, omgang, kalla, sokvag, del, sha, text, last, avkortad)
+    values (p, v_omg, 'ide', 'ide/efterfragan', 1, encode(sha256(convert_to(left(v_eft, 12000), 'UTF8')), 'hex'), left(v_eft, 12000),
+            true, length(v_eft) > 12000);
+  end if;
   update zeus_projekt_underlag_ko
      set omgang = v_omg, pagaende_omgang = null, behovs = false, tagen_begaran = null, lease = null, lease_until = null,
          code = null, hinder = null, hinder_fragat = null, hinder_nekat = null, uppdaterad_at = now()
@@ -343,7 +373,7 @@ end $function$;
 revoke all on function public.zeus_projektforstaelse_svep() from public, anon, authenticated, service_role;
 
 -- ================================================================ 6. zeus_pastaende_kontroll (237 med källan ide)
--- md5 49ed4c99b568384c0b15f811742a11a1 -> 649a3b597dbeb1884cacf9b0e2044039.
+-- md5 49ed4c99b568384c0b15f811742a11a1 -> 8f2bb4a62454a6f0a43f7fe7135b641f.
 CREATE OR REPLACE FUNCTION public.zeus_pastaende_kontroll(p uuid, p_omgang integer, p_falt text, x jsonb, p_kraver_kalla boolean)
  RETURNS integer
  LANGUAGE plpgsql
@@ -372,10 +402,10 @@ begin
       raise exception 'zeus_spärr: ett citat i % saknar sökväg eller text (20–300 tecken)', p_falt;
     end if;
     -- Nuläget och syftet beläggs med projektets egna filer, inte med filstrukturen eller commitmeddelandena.
-    -- 352: den godkända idéns utdrag (ide) är projektets eget material, som repo och agarfil.
+    -- 352: den godkända idéns kort (ide/kort) är projektets eget material, som repo och agarfil; efterfrågan inte.
     if not exists (select 1 from zeus_projekt_utdrag u
                     where u.project_id = p and u.omgang = p_omgang and u.sokvag = k ->> 'sokvag' and u.last
-                      and (u.kalla in ('repo', 'agarfil', 'ide') or not (p_falt like 'nulage.%' or p_falt = 'primart_syfte'))
+                      and (u.kalla in ('repo', 'agarfil') or (u.kalla = 'ide' and u.sokvag = 'ide/kort') or not (p_falt like 'nulage.%' or p_falt = 'primart_syfte'))
                       and strpos(zeus_citat_norm(u.text), c) > 0) then
       raise exception 'zeus_spärr: citatet "%" står inte i %', left(k ->> 'citat', 80), left(k ->> 'sokvag', 120);
     end if;
@@ -634,19 +664,20 @@ language plpgsql set search_path = public as $$
 declare
   rubriker text[] := array[
     '1. källorna och rättigheterna: de ersatta har 352:s källa och originalens rättigheter, kontrollen tillåter ide, molnet kan inte skriva ide, ingen API-roll kör hjälparna',
-    '2. ett nytt idéprojekt utan repo och filer: svepet skriver utdraget ide/kort (kortet och kriterierna), omgång 1 är klar, frågan om ägarfil blir inaktuell och analysen begärs',
-    '3. citaten: nuläget och syftet beläggs ur ide/kort, ett påhittat citat nekas',
-    '4. idempotent: ett andra svep ändrar ingenting; en ny begäran ger en ny omgång ur idén, och molnet tar aldrig projektet',
+    '2. ett nytt idéprojekt utan repo och filer: svepet skriver utdragen ide/kort (kriterierna först, sedan kortet) och ide/efterfragan, omgång 1 är klar, frågan om ägarfil blir inaktuell och analysen begärs; ett kort över 12 000 tecken kapas i kortet, aldrig i kriterierna',
+    '3. citaten: nuläget och syftet beläggs ur ide/kort, inte ur ide/efterfragan; ett påhittat citat nekas',
+    '4. idempotent: ett andra svep ändrar ingenting, ingen omgång när kön redan har en klar omgång eller vid nödstopp; en ny begäran ger en ny omgång ur idén, och molnet tar aldrig projektet',
     '5. ett projekt med en ägarfil är oförändrat: inget idéutdrag, molnet läser filen',
     '6. utan godkänd idé står hindret kvar: importens platshållare och en idé som inte är godkänd ger frågan om ägarfil',
-    '7. bindningen: rökprovets sandlåda, ett importerat repo, Zeus egen cell och flaggan för 237:s prov stänger idéns väg'];
+    '7. bindningen: rökprovets sandlåda, ett importerat repo, ett eget repo som inte är klart, Zeus egen cell och flaggan för 237:s prov stänger idéns väg'];
   m text[] := array[null, null, null, null, null, null, null];
   rulla constant text := 'zeus_selftest_rollback';
   agare constant text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
   ws uuid := (select id from zeus_workspaces where slug = 'projekt');
   kriterier constant jsonb := '["Tvättens billigaste starttid visas per timme för SE3.", "Sidan laddar på under två sekunder på mobil.", "Användaren kan välja elområde och valet sparas."]'::jsonb;
-  kort constant jsonb := '{"problem": "Hushåll vet inte när på dygnet elen är billigast och tvättar när det är dyrt.", "malgrupp": "Hushåll med timpris", "risker": ["Datakällan kan ändra format", "Låg betalvilja"], "intaktsmodell": {"vem_betalar": "annonsörer", "pris": "okänt"}}'::jsonb;
-  pi uuid; pf uuid; pu uuid; pn uuid; ps uuid; pb uuid; zid uuid;
+  kort constant jsonb := '{"problem": "Hushåll vet inte när på dygnet elen är billigast och tvättar när det är dyrt.", "malgrupp": "Hushåll med timpris", "risker": ["Datakällan kan ändra format", "Låg betalvilja"], "intaktsmodell": {"vem_betalar": "annonsörer", "pris": "okänt"}, "efterfragan": [{"belagg": "Tusentals användare frågar dagligen när tvätten blir billigast", "kalla": "forum", "url": "https://example.com/a"}], "github": {"repo": "https://github.com/exempel/tvattkollen", "licens": "MIT", "trend": "Appen har redan tiotusen stjärnor på GitHub"}}'::jsonb;
+  lang constant text := repeat('Lång text för självtest 352. ', 100);
+  pi uuid; pf uuid; pu uuid; pn uuid; ps uuid; pb uuid; pl uuid; zid uuid;
   ide uuid; q0 uuid;
   u zeus_projekt_utdrag;
   k zeus_projekt_underlag_ko;
@@ -663,8 +694,8 @@ begin
         ('public.zeus_ide_last_352(uuid)', 8), ('public.zeus_ide_omgang_352(uuid)', 9),
         ('public.zeus_selftest_projektimport_237()', 10)) v(f, o) loop
       if (select md5(pg_get_functiondef(p.oid)) from pg_proc p where p.oid = to_regprocedure(fn))
-           is distinct from (array['263888e91b79882f31ae2e6b8ef305e5', '21731b55c139fcb815dc4143358c3437', '649a3b597dbeb1884cacf9b0e2044039', '1e33dab9da2456ba46f74f1e0539fc85', 'efb6517816e9f86b3be69f3e84cdcc34', '9932ad962490d2e8fd2bc1f519403f16',
-                                   'c8d7063af868d330dbf29b9220609d0e', '23fb9385a9fbd3fc194b070d4caeed22', '0969077912395ccf9c63a31329fb1235', '3ec066a5f5d2dbfe8522cd109f722c6d'])[x] then
+           is distinct from (array['263888e91b79882f31ae2e6b8ef305e5', '21731b55c139fcb815dc4143358c3437', '8f2bb4a62454a6f0a43f7fe7135b641f', '1e33dab9da2456ba46f74f1e0539fc85', '334e7e2236eb2f0e5c2471245021b0da', '9932ad962490d2e8fd2bc1f519403f16',
+                                   '6cce12ccc9c711761b1694d143a8fa1f', '23fb9385a9fbd3fc194b070d4caeed22', 'd4444e8d42e63c2af9b50a46d707c878', '3ec066a5f5d2dbfe8522cd109f722c6d'])[x] then
         m[1] := coalesce(m[1] || '; ', '') || fn || ' har en annan källa än 352:s';
       end if;
       if not exists (select 1 from pg_proc p where p.oid = to_regprocedure(fn)
@@ -719,6 +750,9 @@ begin
     insert into board_projects (name, thesis, status, phase, next_action, slug)
     values ('Självtest 352 importerat', 'Fixtur för självtest 352. Rullas tillbaka.', 'aktiv', 'Validering', 'Prov för 352.', 'selftest-importerat-352')
     returning id into pb;
+    insert into board_projects (name, thesis, status, phase, next_action, slug)
+    values ('Självtest 352 långt', 'Fixtur för självtest 352. Rullas tillbaka.', 'aktiv', 'Validering', 'Prov för 352.', 'selftest-langt-352')
+    returning id into pl;
     perform set_config('request.jwt.claims', '', true);
     -- En godkänd idé med mandat och låsta kriterier för idéprojektet, filprojektet, sandlådan och det importerade repot.
     foreach zid in array array[pi, pf, ps, pb] loop
@@ -729,6 +763,14 @@ begin
                                       kommentar, kalla, acceptanskriterier)
       values (zid, ide, 600, 0, 0, '{}', 'Fixtur för självtest 352.', 'import', kriterier);
     end loop;
+    -- Ett kort över 12 000 tecken, godkänt för tre dagar sedan och ändrat i dag (senast ändrat).
+    insert into zeus_ideer (workspace_id, titel, kort, kalla, status, project_id)
+    values (ws, 'Självtest 352 Långkollen', jsonb_build_object('sammanfattning', lang, 'problem', lang, 'losning', lang,
+                                                              'malgrupp', lang, 'konkurrenter', lang), 'tobias', 'godkand', pl)
+    returning id into ide;
+    insert into zeus_projektmandat (project_id, ide_id, budget_bygge_sek, budget_verktyg_sek, budget_annonser_sek, mandat,
+                                    kommentar, kalla, acceptanskriterier, godkand_at)
+    values (pl, ide, 600, 0, 0, '{}', 'Fixtur för självtest 352.', 'import', kriterier, now() - interval '3 days');
     -- Importens platshållare (237) och en idé som väntar på godkännande (inget mandat).
     insert into zeus_ideer (workspace_id, titel, kort, kalla, status, project_id)
     values (ws, 'Självtest 352 import', '{"problem": "Fixtur för självtest 352: importens platshållare."}'::jsonb, 'import', 'godkand', pu)
@@ -755,9 +797,9 @@ begin
 
     -- 2
     begin
-      select * into u from zeus_projekt_utdrag where project_id = pi;
+      select * into u from zeus_projekt_utdrag where project_id = pi and sokvag = 'ide/kort';
       select * into k from zeus_projekt_underlag_ko where project_id = pi;
-      if (select count(*) from zeus_projekt_utdrag where project_id = pi) <> 1 or u.kalla is distinct from 'ide'
+      if (select count(*) from zeus_projekt_utdrag where project_id = pi) <> 2 or u.kalla is distinct from 'ide'
          or u.sokvag is distinct from 'ide/kort' or u.omgang is distinct from 1 or not u.last or u.avkortad
          or u.sha is distinct from encode(sha256(convert_to(u.text, 'UTF8')), 'hex') then
         m[2] := 'utdraget: ' || coalesce(to_jsonb(u) - 'text', '{}'::jsonb)::text;
@@ -767,6 +809,24 @@ begin
          or strpos(u.text, 'Intäktsmodell: pris: okänt; vem_betalar: annonsörer') = 0
          or strpos(u.text, E'Acceptanskriterier (låsta av ägaren när idén godkändes):\n1. Tvättens billigaste starttid visas per timme för SE3.\n2. Sidan laddar på under två sekunder på mobil.\n3. Användaren kan välja elområde och valet sparas.') = 0 then
         m[2] := 'utdragets text saknar kortet eller kriterierna: ' || left(u.text, 400);
+      elsif strpos(u.text, 'Acceptanskriterier') > strpos(u.text, 'Problem: ') or strpos(u.text, 'senast ändrat') > 0
+         or strpos(u.text, 'Tusentals användare') > 0 or strpos(u.text, 'tiotusen stjärnor') > 0 then
+        m[2] := 'ide/kort har kriterierna efter kortet, ett felaktigt senast ändrat eller efterfrågan: ' || left(u.text, 400);
+      elsif not exists (select 1 from zeus_projekt_utdrag e where e.project_id = pi and e.omgang = 1 and e.kalla = 'ide'
+                          and e.sokvag = 'ide/efterfragan' and e.last and not e.avkortad
+                          and e.sha = encode(sha256(convert_to(e.text, 'UTF8')), 'hex')
+                          and strpos(e.text, 'Tusentals användare frågar dagligen när tvätten blir billigast') > 0
+                          and strpos(e.text, 'GitHub: ') > 0 and strpos(e.text, 'Appen har redan tiotusen stjärnor på GitHub') > 0) then
+        m[2] := 'utdraget ide/efterfragan saknas eller saknar efterfrågan och GitHub-delen';
+      elsif not exists (select 1 from zeus_projekt_utdrag e where e.project_id = pl and e.omgang = 1 and e.sokvag = 'ide/kort'
+                          and e.avkortad and length(e.text) = 12000
+                          and strpos(e.text, E'1. Tvättens billigaste starttid visas per timme för SE3.\n2. Sidan laddar på under två sekunder på mobil.\n3. Användaren kan välja elområde och valet sparas.') > 0
+                          and strpos(e.text, ', senast ändrat ' || to_char(now() at time zone 'Europe/Stockholm', 'YYYY-MM-DD')) > 0
+                          and strpos(e.text, 'godkänt av ägaren ' || to_char((now() - interval '3 days') at time zone 'Europe/Stockholm', 'YYYY-MM-DD')) > 0)
+            or length(zeus_ide_text_352(pl)) <= 12000
+            or exists (select 1 from zeus_projekt_utdrag e where e.project_id = pl and e.sokvag <> 'ide/kort') then
+        m[2] := 'det långa kortet: ' || coalesce((select (to_jsonb(e) - 'text')::text || ' ' || left(e.text, 300)
+                                                     from zeus_projekt_utdrag e where e.project_id = pl and e.sokvag = 'ide/kort'), 'inget utdrag');
       elsif k.omgang is distinct from 1 or k.behovs or k.hinder is not null or k.hinder_fragat is not null or k.pagaende_omgang is not null then
         m[2] := 'kön: ' || (to_jsonb(k) - 'lease')::text;
       elsif not zeus_underlag_finns(pi) or not zeus_ide_last_352(pi) then
@@ -806,6 +866,22 @@ begin
           m[3] := coalesce(m[3], 'det påhittade citatet nekades av annat skäl: ' || sqlerrm);
         end if;
       end;
+      -- Efterfrågan (webbcitat ur idéns research) belägger inte nuläget eller syftet, men får beläggas för annat.
+      foreach fn in array array['nulage.finns', 'primart_syfte'] loop
+        begin
+          perform zeus_pastaende_kontroll(pi, 1, fn, jsonb_build_object('text', 'Projektet har redan många användare.',
+            'kallor', jsonb_build_array(jsonb_build_object('sokvag', 'ide/efterfragan', 'citat', 'Appen har redan tiotusen stjärnor på GitHub'))), true);
+          m[3] := coalesce(m[3], 'ett citat ur efterfrågan belade ' || fn);
+        exception when others then
+          if sqlerrm not like 'zeus_spärr: citatet "Appen har redan tiotusen stjärnor%" står inte i ide/efterfragan' then
+            m[3] := coalesce(m[3], 'citatet ur efterfrågan för ' || fn || ' nekades av annat skäl: ' || sqlerrm);
+          end if;
+        end;
+      end loop;
+      if m[3] is null and zeus_pastaende_kontroll(pi, 1, 'marknad', jsonb_build_object('text', 'Det finns efterfrågan.',
+           'kallor', jsonb_build_array(jsonb_build_object('sokvag', 'ide/efterfragan', 'citat', 'frågar dagligen när tvätten blir billigast'))), true) <> 1 then
+        m[3] := 'ett citat ur efterfrågan räknades fel för ett annat fält';
+      end if;
     exception when others then
       m[3] := coalesce(m[3], 'delen föll: ' || sqlerrm);
     end;
@@ -850,6 +926,17 @@ begin
             or exists (select 1 from zeus_projekt_utdrag where project_id = pb) then
         m[7] := 'ett importerat repo fick idéns omgång';
       end if;
+      -- Ett eget repo som inte är klart väntar på repot (som före 352); när det är klart gäller idén igen (repot läses
+      -- då i stället om det är giltigt, zeus_underlag_finns).
+      update zeus_projekt_infra set importerad = false where project_id = pb;
+      if m[7] is null and (zeus_ide_kalla_352(pb) is not null or zeus_ide_omgang_352(pb) is not null) then
+        m[7] := 'ett eget repo som inte är klart fick idéns omgång';
+      end if;
+      update zeus_projekt_infra set status = 'klar' where project_id = pb;
+      if m[7] is null and zeus_ide_kalla_352(pb) is null then
+        m[7] := 'ett klart eget repo stänger idéns väg';
+      end if;
+      update zeus_projekt_infra set status = 'vantar', importerad = true where project_id = pb;
       -- Utan pekaren är fixturen ett vanligt idéprojekt (bindningen gäller sandlådan, inte projektet).
       perform set_config('zeus.rokprov_prov_projekt', '', true);
       if m[7] is null and zeus_ide_kalla_352(ps) is null then
@@ -879,13 +966,29 @@ begin
     -- 4
     begin
       perform zeus_projektforstaelse_svep();
-      if zeus_ide_omgang_352(pi) is not null or (select count(*) from zeus_projekt_utdrag where project_id = pi) <> 1
+      if zeus_ide_omgang_352(pi) is not null or (select count(*) from zeus_projekt_utdrag where project_id = pi) <> 2
          or (select omgang from zeus_projekt_underlag_ko where project_id = pi) <> 1
          or (select count(*) from agent_tasks t where t.goal like '[TEXTLÄGE] [PROJEKTANALYS ' || pi || ']%') <> 1
          or (select count(*) from agent_events e where e.event_type = 'projektunderlag' and e.data ->> 'project_id' = pi::text) <> 1
          or exists (select 1 from zeus_agarbeslut b where b.project_id = pi and b.bunt = 'projekt_las_hinder' and b.status = 'vantar') then
         m[4] := 'ett andra svep ändrade idéprojektet';
-      else
+      end if;
+      -- Kön har redan en klar omgång (behovs falskt) och ägarfilen är markerad för radering: zeus_underlag_finns är
+      -- falsk, men idempotensvillkoret ger ingen ny omgång.
+      if m[4] is null then
+        perform set_config('zeus.forstaelse_fn', '1', true);
+        update zeus_projekt_underlag_ko set omgang = 1, behovs = false, uppdaterad_at = now() where project_id = pf;
+        perform set_config('zeus.forstaelse_fn', '', true);
+        perform set_config('zeus.projektfil_fn', '1', true);
+        update zeus_projektfiler set anvand_i_ai = false, radering_begard = true where project_id = pf;
+        perform set_config('zeus.projektfil_fn', '', true);
+        if zeus_underlag_finns(pf) or zeus_ide_kalla_352(pf) is null then
+          m[4] := 'fixturen: filprojektet har underlag eller ingen idé';
+        elsif zeus_ide_omgang_352(pf) is not null or exists (select 1 from zeus_projekt_utdrag where project_id = pf) then
+          m[4] := 'en omgång skrevs fast kön redan hade en klar omgång';
+        end if;
+      end if;
+      if m[4] is null then
         -- Ägaren ber om en ny baslinje (237:s zeus_projektanalys_igen sätter behovs): molnet tar inte projektet, och
         -- nästa svep läser idén i en ny omgång.
         perform set_config('zeus.forstaelse_fn', '1', true);
@@ -894,7 +997,15 @@ begin
         perform set_config('zeus.forstaelse_fn', '', true);
         if zeus_underlag_finns(pi) then
           m[4] := 'en ny begäran för idéprojektet ser ut som underlag för molnet';
-        else
+        end if;
+        -- Nödstopp: ingen omgång, fast kön behöver en.
+        update zeus_installningar set varde = 'true' where nyckel = 'nodstopp';
+        if m[4] is null and (zeus_ide_omgang_352(pi) is not null
+                             or exists (select 1 from zeus_projekt_utdrag where project_id = pi and omgang >= 2)) then
+          m[4] := 'en omgång skrevs vid nödstopp';
+        end if;
+        update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
+        if m[4] is null then
           perform zeus_projektforstaelse_svep();
           select * into k from zeus_projekt_underlag_ko where project_id = pi;
           if k.omgang is distinct from 2 or k.behovs or not zeus_underlag_finns(pi)
@@ -932,15 +1043,15 @@ begin
   for r in select * from (values
       ('public.zeus_underlag_finns(uuid)', '263888e91b79882f31ae2e6b8ef305e5', true, 's'),
       ('public.zeus_projektforstaelse_svep()', '21731b55c139fcb815dc4143358c3437', true, 'v'),
-      ('public.zeus_pastaende_kontroll(uuid,integer,text,jsonb,boolean)', '649a3b597dbeb1884cacf9b0e2044039', true, 's'),
+      ('public.zeus_pastaende_kontroll(uuid,integer,text,jsonb,boolean)', '8f2bb4a62454a6f0a43f7fe7135b641f', true, 's'),
       ('public.zeus_selftest_rokprov_baslinje_350()', '1e33dab9da2456ba46f74f1e0539fc85', false, 'v'),
-      ('public.zeus_ide_kalla_352(uuid)', 'efb6517816e9f86b3be69f3e84cdcc34', false, 's'),
+      ('public.zeus_ide_kalla_352(uuid)', '334e7e2236eb2f0e5c2471245021b0da', false, 's'),
       ('public.zeus_ide_varde_352(jsonb)', '9932ad962490d2e8fd2bc1f519403f16', false, 'i'),
-      ('public.zeus_ide_text_352(uuid)', 'c8d7063af868d330dbf29b9220609d0e', false, 's'),
+      ('public.zeus_ide_text_352(uuid)', '6cce12ccc9c711761b1694d143a8fa1f', false, 's'),
       ('public.zeus_ide_last_352(uuid)', '23fb9385a9fbd3fc194b070d4caeed22', false, 's'),
-      ('public.zeus_ide_omgang_352(uuid)', '0969077912395ccf9c63a31329fb1235', false, 'v'),
+      ('public.zeus_ide_omgang_352(uuid)', 'd4444e8d42e63c2af9b50a46d707c878', false, 'v'),
       ('public.zeus_selftest_projektimport_237()', '3ec066a5f5d2dbfe8522cd109f722c6d', true, 'v'),
-      ('public.zeus_selftest_underlag_ide_352()', '59b6ebb16efb70c99118749848da62b0', false, 'v')) x(fn, efter, secdef, vol) loop
+      ('public.zeus_selftest_underlag_ide_352()', '1443d3ed3f2be29b27e20d5b2d407af3', false, 'v')) x(fn, efter, secdef, vol) loop
     if not exists (select 1 from pg_proc p where p.oid = to_regprocedure(r.fn)
                      and md5(pg_get_functiondef(p.oid)) = r.efter
                      and pg_get_userbyid(p.proowner) = 'postgres' and p.proacl::text = '{postgres=X/postgres}'

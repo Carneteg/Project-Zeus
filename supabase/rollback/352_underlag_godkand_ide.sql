@@ -7,7 +7,7 @@
 --
 --   zeus_underlag_finns(uuid)                                 263888e91b79882f31ae2e6b8ef305e5 -> 9a028b475d60d6ccd76f2484a1afbdce
 --   zeus_projektforstaelse_svep()                             21731b55c139fcb815dc4143358c3437 -> cf3177db3e71e975786e2ea5a8323177
---   zeus_pastaende_kontroll(uuid,integer,text,jsonb,boolean)  649a3b597dbeb1884cacf9b0e2044039 -> 49ed4c99b568384c0b15f811742a11a1
+--   zeus_pastaende_kontroll(uuid,integer,text,jsonb,boolean)  8f2bb4a62454a6f0a43f7fe7135b641f -> 49ed4c99b568384c0b15f811742a11a1
 --   zeus_selftest_rokprov_baslinje_350()                      1e33dab9da2456ba46f74f1e0539fc85 -> 6f4118222b499b7cf480a2d58f10d088
 --   zeus_selftest_projektimport_237()                         3ec066a5f5d2dbfe8522cd109f722c6d -> 9107706a439f9c1c76cec4118e69cd69
 
@@ -20,7 +20,7 @@ begin
   for r in select * from (values
       ('public.zeus_underlag_finns(uuid)', '9a028b475d60d6ccd76f2484a1afbdce', '263888e91b79882f31ae2e6b8ef305e5'),
       ('public.zeus_projektforstaelse_svep()', 'cf3177db3e71e975786e2ea5a8323177', '21731b55c139fcb815dc4143358c3437'),
-      ('public.zeus_pastaende_kontroll(uuid,integer,text,jsonb,boolean)', '49ed4c99b568384c0b15f811742a11a1', '649a3b597dbeb1884cacf9b0e2044039'),
+      ('public.zeus_pastaende_kontroll(uuid,integer,text,jsonb,boolean)', '49ed4c99b568384c0b15f811742a11a1', '8f2bb4a62454a6f0a43f7fe7135b641f'),
       ('public.zeus_selftest_rokprov_baslinje_350()', '6f4118222b499b7cf480a2d58f10d088', '1e33dab9da2456ba46f74f1e0539fc85'),
       ('public.zeus_selftest_projektimport_237()', '9107706a439f9c1c76cec4118e69cd69', '3ec066a5f5d2dbfe8522cd109f722c6d')) x(fn, fore, efter) loop
     v := md5(pg_get_functiondef(to_regprocedure(r.fn)));
@@ -29,12 +29,12 @@ begin
     end if;
   end loop;
   for r in select * from (values
-      ('public.zeus_ide_kalla_352(uuid)', 'efb6517816e9f86b3be69f3e84cdcc34'),
+      ('public.zeus_ide_kalla_352(uuid)', '334e7e2236eb2f0e5c2471245021b0da'),
       ('public.zeus_ide_varde_352(jsonb)', '9932ad962490d2e8fd2bc1f519403f16'),
-      ('public.zeus_ide_text_352(uuid)', 'c8d7063af868d330dbf29b9220609d0e'),
+      ('public.zeus_ide_text_352(uuid)', '6cce12ccc9c711761b1694d143a8fa1f'),
       ('public.zeus_ide_last_352(uuid)', '23fb9385a9fbd3fc194b070d4caeed22'),
-      ('public.zeus_ide_omgang_352(uuid)', '0969077912395ccf9c63a31329fb1235'),
-      ('public.zeus_selftest_underlag_ide_352()', '59b6ebb16efb70c99118749848da62b0')) x(fn, efter) loop
+      ('public.zeus_ide_omgang_352(uuid)', 'd4444e8d42e63c2af9b50a46d707c878'),
+      ('public.zeus_selftest_underlag_ide_352()', '1443d3ed3f2be29b27e20d5b2d407af3')) x(fn, efter) loop
     if to_regprocedure(r.fn) is not null and md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.efter then
       raise exception 'zeus_spärr: återställningen av 352: okänd källa för %; ingenting ändrat', r.fn;
     end if;

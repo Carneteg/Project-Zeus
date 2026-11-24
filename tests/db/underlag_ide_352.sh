@@ -11,7 +11,8 @@
 #    7/7 och inga nya röda bland de berörda sviterna (237, 263, 350 och 343 med).
 # 6. Det driftlika provet: idéprojektet får omgången ide/kort och analysen, ingen fråga, och molnet startas inte för det;
 #    ett projekt med en ägarfil läses av molnet som förut.
-# 7. Mutationer: varje försvagad eller borttagen del fångas av självtestet, 237:s svit eller det driftlika provet.
+# 7. Mutationer: varje försvagad eller borttagen del fångas av självtestet, 237:s svit eller det driftlika provet;
+#    idempotensvillkoret och nödstoppet i zeus_ide_omgang_352 fångas i beteende (del 4), inte bara av md5-vakten.
 # Nattpasset (322): sviten är med och grön.
 # 8. Återställningen ger exakt före-lägets schema och källor (och driftens läge igen), en andra gång ändrar ingenting,
 #    och 352 igen ger 7/7. Med idéutdrag kvar blir kontrollen not valid och 352 går att installera igen.
@@ -36,7 +37,7 @@ kopia() { $Q -d postgres -c "create database \"$2\" template \"$1\" strategy fil
 slang() { dropdb --if-exists -- "$1" >/dev/null 2>&1 || true; }
 ST='zeus_selftest_underlag_ide_352()'
 FORE_K='9a028b475d60d6ccd76f2484a1afbdce cf3177db3e71e975786e2ea5a8323177 49ed4c99b568384c0b15f811742a11a1 6f4118222b499b7cf480a2d58f10d088 9107706a439f9c1c76cec4118e69cd69'
-EFTER_K='263888e91b79882f31ae2e6b8ef305e5 21731b55c139fcb815dc4143358c3437 649a3b597dbeb1884cacf9b0e2044039 1e33dab9da2456ba46f74f1e0539fc85 3ec066a5f5d2dbfe8522cd109f722c6d'
+EFTER_K='263888e91b79882f31ae2e6b8ef305e5 21731b55c139fcb815dc4143358c3437 8f2bb4a62454a6f0a43f7fe7135b641f 1e33dab9da2456ba46f74f1e0539fc85 3ec066a5f5d2dbfe8522cd109f722c6d'
 KONTROLL_FORE="CHECK ((kalla = ANY (ARRAY['repo'::text, 'struktur'::text, 'commits'::text, 'agarfil'::text])))"
 KONTROLL_EFTER="CHECK ((kalla = ANY (ARRAY['repo'::text, 'struktur'::text, 'commits'::text, 'agarfil'::text, 'ide'::text])))"
 kallor() { $Q -At -d "$1" -c "select string_agg(coalesce(md5(pg_get_functiondef(to_regprocedure(s))), 'saknas'), ' ' order by o)
@@ -293,13 +294,20 @@ mutera 'zeus_ide_kalla_352(uuid)' '     and not zeus_rokprov_utan_baslinje_350(p
 ' '' 7 'idén utan sandlådans undantag'
 mutera 'zeus_underlag_finns(uuid)' '      or zeus_ide_last_352(p))' '      )' 2 'underlaget utan idégrenen'
 mutera kontroll - - 2 'kontrollen utan källan ide'
-mutera 'zeus_pastaende_kontroll(uuid,integer,text,jsonb,boolean)' "u.kalla in ('repo', 'agarfil', 'ide')" "u.kalla in ('repo', 'agarfil')" 3 'citaten utan källan ide'
+mutera 'zeus_pastaende_kontroll(uuid,integer,text,jsonb,boolean)' "(u.kalla in ('repo', 'agarfil') or (u.kalla = 'ide' and u.sokvag = 'ide/kort') or" "(u.kalla in ('repo', 'agarfil') or" 3 'citaten utan källan ide'
+mutera 'zeus_pastaende_kontroll(uuid,integer,text,jsonb,boolean)' "(u.kalla = 'ide' and u.sokvag = 'ide/kort')" "u.kalla = 'ide'" 3 'nuläget belagt ur efterfrågan'
+mutera 'zeus_ide_text_352(uuid)' "              where x.k not in ('efterfragan', 'github')
+" '' 2 'efterfrågan och GitHub-delen i ide/kort'
+mutera 'zeus_ide_omgang_352(uuid)' 'v_text := left(v_text, 12000);' 'v_text := right(v_text, 12000);' 2 'kapningen i kriterierna i stället för i kortet'
+mutera 'zeus_ide_omgang_352(uuid)' 'if not found or not (k.behovs or k.omgang < 1)' 'if not found' 4 'omgången utan idempotensvillkoret'
+mutera 'zeus_ide_omgang_352(uuid)' "if p is null or coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) then" 'if p is null then' 4 'omgången utan nödstoppet'
 mutera 'zeus_ide_omgang_352(uuid)' '     or zeus_underlag_finns(p) then' '     then' 5 'omgången trots en ägarfil'
 mutera 'zeus_projektforstaelse_svep()' 'if zeus_ide_omgang_352(r.project_id) is not null then n := n + 1; end if;' 'null;' 2 'svepet utan idéns omgång'
 mutera 'zeus_ide_kalla_352(uuid)' "and i.kalla <> 'import'" '' 6 'idén med importens platshållare'
 mutera 'zeus_ide_omgang_352(uuid)' 'behovs = false, tagen_begaran' 'tagen_begaran' 2 'omgången som lämnar behovs'
 mutera 'zeus_ide_last_352(uuid)' 'where k.project_id = p and not k.behovs and' 'where k.project_id = p and' 4 'idégrenen även när en ny begäran väntar'
-mutera 'zeus_ide_kalla_352(uuid)' "and not exists (select 1 from zeus_projekt_infra x where x.project_id = p and (x.sjalv or x.importerad))" '' 7 'idén för ett importerat repo'
+mutera 'zeus_ide_kalla_352(uuid)' "and not exists (select 1 from zeus_projekt_infra x where x.project_id = p and (x.sjalv or x.importerad or x.status <> 'klar'))" '' 7 'idén för ett importerat repo'
+mutera 'zeus_ide_kalla_352(uuid)' " or x.status <> 'klar'" '' 7 'idén för ett eget repo som inte är klart'
 mutera 'zeus_selftest_projektimport_237()' "  perform set_config('zeus.fore352_prov', '1', true);
 " '' 237 '237:s omslag utan världen före 352'
 mutera 'zeus_underlag_finns(uuid)' '      or zeus_ide_last_352(p))' '      )' repro 'underlaget utan idégrenen (frågan om ägarfil i svepet)'

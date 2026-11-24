@@ -1,7 +1,7 @@
 """352: underlag från godkänd idé. Statiska prov av migrationen, återställningen, listorna och reservationen;
 databasprovet är tests/db/underlag_ide_352.sh.
 
-Ett projekt med en godkänd idé men utan läsbart repo och utan ägarfiler (till exempel Elpriskollen) fastnade före
+Ett projekt med en godkänd idé men utan läsbart repo och utan ägarfiler (som Elpriskollen före sin ägarfil 23/11) fastnade före
 baslinjen på 237:s fråga om ägarfil (ladda_upp_fil). 352 gör idékortet (zeus_ideer.kort, 073) och de låsta
 acceptanskriterierna (zeus_projektmandat.acceptanskriterier, 118) till utdraget ide/kort i en underlagsomgång utan
 molnet, och analysen begärs."""
@@ -34,15 +34,15 @@ FORE = {"zeus_underlag_finns": "9a028b475d60d6ccd76f2484a1afbdce",
         "zeus_selftest_projektimport_237": "9107706a439f9c1c76cec4118e69cd69"}
 EFTER = {"zeus_underlag_finns": "263888e91b79882f31ae2e6b8ef305e5",
          "zeus_projektforstaelse_svep": "21731b55c139fcb815dc4143358c3437",
-         "zeus_pastaende_kontroll": "649a3b597dbeb1884cacf9b0e2044039",
+         "zeus_pastaende_kontroll": "8f2bb4a62454a6f0a43f7fe7135b641f",
          "zeus_selftest_rokprov_baslinje_350": "1e33dab9da2456ba46f74f1e0539fc85",
          "zeus_selftest_projektimport_237": "3ec066a5f5d2dbfe8522cd109f722c6d"}
-NYA = {"zeus_ide_kalla_352": "efb6517816e9f86b3be69f3e84cdcc34",
+NYA = {"zeus_ide_kalla_352": "334e7e2236eb2f0e5c2471245021b0da",
        "zeus_ide_varde_352": "9932ad962490d2e8fd2bc1f519403f16",
-       "zeus_ide_text_352": "c8d7063af868d330dbf29b9220609d0e",
+       "zeus_ide_text_352": "6cce12ccc9c711761b1694d143a8fa1f",
        "zeus_ide_last_352": "23fb9385a9fbd3fc194b070d4caeed22",
-       "zeus_ide_omgang_352": "0969077912395ccf9c63a31329fb1235",
-       "zeus_selftest_underlag_ide_352": "59b6ebb16efb70c99118749848da62b0"}
+       "zeus_ide_omgang_352": "d4444e8d42e63c2af9b50a46d707c878",
+       "zeus_selftest_underlag_ide_352": "1443d3ed3f2be29b27e20d5b2d407af3"}
 MD5_UNDANTAG_350 = "e0e4f6bbac21da0d42682610c01b61b3"
 KONTROLL_FORE = "CHECK ((kalla = ANY (ARRAY[''repo''::text, ''struktur''::text, ''commits''::text, ''agarfil''::text])))"
 KONTROLL_EFTER = ("CHECK ((kalla = ANY (ARRAY[''repo''::text, ''struktur''::text, ''commits''::text, ''agarfil''::text, "
@@ -138,8 +138,9 @@ class Migration352(unittest.TestCase):
         self.assertLess(svep.index("zeus_forstaelse_skriv_in(r.id, 'svep')"), svep.index("zeus_ide_omgang_352(r.project_id)"))
         self.assertLess(svep.index("zeus_ide_omgang_352(r.project_id)"), svep.index("zeus_projektanalys_begar(r.project_id, null)"))
         self.assertLess(svep.index("zeus_ide_omgang_352(r.project_id)"), svep.index("'ladda_upp_fil'"))
-        self.assertIn("(u.kalla in ('repo', 'agarfil', 'ide') or not (p_falt like 'nulage.%' or p_falt = 'primart_syfte'))",
-                      block(MIG, "zeus_pastaende_kontroll"))
+        # Nuläget och syftet beläggs ur ide/kort, aldrig ur ide/efterfragan (webbcitat ur idéns research).
+        self.assertIn("(u.kalla in ('repo', 'agarfil') or (u.kalla = 'ide' and u.sokvag = 'ide/kort') "
+                      "or not (p_falt like 'nulage.%' or p_falt = 'primart_syfte'))", block(MIG, "zeus_pastaende_kontroll"))
         self.assertIn("(u.kalla in ('repo', 'agarfil') or not (p_falt like 'nulage.%' or p_falt = 'primart_syfte'))",
                       block(ATER, "zeus_pastaende_kontroll"))
         st_fore, st_efter = block(ATER, "zeus_selftest_rokprov_baslinje_350"), block(MIG, "zeus_selftest_rokprov_baslinje_350")
@@ -156,7 +157,7 @@ class Migration352(unittest.TestCase):
         kalla = kropp(MIG, "zeus_ide_kalla_352")
         self.assertIn("returns uuid language sql stable set search_path = public as $$", kalla)
         for villkor in ("i.status = 'godkand'", "i.kalla <> 'import'", "not zeus_rokprov_utan_baslinje_350(p)",
-                        "(x.sjalv or x.importerad)", "coalesce(current_setting('zeus.fore352_prov', true), '') <> '1'"):
+                        "(x.sjalv or x.importerad or x.status <> 'klar')", "coalesce(current_setting('zeus.fore352_prov', true), '') <> '1'"):
             self.assertIn(villkor, kalla)
         omg = kropp(MIG, "zeus_ide_omgang_352")
         self.assertIn("returns int language plpgsql set search_path = public as $$", omg)
@@ -166,6 +167,14 @@ class Migration352(unittest.TestCase):
                     "perform set_config('zeus.forstaelse_fn', '1', true);", "perform set_config('zeus.forstaelse_fn', '', true);"):
             self.assertIn(rad, omg)
         self.assertIn("not k.behovs and k.pagaende_omgang is null and k.omgang >= 1", kropp(MIG, "zeus_ide_last_352"))
+        self.assertIn("values (p, v_omg, 'ide', 'ide/efterfragan', 1,", omg)
+        self.assertIn("if p is null or coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) then", omg)
+        # Titeln, kriterierna och designreferensen före kortets fält: en kapning vid 12 000 tecken tar aldrig kriterierna.
+        text = kropp(MIG, "zeus_ide_text_352")
+        self.assertLess(text.index("Acceptanskriterier (låsta"), text.index("from jsonb_each(i.kort)"))
+        self.assertLess(text.index("Designreferens: "), text.index("from jsonb_each(i.kort)"))
+        self.assertIn("where x.k not in ('efterfragan', 'github')", text)
+        self.assertIn("case when i.updated_at > m.godkand_at", text)
         for namn in NYA:
             f = kropp(MIG, namn)
             self.assertNotRegex(f.lower(), r"security\s+definer", namn)
@@ -294,6 +303,10 @@ class Migration352(unittest.TestCase):
         self.assertIn("'idén utan sandlådans undantag'", PROV)
         self.assertIn("'underlaget utan idégrenen'", PROV)
         self.assertIn("'kontrollen utan källan ide'", PROV)
+        # Granskningen av #1041: idempotensvillkoret och nödstoppet fångas i beteende, nuläget ur efterfrågan nekas.
+        for namn in ("'omgången utan idempotensvillkoret'", "'omgången utan nödstoppet'", "'nuläget belagt ur efterfrågan'",
+                     "'kapningen i kriterierna i stället för i kortet'", "'idén för ett eget repo som inte är klart'"):
+            self.assertIn(namn, PROV)
 
 
 if __name__ == "__main__":
