@@ -1155,7 +1155,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1034. Rematch main efter #1024. Omgranskas på ny tip efter rebase. Claude mergar efter GODKÄNN+CI (C-lista sites-admin).",
+      "lage": "PR #1034. Main inmergad; ÄNDRA överlämnings-SHA åtgärdad. Omgranskas på ny tip. Claude mergar efter GODKÄNN+CI (C-lista sites-admin).",
       "gren": "cursor/ladda-upp-underlag-26e9",
       "pr": 1034
     }
