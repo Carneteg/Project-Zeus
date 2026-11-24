@@ -317,6 +317,7 @@ m347=""
 m348=""
 m349=""
 m350=""
+m353=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -413,6 +414,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 350 (rökprovets sandlåda utanför baslinjen) ersätter 237:s och 332:s grindar och kräver 343, som bara finns i kastbara
   # kopior; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/rokprov_baslinje_350.sh).
   if [ "$(basename "$f")" = "350_rokprov_baslinje.sql" ]; then m350="$f"; continue; fi
+  # 353 (fler familjer i skriva) ersätter 335:s startväg och självtest (348:s version), 279:s val och 225:s och 241:s
+  # självtester, som bara finns i kastbara kopior; den prövas sist, på en egen driftlik bas i driftens ordning
+  # (tests/db/routning_skriva_353.sh).
+  if [ "$(basename "$f")" = "353_routning_skriva_fordelning.sql" ]; then m353="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2362,4 +2367,10 @@ elif ! sh "$DIR/moln_dispatch_timeout_349.sh" "$DB"; then echo "prov 349 misslyc
 # mutationer, nattpasset, återställningen, återställningen igen och 350 igen (tests/db/rokprov_baslinje_350.sh).
 if [ -z "$m350" ]; then echo "350 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/rokprov_baslinje_350.sh" "$DB"; then echo "prov 350 misslyckades" >&2; fail=1; fi
+# 353: fler modellfamiljer i skriva (Tobias 2026-11-24). På en egen driftlik bas i driftens ordning: driftens källor och
+# skriva, före 353 (225 och 241 röda med mimo i skriva; driftens val och startväg ger röda delar), stopp vid okänd källa,
+# ändrad ACL och fel läge i skriva, torrkörningens mönster två gånger, 353 två gånger med självtestet 7/7 och inga nya röda
+# i hela självtestkatalogen, mutationer, återställningen, återställningen igen och 353 igen (tests/db/routning_skriva_353.sh).
+if [ -z "$m353" ]; then echo "353 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/routning_skriva_353.sh" "$DB"; then echo "prov 353 misslyckades" >&2; fail=1; fi
 exit $fail

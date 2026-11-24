@@ -183,6 +183,14 @@
       "pr": 938,
       "syfte": "K2 (#903): förtydliga gapstegets beroenden i mallen och skilj typfel från framåtberoenden",
       "status": "reserverad"
+    },
+    {
+      "nummer": 353,
+      "agare": "claude",
+      "gren": "claude/routning-skriva-353",
+      "pr": null,
+      "syfte": "Tobias 2026-11-24 (bygg-ja): fler modellfamiljer i skriva. xiaomi_mimo/mimo-v2.6-pro i skriva före luna, utredningarnas modellval fördelas mellan familjerna (utan modell vars senaste anrop föll, inom tre gånger billigaste kostnad och minst billigastes godkännandegrad), och 335:s startväg provar den väg först som provades för längst sedan; inga tak sänks eller höjs",
+      "status": "reserverad"
     }
   ],
   "omraden": {
