@@ -317,6 +317,7 @@ m347=""
 m348=""
 m349=""
 m350=""
+m353=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -413,6 +414,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 350 (rökprovets sandlåda utanför baslinjen) ersätter 237:s och 332:s grindar och kräver 343, som bara finns i kastbara
   # kopior; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/rokprov_baslinje_350.sh).
   if [ "$(basename "$f")" = "350_rokprov_baslinje.sql" ]; then m350="$f"; continue; fi
+  # 353 kräver 333 och 338 och provas tillsammans med dem i l_stadning_333.sh.
+  if [ "$(basename "$f")" = "353_byggplan_jsonblock.sql" ]; then m353="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2267,6 +2270,7 @@ elif ! sh "$DIR/projektanalys_grind_319.sh" "$DB" "$m319"; then echo "prov proje
 # (tests/db/l_stadning_333.sh).
 if [ -z "$m333" ] || [ -z "$m303" ] || [ -z "$m319" ] || [ -z "$m325" ] || [ -z "$m326" ] || [ -z "$m328" ]; then
   echo "333, 303, 319, 325, 326 eller 328 saknas i kedjan" >&2; fail=1
+elif [ -z "$m353" ]; then echo "353 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/l_stadning_333.sh" "$DB" "$m303" "$m319" "$m325" "$m326" "$m328"; then echo "prov 333 misslyckades" >&2; fail=1; fi
 exit $fail ) >"$PAR/328.log" 2>&1 &
 parallella="$parallella 328:$!"

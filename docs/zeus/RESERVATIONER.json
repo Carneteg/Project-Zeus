@@ -33,6 +33,14 @@
   ],
   "migrationer": [
     {
+      "nummer": 353,
+      "agare": "codex",
+      "gren": "codex/byggplan-jsonblock",
+      "pr": null,
+      "syfte": "K2/K4: ta emot byggplanens JSON och ange exakt svarsformat. Anmälda filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, tests/db/l_stadning_333.sh och scripts/isolerat_prov.py.",
+      "status": "reserverad"
+    },
+    {
       "nummer": 346,
       "agare": "codex",
       "gren": "codex/k2-validerade-startsteg",
