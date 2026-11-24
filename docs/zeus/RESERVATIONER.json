@@ -1147,6 +1147,17 @@
       "lage": "PR #1038. ÄNDRA åtgärdad (överlämnings-SHA + sandlåde-UUID i vad). Omgranskas på ny tip. Claude mergar efter GODKÄNN+CI (C-lista).",
       "gren": "cursor/ideer-tal-fel-26e9",
       "pr": 1038
+    },
+    {
+      "id": "kommandobryggan-flikar-20261124",
+      "vad": "Kommandobryggan: en flik per område (Zeus, Roadmap och byggare (vad varje AI-byggare bygger nu och roadmapen Nu/Nästa/Senare), Idéer, Projekt, Bygge och moln, Växeln, Drift, Granskning och PR, Vakter, Ekonomi) med samma fem delar per sida, Zeus-fliken (60-cockpit.js) oförändrad, listan Åtgärder och väntan (60b-cockpit-atgarder.js) utan mergade/stängda PR:er och med väntan hopfälld, och full bredd på dator (07-forenklad.css taket 1020 px bort). Underlag: docs/zeus/overlamning/kommandobryggan-flikar-20261124.md. Ingen databaskod.",
+      "kedjesteg": "K2",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "claude",
+      "lage": "Köad 2026-11-24 på Tobias \"kör\". Claude mergar efter GODKÄNN och grön CI (sites-admin är inte C-lista).",
+      "gren": "cursor/kommandobryggan-flikar",
+      "pr": null
     }
   ]
 }
