@@ -1155,8 +1155,8 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "Köad 2026-11-24 på Tobias \"kör\". sites-admin/ är C-lista (scripts/auto_merge.py): Tobias mergar efter GODKÄNN och grön CI, om han inte säger \"NNN du mergar\".",
-      "gren": "cursor/kommandobryggan-flikar",
+      "lage": "Byggd 2026-11-24 på cursor/kommandobryggan-flikar-e4c9. Tio områdesflikar, Åtgärder utan mergade/stängda + hopfälld Zeus-väntan, full bredd 1800px. sites-admin är C-lista: Tobias mergar efter Exact GODKÄNN och grön CI (eller \"NNN du mergar\"). PR-nummer fylls när PR är öppen.",
+      "gren": "cursor/kommandobryggan-flikar-e4c9",
       "pr": null
     },
     {

@@ -28,7 +28,8 @@ test('staged rollout preserves recorded review waiting without granting owner ac
  assert.match(b.grupper.vantar[0].blockerare,/Blockerad av granskning/);assert.equal(b.grupper.vantar[0].knapp,null);
  s.arbete.data[0].vantar_pa='Godkänd av text';
  const b2=c.project(d,s,NOW);assert.equal(b2.antal.kommande,0,'PR-text kan aldrig skapa redo');
- assert.equal(b2.antal.vantar,1);assert.equal(b2.grupper.vantar[0].knapp,null);
+ // Enbart generiskt underlagsbrus döljs (Tobias 2026-11-24); ingen ägarknapp.
+ assert.equal(b2.antal.vantar,0);assert.equal(Object.values(b2.grupper).flat().some(r=>r.knapp),false);
 });
 function ready(){const s=base(),m=s.arenden.data[0].underlag;Object.assign(m,{grupp:'nu',ansvarig:'Du',blockerare:'',granskning:'klar',granskning_url:m.lank+'#pullrequestreview-1',redo:true,beslut_id:UUID});return s;}
 function question(s,status='vantar'){s.svar.data=[{id:UUID,typ:'ovrigt',status,pr_nummer:666,bunt:'cockpit272:666:'+HEAD,fragat_av:'cockpit_atgard'}];s.ko.data=status==='vantar'?[{id:UUID,kalla:'agarbeslut',rubrik:'Skyddad merge'}]:[];return s;}
@@ -66,7 +67,9 @@ test('316: a yes waiting for valid quality evidence shows no merge button; valid
 });
 test('new head cannot inherit old approval',()=>{
  const s=question(ready(),'ja');s.arenden.data[0].underlag.giltigt_ja=true;s.arbete.data[0].head_sha='b'.repeat(40);
- const b=c.project(d,s,NOW);assert.equal(b.antal.nu,0);assert.equal(b.grupper.vantar[0].knapp,null);
+ const b=c.project(d,s,NOW);assert.equal(b.antal.nu,0);
+ // Annan head → generiskt underlagsbrus döljs; ingen ägarknapp någonstans.
+ assert.equal(Object.values(b.grupper).flat().some(r=>r.knapp),false);
 });
 test('stale merged PR is noise and not triage',()=>{
  const s=base();
@@ -79,12 +82,18 @@ test('stale merged PR is noise and not triage',()=>{
  assert.equal(b.antal.vantar,0);assert.equal(b.antal.kommande,0);assert.equal(b.antal.nu,0);
  assert.equal(Object.values(b.grupper).flat().some(r=>String(r.id).includes('898')),false);
 });
-test('open PR with stale underlag waits on Zeus, not upcoming decisions',()=>{
+test('open PR with only stale-underlag text is hidden noise (Tobias 2026-11-24)',()=>{
  const s=base();
  s.arenden.data[0].underlag.kontrollerad_at=new Date(NOW-76*60000).toISOString();
  const b=c.project(d,s,NOW);
- assert.equal(b.antal.nu,0);assert.equal(b.antal.kommande,0);assert.equal(b.antal.vantar,1);
- assert.equal(b.grupper.vantar[0].ansvarig,'Zeus');
+ assert.equal(b.antal.nu,0);assert.equal(b.antal.kommande,0);assert.equal(b.antal.vantar,0);
+ assert.equal(Object.values(b.grupper).flat().length,0);
+});
+test('closed PR is not triage',()=>{
+ const s=base();
+ Object.assign(s.arbete.data[0],{pr_lage:'stangd'});
+ const b=c.project(d,s,NOW);
+ assert.equal(Object.values(b.grupper).flat().some(r=>String(r.id).includes('666')),false);
 });
 test('every read error yields unknown counts, never zero',()=>{
  for(const key of ['arbete','arenden','svar','ko','larm','agar']){
@@ -132,10 +141,13 @@ test('owner issues follow 308: paused project shows none, waiting or blocked-by-
  assert.equal(c.project(medLage(null),s(),NOW).antal.nu,1,'projektet saknas i läget: gates inte');
 });
 test('no snapshot is unknown, not an empty queue',()=>{assert.equal(c.project(d,null,NOW).antal.nu,null);});
-test('merge alone is not resolved',()=>{
- const s=base(),m=s.arenden.data[0].underlag;Object.assign(m,{grupp:'lost',pr_lage:'mergad',resultat_verifierat:true,merge_sha:'c'.repeat(40)});
- assert.equal(c.project(d,s,NOW).grupper.lost.length,0);
- m.merge_ci='gron';assert.equal(c.project(d,s,NOW).grupper.lost.length,1);
+test('merged PR never appears in Åtgärder even with verified merge (Tobias 2026-11-24)',()=>{
+ const s=base(),m=s.arenden.data[0].underlag;
+ Object.assign(s.arbete.data[0],{pr_lage:'mergad'});
+ Object.assign(m,{grupp:'lost',pr_lage:'mergad',resultat_verifierat:true,merge_sha:'c'.repeat(40),merge_ci:'gron'});
+ const b=c.project(d,s,NOW);
+ assert.equal(b.grupper.lost.length,0);
+ assert.equal(Object.values(b.grupper).flat().some(r=>String(r.id).includes('666')),false);
 });
 test('future or stale evidence cannot enable action',()=>{
  const s=question(ready());s.arenden.data[0].underlag.kontrollerad_at=new Date(NOW+1000).toISOString();
@@ -159,7 +171,22 @@ test('owner-dependent backlog step without linked question is hidden noise',()=>
  assert.equal(Object.values(b.grupper).flat().some(r=>r.id==='steg-baseline'),false);
 });
 test('all required labels appear in the existing decision surface',()=>{
- c.set(base());const h=c.html(d);for(const x of ['Behöver min åtgärd nu','Väntar på Zeus eller extern part','Kommande beslut','Ansvarig','Blockerare','Konsekvens','Nästa steg','Bevis'])assert.ok(h.includes(x),x);
+ // html() använder Date.now(); snapshot måste vara färsk så korten inte filtreras som underlagsbrus.
+ const nowIso=new Date().toISOString();
+ const s=question(ready());
+ s.lastAt=Date.now();
+ Object.assign(s.arenden.data[0].underlag,{kontrollerad_at:nowIso});
+ s.arbete.data[0].synkad_at=nowIso;
+ s.arbete.data.push({typ:'pr',nyckel:'pr-777',pr:777,sak:'Väntar granskning',pr_lage:'oppen',
+  head_sha:HEAD,synkad_at:nowIso,kontroller:[{status:'success'}]});
+ s.arenden.data.push({id:'00000000-0000-4000-8000-000000000077',underlag:{
+  pr:777,head_sha:HEAD,pr_lage:'oppen',kontrollerad_at:nowIso,
+  grupp:'vantar',ansvarig:'Zeus',ci:'gron',granskning:'saknas',kallor_ok:true,redo:false,agare_kravs:true,
+  blockerare:'Granskning saknas',nasta:'Väntar på granskare',konsekvens:'',bevis:[],
+  lank:'https://github.com/Carneteg/Project-Zeus/pull/777',
+  ci_url:'https://github.com/Carneteg/Project-Zeus/commit/'+HEAD+'/checks'}});
+ c.set(s);const h=c.html(d);for(const x of ['Behöver min åtgärd nu','Väntar på Zeus eller extern part','Kommande beslut','Ansvarig','Blockerare','Konsekvens','Nästa steg','Bevis'])assert.ok(h.includes(x),x);
+ assert.ok(h.includes('<details class="ck-atgard-grupp ck-atgard-vantar"'),'Zeus-väntan är hopfälld');
 });
 async function asyncTests(){
  const make=(table,result)=>{const q={};for(const k of ['select','eq','in','order','limit'])q[k]=()=>q;q.then=(a,b)=>Promise.resolve(result).then(a,b);return q;};

@@ -65,6 +65,17 @@ export function sharedJs(rel) {
   return read(join(SRC, rel));
 }
 
+// Roadmap-fliken (Tobias 2026-11-24): bara uppdragets synliga fält, ingen hemlighet.
+const RESERVATIONER_FIL = join(DIR, "..", "docs", "zeus", "RESERVATIONER.json");
+const RESERVATIONER_FALT = ["id", "vad", "byggare", "lage", "pr", "gren", "kedjesteg", "granskare", "reserv"];
+export function reservationerPublic() {
+  const fil = JSON.parse(read(RESERVATIONER_FIL));
+  const uppdrag = Array.isArray(fil.uppdrag)
+    ? fil.uppdrag.map((u) => Object.fromEntries(RESERVATIONER_FALT.filter((k) => Object.hasOwn(u, k)).map((k) => [k, u[k]])))
+    : [];
+  return JSON.stringify({ uppdrag }).replace(/</g, "\\u003c");
+}
+
 export function build(src = SRC) {
   const files = readdirSync(join(src, "js")).filter((f) => f.endsWith(".js")).sort();
   const js = files
@@ -72,7 +83,8 @@ export function build(src = SRC) {
     .join("")
     .replace(/^\/\/ @shared\("([^"]+)"\)$/gm, (_, rel) => sharedJs(rel))
     .replace(/@contract\("([^"]+)"\)/g, (_, rel) => contractJson(rel))
-    .replace(/@projektimport\("([^"]+)"\)/g, (_, namn) => projektImport(namn));
+    .replace(/@projektimport\("([^"]+)"\)/g, (_, namn) => projektImport(namn))
+    .replace(/@reservationer\(\)/g, () => reservationerPublic());
   let html = read(join(src, "layout.html"));
   html = html.replace(/\/\*@include css\/([\w.-]+\.css)\*\//g, (_, f) => read(join(src, "css", f)));
   if (!html.includes("/*@include js*/")) throw new Error("layout.html saknar /*@include js*/");
