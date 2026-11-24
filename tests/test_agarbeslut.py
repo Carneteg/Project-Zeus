@@ -1426,7 +1426,16 @@ class KontraktNatten(unittest.TestCase):
         for namn, jobb in self.wf["jobs"].items():
             self.assertNotIn("if", jobb, namn)
             villkor += [(namn, s["if"]) for s in jobb["steps"] if "if" in s]
-        self.assertEqual(villkor, [("python", "github.event_name == 'pull_request'")])
+        # Snabbspåret (2026-11-24): databasjobbets dyra steg styrs av steget "vag", som bara kan säga nej på en
+        # pull request. Natten och push till main kör alltid hela kedjan (scripts/ci_databas_behovs.beslut).
+        snabb = [v for v in villkor if v == ("databas", "steps.vag.outputs.databas != 'false'")]
+        self.assertEqual(len(snabb), 5)
+        self.assertEqual([v for v in villkor if v not in snabb], [("python", "github.event_name == 'pull_request'")])
+        spec = importlib.util.spec_from_file_location("ci_databas_behovs", REPO / "scripts" / "ci_databas_behovs.py")
+        cdb = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cdb)
+        for handelse in ("schedule", "push"):
+            self.assertTrue(cdb.beslut(handelse, ["docs/zeus/AGARBESLUT.md"])[0], handelse)
 
     def test_db_jobbet_ar_ett_jobb_med_hela_kedjan(self):
         db = self.wf["jobs"]["databas"]
