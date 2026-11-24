@@ -305,7 +305,7 @@ class CockpitLive(unittest.TestCase):
         self.assertEqual(fel, [])
 
     def test_bred_skarm_som_mockupen(self):
-        """Centrerat innehåll med storlekstak, linjerad layout och verklig arbetsstatus."""
+        """Fullbreddsinnehåll upp till 1800 px, linjerad layout och verklig arbetsstatus."""
         p, fel = self._sida(viewport={"width": 1920, "height": 1080})
         layout = p.evaluate("""() => {
             const rect = s => { const r = document.querySelector(s).getBoundingClientRect();
@@ -315,14 +315,16 @@ class CockpitLive(unittest.TestCase):
                 hoger:document.documentElement.clientWidth-innehall.right,
                 delar:Object.fromEntries(['#ckSkal','#vyRubrik','.ck-overview','.ck-map-panel',
                     '.ck-hoger','.ck-work-grid'].map(s => [s,rect(s)]))}; }""")
-        # Tobias 2026-11-24 flikar: .innehall max-width 1800px; på 1920 px ska innehållet använda minst 1600 px.
+        # Tobias 2026-11-24 flikar (överlämning §5): .innehall max-width 1800px; på 1920 px ≥1600 px.
+        # Sidomeny ~220 px → tillgänglig bredd < 1800, så innehållet fyller ytan (vanster≈0, ingen smal kolumn).
         self.assertGreaterEqual(layout['bredd'], 1600 - 1,
                                msg="innehållet använder minst 1600 px på bred skärm")
         self.assertLessEqual(layout['bredd'], 1800 + 1,
                                msg="innehållet tar högst 1800 px")
-        self.assertGreater(layout['vanster'], 0, "bredskärmen lämnar marginal utanför innehållet")
+        self.assertLessEqual(layout['vanster'], 1,
+                               msg="innehållet fyller ytan efter sidomenyn (ingen smal centrerad kolumn)")
         self.assertAlmostEqual(layout['vanster'], layout['hoger'], delta=1,
-                               msg="innehållet centreras i ytan som återstår efter sidomenyn")
+                               msg="inga ensidiga marginaler: fyller eller centrerar jämnt inom max-width")
         delar = layout['delar']
         for selector in ('#vyRubrik', '.ck-overview', '.ck-map-panel', '.ck-work-grid'):
             self.assertAlmostEqual(delar[selector]['left'], delar['#ckSkal']['left'], delta=1,

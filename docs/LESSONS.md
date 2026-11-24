@@ -1217,3 +1217,7 @@ Mandattilläggets `data-styr-projekt` + jämförelse mot `styrVisat()` räcker i
 ## 2026-11-23 — Cursor kvitto efter C-lista-merge
 
 När Tobias mergar C-lista-PR:er (#1008/#1014): uppdatera `RESERVATIONER.json` till Mergad och parkera stängda kvitto-PR:er (t.ex. #996) i IDEKO i samma pass. Ta nästa rad med byggare cursor; ta inte `kimi-styrning-projektvakt` om ROLLER/kanon pekar om den till Claude.
+
+## 2026-11-24 — Kommandobryggan 1800 px: fyll, centrera inte
+
+Efter max-width 1800 på `.innehall` (flikar/#1046) fyller innehållet ytan efter sidomenyn på 1920 px (≈1700 px tillgängligt). Gamla `assertGreater(vanster, 0)` från 1020/1600-centrering blir röd. Behåll ≥1600/≤1800; kräv `vanster ≤ 1` (fullbredd), inte positiv centreringsmarginal.
