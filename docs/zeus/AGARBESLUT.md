@@ -1,5 +1,12 @@
 # Ägarbeslut
 
+## 2026-11-24: Cursors kö och Växelns planlås
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 21:20 | "Publicera växeln" (punkt 5 i svaret på Claudes lista, där punkt 5 var Växelns lås per planeringsuppdrag) | Publiceringsja för Växeln från main efter att planlåset (`vaxel-planlas-familj-20261124`) är granskat och mergat. Ja:t gäller den publiceringen, inget annat. | Merge av planlåset (C-listan), om han inte säger "NNN du mergar". |
+| 22:03 och 22:18 | "cursor verkar inte ha något att göra", "cursor inget att göra verkar det som" | Claude köar två Växeln-uppdrag till Cursor i `RESERVATIONER.json` (kanonen: minst två uppdrag i kö per part). | – |
+
 ## 2026-11-24: drift-ja för 355
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
