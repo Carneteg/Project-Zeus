@@ -101,7 +101,9 @@ class Migration343(unittest.TestCase):
         for f in sorted((ROOT / "supabase/migrations").glob("[0-9][0-9][0-9]_*.sql")):
             if f.name == MIG_NAMN:
                 continue
-            self.assertEqual(nya & set(skapade(f.read_text(encoding="utf-8"), "function")), set(), f.name)
+            # 355 ersätter 343:s självtest (del 9 räknar från fixturens första natt); inget annat av 343 definieras om.
+            senare = {"355_sjalvtest_platstak.sql": {"zeus_selftest_rokprov_343"}}.get(f.name, set())
+            self.assertEqual(nya & set(skapade(f.read_text(encoding="utf-8"), "function")), senare, f.name)
         for namn in ANDRAS_INTE:
             self.assertNotRegex(kod(MIG), r"(?i)create or replace function (public\.)?%s\(" % namn)
         self.assertEqual(set(skapade(MIG, "table")), {"zeus_rokprov"})
