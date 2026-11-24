@@ -183,6 +183,14 @@
       "pr": 938,
       "syfte": "K2 (#903): förtydliga gapstegets beroenden i mallen och skilj typfel från framåtberoenden",
       "status": "reserverad"
+    },
+    {
+      "nummer": 352,
+      "agare": "claude",
+      "gren": "claude/underlag-ide-352",
+      "pr": 1041,
+      "syfte": "K1: underlag från godkänd idé. Ett projekt med godkänd idé men utan läsbart repo och ägarfiler får idékortet och de låsta acceptanskriterierna som citerbart utdrag (källan ide) och en underlagsomgång utan molnet, i stället för frågan om ägarfil. Ersätter zeus_underlag_finns (350), zeus_projektforstaelse_svep och zeus_pastaende_kontroll (237) och källvakterna i 350:s självtest och 265:s omslag kring 237:s självtest. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "oppen"
     }
   ],
   "omraden": {
@@ -1064,6 +1072,17 @@
       "lage": "Pausad i väntan på Codex övertagande. Köat 2026-11-22 efter granskningen av 350. Kräver eget migrationsnummer och DRIFT_JA.",
       "gren": "claude/rokprov-lagevy",
       "pr": null
+    },
+    {
+      "id": "underlag-ide-352-20261124",
+      "vad": "Migration 352: ett nytt projekt utan repo och utan ägarfiler fastnar före baslinjen på frågan om ägarfil (ladda_upp_fil), fast det har en godkänd idé med idékort och låsta acceptanskriterier. Idékortet och kriterierna blir ett citerbart utdrag (ide/kort) i en underlagsomgång utan molnet, och analysen begärs.",
+      "kedjesteg": "K1 (baslinjen för nya idéprojekt)",
+      "byggare": "claude",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "codex",
+      "lage": "PR #1041, granskad (GODKÄNN EFTER RÄTTNING), rättning pågår. Migrationsnummer 352 reserverat under migrationer. Kräver granskning på exakt head och DRIFT_JA enligt DRIFT.md; ingen post än. Överlämning: docs/zeus/overlamning/underlag-ide-352-20261124.md.",
+      "gren": "claude/underlag-ide-352",
+      "pr": 1041
     },
     {
       "id": "byggplan-jsonblock-20261123",

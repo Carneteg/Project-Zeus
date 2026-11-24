@@ -1,5 +1,11 @@
 # Ägarbeslut
 
+## 2026-11-24: drift av 352
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 07:50 | "ja 352 - du mergar och drift ja" | Drift-ja för migration 352, bundet till SQL-filens sha256 `090eaeb99bd6153d3ae45ff6233371e6750fa194bf9b0b71bfa1a2b9d7b441a8` och återställningens `ecb6821cde7b5adfe23cd5a1e33b48b72c3d68927a35e56d951f7ebb70c86a06`, infört i `supabase/migrations/DRIFT_JA.json`. Merge-ja för [#1041](https://github.com/Carneteg/Project-Zeus/pull/1041) (C-lista). | – |
+
 ## 2026-11-23 kväll: merge, drift och leveranstestet Elpriskollen
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
