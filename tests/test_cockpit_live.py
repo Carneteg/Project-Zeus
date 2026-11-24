@@ -315,8 +315,11 @@ class CockpitLive(unittest.TestCase):
                 hoger:document.documentElement.clientWidth-innehall.right,
                 delar:Object.fromEntries(['#ckSkal','#vyRubrik','.ck-overview','.ck-map-panel',
                     '.ck-hoger','.ck-work-grid'].map(s => [s,rect(s)]))}; }""")
-        self.assertAlmostEqual(layout['bredd'], 1600, delta=1,
-                               msg="innehållet använder högst 1600 px även när mer plats finns")
+        # Tobias 2026-11-24 flikar: .innehall max-width 1800px; på 1920 px ska innehållet använda minst 1600 px.
+        self.assertGreaterEqual(layout['bredd'], 1600 - 1,
+                               msg="innehållet använder minst 1600 px på bred skärm")
+        self.assertLessEqual(layout['bredd'], 1800 + 1,
+                               msg="innehållet tar högst 1800 px")
         self.assertGreater(layout['vanster'], 0, "bredskärmen lämnar marginal utanför innehållet")
         self.assertAlmostEqual(layout['vanster'], layout['hoger'], delta=1,
                                msg="innehållet centreras i ytan som återstår efter sidomenyn")
@@ -789,6 +792,10 @@ class CockpitLive(unittest.TestCase):
                 }""")
                 refresh = lambda: (p.clock.run_for(21000), p.wait_for_timeout(200))
                 refresh()
+                # Zeus-väntan är hopfälld (Tobias 2026-11-24); fäll ut innan kortet läses.
+                vantar = p.locator('details.ck-atgard-vantar')
+                if vantar.count() and not vantar.first.evaluate('e => e.open'):
+                    vantar.first.locator('> summary').click()
                 card = p.locator('#ck-atgard-pr-666')
                 self.assertIn('Blockerad av granskning', card.locator('summary').inner_text())
                 self.assertEqual(card.locator('a.bk-knapp').count(), 0)

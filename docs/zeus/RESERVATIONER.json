@@ -1155,7 +1155,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1046: scrub @reservationer mot projektimport-förbud (AGENTS.md). Väntar Exact GODKÄNN + grön CI. C-lista: Tobias mergar.",
+      "lage": "PR #1046: Playwright anpassad till 1800px + hopfälld Zeus-väntan (Exact AVVISA 74c6d33e). Väntar Exact GODKÄNN + grön CI. C-lista: Tobias mergar.",
       "gren": "cursor/kommandobryggan-flikar-e4c9",
       "pr": 1046
     },
