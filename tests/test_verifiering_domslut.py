@@ -65,7 +65,8 @@ class VerdictTest(unittest.TestCase):
                 # Sammandrag av 22 november: inga externa fynd med tillräckliga belägg.
                 "Inga idéer. GitHub Trending och sök-API:t granskades. Belägg för efterfrågan saknas.",
                 # Sammandrag av 23 november: ett möjligt internt ramverk behöver egen rad.
-                "Inga idéer. zeus_formaga | https://github.com/obra/superpowers | Utvärdera arbetsflöden.",
+                "Inga idéer. GitHub Trending och sök-API:t visade ingen betalningsvilja.\n"
+                "zeus_formaga | https://github.com/obra/superpowers | Utvärdera arbetsflöden.",
             ):
                 with self.subTest(report=report):
                     agent.verify_completion(goal, report, [], {})

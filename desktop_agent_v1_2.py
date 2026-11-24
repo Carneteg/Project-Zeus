@@ -1946,7 +1946,7 @@ def verify_completion(goal, summary, history, task_state, external_evidence=None
             "does change state."
             + (
                 " " + _GITHUB_SCOUTING_REPORT
-                +  " A sourced zeus_formaga report line satisfies the "
+                + " A sourced zeus_formaga report line satisfies the "
                 "classification and review-handoff requirements without a saved business idea "
                 "or a separate tool call. "
                 "The observations and source checks must be supported by recorded evidence. "
