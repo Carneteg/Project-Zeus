@@ -19,7 +19,7 @@ Senast uppdaterad: 2026-11-24 22:45 CET av Claude.
 ## Claude
 
 1. #1055 (CI-gräns 120), därefter #1047: drift 354, sedan 353 (#1050) och 356 (#1049)
-2. Migration 357: fasgrinden utan krav på efterfrågebevis och milstolpe (Tobias 2026-11-24)
+2. Migration 357: fasgrinden utan krav på efterfrågebevis och milstolpe (Tobias ord förs in i AGARBESLUT i 357:s PR)
 3. Migration 358: idéprojekt får underlag från idékortet även när repot väntar (Firecrawl)
 4. Polymorphic: Dots PR 1–6 och MCP utåt
 
