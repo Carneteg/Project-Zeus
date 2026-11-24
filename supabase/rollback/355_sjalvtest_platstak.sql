@@ -22,8 +22,8 @@ begin
   end loop;
   for r in select * from (values
       ('public.zeus_platstak_sjalvtest_355(text)', '7064ef193f0976b30718249a0450e470'),
-      ('public.zeus_platstak_commit_355()', 'e374c038a1b8a1eb61db589584f0959a'),
-      ('public.zeus_selftest_platstak_355()', '9f9d226222c9864b185e12ddfcb9c760')) x(fn, efter) loop
+      ('public.zeus_platstak_commit_355()', '81e3a1e52185a5fa9ed698378736ef0b'),
+      ('public.zeus_selftest_platstak_355()', '28b260a83c8f4ac6266337a754491d5e')) x(fn, efter) loop
     if to_regprocedure(r.fn) is not null and md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.efter then
       raise exception 'zeus_spärr: återställningen av 355: okänd källa för %; ingenting ändrat', r.fn;
     end if;

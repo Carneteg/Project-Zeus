@@ -20,28 +20,33 @@
 --   1. zeus_platstak_sjalvtest_355(kontext): sant bara när anropsstacken (GET DIAGNOSTICS PG_CONTEXT, mönstret från 167)
 --      har en ram "PL/pgSQL function zeus_selftest_..." i början av en rad och ingen ram för en funktion vars källa
 --      innehåller grindens text "Platstaket är nått" (självtester som prövar taket själva: 237:s fore265, 141, 142, och
---      i kedjan 237 och 263). Ett namn inne i en SQL-text räknas inte. Läser bara katalogen.
+--      i kedjan 237 och 263). Ett namn inne i en SQL-text på samma rad räknas inte. Läser bara katalogen. Beslutet är
+--      bara en grovsil: en radbrytning i SQL-texten (till exempel i en kommentar) kan förfalska en ram. Det som håller
+--      taket är kontrollen vid commit (punkt 3), som inte litar på beslutet.
 --   2. enforce_active_project_cap: som i 044, utom att ett nytt aktivt projekt över taket släpps igenom när beslutet
 --      ovan är sant; projektets id förs då in i transaktionens märkning zeus.platstak_355 (set_config lokal, som rullas
 --      tillbaka med självtestets block). Under taket ändras ingenting. Taket, platserna och meddelandet är oförändrade.
 --   3. zeus_platstak_commit_355 och den uppskjutna triggern zeus_platstak_355 (constraint trigger, after insert or
---      update på board_projects, deferrable initially deferred, med villkoret att raden är märkt): vid commit prövas
---      varje märkt projekt mot taket igen, utan undantag. En fixtur över taket kan alltså aldrig committas:
+--      update på board_projects, deferrable initially deferred, med villkoret att raden är märkt): villkoret prövas när
+--      händelsen köas, direkt efter grinden, och är den enda filtreringen. Vid commit prövas varje projekt som då var
+--      märkt mot taket igen, utan undantag och utan att märkningen läses igen; att nollställa märkningen efter grinden
+--      ändrar alltså ingenting. En fixtur över taket kan aldrig committas:
 --      självtesterna rullar tillbaka (och med dem märkningen och triggerhändelsen), och skulle ett självtest committa
 --      nekas commit med platstakets fel. En omärkt rad köar ingen händelse alls, så riktiga projekt prövas exakt som
 --      förut och ingen väntande händelse stoppar en senare alter table board_projects i samma transaktion.
 --   4. 343:s självtest del 9 (rött 00:00-00:20 UTC): "före första natten" prövas vid sluttiden för fixturens första
 --      natt minus en minut, med hälsoregelns egen formel (343, zeus_halsa_regel_rokprov rad 696-699), i stället för
 --      dagens sluttid. Inget annat i självtestet är ändrat.
--- Riktiga projekt: ett aktivt projekt över taket nekas som förut när det inte läggs inuti ett självtest, och märkningen
--- ger aldrig ett undantag (den läses bara vid commit, där den skärper). Inga rader, inställningar, tak, rättigheter
--- eller cron-jobb ändras.
+-- Riktiga projekt: ett aktivt projekt över taket nekas som förut när det inte läggs inuti ett självtest. Ett projekt
+-- som släpps igenom (också med en förfalskad ram) är märkt när händelsen köas och nekas vid commit. Märkningen ger
+-- aldrig ett undantag: den läses bara i triggerns villkor, där den lägger till en prövning. Inga rader, inställningar,
+-- tak, rättigheter eller cron-jobb ändras.
 --
 -- Ersätter (md5 av pg_get_functiondef i en PG16-kedja i driftens ordning; samma md5 i drift 2026-11-24, läst med SELECT):
 --   enforce_active_project_cap()  7a439c9b6bb64e7c10722c10ede40105 -> 5fb89d59736727deb3e8685fcf83e944
 --   zeus_selftest_rokprov_343()   5ec413aa9f52677357e84d5606492f06 -> feaff9fae55f71932c5901f63e1e96ce
--- Nya: zeus_platstak_sjalvtest_355(text) 7064ef193f0976b30718249a0450e470, zeus_platstak_commit_355() e374c038a1b8a1eb61db589584f0959a,
---   zeus_selftest_platstak_355() 9f9d226222c9864b185e12ddfcb9c760; triggern zeus_platstak_355 på board_projects.
+-- Nya: zeus_platstak_sjalvtest_355(text) 7064ef193f0976b30718249a0450e470, zeus_platstak_commit_355() 81e3a1e52185a5fa9ed698378736ef0b,
+--   zeus_selftest_platstak_355() 28b260a83c8f4ac6266337a754491d5e; triggern zeus_platstak_355 på board_projects.
 -- Ägare, ACL (grinden {postgres=X/postgres,service_role=X/postgres}, 343:s självtest {postgres=X/postgres}), security
 -- definer, volatilitet och search_path är oförändrade (create or replace behåller dem). De nya funktionerna kan ingen
 -- API-roll köra.
@@ -87,8 +92,8 @@ begin
   end if;
   for r in select * from (values
       ('public.zeus_platstak_sjalvtest_355(text)', '7064ef193f0976b30718249a0450e470'),
-      ('public.zeus_platstak_commit_355()', 'e374c038a1b8a1eb61db589584f0959a'),
-      ('public.zeus_selftest_platstak_355()', '9f9d226222c9864b185e12ddfcb9c760')) x(fn, efter) loop
+      ('public.zeus_platstak_commit_355()', '81e3a1e52185a5fa9ed698378736ef0b'),
+      ('public.zeus_selftest_platstak_355()', '28b260a83c8f4ac6266337a754491d5e')) x(fn, efter) loop
     if to_regprocedure(r.fn) is not null and md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.efter then
       raise exception 'zeus_spärr: 355: okänd källa för %; ingenting ändrat', r.fn;
     end if;
@@ -102,7 +107,8 @@ end $kalla355$;
 -- ================================================================ 2. beslutet (ny)
 -- Sant bara inuti ett självtest som inte prövar taket självt. p_kontext är GET DIAGNOSTICS PG_CONTEXT i grinden.
 -- En ram är en rad som börjar med "PL/pgSQL function <namn>(" eller "SQL function "<namn>""; text i en SQL-sats
--- ("SQL statement ...") räknas aldrig. Bara funktioner i public.
+-- ("SQL statement ...") på samma rad räknas inte, men en radbrytning i SQL-texten kan förfalska en ram. Beslutet är
+-- därför bara en grovsil; kontrollen vid commit (4) håller taket. Bara funktioner i public.
 create or replace function public.zeus_platstak_sjalvtest_355(p_kontext text)
 returns boolean language sql stable set search_path = public as $$
   with ramar as (
@@ -147,15 +153,13 @@ begin
 end $function$;
 
 -- ================================================================ 4. kontrollen vid commit (ny)
--- Varje projekt som grinden släppte igenom över taket (märkningen zeus.platstak_355) prövas igen vid commit, utan
--- undantag. Utan märkning gör den ingenting.
+-- Varje projekt som grinden släppte igenom över taket prövas igen vid commit, utan undantag. Triggerns villkor (att
+-- raden är märkt i zeus.platstak_355) prövas när händelsen köas och är den enda filtreringen; märkningen läses inte
+-- igen här, så den som nollställer den efter grinden kommer inte förbi taket.
 create or replace function public.zeus_platstak_commit_355()
 returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 declare active_count int; cap int; maxtak int;
 begin
-  if strpos(coalesce(current_setting('zeus.platstak_355', true), ''), new.id::text || ',') = 0 then
-    return null;
-  end if;
   if not exists (select 1 from board_projects b where b.id = new.id and b.status = 'aktiv') then
     return null;
   end if;
@@ -170,8 +174,9 @@ end $$;
 revoke all on function public.zeus_platstak_commit_355() from public, anon, authenticated, service_role;
 
 drop trigger if exists zeus_platstak_355 on public.board_projects;
--- Villkoret gör att bara märkta rader köar en händelse: utan märkning lämnar triggern ingen väntande händelse (en
--- väntande händelse stoppar till exempel alter table board_projects senare i samma transaktion).
+-- Villkoret prövas när händelsen köas (efter grinden) och gör att bara märkta rader köar en händelse: utan märkning
+-- lämnar triggern ingen väntande händelse (en väntande händelse stoppar till exempel alter table board_projects senare
+-- i samma transaktion). En köad händelse prövas vid commit oavsett vad märkningen är då.
 create constraint trigger zeus_platstak_355 after insert or update on public.board_projects
   deferrable initially deferred for each row
   when (strpos(coalesce(current_setting('zeus.platstak_355', true), ''), new.id::text || ',') > 0)
@@ -983,9 +988,9 @@ language plpgsql set search_path = public as $$
 declare
   rubriker text[] := array[
     '1. källorna och rättigheterna: grinden, beslutet och kontrollen vid commit har 355:s källa och grindens rättigheter, kontrollen är en uppskjuten trigger som är på, ingen API-roll kör de nya funktionerna',
-    '2. beslutet: undantaget gäller bara inuti ett självtest (en ram zeus_selftest_*), aldrig utan självtest, för ett namn i en SQL-text, för null eller i ett självtest som prövar taket självt',
+    '2. beslutet: undantaget gäller bara inuti ett självtest (en ram zeus_selftest_*), aldrig utan självtest, för ett namn på samma rad i en SQL-text, för null eller i ett självtest som prövar taket självt; en ram förfalskad med en radbrytning i SQL-texten ger sant (beslutet är en grovsil, kontrollen vid commit nekar, del 4)',
     '3. full portfölj: 350:s självtest är grönt och 330:s och 317:s faller inte på taket fast alla platser är upptagna; en fixtur över taket märks i transaktionen',
-    '4. taket gäller fortfarande: självtesterna som väntar sig nekandet är gröna med full portfölj, och en märkt fixtur över taket kan aldrig committas',
+    '4. taket gäller fortfarande: självtesterna som väntar sig nekandet är gröna med full portfölj, och en märkt fixtur över taket kan aldrig committas, inte heller med en förfalskad ram och märkningen nollställd efter grinden',
     '5. inget blir kvar: märkningen är tom, inga fixturer finns och inställningarna är oförändrade'];
   m text[] := array[null, null, null, null, null];
   rulla constant text := 'zeus_selftest_rollback';
@@ -993,6 +998,8 @@ declare
     || 'SQL statement "insert into board_projects (name, thesis, status) values ($1, $2, ''aktiv'')"' || chr(10);
   riktig constant text := 'PL/pgSQL function zeus_ide_godkann_kriterier(uuid,text,numeric,numeric,numeric,numeric,text[],jsonb,uuid,jsonb) line 40 at SQL statement';
   sjalv constant text := 'PL/pgSQL function zeus_selftest_rokprov_baslinje_350() line 63 at SQL statement';
+  forfalskad constant text := 'insert into board_projects (name, thesis, status) values (''Självtest 355 förfalskad'', '
+    || '''Fixtur för självtest 355. Rullas tillbaka.'', ''aktiv'') /*' || chr(10) || 'PL/pgSQL function zeus_selftest_forfalskad_355() line 1' || chr(10) || '*/';
   fore_inst text;
   provare text;
   fn text;
@@ -1011,7 +1018,7 @@ begin
     for fn, v in select * from (values
         ('public.enforce_active_project_cap()', '5fb89d59736727deb3e8685fcf83e944'),
         ('public.zeus_platstak_sjalvtest_355(text)', '7064ef193f0976b30718249a0450e470'),
-        ('public.zeus_platstak_commit_355()', 'e374c038a1b8a1eb61db589584f0959a'),
+        ('public.zeus_platstak_commit_355()', '81e3a1e52185a5fa9ed698378736ef0b'),
         ('public.zeus_selftest_rokprov_343()', 'feaff9fae55f71932c5901f63e1e96ce')) x(f, d) loop
       if (select md5(pg_get_functiondef(p.oid)) from pg_proc p where p.oid = to_regprocedure(fn)) is distinct from v then
         m[1] := coalesce(m[1] || '; ', '') || fn || ' har inte 355:s källa';
@@ -1058,6 +1065,9 @@ begin
       m[2] := 'undantaget gällde inte för ett schemakvalificerat självtest';
     elsif zeus_platstak_sjalvtest_355(grind || 'SQL statement "select 1 from x; PL/pgSQL function zeus_selftest_x() line 1"' || chr(10) || riktig) then
       m[2] := 'ett självtests namn inne i en SQL-text gav undantaget';
+    elsif not zeus_platstak_sjalvtest_355('PL/pgSQL function enforce_active_project_cap() line 11 at GET DIAGNOSTICS' || chr(10)
+                                          || 'SQL statement "' || forfalskad || '"' || chr(10) || riktig) then
+      m[2] := 'en ram förfalskad med en radbrytning i SQL-texten gav inte sant; delen räknar med att beslutet är en grovsil';
     elsif zeus_platstak_sjalvtest_355(grind || 'PL/pgSQL function annat_zeus_selftest_x() line 1 at SQL statement') then
       m[2] := 'en funktion som inte heter zeus_selftest_* gav undantaget';
     elsif zeus_platstak_sjalvtest_355(null) or zeus_platstak_sjalvtest_355('') then
@@ -1134,6 +1144,22 @@ begin
     if m[4] is null and n = 0 then
       m[4] := 'inget självtest prövar nekandet med full portfölj';
     end if;
+    -- En fixtur med förfalskad ram (en radbrytning i en kommentar i SQL-texten) och märkningen nollställd efter grinden:
+    -- händelsen köades när raden var märkt, så kontrollen vid commit (här omedelbart) nekar den ändå.
+    begin
+      execute forfalskad;
+      if coalesce(current_setting('zeus.platstak_355', true), '') = '' then
+        m[4] := coalesce(m[4], 'den förfalskade fixturen märktes inte');
+      end if;
+      perform set_config('zeus.platstak_355', '', true);
+      set constraints zeus_platstak_355 immediate;
+      m[4] := coalesce(m[4], 'en fixtur över taket med märkningen nollställd efter grinden hade kunnat committas');
+      raise exception '%', rulla;
+    exception when others then
+      if sqlerrm <> rulla and sqlerrm not like 'Platstaket %' then
+        m[4] := coalesce(m[4], 'nollställd märkning: ' || sqlerrm);
+      end if;
+    end;
     -- En märkt fixtur över taket: kontrollen vid commit (här omedelbart) nekar den.
     insert into board_projects (name, thesis, status) values ('Självtest 355 commit', 'Fixtur för självtest 355. Rullas tillbaka.', 'aktiv')
     returning id into v_over;
@@ -1173,8 +1199,8 @@ begin
       ('public.enforce_active_project_cap()', '5fb89d59736727deb3e8685fcf83e944', '{postgres=X/postgres,service_role=X/postgres}', true, 'v', 'search_path=public'),
       ('public.zeus_selftest_rokprov_343()', 'feaff9fae55f71932c5901f63e1e96ce', '{postgres=X/postgres}', false, 'v', 'search_path=public'),
       ('public.zeus_platstak_sjalvtest_355(text)', '7064ef193f0976b30718249a0450e470', '{postgres=X/postgres}', false, 's', 'search_path=public'),
-      ('public.zeus_platstak_commit_355()', 'e374c038a1b8a1eb61db589584f0959a', '{postgres=X/postgres}', true, 'v', 'search_path=public, pg_temp'),
-      ('public.zeus_selftest_platstak_355()', '9f9d226222c9864b185e12ddfcb9c760', '{postgres=X/postgres}', false, 'v', 'search_path=public'))
+      ('public.zeus_platstak_commit_355()', '81e3a1e52185a5fa9ed698378736ef0b', '{postgres=X/postgres}', true, 'v', 'search_path=public, pg_temp'),
+      ('public.zeus_selftest_platstak_355()', '28b260a83c8f4ac6266337a754491d5e', '{postgres=X/postgres}', false, 'v', 'search_path=public'))
       x(fn, efter, acl, secdef, vol, sp) loop
     if not exists (select 1 from pg_proc p where p.oid = to_regprocedure(r.fn)
                      and md5(pg_get_functiondef(p.oid)) = r.efter

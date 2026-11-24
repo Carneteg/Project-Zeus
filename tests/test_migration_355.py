@@ -35,8 +35,8 @@ FORE = {"enforce_active_project_cap": "7a439c9b6bb64e7c10722c10ede40105",
 EFTER = {"enforce_active_project_cap": "5fb89d59736727deb3e8685fcf83e944",
          "zeus_selftest_rokprov_343": "feaff9fae55f71932c5901f63e1e96ce"}
 NYA = {"zeus_platstak_sjalvtest_355": "7064ef193f0976b30718249a0450e470",
-       "zeus_platstak_commit_355": "e374c038a1b8a1eb61db589584f0959a",
-       "zeus_selftest_platstak_355": "9f9d226222c9864b185e12ddfcb9c760"}
+       "zeus_platstak_commit_355": "81e3a1e52185a5fa9ed698378736ef0b",
+       "zeus_selftest_platstak_355": "28b260a83c8f4ac6266337a754491d5e"}
 
 
 def block(sql, namn):
@@ -125,7 +125,8 @@ class Migration355(unittest.TestCase):
         b = kropp(MIG, "zeus_platstak_sjalvtest_355")
         self.assertIn("returns boolean language sql stable set search_path = public as $$", b)
         self.assertNotRegex(b.lower(), r"security\s+definer")
-        # En ram börjar en rad; ett namn i en SQL-text räknas inte.
+        # En ram börjar en rad; ett namn på samma rad i en SQL-text räknas inte (en radbrytning kan förfalska en ram:
+        # beslutet är en grovsil, och kontrollen vid commit håller taket).
         self.assertIn(r"'(?:^|\n)(?:PL/pgSQL function (?:public\.)?([a-z0-9_]+)\(|SQL function " + '"([a-z0-9_]+)")\'', b)
         self.assertIn(r"where r.namn like 'zeus\_selftest\_%'", b)
         self.assertIn("strpos(p.prosrc, '%s') > 0" % FRAS, b)
@@ -142,7 +143,11 @@ class Migration355(unittest.TestCase):
     def test_kontrollen_vid_commit(self):
         c = kropp(MIG, "zeus_platstak_commit_355")
         self.assertIn("returns trigger language plpgsql security definer set search_path = public, pg_temp as $$", c)
-        self.assertIn("if strpos(coalesce(current_setting('zeus.platstak_355', true), ''), new.id::text || ',') = 0 then\n    return null;", c)
+        # Triggerns villkor (prövat när händelsen köas) är den enda filtreringen: kontrollen läser inte märkningen igen,
+        # så den som nollställer märkningen efter grinden kommer inte förbi taket.
+        self.assertNotIn("current_setting", c)
+        self.assertNotIn("zeus.platstak_355", c)
+        self.assertIn("if not exists (select 1 from board_projects b where b.id = new.id and b.status = 'aktiv') then\n    return null;", c)
         self.assertIn("cap := public.board_slot_cap();", c)
         self.assertIn("raise exception '%s: %% av %% platser" % FRAS, c)
         self.assertNotIn("zeus_platstak_sjalvtest_355", c)
@@ -180,7 +185,12 @@ class Migration355(unittest.TestCase):
         self.assertNotIn(FRAS, st)
         self.assertIn("language plpgsql set search_path = public as $$", st)
         self.assertNotRegex(st.lower(), r"security\s+definer")
-        self.assertEqual(st.count("raise exception '%', rulla;"), 2)
+        self.assertEqual(st.count("raise exception '%', rulla;"), 3)
+        # Förfalskad ram med en radbrytning: beslutet ger sant (del 2), kontrollen vid commit nekar med nollställd märkning (del 4).
+        self.assertIn("|| 'SQL statement \"' || forfalskad || '\"' || chr(10) || riktig) then", st)
+        self.assertIn("'aktiv'') /*' || chr(10) || 'PL/pgSQL function zeus_selftest_forfalskad_355() line 1' || chr(10) || '*/';", st)
+        self.assertIn("      execute forfalskad;", st)
+        self.assertIn("      perform set_config('zeus.platstak_355', '', true);\n      set constraints zeus_platstak_355 immediate;", st)
         for t in ("zeus_selftest_rokprov_baslinje_350()", "zeus_selftest_kallrepo_import_330()", "zeus_selftest_frys_agarbeslut_317()",
                   "'zeus_selftest_projektimport_237', 'zeus_selftest_moln_vercel_nyckel', 'zeus_selftest_projekt_produktkrav'",
                   "set constraints zeus_platstak_355 immediate;", "strpos(p.prosrc, 'Platstaket ' || 'är nått') > 0"):
@@ -228,9 +238,15 @@ class Migration355(unittest.TestCase):
 
     def test_dbprovet(self):
         self.assertEqual(len(re.findall(r"^stopp ", PROV, re.M)), 5)
-        self.assertGreaterEqual(len(re.findall(r"^mutera ", PROV, re.M)), 12)
-        self.assertGreaterEqual(len(re.findall(r"^mutera .* riktig '", PROV, re.M)), 5)
-        for t in ("echo 'prov 355: ok'", '$Q -1 -d "$DB" -f "$A355"', 'test "$t" = " 5/5 5/5"', "RIKTIG=5",
+        self.assertGreaterEqual(len(re.findall(r"^mutera ", PROV, re.M)), 14)
+        self.assertGreaterEqual(len(re.findall(r"^mutera .* riktig '", PROV, re.M)), 6)
+        # Den gamla kontrollen (märkningen läst igen vid commit) återinförd fångas av självtestet och av provet.
+        for del_ in ("4", "riktig"):
+            self.assertIn("mutera 'zeus_platstak_commit_355()' '  if not exists (select 1 from board_projects b where b.id = new.id' \"$GAMMAL\" %s " % del_, PROV)
+        self.assertIn("riktig forfalskad ", PROV)
+        self.assertIn("perform set_config('zeus.platstak_355', '', true);\nend $r$;", PROV)
+        self.assertLess(PROV.index("riktig forfalskad "), PROV.index("select zeus_selftest_lacker_355();"))
+        for t in ("echo 'prov 355: ok'", '$Q -1 -d "$DB" -f "$A355"', 'test "$t" = " 5/5 5/5"', "RIKTIG=6",
                   "r=$(svit \"$DB\" zeus_selftest_rokprov_baslinje_350); test \"$r\" = 2/5",
                   "*'352: 350:s självtest är 2/5 efter install'*", "test \"$r\" = 1111111101", "test \"$r\" = 1111111111",
                   "zeus_selftest_lacker_355", "zeus_selftest_underlag_ide_352", "r.funktion = 'zeus_selftest_platstak_355'"):

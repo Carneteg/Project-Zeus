@@ -14,7 +14,8 @@
 #    5/5, 350 5/5, 330 och 317 faller inte på taket, 343 10/10 också skapad 00:10 UTC, inga nya röda bland sviterna.
 # 6. Riktiga projekt stoppas fortfarande: ett nytt aktivt projekt över taket nekas (direkt, i ett do-block, i en vanlig
 #    funktion och vid återaktivering), ett självtest som committar sin fixtur över taket nekas vid commit och lämnar
-#    inget, och självtesterna som prövar taket är gröna med full portfölj. 352 går att installera efter 355 (7/7, 350 5/5).
+#    inget, ett do-block med förfalskad ram (radbrytning i en kommentar) och märkningen nollställd efter grinden nekas
+#    vid commit, och självtesterna som prövar taket är gröna med full portfölj. 352 går att installera efter 355 (7/7, 350 5/5).
 # 7. Mutationer: varje borttagen eller försvagad del fångas av självtestet eller av provet med riktiga projekt.
 # Nattpasset (322): sviten är med och grön.
 # 8. Återställningen ger exakt före-lägets schema och källor (och driftens fel igen), en andra gång ändrar ingenting, och
@@ -200,7 +201,7 @@ echo "355 OK: 355 två gånger (samma avtryck, bara de två ändrade, samma rät
 
 # ---------------------------------------------------------------- 6. riktiga projekt stoppas fortfarande
 # Skriver en rad per kontroll: "riktig <namn> ok" eller "riktig <namn> FEL <detalj>". Körs i en kopia.
-RIKTIG=5
+RIKTIG=6
 riktig() {
   $Q -At -d "$1" <<'SQL' 2>&1 | grep '^riktig ' || true
 \set ON_ERROR_STOP 0
@@ -223,6 +224,20 @@ do $r$ begin
     insert into utfall values ('funktion', false, 'ett projekt via en vanlig funktion godtogs över taket');
   exception when others then insert into utfall values ('funktion', sqlerrm like 'Platstaket är nått:%', sqlerrm); end;
 end $r$;
+-- Förfalskad ram: en radbrytning i en kommentar i SQL-texten ger en rad som ser ut som en ram zeus_selftest_*, så
+-- grinden (en grovsil) släpper projektet och märker det; märkningen nollställs sedan, men händelsen är redan köad och
+-- kontrollen vid commit nekar commit. Körs före läckaren: LAST_ERROR_MESSAGE ska vara just detta commit-fel.
+do $r$ begin
+  begin
+    execute 'insert into board_projects (name, thesis, status) values (''Förfalskad 355'', ''Prov 355.'', ''aktiv'') /*'
+      || chr(10) || 'PL/pgSQL function zeus_selftest_forfalskad_355() line 1' || chr(10) || '*/';
+  exception when others then raise exception 'grinden nekade förfalskningen: %', sqlerrm; end;
+  if coalesce(current_setting('zeus.platstak_355', true), '') = '' then raise exception 'förfalskningen märktes inte'; end if;
+  perform set_config('zeus.platstak_355', '', true);
+end $r$;
+select 'riktig forfalskad ' || case when exists (select 1 from board_projects where name = 'Förfalskad 355') then 'FEL projektet committades över taket'
+  when :'LAST_ERROR_MESSAGE' not like 'Platstaket är nått:%' then 'FEL ' || coalesce(nullif(:'LAST_ERROR_MESSAGE', ''), 'inget fel vid commit')
+  else 'ok' end;
 -- Ett självtest som committar sin fixtur över taket: grinden släpper den, kontrollen vid commit nekar commit.
 create function zeus_selftest_lacker_355() returns int language plpgsql as $f$
 begin insert into board_projects (name, thesis, status) values ('Läcker 355', 'Prov 355.', 'aktiv'); return 1; end $f$;
@@ -255,7 +270,7 @@ r=$(svit "${DB}_r" zeus_selftest_underlag_ide_352); test "$r" = 7/7 || fel "352:
 r=$(svit "${DB}_r" zeus_selftest_rokprov_baslinje_350); test "$r" = 5/5 || fel "350:s självtest efter 352 och 355: $r"
 r=$(monster "${DB}_r"); test "$r" = 11111 || fel "355 efter 352: $r"
 slang "${DB}_r"
-echo "355 OK: riktiga projekt $n/$RIKTIG (nekas direkt, i ett do-block, via en funktion och vid återaktivering; ett självtest som committar nekas vid commit), 237, 141 och 142 gröna om taket med full portfölj, 352 efter 355: 7/7 och 350 5/5"
+echo "355 OK: riktiga projekt $n/$RIKTIG (nekas direkt, i ett do-block, via en funktion och vid återaktivering; ett självtest som committar nekas vid commit; en förfalskad ram med nollställd märkning nekas vid commit), 237, 141 och 142 gröna om taket med full portfölj, 352 efter 355: 7/7 och 350 5/5"
 
 # ---------------------------------------------------------------- 7. mutationer
 # $1 funktionen, $2 gammal text, $3 ny text, $4 del som ska bli röd ('riktig' för provet med riktiga projekt, '350' för
@@ -305,6 +320,10 @@ mutera 'zeus_platstak_sjalvtest_355(text)' "where r.namn like 'zeus\_selftest\_%
 mutera 'zeus_platstak_sjalvtest_355(text)' "where r.namn like 'zeus\_selftest\_%'" "where true" riktig 'beslutet utan krav på ett självtest'
 mutera 'zeus_platstak_commit_355()' '  if active_count >= cap then' '  if false then' 4 'kontrollen vid commit utan prövning'
 mutera 'zeus_platstak_commit_355()' '  if active_count >= cap then' '  if false then' riktig 'kontrollen vid commit utan prövning'
+GAMMAL="  if strpos(coalesce(current_setting('zeus.platstak_355', true), ''), new.id::text || ',') = 0 then return null; end if;
+  if not exists (select 1 from board_projects b where b.id = new.id"
+mutera 'zeus_platstak_commit_355()' '  if not exists (select 1 from board_projects b where b.id = new.id' "$GAMMAL" 4 'kontrollen vid commit läser märkningen igen (den gamla kontrollen)'
+mutera 'zeus_platstak_commit_355()' '  if not exists (select 1 from board_projects b where b.id = new.id' "$GAMMAL" riktig 'kontrollen vid commit läser märkningen igen (den gamla kontrollen)'
 mutera trigger - - 1 'utan triggern vid commit'
 mutera trigger - - riktig 'utan triggern vid commit'
 mutera 'zeus_selftest_rokprov_343()' "zeus_halsa_fynd(t_fore) f where f.regel = 'rokprov' and f.lage = 'rott')" "zeus_halsa_fynd(t_ut) f where f.regel = 'rokprov' and f.lage = 'rott')" 1 '343:s del 9 med klockan nu'
