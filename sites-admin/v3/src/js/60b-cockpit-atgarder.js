@@ -62,7 +62,10 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
  for(const a of arenden){const m=a.underlag;if(!ckAtgardMeta(m))continue;const old=perPr.get(m.pr);if(!old||Date.parse(m.kontrollerad_at)>Date.parse(old.kontrollerad_at))perPr.set(m.pr,m);}
  for(const r of arbete.filter(x=>x.typ==='pr')){
   // Mergade och stängda PR:er visas inte i triage (Tobias 2026-11-24 flikar-överlämning).
-  if(r.pr_lage==='mergad'||r.pr_lage==='stangd')continue;
+  // Beslut_id måste ändå markeras brukat, annars dyker köposten upp igen (Gemini #1046).
+  if(r.pr_lage==='mergad'||r.pr_lage==='stangd'){
+   const mSkip=perPr.get(r.pr);if(mSkip?.beslut_id)brukade.add(mSkip.beslut_id);continue;
+  }
   const m=perPr.get(r.pr),q=svar.find(a=>a.id===m?.beslut_id);
   const fresh=!!m&&m.head_sha===r.head_sha&&Date.parse(m.kontrollerad_at)<=now
    &&now-Date.parse(m.kontrollerad_at)<=CK_ATGARD_FARSK_MS;
@@ -78,6 +81,7 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
    ansvarig='Zeus';nasta='Läs om och verifiera källorna. Inget nytt svar krävs innan underlaget är klart.';
   }else if(grupp==='lost'){
    // lost = verifierad merge — döljs (mergade PR:er visas inte).
+   if(m?.beslut_id)brukade.add(m.beslut_id);
    continue;
   }else if(grupp==='nu'){
    const exact=q?.bunt==='cockpit272:'+r.pr+':'+r.head_sha&&q.fragat_av==='cockpit_atgard'&&q.typ==='ovrigt';

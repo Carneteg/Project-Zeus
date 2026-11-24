@@ -149,6 +149,19 @@ test('merged PR never appears in Åtgärder even with verified merge (Tobias 202
  assert.equal(b.grupper.lost.length,0);
  assert.equal(Object.values(b.grupper).flat().some(r=>String(r.id).includes('666')),false);
 });
+test('lost/mergad still marks beslut_id so queue cards do not reappear (Gemini #1046)',()=>{
+ // lost continue måste fylla brukade innan continue.
+ const lost=question(ready(),'vantar');
+ Object.assign(lost.arenden.data[0].underlag,{grupp:'lost',beslut_id:UUID,resultat_verifierat:true});
+ let b=c.project(d,lost,NOW);
+ assert.equal(Object.values(b.grupper).flat().some(r=>String(r.id).includes('beslut-')||String(r.id).includes('666')),false);
+ // mergad/stängd early-continue måste också fylla brukade.
+ const mergad=question(ready(),'vantar');
+ Object.assign(mergad.arbete.data[0],{pr_lage:'mergad'});
+ Object.assign(mergad.arenden.data[0].underlag,{grupp:'lost',beslut_id:UUID,pr_lage:'mergad'});
+ b=c.project(d,mergad,NOW);
+ assert.equal(Object.values(b.grupper).flat().some(r=>String(r.id).startsWith('beslut-')),false);
+});
 test('future or stale evidence cannot enable action',()=>{
  const s=question(ready());s.arenden.data[0].underlag.kontrollerad_at=new Date(NOW+1000).toISOString();
  assert.equal(c.project(d,s,NOW).antal.nu,0);

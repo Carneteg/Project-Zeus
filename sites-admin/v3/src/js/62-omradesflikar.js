@@ -122,11 +122,11 @@ async function vyOmrade(id){
  const pred=meta.kalla||(()=>false);
  const beslutHtml=ofFilterBeslut(bas.ko,pred);
  let matt=meta.matt.map(([n,v])=>[n,v]);
- if(id==='ekonomi'&&bas.celler){
+ if(id==='ekonomi'&&Array.isArray(bas.celler)){
   const tot=bas.celler.find(c=>c.niva==='totalt');
   matt=[['kostnad',tot?.forbrukat_manad_sek??null],['projektbudget',tot?.budget_sek??null],['intäkt',tot?.intakt_verifierad_sek??null],['netto',tot?.netto_sek??null]];
  }
- if(id==='portfolj'&&bas.celler){
+ if(id==='portfolj'&&Array.isArray(bas.celler)){
   const proj=bas.celler.filter(c=>c.niva==='projekt');
   matt=[['aktiva',proj.length||null],['publicerade',null],['besök 7 dagar',null],['nivåmätare',null]];
  }
@@ -139,10 +139,10 @@ async function vyOmrade(id){
  const lageRader=bas.fel.length
   ?['Vissa källor kunde inte läsas ('+bas.fel.join(', ')+').','Siffror som saknas visas som okänt.','Inget räknas som noll vid läsfel.']
   :['Underlaget är läst för det här området.','Tal som saknar källa visas som okänt.','Beslut som gäller området står i den gula rutan.'];
- const senaste=(bas.handelser||[]).slice(0,8).map(h=>({tid:tid(h.tid),text:(h.typ||h.rubrik||h.handelse||'händelse')+(h.projekt?' · '+h.projekt:'')}));
+ const senaste=(Array.isArray(bas.handelser)?bas.handelser:[]).slice(0,8).map(h=>({tid:tid(h.tid),text:(h.typ||h.rubrik||h.handelse||'händelse')+(h.projekt?' · '+h.projekt:'')}));
  let kropp=ofLage(lageRader,matt)+ofBehover(meta.rubrik,beslutHtml);
  if(id==='roadmap-byggare'){
-  const rm=(bas.roadmap||[]);
+  const rm=Array.isArray(bas.roadmap)?bas.roadmap:[];
   const kol=(namn,pred)=>'<div class="of-rm-kol"><h3>'+esc(namn)+'</h3>'
    +(rm.filter(pred).slice(0,12).map(r=>'<p><b>'+esc(r.rubrik||r.namn||r.id||'rad')+'</b><br><span class="dampad">'
     +esc([r.agare||r.ansvarig||'okänt',r.kedjesteg||r.steg||''].filter(Boolean).join(' · ')||'okänt')+'</span></p>').join('')
@@ -190,18 +190,20 @@ function ofWrapOmrade(id,original){
   try{bas=await ofLasBas();}catch{bas.fel=['bas'];}
   const beslutHtml=ofFilterBeslut(bas.ko,meta.kalla||(()=>false));
   let matt=meta.matt.slice();
-  if(id==='ekonomi'&&bas.celler){
+  if(id==='ekonomi'&&Array.isArray(bas.celler)){
    const tot=bas.celler.find(c=>c.niva==='totalt');
    matt=[['kostnad',tot?.forbrukat_manad_sek??null],['projektbudget',tot?.budget_sek??null],['intäkt',tot?.intakt_verifierad_sek??null],['netto',tot?.netto_sek??null]];
   }
-  if(id==='portfolj'&&bas.celler){
+  if(id==='portfolj'&&Array.isArray(bas.celler)){
    const proj=bas.celler.filter(c=>c.niva==='projekt');
    matt=[['aktiva',proj.length||null],['publicerade',null],['besök 7 dagar',null],['nivåmätare',null]];
   }
   const lageRader=bas.fel.length
    ?['Vissa källor kunde inte läsas.','Siffror som saknas visas som okänt.','Inget räknas som noll vid läsfel.']
    :['Underlaget är läst för det här området.','Tal som saknar källa visas som okänt.','Beslut som gäller området står i den gula rutan.'];
-  const senaste=(bas.handelser||[]).slice(0,8).map(h=>({tid:tid(h.tid),text:(h.typ||h.rubrik||h.handelse||'händelse')+(h.projekt?' · '+h.projekt:'')}));
+  const senaste=(Array.isArray(bas.handelser)?bas.handelser:[]).slice(0,8).map(h=>({tid:tid(h.tid),text:(h.typ||h.rubrik||h.handelse||'händelse')+(h.projekt?' · '+h.projekt:'')}));
+  // innerHTML behålls medvetet: överlämningen kräver områdessida + befintlig vy under
+  // ("Befintlig vy"); knappar använder document-delegation (samma mönster som övriga v3-vyer).
   const kropp=ofLage(lageRader,matt)+ofBehover(meta.rubrik,beslutHtml)
    +'<section class="of-funktioner"><h2>Funktioner</h2><div class="of-kortgrid">'
    +(meta.kort||[]).map((k,i)=>ofKort(i+1,k[0],k[1],k.slice(2))).join('')+'</div></section>'
