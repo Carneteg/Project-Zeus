@@ -944,6 +944,7 @@ föreslås, och rätta byggreglerna först (`deploymentEnabled`, `ignoreCommand`
 
 ## Cockpitens samstämmighet (2026-11-07, Codex)
 
+- 2026-11-23, Idéer tal-fel: en rad som bryter `zeus_ide_status.row` ska bli felrad (titel + fält), inte kasta hela `ideLasRader`. Filtrera rökprovets sandlåda (idé `…343000000002` / projekt `…343000000001`) före schema. Ändra klientproven som tidigare krävde att hela sidan dog.
 - 2026-11-11, importer och idékort: 237 skapar en godkänd importidé med
   project_id och kortets problem/import.repo, inte de åtta idéfälten. Läs
   importer som projekt i Portfölj. Avgränsa idétrattens/Mottagets frågor före
@@ -1212,3 +1213,7 @@ incomplete av annat skäl än `max_output_tokens` → `stop_reason error` och HT
 ## 2026-11-22 — Styrning projektvakt även för budget och Godkänn förslag (#904 L1–L3)
 
 Mandattilläggets `data-styr-projekt` + jämförelse mot `styrVisat()` räcker inte ensamt. Budgethöjning och Godkänn förslag (inklusive Godkänn alla) ska bära samma projekt-id i DOM och nekas om det inte matchar det visade projektet. Prova omritning efter projektbyte (P → Q → P) så att gamla knappar inte syns i den nya vyn.
+
+## 2026-11-23 — Cursor kvitto efter C-lista-merge
+
+När Tobias mergar C-lista-PR:er (#1008/#1014): uppdatera `RESERVATIONER.json` till Mergad och parkera stängda kvitto-PR:er (t.ex. #996) i IDEKO i samma pass. Ta nästa rad med byggare cursor; ta inte `kimi-styrning-projektvakt` om ROLLER/kanon pekar om den till Claude.

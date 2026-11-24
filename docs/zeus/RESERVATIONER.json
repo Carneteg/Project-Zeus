@@ -191,6 +191,22 @@
       "pr": 938,
       "syfte": "K2 (#903): förtydliga gapstegets beroenden i mallen och skilj typfel från framåtberoenden",
       "status": "reserverad"
+    },
+    {
+      "nummer": 352,
+      "agare": "claude",
+      "gren": "claude/underlag-ide-352",
+      "pr": 1041,
+      "syfte": "K1: underlag från godkänd idé. Ett projekt med godkänd idé men utan läsbart repo och ägarfiler får idékortet och de låsta acceptanskriterierna som citerbart utdrag (källan ide) och en underlagsomgång utan molnet, i stället för frågan om ägarfil. Ersätter zeus_underlag_finns (350), zeus_projektforstaelse_svep och zeus_pastaende_kontroll (237) och källvakterna i 350:s självtest och 265:s omslag kring 237:s självtest. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "oppen"
+    },
+    {
+      "nummer": 355,
+      "agare": "claude",
+      "gren": "claude/sjalvtest-platstak-355",
+      "pr": null,
+      "syfte": "Rött i drift (R1-undantag): självtesternas fixturer oberoende av driftens platstak. Med 7 av 8 platser upptagna nekades fixturerna i 350:s, 330:s och 317:s självtester, och 352:s installationsvakt stoppade 352. 355 släpper igenom ett självtests egna fixturer över taket (bara inuti zeus_selftest_*, aldrig i självtesterna av taket), märker dem i transaktionen och prövar dem igen vid commit; riktiga projekt prövas som förut. Rättar också 343:s självtest del 9 (rött 00:00-00:20 UTC). Körs före 352. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -879,7 +895,7 @@
       "kedjesteg": "M1–M3 (spår 2) och steg 3a i utredningen 2026-11-20",
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör) + Gemini för C-listan (kanon 2026-11-21 19:30)",
-      "lage": "PR #991: Responses-adapter (gpt-6.1-sol/astra/terra) + Deno-kontrollprov. OPENAI_CHAT_VERKTYG/266 oförändrad (paritet). Ranking/hälsa kräver Claudes uppföljningsmigration för verktygskompatibel. Anmält: supabase/functions/vaxel/** och en lektionsrad i docs/LESSONS.md. Levererat: #991 mergad 2026-11-21 (8f45290b). Rättningen fortsätter i vaxel-991-rattning-20261121.",
+      "lage": "Mergad #991. Uppföljning L1–L3 via #1008; koda-liten via #1014.",
       "gren": "cursor/vaxel-familjer-934a",
       "pr": 991
     },
@@ -979,7 +995,7 @@
       "kedjesteg": "steg 5 (Kommandobryggan), uppföljning av K3",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "PR #1023. Remirge main efter #1025/#940. Anmält: sites-admin/v3/src/js/52b-styrning-vy.js, sites-admin/v3/src/js/52c-styrning-skriv.js, sites-admin/test-v3-styrning.cjs, sites-admin/v3/index.html (node sites-admin/build.mjs), docs/zeus/RESERVATIONER.json, docs/LESSONS.md. C-lista (sites-admin/): Tobias mergar efter Exact GODKÄNN + grön CI.",
+      "lage": "Mergad #1023 (a3f9b5b9). Tobias 2026-11-23: \"du kn merga 1023 och 1024\".",
       "gren": "cursor/zeus-styrning-projektvakt-934a",
       "pr": 1023
     },
@@ -1009,7 +1025,7 @@
       "kedjesteg": "M1–M3 (spår 2), uppföljning av #991",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent + Gemini för C-listan",
-      "lage": "Cursor prioritet 1. PR #1008. Remerged main efter #1019 (RESERVATIONER). GODKÄNN omgranskas på ny tip. Mergas av Claude/Tobias (C-lista). Skrivområde: supabase/functions/vaxel/**, tests/vaxel* och den anmälda Kontrakt-workflowdelen.",
+      "lage": "Mergad #1008 (96482db8). L1–L3 + flödesprov i kontrakt.yml på main.",
       "gren": "cursor/vaxel-991-l-rattning-934a",
       "pr": 1008
     },
@@ -1019,7 +1035,7 @@
       "kedjesteg": "M1–M3 (spår 2)",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent + Gemini för C-listan",
-      "lage": "Cursor prioritet 2. PR #1014 enda aktiva kandidaten (#1013/#1015 stängda). Remerged main efter #1019. GODKÄNN omgranskas på ny tip. Skrivområde: supabase/functions/vaxel/** och tests/vaxel*.",
+      "lage": "Mergad #1014 (ec51d537). koda-liten ≥2 valbara familjer på main.",
       "gren": "cursor/vaxel-koda-liten-a755",
       "pr": 1014
     },
@@ -1074,6 +1090,39 @@
       "pr": null
     },
     {
+      "id": "underlag-ide-352-20261124",
+      "vad": "Migration 352: ett nytt projekt utan repo och utan ägarfiler fastnar före baslinjen på frågan om ägarfil (ladda_upp_fil), fast det har en godkänd idé med idékort och låsta acceptanskriterier. Idékortet och kriterierna blir ett citerbart utdrag (ide/kort) i en underlagsomgång utan molnet, och analysen begärs.",
+      "kedjesteg": "K1 (baslinjen för nya idéprojekt)",
+      "byggare": "claude",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "codex",
+      "lage": "PR #1041, granskad (GODKÄNN EFTER RÄTTNING), rättning pågår. Migrationsnummer 352 reserverat under migrationer. Kräver granskning på exakt head och DRIFT_JA enligt DRIFT.md; ingen post än. Överlämning: docs/zeus/overlamning/underlag-ide-352-20261124.md.",
+      "gren": "claude/underlag-ide-352",
+      "pr": 1041
+    },
+    {
+      "id": "byggplan-jsonblock-20261123",
+      "vad": "Zeus egen byggplan nekas med 'svaret saknar ett JSON-block med planen' (agent_events byggplan_forslag_nekat 19/11). Enligt R3: tolka planen robust (kodstaket med eller utan språk, ren JSON), ge modellen exakt format i prompten och neka bara när innehållet är fel. Prov med de nekade svaren. Klart när ett nytt byggplanförslag sparas.",
+      "kedjesteg": "K2/K4",
+      "byggare": "codex",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "cursor",
+      "lage": "I kö från 2026-11-23 (Claude fyllde kön på Tobias påpekande). Ta uppdraget, skriv överlämningsfil i docs/zeus/overlamning/ (mappen skapas av #1027; skapa den annars) och öppna PR från grenen. Skrivområde: en ny migration (numret reserveras här enligt regeln) som ersätter tolkningen av byggplanssvaret i 327/230 (spärren 'svaret saknar ett JSON-block med planen'), med riktade SQL-prov som återger de nekade svaren. Drift kräver DRIFT_JA.",
+      "gren": "codex/byggplan-jsonblock",
+      "pr": null
+    },
+    {
+      "id": "spaning-verifierare-20261123",
+      "vad": "Morgonspaningen underkänns varje dag (agent_verification_failed 21–23/11: 'inte klassad som zeus_formaga'). Gör kravet uppfyllbart: ett fynd som stärker Zeus får ett eget verktyg eller en tydlig rapportrad som verifieraren kan läsa, och 'inga idéer' med motivering godkänns. Klart när två morgonpass i rad är godkända.",
+      "kedjesteg": "M6",
+      "byggare": "codex",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "claude",
+      "lage": "I kö från 2026-11-23 (Claude fyllde kön på Tobias påpekande). Ta uppdraget, skriv överlämningsfil i docs/zeus/overlamning/ (mappen skapas av #1027; skapa den annars) och öppna PR från grenen. Skrivområde: verifieringen av spaningen i desktop_agent_v1_2.py (sök zeus_formaga) och dess prov; ett prov återger de nekade svaren 21–23/11 och visar att de nu godkänns. Ändras en databasregel: migration enligt reservationsregeln.",
+      "gren": "codex/spaning-verifierare",
+      "pr": null
+    },
+    {
       "id": "polymorphic-lab-sec-20261122",
       "vad": "Demo Lab Hosting security notes: default body cap, remove fixed VAULT_MASTER_KEY from .env.example, Cursor identity gate on demo session mint, SessionStore TTL/cap/rate limit. Republish polymorphic-lab-922d. Ingen Zeus-Supabase-drift.",
       "kedjesteg": "undantag (säkerhet / Polymorphic Hosting)",
@@ -1109,9 +1158,51 @@
       "kedjesteg": "undantag (Polymorphic dokument / kö-stängning)",
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
-      "lage": "PR #1025. Merge efter GODKÄNN+CI.",
+      "lage": "Mergad #1025 (8eb40273). Polymorphic-byggkö stängd; nästa är BK-B/C eller discovery.",
       "gren": "cursor/polymorphic-byggko-close-e4c9",
       "pr": 1025
+    },
+    {
+      "id": "cursor-kvitto-1008-1014-ideko-996-20261123",
+      "vad": "Kvitto efter Tobias merge av #1008/#1014: markera Mergad i reservationsfilen, parkera stängda #996 i IDEKO, kort LESSONS-rad.",
+      "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "lage": "Mergad #1024 (cdf51f41). #1008/#1014 Mergad, #996 i IDEKO, #1023 bokförd Mergad.",
+      "gren": "cursor/zeus-kvitto-1008-1014-ideko-996-092a",
+      "pr": 1024
+    },
+    {
+      "id": "kommandobryggan-ideer-tal-fel-20261123",
+      "vad": "I sites-admin/v3/src/js/50a-ideer.js (ideLasRader) får en enda idé som bryter mot zeus_ide_status.row.schema.json inte stoppa hela sidan. Visa den som en felrad med titeln och vilket fält som brister, och visa resten som vanligt. Filtrera bort idéer som hör till rökprovets sandlåda (idé c0a80343-…-343000000002 / projekt c0a80343-…-343000000001) från listan. Lägg till test i klienttesterna.",
+      "kedjesteg": "K2",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "claude",
+      "lage": "PR #1038. ÄNDRA åtgärdad (överlämnings-SHA + sandlåde-UUID i vad). Omgranskas på ny tip. Claude mergar efter GODKÄNN+CI (C-lista).",
+      "gren": "cursor/ideer-tal-fel-26e9",
+      "pr": 1038
+    },
+    {
+      "id": "kommandobryggan-flikar-20261124",
+      "vad": "Kommandobryggan: en flik per område (Zeus, Roadmap och byggare (vad varje AI-byggare bygger nu och roadmapen Nu/Nästa/Senare), Idéer, Projekt, Bygge och moln, Växeln, Drift, Granskning och PR, Vakter, Ekonomi) med samma fem delar per sida, Zeus-fliken (60-cockpit.js) oförändrad, listan Åtgärder och väntan (60b-cockpit-atgarder.js) utan mergade/stängda PR:er och med väntan hopfälld, och full bredd på dator (07-forenklad.css taket 1020 px bort). Underlag: docs/zeus/overlamning/kommandobryggan-flikar-20261124.md. Ingen databaskod.",
+      "kedjesteg": "K2",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "claude",
+      "lage": "Köad 2026-11-24 på Tobias \"kör\". sites-admin/ är C-lista (scripts/auto_merge.py): Tobias mergar efter GODKÄNN och grön CI, om han inte säger \"NNN du mergar\".",
+      "gren": "cursor/kommandobryggan-flikar",
+      "pr": null
+    },
+    {
+      "id": "cursor-kvitto-1024-mergad-20261123",
+      "vad": "Bokför Mergad #1024 i RESERVATIONER efter Tobias merge.",
+      "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "lage": "PR #1037. Anmält: docs/zeus/RESERVATIONER.json. Väntar Exact GODKÄNN + grön CI.",
+      "gren": "cursor/zeus-kvitto-1024-mergad-092a",
+      "pr": 1037
     }
   ]
 }

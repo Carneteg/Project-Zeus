@@ -1,11 +1,65 @@
 # Ägarbeslut
 
+## 2026-11-24: drift-ja för 355
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 15:20 | "ja 355, 20 du mergar" | Drift-ja för migration 355 (självtesternas fixturer oberoende av platstaket, 343 fall 9), bundet till SQL-filens sha256 `491d97bba8aa30168a88873aa58a2a5e25e7d0d1ab45000d8ea798fb89a2844f` och återställningens `0d8de9c987a4b94382746fc3f1231e7989da17a0b0c261b4378938275ebb9d89`, infört i `supabase/migrations/DRIFT_JA.json`. Merge-ja till Claude för Polymorphic #20 (eget repo), inte för #1048. | – |
+| 15:30 | "21 du mergar", "Billing löst", "1048 du mergar" | Merge-ja till Claude för Polymorphic #21 och för [#1048](https://github.com/Carneteg/Project-Zeus/pull/1048) (C-listan), efter GODKÄNN på exakt head och grön CI. Tobias höjde Actions-budgeten på kontot; Actions går igen från cirka 16:06 CET. | – |
+
+## 2026-11-24: drift av 352
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 07:50 | "ja 352 - du mergar och drift ja" | Drift-ja för migration 352, bundet till SQL-filens sha256 `090eaeb99bd6153d3ae45ff6233371e6750fa194bf9b0b71bfa1a2b9d7b441a8` och återställningens `ecb6821cde7b5adfe23cd5a1e33b48b72c3d68927a35e56d951f7ebb70c86a06`, infört i `supabase/migrations/DRIFT_JA.json`. Merge-ja för [#1041](https://github.com/Carneteg/Project-Zeus/pull/1041) (C-lista). | – |
+
+## 2026-11-23 kväll: merge, drift och leveranstestet Elpriskollen
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 18:40 | "1029 du mergar och även 1027" | Merge-ja till Claude för #1027 (kanon 2026-11-23) och #1029 (kö till Codex och Cursor), efter GODKÄNN på exakt head och grön CI. Gäller bara de två. | – |
+| 18:35 | "1. Du har mitt mandat att skapa ideen" | Claude skapade idén Elpriskollen (zeus_ide_skapa, idé 3d474baf) i ägarens namn, eftersom funktionen bara tar emot ägaren. Gäller bara den idén. | – |
+| 19:10 | "Godkänn den du med mitt mandat" | Claude godkände idén i ägarens namn (zeus_ide_godkann_kriterier): byggbudget 300 kr, verktyg, annonser och utskick 0 kr, mandat tomt (publicera läggs till som tillägg efter bygget), fem acceptanskriterier. Projekt 34892b56. | – |
+| 19:15 | "sätt målprofilen med mitt mandat" | Gick inte: zeus_malprofil_satt kräver ägarens egen inloggning (zeus_agarens_session), och Claude kringgick inte spärren. | – |
+| 19:20 | "uppladdad, svara Proceed" | Tobias laddade upp ägarfilen själv. Claude svarar Proceed på baslinjefrågan för Elpriskollen i ägarens namn när den ställs. Gäller bara den frågan. | – |
+| 19:25 | "kör 337 och 345, ja 346 badf2d02, 1026 du mergar" | Drift av 337 och 345 enligt befintliga drift-ja; drift-ja för 346 bundet till SQL badf2d02… (DRIFT_JA.json); merge-ja till Claude för #1026. | – |
+
 ## 2026-11-23: tre parter med reserv och överlämning (ersätter kanon 2026-11-22)
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
 | 11:30 | "Jag tycker ett problem är att dina begränsningar slår in i tokes och då måste codex ta över, hur löser vi detta? Vi har även cursor i detta" | Bakgrund: arbetet ska inte hänga på en enskild parts kvot. Claudes förslag i samma chatt, som Tobias svarade på: överlämningsfil per uppdrag i repot; ordinarie och reserv per område (databas Claude/Codex, Växeln och projektmallen Cursor/Claude, molnet och planering Codex/Cursor) där reserven tar över efter 4 timmar utan push; mindre uppdrag; Cursor som reserv för Codex. | – |
 | 11:40 | "Du kan göra ändringen, den låter klok" och "Du kan skriva ändringen. Bortse från 1019 order utan uppdaterq den istället" | Claude skriver ändringen trots #1019 och uppdaterar kanon: Claude, Codex och Cursor är aktiva; varje område har ordinarie och reserv; reserven tar över efter 4 timmar utan push; överlämningsfil per uppdrag i `docs/zeus/overlamning/`; små uppdrag. Codex äger fortsatt planering och reservationsfil. Kimi och Gemini är inte parter. | Merge av denna PR (`AGENTS.md`, `ROLLER.md` och `AGARBESLUT.md` står på C-listan) |
+
+## 2026-11-24: Kommandobryggans flikar, modellerna och Mingle
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 07:00 | "jag vill ju ha kvar min nuvarande cirkel och dess funktionalitet så ta inte bort det." | Zeus-vyn med cirkeln (`60-cockpit.js`) ändras inte. Den blir första fliken. | – |
+| 07:10 | "kör" | Uppdraget `kommandobryggan-flikar-20261124` till Cursor (reserv Claude): en flik per område enligt `docs/zeus/overlamning/kommandobryggan-flikar-20261124.md`. Klick på en nod som öppnar en flik ingår inte, det fick inget ja. | – |
+| 07:25 | "denna bilden verkar inte fylla något syfte då jag inte kan göra något" (listan Åtgärder och väntan) | Mergade och stängda PR:er tas bort ur listan och väntan fälls ihop. Läggs i samma uppdrag. | – |
+| 07:25 | "jag ser att flera ai modeller aldrig används, vilket de borde göra" och "man borde se att flera agenter arbetar samtidigt, i olika uppdrag men det ha aldrig funkat" | Utrett: ungefär 95 % av modellvalen är klass skriva, där bara Anthropic, Mistral, DeepSeek och OpenAI står. Gemini, Kimi och MiMo väljs aldrig. | Drift-ja för 353 när den är granskad. |
+| 07:25 | "jag ser att mingle återigen fastnat och vill ha en ny baslinje vilket jag redan gett den men ändå fastnar den" | Utrett: sju ja 13–18/11 men ingen baslinjeanalys har någonsin sparats och inget nytt försök sedan 19/11. Claude tar över rättningen som reserv. | Drift-ja för 354 när den är granskad. |
+| 07:40 | "ja, bygg båda rättningarna" | Claude bygger migration 353 (fler modellfamiljer i skriva) och 354 (Mingles baslinje). Gäller bygge, inte drift. | Drift-ja per migration, bundet till sha256. |
+| 07:45 | "jag ser att designen överlag ser ut att vara mobil anpassad på flera sidor och det behövs ju inte, det gör det svårläst" | Taket på 1020 px i `07-forenklad.css` tas bort och sidorna använder skärmens bredd. Läggs i Cursors uppdrag. | – |
+| 07:50 | "det vore bra om vi kunde ha en flik i kommandobryggan om vad som är på road map och vad som byggs av respektive ai modell, likt den designen jag skickade innan" | En tionde flik, Roadmap och byggare, läggs i samma uppdrag (avsnitt 3b i underlaget). | – |
+
+## 2026-11-23 sen kväll: Cursors uppdrag, Proceed för Elpriskollen och idésidan
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 19:30 | "cursor säger att denne inte har mer jobb" | Claude gav Cursor tre nya uppdrag i chatten: knappen Ladda upp underlag, formuläret Sätt målprofil och reserv för `url-egen-repovag`. | – |
+| 19:35 | "inklistrat till cursor" | Cursor fick uppdragen. Cursor levererade #1034 och #1036, och Codex levererade `url-egen-repovag` själv i #1035, så reserven behövdes inte. Uppdragsraderna kommer med respektive PR. | – |
+| 19:45 | "säg till när 346 är i drift cursor hävdar att inget finns att göra" | Cursor hade levererat allt i sin kö. Det som väntade var granskning och merge hos Claude. #1029 (kön) krockade med main och ersätts av den här PR:en, som lägger in de två Codex-uppdragen som ännu saknar leverans. | – |
+| 20:04 | (Tobias svarade Ja på baslinjefrågan i Kommandobryggan) | Rättelse till raden 19:20 i avsnittet "kväll": Claude kunde inte svara Proceed åt Tobias. `zeus_baslinje_svar` (237) tar bara emot ägarens svar från Kommandobryggan, och Claude kringgick inte spärren. Tobias svarade själv. Målprofil version 1 gäller för Elpriskollen. Lärdom: ett mandat räcker inte för baslinjen, den kräver alltid ägaren. | – |
+| 20:07 | "ja kalla elpris, inklistrat till cursor" | Claude lade till `"kalla": "elprisetjustnu.se"` i efterfrågan i Elpriskollens idékort (idé 3d474baf), och ändrade inget annat. Kortet saknade fältet som idésidans kontrakt kräver, men databasen godtog det. Cursor fick uppdraget `kommandobryggan-ideer-tal-fel-20261123` (#1038, med egen uppdragsrad), så att idésidan inte stoppas av en enda felaktig idé. I dag stoppas den av Rökprovets sandlåda. | Avslå Firecrawl-idén på idésidan när den fungerar igen |
+| 00:58 (24/11) | "1040 du mergar" | Merge-ja till Claude för #1040 (snabbspåret i CI; `kontrakt.yml`, `merge_vakt.py` och `test_agarbeslut.py` står på C-listan), efter GODKÄNN på exakt head och grön CI. Gäller bara #1040. | – |
+
+## 2026-11-23: MCP-kopplingar i läsläge och regelfil i projektmallen
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 06:50 | "okey då tycker jag att du installerar dem och du har mitt uttryckliga ja" | Uttrycklig delegering till Claude, trots pausen i #1019, att installera det som analysen rekommenderade: supabase-mcp och github-mcp-server i läsläge (`.mcp.json`, `.cursor/mcp.json`, `docs/zeus/MCP.md`) och en regelfil från awesome-cursorrules i `projektmall/`. Läst snävt: ingen ändring i `cloud/`, ingen ny leverantör (e2b) och ingen merge. | Merge av denna PR (`.cursor/` står på C-listan); en läs-token i `GITHUB_MCP_LASTOKEN` och OAuth-godkännande för Supabase |
 
 ## 2026-11-22: driftgodkännande för 337
 
@@ -388,3 +442,9 @@ Tobias ord i Codex-chatten: ”du har mitt godkännande av merge och drift ja.�
 |---|---|---|---|
 | 12:00 | "1014 du kan merga" | Merge-ja till Claude för #1014 (Cursor, kontrollprov för `koda-liten` i Växeln, C-listan), efter grön obligatorisk CI och Cursors underagent plus Gemini på exakt version, med Geminis fynd om krasch åtgärdat. Ja:et gäller bara #1014. | – |
 | 12:05 | "tror vi behöver ta ut kimi från det här projektet då den inte hittar" | Kimi utgår som part i Project Zeus (ROLLER 2026-11-22). Kimis uppdrag `kimi-styrning-projektvakt-20261121` flyttas till Claude, och ärende #1009 stängs. Läst snävt: gäller inte Kimi-modellerna i Växeln och inga andra parter. Kimi tas in igen bara på nytt ja. | Merge av denna PR (AGENTS.md, ROLLER.md och AGARBESLUT.md står på C-listan) |
+
+## 2026-11-23: Cursor merge av #1023 och #1024
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 17:38 | "du kn merga 1023 och 1024" | Merge-ja till Cursor för just [#1023](https://github.com/Carneteg/Project-Zeus/pull/1023) (Styrning projektvakt, C-lista `sites-admin/`) och [#1024](https://github.com/Carneteg/Project-Zeus/pull/1024) (kvitto #1008/#1014 + IDEKO #996), efter Exact GODKÄNN och grön obligatorisk CI på respektive tip. Ger ingen stående merge- eller driftroll utöver Polymorphic. | – |

@@ -209,20 +209,32 @@ function ideKartaHtml(row,dis=''){
   +(finns.length?'<details data-ide-oppen="karta-finns"><summary>Det som redan finns ('+finns.length+')</summary><ul class="ide-lista-punkt">'+finns.map(c=>'<li><strong>'+esc(c.namn)+'</strong> · '+esc(c.kalla||'')+'</li>').join('')+'</ul></details>':'')
   +'<p class="dampad">Version '+esc(row.version)+' · ritad '+esc(tid(row.ritad_at))+'. '+(ide?'Kartan är information och stoppar inte godkännandet.':'Kartan är information och stoppar inte bygget.')+'</p>'+(pagar?'<p class="dampad">En ny version ritas just nu.</p>':knapp);
 }
+// Rökprovets sandlåda (343): projekt …001, idé …002. Hör inte hemma i idétratten.
+const IDE_ROKPROV_PROJEKT='c0a80343-7f3b-4d2e-9b1a-343000000001';
+const IDE_ROKPROV_IDE='c0a80343-7f3b-4d2e-9b1a-343000000002';
+const ideArRokprov=x=>x?.ide_id===IDE_ROKPROV_IDE||x?.project_id===IDE_ROKPROV_PROJEKT;
+// Trasiga kontrakt raderas inte: visas som felrader (titel + fält) utan att stoppa listan.
+let ideKontraktFel=[];
 // ---- läsning: varje källa för sig ----
 async function ideLasRader(){
- const rader=[];let offset=0,total=null;
+ const rader=[];const fel=[];let offset=0,total=null;ideKontraktFel=[];
  do{
   // Importerna i237 har redan projekt och inget fullständigt idékort. Filtrera på
   // servern så att även sidräkning/totalantal gäller samma vanliga idéer.
   const r=await sb.from('zeus_ide_status').select('*',{count:'exact'}).neq('kalla','import').order('created_at',{ascending:false}).order('ide_id',{ascending:false}).range(offset,offset+199);
   if(r.error||!Array.isArray(r.data)||!Number.isInteger(r.count))throw new Error('Idéerna kunde inte läsas');
-  if(r.data.some(x=>!schemaCheck(IDE_V3.rad,x)))throw new Error('En idé följer inte kontraktet');
   if(total!==null&&r.count!==total)throw new Error('Idélistan ändrades under läsningen');total=r.count;
   if(!r.data.length&&offset<total)throw new Error('Idélistan blev ofullständig');
-  rader.push(...r.data);offset+=r.data.length;
+  for(const x of r.data){
+   if(ideArRokprov(x))continue;
+   const falt=schemaFel(IDE_V3.rad,x);
+   if(falt){fel.push({ide_id:x.ide_id,titel:typeof x.titel==='string'&&x.titel?x.titel:'(utan titel)',falt});continue;}
+   rader.push(x);
+  }
+  offset+=r.data.length;
  }while(offset<total);
  if(new Set(rader.map(x=>x.ide_id)).size!==rader.length)throw new Error('Idélistan ändrades under läsningen');
+ ideKontraktFel=fel;
  return rader;
 }
 const IDE_UPP_PREFIX='[TEXTLÄGE] [IDÉUNDERLAG] ';
@@ -282,6 +294,7 @@ async function ideLasValda(){
 }
 async function vyIdeer(){
  const [rader,underlag]=await Promise.all([las(ideLasRader),las(ideLasUnderlag)]);
+ if(rader.fel)ideKontraktFel=[];
  ideData={rader,underlag};if(!underlag.fel)ideUppKontrollerad=Date.now();
  await ideLasValda();
  ideRita();

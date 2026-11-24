@@ -587,6 +587,27 @@
       "kalla": "Tobias meddelande i Kimi-sessionen 2026-11-22 cirka 16:45 CET: \"du kan ge dem mitt drift ja redan nu\" — svar på frågan om drift-ja för 337 (#897) och 345 (#938) får registreras i DRIFT_JA.json i förväg, så att zeus-drift-godkand kan köras direkt när SQL-filen landar på main. 337 registrerades samma dag via Codex-chatten och #897 mergades. Avgränsat till SQL 345 i #938 (K2-rättningen för #903, head 68267e1e, byte-verifierad mot git-blob 637cebb2, återställning blob 79a82df6) med nedanstående SHA256: heltalskontroll av kraver i zeus_kort_framtid_kontroll_332, vitlistundantag i zeus_projektanalys_nekad_orsak_319, ny promptversion för projekt_baseline och självtestet zeus_selftest_k2_345. Kräver 332 i drift. Ja:t är bundet till filens bytes och gäller oavsett om den landar via #938 eller #940 (samma SQL enligt #938:s beskrivning). Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; merge, torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "7f04002e69023ea667ecbbaf6ba4f260ddafcaeb97fe265d2a3d3dfe00f25163",
       "rollback_sha256": "b26751b63ab096c20456a35bdae65fe69aaac7003c1b086495da72b4d9df3eed"
+    },
+    "346": {
+      "datum": "2026-11-23",
+      "citat": "ja 346 badf2d02",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-23 cirka 19:25 CET, ordagrant: \"kör 337 och 345, ja 346 badf2d02, 1026 du mergar\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-23). Svar på Claudes fråga om drift-ja för 346 (#940, mergad 9a7052d8) bundet till SQL badf2d02…. Avgränsat till SQL 346 med nedanstående SHA256: validerade oberoende startsteg efter nekat kort underlag (zeus_startprofil_332 m.fl.). Kräver 332, 337 och 345 i drift. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "badf2d029057b47cdca14a9145768a6598f2ec0108c4dd85e46b8a627e53a675",
+      "rollback_sha256": "127a496c9aab480fb19d97fae19ffbae6ea315a222a4c25299acb7df14ba21c8"
+    },
+    "352": {
+      "datum": "2026-11-24",
+      "citat": "ja 352 - du mergar och drift ja",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-24 cirka 07:50 CET, ordagrant: \"ja 352 - du mergar och drift ja\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-24). Svar på Claudes fråga om drift-ja och merge-ja för 352 (#1041, head 882d476e) bundet till SQL 090eaeb9…. Avgränsat till SQL 352 med nedanstående SHA256: underlag från den godkända idén (idékort och låsta acceptanskriterier) räknas som underlag för ett helt nytt projekt. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "090eaeb99bd6153d3ae45ff6233371e6750fa194bf9b0b71bfa1a2b9d7b441a8",
+      "rollback_sha256": "ecb6821cde7b5adfe23cd5a1e33b48b72c3d68927a35e56d951f7ebb70c86a06"
+    },
+    "355": {
+      "datum": "2026-11-24",
+      "citat": "ja 355",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-24 cirka 15:20 CET, ordagrant: \"ja 355, 20 du mergar\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-24). Svar på Claudes fråga om drift-ja för 355 (#1048, head 1ef294a9, GODKÄNN i deltagranskningen) bunden till SQL 491d97bb…. Avgränsat till SQL 355 med nedanstående SHA256: självtesternas fixturer får gå förbi platstaket inne i en rullad självtestram, kontrollen vid commit håller taket för allt annat, och 343:s fall 9 räknar från första natten. \"20 du mergar\" i samma mening gäller Polymorphic #20, inte #1048. Merge-ja för #1048 gavs separat cirka 15:30 CET: \"1048 du mergar\". Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "491d97bba8aa30168a88873aa58a2a5e25e7d0d1ab45000d8ea798fb89a2844f",
+      "rollback_sha256": "0d8de9c987a4b94382746fc3f1231e7989da17a0b0c261b4378938275ebb9d89"
     }
   },
   "readback_environment_audit": {
