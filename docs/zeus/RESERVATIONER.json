@@ -1155,7 +1155,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1046: CI röd på 3c53dfa8 (vanster>0 kvar från gamla centreringsprovet). Rättar test till fullbredds-UX 1800px. C-lista: Tobias mergar.",
+      "lage": "PR #1046 tip cdc5418f: tom tip efter startup_failure/BuildFailed på 5b53d847 (Actions-incident). Void Exact på 5b53d847; ny Exact + grön CI. C-lista: Tobias mergar.",
       "gren": "cursor/kommandobryggan-flikar-e4c9",
       "pr": 1046
     },
