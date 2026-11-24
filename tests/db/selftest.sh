@@ -317,6 +317,7 @@ m347=""
 m348=""
 m349=""
 m350=""
+m352=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -413,6 +414,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 350 (rökprovets sandlåda utanför baslinjen) ersätter 237:s och 332:s grindar och kräver 343, som bara finns i kastbara
   # kopior; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/rokprov_baslinje_350.sh).
   if [ "$(basename "$f")" = "350_rokprov_baslinje.sql" ]; then m350="$f"; continue; fi
+  # 352 (underlag från godkänd idé) ersätter 350:s zeus_underlag_finns och 237:s svep och kräver 350; den prövas sist, på
+  # en egen driftlik bas i driftens ordning (tests/db/underlag_ide_352.sh).
+  if [ "$(basename "$f")" = "352_underlag_godkand_ide.sql" ]; then m352="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2362,4 +2366,11 @@ elif ! sh "$DIR/moln_dispatch_timeout_349.sh" "$DB"; then echo "prov 349 misslyc
 # mutationer, nattpasset, återställningen, återställningen igen och 350 igen (tests/db/rokprov_baslinje_350.sh).
 if [ -z "$m350" ]; then echo "350 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/rokprov_baslinje_350.sh" "$DB"; then echo "prov 350 misslyckades" >&2; fail=1; fi
+# 352: underlag från godkänd idé (ett idéprojekt utan repo och filer fastnade på frågan om ägarfil). På en egen driftlik
+# bas i driftens ordning: driftens läge återskapat, stopp vid okänd källa, ACL och kontroll, torrkörningens mönster två
+# gånger, 352 två gånger med självtestet 7/7 och inga nya röda bland de berörda sviterna, det driftlika provet (omgången
+# ide/kort och analysen, ingen fråga, molnet tar aldrig idéprojektet), mutationer, nattpasset, återställningen (också med
+# idéutdrag kvar) och 352 igen (tests/db/underlag_ide_352.sh).
+if [ -z "$m352" ]; then echo "352 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/underlag_ide_352.sh" "$DB"; then echo "prov 352 misslyckades" >&2; fail=1; fi
 exit $fail
