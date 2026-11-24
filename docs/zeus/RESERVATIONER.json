@@ -177,19 +177,19 @@
       "status": "reserverad"
     },
     {
-      "nummer": 352,
-      "agare": "claude",
-      "gren": "claude/underlag-ide-352",
-      "pr": null,
-      "syfte": "K1: underlag från godkänd idé. Ett projekt med godkänd idé men utan läsbart repo och ägarfiler får idékortet och de låsta acceptanskriterierna som citerbart utdrag (källan ide) och en underlagsomgång utan molnet, i stället för frågan om ägarfil. Ersätter zeus_underlag_finns (350), zeus_projektforstaelse_svep och zeus_pastaende_kontroll (237) och källvakterna i 350:s självtest och 265:s omslag kring 237:s självtest. Delad fil: supabase/migrations/STATUS.json.",
-      "status": "reserverad"
-    },
-    {
       "nummer": 345,
       "agare": "codex",
       "gren": "codex/mingle-k2-903",
       "pr": 938,
       "syfte": "K2 (#903): förtydliga gapstegets beroenden i mallen och skilj typfel från framåtberoenden",
+      "status": "reserverad"
+    },
+    {
+      "nummer": 352,
+      "agare": "claude",
+      "gren": "claude/underlag-ide-352",
+      "pr": null,
+      "syfte": "K1: underlag från godkänd idé. Ett projekt med godkänd idé men utan läsbart repo och ägarfiler får idékortet och de låsta acceptanskriterierna som citerbart utdrag (källan ide) och en underlagsomgång utan molnet, i stället för frågan om ägarfil. Ersätter zeus_underlag_finns (350), zeus_projektforstaelse_svep och zeus_pastaende_kontroll (237) och källvakterna i 350:s självtest och 265:s omslag kring 237:s självtest. Delad fil: supabase/migrations/STATUS.json.",
       "status": "reserverad"
     }
   ],
@@ -1082,6 +1082,28 @@
       "reserv": "codex",
       "lage": "Byggd 2026-11-24 på claude/underlag-ide-352 (lokal commit, inte pushad). Migrationsnummer 352 reserverat under migrationer. Kräver granskning på exakt head och DRIFT_JA enligt DRIFT.md; ingen post än. Överlämning: docs/zeus/overlamning/underlag-ide-352-20261124.md.",
       "gren": "claude/underlag-ide-352",
+      "pr": null
+    },
+    {
+      "id": "byggplan-jsonblock-20261123",
+      "vad": "Zeus egen byggplan nekas med 'svaret saknar ett JSON-block med planen' (agent_events byggplan_forslag_nekat 19/11). Enligt R3: tolka planen robust (kodstaket med eller utan språk, ren JSON), ge modellen exakt format i prompten och neka bara när innehållet är fel. Prov med de nekade svaren. Klart när ett nytt byggplanförslag sparas.",
+      "kedjesteg": "K2/K4",
+      "byggare": "codex",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "cursor",
+      "lage": "I kö från 2026-11-23 (Claude fyllde kön på Tobias påpekande). Ta uppdraget, skriv överlämningsfil i docs/zeus/overlamning/ (mappen skapas av #1027; skapa den annars) och öppna PR från grenen. Skrivområde: en ny migration (numret reserveras här enligt regeln) som ersätter tolkningen av byggplanssvaret i 327/230 (spärren 'svaret saknar ett JSON-block med planen'), med riktade SQL-prov som återger de nekade svaren. Drift kräver DRIFT_JA.",
+      "gren": "codex/byggplan-jsonblock",
+      "pr": null
+    },
+    {
+      "id": "spaning-verifierare-20261123",
+      "vad": "Morgonspaningen underkänns varje dag (agent_verification_failed 21–23/11: 'inte klassad som zeus_formaga'). Gör kravet uppfyllbart: ett fynd som stärker Zeus får ett eget verktyg eller en tydlig rapportrad som verifieraren kan läsa, och 'inga idéer' med motivering godkänns. Klart när två morgonpass i rad är godkända.",
+      "kedjesteg": "M6",
+      "byggare": "codex",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "claude",
+      "lage": "I kö från 2026-11-23 (Claude fyllde kön på Tobias påpekande). Ta uppdraget, skriv överlämningsfil i docs/zeus/overlamning/ (mappen skapas av #1027; skapa den annars) och öppna PR från grenen. Skrivområde: verifieringen av spaningen i desktop_agent_v1_2.py (sök zeus_formaga) och dess prov; ett prov återger de nekade svaren 21–23/11 och visar att de nu godkänns. Ändras en databasregel: migration enligt reservationsregeln.",
+      "gren": "codex/spaning-verifierare",
       "pr": null
     },
     {
