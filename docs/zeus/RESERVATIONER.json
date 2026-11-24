@@ -1133,7 +1133,7 @@
       "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "PR #1024. Rematch main efter #1023. Tobias 2026-11-23: \"du kn merga 1023 och 1024\". Anmält: docs/zeus/RESERVATIONER.json, docs/zeus/IDEKO.md, docs/LESSONS.md, docs/zeus/AGARBESLUT.md.",
+      "lage": "Mergad #1024 (cdf51f41). #1008/#1014 Mergad, #996 i IDEKO, #1023 bokförd Mergad.",
       "gren": "cursor/zeus-kvitto-1008-1014-ideko-996-092a",
       "pr": 1024
     },
@@ -1149,13 +1149,23 @@
       "pr": 1038
     },
     {
+      "id": "cursor-kvitto-1024-mergad-20261123",
+      "vad": "Bokför Mergad #1024 i RESERVATIONER efter Tobias merge.",
+      "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "lage": "PR #1037. Anmält: docs/zeus/RESERVATIONER.json. Väntar Exact GODKÄNN + grön CI.",
+      "gren": "cursor/zeus-kvitto-1024-mergad-092a",
+      "pr": 1037
+    },
+    {
       "id": "projektmall-besok-20261123",
       "vad": "Leveranstest Elpriskollen (G4): projektmall/index.html saknar besöksmätning. Lägg in ett litet skript som skickar navigator.sendBeacon (text/plain) till Zeus besok-funktion vid sidvisning, utan cookies och personuppgifter, med prov i projektmall/tests/. Håll mallen under MALL_MAX i cloud/provision.py. Klart när mallens prov och cloud.test_provision går igenom.",
       "kedjesteg": "K5",
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1030. Rematch main efter #1024. Claude mergar efter Exact GODKÄNN+CI.",
+      "lage": "PR #1030. Main inmergad efter #1037; behåller uppdragsrad. Claude mergar efter Exact GODKÄNN+CI.",
       "gren": "cursor/projektmall-besok-26e9",
       "pr": 1030
     }
