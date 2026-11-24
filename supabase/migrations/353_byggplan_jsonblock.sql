@@ -10,10 +10,10 @@ declare
 begin
   for r in select * from (values
     ('public.zeus_byggplan_planeringsmal(uuid)', '7d58d41e5f233302ccb7b3a6e96cdef2', '9086214a984ba77d2d56f3d8ef23cd82', true, 's', '{postgres=X/postgres,service_role=X/postgres}'),
-    ('public.zeus_byggplan_ur_uppdrag()', 'e0840888adf1aa66a3ba70c1cbfde64f', '5026868f588d5523e03b7dd972a3916d', true, 'v', '{postgres=X/postgres}'),
-    ('public.zeus_byggplan_kalla_327(jsonb)', '1f23e78aa56b73a3451fa2b8bef48c35', '835dcb628f08fd15d5bc633a4aec1d95', false, 's', '{postgres=X/postgres}'),
-    ('public.zeus_selftest_byggplan_repo_327()', '66f3229e3e5dad575803c970a32ad208', '1bd6a9c5e15dea4524bf9264ad74294d', false, 'v', '{postgres=X/postgres}'),
-    ('public.zeus_selftest_kallrepo_import_330()', '1834889a395aa0e3b6bd01e4c96f9983', '7115156fe38f14a38246db31d109d7ce', false, 'v', '{postgres=X/postgres}')
+    ('public.zeus_byggplan_ur_uppdrag()', 'e0840888adf1aa66a3ba70c1cbfde64f', '979ad3232eb4c4d5c9be4727246171e7', true, 'v', '{postgres=X/postgres}'),
+    ('public.zeus_byggplan_kalla_327(jsonb)', '1f23e78aa56b73a3451fa2b8bef48c35', '271e48eaedb13663066e6670738486ae', false, 's', '{postgres=X/postgres}'),
+    ('public.zeus_selftest_byggplan_repo_327()', '66f3229e3e5dad575803c970a32ad208', '2c955a41c961a8716adb7f6b812b678d', false, 'v', '{postgres=X/postgres}'),
+    ('public.zeus_selftest_kallrepo_import_330()', '1834889a395aa0e3b6bd01e4c96f9983', 'c0efa6f5e634ffbc36109c5cd21d460f', false, 'v', '{postgres=X/postgres}')
   ) src(fn, fore, efter, sec, vol, acl) loop
     select * into p from pg_catalog.pg_proc where oid = to_regprocedure(r.fn);
     h := md5(pg_get_functiondef(p.oid));
@@ -26,7 +26,38 @@ begin
       raise exception 'zeus_spärr: 353: okänd källa eller katalogmetadata för % (md5 %)', r.fn, coalesce(h, 'saknas');
     end if;
   end loop;
+  if to_regprocedure('public.zeus_byggplan_json_353(text)') is not null
+     and md5(pg_get_functiondef(to_regprocedure('public.zeus_byggplan_json_353(text)'))) is distinct from '8cf7a5a8a429c41a80da2fa886161909' then
+    raise exception 'zeus_spärr: 353: okänd källa för zeus_byggplan_json_353(text)';
+  end if;
 end $kalla353$;
+
+CREATE OR REPLACE FUNCTION public.zeus_byggplan_json_353(p_svar text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare
+  v_text text;
+begin
+  -- Ren JSON först. Äldre svar kan ha en inledning och ett märkt eller omärkt kodstaket.
+  -- JSON-block i feltexterna är händelsekontraktet med zeus_stopp_ja_hinder_339.
+  v_text := regexp_replace(p_svar, '^\s+|\s+$', '', 'g');
+  if left(v_text, 1) <> '{' then
+    v_text := substring(v_text from '(?is)```(?:json\s*|[[:blank:]]*\r?\n\s*)(\{.*\})\s*```');
+  end if;
+  if v_text is null or v_text = '' then
+    raise exception 'zeus_spärr: svaret saknar ett JSON-block med planen';
+  end if;
+  begin
+    return v_text::jsonb;
+  exception when invalid_text_representation then
+    raise exception 'zeus_spärr: byggplanens JSON-block är ogiltigt';
+  end;
+end
+$function$;
+revoke all on function public.zeus_byggplan_json_353(text) from public, anon, authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.zeus_byggplan_planeringsmal(p_projekt uuid)
  RETURNS text
@@ -125,7 +156,6 @@ CREATE OR REPLACE FUNCTION public.zeus_byggplan_ur_uppdrag()
 AS $function$
 declare
   v_projekt uuid;
-  v_text text;
   v_json jsonb;
   r jsonb;
   v_fraga uuid;
@@ -138,19 +168,7 @@ begin
       raise exception 'zeus_spärr: byggplansuppdraget saknar projekt-id';
     end if;
 
-    -- Ren JSON först. Äldre svar kan ha en inledning och ett märkt eller omärkt kodstaket.
-    v_text := regexp_replace(new.result, '^\s+|\s+$', '', 'g');
-    if left(v_text, 1) <> '{' then
-      v_text := substring(v_text from '(?is)```(?:json\s*|[[:blank:]]*\r?\n\s*)(\{.*\})\s*```');
-    end if;
-    if v_text is null or v_text = '' then
-      raise exception 'zeus_spärr: svaret innehåller inget JSON-objekt med byggplanen';
-    end if;
-    begin
-      v_json := v_text::jsonb;
-    exception when invalid_text_representation then
-      raise exception 'zeus_spärr: byggplanens JSON är ogiltig';
-    end;
+    v_json := zeus_byggplan_json_353(new.result);
     r := zeus_byggplan_foresla(v_projekt, v_json -> 'delar', v_json ->> 'motivering', new.id);
     select name into v_namn from board_projects where id = v_projekt;
     -- 327: databasens egen bedömning (sparad på planen när den togs emot), aldrig modellens text.
@@ -218,7 +236,7 @@ begin
     -- 333: också 333:s zeus_byggplan_ur_uppdrag (327:s med namndelen kortad före rubrikens markering).
     when v ->> 'u_md5' is distinct from '349be111eb156a98d5e7b5efaffe808a' and v ->> 'u_md5' is distinct from 'ac7c51febdbd5e3c1392e09658250047'
          and v ->> 'u_md5' is distinct from 'e0840888adf1aa66a3ba70c1cbfde64f'
-         and v ->> 'u_md5' is distinct from '5026868f588d5523e03b7dd972a3916d'
+         and v ->> 'u_md5' is distinct from '979ad3232eb4c4d5c9be4727246171e7'
       then 'okänd källa för zeus_byggplan_ur_uppdrag (md5 ' || coalesce(v ->> 'u_md5', '?') || ')'
     when v ->> 'u_agare' is distinct from 'postgres' or v ->> 'u_acl' is distinct from '{postgres=X/postgres}'
          or v ->> 'u_secdef' is distinct from 'true' or v ->> 'u_config' is distinct from 'search_path=public'
@@ -362,7 +380,7 @@ begin
          and md5(pg_get_functiondef('zeus_byggplan_planeringsmal(uuid)'::regprocedure)) <> '9086214a984ba77d2d56f3d8ef23cd82'
       then 'planeringsmålet är inte 327:s'
     when md5(pg_get_functiondef('zeus_byggplan_ur_uppdrag()'::regprocedure)) not in ('ac7c51febdbd5e3c1392e09658250047', 'e0840888adf1aa66a3ba70c1cbfde64f')  -- 333
-         and md5(pg_get_functiondef('zeus_byggplan_ur_uppdrag()'::regprocedure)) <> '5026868f588d5523e03b7dd972a3916d'
+         and md5(pg_get_functiondef('zeus_byggplan_ur_uppdrag()'::regprocedure)) <> '979ad3232eb4c4d5c9be4727246171e7'
       then 'ägarfrågans funktion är inte 327:s eller 333:s'
     when zeus_byggplan_kalla_327('{"md5": "1b3666d86815e6f31a63d78d4e16c9a4", "u_md5": "349be111eb156a98d5e7b5efaffe808a"}') is not null
       then 'driftens källor (230) underkänns'
@@ -647,7 +665,7 @@ begin
     when md5(pg_get_functiondef('zeus_projekt_kallrepo_import(uuid)'::regprocedure)) <> '4cf0cb78348da74a7a1e476a5ed81cd3'
       then 'zeus_projekt_kallrepo_import är inte 330:s'
     when md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) not in ('5fd4c8e9997537df45d8f2e9fa06b3f5', '1f23e78aa56b73a3451fa2b8bef48c35')  -- 333
-         and md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) <> '835dcb628f08fd15d5bc633a4aec1d95'
+         and md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) <> '271e48eaedb13663066e6670738486ae'
       then 'zeus_byggplan_kalla_327 är inte 330:s eller 333:s'
     when (select coalesce(p.proacl::text, '') from pg_proc p where p.oid = 'zeus_projekt_kallrepo(uuid)'::regprocedure) <> '{postgres=X/postgres}'
       or (select coalesce(p.proacl::text, '') from pg_proc p where p.oid = 'zeus_repo_for_uppdrag(uuid,uuid)'::regprocedure)
@@ -671,88 +689,48 @@ begin
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 end $function$;
 
--- Kör den riktiga slutförandetriggern. Varje fall får egna rader som rullas tillbaka.
+-- Driftprovet läser eller skriver inga projektrader. CI kör slutförandetriggern med riktiga fixturer.
 create or replace function public.zeus_selftest_byggplan_jsonblock_353()
 returns table(test text, ok boolean, detalj text)
 language plpgsql
 set search_path = public
 as $prov353$
 declare
-  p uuid;
-  t uuid;
-  ide uuid;
-  arbetsyta uuid := (select id from zeus_workspaces where slug = 'zeus');
-  prompt text;
-  plan text := '{
-    "motivering": "En liten första leverans.",
-    "delar": [{"nr": 1, "titel": "Skelett", "mal": "En sida med CI",
-      "klart_nar": ["CI grön"], "sokvagar": ["docs/prov.md"],
-      "uppskattad_sek": 5, "klass": "koda-liten"}]
-  }';
+  plan jsonb := '{"motivering":"Prov","delar":[{"titel":"En del med {klamrar}"}]}';
   fall record;
-  fel text;
-  orsak text;
+  f text;
 begin
   for fall in select * from (values
-    ('ren JSON med blankrader', E'\n\t' || plan || E'\r\n', null),
-    ('omärkt kodstaket', E'```\r\n' || plan || E'\r\n```', null),
-    ('märkt kodstaket med inledning', E'Planen kommer här.\n```JSON\n' || plan || E'\n```', null),
-    ('äldre kodstaket på samma rad', 'Planen. ```json ' || plan || ' ```', null),
-    ('sammanfattningen från Elpriskollens typfall',
-      'Byggplan föreslagen. Del 1 är ett skelett med CI och förhandsvisning.', 'svaret innehåller inget JSON-objekt'),
-    ('sammanfattningen från Zeus typfall',
-      'Byggplan föreslagen. Planen består av flera delar. Motivering: små ändringar.', 'svaret innehåller inget JSON-objekt'),
-    ('trasig JSON', '{"delar": }', 'byggplanens JSON är ogiltig'),
-    ('två kodblock', E'```json\n' || plan || E'\n```\n```json\n' || plan || E'\n```', 'byggplanens JSON är ogiltig'),
-    ('JSON med tom lista', '{"motivering":"En tom plan.","delar":[]}', 'en byggplan har 1–20 delar')
-  ) as f(namn, svar, vantat) loop
-    fel := null;
+    ('ren JSON med blankrader', E'\n\t' || plan::text || E'\r\n', null),
+    ('omärkt kodstaket', E'```\r\n' || plan::text || E'\r\n```', null),
+    ('märkt kodstaket med inledning', E'Planen kommer här.\n```JSON\n' || plan::text || E'\n```', null),
+    ('äldre kodstaket på samma rad', 'Planen. ```json ' || plan::text || ' ```', null),
+    ('sammanfattning utan plan', 'Byggplan föreslagen. Del 1 är ett skelett med CI.', 'svaret saknar ett JSON-block'),
+    ('inget svar', null, 'svaret saknar ett JSON-block'),
+    ('trasig JSON', '{"delar": }', 'byggplanens JSON-block är ogiltigt'),
+    ('två kodblock', E'```json\n' || plan::text || E'\n```\n```json\n' || plan::text || E'\n```', 'byggplanens JSON-block är ogiltigt')
+  ) as v(namn, svar, vantat) loop
+    f := null;
     begin
-      perform set_config('zeus.moln_dispatch_av', '1', true);
-      insert into board_projects (name, thesis, status, slug)
-      values ('Självtest 353', 'Isolerat prov av byggplanens slutförande.', 'aktiv', 'prov353-' || left(gen_random_uuid()::text, 12))
-      returning id into p;
-      perform set_config('zeus.ide_fn', '1', true);
-      insert into zeus_ideer (workspace_id, titel, kort, kalla, status, project_id)
-      values (arbetsyta, 'Självtest 353', '{}', 'import', 'godkand', p) returning id into ide;
-      insert into zeus_projektmandat (project_id, ide_id, budget_bygge_sek, budget_verktyg_sek,
-        budget_annonser_sek, budget_utskick_sek, mandat, kalla)
-      values (p, ide, 20, 0, 0, 0, '{}', 'import');
-      perform set_config('zeus.ide_fn', '', true);
-
-      prompt := zeus_byggplan_planeringsmal(p);
-      if position('I finish_task.summary ska du lämna hela byggplanen som ett enda JSON-objekt' in coalesce(prompt, '')) = 0 then
-        raise exception 'prompten saknar byggplanens svarsformat';
+      if zeus_byggplan_json_353(fall.svar) is distinct from plan then
+        raise exception 'det tolkade objektet skiljer sig från planen';
       end if;
-
-      insert into agent_tasks (goal, workspace_id) values (prompt, arbetsyta) returning id into t;
-      update agent_tasks set status = 'completed', result = fall.svar where id = t;
-
-      select e.data ->> 'orsak' into orsak
-        from agent_events e where e.task_id = t and e.event_type = 'byggplan_forslag_nekat';
-      if fall.vantat is not null then
-        if orsak is null or position(fall.vantat in orsak) = 0
-           or exists (select 1 from zeus_byggplaner where project_id = p) then
-          raise exception 'felaktigt avslag: %', coalesce(orsak, 'saknas');
-        end if;
-      elsif not exists (
-        select 1 from zeus_byggplaner pl
-        join zeus_agarbeslut a on a.byggplan_id = pl.id
-        join agent_events e on e.task_id = t and e.event_type = 'byggplan_foreslagen'
-          and e.data ->> 'plan_id' = pl.id::text
-        where pl.project_id = p and pl.delar = plan::jsonb -> 'delar'
-          and pl.motivering = plan::jsonb ->> 'motivering' and a.status = 'vantar'
-      ) then
-        raise exception 'sparat förslag och väntande ägarbeslut saknas: %', coalesce(orsak, 'ingen diagnos');
-      end if;
-      raise exception 'zeus_selftest_rollback';
     exception when others then
-      if sqlerrm <> 'zeus_selftest_rollback' then fel := sqlerrm; end if;
+      f := sqlerrm;
     end;
     test := fall.namn;
-    ok := fel is null;
-    detalj := coalesce(fel, 'ok');
+    ok := (fall.vantat is null and f is null)
+       or (fall.vantat is not null and strpos(coalesce(f, ''), fall.vantat) > 0);
+    detalj := case when ok then 'ok' else coalesce(f, 'oväntat accepterat svar') end;
     return next;
   end loop;
+
+  test := 'API-roller saknar åtkomst till parsern och självtestet';
+  ok := not exists (
+    select 1 from unnest(array['anon', 'authenticated', 'service_role']) r(roll)
+    where has_function_privilege(r.roll, 'public.zeus_byggplan_json_353(text)', 'execute')
+       or has_function_privilege(r.roll, 'public.zeus_selftest_byggplan_jsonblock_353()', 'execute'));
+  detalj := case when ok then 'ok' else 'en API-roll har execute' end;
+  return next;
 end $prov353$;
 revoke all on function public.zeus_selftest_byggplan_jsonblock_353() from public, anon, authenticated, service_role;

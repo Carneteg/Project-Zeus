@@ -36,9 +36,9 @@
       "nummer": 353,
       "agare": "codex",
       "gren": "codex/byggplan-jsonblock",
-      "pr": null,
+      "pr": 1043,
       "syfte": "K2/K4: ta emot byggplanens JSON och ange exakt svarsformat. Anmälda filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, tests/db/l_stadning_333.sh och scripts/isolerat_prov.py.",
-      "status": "reserverad"
+      "status": "oppen"
     },
     {
       "nummer": 346,
@@ -1080,9 +1080,9 @@
       "byggare": "codex",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "cursor",
-      "lage": "I kö från 2026-11-23 (Claude fyllde kön på Tobias påpekande). Ta uppdraget, skriv överlämningsfil i docs/zeus/overlamning/ (mappen skapas av #1027; skapa den annars) och öppna PR från grenen. Skrivområde: en ny migration (numret reserveras här enligt regeln) som ersätter tolkningen av byggplanssvaret i 327/230 (spärren 'svaret saknar ett JSON-block med planen'), med riktade SQL-prov som återger de nekade svaren. Drift kräver DRIFT_JA.",
+      "lage": "PR #1043. Migration 353 och isolerat prov. Exakt granskning, CI, drift-ja och efterprov på verkligt uppdrag återstår.",
       "gren": "codex/byggplan-jsonblock",
-      "pr": null
+      "pr": 1043
     },
     {
       "id": "spaning-verifierare-20261123",

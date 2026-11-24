@@ -158,8 +158,9 @@ if [ -f "$C332" ]; then
   echo '333 OK: 333 före 332 går också: båda installerade, självtestet 9/9 och samma källor i båda ordningarna'
 fi
 
-# 353 prövas efter att de historiska proven ovan har fått sina ursprungliga källor.
+# 353 prövas efter de historiska proven, med 338:s nattprov och 339:s lägeslogik.
 $Q -d "$DB" -f "$REPO/supabase/migrations/338_nattprov_fixturer.sql" >/dev/null
+$Q -d "$DB" -f "$REPO/supabase/migrations/339_stopp_aldrig_tyst.sql" >/dev/null
 M353="$REPO/supabase/migrations/353_byggplan_jsonblock.sql"
 A353="$REPO/supabase/rollback/353_byggplan_jsonblock.sql"
 prov353() {
@@ -189,10 +190,11 @@ lage353() {
 }
 FORE353=$(lage353)
 prov353
+$Q -d "$DB" -f "$DIR/byggplan_jsonblock_353.sql"
 prov353
 $Q -1 -d "$DB" -f "$A353"
 test "$(lage353)" = "$FORE353" || fel '353:s återställning gav inte före-läget'
 test "$($Q -At -d "$DB" -c "select to_regprocedure('zeus_selftest_byggplan_jsonblock_353()') is null")" = t ||
   fel '353:s nya självtest finns kvar efter återställning'
 prov353
-echo '353 OK: nio byggplanfall, äldre självtester, omkörning och återställning'
+echo '353 OK: privat parser, nio fall genom slutförandetriggern, två avslag i 339, äldre självtester, omkörning och återställning'

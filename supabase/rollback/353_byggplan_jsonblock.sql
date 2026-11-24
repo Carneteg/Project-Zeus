@@ -9,10 +9,10 @@ declare
 begin
   for r in select * from (values
     ('public.zeus_byggplan_planeringsmal(uuid)', '7d58d41e5f233302ccb7b3a6e96cdef2', '9086214a984ba77d2d56f3d8ef23cd82', true, 's', '{postgres=X/postgres,service_role=X/postgres}'),
-    ('public.zeus_byggplan_ur_uppdrag()', 'e0840888adf1aa66a3ba70c1cbfde64f', '5026868f588d5523e03b7dd972a3916d', true, 'v', '{postgres=X/postgres}'),
-    ('public.zeus_byggplan_kalla_327(jsonb)', '1f23e78aa56b73a3451fa2b8bef48c35', '835dcb628f08fd15d5bc633a4aec1d95', false, 's', '{postgres=X/postgres}'),
-    ('public.zeus_selftest_byggplan_repo_327()', '66f3229e3e5dad575803c970a32ad208', '1bd6a9c5e15dea4524bf9264ad74294d', false, 'v', '{postgres=X/postgres}'),
-    ('public.zeus_selftest_kallrepo_import_330()', '1834889a395aa0e3b6bd01e4c96f9983', '7115156fe38f14a38246db31d109d7ce', false, 'v', '{postgres=X/postgres}')
+    ('public.zeus_byggplan_ur_uppdrag()', 'e0840888adf1aa66a3ba70c1cbfde64f', '979ad3232eb4c4d5c9be4727246171e7', true, 'v', '{postgres=X/postgres}'),
+    ('public.zeus_byggplan_kalla_327(jsonb)', '1f23e78aa56b73a3451fa2b8bef48c35', '271e48eaedb13663066e6670738486ae', false, 's', '{postgres=X/postgres}'),
+    ('public.zeus_selftest_byggplan_repo_327()', '66f3229e3e5dad575803c970a32ad208', '2c955a41c961a8716adb7f6b812b678d', false, 'v', '{postgres=X/postgres}'),
+    ('public.zeus_selftest_kallrepo_import_330()', '1834889a395aa0e3b6bd01e4c96f9983', 'c0efa6f5e634ffbc36109c5cd21d460f', false, 'v', '{postgres=X/postgres}')
   ) src(fn, fore, efter, sec, vol, acl) loop
     select * into p from pg_catalog.pg_proc where oid = to_regprocedure(r.fn);
     h := md5(pg_get_functiondef(p.oid));
@@ -25,6 +25,10 @@ begin
       raise exception 'zeus_spärr: 353: okänd källa eller katalogmetadata för % (md5 %)', r.fn, coalesce(h, 'saknas');
     end if;
   end loop;
+  if to_regprocedure('public.zeus_byggplan_json_353(text)') is not null
+     and md5(pg_get_functiondef(to_regprocedure('public.zeus_byggplan_json_353(text)'))) is distinct from '8cf7a5a8a429c41a80da2fa886161909' then
+    raise exception 'zeus_spärr: 353: okänd källa för zeus_byggplan_json_353(text)';
+  end if;
 end $kalla353$;
 
 CREATE OR REPLACE FUNCTION public.zeus_byggplan_planeringsmal(p_projekt uuid)
@@ -651,3 +655,4 @@ begin
 end $function$;
 
 drop function if exists public.zeus_selftest_byggplan_jsonblock_353();
+drop function if exists public.zeus_byggplan_json_353(text);
