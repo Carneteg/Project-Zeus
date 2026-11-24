@@ -21,6 +21,8 @@ on:
 # Pushar till main avbryts aldrig: auto-merge och mergevakten kräver en avslutad körning på varje mergecommit
 # (scripts/auto_merge.py pausar efter två timmar utan CI på main). Jobben hoppas aldrig över per filväg, eftersom
 # kvalitetskvittot (#681, scripts/kvalitet.py) kräver att alla fyra jobben slutar med success.
+# Snabbspåret (2026-11-24) hoppar bara över stegen i databasjobbet på en pull request som inte rör kedjan;
+# jobbet körs och slutar med success ändå (scripts/ci_databas_behovs.py).
 concurrency:
   group: kontrakt-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -188,21 +190,34 @@ jobs:
         with:
           # Qodo på #883: ingen token i git config medan PR-koden körs. Inget steg här använder git mot nätet.
           persist-credentials: false
+          # Två commits: snabbspåret nedan jämför PR:ens mergecommit (HEAD) med basen (HEAD^1).
+          fetch-depth: 2
+      # Snabbspår (Tobias 2026-11-24, Geminis plan fas 2): en pull request som bara ändrar filer som kedjan aldrig
+      # läser hoppar över de dyra stegen. Jobbet körs och slutar med success ändå, så kvalitetskvittot och
+      # auto-mergen ser samma kontroller. Push till main och natten kör alltid hela kedjan.
+      - name: Snabbspår, behövs databaskedjan
+        id: vag
+        run: python3 -I scripts/ci_databas_behovs.py
       # Kastbar testdatabas: inga väntande diskskrivningar vid commit. Inget prov startar om servern, så
       # proven påverkas inte; checkpoints på upp till 270 s drog ut kedjan över tidsgränsen (#755).
       - name: Testdatabasen utan fsync
+        if: steps.vag.outputs.databas != 'false'
         run: >-
           psql -v ON_ERROR_STOP=1 -c "alter system set fsync = off" -c "alter system set synchronous_commit = off"
           -c "alter system set full_page_writes = off" -c "select pg_reload_conf()"
       - name: Alla migrationer och alla zeus_selftest_*
+        if: steps.vag.outputs.databas != 'false'
         env:
           ZEUS_M4A_CI_CONTAINER: ${{ job.services.postgres.id }}
         run: sh tests/db/selftest.sh
       - name: Mandatreglernas lås med två samtidiga sessioner (099)
+        if: steps.vag.outputs.databas != 'false'
         run: sh tests/db/samtidighet_099.sh
       - name: Gemensamt budgettak med två samtidiga sessioner (146)
+        if: steps.vag.outputs.databas != 'false'
         run: sh tests/db/larande_kontroll.sh
       - name: Exakt 5000 kr med två samtidiga reservationer
+        if: steps.vag.outputs.databas != 'false'
         run: sh tests/db/budget_5000_parallel.sh
 
   vaxel:
