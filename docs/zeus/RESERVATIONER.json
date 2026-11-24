@@ -1164,9 +1164,9 @@
       "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "PR öppnas. Anmält: docs/zeus/RESERVATIONER.json.",
+      "lage": "PR #1045. Anmält: docs/zeus/RESERVATIONER.json. Väntar Exact GODKÄNN + grön CI.",
       "gren": "cursor/zeus-kvitto-1037-1038-mergad-092a",
-      "pr": null
+      "pr": 1045
     }
   ]
 }
