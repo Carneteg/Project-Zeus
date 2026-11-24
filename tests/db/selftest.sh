@@ -317,6 +317,7 @@ m347=""
 m348=""
 m349=""
 m350=""
+m354=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -413,6 +414,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 350 (rökprovets sandlåda utanför baslinjen) ersätter 237:s och 332:s grindar och kräver 343, som bara finns i kastbara
   # kopior; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/rokprov_baslinje_350.sh).
   if [ "$(basename "$f")" = "350_rokprov_baslinje.sql" ]; then m350="$f"; continue; fi
+  # 354 (Tobias tidigare ja räcker) ersätter 332:s rapportgrind, 337:s ärende och 270:s svep och kräver 337–346, som bara
+  # finns i kastbara kopior; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/baslinje_omprov_354.sh).
+  if [ "$(basename "$f")" = "354_baslinje_tidigare_ja.sql" ]; then m354="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2362,4 +2366,11 @@ elif ! sh "$DIR/moln_dispatch_timeout_349.sh" "$DB"; then echo "prov 349 misslyc
 # mutationer, nattpasset, återställningen, återställningen igen och 350 igen (tests/db/rokprov_baslinje_350.sh).
 if [ -z "$m350" ]; then echo "350 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/rokprov_baslinje_350.sh" "$DB"; then echo "prov 350 misslyckades" >&2; fail=1; fi
+# 354: Tobias tidigare ja räcker (Mingle stod still på baslinjen trots ägarens ja). På en egen driftlik bas i driftens
+# ordning: driftens läge återskapat med ägarens verkliga ja, stopp vid okänd källa och ACL, torrkörningens mönster två
+# gånger, 354 två gånger med självtestet 8/8, det driftlika provet (ett nytt försök en gång, ingen ny fråga, nekat
+# försök blir ärende hos Claude, Proceed ges inte), mutationer, nattpasset, återställningen och 354 igen
+# (tests/db/baslinje_omprov_354.sh).
+if [ -z "$m354" ]; then echo "354 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/baslinje_omprov_354.sh" "$DB"; then echo "prov 354 misslyckades" >&2; fail=1; fi
 exit $fail

@@ -183,6 +183,14 @@
       "pr": 938,
       "syfte": "K2 (#903): förtydliga gapstegets beroenden i mallen och skilj typfel från framåtberoenden",
       "status": "reserverad"
+    },
+    {
+      "nummer": 354,
+      "agare": "claude",
+      "gren": "claude/mingle-baslinje-354",
+      "pr": null,
+      "syfte": "K2: Tobias tidigare ja räcker (Mingle fastnar på baslinjen trots ägarens ja, ägarbeslut 2026-11-24). Ett nytt baslinjeförsök en gång på det verkställda jat när 337:s ärende står i redo_for_omprov, utan ny ägarfråga; ägarsteg med icke-numeriska kraver rättas och det godkända sparas; felen listas och blir ärende hos Claude. Proceed (237) orörd. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -1147,6 +1155,17 @@
       "lage": "PR #1038. ÄNDRA åtgärdad (överlämnings-SHA + sandlåde-UUID i vad). Omgranskas på ny tip. Claude mergar efter GODKÄNN+CI (C-lista).",
       "gren": "cursor/ideer-tal-fel-26e9",
       "pr": 1038
+    },
+    {
+      "id": "mingle-baslinje-354-20261124",
+      "vad": "Migration 354: Mingle stod still på baslinjen trots Tobias ja (337:s ärende redo_for_omprov lästes aldrig). Ett nytt försök en gång på det tidigare jat, det godkända sparas och felen blir ärende hos Claude. Klart när Mingle har en sparad baslinjerapport som väntar på Proceed, eller ett ärende hos Claude med felen.",
+      "kedjesteg": "K2",
+      "byggare": "claude",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "codex",
+      "lage": "Byggd lokalt 2026-11-24 på claude/mingle-baslinje-354 (ej pushad). Migrationsnummer 354 reserverat. Kräver granskning på exakt head och DRIFT_JA enligt DRIFT.md; ingen post än. Överlämning: docs/zeus/overlamning/mingle-baslinje-354-20261124.md.",
+      "gren": "claude/mingle-baslinje-354",
+      "pr": null
     }
   ]
 }
