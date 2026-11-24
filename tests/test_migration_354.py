@@ -198,7 +198,10 @@ class Migration354(unittest.TestCase):
         self.assertEqual(z.transaktionskontroll(ATER), [])
         self.assertEqual(z.sjalvtester(MIG), ["zeus_selftest_baslinje_omprov_354"])
         ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))["migrationer"]
-        self.assertNotIn("354", ja)
+        # Tobias drift-ja 2026-11-24 ("ja 354 0a4bbc60") är bundet till exakt dessa filer.
+        self.assertEqual(ja["354"]["citat"], "ja 354 0a4bbc60")
+        self.assertEqual(ja["354"]["sql_sha256"], hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest())
+        self.assertEqual(ja["354"]["rollback_sha256"], hashlib.sha256((ROOT / "supabase/rollback" / MIG_NAMN).read_bytes()).hexdigest())
         res = json.loads((ROOT / "docs/zeus/RESERVATIONER.json").read_text(encoding="utf-8"))
         rad = [m for m in res["migrationer"] if m["nummer"] == 354]
         self.assertEqual(len(rad), 1)
