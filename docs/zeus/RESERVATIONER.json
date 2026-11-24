@@ -1155,7 +1155,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1046: Gemini HIGH (brukade vid lost/mergad) + Array.isArray rättade. Väntar Exact GODKÄNN + grön CI på ny tip. C-lista: Tobias mergar.",
+      "lage": "PR #1046: PARITET-rader för fyra nya områdesrutter + Gemini brukade/Array.isArray. Väntar Exact GODKÄNN + grön CI. C-lista: Tobias mergar.",
       "gren": "cursor/kommandobryggan-flikar-e4c9",
       "pr": 1046
     },
