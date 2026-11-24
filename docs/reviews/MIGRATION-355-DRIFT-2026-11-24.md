@@ -30,6 +30,18 @@ select set_config('zeus.drift_ja', '355 Tobias ja i supabase/migrations/DRIFT_JA
 | Advisors före → efter | 26/0/162/1 → 26/0/162/1 |
 | Ja på drift_migration i beslutskön | inget |
 
+## Avläsning efter drift (Claude, 2026-11-24 19:3x UTC)
+
+Läst med SELECT och med självtester i ett DO-block som avslutas med raise, så att inget sparas:
+
+| Kontroll | Utfall |
+|---|---|
+| `supabase_migrations.schema_migrations` | `20261124192526` / `355_sjalvtest_platstak` finns |
+| `zeus_selftest_platstak_355` | 5/5 |
+| `zeus_selftest_rokprov_baslinje_350` | 5/5 (var 2/5 före 355; det som stoppade 352) |
+
+352:s installationsvakt kräver att 355 står i `i_drift` i STATUS.json, alltså att det här kvittot är mergat (run 45472185652 stoppade med "352 kräver 355, som inte är i drift").
+
 ## Väntande larm efter körningen
 
 - ärende a3f8d3f0 merge_vakt (1 gånger): Push till main utan PR: c305723
