@@ -45,6 +45,30 @@ class VerdictTest(unittest.TestCase):
         self.assertTrue(result["verified"])
         self.assertIn("exactly VERIFIED or FAILED", client.messages.create.call_args.kwargs["system"])
 
+    def test_daglig_githubspaning_har_samma_rapportformat_i_bada_prompterna(self):
+        goal = "[TEXTLÄGE] [IDÉBEVAKNING] [GITHUB] Gå igenom GitHub"
+        client = mock.Mock()
+        client.messages.create.return_value = SimpleNamespace(content=[
+            SimpleNamespace(type="text", text="VERIFIED")])
+        with mock.patch.object(agent, "_model_client", return_value=client), \
+             mock.patch.object(agent, "_track_usage"):
+            agent.ask_agent(goal, [], {})
+            producer = client.messages.create.call_args.kwargs["system"]
+            self.assertIn("zeus_formaga | source URL", producer[-1]["text"])
+            for report in (
+                "zeus_formaga | https://github.com/a/b | En snabbare metod för rapporter.",
+                "Inga idéer. GitHub Trending granskades. Inga belägg för efterfrågan.",
+            ):
+                with self.subTest(report=report):
+                    agent.verify_completion(goal, report, [], {})
+                    request = client.messages.create.call_args.kwargs
+                    self.assertIn(producer[-1]["text"], request["system"])
+                    self.assertIn("must be supported by recorded evidence", request["system"])
+                    self.assertIn(report, request["messages"][0]["content"])
+
+            agent.verify_completion("[TEXTLÄGE] [IDÉBEVAKNING] Leta idéer", "rapport", [], {})
+            self.assertNotIn("Inga idéer", client.messages.create.call_args.kwargs["system"])
+
 
 if __name__ == "__main__":
     unittest.main()

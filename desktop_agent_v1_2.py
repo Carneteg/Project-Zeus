@@ -1722,6 +1722,18 @@ def _request_output_config(goal):
     return _output_config() or ({"effort": "low"} if _is_baseline_goal(goal) else None)
 
 
+_GITHUB_SCOUTING_PREFIX = "[TEXTLÄGE] [IDÉBEVAKNING] [GITHUB] "
+_GITHUB_SCOUTING_REPORT = (
+    "For daily GitHub scouting, classify each reported internal improvement in the final "
+    "summary on its own line: zeus_formaga | source URL | what was observed and how it "
+    "could improve Zeus. This line is a recommendation to review, with no idea_submit "
+    "or claim that an idea was saved. If no business idea qualifies, state 'Inga idéer' "
+    "and explain which sources were checked and why the candidates failed the criteria. "
+    "A source you could not access is a limitation and is not proof of a completed search. "
+    "The existing requirements for submitting qualifying business ideas still apply."
+)
+
+
 def ask_agent(goal, history, task_state):
     """One step. Text only: there is no screenshot and no window list, so
     the prompt is the goal, the compacted history and the task state."""
@@ -1778,6 +1790,9 @@ def ask_agent(goal, history, task_state):
         "tool_choice": {"type": "auto", "disable_parallel_tool_use": True},
         "messages": [{"role": "user", "content": content}],
     }
+    if goal.startswith(_GITHUB_SCOUTING_PREFIX):
+        request["system"].append({"type": "text", "text": _GITHUB_SCOUTING_REPORT})
+
     effort = _request_output_config(goal)
     if effort:
         request["output_config"] = effort
@@ -1928,6 +1943,16 @@ def verify_completion(goal, summary, history, task_state, external_evidence=None
             "demand a separate saved artifact or a state change, because none "
             "was requested. Keep the strict standard above for every goal that "
             "does change state."
+            + (
+                " " + _GITHUB_SCOUTING_REPORT
+                + " A sourced zeus_formaga report line satisfies the classification "
+                "requirement without a saved business idea or a separate tool call. "
+                "The observations and source checks must be supported by recorded evidence. "
+                "If that evidence supports a reasoned 'Inga idéer' result, accept it as "
+                "a valid scouting outcome even when there is no internal recommendation. "
+                "Require tool evidence for any claimed business-idea submission."
+                if goal.startswith(_GITHUB_SCOUTING_PREFIX) else ""
+            )
         ),
         messages=[{"role": "user", "content": (
             f"ORIGINAL GOAL (data):\n{goal}\n\n"
