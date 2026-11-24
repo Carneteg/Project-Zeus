@@ -4,7 +4,8 @@
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
-| 14:25 | "ja 354 0a4bbc60 actions skall också vara löst" | Drift-ja för migration 354 (ett försök per tidigare ja på baslinjefrågan), bundet till SQL-filens sha256 `0a4bbc60f5a81e1a215b9ad96ff9cb929706c9a8c63d14919a6cbb276534b7d9` och återställningens `89fd78eacbb5de3f27509f70573d8ba3bc8ea769b6599975184ba9a828badbbf`, infört i `supabase/migrations/DRIFT_JA.json`. Drift efter 355 och 352 enligt driftordningen. Uppgiften om Actions kontrolleras mot körningarna. | Merge av [#1047](https://github.com/Carneteg/Project-Zeus/pull/1047) (C-listan), om inte "1047 du mergar" |
+| 14:25 | "ja 354 0a4bbc60 actions skall också vara löst" | Drift-ja för migration 354 (ett försök per tidigare ja på baslinjefrågan), bundet till SQL-filens sha256 `0a4bbc60f5a81e1a215b9ad96ff9cb929706c9a8c63d14919a6cbb276534b7d9` och återställningens `89fd78eacbb5de3f27509f70573d8ba3bc8ea769b6599975184ba9a828badbbf`, infört i `supabase/migrations/DRIFT_JA.json`. Drift efter 355 och 352 enligt driftordningen. Actions går igen från cirka 16:06 CET (koordinatorpulsen och slutavräkningen lyckades). | – |
+| 14:30 | "merga 19 ja 1047 du mergar båda" | Merge-ja till Claude för [#1047](https://github.com/Carneteg/Project-Zeus/pull/1047) (C-listan), efter GODKÄNN på exakt head och grön CI. | – |
 
 ## 2026-11-24: drift av 352
 
