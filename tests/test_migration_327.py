@@ -139,8 +139,8 @@ class Migration327(unittest.TestCase):
                 if f.name == "338_nattprov_fixturer.sql":
                     t, n = sjalvtest_338.subn("", t)
                     self.assertEqual(n, 1, "338 ska ersätta 333:s självtest exakt en gång")
-                if f.name == "353_byggplan_jsonblock.sql":
-                    # 353 versions the parser and prompt. The existing source fingerprints may change only
+                if f.name == "357_byggplan_jsonblock.sql":
+                    # 357 versions the parser and prompt. The existing source fingerprints may change only
                     # in the source helper and the 327 compatibility selftest. The migration checks the
                     # installed definition via regprocedure before any replacements.
                     for funktion in ("zeus_byggplan_kalla_327", "zeus_selftest_byggplan_repo_327"):

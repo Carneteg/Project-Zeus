@@ -161,8 +161,8 @@ fi
 # 353 prövas efter de historiska proven, med 338:s nattprov och 339:s lägeslogik.
 $Q -d "$DB" -f "$REPO/supabase/migrations/338_nattprov_fixturer.sql" >/dev/null
 $Q -d "$DB" -f "$REPO/supabase/migrations/339_stopp_aldrig_tyst.sql" >/dev/null
-M353="$REPO/supabase/migrations/353_byggplan_jsonblock.sql"
-A353="$REPO/supabase/rollback/353_byggplan_jsonblock.sql"
+M353="$REPO/supabase/migrations/357_byggplan_jsonblock.sql"
+A353="$REPO/supabase/rollback/357_byggplan_jsonblock.sql"
 prov353() {
   $Q -d "$DB" -f "$M353"
   $Q -d "$DB" <<'SQL'

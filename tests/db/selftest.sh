@@ -317,7 +317,9 @@ m347=""
 m348=""
 m349=""
 m350=""
-m353=""
+m352=""
+m355=""
+m357=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -414,8 +416,14 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 350 (rökprovets sandlåda utanför baslinjen) ersätter 237:s och 332:s grindar och kräver 343, som bara finns i kastbara
   # kopior; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/rokprov_baslinje_350.sh).
   if [ "$(basename "$f")" = "350_rokprov_baslinje.sql" ]; then m350="$f"; continue; fi
-  # 353 kräver 333 och 338 och provas tillsammans med dem i l_stadning_333.sh.
-  if [ "$(basename "$f")" = "353_byggplan_jsonblock.sql" ]; then m353="$f"; continue; fi
+  # 352 (underlag från godkänd idé) ersätter 350:s zeus_underlag_finns och 237:s svep och kräver 350; den prövas sist, på
+  # en egen driftlik bas i driftens ordning (tests/db/underlag_ide_352.sh).
+  if [ "$(basename "$f")" = "352_underlag_godkand_ide.sql" ]; then m352="$f"; continue; fi
+  # 355 (självtesternas fixturer oberoende av driftens platstak) ersätter 044:s grind och 343:s självtest och körs i drift
+  # före 352; den prövas sist, på en egen driftlik bas i driftens ordning utan 352 (tests/db/sjalvtest_platstak_355.sh).
+  if [ "$(basename "$f")" = "355_sjalvtest_platstak.sql" ]; then m355="$f"; continue; fi
+  # 357 kräver 333 och 338 och provas tillsammans med dem i l_stadning_333.sh.
+  if [ "$(basename "$f")" = "357_byggplan_jsonblock.sql" ]; then m357="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2270,7 +2278,7 @@ elif ! sh "$DIR/projektanalys_grind_319.sh" "$DB" "$m319"; then echo "prov proje
 # (tests/db/l_stadning_333.sh).
 if [ -z "$m333" ] || [ -z "$m303" ] || [ -z "$m319" ] || [ -z "$m325" ] || [ -z "$m326" ] || [ -z "$m328" ]; then
   echo "333, 303, 319, 325, 326 eller 328 saknas i kedjan" >&2; fail=1
-elif [ -z "$m353" ]; then echo "353 saknas i kedjan" >&2; fail=1
+elif [ -z "$m357" ]; then echo "357 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/l_stadning_333.sh" "$DB" "$m303" "$m319" "$m325" "$m326" "$m328"; then echo "prov 333 misslyckades" >&2; fail=1; fi
 exit $fail ) >"$PAR/328.log" 2>&1 &
 parallella="$parallella 328:$!"
@@ -2366,4 +2374,18 @@ elif ! sh "$DIR/moln_dispatch_timeout_349.sh" "$DB"; then echo "prov 349 misslyc
 # mutationer, nattpasset, återställningen, återställningen igen och 350 igen (tests/db/rokprov_baslinje_350.sh).
 if [ -z "$m350" ]; then echo "350 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/rokprov_baslinje_350.sh" "$DB"; then echo "prov 350 misslyckades" >&2; fail=1; fi
+# 352: underlag från godkänd idé (ett idéprojekt utan repo och filer fastnade på frågan om ägarfil). På en egen driftlik
+# bas i driftens ordning: driftens läge återskapat, stopp vid okänd källa, ACL och kontroll, torrkörningens mönster två
+# gånger, 352 två gånger med självtestet 7/7 och inga nya röda bland de berörda sviterna, det driftlika provet (omgången
+# ide/kort och analysen, ingen fråga, molnet tar aldrig idéprojektet), mutationer, nattpasset, återställningen (också med
+# idéutdrag kvar) och 352 igen (tests/db/underlag_ide_352.sh).
+if [ -z "$m352" ]; then echo "352 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/underlag_ide_352.sh" "$DB"; then echo "prov 352 misslyckades" >&2; fail=1; fi
+# 355: självtesternas fixturer oberoende av driftens platstak (rött i drift 2026-11-24: 7 av 8 platser upptagna, 350:s
+# självtest 2/5 och 352 stoppat av sin installationsvakt). På en egen driftlik bas i driftens ordning utan 352: driftens
+# fel med riktiga projekt, stopp vid okänd källa, torrkörningens mönster, 355 två gånger med självtestet 5/5 och 350 5/5,
+# riktiga projekt nekas fortfarande (också vid commit), 352 efter 355, mutationer, nattpasset, återställningen och 355
+# igen (tests/db/sjalvtest_platstak_355.sh).
+if [ -z "$m355" ]; then echo "355 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/sjalvtest_platstak_355.sh" "$DB"; then echo "prov 355 misslyckades" >&2; fail=1; fi
 exit $fail

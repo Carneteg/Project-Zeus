@@ -1,5 +1,18 @@
 # Ägarbeslut
 
+## 2026-11-24: drift-ja för 355
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 15:20 | "ja 355, 20 du mergar" | Drift-ja för migration 355 (självtesternas fixturer oberoende av platstaket, 343 fall 9), bundet till SQL-filens sha256 `491d97bba8aa30168a88873aa58a2a5e25e7d0d1ab45000d8ea798fb89a2844f` och återställningens `0d8de9c987a4b94382746fc3f1231e7989da17a0b0c261b4378938275ebb9d89`, infört i `supabase/migrations/DRIFT_JA.json`. Merge-ja till Claude för Polymorphic #20 (eget repo), inte för #1048. | – |
+| 15:30 | "21 du mergar", "Billing löst", "1048 du mergar" | Merge-ja till Claude för Polymorphic #21 och för [#1048](https://github.com/Carneteg/Project-Zeus/pull/1048) (C-listan), efter GODKÄNN på exakt head och grön CI. Tobias höjde Actions-budgeten på kontot; Actions går igen från cirka 16:06 CET. | – |
+
+## 2026-11-24: drift av 352
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 07:50 | "ja 352 - du mergar och drift ja" | Drift-ja för migration 352, bundet till SQL-filens sha256 `090eaeb99bd6153d3ae45ff6233371e6750fa194bf9b0b71bfa1a2b9d7b441a8` och återställningens `ecb6821cde7b5adfe23cd5a1e33b48b72c3d68927a35e56d951f7ebb70c86a06`, infört i `supabase/migrations/DRIFT_JA.json`. Merge-ja för [#1041](https://github.com/Carneteg/Project-Zeus/pull/1041) (C-lista). | – |
+
 ## 2026-11-23 kväll: merge, drift och leveranstestet Elpriskollen
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
@@ -17,6 +30,19 @@
 |---|---|---|---|
 | 11:30 | "Jag tycker ett problem är att dina begränsningar slår in i tokes och då måste codex ta över, hur löser vi detta? Vi har även cursor i detta" | Bakgrund: arbetet ska inte hänga på en enskild parts kvot. Claudes förslag i samma chatt, som Tobias svarade på: överlämningsfil per uppdrag i repot; ordinarie och reserv per område (databas Claude/Codex, Växeln och projektmallen Cursor/Claude, molnet och planering Codex/Cursor) där reserven tar över efter 4 timmar utan push; mindre uppdrag; Cursor som reserv för Codex. | – |
 | 11:40 | "Du kan göra ändringen, den låter klok" och "Du kan skriva ändringen. Bortse från 1019 order utan uppdaterq den istället" | Claude skriver ändringen trots #1019 och uppdaterar kanon: Claude, Codex och Cursor är aktiva; varje område har ordinarie och reserv; reserven tar över efter 4 timmar utan push; överlämningsfil per uppdrag i `docs/zeus/overlamning/`; små uppdrag. Codex äger fortsatt planering och reservationsfil. Kimi och Gemini är inte parter. | Merge av denna PR (`AGENTS.md`, `ROLLER.md` och `AGARBESLUT.md` står på C-listan) |
+
+## 2026-11-24: Kommandobryggans flikar, modellerna och Mingle
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 07:00 | "jag vill ju ha kvar min nuvarande cirkel och dess funktionalitet så ta inte bort det." | Zeus-vyn med cirkeln (`60-cockpit.js`) ändras inte. Den blir första fliken. | – |
+| 07:10 | "kör" | Uppdraget `kommandobryggan-flikar-20261124` till Cursor (reserv Claude): en flik per område enligt `docs/zeus/overlamning/kommandobryggan-flikar-20261124.md`. Klick på en nod som öppnar en flik ingår inte, det fick inget ja. | – |
+| 07:25 | "denna bilden verkar inte fylla något syfte då jag inte kan göra något" (listan Åtgärder och väntan) | Mergade och stängda PR:er tas bort ur listan och väntan fälls ihop. Läggs i samma uppdrag. | – |
+| 07:25 | "jag ser att flera ai modeller aldrig används, vilket de borde göra" och "man borde se att flera agenter arbetar samtidigt, i olika uppdrag men det ha aldrig funkat" | Utrett: ungefär 95 % av modellvalen är klass skriva, där bara Anthropic, Mistral, DeepSeek och OpenAI står. Gemini, Kimi och MiMo väljs aldrig. | Drift-ja för 353 när den är granskad. |
+| 07:25 | "jag ser att mingle återigen fastnat och vill ha en ny baslinje vilket jag redan gett den men ändå fastnar den" | Utrett: sju ja 13–18/11 men ingen baslinjeanalys har någonsin sparats och inget nytt försök sedan 19/11. Claude tar över rättningen som reserv. | Drift-ja för 354 när den är granskad. |
+| 07:40 | "ja, bygg båda rättningarna" | Claude bygger migration 353 (fler modellfamiljer i skriva) och 354 (Mingles baslinje). Gäller bygge, inte drift. | Drift-ja per migration, bundet till sha256. |
+| 07:45 | "jag ser att designen överlag ser ut att vara mobil anpassad på flera sidor och det behövs ju inte, det gör det svårläst" | Taket på 1020 px i `07-forenklad.css` tas bort och sidorna använder skärmens bredd. Läggs i Cursors uppdrag. | – |
+| 07:50 | "det vore bra om vi kunde ha en flik i kommandobryggan om vad som är på road map och vad som byggs av respektive ai modell, likt den designen jag skickade innan" | En tionde flik, Roadmap och byggare, läggs i samma uppdrag (avsnitt 3b i underlaget). | – |
 
 ## 2026-11-23 sen kväll: Cursors uppdrag, Proceed för Elpriskollen och idésidan
 
