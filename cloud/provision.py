@@ -13,6 +13,7 @@ import re
 from urllib.parse import quote
 
 from cloud.preview_http import bounded_infrastructure_request as bounded_request, ResponseTooLarge, ResponseTimeout
+from cloud.deployment_lookup import _repo_id
 from cloud.preview_flow import _uuid
 from cloud.rpc_http import CloudRPC, HOST as SUPABASE_HOST
 from cloud.publish_flow import DatabaseDenied
@@ -818,6 +819,72 @@ def run_one(*, run_id, rpc, github_token, vercel_token, request=bounded_request)
     return receipt
 
 
+def production_url(job, *, request=bounded_request):
+    """Resolve the expected live alias and verify the deployment behind it."""
+    slug, team, project = (job.get(key) for key in ('slug', 'team_id', 'vercel_project'))
+    if (not isinstance(slug, str) or not re.fullmatch(r'[a-z0-9][a-z0-9-]{1,28}[a-z0-9]', slug)
+            or not isinstance(team, str) or not re.fullmatch(r'team_[A-Za-z0-9]+', team)
+            or not isinstance(project, str) or not re.fullmatch(r'prj_[A-Za-z0-9]+', project)
+            or _repo_id(job.get('repo_id')) is None):
+        raise Blocked('system', 'configuration')
+
+    vercel = API('vercel', job.get('token'), request)
+    hostname = f'zeus-{slug}.vercel.app'
+    query = '?teamId=' + team
+    status, alias = vercel.call('/v4/aliases/' + hostname + query)
+    if status == 404:
+        return None
+    if status != 200:
+        vercel.denied(status, alias)
+    deployment_id = alias.get('deploymentId') if isinstance(alias, dict) else None
+    if (not isinstance(deployment_id, str) or not re.fullmatch(r'dpl_[A-Za-z0-9]+', deployment_id)
+            or alias.get('alias') != hostname or alias.get('projectId') != project
+            or alias.get('redirect') or alias.get('deletedAt') is not None):
+        return None
+
+    status, deployment = vercel.call('/v13/deployments/' + deployment_id + query
+                                     + '&withGitRepoInfo=true', maximum=512000)
+    if status == 404:
+        return None
+    if status != 200:
+        vercel.denied(status, deployment)
+    if (not isinstance(deployment, dict) or deployment.get('id') != deployment_id
+            or deployment.get('projectId') != project or deployment.get('target') != 'production'
+            or deployment.get('readyState') != 'READY' or deployment.get('deleted')):
+        return None
+    source = deployment.get('gitSource')
+    settings = deployment.get('projectSettings')
+    if (not isinstance(source, dict) or source.get('type') != 'github'
+            or source.get('ref') != 'main' or not _sha(source.get('sha'))
+            or _repo_id(source.get('repoId')) != _repo_id(job['repo_id'])
+            or not isinstance(settings, dict)
+            or settings.get('rootDirectory') not in (None, '')):
+        return None
+    return 'https://' + hostname
+
+
+def reconcile_production_url(*, run_id, rpc, request=bounded_request):
+    job = rpc('zeus_produktionsurl_ta', {'p_run_id': run_id})
+    if job is None:
+        return 'tom_ko'
+    if not isinstance(job, dict) or not _uuid(job.get('project_id')) or not _uuid(job.get('lease')):
+        raise Blocked('system', 'configuration')
+    try:
+        url = production_url(job, request=request)
+    except Blocked:
+        url = None
+        status = 'blockerad'
+    else:
+        status = 'vantar'
+    saved = rpc('zeus_produktionsurl_kvitto', {
+        'p_project': job['project_id'], 'p_lease': job['lease'],
+        'p_run_id': run_id, 'p_url': url,
+    })
+    if type(saved) is not bool or (saved and url is None):
+        raise Blocked('system', 'configuration')
+    return 'klar' if saved else status
+
+
 def main():
     try:
         if (not PROVISIONING_APPROVED or os.environ.get('GITHUB_REPOSITORY') != 'Carneteg/Project-Zeus'
@@ -888,6 +955,11 @@ def main():
                     break
         except Exception:
             print('{"underlag":"oklar"}')
+        for _ in range(5):
+            result = reconcile_production_url(run_id=run, rpc=rpc)
+            if result == 'tom_ko':
+                break
+            print(json.dumps({'produktionsurl': result}))
         return 0
     except Exception:
         print('{"status":"oklar","code":"infrastructure_transport_or_configuration"}')

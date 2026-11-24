@@ -22,6 +22,8 @@ METHODS = {
         'p_run_id', 'p_run_attempt'}, set()),
     'zeus_moln_vercel_nyckel_publicera': (CHECKPOINT | {'p_fence'}, set()),
     'zeus_moln_vercel_nyckel_verifiera': ({'p_preview', 'p_task', 'p_worker', 'p_run_id'}, set()),
+    'zeus_produktionsurl_ta': ({'p_run_id'}, set()),
+    'zeus_produktionsurl_kvitto': ({'p_project', 'p_lease', 'p_run_id', 'p_url'}, set()),
     'zeus_projekt_infra_ta': ({'p_run_id'}, set()),
     'zeus_projekt_infra_kontrollera': ({'p_project', 'p_lease', 'p_run_id'}, set()),
     'zeus_projekt_infra_resultat': ({'p_project', 'p_lease', 'p_run_id', 'p_result'}, set()),
@@ -95,6 +97,10 @@ class CloudRPC:
             if status in (401, 403):
                 raise DatabaseDenied('Cloud database access denied')
             data = _json(b'{"value":' + raw + b'}', 64020)['value']
+            if (name == 'zeus_produktionsurl_ta' and status == 404
+                    and isinstance(data, dict) and data.get('code') == 'PGRST202'):
+                # The worker can be deployed before the matching migration.
+                return None
             if not 200 <= status < 300:
                 if status in (401, 403) or (
                         isinstance(data, dict) and data.get('code') == 'P0001'

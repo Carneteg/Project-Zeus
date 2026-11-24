@@ -41,6 +41,14 @@
       "status": "oppen"
     },
     {
+      "nummer": 351,
+      "agare": "codex",
+      "gren": "codex/url-egen-repovag",
+      "pr": null,
+      "syfte": "K4: återkommande Vercel-kontroll och URL-kvitto för färdigprovisionerade egna repor. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "reserverad"
+    },
+    {
       "nummer": 346,
       "agare": "codex",
       "gren": "codex/k2-validerade-startsteg",
