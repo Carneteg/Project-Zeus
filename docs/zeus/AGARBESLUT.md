@@ -18,6 +18,17 @@
 | 11:30 | "Jag tycker ett problem är att dina begränsningar slår in i tokes och då måste codex ta över, hur löser vi detta? Vi har även cursor i detta" | Bakgrund: arbetet ska inte hänga på en enskild parts kvot. Claudes förslag i samma chatt, som Tobias svarade på: överlämningsfil per uppdrag i repot; ordinarie och reserv per område (databas Claude/Codex, Växeln och projektmallen Cursor/Claude, molnet och planering Codex/Cursor) där reserven tar över efter 4 timmar utan push; mindre uppdrag; Cursor som reserv för Codex. | – |
 | 11:40 | "Du kan göra ändringen, den låter klok" och "Du kan skriva ändringen. Bortse från 1019 order utan uppdaterq den istället" | Claude skriver ändringen trots #1019 och uppdaterar kanon: Claude, Codex och Cursor är aktiva; varje område har ordinarie och reserv; reserven tar över efter 4 timmar utan push; överlämningsfil per uppdrag i `docs/zeus/overlamning/`; små uppdrag. Codex äger fortsatt planering och reservationsfil. Kimi och Gemini är inte parter. | Merge av denna PR (`AGENTS.md`, `ROLLER.md` och `AGARBESLUT.md` står på C-listan) |
 
+## 2026-11-23 sen kväll: Cursors uppdrag, Proceed för Elpriskollen och idésidan
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 19:30 | "cursor säger att denne inte har mer jobb" | Claude gav Cursor tre nya uppdrag i chatten: knappen Ladda upp underlag, formuläret Sätt målprofil och reserv för `url-egen-repovag`. | – |
+| 19:35 | "inklistrat till cursor" | Cursor fick uppdragen. Cursor levererade #1034 och #1036, och Codex levererade `url-egen-repovag` själv i #1035, så reserven behövdes inte. Uppdragsraderna kommer med respektive PR. | – |
+| 19:45 | "säg till när 346 är i drift cursor hävdar att inget finns att göra" | Cursor hade levererat allt i sin kö. Det som väntade var granskning och merge hos Claude. #1029 (kön) krockade med main och ersätts av den här PR:en, som lägger in de två Codex-uppdragen som ännu saknar leverans. | – |
+| 20:04 | (Tobias svarade Ja på baslinjefrågan i Kommandobryggan) | Rättelse till raden 19:20 i avsnittet "kväll": Claude kunde inte svara Proceed åt Tobias. `zeus_baslinje_svar` (237) tar bara emot ägarens svar från Kommandobryggan, och Claude kringgick inte spärren. Tobias svarade själv. Målprofil version 1 gäller för Elpriskollen. Lärdom: ett mandat räcker inte för baslinjen, den kräver alltid ägaren. | – |
+| 20:07 | "ja kalla elpris, inklistrat till cursor" | Claude lade till `"kalla": "elprisetjustnu.se"` i efterfrågan i Elpriskollens idékort (idé 3d474baf), och ändrade inget annat. Kortet saknade fältet som idésidans kontrakt kräver, men databasen godtog det. Cursor fick uppdraget `kommandobryggan-ideer-tal-fel-20261123` (#1038, med egen uppdragsrad), så att idésidan inte stoppas av en enda felaktig idé. I dag stoppas den av Rökprovets sandlåda. | Avslå Firecrawl-idén på idésidan när den fungerar igen |
+| 00:58 (24/11) | "1040 du mergar" | Merge-ja till Claude för #1040 (snabbspåret i CI; `kontrakt.yml`, `merge_vakt.py` och `test_agarbeslut.py` står på C-listan), efter GODKÄNN på exakt head och grön CI. Gäller bara #1040. | – |
+
 ## 2026-11-23: MCP-kopplingar i läsläge och regelfil i projektmallen
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
