@@ -85,6 +85,7 @@ jobs:
           node sites-admin/test-v3-vyer.cjs
           node sites-admin/test-v3-paritet-a.cjs
           node sites-admin/test-v3-drift.cjs
+          node sites-admin/test-v3-kodhandelser.cjs
           node sites-admin/test-v3-vaxeln.cjs
           node sites-admin/test-v3-modellanslutningar.cjs
           node sites-admin/test-v3-installningar.cjs
@@ -108,6 +109,8 @@ jobs:
           node sites-admin/test-v3-cockpit.cjs
           node sites-admin/test-v3-o9.cjs
           node sites-admin/test-v3-projektimport.cjs
+          node sites-admin/test-v3-glesare-lasning.cjs
+          node sites-admin/test-v3-audit-cache.cjs
           node sites-admin/test-mandat-research.cjs
           node sites-admin/test-leveranssteg.cjs
           node sites-admin/test-idekostnad.cjs

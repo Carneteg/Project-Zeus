@@ -207,6 +207,22 @@
       "pr": null,
       "syfte": "Rött i drift (R1-undantag): självtesternas fixturer oberoende av driftens platstak. Med 7 av 8 platser upptagna nekades fixturerna i 350:s, 330:s och 317:s självtester, och 352:s installationsvakt stoppade 352. 355 släpper igenom ett självtests egna fixturer över taket (bara inuti zeus_selftest_*, aldrig i självtesterna av taket), märker dem i transaktionen och prövar dem igen vid commit; riktiga projekt prövas som förut. Rättar också 343:s självtest del 9 (rött 00:00-00:20 UTC). Körs före 352. Delad fil: supabase/migrations/STATUS.json.",
       "status": "reserverad"
+    },
+    {
+      "nummer": 357,
+      "agare": "claude",
+      "gren": "claude/fasgrind-agaren-357",
+      "pr": null,
+      "syfte": "Ägarbeslut Tobias 2026-11-24 (AGARBESLUT): fasgrinden utan standardkraven efterfragebevis (steg 2) och milstolpe_satt (steg 1); ägaren avgör, inte Zeus. Tar bort standardraderna i zeus_fasgrind, ersätter vyerna zeus_fasgrind_status och zeus_cell_styrning och två självtester (195, 262) och lägger zeus_selftest_fasgrind_357. Tabellerna för bevis, initiativ och milstolpar och funktionen för att lägga in bevis finns kvar som frivilliga. Kräver drift-ja. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "reserverad"
+    },
+    {
+      "nummer": 361,
+      "agare": "claude",
+      "gren": "claude/kodhandelser",
+      "pr": null,
+      "syfte": "Ägarbeslut Tobias 2026-11-25 (\"ja händelseloggen\", AGARBESLUT): händelser i koden. Tabellen zeus_kodhandelse (RLS: bara ägaren läser; ingen roll skriver direkt), zeus_kodhandelse_registrera (security definer, bara service_role, idempotent på GitHub-händelsens id), larmen (annan parts PR eller gren enligt AGARBESLUT 2026-11-25 (regeln i #1062) med reservens undantag efter 4 timmar; fler än en stängning inom 10 sekunder av samma aktör), vyerna zeus_kodhandelser och zeus_kodhandelse_dygn och zeus_selftest_kodhandelse_361. 351-360 är upptagna eller reserverade i öppna PR:er (358 utanför filen). Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -1702,6 +1718,45 @@
       "lage": "PR #1061. Anmält: docs/zeus/RESERVATIONER.json. Väntar Exact GODKÄNN + grön CI.",
       "gren": "cursor/zeus-kvitto-1060-mergad-092a",
       "pr": 1061
+    },
+    {
+      "id": "kodhandelser-20261125",
+      "vad": "Händelser i koden (Tobias 2026-11-25: \"ja händelseloggen\"): migration 361 (tabell, registrering, larm, vyer, självtest, återställning, tests/db/kodhandelser_361.sh), workflowen .github/workflows/zeus-kodhandelser.yml och zeus-kodhandelser-push.yml med scripts/kodhandelser.py (befintliga SUPABASE_SERVICE_ROLE_KEY i miljön zeus-cloud), och fliken Händelser i koden i Kommandobryggan v3. Anmält utanför Claudes område: sites-admin/v3/src/js/62-kodhandelser.js, sites-admin/v3/src/js/10-rutter.js, sites-admin/v3/src/css/02-komponenter.css, sites-admin/v3/index.html, sites-admin/v3/PARITET.json, sites-admin/test-v3-kodhandelser.cjs, .github/workflows/kontrakt.yml, contracts/views/zeus_kodhandelser.row.schema.json, contracts/views/zeus_kodhandelse_dygn.row.schema.json, contracts/sites-access.json, supabase/rollback/361_kodhandelser.sql, tests/test_kodhandelser.py, cloud/test_workflow_secret_discovery.py (det nya workflowet i hemlighetsinventeringen). Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, tests/test_contracts.py.",
+      "kedjesteg": "undantag (styrning efter händelse i repot 2026-11-25; ägarbeslut)",
+      "byggare": "claude",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "codex",
+      "lage": "PR #1065 (rättningsrunda: CI, main inmergad, Geminis fynd). Tobias drift-ja \"ja 361 4049fa53\" (2026-11-25 cirka 08:35 CET) är infört i DRIFT_JA.json, bundet till SQL 4049fa53… och återställningen 653d3a27…. C-lista (workflows med hemlighet, sites-admin, contracts, migration): Tobias mergar efter GODKÄNN och grön CI. Överlämning: docs/zeus/overlamning/kodhandelser-20261125.md.",
+      "gren": "claude/kodhandelser",
+      "pr": 1065
+    },
+    {
+      "id": "kommandobryggan-glesare-lasning-20261125",
+      "vad": "Kommandobryggan v3 läser databasen glesare (Tobias 2026-11-25 cirka 10:00: \"ja glesare läsning\", efter att Disk IO-budgeten tog slut och databasen inte svarade 08:34–10:00 CET): ingen läsning i dold flik, den öppna vyn högst var 30:e sekund (Cockpit läste ~35 källor var 4:e sekund), notiskön i bakgrunden högst var 5:e minut, ingen parallell omläsning, exponentiell väntan 60 s → 10 min vid 5xx/nätverksfel/tidsgräns, och samma inloggade ägare startar inte om sidan när en flik blir synlig. Inget i vyerna eller någon skrivning ändras.",
+      "kedjesteg": "undantag (drift: databasens IO-budget slut 2026-11-25)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "skrivomrade": "sites-admin/v3/src/js/09-lasrytm.js (ny), sites-admin/v3/src/js/10-rutter.js, 20-inloggning.js, 59c-paritet-c.js, kommentarer i 36-sanning.js, 45-zeus-vaxeln.js, 49b-arkiv.js, 50b-ideer-vy.js, 54b-arbetsrum-vy.js, 56-karta.js, 60-cockpit.js och texten \"var 30:e sekund\" i 56a-karta-lage.js, den byggda sites-admin/v3/index.html (node sites-admin/build.mjs), proven sites-admin/test-v3-glesare-lasning.cjs (ny), test-v3-omritning.cjs och test-v3-sanning.cjs, webbläsarproven tests/test_cockpit_live.py och tests/test_forenklad_brygga.py (omläsning tvingas med LAS_NU i stället för fyra sekunders väntan), steget Kommandobryggans klienttester i .github/workflows/kontrakt.yml (C-listan) och den här filen samt docs/zeus/AGARBESLUT.md. Codex område (40-hem.js, 59f-baslinje.js) rörs inte.",
+      "klart": "node sites-admin/build.mjs --check och alla klientprov i kontrakt.yml gröna, test-v3-glesare-lasning.cjs visar 0 läsningar i dold flik och högst 720 anrop per 10 min för Cockpit (förut ~5 250), tests.test_cockpit_live grönt; efter merge syns färre anrop per minut i Supabase API-loggen från Kommandobryggan.",
+      "beroenden": "Inga.",
+      "kraver_tobias": "Ja för merge: .github/workflows/kontrakt.yml står på C-listan.",
+      "lage": "Byggd lokalt på grenen 2026-11-25, inte pushad och ingen PR. Återstår: fristående granskning på exakt slutversion, push, PR, grön CI, merge.",
+      "gren": "claude/glesare-lasning",
+      "pr": null
+    },
+    {
+      "id": "kommandobryggan-audit-cache-20261125",
+      "vad": "Kommandobryggan v3 läser vyn zeus_audit högst en gång per 10 minuter per flik (Tobias 2026-11-25: \"ja glesare läsning\"; ägarens rådgivare: \"pausa pollingen mot zeus_audit\"). Bakgrund 2026-11-25 ~12:20 CET: databasen på ~96 % CPU, zeus_audit över 5 s per läsning och ~620 av ~730 5xx-svar under dygnet; Hem läste den var 30:e sekund även efter #1075. lasAudit i 30-data.js blir en delad cache för Hem, Roadmap och Karta: samtidiga anrop delar en pågående läsning, vid fel visas senast lästa data och nästa försök görs först 10 minuter efter felet. Ingen SQL ändras; vyns egen rättning görs separat som migration.",
+      "kedjesteg": "undantag (drift: databasens CPU 2026-11-25)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "skrivomrade": "sites-admin/v3/src/js/30-data.js (lasAudit), den byggda sites-admin/v3/index.html (node sites-admin/build.mjs), provet sites-admin/test-v3-audit-cache.cjs (ny), stubben clearTimeout i test-v3-vyer.cjs, test-v3-paritet-a.cjs och test-v3-karta.cjs (läsningen har en tidsgräns på 20 s), en rad i steget Kommandobryggans klienttester i .github/workflows/kontrakt.yml (C-listan) och den här filen. Codex område (40-hem.js) och all SQL rörs inte.",
+      "klart": "node sites-admin/build.mjs --check och alla klientprov i kontrakt.yml gröna; test-v3-audit-cache.cjs visar högst 3 läsningar av zeus_audit på 30 min med Hem öppen (förut 60) och ingen ny läsning inom 10 min efter 522 medan gammal data visas; efter merge syns färre anrop mot zeus_audit i Supabase API-loggen.",
+      "beroenden": "Inga.",
+      "kraver_tobias": "Ja för merge: .github/workflows/kontrakt.yml står på C-listan.",
+      "lage": "Byggd lokalt på grenen 2026-11-25, inte pushad och ingen PR. Återstår: fristående granskning på exakt slutversion, push, PR, grön CI, merge.",
+      "gren": "claude/audit-cache",
+      "pr": null
     }
   ]
 }

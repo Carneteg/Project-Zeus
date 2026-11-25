@@ -15,6 +15,7 @@ D.zeus_rad_katalog=[{id:'ekonom',namn:'Ekonom',roll:'expert',beskrivning:'Gransk
 """
 
 
+# En omläsning tvingas som i test_cockpit_live.LAS_NU: lässlingorna åldras och fliken säger att den syns (09-lasrytm.js).
 class ForenkladBryggaResor:
     """Journeys collected by test_cockpit_live; this mixin is not collected twice."""
     def _svara(self, route):
@@ -89,7 +90,7 @@ class ForenkladBryggaResor:
 
     def test_unknown_summary_and_read_only_protected_routes(self):
         p, errors = self._sida()
-        p.evaluate("window.__ckErrors={zeus_installningar:'denied',agent_schedules:'denied'};document.dispatchEvent(new Event('visibilitychange'))")
+        p.evaluate("window.__ckErrors={zeus_installningar:'denied',agent_schedules:'denied'};for(const s of window.__lasSlingor)s.nasta=0;document.dispatchEvent(new Event('visibilitychange'))")
         p.wait_for_function("document.querySelector('.fk-system').textContent.includes('Nödstopp: okänt')")
         self.assertIn('Okänt', p.locator('.fk-system').inner_text())
         self.assertEqual(p.locator('.fk-system [data-nodstopp],.fk-system [data-automerge]').count(), 0)
@@ -136,7 +137,7 @@ class ForenkladBryggaResor:
         p.evaluate("window.confirm=()=>true;window.__fkOrderFail=true")
         p.click('#hemBestallForm button[type="submit"]')
         p.wait_for_function("document.querySelector('#hemBestallStatus').textContent.includes('kunde inte bekräftas')")
-        p.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        p.evaluate("for(const s of window.__lasSlingor)s.nasta=0;document.dispatchEvent(new Event('visibilitychange'))")
         p.wait_for_selector('[data-hem-kontrollerat="bestall"]')
         p.evaluate("""() => {window.__homeFlashes=[];new MutationObserver(()=>{
           if(document.querySelector('#handerNu,#hemForlopp'))window.__homeFlashes.push(true);
@@ -214,7 +215,7 @@ class ForenkladBryggaResor:
         self.assertEqual(p.evaluate("window.__fkReads.filter(t=>['zeus_bestallning_status','zeus_tidslogg','zeus_agartid_vecka'].includes(t))"), [])
         self.assertEqual(p.evaluate("(window.__fkSelects||[]).filter(([t,c])=>t==='agent_tasks'&&c==='id,status')"), [])
         before=p.evaluate("window.__fkReads.filter(t=>t==='zeus_rad_katalog').length")
-        p.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        p.evaluate("for(const s of window.__lasSlingor)s.nasta=0;document.dispatchEvent(new Event('visibilitychange'))")
         p.wait_for_function("n=>window.__fkReads.filter(t=>t==='zeus_rad_katalog').length>n", arg=before)
         p.click('.fk-mer a[href="#beslut"]')
         p.wait_for_selector('#vyRubrik:has-text("Beslutskö")')
@@ -289,7 +290,7 @@ class ForenkladBryggaResor:
         p.click('.meny-primar a[href="#ekonomi"]')
         p.click('.meny-primar a[href="#cockpit"]')
         p.wait_for_function("document.querySelector('#beslutAntal').textContent==='2'")
-        p.evaluate("window.__ckErrors={zeus_beslutsko:'denied'};document.dispatchEvent(new Event('visibilitychange'))")
+        p.evaluate("window.__ckErrors={zeus_beslutsko:'denied'};for(const s of window.__lasSlingor)s.nasta=0;document.dispatchEvent(new Event('visibilitychange'))")
         p.wait_for_function("document.querySelector('#beslutAntal').getAttribute('aria-label')?.includes('okänt')")
         self.assertTrue(p.locator('#beslutAntal').is_visible())
         self.assertEqual(p.locator('#beslutAntal').text_content(), '?')
@@ -352,7 +353,7 @@ class ForenkladBryggaResor:
                 p.wait_for_function("document.querySelector('#beslutAntal').textContent==='?'")
                 self.assertTrue(p.locator('#beslutAntal').is_visible())
                 self.assertEqual(p.locator('#beslutAntal').get_attribute('aria-label'), 'Beslutsantal okänt')
-                p.evaluate("window.__ckErrors={};document.dispatchEvent(new Event('visibilitychange'))")
+                p.evaluate("window.__ckErrors={};for(const s of window.__lasSlingor)s.nasta=0;document.dispatchEvent(new Event('visibilitychange'))")
                 p.wait_for_function("document.querySelector('#beslutAntal').textContent==='0'")
                 self.assertEqual(p.locator('#beslutAntal').get_attribute('title'), '0 beslut väntar')
         self.assertFalse(errors, errors)
