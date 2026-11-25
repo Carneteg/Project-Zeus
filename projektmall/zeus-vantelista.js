@@ -6,14 +6,14 @@
   var status = document.getElementById("vantelista-status");
   form.addEventListener("submit", function (ev) {
     ev.preventDefault();
-    if (!url || url.indexOf("example.invalid") !== -1) {
-      if (status) status.textContent = "Väntelistan är inte kopplad än.";
-      return;
-    }
     var email = (form.email && form.email.value) || "";
     var samtycke = !!(form.samtycke && form.samtycke.checked);
     if (!email || !samtycke) {
       if (status) status.textContent = "E-post och samtycke krävs.";
+      return;
+    }
+    if (!url || url.indexOf("example.invalid") !== -1) {
+      if (status) status.textContent = "Väntelistan är inte kopplad än.";
       return;
     }
     if (status) status.textContent = "Skickar…";
