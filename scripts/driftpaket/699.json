@@ -1,5 +1,17 @@
 {
   "migrationer": {
+    "362": {
+      "sql_sha256": "eebbfcd7f8b41fe74ffa638a69bf5a5eda3f13fa585a45d3497375431450bf6d",
+      "kraver": [],
+      "testfil": "scripts/driftpaket/byggplan_verifiering_362.sql",
+      "test_sha256": "1e87ec3894046f8ab6d904cc0853369d45665bfb9c2cae7d7ae9f22e378e1867",
+      "sjalvtester": [
+        "zeus_selftest_drift_byggplan_verifiering_362"
+      ],
+      "antal": {
+        "zeus_selftest_drift_byggplan_verifiering_362": 1
+      }
+    },
     "278": {
       "sql_sha256": "7ede6cde166348468537285e2252ad6c8be196e512de89901fcf7ee9793c9786",
       "kraver": [],
