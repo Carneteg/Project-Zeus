@@ -225,4 +225,6 @@ function ideRita(){
  vy.innerHTML=ideToppHtml()+ideUnderlagHtml()+ideTrattHtml();
  const f=vy.querySelector?.('[data-ide-form="godkann"]'),r=f&&(ideRaderna()||[]).find(x=>x.ide_id===f.dataset.ideId);
  if(f&&r)ideSummering(f,r);
+ // M2: områdesflikar/skal försvinner när vyn ritas om — lägg tillbaka utan att vänta på nästa navigering.
+ if(typeof ofAterlaggOmrade==='function')void ofAterlaggOmrade('ideer');
 }

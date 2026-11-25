@@ -2919,7 +2919,9 @@ async function vyEkonomi(){
   vy.innerHTML=h;
   farskStampla('ekonomi',vy.innerHTML);
   mcRaknaUpp(vy);
- }catch(e){if(sekvAktuell('ekonomi',nr))vy.innerHTML=kallaOtillganglig('ekonomi',e);}
+  // M2: återlägg områdesflikar efter ekonomiomritning (månadsbyte, beslut, omläsning).
+  if(typeof ofAterlaggOmrade==='function')await ofAterlaggOmrade('ekonomi');
+ }catch(e){if(sekvAktuell('ekonomi',nr)){vy.innerHTML=kallaOtillganglig('ekonomi',e);if(typeof ofAterlaggOmrade==='function')await ofAterlaggOmrade('ekonomi');}}
 }
 // ---------- v3: Ekonomi → kostnader per månad, typ och projekt ----------
 // Samma uppgift som nuvarande sidas 04 (exakt kostnadsbok per månad), men ur zeus_kostnadsposter (192):
@@ -2991,7 +2993,7 @@ async function ekKostnaderHtml(){
 document.addEventListener('change',e=>{
  const m=e.target?.closest?.('[data-ek-manad]');if(!m)return;
  const v=String(m.value||'');if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(v))return;
- ekManad=v;vyEkonomi();
+ ekManad=v;Promise.resolve(vyEkonomi()).then(()=>{if(typeof ofAterlaggOmrade==='function')return ofAterlaggOmrade('ekonomi');});
 });
 // ---------- v3: Ekonomi → fördelning och begäran om mer pengar ----------
 // Samma källor och skrivningar som nuvarande sidas 29 (180): fördelarens läge, boardens tak, begäran om
@@ -3136,12 +3138,12 @@ async function fdBeslut(typ,id,knapp,belopp,kommentar){
   if(x.length!==1||!fdArBegaran(x[0])||x[0].id!==id||x[0].status!==vantat||Number(x[0].beviljat_sek)!==v)throw new Error('obekräftat');
   fdMeddela(typ==='sank'?'Beloppet är sänkt till '+kr(v)+'.':v===0?'Begäran är avslagen.':kr(v)+' är beviljat för den här månaden.');toast(fdMeddelande);return true;
  }catch{fdOsaker=true;fdMeddela(FD_OBEKRAFTAT);return false;}
- finally{fdUpptagen=false;await vyEkonomi();}
+ finally{fdUpptagen=false;await vyEkonomi();if(typeof ofAterlaggOmrade==='function')await ofAterlaggOmrade('ekonomi');}
 }
 async function fdKontrollerat(){
  if(!fdOsaker)return;
- await vyEkonomi();
- if(confirm('Läget är omläst. Har du kontrollerat om beslutet redan sparats? Gör inget nytt försök om läget är oklart.')){fdOsaker=false;fdMeddelande='';await vyEkonomi();}
+ await vyEkonomi();if(typeof ofAterlaggOmrade==='function')await ofAterlaggOmrade('ekonomi');
+ if(confirm('Läget är omläst. Har du kontrollerat om beslutet redan sparats? Gör inget nytt försök om läget är oklart.')){fdOsaker=false;fdMeddelande='';await vyEkonomi();if(typeof ofAterlaggOmrade==='function')await ofAterlaggOmrade('ekonomi');}
 }
 document.addEventListener('submit',e=>{
  const f=e.target?.closest?.('[data-fd-form]');if(!f)return;e.preventDefault();
@@ -3400,6 +3402,8 @@ async function vyZeusDrift(){
  const d=driftData;
  $('vy').innerHTML=ritaNodstopp(d)+ritaAutomerge(d)+ritaKorthet(d)+ritaKorstatus(d)+ritaFelko(d)+ritaStabil(d)+ritaScheman(d)+ritaVersion(d)+pcHandelserHtml()+'<section class="kort" id="kontrollkvittoMount"></section>';
  mountKvitto(document.getElementById('kontrollkvittoMount'));
+ // M2: återlägg områdesflikar efter omritning (åtgärder anropar vyZeusDrift direkt).
+ if(typeof ofAterlaggOmrade==='function')await ofAterlaggOmrade('zeus');
 }
 // ---------- skrivningar: alltid efter bekräftelse, aldrig utan verifierat läge ----------
 async function satNodstopp(pa){
@@ -3886,6 +3890,8 @@ async function vyZeusVaxeln(){
  const [nycklar,vaxel]=await Promise.all([las(lasNycklar),lasVaxeln()]);
  nyckelLage=nycklar.data||null;vaxelData=vaxel;
  $('vy').innerHTML=(nycklar.fel?kortFel('Nycklar och kopplingar',nycklar.fel+'; inga nycklar kan sparas härifrån just nu','nycklar'):ritaNycklar(nyckelLage))+ritaVaxeln(vaxel);
+ // M2: återlägg områdesflikar efter nyckel-/växel-omritning.
+ if(typeof ofAterlaggOmrade==='function')await ofAterlaggOmrade('zeus/vaxeln');
 }
 document.addEventListener('click',e=>{
  const k=e.target.closest?.('[data-nyckel-kontroll]');if(k){kontrolleraNycklar(k.dataset.nyckelKontroll==='alla'?null:k.dataset.nyckelKontroll).then(ok=>{if(ok)vyZeusVaxeln();});return;}
@@ -5363,7 +5369,11 @@ async function pimImportera(val,r){
  pimMeddela({typ:'svar',svar});
  toast(svar.ny?'Projektet är importerat.':'Repot var redan importerat.');
  // Det nya projektet syns i listan; formuläret och svaret står kvar öppna.
- if(svar.ny&&aktuellRutt?.id==='portfolj')await vyPortfolj();
+ if(svar.ny&&aktuellRutt?.id==='portfolj'){
+  await vyPortfolj();
+  // M2: återlägg områdesflikar efter portföljomritning.
+  if(typeof ofAterlaggOmrade==='function')await ofAterlaggOmrade('portfolj');
+ }
  return svar.ny?'ny':'redan';
 }
 // DOM -> råvärden för formuläret.
@@ -5926,6 +5936,8 @@ function ideRita(){
  vy.innerHTML=ideToppHtml()+ideUnderlagHtml()+ideTrattHtml();
  const f=vy.querySelector?.('[data-ide-form="godkann"]'),r=f&&(ideRaderna()||[]).find(x=>x.ide_id===f.dataset.ideId);
  if(f&&r)ideSummering(f,r);
+ // M2: områdesflikar/skal försvinner när vyn ritas om — lägg tillbaka utan att vänta på nästa navigering.
+ if(typeof ofAterlaggOmrade==='function')void ofAterlaggOmrade('ideer');
 }
 // ---------- v3: Idéer → skrivningar ----------
 // Varje skrivning gäller en idé eller ett underlag som visas, prövas mot args-kontraktet, kräver confirm()
@@ -12395,30 +12407,56 @@ function ofFilterBeslut(ko,pred){
  try{return '<div class="beslut-lista">'+sorteraKo(rader).map(beslutKort).join('')+'</div>';}
  catch{return '<p class="dampad" role="alert">Beslutskorten kunde inte ritas. Öppna <a href="#beslut">beslutskön</a>.</p>';}
 }
+// M1: klar/mergad uppdrag räknas inte som pågående.
+function ofArAvklarat(lage){
+ const l=String(lage||'');
+ return /^\s*Klar:/i.test(l)||/^\s*Mergad\b/i.test(l)||/\bavslutad\b/i.test(l)||/\bstängd\b/i.test(l);
+}
+function ofArPagaende(u){return !!u&&!ofArAvklarat(u.lage);}
+// M1: "väntar Tobias" = faktiska väntesignaler, inte varje rad som nämner Tobias.
+function ofVantarTobiasLage(lage){
+ const l=String(lage||'');
+ if(ofArAvklarat(l))return false;
+ return /väntar(?:\s+på)?\s+(?:tobias|ägare|ditt?\s+ja|ja\s+från\s+tobias)/i.test(l)
+  ||/\b(?:tobias|ägare)\s+mergar\b/i.test(l)
+  ||/\bväntar\b[^.]{0,80}\b(?:drift-ja|merge-ja|c-lista)\b/i.test(l)
+  ||/\b(?:drift-ja|merge-ja)\b[^.]{0,40}\bväntar\b/i.test(l)
+  ||/\bc-lista\b[^.]{0,60}\btobias\b[^.]{0,40}\bmerga/i.test(l);
+}
+function ofByggareNyckel(byggare){
+ const b=String(byggare||'').toLowerCase();
+ if(b.includes('cursor'))return 'cursor';
+ if(b.includes('codex'))return 'codex';
+ if(b.includes('claude'))return 'claude';
+ return null; // M1: Zeus egna modeller läses inte ur RESERVATIONER
+}
 function ofByggareKort(){
- const uppdrag=Array.isArray(OF_RESERV?.uppdrag)?OF_RESERV.uppdrag:[];
- const grupper={claude:[],codex:[],cursor:[],zeus:[]};
+ const uppdrag=(Array.isArray(OF_RESERV?.uppdrag)?OF_RESERV.uppdrag:[]).filter(ofArPagaende);
+ const grupper={claude:[],codex:[],cursor:[]};
  for(const u of uppdrag){
-  const b=String(u.byggare||'').toLowerCase();
-  const key=b.includes('cursor')?'cursor':b.includes('codex')?'codex':b.includes('claude')?'claude':'zeus';
-  if(!u.pr&&key!=='zeus'&&!/bygger|granskas|väntar|ci/i.test(String(u.lage||'')))continue;
+  const key=ofByggareNyckel(u.byggare);
+  if(!key)continue;
+  if(!u.pr&&!/bygger|granskas|väntar|ci/i.test(String(u.lage||'')))continue;
   grupper[key].push(u);
  }
  const ordning=u=>{
   const l=String(u.lage||'').toLowerCase();
-  if(/tobias|ägare|drift-ja|merge-ja/.test(l))return 0;
+  if(ofVantarTobiasLage(l))return 0;
   if(/gransk/.test(l))return 1;
   if(/bygg|ci/.test(l))return 2;
   return 3;
  };
- const namn={claude:'Claude',codex:'Codex',cursor:'Cursor',zeus:'Zeus egna modeller'};
- return Object.entries(namn).map(([k,t])=>{
+ const namn={claude:'Claude',codex:'Codex',cursor:'Cursor'};
+ const kort=Object.entries(namn).map(([k,t])=>{
   const lista=grupper[k].slice().sort((a,b)=>ordning(a)-ordning(b)).slice(0,3);
   return '<article class="of-byggkort"><h3>'+esc(t)+' · '+esc(ofTal(grupper[k].length||null))+'</h3>'
    +(lista.length?'<ul>'+lista.map(u=>'<li>'+esc(u.vad||u.id)+(u.pr?' · <a href="https://github.com/Carneteg/Project-Zeus/pull/'+u.pr+'" target="_blank" rel="noopener noreferrer">#'+u.pr+'</a>':'')
     +'<br><span class="dampad">'+esc(u.lage||'okänt')+'</span></li>').join('')+'</ul>':'<p class="dampad">Inget pågående i underlaget.</p>')
    +'</article>';
  }).join('');
+ // RESERVATIONER är inte källa för Zeus egna modeller — visa det uttryckligen.
+ return kort+'<article class="of-byggkort"><h3>Zeus egna modeller · okänt</h3>'
+  +'<p class="dampad">Läses inte från RESERVATIONER. Öppna Växeln / modellfördelning för modellstatus.</p></article>';
 }
 async function ofLasBas(){
  const ut={ko:null,handelser:null,celler:null,roadmap:null,fel:[]};
@@ -12431,39 +12469,39 @@ async function ofLasBas(){
 function ofOmradeMeta(id){
  return {
   ideer:{rubrik:'Idéer',mening:'Idétratten från underlag till godkänd version.',kalla:r=>/ide|idé|board|domare|expert/i.test(String(r.kalla||'')+String(r.rubrik||'')),
-   kort:[['Idékort','aktiv','Idéer i tratten','Status per kort','Nästa steg'],['Experter','okänt','Expertutlåtanden','Väntar svar','Senaste'],['Domaren','okänt','Samlat utlåtande','Beslut','Nästa'],['The board','okänt','Ägarunderlag','Överfört till Zeus','Status'],['Godkännande','okänt','Väntar Tobias','Godkända','Avslagna']],
+   kort:[['Idékort','saknar källa','Idéer i tratten','Status per kort','Nästa steg'],['Experter','saknar källa','Expertutlåtanden','Väntar svar','Senaste'],['Domaren','saknar källa','Samlat utlåtande','Beslut','Nästa'],['The board','saknar källa','Ägarunderlag','Överfört till Zeus','Status'],['Godkännande','saknar källa','Väntar Tobias','Godkända','Avslagna']],
    matt:[['i analys',null],['väntar ja',null],['godkända',null],['avslagna',null]]},
   portfolj:{rubrik:'Projekt',mening:'Aktiva projekt, mandat, publicering och besök.',kalla:r=>r.niva==='projekt'||/projekt|mandat|baslinje|publicering/i.test(String(r.kalla||'')+String(r.rubrik||'')),
-   kort:[['Baslinje','okänt','Repo och skydd','Status','Nästa'],['Byggplan','okänt','Delar och kostnad','Status','Nästa'],['Mandat','okänt','Vad Zeus får','Tak','Nästa'],['Publicering och besök','okänt','Live','Besök 7 dagar','Intäkt']],
+   kort:[['Baslinje','saknar källa','Repo och skydd','Status','Nästa'],['Byggplan','saknar källa','Delar och kostnad','Status','Nästa'],['Mandat','saknar källa','Vad Zeus får','Tak','Nästa'],['Publicering och besök','saknar källa','Live','Besök 7 dagar','Intäkt']],
    matt:[['aktiva',null],['publicerade',null],['besök 7 dagar',null],['nivåmätare',null]]},
   'bygge-moln':{rubrik:'Bygge och moln',mening:'Byggordrar, molnkörningar, rökprov och tak.',kalla:r=>/bygg|moln|rök|order|körning/i.test(String(r.kalla||'')+String(r.rubrik||'')),
-   kort:[['Byggordrar','okänt','Köade','Klara','Fel'],['Molnkörningar','okänt','I dag','Pågår','Klara'],['Rökprov','okänt','Senaste','Utfall','Nästa'],['Tak','okänt','Budget','Förbrukat','Kvar']],
+   kort:[['Byggordrar','saknar källa','Köade','Klara','Fel'],['Molnkörningar','saknar källa','I dag','Pågår','Klara'],['Rökprov','saknar källa','Senaste','Utfall','Nästa'],['Tak','saknar källa','Budget','Förbrukat','Kvar']],
    matt:[['körningar i dag',null],['pågår',null],['ordrar klara',null],['rökprov',null]]},
   'zeus/vaxeln':{rubrik:'Växeln',mening:'Modellval, kontrollprov, reservation och leverantörer.',kalla:r=>/vaxel|växel|modell|leverantör|provider/i.test(String(r.kalla||'')+String(r.rubrik||'')),
-   kort:[['Modellval','okänt','Familj','Orsak','Kostnad'],['Kontrollprov','okänt','Senaste','Utfall','Nästa'],['Reservation','okänt','Öppen','Förbrukad','Tak'],['Leverantörer','okänt','Aktiva','Nycklar','Status']],
+   kort:[['Modellval','saknar källa','Familj','Orsak','Kostnad'],['Kontrollprov','saknar källa','Senaste','Utfall','Nästa'],['Reservation','saknar källa','Öppen','Förbrukad','Tak'],['Leverantörer','saknar källa','Aktiva','Nycklar','Status']],
    matt:[['anrop',null],['familjer som gjort arbete',null],['hopp per orsak',null],['kostnad (24 h)',null]]},
   zeus:{rubrik:'Drift',mening:'Driftgrind, självtester, kvitton och nattpass.',kalla:r=>/drift|migration|kvitto|nattpass|självtest/i.test(String(r.kalla||'')+String(r.rubrik||'')),
-   kort:[['Driftgrind','okänt','Väntar ja','Klass','Nästa'],['Självtester','okänt','Senaste','Utfall','Nästa'],['Kvitton','okänt','Öppna','Verifierade','Nästa'],['Nattpass','okänt','Senaste','Utfall','Nästa']],
+   kort:[['Driftgrind','saknar källa','Väntar ja','Klass','Nästa'],['Självtester','saknar källa','Senaste','Utfall','Nästa'],['Kvitton','saknar källa','Öppna','Verifierade','Nästa'],['Nattpass','saknar källa','Senaste','Utfall','Nästa']],
    matt:[['i drift senaste dygnet',null],['väntar ja',null],['öppna kvitton',null],['nattpass',null]]},
   'granskning-pr':{rubrik:'Granskning och PR',mening:'Byggare, granskning, CI och merge.',kalla:r=>/pr|gransk|merge|ci/i.test(String(r.kalla||'')+String(r.rubrik||'')),
-   kort:[['Byggare','okänt','Pågående','Klara','Fel'],['Granskning','okänt','Väntar','GODKÄNN','ÄNDRA'],['CI','okänt','Grön','Röd','Pågår'],['Merge','okänt','Redo','Mergade 24 h','Blockerade']],
+   kort:[['Byggare','saknar källa','Pågående','Klara','Fel'],['Granskning','saknar källa','Väntar','GODKÄNN','ÄNDRA'],['CI','saknar källa','Grön','Röd','Pågår'],['Merge','saknar källa','Redo','Mergade 24 h','Blockerade']],
    matt:[['öppna PR',null],['godkända',null],['mergade 24 h',null],['CI röd',null]]},
   vakter:{rubrik:'Vakter',mening:'Hälsa, stoppvakt, merge- och DDL-vakt och nattpass.',kalla:r=>/vakt|hälsa|stopp|ddl|puls/i.test(String(r.kalla||'')+String(r.rubrik||'')),
-   kort:[['Hälsa','okänt','Öppna','Stängda','Nästa'],['Stoppvakt','okänt','Läge','Senaste','Nästa'],['Merge- och DDL-vakt','okänt','Läge','Senaste','Nästa'],['Nattpass','okänt','Senaste','Utfall','Nästa']],
+   kort:[['Hälsa','saknar källa','Öppna','Stängda','Nästa'],['Stoppvakt','saknar källa','Läge','Senaste','Nästa'],['Merge- och DDL-vakt','saknar källa','Läge','Senaste','Nästa'],['Nattpass','saknar källa','Senaste','Utfall','Nästa']],
    matt:[['öppna ärenden',null],['stängda 7 dagar',null],['jobb utan puls',null],['kända fel',null]]},
   ekonomi:{rubrik:'Ekonomi',mening:'Zeus drift, projektbudget, intäkter och per leverantör.',kalla:r=>r.niva==='zeus'&&/budget|kostnad|peng|tak|intäkt/i.test(String(r.kalla||'')+String(r.rubrik||''))||/ekonomi|budget|kostnad|intäkt/i.test(String(r.rubrik||'')),
-   kort:[['Zeus drift (tak 500 kr)','okänt','Förbrukat','Tak','Kvar'],['Projektbudget','okänt','Allokerat','Förbrukat','Kvar'],['Intäkter','okänt','Verifierad','Väntar','Netto'],['Per leverantör','okänt','Kostnad','Andel','Tak']],
+   kort:[['Zeus drift (tak 500 kr)','okänt','Förbrukat','Tak','Kvar'],['Projektbudget','okänt','Allokerat','Förbrukat','Kvar'],['Intäkter','okänt','Verifierad','Väntar','Netto'],['Per leverantör','saknar källa','Kostnad','Andel','Tak']],
    matt:[['kostnad',null],['projektbudget',null],['intäkt',null],['netto',null]]},
   'roadmap-byggare':{rubrik:'Roadmap och byggare',mening:'Vad varje AI-byggare bygger nu, och roadmapen Nu / Nästa / Senare.',kalla:r=>/roadmap|byggare|merge|drift-ja|c-lista/i.test(String(r.kalla||'')+String(r.rubrik||'')),
    kort:[],matt:[['pågående uppdrag',null],['väntar Tobias',null],['utan PR',null],['mergade nyligen',null]]}
  }[id];
 }
-async function vyOmrade(id){
- const meta=ofOmradeMeta(id);if(!meta){$('vy').innerHTML=felRuta(new Error('Okänt område'));return;}
- const bas=await ofLasBas();
- const pred=meta.kalla||(()=>false);
- const beslutHtml=ofFilterBeslut(bas.ko,pred);
+// M3: fyll mått/kort från redan laddade källor; saknad källa → null/"saknar källa" (aldrig 0).
+function ofMattFor(id,meta,bas){
  let matt=meta.matt.map(([n,v])=>[n,v]);
+ const ko=Array.isArray(bas.ko)?bas.ko:[];
+ const pred=meta.kalla||(()=>false);
+ const iKon=ko.filter(pred).length;
  if(id==='ekonomi'&&Array.isArray(bas.celler)){
   const tot=bas.celler.find(c=>c.niva==='totalt');
   matt=[['kostnad',tot?.forbrukat_manad_sek??null],['projektbudget',tot?.budget_sek??null],['intäkt',tot?.intakt_verifierad_sek??null],['netto',tot?.netto_sek??null]];
@@ -12473,14 +12511,61 @@ async function vyOmrade(id){
   matt=[['aktiva',proj.length||null],['publicerade',null],['besök 7 dagar',null],['nivåmätare',null]];
  }
  if(id==='roadmap-byggare'){
-  const uppdrag=Array.isArray(OF_RESERV?.uppdrag)?OF_RESERV.uppdrag:[];
-  const vantar=uppdrag.filter(u=>/tobias|ägare|drift-ja|merge-ja/i.test(String(u.lage||''))).length;
-  const utanPr=uppdrag.filter(u=>!u.pr).length;
-  matt=[['pågående uppdrag',uppdrag.length||null],['väntar Tobias',vantar||null],['utan PR',utanPr||null],['mergade nyligen',null]];
+  const alla=Array.isArray(OF_RESERV?.uppdrag)?OF_RESERV.uppdrag:[];
+  const pagaende=alla.filter(ofArPagaende);
+  const vantar=pagaende.filter(u=>ofVantarTobiasLage(u.lage)).length;
+  const utanPr=pagaende.filter(u=>!u.pr).length;
+  const mergade=alla.filter(u=>/^\s*(Klar:\s*)?Mergad\b|^\s*Klar:.*mergad/i.test(String(u.lage||''))).length;
+  matt=[['pågående uppdrag',pagaende.length||null],['väntar Tobias',vantar||null],['utan PR',utanPr||null],['mergade nyligen',mergade||null]];
  }
+ if(id==='ideer'||id==='zeus'||id==='granskning-pr'||id==='bygge-moln'||id==='vakter'||id==='zeus/vaxeln'){
+  // Beslutskön är tillgänglig; övriga KPI saknar egen källa i den här vyn.
+  if(matt[1]&&matt[1][0]==='väntar ja')matt[1]=['väntar ja',iKon||null];
+  else if(matt[0]&&/öppna|i kön|väntar/.test(matt[0][0]))matt[0]=[matt[0][0],iKon||null];
+ }
+ return matt;
+}
+function ofKortFor(id,meta,bas){
+ if(id==='roadmap-byggare')return [];
+ if(id==='ekonomi'&&Array.isArray(bas.celler)){
+  const tot=bas.celler.find(c=>c.niva==='totalt')||{};
+  const zeus=bas.celler.find(c=>c.niva==='zeus')||{};
+  const kvar=tot.budget_sek!=null&&tot.forbrukat_manad_sek!=null?Number(tot.budget_sek)-Number(tot.forbrukat_manad_sek):null;
+  const proj=bas.celler.filter(c=>c.niva==='projekt');
+  const projSum=proj.length?proj.reduce((s,c)=>s+(Number(c.budget_sek)||0),0):null;
+  const projForb=proj.length?proj.reduce((s,c)=>s+(Number(c.forbrukat_manad_sek)||0),0):null;
+  return [
+   ['Zeus drift (tak 500 kr)',tot.forbrukat_manad_sek!=null?'läst':'okänt',
+    tot.forbrukat_manad_sek!=null?'Förbrukat '+ofTal(tot.forbrukat_manad_sek)+' kr':'Förbrukat',
+    tot.budget_sek!=null?'Tak '+ofTal(tot.budget_sek)+' kr':'Tak',
+    kvar!=null?'Kvar '+ofTal(kvar)+' kr':'Kvar'],
+   ['Projektbudget',proj.length?'läst':'okänt',
+    projSum!=null?'Allokerat '+ofTal(projSum)+' kr':'Allokerat',
+    projForb!=null?'Förbrukat '+ofTal(projForb)+' kr':'Förbrukat',
+    ofTal(proj.length)+' projektceller'],
+   ['Intäkter',tot.intakt_verifierad_sek!=null?'läst':'okänt',
+    tot.intakt_verifierad_sek!=null?'Verifierad '+ofTal(tot.intakt_verifierad_sek)+' kr':'Verifierad',
+    'Väntar (saknar källa)',
+    tot.netto_sek!=null?'Netto '+ofTal(tot.netto_sek)+' kr':'Netto'],
+   ['Per leverantör','saknar källa','Kostnad','Andel','Tak']
+  ];
+ }
+ const ko=Array.isArray(bas.ko)?bas.ko:[];
+ const pred=meta.kalla||(()=>false);
+ const iKon=ko.filter(pred).length;
+ return (meta.kort||[]).map((k,i)=>{
+  // När beslutskön matchar området: första kortet får verklig kön-status.
+  if(i===0&&bas.ko){
+   return [k[0],iKon?'i kön':'tom kön',iKon?iKon+' beslut väntar':'Inget i kön för området',k[3]||'Status',k[4]||'Nästa'];
+  }
+  return k;
+ });
+}
+function ofKropp(id,meta,bas,beslutHtml){
+ const matt=ofMattFor(id,meta,bas);
  const lageRader=bas.fel.length
   ?['Vissa källor kunde inte läsas ('+bas.fel.join(', ')+').','Siffror som saknas visas som okänt.','Inget räknas som noll vid läsfel.']
-  :['Underlaget är läst för det här området.','Tal som saknar källa visas som okänt.','Beslut som gäller området står i den gula rutan.'];
+  :['Underlaget är läst för det här området.','Tal som saknar källa visas som okänt eller "saknar källa".','Beslut som gäller området står i den gula rutan.'];
  const senaste=(Array.isArray(bas.handelser)?bas.handelser:[]).slice(0,8).map(h=>({tid:tid(h.tid),text:(h.typ||h.rubrik||h.handelse||'händelse')+(h.projekt?' · '+h.projekt:'')}));
  let kropp=ofLage(lageRader,matt)+ofBehover(meta.rubrik,beslutHtml);
  if(id==='roadmap-byggare'){
@@ -12496,61 +12581,57 @@ async function vyOmrade(id){
    +kol('Senare',r=>/senare|backlog|idé/i.test(String(r.lage||r.status||r.fas||''))||!(/nu|pågår|pagar|bygg|nästa|nasta|kö|plan/i.test(String(r.lage||r.status||r.fas||''))))
    +'</div></section>';
  }else{
+  const kort=ofKortFor(id,meta,bas);
   kropp+='<section class="of-funktioner"><h2>Funktioner</h2><div class="of-kortgrid">'
-   +meta.kort.map((k,i)=>ofKort(i+1,k[0],k[1],k.slice(2))).join('')+'</div></section>';
+   +kort.map((k,i)=>ofKort(i+1,k[0],k[1],k.slice(2))).join('')+'</div></section>';
  }
  kropp+=ofSenaste(meta.rubrik,senaste);
- $('vy').innerHTML=ofSkal(id,meta.rubrik,meta.mening,kropp,'');
+ return kropp;
+}
+async function vyOmrade(id){
+ const meta=ofOmradeMeta(id);if(!meta){$('vy').innerHTML=felRuta(new Error('Okänt område'));return;}
+ const bas=await ofLasBas();
+ const beslutHtml=ofFilterBeslut(bas.ko,meta.kalla||(()=>false));
+ $('vy').innerHTML=ofSkal(id,meta.rubrik,meta.mening,ofKropp(id,meta,bas,beslutHtml),'');
 }
 function ofWrapCockpit(original){
  return async function(...args){
   await original(...args);
-  const vy=$('vy');if(!vy)return;
-  if(vy.querySelector?.('.of-flikar'))return;
-  // Tester utan DOM-skapande: flikraden är presentation; cockpitbeteendet är oförändrat.
-  if(typeof document==='undefined'||typeof document.createElement!=='function'){
-   if(typeof vy.innerHTML==='string'&&!vy.innerHTML.includes('of-flikar'))vy.innerHTML=ofFlikarHtml('cockpit')+vy.innerHTML;
-   return;
-  }
-  const bar=document.createElement('div');
-  bar.innerHTML=ofFlikarHtml('cockpit');
-  const nav=bar.firstChild;
-  const skal=vy.querySelector?.('#ckSkal');
-  if(skal?.parentNode)skal.parentNode.insertBefore(nav,skal);
-  else if(vy.insertBefore)vy.insertBefore(nav,vy.firstChild);
-  else vy.innerHTML=ofFlikarHtml('cockpit')+vy.innerHTML;
+  ofAterlaggCockpit();
  };
+}
+function ofAterlaggCockpit(){
+ const vy=$('vy');if(!vy)return;
+ if(vy.querySelector?.('.of-flikar'))return;
+ if(typeof document==='undefined'||typeof document.createElement!=='function'){
+  if(typeof vy.innerHTML==='string'&&!vy.innerHTML.includes('of-flikar'))vy.innerHTML=ofFlikarHtml('cockpit')+vy.innerHTML;
+  return;
+ }
+ const bar=document.createElement('div');
+ bar.innerHTML=ofFlikarHtml('cockpit');
+ const nav=bar.firstChild;
+ const skal=vy.querySelector?.('#ckSkal');
+ if(skal?.parentNode)skal.parentNode.insertBefore(nav,skal);
+ else if(vy.insertBefore)vy.insertBefore(nav,vy.firstChild);
+ else vy.innerHTML=ofFlikarHtml('cockpit')+vy.innerHTML;
+}
+// M2: återlägg områdesflikar + skal efter omritningar som sätter $('vy').innerHTML rakt av.
+async function ofAterlaggOmrade(id){
+ const vy=$('vy');if(!vy)return;
+ if(vy.querySelector?.('.of-skal'))return;
+ const under=vy.innerHTML;
+ const meta=ofOmradeMeta(id);if(!meta){vy.insertAdjacentHTML?.('afterbegin',ofFlikarHtml(id));return;}
+ let bas={ko:null,handelser:null,celler:null,roadmap:null,fel:[]};
+ try{bas=await ofLasBas();}catch{bas.fel=['bas'];}
+ const beslutHtml=ofFilterBeslut(bas.ko,meta.kalla||(()=>false));
+ // innerHTML behålls medvetet: överlämningen kräver områdessida + befintlig vy under
+ // ("Befintlig vy"); knappar använder document-delegation (samma mönster som övriga v3-vyer).
+ vy.innerHTML=ofSkal(id,meta.rubrik,meta.mening,ofKropp(id,meta,bas,beslutHtml),under);
 }
 function ofWrapOmrade(id,original){
  return async function(...args){
   await original(...args);
-  const vy=$('vy');if(!vy)return;
-  if(vy.querySelector?.('.of-skal'))return;
-  const under=vy.innerHTML;
-  const meta=ofOmradeMeta(id);if(!meta){vy.insertAdjacentHTML('afterbegin',ofFlikarHtml(id));return;}
-  let bas={ko:null,handelser:null,celler:null,fel:[]};
-  try{bas=await ofLasBas();}catch{bas.fel=['bas'];}
-  const beslutHtml=ofFilterBeslut(bas.ko,meta.kalla||(()=>false));
-  let matt=meta.matt.slice();
-  if(id==='ekonomi'&&Array.isArray(bas.celler)){
-   const tot=bas.celler.find(c=>c.niva==='totalt');
-   matt=[['kostnad',tot?.forbrukat_manad_sek??null],['projektbudget',tot?.budget_sek??null],['intäkt',tot?.intakt_verifierad_sek??null],['netto',tot?.netto_sek??null]];
-  }
-  if(id==='portfolj'&&Array.isArray(bas.celler)){
-   const proj=bas.celler.filter(c=>c.niva==='projekt');
-   matt=[['aktiva',proj.length||null],['publicerade',null],['besök 7 dagar',null],['nivåmätare',null]];
-  }
-  const lageRader=bas.fel.length
-   ?['Vissa källor kunde inte läsas.','Siffror som saknas visas som okänt.','Inget räknas som noll vid läsfel.']
-   :['Underlaget är läst för det här området.','Tal som saknar källa visas som okänt.','Beslut som gäller området står i den gula rutan.'];
-  const senaste=(Array.isArray(bas.handelser)?bas.handelser:[]).slice(0,8).map(h=>({tid:tid(h.tid),text:(h.typ||h.rubrik||h.handelse||'händelse')+(h.projekt?' · '+h.projekt:'')}));
-  // innerHTML behålls medvetet: överlämningen kräver områdessida + befintlig vy under
-  // ("Befintlig vy"); knappar använder document-delegation (samma mönster som övriga v3-vyer).
-  const kropp=ofLage(lageRader,matt)+ofBehover(meta.rubrik,beslutHtml)
-   +'<section class="of-funktioner"><h2>Funktioner</h2><div class="of-kortgrid">'
-   +(meta.kort||[]).map((k,i)=>ofKort(i+1,k[0],k[1],k.slice(2))).join('')+'</div></section>'
-   +ofSenaste(meta.rubrik,senaste);
-  vy.innerHTML=ofSkal(id,meta.rubrik,meta.mening,kropp,under);
+  await ofAterlaggOmrade(id);
  };
 }
 // Zeus: flikrad ovanför befintlig cockpit. Övriga återanvända rutter: områdessida + befintlig vy under.
