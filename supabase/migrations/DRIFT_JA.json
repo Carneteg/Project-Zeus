@@ -11,13 +11,6 @@
     "kalla": "Tobias svar i planeringsdialogen i Claude Code 2026-11-11 på frågan hur ändringar ska godkännas. Alternativets hela text: \"Ditt beslut från 5 november gäller fullt ut: allt som inte står på listan över sådant som alltid kräver dig införs utan fråga, även efter den här planen.\" Gäller bara lågrisk (BK-A) enligt docs/zeus/ROLLER.md och docs/zeus/DRIFT.md: byggaren för då in posten under migrationer. C-listan, destruktiv SQL och kritisk kvalitetsrisk kräver Tobias eget ja per migration, som förut."
   },
   "migrationer": {
-    "357": {
-      "datum": "2026-11-25",
-      "citat": "1058 Ja",
-      "kalla": "Tobias i Codex-chatten 2026-11-25. Svar på frågan om merge och drift-ja för PR #1058, bundet till SQL och återställningen nedan. Ordinarie granskning, CI och driftflöde gäller.",
-      "sql_sha256": "51d318d416b1c75751a970f40dc15da735e72f57d9672f0834de858dd30ce7c9",
-      "rollback_sha256": "642acd77ddd090eaed362e1e951cd9078d2a14b3212c1129e5960c6a17c38dc2"
-    },
       "337": {
         "datum": "2026-11-22",
         "citat": "337 drift ja",
@@ -669,6 +662,16 @@
       },
       "ersatt_av": "ja 341 e7e029c8 (2026-11-20 cirka 14:45 CET)",
       "orsak": "Rättningen f4311641 tog inte bort orsaken till fall 15 (granskningen 7b02a4db, UNDERKÄNN B1); filen ändrades till e7e029c8."
+    },
+    "357_2026_11_25_51d318d4": {
+      "tidigare_beslut": {
+        "datum": "2026-11-25",
+        "citat": "1058 Ja",
+        "kalla": "Tobias i Codex-chatten 2026-11-25. Svar på frågan om merge och drift-ja för PR #1058, bundet till SQL och återställningen nedan. Ordinarie granskning, CI och driftflöde gäller.",
+        "sql_sha256": "51d318d416b1c75751a970f40dc15da735e72f57d9672f0834de858dd30ce7c9",
+        "rollback_sha256": "642acd77ddd090eaed362e1e951cd9078d2a14b3212c1129e5960c6a17c38dc2"
+      },
+      "orsak": "Bunden till SQL 51d318d416b1c75751a970f40dc15da735e72f57d9672f0834de858dd30ce7c9 (återställningen 642acd77ddd090eaed362e1e951cd9078d2a14b3212c1129e5960c6a17c38dc2), ersatt av rättningen 2026-11-25 efter granskningens M1/M2 och Tobias val (Zeus höjer till Validering, stoppförslagen bort); nytt drift-ja krävs. Ja:t gäller inte den nya filen (SQL 41567b2a8e55ac88e1c01cf9601d8c7d64e02de3710d9c2137b924c4ad42eb45, återställningen 3dc9fff5959689524e5f148fbf4bffcbed29984c24e1c376676baaaa17c1d20c)."
     }
   },
   "foreslag_drift_ja": {
