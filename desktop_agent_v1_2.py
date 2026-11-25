@@ -1672,8 +1672,9 @@ def _is_build_plan_goal(goal):
 
 
 _BUILD_PLAN_INSTRUCTIONS = (
-    "This task proposes a build plan from the supplied baseline. "
-    "Link each build part to the baseline gap it addresses. For every promised outcome, "
+    "This task proposes a build plan from the supplied project evidence. "
+    "Link each build part to the relevant baseline gap when present, otherwise to supplied "
+    "requirements, previous outcomes or other project evidence. Do not invent gaps. For every promised outcome, "
     "include a concrete acceptance check in klart_nar that can be run during that part. "
     "A working end-to-end skeleton, running CI, and an HTTP preview each need their own check if promised. "
     "Keep steps that are independent of unanswered questions buildable. "
@@ -1686,7 +1687,8 @@ _BUILD_PLAN_INSTRUCTIONS = (
 _BUILD_PLAN_VERIFICATION = (
     " BUILD PLAN PROPOSAL: The deliverable is a plan, so do not require future build, CI or preview "
     "checks to have already run. Inspect the submitted plan for concrete planned checks for each "
-    "promised outcome, supported by the baseline and consistent with the stated dependencies. "
+    "promised outcome and check that each part is grounded in a supplied baseline gap, requirement, "
+    "previous outcome or other project evidence, consistent with the stated dependencies. "
     "If anything fails, list every concrete deficiency with its part number and the missing check "
     "in a single FAILED verdict so the next submission can repair them."
 )
