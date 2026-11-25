@@ -2337,6 +2337,7 @@ async function vyHem(){
  const lev=lasHemLeverans(lasa);
  const nu=Date.now();
  const senaste=new Date(nu-7*24*60*60*1000).toISOString();
+ const projektkostnad=valfri(lasHemProjektkostnad(senaste,nu));
  const levererade=lasa(()=>lasVy('zeus_bestallning_status',UTV_V3.bestallning,q=>q.eq('status','levererad').gte('updated_at',senaste).order('updated_at',{ascending:false})));
  try{
   const beslut=lasInomTid(lasBeslutsko()).then(async ko=>({ko,info:await valfri(lasStannaIds(ko))}));
@@ -2347,7 +2348,7 @@ async function vyHem(){
   ]);
   // Beslut utan verifierad klassificering visas som oklassificerade.
   const vid=info?.vid||new Map();
-  const [d,klaraData]=await Promise.all([lev,levererade]);
+  const [d,klaraData,kostnadsposter]=await Promise.all([lev,levererade,projektkostnad]);
   if(!sekvAktuell('hem',nr)||aktuellRutt&&aktuellRutt.id!=='hem')return;
   hemData=d;
   // Arkiverade och avvecklade celler döljs som standard, med samma regel som i Cockpit.
@@ -2427,7 +2428,7 @@ async function vyHem(){
    +hemBlock('Väntar på dig',vantar)
    +hemBlock('Pågår nu',pagar+'<p><a href="#cockpit">Öppna arbetsläget</a></p>')
    +hemBlock('Klart senaste 7 dagarna',klart)
-   +hemBlock('Pengar','<p>'+esc(pengar+varning)+' · <a href="#ekonomi">Öppna ekonomi</a></p>')
+   +hemBlock('Pengar','<p>'+esc(pengar+varning)+' · <a href="#ekonomi">Öppna ekonomi</a></p>'+hemProjektkostnadHtml(kostnadsposter,celler))
    +'</div>'+ritaHemBestall(d)+hemUnderHuven(h);
   farskStampla('hem');
   vy.innerHTML='<p class="dampad hem-farsk">'+farskSpan('hem')+'</p>'+h;
@@ -2443,6 +2444,31 @@ async function vyHem(){
  }finally{if(typeof clearTimeout==='function')clearTimeout(timer);}
 }
 document.addEventListener('click',e=>{if(e.target?.closest?.('button[data-hem-arkiv]')){hemVisaArkiv=!hemVisaArkiv;vyHem();}});
+// ---------- v3: Hem → projektkostnader senaste sju dygn ----------
+let hemKostnadsLasning=null;
+function lasHemProjektkostnad(start,nu){
+ if(hemKostnadsLasning&&nu<hemKostnadsLasning.nasta)return hemKostnadsLasning.lofte;
+ const lofte=ekLasPoster({start,slut:new Date(nu).toISOString()},q=>q.in('kalla',['ai','github']).not('project_id','is',null));
+ hemKostnadsLasning={nasta:nu+LASRYTM.BAKGRUND_MS,lofte};
+ return lofte;
+}
+function hemProjektkostnadHtml(poster,celler){
+ const titel='<h3>Kostnad per projekt · senaste 7 dagarna</h3>';
+ if(poster===null)return titel+'<p class="dampad">Projektkostnaderna kunde inte läsas.</p>';
+ const namn=new Map(celler.filter(c=>c.niva==='projekt').map(c=>[c.project_id,String(c.namn).split(':')[0]]));
+ const perProjekt=new Map();
+ for(const p of poster){
+  if(!p.project_id||(p.kalla!=='ai'&&p.kalla!=='github'))continue;
+  const rad=perProjekt.get(p.project_id)||{ai:0n,github:0n};
+  rad[p.kalla]+=ekEnheter(p.belopp_sek);
+  perProjekt.set(p.project_id,rad);
+ }
+ if(!perProjekt.size)return titel+'<p class="dampad">Inga modell- eller molnkostnader registrerade för projekt under perioden.</p>';
+ const rader=[...perProjekt].sort(([,a],[,b])=>a.ai+a.github>b.ai+b.github?-1:a.ai+a.github<b.ai+b.github?1:0);
+ return titel+'<div class="tabell-rull" tabindex="0" role="region" aria-label="Kostnad per projekt"><table class="tabell"><thead><tr><th>Projekt</th><th class="num">Växeln</th><th class="num">Molnet</th><th class="num">Totalt</th></tr></thead><tbody>'
+  +rader.map(([id,rad])=>'<tr><td>'+esc(namn.get(id)||'Okänt projekt')+'</td><td class="num">'+ekKr(rad.ai)+'</td><td class="num">'+ekKr(rad.github)+'</td><td class="num">'+ekKr(rad.ai+rad.github)+'</td></tr>').join('')
+  +'</tbody></table></div>';
+}
 // ---------- v3: Beslutskö ----------
 // Alla köer i en lista (zeus_beslutsko, 192). Ägarbeslut besvaras här med zeus_agarbeslut_svara;
 // beställningar, eskaleringar och agenternas godkännanden besvaras här via 58-leverans.js; övriga köer
@@ -2970,11 +2996,11 @@ function ekGranser(manad){
 }
 function ekEnheter(v){const n=Number(v);if(!Number.isFinite(n))throw new Error('Ogiltigt belopp');return BigInt(Math.round(n*10000));}
 const ekKr=u=>kr(Number(u)/10000);
-async function ekLasPoster(g){
+async function ekLasPoster(g,urval=q=>q){
  const rader=[];
  for(let off=0,sida=0;;sida++){
   if(sida>=EK_SIDOR_MAX)throw new Error('Kostnadsposterna är för många för att visas säkert');
-  const {data,error,count}=await sb.from('zeus_kostnadsposter').select('*',{count:'exact'}).gte('tid',g.start).lt('tid',g.slut).order('tid',{ascending:false}).order('post_id').range(off,off+EK_SIDA-1);
+  const {data,error,count}=await urval(sb.from('zeus_kostnadsposter').select('*',{count:'exact'}).gte('tid',g.start).lt('tid',g.slut)).order('tid',{ascending:false}).order('post_id').range(off,off+EK_SIDA-1);
   if(error||!Array.isArray(data)||!Number.isInteger(count)||count<0)throw new Error('Kostnadsposterna kunde inte läsas');
   if(data.some(r=>!schemaCheck(EK_V3.post,r)))throw new Error('En kostnadspost följer inte kontraktet');
   rader.push(...data);off+=data.length;

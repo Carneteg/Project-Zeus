@@ -25,11 +25,11 @@ function ekGranser(manad){
 }
 function ekEnheter(v){const n=Number(v);if(!Number.isFinite(n))throw new Error('Ogiltigt belopp');return BigInt(Math.round(n*10000));}
 const ekKr=u=>kr(Number(u)/10000);
-async function ekLasPoster(g){
+async function ekLasPoster(g,urval=q=>q){
  const rader=[];
  for(let off=0,sida=0;;sida++){
   if(sida>=EK_SIDOR_MAX)throw new Error('Kostnadsposterna är för många för att visas säkert');
-  const {data,error,count}=await sb.from('zeus_kostnadsposter').select('*',{count:'exact'}).gte('tid',g.start).lt('tid',g.slut).order('tid',{ascending:false}).order('post_id').range(off,off+EK_SIDA-1);
+  const {data,error,count}=await urval(sb.from('zeus_kostnadsposter').select('*',{count:'exact'}).gte('tid',g.start).lt('tid',g.slut)).order('tid',{ascending:false}).order('post_id').range(off,off+EK_SIDA-1);
   if(error||!Array.isArray(data)||!Number.isInteger(count)||count<0)throw new Error('Kostnadsposterna kunde inte läsas');
   if(data.some(r=>!schemaCheck(EK_V3.post,r)))throw new Error('En kostnadspost följer inte kontraktet');
   rader.push(...data);off+=data.length;

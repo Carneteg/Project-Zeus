@@ -66,6 +66,7 @@ async function vyHem(){
  const lev=lasHemLeverans(lasa);
  const nu=Date.now();
  const senaste=new Date(nu-7*24*60*60*1000).toISOString();
+ const projektkostnad=valfri(lasHemProjektkostnad(senaste,nu));
  const levererade=lasa(()=>lasVy('zeus_bestallning_status',UTV_V3.bestallning,q=>q.eq('status','levererad').gte('updated_at',senaste).order('updated_at',{ascending:false})));
  try{
   const beslut=lasInomTid(lasBeslutsko()).then(async ko=>({ko,info:await valfri(lasStannaIds(ko))}));
@@ -76,7 +77,7 @@ async function vyHem(){
   ]);
   // Beslut utan verifierad klassificering visas som oklassificerade.
   const vid=info?.vid||new Map();
-  const [d,klaraData]=await Promise.all([lev,levererade]);
+  const [d,klaraData,kostnadsposter]=await Promise.all([lev,levererade,projektkostnad]);
   if(!sekvAktuell('hem',nr)||aktuellRutt&&aktuellRutt.id!=='hem')return;
   hemData=d;
   // Arkiverade och avvecklade celler döljs som standard, med samma regel som i Cockpit.
@@ -156,7 +157,7 @@ async function vyHem(){
    +hemBlock('Väntar på dig',vantar)
    +hemBlock('Pågår nu',pagar+'<p><a href="#cockpit">Öppna arbetsläget</a></p>')
    +hemBlock('Klart senaste 7 dagarna',klart)
-   +hemBlock('Pengar','<p>'+esc(pengar+varning)+' · <a href="#ekonomi">Öppna ekonomi</a></p>')
+   +hemBlock('Pengar','<p>'+esc(pengar+varning)+' · <a href="#ekonomi">Öppna ekonomi</a></p>'+hemProjektkostnadHtml(kostnadsposter,celler))
    +'</div>'+ritaHemBestall(d)+hemUnderHuven(h);
   farskStampla('hem');
   vy.innerHTML='<p class="dampad hem-farsk">'+farskSpan('hem')+'</p>'+h;
