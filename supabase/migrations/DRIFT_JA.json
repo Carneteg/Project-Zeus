@@ -608,6 +608,13 @@
       "kalla": "Tobias i Claude Code-sessionen 2026-11-24 cirka 15:20 CET, ordagrant: \"ja 355, 20 du mergar\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-24). Svar på Claudes fråga om drift-ja för 355 (#1048, head 1ef294a9, GODKÄNN i deltagranskningen) bunden till SQL 491d97bb…. Avgränsat till SQL 355 med nedanstående SHA256: självtesternas fixturer får gå förbi platstaket inne i en rullad självtestram, kontrollen vid commit håller taket för allt annat, och 343:s fall 9 räknar från första natten. \"20 du mergar\" i samma mening gäller Polymorphic #20, inte #1048. Merge-ja för #1048 gavs separat cirka 15:30 CET: \"1048 du mergar\". Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "491d97bba8aa30168a88873aa58a2a5e25e7d0d1ab45000d8ea798fb89a2844f",
       "rollback_sha256": "0d8de9c987a4b94382746fc3f1231e7989da17a0b0c261b4378938275ebb9d89"
+    },
+    "357": {
+      "datum": "2026-11-25",
+      "citat": "ja 357 41567b2a",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-25 cirka 08:57 CET, ordagrant: \"ja 357 41567b2a, 1058 du mergar\". Svar på Claudes fråga om drift-ja för 357 (#1058, fasgrinden: Zeus höjer själv bara till Validering, stoppförslagen om efterfrågebevis bort, köpspärren kvar), efter fristående GODKÄNN på a16f1aef och besked om Bygge-frågans text och en fråga per projekt i Validering. Avgränsat till SQL 357 med nedanstående SHA256; ändras filen gäller ja:t inte. Ersätter inte \"1058 Ja\" (bundet till 51d318d4, se ersatta_godkannanden).",
+      "sql_sha256": "41567b2a8e55ac88e1c01cf9601d8c7d64e02de3710d9c2137b924c4ad42eb45",
+      "rollback_sha256": "3dc9fff5959689524e5f148fbf4bffcbed29984c24e1c376676baaaa17c1d20c"
     }
   },
   "readback_environment_audit": {
