@@ -1278,9 +1278,19 @@
       "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "PR #1060. Anmält: docs/zeus/RESERVATIONER.json. Väntar Exact GODKÄNN + grön CI.",
+      "lage": "Mergad #1060 (cf8b9fbe). #1045 bokförd Mergad på main.",
       "gren": "cursor/zeus-kvitto-1045-mergad-092a",
       "pr": 1060
+    },
+    {
+      "id": "cursor-kvitto-1060-mergad-20261125",
+      "vad": "Bokför Mergad #1060 i RESERVATIONER efter Claude merge.",
+      "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "lage": "PR #1061. Anmält: docs/zeus/RESERVATIONER.json. Väntar Exact GODKÄNN + grön CI.",
+      "gren": "cursor/zeus-kvitto-1060-mergad-092a",
+      "pr": 1061
     }
   ]
 }
