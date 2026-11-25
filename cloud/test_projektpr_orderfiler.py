@@ -21,19 +21,25 @@ class Orderfiler(TestCase):
         resultat, _, _ = self.flode.kor(self.svar, self.gh)
         self.assertTrue(resultat["ok"])
 
-    def test_fil_utanfor_ordern_i_slutcommit_nekas_fore_push(self):
+    def kontrollera_nekad_slutcommit(self, filnamn):
         run_git = self.flode.run_git
 
         def commit_med_extra_fil(cmd, **kwargs):
             if "commit" in cmd and "--no-verify" in cmd:
                 katalog = self.flode.work / "r" / "w"
-                (katalog / "utanfor-ordern.txt").write_text("testfixtur", encoding="utf-8")
-                run_git(["git", "add", "--", "utanfor-ordern.txt"], **kwargs)
+                (katalog / filnamn).write_text("testfixtur", encoding="utf-8")
+                run_git(["git", "add", "--", filnamn], **kwargs)
             return run_git(cmd, **kwargs)
 
         self.flode.run_git = commit_med_extra_fil
-        with self.assertRaisesRegex(ByggFel, "utanfor-ordern.txt"):
+        with self.assertRaisesRegex(ByggFel, filnamn):
             self.flode.kor(self.svar, self.gh)
 
         self.assertEqual(len(self.flode.tokens), 1)
         self.assertEqual(self.gh.anrop, [])
+
+    def test_fil_utanfor_ordern_i_slutcommit_nekas_fore_push(self):
+        self.kontrollera_nekad_slutcommit("utanfor-ordern.txt")
+
+    def test_order_md_i_slutcommit_nekas_fore_push(self):
+        self.kontrollera_nekad_slutcommit("ORDER.md")

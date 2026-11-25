@@ -414,7 +414,7 @@ def changed_entries(gitdir, wt, base, run=subprocess.run, *, head=None):
         revisions = ('--cached', base)
     else:
         revisions = (base, head)
-    out = git(gitdir, wt, 'diff', '--raw', '-z', '--no-renames', *revisions, run=run)
+    out = git(gitdir, wt, 'diff', '--raw', '-z', '--no-renames', '--ignore-submodules=none', *revisions, run=run)
     parts, entries = out.split('\0'), []
     i = 0
     while i + 1 < len(parts):
@@ -602,7 +602,9 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     # Pröva den commit som faktiskt pushas mot byggorderns sökvägar.
     entries = changed_entries(gitdir, wt, base, run=run, head=head)
     pb.check_changes(entries, arbetsvagar)
-    if not zeus_spar and any(path in (pb.ORDERFIL, orderfil, journal) for _, _, path in entries):
+    if any(path == pb.ORDERFIL for _, _, path in entries):
+        raise pb.ByggFel(f'{pb.ORDERFIL}: byggorderns arbetsfil får inte ändras i PR:en')
+    if not zeus_spar and any(path in (orderfil, journal) for _, _, path in entries):
         raise pb.ByggFel('Zeus egna filer skulle hamna i det importerade repot')
     if vakt is not None:
         vakt([path for _, _, path in entries])
