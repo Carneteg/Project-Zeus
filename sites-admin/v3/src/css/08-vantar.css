@@ -19,3 +19,6 @@
 .vantar-kallor ul{margin:10px 0 0;padding-left:18px;font-size:13px}.vantar-kallor li{margin:6px 0;overflow-wrap:anywhere}
 .vantar-kallor summary{cursor:pointer;font-weight:600}
 @media(max-width:760px){.meny-primar{grid-template-columns:repeat(5,minmax(0,1fr))}.vantar-rad{padding:14px}.vantar-antal{font-size:18px}.vantar-antal .num{font-size:28px}}
+/* Fem primärval på smala skärmar (360 px): mindre luft och text, så att Inställningar ryms. */
+@media(max-width:380px){.meny-primar .meny-val{padding-left:2px;padding-right:2px;font-size:10px;letter-spacing:-.01em}}
+.vantar-kommer{margin-top:24px}.vantar-kommer h2{font-size:15px;margin:0 0 4px}.vantar-kommer .vantar-rad{border-left-color:var(--kant)}
