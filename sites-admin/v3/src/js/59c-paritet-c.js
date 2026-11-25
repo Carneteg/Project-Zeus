@@ -142,5 +142,6 @@ function pcNotisKo(ko){
  return nya.length;
 }
 document.addEventListener('click',e=>{const b=e.target?.closest?.('[data-pc-notis]');if(b)pcNotisSatt(b.dataset.pcNotis==='pa');if(e.target?.closest?.('[data-pc-fler]')){pcHl.visa+=PC_STEG;pcRitaHandelser();}});
-// Kön läses varje minut när notiser är på, även när en annan vy är öppen.
-setInterval(()=>{if(pcNotisPa()&&!$('app')?.hidden)lasBeslutsko().then(pcNotisKo).catch(()=>{});},60000);
+// Kön läses i bakgrunden när notiser är på, även när en annan vy är öppen: högst var 5:e minut och bara medan
+// fliken syns (09-lasrytm.js). Hem och Beslutskön kontrollerar kön vid varje egen läsning.
+lasSlinga('notis',LASRYTM.BAKGRUND_MS,()=>pcNotisPa()&&!$('app')?.hidden?lasBeslutsko().then(pcNotisKo):undefined);

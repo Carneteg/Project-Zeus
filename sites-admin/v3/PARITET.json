@@ -1059,6 +1059,15 @@
    "niva": "global",
    "skiva": 9,
    "status": "byggd"
+  },
+  {
+   "id": "zeus.kodhandelser",
+   "funktion": "Händelser i koden: PR:er öppnade, stängda, öppnade igen och mergade och pushar till grenar, med tid i svensk tid, vems gren och vem som gjorde det, röda larm (annan parts PR eller gren, massstängning), filter per part och typ och dygnssummering (zeus_kodhandelser, zeus_kodhandelse_dygn; migration 361)",
+   "idag": null,
+   "ny": "#zeus/kodhandelser",
+   "niva": "zeus",
+   "skiva": 9,
+   "status": "byggd"
   }
  ]
 }
