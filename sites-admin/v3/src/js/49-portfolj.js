@@ -272,6 +272,8 @@ function pfVisa(html){
  vy.innerHTML='<div data-pf-vy>'+html+'</div>';pfRitad=html;
  if(f)vy.querySelector?.('[data-pf-filter="'+f+'"]')?.focus?.();
  else if(l)vy.querySelector?.('tr[data-pf-projekt="'+l+'"] a')?.focus?.();
+ // L-B: filterklick ritar om utan områdesflikar — återlägg skalet.
+ if(typeof ofAterlaggOmrade==='function')void ofAterlaggOmrade('portfolj');
 }
 async function vyPortfolj(){
  const nr=sekvNy('portfolj');
