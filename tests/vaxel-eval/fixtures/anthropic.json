@@ -1,0 +1,18 @@
+{
+  "familj": "anthropic",
+  "modell": "claude-haiku-fixture",
+  "inspelad": "2026-11-23",
+  "anmarkning": "Fryst fixtur för CI. Inte ett levande anrop.",
+  "svar": {
+    "k01": { "text": "budget", "usage": { "input_tokens": 180, "output_tokens": 4 } },
+    "k02": { "text": "kod", "usage": { "input_tokens": 160, "output_tokens": 3 } },
+    "k03": { "text": "drift", "usage": { "input_tokens": 155, "output_tokens": 3 } },
+    "k04": { "text": "juridik", "usage": { "input_tokens": 170, "output_tokens": 4 } },
+    "k05": { "text": "övrigt", "usage": { "input_tokens": 140, "output_tokens": 4 } },
+    "k06": { "text": "budget", "usage": { "input_tokens": 165, "output_tokens": 4 } },
+    "k07": { "text": "kod", "usage": { "input_tokens": 175, "output_tokens": 3 } },
+    "k08": { "text": "drift", "usage": { "input_tokens": 168, "output_tokens": 3 } },
+    "k09": { "text": "juridik", "usage": { "input_tokens": 172, "output_tokens": 4 } },
+    "k10": { "text": "övrigt", "usage": { "input_tokens": 145, "output_tokens": 4 } }
+  }
+}
