@@ -454,6 +454,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
         from pg_proc p where p.oid = 'zeus_agent_pr_rapportera(jsonb)'::regprocedure")
   fi
   applicera "$f"
+  if [ "$(basename "$f")" = "362_byggplan_verifiering_arende.sql" ]; then
+    $Q -d "$DB" -f "$DIR/byggplan_verifiering_arende_362.sql"
+  fi
   if [ "$(basename "$f")" = "274_riskbaserad_kvalitet.sql" ]; then
     $Q -d "$DB" -f "$DIR/kvitto_motsagt_274.sql"
   fi

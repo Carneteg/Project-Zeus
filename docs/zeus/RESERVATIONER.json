@@ -33,6 +33,14 @@
   ],
   "migrationer": [
     {
+      "nummer": 362,
+      "agare": "codex",
+      "gren": "codex/byggplan-verifiering-arende",
+      "pr": null,
+      "syfte": "K2/K4: projektbundet tekniskt ärende vid uttömd byggplansverifiering.",
+      "status": "reserverad"
+    },
+    {
       "nummer": 346,
       "agare": "codex",
       "gren": "codex/k2-validerade-startsteg",
@@ -265,6 +273,20 @@
     ]
   },
   "uppdrag": [
+    {
+      "id": "codex-byggplan-verifiering-arende-20261125",
+      "vad": "Öppna ett projektbundet teknikärende när byggplanens verifieringsförsök tagit slut.",
+      "kedjesteg": "K2/K4",
+      "byggare": "codex",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "claude",
+      "status": "pågår",
+      "skrivomrade": "Migration och återställning 362, STATUS.json, tests/db/selftest.sh och tests/db/byggplan_verifiering_arende_362.sql.",
+      "klart": "PG-provet bekräftar ett ärende, korrekt projekt och uppdrag, och inga oavsiktliga ägarfrågor eller statusändringar.",
+      "lage": "Codex tog uppdraget 2026-11-25. Installerat, verifierat och återställt i en kastbar PG16-databas.",
+      "gren": "codex/byggplan-verifiering-arende",
+      "pr": null
+    },
     {
       "id": "k2-inforande-345-346",
       "vad": "K2: validerade oberoende startsteg efter en nekad baslinje",
