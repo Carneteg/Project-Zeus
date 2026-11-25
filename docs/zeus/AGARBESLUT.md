@@ -14,6 +14,13 @@ Planen: [Zeus ända till ända, version 2](../plan/ZEUS-ANDA-TILL-ANDA-V2-2026-1
 | 19:45 | "jag tycker även att zeus måste kunna själv kontrollera var projekten kommer fastna och agera eller på kalla min uppmärksameht så vi proaktivt kan lösa saker" | Krav på framförhållning: Zeus prövar i förväg var ett projekt kommer att fastna, agerar själv eller frågar Tobias i tid. Byggs som projektmotorns framförhållning (planens fas 2, 365). | – |
 | 19:20 | "1071 1074 1076 1084 du merga" | Merge-ja för de fyra Växeln-PR:erna #1071, #1074, #1076 och #1084: Claude mergar efter GODKÄNN på exakt head och grön CI. Gäller bara merge, inte publicering av Växeln. | "publicera Växeln" (planens fas 0), tills mekanismen för publicering av Växeln (föregående version sparad, återställning provad) finns och mandat-PR:en är mergad. Därefter omfattas publiceringen av mandatet ovan. |
 
+## 2026-11-25: 358 (zeus_drift_dygn billig) och #1066
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 18:05 CET | "ja 358, du mergar samt för 1066" | Merge-ja: Claude mergar #1093 (358) och #1066 efter fristående GODKÄNN på exakt head och grön CI. Drift-ja lästes snävt (utan sha256) och bekräftades i frågeformuläret nedan. | – |
+| 18:10 CET | "ja 358 7712d656 (Rekommenderas)" (valt alternativ i Claudes frågeformulär, som nämnde villkoret B1: efter-md5 för vyn i PG17 är inte verifierad, och en avvikelse stoppar torrkörningen utan ändring) | Drift-ja för 358 bundet till SQL 7712d656… och återställningen 75d99ee5… i `supabase/migrations/DRIFT_JA.json`. Ändras filerna krävs nytt ja. | – |
+
 ## 2026-11-25: 357 och 353, nya drift-ja efter rättningar
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
