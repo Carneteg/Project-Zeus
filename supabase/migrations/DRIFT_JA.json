@@ -602,12 +602,26 @@
       "sql_sha256": "090eaeb99bd6153d3ae45ff6233371e6750fa194bf9b0b71bfa1a2b9d7b441a8",
       "rollback_sha256": "ecb6821cde7b5adfe23cd5a1e33b48b72c3d68927a35e56d951f7ebb70c86a06"
     },
+    "354": {
+      "datum": "2026-11-24",
+      "citat": "ja 354 0a4bbc60",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-24 cirka 14:25 CET, ordagrant: \"ja 354 0a4bbc60 actions skall också vara löst\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-24). Svar på Claudes fråga om drift-ja för 354 (#1047, head f8f31500, GODKÄNN i deltagranskningen) bundet till SQL 0a4bbc60…. Avgränsat till SQL 354 med nedanstående SHA256: ett tidigare ja på baslinjefrågan räcker för ett nytt försök, ett försök per ja. Tobias villkor \"actions skall också vara löst\" är uppfyllt: GitHub Actions går igen från cirka 16:06 CET 2026-11-24 efter att Tobias höjde budgeten (koordinatorpulsen och slutavräkningen lyckades). Merge-ja för #1047 gavs separat: \"1047 du mergar\". Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "0a4bbc60f5a81e1a215b9ad96ff9cb929706c9a8c63d14919a6cbb276534b7d9",
+      "rollback_sha256": "89fd78eacbb5de3f27509f70573d8ba3bc8ea769b6599975184ba9a828badbbf"
+    },
     "355": {
       "datum": "2026-11-24",
       "citat": "ja 355",
       "kalla": "Tobias i Claude Code-sessionen 2026-11-24 cirka 15:20 CET, ordagrant: \"ja 355, 20 du mergar\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-24). Svar på Claudes fråga om drift-ja för 355 (#1048, head 1ef294a9, GODKÄNN i deltagranskningen) bunden till SQL 491d97bb…. Avgränsat till SQL 355 med nedanstående SHA256: självtesternas fixturer får gå förbi platstaket inne i en rullad självtestram, kontrollen vid commit håller taket för allt annat, och 343:s fall 9 räknar från första natten. \"20 du mergar\" i samma mening gäller Polymorphic #20, inte #1048. Merge-ja för #1048 gavs separat cirka 15:30 CET: \"1048 du mergar\". Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "491d97bba8aa30168a88873aa58a2a5e25e7d0d1ab45000d8ea798fb89a2844f",
       "rollback_sha256": "0d8de9c987a4b94382746fc3f1231e7989da17a0b0c261b4378938275ebb9d89"
+    },
+    "356": {
+      "datum": "2026-11-25",
+      "citat": "ja 356 d4659304",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-25 cirka 09:25 CET, ordagrant: \"ja 356 d4659304, 1049 du mergar\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-25). Svar på Claudes fråga om nytt drift-ja för 356 (#1049) efter ombyggnaden på main och GODKÄNN från fristående Opus-granskning på exakt 77a163d8. Ersätter \"1049 Ja\" (bundet till 83a77a32, se ersatta_godkannanden). Avgränsat till SQL 356 med nedanstående SHA256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "d4659304383c0cbd12dcd331cad0bb2ee62818cecb5204127f3722a4d9bba045",
+      "rollback_sha256": "f1ee386907ba3bf46bfe8eb97dbe47165094971f0c5bae9a9c23216edc5bae3a"
     }
   },
   "readback_environment_audit": {

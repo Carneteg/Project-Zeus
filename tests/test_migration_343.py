@@ -102,7 +102,7 @@ class Migration343(unittest.TestCase):
             if f.name == MIG_NAMN:
                 continue
             # 355 ersätter 343:s självtest (del 9 räknar från fixturens första natt); inget annat av 343 definieras om.
-            # 356 ersätter det igen från 355:s källa med en enda ändring: hindrets nya md5 i källvakten
+            # 356 ersätter det igen från 355:s källa med två ändringar: hindrets och stoppvaktens nya md5 i källvakten
             # (tests/test_migration_356.py).
             senare = {"355_sjalvtest_platstak.sql": {"zeus_selftest_rokprov_343"},
                       "356_plan_omforsok.sql": {"zeus_selftest_rokprov_343"}}.get(f.name, set())
