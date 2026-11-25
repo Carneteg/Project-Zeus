@@ -1439,9 +1439,9 @@
       "klart": "deno test supabase/functions/vaxel/ är grönt, och provet fäller routningsdata med bara en familj.",
       "beroenden": "Inga för provet; ta in main efter #1059. Routningsdatan kommer med 353 (#1050, Claude).",
       "kraver_tobias": "Nej för merge: supabase/functions/vaxel/ står inte på C-listan i AUTONOMI.md: merge enligt BK-A efter GODKÄNN och grön CI. Publicering av Växeln kräver Tobias.",
-      "lage": "Byggs: Deno-kontrollprov ≥2 familjer med godtagna planer (planklass_familjer).",
+      "lage": "PR #1074. Exact startad. Merge BK-A efter GODKÄNN+CI; publicering Tobias.",
       "gren": "cursor/vaxel-planklass-familjer-ac0d",
-      "pr": null
+      "pr": 1074
     },
     {
       "id": "cursor-projektmall-vantelista-20261125",

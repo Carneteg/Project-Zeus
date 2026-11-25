@@ -5,7 +5,7 @@ Deno-kontrollprov: planeringsklassen (`skriva`) har minst två familjer med godt
 
 ## Gren / tip
 - Gren: `cursor/vaxel-planklass-familjer-ac0d`
-- Tip: (vid push)
+- Tip: se senaste commit på grenen
 
 ## Gjort
 - `planklass_familjer.ts` + `_test.ts` (mönster som `koda_liten_familjer`)
