@@ -65,9 +65,8 @@ I `sites-admin/v3/src/js/60b-cockpit-atgarder.js`:
 - På en skärm som är 1920 px bred använder innehållet minst 1600 px.
 - Egen underagent har gett GODKÄNN på exakt head och CI är grön.
 
-## Läget 2026-11-25
+## Läget 2026-11-25 (senaste push)
 
-- Tobias: stäng övriga öppna PR, fortsätt #1046. Stängda och parkerade i IDEKO 32–44.
-- Gren `cursor/kommandobryggan-flikar-e4c9`: main inmergad, `node sites-admin/build.mjs` så `v3/index.html` matchar src/contracts.
-- Exact GODKÄNN på `662ac53d` voidas av ny tip efter merge/ombyggnad/IDEKO.
-- Nästa: Exact på ny tip + grön obligatorisk CI; Tobias mergar (C-lista `sites-admin/**`).
+- Tobias cirka 09:25 CET: **"1046 med inbäddning"** — Roadmap får bädda in synliga uppdragsfält ur `RESERVATIONER.json` (L8 kvar). **"1046 du mergar"** gäller.
+- Main inmergad (`032da69c`, #1047/354). `node sites-admin/build.mjs` så `v3/index.html` matchar `@reservationer()`.
+- Exact på `af87472a` / äldre tips **VOID**. Claude mergar efter Exact GODKÄNN + grön CI på exakt tip (Claude pushar inte till denna gren).

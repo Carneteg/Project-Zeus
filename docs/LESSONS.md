@@ -1225,3 +1225,7 @@ Efter max-width 1800 på `.innehall` (flikar/#1046) fyller innehållet ytan efte
 ## 2026-11-25 — Tobias: stäng öppna PR, sedan #1046
 
 När Tobias säger stäng öppna PR och gå till en namngiven PR: stäng övriga via set_pr_status, parkera i IDEKO (gren + återstår), behåll den namngivna öppen, merge main + rebuild v3 innan ny Exact. Ägarorder går före KO.md-prioritering för det passet.
+
+## 2026-11-25 — #1046 med inbäddning; rematch efter #1047
+
+Tobias "1046 med inbäddning": Roadmap får behålla synliga uppdragsfält ur RESERVATIONER via `@reservationer()` (L8). Varje main-merge som rör RESERVATIONER.json kräver `node sites-admin/build.mjs` innan push, annars faller `build --check` i klienttester/Kontrakt.
