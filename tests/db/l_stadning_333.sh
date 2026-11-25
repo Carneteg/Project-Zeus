@@ -191,6 +191,7 @@ lage353() {
 FORE353=$(lage353)
 prov353
 $Q -d "$DB" -f "$DIR/byggplan_jsonblock_353.sql"
+$Q -d "$DB" -f "$DIR/byggplan_baslinje_kedja.sql"
 prov353
 $Q -1 -d "$DB" -f "$A353"
 test "$(lage353)" = "$FORE353" || fel '353:s återställning gav inte före-läget'
