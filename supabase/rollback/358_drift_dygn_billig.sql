@@ -18,7 +18,7 @@ begin
     raise exception 'zeus_spärr: återställningen av 358: okänd källa för vyn public.zeus_drift_dygn (md5 %); ingenting ändrat', v;
   end if;
   if to_regprocedure('public.zeus_selftest_drift_dygn_358()') is not null
-     and md5(pg_get_functiondef(to_regprocedure('public.zeus_selftest_drift_dygn_358()'))) is distinct from 'ef90e748f85a5cdc2044d8b7071ee351' then
+     and md5(pg_get_functiondef(to_regprocedure('public.zeus_selftest_drift_dygn_358()'))) is distinct from 'aa11d3a4df98b1ed92fd15605bf8359f' then
     raise exception 'zeus_spärr: återställningen av 358: okänd källa för public.zeus_selftest_drift_dygn_358(); ingenting ändrat';
   end if;
 end $kalla358r$;

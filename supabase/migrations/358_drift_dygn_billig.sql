@@ -33,13 +33,16 @@
 --   Kontraktet contracts/views/zeus_drift_dygn.row.schema.json (kolumnerna) är oförändrat.
 -- Ersätter (md5 av pg_get_viewdef i en PG16-kedja i driftens ordning; driftens md5 läses med kontroll-SELECT före drift-ja):
 --   zeus_drift_dygn (vy)   a935f0772af2b4a24e3b74bd19269193 -> cac4d62ead0effba6438a8a1c0dff9d4
--- Nytt: zeus_selftest_drift_dygn_358() ef90e748f85a5cdc2044d8b7071ee351 (5 delar). Ägare, ACL (PG16 utan och PG17 med MAINTAIN, m) och
+-- Nytt: zeus_selftest_drift_dygn_358() aa11d3a4df98b1ed92fd15605bf8359f (5 delar). Ägare, ACL (PG16 utan och PG17 med MAINTAIN, m) och
 --   security_invoker är oförändrade (create or replace view behåller dem; kontrolleras före och efter). Vyn har ingen
 --   kommentar, varken förut eller efter. Inga tabeller, rader, index eller rättigheter ändras.
--- Självtest: select * from zeus_selftest_drift_dygn_358(); (1) fönstret är 60 dagar, (2) samma rader som 218:s definition
---   (alla dagar och kolumner, i sessionens tidszon och i en annan), (3) läsarna: zeus_dygn_i_rad och zeus_audit:s tre dygn som
---   med 218:s rader, (4) planen: dagarna räknas till högst 92 rader (218: 1000), zeus_vaxel_log läses högst en gång per arbetsyta och
---   den beräknade kostnaden är lägre än 218:s, (5) ägare, security_invoker och rättigheter.
+-- Likheten med 218: vid införandet (block 2) jämförs vyn med 218:s definition på driftens data i en sats (EXCEPT ALL åt båda
+--   hållen); skiljer sig en rad stoppas 358 innan något ändras. 218:s dyra fråga körs alltså en gång, aldrig i nattpasset.
+-- Självtest (billiga invarianter, varje jämförelse i en sats): select * from zeus_selftest_drift_dygn_358(); (1) fönstret
+--   är 60 dagar med 218:s kolumner, (2) fönstrets första dag och idag som räknat direkt ur tabellerna med 218:s villkor,
+--   (3) zeus_dygn_i_rad som formeln på vyns rader och zeus_audit:s rad, (4) planen: dagarna räknas till högst 92 rader
+--   (218: 1000), zeus_vaxel_log läses högst en gång per arbetsyta och den beräknade kostnaden (EXPLAIN) är lägre än 218:s,
+--   (5) ägare, security_invoker och rättigheter.
 -- Prov: tests/db/drift_dygn_358.sh (i tests/db/selftest.sh). Återställning: supabase/rollback/358_drift_dygn_billig.sql (218:s
 --   vy ordagrant, självtestet bort).
 -- Driftordning: kräver 218 och 283 (i drift). Ändrar inget som en annan migration väntar på.
@@ -71,16 +74,75 @@ begin
     raise exception 'zeus_spärr: 358: oväntade kolumner i public.zeus_drift_dygn; ingenting ändrat';
   end if;
   if to_regprocedure('public.zeus_selftest_drift_dygn_358()') is not null
-     and md5(pg_get_functiondef(to_regprocedure('public.zeus_selftest_drift_dygn_358()'))) is distinct from 'ef90e748f85a5cdc2044d8b7071ee351' then
+     and md5(pg_get_functiondef(to_regprocedure('public.zeus_selftest_drift_dygn_358()'))) is distinct from 'aa11d3a4df98b1ed92fd15605bf8359f' then
     raise exception 'zeus_spärr: 358: okänd källa för public.zeus_selftest_drift_dygn_358(); ingenting ändrat';
   end if;
 end $kalla358$;
 
--- ================================================================ 2. vyn
--- Ägare, ACL och security_invoker läses före och efter ersättningen i samma block och ska vara desamma.
+-- ================================================================ 2. vyn, och likheten med 218 en gång vid införandet
+-- Ägare, ACL och security_invoker läses före och efter ersättningen i samma block och ska vara desamma. Efter ersättningen
+-- jämförs vyn med 218:s definition i EN sats (samma ögonblicksbild för båda sidor, EXCEPT ALL åt båda hållen) på driftens
+-- egna data; skiljer en rad sig stoppas 358 och ingenting ändras. Det är den enda gången 218:s dyra fråga körs: nattens
+-- självtest prövar billiga invarianter (del 1–5 nedan).
 do $vy358$
 declare
   fore text;
+  gammal constant text := $gammal218$
+with dagar as (
+  select d::date as dag
+    from generate_series(((now() at time zone 'Europe/Stockholm')::date - 59)::timestamptz,
+                         ((now() at time zone 'Europe/Stockholm')::date)::timestamptz, interval '1 day') d
+), st as (
+  select (kord_at at time zone 'Europe/Stockholm')::date as dag, bool_and(ok = totalt) as ok
+    from zeus_selftest_logg group by 1
+), puls as (
+  select (timme at time zone 'Europe/Stockholm')::date as dag, count(distinct timme) as timmar
+    from zeus_exekverare_puls group by 1
+), vax as (
+  select (l.created_at at time zone 'Europe/Stockholm')::date as dag,
+         count(*) filter (where l.status = 'klar') as klara,
+         count(*) filter (where l.status = 'fel') as fel
+    from zeus_vaxel_log l join zeus_workspaces w on w.id = l.workspace_id and w.slug = 'zeus'
+   group by 1
+), budget as (
+  select d.dag, bool_and(coalesce(s.kostnad, 0) <= w.monthly_budget_sek) as ok
+    from dagar d cross join zeus_workspaces w
+    left join lateral (
+      select sum(l.kostnad_sek) as kostnad from zeus_vaxel_log l
+       where l.workspace_id = w.id
+         and (l.created_at at time zone 'Europe/Stockholm')::date >= date_trunc('month', d.dag)::date
+         and (l.created_at at time zone 'Europe/Stockholm')::date <= d.dag) s on true
+   group by d.dag
+), felko as (
+  select (felko_at at time zone 'Europe/Stockholm')::date as dag, count(*) as n
+    from agent_tasks where felko_at is not null group by 1
+), ex as (
+  select e.dag, e.lage from zeus_exekverare_dygn_lage((select fran from zeus_exekverare_matt)) e
+), kontroll as (
+  select d.dag,
+         coalesce(st.ok, false) as sjalvtester_ok,
+         case when ex.lage is not null then ex.lage <> 'fel'
+              else coalesce(puls.timmar, 0) >= case when d.dag = (now() at time zone 'Europe/Stockholm')::date
+                                                    then extract(hour from now() at time zone 'Europe/Stockholm')
+                                                    else 24 end end as exekverare_ok,
+         coalesce(vax.klara, 0) >= 1
+           and coalesce(vax.fel, 0)::numeric / greatest(coalesce(vax.klara, 0) + coalesce(vax.fel, 0), 1) < 0.05 as vaxel_ok,
+         budget.ok as budget_ok,
+         coalesce(felko.n, 0) = 0 as felko_ok,
+         ex.lage as exekverare_lage
+    from dagar d
+    left join st on st.dag = d.dag
+    left join puls on puls.dag = d.dag
+    left join vax on vax.dag = d.dag
+    left join budget on budget.dag = d.dag
+    left join felko on felko.dag = d.dag
+    left join ex on ex.dag = d.dag
+)
+select dag, sjalvtester_ok, exekverare_ok, vaxel_ok, budget_ok, felko_ok,
+       sjalvtester_ok and exekverare_ok and vaxel_ok and coalesce(budget_ok, false) and felko_ok as stabil,
+       exekverare_lage
+  from kontroll$gammal218$;
+  n bigint;
 begin
   select pg_get_userbyid(c.relowner) || ' ' || c.relacl::text || ' ' || c.reloptions::text into fore
     from pg_class c where c.oid = 'public.zeus_drift_dygn'::regclass;
@@ -162,19 +224,26 @@ $sql358$;
         from pg_class c where c.oid = 'public.zeus_drift_dygn'::regclass) is distinct from fore then
     raise exception 'zeus_spärr: 358: ägare, ACL eller security_invoker för zeus_drift_dygn ändrades';
   end if;
+  execute 'select (select count(*) from ((select * from public.zeus_drift_dygn) except all (' || gammal || ')) x)'
+       || ' + (select count(*) from ((' || gammal || ') except all (select * from public.zeus_drift_dygn)) y)' into n;
+  if n <> 0 then
+    raise exception 'zeus_spärr: 358: vyn skiljer sig från 218:s definition i % rader; ingenting ändrat', n;
+  end if;
   if md5(pg_get_viewdef('public.zeus_drift_dygn'::regclass)) is distinct from 'cac4d62ead0effba6438a8a1c0dff9d4' then
     raise exception 'zeus_spärr: 358: vyn fick inte den väntade källan (md5 %)', md5(pg_get_viewdef('public.zeus_drift_dygn'::regclass));
   end if;
 end $vy358$;
 
 -- ================================================================ 3. 358:s självtest (nytt)
+-- Billiga invarianter, utan 218:s dyra fråga (den körs en gång, vid införandet, i block 2). Varje jämförelse görs i en sats,
+-- så att vyn och tabellerna läses i samma ögonblicksbild.
 CREATE OR REPLACE FUNCTION public.zeus_selftest_drift_dygn_358()
  RETURNS TABLE(test text, ok boolean, detalj text)
  LANGUAGE plpgsql
  SET search_path TO 'public'
 AS $function$
 declare
-  -- 218:s definition av vyn, ordagrant (som jämförelse; samma text som återställningen lägger tillbaka).
+  -- 218:s definition, bara för EXPLAIN (del 4; frågan körs aldrig här).
   gammal constant text := $gammal218$
 with dagar as (
   select d::date as dag
@@ -230,100 +299,119 @@ select dag, sjalvtester_ok, exekverare_ok, vaxel_ok, budget_ok, felko_ok,
        sjalvtester_ok and exekverare_ok and vaxel_ok and coalesce(budget_ok, false) and felko_ok as stabil,
        exekverare_lage
   from kontroll$gammal218$;
-  ny constant text := 'select dag, sjalvtester_ok, exekverare_ok, vaxel_ok, budget_ok, felko_ok, stabil, exekverare_lage from public.zeus_drift_dygn';
   msg text;
-  tz text := current_setting('timezone');
-  zon text;
   idag date := (now() at time zone 'Europe/Stockholm')::date;
-  a text[];
-  b text[];
-  n int;
-  i_rad_g int;
+  n bigint;
+  m bigint;
+  i_rad_v int;
+  i_rad_f int;
   plan jsonb;
   k_ny numeric;
   k_gammal numeric;
   rader numeric;
   varv numeric;
   ytor int;
+  fel_dag text;
 begin
-  -- 1. Fönstret: 60 dagar, idag och 59 bakåt (svensk tid), varje dag en gång.
+  -- 1. Fönstret och kolumnerna: 60 rader, idag och 59 bakåt (svensk tid), varje dag en gång; 218:s kolumner i 218:s ordning.
   msg := null;
   begin
-    execute 'select count(*), count(distinct dag) filter (where dag between $1 - 59 and $1) from (' || ny || ') v' into n, ytor using idag;
-    if n <> 60 or ytor <> 60 then
-      msg := format('vyn gav %s rader, %s olika dagar i fönstret (väntat 60 och 60)', n, ytor);
+    select count(*), count(distinct v.dag) filter (where v.dag between idag - 59 and idag) into n, m from public.zeus_drift_dygn v;
+    if n <> 60 or m <> 60 then
+      msg := format('vyn gav %s rader, %s olika dagar i fönstret (väntat 60 och 60)', n, m);
+    elsif (select string_agg(a.attname || ' ' || format_type(a.atttypid, a.atttypmod), ', ' order by a.attnum) from pg_attribute a
+            where a.attrelid = 'public.zeus_drift_dygn'::regclass and a.attnum > 0 and not a.attisdropped)
+          is distinct from 'dag date, sjalvtester_ok boolean, exekverare_ok boolean, vaxel_ok boolean, budget_ok boolean, felko_ok boolean, stabil boolean, exekverare_lage text' then
+      msg := 'vyns kolumner är inte 218:s';
     end if;
   exception when others then msg := sqlerrm;
   end;
-  test := '1. fönstret är 60 dagar (idag och 59 bakåt, svensk tid), varje dag en gång';
+  test := '1. fönstret är 60 dagar (idag och 59 bakåt, svensk tid), varje dag en gång, med 218:s kolumner';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
-  -- 2. Samma rader som 218:s definition, i sessionens tidszon och i en annan (UTC+14).
+  -- 2. Gränsdagarna (fönstrets första dag och idag) räknade direkt ur tabellerna med 218:s villkor, i samma sats som vyn:
+  --    självtester, exekveraren (läget eller pulsen), växeln (arbetsytan zeus), budgeten (varje arbetsyta från månadens
+  --    början till och med dagen), felkön och stabil. Fönstrets första dag prövar fönstrets nedre gränser och månadsstarten,
+  --    idag den löpande summan över månadsskiftena i fönstret.
   msg := null;
   begin
-    foreach zon in array array[tz, 'Pacific/Kiritimati'] loop
-      perform set_config('timezone', zon, true);
-      execute 'select coalesce(array_agg(v::text order by v.dag), ''{}'') from (' || ny || ') v' into a;
-      if zon = tz then
-        -- 218:s rader i sessionens tidszon sparas för del 3, så att 218:s dyra fråga körs två gånger i stället för fem.
-        if to_regclass('pg_temp.zeus_358_gammal') is not null then
-          execute 'drop table pg_temp.zeus_358_gammal';
-        end if;
-        execute 'create temp table zeus_358_gammal on commit drop as ' || gammal;
-        b := (select coalesce(array_agg(v::text order by v.dag), '{}') from pg_temp.zeus_358_gammal v);
-      else
-        execute 'select coalesce(array_agg(v::text order by v.dag), ''{}'') from (' || gammal || ') v' into b;
-      end if;
-      if a is distinct from b then
-        msg := format('tidszon %s: %s rader skiljer sig från 218:s (första: %s mot %s)', zon,
-                      (select count(*) from unnest(a) with ordinality x(r, o) where x.r is distinct from b[x.o]) + abs(cardinality(a) - cardinality(b)),
-                      (select x.r from unnest(a) with ordinality x(r, o) where x.r is distinct from b[x.o] order by o limit 1),
-                      (select y.r from unnest(b) with ordinality y(r, o) where y.r is distinct from a[y.o] order by o limit 1));
-        exit;
-      end if;
-    end loop;
-    perform set_config('timezone', tz, true);
-  exception when others then msg := sqlerrm; perform set_config('timezone', tz, true);
-  end;
-  test := '2. samma rader som 218:s definition (alla 60 dagar och kolumner), i sessionens tidszon och i UTC+14';
-  ok := msg is null; detalj := coalesce(msg, format('ok (%s rader)', cardinality(a))); return next;
-
-  -- 3. Läsarna: zeus_dygn_i_rad räknar som med 218:s rader, och zeus_audit läser de tre senaste dygnen som förut.
-  msg := null;
-  begin
-    i_rad_g := coalesce((select count(*) from pg_temp.zeus_358_gammal d
-                          where d.dag > coalesce((select max(x.dag) from pg_temp.zeus_358_gammal x where not x.stabil and x.dag < idag), '1900-01-01'::date)
-                            and d.stabil), 0)::int;
-    if zeus_dygn_i_rad() is distinct from i_rad_g then
-      msg := format('zeus_dygn_i_rad() ger %s, med 218:s rader %s', zeus_dygn_i_rad(), i_rad_g);
-    else
-      execute 'select array_agg(v::text order by v.dag desc) from (select dag, sjalvtester_ok, exekverare_ok, vaxel_ok, budget_ok, felko_ok, stabil from ('
-              || ny || ') x order by dag desc limit 3) v' into a;
-      b := (select array_agg(v::text order by v.dag desc) from (select dag, sjalvtester_ok, exekverare_ok, vaxel_ok, budget_ok, felko_ok, stabil
-                                                                 from pg_temp.zeus_358_gammal x order by dag desc limit 3) v);
-      if a is distinct from b then
-        msg := 'zeus_audit:s tre senaste dygn skiljer sig från 218:s';
-      elsif not exists (select 1 from zeus_audit) then
-        msg := 'zeus_audit ger inga rader';
-      end if;
+    with dd as (
+      select d.dag, d.dag::timestamp at time zone 'Europe/Stockholm' as fran_ts,
+             (d.dag + 1)::timestamp at time zone 'Europe/Stockholm' as till_ts,
+             date_trunc('month', d.dag::timestamp) at time zone 'Europe/Stockholm' as manad_ts
+        from (values (idag - 59), (idag)) d(dag)
+    ), r as (
+      select dd.dag,
+             coalesce((select bool_and(s.ok = s.totalt) from zeus_selftest_logg s
+                        where s.kord_at >= dd.fran_ts and s.kord_at < dd.till_ts), false) as sjalvtester_ok,
+             (select e.lage from zeus_exekverare_dygn_lage((select fran from zeus_exekverare_matt)) e where e.dag = dd.dag) as lage,
+             (select count(distinct p.timme) from zeus_exekverare_puls p where p.timme >= dd.fran_ts and p.timme < dd.till_ts) as timmar,
+             (select count(*) filter (where l.status = 'klar') from zeus_vaxel_log l join zeus_workspaces w on w.id = l.workspace_id and w.slug = 'zeus'
+               where l.created_at >= dd.fran_ts and l.created_at < dd.till_ts) as klara,
+             (select count(*) filter (where l.status = 'fel') from zeus_vaxel_log l join zeus_workspaces w on w.id = l.workspace_id and w.slug = 'zeus'
+               where l.created_at >= dd.fran_ts and l.created_at < dd.till_ts) as fel,
+             (select bool_and(coalesce((select sum(l.kostnad_sek) from zeus_vaxel_log l
+                                         where l.workspace_id = w.id and l.created_at >= dd.manad_ts and l.created_at < dd.till_ts), 0)
+                              <= w.monthly_budget_sek) from zeus_workspaces w) as budget_ok,
+             (select count(*) from agent_tasks t where t.felko_at >= dd.fran_ts and t.felko_at < dd.till_ts) as felko
+        from dd
+    ), f as (
+      select r.dag, r.sjalvtester_ok,
+             case when r.lage is not null then r.lage <> 'fel'
+                  else r.timmar >= case when r.dag = (now() at time zone 'Europe/Stockholm')::date
+                                        then extract(hour from now() at time zone 'Europe/Stockholm') else 24 end end as exekverare_ok,
+             r.klara >= 1 and r.fel::numeric / greatest(r.klara + r.fel, 1) < 0.05 as vaxel_ok,
+             r.budget_ok, r.felko = 0 as felko_ok, r.lage
+        from r
+    )
+    select count(*), string_agg(f.dag::text || ' vyn ' || row(v.sjalvtester_ok, v.exekverare_ok, v.vaxel_ok, v.budget_ok, v.felko_ok, v.stabil, v.exekverare_lage)::text
+                                || ' tabellerna ' || row(f.sjalvtester_ok, f.exekverare_ok, f.vaxel_ok, f.budget_ok, f.felko_ok,
+                                                         f.sjalvtester_ok and f.exekverare_ok and f.vaxel_ok and coalesce(f.budget_ok, false) and f.felko_ok, f.lage)::text, '; ')
+      into n, fel_dag
+      from f left join public.zeus_drift_dygn v on v.dag = f.dag
+     where row(v.sjalvtester_ok, v.exekverare_ok, v.vaxel_ok, v.budget_ok, v.felko_ok, v.stabil, v.exekverare_lage)
+           is distinct from row(f.sjalvtester_ok, f.exekverare_ok, f.vaxel_ok, f.budget_ok, f.felko_ok,
+                                f.sjalvtester_ok and f.exekverare_ok and f.vaxel_ok and coalesce(f.budget_ok, false) and f.felko_ok, f.lage);
+    if n <> 0 then
+      msg := 'vyn och tabellerna skiljer sig: ' || fel_dag;
     end if;
   exception when others then msg := sqlerrm;
   end;
-  test := '3. läsarna: zeus_dygn_i_rad och zeus_audit:s tre senaste dygn som med 218:s definition';
-  ok := msg is null; detalj := coalesce(msg, format('ok (dygn i rad %s)', i_rad_g)); return next;
+  test := '2. fönstrets första dag och idag: vyn som räknat direkt ur tabellerna med 218:s villkor (alla kolumner)';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+  -- 3. Läsarna: zeus_dygn_i_rad svarar som formeln på vyns rader (formeln kopierad ur 043:s zeus_dygn_i_rad,
+  --    supabase/migrations/043_publicering_grind0.sql rad 181–190; ändras den funktionen ska den här delen följa med), i samma
+  --    sats; zeus_audit har sin rad om stabil drift.
+  msg := null;
+  begin
+    select zeus_dygn_i_rad(),
+           coalesce((select count(*) from public.zeus_drift_dygn d
+                      where d.dag > coalesce((select max(x.dag) from public.zeus_drift_dygn x where not x.stabil and x.dag < idag), '1900-01-01'::date)
+                        and d.stabil), 0)::int
+      into i_rad_f, i_rad_v;
+    if i_rad_f is distinct from i_rad_v then
+      msg := format('zeus_dygn_i_rad() ger %s, formeln på vyns rader %s', i_rad_f, i_rad_v);
+    elsif not exists (select 1 from zeus_audit where kalla = 'zeus_drift_dygn') then
+      msg := 'zeus_audit har ingen rad om stabil drift';
+    end if;
+  exception when others then msg := sqlerrm;
+  end;
+  test := '3. läsarna: zeus_dygn_i_rad som formeln på vyns rader, zeus_audit har sin rad';
+  ok := msg is null; detalj := coalesce(msg, format('ok (dygn i rad %s)', i_rad_v)); return next;
 
   -- 4. Planen: dagarna räknas till högst 92 rader (fönstrets 60 och budgetens dagar från månadens början, högst 92; 218:s
   --    generate_series räknades till 1000), zeus_vaxel_log läses högst en gång per arbetsyta (218: en gång per dag och
-  --    arbetsyta plus en), och den beräknade kostnaden är lägre än 218:s.
+  --    arbetsyta plus en; en parallell plan ger arbetare + 1), och den beräknade kostnaden är lägre än 218:s (bara EXPLAIN).
   msg := null;
   begin
-    execute 'explain (format json) ' || ny into plan;
+    execute 'explain (format json) select * from public.zeus_drift_dygn' into plan;
     k_ny := (plan -> 0 -> 'Plan' ->> 'Total Cost')::numeric;
     rader := (select max((x ->> 'Plan Rows')::numeric) from jsonb_path_query(plan, 'strict $.**') x
                where jsonb_typeof(x) = 'object' and x ->> 'Function Name' = 'generate_series');
     execute 'explain (format json) ' || gammal into plan;
     k_gammal := (plan -> 0 -> 'Plan' ->> 'Total Cost')::numeric;
-    execute 'explain (analyze, costs off, timing off, summary off, format json) ' || ny into plan;
+    execute 'explain (analyze, costs off, timing off, summary off, format json) select * from public.zeus_drift_dygn' into plan;
     varv := (select coalesce(sum((x ->> 'Actual Loops')::numeric), 0) from jsonb_path_query(plan, 'strict $.**') x
               where jsonb_typeof(x) = 'object' and x ->> 'Relation Name' = 'zeus_vaxel_log');
     ytor := (select count(*) from zeus_workspaces);

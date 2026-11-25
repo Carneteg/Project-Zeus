@@ -9,11 +9,12 @@
 # 2. Driftlika data (som superuser, triggrar av: arbetsytor, zeus_vaxel_log, zeus_selftest_logg, agent_tasks,
 #    zeus_exekverare_puls och dygnsloggen) med rader precis på gränserna (fönstrets första dag, dess månadsstart, nästa
 #    månadsskifte, midnatt svensk tid). 218:s rader, läsarnas svar och EXPLAIN-kostnaden sparas före.
-# 3. Stopp innan något ändras: okänd källa för vyn, ändrad ACL, security_invoker av, en annan kolumnlista och en annan källa
-#    för självtestet.
+# 3. Stopp innan något ändras: okänd källa för vyn, ändrad ACL, security_invoker av, en annan källa för självtestet, en
+#    saknad läsare, och en vy som skiljer sig från 218:s (migrationens likhetskontroll vid införandet, EXCEPT ALL i en sats).
 # 4. Torrkörningens mönster (begin, filen, självtestet två gånger, rollback): 5/5 två gånger, ingenting kvar.
 # 5. 358 två gånger: samma avtryck; bara vyn och det nya självtestet ändras; ägare, ACL och security_invoker som förut;
-#    självtestet 5/5; samma rader som 218:s (i sessionens tidszon, i UTC och i UTC+14), samma svar från zeus_dygn_i_rad,
+#    självtestet 5/5 (billiga invarianter, utan 218:s fråga); samma rader som 218:s (i sessionens tidszon, i UTC och i UTC+14),
+#    samma svar från zeus_dygn_i_rad,
 #    zeus_leveransrapport och zeus_audit; de andra självtesterna som läser vyn är gröna; EXPLAIN före och efter.
 # 6. Mutationer: varje borttagen del av rättningen (fönstret, månadens löpande summa, gränserna för zeus_vaxel_log,
 #    zeus_selftest_logg, agent_tasks och zeus_exekverare_puls, arbetsytan zeus, den gamla generate_series, den gamla
@@ -214,12 +215,23 @@ stopp "create function zeus_selftest_drift_dygn_358() returns table(test text, o
   'zeus_spärr: 358: okänd källa för public.zeus_selftest_drift_dygn_358()'
 stopp "drop function zeus_dygn_i_rad() cascade;" \
   'zeus_spärr: 358 kräver 218 och 283'
+# Migrationens likhetskontroll: en 358 vars vy saknar fönstrets första dag stoppas på jämförelsen med 218:s definition.
+python3 - "$M358" "$TMP/m358_59.sql" <<'PY'
+import sys
+t = open(sys.argv[1], encoding='utf-8').read()
+assert t.count('generate_series(0, 59) i(n)') == 1
+open(sys.argv[2], 'w', encoding='utf-8').write(t.replace('generate_series(0, 59) i(n)', 'generate_series(1, 59) i(n)'))
+PY
+if ut=$( { printf 'begin;\n'; cat "$TMP/m358_59.sql"; printf '\nrollback;\n'; } | $Q -d "$DB" 2>&1); then
+  fel '358 med en annan vy gick igenom likhetskontrollen'
+fi
+case "$ut" in *'zeus_spärr: 358: vyn skiljer sig från 218:s definition i 1 rader'*) ;; *) fel "358 med en annan vy stoppade av annat skäl: $ut" ;; esac
 test "$(avtryck "$DB")" = "$FORE" || fel 'något ändrades trots stoppen'
 # PG17 (drift): ACL med MAINTAIN (m) godtas; en annan ACL inte.
 if $Q -At -d "$DB" -c "select 1 from pg_settings where name = 'server_version_num' and setting::int >= 170000" | grep -q 1; then
   echo '358 OK: (PG17: ACL-formen med m prövas av driftens kontroll-SELECT)'
 fi
-echo '358 OK: stopp vid okänd källa för vyn, ändrad ACL (anon läser, authenticated läser inte), security_invoker av, ett okänt nytt självtest och en saknad läsare, innan något ändras'
+echo '358 OK: stopp vid okänd källa för vyn, ändrad ACL (anon läser, authenticated läser inte), security_invoker av, ett okänt nytt självtest, en saknad läsare och en vy som skiljer sig från 218:s (likhetskontrollen vid införandet), innan något ändras'
 
 # ---------------------------------------------------------------- 4. torrkörningens mönster
 t=$( { printf 'begin;\n'; cat "$M358"
@@ -299,7 +311,7 @@ else
 fi
 mut 'zeus_selftest_logg utan raden precis vid midnatt' \
   "$(vy_med 's.kord_at >= (select g.fran_ts from grans g)' 's.kord_at > (select g.fran_ts from grans g)')" '2'
-mut 'växeln räknar alla arbetsytor (inte bara zeus)' "$(vy_med " and w.slug = 'zeus'" '')" '2'
+mut 'växeln räknar alla arbetsytor (inte bara zeus)' "$(vy_med " and w.slug = 'zeus'" '')" '1'
 mut 'dagarna ur 218:s generate_series (1000 rader i planen)' \
   "$(vy_med 'select g.fran + i.n as dag from grans g cross join generate_series(0, 59) i(n)' "select d::date as dag from generate_series(((now() at time zone 'Europe/Stockholm')::date - 59)::timestamptz, ((now() at time zone 'Europe/Stockholm')::date)::timestamptz, interval '1 day') d")" '4'
 mut 'budgeten som i 218 (zeus_vaxel_log en gång per dag och arbetsyta)' "$(vy_med "), budget as (
