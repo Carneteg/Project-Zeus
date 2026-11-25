@@ -47,6 +47,13 @@
 | 09:12 | "1046, hur skulle det se ut?" följt av 09:25 "1046 med inbäddning" | Cursors #1046 får bädda in uppdragens synliga fält ur `RESERVATIONER.json` i Kommandobryggans sida (fliken Roadmap). Texten blir läsbar för den som laddar sidan; varje senare ändring i RESERVATIONER kräver ombyggd v3. | – |
 | 09:25 | "ja 356 d4659304, 1049 du mergar" | Drift-ja för 356 (nekad plan blir omförsök eller ärende), bundet till SQL sha256 d4659304… och återställningen f1ee3869… (DRIFT_JA.json). Ersätter "1049 Ja" (83a77a32). Claude mergar #1049 vid grön CI och driftsätter. | – |
 
+## 2026-11-25: fliken Väntar på dig
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 08:20 CET | "Ja väntar fliken" (svar på frågan om fliken; önskan i samma chatt: "jag önskar att i zeus så stod en flik där saker och ting väntar på beslut från mig, då glömmer jag itne det") | Byggja för en flik "Väntar på dig" i Kommandobryggan v3 (gren `claude/vantar-pa-dig`, uppdragsraden `vantar-pa-dig-20261125` i [`RESERVATIONER.json`](RESERVATIONER.json)): ett eget primärval i menyn med antal, som samlar det som väntar på Tobias ur befintliga källor (beslutskön, byggplaner i förslag, drift-ja, arbetsläget och ägarens ärenden), bara läsning och inga nya skrivvägar. Läst snävt: ja:t är byggmandat, inte merge-ja. `sites-admin/` är C-lista. | Merge av PR:en (C-listan), om han inte säger "NNN du mergar". |
+| cirka 18:10 CET | "1068 du mergar (Rekommenderas)" (val i Claudes frågeformulär: vem mergar #1068, som ändrar behörighetskontraktet contracts/sites-access.json på C-listan) | Claude mergar #1068 efter fristående GODKÄNN på exakt head och grön CI. Gäller bara #1068. | – |
+
 ## 2026-11-25: Qodo bort helt
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
