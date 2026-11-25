@@ -45,7 +45,39 @@ function cellBudgetText(c,celler){
 }
 const lasHandelser=(n=15)=>lasVy('zeus_handelselogg',V3_SCHEMAS.handelse,q=>q.order('tid',{ascending:false}).limit(n));
 const lasRoadmap=()=>lasVy('zeus_roadmap',V3_SCHEMAS.roadmap,q=>q.order('ordning').limit(500));
-const lasAudit=()=>lasVy('zeus_audit',V3_SCHEMAS.audit,q=>q.limit(200));
+// zeus_audit är dyr att läsa (2026-11-25: över 5 s per läsning, databasen på ~96 % CPU, de flesta 5xx-svaren
+// under dygnet). Tobias: "ja glesare läsning". Vyn läses därför högst en gång per AUDIT_CACHE_MS per flik:
+// Hem, Roadmap och Karta delar samma läsning, och anrop medan en läsning pågår väntar in den i stället för att
+// starta en ny. Vid fel visas senast lästa data, och nästa försök görs först AUDIT_CACHE_MS efter felet.
+// Ingen vy har en läs om-knapp; en tvingad läsning (lasAuditKalla) får bara kopplas till ett uttryckligt klick.
+// En läsning som inte svarat på AUDIT_TIDSGRANS_MS räknas som fel, så att en hängande läsning släpps.
+const AUDIT_CACHE_MS=600000,AUDIT_TIDSGRANS_MS=20000;
+const AUDIT_CACHE={data:null,fel:null,tid:0,pagar:null};
+function lasAuditKalla(){
+ const c=AUDIT_CACHE;
+ if(c.pagar)return c.pagar;
+ c.tid=Date.now();
+ let timer;
+ const grans=new Promise((_,nej)=>{timer=setTimeout(()=>nej(new Error('zeus_audit: tidsgräns')),AUDIT_TIDSGRANS_MS);});
+ const las=lasVy('zeus_audit',V3_SCHEMAS.audit,q=>q.limit(200));
+ las.then(()=>clearTimeout(timer),()=>clearTimeout(timer));
+ const p=Promise.race([las,grans]).then(
+  d=>{c.data=d;c.fel=null;c.tid=Date.now();return d.slice();},
+  e=>{c.fel=e;c.tid=Date.now();if(c.data)return c.data.slice();throw e;});
+ c.pagar=p;
+ const klar=()=>{if(c.pagar===p)c.pagar=null;};
+ p.then(klar,klar);
+ return p;
+}
+function lasAudit(){
+ const c=AUDIT_CACHE;
+ if(c.pagar)return c.pagar;
+ if(c.tid&&Date.now()-c.tid<AUDIT_CACHE_MS){
+  if(c.data)return Promise.resolve(c.data.slice());
+  return Promise.reject(c.fel||new Error('zeus_audit: kunde inte läsas'));
+ }
+ return lasAuditKalla();
+}
 // Ägarbesluten i kön med typ, status, projekt och texterna vid_ja/vid_nej (zeus_agarbeslut, bara dessa kolumner).
 // Kan de inte läsas ges en tom lista: kortet visar då inga förklaringar och ingen stanna-knapp.
 // lasAgarbeslutRaderFel säger också om läsningen misslyckades (fel), för Beslutskön som då spärrar Ja.

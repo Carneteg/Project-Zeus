@@ -67,7 +67,7 @@ function setup(data, { svar = {}, fel = {} } = {}) {
     from: fraga,
     rpc: async (n, a) => { rpc.push([n, a]); if (n === 'board_ladder_status') return { data: [], error: null }; return svar[n] ? svar[n](a) : { data: null, error: { message: 'nej' } }; },
   };
-  const ctx = { createClient: () => sb, confirm: () => ja, crypto: { randomUUID: () => U(77) }, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
+  const ctx = { createClient: () => sb, confirm: () => ja, crypto: { randomUUID: () => U(77) }, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, clearTimeout() {}, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
   vm.runInContext(kod + ';this.vyHem=vyHem;this.vyBeslut=vyBeslut;this.hemBestall=hemBestall;this.hemLoggaTid=hemLoggaTid;this.levGodkannande=levGodkannande;this.utvAtgard=utvAtgard;this.utvFormular=utvFormular;this.levData=()=>levData;this.hemHanderNu=hemHanderNu;', ctx);
   return { ctx, nod, rpc, skriv, setJa: (v) => { ja = v; } };
