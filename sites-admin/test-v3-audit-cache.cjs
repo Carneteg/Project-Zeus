@@ -27,9 +27,10 @@ function setup({ rutt = 'hem' } = {}) {
     return noder.get(id);
   };
   // Databasen: 'ok' eller '522' för zeus_audit; övriga källor svarar alltid med en tom lista.
-  const db = { audit: 'ok', auditRader: AUDIT };
+  const db = { audit: 'ok', auditRader: AUDIT, hangande: [] };
   const kedja = (t) => {
     const svar = () => {
+      if (t === 'zeus_audit' && db.audit === 'hang') return new Promise((r) => db.hangande.push(r));
       const fel = t === 'zeus_audit' && db.audit === '522';
       return sb.rest.fetch('https://db.test/rest/v1/' + t, { status: fel ? 522 : 200 })
         .then((r) => (r.status >= 400 ? { data: null, error: { message: String(r.status) }, status: r.status }
@@ -155,7 +156,42 @@ function setup({ rutt = 'hem' } = {}) {
     assert.equal(s.audit().length, 2);
   }
 
-  // ---- 5. Inget annat ställe läser zeus_audit förbi lasAudit ----
+  // ---- 5. En läsning som aldrig svarar släpps efter 20 s: gammal data, och nästa försök först efter 10 min ----
+  {
+    const s = setup({ rutt: 'beslut' });
+    await s.flush();
+    assert.equal((await s.ctx.lasAudit()).length, 1, 'första läsningen lyckas');
+    await s.kor(10 * MIN + 1000);
+    s.db.audit = 'hang';
+    let svar = null;
+    s.ctx.lasAudit().then((r) => { svar = r; }, (e) => { svar = e; });
+    const hangStart = s.nu();
+    await s.kor(19000);
+    assert.equal(svar, null, 'före tidsgränsen väntar anroparen');
+    assert.equal(s.db.hangande.length, 1, 'exakt en begäran hänger');
+    await s.kor(2000);
+    assert(Array.isArray(svar) && svar[0].rubrik === 'CI på main', 'efter 20 s ges senast lästa data');
+    const n = s.audit().length;
+    s.db.audit = 'ok';
+    await s.ctx.lasAudit();
+    assert.equal(s.audit().length, n, 'direkt efter tidsgränsen: ingen ny läsning');
+    await s.kor(hangStart + 20000 + 10 * MIN - 1 - s.nu());
+    await s.ctx.lasAudit();
+    assert.equal(s.audit().length, n, 'ingen ny läsning inom 10 min efter tidsgränsen');
+    await s.kor(2);
+    await s.ctx.lasAudit();
+    assert.equal(s.audit().length, n + 1, 'efter 10 min görs nästa försök');
+    // Utan tidigare data ges tidsgränsen vidare som fel.
+    const t = setup({ rutt: 'beslut' });
+    await t.flush();
+    t.db.audit = 'hang';
+    let fel = null;
+    t.ctx.lasAudit().catch((e) => { fel = e; });
+    await t.kor(21000);
+    assert(fel && /tidsgräns/.test(fel.message), 'utan data: felet zeus_audit: tidsgräns');
+  }
+
+  // ---- 6. Inget annat ställe läser zeus_audit förbi lasAudit ----
   {
     const src = path.join(__dirname, 'v3/src/js');
     for (const f of fs.readdirSync(src)) {

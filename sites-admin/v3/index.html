@@ -2007,13 +2007,18 @@ const lasRoadmap=()=>lasVy('zeus_roadmap',V3_SCHEMAS.roadmap,q=>q.order('ordning
 // Hem, Roadmap och Karta delar samma läsning, och anrop medan en läsning pågår väntar in den i stället för att
 // starta en ny. Vid fel visas senast lästa data, och nästa försök görs först AUDIT_CACHE_MS efter felet.
 // Ingen vy har en läs om-knapp; en tvingad läsning (lasAuditKalla) får bara kopplas till ett uttryckligt klick.
-const AUDIT_CACHE_MS=600000;
+// En läsning som inte svarat på AUDIT_TIDSGRANS_MS räknas som fel, så att en hängande läsning släpps.
+const AUDIT_CACHE_MS=600000,AUDIT_TIDSGRANS_MS=20000;
 const AUDIT_CACHE={data:null,fel:null,tid:0,pagar:null};
 function lasAuditKalla(){
  const c=AUDIT_CACHE;
  if(c.pagar)return c.pagar;
  c.tid=Date.now();
- const p=lasVy('zeus_audit',V3_SCHEMAS.audit,q=>q.limit(200)).then(
+ let timer;
+ const grans=new Promise((_,nej)=>{timer=setTimeout(()=>nej(new Error('zeus_audit: tidsgräns')),AUDIT_TIDSGRANS_MS);});
+ const las=lasVy('zeus_audit',V3_SCHEMAS.audit,q=>q.limit(200));
+ las.then(()=>clearTimeout(timer),()=>clearTimeout(timer));
+ const p=Promise.race([las,grans]).then(
   d=>{c.data=d;c.fel=null;c.tid=Date.now();return d.slice();},
   e=>{c.fel=e;c.tid=Date.now();if(c.data)return c.data.slice();throw e;});
  c.pagar=p;
