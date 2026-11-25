@@ -1631,9 +1631,9 @@
       "klart": "deno test supabase/functions/vaxel/ är grönt med prov för kvittering och avklingning, och efter publicering visar zeus_vaxel_log färre än 5 hopp med orsaken unacknowledged_recent_failure per dygn och felkön 0 fel \"409 ingen_modell\" under 24 timmar (SELECT).",
       "beroenden": "Inga. Kan börjas nu. Delade filer med #1059, vaxel-strukturerat-svar-20261124 och cursor-vaxel-hopporsak-20261125: ta in main efter #1059 om den hinner mergas först.",
       "kraver_tobias": "Nej för merge: supabase/functions/vaxel/ står inte på C-listan i AUTONOMI.md: merge enligt BK-A efter GODKÄNN och grön CI. Publicering av Växeln kräver Tobias. Regeln kommer från Tobias beslut 2026-11-13 (kommentaren i selection.ts): att kvittera eller låta felet klinga av ändrar hans regel, så ändringen läggs fram för honom med publiceringsfrågan.",
-      "lage": "PR öppnas: avklingning UNACKNOWLEDGED_HOLD_MS (1h) i selection.ts. Tobias 2026-11-13-regeln kvar inom hold; publicering kräver Tobias.",
+      "lage": "PR #1071 tip 7497d88c. Exact startad. Merge BK-A efter GODKÄNN+CI; publicering Tobias.",
       "gren": "cursor/vaxel-kvittering-ac0d",
-      "pr": null
+      "pr": 1071
     },
     {
       "id": "claude-baslinje-omprov-familj-20261125",

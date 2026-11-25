@@ -5,7 +5,7 @@ Avklingning av `unacknowledged_recent_failure` så mistral-small / gpt-6-luna in
 
 ## Gren / tip
 - Gren: `cursor/vaxel-kvittering-ac0d`
-- Tip: (uppdateras vid varje push)
+- Tip: `7497d88cd468edc8f8eb2ea45adad86c7564bbb5`
 
 ## Gjort
 - `UNACKNOWLEDGED_HOLD_MS` (1 h) i `selection.ts`: fel inom hold → block; efter hold → avklingning (UNVERIFIED eller äldre kvitto).
