@@ -193,6 +193,14 @@
       "status": "oppen"
     },
     {
+      "nummer": 354,
+      "agare": "claude",
+      "gren": "claude/mingle-baslinje-354",
+      "pr": null,
+      "syfte": "K2: Tobias tidigare ja räcker (Mingle fastnar på baslinjen trots ägarens ja, ägarbeslut 2026-11-24). Ett nytt baslinjeförsök en gång på det verkställda jat när 337:s ärende står i redo_for_omprov, utan ny ägarfråga; ägarsteg med icke-numeriska kraver rättas och det godkända sparas; felen listas och blir ärende hos Claude. Proceed (237) orörd. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "reserverad"
+    },
+    {
       "nummer": 355,
       "agare": "claude",
       "gren": "claude/sjalvtest-platstak-355",
@@ -1213,9 +1221,9 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "Köad 2026-11-24 av Claude (se AGARBESLUT 2026-11-24, Cursors kö och Växelns planlås). Rättat 2026-11-25: supabase/functions/vaxel/ står inte på C-listan i AUTONOMI.md; merge enligt BK-A efter GODKÄNN och grön CI. Tobias publiceringsja (\"Publicera växeln\") gäller just detta planlås: Claude publicerar Växeln från main efter merge.",
-      "gren": "cursor/vaxel-planlas-familj",
-      "pr": null
+      "lage": "PR #1059. Gemini medium: null↔schema + hoppade-dubblett rättade; rematch main 032da69c (#1047). Exact void på 344126de. Tobias «1059 du mergar» efter Exact+grön CI. Publiceringsja efter merge.",
+      "gren": "cursor/vaxel-planlas-familj-e4c9",
+      "pr": 1059
     },
     {
       "id": "vaxel-strukturerat-svar-20261124",
@@ -1241,6 +1249,17 @@
       "lage": "Mergad #1037 (a5201076). #1024 bokförd Mergad på main.",
       "gren": "cursor/zeus-kvitto-1024-mergad-092a",
       "pr": 1037
+    },
+    {
+      "id": "mingle-baslinje-354-20261124",
+      "vad": "Migration 354: Mingle stod still på baslinjen trots Tobias ja (337:s ärende redo_for_omprov lästes aldrig). Ett nytt försök en gång på det tidigare jat, det godkända sparas och felen blir ärende hos Claude. Klart när Mingle har en sparad baslinjerapport som väntar på Proceed, eller ett ärende hos Claude med felen.",
+      "kedjesteg": "K2",
+      "byggare": "claude",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "codex",
+      "lage": "PR #1047. Granskad (GODKÄNN på exakt head), DRIFT_JA för 354 finns (Tobias \"354 du har mitt drift ja\"). Stängd utan merge 2026-11-25 07:08 CET och öppnad igen på Tobias \"öppna 1047 igen och kör drift\". Överlämning: docs/zeus/overlamning/mingle-baslinje-354-20261124.md.",
+      "gren": "claude/mingle-baslinje-354",
+      "pr": 1047
     },
     {
       "id": "cursor-kvitto-1037-1038-mergad-20261124",
@@ -1409,14 +1428,14 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "status": "köad",
+      "status": "pågår",
       "skrivomrade": "projektmall/tests/**, projektmall/ORDER.md",
       "klart": "npm test i projektmall/ är grönt, och ett negativt prov fäller en ändrad fil som inte står i ORDER.md.",
       "beroenden": "Kan börjas nu. #1030 (besöksmätning) ändrar också projektmall/tests/mall.test.js och projektmall/index.html: ta in main efter #1030.",
       "kraver_tobias": "Nej.",
-      "lage": "Köad 2026-11-25 av Claude på Tobias påpekande samma dag (se AGARBESLUT 2026-11-25 och docs/zeus/KO.md). Ta uppdraget genom att skriva överlämningsfilen docs/zeus/overlamning/<id>.md och öppna PR från grenen.",
-      "gren": "cursor/projektmall-orderfiler",
-      "pr": null
+      "lage": "PR #1072 tip 1c6095aa. Exact startad. Merge BK-A efter GODKÄNN+CI.",
+      "gren": "cursor/projektmall-orderfiler-ac0d",
+      "pr": 1072
     },
     {
       "id": "cursor-vaxel-planklass-familjer-20261125",
