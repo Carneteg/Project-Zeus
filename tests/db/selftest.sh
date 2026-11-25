@@ -2408,4 +2408,10 @@ elif ! sh "$DIR/sjalvtest_platstak_355.sh" "$DB"; then echo "prov 355 misslyckad
 # inaktuella, mutationer, nattpasset, återställningen och 357 igen (tests/db/fasgrind_357.sh).
 if [ -z "$m357" ]; then echo "357 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/fasgrind_357.sh" "$DB"; then echo "prov 357 misslyckades" >&2; fail=1; fi
+# 361: händelser i koden (Tobias 2026-11-25: "ja händelseloggen"). 361 körs i nummerloopen och dess självtest med de andra;
+# här på en egen driftlik bas i driftens ordning: källorna, stopp vid okänd källa och främmande objekt, torrkörningens
+# mönster, 361 två gånger med självtestet 8/8 och inget befintligt ändrat, det driftlika provet som de riktiga rollerna
+# (13 stängningar på 5 sekunder, push till en annan parts gren, reserven), mutationer av RLS, rättigheter och larmen,
+# nattpasset och återställningen, också med händelser kvar (tests/db/kodhandelser_361.sh).
+if ! sh "$DIR/kodhandelser_361.sh" "$DB"; then echo "prov 361 misslyckades" >&2; fail=1; fi
 exit $fail

@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_kodhandelser.row.v1.json",
+  "title": "Vy zeus_kodhandelser: händelser i koden (361)",
+  "description": "Bara läsning, bara ägaren (RLS på zeus_kodhandelse, vyn är security invoker). En rad per GitHub-händelse: en PR öppnad, stängd, öppnad igen, mergad eller uppdaterad med nya commits, eller en push till en gren. gren_part är vems grenen är (uppdragsraden i RESERVATIONER.json, annars prefixet); aktor_part är parten som gjorde det när den går att avgöra, annars null. larm: annan_parts_pr, annan_parts_gren och massstangning (AGARBESLUT 2026-11-25, regeln i #1062).",
+  "type": "object",
+  "required": [
+    "id",
+    "github_id",
+    "tid",
+    "repo",
+    "pr",
+    "handelse",
+    "aktor",
+    "aktor_part",
+    "via_app",
+    "gren",
+    "gren_part",
+    "gren_kalla",
+    "gren_reserv",
+    "head_sha",
+    "larm",
+    "mottagen_at"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "github_id": {
+      "type": "string",
+      "pattern": "^(pr|push):[0-9]{1,20}$"
+    },
+    "tid": {
+      "type": "string",
+      "minLength": 10
+    },
+    "repo": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$"
+    },
+    "pr": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "handelse": {
+      "enum": [
+        "oppnad",
+        "stangd",
+        "oppnad_igen",
+        "mergad",
+        "pushad",
+        "uppdaterad"
+      ]
+    },
+    "aktor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "aktor_part": {
+      "enum": [
+        "claude",
+        "codex",
+        "cursor",
+        "kimi",
+        null
+      ]
+    },
+    "via_app": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-z0-9][a-z0-9-]{0,99}$"
+    },
+    "gren": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "gren_part": {
+      "enum": [
+        "claude",
+        "codex",
+        "cursor",
+        "kimi",
+        null
+      ]
+    },
+    "gren_kalla": {
+      "enum": [
+        "uppdrag",
+        "prefix",
+        "ingen"
+      ]
+    },
+    "gren_reserv": {
+      "enum": [
+        "claude",
+        "codex",
+        "cursor",
+        "kimi",
+        null
+      ]
+    },
+    "head_sha": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "larm": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "annan_parts_pr",
+          "annan_parts_gren",
+          "massstangning"
+        ]
+      }
+    },
+    "mottagen_at": {
+      "type": "string",
+      "minLength": 10
+    }
+  }
+}
