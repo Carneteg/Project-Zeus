@@ -318,7 +318,9 @@ m348=""
 m349=""
 m350=""
 m352=""
+m354=""
 m355=""
+m357=""
 m359=""
 m345=""
 fore304=""
@@ -419,9 +421,16 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 352 (underlag från godkänd idé) ersätter 350:s zeus_underlag_finns och 237:s svep och kräver 350; den prövas sist, på
   # en egen driftlik bas i driftens ordning (tests/db/underlag_ide_352.sh).
   if [ "$(basename "$f")" = "352_underlag_godkand_ide.sql" ]; then m352="$f"; continue; fi
+  # 354 (Tobias tidigare ja räcker) ersätter 332:s rapportgrind, 337:s ärende och 270:s svep och kräver 337–346, som bara
+  # finns i kastbara kopior; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/baslinje_omprov_354.sh).
+  if [ "$(basename "$f")" = "354_baslinje_tidigare_ja.sql" ]; then m354="$f"; continue; fi
   # 355 (självtesternas fixturer oberoende av driftens platstak) ersätter 044:s grind och 343:s självtest och körs i drift
   # före 352; den prövas sist, på en egen driftlik bas i driftens ordning utan 352 (tests/db/sjalvtest_platstak_355.sh).
   if [ "$(basename "$f")" = "355_sjalvtest_platstak.sql" ]; then m355="$f"; continue; fi
+  # 357 (fasgrinden utan standardkraven efterfragebevis och milstolpe_satt, zeus_steg_auto_max 1, stoppförslagen utan
+  # efterfrågebevis) ersätter två vyer, två funktioner och fyra självtester och ändrar rader; den prövas sist, på en egen
+  # driftlik bas i driftens ordning (tests/db/fasgrind_357.sh).
+  if [ "$(basename "$f")" = "357_fasgrind_agaren_avgor.sql" ]; then m357="$f"; continue; fi
   # 359 kräver 333 och 338 och provas tillsammans med dem i l_stadning_333.sh.
   if [ "$(basename "$f")" = "359_byggplan_jsonblock.sql" ]; then m359="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
@@ -2381,6 +2390,13 @@ elif ! sh "$DIR/rokprov_baslinje_350.sh" "$DB"; then echo "prov 350 misslyckades
 # idéutdrag kvar) och 352 igen (tests/db/underlag_ide_352.sh).
 if [ -z "$m352" ]; then echo "352 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/underlag_ide_352.sh" "$DB"; then echo "prov 352 misslyckades" >&2; fail=1; fi
+# 354: Tobias tidigare ja räcker (Mingle stod still på baslinjen trots ägarens ja). På en egen driftlik bas i driftens
+# ordning: driftens läge återskapat med ägarens verkliga ja, stopp vid okänd källa och ACL, torrkörningens mönster två
+# gånger, 354 två gånger med självtestet 8/8, det driftlika provet (ett nytt försök en gång, ingen ny fråga, nekat
+# försök blir ärende hos Claude, Proceed ges inte), mutationer, nattpasset, återställningen och 354 igen
+# (tests/db/baslinje_omprov_354.sh).
+if [ -z "$m354" ]; then echo "354 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/baslinje_omprov_354.sh" "$DB"; then echo "prov 354 misslyckades" >&2; fail=1; fi
 # 355: självtesternas fixturer oberoende av driftens platstak (rött i drift 2026-11-24: 7 av 8 platser upptagna, 350:s
 # självtest 2/5 och 352 stoppat av sin installationsvakt). På en egen driftlik bas i driftens ordning utan 352: driftens
 # fel med riktiga projekt, stopp vid okänd källa, torrkörningens mönster, 355 två gånger med självtestet 5/5 och 350 5/5,
@@ -2388,4 +2404,12 @@ elif ! sh "$DIR/underlag_ide_352.sh" "$DB"; then echo "prov 352 misslyckades" >&
 # igen (tests/db/sjalvtest_platstak_355.sh).
 if [ -z "$m355" ]; then echo "355 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/sjalvtest_platstak_355.sh" "$DB"; then echo "prov 355 misslyckades" >&2; fail=1; fi
+# 357: fasgrinden utan standardkraven efterfragebevis och milstolpe_satt (Tobias 2026-11-24: ägaren avgör, inte Zeus), Zeus
+# höjer själv bara Idé -> Validering och stoppförslagen frågar inte om efterfrågebevis (Tobias 2026-11-25). På en egen driftlik
+# bas i driftens ordning (med 352 och 355): driftens grind återskapad, stopp vid okänd källa, torrkörningens mönster, 357 två
+# gånger med självtestet 11/11 och 195:s, 262:s, 230:s och 045:s självtester gröna, första svepet rör inte sandlådan, det
+# driftlika provet (begäran och Bygge ger en fråga och höjer inget före ägarens ja, köpspärren nekar), väntande stoppförslag
+# inaktuella, mutationer, nattpasset, återställningen och 357 igen (tests/db/fasgrind_357.sh).
+if [ -z "$m357" ]; then echo "357 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/fasgrind_357.sh" "$DB"; then echo "prov 357 misslyckades" >&2; fail=1; fi
 exit $fail

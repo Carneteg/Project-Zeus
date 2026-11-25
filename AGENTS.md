@@ -1,5 +1,11 @@
 # Project Zeus — agentinstruktioner
 
+## Kanon 2026-11-25: andras PR:er och grenar
+
+Tobias 2026-11-25, ordagrant i [ägarprotokollet](docs/zeus/AGARBESLUT.md): "det var cursor som gjorde , punkt 3" och "ja rgeln". Bakgrund: 2026-11-25 07:08:43–07:08:48 CET stängde Cursor 13 PR:er från ägarens konto utan kommentar, och samma konto pushade 07:42 CET en main-merge till Claudes gren `claude/routning-skriva-353`. [Roller](docs/zeus/ROLLER.md)
+
+**Kanon 2026-11-25:** Ingen part stänger, öppnar igen eller pushar till en annan parts PR eller gren utan Tobias ordagranna ja för just den PR:en. "Annan parts" avgörs av grenprefixet (`claude/`, `codex/`, `cursor/` …) och uppdragsraden i `RESERVATIONER.json`, aldrig av vilket GitHub-konto åtgärden görs från; regeln gäller alla parter, också åtgärder som görs från ägarens konto. Vill en part att något görs med en annans PR skriver den en kommentar på PR:en eller ett ärende till ägaren av grenen. Massåtgärder på PR:er (fler än en PR i samma åtgärd) kräver alltid Tobias ja. **Oförändrat:** merge enligt kanon 2026-11-23 punkt 7 och `AUTONOMI.md` (Claude mergar efter GODKÄNN på exakt head och grön CI, Codex reserv; C-listan Tobias) och drift via `zeus-drift-godkand` påverkas inte. **Undantag:** reservens övertagande av ett uppdrag enligt kanon 2026-11-23 punkt 3 gäller fortfarande: reserven får pusha till ordinarie partens gren efter 4 timmar utan push, bara för det reserverade uppdraget och med bytet infört i uppdragsraden, men stänger eller öppnar aldrig igen den ordinarie partens PR. *Tobias sade ja till förslaget "en part stänger eller pushar aldrig till en annan parts PR eller gren utan Tobias ordagranna ja"; att öppna igen och massåtgärder räknas in är Claudes tolkning, som Tobias kan ändra.*
+
 ## Kanon från 2026-11-23: tre parter med reserv och överlämning
 
 Tobias 2026-11-23, ordagrant i [ägarprotokollet](docs/zeus/AGARBESLUT.md): "Du kan skriva ändringen. Bortse från 1019 order utan uppdaterq den istället". Kanon ersätter kanon 2026-11-22 (#1019) och har företräde framför äldre roll-, gransknings- och samordningsregler. [Roller](docs/zeus/ROLLER.md)
@@ -16,7 +22,7 @@ Kanon 2026-11-22 står kvar som historik i `ROLLER.md`.
 
 ## Arbetsregler och läsordning
 
-Kanon den 23 november ovan styr aktiv bemanning, granskning och samordning. Äldre beslut finns i [ägarprotokollet](docs/zeus/AGARBESLUT.md). Säkerhets-, budget-, mandat- och driftgrindarna gäller varje assistent och bot som arbetar i repot.
+Kanon den 25 och 23 november ovan styr aktiv bemanning, granskning och samordning. Äldre beslut finns i [ägarprotokollet](docs/zeus/AGARBESLUT.md). Säkerhets-, budget-, mandat- och driftgrindarna gäller varje assistent och bot som arbetar i repot.
 
 **Målet:** Zeus tar en idé hela vägen, från analys till bygge, publicering, försäljning och support, tills projekten ger 75 000 kr i verifierad nettovinst per månad tre månader i rad med högst 5 timmar ägartid i veckan.
 

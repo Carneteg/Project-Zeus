@@ -5,7 +5,7 @@
 // hållen, rullande miniloggar, count-up, beslutsstack, detaljlåda och ägarkontroller.
 //
 // Skillnaden mot mockupen: där drivs allt av setInterval och Math.random. Här är loggraderna verkliga
-// dataförändringar mellan två läsningar (20 s-cykeln i 10-rutter): en ny eller ändrad rad i zeus_vaxel_log
+// dataförändringar mellan två läsningar (30 s-cykeln i 10-rutter): en ny eller ändrad rad i zeus_vaxel_log
 // eller zeus_handelselogg ger en glidande loggrad. Den första läsningen är baslinje. Inget hittas på.
 // Cockpit A (Tobias 2026-11-06): puls, paket och "arbetar" visas BARA för en nod som har ett jobb som körs
 // med en färsk livssignal (36-sanning.js: steg, växelanrop eller köragentens puls inom 10 min). Ingen nod
@@ -770,7 +770,7 @@ function ckSignatur(d){
  return ckFlik+'|'+ckVisaArkiv+'|'+ids.join(',');
 }
 
-// ---- Uppdatering på plats (mockupens beteenden överlever 20 s-cykeln) ----
+// ---- Uppdatering på plats (mockupens beteenden överlever 30 s-cykeln) ----
 function ckEnhetsText(el){
  const c=el.cloneNode(true);
  for(const l of c.querySelectorAll?c.querySelectorAll('[data-ck-lista]'):[])l.innerHTML='';
