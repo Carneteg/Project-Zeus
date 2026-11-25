@@ -1,7 +1,7 @@
 // ---------- v3: Arbetsrum → visning ----------
 // Tre delar: vänster huvud och områdesflikar, mitten samtalsytan och agentens arbete, höger resultat.
 // På smal skärm staplas de. Varje sektion ritas ur sin egen källa. Formulär ligger i <details>, så att
-// omritningen var 20:e sekund väntar medan ägaren skriver. Knappar är avstängda medan ett anrop pågår och
+// omritningen var 30:e sekund väntar medan ägaren skriver. Knappar är avstängda medan ett anrop pågår och
 // efter ett svar som inte kunde bekräftas, tills ägaren har läst om läget.
 let arbData=null,arbUpptagen=false,arbOsaker=false,arbMeddelande='',arbGen=0,arbValt=null;
 const arbFlik=new Map(),arbUtkast={};

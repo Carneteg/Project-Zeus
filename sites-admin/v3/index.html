@@ -1644,6 +1644,60 @@ function schemaFel(s,v,stig=''){
   }
   return null;
 }
+// ---------- v3: läsrytm (glesare läsning, Tobias 2026-11-25: "ja glesare läsning") ----------
+// 2026-11-25 08:34–10:00 svarade databasen inte: Disk IO-budgeten var slut, och en webbläsare med flera öppna
+// flikar läste om och om igen (Cockpit läste ~35 källor var fjärde sekund, övriga vyer var tjugonde).
+// All periodisk läsning i sidan går därför genom slingorna här, med fyra regler:
+//  1. inget läses medan fliken är dold; när den syns igen läses varje slinga en gång, om dess senaste läsning
+//     är äldre än intervallet,
+//  2. den öppna vyn läses högst var 30:e sekund (VY_MS), läsningar i bakgrunden högst var 5:e minut (BAKGRUND_MS),
+//  3. en slinga startar aldrig en ny läsning medan den förra pågår (samma källa läses inte parallellt),
+//  4. ger databasen fel (5xx som 522, 408, 429 eller nätverksfel) eller tar läsningen längre än TIDSGRANS_MS,
+//     väntar slingan 60 s, 120 s, 240 s … högst 10 minuter, tills en läsning går igenom.
+// Vyerna ritas med samma kod som förut; bara hur ofta de läses ändras. Skrivningar rörs inte.
+const LASRYTM={VY_MS:30000,BAKGRUND_MS:300000,FEL_MS:60000,FEL_MAX_MS:600000,TIDSGRANS_MS:20000,TICK_MS:5000};
+// Databasens svar räknas där alla sb.from och sb.rpc går ut: PostgREST-klientens fetch. Bara statusen läses.
+const LAS_HALSA={fel:0};
+(()=>{
+ const rest=typeof sb!=='undefined'?sb?.rest:null;
+ if(!rest||typeof rest.fetch!=='function')return;
+ const f=rest.fetch;
+ rest.fetch=async(...a)=>{
+  try{const r=await f(...a);if(r&&(r.status>=500||r.status===408||r.status===429))LAS_HALSA.fel++;return r;}
+  catch(e){LAS_HALSA.fel++;throw e;}
+ };
+})();
+const LAS_SLINGOR=[];
+// kor() returnerar ett löfte för läsningen, eller undefined om den avstår just nu (t.ex. medan ägaren skriver);
+// då försöker slingan igen vid nästa tick utan att något räknas som läst.
+function lasSlinga(namn,intervallMs,kor){const s={namn,intervall:intervallMs,kor,senast:0,nasta:0,fel:0,pagar:null};LAS_SLINGOR.push(s);return s;}
+function lasVantan(s){return s.fel?Math.min(LASRYTM.FEL_MAX_MS,Math.max(LASRYTM.FEL_MS,s.intervall)*2**(s.fel-1)):s.intervall;}
+// En läsning som gjorts utanför slingan (vybyte) räknas som slingans senaste.
+function lasStampla(s){s.senast=Date.now();s.nasta=s.senast+lasVantan(s);}
+function lasSlingaKor(s){
+ const t0=Date.now();
+ if(s.pagar||t0<s.nasta)return null;
+ const fore=LAS_HALSA.fel;
+ let p;
+ try{p=s.kor();}catch(e){p=Promise.reject(e);}
+ if(p===undefined||p===null||p===false)return null;
+ s.senast=t0;
+ const klar=Promise.resolve(p).then(()=>false,()=>true).then(kastade=>{
+  const slut=Date.now();
+  s.fel=kastade||LAS_HALSA.fel>fore||slut-t0>LASRYTM.TIDSGRANS_MS?s.fel+1:0;
+  s.nasta=slut+lasVantan(s);
+  if(s.pagar===klar)s.pagar=null;
+ });
+ s.pagar=klar;
+ return klar;
+}
+function lasTick(){
+ if(typeof document!=='undefined'&&document.hidden)return;
+ for(const s of LAS_SLINGOR)lasSlingaKor(s);
+}
+if(typeof setInterval==='function')setInterval(lasTick,LASRYTM.TICK_MS);
+// Fliken syns igen: det som är äldre än sitt intervall (och inte väntar efter fel) läses en gång, direkt.
+if(typeof document!=='undefined'&&typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(!document.hidden)lasTick();});
 // ---------- v3: rutter och meny i tre nivåer ----------
 // Global gäller båda. Projekt (grön) är cellerna. Zeus · systemet (blålila) är kontrollplanet.
 // Ingen projektvy visar Zeus inställningar och ingen Zeus-vy visar projektdata.
@@ -1750,7 +1804,7 @@ async function visaRutt(hash,fokus=false){
  // startar en andra läsning av samma vy medan den här pågår.
  const p=Promise.resolve(ritaAktuell(rutt,projekt));
  omritning={n:nyckel,mitt,p};
- try{await p;}finally{if(omritning&&omritning.p===p)omritning=null;if(mitt===vyNummer)vyUpptagen(false);}
+ try{await p;}finally{if(omritning&&omritning.p===p)omritning=null;if(mitt===vyNummer)vyUpptagen(false);if(VY_SLINGA)lasStampla(VY_SLINGA);}
  if(mitt===vyNummer){if($('vy'))VY_MINNE.set(nyckel,$('vy').innerHTML);if(rutt.cell)await pulsYtaRita(projekt||valtProjekt);}
  else if(VY_MINNE.has(aktuellNyckel)&&$('vy'))$('vy').innerHTML=VY_MINNE.get(aktuellNyckel);
  if(fokus&&mitt===vyNummer)$('innehall').focus?.();
@@ -1803,8 +1857,8 @@ function vyTillstandFolj(t,n,mitt){
  return ()=>{if(aktiv){aktiv=false;window.removeEventListener?.('scroll',scroll);}};
 }
 // Byggda vyer ritas av sin egen funktion; övriga visar paritetslistan. Den öppna vyn läses om
-// var 20:e sekund när fliken syns, och direkt när fliken blir synlig igen (Cockpit A), så att kön och
-// siffrorna inte blir gamla. Datans ålder visas i vyerna (36-sanning.js); äldre än 60 s är "Inaktuellt".
+// var 30:e sekund när fliken syns, och när fliken blir synlig igen om läsningen då är äldre (09-lasrytm.js),
+// så att kön och siffrorna inte blir gamla. Datans ålder visas i vyerna (36-sanning.js); äldre än 60 s är "Inaktuellt".
 const BYGGDA={hem:()=>vyHem(),karta:()=>vyKarta(),cockpit:()=>vyCockpit(),zeus:()=>vyZeusDrift(),'zeus/vaxeln':()=>vyZeusVaxeln(),'zeus/utveckling':()=>vyZeusUtveckling(),'zeus/installningar':()=>vyZeusInstallningar(),'zeus/sa-funkar':()=>vySaFunkar(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi(),ideer:()=>vyIdeer(),'zeus/roadmap':()=>vyRoadmap('zeus',null),'projekt/roadmap':(projekt)=>vyRoadmap('projekt',projekt||valtProjekt),'projekt/styrning':(projekt)=>vyStyrning(projekt||valtProjekt),'projekt/arbetsrum':(projekt)=>vyArbetsrum(projekt||valtProjekt),portfolj:()=>vyPortfolj(),byggkarta:()=>vyByggkarta(),arkiv:()=>vyArkiv(),kunder:()=>vyKunder(),fraga:()=>vyFraga(),'projekt/drift':(projekt)=>vyProjektDrift(projekt||valtProjekt),'projekt/underhuven':(projekt)=>vyProjektUnderhuven(projekt||valtProjekt)};
 let aktuellRutt=null;
 async function ritaAktuell(rutt,projekt){aktuellRutt=rutt;if(BYGGDA[rutt.id])await BYGGDA[rutt.id](projekt);else await ritaVy(rutt);}
@@ -1833,11 +1887,9 @@ function omritaOmMojligt(){
  if($('vy').querySelector?.('details[open] form'))return;
  return omritaAktuell();
 }
-// Cockpit läser samma samlade underlag var fjärde sekund; övriga vyer var tjugonde.
-let omritningsTick=0;
-setInterval(()=>{omritningsTick++;if(aktuellRutt?.id==='cockpit'||omritningsTick%5===0)omritaOmMojligt();},4000);
-// Fliken blir synlig igen: läs direkt i stället för att vänta upp till 20 s på gammal data.
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)omritaOmMojligt();});
+// Alla vyer, också Cockpit, läses om var 30:e sekund medan fliken syns; aldrig när den är dold, och glesare efter
+// fel (09-lasrytm.js). Cockpit läste förut ~35 källor var fjärde sekund (databasens IO-budget tog slut 2026-11-25).
+const VY_SLINGA=typeof lasSlinga==='function'?lasSlinga('vy',LASRYTM.VY_MS,()=>omritaOmMojligt()):null;
 window.addEventListener('hashchange',()=>visaRutt(location.hash,true));
 
 // Samma synliga och upplästa status i alla vyer; okänt skiljs från verifierat 0.
@@ -1852,7 +1904,7 @@ function satBeslutAntal(n){
 }
 // ---------- v3: inloggning och åtkomst ----------
 // Samma Zeus-konto och samma kontroll som nuvarande sida: sessionen och is_admin. Ingen nyckel utöver den publika.
-let startGen=0,atkomstForsok=0;
+let startGen=0,atkomstForsok=0,inloggadId=null;
 async function inloggning(knapp,anrop,lyckat){
  const b=$(knapp);if(b.disabled)return;
  $('loggaIn').disabled=$('skickaLank').disabled=true;$('inloggningMeddelande').textContent='Ansluter…';
@@ -1877,7 +1929,7 @@ $('skickaLank').onclick=()=>{
 };
 $('loggaUt').onclick=async()=>{await sb.auth.signOut();location.reload();};
 function visaInloggning(meddelande){
- $('inloggning').hidden=false;$('app').hidden=true;$('loggaUt').hidden=true;
+ inloggadId=null;$('inloggning').hidden=false;$('app').hidden=true;$('loggaUt').hidden=true;
  if(meddelande)$('inloggningMeddelande').textContent=meddelande;
 }
 async function starta(){
@@ -1897,10 +1949,12 @@ async function starta(){
  atkomstForsok=0;
  if(atkomst.data!==true){visaInloggning('Kontot saknar administratörsåtkomst till Zeus.');return;}
  $('inloggning').hidden=true;$('app').hidden=false;$('loggaUt').hidden=false;$('losenord').value='';
- $('synk').textContent='Ansluten';
+ $('synk').textContent='Ansluten';inloggadId=session.user?.id||null;
  await visaRutt(location.hash);
 }
-sb.auth.onAuthStateChange((handelse)=>{if(handelse==='SIGNED_IN'||handelse==='SIGNED_OUT')starta();});
+// Inloggningsklienten säger SIGNED_IN varje gång en flik blir synlig igen, och skickar det vidare till alla öppna flikar.
+// Samma inloggade ägare startar därför inte om sidan (åtkomstkontroll och hela vyn); en ny eller annan inloggning gör det.
+sb.auth.onAuthStateChange((handelse,session)=>{if(handelse==='SIGNED_OUT'||handelse==='SIGNED_IN'&&(!inloggadId||session?.user?.id!==inloggadId))starta();});
 // ---------- v3: data ur kontrakterade vyer ----------
 // Varje rad prövas mot sitt kontrakt i contracts/ innan den visas. En rad som inte stämmer
 // visas aldrig som om den vore rätt; vyn säger i stället att läget inte kunde läsas.
@@ -2038,7 +2092,7 @@ if(!mcLyssnar){
 // eller köragentens puls (agent_workers.last_seen_at för den agent som tagit uppdraget). Molnets köragent
 // nollställer sin puls efter varje körning (172), så i molnet är det stegen och anropen som är signalen.
 const LIVSSIGNAL_MAX_S=600;
-// Vyn räknas som inaktuell när senaste lyckade läsning är äldre än tre missade läsningar (20 s-cykeln i 10-rutter).
+// Vyn räknas som inaktuell när senaste lyckade läsning är äldre än två missade läsningar (30 s-cykeln i 09-lasrytm).
 const FARSK_MAX_S=60;
 const JOBB_AKTIVA=['claimed','running'];
 // pg_cron:s körningar (cron.job_run_details) kan inte läsas med ägarens inloggning, och ingen vy eller RPC
@@ -3549,7 +3603,7 @@ let nyckelLage=null,nyckelUpptagen=false,vaxelData=null;
 const NYCKEL_TIDSGRANS_MS=30000;
 const NYCKEL_KONTROLLTEXT={fungerar:'Fungerar',fel_nyckel:'Fel nyckel',saldo_slut:'Saldo slut',okant:'Okänd status'};
 const nyckelSvar={};
-// Kontroller som pågår, per nyckel-id ('alla' för Kontrollera alla). Omritningen var 20:e sekund (10-rutter.js)
+// Kontroller som pågår, per nyckel-id ('alla' för Kontrollera alla). Omritningen var 30:e sekund (10-rutter.js)
 // kan landa mitt i ett anrop; då ritas knappen spärrad med Kontrollerar…, inte som en klickbar knapp som ignoreras.
 const nyckelPagar=new Set();
 // 248: Kopiera till arbetsyta. Valet (nyckel, arbetsytor, begärans id) ligger utanför vyn så att omritningen inte
@@ -5112,7 +5166,7 @@ function arkHuvud(d){
   +'<p class="dampad" id="arkSokInfo" aria-live="polite"></p></section>';
 }
 // Listorna skrivs bara om när innehållet har ändrats, så att en utfälld post inte fälls ihop
-// vid omritningen var 20:e sekund, och sökrutan behåller fokus medan ägaren skriver.
+// vid omritningen var 30:e sekund, och sökrutan behåller fokus medan ägaren skriver.
 function arkRita(){
  const vy=$('vy'),l=arkListor(arkData);
  if(vy.querySelector?.('#arkListor')){
@@ -5669,7 +5723,7 @@ async function vyIdeer(){
 async function ideVisa(){await ideLasValda();ideRita();}
 // ---------- v3: Idéer → ritning ----------
 // Allt ritas ur det som lästs (ideData, ideAux). Formulär ligger i <details> så att omritningen var
-// 20:e sekund väntar medan ägaren skriver; öppna fördjupningar står kvar när vyn ritas om.
+// 30:e sekund väntar medan ägaren skriver; öppna fördjupningar står kvar när vyn ritas om.
 let ideOppna=new Set();
 const ideOppen=k=>ideOppna.has(k)?' open':'';
 const ideKallaText=r=>r.kalla==='tobias'?'Din idé':r.kalla==='github'?'Från GitHub':'Från bevakningen';
@@ -8139,7 +8193,7 @@ async function lasArbTidslinje(pid,id,uppdrag){
 // ---------- v3: Arbetsrum → visning ----------
 // Tre delar: vänster huvud och områdesflikar, mitten samtalsytan och agentens arbete, höger resultat.
 // På smal skärm staplas de. Varje sektion ritas ur sin egen källa. Formulär ligger i <details>, så att
-// omritningen var 20:e sekund väntar medan ägaren skriver. Knappar är avstängda medan ett anrop pågår och
+// omritningen var 30:e sekund väntar medan ägaren skriver. Knappar är avstängda medan ett anrop pågår och
 // efter ett svar som inte kunde bekräftas, tills ägaren har läst om läget.
 let arbData=null,arbUpptagen=false,arbOsaker=false,arbMeddelande='',arbGen=0,arbValt=null;
 const arbFlik=new Map(),arbUtkast={};
@@ -8830,7 +8884,7 @@ document.addEventListener('submit',e=>{const f=e.target;if(f?.dataset?.tradForm)
 //    supabase/migrations/STATUS.json, så ett kvitto som flyttar en migration till i_drift måste också
 //    uppdatera kartan.
 //  - Väntar på dig, pågår, runt hörnet, cellerna och senast hänt läses ur databasen varje gång vyn
-//    ritas (och var 20:e sekund medan vyn är öppen). En källa som inte kan läsas visas som okänd.
+//    ritas (och var 30:e sekund medan vyn är öppen). En källa som inte kan läsas visas som okänd.
 //  - Byggordrarna och planerna läses direkt (zeus_byggorder, zeus_byggplaner; ägaren får läsa båda): en del i
 //    byggplanen visar vilken modell som bygger och granskar, och Senaste bygge och granskning visar senaste
 //    ordern i den godkända planen, inte en stoppad order ur en ersatt plan (56a-karta-lage.js).
@@ -9187,7 +9241,7 @@ function kartaKortLage(d,D){
   const ej=[['byggordrarna',D.bygg],['beslutskön',D.ko],['roadmapen',D.road],['audit',D.audit],['cellerna',D.celler],['styrningen',D.styr],['felkön',D.felko],['händelseloggen',D.hand],['instruktionerna',D.instr]].filter(([,x])=>x&&x.fel).map(([n])=>n);
   if(ej.length){ut.lage={niva:'fel',text:kartaAntal(ej.length,'källa','källor')+' kunde inte läsas.'};
    ut.fel=[{vad:'Sidan kunde inte läsa '+ej.join(', ')+'. Det som visas för dem är okänt, inte tomt.',nasta:'Uppdatera sidan. Står felet kvar, skriv till Claude här nedanför.'}];}
-  else ut.lage={niva:'ok',text:'Sidan läser läget ur databasen nu och var 20:e sekund. Alla källor gick att läsa.'};
+  else ut.lage={niva:'ok',text:'Sidan läser läget ur databasen nu och var 30:e sekund. Alla källor gick att läsa.'};
  }else if(k.startsWith('audit:')||k==='budget'||k==='bygge'){
   const kontroll=k.startsWith('audit:')?k.slice(6):k==='budget'?'budget':'senaste_bygge';
   if(D.audit.fel)ut.lage=okand('Audit',D.audit);
@@ -10187,8 +10241,9 @@ function pcNotisKo(ko){
  return nya.length;
 }
 document.addEventListener('click',e=>{const b=e.target?.closest?.('[data-pc-notis]');if(b)pcNotisSatt(b.dataset.pcNotis==='pa');if(e.target?.closest?.('[data-pc-fler]')){pcHl.visa+=PC_STEG;pcRitaHandelser();}});
-// Kön läses varje minut när notiser är på, även när en annan vy är öppen.
-setInterval(()=>{if(pcNotisPa()&&!$('app')?.hidden)lasBeslutsko().then(pcNotisKo).catch(()=>{});},60000);
+// Kön läses i bakgrunden när notiser är på, även när en annan vy är öppen: högst var 5:e minut och bara medan
+// fliken syns (09-lasrytm.js). Hem och Beslutskön kontrollerar kön vid varje egen läsning.
+lasSlinga('notis',LASRYTM.BAKGRUND_MS,()=>pcNotisPa()&&!$('app')?.hidden?lasBeslutsko().then(pcNotisKo):undefined);
 // ---------- v3: paritet C etapp B, export av cellens data (219) ----------
 // Knappen i Under huven hämtar zeus_projekt_export(p_projekt) och sparar svaret som en JSON-fil i
 // webbläsaren. Funktionen är security invoker och nekar alla utom ägaren; Stripe-kontots id och rådata om
@@ -10695,7 +10750,7 @@ function lageOkandText(r){return r===null?'Projektet saknas i läget (308).':LAG
 // hållen, rullande miniloggar, count-up, beslutsstack, detaljlåda och ägarkontroller.
 //
 // Skillnaden mot mockupen: där drivs allt av setInterval och Math.random. Här är loggraderna verkliga
-// dataförändringar mellan två läsningar (20 s-cykeln i 10-rutter): en ny eller ändrad rad i zeus_vaxel_log
+// dataförändringar mellan två läsningar (30 s-cykeln i 10-rutter): en ny eller ändrad rad i zeus_vaxel_log
 // eller zeus_handelselogg ger en glidande loggrad. Den första läsningen är baslinje. Inget hittas på.
 // Cockpit A (Tobias 2026-11-06): puls, paket och "arbetar" visas BARA för en nod som har ett jobb som körs
 // med en färsk livssignal (36-sanning.js: steg, växelanrop eller köragentens puls inom 10 min). Ingen nod
@@ -11460,7 +11515,7 @@ function ckSignatur(d){
  return ckFlik+'|'+ckVisaArkiv+'|'+ids.join(',');
 }
 
-// ---- Uppdatering på plats (mockupens beteenden överlever 20 s-cykeln) ----
+// ---- Uppdatering på plats (mockupens beteenden överlever 30 s-cykeln) ----
 function ckEnhetsText(el){
  const c=el.cloneNode(true);
  for(const l of c.querySelectorAll?c.querySelectorAll('[data-ck-lista]'):[])l.innerHTML='';
