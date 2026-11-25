@@ -262,17 +262,27 @@ function ofAterlaggCockpit(){
  else vy.innerHTML=ofFlikarHtml('cockpit')+vy.innerHTML;
 }
 // M2: återlägg områdesflikar + skal efter omritningar som sätter $('vy').innerHTML rakt av.
+// Generationsräknare: ideRita/flik byter vy under await ofLasBas — en äldre omgång får inte
+// skriva tillbaka föregående fliks HTML (regression: avslagen saknade radera/#arkiv i test-v3-ideer).
+const ofAterlaggGen=Object.create(null);
 async function ofAterlaggOmrade(id){
  const vy=$('vy');if(!vy)return;
  if(vy.querySelector?.('.of-skal'))return;
- const under=vy.innerHTML;
  const meta=ofOmradeMeta(id);if(!meta){vy.insertAdjacentHTML?.('afterbegin',ofFlikarHtml(id));return;}
+ const gen=(ofAterlaggGen[id]=(ofAterlaggGen[id]|0)+1);
  let bas={ko:null,handelser:null,celler:null,roadmap:null,fel:[]};
  try{bas=await ofLasBas();}catch{bas.fel=['bas'];}
+ if(gen!==ofAterlaggGen[id])return; // nyare omritning pågår
+ const vyNu=$('vy');if(!vyNu||vyNu.querySelector?.('.of-skal'))return;
+ // Läs under EFTER await: aktuell omritning, inte den som gällde när anropet startade.
+ const under=vyNu.innerHTML;
  const beslutHtml=ofFilterBeslut(bas.ko,meta.kalla||(()=>false));
+ const html=ofSkal(id,meta.rubrik,meta.mening,ofKropp(id,meta,bas,beslutHtml),under);
+ // Atomiskt: hoppa om flik/omritning hunnit byta vy mellan läsning och skrivning.
+ if(gen!==ofAterlaggGen[id]||$('vy')!==vyNu||vyNu.querySelector?.('.of-skal')||vyNu.innerHTML!==under)return;
  // innerHTML behålls medvetet: överlämningen kräver områdessida + befintlig vy under
  // ("Befintlig vy"); knappar använder document-delegation (samma mönster som övriga v3-vyer).
- vy.innerHTML=ofSkal(id,meta.rubrik,meta.mening,ofKropp(id,meta,bas,beslutHtml),under);
+ vyNu.innerHTML=html;
 }
 function ofWrapOmrade(id,original){
  return async function(...args){
