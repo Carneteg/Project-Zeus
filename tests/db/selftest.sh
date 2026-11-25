@@ -422,8 +422,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 355 (självtesternas fixturer oberoende av driftens platstak) ersätter 044:s grind och 343:s självtest och körs i drift
   # före 352; den prövas sist, på en egen driftlik bas i driftens ordning utan 352 (tests/db/sjalvtest_platstak_355.sh).
   if [ "$(basename "$f")" = "355_sjalvtest_platstak.sql" ]; then m355="$f"; continue; fi
-  # 357 (fasgrinden utan standardkraven efterfragebevis och milstolpe_satt) ersätter två vyer och två självtester och tar bort
-  # standardrader; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/fasgrind_357.sh).
+  # 357 (fasgrinden utan standardkraven efterfragebevis och milstolpe_satt, zeus_steg_auto_max 1, stoppförslagen utan
+  # efterfrågebevis) ersätter två vyer, två funktioner och fyra självtester och ändrar rader; den prövas sist, på en egen
+  # driftlik bas i driftens ordning (tests/db/fasgrind_357.sh).
   if [ "$(basename "$f")" = "357_fasgrind_agaren_avgor.sql" ]; then m357="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
@@ -2388,10 +2389,12 @@ elif ! sh "$DIR/underlag_ide_352.sh" "$DB"; then echo "prov 352 misslyckades" >&
 # igen (tests/db/sjalvtest_platstak_355.sh).
 if [ -z "$m355" ]; then echo "355 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/sjalvtest_platstak_355.sh" "$DB"; then echo "prov 355 misslyckades" >&2; fail=1; fi
-# 357: fasgrinden utan standardkraven efterfragebevis och milstolpe_satt (Tobias 2026-11-24: ägaren avgör, inte Zeus). På en
-# egen driftlik bas i driftens ordning (med 352 och 355): driftens grind återskapad, stopp vid okänd källa, torrkörningens
-# mönster, 357 två gånger med självtestet 7/7 och 195:s och 262:s självtester gröna, det driftlika provet (begäran ger en
-# fråga och höjer inget före ägarens ja), mutationer, nattpasset, återställningen och 357 igen (tests/db/fasgrind_357.sh).
+# 357: fasgrinden utan standardkraven efterfragebevis och milstolpe_satt (Tobias 2026-11-24: ägaren avgör, inte Zeus), Zeus
+# höjer själv bara Idé -> Validering och stoppförslagen frågar inte om efterfrågebevis (Tobias 2026-11-25). På en egen driftlik
+# bas i driftens ordning (med 352 och 355): driftens grind återskapad, stopp vid okänd källa, torrkörningens mönster, 357 två
+# gånger med självtestet 11/11 och 195:s, 262:s, 230:s och 045:s självtester gröna, första svepet rör inte sandlådan, det
+# driftlika provet (begäran och Bygge ger en fråga och höjer inget före ägarens ja, köpspärren nekar), väntande stoppförslag
+# inaktuella, mutationer, nattpasset, återställningen och 357 igen (tests/db/fasgrind_357.sh).
 if [ -z "$m357" ]; then echo "357 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/fasgrind_357.sh" "$DB"; then echo "prov 357 misslyckades" >&2; fail=1; fi
 exit $fail

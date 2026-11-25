@@ -129,9 +129,9 @@ def main():
                 # fixtures past the project slot cap, not the three legacy consumers measured here.
                 continue
             if number == 357:
-                # 357 checks the md5 of 262's and 195's self-tests and the two grind views, which this probe's chain
-                # does not reproduce. 357 only drops the default grind requirements efterfragebevis and milstolpe_satt,
-                # not the three legacy consumers measured here.
+                # 357 checks the md5 of 262's, 230's, 195's and 045's self-tests, the two grind views, zeus_steg_auto_max
+                # and zeus_stoppforslag, which this probe's chain does not reproduce. 357 only changes the phase gate, the
+                # automatic step limit and the stop proposals, not the three legacy consumers measured here.
                 continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
