@@ -1221,3 +1221,7 @@ När Tobias mergar C-lista-PR:er (#1008/#1014): uppdatera `RESERVATIONER.json` t
 ## 2026-11-24 — Kommandobryggan 1800 px: fyll, centrera inte
 
 Efter max-width 1800 på `.innehall` (flikar/#1046) fyller innehållet ytan efter sidomenyn på 1920 px (≈1700 px tillgängligt). Gamla `assertGreater(vanster, 0)` från 1020/1600-centrering blir röd. Behåll ≥1600/≤1800; kräv `vanster ≤ 1` (fullbredd), inte positiv centreringsmarginal.
+
+## 2026-11-25 — Tobias: stäng öppna PR, sedan #1046
+
+När Tobias säger stäng öppna PR och gå till en namngiven PR: stäng övriga via set_pr_status, parkera i IDEKO (gren + återstår), behåll den namngivna öppen, merge main + rebuild v3 innan ny Exact. Ägarorder går före KO.md-prioritering för det passet.

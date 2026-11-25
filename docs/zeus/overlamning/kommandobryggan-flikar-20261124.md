@@ -64,3 +64,10 @@ I `sites-admin/v3/src/js/60b-cockpit-atgarder.js`:
 - Mergade och stängda PR:er syns inte i "Åtgärder och väntan".
 - På en skärm som är 1920 px bred använder innehållet minst 1600 px.
 - Egen underagent har gett GODKÄNN på exakt head och CI är grön.
+
+## Läget 2026-11-25
+
+- Tobias: stäng övriga öppna PR, fortsätt #1046. Stängda och parkerade i IDEKO 32–44.
+- Gren `cursor/kommandobryggan-flikar-e4c9`: main inmergad, `node sites-admin/build.mjs` så `v3/index.html` matchar src/contracts.
+- Exact GODKÄNN på `662ac53d` voidas av ny tip efter merge/ombyggnad/IDEKO.
+- Nästa: Exact på ny tip + grön obligatorisk CI; Tobias mergar (C-lista `sites-admin/**`).
