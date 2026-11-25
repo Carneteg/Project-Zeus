@@ -1307,7 +1307,7 @@
       "byggare": "claude",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "codex",
-      "lage": "PR #1065 (rättningsrunda: CI, main inmergad, Geminis fynd). DRIFT_JA-post för 361 är inte införd i rättningsrundan. C-lista (workflows med hemlighet, sites-admin, contracts, migration): Tobias mergar efter GODKÄNN och grön CI. 361 kräver Tobias drift-ja bundet till filens sha256; ingen post i DRIFT_JA.json. Överlämning: docs/zeus/overlamning/kodhandelser-20261125.md.",
+      "lage": "PR #1065 (rättningsrunda: CI, main inmergad, Geminis fynd). Tobias drift-ja \"ja 361 4049fa53\" (2026-11-25 cirka 08:35 CET) är infört i DRIFT_JA.json, bundet till SQL 4049fa53… och återställningen 653d3a27…. C-lista (workflows med hemlighet, sites-admin, contracts, migration): Tobias mergar efter GODKÄNN och grön CI. Överlämning: docs/zeus/overlamning/kodhandelser-20261125.md.",
       "gren": "claude/kodhandelser",
       "pr": 1065
     }
