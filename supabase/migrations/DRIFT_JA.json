@@ -602,12 +602,26 @@
       "sql_sha256": "090eaeb99bd6153d3ae45ff6233371e6750fa194bf9b0b71bfa1a2b9d7b441a8",
       "rollback_sha256": "ecb6821cde7b5adfe23cd5a1e33b48b72c3d68927a35e56d951f7ebb70c86a06"
     },
+    "354": {
+      "datum": "2026-11-24",
+      "citat": "ja 354 0a4bbc60",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-24 cirka 14:25 CET, ordagrant: \"ja 354 0a4bbc60 actions skall också vara löst\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-24). Svar på Claudes fråga om drift-ja för 354 (#1047, head f8f31500, GODKÄNN i deltagranskningen) bundet till SQL 0a4bbc60…. Avgränsat till SQL 354 med nedanstående SHA256: ett tidigare ja på baslinjefrågan räcker för ett nytt försök, ett försök per ja. Tobias villkor \"actions skall också vara löst\" är uppfyllt: GitHub Actions går igen från cirka 16:06 CET 2026-11-24 efter att Tobias höjde budgeten (koordinatorpulsen och slutavräkningen lyckades). Merge-ja för #1047 gavs separat: \"1047 du mergar\". Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "0a4bbc60f5a81e1a215b9ad96ff9cb929706c9a8c63d14919a6cbb276534b7d9",
+      "rollback_sha256": "89fd78eacbb5de3f27509f70573d8ba3bc8ea769b6599975184ba9a828badbbf"
+    },
     "355": {
       "datum": "2026-11-24",
       "citat": "ja 355",
       "kalla": "Tobias i Claude Code-sessionen 2026-11-24 cirka 15:20 CET, ordagrant: \"ja 355, 20 du mergar\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-24). Svar på Claudes fråga om drift-ja för 355 (#1048, head 1ef294a9, GODKÄNN i deltagranskningen) bunden till SQL 491d97bb…. Avgränsat till SQL 355 med nedanstående SHA256: självtesternas fixturer får gå förbi platstaket inne i en rullad självtestram, kontrollen vid commit håller taket för allt annat, och 343:s fall 9 räknar från första natten. \"20 du mergar\" i samma mening gäller Polymorphic #20, inte #1048. Merge-ja för #1048 gavs separat cirka 15:30 CET: \"1048 du mergar\". Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "491d97bba8aa30168a88873aa58a2a5e25e7d0d1ab45000d8ea798fb89a2844f",
       "rollback_sha256": "0d8de9c987a4b94382746fc3f1231e7989da17a0b0c261b4378938275ebb9d89"
+    },
+    "357": {
+      "datum": "2026-11-25",
+      "citat": "ja 357 41567b2a",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-25 cirka 08:57 CET, ordagrant: \"ja 357 41567b2a, 1058 du mergar\". Svar på Claudes fråga om drift-ja för 357 (#1058, fasgrinden: Zeus höjer själv bara till Validering, stoppförslagen om efterfrågebevis bort, köpspärren kvar), efter fristående GODKÄNN på a16f1aef och besked om Bygge-frågans text och en fråga per projekt i Validering. Avgränsat till SQL 357 med nedanstående SHA256; ändras filen gäller ja:t inte. Ersätter inte \"1058 Ja\" (bundet till 51d318d4, se ersatta_godkannanden).",
+      "sql_sha256": "41567b2a8e55ac88e1c01cf9601d8c7d64e02de3710d9c2137b924c4ad42eb45",
+      "rollback_sha256": "3dc9fff5959689524e5f148fbf4bffcbed29984c24e1c376676baaaa17c1d20c"
     }
   },
   "readback_environment_audit": {
@@ -662,6 +676,16 @@
       },
       "ersatt_av": "ja 341 e7e029c8 (2026-11-20 cirka 14:45 CET)",
       "orsak": "Rättningen f4311641 tog inte bort orsaken till fall 15 (granskningen 7b02a4db, UNDERKÄNN B1); filen ändrades till e7e029c8."
+    },
+    "357_2026_11_25_51d318d4": {
+      "tidigare_beslut": {
+        "datum": "2026-11-25",
+        "citat": "1058 Ja",
+        "kalla": "Tobias i Codex-chatten 2026-11-25. Svar på frågan om merge och drift-ja för PR #1058, bundet till SQL och återställningen nedan. Ordinarie granskning, CI och driftflöde gäller.",
+        "sql_sha256": "51d318d416b1c75751a970f40dc15da735e72f57d9672f0834de858dd30ce7c9",
+        "rollback_sha256": "642acd77ddd090eaed362e1e951cd9078d2a14b3212c1129e5960c6a17c38dc2"
+      },
+      "orsak": "Bunden till SQL 51d318d416b1c75751a970f40dc15da735e72f57d9672f0834de858dd30ce7c9 (återställningen 642acd77ddd090eaed362e1e951cd9078d2a14b3212c1129e5960c6a17c38dc2), ersatt av rättningen 2026-11-25 efter granskningens M1/M2 och Tobias val (Zeus höjer till Validering, stoppförslagen bort); nytt drift-ja krävs. Ja:t gäller inte den nya filen (SQL 41567b2a8e55ac88e1c01cf9601d8c7d64e02de3710d9c2137b924c4ad42eb45, återställningen 3dc9fff5959689524e5f148fbf4bffcbed29984c24e1c376676baaaa17c1d20c)."
     }
   },
   "foreslag_drift_ja": {

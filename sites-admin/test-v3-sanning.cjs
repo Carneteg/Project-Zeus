@@ -192,7 +192,9 @@ function setup(data, { fel = new Set() } = {}) {
     assert((t.lyssnare.visibilitychange || []).length >= 1, 'routern lyssnar på visibilitychange');
     const n = t.ctx.sekvNy('v'), n2 = t.ctx.sekvNy('v');
     assert(!t.ctx.sekvAktuell('v', n) && t.ctx.sekvAktuell('v', n2), 'ett äldre sekvensnummer är inaktuellt');
-    assert(read('v3/src/js/10-rutter.js').includes("document.addEventListener('visibilitychange',()=>{if(!document.hidden)omritaOmMojligt();})"), 'synlig flik läser direkt');
+    // Synlig flik läser om det som är äldre än sitt intervall (09-lasrytm.js); prövas i test-v3-glesare-lasning.cjs.
+    assert(read('v3/src/js/09-lasrytm.js').includes("document.addEventListener('visibilitychange',()=>{if(!document.hidden)lasTick();})"), 'synlig flik läser det som är för gammalt');
+    assert(read('v3/src/js/10-rutter.js').includes("lasSlinga('vy',LASRYTM.VY_MS,()=>omritaOmMojligt())"), 'den öppna vyn läses genom läsrytmen');
   }
   // ---- källan: inga hemliga nycklar, inga nya skrivningar ----
   const src = read('v3/src/js/36-sanning.js');
