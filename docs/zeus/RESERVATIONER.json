@@ -193,6 +193,14 @@
       "status": "oppen"
     },
     {
+      "nummer": 354,
+      "agare": "claude",
+      "gren": "claude/mingle-baslinje-354",
+      "pr": null,
+      "syfte": "K2: Tobias tidigare ja räcker (Mingle fastnar på baslinjen trots ägarens ja, ägarbeslut 2026-11-24). Ett nytt baslinjeförsök en gång på det verkställda jat när 337:s ärende står i redo_for_omprov, utan ny ägarfråga; ägarsteg med icke-numeriska kraver rättas och det godkända sparas; felen listas och blir ärende hos Claude. Proceed (237) orörd. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "reserverad"
+    },
+    {
       "nummer": 355,
       "agare": "claude",
       "gren": "claude/sjalvtest-platstak-355",
@@ -1231,6 +1239,17 @@
       "lage": "Mergad #1037 (a5201076). #1024 bokförd Mergad på main.",
       "gren": "cursor/zeus-kvitto-1024-mergad-092a",
       "pr": 1037
+    },
+    {
+      "id": "mingle-baslinje-354-20261124",
+      "vad": "Migration 354: Mingle stod still på baslinjen trots Tobias ja (337:s ärende redo_for_omprov lästes aldrig). Ett nytt försök en gång på det tidigare jat, det godkända sparas och felen blir ärende hos Claude. Klart när Mingle har en sparad baslinjerapport som väntar på Proceed, eller ett ärende hos Claude med felen.",
+      "kedjesteg": "K2",
+      "byggare": "claude",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "codex",
+      "lage": "PR #1047. Granskad (GODKÄNN på exakt head), DRIFT_JA för 354 finns (Tobias \"354 du har mitt drift ja\"). Stängd utan merge 2026-11-25 07:08 CET och öppnad igen på Tobias \"öppna 1047 igen och kör drift\". Överlämning: docs/zeus/overlamning/mingle-baslinje-354-20261124.md.",
+      "gren": "claude/mingle-baslinje-354",
+      "pr": 1047
     },
     {
       "id": "cursor-kvitto-1037-1038-mergad-20261124",
