@@ -15,12 +15,19 @@
 | 2026-11-24, tid ej angiven | "att den kräver efterfrågebevis tycker jag skall bort helt, det är jag som avgör det och inte zeus", "så den frågan/kravet skall aldrig ställas" | Migration 357 (`supabase/migrations/357_fasgrind_agaren_avgor.sql`) tar bort standardkravet `efterfragebevis` (steg 2, Validering till Bygge) ur fasgrinden för alla projekt. Grinden, steg upp (ägarens begäran, Zeus automatiska steg och svepet) och vakterna räknar inte efterfrågebevis och inte stoppkriteriet `ingen_efterfragan`. Med Tobias svar 2026-11-25 ovan lägger 045:s nattliga stoppförslag inte heller några förslag om efterfrågebevis, och väntande sådana förslag blir inaktuella. Kvar med avsikt, enligt samma svar: köpspärren `zeus_kop_bevis_guard`. Köp över `projekt.bevis_grans_sek` för ett projekt utan efterfrågebevis nekas där, och det är det enda stället där efterfrågebevis fortfarande krävs. Tabellen `zeus_efterfragebevis` och funktionen för att lägga in bevis finns kvar, så att Tobias kan lägga in bevis frivilligt. | Drift-ja för 357 (BK-C), bundet till SQL-filens och återställningens sha256 (se 2026-11-25). |
 | 2026-11-24, tid ej angiven | "ta bort" (svar på frågan om grindkravet "Ett aktivt initiativ med en milstolpe", steg 0 till 1) | Standardkravet `milstolpe_satt` (steg 1) tas bort på samma sätt, i samma migration 357. Initiativ och milstolpar finns kvar som frivilliga, och Tobias egna kill-kriterier gäller som förut (standardkravet `inga_kill`). Med svaret 2026-11-25 höjer Zeus själv Idé till Validering, och Bygge och uppåt kräver ägarens ja i beslutskön. | – |
 
+## 2026-11-25: en djup kö per part
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| morgon | "både codex och cursor verkar inte ha någon road map att bygga vidare på zeus då de står och väntar" (efter "varken codex eller cursor säger sig ha en backlogg eller något nytt bygguppdrag, du måste sköta detta bättre så att de inte står och väntar på dig" 2026-11-24) | Kön i `docs/zeus/KO.md` (#1057, tre till fyra rader per part) räckte inte. Claude skriver om den till minst 6 uppdrag per part i prioritetsordning, med NU-rader överst som inte väntar på någon annan, och lägger en uppdragsrad per nytt uppdrag i `RESERVATIONER.json` (status köad, klart-kriterium, beroenden, om Tobias krävs). Regeln att parten skriver ett ärende till Claude när kön har färre än 3 uppdrag, och att Claude fyller på inom en timme, är *Claudes tolkning, som Tobias kan ändra*. | Drift-ja och C-listans merge enligt avsnittet "Det här kräver Tobias" i `KO.md`. |
+
 ## 2026-11-24: Cursors kö och Växelns planlås
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
 | 21:20 | "Publicera växeln" (punkt 5 i svaret på Claudes lista, där punkt 5 var Växelns lås per planeringsuppdrag) | Publiceringsja för Växeln från main efter att planlåset (`vaxel-planlas-familj-20261124`) är granskat och mergat. Ja:t gäller den publiceringen, inget annat. | Merge av planlåset (C-listan), om han inte säger "NNN du mergar". |
 | 22:03 och 22:18 | "cursor verkar inte ha något att göra", "cursor inget att göra verkar det som" | Claude köar två Växeln-uppdrag till Cursor i `RESERVATIONER.json` (kanonen: minst två uppdrag i kö per part). | – |
+| 22:40 | "varken codex eller cursor säger sig ha en backlogg eller något nytt bygguppdrag, du måste sköta detta bättre så att de inte står och väntar på dig" | Claude för en kort kö per part i `docs/zeus/KO.md` (#1057), som parterna läser först. Kön fylls på efter varje merge. | – |
 
 ## 2026-11-24: drift-ja för 355
 
