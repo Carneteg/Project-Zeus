@@ -47,6 +47,7 @@ import {
   keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, openAIResponsesUrl, type Price, providerUnavailable, responseBody, type Route,
   avvisatOversattAnrop, kaskadSkip, serviceRoleCaller, settingInt, shouldFallBack,
   GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type PrisSnapshot, filterLasFamiljer, planRoutes, researchAvrakning,
+  anropKraverJsonBlock, contentText, extractJsonBlock,
   type ResearchUsage, type Skipped, toOpenAIChat, toOpenAIResponses, needsOpenAIResponses, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
@@ -979,6 +980,30 @@ Deno.serve(async (req: Request) => {
             ...cacheFields(usage),
           });
           return json(409, errorBody("internt_fel", escalation, trace, anropId, hoppade));
+        }
+        // Strukturerat svar (byggplan m.fl.): saknas eller trasigt JSON-block → fel med kostnad
+        // bokförd så 353:s felspärr hoppar över modellen; pröva nästa kandidat (inte tyst klar).
+        if (anropKraverJsonBlock(r)) {
+          const form = extractJsonBlock(contentText(svar.content));
+          if (!form.ok) {
+            lastError = `${route.model}: ogiltigt strukturerat svar: ${form.fel}`;
+            await finish(anropId, {
+              status: "fel", kostnad_sek: cost, latency_ms: Date.now() - started,
+              tokens_in: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
+              tokens_out: usage.output_tokens ?? 0,
+              fel: lastError.slice(0, 500),
+              ...cacheFields(usage),
+            });
+            rejectCandidate(route, "ogiltigt_strukturerat_svar");
+            if (recoveryProbe) {
+              await db("rpc/zeus_modellanslutning_slutfor", {method: "POST", body: JSON.stringify({
+                p_probe: recoveryProbe.probe_id, p_anrop_id: anropId, p_capability_ok: false,
+              })});
+              return json(502, errorBody("leverantor_fel", lastError, trace, anropId, hoppade));
+            }
+            if (lasStor) return json(502, errorBody("leverantor_fel", lastError, trace, anropId, hoppade));
+            continue;
+          }
         }
         await finish(anropId, {
           status: "klar", kostnad_sek: cost, latency_ms: Date.now() - started,

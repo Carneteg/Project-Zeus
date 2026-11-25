@@ -5,7 +5,8 @@ const SLUG = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TRACE = /^[A-Za-z0-9._:-]+$/;
 const TOP = ["contract_version", "workspace", "task_id", "klass", "kritisk", "underkannanden", "trace_id",
-  "prompt_version", "idempotency_key", "exekverare", "request", "recovery_probe_id", "las_familjer"];
+  "prompt_version", "idempotency_key", "exekverare", "request", "recovery_probe_id", "las_familjer",
+  "kraver_json_block"];
 // 247: beslutsschema (JSON Schema) finns bara i klassen typat_beslut och krävs där (jev.ts).
 const REQ = ["system", "messages", "tools", "tool_choice", "max_tokens", "output_config", "beslutsschema"];
 /** Leverantörs-id i las_familjer (zeus_providers.id), t.ex. anthropic, gemini_aistudio. */
@@ -33,6 +34,8 @@ export type VaxelRequest = {
   exekverare: string;
   /** Valfri tillåten lista av modellfamiljer (provider-id). Saknas fältet = ingen begränsning; null avvisas (schema är array). */
   las_familjer?: string[];
+  /** true = svar måste innehålla ett tolkbart ```json```-block; false = ingen formkontroll; saknas = auto om prompten kräver ```json. */
+  kraver_json_block?: boolean;
   request: Record<string, unknown> & { messages: unknown[]; max_tokens: number };
 };
 
@@ -130,6 +133,9 @@ export function validateRequest(body: unknown): string[] {
         seen.add(x);
       }
     }
+  }
+  if ("kraver_json_block" in b && typeof b.kraver_json_block !== "boolean") {
+    e.push("kraver_json_block ska vara true/false");
   }
   const r = b.request as Record<string, unknown> | undefined;
   if ("request" in b) {
@@ -570,6 +576,57 @@ export function filterLasFamiljer(
   const hoppade: Route[] = [];
   for (const r of routes) (allow.has(r.provider) ? kept : hoppade).push(r);
   return { kept, hoppade };
+}
+
+/** Text ur content-block eller sträng (Anthropic/OpenAI-form). */
+export function contentText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  const parts: string[] = [];
+  for (const b of content) {
+    if (!b || typeof b !== "object") continue;
+    const o = b as Record<string, unknown>;
+    if (typeof o.text === "string") parts.push(o.text);
+  }
+  return parts.join("\n");
+}
+
+/** Tolka första fenced ```json```-blocket (eller ``` utan språk). Objekt/array krävs. */
+export function extractJsonBlock(text: string): { ok: true; value: unknown } | { ok: false; fel: string } {
+  const m = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (!m) return { ok: false, fel: "saknar JSON-block" };
+  try {
+    const v = JSON.parse(m[1].trim());
+    if (v === null || typeof v !== "object") return { ok: false, fel: "JSON-blocket är inte ett objekt" };
+    return { ok: true, value: v };
+  } catch {
+    return { ok: false, fel: "JSON-blocket går inte att tolka" };
+  }
+}
+
+/** Prompttext (system + messages) utan att mutera anropet. */
+export function promptBlob(request: Record<string, unknown>): string {
+  let blob = "";
+  if (typeof request.system === "string") blob += request.system;
+  else if (Array.isArray(request.system)) blob += contentText(request.system);
+  if (Array.isArray(request.messages)) {
+    for (const msg of request.messages) {
+      if (msg && typeof msg === "object" && "content" in (msg as object)) {
+        blob += "\n" + contentText((msg as { content: unknown }).content);
+      }
+    }
+  }
+  return blob;
+}
+
+/** true om anropet kräver ett tolkbart JSON-block i svaret.
+ *  Explicit kraver_json_block vinner; saknas fältet: auto när prompten nämner ```json
+ *  (byggplan/baslinje m.fl.). false stänger av kontrollen. typat_beslut har egen väg. */
+export function anropKraverJsonBlock(b: Pick<VaxelRequest, "kraver_json_block" | "klass" | "request">): boolean {
+  if (b.klass === "typat_beslut") return false;
+  if (b.kraver_json_block === true) return true;
+  if (b.kraver_json_block === false) return false;
+  return /```json/.test(promptBlob(b.request));
 }
 
 /** 101: en reservation som budgeten stoppar för en toppmodell prövar nästa,

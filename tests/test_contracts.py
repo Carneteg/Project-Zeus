@@ -276,7 +276,7 @@ CHECKSUMS = {
     "zeus/governance.undantag.v1.json": "943af85485f481b13ce6c04b179e08af957e103c9c853d82fce8d51e99c5f4f9",
     "uppdrag/uppdrag.v1.schema.json": "e2a76a93fd4de605405c5122c22d8528f00ba1fec83d93ce594eed957cf0a10b",
     "vaxel/error.schema.json": "798bb217ef7d2cfca1395d35e5dfd211b4eb4e02138e07635c0bfd878a824e6f",
-    "vaxel/request.schema.json": "bd104bf7aae6c637719422af8b762e6b61a98a0ccef393526b21a6770665c303",
+    "vaxel/request.schema.json": "959e02148dbf146964423cd1f0080a429032c8a021faf3709d334c306e8fd16f",
     "vaxel/response.schema.json": "4ca5723f66c3b7dc58de98ab1f5a5565d55c078ede49ad946217e082b2929034",
     "views/zeus_agartid_vecka.row.schema.json": "95dd493314111d17a6f84d9283304b1c05d1e1437e6ff0df9ab11195c32297a3",
     "views/zeus_bestallning_status.row.schema.json": "47d1ca5041373c49728392981d1db5d45758d718f4b8de050ef90e68a385c658",
@@ -617,6 +617,18 @@ class Vaxeln(unittest.TestCase):
             copy = VAXEL / "schemas" / Path(rel).name
             self.assertTrue(copy.exists(), f"{copy} saknas")
             self.assertEqual(sha(copy), sha(CONTRACTS / rel), f"Edge Functionens kopia av {rel} skiljer sig")
+
+    def test_kraver_json_block_schema_and_finish_fel(self):
+        """Strukturerat svar: boolean-fält + finish status fel när JSON-block saknas."""
+        schema = load("vaxel/request.schema.json")
+        self.assertEqual(schema["properties"]["kraver_json_block"]["type"], "boolean")
+        core = (VAXEL / "core.ts").read_text(encoding="utf-8")
+        index = (VAXEL / "index.ts").read_text(encoding="utf-8")
+        self.assertIn("anropKraverJsonBlock", core)
+        self.assertIn("extractJsonBlock", core)
+        self.assertIn("anropKraverJsonBlock(r)", index)
+        self.assertIn("ogiltigt strukturerat svar", index)
+        self.assertIn("ogiltigt_strukturerat_svar", index)
 
     def test_las_familjer_schema_array_only_and_hoppade_once(self):
         """Planlås (#1059): schema avvisar null; filtrerade rutter får orsak en gång via assessment."""

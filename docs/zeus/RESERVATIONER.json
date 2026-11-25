@@ -1222,10 +1222,10 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "Köad 2026-11-24 av Claude, efter vaxel-planlas-familj-20261124. Rättat 2026-11-25: supabase/functions/vaxel/ står inte på C-listan i AUTONOMI.md; merge enligt BK-A efter GODKÄNN och grön CI. Publicering av Växeln kräver ett nytt ja från Tobias.",
-      "gren": "cursor/vaxel-strukturerat-svar",
+      "lage": "PR öppnas: kraver_json_block + auto ```json; ogiltigt svar → status fel med kostnad. #1059 mergad. Claude mergar efter Exact+CI; separat publiceringsja.",
+      "gren": "cursor/vaxel-strukturerat-svar-e4c9",
       "pr": null,
-      "status": "köad",
+      "status": "pågår",
       "klart": "deno test supabase/functions/vaxel/ är grönt med ett giltigt och ett ogiltigt svar, och loggraden för det ogiltiga svaret står som misslyckad för modellen med kostnaden bokförd.",
       "beroenden": "#1059 (planlåset): ta in main efter #1059. Felspärren som läser loggraden kommer med 353 (#1050). Delade filer med cursor-vaxel-kvittering-20261125 och cursor-vaxel-hopporsak-20261125 (core.ts, index.ts): ta dem en i taget.",
       "kraver_tobias": "Nej för merge: supabase/functions/vaxel/ står inte på C-listan i AUTONOMI.md: merge enligt BK-A efter GODKÄNN och grön CI. Publicering av Växeln kräver Tobias."
