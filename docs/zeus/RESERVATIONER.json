@@ -1482,14 +1482,14 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "status": "pågår",
+      "status": "granskning",
       "skrivomrade": "projektmall/index.html, projektmall/*.js, projektmall/tests/**",
       "klart": "npm test i projektmall/ är grönt med prov för formuläret och felhanteringen.",
       "beroenden": "Den riktiga mottagaren kommer från claude-k7-meddelanden-20261125; kan byggas mot en låtsad adress. #1030 (besöksmätning) ändrar också projektmall/tests/mall.test.js och projektmall/index.html: ta in main efter #1030.",
       "kraver_tobias": "Nej för mallen. Första kundsvaret kräver Tobias.",
-      "lage": "Pågår 2026-11-25: kontaktformulär (example.invalid), zeus-kontakt.js, mall.test.js. Gren staplad på #1077 (väntelista). PR öppnas.",
+      "lage": "PR #1080 tip 6ef63e7e (staplad på #1077): kontaktformulär example.invalid, zeus-kontakt.js, mall.test.js 11/11. Exact startad. Claude mergar efter GODKÄNN + grön CI.",
       "gren": "cursor/projektmall-kontakt-ac0d",
-      "pr": null
+      "pr": 1080
     },
     {
       "id": "cursor-891-kodarbetare-plan-20261125",
