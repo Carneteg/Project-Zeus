@@ -233,6 +233,7 @@ class Migration352(unittest.TestCase):
 
     def test_ordningen_och_listorna(self):
         u = ip.SELFTEST_UPPSKJUTNA
+        # 355 (självtesternas fixturer och platstaket) kom efter 352 och står sist.
         i = u.index(MIG_NAMN)
         self.assertEqual(u[i - 1], "350_rokprov_baslinje.sql")
         self.assertTrue(all(x[:3] > "352" for x in u[i + 1:]), u)
@@ -245,7 +246,8 @@ class Migration352(unittest.TestCase):
             listor = re.findall(r"[({]276, ?279,[0-9, ]*[)}]", t)
             self.assertTrue(listor, f)
             for lista in listor:
-                self.assertEqual([n for n in re.findall(r"\d{3}", lista) if n <= "352"][-2:], ["350", "352"], (f, lista))
+                nr = re.findall(r"\d{3}", lista)
+                self.assertEqual([n for n in nr if n <= "352"][-2:], ["350", "352"], (f, lista))
         legacy = (ROOT / "docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py").read_text(encoding="utf-8")
         self.assertIn("if number == 352:", legacy)
         bas = [f for f in ip.bas_ordning(str(ROOT), 999) if f]
@@ -268,9 +270,11 @@ class Migration352(unittest.TestCase):
         self.assertIn(hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest(), text)
         self.assertIn(hashlib.sha256((ROOT / "supabase/rollback" / MIG_NAMN).read_bytes()).hexdigest(), text)
         krav = z.forutsattningar("352", MIG, status)
-        self.assertEqual(krav, ["073", "118", "237", "332", "350"])
+        # 355 (självtesternas fixturer och platstaket) körs före 352: 352:s installationsvakt kör 350:s självtest,
+        # som var 2/5 i drift med full portfölj 2026-11-24.
+        self.assertEqual(krav, ["073", "118", "237", "332", "350", "355"])
         for nr in krav:
-            self.assertIn(nr, status["i_drift"])
+            self.assertIn(nr, status["i_drift"] + (status["ej_i_drift"] if nr == "355" else []))
         self.assertEqual(z.transaktionskontroll(MIG), [])
         self.assertEqual(z.transaktionskontroll(ATER), [])
         self.assertEqual(z.sjalvtester(MIG), ["zeus_selftest_rokprov_baslinje_350", "zeus_selftest_projektimport_237",

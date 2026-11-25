@@ -193,10 +193,18 @@
       "status": "oppen"
     },
     {
+      "nummer": 355,
+      "agare": "claude",
+      "gren": "claude/sjalvtest-platstak-355",
+      "pr": null,
+      "syfte": "Rött i drift (R1-undantag): självtesternas fixturer oberoende av driftens platstak. Med 7 av 8 platser upptagna nekades fixturerna i 350:s, 330:s och 317:s självtester, och 352:s installationsvakt stoppade 352. 355 släpper igenom ett självtests egna fixturer över taket (bara inuti zeus_selftest_*, aldrig i självtesterna av taket), märker dem i transaktionen och prövar dem igen vid commit; riktiga projekt prövas som förut. Rättar också 343:s självtest del 9 (rött 00:00-00:20 UTC). Körs före 352. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "reserverad"
+    },
+    {
       "nummer": 356,
       "agare": "claude",
       "gren": "claude/plan-omforsok-356",
-      "pr": null,
+      "pr": 1049,
       "syfte": "Projektmotorn steg 1 (Tobias 2026-11-24: \"zeus måste ta kommandot här\", \"Ja motor\"): ett planeringsuppdrag vars förslag nekas efter ett modellsvar blir failed med orsaken, räknas inte mot dygnsspärren och får ett nytt försök i timplaneringen bara med en annan modellfamilj som har ett godtaget planförslag (högst 3 per dygn); annars ett ärende hos claude, aldrig tystnad. Ersätter zeus_nasta_plan_hinder (343), zeus_nasta_plan_lagg och zeus_byggplan_planera (230) och källvakten i 343:s självtest. Delad fil: supabase/migrations/STATUS.json.",
       "status": "reserverad"
     }
@@ -1171,7 +1179,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1038. ÄNDRA åtgärdad (överlämnings-SHA + sandlåde-UUID i vad). Omgranskas på ny tip. Claude mergar efter GODKÄNN+CI (C-lista).",
+      "lage": "Mergad #1038 (8e778632). Idéer tål trasig rad + sandlådefilter på main (C-lista sites-admin).",
       "gren": "cursor/ideer-tal-fel-26e9",
       "pr": 1038
     },
@@ -1187,14 +1195,46 @@
       "pr": null
     },
     {
+      "id": "vaxel-planlas-familj-20261124",
+      "vad": "Växeln: en begäran kan begränsa kandidaterna till modellfamiljer med godtagna planer (t.ex. fältet las_familjer eller kraver_godtagen_plan). Planeringsuppdrag (byggplan) väljer då bara bland dem; finns ingen sådan kandidat ger Växeln ett tydligt fel och faller aldrig tillbaka tyst. Bakgrund: Elpriskollens båda planeringsförsök gick till mistral-small (0 av 7 godtagna planer); bara Sonnet har lämnat godtagna planer. Se PR #1049, avsnittet Begränsning. Läs först hur planeringsuppdragen når Växeln. Det nya fältet läggs in i båda request-scheman (supabase/functions/vaxel/schemas/request.schema.json och contracts/vaxel/request.schema.json) och i core.ts, annars avvisar validateRequest anropet (additionalProperties: false). Prov: Deno-tester för valet, felvägen och att andra klasser är opåverkade.",
+      "kedjesteg": "K4",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "claude",
+      "lage": "Köad 2026-11-24 av Claude (se AGARBESLUT 2026-11-24, Cursors kö och Växelns planlås). supabase/functions/vaxel/ är C-lista: Tobias mergar efter GODKÄNN och grön CI, om han inte säger \"NNN du mergar\". Tobias publiceringsja (\"Publicera växeln\") gäller just detta planlås: Claude publicerar Växeln från main efter merge.",
+      "gren": "cursor/vaxel-planlas-familj",
+      "pr": null
+    },
+    {
+      "id": "vaxel-strukturerat-svar-20261124",
+      "vad": "Växeln: klasser som kräver strukturerade svar (t.ex. byggplanens JSON-block) loggar ett svar utan rätt form som misslyckat för den modellen i stället för klart, så att felspärren i migration 353 (PR #1050, ännu inte i drift) hoppar över modellen nästa gång. Kostnaden bokförs som vanligt. Bakgrund: MiMo går in i skriva med migration 353 (PR #1050) utan belägg för strukturerade svar. Prov: Deno-tester för giltigt/ogiltigt svar och loggraden.",
+      "kedjesteg": "K4",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "claude",
+      "lage": "Köad 2026-11-24 av Claude, efter vaxel-planlas-familj-20261124. supabase/functions/vaxel/ är C-lista: Tobias mergar efter GODKÄNN och grön CI, om han inte säger \"NNN du mergar\". Publicering kräver ett nytt ja från Tobias.",
+      "gren": "cursor/vaxel-strukturerat-svar",
+      "pr": null
+    },
+    {
       "id": "cursor-kvitto-1024-mergad-20261123",
       "vad": "Bokför Mergad #1024 i RESERVATIONER efter Tobias merge.",
       "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "PR #1037. Anmält: docs/zeus/RESERVATIONER.json. Väntar Exact GODKÄNN + grön CI.",
+      "lage": "Mergad #1037 (a5201076). #1024 bokförd Mergad på main.",
       "gren": "cursor/zeus-kvitto-1024-mergad-092a",
       "pr": 1037
+    },
+    {
+      "id": "cursor-kvitto-1037-1038-mergad-20261124",
+      "vad": "Bokför Mergad #1037 och #1038 i RESERVATIONER efter merge.",
+      "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "lage": "PR #1045. Återöppnad efter stängning utan merge; rematch main. Anmält: docs/zeus/RESERVATIONER.json. Väntar Exact GODKÄNN + grön CI.",
+      "gren": "cursor/zeus-kvitto-1037-1038-mergad-092a",
+      "pr": 1045
     }
   ]
 }
