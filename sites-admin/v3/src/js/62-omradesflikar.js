@@ -1,6 +1,9 @@
+// ---------- v3: Områdesflikar ----------
 // Kommandobryggan: en flik per område (Tobias 2026-11-24).
 // Zeus-fliken (cockpit/60-cockpit.js) behålls byte-identisk i beteende; flikraden
 // läggs ovanför. Saknad siffra = "okänt", aldrig 0. Ingen ny databaskod.
+// Egen sektionsrubrik krävs: 62-kodhandelser.js kommer före i byggordningen och
+// test-v3-kodhandelser.cjs tar avsnittet till nästa // ----------.
 const OF_RESERV=@reservationer();
 const OF_FLIKAR=[
  {id:'cockpit',etikett:'Zeus',hash:'#cockpit'},

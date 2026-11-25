@@ -1216,7 +1216,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "Rematch main (kodhändelser). Exact 580293d7 VOID. Ny tip efter push. Claude mergar efter Exact+CI.",
+      "lage": "PR #1046. Rematch main 985dace4 (#1065). Sektionsrubrik Områdesflikar (kodhandelser-test). L8 @reservationer. Exact 580293d7 VOID. Tip-freeze. Claude mergar («1046 du mergar»). Cursor mergar inte.",
       "gren": "cursor/kommandobryggan-flikar-e4c9",
       "pr": 1046,
       "status": "granskning"
