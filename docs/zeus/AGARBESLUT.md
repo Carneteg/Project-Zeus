@@ -1,5 +1,9 @@
 # Ägarbeslut
 
+## 2026-11-25: projektärende när byggplansverifieringen tar slut (migration 362)
+
+Tobias svarade ordagrant ”Ja 362” på begäran om drift-ja för #1092 med SQL-hash `eebbfcd7`. Beslutet är infört i `DRIFT_JA.json` med fullständig SHA-256 för SQL och återställning.
+
 ## 2026-11-25: 357 och 353, nya drift-ja efter rättningar
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
