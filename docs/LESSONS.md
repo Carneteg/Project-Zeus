@@ -1225,3 +1225,7 @@ Planeringsuppdrag som ska gå till familjer med godtagna planer skickar `las_fam
 ## 2026-11-25 — Rematch: behåll grenens uppdragsrad när RESERVATIONER krockar
 
 När main och en `cursor/`-gren båda ändrat `docs/zeus/RESERVATIONER.json`: ta main:s kö (nya rader och Mergad-kvitton) och behåll grenens egen uppdragsrad med exakt `gren` (samma sträng som grenen) och `pr`. `fel_i_uppdragspart` kräver den exakta grenen. Main kan ha nollställt raden till köad med ett kortare grennamn. Bygg om `sites-admin/v3/index.html` bara om `node sites-admin/build.mjs --check` faller, eller om en PR som bäddar in RESERVATIONER (som #1046) redan ligger på main.
+
+## 2026-11-25 — Projektmall väntelista mot låtsad adress
+
+K5-mallen får väntelista med `data-url` på `https://example.invalid/...` tills Claude K5 (databas/RLS) är i drift. Skriptet ska använda `content-type: text/plain`, `credentials: "omit"` och aldrig nycklar/cookies. Prov ska fälla hemligheter och kräva samtyckestext + avregistreringslänk.
