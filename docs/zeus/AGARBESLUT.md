@@ -1,5 +1,14 @@
 # Ägarbeslut
 
+## 2026-11-25: andras PR:er och grenar
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| efter 07:42 | "det var cursor som gjorde , punkt 3" (svar på frågan vem som stängde 13 PR:er från ägarens konto 07:08:43–07:08:48 CET utan kommentar; samma konto pushade också en main-merge till `claude/routning-skriva-353` 07:42 CET) | Cursor stängde de 13 PR:erna. Claude analyserade därefter 59 PR:er och stängde 56 med motivering; #1047, #1049, #1050, #1058, #1030, #1031, #1034, #1035, #1036, #1043 och #1056 öppnades igen på Tobias begäran. | – |
+| efter 07:42 | "ja rgeln" (ja till Claudes förslag: "en part stänger eller pushar aldrig till en annan parts PR eller gren utan Tobias ordagranna ja") | Ny kanon 2026-11-25 i `AGENTS.md` och `ROLLER.md`: ingen part stänger, öppnar igen eller pushar till en annan parts PR eller gren (grenprefix och uppdragsrad avgör, inte konto) utan Tobias ja för just den PR:en; massåtgärder kräver alltid ja. Merge enligt punkt 7/AUTONOMI.md och drift är oförändrade. Att öppna igen och massåtgärder räknas in är Claudes tolkning, som Tobias kan ändra. | – |
+| efter 07:42 | Svar i frågeformulär på frågan om reservens övertagande (kanon 2026-11-23 punkt 3) ska få fortsätta: "Undantag för reserven (Rekommenderas)" | Reserven får fortfarande pusha till ordinarie partens gren efter 4 timmar utan push, bara för det reserverade uppdraget och med bytet i uppdragsraden; reserven stänger eller öppnar aldrig igen den ordinarie partens PR (merge följer punkt 7). | – |
+| efter 07:42 | "regel-PR:en du mergar" | Claude mergar PR:en med kanon 2026-11-25 efter GODKÄNN på exakt head och grön CI, fast AGENTS.md står på C-listan. | – |
+
 ## 2026-11-25: en djup kö per part
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |

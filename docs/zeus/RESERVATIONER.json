@@ -1211,9 +1211,9 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "Köad 2026-11-24 av Claude (se AGARBESLUT 2026-11-24, Cursors kö och Växelns planlås). Rättat 2026-11-25: supabase/functions/vaxel/ står inte på C-listan i AUTONOMI.md; merge enligt BK-A efter GODKÄNN och grön CI. Tobias publiceringsja (\"Publicera växeln\") gäller just detta planlås: Claude publicerar Växeln från main efter merge.",
-      "gren": "cursor/vaxel-planlas-familj",
-      "pr": null
+      "lage": "PR #1059. Gemini medium: null↔schema + hoppade-dubblett rättade; rematch main 032da69c (#1047). Exact void på 344126de. Tobias «1059 du mergar» efter Exact+grön CI. Publiceringsja efter merge.",
+      "gren": "cursor/vaxel-planlas-familj-e4c9",
+      "pr": 1059
     },
     {
       "id": "vaxel-strukturerat-svar-20261124",
@@ -1418,14 +1418,14 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "status": "köad",
+      "status": "pågår",
       "skrivomrade": "projektmall/tests/**, projektmall/ORDER.md",
       "klart": "npm test i projektmall/ är grönt, och ett negativt prov fäller en ändrad fil som inte står i ORDER.md.",
       "beroenden": "Kan börjas nu. #1030 (besöksmätning) ändrar också projektmall/tests/mall.test.js och projektmall/index.html: ta in main efter #1030.",
       "kraver_tobias": "Nej.",
-      "lage": "Köad 2026-11-25 av Claude på Tobias påpekande samma dag (se AGARBESLUT 2026-11-25 och docs/zeus/KO.md). Ta uppdraget genom att skriva överlämningsfilen docs/zeus/overlamning/<id>.md och öppna PR från grenen.",
-      "gren": "cursor/projektmall-orderfiler",
-      "pr": null
+      "lage": "PR #1072 tip 1c6095aa. Exact startad. Merge BK-A efter GODKÄNN+CI.",
+      "gren": "cursor/projektmall-orderfiler-ac0d",
+      "pr": 1072
     },
     {
       "id": "cursor-vaxel-planklass-familjer-20261125",
