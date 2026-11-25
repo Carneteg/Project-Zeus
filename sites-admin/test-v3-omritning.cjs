@@ -1,4 +1,4 @@
-// Kommandobryggan v3: den schemalagda omritningen (var 20:e sekund) nollställer inte det ägaren gjort, och
+// Kommandobryggan v3: den schemalagda omritningen (var 30:e sekund) nollställer inte det ägaren gjort, och
 // vybyte visar sparat innehåll direkt med en laddningsindikator utanför #vy (#509).
 // Kör den byggda sidan i en vm med en liten låtsas-DOM: #vy tolkar <details> ur sin innerHTML så att
 // open-läget kan läsas, sättas och följa med tillbaka ut i innerHTML.
@@ -47,7 +47,7 @@ function setup() {
   const ctx = { document, window, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval: (f, ms) => {intervall.push(ms);callbacks.set(ms,f)}, setTimeout() {}, fetch: async () => ({ ok: false }), crypto: { randomUUID: () => '11111111-2222-4333-8444-555555555555' }, URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console,
     createClient: () => ({ auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) }, from: () => ({ select() { return this; }, order() { return this; }, limit() { return this; }, then(f, r) { return Promise.resolve({ data: [], error: null }).then(f, r); } }), rpc: async () => ({ data: null, error: null }), functions: { invoke: async () => ({}) } }) };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.visaRutt=visaRutt;this.BYGGDA=BYGGDA;this.VY_MINNE=VY_MINNE;this.omritaAktuell=omritaAktuell;', ctx);
+  vm.runInContext(kod + ';this.visaRutt=visaRutt;this.BYGGDA=BYGGDA;this.VY_MINNE=VY_MINNE;this.omritaAktuell=omritaAktuell;this.VY_SLINGA=VY_SLINGA;', ctx);
   return { ctx, nod, vy, window, intervall, callbacks, kort: () => kort };
 }
 const tick = () => new Promise((r) => setImmediate(r));
@@ -71,13 +71,17 @@ const tick = () => new Promise((r) => setImmediate(r));
     window.scrollY = 0;
   };
   await ctx.visaRutt('#hem');
-  assert(s.intervall.includes(4000), 'cockpitens omritning har fyrasekunderstick');
+  // Läsrytmen (09-lasrytm.js) tickar var femte sekund; vyn läses först när 30 s gått sedan vybytet.
+  // Tidsstyrningen i sig prövas med simulerad klocka i test-v3-glesare-lasning.cjs.
+  assert(s.intervall.includes(5000), 'läsrytmens tick är registrerad');
+  assert(!s.intervall.includes(4000), 'ingen fyrasekundersläsning finns kvar');
   s.nod('app').hidden=false; // inloggad vy i schemaläggningsprovet
   const innanTick=ritningar;
-  for(let i=0;i<4;i++){s.callbacks.get(4000)();await tick();}
-  assert.equal(ritningar,innanTick,'övrig vy läses inte på de fyra första tickarna');
-  s.callbacks.get(4000)();await tick();
-  assert.equal(ritningar,innanTick+1,'övrig vy läses på femte tick: tjugo sekunder');
+  for(let i=0;i<4;i++){s.callbacks.get(5000)();await tick();}
+  assert.equal(ritningar,innanTick,'vyn läses inte om direkt efter vybytet');
+  s.ctx.VY_SLINGA.nasta=0;
+  s.callbacks.get(5000)();await tick();
+  assert.equal(ritningar,innanTick+1,'vyn läses när intervallet gått');
 
   // Ägaren väljer flik och filter, öppnar modal, fäller upp A, fäller ihop C och scrollar.
   tillst.flik = 'b'; tillst.filter = 'zeus'; tillst.modal = true;

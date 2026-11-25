@@ -1711,6 +1711,20 @@
       "lage": "PR #1065 (rättningsrunda: CI, main inmergad, Geminis fynd). Tobias drift-ja \"ja 361 4049fa53\" (2026-11-25 cirka 08:35 CET) är infört i DRIFT_JA.json, bundet till SQL 4049fa53… och återställningen 653d3a27…. C-lista (workflows med hemlighet, sites-admin, contracts, migration): Tobias mergar efter GODKÄNN och grön CI. Överlämning: docs/zeus/overlamning/kodhandelser-20261125.md.",
       "gren": "claude/kodhandelser",
       "pr": 1065
+    },
+    {
+      "id": "kommandobryggan-glesare-lasning-20261125",
+      "vad": "Kommandobryggan v3 läser databasen glesare (Tobias 2026-11-25 cirka 10:00: \"ja glesare läsning\", efter att Disk IO-budgeten tog slut och databasen inte svarade 08:34–10:00 CET): ingen läsning i dold flik, den öppna vyn högst var 30:e sekund (Cockpit läste ~35 källor var 4:e sekund), notiskön i bakgrunden högst var 5:e minut, ingen parallell omläsning, exponentiell väntan 60 s → 10 min vid 5xx/nätverksfel/tidsgräns, och samma inloggade ägare startar inte om sidan när en flik blir synlig. Inget i vyerna eller någon skrivning ändras.",
+      "kedjesteg": "undantag (drift: databasens IO-budget slut 2026-11-25)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "skrivomrade": "sites-admin/v3/src/js/09-lasrytm.js (ny), sites-admin/v3/src/js/10-rutter.js, 20-inloggning.js, 59c-paritet-c.js, kommentarer i 36-sanning.js, 45-zeus-vaxeln.js, 49b-arkiv.js, 50b-ideer-vy.js, 54b-arbetsrum-vy.js, 56-karta.js, 60-cockpit.js och texten \"var 30:e sekund\" i 56a-karta-lage.js, den byggda sites-admin/v3/index.html (node sites-admin/build.mjs), proven sites-admin/test-v3-glesare-lasning.cjs (ny), test-v3-omritning.cjs och test-v3-sanning.cjs, webbläsarproven tests/test_cockpit_live.py och tests/test_forenklad_brygga.py (omläsning tvingas med LAS_NU i stället för fyra sekunders väntan), steget Kommandobryggans klienttester i .github/workflows/kontrakt.yml (C-listan) och den här filen samt docs/zeus/AGARBESLUT.md. Codex område (40-hem.js, 59f-baslinje.js) rörs inte.",
+      "klart": "node sites-admin/build.mjs --check och alla klientprov i kontrakt.yml gröna, test-v3-glesare-lasning.cjs visar 0 läsningar i dold flik och högst 720 anrop per 10 min för Cockpit (förut ~5 250), tests.test_cockpit_live grönt; efter merge syns färre anrop per minut i Supabase API-loggen från Kommandobryggan.",
+      "beroenden": "Inga.",
+      "kraver_tobias": "Ja för merge: .github/workflows/kontrakt.yml står på C-listan.",
+      "lage": "Byggd lokalt på grenen 2026-11-25, inte pushad och ingen PR. Återstår: fristående granskning på exakt slutversion, push, PR, grön CI, merge.",
+      "gren": "claude/glesare-lasning",
+      "pr": null
     }
   ]
 }

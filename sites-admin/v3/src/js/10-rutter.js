@@ -105,7 +105,7 @@ async function visaRutt(hash,fokus=false){
  // startar en andra läsning av samma vy medan den här pågår.
  const p=Promise.resolve(ritaAktuell(rutt,projekt));
  omritning={n:nyckel,mitt,p};
- try{await p;}finally{if(omritning&&omritning.p===p)omritning=null;if(mitt===vyNummer)vyUpptagen(false);}
+ try{await p;}finally{if(omritning&&omritning.p===p)omritning=null;if(mitt===vyNummer)vyUpptagen(false);if(VY_SLINGA)lasStampla(VY_SLINGA);}
  if(mitt===vyNummer){if($('vy'))VY_MINNE.set(nyckel,$('vy').innerHTML);if(rutt.cell)await pulsYtaRita(projekt||valtProjekt);}
  else if(VY_MINNE.has(aktuellNyckel)&&$('vy'))$('vy').innerHTML=VY_MINNE.get(aktuellNyckel);
  if(fokus&&mitt===vyNummer)$('innehall').focus?.();
@@ -158,8 +158,8 @@ function vyTillstandFolj(t,n,mitt){
  return ()=>{if(aktiv){aktiv=false;window.removeEventListener?.('scroll',scroll);}};
 }
 // Byggda vyer ritas av sin egen funktion; övriga visar paritetslistan. Den öppna vyn läses om
-// var 20:e sekund när fliken syns, och direkt när fliken blir synlig igen (Cockpit A), så att kön och
-// siffrorna inte blir gamla. Datans ålder visas i vyerna (36-sanning.js); äldre än 60 s är "Inaktuellt".
+// var 30:e sekund när fliken syns, och när fliken blir synlig igen om läsningen då är äldre (09-lasrytm.js),
+// så att kön och siffrorna inte blir gamla. Datans ålder visas i vyerna (36-sanning.js); äldre än 60 s är "Inaktuellt".
 const BYGGDA={hem:()=>vyHem(),karta:()=>vyKarta(),cockpit:()=>vyCockpit(),zeus:()=>vyZeusDrift(),'zeus/vaxeln':()=>vyZeusVaxeln(),'zeus/utveckling':()=>vyZeusUtveckling(),'zeus/kodhandelser':()=>vyKodhandelser(),'zeus/installningar':()=>vyZeusInstallningar(),'zeus/sa-funkar':()=>vySaFunkar(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi(),ideer:()=>vyIdeer(),'zeus/roadmap':()=>vyRoadmap('zeus',null),'projekt/roadmap':(projekt)=>vyRoadmap('projekt',projekt||valtProjekt),'projekt/styrning':(projekt)=>vyStyrning(projekt||valtProjekt),'projekt/arbetsrum':(projekt)=>vyArbetsrum(projekt||valtProjekt),portfolj:()=>vyPortfolj(),byggkarta:()=>vyByggkarta(),arkiv:()=>vyArkiv(),kunder:()=>vyKunder(),fraga:()=>vyFraga(),'projekt/drift':(projekt)=>vyProjektDrift(projekt||valtProjekt),'projekt/underhuven':(projekt)=>vyProjektUnderhuven(projekt||valtProjekt)};
 let aktuellRutt=null;
 async function ritaAktuell(rutt,projekt){aktuellRutt=rutt;if(BYGGDA[rutt.id])await BYGGDA[rutt.id](projekt);else await ritaVy(rutt);}
@@ -188,11 +188,9 @@ function omritaOmMojligt(){
  if($('vy').querySelector?.('details[open] form'))return;
  return omritaAktuell();
 }
-// Cockpit läser samma samlade underlag var fjärde sekund; övriga vyer var tjugonde.
-let omritningsTick=0;
-setInterval(()=>{omritningsTick++;if(aktuellRutt?.id==='cockpit'||omritningsTick%5===0)omritaOmMojligt();},4000);
-// Fliken blir synlig igen: läs direkt i stället för att vänta upp till 20 s på gammal data.
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)omritaOmMojligt();});
+// Alla vyer, också Cockpit, läses om var 30:e sekund medan fliken syns; aldrig när den är dold, och glesare efter
+// fel (09-lasrytm.js). Cockpit läste förut ~35 källor var fjärde sekund (databasens IO-budget tog slut 2026-11-25).
+const VY_SLINGA=typeof lasSlinga==='function'?lasSlinga('vy',LASRYTM.VY_MS,()=>omritaOmMojligt()):null;
 window.addEventListener('hashchange',()=>visaRutt(location.hash,true));
 
 // Samma synliga och upplästa status i alla vyer; okänt skiljs från verifierat 0.
