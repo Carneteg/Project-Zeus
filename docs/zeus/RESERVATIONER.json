@@ -215,6 +215,14 @@
       "pr": null,
       "syfte": "Ägarbeslut Tobias 2026-11-24 (AGARBESLUT): fasgrinden utan standardkraven efterfragebevis (steg 2) och milstolpe_satt (steg 1); ägaren avgör, inte Zeus. Tar bort standardraderna i zeus_fasgrind, ersätter vyerna zeus_fasgrind_status och zeus_cell_styrning och två självtester (195, 262) och lägger zeus_selftest_fasgrind_357. Tabellerna för bevis, initiativ och milstolpar och funktionen för att lägga in bevis finns kvar som frivilliga. Kräver drift-ja. Delad fil: supabase/migrations/STATUS.json.",
       "status": "reserverad"
+    },
+    {
+      "nummer": 358,
+      "agare": "claude",
+      "gren": "claude/drift-dygn-billig",
+      "pr": null,
+      "syfte": "CPU 96 % i drift 2026-11-25: zeus_drift_dygn (218) billig, utan att kolumner eller rader ändras. Dagarna ur en generate_series med konstanta argument (60 rader i planen i stället för 1000), zeus_vaxel_log läst en gång från fönstrets första månadsstart (budgeten som löpande summa per arbetsyta och månad i stället för en summering av arbetsytans hela historik per dag och arbetsyta), självtester, felkö och puls bara från fönstrets första dag. Fönstret är kvar 60 dagar (zeus_dygn_i_rad och zeus_leveransrapport räknar i hela vyn). Lägger zeus_selftest_drift_dygn_358. Kräver drift-ja. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "reserverad"
     }
   ],
   "omraden": {
