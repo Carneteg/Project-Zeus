@@ -1216,9 +1216,10 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "Köad 2026-11-24 på Tobias \"kör\". Rättat 2026-11-25: sites-admin/ står inte på C-listan i AUTONOMI.md, och bygget av sites-admin är BK-A; merge enligt BK-A efter GODKÄNN och grön CI. scripts/auto_merge.py (Zeus självbygge) är strängare och mergar aldrig sites-admin/ själv.",
-      "gren": "cursor/kommandobryggan-flikar",
-      "pr": null
+      "lage": "Mergad #1046 (e7fb1521). Områdesflikar på main.",
+      "gren": "cursor/kommandobryggan-flikar-e4c9",
+      "pr": 1046,
+      "status": "mergad"
     },
     {
       "id": "vaxel-planlas-familj-20261124",
@@ -1227,7 +1228,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "Mergad #1059 (c76b0c4f). planlås las_familjer på main.",
+      "lage": "Mergad #1059 (c76b0c4f, tip 407374bc). Claude publicerar Växeln (Publicera växeln).",
       "gren": "cursor/vaxel-planlas-familj-e4c9",
       "pr": 1059
     },
@@ -1238,7 +1239,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "Köad 2026-11-24 av Claude, efter vaxel-planlas-familj-20261124. Rättat 2026-11-25: supabase/functions/vaxel/ står inte på C-listan i AUTONOMI.md; merge enligt BK-A efter GODKÄNN och grön CI. Publicering av Växeln kräver ett nytt ja från Tobias.",
+      "lage": "Köad 2026-11-24 av Claude, efter vaxel-planlas-familj-20261124 (#1059 mergad). Rättat 2026-11-25: supabase/functions/vaxel/ står inte på C-listan i AUTONOMI.md; merge enligt BK-A efter GODKÄNN och grön CI. Publicering av Växeln kräver ett nytt ja från Tobias.",
       "gren": "cursor/vaxel-strukturerat-svar",
       "pr": null,
       "status": "köad",
@@ -1736,11 +1737,11 @@
     },
     {
       "id": "cursor-kvitto-1061-mergad-20261125",
-      "vad": "Bokför Mergad #1061, #1030/#1031/#1034 och #1059 i RESERVATIONER efter merge.",
+      "vad": "Bokför Mergad #1061, #1030/#1031/#1034, #1059 och #1046 i RESERVATIONER efter merge.",
       "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "PR #1067 rematch main (#1079). Conflict markers borttagna. Exact omkörning. Claude BK-A merge.",
+      "lage": "PR #1067 rematch efter #1046 (e7fb1521). Väntar Exact GODKÄNN + grön CI. Claude BK-A merge.",
       "gren": "cursor/zeus-kvitto-1061-mergad-092a",
       "pr": 1067
     },

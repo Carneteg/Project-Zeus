@@ -201,6 +201,8 @@ async function vyZeusDrift(){
  const d=driftData;
  $('vy').innerHTML=ritaNodstopp(d)+ritaAutomerge(d)+ritaKorthet(d)+ritaKorstatus(d)+ritaFelko(d)+ritaStabil(d)+ritaScheman(d)+ritaVersion(d)+pcHandelserHtml()+'<section class="kort" id="kontrollkvittoMount"></section>';
  mountKvitto(document.getElementById('kontrollkvittoMount'));
+ // M2: återlägg områdesflikar efter omritning (åtgärder anropar vyZeusDrift direkt).
+ if(typeof ofAterlaggOmrade==='function')await ofAterlaggOmrade('zeus');
 }
 // ---------- skrivningar: alltid efter bekräftelse, aldrig utan verifierat läge ----------
 async function satNodstopp(pa){
