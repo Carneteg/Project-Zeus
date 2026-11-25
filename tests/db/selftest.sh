@@ -318,6 +318,7 @@ m348=""
 m349=""
 m350=""
 m352=""
+m354=""
 m355=""
 m357=""
 m345=""
@@ -419,6 +420,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 352 (underlag från godkänd idé) ersätter 350:s zeus_underlag_finns och 237:s svep och kräver 350; den prövas sist, på
   # en egen driftlik bas i driftens ordning (tests/db/underlag_ide_352.sh).
   if [ "$(basename "$f")" = "352_underlag_godkand_ide.sql" ]; then m352="$f"; continue; fi
+  # 354 (Tobias tidigare ja räcker) ersätter 332:s rapportgrind, 337:s ärende och 270:s svep och kräver 337–346, som bara
+  # finns i kastbara kopior; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/baslinje_omprov_354.sh).
+  if [ "$(basename "$f")" = "354_baslinje_tidigare_ja.sql" ]; then m354="$f"; continue; fi
   # 355 (självtesternas fixturer oberoende av driftens platstak) ersätter 044:s grind och 343:s självtest och körs i drift
   # före 352; den prövas sist, på en egen driftlik bas i driftens ordning utan 352 (tests/db/sjalvtest_platstak_355.sh).
   if [ "$(basename "$f")" = "355_sjalvtest_platstak.sql" ]; then m355="$f"; continue; fi
@@ -2382,6 +2386,13 @@ elif ! sh "$DIR/rokprov_baslinje_350.sh" "$DB"; then echo "prov 350 misslyckades
 # idéutdrag kvar) och 352 igen (tests/db/underlag_ide_352.sh).
 if [ -z "$m352" ]; then echo "352 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/underlag_ide_352.sh" "$DB"; then echo "prov 352 misslyckades" >&2; fail=1; fi
+# 354: Tobias tidigare ja räcker (Mingle stod still på baslinjen trots ägarens ja). På en egen driftlik bas i driftens
+# ordning: driftens läge återskapat med ägarens verkliga ja, stopp vid okänd källa och ACL, torrkörningens mönster två
+# gånger, 354 två gånger med självtestet 8/8, det driftlika provet (ett nytt försök en gång, ingen ny fråga, nekat
+# försök blir ärende hos Claude, Proceed ges inte), mutationer, nattpasset, återställningen och 354 igen
+# (tests/db/baslinje_omprov_354.sh).
+if [ -z "$m354" ]; then echo "354 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/baslinje_omprov_354.sh" "$DB"; then echo "prov 354 misslyckades" >&2; fail=1; fi
 # 355: självtesternas fixturer oberoende av driftens platstak (rött i drift 2026-11-24: 7 av 8 platser upptagna, 350:s
 # självtest 2/5 och 352 stoppat av sin installationsvakt). På en egen driftlik bas i driftens ordning utan 352: driftens
 # fel med riktiga projekt, stopp vid okänd källa, torrkörningens mönster, 355 två gånger med självtestet 5/5 och 350 5/5,
