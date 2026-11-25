@@ -1466,14 +1466,14 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "status": "pågår",
+      "status": "granskning",
       "skrivomrade": "supabase/functions/vaxel/core.ts, index.ts och ett nytt prov hopporsak_test.ts",
       "klart": "deno test är grönt, och efter publicering ger SELECT orsak, count(*) FROM zeus_vaxel_log … GROUP BY 1 bara koder ur listan. Läs först om koden redan finns; finns den blir uppdraget bara provet.",
       "beroenden": "Efter #1059: ta in main efter #1059, vaxel-strukturerat-svar-20261124 och cursor-vaxel-kvittering-20261125. Delade filer: core.ts och index.ts ändras också av #1059, vaxel-strukturerat-svar och kvitteringen (selection.ts); ta dem en i taget.",
       "kraver_tobias": "Nej för merge: supabase/functions/vaxel/ står inte på C-listan i AUTONOMI.md: merge enligt BK-A efter GODKÄNN och grön CI. Publicering av Växeln kräver Tobias.",
-      "lage": "Pågår 2026-11-25: HOPP_ORSAKER + hoppOrsakKod i core.ts; index skip loggar kod i fel; hopporsak_test.ts. Staplad på #1076. PR öppnas.",
+      "lage": "PR #1084 tip b80579ad (staplad på #1076): HOPP_ORSAKER + hoppOrsakKod, hopporsak_test 4/4. Exact startad. Claude mergar efter GODKÄNN + grön CI; Tobias publicerar Växeln.",
       "gren": "cursor/vaxel-hopporsak-ac0d",
-      "pr": null
+      "pr": 1084
     },
     {
       "id": "cursor-projektmall-kontakt-20261125",
