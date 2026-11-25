@@ -250,8 +250,8 @@ function vantarAntalVisning(s=vantarSenast){
  return {dold:s.n===0,text:String(s.n),etikett:s.n===1?'1 sak väntar på dig':s.n+' saker väntar på dig'};
 }
 function vantarAntalHtml(){
- // Första gången menyn ritas efter inloggningen läses antalet direkt (utan att vänta på bakgrundens tick).
- if(!vantarSenast&&typeof vantarBakgrund==='function')Promise.resolve().then(()=>vantarBakgrund()).catch(()=>{});
+ // Första gången menyn ritas efter inloggningen läses antalet direkt, genom läsrytmens slinga (aldrig parallellt).
+ if(!vantarSenast)Promise.resolve().then(()=>VANTAR_SLINGA?lasSlingaKor(VANTAR_SLINGA):vantarBakgrund()).catch(()=>{});
  const v=vantarAntalVisning();
  return '<span class="antal num" id="vantarAntal"'+(v.dold?' hidden':'')+' aria-label="'+esc(v.etikett)+'" title="'+esc(v.etikett)+'">'+esc(v.text)+'</span>';
 }
@@ -268,26 +268,27 @@ async function vyVantar(){
   const b=vantarBild(await vantarLasMedGrans());
   if(!sekvAktuell('vantar',nr))return;
   vantarSatAntal(b);
+  if(VANTAR_SLINGA)lasStampla(VANTAR_SLINGA); // den öppna flikens läsning räknas som bakgrundens senaste
   if(!aktuell())return;
   farskStampla('vantar');
   $('vy').innerHTML=vantarHtml(b);
  }catch(e){if(!aktuell())return;vantarSatAntal(null);$('vy').innerHTML=felRuta(e);}
 }
 BYGGDA.vantar=()=>vyVantar();
-// Menyns antal hålls aktuellt i bakgrunden när fliken inte är öppen: medan sidan syns och ägaren är inloggad läses
-// källorna direkt när menyn första gången ritas och sedan högst en gång per minut, med en tidsgräns på 20 s.
+// Menyns antal hålls aktuellt i bakgrunden när fliken inte är öppen, genom läsrytmen (09-lasrytm.js, Tobias
+// 2026-11-25 "ja glesare läsning"): direkt när menyn första gången ritas och sedan högst var 5:e minut
+// (LASRYTM.BAKGRUND_MS), inget medan fliken är dold, aldrig parallellt och med läsrytmens väntan efter fel.
 // Den öppna fliken läses om av rutterna. Ett bakgrundssvar som kommer efter ett nyare antal skriver inte över det.
-const VANTAR_BAKGRUND_MS=60000;
-let vantarBakgrundPagar=false,vantarBakgrundSenast=0;
-async function vantarBakgrund(nu=Date.now()){
- if(vantarBakgrundPagar||document.hidden||!$('app')||$('app').hidden||aktuellRutt?.id==='vantar')return;
- if(vantarSenast&&nu-vantarBakgrundSenast<VANTAR_BAKGRUND_MS)return;
- vantarBakgrundPagar=true;vantarBakgrundSenast=nu;
+let vantarBakgrundPagar=false;
+function vantarBakgrundAvstar(){return vantarBakgrundPagar||document.hidden||!$('app')||$('app').hidden||aktuellRutt?.id==='vantar';}
+async function vantarBakgrund(){
+ if(vantarBakgrundAvstar())return;
+ vantarBakgrundPagar=true;
  const gen=vantarAntalGen;
  let b=null;
  try{b=vantarBild(await vantarLasMedGrans());}catch{b=null;}
  finally{vantarBakgrundPagar=false;}
  if(gen===vantarAntalGen)vantarSatAntal(b);
 }
-// Ett eget tick (15 s), skilt från rutternas 4 s och klockans 1 s.
-if(typeof setInterval==='function')setInterval(()=>{vantarBakgrund();},15000);
+// Slingan avstår (undefined) när fliken är öppen, sidan är dold eller ägaren inte är inloggad; då räknas inget som läst.
+const VANTAR_SLINGA=typeof lasSlinga==='function'?lasSlinga('vantar',LASRYTM.BAKGRUND_MS,()=>vantarBakgrundAvstar()?undefined:vantarBakgrund()):null;
