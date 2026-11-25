@@ -30,6 +30,7 @@ table.tabell th{text-align:left;font-size:12px;color:var(--dampad);font-weight:6
 table.tabell td{padding:11px 8px;border-top:1px solid var(--kant)}
 table.tabell td.num,table.tabell th.num{text-align:right;font-family:var(--mono)}
 table.tabell tr.summa td{border-top:2px solid var(--text);font-weight:600}
+table.tabell tr.kh-larm td{background:var(--fel-bg);color:var(--fel)}
 .projektkort{display:flex;flex-direction:column;gap:12px;background:var(--yta);border:1px solid var(--kant);border-radius:var(--radie);padding:18px;color:var(--text);text-decoration:none}
 .projektkort .namn{font-size:17px;font-weight:600}
 .projektkort .tal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid var(--kant);padding-top:12px;font-size:12px;color:var(--dampad)}

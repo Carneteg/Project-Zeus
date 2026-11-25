@@ -31,6 +31,9 @@ CREDENTIAL_WORKFLOWS = frozenset({
     ".github/workflows/zeus-merge-vakt.yml",
     ".github/workflows/zeus-koordinator.yml",
     ".github/workflows/zeus-agentaktivitet.yml",
+    # 361: händelser i koden. pull_request_target och workflow_run, alltid från main utan PR:ens kod; nyckeln bara i
+    # registreringssteget (zeus-kodhandelser-push.yml har inga hemligheter).
+    ".github/workflows/zeus-kodhandelser.yml",
     ".github/workflows/zeus-forhandsvisning.yml",
     ".github/workflows/zeus-drift-godkand.yml",
     # K4: provbänken. Bara handstart från main; nyckeln i anrops- och bokföringssteget, aldrig där modellkod körs.

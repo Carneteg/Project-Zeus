@@ -232,8 +232,11 @@ class Migration356(unittest.TestCase):
         self.assertNotIn("vault", st)
 
     def test_ordningen_och_listorna(self):
+        # Efter merge med main (357 och 361) är 356 inte längre sist; den står efter alla lägre och före alla högre nummer.
         u = ip.SELFTEST_UPPSKJUTNA
-        self.assertEqual(u[-1], MIG_NAMN)
+        i = u.index(MIG_NAMN)
+        self.assertTrue(all(x[:3] < "356" for x in u[:i]), u)
+        self.assertTrue(all(x[:3] > "356" for x in u[i + 1:]), u)
         self.assertIn('if [ "$(basename "$f")" = "356_plan_omforsok.sql" ]; then m356="$f"; continue; fi', KEDJA)
         self.assertIn('elif ! sh "$DIR/plan_omforsok_356.sh" "$DB"; then echo "prov 356 misslyckades" >&2; fail=1; fi', KEDJA)
         self.assertLess(KEDJA.index('sh "$DIR/underlag_ide_352.sh" "$DB"'), KEDJA.index('sh "$DIR/plan_omforsok_356.sh" "$DB"'))
@@ -243,11 +246,12 @@ class Migration356(unittest.TestCase):
             listor = re.findall(r"[({]276, ?279,[0-9, ]*[)}]", t)
             self.assertTrue(listor, f)
             for lista in listor:
-                self.assertEqual(re.findall(r"\d{3}", lista)[-1], "356", (f, lista))
+                nr = re.findall(r"\d{3}", lista)
+                self.assertEqual([n for n in nr if n <= "356"][-1], "356", (f, lista))
         legacy = (ROOT / "docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py").read_text(encoding="utf-8")
         self.assertIn("if number == 356:", legacy)
         bas = [f for f in ip.bas_ordning(str(ROOT), 999) if f]
-        self.assertEqual(bas[-1], "supabase/migrations/" + MIG_NAMN)
+        self.assertEqual([f for f in bas if f <= "supabase/migrations/356_~"][-1], "supabase/migrations/" + MIG_NAMN)
         bas356 = [f for f in ip.bas_ordning(str(ROOT), 356) if f]
         self.assertIn("supabase/migrations/343_rokprov_natt.sql", bas356)
         self.assertNotIn("supabase/migrations/" + MIG_NAMN, bas356)
