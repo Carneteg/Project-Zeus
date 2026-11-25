@@ -104,7 +104,9 @@ begin
       raise exception 'zeus_spärr: 357: okänd källa för vyn % (md5 %); ingenting ändrat', r.vy, v;
     end if;
     if not exists (select 1 from pg_class c where c.oid = r.vy::regclass and pg_get_userbyid(c.relowner) = 'postgres'
-                     and c.relacl::text = '{postgres=arwdDxt/postgres,service_role=arwdDxt/postgres,authenticated=r/postgres}'
+                     -- PG16 (CI) utan MAINTAIN, PG17 (drift) med MAINTAIN (m); inget annat godtas.
+                     and c.relacl::text in ('{postgres=arwdDxt/postgres,service_role=arwdDxt/postgres,authenticated=r/postgres}',
+                                            '{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,authenticated=r/postgres}')
                      and c.reloptions = array['security_invoker=true']) then
       raise exception 'zeus_spärr: 357: oväntad ägare, ACL eller security_invoker för vyn %; ingenting ändrat', r.vy;
     end if;
