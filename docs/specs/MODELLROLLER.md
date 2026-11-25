@@ -7,7 +7,7 @@
 **Beställt:** Tobias 2026-11-05: "Jag vill lägga in api nycklar för dessa. Tillse att zeus och du förstår syftena
 med dem och uppdaterar protokollen ... men också att jag kan klistra in nycklarna i zeus. ... Uppdatera cockpit och
 regelverket för när, hur och syftet är när dessa skall användas." Samma dag om var data får behandlas: "det är
-numera att köra utanför EU". Qodo: "Pilot först". Tobias 2026-11-06 om kunddata: "jag säger att deepseek och xiao är
+numera att köra utanför EU". (Qodo: "Pilot först" gäller inte längre, se avsnitt 4.) Tobias 2026-11-06 om kunddata: "jag säger att deepseek och xiao är
 okey att hantera det hela ändå, så inga begränsningar" (ersätter beslutet 2026-11-05 att de aldrig får kunddata), och
 samma dag: "alla modeller kan hantera polymorphic".
 
@@ -77,12 +77,14 @@ samma dag: "alla modeller kan hantera polymorphic".
 | **Kostnadstak** | Inget eget tak sätts av migrationen. Förslag till ägaren: 100 kr/mån under Växeln → Budget per modell. Byggordrarnas egna tak (`bygge.order_max_sek`) gäller som vanligt. |
 | **Data** | Var Xiaomi behandlar data för Overseas-kontot är inte kontrollerat (`region = okand`). Utanför EU är tillåtet. Personuppgiftsspärren är borttagen (228, Tobias 2026-11-05) och kunddataspärren likaså (241, Tobias 2026-11-06: "inga begränsningar"). |
 
-## 4. Qodo — borttagen
+## 4. Qodo — borttagen helt
 
-Tobias 2026-11-12: "Qodo skall tas bort". Testpiloten (`zeus-qodo-tester.yml`, `cloud/qodo_tester.py`,
-`cloud/qodo/`) är borttagen ur repot. Kvar utanför repot, och bara ägaren kan ta bort det: GitHub-appen som
-granskar PR:er (qodo-code-review), hemligheten `QODO_API_KEY` och variabeln `QODO_PILOT_ISOLERAD`. Nyckeltypen
-`qodo` i databasen och Kommandobryggan tas bort i samma ändring som de andra borttagna leverantörerna (#516).
+Tobias 2026-11-12: "Qodo skall tas bort", och 2026-11-25: "Ta även bort qodo helt från zeus" och "qodo-appen är
+avinstallerad" (`docs/zeus/AGARBESLUT.md`). Qodo har ingen roll i Zeus: ingen testarbetare, ingen granskare, ingen
+nyckel och ingen kontroll som räknas i merge eller drift. Testpiloten (`zeus-qodo-tester.yml`, `cloud/qodo_tester.py`,
+`cloud/qodo/`) togs bort ur repot i #747 och nyckeltypen `qodo` i databasen med 303 (#516). Läskontrakten och
+Kommandobryggan känner fortfarande igen id:t `qodo` som borttaget, bara för att kunna dölja gamla rader; det går
+inte att välja eller spara. Kommentarer i koden som "Qodo på #N" anger var ett äldre fynd kom ifrån och är historik.
 
 ## 4b. OpenAI och Gemini via AI Studio — byggare genom växeln (244)
 
@@ -131,8 +133,8 @@ Migration 247 och växeln i samma PR (ej i drift; driftsätts efter granskning: 
 
 ## 6. Så klistrar ägaren in en nyckel
 
-Kommandobryggan → Zeus · systemet → Växeln → **Lägg till eller byt en nyckel**. Välj DeepSeek (V4.1 Flash),
-Xiaomi MiMo (V2.6-Pro) eller Qodo; syftet står under rullgardinen. Nyckeln sparas krypterat i Vault, fältet töms
+Kommandobryggan → Zeus · systemet → Växeln → **Lägg till eller byt en nyckel**. Välj DeepSeek (V4.1 Flash)
+eller Xiaomi MiMo (V2.6-Pro); syftet står under rullgardinen. Nyckeln sparas krypterat i Vault, fältet töms
 och bara namn och sista fyra tecken syns sedan. Nyckelkontrollen frågar DeepSeeks och MiMos kostnadsfria modellista
 (200 = Fungerar, 401/403 = Fel nyckel). Nyckeln hör till den arbetsyta den sparas i, som för övriga leverantörer:
 byggordrar (arbetsytan `projekt`, även kundprojekt som Polymorphic) använder DeepSeek och MiMo när en nyckel finns i
