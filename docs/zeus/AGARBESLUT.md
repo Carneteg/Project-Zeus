@@ -1,5 +1,12 @@
 # Ägarbeslut
 
+## 2026-11-25: Qodo bort helt
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| – | "Ta även bort qodo helt från zeus" | Qodo är ingen part, testarbetare eller granskare i Zeus. Styrdokumenten (AGENTS.md, CLAUDE.md, SAMARBETE.md, MODELLROLLER) nämner inte Qodo som aktiv part, och inget Qodo-fynd eller Qodo-kontroll räknas i merge eller drift. Parkerade #562 (`claude/qodo-nyckel`) avfärdas i IDEKO. Gamla protokoll, kvitton och migrationer står kvar som historik; kommentarer som "Qodo på #N" anger bara var ett äldre fynd kom ifrån. Läskontraktet och Kommandobryggan känner fortsatt igen nyckeltypen `qodo` som borttagen (303), bara för att dölja gamla rader. | – |
+| – | "qodo-appen är avinstallerad" | GitHub-appen Qodo (qodo-code-review) är avinstallerad för Carneteg av Tobias. Ingen Qodo-granskning kommer längre på PR:erna. | – |
+
 ## 2026-11-24: Cursors kö och Växelns planlås
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
