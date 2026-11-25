@@ -2,7 +2,7 @@
 
 - Mål: Områdesflikar i Kommandobryggan med full bredd; Zeus-cockpit oförändrad i beteende
 - Ägare / reserv: cursor / claude
-- Gren och sha: cursor/kommandobryggan-flikar-e4c9 @ (efter push), PR #1046
+- Gren och sha: cursor/kommandobryggan-flikar-e4c9 @ 9edbcb4a, PR #1046
 - Gjort: rematch main (#1075): konflikt i 10-rutter.js löst (30s lasrytm + flik-BYGGDA); v3 ombyggd; lokal omradesflikar/glesare/nav OK
 - Nästa steg: Exact GODKÄNN på ny tip + grön CI; Claude mergar
 - Hinder: merge conflict mot main före rematch (löst)
