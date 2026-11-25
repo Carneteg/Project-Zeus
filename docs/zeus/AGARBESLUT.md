@@ -1,5 +1,29 @@
 # Ägarbeslut
 
+## 2026-11-25: drift-ja 351/354/356/359/360, RLS-väntelista, #891, CODEOWNERS
+
+Tobias i Cursor-chatten 2026-11-25 (svar på backlogg-listan). Ordagrant i tre block:
+
+1. Drift-ja: *"Dessa är godkända / Drift-ja (hashbundet) på KO-raderna 354, 356, 359, 360 och 351, plus Claudes RLS-rad (väntelistan). Det här blockerar mest just nu. 353 har du redan godkänt."*
+2. #891: *"#891, aktivering: planen ligger i PR #1086. Det enda som saknas är ditt ja. / Ja"*
+3. CODEOWNERS: *"CODEOWNERS-grinden: merge där bara du får godkänna, till exempel delar av cloud/ och styrdokumenten. Det dyker upp löpande. / Godkänt"*
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 2026-11-25, Cursor-chatten | "Dessa är godkända" + "Drift-ja (hashbundet) på KO-raderna 354, 356, 359, 360 och 351, plus Claudes RLS-rad (väntelistan). … 353 har du redan godkänt." | Drift-ja, läst snävt och **bundet till SQL-filernas sha256 nedan** (och motsvarande rollback). Ändras en fil gäller ja:t inte den nya filen. **354** fanns redan i `DRIFT_JA.json` och i drift (kvitto 2026-11-25). **351** (#1035), **356** (#1049), **359** (#1043), **360** (#1056): Claude/Codex för in posterna i `DRIFT_JA.json` och kör `zeus-drift-godkand` efter merge när CI+Exact gäller. **Claudes RLS-rad (väntelistan)** (`claude-k5-vantelista-20261125`): ingen migrationsfil ännu — ja:t gäller den SQL Claude tar fram; Claude binder sha256 i `DRIFT_JA` när filen finns (nytt ja behövs om filen ändras efter bindningen). | Inget mer för dessa nummer om SQL oförändrad; RLS-väntelistan: sha när SQL finns. |
+| 2026-11-25, Cursor-chatten | "Ja" (på "#891, aktivering … Det enda som saknas är ditt ja.") | Aktivering av Cursor Cloud Agent som isolerad kodarbetare (#891 / `docs/specs/CURSOR-KODARBETARE.md` §7) är godkänd. Plan-PR #1086 får mergas som BK-A efter GODKÄNN+CI. Cursor får köra §7 punkt 1–2 (anslutning till rätt repo/miljö, läs-/test-only pilot redovisad i #143) inom befintligt mandat. | §7 punkt 3: konton, krediter eller behörigheter utanför repot om de behövs. |
+| 2026-11-25, Cursor-chatten | "Godkänt" (på CODEOWNERS-grinden: merge där bara Tobias får godkänna, t.ex. `cloud/` och styrdokument, löpande) | Snävt: när en PR som träffar CODEOWNERS/`cloud/` eller C-listade styrdokument redan har fristående GODKÄNN på exakt tip och grön obligatorisk CI, får behörig part (Tobias, eller den Tobias uttryckligen delegerat för just den PR:en) merga utan nytt ja-pass för just den grinden. Ger **inte** Cursor stående merge av C-listan, **inte** blankt ja till nya C-listeändringar utan granskning, och **inte** drift-ja. | Enskilda PR:er som fortfarande kräver namngivet "NNN du mergar" enligt kanon. |
+
+**Sha256 vid protokolltillfället** (git-objekt på angiven gren; kontrollera före drift om tip flyttat):
+
+| Nr | SQL-fil (gren) | sql_sha256 | rollback_sha256 |
+|---|---|---|---|
+| 351 | `351_egen_repo_produktionsurl.sql` (`codex/url-egen-repovag` / #1035) | `85878977ba7c68cef3e7719d00200c686ec77dbaec8268bf0494985e04317961` | `ebe830498a55dfbb6e0f857f921bd855d317efa00a0a5a3018752fb1b7aefabe` |
+| 354 | `354_baslinje_tidigare_ja.sql` (`main`, redan i drift) | `0a4bbc60f5a81e1a215b9ad96ff9cb929706c9a8c63d14919a6cbb276534b7d9` | `89fd78eacbb5de3f27509f70573d8ba3bc8ea769b6599975184ba9a828badbbf` |
+| 356 | `356_plan_omforsok.sql` (`claude/plan-omforsok-356` / #1049) | `d4659304383c0cbd12dcd331cad0bb2ee62818cecb5204127f3722a4d9bba045` | `f1ee386907ba3bf46bfe8eb97dbe47165094971f0c5bae9a9c23216edc5bae3a` |
+| 359 | `359_byggplan_jsonblock.sql` (`codex/byggplan-jsonblock` / #1043) | `91855831e0295086c6aad2b22be431f45fdd2435d5c245d95e215d143d0ff452` | `8132257202c80aa2f8f204d013fff7b5998d344cddaa164f0a7d84af83c12d77` |
+| 360 | `360_rokprov_lagevy.sql` (`codex/rokprov-lagevy` / #1056) | `2575cfb2ba3fbf410334129102f8e14c01565b0548e151c7ea3e7f9337fb2950` | `8803daa7547d27ad476afd2ce4e00871620698e47496df710237227284d779bd` |
+
 ## 2026-11-25: 357 och 353, nya drift-ja efter rättningar
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |

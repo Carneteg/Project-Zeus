@@ -1756,6 +1756,21 @@
       "lage": "Byggd lokalt på grenen 2026-11-25, inte pushad och ingen PR. Återstår: fristående granskning på exakt slutversion, push, PR, grön CI, merge.",
       "gren": "claude/audit-cache",
       "pr": null
+    },
+    {
+      "id": "cursor-agarbeslut-drift-891-20261125",
+      "vad": "Protokollföra Tobias ja 2026-11-25: drift-ja 351/354/356/359/360 (+ RLS-väntelista när SQL finns), #891 aktivering, CODEOWNERS-godkänt. Bara AGARBESLUT/LESSONS/överlämning; Claude/Codex för in DRIFT_JA och kör drift.",
+      "kedjesteg": "undantag (ägarbeslut / protokoll)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "reserv": "claude",
+      "lage": "PR öppnas på cursor/agarbeslut-drift-891-ac0d. AGARBESLUT+LESSONS+överlämning. Claude för in DRIFT_JA 351/356/359/360.",
+      "gren": "cursor/agarbeslut-drift-891-ac0d",
+      "pr": null,
+      "status": "pågår",
+      "skrivomrade": "docs/zeus/AGARBESLUT.md, docs/LESSONS.md, docs/zeus/overlamning/cursor-agarbeslut-drift-891-20261125.md, docs/zeus/RESERVATIONER.json (egen rad)",
+      "klart": "Tobias ord står i AGARBESLUT med sha256-bindning; Claude underrättad om DRIFT_JA/drift; #891-ja protokollfört.",
+      "kraver_tobias": "Nej för protokoll-PR (BK-A dokument). Drift och C-lista: Claude/Tobias."
     }
   ]
 }

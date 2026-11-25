@@ -2,6 +2,13 @@
 
 # Lessons ledger
 
+2026-11-25, Tobias ja i Cursor-chatten (drift 351/354/356/359/360 + RLS-väntelista,
+#891 aktivering, CODEOWNERS): för in orden i `AGARBESLUT.md` med sha256-tabell;
+Cursor skriver inte `DRIFT_JA.json` själv (Claude/Codex + driftflöde). RLS-väntelista
+utan SQL får ja i protokollet men ingen DRIFT_JA-post förrän sha finns. #891 "Ja"
+aktiverar §7 punkt 1–2, inte blanka nycklar. CODEOWNERS "Godkänt" läses snävt
+(GODKÄNN+CI + behörig mergeare), inte Cursor-merge av C-listan.
+
 2026-11-21, Växeln Responses (Cursor, steg 3a): OpenAI gpt-6.1-sol/astra/terra
 med verktyg går via /v1/responses (toOpenAIResponses), inte Chat Completions.
 OPENAI_CHAT_VERKTYG och zeus_utredning_verktygskompatibel (266) hålls synkade och
