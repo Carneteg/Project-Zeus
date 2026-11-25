@@ -1,14 +1,20 @@
--- Återställning av 356 (ett nekat planförslag stannar aldrig tyst). zeus_nasta_plan_hinder (343), zeus_nasta_plan_lagg (230)
--- och zeus_byggplan_planera (230) får tillbaka sina källor ordagrant, 343:s självtest får tillbaka hindrets gamla md5 i
--- sin källvakt, och triggern zeus_zz_byggplan_nekad_356, hjälparna och självtestet tas bort. Inga rader ändras eller tas
--- bort: uppdrag som 356 satte till failed står kvar så, och ärenden (kalla byggplan_omforsok) och händelser
--- (byggplan_planering_misslyckad, plan356_fel) står kvar som historik. Efter återställningen räknar dygnsspärren åter ett
--- nekat planförslag, och ingen väntar på 356:s villkor. En andra körning ändrar ingenting. Ingen inställningsrad lades av 356.
+-- Återställning av 356 (ett nekat planförslag stannar aldrig tyst). zeus_nasta_plan_hinder (343), zeus_nasta_plan_lagg (230),
+-- zeus_byggplan_planera (230) och zeus_stoppvakt (270/306/339/343) får tillbaka sina källor ordagrant, 343:s självtest får
+-- tillbaka 355:s källa (hindrets och stoppvaktens gamla md5 i källvakten) och 355:s självtest sin källa (343:s md5 från
+-- 355), och triggern zeus_zz_byggplan_nekad_356, hjälparna och självtestet tas bort. Inga rader ändras eller tas bort:
+-- uppdrag som 356 satte till failed står kvar så, ärenden (kalla byggplan_omforsok, också stängda och plan356fel:<del>),
+-- frågor som stoppvakten gjorde inaktuella och händelser (byggplan_planering_misslyckad, plan356_fel) står kvar som
+-- historik. Efter återställningen räknar dygnsspärren åter ett nekat planförslag, ingen väntar på 356:s villkor, och
+-- stoppvakten frågar åter "inget nästa steg" om ett projekt vars planförslag nekades. En andra körning ändrar ingenting.
+-- Ingen inställningsrad lades av 356.
 --
---   zeus_nasta_plan_hinder(uuid)        fd2e44124654014171ddd6420d9bba91 -> fd2e44124654014171ddd6420d9bba91
---   zeus_nasta_plan_lagg(uuid,text)     9146c01989a2a2ff639d33c24a365c74 -> 9146c01989a2a2ff639d33c24a365c74
---   zeus_byggplan_planera()             47d3e2a06f8d02decabfe9502c0cae4e -> 47d3e2a06f8d02decabfe9502c0cae4e
---   zeus_selftest_rokprov_343()         aceb44995611833371d3f1ce478cc626 -> aceb44995611833371d3f1ce478cc626
+-- md5 av pg_get_functiondef, efter 356 -> före 356 (driftens, med 352 och 355):
+--   zeus_nasta_plan_hinder(uuid)       fd2e44124654014171ddd6420d9bba91 -> ea1bf7abaa1b8ea57a1211035ed16bcb
+--   zeus_nasta_plan_lagg(uuid,text)    9146c01989a2a2ff639d33c24a365c74 -> 7fdfe365993568b83fbd5bbafe2b7b24
+--   zeus_byggplan_planera()            506446cf6c4489d2fe4da3da5fd7a9e5 -> 626f1276f522ade0b0145b2ef2ffba0a
+--   zeus_stoppvakt()                   4f51ddb75fd6ef58a50aeaa20a9934b4 -> cf4a3a682a3c029d9b0eed4be5b6df3d
+--   zeus_selftest_rokprov_343()        ce5da0b530cbc392f9ceb99823399b22 -> feaff9fae55f71932c5901f63e1e96ce
+--   zeus_selftest_platstak_355()       c0a0a679ad7c2741b37df3f9d86e5741 -> 28b260a83c8f4ac6266337a754491d5e
 
 -- ================================================================ kontroll överst, innan något ändras
 do $kalla356r$
@@ -19,8 +25,10 @@ begin
   for r in select * from (values
       ('public.zeus_nasta_plan_hinder(uuid)', 'ea1bf7abaa1b8ea57a1211035ed16bcb', 'fd2e44124654014171ddd6420d9bba91'),
       ('public.zeus_nasta_plan_lagg(uuid,text)', '7fdfe365993568b83fbd5bbafe2b7b24', '9146c01989a2a2ff639d33c24a365c74'),
-      ('public.zeus_byggplan_planera()', '626f1276f522ade0b0145b2ef2ffba0a', '47d3e2a06f8d02decabfe9502c0cae4e'),
-      ('public.zeus_selftest_rokprov_343()', '5ec413aa9f52677357e84d5606492f06', 'aceb44995611833371d3f1ce478cc626')) x(fn, fore, efter) loop
+      ('public.zeus_byggplan_planera()', '626f1276f522ade0b0145b2ef2ffba0a', '506446cf6c4489d2fe4da3da5fd7a9e5'),
+      ('public.zeus_stoppvakt()', 'cf4a3a682a3c029d9b0eed4be5b6df3d', '4f51ddb75fd6ef58a50aeaa20a9934b4'),
+      ('public.zeus_selftest_rokprov_343()', 'feaff9fae55f71932c5901f63e1e96ce', 'ce5da0b530cbc392f9ceb99823399b22'),
+      ('public.zeus_selftest_platstak_355()', '28b260a83c8f4ac6266337a754491d5e', 'c0a0a679ad7c2741b37df3f9d86e5741')) x(fn, fore, efter) loop
     v := md5(pg_get_functiondef(to_regprocedure(r.fn)));
     if v is distinct from r.fore and v is distinct from r.efter then
       raise exception 'zeus_spärr: återställningen av 356: okänd källa för % (md5 %); ingenting ändrat', r.fn, coalesce(v, 'saknas');
@@ -29,10 +37,11 @@ begin
   for r in select * from (values
       ('public.zeus_plan_formatfel_356(uuid)', '0597fd89dfcf76e04550b84a147108d2'),
       ('public.zeus_plan_omforsok_356(uuid)', '975fe98559d0707167b5cf18a92db6ec'),
-      ('public.zeus_plan_arende_356(uuid,jsonb,uuid)', '2a8761ea16284b65c492bd45c84a0b29'),
+      ('public.zeus_plan_arende_356(uuid,jsonb,uuid)', 'eb0367e5baa0bdf93b0bba36ba7365c6'),
       ('public.zeus_plan_misslyckad_356(uuid,text)', '1f9fbb3230180aa514264baa53870035'),
-      ('public.zeus_byggplan_nekad_356()', 'e45cf10aa778b431ae27d43d6a58af89'),
-      ('public.zeus_selftest_plan_omforsok_356()', '0802b4a345bc8853f8faea6d811fef0d')) x(fn, efter) loop
+      ('public.zeus_plan_fel_356(uuid,text,text,text)', '3891d3ec1cf19c32abcb5218f928d9e7'),
+      ('public.zeus_byggplan_nekad_356()', '85afc19246b4a869432a389eeb1eb520'),
+      ('public.zeus_selftest_plan_omforsok_356()', 'a62191b52d1ae2cfe2c446e00a9700e0')) x(fn, efter) loop
     if to_regprocedure(r.fn) is not null and md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.efter then
       raise exception 'zeus_spärr: återställningen av 356: okänd källa för %; ingenting ändrat', r.fn;
     end if;
@@ -193,7 +202,316 @@ begin
 end $function$
 ;
 
--- 343:s självtest ordagrant som före 356 (hindrets md5 är 343:s).
+CREATE OR REPLACE FUNCTION public.zeus_stoppvakt()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  t record;
+  p record;
+  v_id uuid;
+  v_n int := 0;
+  v_timmar int := coalesce((zeus_installning('zeus.stoppvakt_timmar') #>> '{}')::int, 2);
+  v_forsok int;
+  v_orsak text;
+  v_senast timestamptz;
+  v_rek text;
+  v_varfor text;
+  v_mal text;
+  v_delar int;
+  v_klara int;
+  v_plan text;
+  v_plan_id uuid;
+  v_plan_status text;
+  v_version int;
+  v_hinder text;
+  v_uppdrag uuid;
+begin
+  begin
+    perform zeus_baslinjehinder_svep_270();
+  exception when others then
+    insert into agent_events(event_type,data) values('baslinjehinder270_fel',jsonb_build_object('kod',sqlstate,'fel','Baslinjesvepet avbröts; övrig stoppvakt fortsätter.'));
+  end;
+  -- 339: en stoppad del stoppar aldrig ett projekt tyst: ett försök med en annan modellfamilj eller en fråga. Före
+  -- a)-c), så att "inget nästa steg" inte frågas om ett stopp. Ett fel här stoppar aldrig stoppvakten.
+  begin
+    perform zeus_stopp_svep_339();
+  exception when others then
+    insert into agent_events (event_type, data) values ('stopp339_fel', jsonb_build_object('del', 'svep', 'kod', sqlstate, 'fel', left(sqlerrm, 300)));
+  end;
+  -- 261: Zeus kör själv igen uppdrag i felkön med ett tillfälligt fel, före stoppvaktens frågor. Ett fel här stoppar
+  -- aldrig stoppvakten.
+  begin
+    perform zeus_utredning_tillfalligt_svep();
+  exception when others then
+    insert into agent_events (event_type, data) values ('utredning_261_fel', jsonb_build_object('del', 'tillfalligt', 'fel', left(sqlerrm, 300)));
+  end;
+  -- 210: en paus vid säkert checkpoint blir pausad när inget pågår längre (triggrarna gör det oftast först).
+  for t in select z.project_id as id from zeus_projekt_paus z where z.lage = 'pausar' loop
+    perform zeus_projekt_paus_slutfor(t.id);
+  end loop;
+
+  -- 206: uppdrag i felkön som hör till en ersatt byggplan avfärdas direkt. Planen gäller inte längre,
+  -- så det finns inget att fråga om. Frågan som redan ligger i kön blir inaktuell nedan.
+  for t in
+    select x.id from agent_tasks x
+      join zeus_byggorder o on o.task_id = x.id
+      join zeus_byggplaner pl on pl.id = o.plan_id and pl.status = 'ersatt'
+     where x.i_felko and x.status = 'failed'
+  loop
+    perform set_config('zeus.uppdrag_fn', '1', true);
+    update agent_tasks
+       set status = 'cancelled', i_felko = false,
+           felko_orsak = coalesce(felko_orsak, '') || ' Avfärdad av stoppvakten: delen hör till en ersatt byggplan.'
+     where id = t.id and i_felko and status = 'failed';
+    perform set_config('zeus.uppdrag_fn', '', true);
+    insert into agent_events (task_id, event_type, data)
+    values (t.id, 'felko_avfarda', jsonb_build_object('aktor', 'stoppvakt', 'orsak', 'ersatt_plan'));
+  end loop;
+
+  -- 229: ordrar i felkön som stoppades på budget löser Zeus själv (höjer och kör igen) i stället för att fråga
+  -- ägaren; deras frågor om felkön blir inaktuella nedan. Ett fel i svepet stoppar aldrig stoppvakten.
+  begin
+    perform zeus_byggorder_budget_svep();
+  exception when others then
+    insert into agent_events (event_type, data) values ('byggorder_budget_svep_fel', jsonb_build_object('fel', left(sqlerrm, 300)));
+  end;
+
+  -- Frågor som inte längre gäller: uppdraget har lämnat felkön, eller projektet har rört sig.
+  update zeus_agarbeslut a
+     set status = 'inaktuell', verkstalld_at = now(),
+         resultat = 'Uppdraget hanterades på annat sätt (Kör igen eller Avfärda i felkön, eller av Zeus själv).'
+    from zeus_stoppvakt s
+   where s.agarbeslut_id = a.id and s.typ = 'felko' and a.status = 'vantar'
+     and not exists (select 1 from agent_tasks x where x.id = s.task_id and x.i_felko and x.status = 'failed'
+                       and x.felko_at = s.felko_at);
+  update zeus_agarbeslut a
+     set status = 'inaktuell', verkstalld_at = now(),
+         resultat = 'Projektet rörde sig igen innan du svarade.'
+    from zeus_stoppvakt s
+   where s.agarbeslut_id = a.id and s.typ = 'stillastaende' and a.status = 'vantar'
+     and (exists (select 1 from agent_tasks x where x.projekt_id = s.project_id and x.created_at > s.skapad_at)
+          or exists (select 1 from zeus_moln_korningar k join zeus_byggorder o on o.id = k.byggorder_id
+                      where o.project_id = s.project_id and k.begard_at > s.skapad_at));
+
+  -- 208: en fråga om ett stillastående projekt gäller inte längre när projektet har pausats, i status eller fas.
+  update zeus_agarbeslut a
+     set status = 'inaktuell', verkstalld_at = now(),
+         resultat = 'Projektet pausades eller avvecklades innan du svarade.'
+    from zeus_stoppvakt s, board_projects bp
+   where s.agarbeslut_id = a.id and s.typ = 'stillastaende' and a.status = 'vantar'
+     and bp.id = s.project_id and (bp.status <> 'aktiv' or bp.phase in ('Pausat', 'Avvecklat')
+                                   or zeus_projekt_pausar(bp.id));  -- 210: pausas vid säkert checkpoint
+  -- 208: frågan "inget nästa steg" (c) gäller inte längre när projektet har fått en byggdel att arbeta på.
+  update zeus_agarbeslut a
+     set status = 'inaktuell', verkstalld_at = now(),
+         resultat = 'Projektet fick ett nästa steg innan du svarade.'
+    from zeus_stoppvakt s
+   where s.agarbeslut_id = a.id and s.typ = 'stillastaende' and s.order_id is null and a.status = 'vantar'
+     and a.rubrik like 'Projektet har inget nästa steg:%'
+     and exists (select 1 from zeus_byggorder o join zeus_byggplaner pl on pl.id = o.plan_id and pl.status = 'godkand'
+                  where o.project_id = s.project_id and o.status in ('byggs', 'granskas', 'planerad'));
+
+  -- a) Uppdrag som ligger kvar i felkön, båda arbetsytorna. Zeus egna försök syns i frågan.
+  for t in
+    select x.id, x.goal, x.error, x.felko_orsak, x.felko_at, x.cost_sek, x.projekt_id, w.slug as arbetsyta
+      from agent_tasks x left join zeus_workspaces w on w.id = x.workspace_id
+     where x.i_felko and x.status = 'failed' and x.felko_at is not null
+       -- 203: förbedömningen, körningstaket och skyddsreglerna har redan frågat
+       and coalesce(x.error, '') !~* '(Förbedömningen|Stoppad vid (kostnads|tids|steg)tak|Skyddsregeln)'
+       and not exists (select 1 from zeus_stoppvakt s where s.typ = 'felko' and s.task_id = x.id and s.felko_at = x.felko_at)
+       and not exists (select 1 from zeus_utredning u where u.task_id = x.id)  -- 261: utredningens försök räknas av svepet
+     order by x.felko_at
+     limit 20
+  loop
+    select count(*) into v_forsok from agent_events where task_id = t.id and event_type = 'sjalv_omforsok';
+    -- 206: rekommendation och varför först, kort (Tobias 2026-11-02).
+    v_mal := regexp_replace(regexp_replace(coalesce(t.goal, t.id::text), '^\[BYGGORDER [0-9a-f-]+\]\s*', ''), '\s+', ' ', 'g');
+    if zeus_sjalv_fel(t.error) and v_forsok < 2 then
+      v_rek := 'Ja – kör igen';
+      v_varfor := 'Felet ser tillfälligt ut och Zeus har bara försökt ' || v_forsok || ' gång' || case when v_forsok = 1 then '' else 'er' end || '.';
+    elsif zeus_sjalv_fel(t.error) then
+      v_rek := 'Nej – avfärda och be Claude utreda';
+      v_varfor := 'Zeus har själv försökt igen ' || v_forsok || ' gånger utan att lyckas.';
+    else
+      v_rek := 'Nej – avfärda och be Claude utreda';
+      v_varfor := 'Felet ligger i uppdraget och försvinner inte av att köra igen. Svara ja bara om orsaken har rättats.';
+    end if;
+    insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, prioritet, forfaller_at, rekommendation)
+    values ('ovrigt',
+            left('Zeus har stannat: ' || left(v_mal, 140), 200),
+            left('Rekommendation: ' || v_rek || '.'
+                 || chr(10) || 'Varför: ' || v_varfor
+                 || chr(10) || 'Fel: ' || left(coalesce(t.error, 'inget felmeddelande'), 200)
+                 || chr(10) || 'Kostnad hittills: ' || zeus_uppdrag_kostnad_sek(t.id, t.cost_sek)::text || ' kr.', 4000),
+            'Zeus kör uppdraget igen (som Kör igen i felkön). Tidigare kostnad ligger kvar.',
+            'Uppdraget avfärdas (som Avfärda i felkön). En byggorder som hör till det stoppas.',
+            'stoppvakt', t.projekt_id, 'hog', now() + interval '2 days', v_rek)
+    returning id into v_id;
+    insert into zeus_stoppvakt (typ, agarbeslut_id, task_id, felko_at, project_id)
+    values ('felko', v_id, t.id, t.felko_at, t.projekt_id);
+    v_n := v_n + 1;
+  end loop;
+
+  -- b) Aktiva projekt vars nästa byggdel inte har rört sig: en planerad order utan uppdrag i felkön.
+  for p in
+    select distinct on (bp.id) bp.id, bp.name, o.id as order_id, o.titel, o.del_nr, o.task_id, o.budget_sek,
+           o.bygg_leverantor, o.bygg_modell, o.granskare_leverantor, o.granskare_modell, o.uppdaterad_at
+      from board_projects bp
+      join zeus_byggplaner pl on pl.project_id = bp.id and pl.status = 'godkand'
+      join zeus_byggorder o on o.plan_id = pl.id and o.status = 'planerad'
+     where bp.status = 'aktiv'
+       and bp.phase not in ('Pausat', 'Avvecklat')  -- 208: fasen pausad eller avvecklad räknas som pausad
+       and not zeus_projekt_pausar(bp.id)  -- 210: pausas vid säkert checkpoint
+       and bp.id is distinct from zeus_rokprov_projekt()  -- 343: rökprovets hälsoregel prövar sandlådan
+       and not exists (select 1 from agent_tasks x where x.id = o.task_id and x.i_felko)
+       and not exists (select 1 from zeus_stoppvakt s where s.typ = 'stillastaende' and s.project_id = bp.id
+                         and s.skapad_at > now() - interval '24 hours')
+     order by bp.id, o.del_nr
+  loop
+    v_senast := greatest(p.uppdaterad_at,
+      (select max(coalesce(x.completed_at, x.started_at, x.created_at)) from agent_tasks x where x.projekt_id = p.id),
+      (select max(k.begard_at) from zeus_moln_korningar k join zeus_byggorder o2 on o2.id = k.byggorder_id
+        where o2.project_id = p.id));
+    continue when v_senast is not null and v_senast > now() - make_interval(hours => v_timmar);
+    v_orsak := zeus_stopp_orsak(p.order_id);
+    v_rek := case
+      when v_orsak like 'Nödstoppet%' then 'Nej – stäng av nödstoppet först'
+      when v_orsak like 'Molnbyggen%' then 'Nej – slå på molnbyggen först'
+      when v_orsak like 'Byggbudgeten%' then 'Nej – höj budgeten i Styrning först'
+      else 'Ja – starta delen' end;
+    insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, prioritet, forfaller_at, rekommendation)
+    values ('ovrigt',
+            left('Projektet står still: ' || split_part(p.name, ':', 1), 200),
+            left('Rekommendation: ' || v_rek || '.'
+                 || chr(10) || 'Varför: ' || v_orsak
+                 || chr(10) || 'Del ' || p.del_nr || ', "' || p.titel || '", har stått still sedan '
+                 || coalesce(to_char(v_senast at time zone 'Europe/Stockholm', 'YYYY-MM-DD HH24:MI'), 'start') || '.', 4000),
+            'Zeus väljer modell igen om den saknas och släpper ett väntande omförsök, så att delen kan starta.',
+            'Inget görs nu. Stoppvakten frågar tidigast om 24 timmar igen.',
+            'stoppvakt', p.id, 'hog', now() + interval '2 days', v_rek)
+    returning id into v_id;
+    insert into zeus_stoppvakt (typ, agarbeslut_id, project_id, order_id) values ('stillastaende', v_id, p.id, p.order_id);
+    v_n := v_n + 1;
+  end loop;
+
+  -- c) 208: aktiva projekt utan nästa steg. Regeln: ett aktivt projekt har alltid ett körande uppdrag, en
+  -- planerad körning eller en synlig blockerare. Saknas allt och har det varit så längre än gränsen, frågar
+  -- stoppvakten. 230: ett projekt vars plan är klar får nästa planeringsuppdrag direkt, utan fråga (klass A).
+  for p in
+    select bp.id, bp.name, bp.created_at
+      from board_projects bp
+     where bp.status = 'aktiv'
+       and bp.phase not in ('Pausat', 'Avvecklat')
+       and not zeus_projekt_pausar(bp.id)  -- 210
+       and bp.id is distinct from zeus_rokprov_projekt()  -- 343: rökprovets hälsoregel prövar sandlådan
+       -- ett uppdrag som väntar eller pågår, i projektet eller som planerar det (189)
+       and not exists (select 1 from agent_tasks x
+                        where (x.projekt_id = bp.id or x.goal like '[TEXTLÄGE] [BYGGPLAN ' || bp.id || ']%')
+                          and x.status in ('pending', 'claimed', 'running', 'waiting_approval'))
+       -- en byggorder som byggs, granskas eller är planerad i en godkänd plan
+       and not exists (select 1 from zeus_byggorder o join zeus_byggplaner pl on pl.id = o.plan_id and pl.status = 'godkand'
+                        where o.project_id = bp.id and o.status in ('byggs', 'granskas', 'planerad'))
+       -- en molnkörning som är begärd eller startad
+       and not exists (select 1 from zeus_moln_korningar k
+                         left join zeus_byggorder o on o.id = k.byggorder_id
+                         left join agent_tasks x on x.id = k.task_id
+                        where k.status in ('begard', 'startad') and (o.project_id = bp.id or x.projekt_id = bp.id))
+       -- en väntande fråga till ägaren (blockeraren syns redan)
+       and not exists (select 1 from zeus_agarbeslut b where b.project_id = bp.id and b.status = 'vantar')
+       -- 339: ett öppet ärende om en stoppad del (hos Claude) är projektets synliga blockerare; ingen fråga om nästa steg
+       and not exists (select 1 from zeus_arende a where a.project_id = bp.id and a.kalla = 'stoppad_del'
+                         and a.status in ('oppen', 'pagar'))
+       -- högst en fråga per projekt och dygn, samma gräns som del b)
+       and not exists (select 1 from zeus_stoppvakt s where s.typ = 'stillastaende' and s.project_id = bp.id
+                         and s.skapad_at > now() - interval '24 hours')
+     order by bp.created_at
+     limit 20
+  loop
+    -- 230: den gällande planen, annars den senast klara (samma definition av klara delar som förut).
+    v_plan_id := zeus_byggplan_gallande(p.id);
+    select coalesce(jsonb_array_length(pl.delar), 0),
+           (select count(distinct o.del_nr) from zeus_byggorder o where o.plan_id = pl.id and o.status = 'godkand'),
+           pl.status, pl.version
+      into v_delar, v_klara, v_plan_status, v_version
+      from zeus_byggplaner pl
+     where pl.id = v_plan_id;
+    v_delar := coalesce(v_delar, 0); v_klara := coalesce(v_klara, 0);
+    v_hinder := null;
+    if v_delar > 0 and v_klara >= v_delar then
+      -- 230: alla delar är klara. En godkänd plan som triggern missade markeras klar här.
+      if v_plan_status = 'godkand' then
+        perform zeus_byggplan_markera_klar(v_plan_id);
+      end if;
+      -- Zeus egen cell planeras av självbygget (211), inte här; som förut frågas den inte.
+      continue when exists (select 1 from zeus_projekt_infra i where i.project_id = p.id and i.sjalv);
+      v_hinder := zeus_nasta_plan_hinder(p.id);
+      if v_hinder is null then
+        -- Samma väg som ägarens ja på frågan "inget nästa steg" (208), men utan fråga: klass A.
+        v_uppdrag := zeus_nasta_plan_lagg(p.id, 'stoppvakt');
+        if v_uppdrag is not null then
+          v_n := v_n + 1;
+        end if;
+        continue;
+      end if;
+      -- En spärr mot loopar eller ett uppdrag som redan pågår: Zeus väntar själv, ingen fråga.
+      continue when v_hinder not like 'budget:%';
+    end if;
+    -- 306 (Tobias 2026-11-13): utan godkänd plan frågas inte "inget nästa steg" när spärren svarar att projektets
+    -- baslinje väntar (läsningen eller Proceed): ägarens ja skulle bara stoppas av samma spärr (237). Budgetfallet
+    -- och övriga hinder (till exempel bygge.planera_auto av) frågas som förut.
+    continue when v_delar = 0
+                  and (coalesce(zeus_nasta_plan_hinder(p.id), '') like 'vantar: projektets underlag kunde inte läsas%'
+                       or zeus_nasta_plan_hinder(p.id) = 'vantar: projektets baslinje väntar på ägarens Proceed eller Adjust (237)');
+    v_senast := greatest(p.created_at,
+      (select max(o.uppdaterad_at) from zeus_byggorder o where o.project_id = p.id),
+      (select max(coalesce(x.completed_at, x.started_at, x.created_at)) from agent_tasks x
+        where x.projekt_id = p.id or x.goal like '[TEXTLÄGE] [BYGGPLAN ' || p.id || ']%'),
+      (select max(coalesce(b.verkstalld_at, b.besvarad_at, b.skapad_at)) from zeus_agarbeslut b where b.project_id = p.id),
+      (select max(k.begard_at) from zeus_moln_korningar k join zeus_byggorder o2 on o2.id = k.byggorder_id
+        where o2.project_id = p.id));
+    continue when v_senast is not null and v_senast > now() - make_interval(hours => v_timmar);
+    v_plan := case when v_hinder is not null then
+                     'Alla ' || v_delar || ' delar i plan v' || v_version || ' är klara, men Zeus kan inte lägga nästa plan: '
+                     || substr(v_hinder, 9) || '.'
+                   when v_delar = 0 then 'Projektet har ingen godkänd byggplan.'
+                   else v_klara || ' av ' || v_delar || ' delar är klara, och nästa del har ingen byggorder.' end;
+    v_rek := case when v_hinder is not null then 'Nej – höj byggbudgeten i Styrning först'
+                  else 'Ja – låt Zeus föreslå nästa del' end;
+    insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, prioritet, forfaller_at, rekommendation)
+    values ('ovrigt',
+            left('Projektet har inget nästa steg: ' || split_part(p.name, ':', 1), 200),
+            left('Rekommendation: ' || v_rek || '.'
+                 || chr(10) || 'Varför: projektet är aktivt men inget uppdrag körs, ingen del eller körning är planerad och ingen fråga väntar på dig sedan '
+                 || coalesce(to_char(v_senast at time zone 'Europe/Stockholm', 'YYYY-MM-DD HH24:MI'), 'start') || '.'
+                 || chr(10) || v_plan
+                 || chr(10) || 'Vill du inte fortsätta nu: svara nej och pausa projektet i cellens Styrning.', 4000),
+            'Zeus lägger ett planeringsuppdrag som föreslår nästa del. Förslaget kommer som en ny fråga till dig.',
+            'Inget görs nu. Pausa projektet i Styrning om det ska vila. Stoppvakten frågar tidigast om 24 timmar igen.',
+            'stoppvakt', p.id, 'hog', now() + interval '2 days', v_rek)
+    returning id into v_id;
+    insert into zeus_stoppvakt (typ, agarbeslut_id, project_id, order_id) values ('stillastaende', v_id, p.id, null);
+    v_n := v_n + 1;
+  end loop;
+  -- 339: ett projekt med godkänd plan där inget har hänt på 6 timmar blir ett ärende hos ägaren (efter a)-c), så att
+  -- stoppvaktens egna frågor kommer först). Ett fel här stoppar aldrig stoppvakten.
+  begin
+    perform zeus_stillastaende_339(6);
+  exception when others then
+    insert into agent_events (event_type, data) values ('stopp339_fel', jsonb_build_object('del', 'stillastaende', 'kod', sqlstate, 'fel', left(sqlerrm, 300)));
+  end;
+  -- 261: ärendena utreds, avslutas och sammanfattas (regel 1). Ett fel här stoppar aldrig stoppvakten.
+  begin
+    perform zeus_utredning_svep();
+  exception when others then
+    insert into agent_events (event_type, data) values ('utredning_261_fel', jsonb_build_object('del', 'svep', 'fel', left(sqlerrm, 300)));
+  end;
+  return v_n;
+end $function$
+;
+
 CREATE OR REPLACE FUNCTION public.zeus_selftest_rokprov_343()
  RETURNS TABLE(test text, ok boolean, detalj text)
  LANGUAGE plpgsql
@@ -218,6 +536,7 @@ declare
   v_natt date := (now() at time zone 'UTC')::date;
   t_in timestamptz := zeus_rokprov_sluttid((now() at time zone 'UTC')::date) - interval '2 hours';
   t_ut timestamptz := zeus_rokprov_sluttid((now() at time zone 'UTC')::date) + interval '1 minute';
+  t_fore timestamptz;
   pid uuid;
   ide uuid;
   ws uuid := (select id from zeus_workspaces where slug = 'projekt');
@@ -811,9 +1130,17 @@ begin
       perform set_config('zeus.halsa_prov_cron', '[]', true);
       update zeus_installningar set varde = '50' where nyckel = 'halsa.max_nya_per_svep';
       -- Före första natten (projektet skapades nyss): grönt. Två dygn senare utan rad: rött.
-      if exists (select 1 from zeus_halsa_fynd(t_ut) f where f.regel = 'rokprov' and f.lage = 'rott')
-         or not exists (select 1 from zeus_halsa_fynd(t_ut) f where f.regel = 'rokprov' and f.lage = 'ok' and f.signatur = 'halsa:rokprov') then
-        fel[9] := 'före första natten var regeln röd: ' || coalesce((select string_agg(f.detalj, ' | ') from zeus_halsa_fynd(t_ut) f where f.regel = 'rokprov'), 'ingen rad');
+      -- 355: "före första natten" räknas från fixturens första natt som hälsoregeln gör (den första starten 00:20 UTC
+      -- efter att projektet skapades), inte från klockan nu: skapad 00:00-00:20 UTC är dagens natt redan den första.
+      t_fore := zeus_rokprov_sluttid((select case when b.created_at <= ((b.created_at at time zone 'UTC')::date::timestamp
+                                                                      + interval '20 minutes') at time zone 'UTC'
+                                                  then (b.created_at at time zone 'UTC')::date
+                                                  else (b.created_at at time zone 'UTC')::date + 1 end
+                                        from board_projects b where b.id = pid)) - interval '1 minute';
+      if t_fore is null
+         or exists (select 1 from zeus_halsa_fynd(t_fore) f where f.regel = 'rokprov' and f.lage = 'rott')
+         or not exists (select 1 from zeus_halsa_fynd(t_fore) f where f.regel = 'rokprov' and f.lage = 'ok' and f.signatur = 'halsa:rokprov') then
+        fel[9] := 'före första natten var regeln röd: ' || coalesce((select string_agg(f.detalj, ' | ') from zeus_halsa_fynd(t_fore) f where f.regel = 'rokprov'), 'ingen rad');
       elsif (select string_agg(f.signatur, ',') from zeus_halsa_fynd(t_ut + interval '2 days') f where f.regel = 'rokprov' and f.lage = 'rott'
                 and f.detalj like 'Rökprovet för natten ' || (v_natt + 2) || ' startade inte%') is distinct from 'halsa:rokprov:natt' then
         fel[9] := 'en natt utan rad var inte röd: ' || coalesce((select string_agg(f.signatur || ' ' || f.detalj, ' | ') from zeus_halsa_fynd(t_ut + interval '2 days') f where f.regel = 'rokprov'), 'ingen rad');
@@ -982,8 +1309,218 @@ begin
 end $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.zeus_selftest_platstak_355()
+ RETURNS TABLE(test text, ok boolean, detalj text)
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  rubriker text[] := array[
+    '1. källorna och rättigheterna: grinden, beslutet och kontrollen vid commit har 355:s källa och grindens rättigheter, kontrollen är en uppskjuten trigger som är på, ingen API-roll kör de nya funktionerna',
+    '2. beslutet: undantaget gäller bara inuti ett självtest (en ram zeus_selftest_*), aldrig utan självtest, för ett namn på samma rad i en SQL-text, för null eller i ett självtest som prövar taket självt; en ram förfalskad med en radbrytning i SQL-texten ger sant (beslutet är en grovsil, kontrollen vid commit nekar, del 4)',
+    '3. full portfölj: 350:s självtest är grönt och 330:s och 317:s faller inte på taket fast alla platser är upptagna; en fixtur över taket märks i transaktionen',
+    '4. taket gäller fortfarande: självtesterna som väntar sig nekandet är gröna med full portfölj, och en märkt fixtur över taket kan aldrig committas, inte heller med en förfalskad ram och märkningen nollställd efter grinden',
+    '5. inget blir kvar: märkningen är tom, inga fixturer finns och inställningarna är oförändrade'];
+  m text[] := array[null, null, null, null, null];
+  rulla constant text := 'zeus_selftest_rollback';
+  grind constant text := 'PL/pgSQL function enforce_active_project_cap() line 11 at GET DIAGNOSTICS' || chr(10)
+    || 'SQL statement "insert into board_projects (name, thesis, status) values ($1, $2, ''aktiv'')"' || chr(10);
+  riktig constant text := 'PL/pgSQL function zeus_ide_godkann_kriterier(uuid,text,numeric,numeric,numeric,numeric,text[],jsonb,uuid,jsonb) line 40 at SQL statement';
+  sjalv constant text := 'PL/pgSQL function zeus_selftest_rokprov_baslinje_350() line 63 at SQL statement';
+  forfalskad constant text := 'insert into board_projects (name, thesis, status) values (''Självtest 355 förfalskad'', '
+    || '''Fixtur för självtest 355. Rullas tillbaka.'', ''aktiv'') /*' || chr(10) || 'PL/pgSQL function zeus_selftest_forfalskad_355() line 1' || chr(10) || '*/';
+  fore_inst text;
+  provare text;
+  fn text;
+  k int;
+  cap int;
+  a int;
+  b int;
+  n int;
+  v_over uuid;
+  v text;
+begin
+  select md5(string_agg(x.nyckel || '=' || x.varde::text, '|' order by x.nyckel)) into fore_inst from zeus_installningar x;
+
+  -- 1 (bara katalogen)
+  begin
+    for fn, v in select * from (values
+        ('public.enforce_active_project_cap()', '5fb89d59736727deb3e8685fcf83e944'),
+        ('public.zeus_platstak_sjalvtest_355(text)', '7064ef193f0976b30718249a0450e470'),
+        ('public.zeus_platstak_commit_355()', '81e3a1e52185a5fa9ed698378736ef0b'),
+        ('public.zeus_selftest_rokprov_343()', 'feaff9fae55f71932c5901f63e1e96ce')) x(f, d) loop
+      if (select md5(pg_get_functiondef(p.oid)) from pg_proc p where p.oid = to_regprocedure(fn)) is distinct from v then
+        m[1] := coalesce(m[1] || '; ', '') || fn || ' har inte 355:s källa';
+      end if;
+    end loop;
+    if not exists (select 1 from pg_proc p where p.oid = 'public.enforce_active_project_cap()'::regprocedure
+                     and pg_get_userbyid(p.proowner) = 'postgres' and p.proacl::text = '{postgres=X/postgres,service_role=X/postgres}'
+                     and p.prosecdef and p.proconfig = array['search_path=public']) then
+      m[1] := coalesce(m[1] || '; ', '') || 'grinden har andra rättigheter än 044';
+    end if;
+    foreach fn in array array['public.zeus_platstak_sjalvtest_355(text)', 'public.zeus_platstak_commit_355()',
+                              'public.zeus_selftest_platstak_355()'] loop
+      if not exists (select 1 from pg_proc p where p.oid = to_regprocedure(fn) and pg_get_userbyid(p.proowner) = 'postgres'
+                       and p.proacl::text = '{postgres=X/postgres}'
+                       and p.proconfig = array[case when fn = 'public.zeus_platstak_commit_355()' then 'search_path=public, pg_temp'
+                                                    else 'search_path=public' end])
+         or has_function_privilege('anon', fn, 'execute') or has_function_privilege('authenticated', fn, 'execute')
+         or has_function_privilege('service_role', fn, 'execute') then
+        m[1] := coalesce(m[1] || '; ', '') || fn || ' har andra rättigheter än väntat';
+      end if;
+    end loop;
+    if (select count(*) from pg_trigger t where t.tgrelid = 'public.board_projects'::regclass and t.tgname = 'zeus_platstak_355'
+          and t.tgfoid = 'public.zeus_platstak_commit_355()'::regprocedure and t.tgenabled = 'O' and t.tgconstraint <> 0
+          and t.tgdeferrable and t.tginitdeferred and t.tgtype = 21
+          and pg_get_triggerdef(t.oid) like '%WHEN ((strpos(COALESCE(current_setting(''zeus.platstak_355''::text, true), ''''::text), ((new.id)::text || '',''::text)) > 0))%') <> 1
+       or (select count(*) from pg_trigger t where t.tgrelid = 'public.board_projects'::regclass and t.tgname = 'board_projects_cap'
+             and t.tgfoid = 'public.enforce_active_project_cap()'::regprocedure and t.tgenabled = 'O' and t.tgtype = 23) <> 1 then
+      m[1] := coalesce(m[1] || '; ', '') || 'grindens trigger eller kontrollen vid commit saknas, är avstängd eller har fel form';
+    end if;
+  exception when others then m[1] := coalesce(m[1], sqlerrm);
+  end;
+
+  -- 2 (bara beslutet, med påhittade stackar)
+  begin
+    select p.proname into provare from pg_proc p
+     where p.pronamespace = 'public'::regnamespace and p.proname like 'zeus\_selftest\_%'
+       and p.proname not in ('zeus_selftest_platstak_355') and strpos(p.prosrc, 'Platstaket ' || 'är nått') > 0
+     order by p.proname limit 1;
+    if zeus_platstak_sjalvtest_355(grind || riktig) then
+      m[2] := 'undantaget gällde utan självtest';
+    elsif not zeus_platstak_sjalvtest_355(grind || riktig || chr(10) || sjalv) then
+      m[2] := 'undantaget gällde inte inuti ett självtest';
+    elsif not zeus_platstak_sjalvtest_355(grind || replace(sjalv, 'function ', 'function public.')) then
+      m[2] := 'undantaget gällde inte för ett schemakvalificerat självtest';
+    elsif zeus_platstak_sjalvtest_355(grind || 'SQL statement "select 1 from x; PL/pgSQL function zeus_selftest_x() line 1"' || chr(10) || riktig) then
+      m[2] := 'ett självtests namn inne i en SQL-text gav undantaget';
+    elsif not zeus_platstak_sjalvtest_355('PL/pgSQL function enforce_active_project_cap() line 11 at GET DIAGNOSTICS' || chr(10)
+                                          || 'SQL statement "' || forfalskad || '"' || chr(10) || riktig) then
+      m[2] := 'en ram förfalskad med en radbrytning i SQL-texten gav inte sant; delen räknar med att beslutet är en grovsil';
+    elsif zeus_platstak_sjalvtest_355(grind || 'PL/pgSQL function annat_zeus_selftest_x() line 1 at SQL statement') then
+      m[2] := 'en funktion som inte heter zeus_selftest_* gav undantaget';
+    elsif zeus_platstak_sjalvtest_355(null) or zeus_platstak_sjalvtest_355('') then
+      m[2] := 'null eller en tom stack gav undantaget';
+    elsif provare is null then
+      m[2] := 'inget självtest prövar taket; beslutets andra villkor går inte att pröva';
+    elsif zeus_platstak_sjalvtest_355(grind || 'PL/pgSQL function ' || provare || '() line 9 at SQL statement' || chr(10) || sjalv) then
+      m[2] := 'undantaget gällde i ' || provare || ', som prövar taket självt';
+    end if;
+  exception when others then m[2] := coalesce(m[2], sqlerrm);
+  end;
+
+  -- 3: full portfölj med driftens tak; fixturerna i 350, 330 och 317 får plats, och en fixtur över taket märks.
+  begin
+    perform set_config('request.jwt.claims', '', true);
+    cap := board_slot_cap();
+    k := (select count(*) from board_projects where status = 'aktiv');
+    while k < cap loop
+      insert into board_projects (name, thesis, status) values ('Platsfyllnad 355 ' || k, 'Fixtur för självtest 355. Rullas tillbaka.', 'aktiv');
+      k := k + 1;
+    end loop;
+    if coalesce(current_setting('zeus.platstak_355', true), '') <> '' then
+      m[3] := 'märkningen sattes under taket';
+    end if;
+    if to_regprocedure('public.zeus_selftest_rokprov_baslinje_350()') is null then
+      m[3] := coalesce(m[3], '350:s självtest saknas');
+    else
+      execute 'select count(*) filter (where ok is true), count(*) from public.zeus_selftest_rokprov_baslinje_350()' into a, b;
+      if b = 0 or a <> b then
+        m[3] := coalesce(m[3], '350:s självtest är ' || a || '/' || b || ' med full portfölj');
+      end if;
+    end if;
+    if to_regprocedure('public.zeus_selftest_kallrepo_import_330()') is not null then
+      execute 'select count(*) from public.zeus_selftest_kallrepo_import_330() t where t.ok is not true and t.detalj ilike ''%platstak%''' into n;
+      if n > 0 then m[3] := coalesce(m[3], '330:s självtest föll på taket i ' || n || ' delar'); end if;
+    end if;
+    if to_regprocedure('public.zeus_selftest_frys_agarbeslut_317()') is not null then
+      execute 'select count(*) from public.zeus_selftest_frys_agarbeslut_317() t where t.ok is not true and t.detalj ilike ''%platstak%''' into n;
+      if n > 0 then m[3] := coalesce(m[3], '317:s självtest föll på taket i ' || n || ' delar'); end if;
+    end if;
+    if coalesce(current_setting('zeus.platstak_355', true), '') <> '' then
+      m[3] := coalesce(m[3], 'märkningen blev kvar efter de andra självtesternas rollback');
+    end if;
+    insert into board_projects (name, thesis, status) values ('Självtest 355 över', 'Fixtur för självtest 355. Rullas tillbaka.', 'aktiv')
+    returning id into v_over;
+    if strpos(coalesce(current_setting('zeus.platstak_355', true), ''), v_over::text || ',') = 0 then
+      m[3] := coalesce(m[3], 'fixturen över taket märktes inte');
+    end if;
+    raise exception '%', rulla;
+  exception when others then
+    if sqlerrm <> rulla then m[3] := coalesce(m[3], 'fixturen föll: ' || sqlerrm); end if;
+  end;
+
+  -- 4: självtesterna som väntar sig nekandet (237, 141, 142) med full portfölj, och kontrollen vid commit.
+  begin
+    perform set_config('request.jwt.claims', '', true);
+    cap := board_slot_cap();
+    k := (select count(*) from board_projects where status = 'aktiv');
+    while k < cap loop
+      insert into board_projects (name, thesis, status) values ('Platsfyllnad 355 ' || k, 'Fixtur för självtest 355. Rullas tillbaka.', 'aktiv');
+      k := k + 1;
+    end loop;
+    n := 0;
+    foreach fn in array array['zeus_selftest_projektimport_237', 'zeus_selftest_moln_vercel_nyckel', 'zeus_selftest_projekt_produktkrav'] loop
+      if to_regprocedure('public.' || fn || '()') is not null then
+        begin
+          execute format('select count(*), string_agg(t.test || '': '' || coalesce(t.detalj, ''''), ''; '') filter (where t.ok is not true)
+                            from public.%I() t where t.test like ''full portfölj%%'' or t.test like ''platstaket är%%''', fn) into a, v;
+          if v is not null then m[4] := coalesce(m[4] || '; ', '') || fn || ': ' || v; end if;
+          n := n + a;
+        end;
+      end if;
+    end loop;
+    if m[4] is null and n = 0 then
+      m[4] := 'inget självtest prövar nekandet med full portfölj';
+    end if;
+    -- En fixtur med förfalskad ram (en radbrytning i en kommentar i SQL-texten) och märkningen nollställd efter grinden:
+    -- händelsen köades när raden var märkt, så kontrollen vid commit (här omedelbart) nekar den ändå.
+    begin
+      execute forfalskad;
+      if coalesce(current_setting('zeus.platstak_355', true), '') = '' then
+        m[4] := coalesce(m[4], 'den förfalskade fixturen märktes inte');
+      end if;
+      perform set_config('zeus.platstak_355', '', true);
+      set constraints zeus_platstak_355 immediate;
+      m[4] := coalesce(m[4], 'en fixtur över taket med märkningen nollställd efter grinden hade kunnat committas');
+      raise exception '%', rulla;
+    exception when others then
+      if sqlerrm <> rulla and sqlerrm not like 'Platstaket %' then
+        m[4] := coalesce(m[4], 'nollställd märkning: ' || sqlerrm);
+      end if;
+    end;
+    -- En märkt fixtur över taket: kontrollen vid commit (här omedelbart) nekar den.
+    insert into board_projects (name, thesis, status) values ('Självtest 355 commit', 'Fixtur för självtest 355. Rullas tillbaka.', 'aktiv')
+    returning id into v_over;
+    begin
+      set constraints zeus_platstak_355 immediate;
+      m[4] := coalesce(m[4], 'en märkt fixtur över taket hade kunnat committas');
+    exception when others then
+      if sqlerrm not like 'Platstaket %' then m[4] := coalesce(m[4], 'kontrollen vid commit: ' || sqlerrm); end if;
+    end;
+    raise exception '%', rulla;
+  exception when others then
+    if sqlerrm <> rulla then m[4] := coalesce(m[4], 'fixturen föll: ' || sqlerrm); end if;
+  end;
+
+  -- 5 (läser bara)
+  if coalesce(current_setting('zeus.platstak_355', true), '') <> '' then
+    m[5] := 'märkningen blev kvar: ' || current_setting('zeus.platstak_355', true);
+  elsif exists (select 1 from board_projects b where b.name like 'Platsfyllnad 355 %' or b.name like 'Självtest 355 %') then
+    m[5] := 'en fixtur blev kvar';
+  elsif (select md5(string_agg(x.nyckel || '=' || x.varde::text, '|' order by x.nyckel)) from zeus_installningar x) is distinct from fore_inst then
+    m[5] := 'inställningarna ändrades';
+  end if;
+
+  for k in 1..5 loop
+    test := rubriker[k]; ok := m[k] is null; detalj := coalesce(m[k], 'ok'); return next;
+  end loop;
+end $function$
+;
+
 drop function if exists public.zeus_selftest_plan_omforsok_356();
 drop function if exists public.zeus_byggplan_nekad_356();
+drop function if exists public.zeus_plan_fel_356(uuid, text, text, text);
 drop function if exists public.zeus_plan_misslyckad_356(uuid, text);
 drop function if exists public.zeus_plan_arende_356(uuid, jsonb, uuid);
 drop function if exists public.zeus_plan_omforsok_356(uuid);
@@ -991,11 +1528,18 @@ drop function if exists public.zeus_plan_formatfel_356(uuid);
 
 -- ================================================================ kontroll efteråt
 do $efter356r$
+declare
+  r record;
 begin
-  if md5(pg_get_functiondef('public.zeus_nasta_plan_hinder(uuid)'::regprocedure)) <> 'ea1bf7abaa1b8ea57a1211035ed16bcb'
-     or md5(pg_get_functiondef('public.zeus_nasta_plan_lagg(uuid,text)'::regprocedure)) <> '7fdfe365993568b83fbd5bbafe2b7b24'
-     or md5(pg_get_functiondef('public.zeus_byggplan_planera()'::regprocedure)) <> '626f1276f522ade0b0145b2ef2ffba0a'
-     or md5(pg_get_functiondef('public.zeus_selftest_rokprov_343()'::regprocedure)) <> '5ec413aa9f52677357e84d5606492f06' then
-    raise exception 'zeus_spärr: återställningen av 356 gav inte källorna från före 356';
-  end if;
+  for r in select * from (values
+      ('public.zeus_nasta_plan_hinder(uuid)', 'ea1bf7abaa1b8ea57a1211035ed16bcb'),
+      ('public.zeus_nasta_plan_lagg(uuid,text)', '7fdfe365993568b83fbd5bbafe2b7b24'),
+      ('public.zeus_byggplan_planera()', '626f1276f522ade0b0145b2ef2ffba0a'),
+      ('public.zeus_stoppvakt()', 'cf4a3a682a3c029d9b0eed4be5b6df3d'),
+      ('public.zeus_selftest_rokprov_343()', 'feaff9fae55f71932c5901f63e1e96ce'),
+      ('public.zeus_selftest_platstak_355()', '28b260a83c8f4ac6266337a754491d5e')) x(fn, fore) loop
+    if md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.fore then
+      raise exception 'zeus_spärr: återställningen av 356 gav inte källan från före 356 för %', r.fn;
+    end if;
+  end loop;
 end $efter356r$;
