@@ -10,6 +10,21 @@
 | 08:27 | "qodo nyckeln är borttagen" | Tobias har tagit bort `QODO_API_KEY` ur GitHub. Ingen kod i Zeus läser den längre; kvarvarande omnämnanden är historik. | – |
 | 08:32 | "1066 du mergar" | Claude mergar #1066 efter fristående GODKÄNN på exakt head och grön CI. Gäller bara #1066. | – |
 
+## 2026-11-25: andras PR:er och grenar
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| efter 07:42 | "det var cursor som gjorde , punkt 3" (svar på frågan vem som stängde 13 PR:er från ägarens konto 07:08:43–07:08:48 CET utan kommentar; samma konto pushade också en main-merge till `claude/routning-skriva-353` 07:42 CET) | Cursor stängde de 13 PR:erna. Claude analyserade därefter 59 PR:er och stängde 56 med motivering; #1047, #1049, #1050, #1058, #1030, #1031, #1034, #1035, #1036, #1043 och #1056 öppnades igen på Tobias begäran. | – |
+| efter 07:42 | "ja rgeln" (ja till Claudes förslag: "en part stänger eller pushar aldrig till en annan parts PR eller gren utan Tobias ordagranna ja") | Ny kanon 2026-11-25 i `AGENTS.md` och `ROLLER.md`: ingen part stänger, öppnar igen eller pushar till en annan parts PR eller gren (grenprefix och uppdragsrad avgör, inte konto) utan Tobias ja för just den PR:en; massåtgärder kräver alltid ja. Merge enligt punkt 7/AUTONOMI.md och drift är oförändrade. Att öppna igen och massåtgärder räknas in är Claudes tolkning, som Tobias kan ändra. | – |
+| efter 07:42 | Svar i frågeformulär på frågan om reservens övertagande (kanon 2026-11-23 punkt 3) ska få fortsätta: "Undantag för reserven (Rekommenderas)" | Reserven får fortfarande pusha till ordinarie partens gren efter 4 timmar utan push, bara för det reserverade uppdraget och med bytet i uppdragsraden; reserven stänger eller öppnar aldrig igen den ordinarie partens PR (merge följer punkt 7). | – |
+| efter 07:42 | "regel-PR:en du mergar" | Claude mergar PR:en med kanon 2026-11-25 efter GODKÄNN på exakt head och grön CI, fast AGENTS.md står på C-listan. | – |
+
+## 2026-11-25: en djup kö per part
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| morgon | "både codex och cursor verkar inte ha någon road map att bygga vidare på zeus då de står och väntar" (efter "varken codex eller cursor säger sig ha en backlogg eller något nytt bygguppdrag, du måste sköta detta bättre så att de inte står och väntar på dig" 2026-11-24) | Kön i `docs/zeus/KO.md` (#1057, tre till fyra rader per part) räckte inte. Claude skriver om den till minst 6 uppdrag per part i prioritetsordning, med NU-rader överst som inte väntar på någon annan, och lägger en uppdragsrad per nytt uppdrag i `RESERVATIONER.json` (status köad, klart-kriterium, beroenden, om Tobias krävs). Regeln att parten skriver ett ärende till Claude när kön har färre än 3 uppdrag, och att Claude fyller på inom en timme, är *Claudes tolkning, som Tobias kan ändra*. | Drift-ja och C-listans merge enligt avsnittet "Det här kräver Tobias" i `KO.md`. |
+
 ## 2026-11-24: Cursors kö och Växelns planlås
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
@@ -24,6 +39,13 @@
 |---|---|---|---|
 | 15:20 | "ja 355, 20 du mergar" | Drift-ja för migration 355 (självtesternas fixturer oberoende av platstaket, 343 fall 9), bundet till SQL-filens sha256 `491d97bba8aa30168a88873aa58a2a5e25e7d0d1ab45000d8ea798fb89a2844f` och återställningens `0d8de9c987a4b94382746fc3f1231e7989da17a0b0c261b4378938275ebb9d89`, infört i `supabase/migrations/DRIFT_JA.json`. Merge-ja till Claude för Polymorphic #20 (eget repo), inte för #1048. | – |
 | 15:30 | "21 du mergar", "Billing löst", "1048 du mergar" | Merge-ja till Claude för Polymorphic #21 och för [#1048](https://github.com/Carneteg/Project-Zeus/pull/1048) (C-listan), efter GODKÄNN på exakt head och grön CI. Tobias höjde Actions-budgeten på kontot; Actions går igen från cirka 16:06 CET. | – |
+
+## 2026-11-24: drift-ja för 354
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 14:25 | "ja 354 0a4bbc60 actions skall också vara löst" | Drift-ja för migration 354 (ett försök per tidigare ja på baslinjefrågan), bundet till SQL-filens sha256 `0a4bbc60f5a81e1a215b9ad96ff9cb929706c9a8c63d14919a6cbb276534b7d9` och återställningens `89fd78eacbb5de3f27509f70573d8ba3bc8ea769b6599975184ba9a828badbbf`, infört i `supabase/migrations/DRIFT_JA.json`. Drift efter 355 och 352 enligt driftordningen. Actions går igen från cirka 16:06 CET (koordinatorpulsen och slutavräkningen lyckades). | – |
+| 14:30 | "merga 19 ja 1047 du mergar båda" | Merge-ja till Claude för [#1047](https://github.com/Carneteg/Project-Zeus/pull/1047) (C-listan), efter GODKÄNN på exakt head och grön CI. | – |
 
 ## 2026-11-24: drift av 352
 
