@@ -149,9 +149,9 @@ C_LISTA = tuple(dict.fromkeys(C_FRAN_AUTONOMI + tuple(p for p, _ in C_EXTRA) + C
 MIGRATIONER = "supabase/migrations/"
 # Klientproven körs bara i CI (Kontrakt, utan hemligheter), aldrig med Tobias session.
 KLIENTPROV = re.compile(r"^sites-admin/(?:test-[a-z0-9-]+\.cjs|tests/[a-z0-9_-]+\.test\.mjs)$")
-# AVSTÄNGT (P3-2): .github/workflows/zeus-qodo-tester.yml kör PR-kod med QODO_API_KEY. Tills den läckan är rättad i
-# en egen PR är undantaget för klientproven avstängt, och ett klientprov är C som resten av sites-admin/. Slå på
-# (True) bara i samma PR som rättar Qodo-workflowet, och uppdatera då AUTONOMI.md.
+# AVSTÄNGT (P3-2): undantaget för klientproven är avstängt, och ett klientprov är C som resten av sites-admin/.
+# Orsaken var en workflow som körde PR-kod med en leverantörsnyckel; den är borttagen (#747, Qodo helt borttagen
+# 2026-11-25), men undantaget förblir avstängt. Slå på (True) bara efter Tobias uttryckliga ja, och uppdatera då AUTONOMI.md.
 KLIENTPROV_UNDANTAG = False
 VANLIG_FIL = "100644"   # ett klientprov är BK-A bara som vanlig fil (ingen symlänk, inget körbart läge, ingen submodul)
 # #35: undantaget för vanliga workflows (merge_vakt.workflow_orsak: inte en grindworkflow, inga hemligheter eller
@@ -221,7 +221,7 @@ def fil_orsak(fil, bara_klientprov=False, innehall=None):
         return None
     if KLIENTPROV.match(namn) and forra is None and fil.get("status") in ("added", "modified"):
         if not KLIENTPROV_UNDANTAG:
-            return "C-listan: undantaget för klientproven är avstängt (QODO_API_KEY i zeus-qodo-tester.yml)"
+            return "C-listan: undantaget för klientproven är avstängt (P3-2)"
         if not bara_klientprov:
             return "C-listan: klientprovet %s är BK-A bara när ingen annan fil ändras" % namn
         if fil.get("mode") != VANLIG_FIL:
