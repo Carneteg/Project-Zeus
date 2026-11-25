@@ -5,7 +5,7 @@ Mallens prov fäller en ändring utanför `ORDER.md` (`## Får ändras`).
 
 ## Gren / tip
 - Gren: `cursor/projektmall-orderfiler-ac0d`
-- Tip: `dff8cf62c32e230845da46dd21a108956e3a6248`
+- Tip: `911b8a4982c3063bd47daa9eacc1c4fc012f0718`
 
 ## Gjort
 - `projektmall/tests/orderfiler.js` — parse + pathAllowed + filerUtanforOrder
