@@ -1,0 +1,42 @@
+name: Zeus kodhändelser
+
+# 361 (Tobias 2026-11-25: "ja händelseloggen"): varje PR-händelse mot main (öppnad, stängd, mergad, öppnad igen och nya
+# commits) och varje push till en gren skickas till zeus_kodhandelse_registrera (scripts/kodhandelser.py), som
+# Kommandobryggans flik Händelser i koden läser.
+#
+# Härdning, samma som zeus-agentaktivitet.yml: pull_request_target och workflow_run kör workflowet från main, aldrig
+# från PR:en eller grenen. Jobbet checkar ut main utan sparade inloggningsuppgifter och kör bara main:s skript, som
+# läser GitHubs händelse (GITHUB_EVENT_PATH) och GitHubs API, aldrig PR:ens filer. En gren kan alltså aldrig köra kod
+# som ser servicenyckeln. Nyckeln finns bara i steget som registrerar och skrivs aldrig ut. GITHUB_TOKEN får bara läsa.
+# Inte en obligatorisk kontroll. Är 361 inte i drift avslutas steget utan fel.
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, closed, reopened, synchronize]
+  workflow_run:
+    workflows: ['Zeus kodhändelser push']
+    types: [requested]
+
+permissions: {}
+
+jobs:
+  registrera:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment: zeus-cloud
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Registrera kodhändelsen
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SUPABASE_URL: https://zxxxmxrhvhxpvgqebqhb.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 -I scripts/kodhandelser.py

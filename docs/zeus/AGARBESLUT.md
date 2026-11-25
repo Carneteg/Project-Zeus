@@ -1,5 +1,12 @@
 # Ägarbeslut
 
+## 2026-11-25: 357 och 353, nya drift-ja efter rättningar
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 12:20 | "ja 353 3f6d995e, ja 357 2b0b0330" | 357: nytt drift-ja för den rättade källkontrollen (godtar vyernas ACL med och utan PG17:s MAINTAIN, m) sedan driften 11:48 stoppade i torrkörningen utan att något ändrades. Det gamla ja:t ("ja 357 41567b2a") flyttas till ersatta_godkannanden. 353: drift-ja för kontrollprovstaket 1,00 kr; förs in i 353:s PR (#1050). | Merge av rättnings-PR:en för 357 (C-listan), om inte "NNN du mergar". |
+| 12:05 | "ja 353 du mergar" | Merge-ja för #1050. Saknade sha256 och blev därför inget drift-ja. | – |
+
 ## 2026-11-25: steghöjningen och stoppförslagen efter fasgrinden (migration 357)
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
@@ -7,6 +14,13 @@
 | 08:57 | "ja 357 41567b2a, 1058 du mergar" | Drift-ja för 357 bundet till SQL sha256 41567b2a… och återställningen 3dc9fff5… (DRIFT_JA.json), givet efter fristående GODKÄNN på a16f1aef och besked om att Bygge-frågans text är fel (rättas i uppföljande migration) och att varje aktivt projekt i Validering får en fråga. "1058 du mergar": Claude mergar #1058 efter GODKÄNN på exakt head och grön CI. Gäller bara #1058. | – |
 | 2026-11-25, tid ej angiven | Frågeformulär, fråga "Steghöjning" (vem höjer ett projekt när grinden till steg 1 och 2 bara har inga_kill kvar): valt alternativ "Zeus höjer till Validering" | `zeus_steg_auto_max` blir 1 i migration 357. Zeus höjer själv bara Idé till Validering (loggat i `zeus_sjalvandring`, kan ångras med `zeus_sjalvandring_angra`). Validering till Bygge och uppåt blir en fråga i beslutskön, och steget höjs först efter Tobias ja och Höj steget. Rökprovets sandlåda får ett eget krav per steg, så att svepet varken höjer den eller frågar om den. | Drift-ja för 357 (BK-C), bundet till SQL-filens sha256 `41567b2a8e55ac88e1c01cf9601d8c7d64e02de3710d9c2137b924c4ad42eb45` och återställningens `3dc9fff5959689524e5f148fbf4bffcbed29984c24e1c376676baaaa17c1d20c`. |
 | 2026-11-25, tid ej angiven | Frågeformulär, fråga "Andra krav" (045:s nattliga stoppförslag och köpspärren om efterfrågebevis): valt alternativ "Stoppförslagen bort (Rekommenderas)" | `zeus_stoppforslag` (045) lägger inte längre förslagen "Efterfrågebevis saknas: X" eller "Stoppkriterium: ingen efterfrågan i X". Väntande sådana förslag blir inaktuella med orsak, och inget raderas. Köpspärren `zeus_kop_bevis_guard` behålls oförändrad: köp över `projekt.bevis_grans_sek` för ett projekt utan efterfrågebevis nekas som förut. | Samma drift-ja som ovan. |
+
+## 2026-11-25: händelseloggen (Händelser i koden, migration 361)
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 08:35 | "ja 361 4049fa53" | Drift-ja för 361 (händelseloggen, #1065), bundet till SQL sha256 4049fa53… och återställningen 653d3a27… (DRIFT_JA.json). Gäller drift, inte merge; #1065 står på C-listan. Ändras SQL-filen behövs nytt ja. | Merge av #1065 |
+| 2026-11-25, tid ej angiven | "ja händelseloggen" (ja till Claudes förslag: en ny flik i Kommandobryggan, "Händelser i koden", med en rad per händelse, röda larm när en part agerar på en annan parts PR eller gren eller när fler än en PR stängs inom några sekunder, filter per part och typ och en dygnssummering; data från ett GitHub-workflow till en egen tabell i Zeus databas med RLS, bara ägaren läser, inga nycklar i webbläsaren) | Ja till att bygga händelseloggen i en PR: migration 361 (`zeus_kodhandelse`, registreringen som bara service_role kör, larmen enligt AGARBESLUT 2026-11-25 (regeln i #1062) med reservens undantag efter 4 timmar, dygnssummeringen), workflowen `zeus-kodhandelser.yml` och `zeus-kodhandelser-push.yml` med den befintliga hemligheten `SUPABASE_SERVICE_ROLE_KEY` (ingen ny hemlighet) och fliken i Kommandobryggan v3. Ja:t är inte ett drift-ja för 361 och inget mergebeslut för C-listan. *Claudes tolkning, som Tobias kan ändra:* "några sekunder" är 10 sekunder och gäller samma aktör (konto och app); en merge larmar inte; parten som gjorde något är okänd när varken app, bot-konto eller commit visar den, och då larmar bara massstängningen. | Merge (C-listan: workflows med hemlighet, `sites-admin/`, `contracts/`, migrationen) och drift-ja för 361 bundet till filens sha256. |
 
 ## 2026-11-24: fasgrinden utan efterfrågebevis och milstolpe (migration 357)
 

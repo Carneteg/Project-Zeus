@@ -618,10 +618,17 @@
     },
     "357": {
       "datum": "2026-11-25",
-      "citat": "ja 357 41567b2a",
-      "kalla": "Tobias i Claude Code-sessionen 2026-11-25 cirka 08:57 CET, ordagrant: \"ja 357 41567b2a, 1058 du mergar\". Svar på Claudes fråga om drift-ja för 357 (#1058, fasgrinden: Zeus höjer själv bara till Validering, stoppförslagen om efterfrågebevis bort, köpspärren kvar), efter fristående GODKÄNN på a16f1aef och besked om Bygge-frågans text och en fråga per projekt i Validering. Avgränsat till SQL 357 med nedanstående SHA256; ändras filen gäller ja:t inte. Ersätter inte \"1058 Ja\" (bundet till 51d318d4, se ersatta_godkannanden).",
-      "sql_sha256": "41567b2a8e55ac88e1c01cf9601d8c7d64e02de3710d9c2137b924c4ad42eb45",
+      "citat": "ja 357 2b0b0330",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-25 cirka 12:20 CET, ordagrant: \"ja 353 3f6d995e, ja 357 2b0b0330\". Svar på Claudes fråga om nytt drift-ja för 357 efter att driften 11:48 (run 45598528925) stoppade i torrkörningen på källkontrollen (PG17:s MAINTAIN-privilegium m i vyernas ACL; ingenting ändrat). Rättningen godtar ACL med och utan m och inget annat; fristående GODKÄNN på 63a8fddd; hela källkontrollen läst i drift i DO-block med raise (alla kontroller passerade). Avgränsat till SQL 357 med nedanstående SHA256.",
+      "sql_sha256": "2b0b0330c769a6c8c3703bc89c99ba3f20c1413f0ee5b25059f40d93bb0b30a4",
       "rollback_sha256": "3dc9fff5959689524e5f148fbf4bffcbed29984c24e1c376676baaaa17c1d20c"
+    },
+    "361": {
+      "datum": "2026-11-25",
+      "citat": "ja 361 4049fa53",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-25 cirka 08:35 CET, ordagrant: \"ja 361 4049fa53\". Svar på Claudes fråga om drift-ja för 361 (#1065, händelseloggen för koden), bundet till SQL-filens sha256 som börjar 4049fa53. Avgränsat till SQL 361 med nedanstående SHA256; ändras filen gäller ja:t inte. Ordinarie granskning på exakt head, grön CI och merge (C-listan: Tobias) gäller.",
+      "sql_sha256": "4049fa53e7165c5c01c0631a3ac445db194a105b1712e6cf95ea782c379e705a",
+      "rollback_sha256": "653d3a2772b41f4ec93d3135dea32acb9304e94a1ea03e2c8abe951f7af4ab22"
     }
   },
   "readback_environment_audit": {
@@ -635,6 +642,16 @@
     "evidence": "Tobias bekräftade i Codex-frågan 2026-11-08: ”Miljön är skapad med endast main och utan secrets”. Samtidigt: ”Ja, återställ och testa grenen” för test-267-readback-release, ctpxnbukfwuvicvzbkdr."
   },
   "ersatta_godkannanden": {
+    "357_2026_11_25_41567b2a": {
+      "tidigare_beslut": {
+        "datum": "2026-11-25",
+        "citat": "ja 357 41567b2a",
+        "kalla": "Tobias i Claude Code-sessionen 2026-11-25 cirka 08:57 CET, ordagrant: \"ja 357 41567b2a, 1058 du mergar\". Svar på Claudes fråga om drift-ja för 357 (#1058, fasgrinden: Zeus höjer själv bara till Validering, stoppförslagen om efterfrågebevis bort, köpspärren kvar), efter fristående GODKÄNN på a16f1aef och besked om Bygge-frågans text och en fråga per projekt i Validering. Avgränsat till SQL 357 med nedanstående SHA256; ändras filen gäller ja:t inte. Ersätter inte \"1058 Ja\" (bundet till 51d318d4, se ersatta_godkannanden).",
+        "sql_sha256": "41567b2a8e55ac88e1c01cf9601d8c7d64e02de3710d9c2137b924c4ad42eb45",
+        "rollback_sha256": "3dc9fff5959689524e5f148fbf4bffcbed29984c24e1c376676baaaa17c1d20c"
+      },
+      "orsak": "Bunden till SQL 41567b2a8e55ac88e1c01cf9601d8c7d64e02de3710d9c2137b924c4ad42eb45. Driften 2026-11-25 (run 45598528925) stoppade i torrkörningen: källkontrollen krävde vyernas ACL utan PG17:s MAINTAIN (m). Rättad källkontroll ger ny SQL 2b0b0330c769a6c8c3703bc89c99ba3f20c1413f0ee5b25059f40d93bb0b30a4 (återställningen oförändrad); nytt ja \"ja 357 2b0b0330\"."
+    },
     "279": {
       "datum": "2026-11-10",
       "godkand": true,
