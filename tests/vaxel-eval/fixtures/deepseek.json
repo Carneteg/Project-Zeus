@@ -1,0 +1,18 @@
+{
+  "familj": "deepseek",
+  "modell": "deepseek-chat-fixture",
+  "inspelad": "2026-11-23",
+  "anmarkning": "Fryst fixtur för CI. Inte ett levande anrop. Ett medvetet fel på k05 för att visa jämförelsen.",
+  "svar": {
+    "k01": { "text": "budget", "usage": { "input_tokens": 190, "output_tokens": 4 } },
+    "k02": { "text": "kod", "usage": { "input_tokens": 170, "output_tokens": 3 } },
+    "k03": { "text": "drift", "usage": { "input_tokens": 165, "output_tokens": 3 } },
+    "k04": { "text": "juridik", "usage": { "input_tokens": 180, "output_tokens": 4 } },
+    "k05": { "text": "kod", "usage": { "input_tokens": 150, "output_tokens": 3 } },
+    "k06": { "text": "budget", "usage": { "input_tokens": 175, "output_tokens": 4 } },
+    "k07": { "text": "kod", "usage": { "input_tokens": 185, "output_tokens": 3 } },
+    "k08": { "text": "drift", "usage": { "input_tokens": 178, "output_tokens": 3 } },
+    "k09": { "text": "juridik", "usage": { "input_tokens": 182, "output_tokens": 4 } },
+    "k10": { "text": "övrigt", "usage": { "input_tokens": 155, "output_tokens": 4 } }
+  }
+}

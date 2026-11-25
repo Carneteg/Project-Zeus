@@ -74,6 +74,17 @@
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9-]{1,39}$"
     },
+    "las_familjer": {
+      "type": "array",
+      "description": "Valfri lista av modellfamiljer (zeus_providers.id). När den anges prövar Växeln bara kandidater i listan (t.ex. familjer med godtagna byggplaner). Finns ingen matchande kandidat returneras ett tydligt fel — ingen tyst fallback till andra familjer. Saknas fältet gäller ordinarie val.",
+      "minItems": 1,
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,39}$"
+      }
+    },
     "request": {
       "type": "object",
       "additionalProperties": false,
