@@ -4,6 +4,8 @@
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
+| 12:20 | "ja 353 3f6d995e, ja 357 2b0b0330" | Drift-ja för 353 bundet till SQL 3f6d995e… (återställningen f0a43ea5…), infört i DRIFT_JA; det gamla ja:t (fd21800b) flyttat till ersatta_godkannanden. 357-delen förs in i #1079. | – |
+| 12:05 | "ja 353 du mergar" | Merge-ja för #1050 (utan sha, därför inget drift-ja). | – |
 | 10:35 | "353, mimo skall få skriva och kontrollprov upp till 1 kr" | Migration 353 behåller MiMo (xiaomi_mimo/mimo-v2.6-pro) i klassen skriva som förut. 335:s kostnadstak för kontrollprov höjs från 0,05 kr till 1,00 kr i värsta fall per arbetsyta och rullande dygn (samma enhet som 335; antalet prov per dygn styrs som förut av `kvitto.startvag_335_per_dygn`, standard 2). Ingen annan familj läggs i skriva. Följd: claude-sonnet-5-5 (0,396 kr), som redan står i skriva, kan få ett kontrollprov när den saknar färskt kvitto och trafik. Värsta fall med dagens skrivvägar: 0,45 kr per dygn genom 335 med två prov (0,54 kr med sex), och högst cirka 1,07 kr per dygn med 273:s kvotomförsök. SQL- och återställningsfilen ändras, så drift-ja:t från 08:22 (Codex-chatten, "1050 Godkänt för merge och drift ja") gäller inte de nya filerna. | Nytt drift-ja för 353 bundet till de nya filernas sha256. |
 | 10:40 | "ja 353, 1050, du mergar" | Merge-ja för #1050: Claude mergar efter GODKÄNN på exakt head och grön CI. Ja:t saknar sha256 och kan därför inte bli en DRIFT_JA-post (drift-ja binds till filernas sha256); 353 driftsätts först på ett ja som nämner de nya filernas sha. | Drift-ja bundet till sha256 (t.ex. "ja 353 3f6d995e"). |
 

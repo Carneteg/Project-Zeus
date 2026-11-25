@@ -13,10 +13,10 @@
   "migrationer": {
     "353": {
       "datum": "2026-11-25",
-      "citat": "1050 Godkänt för merge och drift ja",
-      "kalla": "Tobias i Codex-chatten 2026-11-25. Svar på frågan om merge och drift-ja för PR #1050, bundet till SQL och återställningen nedan. Ordinarie granskning, CI och driftflöde gäller.",
-      "sql_sha256": "fd21800bcfa1edd8694b3b7fd68a3ef7311e7f71d6f56f3d91fc692321b461e1",
-      "rollback_sha256": "5e6aacba512a65e2ce3ab9c3f5f3ce92aeb868ae361b461c023c19917491ef98"
+      "citat": "ja 353 3f6d995e",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-25 cirka 12:20 CET, ordagrant: \"ja 353 3f6d995e, ja 357 2b0b0330\" (och tidigare \"ja 353 du mergar\" samt 10:35 \"353, mimo skall få skriva och kontrollprov upp till 1 kr\"). Svar på Claudes fråga om drift-ja för 353 efter fristående GODKÄNN EFTER RÄTTNING på 364beda5 (M1 kontraktets kostnadstext och L1 AGARBESLUT rättade i 45940868; SQL oförändrad). Kontrollprovstaket 1,00 kr per arbetsyta och rullande dygn; värsta fall cirka 1,07 kr per dygn med 273:s kvotomförsök. Avgränsat till SQL 353 med nedanstående SHA256.",
+      "sql_sha256": "3f6d995e98706abf997c16af2f8dab1d2b08369234b8ec270bac19ffd4399478",
+      "rollback_sha256": "f0a43ea555087b1e83d5490ad8486f31246d1810ebc6c4034a405776698aee5e"
     },
       "337": {
         "datum": "2026-11-22",
@@ -642,6 +642,16 @@
     "evidence": "Tobias bekräftade i Codex-frågan 2026-11-08: ”Miljön är skapad med endast main och utan secrets”. Samtidigt: ”Ja, återställ och testa grenen” för test-267-readback-release, ctpxnbukfwuvicvzbkdr."
   },
   "ersatta_godkannanden": {
+    "353_2026_11_25_fd21800b": {
+      "tidigare_beslut": {
+        "datum": "2026-11-25",
+        "citat": "1050 Godkänt för merge och drift ja",
+        "kalla": "Tobias i Codex-chatten 2026-11-25. Svar på frågan om merge och drift-ja för PR #1050, bundet till SQL och återställningen nedan. Ordinarie granskning, CI och driftflöde gäller.",
+        "sql_sha256": "fd21800bcfa1edd8694b3b7fd68a3ef7311e7f71d6f56f3d91fc692321b461e1",
+        "rollback_sha256": "5e6aacba512a65e2ce3ab9c3f5f3ce92aeb868ae361b461c023c19917491ef98"
+      },
+      "orsak": "Bunden till SQL fd21800bcfa1edd8694b3b7fd68a3ef7311e7f71d6f56f3d91fc692321b461e1 (återställningen 5e6aacba512a65e2ce3ab9c3f5f3ce92aeb868ae361b461c023c19917491ef98). Tobias 2026-11-25 10:35 höjde kontrollprovstaket till 1 kr; SQL och återställning ändrades (3f6d995e98706abf997c16af2f8dab1d2b08369234b8ec270bac19ffd4399478 / f0a43ea555087b1e83d5490ad8486f31246d1810ebc6c4034a405776698aee5e); nytt ja \"ja 353 3f6d995e\"."
+    },
     "279": {
       "datum": "2026-11-10",
       "godkand": true,
