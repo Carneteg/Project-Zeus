@@ -1,5 +1,13 @@
 # Roller och definition av klart
 
+## Ändring 2026-11-25: andras PR:er och grenar
+
+Tobias 2026-11-25, ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md): "det var cursor som gjorde , punkt 3" och "ja rgeln". Bakgrund: 2026-11-25 07:08:43–07:08:48 CET stängde Cursor 13 PR:er från ägarens konto utan kommentar, och samma konto pushade 07:42 CET en main-merge till Claudes gren `claude/routning-skriva-353`.
+
+- Ingen part stänger, öppnar igen, mergar eller pushar till en annan parts PR eller gren (`claude/`, `codex/`, `cursor/` …) utan Tobias ordagranna ja för just den PR:en. Vill en part att något görs med en annans PR skriver den en kommentar på PR:en eller ett ärende till ägaren av grenen. Massåtgärder på PR:er (fler än en PR i samma åtgärd) kräver alltid Tobias ja.
+- Gäller alla parter, också åtgärder som görs från ägarens konto.
+- Kanon i [AGENTS.md](../../AGENTS.md) gäller.
+
 ## Ägarbeslut 2026-11-23: tre parter med reserv och överlämning
 
 Tobias 2026-11-23, ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md): "Du kan skriva ändringen. Bortse från 1019 order utan uppdaterq den istället". Beslutet ersätter ägarbeslutet 2026-11-22 nedan. Bakgrund: när en parts kvot tar slut ska en annan part kunna ta över utan att tråden tappas.

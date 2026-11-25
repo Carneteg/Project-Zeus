@@ -1,5 +1,12 @@
 # Ägarbeslut
 
+## 2026-11-25: andras PR:er och grenar
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| efter 07:42 | "det var cursor som gjorde , punkt 3" (svar på frågan vem som stängde 13 PR:er från ägarens konto 07:08:43–07:08:48 CET utan kommentar; samma konto pushade också en main-merge till `claude/routning-skriva-353` 07:42 CET) | Cursor stängde de 13 PR:erna. Claude analyserade därefter 59 PR:er och stängde 56 med motivering; #1047, #1049, #1050, #1058, #1030, #1031, #1034, #1035, #1036, #1043 och #1056 öppnades igen på Tobias begäran. | – |
+| efter 07:42 | "ja rgeln" (ja till Claudes förslag: "en part stänger eller pushar aldrig till en annan parts PR eller gren utan Tobias ordagranna ja") | Ny kanon 2026-11-25 i `AGENTS.md` och `ROLLER.md`: Ingen part stänger, öppnar igen, mergar eller pushar till en annan parts PR eller gren (claude/, codex/, cursor/ …) utan Tobias ordagranna ja för just den PR:en. Vill en part att något görs med en annans PR skriver den en kommentar på PR:en eller ett ärende till ägaren av grenen. Massåtgärder på PR:er (fler än en PR i samma åtgärd) kräver alltid Tobias ja. | – |
+
 ## 2026-11-24: Cursors kö och Växelns planlås
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
