@@ -1423,9 +1423,9 @@
       "klart": "npm test i projektmall/ är grönt, och ett negativt prov fäller en ändrad fil som inte står i ORDER.md.",
       "beroenden": "Kan börjas nu. #1030 (besöksmätning) ändrar också projektmall/tests/mall.test.js och projektmall/index.html: ta in main efter #1030.",
       "kraver_tobias": "Nej.",
-      "lage": "Byggs: mallprov fäller fil utanför ORDER.md (orderfiler.js).",
+      "lage": "PR #1072 tip 1c6095aa. Exact startad. Merge BK-A efter GODKÄNN+CI.",
       "gren": "cursor/projektmall-orderfiler-ac0d",
-      "pr": null
+      "pr": 1072
     },
     {
       "id": "cursor-vaxel-planklass-familjer-20261125",
