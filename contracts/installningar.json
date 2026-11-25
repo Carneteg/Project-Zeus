@@ -2658,6 +2658,22 @@
       "anmarkning": "48 timmar (1–336): så länge får en utredning vänta på kontrollprov hos Claude (335) innan ärendet går till ägaren med vad som är fel: kontrollprovet för de namngivna modellerna har inte gett något kvitto. Frågan har kategori konto och ber honom pröva kortet under Nycklar eller pausa leverantören."
     },
     {
+      "id": "kritisk.kr_per_dygn",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "kritisk.kr_per_dygn"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "kritisk.kr_per_dygn"
+      },
+      "angra": true,
+      "status": "migration 363",
+      "sites": "att_bygga",
+      "anmarkning": "15 kr (0–100, 0 = av): så mycket får anrop märkta kritiska (planering, omplanering och utredningar, Tobias 2026-11-25) kosta per arbetsyta och rullande dygn, räknat ur zeus_vaxel_log (kritisk = true). När taket är nått skickar arbetaren inte kritisk, och utredningarna väljer inte Opus. Inom det gemensamma månadstaket."
+    },
+    {
       "id": "halsa.fel_antal",
       "omrade": "granskning",
       "kalla": {

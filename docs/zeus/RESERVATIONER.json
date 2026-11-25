@@ -231,6 +231,14 @@
       "pr": null,
       "syfte": "Ägarbeslut Tobias 2026-11-25 (\"ja händelseloggen\", AGARBESLUT): händelser i koden. Tabellen zeus_kodhandelse (RLS: bara ägaren läser; ingen roll skriver direkt), zeus_kodhandelse_registrera (security definer, bara service_role, idempotent på GitHub-händelsens id), larmen (annan parts PR eller gren enligt AGARBESLUT 2026-11-25 (regeln i #1062) med reservens undantag efter 4 timmar; fler än en stängning inom 10 sekunder av samma aktör), vyerna zeus_kodhandelser och zeus_kodhandelse_dygn och zeus_selftest_kodhandelse_361. 351-360 är upptagna eller reserverade i öppna PR:er (358 utanför filen). Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
       "status": "reserverad"
+    },
+    {
+      "nummer": 363,
+      "agare": "claude",
+      "gren": "claude/zeus-kritisk-planering-363",
+      "pr": null,
+      "syfte": "Ägarbeslut Tobias 2026-11-25 cirka 19:45 CET (\"ja enig, kör på detta men glöm inte det andra du skall göra\", AGARBESLUT): planering och beslut går till den starkaste modellen. Byggplanens, omplaneringens och utredningarnas mål märks [KRITISK] (byggplanen också [KLASS:skriva]); anthropic/claude-opus-5-5 som rad i skriva (plats 3) så att 335:s startväg ger den ett skriva-kvitto; zeus_kritisk_kvar och inställningen kritisk.kr_per_dygn (standard 15 kr, 0-100); utredningarnas val föredrar Opus inom utredning.tak_sek och dygnstaket; arbetaren (worker_v1_2.py) skickar kritisk: true bara för de märkta målen inom taket. Växelns kod ändras inte. Kräver 353 i drift och Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json och tests/db/selftest.sh.",
+      "status": "reserverad"
     }
   ],
   "omraden": {

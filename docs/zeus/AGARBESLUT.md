@@ -1,5 +1,11 @@
 # Ägarbeslut
 
+## 2026-11-25: starkaste modellen planerar (migration 363)
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 19:45 | "ja enig, kör på detta men glöm inte det andra du skall göra" | Ja till förslagets punkt 1 "starkaste modellen planerar" (planering och beslut går alltid till den starkaste modellen, Opus eller Fable; de billiga modellerna gör bara utförandet), punkt 2 "arbetsfördelare", punkt 4 "mått på självständighet" och punkt 5 "framförhållning". Bygg-ja för punkt 1 som migration 363: byggplanens, omplaneringens och utredningarnas mål märks `[KRITISK]`, arbetaren skickar `kritisk: true` till Växeln inom dygnstaket `kritisk.kr_per_dygn` (standard 15 kr), Opus får en rad i `skriva` så att den kan få ett skriva-kvitto, och utredningarnas val föredrar Opus inom taken. "Det andra" är punkterna 2, 4 och 5, som byggs separat. Inget drift-ja: det ges senare, bundet till filernas sha256. | Drift-ja för 363 bundet till sha256, och merge av PR:en (C-listan: modellroutning). |
+
 ## 2026-11-25: 357 och 353, nya drift-ja efter rättningar
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |

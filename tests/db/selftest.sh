@@ -322,6 +322,7 @@ m353=""
 m354=""
 m355=""
 m357=""
+m363=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -435,6 +436,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # efterfrågebevis) ersätter två vyer, två funktioner och fyra självtester och ändrar rader; den prövas sist, på en egen
   # driftlik bas i driftens ordning (tests/db/fasgrind_357.sh).
   if [ "$(basename "$f")" = "357_fasgrind_agaren_avgor.sql" ]; then m357="$f"; continue; fi
+  # 363 (kritisk planering) ersätter 353:s val och 335:s självtest (353:s version), 327:s planeringsmål, 250:s
+  # omplaneringsmål, 340:s utredningsmål och fyra följdkällor, som bara finns i kastbara kopior; den prövas sist, på en
+  # egen driftlik bas i driftens ordning (tests/db/kritisk_planering_363.sh).
+  if [ "$(basename "$f")" = "363_kritisk_planering.sql" ]; then m363="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2425,4 +2430,12 @@ elif ! sh "$DIR/fasgrind_357.sh" "$DB"; then echo "prov 357 misslyckades" >&2; f
 # (13 stängningar på 5 sekunder, push till en annan parts gren, reserven), mutationer av RLS, rättigheter och larmen,
 # nattpasset och återställningen, också med händelser kvar (tests/db/kodhandelser_361.sh).
 if ! sh "$DIR/kodhandelser_361.sh" "$DB"; then echo "prov 361 misslyckades" >&2; fail=1; fi
+# 363: planering och beslut går till den starkaste modellen (Tobias 2026-11-25: "ja enig, kör på detta men glöm inte det
+# andra du skall göra"). På en egen driftlik bas i driftens ordning (med 353): driftens källor, före 363 (driftens mål och
+# val ger röda delar), stopp vid okänd källa i var och en av de nio, ACL, skriva, topp, pris, inställningen och en främmande
+# zeus_kritisk_kvar, torrkörningens mönster två gånger, 363 två gånger med självtestet 11/11 och inga nya röda i hela
+# självtestkatalogen, det driftlika provet (databasens mål är kritiska enligt arbetarens regel), mutationer, nattpasset,
+# återställningen, återställningen igen och 363 igen (tests/db/kritisk_planering_363.sh).
+if [ -z "$m363" ]; then echo "363 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/kritisk_planering_363.sh" "$DB"; then echo "prov 363 misslyckades" >&2; fail=1; fi
 exit $fail
