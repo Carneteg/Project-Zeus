@@ -1,0 +1,217 @@
+// Kommandobryggan v3: glesare läsning (Tobias 2026-11-25: "ja glesare läsning", 09-lasrytm.js).
+// Bakgrund: 2026-11-25 08:34–10:00 svarade databasen inte; Disk IO-budgeten tog slut medan en webbläsare med
+// flera flikar läste om Cockpit (~35 källor) var fjärde sekund. Provet kör den byggda sidan i en vm med en
+// låtsasklient och en simulerad klocka, och räknar varje sb.from och sb.rpc. Det prövar att:
+//  - en dold flik inte läser något, och att fliken läser om en gång när den syns igen (bara om läsningen är för gammal),
+//  - en öppen flik läser högst N gånger per simulerade 10 minuter (N motiveras nedan),
+//  - fel (522, nätverksfel, en läsning som hänger) ger exponentiell väntan 60 s → 120 s → … → 10 min,
+//  - samma källa aldrig läses parallellt, och att samma inloggade ägare inte startar om sidan när fliken syns.
+const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
+const html = fs.readFileSync(path.join(__dirname, 'v3/index.html'), 'utf8');
+const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastIndexOf('</script>'))
+  .replace(/^import \{ createClient \} from .*$/m, '');
+const START = Date.parse('2026-11-25T09:00:00Z'), MIN = 60000;
+
+function setup({ rutt = 'cockpit', hidden = false, notis = false } = {}) {
+  let nu = START, tid = 0;
+  const timers = [], anrop = [], lyss = {}, auth = [];
+  const RealDate = Date;
+  class FDate extends RealDate { constructor(...a) { super(...(a.length ? a : [nu])); } static now() { return nu; } }
+  const noder = new Map();
+  const nod = (id) => {
+    if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', className: '', style: {}, dataset: {},
+      addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], closest: () => null,
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {}, getAttribute: () => null, removeAttribute() {},
+      insertAdjacentHTML() {}, appendChild() {}, parentNode: { insertBefore() {} } });
+    return noder.get(id);
+  };
+  // Databasen: 'ok', '522', 'natfel' eller 'hang' (svarar först när provet släpper den).
+  const db = { lage: 'ok', hangande: [] };
+  const basFetch = () => {
+    if (db.lage === 'natfel') return Promise.reject(new TypeError('Failed to fetch'));
+    if (db.lage === 'hang') return new Promise((r) => db.hangande.push(r));
+    return Promise.resolve({ status: db.lage === '522' ? 522 : 200, ok: db.lage === 'ok' });
+  };
+  // Som supabase-js: varje sb.from/sb.rpc går till sb.rest.fetch när frågan väntas in, och fel blir {error}.
+  const kedja = () => {
+    const svar = () => sb.rest.fetch('https://db.test/rest/v1/x').then((r) => (r.status >= 400 ? { data: null, error: { message: String(r.status) }, status: r.status } : { data: [], error: null, status: r.status }),
+      (e) => ({ data: null, error: { message: String(e.message) } }));
+    const p = new Proxy(function () {}, { get(_, k) { if (k === 'then') return (ok, nej) => svar().then(ok, nej); return () => p; }, apply() { return p; } });
+    return p;
+  };
+  const sb = {
+    auth: { getSession: async () => ({ data: { session: { user: { id: 'agare', email: 'agare@test' } } } }), onAuthStateChange(f) { auth.push(f); }, signOut: async () => ({}) },
+    rest: { fetch: basFetch },
+    from: (t) => { anrop.push({ t: nu, k: 'from:' + t }); return kedja(); },
+    rpc: (r) => { anrop.push({ t: nu, k: 'rpc:' + r }); return r === 'is_admin' ? Promise.resolve({ data: true, error: null }) : kedja(); },
+    functions: { invoke: async () => ({ data: null, error: null }) },
+  };
+  const document = { getElementById: nod, addEventListener: (t, f) => { (lyss[t] = lyss[t] || []).push(f); }, hidden, title: '', activeElement: null,
+    body: { setAttribute() {} }, querySelectorAll: () => [], querySelector: () => null, createElement: () => nod('el' + (++tid)) };
+  const satt = (f, ms, upprepa) => { const id = ++tid; timers.push({ id, f, due: nu + (ms || 0), ms: ms || 0, upprepa }); return id; };
+  const ta = (id) => { const i = timers.findIndex((x) => x.id === id); if (i >= 0) timers.splice(i, 1); };
+  const ctx = {
+    document, window: { addEventListener() {}, removeEventListener() {}, scrollY: 0, matchMedia: () => ({ matches: false, addEventListener() {} }) },
+    location: { hash: '#' + rutt, href: 'https://kb.test/v3/#' + rutt },
+    localStorage: { getItem: (k) => (notis && k === 'zeus.v3.notiser' ? '1' : null), setItem() {}, removeItem() {} },
+    Notification: notis ? Object.assign(function () {}, { permission: 'granted' }) : undefined,
+    navigator: {}, setInterval: (f, ms) => satt(f, ms, true), setTimeout: (f, ms) => satt(f, ms, false), clearTimeout: ta, clearInterval: ta,
+    fetch: async () => ({ ok: false, json: async () => ({}) }), crypto: { randomUUID: () => '11111111-2222-4333-8444-555555555555' },
+    URL, Intl, Date: FDate, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity,
+    console: { log() {}, warn() {}, error() {} }, createClient: () => sb,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(kod + ';this.BYGGDA=BYGGDA;this.LASRYTM=LASRYTM;this.VY_SLINGA=VY_SLINGA;', ctx);
+  const flush = async () => { for (let i = 0; i < 40; i++) await new Promise((r) => setImmediate(r)); };
+  // Kör den simulerade klockan ms framåt: varje timer i tidsordning, och väntar in löftena efter varje läsning.
+  const kor = async (ms) => {
+    const slut = nu + ms;
+    for (;;) {
+      timers.sort((a, b) => a.due - b.due);
+      const t = timers[0];
+      if (!t || t.due > slut) break;
+      nu = t.due;
+      if (t.upprepa) t.due += t.ms || 1; else timers.shift();
+      try { t.f(); } catch {}
+      if (!(t.upprepa && t.ms <= 1000)) await flush();
+    }
+    nu = slut; await flush();
+  };
+  const synlighet = async (dold) => { document.hidden = dold; for (const f of lyss.visibilitychange || []) f(); await flush(); };
+  return { ctx, sb, db, anrop, kor, flush, synlighet, auth, nu: () => nu, app: () => nod('app') };
+}
+// En provvy som läser exakt en källa och minns när; ersätter den riktiga vyn för tidsproven.
+function provvy(s, rutt = 'hem') {
+  const tider = [];
+  s.ctx.BYGGDA[rutt] = async () => { tider.push(s.nu()); await s.sb.from('provkalla').select('*'); };
+  return tider;
+}
+const sek = (ms) => Math.round(ms / 1000);
+
+(async () => {
+  // ---- 1. Anrop per öppen flik och 10 minuter, med de riktiga vyerna ----
+  // N: den öppna vyn läses högst var 30:e sekund, alltså högst 20 gånger på 10 minuter, gånger det vyn läser per
+  // gång (Cockpit, den tyngsta, ~35 källor), plus notiskön i bakgrunden högst var 5:e minut (2 läsningar).
+  // För Cockpit blir det högst 20 × 35 + 2 = 702; taket N = 720 (72 per minut) lämnar lite plats för en källa till
+  // men inte för en enda extra omläsning. Före ändringen läste samma flik 525 gånger per minut (var 4:e sekund).
+  const N_COCKPIT = 720;
+  const matt = {};
+  for (const rutt of ['cockpit', 'hem', 'beslut', 'portfolj', 'karta', 'ekonomi', 'zeus']) {
+    const s = setup({ rutt, notis: true });
+    await s.flush(); await s.kor(1000);
+    const forsta = s.anrop.filter((a) => a.k !== 'rpc:is_admin').length;
+    assert(forsta > 0, rutt + ': första läsningen gjordes');
+    const fore = s.anrop.length;
+    await s.kor(10 * MIN);
+    const n = s.anrop.length - fore;
+    matt[rutt] = { perLasning: forsta, tioMin: n, perMin: n / 10 };
+    assert(n <= 20 * forsta + 2, rutt + ': högst 20 omläsningar och 2 bakgrundsläsningar på 10 min (' + n + ' anrop, ' + forsta + ' per läsning)');
+    if (rutt === 'cockpit') {
+      assert(forsta * 20 + 2 <= N_COCKPIT, 'Cockpit läser ' + forsta + ' källor per gång; justera N om den växt');
+      assert(n <= N_COCKPIT, 'Cockpit: högst ' + N_COCKPIT + ' anrop per 10 min, fick ' + n);
+    }
+  }
+
+  // ---- 2. Dold flik läser inget; synlig igen läser en gång, bara om läsningen är för gammal ----
+  {
+    const s = setup({ rutt: 'hem', notis: true });
+    const tider = provvy(s);
+    await s.flush(); await s.kor(1000);
+    assert.equal(tider.length, 1, 'vybytet läser en gång');
+    await s.synlighet(true);
+    const fore = s.anrop.length;
+    await s.kor(10 * MIN);
+    assert.equal(s.anrop.length - fore, 0, 'ingen läsning alls (vy, notiskö) när fliken är dold i 10 min');
+    await s.synlighet(false);
+    assert.equal(tider.length, 2, 'fliken syns igen: vyn läses en gång direkt');
+    assert.equal(s.anrop.filter((a) => a.t === s.nu() && a.k === 'from:zeus_beslutsko').length, 1, 'notiskön (äldre än 5 min) läses en gång');
+    await s.synlighet(true); await s.kor(10000); await s.synlighet(false);
+    assert.equal(tider.length, 2, 'dold i 10 s: ingen omläsning, senaste läsningen är inte äldre än 30 s');
+    await s.kor(25000);
+    assert.equal(tider.length, 3, 'nästa läsning kommer när 30 s gått');
+    // Många visibilitychange i rad (flikbyten) läser inte mer än intervallet tillåter.
+    for (let i = 0; i < 20; i++) { await s.synlighet(true); await s.kor(500); await s.synlighet(false); }
+    assert.equal(tider.length, 3, 'tjugo flikbyten på 10 s ger ingen extra läsning');
+  }
+
+  // ---- 3. Öppen vy: var 30:e sekund, aldrig parallellt ----
+  {
+    const s = setup({ rutt: 'hem' });
+    const tider = provvy(s);
+    await s.flush(); await s.kor(10 * MIN);
+    const glapp = tider.slice(1).map((t, i) => t - tider[i]);
+    assert(glapp.every((g) => g >= s.ctx.LASRYTM.VY_MS), 'minst 30 s mellan läsningarna: ' + glapp.map(sek));
+    assert(tider.length <= 21, 'högst 20 omläsningar på 10 min, fick ' + (tider.length - 1));
+    assert(s.ctx.LASRYTM.VY_MS >= 30000 && s.ctx.LASRYTM.BAKGRUND_MS >= 300000, 'intervallen är minst 30 s och 5 min');
+  }
+
+  // ---- 4. Backoff vid 522 och nätverksfel, och tillbaka till 30 s när databasen svarar ----
+  for (const lage of ['522', 'natfel']) {
+    const s = setup({ rutt: 'hem' });
+    const tider = provvy(s);
+    await s.flush(); await s.kor(1000);
+    s.db.lage = lage;
+    const start = tider.length;
+    await s.kor(40 * MIN);
+    const fel = tider.slice(start - 1);
+    const glapp = fel.slice(1).map((t, i) => sek(t - fel[i]));
+    // Första felläsningen kommer efter 30 s; sedan 60, 120, 240, 480 och därefter högst 600 s (TICK_MS 5 s avrundning).
+    const vant = [30, 60, 120, 240, 480, 600, 600];
+    vant.forEach((v, i) => assert(glapp[i] >= v && glapp[i] <= v + 5, lage + ': väntan ' + i + ' är ' + glapp[i] + ' s, väntat ' + v + ' s'));
+    assert(fel.length - 1 <= 10, lage + ': högst 10 läsningar på 40 min mot en sjuk databas, fick ' + (fel.length - 1));
+    s.db.lage = 'ok';
+    await s.kor(11 * MIN);
+    const n = tider.length;
+    await s.kor(2 * MIN);
+    assert(tider.length - n >= 3, lage + ': efter en lyckad läsning gäller 30 s igen');
+  }
+
+  // ---- 5. En läsning som hänger: ingen parallell läsning, och den räknas som fel när den till slut svarar ----
+  {
+    const s = setup({ rutt: 'hem' });
+    const tider = provvy(s);
+    await s.flush(); await s.kor(1000);
+    s.db.lage = 'hang';
+    await s.kor(5 * MIN);
+    assert.equal(tider.length, 2, 'medan läsningen hänger startar ingen ny läsning av samma vy');
+    assert.equal(s.db.hangande.length, 1, 'exakt en begäran väntar');
+    s.db.lage = 'ok';
+    s.db.hangande.shift()({ status: 200, ok: true });
+    await s.flush();
+    const slapptes = s.nu();
+    await s.kor(59000);
+    assert.equal(tider.length, 2, 'svaret tog över 20 s: räknas som fel, nästa läsning väntar 60 s');
+    await s.kor(6000);
+    assert.equal(tider.length, 3, 'och kommer efter 60 s');
+    assert(tider[2] - slapptes >= 60000);
+  }
+
+  // ---- 6. Samma ägare: SIGNED_IN när en flik blir synlig startar inte om sidan ----
+  {
+    const s = setup({ rutt: 'hem' });
+    const tider = provvy(s);
+    await s.flush(); await s.kor(1000);
+    const admin = () => s.anrop.filter((a) => a.k === 'rpc:is_admin').length;
+    assert.equal(admin(), 1);
+    for (const f of s.auth) f('SIGNED_IN', { user: { id: 'agare' } });
+    await s.flush();
+    assert.equal(admin(), 1, 'samma ägare: ingen ny åtkomstkontroll');
+    assert.equal(tider.length, 1, 'samma ägare: vyn läses inte om');
+    for (const f of s.auth) f('SIGNED_IN', { user: { id: 'annan' } });
+    await s.flush();
+    assert.equal(admin(), 2, 'en annan inloggning startar om och kontrollerar åtkomsten');
+  }
+
+  // ---- 7. Bakgrundsläsningen (notiskön) högst var 5:e minut och bara när fliken syns ----
+  {
+    const s = setup({ rutt: 'hem', notis: true });
+    provvy(s);
+    await s.flush(); await s.kor(1000);
+    const ko = () => s.anrop.filter((a) => a.k === 'from:zeus_beslutsko').length;
+    const fore = ko();
+    await s.kor(30 * MIN);
+    assert(ko() - fore <= 6 && ko() - fore >= 5, 'notiskön läses högst var 5:e minut: ' + (ko() - fore) + ' gånger på 30 min');
+  }
+
+  console.log('test-v3-glesare-lasning: ok', JSON.stringify(matt));
+})().catch((e) => { console.error(e); process.exit(1); });

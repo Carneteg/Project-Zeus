@@ -121,7 +121,7 @@ function arkHuvud(d){
   +'<p class="dampad" id="arkSokInfo" aria-live="polite"></p></section>';
 }
 // Listorna skrivs bara om när innehållet har ändrats, så att en utfälld post inte fälls ihop
-// vid omritningen var 20:e sekund, och sökrutan behåller fokus medan ägaren skriver.
+// vid omritningen var 30:e sekund, och sökrutan behåller fokus medan ägaren skriver.
 function arkRita(){
  const vy=$('vy'),l=arkListor(arkData);
  if(vy.querySelector?.('#arkListor')){
