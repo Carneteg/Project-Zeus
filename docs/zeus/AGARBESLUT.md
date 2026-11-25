@@ -1,5 +1,13 @@
 # Ägarbeslut
 
+## 2026-11-24: Cursors kö och Växelns planlås
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 21:20 | "Publicera växeln" (punkt 5 i svaret på Claudes lista, där punkt 5 var Växelns lås per planeringsuppdrag) | Publiceringsja för Växeln från main efter att planlåset (`vaxel-planlas-familj-20261124`) är granskat och mergat. Ja:t gäller den publiceringen, inget annat. | Merge av planlåset (C-listan), om han inte säger "NNN du mergar". |
+| 22:03 och 22:18 | "cursor verkar inte ha något att göra", "cursor inget att göra verkar det som" | Claude köar två Växeln-uppdrag till Cursor i `RESERVATIONER.json` (kanonen: minst två uppdrag i kö per part). | – |
+| 22:40 | "varken codex eller cursor säger sig ha en backlogg eller något nytt bygguppdrag, du måste sköta detta bättre så att de inte står och väntar på dig" | Claude för en kort kö per part i `docs/zeus/KO.md` (#1057), som parterna läser först. Kön fylls på efter varje merge. | – |
+
 ## 2026-11-24: drift-ja för 355
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
@@ -30,10 +38,6 @@
 |---|---|---|---|
 | 11:30 | "Jag tycker ett problem är att dina begränsningar slår in i tokes och då måste codex ta över, hur löser vi detta? Vi har även cursor i detta" | Bakgrund: arbetet ska inte hänga på en enskild parts kvot. Claudes förslag i samma chatt, som Tobias svarade på: överlämningsfil per uppdrag i repot; ordinarie och reserv per område (databas Claude/Codex, Växeln och projektmallen Cursor/Claude, molnet och planering Codex/Cursor) där reserven tar över efter 4 timmar utan push; mindre uppdrag; Cursor som reserv för Codex. | – |
 | 11:40 | "Du kan göra ändringen, den låter klok" och "Du kan skriva ändringen. Bortse från 1019 order utan uppdaterq den istället" | Claude skriver ändringen trots #1019 och uppdaterar kanon: Claude, Codex och Cursor är aktiva; varje område har ordinarie och reserv; reserven tar över efter 4 timmar utan push; överlämningsfil per uppdrag i `docs/zeus/overlamning/`; små uppdrag. Codex äger fortsatt planering och reservationsfil. Kimi och Gemini är inte parter. | Merge av denna PR (`AGENTS.md`, `ROLLER.md` och `AGARBESLUT.md` står på C-listan) |
-
-## 2026-11-24: Merge och drift-ja för 351 och 357
-
-Tobias svarade ordagrant ”Ja, båda migrationerna” på frågan om merge efter grön obligatorisk CI och drift-ja för 351 i #1035 och 357 i #1043, bundet till de SQL- och återställningshashar som visas i respektive PR. De två posterna och fullständiga hashvärden står i [DRIFT_JA.json](../../supabase/migrations/DRIFT_JA.json). Installerad version verifieras efter driftflödet.
 
 ## 2026-11-24: Kommandobryggans flikar, modellerna och Mingle
 

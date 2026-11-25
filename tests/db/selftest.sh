@@ -319,7 +319,7 @@ m349=""
 m350=""
 m352=""
 m355=""
-m357=""
+m359=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -422,8 +422,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 355 (självtesternas fixturer oberoende av driftens platstak) ersätter 044:s grind och 343:s självtest och körs i drift
   # före 352; den prövas sist, på en egen driftlik bas i driftens ordning utan 352 (tests/db/sjalvtest_platstak_355.sh).
   if [ "$(basename "$f")" = "355_sjalvtest_platstak.sql" ]; then m355="$f"; continue; fi
-  # 357 kräver 333 och 338 och provas tillsammans med dem i l_stadning_333.sh.
-  if [ "$(basename "$f")" = "357_byggplan_jsonblock.sql" ]; then m357="$f"; continue; fi
+  # 359 kräver 333 och 338 och provas tillsammans med dem i l_stadning_333.sh.
+  if [ "$(basename "$f")" = "359_byggplan_jsonblock.sql" ]; then m359="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2278,7 +2278,7 @@ elif ! sh "$DIR/projektanalys_grind_319.sh" "$DB" "$m319"; then echo "prov proje
 # (tests/db/l_stadning_333.sh).
 if [ -z "$m333" ] || [ -z "$m303" ] || [ -z "$m319" ] || [ -z "$m325" ] || [ -z "$m326" ] || [ -z "$m328" ]; then
   echo "333, 303, 319, 325, 326 eller 328 saknas i kedjan" >&2; fail=1
-elif [ -z "$m357" ]; then echo "357 saknas i kedjan" >&2; fail=1
+elif [ -z "$m359" ]; then echo "359 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/l_stadning_333.sh" "$DB" "$m303" "$m319" "$m325" "$m326" "$m328"; then echo "prov 333 misslyckades" >&2; fail=1; fi
 exit $fail ) >"$PAR/328.log" 2>&1 &
 parallella="$parallella 328:$!"

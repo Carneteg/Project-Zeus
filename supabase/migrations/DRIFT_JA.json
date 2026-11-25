@@ -11,20 +11,6 @@
     "kalla": "Tobias svar i planeringsdialogen i Claude Code 2026-11-11 på frågan hur ändringar ska godkännas. Alternativets hela text: \"Ditt beslut från 5 november gäller fullt ut: allt som inte står på listan över sådant som alltid kräver dig införs utan fråga, även efter den här planen.\" Gäller bara lågrisk (BK-A) enligt docs/zeus/ROLLER.md och docs/zeus/DRIFT.md: byggaren för då in posten under migrationer. C-listan, destruktiv SQL och kritisk kvalitetsrisk kräver Tobias eget ja per migration, som förut."
   },
   "migrationer": {
-    "351": {
-      "datum": "2026-11-24",
-      "citat": "Ja, båda migrationerna",
-      "kalla": "Tobias i Codex-chatten 2026-11-24, som svar på frågan om merge efter grön obligatorisk CI och drift-ja för 351 i PR #1035 och 357 i PR #1043, bundet till de två filhasharna i respektive PR. Denna post gäller 351 i PR #1035.",
-      "sql_sha256": "85878977ba7c68cef3e7719d00200c686ec77dbaec8268bf0494985e04317961",
-      "rollback_sha256": "ebe830498a55dfbb6e0f857f921bd855d317efa00a0a5a3018752fb1b7aefabe"
-    },
-    "357": {
-      "datum": "2026-11-24",
-      "citat": "Ja, båda migrationerna",
-      "kalla": "Tobias i Codex-chatten 2026-11-24, som svar på frågan om merge efter grön obligatorisk CI och drift-ja för 351 i PR #1035 och 357 i PR #1043, bundet till de två filhasharna i respektive PR. Denna post gäller 357 i PR #1043.",
-      "sql_sha256": "91855831e0295086c6aad2b22be431f45fdd2435d5c245d95e215d143d0ff452",
-      "rollback_sha256": "8132257202c80aa2f8f204d013fff7b5998d344cddaa164f0a7d84af83c12d77"
-    },
       "337": {
         "datum": "2026-11-22",
         "citat": "337 drift ja",

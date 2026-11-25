@@ -83,7 +83,6 @@ class UnderlagResponseBounds(unittest.TestCase):
              patch.object(provision, 'run_one', return_value={'status': 'tom_ko'}), \
              patch.object(provision, 'run_underlag_one', side_effect=[
                  {'status': 'blockerad', 'felklass': 'for_stort_svar'}, {'status': 'tom_ko'}]), \
-             patch.object(provision, 'reconcile_production_url', return_value='tom_ko'), \
              contextlib.redirect_stdout(output):
             self.assertEqual(provision.main(), 0)
         rows = [json.loads(row) for row in output.getvalue().splitlines()]

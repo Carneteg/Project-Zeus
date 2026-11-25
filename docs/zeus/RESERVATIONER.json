@@ -33,20 +33,12 @@
   ],
   "migrationer": [
     {
-      "nummer": 357,
+      "nummer": 359,
       "agare": "codex",
       "gren": "codex/byggplan-jsonblock",
       "pr": 1043,
       "syfte": "K2/K4: ta emot byggplanens JSON och ange exakt svarsformat. Anmälda filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, tests/db/l_stadning_333.sh, scripts/isolerat_prov.py, tests/test_migration_327.py, tests/test_migration_350.py och den äldre nattproben.",
       "status": "oppen"
-    },
-    {
-      "nummer": 351,
-      "agare": "codex",
-      "gren": "codex/url-egen-repovag",
-      "pr": null,
-      "syfte": "K4: återkommande Vercel-kontroll och URL-kvitto för färdigprovisionerade egna repor. Delad fil: supabase/migrations/STATUS.json.",
-      "status": "reserverad"
     },
     {
       "nummer": 346,
@@ -1115,7 +1107,7 @@
       "byggare": "codex",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "cursor",
-      "lage": "PR #1043. Migration 357 och isolerat prov. Exakt granskning, CI, drift-ja och efterprov på verkligt uppdrag återstår.",
+      "lage": "PR #1043. Migration 359 och isolerat prov. Exakt granskning, CI, drift-ja och efterprov på verkligt uppdrag återstår.",
       "gren": "codex/byggplan-jsonblock",
       "pr": 1043
     },
@@ -1187,7 +1179,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1038. ÄNDRA åtgärdad (överlämnings-SHA + sandlåde-UUID i vad). Omgranskas på ny tip. Claude mergar efter GODKÄNN+CI (C-lista).",
+      "lage": "Mergad #1038 (8e778632). Idéer tål trasig rad + sandlådefilter på main (C-lista sites-admin).",
       "gren": "cursor/ideer-tal-fel-26e9",
       "pr": 1038
     },
@@ -1203,14 +1195,56 @@
       "pr": null
     },
     {
+      "id": "vaxel-planlas-familj-20261124",
+      "vad": "Växeln: en begäran kan begränsa kandidaterna till modellfamiljer med godtagna planer (t.ex. fältet las_familjer eller kraver_godtagen_plan). Planeringsuppdrag (byggplan) väljer då bara bland dem; finns ingen sådan kandidat ger Växeln ett tydligt fel och faller aldrig tillbaka tyst. Bakgrund: Elpriskollens båda planeringsförsök gick till mistral-small (0 av 7 godtagna planer); bara Sonnet har lämnat godtagna planer. Se PR #1049, avsnittet Begränsning. Läs först hur planeringsuppdragen når Växeln. Det nya fältet läggs in i båda request-scheman (supabase/functions/vaxel/schemas/request.schema.json och contracts/vaxel/request.schema.json) och i core.ts, annars avvisar validateRequest anropet (additionalProperties: false). Prov: Deno-tester för valet, felvägen och att andra klasser är opåverkade.",
+      "kedjesteg": "K4",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "claude",
+      "lage": "Köad 2026-11-24 av Claude (se AGARBESLUT 2026-11-24, Cursors kö och Växelns planlås). supabase/functions/vaxel/ är C-lista: Tobias mergar efter GODKÄNN och grön CI, om han inte säger \"NNN du mergar\". Tobias publiceringsja (\"Publicera växeln\") gäller just detta planlås: Claude publicerar Växeln från main efter merge.",
+      "gren": "cursor/vaxel-planlas-familj",
+      "pr": null
+    },
+    {
+      "id": "vaxel-strukturerat-svar-20261124",
+      "vad": "Växeln: klasser som kräver strukturerade svar (t.ex. byggplanens JSON-block) loggar ett svar utan rätt form som misslyckat för den modellen i stället för klart, så att felspärren i migration 353 (PR #1050, ännu inte i drift) hoppar över modellen nästa gång. Kostnaden bokförs som vanligt. Bakgrund: MiMo går in i skriva med migration 353 (PR #1050) utan belägg för strukturerade svar. Prov: Deno-tester för giltigt/ogiltigt svar och loggraden.",
+      "kedjesteg": "K4",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "claude",
+      "lage": "Köad 2026-11-24 av Claude, efter vaxel-planlas-familj-20261124. supabase/functions/vaxel/ är C-lista: Tobias mergar efter GODKÄNN och grön CI, om han inte säger \"NNN du mergar\". Publicering kräver ett nytt ja från Tobias.",
+      "gren": "cursor/vaxel-strukturerat-svar",
+      "pr": null
+    },
+    {
       "id": "cursor-kvitto-1024-mergad-20261123",
       "vad": "Bokför Mergad #1024 i RESERVATIONER efter Tobias merge.",
       "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "PR #1037. Anmält: docs/zeus/RESERVATIONER.json. Väntar Exact GODKÄNN + grön CI.",
+      "lage": "Mergad #1037 (a5201076). #1024 bokförd Mergad på main.",
       "gren": "cursor/zeus-kvitto-1024-mergad-092a",
       "pr": 1037
+    },
+    {
+      "id": "cursor-kvitto-1037-1038-mergad-20261124",
+      "vad": "Bokför Mergad #1037 och #1038 i RESERVATIONER efter merge.",
+      "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "lage": "Mergad #1045 (e1b720bd). #1037/#1038 bokförda Mergad på main.",
+      "gren": "cursor/zeus-kvitto-1037-1038-mergad-092a",
+      "pr": 1045
+    },
+    {
+      "id": "cursor-kvitto-1045-mergad-20261125",
+      "vad": "Bokför Mergad #1045 i RESERVATIONER efter Claude merge.",
+      "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "lage": "PR #1060. Anmält: docs/zeus/RESERVATIONER.json. Väntar Exact GODKÄNN + grön CI.",
+      "gren": "cursor/zeus-kvitto-1045-mergad-092a",
+      "pr": 1060
     }
   ]
 }
