@@ -1,14 +1,13 @@
 -- Läs efter nattkörningen. En rad med godkand = true är ett verifierat kvitto.
--- Utgå från senaste natten även om den saknar order, och från senaste bygget
--- även om det saknar preview, så att ett äldre kvitto aldrig kan ge grönt.
-with natt as (
-  select n.natt, n.project_id, n.startad_at, n.order_id
-  from public.zeus_rokprov n
-  where n.project_id = public.zeus_rokprov_projekt()
-  order by n.natt desc
-  limit 1
+-- Använd samma förfallna UTC-natt som hälsoregeln, även om raden saknas.
+with idag as (
+  select (now() at time zone 'UTC')::date as datum
+), malnatt as (
+  select case when now() >= public.zeus_rokprov_sluttid(datum)
+              then datum else datum - 1 end as natt
+  from idag
 )
-select n.natt, n.order_id, b.commit_sha, p.id as preview_id, p.status, p.klar_at,
+select m.natt, n.order_id, b.commit_sha, p.id as preview_id, p.status, p.klar_at,
        coalesce(
          b.steg = 'publicerad'
          and p.status = 'verifierad'
@@ -18,7 +17,8 @@ select n.natt, n.order_id, b.commit_sha, p.id as preview_id, p.status, p.klar_at
          and p.bevis ->> 'url' = p.url,
          false
        ) as godkand
-from natt n
+from malnatt m
+left join public.zeus_rokprov n on n.natt = m.natt and n.project_id = public.zeus_rokprov_projekt()
 left join public.zeus_byggorder o on o.id = n.order_id and o.project_id = n.project_id
 left join public.agent_tasks t on t.id = o.task_id and t.projekt_id = n.project_id
 left join lateral (
