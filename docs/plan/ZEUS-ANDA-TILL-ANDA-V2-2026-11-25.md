@@ -24,24 +24,24 @@ Den här delen ersätter tidigare planer där de säger emot varandra. Den ändr
 Zeus driver projekten. Assistenterna (Claude, Codex, Cursor) lagar Zeus när Zeus fastnar, och bygger aldrig projektens kod för hand. Framsteg mäts i hur långt piloterna har kommit i kedjan, inte i antal migrationer.
 
 ## Mandatet (Tobias svar under "Underlag", läst så här)
-- **Zeus beslutar själv allt som går att ångra:** merge och publicering i projektens repon (även importerade), första publiceringen, migrationer med provad återställning, och radering av data. Radering görs alltid med säkerhetskopia först, så att den går att ångra. *Det sista är Claudes tolkning av "går att ångra inklusive radering", som Tobias kan ändra.*
-- **Kvar hos Tobias:** pengar utöver budget, konton, nycklar och hemligheter, avtal och juridik, riktning, och ändringar av själva mandatet, budgettaken och nödstoppet.
-- Mandatet förs in i `docs/zeus/AUTONOMI.md` som en ny klass. Filen står på C-listan, så Tobias mergar just den PR:en. Det är hans enda procedurbeslut i planen.
+- **Zeus beslutar själv det som går att ångra, och bara det som räknas upp här:** merge och publicering i projektens repon (även importerade), första publiceringen, migrationer med provad återställning som inte tar bort eller skriver över data, radering av data och Zeus egna ändringar som går att ångra (egna migrationer på samma villkor, och publicering av Växeln när den föregående versionen finns kvar). Radering görs alltid med säkerhetskopia först och provad återläsning, så att den går att ångra, och gäller inte personuppgifter. En migration som tar bort eller skriver över data följer villkoren för radering, annars är den BK-C. *Säkerhetskopian och att Zeus egna ändringar ingår är Claudes läsning av "går att ångra inklusive radering", som Tobias kan ändra.* Hela texten står i `docs/zeus/AUTONOMI.md`, avsnittet "Ändring 2026-11-25".
+- **Kvar hos Tobias:** pengar utöver budget, konton, nycklar och hemligheter, avtal och juridik, riktning, radering av personuppgifter, och ändringar av själva mandatet, budgettaken, nödstoppet, skyddet mot loopar och larmet om takten. BK-B kategori 2–8 och C-listan går före mandatet.
+- Mandatet förs in i `docs/zeus/AUTONOMI.md` som ett nytt avsnitt, som flyttar dessa beslut till BK-A. Någon ny klass införs inte. Filen står på C-listan, så Tobias mergar just den PR:en. Utöver den har planen ett procedurbeslut till: "publicera Växeln" i fas 0.
 
 ## Fas 0: töm kön (pågår, klart 26/11)
 - Merge och drift: #1093 (358), #1049 (356), #1068, #1076, #1084, Cursors mergeklara PR:er och kvittona.
 - 363 (starkaste modellen planerar) och 364 (arbetsfördelare och mått) byggs nu av två byggare.
-- Växeln publiceras när #1076 och #1084 är inne. Det kräver Tobias "publicera Växeln" tills mandat-PR:en är mergad.
+- Växeln publiceras när #1076 och #1084 är inne. Det kräver Tobias "publicera Växeln" tills mekanismen för publicering av Växeln (föregående version sparad, återställning provad) finns och mandat-PR:en är mergad.
 
 ## Fas 1: mandat och arbetssätt (1–2 dagar, tar bort väntan)
 | # | Åtgärd | Filer | Vem |
 |---|---|---|---|
-| 1.1 | Ny klass "går att ångra" i AUTONOMI, med listan ovan | `docs/zeus/AUTONOMI.md`, `AGENTS.md` | Claude skriver, Tobias mergar |
-| 1.2 | Drift-ja per klass: en migration med återställning som CI har provat godkänns av klassaren. Sha binds automatiskt av driftflödet | `scripts/zeus_drift_godkand.py`, `docs/zeus/DRIFT.md` | Claude |
+| 1.1 | Nytt avsnitt "går att ångra" i AUTONOMI, med listan ovan (flyttar besluten till BK-A) | `docs/zeus/AUTONOMI.md`, `AGENTS.md` | Claude skriver, Tobias mergar |
+| 1.2 | Drift-ja per klass: en migration med återställning som CI har provat, och som inte tar bort eller skriver över data, godkänns av klassaren. En migration som tar bort eller skriver över data följer 1.6, annars är den BK-C. Sha binds automatiskt av driftflödet | `scripts/zeus_drift_godkand.py`, `docs/zeus/DRIFT.md` | Claude |
 | 1.3 | En fil per post i stället för tre delade filer: `docs/zeus/uppdrag/<id>.json`, `docs/zeus/agarbeslut/<datum>-<namn>.md`, `supabase/migrations/drift_ja/<nr>.json`, `status/<nr>.json`. Samlade vyer byggs i CI | `scripts/reservationer.py`, `scripts/zeus_drift_godkand.py`, proven som läser filerna | Claude |
 | 1.4 | Granskningen gäller PR:ens egen diff (patch-id), inte head. Merge-kö i GitHub. Kvittot committas av driftflödet utan egen PR. Databasjobbet körs bara när `supabase/` eller `tests/db/` ändras, och hela kedjan körs varje natt | `.github/workflows/kontrakt.yml`, `zeus-drift-godkand.yml`, `scripts/ci_databas_behovs.py` | Claude, Codex granskar |
 | 1.5 | Ett beslutspaket per dygn till Tobias på fliken "Väntar på dig", i stället för frågor i chatten | `sites-admin/v3/src/js/41c-vantar.js` | Cursor |
-| 1.6 | Radering med säkerhetskopia först: mekanismen byggs i en egen PR. Tills den är mergad är radering av data BK-C | en ny migration med återställning och prov | Claude |
+| 1.6 | Radering med säkerhetskopia först och provad återläsning, med angiven plats och sparperiod för kopian (Claudes förslag: 30 dagar). Inte personuppgifter, inte hela projekt eller repon. Mekanismen byggs i en egen PR. Tills den är mergad är radering av data BK-C | en ny migration med återställning och prov | Claude |
 
 Mål: Tobias får högst 3 frågor per vecka, alla om pengar, konton eller riktning.
 

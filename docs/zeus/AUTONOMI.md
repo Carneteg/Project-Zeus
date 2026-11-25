@@ -19,20 +19,23 @@ Svaret är en del av [planen Zeus ända till ända, version 2](../plan/ZEUS-ANDA
 Tobias ord står i [AGARBESLUT.md](AGARBESLUT.md). Det här avsnittet gäller före de äldre styckena nedan där de säger
 emot varandra. De stycken som ändras är markerade med "Ändrat 2026-11-25" och en hänvisning hit.
 
+### Vad "går att ångra" betyder
+
+Ett beslut går att ångra när läget före beslutet kan återställas helt, utan att någon data går förlorad och utan att
+något redan har nått andra människor eller kostat pengar som inte kommer tillbaka.
+
 ### Vad Zeus får besluta själv
 
-Zeus, och den part som driftsätter åt Zeus, får utan Tobias ja i det enskilda ärendet:
+Mandatet är bara det som räknas upp i punkterna 1–5. Zeus, och den assistent som driftsätter åt Zeus enligt
+[ROLLER.md](ROLLER.md), får utan Tobias ja i det enskilda ärendet:
 1. merga och publicera i projektens egna repon, även i importerade repon (till exempel Mingle och Polymorphic);
 2. göra den första publiceringen av ett projekt;
 3. driftsätta en migration som har en återställning som CI har provat, även när driftflödets klassare inte
-   godkänner migrationen som lågrisk;
-4. radera data, men bara efter en säkerhetskopia som gör raderingen möjlig att ångra;
-5. göra ändringar i Zeus själv som går att ångra: driftsätta Zeus egna migrationer med en återställning som CI har
-   provat, och publicera Växeln när den föregående versionen finns kvar att återställa till.
-
-*Claudes tolkning, som Tobias kan ändra: att radering kräver en säkerhetskopia först är Claudes läsning av "går att
-ångra inklusive radering av data". En radering utan säkerhetskopia går inte att ångra och omfattas därför inte av
-mandatet, utan är fortfarande BK-C.*
+   godkänner migrationen som lågrisk. En migration som tar bort eller skriver över data, framåt eller när den
+   återställs, räknas bara in om den följer punkt 4. Annars är den BK-C som förut;
+4. radera data på de villkor som står under "Radering" nedan;
+5. göra ändringar i Zeus själv som går att ångra: driftsätta Zeus egna migrationer på samma villkor som i punkt 3,
+   och publicera Växeln när den föregående versionen finns kvar att återställa till.
 
 *Claudes läsning, som Tobias kan ändra (han mergar själv den här ändringen): Tobias valde bland alternativ där det
 första löd "Zeus mergar och driftsätter själv i projektens egna repon och allt i Zeus som går att återställa", och
@@ -40,14 +43,42 @@ svarade "Allt som går att ångra inklusive radering av data och första publice
 projektens repon och data och Zeus egna ändringar som går att ångra (punkt 5).* Merge av Zeus egen kod i det här repot
 följer fortfarande "Merge som BK-A" och C-listan nedan; filerna på C-listan mergar Tobias som förut.
 
+### Vad som går före punkterna 1–5
+
+Listan "Kvar hos Tobias" nedan, BK-B kategori 2–8 och C-listan går alltid före punkterna 1–5. Två exempel:
+- En första publicering som innehåller personuppgifter, betalning eller utskick kräver fortfarande Tobias ja för de
+  delarna (BK-B kategori 2, 3 och 6). Zeus får publicera resten.
+- En egen migration i Zeus som ändrar budget, nödstopp, skyddet mot loopar eller larmet om takten omfattas inte av
+  punkt 5, varken vid merge eller vid drift.
+
+### Radering
+
+*Claudes tolkning, som Tobias kan ändra: att radering kräver en säkerhetskopia först är Claudes läsning av "går att
+ångra inklusive radering av data". En radering utan säkerhetskopia går inte att ångra och omfattas därför inte av
+mandatet, utan är fortfarande BK-C.*
+
+Zeus får radera data bara när:
+- en säkerhetskopia av just det som raderas har tagits först, och återläsningen från kopian är provad;
+- det står i loggen var kopian sparas, utanför det som raderas, och hur länge. *Claudes förslag, som Tobias kan
+  ändra: kopian sparas i 30 dagar;*
+- det som raderas är data i ett projekt eller i Zeus, inte ett helt projekt, ett helt repo eller ett helt konto hos
+  en leverantör.
+
+Personuppgifter omfattas inte. En radering som någon har begärt enligt dataskyddsförordningen ska inte ligga kvar i
+en kopia, och den hanteras av Tobias. All radering av personuppgifter beslutar Tobias.
+
 ### Villkor som alltid gäller
 
 Varje beslut enligt det här avsnittet kräver att:
-- en fristående granskare har godkänt exakt den version som mergas, publiceras eller driftsätts;
-- den obligatoriska CI:n är grön på samma version;
+- en fristående granskare har godkänt exakt den version som mergas, publiceras eller driftsätts. Granskaren kommer
+  från en annan modellfamilj än byggaren, eller är en fristående underagent enligt kanon i
+  [AGENTS.md](../../AGENTS.md);
+- den obligatoriska CI:n är grön på samma version. Ett repo som saknar CI uppfyller inte villkoret;
 - beslutet loggas så att det går att ångra: i `zeus_sjalvandring` där en verkställare finns, annars med vad, varför
   och hur det ångras på PR:en eller i driftkvittot;
-- kostnaden ryms i budgeten.
+- kostnaden ryms i projektets budget och i Zeus tak. I drift är det gemensamma månadstaket 5 000 kr
+  (`budget.manadstak_totalt_sek`). Pilotgränsen på 2 500 kr i månaden för Zeus modellkostnad gäller när den är införd;
+  den är ännu inte införd, och den är inte samma sak som ramen på 2 500 kr för Codex-ordrarna #603 och #610 längre ned.
 
 Saknas ett villkor gäller den äldre klassen för beslutet.
 
@@ -57,19 +88,22 @@ Saknas ett villkor gäller den äldre klassen för beslutet.
 - konton, nycklar och hemligheter;
 - avtal och juridik;
 - riktningen för portföljen;
+- radering av personuppgifter;
 - ändringar av mandatet självt, av budgettaken, nödstoppet, skyddet mot loopar och larmet om takten;
 - den här filen, `docs/zeus/AUTONOMI.md`, som står kvar på C-listan.
 
 ### Vad som ändras i de äldre styckena
 
-Ändras:
-- **BK-B, kategori 1** (första offentliga publicering): blir Zeus eget beslut med villkoren ovan.
+Ändras, när respektive mekanism är mergad (se "När mandatet börjar gälla"):
+- **BK-B, kategori 1** (första offentliga publicering): Zeus beslutar själv om den första publiceringen, med
+  villkoren ovan.
 - **BK-A, "merge och drift av ändringar som inte är destruktiva"**: utvidgas med merge och publicering i projektens
-  egna repon, även importerade, och med drift av en migration med provad återställning.
-- **BK-C, destruktiv SQL**, och samma punkt i **C-listan**: radering av data efter en säkerhetskopia som gör den
-  möjlig att ångra blir Zeus eget beslut. Annan destruktiv SQL står kvar som BK-C.
-- **Säkerhetsräckena, "Vid tvekan"**: den första publiceringen är inte längre undantagen från Zeus egna beslut,
-  trots att den rör andra människor.
+  egna repon, även importerade, och med drift av en migration med provad återställning som inte tar bort eller
+  skriver över data.
+- **BK-C, destruktiv SQL**, och samma punkt i **C-listan**: radering av data på villkoren under "Radering" blir Zeus
+  eget beslut. Annan destruktiv SQL står kvar som BK-C.
+- **Säkerhetsräckena, "Vid tvekan"**: Zeus beslutar själv om den första publiceringen, trots att den rör andra
+  människor.
 - **Beslutskön** och **Övergången**: drift-ja och destruktiv SQL kräver inte längre Tobias i de fall som avsnittet
   ovan räknar upp.
 - I tabellen "Dagens grindar och vart de går": raderna "Första publicering" och "Destruktiv SQL (SQL-villkoret)".
@@ -124,7 +158,7 @@ Allt internt, inom de tak som gäller:
 - planer, faserna Idé → Validering → Bygge, budget inom totaltaket (sedan 252 finns inga tak per order, plan eller
   körning), modellval, tid, dela en order och kör igen;
 - merge och drift av ändringar som inte är destruktiva, med villkoren nedan. **Ändrat 2026-11-25:** dit hör också merge
-  och publicering i projektens egna repon, även importerade, och drift av en migration med provad återställning (se avsnittet "Ändring 2026-11-25: Zeus beslutar själv det som går att ångra" överst);
+  och publicering i projektens egna repon, även importerade, och drift av en migration med provad återställning som inte tar bort eller skriver över data (när mekanismen är mergad, se "När mandatet börjar gälla" i avsnittet "Ändring 2026-11-25: Zeus beslutar själv det som går att ångra" överst);
 - SQL i drift som inte är destruktiv, och flaggor och inställningar, utom de som hör till BK-C (totaltaket,
   nödstoppet, skyddsreglerna F36, ägarspärrarna, skyddet mot loopar (eskaleringstrappan, `bygge.zeus_samma_fel_max`)
   och larmet om takten (`zeus.takt_larm_sek_per_timme`));
@@ -161,8 +195,8 @@ För BK-C och C-listan krävs samma granskning på exakt head och Tobias mergebe
   försvaga dem;
 - Zeus instruktioner och styrdokument: `docs/cloud/KONTEXT.md`, `AGENTS.md`, `docs/ZEUS-UPPDRAG.md`,
   `docs/zeus/UPPDRAG.md` och `docs/BESLUTSKO.md`;
-- destruktiv SQL. **Ändrat 2026-11-25:** radering av data efter en säkerhetskopia som gör den möjlig att ångra är inte
-  längre BK-C (se avsnittet "Ändring 2026-11-25: Zeus beslutar själv det som går att ångra" överst).
+- destruktiv SQL. **Ändrat 2026-11-25:** radering av data på villkoren under "Radering" är inte längre BK-C
+  (när mekanismen är mergad, se "När mandatet börjar gälla" i avsnittet "Ändring 2026-11-25: Zeus beslutar själv det som går att ångra" överst). Tills dess är radering BK-C.
 
 `zeus.takt_larm_sek_per_timme` finns från migration 252; `bygge.zeus_samma_fel_max` är en planerad inställning (235).
 Tills den finns gäller samma sak för de spärrar som finns i dag:
@@ -176,7 +210,7 @@ sedan 252: försöket har inget kostnadstak, och `bygge.order_max_sek` avgör ba
 
 Tobias ja krävs första gången per projekt och kategori. Kategorierna:
 1. första offentliga publicering, till exempel `ship/` eller en projektsajt. **Ändrat 2026-11-25:** Zeus beslutar själv
-   om den första publiceringen (se avsnittet "Ändring 2026-11-25: Zeus beslutar själv det som går att ångra" överst);
+   om den första publiceringen (när mekanismen är mergad, se "När mandatet börjar gälla" i avsnittet "Ändring 2026-11-25: Zeus beslutar själv det som går att ångra" överst). Delar som hör till kategori 2–8 kräver fortfarande Tobias ja;
 2. första mejl eller meddelande till en ny mottagare eller domän;
 3. första gången pengar tas emot från andra: pris, betallänk eller betalning från kund;
 4. första annons;
@@ -195,7 +229,7 @@ ny kategori ger en ny BK-B-fråga.
   (punkt 3, "Inte destruktiv", under "Driftsättning av mergade migrationer", och "Bindande SQL-villkor"). Undantag:
   prov som rullas tillbaka, och ändrat värde på en inställningsrad som loggas i `zeus_sjalvandring` med det gamla
   värdet och kan ångras. Undantaget för inställningar gäller inte inställningarna i BK-C. **Ändrat 2026-11-25:** också
-  radering av data efter en säkerhetskopia som gör den möjlig att ångra är undantagen (se avsnittet "Ändring 2026-11-25: Zeus beslutar själv det som går att ångra" överst);
+  radering av data på villkoren under "Radering" är undantagen (när mekanismen är mergad, se "När mandatet börjar gälla" i avsnittet "Ändring 2026-11-25: Zeus beslutar själv det som går att ångra" överst). Tills dess är radering BK-C;
 - pengar som lämnar Tobias konto: utbetalningar, återbetalningar, överföringar och bokföring;
 - att ändra eller stänga av skyddet mot loopar (eskaleringstrappan, `bygge.zeus_samma_fel_max`) eller larmet om takten (`zeus.takt_larm_sek_per_timme`), och att återinföra ett tak per order, plan eller körning (borttagna i 252);
 - juridik utöver avtal och villkor;
@@ -308,7 +342,8 @@ Beslutskön får bara frågor i BK-B och BK-C. En BK-A-fråga i kön räknas som
 "Zeus beslutade", och beslutet loggas i stället.
 
 "Tystnad är aldrig ett ja" gäller för frågor i BK-B och BK-C. Ett BK-A-beslut väntar inte på något svar. Inte heller annat arbete väntar på ett svar från Tobias (2026-11-19): det som inte kräver hans beslut fortsätter enligt planen, och hans beslut krävs fortfarande för drift-ja, C-listans merge, pengar och mandat. **Ändrat 2026-11-25:** drift-ja
-krävs inte för en migration med en återställning som CI har provat (se avsnittet "Ändring 2026-11-25: Zeus beslutar själv det som går att ångra" överst).
+krävs inte för en migration med en återställning som CI har provat och som inte tar bort eller skriver över data
+(när mekanismen är mergad, se "När mandatet börjar gälla" i avsnittet "Ändring 2026-11-25: Zeus beslutar själv det som går att ångra" överst).
 
 ## Säkerhetsräcken som finns kvar
 
@@ -321,8 +356,8 @@ krävs inte för en migration med en återställning som CI har provat (se avsni
 - **Projektets egna regler** gäller där de är strängare, till exempel ett mandat av typen förslag eller att en
   arbetsyta aldrig får publicera automatiskt.
 - **Vid tvekan** väljs den strängare klassen. Det som rör andra människor, pengar som lämnar Tobias konto eller
-  rättigheter är aldrig BK-A. **Ändrat 2026-11-25:** undantaget är den första publiceringen av ett projekt, som Zeus
-  beslutar själv (se avsnittet "Ändring 2026-11-25: Zeus beslutar själv det som går att ångra" överst).
+  rättigheter är aldrig BK-A. **Ändrat 2026-11-25:** Zeus beslutar själv om den första publiceringen av ett projekt,
+  trots att den rör andra människor (när mekanismen är mergad, se "När mandatet börjar gälla" i avsnittet "Ändring 2026-11-25: Zeus beslutar själv det som går att ångra" överst).
 - **Den här regeln** ändras bara av Tobias. Zeus får inte själv flytta något från BK-B eller BK-C till BK-A.
 
 ## Dagens grindar och vart de går
@@ -356,12 +391,12 @@ senare fas utan ett migrationsnummer än.
 | Fördelaren i skuggläge (`fordelning.lage`) | 180 | BK-A | fas 3 (inte numrerad) |
 | Skyddsreglerna F36 frågar om första gången | 203 | BK-B | 233 (planerad) |
 | Första utskicket (Tobias granskar målgrupp och tre första mejl) | 077 | BK-B | 233 (planerad) |
-| Första publicering | 081, 143 | BK-A (ändrat 2026-11-25, se överst) | 233 (planerad) och publiceringen efter merge i planen 2026-11-25, fas 3 |
+| Första publicering | 081, 143 | BK-A när mekanismen är mergad (ändrat 2026-11-25, se överst); delar i BK-B 2–8 kräver Tobias | 233 (planerad) och publiceringen efter merge i planen 2026-11-25, fas 3 |
 | Första pris, betallänk eller betalning från kund | 083, 089 | BK-B | 233 (planerad) |
 | Första annons | – | BK-B | 233 (planerad) |
 | Första avtal, villkor, personuppgifter eller kontakt med en enskild person | – | BK-B | 233 (planerad) |
 | Nycklar och konton (nyckelsidan, Vault) | 034 | BK-C | ingen ändring |
-| Destruktiv SQL (SQL-villkoret) | ZEUS-UPPDRAG | BK-C; radering efter säkerhetskopia är BK-A (ändrat 2026-11-25, se överst) | egen PR för radering med säkerhetskopia (inte planerad än) |
+| Destruktiv SQL (SQL-villkoret) | ZEUS-UPPDRAG | BK-C; radering på villkoren under "Radering" blir BK-A när mekanismen är mergad (ändrat 2026-11-25, se överst) | planens åtgärd 1.6, egen PR för radering med säkerhetskopia |
 | Utbetalningar, överföringar och bokföring | 083, PLAN (Bokföringsunderlag) | BK-C | ingen ändring |
 | Nödstopp | – | BK-C | ingen ändring |
 | Totaltaket för projekten (`budget.manadstak_totalt_sek`) | 146, 177, 255 | BK-C | ingen ändring |
@@ -379,4 +414,6 @@ Migration 059 ändras inte i fas 0. Fas 0 ändrar bara dokument. Triggrarna i 05
   passposten i `docs/SAMARBETE.md` och på PR:en. Frågan i beslutskön stängs med motiveringen "Zeus beslutade".
 - Under övergången gäller BK-B och BK-C fullt ut. En fråga som rör en fil i C-listan, destruktiv SQL, nycklar,
   konton, pengar ut från Tobias konto, nödstoppet eller totaltaket verkställs aldrig utan en människa. **Ändrat
-  2026-11-25:** radering av data efter en säkerhetskopia som gör den möjlig att ångra verkställs av Zeus (se avsnittet "Ändring 2026-11-25: Zeus beslutar själv det som går att ångra" överst).
+  2026-11-25:** radering av data på villkoren under "Radering" verkställs av Zeus först när mekanismen är mergad (planens
+  åtgärd 1.6, se "När mandatet börjar gälla" i avsnittet "Ändring 2026-11-25: Zeus beslutar själv det som går att
+  ångra" överst). Tills dess är radering BK-C och verkställs aldrig utan en människa.
