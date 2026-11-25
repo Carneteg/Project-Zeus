@@ -1418,13 +1418,13 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "status": "köad",
+      "status": "pågår",
       "skrivomrade": "projektmall/tests/**, projektmall/ORDER.md",
       "klart": "npm test i projektmall/ är grönt, och ett negativt prov fäller en ändrad fil som inte står i ORDER.md.",
       "beroenden": "Kan börjas nu. #1030 (besöksmätning) ändrar också projektmall/tests/mall.test.js och projektmall/index.html: ta in main efter #1030.",
       "kraver_tobias": "Nej.",
-      "lage": "Köad 2026-11-25 av Claude på Tobias påpekande samma dag (se AGARBESLUT 2026-11-25 och docs/zeus/KO.md). Ta uppdraget genom att skriva överlämningsfilen docs/zeus/overlamning/<id>.md och öppna PR från grenen.",
-      "gren": "cursor/projektmall-orderfiler",
+      "lage": "Byggs: mallprov fäller fil utanför ORDER.md (orderfiler.js).",
+      "gren": "cursor/projektmall-orderfiler-ac0d",
       "pr": null
     },
     {
