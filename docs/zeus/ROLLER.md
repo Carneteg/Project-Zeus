@@ -6,6 +6,7 @@ Tobias 2026-11-25, ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md): "det var cursor
 
 - Ingen part stänger, öppnar igen, mergar eller pushar till en annan parts PR eller gren (`claude/`, `codex/`, `cursor/` …) utan Tobias ordagranna ja för just den PR:en. Vill en part att något görs med en annans PR skriver den en kommentar på PR:en eller ett ärende till ägaren av grenen. Massåtgärder på PR:er (fler än en PR i samma åtgärd) kräver alltid Tobias ja.
 - Gäller alla parter, också åtgärder som görs från ägarens konto.
+- Undantag: reservens övertagande enligt kanon 2026-11-23 punkt 3 gäller fortfarande. Reserven får pusha till ordinarie partens gren efter 4 timmar utan push, men bara för det reserverade uppdraget och med bytet infört i uppdragsraden. Reserven stänger, öppnar igen eller mergar aldrig en annan parts PR.
 - Kanon i [AGENTS.md](../../AGENTS.md) gäller.
 
 ## Ägarbeslut 2026-11-23: tre parter med reserv och överlämning
