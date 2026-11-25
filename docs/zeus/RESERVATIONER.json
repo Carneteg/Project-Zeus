@@ -199,6 +199,14 @@
       "pr": null,
       "syfte": "Rött i drift (R1-undantag): självtesternas fixturer oberoende av driftens platstak. Med 7 av 8 platser upptagna nekades fixturerna i 350:s, 330:s och 317:s självtester, och 352:s installationsvakt stoppade 352. 355 släpper igenom ett självtests egna fixturer över taket (bara inuti zeus_selftest_*, aldrig i självtesterna av taket), märker dem i transaktionen och prövar dem igen vid commit; riktiga projekt prövas som förut. Rättar också 343:s självtest del 9 (rött 00:00-00:20 UTC). Körs före 352. Delad fil: supabase/migrations/STATUS.json.",
       "status": "reserverad"
+    },
+    {
+      "nummer": 361,
+      "agare": "claude",
+      "gren": "claude/kodhandelser",
+      "pr": null,
+      "syfte": "Ägarbeslut Tobias 2026-11-25 (\"ja händelseloggen\", AGARBESLUT): händelser i koden. Tabellen zeus_kodhandelse (RLS: bara ägaren läser; ingen roll skriver direkt), zeus_kodhandelse_registrera (security definer, bara service_role, idempotent på GitHub-händelsens id), larmen (annan parts PR eller gren enligt kanon 2026-11-25 med reservens undantag efter 4 timmar; fler än en stängning inom 10 sekunder av samma aktör), vyerna zeus_kodhandelser och zeus_kodhandelse_dygn och zeus_selftest_kodhandelse_361. 351-360 är upptagna eller reserverade i öppna PR:er (358 utanför filen). Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -1237,6 +1245,17 @@
       "lage": "PR #1060. Anmält: docs/zeus/RESERVATIONER.json. Väntar Exact GODKÄNN + grön CI.",
       "gren": "cursor/zeus-kvitto-1045-mergad-092a",
       "pr": 1060
+    },
+    {
+      "id": "kodhandelser-20261125",
+      "vad": "Händelser i koden (Tobias 2026-11-25: \"ja händelseloggen\"): migration 361 (tabell, registrering, larm, vyer, självtest, återställning, tests/db/kodhandelser_361.sh), workflowen .github/workflows/zeus-kodhandelser.yml och zeus-kodhandelser-push.yml med scripts/kodhandelser.py (befintliga SUPABASE_SERVICE_ROLE_KEY i miljön zeus-cloud), och fliken Händelser i koden i Kommandobryggan v3. Anmält utanför Claudes område: sites-admin/v3/src/js/62-kodhandelser.js, sites-admin/v3/src/js/10-rutter.js, sites-admin/v3/src/css/02-komponenter.css, sites-admin/v3/index.html, sites-admin/v3/PARITET.json, sites-admin/test-v3-kodhandelser.cjs, .github/workflows/kontrakt.yml, contracts/views/zeus_kodhandelser.row.schema.json, contracts/views/zeus_kodhandelse_dygn.row.schema.json, contracts/sites-access.json, supabase/rollback/361_kodhandelser.sql, tests/test_kodhandelser.py. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, tests/test_contracts.py.",
+      "kedjesteg": "undantag (styrning efter händelse i repot 2026-11-25; ägarbeslut)",
+      "byggare": "claude",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "codex",
+      "lage": "Byggd på claude/kodhandelser, ingen PR än. C-lista (workflows med hemlighet, sites-admin, contracts, migration): Tobias mergar efter GODKÄNN och grön CI. 361 kräver Tobias drift-ja bundet till filens sha256; ingen post i DRIFT_JA.json. Överlämning: docs/zeus/overlamning/kodhandelser-20261125.md.",
+      "gren": "claude/kodhandelser",
+      "pr": null
     }
   ]
 }

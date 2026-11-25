@@ -164,6 +164,7 @@ table.tabell th{text-align:left;font-size:12px;color:var(--dampad);font-weight:6
 table.tabell td{padding:11px 8px;border-top:1px solid var(--kant)}
 table.tabell td.num,table.tabell th.num{text-align:right;font-family:var(--mono)}
 table.tabell tr.summa td{border-top:2px solid var(--text);font-weight:600}
+table.tabell tr.kh-larm td{background:var(--fel-bg);color:var(--fel)}
 .projektkort{display:flex;flex-direction:column;gap:12px;background:var(--yta);border:1px solid var(--kant);border-radius:var(--radie);padding:18px;color:var(--text);text-decoration:none}
 .projektkort .namn{font-size:17px;font-weight:600}
 .projektkort .tal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid var(--kant);padding-top:12px;font-size:12px;color:var(--dampad)}
@@ -1669,6 +1670,7 @@ const RUTTER=[
  {id:'zeus',niva:'zeus',etikett:'Läge och drift',beskrivning:'Körstatus, nödstopp, felkö, köragenter och scheman. Bara Zeus egen hälsa.'},
  {id:'zeus/vaxeln',niva:'zeus',etikett:'Växeln och leverantörer',beskrivning:'Nycklar, modellval, routning och priser.'},
  {id:'zeus/utveckling',niva:'zeus',etikett:'Utveckling av Zeus',beskrivning:'Bygglogg, förslag, rådet och Zeus egna uppdrag.'},
+ {id:'zeus/kodhandelser',niva:'zeus',etikett:'Händelser i koden',beskrivning:'Öppnade, stängda, mergade och pushade PR:er och grenar, vem som gjorde det, larm när en part rör en annan parts arbete och en dygnssummering.'},
  {id:'zeus/roadmap',niva:'zeus',etikett:'Roadmap och audit',beskrivning:'Vad som är byggt, pågår och planeras i Zeus, och om det fungerar. Varje rad visar sitt bevis.'},
  {id:'zeus/installningar',niva:'zeus',etikett:'Inställningar',beskrivning:'Hela inställningsregistret och ändringsloggen.'},
  {id:'zeus/sa-funkar',niva:'zeus',etikett:'Så funkar Zeus',beskrivning:'Hur Zeus går från idé till försäljning.'}
@@ -1805,7 +1807,7 @@ function vyTillstandFolj(t,n,mitt){
 // Byggda vyer ritas av sin egen funktion; övriga visar paritetslistan. Den öppna vyn läses om
 // var 20:e sekund när fliken syns, och direkt när fliken blir synlig igen (Cockpit A), så att kön och
 // siffrorna inte blir gamla. Datans ålder visas i vyerna (36-sanning.js); äldre än 60 s är "Inaktuellt".
-const BYGGDA={hem:()=>vyHem(),karta:()=>vyKarta(),cockpit:()=>vyCockpit(),zeus:()=>vyZeusDrift(),'zeus/vaxeln':()=>vyZeusVaxeln(),'zeus/utveckling':()=>vyZeusUtveckling(),'zeus/installningar':()=>vyZeusInstallningar(),'zeus/sa-funkar':()=>vySaFunkar(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi(),ideer:()=>vyIdeer(),'zeus/roadmap':()=>vyRoadmap('zeus',null),'projekt/roadmap':(projekt)=>vyRoadmap('projekt',projekt||valtProjekt),'projekt/styrning':(projekt)=>vyStyrning(projekt||valtProjekt),'projekt/arbetsrum':(projekt)=>vyArbetsrum(projekt||valtProjekt),portfolj:()=>vyPortfolj(),byggkarta:()=>vyByggkarta(),arkiv:()=>vyArkiv(),kunder:()=>vyKunder(),fraga:()=>vyFraga(),'projekt/drift':(projekt)=>vyProjektDrift(projekt||valtProjekt),'projekt/underhuven':(projekt)=>vyProjektUnderhuven(projekt||valtProjekt)};
+const BYGGDA={hem:()=>vyHem(),karta:()=>vyKarta(),cockpit:()=>vyCockpit(),zeus:()=>vyZeusDrift(),'zeus/vaxeln':()=>vyZeusVaxeln(),'zeus/utveckling':()=>vyZeusUtveckling(),'zeus/kodhandelser':()=>vyKodhandelser(),'zeus/installningar':()=>vyZeusInstallningar(),'zeus/sa-funkar':()=>vySaFunkar(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi(),ideer:()=>vyIdeer(),'zeus/roadmap':()=>vyRoadmap('zeus',null),'projekt/roadmap':(projekt)=>vyRoadmap('projekt',projekt||valtProjekt),'projekt/styrning':(projekt)=>vyStyrning(projekt||valtProjekt),'projekt/arbetsrum':(projekt)=>vyArbetsrum(projekt||valtProjekt),portfolj:()=>vyPortfolj(),byggkarta:()=>vyByggkarta(),arkiv:()=>vyArkiv(),kunder:()=>vyKunder(),fraga:()=>vyFraga(),'projekt/drift':(projekt)=>vyProjektDrift(projekt||valtProjekt),'projekt/underhuven':(projekt)=>vyProjektUnderhuven(projekt||valtProjekt)};
 let aktuellRutt=null;
 async function ritaAktuell(rutt,projekt){aktuellRutt=rutt;if(BYGGDA[rutt.id])await BYGGDA[rutt.id](projekt);else await ritaVy(rutt);}
 // Omritning av den öppna vyn. Anropas av intervallet, när fliken blir synlig och av testet (tvingad omritning).
@@ -12290,6 +12292,94 @@ document.addEventListener('click',e=>{
  const id=knapp.getAttribute('data-fk-installning');
  const mal=id?[...vy.querySelectorAll('[data-inst]')].find(r=>r.dataset.inst===id):$('instLogg');
  if(mal){if(id)mal.open=true;mal.scrollIntoView?.({block:'start',behavior:'instant'});const fokus=mal.querySelector?.('summary,h2');if(fokus){if(fokus.tagName!=='SUMMARY')fokus.setAttribute('tabindex','-1');fokus.focus();}}
+});
+// ---------- v3: Zeus · systemet → Händelser i koden ----------
+// Tobias 2026-11-25: "ja händelseloggen". En rad per händelse i GitHub (migration 361): en PR öppnad, stängd, öppnad
+// igen, mergad eller uppdaterad, och en push till en gren, med tid i svensk tid, vems grenen är och vem som gjorde
+// det. Larmen räknas i databasen (kanon 2026-11-25) och visas röda överst. Bara ägarens session läser; inga nycklar.
+// Varje rad prövas mot sitt kontrakt innan den visas.
+const KH_MAX=500,KH_DYGN=7;
+const KH_V3={rad:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_kodhandelser.row.v1.json","title":"Vy zeus_kodhandelser: händelser i koden (361)","description":"Bara läsning, bara ägaren (RLS på zeus_kodhandelse, vyn är security invoker). En rad per GitHub-händelse: en PR öppnad, stängd, öppnad igen, mergad eller uppdaterad med nya commits, eller en push till en gren. gren_part är vems grenen är (uppdragsraden i RESERVATIONER.json, annars prefixet); aktor_part är parten som gjorde det när den går att avgöra, annars null. larm: annan_parts_pr, annan_parts_gren och massstangning (kanon 2026-11-25).","type":"object","required":["id","github_id","tid","repo","pr","handelse","aktor","aktor_part","via_app","gren","gren_part","gren_kalla","gren_reserv","head_sha","larm","mottagen_at"],"additionalProperties":false,"properties":{"id":{"type":"integer","minimum":1},"github_id":{"type":"string","pattern":"^(pr|push):[0-9]{1,20}$"},"tid":{"type":"string","minLength":10},"repo":{"type":"string","pattern":"^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$"},"pr":{"type":["integer","null"],"minimum":1},"handelse":{"enum":["oppnad","stangd","oppnad_igen","mergad","pushad","uppdaterad"]},"aktor":{"type":"string","minLength":1,"maxLength":100},"aktor_part":{"enum":["claude","codex","cursor","kimi",null]},"via_app":{"type":["string","null"],"pattern":"^[a-z0-9][a-z0-9-]{0,99}$"},"gren":{"type":["string","null"],"minLength":1,"maxLength":255},"gren_part":{"enum":["claude","codex","cursor","kimi",null]},"gren_kalla":{"enum":["uppdrag","prefix","ingen"]},"gren_reserv":{"enum":["claude","codex","cursor","kimi",null]},"head_sha":{"type":["string","null"],"pattern":"^[0-9a-f]{40}$"},"larm":{"type":"array","uniqueItems":true,"items":{"enum":["annan_parts_pr","annan_parts_gren","massstangning"]}},"mottagen_at":{"type":"string","minLength":10}}},dygn:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_kodhandelse_dygn.row.v1.json","title":"Vy zeus_kodhandelse_dygn: händelser i koden per dygn (361)","description":"Bara läsning, bara ägaren (RLS på zeus_kodhandelse, vyn är security invoker). Ett dygn i svensk tid (Europe/Stockholm) per rad: antal händelser per typ, antal rader med larm och per larm, och vem som gjorde det (av_okand: parten gick inte att avgöra).","type":"object","required":["dag","handelser","oppnade","stangda","oppnade_igen","mergade","pushar","uppdaterade","larm","larm_annan_parts_pr","larm_annan_parts_gren","larm_massstangning","av_claude","av_codex","av_cursor","av_kimi","av_okand"],"additionalProperties":false,"properties":{"dag":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"handelser":{"type":"integer","minimum":0},"oppnade":{"type":"integer","minimum":0},"stangda":{"type":"integer","minimum":0},"oppnade_igen":{"type":"integer","minimum":0},"mergade":{"type":"integer","minimum":0},"pushar":{"type":"integer","minimum":0},"uppdaterade":{"type":"integer","minimum":0},"larm":{"type":"integer","minimum":0},"larm_annan_parts_pr":{"type":"integer","minimum":0},"larm_annan_parts_gren":{"type":"integer","minimum":0},"larm_massstangning":{"type":"integer","minimum":0},"av_claude":{"type":"integer","minimum":0},"av_codex":{"type":"integer","minimum":0},"av_cursor":{"type":"integer","minimum":0},"av_kimi":{"type":"integer","minimum":0},"av_okand":{"type":"integer","minimum":0}}}};
+const KH_HANDELSE={oppnad:'Öppnad',stangd:'Stängd',oppnad_igen:'Öppnad igen',mergad:'Mergad',pushad:'Pushad',uppdaterad:'Nya commits i PR:en'};
+const KH_PART={claude:'Claude',codex:'Codex',cursor:'Cursor',kimi:'Kimi'};
+const KH_LARM={annan_parts_pr:'Stängde eller öppnade igen en annan parts PR',annan_parts_gren:'Pushade till en annan parts gren',massstangning:'Fler än en PR stängd inom 10 sekunder av samma aktör'};
+const KH_KALLA={uppdrag:'uppdragsraden',prefix:'grenprefixet'};
+let khData=null,khFilter={part:'alla',typ:'alla'},khNummer=0;
+// Svensk tid (CET/CEST), med sekunder: massstängningen avgörs på sekunder.
+const KH_TIDFORMAT=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+function khTid(t){const d=new Date(t);return Number.isNaN(d.getTime())?'–':KH_TIDFORMAT.format(d);}
+async function khLas(){
+ const [rader,dygn]=await Promise.allSettled([
+  lasVy('zeus_kodhandelser',KH_V3.rad,q=>q.order('tid',{ascending:false}).order('id',{ascending:false}).limit(KH_MAX)),
+  lasVy('zeus_kodhandelse_dygn',KH_V3.dygn,q=>q.order('dag',{ascending:false}).limit(KH_DYGN))]);
+ return {rader:rader.status==='fulfilled'?rader.value:null,dygn:dygn.status==='fulfilled'?dygn.value:null};
+}
+// Filter per part (gjorde det eller äger grenen; okänd = parten som gjorde det gick inte att avgöra) och per typ.
+function khFiltrera(rader,f){
+ return rader.filter(r=>(f.part==='alla'||(f.part==='okand'?r.aktor_part===null:r.aktor_part===f.part||r.gren_part===f.part))
+  &&(f.typ==='alla'||r.handelse===f.typ));
+}
+function khVem(r){
+ const part=r.aktor_part?KH_PART[r.aktor_part]:'okänd part';
+ return esc(r.aktor)+(r.via_app?' <span class="dampad">via '+esc(r.via_app)+'</span>':'')+' <span class="chip'+(r.aktor_part?'':' hog')+'">'+esc(part)+'</span>';
+}
+function khVems(r){
+ if(!r.gren_part)return '<span class="dampad">ingen part</span>';
+ return '<span class="chip">'+esc(KH_PART[r.gren_part])+'</span> <span class="dampad">enligt '+esc(KH_KALLA[r.gren_kalla]||r.gren_kalla)+(r.gren_reserv?', reserv '+esc(KH_PART[r.gren_reserv]):'')+'</span>';
+}
+function khPr(r){
+ if(r.pr===null)return '<span class="dampad">–</span>';
+ return '<a href="https://github.com/'+esc(r.repo)+'/pull/'+esc(String(r.pr))+'" rel="noopener" target="_blank">#'+esc(String(r.pr))+'</a>';
+}
+function khRad(r){
+ return '<tr data-kh-rad="'+esc(String(r.id))+'"'+(r.larm.length?' class="kh-larm"':'')+'><td class="num">'+esc(khTid(r.tid))+'</td><td>'+esc(KH_HANDELSE[r.handelse])+'</td><td>'+khPr(r)
+  +'</td><td><code>'+esc(r.gren||'–')+'</code></td><td>'+khVems(r)+'</td><td>'+khVem(r)+'</td><td>'
+  +(r.larm.length?r.larm.map(l=>'<span class="chip fel">'+esc(KH_LARM[l])+'</span>').join(' '):'<span class="dampad">–</span>')+'</td></tr>';
+}
+function khTabell(rader,etikett){
+ return '<div class="tabell-rull" tabindex="0" role="region" aria-label="'+esc(etikett)+'"><table class="tabell"><thead><tr><th class="num">Tid (svensk tid)</th><th>Händelse</th><th>PR</th><th>Gren</th><th>Vems gren</th><th>Vem gjorde det</th><th>Larm</th></tr></thead><tbody>'
+  +rader.map(khRad).join('')+'</tbody></table></div>';
+}
+function khFilterHtml(rader){
+ const knapp=(nyckel,varde,text)=>'<button type="button" data-kh-'+nyckel+'="'+esc(varde)+'" aria-pressed="'+(khFilter[nyckel]===varde)+'">'+esc(text)+'</button>';
+ const n=(f)=>khFiltrera(rader,{...khFilter,...f}).length;
+ return '<div class="filter" role="group" aria-label="Part">'+[['alla','Alla parter'],...Object.entries(KH_PART),['okand','Okänd part']].map(([v,t])=>knapp('part',v,t+' · '+n({part:v}))).join('')+'</div>'
+  +'<div class="filter" role="group" aria-label="Typ">'+[['alla','Alla typer'],...Object.entries(KH_HANDELSE)].map(([v,t])=>knapp('typ',v,t+' · '+n({typ:v}))).join('')+'</div>';
+}
+function khDygnHtml(dygn){
+ if(dygn===null)return '<section class="kort" id="khDygn"><h2>Dygnssummering</h2><p class="dampad" role="alert">Dygnssummeringen kunde inte läsas.</p></section>';
+ if(!dygn.length)return '<section class="kort" id="khDygn"><h2>Dygnssummering</h2><p class="dampad">Inga händelser än.</p></section>';
+ const td=v=>'<td class="num">'+esc(String(v))+'</td>';
+ return '<section class="kort" id="khDygn"><h2>Dygnssummering</h2><p class="dampad">De senaste '+KH_DYGN+' dygnen med händelser, i svensk tid.</p>'
+  +'<div class="tabell-rull" tabindex="0" role="region" aria-label="Dygnssummering"><table class="tabell"><thead><tr><th>Dygn</th><th class="num">Händelser</th><th class="num">Öppnade</th><th class="num">Stängda</th><th class="num">Öppnade igen</th><th class="num">Mergade</th><th class="num">Pushar</th><th class="num">Nya commits i PR</th><th class="num">Larm</th><th class="num">Claude</th><th class="num">Codex</th><th class="num">Cursor</th><th class="num">Okänd part</th></tr></thead><tbody>'
+  +dygn.map(d=>'<tr'+(d.larm?' class="kh-larm"':'')+'><td>'+esc(d.dag)+'</td>'+td(d.handelser)+td(d.oppnade)+td(d.stangda)+td(d.oppnade_igen)+td(d.mergade)+td(d.pushar)+td(d.uppdaterade)
+   +'<td class="num">'+(d.larm?'<span class="chip fel">'+esc(String(d.larm))+'</span>':'0')+'</td>'+td(d.av_claude)+td(d.av_codex)+td(d.av_cursor)+td(d.av_okand+d.av_kimi)+'</tr>').join('')
+  +'</tbody></table></div></section>';
+}
+function khHtml(d){
+ if(!d||d.rader===null)return '<section class="kort" id="khHandelser"><h2>Händelser i koden</h2><p class="dampad" role="alert">Händelserna kunde inte läsas. Inget visas som om det vore rätt.</p></section>'+khDygnHtml(d?.dygn??null);
+ const valda=khFiltrera(d.rader,khFilter),larm=valda.filter(r=>r.larm.length),ovriga=valda.filter(r=>!r.larm.length);
+ let h='<section class="kort" id="khLarm"><h2>Larm</h2>';
+ h+=larm.length?'<div class="fas-kill" role="alert"><p><b>'+larm.length+(larm.length===1?' händelse':' händelser')+' med larm.</b> En part har rört en annan parts PR eller gren, eller fler än en PR stängdes inom några sekunder (kanon 2026-11-25).</p>'+khTabell(larm,'Händelser med larm')+'</div>'
+  :'<p class="dampad">Inga larm bland de visade händelserna.</p>';
+ h+='</section>';
+ h+='<section class="kort" id="khHandelser"><h2>Alla händelser</h2><p class="dampad">Vems grenen är avgörs av uppdragsraden i RESERVATIONER.json och annars av grenprefixet, aldrig av GitHub-kontot. Okänd part: händelsen gjordes från ett konto utan app eller commit som visar vilken part det var.'
+  +(d.rader.length>=KH_MAX?' Visar de senaste '+KH_MAX+' händelserna.':'')+'</p>'+khFilterHtml(d.rader)
+  +(ovriga.length?khTabell(ovriga,'Händelser utan larm'):'<p class="dampad">Inga händelser utan larm med de valda filtren.</p>')+'</section>';
+ return h+khDygnHtml(d.dygn);
+}
+function khRita(){if($('vy')&&khData)$('vy').innerHTML=khHtml(khData);}
+async function vyKodhandelser(){
+ const mitt=++khNummer;
+ const d=await khLas();
+ if(mitt!==khNummer)return;
+ khData=d;khRita();
+}
+document.addEventListener('click',e=>{
+ const b=e.target?.closest?.('[data-kh-part],[data-kh-typ]');if(!b)return;
+ if(b.dataset.khPart!==undefined)khFilter={...khFilter,part:b.dataset.khPart};
+ else khFilter={...khFilter,typ:b.dataset.khTyp};
+ khRita();
 });
 // ---------- v3: start ----------
 starta();
