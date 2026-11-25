@@ -1247,7 +1247,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1076 rematch efter #1046. Exact+CI. Claude mergar; separat publiceringsja. Cursor mergar inte.",
+      "lage": "PR #1076 rematch efter #1050. Exact+CI. Claude mergar; separat publiceringsja. Cursor mergar inte.",
       "gren": "cursor/vaxel-strukturerat-svar-e4c9",
       "pr": 1076,
       "status": "pågår",
