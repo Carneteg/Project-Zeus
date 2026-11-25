@@ -7,7 +7,7 @@
 //    supabase/migrations/STATUS.json, så ett kvitto som flyttar en migration till i_drift måste också
 //    uppdatera kartan.
 //  - Väntar på dig, pågår, runt hörnet, cellerna och senast hänt läses ur databasen varje gång vyn
-//    ritas (och var 20:e sekund medan vyn är öppen). En källa som inte kan läsas visas som okänd.
+//    ritas (och var 30:e sekund medan vyn är öppen). En källa som inte kan läsas visas som okänd.
 //  - Byggordrarna och planerna läses direkt (zeus_byggorder, zeus_byggplaner; ägaren får läsa båda): en del i
 //    byggplanen visar vilken modell som bygger och granskar, och Senaste bygge och granskning visar senaste
 //    ordern i den godkända planen, inte en stoppad order ur en ersatt plan (56a-karta-lage.js).

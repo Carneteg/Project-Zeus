@@ -1,0 +1,18 @@
+name: Zeus kodhändelser push
+
+# 361 (Tobias 2026-11-25: "ja händelseloggen"): varje push till en gren startar den här körningen, som inte gör
+# något och inte har några rättigheter eller hemligheter. Den finns bara för att zeus-kodhandelser.yml (workflow_run,
+# från main) ska kunna registrera pushen med uppgifterna i GitHubs händelse. Inget här läses som data.
+on:
+  push:
+    branches: ['**']
+
+permissions: {}
+
+jobs:
+  fanga:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - name: Pushen registreras av Zeus kodhändelser
+        run: 'true'

@@ -10,7 +10,7 @@
 // eller köragentens puls (agent_workers.last_seen_at för den agent som tagit uppdraget). Molnets köragent
 // nollställer sin puls efter varje körning (172), så i molnet är det stegen och anropen som är signalen.
 const LIVSSIGNAL_MAX_S=600;
-// Vyn räknas som inaktuell när senaste lyckade läsning är äldre än tre missade läsningar (20 s-cykeln i 10-rutter).
+// Vyn räknas som inaktuell när senaste lyckade läsning är äldre än två missade läsningar (30 s-cykeln i 09-lasrytm).
 const FARSK_MAX_S=60;
 const JOBB_AKTIVA=['claimed','running'];
 // pg_cron:s körningar (cron.job_run_details) kan inte läsas med ägarens inloggning, och ingen vy eller RPC
