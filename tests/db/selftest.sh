@@ -322,6 +322,7 @@ m353=""
 m354=""
 m355=""
 m357=""
+m358=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -435,6 +436,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # efterfrågebevis) ersätter två vyer, två funktioner och fyra självtester och ändrar rader; den prövas sist, på en egen
   # driftlik bas i driftens ordning (tests/db/fasgrind_357.sh).
   if [ "$(basename "$f")" = "357_fasgrind_agaren_avgor.sql" ]; then m357="$f"; continue; fi
+  # 358 (zeus_drift_dygn billig: samma rader, dagarna ur en konstant generate_series och zeus_vaxel_log läst en gång) ersätter
+  # 218:s vy och lägger ett självtest; den prövas sist, på en egen driftlik bas i driftens ordning med driftlika data och rader
+  # på gränserna (tests/db/drift_dygn_358.sh).
+  if [ "$(basename "$f")" = "358_drift_dygn_billig.sql" ]; then m358="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2419,6 +2424,12 @@ elif ! sh "$DIR/sjalvtest_platstak_355.sh" "$DB"; then echo "prov 355 misslyckad
 # inaktuella, mutationer, nattpasset, återställningen och 357 igen (tests/db/fasgrind_357.sh).
 if [ -z "$m357" ]; then echo "357 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/fasgrind_357.sh" "$DB"; then echo "prov 357 misslyckades" >&2; fail=1; fi
+# 358: zeus_drift_dygn billig (CPU 96 % i drift 2026-11-25). På en egen driftlik bas i driftens ordning med driftlika data och
+# rader på gränserna: stopp vid okänd källa, torrkörningens mönster, 358 två gånger med självtestet 5/5, samma rader som 218:s
+# (tre tidszoner) och samma svar från läsarna, EXPLAIN före och efter, mutationer, nattpasset, återställningen och 358 igen
+# (tests/db/drift_dygn_358.sh).
+if [ -z "$m358" ]; then echo "358 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/drift_dygn_358.sh" "$DB"; then echo "prov 358 misslyckades" >&2; fail=1; fi
 # 361: händelser i koden (Tobias 2026-11-25: "ja händelseloggen"). 361 körs i nummerloopen och dess självtest med de andra;
 # här på en egen driftlik bas i driftens ordning: källorna, stopp vid okänd källa och främmande objekt, torrkörningens
 # mönster, 361 två gånger med självtestet 8/8 och inget befintligt ändrat, det driftlika provet som de riktiga rollerna

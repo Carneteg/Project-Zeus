@@ -11,6 +11,13 @@
     "kalla": "Tobias svar i planeringsdialogen i Claude Code 2026-11-11 på frågan hur ändringar ska godkännas. Alternativets hela text: \"Ditt beslut från 5 november gäller fullt ut: allt som inte står på listan över sådant som alltid kräver dig införs utan fråga, även efter den här planen.\" Gäller bara lågrisk (BK-A) enligt docs/zeus/ROLLER.md och docs/zeus/DRIFT.md: byggaren för då in posten under migrationer. C-listan, destruktiv SQL och kritisk kvalitetsrisk kräver Tobias eget ja per migration, som förut."
   },
   "migrationer": {
+    "358": {
+      "datum": "2026-11-25",
+      "citat": "ja 358 7712d656",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-25 cirka 18:05 CET, ordagrant: \"ja 358, du mergar samt för 1066\", och i Claudes frågeformulär cirka 18:10 CET valt alternativ ordagrant: \"ja 358 7712d656 (Rekommenderas)\" (frågan nämnde att drift-ja ska bära SQL-filens sha256 och villkoret B1: efter-md5 för vyn i PG17 är inte verifierad; skiljer den stoppar torrkörningen utan att något ändras). Efter fristående GODKÄNN på 65e1263a (efter rättning), 5b99bfb5 (delta) och a7e6d3fb (main intagen). Avgränsat till SQL 358 med nedanstående SHA256.",
+      "sql_sha256": "7712d65640b335f93c5113294ffb489f22a6420db03ae46c6a1b59e539beb2d0",
+      "rollback_sha256": "75d99ee5da560d450b149da73e50a88711b3e10fc23054cb7fa8ba37dd3c1d50"
+    },
     "353": {
       "datum": "2026-11-25",
       "citat": "ja 353 3f6d995e",
