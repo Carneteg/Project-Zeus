@@ -19,6 +19,24 @@ test('ORDER.md finns', () => {
   assert.ok(readFileSync(join(mall, 'ORDER.md'), 'utf8').length > 0);
 });
 
+test('ORDER.md nämner Zeus-formen Får ändras', () => {
+  const md = readFileSync(join(mall, 'ORDER.md'), 'utf8');
+  assert.match(md, /Får ändras/);
+  assert.match(md, /backticks|`sokvag`|sökvägar/i);
+});
+
+test('ändring utanför ORDER.md fälls; tillåtna sökvägar går igenom', async () => {
+  const { filerUtanforOrder, lasFarAndras } = await import('./orderfiler.js');
+  const order =
+    '# Byggorder\n\n## Får ändras\n\n- `index.html`\n- `src/`\n- `tests/*.test.js`\n\nAllt annat nekas.\n';
+  assert.deepEqual(lasFarAndras(order), ['index.html', 'src/', 'tests/*.test.js']);
+  assert.deepEqual(filerUtanforOrder(order, ['index.html', 'src/app.js']), []);
+  assert.deepEqual(filerUtanforOrder(order, ['tests/mall.test.js']), []);
+  // Negativt: fil utanför listan fälls (med filnamnet).
+  assert.deepEqual(filerUtanforOrder(order, ['secret.env', 'index.html']), ['secret.env']);
+  assert.deepEqual(filerUtanforOrder(order, ['.github/workflows/ci.yml']), ['.github/workflows/ci.yml']);
+});
+
 test('index.html laddar besöksräknaren med slug och Zeus besok-adress', () => {
   const html = readFileSync(join(mall, 'index.html'), 'utf8');
   assert.match(html, /<script src="zeus-besok\.js" data-projekt="\{\{slug\}\}"/);
