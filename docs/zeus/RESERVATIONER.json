@@ -1735,16 +1735,16 @@
       "pr": null
     },
     {
-<<<<<<< HEAD
       "id": "cursor-kvitto-1061-mergad-20261125",
       "vad": "Bokför Mergad #1061, #1030/#1031/#1034 och #1059 i RESERVATIONER efter merge.",
       "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "PR #1067. Rematch origin/main (inkl. #1059 Mergad). Anmält: docs/zeus/RESERVATIONER.json. Väntar Exact GODKÄNN + grön CI.",
+      "lage": "PR #1067 rematch main (#1079). Conflict markers borttagna. Exact omkörning. Claude BK-A merge.",
       "gren": "cursor/zeus-kvitto-1061-mergad-092a",
       "pr": 1067
-=======
+    },
+    {
       "id": "kommandobryggan-audit-cache-20261125",
       "vad": "Kommandobryggan v3 läser vyn zeus_audit högst en gång per 10 minuter per flik (Tobias 2026-11-25: \"ja glesare läsning\"; ägarens rådgivare: \"pausa pollingen mot zeus_audit\"). Bakgrund 2026-11-25 ~12:20 CET: databasen på ~96 % CPU, zeus_audit över 5 s per läsning och ~620 av ~730 5xx-svar under dygnet; Hem läste den var 30:e sekund även efter #1075. lasAudit i 30-data.js blir en delad cache för Hem, Roadmap och Karta: samtidiga anrop delar en pågående läsning, vid fel visas senast lästa data och nästa försök görs först 10 minuter efter felet. Ingen SQL ändras; vyns egen rättning görs separat som migration.",
       "kedjesteg": "undantag (drift: databasens CPU 2026-11-25)",
@@ -1757,7 +1757,6 @@
       "lage": "Byggd lokalt på grenen 2026-11-25, inte pushad och ingen PR. Återstår: fristående granskning på exakt slutversion, push, PR, grön CI, merge.",
       "gren": "claude/audit-cache",
       "pr": null
->>>>>>> origin/main
     }
   ]
 }
