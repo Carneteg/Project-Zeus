@@ -1229,3 +1229,11 @@ När Tobias säger stäng öppna PR och gå till en namngiven PR: stäng övriga
 ## 2026-11-25 — #1046 med inbäddning; rematch efter #1047
 
 Tobias "1046 med inbäddning": Roadmap får behålla synliga uppdragsfält ur RESERVATIONER via `@reservationer()` (L8). Varje main-merge som rör RESERVATIONER.json kräver `node sites-admin/build.mjs` innan push, annars faller `build --check` i klienttester/Kontrakt.
+
+## 2026-11-25 — Växeln planlås: las_familjer, aldrig tyst fallback
+
+Planeringsuppdrag som ska gå till familjer med godtagna planer skickar `las_familjer` (provider-id-lista) i Växel-anropet. Fältet måste finnas i båda request-scheman och i `core.ts` TOP (additionalProperties: false). Filter efter `planRoutes`; tom behållen lista → 409 `ingen_modell` med tydlig text, aldrig fallback till andra familjer. Saknas fältet: oförändrat beteende. Schema är array-only — `null` avvisas (utelämna fältet). Filtrerade rutter får orsaken `utanför las_familjer` i assessment/skip en gång; tidig hoppade-push + skip ger annars dubbletter (unique inkluderar routes/toppRoutes).
+
+## 2026-11-25 — Rematch: behåll grenens uppdragsrad när RESERVATIONER krockar
+
+När main och en `cursor/`-gren båda ändrat `docs/zeus/RESERVATIONER.json`: ta main:s kö (nya rader och Mergad-kvitton) och behåll grenens egen uppdragsrad med exakt `gren` (samma sträng som grenen) och `pr`. `fel_i_uppdragspart` kräver den exakta grenen. Main kan ha nollställt raden till köad med ett kortare grennamn. Bygg om `sites-admin/v3/index.html` bara om `node sites-admin/build.mjs --check` faller, eller om en PR som bäddar in RESERVATIONER (som #1046) redan ligger på main.

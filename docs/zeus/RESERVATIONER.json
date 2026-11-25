@@ -1200,7 +1200,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1046 tip efter merge main (#1047/354 → 032da69c) + ombyggd v3. Tobias 2026-11-25 \"1046 med inbäddning\" och \"1046 du mergar\". Exact af87472a VOID. Claude mergar efter Exact GODKÄNN + grön CI.",
+      "lage": "PR #1046. Rematch main c76b0c4f (#1059) + ombyggd v3. Tobias \"1046 med inbäddning\" och \"1046 du mergar\". Exact 05c3b9b9 VOID. Claude mergar efter Exact GODKÄNN + grön CI.",
       "gren": "cursor/kommandobryggan-flikar-e4c9",
       "pr": 1046
     },
@@ -1211,9 +1211,9 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "Köad 2026-11-24 av Claude (se AGARBESLUT 2026-11-24, Cursors kö och Växelns planlås). Rättat 2026-11-25: supabase/functions/vaxel/ står inte på C-listan i AUTONOMI.md; merge enligt BK-A efter GODKÄNN och grön CI. Tobias publiceringsja (\"Publicera växeln\") gäller just detta planlås: Claude publicerar Växeln från main efter merge.",
-      "gren": "cursor/vaxel-planlas-familj",
-      "pr": null
+      "lage": "Mergad #1059 (c76b0c4f, tip 407374bc). Claude publicerar Växeln (Publicera växeln).",
+      "gren": "cursor/vaxel-planlas-familj-e4c9",
+      "pr": 1059
     },
     {
       "id": "vaxel-strukturerat-svar-20261124",
@@ -1222,7 +1222,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "Köad 2026-11-24 av Claude, efter vaxel-planlas-familj-20261124. Rättat 2026-11-25: supabase/functions/vaxel/ står inte på C-listan i AUTONOMI.md; merge enligt BK-A efter GODKÄNN och grön CI. Publicering av Växeln kräver ett nytt ja från Tobias.",
+      "lage": "Köad 2026-11-24 av Claude, efter vaxel-planlas-familj-20261124 (#1059 mergad). Rättat 2026-11-25: supabase/functions/vaxel/ står inte på C-listan i AUTONOMI.md; merge enligt BK-A efter GODKÄNN och grön CI. Publicering av Växeln kräver ett nytt ja från Tobias.",
       "gren": "cursor/vaxel-strukturerat-svar",
       "pr": null,
       "status": "köad",

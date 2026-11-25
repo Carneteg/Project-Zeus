@@ -46,7 +46,7 @@ import {
   actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, fromOpenAIResponses, openAIHeaders, type Lock, type Byggorder, orderLock, type Utredning, utredningLock,
   keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, openAIResponsesUrl, type Price, providerUnavailable, responseBody, type Route,
   avvisatOversattAnrop, kaskadSkip, serviceRoleCaller, settingInt, shouldFallBack,
-  GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type PrisSnapshot, planRoutes, researchAvrakning,
+  GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type PrisSnapshot, filterLasFamiljer, planRoutes, researchAvrakning,
   type ResearchUsage, type Skipped, toOpenAIChat, toOpenAIResponses, needsOpenAIResponses, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
@@ -345,6 +345,22 @@ Deno.serve(async (req: Request) => {
       : lock ? planRoutes(routes, lock, 0, false)
       : [...toppRoutes.map(x => ({...x, topp:true})), ...routes.filter(x =>
           !toppRoutes.some(t => t.provider === x.provider && t.model === x.model))];
+    // Planlås: anroparen kan begränsa till familjer med godtagna planer. Ingen tyst fallback.
+    // Uteslutna rutter syns fortfarande i unique/assessment (modellval); ge dem orsaken
+    // "utanför las_familjer" där och undvik tidig hoppade-push (annars dubblett via skip).
+    const lasFam = filterLasFamiljer(order, incoming.las_familjer ?? null);
+    const lasFamExcluded = new Set(
+      lasFam.hoppade.map((r) => `${r.provider}\0${r.model}`),
+    );
+    order = lasFam.kept;
+    if (incoming.las_familjer != null && !order.length) {
+      for (const x of lasFam.hoppade) {
+        hoppade.push({ provider: x.provider, model: x.model, orsak: "utanför las_familjer" });
+      }
+      return json(409, errorBody("ingen_modell",
+        "las_familjer lämnade ingen kandidat; ingen tyst fallback till andra modellfamiljer",
+        trace, null, hoppade));
+    }
     if (research && !order.length) {
       return json(409, errorBody("ingen_modell", "zeus_spärr: research otillgänglig: ingen Anthropic-modell i routningen", trace));
     }
@@ -428,7 +444,9 @@ Deno.serve(async (req: Request) => {
         a.findIndex(y => y.provider === x.provider && y.model === x.model) === i);
       const assessed = await Promise.all(unique.map(async route => {
         const price = prices.find(p => p.provider === route.provider && p.model === route.model);
-        let blocker = !permitted.some(x => x.provider === route.provider && x.model === route.model)
+        let blocker = lasFamExcluded.has(`${route.provider}\0${route.model}`)
+          ? "utanför las_familjer"
+          : !permitted.some(x => x.provider === route.provider && x.model === route.model)
           ? lock ? "policy_lock_excludes_candidate" : "class_constraint_excludes_candidate" : null;
         blocker ??= jevKlassHinder(r.klass, route.provider) ??
           kaskadSkip(route, ws[0].tillatna_leverantorer, aktiva, price);
