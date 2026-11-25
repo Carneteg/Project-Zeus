@@ -1225,3 +1225,11 @@ När Tobias mergar C-lista-PR:er (#1008/#1014): uppdatera `RESERVATIONER.json` t
 ## 2026-11-24 — Självtest 343 är rött mellan 00:00 och 00:20 UTC
 
 `zeus_selftest_rokprov_343` sätter `t_ut` till dagens 04:31 UTC. Sandlådans `created_at` är `now()`. Mellan 00:00 och 00:20 UTC blir första natten samma dygn, så hälsoregeln vid `t_ut` säger att natten inte startade, och prov 9 väntar grönt. Ändra inte migration 343. Kör om jobbet när 343 appliceras efter 00:20 UTC.
+
+## 2026-11-25 — Växeln planlås: las_familjer, aldrig tyst fallback
+
+Planeringsuppdrag som ska gå till familjer med godtagna planer skickar `las_familjer` (provider-id-lista) i Växel-anropet. Fältet måste finnas i båda request-scheman och i `core.ts` TOP (additionalProperties: false). Filter efter `planRoutes`; tom behållen lista → 409 `ingen_modell` med tydlig text, aldrig fallback till andra familjer. Saknas fältet: oförändrat beteende. Schema är array-only — `null` avvisas (utelämna fältet). Filtrerade rutter får orsaken `utanför las_familjer` i assessment/skip en gång; tidig hoppade-push + skip ger annars dubbletter (unique inkluderar routes/toppRoutes).
+
+## 2026-11-25 — Rematch: behåll grenens uppdragsrad när RESERVATIONER krockar
+
+När main och en `cursor/`-gren båda ändrat `docs/zeus/RESERVATIONER.json`: ta main:s kö (nya rader och Mergad-kvitton) och behåll grenens egen uppdragsrad med exakt `gren` (samma sträng som grenen) och `pr`. `fel_i_uppdragspart` kräver den exakta grenen. Main kan ha nollställt raden till köad med ett kortare grennamn. Bygg om `sites-admin/v3/index.html` bara om `node sites-admin/build.mjs --check` faller, eller om en PR som bäddar in RESERVATIONER (som #1046) redan ligger på main.

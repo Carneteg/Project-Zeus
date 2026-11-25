@@ -276,7 +276,7 @@ CHECKSUMS = {
     "zeus/governance.undantag.v1.json": "943af85485f481b13ce6c04b179e08af957e103c9c853d82fce8d51e99c5f4f9",
     "uppdrag/uppdrag.v1.schema.json": "e2a76a93fd4de605405c5122c22d8528f00ba1fec83d93ce594eed957cf0a10b",
     "vaxel/error.schema.json": "798bb217ef7d2cfca1395d35e5dfd211b4eb4e02138e07635c0bfd878a824e6f",
-    "vaxel/request.schema.json": "11cc5ab934281839636da0672ed39779019f197970a55894fbd032af651f356a",
+    "vaxel/request.schema.json": "bd104bf7aae6c637719422af8b762e6b61a98a0ccef393526b21a6770665c303",
     "vaxel/response.schema.json": "4ca5723f66c3b7dc58de98ab1f5a5565d55c078ede49ad946217e082b2929034",
     "views/zeus_agartid_vecka.row.schema.json": "95dd493314111d17a6f84d9283304b1c05d1e1437e6ff0df9ab11195c32297a3",
     "views/zeus_bestallning_status.row.schema.json": "47d1ca5041373c49728392981d1db5d45758d718f4b8de050ef90e68a385c658",
@@ -618,6 +618,25 @@ class Vaxeln(unittest.TestCase):
             self.assertTrue(copy.exists(), f"{copy} saknas")
             self.assertEqual(sha(copy), sha(CONTRACTS / rel), f"Edge Functionens kopia av {rel} skiljer sig")
 
+    def test_las_familjer_schema_array_only_and_hoppade_once(self):
+        """Planlås (#1059): schema avvisar null; filtrerade rutter får orsak en gång via assessment."""
+        schema = load("vaxel/request.schema.json")
+        self.assertEqual(schema["properties"]["las_familjer"]["type"], "array")
+        core = (VAXEL / "core.ts").read_text(encoding="utf-8")
+        self.assertIn('if ("las_familjer" in b)', core)
+        self.assertIn("lf == null || !Array.isArray(lf)", core)
+        index = (VAXEL / "index.ts").read_text(encoding="utf-8")
+        self.assertIn("lasFamExcluded", index)
+        self.assertIn('? "utanför las_familjer"', index)
+        # hoppade.push för lasFam bara i tom-409-grenen — inte före if (!order.length).
+        filter_at = index.index("const lasFam = filterLasFamiljer")
+        empty_if = index.index("if (incoming.las_familjer != null && !order.length)", filter_at)
+        assess_blocker = index.index("lasFamExcluded.has", filter_at)
+        self.assertLess(empty_if, assess_blocker)
+        self.assertEqual(index[filter_at:empty_if].count("hoppade.push"), 0,
+                         "ovillkorlig hoppade-push före tom-check ger dubblett när assessment skip:ar samma rutter")
+        empty_branch = index[empty_if:index.index("return json(409", empty_if)]
+        self.assertIn('orsak: "utanför las_familjer"', empty_branch)
 
 
 class ZeusDialogen(unittest.TestCase):
