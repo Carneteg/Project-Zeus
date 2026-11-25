@@ -132,6 +132,66 @@ class ViaApp(unittest.TestCase):
         self.assertIsNone(kh.via_app_ur_handelser(h[:1], "closed", "annan"))
 
 
+class GrenensUppdragsrad(unittest.TestCase):
+    """Granskningen M2: reservens undantag också när uppdragsraden bara finns på grenen."""
+
+    def test_grenens_rad_nar_main_saknar_den(self):
+        gren = {"uppdrag": [{"gren": "codex/ny", "byggare": "codex", "reserv": "claude"}]}
+        res = kh.med_grenens_rad(RES, gren, "codex/ny")
+        self.assertEqual(kh.uppdrag_for_gren(res, "codex/ny"), ("codex", "claude"))
+        self.assertEqual(kh.uppdrag_for_gren(RES, "codex/ny"), (None, None), "main:s fil ändras inte")
+
+    def test_main_gar_fore_och_grenen_flyttar_aldrig_agarskap(self):
+        gren = {"uppdrag": [{"gren": "codex/byggplan-jsonblock", "byggare": "codex", "reserv": "cursor"},
+                            {"gren": "codex/ny", "byggare": "claude", "reserv": "claude"}]}
+        self.assertEqual(kh.uppdrag_for_gren(kh.med_grenens_rad(RES, gren, "codex/byggplan-jsonblock"),
+                                             "codex/byggplan-jsonblock"), ("codex", "claude"))
+        self.assertEqual(kh.uppdrag_for_gren(kh.med_grenens_rad(RES, gren, "codex/ny"), "codex/ny"), (None, None))
+        self.assertEqual(kh.uppdrag_for_gren(kh.med_grenens_rad(RES, None, "codex/ny"), "codex/ny"), (None, None))
+        self.assertEqual(kh.uppdrag_for_gren(kh.med_grenens_rad(RES, "x", "codex/ny"), "codex/ny"), (None, None))
+
+    def test_main_laser_grenens_fil_i_head_commiten(self):
+        anrop = []
+        gren = {"uppdrag": [{"gren": "claude/routning-skriva-353", "byggare": "claude", "reserv": "codex"}]}
+
+        def falsk(url, method="GET", headers=None, body=None):
+            anrop.append((url, method, body))
+            if "/contents/docs/zeus/RESERVATIONER.json?ref=" + SHA in url:
+                return 200, gren
+            if "api.github.com" in url:
+                return 200, []
+            return 200, {"id": 1, "ny": True, "larm": []}
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+            json.dump(push_handelse(), f)
+        miljo = {"GITHUB_EVENT_NAME": "workflow_run", "GITHUB_EVENT_PATH": f.name, "GITHUB_RUN_ID": "1",
+                 "GITHUB_TOKEN": "t", "SUPABASE_URL": "https://x.supabase.co", "SUPABASE_SERVICE_ROLE_KEY": "k"}
+        try:
+            with mock.patch.dict(os.environ, miljo), mock.patch.object(kh, "_req", falsk), redirect_stdout(io.StringIO()):
+                kh.main()
+        finally:
+            os.unlink(f.name)
+        p = [a[2]["p"] for a in anrop if a[0].endswith("zeus_kodhandelse_registrera")][0]
+        self.assertEqual((p["uppdrag_part"], p["uppdrag_reserv"]), ("claude", "codex"))
+        self.assertTrue(all(a[1] == "GET" for a in anrop if "api.github.com" in a[0]), "GitHub läses bara")
+
+
+class FelForm(unittest.TestCase):
+    """Gemini (c): fält som inte är objekt i GitHubs svar ger ingen krasch och ingen part."""
+
+    def test_commit_utan_objekt_som_forfattare(self):
+        for forfattare in ("Cursor Agent", ["x"], 3, None):
+            self.assertIsNone(kh.part_ur_commit({"message": "x", "author": forfattare}))
+        self.assertEqual(kh.part_ur_commit({"message": "x\n\nClaude-Session: y", "author": "sträng"}), "claude")
+
+    def test_handelser_med_fel_form(self):
+        h = [{"event": "closed", "actor": "Carneteg", "performed_via_github_app": {"slug": "x"}},
+             {"event": "closed", "actor": None},
+             {"event": "closed", "actor": {"login": "Carneteg"}, "performed_via_github_app": "cursor"}]
+        self.assertIsNone(kh.via_app_ur_handelser(h, "closed", "Carneteg"))
+        h.append({"event": "closed", "actor": {"login": "Carneteg"}, "performed_via_github_app": ["cursor"]})
+        self.assertIsNone(kh.via_app_ur_handelser(h, "closed", "Carneteg"))
+
+
 class Registrering(unittest.TestCase):
     def kor(self, handelse, namn, svar):
         anrop = []

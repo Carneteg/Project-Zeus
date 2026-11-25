@@ -8,7 +8,8 @@ alltid från main och aldrig med PR:ens kod:
   Uppgifterna kommer ur workflow_run i GitHubs händelse, aldrig ur grenens utdata. Id: push:<workflow_run.id>.
 
 Vems grenen är avgörs av uppdragsraden i docs/zeus/RESERVATIONER.json på main (byggare och reserv för exakt den
-grenen) och annars av prefixet, som databasen räknar fram (kanon 2026-11-25). Vem som gjorde det: GitHub-kontot
+grenen; saknar main raden läses grenens egen fil i head-commiten som data, se med_grenens_rad) och annars av
+prefixet, som databasen räknar fram (AGARBESLUT 2026-11-25, regeln i #1062). Vem som gjorde det: GitHub-kontot
 (aktor), appen om händelsen gjordes genom en GitHub-app (via_app) och, när det går att avgöra, parten (aktor_part):
 appen eller ett bot-konto, annars head-commitens författare (Cursor Agent) eller dess släprader (Co-Authored-By:
 Claude, Claude-Session, Cursor, Codex). Pekar commiten på fler än en part (en squashad merge från main) är parten okänd. Går parten inte att avgöra är den okänd (null); parterna arbetar ofta från ägarens konto,
@@ -62,7 +63,8 @@ def part_ur_commit(commit):
     /commits/{sha}."""
     if not isinstance(commit, dict):
         return None
-    forfattare = commit.get("author") or {}
+    forfattare = commit.get("author")
+    forfattare = forfattare if isinstance(forfattare, dict) else {}
     epost = str(forfattare.get("email") or "").lower()
     namn = str(forfattare.get("name") or "").lower()
     meddelande = str(commit.get("message") or "")
@@ -89,14 +91,37 @@ def uppdrag_for_gren(reservationer, gren):
     return byggare, reserv
 
 
+def prefixpart(gren):
+    """Parten ur grenens prefix, som zeus_kodhandelse_prefixpart i 361."""
+    m = re.match(r"^(claude|codex|cursor|kimi)/.", gren or "")
+    return m.group(1) if m else None
+
+
+def med_grenens_rad(reservationer, fran_grenen, gren):
+    """Uppdragsraden ur grenens egen RESERVATIONER.json (läst som data ur head-commiten) när main saknar en rad för
+    grenen, till exempel innan uppdragets PR är mergad. Grenens fil styrs av grenen, så en rad därifrån godtas bara
+    när byggaren är grenens prefixpart: den kan lägga till reserven men aldrig flytta grenen till en annan part.
+    main:s rad går alltid före."""
+    if uppdrag_for_gren(reservationer, gren) != (None, None):
+        return reservationer
+    byggare, reserv = uppdrag_for_gren(fran_grenen, gren)
+    if byggare is None or byggare != prefixpart(gren):
+        return reservationer
+    bas = dict(reservationer) if isinstance(reservationer, dict) else {}
+    bas["uppdrag"] = list(bas.get("uppdrag") or []) + [{"gren": gren, "byggare": byggare, "reserv": reserv}]
+    return bas
+
+
 def via_app_ur_handelser(handelser, typ, aktor):
     """Appen som gjorde den senaste händelsen av typen (closed, reopened) av aktören, ur /issues/{n}/events."""
     for h in reversed(handelser or []):
         if not isinstance(h, dict) or h.get("event") != typ:
             continue
-        if ((h.get("actor") or {}).get("login") or "") != aktor:
+        aktoren = h.get("actor")
+        if not isinstance(aktoren, dict) or (aktoren.get("login") or "") != aktor:
             continue
-        app = h.get("performed_via_github_app") or {}
+        app = h.get("performed_via_github_app")
+        app = app if isinstance(app, dict) else {}
         slug = str(app.get("slug") or "").lower()
         return slug if APP.match(slug) else None
     return None
@@ -212,6 +237,16 @@ def hamta_via_app(token, repo, nummer, typ, aktor):
     return via_app_ur_handelser(handelser, typ, aktor)
 
 
+def hamta_reservationer(token, repo, sha):
+    """RESERVATIONER.json i en commit, via contents-API:t och bara som JSON-data; None om det inte går."""
+    if not token or not SHA.match(sha or ""):
+        return None
+    h = {"Authorization": "Bearer " + token, "Accept": "application/vnd.github.raw+json",
+         "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "zeus-kodhandelser"}
+    code, svar = _req("https://api.github.com/repos/" + repo + "/contents/docs/zeus/RESERVATIONER.json?ref=" + sha, headers=h)
+    return svar if code == 200 and isinstance(svar, dict) else None
+
+
 def registrera(url, nyckel, rad):
     h = {"apikey": nyckel, "Authorization": "Bearer " + nyckel}
     code, svar = _req(url.rstrip("/") + "/rest/v1/rpc/zeus_kodhandelse_registrera", "POST", h, {"p": rad})
@@ -242,8 +277,14 @@ def main():
         if action in ("closed", "reopened") and not (action == "closed" and pr.get("merged")):
             via_app = hamta_via_app(token, repo, int(pr["number"]), action, (handelse.get("sender") or {}).get("login") or "")
         rad = rad_ur_pr(handelse, os.environ["GITHUB_RUN_ID"], reservationer, commit, via_app)
+        if rad is not None and rad["gren"] and rad["uppdrag_part"] is None:
+            res = med_grenens_rad(reservationer, hamta_reservationer(token, repo, rad["head_sha"]), rad["gren"])
+            rad = rad_ur_pr(handelse, os.environ["GITHUB_RUN_ID"], res, commit, via_app)
     elif namn == "workflow_run":
         rad = rad_ur_push(handelse, reservationer)
+        if rad is not None and rad["gren"] and rad["uppdrag_part"] is None:
+            res = med_grenens_rad(reservationer, hamta_reservationer(token, rad["repo"], rad["head_sha"]), rad["gren"])
+            rad = rad_ur_push(handelse, res)
     else:
         rad = None
     if rad is None:

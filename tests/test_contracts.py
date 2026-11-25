@@ -293,7 +293,7 @@ CHECKSUMS = {
     "views/zeus_installning_logg.row.schema.json": "267094daba9fb83d855268697596d24e82df30cc0f9cb9deaf0cce3f29b71086",
     "views/zeus_installningar.row.schema.json": "24ad05def1b50877a1dd0109138a4eac2f16edbcb91d8d7e8198962c5cbc89ac",
     "views/zeus_kodhandelse_dygn.row.schema.json": "006deeea9569c876348e7a3f91ae0eac0323a47831ae7037bc152ce66e895641",
-    "views/zeus_kodhandelser.row.schema.json": "38bec7dd478faef92fd20cd981647740fc66ea5ea60db00ce32a992687957d65",
+    "views/zeus_kodhandelser.row.schema.json": "b162312590abcb282187148d61182e1139f9fd475f110c902f61a77272f67325",
     "views/zeus_klasser.row.schema.json": "1e10da8f2e5df4d4049a911d2e15455e915507003260f25c7fa08c9945b9cebe",
     "views/zeus_leveranssteg_status.row.schema.json": "2a8ff2a5e10206b8878f7b28a808f79d5dc6c51503c0f516a67b8c80c96b5d9c",
     "views/zeus_manuell_tid.row.schema.json": "1cc19e7b22621c902bd4e85d005283b299bdaa195dba9030f55501ca89f9ebb4",

@@ -1,6 +1,6 @@
 -- 361: det driftlika provet som de riktiga rollerna (inte som postgres, som går förbi RLS). Körs av
 -- tests/db/kodhandelser_361.sh efter att 361 är installerad. Allt rullas tillbaka.
--- Händelsen 2026-11-25 (AGENTS.md, kanon 2026-11-25): 07:08:43–07:08:48 CET stängdes 13 PR:er från ägarens konto, och
+-- Händelsen 2026-11-25 (AGENTS.md, AGARBESLUT 2026-11-25 (regeln i #1062)): 07:08:43–07:08:48 CET stängdes 13 PR:er från ägarens konto, och
 -- 07:42 CET pushades en main-merge till claude/routning-skriva-353. Workflowet skickar varje händelse som service_role.
 \set ON_ERROR_STOP on
 begin;

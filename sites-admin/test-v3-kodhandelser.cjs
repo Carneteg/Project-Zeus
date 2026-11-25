@@ -52,7 +52,7 @@ function setup(vyer) {
   vm.createContext(ctx);
   vm.runInContext(schema + '\n' + data + '\n' + kh + ';this.api={schemaCheck,khTid,khFiltrera,khHtml,vyKodhandelser,KH_V3,get khFilter(){return khFilter;}};', ctx);
   const klick = (attr, varde) => lyssnare.click.forEach((fn) => fn({ target: { closest: () => ({ dataset: attr === 'part' ? { khPart: varde } : { khTyp: varde } }) } }));
-  return { api: ctx.api, anrop, vy: () => noder.get('vy').innerHTML, klick };
+  return { api: ctx.api, ctx, anrop, vy: () => noder.get('vy').innerHTML, setVy: (h) => { noder.get('vy').innerHTML = h; }, klick };
 }
 const ordning = (h, a, b) => { const i = h.indexOf(a), j = h.indexOf(b); assert(i >= 0 && j >= 0, a + ' och ' + b + ' finns'); return i < j; };
 (async () => {
@@ -150,6 +150,41 @@ const ordning = (h, a, b) => { const i = h.indexOf(a), j = h.indexOf(b); assert(
     slapp({ data: [rad({ aktor: 'äldre' })], error: null });
     await a;
     assert(s.vy().includes('nyare') && !s.vy().includes('äldre'));
+  }
+  // Granskningen M1: ett sent svar eller ett filterklick ritar aldrig över en annan vy.
+  {
+    let slapp;
+    const sen = new Promise((r) => { slapp = r; });
+    const s = setup({ zeus_kodhandelser: () => sen, zeus_kodhandelse_dygn: { data: [], error: null } });
+    s.ctx.aktuellRutt = { id: 'zeus/kodhandelser' };
+    const p = s.api.vyKodhandelser();
+    s.ctx.aktuellRutt = { id: 'zeus' };
+    s.setVy('ANNAN VY');
+    slapp({ data: [rad()], error: null });
+    await p;
+    assert.equal(s.vy(), 'ANNAN VY', 'sent svar ritade över en annan vy');
+    s.klick('part', 'codex');
+    assert.equal(s.vy(), 'ANNAN VY', 'filterklick ritade över en annan vy');
+    s.ctx.aktuellRutt = { id: 'zeus/kodhandelser' };
+    await s.api.vyKodhandelser();
+    assert(s.vy().includes('data-kh-rad'), 'öppen flik ritas');
+  }
+  // Gemini (b): saknade rader (undefined) visas som läsfel, aldrig som ett krasch eller en tom lista.
+  {
+    const { api } = setup({});
+    for (const d of [{ dygn: [] }, { rader: undefined, dygn: [] }, null, undefined]) {
+      const h = api.khHtml(d);
+      assert(h.includes('Händelserna kunde inte läsas.') && !h.includes('data-kh-rad'));
+    }
+  }
+  // Gemini (a): Kimi är inte part sedan 2026-11-22 men har egen kolumn i dygnet och slås aldrig ihop med okänd part.
+  {
+    const { api } = setup({});
+    const h = api.khHtml({ rader: [rad({ aktor_part: 'kimi', gren: 'kimi/x', gren_part: 'kimi' })], dygn: [dygnRad({ av_kimi: 3, av_okand: 5 })] });
+    assert(h.includes('<th class="num">Kimi (utgått)</th><th class="num">Okänd part</th>'));
+    assert(/<td class="num">3<\/td><td class="num">5<\/td><\/tr>/.test(h), 'Kimi och okänd part i var sin kolumn');
+    assert(h.includes('Kimi (utgått 2026-11-22)'));
+    assert(!h.includes('data-kh-part="kimi"'), 'Kimi har inget filter');
   }
   // Inga skrivningar, inga RPC:er och ingen nyckel i avsnittet.
   assert(!/sb\.rpc|\.insert\(|\.update\(|\.delete\(|service_role|sb_secret_/.test(kh));

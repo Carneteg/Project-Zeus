@@ -205,7 +205,7 @@
       "agare": "claude",
       "gren": "claude/kodhandelser",
       "pr": null,
-      "syfte": "Ägarbeslut Tobias 2026-11-25 (\"ja händelseloggen\", AGARBESLUT): händelser i koden. Tabellen zeus_kodhandelse (RLS: bara ägaren läser; ingen roll skriver direkt), zeus_kodhandelse_registrera (security definer, bara service_role, idempotent på GitHub-händelsens id), larmen (annan parts PR eller gren enligt kanon 2026-11-25 med reservens undantag efter 4 timmar; fler än en stängning inom 10 sekunder av samma aktör), vyerna zeus_kodhandelser och zeus_kodhandelse_dygn och zeus_selftest_kodhandelse_361. 351-360 är upptagna eller reserverade i öppna PR:er (358 utanför filen). Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
+      "syfte": "Ägarbeslut Tobias 2026-11-25 (\"ja händelseloggen\", AGARBESLUT): händelser i koden. Tabellen zeus_kodhandelse (RLS: bara ägaren läser; ingen roll skriver direkt), zeus_kodhandelse_registrera (security definer, bara service_role, idempotent på GitHub-händelsens id), larmen (annan parts PR eller gren enligt AGARBESLUT 2026-11-25 (regeln i #1062) med reservens undantag efter 4 timmar; fler än en stängning inom 10 sekunder av samma aktör), vyerna zeus_kodhandelser och zeus_kodhandelse_dygn och zeus_selftest_kodhandelse_361. 351-360 är upptagna eller reserverade i öppna PR:er (358 utanför filen). Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
       "status": "reserverad"
     }
   ],
@@ -1237,25 +1237,79 @@
       "pr": 1045
     },
     {
+      "id": "projektmall-besok-20261123",
+      "vad": "Leveranstest Elpriskollen (G4): projektmall/index.html saknar besöksmätning. Lägg in ett litet skript som skickar navigator.sendBeacon (text/plain) till Zeus besok-funktion vid sidvisning, utan cookies och personuppgifter, med prov i projektmall/tests/. Håll mallen under MALL_MAX i cloud/provision.py. Klart när mallens prov och cloud.test_provision går igenom.",
+      "kedjesteg": "K5",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "claude",
+      "lage": "PR #1030. Rematch origin/main (merge); gemensam RESERVATIONER-block med #1031/#1034/#1036. Claude mergar efter Exact GODKÄNN+CI.",
+      "gren": "cursor/projektmall-besok-26e9",
+      "pr": 1030
+    },
+    {
+      "id": "vaxeln-eval-klassa-20261123",
+      "vad": "Frysta evals för Växeln (inspirerat av gastown gt-model-eval, MIT): 10 provfall för klassen klassa där rätt svar inte antyds i prompten (klass A), körbara mot två modellfamiljer, med resultat och kostnad per modell. Underlag för att flytta arbete till billigare modeller. Klart när provet körs lokalt med inspelade svar och CI grön.",
+      "kedjesteg": "M3",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "claude",
+      "lage": "PR #1031. Rematch origin/main (merge); gemensam RESERVATIONER-block med #1030/#1034/#1036. Claude mergar efter Exact GODKÄNN+CI.",
+      "gren": "cursor/vaxeln-eval-klassa-26e9",
+      "pr": 1031
+    },
+    {
+      "id": "kommandobryggan-ladda-upp-underlag-20261123",
+      "vad": "På projektkortet i v3, när projektet saknar underlag för baslinjen, visa en tydlig knapp Ladda upp underlag som leder till Under huven → Projektfiler. Lägg till test.",
+      "kedjesteg": "K2",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "claude",
+      "lage": "PR #1034. Rematch origin/main (merge); gemensam RESERVATIONER-block med #1030/#1031/#1036. Claude mergar efter Exact GODKÄNN+CI.",
+      "gren": "cursor/ladda-upp-underlag-26e9",
+      "pr": 1034
+    },
+    {
+      "id": "kommandobryggan-satt-malprofil-20261123",
+      "vad": "Formulär i v3 (59f-baslinje.js) som anropar zeus_malprofil_satt(p_projekt, p_framtid, p_gap) med ägarens inloggning. Formatet kontrolleras av zeus_framtid_kontroll. Lägg till test.",
+      "kedjesteg": "K2",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "claude",
+      "lage": "PR #1036. Rematch origin/main (merge); gemensam RESERVATIONER-block med #1030/#1031/#1034. Claude mergar efter Exact GODKÄNN+CI.",
+      "gren": "cursor/satt-malprofil-26e9",
+      "pr": 1036
+    },
+    {
       "id": "cursor-kvitto-1045-mergad-20261125",
       "vad": "Bokför Mergad #1045 i RESERVATIONER efter Claude merge.",
       "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "PR #1060. Anmält: docs/zeus/RESERVATIONER.json. Väntar Exact GODKÄNN + grön CI.",
+      "lage": "Mergad #1060 (cf8b9fbe). #1045 bokförd Mergad på main.",
       "gren": "cursor/zeus-kvitto-1045-mergad-092a",
       "pr": 1060
     },
     {
+      "id": "cursor-kvitto-1060-mergad-20261125",
+      "vad": "Bokför Mergad #1060 i RESERVATIONER efter Claude merge.",
+      "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "lage": "PR #1061. Anmält: docs/zeus/RESERVATIONER.json. Väntar Exact GODKÄNN + grön CI.",
+      "gren": "cursor/zeus-kvitto-1060-mergad-092a",
+      "pr": 1061
+    },
+    {
       "id": "kodhandelser-20261125",
-      "vad": "Händelser i koden (Tobias 2026-11-25: \"ja händelseloggen\"): migration 361 (tabell, registrering, larm, vyer, självtest, återställning, tests/db/kodhandelser_361.sh), workflowen .github/workflows/zeus-kodhandelser.yml och zeus-kodhandelser-push.yml med scripts/kodhandelser.py (befintliga SUPABASE_SERVICE_ROLE_KEY i miljön zeus-cloud), och fliken Händelser i koden i Kommandobryggan v3. Anmält utanför Claudes område: sites-admin/v3/src/js/62-kodhandelser.js, sites-admin/v3/src/js/10-rutter.js, sites-admin/v3/src/css/02-komponenter.css, sites-admin/v3/index.html, sites-admin/v3/PARITET.json, sites-admin/test-v3-kodhandelser.cjs, .github/workflows/kontrakt.yml, contracts/views/zeus_kodhandelser.row.schema.json, contracts/views/zeus_kodhandelse_dygn.row.schema.json, contracts/sites-access.json, supabase/rollback/361_kodhandelser.sql, tests/test_kodhandelser.py. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, tests/test_contracts.py.",
+      "vad": "Händelser i koden (Tobias 2026-11-25: \"ja händelseloggen\"): migration 361 (tabell, registrering, larm, vyer, självtest, återställning, tests/db/kodhandelser_361.sh), workflowen .github/workflows/zeus-kodhandelser.yml och zeus-kodhandelser-push.yml med scripts/kodhandelser.py (befintliga SUPABASE_SERVICE_ROLE_KEY i miljön zeus-cloud), och fliken Händelser i koden i Kommandobryggan v3. Anmält utanför Claudes område: sites-admin/v3/src/js/62-kodhandelser.js, sites-admin/v3/src/js/10-rutter.js, sites-admin/v3/src/css/02-komponenter.css, sites-admin/v3/index.html, sites-admin/v3/PARITET.json, sites-admin/test-v3-kodhandelser.cjs, .github/workflows/kontrakt.yml, contracts/views/zeus_kodhandelser.row.schema.json, contracts/views/zeus_kodhandelse_dygn.row.schema.json, contracts/sites-access.json, supabase/rollback/361_kodhandelser.sql, tests/test_kodhandelser.py, cloud/test_workflow_secret_discovery.py (det nya workflowet i hemlighetsinventeringen). Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, tests/test_contracts.py.",
       "kedjesteg": "undantag (styrning efter händelse i repot 2026-11-25; ägarbeslut)",
       "byggare": "claude",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "codex",
-      "lage": "Byggd på claude/kodhandelser, ingen PR än. C-lista (workflows med hemlighet, sites-admin, contracts, migration): Tobias mergar efter GODKÄNN och grön CI. 361 kräver Tobias drift-ja bundet till filens sha256; ingen post i DRIFT_JA.json. Överlämning: docs/zeus/overlamning/kodhandelser-20261125.md.",
+      "lage": "PR #1065 (rättningsrunda: CI, main inmergad, Geminis fynd). DRIFT_JA-post för 361 är inte införd i rättningsrundan. C-lista (workflows med hemlighet, sites-admin, contracts, migration): Tobias mergar efter GODKÄNN och grön CI. 361 kräver Tobias drift-ja bundet till filens sha256; ingen post i DRIFT_JA.json. Överlämning: docs/zeus/overlamning/kodhandelser-20261125.md.",
       "gren": "claude/kodhandelser",
-      "pr": null
+      "pr": 1065
     }
   ]
 }

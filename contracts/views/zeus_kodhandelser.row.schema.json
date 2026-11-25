@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zeus.contracts/views/zeus_kodhandelser.row.v1.json",
   "title": "Vy zeus_kodhandelser: händelser i koden (361)",
-  "description": "Bara läsning, bara ägaren (RLS på zeus_kodhandelse, vyn är security invoker). En rad per GitHub-händelse: en PR öppnad, stängd, öppnad igen, mergad eller uppdaterad med nya commits, eller en push till en gren. gren_part är vems grenen är (uppdragsraden i RESERVATIONER.json, annars prefixet); aktor_part är parten som gjorde det när den går att avgöra, annars null. larm: annan_parts_pr, annan_parts_gren och massstangning (kanon 2026-11-25).",
+  "description": "Bara läsning, bara ägaren (RLS på zeus_kodhandelse, vyn är security invoker). En rad per GitHub-händelse: en PR öppnad, stängd, öppnad igen, mergad eller uppdaterad med nya commits, eller en push till en gren. gren_part är vems grenen är (uppdragsraden i RESERVATIONER.json, annars prefixet); aktor_part är parten som gjorde det när den går att avgöra, annars null. larm: annan_parts_pr, annan_parts_gren och massstangning (AGARBESLUT 2026-11-25, regeln i #1062).",
   "type": "object",
   "required": [
     "id",
