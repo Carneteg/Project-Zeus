@@ -112,6 +112,15 @@ async function vyProjektUnderhuven(projekt){
  const d=await lasUnderhuven(projekt);
  if(gen!==uhGen||aktuellRutt&&aktuellRutt.id!=='projekt/underhuven')return;
  uhData=d;uhRita();
+ // CTA "Ladda upp underlag" (59f): scrolla till Projektfiler när ägaren kom hit via knappen.
+ try{
+  if(sessionStorage.getItem('zeus-bl-ladda-upp')===projekt){
+   sessionStorage.removeItem('zeus-bl-ladda-upp');
+   const s=$('uhFiler'),inp=s&&s.querySelector('input[type="file"]');
+   if(s)s.scrollIntoView({behavior:'smooth',block:'start'});
+   if(inp&&typeof inp.focus==='function')inp.focus();
+  }
+ }catch(_){}
 }
 function uhMeddela(t){uhMeddelande=t;const s=$('uhStatus');if(s)s.textContent=t;}
 const uhFil=id=>uhData&&!uhData.filer.fel?uhData.filer.data.find(f=>f.id===id)||null:null;
