@@ -1,5 +1,9 @@
 # Ägarbeslut
 
+## 2026-11-25: byggplanens JSON (migration 359)
+
+Tobias svarade ordagrant ”ja till 359” på begäran om drift-ja för #1043 med SQL-hash `91855831`. Beslutet är infört i `DRIFT_JA.json` med fullständig SHA-256 för SQL och återställning.
+
 ## 2026-11-25: 357 och 353, nya drift-ja efter rättningar
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
