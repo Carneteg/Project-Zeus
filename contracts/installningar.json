@@ -2639,7 +2639,7 @@
       "angra": true,
       "status": "migration 335",
       "sites": "att_bygga",
-      "anmarkning": "2 prov (0–6, 0 = av): så många kontrollprov för skriva lägger startvägen 335 per arbetsyta och rullande dygn, för modeller med en nyckel i status fungerar men utan färskt kvitto. Oberoende av talet högst 0,05 kr i värsta fall per arbetsyta och dygn. Proven går i 273:s kö genom Växeln och dess spärrar."
+      "anmarkning": "2 prov (0–6, 0 = av): så många kontrollprov för skriva lägger startvägen 335 per arbetsyta och rullande dygn, för modeller med en nyckel i status fungerar men utan färskt kvitto. Oberoende av talet högst 1,00 kr i värsta fall per arbetsyta och dygn (353, Tobias 2026-11-25). Proven går i 273:s kö genom Växeln och dess spärrar."
     },
     {
       "id": "utredning.kontrollprov_timmar",
