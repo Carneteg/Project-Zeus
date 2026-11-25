@@ -1,6 +1,6 @@
 // ---------- v3: Idéer → ritning ----------
 // Allt ritas ur det som lästs (ideData, ideAux). Formulär ligger i <details> så att omritningen var
-// 20:e sekund väntar medan ägaren skriver; öppna fördjupningar står kvar när vyn ritas om.
+// 30:e sekund väntar medan ägaren skriver; öppna fördjupningar står kvar när vyn ritas om.
 let ideOppna=new Set();
 const ideOppen=k=>ideOppna.has(k)?' open':'';
 const ideKallaText=r=>r.kalla==='tobias'?'Din idé':r.kalla==='github'?'Från GitHub':'Från bevakningen';
