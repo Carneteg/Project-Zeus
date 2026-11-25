@@ -618,6 +618,25 @@ class Vaxeln(unittest.TestCase):
             self.assertTrue(copy.exists(), f"{copy} saknas")
             self.assertEqual(sha(copy), sha(CONTRACTS / rel), f"Edge Functionens kopia av {rel} skiljer sig")
 
+    def test_las_familjer_schema_array_only_and_hoppade_once(self):
+        """Planlås (#1059): schema avvisar null; filtrerade rutter får orsak en gång via assessment."""
+        schema = load("vaxel/request.schema.json")
+        self.assertEqual(schema["properties"]["las_familjer"]["type"], "array")
+        core = (VAXEL / "core.ts").read_text(encoding="utf-8")
+        self.assertIn('if ("las_familjer" in b)', core)
+        self.assertIn("lf == null || !Array.isArray(lf)", core)
+        index = (VAXEL / "index.ts").read_text(encoding="utf-8")
+        self.assertIn("lasFamExcluded", index)
+        self.assertIn('? "utanför las_familjer"', index)
+        # hoppade.push för lasFam bara i tom-409-grenen — inte före if (!order.length).
+        filter_at = index.index("const lasFam = filterLasFamiljer")
+        empty_if = index.index("if (incoming.las_familjer != null && !order.length)", filter_at)
+        assess_blocker = index.index("lasFamExcluded.has", filter_at)
+        self.assertLess(empty_if, assess_blocker)
+        self.assertEqual(index[filter_at:empty_if].count("hoppade.push"), 0,
+                         "ovillkorlig hoppade-push före tom-check ger dubblett när assessment skip:ar samma rutter")
+        empty_branch = index[empty_if:index.index("return json(409", empty_if)]
+        self.assertIn('orsak: "utanför las_familjer"', empty_branch)
 
 
 class ZeusDialogen(unittest.TestCase):

@@ -31,8 +31,8 @@ export type VaxelRequest = {
   prompt_version: string;
   idempotency_key?: string | null;
   exekverare: string;
-  /** Valfri tillåten lista av modellfamiljer (provider-id). Tom/saknad = ingen begränsning. */
-  las_familjer?: string[] | null;
+  /** Valfri tillåten lista av modellfamiljer (provider-id). Saknas fältet = ingen begränsning; null avvisas (schema är array). */
+  las_familjer?: string[];
   request: Record<string, unknown> & { messages: unknown[]; max_tokens: number };
 };
 
@@ -111,9 +111,10 @@ export function validateRequest(body: unknown): string[] {
     e.push("ogiltig idempotency_key");
   }
   if ("exekverare" in b && !(typeof b.exekverare === "string" && SLUG.test(b.exekverare))) e.push("ogiltig exekverare");
-  if ("las_familjer" in b && b.las_familjer != null) {
+  if ("las_familjer" in b) {
     const lf = b.las_familjer;
-    if (!Array.isArray(lf) || lf.length < 1 || lf.length > 20) {
+    // Schema: type array only — null/omit must match; null is not "unset".
+    if (lf == null || !Array.isArray(lf) || lf.length < 1 || lf.length > 20) {
       e.push("las_familjer ska vara en lista med 1–20 leverantörs-id");
     } else {
       const seen = new Set<string>();

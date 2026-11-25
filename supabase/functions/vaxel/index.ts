@@ -346,12 +346,17 @@ Deno.serve(async (req: Request) => {
       : [...toppRoutes.map(x => ({...x, topp:true})), ...routes.filter(x =>
           !toppRoutes.some(t => t.provider === x.provider && t.model === x.model))];
     // Planlås: anroparen kan begränsa till familjer med godtagna planer. Ingen tyst fallback.
+    // Uteslutna rutter syns fortfarande i unique/assessment (modellval); ge dem orsaken
+    // "utanför las_familjer" där och undvik tidig hoppade-push (annars dubblett via skip).
     const lasFam = filterLasFamiljer(order, incoming.las_familjer ?? null);
-    for (const x of lasFam.hoppade) {
-      hoppade.push({ provider: x.provider, model: x.model, orsak: "utanför las_familjer" });
-    }
+    const lasFamExcluded = new Set(
+      lasFam.hoppade.map((r) => `${r.provider}\0${r.model}`),
+    );
     order = lasFam.kept;
     if (incoming.las_familjer != null && !order.length) {
+      for (const x of lasFam.hoppade) {
+        hoppade.push({ provider: x.provider, model: x.model, orsak: "utanför las_familjer" });
+      }
       return json(409, errorBody("ingen_modell",
         "las_familjer lämnade ingen kandidat; ingen tyst fallback till andra modellfamiljer",
         trace, null, hoppade));
@@ -439,7 +444,9 @@ Deno.serve(async (req: Request) => {
         a.findIndex(y => y.provider === x.provider && y.model === x.model) === i);
       const assessed = await Promise.all(unique.map(async route => {
         const price = prices.find(p => p.provider === route.provider && p.model === route.model);
-        let blocker = !permitted.some(x => x.provider === route.provider && x.model === route.model)
+        let blocker = lasFamExcluded.has(`${route.provider}\0${route.model}`)
+          ? "utanför las_familjer"
+          : !permitted.some(x => x.provider === route.provider && x.model === route.model)
           ? lock ? "policy_lock_excludes_candidate" : "class_constraint_excludes_candidate" : null;
         blocker ??= jevKlassHinder(r.klass, route.provider) ??
           kaskadSkip(route, ws[0].tillatna_leverantorer, aktiva, price);

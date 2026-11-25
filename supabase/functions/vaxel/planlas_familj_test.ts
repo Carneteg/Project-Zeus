@@ -68,6 +68,9 @@ Deno.test("las_familjer: validateRequest och kontraktsschema", async () => {
   assert(requestSchema(med), JSON.stringify(requestSchema.errors));
 
   assert(validateRequest({ ...ok, las_familjer: [] }).some((e) => e.includes("las_familjer")));
+  assert(validateRequest({ ...ok, las_familjer: null }).some((e) => e.includes("las_familjer")),
+    "null avvisas — schema är array-only; utelämna fältet för ingen begränsning");
+  assert(!requestSchema({ ...ok, las_familjer: null }), "Ajv avvisar null");
   assert(validateRequest({ ...ok, las_familjer: ["Anthropic"] }).includes("ogiltigt las_familjer-id"));
   assert(validateRequest({ ...ok, las_familjer: ["anthropic", "anthropic"] }).includes("las_familjer får inte ha dubbletter"));
   assert(validateRequest({ ...ok, las_familjer: "anthropic" }).some((e) => e.includes("las_familjer")));

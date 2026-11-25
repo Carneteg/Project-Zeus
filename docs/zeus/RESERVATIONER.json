@@ -1193,7 +1193,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1059 tip 179a76d5. Exact + grön CI. C-lista: Tobias mergar. Publiceringsja efter merge.",
+      "lage": "PR #1059. Gemini medium: null↔schema + hoppade-dubblett rättade; Exact void på 5b776da1. C-lista: Tobias mergar. Publiceringsja efter merge.",
       "gren": "cursor/vaxel-planlas-familj-e4c9",
       "pr": 1059
     },
