@@ -407,10 +407,14 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
 
 # ---------------------------------------------------------------- flödet
 
-def changed_entries(gitdir, wt, base, run=subprocess.run):
-    """[(status, mode, path)] för allt som ändrats mot base, efter git add -A."""
-    git(gitdir, wt, 'add', '-A', run=run)
-    out = git(gitdir, wt, 'diff', '--cached', '--raw', '-z', '--no-renames', base, run=run)
+def changed_entries(gitdir, wt, base, run=subprocess.run, *, head=None):
+    """[(status, mode, path)] mot base för en commit eller den stagade arbetskatalogen."""
+    if head is None:
+        git(gitdir, wt, 'add', '-A', run=run)
+        revisions = ('--cached', base)
+    else:
+        revisions = (base, head)
+    out = git(gitdir, wt, 'diff', '--raw', '-z', '--no-renames', *revisions, run=run)
     parts, entries = out.split('\0'), []
     i = 0
     while i + 1 < len(parts):
@@ -595,9 +599,13 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     r = skydd.kontrollera('output', egen + '\n' + (utfall['sammanfattning'] or ''), 'leveransen')
     if r is not None:
         raise pb.ByggFel(f'Skyddsregeln {r.namn} blockerade leveransen; inget pushades.')
+    # Pröva den commit som faktiskt pushas mot byggorderns sökvägar.
+    entries = changed_entries(gitdir, wt, base, run=run, head=head)
+    pb.check_changes(entries, arbetsvagar)
+    if not zeus_spar and any(path in (pb.ORDERFIL, orderfil, journal) for _, _, path in entries):
+        raise pb.ByggFel('Zeus egna filer skulle hamna i det importerade repot')
     if vakt is not None:
-        # 211: den slutliga diffen, exakt det som pushas, prövas igen.
-        vakt([x for x in git(gitdir, wt, 'diff', '--name-only', '--no-renames', '-z', base, head, run=run).split('\0') if x])
+        vakt([path for _, _, path in entries])
     if len(diff) > MAX_DIFF:
         diff = diff[:MAX_DIFF] + '\n… (diffen kortad)'
 
