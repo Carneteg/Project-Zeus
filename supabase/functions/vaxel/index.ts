@@ -48,7 +48,7 @@ import {
   avvisatOversattAnrop, kaskadSkip, serviceRoleCaller, settingInt, shouldFallBack,
   GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type PrisSnapshot, filterLasFamiljer, planRoutes, researchAvrakning,
   anropKraverJsonBlock, contentText, extractJsonBlock,
-  type ResearchUsage, type Skipped, toOpenAIChat, toOpenAIResponses, needsOpenAIResponses, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
+  type ResearchUsage, hoppOrsakKod, type Skipped, toOpenAIChat, toOpenAIResponses, needsOpenAIResponses, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
 import { assess, evidence, rank, SELECTION_VERSION, freshCapability, timestampMicros, PROVBANK_REASON, UNVERIFIED_REASON, type Assessment } from "./selection.ts";
@@ -356,7 +356,7 @@ Deno.serve(async (req: Request) => {
     order = lasFam.kept;
     if (incoming.las_familjer != null && !order.length) {
       for (const x of lasFam.hoppade) {
-        hoppade.push({ provider: x.provider, model: x.model, orsak: "utanför las_familjer" });
+        hoppade.push({ provider: x.provider, model: x.model, orsak: hoppOrsakKod("utanför las_familjer") });
       }
       return json(409, errorBody("ingen_modell",
         "las_familjer lämnade ingen kandidat; ingen tyst fallback till andra modellfamiljer",
@@ -403,9 +403,10 @@ Deno.serve(async (req: Request) => {
       if(x){x.assessment.eligible=false;x.assessment.reason=reason;}
     };
     const skip = async (route: Route, steg: number, orsak: string) => {
-      rejectCandidate(route,orsak);
-      hoppade.push({ provider: route.provider, model: route.model, orsak });
-      await insertLog({ ...base, ...styr(route), provider: route.provider, model: route.model, steg, status: "hoppad", kostnad_sek: 0, fel: orsak });
+      const kod = hoppOrsakKod(orsak);
+      rejectCandidate(route, kod);
+      hoppade.push({ provider: route.provider, model: route.model, orsak: kod });
+      await insertLog({ ...base, ...styr(route), provider: route.provider, model: route.model, steg, status: "hoppad", kostnad_sek: 0, fel: kod });
     };
     if (lasStor) {
       for (const x of lasStorPlan) {

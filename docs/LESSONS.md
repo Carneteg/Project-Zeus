@@ -1241,3 +1241,7 @@ När main och en `cursor/`-gren båda ändrat `docs/zeus/RESERVATIONER.json`: ta
 ## 2026-11-25 — Växeln: ogiltigt strukturerat svar är fel, inte klar
 
 När prompten kräver ett ```json```-block (eller anropet sätter `kraver_json_block: true`) och svaret saknar/trasigt block: `zeus_vaxel_log.status=fel` med kostnad bokförd, sedan nästa kandidat. Annars räknas MiMo m.fl. som lyckade och 353:s felspärr hoppar aldrig över dem. `typat_beslut` har egen väg; `kraver_json_block: false` stänger av auto.
+
+## 2026-11-25 — Växeln hopporsakskoder
+
+Hoppad rad i `zeus_vaxel_log.fel` ska vara en av `HOPP_ORSAKER` (verktyg, format, policy, anslutning, kvot). Fri text mappar via `hoppOrsakKod` i `skip()`; okänd text → `policy`. Publicering av Växeln krävs innan SELECT i drift visar bara koderna.

@@ -665,6 +665,29 @@ export function settingInt(settings: Record<string, unknown>, key: string, stand
 
 export type Skipped = { provider: string; model: string; orsak: string };
 
+/** Fast lista över hopporsaker (M1). Loggens fel-fält för status=hoppad ska vara en av dessa. */
+export const HOPP_ORSAKER = ["verktyg", "format", "policy", "anslutning", "kvot"] as const;
+export type HoppOrsak = typeof HOPP_ORSAKER[number];
+
+export function arKandHoppOrsak(s: string): s is HoppOrsak {
+  return (HOPP_ORSAKER as readonly string[]).includes(s);
+}
+
+/** Mappar fri hopptext till en kod ur HOPP_ORSAKER. Okänd text blir policy (säker restklass). */
+export function hoppOrsakKod(text: string): HoppOrsak {
+  const t = String(text || "").toLowerCase();
+  if (/\bkvot\b|quota|saldo|billing|credit|taktgrans|budgeten räcker|insufficient/.test(t)) return "kvot";
+  if (/anslut|timeout|nätverk|network|econn|fetch failed|överbelast|529|eai_again|tillgänglighetsbeslut|kunde inte anropas/.test(t)) {
+    return "anslutning";
+  }
+  if (/verktyg|tool_choice|serververktyg|chat completions|responses-väg|responses api|openai_responses_item/.test(t)) {
+    return "verktyg";
+  }
+  if (/format|output_config|innehållet |systemprompt|stöds inte i openai|annat än text/.test(t)) return "format";
+  return "policy";
+}
+
+
 /** Databasens spärrar (triggers) blir kontraktets felkoder. */
 export function mapDbError(message: string): Fel {
   if (/^zeus_redan_kort:/.test(message)) return "redan_kort";
