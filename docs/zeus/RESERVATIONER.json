@@ -1088,7 +1088,7 @@
       "byggare": "claude",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "codex",
-      "lage": "PR #1041, granskad (GODKÄNN EFTER RÄTTNING), rättning pågår. Migrationsnummer 352 reserverat under migrationer. Kräver granskning på exakt head och DRIFT_JA enligt DRIFT.md; ingen post än. Överlämning: docs/zeus/overlamning/underlag-ide-352-20261124.md.",
+      "lage": "Driftsatt som migration 352. Driftkvitto #1052.",
       "gren": "claude/underlag-ide-352",
       "pr": 1041
     },
@@ -1099,9 +1099,9 @@
       "byggare": "codex",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "cursor",
-      "lage": "I kö från 2026-11-23 (Claude fyllde kön på Tobias påpekande). Ta uppdraget, skriv överlämningsfil i docs/zeus/overlamning/ (mappen skapas av #1027; skapa den annars) och öppna PR från grenen. Skrivområde: en ny migration (numret reserveras här enligt regeln) som ersätter tolkningen av byggplanssvaret i 327/230 (spärren 'svaret saknar ett JSON-block med planen'), med riktade SQL-prov som återger de nekade svaren. Drift kräver DRIFT_JA.",
+      "lage": "PR #1043, migration 359. Synkad med main och väntar på CI och granskning.",
       "gren": "codex/byggplan-jsonblock",
-      "pr": null
+      "pr": 1043
     },
     {
       "id": "spaning-verifierare-20261123",
@@ -1110,9 +1110,9 @@
       "byggare": "codex",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "I kö från 2026-11-23 (Claude fyllde kön på Tobias påpekande). Ta uppdraget, skriv överlämningsfil i docs/zeus/overlamning/ (mappen skapas av #1027; skapa den annars) och öppna PR från grenen. Skrivområde: verifieringen av spaningen i desktop_agent_v1_2.py (sök zeus_formaga) och dess prov; ett prov återger de nekade svaren 21–23/11 och visar att de nu godkänns. Ändras en databasregel: migration enligt reservationsregeln.",
+      "lage": "PR #1053. CI och verkligt modellomprov återstår.",
       "gren": "codex/spaning-verifierare",
-      "pr": null
+      "pr": 1053
     },
     {
       "id": "polymorphic-lab-sec-20261122",
@@ -1182,9 +1182,9 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "Köad 2026-11-24 på Tobias \"kör\". sites-admin/ är C-lista (scripts/auto_merge.py): Tobias mergar efter GODKÄNN och grön CI, om han inte säger \"NNN du mergar\".",
+      "lage": "PR #1046. Obligatorisk CI och C-listans merge återstår.",
       "gren": "cursor/kommandobryggan-flikar",
-      "pr": null
+      "pr": 1046
     },
     {
       "id": "vaxel-planlas-familj-20261124",
@@ -1193,9 +1193,9 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "Köad 2026-11-24 av Claude (se AGARBESLUT 2026-11-24, Cursors kö och Växelns planlås). supabase/functions/vaxel/ är C-lista: Tobias mergar efter GODKÄNN och grön CI, om han inte säger \"NNN du mergar\". Tobias publiceringsja (\"Publicera växeln\") gäller just detta planlås: Claude publicerar Växeln från main efter merge.",
+      "lage": "PR #1059. C-listans merge återstår före den godkända publiceringen.",
       "gren": "cursor/vaxel-planlas-familj",
-      "pr": null
+      "pr": 1059
     },
     {
       "id": "vaxel-strukturerat-svar-20261124",

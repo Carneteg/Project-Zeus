@@ -2,23 +2,23 @@
 
 Läs den här filen först i varje pass. Den visar de närmaste uppdragen per part, i ordning. Samordnaren (Claude) fyller på kön efter varje merge, så att ingen part står utan uppdrag. Detaljerna (skrivområde, gren, granskare, vem som mergar) står i uppdragsraden med samma id i `RESERVATIONER.json`.
 
-Senast uppdaterad: 2026-11-24 22:45 CET av Claude.
+Senast uppdaterad: 2026-11-25 av Codex.
 
 ## Codex
 
-1. `byggplan-jsonblock-20261123`: byggplanen nekas när modellsvaret saknar JSON-block. Det håller Elpriskollen utan plan. Viktigast.
-2. `spaning-verifierare-20261123`
+1. `byggplan-jsonblock-20261123`: [#1043](https://github.com/Carneteg/Project-Zeus/pull/1043), migration 359. CI och granskning återstår.
+2. `spaning-verifierare-20261123`: [#1053](https://github.com/Carneteg/Project-Zeus/pull/1053).
 3. `kommandobryggan-hem-fyra-block-20261121`
 
 ## Cursor
 
 1. `vaxel-planlas-familj-20261124`: lås planeringsuppdrag till modellfamiljer med godtagna planer. Tobias har gett publiceringsja för just detta.
 2. `vaxel-strukturerat-svar-20261124`
-3. Egna öppna PR:er: ta in main i #1037 och #1038 om de krockar.
+3. Öppna PR:er #1030, #1031, #1034 och #1036: verifiera aktuell CI och granskning.
 
 ## Claude
 
-1. #1055 (CI-gräns 120), därefter #1047: drift 354, sedan 353 (#1050) och 356 (#1049)
+1. #1047: baslinjeomprov 354. Därefter 353 (#1050) och 356 (#1049).
 2. Migration 357: fasgrinden utan krav på efterfrågebevis och milstolpe (Tobias ord förs in i AGARBESLUT i 357:s PR)
 3. Migration 358: idéprojekt får underlag från idékortet även när repot väntar (Firecrawl)
 4. Polymorphic: Dots PR 1–6 och MCP utåt
