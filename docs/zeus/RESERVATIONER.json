@@ -1179,7 +1179,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1038. ÄNDRA åtgärdad (överlämnings-SHA + sandlåde-UUID i vad). Omgranskas på ny tip. Claude mergar efter GODKÄNN+CI (C-lista).",
+      "lage": "Mergad #1038 (8e778632). Idéer tål trasig rad + sandlådefilter på main (C-lista sites-admin).",
       "gren": "cursor/ideer-tal-fel-26e9",
       "pr": 1038
     },
@@ -1222,7 +1222,7 @@
       "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "PR #1037. Anmält: docs/zeus/RESERVATIONER.json. Väntar Exact GODKÄNN + grön CI.",
+      "lage": "Mergad #1037 (a5201076). #1024 bokförd Mergad på main.",
       "gren": "cursor/zeus-kvitto-1024-mergad-092a",
       "pr": 1037
     },
@@ -1233,9 +1233,19 @@
       "byggare": "claude",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "codex",
-      "lage": "Byggd lokalt 2026-11-24 på claude/mingle-baslinje-354 (ej pushad). Migrationsnummer 354 reserverat. Kräver granskning på exakt head och DRIFT_JA enligt DRIFT.md; ingen post än. Överlämning: docs/zeus/overlamning/mingle-baslinje-354-20261124.md.",
+      "lage": "PR #1047. Granskad (GODKÄNN på exakt head), DRIFT_JA för 354 finns (Tobias \"354 du har mitt drift ja\"). Stängd utan merge 2026-11-25 07:08 CET och öppnad igen på Tobias \"öppna 1047 igen och kör drift\". Överlämning: docs/zeus/overlamning/mingle-baslinje-354-20261124.md.",
       "gren": "claude/mingle-baslinje-354",
-      "pr": null
+      "pr": 1047
+    },
+    {
+      "id": "cursor-kvitto-1037-1038-mergad-20261124",
+      "vad": "Bokför Mergad #1037 och #1038 i RESERVATIONER efter merge.",
+      "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "lage": "PR #1045. Återöppnad efter stängning utan merge; rematch main. Anmält: docs/zeus/RESERVATIONER.json. Väntar Exact GODKÄNN + grön CI.",
+      "gren": "cursor/zeus-kvitto-1037-1038-mergad-092a",
+      "pr": 1045
     }
   ]
 }
