@@ -1059,6 +1059,55 @@
    "niva": "global",
    "skiva": 9,
    "status": "byggd"
+  },
+  {
+   "id": "omrade.roadmap-byggare",
+   "funktion": "Områdesflik Roadmap och byggare: kort per byggare (Claude, Codex, Cursor, Zeus) från RESERVATIONER, roadmap Nu/Nästa/Senare, Behöver dig och Senaste",
+   "idag": null,
+   "ny": "#roadmap-byggare",
+   "niva": "global",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Tobias 2026-11-24 flikar-överlämning: ny områdessida, ingen motsvarande gammal vy."
+  },
+  {
+   "id": "omrade.bygge-moln",
+   "funktion": "Områdesflik Bygge och moln: byggordrar, molnkörningar, rökprov och tak med läget i dag, Behöver dig, funktionskort och Senaste",
+   "idag": null,
+   "ny": "#bygge-moln",
+   "niva": "global",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Tobias 2026-11-24 flikar-överlämning: ny områdessida, ingen motsvarande gammal vy."
+  },
+  {
+   "id": "omrade.granskning-pr",
+   "funktion": "Områdesflik Granskning och PR: byggare, granskning, CI och merge med läget i dag, Behöver dig, funktionskort och Senaste",
+   "idag": null,
+   "ny": "#granskning-pr",
+   "niva": "global",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Tobias 2026-11-24 flikar-överlämning: ny områdessida, ingen motsvarande gammal vy."
+  },
+  {
+   "id": "omrade.vakter",
+   "funktion": "Områdesflik Vakter: hälsa, stoppvakt, merge- och DDL-vakt och nattpass med läget i dag, Behöver dig, funktionskort och Senaste",
+   "idag": null,
+   "ny": "#vakter",
+   "niva": "global",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Tobias 2026-11-24 flikar-överlämning: ny områdessida, ingen motsvarande gammal vy."
+  },
+  {
+   "id": "zeus.kodhandelser",
+   "funktion": "Händelser i koden: PR:er öppnade, stängda, öppnade igen och mergade och pushar till grenar, med tid i svensk tid, vems gren och vem som gjorde det, röda larm (annan parts PR eller gren, massstängning), filter per part och typ och dygnssummering (zeus_kodhandelser, zeus_kodhandelse_dygn; migration 361)",
+   "idag": null,
+   "ny": "#zeus/kodhandelser",
+   "niva": "zeus",
+   "skiva": 9,
+   "status": "byggd"
   }
  ]
 }

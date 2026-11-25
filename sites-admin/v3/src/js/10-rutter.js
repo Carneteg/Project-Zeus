@@ -10,6 +10,10 @@ const RUTTER=[
  {id:'ekonomi',niva:'global',etikett:'Ekonomi',beskrivning:'Kostnad, budget och netto, uppdelat på projekt och Zeus.'},
  {id:'arkiv',niva:'global',etikett:'Arkiv',beskrivning:'Avslagna idéer, stoppade projekt och avbrutet arbete.'},
  {id:'fraga',niva:'global',etikett:'Fråga Zeus',beskrivning:'Fråga med text eller röst.'},
+ {id:'roadmap-byggare',niva:'global',etikett:'Roadmap och byggare',beskrivning:'Vad varje AI-byggare bygger nu och roadmapen Nu, Nästa, Senare.'},
+ {id:'bygge-moln',niva:'global',etikett:'Bygge och moln',beskrivning:'Byggordrar, molnkörningar, rökprov och tak.'},
+ {id:'granskning-pr',niva:'global',etikett:'Granskning och PR',beskrivning:'Byggare, granskning, CI och merge.'},
+ {id:'vakter',niva:'global',etikett:'Vakter',beskrivning:'Hälsa, stoppvakt, merge- och DDL-vakt och nattpass.'},
  {id:'portfolj',niva:'projekt',etikett:'Portfölj',beskrivning:'Alla projekt, deras steg, budget och netto.'},
  {id:'ideer',niva:'projekt',etikett:'Idéer',beskrivning:'Idétratten från underlag till godkänd version.'},
  {id:'kunder',niva:'projekt',etikett:'Kunder',beskrivning:'Utskick, målgrupper och svar.'},
@@ -23,6 +27,7 @@ const RUTTER=[
  {id:'zeus',niva:'zeus',etikett:'Läge och drift',beskrivning:'Körstatus, nödstopp, felkö, köragenter och scheman. Bara Zeus egen hälsa.'},
  {id:'zeus/vaxeln',niva:'zeus',etikett:'Växeln och leverantörer',beskrivning:'Nycklar, modellval, routning och priser.'},
  {id:'zeus/utveckling',niva:'zeus',etikett:'Utveckling av Zeus',beskrivning:'Bygglogg, förslag, rådet och Zeus egna uppdrag.'},
+ {id:'zeus/kodhandelser',niva:'zeus',etikett:'Händelser i koden',beskrivning:'Öppnade, stängda, mergade och pushade PR:er och grenar, vem som gjorde det, larm när en part rör en annan parts arbete och en dygnssummering.'},
  {id:'zeus/roadmap',niva:'zeus',etikett:'Roadmap och audit',beskrivning:'Vad som är byggt, pågår och planeras i Zeus, och om det fungerar. Varje rad visar sitt bevis.'},
  {id:'zeus/installningar',niva:'zeus',etikett:'Inställningar',beskrivning:'Hela inställningsregistret och ändringsloggen.'},
  {id:'zeus/sa-funkar',niva:'zeus',etikett:'Så funkar Zeus',beskrivning:'Hur Zeus går från idé till försäljning.'}
@@ -46,6 +51,7 @@ function menyOmrade(r){
  if(r.niva==='projekt')return 'portfolj';
  if(r.id==='ekonomi')return 'ekonomi';
  if(r.niva==='zeus')return 'zeus/installningar';
+ if(['roadmap-byggare','bygge-moln','granskning-pr','vakter','cockpit'].includes(r.id))return 'cockpit';
  return 'cockpit';
 }
 function ritaMeny(aktiv){
@@ -159,7 +165,7 @@ function vyTillstandFolj(t,n,mitt){
 // Byggda vyer ritas av sin egen funktion; övriga visar paritetslistan. Den öppna vyn läses om
 // var 30:e sekund när fliken syns, och när fliken blir synlig igen om läsningen då är äldre (09-lasrytm.js),
 // så att kön och siffrorna inte blir gamla. Datans ålder visas i vyerna (36-sanning.js); äldre än 60 s är "Inaktuellt".
-const BYGGDA={hem:()=>vyHem(),karta:()=>vyKarta(),cockpit:()=>vyCockpit(),zeus:()=>vyZeusDrift(),'zeus/vaxeln':()=>vyZeusVaxeln(),'zeus/utveckling':()=>vyZeusUtveckling(),'zeus/installningar':()=>vyZeusInstallningar(),'zeus/sa-funkar':()=>vySaFunkar(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi(),ideer:()=>vyIdeer(),'zeus/roadmap':()=>vyRoadmap('zeus',null),'projekt/roadmap':(projekt)=>vyRoadmap('projekt',projekt||valtProjekt),'projekt/styrning':(projekt)=>vyStyrning(projekt||valtProjekt),'projekt/arbetsrum':(projekt)=>vyArbetsrum(projekt||valtProjekt),portfolj:()=>vyPortfolj(),byggkarta:()=>vyByggkarta(),arkiv:()=>vyArkiv(),kunder:()=>vyKunder(),fraga:()=>vyFraga(),'projekt/drift':(projekt)=>vyProjektDrift(projekt||valtProjekt),'projekt/underhuven':(projekt)=>vyProjektUnderhuven(projekt||valtProjekt)};
+const BYGGDA={hem:()=>vyHem(),karta:()=>vyKarta(),cockpit:()=>vyCockpit(),zeus:()=>vyZeusDrift(),'zeus/vaxeln':()=>vyZeusVaxeln(),'zeus/utveckling':()=>vyZeusUtveckling(),'zeus/kodhandelser':()=>vyKodhandelser(),'zeus/installningar':()=>vyZeusInstallningar(),'zeus/sa-funkar':()=>vySaFunkar(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi(),ideer:()=>vyIdeer(),'zeus/roadmap':()=>vyRoadmap('zeus',null),'projekt/roadmap':(projekt)=>vyRoadmap('projekt',projekt||valtProjekt),'projekt/styrning':(projekt)=>vyStyrning(projekt||valtProjekt),'projekt/arbetsrum':(projekt)=>vyArbetsrum(projekt||valtProjekt),portfolj:()=>vyPortfolj(),byggkarta:()=>vyByggkarta(),arkiv:()=>vyArkiv(),kunder:()=>vyKunder(),fraga:()=>vyFraga(),'projekt/drift':(projekt)=>vyProjektDrift(projekt||valtProjekt),'projekt/underhuven':(projekt)=>vyProjektUnderhuven(projekt||valtProjekt),'roadmap-byggare':()=>vyOmrade('roadmap-byggare'),'bygge-moln':()=>vyOmrade('bygge-moln'),'granskning-pr':()=>vyOmrade('granskning-pr'),vakter:()=>vyOmrade('vakter')};
 let aktuellRutt=null;
 async function ritaAktuell(rutt,projekt){aktuellRutt=rutt;if(BYGGDA[rutt.id])await BYGGDA[rutt.id](projekt);else await ritaVy(rutt);}
 // Omritning av den öppna vyn. Anropas av intervallet, när fliken blir synlig och av testet (tvingad omritning).
