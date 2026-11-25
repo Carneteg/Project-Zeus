@@ -5,7 +5,7 @@
 - Gren och sha: claude/kodhandelser @ se `git log -1 origin/claude/kodhandelser`, ingen PR än
 - Gjort: migration 361 med återställning, självtest 8/8 och `tests/db/kodhandelser_361.sh` (29 mutationer); `scripts/kodhandelser.py` och workflowen `zeus-kodhandelser.yml`/`zeus-kodhandelser-push.yml`; fliken (`62-kodhandelser.js`, `test-v3-kodhandelser.cjs`), kontrakten och reservationen.
 - Nästa steg: öppna PR:en, fristående Claude-underagent granskar exakt head, grön CI; Tobias mergar (C-listan) och ger drift-ja för 361 bundet till sha256 i STATUS.json; Claude driftsätter via zeus-drift-godkand.
-- Hinder: Tobias merge och drift-ja (DRIFT_JA-posten för 361 är inte införd i rättningsrundan).
+- Hinder: Tobias merge (C-listan). Drift-ja "ja 361 4049fa53" är infört i DRIFT_JA.json.
 - Uppföljning (granskningen av #1065 på cf6e4e68, en senare migration; 361:s SQL ändras inte):
   - L1: en push till en PR-gren ger två larm (pushad och uppdaterad); larma `uppdaterad` bara utan `pushad` med samma gren och head_sha.
   - L2: reservens undantag gäller också en helt ny gren utan push från grenens part; kräv minst en tidigare push.
