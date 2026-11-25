@@ -135,7 +135,7 @@ också ger en fråga i kön". Två vakter lägger en fråga i kön när drift el
   GitHub-konto. Att granskaren är oberoende och från en annan leverantör än byggaren kan därför inte kontrolleras av
   mergevakten; ACK-raden är en överenskommelse som den som mergar intygar. Den som kan kommentera som ägaren kan skriva
   en ACK-rad. Det som kontrolleras är rad, head-sha, tid före mergen, CI, squash och C-listan. Granskningen av #578
-  (Qodo) pekade på samma sak: med det delade ägarkontot kan oberoendet bakom ACK-raden inte verifieras automatiskt.
+  (Qodo, borttagen sedan 2026-11-25) pekade på samma sak: med det delade ägarkontot kan oberoendet bakom ACK-raden inte verifieras automatiskt.
   Det är den accepterade arkitekturen tills ägaren beslutar något annat (till exempel ett eget konto eller en
   GitHub App för granskaren); skriptet försöker inte lösa det.
 
