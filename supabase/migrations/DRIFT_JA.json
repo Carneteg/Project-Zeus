@@ -622,6 +622,13 @@
       "kalla": "Tobias i Claude Code-sessionen 2026-11-25 cirka 12:20 CET, ordagrant: \"ja 353 3f6d995e, ja 357 2b0b0330\". Svar på Claudes fråga om nytt drift-ja för 357 efter att driften 11:48 (run 45598528925) stoppade i torrkörningen på källkontrollen (PG17:s MAINTAIN-privilegium m i vyernas ACL; ingenting ändrat). Rättningen godtar ACL med och utan m och inget annat; fristående GODKÄNN på 63a8fddd; hela källkontrollen läst i drift i DO-block med raise (alla kontroller passerade). Avgränsat till SQL 357 med nedanstående SHA256.",
       "sql_sha256": "2b0b0330c769a6c8c3703bc89c99ba3f20c1413f0ee5b25059f40d93bb0b30a4",
       "rollback_sha256": "3dc9fff5959689524e5f148fbf4bffcbed29984c24e1c376676baaaa17c1d20c"
+    },
+    "361": {
+      "datum": "2026-11-25",
+      "citat": "ja 361 4049fa53",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-25 cirka 08:35 CET, ordagrant: \"ja 361 4049fa53\". Svar på Claudes fråga om drift-ja för 361 (#1065, händelseloggen för koden), bundet till SQL-filens sha256 som börjar 4049fa53. Avgränsat till SQL 361 med nedanstående SHA256; ändras filen gäller ja:t inte. Ordinarie granskning på exakt head, grön CI och merge (C-listan: Tobias) gäller.",
+      "sql_sha256": "4049fa53e7165c5c01c0631a3ac445db194a105b1712e6cf95ea782c379e705a",
+      "rollback_sha256": "653d3a2772b41f4ec93d3135dea32acb9304e94a1ea03e2c8abe951f7af4ab22"
     }
   },
   "readback_environment_audit": {
