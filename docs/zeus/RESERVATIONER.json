@@ -1098,7 +1098,7 @@
       "kedjesteg": "R6 (det som kräver Tobias samlat på ett ställe)",
       "byggare": "claude",
       "granskare": "egen underagent (samma leverantör)",
-      "lage": "Byggd lokalt på grenen, ingen PR än. Skrivområde: nya sites-admin/v3/src/js/41c-vantar.js, sites-admin/v3/src/css/08-vantar.css och sites-admin/test-v3-vantar.cjs; registrering i sites-admin/v3/src/js/10-rutter.js (rutten och primärmenyn), sites-admin/v3/src/layout.html (stilen), sites-admin/v3/PARITET.json (raden global.vantar-pa-dig) och den byggda sites-admin/v3/index.html; proven sites-admin/test-v3-nav.cjs, sites-admin/test-v3-designskal.cjs, sites-admin/test-v3-beslut-kort.cjs (kör test-v3-vantar.cjs) och tests/test_forenklad_brygga.py; docs/zeus/AGARBESLUT.md och den här filen. Överlappar #1046 (Cursor) i 10-rutter.js, test-v3-nav.cjs och test-v3-designskal.cjs med små, skilda ändringar. C-lista (sites-admin/): Tobias mergar.",
+      "lage": "Byggd lokalt på grenen, ingen PR än. Skrivområde: nya sites-admin/v3/src/js/41c-vantar.js, sites-admin/v3/src/css/08-vantar.css och sites-admin/test-v3-vantar.cjs; registrering i sites-admin/v3/src/js/10-rutter.js (rutten och primärmenyn), sites-admin/v3/src/layout.html (stilen), sites-admin/v3/PARITET.json (raden global.vantar-pa-dig) och den byggda sites-admin/v3/index.html; proven sites-admin/test-v3-nav.cjs, sites-admin/test-v3-designskal.cjs, sites-admin/test-v3-beslut-larm.cjs (kör test-v3-vantar.cjs) och tests/test_forenklad_brygga.py; docs/zeus/AGARBESLUT.md och den här filen. Överlappar #1046 (Cursor) i 10-rutter.js, test-v3-nav.cjs och test-v3-designskal.cjs med små, skilda ändringar. C-lista (sites-admin/): Tobias mergar.",
       "gren": "claude/vantar-pa-dig",
       "pr": null
     },

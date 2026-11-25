@@ -214,3 +214,6 @@ function setup({ kö = ko, rader = beslut, confirmSvar = true, felVid = null, ka
 
   console.log('test-v3-beslut-larm: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
+
+// Väntar på dig (Tobias 2026-11-25) ingår i samma obligatoriska klientkontroll.
+require('./test-v3-vantar.cjs');
