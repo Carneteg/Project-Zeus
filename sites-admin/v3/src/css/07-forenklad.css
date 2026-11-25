@@ -8,7 +8,8 @@
  --glas-kant:light-dark(#d8ddea,#2b344b);--sidofalt:light-dark(#ffffff,#121829);
  --sidobredd:220px;--fk-lila:light-dark(#6844c7,#b4a1ff);
 }
-body{font-size:14px;line-height:1.55}
+body{font-size:15px;line-height:1.55}
+label,.etikett,.ck-atgard-grupp h3,.fk-matt>span,.fk-fotnot{font-size:12px}
 .sidofalt{padding:34px 16px 20px}
 .marke{font-size:22px;letter-spacing:2px;margin:0 16px 44px;gap:0}
 .marke-symbol,.marke small,.meny>.meny-rubrik{display:none}
@@ -24,12 +25,12 @@ body{font-size:14px;line-height:1.55}
 .topp{position:absolute;top:36px;right:40px;min-height:0;height:auto;margin:0;padding:0;background:none;border:0;z-index:21;max-width:calc(100% - 480px)}
 .brodsmula{display:none}.topp-hoger{gap:14px}.topp-status{font-size:11px}
 .nodstopp-lank{border-color:color-mix(in srgb,var(--fel) 65%,var(--kant));color:var(--fel);border-radius:6px;font-size:12px}
-.innehall,.innehall:has(#ckSkal.ck-modern){padding:38px 40px 48px;max-width:1020px;margin:0 auto}
+.innehall,.innehall:has(#ckSkal.ck-modern){padding:38px 40px 48px;max-width:1800px;margin:0 auto}
 .innehall h1{font-size:28px;line-height:1.3;font-weight:700;letter-spacing:-.6px;margin:0 0 28px}
 .vy-niva{margin-top:40px}
 body[data-vy="cockpit"] .vy-niva,body[data-vy="zeus/installningar"] .vy-niva,
 body[data-vy="cockpit"] #vyBeskrivning,body[data-vy="zeus/installningar"] #vyBeskrivning{display:none}
-body[data-vy="zeus/installningar"] .innehall{max-width:840px}
+body[data-vy="zeus/installningar"] .innehall{max-width:1800px}
 .kort,.siffra,.projektkort{border:1px solid var(--kant);border-radius:10px;background:var(--yta);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 .kort{padding:22px 24px;margin:0 0 18px}
 .kort h2{font-size:15px;line-height:1.5;font-weight:600;margin:0 0 15px;letter-spacing:0}
@@ -91,7 +92,6 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,t
 .fk-avancerat[open]>summary{padding-bottom:20px}.fk-sokfalt{margin:0 0 20px}.fk-sokfalt label{display:block;font-size:12px;margin-bottom:8px}.fk-sokfalt input{width:100%}
 .fk-avancerat .inst-kalla{font-size:11px}.fk-avancerat .kort{padding:18px}.fk-avancerat .inst-omrade h2{font-size:14px}
 [hidden]{display:none!important}
-@media(min-width:1800px){.innehall:has(#ckSkal.ck-modern){max-width:1600px}}
 @media(max-width:1000px){.topp{right:24px}.topp-status{max-width:170px}.innehall,.innehall:has(#ckSkal.ck-modern){padding:34px 24px 50px}}
 @media(max-width:760px){
  :root{--sidobredd:0px}.sidofalt{padding:20px 16px 12px}.marke{margin:0 0 18px 10px;font-size:19px}
@@ -120,3 +120,30 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,t
 #ckSkal.ck-modern .ck-atgard-kort p{font-size:12px}
 #ckSkal.ck-modern .ck-atgard-grupp{margin-top:12px;padding-top:12px}
 #ckSkal.ck-modern .ck-atgard-grupp h3{font-size:12px;color:var(--dampad)}
+#ckSkal.ck-modern .ck-atgard-vantar{border-top:1px solid var(--kant);padding-top:12px;margin-top:12px}
+#ckSkal.ck-modern .ck-atgard-vantar>summary{cursor:pointer;list-style:none}
+#ckSkal.ck-modern .ck-atgard-vantar>summary h3{display:inline;margin:0}
+
+/* Områdesflikar (Tobias 2026-11-24) */
+.of-flikar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 22px;padding:4px;background:var(--bg);border:1px solid var(--kant);border-radius:8px}
+.of-flik{display:inline-flex;align-items:center;min-height:36px;padding:6px 14px;border-radius:5px;text-decoration:none;color:var(--dampad);font-size:13px;font-weight:500}
+.of-flik.aktiv,.of-flik[aria-selected="true"]{background:var(--yta-2);color:var(--text)}
+.of-huvud{margin:0 0 22px}.of-huvud h1{margin:0 0 8px}.of-huvud p{margin:0;font-size:15px}
+.of-lage,.of-behover,.of-funktioner,.of-senaste,.of-byggare,.of-roadmap,.of-under{margin:0 0 22px}
+.of-behover{padding:16px 18px;border-radius:10px;border:1px solid var(--du);background:light-dark(#fff8e9,#242132)}
+.of-matt-rad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}
+.of-matt{border:1px solid var(--kant);border-radius:10px;background:var(--yta);padding:16px;display:flex;flex-direction:column;gap:6px}
+.of-matt>span{font-size:12px;color:var(--dampad)}.of-matt strong{font-size:20px;font-weight:600}
+.of-kortgrid,.of-bygggrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.of-kort,.of-byggkort{border:1px solid var(--kant);border-radius:10px;background:var(--yta);padding:16px 18px}
+.of-kort header{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin-bottom:10px}
+.of-nr{font-family:var(--mono);font-size:12px;color:var(--dampad)}.of-kort h3,.of-byggkort h3{margin:0;font-size:15px;flex:1}
+.of-status{font-size:12px;color:var(--dampad)}.of-kort p,.of-byggkort p,.of-byggkort li{margin:0 0 6px;font-size:14px}
+.of-rm-rad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.of-rm-kol{border:1px solid var(--kant);border-radius:10px;background:var(--yta);padding:14px 16px}
+.of-rm-kol h3{margin:0 0 10px;font-size:14px}.of-rm-kol p{margin:0 0 10px;font-size:14px}
+.of-senaste ul{list-style:none;margin:0;padding:0}.of-senaste li{padding:8px 0;border-top:1px solid var(--kant);font-size:14px}
+.of-senaste time{font-family:var(--mono);font-size:12px;color:var(--dampad);margin-right:8px}
+.of-under{border-top:1px dashed var(--kant);padding-top:18px}
+@media(max-width:900px){.of-matt-rad,.of-rm-rad{grid-template-columns:1fr 1fr}.of-flik{font-size:12px;padding:5px 10px}}
+@media(max-width:600px){.of-matt-rad,.of-rm-rad{grid-template-columns:1fr}}

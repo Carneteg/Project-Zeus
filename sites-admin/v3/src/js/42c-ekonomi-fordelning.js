@@ -141,12 +141,12 @@ async function fdBeslut(typ,id,knapp,belopp,kommentar){
   if(x.length!==1||!fdArBegaran(x[0])||x[0].id!==id||x[0].status!==vantat||Number(x[0].beviljat_sek)!==v)throw new Error('obekräftat');
   fdMeddela(typ==='sank'?'Beloppet är sänkt till '+kr(v)+'.':v===0?'Begäran är avslagen.':kr(v)+' är beviljat för den här månaden.');toast(fdMeddelande);return true;
  }catch{fdOsaker=true;fdMeddela(FD_OBEKRAFTAT);return false;}
- finally{fdUpptagen=false;await vyEkonomi();}
+ finally{fdUpptagen=false;await vyEkonomi();if(typeof ofAterlaggOmrade==='function')await ofAterlaggOmrade('ekonomi');}
 }
 async function fdKontrollerat(){
  if(!fdOsaker)return;
- await vyEkonomi();
- if(confirm('Läget är omläst. Har du kontrollerat om beslutet redan sparats? Gör inget nytt försök om läget är oklart.')){fdOsaker=false;fdMeddelande='';await vyEkonomi();}
+ await vyEkonomi();if(typeof ofAterlaggOmrade==='function')await ofAterlaggOmrade('ekonomi');
+ if(confirm('Läget är omläst. Har du kontrollerat om beslutet redan sparats? Gör inget nytt försök om läget är oklart.')){fdOsaker=false;fdMeddelande='';await vyEkonomi();if(typeof ofAterlaggOmrade==='function')await ofAterlaggOmrade('ekonomi');}
 }
 document.addEventListener('submit',e=>{
  const f=e.target?.closest?.('[data-fd-form]');if(!f)return;e.preventDefault();
