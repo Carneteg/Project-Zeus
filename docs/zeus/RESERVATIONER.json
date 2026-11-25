@@ -1519,8 +1519,8 @@
       "klart": "Dokumentet listar behörigheter, gränser och ett prov som visar att arbetaren inte når nycklar; kommentar på #891 länkar dokumentet.",
       "beroenden": "Inga. Kan börjas när kön ovan är tom.",
       "kraver_tobias": "Ja för aktivering (konto och nycklar). Planen kräver inget ja.",
-      "lage": "Köad 2026-11-25 av Claude på Tobias påpekande samma dag (se AGARBESLUT 2026-11-25 och docs/zeus/KO.md). Ta uppdraget genom att skriva överlämningsfilen docs/zeus/overlamning/<id>.md och öppna PR från grenen.",
-      "gren": "cursor/891-kodarbetare-plan",
+      "lage": "Bygger: docs/specs/CURSOR-KODARBETARE.md (behörigheter, gränser, nyckel-prov §6). Aktivering (§7) kräver Tobias. Kommentar på #891 efter Exact.",
+      "gren": "cursor/891-kodarbetare-plan-ac0d",
       "pr": null
     },
     {
