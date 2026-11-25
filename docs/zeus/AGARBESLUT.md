@@ -6,6 +6,12 @@
 |---|---|---|---|
 | 08:20 CET | "Ja väntar fliken" (svar på frågan om fliken; önskan i samma chatt: "jag önskar att i zeus så stod en flik där saker och ting väntar på beslut från mig, då glömmer jag itne det") | Byggja för en flik "Väntar på dig" i Kommandobryggan v3 (gren `claude/vantar-pa-dig`, uppdragsraden `vantar-pa-dig-20261125` i [`RESERVATIONER.json`](RESERVATIONER.json)): ett eget primärval i menyn med antal, som samlar det som väntar på Tobias ur befintliga källor (beslutskön, byggplaner i förslag, drift-ja, arbetsläget och ägarens ärenden), bara läsning och inga nya skrivvägar. Läst snävt: ja:t är byggmandat, inte merge-ja. `sites-admin/` är C-lista. | Merge av PR:en (C-listan), om han inte säger "NNN du mergar". |
 
+## 2026-11-25: en djup kö per part
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| morgon | "både codex och cursor verkar inte ha någon road map att bygga vidare på zeus då de står och väntar" (efter "varken codex eller cursor säger sig ha en backlogg eller något nytt bygguppdrag, du måste sköta detta bättre så att de inte står och väntar på dig" 2026-11-24) | Kön i `docs/zeus/KO.md` (#1057, tre till fyra rader per part) räckte inte. Claude skriver om den till minst 6 uppdrag per part i prioritetsordning, med NU-rader överst som inte väntar på någon annan, och lägger en uppdragsrad per nytt uppdrag i `RESERVATIONER.json` (status köad, klart-kriterium, beroenden, om Tobias krävs). Regeln att parten skriver ett ärende till Claude när kön har färre än 3 uppdrag, och att Claude fyller på inom en timme, är *Claudes tolkning, som Tobias kan ändra*. | Drift-ja och C-listans merge enligt avsnittet "Det här kräver Tobias" i `KO.md`. |
+
 ## 2026-11-24: Cursors kö och Växelns planlås
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
