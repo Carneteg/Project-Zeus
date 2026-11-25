@@ -358,6 +358,8 @@ async function vyZeusVaxeln(){
  const [nycklar,vaxel]=await Promise.all([las(lasNycklar),lasVaxeln()]);
  nyckelLage=nycklar.data||null;vaxelData=vaxel;
  $('vy').innerHTML=(nycklar.fel?kortFel('Nycklar och kopplingar',nycklar.fel+'; inga nycklar kan sparas härifrån just nu','nycklar'):ritaNycklar(nyckelLage))+ritaVaxeln(vaxel);
+ // M2: återlägg områdesflikar efter nyckel-/växel-omritning.
+ if(typeof ofAterlaggOmrade==='function')await ofAterlaggOmrade('zeus/vaxeln');
 }
 document.addEventListener('click',e=>{
  const k=e.target.closest?.('[data-nyckel-kontroll]');if(k){kontrolleraNycklar(k.dataset.nyckelKontroll==='alla'?null:k.dataset.nyckelKontroll).then(ok=>{if(ok)vyZeusVaxeln();});return;}

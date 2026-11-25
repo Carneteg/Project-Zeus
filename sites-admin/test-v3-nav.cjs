@@ -15,7 +15,11 @@ for (const r of RUTTER) {
   if (r.niva === 'zeus') assert(r.id === 'zeus' || r.id.startsWith('zeus/'), `${r.id} är en Zeus-vy`);
   if (r.cell) assert(r.niva === 'projekt' && r.id.startsWith('projekt/'), `${r.id} är en cellvy`);
 }
-assert.deepEqual(RUTTER.filter((r) => r.niva === 'global').map((r) => r.id), ['hem', 'karta', 'cockpit', 'beslut', 'vantar', 'ekonomi', 'arkiv', 'fraga']);
+assert.deepEqual(RUTTER.filter((r) => r.niva === 'global').map((r) => r.id), ['hem', 'karta', 'cockpit', 'beslut', 'vantar', 'ekonomi', 'arkiv', 'fraga', 'roadmap-byggare', 'bygge-moln', 'granskning-pr', 'vakter']);
+assert.equal(tolkaHash('#roadmap-byggare').rutt.id, 'roadmap-byggare');
+assert.equal(tolkaHash('#bygge-moln').rutt.id, 'bygge-moln');
+assert.equal(tolkaHash('#granskning-pr').rutt.id, 'granskning-pr');
+assert.equal(tolkaHash('#vakter').rutt.id, 'vakter');
 
 // Rutter: okänt leder till Hem; cellvyer kräver ett projekt-id.
 assert.equal(tolkaHash('').rutt.id, 'cockpit', 'roten öppnar Zeus startsida enligt referensen från 12 november');
