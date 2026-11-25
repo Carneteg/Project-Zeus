@@ -276,7 +276,7 @@ CHECKSUMS = {
     "zeus/governance.undantag.v1.json": "943af85485f481b13ce6c04b179e08af957e103c9c853d82fce8d51e99c5f4f9",
     "uppdrag/uppdrag.v1.schema.json": "e2a76a93fd4de605405c5122c22d8528f00ba1fec83d93ce594eed957cf0a10b",
     "vaxel/error.schema.json": "798bb217ef7d2cfca1395d35e5dfd211b4eb4e02138e07635c0bfd878a824e6f",
-    "vaxel/request.schema.json": "11cc5ab934281839636da0672ed39779019f197970a55894fbd032af651f356a",
+    "vaxel/request.schema.json": "bd104bf7aae6c637719422af8b762e6b61a98a0ccef393526b21a6770665c303",
     "vaxel/response.schema.json": "4ca5723f66c3b7dc58de98ab1f5a5565d55c078ede49ad946217e082b2929034",
     "views/zeus_agartid_vecka.row.schema.json": "95dd493314111d17a6f84d9283304b1c05d1e1437e6ff0df9ab11195c32297a3",
     "views/zeus_bestallning_status.row.schema.json": "47d1ca5041373c49728392981d1db5d45758d718f4b8de050ef90e68a385c658",

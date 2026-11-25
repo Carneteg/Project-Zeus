@@ -1217,3 +1217,7 @@ Mandattilläggets `data-styr-projekt` + jämförelse mot `styrVisat()` räcker i
 ## 2026-11-23 — Cursor kvitto efter C-lista-merge
 
 När Tobias mergar C-lista-PR:er (#1008/#1014): uppdatera `RESERVATIONER.json` till Mergad och parkera stängda kvitto-PR:er (t.ex. #996) i IDEKO i samma pass. Ta nästa rad med byggare cursor; ta inte `kimi-styrning-projektvakt` om ROLLER/kanon pekar om den till Claude.
+
+## 2026-11-25 — Växeln planlås: las_familjer, aldrig tyst fallback
+
+Planeringsuppdrag som ska gå till familjer med godtagna planer skickar `las_familjer` (provider-id-lista) i Växel-anropet. Fältet måste finnas i båda request-scheman och i `core.ts` TOP (additionalProperties: false). Filter efter `planRoutes`; tom behållen lista → 409 `ingen_modell` med tydlig text, aldrig fallback till andra familjer. Saknas fältet: oförändrat beteende.

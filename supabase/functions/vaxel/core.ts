@@ -5,9 +5,11 @@ const SLUG = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TRACE = /^[A-Za-z0-9._:-]+$/;
 const TOP = ["contract_version", "workspace", "task_id", "klass", "kritisk", "underkannanden", "trace_id",
-  "prompt_version", "idempotency_key", "exekverare", "request", "recovery_probe_id"];
+  "prompt_version", "idempotency_key", "exekverare", "request", "recovery_probe_id", "las_familjer"];
 // 247: beslutsschema (JSON Schema) finns bara i klassen typat_beslut och krävs där (jev.ts).
 const REQ = ["system", "messages", "tools", "tool_choice", "max_tokens", "output_config", "beslutsschema"];
+/** Leverantörs-id i las_familjer (zeus_providers.id), t.ex. anthropic, gemini_aistudio. */
+const PROVIDER_SLUG = /^[a-z][a-z0-9_]{0,39}$/;
 
 // Nycklar och hemligheter får aldrig hamna i en prompt (spec v4 avsnitt 0.5).
 const HEMLIGHETER = [
@@ -29,6 +31,8 @@ export type VaxelRequest = {
   prompt_version: string;
   idempotency_key?: string | null;
   exekverare: string;
+  /** Valfri tillåten lista av modellfamiljer (provider-id). Tom/saknad = ingen begränsning. */
+  las_familjer?: string[] | null;
   request: Record<string, unknown> & { messages: unknown[]; max_tokens: number };
 };
 
@@ -107,6 +111,25 @@ export function validateRequest(body: unknown): string[] {
     e.push("ogiltig idempotency_key");
   }
   if ("exekverare" in b && !(typeof b.exekverare === "string" && SLUG.test(b.exekverare))) e.push("ogiltig exekverare");
+  if ("las_familjer" in b && b.las_familjer != null) {
+    const lf = b.las_familjer;
+    if (!Array.isArray(lf) || lf.length < 1 || lf.length > 20) {
+      e.push("las_familjer ska vara en lista med 1–20 leverantörs-id");
+    } else {
+      const seen = new Set<string>();
+      for (const x of lf) {
+        if (typeof x !== "string" || !PROVIDER_SLUG.test(x)) {
+          e.push("ogiltigt las_familjer-id");
+          break;
+        }
+        if (seen.has(x)) {
+          e.push("las_familjer får inte ha dubbletter");
+          break;
+        }
+        seen.add(x);
+      }
+    }
+  }
   const r = b.request as Record<string, unknown> | undefined;
   if ("request" in b) {
     if (typeof r !== "object" || r === null || Array.isArray(r)) {
@@ -530,6 +553,22 @@ export function stortKontextKlass(klass: string, tokens: number, troskel: number
 /** Bara Vertex AI i EU för las-stor, vad routningen eller ett lås än säger. */
 export function lasStorRoutes(routes: Route[]): Route[] {
   return routes.filter((r) => r.provider === LAS_STOR_LEVERANTOR);
+}
+
+/** Planlås (#1054): begränsa kandidaterna till angivna modellfamiljer (provider-id).
+ *  Saknas listan eller är den null: ingen begränsning (andra klasser opåverkade).
+ *  Finns listan: bara matchande rader behålls; övriga returneras som hoppade.
+ *  Tom behållen lista betyder ingen kandidat — anroparen får ett tydligt fel, aldrig tyst fallback. */
+export function filterLasFamiljer(
+  routes: Route[],
+  lasFamiljer: string[] | null | undefined,
+): { kept: Route[]; hoppade: Route[] } {
+  if (lasFamiljer == null) return { kept: routes, hoppade: [] };
+  const allow = new Set(lasFamiljer);
+  const kept: Route[] = [];
+  const hoppade: Route[] = [];
+  for (const r of routes) (allow.has(r.provider) ? kept : hoppade).push(r);
+  return { kept, hoppade };
 }
 
 /** 101: en reservation som budgeten stoppar för en toppmodell prövar nästa,
