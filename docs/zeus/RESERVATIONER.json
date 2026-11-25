@@ -1211,9 +1211,9 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "Köad 2026-11-24 av Claude (se AGARBESLUT 2026-11-24, Cursors kö och Växelns planlås). Rättat 2026-11-25: supabase/functions/vaxel/ står inte på C-listan i AUTONOMI.md; merge enligt BK-A efter GODKÄNN och grön CI. Tobias publiceringsja (\"Publicera växeln\") gäller just detta planlås: Claude publicerar Växeln från main efter merge.",
-      "gren": "cursor/vaxel-planlas-familj",
-      "pr": null
+      "lage": "PR #1059. Gemini medium: null↔schema + hoppade-dubblett rättade; rematch main 032da69c (#1047). Exact void på 344126de. Tobias «1059 du mergar» efter Exact+grön CI. Publiceringsja efter merge.",
+      "gren": "cursor/vaxel-planlas-familj-e4c9",
+      "pr": 1059
     },
     {
       "id": "vaxel-strukturerat-svar-20261124",
