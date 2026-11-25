@@ -1734,6 +1734,20 @@
       "lage": "Byggd lokalt på grenen 2026-11-25, inte pushad och ingen PR. Återstår: fristående granskning på exakt slutversion, push, PR, grön CI, merge.",
       "gren": "claude/glesare-lasning",
       "pr": null
+    },
+    {
+      "id": "kommandobryggan-audit-cache-20261125",
+      "vad": "Kommandobryggan v3 läser vyn zeus_audit högst en gång per 10 minuter per flik (Tobias 2026-11-25: \"ja glesare läsning\"; ägarens rådgivare: \"pausa pollingen mot zeus_audit\"). Bakgrund 2026-11-25 ~12:20 CET: databasen på ~96 % CPU, zeus_audit över 5 s per läsning och ~620 av ~730 5xx-svar under dygnet; Hem läste den var 30:e sekund även efter #1075. lasAudit i 30-data.js blir en delad cache för Hem, Roadmap och Karta: samtidiga anrop delar en pågående läsning, vid fel visas senast lästa data och nästa försök görs först 10 minuter efter felet. Ingen SQL ändras; vyns egen rättning görs separat som migration.",
+      "kedjesteg": "undantag (drift: databasens CPU 2026-11-25)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "skrivomrade": "sites-admin/v3/src/js/30-data.js (lasAudit), den byggda sites-admin/v3/index.html (node sites-admin/build.mjs), provet sites-admin/test-v3-audit-cache.cjs (ny), stubben clearTimeout i test-v3-vyer.cjs, test-v3-paritet-a.cjs och test-v3-karta.cjs (läsningen har en tidsgräns på 20 s), en rad i steget Kommandobryggans klienttester i .github/workflows/kontrakt.yml (C-listan) och den här filen. Codex område (40-hem.js) och all SQL rörs inte.",
+      "klart": "node sites-admin/build.mjs --check och alla klientprov i kontrakt.yml gröna; test-v3-audit-cache.cjs visar högst 3 läsningar av zeus_audit på 30 min med Hem öppen (förut 60) och ingen ny läsning inom 10 min efter 522 medan gammal data visas; efter merge syns färre anrop mot zeus_audit i Supabase API-loggen.",
+      "beroenden": "Inga.",
+      "kraver_tobias": "Ja för merge: .github/workflows/kontrakt.yml står på C-listan.",
+      "lage": "Byggd lokalt på grenen 2026-11-25, inte pushad och ingen PR. Återstår: fristående granskning på exakt slutversion, push, PR, grön CI, merge.",
+      "gren": "claude/audit-cache",
+      "pr": null
     }
   ]
 }
