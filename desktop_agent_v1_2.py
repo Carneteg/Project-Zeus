@@ -1667,6 +1667,31 @@ def _is_baseline_goal(goal):
     return bool(re.match(r"^\[TEXTLÄGE\] \[PROJEKTANALYS [0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\]", goal))
 
 
+def _is_build_plan_goal(goal):
+    return bool(re.match(r"^\[TEXTLÄGE\] \[BYGGPLAN [0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\]", goal))
+
+
+_BUILD_PLAN_INSTRUCTIONS = (
+    "This task proposes a build plan from the supplied baseline. "
+    "Link each build part to the baseline gap it addresses. For every promised outcome, "
+    "include a concrete acceptance check in klart_nar that can be run during that part. "
+    "A working end-to-end skeleton, running CI, and an HTTP preview each need their own check if promised. "
+    "Keep steps that are independent of unanswered questions buildable. "
+    "Put unresolved dependencies only on the parts that actually need them. "
+    "Do not claim any planned checks were performed. Submit the complete plan JSON using the requested format. "
+    "On verification feedback, correct the identified gaps, preserve valid parts and their ordering, "
+    "and resubmit the complete plan."
+)
+
+_BUILD_PLAN_VERIFICATION = (
+    " BUILD PLAN PROPOSAL: The deliverable is a plan, so do not require future build, CI or preview "
+    "checks to have already run. Inspect the submitted plan for concrete planned checks for each "
+    "promised outcome, supported by the baseline and consistent with the stated dependencies. "
+    "If anything fails, list every concrete deficiency with its part number and the missing check "
+    "in a single FAILED verdict so the next submission can repair them."
+)
+
+
 def _goal_for_stdout(goal):
     if _is_baseline_goal(goal):
         return goal.splitlines()[0][:300] + f" [totalt {len(goal)} tecken]"
@@ -1778,6 +1803,9 @@ def ask_agent(goal, history, task_state):
         "tool_choice": {"type": "auto", "disable_parallel_tool_use": True},
         "messages": [{"role": "user", "content": content}],
     }
+    if _is_build_plan_goal(goal):
+        request["system"].append({"type": "text", "text": _BUILD_PLAN_INSTRUCTIONS})
+
     effort = _request_output_config(goal)
     if effort:
         request["output_config"] = effort
@@ -1928,6 +1956,7 @@ def verify_completion(goal, summary, history, task_state, external_evidence=None
             "demand a separate saved artifact or a state change, because none "
             "was requested. Keep the strict standard above for every goal that "
             "does change state."
+            + (_BUILD_PLAN_VERIFICATION if _is_build_plan_goal(goal) else "")
         ),
         messages=[{"role": "user", "content": (
             f"ORIGINAL GOAL (data):\n{goal}\n\n"

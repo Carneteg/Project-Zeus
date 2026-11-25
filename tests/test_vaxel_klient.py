@@ -259,6 +259,14 @@ class RunTask(unittest.TestCase):
         self.assertIsNotNone(seen["board_ops"])
         self.assertIsInstance(seen["model_client"], worker.VaxelClient)
 
+    def test_build_plan_may_repair_once_within_the_same_switchboard_budget(self):
+        goal = "[TEXTLÄGE] [BYGGPLAN 34892b56-244f-4bb0-b2f0-b39827af8644] Föreslå en plan"
+        seen, _ = self.run_goal(goal, True)
+        self.assertIsInstance(seen["model_client"], worker.VaxelClient)
+        self.assertEqual(seen["max_verify_attempts"], 2)
+        other, _ = self.run_goal("[TEXTLÄGE] Beskriv [BYGGPLAN 34892b56-244f-4bb0-b2f0-b39827af8644]", True)
+        self.assertEqual(other["max_verify_attempts"], 1)
+
     def test_off_runs_as_before(self):
         seen, row = self.run_goal("[TEXTLÄGE] RESEARCH x", False)
         self.assertNotIn("model_client", seen)
@@ -477,6 +485,38 @@ class AgentLoop(unittest.TestCase):
         for body in self.sent:
             self.assertNotIn("model", body["request"])
             self.assertLessEqual(body["request"]["max_tokens"], 1000)
+
+    def test_build_plan_corrects_only_the_rejected_part_and_resubmits(self):
+        goal = "[TEXTLÄGE] [BYGGPLAN 34892b56-244f-4bb0-b2f0-b39827af8644] Föreslå en byggplan"
+        part1 = {"nr": 1, "titel": "Skelett", "klart_nar": ["Sidan är på svenska"]}
+        part2 = {"nr": 2, "titel": "Beräkning", "klart_nar": ["Timmedel jämförs med testdata"]}
+        checks = ["Bygg och starta sidan", "Kontrollera CI-resultatet", "Kontrollera HTTP 200 på förhandsvisningen"]
+
+        def plan(first):
+            return "```json\n" + json.dumps({"delar": [first, part2]}, ensure_ascii=False) + "\n```"
+
+        rejected = plan(part1)
+        repaired = plan({**part1, "klart_nar": part1["klart_nar"] + checks})
+        failure = "FAILED: Del 1 saknar prov för skelettets hela flöde, CI och förhandsvisningen."
+        self.replies[:] = [
+            self._finish(rejected),
+            {"content": [{"type": "text", "text": failure}], "stop_reason": "end_turn",
+             "usage": {"input_tokens": 10, "output_tokens": 5}, "kostnad_sek": 0.002},
+            self._finish(repaired),
+            self._VERIFIED,
+        ]
+        c = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 1000)
+        out = agent.run_agent(goal, model_client=c, max_verify_attempts=2)
+        self.assertEqual(out["status"], "completed", out)
+        self.assertEqual(out["summary"], repaired)
+        self.assertEqual(out["task_state"]["verification_attempts"], 1)
+        self.assertEqual(len(self.sent), 4)
+        initial = self.sent[0]["request"]
+        self.assertIn("include a concrete acceptance check in klart_nar", initial["system"][-1]["text"])
+        self.assertIn("do not require future build", self.sent[1]["request"]["system"])
+        retry = self.sent[2]["request"]["messages"][0]["content"][-1]["text"]
+        self.assertIn(failure, retry)
+        self.assertIn("Timmedel jämförs med testdata", retry)
 
     def test_authoritative_evidence_is_refreshed_for_the_verifier(self):
         self.replies[:] = [

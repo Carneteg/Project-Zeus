@@ -266,6 +266,21 @@
   },
   "uppdrag": [
     {
+      "id": "codex-byggplan-verifiering-20261125",
+      "vad": "Elpriskollens planeringsuppdrag får verifieringskraven före första förslaget och kan rätta en underkänd del en gång inom samma byggplansuppdrag.",
+      "kedjesteg": "K2/K4",
+      "byggare": "codex",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "cursor",
+      "status": "pågår",
+      "skrivomrade": "desktop_agent_v1_2.py, worker_v1_2.py, tests/test_vaxel_klient.py samt uppdragets överlämning.",
+      "klart": "Elpriskollens verifieringsfel återspelas i agentprovet, som visar en korrigerad plan med de tidigare användbara delarna kvar.",
+      "beroenden": "Inga för agentprovet. Hela kedjan i drift provas efter 359 och vid behov 356.",
+      "lage": "Påbörjat 2026-11-25 på Tobias ja till att göra baslinjen byggbar. Första delsteget är byggplansverifiering och ett begränsat omprov.",
+      "gren": "codex/byggplan-verifiering-omprov",
+      "pr": null
+    },
+    {
       "id": "k2-inforande-345-346",
       "vad": "K2: validerade oberoende startsteg efter en nekad baslinje",
       "kedjesteg": "K2",

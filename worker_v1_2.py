@@ -3953,10 +3953,9 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         return
     if vaxel is not None:
         extra["model_client"] = vaxel
-        # A finish attempt already spends one independent verifier call. A
-        # rejected verifier must end a budgeted run with its summary preserved,
-        # not start another expensive research loop inside the same cap.
-        extra["max_verify_attempts"] = 1
+        # Planning can repair its first rejected draft once. Every model call
+        # still goes through the same task budget enforced by Växeln.
+        extra["max_verify_attempts"] = 2 if agent._is_build_plan_goal(goal) else 1
         if vaxel.underkannanden:
             log_db_event(client, "task_escalated", {"underkannanden": vaxel.underkannanden},
                          task_id=task_id, worker_id=worker_id)
