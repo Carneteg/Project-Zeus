@@ -1193,9 +1193,9 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "Byggs 2026-11-25 av Cursor på cursor/vaxel-planlas-familj-e4c9. las_familjer i båda request-scheman + core/index. C-lista: Tobias mergar efter Exact GODKÄNN + grön CI. Publiceringsja (Publicera växeln) gäller efter merge.",
+      "lage": "PR #1059 tip 179a76d5. Exact + grön CI. C-lista: Tobias mergar. Publiceringsja efter merge.",
       "gren": "cursor/vaxel-planlas-familj-e4c9",
-      "pr": null
+      "pr": 1059
     },
     {
       "id": "vaxel-strukturerat-svar-20261124",
