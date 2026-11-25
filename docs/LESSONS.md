@@ -1241,3 +1241,7 @@ När main och en `cursor/`-gren båda ändrat `docs/zeus/RESERVATIONER.json`: ta
 ## 2026-11-25 — Växeln: ogiltigt strukturerat svar är fel, inte klar
 
 När prompten kräver ett ```json```-block (eller anropet sätter `kraver_json_block: true`) och svaret saknar/trasigt block: `zeus_vaxel_log.status=fel` med kostnad bokförd, sedan nästa kandidat. Annars räknas MiMo m.fl. som lyckade och 353:s felspärr hoppar aldrig över dem. `typat_beslut` har egen väg; `kraver_json_block: false` stänger av auto.
+
+## 2026-11-25 — Växeln: unacknowledged_recent_failure avklingar
+
+Tobias 2026-11-13-regeln (inget mer arbete efter okvitterat fel) hålls i `UNACKNOWLEDGED_HOLD_MS` (1 h). Efter hold blir familjen åter valbar som obekräftad eller med äldre kvitto; annars stänger den ute permanent (mistral-small/gpt-6-luna). Klar efter fel = omedelbar kvittering. Publicering av ändringen kräver Tobias.
