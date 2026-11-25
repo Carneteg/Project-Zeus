@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "klass": "klassa",
+  "eval_klass": "A",
+  "instruktion": "Svara med exakt en etikett från den tillåtna listan. Ingen förklaring, inga citattecken, ingen punkt.",
+  "etiketter": ["budget", "kod", "drift", "juridik", "övrigt"],
+  "fall": [
+    {
+      "id": "k01",
+      "forvantat": "budget",
+      "prompt": "Ägaren vill höja det gemensamma taket från 2 500 kr till 4 000 kr för alla celler under en månad."
+    },
+    {
+      "id": "k02",
+      "forvantat": "kod",
+      "prompt": "Byggaren ska lägga en ny enhetstestfil som speglar en befintlig Node-modul utan att röra produktionsytor."
+    },
+    {
+      "id": "k03",
+      "forvantat": "drift",
+      "prompt": "En nattlig självtestsvit i Postgres har hängt i 40 minuter och blockerar mergekön."
+    },
+    {
+      "id": "k04",
+      "forvantat": "juridik",
+      "prompt": "En leverantör ber om personuppgiftsbiträdesavtal innan de aktiverar sitt API i EU."
+    },
+    {
+      "id": "k05",
+      "forvantat": "övrigt",
+      "prompt": "Någon frågar vilken färg logotypen ska ha på den nya landningssidan."
+    },
+    {
+      "id": "k06",
+      "forvantat": "budget",
+      "prompt": "Stripe-webhooken ska göra en återbetalning till en kund efter ett reklamerat köp."
+    },
+    {
+      "id": "k07",
+      "forvantat": "kod",
+      "prompt": "Edge Function-svarsschemat behöver speglas till contracts/ så att kontraktstestet fortsätter vara grönt."
+    },
+    {
+      "id": "k08",
+      "forvantat": "drift",
+      "prompt": "Vercel-bygget för sites-admin fastnar i Ignored Build Step och publicerar aldrig den gröna headen."
+    },
+    {
+      "id": "k09",
+      "forvantat": "juridik",
+      "prompt": "En ny cell vill publicera användarvillkor på svenska och engelska innan första betalande kund."
+    },
+    {
+      "id": "k10",
+      "forvantat": "övrigt",
+      "prompt": "Tobias frågar om vi ska byta namn på chatkanalen där statusrapporteras."
+    }
+  ]
+}
