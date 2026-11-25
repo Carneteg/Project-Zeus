@@ -1218,6 +1218,18 @@ Mandattilläggets `data-styr-projekt` + jämförelse mot `styrVisat()` räcker i
 
 När Tobias mergar C-lista-PR:er (#1008/#1014): uppdatera `RESERVATIONER.json` till Mergad och parkera stängda kvitto-PR:er (t.ex. #996) i IDEKO i samma pass. Ta nästa rad med byggare cursor; ta inte `kimi-styrning-projektvakt` om ROLLER/kanon pekar om den till Claude.
 
+## 2026-11-24 — Kommandobryggan 1800 px: fyll, centrera inte
+
+Efter max-width 1800 på `.innehall` (flikar/#1046) fyller innehållet ytan efter sidomenyn på 1920 px (≈1700 px tillgängligt). Gamla `assertGreater(vanster, 0)` från 1020/1600-centrering blir röd. Behåll ≥1600/≤1800; kräv `vanster ≤ 1` (fullbredd), inte positiv centreringsmarginal.
+
+## 2026-11-25 — Tobias: stäng öppna PR, sedan #1046
+
+När Tobias säger stäng öppna PR och gå till en namngiven PR: stäng övriga via set_pr_status, parkera i IDEKO (gren + återstår), behåll den namngivna öppen, merge main + rebuild v3 innan ny Exact. Ägarorder går före KO.md-prioritering för det passet.
+
+## 2026-11-25 — #1046 med inbäddning; rematch efter #1047
+
+Tobias "1046 med inbäddning": Roadmap får behålla synliga uppdragsfält ur RESERVATIONER via `@reservationer()` (L8). Varje main-merge som rör RESERVATIONER.json kräver `node sites-admin/build.mjs` innan push, annars faller `build --check` i klienttester/Kontrakt.
+
 ## 2026-11-25 — Växeln planlås: las_familjer, aldrig tyst fallback
 
 Planeringsuppdrag som ska gå till familjer med godtagna planer skickar `las_familjer` (provider-id-lista) i Växel-anropet. Fältet måste finnas i båda request-scheman och i `core.ts` TOP (additionalProperties: false). Filter efter `planRoutes`; tom behållen lista → 409 `ingen_modell` med tydlig text, aldrig fallback till andra familjer. Saknas fältet: oförändrat beteende. Schema är array-only — `null` avvisas (utelämna fältet). Filtrerade rutter får orsaken `utanför las_familjer` i assessment/skip en gång; tidig hoppade-push + skip ger annars dubbletter (unique inkluderar routes/toppRoutes).
