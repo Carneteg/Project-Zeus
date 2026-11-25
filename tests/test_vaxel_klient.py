@@ -518,6 +518,25 @@ class AgentLoop(unittest.TestCase):
         self.assertIn(failure, retry)
         self.assertIn("Timmedel jämförs med testdata", retry)
 
+    def test_build_plan_stops_after_draft_and_one_repair(self):
+        goal = "[TEXTLÄGE] [BYGGPLAN 34892b56-244f-4bb0-b2f0-b39827af8644] Föreslå en byggplan"
+        last_draft = "Plan med rättad del 1, men utan prov för del 2."
+        failure = "FAILED: Del 2 saknar fortfarande ett körbart acceptansprov."
+        rejection = {"content": [{"type": "text", "text": failure}], "stop_reason": "end_turn",
+                     "usage": {"input_tokens": 10, "output_tokens": 5}, "kostnad_sek": 0.002}
+        self.replies[:] = [self._finish("Första planen."), rejection, self._finish(last_draft), rejection]
+        c = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 1000)
+        events = []
+        out = agent.run_agent(goal, model_client=c, max_verify_attempts=2,
+                              on_event=lambda kind, data: events.append((kind, data)))
+        self.assertEqual(out["status"], "verification_failed")
+        self.assertEqual(out["summary"], last_draft)
+        self.assertEqual(len(self.sent), 4)
+        self.assertNotIn("completed", [kind for kind, _ in events])
+        self.assertIn(("verification_exhausted", {
+            "attempts": 2, "feedback": failure, "summary": last_draft,
+        }), events)
+
     def test_authoritative_evidence_is_refreshed_for_the_verifier(self):
         self.replies[:] = [
             {"content": [{"type": "tool_use", "id": "toolu_1", "name": "finish_task",
