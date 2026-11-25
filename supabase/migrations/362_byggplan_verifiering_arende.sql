@@ -12,7 +12,7 @@ declare
   verifiering bigint;
 begin
   -- Workerns slutkvitto kommer efter att den ägarbundna statusuppdateringen lyckats.
-  select * into t from public.agent_tasks where id = new.task_id for update;
+  select * into t from public.agent_tasks where id = new.task_id for no key update;
   if not found or t.status <> 'failed' or t.completed_at is null then
     return null;
   end if;
