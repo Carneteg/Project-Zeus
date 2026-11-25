@@ -1,5 +1,7 @@
--- Återställning av 353: mimo ur skriva och luna tillbaka på sin plats, och de fem ersatta funktionerna ordagrant som i
--- drift före 353 (md5(pg_get_functiondef) i källkontrollen nedan); 353:s självtest tas bort. Inga andra rader ändras.
+-- Återställning av 353: mimo ur skriva och luna tillbaka på sin plats, och de sju ersatta funktionerna ordagrant som i
+-- drift före 353 (md5(pg_get_functiondef) i källkontrollen nedan), så att 335:s kostnadstak åter är 0,05 kr per
+-- arbetsyta och dygn och beskrivningen av kvitto.startvag_335_per_dygn åter är 335:s; 353:s självtest tas bort. Inga
+-- andra rader ändras.
 -- MiMos anslutningskort och startprov som 335 har lagt står kvar (de är historik och gäller också granska och koda-stor).
 
 do $kalla353a$
@@ -7,19 +9,21 @@ declare f record;
 begin
   -- md5(pg_get_functiondef) är 353:s eller redan driftens före 353 (en andra återställning ändrar ingenting).
   for f in select * from (values
-      ('public.zeus_utredning_valj_modell(jsonb)', array['2002c322a7577c6372dd71b0d6f410a5', '40edda47aa8c62bde1ebf27d6b9f80d1'], true),
-      ('public.zeus_kvitto_startvag_skriva_335(text)', array['8c267b62e7eb8c80936852d1848b1770', '18557923ecb9db444a2f3c91138119ec'], true),
-      ('public.zeus_selftest_nya_leverantorer_225()', array['bba5ed7c425043ad5693cd8a874e6a36', '927abb06a85a37671c1af67f0b9e968a'], false),
-      ('public.zeus_selftest_utan_sparr_241()', array['4553b1388d5e32aa406a69ee4cdb2d91', 'e058f0f56c4d45bc7dc337c37102b61e'], false),
-      ('public.zeus_selftest_kontrollprov_335()', array['0d16e12c09235f71d305d3a69e3fc724', '06858e51697032f215462d19206498f5'], true)
-    ) as v(signatur, md5er, definer)
+      ('public.zeus_utredning_valj_modell(jsonb)', array['2002c322a7577c6372dd71b0d6f410a5', '40edda47aa8c62bde1ebf27d6b9f80d1'], true, 'v'),
+      ('public.zeus_kvitto_startvag_skriva_335(text)', array['8c267b62e7eb8c80936852d1848b1770', '2751a54cfc286a9d91fbc9bcd0551f9d'], true, 'v'),
+      ('public.zeus_selftest_nya_leverantorer_225()', array['bba5ed7c425043ad5693cd8a874e6a36', '927abb06a85a37671c1af67f0b9e968a'], false, 'v'),
+      ('public.zeus_selftest_utan_sparr_241()', array['4553b1388d5e32aa406a69ee4cdb2d91', 'e058f0f56c4d45bc7dc337c37102b61e'], false, 'v'),
+      ('public.zeus_selftest_kontrollprov_335()', array['0d16e12c09235f71d305d3a69e3fc724', 'f2360777e7e864c24a3df4f3a4d88d5c'], true, 'v'),
+      ('public.zeus_kvitto_startvag_kandidater_335(text)', array['d4df3f2a2105385a74b9c3369fbfe79c', 'f2eb120a49d7db56046993c70e3fb841'], true, 's'),
+      ('public.zeus_utredning_kontrollprov_hinder_335(jsonb)', array['676f13a02ec591f453559281286b1573', 'eb61004a2594eeeab8d9897b57439da5'], true, 's')
+    ) as v(signatur, md5er, definer, vol)
   loop
     if not exists (select 1 from pg_proc p
                     where p.oid = to_regprocedure(f.signatur)
                       and md5(pg_get_functiondef(p.oid)) = any(f.md5er)
                       and p.proacl::text = '{postgres=X/postgres}' and p.prosecdef = f.definer
                       and pg_get_userbyid(p.proowner) = 'postgres'
-                      and p.proconfig = array['search_path=public'] and p.provolatile = 'v') then
+                      and p.proconfig = array['search_path=public'] and p.provolatile = f.vol) then
       raise exception 'zeus_spärr: återställning 353: % har en okänd definition eller behörighet; ingenting ändrat', f.signatur;
     end if;
   end loop;
@@ -42,6 +46,123 @@ begin
 end $routning353a$;
 
 drop function if exists zeus_selftest_routning_skriva_353();
+-- 335:s kostnadstak 0,05 kr: urvalet och ägarens hindertext ordagrant som i drift före 353 (335), och 335:s beskrivning.
+CREATE OR REPLACE FUNCTION public.zeus_kvitto_startvag_kandidater_335(p_workspace text DEFAULT 'zeus'::text)
+ RETURNS TABLE(provider text, model text, ordning integer, behov text, varsta_kr numeric, tyst boolean)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select r.provider, r.model, r.ordning,
+         case when r.reason = 'fresh_role_receipt_missing' then 'prov' else 'vantar' end,
+         round(3 * (1000 * mp.sek_per_mtok_in + 1000 * mp.sek_per_mtok_out) / 1000000, 6),
+         not exists (select 1 from zeus_vaxel_log l
+                      where l.workspace_id = w.id and l.provider = r.provider and l.model = r.model
+                        and (l.klass = 'skriva' and l.created_at > now() - interval '24 hours' and l.status <> 'hoppad'
+                             or l.status in ('reserverad', 'osaker')))
+    from zeus_workspaces w
+    cross join lateral zeus_modell_ranking(p_workspace, 'skriva', true) r
+    join zeus_model_prices_idag mp on mp.provider = r.provider and mp.model = r.model
+    join lateral (select s.status from zeus_secrets s
+                   where s.workspace_id = w.id and s.kind = r.provider and s.aktiv
+                   order by s.nyckel_satt_den desc, s.id limit 1) k on k.status = 'fungerar'
+    left join zeus_modellanslutningar c
+      on c.workspace_id = w.id and c.provider = r.provider and c.model = r.model and c.access_path = 'vaxel'
+   where w.slug = p_workspace
+     and (r.reason = 'fresh_role_receipt_missing' and (c.id is null or c.status = 'available')
+          or r.reason = 'connection_unavailable' and c.status in ('ready_to_probe', 'probing')
+             and c.reason not in ('credits', 'quota')
+          or r.reason = 'connection_unavailable' and c.status = 'unavailable' and c.reason in ('temporary', 'unknown')
+             and c.next_probe_at is not null
+          or r.reason = 'connection_unavailable' and c.status in ('unavailable', 'ready_to_probe') and c.reason = 'quota'
+             and c.provider_reset_at > now() - interval '1 hour' and c.provider_reset_at < now() + interval '48 hours')
+     and not exists (select 1 from zeus_modellanslutningar x
+                      where x.workspace_id = w.id and x.provider = r.provider and x.access_path = 'vaxel'
+                        and (x.status in ('paused', 'reconcile') or x.status <> 'available' and x.reason = 'credits'
+                             or x.status <> 'available' and x.reason = 'quota'
+                                and not (x.id = c.id and x.provider_reset_at > now() - interval '1 hour'
+                                         and x.provider_reset_at < now() + interval '48 hours')))
+     and 3 * (1000 * mp.sek_per_mtok_in + 1000 * mp.sek_per_mtok_out) / 1000000 <= 0.05
+$function$;
+
+CREATE OR REPLACE FUNCTION public.zeus_utredning_kontrollprov_hinder_335(p_inblandade jsonb)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  with pa as (
+    select coalesce((zeus_installning('vaxel.connection_recovery.v1') #>> '{}')::boolean, false)
+           and coalesce((zeus_installning('exekverare.molnet') #>> '{}')::boolean, false)
+           and not coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false)
+           and coalesce((zeus_installning('kvitto.startvag_335_per_dygn') #>> '{}')::int, 2) > 0 as pa
+  ), m as (
+    select r.provider, r.model, r.ordning, r.reason, c.status as kort, c.reason as kort_skal, c.next_probe_at,
+           c.temporary_attempts, c.provider_reset_at, x.status as lev_status, x.reason as lev_skal,
+           x.provider_reset_at as lev_reset,
+           3 * (1000 * mp.sek_per_mtok_in + 1000 * mp.sek_per_mtok_out) / 1000000 as varsta
+      from zeus_workspaces w
+      cross join lateral zeus_modell_ranking('zeus', 'skriva', true) r
+      join lateral (select s.status from zeus_secrets s
+                     where s.workspace_id = w.id and s.kind = r.provider and s.aktiv
+                     order by s.nyckel_satt_den desc, s.id limit 1) k on k.status = 'fungerar'
+      left join zeus_model_prices_idag mp on mp.provider = r.provider and mp.model = r.model
+      left join zeus_modellanslutningar c
+        on c.workspace_id = w.id and c.provider = r.provider and c.model = r.model and c.access_path = 'vaxel'
+      left join lateral (select y.status, y.reason, y.provider_reset_at from zeus_modellanslutningar y
+                          where y.workspace_id = w.id and y.provider = r.provider and y.access_path = 'vaxel'
+                            and (y.status in ('paused', 'reconcile') or y.status <> 'available' and y.reason in ('credits', 'quota'))
+                          order by (y.reason = 'credits') desc, (y.reason = 'quota') desc, y.provider_reset_at desc nulls last, y.id
+                          limit 1) x on true
+     where w.slug = 'zeus'
+       and not (r.provider || '/' || r.model)
+               = any(array(select jsonb_array_elements_text(coalesce(p_inblandade -> 'modeller', '[]'::jsonb))))
+       and not (r.provider || '/' || r.model)
+               = any(array(select jsonb_array_elements_text(zeus_utredning_kontrollprov_behovs_335(p_inblandade))))
+       -- Bara hinder som ett prov eller en ägaråtgärd för leverantörens anslutning eller konto kan häva: kvittot
+       -- saknas, eller kortet eller leverantören är stängd. En modell som aldrig kan väljas (tar inte verktyg, saknar
+       -- pris, övriga skäl) tas inte med, så att listan kan bli tom och nyckelvägen gäller.
+       and r.reason in ('fresh_role_receipt_missing', 'connection_unavailable')
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('modell', m.provider || '/' || m.model, 'text', t.text, 'atgard', t.atgard)
+                            order by m.ordning, m.provider, m.model), '[]'::jsonb)
+    from m cross join pa
+    cross join lateral (select
+      case
+        when m.lev_skal = 'credits' or m.kort is distinct from 'available' and m.kort_skal = 'credits'
+          then 'krediterna hos leverantören är slut'
+        when m.lev_skal = 'quota' or m.kort is distinct from 'available' and m.kort_skal = 'quota'
+          then 'kvoten hos leverantören är slut'
+               || coalesce(' till ' || to_char(nullif(greatest(coalesce(m.lev_reset, m.provider_reset_at), now()), now())
+                                               at time zone 'Europe/Stockholm', 'YYYY-MM-DD HH24:MI') || ' (svensk tid)', '')
+        when m.lev_status = 'paused' then 'leverantören är pausad'
+        when m.lev_status = 'reconcile' then 'ett anrop hos leverantören väntar på avstämning'
+        when m.kort = 'unavailable' and m.next_probe_at is null
+          then 'kontrollprovet har misslyckats ' || m.temporary_attempts || ' gånger, och inget nytt prov är schemalagt'
+        when m.kort = 'unavailable' then 'anslutningen är inte tillgänglig'
+        when m.reason = 'fresh_role_receipt_missing' and not pa.pa
+          then 'saknar ett färskt skriva-kvitto, och startvägen för kontrollprov är avstängd'
+        when m.reason = 'fresh_role_receipt_missing' and m.varsta > 0.05
+          then 'saknar ett färskt skriva-kvitto, och ett kontrollprov kan kosta mer än taket 0,05 kr per dygn'
+        when m.reason = 'fresh_role_receipt_missing'
+          then 'saknar ett färskt skriva-kvitto och provas inte automatiskt just nu (trafik eller ett osäkert anrop)'
+        else 'anslutningen är inte tillgänglig' end as text,
+      case
+        when m.lev_skal = 'credits' or m.kort is distinct from 'available' and m.kort_skal = 'credits' then 'krediter'
+        when m.lev_skal = 'quota' or m.kort is distinct from 'available' and m.kort_skal = 'quota' then 'kvot'
+        when m.lev_status = 'paused' then 'paus'
+        when m.lev_status = 'reconcile' then 'avstamning'
+        when m.kort = 'unavailable' then 'prov'
+        when m.reason = 'fresh_role_receipt_missing' and not pa.pa then 'startvag'
+        when m.reason = 'fresh_role_receipt_missing' and m.varsta > 0.05 then 'manuellt'
+        else 'prov' end as atgard) t
+$function$;
+
+update zeus_installningar
+   set beskrivning = 'Startvägen 335: högst så många kontrollprov för skriva per arbetsyta och rullande dygn (0 stänger av). Oberoende av talet högst 0,05 kr i värsta fall per arbetsyta och dygn.'
+ where nyckel = 'kvitto.startvag_335_per_dygn'
+   and beskrivning = 'Startvägen 335: högst så många kontrollprov för skriva per arbetsyta och rullande dygn (0 stänger av). Oberoende av talet högst 1,00 kr i värsta fall per arbetsyta och dygn (353, Tobias 2026-11-25).';
+
 CREATE OR REPLACE FUNCTION public.zeus_utredning_valj_modell(p_inblandade jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -1280,7 +1401,9 @@ begin
       ('public.zeus_kvitto_startvag_skriva_335(text)', '8c267b62e7eb8c80936852d1848b1770', true),
       ('public.zeus_selftest_nya_leverantorer_225()', 'bba5ed7c425043ad5693cd8a874e6a36', false),
       ('public.zeus_selftest_utan_sparr_241()', '4553b1388d5e32aa406a69ee4cdb2d91', false),
-      ('public.zeus_selftest_kontrollprov_335()', '0d16e12c09235f71d305d3a69e3fc724', true)
+      ('public.zeus_selftest_kontrollprov_335()', '0d16e12c09235f71d305d3a69e3fc724', true),
+      ('public.zeus_kvitto_startvag_kandidater_335(text)', 'd4df3f2a2105385a74b9c3369fbfe79c', true),
+      ('public.zeus_utredning_kontrollprov_hinder_335(jsonb)', '676f13a02ec591f453559281286b1573', true)
     ) as v(signatur, md5, definer)
   loop
     if not exists (select 1 from pg_proc p
@@ -1291,7 +1414,8 @@ begin
     end if;
   end loop;
   if exists (select 1 from zeus_routing where klass = 'skriva' and provider = 'xiaomi_mimo')
-     or to_regprocedure('public.zeus_selftest_routning_skriva_353()') is not null then
-    raise exception 'zeus_spärr: återställning 353: mimo står kvar i skriva eller självtestet finns kvar';
+     or to_regprocedure('public.zeus_selftest_routning_skriva_353()') is not null
+     or exists (select 1 from zeus_installningar where nyckel = 'kvitto.startvag_335_per_dygn' and beskrivning like '%1,00 kr%') then
+    raise exception 'zeus_spärr: återställning 353: mimo står kvar i skriva, självtestet finns kvar eller beskrivningen säger 1,00 kr';
   end if;
 end $efter353a$;

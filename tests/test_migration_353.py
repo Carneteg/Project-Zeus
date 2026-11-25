@@ -3,8 +3,10 @@ Statiska prov av migrationen, återställningen, listorna och reservationen; dat
 tests/db/routning_skriva_353.sh.
 
 xiaomi_mimo/mimo-v2.6-pro läggs i skriva direkt före gpt-6-luna; utredningarnas val (279) fördelas mellan familjerna i
-stället för att alltid ta den billigaste; 335:s startväg provar den väg först som provades för längst sedan. Inga tak
-ändras, och Växelns kod rörs inte."""
+stället för att alltid ta den billigaste; 335:s startväg provar den väg först som provades för längst sedan. Tobias
+2026-11-25 cirka 10:35 CET: "353, mimo skall få skriva och kontrollprov upp till 1 kr": 335:s kostnadstak för
+kontrollprov höjs från 0,05 kr till 1,00 kr i värsta fall per arbetsyta och rullande dygn (samma enhet; antalet prov per
+dygn oförändrat). Ingen annan familj läggs i skriva, och Växelns kod rörs inte."""
 import difflib
 import hashlib
 import json
@@ -32,12 +34,22 @@ FORE = {"zeus_utredning_valj_modell": "2002c322a7577c6372dd71b0d6f410a5",
         "zeus_kvitto_startvag_skriva_335": "8c267b62e7eb8c80936852d1848b1770",
         "zeus_selftest_nya_leverantorer_225": "bba5ed7c425043ad5693cd8a874e6a36",
         "zeus_selftest_utan_sparr_241": "4553b1388d5e32aa406a69ee4cdb2d91",
-        "zeus_selftest_kontrollprov_335": "0d16e12c09235f71d305d3a69e3fc724"}
+        "zeus_selftest_kontrollprov_335": "0d16e12c09235f71d305d3a69e3fc724",
+        # 335:s källor (335:s efterkontroll gav samma md5 i drift).
+        "zeus_kvitto_startvag_kandidater_335": "d4df3f2a2105385a74b9c3369fbfe79c",
+        "zeus_utredning_kontrollprov_hinder_335": "676f13a02ec591f453559281286b1573"}
 EFTER = {"zeus_utredning_valj_modell": "40edda47aa8c62bde1ebf27d6b9f80d1",
-         "zeus_kvitto_startvag_skriva_335": "18557923ecb9db444a2f3c91138119ec",
+         "zeus_kvitto_startvag_skriva_335": "2751a54cfc286a9d91fbc9bcd0551f9d",
          "zeus_selftest_nya_leverantorer_225": "927abb06a85a37671c1af67f0b9e968a",
          "zeus_selftest_utan_sparr_241": "e058f0f56c4d45bc7dc337c37102b61e",
-         "zeus_selftest_kontrollprov_335": "06858e51697032f215462d19206498f5"}
+         "zeus_selftest_kontrollprov_335": "f2360777e7e864c24a3df4f3a4d88d5c",
+         "zeus_kvitto_startvag_kandidater_335": "f2eb120a49d7db56046993c70e3fb841",
+         "zeus_utredning_kontrollprov_hinder_335": "eb61004a2594eeeab8d9897b57439da5"}
+M335 = (ROOT / "supabase/migrations/335_kontrollprov_skriva.sql").read_text(encoding="utf-8")
+BESK_335 = ("Startvägen 335: högst så många kontrollprov för skriva per arbetsyta och rullande dygn (0 stänger av). "
+            "Oberoende av talet högst 0,05 kr i värsta fall per arbetsyta och dygn.")
+BESK_353 = ("Startvägen 335: högst så många kontrollprov för skriva per arbetsyta och rullande dygn (0 stänger av). "
+            "Oberoende av talet högst 1,00 kr i värsta fall per arbetsyta och dygn (353, Tobias 2026-11-25).")
 ST = "zeus_selftest_routning_skriva_353"
 
 
@@ -71,7 +83,8 @@ class Migration353(unittest.TestCase):
             self.assertIn("'%s', '%s'" % (FORE[namn], EFTER[namn]), ATER)
         self.assertIn("p.proacl::text = '{postgres=X/postgres}' and p.prosecdef = f.definer", kalla)
         self.assertIn("gpt-6-luna står inte sist i skriva exakt en gång", kalla)
-        self.assertIn("mimos kontrollprov ryms inte i 335:s tak 0,05 kr", kalla)
+        self.assertIn("mimos kontrollprov ryms inte i 335:s tak 1,00 kr", kalla)
+        self.assertIn("and p.provolatile = f.vol", kalla)
         efter = MIG[MIG.index("do $efter353$"):]
         for d in EFTER.values():
             self.assertIn("'%s'" % d, efter)
@@ -91,12 +104,15 @@ class Migration353(unittest.TestCase):
 
     def test_varje_ersatt_funktion_har_bara_sin_andring(self):
         borta, nya = diff("zeus_kvitto_startvag_skriva_335")
-        self.assertEqual(borta, ["            where k.behov = 'prov' and k.tyst order by k.ordning, k.provider, k.model loop"])
+        self.assertEqual(borta, ["            where k.behov = 'prov' and k.tyst order by k.ordning, k.provider, k.model loop",
+                                 "    continue when v_kr + r.varsta_kr > 0.05;"])
         self.assertIn("            order by (select max(x.skapad_at) from zeus_sjalvandring x", nya)
         self.assertIn("                     k.ordning, k.provider, k.model loop", nya)
-        # Taken är 335:s: dygnstaket och 0,05 kr står kvar ordagrant.
+        # Tobias 2026-11-25: kostnadstaket 1,00 kr; dygnstaket (antalet prov) är 335:s.
+        self.assertEqual(borta.count("    continue when v_kr + r.varsta_kr > 0.05;"), 1)
+        self.assertIn("    continue when v_kr + r.varsta_kr > 1.00;", nya)
         st = block(MIG, "zeus_kvitto_startvag_skriva_335")
-        self.assertIn("continue when v_kr + r.varsta_kr > 0.05;", st)
+        self.assertNotIn("0.05", kod(st))
         self.assertIn("v_tak int := least(greatest(coalesce((zeus_installning('kvitto.startvag_335_per_dygn') #>> '{}')::int, 2), 0), 6);", st)
         borta, nya = diff("zeus_selftest_utan_sparr_241")
         self.assertEqual(len(borta), 2)
@@ -105,9 +121,30 @@ class Migration353(unittest.TestCase):
         self.assertLessEqual(len(borta), 6)
         self.assertIn("              or (r.provider = 'xiaomi_mimo' and r.klass in ('koda-stor', 'granska', 'skriva'))) then", nya)
         borta, nya = diff("zeus_selftest_kontrollprov_335")
-        self.assertEqual(len(borta), 1)
-        self.assertIn("'20ebcdae546f1f882ed4d678313f0d92'", borta[0])
+        self.assertTrue(any("'20ebcdae546f1f882ed4d678313f0d92'" in x for x in borta))
         self.assertTrue(any("not in ('20ebcdae546f1f882ed4d678313f0d92', '" in x for x in nya))
+        # Övriga ändringar: taket 0,05 -> 1,00 och den dyra fixturvägen sonnet -> fable.
+        for x in borta:
+            if "20ebcdae" in x:
+                continue
+            self.assertTrue("0.05" in x or "0,05" in x or "claude-sonnet-5-5" in x or x.lstrip().startswith("--"), x)
+        self.assertIn("                     (4, 'anthropic', 'claude-fable-5-1')) f(n, p, m)", nya)
+        self.assertNotIn("0.05", kod(block(MIG, "zeus_selftest_kontrollprov_335")))
+        # Urvalet och hindertexten: bara taket (och kommentaren om det) ändras.
+        borta, nya = diff("zeus_kvitto_startvag_kandidater_335")
+        self.assertEqual(borta, ["     and 3 * (1000 * mp.sek_per_mtok_in + 1000 * mp.sek_per_mtok_out) / 1000000 <= 0.05"])
+        self.assertEqual(nya, ["     -- 353 (Tobias 2026-11-25): en väg vars värsta fall ensamt är över 1,00 kr provas inte (335: 0,05 kr).",
+                               "     and 3 * (1000 * mp.sek_per_mtok_in + 1000 * mp.sek_per_mtok_out) / 1000000 <= 1.00"])
+        borta, nya = diff("zeus_utredning_kontrollprov_hinder_335")
+        self.assertEqual([x.replace("0.05", "1.00").replace("0,05", "1,00") for x in borta], nya)
+        self.assertEqual(len(nya), 3)
+        # Återställningens före-versioner har 335:s kroppar ordagrant (taket 0,05 kr).
+        for namn in ("zeus_kvitto_startvag_kandidater_335", "zeus_utredning_kontrollprov_hinder_335"):
+            ater = block(ATER, namn)
+            kropp = ater[ater.index("AS $function$\n") + len("AS $function$\n"):ater.rindex("$function$;")]
+            m = re.search(r"(?ms)^create or replace function public\.%s\(.*? as \$\$\n(.*?)^\$\$;" % namn, M335)
+            self.assertEqual(kropp, m.group(1), namn)
+            self.assertNotIn("1.00", ater)
         # Före-versionen av 335:s självtest i återställningen är 348:s.
         self.assertEqual(block(ATER, "zeus_selftest_kontrollprov_335"), block(M348, "zeus_selftest_kontrollprov_335"))
 
@@ -136,7 +173,14 @@ class Migration353(unittest.TestCase):
     def test_inget_utanfor_uppdraget(self):
         skapade = re.findall(r"(?im)^create or replace function (?:public\.)?([a-z0-9_]+)\(", MIG)
         self.assertEqual(sorted(skapade), sorted(list(FORE) + [ST]))
-        k = kod(utan_kroppar(MIG)).lower()
+        # Den enda ändrade inställningsraden: beskrivningen av kvitto.startvag_335_per_dygn (335:s text -> 1,00 kr).
+        self.assertIn(BESK_335, M335)
+        self.assertEqual(re.findall(r"(?m)^update zeus_installningar.*$", MIG), ["update zeus_installningar"])
+        upd = MIG[MIG.index("update zeus_installningar\n"):]
+        upd = upd[:upd.index(";\n") + 2]
+        self.assertEqual(upd, "update zeus_installningar\n   set beskrivning = '%s'\n where nyckel = 'kvitto.startvag_335_per_dygn'\n"
+                              "   and beskrivning = '%s';\n" % (BESK_353, BESK_335))
+        k = kod(utan_kroppar(MIG.replace(upd, ""))).lower()
         for ord_ in ("create table", "alter table", "alter function", "create trigger", "drop ", "grant ", "delete from",
                      "truncate", "cron.", "create index", "update zeus_installningar", "update zeus_model_prices",
                      "insert into zeus_secrets", "update zeus_secrets", "insert into zeus_modellanslutningar"):
@@ -154,6 +198,8 @@ class Migration353(unittest.TestCase):
         self.assertEqual(re.findall(r"(?m)^\s*delete from .*$", utan_kroppar(ATER)),
                          ["    delete from zeus_routing where klass = 'skriva' and provider = 'xiaomi_mimo' and model = 'mimo-v2.6-pro';"])
         self.assertEqual(re.findall(r"(?m)^drop function.*$", ATER), ["drop function if exists zeus_selftest_routning_skriva_353();"])
+        self.assertIn("update zeus_installningar\n   set beskrivning = '%s'\n where nyckel = 'kvitto.startvag_335_per_dygn'\n"
+                      "   and beskrivning = '%s';\n" % (BESK_335, BESK_353), ATER)
         self.assertLess(ATER.index("do $kalla353a$"), ATER.index("delete from zeus_routing"))
         for namn in FORE:
             self.assertIn("CREATE OR REPLACE FUNCTION public.%s(" % namn, ATER)
@@ -161,7 +207,11 @@ class Migration353(unittest.TestCase):
     def test_sjalvtestet(self):
         st = MIG[MIG.index("create or replace function zeus_selftest_routning_skriva_353()"):MIG.index("do $efter353$")]
         self.assertIn("returns table (test text, ok boolean, detalj text)\nlanguage plpgsql set search_path = public as $$", st)
-        self.assertEqual(len(re.findall(r"return next;", st)), 5)  # del 4-6 i en slinga
+        self.assertEqual(len(re.findall(r"return next;", st)), 6)  # del 4-6 i en slinga
+        # Del 8: taket 1,00 kr (Tobias 2026-11-25): en väg som ryms provas, ett öre mer tar dygnet över taket.
+        self.assertIn("jsonb_build_object('varsta_kr', 1.00 - kr + case when del = 2 then 0.01 else 0 end)", st)
+        self.assertIn("(v ->> 'dygn_kr')::numeric <> 1.00", st)
+        self.assertIn("e ->> 'text' like '%mer än taket 1,00 kr per dygn'", st)
         self.assertIn("for del in 4..6 loop", st)
         self.assertIn("raise exception 'zeus_selftest_rollback';", st)
         self.assertNotIn("net.", st)
@@ -219,11 +269,14 @@ class Migration353(unittest.TestCase):
         self.assertIn(rad[0]["status"], ("reserverad", "oppen", "mergad", "i_drift"))
 
     def test_dbprovet(self):
-        self.assertEqual(len(re.findall(r"^mutera ", PROV, re.M)), 11)
+        self.assertEqual(len(re.findall(r"^mutera ", PROV, re.M)), 17)
         self.assertEqual(len(re.findall(r"^  stopp |^stopp ", PROV, re.M)), 7)
+        for t in ("'<= 1.00' '<= 0.05')\" 11111110", "'v_kr + r.varsta_kr > 1.00' 'v_kr + r.varsta_kr > 0.05')\" 11111110",
+                  "'taket 1,00 kr per dygn' 'taket 0,05 kr per dygn')\" 11111110"):
+            self.assertIn(t, PROV)
         for t in ("FORE_K='%s'" % " ".join(FORE.values()), "EFTER_K='%s'" % " ".join(EFTER.values()),
                   "echo 'prov 353: ok'", '$Q -1 -d "$DB" -f "$A353"', "ip.bas_ordning('.', 353)",
-                  'test "$n" = 9', 'test "$n" = 11', 'test "$R1" = "$R0"'):
+                  'test "$n" = 11', 'test "$n" = 17', 'test "$R1" = "$R0"'):
             self.assertIn(t, PROV)
 
 

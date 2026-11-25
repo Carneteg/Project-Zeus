@@ -1,5 +1,11 @@
 # Ägarbeslut
 
+## 2026-11-25: 353 och kontrollprovets tak
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 10:35 | "353, mimo skall få skriva och kontrollprov upp till 1 kr" | Migration 353 behåller MiMo (xiaomi_mimo/mimo-v2.6-pro) i klassen skriva som förut. 335:s kostnadstak för kontrollprov höjs från 0,05 kr till 1,00 kr i värsta fall per arbetsyta och rullande dygn (samma enhet som 335; antalet prov per dygn styrs som förut av `kvitto.startvag_335_per_dygn`, standard 2). Ingen annan familj läggs i skriva. Följd: claude-sonnet-5-5 (0,396 kr), som redan står i skriva, kan få ett kontrollprov när den saknar färskt kvitto och trafik. Värsta fall med dagens skrivvägar: 0,45 kr per dygn genom 335 med två prov (0,54 kr med sex), och högst cirka 1,07 kr per dygn med 273:s kvotomförsök. SQL- och återställningsfilen ändras, så drift-ja:t från 08:22 (Codex-chatten, "1050 Godkänt för merge och drift ja") gäller inte de nya filerna. | Nytt drift-ja för 353 bundet till de nya filernas sha256. |
+
 ## 2026-11-25: en djup kö per part
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |

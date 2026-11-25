@@ -197,7 +197,7 @@
       "agare": "claude",
       "gren": "claude/routning-skriva-353",
       "pr": 1050,
-      "syfte": "Tobias 2026-11-24 (bygg-ja): fler modellfamiljer i skriva. xiaomi_mimo/mimo-v2.6-pro i skriva före luna, utredningarnas modellval fördelas mellan familjerna (utan modell vars senaste anrop föll, inom tre gånger billigaste kostnad och minst billigastes godkännandegrad), och 335:s startväg provar den väg först som provades för längst sedan; inga tak sänks eller höjs",
+      "syfte": "Tobias 2026-11-24 (bygg-ja): fler modellfamiljer i skriva. xiaomi_mimo/mimo-v2.6-pro i skriva före luna, utredningarnas modellval fördelas mellan familjerna (utan modell vars senaste anrop föll, inom tre gånger billigaste kostnad och minst billigastes godkännandegrad), och 335:s startväg provar den väg först som provades för längst sedan. Tobias 2026-11-25 cirka 10:35: \"353, mimo skall få skriva och kontrollprov upp till 1 kr\": 335:s kostnadstak för kontrollprov 0,05 kr -> 1,00 kr i värsta fall per arbetsyta och dygn (samma enhet); ingen annan familj i skriva; nytt drift-ja krävs för de ändrade filerna",
       "status": "oppen"
     },
     {

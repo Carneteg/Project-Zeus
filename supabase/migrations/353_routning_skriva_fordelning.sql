@@ -1,6 +1,9 @@
 -- 353: fler modellfamiljer i klassen skriva (Tobias 2026-11-24: "ja, bygg båda rättningarna"). xiaomi_mimo/mimo-v2.6-pro
 -- läggs i skriva direkt före gpt-6-luna, utredningarnas modellval (279) fördelas mellan familjerna i stället för att alltid
--- ta den billigaste, och 335:s startväg provar den väg först som provades för längst sedan.
+-- ta den billigaste, och 335:s startväg provar den väg först som provades för längst sedan. Tobias 2026-11-25 cirka 10:35
+-- CET: "353, mimo skall få skriva och kontrollprov upp till 1 kr". 335:s kostnadstak för kontrollprov höjs från 0,05 kr
+-- till 1,00 kr i värsta fall per arbetsyta och rullande dygn (samma enhet som 335; antalet prov styrs som förut av
+-- kvitto.startvag_335_per_dygn, standard 2, 0-6).
 -- [C-listad: modellroutning. Kräver Tobias eget ja i DRIFT_JA.json innan drift.]
 --
 -- Underlag: SELECT i drift 2026-11-24 (senaste 7 dygnen, zeus_vaxel_log och agent_events modellval). Ungefär 95 % av
@@ -16,12 +19,26 @@
 -- implementerad och aktiv leverantör, en nyckel i status fungerar i zeus, verktyg (266:s lista; bara OpenAI begränsas),
 -- en öppen anslutning (inget kort i annat läge än available), och för att rankas före de obekräftade ett färskt kvitto
 -- (ett klart skriva-anrop i zeus under gällande nyckel, senaste 24 timmarna). Kvittot ges av riktig trafik eller av 335:s
--- kontrollprov, som bara läggs inom 335:s tak: högst två prov och 0,05 kr i värsta fall per arbetsyta och dygn.
--- Läget i drift: alla fyra familjerna har nyckel (fungerar), pris och verktyg. Kontrollprovets värsta fall (335:s formel):
--- mimo-v2.6-pro 0,043 kr, gemini_vertex_eu/gemini-3.5-flash-lite 0,102 kr, gemini_aistudio/gemini-3.8-flash 0,149 kr,
--- gemini_vertex_eu/gemini-3.8-flash 0,163 kr och moonshot/kimi-k3 0,594 kr. Bara MiMo ryms i taket. Gemini, Vertex och
--- Kimi läggs därför inte i skriva: utan kontrollprov skulle de bara kunna göra riktigt arbete som Växelns obekräftade
--- reserv (unverified_first_call), och det sänker grinden. Att höja taket är ett ägarbeslut.
+-- kontrollprov, som bara läggs inom 335:s tak: högst två prov (kvitto.startvag_335_per_dygn) och, före 353, 0,05 kr i
+-- värsta fall per arbetsyta och rullande dygn; efter 353 1,00 kr (Tobias 2026-11-25).
+-- Läget i drift: alla fyra familjerna har nyckel (fungerar), pris och verktyg. Kontrollprovets värsta fall (335:s formel,
+-- tre försök med 1 000 tokens in och 1 000 ut): mimo-v2.6-pro 0,043 kr, gemini_vertex_eu/gemini-3.5-flash-lite 0,102 kr,
+-- gemini_aistudio/gemini-3.8-flash 0,149 kr, gemini_vertex_eu/gemini-3.8-flash 0,163 kr och moonshot/kimi-k3 0,594 kr.
+-- Med taket 0,05 kr rymdes bara MiMo. Med 1,00 kr ryms alla fem, men 353 lägger bara MiMo i skriva (Tobias beslut gäller
+-- MiMo); Gemini, Vertex och Kimi står inte i skriva och provas därför inte av 335 (startvägen provar bara skrivas vägar).
+--
+-- Kostnadstaket 1,00 kr (Tobias 2026-11-25), värsta fall per dygn med skriva efter 353 (sonnet 0,396 kr, mistral-small
+-- 0,0272 kr, deepseek-flash 0,0495 kr, mimo 0,0431 kr, luna 0,0198 kr; dagens priser):
+--   - Genom 335: högst 1,00 kr per arbetsyta och rullande dygn (cronjobbet kör bara arbetsytan zeus). Med dagens vägar nås
+--     det inte: med standardtalet 2 prov högst 0,4455 kr (sonnet och deepseek), med inställningens högsta tal 6 alla fem
+--     vägarna, 0,5356 kr. Före 353 var motsvarande 0,05 kr (två av de billiga vägarna).
+--   - Utanför taket (273:s regel, oförändrad): ett 335-kort i quota provas av 273 upp till tre gånger per dygn och kort,
+--     alltså högst kortets värsta fall per dygn, med dagens vägar högst 0,5356 kr om alla fem korten stod i quota samtidigt.
+--   - Sammanlagt högst cirka 1,07 kr per dygn med dagens vägar (0,5356 + 0,5356), och högst 1,00 kr plus summan av
+--     korten i quota om fler vägar läggs i skriva.
+--   Ny effekt i drift: claude-sonnet-5-5 (0,396 kr), som står först i skriva, blir en kandidat för 335:s kontrollprov när
+--   den saknar ett färskt skriva-kvitto och inte har haft trafik i skriva det senaste dygnet; ingen annan väg i skriva
+--   kostar mer än 0,05 kr. Vägar över 1,00 kr (claude-fable-5-1 och gpt-6-astra, 1,98 kr) provas aldrig av 335.
 --
 -- Ändringar (bara data och funktioner; Växelns kod ändras inte):
 --   1. zeus_routing: xiaomi_mimo/mimo-v2.6-pro i skriva på lunas plats, luna ett steg ned (sist som 336 kräver). MiMo har
@@ -38,14 +55,21 @@
 --      Händelsen i agent_events behåller version objective-db-routing-1 (Kommandobryggans fördelningsvy) och får
 --      'fordelning': '353'.
 --   3. zeus_kvitto_startvag_skriva_335: kandidaterna provas i ordning efter senaste startprov i arbetsytan (aldrig provad
---      först), sedan routningens ordning. Taket, villkoren och kön är 335:s. Utan detta skulle deepseek (0,0495 kr) och
---      mistral med luna fylla dygnets 0,05 kr och MiMo nästan aldrig provas.
+--      först), sedan routningens ordning. Villkoren och kön är 335:s; kostnadstaket är 1,00 kr (punkt 6). Utan detta skulle
+--      dygnets prov (två enligt kvitto.startvag_335_per_dygn) alltid gå till de första vägarna i routningen och MiMo, näst
+--      sist, nästan aldrig provas.
 --   4. 225:s och 241:s självtester godtar mimo i skriva (sju rader för deepseek och mimo; i skriva står deepseek och mimo
 --      före luna). 335:s självtest (348:s version) godtar 353:s val.
---   5. Nytt självtest zeus_selftest_routning_skriva_353 (7 delar; skriver bara i block som rullas tillbaka).
+--   5. Nytt självtest zeus_selftest_routning_skriva_353 (8 delar; skriver bara i block som rullas tillbaka).
+--   6. 335:s kostnadstak 0,05 kr -> 1,00 kr (Tobias 2026-11-25): zeus_kvitto_startvag_kandidater_335 (ingen väg vars
+--      värsta fall ensamt är över taket), zeus_kvitto_startvag_skriva_335 (dygnets summa) och
+--      zeus_utredning_kontrollprov_hinder_335 (texten och åtgärden manuellt för en för dyr väg) får 1,00 i stället för
+--      0,05; inget annat i dem ändras. Beskrivningen av kvitto.startvag_335_per_dygn säger 1,00 kr. 335:s självtest
+--      (353:s version) prövar taket 1,00 kr, och dess dyra fixturväg är claude-fable-5-1 (1,98 kr) i stället för sonnet,
+--      som nu ryms i taket.
 --
 -- Kräver: 225, 241, 266, 273, 279, 295, 335, 336 och 348 (i drift). Oberoende av 349 och 350.
--- Självtest: zeus_selftest_routning_skriva_353 (7/7), zeus_selftest_nya_leverantorer_225 (7/7),
+-- Självtest: zeus_selftest_routning_skriva_353 (8/8), zeus_selftest_nya_leverantorer_225 (7/7),
 -- zeus_selftest_utan_sparr_241 (7/7), zeus_selftest_kontrollprov_335 (18/18) och zeus_selftest_routning_skriva_336 (6/6).
 -- Prov: tests/db/routning_skriva_353.sh (i tests/db/selftest.sh) och tests/test_migration_353.py.
 -- Återställning: supabase/rollback/353_routning_skriva_fordelning.sql.
@@ -67,19 +91,22 @@ begin
   -- md5(pg_get_functiondef) är driftens (före 353) eller redan 353:s; ägare postgres, ACL {postgres=X/postgres},
   -- search_path=public, volatile och samma security som i drift.
   for f in select * from (values
-      ('public.zeus_utredning_valj_modell(jsonb)', array['2002c322a7577c6372dd71b0d6f410a5', '40edda47aa8c62bde1ebf27d6b9f80d1'], true),
-      ('public.zeus_kvitto_startvag_skriva_335(text)', array['8c267b62e7eb8c80936852d1848b1770', '18557923ecb9db444a2f3c91138119ec'], true),
-      ('public.zeus_selftest_nya_leverantorer_225()', array['bba5ed7c425043ad5693cd8a874e6a36', '927abb06a85a37671c1af67f0b9e968a'], false),
-      ('public.zeus_selftest_utan_sparr_241()', array['4553b1388d5e32aa406a69ee4cdb2d91', 'e058f0f56c4d45bc7dc337c37102b61e'], false),
-      ('public.zeus_selftest_kontrollprov_335()', array['0d16e12c09235f71d305d3a69e3fc724', '06858e51697032f215462d19206498f5'], true)
-    ) as v(signatur, md5er, definer)
+      ('public.zeus_utredning_valj_modell(jsonb)', array['2002c322a7577c6372dd71b0d6f410a5', '40edda47aa8c62bde1ebf27d6b9f80d1'], true, 'v'),
+      ('public.zeus_kvitto_startvag_skriva_335(text)', array['8c267b62e7eb8c80936852d1848b1770', '2751a54cfc286a9d91fbc9bcd0551f9d'], true, 'v'),
+      ('public.zeus_selftest_nya_leverantorer_225()', array['bba5ed7c425043ad5693cd8a874e6a36', '927abb06a85a37671c1af67f0b9e968a'], false, 'v'),
+      ('public.zeus_selftest_utan_sparr_241()', array['4553b1388d5e32aa406a69ee4cdb2d91', 'e058f0f56c4d45bc7dc337c37102b61e'], false, 'v'),
+      ('public.zeus_selftest_kontrollprov_335()', array['0d16e12c09235f71d305d3a69e3fc724', 'f2360777e7e864c24a3df4f3a4d88d5c'], true, 'v'),
+      -- 335:s kostnadstak (Tobias 2026-11-25): 335:s källor, lika i drift (335:s efterkontroll), eller redan 353:s.
+      ('public.zeus_kvitto_startvag_kandidater_335(text)', array['d4df3f2a2105385a74b9c3369fbfe79c', 'f2eb120a49d7db56046993c70e3fb841'], true, 's'),
+      ('public.zeus_utredning_kontrollprov_hinder_335(jsonb)', array['676f13a02ec591f453559281286b1573', 'eb61004a2594eeeab8d9897b57439da5'], true, 's')
+    ) as v(signatur, md5er, definer, vol)
   loop
     if not exists (select 1 from pg_proc p
                     where p.oid = to_regprocedure(f.signatur)
                       and md5(pg_get_functiondef(p.oid)) = any(f.md5er)
                       and p.proacl::text = '{postgres=X/postgres}' and p.prosecdef = f.definer
                       and pg_get_userbyid(p.proowner) = 'postgres'
-                      and p.proconfig = array['search_path=public'] and p.provolatile = 'v') then
+                      and p.proconfig = array['search_path=public'] and p.provolatile = f.vol) then
       raise exception 'zeus_spärr: 353: % har en okänd definition eller behörighet; ingenting ändrat', f.signatur;
     end if;
   end loop;
@@ -90,8 +117,8 @@ begin
     raise exception 'zeus_spärr: 353: mimo-v2.6-pro saknar aktivt pris, adapter eller verktyg; ingenting ändrat';
   end if;
   if (select 3 * (1000 * sek_per_mtok_in + 1000 * sek_per_mtok_out) / 1000000 from zeus_model_prices_idag
-       where provider = 'xiaomi_mimo' and model = 'mimo-v2.6-pro') > 0.05 then
-    raise exception 'zeus_spärr: 353: mimos kontrollprov ryms inte i 335:s tak 0,05 kr; ingenting ändrat';
+       where provider = 'xiaomi_mimo' and model = 'mimo-v2.6-pro') > 1.00 then
+    raise exception 'zeus_spärr: 353: mimos kontrollprov ryms inte i 335:s tak 1,00 kr; ingenting ändrat';
   end if;
   select count(*) filter (where provider = 'xiaomi_mimo' and model = 'mimo-v2.6-pro'),
          count(*) filter (where provider = 'openai' and model = 'gpt-6-luna')
@@ -252,7 +279,8 @@ begin
                        where x.vad = 'utredning' and x.nyckel = v_prefix || k.provider || '/' || k.model) nulls first,
                      k.ordning, k.provider, k.model loop
     exit when v_n >= v_tak;
-    continue when v_kr + r.varsta_kr > 0.05;
+    -- 353 (Tobias 2026-11-25): kostnadstaket 1,00 kr i värsta fall per arbetsyta och rullande dygn (335: 0,05 kr).
+    continue when v_kr + r.varsta_kr > 1.00;
     select k.id, k.grupp_id, k.nyckel_satt_den into s
       from zeus_secrets k
      where k.workspace_id = w.id and k.kind = r.provider and k.aktiv
@@ -303,6 +331,129 @@ begin
   return jsonb_build_object('moln', true, 'lagda', v_lagda, 'vackta', v_vackta, 'tak', v_tak,
                             'dygn_prov', v_n, 'dygn_kr', v_kr);
 end $function$;
+
+-- ================================================================ 4b. 335:s kostnadstak 1,00 kr (Tobias 2026-11-25)
+-- "353, mimo skall få skriva och kontrollprov upp till 1 kr". Samma enhet som 335: värsta fall (tre försök med 1 000
+-- tokens in och 1 000 ut till dagens pris) per arbetsyta och rullande dygn. Urvalet och ägarens hindertext får 1,00 i
+-- stället för 0,05; i övrigt ordagrant 335:s källor (startvägens summa står i punkt 4). Ägare, ACL, security,
+-- volatilitet och search_path oförändrade (create or replace).
+CREATE OR REPLACE FUNCTION public.zeus_kvitto_startvag_kandidater_335(p_workspace text DEFAULT 'zeus'::text)
+ RETURNS TABLE(provider text, model text, ordning integer, behov text, varsta_kr numeric, tyst boolean)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select r.provider, r.model, r.ordning,
+         case when r.reason = 'fresh_role_receipt_missing' then 'prov' else 'vantar' end,
+         round(3 * (1000 * mp.sek_per_mtok_in + 1000 * mp.sek_per_mtok_out) / 1000000, 6),
+         not exists (select 1 from zeus_vaxel_log l
+                      where l.workspace_id = w.id and l.provider = r.provider and l.model = r.model
+                        and (l.klass = 'skriva' and l.created_at > now() - interval '24 hours' and l.status <> 'hoppad'
+                             or l.status in ('reserverad', 'osaker')))
+    from zeus_workspaces w
+    cross join lateral zeus_modell_ranking(p_workspace, 'skriva', true) r
+    join zeus_model_prices_idag mp on mp.provider = r.provider and mp.model = r.model
+    join lateral (select s.status from zeus_secrets s
+                   where s.workspace_id = w.id and s.kind = r.provider and s.aktiv
+                   order by s.nyckel_satt_den desc, s.id limit 1) k on k.status = 'fungerar'
+    left join zeus_modellanslutningar c
+      on c.workspace_id = w.id and c.provider = r.provider and c.model = r.model and c.access_path = 'vaxel'
+   where w.slug = p_workspace
+     and (r.reason = 'fresh_role_receipt_missing' and (c.id is null or c.status = 'available')
+          or r.reason = 'connection_unavailable' and c.status in ('ready_to_probe', 'probing')
+             and c.reason not in ('credits', 'quota')
+          or r.reason = 'connection_unavailable' and c.status = 'unavailable' and c.reason in ('temporary', 'unknown')
+             and c.next_probe_at is not null
+          or r.reason = 'connection_unavailable' and c.status in ('unavailable', 'ready_to_probe') and c.reason = 'quota'
+             and c.provider_reset_at > now() - interval '1 hour' and c.provider_reset_at < now() + interval '48 hours')
+     and not exists (select 1 from zeus_modellanslutningar x
+                      where x.workspace_id = w.id and x.provider = r.provider and x.access_path = 'vaxel'
+                        and (x.status in ('paused', 'reconcile') or x.status <> 'available' and x.reason = 'credits'
+                             or x.status <> 'available' and x.reason = 'quota'
+                                and not (x.id = c.id and x.provider_reset_at > now() - interval '1 hour'
+                                         and x.provider_reset_at < now() + interval '48 hours')))
+     -- 353 (Tobias 2026-11-25): en väg vars värsta fall ensamt är över 1,00 kr provas inte (335: 0,05 kr).
+     and 3 * (1000 * mp.sek_per_mtok_in + 1000 * mp.sek_per_mtok_out) / 1000000 <= 1.00
+$function$;
+
+CREATE OR REPLACE FUNCTION public.zeus_utredning_kontrollprov_hinder_335(p_inblandade jsonb)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  with pa as (
+    select coalesce((zeus_installning('vaxel.connection_recovery.v1') #>> '{}')::boolean, false)
+           and coalesce((zeus_installning('exekverare.molnet') #>> '{}')::boolean, false)
+           and not coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false)
+           and coalesce((zeus_installning('kvitto.startvag_335_per_dygn') #>> '{}')::int, 2) > 0 as pa
+  ), m as (
+    select r.provider, r.model, r.ordning, r.reason, c.status as kort, c.reason as kort_skal, c.next_probe_at,
+           c.temporary_attempts, c.provider_reset_at, x.status as lev_status, x.reason as lev_skal,
+           x.provider_reset_at as lev_reset,
+           3 * (1000 * mp.sek_per_mtok_in + 1000 * mp.sek_per_mtok_out) / 1000000 as varsta
+      from zeus_workspaces w
+      cross join lateral zeus_modell_ranking('zeus', 'skriva', true) r
+      join lateral (select s.status from zeus_secrets s
+                     where s.workspace_id = w.id and s.kind = r.provider and s.aktiv
+                     order by s.nyckel_satt_den desc, s.id limit 1) k on k.status = 'fungerar'
+      left join zeus_model_prices_idag mp on mp.provider = r.provider and mp.model = r.model
+      left join zeus_modellanslutningar c
+        on c.workspace_id = w.id and c.provider = r.provider and c.model = r.model and c.access_path = 'vaxel'
+      left join lateral (select y.status, y.reason, y.provider_reset_at from zeus_modellanslutningar y
+                          where y.workspace_id = w.id and y.provider = r.provider and y.access_path = 'vaxel'
+                            and (y.status in ('paused', 'reconcile') or y.status <> 'available' and y.reason in ('credits', 'quota'))
+                          order by (y.reason = 'credits') desc, (y.reason = 'quota') desc, y.provider_reset_at desc nulls last, y.id
+                          limit 1) x on true
+     where w.slug = 'zeus'
+       and not (r.provider || '/' || r.model)
+               = any(array(select jsonb_array_elements_text(coalesce(p_inblandade -> 'modeller', '[]'::jsonb))))
+       and not (r.provider || '/' || r.model)
+               = any(array(select jsonb_array_elements_text(zeus_utredning_kontrollprov_behovs_335(p_inblandade))))
+       -- Bara hinder som ett prov eller en ägaråtgärd för leverantörens anslutning eller konto kan häva: kvittot
+       -- saknas, eller kortet eller leverantören är stängd. En modell som aldrig kan väljas (tar inte verktyg, saknar
+       -- pris, övriga skäl) tas inte med, så att listan kan bli tom och nyckelvägen gäller.
+       and r.reason in ('fresh_role_receipt_missing', 'connection_unavailable')
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('modell', m.provider || '/' || m.model, 'text', t.text, 'atgard', t.atgard)
+                            order by m.ordning, m.provider, m.model), '[]'::jsonb)
+    from m cross join pa
+    cross join lateral (select
+      case
+        when m.lev_skal = 'credits' or m.kort is distinct from 'available' and m.kort_skal = 'credits'
+          then 'krediterna hos leverantören är slut'
+        when m.lev_skal = 'quota' or m.kort is distinct from 'available' and m.kort_skal = 'quota'
+          then 'kvoten hos leverantören är slut'
+               || coalesce(' till ' || to_char(nullif(greatest(coalesce(m.lev_reset, m.provider_reset_at), now()), now())
+                                               at time zone 'Europe/Stockholm', 'YYYY-MM-DD HH24:MI') || ' (svensk tid)', '')
+        when m.lev_status = 'paused' then 'leverantören är pausad'
+        when m.lev_status = 'reconcile' then 'ett anrop hos leverantören väntar på avstämning'
+        when m.kort = 'unavailable' and m.next_probe_at is null
+          then 'kontrollprovet har misslyckats ' || m.temporary_attempts || ' gånger, och inget nytt prov är schemalagt'
+        when m.kort = 'unavailable' then 'anslutningen är inte tillgänglig'
+        when m.reason = 'fresh_role_receipt_missing' and not pa.pa
+          then 'saknar ett färskt skriva-kvitto, och startvägen för kontrollprov är avstängd'
+        when m.reason = 'fresh_role_receipt_missing' and m.varsta > 1.00
+          then 'saknar ett färskt skriva-kvitto, och ett kontrollprov kan kosta mer än taket 1,00 kr per dygn'
+        when m.reason = 'fresh_role_receipt_missing'
+          then 'saknar ett färskt skriva-kvitto och provas inte automatiskt just nu (trafik eller ett osäkert anrop)'
+        else 'anslutningen är inte tillgänglig' end as text,
+      case
+        when m.lev_skal = 'credits' or m.kort is distinct from 'available' and m.kort_skal = 'credits' then 'krediter'
+        when m.lev_skal = 'quota' or m.kort is distinct from 'available' and m.kort_skal = 'quota' then 'kvot'
+        when m.lev_status = 'paused' then 'paus'
+        when m.lev_status = 'reconcile' then 'avstamning'
+        when m.kort = 'unavailable' then 'prov'
+        when m.reason = 'fresh_role_receipt_missing' and not pa.pa then 'startvag'
+        when m.reason = 'fresh_role_receipt_missing' and m.varsta > 1.00 then 'manuellt'
+        else 'prov' end as atgard) t
+$function$;
+
+-- Inställningens beskrivning (335:s text) säger det nya taket; bara om den är 335:s ordagrant.
+update zeus_installningar
+   set beskrivning = 'Startvägen 335: högst så många kontrollprov för skriva per arbetsyta och rullande dygn (0 stänger av). Oberoende av talet högst 1,00 kr i värsta fall per arbetsyta och dygn (353, Tobias 2026-11-25).'
+ where nyckel = 'kvitto.startvag_335_per_dygn'
+   and beskrivning = 'Startvägen 335: högst så många kontrollprov för skriva per arbetsyta och rullande dygn (0 stänger av). Oberoende av talet högst 0,05 kr i värsta fall per arbetsyta och dygn.';
 
 -- ================================================================ 5. 225:s och 241:s självtester: mimo i skriva
 CREATE OR REPLACE FUNCTION public.zeus_selftest_nya_leverantorer_225()
@@ -684,6 +835,8 @@ begin
 end $function$;
 
 -- ================================================================ 6. 335:s självtest (348:s version): valet får vara 353:s
+-- och kostnadstaket är 1,00 kr (delarna 2 och 5); den dyra fixturvägen i delarna 7-17 är claude-fable-5-1 (1,98 kr),
+-- eftersom sonnet (0,396 kr) ryms i det nya taket.
 CREATE OR REPLACE FUNCTION public.zeus_selftest_kontrollprov_335()
  RETURNS TABLE(test text, ok boolean, detalj text)
  LANGUAGE plpgsql
@@ -696,7 +849,7 @@ declare
     '2. startvägen lägger ett kontrollprov för en skrivväg med fungerande nyckel utan kvitto, i 273:s kö, med en loggrad; en överhoppad rad och trafik i en annan klass hindrar inte',
     '3. dygnstaket: inget prov när dygnets startade prov når taket, ett till när taket höjs',
     '4. inget prov utan fungerande nyckel, med leverantörens kort stängt, eller med trafik i skriva det senaste dygnet',
-    '5. kostnadstaket: högst 0,05 kr i värsta fall per arbetsyta och dygn; dyra vägar provas inte',
+    '5. kostnadstaket: högst 1,00 kr i värsta fall per arbetsyta och dygn; dyra vägar provas inte',
     '6. molnet av tar bort orörda 335-kort; brytaren, nödstoppet och taket 0 stänger av',
     '7. valet ger null och en icke-inblandad modell har fungerande nyckel: ansvarig claude, ingen ägarfråga, en rad per tillstånd',
     '8. utan fungerande nyckel, eller med alla sådana modeller inblandade: ägaren frågas som förut (261/269, kategori nyckel)',
@@ -797,10 +950,10 @@ begin
       end if;
 
       if del = 2 then
-        -- Urvalet: varje kandidat står i skriva, har fungerande nyckel, saknar kvitto och kostar högst 0,05 kr.
+        -- Urvalet: varje kandidat står i skriva, har fungerande nyckel, saknar kvitto och kostar högst 1,00 kr (353).
         if exists (select 1 from zeus_kvitto_startvag_kandidater_335(v_slug) k
                     where not exists (select 1 from zeus_routing r where r.klass = 'skriva' and r.provider = k.provider and r.model = k.model)
-                       or k.varsta_kr > 0.05
+                       or k.varsta_kr > 1.00
                        or not exists (select 1 from zeus_modell_ranking(v_slug, 'skriva', true) x
                                        where x.provider = k.provider and x.model = k.model and x.reason = 'fresh_role_receipt_missing')) then
           raise exception 'en kandidat står inte i skriva, kostar för mycket eller har ett kvitto';
@@ -903,24 +1056,24 @@ begin
         end if;
 
       elsif del = 5 then
-        -- Dyra vägar är aldrig kandidater, och summan av startade provs värsta fall är högst 0,05 kr per dygn.
+        -- Dyra vägar är aldrig kandidater, och summan av startade provs värsta fall är högst 1,00 kr per dygn (353).
         if exists (select 1 from zeus_routing r join zeus_model_prices_idag mp on mp.provider = r.provider and mp.model = r.model
-                    where r.klass = 'skriva' and 3 * (1000 * mp.sek_per_mtok_in + 1000 * mp.sek_per_mtok_out) / 1000000 > 0.05
+                    where r.klass = 'skriva' and 3 * (1000 * mp.sek_per_mtok_in + 1000 * mp.sek_per_mtok_out) / 1000000 > 1.00
                       and exists (select 1 from zeus_kvitto_startvag_kandidater_335(v_slug) k where k.provider = r.provider and k.model = r.model)) then
-          raise exception 'en väg med värsta fall över 0,05 kr är kandidat';
+          raise exception 'en väg med värsta fall över 1,00 kr är kandidat';
         end if;
         update zeus_installningar set varde = '6' where nyckel = 'kvitto.startvag_335_per_dygn';
         v := zeus_kvitto_startvag_skriva_335(v_slug);
         v2 := zeus_kvitto_startvag_skriva_335(v_slug);
         select count(*), coalesce(sum((bevis ->> 'varsta_kr')::numeric), 0) into n, v_kr
           from zeus_sjalvandring where nyckel like 'startvag335:' || v_slug || ':%';
-        if (v ->> 'lagda')::int < 1 or (v ->> 'dygn_kr')::numeric > 0.05 or (v2 ->> 'dygn_kr')::numeric > 0.05
+        if (v ->> 'lagda')::int < 1 or (v ->> 'dygn_kr')::numeric > 1.00 or (v2 ->> 'dygn_kr')::numeric > 1.00
            or (v2 ->> 'lagda')::int <> 0 or n <> (v ->> 'lagda')::int then
           raise exception 'kostnadstaket höll inte: %, %', v, v2;
         end if;
         -- Varje väg som inte provades hade gått över taket.
         if exists (select 1 from zeus_kvitto_startvag_kandidater_335(v_slug) k
-                    where k.behov = 'prov' and k.tyst and (v2 ->> 'dygn_kr')::numeric + k.varsta_kr <= 0.05) then
+                    where k.behov = 'prov' and k.tyst and (v2 ->> 'dygn_kr')::numeric + k.varsta_kr <= 1.00) then
           raise exception 'en väg under kostnadstaket provades inte: %', v2;
         end if;
 
@@ -991,13 +1144,13 @@ begin
       -- 348: provets egna skrivvägar (rullas tillbaka med delen), så att delarna inte beror på driftens routning och
       -- kvitton. Driftens skrivvägar flyttas undan i delen, och i stället står mistral/ministral-3b-2512 (billig och aldrig
       -- anropad: alltid väntande), i del 8 också ministral-8b-2512 (två väntande modeller, så att urvalet prövas),
-      -- openai/gpt-6.1-sol, som inte tar verktyg (tools_incompatible, del 17), och anthropic/claude-sonnet-5-5, som kostar
-      -- mer än taket och aldrig provas (en tredje leverantör, vars nyckel saknas i del 17).
+      -- openai/gpt-6.1-sol, som inte tar verktyg (tools_incompatible, del 17), och anthropic/claude-fable-5-1 (353: sonnet
+      -- ryms i taket 1,00 kr), som kostar mer än taket och aldrig provas (en tredje leverantör, vars nyckel saknas i del 17).
       update zeus_routing set klass = 'research', ordning = ordning + 100000 where klass = 'skriva';
       insert into zeus_routing (klass, ordning, provider, model)
       select 'skriva', f.n, f.p, f.m
         from (values (1, 'mistral', 'ministral-3b-2512'), (2, 'mistral', 'ministral-8b-2512'), (3, 'openai', 'gpt-6.1-sol'),
-                     (4, 'anthropic', 'claude-sonnet-5-5')) f(n, p, m)
+                     (4, 'anthropic', 'claude-fable-5-1')) f(n, p, m)
        where f.n <> 2 or del = 8;
       wz := (select id from zeus_workspaces where slug = 'zeus');
       update zeus_workspaces set status = 'aktiv', vaxel_pa = true,
@@ -1414,6 +1567,7 @@ declare
   r record;
   v_slug text;
   del int;
+  kr numeric;
   mimo constant text := 'mimo-v2.6-pro';
 begin
   -- 1. Routningen: xiaomi_mimo står i skriva exakt en gång, direkt före gpt-6-luna, som står sist; skriva är tät.
@@ -1431,7 +1585,7 @@ begin
 
   -- 2. MiMo går att välja i skriva och ta verktyg: aktivt pris, implementerad och aktiv leverantör, 266:s lista, och 279:s
   --    rankning ger inte tools_incompatible, active_price_missing, adapter_missing eller provider_unavailable. Kontrollprovets
-  --    värsta fall (335:s formel) ryms i 335:s tak 0,05 kr.
+  --    värsta fall (335:s formel) ryms i 335:s tak, 1,00 kr efter 353.
   msg := null;
   if not exists (select 1 from zeus_model_prices_idag where provider = 'xiaomi_mimo' and model = mimo and aktiv
                    and sek_per_mtok_in is not null and sek_per_mtok_out is not null) then
@@ -1444,23 +1598,24 @@ begin
                        and x.reason not in ('tools_incompatible', 'active_price_missing', 'adapter_missing', 'provider_unavailable')) then
     msg := 'mimo saknas i rankningen för skriva eller kan aldrig väljas';
   elsif (select 3 * (1000 * sek_per_mtok_in + 1000 * sek_per_mtok_out) / 1000000 from zeus_model_prices_idag
-          where provider = 'xiaomi_mimo' and model = mimo) > 0.05 then
-    msg := 'mimos kontrollprov ryms inte i 335:s tak';
+          where provider = 'xiaomi_mimo' and model = mimo) > 1.00 then
+    msg := 'mimos kontrollprov ryms inte i 335:s tak 1,00 kr';
   end if;
   test := 'mimo kan rankas i skriva med verktyg (pris, adapter, 266, 279), och kontrollprovet ryms i 335:s tak';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
   -- 3. 335:s startväg provar först den väg vars senaste startprov ligger längst bak (aldrig provad först), inom
-  --    dygnstaket och 0,05 kr. Provets egna skrivvägar i en isolerad testyta; allt rullas tillbaka. Startproven för
-  --    26-31 timmar sedan räknas inte mot dygnstaket.
-  --    a) mistral, deepseek och luna provades för 26-30 timmar sedan, mimo aldrig: bara mimo provas (0,043 kr; ingen
-  --       annan ryms därefter). b) deepseek provades för längst sedan: bara deepseek provas (0,0495 kr).
+  --    dygnstaket. Taket 1 prov per dygn, så att bara den första vägen i ordningen provas (kostnadstaket 1,00 kr ryms av
+  --    alla fyra). Provets egna skrivvägar i en isolerad testyta; allt rullas tillbaka. Startproven för 26-31 timmar
+  --    sedan räknas inte mot dygnstaket.
+  --    a) mistral, deepseek och luna provades för 26-30 timmar sedan, mimo aldrig: bara mimo provas.
+  --    b) deepseek provades för längst sedan: bara deepseek provas.
   msg := null;
   foreach del in array array[1, 2] loop
     begin
       update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
       update zeus_installningar set varde = 'true' where nyckel in ('vaxel.connection_recovery.v1', 'exekverare.molnet');
-      update zeus_installningar set varde = '2' where nyckel = 'kvitto.startvag_335_per_dygn';
+      update zeus_installningar set varde = '1' where nyckel = 'kvitto.startvag_335_per_dygn';
       update zeus_routing set klass = 'research', ordning = ordning + 100000 where klass = 'skriva';
       insert into zeus_routing (klass, ordning, provider, model)
       values ('skriva', 1, 'mistral', 'mistral-small-2603'), ('skriva', 2, 'deepseek', 'deepseek-flash'),
@@ -1615,6 +1770,8 @@ begin
   test := 'valet, startvägen och självtesterna har driftens ägare och rättigheter';
   ok := not exists (select 1 from pg_proc p
                      where p.oid in ('zeus_utredning_valj_modell(jsonb)'::regprocedure, 'zeus_kvitto_startvag_skriva_335(text)'::regprocedure,
+                                     'zeus_kvitto_startvag_kandidater_335(text)'::regprocedure,
+                                     'zeus_utredning_kontrollprov_hinder_335(jsonb)'::regprocedure,
                                      'zeus_selftest_nya_leverantorer_225()'::regprocedure, 'zeus_selftest_utan_sparr_241()'::regprocedure,
                                      'zeus_selftest_kontrollprov_335()'::regprocedure, 'zeus_selftest_routning_skriva_353()'::regprocedure)
                        and (pg_get_userbyid(p.proowner) <> 'postgres' or p.proacl::text <> '{postgres=X/postgres}'
@@ -1624,8 +1781,105 @@ begin
                             or has_function_privilege('service_role', p.oid, 'execute')))
     and (select prosecdef from pg_proc where oid = 'zeus_utredning_valj_modell(jsonb)'::regprocedure)
     and (select prosecdef from pg_proc where oid = 'zeus_kvitto_startvag_skriva_335(text)'::regprocedure)
+    and (select bool_and(prosecdef and provolatile = 's') from pg_proc
+          where oid in ('zeus_kvitto_startvag_kandidater_335(text)'::regprocedure, 'zeus_utredning_kontrollprov_hinder_335(jsonb)'::regprocedure))
     and not (select prosecdef from pg_proc where oid = 'zeus_selftest_routning_skriva_353()'::regprocedure);
   detalj := case when ok then 'ok' else 'fel ägare, ACL, search_path eller security' end; return next;
+
+  -- 8. 335:s kostnadstak är 1,00 kr i värsta fall per arbetsyta och rullande dygn (Tobias 2026-11-25: "353, mimo skall
+  --    få skriva och kontrollprov upp till 1 kr"; 335: 0,05 kr). Provets egna skrivvägar sonnet (0,396 kr i dag, över det
+  --    gamla taket) och claude-fable-5-1 (1,98 kr, över det nya); allt rullas tillbaka.
+  --    a) I en isolerad testyta har dygnets startade prov 1,00 kr minus sonnets värsta fall: sonnet ryms och provas, dygnet
+  --       når 1,00 kr, och en andra körning lägger inget. Fable är aldrig kandidat.
+  --    b) Ett öre mer: sonnet skulle ta dygnet över 1,00 kr och provas inte.
+  --    c) I arbetsytan zeus (nya nycklar, driftens kort undan, ett fallerat skriva-anrop för sonnet, så att sonnet inte
+  --       provas nu och står bland hindren): ägarens hindertext för fable nämner taket 1,00 kr (åtgärd manuellt); sonnet
+  --       står där med åtgärden prov, aldrig manuellt.
+  msg := null;
+  foreach del in array array[1, 2, 3] loop
+    begin
+      update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
+      update zeus_installningar set varde = 'true' where nyckel in ('vaxel.connection_recovery.v1', 'exekverare.molnet');
+      update zeus_installningar set varde = '6' where nyckel = 'kvitto.startvag_335_per_dygn';
+      update zeus_routing set klass = 'research', ordning = ordning + 100000 where klass = 'skriva';
+      insert into zeus_routing (klass, ordning, provider, model)
+      values ('skriva', 1, 'anthropic', 'claude-sonnet-5-5'), ('skriva', 2, 'anthropic', 'claude-fable-5-1');
+      if del in (1, 2) then
+        v_slug := 'selftest-353-' || left(gen_random_uuid()::text, 20);
+        insert into zeus_workspaces (slug, name, mandate, monthly_budget_sek, status, is_test, vaxel_pa, tillatna_leverantorer)
+        values (v_slug, '353 isolerad testyta (taket)', 'autonom', 100, 'aktiv', true, true, array['anthropic'])
+        returning id into w;
+        perform set_config('zeus.secret_fn', '1', true);
+        insert into zeus_secrets (grupp_id, workspace_id, kind, label, vault_secret_id, last4, status)
+        values (gen_random_uuid(), w, 'anthropic', 'selftest 353', gen_random_uuid(), 'xxxx', 'fungerar');
+        perform set_config('zeus.secret_fn', '', true);
+        kr := (select k.varsta_kr from zeus_kvitto_startvag_kandidater_335(v_slug) k
+                where k.provider = 'anthropic' and k.model = 'claude-sonnet-5-5' and k.behov = 'prov' and k.tyst);
+        if kr is null or kr <= 0.05 or kr > 1.00 then
+          raise exception 'provet kräver sonnet som kandidat med värsta fall över 0,05 och högst 1,00 kr, fann %', kr;
+        elsif exists (select 1 from zeus_kvitto_startvag_kandidater_335(v_slug) k where k.model = 'claude-fable-5-1' or k.varsta_kr > 1.00) then
+          raise exception 'en väg med värsta fall över 1,00 kr (fable) är kandidat';
+        end if;
+        insert into zeus_sjalvandring (vad, nyckel, fran, till, motivering, bevis, skapad_at)
+        values ('utredning', 'startvag335:' || v_slug || ':selftest/353', 'ospårad', 'ready_to_probe',
+                'Självtest 353: dygnets tidigare startprov.',
+                jsonb_build_object('varsta_kr', 1.00 - kr + case when del = 2 then 0.01 else 0 end), now() - interval '1 hour');
+        v := zeus_kvitto_startvag_skriva_335(v_slug);
+        if del = 1 then
+          if (v ->> 'lagda')::int <> 1 or (v ->> 'dygn_kr')::numeric <> 1.00
+             or (select string_agg(provider || '/' || model, ' ') from zeus_modellanslutningar where workspace_id = w)
+                is distinct from 'anthropic/claude-sonnet-5-5' then
+            raise exception 'a: sonnet (% kr) rymdes inte under taket 1,00 kr: %', kr, v;
+          end if;
+          v := zeus_kvitto_startvag_skriva_335(v_slug);
+          if (v ->> 'lagda')::int <> 0 or (select count(*) from zeus_modellanslutningar where workspace_id = w) <> 1 then
+            raise exception 'a: en andra körning gick över taket 1,00 kr: %', v;
+          end if;
+        elsif (v ->> 'lagda')::int <> 0 or exists (select 1 from zeus_modellanslutningar where workspace_id = w) then
+          raise exception 'b: sonnet tog dygnet över 1,00 kr: %', v;
+        end if;
+      else
+        wz := (select id from zeus_workspaces where slug = 'zeus');
+        insert into zeus_workspaces (slug, name, mandate, monthly_budget_sek, status, is_test, vaxel_pa, tillatna_leverantorer)
+        values ('selftest-353-' || left(gen_random_uuid()::text, 20), '353 kort undan', 'autonom', 100, 'aktiv', true, false, '{}')
+        returning id into w;
+        update zeus_modellanslutningar set workspace_id = w where workspace_id = wz;
+        update zeus_workspaces set status = 'aktiv', vaxel_pa = true,
+               tillatna_leverantorer = array(select distinct x from unnest(tillatna_leverantorer || array['anthropic']) x)
+         where id = wz;
+        perform set_config('zeus.secret_fn', '1', true);
+        insert into zeus_secrets (grupp_id, workspace_id, kind, label, vault_secret_id, last4, status)
+        values (gen_random_uuid(), wz, 'anthropic', 'selftest 353', gen_random_uuid(), 'xxxx', 'fungerar');
+        perform set_config('zeus.secret_fn', '', true);
+        select version, sha256 into gv from zeus_styrkontrakt_aktiv();
+        perform set_config('zeus.moln_dispatch_av', '1', true);
+        perform set_config('zeus.modellbudget_prov', '1', true);
+        insert into zeus_vaxel_log (workspace_id, klass, provider, model, status, kostnad_sek, idempotency_key, exekverare,
+                                    styrkontrakt_version, styrkontrakt_sha256)
+        values (wz, 'skriva', 'anthropic', 'claude-sonnet-5-5', 'reserverad', 0.0001, gen_random_uuid()::text, 'selftest353',
+                gv.version, gv.sha256)
+        returning id into l;
+        update zeus_vaxel_log set status = 'fel', kostnad_sek = 0, fel = 'HTTP 500 (självtest 353)' where id = l;
+        perform set_config('zeus.modellbudget_prov', '', true);
+        v := zeus_utredning_kontrollprov_hinder_335('{}'::jsonb);
+        if not exists (select 1 from jsonb_array_elements(v) e
+                        where e ->> 'modell' = 'anthropic/claude-fable-5-1' and e ->> 'atgard' = 'manuellt'
+                          and e ->> 'text' like '%mer än taket 1,00 kr per dygn') then
+          raise exception 'c: ägarens hinder för fable nämner inte taket 1,00 kr: %', v;
+        elsif not exists (select 1 from jsonb_array_elements(v) e
+                           where e ->> 'modell' = 'anthropic/claude-sonnet-5-5' and e ->> 'atgard' = 'prov')
+              or exists (select 1 from jsonb_array_elements(v) e
+                          where e ->> 'modell' = 'anthropic/claude-sonnet-5-5' and e ->> 'atgard' = 'manuellt') then
+          raise exception 'c: sonnet (under taket 1,00 kr) står inte bland hindren med åtgärden prov: %', v;
+        end if;
+      end if;
+      raise exception 'zeus_selftest_rollback';
+    exception when others then
+      if sqlerrm <> 'zeus_selftest_rollback' then msg := coalesce(msg || '; ', '') || sqlerrm; end if;
+    end;
+  end loop;
+  test := '335:s kostnadstak är 1,00 kr per arbetsyta och dygn: en väg som ryms provas, en som tar dygnet över taket inte';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 end $$;
 revoke all on function zeus_selftest_routning_skriva_353() from public, anon, authenticated, service_role;
 
@@ -1634,21 +1888,27 @@ do $efter353$
 declare f record;
 begin
   for f in select * from (values
-      ('public.zeus_utredning_valj_modell(jsonb)', '40edda47aa8c62bde1ebf27d6b9f80d1', true),
-      ('public.zeus_kvitto_startvag_skriva_335(text)', '18557923ecb9db444a2f3c91138119ec', true),
-      ('public.zeus_selftest_nya_leverantorer_225()', '927abb06a85a37671c1af67f0b9e968a', false),
-      ('public.zeus_selftest_utan_sparr_241()', 'e058f0f56c4d45bc7dc337c37102b61e', false),
-      ('public.zeus_selftest_kontrollprov_335()', '06858e51697032f215462d19206498f5', true)
-    ) as v(signatur, md5, definer)
+      ('public.zeus_utredning_valj_modell(jsonb)', '40edda47aa8c62bde1ebf27d6b9f80d1', true, 'v'),
+      ('public.zeus_kvitto_startvag_skriva_335(text)', '2751a54cfc286a9d91fbc9bcd0551f9d', true, 'v'),
+      ('public.zeus_selftest_nya_leverantorer_225()', '927abb06a85a37671c1af67f0b9e968a', false, 'v'),
+      ('public.zeus_selftest_utan_sparr_241()', 'e058f0f56c4d45bc7dc337c37102b61e', false, 'v'),
+      ('public.zeus_selftest_kontrollprov_335()', 'f2360777e7e864c24a3df4f3a4d88d5c', true, 'v'),
+      ('public.zeus_kvitto_startvag_kandidater_335(text)', 'f2eb120a49d7db56046993c70e3fb841', true, 's'),
+      ('public.zeus_utredning_kontrollprov_hinder_335(jsonb)', 'eb61004a2594eeeab8d9897b57439da5', true, 's')
+    ) as v(signatur, md5, definer, vol)
   loop
     if not exists (select 1 from pg_proc p
                     where p.oid = to_regprocedure(f.signatur) and md5(pg_get_functiondef(p.oid)) = f.md5
                       and p.proacl::text = '{postgres=X/postgres}' and p.prosecdef = f.definer
                       and pg_get_userbyid(p.proowner) = 'postgres'
-                      and p.proconfig = array['search_path=public'] and p.provolatile = 'v') then
+                      and p.proconfig = array['search_path=public'] and p.provolatile = f.vol) then
       raise exception 'zeus_spärr: 353: % blev inte den väntade versionen', f.signatur;
     end if;
   end loop;
+  if not exists (select 1 from zeus_installningar where nyckel = 'kvitto.startvag_335_per_dygn'
+                   and beskrivning like '%högst 1,00 kr i värsta fall per arbetsyta och dygn (353, Tobias 2026-11-25).') then
+    raise exception 'zeus_spärr: 353: beskrivningen av kvitto.startvag_335_per_dygn säger inte taket 1,00 kr';
+  end if;
   if not exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.zeus_selftest_routning_skriva_353()')
                    and pg_get_userbyid(p.proowner) = 'postgres' and p.proacl::text = '{postgres=X/postgres}'
                    and not p.prosecdef and p.proconfig = array['search_path=public']) then
