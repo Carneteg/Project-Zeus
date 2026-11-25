@@ -319,6 +319,7 @@ m349=""
 m350=""
 m352=""
 m355=""
+m360=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -422,7 +423,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # före 352; den prövas sist, på en egen driftlik bas i driftens ordning utan 352 (tests/db/sjalvtest_platstak_355.sh).
   if [ "$(basename "$f")" = "355_sjalvtest_platstak.sql" ]; then m355="$f"; continue; fi
   # 360 provas i 352:s driftlika bas efter att 350 är installerad.
-  if [ "$(basename "$f")" = "360_rokprov_lagevy.sql" ]; then continue; fi
+  if [ "$(basename "$f")" = "360_rokprov_lagevy.sql" ]; then m360="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2386,4 +2387,5 @@ elif ! sh "$DIR/underlag_ide_352.sh" "$DB"; then echo "prov 352 misslyckades" >&
 # igen (tests/db/sjalvtest_platstak_355.sh).
 if [ -z "$m355" ]; then echo "355 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/sjalvtest_platstak_355.sh" "$DB"; then echo "prov 355 misslyckades" >&2; fail=1; fi
+if [ -z "$m360" ]; then echo "360 saknas i kedjan" >&2; fail=1; fi
 exit $fail
