@@ -22,7 +22,14 @@ emot varandra. De stycken som ändras är markerade med "Ändrat 2026-11-25" och
 ### Vad "går att ångra" betyder
 
 Ett beslut går att ångra när läget före beslutet kan återställas helt, utan att någon data går förlorad och utan att
-något redan har nått andra människor eller kostat pengar som inte kommer tillbaka.
+något redan har nått andra människor eller kostat pengar som inte kommer tillbaka. Två förtydliganden:
+- Publicering enligt punkt 1–2 ingår, trots att den når andra människor. Tobias tog uttryckligen med den första
+  publiceringen, och en publicering kan dras tillbaka.
+- Kostnad som ryms i budgeten räknas inte som pengar som inte kommer tillbaka. Det som avses är pengar utöver
+  budgeten och betalningar till eller från andra.
+
+Punkt 5 nedan, Zeus egna ändringar, följer samma definition: en egen migration eller en publicering av Växeln ingår
+bara när det tidigare läget kan återställas helt.
 
 ### Vad Zeus får besluta själv
 
@@ -88,7 +95,8 @@ Saknas ett villkor gäller den äldre klassen för beslutet.
 - konton, nycklar och hemligheter;
 - avtal och juridik;
 - riktningen för portföljen;
-- radering av personuppgifter;
+- radering av personuppgifter. Den låg redan hos Tobias (destruktiv SQL är BK-C) och står kvar där; det är ingen ny
+  regel, bara ett förtydligande av att mandatet ovan inte omfattar den;
 - ändringar av mandatet självt, av budgettaken, nödstoppet, skyddet mot loopar och larmet om takten;
 - den här filen, `docs/zeus/AUTONOMI.md`, som står kvar på C-listan.
 
