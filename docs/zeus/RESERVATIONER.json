@@ -1459,14 +1459,14 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "status": "köad",
+      "status": "pågår",
       "skrivomrade": "supabase/functions/vaxel/planklass_familjer.ts och planklass_familjer_test.ts (nya, samma mönster som koda_liten_familjer)",
       "klart": "deno test supabase/functions/vaxel/ är grönt, och provet fäller routningsdata med bara en familj.",
       "beroenden": "Inga för provet; ta in main efter #1059. Routningsdatan kommer med 353 (#1050, Claude).",
       "kraver_tobias": "Nej för merge: supabase/functions/vaxel/ står inte på C-listan i AUTONOMI.md: merge enligt BK-A efter GODKÄNN och grön CI. Publicering av Växeln kräver Tobias.",
-      "lage": "Köad 2026-11-25 av Claude på Tobias påpekande samma dag (se AGARBESLUT 2026-11-25 och docs/zeus/KO.md). Ta uppdraget genom att skriva överlämningsfilen docs/zeus/overlamning/<id>.md och öppna PR från grenen.",
-      "gren": "cursor/vaxel-planklass-familjer",
-      "pr": null
+      "lage": "PR #1074. Exact startad. Merge BK-A efter GODKÄNN+CI; publicering Tobias.",
+      "gren": "cursor/vaxel-planklass-familjer-ac0d",
+      "pr": 1074
     },
     {
       "id": "cursor-projektmall-vantelista-20261125",
@@ -1651,14 +1651,14 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "status": "köad",
+      "status": "pågår",
       "skrivomrade": "supabase/functions/vaxel/** (selection.ts och dess prov), Deno-prov för kvittering och avklingning",
       "klart": "deno test supabase/functions/vaxel/ är grönt med prov för kvittering och avklingning, och efter publicering visar zeus_vaxel_log färre än 5 hopp med orsaken unacknowledged_recent_failure per dygn och felkön 0 fel \"409 ingen_modell\" under 24 timmar (SELECT).",
       "beroenden": "Inga. Kan börjas nu. Delade filer med #1059, vaxel-strukturerat-svar-20261124 och cursor-vaxel-hopporsak-20261125: ta in main efter #1059 om den hinner mergas först.",
       "kraver_tobias": "Nej för merge: supabase/functions/vaxel/ står inte på C-listan i AUTONOMI.md: merge enligt BK-A efter GODKÄNN och grön CI. Publicering av Växeln kräver Tobias. Regeln kommer från Tobias beslut 2026-11-13 (kommentaren i selection.ts): att kvittera eller låta felet klinga av ändrar hans regel, så ändringen läggs fram för honom med publiceringsfrågan.",
-      "lage": "Köad 2026-11-25 av Claude efter driftdiagnosen samma dag (Zeus skickar inga byggordrar; se docs/zeus/KO.md). Ta uppdraget genom att skriva överlämningsfilen docs/zeus/overlamning/<id>.md och öppna PR från grenen.",
-      "gren": "cursor/vaxel-kvittering",
-      "pr": null
+      "lage": "PR #1071 rematch main efter #1059. Exact ab1940ac VOID. Ny Exact.",
+      "gren": "cursor/vaxel-kvittering-ac0d",
+      "pr": 1071
     },
     {
       "id": "claude-baslinje-omprov-familj-20261125",
