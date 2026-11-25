@@ -1216,7 +1216,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1046. Rematch main 985dace4 (#1065). Sektionsrubrik Områdesflikar (kodhandelser-test). L8 @reservationer. Exact 580293d7 VOID. Tip-freeze. Claude mergar («1046 du mergar»). Cursor mergar inte.",
+      "lage": "PR #1046. Rematch main 985dace4. Scrub SERVICE_ROLE-former i @reservationer()-embed. Exact a76b55b1 VOID. Tip-freeze. Claude mergar («1046 du mergar»). Cursor mergar inte.",
       "gren": "cursor/kommandobryggan-flikar-e4c9",
       "pr": 1046,
       "status": "granskning"

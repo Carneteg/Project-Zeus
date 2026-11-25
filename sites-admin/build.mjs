@@ -87,10 +87,20 @@ function reservationerForbjudna() {
   }
   return [...new Set(forb)].sort((a, b) => b.length - a.length);
 }
+// Namn på serverns miljövariabler / nyckelformer får aldrig nå built HTML
+// (test-v3-installningar.cjs m.fl.), även när de bara nämns i uppdragsprosa.
+const RESERVATIONER_NYCKELFORMER = [
+  "SUPABASE_SERVICE_ROLE_KEY",
+  "SERVICE_ROLE",
+  "service_role",
+  "sb_secret_",
+  "infrastruktur_env",
+];
 function scrubReservationerText(v, forb) {
   if (typeof v !== "string") return v;
   let s = v;
   for (const t of forb) if (t && s.includes(t)) s = s.split(t).join("[fil]");
+  for (const t of RESERVATIONER_NYCKELFORMER) if (t && s.includes(t)) s = s.split(t).join("[env]");
   return s;
 }
 export function reservationerPublic() {
