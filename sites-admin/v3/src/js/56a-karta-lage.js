@@ -61,7 +61,7 @@ function kartaKortLage(d,D){
   const ej=[['byggordrarna',D.bygg],['beslutskön',D.ko],['roadmapen',D.road],['audit',D.audit],['cellerna',D.celler],['styrningen',D.styr],['felkön',D.felko],['händelseloggen',D.hand],['instruktionerna',D.instr]].filter(([,x])=>x&&x.fel).map(([n])=>n);
   if(ej.length){ut.lage={niva:'fel',text:kartaAntal(ej.length,'källa','källor')+' kunde inte läsas.'};
    ut.fel=[{vad:'Sidan kunde inte läsa '+ej.join(', ')+'. Det som visas för dem är okänt, inte tomt.',nasta:'Uppdatera sidan. Står felet kvar, skriv till Claude här nedanför.'}];}
-  else ut.lage={niva:'ok',text:'Sidan läser läget ur databasen nu och var 20:e sekund. Alla källor gick att läsa.'};
+  else ut.lage={niva:'ok',text:'Sidan läser läget ur databasen nu och var 30:e sekund. Alla källor gick att läsa.'};
  }else if(k.startsWith('audit:')||k==='budget'||k==='bygge'){
   const kontroll=k.startsWith('audit:')?k.slice(6):k==='budget'?'budget':'senaste_bygge';
   if(D.audit.fel)ut.lage=okand('Audit',D.audit);

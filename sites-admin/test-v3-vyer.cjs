@@ -46,7 +46,7 @@ function setup(data, rpcFel = {}, lasFel = []) {
     from: (v) => { from.push(v); return svar(data[v] || [], lasFel.includes(v) ? { message: 'nekad källa' } : null); },
     rpc: async (n, a) => { rpc.push([n, a]); if (rpcFel[n]) return { data: null, error: { message: rpcFel[n] } }; return n === 'board_ladder_status' ? { data: [{ step: 0, next_threshold: null, net_this_month: 0 }], error: null } : { data: n === 'is_admin' ? false : { id: a?.p_id, status: a?.p_svar }, error: null }; },
   };
-  const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
+  const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, clearTimeout() {}, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
   vm.runInContext(kod + ';this.vyHem=vyHem;this.vyBeslut=vyBeslut;this.vyEkonomi=vyEkonomi;this.vyRoadmap=vyRoadmap;this.svaraBeslut=svaraBeslut;this.sorteraKo=sorteraKo;', ctx);
   return { ctx, nod, rpc, from };
