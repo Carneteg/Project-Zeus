@@ -318,6 +318,7 @@ m348=""
 m349=""
 m350=""
 m352=""
+m353=""
 m354=""
 m355=""
 m357=""
@@ -420,6 +421,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 352 (underlag från godkänd idé) ersätter 350:s zeus_underlag_finns och 237:s svep och kräver 350; den prövas sist, på
   # en egen driftlik bas i driftens ordning (tests/db/underlag_ide_352.sh).
   if [ "$(basename "$f")" = "352_underlag_godkand_ide.sql" ]; then m352="$f"; continue; fi
+  # 353 (fler familjer i skriva) ersätter 335:s startväg och självtest (348:s version), 279:s val och 225:s och 241:s
+  # självtester, som bara finns i kastbara kopior; den prövas sist, på en egen driftlik bas i driftens ordning
+  # (tests/db/routning_skriva_353.sh).
+  if [ "$(basename "$f")" = "353_routning_skriva_fordelning.sql" ]; then m353="$f"; continue; fi
   # 354 (Tobias tidigare ja räcker) ersätter 332:s rapportgrind, 337:s ärende och 270:s svep och kräver 337–346, som bara
   # finns i kastbara kopior; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/baslinje_omprov_354.sh).
   if [ "$(basename "$f")" = "354_baslinje_tidigare_ja.sql" ]; then m354="$f"; continue; fi
@@ -2386,6 +2391,12 @@ elif ! sh "$DIR/rokprov_baslinje_350.sh" "$DB"; then echo "prov 350 misslyckades
 # idéutdrag kvar) och 352 igen (tests/db/underlag_ide_352.sh).
 if [ -z "$m352" ]; then echo "352 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/underlag_ide_352.sh" "$DB"; then echo "prov 352 misslyckades" >&2; fail=1; fi
+# 353: fler modellfamiljer i skriva (Tobias 2026-11-24). På en egen driftlik bas i driftens ordning: driftens källor och
+# skriva, före 353 (225 och 241 röda med mimo i skriva; driftens val och startväg ger röda delar), stopp vid okänd källa,
+# ändrad ACL och fel läge i skriva, torrkörningens mönster två gånger, 353 två gånger med självtestet 7/7 och inga nya röda
+# i hela självtestkatalogen, mutationer, återställningen, återställningen igen och 353 igen (tests/db/routning_skriva_353.sh).
+if [ -z "$m353" ]; then echo "353 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/routning_skriva_353.sh" "$DB"; then echo "prov 353 misslyckades" >&2; fail=1; fi
 # 354: Tobias tidigare ja räcker (Mingle stod still på baslinjen trots ägarens ja). På en egen driftlik bas i driftens
 # ordning: driftens läge återskapat med ägarens verkliga ja, stopp vid okänd källa och ACL, torrkörningens mönster två
 # gånger, 354 två gånger med självtestet 8/8, det driftlika provet (ett nytt försök en gång, ingen ny fråga, nekat
