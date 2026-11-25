@@ -53,7 +53,7 @@ let nyckelLage=null,nyckelUpptagen=false,vaxelData=null;
 const NYCKEL_TIDSGRANS_MS=30000;
 const NYCKEL_KONTROLLTEXT={fungerar:'Fungerar',fel_nyckel:'Fel nyckel',saldo_slut:'Saldo slut',okant:'Okänd status'};
 const nyckelSvar={};
-// Kontroller som pågår, per nyckel-id ('alla' för Kontrollera alla). Omritningen var 20:e sekund (10-rutter.js)
+// Kontroller som pågår, per nyckel-id ('alla' för Kontrollera alla). Omritningen var 30:e sekund (10-rutter.js)
 // kan landa mitt i ett anrop; då ritas knappen spärrad med Kontrollerar…, inte som en klickbar knapp som ignoreras.
 const nyckelPagar=new Set();
 // 248: Kopiera till arbetsyta. Valet (nyckel, arbetsytor, begärans id) ligger utanför vyn så att omritningen inte

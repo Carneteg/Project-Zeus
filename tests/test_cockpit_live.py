@@ -34,6 +34,12 @@ REPO = Path(__file__).resolve().parents[1]
 SIDA = REPO / "sites-admin" / "v3" / "index.html"
 PARITET = REPO / "sites-admin" / "v3" / "PARITET.json"
 HEM = "https://kommandobryggan.test/v3/#cockpit"
+# Läsrytmen (09-lasrytm.js) läser den öppna vyn var 30:e sekund, och när fliken blir synlig igen bara om
+# läsningen då är äldre än så. Proven gör läsningen "för gammal" och säger att fliken syns, i stället för att
+# vänta 30 s: LAS_NU åldrar sidans lässlingor (window.__lasSlingor, se setUpClass) och skickar visibilitychange.
+LAS_NU = "for(const s of window.__lasSlingor)s.nasta=0;document.dispatchEvent(new Event('visibilitychange'))"
+# Med installerad klocka: en omläsning hinner alltid ske (30 s intervall plus högst 5 s till nästa tick).
+LAS_INTERVALL_MS = 35000
 KRAV = os.environ.get("ZEUS_KRAV_WEBBLASARE") == "1"
 HAR_PLAYWRIGHT = importlib.util.find_spec("playwright") is not None
 
@@ -148,7 +154,10 @@ class CockpitLive(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from playwright.sync_api import sync_playwright
-        cls.html = SIDA.read_bytes()
+        # Lässlingorna exponeras för LAS_NU; sidan i övrigt serveras som den är byggd.
+        html = SIDA.read_bytes()
+        slut = html.rindex(b"</script>")
+        cls.html = html[:slut] + b"\nwindow.__lasSlingor=LAS_SLINGOR;\n" + html[slut:]
         cls.paritet = PARITET.read_bytes()
         cls.pw = sync_playwright().start()
         try:
@@ -256,7 +265,7 @@ class CockpitLive(unittest.TestCase):
         self.assertEqual(rad('Frisörbokning').locator('.fk-projektlage').inner_text(), 'Behöver dig')
         self.assertEqual(rad('Sites').locator('.fk-projektlage').inner_text(), 'Zeus arbetar')
         self.assertIn('Station 5 av 5 · Mål', rad('Sites').inner_text())
-        p.evaluate("delete window.__ckD.lage;document.dispatchEvent(new Event('visibilitychange'))")
+        p.evaluate("delete window.__ckD.lage;" + LAS_NU)
         p.wait_for_function("[...document.querySelectorAll('.fk-projektlage')].some(e=>e.textContent==='Läget okänt')")
         self.assertEqual(p.locator('.fk-projektlage', has_text='Behöver dig').count(), 0)
         self.assertEqual(rad('Sites').locator('.fk-projektlage').inner_text(), 'Läget okänt')
@@ -276,6 +285,7 @@ class CockpitLive(unittest.TestCase):
         p.evaluate("""() => { const D = window.__ckD, t = new Date().toISOString();
             D.zeus_vaxel_log.unshift({...D.zeus_vaxel_log[1], provider: 'mistral', id: window.__ckU(198), status: 'klar',
               created_at: t, updated_at: t}); }""")
+        p.evaluate(LAS_NU)
         p.wait_for_function(f"() => document.querySelectorAll('.ck-terminal > *').length > {rader} || document.querySelector('.ck-terminal .ck-ny')", timeout=30000)
         self.assertEqual(p.locator(".flode.aktiv, .nod.arbetar").count(), 0, "en ny rad utan jobb ger ingen puls")
         # Ett jobb med färsk livssignal hos Mistral: nästa rad ger puls och paket.
@@ -284,6 +294,7 @@ class CockpitLive(unittest.TestCase):
             D.agent_tasks = [window.__ckTask(U(720), U(9), 'Bygg kundpanelen')];
             D.agent_events = [window.__ckEvent(U(720),0)];
             D.zeus_vaxel_log.unshift({...D.zeus_vaxel_log[0], provider: 'mistral', model:'mistral-large',task_id:U(720), id: U(199), status: 'klar', created_at: t, updated_at: t}); }""")
+        p.evaluate(LAS_NU)
         p.wait_for_function("() => document.querySelector('.flode.aktiv')", timeout=30000)
         aktiva = p.evaluate("() => [...document.querySelectorAll('.flode.aktiv')].map(e => e.dataset.ckLinje)")
         self.assertEqual(aktiva, ["lev:mistral"], "bara leverantören med ett pågående jobb pulserar")
@@ -301,6 +312,7 @@ class CockpitLive(unittest.TestCase):
         self.assertEqual(p.locator("#ckLada.oppna").count(), 0, "Esc stänger lådan")
         # Livssignalen blir inaktuell (senaste steget 30 min gammalt): pulsen stannar vid nästa läsning.
         p.evaluate("() => { const D=window.__ckD; D.agent_events = [window.__ckEvent(window.__ckU(720),30)]; for(const l of D.zeus_vaxel_log)if(l.task_id===window.__ckU(720))l.created_at=l.updated_at=new Date(Date.now()-30*60000).toISOString(); }")
+        p.evaluate(LAS_NU)
         p.wait_for_function("() => !document.querySelector('.flode.aktiv') && !document.querySelector('.nod.arbetar')", timeout=30000)
         self.assertEqual(fel, [])
 
@@ -394,7 +406,7 @@ class CockpitLive(unittest.TestCase):
           D.zeus_trad_korningar=D.agent_tasks.flatMap((t,i)=>['uppdrag','moln'].map((kalla,j)=>({meddelande_id:U(900+i*2+j),trad_id:U(690),project_id:t.board_project_id,kalla,via:'byggorder',korning_id:j?U(950+i):t.id,task_id:t.id,status:'running',kostnad_sek:null,i_budget:true,modell:'felaktig/visningsmodell',anrop:1,startad_at:min(3),klar_at:null})));
           D.zeus_vaxel_log=D.agent_tasks.map((t,i)=>({...D.zeus_vaxel_log[0],id:U(850+i),task_id:t.id,provider:['anthropic','openai','gemini_vertex_eu'][i],model:['claude-observerad','gpt-observerad','gemini-observerad'][i],created_at:min(2),updated_at:min(2)}));
         }""")
-        p.clock.run_for(5000)
+        p.clock.run_for(LAS_INTERVALL_MS)
         p.wait_for_selector('#ckSkal > .ck-follow .ck-work-card.working')
         ids = [f'00000000-0000-4000-8000-{n:012d}' for n in (801, 802, 803)]
         cards = '#ckSkal > .ck-follow .ck-work-card'
@@ -418,7 +430,7 @@ class CockpitLive(unittest.TestCase):
         p.evaluate("""() => { const D=window.__ckD,U=window.__ckU,t=new Date().toISOString();
           D.zeus_vaxel_log.unshift({...D.zeus_vaxel_log[0],id:U(860),provider:'mistral',model:'mistral-fallback',created_at:t,updated_at:t});
         }""")
-        p.clock.run_for(5000)
+        p.clock.run_for(LAS_INTERVALL_MS)
         p.click('[data-ck-flik="agenter"]')
         self.assertIn('mistral-fallback', p.inner_text(f'{cards}[data-task-id="{ids[0]}"]'))
         self.assertEqual(p.locator('.flode.aktiv[data-ck-linje="lev:mistral"]').count(), 1)
@@ -430,7 +442,7 @@ class CockpitLive(unittest.TestCase):
           Object.assign(D.agent_tasks.find(x=>x.id===id),{status:'completed',completed_at:t});
           for(const r of D.zeus_trad_korningar)if(r.task_id===id)Object.assign(r,{status:'completed',klar_at:t});
         }""")
-        p.clock.run_for(5000)
+        p.clock.run_for(LAS_INTERVALL_MS)
         p.click('[data-ck-flik="projekt"]')
         self.assertEqual(p.text_content('.hub .hubnamn'), '2 uppdrag arbetar')
         self.assertEqual(p.locator(cards + '.working').count(), 2)
@@ -439,7 +451,7 @@ class CockpitLive(unittest.TestCase):
         self.assertIn('Körningen avslutad · leverans ej verifierad', p.inner_text(f'{cards}[data-task-id="{ids[2]}"]'))
         # En stoppmarkering får aldrig gömma färskt rapporterat arbete bakom arkivfiltret.
         p.evaluate("() => { window.__ckD.zeus_projekt_status.find(x=>x.project_id===window.__ckU(9)).status='dödad'; }")
-        p.clock.run_for(5000)
+        p.clock.run_for(LAS_INTERVALL_MS)
         self.assertEqual(p.locator('.nod.arbetar[data-ck-nodg="prj:00000000-0000-4000-8000-000000000009"]').count(), 1)
         self.assertIn('ARBETE RAPPORTERAT EFTER STOPP', p.text_content('.ck-svg'), 'avvikelsen syns direkt utan Visa arkiverade')
         self.assertEqual(p.locator(cards + '.working').count(), 2)
@@ -502,7 +514,7 @@ class CockpitLive(unittest.TestCase):
             p.evaluate("""n => { const D=window.__ckD, tid=new Date().toISOString();
                 D.zeus_vaxel_log.unshift({...D.zeus_vaxel_log.find(r=>r.provider==='anthropic'),
                     id:window.__ckU(n),task_id:null,created_at:tid,updated_at:tid}); }""", nummer)
-            p.clock.run_for(21000)
+            p.clock.run_for(LAS_INTERVALL_MS)
             p.wait_for_selector('.ck-terminal .ck-ny')
         def nya_loggrader_synliga(lage):
             rader = p.eval_on_selector_all('.ck-terminal .ck-ny',
@@ -530,10 +542,12 @@ class CockpitLive(unittest.TestCase):
                          'ägarens på-val sparas över omladdning även med reduced-motion')
         p.wait_for_function("() => getComputedStyle(document.querySelector('.hub .kropp')).animationName !== 'none'")
         p.evaluate(LEVERANTORER_JS)
+        p.evaluate(LAS_NU)
         p.wait_for_function("""() => document.querySelector('.nod.arbetar[data-ck-nodg="lev:jev"]')""", timeout=30000)
         self.assertNotEqual(p.eval_on_selector('.nod.arbetar[data-ck-nodg="lev:jev"] .kropp',
                                                'e => getComputedStyle(e).animationName'), 'none',
                             'färsk verklig arbetssignal får rörelse efter opt-in')
+        p.evaluate(LAS_NU)
         p.wait_for_function("() => [...document.querySelectorAll('.paket')].some(e => getComputedStyle(e).display !== 'none')", timeout=30000)
         p.click('[data-ck-rorelse]')
         self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'false')
@@ -548,6 +562,7 @@ class CockpitLive(unittest.TestCase):
             D.agent_events = [window.__ckEvent(id,30)];
             for(const l of D.zeus_vaxel_log)if(l.task_id===id)
                 l.created_at=l.updated_at=new Date(Date.now()-30*60000).toISOString(); }""")
+        p.evaluate(LAS_NU)
         p.wait_for_function("() => !document.querySelector('.flode.aktiv') && !document.querySelector('.nod.arbetar')", timeout=30000)
         self.assertEqual(p.get_attribute('[data-ck-rorelse]', 'aria-pressed'), 'true',
                          'gammal signal släcker arbetspuls även när opt-in står kvar')
@@ -575,7 +590,7 @@ class CockpitLive(unittest.TestCase):
             p.goto(HEM)
             p.wait_for_selector("#ckSkal", timeout=10000)
             p.evaluate(LEVERANTORER_JS)
-            p.clock.run_for(21000)
+            p.clock.run_for(LAS_INTERVALL_MS)
             p.wait_for_selector('[data-ck-nodg="lev:xiaomi_mimo"]', timeout=10000)
             self.assertEqual(p.locator('[data-ck-nodg^="lev:"]').count(), 9, "nio leverantörsnoder")
             self.assertEqual(p.locator('.nod.avstangd').count(), 2, "deepseek och xiaomi_mimo är avstängda")
@@ -591,13 +606,13 @@ class CockpitLive(unittest.TestCase):
                 })); return ut; }""")
             self.assertEqual(krock, [], f"{bredd} px: inga etiketter över andra noder eller etiketter")
             self.assertEqual(p.locator('.flode.aktiv[data-ck-linje="lev:jev"]').count(), 1, "pågående körning: linjen arbetar")
-            p.clock.run_for(21000)
+            p.clock.run_for(LAS_INTERVALL_MS)
             p.wait_for_timeout(300)
             p.clock.run_for(4000)
             self.assertEqual(p.locator('.flode.aktiv[data-ck-linje="lev:jev"]').count(), 1, "linjen arbetar kvar efter nästa läsning och pulsens slut")
             self.assertEqual(p.locator('.nod.arbetar[data-ck-nodg="lev:jev"]').count(), 1)
             p.evaluate("() => { for (const k of window.__ckD.zeus_trad_korningar) { k.status = 'completed'; k.klar_at = new Date().toISOString(); } }")
-            p.clock.run_for(21000)
+            p.clock.run_for(LAS_INTERVALL_MS)
             p.wait_for_function("() => !document.querySelector('.flode.aktiv[data-ck-linje=\"lev:jev\"]')", timeout=10000)
             self.assertLessEqual(p.evaluate("() => document.documentElement.scrollWidth"), bredd)
             self.assertEqual(fel, [])
@@ -615,7 +630,7 @@ class CockpitLive(unittest.TestCase):
                     p.goto(HEM)
                     p.wait_for_selector("#ckSkal", timeout=10000)
                     p.evaluate(ELVA_JS, antal == 12)
-                    p.clock.run_for(21000)
+                    p.clock.run_for(LAS_INTERVALL_MS)
                     p.wait_for_selector('[data-ck-nodg="lev:xiaomi_mimo"]', timeout=10000)
                     self.assertEqual(p.locator('[data-ck-nodg^="lev:"]').count(), antal, f"{namn}: en nod per leverantör")
                     plats = p.evaluate(PLATS_JS)
@@ -642,7 +657,8 @@ class CockpitLive(unittest.TestCase):
                 self.assertEqual(p.locator(".ck-bygg.alder-aldrig").count(), 4)
                 p.evaluate(LEVERANTORER_JS)
                 p.evaluate(BYGG_JS)
-                p.clock.run_for(21000)
+                # Läs nu (inte efter 35 s): lådans "4 min sedan" räknas från BYGG_JS:s tidpunkter.
+                p.evaluate(LAS_NU)
                 self._detaljer(p)
                 p.wait_for_selector('.ck-bygg.alder-nu[data-ck-nod="bygg:claude_code"]', timeout=10000)
                 if bred_font:
@@ -695,7 +711,7 @@ class CockpitLive(unittest.TestCase):
                     // Tre projekt i IDÉ, ett med långt namn (22 tecken ritas): etiketterna får inte nå satelliten.
                     D.zeus_projekt_status.push({...r, project_id: U(15), namn: 'Ett mycket långt idénamn med svans', fas: 'Idé'},
                       {...r, project_id: U(16), namn: 'Andra idén', fas: 'Idé'}); }""")
-                p.clock.run_for(21000)
+                p.clock.run_for(LAS_INTERVALL_MS)
                 sel = '[data-ck-nodg="prj:00000000-0000-4000-8000-000000000014"]'
                 p.wait_for_selector(".ck-svg " + sel, timeout=10000)
                 self.assertEqual(p.eval_on_selector(sel + " .statusring", "e => e.getAttribute('cx')"), "130", f"{namn}: satellit vid hubben, inte i en faskolumn")
@@ -714,7 +730,7 @@ class CockpitLive(unittest.TestCase):
         p.goto(HEM)
         p.wait_for_selector("#ckSkal", timeout=10000)
         kort = '.ck-kort[data-ck-nod="prj:00000000-0000-4000-8000-000000000011"]'
-        lasning = lambda: (p.clock.run_for(21000), p.wait_for_timeout(400))
+        lasning = lambda: (p.clock.run_for(LAS_INTERVALL_MS), p.wait_for_timeout(400))
         def oppna_auktoritet():
             if p.locator("#ckLada.oppna").count():
                 p.keyboard.press("Escape")  # lådan står med rätta kvar efter Avbryt i modalen
@@ -792,7 +808,7 @@ class CockpitLive(unittest.TestCase):
                   D.zeus_arbetslage=[{nyckel:'pr-666',typ:'pr',pr:666,sak:'Baslinjefråga',head_sha:h,pr_lage:'oppen',synkad_at:at,lank:m.lank}];
                   D.zeus_arende=[{id:U(910),pr_nummer:666,status:'oppen',kalla:'cockpit_arbetslage',underlag:m,uppdaterad_at:at}];
                 }""")
-                refresh = lambda: (p.clock.run_for(21000), p.wait_for_timeout(200))
+                refresh = lambda: (p.clock.run_for(LAS_INTERVALL_MS), p.wait_for_timeout(200))
                 refresh()
                 # Zeus-väntan är hopfälld (Tobias 2026-11-24); fäll ut innan kortet läses.
                 vantar = p.locator('details.ck-atgard-vantar')
@@ -850,7 +866,7 @@ class CockpitLive(unittest.TestCase):
             {id:U(921),kalla:'underlag_vakt',status:'stangd',rubrik:'Repot kan inte läsas: Gammalt projekt',senast_sedd_at:at,
              hinder:'repot saknas',forsok:'40'}]);
         }""")
-        p.clock.run_for(21000)
+        p.clock.run_for(LAS_INTERVALL_MS)
         p.wait_for_timeout(200)
         nu = p.locator('#ckAtgarder section.ck-atgard-grupp[aria-label="Behöver min åtgärd nu"]')
         kort = nu.locator('#ck-atgard-larm-' + p.evaluate("() => window.__ckU(920)"))
@@ -882,7 +898,7 @@ class CockpitLive(unittest.TestCase):
           D.lage=D.lage.map(r=>r.project_id===U(9)?{...r,lage:'vantar_dig',vem:'tobias',nasta_steg:'Svara på: Välj värd för Refraim',
             vantar_pa_dig:[{kalla:'arende',id:U(930),rubrik:'Välj värd för Refraim',skapad_at:at}],antal_vantar:1}:r);
         }""")
-        p.clock.run_for(21000)
+        p.clock.run_for(LAS_INTERVALL_MS)
         p.wait_for_timeout(200)
         nu = p.locator('#ckAtgarder section.ck-atgard-grupp[aria-label="Behöver min åtgärd nu"]')
         kort = nu.locator('#ck-atgard-arende-' + p.evaluate("() => window.__ckU(930)"))
