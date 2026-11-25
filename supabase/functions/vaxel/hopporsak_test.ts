@@ -1,4 +1,4 @@
-// M1: varje hopp i Växeln bär en orsakskod ur den fasta listan HOPP_ORSAKER.
+// M1: varje hopp i Växeln bär en orsakskod ur den fasta listan HOPP_ORSAKER (i DB-fältet fel).
 import assert from "node:assert/strict";
 import { arKandHoppOrsak, hoppOrsakKod, HOPP_ORSAKER } from "./core.ts";
 
@@ -21,6 +21,7 @@ Deno.test("hoppOrsakKod mappar kända fri-textorsaker till listan", () => {
   assert.equal(hoppOrsakKod("taktgrans"), "kvot");
   assert.equal(hoppOrsakKod("tillgänglighetsbeslutet återkallades eller löpte ut före transport"), "anslutning");
   assert.equal(hoppOrsakKod("anthropic kunde inte anropas (se hoppade)"), "anslutning");
+  assert.equal(hoppOrsakKod("reservmodellen saknar verifierad behörighet för arbetsrollen"), "policy");
 });
 
 Deno.test("hoppOrsakKod ger alltid en känd kod (även okänd text → policy)", () => {
@@ -30,8 +31,12 @@ Deno.test("hoppOrsakKod ger alltid en känd kod (även okänd text → policy)",
   }
 });
 
-Deno.test("index.ts skip-vägen använder hoppOrsakKod", async () => {
+Deno.test("index.ts skip kodar DB-fel men behåller fri text i rejectCandidate och hoppade", async () => {
   const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
   assert.match(src, /hoppOrsakKod\(orsak\)/);
   assert.match(src, /fel:\s*kod/);
+  assert.match(src, /rejectCandidate\(route,\s*orsak\)/);
+  assert.doesNotMatch(src, /rejectCandidate\(route,\s*kod\)/);
+  // hoppade ska behålla fri text (orsak), inte kod
+  assert.match(src, /hoppade\.push\(\{ provider: route\.provider, model: route\.model, orsak \}\)/);
 });

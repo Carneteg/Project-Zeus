@@ -1471,7 +1471,7 @@
       "klart": "deno test är grönt, och efter publicering ger SELECT orsak, count(*) FROM zeus_vaxel_log … GROUP BY 1 bara koder ur listan. Läs först om koden redan finns; finns den blir uppdraget bara provet.",
       "beroenden": "Efter #1059: ta in main efter #1059, vaxel-strukturerat-svar-20261124 och cursor-vaxel-kvittering-20261125. Delade filer: core.ts och index.ts ändras också av #1059, vaxel-strukturerat-svar och kvitteringen (selection.ts); ta dem en i taget.",
       "kraver_tobias": "Nej för merge: supabase/functions/vaxel/ står inte på C-listan i AUTONOMI.md: merge enligt BK-A efter GODKÄNN och grön CI. Publicering av Växeln kräver Tobias.",
-      "lage": "PR #1084 tip b80579ad (staplad på #1076): HOPP_ORSAKER + hoppOrsakKod, hopporsak_test 4/4. Exact startad. Claude mergar efter GODKÄNN + grön CI; Tobias publicerar Växeln.",
+      "lage": "PR #1084: B1 rättad (rejectCandidate/hoppade fri text, fel=kod). Exact AVVISA 87e5f18f VOID. Ny Exact efter push. Staplad på #1076.",
       "gren": "cursor/vaxel-hopporsak-ac0d",
       "pr": 1084
     },

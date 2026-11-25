@@ -356,7 +356,7 @@ Deno.serve(async (req: Request) => {
     order = lasFam.kept;
     if (incoming.las_familjer != null && !order.length) {
       for (const x of lasFam.hoppade) {
-        hoppade.push({ provider: x.provider, model: x.model, orsak: hoppOrsakKod("utanför las_familjer") });
+        hoppade.push({ provider: x.provider, model: x.model, orsak: "utanför las_familjer" });
       }
       return json(409, errorBody("ingen_modell",
         "las_familjer lämnade ingen kandidat; ingen tyst fallback till andra modellfamiljer",
@@ -404,8 +404,9 @@ Deno.serve(async (req: Request) => {
     };
     const skip = async (route: Route, steg: number, orsak: string) => {
       const kod = hoppOrsakKod(orsak);
-      rejectCandidate(route, kod);
-      hoppade.push({ provider: route.provider, model: route.model, orsak: kod });
+      // Assessment, recovery och API-hoppade behåller fri text; DB-fel får fast kod (M1).
+      rejectCandidate(route, orsak);
+      hoppade.push({ provider: route.provider, model: route.model, orsak });
       await insertLog({ ...base, ...styr(route), provider: route.provider, model: route.model, steg, status: "hoppad", kostnad_sek: 0, fel: kod });
     };
     if (lasStor) {
