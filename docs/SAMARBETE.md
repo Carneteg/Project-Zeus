@@ -408,7 +408,7 @@ bevaras. Begränsad historik kallas "Inga anrop visas", känd tomgång "Inget ak
 förblir okänd i texten. Ingen API-verifiering påstås, och aktivitetsregler, kartlayout/rörelse eller backend
 ändras inte. Samma klientprov var först rött och är nu grönt; 60 klienttestfiler och 14 verkliga Chromium-prov
 gröna. Inga betalda leverantörsanrop eller omstarter, inga schema-/budget-/produktionsinställningar ändrade.
-Ny exakt-head-CI, Qodo-omkontroll och faktisk oberoende Claude-ACK krävs; Claude läser, bygger/mergar/driftsätter
+(Historik; Qodo är borttaget 2026-11-25.) Ny exakt-head-CI, Qodo-omkontroll och faktisk oberoende Claude-ACK krävs; Claude läser, bygger/mergar/driftsätter
 inte. Codex ger ingen egen slut-ACK. C-listad passnotis följer ägarens mergegrind. Kostnad chatt/CI/Qodo okänd.
 ### 2026-11-08 — Codex: rotorsak 1, verktygskompatibla utredningsmodeller
 
