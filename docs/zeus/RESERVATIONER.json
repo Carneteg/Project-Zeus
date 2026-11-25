@@ -209,6 +209,14 @@
       "status": "reserverad"
     },
     {
+      "nummer": 357,
+      "agare": "claude",
+      "gren": "claude/fasgrind-agaren-357",
+      "pr": null,
+      "syfte": "Ägarbeslut Tobias 2026-11-24 (AGARBESLUT): fasgrinden utan standardkraven efterfragebevis (steg 2) och milstolpe_satt (steg 1); ägaren avgör, inte Zeus. Tar bort standardraderna i zeus_fasgrind, ersätter vyerna zeus_fasgrind_status och zeus_cell_styrning och två självtester (195, 262) och lägger zeus_selftest_fasgrind_357. Tabellerna för bevis, initiativ och milstolpar och funktionen för att lägga in bevis finns kvar som frivilliga. Kräver drift-ja. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "reserverad"
+    },
+    {
       "nummer": 361,
       "agare": "claude",
       "gren": "claude/kodhandelser",
