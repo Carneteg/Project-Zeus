@@ -69,10 +69,10 @@ samma dag: "alla modeller kan hantera polymorphic".
 | | |
 |---|---|
 | **Varför** | Den starkaste öppna modellen vi har tillgång till, med 1M tokens kontext och förståelse av text, bild, ljud och video. Den ger en tredje leverantör för stora kodändringar och en granskare som inte är byggaren. |
-| **När** | `koda-stor` (flerstegsuppdrag) och `granska` (en annan leverantörs bygge). |
+| **När** | `koda-stor` (flerstegsuppdrag) och `granska` (en annan leverantörs bygge). Från migration 353 (Tobias 2026-11-24: fler familjer ska göra verkligt arbete) också `skriva`, först efter ett klart kontrollprov (335:s startväg); utan färskt kvitto rankas den efter de verifierade. |
 | **Inte** | `las-stor` (EU-spärren), nycklar, slutligt beslut i säkerhetsfrågor utan en andra granskare. **Bild, ljud och video används inte genom växeln än:** OpenAI-översättningen tar bara text och verktyg, och ett anrop med bilder hoppar över modellen. Multimodal användning kräver en egen ändring i växeln och ett eget ja. |
 | **Hur** | Växeln i OpenAI-format mot `https://api.xiaomimimo.com/v1` (`leverantor.xiaomi_mimo.bas_url`; Token Plan-värdarna har egna nycklar och godtas inte). Modell `mimo-v2.6-pro`. Taket på svaret skickas som `max_completion_tokens`. Modellen tänker som standard; resonemanget räknas som utdata. |
-| **Ordning** | Sist i `koda-stor` och `granska`, samma regel för framflyttning som DeepSeek. |
+| **Ordning** | Sist i `koda-stor` och `granska`, samma regel för framflyttning som DeepSeek. I `skriva` direkt före `gpt-6-luna` (353); ordningen styr där bara 335:s kontrollprov, Växeln rankar efter kvitto och kostnad. |
 | **Pris** | 4,79 kr in, 9,57 kr ut, 0,04 kr cacheträff per miljon tokens (Overseas-priset × 11 kr/USD; cacheskrivning är tillfälligt gratis). |
 | **Kostnadstak** | Inget eget tak sätts av migrationen. Förslag till ägaren: 100 kr/mån under Växeln → Budget per modell. Byggordrarnas egna tak (`bygge.order_max_sek`) gäller som vanligt. |
 | **Data** | Var Xiaomi behandlar data för Overseas-kontot är inte kontrollerat (`region = okand`). Utanför EU är tillåtet. Personuppgiftsspärren är borttagen (228, Tobias 2026-11-05) och kunddataspärren likaså (241, Tobias 2026-11-06: "inga begränsningar"). |
