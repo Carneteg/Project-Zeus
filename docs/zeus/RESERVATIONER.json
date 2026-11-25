@@ -1519,9 +1519,9 @@
       "klart": "Dokumentet listar behörigheter, gränser och ett prov som visar att arbetaren inte når nycklar; kommentar på #891 länkar dokumentet.",
       "beroenden": "Inga. Kan börjas när kön ovan är tom.",
       "kraver_tobias": "Ja för aktivering (konto och nycklar). Planen kräver inget ja.",
-      "lage": "Bygger: docs/specs/CURSOR-KODARBETARE.md (behörigheter, gränser, nyckel-prov §6). Aktivering (§7) kräver Tobias. Kommentar på #891 efter Exact.",
+      "lage": "PR #1086 tip 2aa500ee. Exact startas. Aktivering (§7) Tobias.",
       "gren": "cursor/891-kodarbetare-plan-ac0d",
-      "pr": null
+      "pr": 1086
     },
     {
       "id": "claude-natt-moln-722-20261125",
