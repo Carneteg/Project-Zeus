@@ -11,6 +11,13 @@
     "kalla": "Tobias svar i planeringsdialogen i Claude Code 2026-11-11 på frågan hur ändringar ska godkännas. Alternativets hela text: \"Ditt beslut från 5 november gäller fullt ut: allt som inte står på listan över sådant som alltid kräver dig införs utan fråga, även efter den här planen.\" Gäller bara lågrisk (BK-A) enligt docs/zeus/ROLLER.md och docs/zeus/DRIFT.md: byggaren för då in posten under migrationer. C-listan, destruktiv SQL och kritisk kvalitetsrisk kräver Tobias eget ja per migration, som förut."
   },
   "migrationer": {
+    "357": {
+      "datum": "2026-11-25",
+      "citat": "1058 Ja",
+      "kalla": "Tobias i Codex-chatten 2026-11-25. Svar på frågan om merge och drift-ja för PR #1058, bundet till SQL och återställningen nedan. Ordinarie granskning, CI och driftflöde gäller.",
+      "sql_sha256": "51d318d416b1c75751a970f40dc15da735e72f57d9672f0834de858dd30ce7c9",
+      "rollback_sha256": "642acd77ddd090eaed362e1e951cd9078d2a14b3212c1129e5960c6a17c38dc2"
+    },
       "337": {
         "datum": "2026-11-22",
         "citat": "337 drift ja",
