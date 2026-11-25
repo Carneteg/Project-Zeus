@@ -348,8 +348,8 @@ test "$(kallor "$DB")" = "$FORE_K" || fel 'återställningen med idéutdrag gav 
 $Q -1 -d "$DB" -f "$M352" >/dev/null 2>&1 || fel '352 efter återställningen med idéutdrag'
 r=$(monster "$DB"); test "$r" = 1111111 || fel "352 efter återställningen med idéutdrag: $r"
 echo '352 OK: återställningen ger före-lägets schema och källor, en andra gång ändrar ingenting, 352 igen ger 7/7; med idéutdrag kvar blir kontrollen not valid och 352 går att installera igen'
-# 358 återanvänder basen i en transaktion för att slippa bygga en andra databas.
-if [ -f "$REPO/supabase/migrations/358_rokprov_lagevy.sql" ]; then
-  $Q -d "$DB" -f "$DIR/rokprov_lagevy_358.sql" || fel 'projektlägesprovet för 358'
+# 360 återanvänder basen i en transaktion för att slippa bygga en andra databas.
+if [ -f "$REPO/supabase/migrations/360_rokprov_lagevy.sql" ]; then
+  $Q -d "$DB" -f "$DIR/rokprov_lagevy_360.sql" || fel 'projektlägesprovet för 360'
 fi
 echo 'prov 352: ok'

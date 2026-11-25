@@ -421,8 +421,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 355 (självtesternas fixturer oberoende av driftens platstak) ersätter 044:s grind och 343:s självtest och körs i drift
   # före 352; den prövas sist, på en egen driftlik bas i driftens ordning utan 352 (tests/db/sjalvtest_platstak_355.sh).
   if [ "$(basename "$f")" = "355_sjalvtest_platstak.sql" ]; then m355="$f"; continue; fi
-  # 358 provas i 352:s driftlika bas efter att 350 är installerad.
-  if [ "$(basename "$f")" = "358_rokprov_lagevy.sql" ]; then continue; fi
+  # 360 provas i 352:s driftlika bas efter att 350 är installerad.
+  if [ "$(basename "$f")" = "360_rokprov_lagevy.sql" ]; then continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi

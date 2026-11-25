@@ -1,4 +1,4 @@
-do $lage358$
+do $lage360$
 declare
   fn regprocedure := 'public.zeus_projektens_lage()'::regprocedure;
   body text;
@@ -11,9 +11,9 @@ begin
   if position(old_check in body) > 0 and position(new_check in body) = 0 then return; end if;
   if position(old_check in body) > 0
      or length(body) - length(replace(body, new_check, '')) <> length(new_check) then
-    raise exception '358: oväntad baslinjegren vid återställning';
+    raise exception '360: oväntad baslinjegren vid återställning';
   end if;
   execute replace(definition, body, replace(body, new_check, old_check));
-end $lage358$;
+end $lage360$;
 
-drop function if exists public.zeus_selftest_rokprov_lagevy_358();
+drop function if exists public.zeus_selftest_rokprov_lagevy_360();

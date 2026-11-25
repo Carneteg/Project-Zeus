@@ -1,5 +1,5 @@
 -- K4: projektläget använder samma baslinjebesked som bygget.
-do $lage358$
+do $lage360$
 declare
   fn regprocedure := 'public.zeus_projektens_lage()'::regprocedure;
   body text;
@@ -10,18 +10,18 @@ declare
 begin
   if to_regprocedure('public.zeus_rokprov_utan_baslinje_350(uuid)') is null
      or position('zeus_rokprov_utan_baslinje_350' in pg_get_functiondef('public.zeus_projekt_baslinje_godkand(uuid)'::regprocedure)) = 0 then
-    raise exception '358 kräver 350:s baslinjeundantag';
+    raise exception '360 kräver 350:s baslinjeundantag';
   end if;
   select prosrc, pg_get_functiondef(oid) into strict body, definition from pg_proc where oid = fn;
   if position(new_check in body) > 0 and position(old_check in body) = 0 then return; end if;
   if position(new_check in body) > 0
      or length(body) - length(replace(body, old_check, '')) <> length(old_check) then
-    raise exception '358: oväntad baslinjegren i projektläget';
+    raise exception '360: oväntad baslinjegren i projektläget';
   end if;
   execute replace(definition, body, replace(body, old_check, new_check));
-end $lage358$;
+end $lage360$;
 
-create or replace function public.zeus_selftest_rokprov_lagevy_358()
+create or replace function public.zeus_selftest_rokprov_lagevy_360()
 returns table(test text, ok boolean, detalj text)
 language sql stable set search_path = public as $$
   select 'rökprovets sandlåda syns utan baslinjestation',
@@ -41,4 +41,4 @@ language sql stable set search_path = public as $$
          null::text
     from pg_proc p where p.oid = 'public.zeus_projektens_lage()'::regprocedure;
 $$;
-revoke all on function public.zeus_selftest_rokprov_lagevy_358() from public, anon, authenticated, service_role;
+revoke all on function public.zeus_selftest_rokprov_lagevy_360() from public, anon, authenticated, service_role;

@@ -128,8 +128,8 @@ def main():
                 # 355 requires 343 and 350, which this probe never installs (see above). 355 only lets selftest
                 # fixtures past the project slot cap, not the three legacy consumers measured here.
                 continue
-            if number == 358:
-                # 358 requires 350, which is outside this legacy probe.
+            if number == 360:
+                # 360 requires 350, which is outside this legacy probe.
                 continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
