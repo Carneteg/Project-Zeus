@@ -1,13 +1,27 @@
 -- Återställning av 357: standardkraven efterfragebevis (steg 2) och milstolpe_satt (steg 1) läggs tillbaka i zeus_fasgrind med
 -- 195:s rubriker, typerna tillbaka i tabellens check, vyerna zeus_fasgrind_status (262) och zeus_cell_styrning (195) och de två
--- självtesterna får tillbaka sina källor ordagrant, och det nya självtestet tas bort. Inga andra rader ändras. Efter
+-- självtesterna får tillbaka sina källor ordagrant, och det nya självtestet tas bort. Efter
 -- återställningen gäller kraven igen: grinden till steg 1 kräver ett aktivt initiativ med en milstolpe (eller en godkänd plan med
 -- mätbart klart när) och grinden till steg 2 efterfrågebevis. En andra körning ändrar ingenting.
+-- Tobias 2026-11-25 (samma migration): zeus_steg_auto_max (230) får tillbaka 2 och zeus_stoppforslag (045) sina grenar för
+-- bevis_saknas och ingen_efterfragan, ordagrant, liksom självtesterna zeus_selftest_moduler (045) och zeus_selftest_nasta_steg_230
+-- (262:s version). Förslagen och ägarfrågorna som 357 gjorde inaktuella (känns igen på 357:s orsakstext) blir väntande igen,
+-- board_requests_status_check får tillbaka sina fyra värden, och rökprovets sandlådas egna krav från 357 tas bort.
+--
+-- OBS: projekt som svepet hann höja medan 357 gällde (Idé -> Validering av sig själv, loggat i zeus_sjalvandring, och
+--   Validering -> Bygge efter ägarens ja) står kvar i sin nya fas: återställningen ändrar inga faser. Ett automatiskt fassteg
+--   ångras med zeus_sjalvandring_angra(id) (ägaren; raderna: select id, project_id, fran, till, skapad_at from
+--   zeus_sjalvandring where vad = 'fas' and angrad_at is null and skapad_at >= <357:s drifttid>). Frågor om Bygge som svepet
+--   ställde (zeus_steg_begaran med till_steg 2) står kvar i beslutskön; ägaren svarar nej eller låter dem förfalla.
 --
 --   zeus_fasgrind_status          d27b57e2af15aea6b970d3b7c5633022 -> e177e3159f23614e24cf1bc708a9552f
 --   zeus_cell_styrning            700843e1d327d25255a9e951d1a3dd7c -> 44ffb74ac3b4e5711c8d8127bfbf32d7
---   zeus_selftest_beteende_262()  ae1604f61985fc297fe363e2efcee79d -> b3dfc70500cb662bff97b41dafee673f
---   zeus_selftest_fasgrind()      73f97af7a9c13d7040141c95ca60c9c7 -> 657b09c0b9a99e7e0ae87fb9a79d59b4
+--   zeus_selftest_beteende_262()  9c0d0c0e46799688ad5107cfcb1d82bf -> b3dfc70500cb662bff97b41dafee673f
+--   zeus_selftest_fasgrind()      f44eb6953c4858d2bdacae8fbfa0bdcc -> 657b09c0b9a99e7e0ae87fb9a79d59b4
+--   zeus_steg_auto_max()          32dad9c8ffaf806369716ffc40b6d884 -> 010fe7f3975f5f43f09e575ac225093c
+--   zeus_stoppforslag()           370349089002467e10d1dfcd27a189c3 -> 6c9a851bc693b6fdc494933ea6d889d6
+--   zeus_selftest_moduler()       737a4ad902770fac17e17b5e0f4c4577 -> bfa617f4aceb110867f35d0da4a006af
+--   zeus_selftest_nasta_steg_230() 0d254af18085a835844fff4c98cfceff -> ad6a337ddf1c97350cbd023868237d2c
 
 -- ================================================================ kontroll överst, innan något ändras
 do $kalla357r$
@@ -24,21 +38,100 @@ begin
     end if;
   end loop;
   for r in select * from (values
-      ('public.zeus_selftest_beteende_262()', 'b3dfc70500cb662bff97b41dafee673f', 'ae1604f61985fc297fe363e2efcee79d'),
-      ('public.zeus_selftest_fasgrind()', '657b09c0b9a99e7e0ae87fb9a79d59b4', '73f97af7a9c13d7040141c95ca60c9c7')) x(fn, fore, efter) loop
+      ('public.zeus_selftest_beteende_262()', 'b3dfc70500cb662bff97b41dafee673f', '9c0d0c0e46799688ad5107cfcb1d82bf'),
+      ('public.zeus_selftest_fasgrind()', '657b09c0b9a99e7e0ae87fb9a79d59b4', 'f44eb6953c4858d2bdacae8fbfa0bdcc'),
+      ('public.zeus_steg_auto_max()', '010fe7f3975f5f43f09e575ac225093c', '32dad9c8ffaf806369716ffc40b6d884'),
+      ('public.zeus_stoppforslag()', '6c9a851bc693b6fdc494933ea6d889d6', '370349089002467e10d1dfcd27a189c3'),
+      ('public.zeus_selftest_moduler()', 'bfa617f4aceb110867f35d0da4a006af', '737a4ad902770fac17e17b5e0f4c4577'),
+      ('public.zeus_selftest_nasta_steg_230()', 'ad6a337ddf1c97350cbd023868237d2c', '0d254af18085a835844fff4c98cfceff')) x(fn, fore, efter) loop
     v := md5(pg_get_functiondef(to_regprocedure(r.fn)));
     if v is distinct from r.fore and v is distinct from r.efter then
       raise exception 'zeus_spärr: återställningen av 357: okänd källa för % (md5 %); ingenting ändrat', r.fn, coalesce(v, 'saknas');
     end if;
   end loop;
   if to_regprocedure('public.zeus_selftest_fasgrind_357()') is not null
-     and md5(pg_get_functiondef(to_regprocedure('public.zeus_selftest_fasgrind_357()'))) is distinct from 'dcb8af4ceb56b5fc834a2a902b1f40c6' then
+     and md5(pg_get_functiondef(to_regprocedure('public.zeus_selftest_fasgrind_357()'))) is distinct from '78e14fded6f5cb65b09acc6f71a28fe0' then
     raise exception 'zeus_spärr: återställningen av 357: okänd källa för public.zeus_selftest_fasgrind_357(); ingenting ändrat';
   end if;
 end $kalla357r$;
 
 -- ================================================================ det nya självtestet bort
 drop function if exists public.zeus_selftest_fasgrind_357();
+
+-- ================================================================ sandlådans egna krav från 357 bort
+delete from public.zeus_fasgrind
+ where project_id = 'c0a80343-7f3b-4d2e-9b1a-343000000001' and typ = 'manuellt'
+   and rubrik = 'Rökprovets sandlåda byter inte fas av sig själv (357); ägaren avgör';
+
+-- ================================================================ de inaktuella förslagen och frågorna väntande igen, checken som förut
+update public.board_requests
+   set status = 'öppen', answer = null
+ where status = 'inaktuell'
+   and answer = 'Inaktuell (357): Tobias 2026-11-25 "Stoppförslagen bort (Rekommenderas)". Zeus föreslår inte längre något om efterfrågebevis; ägaren avgör.';
+update public.zeus_agarbeslut
+   set status = 'vantar', verkstalld_at = null, resultat = null
+ where status = 'inaktuell'
+   and resultat = 'Inaktuell (357): Tobias 2026-11-25 "Stoppförslagen bort (Rekommenderas)". Zeus föreslår inte längre något om efterfrågebevis; ägaren avgör.';
+alter table public.board_requests drop constraint if exists board_requests_status_check;
+alter table public.board_requests add constraint board_requests_status_check
+  check (status in ('öppen', 'godkänd', 'avslagen', 'frågad'));
+
+-- ================================================================ steghöjningen och stoppförslagen (230:s och 045:s källor, ordagrant)
+CREATE OR REPLACE FUNCTION public.zeus_steg_auto_max()
+ RETURNS integer
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO ''
+AS $function$ select 2 $function$;
+
+CREATE OR REPLACE FUNCTION public.zeus_stoppforslag()
+ RETURNS TABLE(project_id uuid, kriterium text, request_id uuid)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  s record;
+  k text;
+  rid uuid;
+  rubrik text;
+  motiv text;
+begin
+  if zeus_request_role() not in ('', 'service_role') then
+    raise exception 'zeus_spärr: stoppförslagen körs av natten (pg_cron) eller en agent';
+  end if;
+  for s in select * from zeus_projekt_status where status = 'aktiv' loop
+    foreach k in array (case when s.bevis_forfallet then array['bevis_saknas'] else array[]::text[] end) || s.stoppkriterier loop
+      if exists (select 1 from zeus_stoppforslag_logg l where l.project_id = s.project_id and l.kriterium = k) then
+        continue;
+      end if;
+      rubrik := case k
+        when 'bevis_saknas' then 'Efterfrågebevis saknas: ' || s.namn
+        when 'ingen_efterfragan' then 'Stoppkriterium: ingen efterfrågan i ' || s.namn
+        when 'ingen_intakt' then 'Stoppkriterium: ingen intäkt i ' || s.namn
+        else 'Stoppkriterium: låg intäkt i ' || s.namn end;
+      motiv := case k
+        when 'bevis_saknas' then format('Projektet startade för %s dagar sedan och har inget efterfrågebevis. Regeln: bevis innan mer än %s dagars arbete eller %s kr.',
+                                        s.dagar_sedan_start, zeus_boardos_tal('projekt.bevis_grans_dagar'), zeus_boardos_tal('projekt.bevis_grans_sek'))
+        when 'ingen_efterfragan' then format('Inget uppfyllt efterfrågebevis %s dagar efter start (gräns %s dagar).',
+                                             s.dagar_sedan_start, zeus_boardos_tal('projekt.stopp_efterfragan_dagar'))
+        when 'ingen_intakt' then format('Ingen verifierad intäkt %s månader efter start.', zeus_boardos_tal('projekt.stopp_intakt_manader'))
+        else format('Verifierad intäkt förra månaden: %s kr, under %s kr efter %s månader.',
+                    round(s.intakt_forra_manaden_sek), zeus_boardos_tal('projekt.stopp_lag_intakt_sek'),
+                    zeus_boardos_tal('projekt.stopp_lag_intakt_manader')) end;
+      insert into board_requests (project_id, kind, title, recommendation, motivation, consequence, status)
+      values (s.project_id, 'beslut', rubrik,
+              case when k = 'bevis_saknas' then 'Lägg in efterfrågebevis med källa, eller pausa projektet.'
+                   else 'Pausa eller avveckla projektet, eller skriv varför det ska fortsätta.' end,
+              motiv,
+              'Ett förslag, inget stopp. Inget ändras förrän ägaren svarar. Plats och budget frigörs om projektet pausas.',
+              'öppen')
+      returning id into rid;
+      insert into zeus_stoppforslag_logg (project_id, kriterium, request_id) values (s.project_id, k, rid);
+      project_id := s.project_id; kriterium := k; request_id := rid; return next;
+    end loop;
+  end loop;
+end $function$;
 
 -- ================================================================ typerna tillbaka i checken och standardraderna tillbaka
 alter table public.zeus_fasgrind drop constraint if exists zeus_fasgrind_typ_check;
@@ -1064,4 +1157,964 @@ begin
   ok := msg is null and msg2 is null; detalj := coalesce(msg2, msg, 'ok'); return next;
 
   perform set_config('request.jwt.claims', coalesce(old_claims, ''), true);
+end $function$;
+
+-- 045:s självtest (ordagrant)
+CREATE OR REPLACE FUNCTION public.zeus_selftest_moduler()
+ RETURNS TABLE(test text, ok boolean, detalj text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  owner_claims text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
+  agent_claims text := '{"role":"service_role"}';
+  msg text; n int; j jsonb; j2 jsonb; pid uuid; rid uuid;
+  ws uuid := (select id from zeus_workspaces where slug = 'zeus');
+begin
+  test := 'katalogen: fem moduler, inga klass D-operationer, klass C kräver beslutskort';
+  ok := (select count(*) from zeus_moduler) = 5
+    and not exists (select 1 from zeus_modul_operationer o join zeus_moduler m using (modul) where o.operation = any(m.ej_tillatet))
+    and not exists (select 1 from zeus_modul_operationer where riskklass = 'C' and kraver <> 'beslutskort')
+    and (select avstangd_fran_start from zeus_moduler where modul = 'affiliate');
+  detalj := case when ok then 'ok' else 'katalogen stämmer inte med kontrakten' end; return next;
+
+  -- Förbered: betalning och e-post på i zeus (som SQL), sedan anrop som agent.
+  msg := null;
+  begin
+    insert into zeus_workspace_moduler (workspace_id, modul, adapter, pa) values (ws, 'betalning', 'stripe', false)
+      on conflict (workspace_id, modul) do update set pa = false;
+    perform set_config('request.jwt.claims', agent_claims, true);
+    begin
+      perform zeus_modul_anrop_borja(ws, 'betalning', 'las_betalningar');
+      msg := 'ett anrop till en avstängd modul släpptes igenom';
+    exception when others then
+      if sqlerrm not like '%är av i arbetsytan%' then msg := sqlerrm; end if;
+    end;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+  end;
+  test := 'en modul som är av nekas';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+  msg := null;
+  begin
+    insert into zeus_workspace_moduler (workspace_id, modul, adapter, pa) values (ws, 'betalning', 'stripe', true)
+      on conflict (workspace_id, modul) do update set pa = true;
+    perform set_config('request.jwt.claims', agent_claims, true);
+    begin
+      perform zeus_modul_anrop_borja(ws, 'betalning', 'utbetalning', 'x');
+      msg := 'en utbetalning (klass D) släpptes igenom';
+    exception when others then
+      if sqlerrm not like '%klass D%' then msg := sqlerrm; end if;
+    end;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+  end;
+  test := 'klass D nekas alltid';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+  msg := null;
+  begin
+    insert into zeus_workspace_moduler (workspace_id, modul, adapter, pa) values (ws, 'betalning', 'stripe', true)
+      on conflict (workspace_id, modul) do update set pa = true;
+    insert into board_requests (kind, title, status) values ('beslut', 'selftest', 'öppen') returning id into rid;
+    perform set_config('request.jwt.claims', agent_claims, true);
+    begin
+      perform zeus_modul_anrop_borja(ws, 'betalning', 'skapa_betallank', 'k1');
+      msg := 'klass C utan beslutskort släpptes igenom';
+    exception when others then
+      if sqlerrm not like '%kräver ett godkänt beslutskort%' then msg := sqlerrm; end if;
+    end;
+    begin
+      perform zeus_modul_anrop_borja(ws, 'betalning', 'skapa_betallank', 'k1', rid);
+      if msg is null then msg := 'klass C med ett obesvarat kort släpptes igenom'; end if;
+    exception when others then
+      if msg is null and sqlerrm not like '%inte godkänt%' then msg := sqlerrm; end if;
+    end;
+    perform set_config('request.jwt.claims', '', true);
+    update board_requests set status = 'godkänd' where id = rid;
+    perform set_config('request.jwt.claims', agent_claims, true);
+    j := zeus_modul_anrop_borja(ws, 'betalning', 'skapa_betallank', 'k1', rid);
+    if msg is null and not (j ->> 'ny')::boolean then msg := 'klass C med godkänt kort gick inte igenom'; end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+  end;
+  test := 'klass C kräver ett beslutskort som ägaren godkänt';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+  msg := null;
+  begin
+    insert into zeus_workspace_moduler (workspace_id, modul, adapter, pa) values (ws, 'notiser', 'kommandobryggan', true)
+      on conflict (workspace_id, modul) do update set pa = true;
+    perform set_config('request.jwt.claims', agent_claims, true);
+    begin
+      perform zeus_modul_anrop_borja(ws, 'notiser', 'till_tobias');
+      msg := 'en sidoeffekt utan idempotensnyckel släpptes igenom';
+    exception when others then
+      if sqlerrm not like '%kräver en idempotensnyckel%' then msg := sqlerrm; end if;
+    end;
+    j := zeus_modul_anrop_borja(ws, 'notiser', 'till_tobias', 'n1');
+    j2 := zeus_modul_anrop_borja(ws, 'notiser', 'till_tobias', 'n1');
+    if msg is null and (j ->> 'id' <> j2 ->> 'id' or (j2 ->> 'ny')::boolean) then
+      msg := 'samma idempotensnyckel gav två anrop';
+    end if;
+    perform zeus_modul_anrop_klar((j ->> 'id')::uuid, 'klar', 'notis-1');
+    begin
+      perform zeus_modul_anrop_klar((j ->> 'id')::uuid, 'fel');
+      if msg is null then msg := 'ett avslutat anrop kunde avslutas igen'; end if;
+    exception when others then null;
+    end;
+    begin
+      update zeus_modul_anrop set riskklass = 'A' where id = (j ->> 'id')::uuid;
+      if msg is null then msg := 'ett anrop kunde ändras direkt'; end if;
+    exception when others then null;
+    end;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+  end;
+  test := 'sidoeffekter kräver idempotensnyckel; samma nyckel ger samma anrop';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+  msg := null;
+  begin
+    insert into zeus_workspace_moduler (workspace_id, modul, adapter, pa) values (ws, 'analys', 'plausible', true)
+      on conflict (workspace_id, modul) do update set pa = true;
+    update zeus_workspaces set monthly_budget_sek = 1 where id = ws;
+    perform set_config('request.jwt.claims', agent_claims, true);
+    begin
+      perform zeus_modul_anrop_borja(ws, 'analys', 'las_besok', null, null, null, null, 1000000);
+      msg := 'ett anrop över arbetsytans budget släpptes igenom';
+    exception when others then
+      if sqlerrm not like 'budget_spärr%' then msg := sqlerrm; end if;
+    end;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+  end;
+  test := 'anropen går mot arbetsytans budget';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+  msg := null;
+  begin
+    begin
+      insert into zeus_workspace_moduler (workspace_id, modul, adapter, pa) values (ws, 'affiliate', 'awin', true)
+        on conflict (workspace_id, modul) do update set pa = true;
+      msg := 'Affiliate slogs på av en migration (SQL)';
+    exception when others then
+      if sqlerrm not like '%slås bara på av ägaren%' then msg := sqlerrm; end if;
+    end;
+    perform set_config('request.jwt.claims', agent_claims, true);
+    begin
+      update zeus_workspace_moduler set pa = true where workspace_id = ws and modul = 'analys';
+      if msg is null then msg := 'en agent slog på en modul'; end if;
+    exception when others then null;
+    end;
+    perform set_config('request.jwt.claims', owner_claims, true);
+    begin
+      update zeus_workspace_moduler set adapter = 'stripe' where workspace_id = ws and modul = 'analys';
+      if msg is null then msg := 'en adapter utanför kontraktet godtogs'; end if;
+    exception when others then null;
+    end;
+    insert into zeus_workspace_moduler (workspace_id, modul, adapter, pa) values (ws, 'affiliate', 'awin', true)
+      on conflict (workspace_id, modul) do update set pa = true;
+    if msg is null and not exists (select 1 from zeus_installning_logg where tabell = 'zeus_workspace_moduler'
+                                   and nyckel ->> 'modul' = 'affiliate' and transaktion = txid_current()) then
+      msg := 'ägarens ändring loggades inte';
+    end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+  end;
+  test := 'bara ägaren slår på Affiliate och moduler; adaptern följer kontraktet; loggas';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+  msg := null;
+  begin
+    insert into board_projects (name, status, created_at) values ('selftest-gammal', 'aktiv', now() - interval '100 days')
+      returning id into pid;
+    select count(*) into n from zeus_stoppforslag() s where s.project_id = pid;
+    if n <> 2 then msg := 'första körningen gav ' || n || ' förslag (väntat 2: bevis_saknas, ingen_efterfragan)'; end if;
+    select count(*) into n from zeus_stoppforslag() s where s.project_id = pid;
+    if msg is null and n <> 0 then msg := 'andra körningen gav nya förslag'; end if;
+    if msg is null and (select count(*) from board_requests where project_id = pid and status = 'öppen') <> 2 then
+      msg := 'förslagen hamnade inte öppna i beslutskön';
+    end if;
+    if msg is null and (select status from board_projects where id = pid) <> 'aktiv' then
+      msg := 'projektet ändrades av stoppförslaget';
+    end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+  end;
+  test := 'stoppkriterier blir förslag en gång, aldrig ett stopp';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+  msg := null;
+  begin
+    insert into board_projects (name, status) values ('selftest-kop', 'pausad') returning id into pid;
+    insert into board_ledger (project_id, kind, amount_sek, purpose) values (pid, 'köp', 400, 'selftest');
+    begin
+      insert into board_ledger (project_id, kind, amount_sek, purpose) values (pid, 'köp', 200, 'selftest');
+      msg := 'köp över gränsen utan efterfrågebevis släpptes igenom';
+    exception when others then
+      if sqlerrm not like '%saknar efterfrågebevis%' then msg := sqlerrm; end if;
+    end;
+    perform set_config('request.jwt.claims', agent_claims, true);
+    begin
+      insert into zeus_efterfragebevis (project_id, typ, antal, kalla) values (pid, 'betalningar', 3, '');
+      if msg is null then msg := 'bevis utan källa godtogs'; end if;
+    exception when others then null;
+    end;
+    insert into zeus_efterfragebevis (project_id, typ, antal, kalla) values (pid, 'betalningar', 3, 'Stripe-export selftest');
+    begin
+      delete from zeus_efterfragebevis where project_id = pid;
+      if msg is null then msg := 'en agent tog bort efterfrågebevis'; end if;
+    exception when others then null;
+    end;
+    perform set_config('request.jwt.claims', '', true);
+    insert into board_ledger (project_id, kind, amount_sek, purpose) values (pid, 'köp', 200, 'selftest');
+    if msg is null and not (select bevis_uppfyllt from zeus_projekt_status where project_id = pid) then
+      msg := 'vyn visar inte beviset';
+    end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+  end;
+  test := 'köp utan efterfrågebevis spärras över gränsen; beviset kräver källa';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+  test := 'spärrarna och agentfunktionerna är stängda för webbläsaren; anon läser inget';
+  ok := not has_function_privilege('authenticated', 'zeus_modul_anrop_borja(uuid,text,text,text,uuid,uuid,uuid,numeric)', 'execute')
+    and not has_function_privilege('anon', 'zeus_modul_anrop_borja(uuid,text,text,text,uuid,uuid,uuid,numeric)', 'execute')
+    and has_function_privilege('service_role', 'zeus_modul_anrop_borja(uuid,text,text,text,uuid,uuid,uuid,numeric)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_stoppforslag()', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_modul_anrop_guard()', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_kop_bevis_guard()', 'execute')
+    and not has_table_privilege('anon', 'zeus_projekt_status', 'select')
+    and not has_table_privilege('anon', 'zeus_workspace_moduler', 'select')
+    and not has_table_privilege('anon', 'zeus_modul_anrop', 'select')
+    and not has_table_privilege('authenticated', 'zeus_modul_anrop', 'insert');
+  detalj := case when ok then 'ok' else 'en rättighet är öppen' end; return next;
+end $function$;
+
+-- 262:s version av 230:s självtest (ordagrant)
+CREATE OR REPLACE FUNCTION public.zeus_selftest_nasta_steg_230()
+ RETURNS TABLE(test text, ok boolean, detalj text)
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  owner_claims text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
+  agent_claims text := '{"role":"service_role"}';
+  old_claims text := current_setting('request.jwt.claims', true);
+  r jsonb; ide uuid; p uuid; q uuid; plan1 uuid; plan2 uuid; o1 uuid; o2 uuid; t uuid; ini uuid; sj bigint;
+  msg text; n int; i int;
+  delar jsonb := jsonb_build_array(
+    jsonb_build_object('nr', 1, 'titel', 'Skelett', 'mal', 'Minsta sida från början till slut.', 'klart_nar', jsonb_build_array('sidan svarar'),
+                       'sokvagar', jsonb_build_array('src/a.js'), 'uppskattad_sek', 5, 'klass', 'koda-liten'),
+    jsonb_build_object('nr', 2, 'titel', 'Formulär', 'mal', 'Ett formulär som sparar svaret.', 'klart_nar', jsonb_build_array('formuläret sparar'),
+                       'sokvagar', jsonb_build_array('src/b.js'), 'uppskattad_sek', 5, 'klass', 'koda-liten'));
+begin
+  perform set_config('zeus.smatak_prov', '1', true);  -- 252: provet prövar de gamla taken
+  begin
+    perform zeus_testhjalp_projekt_nycklar();  -- 190
+    perform set_config('zeus.moln_dispatch_av', '1', true);
+    perform set_config('request.jwt.claims', '', true);
+    update zeus_installningar set varde = 'false' where nyckel in ('nodstopp', 'bygge.molnet', 'bygge.planera_auto');
+    update zeus_installningar set varde = 'true' where nyckel = 'bygge.modellval_auto';
+    update zeus_installningar set varde = '1' where nyckel = 'bygge.nasta_plan_min_timmar';
+    update zeus_installningar set varde = 'true' where nyckel = 'bygge.planera_auto';  -- 230: hindret kräver den
+    update zeus_installningar set varde = '2' where nyckel = 'zeus.stoppvakt_timmar';
+    update zeus_installningar set varde = '3' where nyckel = 'bygge.max_parallel_per_project';
+    update zeus_installningar set varde = '30' where nyckel in ('boardos.platser_max', 'boardos.platser_fran_start');
+    update zeus_installningar set varde = '"zeus-projekt-prov"' where nyckel = 'projekt.github_org';  -- 188
+    -- Ett projekt med mandat och en godkänd plan i två delar (som 224:s självtest).
+    perform set_config('request.jwt.claims', owner_claims, true);
+    r := zeus_ide_skapa('Nästa steg självtest 230', jsonb_build_object(
+      'problem', 'Team planerar nästa steg för sent.', 'malgrupp', 'Tekniska team',
+      'efterfragan', jsonb_build_array(jsonb_build_object('belagg', 'Selftest', 'kalla', 'selftest', 'url', 'https://example.com/230')),
+      'konkurrenter', 'Ingen', 'intaktsmodell', 'Abonnemang', 'kostnad', 'Låg', 'risker', 'Okänd efterfrågan',
+      'stoppvillkor', 'Färre än 3 av 10 beskriver problemet'), null);
+    ide := (r ->> 'ide_id')::uuid;
+    perform set_config('request.jwt.claims', '', true);
+    update agent_tasks set status = 'completed', result = 'KÖR (hög): rimligt.' where rad_id = (r ->> 'rad_id')::uuid;
+    perform set_config('request.jwt.claims', owner_claims, true);
+    r := zeus_ide_godkann(ide, (select b.sha from zeus_ide_bedomningar b where b.ide_id = ide order by b.version desc limit 1),
+                          1000, 0, 0, array[]::text[], null, 0);
+    p := (r ->> 'project_id')::uuid;
+    perform set_config('request.jwt.claims', '', true);
+    r := zeus_byggplan_foresla(p, delar, 'Selftest 230: två delar.');
+    plan1 := (r ->> 'plan_id')::uuid;
+    perform set_config('request.jwt.claims', owner_claims, true);
+    o1 := ((zeus_byggplan_godkann(plan1, r ->> 'sha256')) ->> 'forsta_order')::uuid;
+    perform set_config('request.jwt.claims', '', true);
+    update agent_tasks set status = 'cancelled' where projekt_id = p and status in ('pending', 'claimed', 'running', 'waiting_approval');
+    if o1 is null then
+      raise exception 'provet fick ingen order för del 1';
+    end if;
+    -- Fixturens historik ligger bakåt i tiden, så att stoppvaktens och planeringens tidsgränser inte slår till av misstag.
+    update board_projects set created_at = now() - interval '3 days' where id = p;
+    update agent_tasks set created_at = now() - interval '3 days' where projekt_id = p or goal like '[TEXTLÄGE] [BYGGPLAN ' || p || ']%';
+
+    -- 1. En plan där alla delar blir godkända blir klar, och först då.
+    msg := null;
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set status = 'godkand', utfall = 'Skelettet är byggt.', kostnad_sek = 3 where id = o1;
+    perform set_config('zeus.byggorder_fn', '', true);
+    -- En godkänd order med ett del_nr som inte finns i planen räknas inte.
+    perform set_config('zeus.byggorder_fn', '1', true);
+    insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, status)
+    values (plan1, p, 3, 'Utanför planen', 'En del som inte finns i planen.', array['x'], array['src/c.js'], 1, 'underkand')
+    returning id into t;
+    update zeus_byggorder set status = 'godkand' where id = t;
+    perform set_config('zeus.byggorder_fn', '', true);
+    if (select status from zeus_byggplaner where id = plan1) <> 'godkand' then
+      msg := 'planen blev ' || (select status from zeus_byggplaner where id = plan1) || ' med en av två delar godkänd';
+    end if;
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set status = 'underkand' where id = t;
+    perform set_config('zeus.byggorder_fn', '', true);
+    if msg is null then
+      o2 := zeus_byggorder_nasta(p);
+      if o2 is null then
+        select id into o2 from zeus_byggorder where plan_id = plan1 and del_nr = 2;
+      end if;
+      perform set_config('zeus.byggorder_fn', '1', true);
+      update zeus_byggorder set status = 'godkand', utfall = 'Formuläret sparar.', kostnad_sek = 4 where id = o2;
+      perform set_config('zeus.byggorder_fn', '', true);
+      if o2 is null or (select status from zeus_byggplaner where id = plan1) <> 'klar'
+         or (select klar_at from zeus_byggplaner where id = plan1) is null then
+        msg := 'planen blev inte klar när båda delarna var godkända: ' || coalesce((select status from zeus_byggplaner where id = plan1), 'saknas');
+      elsif zeus_byggplan_gallande(p) is distinct from plan1 then
+        msg := 'den klara planen räknas inte som gällande';
+      elsif not exists (select 1 from zeus_fasgrind_status f where f.project_id = p and f.typ = 'byggplan_klar' and f.uppfylld) then
+        msg := 'fasgrindens krav byggplan_klar räknar inte den klara planen';
+      elsif (select budget_sek from zeus_cell_ekonomi where niva = 'projekt' and project_id = p) is null then
+        msg := 'cellens budget saknas med en klar plan';
+      elsif not zeus_projekt_bygg_tillatet(p) then
+        msg := 'bygget räknas inte som tillåtet med en klar plan';
+      elsif (select count(*) from zeus_roadmap where project_id = p and kalla = 'byggplan') <> 2 then
+        msg := 'roadmapen visar inte den klara planens delar';
+      end if;
+    end if;
+    if msg is null then
+      perform set_config('request.jwt.claims', owner_claims, true);
+      select x into r from jsonb_array_elements(zeus_projekt_puls()) x where x ->> 'project_id' = p::text;
+      if r ->> 'lage' <> 'klar' or (r ->> 'klara')::int <> 2 then
+        msg := 'pulsen visar inte planen som klar: ' || coalesce(r::text, 'saknas');
+      end if;
+      if msg is null and not exists (select 1 from zeus_projekt_tidslinje(p) z where z.typ = 'planversion'
+                                       and z.beslut ->> 'status' = 'klar' and z.beslut ->> 'av' = 'zeus') then
+        msg := 'tidslinjen visar inte planversionen som klar';
+      end if;
+      perform set_config('request.jwt.claims', '', true);
+    end if;
+    test := '1. en plan blir klar när alla delar är godkända, inte före, och räknas inte som saknad (grind, budget, puls, roadmap, tidslinje)';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 2. Backfillen: en godkänd plan vars alla delar redan är godkända blir klar; en ofullständig plan rörs inte.
+    msg := null;
+    begin
+      perform set_config('zeus.byggorder_fn', '1', true);
+      update zeus_byggplaner set status = 'godkand', klar_at = null where id = plan1;
+      perform set_config('zeus.byggorder_fn', '', true);
+      n := zeus_byggplan_klar_backfill();
+      if n < 1 or (select status from zeus_byggplaner where id = plan1) <> 'klar'
+         or (select klar_at from zeus_byggplaner where id = plan1) is null then
+        msg := 'backfillen gjorde inte planen klar (' || n || ' planer)';
+      end if;
+      if msg is null then
+        -- en ofullständig godkänd plan: del 2 underkänd
+        perform set_config('zeus.byggorder_fn', '1', true);
+        update zeus_byggplaner set status = 'godkand', klar_at = null where id = plan1;
+        update zeus_byggorder set status = 'underkand' where id = o2;
+        perform set_config('zeus.byggorder_fn', '', true);
+        perform zeus_byggplan_klar_backfill();
+        if (select status from zeus_byggplaner where id = plan1) <> 'godkand' then
+          msg := 'backfillen gjorde en ofullständig plan klar';
+        end if;
+      end if;
+      raise exception 'zeus_delprov_rollback';
+    exception when others then
+      perform set_config('zeus.byggorder_fn', '', true);
+      if sqlerrm <> 'zeus_delprov_rollback' then msg := sqlerrm; end if;
+    end;
+    test := '2. backfillen gör godkända planer med alla delar godkända klara och rör inte ofullständiga';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 3. Planeringen väljer projektet med klar plan och lägger exakt ett uppföljande uppdrag; spärren håller.
+    msg := null;
+    begin
+      update zeus_installningar set varde = 'true' where nyckel = 'bygge.planera_auto';
+      perform set_config('zeus.byggorder_fn', '1', true);
+      update zeus_byggplaner set created_at = now() - interval '2 days', klar_at = now() - interval '2 days' where id = plan1;
+      perform set_config('zeus.byggorder_fn', '', true);
+      if zeus_nasta_plan_hinder(p) is not null then
+        msg := 'spärren hindrar planeringen: ' || zeus_nasta_plan_hinder(p);
+      end if;
+      if msg is null then
+        for i in 1..20 loop
+          exit when zeus_byggplan_planera() is null
+                 or exists (select 1 from agent_tasks where goal like '[TEXTLÄGE] [BYGGPLAN ' || p || ']%' and status = 'pending');
+        end loop;
+        select count(*), min(id::text)::uuid into n, t from agent_tasks
+         where goal like '[TEXTLÄGE] [BYGGPLAN ' || p || ']%' and status = 'pending';
+        if n <> 1 then
+          msg := n || ' väntande planeringsuppdrag för projektet efter planeringen';
+        elsif (select goal from agent_tasks where id = t) not like '%uppföljande plan%'
+           or (select goal from agent_tasks where id = t) not like '%Föregående plan v1%'
+           or (select goal from agent_tasks where id = t) not like '%Formuläret sparar.%' then
+          msg := 'planeringsmålet säger inte att planen är uppföljande med föregående utfall';
+        elsif not exists (select 1 from agent_events where task_id = t and event_type = 'byggplan_planering'
+                            and data ->> 'via' = 'planera' and (data ->> 'uppfoljning')::boolean) then
+          msg := 'händelsen byggplan_planering saknas eller är inte märkt som uppföljning';
+        end if;
+      end if;
+      if msg is null then
+        perform zeus_byggplan_planera();
+        perform zeus_stoppvakt();
+        if (select count(*) from agent_tasks where goal like '[TEXTLÄGE] [BYGGPLAN ' || p || ']%') <> 1 then
+          msg := 'ett andra svep lade ett till planeringsuppdrag';
+        end if;
+      end if;
+      -- Uppdraget är klart men gjordes för mindre än ett dygn sedan: inget nytt.
+      if msg is null then
+        update agent_tasks set status = 'completed', result = 'Inget JSON-block.' where id = t;
+        perform zeus_byggplan_planera();
+        perform zeus_stoppvakt();
+        if (select count(*) from agent_tasks where goal like '[TEXTLÄGE] [BYGGPLAN ' || p || ']%') <> 1
+           or zeus_nasta_plan_hinder(p) not like '%per projekt och dygn%' then
+          msg := 'högst ett planeringsuppdrag per dygn höll inte: ' || coalesce(zeus_nasta_plan_hinder(p), 'inget hinder');
+        end if;
+      end if;
+      -- Efter ett dygn, men planen blev klar nyss och ingen ny information: inget nytt. Med ny information: ett nytt.
+      if msg is null then
+        update agent_tasks set created_at = now() - interval '25 hours' where id = t;
+        perform set_config('zeus.byggorder_fn', '1', true);
+        update zeus_byggplaner set klar_at = now() - interval '10 minutes' where id = plan1;
+        perform set_config('zeus.byggorder_fn', '', true);
+        perform zeus_byggplan_planera();
+        if (select count(*) from agent_tasks where goal like '[TEXTLÄGE] [BYGGPLAN ' || p || ']%') <> 1
+           or zeus_nasta_plan_hinder(p) not like '%ingen ny information%' then
+          msg := 'spärren för en nyss klar plan höll inte: ' || coalesce(zeus_nasta_plan_hinder(p), 'inget hinder');
+        end if;
+      end if;
+      if msg is null then
+        insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, status, kommentar, besvarad_at)
+        values ('ovrigt', 'Selftest 230 kommentar', 'Ägaren kommenterade projektet.', 'Ja.', 'Nej.', 'zeus', p, 'nej',
+                'Bygg en exportfunktion härnäst.', now());
+        if zeus_nasta_plan_hinder(p) is not null then
+          msg := 'ny information släppte inte spärren: ' || zeus_nasta_plan_hinder(p);
+        else
+          for i in 1..20 loop
+            exit when zeus_byggplan_planera() is null
+                   or exists (select 1 from agent_tasks where goal like '[TEXTLÄGE] [BYGGPLAN ' || p || ']%' and status = 'pending');
+          end loop;
+          if (select count(*) from agent_tasks where goal like '[TEXTLÄGE] [BYGGPLAN ' || p || ']%') <> 2 then
+            msg := 'planeringen lade inget nytt uppdrag efter ny information';
+          end if;
+        end if;
+      end if;
+      raise exception 'zeus_delprov_rollback';
+    exception when others then
+      perform set_config('zeus.byggorder_fn', '', true);
+      if sqlerrm <> 'zeus_delprov_rollback' then msg := sqlerrm; end if;
+    end;
+    test := '3. planeringen väljer projektet med klar plan och lägger exakt ett uppföljande uppdrag; spärren (dygn, timmar sedan klar_at utan ny information) håller';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 4. Stoppvakten lägger planeringsuppdraget direkt, utan fråga till ägaren; utan budget frågar den.
+    msg := null;
+    begin
+      perform set_config('zeus.byggorder_fn', '1', true);
+      update zeus_byggplaner set created_at = now() - interval '2 days', klar_at = now() - interval '2 days' where id = plan1;
+      perform set_config('zeus.byggorder_fn', '', true);
+      perform zeus_stoppvakt();
+      select count(*), min(id::text)::uuid into n, t from agent_tasks
+       where goal like '[TEXTLÄGE] [BYGGPLAN ' || p || ']%' and status = 'pending';
+      if n <> 1 then
+        msg := n || ' planeringsuppdrag efter stoppvakten';
+      elsif exists (select 1 from zeus_agarbeslut where project_id = p and status = 'vantar')
+         or exists (select 1 from zeus_stoppvakt where project_id = p) then
+        msg := 'stoppvakten frågade ägaren i stället för att planera själv';
+      elsif not exists (select 1 from agent_events where task_id = t and event_type = 'byggplan_planering'
+                          and data ->> 'via' = 'stoppvakt' and data ->> 'klass' = 'A') then
+        msg := 'händelsen från stoppvakten saknas';
+      end if;
+      if msg is null then
+        perform zeus_stoppvakt();
+        if (select count(*) from agent_tasks where goal like '[TEXTLÄGE] [BYGGPLAN ' || p || ']%') <> 1 then
+          msg := 'ett andra svep lade ett till uppdrag';
+        end if;
+      end if;
+      -- Utan byggbudget: en synlig fråga i stället för tystnad.
+      if msg is null then
+        update agent_tasks set status = 'completed', result = 'Inget JSON-block.' where id = t;
+        update agent_tasks set created_at = now() - interval '3 days', completed_at = now() - interval '3 days' where id = t;
+        -- Budgeten är förbrukad: ett avslutat uppdrag i projektet kostade 1 000 kr. Historiken ligger bakåt i tiden.
+        perform set_config('zeus.projekt_fn', '1', true);
+        insert into agent_tasks (goal, workspace_id, source, budget_sek, projekt_id, projekt_typ, status)
+        values ('Självtest 230: förbrukad byggbudget', (select id from zeus_workspaces where slug = 'projekt'), 'projekt', 5, p, 'bygg', 'pending')
+        returning id into t;
+        perform set_config('zeus.projekt_fn', '', true);
+        update agent_tasks set status = 'cancelled', cost_sek = 1000 where id = t;
+        update agent_tasks set created_at = now() - interval '3 days', completed_at = null where id = t;
+        perform set_config('zeus.byggorder_fn', '1', true);
+        update zeus_byggorder set uppdaterad_at = now() - interval '3 days' where project_id = p;
+        perform set_config('zeus.byggorder_fn', '', true);
+        perform zeus_stoppvakt();
+        if not exists (select 1 from zeus_stoppvakt s join zeus_agarbeslut a on a.id = s.agarbeslut_id
+                        where s.project_id = p and a.status = 'vantar' and a.rubrik like 'Projektet har inget nästa steg:%'
+                          and a.rekommendation like 'Nej – höj byggbudgeten%' and a.forklaring like '%Alla 2 delar i plan v1 är klara%') then
+          msg := 'stoppvakten frågade inte om budgeten när nästa plan inte kan läggas: ' || coalesce(zeus_nasta_plan_hinder(p), 'inget hinder')
+                 || ' / ' || coalesce((select max(coalesce(x.completed_at, x.started_at, x.created_at))::text from agent_tasks x
+                                        where x.projekt_id = p or x.goal like '[TEXTLÄGE] [BYGGPLAN ' || p || ']%'), '-')
+                 || ' / ' || coalesce((select max(o.uppdaterad_at)::text from zeus_byggorder o where o.project_id = p), '-')
+                 || ' / ' || (select count(*) from zeus_agarbeslut b where b.project_id = p and b.status = 'vantar');
+        end if;
+      end if;
+      raise exception 'zeus_delprov_rollback';
+    exception when others then
+      perform set_config('zeus.byggorder_fn', '', true);
+      if sqlerrm <> 'zeus_delprov_rollback' then msg := sqlerrm; end if;
+    end;
+    test := '4. stoppvakten lägger planeringsuppdraget för en klar plan direkt utan fråga (klass A); utan budget frågar den';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 5. Fasgrinden: Idé -> Validering sker av sig själv och loggas; ägaren ångrar; Lansering ger en fråga.
+    msg := null;
+    begin
+      insert into board_projects (name, thesis, status, phase) values ('Självtest 230 fas', 'Prov för automatiskt fassteg.', 'aktiv', 'Idé')
+        returning id into q;
+      perform set_config('request.jwt.claims', owner_claims, true);
+      ini := (zeus_initiativ_skapa(q, 'Prova betalviljan') ->> 'id')::uuid;
+      perform zeus_milstolpe_skapa(ini, 'Fem intervjuer', 'Fem kunder bekräftar priset', 'Färre än två vill betala');
+      begin
+        perform zeus_steg_auto(q);
+        msg := 'ägaren kunde köra Zeus automatiska fassteg';
+      exception when others then null;
+      end;
+      perform set_config('request.jwt.claims', '', true);
+      if msg is null then
+        n := zeus_fasgrind_svep();
+        select id into sj from zeus_sjalvandring where vad = 'fas' and project_id = q order by id desc limit 1;
+        if (select phase from board_projects where id = q) <> 'Validering' then
+          msg := 'svepet höjde inte Idé till Validering med grön grind: ' || (select phase from board_projects where id = q);
+        elsif sj is null or (select fran || '>' || till from zeus_sjalvandring where id = sj) <> 'Idé>Validering' then
+          msg := 'fassteget loggades inte i zeus_sjalvandring';
+        elsif not exists (select 1 from board_phase_log where project_id = q and from_phase = 'Idé' and to_phase = 'Validering') then
+          msg := 'fassteget loggades inte i board_phase_log';
+        elsif exists (select 1 from zeus_agarbeslut where project_id = q) or exists (select 1 from zeus_steg_begaran where project_id = q) then
+          msg := 'det automatiska fassteget frågade ägaren';
+        end if;
+      end if;
+      -- Ägaren ångrar; Zeus tar inte om samma steg.
+      if msg is null then
+        perform set_config('request.jwt.claims', owner_claims, true);
+        perform zeus_sjalvandring_angra(sj);
+        perform set_config('request.jwt.claims', '', true);
+        if (select phase from board_projects where id = q) <> 'Idé' or (select angrad_at from zeus_sjalvandring where id = sj) is null then
+          msg := 'ångra återställde inte fasen';
+        else
+          perform zeus_fasgrind_svep();
+          if (select phase from board_projects where id = q) <> 'Idé' then
+            msg := 'Zeus tog om ett fassteg som ägaren hade ångrat';
+          end if;
+        end if;
+      end if;
+      -- Projektet med den klara planen i Bygge: steget till Lansering blir en fråga (klass B), inget höjs.
+      if msg is null then
+        perform set_config('request.jwt.claims', owner_claims, true);  -- Bygge kräver ägaren (057)
+        update board_projects set phase = 'Bygge' where id = p;
+        perform set_config('request.jwt.claims', '', true);
+        perform set_config('request.jwt.claims', agent_claims, true);
+        r := zeus_steg_auto(p);
+        perform set_config('request.jwt.claims', '', true);
+        if r ->> 'status' <> 'fraga' then
+          msg := 'steget till Lansering gav ingen fråga: ' || r::text;
+        elsif (select phase from board_projects where id = p) <> 'Bygge' then
+          msg := 'Lansering höjdes utan ägarens ja';
+        elsif not exists (select 1 from zeus_agarbeslut a join zeus_steg_begaran s on s.agarbeslut_id = a.id
+                           where s.project_id = p and s.till_steg = 3 and a.status = 'vantar' and a.fragat_av = 'fasgrind') then
+          msg := 'frågan om Lansering saknas i beslutskön';
+        elsif exists (select 1 from zeus_sjalvandring where vad = 'fas' and project_id = p and till = 'Lansering') then  -- 262
+          msg := 'Lansering loggades som ett automatiskt fassteg';
+        end if;
+      end if;
+      if msg is null then
+        perform set_config('request.jwt.claims', owner_claims, true);
+        perform zeus_agarbeslut_svara((r ->> 'beslut_id')::uuid, 'nej', null);
+        perform set_config('request.jwt.claims', '', true);
+        perform zeus_fasgrind_svep();
+        if (select count(*) from zeus_steg_begaran where project_id = p) <> 1 then
+          msg := 'Zeus frågade om Lansering igen direkt efter nej';
+        else
+          -- efter mer än sju dagar frågar Zeus igen
+          update zeus_agarbeslut a set besvarad_at = now() - interval '8 days', verkstalld_at = now() - interval '8 days',
+                                       skapad_at = now() - interval '8 days'
+            from zeus_steg_begaran s where s.agarbeslut_id = a.id and s.project_id = p;
+          perform zeus_fasgrind_svep();
+          if (select count(*) from zeus_steg_begaran where project_id = p) <> 2 then
+            msg := 'Zeus frågade inte om Lansering igen efter sju dagar';
+          end if;
+        end if;
+      end if;
+      -- Validering -> Bygge sker själv, både via svepet med tom jwt och som service_role.
+      for i in 1..2 loop
+        exit when msg is not null;
+        insert into board_projects (name, thesis, status, phase)
+        values ('Självtest 230 bygge ' || i, 'Prov för Validering till Bygge.', 'aktiv', 'Validering')
+        returning id into q;
+        perform set_config('request.jwt.claims', owner_claims, true);
+        ini := (zeus_initiativ_skapa(q, 'Prova betalviljan') ->> 'id')::uuid;
+        perform zeus_milstolpe_skapa(ini, 'Fem intervjuer', 'Fem kunder bekräftar priset', 'Färre än två vill betala');
+        perform zeus_efterfragebevis_lagg_till(q, 'betalningar', 3, 'stripe:cs_test_230');
+        perform set_config('request.jwt.claims', case when i = 1 then '' else agent_claims end, true);
+        if i = 1 then
+          perform zeus_fasgrind_svep();
+        else
+          perform zeus_steg_auto(q);
+        end if;
+        perform set_config('request.jwt.claims', '', true);
+        if (select phase from board_projects where id = q) <> 'Bygge'
+           or not exists (select 1 from zeus_sjalvandring where vad = 'fas' and project_id = q and fran = 'Validering' and till = 'Bygge') then
+          msg := 'Validering -> Bygge skedde inte ' || case when i = 1 then 'via svepet med tom jwt' else 'som service_role' end
+                 || ': ' || (select phase from board_projects where id = q);
+        elsif coalesce(current_setting('zeus.steg_auto_fn', true), '') <> '' then
+          msg := 'flaggan zeus.steg_auto_fn står kvar efter fassteget';
+        end if;
+      end loop;
+      raise exception 'zeus_delprov_rollback';
+    exception when others then
+      perform set_config('request.jwt.claims', '', true);
+      if sqlerrm <> 'zeus_delprov_rollback' then msg := sqlerrm; end if;
+    end;
+    test := '5. fasgrinden: Idé till Validering och Validering till Bygge sker själv, loggas och kan ångras; Lansering ger en fråga, igen först efter sju dagar';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 6. Zeus egen cell går aldrig till marknaden: inget automatiskt fassteg, och Lansering nekas för ägaren.
+    msg := null;
+    begin
+      select i.project_id into q from zeus_projekt_infra i where i.sjalv and i.repo = 'Carneteg/Project-Zeus';
+      if q is null then
+        insert into board_projects (name, thesis, status, slug) values ('Zeus självtest 230', 'Prov för Zeus egen cell.', 'aktiv', 'project-zeus')
+          returning id into q;
+        insert into zeus_projekt_infra (project_id, slug, repo, team_id, status, sjalv)
+        values (q, 'project-zeus', 'Carneteg/Project-Zeus', '', 'klar', true);
+      end if;
+      update board_projects set status = 'aktiv', phase = 'Idé' where id = q;
+      perform set_config('request.jwt.claims', owner_claims, true);
+      ini := (zeus_initiativ_skapa(q, 'Prova självbygget') ->> 'id')::uuid;
+      perform zeus_milstolpe_skapa(ini, 'En självbyggd PR', 'En PR mergas', 'Ingen PR på en vecka');
+      perform set_config('request.jwt.claims', '', true);
+      if not coalesce((select grind_gron from zeus_cell_styrning where project_id = q), false) then
+        msg := 'provet fick ingen grön grind för cellen';
+      end if;
+      if msg is null then
+        perform zeus_fasgrind_svep();
+        perform set_config('request.jwt.claims', agent_claims, true);
+        r := zeus_steg_auto(q);
+        perform set_config('request.jwt.claims', '', true);
+        if (select phase from board_projects where id = q) <> 'Idé' or r ->> 'status' <> 'egen_cell'
+           or exists (select 1 from zeus_sjalvandring where vad = 'fas' and project_id = q) then
+          msg := 'Zeus egen cell bytte fas automatiskt: ' || coalesce(r::text, '');
+        end if;
+      end if;
+      if msg is null then
+        perform set_config('request.jwt.claims', owner_claims, true);  -- Bygge kräver ägaren (057)
+        update board_projects set phase = 'Bygge' where id = q;
+        perform set_config('request.jwt.claims', '', true);
+        perform set_config('request.jwt.claims', owner_claims, true);
+        begin
+          perform zeus_steg_begar(q);
+          msg := 'ägaren kunde begära Lansering för Zeus egen cell';
+        exception when others then
+          if sqlerrm <> 'zeus_spärr: Zeus egen cell går aldrig till marknaden' then msg := 'fel spärr vid begäran: ' || sqlerrm; end if;
+        end;
+        perform set_config('request.jwt.claims', '', true);
+      end if;
+      if msg is null then
+        insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, status, besvarad_at)
+        values ('ovrigt', 'Steg upp: Zeus 2 → 3', 'Självtest 230: ett ja som inte får verkställas.', 'Höj.', 'Stanna.',
+                'fasgrind', q, 'ja', now())
+        returning id into t;
+        insert into zeus_steg_begaran (project_id, fran_steg, till_steg, agarbeslut_id, bevis)
+        values (q, 2, 3, t, '[]'::jsonb) returning id into t;
+        perform set_config('request.jwt.claims', owner_claims, true);
+        begin
+          perform zeus_steg_verkstall(t);
+          msg := 'ägaren kunde höja Zeus egen cell till Lansering';
+        exception when others then
+          if sqlerrm <> 'zeus_spärr: Zeus egen cell går aldrig till marknaden' then msg := 'fel spärr vid verkställandet: ' || sqlerrm; end if;
+        end;
+        perform set_config('request.jwt.claims', '', true);
+        if msg is null and (select phase from board_projects where id = q) <> 'Bygge' then
+          msg := 'cellens fas ändrades';
+        end if;
+      end if;
+      raise exception 'zeus_delprov_rollback';
+    exception when others then
+      perform set_config('request.jwt.claims', '', true);
+      if sqlerrm <> 'zeus_delprov_rollback' then msg := sqlerrm; end if;
+    end;
+    test := '6. Zeus egen cell går aldrig till marknaden: inget automatiskt fassteg, Lansering nekas vid begäran och verkställande';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 7. Hindret: nödstoppet, bygge.planera_auto, pausen och ägarens nej till ett planförslag; zeus_nasta_plan_lagg
+    -- prövar själv hindret, och stoppvakten frågar inte när Zeus väntar.
+    msg := null;
+    begin
+      perform set_config('zeus.byggorder_fn', '1', true);
+      update zeus_byggplaner set created_at = now() - interval '2 days', klar_at = now() - interval '2 days' where id = plan1;
+      update zeus_byggorder set uppdaterad_at = now() - interval '3 days' where project_id = p;
+      perform set_config('zeus.byggorder_fn', '', true);
+      if zeus_nasta_plan_hinder(p) is not null then
+        msg := 'utgångsläget har ett hinder: ' || zeus_nasta_plan_hinder(p);
+      end if;
+      -- nödstoppet
+      if msg is null then
+        update zeus_installningar set varde = 'true' where nyckel = 'nodstopp';
+        if coalesce(zeus_nasta_plan_hinder(p), '') not like 'vantar: nödstoppet%' then
+          msg := 'nödstoppet hindrar inte planeringen: ' || coalesce(zeus_nasta_plan_hinder(p), 'inget hinder');
+        elsif zeus_nasta_plan_lagg(p, 'prov') is not null then
+          msg := 'zeus_nasta_plan_lagg lade ett uppdrag under nödstoppet';
+        end if;
+        update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
+      end if;
+      -- bygge.planera_auto av
+      if msg is null then
+        update zeus_installningar set varde = 'false' where nyckel = 'bygge.planera_auto';
+        perform zeus_stoppvakt();
+        if coalesce(zeus_nasta_plan_hinder(p), '') not like 'vantar: %planera_auto%' then
+          msg := 'bygge.planera_auto av hindrar inte planeringen: ' || coalesce(zeus_nasta_plan_hinder(p), 'inget hinder');
+        elsif zeus_nasta_plan_lagg(p, 'prov') is not null
+           or exists (select 1 from agent_tasks where goal like '[TEXTLÄGE] [BYGGPLAN ' || p || ']%' and status = 'pending') then
+          msg := 'ett planeringsuppdrag lades med bygge.planera_auto av';
+        end if;
+        update zeus_installningar set varde = 'true' where nyckel = 'bygge.planera_auto';
+      end if;
+      -- pausen
+      if msg is null then
+        perform set_config('zeus.paus_fn', '1', true);
+        insert into zeus_projekt_paus (project_id, lage, fas_fore, begard_at) values (p, 'pausar', 'Idé', now())
+        on conflict (project_id) do update set lage = 'pausar';
+        perform set_config('zeus.paus_fn', '', true);
+        if coalesce(zeus_nasta_plan_hinder(p), '') not like '%pausas%' then
+          msg := 'pausen hindrar inte planeringen: ' || coalesce(zeus_nasta_plan_hinder(p), 'inget hinder');
+        end if;
+        perform set_config('zeus.paus_fn', '1', true);
+        update zeus_projekt_paus set lage = 'aktiv' where project_id = p;
+        perform set_config('zeus.paus_fn', '', true);
+      end if;
+      -- ägarens nej till ett planförslag: inget nytt förslag på sju dagar
+      if msg is null then
+        perform set_config('zeus.byggorder_fn', '1', true);
+        insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering, beslutad_at)
+        values (p, 2, delar, 10, repeat('e', 64), 'avslagen', 'Självtest 230: ett avslaget förslag.', now() - interval '2 days')
+        returning id into plan2;
+        perform set_config('zeus.byggorder_fn', '', true);
+        if coalesce(zeus_nasta_plan_hinder(p), '') not like '%sa nej till ett planförslag utan kommentar%' then
+          msg := 'ett nej för två dagar sedan hindrar inte ett nytt förslag: ' || coalesce(zeus_nasta_plan_hinder(p), 'inget hinder');
+        end if;
+        -- ett nej med bara blanksteg i kommentaren räknas som utan kommentar
+        if msg is null then
+          insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, status, kommentar,
+                                       besvarad_at, byggplan_id)
+          values ('ovrigt', 'Godkänn byggplanen (prov)', 'Självtest 230: ett nej till planen.', 'Ja.', 'Nej.', 'zeus', p, 'nej',
+                  '   ', now() - interval '2 days' - interval '1 minute', plan2)
+          returning id into t;
+          if coalesce(zeus_nasta_plan_hinder(p), '') not like '%utan kommentar%' then
+            msg := 'en tom kommentar släppte spärren: ' || coalesce(zeus_nasta_plan_hinder(p), 'inget hinder');
+          end if;
+        end if;
+        -- ett nej med kommentar släpper spärren (Zeus föreslår en ny inom ett dygn)
+        if msg is null then
+          update zeus_agarbeslut set kommentar = 'Bygg exporten först.' where id = t;
+          if zeus_nasta_plan_hinder(p) is not null then
+            msg := 'ett nej med kommentar spärrar fortfarande: ' || zeus_nasta_plan_hinder(p);
+          end if;
+          update zeus_agarbeslut set kommentar = null where id = t;
+        end if;
+        if msg is null then
+          perform set_config('zeus.byggorder_fn', '1', true);
+          update zeus_byggplaner set beslutad_at = now() - interval '8 days' where id = plan2;
+          perform set_config('zeus.byggorder_fn', '', true);
+          if zeus_nasta_plan_hinder(p) is not null then
+            msg := 'ett nej för åtta dagar sedan hindrar fortfarande: ' || zeus_nasta_plan_hinder(p);
+          end if;
+        end if;
+      end if;
+      -- Planförslagets fråga säger att Zeus väntar 7 dagar efter ett nej utan kommentar (eget delprov, rullas tillbaka).
+      if msg is null then
+       begin
+        insert into agent_tasks (goal, workspace_id)
+        values (zeus_byggplan_planeringsmal(p), (select id from zeus_workspaces where slug = 'zeus')) returning id into t;
+        update agent_tasks set status = 'completed',
+               result = 'Motivering. ```json {"motivering": "Självtest 230: nästa plan.", "delar": ' || delar::text || '} ```'
+         where id = t;
+        if not exists (select 1 from zeus_agarbeslut a join zeus_byggplaner b on b.id = a.byggplan_id
+                        where b.foreslagen_av_task = t and a.vid_nej like '%utan kommentar väntar Zeus 7 dagar%') then
+          msg := 'planförslagets fråga säger inte att Zeus väntar 7 dagar utan kommentar: '
+                 || coalesce((select data::text from agent_events where task_id = t and event_type like 'byggplan_forslag%' limit 1), 'ingen händelse');
+        end if;
+        raise exception 'zeus_delprov2_rollback';
+       exception when others then
+        if sqlerrm <> 'zeus_delprov2_rollback' then msg := 'planförslaget: ' || sqlerrm; end if;
+       end;
+      end if;
+      -- Zeus väntar (ett planeringsuppdrag för fem timmar sedan): stoppvakten frågar inte.
+      if msg is null then
+        t := zeus_nasta_plan_lagg(p, 'prov');
+        update agent_tasks set status = 'completed', result = 'Inget JSON-block.' where id = t;
+        update agent_tasks set created_at = now() - interval '5 hours', completed_at = now() - interval '5 hours' where id = t;
+        perform zeus_stoppvakt();
+        if t is null or coalesce(zeus_nasta_plan_hinder(p), '') not like 'vantar:%' then
+          msg := 'provet fick inget väntande hinder: ' || coalesce(zeus_nasta_plan_hinder(p), 'inget hinder');
+        elsif exists (select 1 from zeus_agarbeslut where project_id = p and status = 'vantar') then
+          msg := 'stoppvakten frågade ägaren fast Zeus väntar själv';
+        end if;
+      end if;
+      raise exception 'zeus_delprov_rollback';
+    exception when others then
+      perform set_config('zeus.byggorder_fn', '', true);
+      perform set_config('zeus.paus_fn', '', true);
+      if sqlerrm <> 'zeus_delprov_rollback' then msg := sqlerrm; end if;
+    end;
+    test := '7. hindret: nödstoppet, planera_auto, pausen och ett nej utan kommentar inom sju dagar spärrar (med kommentar inte); lagg prövar själv; stoppvakten frågar inte när Zeus väntar';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    -- 8. 057: bara ägaren, eller zeus_steg_auto med flaggan och loggat fassteg för Validering -> Bygge, flyttar till Bygge.
+    msg := null;
+    begin
+      insert into board_projects (name, thesis, status, phase) values ('Självtest 230 spärr', 'Prov för 057.', 'aktiv', 'Validering')
+        returning id into q;
+      insert into board_projects (name, thesis, status, phase) values ('Självtest 230 spärr idé', 'Prov för 057.', 'aktiv', 'Idé')
+        returning id into ide;
+      insert into board_projects (name, thesis, status, phase) values ('Självtest 230 spärr utan logg', 'Prov för 057.', 'aktiv', 'Validering')
+        returning id into plan2;  -- (plan2 används här som projekt-id)
+      insert into board_projects (name, thesis, status, phase) values ('Självtest 230 spärr pausad', 'Prov för 057.', 'pausad', 'Validering')
+        returning id into o2;  -- (o2 används här som projekt-id)
+      select i2.project_id into t from zeus_projekt_infra i2 where i2.sjalv and i2.repo = 'Carneteg/Project-Zeus';
+      if t is null then
+        insert into board_projects (name, thesis, status, slug, phase) values ('Zeus självtest 230 spärr', 'Prov.', 'aktiv', 'project-zeus', 'Validering')
+          returning id into t;
+        insert into zeus_projekt_infra (project_id, slug, repo, team_id, status, sjalv)
+        values (t, 'project-zeus', 'Carneteg/Project-Zeus', '', 'klar', true);
+      end if;
+      update board_projects set status = 'aktiv', phase = 'Validering' where id = t;
+      -- Loggat fassteg i transaktionen för alla utom projektet "utan logg", så att bara villkoret i fallet nekar.
+      insert into zeus_sjalvandring (vad, project_id, nyckel, fran, till, motivering)
+      select 'fas', x, 'steg:2', 'Validering', 'Bygge', 'Självtest 230: loggat fassteg för 057.'
+        from unnest(array[q, ide, o2, t]) as x;
+      for i in 1..7 loop
+        begin
+          perform set_config('request.jwt.claims', '', true);
+          case i
+            when 1 then  -- tom jwt utan flaggan
+              update board_projects set phase = 'Bygge' where id = q;
+            when 2 then  -- service_role utan flaggan
+              perform set_config('request.jwt.claims', agent_claims, true);
+              update board_projects set phase = 'Bygge' where id = q;
+            when 3 then  -- flaggan, men från Idé
+              perform set_config('zeus.steg_auto_fn', '1', true);
+              update board_projects set phase = 'Bygge' where id = ide;
+            when 4 then  -- flaggan, men nödstoppet är på
+              update zeus_installningar set varde = 'true' where nyckel = 'nodstopp';
+              perform set_config('zeus.steg_auto_fn', '1', true);
+              update board_projects set phase = 'Bygge' where id = q;
+            when 5 then  -- flaggan, men Zeus egen cell
+              perform set_config('zeus.steg_auto_fn', '1', true);
+              update board_projects set phase = 'Bygge' where id = t;
+            when 6 then  -- flaggan, men inget loggat fassteg
+              perform set_config('zeus.steg_auto_fn', '1', true);
+              update board_projects set phase = 'Bygge' where id = plan2;
+            when 7 then  -- flaggan, men projektet pausas
+              perform set_config('zeus.paus_fn', '1', true);
+              insert into zeus_projekt_paus (project_id, lage, fas_fore, begard_at) values (q, 'pausar', 'Validering', now())
+              on conflict (project_id) do update set lage = 'pausar';
+              perform set_config('zeus.paus_fn', '', true);
+              perform set_config('zeus.steg_auto_fn', '1', true);
+              update board_projects set phase = 'Bygge' where id = q;
+          end case;
+          msg := 'fall ' || i || ' släpptes igenom till Bygge';
+          raise exception 'zeus_delprov_rollback';
+        exception when others then
+          perform set_config('zeus.steg_auto_fn', '', true);
+          perform set_config('zeus.paus_fn', '', true);
+          perform set_config('request.jwt.claims', '', true);
+          if sqlerrm = 'zeus_delprov_rollback' then exit; end if;
+          if sqlerrm not like 'zeus_spärr: bara ägaren flyttar ett projekt till fasen Bygge%' then
+            msg := 'fall ' || i || ': ' || sqlerrm; exit;
+          end if;
+        end;
+      end loop;
+      -- Ett projekt som inte är aktivt hamnar aldrig i Bygge (sync_project_phase sätter fasen Pausat före spärren;
+      -- spärrens krav på status aktiv är ett extra skydd).
+      if msg is null then
+        perform set_config('zeus.steg_auto_fn', '1', true);
+        update board_projects set phase = 'Bygge' where id = o2;
+        perform set_config('zeus.steg_auto_fn', '', true);
+        if (select phase from board_projects where id = o2) = 'Bygge' then
+          msg := 'ett pausat projekt flyttades till Bygge';
+        end if;
+      end if;
+      -- Med flaggan och loggat fassteg från Validering, och för ägaren, släpps steget igenom.
+      if msg is null then
+        perform set_config('zeus.steg_auto_fn', '1', true);
+        update board_projects set phase = 'Bygge' where id = q;
+        perform set_config('zeus.steg_auto_fn', '', true);
+        perform set_config('request.jwt.claims', owner_claims, true);
+        update board_projects set phase = 'Bygge' where id = ide;
+        perform set_config('request.jwt.claims', '', true);
+      end if;
+      raise exception 'zeus_delprov_rollback';
+    exception when others then
+      perform set_config('zeus.steg_auto_fn', '', true);
+      perform set_config('request.jwt.claims', '', true);
+      if sqlerrm <> 'zeus_delprov_rollback' then msg := sqlerrm; end if;
+    end;
+    test := '8. 057: tom jwt och service_role utan flaggan, flaggan från Idé, vid nödstopp, för Zeus egen cell, utan loggat fassteg, under paus och utan aktiv status nekas; flaggan med loggat steg och ägaren släpps';
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+    raise exception 'zeus_selftest_rollback';
+  exception when others then
+    perform set_config('request.jwt.claims', coalesce(old_claims, ''), true);
+    perform set_config('zeus.moln_dispatch_av', '', true);
+    perform set_config('zeus.byggorder_fn', '', true);
+    if sqlerrm <> 'zeus_selftest_rollback' then
+      test := 'självtestet kördes klart'; ok := false; detalj := sqlerrm; return next;
+    end if;
+  end;
+
+  test := '9. rättigheter: Zeus fassteg bara för service_role, svepen och hjälparna är interna, ångra bara för ägaren';
+  ok := has_function_privilege('service_role', 'zeus_steg_auto(uuid)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_steg_auto(uuid)', 'execute')
+    and not has_function_privilege('anon', 'zeus_steg_auto(uuid)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_fasgrind_svep()', 'execute')
+    and not has_function_privilege('service_role', 'zeus_fasgrind_svep()', 'execute')
+    and not has_function_privilege('anon', 'zeus_fasgrind_svep()', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_nasta_plan_lagg(uuid,text)', 'execute')
+    and not has_function_privilege('service_role', 'zeus_nasta_plan_lagg(uuid,text)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_nasta_plan_hinder(uuid)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_byggplan_markera_klar(uuid)', 'execute')
+    and not has_function_privilege('service_role', 'zeus_byggplan_markera_klar(uuid)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_byggplan_klar_backfill()', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_byggorder_plan_klar()', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_byggplan_planera()', 'execute')
+    and not has_function_privilege('service_role', 'zeus_stoppvakt()', 'execute')
+    and not has_function_privilege('anon', 'zeus_byggplan_gallande(uuid)', 'execute')
+    and has_function_privilege('authenticated', 'zeus_sjalvandring_angra(bigint)', 'execute')
+    and not has_function_privilege('service_role', 'zeus_sjalvandring_angra(bigint)', 'execute')
+    and not has_function_privilege('anon', 'zeus_sjalvandring_angra(bigint)', 'execute')
+    and not has_function_privilege('service_role', 'zeus_steg_begar(uuid)', 'execute')
+    and has_function_privilege('authenticated', 'zeus_steg_begar(uuid)', 'execute')
+    and has_function_privilege('authenticated', 'zeus_steg_verkstall(uuid)', 'execute')
+    and not has_function_privilege('anon', 'zeus_steg_verkstall(uuid)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_ar_egen_cell(uuid)', 'execute')
+    and not has_function_privilege('authenticated', 'zeus_projekt_bygg_guard()', 'execute')
+    and not has_function_privilege('anon', 'zeus_projekt_bygg_guard()', 'execute')
+    and not has_function_privilege('service_role', 'zeus_steg_verkstall(uuid)', 'execute')
+    and has_table_privilege('authenticated', 'zeus_fasgrind_status', 'select')
+    and not has_table_privilege('anon', 'zeus_roadmap', 'select')
+    and not has_function_privilege('authenticated', 'zeus_selftest_nasta_steg_230()', 'execute')
+    and not has_function_privilege('anon', 'zeus_selftest_nasta_steg_230()', 'execute');
+  detalj := case when ok then 'ok' else 'en rättighet är fel' end; return next;
+  perform set_config('zeus.smatak_prov', '', true);  -- 252
 end $function$;
