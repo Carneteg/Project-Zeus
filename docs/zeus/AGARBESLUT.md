@@ -1,5 +1,11 @@
 # Ägarbeslut
 
+## 2026-11-25: en djup kö per part
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| morgon | "både codex och cursor verkar inte ha någon road map att bygga vidare på zeus då de står och väntar" (efter "varken codex eller cursor säger sig ha en backlogg eller något nytt bygguppdrag, du måste sköta detta bättre så att de inte står och väntar på dig" 2026-11-24) | Kön i `docs/zeus/KO.md` (#1057, tre till fyra rader per part) räckte inte. Claude skriver om den till minst 6 uppdrag per part i prioritetsordning, med NU-rader överst som inte väntar på någon annan, och lägger en uppdragsrad per nytt uppdrag i `RESERVATIONER.json` (status köad, klart-kriterium, beroenden, om Tobias krävs). Regeln att parten skriver ett ärende till Claude när kön har färre än 3 uppdrag, och att Claude fyller på inom en timme, är *Claudes tolkning, som Tobias kan ändra*. | Drift-ja och C-listans merge enligt avsnittet "Det här kräver Tobias" i `KO.md`. |
+
 ## 2026-11-24: Cursors kö och Växelns planlås
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
