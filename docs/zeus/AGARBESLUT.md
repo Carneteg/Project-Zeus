@@ -1,5 +1,20 @@
 # Ägarbeslut
 
+## 2026-11-25: steghöjningen och stoppförslagen efter fasgrinden (migration 357)
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 08:57 | "ja 357 41567b2a, 1058 du mergar" | Drift-ja för 357 bundet till SQL sha256 41567b2a… och återställningen 3dc9fff5… (DRIFT_JA.json), givet efter fristående GODKÄNN på a16f1aef och besked om att Bygge-frågans text är fel (rättas i uppföljande migration) och att varje aktivt projekt i Validering får en fråga. "1058 du mergar": Claude mergar #1058 efter GODKÄNN på exakt head och grön CI. Gäller bara #1058. | – |
+| 2026-11-25, tid ej angiven | Frågeformulär, fråga "Steghöjning" (vem höjer ett projekt när grinden till steg 1 och 2 bara har inga_kill kvar): valt alternativ "Zeus höjer till Validering" | `zeus_steg_auto_max` blir 1 i migration 357. Zeus höjer själv bara Idé till Validering (loggat i `zeus_sjalvandring`, kan ångras med `zeus_sjalvandring_angra`). Validering till Bygge och uppåt blir en fråga i beslutskön, och steget höjs först efter Tobias ja och Höj steget. Rökprovets sandlåda får ett eget krav per steg, så att svepet varken höjer den eller frågar om den. | Drift-ja för 357 (BK-C), bundet till SQL-filens sha256 `41567b2a8e55ac88e1c01cf9601d8c7d64e02de3710d9c2137b924c4ad42eb45` och återställningens `3dc9fff5959689524e5f148fbf4bffcbed29984c24e1c376676baaaa17c1d20c`. |
+| 2026-11-25, tid ej angiven | Frågeformulär, fråga "Andra krav" (045:s nattliga stoppförslag och köpspärren om efterfrågebevis): valt alternativ "Stoppförslagen bort (Rekommenderas)" | `zeus_stoppforslag` (045) lägger inte längre förslagen "Efterfrågebevis saknas: X" eller "Stoppkriterium: ingen efterfrågan i X". Väntande sådana förslag blir inaktuella med orsak, och inget raderas. Köpspärren `zeus_kop_bevis_guard` behålls oförändrad: köp över `projekt.bevis_grans_sek` för ett projekt utan efterfrågebevis nekas som förut. | Samma drift-ja som ovan. |
+
+## 2026-11-24: fasgrinden utan efterfrågebevis och milstolpe (migration 357)
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 2026-11-24, tid ej angiven | "att den kräver efterfrågebevis tycker jag skall bort helt, det är jag som avgör det och inte zeus", "så den frågan/kravet skall aldrig ställas" | Migration 357 (`supabase/migrations/357_fasgrind_agaren_avgor.sql`) tar bort standardkravet `efterfragebevis` (steg 2, Validering till Bygge) ur fasgrinden för alla projekt. Grinden, steg upp (ägarens begäran, Zeus automatiska steg och svepet) och vakterna räknar inte efterfrågebevis och inte stoppkriteriet `ingen_efterfragan`. Med Tobias svar 2026-11-25 ovan lägger 045:s nattliga stoppförslag inte heller några förslag om efterfrågebevis, och väntande sådana förslag blir inaktuella. Kvar med avsikt, enligt samma svar: köpspärren `zeus_kop_bevis_guard`. Köp över `projekt.bevis_grans_sek` för ett projekt utan efterfrågebevis nekas där, och det är det enda stället där efterfrågebevis fortfarande krävs. Tabellen `zeus_efterfragebevis` och funktionen för att lägga in bevis finns kvar, så att Tobias kan lägga in bevis frivilligt. | Drift-ja för 357 (BK-C), bundet till SQL-filens och återställningens sha256 (se 2026-11-25). |
+| 2026-11-24, tid ej angiven | "ta bort" (svar på frågan om grindkravet "Ett aktivt initiativ med en milstolpe", steg 0 till 1) | Standardkravet `milstolpe_satt` (steg 1) tas bort på samma sätt, i samma migration 357. Initiativ och milstolpar finns kvar som frivilliga, och Tobias egna kill-kriterier gäller som förut (standardkravet `inga_kill`). Med svaret 2026-11-25 höjer Zeus själv Idé till Validering, och Bygge och uppåt kräver ägarens ja i beslutskön. | – |
+
 ## 2026-11-25: andras PR:er och grenar
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
