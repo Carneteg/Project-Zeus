@@ -1,5 +1,11 @@
 # Ägarbeslut
 
+## 2026-11-25: arbetsfördelaren och självständighetsmåttet (migration 364)
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 19:45 CET | "ja enig, kör på detta men glöm inte det andra du skall göra" | Bygg-ja för punkt 2 (en arbetsfördelare som håller platserna fyllda och gör ett omförsök med en annan modellfamilj när något fallerar) och punkt 4 (ett dagligt mått på självständighet i Kommandobryggan), i migration 364 och kortet överst på Hem. "Det andra" läses som uppföljningen till punkt 2: dispatchen 07:15 skapar inga nya [PROJEKT]-uppdrag så länge ingen exekverare kan ta dem (annars avbryts ett nytt uppdrag varje dygn). *Claudes tolkning, som Tobias kan ändra:* ett [PROJEKT]-uppdrag som ingen exekverare kan ta avbryts efter `fordelare.ko_max_min` (30 min) och blir ett ärende hos zeus, ett per projekt, i stället för en molnkörning (molnet tar bara arbetsytan zeus) eller en byggorder (kräver en godkänd plan); familjebytet gäller utredningar, eftersom byggordrar redan byter familj genom 199/203 och 339. Ja:t är inget drift-ja och inget mergebeslut. | Merge (C-listan: migrationen, `sites-admin/`, `contracts/`) och drift-ja för 364 bundet till SQL-filens sha256, efter 363. |
+
 ## 2026-11-25: 357 och 353, nya drift-ja efter rättningar
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |

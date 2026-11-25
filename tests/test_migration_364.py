@@ -1,0 +1,231 @@
+"""364: arbetsfördelaren och självständighetsmåttet (Tobias 2026-11-25 cirka 19:45 CET: "ja enig, kör på detta men glöm
+inte det andra du skall göra"). Statiska prov av migrationen, återställningen, kedjan, listorna, driftordningen,
+reservationen och ägarbeslutet; databasprovet är tests/db/arbetsfordelare_364.sh och klientprovet
+sites-admin/test-v3-sjalvstandighet.cjs.
+
+Läget i drift: [PROJEKT]-uppdraget 5f5f21d6 (firecrawl, arbetsytan projekt) har legat i kö sedan 2026-11-24, eftersom
+molnet bara tar arbetsytan zeus och datorarbetaren är avstängd. 364 avbryter sådana uppdrag och gör dem till ett ärende
+hos zeus, planerar projekt när byggplatser är lediga, byter modellfamilj när en utredning fallerar på modellen och gör
+uppdrag som ligger för länge i kö till ärenden. Vyn zeus_sjalvstandighet_dygn är dygnets mått i Kommandobryggan."""
+import hashlib
+import json
+import re
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+from scripts import zeus_drift_godkand as z  # noqa: E402
+import drift_klassa as klassa  # noqa: E402
+import isolerat_prov as ip  # noqa: E402
+
+MIG_NAMN = "364_arbetsfordelare.sql"
+MIG = (ROOT / "supabase/migrations" / MIG_NAMN).read_text(encoding="utf-8")
+ATER = (ROOT / "supabase/rollback" / MIG_NAMN).read_text(encoding="utf-8")
+M212 = (ROOT / "supabase/migrations/212_parallelbygge_budget.sql").read_text(encoding="utf-8")
+M081 = (ROOT / "supabase/migrations/081_projektbygge.sql").read_text(encoding="utf-8")
+KEDJA = (ROOT / "tests/db/selftest.sh").read_text(encoding="utf-8")
+PROV = (ROOT / "tests/db/arbetsfordelare_364.sh").read_text(encoding="utf-8")
+KLIENT = (ROOT / "sites-admin/v3/src/js/40a-hem-sjalvstandighet.js").read_text(encoding="utf-8")
+HEM = (ROOT / "sites-admin/v3/src/js/40-hem.js").read_text(encoding="utf-8")
+
+# md5 av pg_get_functiondef i en PG16-kedja i driftens ordning (scripts/isolerat_prov.bas_ordning); driften är inte läst.
+FORE = {"zeus_parallelbygge_fyll": "527cc0141c0af82cf6be7e3e28740aaf"}
+EFTER = {"zeus_parallelbygge_fyll": "ed529829fce0d932640d8c7bab41cf57"}
+OFORANDRADE = {"zeus_projekt_dispatch": "20ae529d987c69022ca80652abd2b48f",
+               "zeus_uppdrag_forsok_guard": "94fa7c6c5fd7c0236852f7f984c54a2c"}
+NYA = ("zeus_projekt_exekverare_finns_364", "zeus_fordelare_modellfel_364", "zeus_fordelare_lediga_364",
+       "zeus_fordelare_projekt_364", "zeus_fordelare_planera_364", "zeus_fordelare_ko_364", "zeus_fordelare_svep_364",
+       "zeus_uppdrag_familj_364", "zeus_selftest_arbetsfordelare_364")
+KOMMANDO = "select zeus_projekt_dispatch() where zeus_projekt_exekverare_finns_364()"
+# 363 (kritisk planering, en annan gren) äger de här; 364 får bara anropa valj_modell.
+FORBJUDNA_363 = ("create or replace function public.zeus_utredning_valj_modell", "create or replace function zeus_utredning_valj_modell",
+                 "zeus_nasta_plan_lagg(", "zeus_byggplan_planeringsmal(", "worker_v1_2")
+
+
+def funktion(namn, text=MIG):
+    i = text.index("create or replace function public." + namn + "(")
+    return text[i:text.index("$$;", i) + 3]
+
+
+class Migration364(unittest.TestCase):
+    def test_kallkontroll_fore_allt(self):
+        forsta = MIG.index("do $kalla364$")
+        for s in ("insert into zeus_installningar", "create table", "create or replace function", "create trigger",
+                  "create or replace view", "cron.schedule("):
+            self.assertLess(forsta, MIG.index(s), s)
+        kalla = MIG[forsta:MIG.index("end $kalla364$;")]
+        for namn, md5 in list(FORE.items()) + [("zeus_uppdrag_forsok_guard", OFORANDRADE["zeus_uppdrag_forsok_guard"])]:
+            self.assertIn(md5, kalla, namn)
+        for namn, md5 in EFTER.items():
+            self.assertIn(md5, kalla, namn)
+        self.assertIn("okänd källa för % (md5 %); ingenting ändrat", kalla)
+        self.assertIn("cron-jobbet zeus-projekt-dispatch har inte 081:s schema och kommando", kalla)
+        self.assertIn("en annan trigger heter zeus_uppdrag_zz_familj_364", kalla)
+        for namn in NYA:
+            self.assertIn("'public." + namn + "(", kalla, namn)
+        # 363:s funktion kontrolleras bara på att den finns: 363 får ändra kroppen.
+        self.assertIn("to_regprocedure('public.zeus_utredning_valj_modell(jsonb)') is null", kalla)
+        self.assertNotIn("zeus_utredning_valj_modell(jsonb)', '", kalla)
+
+    def test_bara_fyllningen_ersatts(self):
+        ers = MIG[MIG.index("do $andra364$"):MIG.index("end $andra364$;")]
+        self.assertEqual(re.findall(r"\('public\.(\w+)\(\)', '[0-9a-f]{32}'", ers), ["zeus_parallelbygge_fyll"])
+        # Texten som ersätts finns exakt en gång i 212:s fyllning.
+        fyll = M212[M212.index("create or replace function zeus_parallelbygge_fyll()"):]
+        self.assertEqual(fyll.count("    n := n + 1;\n  end loop;\n  return n;"), 1)
+        self.assertIn("perform zeus_fordelare_svep_364();", ers)
+        self.assertIn("interval '9 minutes'", ers)
+        self.assertLess(ers.index("end loop;"), ers.index("perform zeus_fordelare_svep_364();"), "svepet efter begäransloopen (342)")
+        self.assertIn("exception when others then", ers)
+        self.assertNotIn("create or replace function zeus_projekt_dispatch", MIG)
+        self.assertNotIn("create or replace function public.zeus_projekt_dispatch", MIG)
+        for f in FORBJUDNA_363:
+            self.assertNotIn(f, MIG, f)
+        self.assertIn("zeus_utredning_valj_modell(v_inbl)", MIG)
+
+    def test_dispatchens_cronjobb(self):
+        self.assertIn("perform cron.schedule('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch()');", M081)
+        self.assertIn("perform cron.schedule('zeus-projekt-dispatch', '15 7 * * *',\n                          '%s');" % KOMMANDO, MIG)
+        self.assertIn("perform cron.schedule('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch()');", ATER)
+        self.assertEqual(MIG.count("to_regclass('cron.job') is not null"), 3)  # källkontrollen, ändringen och självtestet
+
+    def test_projektuppdrag_utan_exekverare(self):
+        f = funktion("zeus_fordelare_projekt_364")
+        self.assertIn("if zeus_projekt_exekverare_finns_364() then\n    return 0;", f)
+        for villkor in ("w.slug = 'projekt'", "a.status = 'pending'", "a.claimed_by is null", "a.goal like '[TEXTLÄGE] [PROJEKT]%'",
+                        "a.created_at < now() - make_interval(mins => v_min)", "not exists (select 1 from zeus_byggorder o where o.task_id = a.id)",
+                        "zeus_projekt_pausar(a.projekt_id)", "for update of a skip locked"):
+            self.assertIn(villkor, f)
+        self.assertIn("'ansvarig', 'zeus'", f)
+        self.assertIn("'signatur', 'fordelare364:projekt:'", f)
+        self.assertIn("set status = 'cancelled'", f)
+        self.assertIn("'hinder'", f)
+        e = funktion("zeus_projekt_exekverare_finns_364")
+        self.assertIn("w.enabled and w.name <> 'zeus-cloud'", e)
+
+    def test_planeringen_per_ledig_plats(self):
+        f = funktion("zeus_fordelare_planera_364")
+        self.assertIn("for i in 1..v_lediga loop", f)
+        self.assertIn("v := zeus_byggplan_planera();", f)
+        self.assertIn("exit when v is null;", f)
+        self.assertIn("bygge.max_parallel_globalt", funktion("zeus_fordelare_lediga_364"))
+
+    def test_familjebytet(self):
+        f = funktion("zeus_uppdrag_familj_364")
+        self.assertIn("select * into u from zeus_utredning where task_id = new.id and status = 'pagar';", f)
+        self.assertIn("if v_byten = 0 and not zeus_fordelare_modellfel_364(new.error) then", f)
+        self.assertIn("'signatur', 'fordelare364:familj:' || new.id", f)
+        self.assertIn("'ansvarig', 'claude'", f)
+        self.assertIn("insert into zeus_familjebyte_364", f)
+        # new ändras först efter felblocket, så att ett fel lämnar 042:s beslut orört.
+        self.assertLess(f.index("exception when others then"), f.index("new.status := 'pending';"))
+        self.assertIn("create trigger zeus_uppdrag_zz_familj_364 before update on public.agent_tasks", MIG)
+        self.assertGreater("zeus_uppdrag_zz_familj_364", "zeus_uppdrag_forsok_guard")
+        m = funktion("zeus_fordelare_modellfel_364")
+        self.assertIn("zeus_spärr|vaxel_spärr|budget_spärr", m)
+
+    def test_kon(self):
+        f = funktion("zeus_fordelare_ko_364")
+        for s in ("zeus_moln_hinder()", "zeus_moln_bygghinder()", "'fordelare364:ko:' || t.id", "fordelare.max_nya_per_svep",
+                  "zeus_arende_uppdatera(a.id, 'lost'", "case when t.projekt_id is not null then 'zeus' else 'claude' end"):
+            self.assertIn(s, f)
+        self.assertIn("('fordelare.ko_max_min', '30', '30', 'heltal', 5, 1440", MIG)
+
+    def test_vyn(self):
+        v = MIG[MIG.index("create or replace view public.zeus_sjalvstandighet_dygn"):MIG.index("grant select on public.zeus_sjalvstandighet_dygn to authenticated;")]
+        self.assertIn("with (security_invoker = true)", v)
+        self.assertIn("'Europe/Stockholm')::date - 13", v)
+        self.assertIn("revoke all on public.zeus_sjalvstandighet_dygn from public, anon, authenticated, service_role;", v)
+        kontrakt = json.loads((ROOT / "contracts/views/zeus_sjalvstandighet_dygn.row.schema.json").read_text(encoding="utf-8"))
+        sista = v[v.rindex("\nselect dag,"):]
+        for k in kontrakt["required"]:
+            self.assertRegex(sista, r"\b%s\b" % k)
+        self.assertIn("zeus_sjalvstandighet_dygn", json.loads((ROOT / "contracts/sites-access.json").read_text(encoding="utf-8"))["tables"])
+        # Ingen grant till API-rollerna på tabellerna; bara vyn för authenticated.
+        self.assertEqual(re.findall(r"grant select on public\.(\w+) to authenticated", MIG), ["zeus_sjalvstandighet_dygn"])
+
+    def test_sjalvtestet_och_rattigheter(self):
+        st = funktion("zeus_selftest_arbetsfordelare_364")
+        self.assertEqual(st.count("raise exception 'zeus_selftest_rollback';"), 7)
+        for namn in NYA:
+            self.assertIn("revoke all on function public.%s(" % namn, MIG)
+        self.assertNotRegex(MIG, r"grant execute on function public\.zeus_\w+_364")
+        r = klassa.klassa_text(MIG, MIG_NAMN)
+        self.assertEqual(r.klass, "BK-C")
+        self.assertEqual(z.transaktionskontroll(MIG), [])
+        self.assertEqual(z.transaktionskontroll(ATER), [])
+        self.assertEqual(z.sjalvtester(MIG), ["zeus_selftest_arbetsfordelare_364"])
+
+    def test_aterstallningen(self):
+        for namn, md5 in list(FORE.items()) + list(EFTER.items()):
+            self.assertIn(md5, ATER, namn)
+        self.assertLess(ATER.index("do $kalla364$"), ATER.index("do $aterstall364$"))
+        self.assertIn("har en okänd källa (md5 %). Ingenting ändrat.", ATER)
+        for s in ("drop trigger if exists zeus_uppdrag_zz_familj_364 on public.agent_tasks;", "drop view if exists public.zeus_sjalvstandighet_dygn;",
+                  "drop table if exists public.zeus_familjebyte_364;", "drop table if exists public.zeus_fordelare_logg;",
+                  "delete from zeus_installningar where nyckel in ('fordelare.pa', 'fordelare.ko_max_min', 'fordelare.max_nya_per_svep', 'fordelare.modellfel');"):
+            self.assertIn(s, ATER)
+        for namn in NYA:
+            self.assertIn("drop function if exists public.%s(" % namn, ATER)
+
+    def test_kedjan_och_listorna(self):
+        u = ip.SELFTEST_UPPSKJUTNA
+        self.assertEqual(u[-1], MIG_NAMN)
+        self.assertIn('if [ "$(basename "$f")" = "364_arbetsfordelare.sql" ]; then m364="$f"; continue; fi', KEDJA)
+        self.assertIn('elif ! sh "$DIR/arbetsfordelare_364.sh" "$DB"; then echo "prov 364 misslyckades" >&2; fail=1; fi', KEDJA)
+        self.assertTrue(KEDJA.endswith("\nexit $fail\n"))
+        self.assertFalse(MIG.startswith("-- körs efter:"))
+        bas = [f for f in ip.bas_ordning(str(ROOT), 364) if f]
+        self.assertIn("supabase/migrations/357_fasgrind_agaren_avgor.sql", bas)
+        self.assertIn("supabase/migrations/361_kodhandelser.sql", bas)
+        self.assertNotIn("supabase/migrations/" + MIG_NAMN, bas)
+        self.assertIn("ip.bas_ordning('.', 364)", PROV)
+
+    def test_dbprovet(self):
+        self.assertGreaterEqual(len(re.findall(r"^stopp ", PROV, re.M)), 6)
+        self.assertGreaterEqual(len(re.findall(r"^mutera ", PROV, re.M)), 15)
+        for t in ('test "$t" = " 8/8 8/8"', "r.funktion = 'zeus_selftest_arbetsfordelare_364'", "'pending|false|stubfamilj/stub-1|anthropic|1'",
+                  "'failed|true|claude/oppen'", "test \"$a\" = 'zeus|arbete|oppen|1'", "fel 'fyllningen svepte igen inom tio minuter'",
+                  "fel 'dispatchen skapade ett [PROJEKT]-uppdrag utan exekverare'", 'diff "$TMP/fore.sql" "$TMP/efter.sql"'):
+            self.assertIn(t, PROV)
+
+    def test_klienten(self):
+        self.assertIn("lasSlinga('sjalvstandighet',LASRYTM.BAKGRUND_MS,", KLIENT)
+        self.assertIn('@contract("views/zeus_sjalvstandighet_dygn.row.schema.json")', KLIENT)
+        self.assertIn("aktuellRutt.id==='hem'", KLIENT)
+        self.assertIn("h=hemSjalvKort()+'<div class=\"matrad\">'", HEM)
+        self.assertNotIn("lasSjalvstandighet(", HEM)
+        self.assertIn("node sites-admin/test-v3-sjalvstandighet.cjs", (ROOT / ".github/workflows/kontrakt.yml").read_text(encoding="utf-8"))
+
+    def test_status_reservation_och_agarbeslut(self):
+        status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
+        self.assertIn("364", status["ej_i_drift"])
+        self.assertNotIn("364", status["i_drift"])
+        text = status["driftordning"]["364"]
+        for ord_ in ("Kör efter 363", "Kräver 042, 081, 143, 212, 230, 252, 253, 261 och 341", "5f5f21d6", "tests/db/arbetsfordelare_364.sh",
+                     "supabase/rollback/364_arbetsfordelare.sql", "Advisors väntas bli 26/0/162/1 från 26/0/162/1", "(väntat 8/8)", KOMMANDO):
+            self.assertIn(ord_, text)
+        for d in list(FORE.values()) + list(EFTER.values()):
+            self.assertIn(d, text)
+        self.assertIn(hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest(), text)
+        self.assertIn(hashlib.sha256((ROOT / "supabase/rollback" / MIG_NAMN).read_bytes()).hexdigest(), text)
+        krav = z.forutsattningar("364", MIG, status)
+        self.assertIn("363", krav)
+        for nr in ("042", "081", "143", "212", "230", "252", "253", "261", "341"):
+            self.assertIn(nr, krav)
+            self.assertIn(nr, status["i_drift"])
+        ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))["migrationer"]
+        self.assertNotIn("364", ja, "inget drift-ja för 364 i den här ändringen")
+        res = json.loads((ROOT / "docs/zeus/RESERVATIONER.json").read_text(encoding="utf-8"))
+        rad = [m for m in res["migrationer"] if m["nummer"] == 364]
+        self.assertEqual(len(rad), 1)
+        self.assertEqual((rad[0]["agare"], rad[0]["gren"]), ("claude", "claude/zeus-arbetsfordelare-364"))
+        agar = (ROOT / "docs/zeus/AGARBESLUT.md").read_text(encoding="utf-8")
+        self.assertIn('| 19:45 CET | "ja enig, kör på detta men glöm inte det andra du skall göra" |', agar)
+
+
+if __name__ == "__main__":
+    unittest.main()

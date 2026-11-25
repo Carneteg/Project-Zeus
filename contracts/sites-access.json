@@ -208,7 +208,8 @@
     "zeus_mandat",
     "zeus_projektmandat_tillagg",
     "zeus_kodhandelser",
-    "zeus_kodhandelse_dygn"
+    "zeus_kodhandelse_dygn",
+    "zeus_sjalvstandighet_dygn"
   ],
   "forbidden": [
     "zeus_secrets",

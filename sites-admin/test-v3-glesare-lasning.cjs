@@ -91,7 +91,8 @@ const sek = (ms) => Math.round(ms / 1000);
 (async () => {
   // ---- 1. Anrop per öppen flik och 10 minuter, med de riktiga vyerna ----
   // N: den öppna vyn läses högst var 30:e sekund, alltså högst 20 gånger på 10 minuter, gånger det vyn läser per
-  // gång (Cockpit, den tyngsta, ~35 källor), plus notiskön i bakgrunden högst var 5:e minut (2 läsningar).
+  // gång (Cockpit, den tyngsta, ~35 källor), plus notiskön i bakgrunden högst var 5:e minut (2 läsningar). På Hem läses
+  // dessutom självständighetskortet (364, zeus_sjalvstandighet_dygn) i bakgrunden högst var 5:e minut (2 läsningar till).
   // För Cockpit blir det högst 20 × 35 + 2 = 702; taket N = 720 (72 per minut) lämnar lite plats för en källa till
   // men inte för en enda extra omläsning. Före ändringen läste samma flik 525 gånger per minut (var 4:e sekund).
   const N_COCKPIT = 720;
@@ -105,7 +106,10 @@ const sek = (ms) => Math.round(ms / 1000);
     await s.kor(10 * MIN);
     const n = s.anrop.length - fore;
     matt[rutt] = { perLasning: forsta, tioMin: n, perMin: n / 10 };
-    assert(n <= 20 * forsta + 2, rutt + ': högst 20 omläsningar och 2 bakgrundsläsningar på 10 min (' + n + ' anrop, ' + forsta + ' per läsning)');
+    const bakgrund = rutt === 'hem' ? 4 : 2;
+    assert(n <= 20 * forsta + bakgrund, rutt + ': högst 20 omläsningar och ' + bakgrund + ' bakgrundsläsningar på 10 min (' + n + ' anrop, ' + forsta + ' per läsning)');
+    const sjalv = s.anrop.filter((a) => a.k === 'from:zeus_sjalvstandighet_dygn').length;
+    assert(rutt === 'hem' ? sjalv >= 1 && sjalv <= 3 : sjalv === 0, rutt + ': självständighetskortet läses bara på Hem, högst var 5:e minut (' + sjalv + ')');
     if (rutt === 'cockpit') {
       assert(forsta * 20 + 2 <= N_COCKPIT, 'Cockpit läser ' + forsta + ' källor per gång; justera N om den växt');
       assert(n <= N_COCKPIT, 'Cockpit: högst ' + N_COCKPIT + ' anrop per 10 min, fick ' + n);
@@ -174,9 +178,10 @@ const sek = (ms) => Math.round(ms / 1000);
     s.db.lage = 'hang';
     await s.kor(5 * MIN);
     assert.equal(tider.length, 2, 'medan läsningen hänger startar ingen ny läsning av samma vy');
-    assert.equal(s.db.hangande.length, 1, 'exakt en begäran väntar');
+    // Vyn och självständighetskortet (364, egen bakgrundsslinga) är två olika källor: en hängande begäran var.
+    assert.equal(s.db.hangande.length, 2, 'exakt en begäran per källa väntar');
     s.db.lage = 'ok';
-    s.db.hangande.shift()({ status: 200, ok: true });
+    while (s.db.hangande.length) s.db.hangande.shift()({ status: 200, ok: true });
     await s.flush();
     const slapptes = s.nu();
     await s.kor(59000);
