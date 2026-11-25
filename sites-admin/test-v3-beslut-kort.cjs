@@ -113,3 +113,5 @@ assert(!ctx.detalj({...rad,id:U(997),kalla:'agarbeslut'}).includes('data-byggpla
 // 332 ingår i samma obligatoriska klientkontroll.
 require('./test-kort-baslinje-332.cjs');
 require('./test-v3-satt-malprofil.cjs');
+// CTA när baslinjen saknar underlag (Under huven → Projektfiler).
+require('./test-v3-ladda-upp-underlag.cjs');
