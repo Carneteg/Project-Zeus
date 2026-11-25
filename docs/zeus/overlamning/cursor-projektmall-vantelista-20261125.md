@@ -1,8 +1,9 @@
-ls docs/zeus/overlamning/*vantelist* 2>/dev/null
-git add docs/LESSONS.md
-# also staged merge files
-git add -u
-GIT_EDITOR=true git commit --no-edit -m "$(cat <<'EOF'
-K5: rematch main efter #1071/#1074
+# cursor-projektmall-vantelista-20261125
 
-Löser LESSONS-konflikt (behåll båda lektionerna).
+- Mål: K5 stödsida väntelista med samtycke, avregistrering och besöksräknare (låtsad adress)
+- Ägare / reserv: cursor / claude
+- Gren och sha: cursor/projektmall-vantelista-ac0d @ fa93ef8f, PR #1077
+- Gjort: Rematch main efter #1071/#1074; LESSONS-konflikt löst; npm test grönt
+- Nästa steg: Exact GODKÄNN + grön CI → Claude merge
+- Hinder: —
+- Senast uppdaterad: 2026-11-25 av cursor
