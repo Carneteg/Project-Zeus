@@ -171,7 +171,8 @@ jobs:
     # Kedjan tar 14–23 minuter; 25 gav ett avbrott mitt i proven på en långsam löpare (#755, 2026-11-12).
     # 2026-11-17: kedjan tar nu 28–36 minuter och #870 avbröts vid 40; höjt till 60 (Tobias ja) tills jobbet delas i två.
     # 2026-11-20: kedjan tar 38–52 minuter med 335, 339 och 340 (kvittot #918: 52); höjt till 90 (Tobias: "höj gränsen").
-    timeout-minutes: 90
+    # 2026-11-24: kedjan tar över 90 minuter med 352, 354 och 355 (#1047 avbröts vid 90 mitt i mutationsproven); höjt till 120.
+    timeout-minutes: 120
     services:
       postgres:
         image: postgres:16
