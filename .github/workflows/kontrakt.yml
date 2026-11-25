@@ -109,6 +109,7 @@ jobs:
           node sites-admin/test-v3-o9.cjs
           node sites-admin/test-v3-projektimport.cjs
           node sites-admin/test-v3-glesare-lasning.cjs
+          node sites-admin/test-v3-audit-cache.cjs
           node sites-admin/test-mandat-research.cjs
           node sites-admin/test-leveranssteg.cjs
           node sites-admin/test-idekostnad.cjs
