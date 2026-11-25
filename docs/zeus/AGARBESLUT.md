@@ -1,5 +1,11 @@
 # Ägarbeslut
 
+## 2026-11-25: fliken Väntar på dig
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 08:20 CET | "Ja väntar fliken" (svar på frågan om fliken; önskan i samma chatt: "jag önskar att i zeus så stod en flik där saker och ting väntar på beslut från mig, då glömmer jag itne det") | Byggja för en flik "Väntar på dig" i Kommandobryggan v3 (gren `claude/vantar-pa-dig`, uppdragsraden `vantar-pa-dig-20261125` i [`RESERVATIONER.json`](RESERVATIONER.json)): ett eget primärval i menyn med antal, som samlar det som väntar på Tobias ur befintliga källor (beslutskön, byggplaner i förslag, drift-ja, arbetsläget och ägarens ärenden), bara läsning och inga nya skrivvägar. Läst snävt: ja:t är byggmandat, inte merge-ja. `sites-admin/` är C-lista. | Merge av PR:en (C-listan), om han inte säger "NNN du mergar". |
+
 ## 2026-11-24: Cursors kö och Växelns planlås
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |

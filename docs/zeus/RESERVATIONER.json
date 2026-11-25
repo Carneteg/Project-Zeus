@@ -1093,6 +1093,16 @@
       "pr": 1041
     },
     {
+      "id": "vantar-pa-dig-20261125",
+      "vad": "Fliken Väntar på dig i Kommandobryggan v3 (Tobias 2026-11-25: \"Ja väntar fliken\"): antal överst och en rad per sak med vad, sedan när, vad Tobias gör och länk, ur beslutskön, byggplaner i förslag, drift-ja (zeus_pagar_nu), arbetsläget och ägarens ärenden. Bara läsning, inga nya skrivvägar, ingen migration, ingen token i sidan. PR:er på C-listan utanför arbetsläget visas som källa saknas.",
+      "kedjesteg": "R6 (det som kräver Tobias samlat på ett ställe)",
+      "byggare": "claude",
+      "granskare": "egen underagent (samma leverantör)",
+      "lage": "Byggd lokalt på grenen, ingen PR än. Skrivområde: nya sites-admin/v3/src/js/41c-vantar.js, sites-admin/v3/src/css/08-vantar.css och sites-admin/test-v3-vantar.cjs; registrering i sites-admin/v3/src/js/10-rutter.js (rutten och primärmenyn), sites-admin/v3/src/layout.html (stilen), sites-admin/v3/PARITET.json (raden global.vantar-pa-dig) och den byggda sites-admin/v3/index.html; proven sites-admin/test-v3-nav.cjs, sites-admin/test-v3-designskal.cjs, sites-admin/test-v3-beslut-kort.cjs (kör test-v3-vantar.cjs) och tests/test_forenklad_brygga.py; docs/zeus/AGARBESLUT.md och den här filen. Överlappar #1046 (Cursor) i 10-rutter.js, test-v3-nav.cjs och test-v3-designskal.cjs med små, skilda ändringar. C-lista (sites-admin/): Tobias mergar.",
+      "gren": "claude/vantar-pa-dig",
+      "pr": null
+    },
+    {
       "id": "byggplan-jsonblock-20261123",
       "vad": "Zeus egen byggplan nekas med 'svaret saknar ett JSON-block med planen' (agent_events byggplan_forslag_nekat 19/11). Enligt R3: tolka planen robust (kodstaket med eller utan språk, ren JSON), ge modellen exakt format i prompten och neka bara när innehållet är fel. Prov med de nekade svaren. Klart när ett nytt byggplanförslag sparas.",
       "kedjesteg": "K2/K4",

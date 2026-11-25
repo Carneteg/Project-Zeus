@@ -7,6 +7,7 @@ const RUTTER=[
  {id:'karta',niva:'global',etikett:'Zeus just nu',beskrivning:'Hur Zeus är byggt, vad som väntar på dig, vad som pågår och vad som kommer härnäst.'},
  {id:'cockpit',niva:'global',etikett:'Zeus',beskrivning:'Arbetet, besluten och projekten på ett ställe.'},
  {id:'beslut',niva:'global',etikett:'Beslutskö',beskrivning:'Alla beslut som väntar på dig, från projekten och från Zeus.'},
+ {id:'vantar',niva:'global',etikett:'Väntar på dig',beskrivning:'Allt som väntar på ditt beslut eller svar: vad, sedan när, vad du gör och var.'},
  {id:'ekonomi',niva:'global',etikett:'Ekonomi',beskrivning:'Kostnad, budget och netto, uppdelat på projekt och Zeus.'},
  {id:'arkiv',niva:'global',etikett:'Arkiv',beskrivning:'Avslagna idéer, stoppade projekt och avbrutet arbete.'},
  {id:'fraga',niva:'global',etikett:'Fråga Zeus',beskrivning:'Fråga med text eller röst.'},
@@ -49,10 +50,11 @@ function menyOmrade(r){
  return 'cockpit';
 }
 function ritaMeny(aktiv){
- const omrade=menyOmrade(aktiv);
- const lank=(id,namn,ikon,farg)=>'<a class="niva-'+RUTT[id].niva+' meny-val '+farg+(omrade===id?' aktiv-grupp':'')+'" href="#'+id+'"'+(aktiv.id===id?' aria-current="page"':'')+'><span class="meny-ikon" aria-hidden="true">'+ikon+'</span><span>'+namn+'</span>'+(id==='cockpit'?'<span class="antal num" id="beslutAntal" hidden></span>':'')+'</a>';
+ // Väntar på dig (Tobias 2026-11-25: "Ja väntar fliken") är ett eget område med sitt eget antal (41c-vantar.js).
+ const omrade=aktiv.id==='vantar'?'vantar':menyOmrade(aktiv);
+ const lank=(id,namn,ikon,farg)=>'<a class="niva-'+RUTT[id].niva+' meny-val '+farg+(omrade===id?' aktiv-grupp':'')+'" href="#'+id+'"'+(aktiv.id===id?' aria-current="page"':'')+'><span class="meny-ikon" aria-hidden="true">'+ikon+'</span><span>'+namn+'</span>'+(id==='cockpit'?'<span class="antal num" id="beslutAntal" hidden></span>':id==='vantar'&&typeof vantarAntalHtml==='function'?vantarAntalHtml():'')+'</a>';
  $('meny').innerHTML='<p class="meny-rubrik arbetsyta">Arbetsyta</p><div class="meny-primar">'
-  +lank('cockpit','Zeus','◎','violett')+lank('portfolj','Projekt','▦','gron')+lank('ekonomi','Ekonomi','↗','cyan')+lank('zeus/installningar','Inställningar','⚙','violett')+'</div>';
+  +lank('cockpit','Zeus','◎','violett')+lank('vantar','Väntar på dig','⚑','orange')+lank('portfolj','Projekt','▦','gron')+lank('ekonomi','Ekonomi','↗','cyan')+lank('zeus/installningar','Inställningar','⚙','violett')+'</div>';
  const sekundar=$('sekunderMeny');
  if(sekundar){
   let rader=[];

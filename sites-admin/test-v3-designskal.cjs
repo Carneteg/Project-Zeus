@@ -111,7 +111,8 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
   api.renderMenu(api.routes.find(r => r.id === 'cockpit'));
   const menu = element('meny').innerHTML;
   const primary = menu.slice(menu.indexOf('class="meny-primar"'));
-  assert.deepEqual(links(primary), ['#cockpit', '#portfolj', '#ekonomi', '#zeus/installningar'], 'four primary choices follow the November 12 reference');
+  // Tobias 2026-11-25 ("Ja väntar fliken"): Väntar på dig är ett eget primärval bredvid Zeus.
+  assert.deepEqual(links(primary), ['#cockpit', '#vantar', '#portfolj', '#ekonomi', '#zeus/installningar'], 'the November 12 primary choices plus Väntar på dig');
   assert(reachable.has('#zeus'), 'system entry remains reachable in its contextual navigation');
   assert.equal(element('sekunderMeny').hidden, true, 'cockpit is free from secondary navigation');
   api.renderMenu(api.routes.find(r => r.id === 'portfolj'));

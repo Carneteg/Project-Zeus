@@ -112,3 +112,6 @@ assert(!ctx.detalj({...rad,id:U(997),kalla:'agarbeslut'}).includes('data-byggpla
 
 // 332 ingår i samma obligatoriska klientkontroll.
 require('./test-kort-baslinje-332.cjs');
+
+// Väntar på dig (Tobias 2026-11-25) ingår i samma obligatoriska klientkontroll.
+require('./test-v3-vantar.cjs');

@@ -36,8 +36,13 @@ class ForenkladBryggaResor:
                 p, errors = self._sida(tema=theme)
                 p.goto('https://kommandobryggan.test/v3/')
                 p.wait_for_selector('#ckSkal')
-                self.assertEqual(p.locator('.meny-primar a').all_text_contents(), ['◎Zeus2', '▦Projekt', '↗Ekonomi', '⚙Inställningar'])
-                self.assertEqual(p.locator('.meny-primar a').evaluate_all("es=>es.map(e=>e.hash)"), ['#cockpit', '#portfolj', '#ekonomi', '#zeus/installningar'])
+                # Tobias 2026-11-25 ("Ja väntar fliken"): Väntar på dig står bredvid Zeus med sitt eget antal,
+                # som läses i bakgrunden (okänt '?', minst 'n+', annars n; dolt tills det lästs).
+                texter = p.locator('.meny-primar a').all_text_contents()
+                self.assertEqual(texter[0], '◎Zeus2')
+                self.assertRegex(texter[1], r'^⚑Väntar på dig(\d+\+?|\?)?$')
+                self.assertEqual(texter[2:], ['▦Projekt', '↗Ekonomi', '⚙Inställningar'])
+                self.assertEqual(p.locator('.meny-primar a').evaluate_all("es=>es.map(e=>e.hash)"), ['#cockpit', '#vantar', '#portfolj', '#ekonomi', '#zeus/installningar'])
                 p.click('.fk-mer [data-ck-nod="kp"]')
                 self.assertIn('Händelseloggen', p.locator('#ckLada h3').inner_text())
                 p.keyboard.press('Escape')
