@@ -621,6 +621,17 @@
     "evidence": "Tobias bekräftade i Codex-frågan 2026-11-08: ”Miljön är skapad med endast main och utan secrets”. Samtidigt: ”Ja, återställ och testa grenen” för test-267-readback-release, ctpxnbukfwuvicvzbkdr."
   },
   "ersatta_godkannanden": {
+    "356_2026_11_25_83a77a32": {
+      "tidigare_beslut": {
+        "datum": "2026-11-25",
+        "citat": "1049 Ja",
+        "kalla": "Tobias i Codex-chatten 2026-11-25. Svar på frågan om merge och drift-ja för PR #1049, bundet till SQL och återställningen nedan. Ordinarie granskning, CI och driftflöde gäller.",
+        "sql_sha256": "83a77a32efc0e4441688ec5a33bd4c63c40770c03f60746d7408f1fb9ba01bc0",
+        "rollback_sha256": "bc4443e5b878f4215bef9d4ad038b8c0fbf4b204c97ea51288758b78573d93d8",
+        "pr": 1049
+      },
+      "orsak": "Bunden till 83a77a32 (återställningen bc4443e5, gren-head 5ed8cde5), ersatt av ombyggnaden 2026-11-25 efter granskningens B1/M1/M2 (ny SQL d4659304383c0cbd12dcd331cad0bb2ee62818cecb5204127f3722a4d9bba045, återställningen f1ee386907ba3bf46bfe8eb97dbe47165094971f0c5bae9a9c23216edc5bae3a). Ja:t bevaras som historik för den gamla hashen och gäller inte nya bytes; nytt drift-ja krävs."
+    },
     "279": {
       "datum": "2026-11-10",
       "godkand": true,
