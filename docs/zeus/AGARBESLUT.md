@@ -1,5 +1,12 @@
 # Ägarbeslut
 
+## 2026-11-25: 358 (zeus_drift_dygn billig) och #1066
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 18:05 CET | "ja 358, du mergar samt för 1066" | Merge-ja: Claude mergar #1093 (358) och #1066 efter fristående GODKÄNN på exakt head och grön CI. Drift-ja lästes snävt (utan sha256) och bekräftades i frågeformuläret nedan. | – |
+| 18:10 CET | "ja 358 7712d656 (Rekommenderas)" (valt alternativ i Claudes frågeformulär, som nämnde villkoret B1: efter-md5 för vyn i PG17 är inte verifierad, och en avvikelse stoppar torrkörningen utan ändring) | Drift-ja för 358 bundet till SQL 7712d656… och återställningen 75d99ee5… i `supabase/migrations/DRIFT_JA.json`. Ändras filerna krävs nytt ja. | – |
+
 ## 2026-11-25: 357 och 353, nya drift-ja efter rättningar
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
@@ -39,6 +46,16 @@
 | 09:12 | "27 du mergar", "1065 du mergar" | Claude mergar Polymorphic #27 (gjort, be1346ac) och #1065 (361, C-listan) vid grön CI på granskad head. | – |
 | 09:12 | "1046, hur skulle det se ut?" följt av 09:25 "1046 med inbäddning" | Cursors #1046 får bädda in uppdragens synliga fält ur `RESERVATIONER.json` i Kommandobryggans sida (fliken Roadmap). Texten blir läsbar för den som laddar sidan; varje senare ändring i RESERVATIONER kräver ombyggd v3. | – |
 | 09:25 | "ja 356 d4659304, 1049 du mergar" | Drift-ja för 356 (nekad plan blir omförsök eller ärende), bundet till SQL sha256 d4659304… och återställningen f1ee3869… (DRIFT_JA.json). Ersätter "1049 Ja" (83a77a32). Claude mergar #1049 vid grön CI och driftsätter. | – |
+
+## 2026-11-25: Qodo bort helt
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 07:55 | "Ta även bort qodo helt från zeus" | Qodo är ingen part, testarbetare eller granskare i Zeus. Styrdokumenten (AGENTS.md, CLAUDE.md, SAMARBETE.md, MODELLROLLER) nämner inte Qodo som aktiv part, och (Claudes slutsats) inget Qodo-fynd eller Qodo-kontroll räknas i merge eller drift. Claudes slutsats av orden (inte Tobias ordagrant): parkerade #562 (`claude/qodo-nyckel`) byggs inte vidare och markeras obsolet i IDEKO; Tobias kan ändra det. Gamla protokoll, kvitton och migrationer står kvar som historik; kommentarer som "Qodo på #N" anger bara var ett äldre fynd kom ifrån. Läskontraktet och Kommandobryggan känner fortsatt igen nyckeltypen `qodo` som borttagen (303), bara för att dölja gamla rader. | – |
+| 07:57 | "qodo-appen är avinstallerad" | GitHub-appen Qodo (qodo-code-review) är avinstallerad för Carneteg av Tobias. Ingen Qodo-granskning kommer längre på PR:erna. | – |
+| 08:23 | "ta bort QODO_API_KEY också" | Hemligheten `QODO_API_KEY` (och variabeln `QODO_PILOT_ISOLERAD`) i GitHub-miljön `zeus-cloud` ska bort. Tobias tar bort den i GitHub. | – |
+| 08:27 | "qodo nyckeln är borttagen" | Tobias har tagit bort `QODO_API_KEY` ur GitHub. Ingen kod i Zeus läser den längre; kvarvarande omnämnanden är historik. | – |
+| 08:32 | "1066 du mergar" | Claude mergar #1066 efter fristående GODKÄNN på exakt head och grön CI. Gäller bara #1066. | – |
 
 ## 2026-11-24: fasgrinden utan efterfrågebevis och milstolpe (migration 357)
 

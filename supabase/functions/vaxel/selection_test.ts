@@ -1,6 +1,6 @@
 
 import assert from 'node:assert/strict';
-import {assess,rank,evidence,CAPABILITY_MAX_AGE_MS, PROVBANK_REASON, UNVERIFIED_REASON, UNACKNOWLEDGED_REASON, type Evidence, timestampMicros} from './selection.ts';
+import {assess,rank,evidence,CAPABILITY_MAX_AGE_MS, UNACKNOWLEDGED_HOLD_MS, PROVBANK_REASON, UNVERIFIED_REASON, UNACKNOWLEDGED_REASON, type Evidence, timestampMicros} from './selection.ts';
 const now=new Date('2026-11-09T12:00:00Z');
 const request={max_tokens:100,messages:[{role:'user',content:'test'}]};
 const route=(provider: string,ordning=1)=>({provider,model:'model',ordning});
@@ -122,4 +122,24 @@ Deno.test('Tobias 2026-11-13: an unverified model may work after verified ones; 
   // Other gates still stop an unverified model.
   assert.equal(assess(u,price(u),{history:[],active:0,blocker:'connection_unavailable'},request,'ws','skriva',now).eligible,false);
   assert.equal(assess(u,undefined,{history:[],active:0,blocker:null},request,'ws','skriva',now).eligible,false);
+});
+
+Deno.test('2026-11-25 kvittering: unacknowledged failure decays after HOLD; klar after failure still acknowledges',()=>{
+  const u=route('mistral');
+  // Within HOLD: still blocked (Tobias 2026-11-13).
+  const inom={...receipt(u),id:'f1',status:'fel',tokens_out:0,kostnad_sek:0,
+    created_at:new Date(now.getTime()-UNACKNOWLEDGED_HOLD_MS+60_000).toISOString()};
+  assert.equal(assess(u,price(u),{history:[inom],active:0,blocker:null},request,'ws','skriva',now).reason,UNACKNOWLEDGED_REASON);
+  // Past HOLD but inside CAPABILITY window: decays → unverified (no receipt) or eligible (older receipt).
+  const avklingat={...inom,id:'f2',created_at:new Date(now.getTime()-UNACKNOWLEDGED_HOLD_MS-60_000).toISOString()};
+  assert.equal(assess(u,price(u),{history:[avklingat],active:0,blocker:null},request,'ws','skriva',now).reason,UNVERIFIED_REASON);
+  assert.equal(assess(u,price(u),{history:[avklingat],active:0,blocker:null},request,'ws','skriva',now).eligible,true);
+  const aldreKvitto={...receipt(u),id:'k1',created_at:new Date(now.getTime()-UNACKNOWLEDGED_HOLD_MS-120_000).toISOString()};
+  assert.equal(assess(u,price(u),{history:[aldreKvitto,avklingat],active:0,blocker:null},request,'ws','skriva',now).reason,'eligible');
+  // Klar after failure still acknowledges immediately (kontrollprov / lyckad retry).
+  const felSen={...inom,id:'f3',created_at:new Date(now.getTime()-30_000).toISOString()};
+  const klarEfter={...receipt(u),id:'k2',created_at:new Date(now.getTime()-1_000).toISOString()};
+  assert.equal(assess(u,price(u),{history:[felSen,klarEfter],active:0,blocker:null},request,'ws','skriva',now).reason,'eligible');
+  // HOLD must be shorter than CAPABILITY so decay can happen inside the capability window.
+  assert.ok(UNACKNOWLEDGED_HOLD_MS<CAPABILITY_MAX_AGE_MS);
 });
