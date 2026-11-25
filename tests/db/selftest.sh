@@ -319,6 +319,7 @@ m349=""
 m350=""
 m352=""
 m353=""
+m355=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -422,6 +423,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # självtester, som bara finns i kastbara kopior; den prövas sist, på en egen driftlik bas i driftens ordning
   # (tests/db/routning_skriva_353.sh).
   if [ "$(basename "$f")" = "353_routning_skriva_fordelning.sql" ]; then m353="$f"; continue; fi
+  # 355 (självtesternas fixturer oberoende av driftens platstak) ersätter 044:s grind och 343:s självtest och körs i drift
+  # före 352; den prövas sist, på en egen driftlik bas i driftens ordning utan 352 (tests/db/sjalvtest_platstak_355.sh).
+  if [ "$(basename "$f")" = "355_sjalvtest_platstak.sql" ]; then m355="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2384,4 +2388,11 @@ elif ! sh "$DIR/underlag_ide_352.sh" "$DB"; then echo "prov 352 misslyckades" >&
 # i hela självtestkatalogen, mutationer, återställningen, återställningen igen och 353 igen (tests/db/routning_skriva_353.sh).
 if [ -z "$m353" ]; then echo "353 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/routning_skriva_353.sh" "$DB"; then echo "prov 353 misslyckades" >&2; fail=1; fi
+# 355: självtesternas fixturer oberoende av driftens platstak (rött i drift 2026-11-24: 7 av 8 platser upptagna, 350:s
+# självtest 2/5 och 352 stoppat av sin installationsvakt). På en egen driftlik bas i driftens ordning utan 352: driftens
+# fel med riktiga projekt, stopp vid okänd källa, torrkörningens mönster, 355 två gånger med självtestet 5/5 och 350 5/5,
+# riktiga projekt nekas fortfarande (också vid commit), 352 efter 355, mutationer, nattpasset, återställningen och 355
+# igen (tests/db/sjalvtest_platstak_355.sh).
+if [ -z "$m355" ]; then echo "355 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/sjalvtest_platstak_355.sh" "$DB"; then echo "prov 355 misslyckades" >&2; fail=1; fi
 exit $fail

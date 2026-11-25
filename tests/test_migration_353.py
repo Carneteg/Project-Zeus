@@ -171,7 +171,7 @@ class Migration353(unittest.TestCase):
 
     def test_ordningen_och_listorna(self):
         u = ip.SELFTEST_UPPSKJUTNA
-        self.assertEqual(u[-1], MIG_NAMN)
+        self.assertEqual(u[u.index(MIG_NAMN) - 1], "352_underlag_godkand_ide.sql")
         self.assertIn('if [ "$(basename "$f")" = "353_routning_skriva_fordelning.sql" ]; then m353="$f"; continue; fi', KEDJA)
         self.assertIn('elif ! sh "$DIR/routning_skriva_353.sh" "$DB"; then echo "prov 353 misslyckades" >&2; fail=1; fi', KEDJA)
         self.assertLess(KEDJA.index('sh "$DIR/rokprov_baslinje_350.sh" "$DB"'), KEDJA.index('sh "$DIR/routning_skriva_353.sh" "$DB"'))
@@ -182,9 +182,11 @@ class Migration353(unittest.TestCase):
             listor = re.findall(r"[({]276, ?279,[0-9, ]*[)}]", t)
             self.assertTrue(listor, f)
             for lista in listor:
-                self.assertEqual(re.findall(r"\d{3}", lista)[-1], "353", (f, lista))
+                numren = re.findall(r"\d{3}", lista)
+                self.assertEqual(numren[numren.index("353") - 1], "352", (f, lista))
         bas = [f for f in ip.bas_ordning(str(ROOT), 999) if f]
-        self.assertEqual(bas[-1], "supabase/migrations/" + MIG_NAMN)
+        self.assertEqual(bas[bas.index("supabase/migrations/" + MIG_NAMN) - 1],
+                         "supabase/migrations/352_underlag_godkand_ide.sql")
         bas353 = [f for f in ip.bas_ordning(str(ROOT), 353) if f]
         self.assertIn("supabase/migrations/348_nattprov_fixturer_335_261.sql", bas353)
         self.assertNotIn("supabase/migrations/" + MIG_NAMN, bas353)

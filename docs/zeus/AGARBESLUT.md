@@ -1,5 +1,20 @@
 # Ägarbeslut
 
+## 2026-11-24: Cursors kö och Växelns planlås
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 21:20 | "Publicera växeln" (punkt 5 i svaret på Claudes lista, där punkt 5 var Växelns lås per planeringsuppdrag) | Publiceringsja för Växeln från main efter att planlåset (`vaxel-planlas-familj-20261124`) är granskat och mergat. Ja:t gäller den publiceringen, inget annat. | Merge av planlåset (C-listan), om han inte säger "NNN du mergar". |
+| 22:03 och 22:18 | "cursor verkar inte ha något att göra", "cursor inget att göra verkar det som" | Claude köar två Växeln-uppdrag till Cursor i `RESERVATIONER.json` (kanonen: minst två uppdrag i kö per part). | – |
+| 22:40 | "varken codex eller cursor säger sig ha en backlogg eller något nytt bygguppdrag, du måste sköta detta bättre så att de inte står och väntar på dig" | Claude för en kort kö per part i `docs/zeus/KO.md` (#1057), som parterna läser först. Kön fylls på efter varje merge. | – |
+
+## 2026-11-24: drift-ja för 355
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 15:20 | "ja 355, 20 du mergar" | Drift-ja för migration 355 (självtesternas fixturer oberoende av platstaket, 343 fall 9), bundet till SQL-filens sha256 `491d97bba8aa30168a88873aa58a2a5e25e7d0d1ab45000d8ea798fb89a2844f` och återställningens `0d8de9c987a4b94382746fc3f1231e7989da17a0b0c261b4378938275ebb9d89`, infört i `supabase/migrations/DRIFT_JA.json`. Merge-ja till Claude för Polymorphic #20 (eget repo), inte för #1048. | – |
+| 15:30 | "21 du mergar", "Billing löst", "1048 du mergar" | Merge-ja till Claude för Polymorphic #21 och för [#1048](https://github.com/Carneteg/Project-Zeus/pull/1048) (C-listan), efter GODKÄNN på exakt head och grön CI. Tobias höjde Actions-budgeten på kontot; Actions går igen från cirka 16:06 CET. | – |
+
 ## 2026-11-24: drift av 352
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
