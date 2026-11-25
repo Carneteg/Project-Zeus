@@ -7,6 +7,15 @@
 | 12:20 | "ja 353 3f6d995e, ja 357 2b0b0330" | 357: nytt drift-ja för den rättade källkontrollen (godtar vyernas ACL med och utan PG17:s MAINTAIN, m) sedan driften 11:48 stoppade i torrkörningen utan att något ändrades. Det gamla ja:t ("ja 357 41567b2a") flyttas till ersatta_godkannanden. 353: drift-ja för kontrollprovstaket 1,00 kr; förs in i 353:s PR (#1050). | Merge av rättnings-PR:en för 357 (C-listan), om inte "NNN du mergar". |
 | 12:05 | "ja 353 du mergar" | Merge-ja för #1050. Saknade sha256 och blev därför inget drift-ja. | – |
 
+## 2026-11-25: 353 och kontrollprovets tak
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 12:20 | "ja 353 3f6d995e, ja 357 2b0b0330" | Drift-ja för 353 bundet till SQL 3f6d995e… (återställningen f0a43ea5…), infört i DRIFT_JA; det gamla ja:t (fd21800b) flyttat till ersatta_godkannanden. 357-delen förs in i #1079. | – |
+| 12:05 | "ja 353 du mergar" | Merge-ja för #1050 (utan sha, därför inget drift-ja). | – |
+| 10:35 | "353, mimo skall få skriva och kontrollprov upp till 1 kr" | Migration 353 behåller MiMo (xiaomi_mimo/mimo-v2.6-pro) i klassen skriva som förut. 335:s kostnadstak för kontrollprov höjs från 0,05 kr till 1,00 kr i värsta fall per arbetsyta och rullande dygn (samma enhet som 335; antalet prov per dygn styrs som förut av `kvitto.startvag_335_per_dygn`, standard 2). Ingen annan familj läggs i skriva. Följd: claude-sonnet-5-5 (0,396 kr), som redan står i skriva, kan få ett kontrollprov när den saknar färskt kvitto och trafik. Värsta fall med dagens skrivvägar: 0,45 kr per dygn genom 335 med två prov (0,54 kr med sex), och högst cirka 1,07 kr per dygn med 273:s kvotomförsök. SQL- och återställningsfilen ändras, så drift-ja:t från 08:22 (Codex-chatten, "1050 Godkänt för merge och drift ja") gäller inte de nya filerna. | Nytt drift-ja för 353 bundet till de nya filernas sha256. |
+| 10:40 | "ja 353, 1050, du mergar" | Merge-ja för #1050: Claude mergar efter GODKÄNN på exakt head och grön CI. Ja:t saknar sha256 och kan därför inte bli en DRIFT_JA-post (drift-ja binds till filernas sha256); 353 driftsätts först på ett ja som nämner de nya filernas sha. | Drift-ja bundet till sha256 (t.ex. "ja 353 3f6d995e"). |
+
 ## 2026-11-25: steghöjningen och stoppförslagen efter fasgrinden (migration 357)
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
@@ -27,6 +36,17 @@
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
 | 08:20 CET | "Ja väntar fliken" (svar på frågan om fliken; önskan i samma chatt: "jag önskar att i zeus så stod en flik där saker och ting väntar på beslut från mig, då glömmer jag itne det") | Byggja för en flik "Väntar på dig" i Kommandobryggan v3 (gren `claude/vantar-pa-dig`, uppdragsraden `vantar-pa-dig-20261125` i [`RESERVATIONER.json`](RESERVATIONER.json)): ett eget primärval i menyn med antal, som samlar det som väntar på Tobias ur befintliga källor (beslutskön, byggplaner i förslag, drift-ja, arbetsläget och ägarens ärenden), bara läsning och inga nya skrivvägar. Läst snävt: ja:t är byggmandat, inte merge-ja. `sites-admin/` är C-lista. | Merge av PR:en (C-listan), om han inte säger "NNN du mergar". |
+| cirka 18:10 CET | "1068 du mergar (Rekommenderas)" (val i Claudes frågeformulär: vem mergar #1068, som ändrar behörighetskontraktet contracts/sites-access.json på C-listan) | Claude mergar #1068 efter fristående GODKÄNN på exakt head och grön CI. Gäller bara #1068. | – |
+
+## 2026-11-25: Qodo bort helt
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 07:55 | "Ta även bort qodo helt från zeus" | Qodo är ingen part, testarbetare eller granskare i Zeus. Styrdokumenten (AGENTS.md, CLAUDE.md, SAMARBETE.md, MODELLROLLER) nämner inte Qodo som aktiv part, och (Claudes slutsats) inget Qodo-fynd eller Qodo-kontroll räknas i merge eller drift. Claudes slutsats av orden (inte Tobias ordagrant): parkerade #562 (`claude/qodo-nyckel`) byggs inte vidare och markeras obsolet i IDEKO; Tobias kan ändra det. Gamla protokoll, kvitton och migrationer står kvar som historik; kommentarer som "Qodo på #N" anger bara var ett äldre fynd kom ifrån. Läskontraktet och Kommandobryggan känner fortsatt igen nyckeltypen `qodo` som borttagen (303), bara för att dölja gamla rader. | – |
+| 07:57 | "qodo-appen är avinstallerad" | GitHub-appen Qodo (qodo-code-review) är avinstallerad för Carneteg av Tobias. Ingen Qodo-granskning kommer längre på PR:erna. | – |
+| 08:23 | "ta bort QODO_API_KEY också" | Hemligheten `QODO_API_KEY` (och variabeln `QODO_PILOT_ISOLERAD`) i GitHub-miljön `zeus-cloud` ska bort. Tobias tar bort den i GitHub. | – |
+| 08:27 | "qodo nyckeln är borttagen" | Tobias har tagit bort `QODO_API_KEY` ur GitHub. Ingen kod i Zeus läser den längre; kvarvarande omnämnanden är historik. | – |
+| 08:32 | "1066 du mergar" | Claude mergar #1066 efter fristående GODKÄNN på exakt head och grön CI. Gäller bara #1066. | – |
 
 ## 2026-11-24: fasgrinden utan efterfrågebevis och milstolpe (migration 357)
 
