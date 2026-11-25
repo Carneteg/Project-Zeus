@@ -41,6 +41,7 @@ Zeus driver projekten. Assistenterna (Claude, Codex, Cursor) lagar Zeus när Zeu
 | 1.3 | En fil per post i stället för tre delade filer: `docs/zeus/uppdrag/<id>.json`, `docs/zeus/agarbeslut/<datum>-<namn>.md`, `supabase/migrations/drift_ja/<nr>.json`, `status/<nr>.json`. Samlade vyer byggs i CI | `scripts/reservationer.py`, `scripts/zeus_drift_godkand.py`, proven som läser filerna | Claude |
 | 1.4 | Granskningen gäller PR:ens egen diff (patch-id), inte head. Merge-kö i GitHub. Kvittot committas av driftflödet utan egen PR. Databasjobbet körs bara när `supabase/` eller `tests/db/` ändras, och hela kedjan körs varje natt | `.github/workflows/kontrakt.yml`, `zeus-drift-godkand.yml`, `scripts/ci_databas_behovs.py` | Claude, Codex granskar |
 | 1.5 | Ett beslutspaket per dygn till Tobias på fliken "Väntar på dig", i stället för frågor i chatten | `sites-admin/v3/src/js/41c-vantar.js` | Cursor |
+| 1.6 | Radering med säkerhetskopia först: mekanismen byggs i en egen PR. Tills den är mergad är radering av data BK-C | en ny migration med återställning och prov | Claude |
 
 Mål: Tobias får högst 3 frågor per vecka, alla om pengar, konton eller riktning.
 
@@ -105,7 +106,7 @@ Inga nya plattformsfunktioner utanför den här planen förrän Elpriskollen har
 Varje migration går som förut: prov i PG16, fristående granskning, grön CI, driftflödet och avläsning med DO och raise.
 
 ## Öppna punkter
-- **Taket för Zeus modellkostnad under piloten.** Tobias valde "2 500 kr per månad (Rekommenderas)". Det är en egen gräns för Zeus modellkostnad under piloten. Den ersätter inte det gemensamma månadstaket `budget.manadstak_totalt_sek`, som är 5 000 kr i drift. Gränsen finns inte i databasen i dag. Hur den införs (en ny inställning, ett larm eller en spärr) bestäms i en egen PR, och ändringen av budgettak är Tobias beslut enligt `docs/zeus/AUTONOMI.md`. Ingen inställning ändras av den här planen.
+- **Taket för Zeus modellkostnad under piloten.** Tobias valde "2 500 kr per månad (Rekommenderas)". Det är en egen gräns för Zeus modellkostnad under piloten. Den ersätter inte det gemensamma månadstaket `budget.manadstak_totalt_sek`, som är 5 000 kr i drift. Gränsen finns inte i databasen i dag. Gränsen införs i 363 eller i en egen liten migration som varnar när 80 % av gränsen är förbrukad. Ändringen av budgettak är Tobias beslut enligt `docs/zeus/AUTONOMI.md`. Ingen inställning ändras av den här planen.
 
 ## Underlag
 Tobias, ordagrant: "läs igenom chatten och problematiken med zeus, läs igenom github och uppdragsfilerna och du förstår att det skaver. Skapa en plan som gör att zeus klarar av att driva ända till ända uppdrag".

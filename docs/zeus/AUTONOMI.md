@@ -26,14 +26,19 @@ Zeus, och den part som driftsätter åt Zeus, får utan Tobias ja i det enskilda
 2. göra den första publiceringen av ett projekt;
 3. driftsätta en migration som har en återställning som CI har provat, även när driftflödets klassare inte
    godkänner migrationen som lågrisk;
-4. radera data, men bara efter en säkerhetskopia som gör raderingen möjlig att ångra.
+4. radera data, men bara efter en säkerhetskopia som gör raderingen möjlig att ångra;
+5. göra ändringar i Zeus själv som går att ångra: driftsätta Zeus egna migrationer med en återställning som CI har
+   provat, och publicera Växeln när den föregående versionen finns kvar att återställa till.
 
 *Claudes tolkning, som Tobias kan ändra: att radering kräver en säkerhetskopia först är Claudes läsning av "går att
 ångra inklusive radering av data". En radering utan säkerhetskopia går inte att ångra och omfattas därför inte av
 mandatet, utan är fortfarande BK-C.*
 
-Mandatet gäller projektens egna repon och projektens data. Det ändrar inte hur Zeus egen kod i det här repot mergas;
-där gäller "Merge som BK-A" och C-listan nedan.
+*Claudes läsning, som Tobias kan ändra (han mergar själv den här ändringen): Tobias valde bland alternativ där det
+första löd "Zeus mergar och driftsätter själv i projektens egna repon och allt i Zeus som går att återställa", och
+svarade "Allt som går att ångra inklusive radering av data och första publicering". Mandatet gäller därför både
+projektens repon och data och Zeus egna ändringar som går att ångra (punkt 5).* Merge av Zeus egen kod i det här repot
+följer fortfarande "Merge som BK-A" och C-listan nedan; filerna på C-listan mergar Tobias som förut.
 
 ### Villkor som alltid gäller
 
@@ -80,7 +85,9 @@ Den här ändringen ändrar ingen kod. Mekanismerna byggs i egna PR:er enligt pl
 - drift-ja per klass i driftflödet (planens åtgärd 1.2, `scripts/zeus_drift_godkand.py` och `docs/zeus/DRIFT.md`);
 - automerge i importerade repon (planens fas 3, `cloud/projektpr.py`);
 - publicering efter merge (planens fas 3, molnets leveranssteg);
-- radering med säkerhetskopia först (ännu ingen PR i planen).
+- publicering av Växeln med den föregående versionen sparad och återställningen provad. Tills den mekanismen finns
+  och den här ändringen är mergad kräver publicering av Växeln Tobias besked;
+- radering med säkerhetskopia först (planens åtgärd 1.6, egen PR). Tills den är mergad är radering BK-C.
 
 Mandatet börjar gälla för varje mekanism när den PR:en är mergad till main. Tills dess gäller de äldre styckena för
 just det beslutet.
