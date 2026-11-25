@@ -1326,7 +1326,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1036 rematch efter #1050. Exact+CI. Claude mergar (sites-admin). Cursor mergar inte.",
+      "lage": "PR #1036 rematch efter #1066. Exact+CI. Claude mergar (sites-admin). Cursor mergar inte.",
       "gren": "cursor/satt-malprofil-26e9",
       "pr": 1036
     },
