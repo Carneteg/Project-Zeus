@@ -1226,6 +1226,18 @@ När Tobias mergar C-lista-PR:er (#1008/#1014): uppdatera `RESERVATIONER.json` t
 
 `zeus_selftest_rokprov_343` sätter `t_ut` till dagens 04:31 UTC. Sandlådans `created_at` är `now()`. Mellan 00:00 och 00:20 UTC blir första natten samma dygn, så hälsoregeln vid `t_ut` säger att natten inte startade, och prov 9 väntar grönt. Ändra inte migration 343. Kör om jobbet när 343 appliceras efter 00:20 UTC.
 
+## 2026-11-24 — Kommandobryggan 1800 px: fyll, centrera inte
+
+Efter max-width 1800 på `.innehall` (flikar/#1046) fyller innehållet ytan efter sidomenyn på 1920 px (≈1700 px tillgängligt). Gamla `assertGreater(vanster, 0)` från 1020/1600-centrering blir röd. Behåll ≥1600/≤1800; kräv `vanster ≤ 1` (fullbredd), inte positiv centreringsmarginal.
+
+## 2026-11-25 — Tobias: stäng öppna PR, sedan #1046
+
+När Tobias säger stäng öppna PR och gå till en namngiven PR: stäng övriga via set_pr_status, parkera i IDEKO (gren + återstår), behåll den namngivna öppen, merge main + rebuild v3 innan ny Exact. Ägarorder går före KO.md-prioritering för det passet.
+
+## 2026-11-25 — #1046 med inbäddning; rematch efter #1047
+
+Tobias "1046 med inbäddning": Roadmap får behålla synliga uppdragsfält ur RESERVATIONER via `@reservationer()` (L8). Varje main-merge som rör RESERVATIONER.json kräver `node sites-admin/build.mjs` innan push, annars faller `build --check` i klienttester/Kontrakt.
+
 ## 2026-11-25 — Växeln planlås: las_familjer, aldrig tyst fallback
 
 Planeringsuppdrag som ska gå till familjer med godtagna planer skickar `las_familjer` (provider-id-lista) i Växel-anropet. Fältet måste finnas i båda request-scheman och i `core.ts` TOP (additionalProperties: false). Filter efter `planRoutes`; tom behållen lista → 409 `ingen_modell` med tydlig text, aldrig fallback till andra familjer. Saknas fältet: oförändrat beteende. Schema är array-only — `null` avvisas (utelämna fältet). Filtrerade rutter får orsaken `utanför las_familjer` i assessment/skip en gång; tidig hoppade-push + skip ger annars dubbletter (unique inkluderar routes/toppRoutes).

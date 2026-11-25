@@ -317,7 +317,7 @@ class CockpitLive(unittest.TestCase):
         self.assertEqual(fel, [])
 
     def test_bred_skarm_som_mockupen(self):
-        """Centrerat innehåll med storlekstak, linjerad layout och verklig arbetsstatus."""
+        """Fullbreddsinnehåll upp till 1800 px, linjerad layout och verklig arbetsstatus."""
         p, fel = self._sida(viewport={"width": 1920, "height": 1080})
         layout = p.evaluate("""() => {
             const rect = s => { const r = document.querySelector(s).getBoundingClientRect();
@@ -327,11 +327,16 @@ class CockpitLive(unittest.TestCase):
                 hoger:document.documentElement.clientWidth-innehall.right,
                 delar:Object.fromEntries(['#ckSkal','#vyRubrik','.ck-overview','.ck-map-panel',
                     '.ck-hoger','.ck-work-grid'].map(s => [s,rect(s)]))}; }""")
-        self.assertAlmostEqual(layout['bredd'], 1600, delta=1,
-                               msg="innehållet använder högst 1600 px även när mer plats finns")
-        self.assertGreater(layout['vanster'], 0, "bredskärmen lämnar marginal utanför innehållet")
+        # Tobias 2026-11-24 flikar (överlämning §5): .innehall max-width 1800px; på 1920 px ≥1600 px.
+        # Sidomeny ~220 px → tillgänglig bredd < 1800, så innehållet fyller ytan (vanster≈0, ingen smal kolumn).
+        self.assertGreaterEqual(layout['bredd'], 1600 - 1,
+                               msg="innehållet använder minst 1600 px på bred skärm")
+        self.assertLessEqual(layout['bredd'], 1800 + 1,
+                               msg="innehållet tar högst 1800 px")
+        self.assertLessEqual(layout['vanster'], 1,
+                               msg="innehållet fyller ytan efter sidomenyn (ingen smal centrerad kolumn)")
         self.assertAlmostEqual(layout['vanster'], layout['hoger'], delta=1,
-                               msg="innehållet centreras i ytan som återstår efter sidomenyn")
+                               msg="inga ensidiga marginaler: fyller eller centrerar jämnt inom max-width")
         delar = layout['delar']
         for selector in ('#vyRubrik', '.ck-overview', '.ck-map-panel', '.ck-work-grid'):
             self.assertAlmostEqual(delar[selector]['left'], delar['#ckSkal']['left'], delta=1,
@@ -805,6 +810,10 @@ class CockpitLive(unittest.TestCase):
                 }""")
                 refresh = lambda: (p.clock.run_for(LAS_INTERVALL_MS), p.wait_for_timeout(200))
                 refresh()
+                # Zeus-väntan är hopfälld (Tobias 2026-11-24); fäll ut innan kortet läses.
+                vantar = p.locator('details.ck-atgard-vantar')
+                if vantar.count() and not vantar.first.evaluate('e => e.open'):
+                    vantar.first.locator('> summary').click()
                 card = p.locator('#ck-atgard-pr-666')
                 self.assertIn('Blockerad av granskning', card.locator('summary').inner_text())
                 self.assertEqual(card.locator('a.bk-knapp').count(), 0)

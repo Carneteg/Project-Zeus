@@ -176,7 +176,11 @@ async function pimImportera(val,r){
  pimMeddela({typ:'svar',svar});
  toast(svar.ny?'Projektet är importerat.':'Repot var redan importerat.');
  // Det nya projektet syns i listan; formuläret och svaret står kvar öppna.
- if(svar.ny&&aktuellRutt?.id==='portfolj')await vyPortfolj();
+ if(svar.ny&&aktuellRutt?.id==='portfolj'){
+  await vyPortfolj();
+  // M2: återlägg områdesflikar efter portföljomritning.
+  if(typeof ofAterlaggOmrade==='function')await ofAterlaggOmrade('portfolj');
+ }
  return svar.ny?'ny':'redan';
 }
 // DOM -> råvärden för formuläret.
