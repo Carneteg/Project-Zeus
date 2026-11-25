@@ -65,6 +65,57 @@ export function sharedJs(rel) {
   return read(join(SRC, rel));
 }
 
+// Roadmap-fliken (Tobias 2026-11-24): bara uppdragets synliga fält, ingen hemlighet.
+// Texten ska inte bära strängar ur Mingle/Aurefold-importfilerna (test-v3-projektimport.cjs).
+const RESERVATIONER_FIL = join(DIR, "..", "docs", "zeus", "RESERVATIONER.json");
+const RESERVATIONER_FALT = ["id", "vad", "byggare", "lage", "pr", "gren", "kedjesteg", "granskare", "reserv"];
+function reservationerForbjudna() {
+  const undantag = new Set(["README.md", "docs/"]);
+  try {
+    const kat = JSON.parse(contractJson("rpc/zeus_projekt_importera.args.schema.json"));
+    for (const x of kat?.properties?.p?.properties?.bkb_kategorier?.items?.enum || []) undantag.add(x);
+  } catch { /* kontrakt saknas i isolerad körning */ }
+  const forb = [];
+  for (const namn of ["mingle", "aurefold"]) {
+    try {
+      const f = JSON.parse(read(join(IMPORTER, `${namn}.import.json`)));
+      for (const s of f.skyddade_sokvagar || []) undantag.add(s);
+      for (const t of [f.mandat, ...(f.las_forst || []), ...(f.bkb_kategorier || [])].filter(Boolean)) {
+        if (!undantag.has(t)) forb.push(t);
+      }
+    } catch { /* importfil saknas */ }
+  }
+  return [...new Set(forb)].sort((a, b) => b.length - a.length);
+}
+// Namn på serverns miljövariabler / nyckelformer får aldrig nå built HTML
+// (test-v3-installningar.cjs m.fl.), även när de bara nämns i uppdragsprosa.
+const RESERVATIONER_NYCKELFORMER = [
+  "SUPABASE_SERVICE_ROLE_KEY",
+  "SERVICE_ROLE",
+  "service_role",
+  "sb_secret_",
+  "infrastruktur_env",
+];
+function scrubReservationerText(v, forb) {
+  if (typeof v !== "string") return v;
+  let s = v;
+  for (const t of forb) if (t && s.includes(t)) s = s.split(t).join("[fil]");
+  for (const t of RESERVATIONER_NYCKELFORMER) if (t && s.includes(t)) s = s.split(t).join("[env]");
+  return s;
+}
+export function reservationerPublic() {
+  const fil = JSON.parse(read(RESERVATIONER_FIL));
+  const forb = reservationerForbjudna();
+  const uppdrag = Array.isArray(fil.uppdrag)
+    ? fil.uppdrag.map((u) =>
+        Object.fromEntries(
+          RESERVATIONER_FALT.filter((k) => Object.hasOwn(u, k)).map((k) => [k, scrubReservationerText(u[k], forb)]),
+        ),
+      )
+    : [];
+  return JSON.stringify({ uppdrag }).replace(/</g, "\\u003c");
+}
+
 export function build(src = SRC) {
   const files = readdirSync(join(src, "js")).filter((f) => f.endsWith(".js")).sort();
   const js = files
@@ -72,7 +123,8 @@ export function build(src = SRC) {
     .join("")
     .replace(/^\/\/ @shared\("([^"]+)"\)$/gm, (_, rel) => sharedJs(rel))
     .replace(/@contract\("([^"]+)"\)/g, (_, rel) => contractJson(rel))
-    .replace(/@projektimport\("([^"]+)"\)/g, (_, namn) => projektImport(namn));
+    .replace(/@projektimport\("([^"]+)"\)/g, (_, namn) => projektImport(namn))
+    .replace(/@reservationer\(\)/g, () => reservationerPublic());
   let html = read(join(src, "layout.html"));
   html = html.replace(/\/\*@include css\/([\w.-]+\.css)\*\//g, (_, f) => read(join(src, "css", f)));
   if (!html.includes("/*@include js*/")) throw new Error("layout.html saknar /*@include js*/");

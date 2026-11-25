@@ -68,5 +68,5 @@ async function ekKostnaderHtml(){
 document.addEventListener('change',e=>{
  const m=e.target?.closest?.('[data-ek-manad]');if(!m)return;
  const v=String(m.value||'');if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(v))return;
- ekManad=v;vyEkonomi();
+ ekManad=v;Promise.resolve(vyEkonomi()).then(()=>{if(typeof ofAterlaggOmrade==='function')return ofAterlaggOmrade('ekonomi');});
 });
