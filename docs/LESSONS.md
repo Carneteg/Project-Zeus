@@ -1229,3 +1229,7 @@ När main och en `cursor/`-gren båda ändrat `docs/zeus/RESERVATIONER.json`: ta
 ## 2026-11-25 — Projektmall väntelista mot låtsad adress
 
 K5-mallen får väntelista med `data-url` på `https://example.invalid/...` tills Claude K5 (databas/RLS) är i drift. Skriptet ska använda `content-type: text/plain`, `credentials: "omit"` och aldrig nycklar/cookies. Prov ska fälla hemligheter och kräva samtyckestext + avregistreringslänk.
+
+## 2026-11-25 — Projektmall kontakt mot låtsad adress
+
+K7-mallen får kontaktformulär med `data-url` på `https://example.invalid/zeus-kontakt` tills Claude K7 är i drift. Samma mönster som väntelistan: `text/plain`, `credentials: "omit"`, validera fält före låtsad URL, inga nycklar. Stapla på väntelista-PR när båda rör `index.html`.

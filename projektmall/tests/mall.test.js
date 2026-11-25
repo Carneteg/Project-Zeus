@@ -78,6 +78,26 @@ test('zeus-vantelista.js skickar text/plain utan cookies eller nycklar', () => {
   assert.doesNotMatch(js, /document\.cookie|localStorage|sessionStorage/);
 });
 
+
+test('index.html har kontaktformulär med e-post och meddelande', () => {
+  const html = readFileSync(join(mall, 'index.html'), 'utf8');
+  assert.match(html, /id="kontakt"/);
+  assert.match(html, /name="meddelande"/);
+  assert.match(html, /type="email"/);
+  assert.match(html, /zeus-kontakt\.js/);
+  assert.match(html, /example\.invalid\/zeus-kontakt/);
+});
+
+test('zeus-kontakt.js skickar text/plain utan cookies eller nycklar', () => {
+  const js = readFileSync(join(mall, 'zeus-kontakt.js'), 'utf8');
+  assert.match(js, /content-type.*text\/plain/);
+  assert.match(js, /credentials:\s*"omit"/);
+  assert.match(js, /typ:\s*"kontakt"/);
+  assert.match(js, /E-post och meddelande krävs/);
+  assert.doesNotMatch(js, /service_role|SUPABASE_SERVICE|api[_-]?key|sk-[a-zA-Z0-9]/i);
+  assert.doesNotMatch(js, /document\.cookie|localStorage|sessionStorage/);
+});
+
 test('mallen med insatt slug ryms under MALL_MAX i cloud/provision.py', () => {
   // Läser bara MALL_MAX / template_files; ändrar inte provisioneringen.
   const out = execFileSync(
@@ -89,6 +109,7 @@ test('mallen med insatt slug ryms under MALL_MAX i cloud/provision.py', () => {
       + 'total = sum(len(t.encode()) for _, t in files)\n'
       + 'assert any(r == "zeus-besok.js" for r, _ in files)\n'
       + 'assert any(r == "zeus-vantelista.js" for r, _ in files)\n'
++ 'assert any(r == "zeus-kontakt.js" for r, _ in files)\n'
       + 'assert any("data-projekt=\\"elpriskollen\\"" in t for r, t in files if r == "index.html")\n'
       + 'print(MALL_MAX, total)\n'
       + 'assert total <= MALL_MAX, (total, MALL_MAX)\n',
