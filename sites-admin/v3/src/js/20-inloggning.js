@@ -1,6 +1,6 @@
 // ---------- v3: inloggning och åtkomst ----------
 // Samma Zeus-konto och samma kontroll som nuvarande sida: sessionen och is_admin. Ingen nyckel utöver den publika.
-let startGen=0,atkomstForsok=0;
+let startGen=0,atkomstForsok=0,inloggadId=null;
 async function inloggning(knapp,anrop,lyckat){
  const b=$(knapp);if(b.disabled)return;
  $('loggaIn').disabled=$('skickaLank').disabled=true;$('inloggningMeddelande').textContent='Ansluter…';
@@ -25,7 +25,7 @@ $('skickaLank').onclick=()=>{
 };
 $('loggaUt').onclick=async()=>{await sb.auth.signOut();location.reload();};
 function visaInloggning(meddelande){
- $('inloggning').hidden=false;$('app').hidden=true;$('loggaUt').hidden=true;
+ inloggadId=null;$('inloggning').hidden=false;$('app').hidden=true;$('loggaUt').hidden=true;
  if(meddelande)$('inloggningMeddelande').textContent=meddelande;
 }
 async function starta(){
@@ -45,7 +45,9 @@ async function starta(){
  atkomstForsok=0;
  if(atkomst.data!==true){visaInloggning('Kontot saknar administratörsåtkomst till Zeus.');return;}
  $('inloggning').hidden=true;$('app').hidden=false;$('loggaUt').hidden=false;$('losenord').value='';
- $('synk').textContent='Ansluten';
+ $('synk').textContent='Ansluten';inloggadId=session.user?.id||null;
  await visaRutt(location.hash);
 }
-sb.auth.onAuthStateChange((handelse)=>{if(handelse==='SIGNED_IN'||handelse==='SIGNED_OUT')starta();});
+// Inloggningsklienten säger SIGNED_IN varje gång en flik blir synlig igen, och skickar det vidare till alla öppna flikar.
+// Samma inloggade ägare startar därför inte om sidan (åtkomstkontroll och hela vyn); en ny eller annan inloggning gör det.
+sb.auth.onAuthStateChange((handelse,session)=>{if(handelse==='SIGNED_OUT'||handelse==='SIGNED_IN'&&(!inloggadId||session?.user?.id!==inloggadId))starta();});

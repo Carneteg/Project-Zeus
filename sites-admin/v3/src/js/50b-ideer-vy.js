@@ -1,6 +1,6 @@
 // ---------- v3: Idéer → ritning ----------
 // Allt ritas ur det som lästs (ideData, ideAux). Formulär ligger i <details> så att omritningen var
-// 20:e sekund väntar medan ägaren skriver; öppna fördjupningar står kvar när vyn ritas om.
+// 30:e sekund väntar medan ägaren skriver; öppna fördjupningar står kvar när vyn ritas om.
 let ideOppna=new Set();
 const ideOppen=k=>ideOppna.has(k)?' open':'';
 const ideKallaText=r=>r.kalla==='tobias'?'Din idé':r.kalla==='github'?'Från GitHub':'Från bevakningen';
@@ -225,4 +225,6 @@ function ideRita(){
  vy.innerHTML=ideToppHtml()+ideUnderlagHtml()+ideTrattHtml();
  const f=vy.querySelector?.('[data-ide-form="godkann"]'),r=f&&(ideRaderna()||[]).find(x=>x.ide_id===f.dataset.ideId);
  if(f&&r)ideSummering(f,r);
+ // M2: områdesflikar/skal försvinner när vyn ritas om — lägg tillbaka utan att vänta på nästa navigering.
+ if(typeof ofAterlaggOmrade==='function')void ofAterlaggOmrade('ideer');
 }

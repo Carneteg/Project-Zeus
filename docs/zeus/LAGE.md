@@ -728,6 +728,10 @@ inte anvisningen i migrationens huvud.
 
 ## Qodo borttagen ur repot — 2026-11-12
 
+> **Notering 2026-11-25:** Tobias: "Ta även bort qodo helt från zeus" och "qodo-appen är avinstallerad"
+> (`docs/zeus/AGARBESLUT.md`). Qodo är ingen part eller granskare längre; avsnittet nedan är historik.
+> Hemligheten `QODO_API_KEY` är borttagen ur GitHub av Tobias samma dag ("qodo nyckeln är borttagen").
+
 Tobias: "Qodo skall tas bort". Testpiloten är borta: `zeus-qodo-tester.yml`,
 `cloud/qodo_tester.py`, `cloud/qodo/` och deras prov, posterna i
 hemlighetsinventeringarna och i mergevaktens C-lista.

@@ -1,9 +1,8 @@
-# cursor-projektmall-vantelista-20261125
+ls docs/zeus/overlamning/*vantelist* 2>/dev/null
+git add docs/LESSONS.md
+# also staged merge files
+git add -u
+GIT_EDITOR=true git commit --no-edit -m "$(cat <<'EOF'
+K5: rematch main efter #1071/#1074
 
-- Mål: Stödsida med väntelista (e-post, samtycke, avregistrering) och befintlig besöksräknare i projektmallen, utan nycklar; låtsad adress tills Claude K5 kopplar databasen.
-- Ägare / reserv: cursor / claude
-- Gren och sha: cursor/projektmall-vantelista-ac0d @ c25aacb2, PR #1077
-- Gjort: index.html #stod; zeus-vantelista.js (fält före example.invalid); mall.test.js; npm test; PR #1077
-- Nästa steg: Exact GODKÄNN på tip + grön CI; Claude mergar
-- Hinder: inga för mallen; riktig endpoint väntar på Claude K5 + Tobias drift-ja (RLS)
-- Senast uppdaterad: 2026-11-25 11:42 CET av cursor
+Löser LESSONS-konflikt (behåll båda lektionerna).
