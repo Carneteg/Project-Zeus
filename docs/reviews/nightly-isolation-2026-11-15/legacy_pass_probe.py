@@ -89,7 +89,7 @@ def main():
             database='postgres')
         sql('create database zeus_selftest_legacy;', database='postgres')
         sql((ROOT / 'tests/db/supabase_stubs.sql').read_text())
-        deferred = (276, 279, 280, 281, 285, 287, 294, 295, 297, 299, 302, 303, 325, 326, 332, 333, 335, 336, 338, 339, 337, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 352, 356)
+        deferred = (276, 279, 280, 281, 285, 287, 294, 295, 297, 299, 302, 303, 325, 326, 332, 333, 335, 336, 338, 339, 337, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 352, 355, 356)
         later, pending, done = {}, [], set()
 
         def apply(path):
@@ -123,6 +123,10 @@ def main():
             if number == 352:
                 # 352 requires 350, which this probe never installs (see above). 352 changes the baseline material
                 # for idea projects without a repo, not the three legacy consumers measured here.
+                continue
+            if number == 355:
+                # 355 requires 343 and 350, which this probe never installs (see above). 355 only lets selftest
+                # fixtures past the project slot cap, not the three legacy consumers measured here.
                 continue
             if number == 356:
                 # 356 requires 343 (zeus_selftest_rokprov_343, zeus_rokprov_projekt), which this probe never installs (see

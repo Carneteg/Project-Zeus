@@ -29,11 +29,11 @@ PROV = (ROOT / "tests/db/plan_omforsok_356.sh").read_text(encoding="utf-8")
 FORE = {"zeus_nasta_plan_hinder": "ea1bf7abaa1b8ea57a1211035ed16bcb",
         "zeus_nasta_plan_lagg": "7fdfe365993568b83fbd5bbafe2b7b24",
         "zeus_byggplan_planera": "626f1276f522ade0b0145b2ef2ffba0a",
-        "zeus_selftest_rokprov_343": "5ec413aa9f52677357e84d5606492f06"}
+        "zeus_selftest_rokprov_343": "feaff9fae55f71932c5901f63e1e96ce"}
 EFTER = {"zeus_nasta_plan_hinder": "fd2e44124654014171ddd6420d9bba91",
          "zeus_nasta_plan_lagg": "9146c01989a2a2ff639d33c24a365c74",
          "zeus_byggplan_planera": "47d3e2a06f8d02decabfe9502c0cae4e",
-         "zeus_selftest_rokprov_343": "aceb44995611833371d3f1ce478cc626"}
+         "zeus_selftest_rokprov_343": "ae4c1b35d57fd295397fb9d9e65924b7"}
 NYA = ("zeus_plan_formatfel_356", "zeus_plan_omforsok_356", "zeus_plan_arende_356", "zeus_plan_misslyckad_356",
        "zeus_byggplan_nekad_356", "zeus_selftest_plan_omforsok_356")
 
@@ -236,7 +236,7 @@ class Migration356(unittest.TestCase):
         res = json.loads((ROOT / "docs/zeus/RESERVATIONER.json").read_text(encoding="utf-8"))
         rad = [m for m in res["migrationer"] if m["nummer"] == 356]
         self.assertEqual(len(rad), 1)
-        self.assertEqual((rad[0]["agare"], rad[0]["gren"], rad[0]["pr"]), ("claude", "claude/plan-omforsok-356", None))
+        self.assertEqual((rad[0]["agare"], rad[0]["gren"], rad[0]["pr"]), ("claude", "claude/plan-omforsok-356", 1049))
         self.assertIn(rad[0]["status"], ("reserverad", "oppen", "mergad", "i_drift"))
 
     def test_dbprovet(self):

@@ -39,8 +39,8 @@ ST='zeus_selftest_plan_omforsok_356()'
 ERSATTA="'zeus_nasta_plan_hinder(uuid)', 'zeus_nasta_plan_lagg(uuid,text)', 'zeus_byggplan_planera()', 'zeus_selftest_rokprov_343()'"
 NYA="'zeus_plan_formatfel_356(uuid)', 'zeus_plan_omforsok_356(uuid)', 'zeus_plan_arende_356(uuid,jsonb,uuid)',
      'zeus_plan_misslyckad_356(uuid,text)', 'zeus_byggplan_nekad_356()', '$ST'"
-FORE_K='ea1bf7abaa1b8ea57a1211035ed16bcb 7fdfe365993568b83fbd5bbafe2b7b24 626f1276f522ade0b0145b2ef2ffba0a 5ec413aa9f52677357e84d5606492f06'
-EFTER_K='fd2e44124654014171ddd6420d9bba91 9146c01989a2a2ff639d33c24a365c74 47d3e2a06f8d02decabfe9502c0cae4e aceb44995611833371d3f1ce478cc626'
+FORE_K='ea1bf7abaa1b8ea57a1211035ed16bcb 7fdfe365993568b83fbd5bbafe2b7b24 626f1276f522ade0b0145b2ef2ffba0a feaff9fae55f71932c5901f63e1e96ce'
+EFTER_K='fd2e44124654014171ddd6420d9bba91 9146c01989a2a2ff639d33c24a365c74 47d3e2a06f8d02decabfe9502c0cae4e ae4c1b35d57fd295397fb9d9e65924b7'
 kallor() { $Q -At -d "$1" -c "select string_agg(coalesce(md5(pg_get_functiondef(to_regprocedure(s))), 'saknas'), ' ' order by o)
   from unnest(array[$ERSATTA]) with ordinality u(s, o)"; }
 # Alla funktioner i public med källa och rättigheter (de fyra ersatta och de nya kontrolleras för sig nedan).

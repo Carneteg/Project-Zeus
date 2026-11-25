@@ -49,7 +49,7 @@
 --   zeus_nasta_plan_hinder(uuid)        ea1bf7abaa1b8ea57a1211035ed16bcb -> fd2e44124654014171ddd6420d9bba91
 --   zeus_nasta_plan_lagg(uuid,text)     7fdfe365993568b83fbd5bbafe2b7b24 -> 9146c01989a2a2ff639d33c24a365c74
 --   zeus_byggplan_planera()             626f1276f522ade0b0145b2ef2ffba0a -> 47d3e2a06f8d02decabfe9502c0cae4e
---   zeus_selftest_rokprov_343()         5ec413aa9f52677357e84d5606492f06 -> aceb44995611833371d3f1ce478cc626
+--   zeus_selftest_rokprov_343()         feaff9fae55f71932c5901f63e1e96ce -> ae4c1b35d57fd295397fb9d9e65924b7
 -- Nya (md5 i kontrollen nedan): zeus_plan_formatfel_356(uuid), zeus_plan_omforsok_356(uuid),
 -- zeus_plan_arende_356(uuid,jsonb,uuid), zeus_plan_misslyckad_356(uuid,text), zeus_byggplan_nekad_356() och triggern
 -- zeus_zz_byggplan_nekad_356, zeus_selftest_plan_omforsok_356() (9 delar). Ingen ny tabell, inga nya rader i drift vid installationen.
@@ -81,7 +81,7 @@ begin
       ('public.zeus_nasta_plan_hinder(uuid)', 'ea1bf7abaa1b8ea57a1211035ed16bcb', 'fd2e44124654014171ddd6420d9bba91', true),
       ('public.zeus_nasta_plan_lagg(uuid,text)', '7fdfe365993568b83fbd5bbafe2b7b24', '9146c01989a2a2ff639d33c24a365c74', true),
       ('public.zeus_byggplan_planera()', '626f1276f522ade0b0145b2ef2ffba0a', '47d3e2a06f8d02decabfe9502c0cae4e', true),
-      ('public.zeus_selftest_rokprov_343()', '5ec413aa9f52677357e84d5606492f06', 'aceb44995611833371d3f1ce478cc626', false)) x(fn, fore, efter, secdef) loop
+      ('public.zeus_selftest_rokprov_343()', 'feaff9fae55f71932c5901f63e1e96ce', 'ae4c1b35d57fd295397fb9d9e65924b7', false)) x(fn, fore, efter, secdef) loop
     v := md5(pg_get_functiondef(to_regprocedure(r.fn)));
     if v is distinct from r.fore and v is distinct from r.efter then
       raise exception '356: okänd källa för % (md5 %). Ingenting ändrat.', r.fn, coalesce(v, 'saknas');
@@ -527,6 +527,7 @@ declare
   v_natt date := (now() at time zone 'UTC')::date;
   t_in timestamptz := zeus_rokprov_sluttid((now() at time zone 'UTC')::date) - interval '2 hours';
   t_ut timestamptz := zeus_rokprov_sluttid((now() at time zone 'UTC')::date) + interval '1 minute';
+  t_fore timestamptz;
   pid uuid;
   ide uuid;
   ws uuid := (select id from zeus_workspaces where slug = 'projekt');
@@ -1120,9 +1121,17 @@ begin
       perform set_config('zeus.halsa_prov_cron', '[]', true);
       update zeus_installningar set varde = '50' where nyckel = 'halsa.max_nya_per_svep';
       -- Före första natten (projektet skapades nyss): grönt. Två dygn senare utan rad: rött.
-      if exists (select 1 from zeus_halsa_fynd(t_ut) f where f.regel = 'rokprov' and f.lage = 'rott')
-         or not exists (select 1 from zeus_halsa_fynd(t_ut) f where f.regel = 'rokprov' and f.lage = 'ok' and f.signatur = 'halsa:rokprov') then
-        fel[9] := 'före första natten var regeln röd: ' || coalesce((select string_agg(f.detalj, ' | ') from zeus_halsa_fynd(t_ut) f where f.regel = 'rokprov'), 'ingen rad');
+      -- 355: "före första natten" räknas från fixturens första natt som hälsoregeln gör (den första starten 00:20 UTC
+      -- efter att projektet skapades), inte från klockan nu: skapad 00:00-00:20 UTC är dagens natt redan den första.
+      t_fore := zeus_rokprov_sluttid((select case when b.created_at <= ((b.created_at at time zone 'UTC')::date::timestamp
+                                                                      + interval '20 minutes') at time zone 'UTC'
+                                                  then (b.created_at at time zone 'UTC')::date
+                                                  else (b.created_at at time zone 'UTC')::date + 1 end
+                                        from board_projects b where b.id = pid)) - interval '1 minute';
+      if t_fore is null
+         or exists (select 1 from zeus_halsa_fynd(t_fore) f where f.regel = 'rokprov' and f.lage = 'rott')
+         or not exists (select 1 from zeus_halsa_fynd(t_fore) f where f.regel = 'rokprov' and f.lage = 'ok' and f.signatur = 'halsa:rokprov') then
+        fel[9] := 'före första natten var regeln röd: ' || coalesce((select string_agg(f.detalj, ' | ') from zeus_halsa_fynd(t_fore) f where f.regel = 'rokprov'), 'ingen rad');
       elsif (select string_agg(f.signatur, ',') from zeus_halsa_fynd(t_ut + interval '2 days') f where f.regel = 'rokprov' and f.lage = 'rott'
                 and f.detalj like 'Rökprovet för natten ' || (v_natt + 2) || ' startade inte%') is distinct from 'halsa:rokprov:natt' then
         fel[9] := 'en natt utan rad var inte röd: ' || coalesce((select string_agg(f.signatur || ' ' || f.detalj, ' | ') from zeus_halsa_fynd(t_ut + interval '2 days') f where f.regel = 'rokprov'), 'ingen rad');
@@ -1685,7 +1694,7 @@ begin
       ('public.zeus_nasta_plan_hinder(uuid)', 'fd2e44124654014171ddd6420d9bba91'),
       ('public.zeus_nasta_plan_lagg(uuid,text)', '9146c01989a2a2ff639d33c24a365c74'),
       ('public.zeus_byggplan_planera()', '47d3e2a06f8d02decabfe9502c0cae4e'),
-      ('public.zeus_selftest_rokprov_343()', 'aceb44995611833371d3f1ce478cc626'),
+      ('public.zeus_selftest_rokprov_343()', 'ae4c1b35d57fd295397fb9d9e65924b7'),
       ('public.zeus_plan_formatfel_356(uuid)', '0597fd89dfcf76e04550b84a147108d2'),
       ('public.zeus_plan_omforsok_356(uuid)', '975fe98559d0707167b5cf18a92db6ec'),
       ('public.zeus_plan_arende_356(uuid,jsonb,uuid)', '2a8761ea16284b65c492bd45c84a0b29'),
