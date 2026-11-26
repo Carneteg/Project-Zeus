@@ -324,6 +324,7 @@ m355=""
 m356=""
 m357=""
 m358=""
+m364=""
 m365=""
 m345=""
 fore304=""
@@ -446,6 +447,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 218:s vy och lägger ett självtest; den prövas sist, på en egen driftlik bas i driftens ordning med driftlika data och rader
   # på gränserna (tests/db/drift_dygn_358.sh).
   if [ "$(basename "$f")" = "358_drift_dygn_billig.sql" ]; then m358="$f"; continue; fi
+  # 364 (arbetsfördelaren och självständighetsmåttet) ersätter 212:s fyllning, ändrar 081:s cron-kommando och kräver
+  # 339-357 som i drift; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/arbetsfordelare_364.sh).
+  if [ "$(basename "$f")" = "364_arbetsfordelare.sql" ]; then m364="$f"; continue; fi
   # 365 (rökprovets inlämning binder PR och SHA; ett tekniskt granskningshinder stoppar ordern med ett ärende) skriver i
   # 343:s zeus_rokprov och prövar 339:s stoppvakt och 273:s kandidatgrind; 343 finns bara i kastbara kopior, så 365 prövas
   # sist, på en egen driftlik bas i driftens ordning (tests/db/rokprov_inlamning_365.sh).
@@ -2453,6 +2457,14 @@ elif ! sh "$DIR/drift_dygn_358.sh" "$DB"; then echo "prov 358 misslyckades" >&2;
 # (13 stängningar på 5 sekunder, push till en annan parts gren, reserven), mutationer av RLS, rättigheter och larmen,
 # nattpasset och återställningen, också med händelser kvar (tests/db/kodhandelser_361.sh).
 if ! sh "$DIR/kodhandelser_361.sh" "$DB"; then echo "prov 361 misslyckades" >&2; fail=1; fi
+# 364: arbetsfördelaren och självständighetsmåttet (Tobias 2026-11-25: "ja enig, kör på detta men glöm inte det andra du
+# skall göra"). På en egen driftlik bas i driftens ordning: källorna före 364, driftens läge (ett [PROJEKT]-uppdrag i
+# arbetsytan projekt ligger kvar i kö), stopp vid okänd källa och okänt cron-kommando, torrkörningens mönster, 364 två
+# gånger med självtestet 8/8 och inga nya röda, dispatchens cron-jobb med cron.job som i drift, det driftlika provet
+# (första svepet avbryter uppdraget och öppnar ärendet hos zeus, familjebytet och det andra misslyckandet), mutationer,
+# nattpasset, återställningen och 364 igen (tests/db/arbetsfordelare_364.sh).
+if [ -z "$m364" ]; then echo "364 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/arbetsfordelare_364.sh" "$DB"; then echo "prov 364 misslyckades" >&2; fail=1; fi
 # 365: rökprovets inlämning binder PR och SHA (Codex PR #1104: 273:s kandidatgrind kräver orderns SHA, som 249:s inlämning
 # inte sparade, så rökprovet stod i granskas utan granskare 23-26/11), och ett tekniskt granskningshinder stoppar ordern med
 # ett ärende hos codex utan underkänt bygge och utan rättning. På en egen driftlik bas i driftens ordning: driftens läge i
