@@ -17,12 +17,12 @@ begin
       ('public.zeus_byggplan_planeringsmal(uuid)', array['c6cdb782b7b3cb1fb257071a4a6baeed', '7d58d41e5f233302ccb7b3a6e96cdef2'], true, 's', '{postgres=X/postgres,service_role=X/postgres}'),
       ('public.zeus_byggdel_omplaneringsmal(uuid)', array['66d9e416aeffb3d9370e845ea5a758dd', '64cff4a4e6d8a8e122af5372e1476765'], true, 's', '{postgres=X/postgres}'),
       ('public.zeus_utredning_mal(zeus_arende,integer,integer)', array['748baafb8ea642d2a008f256e86d9b3b', 'b24725c284e773c21b70aae38fe04db3'], false, 's', '{postgres=X/postgres}'),
-      ('public.zeus_utredning_valj_modell(jsonb)', array['62c31541764604e236ce0aeefece3443', '40edda47aa8c62bde1ebf27d6b9f80d1'], true, 'v', '{postgres=X/postgres}'),
+      ('public.zeus_utredning_valj_modell(jsonb)', array['72cf3a6a6bf917c8dc274ca19e49615b', '40edda47aa8c62bde1ebf27d6b9f80d1'], true, 'v', '{postgres=X/postgres}'),
       ('public.zeus_byggplan_kalla_327(jsonb)', array['293098611e9dcbee8b59138dc074cb4c', '1f23e78aa56b73a3451fa2b8bef48c35'], false, 's', '{postgres=X/postgres}'),
       ('public.zeus_selftest_byggplan_repo_327()', array['460d0528e408f8035ca11a79e97c56d9', '66f3229e3e5dad575803c970a32ad208'], false, 'v', '{postgres=X/postgres}'),
       ('public.zeus_selftest_kallrepo_import_330()', array['a0e7c42dc732af613e8e132200460e73', '1834889a395aa0e3b6bd01e4c96f9983'], false, 'v', '{postgres=X/postgres}'),
       ('public.zeus_selftest_utredning_markering_340()', array['90be1717b4c4b778ddc99cdbfea26071', 'b48c5d01cbe761279658598699e8af09'], false, 'v', '{postgres=X/postgres}'),
-      ('public.zeus_selftest_kontrollprov_335()', array['e9908ab4f8861659a9cf0c2a43b31379', 'f2360777e7e864c24a3df4f3a4d88d5c'], true, 'v', '{postgres=X/postgres}')
+      ('public.zeus_selftest_kontrollprov_335()', array['93431a327e039e5f7fdf04781a5a7e76', 'f2360777e7e864c24a3df4f3a4d88d5c'], true, 'v', '{postgres=X/postgres}')
     ) as v(signatur, md5er, definer, vol, acl)
   loop
     if not exists (select 1 from pg_proc p

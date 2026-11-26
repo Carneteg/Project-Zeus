@@ -41,18 +41,20 @@ FORE = {"zeus_byggplan_planeringsmal": "7d58d41e5f233302ccb7b3a6e96cdef2",
 EFTER = {"zeus_byggplan_planeringsmal": "c6cdb782b7b3cb1fb257071a4a6baeed",
          "zeus_byggdel_omplaneringsmal": "66d9e416aeffb3d9370e845ea5a758dd",
          "zeus_utredning_mal": "748baafb8ea642d2a008f256e86d9b3b",
-         "zeus_utredning_valj_modell": "62c31541764604e236ce0aeefece3443",
+         "zeus_utredning_valj_modell": "72cf3a6a6bf917c8dc274ca19e49615b",
          "zeus_byggplan_kalla_327": "293098611e9dcbee8b59138dc074cb4c",
          "zeus_selftest_byggplan_repo_327": "460d0528e408f8035ca11a79e97c56d9",
          "zeus_selftest_kallrepo_import_330": "a0e7c42dc732af613e8e132200460e73",
          "zeus_selftest_utredning_markering_340": "90be1717b4c4b778ddc99cdbfea26071",
-         "zeus_selftest_kontrollprov_335": "e9908ab4f8861659a9cf0c2a43b31379"}
+         "zeus_selftest_kontrollprov_335": "93431a327e039e5f7fdf04781a5a7e76"}
 # Raderna som tas bort ur varje källa (allt annat i den är ordagrant kvar).
 BORTA = {
     "zeus_byggplan_planeringsmal": ["  return left('[TEXTLÄGE] [BYGGPLAN ' || p.id || '] '"],
     "zeus_byggdel_omplaneringsmal": ["  select left('[TEXTLÄGE] [OMPLANERA ' || pl.id || '] Planera om de delar i byggplanen för projektet \"' || p.name"],
     "zeus_utredning_mal": ["  select left('[TEXTLÄGE] [KLASS:skriva] [UTREDNING ' || a.id || '] Utred ett tekniskt ärende i Zeus (261), försök '"],
     "zeus_utredning_valj_modell": [
+        # B3: Opus är kandidat bara när den får gå först; villkoret står före 353:s felvillkor.
+        "     where not exists (select 1 from (select v.status,v.fel from zeus_vaxel_log v",
         "          and f.acceptance_probability>=first_value(f.acceptance_probability) over w as fordelning",
         "  select coalesce(jsonb_agg(to_jsonb(g) - 'avgorare' order by g.relaxed,not g.fordelning,",
         "    'excluded_families',to_jsonb(v_lev),'excluded_models',to_jsonb(v_mod),'fordelning','353'));"],
@@ -111,14 +113,31 @@ class Migration363(unittest.TestCase):
         self.assertIn("  select left('[TEXTLÄGE] [KLASS:skriva] [UTREDNING ' || a.id || '] [KRITISK] Utred ett tekniskt ärende i Zeus (261), försök '",
                       diff("zeus_utredning_mal")[1])
         nya = "\n".join(diff("zeus_utredning_valj_modell")[1])
-        for t in ("f.provider='anthropic' and f.model='claude-opus-5-5' and not f.relaxed",
-                  # B1: hela utredningens tak ska rymmas i det som återstår av dygnets tak.
-                  "coalesce(zeus_modell_prognos_sek(f.provider,f.model,'skriva')<=v_utr_tak and v_utr_tak<=v_kvar,false) as kritisk_forst",
+        for t in (# B1: hela utredningens tak ska rymmas i det som återstår av dygnets tak; L1: ett fel ger kvar 0.
+                  "  begin\n    v_kvar:=coalesce((zeus_kritisk_kvar('zeus')->>'kvar')::numeric,0);\n"
+                  "  exception when others then\n    v_kvar:=0;\n  end;\n"
+                  "  v_forst:=coalesce(zeus_modell_prognos_sek('anthropic','claude-opus-5-5','skriva')<=v_utr_tak and v_utr_tak<=v_kvar,false);",
+                  # B3: Opus är kandidat bara när den får gå först (och inte är inblandad).
+                  "     where (not(c.provider='anthropic' and c.model='claude-opus-5-5') or (v_forst and not c.relaxed))\n"
+                  "       and not exists (select 1 from (select v.status,v.fel from zeus_vaxel_log v",
+                  "        f.provider='anthropic' and f.model='claude-opus-5-5' as kritisk_forst",
                   "order by g.relaxed,not g.kritisk_forst,not g.fordelning,", "'kritisk','363'",
-                  # B1: ett val i taget under det gemensamma budgetlåset; L1: ett fel ger kvar 0.
-                  "  perform zeus_budget_globalt_lasa();\n  begin\n    v_kvar:=coalesce((zeus_kritisk_kvar('zeus')->>'kvar')::numeric,0);\n"
-                  "  exception when others then\n    v_kvar:=0;\n  end;"):
+                  # B2: bara när Opus skulle väljas ett eget lås som aldrig väntar, sedan kvar på nytt; ett upptaget lås
+                  # stoppar Opus.
+                  "  exit when v_varv=2 or not v_forst or chosen is null\n"
+                  "    or (chosen->>'provider')||'/'||(chosen->>'model') is distinct from 'anthropic/claude-opus-5-5';\n"
+                  "  -- Opus skulle väljas: låset (väntar aldrig), sedan kvar på nytt. Utan låset eller utan plats: ett varv till utan Opus.\n"
+                  "  v_las:=pg_try_advisory_xact_lock(hashtext('zeus_kritisk_utredning_363'));",
+                  "  v_forst:=v_las and v_utr_tak<=v_kvar;\n  exit when v_forst;\n  end loop;"):
             self.assertIn(t, nya)
+        # B2: valet tar inte budgetlåset (omvänd ordning mot molnets begäranslås, 342) och inget lås som någon väntar på.
+        valj = block(MIG, "zeus_utredning_valj_modell")
+        self.assertNotIn("zeus_budget_globalt_lasa", valj)
+        self.assertNotIn("pg_advisory_xact_lock(", valj)
+        # Ingen tar valets lås med väntan (bara pg_try_advisory_xact_lock), och spärren vid reservationen tar det inte.
+        self.assertNotRegex(MIG, r"(?<!try)_advisory_xact_lock(_shared)?\(hashtext\('+zeus_kritisk_utredning_363")
+        self.assertNotIn("zeus_kritisk_utredning_363", MIG[MIG.index("create or replace function zeus_vaxel_kritisk_tak_guard_363()"):
+                                                           MIG.index("create trigger zeus_vaxel_zzz_kritisk_tak_363")])
         # 333:s listor står kvar ordagrant (333:s självtest söker dem).
         for t in ("not in ('5fd4c8e9997537df45d8f2e9fa06b3f5', '1f23e78aa56b73a3451fa2b8bef48c35')  -- 333",):
             self.assertIn(t, block(MIG, "zeus_selftest_kallrepo_import_330"))
@@ -165,6 +184,9 @@ class Migration363(unittest.TestCase):
                   # B1: pågående utredningar låsta till Opus binder sitt tak minus det de har använt.
                   "where u.status = 'pagar' and u.leverantor = 'anthropic' and u.modell = 'claude-opus-5-5'",
                   "greatest(u.tak_sek - coalesce((select sum(x.kostnad_sek) from zeus_vaxel_log x",
+                  # L5: bundet drar av samma rader som använt räknar (Opus i skriva).
+                  "where x.task_id = u.task_id and x.klass = 'skriva'\n"
+                  "                                                           and x.provider = 'anthropic' and x.model = 'claude-opus-5-5'",
                   # L1: oläslig eller ogiltig inställning ger taket 0.
                   "    if v_tak is null or not (v_tak >= 0 and v_tak <= 100) then\n      v_tak := 0;\n    end if;\n"
                   "  exception when others then\n    v_tak := 0;\n  end;",
@@ -228,7 +250,10 @@ class Listor363(unittest.TestCase):
         for f in ("supabase/migrations/" + MIG_NAMN, "supabase/rollback/" + MIG_NAMN):
             self.assertIn(hashlib.sha256((ROOT / f).read_bytes()).hexdigest(), text)
         self.assertIn("Växelns kod ändras inte", text)
-        for t in ("Körs efter 353, 356 och 358", "zeus_vaxel_zzz_kritisk_tak_363", "14/14"):
+        for t in ("Körs efter 353, 356 och 358", "zeus_vaxel_zzz_kritisk_tak_363", "16/16",
+                  # B2, L4 och standardvärdena (granskningen av 87a9f9c7).
+                  "pg_try_advisory_xact_lock(hashtext('zeus_kritisk_utredning_363'))", "L4 i granskningen av 87a9f9c7",
+                  "Utredningar får Opus först när kritisk.kr_per_dygn är minst lika stort som utredning.tak_sek"):
             self.assertIn(t, text)
 
     def test_inget_drift_ja(self):

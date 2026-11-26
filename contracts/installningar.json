@@ -2671,7 +2671,7 @@
       "angra": true,
       "status": "migration 363",
       "sites": "att_bygga",
-      "anmarkning": "15 kr (0–100, 0 = av): så mycket får Opus i klassen skriva kosta per arbetsyta och Stockholmsdygn, kritisk eller inte (planering, omplanering och utredningar går dit, Tobias 2026-11-25), räknat ur zeus_vaxel_log, plus det pågående utredningar låsta till Opus kan använda. När taket är nått skickar arbetaren inte kritisk, utredningarna väljer inte Opus och en toppreservation för Opus nekas (Växeln tar nästa modell). En utredning väljer Opus bara när hela utredning.tak_sek ryms. En oläslig inställning ger 0. Inom det gemensamma månadstaket."
+      "anmarkning": "15 kr (0–100, 0 = av): så mycket får Opus i klassen skriva kosta per arbetsyta och Stockholmsdygn, kritisk eller inte (planering, omplanering och utredningar går dit, Tobias 2026-11-25), räknat ur zeus_vaxel_log, plus det pågående utredningar låsta till Opus kan använda. När taket är nått skickar arbetaren inte kritisk, utredningarna väljer inte Opus och en toppreservation för Opus nekas (Växeln tar nästa modell). En utredning väljer Opus bara när hela utredning.tak_sek ryms, alltså först när taket är minst lika stort som utredning.tak_sek: med standardvärdena 15 kr och 20 kr får utredningar aldrig Opus. En oläslig inställning ger 0. Inom det gemensamma månadstaket."
     },
     {
       "id": "halsa.fel_antal",
