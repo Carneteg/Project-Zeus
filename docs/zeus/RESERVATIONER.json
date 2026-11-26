@@ -1785,17 +1785,17 @@
     },
     {
       "id": "cursor-agarbeslut-drift-891-20261125",
-      "vad": "Protokollföra Tobias ja 2026-11-25: drift-ja 351/354/356/359/360 (+ RLS-väntelista när SQL finns), #891 aktivering, CODEOWNERS-godkänt. Bara AGARBESLUT/LESSONS/överlämning; Claude/Codex för in DRIFT_JA och kör drift.",
+      "vad": "Protokollföra Tobias ja 2026-11-25: drift-ja 351/354/356/359/360, RLS-väntelista utan att byggaren binder sha256, #891 aktivering, CODEOWNERS utan stående ja. Bara protokoll. Cursor skriver inte DRIFT_JA.json.",
       "kedjesteg": "undantag (ägarbeslut / protokoll)",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
       "reserv": "claude",
-      "lage": "PR #1095 tip 1941baa8. Exact GODKÄNN. Claude BK-A efter CI. Claude/Codex: DRIFT_JA 351/356/359/360.",
+      "lage": "PR #1095. Claudes GODKÄNN EFTER RÄTTNING på c3608147 är införd (RLS kräver Tobias bekräftad sha256; CODEOWNERS är inte stående ja; 356 redan i drift; citat med datum, tid och kanal). Main 42392966 och 356-kvittot 9178c67f är inne, v3 ombyggd. Exact ska läsas på tip efter pushen: raden kan inte lagra sin egen commit-sha. Claude mergar först efter GODKÄNN på den tippen och grön CI.",
       "gren": "cursor/agarbeslut-drift-891-ac0d",
       "pr": 1095,
       "status": "pågår",
       "skrivomrade": "docs/zeus/AGARBESLUT.md, docs/LESSONS.md, docs/zeus/overlamning/cursor-agarbeslut-drift-891-20261125.md, docs/zeus/RESERVATIONER.json (egen rad)",
-      "klart": "Tobias ord står i AGARBESLUT med sha256-bindning; Claude underrättad om DRIFT_JA/drift; #891-ja protokollfört.",
+      "klart": "Tobias ord står i AGARBESLUT med källa och sha256 för filer som fanns. RLS väntar på att Tobias sett sha256 och bekräftat den. 356 förs inte in i DRIFT_JA.json igen.",
       "kraver_tobias": "Nej för protokoll-PR (BK-A dokument). Drift och C-lista: Claude/Tobias."
     },
     {
@@ -1810,6 +1810,20 @@
       "kraver_tobias": "Ja för merge: docs/zeus/AUTONOMI.md och AGENTS.md står på C-listan.",
       "lage": "Byggd lokalt på grenen 2026-11-25, inte pushad och ingen PR. Återstår: fristående granskning på exakt slutversion, push, PR, grön CI och Tobias merge.",
       "gren": "claude/mandat-gar-att-angra",
+      "pr": null
+    },
+    {
+      "id": "kommandobryggan-vantar-bara-beslut-20261126",
+      "vad": "Fliken \"Väntar på dig\" i Kommandobryggan v3 visar bara riktiga beslut (Tobias 2026-11-26 cirka 06:00 CET: \"det är ju helt galet för många saker\"; regeln R4 i planen Zeus ända till ända, version 2, och AUTONOMI.md \"Ändring 2026-11-25\"). Överst \"Beslut för dig\": ägarfrågor utom procedurfrågor och spärrar som bara ägaren kan häva. Under, hopfällt, \"Zeus och assistenterna hanterar (n)\": tydligt tekniska ärenden, igenkända bara på serverns fasta text, aldrig på modellens fria text (den fasta falska nyckelfrågan i början, utredningens fasta slut \"ÅTGÄRD: AVFÄRDA ORSAK: RIKTNING\", orsaken teknisk, vänta eller kör_igen i prefixet \"Behöver ägaren (261, …)\", och vakter som molnkörning utan kvitto; stoppvaktens riktiga budget-, riktnings-, konto- och nyckelfrågor står kvar som beslut), \"Skyddad merge\"-frågor (bunt cockpit272:) och steg i arbetsläget vars \"väntar på\" är exakt \"Ditt ja att starta\". Klassningen är den rena funktionen vantarKlass; okänd källa blir ett beslut. Fliketiketten och den stora siffran räknar bara besluten, utan \"minst\"; en inaktuell synk av arbetsläget står som en dämpad rad i den hopfällda gruppen. En Skyddad merge-fråga vars PR enligt arbetsläget redan är mergad eller stängd visas inte. Inga nya läsningar och ingen SQL.",
+      "kedjesteg": "undantag (ägarens klagomål 2026-11-26; uppdraget låg i ärende #1097)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "skrivomrade": "sites-admin/v3/src/js/41c-vantar.js, sites-admin/v3/src/css/08-vantar.css, den byggda sites-admin/v3/index.html (node sites-admin/build.mjs), provet sites-admin/test-v3-vantar.cjs, docs/zeus/AGARBESLUT.md och den här filen.",
+      "klart": "node sites-admin/build.mjs --check och alla sites-admin/test-v3-*.cjs gröna; test-v3-vantar.cjs visar ägarens exempel med 15 poster som 3 beslut och 12 i den hopfällda gruppen; tests.test_contracts, tests.test_reservationer och tests.test_agarbeslut gröna.",
+      "beroenden": "Inga.",
+      "kraver_tobias": "Ja för merge: sites-admin/ står på C-listan.",
+      "lage": "Byggs",
+      "gren": "claude/vantar-bara-beslut",
       "pr": null
     }
   ]

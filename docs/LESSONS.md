@@ -2,12 +2,19 @@
 
 # Lessons ledger
 
+2026-11-26, protokoll #1095 (Claude GODKÄNN EFTER RÄTTNING på c3608147): ett
+"hashbundet" ja utan SQL-fil är inte drift-ja. RLS-väntelistan får ingen
+`DRIFT_JA.json`-post förrän Tobias har sett filens sha256 och själv bekräftat
+den; byggaren binder inte hashen. 356 låg redan i `DRIFT_JA.json` och i drift
+(#1102) — för inte in den igen. CODEOWNERS "Godkänt" är inte ett stående
+merge-ja. Skriv citatets källa (datum, tid, kanal) i raden. Saknar meddelandet
+klockslag: ange den verifierade tidsgränsen, hitta inte på en tid.
+
 2026-11-25, Tobias ja i Cursor-chatten (drift 351/354/356/359/360 + RLS-väntelista,
 #891 aktivering, CODEOWNERS): för in orden i `AGARBESLUT.md` med sha256-tabell;
-Cursor skriver inte `DRIFT_JA.json` själv (Claude/Codex + driftflöde). RLS-väntelista
-utan SQL får ja i protokollet men ingen DRIFT_JA-post förrän sha finns. #891 "Ja"
-aktiverar §7 punkt 1–2, inte blanka nycklar. CODEOWNERS "Godkänt" läses snävt
-(GODKÄNN+CI + behörig mergeare), inte Cursor-merge av C-listan.
+Cursor skriver inte `DRIFT_JA.json` själv (Claude/Codex + driftflöde). #891 "Ja"
+aktiverar §7 punkt 1–2, inte blanka nycklar. Ersatt 2026-11-26 för RLS-bindning,
+356 och CODEOWNERS (se raden ovan).
 
 2026-11-21, Växeln Responses (Cursor, steg 3a): OpenAI gpt-6.1-sol/astra/terra
 med verktyg går via /v1/responses (toOpenAIResponses), inte Chat Completions.
