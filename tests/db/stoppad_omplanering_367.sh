@@ -48,7 +48,7 @@ ST='zeus_selftest_stoppad_omplanering_367()'
 AGARE='{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}'
 ERSATTA="zeus_nasta_plan_hinder(uuid) zeus_stopp_svep_339() zeus_projektens_lage() zeus_projekt_puls() zeus_selftest_rokprov_343() zeus_selftest_platstak_355() zeus_selftest_projekt_lage_308()"
 FORE_K='fd2e44124654014171ddd6420d9bba91 6f7bec62551176b420f297e705cddefd 333cf82bb0f8f549c94e85c1e2d10f8e 2ac8f704cbe721bd93d85a3a86bfd267 ce5da0b530cbc392f9ceb99823399b22 c0a0a679ad7c2741b37df3f9d86e5741 1c476493d13fa93263fcea33fed70c90 f644178f27f9365aff9aa990f8c84773'
-EFTER_K='3d187ee74c1fbe2d0ff2c0ddff64fbd4 a51329f2bcb1bb39077c0ccdb8eeb012 d79a4ad3f8b41ad16434ff3592b1ce26 df998c2292aa652bd7303caa3f26f73e ed8133d894351b40f7158d5901c34c6f 41f8b58657f591bfeaa51bc21a1c08d0 13ded3d819fa3c46625731fa40478d79 f644178f27f9365aff9aa990f8c84773'
+EFTER_K='3d187ee74c1fbe2d0ff2c0ddff64fbd4 a51329f2bcb1bb39077c0ccdb8eeb012 d79a4ad3f8b41ad16434ff3592b1ce26 99a20fba73a2c61ecebab83da24ca98e ed8133d894351b40f7158d5901c34c6f 41f8b58657f591bfeaa51bc21a1c08d0 13ded3d819fa3c46625731fa40478d79 f644178f27f9365aff9aa990f8c84773'
 kallor() { $Q -At -d "$1" -c "select string_agg(coalesce(md5(pg_get_functiondef(to_regprocedure(s))), 'saknas'), ' ' order by o)
   from unnest(string_to_array('$ERSATTA zeus_stopp_hantera_339(uuid,boolean)', ' ')) with ordinality u(s, o)"; }
 # De ersatta och de nya funktionerna, med källa och rättigheter, sedan de som 367 anropar eller bygger på.
@@ -56,7 +56,7 @@ avtryck() { $Q -At -d "$1" -c "select string_agg(s || '=' || coalesce((select md
     || '|' || p.proowner::regrole::text || '|' || p.prosecdef || '|' || p.provolatile::text || '|' || coalesce(array_to_string(p.proconfig, ','), '')
     from pg_proc p where p.oid = to_regprocedure(s)), 'saknas'), chr(10) order by o)
   from unnest(string_to_array('$ERSATTA', ' ') || array[
-                    'zeus_stopp_omplanerbar_367(uuid)', 'zeus_stopp_omplanera_ordrar_367(uuid)', 'zeus_stopp_omplaneringsnot_367(uuid)',
+                    'zeus_stopp_rensa_367(text,integer)', 'zeus_stopp_omplanerbar_367(uuid)', 'zeus_stopp_omplanera_ordrar_367(uuid)', 'zeus_stopp_omplaneringsnot_367(uuid)',
                     'zeus_stopp_arende_367(uuid,text,text,text,jsonb)', 'zeus_stopp_omplanera_367(uuid)', 'zeus_stopp_omplanera_svep_367()',
                     'zeus_stopp_lage_367(uuid)', '$ST',
                     'zeus_stopp_hantera_339(uuid,boolean)', 'zeus_nasta_plan_lagg(uuid,text)', 'zeus_byggplan_planeringsmal(uuid)',
@@ -220,6 +220,14 @@ while read -r f; do
   fi
   mig "$DB" "$REPO/$f" || { tail -5 "$TMP/mig.err" >&2; fel "$f gick inte att köra i basen"; }
 done <"$TMP/ordning"
+# 367 kräver 363 (kritisk planering). Står 363 (och 365) inte i repot än tas filerna ur ZEUS_367_FORE (sökvägar i ordning).
+if [ "$($Q -At -d "$DB" -c "select to_regprocedure('zeus_selftest_kritisk_planering_363()') is null")" = t ]; then
+  for f in ${ZEUS_367_FORE:-}; do
+    mig "$DB" "$f" || { tail -5 "$TMP/mig.err" >&2; fel "$f (ZEUS_367_FORE) gick inte att köra i basen"; }
+  done
+fi
+test "$($Q -At -d "$DB" -c "select md5(pg_get_functiondef('zeus_byggplan_planeringsmal(uuid)'::regprocedure))")" = c6cdb782b7b3cb1fb257071a4a6baeed \
+  || fel 'basen saknar 363 (zeus_byggplan_planeringsmal har inte 363:s källa): 367 kräver 363; sätt ZEUS_367_FORE till 363:s fil tills den finns på main'
 test "$(kallor "$DB")" = "$FORE_K" || fel "källorna är inte de från före 367: $(kallor "$DB")"
 test "$($Q -At -d "$DB" -c "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'zeus\_%\_367'")" = 0 \
   || fel 'en 367-funktion finns redan'
@@ -264,6 +272,7 @@ stopp "$(ers 'zeus_selftest_rokprov_343()' "'Nattens rökprov'" "'Nattens prov'"
 stopp "$(ers 'zeus_selftest_platstak_355()' "'fore_inst'" "'fore_i'")" 'zeus_spärr: 367: okänd källa för public.zeus_selftest_platstak_355()'
 stopp "$(ers 'zeus_selftest_projekt_lage_308()' "'stoppad del gav '" "'en stoppad del gav '")" 'zeus_spärr: 367: okänd källa för public.zeus_selftest_projekt_lage_308()'
 stopp "$(ers 'zeus_stopp_hantera_339(uuid,boolean)' "'redan hanterat'" "'hanterat'")" 'zeus_spärr: 367: okänd källa för public.zeus_stopp_hantera_339(uuid,boolean)'
+stopp "$(ers 'zeus_byggplan_planeringsmal(uuid)' "'[KRITISK]'" "'[VIKTIG]'")" 'zeus_spärr: 367: okänd källa för public.zeus_byggplan_planeringsmal(uuid)'
 stopp "alter function zeus_stopp_svep_339() owner to service_role;" \
   'zeus_spärr: 367: oväntad ägare eller search_path för public.zeus_stopp_svep_339()'
 stopp "create function zeus_stopp_lage_367(p uuid) returns jsonb language sql as \$f\$ select '{}'::jsonb \$f\$;" \
@@ -290,14 +299,14 @@ EFTER=$(avtryck "$DB")
 test "$(kallor "$DB")" = "$EFTER_K" || fel "källorna efter 367: $(kallor "$DB")"
 inst "$DB" "$M367" '367 gick inte att installera en andra gång'
 test "$(avtryck "$DB")" = "$EFTER" || fel 'den andra installationen ändrade avtrycket'
-test "$(printf '%s\n' "$FORE" | sed -n '16,$p')" = "$(printf '%s\n' "$EFTER" | sed -n '16,$p')" || fel 'en funktion som 367 inte ersätter ändrades'
+test "$(printf '%s\n' "$FORE" | sed -n '17,$p')" = "$(printf '%s\n' "$EFTER" | sed -n '17,$p')" || fel 'en funktion som 367 inte ersätter ändrades'
 for i in 1 2 3 4 5 6 7; do
   test "$(printf '%s\n' "$FORE" | sed -n "${i}p" | cut -d'|' -f2-)" = "$(printf '%s\n' "$EFTER" | sed -n "${i}p" | cut -d'|' -f2-)" \
     || fel "rättigheterna ändrades: $(printf '%s\n' "$EFTER" | sed -n "${i}p")"
   test "$(printf '%s\n' "$FORE" | sed -n "${i}p" | cut -d'|' -f1)" != "$(printf '%s\n' "$EFTER" | sed -n "${i}p" | cut -d'|' -f1)" \
     || fel "en funktion som skulle ersättas är oförändrad: $(printf '%s\n' "$EFTER" | sed -n "${i}p")"
 done
-for i in 8 9 10 11 12 13 14 15; do
+for i in 8 9 10 11 12 13 14 15 16; do
   printf '%s\n' "$EFTER" | sed -n "${i}p" | cut -d'|' -f2-3 | grep -qx '{postgres=X/postgres}|postgres' \
     || fel "en ny funktion har fel ägare eller ACL: $(printf '%s\n' "$EFTER" | sed -n "${i}p")"
 done
@@ -324,6 +333,9 @@ test "$(poly "$LAGE")" = "$P0" || fel "installationen eller självtestet ändrad
 kopia "$LAGE" "${DB}_tekn"
 kopia "$LAGE" "${DB}_mutlage"
 kopia "$LAGE" "${DB}_ater"
+kopia "$LAGE" "${DB}_las"
+kopia "$LAGE" "${DB}_lasmut"
+kopia "$LAGE" "${DB}_eget"
 r=$($Q -At -d "$LAGE" <<'SQL'
 select set_config('prov.pid', (select id from board_projects where name = 'Polymorphic 367')::text, false);
 select 'fore|' || coalesce(zeus_stopp_omplanerbar_367(o.id), 'null') || '|' || coalesce(zeus_nasta_plan_hinder(o.project_id), 'null')
@@ -333,7 +345,9 @@ select 'ett|' || count(*) || '|' || string_agg(t.status, ',')
        || '|' || bool_and(t.goal like '%Omplanering (367): plan v5 är godkänd men låst, eftersom del 1 "Skelett med CI" är stoppad%'
                           and t.goal like '%4 försök, varav 3 underkända%' and t.goal like '%driftprov367-avfardat%' and t.goal like '%driftprov367-rod-ci%'
                           and t.goal like '%Utredningens slutsats (251): %driftprov367-utredning%' and t.goal like '%delas upp i mindre steg%'
-                          and strpos(t.goal, 'Omplanering (367)') < strpos(t.goal, E'\n\nRegler:') and t.goal like '%```json och ```%')
+                          and strpos(t.goal, 'Omplanering (367)') < strpos(t.goal, E'\n\nRegler:') and t.goal like '%```json och ```%'
+                          and t.goal like '[TEXTLÄGE] [BYGGPLAN %] [KLASS:skriva] [KRITISK] %' and t.goal like '%' || E'\nDATA BÖRJAR\n- Del 1 %' || E'\nDATA SLUTAR\n\nRegler:%')
+       || '|' || min(t.budget_sek)::numeric(10,2)
        || '|' || (select count(*) from agent_events e where e.event_type = 'stopp367_omplanering' and e.data ->> 'project_id' = current_setting('prov.pid'))
        || '|' || (select count(*) from agent_events e join agent_tasks x on x.id = e.task_id where e.event_type = 'byggplan_planering' and e.data ->> 'via' = 'stoppad_367'
                     and x.goal like '[TEXTLÄGE] [BYGGPLAN ' || current_setting('prov.pid') || ']%')
@@ -358,11 +372,11 @@ select 'st|' || string_agg(case when ok then '1' else '0' end, '' order by n) fr
 SQL
 )
 test "$(rad "$r" fore)" = 'fore|null|vantar: en plan väntar på ja eller byggs' || fel "före svepet: $(rad "$r" fore)"
-test "$(rad "$r" ett)" = 'ett|1|pending|true|1|1' || fel "första svepet lade inte exakt ett planeringsuppdrag med det som stoppade delen: $(rad "$r" ett)"
+test "$(rad "$r" ett)" = 'ett|1|pending|true|10.00|1|1' || fel "första svepet lade inte exakt ett planeringsuppdrag med det som stoppade delen: $(rad "$r" ett)"
 test "$(rad "$r" arende)" = 'arende|true|true|Inget för Claude att göra nu. Zeus följer planeringsuppdraget: förslaget går till ägaren i beslutskön, och ärendet stängs när den nya planen är godkänd (367).' \
   || fel "ärendet efter första svepet: $(rad "$r" arende)"
 test "$(rad "$r" lage)" = 'lage|bygg|zeus_arbetar|zeus|Zeus tar fram en ny plan|true' || fel "projektläget efter första svepet: $(rad "$r" lage)"
-test "$(rad "$r" puls)" = 'puls|star_still|Del 1 är stoppad efter 4 försök|Zeus tar fram en ny plan. Du godkänner den innan något byggs.' || fel "pulsen efter första svepet: $(rad "$r" puls)"
+test "$(rad "$r" puls)" = 'puls|arbetar|Zeus planerar om: del 1 är stoppad efter 4 försök|Zeus tar fram en ny plan. Du godkänner den innan något byggs.' || fel "pulsen efter första svepet: $(rad "$r" puls)"
 test "$(rad "$r" tva)" = 'tva|1|1|0|Delen har redan fått sitt omplaneringsuppdrag (367).' || fel "andra svepet: $(rad "$r" tva)"
 test "$(rad "$r" st)" = 'st|11111111' || fel "självtestet efter ett riktigt svep: $(rad "$r" st) $(roda_text "$LAGE")"
 test "$(poly "$LAGE")" = 'poly|1|0|oppen/claude/omplanering/planerar/1|underkand,underkand,underkand,stoppad|v4=ersatt,v5=godkand' || fel "Polymorphic efter svepen: $(poly "$LAGE")"
@@ -415,19 +429,49 @@ r=$($Q -At -d "${DB}_tekn" <<'SQL'
 select set_config('prov.pid', (select id from board_projects where name = 'Polymorphic 367')::text, false);
 alter table agent_tasks add constraint prov367_fel check (goal not like '[TEXTLÄGE] [BYGGPLAN %') not valid;
 select zeus_stoppvakt();
+select 'forsta|' || (select count(*) from agent_events e where e.event_type = 'stopp367_fel' and e.data ->> 'del' = 'lagg')
+       || '|' || (select a.underlag ->> 'typ' || '/' || coalesce(a.underlag -> 'omplanering_367' ->> 'fas', '-') from zeus_arende a where a.project_id = current_setting('prov.pid')::uuid and a.kalla = 'stoppad_del')
+       || '|' || coalesce(zeus_stopp_omplanerbar_367((select o.id from zeus_byggorder o where o.project_id = current_setting('prov.pid')::uuid and o.status = 'stoppad')), 'null');
+select zeus_stoppvakt();
+select zeus_stoppvakt();
 select zeus_stoppvakt();
 select 'tekn|' || (select count(*) from agent_tasks t where t.goal like '[TEXTLÄGE] [BYGGPLAN ' || current_setting('prov.pid') || ']%')
        || '|' || (select count(*) from agent_events e where e.event_type = 'stopp367_fel' and e.data ->> 'del' = 'lagg')
        || '|' || (select count(*) from zeus_agarbeslut q where q.project_id = current_setting('prov.pid')::uuid and q.status = 'vantar')
-       || '|' || (select a.status || '/' || a.ansvarig || '/' || (a.underlag ->> 'typ') || '/' || (a.underlag -> 'omplanering_367' ->> 'fas') || '/' || (a.beskrivning like '%planeringsuppdraget kunde inte läggas (tekniskt fel): %prov367_fel%')
+       || '|' || (select a.status || '/' || a.ansvarig || '/' || (a.underlag ->> 'typ') || '/' || (a.underlag -> 'omplanering_367' ->> 'fas') || '/' || (a.beskrivning like '%planeringsuppdraget kunde inte läggas två gånger i rad (tekniskt fel): %prov367_fel%')
                     from zeus_arende a where a.project_id = current_setting('prov.pid')::uuid and a.kalla = 'stoppad_del')
        || '|' || (select count(*) from agent_events e where e.event_type = 'stopp367_arende')
        || '|' || coalesce(current_setting('zeus.omplanering_367', true), '');
 SQL
 )
-test "$(rad "$r" tekn)" = 'tekn|0|1|0|oppen/claude/hinder/tekniskt_fel/true|1|' || fel "ett tekniskt fel när uppdraget läggs: $(rad "$r" tekn)"
+test "$(rad "$r" forsta)" = 'forsta|1|hinder/-|null' || fel "det första tekniska felet ska ge ett nytt försök, inget ärende: $(rad "$r" forsta)"
+test "$(rad "$r" tekn)" = 'tekn|0|2|0|oppen/claude/hinder/tekniskt_fel/true|1|' || fel "ett upprepat tekniskt fel när uppdraget läggs: $(rad "$r" tekn)"
 slang "${DB}_tekn"
-echo '367 OK: ett tekniskt fel när planeringsuppdraget läggs blir ett ärende hos claude en gång: inget uppdrag, ingen fråga, inget nytt försök'
+echo '367 OK: ett tekniskt fel när planeringsuppdraget läggs ger ett nytt försök vid nästa svep, och det andra felet blir ett ärende hos claude en gång: inget uppdrag, ingen fråga, inget tredje försök'
+# Två samtidiga svep: det rådgivande låset per projekt håller "ett uppdrag". Utan låset (muterat) blir det två.
+samtidigt() {  # $1 databas: två sessioner kör omplaneringens svep samtidigt; skriver antalet planeringsuppdrag för Polymorphic
+  psql -X -q -d "$1" -c "begin" -c "select zeus_stopp_omplanera_svep_367()" -c "select pg_sleep(3)" -c "commit" >/dev/null 2>&1 &
+  sam_pid=$!
+  sleep 1
+  psql -X -q -d "$1" -c "begin" -c "select zeus_stopp_omplanera_svep_367()" -c "commit" >/dev/null 2>&1
+  wait "$sam_pid"
+  $Q -At -d "$1" -c "select count(*) from agent_tasks t join board_projects b on t.goal like '[TEXTLÄGE] [BYGGPLAN ' || b.id || ']%' where b.name = 'Polymorphic 367'"
+}
+n=$(samtidigt "${DB}_las"); test "$n" = 1 || fel "två samtidiga svep lade $n planeringsuppdrag"
+$Q -d "${DB}_lasmut" -c "$(ers 'zeus_stopp_omplanera_367(uuid)' "'perform pg_advisory_xact_lock(367367, hashtext(o.project_id::text));'" "'null;'")" >/dev/null
+n=$(samtidigt "${DB}_lasmut"); test "$n" = 2 || fel "mutationen utan låset fångades inte av provet med två sessioner ($n uppdrag)"
+slang "${DB}_las"; slang "${DB}_lasmut"
+ANTAL_PROV=1
+echo '367 OK: två samtidiga svep lägger exakt ett planeringsuppdrag, och mutationen utan låset fångas (två uppdrag)'
+# Zeus har ett eget försök kvar (339): ingen omplanering. Hindret för försöket ersätts av en stubbe i en kopia.
+$Q -d "${DB}_eget" -c "create or replace function zeus_stopp_forsok_hinder_339(p_order uuid) returns text language sql stable security definer set search_path = public as \$f\$ select null::text \$f\$" >/dev/null
+eget() { $Q -At -d "${DB}_eget" -c "select coalesce(zeus_stopp_omplanerbar_367(o.id), 'null') from zeus_byggorder o join board_projects b on b.id = o.project_id where b.name = 'Polymorphic 367' and o.status = 'stoppad'"; }
+test "$(eget)" = 'Zeus har ett eget försök med en annan modellfamilj kvar (339).' || fel "en del där Zeus har ett eget försök kvar kan planeras om: $(eget)"
+$Q -d "${DB}_eget" -c "$(ers 'zeus_stopp_omplanerbar_367(uuid)' "'if zeus_stopp_forsok_hinder_339(o.id) is null then'" "'if false then'")" >/dev/null
+test "$(eget)" = null || fel "mutationen utan villkoret om eget försök fångades inte: $(eget)"
+slang "${DB}_eget"
+ANTAL_PROV=2
+echo '367 OK: en del där Zeus har ett eget försök kvar planeras inte om, och mutationen utan villkoret fångas'
 
 # ---------------------------------------------------------------- 7. mutationer
 ANTAL=0
@@ -472,6 +516,25 @@ mutera 'projektläget utan 367' "$(ers 'zeus_projektens_lage()' "'h := zeus_stop
 mutera 'pulsen utan 367' "$(ers 'zeus_projekt_puls()' "'v_senaste := zeus_stopp_lage_367(bp.id);'" "'v_senaste := null;'")" 7
 mutera 'förslaget väntar på zeus i läget' "$(ers 'zeus_stopp_lage_367(uuid)' "'''lage'', ''vantar_dig'', ''vem'', ''tobias'', ''nasta'', ''Godkänn plan v'''" "'''lage'', ''zeus_arbetar'', ''vem'', ''zeus'', ''nasta'', ''Zeus väntar på plan v'''")" 7
 mutera 'läget räknar inte försöken' "$(ers 'zeus_stopp_lage_367(uuid)' "'where x.plan_id = o.plan_id and x.del_nr = o.del_nr;'" "'where x.id = o.id;'")" 7
+# L1: villkoren som saknade prov, rensningen (M2), 356:s omförsök (M3) och läget (L2, L4, L8).
+mutera 'omplanering trots ett senare försök' "$(ers 'zeus_stopp_omplanerbar_367(uuid)' "'and x.forsok > o.forsok) then'" "'and false) then'")" 4
+mutera 'omplanering fast ett ja inte kan verkställas' "$(ers 'zeus_stopp_omplanerbar_367(uuid)' "'  if v is not null then'" "'  if false then'")" 4
+mutera 'omplanering trots ägarens fråga om delen' "$(ers 'zeus_stopp_omplanerbar_367(uuid)' "'g ->> ''beslut'' in (''vantar'', ''ja'')'" "'false'")" 4
+mutera 'ett andra planförslag medan ett väntar' "$(ers 'zeus_stopp_omplanerbar_367(uuid)' "'pl.project_id = o.project_id and pl.status = ''forslag'') then'" "'pl.project_id = o.project_id and false) then'")" 4
+mutera 'tekniska fel stoppar aldrig' "$(ers 'zeus_stopp_omplanerbar_367(uuid)' "'and x.data ->> ''order'' = o.id::text) >= 2 then'" "'and x.data ->> ''order'' = o.id::text) >= 99 then'")" 4
+mutera 'ett enda tekniskt fel stoppar för gott' "$(ers 'zeus_stopp_omplanerbar_367(uuid)' "'and x.data ->> ''order'' = o.id::text) >= 2 then'" "'and x.data ->> ''order'' = o.id::text) >= 1 then'")" 4
+mutera 'stycket utan längdtak' "$(ers 'zeus_stopp_omplaneringsnot_367(uuid)' "'left(v_rader, 980)'" "'v_rader'")" 2
+mutera 'stycket med fler än tre delar' "$(ers 'zeus_stopp_omplaneringsnot_367(uuid)' "'order by x.del_nr limit 3) o;'" "'order by x.del_nr limit 9) o;'")" 2
+mutera 'fälten utan längdtak' "$(ers 'zeus_stopp_rensa_367(text,integer)' "'greatest(coalesce(p_max, 0), 0))'" "'100000)'")" 2
+mutera 'titeln rensas inte' "$(ers 'zeus_stopp_omplaneringsnot_367(uuid)' "'zeus_stopp_rensa_367(o.titel, 80)'" "'left(o.titel, 80)'")" 4
+mutera 'hakparenteser, klammer och grav accent behålls' "$(ers 'zeus_stopp_rensa_367(text,integer)' "'translate(coalesce(p, ''''), ''[]{}<>\`'', ''()()()'''''')'" "'coalesce(p, '''')'")" 4
+mutera 'radbrytningar behålls' "$(ers 'zeus_stopp_rensa_367(text,integer)' "''' '', ''g'')'" "'E''\n'', ''g'')'")" 4
+mutera '356:s omförsök gäller inte omplaneringen' "$(ers 'zeus_stopp_omplanerbar_367(uuid)' "'p2.id is null and zeus_plan_formatfel_356(e.task_id)'" "'p2.id is null and false'")" 5
+mutera 'omförsöken utan tak per order' "$(ers 'zeus_stopp_omplanerbar_367(uuid)' "'<= least(greatest('" "'>= 0 or 0 <= least(greatest('")" 5
+mutera 'pulsen står still medan Zeus planerar om' "$(ers 'zeus_projekt_puls()' "'v_lage := ''arbetar''; '" "''")" 7
+mutera 'läget säger inte vad ägaren ska göra' "$(ers 'zeus_stopp_lage_367(uuid)' "'''Slå på Zeus egen planering; sedan tar Zeus fram en ny plan'''" "'''Zeus tar fram en ny plan när hindret är borta'''")" 7
+mutera 'läget visar inställningens namn' "$(ers 'zeus_stopp_lage_367(uuid)' "'''^[a-z_]+: '', ''''), '" "'''^[a-z_]+: '', ''''), ''zzzz'' || '")" 7
+mutera 'en väntetid visas som arbete' "$(ers 'zeus_stopp_lage_367(uuid)' "'if v_vantan like ''vantar: högst ett planeringsuppdrag%'' then'" "'if false then'")" 7
 # Grenarna som bara syns med driftens inställningar och data (364:s lärdom): självtestet utan sina låsta inställningar
 # faller när databasen har andra värden, och fixturerna får inte bero på driftens rader.
 MDB="${DB}_mutlage"
@@ -487,6 +550,7 @@ mutera 'driftens läge: självtestet låser inte nödstoppet' "$(ers "$ST" "'upd
 MDB=""
 slang "${DB}_mutlage"
 [ "$ANTAL" -ge 15 ] || fel "bara $ANTAL mutationer kördes"
+ANTAL=$((ANTAL + ANTAL_PROV))
 echo "367 OK: $ANTAL mutationer fångas av självtestet, och självtestet är 8/8 också med bygge.planera_auto av, fullt platstak eller nödstoppet på i databasen"
 
 # ---------------------------------------------------------------- 8. nattpasset (322) före och efter

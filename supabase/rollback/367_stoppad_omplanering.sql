@@ -20,18 +20,19 @@ begin
       ('public.zeus_nasta_plan_hinder(uuid)', 'fd2e44124654014171ddd6420d9bba91', '3d187ee74c1fbe2d0ff2c0ddff64fbd4'),
       ('public.zeus_stopp_svep_339()', '6f7bec62551176b420f297e705cddefd', 'a51329f2bcb1bb39077c0ccdb8eeb012'),
       ('public.zeus_projektens_lage()', '333cf82bb0f8f549c94e85c1e2d10f8e', 'd79a4ad3f8b41ad16434ff3592b1ce26'),
-      ('public.zeus_projekt_puls()', '2ac8f704cbe721bd93d85a3a86bfd267', 'df998c2292aa652bd7303caa3f26f73e'),
+      ('public.zeus_projekt_puls()', '2ac8f704cbe721bd93d85a3a86bfd267', '99a20fba73a2c61ecebab83da24ca98e'),
       ('public.zeus_selftest_rokprov_343()', 'ce5da0b530cbc392f9ceb99823399b22', 'ed8133d894351b40f7158d5901c34c6f'),
       ('public.zeus_selftest_platstak_355()', 'c0a0a679ad7c2741b37df3f9d86e5741', '41f8b58657f591bfeaa51bc21a1c08d0'),
       ('public.zeus_selftest_projekt_lage_308()', '1c476493d13fa93263fcea33fed70c90', '13ded3d819fa3c46625731fa40478d79'),
-      ('public.zeus_stopp_omplanerbar_367(uuid)', '3096a99524ef1526eb5491193a2f8ff8', '3096a99524ef1526eb5491193a2f8ff8'),
+      ('public.zeus_stopp_rensa_367(text,integer)', '243abf4f71606fba0ad9394d13a43dc3', '243abf4f71606fba0ad9394d13a43dc3'),
+      ('public.zeus_stopp_omplanerbar_367(uuid)', 'b161b311cebcc16732526526e9cdfa31', 'b161b311cebcc16732526526e9cdfa31'),
       ('public.zeus_stopp_omplanera_ordrar_367(uuid)', 'a7c4c6531c19a0b4ebb28f1cd8721416', 'a7c4c6531c19a0b4ebb28f1cd8721416'),
-      ('public.zeus_stopp_omplaneringsnot_367(uuid)', '5be4cdf18f34adceff90a5675c6f3e98', '5be4cdf18f34adceff90a5675c6f3e98'),
+      ('public.zeus_stopp_omplaneringsnot_367(uuid)', '4e6c76851871162d8cd8611e89b7e796', '4e6c76851871162d8cd8611e89b7e796'),
       ('public.zeus_stopp_arende_367(uuid,text,text,text,jsonb)', '308bb8fb4ee4bb2ac70787564672168f', '308bb8fb4ee4bb2ac70787564672168f'),
-      ('public.zeus_stopp_omplanera_367(uuid)', '92eaf66923ee636703b7bc020e2dd73c', '92eaf66923ee636703b7bc020e2dd73c'),
-      ('public.zeus_stopp_omplanera_svep_367()', 'cb92b95b35d02b57107892000ad05210', 'cb92b95b35d02b57107892000ad05210'),
-      ('public.zeus_stopp_lage_367(uuid)', '4a476c817ead2adac0e85ab405b62fee', '4a476c817ead2adac0e85ab405b62fee'),
-      ('public.zeus_selftest_stoppad_omplanering_367()', '374aaae173b5604f866b55cb0988d077', '374aaae173b5604f866b55cb0988d077')) x(fn, fore, efter) loop
+      ('public.zeus_stopp_omplanera_367(uuid)', '7f5ff36f083eb0dea914561f3557ae5a', '7f5ff36f083eb0dea914561f3557ae5a'),
+      ('public.zeus_stopp_omplanera_svep_367()', '7835abdb01e025e3e2420db32baa9187', '7835abdb01e025e3e2420db32baa9187'),
+      ('public.zeus_stopp_lage_367(uuid)', '865544d4b8758c167a1659719ccceb44', '865544d4b8758c167a1659719ccceb44'),
+      ('public.zeus_selftest_stoppad_omplanering_367()', '0e09c7df5d8e1913d8de84ab72aa2ad0', '0e09c7df5d8e1913d8de84ab72aa2ad0')) x(fn, fore, efter) loop
     if to_regprocedure(r.fn) is null then
       if r.fn not like '%\_367(%' then
         raise exception 'återställning 367: % saknas. Ingenting ändrat.', r.fn;
@@ -77,7 +78,7 @@ begin
     ('public.zeus_selftest_rokprov_343()', 'ce5da0b530cbc392f9ceb99823399b22', 'ed8133d894351b40f7158d5901c34c6f',
      $g$('zeus_nasta_plan_hinder(uuid)', 'fd2e44124654014171ddd6420d9bba91')$g$,
      $n$('zeus_nasta_plan_hinder(uuid)', '3d187ee74c1fbe2d0ff2c0ddff64fbd4')$n$),
-    ('public.zeus_projekt_puls()', '2ac8f704cbe721bd93d85a3a86bfd267', 'df998c2292aa652bd7303caa3f26f73e',
+    ('public.zeus_projekt_puls()', '2ac8f704cbe721bd93d85a3a86bfd267', '99a20fba73a2c61ecebab83da24ca98e',
      $g$      v_rubrik := case when v_delar = 0 then 'Ingen byggplan' else 'Del ' || v_del || ' har inte startat' end;
     end if;$g$,
      $n$      v_rubrik := case when v_delar = 0 then 'Ingen byggplan' else 'Del ' || v_del || ' har inte startat' end;
@@ -88,6 +89,10 @@ begin
       v_senaste := zeus_stopp_lage_367(bp.id);
       if v_senaste is not null then
         v_rubrik := v_senaste ->> 'rubrik'; v_orsak := v_senaste ->> 'orsak';
+        -- Zeus planerar om: projektet står inte still.
+        if v_senaste ->> 'lage' = 'zeus_arbetar' then
+          v_lage := 'arbetar'; v_rubrik := 'Zeus planerar om: ' || lower(left(v_rubrik, 1)) || substr(v_rubrik, 2);
+        end if;
       end if;
     end if;$n$),
     ('public.zeus_projektens_lage()', '333cf82bb0f8f549c94e85c1e2d10f8e', 'd79a4ad3f8b41ad16434ff3592b1ce26',
@@ -171,3 +176,4 @@ drop function if exists public.zeus_stopp_arende_367(uuid, text, text, text, jso
 drop function if exists public.zeus_stopp_omplaneringsnot_367(uuid);
 drop function if exists public.zeus_stopp_omplanera_ordrar_367(uuid);
 drop function if exists public.zeus_stopp_omplanerbar_367(uuid);
+drop function if exists public.zeus_stopp_rensa_367(text, integer);
