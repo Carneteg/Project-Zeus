@@ -34,7 +34,7 @@ begin
       ('public.zeus_fordelare_stang_364()', '41a334df1fbbd90961f2eed52e072969', '41a334df1fbbd90961f2eed52e072969'),
       ('public.zeus_fordelare_svep_364()', '0410e5fa8a3bab7fd4d9959b1e545f42', '0410e5fa8a3bab7fd4d9959b1e545f42'),
       ('public.zeus_uppdrag_familj_364()', '648a365d94315909222862d5f28f1888', '648a365d94315909222862d5f28f1888'),
-      ('public.zeus_selftest_arbetsfordelare_364()', '647af86525ad8371d2fb2d9ebb0a5602', '647af86525ad8371d2fb2d9ebb0a5602')) x(fn, fore, efter) loop
+      ('public.zeus_selftest_arbetsfordelare_364()', '9430033273e70e3634cdfb45eef0d032', '9430033273e70e3634cdfb45eef0d032')) x(fn, fore, efter) loop
     if to_regprocedure(r.fn) is null then
       if r.fn = 'public.zeus_parallelbygge_fyll()' then
         raise exception 'återställning 364: % saknas. Ingenting ändrat.', r.fn;
