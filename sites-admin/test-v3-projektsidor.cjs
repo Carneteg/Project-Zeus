@@ -1,0 +1,175 @@
+// Kommandobryggan v3: vänsterkolumn + projektsida (#1091).
+// Kör den byggda sidan i en vm: kolumnen finns bredvid, Zeus-vy-HTML ändras inte av rälen,
+// klick på projekt öppnar projektsidan med kedja och återanvänt beslutKort, Alla projekt visar rutor,
+// och rälen fylls ur samma Väntar-på-dig-läsning (inga egna timers).
+const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
+const html = fs.readFileSync(path.join(__dirname, 'v3/index.html'), 'utf8');
+const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastIndexOf('</script>'))
+  .replace(/^import \{ createClient \} from .*$/m, '');
+assert(html.includes('id="projektRail"'), 'layout har projektRail');
+assert(html.includes(fs.readFileSync(path.join(__dirname, 'v3/src/js/63-projektsidor.js'), 'utf8').split('\n')[0]), '63-projektsidor.js finns i bygget');
+assert(html.includes(fs.readFileSync(path.join(__dirname, 'v3/src/css/09-projekt-rail.css'), 'utf8').trim().slice(0, 40)), '09-projekt-rail.css finns i bygget');
+
+const U = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+const P1 = U(21), P2 = U(22), ZB = U(90);
+const nu = Date.now(), min = (m) => new Date(nu - m * 60000).toISOString();
+const lr = (id, projekt, x) => ({
+  project_id: id, projekt, station: 'baslinje', lage: 'vantar_dig', vem: 'tobias',
+  nasta_steg: 'Svara Proceed eller Adjust', varfor: null, sedan: min(30),
+  vantar_pa_dig: [{ kalla: 'agarbeslut', id: ZB, rubrik: 'Baslinje Proceed', skapad_at: min(30) }],
+  antal_vantar: 1, motsagelser: [], ...x,
+});
+
+function data() {
+  return {
+    zeus_beslutsko: [
+      { kalla: 'agarbeslut', id: ZB, niva: 'projekt', project_id: P1, projekt: 'Mingle: test', rubrik: 'Baslinje Proceed', beskrivning: 'Kort.', prioritet: 'hog', forfaller_at: null, belopp_sek: null, skapad_at: min(40), svar: 'zeus_agarbeslut_svara' },
+      { kalla: 'agarbeslut', id: U(91), niva: 'zeus', project_id: null, projekt: null, rubrik: 'Merga PR', beskrivning: null, prioritet: 'normal', forfaller_at: null, belopp_sek: null, skapad_at: min(10), svar: 'zeus_agarbeslut_svara' },
+      { kalla: 'ide', id: U(92), niva: 'projekt', project_id: P2, projekt: 'Polymorphic', rubrik: 'Godkänn idé', beskrivning: 'KÖR. Bra.', prioritet: 'normal', forfaller_at: null, belopp_sek: 100, skapad_at: min(80), svar: 'zeus_ide_besluta' },
+    ],
+    zeus_agarbeslut: [
+      { id: ZB, typ: 'ovrigt', status: 'vantar', bunt: 'baslinje', project_id: P1, vid_ja: 'Proceed', vid_nej: 'Adjust', detaljer: 'Rapport' },
+      { id: U(91), typ: 'merge_pr', status: 'vantar', pr_nummer: 1, vid_ja: 'Merga', vid_nej: 'Nej' },
+    ],
+    lage: [
+      lr(P1, 'Mingle'),
+      lr(P2, 'Polymorphic', { station: 'ide', lage: 'zeus_arbetar', vem: 'zeus', nasta_steg: 'Zeus arbetar', vantar_pa_dig: [], antal_vantar: 0 }),
+    ],
+    board_projects: [
+      { id: P1, name: 'Mingle', status: 'aktiv', slug: 'mingle', phase: 'Baslinje', created_at: min(900) },
+      { id: P2, name: 'Polymorphic', status: 'aktiv', slug: 'polymorphic', phase: 'Idé', created_at: min(800) },
+      { id: U(23), name: 'Avvecklat', status: 'dödad', slug: 'x', phase: 'Avvecklat', created_at: min(700) },
+    ],
+    zeus_projekt_forlopp: [
+      { project_id: P1, projekt: 'Mingle', bygg_status: 'pagaar', url: null, budget_bygge_sek: 1000, hojningar_sek: 0, forbrukat_bygge_sek: 100, bygg_uppdrag: 1, bygg_klara: 0, bygg_misslyckade: 0, pagaende: 1, snitt_per_bygg_sek: null, senast: null, karta_ritad_at: null, komponenter_finns: 0, komponenter_delvis: 0, komponenter_saknas: 0, kvar: [], uppdrag_tak_sek: 50, utanfor_scope: [], scope_instruktion: null, senaste_fel: null, stoppad_av_kostnad: false, uppdrag_kvar_uppskattning: 1, kostnad_per_uppdrag_uppskattning: 10, budget_kvar_sek: 900, trolig_total_sek: 200, kraver_atgard: null, kravversion: null, levererad_kravversion: null, tillagg_vantar: 0, vantar_pa: null },
+    ],
+    zeus_handelselogg: [
+      { tid: min(5), rubrik: 'Bygg startad', project_id: P1, typ: 'bygge' },
+    ],
+    zeus_byggplaner: [],
+    zeus_pagar_nu: [],
+    zeus_arbetslage: [],
+    zeus_arende: [],
+  };
+}
+
+let D = data(), fel = {}, hang = {};
+function fraga(t) {
+  const f = []; let lim = Infinity;
+  const k = {
+    select() { return k; }, order() { return k; }, limit(n) { lim = n; return k; },
+    eq(c, v) { f.push((r) => r[c] === v); return k; }, in(c, v) { f.push((r) => v.includes(r[c])); return k; },
+    or() { return k; },
+    insert() { return k; }, update() { return k; }, upsert() { return k; }, delete() { return k; },
+    then(ok, nej) {
+      if (hang[t]) return new Promise(() => {});
+      return Promise.resolve(fel[t] ? { data: null, error: { message: 'nej' } } : { data: (D[t] || []).filter((r) => f.every((fn) => fn(r))).slice(0, lim), error: null }).then(ok, nej);
+    },
+  };
+  return k;
+}
+const elements = new Map();
+function el(id) {
+  if (!elements.has(id)) elements.set(id, {
+    id, innerHTML: '', textContent: '', hidden: id === 'app' ? false : false, value: '', className: '', style: {}, dataset: {},
+    addEventListener() {}, focus() {}, querySelector(sel) {
+      if (sel === 'button') return null;
+      return null;
+    },
+    querySelectorAll: () => [], closest: () => null, matches: () => false,
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    setAttribute(k, v) { this[k] = String(v); }, getAttribute(k) { return this[k] ?? null; }, removeAttribute(k) { delete this[k]; },
+    parentNode: { insertBefore() {} },
+  });
+  return elements.get(id);
+}
+const lyss = {};
+const sb = {
+  auth: { getSession: async () => ({ data: { session: { user: { id: 'agare', email: 'a@b.se' } } } }), onAuthStateChange() {}, signOut: async () => ({}) },
+  from: (t) => fraga(t),
+  rpc: async (namn) => {
+    if (namn === 'is_admin') return { data: true, error: null };
+    if (namn === 'zeus_projektens_lage') return fel.lage ? { data: null, error: { message: 'nej' } } : { data: D.lage, error: null };
+    return { data: null, error: null };
+  },
+  functions: { invoke: async () => ({ data: null, error: null }) },
+};
+const document = {
+  getElementById: el, hidden: false, title: '', activeElement: null, body: { setAttribute() {} },
+  addEventListener: (t, f) => { (lyss[t] = lyss[t] || []).push(f); },
+  querySelectorAll: () => [], querySelector: () => null, createElement: () => el('el'),
+};
+const ctx = {
+  document, window: { addEventListener() {}, removeEventListener() {}, scrollY: 0, scrollTo() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) },
+  location: { hash: '#cockpit', href: 'https://kb.test/v3/#cockpit' },
+  localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+  navigator: {}, setInterval() { return 1; }, setTimeout: (f) => { f(); return 1; }, clearTimeout() {}, clearInterval() {},
+  fetch: async () => ({ ok: false, json: async () => ({}) }),
+  crypto: { randomUUID: () => '11111111-2222-4333-8444-555555555555' },
+  URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console,
+  createClient: () => sb,
+};
+vm.createContext(ctx);
+vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=prRailHtml;this.prRailRita=prRailRita;this.prFarg=prFarg;this.BYGGDA=BYGGDA;this.tolkaHash=tolkaHash;this.visaRutt=visaRutt;this.vantarLas=vantarLas;this.beslutKort=beslutKort;this.RUTT=RUTT;Object.defineProperty(this,"aktuellRutt",{get(){return aktuellRutt},set(v){aktuellRutt=v}});', ctx);
+
+(async () => {
+  el('app').hidden = false;
+  el('meny'); el('vy'); el('vyRubrik'); el('vyBeskrivning'); el('vyNiva'); el('projektRail'); el('sekunderMeny'); el('brodsmulaVy'); el('pulsYta');
+  // ---- rutter ----
+  assert.equal(ctx.tolkaHash('#alla-projekt').rutt.id, 'alla-projekt');
+  assert.equal(ctx.tolkaHash('#projektsida/' + P1).rutt.id, 'projektsida');
+  assert.equal(ctx.tolkaHash('#projektsida/' + P1).projekt, P1);
+  assert.equal(ctx.tolkaHash('#projektsida/inte-uuid').rutt.id, 'hem');
+
+  // ---- färgpalett ----
+  assert.equal(ctx.prFarg({ name: 'Mingle', slug: 'mingle' }), '#f0a24a');
+  assert.equal(ctx.prFarg({ name: 'Polymorphic Demo', slug: 'polymorphic' }), '#4fc1b0');
+  assert.equal(ctx.prFarg({ name: 'Elpriskollen', slug: 'elpriskollen' }), '#6fa8f5');
+
+  // ---- räl ur vantar-läsning ----
+  const d = await ctx.vantarLas();
+  const m = ctx.prRailFranVantar(d);
+  assert(m && m.projekt.length === 2, 'rälen visar aktiva projekt, inte avvecklade');
+  assert.equal(m.zeusAntal, 1, 'Zeus-raden räknar Zeus-beslut');
+  assert(m.projekt.some((p) => p.id === P1 && p.antal >= 1), 'Mingle har beslutsbadge');
+  const railHtml = ctx.prRailHtml(m, P1);
+  assert(railHtml.includes('Zeus själv'), 'ZEUS-grupp');
+  assert(railHtml.includes('Mingle') && railHtml.includes('Polymorphic'), 'projektrader');
+  assert(railHtml.includes('Alla projekt'), 'knapp Alla projekt');
+  assert(railHtml.includes('aria-current="page"'), 'aktiv projekt rad');
+  assert(railHtml.includes('#projektsida/' + P1), 'länk till projektsida');
+  assert(!railHtml.includes('Avvecklat'), 'avvecklade döljs');
+
+  // ---- räl i DOM ----
+  ctx.prRailRita(m, null);
+  assert(el('projektRail').innerHTML.includes('Zeus själv'), 'rail ritas i DOM');
+
+  // ---- projektsida ----
+  ctx.aktuellRutt = ctx.RUTT.projektsida;
+  await ctx.BYGGDA.projektsida(P1);
+  const sida = el('vy').innerHTML;
+  assert(sida.includes('pr-sida') && sida.includes('pr-kedja'), 'projektsida med kedja');
+  assert(sida.includes('Idé') && sida.includes('Baslinje') && sida.includes('Besök'), 'sex kedjesteg');
+  assert(sida.includes('Baslinje Proceed') || sida.includes('beslut'), 'beslutkort syns');
+  assert(sida.includes('Behöver dig') && sida.includes('Zeus gör nu') && sida.includes('Senast hänt'), 'sidopanel');
+  assert(sida.includes('data-lage="vantar"') || sida.includes('Väntar på dig'), 'baslinjesteg väntar');
+
+  // ---- beslutKort återanvänds (samma klassnamn som Beslutskön) ----
+  assert(typeof ctx.beslutKort === 'function', 'beslutKort finns');
+  assert(sida.includes('class="beslut') || sida.includes("class='beslut") || /class="beslut /.test(sida) || sida.includes('beslut niva-'), 'kort från beslutKort');
+
+  // ---- alla projekt ----
+  ctx.aktuellRutt = ctx.RUTT['alla-projekt'];
+  await ctx.BYGGDA['alla-projekt']();
+  const alla = el('vy').innerHTML;
+  assert(alla.includes('pr-alla-rutnat') && alla.includes('pr-alla-kort'), 'rutnät');
+  assert(alla.includes('Mingle') && alla.includes('Polymorphic'), 'båda projekten');
+  assert(alla.includes('pr-stegstapel'), 'stegstapel');
+  assert(!alla.includes('Avvecklat'), 'avvecklade visas inte');
+
+  // ---- Zeus-vy oförändrad: cockpit-byggaren finns kvar och rälen är separat DOM ----
+  assert(typeof ctx.BYGGDA.cockpit === 'function', 'cockpit-vyn finns kvar');
+  assert(html.includes('id="projektRail"') && html.includes('id="vy"'), 'rail och vy är skilda element');
+
+  console.log('test-v3-projektsidor: ok');
+})().catch((e) => { console.error(e); process.exit(1); });

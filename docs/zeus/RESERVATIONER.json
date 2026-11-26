@@ -1796,6 +1796,23 @@
       "lage": "Byggd lokalt på grenen 2026-11-25, inte pushad och ingen PR. Återstår: fristående granskning på exakt slutversion, push, PR, grön CI och Tobias merge.",
       "gren": "claude/mandat-gar-att-angra",
       "pr": null
+    },
+    {
+      "id": "cursor-projektsidor-vansterkolumn-20261126",
+      "vad": "Kommandobryggan: vänsterkolumn med Zeus+projekt och en sida per projekt (#1091 / #1097 punkt 1). Dagens Zeus-vy oförändrad; kolumnen bredvid. Mockup godkänd av Tobias. Ingen migration. Läsning via lasSlinga/befintlig Väntar-på-dig-data; beslutKort återanvänds.",
+      "kedjesteg": "R6 (projekt synliga bredvid Zeus; beslut per projekt)",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "claude",
+      "status": "pågår",
+      "skrivomrade": "sites-admin/v3/src/js/63-projektsidor.js (ny), sites-admin/v3/src/css/09-projekt-rail.css (ny), sites-admin/v3/src/js/10-rutter.js, sites-admin/v3/src/layout.html, sites-admin/v3/PARITET.json, sites-admin/v3/index.html (build), sites-admin/test-v3-projektsidor.cjs (ny), sites-admin/test-v3-nav.cjs, .github/workflows/kontrakt.yml (ny testrad), docs/zeus/overlamning/cursor-projektsidor-vansterkolumn-20261126.md, docs/LESSONS.md, docs/zeus/RESERVATIONER.json",
+      "klart": "Klientprov för kolumn och projektsida grönt, build.mjs --check grönt, paritet byggd, kontrakt.yml inkluderar provet, Exact GODKÄNN på tip.",
+      "beroenden": "#1046 mergad (områdesflikar). #1068 (vantar) på main.",
+      "kraver_tobias": "Nej för merge: sites-admin/ står inte på C-listan i AUTONOMI.md; BK-A efter GODKÄNN och grön CI. Claude mergar.",
+      "lage": "Byggd på cursor/projektsidor-vansterkolumn-4ba6. Klientprov + build --check + glesare-lasning gröna. Exact pending. Anmält: sites-admin/**, .github/workflows/kontrakt.yml, docs/LESSONS.md, docs/zeus/overlamning/, denna fil.",
+      "gren": "cursor/projektsidor-vansterkolumn-4ba6",
+      "pr": null,
+      "arende": 1091
     }
   ]
 }

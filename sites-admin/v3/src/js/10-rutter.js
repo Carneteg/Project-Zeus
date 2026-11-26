@@ -16,6 +16,8 @@ const RUTTER=[
  {id:'granskning-pr',niva:'global',etikett:'Granskning och PR',beskrivning:'Byggare, granskning, CI och merge.'},
  {id:'vakter',niva:'global',etikett:'Vakter',beskrivning:'Hälsa, stoppvakt, merge- och DDL-vakt och nattpass.'},
  {id:'portfolj',niva:'projekt',etikett:'Portfölj',beskrivning:'Alla projekt, deras steg, budget och netto.'},
+ {id:'alla-projekt',niva:'projekt',etikett:'Alla projekt',beskrivning:'Översikt över aktiva projekt med steg och beslut.'},
+ {id:'projektsida',niva:'projekt',etikett:'Projektsida',beskrivning:'Kedjan, besluten och läget för ett projekt.'},
  {id:'ideer',niva:'projekt',etikett:'Idéer',beskrivning:'Idétratten från underlag till godkänd version.'},
  {id:'kunder',niva:'projekt',etikett:'Kunder',beskrivning:'Utskick, målgrupper och svar.'},
  {id:'byggkarta',niva:'projekt',etikett:'Byggkarta',beskrivning:'Vad som byggs i varje projekt.'},
@@ -36,10 +38,14 @@ const RUTTER=[
 const RUTT=Object.fromEntries(RUTTER.map(r=>[r.id,r]));
 const UUID='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const CELL_HASH=new RegExp('^projekt/('+UUID+')(?:/(arbetsrum|styrning|roadmap|agent|underhuven|drift))?$');
+const PROJEKTSIDA_HASH=new RegExp('^projektsida/('+UUID+')$','i');
 // Hash -> {rutt, projekt}. Tom adress öppnar Zeus startsida; äldre djupadresser bevaras.
 function tolkaHash(hash){
  const id=String(hash||'').replace(/^#/,'');
  if(!id)return {rutt:RUTT.cockpit,projekt:null};
+ if(id==='alla-projekt')return {rutt:RUTT['alla-projekt'],projekt:null};
+ const ps=PROJEKTSIDA_HASH.exec(id);
+ if(ps)return {rutt:RUTT.projektsida,projekt:ps[1].toLowerCase()};
  const cell=CELL_HASH.exec(id);
  if(cell)return {rutt:RUTT['projekt/'+(cell[2]||'arbetsrum')],projekt:cell[1]};
  if(Object.hasOwn(RUTT,id)&&!RUTT[id].cell)return {rutt:RUTT[id],projekt:null};

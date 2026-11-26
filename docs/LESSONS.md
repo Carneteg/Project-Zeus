@@ -1241,3 +1241,7 @@ När main och en `cursor/`-gren båda ändrat `docs/zeus/RESERVATIONER.json`: ta
 ## 2026-11-25 — Växeln: unacknowledged_recent_failure avklingar
 
 Tobias 2026-11-13-regeln (inget mer arbete efter okvitterat fel) hålls i `UNACKNOWLEDGED_HOLD_MS` (1 h). Efter hold blir familjen åter valbar som obekräftad eller med äldre kvitto; annars stänger den ute permanent (mistral-small/gpt-6-luna). Klar efter fel = omedelbar kvittering. Publicering av ändringen kräver Tobias.
+
+## 2026-11-26 — Projektrail (#1091): återanvänd Väntar-på-dig-läsning
+
+Vänsterkolumnen för projekt fylls ur samma `vantarLas`-underlag som fliken Väntar på dig (hook i bakgrundsslingan och öppna fliken), inte via egen `lasSlinga` eller nya bakgrundskällor. Annars höjs `test-v3-glesare-lasning.cjs`-taket. Projektsidan (`#projektsida/<uuid>`) får egna läsningar bara när den är öppen. Beslutkort måste komma från `beslutKort` (41-beslut.js); ingen parallell svarslogik. Klientprov som anropar `BYGGDA.*` direkt måste sätta `aktuellRutt` till samma rutt, annars returnerar vyn tidigt och lämnar kvar HTML från uppstarten.

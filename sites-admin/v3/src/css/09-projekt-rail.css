@@ -1,0 +1,91 @@
+/* Vänsterkolumn med projekt (#1091). Läggs bredvid innehållet; Zeus-vyerna ändras inte. */
+:root{--railbredd:280px}
+.projekt-rail{
+ position:fixed;inset:56px auto 0 var(--sidobredd);z-index:18;width:var(--railbredd);
+ padding:14px 12px 24px;background:var(--yta);border-right:1px solid var(--kant);
+ overflow-y:auto;scrollbar-width:thin;display:flex;flex-direction:column;gap:18px;
+}
+.app{padding-left:calc(var(--sidobredd) + var(--railbredd))}
+.topp{margin-left:calc(var(--sidobredd) + var(--railbredd))}
+.pr-rail-grupp{display:grid;gap:6px}
+.pr-rail-rubrik{margin:0 6px;font:700 10px var(--font);letter-spacing:1.5px;text-transform:uppercase;color:var(--dampad)}
+.pr-rail-rad{
+ display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;
+ min-height:48px;padding:8px 10px;border:1px solid transparent;border-radius:12px;
+ color:var(--text);text-decoration:none;background:transparent;
+}
+.pr-rail-rad:hover{background:var(--yta-2)}
+.pr-rail-rad[aria-current="page"]{background:var(--yta-2);border-color:var(--kant)}
+.pr-rail-farg{width:4px;align-self:stretch;border-radius:4px;background:var(--pr-farg,#a58cf0)}
+.pr-rail-text{min-width:0;display:grid;gap:2px}
+.pr-rail-text strong{font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr-rail-text span{font-size:11px;color:var(--dampad);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr-rail-badge{
+ min-width:22px;height:22px;padding:0 6px;border-radius:7px;display:inline-grid;place-items:center;
+ background:light-dark(#f2be78,#f4c58e);color:#38220d;font:700 11px/22px var(--font)
+}
+.pr-rail-badge[hidden]{display:none}
+.pr-rail-alla{
+ margin-top:auto;display:flex;align-items:center;justify-content:center;min-height:40px;
+ border:1px solid var(--kant);border-radius:12px;color:var(--text);text-decoration:none;font-weight:600;font-size:13px
+}
+.pr-rail-alla:hover{background:var(--yta-2)}
+.pr-rail-tom{margin:0 6px;font-size:12px;color:var(--dampad)}
+
+/* Projektsida */
+.pr-sida{display:grid;gap:18px}
+.pr-huvud{border:1px solid var(--kant);border-radius:16px;overflow:hidden;background:var(--yta)}
+.pr-huvud-stapel{height:6px;background:var(--pr-farg,#a58cf0)}
+.pr-huvud-kropp{padding:18px 20px 16px;display:grid;gap:10px}
+.pr-huvud-kropp h2{margin:0;font-size:28px;font-weight:800;letter-spacing:-.5px}
+.pr-meta{display:flex;flex-wrap:wrap;gap:10px 16px;font-size:13px;color:var(--dampad)}
+.pr-meta b{color:var(--text);font-weight:600}
+.pr-kedja{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:0;padding:0;list-style:none}
+.pr-kedja-steg{
+ flex:1 1 110px;min-width:100px;padding:10px 12px;border:1px solid var(--kant);border-radius:12px;
+ background:var(--yta-2);display:grid;gap:4px
+}
+.pr-kedja-steg[data-lage="klar"]{border-color:color-mix(in srgb,var(--ok) 45%,var(--kant))}
+.pr-kedja-steg[data-lage="vantar"]{border-color:color-mix(in srgb,var(--varning) 55%,var(--kant));background:light-dark(#fff8ee,#3a3224)}
+.pr-kedja-steg[data-lage="sparrad"]{border-color:color-mix(in srgb,var(--fel) 45%,var(--kant))}
+.pr-kedja-steg[data-lage="senare"]{opacity:.72}
+.pr-kedja-steg strong{font-size:13px}
+.pr-kedja-steg span{font-size:11px;color:var(--dampad)}
+.pr-kedja-block{display:grid;gap:10px;margin-top:8px}
+.pr-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,280px);gap:16px;align-items:start}
+.pr-panel{display:grid;gap:12px}
+.pr-panel section{border:1px solid var(--kant);border-radius:14px;padding:14px;background:var(--yta)}
+.pr-panel h3{margin:0 0 8px;font-size:14px}
+.pr-panel ul{margin:0;padding-left:18px;display:grid;gap:6px;font-size:13px}
+.pr-panel .dampad{margin:0;font-size:12px}
+
+/* Alla projekt */
+.pr-alla-rutnat{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.pr-alla-kort{
+ display:grid;gap:12px;padding:16px;border:1px solid var(--kant);border-radius:16px;
+ background:var(--yta);color:var(--text);text-decoration:none;border-top:4px solid var(--pr-farg,#a58cf0)
+}
+.pr-alla-kort:hover{background:var(--yta-2)}
+.pr-alla-kort h3{margin:0;font-size:18px}
+.pr-stegstapel{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;height:10px}
+.pr-stegstapel i{display:block;border-radius:4px;background:var(--kant)}
+.pr-stegstapel i[data-klar="1"]{background:var(--pr-farg,#a58cf0)}
+
+@media(max-width:1100px){
+ :root{--railbredd:240px}
+}
+@media(max-width:760px){
+ :root{--railbredd:0px}
+ .projekt-rail{
+  position:relative;inset:auto;width:100%;border-right:0;border-bottom:1px solid var(--kant);
+  max-height:none;padding:12px 16px
+ }
+ .app{padding-left:0}
+ .topp{margin-left:0}
+ .pr-layout{grid-template-columns:1fr}
+ .pr-rail-grupp{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+ .pr-rail-alla{margin-top:8px}
+}
+body:has(#app[hidden]) .projekt-rail{display:none}
+body:has(#app[hidden]) .app{padding-left:0}
+body:has(#app[hidden]) .topp{margin-left:0}
