@@ -65,9 +65,11 @@ strängare än definitionen av lågrisk i [ROLLER.md](ROLLER.md): den godkänner
 Reglerna står i klassarens dokumentation överst i `scripts/drift_klassa.py`. Kvittot och kvitto-PR:en säger att
 det var en lågriskpost och inte Tobias eget ja. Markören `zeus.drift_ja` är oförändrad.
 
-I en PR som ändrar `supabase/migrations/**` visar `.github/workflows/zeus-drift-lint.yml` (`scripts/drift_lint.py`)
-om klassaren skulle godta filen och hur den kan skrivas om. Klassaren och lint-skriptet tas från PR:ens bas-sha och
-körs med `python3 -I`; PR:ens utcheckning läses bara som data. Det är bara information och stoppar aldrig en merge.
+`.github/workflows/zeus-drift-lint.yml` (`scripts/drift_lint.py`) visar om klassaren skulle godta en ny eller ändrad
+migrationsfil och hur den kan skrivas om. Sedan 2026-11-26 körs den bara vid push till main som rör
+`supabase/migrations/**` och varje natt, inte på PR ([CI.md](CI.md)). Före merge körs klassningen lokalt:
+`python3 scripts/drift_lint.py --bas origin/main`. I CI tas klassaren och lint-skriptet från bas-sha och körs med
+`python3 -I`; utcheckningen läses bara som data. Det är bara information och stoppar aldrig en merge.
 
 ## Mall för nya migrationer
 
