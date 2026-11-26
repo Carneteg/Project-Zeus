@@ -5,6 +5,9 @@
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
 | 05:52 CET | "1100 du mergar" | Merge-ja för #1100 (mandatet "går att ångra" i AUTONOMI.md, AGENTS.md och plan v2). GODKÄNN fanns på exakt 37455c0d och CI var grön. Claude mergade 05:55 CET (6b29b001). | Inget |
+| 06:50 CET | Frågeformulär om ny kontrollsumma för 364: "ja 364 048e04d5 (Rekommenderas)" | Drift-ja för migration 364, bundet till SQL-filens sha256 048e04d5ab26548c3dc14c9a6a2a58f41d8cf61a9ed26c9a289f222a7e41e91a. 364 driftsätts före 363. Ersätter ja:t för db1232bb, som gällde filen innan kommentaren "körs efter 363" togs bort. | Inget |
+| 06:30 CET | "ja 364" och "1103 du mergar"; i frågeformuläret: "ja 364 db1232bb (Rekommenderas)" | Merge-ja för #1103: Claude mergar vid GODKÄNN på exakt head och grön CI. Drift-ja:t för db1232bb ersattes 06:50, se raden ovan. | Inget |
+| 06:25 CET | "Svarat ja på elpriskollen" | Tobias har svarat Ja på frågan "Projektet har inget nästa steg: Elpriskollen" i Beslutskön. Zeus lägger ett planeringsuppdrag som föreslår nästa del. | Inget |
 
 ## 2026-11-25: arbetsfördelaren och självständighetsmåttet (migration 364)
 

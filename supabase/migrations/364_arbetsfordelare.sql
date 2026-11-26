@@ -80,7 +80,7 @@
 -- Nya inställningar: fordelare.pa, fordelare.ko_max_min, fordelare.max_nya_per_svep, fordelare.modellfel.
 -- Självtest: zeus_selftest_arbetsfordelare_364() (rullas tillbaka). Prov: tests/db/arbetsfordelare_364.sh (i
 -- tests/db/selftest.sh) och tests/test_migration_364.py. Återställning: supabase/rollback/364_arbetsfordelare.sql.
--- Driftordning: kräver 042, 073, 081, 097, 143, 167, 212, 230, 252, 253, 261 och 341; körs efter 363.
+-- Driftordning: kräver 042, 073, 081, 097, 143, 167, 212, 230, 252, 253, 261 och 341. 363 är inget krav: 364 fungerar med och utan den.
 
 -- ================================================================ 1. källkontroll (före allt; inget ändras vid ett stopp)
 do $kalla364$

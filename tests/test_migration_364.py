@@ -267,10 +267,9 @@ class Migration364(unittest.TestCase):
 
     def test_status_reservation_och_agarbeslut(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("364", status["ej_i_drift"])
-        self.assertNotIn("364", status["i_drift"])
+        self.assertNotEqual("364" in status["ej_i_drift"], "364" in status["i_drift"])
         text = status["driftordning"]["364"]
-        for ord_ in ("Kör efter 363", "Kräver 042, 081, 143, 212, 230, 252, 253, 261 och 341", "5f5f21d6", "tests/db/arbetsfordelare_364.sh",
+        for ord_ in ("Ordningen mot 363 är fri", "Kräver 042, 081, 143, 212, 230, 252, 253, 261 och 341", "5f5f21d6", "tests/db/arbetsfordelare_364.sh",
                      "supabase/rollback/364_arbetsfordelare.sql", "Advisors väntas bli 26/0/162/1 från 26/0/162/1", "(väntat 8/8)", KOMMANDO,
                      KOMMANDO_K, "cron.alter_job", "Avbrytandet ångras inte av återställningen", "zeus-build-live.yml", "(L8)",
                      "ingen grant till någon API-roll"):
@@ -280,12 +279,15 @@ class Migration364(unittest.TestCase):
         self.assertIn(hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest(), text)
         self.assertIn(hashlib.sha256((ROOT / "supabase/rollback" / MIG_NAMN).read_bytes()).hexdigest(), text)
         krav = z.forutsattningar("364", MIG, status)
-        self.assertIn("363", krav)
+        self.assertNotIn("363", krav)
         for nr in ("042", "073", "081", "097", "143", "167", "212", "230", "252", "253", "261", "341"):
             self.assertIn(nr, krav)
             self.assertIn(nr, status["i_drift"])
         ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))["migrationer"]
-        self.assertNotIn("364", ja, "inget drift-ja för 364 i den här ändringen")
+        if "364" in ja:  # drift-ja:t är bundet till exakt SQL-filen och återställningen
+            self.assertEqual(ja["364"]["sql_sha256"], hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest())
+            self.assertEqual(ja["364"]["rollback_sha256"], hashlib.sha256((ROOT / "supabase/rollback" / MIG_NAMN).read_bytes()).hexdigest())
+            self.assertIn(ja["364"]["sql_sha256"][:8], ja["364"]["citat"])
         res = json.loads((ROOT / "docs/zeus/RESERVATIONER.json").read_text(encoding="utf-8"))
         rad = [m for m in res["migrationer"] if m["nummer"] == 364]
         self.assertEqual(len(rad), 1)

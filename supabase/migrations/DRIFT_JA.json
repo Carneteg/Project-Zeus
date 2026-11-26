@@ -11,6 +11,13 @@
     "kalla": "Tobias svar i planeringsdialogen i Claude Code 2026-11-11 på frågan hur ändringar ska godkännas. Alternativets hela text: \"Ditt beslut från 5 november gäller fullt ut: allt som inte står på listan över sådant som alltid kräver dig införs utan fråga, även efter den här planen.\" Gäller bara lågrisk (BK-A) enligt docs/zeus/ROLLER.md och docs/zeus/DRIFT.md: byggaren för då in posten under migrationer. C-listan, destruktiv SQL och kritisk kvalitetsrisk kräver Tobias eget ja per migration, som förut."
   },
   "migrationer": {
+    "364": {
+      "datum": "2026-11-26",
+      "citat": "ja 364 048e04d5",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-26 cirka 06:50 CET, i frågeformuläret: \"ja 364 048e04d5 (Rekommenderas)\". Före det samma morgon, ordagrant: \"ja 364\" och \"1103 du mergar\", och i ett första frågeformulär \"ja 364 db1232bb (Rekommenderas)\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-26). Ja:t för db1232bb gäller inte längre: driftskriptet läste kommentaren \"körs efter 363\" i SQL-filens huvud som ett krav på 363, och raden ändrades till att 363 inte är ett krav (ingen kod ändrad), vilket gav en ny sha256. Svar på Claudes fråga efter GODKÄNN från fristående Opus-granskning på 8d88461f (PR #1103). Ja:t omfattar att 364 driftsätts före 363, att dispatchens [PROJEKT]-uppdrag som ingen kan köra avbryts vid första svepet och inte startas igen av återställningen, att den dagliga dispatchen inte skapar nya förrän en exekverare för projekt finns, och att självtestet arbetar mot driftens rader i block som rullas tillbaka. Avgränsat till SQL 364 med nedanstående SHA256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "048e04d5ab26548c3dc14c9a6a2a58f41d8cf61a9ed26c9a289f222a7e41e91a",
+      "rollback_sha256": "f5c43299876fc58f88b6db329b0792a2eee50c7e5128745bca8dee9cb7b3edea"
+    },
     "358": {
       "datum": "2026-11-25",
       "citat": "ja 358 7712d656",
