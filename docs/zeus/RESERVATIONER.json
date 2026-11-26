@@ -1368,7 +1368,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1036. Rematch origin/main (merge); gemensam RESERVATIONER-block med #1030/#1031/#1034. Claude mergar efter Exact GODKÄNN+CI.",
+      "lage": "PR #1036 L-a/L-b efter Claude GODKÄNN EFTER RÄTTNING (esc ur 00-start; 343-lärdom bort). Exact+CI. Claude mergar. Cursor mergar inte.",
       "gren": "cursor/satt-malprofil-26e9",
       "pr": 1036
     },
