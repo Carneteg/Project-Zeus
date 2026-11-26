@@ -21,7 +21,7 @@ Regeln, i ordning (listan `DATABAS` i skriptet, med fil:rad för varje beroende)
 3. Räknas inte (kända områden som kedjan inte läser): `docs/**`, `sites-admin/**`, `admin/**`, `projektmall/**`, `cloud/**`, `contracts/**`, `scripts/**`, `tests/**` och Markdown i roten.
 4. Allt annat kör: nya eller okända toppnivåmappar, rotfiler som `worker_v1_2.py` (den laddas av `tests/test_board_os.py`), andra workflows.
 
-Provet `tests/test_ci_databas_behovs.py` (klassen Beroenden) läser `tests/db` och de moduler workern laddar och fäller om ett nytt beroende inte står i listan.
+Provet `tests/test_ci_databas_behovs.py` (klassen Beroenden) läser `tests/db` och de moduler workern laddar och fäller de vanligaste formerna av ett nytt beroende som inte står i listan (`$REPO/…` i skalskript och `from cloud.x import` på modulnivå). Vakten är inte heltäckande: andra skrivsätt, till exempel `ROOT / "…"`, `"$REPO"/…` eller `from cloud import x`, fångas inte. Ett nytt beroende utanför `supabase/` och `tests/db/` ska därför läggas i listan för hand i samma PR, och nattkörningen är det sista skyddet.
 
 ## Tvinga fram en full körning
 
@@ -31,5 +31,5 @@ Provet `tests/test_ci_databas_behovs.py` (klassen Beroenden) läser `tests/db` o
 
 ## Övriga
 
-- **Zeus riskbaserad kvalitet** (`zeus-quality.yml`, jobbet "Kvalitetsverifiering (681)"): körs på varje PR och push till main. En ny push till samma PR avbryter den pågående körningen; pushar till main avbryts aldrig.
+- **Zeus riskbaserad kvalitet** (`zeus-quality.yml`, jobbet "Kvalitetsverifiering (681)"): körs på varje PR och push till main, oförändrad. Möjlig senare besparing som kräver ägarens ja: låta en ny push till samma PR avbryta PR:ens pågående körning.
 - **Zeus drift-lint (information)** (`zeus-drift-lint.yml`): bara vid push till main som rör `supabase/migrations/**` och varje natt (03:17 UTC), aldrig på PR. Den är inte obligatorisk, så `paths`-filtret lämnar ingen hängande kontroll. Före merge: `python3 scripts/drift_lint.py --bas origin/main`.

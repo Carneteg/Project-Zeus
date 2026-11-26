@@ -17,7 +17,7 @@ Regeln och vad som körs när: [CI.md](CI.md). Mätt 26/11 (1 000 körningar på
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
 | 07:35 CET | "varför är mitt githubactions så dyrt?" | Frågan. Claude svarade med mätningen ovan och förslag i punkter, där punkt 1 var att databasjobbet körs bara när `supabase/` eller `tests/db/` ändras och hela kedjan en gång per natt, och punkt 2 att drift-lint körs bara på main och nattligt, inte på varje PR. | – |
-| 07:45 CET | "Bra, jag tycker att vi ändrar github workflows så kostnaden minskar för nu är dne hutlös. Köär punkt 1-2" | Uppdrag till Claude att bygga punkt 1 och 2 (`actions-kostnad-20261126`, gren `claude/actions-kostnad`). Databasjobbet hoppar över sina dyra steg på PR och push till main när ändringen inte rör det kedjan läser, och slutar med success, så de obligatoriska kontrollerna och kvalitetskvittot är oförändrade. Natten kör hela kedjan och pausar auto-mergen vid rött som förut. Uppdraget är inget merge-ja. | Merge (kontrakt.yml, zeus-quality.yml och tests/test_agarbeslut.py står på C-listan) |
+| 07:45 CET | "Bra, jag tycker att vi ändrar github workflows så kostnaden minskar för nu är dne hutlös. Köär punkt 1-2" | Uppdrag till Claude att bygga punkt 1 och 2 (`actions-kostnad-20261126`, gren `claude/actions-kostnad`). Databasjobbet hoppar över sina dyra steg på PR och push till main när ändringen inte rör det kedjan läser, och slutar med success, så de obligatoriska kontrollerna och kvalitetskvittot är oförändrade. Natten kör hela kedjan och pausar auto-mergen vid rött som förut. Uppdraget är inget merge-ja. | Merge (kontrakt.yml och tests/test_agarbeslut.py står på C-listan) |
 
 ## 2026-11-25: Zeus ända till ända, mandat och piloter
 

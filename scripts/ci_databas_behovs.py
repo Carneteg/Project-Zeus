@@ -111,7 +111,7 @@ def andrade_filer(cwd: str | None = None, fore: str | None = None) -> list[str] 
             if not re.fullmatch(r"[0-9a-f]{40}", fore) or _git(["rev-parse", "HEAD^1"], cwd).strip() != fore:
                 return None
         ut = _git(["diff", "-z", "--no-renames", "--name-only", "HEAD^1", "HEAD"], cwd)
-    except (subprocess.SubprocessError, OSError):
+    except (subprocess.SubprocessError, OSError, ValueError):  # ValueError: filnamn som inte är giltig UTF-8
         return None
     return [r for r in ut.split("\0") if r]
 
