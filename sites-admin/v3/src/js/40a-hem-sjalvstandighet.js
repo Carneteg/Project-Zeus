@@ -1,7 +1,7 @@
 // ---------- v3: Hem · självständighet ----------
 // Tobias 2026-11-25: "ja enig, kör på detta" (punkt 4, migration 364): ett dagligt mått på självständighet överst på Hem.
 // Kortet läser vyn zeus_sjalvstandighet_dygn (de 14 senaste dygnen i svensk tid) med ägarens session och visar dygnets
-// siffror: uppdrag skapade, klara och fallerade, andel fel, tomma byggplatsminuter, ägarbeslut mot Zeus egna beslut och
+// siffror: uppdrag skapade, klara, fallerade och avbrutna av arbetsfördelaren, andel fel, tomma byggplatsminuter, ägarbeslut mot Zeus egna beslut och
 // kostnad. Läsningen går bara genom bakgrundsslingan (09-lasrytm.js: högst var 5:e minut, bara medan Hem är öppen och
 // fliken syns), aldrig vid omritning av Hem, så att Disk IO-budgeten inte belastas mer än en läsning per fem minuter.
 // Varje rad prövas mot kontraktet; en rad som inte följer det visas inte.
@@ -24,8 +24,8 @@ function hemSjalvKort(){
  const fel14=rader.reduce((a,r)=>a+r.fallerade,0),klara14=rader.reduce((a,r)=>a+r.klara,0);
  return '<section class="kort" id="hemSjalv" aria-label="Självständighet i dag"><h2>Självständighet i dag <span class="dampad">'+esc(d.dag)+'</span></h2>'
   +'<div class="matrad">'
-  +mcMat({nyckel:'hem-sjalv-skapade',etikett:'Uppdrag skapade',varde:d.skapade,fmt:'int',under:'klara '+d.klara+' · fallerade '+d.fallerade+jmf('skapade'),farg:'du'})
-  +hemSjalvMat({nyckel:'hem-sjalv-fel',etikett:'Andel fel',varde:d.andel_fel===null?null:Math.round(100*d.andel_fel),fmt:'int',under:(d.andel_fel===null?'inga avslutade uppdrag ännu':'procent av avslutade')+jmf('andel_fel'),andel:d.andel_fel===null?null:100*d.andel_fel,farg:'du'})
+  +mcMat({nyckel:'hem-sjalv-skapade',etikett:'Uppdrag skapade',varde:d.skapade,fmt:'int',under:'klara '+d.klara+' · fallerade '+d.fallerade+(d.avbrutna?' · avbrutna '+d.avbrutna:'')+jmf('skapade'),farg:'du'})
+  +hemSjalvMat({nyckel:'hem-sjalv-fel',etikett:'Andel fel',varde:d.andel_fel===null?null:Math.round(100*d.andel_fel),fmt:'int',under:(d.andel_fel===null?'inga avslutade uppdrag ännu':'procent av avslutade (fallerade och avbrutna)')+jmf('andel_fel'),andel:d.andel_fel===null?null:100*d.andel_fel,farg:'du'})
   +mcMat({nyckel:'hem-sjalv-tomma',etikett:'Tomma platsminuter',varde:d.tomma_platsminuter,fmt:'int',under:'av '+d.platser+' byggplatser'+jmf('tomma_platsminuter'),farg:'zeus'})
   +mcMat({nyckel:'hem-sjalv-beslut',etikett:'Zeus egna beslut',varde:d.zeus_beslut,fmt:'int',under:'ägarbeslut '+d.agarbeslut+' · Zeus andel '+hemSjalvProcent(d.andel_zeus_beslut)+jmf('andel_zeus_beslut'),farg:'zeus'})
   +mcMat({nyckel:'hem-sjalv-kostnad',etikett:'Kostnad i dag',varde:d.kostnad_sek,fmt:'kr',under:'modeller '+kr(d.kostnad_modeller_sek)+' · moln '+kr(d.kostnad_moln_sek)+jmf('kostnad_sek'),farg:'du'})

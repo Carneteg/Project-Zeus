@@ -21,7 +21,7 @@ const mig = fs.readFileSync(path.join(__dirname, '../supabase/migrations/364_arb
 const hem = fs.readFileSync(path.join(__dirname, 'v3/src/js/40-hem.js'), 'utf8');
 const atkomst = JSON.parse(fs.readFileSync(path.join(__dirname, '../contracts/sites-access.json'), 'utf8'));
 
-const rad = (x = {}) => ({ dag: '2026-11-25', skapade: 17, klara: 10, fallerade: 5, andel_fel: 0.333, tomma_platsminuter: 4100, platser: 4,
+const rad = (x = {}) => ({ dag: '2026-11-25', skapade: 17, klara: 10, fallerade: 5, avbrutna: 0, andel_fel: 0.333, tomma_platsminuter: 4100, platser: 4,
   agarbeslut: 3, zeus_beslut: 9, andel_zeus_beslut: 0.75, kostnad_modeller_sek: 41.5, kostnad_moln_sek: 2.25, kostnad_sek: 43.75, ...x });
 
 function setup(vyer, { rutt = 'hem', dold = false } = {}) {
@@ -106,6 +106,14 @@ function setup(vyer, { rutt = 'hem', dold = false } = {}) {
     assert(h.includes('data-mc-tal="hem-sjalv-kostnad" data-mc-varde="43.75"'), 'kostnad');
     assert(h.includes('14 dygn: 19 klara, 11 fallerade.'), 'summan över dygnen');
     assert(s.nod('hemSjalv').outerHTML.includes('Självständighet i dag'), 'kortet ritas om på plats efter läsningen');
+  }
+  // Uppdrag som arbetsfördelaren (364) avbröt visas i dygnets siffror; en rad utan kolumnen följer inte kontraktet.
+  {
+    const s = setup({ zeus_sjalvstandighet_dygn: { data: [rad({ avbrutna: 2 })], error: null } });
+    await s.slingor[0].kor();
+    assert(s.api.hemSjalvKort().includes('klara 10 · fallerade 5 · avbrutna 2'), 'avbrutna visas');
+    const utan = rad(); delete utan.avbrutna;
+    assert(!s.api.schemaCheck(s.api.HEM_SJALV_SCHEMA, utan), 'kolumnen avbrutna krävs');
   }
   // Ingen avslutad uppgift: andelen är okänd, inte noll.
   {

@@ -8,14 +8,21 @@
 # 2. Driftens läge före 364: ett [PROJEKT]-uppdrag i arbetsytan projekt (som 5f5f21d6) ligger kvar i kö utan exekverare,
 #    och fyllningen gör ingenting åt det.
 # 3. Stopp innan något ändras: okänd källa i fyllningen och 042:s vakt, ändrad ACL, en okänd ny funktion, en annan
-#    trigger med samma namn och ett okänt kommando i dispatchens cron-jobb.
+#    trigger med samma namn, ett okänt kommando i dispatchens cron-jobb, ett avstängt jobb, ett jobb som en annan roll äger
+#    och två jobb med samma namn (cron.job som i pg_cron: unikt på namn och roll).
 # 4. Torrkörningens mönster (begin, filen, självtestet två gånger, rollback): 8/8 två gånger, ingenting kvar.
 # 5. 364 två gånger: samma avtryck, bara fyllningen ändrad bland de befintliga, självtestet 8/8 och inga nya röda bland
-#    självtesterna. Med ett cron.job som i drift (en tabell och en stubbe som cron.schedule): dispatchens kommando får
-#    villkoret, självtestet är 8/8, och återställningen ger 081:s kommando igen.
+#    självtesterna. Med ett cron.job som i pg_cron (jobid, username, active, unikt på namn och roll; cron.schedule gör upsert
+#    på namn och roll, cron.alter_job ändrar på id): dispatcharnas kommandon får villkoret med exakt ett jobb per namn,
+#    självtestet är 8/8, och återställningen ger 081:s och 097:s kommandon igen; komponentjobbet får saknas; en 364 som
+#    använder cron.schedule på ett jobb som en annan roll äger stoppas av efterkontrollen (två jobb med namnet).
 # 6. Det driftlika provet: fyllningen avbryter uppdraget vid första svepet och öppnar ärendet hos zeus, nästa minut
 #    sveps inget, dispatchen skapar inget nytt [PROJEKT]-uppdrag; familjebytet med en annan familj (växelns val ersatt
-#    av en stubbe i en kopia) och det andra misslyckandet som ärende hos claude.
+#    av en stubbe i en kopia), en omstart efter bytet lämnas åt 042, och det andra misslyckandet som ärende hos claude.
+#    Ägarens uppdrag från godkännandet (gammalt mandat) och ett uppdrag med en V5-pilot avbryts inte; dispatchens gör det.
+#    Köärendet för ett projektuppdrag är hos claude, och stängt medan uppdraget ligger kvar i kö öppnas det inte igen.
+# 6b. Vyn mot den gamla formen (13b2dc25) på driftlika data: samma tal i de oförändrade kolumnerna, varje tabell läses en
+#    gång, och den beräknade kostnaden (EXPLAIN) är lägre.
 # 7. Mutationer: varje försvagad eller borttagen del fångas av självtestet.
 # 8. Nattpasset (322): sviten är med och grön.
 # 9. Återställningen: en okänd källa stoppar den; sedan exakt före-lägets schema, källor och inställningar; en andra
@@ -51,7 +58,7 @@ avtryck() { $Q -At -d "$1" -c "select string_agg(s || '=' || coalesce((select md
   from unnest(array['zeus_parallelbygge_fyll()', 'zeus_projekt_dispatch()',
                     'zeus_projekt_exekverare_finns_364()', 'zeus_fordelare_modellfel_364(text)', 'zeus_fordelare_lediga_364()',
                     'zeus_fordelare_projekt_364()', 'zeus_fordelare_planera_364()', 'zeus_fordelare_ko_364()', 'zeus_fordelare_svep_364()',
-                    'zeus_uppdrag_familj_364()', '$ST',
+                    'zeus_uppdrag_familj_364()', '$ST', 'zeus_fordelare_avbrytbart_364(uuid)', 'zeus_fordelare_stang_364()',
                     'zeus_uppdrag_forsok_guard()', 'zeus_byggplan_planera()', 'zeus_moln_hinder(uuid)', 'zeus_moln_bygghinder(uuid)',
                     'zeus_arende_oppna(jsonb)', 'zeus_utredning_valj_modell(jsonb)', 'zeus_projekt_uppdrag(uuid,text)',
                     'zeus_moln_nasta_uppdrag()', 'zeus_moln_begar_intern()'])
@@ -69,6 +76,28 @@ roda() {
     r=$(svit "$1" "$s")
     case "$r" in fel|0/0) printf '%s ' "$s" ;; *) [ "${r%/*}" = "${r#*/}" ] || printf '%s ' "$s" ;; esac
   done
+}
+# cron.job och cron.schedule/alter_job som i pg_cron 1.6: unikt på (jobname, username); schedule gör upsert på namn och
+# roll (current_user), alter_job ändrar ett jobb på dess id. $1: jobben som SQL-rader (jobname, schedule, command, username, active).
+cronstubbe() { cat <<SQL
+create table cron.job (jobid bigint generated always as identity primary key, schedule text not null, command text not null,
+  nodename text not null default 'localhost', nodeport int not null default 5432, database text not null default current_database(),
+  username text not null default current_user, active boolean not null default true, jobname text, unique (jobname, username));
+drop function if exists cron.schedule(text, text, text);
+create function cron.schedule(job_name text, schedule text, command text) returns bigint language sql as \$f\$
+  insert into cron.job (jobname, schedule, command) values (job_name, schedule, command)
+  on conflict (jobname, username) do update set schedule = excluded.schedule, command = excluded.command returning jobid \$f\$;
+create or replace function cron.alter_job(job_id bigint, schedule text default null, command text default null, database text default null,
+  username text default null, active boolean default null) returns void language plpgsql as \$f\$
+begin
+  update cron.job j set schedule = coalesce(alter_job.schedule, j.schedule), command = coalesce(alter_job.command, j.command),
+         database = coalesce(alter_job.database, j.database), username = coalesce(alter_job.username, j.username),
+         active = coalesce(alter_job.active, j.active)
+   where j.jobid = job_id;
+  if not found then raise exception 'Could not find valid entry for job %', job_id; end if;
+end \$f\$;
+insert into cron.job (jobname, schedule, command, username, active) values $1;
+SQL
 }
 schema() { pg_dump --schema-only --no-owner -d "$1" | sed '/^\\restrict /d; /^\\unrestrict /d'; }
 mig() { sed 's/^create extension if not exists pg_cron;/-- pg_cron (stubb)/' "$2" | PGOPTIONS="-c client_min_messages=warning" $Q -d "$1" -f - >/dev/null 2>"$TMP/mig.err"; }
@@ -138,11 +167,19 @@ stopp "create function zeus_fordelare_svep_364() returns jsonb language sql as \
   'zeus_spärr: 364: okänd källa för public.zeus_fordelare_svep_364()'
 stopp "create function pg_temp.t364() returns trigger language plpgsql as \$f\$ begin return new; end \$f\$; create trigger zeus_uppdrag_zz_familj_364 before update on agent_tasks for each row execute function pg_temp.t364();" \
   'zeus_spärr: 364: en annan trigger heter zeus_uppdrag_zz_familj_364'
-stopp "create table cron.job (jobid bigint, jobname text, schedule text, command text); insert into cron.job values (1, 'zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch(); select 1');" \
-  'zeus_spärr: 364: cron-jobbet zeus-projekt-dispatch har inte 081:s schema och kommando'
+stopp "$(cronstubbe "('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch(); select 1', 'postgres', true)")" \
+  'zeus_spärr: 364: cron-jobbet zeus-projekt-dispatch har inte sitt schema och kommando (081/097)'
+stopp "$(cronstubbe "('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch()', 'postgres', false)")" \
+  'zeus_spärr: 364: cron-jobbet zeus-projekt-dispatch är avstängt eller ägs av en annan roll än postgres'
+stopp "$(cronstubbe "('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch()', 'supabase_admin', true)")" \
+  'zeus_spärr: 364: cron-jobbet zeus-projekt-dispatch är avstängt eller ägs av en annan roll än postgres'
+stopp "$(cronstubbe "('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch()', 'postgres', true), ('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch()', 'supabase_admin', true)")" \
+  'zeus_spärr: 364: cron-jobbet zeus-projekt-dispatch finns 2 gånger'
+stopp "$(cronstubbe "('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch()', 'postgres', true), ('zeus-projekt-komponenter', '15 12 * * 3', 'select 1', 'postgres', true)")" \
+  'zeus_spärr: 364: cron-jobbet zeus-projekt-komponenter har inte sitt schema och kommando (081/097)'
 test "$(avtryck "$DB")" = "$FORE" || fel 'något ändrades trots stoppen'
 test "$(triggrar "$DB")" = "$FORE_T" || fel 'triggrarna ändrades trots stoppen'
-echo '364 OK: stopp vid okänd källa i fyllningen och 042:s vakt, ändrad ACL, en okänd ny funktion, en annan trigger med samma namn och ett okänt kommando i dispatchens cron-jobb, innan något ändras'
+echo '364 OK: stopp vid okänd källa i fyllningen och 042:s vakt, ändrad ACL, en okänd ny funktion, en annan trigger med samma namn, ett okänt kommando i dispatcharnas cron-jobb, ett avstängt jobb, ett jobb som en annan roll äger och två jobb med samma namn, innan något ändras'
 kopia "$DB" "${DB}_cron"
 
 # ---------------------------------------------------------------- 4. torrkörningens mönster
@@ -165,12 +202,12 @@ test "$(kallor "$DB")" = "$EFTER_K" || fel "källorna efter 364: $(kallor "$DB")
 inst "$DB" "$M364" '364 gick inte att installera en andra gång'
 test "$(avtryck "$DB")" = "$EFTER" || fel 'den andra installationen ändrade avtrycket'
 test "$(triggrar "$DB")" = "$EFTER_T" || fel 'den andra installationen ändrade triggrarna'
-test "$(printf '%s\n' "$FORE" | sed -n '2p;12,$p')" = "$(printf '%s\n' "$EFTER" | sed -n '2p;12,$p')" || fel 'en annan befintlig funktion än fyllningen ändrades'
+test "$(printf '%s\n' "$FORE" | sed -n '2p;14,$p')" = "$(printf '%s\n' "$EFTER" | sed -n '2p;14,$p')" || fel 'en annan befintlig funktion än fyllningen ändrades'
 for i in 1; do
   test "$(printf '%s\n' "$FORE" | sed -n "${i}p" | cut -d'|' -f2-)" = "$(printf '%s\n' "$EFTER" | sed -n "${i}p" | cut -d'|' -f2-)" \
     || fel "rättigheterna ändrades: $(printf '%s\n' "$EFTER" | sed -n "${i}p")"
 done
-for i in 3 4 5 6 7 8 9 10 11; do
+for i in 3 4 5 6 7 8 9 10 11 12 13; do
   printf '%s\n' "$EFTER" | sed -n "${i}p" | cut -d'|' -f2-3 | grep -qx '{postgres=X/postgres}|postgres' \
     || fel "en ny funktion har fel ägare eller ACL: $(printf '%s\n' "$EFTER" | sed -n "${i}p")"
 done
@@ -187,26 +224,50 @@ for s in $R1; do
 done
 echo "364 OK: 364 två gånger (samma avtryck, bara fyllningen ändrad, samma rättigheter, en ny trigger efter 042:s vakt, vyn bara för authenticated), självtestet 8/8; röda sviter efter: '${R1:-inga}'"
 
-# Dispatchens cron-jobb som i drift: cron.job och en cron.schedule som uppdaterar jobbet med samma namn (pg_cron 1.4+).
-$Q -d "${DB}_cron" >/dev/null <<'SQL'
-create table cron.job (jobid bigint generated always as identity, jobname text unique, schedule text, command text);
-insert into cron.job (jobname, schedule, command) values ('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch()'),
-  ('zeus-parallelbygge-fyll', '* * * * *', 'select zeus_parallelbygge_fyll()');
-create or replace function cron.schedule(a text, b text, c text) returns bigint language sql as $f$
-  insert into cron.job (jobname, schedule, command) values (a, b, c)
-  on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command returning jobid $f$;
+# Dispatcharnas cron-jobb som i drift (pg_cron: unikt på namn och roll, alter_job på id).
+kopia "${DB}_cron" "${DB}_cron2"
+kopia "${DB}_cron" "${DB}_cron3"
+$Q -d "${DB}_cron" >/dev/null <<SQL
+$(cronstubbe "('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch()', 'postgres', true), ('zeus-projekt-komponenter', '15 12 * * 3', 'select zeus_projekt_komponent_dispatch()', 'postgres', true), ('zeus-parallelbygge-fyll', '* * * * *', 'select zeus_parallelbygge_fyll()', 'postgres', true)")
 SQL
-jobb() { $Q -At -d "${DB}_cron" -c "select string_agg(jobname || '=' || schedule || '=' || command, ' | ' order by jobname) from cron.job"; }
-J0=$(jobb)
+jobb() { $Q -At -d "$1" -c "select string_agg(jobid || '=' || jobname || '=' || schedule || '=' || command || '=' || username || '=' || active, ' | ' order by jobname, jobid) from cron.job"; }
+J0=$(jobb "${DB}_cron")
 inst "${DB}_cron" "$M364" '364 gick inte att installera med cron.job'
-test "$(jobb)" = 'zeus-parallelbygge-fyll=* * * * *=select zeus_parallelbygge_fyll() | zeus-projekt-dispatch=15 7 * * *=select zeus_projekt_dispatch() where zeus_projekt_exekverare_finns_364()' \
-  || fel "dispatchens cron-jobb efter 364: $(jobb)"
+test "$(jobb "${DB}_cron")" = '3=zeus-parallelbygge-fyll=* * * * *=select zeus_parallelbygge_fyll()=postgres=true | 1=zeus-projekt-dispatch=15 7 * * *=select zeus_projekt_dispatch() where zeus_projekt_exekverare_finns_364()=postgres=true | 2=zeus-projekt-komponenter=15 12 * * 3=select zeus_projekt_komponent_dispatch() where zeus_projekt_exekverare_finns_364()=postgres=true' \
+  || fel "dispatcharnas cron-jobb efter 364: $(jobb "${DB}_cron")"
 r=$(monster "${DB}_cron"); test "$r" = 11111111 || fel "självtestet med cron.job: $r"
 inst "${DB}_cron" "$M364" '364 gick inte att installera en andra gång med cron.job'
+test "$($Q -At -d "${DB}_cron" -c "select count(*) from cron.job")" = 3 || fel 'den andra installationen lade till ett cron-jobb'
 inst "${DB}_cron" "$A364" 'återställningen gick inte att köra med cron.job'
-test "$(jobb)" = "$J0" || fel "återställningen gav inte 081:s cron-jobb: $(jobb)"
+test "$(jobb "${DB}_cron")" = "$J0" || fel "återställningen gav inte 081:s och 097:s cron-jobb: $(jobb "${DB}_cron")"
+inst "${DB}_cron" "$A364" 'återställningen gick inte att köra en andra gång med cron.job'
+test "$(jobb "${DB}_cron")" = "$J0" || fel 'den andra återställningen ändrade cron-jobben'
 slang "${DB}_cron"
-echo '364 OK: med cron.job som i drift får dispatchens jobb villkoret (en gång, två installationer), självtestet är 8/8, och återställningen ger 081:s kommando igen'
+# Komponentjobbet saknas: bara dispatchens jobb ändras.
+$Q -d "${DB}_cron2" >/dev/null <<SQL
+$(cronstubbe "('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch()', 'postgres', true)")
+SQL
+inst "${DB}_cron2" "$M364" '364 gick inte att installera utan komponentjobbet'
+test "$(jobb "${DB}_cron2")" = '1=zeus-projekt-dispatch=15 7 * * *=select zeus_projekt_dispatch() where zeus_projekt_exekverare_finns_364()=postgres=true' \
+  || fel "dispatchens cron-jobb utan komponentjobbet: $(jobb "${DB}_cron2")"
+r=$(monster "${DB}_cron2"); test "$r" = 11111111 || fel "självtestet utan komponentjobbet: $r"
+slang "${DB}_cron2"
+# Stubben fångar dubbla jobb: en 364 utan rollkontroll som använder cron.schedule på ett jobb som en annan roll äger ger
+# ett andra jobb, och efterkontrollen (exakt ett jobb med namnet) stoppar den.
+$Q -d "${DB}_cron3" >/dev/null <<SQL
+$(cronstubbe "('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch()', 'supabase_admin', true)")
+SQL
+sed -e "s/where jobname = \$1 and active and username = current_user' into v using r.namn;/where jobname = \$1 and active' into v using r.namn;/" \
+    -e "s/where jobname = \$1 and active and username = current_user and schedule = \$2 and command in (\$3, \$4)'/where jobname = \$1 and active and schedule = \$2 and command in (\$3, \$4)'/" \
+    -e "s/perform cron.alter_job(job_id := v_id, command := v_ny);/perform cron.schedule(r.namn, r.tid, v_ny);/" "$M364" >"$TMP/m364_schedule.sql"
+test "$(grep -c 'perform cron.schedule(r.namn, r.tid, v_ny);' "$TMP/m364_schedule.sql")" = 1 || fel 'mutanten med cron.schedule byggdes inte'
+if ut=$(PGOPTIONS="-c client_min_messages=warning" $Q -1 -d "${DB}_cron3" -f "$TMP/m364_schedule.sql" 2>&1); then
+  fel '364 med cron.schedule på ett jobb som en annan roll äger gick igenom'
+fi
+case "$ut" in *'zeus_spärr: 364: cron-jobbet zeus-projekt-dispatch finns 2 gånger efter ändringen'*) ;; *) fel "mutanten med cron.schedule stoppade av annat skäl: $ut" ;; esac
+test "$($Q -At -d "${DB}_cron3" -c "select count(*) from cron.job")" = 1 || fel 'den stoppade mutanten lämnade ett andra jobb'
+slang "${DB}_cron3"
+echo '364 OK: med cron.job som i pg_cron får dispatcharnas jobb villkoret med cron.alter_job (exakt ett jobb per namn, två installationer), självtestet är 8/8, komponentjobbet får saknas, återställningen ger 081:s och 097:s kommandon igen, och en 364 med cron.schedule på en annan rolls jobb stoppas av efterkontrollen'
 
 # ---------------------------------------------------------------- 6. det driftlika provet
 kopia "$DB" "${DB}_drift"
@@ -256,7 +317,189 @@ SQL
 test "$(printf '%s\n' "$r" | grep '|' | sed -n 1p)" = 'pending|false|stubfamilj/stub-1|anthropic|1' || fel "familjebytet: $(printf '%s\n' "$r" | grep '|' | sed -n 1p)"
 test "$(printf '%s\n' "$r" | grep '|' | sed -n 2p)" = 'failed|true|claude/oppen' || fel "det andra misslyckandet: $(printf '%s\n' "$r" | grep '|' | sed -n 2p)"
 slang "${DB}_familj"
-echo '364 OK: det driftlika provet: första svepet avbryter [PROJEKT]-uppdraget och öppnar ärendet hos zeus, fyllningen sveper var tionde minut, dispatchen skapar inget nytt; modellfelet byter familj (anthropic -> stubfamilj) och det andra misslyckandet blir ett ärende hos claude i felkön'
+# En omstart efter bytet (running -> pending, [avbrutet av omstart]) lämnas åt 042: inget ärende, uppdraget ligger kvar i kö.
+kopia "$DB" "${DB}_omstart"
+r=$($Q -At -d "${DB}_omstart" <<'SQL'
+create or replace function zeus_utredning_valj_modell(p_inblandade jsonb) returns jsonb language sql stable as $f$
+  select case when p_inblandade -> 'leverantorer' ? 'stubfamilj' then null
+              else '{"leverantor": "stubfamilj", "modell": "stub-1", "avslappad": false}'::jsonb end $f$;
+insert into agent_workers (name, enabled) values ('prov-364', false);
+select set_config('prov.arende', (select zeus_arende_oppna(jsonb_build_object('klass', 'arbete', 'kalla', 'prov_fordelare', 'signatur', 'prov364:omstart',
+  'ansvarig', 'claude', 'rubrik', 'Prov 364', 'beskrivning', 'Prov 364.')))::text, false);
+insert into agent_tasks (goal, workspace_id) values ('[TEXTLÄGE] Prov 364 omstart', (select id from zeus_workspaces where slug = 'zeus'));
+select set_config('prov.task', (select id from agent_tasks where goal = '[TEXTLÄGE] Prov 364 omstart')::text, false);
+insert into zeus_utredning (arende_id, forsok, task_id, leverantor, modell, tak_sek)
+values (current_setting('prov.arende')::uuid, 1, current_setting('prov.task')::uuid, 'anthropic', 'claude-sonnet-5-5', 20);
+update agent_tasks set status = 'running', claimed_by = (select id from agent_workers where name = 'prov-364'), claimed_at = now(), started_at = now()
+ where id = current_setting('prov.task')::uuid;
+update agent_tasks set status = 'failed', error = 'claude-sonnet-5-5: HTTP 529 overloaded_error' where id = current_setting('prov.task')::uuid;
+update agent_tasks set status = 'running', claimed_by = (select id from agent_workers where name = 'prov-364'), claimed_at = now(), started_at = now()
+ where id = current_setting('prov.task')::uuid;
+update agent_tasks set status = 'pending', claimed_by = null, claimed_at = null, error = '[avbrutet av omstart]' where id = current_setting('prov.task')::uuid;
+select t.status || '|' || t.i_felko || '|' || (select count(*) from zeus_arende a where a.kalla = 'fordelare' and a.signatur = 'fordelare364:familj:' || t.id)
+  from agent_tasks t where t.id = current_setting('prov.task')::uuid;
+SQL
+)
+test "$(printf '%s\n' "$r" | grep '|' | tail -1)" = 'pending|false|0' || fel "omstarten efter familjebytet: $(printf '%s\n' "$r" | grep '|' | tail -1)"
+slang "${DB}_omstart"
+# Ägarens uppdrag från godkännandet (mandatet och uppdraget i samma transaktion, båda gamla) och ett uppdrag som en
+# riktad körning väntar på (V5-pilot) avbryts inte; dispatchens uppdrag gör det. 073:s zeus_ide_guard stängs av i den
+# kastbara kopian för att åldra mandatet; piloten läggs utan FK-triggrar (session_replication_role, bara i kopian).
+kopia "$DB" "${DB}_agare"
+r=$($Q -At -d "${DB}_agare" <<'SQL'
+update agent_workers set enabled = false where name <> 'zeus-cloud';
+update zeus_installningar set varde = '5' where nyckel = 'projekt.uppdrag_per_dygn';
+select set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}', false);
+select set_config('prov.svar', zeus_ide_skapa('Prov 364 ägaren', jsonb_build_object(
+  'problem', 'Frisörer tappar bokningar.', 'malgrupp', 'Svenska frisörsalonger',
+  'efterfragan', jsonb_build_array(jsonb_build_object('belagg', 'Frågor i forum', 'kalla', 'forum', 'url', 'https://example.com/a')),
+  'konkurrenter', 'Två verktyg', 'intaktsmodell', 'Abonnemang', 'kostnad', 'Låg', 'risker', 'Få köpare',
+  'stoppvillkor', 'Ingen försäljning efter 300 kr'), null)::text, false);
+select set_config('request.jwt.claims', '', false);
+update agent_tasks set status = 'completed', result = 'KÖR (hög): rimligt.' where rad_id = (current_setting('prov.svar')::jsonb ->> 'rad_id')::uuid;
+select set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}', false);
+select set_config('prov.pid', (zeus_ide_godkann((current_setting('prov.svar')::jsonb ->> 'ide_id')::uuid,
+  (select x.sha from zeus_ide_bedomningar x where x.ide_id = (current_setting('prov.svar')::jsonb ->> 'ide_id')::uuid order by x.version desc limit 1),
+  60, 0, 0, array['publicera', 'organiskt'], null, 0) ->> 'project_id'), false);
+select set_config('request.jwt.claims', '', false);
+select 'samma|' || (select count(*) from agent_tasks t join zeus_projektmandat m on m.project_id = t.projekt_id and m.godkand_at = t.created_at
+                      where t.projekt_id = current_setting('prov.pid')::uuid and t.goal like '[TEXTLÄGE] [PROJEKT]%');
+select set_config('prov.t', (now() - interval '1 day')::text, false);
+alter table zeus_projektmandat disable trigger zeus_ide_guard;
+update zeus_projektmandat set godkand_at = current_setting('prov.t')::timestamptz where project_id = current_setting('prov.pid')::uuid;
+alter table zeus_projektmandat enable trigger zeus_ide_guard;
+update agent_tasks set created_at = current_setting('prov.t')::timestamptz where projekt_id = current_setting('prov.pid')::uuid and goal like '[TEXTLÄGE] [PROJEKT]%';
+select set_config('prov.agare', (select id from agent_tasks where projekt_id = current_setting('prov.pid')::uuid and status = 'pending' and goal like '[TEXTLÄGE] [PROJEKT]%')::text, false);
+-- Ett andra projekt med ett uppdrag från dispatchen (inget mandat i samma transaktion) och en V5-pilot som väntar på det.
+insert into board_projects (name, thesis, status) values ('Prov 364 V5', 'Prov 364.', 'aktiv');
+select set_config('zeus.projekt_fn', '1', false);
+insert into agent_tasks (goal, workspace_id, source, budget_sek, projekt_id, projekt_typ, created_at)
+select '[TEXTLÄGE] [PROJEKT] Bygg vidare på projektet prov-364-v5', (select id from zeus_workspaces where slug = 'projekt'), 'projekt', 1, b.id, 'bygg',
+       now() - interval '1 day' from board_projects b where b.name = 'Prov 364 V5';
+insert into agent_tasks (goal, workspace_id, source, budget_sek, projekt_id, projekt_typ, created_at)
+select '[TEXTLÄGE] [PROJEKT] Organisk marknadsföring för prov-364-v5', (select id from zeus_workspaces where slug = 'projekt'), 'projekt', 1, b.id, 'marknad',
+       now() - interval '1 day' from board_projects b where b.name = 'Prov 364 V5';
+select set_config('zeus.projekt_fn', '', false);
+set session_replication_role = replica;
+insert into zeus_v5_piloter (markor, titel, fraga_sha256, skill, bestallning_id, rad_id, bygg_task_id, lage)
+select 'ZEUS_CLOUD_AUTH_V5_20261126', 'Prov 364 pilot', repeat('a', 64), 'prov', gen_random_uuid(), gen_random_uuid(), t.id, 'bygge'
+  from agent_tasks t where t.goal = '[TEXTLÄGE] [PROJEKT] Bygg vidare på projektet prov-364-v5';
+set session_replication_role = origin;
+select zeus_fordelare_projekt_364();
+select 'agare|' || (select status from agent_tasks where id = current_setting('prov.agare')::uuid)
+  || '|' || (select status from agent_tasks where goal = '[TEXTLÄGE] [PROJEKT] Bygg vidare på projektet prov-364-v5')
+  || '|' || (select status from agent_tasks where goal = '[TEXTLÄGE] [PROJEKT] Organisk marknadsföring för prov-364-v5');
+SQL
+)
+test "$(printf '%s\n' "$r" | grep '^samma|')" = 'samma|1' || fel "godkännandet lade inte uppdraget i samma transaktion som mandatet: $(printf '%s\n' "$r" | grep '^samma|')"
+test "$(printf '%s\n' "$r" | grep '^agare|')" = 'agare|pending|pending|cancelled' || fel "ägarens uppdrag, V5-piloten och dispatchens uppdrag: $(printf '%s\n' "$r" | grep '^agare|')"
+slang "${DB}_agare"
+# Köärendet för ett projektuppdrag (som en byggorder som väntar på en plats) är hos claude, och när en utredning har
+# stängt det medan uppdraget ligger kvar i kö öppnar fyllningens svep inget nytt (inget nytt ärende, ingen ny utredning).
+kopia "$DB" "${DB}_ko"
+r=$($Q -At -d "${DB}_ko" <<'SQL'
+insert into board_projects (name, thesis, status) values ('Prov 364 kö', 'Prov 364.', 'aktiv');
+select set_config('zeus.projekt_fn', '1', false);
+insert into agent_tasks (goal, workspace_id, budget_sek, projekt_id, projekt_typ, created_at)
+select '[TEXTLÄGE] Prov 364 kö i projekt', (select id from zeus_workspaces where slug = 'zeus'), 1, b.id, 'bygg', now() - interval '1 day'
+  from board_projects b where b.name = 'Prov 364 kö';
+select set_config('zeus.projekt_fn', '', false);
+select zeus_parallelbygge_fyll();
+select set_config('prov.task', (select id from agent_tasks where goal = '[TEXTLÄGE] Prov 364 kö i projekt')::text, false);
+select 'ett|' || string_agg(a.ansvarig || '/' || a.status, ',') from zeus_arende a where a.kalla = 'fordelare' and a.signatur = 'fordelare364:ko:' || current_setting('prov.task');
+select zeus_arende_uppdatera(a.id, 'stangd', 'Prov 364: utredningen stängde.') from zeus_arende a
+ where a.kalla = 'fordelare' and a.signatur = 'fordelare364:ko:' || current_setting('prov.task') and a.status = 'oppen';
+update zeus_fordelare_logg set at = at - interval '10 minutes';
+select zeus_parallelbygge_fyll();
+update zeus_fordelare_logg set at = at - interval '10 minutes';
+select zeus_parallelbygge_fyll();
+select 'tva|' || count(*) || '|' || string_agg(a.status, ',') || '|' || (select count(*) from zeus_fordelare_logg)
+  from zeus_arende a where a.kalla = 'fordelare' and a.signatur = 'fordelare364:ko:' || current_setting('prov.task');
+SQL
+)
+test "$(printf '%s\n' "$r" | grep '^ett|')" = 'ett|claude/oppen' || fel "köärendet för projektuppdraget: $(printf '%s\n' "$r" | grep '^ett|')"
+test "$(printf '%s\n' "$r" | grep '^tva|')" = 'tva|1|stangd|3' || fel "ett stängt köärende öppnades igen: $(printf '%s\n' "$r" | grep '^tva|')"
+slang "${DB}_ko"
+echo '364 OK: det driftlika provet: första svepet avbryter [PROJEKT]-uppdraget och öppnar ärendet hos zeus, fyllningen sveper var tionde minut, dispatchen skapar inget nytt; modellfelet byter familj (anthropic -> stubfamilj) och det andra misslyckandet blir ett ärende hos claude i felkön, en omstart efter bytet lämnas åt 042; ägarens uppdrag från godkännandet och ett uppdrag med V5-pilot avbryts inte, dispatchens gör det; köärendet för ett projektuppdrag är hos claude och öppnas inte igen efter att det stängts medan uppdraget ligger i kö'
+
+# ---------------------------------------------------------------- 6b. vyn mot den gamla formen (13b2dc25)
+kopia "$DB" "${DB}_vy"
+$Q -d "${DB}_vy" >/dev/null <<'SQL'
+create view public.zeus_sjalvstandighet_gammal_364 with (security_invoker = true) as
+with tak as (
+  select coalesce((select (x.varde #>> '{}')::int from public.zeus_installningar x where x.nyckel = 'bygge.max_parallel_globalt'), 4) as platser
+), dagar as (
+  select d::date as dag, (d::date::timestamp at time zone 'Europe/Stockholm') as fran,
+         ((d::date + 1)::timestamp at time zone 'Europe/Stockholm') as till
+    from generate_series((now() at time zone 'Europe/Stockholm')::date - 13, (now() at time zone 'Europe/Stockholm')::date, interval '1 day') d
+), tal as (
+  select g.dag, g.fran, g.till,
+    (select count(*) from public.agent_tasks t where t.created_at >= g.fran and t.created_at < g.till)::integer as skapade,
+    (select count(*) from public.agent_tasks t where t.status = 'completed' and t.completed_at >= g.fran and t.completed_at < g.till)::integer as klara,
+    (select count(*) from public.agent_tasks t where t.felko_at >= g.fran and t.felko_at < g.till)::integer as fallerade,
+    (select count(*) from public.zeus_agarbeslut b where b.besvarad_at >= g.fran and b.besvarad_at < g.till)::integer as agarbeslut,
+    (select count(*) from public.zeus_sjalvandring s where s.skapad_at >= g.fran and s.skapad_at < g.till)::integer as zeus_beslut,
+    round(greatest(0, (select platser from tak) * extract(epoch from (least(g.till, now()) - g.fran)) / 60
+      - coalesce((select sum(extract(epoch from (least(coalesce(k.klar_at, now()), g.till) - greatest(coalesce(k.startad_at, k.begard_at), g.fran))) / 60)
+                    from public.zeus_moln_korningar k
+                   where k.byggorder_id is not null and coalesce(k.startad_at, k.begard_at) < g.till
+                     and coalesce(k.klar_at, now()) > g.fran), 0)))::integer as tomma_platsminuter,
+    coalesce((select sum(v.kostnad_sek) from public.zeus_vaxel_log v where v.created_at >= g.fran and v.created_at < g.till), 0)::numeric(12, 2) as kostnad_modeller_sek,
+    coalesce((select sum(k.kostnad_sek) from public.zeus_moln_korningar k where k.klar_at >= g.fran and k.klar_at < g.till), 0)::numeric(12, 2) as kostnad_moln_sek
+  from dagar g
+)
+select dag, skapade, klara, fallerade,
+       case when klara + fallerade > 0 then round(fallerade::numeric / (klara + fallerade), 3) end as andel_fel,
+       tomma_platsminuter, (select platser from tak) as platser,
+       agarbeslut, zeus_beslut,
+       case when agarbeslut + zeus_beslut > 0 then round(zeus_beslut::numeric / (agarbeslut + zeus_beslut), 3) end as andel_zeus_beslut,
+       kostnad_modeller_sek, kostnad_moln_sek, (kostnad_modeller_sek + kostnad_moln_sek)::numeric(12, 2) as kostnad_sek
+  from tal;
+;
+insert into agent_tasks (goal, workspace_id) values ('[TEXTLÄGE] Prov 364 mall', (select id from zeus_workspaces where slug = 'zeus'));
+set session_replication_role = replica;
+insert into agent_tasks (goal, workspace_id, styrkontrakt_version, styrkontrakt_sha256, status, created_at, completed_at, felko_at, i_felko, felko_orsak)
+select '[TEXTLÄGE] Prov 364 data ' || g, m.workspace_id, m.styrkontrakt_version, m.styrkontrakt_sha256,
+       case g % 4 when 0 then 'completed' when 1 then 'failed' when 2 then 'cancelled' else 'pending' end,
+       now() - (g % 20) * interval '1 day' - (g % 24) * interval '1 hour',
+       case when g % 4 in (0, 2) then now() - (g % 20) * interval '1 day' + interval '1 hour' end,
+       case when g % 4 = 1 then now() - (g % 20) * interval '1 day' end, g % 4 = 1,
+       case when g % 8 = 2 then 'Avbrutet av arbetsfördelaren (364): prov.' end
+  from generate_series(1, 20000) g, (select * from agent_tasks where goal = '[TEXTLÄGE] Prov 364 mall') m;
+insert into zeus_vaxel_log (workspace_id, klass, provider, model, kostnad_sek, created_at)
+select (select id from zeus_workspaces where slug = 'zeus'), 'skriva', 'anthropic', 'prov', 0.25, now() - (g % 20) * interval '1 day' - (g % 24) * interval '1 hour'
+  from generate_series(1, 20000) g;
+insert into zeus_moln_korningar (task_id, forsok, status, begard_at, startad_at, klar_at, kostnad_sek, byggorder_id)
+select (select id from agent_tasks where goal = '[TEXTLÄGE] Prov 364 mall'), g, 'klar', now() - (g % 20) * interval '1 day',
+       now() - (g % 20) * interval '1 day', now() - (g % 20) * interval '1 day' + interval '30 minutes', 1,
+       case when g % 2 = 0 then gen_random_uuid() end
+  from generate_series(1, 2000) g;
+insert into zeus_sjalvandring (vad, nyckel, motivering, skapad_at)
+select case when g % 2 = 0 then 'arende' else 'autonomi' end, 'prov364-' || g, 'Prov 364: motivering för vyprovet.', now() - (g % 20) * interval '1 day'
+  from generate_series(1, 4000) g;
+set session_replication_role = origin;
+analyze;
+SQL
+# Samma tal i de kolumner som inte har ändrat betydelse (zeus_beslut räknar nu inte ärenden, andel_fel räknar avbrutna).
+d=$($Q -At -d "${DB}_vy" -c "select count(*) from ((select dag, skapade, klara, fallerade, tomma_platsminuter, platser, agarbeslut, kostnad_modeller_sek, kostnad_moln_sek, kostnad_sek from zeus_sjalvstandighet_dygn
+  except all select dag, skapade, klara, fallerade, tomma_platsminuter, platser, agarbeslut, kostnad_modeller_sek, kostnad_moln_sek, kostnad_sek from zeus_sjalvstandighet_gammal_364)
+  union all (select dag, skapade, klara, fallerade, tomma_platsminuter, platser, agarbeslut, kostnad_modeller_sek, kostnad_moln_sek, kostnad_sek from zeus_sjalvstandighet_gammal_364
+  except all select dag, skapade, klara, fallerade, tomma_platsminuter, platser, agarbeslut, kostnad_modeller_sek, kostnad_moln_sek, kostnad_sek from zeus_sjalvstandighet_dygn)) x")
+test "$d" = 0 || fel "vyn och den gamla formen skiljer sig på $d rader"
+test "$($Q -At -d "${DB}_vy" -c "select sum(zeus_beslut) || '|' || sum(avbrutna) from zeus_sjalvstandighet_dygn")" \
+  = "$($Q -At -d "${DB}_vy" -c "select (select count(*) from zeus_sjalvandring where vad <> 'arende' and skapad_at >= ((now() at time zone 'Europe/Stockholm')::date - 13)::timestamp at time zone 'Europe/Stockholm') || '|' || (select count(*) from agent_tasks where status = 'cancelled' and felko_orsak like 'Avbrutet av arbetsfördelaren (364)%' and completed_at >= ((now() at time zone 'Europe/Stockholm')::date - 13)::timestamp at time zone 'Europe/Stockholm')")" \
+  || fel 'zeus_beslut räknar ärenden eller avbrutna stämmer inte'
+plan() { $Q -At -d "${DB}_vy" -c "explain (format json) select * from $1"; }
+lasningar() { plan "$1" | grep -o '"Relation Name": "[a-z_]*"' | sort | uniq -c | awk '{print $NF "=" $1}' | tr -d '"' | paste -sd, -; }
+kostnad() { plan "$1" | grep -o '"Total Cost": [0-9.]*' | head -1 | awk '{print $NF}'; }
+NY_L=$(lasningar zeus_sjalvstandighet_dygn); GA_L=$(lasningar zeus_sjalvstandighet_gammal_364)
+NY_K=$(kostnad zeus_sjalvstandighet_dygn); GA_K=$(kostnad zeus_sjalvstandighet_gammal_364)
+for t in agent_tasks zeus_agarbeslut zeus_sjalvandring zeus_vaxel_log zeus_moln_korningar; do
+  printf '%s\n' "$NY_L" | tr ',' '\n' | grep -qx "$t=1" || fel "vyn läser $t inte exakt en gång: $NY_L"
+done
+awk -v n="$NY_K" -v g="$GA_K" 'BEGIN { exit !(n * 4 < g) }' || fel "vyns beräknade kostnad $NY_K är inte under en fjärdedel av den gamla formens $GA_K"
+slang "${DB}_vy"
+echo "364 OK: vyn ger samma tal som den gamla formen i de oförändrade kolumnerna, zeus_beslut utan ärenden och avbrutna som räknat direkt; läsningar ny: $NY_L, gammal: $GA_L; beräknad kostnad ny $NY_K, gammal $GA_K"
 
 # ---------------------------------------------------------------- 7. mutationer
 mutera() {  # $1 namn, $2 SQL i en transaktion, $3 del som ska bli röd (1-8)
@@ -270,21 +513,33 @@ mutera() {  # $1 namn, $2 SQL i en transaktion, $3 del som ska bli röd (1-8)
   echo "364 OK: mutationen '$1' fångas ($m)"
 }
 ers() { printf "do \$m\$ begin execute replace(pg_get_functiondef('%s'::regprocedure), %s, %s); end \$m\$;" "$1" "$2" "$3"; }
-mutera 'dispatchens cron-jobb utan villkor' "create table cron.job (jobid bigint, jobname text, schedule text, command text); insert into cron.job values (1, 'zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch()');" 3
+vyers() { printf "do \$m\$ begin execute 'create or replace view zeus_sjalvstandighet_dygn with (security_invoker = true) as ' || replace(pg_get_viewdef('zeus_sjalvstandighet_dygn'::regclass), %s, %s); end \$m\$;" "$1" "$2"; }
+mutera 'dispatchens cron-jobb utan villkor' "$(cronstubbe "('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch()', 'postgres', true)")" 1
+mutera 'komponentjobbet utan villkor' "$(cronstubbe "('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch() where zeus_projekt_exekverare_finns_364()', 'postgres', true), ('zeus-projekt-komponenter', '15 12 * * 3', 'select zeus_projekt_komponent_dispatch()', 'postgres', true)")" 1
+mutera 'dispatchens cron-jobb utan villkor (dispatchen)' "$(cronstubbe "('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch()', 'postgres', true)")" 3
 mutera 'exekveraren finns alltid' "$(ers zeus_projekt_exekverare_finns_364\(\) "'w.enabled and'" "'true or w.enabled and'")" 3
 mutera 'exekveraren finns aldrig' "$(ers zeus_projekt_exekverare_finns_364\(\) "'select exists'" "'select false and exists'")" 2
+mutera 'exekveraren utan förmågan projekt' "$(ers zeus_projekt_exekverare_finns_364\(\) "' and ''projekt'' = any(coalesce(w.capabilities, ''{}''))'" "''")" 2
 mutera 'projektuppdrag utan åldersgräns' "$(ers zeus_fordelare_projekt_364\(\) "'and a.created_at < now() - make_interval(mins => v_min)'" "''")" 2
 mutera 'projektärendet hos claude' "$(ers zeus_fordelare_projekt_364\(\) "'''ansvarig'', ''zeus'''" "'''ansvarig'', ''claude'''")" 2
+mutera 'ägarens uppdrag avbryts' "$(ers zeus_fordelare_avbrytbart_364\(uuid\) "'pm.godkand_at = a.created_at'" "'false'")" 3
+mutera 'projektuppdrag utan avbrytbart-villkor' "$(ers zeus_fordelare_projekt_364\(\) "'and zeus_fordelare_avbrytbart_364(a.id)'" "''")" 2
+mutera 'ärendena stängs aldrig' "$(ers zeus_fordelare_stang_364\(\) "'perform zeus_arende_uppdatera(a.id, ''lost'', a.utfall);'" "'null;'")" 2
+mutera 'familjeärendet stängs i felkön' "$(ers zeus_fordelare_stang_364\(\) "'and x.status = ''failed'' and coalesce(x.i_felko, false)'" "'and false'")" 5
 mutera 'fyllningen utan svep' "$(ers zeus_parallelbygge_fyll\(\) "'perform zeus_fordelare_svep_364();'" "'null;'")" 1
 mutera 'planeringen utan platstak' "$(ers zeus_fordelare_lediga_364\(\) "'greatest(0, '" "'1 + greatest(0, '")" 4
 mutera 'modellfel aldrig' "$(ers zeus_fordelare_modellfel_364\(text\) "'return p_fel ~*'" "'return false and p_fel ~*'")" 5
 mutera 'familjebytet utan andra ärendet' "$(ers zeus_uppdrag_familj_364\(\) "'''Andra misslyckandet efter familjebytet (364): '''" "'''Andra försöket (364): '''")" 5
+mutera 'omstart efter bytet blir ärende' "$(ers zeus_uppdrag_familj_364\(\) "'v_byten > 0 and new.status is distinct from'" "'false and new.status is distinct from'")" 5
 mutera 'triggern av' 'alter table agent_tasks disable trigger zeus_uppdrag_zz_familj_364;' 1
 mutera 'kön utan ärende' "$(ers zeus_fordelare_ko_364\(\) "'perform zeus_arende_oppna('" "'perform jsonb_typeof('")" 6
-mutera 'köärendet hos zeus' "$(ers zeus_fordelare_ko_364\(\) "'then ''zeus'' else ''claude'' end'" "'then ''zeus'' else ''zeus'' end'")" 6
+mutera 'köärendet hos zeus' "$(ers zeus_fordelare_ko_364\(\) "'''ansvarig'', ''claude'', ''signatur'', ''fordelare364:ko:'''" "'''ansvarig'', ''zeus'', ''signatur'', ''fordelare364:ko:'''")" 6
+mutera 'stängt köärende öppnas igen' "$(ers zeus_fordelare_ko_364\(\) "'z.status in (''lost'', ''stangd'') and z.stangd_at >='" "'false and z.stangd_at >='")" 6
 mutera 'köärendet löses aldrig' "$(ers zeus_fordelare_ko_364\(\) "'perform zeus_arende_uppdatera(a.id, ''lost'''" "'perform zeus_arende_uppdatera(a.id, ''oppen'''")" 6
 mutera 'svepet under nödstopp' "$(ers zeus_fordelare_svep_364\(\) "'''nodstopp'') #>> ''{}'')::boolean, false)'" "'''nodstopp'') #>> ''{}'')::boolean, false) and false'")" 7
-mutera 'vyn med 7 dygn' "do \$m\$ begin execute 'create or replace view zeus_sjalvstandighet_dygn with (security_invoker = true) as ' || replace(pg_get_viewdef('zeus_sjalvstandighet_dygn'::regclass), '::date - 13', '::date - 6'); end \$m\$;" 7
+mutera 'vyn med 7 dygn' "$(vyers "'generate_series(0, 13)'" "'generate_series(0, 6)'")" 7
+mutera 'ärenden räknas som egna beslut' "$(vyers "'(s.vad <> ''arende''::text)'" "'true'")" 7
+mutera '364:s avbrutna räknas inte' "$(vyers "'%Avbrutet av arbetsfördelaren (364)%'" "'%Inte avbrutet%'")" 7
 
 # ---------------------------------------------------------------- 8. nattpasset (322): sviten är med och grön
 if [ "$($Q -At -d "$DB" -c "select to_regprocedure('zeus_natt.command()') is not null")" = t ]; then

@@ -1,12 +1,16 @@
 -- Återställning 364: arbetsfördelaren och självständighetsmåttet bort. zeus_parallelbygge_fyll (212) får tillbaka sin
 -- källa från före 364 ordagrant (textersättningen baklänges; ägare, ACL, säkerhet, volatilitet och search_path
--- oförändrade), och cron-jobbet zeus-projekt-dispatch får tillbaka 081:s kommando 'select zeus_projekt_dispatch()'
--- (när cron.job finns; ett okänt kommando stoppar återställningen). Triggern zeus_uppdrag_zz_familj_364, de nya
+-- oförändrade), och cron-jobben zeus-projekt-dispatch och zeus-projekt-komponenter får tillbaka 081:s och 097:s kommandon
+-- 'select zeus_projekt_dispatch()' och 'select zeus_projekt_komponent_dispatch()' (när cron.job finns), med cron.alter_job
+-- på jobbets id som i 364; ett okänt kommando eller schema, ett avstängt jobb, ett jobb som en annan roll äger eller fler
+-- än ett jobb per namn stoppar återställningen innan något ändras, och efteråt ska det finnas exakt ett jobb per namn
+-- (komponentjobbet får saknas). Triggern zeus_uppdrag_zz_familj_364, de nya
 -- funktionerna, självtestet, vyn zeus_sjalvstandighet_dygn, tabellerna zeus_fordelare_logg och zeus_familjebyte_364 och
 -- inställningarna fordelare.* tas bort.
 -- Före allt: varje funktion som finns ska ha 364:s källa (eller redan källan från före 364), annars stoppar
 -- återställningen innan något ändras. Körs med psql -1 (en transaktion). Idempotent: en andra körning ändrar ingenting.
--- Data: uppdrag som 364 har avbrutit förblir avbrutna, och utredningar vars modell 364 bytte behåller den nya modellen
+-- Data: uppdrag som 364 har avbrutit förblir avbrutna (återställningen ångrar inte avbrytandet; de startas inte igen),
+-- och utredningar vars modell 364 bytte behåller den nya modellen
 -- (historik i agent_events: fordelare364_projekt_avbrutet och fordelare364_familjebyte; låsraderna i
 -- zeus_familjebyte_364 försvinner med tabellen). 364:s öppna köärenden (signatur fordelare364:ko:) stängs, eftersom
 -- inget stänger dem efter återställningen; ärenden om projekt och familjebyten står kvar öppna, eftersom de gäller
@@ -16,18 +20,21 @@ do $kalla364$
 declare
   r record;
   v text;
+  n int;
 begin
   for r in select * from (values
       ('public.zeus_parallelbygge_fyll()', '527cc0141c0af82cf6be7e3e28740aaf', 'ed529829fce0d932640d8c7bab41cf57'),
-      ('public.zeus_projekt_exekverare_finns_364()', 'b1a39077c81c8f0259eb3a83cf3be854', 'b1a39077c81c8f0259eb3a83cf3be854'),
+      ('public.zeus_projekt_exekverare_finns_364()', 'f9e23b654a42082a40db755145bf2aad', 'f9e23b654a42082a40db755145bf2aad'),
       ('public.zeus_fordelare_modellfel_364(text)', '7ac663a40c4757314a827d54017a2e58', '7ac663a40c4757314a827d54017a2e58'),
       ('public.zeus_fordelare_lediga_364()', '415cad9921dfc764216cfeab6357f3f2', '415cad9921dfc764216cfeab6357f3f2'),
-      ('public.zeus_fordelare_projekt_364()', '40410fcffdcd1562d9bcf7b258cc9270', '40410fcffdcd1562d9bcf7b258cc9270'),
+      ('public.zeus_fordelare_avbrytbart_364(uuid)', 'f2185be5fc6c29d55fd93f9aee6d4ad8', 'f2185be5fc6c29d55fd93f9aee6d4ad8'),
+      ('public.zeus_fordelare_projekt_364()', '3170ca213845fe1a7b2dcdf304e049ae', '3170ca213845fe1a7b2dcdf304e049ae'),
       ('public.zeus_fordelare_planera_364()', '2ff878f94cb1bd5dca3f9165c5cfd6b3', '2ff878f94cb1bd5dca3f9165c5cfd6b3'),
-      ('public.zeus_fordelare_ko_364()', 'b3268fb31b9e4bc0d0b5d47bb2ef2fb9', 'b3268fb31b9e4bc0d0b5d47bb2ef2fb9'),
-      ('public.zeus_fordelare_svep_364()', 'd7559bee9eeb457dd2adcde90e0c3845', 'd7559bee9eeb457dd2adcde90e0c3845'),
-      ('public.zeus_uppdrag_familj_364()', '3b51acbcd0d8a7dcb14b4e1b132372a1', '3b51acbcd0d8a7dcb14b4e1b132372a1'),
-      ('public.zeus_selftest_arbetsfordelare_364()', '27c37b9d2c4e063ecfb8f6f21fa4e545', '27c37b9d2c4e063ecfb8f6f21fa4e545')) x(fn, fore, efter) loop
+      ('public.zeus_fordelare_ko_364()', 'a7599d5495545a52017ae4019c8ea207', 'a7599d5495545a52017ae4019c8ea207'),
+      ('public.zeus_fordelare_stang_364()', '41a334df1fbbd90961f2eed52e072969', '41a334df1fbbd90961f2eed52e072969'),
+      ('public.zeus_fordelare_svep_364()', '0410e5fa8a3bab7fd4d9959b1e545f42', '0410e5fa8a3bab7fd4d9959b1e545f42'),
+      ('public.zeus_uppdrag_familj_364()', '92043221e3274b934967f8fcdcae3638', '92043221e3274b934967f8fcdcae3638'),
+      ('public.zeus_selftest_arbetsfordelare_364()', 'bcaa0350912870ddc80c918b2c6962d8', 'bcaa0350912870ddc80c918b2c6962d8')) x(fn, fore, efter) loop
     if to_regprocedure(r.fn) is null then
       if r.fn = 'public.zeus_parallelbygge_fyll()' then
         raise exception 'återställning 364: % saknas. Ingenting ändrat.', r.fn;
@@ -44,12 +51,20 @@ begin
     raise exception 'återställning 364: en annan trigger heter zeus_uppdrag_zz_familj_364. Ingenting ändrat.';
   end if;
   if to_regclass('cron.job') is not null then
-    execute $q$select count(*) from cron.job where jobname = 'zeus-projekt-dispatch' and schedule = '15 7 * * *'
-                 and command in ('select zeus_projekt_dispatch()',
-                                 'select zeus_projekt_dispatch() where zeus_projekt_exekverare_finns_364()')$q$ into v;
-    if v <> '1' then
-      raise exception 'återställning 364: cron-jobbet zeus-projekt-dispatch har ett okänt schema eller kommando. Ingenting ändrat.';
+    if to_regprocedure('cron.alter_job(bigint,text,text,text,text,boolean)') is null then
+      raise exception 'återställning 364: cron.alter_job saknas. Ingenting ändrat.';
     end if;
+    for r in select * from (values
+        ('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch()', true),
+        ('zeus-projekt-komponenter', '15 12 * * 3', 'select zeus_projekt_komponent_dispatch()', false)) j(namn, tid, kommando, kravs) loop
+      execute 'select count(*) from cron.job where jobname = $1' into v using r.namn;
+      continue when v = '0' and not r.kravs;
+      execute 'select count(*) from cron.job where jobname = $1 and active and username = current_user and schedule = $2
+                 and command in ($3, $3 || '' where zeus_projekt_exekverare_finns_364()'')' into n using r.namn, r.tid, r.kommando;
+      if v <> '1' or n <> 1 then
+        raise exception 'återställning 364: cron-jobbet % är inte exakt ett påslaget jobb med sitt schema och kommando, ägt av %. Ingenting ändrat.', r.namn, current_user;
+      end if;
+    end loop;
   end if;
 end $kalla364$;
 
@@ -110,16 +125,38 @@ begin
   end loop;
 end $aterstall364$;
 
--- Dispatchens cron-jobb: 081:s kommando igen.
+-- Dispatcharnas cron-jobb: 081:s och 097:s kommandon igen, med cron.alter_job på jobbets id.
 do $cron364$
+declare
+  r record;
+  v_id bigint;
+  n int;
 begin
-  if to_regclass('cron.job') is not null then
-    perform cron.schedule('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch()');
-    if (select count(*) from cron.job where jobname = 'zeus-projekt-dispatch' and schedule = '15 7 * * *'
-          and command = 'select zeus_projekt_dispatch()') <> 1 then
-      raise exception 'återställning 364: cron-jobbet zeus-projekt-dispatch fick inte tillbaka 081:s kommando';
-    end if;
+  if to_regclass('cron.job') is null then
+    return;
   end if;
+  for r in select * from (values
+      ('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch()', true),
+      ('zeus-projekt-komponenter', '15 12 * * 3', 'select zeus_projekt_komponent_dispatch()', false)) j(namn, tid, kommando, kravs) loop
+    execute 'select count(*) from cron.job where jobname = $1' into n using r.namn;
+    continue when n = 0 and not r.kravs;
+    v_id := null;
+    execute 'select jobid from cron.job where jobname = $1 and active and username = current_user and schedule = $2 and command in ($3, $4)'
+      into v_id using r.namn, r.tid, r.kommando, r.kommando || ' where zeus_projekt_exekverare_finns_364()';
+    if n <> 1 or v_id is null then
+      raise exception 'återställning 364: cron-jobbet % är inte exakt ett påslaget jobb med sitt schema och kommando', r.namn;
+    end if;
+    perform cron.alter_job(job_id := v_id, command := r.kommando);
+    execute 'select count(*) from cron.job where jobname = $1' into n using r.namn;
+    if n <> 1 then
+      raise exception 'återställning 364: cron-jobbet % finns % gånger efter ändringen', r.namn, n;
+    end if;
+    execute 'select count(*) from cron.job where jobid = $1 and jobname = $2 and active and username = current_user and schedule = $3 and command = $4'
+      into n using v_id, r.namn, r.tid, r.kommando;
+    if n <> 1 then
+      raise exception 'återställning 364: cron-jobbet % fick inte tillbaka sitt kommando (081/097)', r.namn;
+    end if;
+  end loop;
 end $cron364$;
 
 -- 364:s öppna köärenden: inget stänger dem efter återställningen.
@@ -136,10 +173,12 @@ drop view if exists public.zeus_sjalvstandighet_dygn;
 drop function if exists public.zeus_selftest_arbetsfordelare_364();
 drop function if exists public.zeus_uppdrag_familj_364();
 drop function if exists public.zeus_fordelare_svep_364();
+drop function if exists public.zeus_fordelare_stang_364();
 drop function if exists public.zeus_fordelare_ko_364();
 drop function if exists public.zeus_fordelare_planera_364();
 drop function if exists public.zeus_fordelare_projekt_364();
 drop function if exists public.zeus_fordelare_lediga_364();
+drop function if exists public.zeus_fordelare_avbrytbart_364(uuid);
 drop function if exists public.zeus_fordelare_modellfel_364(text);
 drop function if exists public.zeus_projekt_exekverare_finns_364();
 drop table if exists public.zeus_familjebyte_364;
