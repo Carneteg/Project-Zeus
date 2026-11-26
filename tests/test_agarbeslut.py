@@ -1316,7 +1316,7 @@ class PausVidRodNatt(unittest.TestCase):
         self.assertEqual(v.NATT_JOBB, ", ".join(jobb))
         ut = self.assert_pausad({"schedule": [natt(7, "failure")]})
         self.assertIn("körning 7 av Kontrakt på main slutade failure; en röd natt i vilket jobb som helst i Kontrakt "
-                      "(python, sites, databas, vaxel) pausar, och det röda jobbet syns i "
+                      "(python, sites, databasvag, databasdel, databas, vaxel) pausar, och det röda jobbet syns i "
                       "https://github.com/Carneteg/Project-Zeus/actions/runs/7", ut)
         self.assertNotIn("manuell", ut)
         self.assertNotIn("workflow_dispatch", ut)
@@ -1419,40 +1419,53 @@ class KontraktNatten(unittest.TestCase):
         self.assertIsNone(re.search(r"^[^#\n]*workflow_dispatch", text, re.M), "workflow_dispatch utanför en kommentar")
 
     def test_natten_kor_samma_jobb_som_push_till_main(self):
-        """Inget jobb har ett villkor på händelsen: natten kör alla jobb, också hela DB-kedjan, och ingen check run
-        på mainheaden blir "skipped". Det enda händelsevillkoret är PR-grinden i python-jobbet, som läser bara det
-        en pull request lägger till."""
-        villkor = []
+        """Inget jobb har ett villkor på händelsen: natten kör alla jobb, också hela DB-kedjan, och ingen obligatorisk
+        check run på mainheaden blir "skipped". Det enda händelsevillkoret är PR-grinden i python-jobbet, som läser bara
+        det en pull request lägger till."""
+        villkor, jobbvillkor = [], {}
         for namn, jobb in self.wf["jobs"].items():
-            self.assertNotIn("if", jobb, namn)
+            if "if" in jobb:
+                jobbvillkor[namn] = jobb["if"]
             villkor += [(namn, s["if"]) for s in jobb["steps"] if "if" in s]
-        # Snabbspåret (2026-11-24): databasjobbets dyra steg styrs av steget "vag", som bara kan säga nej på en
-        # pull request. Natten och push till main kör alltid hela kedjan (scripts/ci_databas_behovs.beslut).
-        snabb = [v for v in villkor if v == ("databas", "steps.vag.outputs.databas != 'false'")]
-        self.assertEqual(len(snabb), 5)
-        self.assertEqual([v for v in villkor if v not in snabb], [("python", "github.event_name == 'pull_request'")])
+        # Snabbspåret (2026-11-24, 2026-11-26 punkt 1) och delningen (2026-11-26): databaskedjans delar (matrisjobbet
+        # databasdel) styrs av jobbet databasvag, som kan säga nej på en pull request och vid push till main. Natten kör
+        # alltid hela kedjan (scripts/ci_databas_behovs.beslut). Det obligatoriska jobbet databas körs alltid (always()).
+        self.assertEqual(jobbvillkor, {"databasdel": "needs.databasvag.outputs.databas != 'false'", "databas": "always()"})
+        for v_ in jobbvillkor.values():
+            self.assertNotIn("event", v_)
+        bas = [v for v in villkor if v == ("databasdel", "matrix.del == 'bas'")]
+        self.assertEqual(len(bas), 3)
+        self.assertEqual([v for v in villkor if v not in bas], [("python", "github.event_name == 'pull_request'")])
         spec = importlib.util.spec_from_file_location("ci_databas_behovs", REPO / "scripts" / "ci_databas_behovs.py")
         cdb = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cdb)
-        for handelse in ("schedule", "push"):
-            self.assertTrue(cdb.beslut(handelse, ["docs/zeus/AGARBESLUT.md"])[0], handelse)
+        self.assertTrue(cdb.beslut("schedule", ["docs/zeus/AGARBESLUT.md"])[0])
+        self.assertTrue(cdb.beslut("schedule", None)[0])
+        self.assertTrue(cdb.beslut("push", ["supabase/migrations/351_x.sql"])[0])
+        self.assertTrue(cdb.beslut("push", None)[0])
+        self.assertFalse(cdb.beslut("push", ["docs/zeus/AGARBESLUT.md"])[0])
 
-    def test_db_jobbet_ar_ett_jobb_med_hela_kedjan(self):
+    def test_db_kontrollen_samlar_hela_kedjan(self):
+        """Delningen 2026-11-26 (kedjan nådde 120 minuter): kontrollen med det obligatoriska namnet är ett samlande jobb.
+        Kedjan körs i matrisjobbet databasdel, en del per rad; natten kör alla delar, eftersom snabbspåret alltid säger
+        ja på schedule. Vilka prov som hör till vilken del prövas i tests/test_ci_databas_behovs.py (Delning)."""
         db = self.wf["jobs"]["databas"]
         self.assertEqual(db["name"], "Migrationer och självtester (Postgres 16 med Supabase-stubbar)")
-        self.assertEqual(db["timeout-minutes"], 120)
-        self.assertNotIn("needs", db)
-        korningar = [s["run"] for s in db["steps"] if s.get("run", "").startswith("sh ")]
+        self.assertEqual(db["needs"], ["databasvag", "databasdel"])
+        self.assertEqual(db["if"], "always()")
+        delar = self.wf["jobs"]["databasdel"]
+        self.assertLessEqual(delar["timeout-minutes"], 75)
+        self.assertEqual(delar["strategy"]["matrix"]["del"], ["bas", "slut-1", "slut-2", "slut-3", "slut-4"])
+        korningar = [s["run"] for s in delar["steps"] if s.get("run", "").startswith("sh ")]
         self.assertEqual(korningar, ["sh tests/db/selftest.sh", "sh tests/db/samtidighet_099.sh",
                                      "sh tests/db/larande_kontroll.sh", "sh tests/db/budget_5000_parallel.sh"])
-        for s in db["steps"]:
-            self.assertNotIn("ZEUS_DB_DEL", s.get("env") or {})
         # Qodo på #883: ingen token i git config medan PR-koden körs.
-        checkout = [s for s in db["steps"] if s.get("uses", "").startswith("actions/checkout@")]
-        self.assertEqual(len(checkout), 1)
-        self.assertIs(checkout[0]["with"]["persist-credentials"], False)
-        self.assertEqual([k for k in self.wf["jobs"] if k.startswith("databas")], ["databas"])
-
+        for namn in ("databasvag", "databasdel"):
+            checkout = [s for s in self.wf["jobs"][namn]["steps"] if s.get("uses", "").startswith("actions/checkout@")]
+            self.assertEqual(len(checkout), 1)
+            self.assertIs(checkout[0]["with"]["persist-credentials"], False)
+        self.assertEqual([s for s in db["steps"] if "uses" in s], [])
+        self.assertEqual([k for k in self.wf["jobs"] if k.startswith("databas")], ["databasvag", "databasdel", "databas"])
 
 if __name__ == "__main__":
     unittest.main()
