@@ -86,6 +86,7 @@ jobs:
           node sites-admin/test-v3-paritet-a.cjs
           node sites-admin/test-v3-drift.cjs
           node sites-admin/test-v3-kodhandelser.cjs
+          node sites-admin/test-v3-sjalvstandighet.cjs
           node sites-admin/test-v3-vaxeln.cjs
           node sites-admin/test-v3-modellanslutningar.cjs
           node sites-admin/test-v3-installningar.cjs

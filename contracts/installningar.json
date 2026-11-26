@@ -2848,6 +2848,70 @@
       "status": "migration 343",
       "sites": "att_bygga",
       "anmarkning": "pr (order, moln, bygge, pr eller mergad): steget varje natts rökprov ska nå; under målet är rött i hälsan (343)."
+    },
+    {
+      "id": "fordelare.pa",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "fordelare.pa"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "fordelare.pa"
+      },
+      "angra": true,
+      "status": "migration 364",
+      "sites": "att_bygga",
+      "anmarkning": "Av/på för arbetsfördelaren (364): avbryter [PROJEKT]-uppdrag som ingen exekverare kan ta (ärende hos zeus), planerar projekt när byggplatser är lediga, byter modellfamilj när en utredning fallerar på modellen och gör uppdrag som legat för länge i kö till ärenden. Standard på (Tobias 2026-11-25)."
+    },
+    {
+      "id": "fordelare.ko_max_min",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "fordelare.ko_max_min"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "fordelare.ko_max_min"
+      },
+      "angra": true,
+      "status": "migration 364",
+      "sites": "att_bygga",
+      "anmarkning": "30 minuter (5–1440): så länge ett uppdrag får ligga i kö utan att någon tar det innan arbetsfördelaren (364) gör det till ett ärende med orsaken från zeus_moln_hinder. Gäller också när ett [PROJEKT]-uppdrag utan exekverare avbryts."
+    },
+    {
+      "id": "fordelare.max_nya_per_svep",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "fordelare.max_nya_per_svep"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "fordelare.max_nya_per_svep"
+      },
+      "angra": true,
+      "status": "migration 364",
+      "sites": "att_bygga",
+      "anmarkning": "10 ärenden (1–100): högst så många nya köärenden per svep i arbetsfördelaren (364); resten tas nästa svep."
+    },
+    {
+      "id": "fordelare.modellfel",
+      "omrade": "granskning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "fordelare.modellfel"
+      },
+      "kommandobryggan": {
+        "vy": "Drift",
+        "falt": "fordelare.modellfel"
+      },
+      "angra": true,
+      "status": "migration 364",
+      "sites": "att_bygga",
+      "anmarkning": "Reguljärt uttryck för fel som beror på modellen (364); en utredning byter då modellfamilj en gång. Spärrar (zeus_spärr, vaxel_spärr, budget_spärr) räknas aldrig."
     }
   ],
   "ej_styrande_kolumner": {

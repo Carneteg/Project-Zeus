@@ -15,7 +15,7 @@ for (const r of RUTTER) {
   if (r.niva === 'zeus') assert(r.id === 'zeus' || r.id.startsWith('zeus/'), `${r.id} är en Zeus-vy`);
   if (r.cell) assert(r.niva === 'projekt' && r.id.startsWith('projekt/'), `${r.id} är en cellvy`);
 }
-assert.deepEqual(RUTTER.filter((r) => r.niva === 'global').map((r) => r.id), ['hem', 'karta', 'cockpit', 'beslut', 'ekonomi', 'arkiv', 'fraga', 'roadmap-byggare', 'bygge-moln', 'granskning-pr', 'vakter']);
+assert.deepEqual(RUTTER.filter((r) => r.niva === 'global').map((r) => r.id), ['hem', 'karta', 'cockpit', 'beslut', 'vantar', 'ekonomi', 'arkiv', 'fraga', 'roadmap-byggare', 'bygge-moln', 'granskning-pr', 'vakter']);
 assert.equal(tolkaHash('#roadmap-byggare').rutt.id, 'roadmap-byggare');
 assert.equal(tolkaHash('#bygge-moln').rutt.id, 'bygge-moln');
 assert.equal(tolkaHash('#granskning-pr').rutt.id, 'granskning-pr');

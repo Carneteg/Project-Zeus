@@ -1,0 +1,27 @@
+/* Väntar på dig (41c-vantar.js, Tobias 2026-11-25). Orange är "du": allt som väntar på ditt ja (00-tokens.css). */
+.vantar-topp{border-color:var(--du-kant-2);background:var(--du-ton)}
+.vantar-antal{margin:0 0 6px;font-family:var(--display);font-size:22px;font-weight:700;color:var(--text)}
+.vantar-antal .num{font-family:var(--mono);font-size:34px;color:var(--du);margin-right:4px}
+.vantar-fel{margin:10px 0 0;padding-left:18px;color:var(--fel)}
+.vantar-okand{margin:12px 0 0;padding:10px 12px;border:1px dashed var(--kant);border-radius:var(--radie-s);font-size:13px;color:var(--dampad)}
+.vantar-okand b{color:var(--varning)}
+.vantar-lista{display:flex;flex-direction:column;gap:12px;margin-top:16px}
+.vantar-rad{background:var(--yta);border:1px solid var(--kant);border-left:4px solid var(--du);border-radius:var(--radie);padding:16px 18px;min-width:0}
+.vantar-huvud{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.vantar-rad h3{margin:10px 0 4px;font-size:16px;overflow-wrap:anywhere}
+.vantar-nar{margin:0;font-size:12px;color:var(--dampad)}
+.vantar-text{margin:8px 0 0;font-size:13px;color:var(--dampad);overflow-wrap:anywhere}
+.vantar-gor{margin:10px 0 0;font-size:14px;overflow-wrap:anywhere}
+.vantar-rad .vid-ja,.vantar-rad .vid-nej{margin:6px 0 0;font-size:13px;overflow-wrap:anywhere}
+.vantar-lankar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:12px}
+.vantar-lankar .bk-knapp{font-size:12px;padding:8px 12px}
+.vantar-lank{font-size:13px;color:var(--lank)}
+.vantar-kallor ul{margin:10px 0 0;padding-left:18px;font-size:13px}.vantar-kallor li{margin:6px 0;overflow-wrap:anywhere}
+.vantar-kallor summary{cursor:pointer;font-weight:600}
+@media(max-width:760px){.meny-primar{grid-template-columns:repeat(5,minmax(0,1fr))}.vantar-rad{padding:14px}.vantar-antal{font-size:18px}.vantar-antal .num{font-size:28px}}
+/* Fem primärval på smala skärmar (360 px): mindre luft och text, så att Inställningar ryms. */
+@media(max-width:380px){.meny-primar .meny-val{padding-left:2px;padding-right:2px;font-size:10px;letter-spacing:-.01em}}
+.vantar-kommer{margin-top:24px}.vantar-kommer h2{font-size:15px;margin:0 0 4px}.vantar-kommer .vantar-rad{border-left-color:var(--kant)}
+.vantar-agarfel{margin:10px 0 0;padding:10px 12px;border:1px solid var(--fel);border-radius:var(--radie-s);color:var(--fel);font-size:14px}
+.vantar-beslut{margin-top:20px}.vantar-beslut h2{font-size:15px;margin:0 0 4px}.vantar-tom{margin:8px 0 0}
+.vantar-hanteras{margin-top:24px}.vantar-hanteras summary{cursor:pointer;font-weight:600}.vantar-hanteras .vantar-rad{border-left-color:var(--kant)}

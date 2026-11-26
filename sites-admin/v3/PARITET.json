@@ -898,6 +898,16 @@
    "motivering": "Paritet C etapp A: webbläsarens notis för nya beslut medan Kommandobryggan är öppen, slås på i Beslutskön. Push utan öppen sida kräver en ny nyckel och är inte byggt."
   },
   {
+   "id": "global.vantar-pa-dig",
+   "funktion": "Väntar på dig: allt som väntar på ägaren med antal överst och en rad per sak (vad, sedan när, vad han gör och länk) ur beslutskön, byggplaner i förslag, drift-ja, arbetsläget och ägarens ärenden",
+   "idag": null,
+   "ny": "#vantar",
+   "niva": "global",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Tobias 2026-11-25: \"Ja väntar fliken\". Ny flik, ingen motsvarande gammal vy. PR:er på C-listan utanför arbetsläget visas som källa saknas."
+  },
+  {
    "id": "spec.agent",
    "funktion": "Agent per cell: instruktioner och skills (MCP per cell flyttat till roadmapen)",
    "idag": "",
