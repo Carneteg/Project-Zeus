@@ -15,6 +15,7 @@
 const BL_AKTIVA=['pending','queued','claimed','running','waiting_approval'];
 const BL_STATUS={vantar_svar:'väntar på ditt svar i beslutskön',godkand:'godkänd',justeras:'justeras',ersatt:'ersatt',inaktuell:'inaktuell'};
 const BL_OBEKRAFTAT='Svaret kunde inte bekräftas. En ny baslinje kan ha beställts. Uppdatera och kontrollera läget före ett nytt försök.';
+const BL_MALPROFIL_OBEKRAFTAT='Svaret kunde inte bekräftas. Målprofilen kan ha sparats. Uppdatera och kontrollera läget före ett nytt försök.';
 const BL_DELAT_REPO='Carneteg/zeus-produkter';
 const blUpptagna=new Set(),blMeddelanden=new Map();
 const blArKo=(k,pid)=>!!k&&k.project_id===pid&&typeof k.behovs==='boolean'&&(k.pagaende_omgang===null||Number.isInteger(k.pagaende_omgang))
@@ -56,6 +57,64 @@ function blSparrad(b){
  if(!b.uppdrag.fel&&b.uppdrag.data)return 'Analysen av den senaste läsningen pågår.';
  return null;
 }
+// Ägarens målprofil (237 zeus_malprofil_satt). JSON-formen prövas av zeus_framtid_kontroll i databasen.
+function blMalprofilFranForm(fd){
+ const aldrig=String(fd.get('aldrig')||'').split(/\n+/).map(s=>s.trim()).filter(Boolean);
+ const steg=[];
+ for(let i=1;i<=3;i++){
+  const text=String(fd.get('steg'+i)||'').trim(),utfall=String(fd.get('utfall'+i)||'').trim();
+  const typ=String(fd.get('typ'+i)||'bygg'),klass=typ==='agare'?'B':String(fd.get('klass'+i)||'A');
+  const flyttar=String(fd.get('flyttar'+i)||'validering');
+  if(text.length<5||utfall.length<3)continue;
+  steg.push({nr:steg.length+1,steg:text,flyttar,utfall,typ,klass});
+ }
+ const n3=Number(fd.get('intakt_3m_sek')),n12=Number(fd.get('intakt_12m_sek'));
+ return {
+  framtid:{
+   malkund:String(fd.get('malkund')||'').trim(),
+   karaktar:String(fd.get('karaktar')||'').trim(),
+   aldrig:aldrig.length?aldrig:['Inga externa effekter utan mandat'],
+   intaktsmodell:{
+    vem_betalar:String(fd.get('vem_betalar')||'').trim(),
+    for_vad:String(fd.get('for_vad')||'').trim(),
+    pris_ungefar:String(fd.get('pris_ungefar')||'').trim()
+   },
+   intakt_3m_sek:Number.isFinite(n3)?n3:0,
+   intakt_12m_sek:Number.isFinite(n12)?n12:0
+  },
+  gap:steg
+ };
+}
+function blMalprofilHtml(pid){
+ return '<details class="bl-malprofil" id="blMalprofil"><summary>Sätt målprofil</summary>'
+  +'<p class="dampad">Sparar med din inloggning via <code>zeus_malprofil_satt</code>. Databasen kontrollerar formatet (<code>zeus_framtid_kontroll</code>).</p>'
+  +'<form class="formular" data-bl-malprofil="'+esc(pid)+'">'
+  +'<label>Målkund <input name="malkund" required minlength="2" maxlength="500"></label>'
+  +'<label>Karaktär <input name="karaktar" required minlength="5" maxlength="1000"></label>'
+  +'<label>Vem betalar <input name="vem_betalar" required minlength="2" maxlength="300"></label>'
+  +'<label>För vad <input name="for_vad" required minlength="2" maxlength="300"></label>'
+  +'<label>Ungefärligt pris <input name="pris_ungefar" required minlength="1" maxlength="300"></label>'
+  +'<label>Intäkt 3 mån (kr) <input name="intakt_3m_sek" type="number" min="0" step="1" required value="0"></label>'
+  +'<label>Intäkt 12 mån (kr) <input name="intakt_12m_sek" type="number" min="0" step="1" required value="0"></label>'
+  +'<label>Aldrig (en rad per gräns) <textarea name="aldrig" rows="3" maxlength="2000">Inga externa effekter utan mandat</textarea></label>'
+  +'<fieldset><legend>Gap · minst tre steg</legend>'
+  +[1,2,3].map(i=>'<div class="bl-gapsteg"><b>Steg '+i+'</b>'
+   +'<label>Vad <input name="steg'+i+'" required minlength="5" maxlength="500"></label>'
+   +'<label>Utfall <input name="utfall'+i+'" required minlength="3" maxlength="300"></label>'
+   +'<label>Flyttar <select name="flyttar'+i+'"><option value="validering">validering</option><option value="intakt">intakt</option></select></label>'
+   +'<label>Typ <select name="typ'+i+'"><option value="bygg">bygg</option><option value="agare">agare</option></select></label>'
+   +'<label>Klass <select name="klass'+i+'"><option value="A">A</option><option value="B">B</option></select></label></div>').join('')
+  +'</fieldset>'
+  +'<div class="rad"><button type="submit" class="primar"'+(blUpptagna.has(pid)?' disabled':'')+'>Spara målprofil</button></div>'
+  +'</form></details>';
+}
+// 237 zeus_malprofil_satt returns jsonb: PostgREST lämnar objektet {malprofil_id, version}.
+// En RETURNS TABLE/SETOF ger i stället en lista. Båda är sparade när första raden har id och version.
+function blMalprofilRad(data){
+ const rad=Array.isArray(data)?data[0]:data;
+ if(!rad||typeof rad!=='object'||Array.isArray(rad)||rad.malprofil_id==null||rad.version==null)return null;
+ return rad;
+}
 // När baslinjen saknar underlag: tydlig CTA till Under huven → Projektfiler (#uhFiler).
 function blLaddaUppHtml(pid){
  return '<p class="bl-ladda-upp"><button type="button" class="primar" data-bl-ladda-upp="'+esc(pid)+'">Ladda upp underlag</button>'
@@ -84,6 +143,7 @@ function blHtml(d){
  if(kalla===null)h+='<p class="dampad">Om det finns något för Zeus att läsa kunde inte avgöras; databasens spärrar gäller.</p>';
  if(kalla==='ingen')h+=blLaddaUppHtml(pid);
  h+='<p><button type="button" data-bl-ny="'+esc(pid)+'"'+(sparr||blUpptagna.has(pid)?' disabled':'')+'>Starta ny baslinje</button>'+(sparr?' <span class="dampad">'+esc(sparr)+'</span>':'')+'</p>';
+ if(k)h+=blMalprofilHtml(pid);
  return h+'<p class="dampad" role="status" id="blStatus">'+esc(m)+'</p></section>';
 }
 // Visas just det här projektets Under huven?
@@ -133,8 +193,47 @@ async function blNy(pid){
   if(blVisas(pid)){if(ok)await vyProjektUnderhuven(pid);else uhRita();}
  }
 }
+async function blMalprofilSpara(pid,form){
+ if(!PF_UUID.test(String(pid))){blSatt(pid,'Projektet kunde inte identifieras.');return false;}
+ if(blUpptagna.has(pid))return false;
+ const {framtid,gap}=blMalprofilFranForm(new FormData(form));
+ if(gap.length<3){blSatt(pid,'Ange minst tre gapsteg med text och utfall.');return false;}
+ if(!confirm('Spara målprofil för projektet?\n\nDatabasen kontrollerar formatet. En väntande baslinjefråga blir inaktuell.')){
+  blSatt(pid,'Ingen målprofil sparades.');return false;}
+ blUpptagna.add(pid);blSatt(pid,'Sparar målprofil…');
+ let ok=false;
+ try{
+  let res;
+  try{res=await sb.rpc('zeus_malprofil_satt',{p_projekt:pid,p_framtid:framtid,p_gap:gap});}catch(e){res={error:e};}
+  const e=res?.error;
+  if(e){
+   const t=String(e.message||'');
+   if(/zeus_spärr/.test(t))blSatt(pid,'Nekades: '+uhSparr(e));
+   else if(e.code==='42501'||/permission denied/i.test(t))blSatt(pid,'Nekades: bara ägaren sätter målprofilen.');
+   else if(e.code==='PGRST202'||/could not find the function/i.test(t))blSatt(pid,'Funktionen finns inte i databasen än (migration 237).');
+   else blSatt(pid,BL_MALPROFIL_OBEKRAFTAT);
+   return false;
+  }
+  const rad=blMalprofilRad(res.data);
+  if(!rad){blSatt(pid,BL_MALPROFIL_OBEKRAFTAT);return false;}
+  ok=true;
+  blSatt(pid,'Målprofil version '+rad.version+' är sparad.');
+  toast('Målprofilen är sparad.');
+  return true;
+ }finally{
+  blUpptagna.delete(pid);
+  // Vid fel: rita inte om (uhRita nollställer formuläret). Status uppdateras via blSatt.
+  if(ok&&blVisas(pid))await vyProjektUnderhuven(pid);
+ }
+}
 document.addEventListener('click',e=>{
  const ladda=e.target?.closest?.('[data-bl-ladda-upp]');
  if(ladda){e.preventDefault();blGaTillProjektfiler(ladda.dataset.blLaddaUpp);return;}
  const b=e.target?.closest?.('[data-bl-ny]');if(b&&!b.disabled)blNy(b.dataset.blNy);
+});
+document.addEventListener('submit',e=>{
+ const f=e.target?.closest?.('form[data-bl-malprofil]');
+ if(!f)return;
+ e.preventDefault();
+ blMalprofilSpara(f.dataset.blMalprofil,f);
 });

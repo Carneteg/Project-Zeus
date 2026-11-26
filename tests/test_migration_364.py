@@ -304,6 +304,7 @@ class Migration364(unittest.TestCase):
         i = u.index(MIG_NAMN)
         self.assertTrue(all(x[:3] < "364" for x in u[:i]), u)
         self.assertTrue(all(x[:3] > "364" for x in u[i + 1:]), u)
+        self.assertEqual([f for f in u if f <= "364_~"][-1], MIG_NAMN)
         self.assertIn('if [ "$(basename "$f")" = "364_arbetsfordelare.sql" ]; then m364="$f"; continue; fi', KEDJA)
         self.assertIn('elif ! sh "$DIR/arbetsfordelare_364.sh" "$DB"; then echo "prov 364 misslyckades" >&2; fail=1; fi', KEDJA)
         self.assertTrue(KEDJA.endswith("\nexit $fail\n"))
