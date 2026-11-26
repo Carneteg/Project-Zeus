@@ -26,15 +26,15 @@ function setup({ rutt = 'cockpit', hidden = false, notis = false } = {}) {
     return noder.get(id);
   };
   // Databasen: 'ok', '522', 'natfel' eller 'hang' (svarar först när provet släpper den).
-  const db = { lage: 'ok', hangande: [] };
-  const basFetch = () => {
+  const db = { lage: 'ok', hangande: [], hangandeK: [] };
+  const basFetch = (url) => {
     if (db.lage === 'natfel') return Promise.reject(new TypeError('Failed to fetch'));
-    if (db.lage === 'hang') return new Promise((r) => db.hangande.push(r));
+    if (db.lage === 'hang') return new Promise((r) => { db.hangande.push(r); db.hangandeK.push(decodeURIComponent(String(url).split('?k=')[1] || '?')); });
     return Promise.resolve({ status: db.lage === '522' ? 522 : 200, ok: db.lage === 'ok' });
   };
   // Som supabase-js: varje sb.from/sb.rpc går till sb.rest.fetch när frågan väntas in, och fel blir {error}.
-  const kedja = () => {
-    const svar = () => sb.rest.fetch('https://db.test/rest/v1/x').then((r) => (r.status >= 400 ? { data: null, error: { message: String(r.status) }, status: r.status } : { data: [], error: null, status: r.status }),
+  const kedja = (k) => {
+    const svar = () => sb.rest.fetch('https://db.test/rest/v1/x?k=' + encodeURIComponent(k)).then((r) => (r.status >= 400 ? { data: null, error: { message: String(r.status) }, status: r.status } : { data: [], error: null, status: r.status }),
       (e) => ({ data: null, error: { message: String(e.message) } }));
     const p = new Proxy(function () {}, { get(_, k) { if (k === 'then') return (ok, nej) => svar().then(ok, nej); return () => p; }, apply() { return p; } });
     return p;
@@ -42,8 +42,8 @@ function setup({ rutt = 'cockpit', hidden = false, notis = false } = {}) {
   const sb = {
     auth: { getSession: async () => ({ data: { session: { user: { id: 'agare', email: 'agare@test' } } } }), onAuthStateChange(f) { auth.push(f); }, signOut: async () => ({}) },
     rest: { fetch: basFetch },
-    from: (t) => { anrop.push({ t: nu, k: 'from:' + t }); return kedja(); },
-    rpc: (r) => { anrop.push({ t: nu, k: 'rpc:' + r }); return r === 'is_admin' ? Promise.resolve({ data: true, error: null }) : kedja(); },
+    from: (t) => { anrop.push({ t: nu, k: 'from:' + t }); return kedja('from:' + t); },
+    rpc: (r) => { anrop.push({ t: nu, k: 'rpc:' + r }); return r === 'is_admin' ? Promise.resolve({ data: true, error: null }) : kedja('rpc:' + r); },
     functions: { invoke: async () => ({ data: null, error: null }) },
   };
   const document = { getElementById: nod, addEventListener: (t, f) => { (lyss[t] = lyss[t] || []).push(f); }, hidden, title: '', activeElement: null,
@@ -97,6 +97,9 @@ const sek = (ms) => Math.round(ms / 1000);
   // 5:e minut, alltså 2 gånger till på 10 minuter. För Cockpit blir det högst 20 × 35 + 2 + 2 × 9 = 720; taket
   // N = 740 (74 per minut) lämnar plats för en källa till men inte för en enda extra omläsning (en omläsning av
   // Cockpit är 35, av menyns antal 9 utöver de två). Före glesare läsning läste samma flik 525 gånger per minut.
+  // På Hem läses dessutom självständighetskortet (364, zeus_sjalvstandighet_dygn) i en egen bakgrundsslinga högst
+  // var 5:e minut: 2 läsningar till på 10 minuter, alltså 4 bakgrundsläsningar på Hem (notiskön 2 och kortet 2).
+  // Menyns antal läses på alla flikar och ryms redan i 20 × första läsningen. Cockpit läser inte kortet, så N ändras inte.
   const VANTAR_LAS = 9;
   const N_COCKPIT = 740;
   {
@@ -104,7 +107,7 @@ const sek = (ms) => Math.round(ms / 1000);
     const s = setup({ rutt: 'hem' });
     provvy(s);
     await s.flush(); await s.kor(1000);
-    const meny = s.anrop.filter((a) => a.k !== 'rpc:is_admin' && a.k !== 'from:provkalla');
+    const meny = s.anrop.filter((a) => a.k !== 'rpc:is_admin' && a.k !== 'from:provkalla' && a.k !== 'from:zeus_sjalvstandighet_dygn');
     assert.equal(meny.length, VANTAR_LAS, 'menyns antal läser ' + meny.length + ' källor: ' + meny.map((a) => a.k));
     assert(s.ctx.VANTAR_SLINGA && s.ctx.VANTAR_SLINGA.intervall >= s.ctx.LASRYTM.BAKGRUND_MS, 'menyns antal läses genom läsrytmen, högst var 5:e minut');
   }
@@ -118,7 +121,10 @@ const sek = (ms) => Math.round(ms / 1000);
     await s.kor(10 * MIN);
     const n = s.anrop.length - fore;
     matt[rutt] = { perLasning: forsta, tioMin: n, perMin: n / 10 };
-    assert(n <= 20 * forsta + 2, rutt + ': högst 20 omläsningar och 2 bakgrundsläsningar på 10 min (' + n + ' anrop, ' + forsta + ' per läsning)');
+    const bakgrund = rutt === 'hem' ? 4 : 2;
+    assert(n <= 20 * forsta + bakgrund, rutt + ': högst 20 omläsningar och ' + bakgrund + ' bakgrundsläsningar på 10 min (' + n + ' anrop, ' + forsta + ' per läsning)');
+    const sjalv = s.anrop.filter((a) => a.k === 'from:zeus_sjalvstandighet_dygn').length;
+    assert(rutt === 'hem' ? sjalv >= 1 && sjalv <= 3 : sjalv === 0, rutt + ': självständighetskortet läses bara på Hem, högst var 5:e minut (' + sjalv + ')');
     if (rutt === 'cockpit') {
       assert((forsta - VANTAR_LAS) * 20 + 2 + 2 * VANTAR_LAS <= N_COCKPIT, 'Cockpit läser ' + (forsta - VANTAR_LAS) + ' källor per gång (och menyns antal ' + VANTAR_LAS + '); justera N om den växt');
       assert(n <= N_COCKPIT, 'Cockpit: högst ' + N_COCKPIT + ' anrop per 10 min, fick ' + n);
@@ -189,11 +195,21 @@ const sek = (ms) => Math.round(ms / 1000);
     s.db.lage = 'hang';
     await s.kor(5 * MIN);
     assert.equal(tider.length, 2, 'medan läsningen hänger startar ingen ny läsning av samma vy');
-    // Vyns begäran är den första som hänger. Menyns antal (Väntar på dig) är en egen slinga och läser sina
-    // VANTAR_LAS källor en gång när 5 minuter gått; de hänger också, men ingen källa läses två gånger.
-    assert.equal(s.db.hangande.length, 1 + VANTAR_LAS, 'exakt en begäran från vyn väntar, plus menyns antal en gång');
+    // Vyns begäran är den första som hänger. Menyns antal (Väntar på dig) och självständighetskortet (364) är egna
+    // slingor som läser sina källor en gång när 5 minuter gått; de hänger också, men ingen källa läses två gånger.
+    // Prövas per källa (L4): vyn har exakt en hängande begäran, kortet exakt en, och menyns antal exakt en läsning
+    // (VANTAR_LAS begäranden; zeus_arende läses där med två olika frågor, så menyn prövas som en helhet).
+    const perKalla = {};
+    for (const k of s.db.hangandeK) perKalla[k] = (perKalla[k] || 0) + 1;
+    const visa = JSON.stringify(perKalla);
+    assert.equal(perKalla['from:provkalla'], 1, 'exakt en begäran från vyn väntar: ' + visa);
+    assert.equal(perKalla['from:zeus_sjalvstandighet_dygn'], 1, 'exakt en begäran från självständighetskortet väntar: ' + visa);
+    const menyn = s.db.hangandeK.filter((k) => k !== 'from:provkalla' && k !== 'from:zeus_sjalvstandighet_dygn');
+    assert.equal(menyn.length, VANTAR_LAS, 'menyns antal väntar med exakt en läsning: ' + visa);
+    assert.equal(perKalla['from:zeus_byggplaner'], 1, 'menyns antal läses inte två gånger medan det hänger: ' + visa);
+    assert.equal(s.db.hangande.length, 2 + VANTAR_LAS, 'vyn, kortet och menyns antal: en läsning var (' + visa + ')');
     s.db.lage = 'ok';
-    s.db.hangande.shift()({ status: 200, ok: true });
+    while (s.db.hangande.length) s.db.hangande.shift()({ status: 200, ok: true });
     await s.flush();
     const slapptes = s.nu();
     await s.kor(59000);
