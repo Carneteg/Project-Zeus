@@ -2639,7 +2639,7 @@
       "angra": true,
       "status": "migration 335",
       "sites": "att_bygga",
-      "anmarkning": "2 prov (0–6, 0 = av): så många kontrollprov för skriva lägger startvägen 335 per arbetsyta och rullande dygn, för modeller med en nyckel i status fungerar men utan färskt kvitto. Oberoende av talet högst 1,00 kr i värsta fall per arbetsyta och dygn (353, Tobias 2026-11-25). Proven går i 273:s kö genom Växeln och dess spärrar."
+      "anmarkning": "2 prov (0–6, 0 = av): så många kontrollprov för skriva lägger startvägen 335 per arbetsyta och rullande dygn, för modeller med en nyckel i status fungerar men utan färskt kvitto. Oberoende av talet högst 2,00 kr i värsta fall per arbetsyta och dygn (363, Tobias 2026-11-26; 1,00 kr efter 353). Proven går i 273:s kö genom Växeln och dess spärrar."
     },
     {
       "id": "utredning.kontrollprov_timmar",
@@ -2671,7 +2671,7 @@
       "angra": true,
       "status": "migration 363",
       "sites": "att_bygga",
-      "anmarkning": "15 kr (0–100, 0 = av): så mycket får Opus i klassen skriva kosta per arbetsyta och Stockholmsdygn, kritisk eller inte (planering, omplanering och utredningar går dit, Tobias 2026-11-25), räknat ur zeus_vaxel_log, plus det pågående utredningar låsta till Opus kan använda. När taket är nått skickar arbetaren inte kritisk, utredningarna väljer inte Opus och en toppreservation för Opus nekas (Växeln tar nästa modell). En utredning väljer Opus bara när hela utredning.tak_sek ryms, alltså först när taket är minst lika stort som utredning.tak_sek: med standardvärdena 15 kr och 20 kr får utredningar aldrig Opus. En oläslig inställning ger 0. Inom det gemensamma månadstaket."
+      "anmarkning": "25 kr (0–100, 0 = av; Tobias 2026-11-26, före beslutet 15 kr): så mycket får Opus i klassen skriva kosta per arbetsyta och Stockholmsdygn, kritisk eller inte (planering, omplanering och utredningar går dit, Tobias 2026-11-25), räknat ur zeus_vaxel_log, plus det pågående utredningar låsta till Opus kan använda. När taket är nått skickar arbetaren inte kritisk, utredningarna väljer inte Opus och en toppreservation för Opus nekas (Växeln tar nästa modell). En utredning väljer Opus bara när hela utredning.tak_sek ryms, alltså först när taket är minst lika stort som utredning.tak_sek: med standardvärdena 25 kr och 20 kr kan utredningar få Opus, med 15 kr och 20 kr aldrig. En oläslig inställning ger 0. Inom det gemensamma månadstaket."
     },
     {
       "id": "halsa.fel_antal",

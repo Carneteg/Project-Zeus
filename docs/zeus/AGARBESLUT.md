@@ -1,5 +1,15 @@
 # Ägarbeslut
 
+## 2026-11-26: tak för 363
+
+Svar på tre numrerade frågor om taken i migration 363 (kritisk planering). Inget drift-ja: det ges för sig, bundet till filernas sha256.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 07:15 | "1. Ja höj till 25kr" | Fråga 1: ska utredningar kunna få Opus? Rekommendationen var att höja `kritisk.kr_per_dygn` från 15 till 25 kr. Standardvärdet blir 25 kr (inställningens intervall 0–100 står kvar). Med 25 kr och `utredning.tak_sek` 20 kr kan en utredning få Opus, eftersom hela utredningens tak ryms; taket gäller planering, omplanering och utredningar tillsammans. | Drift-ja för 363 bundet till sha256. |
+| 07:15 | "2. Godtaget" | Fråga 2: Opus kan väljas för vanligt skrivarbete när högst en billigare modell har färskt kvitto, cirka 5,70 kr per anrop, utan eget tak utöver månadstaket. Rekommendationen var att godta det med daglig avläsning första veckan. Ingen kodändring; Opus-kostnaden i skriva per dygn (kritisk och inte kritisk) läses av dagligen första veckan efter driften med SELECT:en i 363:s driftordning (STATUS.json). | – |
+| 07:15 | "3. Vi höjer till 2kr så att det inte är ett problem" | Fråga 3: 335:s tak för kontrollprov, 1,00 kr per arbetsyta och rullande dygn, räcker inte till både Opus (0,792 kr) och Sonnet (0,396 kr) samma dygn. Rekommendationen var 1,20 kr; Tobias valde 2,00 kr. 363 höjer taket till 2,00 kr i urvalet, dygnets summa och ägarens hindertext (som 353 gjorde 0,05 → 1,00). Bara vägar i klassen skriva provas; fable och astra (1,98 kr) står bara i topp och provas inte. | – |
+
 ## 2026-11-25: starkaste modellen planerar (migration 363)
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |

@@ -37,7 +37,12 @@ FORE = {"zeus_byggplan_planeringsmal": "7d58d41e5f233302ccb7b3a6e96cdef2",
         "zeus_selftest_byggplan_repo_327": "66f3229e3e5dad575803c970a32ad208",
         "zeus_selftest_kallrepo_import_330": "1834889a395aa0e3b6bd01e4c96f9983",
         "zeus_selftest_utredning_markering_340": "b48c5d01cbe761279658598699e8af09",
-        "zeus_selftest_kontrollprov_335": "f2360777e7e864c24a3df4f3a4d88d5c"}
+        "zeus_selftest_kontrollprov_335": "f2360777e7e864c24a3df4f3a4d88d5c",
+        "zeus_kvitto_startvag_skriva_335": "2751a54cfc286a9d91fbc9bcd0551f9d",
+        "zeus_kvitto_startvag_kandidater_335": "f2eb120a49d7db56046993c70e3fb841",
+        "zeus_utredning_kontrollprov_hinder_335": "eb61004a2594eeeab8d9897b57439da5",
+        "zeus_selftest_routning_skriva_353": "85bbd96d90d5552487cb621f93203705",
+        "zeus_modellanslutning_reserv": "3b32825e09652570ba4f1ca666ccc193"}
 EFTER = {"zeus_byggplan_planeringsmal": "c6cdb782b7b3cb1fb257071a4a6baeed",
          "zeus_byggdel_omplaneringsmal": "66d9e416aeffb3d9370e845ea5a758dd",
          "zeus_utredning_mal": "748baafb8ea642d2a008f256e86d9b3b",
@@ -46,7 +51,12 @@ EFTER = {"zeus_byggplan_planeringsmal": "c6cdb782b7b3cb1fb257071a4a6baeed",
          "zeus_selftest_byggplan_repo_327": "460d0528e408f8035ca11a79e97c56d9",
          "zeus_selftest_kallrepo_import_330": "a0e7c42dc732af613e8e132200460e73",
          "zeus_selftest_utredning_markering_340": "90be1717b4c4b778ddc99cdbfea26071",
-         "zeus_selftest_kontrollprov_335": "93431a327e039e5f7fdf04781a5a7e76"}
+         "zeus_selftest_kontrollprov_335": "f41bd30b52cc8329eea33b08f480b09f",
+         "zeus_kvitto_startvag_skriva_335": "a3bace39d1b136c36daf6abcad4f7cfc",
+         "zeus_kvitto_startvag_kandidater_335": "182a7f2c0ea7f4d0f6c42e4d5b7a7692",
+         "zeus_utredning_kontrollprov_hinder_335": "d3d0441394f4cf92aa4f323331433b79",
+         "zeus_selftest_routning_skriva_353": "804707287f5bde88ceb34b863a1aa679",
+         "zeus_modellanslutning_reserv": "ff20347929279ab601579df11677e3c0"}
 # Raderna som tas bort ur varje källa (allt annat i den är ordagrant kvar).
 BORTA = {
     "zeus_byggplan_planeringsmal": ["  return left('[TEXTLÄGE] [BYGGPLAN ' || p.id || '] '"],
@@ -68,7 +78,29 @@ BORTA = {
         "          elsif length(g) - length(replace(g, '[', '')) <> 3 or length(g) - length(replace(g, ']', '')) <> 3",
         "          if g is distinct from '[TEXTLÄGE] [KLASS:skriva] [UTREDNING ' || a.id || '] Utred ett tekniskt ärende i Zeus (261), försök 2 av 3. '",
         "          for u in select x.id, x.n, '[TEXTLÄGE] [KLASS:skriva] [UTREDNING ' || x.id || ']' as huvud, t.goal,"],
-    "zeus_selftest_kontrollprov_335": [],
+    # 363, Tobias 2026-11-26: 335:s tak 1,00 -> 2,00 kr (353:s källor, bara talet, hindertexten och kommentaren).
+    "zeus_selftest_kontrollprov_335": [
+        "    '5. kostnadstaket: högst 1,00 kr i värsta fall per arbetsyta och dygn; dyra vägar provas inte',",
+        "        -- Urvalet: varje kandidat står i skriva, har fungerande nyckel, saknar kvitto och kostar högst 1,00 kr (353).",
+        "                       or k.varsta_kr > 1.00",
+        "        -- Dyra vägar är aldrig kandidater, och summan av startade provs värsta fall är högst 1,00 kr per dygn (353).",
+        "                    where r.klass = 'skriva' and 3 * (1000 * mp.sek_per_mtok_in + 1000 * mp.sek_per_mtok_out) / 1000000 > 1.00",
+        "          raise exception 'en väg med värsta fall över 1,00 kr är kandidat';",
+        "        if (v ->> 'lagda')::int < 1 or (v ->> 'dygn_kr')::numeric > 1.00 or (v2 ->> 'dygn_kr')::numeric > 1.00",
+        "                    where k.behov = 'prov' and k.tyst and (v2 ->> 'dygn_kr')::numeric + k.varsta_kr <= 1.00) then",
+        "      -- ryms i taket 1,00 kr), som kostar mer än taket och aldrig provas (en tredje leverantör, vars nyckel saknas i del 17)."],
+    "zeus_kvitto_startvag_skriva_335": [
+        "    -- 353 (Tobias 2026-11-25): kostnadstaket 1,00 kr i värsta fall per arbetsyta och rullande dygn (335: 0,05 kr).",
+        "    continue when v_kr + r.varsta_kr > 1.00;"],
+    "zeus_kvitto_startvag_kandidater_335": [
+        "     -- 353 (Tobias 2026-11-25): en väg vars värsta fall ensamt är över 1,00 kr provas inte (335: 0,05 kr).",
+        "     and 3 * (1000 * mp.sek_per_mtok_in + 1000 * mp.sek_per_mtok_out) / 1000000 <= 1.00"],
+    "zeus_utredning_kontrollprov_hinder_335": [
+        "        when m.reason = 'fresh_role_receipt_missing' and m.varsta > 1.00",
+        "          then 'saknar ett färskt skriva-kvitto, och ett kontrollprov kan kosta mer än taket 1,00 kr per dygn'",
+        "        when m.reason = 'fresh_role_receipt_missing' and m.varsta > 1.00 then 'manuellt'"],
+    # L6: bara en ny villkorsrad.
+    "zeus_modellanslutning_reserv": [],
 }
 
 
@@ -170,7 +202,9 @@ class Migration363(unittest.TestCase):
             self.assertLessEqual(tabeller, {"zeus_routing", "zeus_installningar"}, tabeller)
 
     def test_taket_och_rattigheterna(self):
-        self.assertIn("('kritisk.kr_per_dygn', '15', '15', 'heltal', 0, 100, null, 'kr',", MIG)
+        # Tobias 2026-11-26: "Ja höj till 25kr"; intervallet 0-100 står kvar.
+        self.assertIn("('kritisk.kr_per_dygn', '25', '25', 'heltal', 0, 100, null, 'kr',", MIG)
+        self.assertIn("and (standard <> '25'::jsonb or typ <> 'heltal' or min <> 0 or max <> 100)) then", MIG)
         self.assertIn("on conflict (nyckel) do nothing;", MIG)
         self.assertIn("revoke all on function zeus_kritisk_kvar(text) from public, anon, authenticated, service_role;\n"
                       "grant execute on function zeus_kritisk_kvar(text) to service_role;", MIG)
@@ -220,6 +254,44 @@ class Migration363(unittest.TestCase):
         self.assertIn("[...toppRoutes.map(x => ({...x, topp:true})), ...routes.filter(x =>", index)
         self.assertIn("const base = { workspace_id: wsId, task_id: r.task_id ?? null, klass: r.klass, kritisk: r.kritisk ?? false, topp,", index)
 
+    def test_kontrollprovets_tak_2_kr(self):
+        """Tobias 2026-11-26: "Vi höjer till 2kr så att det inte är ett problem". Bara talet 1,00 -> 2,00 i 353:s tre
+        källor och inställningens beskrivning; återställningen ger 353:s ordagrant."""
+        for namn in ("zeus_kvitto_startvag_skriva_335", "zeus_kvitto_startvag_kandidater_335", "zeus_utredning_kontrollprov_hinder_335"):
+            borta, nya = diff(namn)
+            self.assertEqual([r.replace("1.00", "2.00").replace("1,00", "2,00").replace("353 (Tobias 2026-11-25)", "363 (Tobias 2026-11-26)")
+                              for r in borta], nya, namn)
+            kalla353 = (ROOT / "supabase/migrations/353_routning_skriva_fordelning.sql").read_text(encoding="utf-8")
+            m = re.search(r"^CREATE OR REPLACE FUNCTION public\.%s\(.*?\$function\$;\n" % namn, kalla353, re.S | re.M)
+            self.assertEqual(block(ATER, namn), m.group(0)[:-2] + "\n;\n", namn)
+        self.assertIn("continue when v_kr + r.varsta_kr > 2.00;", block(MIG, "zeus_kvitto_startvag_skriva_335"))
+        self.assertIn("1000000 <= 2.00", block(MIG, "zeus_kvitto_startvag_kandidater_335"))
+        # Urvalet är som förut bara vägar i skriva (rankningen för klassen skriva).
+        self.assertIn("cross join lateral zeus_modell_ranking(p_workspace, 'skriva', true) r", block(MIG, "zeus_kvitto_startvag_kandidater_335"))
+        ny = ("Oberoende av talet högst 2,00 kr i värsta fall per arbetsyta och dygn (363, Tobias 2026-11-26).")
+        gammal = ("Oberoende av talet högst 1,00 kr i värsta fall per arbetsyta och dygn (353, Tobias 2026-11-25).")
+        self.assertIn("   set beskrivning = 'Startvägen 335: högst så många kontrollprov för skriva per arbetsyta och rullande dygn (0 stänger av). %s'" % ny, MIG)
+        self.assertIn("   set beskrivning = 'Startvägen 335: högst så många kontrollprov för skriva per arbetsyta och rullande dygn (0 stänger av). %s'" % gammal, ATER)
+        self.assertIn("kontrollprovet ryms inte i 335:s tak 2,00 kr; ingenting ändrat", MIG)
+        # 353:s självtest: bara del 2, 3 och 8 ändras (taket 2,00 kr, fables pris höjt i provet).
+        st = MIG[MIG.index("create or replace function zeus_selftest_routning_skriva_353()"):]
+        st = st[:st.index("end $$;\n")]
+        self.assertNotRegex(st, r"1\.00 - kr|<> 1\.00|> 1\.00 then|taket 1,00 kr per dygn")
+        self.assertEqual(st.count("update zeus_model_prices set sek_per_mtok_out = 600 where provider = 'anthropic' and model = 'claude-fable-5-1';"), 2)
+        kontrakt = json.loads((ROOT / "contracts/installningar.json").read_text(encoding="utf-8"))
+        rad = [i for i in kontrakt["installningar"] if i["id"] == "kvitto.startvag_335_per_dygn"][0]
+        self.assertIn("högst 2,00 kr i värsta fall per arbetsyta och dygn (363, Tobias 2026-11-26", rad["anmarkning"])
+
+    def test_reservbytet_l6(self):
+        """L6 i granskningen av cbf5dd1e: reservbytet ger en utredning Opus bara när utredningens tak ryms i dygnets tak."""
+        self.assertEqual(diff("zeus_modellanslutning_reserv")[1], [
+            "    -- 363 (L6): Opus är reserv för en utredning bara när hela utredningens tak ryms i dygnets tak (zeus_kritisk_kvar), som i valet.",
+            "    and (u.id is null or (q.provider,q.model) is distinct from('anthropic','claude-opus-5-5')",
+            "      or coalesce((zeus_kritisk_kvar((select slug from zeus_workspaces where id=l.workspace_id))->>'kvar')::numeric,0)>=u.tak_sek)"])
+        # Återställningen lägger tillbaka 279:s källa före zeus_kritisk_kvar tas bort.
+        self.assertLess(ATER.index("CREATE OR REPLACE FUNCTION public.zeus_modellanslutning_reserv("),
+                        ATER.index("drop function if exists zeus_kritisk_kvar(text);"))
+
     def test_transaktion_och_sjalvtester(self):
         self.assertEqual(z.transaktionskontroll(MIG), [])
         self.assertEqual(z.transaktionskontroll(ATER), [])
@@ -243,24 +315,46 @@ class Listor363(unittest.TestCase):
             self.assertIn(EFTER[namn], PROV)
 
     def test_status(self):
-        self.assertIn("363", STATUS["ej_i_drift"])
-        self.assertNotIn("363", STATUS["i_drift"])
+        # Tåligt mot driften: 363 står i exakt en av listorna (ej_i_drift nu, i_drift med kvittot).
+        self.assertNotEqual("363" in STATUS["ej_i_drift"], "363" in STATUS["i_drift"])
         text = STATUS["driftordning"]["363"]
         self.assertTrue(text.startswith("Kräver 353"), text[:40])
         for f in ("supabase/migrations/" + MIG_NAMN, "supabase/rollback/" + MIG_NAMN):
             self.assertIn(hashlib.sha256((ROOT / f).read_bytes()).hexdigest(), text)
         self.assertIn("Växelns kod ändras inte", text)
-        for t in ("Körs efter 353, 356 och 358", "zeus_vaxel_zzz_kritisk_tak_363", "16/16",
+        for t in ("zeus_vaxel_zzz_kritisk_tak_363", "17/17",
                   # B2, L4 och standardvärdena (granskningen av 87a9f9c7).
                   "pg_try_advisory_xact_lock(hashtext('zeus_kritisk_utredning_363'))", "L4 i granskningen av 87a9f9c7",
-                  "Utredningar får Opus först när kritisk.kr_per_dygn är minst lika stort som utredning.tak_sek"):
+                  "Utredningar får Opus först när kritisk.kr_per_dygn är minst lika stort som utredning.tak_sek",
+                  # Tobias 2026-11-26: de tre besluten om taken, ordagrant.
+                  '"Ja höj till 25kr"', '"Godtaget"', '"Vi höjer till 2kr så att det inte är ett problem"',
+                  "standard 25 kr", "högst 2,00 kr per arbetsyta och rullande dygn",
+                  # Beslut 2: den dagliga avläsningen första veckan.
+                  "select (l.created_at at time zone 'Europe/Stockholm')::date as dygn, l.kritisk, count(*) as anrop, sum(l.kostnad_sek) as kr"
+                  " from zeus_vaxel_log l where l.klass = 'skriva' and l.provider = 'anthropic' and l.model = 'claude-opus-5-5'",
+                  "L6 i granskningen av cbf5dd1e", "L8 i granskningen av cbf5dd1e"):
             self.assertIn(t, text)
+        # L8: driftskriptet läser bara krav som är sanna; 356 är inget krav (363 beror inte på 356).
+        krav = z.forutsattningar("363", MIG, STATUS)
+        self.assertNotIn("356", krav)
+        self.assertEqual(krav, ["210", "250", "279", "327", "333", "335", "338", "340", "353", "358"])
+        if "363" in STATUS["ej_i_drift"]:
+            self.assertEqual([k for k in krav if k not in STATUS["i_drift"]], [])
 
     def test_inget_drift_ja(self):
-        self.assertNotIn("363", z.las_drift_ja(ROOT))
-        with self.assertRaises(z.Stopp) as e:
-            z.forbered(["363"], rot=ROOT)
-        self.assertIn("363 står inte i supabase/migrations/DRIFT_JA.json", str(e.exception))
+        """Före Tobias ja stoppar --forbered på att 363 saknas i DRIFT_JA. Med ett ja (kvittot) ska jat vara bundet till
+        just dessa filer."""
+        ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))["migrationer"].get("363")
+        if ja is None:
+            self.assertNotIn("363", z.las_drift_ja(ROOT))
+            with self.assertRaises(z.Stopp) as e:
+                z.forbered(["363"], rot=ROOT)
+            self.assertIn("363 står inte i supabase/migrations/DRIFT_JA.json", str(e.exception))
+        else:
+            self.assertIn("363", z.las_drift_ja(ROOT))
+            self.assertEqual(ja.get("sql_sha256"), hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest())
+            if "rollback_sha256" in ja:
+                self.assertEqual(ja["rollback_sha256"], hashlib.sha256((ROOT / "supabase/rollback" / MIG_NAMN).read_bytes()).hexdigest())
 
     def test_reservation_och_agarbeslut(self):
         res = json.loads((ROOT / "docs/zeus/RESERVATIONER.json").read_text(encoding="utf-8"))
@@ -271,6 +365,11 @@ class Listor363(unittest.TestCase):
         self.assertIn('| 19:45 | "ja enig, kör på detta men glöm inte det andra du skall göra" |', agar)
         for t in ('punkt 1 "starkaste modellen planerar"', 'punkt 2 "arbetsfördelare"', 'punkt 4 "mått på självständighet"',
                   'punkt 5 "framförhållning"'):
+            self.assertIn(t, agar)
+        # Tobias 2026-11-26: taken, ordagrant, överst.
+        self.assertLess(agar.index("## 2026-11-26: tak för 363"), agar.index("## 2026-11-25"))
+        for t in ('| 07:15 | "1. Ja höj till 25kr" |', '| 07:15 | "2. Godtaget" |',
+                  '| 07:15 | "3. Vi höjer till 2kr så att det inte är ett problem" |'):
             self.assertIn(t, agar)
 
 

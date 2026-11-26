@@ -1,9 +1,10 @@
--- Återställning av 363: de nio ersatta funktionerna ordagrant som i drift efter 353 (md5(pg_get_functiondef) i
--- källkontrollen nedan), Opus ur skriva och deepseek, mimo och luna tillbaka på 353:s platser, zeus_kritisk_kvar och
--- 363:s självtest borttagna och inställningen kritisk.kr_per_dygn borttagen. Inga andra rader ändras; zeus_vaxel_log
--- (med kolumnen kritisk, som fanns före 363) och Opus anslutningskort och startprov som 335 har lagt står kvar (historik).
--- En andra återställning ändrar ingenting. Spärren vid reservationen (triggern zeus_vaxel_zzz_kritisk_tak_363 och dess
--- funktion) tas bort först, eftersom den läser zeus_kritisk_kvar.
+-- Återställning av 363: de fjorton ersatta funktionerna ordagrant som i drift efter 353 (md5(pg_get_functiondef) i
+-- källkontrollen nedan; 335:s tak åter 1,00 kr som 353, reservbytet som 279), beskrivningen av
+-- kvitto.startvag_335_per_dygn som 353:s, Opus ur skriva och deepseek, mimo och luna tillbaka på 353:s platser,
+-- zeus_kritisk_kvar och 363:s självtest borttagna och inställningen kritisk.kr_per_dygn borttagen. Inga andra rader
+-- ändras; zeus_vaxel_log (med kolumnen kritisk, som fanns före 363) och Opus anslutningskort och startprov som 335 har
+-- lagt står kvar (historik). En andra återställning ändrar ingenting. Spärren vid reservationen (triggern
+-- zeus_vaxel_zzz_kritisk_tak_363 och dess funktion) tas bort först, eftersom den läser zeus_kritisk_kvar.
 -- Arbetaren ska också återställas: worker_v1_2.py från samma commit som 363 skickar kritisk: true för mål med [KRITISK]
 -- (till exempel ett projektnamn med "[KRITISK]" i planeringsmålet), så återställ arbetarens ändring (kritiskt_mal,
 -- kritisk_tillaten och kritisk_kontroll) i samma steg som den här filen.
@@ -22,7 +23,12 @@ begin
       ('public.zeus_selftest_byggplan_repo_327()', array['460d0528e408f8035ca11a79e97c56d9', '66f3229e3e5dad575803c970a32ad208'], false, 'v', '{postgres=X/postgres}'),
       ('public.zeus_selftest_kallrepo_import_330()', array['a0e7c42dc732af613e8e132200460e73', '1834889a395aa0e3b6bd01e4c96f9983'], false, 'v', '{postgres=X/postgres}'),
       ('public.zeus_selftest_utredning_markering_340()', array['90be1717b4c4b778ddc99cdbfea26071', 'b48c5d01cbe761279658598699e8af09'], false, 'v', '{postgres=X/postgres}'),
-      ('public.zeus_selftest_kontrollprov_335()', array['93431a327e039e5f7fdf04781a5a7e76', 'f2360777e7e864c24a3df4f3a4d88d5c'], true, 'v', '{postgres=X/postgres}')
+      ('public.zeus_selftest_kontrollprov_335()', array['f41bd30b52cc8329eea33b08f480b09f', 'f2360777e7e864c24a3df4f3a4d88d5c'], true, 'v', '{postgres=X/postgres}'),
+      ('public.zeus_kvitto_startvag_skriva_335(text)', array['a3bace39d1b136c36daf6abcad4f7cfc', '2751a54cfc286a9d91fbc9bcd0551f9d'], true, 'v', '{postgres=X/postgres}'),
+      ('public.zeus_kvitto_startvag_kandidater_335(text)', array['182a7f2c0ea7f4d0f6c42e4d5b7a7692', 'f2eb120a49d7db56046993c70e3fb841'], true, 's', '{postgres=X/postgres}'),
+      ('public.zeus_utredning_kontrollprov_hinder_335(jsonb)', array['d3d0441394f4cf92aa4f323331433b79', 'eb61004a2594eeeab8d9897b57439da5'], true, 's', '{postgres=X/postgres}'),
+      ('public.zeus_selftest_routning_skriva_353()', array['804707287f5bde88ceb34b863a1aa679', '85bbd96d90d5552487cb621f93203705'], false, 'v', '{postgres=X/postgres}'),
+      ('public.zeus_modellanslutning_reserv(uuid,text,uuid)', array['ff20347929279ab601579df11677e3c0', '3b32825e09652570ba4f1ca666ccc193'], true, 'v', '{postgres=X/postgres,service_role=X/postgres}')
     ) as v(signatur, md5er, definer, vol, acl)
   loop
     if not exists (select 1 from pg_proc p
@@ -1715,6 +1721,676 @@ begin
 end $function$
 ;
 
+-- 335:s tak tillbaka till 1,00 kr och reservbytet tillbaka till 279:s: 353:s och 279:s källor ordagrant (driftens före 363;
+-- md5 i efterkontrollen), före zeus_kritisk_kvar, som 363:s reservbyte läser. 353:s självtest som 353:s.
+CREATE OR REPLACE FUNCTION public.zeus_kvitto_startvag_skriva_335(p_workspace text DEFAULT 'zeus'::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  w zeus_workspaces;
+  r record;
+  s record;
+  c zeus_modellanslutningar;
+  v_tak int := least(greatest(coalesce((zeus_installning('kvitto.startvag_335_per_dygn') #>> '{}')::int, 2), 0), 6);
+  v_prefix text;
+  v_n int;
+  v_kr numeric;
+  v_kort uuid;
+  v_lagda int := 0;
+  v_vackta int := 0;
+  v_borttagna int := 0;
+  v_antagande constant text := 'Startprov (335): modellen saknar ett färskt kvitto för skriva i arbetsytan. Zeus provar den en gång, så att utredningarna kan välja den.';
+begin
+  -- Nödstopp eller återprovsbrytaren av: 273 tar då inga kort (zeus_modellanslutning_koa och zeus_modellanslutning_claim
+  -- avbryter), så redan köade kort står kvar orörda och provas först när läget hävs. Därför tas de inte bort här.
+  if not coalesce((zeus_installning('vaxel.connection_recovery.v1') #>> '{}')::boolean, false)
+     or coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) then
+    return jsonb_build_object('av', true, 'lagda', 0, 'vackta', 0, 'tak', v_tak);
+  end if;
+  -- En körning i taget: två samtidiga körningar får inte gå över taket tillsammans.
+  if not pg_try_advisory_xact_lock(335, 335) then
+    return jsonb_build_object('upptagen', true, 'lagda', 0, 'vackta', 0);
+  end if;
+  select * into w from zeus_workspaces where slug = p_workspace and status = 'aktiv' and vaxel_pa;
+  if w.id is null then
+    return jsonb_build_object('arbetsyta', false, 'lagda', 0, 'vackta', 0);
+  end if;
+  -- Molnet av (inget prov kan tas) eller taket 0 (startvägen avstängd): inget läggs, och 335:s startkort som ingenting
+  -- har rört tas bort (som 295), så att 273:s körare inte tar ett redan köat kort. Ett prov som har börjat slutförs.
+  if not coalesce((zeus_installning('exekverare.molnet') #>> '{}')::boolean, false) or v_tak = 0 then
+    delete from zeus_modellanslutningar d
+     where d.workspace_id = w.id and d.access_path = 'vaxel' and d.status = 'ready_to_probe' and d.version = 1
+       and d.assumption like 'Startprov (335):%'
+       and d.last_anrop_id is null and d.last_success_at is null and d.temporary_attempts = 0
+       and not exists (select 1 from zeus_modellanslutning_prov p where p.connection_id = d.id)
+       and not exists (select 1 from zeus_modellanslutning_begaran b where b.connection_id = d.id);
+    get diagnostics v_borttagna = row_count;
+    return jsonb_build_object('av', v_tak = 0, 'moln', coalesce((zeus_installning('exekverare.molnet') #>> '{}')::boolean, false),
+                              'lagda', 0, 'vackta', 0, 'tak', v_tak, 'borttagna', v_borttagna);
+  end if;
+  -- Dygnstaket: startade prov i arbetsytan det senaste dygnet, och deras värsta fall i kronor.
+  v_prefix := 'startvag335:' || w.slug || ':';
+  select count(*), coalesce(sum((x.bevis ->> 'varsta_kr')::numeric), 0) into v_n, v_kr
+    from zeus_sjalvandring x
+   where x.vad = 'utredning' and left(x.nyckel, length(v_prefix)) = v_prefix and x.skapad_at > now() - interval '24 hours';
+  for r in select k.* from zeus_kvitto_startvag_kandidater_335(p_workspace) k
+            where k.behov = 'prov' and k.tyst
+            -- 353: den väg vars senaste startprov i arbetsytan ligger längst bak (aldrig provad först) provas först, så
+            -- att dygnstaket inte alltid går till samma väg; sedan routningens ordning som förut.
+            order by (select max(x.skapad_at) from zeus_sjalvandring x
+                       where x.vad = 'utredning' and x.nyckel = v_prefix || k.provider || '/' || k.model) nulls first,
+                     k.ordning, k.provider, k.model loop
+    exit when v_n >= v_tak;
+    -- 353 (Tobias 2026-11-25): kostnadstaket 1,00 kr i värsta fall per arbetsyta och rullande dygn (335: 0,05 kr).
+    continue when v_kr + r.varsta_kr > 1.00;
+    select k.id, k.grupp_id, k.nyckel_satt_den into s
+      from zeus_secrets k
+     where k.workspace_id = w.id and k.kind = r.provider and k.aktiv
+     order by k.nyckel_satt_den desc, k.id limit 1;
+    -- Parets lås (295) ensamt, och urvalet prövas en gång till efter låset.
+    perform pg_advisory_xact_lock(zeus_modellanslutning_parlas_295(w.id, r.provider, r.model));
+    if not exists (select 1 from zeus_kvitto_startvag_kandidater_335(p_workspace) k
+                    where k.provider = r.provider and k.model = r.model and k.behov = 'prov' and k.tyst) then
+      continue;
+    end if;
+    select * into c from zeus_modellanslutningar
+     where workspace_id = w.id and provider = r.provider and model = r.model and access_path = 'vaxel'
+       for update;
+    v_kort := null;
+    if c.id is null then
+      insert into zeus_modellanslutningar (workspace_id, provider, model, access_path, klass, capability, status, reason,
+                                           assumption, secret_id, secret_group, secret_set_at, next_probe_at, blocked_step)
+      values (w.id, r.provider, r.model, 'vaxel', 'skriva', 'tools', 'ready_to_probe', 'temporary', v_antagande,
+              s.id, s.grupp_id, s.nyckel_satt_den, now(), 'Startprov väntar på molnets kontroll')
+      on conflict (workspace_id, provider, model, access_path) do nothing
+      returning id into v_kort;
+      if v_kort is null then
+        continue;
+      end if;
+      v_lagda := v_lagda + 1;
+    elsif c.status = 'available' and zeus_modellanslutning_nyckel_gallande(c.id) then
+      update zeus_modellanslutningar
+         set status = 'ready_to_probe', klass = 'skriva', capability = 'tools', reason = 'temporary',
+             temporary_attempts = 0, manual_probe = false, next_probe_at = now(), detected_at = now(),
+             provider_reason = null, provider_reset_at = null, owner_reason = null, owner_reset_at = null,
+             signal_at = null, assumption = v_antagande, blocked_step = 'Startprov väntar på molnets kontroll',
+             affected_tasks = '{}', version = version + 1, updated_at = now()
+       where id = c.id;
+      v_kort := c.id;
+      v_vackta := v_vackta + 1;
+    else
+      continue;
+    end if;
+    perform zeus_utredning_logga('utredning', null, v_prefix || r.provider || '/' || r.model,
+      coalesce(c.status, 'ospårad'), 'ready_to_probe',
+      'Startprov (335): ' || r.provider || '/' || r.model || ' saknar ett färskt skriva-kvitto i ' || w.slug
+      || '. Kontrollprovet läggs i 273:s kö; högst ' || r.varsta_kr || ' kr i värsta fall.',
+      jsonb_build_object('arbetsyta', w.slug, 'leverantor', r.provider, 'modell', r.model, 'routningsklass', 'skriva',
+                         'kort', v_kort, 'varsta_kr', r.varsta_kr, 'startvag', 335));
+    v_n := v_n + 1;
+    v_kr := v_kr + r.varsta_kr;
+  end loop;
+  return jsonb_build_object('moln', true, 'lagda', v_lagda, 'vackta', v_vackta, 'tak', v_tak,
+                            'dygn_prov', v_n, 'dygn_kr', v_kr);
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.zeus_kvitto_startvag_kandidater_335(p_workspace text DEFAULT 'zeus'::text)
+ RETURNS TABLE(provider text, model text, ordning integer, behov text, varsta_kr numeric, tyst boolean)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select r.provider, r.model, r.ordning,
+         case when r.reason = 'fresh_role_receipt_missing' then 'prov' else 'vantar' end,
+         round(3 * (1000 * mp.sek_per_mtok_in + 1000 * mp.sek_per_mtok_out) / 1000000, 6),
+         not exists (select 1 from zeus_vaxel_log l
+                      where l.workspace_id = w.id and l.provider = r.provider and l.model = r.model
+                        and (l.klass = 'skriva' and l.created_at > now() - interval '24 hours' and l.status <> 'hoppad'
+                             or l.status in ('reserverad', 'osaker')))
+    from zeus_workspaces w
+    cross join lateral zeus_modell_ranking(p_workspace, 'skriva', true) r
+    join zeus_model_prices_idag mp on mp.provider = r.provider and mp.model = r.model
+    join lateral (select s.status from zeus_secrets s
+                   where s.workspace_id = w.id and s.kind = r.provider and s.aktiv
+                   order by s.nyckel_satt_den desc, s.id limit 1) k on k.status = 'fungerar'
+    left join zeus_modellanslutningar c
+      on c.workspace_id = w.id and c.provider = r.provider and c.model = r.model and c.access_path = 'vaxel'
+   where w.slug = p_workspace
+     and (r.reason = 'fresh_role_receipt_missing' and (c.id is null or c.status = 'available')
+          or r.reason = 'connection_unavailable' and c.status in ('ready_to_probe', 'probing')
+             and c.reason not in ('credits', 'quota')
+          or r.reason = 'connection_unavailable' and c.status = 'unavailable' and c.reason in ('temporary', 'unknown')
+             and c.next_probe_at is not null
+          or r.reason = 'connection_unavailable' and c.status in ('unavailable', 'ready_to_probe') and c.reason = 'quota'
+             and c.provider_reset_at > now() - interval '1 hour' and c.provider_reset_at < now() + interval '48 hours')
+     and not exists (select 1 from zeus_modellanslutningar x
+                      where x.workspace_id = w.id and x.provider = r.provider and x.access_path = 'vaxel'
+                        and (x.status in ('paused', 'reconcile') or x.status <> 'available' and x.reason = 'credits'
+                             or x.status <> 'available' and x.reason = 'quota'
+                                and not (x.id = c.id and x.provider_reset_at > now() - interval '1 hour'
+                                         and x.provider_reset_at < now() + interval '48 hours')))
+     -- 353 (Tobias 2026-11-25): en väg vars värsta fall ensamt är över 1,00 kr provas inte (335: 0,05 kr).
+     and 3 * (1000 * mp.sek_per_mtok_in + 1000 * mp.sek_per_mtok_out) / 1000000 <= 1.00
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.zeus_utredning_kontrollprov_hinder_335(p_inblandade jsonb)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  with pa as (
+    select coalesce((zeus_installning('vaxel.connection_recovery.v1') #>> '{}')::boolean, false)
+           and coalesce((zeus_installning('exekverare.molnet') #>> '{}')::boolean, false)
+           and not coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false)
+           and coalesce((zeus_installning('kvitto.startvag_335_per_dygn') #>> '{}')::int, 2) > 0 as pa
+  ), m as (
+    select r.provider, r.model, r.ordning, r.reason, c.status as kort, c.reason as kort_skal, c.next_probe_at,
+           c.temporary_attempts, c.provider_reset_at, x.status as lev_status, x.reason as lev_skal,
+           x.provider_reset_at as lev_reset,
+           3 * (1000 * mp.sek_per_mtok_in + 1000 * mp.sek_per_mtok_out) / 1000000 as varsta
+      from zeus_workspaces w
+      cross join lateral zeus_modell_ranking('zeus', 'skriva', true) r
+      join lateral (select s.status from zeus_secrets s
+                     where s.workspace_id = w.id and s.kind = r.provider and s.aktiv
+                     order by s.nyckel_satt_den desc, s.id limit 1) k on k.status = 'fungerar'
+      left join zeus_model_prices_idag mp on mp.provider = r.provider and mp.model = r.model
+      left join zeus_modellanslutningar c
+        on c.workspace_id = w.id and c.provider = r.provider and c.model = r.model and c.access_path = 'vaxel'
+      left join lateral (select y.status, y.reason, y.provider_reset_at from zeus_modellanslutningar y
+                          where y.workspace_id = w.id and y.provider = r.provider and y.access_path = 'vaxel'
+                            and (y.status in ('paused', 'reconcile') or y.status <> 'available' and y.reason in ('credits', 'quota'))
+                          order by (y.reason = 'credits') desc, (y.reason = 'quota') desc, y.provider_reset_at desc nulls last, y.id
+                          limit 1) x on true
+     where w.slug = 'zeus'
+       and not (r.provider || '/' || r.model)
+               = any(array(select jsonb_array_elements_text(coalesce(p_inblandade -> 'modeller', '[]'::jsonb))))
+       and not (r.provider || '/' || r.model)
+               = any(array(select jsonb_array_elements_text(zeus_utredning_kontrollprov_behovs_335(p_inblandade))))
+       -- Bara hinder som ett prov eller en ägaråtgärd för leverantörens anslutning eller konto kan häva: kvittot
+       -- saknas, eller kortet eller leverantören är stängd. En modell som aldrig kan väljas (tar inte verktyg, saknar
+       -- pris, övriga skäl) tas inte med, så att listan kan bli tom och nyckelvägen gäller.
+       and r.reason in ('fresh_role_receipt_missing', 'connection_unavailable')
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('modell', m.provider || '/' || m.model, 'text', t.text, 'atgard', t.atgard)
+                            order by m.ordning, m.provider, m.model), '[]'::jsonb)
+    from m cross join pa
+    cross join lateral (select
+      case
+        when m.lev_skal = 'credits' or m.kort is distinct from 'available' and m.kort_skal = 'credits'
+          then 'krediterna hos leverantören är slut'
+        when m.lev_skal = 'quota' or m.kort is distinct from 'available' and m.kort_skal = 'quota'
+          then 'kvoten hos leverantören är slut'
+               || coalesce(' till ' || to_char(nullif(greatest(coalesce(m.lev_reset, m.provider_reset_at), now()), now())
+                                               at time zone 'Europe/Stockholm', 'YYYY-MM-DD HH24:MI') || ' (svensk tid)', '')
+        when m.lev_status = 'paused' then 'leverantören är pausad'
+        when m.lev_status = 'reconcile' then 'ett anrop hos leverantören väntar på avstämning'
+        when m.kort = 'unavailable' and m.next_probe_at is null
+          then 'kontrollprovet har misslyckats ' || m.temporary_attempts || ' gånger, och inget nytt prov är schemalagt'
+        when m.kort = 'unavailable' then 'anslutningen är inte tillgänglig'
+        when m.reason = 'fresh_role_receipt_missing' and not pa.pa
+          then 'saknar ett färskt skriva-kvitto, och startvägen för kontrollprov är avstängd'
+        when m.reason = 'fresh_role_receipt_missing' and m.varsta > 1.00
+          then 'saknar ett färskt skriva-kvitto, och ett kontrollprov kan kosta mer än taket 1,00 kr per dygn'
+        when m.reason = 'fresh_role_receipt_missing'
+          then 'saknar ett färskt skriva-kvitto och provas inte automatiskt just nu (trafik eller ett osäkert anrop)'
+        else 'anslutningen är inte tillgänglig' end as text,
+      case
+        when m.lev_skal = 'credits' or m.kort is distinct from 'available' and m.kort_skal = 'credits' then 'krediter'
+        when m.lev_skal = 'quota' or m.kort is distinct from 'available' and m.kort_skal = 'quota' then 'kvot'
+        when m.lev_status = 'paused' then 'paus'
+        when m.lev_status = 'reconcile' then 'avstamning'
+        when m.kort = 'unavailable' then 'prov'
+        when m.reason = 'fresh_role_receipt_missing' and not pa.pa then 'startvag'
+        when m.reason = 'fresh_role_receipt_missing' and m.varsta > 1.00 then 'manuellt'
+        else 'prov' end as atgard) t
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.zeus_selftest_routning_skriva_353()
+ RETURNS TABLE(test text, ok boolean, detalj text)
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  msg text;
+  n int;
+  t int;
+  i int;
+  w uuid;
+  wz uuid;
+  l uuid;
+  a uuid;
+  v jsonb;
+  val jsonb;
+  gv record;
+  r record;
+  v_slug text;
+  del int;
+  kr numeric;
+  mimo constant text := 'mimo-v2.6-pro';
+begin
+  -- 1. Routningen: xiaomi_mimo står i skriva exakt en gång, direkt före gpt-6-luna, som står sist; skriva är tät.
+  test := 'xiaomi_mimo/mimo-v2.6-pro står i skriva en gång, direkt före gpt-6-luna sist; skriva är tät';
+  ok := (select count(*) from zeus_routing where klass = 'skriva' and provider = 'xiaomi_mimo' and model = mimo) = 1
+    and (select count(*) from zeus_routing where klass = 'skriva' and provider = 'openai' and model = 'gpt-6-luna') = 1
+    and (select string_agg(provider || '/' || model, ' ' order by ordning desc)
+           from (select * from zeus_routing where klass = 'skriva' order by ordning desc limit 2) x)
+        = 'openai/gpt-6-luna xiaomi_mimo/' || mimo
+    and not exists (select 1 from (select ordning, row_number() over (order by ordning) as ny
+                                     from zeus_routing where klass = 'skriva') x where x.ordning <> x.ny);
+  detalj := case when ok then 'ok' else coalesce((select string_agg(ordning || ':' || provider || '/' || model, ' ' order by ordning)
+                                                    from zeus_routing where klass = 'skriva'), 'skriva är tom') end;
+  return next;
+
+  -- 2. MiMo går att välja i skriva och ta verktyg: aktivt pris, implementerad och aktiv leverantör, 266:s lista, och 279:s
+  --    rankning ger inte tools_incompatible, active_price_missing, adapter_missing eller provider_unavailable. Kontrollprovets
+  --    värsta fall (335:s formel) ryms i 335:s tak, 1,00 kr efter 353.
+  msg := null;
+  if not exists (select 1 from zeus_model_prices_idag where provider = 'xiaomi_mimo' and model = mimo and aktiv
+                   and sek_per_mtok_in is not null and sek_per_mtok_out is not null) then
+    msg := 'mimo saknar aktivt pris';
+  elsif not zeus_utredning_verktygskompatibel('xiaomi_mimo', mimo) or not ('xiaomi_mimo' = any(zeus_vaxel_implementerade()))
+        or not exists (select 1 from zeus_providers where id = 'xiaomi_mimo' and aktiv) then
+    msg := 'mimo tar inte verktyg, saknar adapter eller är avstängd';
+  elsif not exists (select 1 from zeus_modell_ranking('zeus', 'skriva', true) x
+                     where x.provider = 'xiaomi_mimo' and x.model = mimo
+                       and x.reason not in ('tools_incompatible', 'active_price_missing', 'adapter_missing', 'provider_unavailable')) then
+    msg := 'mimo saknas i rankningen för skriva eller kan aldrig väljas';
+  elsif (select 3 * (1000 * sek_per_mtok_in + 1000 * sek_per_mtok_out) / 1000000 from zeus_model_prices_idag
+          where provider = 'xiaomi_mimo' and model = mimo) > 1.00 then
+    msg := 'mimos kontrollprov ryms inte i 335:s tak 1,00 kr';
+  end if;
+  test := 'mimo kan rankas i skriva med verktyg (pris, adapter, 266, 279), och kontrollprovet ryms i 335:s tak';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+  -- 3. 335:s startväg provar först den väg vars senaste startprov ligger längst bak (aldrig provad först), inom
+  --    dygnstaket. Taket 1 prov per dygn, så att bara den första vägen i ordningen provas (kostnadstaket 1,00 kr ryms av
+  --    alla fyra). Provets egna skrivvägar i en isolerad testyta; allt rullas tillbaka. Startproven för 26-31 timmar
+  --    sedan räknas inte mot dygnstaket.
+  --    a) mistral, deepseek och luna provades för 26-30 timmar sedan, mimo aldrig: bara mimo provas.
+  --    b) deepseek provades för längst sedan: bara deepseek provas.
+  msg := null;
+  foreach del in array array[1, 2] loop
+    begin
+      update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
+      update zeus_installningar set varde = 'true' where nyckel in ('vaxel.connection_recovery.v1', 'exekverare.molnet');
+      update zeus_installningar set varde = '1' where nyckel = 'kvitto.startvag_335_per_dygn';
+      update zeus_routing set klass = 'research', ordning = ordning + 100000 where klass = 'skriva';
+      insert into zeus_routing (klass, ordning, provider, model)
+      values ('skriva', 1, 'mistral', 'mistral-small-2603'), ('skriva', 2, 'deepseek', 'deepseek-flash'),
+             ('skriva', 3, 'xiaomi_mimo', mimo), ('skriva', 4, 'openai', 'gpt-6-luna');
+      v_slug := 'selftest-353-' || left(gen_random_uuid()::text, 20);
+      insert into zeus_workspaces (slug, name, mandate, monthly_budget_sek, status, is_test, vaxel_pa, tillatna_leverantorer)
+      values (v_slug, '353 isolerad testyta', 'autonom', 100, 'aktiv', true, true,
+              array(select distinct q.provider from zeus_routing q where q.klass = 'skriva'))
+      returning id into w;
+      perform set_config('zeus.secret_fn', '1', true);
+      insert into zeus_secrets (grupp_id, workspace_id, kind, label, vault_secret_id, last4, status)
+      select gen_random_uuid(), w, p, 'selftest 353', gen_random_uuid(), 'xxxx', 'fungerar'
+        from unnest(array['mistral', 'deepseek', 'xiaomi_mimo', 'openai']) p;
+      perform set_config('zeus.secret_fn', '', true);
+      for r in select * from (values ('mistral', 'mistral-small-2603', 30, 28), ('deepseek', 'deepseek-flash', 28, 31),
+                                     ('openai', 'gpt-6-luna', 26, 26), ('xiaomi_mimo', mimo, null, 27)) f(p, m, h1, h2) loop
+        if (case when del = 1 then r.h1 else r.h2 end) is not null then
+          insert into zeus_sjalvandring (vad, nyckel, fran, till, motivering, bevis, skapad_at)
+          values ('utredning', 'startvag335:' || v_slug || ':' || r.p || '/' || r.m, 'ospårad', 'ready_to_probe',
+                  'Självtest 353: ett tidigare startprov.', jsonb_build_object('varsta_kr', 0.01),
+                  now() - make_interval(hours => case when del = 1 then r.h1 else r.h2 end));
+        end if;
+      end loop;
+      if (select count(*) from zeus_kvitto_startvag_kandidater_335(v_slug) k where k.behov = 'prov' and k.tyst) <> 4 then
+        raise exception 'provet kräver fyra provbara skrivvägar, fann %',
+          (select count(*) from zeus_kvitto_startvag_kandidater_335(v_slug) k where k.behov = 'prov' and k.tyst);
+      end if;
+      v := zeus_kvitto_startvag_skriva_335(v_slug);
+      if (v ->> 'lagda')::int <> 1
+         or (select string_agg(provider || '/' || model, ' ') from zeus_modellanslutningar where workspace_id = w)
+            is distinct from (case when del = 1 then 'xiaomi_mimo/' || mimo else 'deepseek/deepseek-flash' end) then
+        raise exception 'del %: startvägen lade % (%)', del,
+          coalesce((select string_agg(provider || '/' || model, ' ' order by provider) from zeus_modellanslutningar where workspace_id = w), 'inget'), v;
+      end if;
+      raise exception 'zeus_selftest_rollback';
+    exception when others then
+      if sqlerrm <> 'zeus_selftest_rollback' then msg := coalesce(msg || '; ', '') || sqlerrm; end if;
+    end;
+  end loop;
+  test := '335:s startväg provar först den väg vars senaste startprov ligger längst bak, inom taket';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+
+  -- 4-6. Utredningarnas val (zeus_utredning_valj_modell) i arbetsytan zeus, med provets skrivvägar sonnet, mistral,
+  --    deepseek och mimo, nya nycklar för varje leverantör (epok nu: driftens kvitton och fel räknas inte), driftens
+  --    anslutningskort flyttade till en isolerad testyta, och ett klart skriva-kvitto för var och en. Mistral och mimo har
+  --    fått två utredningar fler de senaste sju dygnen än deepseek (driftens utredningar räknas med); sonnet kostar mer än
+  --    tre gånger den billigaste. Allt rullas tillbaka.
+  --    4: deepseek väljs (minst använd familj i poolen), också när sonnet har färre; med deepseek inblandad väljs mistral
+  --       eller mimo.
+  --    5: ett fel före transporten hindrar inte deepseek; ett riktigt fel efter kvittot gör det (som Växeln).
+  --    6: ett underkänt anrop sänker deepseeks godkännandegrad under den billigastes: deepseek väljs inte.
+  for del in 4..6 loop
+    msg := null;
+    begin
+      select version, sha256 into gv from zeus_styrkontrakt_aktiv();
+      wz := (select id from zeus_workspaces where slug = 'zeus');
+      insert into zeus_workspaces (slug, name, mandate, monthly_budget_sek, status, is_test, vaxel_pa, tillatna_leverantorer)
+      values ('selftest-353-' || left(gen_random_uuid()::text, 20), '353 kort undan', 'autonom', 100, 'aktiv', true, false, '{}')
+      returning id into w;
+      update zeus_modellanslutningar set workspace_id = w where workspace_id = wz;
+      update zeus_routing set klass = 'research', ordning = ordning + 100000 where klass = 'skriva';
+      insert into zeus_routing (klass, ordning, provider, model)
+      values ('skriva', 1, 'anthropic', 'claude-sonnet-5-5'), ('skriva', 2, 'mistral', 'mistral-small-2603'),
+             ('skriva', 3, 'deepseek', 'deepseek-flash'), ('skriva', 4, 'xiaomi_mimo', mimo);
+      update zeus_workspaces set status = 'aktiv', vaxel_pa = true,
+             tillatna_leverantorer = array(select distinct x from unnest(tillatna_leverantorer
+                                       || array(select q.provider from zeus_routing q where q.klass = 'skriva')) x)
+       where id = wz;
+      perform set_config('zeus.secret_fn', '1', true);
+      insert into zeus_secrets (grupp_id, workspace_id, kind, label, vault_secret_id, last4, status)
+      select gen_random_uuid(), wz, p.id, 'selftest 353', gen_random_uuid(), 'xxxx', 'fungerar' from zeus_providers p;
+      perform set_config('zeus.secret_fn', '', true);
+      perform set_config('zeus.moln_dispatch_av', '1', true);
+      perform set_config('zeus.modellbudget_prov', '1', true);
+      for r in select * from (values ('anthropic', 'claude-sonnet-5-5'), ('mistral', 'mistral-small-2603'),
+                                     ('deepseek', 'deepseek-flash'), ('xiaomi_mimo', mimo)) f(p, m) loop
+        -- Kvittona får de lägsta id:na, så att ett fel i samma transaktion (samma created_at) räknas som senare.
+        insert into zeus_vaxel_log (id, workspace_id, klass, provider, model, status, kostnad_sek, idempotency_key, exekverare,
+                                    styrkontrakt_version, styrkontrakt_sha256)
+        values (('00000000-0000-4000-8000-' || lpad(md5(r.p), 12, '0'))::uuid, wz, 'skriva', r.p, r.m, 'reserverad', 0.0001,
+                gen_random_uuid()::text, 'selftest353', gv.version, gv.sha256)
+        returning id into l;
+        update zeus_vaxel_log set status = 'klar', kostnad_sek = 0.0001, tokens_in = 40, tokens_out = 12 where id = l;
+        if del = 6 and r.p = 'deepseek' then
+          update zeus_vaxel_log set godkand = false where id = l;
+        end if;
+      end loop;
+      -- Utredningar de senaste sju dygnen (driftens räknas med): mistral och mimo får t, deepseek högst t - 2.
+      t := (select coalesce(max(c), 0) + 2 from (select count(*) c from zeus_utredning u
+              where u.leverantor in ('mistral', 'deepseek', 'xiaomi_mimo') and u.skapad_at > now() - interval '7 days'
+              group by u.leverantor) x);
+      for r in select * from (values ('mistral', 'mistral-small-2603'), ('xiaomi_mimo', mimo)) f(p, m) loop
+        n := t - (select count(*) from zeus_utredning u where u.leverantor = r.p and u.skapad_at > now() - interval '7 days');
+        for i in 1..n loop
+          a := zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'selftest',
+                 'signatur', 'selftest353:' || del || ':' || r.p || ':' || i, 'ansvarig', 'zeus', 'rubrik', 'Självtest 353',
+                 'beskrivning', 'Fixtur för självtest 353. Rullas tillbaka.'));
+          insert into zeus_utredning (arende_id, forsok, status, leverantor, modell, tak_sek, avslutad_at)
+          values (a, 1, 'klar', r.p, r.m, 1, now());
+        end loop;
+      end loop;
+      if del = 4 then
+        val := zeus_utredning_valj_modell('{"leverantorer": [], "modeller": []}'::jsonb);
+        if val ->> 'leverantor' is distinct from 'deepseek' or (val ->> 'avslappad')::boolean then
+          raise exception 'valet blev % (väntat deepseek, minst använd familj i poolen)', val;
+        end if;
+        val := zeus_utredning_valj_modell('{"leverantorer": ["deepseek"], "modeller": []}'::jsonb);
+        if val is null or val ->> 'leverantor' not in ('mistral', 'xiaomi_mimo') or (val ->> 'avslappad')::boolean then
+          raise exception 'med deepseek inblandad blev valet % (väntat mistral eller mimo)', val;
+        end if;
+      elsif del = 5 then
+        insert into zeus_vaxel_log (id, workspace_id, klass, provider, model, status, kostnad_sek, idempotency_key, exekverare,
+                                    styrkontrakt_version, styrkontrakt_sha256)
+        values ('ffffffff-0000-4000-8000-000000000001', wz, 'skriva', 'deepseek', 'deepseek-flash', 'reserverad', 0.0001,
+                gen_random_uuid()::text, 'selftest353', gv.version, gv.sha256)
+        returning id into l;
+        update zeus_vaxel_log set status = 'fel', kostnad_sek = 0, fel = 'operation_gate_before_transport' where id = l;
+        val := zeus_utredning_valj_modell('{"leverantorer": [], "modeller": []}'::jsonb);
+        if val ->> 'leverantor' is distinct from 'deepseek' then
+          raise exception 'ett fel före transporten hindrade deepseek: %', val;
+        end if;
+        insert into zeus_vaxel_log (id, workspace_id, klass, provider, model, status, kostnad_sek, idempotency_key, exekverare,
+                                    styrkontrakt_version, styrkontrakt_sha256)
+        values ('7fffffff-0000-4000-8000-000000000001', wz, 'skriva', 'deepseek', 'deepseek-flash', 'reserverad', 0.0001,
+                gen_random_uuid()::text, 'selftest353', gv.version, gv.sha256)
+        returning id into l;
+        update zeus_vaxel_log set status = 'fel', kostnad_sek = 0.0001, fel = 'leverantor_fel: 500' where id = l;
+        val := zeus_utredning_valj_modell('{"leverantorer": [], "modeller": []}'::jsonb);
+        if val is null or val ->> 'leverantor' = 'deepseek' then
+          raise exception 'en modell vars senaste anrop föll valdes: %', val;
+        end if;
+      else
+        val := zeus_utredning_valj_modell('{"leverantorer": [], "modeller": []}'::jsonb);
+        if val is null or val ->> 'leverantor' = 'deepseek' then
+          raise exception 'en modell med lägre godkännandegrad än den billigaste valdes: %', val;
+        end if;
+      end if;
+      perform set_config('zeus.modellbudget_prov', '', true);
+      raise exception 'zeus_selftest_rollback';
+    exception when others then
+      if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
+    end;
+    test := case del
+      when 4 then 'utredningarnas val: minst använd familj inom tre gånger den billigastes kostnad; inblandad familj sist'
+      when 5 then 'utredningarnas val: inte en modell vars senaste skriva-anrop föll (fel före transporten räknas inte)'
+      else 'utredningarnas val: inte en modell med lägre godkännandegrad än den billigaste' end;
+    ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+  end loop;
+
+  -- 7. Rättigheter: valet är security definer och bara postgres kör det; startvägen, de ersatta självtesterna och detta
+  --    självtest kan inte köras av API-rollerna.
+  test := 'valet, startvägen och självtesterna har driftens ägare och rättigheter';
+  ok := not exists (select 1 from pg_proc p
+                     where p.oid in ('zeus_utredning_valj_modell(jsonb)'::regprocedure, 'zeus_kvitto_startvag_skriva_335(text)'::regprocedure,
+                                     'zeus_kvitto_startvag_kandidater_335(text)'::regprocedure,
+                                     'zeus_utredning_kontrollprov_hinder_335(jsonb)'::regprocedure,
+                                     'zeus_selftest_nya_leverantorer_225()'::regprocedure, 'zeus_selftest_utan_sparr_241()'::regprocedure,
+                                     'zeus_selftest_kontrollprov_335()'::regprocedure, 'zeus_selftest_routning_skriva_353()'::regprocedure)
+                       and (pg_get_userbyid(p.proowner) <> 'postgres' or p.proacl::text <> '{postgres=X/postgres}'
+                            or p.proconfig is distinct from array['search_path=public']
+                            or has_function_privilege('anon', p.oid, 'execute')
+                            or has_function_privilege('authenticated', p.oid, 'execute')
+                            or has_function_privilege('service_role', p.oid, 'execute')))
+    and (select prosecdef from pg_proc where oid = 'zeus_utredning_valj_modell(jsonb)'::regprocedure)
+    and (select prosecdef from pg_proc where oid = 'zeus_kvitto_startvag_skriva_335(text)'::regprocedure)
+    and (select bool_and(prosecdef and provolatile = 's') from pg_proc
+          where oid in ('zeus_kvitto_startvag_kandidater_335(text)'::regprocedure, 'zeus_utredning_kontrollprov_hinder_335(jsonb)'::regprocedure))
+    and not (select prosecdef from pg_proc where oid = 'zeus_selftest_routning_skriva_353()'::regprocedure);
+  detalj := case when ok then 'ok' else 'fel ägare, ACL, search_path eller security' end; return next;
+
+  -- 8. 335:s kostnadstak är 1,00 kr i värsta fall per arbetsyta och rullande dygn (Tobias 2026-11-25: "353, mimo skall
+  --    få skriva och kontrollprov upp till 1 kr"; 335: 0,05 kr). Provets egna skrivvägar sonnet (0,396 kr i dag, över det
+  --    gamla taket) och claude-fable-5-1 (1,98 kr, över det nya); allt rullas tillbaka.
+  --    a) I en isolerad testyta har dygnets startade prov 1,00 kr minus sonnets värsta fall: sonnet ryms och provas, dygnet
+  --       når 1,00 kr, och en andra körning lägger inget. Fable är aldrig kandidat.
+  --    b) Ett öre mer: sonnet skulle ta dygnet över 1,00 kr och provas inte.
+  --    c) I arbetsytan zeus (nya nycklar, driftens kort undan, ett fallerat skriva-anrop för sonnet, så att sonnet inte
+  --       provas nu och står bland hindren): ägarens hindertext för fable nämner taket 1,00 kr (åtgärd manuellt); sonnet
+  --       står där med åtgärden prov, aldrig manuellt.
+  msg := null;
+  foreach del in array array[1, 2, 3] loop
+    begin
+      update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
+      update zeus_installningar set varde = 'true' where nyckel in ('vaxel.connection_recovery.v1', 'exekverare.molnet');
+      update zeus_installningar set varde = '6' where nyckel = 'kvitto.startvag_335_per_dygn';
+      update zeus_routing set klass = 'research', ordning = ordning + 100000 where klass = 'skriva';
+      insert into zeus_routing (klass, ordning, provider, model)
+      values ('skriva', 1, 'anthropic', 'claude-sonnet-5-5'), ('skriva', 2, 'anthropic', 'claude-fable-5-1');
+      if del in (1, 2) then
+        v_slug := 'selftest-353-' || left(gen_random_uuid()::text, 20);
+        insert into zeus_workspaces (slug, name, mandate, monthly_budget_sek, status, is_test, vaxel_pa, tillatna_leverantorer)
+        values (v_slug, '353 isolerad testyta (taket)', 'autonom', 100, 'aktiv', true, true, array['anthropic'])
+        returning id into w;
+        perform set_config('zeus.secret_fn', '1', true);
+        insert into zeus_secrets (grupp_id, workspace_id, kind, label, vault_secret_id, last4, status)
+        values (gen_random_uuid(), w, 'anthropic', 'selftest 353', gen_random_uuid(), 'xxxx', 'fungerar');
+        perform set_config('zeus.secret_fn', '', true);
+        kr := (select k.varsta_kr from zeus_kvitto_startvag_kandidater_335(v_slug) k
+                where k.provider = 'anthropic' and k.model = 'claude-sonnet-5-5' and k.behov = 'prov' and k.tyst);
+        if kr is null or kr <= 0.05 or kr > 1.00 then
+          raise exception 'provet kräver sonnet som kandidat med värsta fall över 0,05 och högst 1,00 kr, fann %', kr;
+        elsif exists (select 1 from zeus_kvitto_startvag_kandidater_335(v_slug) k where k.model = 'claude-fable-5-1' or k.varsta_kr > 1.00) then
+          raise exception 'en väg med värsta fall över 1,00 kr (fable) är kandidat';
+        end if;
+        insert into zeus_sjalvandring (vad, nyckel, fran, till, motivering, bevis, skapad_at)
+        values ('utredning', 'startvag335:' || v_slug || ':selftest/353', 'ospårad', 'ready_to_probe',
+                'Självtest 353: dygnets tidigare startprov.',
+                jsonb_build_object('varsta_kr', 1.00 - kr + case when del = 2 then 0.01 else 0 end), now() - interval '1 hour');
+        v := zeus_kvitto_startvag_skriva_335(v_slug);
+        if del = 1 then
+          if (v ->> 'lagda')::int <> 1 or (v ->> 'dygn_kr')::numeric <> 1.00
+             or (select string_agg(provider || '/' || model, ' ') from zeus_modellanslutningar where workspace_id = w)
+                is distinct from 'anthropic/claude-sonnet-5-5' then
+            raise exception 'a: sonnet (% kr) rymdes inte under taket 1,00 kr: %', kr, v;
+          end if;
+          v := zeus_kvitto_startvag_skriva_335(v_slug);
+          if (v ->> 'lagda')::int <> 0 or (select count(*) from zeus_modellanslutningar where workspace_id = w) <> 1 then
+            raise exception 'a: en andra körning gick över taket 1,00 kr: %', v;
+          end if;
+        elsif (v ->> 'lagda')::int <> 0 or exists (select 1 from zeus_modellanslutningar where workspace_id = w) then
+          raise exception 'b: sonnet tog dygnet över 1,00 kr: %', v;
+        end if;
+      else
+        wz := (select id from zeus_workspaces where slug = 'zeus');
+        insert into zeus_workspaces (slug, name, mandate, monthly_budget_sek, status, is_test, vaxel_pa, tillatna_leverantorer)
+        values ('selftest-353-' || left(gen_random_uuid()::text, 20), '353 kort undan', 'autonom', 100, 'aktiv', true, false, '{}')
+        returning id into w;
+        update zeus_modellanslutningar set workspace_id = w where workspace_id = wz;
+        update zeus_workspaces set status = 'aktiv', vaxel_pa = true,
+               tillatna_leverantorer = array(select distinct x from unnest(tillatna_leverantorer || array['anthropic']) x)
+         where id = wz;
+        perform set_config('zeus.secret_fn', '1', true);
+        insert into zeus_secrets (grupp_id, workspace_id, kind, label, vault_secret_id, last4, status)
+        values (gen_random_uuid(), wz, 'anthropic', 'selftest 353', gen_random_uuid(), 'xxxx', 'fungerar');
+        perform set_config('zeus.secret_fn', '', true);
+        select version, sha256 into gv from zeus_styrkontrakt_aktiv();
+        perform set_config('zeus.moln_dispatch_av', '1', true);
+        perform set_config('zeus.modellbudget_prov', '1', true);
+        insert into zeus_vaxel_log (workspace_id, klass, provider, model, status, kostnad_sek, idempotency_key, exekverare,
+                                    styrkontrakt_version, styrkontrakt_sha256)
+        values (wz, 'skriva', 'anthropic', 'claude-sonnet-5-5', 'reserverad', 0.0001, gen_random_uuid()::text, 'selftest353',
+                gv.version, gv.sha256)
+        returning id into l;
+        update zeus_vaxel_log set status = 'fel', kostnad_sek = 0, fel = 'HTTP 500 (självtest 353)' where id = l;
+        perform set_config('zeus.modellbudget_prov', '', true);
+        v := zeus_utredning_kontrollprov_hinder_335('{}'::jsonb);
+        if not exists (select 1 from jsonb_array_elements(v) e
+                        where e ->> 'modell' = 'anthropic/claude-fable-5-1' and e ->> 'atgard' = 'manuellt'
+                          and e ->> 'text' like '%mer än taket 1,00 kr per dygn') then
+          raise exception 'c: ägarens hinder för fable nämner inte taket 1,00 kr: %', v;
+        elsif not exists (select 1 from jsonb_array_elements(v) e
+                           where e ->> 'modell' = 'anthropic/claude-sonnet-5-5' and e ->> 'atgard' = 'prov')
+              or exists (select 1 from jsonb_array_elements(v) e
+                          where e ->> 'modell' = 'anthropic/claude-sonnet-5-5' and e ->> 'atgard' = 'manuellt') then
+          raise exception 'c: sonnet (under taket 1,00 kr) står inte bland hindren med åtgärden prov: %', v;
+        end if;
+      end if;
+      raise exception 'zeus_selftest_rollback';
+    exception when others then
+      if sqlerrm <> 'zeus_selftest_rollback' then msg := coalesce(msg || '; ', '') || sqlerrm; end if;
+    end;
+  end loop;
+  test := '335:s kostnadstak är 1,00 kr per arbetsyta och dygn: en väg som ryms provas, en som tar dygnet över taket inte';
+  ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.zeus_modellanslutning_reserv(p_task uuid, p_klass text, p_failed_anrop uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare l zeus_vaxel_log;o zeus_byggorder;u zeus_utredning;c zeus_modellanslutningar;r record;
+  b zeus_modellanslutning_byten;t agent_tasks; v_head text; v_old_flag text;v_cause text;
+begin
+  perform zeus_modellanslutning_service();
+  if p_task is null or p_klass not in ('koda-liten','koda-stor','granska','skriva','sammanfatta','klassa') then return null;end if;
+  if coalesce((zeus_installning('nodstopp')#>>'{}')::boolean,false) then return null;end if;
+  select * into t from agent_tasks where id=p_task for update;
+  if t.id is null or t.status not in ('claimed','running') then return null;end if;
+  select * into l from zeus_vaxel_log where id=p_failed_anrop;
+  if l.id is null or l.workspace_id is distinct from t.workspace_id or not (
+      l.status='fel' and l.kostnad_sek=0 and coalesce(l.fel,'') ~ 'HTTP (400|401|402|403|404|422|429)( |$)'
+      or (l.status in ('reserverad','osaker') or l.status='fel' and l.kostnad_sek is null)
+        and l.task_id is distinct from p_task and (l.task_id is not null or nullif(l.idempotency_key,'') is not null)) then
+    raise exception 'zeus_spärr: reservövertagande kräver ett säkert avvisat, avstämt anrop';end if;
+  if not (zeus_modellanslutning_opgate(t.workspace_id,p_task)->>'allowed')::boolean then return null;end if;
+  -- The outage belongs to a connection, not the task that happened to discover it.
+  -- An unrelated operation may switch routes while the original reservation remains unresolved.
+  select * into c from zeus_modellanslutningar where last_anrop_id=l.id and access_path='vaxel'
+    and workspace_id=t.workspace_id and provider=l.provider and model=l.model for update;
+  if c.id is null or c.status='available' or not zeus_modellanslutning_nyckel_gallande(c.id) then return null;end if;
+  select * into o from zeus_byggorder where task_id=p_task and status in ('byggs','granskas') for update;
+  select * into u from zeus_utredning where task_id=p_task and status='pagar' for update;
+  if o.id is null and u.id is null then return null;end if;
+  if u.id is null and p_klass<>'granska' and p_klass is distinct from o.klass then return null;end if;
+  if p_klass='granska' then
+    if o.id is null or o.status<>'granskas' or o.head_sha is null or o.bygg_leverantor is null then return null;end if;
+    v_head:=o.head_sha;
+  end if;
+  select * into b from zeus_modellanslutning_byten where failed_anrop_id=l.id and task_id=p_task;
+  if found then
+    if (u.id is not null and (u.leverantor,u.modell) is distinct from(b.provider,b.model)) or
+      (u.id is null and p_klass='granska' and (o.granskare_leverantor,o.granskare_modell,o.head_sha) is distinct from(b.provider,b.model,b.head_sha)) or
+      (u.id is null and p_klass<>'granska' and (o.bygg_leverantor,o.bygg_modell) is distinct from(b.provider,b.model)) then
+      raise exception 'zeus_spärr: äldre reservbeslut gäller inte nuvarande uppdragsläge';end if;
+    return jsonb_build_object('provider',b.provider,'model',b.model,'ordning',1,'head_sha',b.head_sha);
+  end if;
+  if u.id is not null and (u.leverantor,u.modell) is distinct from(l.provider,l.model) then return null;end if;
+  if u.id is null and ((p_klass='granska' and (o.granskare_leverantor,o.granskare_modell) is distinct from(l.provider,l.model)) or
+    (p_klass<>'granska' and (o.status<>'byggs' or (o.bygg_leverantor,o.bygg_modell) is distinct from(l.provider,l.model)))) then return null;end if;
+  select q.provider,q.model,q.ordning into r from zeus_routing q
+    join lateral zeus_modell_ranking((select slug from zeus_workspaces where id=l.workspace_id),p_klass,
+      coalesce(c.capability,'text')='tools') score on score.provider=q.provider and score.model=q.model
+      and score.eligible and score.receipt_id is not null
+    join zeus_providers pr on pr.id=q.provider and pr.aktiv
+    join zeus_model_prices_idag mp on mp.provider=q.provider and mp.model=q.model and mp.aktiv
+    join zeus_modell_godkannande g on g.klass=q.klass and g.provider=q.provider and g.model=q.model and g.godkand
+    join zeus_workspaces w on w.id=l.workspace_id and w.status='aktiv' and w.vaxel_pa and q.provider=any(w.tillatna_leverantorer)
+    where q.klass=p_klass and (q.provider,q.model) is distinct from(l.provider,l.model)
+    and q.provider=any(zeus_vaxel_implementerade())
+    and mp.sek_per_mtok_in is not null and mp.sek_per_mtok_out is not null
+    and (coalesce(c.capability,'text')<>'tools' or zeus_utredning_verktygskompatibel(q.provider,q.model))
+    and (p_klass<>'granska' or zeus_modellanslutning_familj(q.provider)<>zeus_modellanslutning_familj(o.bygg_leverantor))
+    and (u.id is null or not exists(select 1 from unnest(u.uteslutna) ex where zeus_modellanslutning_familj(ex)=zeus_modellanslutning_familj(q.provider)))
+    and not exists(select 1 from zeus_model_locks k where k.workspace_id=l.workspace_id and k.giltig_till>now()
+      and (k.klass is null or k.klass=p_klass) and (k.provider,k.model) is distinct from(q.provider,q.model))
+    and not exists(select 1 from zeus_modellanslutningar x where x.workspace_id=l.workspace_id and x.provider=q.provider
+      and x.model=q.model and x.access_path='vaxel' and x.status<>'available')
+    and coalesce((zeus_modellanslutning_gate(l.workspace_id,q.provider,q.model)->>'allowed')::boolean,false)
+    and exists(select 1 from (select s.status from zeus_secrets s where s.workspace_id=l.workspace_id
+      and s.kind=q.provider and s.aktiv order by s.nyckel_satt_den desc,s.id limit 1) key_now
+      where key_now.status not in ('fel_nyckel','saldo_slut') or exists(select 1 from zeus_modellanslutningar x
+        where x.workspace_id=l.workspace_id and x.provider=q.provider and x.model=q.model and x.status='available'
+          and zeus_modellanslutning_nyckel_gallande(x.id)))
+    and exists(select 1 from zeus_vaxel_log v where v.provider=q.provider and v.model=q.model
+      and v.klass=p_klass and v.status='klar' and v.kostnad_sek is not null and v.tokens_out>0)
+    order by score.expected_cost_sek,score.active,md5(p_task::text||q.provider||'/'||q.model) limit 1;
+  insert into agent_events(task_id,event_type,data) values(p_task,'modellval',jsonb_build_object(
+    'version','objective-db-routing-1','source','reserv','klass',p_klass,'failed_anrop_id',l.id,
+    'selected',case when r.provider is null then null else jsonb_build_object('provider',r.provider,'model',r.model) end,
+    'assessments',(select jsonb_agg(to_jsonb(x)) from zeus_modell_ranking(
+      (select slug from zeus_workspaces where id=l.workspace_id),p_klass,coalesce(c.capability,'text')='tools') x)));
+  if r.provider is null then
+    if c.id is not null then update zeus_modellanslutningar set blocked_step='Ingen verifierad behörig reserv för arbetsrollen',active_fallback=null where id=c.id;end if;
+    return null;
+  end if;
+  if u.id is not null then update zeus_utredning set leverantor=r.provider,modell=r.model where id=u.id;
+  else
+    v_old_flag:=coalesce(current_setting('zeus.byggorder_fn',true),'');perform set_config('zeus.byggorder_fn','1',true);
+    if p_klass='granska' then update zeus_byggorder set granskare_leverantor=r.provider,granskare_modell=r.model,uppdaterad_at=now() where id=o.id;
+    else update zeus_byggorder set bygg_leverantor=r.provider,bygg_modell=r.model,uppdaterad_at=now() where id=o.id;end if;
+    perform set_config('zeus.byggorder_fn',v_old_flag,true);
+  end if;
+  insert into zeus_modellanslutning_byten(failed_anrop_id,task_id,provider,model,klass,head_sha,previous_provider,previous_model)
+    values(l.id,p_task,r.provider,r.model,p_klass,v_head,l.provider,l.model);
+  update zeus_modellanslutningar set affected_tasks=case when p_task=any(affected_tasks) then affected_tasks else array_append(affected_tasks,p_task) end where id=c.id;
+  insert into agent_events(task_id,event_type,data) values(p_task,'modellanslutning_reserv',
+    jsonb_build_object('failed_anrop_id',l.id,'provider',r.provider,'model',r.model,'klass',p_klass,'head_sha',v_head));
+  return jsonb_build_object('provider',r.provider,'model',r.model,'ordning',r.ordning,'head_sha',v_head);
+end $function$
+;
+
+-- Beskrivningen av kvitto.startvag_335_per_dygn tillbaka till 353:s; bara om den är 363:s ordagrant.
+update zeus_installningar
+   set beskrivning = 'Startvägen 335: högst så många kontrollprov för skriva per arbetsyta och rullande dygn (0 stänger av). Oberoende av talet högst 1,00 kr i värsta fall per arbetsyta och dygn (353, Tobias 2026-11-25).'
+ where nyckel = 'kvitto.startvag_335_per_dygn'
+   and beskrivning = 'Startvägen 335: högst så många kontrollprov för skriva per arbetsyta och rullande dygn (0 stänger av). Oberoende av talet högst 2,00 kr i värsta fall per arbetsyta och dygn (363, Tobias 2026-11-26).';
+
 drop function if exists zeus_kritisk_kvar(text);
 delete from zeus_installningar where nyckel = 'kritisk.kr_per_dygn';
 
@@ -1730,7 +2406,12 @@ begin
       ('public.zeus_selftest_byggplan_repo_327()', '66f3229e3e5dad575803c970a32ad208', false, 'v', '{postgres=X/postgres}'),
       ('public.zeus_selftest_kallrepo_import_330()', '1834889a395aa0e3b6bd01e4c96f9983', false, 'v', '{postgres=X/postgres}'),
       ('public.zeus_selftest_utredning_markering_340()', 'b48c5d01cbe761279658598699e8af09', false, 'v', '{postgres=X/postgres}'),
-      ('public.zeus_selftest_kontrollprov_335()', 'f2360777e7e864c24a3df4f3a4d88d5c', true, 'v', '{postgres=X/postgres}')
+      ('public.zeus_selftest_kontrollprov_335()', 'f2360777e7e864c24a3df4f3a4d88d5c', true, 'v', '{postgres=X/postgres}'),
+      ('public.zeus_kvitto_startvag_skriva_335(text)', '2751a54cfc286a9d91fbc9bcd0551f9d', true, 'v', '{postgres=X/postgres}'),
+      ('public.zeus_kvitto_startvag_kandidater_335(text)', 'f2eb120a49d7db56046993c70e3fb841', true, 's', '{postgres=X/postgres}'),
+      ('public.zeus_utredning_kontrollprov_hinder_335(jsonb)', 'eb61004a2594eeeab8d9897b57439da5', true, 's', '{postgres=X/postgres}'),
+      ('public.zeus_selftest_routning_skriva_353()', '85bbd96d90d5552487cb621f93203705', false, 'v', '{postgres=X/postgres}'),
+      ('public.zeus_modellanslutning_reserv(uuid,text,uuid)', '3b32825e09652570ba4f1ca666ccc193', true, 'v', '{postgres=X/postgres,service_role=X/postgres}')
     ) as v(signatur, md5, definer, vol, acl)
   loop
     if not exists (select 1 from pg_proc p
@@ -1747,5 +2428,8 @@ begin
      or exists (select 1 from zeus_installningar where nyckel = 'kritisk.kr_per_dygn')
      or exists (select 1 from zeus_routing where klass = 'skriva' and model = 'claude-opus-5-5') then
     raise exception 'zeus_spärr: återställning 363: efterkontrollen: 363:s objekt finns kvar';
+  end if;
+  if exists (select 1 from zeus_installningar where nyckel = 'kvitto.startvag_335_per_dygn' and beskrivning like '%2,00 kr%') then
+    raise exception 'zeus_spärr: återställning 363: efterkontrollen: beskrivningen av kvitto.startvag_335_per_dygn säger 2,00 kr';
   end if;
 end $efter363a$;
