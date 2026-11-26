@@ -1,5 +1,5 @@
 // Formulär + sparning för zeus_malprofil_satt i 59f-baslinje.js.
-// Provet anropar blMalprofilSpara med stubbad sb.rpc och riktig esc, så att
+// Provet anropar blMalprofilSpara med stubbad sb.rpc och esc ur 00-start.js, så att
 // fel parameternamn, borttagen escaping och borttagen dubbelspärr fäller.
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert');
 const src=fs.readFileSync(path.join(__dirname,'v3/src/js/59f-baslinje.js'),'utf8');
@@ -11,7 +11,16 @@ assert.doesNotMatch(src,/p_project\s*:/);
 assert.match(src,/BL_MALPROFIL_OBEKRAFTAT/);
 assert.doesNotMatch(src,/blMalprofilSpara[\s\S]*else blSatt\(pid,BL_OBEKRAFTAT\)/);
 
-const esc=s=>(s??'').toString().replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Produktionens esc (delad klienthjälpare i 00-start.js), inte en lokal kopia i provet.
+const startJs=fs.readFileSync(path.join(__dirname,'src/js/00-start.js'),'utf8');
+const escLine=startJs.split('\n').find(l=>l.startsWith('function esc(s)'));
+assert(escLine,'esc saknas i sites-admin/src/js/00-start.js');
+const escBag={};
+vm.runInNewContext(escLine+'; this.esc=esc;',escBag);
+const esc=escBag.esc;
+assert.equal(typeof esc,'function');
+assert.equal(esc('a<b>"c"'),'a&lt;b&gt;&quot;c&quot;');
+assert.doesNotMatch(fs.readFileSync(__filename,'utf8'),/esc\s*=\s*s\s*=>/);
 const rpcCalls=[];
 let uhRitaCalls=0,vyCalls=0;
 const pid='11111111-1111-4111-8111-111111111111';

@@ -1224,11 +1224,7 @@ När Tobias mergar C-lista-PR:er (#1008/#1014): uppdatera `RESERVATIONER.json` t
 
 ## 2026-11-26 — Målprofilsprovet måste anropa sparningen
 
-`test-v3-satt-malprofil.cjs` ska köra `blMalprofilSpara` mot stubbad `sb.rpc` med riktig `esc`. Kräv `p_projekt` (inte `p_project`), escapad HTML och att `blUpptagna` ger bara ett rpc-anrop vid dubbelklick. Enbart form/HTML-asserts lämnar mutationer gröna.
-
-## 2026-11-24 — Självtest 343 är rött mellan 00:00 och 00:20 UTC
-
-`zeus_selftest_rokprov_343` sätter `t_ut` till dagens 04:31 UTC. Sandlådans `created_at` är `now()`. Mellan 00:00 och 00:20 UTC blir första natten samma dygn, så hälsoregeln vid `t_ut` säger att natten inte startade, och prov 9 väntar grönt. Ändra inte migration 343. Kör om jobbet när 343 appliceras efter 00:20 UTC.
+`test-v3-satt-malprofil.cjs` ska köra `blMalprofilSpara` mot stubbad `sb.rpc` och `esc` ur `sites-admin/src/js/00-start.js` (ingen lokal kopia). Kräv `p_projekt` (inte `p_project`), escapad HTML och att `blUpptagna` ger bara ett rpc-anrop vid dubbelklick. Enbart form/HTML-asserts lämnar mutationer gröna.
 
 ## 2026-11-24 — Kommandobryggan 1800 px: fyll, centrera inte
 
