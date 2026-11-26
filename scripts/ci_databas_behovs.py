@@ -98,7 +98,7 @@ def beslut(handelse: str, filer: list[str] | None) -> tuple[bool, str]:
 
 
 def _git(args: list[str], cwd: str | None) -> str:
-    return subprocess.run(["git", *args], check=True, capture_output=True, text=True, timeout=60, cwd=cwd).stdout
+    return subprocess.run(["git", *args], check=True, capture_output=True, encoding="utf-8", timeout=60, cwd=cwd).stdout
 
 
 def andrade_filer(cwd: str | None = None, fore: str | None = None) -> list[str] | None:
