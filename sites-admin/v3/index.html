@@ -2979,17 +2979,25 @@ function vantarKlass(post){
   case 'drift':return beslut('Drift-ja för en migration.');
   case 'arbete':
    if(r.typ==='pr')return beslut('PR som väntar på ditt ja.');
-   if(/start/i.test(t(r.vantar_pa)+' '+t(r.nasta)))return hanteras('Steg i arbetsläget som väntar på startsignal: procedur, inte ett beslut.');
+   if(/ja att starta|startsignal/i.test(t(r.vantar_pa)+' '+t(r.nasta)))return hanteras('Steg i arbetsläget som väntar på startsignal: procedur, inte ett beslut.');
    return beslut('Steg i arbetsläget med dig som ansvarig.');
   case 'arende':{
    // Med ägaren som ansvarig hanteras ärendet bara när det är tydligt tekniskt. Rubriken "Zeus har stannat:" eller
-   // källan stoppvakt räcker inte ensam; en verklig nyckelbrist, budget- eller riktningsfråga är ett beslut.
-   const namn=VANTAR_TEKNISKA_ARENDEN[r.kalla],n=t(r.nasta_atgard);
+   // källan stoppvakt räcker inte ensam. Orsaken läses ur serverns prefix "Behöver ägaren (261|335, <orsak>)", aldrig
+   // ur modellens fria text: budget, nyckel och konto är alltid beslut, utom den fasta falska texten "ingen modell kan
+   // anropas"; riktning hanteras bara när utredningen uttryckligen avfärdar uppdraget (ägarens val 2026-11-26);
+   // teknisk, vänta och kör_igen i prefixet hanteras; annan eller okänd orsak är ett beslut.
+   const n=t(r.nasta_atgard),pre=/^Behöver ägaren \((?:261|335), ([^)]+)\)/i.exec(n),orsak=pre?pre[1].trim().toLowerCase():null;
    if(r.ansvarig!=='agaren')return hanteras('Zeus är ansvarig för ärendet.');
-   if(namn)return hanteras(namn+': teknik, inte en fråga till dig.');
-   if(/ingen modell kan anropas/i.test(n))return hanteras('Utredningen saknar en modell att anropa: det löser Zeus i Växeln.');
-   if(/ÅTGÄRD:\s*AVFÄRDA/i.test(n)||(/avfärda/i.test(n)&&n.includes('261')))return hanteras('Utredningen säger avfärda uppdraget: Zeus städar, inget beslut.');
-   if(/ORSAK:\s*TEKNISK/i.test(n)||/ÅTGÄRD:\s*(VÄNTA|KÖR_IGEN)/i.test(n))return hanteras('Utredningen anger en teknisk orsak: Zeus och assistenterna felsöker.');
+   if(pre){
+    if(['budget','nyckel','konto'].includes(orsak))return /ingen modell kan anropas/i.test(n)
+     ?hanteras('Utredningen saknar en modell att anropa: det löser Zeus i Växeln.'):beslut('Fråga om '+orsak+': den är din.');
+    if(orsak==='riktning')return /ÅTGÄRD:\s*AVFÄRDA|avfärda uppdraget/i.test(n)
+     ?hanteras('Utredningen avfärdar uppdraget: Zeus städar, inget beslut.'):beslut('Fråga om riktning: den är din.');
+    if(['teknisk','vänta','kör_igen'].includes(orsak))return hanteras('Utredningen anger en teknisk orsak: Zeus och assistenterna felsöker.');
+    return beslut('Ärende med dig som ansvarig.');
+   }
+   if(Object.hasOwn(VANTAR_TEKNISKA_ARENDEN,r.kalla))return hanteras(VANTAR_TEKNISKA_ARENDEN[r.kalla]+': teknik, inte en fråga till dig.');
    return beslut('Ärende med dig som ansvarig.');
   }
   default:return beslut('Okänd källa: visas hellre än göms.');
@@ -3192,8 +3200,9 @@ function vantarBild(k,nu=Date.now()){
  const agarFel=!koOk?'Beslutskön kunde inte läsas, så antalet beslut är okänt, inte noll.':!agarOk?'Ägarfrågornas detaljer kunde inte läsas, så alla frågor i kön visas som beslut för dig.':'';
  return {rader,beslut,hanteras,kommer,kallor,fel,agarFel,inaktuellt,avgjorda,antal:beslut.filter(r=>!r.osaker).length,antalKant:koOk,komplett:!fel.length};
 }
-// Rubrikens och menyns siffra: bara "Beslut för dig". Okänd ("?") när beslutskön inte kunde läsas.
-function vantarAntalText(b){return b.antalKant===false?'?':String(b.antal);}
+// Rubrikens och menyns siffra: bara "Beslut för dig". Okänd ("?") när beslutskön inte kunde läsas, eller när en annan
+// källa fallerade och antalet är 0 (okänt är aldrig noll), som i vantarAntalVisning.
+function vantarAntalText(b){return b.antalKant===false||(b.komplett===false&&b.antal===0)?'?':String(b.antal);}
 function vantarRad(r){
  const insyn=r.klass==='hanteras';
  const lank=l=>{

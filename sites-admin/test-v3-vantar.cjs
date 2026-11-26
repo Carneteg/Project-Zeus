@@ -240,7 +240,7 @@ const { api } = ctx;
     zeus_arbetslage: [{ nyckel: 'g0-kontrakt', typ: 'steg', lage: 'stoppad', sak: 'G0-kontrakt', ansvarig: 'tobias', vantar_pa: 'Ditt ja att starta', nasta: 'Egen draft-PR', pr: null, pr_lage: null, lank: null, ordning: 1, kalla: 'arbetslage.json', andrad_at: null, synkad_at: min(400) }],
     zeus_arende: [
       // Som i drift: sju falska nyckelfrågor, en "ÅTGÄRD: AVFÄRDA ORSAK: RIKTNING" och en lång utredningstext som säger avfärda.
-      ...[0, 1, 2, 3, 4, 5, 6].map((i) => stopp(i, nyckel)), stopp(7, 'Utredningen är klar. ÅTGÄRD: AVFÄRDA ORSAK: RIKTNING'),
+      ...[0, 1, 2, 3, 4, 5, 6].map((i) => stopp(i, nyckel)), stopp(7, 'Behöver ägaren (261, riktning): Utredningen är klar. ÅTGÄRD: AVFÄRDA ORSAK: RIKTNING'),
       stopp(8, 'Behöver ägaren (261, riktning): ## Utredning ärende x. Uppdraget är fel; avfärda uppdraget. Orsaken är teknisk i uppdraget (ej BUDGET, NYCKEL eller RIKTNING).'),
       { id: U(320), kalla: 'moln_okvitterad', ansvarig: 'agaren', status: 'oppen', rubrik: 'Molnkörning utan GitHub-kvitto bokförd på sitt tak', nasta_atgard: 'Kontrollera i GitHub Actions om körningen startade och vad den kostade.', project_id: null, skapad_at: min(3000), senast_sedd_at: min(5) },
     ],
@@ -298,9 +298,29 @@ const { api } = ctx;
   assert.equal(sv('Behöver ägaren (261, budget): uppdraget ryms inte i månadstaket. ÅTGÄRD: ÄGAREN ORSAK: BUDGET'), 'beslut', 'stoppvakt med budgetfråga: beslut');
   assert.equal(sv('Behöver ägaren (261, riktning): vilken målgrupp gäller?'), 'beslut', 'stoppvakt med riktningsfråga utan avfärda: beslut');
   assert.equal(sv(null), 'beslut', 'stoppvakt utan nästa åtgärd: beslut');
-  assert.equal(sv('Klart. ÅTGÄRD: AVFÄRDA ORSAK: RIKTNING'), 'hanteras', 'stoppvakt med AVFÄRDA: hanteras');
+  assert.equal(sv('Behöver ägaren (261, riktning): Klart. ÅTGÄRD: AVFÄRDA ORSAK: RIKTNING'), 'hanteras', 'stoppvakt med AVFÄRDA: hanteras');
+  assert.equal(sv('Behöver ägaren (261, riktning): ## Utredning. Uppdraget är fel; avfärda uppdraget.'), 'hanteras', 'riktning med "avfärda uppdraget": hanteras');
   assert.equal(sv(nyckel), 'hanteras', 'stoppvakt med falsk nyckeltext: hanteras');
-  assert.equal(sv('Kör igen. ÅTGÄRD: KÖR_IGEN ORSAK: TEKNISK'), 'hanteras', 'teknisk orsak: hanteras');
+  // Orsaken läses ur serverns prefix, aldrig ur modellens fria text (granskningen B1, sondfallen).
+  assert.equal(sv('Behöver ägaren (261, budget): uppdraget kostar mer. Rekommendation: Nej – avfärda uppdraget om taket inte höjs.'), 'beslut', 'budget med "avfärda" i fri text: beslut');
+  assert.equal(sv('Behöver ägaren (261, nyckel): nyckeln saknas. Alternativ: ÅTGÄRD: VÄNTA tills nyckeln finns.'), 'beslut', 'nyckel med VÄNTA i fri text: beslut');
+  assert.equal(sv('Behöver ägaren (261, budget): det är inte ORSAK: TEKNISK utan pengar.'), 'beslut', 'budget med TEKNISK i fri text: beslut');
+  assert.equal(sv('Behöver ägaren (335, konto): kontot hos leverantören saknas.'), 'beslut', 'konto (335): beslut');
+  assert.equal(sv('Behöver ägaren (261, riktning): ÅTGÄRD: VÄNTA ORSAK: TEKNISK'), 'beslut', 'riktning utan avfärda: beslut');
+  assert.equal(sv('Behöver ägaren (261, kör_igen): ÅTGÄRD: KÖR_IGEN'), 'hanteras', 'kör_igen i prefixet: hanteras');
+  assert.equal(sv('Behöver ägaren (261, vänta): ÅTGÄRD: VÄNTA'), 'hanteras', 'vänta i prefixet: hanteras');
+  assert.equal(sv('Behöver ägaren (261, teknisk): fel i uppdraget'), 'hanteras', 'teknisk i prefixet: hanteras');
+  assert.equal(sv('Behöver ägaren (261, okand): något'), 'beslut', 'okänd orsak i prefixet: beslut');
+  assert.equal(sv('Kör igen. ÅTGÄRD: KÖR_IGEN'), 'beslut', 'KÖR_IGEN i fri text utan prefix: beslut');
+  assert.equal(sv('Klart. ÅTGÄRD: AVFÄRDA ORSAK: TEKNISK'), 'beslut', 'fri text utan prefix: beslut');
+  // Arbetslägets startsignal är smal (granskningen M3); ett affärsbeslut om start är ett beslut.
+  assert.equal(api.klass({ kalla: 'arbete', rad: { typ: 'steg', vantar_pa: 'Ditt beslut om att starta betalning via Stripe' } }).klass, 'beslut', 'Stripe: beslut');
+  assert.equal(api.klass({ kalla: 'arbete', rad: { typ: 'steg', nasta: 'Godkänn startkapital 20 000 kr' } }).klass, 'beslut', 'startkapital: beslut');
+  assert.equal(api.klass({ kalla: 'arbete', rad: { typ: 'steg', vantar_pa: 'Ditt ja att starta' } }).klass, 'hanteras', 'startsignal: hanteras');
+  assert.equal(api.klass({ kalla: 'arbete', rad: { typ: 'steg', nasta: 'Väntar på startsignal' } }).klass, 'hanteras');
+  // Källnamn som råkar vara egenskaper på Object (granskningen L1).
+  for (const kn of ['constructor', 'toString', '__proto__', 'hasOwnProperty'])
+    assert.equal(api.klass({ kalla: 'arende', rad: { kalla: kn, ansvarig: 'agaren', rubrik: 'x' } }).klass, 'beslut', kn + ': beslut');
   D = agaren();
   D.zeus_arende.push({ id: U(330), kalla: 'helt_ny', ansvarig: 'agaren', status: 'oppen', rubrik: 'Ny sorts ärende', nasta_atgard: null, project_id: null, skapad_at: min(5), senast_sedd_at: min(5) });
   assert(api.bild(await api.las(), nu).beslut.some((r) => r.id === 'arende-' + U(330)), 'okänd ärendekälla står bland besluten');
@@ -327,6 +347,15 @@ const { api } = ctx;
   assert(eth.includes('<span class="num">0</span> beslut väntar på dig'));
   api.satAntal(et);
   assert(api.menyAntal().includes(' hidden'), 'noll beslut döljer fliketiketten');
+  // Noll beslut men en källa fallerade: "?" både i rubriken och i menyn, aldrig 0 (granskningen M2, L2).
+  fel = { zeus_pagar_nu: true };
+  const eo = api.bild(await api.las(), nu); fel = {};
+  assert.equal(eo.antal, 0); assert.equal(eo.komplett, false);
+  assert.equal(api.antalText(eo), '?');
+  assert(api.html(eo).includes('<span class="num">?</span> beslut väntar på dig'), 'rubriken säger ?');
+  assert(!api.html(eo).includes('Inget väntar på dig just nu'), 'inget lugnt tomt läge vid läsfel');
+  api.satAntal(eo);
+  assert(api.menyAntal().includes('>?</span>') && !api.menyAntal().includes(' hidden'), 'menyn säger ? och döljs inte');
 
   // XSS: rubrik, nästa åtgärd och projektnamn med <script> escapas, i båda grupperna.
   D = agaren();
