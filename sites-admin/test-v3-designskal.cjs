@@ -78,7 +78,8 @@ vm.createContext(ctx);
 vm.runInContext(code + `
 this.api={routes:RUTTER,renderMenu:ritaMeny,parse:tolkaHash,href:ruttHref,
  renderCockpit:vyCockpit,themeSet:temaSatt,themeRead:temaLas, overview:ckOverview,snapshot:()=>ckData,live:ckLive,openDrawer:ckOppnaLada,openModal:ckOppnaModal,
- selectProject:id=>{valtProjekt=id;},zoom:()=>ckZoom,filterSettings:fkInstFiltrera};`, ctx);
+ selectProject:id=>{valtProjekt=id;},zoom:()=>ckZoom,filterSettings:fkInstFiltrera,
+ areaTabs:typeof OF_FLIKAR!=='undefined'?OF_FLIKAR:[]};`, ctx);
 function click(selector, attrs = {}) {
   const target = { closest: s => s === selector ? { getAttribute: k => attrs[k] ?? null } : null, matches: () => false };
   for (const listener of listeners.click || []) listener({ target, preventDefault() {}, stopPropagation() {} });
@@ -106,12 +107,15 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
     assert.equal(parsed.rutt.id, route.id, 'deep link: ' + route.id);
     if (route.cell) assert.equal(parsed.projekt, project, 'project identity survives');
   }
+  // Områdesflikarna (Tobias 2026-11-24) är den synliga navigen till nya områdesrutter.
+  for (const f of api.areaTabs || []) reachable.add(f.hash);
   for (const route of api.routes) assert(reachable.has(api.href(route, project)), 'visible route entry: ' + route.id);
   assert.equal(api.parse('#unknown-route').rutt.id, 'hem');
   api.renderMenu(api.routes.find(r => r.id === 'cockpit'));
   const menu = element('meny').innerHTML;
   const primary = menu.slice(menu.indexOf('class="meny-primar"'));
-  assert.deepEqual(links(primary), ['#cockpit', '#portfolj', '#ekonomi', '#zeus/installningar'], 'four primary choices follow the November 12 reference');
+  // Tobias 2026-11-25 ("Ja väntar fliken"): Väntar på dig är ett eget primärval bredvid Zeus.
+  assert.deepEqual(links(primary), ['#cockpit', '#vantar', '#portfolj', '#ekonomi', '#zeus/installningar'], 'the November 12 primary choices plus Väntar på dig');
   assert(reachable.has('#zeus'), 'system entry remains reachable in its contextual navigation');
   assert.equal(element('sekunderMeny').hidden, true, 'cockpit is free from secondary navigation');
   api.renderMenu(api.routes.find(r => r.id === 'portfolj'));

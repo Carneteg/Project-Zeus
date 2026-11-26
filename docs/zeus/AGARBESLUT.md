@@ -1,5 +1,141 @@
 # Ägarbeslut
 
+## 2026-11-26: 364 stoppad i torrkörningen, självtestet rättat
+
+Drift-ja för den rättade filen gavs 14:15 CET, efter rättningen och granskningen (översta raden). Raden 13:45 återger ägarens rapport av torrkörningen och vad rättningen gör. Uppdragsraden: `364-sjalvtest-drift-20261126` i [RESERVATIONER.json](RESERVATIONER.json).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 14:15 CET | Frågeformulär om nytt drift-ja och om merge: "ja 364 1605f38e (Rekommenderas)" och "Du mergar (Rekommenderas)" | Drift-ja för migration 364, bundet till SQL-filens sha256 1605f38e8d51c3daf5459c86ac120adb1aadbd3650bdb0f5a93c84adc4bec216 (återställning 39f4c5c9…). Det ersätter "ja 364 048e04d5". Merge-ja för rättnings-PR:en: Claude mergar vid GODKÄNN på exakt head och grön CI och startar sedan driften. Gäller bara den PR:en. | Inget |
+| 13:50 CET | "drift ja för 364" | Användes inte: orden angav ingen kontrollsumma, och den rättade filen var då inte granskad. Claude frågade i formuläret med kontrollsumman (raden ovan). | Inget |
+| 13:45 CET | Ägarens rapport av torrkörningen, som han körde själv i Supabase SQL Editor (svaret från databasen, ordagrant som han återgav det): "364: självtestet är 6/8 efter installationen: 5. (c) ett modellfel i en utredning byter familj en gång (…): fixturen föll: malformed array literal: "sjalvtest364a"; 6. (d) ett uppdrag i kö längre än fordelare.ko_max_min blir ett ärende hos claude (…): inget ärende för uppdraget i kö ({"nya": 1, "losta": 0, "vantar": 0, "uppdaterade": 0})" | Ingen instruktion och inget ja: en felrapport. Torrkörningen av migration 364 (SQL 048e04d5…) stoppade i efterkontrollen, eftersom självtestet gav 6/8 mot driftens data (i CI 8/8). Ingenting installerades. Båda felen låg i självtestet, inte i driftfunktionerna. Del 5: satsen `= any ((select uteslutna …))` är underfrågeformen och jämför en text med en `text[]`; grenen går bara när en annan modellfamilj är valbar, vilket den är i drift men inte i en tom databas. Del 6: molnexekveraren är på i drift, så fixturuppdraget fick en begärd molnkörning av triggern `zeus_moln_uppdrag_vantar` och var därmed inte i kö. Rättningen ändrar bara självtestet (det prövar och räknar sina egna rader och slår av molnet i sina block) och lägger en variant med driftens läge i `tests/db/arbetsfordelare_364.sh`, som är röd på den gamla filen och grön på den rättade. Filen får därmed ny sha256 `1605f38e8d51c3daf5459c86ac120adb1aadbd3650bdb0f5a93c84adc4bec216` (återställningen `39f4c5c987d17f31edf5c2527bdd191cb6434930b90239b73c398fa493d66b16`). Ja:t 06:50 för 048e04d5… gäller inte den nya filen och är flyttat till `ersatta_godkannanden` i `supabase/migrations/DRIFT_JA.json`; ingen ny post är införd. | Nytt drift-ja bundet till den nya filens sha256, efter fristående granskning och grön CI. Merge-ja för rättnings-PR:en (`supabase/migrations/` står på C-listan). |
+
+## 2026-11-26: fliken "Väntar på dig" visar bara beslut
+
+Regeln: R4 i [planen Zeus ända till ända, version 2](../plan/ZEUS-ANDA-TILL-ANDA-V2-2026-11-25.md) och [AUTONOMI.md](AUTONOMI.md), avsnittet "Ändring 2026-11-25". Uppdragsraden: `kommandobryggan-vantar-bara-beslut-20261126` i [RESERVATIONER.json](RESERVATIONER.json).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 06:00 CET | "så här står det i kommandebryggan nu, det är ju helt galet för många saker, vad beror detta på" | Ägaren såg 15 poster, varav två var affärsbeslut. | Inget |
+| 06:15 CET | "Ja, stäng de gamla ärendena" | Claude stängde tio gamla ärenden med ansvarig ägaren i drift (nio från stoppvakten 13–23/11, ett om en molnkörning utan kvitto) med angiven orsak, och gjorde frågan om den redan mergade #1100 inaktuell. | Inget |
+| 06:15 CET | "Du kan ta ombyggnaden själv" | Claude bygger om fliken i stället för Cursor (uppdraget låg i ärende #1097). | Inget |
+
+## 2026-11-26: mandatet och plan v2 mergade
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 05:52 CET | "1100 du mergar" | Merge-ja för #1100 (mandatet "går att ångra" i AUTONOMI.md, AGENTS.md och plan v2). GODKÄNN fanns på exakt 37455c0d och CI var grön. Claude mergade 05:55 CET (6b29b001). | Inget |
+| 06:50 CET | Frågeformulär om ny kontrollsumma för 364: "ja 364 048e04d5 (Rekommenderas)" | Drift-ja för migration 364, bundet till SQL-filens sha256 048e04d5ab26548c3dc14c9a6a2a58f41d8cf61a9ed26c9a289f222a7e41e91a. 364 driftsätts före 363. Ersätter ja:t för db1232bb, som gällde filen innan kommentaren "körs efter 363" togs bort. | Inget |
+| 06:30 CET | "ja 364" och "1103 du mergar"; i frågeformuläret: "ja 364 db1232bb (Rekommenderas)" | Merge-ja för #1103: Claude mergar vid GODKÄNN på exakt head och grön CI. Drift-ja:t för db1232bb ersattes 06:50, se raden ovan. | Inget |
+| 06:25 CET | "Svarat ja på elpriskollen" | Tobias har svarat Ja på frågan "Projektet har inget nästa steg: Elpriskollen" i Beslutskön. Zeus lägger ett planeringsuppdrag som föreslår nästa del. | Inget |
+
+## 2026-11-25: arbetsfördelaren och självständighetsmåttet (migration 364)
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 19:45 CET | "ja enig, kör på detta men glöm inte det andra du skall göra" | Bygg-ja för punkt 2 (en arbetsfördelare som håller platserna fyllda och gör ett omförsök med en annan modellfamilj när något fallerar) och punkt 4 (ett dagligt mått på självständighet i Kommandobryggan), i migration 364 och kortet överst på Hem. "Det andra" läses som uppföljningen till punkt 2: dispatchen 07:15 skapar inga nya [PROJEKT]-uppdrag så länge ingen exekverare kan ta dem (annars avbryts ett nytt uppdrag varje dygn). *Claudes tolkning, som Tobias kan ändra:* ett [PROJEKT]-uppdrag som ingen exekverare kan ta avbryts efter `fordelare.ko_max_min` (30 min) och blir ett ärende hos zeus, ett per projekt, i stället för en molnkörning (molnet tar bara arbetsytan zeus) eller en byggorder (kräver en godkänd plan); familjebytet gäller utredningar, eftersom byggordrar redan byter familj genom 199/203 och 339. Ja:t är inget drift-ja och inget mergebeslut. | Merge (C-listan: migrationen, `sites-admin/`, `contracts/`) och drift-ja för 364 bundet till SQL-filens sha256, efter 363. |
+
+## 2026-11-25: Zeus ända till ända, mandat och piloter
+
+Planen: [Zeus ända till ända, version 2](../plan/ZEUS-ANDA-TILL-ANDA-V2-2026-11-25.md). Mandatet: [AUTONOMI.md](AUTONOMI.md), avsnittet "Ändring 2026-11-25: Zeus beslutar själv det som går att ångra".
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 20:10 | Frågeformulär, fråga "Hur mycket får Zeus besluta själv?": "Allt som går att ångra inklusive radering av data och första publicering" | Zeus, och den assistent som driftsätter åt Zeus enligt `ROLLER.md`, får utan Tobias ja i det enskilda ärendet bara det som räknas upp i punkterna 1–5 i `AUTONOMI.md`: merga och publicera i projektens egna repon (även importerade), göra den första publiceringen av ett projekt, driftsätta en migration med en återställning som CI har provat och radera data efter en säkerhetskopia med provad återläsning. En migration som tar bort eller skriver över data, framåt eller när den återställs, räknas bara in om den följer villkoren för radering; annars är den BK-C som förut. Personuppgifter raderas inte av Zeus. Det gäller också Zeus egna ändringar som går att ångra: migrationer på samma villkor och publicering av Växeln när den föregående versionen finns kvar att återställa till. "Går att ångra" betyder att läget före kan återställas helt, utan förlorad data och utan att något redan har nått andra människor eller kostat pengar som inte kommer tillbaka. Publicering enligt punkt 1–2 ingår ändå, eftersom Tobias uttryckligen tog med första publiceringen och en publicering kan dras tillbaka. Kostnad inom budgeten räknas inte som pengar som inte kommer tillbaka; det som avses är pengar utöver budgeten och betalningar till eller från andra. BK-B kategori 2–8 och C-listan går före; en första publicering med personuppgifter, betalning eller utskick kräver fortfarande Tobias för de delarna. *Claudes läsning, som Tobias kan ändra:* Tobias valde bland alternativ där det första löd "Zeus mergar och driftsätter själv i projektens egna repon och allt i Zeus som går att återställa", och hans svar "Allt som går att ångra" läses som minst lika brett. Villkor: fristående granskning på exakt version (annan modellfamilj än byggaren eller fristående underagent enligt kanon), grön obligatorisk CI (ett repo utan CI uppfyller inte villkoret), beslutet loggas så att det går att ångra och kostnaden ryms i projektets budget och Zeus tak (gemensamt tak 5 000 kr i drift; pilotgränsen 2 500 kr när den är införd). *Claudes tolkning, som Tobias kan ändra:* radering kräver en säkerhetskopia först, eftersom den annars inte går att ångra. Mandatet gäller för varje mekanism när dess PR är mergad. | Merge av mandat-PR:en (`AUTONOMI.md` och `AGENTS.md` står på C-listan). Kvar hos Tobias: pengar utöver budget, konton, nycklar och hemligheter, avtal och juridik, riktning och radering av personuppgifter (som redan låg hos Tobias). Dessutom ändringar av mandatet, budgettaken, nödstoppet, loopskyddet och taktlarmet. |
+| 20:10 | Frågeformulär, fråga om pilotprojekt: "jag tycker elpriskollen och polymorphic" | Elpriskollen och Polymorphic är piloterna i planens fas 4. Elpriskollen ska gå från godkänd idé till publicerad sida med registrerade besök; Polymorphic till en publicerad testsida. | Svar på baslinjerapporten för Polymorphic i Kommandobryggan. |
+| 20:10 | Frågeformulär, fråga om tak för Zeus modellkostnad per månad under piloten: "2 500 kr per månad (Rekommenderas)" | En egen gräns på 2 500 kr i månaden för Zeus modellkostnad under piloten. Den ersätter inte det gemensamma månadstaket `budget.manadstak_totalt_sek`, som är 5 000 kr i drift. Gränsen finns inte i databasen än; hur den införs är en öppen punkt i planen, och inga inställningar ändras av det här protokollet. | Beslut om hur gränsen införs (ändring av budgettak är Tobias beslut). |
+| 20:00 | "läs igenom chatten och problematiken med zeus, läs igenom github och uppdragsfilerna och du förstår att det skaver. Skapa en plan som gör att zeus klarar av att driva ända till ända uppdrag" | Uppdraget till Claude att skriva planen version 2. Ett uppdrag att planera är inte ett ja till planens enskilda beslut; de ges för sig. | – |
+| 19:45 | "ja enig, kör på detta men glöm inte det andra du skall göra" | Ja till att arbeta vidare enligt Claudes förslag om Zeus självständighet, utan att släppa det arbete som redan pågick. Ja:t är inget merge- eller drift-ja. | – |
+| 19:45 | "jag tycker även att zeus måste kunna själv kontrollera var projekten kommer fastna och agera eller på kalla min uppmärksameht så vi proaktivt kan lösa saker" | Krav på framförhållning: Zeus prövar i förväg var ett projekt kommer att fastna, agerar själv eller frågar Tobias i tid. Byggs som projektmotorns framförhållning (planens fas 2, 365). | – |
+| 19:20 | "1071 1074 1076 1084 du merga" | Merge-ja för de fyra Växeln-PR:erna #1071, #1074, #1076 och #1084: Claude mergar efter GODKÄNN på exakt head och grön CI. Gäller bara merge, inte publicering av Växeln. | "publicera Växeln" (planens fas 0), tills mekanismen för publicering av Växeln (föregående version sparad, återställning provad) finns och mandat-PR:en är mergad. Därefter omfattas publiceringen av mandatet ovan. |
+
+## 2026-11-25: 358 (zeus_drift_dygn billig) och #1066
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 18:05 CET | "ja 358, du mergar samt för 1066" | Merge-ja: Claude mergar #1093 (358) och #1066 efter fristående GODKÄNN på exakt head och grön CI. Drift-ja lästes snävt (utan sha256) och bekräftades i frågeformuläret nedan. | – |
+| 18:10 CET | "ja 358 7712d656 (Rekommenderas)" (valt alternativ i Claudes frågeformulär, som nämnde villkoret B1: efter-md5 för vyn i PG17 är inte verifierad, och en avvikelse stoppar torrkörningen utan ändring) | Drift-ja för 358 bundet till SQL 7712d656… och återställningen 75d99ee5… i `supabase/migrations/DRIFT_JA.json`. Ändras filerna krävs nytt ja. | – |
+
+## 2026-11-25: 357 och 353, nya drift-ja efter rättningar
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 12:20 | "ja 353 3f6d995e, ja 357 2b0b0330" | 357: nytt drift-ja för den rättade källkontrollen (godtar vyernas ACL med och utan PG17:s MAINTAIN, m) sedan driften 11:48 stoppade i torrkörningen utan att något ändrades. Det gamla ja:t ("ja 357 41567b2a") flyttas till ersatta_godkannanden. 353: drift-ja för kontrollprovstaket 1,00 kr; förs in i 353:s PR (#1050). | Merge av rättnings-PR:en för 357 (C-listan), om inte "NNN du mergar". |
+| 12:05 | "ja 353 du mergar" | Merge-ja för #1050. Saknade sha256 och blev därför inget drift-ja. | – |
+
+## 2026-11-25: 353 och kontrollprovets tak
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 12:20 | "ja 353 3f6d995e, ja 357 2b0b0330" | Drift-ja för 353 bundet till SQL 3f6d995e… (återställningen f0a43ea5…), infört i DRIFT_JA; det gamla ja:t (fd21800b) flyttat till ersatta_godkannanden. 357-delen förs in i #1079. | – |
+| 12:05 | "ja 353 du mergar" | Merge-ja för #1050 (utan sha, därför inget drift-ja). | – |
+| 10:35 | "353, mimo skall få skriva och kontrollprov upp till 1 kr" | Migration 353 behåller MiMo (xiaomi_mimo/mimo-v2.6-pro) i klassen skriva som förut. 335:s kostnadstak för kontrollprov höjs från 0,05 kr till 1,00 kr i värsta fall per arbetsyta och rullande dygn (samma enhet som 335; antalet prov per dygn styrs som förut av `kvitto.startvag_335_per_dygn`, standard 2). Ingen annan familj läggs i skriva. Följd: claude-sonnet-5-5 (0,396 kr), som redan står i skriva, kan få ett kontrollprov när den saknar färskt kvitto och trafik. Värsta fall med dagens skrivvägar: 0,45 kr per dygn genom 335 med två prov (0,54 kr med sex), och högst cirka 1,07 kr per dygn med 273:s kvotomförsök. SQL- och återställningsfilen ändras, så drift-ja:t från 08:22 (Codex-chatten, "1050 Godkänt för merge och drift ja") gäller inte de nya filerna. | Nytt drift-ja för 353 bundet till de nya filernas sha256. |
+| 10:40 | "ja 353, 1050, du mergar" | Merge-ja för #1050: Claude mergar efter GODKÄNN på exakt head och grön CI. Ja:t saknar sha256 och kan därför inte bli en DRIFT_JA-post (drift-ja binds till filernas sha256); 353 driftsätts först på ett ja som nämner de nya filernas sha. | Drift-ja bundet till sha256 (t.ex. "ja 353 3f6d995e"). |
+
+## 2026-11-25: steghöjningen och stoppförslagen efter fasgrinden (migration 357)
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 08:57 | "ja 357 41567b2a, 1058 du mergar" | Drift-ja för 357 bundet till SQL sha256 41567b2a… och återställningen 3dc9fff5… (DRIFT_JA.json), givet efter fristående GODKÄNN på a16f1aef och besked om att Bygge-frågans text är fel (rättas i uppföljande migration) och att varje aktivt projekt i Validering får en fråga. "1058 du mergar": Claude mergar #1058 efter GODKÄNN på exakt head och grön CI. Gäller bara #1058. | – |
+| 2026-11-25, tid ej angiven | Frågeformulär, fråga "Steghöjning" (vem höjer ett projekt när grinden till steg 1 och 2 bara har inga_kill kvar): valt alternativ "Zeus höjer till Validering" | `zeus_steg_auto_max` blir 1 i migration 357. Zeus höjer själv bara Idé till Validering (loggat i `zeus_sjalvandring`, kan ångras med `zeus_sjalvandring_angra`). Validering till Bygge och uppåt blir en fråga i beslutskön, och steget höjs först efter Tobias ja och Höj steget. Rökprovets sandlåda får ett eget krav per steg, så att svepet varken höjer den eller frågar om den. | Drift-ja för 357 (BK-C), bundet till SQL-filens sha256 `41567b2a8e55ac88e1c01cf9601d8c7d64e02de3710d9c2137b924c4ad42eb45` och återställningens `3dc9fff5959689524e5f148fbf4bffcbed29984c24e1c376676baaaa17c1d20c`. |
+| 2026-11-25, tid ej angiven | Frågeformulär, fråga "Andra krav" (045:s nattliga stoppförslag och köpspärren om efterfrågebevis): valt alternativ "Stoppförslagen bort (Rekommenderas)" | `zeus_stoppforslag` (045) lägger inte längre förslagen "Efterfrågebevis saknas: X" eller "Stoppkriterium: ingen efterfrågan i X". Väntande sådana förslag blir inaktuella med orsak, och inget raderas. Köpspärren `zeus_kop_bevis_guard` behålls oförändrad: köp över `projekt.bevis_grans_sek` för ett projekt utan efterfrågebevis nekas som förut. | Samma drift-ja som ovan. |
+
+## 2026-11-25: händelseloggen (Händelser i koden, migration 361)
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 08:35 | "ja 361 4049fa53" | Drift-ja för 361 (händelseloggen, #1065), bundet till SQL sha256 4049fa53… och återställningen 653d3a27… (DRIFT_JA.json). Gäller drift, inte merge; #1065 står på C-listan. Ändras SQL-filen behövs nytt ja. | Merge av #1065 |
+| 2026-11-25, tid ej angiven | "ja händelseloggen" (ja till Claudes förslag: en ny flik i Kommandobryggan, "Händelser i koden", med en rad per händelse, röda larm när en part agerar på en annan parts PR eller gren eller när fler än en PR stängs inom några sekunder, filter per part och typ och en dygnssummering; data från ett GitHub-workflow till en egen tabell i Zeus databas med RLS, bara ägaren läser, inga nycklar i webbläsaren) | Ja till att bygga händelseloggen i en PR: migration 361 (`zeus_kodhandelse`, registreringen som bara service_role kör, larmen enligt AGARBESLUT 2026-11-25 (regeln i #1062) med reservens undantag efter 4 timmar, dygnssummeringen), workflowen `zeus-kodhandelser.yml` och `zeus-kodhandelser-push.yml` med den befintliga hemligheten `SUPABASE_SERVICE_ROLE_KEY` (ingen ny hemlighet) och fliken i Kommandobryggan v3. Ja:t är inte ett drift-ja för 361 och inget mergebeslut för C-listan. *Claudes tolkning, som Tobias kan ändra:* "några sekunder" är 10 sekunder och gäller samma aktör (konto och app); en merge larmar inte; parten som gjorde något är okänd när varken app, bot-konto eller commit visar den, och då larmar bara massstängningen. | Merge (C-listan: workflows med hemlighet, `sites-admin/`, `contracts/`, migrationen) och drift-ja för 361 bundet till filens sha256. |
+
+## 2026-11-25: 356, merge-ja och Kommandobryggans roadmap
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 09:08 | "Pusha 356" | Claude pushar den ombyggda 356 (77a163d8) till `claude/plan-omforsok-356`, sedan byggarens push nekats av behörighetsgranskningen. | – |
+| 09:12 | "27 du mergar", "1065 du mergar" | Claude mergar Polymorphic #27 (gjort, be1346ac) och #1065 (361, C-listan) vid grön CI på granskad head. | – |
+| 09:12 | "1046, hur skulle det se ut?" följt av 09:25 "1046 med inbäddning" | Cursors #1046 får bädda in uppdragens synliga fält ur `RESERVATIONER.json` i Kommandobryggans sida (fliken Roadmap). Texten blir läsbar för den som laddar sidan; varje senare ändring i RESERVATIONER kräver ombyggd v3. | – |
+| 09:25 | "ja 356 d4659304, 1049 du mergar" | Drift-ja för 356 (nekad plan blir omförsök eller ärende), bundet till SQL sha256 d4659304… och återställningen f1ee3869… (DRIFT_JA.json). Ersätter "1049 Ja" (83a77a32). Claude mergar #1049 vid grön CI och driftsätter. | – |
+
+## 2026-11-25: fliken Väntar på dig
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 08:20 CET | "Ja väntar fliken" (svar på frågan om fliken; önskan i samma chatt: "jag önskar att i zeus så stod en flik där saker och ting väntar på beslut från mig, då glömmer jag itne det") | Byggja för en flik "Väntar på dig" i Kommandobryggan v3 (gren `claude/vantar-pa-dig`, uppdragsraden `vantar-pa-dig-20261125` i [`RESERVATIONER.json`](RESERVATIONER.json)): ett eget primärval i menyn med antal, som samlar det som väntar på Tobias ur befintliga källor (beslutskön, byggplaner i förslag, drift-ja, arbetsläget och ägarens ärenden), bara läsning och inga nya skrivvägar. Läst snävt: ja:t är byggmandat, inte merge-ja. `sites-admin/` är C-lista. | Merge av PR:en (C-listan), om han inte säger "NNN du mergar". |
+| cirka 18:10 CET | "1068 du mergar (Rekommenderas)" (val i Claudes frågeformulär: vem mergar #1068, som ändrar behörighetskontraktet contracts/sites-access.json på C-listan) | Claude mergar #1068 efter fristående GODKÄNN på exakt head och grön CI. Gäller bara #1068. | – |
+
+## 2026-11-25: Qodo bort helt
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 07:55 | "Ta även bort qodo helt från zeus" | Qodo är ingen part, testarbetare eller granskare i Zeus. Styrdokumenten (AGENTS.md, CLAUDE.md, SAMARBETE.md, MODELLROLLER) nämner inte Qodo som aktiv part, och (Claudes slutsats) inget Qodo-fynd eller Qodo-kontroll räknas i merge eller drift. Claudes slutsats av orden (inte Tobias ordagrant): parkerade #562 (`claude/qodo-nyckel`) byggs inte vidare och markeras obsolet i IDEKO; Tobias kan ändra det. Gamla protokoll, kvitton och migrationer står kvar som historik; kommentarer som "Qodo på #N" anger bara var ett äldre fynd kom ifrån. Läskontraktet och Kommandobryggan känner fortsatt igen nyckeltypen `qodo` som borttagen (303), bara för att dölja gamla rader. | – |
+| 07:57 | "qodo-appen är avinstallerad" | GitHub-appen Qodo (qodo-code-review) är avinstallerad för Carneteg av Tobias. Ingen Qodo-granskning kommer längre på PR:erna. | – |
+| 08:23 | "ta bort QODO_API_KEY också" | Hemligheten `QODO_API_KEY` (och variabeln `QODO_PILOT_ISOLERAD`) i GitHub-miljön `zeus-cloud` ska bort. Tobias tar bort den i GitHub. | – |
+| 08:27 | "qodo nyckeln är borttagen" | Tobias har tagit bort `QODO_API_KEY` ur GitHub. Ingen kod i Zeus läser den längre; kvarvarande omnämnanden är historik. | – |
+| 08:32 | "1066 du mergar" | Claude mergar #1066 efter fristående GODKÄNN på exakt head och grön CI. Gäller bara #1066. | – |
+
+## 2026-11-24: fasgrinden utan efterfrågebevis och milstolpe (migration 357)
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 2026-11-24, tid ej angiven | "att den kräver efterfrågebevis tycker jag skall bort helt, det är jag som avgör det och inte zeus", "så den frågan/kravet skall aldrig ställas" | Migration 357 (`supabase/migrations/357_fasgrind_agaren_avgor.sql`) tar bort standardkravet `efterfragebevis` (steg 2, Validering till Bygge) ur fasgrinden för alla projekt. Grinden, steg upp (ägarens begäran, Zeus automatiska steg och svepet) och vakterna räknar inte efterfrågebevis och inte stoppkriteriet `ingen_efterfragan`. Med Tobias svar 2026-11-25 ovan lägger 045:s nattliga stoppförslag inte heller några förslag om efterfrågebevis, och väntande sådana förslag blir inaktuella. Kvar med avsikt, enligt samma svar: köpspärren `zeus_kop_bevis_guard`. Köp över `projekt.bevis_grans_sek` för ett projekt utan efterfrågebevis nekas där, och det är det enda stället där efterfrågebevis fortfarande krävs. Tabellen `zeus_efterfragebevis` och funktionen för att lägga in bevis finns kvar, så att Tobias kan lägga in bevis frivilligt. | Drift-ja för 357 (BK-C), bundet till SQL-filens och återställningens sha256 (se 2026-11-25). |
+| 2026-11-24, tid ej angiven | "ta bort" (svar på frågan om grindkravet "Ett aktivt initiativ med en milstolpe", steg 0 till 1) | Standardkravet `milstolpe_satt` (steg 1) tas bort på samma sätt, i samma migration 357. Initiativ och milstolpar finns kvar som frivilliga, och Tobias egna kill-kriterier gäller som förut (standardkravet `inga_kill`). Med svaret 2026-11-25 höjer Zeus själv Idé till Validering, och Bygge och uppåt kräver ägarens ja i beslutskön. | – |
+
+## 2026-11-25: andras PR:er och grenar
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| efter 07:42 | "det var cursor som gjorde , punkt 3" (svar på frågan vem som stängde 13 PR:er från ägarens konto 07:08:43–07:08:48 CET utan kommentar; samma konto pushade också en main-merge till `claude/routning-skriva-353` 07:42 CET) | Cursor stängde de 13 PR:erna. Claude analyserade därefter 59 PR:er och stängde 56 med motivering; #1047, #1049, #1050, #1058, #1030, #1031, #1034, #1035, #1036, #1043 och #1056 öppnades igen på Tobias begäran. | – |
+| efter 07:42 | "ja rgeln" (ja till Claudes förslag: "en part stänger eller pushar aldrig till en annan parts PR eller gren utan Tobias ordagranna ja") | Ny kanon 2026-11-25 i `AGENTS.md` och `ROLLER.md`: ingen part stänger, öppnar igen eller pushar till en annan parts PR eller gren (grenprefix och uppdragsrad avgör, inte konto) utan Tobias ja för just den PR:en; massåtgärder kräver alltid ja. Merge enligt punkt 7/AUTONOMI.md och drift är oförändrade. Att öppna igen och massåtgärder räknas in är Claudes tolkning, som Tobias kan ändra. | – |
+| efter 07:42 | Svar i frågeformulär på frågan om reservens övertagande (kanon 2026-11-23 punkt 3) ska få fortsätta: "Undantag för reserven (Rekommenderas)" | Reserven får fortfarande pusha till ordinarie partens gren efter 4 timmar utan push, bara för det reserverade uppdraget och med bytet i uppdragsraden; reserven stänger eller öppnar aldrig igen den ordinarie partens PR (merge följer punkt 7). | – |
+| efter 07:42 | "regel-PR:en du mergar" | Claude mergar PR:en med kanon 2026-11-25 efter GODKÄNN på exakt head och grön CI, fast AGENTS.md står på C-listan. | – |
+
+## 2026-11-25: en djup kö per part
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 10:00 | "ja glesare läsning" (efter att databasen inte svarat 08:34–10:00 CET: Disk IO-budgeten slut, ~5 000 anrop på 30 min från Kommandobryggans flikar) | Kommandobryggan v3 läser databasen glesare: inget i dold flik, den öppna vyn högst var 30:e sekund (Cockpit läste ~35 källor var 4:e sekund), notiskön högst var 5:e minut, ingen parallell omläsning, väntan 60 s → 10 min vid fel, och en flik som blir synlig startar inte om sidan för samma ägare. Det som visas och alla skrivningar är oförändrade. Uppdrag `kommandobryggan-glesare-lasning-20261125` i `RESERVATIONER.json`, gren `claude/glesare-lasning`. | Merge: PR:en ändrar `.github/workflows/kontrakt.yml` (C-listan). |
+| morgon | "både codex och cursor verkar inte ha någon road map att bygga vidare på zeus då de står och väntar" (efter "varken codex eller cursor säger sig ha en backlogg eller något nytt bygguppdrag, du måste sköta detta bättre så att de inte står och väntar på dig" 2026-11-24) | Kön i `docs/zeus/KO.md` (#1057, tre till fyra rader per part) räckte inte. Claude skriver om den till minst 6 uppdrag per part i prioritetsordning, med NU-rader överst som inte väntar på någon annan, och lägger en uppdragsrad per nytt uppdrag i `RESERVATIONER.json` (status köad, klart-kriterium, beroenden, om Tobias krävs). Regeln att parten skriver ett ärende till Claude när kön har färre än 3 uppdrag, och att Claude fyller på inom en timme, är *Claudes tolkning, som Tobias kan ändra*. | Drift-ja och C-listans merge enligt avsnittet "Det här kräver Tobias" i `KO.md`. |
+
 ## 2026-11-24: Cursors kö och Växelns planlås
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
@@ -14,6 +150,13 @@
 |---|---|---|---|
 | 15:20 | "ja 355, 20 du mergar" | Drift-ja för migration 355 (självtesternas fixturer oberoende av platstaket, 343 fall 9), bundet till SQL-filens sha256 `491d97bba8aa30168a88873aa58a2a5e25e7d0d1ab45000d8ea798fb89a2844f` och återställningens `0d8de9c987a4b94382746fc3f1231e7989da17a0b0c261b4378938275ebb9d89`, infört i `supabase/migrations/DRIFT_JA.json`. Merge-ja till Claude för Polymorphic #20 (eget repo), inte för #1048. | – |
 | 15:30 | "21 du mergar", "Billing löst", "1048 du mergar" | Merge-ja till Claude för Polymorphic #21 och för [#1048](https://github.com/Carneteg/Project-Zeus/pull/1048) (C-listan), efter GODKÄNN på exakt head och grön CI. Tobias höjde Actions-budgeten på kontot; Actions går igen från cirka 16:06 CET. | – |
+
+## 2026-11-24: drift-ja för 354
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 14:25 | "ja 354 0a4bbc60 actions skall också vara löst" | Drift-ja för migration 354 (ett försök per tidigare ja på baslinjefrågan), bundet till SQL-filens sha256 `0a4bbc60f5a81e1a215b9ad96ff9cb929706c9a8c63d14919a6cbb276534b7d9` och återställningens `89fd78eacbb5de3f27509f70573d8ba3bc8ea769b6599975184ba9a828badbbf`, infört i `supabase/migrations/DRIFT_JA.json`. Drift efter 355 och 352 enligt driftordningen. Actions går igen från cirka 16:06 CET (koordinatorpulsen och slutavräkningen lyckades). | – |
+| 14:30 | "merga 19 ja 1047 du mergar båda" | Merge-ja till Claude för [#1047](https://github.com/Carneteg/Project-Zeus/pull/1047) (C-listan), efter GODKÄNN på exakt head och grön CI. | – |
 
 ## 2026-11-24: drift av 352
 

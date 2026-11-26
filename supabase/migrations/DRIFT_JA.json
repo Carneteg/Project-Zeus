@@ -11,13 +11,34 @@
     "kalla": "Tobias svar i planeringsdialogen i Claude Code 2026-11-11 på frågan hur ändringar ska godkännas. Alternativets hela text: \"Ditt beslut från 5 november gäller fullt ut: allt som inte står på listan över sådant som alltid kräver dig införs utan fråga, även efter den här planen.\" Gäller bara lågrisk (BK-A) enligt docs/zeus/ROLLER.md och docs/zeus/DRIFT.md: byggaren för då in posten under migrationer. C-listan, destruktiv SQL och kritisk kvalitetsrisk kräver Tobias eget ja per migration, som förut."
   },
   "migrationer": {
-      "337": {
-        "datum": "2026-11-22",
-        "citat": "337 drift ja",
-        "kalla": "Tobias i Codex-chatten den 22 november 2026, som svar på den hashbundna driftbegäran för PR #897, merge-commit e3c29535 och SQL b3d4c5d8. Godkännandet gäller exakt SQL och återställning nedan. Fristående Codex-granskning och Kontrakt-CI var gröna på 4d265447.",
-        "sql_sha256": "b3d4c5d85ec29cb705e7d3f7412a2f6c5cf8c2552849551fa1964b276d8ad92b",
-        "rollback_sha256": "0c16220d910337546d96c66f834b06869c250545429ab5749ea9f71581b4a174"
-      },
+    "364": {
+      "datum": "2026-11-26",
+      "citat": "ja 364 1605f38e",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-26 cirka 14:15 CET, i frågeformuläret: \"ja 364 1605f38e (Rekommenderas)\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-26: 364 stoppad i torrkörningen). Svar på Claudes fråga om nytt drift-ja för 364 efter att självtestet rättats och en fristående granskning gett GODKÄNN på exakt 2f0adb88. Ersätter \"ja 364 048e04d5\" (se ersatta_godkannanden): torrkörningen mot drift stoppade med självtestet 6/8, och bara självtestet är ändrat i den nya filen. Ägarens tidigare ord samma dag, \"drift ja för 364\", angav ingen kontrollsumma och användes inte. Avgränsat till SQL 364 med nedanstående SHA256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "1605f38e8d51c3daf5459c86ac120adb1aadbd3650bdb0f5a93c84adc4bec216",
+      "rollback_sha256": "39f4c5c987d17f31edf5c2527bdd191cb6434930b90239b73c398fa493d66b16"
+    },
+    "358": {
+      "datum": "2026-11-25",
+      "citat": "ja 358 7712d656",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-25 cirka 18:05 CET, ordagrant: \"ja 358, du mergar samt för 1066\", och i Claudes frågeformulär cirka 18:10 CET valt alternativ ordagrant: \"ja 358 7712d656 (Rekommenderas)\" (frågan nämnde att drift-ja ska bära SQL-filens sha256 och villkoret B1: efter-md5 för vyn i PG17 är inte verifierad; skiljer den stoppar torrkörningen utan att något ändras). Efter fristående GODKÄNN på 65e1263a (efter rättning), 5b99bfb5 (delta) och a7e6d3fb (main intagen). Avgränsat till SQL 358 med nedanstående SHA256.",
+      "sql_sha256": "7712d65640b335f93c5113294ffb489f22a6420db03ae46c6a1b59e539beb2d0",
+      "rollback_sha256": "75d99ee5da560d450b149da73e50a88711b3e10fc23054cb7fa8ba37dd3c1d50"
+    },
+    "353": {
+      "datum": "2026-11-25",
+      "citat": "ja 353 3f6d995e",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-25 cirka 12:20 CET, ordagrant: \"ja 353 3f6d995e, ja 357 2b0b0330\" (och tidigare \"ja 353 du mergar\" samt 10:35 \"353, mimo skall få skriva och kontrollprov upp till 1 kr\"). Svar på Claudes fråga om drift-ja för 353 efter fristående GODKÄNN EFTER RÄTTNING på 364beda5 (M1 kontraktets kostnadstext och L1 AGARBESLUT rättade i 45940868; SQL oförändrad). Kontrollprovstaket 1,00 kr per arbetsyta och rullande dygn; värsta fall cirka 1,07 kr per dygn med 273:s kvotomförsök. Avgränsat till SQL 353 med nedanstående SHA256.",
+      "sql_sha256": "3f6d995e98706abf997c16af2f8dab1d2b08369234b8ec270bac19ffd4399478",
+      "rollback_sha256": "f0a43ea555087b1e83d5490ad8486f31246d1810ebc6c4034a405776698aee5e"
+    },
+    "337": {
+      "datum": "2026-11-22",
+      "citat": "337 drift ja",
+      "kalla": "Tobias i Codex-chatten den 22 november 2026, som svar på den hashbundna driftbegäran för PR #897, merge-commit e3c29535 och SQL b3d4c5d8. Godkännandet gäller exakt SQL och återställning nedan. Fristående Codex-granskning och Kontrakt-CI var gröna på 4d265447.",
+      "sql_sha256": "b3d4c5d85ec29cb705e7d3f7412a2f6c5cf8c2552849551fa1964b276d8ad92b",
+      "rollback_sha256": "0c16220d910337546d96c66f834b06869c250545429ab5749ea9f71581b4a174"
+    },
     "237": {
       "datum": "2026-11-06",
       "citat": "Tobias ja i chatten 2026-11-06: drift för 247, 248, 250 och importen (237)",
@@ -602,12 +623,40 @@
       "sql_sha256": "090eaeb99bd6153d3ae45ff6233371e6750fa194bf9b0b71bfa1a2b9d7b441a8",
       "rollback_sha256": "ecb6821cde7b5adfe23cd5a1e33b48b72c3d68927a35e56d951f7ebb70c86a06"
     },
+    "354": {
+      "datum": "2026-11-24",
+      "citat": "ja 354 0a4bbc60",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-24 cirka 14:25 CET, ordagrant: \"ja 354 0a4bbc60 actions skall också vara löst\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-24). Svar på Claudes fråga om drift-ja för 354 (#1047, head f8f31500, GODKÄNN i deltagranskningen) bundet till SQL 0a4bbc60…. Avgränsat till SQL 354 med nedanstående SHA256: ett tidigare ja på baslinjefrågan räcker för ett nytt försök, ett försök per ja. Tobias villkor \"actions skall också vara löst\" är uppfyllt: GitHub Actions går igen från cirka 16:06 CET 2026-11-24 efter att Tobias höjde budgeten (koordinatorpulsen och slutavräkningen lyckades). Merge-ja för #1047 gavs separat: \"1047 du mergar\". Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "0a4bbc60f5a81e1a215b9ad96ff9cb929706c9a8c63d14919a6cbb276534b7d9",
+      "rollback_sha256": "89fd78eacbb5de3f27509f70573d8ba3bc8ea769b6599975184ba9a828badbbf"
+    },
     "355": {
       "datum": "2026-11-24",
       "citat": "ja 355",
       "kalla": "Tobias i Claude Code-sessionen 2026-11-24 cirka 15:20 CET, ordagrant: \"ja 355, 20 du mergar\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-24). Svar på Claudes fråga om drift-ja för 355 (#1048, head 1ef294a9, GODKÄNN i deltagranskningen) bunden till SQL 491d97bb…. Avgränsat till SQL 355 med nedanstående SHA256: självtesternas fixturer får gå förbi platstaket inne i en rullad självtestram, kontrollen vid commit håller taket för allt annat, och 343:s fall 9 räknar från första natten. \"20 du mergar\" i samma mening gäller Polymorphic #20, inte #1048. Merge-ja för #1048 gavs separat cirka 15:30 CET: \"1048 du mergar\". Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "491d97bba8aa30168a88873aa58a2a5e25e7d0d1ab45000d8ea798fb89a2844f",
       "rollback_sha256": "0d8de9c987a4b94382746fc3f1231e7989da17a0b0c261b4378938275ebb9d89"
+    },
+    "357": {
+      "datum": "2026-11-25",
+      "citat": "ja 357 2b0b0330",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-25 cirka 12:20 CET, ordagrant: \"ja 353 3f6d995e, ja 357 2b0b0330\". Svar på Claudes fråga om nytt drift-ja för 357 efter att driften 11:48 (run 45598528925) stoppade i torrkörningen på källkontrollen (PG17:s MAINTAIN-privilegium m i vyernas ACL; ingenting ändrat). Rättningen godtar ACL med och utan m och inget annat; fristående GODKÄNN på 63a8fddd; hela källkontrollen läst i drift i DO-block med raise (alla kontroller passerade). Avgränsat till SQL 357 med nedanstående SHA256.",
+      "sql_sha256": "2b0b0330c769a6c8c3703bc89c99ba3f20c1413f0ee5b25059f40d93bb0b30a4",
+      "rollback_sha256": "3dc9fff5959689524e5f148fbf4bffcbed29984c24e1c376676baaaa17c1d20c"
+    },
+    "361": {
+      "datum": "2026-11-25",
+      "citat": "ja 361 4049fa53",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-25 cirka 08:35 CET, ordagrant: \"ja 361 4049fa53\". Svar på Claudes fråga om drift-ja för 361 (#1065, händelseloggen för koden), bundet till SQL-filens sha256 som börjar 4049fa53. Avgränsat till SQL 361 med nedanstående SHA256; ändras filen gäller ja:t inte. Ordinarie granskning på exakt head, grön CI och merge (C-listan: Tobias) gäller.",
+      "sql_sha256": "4049fa53e7165c5c01c0631a3ac445db194a105b1712e6cf95ea782c379e705a",
+      "rollback_sha256": "653d3a2772b41f4ec93d3135dea32acb9304e94a1ea03e2c8abe951f7af4ab22"
+    },
+    "356": {
+      "datum": "2026-11-25",
+      "citat": "ja 356 d4659304",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-25 cirka 09:25 CET, ordagrant: \"ja 356 d4659304, 1049 du mergar\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-25). Svar på Claudes fråga om nytt drift-ja för 356 (#1049) efter ombyggnaden på main och GODKÄNN från fristående Opus-granskning på exakt 77a163d8. Ersätter \"1049 Ja\" (bundet till 83a77a32, se ersatta_godkannanden). Avgränsat till SQL 356 med nedanstående SHA256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "d4659304383c0cbd12dcd331cad0bb2ee62818cecb5204127f3722a4d9bba045",
+      "rollback_sha256": "f1ee386907ba3bf46bfe8eb97dbe47165094971f0c5bae9a9c23216edc5bae3a"
     }
   },
   "readback_environment_audit": {
@@ -621,6 +670,26 @@
     "evidence": "Tobias bekräftade i Codex-frågan 2026-11-08: ”Miljön är skapad med endast main och utan secrets”. Samtidigt: ”Ja, återställ och testa grenen” för test-267-readback-release, ctpxnbukfwuvicvzbkdr."
   },
   "ersatta_godkannanden": {
+    "353_2026_11_25_fd21800b": {
+      "tidigare_beslut": {
+        "datum": "2026-11-25",
+        "citat": "1050 Godkänt för merge och drift ja",
+        "kalla": "Tobias i Codex-chatten 2026-11-25. Svar på frågan om merge och drift-ja för PR #1050, bundet till SQL och återställningen nedan. Ordinarie granskning, CI och driftflöde gäller.",
+        "sql_sha256": "fd21800bcfa1edd8694b3b7fd68a3ef7311e7f71d6f56f3d91fc692321b461e1",
+        "rollback_sha256": "5e6aacba512a65e2ce3ab9c3f5f3ce92aeb868ae361b461c023c19917491ef98"
+      },
+      "orsak": "Bunden till SQL fd21800bcfa1edd8694b3b7fd68a3ef7311e7f71d6f56f3d91fc692321b461e1 (återställningen 5e6aacba512a65e2ce3ab9c3f5f3ce92aeb868ae361b461c023c19917491ef98). Tobias 2026-11-25 10:35 höjde kontrollprovstaket till 1 kr; SQL och återställning ändrades (3f6d995e98706abf997c16af2f8dab1d2b08369234b8ec270bac19ffd4399478 / f0a43ea555087b1e83d5490ad8486f31246d1810ebc6c4034a405776698aee5e); nytt ja \"ja 353 3f6d995e\"."
+    },
+    "357_2026_11_25_41567b2a": {
+      "tidigare_beslut": {
+        "datum": "2026-11-25",
+        "citat": "ja 357 41567b2a",
+        "kalla": "Tobias i Claude Code-sessionen 2026-11-25 cirka 08:57 CET, ordagrant: \"ja 357 41567b2a, 1058 du mergar\". Svar på Claudes fråga om drift-ja för 357 (#1058, fasgrinden: Zeus höjer själv bara till Validering, stoppförslagen om efterfrågebevis bort, köpspärren kvar), efter fristående GODKÄNN på a16f1aef och besked om Bygge-frågans text och en fråga per projekt i Validering. Avgränsat till SQL 357 med nedanstående SHA256; ändras filen gäller ja:t inte. Ersätter inte \"1058 Ja\" (bundet till 51d318d4, se ersatta_godkannanden).",
+        "sql_sha256": "41567b2a8e55ac88e1c01cf9601d8c7d64e02de3710d9c2137b924c4ad42eb45",
+        "rollback_sha256": "3dc9fff5959689524e5f148fbf4bffcbed29984c24e1c376676baaaa17c1d20c"
+      },
+      "orsak": "Bunden till SQL 41567b2a8e55ac88e1c01cf9601d8c7d64e02de3710d9c2137b924c4ad42eb45. Driften 2026-11-25 (run 45598528925) stoppade i torrkörningen: källkontrollen krävde vyernas ACL utan PG17:s MAINTAIN (m). Rättad källkontroll ger ny SQL 2b0b0330c769a6c8c3703bc89c99ba3f20c1413f0ee5b25059f40d93bb0b30a4 (återställningen oförändrad); nytt ja \"ja 357 2b0b0330\"."
+    },
     "279": {
       "datum": "2026-11-10",
       "godkand": true,
@@ -662,6 +731,37 @@
       },
       "ersatt_av": "ja 341 e7e029c8 (2026-11-20 cirka 14:45 CET)",
       "orsak": "Rättningen f4311641 tog inte bort orsaken till fall 15 (granskningen 7b02a4db, UNDERKÄNN B1); filen ändrades till e7e029c8."
+    },
+    "357_2026_11_25_51d318d4": {
+      "tidigare_beslut": {
+        "datum": "2026-11-25",
+        "citat": "1058 Ja",
+        "kalla": "Tobias i Codex-chatten 2026-11-25. Svar på frågan om merge och drift-ja för PR #1058, bundet till SQL och återställningen nedan. Ordinarie granskning, CI och driftflöde gäller.",
+        "sql_sha256": "51d318d416b1c75751a970f40dc15da735e72f57d9672f0834de858dd30ce7c9",
+        "rollback_sha256": "642acd77ddd090eaed362e1e951cd9078d2a14b3212c1129e5960c6a17c38dc2"
+      },
+      "orsak": "Bunden till SQL 51d318d416b1c75751a970f40dc15da735e72f57d9672f0834de858dd30ce7c9 (återställningen 642acd77ddd090eaed362e1e951cd9078d2a14b3212c1129e5960c6a17c38dc2), ersatt av rättningen 2026-11-25 efter granskningens M1/M2 och Tobias val (Zeus höjer till Validering, stoppförslagen bort); nytt drift-ja krävs. Ja:t gäller inte den nya filen (SQL 41567b2a8e55ac88e1c01cf9601d8c7d64e02de3710d9c2137b924c4ad42eb45, återställningen 3dc9fff5959689524e5f148fbf4bffcbed29984c24e1c376676baaaa17c1d20c)."
+    },
+    "356_2026_11_25_83a77a32": {
+      "tidigare_beslut": {
+        "datum": "2026-11-25",
+        "citat": "1049 Ja",
+        "kalla": "Tobias i Codex-chatten 2026-11-25. Svar på frågan om merge och drift-ja för PR #1049, bundet till SQL och återställningen nedan. Ordinarie granskning, CI och driftflöde gäller.",
+        "sql_sha256": "83a77a32efc0e4441688ec5a33bd4c63c40770c03f60746d7408f1fb9ba01bc0",
+        "rollback_sha256": "bc4443e5b878f4215bef9d4ad038b8c0fbf4b204c97ea51288758b78573d93d8",
+        "pr": 1049
+      },
+      "orsak": "Bunden till 83a77a32 (återställningen bc4443e5, gren-head 5ed8cde5), ersatt av ombyggnaden 2026-11-25 efter granskningens B1/M1/M2 (ny SQL d4659304383c0cbd12dcd331cad0bb2ee62818cecb5204127f3722a4d9bba045, återställningen f1ee386907ba3bf46bfe8eb97dbe47165094971f0c5bae9a9c23216edc5bae3a). Ja:t bevaras som historik för den gamla hashen och gäller inte nya bytes; nytt drift-ja krävs."
+    },
+    "364_2026_11_26_048e04d5": {
+      "tidigare_beslut": {
+        "datum": "2026-11-26",
+        "citat": "ja 364 048e04d5",
+        "kalla": "Tobias i Claude Code-sessionen 2026-11-26 cirka 06:50 CET, i frågeformuläret: \"ja 364 048e04d5 (Rekommenderas)\". Före det samma morgon, ordagrant: \"ja 364\" och \"1103 du mergar\", och i ett första frågeformulär \"ja 364 db1232bb (Rekommenderas)\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-26). Ja:t för db1232bb gäller inte längre: driftskriptet läste kommentaren \"körs efter 363\" i SQL-filens huvud som ett krav på 363, och raden ändrades till att 363 inte är ett krav (ingen kod ändrad), vilket gav en ny sha256. Svar på Claudes fråga efter GODKÄNN från fristående Opus-granskning på 8d88461f (PR #1103). Ja:t omfattar att 364 driftsätts före 363, att dispatchens [PROJEKT]-uppdrag som ingen kan köra avbryts vid första svepet och inte startas igen av återställningen, att den dagliga dispatchen inte skapar nya förrän en exekverare för projekt finns, och att självtestet arbetar mot driftens rader i block som rullas tillbaka. Avgränsat till SQL 364 med nedanstående SHA256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+        "sql_sha256": "048e04d5ab26548c3dc14c9a6a2a58f41d8cf61a9ed26c9a289f222a7e41e91a",
+        "rollback_sha256": "f5c43299876fc58f88b6db329b0792a2eee50c7e5128745bca8dee9cb7b3edea"
+      },
+      "orsak": "Bunden till SQL 048e04d5ab26548c3dc14c9a6a2a58f41d8cf61a9ed26c9a289f222a7e41e91a (återställningen f5c43299876fc58f88b6db329b0792a2eee50c7e5128745bca8dee9cb7b3edea). Torrkörningen mot drift stoppade: ägaren körde den i Supabase SQL Editor 2026-11-26 cirka 13:45 CET och rapporterade ordagrant: \"364: självtestet är 6/8 efter installationen: 5. (c) ett modellfel i en utredning byter familj en gång (…): fixturen föll: malformed array literal: \"sjalvtest364a\"; 6. (d) ett uppdrag i kö längre än fordelare.ko_max_min blir ett ärende hos claude (…): inget ärende för uppdraget i kö ({\"nya\": 1, \"losta\": 0, \"vantar\": 0, \"uppdaterade\": 0})\". Ingenting installerades. Båda felen låg i självtestets egna satser och fixturer (del 5: \"= any ((select uteslutna ...))\" är underfrågeformen och jämför en text med en text[]; grenen körs bara när en annan modellfamilj är valbar, vilket den är i drift men inte i en tom databas. Del 6: molnexekveraren är på i drift, så fixturuppdraget fick en begärd molnkörning av triggern zeus_moln_uppdrag_vantar och var därmed inte i kö). Rättat självtest ger ny SQL 1605f38e8d51c3daf5459c86ac120adb1aadbd3650bdb0f5a93c84adc4bec216 och ny återställning 39f4c5c987d17f31edf5c2527bdd191cb6434930b90239b73c398fa493d66b16 (återställningen binder självtestets md5); ingen driftfunktion har ändrad kropp. Ja:t gäller inte den nya filen: nytt drift-ja bundet till den nya sha256 behövs och är inte givet."
     }
   },
   "foreslag_drift_ja": {

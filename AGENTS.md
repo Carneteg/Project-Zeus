@@ -1,5 +1,11 @@
 # Project Zeus — agentinstruktioner
 
+## Kanon 2026-11-25: andras PR:er och grenar
+
+Tobias 2026-11-25, ordagrant i [ägarprotokollet](docs/zeus/AGARBESLUT.md): "det var cursor som gjorde , punkt 3" och "ja rgeln". Bakgrund: 2026-11-25 07:08:43–07:08:48 CET stängde Cursor 13 PR:er från ägarens konto utan kommentar, och samma konto pushade 07:42 CET en main-merge till Claudes gren `claude/routning-skriva-353`. [Roller](docs/zeus/ROLLER.md)
+
+**Kanon 2026-11-25:** Ingen part stänger, öppnar igen eller pushar till en annan parts PR eller gren utan Tobias ordagranna ja för just den PR:en. "Annan parts" avgörs av grenprefixet (`claude/`, `codex/`, `cursor/` …) och uppdragsraden i `RESERVATIONER.json`, aldrig av vilket GitHub-konto åtgärden görs från; regeln gäller alla parter, också åtgärder som görs från ägarens konto. Vill en part att något görs med en annans PR skriver den en kommentar på PR:en eller ett ärende till ägaren av grenen. Massåtgärder på PR:er (fler än en PR i samma åtgärd) kräver alltid Tobias ja. **Oförändrat:** merge enligt kanon 2026-11-23 punkt 7 och `AUTONOMI.md` (Claude mergar efter GODKÄNN på exakt head och grön CI, Codex reserv; C-listan Tobias) och drift via `zeus-drift-godkand` påverkas inte. **Undantag:** reservens övertagande av ett uppdrag enligt kanon 2026-11-23 punkt 3 gäller fortfarande: reserven får pusha till ordinarie partens gren efter 4 timmar utan push, bara för det reserverade uppdraget och med bytet infört i uppdragsraden, men stänger eller öppnar aldrig igen den ordinarie partens PR. *Tobias sade ja till förslaget "en part stänger eller pushar aldrig till en annan parts PR eller gren utan Tobias ordagranna ja"; att öppna igen och massåtgärder räknas in är Claudes tolkning, som Tobias kan ändra.*
+
 ## Kanon från 2026-11-23: tre parter med reserv och överlämning
 
 Tobias 2026-11-23, ordagrant i [ägarprotokollet](docs/zeus/AGARBESLUT.md): "Du kan skriva ändringen. Bortse från 1019 order utan uppdaterq den istället". Kanon ersätter kanon 2026-11-22 (#1019) och har företräde framför äldre roll-, gransknings- och samordningsregler. [Roller](docs/zeus/ROLLER.md)
@@ -16,7 +22,7 @@ Kanon 2026-11-22 står kvar som historik i `ROLLER.md`.
 
 ## Arbetsregler och läsordning
 
-Kanon den 23 november ovan styr aktiv bemanning, granskning och samordning. Äldre beslut finns i [ägarprotokollet](docs/zeus/AGARBESLUT.md). Säkerhets-, budget-, mandat- och driftgrindarna gäller varje assistent och bot som arbetar i repot.
+Kanon den 25 och 23 november ovan styr aktiv bemanning, granskning och samordning. Äldre beslut finns i [ägarprotokollet](docs/zeus/AGARBESLUT.md). Säkerhets-, budget-, mandat- och driftgrindarna gäller varje assistent och bot som arbetar i repot.
 
 **Målet:** Zeus tar en idé hela vägen, från analys till bygge, publicering, försäljning och support, tills projekten ger 75 000 kr i verifierad nettovinst per månad tre månader i rad med högst 5 timmar ägartid i veckan.
 
@@ -58,9 +64,9 @@ Reservationsfilen `docs/zeus/RESERVATIONER.json` är enda källan för vem som s
 6. Ändringar på C-listan (det som aldrig mergas utan Tobias: filerna, migrationerna och inställningarna som listas i [`docs/zeus/AUTONOMI.md`](docs/zeus/AUTONOMI.md)) mergar Tobias, utom där han uttryckligen har gett ett undantag. Ett undantag gäller bara i två fall: det står i `docs/SAMARBETE.md`, som själv står på C-listan, eller det står i `docs/zeus/AGARBESLUT.md` för en namngiven PR och granskaren har ställt raden mot Tobias ordagranna svar och säger det i utlåtandet. `AGARBESLUT.md` är ett protokoll och ger ingen befogenhet i sig.
 7. Ett ja från Tobias som bara finns i chatten förs in i `docs/zeus/AGARBESLUT.md` med hans ord ordagrant, senast i den PR som använder det. Ett ja läses snävt: ett ja till att bygga något är inte ett drift-ja, och ett drift-ja gäller bara den fil vars sha256 det är bundet till.
 
-**Kräver alltid Tobias:** destruktiv SQL; nycklar, konton och hemligheter, som aldrig lämnas i chatt eller repo; pengar som lämnar hans konto och kostnader utöver hans stående ja; budgettak, nödstopp, loopskydd och taktlarm; C-listan utom uttryckliga undantag; drift-ja för en migration som driftflödets klassare inte godkänner som lågrisk; första gången något rör andra människor, till exempel första publiceringen; juridik utöver avtal och villkor; en större riktningsändring av portföljen; projektens mandat; byte av roller. Hela listan står i `AUTONOMI.md` (klasserna BK-B och BK-C), och den gäller före den här sammanfattningen.
+**Kräver alltid Tobias:** (med de undantag som ändringen 2026-11-25 i slutet av stycket anger) destruktiv SQL; nycklar, konton och hemligheter, som aldrig lämnas i chatt eller repo; pengar som lämnar hans konto och kostnader utöver hans stående ja; budgettak, nödstopp, loopskydd och taktlarm; C-listan utom uttryckliga undantag; drift-ja för en migration som driftflödets klassare inte godkänner som lågrisk (ändrat 2026-11-25, se nedan); första gången något rör andra människor, till exempel första publiceringen (ändrat 2026-11-25 för den första publiceringen, se nedan); juridik utöver avtal och villkor; en större riktningsändring av portföljen; projektens mandat; byte av roller. Hela listan står i `AUTONOMI.md` (klasserna BK-B och BK-C), och den gäller före den här sammanfattningen. Ändring 2026-11-25: Zeus beslutar själv bara det som räknas upp i punkterna 1–5 i avsnittet "Ändring 2026-11-25" överst i `docs/zeus/AUTONOMI.md`: merge och publicering i projektens egna repon, den första publiceringen, drift av en migration med provad återställning som inte tar bort eller skriver över data, radering med säkerhetskopia på villkoren där (inte personuppgifter) och Zeus egna ändringar som går att ångra. Det gäller för varje mekanism när dess PR är mergad. Delar som rör personuppgifter, betalning eller utskick kräver fortfarande Tobias.
 
-**Väntan (Tobias 2026-11-19; PR-tak upphävt 2026-11-21):** Ingen väntar på Tobias svar med annat arbete; det som inte kräver hans beslut fortsätter enligt planen. Taket på högst 3 öppna agent-PR:er per projekt är upphävt (Tobias 2026-11-21: "Tar bort regeln att du max får ha 3 PR", se `ROLLER.md` och `AGARBESLUT.md`). Hans beslut krävs fortfarande för drift-ja, merge av C-listan, pengar och mandat. Zeus fördelar och följer upp arbetet så att projekten kan arbeta dygnet runt (`ROLLER.md`).
+**Väntan (Tobias 2026-11-19; PR-tak upphävt 2026-11-21):** Ingen väntar på Tobias svar med annat arbete; det som inte kräver hans beslut fortsätter enligt planen. Taket på högst 3 öppna agent-PR:er per projekt är upphävt (Tobias 2026-11-21: "Tar bort regeln att du max får ha 3 PR", se `ROLLER.md` och `AGARBESLUT.md`). Hans beslut krävs fortfarande för drift-ja, merge av C-listan, pengar och mandat (ändrat 2026-11-25 för drift-ja: se ändringen i stycket ovan). Zeus fördelar och följer upp arbetet så att projekten kan arbeta dygnet runt (`ROLLER.md`).
 
 **Slut på varje svar:** `Klart.` eller `Inte klart: <vad återstår> – <vem gör det> – <vad Tobias konkret ska göra, om något>.` Inget får återstå utan namngiven ägare.
 
@@ -113,7 +119,7 @@ För varje icke-trivial uppgift ska projektledaren följa kontrakten
   AI-granskning är frivillig; byggarens egen verifiering redovisas som intern.
   När en separat AI-granskare anlitas lämnar den sitt faktiska läskvitto utan att ändra head.
 - Modellernas roller (när, hur och varför en leverantör används, inklusive
-  DeepSeek, Xiaomi MiMo och testarbetaren Qodo) står i
+  DeepSeek och Xiaomi MiMo) står i
   `docs/specs/MODELLROLLER.md`: aldrig nycklar till en modell, kunddata och
   personuppgifter får behandlas av alla leverantörer, även DeepSeek och MiMo
   (Tobias 2026-11-06, migration 241), utanför EU är tillåtet utom klassen

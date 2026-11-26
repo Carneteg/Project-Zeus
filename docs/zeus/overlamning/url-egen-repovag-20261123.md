@@ -6,3 +6,5 @@
 - Prov: Pythonregressioner täcker väntande och felbundna driftsättningar. Ett isolerat PG16-prov med stubbar täcker lease, återförsök, mandat, nödstopp och återställning.
 - Nästa steg: Granska exakt PR-head, kör obligatorisk CI och följ driftflödet. Läs därefter av en befintlig, behörig projektrad före och efter schemalagd kontroll.
 - Hinder: `rokprov-sandlada` saknar avsiktligt publiceringsmandat enligt 343. Använd Elpriskollen om dess mandat och driftsättning kvalificerar.
+
+- 2026-11-26: Synkad med main på `2ff1368e`. Kommandobryggan ombyggd och lokala prov passerade. Ny granskning och CI gäller den pushade versionen.

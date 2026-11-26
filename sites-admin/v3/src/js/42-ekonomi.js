@@ -113,5 +113,7 @@ async function vyEkonomi(){
   vy.innerHTML=h;
   farskStampla('ekonomi',vy.innerHTML);
   mcRaknaUpp(vy);
- }catch(e){if(sekvAktuell('ekonomi',nr))vy.innerHTML=kallaOtillganglig('ekonomi',e);}
+  // M2: återlägg områdesflikar efter ekonomiomritning (månadsbyte, beslut, omläsning).
+  if(typeof ofAterlaggOmrade==='function')await ofAterlaggOmrade('ekonomi');
+ }catch(e){if(sekvAktuell('ekonomi',nr)){vy.innerHTML=kallaOtillganglig('ekonomi',e);if(typeof ofAterlaggOmrade==='function')await ofAterlaggOmrade('ekonomi');}}
 }
