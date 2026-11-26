@@ -3,6 +3,10 @@ import { estimateCostSek, type Price, type Route } from './core.ts';
 
 export const SELECTION_VERSION = 'objective-routing-2';
 export const CAPABILITY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+/** Hur länge ett okvitterat fel håller modellen utanför (Tobias 2026-11-13-regeln).
+ *  Efter fönstret klingar felet av: modellen blir åter valbar (som obekräftad eller
+ *  med äldre kvitto). Störningen syns fortfarande i historiken. Cursor-kö 2026-11-25. */
+export const UNACKNOWLEDGED_HOLD_MS = 60 * 60 * 1000;
 export type Receipt = {
   id: string; provider: string; model: string; workspace_id: string; klass: string;
   status: string; created_at: string; tokens_out: number | null;
@@ -71,11 +75,19 @@ export function assess(route: Route, price: Price | undefined, evidence: Evidenc
   // synas och felsökas, inte köas. Gäller också när ett äldre kvitto finns (Codex/Qodo/Gemini på #785). Ett anrop
   // som aldrig nådde leverantören (fel '…_before_transport', 0 kr) är inte modellens fel och räknas inte.
   // Provbänkens eget lås undantas: där är ett fallerat prov ett mätresultat, inte en störning.
+  // 2026-11-25 (cursor-vaxel-kvittering): efter UNACKNOWLEDGED_HOLD_MS klingar felet av så familjen
+  // inte stängs ute permanent (mistral-small / gpt-6-luna ≈120 hopp/dygn). Klar efter fel = kvittering
+  // som tidigare; lyckat kontrollprov som skriver klar kvitterar också.
   const latest=history.filter(r=>['klar','fel'].includes(r.status)&&freshCapability(r.created_at,now)&&
     (keyEpoch===null||timestampMicros(r.created_at)!>=keyEpoch)&&
     !(r.status==='fel'&&typeof r.fel==='string'&&/_before_transport$/.test(r.fel)))
     .sort((x,y)=>Number(timestampMicros(y.created_at)!-timestampMicros(x.created_at)!))[0];
-  if (latest && latest.status==='fel' && evidence.provbank !== true) { a.reason=UNACKNOWLEDGED_REASON; return a; }
+  if (latest && latest.status==='fel' && evidence.provbank !== true) {
+    const felAt=timestampMicros(latest.created_at)!;
+    const holdEnd=felAt+BigInt(UNACKNOWLEDGED_HOLD_MS)*1000n;
+    if (nowMicros!==null && nowMicros<holdEnd) { a.reason=UNACKNOWLEDGED_REASON; return a; }
+    // Avklingat: fortsätt; äldre kvitto eller UNVERIFIED kan åter göra den valbar.
+  }
   if (receipt) { a.receipt_id=receipt.id; a.receipt_at=receipt.created_at; }
   a.approved=history.filter(r=>r.godkand === true && r.status === 'klar').length;
   a.rejected=history.filter(r=>r.godkand === false && ['klar','fel'].includes(r.status)).length;
