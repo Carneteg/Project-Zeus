@@ -1840,7 +1840,7 @@
       "klart": "Smal ikonrad ~56 px (Tobias), #vy≥1600 på 1920, utfälld på projektnivå, överlappsprov 0 px, Exact GODKÄNN, cockpit_live orörd.",
       "beroenden": "#1046, #1068, #1106, #1087 mergade. Main 5a5693b1.",
       "kraver_tobias": "Ja: PR:en ändrar .github/workflows/kontrakt.yml. Tobias har sagt \"1105 du mergar\" — Claude mergar efter GODKÄNN på exakt head och grön CI.",
-      "lage": "PR #1105. M1/M2 rättade efter Claude GODKÄNN EFTER RÄTTNING; Exact om på ny tip.",
+      "lage": "PR #1105. CI röd: v3/index.html ej ombyggd efter RESERVATIONER; rebuild + Exact.",
       "gren": "cursor/projektsidor-vansterkolumn-4ba6",
       "pr": 1105,
       "arende": 1091
