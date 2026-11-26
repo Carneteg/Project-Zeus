@@ -1,5 +1,11 @@
 # Ägarbeslut
 
+## 2026-11-26: stegplanen för modellspåret
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 20:40 CET | "Ja, bygg 1–4 i den ordningen (Rekommenderas)" | Stegplanen för modellspåret: 1 flera uppdrag samtidigt i olika projekt, 2 ingen plats står still, 3 fördelning mellan modellfamiljer med tak per leverantör, 4 Jev, AI Studio, Vertex och OpenAI får riktiga uppdrag. Varje steg får egen migration med eget drift-ja. | Drift-ja per steg |
+
 ## 2026-11-26 kväll: merge- och publiceringsbeslut för Växeln och projektmallen
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
@@ -27,6 +33,16 @@ Regeln och vad som körs när: [CI.md](CI.md). Mätt 26/11 (1 000 körningar på
 | 07:35 CET | "varför är mitt githubactions så dyrt?" | Frågan. Claude svarade med mätningen ovan och förslag i punkter, där punkt 1 var att databasjobbet körs bara när `supabase/` eller `tests/db/` ändras och hela kedjan en gång per natt, och punkt 2 att drift-lint körs bara på main och nattligt, inte på varje PR. | – |
 | 07:45 CET | "Bra, jag tycker att vi ändrar github workflows så kostnaden minskar för nu är dne hutlös. Köär punkt 1-2" | Uppdrag till Claude att bygga punkt 1 och 2 (`actions-kostnad-20261126`, gren `claude/actions-kostnad`). Databasjobbet hoppar över sina dyra steg på PR och push till main när ändringen inte rör det kedjan läser, och slutar med success, så de obligatoriska kontrollerna och kvalitetskvittot är oförändrade. Natten kör hela kedjan och pausar auto-mergen vid rött som förut. Uppdraget är inget merge-ja. | Merge (kontrakt.yml och tests/test_agarbeslut.py står på C-listan) |
 | 11:15 CET | Frågeformulär om vem som mergar #1107: "1107 du mergar (Rekommenderas)" | Merge-ja för #1107: Claude mergar vid GODKÄNN på exakt head och grön CI. Gäller bara den PR:en. | Inget |
+
+## 2026-11-26: ägarens svar om avsikten läses (migration 366)
+
+Regeln: R4 i [planen Zeus ända till ända, version 2](../plan/ZEUS-ANDA-TILL-ANDA-V2-2026-11-25.md): samma fråga ställs aldrig igen efter ett ja. Migrationsraden: 366 i [RESERVATIONER.json](RESERVATIONER.json).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 20:40 CET | Frågeformulär om drift-ja och merge för 366: "ja 366 17d9f664 (Rekommenderas)" och "366 du mergar (Rekommenderas)" | Drift-ja för migration 366, bundet till SQL-filens sha256 17d9f664cdfbf93743af3cdcc26273d40c2391294d28c52f8071bd1438fc34f0 (återställning 1f5cc289…). Merge-ja: Claude mergar PR:en för 366 efter GODKÄNN på exakt head och grön CI, och startar sedan driften. Gäller bara den PR:en. Ändras SQL-filen gäller ja:t inte den nya filen. | Inget |
+| 14:40 CET | "Ja på punkt 1 och 2" | Svar på Claudes två frågor i chatten. Punkt 1: ägaren bekräftar tolkningen i migration 366: "8. Ja - C" och "9. Ja Admin A" sparas som alternativets text ("Ja, för information" och "Ja, för att styra och följa projektet"), "3. A och D" sparas som båda alternativen ("Gratis för användarna och Annonser"), och fritextsvar tolkas aldrig om till bokstäver. Det är inget drift-ja för 366; det ges med kontrollsumma efter fristående granskning. Punkt 2: fristående granskning och CI får köras samtidigt för PR:er som inte rör databasen, i stället för granskning före första push. PR:er som rör databasen behåller ordningen granskning före push. Kravet på GODKÄNN på exakt head och grön CI före merge är oförändrat. | Drift-ja och merge-ja för 366 när granskningen är klar |
+| 14:15 CET | "Denna har jag svarat på flera gånger Elpriskollens nio frågor i Beslutskön (en rad per fråga)." | Ägaren har svarat på "Elpriskollen: ägarens avsikt (9 frågor)" fyra gånger sedan 23/11, två gånger med fullständiga svar i formen "1. text", och varje gång blev resultatet "Inget svar kunde läsas" och frågan ställdes igen. Claude rättar tolkningen (punkt eller blanksteg efter frågans nummer läses) och för in det redan givna svaret från 2026-11-25 ur beslutsköns rad, i migration 366. Ett svar som inte kan läsas blir framöver ett ärende hos Claude i stället för en ny fråga. *Claudes tolkning, som Tobias kan ändra:* "3. A och D" sparas som båda alternativens texter, och "Ja - C" och "Ja Admin A" som alternativets text (C respektive A); raden står ordagrant i avsiktens källa. | Drift-ja för migration 366, bundet till SQL-filens sha256 (ingen post i DRIFT_JA.json ännu). Ingen ny fråga att svara på. |
 
 ## 2026-11-26: fliken "Väntar på dig" visar bara beslut
 

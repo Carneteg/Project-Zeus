@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 366:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -366,6 +366,7 @@ m357=""
 m358=""
 m363=""
 m364=""
+m366=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -494,6 +495,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 364 (arbetsfördelaren och självständighetsmåttet) ersätter 212:s fyllning, ändrar 081:s cron-kommando och kräver
   # 339-357 som i drift; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/arbetsfordelare_364.sh).
   if [ "$(basename "$f")" = "364_arbetsfordelare.sql" ]; then m364="$f"; continue; fi
+  # 366 (ägarens svar om avsikten läses med punkt eller blanksteg efter numret, ett oläst svar blir ett ärende) ersätter
+  # 265:s zeus_avsikt_tolka, zeus_avsikt_svar och zeus_avsikt_fraga, som 265:s och 332:s prov i kedjan muterar i sin
+  # ursprungliga form; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/avsikt_tolka_366.sh).
+  if [ "$(basename "$f")" = "366_avsikt_tolka_punkt.sql" ]; then m366="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2521,6 +2526,14 @@ elif ! sh "$DIR/kritisk_planering_363.sh" "$DB"; then echo "prov 363 misslyckade
 # nattpasset, återställningen och 364 igen (tests/db/arbetsfordelare_364.sh).
 if hoppa 364; then :; elif [ -z "$m364" ]; then echo "364 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/arbetsfordelare_364.sh" "$DB"; then echo "prov 364 misslyckades" >&2; fail=1; fi
+# 366: ägarens svar om avsikten (Tobias 2026-11-26: "Denna har jag svarat på flera gånger Elpriskollens nio frågor i
+# Beslutskön (en rad per fråga)."). På en egen driftlik bas i driftens ordning: 265:s källor, driftens läge (ägarens svar
+# 2026-11-25 i ägarens session ger "Inget svar kunde läsas" och frågan ställs igen), stopp vid okänd källa, torrkörningens
+# mönster, 366 två gånger (de nio svaren införda ordagrant, den väntande frågan inaktuell, andra gången inget nytt),
+# självtestet 10/10 i direkt SQL och i ägarens session, mutationer, nattpassets körning och återställningen
+# (tests/db/avsikt_tolka_366.sh).
+if hoppa 366; then :; elif [ -z "$m366" ]; then echo "366 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/avsikt_tolka_366.sh" "$DB"; then echo "prov 366 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do
   case " $slutsedda " in *" ${slut_p%%:*} "*) ;; *) echo "slutprov ${slut_p%%:*} står i SLUTPROV men har inget block i selftest.sh" >&2; fail=1 ;; esac

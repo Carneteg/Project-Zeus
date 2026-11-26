@@ -18,6 +18,13 @@
       "sql_sha256": "c41e320e5db0fd877f72b1a5bf3d92c8eedca1da2f9f60d9e413d475e0d3966d",
       "rollback_sha256": "d7955694fb2940441cc69819806bad2c9e6e26c8d769e86e88822fb59e096797"
     },
+    "366": {
+      "datum": "2026-11-26",
+      "citat": "ja 366 17d9f664",
+      "kalla": "Tobias i frågeformulär 2026-11-26 cirka 20:40 CET, ordagrant: 'ja 366 17d9f664 (Rekommenderas)'. Merge-ja samma formulär: '366 du mergar (Rekommenderas)'.",
+      "sql_sha256": "17d9f664cdfbf93743af3cdcc26273d40c2391294d28c52f8071bd1438fc34f0",
+      "rollback_sha256": "1f5cc28976810a7f88b4019e9ce7f5a200bb3234c03a568a3ca4a655c7920810"
+    },
     "364": {
       "datum": "2026-11-26",
       "citat": "ja 364 1605f38e",

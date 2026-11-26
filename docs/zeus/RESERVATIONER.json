@@ -263,6 +263,14 @@
       "pr": null,
       "syfte": "Ägarbeslut Tobias 2026-11-25 cirka 19:45 CET (\"ja enig, kör på detta men glöm inte det andra du skall göra\", AGARBESLUT): punkt 2 arbetsfördelaren och punkt 4 självständighetsmåttet. Ersätter zeus_parallelbygge_fyll (212: sista steget var tionde minut, zeus_fordelare_svep_364) och ger cron-jobben zeus-projekt-dispatch (081) och zeus-projekt-komponenter (097) villkoret zeus_projekt_exekverare_finns_364() med cron.alter_job. Nytt: [PROJEKT]-uppdrag från dispatcharna utan exekverare avbryts och blir ärende hos zeus (ett per projekt; ägarens uppdrag och uppdrag med V5-pilot avbryts inte), zeus_byggplan_planera en gång per ledig byggplats, familjebyte för utredningar vid modellfel (triggern zeus_uppdrag_zz_familj_364, zeus_familjebyte_364; andra misslyckandet blir ärende hos claude), köärenden hos claude efter fordelare.ko_max_min med orsaken från zeus_moln_hinder (inte igen när ärendet stängts medan uppdraget ligger kvar i kö), projekt- och familjeärenden stängs när orsaken försvinner, vyn zeus_sjalvstandighet_dygn (security_invoker, bara authenticated), zeus_fordelare_logg, fyra inställningar fordelare.* och zeus_selftest_arbetsfordelare_364. Kortet överst på Hem i Kommandobryggan v3. Rör inte 363:s filer (byggplanens mål, zeus_utredning_valj_modell anropas bara, worker_v1_2.py). Körs efter 363. Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
       "status": "reserverad"
+    },
+    {
+      "nummer": 366,
+      "agare": "claude",
+      "gren": "claude/avsikt-tolka-punkt",
+      "pr": null,
+      "syfte": "Ägarens ord 2026-11-26 cirka 14:15 CET (AGARBESLUT): \"Denna har jag svarat på flera gånger Elpriskollens nio frågor i Beslutskön (en rad per fråga).\" Rättar zeus_avsikt_tolka (265): efter frågans nummer godtas också punkt och bindestreck (\"1. text\"), flera bokstäver (\"A och D\") ger alternativens texter och \"Ja - C\" ger alternativet. Ett svar får aldrig hamna på fel fråga: en nyckel som förekommer mer än en gång i samma svar sparas inte, och nummer följt av enbart blanksteg läses bara före en bokstav eller Ja/Nej. zeus_avsikt_svar: rader med text som inte kan läsas (alla eller några) blir ett ärende hos claude (zeus_avsikt_olast_366) i stället för att frågan ställs igen, och zeus_avsikt_fraga ställer ingen ny fråga medan ärendet är öppet eller pågår. För in ägarens redan givna svar för Elpriskollen ur beslutsköns rad (zeus_avsikt_infor_366; svaret är inte hårdkodat). En numrerad rad som börjar med en siffra eller ett gement ord läses inte (fortsättningsrader). Ersätter också zeus_selftest_avsikt_265 (332:s version) med tre textersättningar så att det följer det nya beteendet. Lägger zeus_selftest_avsikt_tolka_366. 363 och 365 används av andra grenar; 366 beror inte på dem eller på 364. Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -1268,7 +1276,8 @@
       "reserv": "claude",
       "lage": "Mergad #1046 (e7fb1521). Områdesflikar på main.",
       "gren": "cursor/kommandobryggan-flikar-e4c9",
-      "pr": 1046
+      "pr": 1046,
+      "status": "mergad"
     },
     {
       "id": "vaxel-planlas-familj-20261124",
@@ -1334,7 +1343,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1030. Rematch origin/main (merge); gemensam RESERVATIONER-block med #1031/#1034/#1036. Claude mergar efter Exact GODKÄNN+CI.",
+      "lage": "Mergad #1030 (2026-11-25). Besöksmätning på main.",
       "gren": "cursor/projektmall-besok-26e9",
       "pr": 1030
     },
@@ -1345,7 +1354,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1031. Rematch origin/main (merge); gemensam RESERVATIONER-block med #1030/#1034/#1036. Claude mergar efter Exact GODKÄNN+CI.",
+      "lage": "Mergad #1031 (2026-11-25). klassa-evals på main.",
       "gren": "cursor/vaxeln-eval-klassa-26e9",
       "pr": 1031
     },
@@ -1356,7 +1365,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1034. Rematch origin/main (merge); gemensam RESERVATIONER-block med #1030/#1031/#1036. Claude mergar efter Exact GODKÄNN+CI.",
+      "lage": "Mergad #1034 (2026-11-25). Ladda upp underlag på main.",
       "gren": "cursor/ladda-upp-underlag-26e9",
       "pr": 1034
     },
@@ -1753,7 +1762,7 @@
       "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "PR #1061. Anmält: docs/zeus/RESERVATIONER.json. Väntar Exact GODKÄNN + grön CI.",
+      "lage": "Mergad #1061 (743fedb1). #1060 bokförd Mergad på main.",
       "gren": "cursor/zeus-kvitto-1060-mergad-092a",
       "pr": 1061
     },
@@ -1781,6 +1790,16 @@
       "lage": "Byggd lokalt på grenen 2026-11-25, inte pushad och ingen PR. Återstår: fristående granskning på exakt slutversion, push, PR, grön CI, merge.",
       "gren": "claude/glesare-lasning",
       "pr": null
+    },
+    {
+      "id": "cursor-kvitto-1061-mergad-20261125",
+      "vad": "Bokför Mergad #1061, #1030/#1031/#1034, #1059 och #1046 i RESERVATIONER efter merge.",
+      "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "lage": "PR #1067 rematch efter #1046 (e7fb1521). Väntar Exact GODKÄNN + grön CI. Claude BK-A merge.",
+      "gren": "cursor/zeus-kvitto-1061-mergad-092a",
+      "pr": 1067
     },
     {
       "id": "kommandobryggan-audit-cache-20261125",
