@@ -25,6 +25,17 @@
 #    gång, och den beräknade kostnaden (EXPLAIN) är lägre.
 # 7. Mutationer: varje försvagad eller borttagen del fångas av självtestet (V5-pilotvillkoret och 042:s omförsök utan annan
 #    familj också av det driftlika provet i 6).
+# 7b. Driftens läge före installationen (rättat 2026-11-26: torrkörningen mot drift gav 6/8, CI 8/8). En egen kopia av
+#    basen med driftens data, lagda FÖRE 364: molnexekveraren på (exekverare.molnet, exekverare.via_vaxel, zeus-cloud
+#    påslagen, ingen annan arbetare, ingen med förmågan projekt, zeus_moln_hinder null), tre valbara modellfamiljer med
+#    färska skriva-kvitton (zeus_utredning_valj_modell väljer en annan familj), ägarens [PROJEKT]-uppdrag i kö i arbetsytan
+#    projekt (från godkännandet, created_at = mandatets godkand_at, två dygn gammalt), fyra aktiva projekt till med
+#    planhinder, avslutade projekt- och planeringsuppdrag, bygge.planera_auto true, projekt.uppdrag_per_dygn 1, öppna
+#    ärenden från andra vakter, och dispatcharnas cron-jobb. 364 installeras i en transaktion (efterkontrollen kör
+#    självtestet, som i driftens torrkörning) och ska ge 8/8. Mutationerna visar att grenarna som bara körs med driftens
+#    data är med: självtestets gamla "= any ((select ...))", köfixturen med molnet på, kön utan molnvillkoret och
+#    familjebytet utan uteslutna eller modell. Sedan ett riktigt svep (köärendet för ägarens uppdrag, en planering, en
+#    begärd molnkörning) och ett riktigt familjeärende vars orsak är borta: självtestet är fortfarande 8/8.
 # 8. Nattpasset (322): sviten är med och grön.
 # 9. Återställningen: en okänd källa stoppar den; sedan exakt före-lägets schema, källor och inställningar; en andra
 #    gång ändrar ingenting; 364 igen ger 8/8.
@@ -186,6 +197,7 @@ test "$(avtryck "$DB")" = "$FORE" || fel 'något ändrades trots stoppen'
 test "$(triggrar "$DB")" = "$FORE_T" || fel 'triggrarna ändrades trots stoppen'
 echo '364 OK: stopp vid okänd källa i fyllningen och 042:s vakt, ändrad ACL, en okänd ny funktion, en annan trigger med samma namn, ett okänt kommando i dispatcharnas cron-jobb, ett avstängt jobb, ett jobb som en annan roll äger (också komponentjobbet), två jobb med samma namn och ett saknat dispatchjobb (rollen ser alla jobb), innan något ändras'
 kopia "$DB" "${DB}_cron"
+kopia "$DB" "${DB}_lage"  # 7b: driftens läge läggs före installationen
 
 # ---------------------------------------------------------------- 4. torrkörningens mönster
 t=$( { printf 'begin;\n'; cat "$M364"
@@ -586,7 +598,7 @@ echo "364 OK: vyn ger samma tal som den gamla formen i de oförändrade kolumner
 mutera() {  # $1 namn, $2 SQL i en transaktion, $3 del som ska bli röd (1-8)
   m=$( { printf 'begin;\n%s\n' "$2"
          printf "select string_agg(case when ok then '1' else '0' end, '' order by n) from (select ok, row_number() over () n from public.$ST) x;\nrollback;\n"; } \
-       | $Q -At -d "$DB" 2>&1 | grep -E '^[01]{8}$' || true)
+       | $Q -At -d "${MDB:-$DB}" 2>&1 | grep -E '^[01]{8}$' || true)
   case "$m" in
     ????????) [ "$(printf '%s' "$m" | cut -c"$3")" = 0 ] || fel "mutationen '$1' fångades inte i del $3 ($m)" ;;
     *) fel "mutationen '$1' gav inget mönster" ;;
@@ -626,6 +638,161 @@ mutera 'svepet under nödstopp' "$(ers zeus_fordelare_svep_364\(\) "'''nodstopp'
 mutera 'vyn med 7 dygn' "$(vyers "'generate_series(0, 13)'" "'generate_series(0, 6)'")" 7
 mutera 'ärenden räknas som egna beslut' "$(vyers "'(s.vad <> ''arende''::text)'" "'true'")" 7
 mutera '364:s avbrutna räknas inte' "$(vyers "'%Avbrutet av arbetsfördelaren (364)%'" "'%Inte avbrutet%'")" 7
+
+# ---------------------------------------------------------------- 7b. driftens läge före installationen
+# Läget som det lästes i drift 2026-11-26 (bara antal, namn och statusar; inga riktiga data). Allt läggs före 364.
+fixtur_drift() { $Q -At -d "$1" <<'SQL'
+update agent_workers set enabled = false where name <> 'zeus-cloud';
+-- Ägarens projekt: godkännandet lägger mandatet och det första [PROJEKT]-uppdraget i samma transaktion (081).
+select set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}', false);
+select set_config('prov.svar', zeus_ide_skapa('Driftprov 364 firecrawl', jsonb_build_object(
+  'problem', 'Frisörer tappar bokningar.', 'malgrupp', 'Svenska frisörsalonger',
+  'efterfragan', jsonb_build_array(jsonb_build_object('belagg', 'Frågor i forum', 'kalla', 'forum', 'url', 'https://example.com/a')),
+  'konkurrenter', 'Två verktyg', 'intaktsmodell', 'Abonnemang', 'kostnad', 'Låg', 'risker', 'Få köpare',
+  'stoppvillkor', 'Ingen försäljning efter 300 kr'), null)::text, false);
+select set_config('request.jwt.claims', '', false);
+update agent_tasks set status = 'completed', result = 'KÖR (hög): rimligt.' where rad_id = (current_setting('prov.svar')::jsonb ->> 'rad_id')::uuid;
+select set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}', false);
+select set_config('prov.pid', (zeus_ide_godkann((current_setting('prov.svar')::jsonb ->> 'ide_id')::uuid,
+  (select x.sha from zeus_ide_bedomningar x where x.ide_id = (current_setting('prov.svar')::jsonb ->> 'ide_id')::uuid order by x.version desc limit 1),
+  60, 0, 0, array['publicera', 'organiskt'], null, 0) ->> 'project_id'), false);
+select set_config('request.jwt.claims', '', false);
+-- Två dygn gammalt, som i drift (073:s zeus_ide_guard stängs av i den kastbara kopian för att åldra mandatet).
+select set_config('prov.t', (now() - interval '2 days')::text, false);
+alter table zeus_projektmandat disable trigger zeus_ide_guard;
+update zeus_projektmandat set godkand_at = current_setting('prov.t')::timestamptz where project_id = current_setting('prov.pid')::uuid;
+alter table zeus_projektmandat enable trigger zeus_ide_guard;
+update agent_tasks set created_at = current_setting('prov.t')::timestamptz
+ where projekt_id = current_setting('prov.pid')::uuid and status = 'pending' and goal like '[TEXTLÄGE] [PROJEKT]%';
+update board_projects set phase = 'Validering' where id = current_setting('prov.pid')::uuid;
+-- Fler aktiva projekt (planeringen hindras), med avslutade projektuppdrag och planeringsuppdrag.
+insert into board_projects (name, thesis, status, phase, next_action, slug)
+select 'Driftprov 364 projekt ' || g, 'Prov 364: aktivt projekt som i drift.', 'aktiv', 'Validering', 'Prov 364.', 'driftprov-364-' || g
+  from generate_series(1, 4) g;
+select set_config('zeus.projekt_fn', '1', false);
+insert into agent_tasks (goal, workspace_id, source, budget_sek, projekt_id, projekt_typ, created_at)
+select '[TEXTLÄGE] [PROJEKT] Bygg vidare på projektet ' || b.slug, (select id from zeus_workspaces where slug = 'projekt'), 'projekt', 1, b.id, 'bygg',
+       now() - interval '5 days' from board_projects b where b.slug ~ '^driftprov-364-[0-9]$';
+select set_config('zeus.projekt_fn', '', false);
+insert into agent_tasks (goal, workspace_id, created_at)
+select '[TEXTLÄGE] [BYGGPLAN ' || b.id || '] Driftprov 364', (select id from zeus_workspaces where slug = 'zeus'), now() - interval '3 days'
+  from board_projects b where b.slug in ('driftprov-364-1', 'driftprov-364-2');
+-- Bara ägarens uppdrag ligger kvar i kö.
+select set_config('zeus.uppdrag_fn', '1', false);
+update agent_tasks set status = 'cancelled', completed_at = now()
+ where status = 'pending' and id not in (select t.id from agent_tasks t where t.projekt_id = current_setting('prov.pid')::uuid and t.goal like '[TEXTLÄGE] [PROJEKT]%');
+select set_config('zeus.uppdrag_fn', '', false);
+-- Öppna ärenden från andra vakter.
+select count(zeus_arende_oppna(jsonb_build_object('klass', 'arbete', 'kalla', k, 'signatur', 'driftprov364:' || k || ':' || g, 'ansvarig', a,
+         'rubrik', 'Driftprov 364', 'beskrivning', 'Driftprov 364: ett öppet ärende som i drift.')))
+  from (values ('halsa', 'claude'), ('merge_vakt', 'claude'), ('stoppvakt', 'zeus'), ('cockpit_arbetslage', 'zeus')) v(k, a), generate_series(1, 3) g;
+-- Tre valbara modellfamiljer med färska skriva-kvitton i arbetsytan zeus (353:s mönster).
+update zeus_workspaces set status = 'aktiv', vaxel_pa = true,
+       tillatna_leverantorer = array(select distinct x from unnest(tillatna_leverantorer || array['mistral', 'deepseek', 'anthropic']) x)
+ where slug = 'zeus';
+select set_config('zeus.secret_fn', '1', false);
+insert into zeus_secrets (grupp_id, workspace_id, kind, label, vault_secret_id, last4, status)
+select gen_random_uuid(), (select id from zeus_workspaces where slug = 'zeus'), p, 'driftprov 364', gen_random_uuid(), 'xxxx', 'fungerar'
+  from unnest(array['anthropic', 'mistral', 'deepseek']) p;
+select set_config('zeus.secret_fn', '', false);
+select set_config('zeus.modellbudget_prov', '1', false);
+do $f$
+declare
+  r record;
+  l uuid;
+  gv record;
+  wz uuid := (select id from zeus_workspaces where slug = 'zeus');
+begin
+  select version, sha256 into gv from zeus_styrkontrakt_aktiv();
+  for r in select * from (values ('anthropic', 'claude-sonnet-5-5'), ('mistral', 'mistral-small-2603'), ('deepseek', 'deepseek-flash')) f(p, m) loop
+    insert into zeus_vaxel_log (workspace_id, klass, provider, model, status, kostnad_sek, idempotency_key, exekverare,
+                                styrkontrakt_version, styrkontrakt_sha256)
+    values (wz, 'skriva', r.p, r.m, 'reserverad', 0.0001, gen_random_uuid()::text, 'driftprov364', gv.version, gv.sha256)
+    returning id into l;
+    update zeus_vaxel_log set status = 'klar', kostnad_sek = 0.0001, tokens_in = 40, tokens_out = 12 where id = l;
+  end loop;
+end $f$;
+select set_config('zeus.modellbudget_prov', '', false);
+-- Molnet på som i drift: exekverare.molnet och exekverare.via_vaxel, zeus-cloud påslagen, ingen annan arbetare påslagen,
+-- ingen med förmågan projekt, och den senaste molnkörningen är klar och ingen byggkörning.
+insert into agent_workers (name, enabled) select 'zeus-cloud', true where not exists (select 1 from agent_workers where name = 'zeus-cloud');
+update agent_workers set enabled = true, capabilities = array['board', 'nudge', 'cloud', 'github_context', 'modellanslutning_aterprov', 'ide_underlag']
+ where name = 'zeus-cloud';
+insert into agent_workers (name, enabled, capabilities) values ('driftprov-364-dator', false, array['board', 'nudge', 'ide_underlag', 'bygge', 'auto_update']);
+set session_replication_role = replica;
+insert into zeus_moln_korningar (task_id, forsok, status, begard_at, startad_at, klar_at, kostnad_sek)
+select t.id, 1, 'klar', now() - interval '3 hours', now() - interval '3 hours', now() - interval '170 minutes', 1
+  from agent_tasks t where t.goal like '[TEXTLÄGE] [BYGGPLAN %] Driftprov 364' order by t.id limit 1;
+set session_replication_role = origin;
+update zeus_installningar set varde = 'true' where nyckel in ('exekverare.molnet', 'exekverare.via_vaxel', 'bygge.planera_auto', 'bygge.molnet');
+update zeus_installningar set varde = '1' where nyckel = 'projekt.uppdrag_per_dygn';
+update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
+select 'lage|' || coalesce(zeus_moln_hinder(), 'null')
+       || '|' || (select string_agg(w.slug || ':' || x.n, ',' order by w.slug) from (select workspace_id, count(*) n from agent_tasks where status = 'pending' group by 1) x
+                    join zeus_workspaces w on w.id = x.workspace_id)
+       || '|' || (select count(*) from agent_tasks t join zeus_projektmandat m on m.project_id = t.projekt_id and m.godkand_at = t.created_at
+                   where t.status = 'pending' and t.created_at < now() - interval '47 hours')
+       || '|' || (select count(*) from board_projects b where b.name like 'Driftprov 364%' and b.status = 'aktiv' and zeus_nasta_plan_hinder(b.id) is not null)
+       || '|' || (select count(*) from board_projects b where b.name like 'Driftprov 364%' and b.status = 'aktiv' and zeus_nasta_plan_hinder(b.id) is null)
+       || '|' || (select count(*) from agent_workers w where w.enabled and (w.name <> 'zeus-cloud' or 'projekt' = any(coalesce(w.capabilities, '{}'))))
+       || '|' || (select count(*) from zeus_arende where status = 'oppen' and signatur like 'driftprov364:%')
+       || '|' || (select count(*) from zeus_moln_korningar where status in ('begard', 'startad'))
+       || '|' || (select string_agg(nyckel || '=' || (varde #>> '{}'), ',' order by nyckel) from zeus_installningar
+                   where nyckel in ('bygge.planera_auto', 'exekverare.molnet', 'exekverare.via_vaxel', 'projekt.uppdrag_per_dygn'));
+-- En annan familj än självtestets fixturfamilj är valbar (det som i drift tog självtestet in i grenen med "= any").
+select 'familj|' || coalesce(zeus_utredning_valj_modell('{"leverantorer": ["sjalvtest364a"], "modeller": ["sjalvtest364a/modell-a"]}'::jsonb) ->> 'leverantor', 'ingen');
+SQL
+}
+LAGE="${DB}_lage"
+$Q -d "$LAGE" >/dev/null <<SQL
+$(cronstubbe "('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch()', 'postgres', true), ('zeus-projekt-komponenter', '15 12 * * 3', 'select zeus_projekt_komponent_dispatch()', 'postgres', true), ('zeus-parallelbygge-fyll', '* * * * *', 'select zeus_parallelbygge_fyll()', 'postgres', true)")
+SQL
+test "$($Q -At -d "$LAGE" -c "select to_regprocedure('$ST') is null")" = t || fel 'driftens läge: 364 är redan installerad i kopian'
+r=$(fixtur_drift "$LAGE")
+test "$(printf '%s\n' "$r" | grep '^lage|')" = 'lage|null|projekt:1|1|4|1|0|12|0|bygge.planera_auto=true,exekverare.molnet=true,exekverare.via_vaxel=true,projekt.uppdrag_per_dygn=1' \
+  || fel "driftens läge byggdes inte: $(printf '%s\n' "$r" | grep '^lage|')"
+case "$(printf '%s\n' "$r" | grep '^familj|')" in 'familj|anthropic'|'familj|mistral'|'familj|deepseek') ;; *) fel "driftens läge: ingen annan modellfamilj är valbar: $(printf '%s\n' "$r" | grep '^familj|')" ;; esac
+# Installationen i en transaktion: efterkontrollen kör självtestet mot läget och stoppar allt om det inte är 8/8.
+inst "$LAGE" "$M364" '364 gick inte att installera i driftens läge (självtestet ska vara 8/8 också med driftens data)'
+r=$(monster "$LAGE"); test "$r" = 11111111 || fel "självtestet i driftens läge: $r $($Q -At -d "$LAGE" -c "select string_agg(detalj, ' | ') from $ST where not ok")"
+test "$($Q -At -d "$LAGE" -c "select count(*) from zeus_moln_korningar where status in ('begard', 'startad')")" = 0 || fel 'självtestet lämnade en begärd molnkörning'
+test "$(jobb "$LAGE")" = '3=zeus-parallelbygge-fyll=* * * * *=select zeus_parallelbygge_fyll()=postgres=true | 1=zeus-projekt-dispatch=15 7 * * *=select zeus_projekt_dispatch() where zeus_projekt_exekverare_finns_364()=postgres=true | 2=zeus-projekt-komponenter=15 12 * * 3=select zeus_projekt_komponent_dispatch() where zeus_projekt_exekverare_finns_364()=postgres=true' \
+  || fel "dispatcharnas cron-jobb i driftens läge: $(jobb "$LAGE")"
+echo "364 OK: driftens läge före installationen (molnet på, valbara modellfamiljer, ägarens uppdrag i kö, aktiva projekt med planhinder, öppna ärenden, cron-jobben): 364 installeras och självtestet är 8/8"
+# Grenarna som bara körs med driftens data: felen från torrkörningen 2026-11-26 och driftfunktionernas motsvarigheter.
+MDB="$LAGE"
+mutera 'driftens läge: självtestets gamla = any ((select ...))' "$(ers "$ST" "'not exists (select 1 from zeus_utredning u where u.id = uid and ''sjalvtest364a'' = any (u.uteslutna))'" "'not (''sjalvtest364a'' = any ((select uteslutna from zeus_utredning where id = uid)))'")" 5
+mutera 'driftens läge: köfixturen med molnet på' "$(ers "$ST" "'update zeus_installningar set varde = ''false'' where nyckel = ''exekverare.molnet'';'" "'null;'")" 6
+mutera 'driftens läge: kön utan molnvillkoret' "$(ers zeus_fordelare_ko_364\(\) "'and not exists (select 1 from zeus_moln_korningar m where m.task_id = x.id and m.status in (''begard'', ''startad''))'" "''")" 6
+mutera 'driftens läge: familjebytet utan uteslutna' "$(ers zeus_uppdrag_familj_364\(\) "'uteslutna || array[u.leverantor]'" "'uteslutna'")" 5
+mutera 'driftens läge: familjebytet skriver inte modellen' "$(ers zeus_uppdrag_familj_364\(\) "'modell = v_val ->> ''modell'','" "''")" 5
+mutera 'driftens läge: familjebytet byter varje gång' "$(ers zeus_uppdrag_familj_364\(\) "'    if v_byten = 0 then'" "'    if true then'")" 5
+MDB=""
+# Ett riktigt svep i läget: ägarens uppdrag avbryts inte och blir ett köärende hos claude, det planeringsbara projektet får
+# ett planeringsuppdrag (som molnet begär en körning för), och ett riktigt familjeärende vars uppdrag har lämnat felkön
+# stängs. Självtestet räknar bara sina egna rader och är 8/8 både före och efter.
+r=$($Q -At -d "$LAGE" <<'SQL'
+select zeus_arende_oppna(jsonb_build_object('klass', 'arbete', 'kalla', 'fordelare', 'ansvarig', 'claude',
+  'signatur', 'fordelare364:familj:' || t.id, 'task_id', t.id, 'rubrik', 'Driftprov 364', 'beskrivning', 'Driftprov 364: ett familjeärende vars uppdrag har lämnat felkön.'))
+  from agent_tasks t where t.goal like '[TEXTLÄGE] [BYGGPLAN %] Driftprov 364' order by t.id limit 1;
+select 'fore|' || string_agg(case when ok then '1' else '0' end, '' order by n) from (select ok, row_number() over () n from zeus_selftest_arbetsfordelare_364()) x;
+select zeus_parallelbygge_fyll();
+select 'svep|' || (select resultat::text from zeus_fordelare_logg order by id desc limit 1)
+       || '|' || (select t.status from agent_tasks t join zeus_projektmandat m on m.project_id = t.projekt_id and m.godkand_at = t.created_at where t.goal like '[TEXTLÄGE] [PROJEKT]%')
+       || '|' || (select string_agg(a.ansvarig || '/' || a.status || '/' || (a.beskrivning like '%Orsak: ingen exekverare kan ta arbetsytan projekt%'), ',') from zeus_arende a
+                   where a.kalla = 'fordelare' and a.signatur like 'fordelare364:ko:%')
+       || '|' || (select string_agg(a.status, ',') from zeus_arende a where a.kalla = 'fordelare' and a.signatur like 'fordelare364:familj:%')
+       || '|' || (select count(*) from zeus_arende a where a.kalla = 'fordelare' and a.signatur like 'fordelare364:projekt:%')
+       || '|' || (select count(*) from zeus_moln_korningar where status in ('begard', 'startad'));
+select 'efter|' || string_agg(case when ok then '1' else '0' end, '' order by n) from (select ok, row_number() over () n from zeus_selftest_arbetsfordelare_364()) x;
+SQL
+)
+test "$(printf '%s\n' "$r" | grep '^fore|')" = 'fore|11111111' || fel "självtestet med ett riktigt familjeärende att stänga: $(printf '%s\n' "$r" | grep '^fore|')"
+test "$(printf '%s\n' "$r" | grep '^svep|')" = 'svep|{"ko": {"nya": 1, "losta": 0, "vantar": 0, "uppdaterade": 0}, "stangda": 1, "planerade": 1, "projekt_avbrutna": 0}|pending|claude/oppen/true|lost|0|1' \
+  || fel "svepet i driftens läge: $(printf '%s\n' "$r" | grep '^svep|')"
+test "$(printf '%s\n' "$r" | grep '^efter|')" = 'efter|11111111' || fel "självtestet efter ett riktigt svep (öppet köärende, en begärd molnkörning): $(printf '%s\n' "$r" | grep '^efter|') $($Q -At -d "$LAGE" -c "select string_agg(detalj, ' | ') from $ST where not ok")"
+slang "$LAGE"
+echo '364 OK: i driftens läge fångas självtestets gamla "= any ((select ...))", köfixturen med molnet på, kön utan molnvillkoret och familjebytet utan uteslutna, utan modell och med byte varje gång; ett riktigt svep avbryter inte ägarens uppdrag (köärende hos claude), planerar ett projekt och stänger ett familjeärende vars orsak är borta, och självtestet är 8/8 före och efter'
 
 # ---------------------------------------------------------------- 8. nattpasset (322): sviten är med och grön
 if [ "$($Q -At -d "$DB" -c "select to_regprocedure('zeus_natt.command()') is not null")" = t ]; then
