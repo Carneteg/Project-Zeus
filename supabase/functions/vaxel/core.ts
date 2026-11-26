@@ -592,10 +592,11 @@ export function contentText(content: unknown): string {
   return parts.join("\n");
 }
 
-/** Tolka första fenced ```json```-blocket. Ett ```python-block (eller ``` utan språk) före det räknas inte.
+/** Tolka första fenced ```json```-blocket. Omärkt ``` … ``` eller ```python räknas som saknat
+ *  JSON-block (striktare medvetet: strukturerade klasser kräver språk-taggen `json`).
  *  Objekt eller array krävs. Felsträngarna är fasta och får inte innehålla svarstext. */
 export function extractJsonBlock(text: string): { ok: true; value: unknown } | { ok: false; fel: string } {
-  const m = text.match(/```json\s*([\s\S]*?)```/i);
+  const m = text.match(/```json\b\s*([\s\S]*?)```/i);
   if (!m) return { ok: false, fel: "saknar JSON-block" };
   try {
     const v = JSON.parse(m[1].trim());
@@ -610,9 +611,14 @@ export function extractJsonBlock(text: string): { ok: true; value: unknown } | {
  *  Auto där skulle räkna ett giltigt prosa-svar som fel, kosta upp till två försök och spärras en timme (353). */
 const JSON_AUTO_AV = new Set(["las-stor", "sammanfatta", "granska"]);
 
-/** Smal auto: ```json som instruktion, inte ett inbäddat exempel som börjar med { eller [. */
+/** Smal auto: prompten ber om ett ```json-svar.
+ *  Inbäddade exempel (```json följt av { eller [ … ```) räknas bort först, så en
+ *  instruktion som bara visar ett exempel direkt efter/kring ett json-block inte tänder auto.
+ *  Ordgräns efter `json` så ```jsonc inte träffar. Kvarvarande ```json\b är instruktion
+ *  (t.ex. «mellan ```json och ```»). */
 export function promptBerOmJsonBlock(text: string): boolean {
-  return /```json(?!\s*[{\[])/i.test(text);
+  const utanExempel = text.replace(/```json\b\s*[{\[][\s\S]*?```/gi, "");
+  return /```json\b/i.test(utanExempel);
 }
 
 /** Prompttext (system + messages) utan att mutera anropet. */

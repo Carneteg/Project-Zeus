@@ -1280,7 +1280,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1076 rematch efter main 5a5693b1 (#1087). M1–M3 rättade. Tobias mergar: supabase/functions/ står i mergevaktens C_MAPPAR. Cursor mergar inte. Publicering kräver Tobias; ingen klient skickar kraver_json_block före den.",
+      "lage": "PR #1076 L-a/L-b/L-c efter Claude GODKÄNN EFTER RÄTTNING på 179d660e (Exact VOID). Kostnadsprov + striktare auto. Exact omkörning. Tobias mergar (C-lista functions); Cursor mergar inte; separat publiceringsja.",
       "gren": "cursor/vaxel-strukturerat-svar-e4c9",
       "pr": 1076,
       "status": "pågår",

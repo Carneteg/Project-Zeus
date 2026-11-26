@@ -96,6 +96,35 @@ Deno.test("anropKraverJsonBlock: inbäddat exempel är inte auto", async () => {
   assert(!anropKraverJsonBlock(med));
 });
 
+Deno.test("anropKraverJsonBlock: instruktion efter json-exempel tänder inte auto", async () => {
+  const ok = await basAnrop() as unknown as VaxelRequest;
+  const med = {
+    ...ok,
+    klass: "skriva",
+    request: {
+      ...ok.request,
+      messages: [{
+        role: "user",
+        content: "Format:\n```json\n{\"steg\":[]}\n```\nFölj exemplet ovan och svara i samma form.",
+      }],
+    },
+  };
+  assert(!anropKraverJsonBlock(med), "exempel + prosa-instruktion utan nytt ```json-staket");
+});
+
+Deno.test("anropKraverJsonBlock: ```jsonc är inte auto", async () => {
+  const ok = await basAnrop() as unknown as VaxelRequest;
+  const med = {
+    ...ok,
+    klass: "skriva",
+    request: {
+      ...ok.request,
+      messages: [{ role: "user", content: "Se ```jsonc\n{ \"a\": 1 }\n``` i källan." }],
+    },
+  };
+  assert(!anropKraverJsonBlock(med));
+});
+
 Deno.test("anropKraverJsonBlock: dokumentklasser slår inte på auto", async () => {
   const ok = await basAnrop() as unknown as VaxelRequest;
   for (const klass of ["las-stor", "sammanfatta", "granska"]) {
@@ -188,5 +217,27 @@ Deno.test("struktureratSvarBeslut: utan krav ingen felväg", () => {
   assertEquals(
     struktureratSvarBeslut({ kraver: false, text: "nej", lasStor: false, kontrollprov: false }),
     { krav: false },
+  );
+});
+
+/** L-a (pengar): ogiltigt strukturerat svar måste bokföra verklig kostnad, inte 0.
+ *  Mutation kostnad_sek: cost → 0 i index.ts-felvägen ska göra detta prov rött. */
+Deno.test("index.ts: ogiltigt strukturerat svar bokför kostnad_sek: cost", async () => {
+  const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
+  const start = src.indexOf("const formBeslut = struktureratSvarBeslut");
+  assert(start >= 0, "struktureratSvarBeslut-anrop saknas");
+  const felIf = src.indexOf("if (formBeslut.krav && !formBeslut.ok)", start);
+  assert(felIf > start, "felgren saknas");
+  const finishAt = src.indexOf("await finish(anropId,", felIf);
+  assert(finishAt > felIf && finishAt < felIf + 500, "finish i felgren saknas");
+  const finishEnd = src.indexOf("});", finishAt);
+  const finishBlock = src.slice(finishAt, finishEnd + 3);
+  assert(
+    /kostnad_sek:\s*cost\b/.test(finishBlock),
+    "felvägen måste skicka kostnad_sek: cost (verklig kostnad för det underkända svaret)",
+  );
+  assert(
+    !/kostnad_sek:\s*0\b/.test(finishBlock),
+    "felvägen får inte nollställa kostnad_sek (353-spärren och bokföringen kräver verklig kostnad)",
   );
 });

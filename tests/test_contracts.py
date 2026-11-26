@@ -638,9 +638,16 @@ class Vaxeln(unittest.TestCase):
         block = index[start:orsak]
         self.assertIn("status: formBeslut.status", block)
         self.assertNotRegex(block, r'status:\s*"(fel|klar)"')
+        # L-a (pengar): underkänt strukturerat svar bokför verklig kostnad, inte 0.
+        self.assertRegex(block, r"kostnad_sek:\s*cost\b")
+        self.assertNotRegex(block, r"kostnad_sek:\s*0\b")
+        self.assertIn("kostnad_sek: cost", prov)
         efter = index[orsak:index.index('status: "klar"', orsak)]
         self.assertIn('formBeslut.nasta === "avbryt"', efter)
         self.assertIn("\n          continue;\n", efter)
+        # L-c: auto tar bort inbäddade exempel innan kvarvarande ```json\b söks.
+        self.assertIn("utanExempel", core)
+        self.assertIn("instruktion efter json-exempel tänder inte auto", prov)
 
     def test_las_familjer_schema_array_only_and_hoppade_once(self):
         """Planlås (#1059): schema avvisar null; filtrerade rutter får orsak en gång via assessment."""
