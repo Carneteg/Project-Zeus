@@ -11,6 +11,13 @@
     "kalla": "Tobias svar i planeringsdialogen i Claude Code 2026-11-11 på frågan hur ändringar ska godkännas. Alternativets hela text: \"Ditt beslut från 5 november gäller fullt ut: allt som inte står på listan över sådant som alltid kräver dig införs utan fråga, även efter den här planen.\" Gäller bara lågrisk (BK-A) enligt docs/zeus/ROLLER.md och docs/zeus/DRIFT.md: byggaren för då in posten under migrationer. C-listan, destruktiv SQL och kritisk kvalitetsrisk kräver Tobias eget ja per migration, som förut."
   },
   "migrationer": {
+    "365": {
+      "datum": "2026-11-26",
+      "citat": "ja 365 432770c2",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-26 cirka 19:45 CET, i frågeformuläret: \"ja 365 432770c2 (Rekommenderas)\" och \"365 du mergar (Rekommenderas)\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-26: rökprovets inlämning binder PR och SHA). Svar på Claudes fråga om drift-ja för 365 efter GODKÄNN från fristående Opus-granskning på exakt edd972ef. Avgränsat till SQL 365 med nedanstående SHA256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "432770c2f599e83d228643a661aa70dee53364e2c53e0703521f8ede25160022",
+      "rollback_sha256": "3edea37a4e656642ef121e2ffecdd6f0777b65382a9d4ddd8ee3a5c87b5e79ff"
+    },
     "364": {
       "datum": "2026-11-26",
       "citat": "ja 364 048e04d5",
