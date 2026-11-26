@@ -392,8 +392,15 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
             mot = str(inp.get('motivering') or '').strip()
             if type(inp.get('godkand')) is not bool or len(mot) < 10:
                 continue
+            kriteriesvar = inp.get('kriterier')
+            if familjer and (not isinstance(inp.get('motivering'), str) or not isinstance(kriteriesvar, list)
+                             or any(not isinstance(u, dict) or type(u.get('nr')) is not int
+                                    or type(u.get('uppfyllt')) is not bool or not isinstance(u.get('motivering'), str)
+                                    for u in kriteriesvar)
+                             or sorted(u['nr'] for u in kriteriesvar) != sorted(int(k['nr']) for k in kriterier)):
+                continue
             givna = {}
-            for u in inp.get('kriterier') or []:
+            for u in kriteriesvar if isinstance(kriteriesvar, (list, tuple)) else []:
                 if isinstance(u, dict) and type(u.get('uppfyllt')) is bool:
                     try:
                         givna[int(u.get('nr'))] = {'nr': int(u.get('nr')), 'uppfyllt': u['uppfyllt'],

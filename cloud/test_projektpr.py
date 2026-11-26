@@ -124,7 +124,8 @@ class Flodet(unittest.TestCase):
             run_id=123, **kw):
         db = db or FakeDb()
         granskare = FakeVaxel(granskning or [[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',
-                                               'input': {'godkand': True, 'motivering': 'Ordern är uppfylld och CI är grön.'}}]])
+                                               'input': {'godkand': True, 'motivering': 'Ordern är uppfylld och CI är grön.',
+                                                         'kriterier': []}}]])
         granskare.modeller = {granskarens_modell}
         byggare = FakeVaxel(svar)
         fabrik = {'koda-liten': byggare, 'granska': granskare}
@@ -211,6 +212,19 @@ class Flodet(unittest.TestCase):
         self.assertEqual(res['verifieringsarbete'], 'reservgranskare_saknas')
         self.assertIn('hela ändringen', res['motivering'])
         self.assertEqual(reviewer.anrop, [])
+        self.assertNotIn('zeus_byggorder_granskad', db.namn())
+        self.assertFalse(any(method == 'PUT' and path.endswith('/merge') for method, path, _ in gh.anrop))
+
+    def test_reservgranskarens_ofullstandiga_utlatande_ar_ett_tekniskt_hinder(self):
+        gh = FakeGitHub()
+        kontext = {**FakeDb().kontext, 'kriterier': [{'nr': 1, 'text': 'Sidan går att läsa.'}]}
+        res, db, reviewer = self.kor([
+            [tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
+            [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]], gh,
+            db=FakeDb(kontext), granskare=None, familjer=lambda: ['openai'], granskarens_modell='openai/reviewer')
+        self.assertEqual(res['verifieringsarbete'], 'reservgranskare_saknas')
+        self.assertIn('giltigt utlåtande', res['motivering'])
+        self.assertIn('zeus_byggorder_granskningshinder', db.namn())
         self.assertNotIn('zeus_byggorder_granskad', db.namn())
         self.assertFalse(any(method == 'PUT' and path.endswith('/merge') for method, path, _ in gh.anrop))
 
