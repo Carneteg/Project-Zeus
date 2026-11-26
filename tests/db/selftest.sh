@@ -443,12 +443,12 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # efterfrågebevis) ersätter två vyer, två funktioner och fyra självtester och ändrar rader; den prövas sist, på en egen
   # driftlik bas i driftens ordning (tests/db/fasgrind_357.sh).
   if [ "$(basename "$f")" = "357_fasgrind_agaren_avgor.sql" ]; then m357="$f"; continue; fi
-  # 359 kräver 333 och 338 och provas tillsammans med dem i l_stadning_333.sh.
-  if [ "$(basename "$f")" = "359_byggplan_jsonblock.sql" ]; then m359="$f"; continue; fi
   # 358 (zeus_drift_dygn billig: samma rader, dagarna ur en konstant generate_series och zeus_vaxel_log läst en gång) ersätter
   # 218:s vy och lägger ett självtest; den prövas sist, på en egen driftlik bas i driftens ordning med driftlika data och rader
   # på gränserna (tests/db/drift_dygn_358.sh).
   if [ "$(basename "$f")" = "358_drift_dygn_billig.sql" ]; then m358="$f"; continue; fi
+  # 359 kräver 333 och 338 och provas tillsammans med dem i l_stadning_333.sh.
+  if [ "$(basename "$f")" = "359_byggplan_jsonblock.sql" ]; then m359="$f"; continue; fi
   # 364 (arbetsfördelaren och självständighetsmåttet) ersätter 212:s fyllning, ändrar 081:s cron-kommando och kräver
   # 339-357 som i drift; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/arbetsfordelare_364.sh).
   if [ "$(basename "$f")" = "364_arbetsfordelare.sql" ]; then m364="$f"; continue; fi

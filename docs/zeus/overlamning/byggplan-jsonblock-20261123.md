@@ -8,3 +8,5 @@
 - Hinder – drift-ja och verkligt efterprov återstår.
 
 - 2026-11-26: Synkad med main på `2ff1368e`. Kommandobryggan ombyggd och lokala prov passerade. Ny granskning och CI gäller den pushade versionen.
+
+- CI fångade att 358 och 359 listades i olika ordning i självtestets två startvägar. Listorna matchar nu. SQL och återställning för 359 är oförändrade.
