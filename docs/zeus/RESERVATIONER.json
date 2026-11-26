@@ -217,6 +217,14 @@
       "status": "reserverad"
     },
     {
+      "nummer": 356,
+      "agare": "claude",
+      "gren": "claude/plan-omforsok-356",
+      "pr": 1049,
+      "syfte": "Projektmotorn steg 1 (Tobias 2026-11-24: \"zeus måste ta kommandot här\", \"Ja motor\"): ett planeringsuppdrag vars förslag nekas efter ett modellsvar blir failed med orsaken, räknas inte mot dygnsspärren och får ett nytt försök i timplaneringen bara med en annan modellfamilj som har ett godtaget planförslag (högst 3 per dygn); annars ett ärende hos claude, aldrig tystnad. Ersätter zeus_nasta_plan_hinder (343), zeus_nasta_plan_lagg och zeus_byggplan_planera (230) och källvakten i 343:s självtest. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "oppen"
+    },
+    {
       "nummer": 357,
       "agare": "claude",
       "gren": "claude/fasgrind-agaren-357",
@@ -1265,7 +1273,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1076 rematch efter #1071/#1074. Exact+CI. Claude mergar; separat publiceringsja. Cursor mergar inte.",
+      "lage": "PR #1076 rematch efter main 04469b76 (#1098/#1101/#1049). Prior Exact+CI VOID. Exact+CI. Claude mergar; separat publiceringsja. Cursor mergar inte.",
       "gren": "cursor/vaxel-strukturerat-svar-e4c9",
       "pr": 1076,
       "status": "pågår",

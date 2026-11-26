@@ -60,7 +60,9 @@ def senaste(namn):
 class Migration355(unittest.TestCase):
     def test_de_senaste_definitionerna(self):
         self.assertEqual(senaste("enforce_active_project_cap"), ["025_board_os_governance.sql", "028_board_revenue_ladder.sql", "044_boardos_installningar.sql", MIG_NAMN])
-        self.assertEqual(senaste("zeus_selftest_rokprov_343"), ["343_rokprov_natt.sql", MIG_NAMN])
+        # 356 ersätter 343:s självtest igen från 355:s källa, med bara hindrets och stoppvaktens md5 i källvakten
+        # (tests/test_migration_356.py).
+        self.assertEqual(senaste("zeus_selftest_rokprov_343"), ["343_rokprov_natt.sql", MIG_NAMN, "356_plan_omforsok.sql"])
         # Taket självt (platserna och formeln) ändras inte.
         for namn in ("board_slot_cap", "zeus_boardos_tal", "zeus_halsa_regel_rokprov"):
             self.assertNotIn(MIG_NAMN, senaste(namn), namn)
