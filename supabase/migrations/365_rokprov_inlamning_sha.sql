@@ -49,7 +49,9 @@
 --          har städat. Hindret stänger därför båda vägarna i samma transaktion, utan att röra 339:s funktioner: en
 --          väntande stopp339-fråga för delen blir inaktuell (med hindret i resultatet, som 339 själv gör när en fråga
 --          inte längre gäller), och ett befintligt 339-ärende av typen hinder för ordern får typen tekniskt_fel (den
---          tidigare typen sparas i underlaget). Efter det ger zeus_stopp_hantera_339 "redan hanterat".
+--          tidigare typen sparas i underlaget, och beskrivningen och nästa åtgärd skrivs om så att ärendet säger vad
+--          som gäller nu). Efter det ger zeus_stopp_hantera_339 "redan hanterat". Bara orderns eget ärende och bara
+--          typen hinder ändras; en besvarad fråga i bunten, andra delars frågor och andra ordrars ärenden rörs inte.
 --        - Går hindret självt inte igenom (ett av ärendena går inte att öppna, eller något annat fel i anropet) rullas
 --          hela anropet tillbaka och ordern står kvar i granskas. Det läget är INTE fritt från betalda följder: molnet
 --          får ett fel och ger runtime_fel, uppdraget avslutas som failed med ett okänt fel ("Oväntat fel i
@@ -193,11 +195,11 @@ begin
   end loop;
   for r in select * from (values
       ('public.zeus_byggorder_inlamnad(uuid,numeric,integer,text)', 'f37084478774a6481c58af242cbe2476'),
-      ('public.zeus_byggorder_granskningshinder(uuid,text,text)', 'c8eabf3ec601008bf82f3dd90df75b48'),
+      ('public.zeus_byggorder_granskningshinder(uuid,text,text)', '4c9fdd52df49b1c17513b9eed79828bb'),
       ('public.zeus_granskningshinder_365(uuid)', '248515bf83e1513d371171a6ef8de58e'),
       ('public.zeus_forsok_granskningshinder_365()', '9a10e16b6a5a4919d34025c7a8687992'),
       ('public.zeus_felko_granskningshinder_365()', '28f249ebee21f2b6ecfeafd40c759760'),
-      ('public.zeus_selftest_rokprov_inlamning_365()', '7eb38b4f1a75fbced4c6a63e10455ebc')) x(fn, efter) loop
+      ('public.zeus_selftest_rokprov_inlamning_365()', 'a4ff07ceb06ca5fd27be578d02bf9201')) x(fn, efter) loop
     if to_regprocedure(r.fn) is not null and md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.efter then
       raise exception '365: % finns redan med en annan källa. Ingenting ändrat.', r.fn;
     end if;
@@ -359,10 +361,17 @@ begin
                          || 'hand när granskningen fungerar.', 2000)
    where bunt = zeus_stopp_bunt_339(o.plan_id, o.del_nr) and status = 'vantar';
   get diagnostics v_fragor = row_count;
+  -- Bara orderns eget ärende (v_stopp) och bara typen hinder: ett ärende om ägarens ja eller ett tekniskt fel står som
+  -- det är (339 läser bara typen hinder). Texten följer med typen, så ärendet inte fortsätter beskriva det gamla hindret.
   update zeus_arende
      set underlag = underlag || jsonb_build_object('typ', 'tekniskt_fel', 'typ_fore_365', underlag ->> 'typ', 'granskningshinder_365', v_arende),
+         beskrivning = left(beskrivning || E'\n' || 'Granskningshinder (365): ordern hämtades igen och ingen granskare kunde pröva PR #'
+                            || coalesce(o.pr_nummer::text, '?') || ' (SHA ' || left(p_head, 12) || '). Det tidigare tillfälliga hindret gäller '
+                            || 'inte längre; Zeus gör inget försök med en annan modellfamilj. Codex utreder hindret (ärende ' || v_arende || ').', 4000),
+         nasta_atgard = 'Claude: lägg om delen för hand när granskningen fungerar (ärendet hos Codex, kalla granskningshinder). '
+                        || 'Zeus gör inget eget försök med delen och frågar inte ägaren (365).',
          uppdaterad_at = now()
-   where id = v_stopp and kalla = 'stoppad_del' and underlag ->> 'typ' is distinct from 'tekniskt_fel';
+   where id = v_stopp and kalla = 'stoppad_del' and underlag ->> 'typ' = 'hinder';
   -- Rökprovets öppna natt för planen avslutas med hindret i stället för att vänta till sluttiden.
   update zeus_rokprov
      set avslut = 'hinder', avslutad_at = now(),
@@ -1096,8 +1105,10 @@ begin
       elsif fel[8] is null and (fo.resultat is distinct from 'fel' or fo.felsignatur is not distinct from 'system_ci' or fo.felsignatur_fore is not null) then
         fel[8] := 'det äkta felet efter ett löst hinder märktes om: ' || coalesce(fo.resultat, '-') || ' ' || coalesce(fo.felsignatur, '-');
       end if;
+      -- Utfallet börjar som hindrets men är inte hindrets: bara det exakta prefixet "Granskningshinder (365): " räknas.
       perform set_config('zeus.byggorder_fn', '1', true);
-      update zeus_byggorder set status = 'stoppad', utfall = 'Ägaren avfärdade orderns uppdrag.', uppdaterad_at = now() where id = o1;
+      update zeus_byggorder set status = 'stoppad', utfall = 'Granskningshinder lämnat utan åtgärd; ägaren avfärdade orderns uppdrag.',
+             uppdaterad_at = now() where id = o1;
       perform set_config('zeus.byggorder_fn', '', true);
       perform set_config('request.jwt.claims', tjanst, true);
       perform zeus_forsok_logga(t2, jsonb_build_object('resultat', 'stoppad', 'leverantor', bl, 'modell', bm,
@@ -1142,12 +1153,12 @@ begin
   for r in select * from (values
       ('public.zeus_byggorder_inlamnad(uuid,numeric)', 'c50088dfa5c6fd089043f77869633fc0', '{postgres=X/postgres,service_role=X/postgres}'),
       ('public.zeus_byggorder_inlamnad(uuid,numeric,integer,text)', 'f37084478774a6481c58af242cbe2476', '{postgres=X/postgres,service_role=X/postgres}'),
-      ('public.zeus_byggorder_granskningshinder(uuid,text,text)', 'c8eabf3ec601008bf82f3dd90df75b48', '{postgres=X/postgres,service_role=X/postgres}'),
+      ('public.zeus_byggorder_granskningshinder(uuid,text,text)', '4c9fdd52df49b1c17513b9eed79828bb', '{postgres=X/postgres,service_role=X/postgres}'),
       ('public.zeus_granskningshinder_365(uuid)', '248515bf83e1513d371171a6ef8de58e', '{postgres=X/postgres}'),
       ('public.zeus_forsok_granskningshinder_365()', '9a10e16b6a5a4919d34025c7a8687992', '{postgres=X/postgres}'),
       ('public.zeus_felko_granskningshinder_365()', '28f249ebee21f2b6ecfeafd40c759760', '{postgres=X/postgres}'),
       ('public.zeus_stopp_arende_339(uuid,text,text)', '9eeb427302cc39b3a81d453056285799', '{postgres=X/postgres}'),
-      ('public.zeus_selftest_rokprov_inlamning_365()', '7eb38b4f1a75fbced4c6a63e10455ebc', '{postgres=X/postgres}')) x(fn, efter, acl) loop
+      ('public.zeus_selftest_rokprov_inlamning_365()', 'a4ff07ceb06ca5fd27be578d02bf9201', '{postgres=X/postgres}')) x(fn, efter, acl) loop
     if not exists (select 1 from pg_proc p where p.oid = to_regprocedure(r.fn)
                      and md5(pg_get_functiondef(p.oid)) = r.efter and p.prosecdef
                      and pg_get_userbyid(p.proowner) = 'postgres' and p.proacl::text = r.acl

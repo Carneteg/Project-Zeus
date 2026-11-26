@@ -48,11 +48,11 @@ KALLOR = {"zeus_byggorder_inlamnad(uuid,numeric)": "c50088dfa5c6fd089043f7786963
           "zeus_request_role()": "4d2dcb5228d8caa4dfe88777e03a882f",
           "zeus_stopp_arende_339(uuid,text,text)": "9eeb427302cc39b3a81d453056285799"}
 NYA = {"zeus_byggorder_inlamnad(uuid,numeric,integer,text)": "f37084478774a6481c58af242cbe2476",
-       "zeus_byggorder_granskningshinder(uuid,text,text)": "c8eabf3ec601008bf82f3dd90df75b48",
+       "zeus_byggorder_granskningshinder(uuid,text,text)": "4c9fdd52df49b1c17513b9eed79828bb",
        "zeus_granskningshinder_365(uuid)": "248515bf83e1513d371171a6ef8de58e",
        "zeus_forsok_granskningshinder_365()": "9a10e16b6a5a4919d34025c7a8687992",
        "zeus_felko_granskningshinder_365()": "28f249ebee21f2b6ecfeafd40c759760",
-       "zeus_selftest_rokprov_inlamning_365()": "7eb38b4f1a75fbced4c6a63e10455ebc"}
+       "zeus_selftest_rokprov_inlamning_365()": "a4ff07ceb06ca5fd27be578d02bf9201"}
 TRIGGRAR = ["create trigger zeus_forsok_granskningshinder_365 before insert on public.zeus_forsok",
             "create trigger zeus_z_felko_granskningshinder_365 after update on public.agent_tasks"]
 # Fraser som scripts/zeus_drift_godkand.py läser som hårda krav på en migration (M2): de får bara stå om det som är i drift.
@@ -176,7 +176,10 @@ class Migration365(unittest.TestCase):
                     "   where bunt = zeus_stopp_bunt_339(o.plan_id, o.del_nr) and status = 'vantar';",
                     "     set status = 'inaktuell', verkstalld_at = now(),",
                     "jsonb_build_object('typ', 'tekniskt_fel', 'typ_fore_365', underlag ->> 'typ', 'granskningshinder_365', v_arende)",
-                    "   where id = v_stopp and kalla = 'stoppad_del' and underlag ->> 'typ' is distinct from 'tekniskt_fel';",
+                    # 23fc8cbc, L1 och L2: bara typen hinder, och texten följer med typen.
+                    "   where id = v_stopp and kalla = 'stoppad_del' and underlag ->> 'typ' = 'hinder';",
+                    "         beskrivning = left(beskrivning || E'\\n' || 'Granskningshinder (365): ordern hämtades igen",
+                    "         nasta_atgard = 'Claude: lägg om delen för hand när granskningen fungerar",
                     "'klass', 'arbete', 'kalla', 'granskningshinder', 'signatur', v_sig, 'ansvarig', 'codex',",
                     "update zeus_byggorder set status = 'stoppad', utfall = left('Granskningshinder (365): ' || v_motiv, 2000),",
                     "     set avslut = 'hinder', avslutad_at = now(),",
@@ -334,7 +337,9 @@ class Migration365(unittest.TestCase):
                   "n := (select count(*) from zeus_agarbeslut b where b.project_id = pid);",
                   "elsif (select count(*) from zeus_agarbeslut b where b.project_id = pid) <> n",
                   "'omvänd ordning: hindret avfärdade inte uppdraget som redan låg i felkön: '",
-                  "(r ->> 'uppdrag_avfardat')::boolean is not true", "'ett godkänt försök märktes om: '"):
+                  "(r ->> 'uppdrag_avfardat')::boolean is not true", "'ett godkänt försök märktes om: '",
+                  # 23fc8cbc, L3: ett utfall som bara börjar som hindrets räknas inte.
+                  "utfall = 'Granskningshinder lämnat utan åtgärd; ägaren avfärdade orderns uppdrag.',"):
             self.assertIn(t, st)
         self.assertNotIn("net.", st)
         self.assertNotIn("vault", st)
@@ -408,6 +413,9 @@ class Migration365(unittest.TestCase):
                      # Granskningen av be1c5128.
                      "exekverare.tillfalliga_fel och exekverare.omforsok", "stopp339:<plan>:<del>", "typ_fore_365",
                      "as bunt339", "alla 158 inställningar", "Mutationer som inte fångas",
+                     # Granskningen av 23fc8cbc: L4 (återställningen lämnar raderna) och M1 (främmande rader orörda).
+                     "De ändras inte tillbaka", "ärenden av typen agarens_ja eller tekniskt_fel rörs inte",
+                     "alla tre raderna är oförändrade",
                      "pg_get_userbyid(p.proowner) as agare, p.prosecdef", "zeus_selftest_rokprov_inlamning_365'",
                      "to_regprocedure('public.zeus_stopp_svep_339()') is not null as svep339", "as avslut_check",
                      "tgname in ('zeus_forsok_granskningshinder_365', 'zeus_z_felko_granskningshinder_365')"):
@@ -428,7 +436,7 @@ class Migration365(unittest.TestCase):
 
     def test_dbprovet(self):
         self.assertEqual(len(re.findall(r"^stopp ", PROV, re.M)), 13)
-        self.assertGreaterEqual(len(re.findall(r"^mutera ", PROV, re.M)), 50)
+        self.assertGreaterEqual(len(re.findall(r"^mutera ", PROV, re.M)), 54)
         # M2: de breddande mutationerna c1 och c2 står i listan, mot det negativa provet och mot självtestets del 8.
         for t in ('C1A="where o.task_id = new.id and zeus_granskningshinder_365(o.id) order by"', 'C1B="where o.task_id = new.id order by"',
                   'C2A="       and (o.head_sha is not null"', 'C2B="       and (true or o.head_sha is not null"',
@@ -444,7 +452,13 @@ class Migration365(unittest.TestCase):
                   "'vanligt felkon FEL K:failed:true V:failed:true'", "'vanligt felhandelse FEL 2 fel i avfärdandet: felkon: prov365: fel i avfärdandet'",
                   "'hinder natt2 '", "is distinct from '1:1:2'",
                   # be1c5128: M1-varianterna, g3 i självtestet, delen som 339 redan har tagit upp, och g6.
-                  "for v in 'timeout|verifierad' 'timeout|går inte'; do", "KVAR=4", "'kvar betalt '", "'FEL 339 gjorde sitt försök'",
+                  "for v in 'timeout|verifierad' 'timeout|går inte'; do", "KVAR=5",
+                  # 23fc8cbc, M1: främmande rader och en besvarad fråga är orörda; e1, e2 och e5 står i listan.
+                  "'kvar orort '", "create temp table frammande as select * from p where namn = 'X';",
+                  "when (select rad from efter_orort) is distinct from (select rad from fore_orort) then",
+                  """mutera "$GH" "   where id = v_stopp and kalla = 'stoppad_del' and underlag ->> 'typ' = 'hinder';" "   where kalla = 'stoppad_del' and underlag ->> 'typ' = 'hinder';" kvar 'e1: """,
+                  """mutera "$GH" "   where bunt = zeus_stopp_bunt_339(o.plan_id, o.del_nr) and status = 'vantar';" "   where bunt = zeus_stopp_bunt_339(o.plan_id, o.del_nr);" kvar 'e2: """,
+                  """mutera "$HJ" "and o.utfall like 'Granskningshinder (365): %'" "and o.utfall like 'Granskningshinder%'" 8 'e5: """, "'kvar betalt '", "'FEL 339 gjorde sitt försök'",
                   """mutera "$GH" "     where id = o.task_id and i_felko and status = 'failed';" "     where false;" 8 'g3: """,
                   """mutera "$GH" "   where bunt = zeus_stopp_bunt_339(o.plan_id, o.del_nr) and status = 'vantar';" "   where false;" kvar """,
                   """mutera "$TF" " or new.resultat = 'godkand'" "" 6 'g6: """):
