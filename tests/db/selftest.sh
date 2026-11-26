@@ -321,7 +321,9 @@ m352=""
 m353=""
 m354=""
 m355=""
+m356=""
 m357=""
+m358=""
 m364=""
 m345=""
 fore304=""
@@ -432,10 +434,18 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 355 (självtesternas fixturer oberoende av driftens platstak) ersätter 044:s grind och 343:s självtest och körs i drift
   # före 352; den prövas sist, på en egen driftlik bas i driftens ordning utan 352 (tests/db/sjalvtest_platstak_355.sh).
   if [ "$(basename "$f")" = "355_sjalvtest_platstak.sql" ]; then m355="$f"; continue; fi
+  # 356 (ett nekat planförslag stannar aldrig tyst) ersätter 343:s hinder och självtest och 230:s läggning och timplanering;
+  # 343 finns bara i kastbara kopior, så 356 prövas sist, på en egen driftlik bas i driftens ordning
+  # (tests/db/plan_omforsok_356.sh).
+  if [ "$(basename "$f")" = "356_plan_omforsok.sql" ]; then m356="$f"; continue; fi
   # 357 (fasgrinden utan standardkraven efterfragebevis och milstolpe_satt, zeus_steg_auto_max 1, stoppförslagen utan
   # efterfrågebevis) ersätter två vyer, två funktioner och fyra självtester och ändrar rader; den prövas sist, på en egen
   # driftlik bas i driftens ordning (tests/db/fasgrind_357.sh).
   if [ "$(basename "$f")" = "357_fasgrind_agaren_avgor.sql" ]; then m357="$f"; continue; fi
+  # 358 (zeus_drift_dygn billig: samma rader, dagarna ur en konstant generate_series och zeus_vaxel_log läst en gång) ersätter
+  # 218:s vy och lägger ett självtest; den prövas sist, på en egen driftlik bas i driftens ordning med driftlika data och rader
+  # på gränserna (tests/db/drift_dygn_358.sh).
+  if [ "$(basename "$f")" = "358_drift_dygn_billig.sql" ]; then m358="$f"; continue; fi
   # 364 (arbetsfördelaren och självständighetsmåttet) ersätter 212:s fyllning, ändrar 081:s cron-kommando och kräver
   # 339-357 som i drift; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/arbetsfordelare_364.sh).
   if [ "$(basename "$f")" = "364_arbetsfordelare.sql" ]; then m364="$f"; continue; fi
@@ -2415,6 +2425,13 @@ elif ! sh "$DIR/baslinje_omprov_354.sh" "$DB"; then echo "prov 354 misslyckades"
 # igen (tests/db/sjalvtest_platstak_355.sh).
 if [ -z "$m355" ]; then echo "355 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/sjalvtest_platstak_355.sh" "$DB"; then echo "prov 355 misslyckades" >&2; fail=1; fi
+# 356: ett nekat planförslag stannar aldrig tyst (Elpriskollen 24/11: förslaget nekades, uppdraget stod som completed och
+# dygnsspärren höll nästa försök ett dygn). På en egen driftlik bas i driftens ordning: driftens läge återskapat, stopp vid
+# okänd källa, ACL, hjälpare och trigger, torrkörningens mönster två gånger, 356 två gånger med självtestet 11/11 och inga
+# nya röda bland de berörda sviterna, det driftlika provet och Elpriskollens läge (nekat före 356), mutationer,
+# nattpasset, återställningen, återställningen igen och 356 igen (tests/db/plan_omforsok_356.sh).
+if [ -z "$m356" ]; then echo "356 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/plan_omforsok_356.sh" "$DB"; then echo "prov 356 misslyckades" >&2; fail=1; fi
 # 357: fasgrinden utan standardkraven efterfragebevis och milstolpe_satt (Tobias 2026-11-24: ägaren avgör, inte Zeus), Zeus
 # höjer själv bara Idé -> Validering och stoppförslagen frågar inte om efterfrågebevis (Tobias 2026-11-25). På en egen driftlik
 # bas i driftens ordning (med 352 och 355): driftens grind återskapad, stopp vid okänd källa, torrkörningens mönster, 357 två
@@ -2423,6 +2440,12 @@ elif ! sh "$DIR/sjalvtest_platstak_355.sh" "$DB"; then echo "prov 355 misslyckad
 # inaktuella, mutationer, nattpasset, återställningen och 357 igen (tests/db/fasgrind_357.sh).
 if [ -z "$m357" ]; then echo "357 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/fasgrind_357.sh" "$DB"; then echo "prov 357 misslyckades" >&2; fail=1; fi
+# 358: zeus_drift_dygn billig (CPU 96 % i drift 2026-11-25). På en egen driftlik bas i driftens ordning med driftlika data och
+# rader på gränserna: stopp vid okänd källa, torrkörningens mönster, 358 två gånger med självtestet 5/5, samma rader som 218:s
+# (tre tidszoner) och samma svar från läsarna, EXPLAIN före och efter, mutationer, nattpasset, återställningen och 358 igen
+# (tests/db/drift_dygn_358.sh).
+if [ -z "$m358" ]; then echo "358 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/drift_dygn_358.sh" "$DB"; then echo "prov 358 misslyckades" >&2; fail=1; fi
 # 361: händelser i koden (Tobias 2026-11-25: "ja händelseloggen"). 361 körs i nummerloopen och dess självtest med de andra;
 # här på en egen driftlik bas i driftens ordning: källorna, stopp vid okänd källa och främmande objekt, torrkörningens
 # mönster, 361 två gånger med självtestet 8/8 och inget befintligt ändrat, det driftlika provet som de riktiga rollerna

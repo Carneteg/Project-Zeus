@@ -209,6 +209,8 @@
     "zeus_projektmandat_tillagg",
     "zeus_kodhandelser",
     "zeus_kodhandelse_dygn",
+    "zeus_byggplaner",
+    "zeus_pagar_nu",
     "zeus_sjalvstandighet_dygn"
   ],
   "forbidden": [
