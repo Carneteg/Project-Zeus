@@ -110,7 +110,7 @@ const ctx = {
   createClient: () => sb,
 };
 vm.createContext(ctx);
-vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=prRailHtml;this.prRailRita=prRailRita;this.prFarg=prFarg;this.BYGGDA=BYGGDA;this.tolkaHash=tolkaHash;this.visaRutt=visaRutt;this.vantarLas=vantarLas;this.beslutKort=beslutKort;this.RUTT=RUTT;Object.defineProperty(this,"aktuellRutt",{get(){return aktuellRutt},set(v){aktuellRutt=v}});', ctx);
+vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=prRailHtml;this.prRailRita=prRailRita;this.prFarg=prFarg;this.prKedjaLage=prKedjaLage;this.BYGGDA=BYGGDA;this.tolkaHash=tolkaHash;this.visaRutt=visaRutt;this.vantarLas=vantarLas;this.beslutKort=beslutKort;this.RUTT=RUTT;Object.defineProperty(this,"aktuellRutt",{get(){return aktuellRutt},set(v){aktuellRutt=v}});', ctx);
 
 (async () => {
   el('app').hidden = false;
@@ -125,6 +125,12 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   assert.equal(ctx.prFarg({ name: 'Mingle', slug: 'mingle' }), '#f0a24a');
   assert.equal(ctx.prFarg({ name: 'Polymorphic Demo', slug: 'polymorphic' }), '#4fc1b0');
   assert.equal(ctx.prFarg({ name: 'Elpriskollen', slug: 'elpriskollen' }), '#6fa8f5');
+
+  // ---- kedjeläge: klar på aktuellt steg ska bli klar, inte vantar (Gemini på #1105) ----
+  const lrKlar = { station: 'baslinje', lage: 'klar', vem: 'ingen', vantar_pa_dig: [], antal_vantar: 0, motsagelser: [] };
+  assert.equal(ctx.prKedjaLage(1, lrKlar, false, false), 'klar');
+  assert.equal(ctx.prKedjaLage(0, lrKlar, false, false), 'klar');
+  assert.equal(ctx.prKedjaLage(2, lrKlar, false, false), 'senare');
 
   // ---- räl ur vantar-läsning ----
   const d = await ctx.vantarLas();
@@ -166,6 +172,13 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   assert(alla.includes('Mingle') && alla.includes('Polymorphic'), 'båda projekten');
   assert(alla.includes('pr-stegstapel'), 'stegstapel');
   assert(!alla.includes('Avvecklat'), 'avvecklade visas inte');
+
+  // ---- Alla projekt: läsfel ska synas, inte tom lista (Gemini på #1105) ----
+  fel.board_projects = true;
+  ctx.aktuellRutt = ctx.RUTT['alla-projekt'];
+  await ctx.BYGGDA['alla-projekt']();
+  assert(/kunde inte läsas|otillgänglig|fel/i.test(el('vy').innerHTML) || el('vy').innerHTML.includes('Projekten'), 'läsfel visas');
+  delete fel.board_projects;
 
   // ---- Zeus-vy oförändrad: cockpit-byggaren finns kvar och rälen är separat DOM ----
   assert(typeof ctx.BYGGDA.cockpit === 'function', 'cockpit-vyn finns kvar');

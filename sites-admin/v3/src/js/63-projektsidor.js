@@ -103,7 +103,7 @@ function prRailSynkaAktiv(){
 // ---- kedja och beslut under steg ----
 function prKedjaLage(stegIdx,lr,publicerad,besok){
  if(stegIdx>=4){
-  if(stegIdx===4)return publicerad?'klar':(lageKant(lr)&&['bygg','mal'].includes(lr.station)?'senare':'senare');
+  if(stegIdx===4)return publicerad?'klar':'senare';
   return besok?'klar':'senare';
  }
  if(!lageKant(lr))return 'senare';
@@ -111,9 +111,11 @@ function prKedjaLage(stegIdx,lr,publicerad,besok){
  if(nu===undefined)return 'senare';
  if(stegIdx<nu)return 'klar';
  if(stegIdx>nu)return 'senare';
+ // stegIdx === nu: aktuellt steg
+ if(lr.lage==='klar')return 'klar';
  if(lageBehoverDig(lr))return 'vantar';
  if(lr.lage==='blockerad')return 'sparrad';
- if(lr.lage==='klar'||lr.lage==='zeus_arbetar')return stegIdx<nu?'klar':'vantar';
+ if(lr.lage==='zeus_arbetar')return 'vantar';
  return 'vantar';
 }
 function prKedjaEtikett(lage){
@@ -246,6 +248,7 @@ async function vyAllaProjekt(){
    lasProjektLage()
   ]);
   if(!aktuell())return;
+  if(projekt.fel)throw new Error(projekt.fel);
   const lista=projekt.data||[];
   let h='<div class="pr-alla-rutnat">';
   if(!lista.length)h+='<p class="dampad">Inga aktiva projekt ännu. Godkänn en idé så dyker det upp här.</p>';
