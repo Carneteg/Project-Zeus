@@ -9,8 +9,8 @@
 -- granskningsanrop med recovery) hoppar då över varje granskarmodell: "reservmodellen saknar verifierad behörighet för
 -- arbetsrollen".
 --
--- 365 gör (inga ändrade befintliga funktioner, inga nya tabeller, inga nya inställningar, inga nya rättigheter för
--- anon eller authenticated):
+-- 365 gör (inga ändrade befintliga funktioner, inga nya tabeller eller kolumner, inga nya inställningar, inga nya
+-- rättigheter för anon eller authenticated; två nya triggrar, en på zeus_forsok och en på agent_tasks):
 --   1. Överlagringen zeus_byggorder_inlamnad(p_order uuid, p_kostnad_sek numeric, p_pr integer, p_head text), returns
 --      void som den gamla. Samma behörighet (bara service_role eller ett anrop utan API-roll), samma kostnadsregel och
 --      samma övergång byggs -> granskas som 249:s, och i samma sats pr_nummer = p_pr och head_sha = p_head. Raden låses
@@ -21,23 +21,60 @@
 --   2. zeus_byggorder_granskningshinder(p_order uuid, p_head text, p_motivering text), returns jsonb. Molnet anropar den
 --      när reservgranskningen inte kan göras (ingen granskarfamilj skild från byggaren, en kortad eller binär diff, ett
 --      ogiltigt utlåtande); svaret läses inte av molnet. Behörighet som ovan. Ordern ska stå i granskas och p_head vara
---      exakt den inlämnade SHA:n; motiveringen 10-2000 tecken. Då, i samma transaktion:
+--      exakt den inlämnade SHA:n (en order som lämnats in med 249:s två parametrar har ingen och nekas); motiveringen
+--      10-2000 tecken. Funktionen tar 343:s lås för projektet (pg_advisory_xact_lock, samma nyckel som rökprovets svep)
+--      före orderns rad, så att hindret och svepet inte kan låsa varandra. Då, i samma transaktion:
 --        - ett ärende via 253:s zeus_arende_oppna: klass arbete, kalla granskningshinder, ansvarig codex (molnets
 --          reservgranskning, som 337:s tekniska baslinjehinder hos codex), signatur granskningshinder365:<order>:<sha>,
 --          med order, uppdrag, PR och SHA. Ett ärende med klass arbete och ansvarig codex startar ingen utredning
 --          (261/284) och ingen ägarfråga (253/269). Samma order och SHA ger samma ärende (unikt öppet per signatur).
 --        - ordern blir stoppad med motiveringen i utfall. Inget underkänt bygge: status blir aldrig underkand, 189/249:s
---          återkoppling (zeus_vaxel_log.godkand) körs inte, ingen rad i zeus_forsok, och ingen rättning läggs.
---        - rökprovets öppna natt för orderns plan (zeus_rokprov, 343) avslutas med avslut hinder och hindret i klartext.
+--          återkoppling (zeus_vaxel_log.godkand) körs inte, och ingen rättning läggs.
+--        - 339:s eget ärende för ett tekniskt fel i en stoppad del (zeus_stopp_arende_339, typ tekniskt_fel: kalla
+--          stoppad_del, klass arbete, ansvarig claude), med hindret i klartext. Det är spärren mot betalda följder: med
+--          det ärendet tar 339:s stoppvakt delen som redan hanterad (zeus_stopp_hantera_339, "redan hanterat"), så den
+--          gör aldrig sitt försök med en annan modellfamilj och ställer ingen fråga till ägaren, oavsett vilka försök
+--          delens kedja har sedan tidigare och oavsett om och när molnet loggar sitt försök. Ärendet öppnas en gång per
+--          order och stängs av 339:s svep när delen inte längre är stoppad eller planen inte längre gäller. Går det
+--          inte att öppna avbryts hela anropet och ordern står kvar i granskas (inget betalt kan följa av det läget).
+--        - rökprovets öppna natt för orderns plan (zeus_rokprov, 343) avslutas med avslut hinder och hindret i klartext;
+--          en öppen natt för en annan plan rörs inte.
 --        - händelsen granskningshinder i agent_events.
 --      Ett andra anrop för en stoppad order med samma SHA och ett befintligt ärende ger samma svar och ändrar ingenting.
---   Ordern efteråt: molnet avslutar uppdraget som failed (reservgranskare_saknas). 188:s zeus_byggorder_folj_uppdrag rör
---   bara en order som byggs, så ordern står kvar som stoppad; uppdraget går till felkön som andra stoppade byggen. I
---   rökprovet stänger 343:s svep (var femte minut) sandlådans plan (ersatt), och natten står kvar med avslut hinder och
---   steget pr i stället för att vänta till sluttiden 04:30 UTC. I ett vanligt projekt tar 339:s stoppvakt delen som
---   ett aktivt stopp: utan något underkänt försök i delens kedja blir det en fråga eller ett ärende, aldrig ett betalt
---   försök; har delen redan underkänts av en modellfamilj gör 339 sitt enda försök med en annan familj, som vid varje
---   annat stopp. Planen fryser alltså inte tyst. Platstaket (028/044) räknar aktiva projekt och påverkas inte.
+--   3. Efter hindret, i molnets ordning (cloud/projektpr.py i PR #1104: hindret anropas i run_order, sedan avslutas
+--      uppdraget som failed med reservgranskare_saknas, och sist loggas försöket i finally). Ett granskningshinder är
+--      ett systemfel (ingen granskare fanns), inte ett fel hos byggaren:
+--        - zeus_granskningshinder_365(order): sant när ordern står som stoppad och har hindrets ärende för sin SHA.
+--        - triggern zeus_z_felko_granskningshinder_365 på agent_tasks (bara när ett uppdrag just gått in i felkön, 042):
+--          uppdraget för en sådan order avfärdas direkt (cancelled, händelsen felko_avfarda med orsak
+--          granskningshinder), som stoppvakten avfärdar uppdrag i en ersatt plan. Annars frågar stoppvakten "Zeus har
+--          stannat", som 261 (regel 29) gör till ett incidentärende hos zeus med en betald modellutredning som kan
+--          köra uppdraget igen. 188:s zeus_byggorder_folj_uppdrag rör inte en stoppad order.
+--        - triggern zeus_forsok_granskningshinder_365 på zeus_forsok (before insert): molnets försök för en sådan order
+--          (resultat stoppad, byggarens leverantör och modell, 245:s felsignatur ovrigt) får signaturen system_ci, med
+--          den ursprungliga i felsignatur_fore. 261:s zeus_nasta_atgard_leverantorer och _niva, 249:s
+--          zeus_forsok_underkant och lärandet bortser redan från system_ci, så byggarens familj räknas inte som
+--          misslyckad och utesluts inte ur senare val. Andra försök rörs inte (ett tidigare underkänt bygge i delens
+--          kedja räknas som förut).
+--   Följden, prövad i tests/db/rokprov_inlamning_365.sh med två valbara modellfamiljer och två varv av stoppvakten:
+--     - I ett vanligt projekt (delens första order, och en rättning efter ett underkänt bygge): ordern står kvar som
+--       stoppad. Ingen ny order, inget 339-försök, inget nytt uppdrag, ingen molnkörning: inget betalt. Ingen fråga till
+--       ägaren, inget incidentärende och ingen utredning av en modell. Uppdraget är avfärdat ur felkön. Projektet har
+--       exakt två öppna ärenden: granskningshinder hos codex (rätta granskningen) och stoppad_del hos claude (lägg om
+--       delen för hand när granskningen fungerar). Planen fryser alltså inte tyst: 339:s ärende är projektets synliga
+--       blockerare, stoppvakten frågar inte om nästa steg medan det är öppet (339) och delen går inte vidare av sig
+--       själv. Platstaket (028/044) räknar aktiva projekt och påverkas inte.
+--     - I rökprovets sandlåda: samma sak, och 343:s svep (var femte minut) stänger sandlådans plan (ersatt); 339:s svep
+--       stänger då ärendet om den stoppade delen, och natten står kvar med avslut hinder och steget pr i stället för
+--       att vänta till sluttiden 04:30 UTC. Ärendet hos codex står kvar öppet.
+--   Utan punkt 3 och 339:s ärende (läget i granskningen av 52f1d427): försöket räknades som byggarfamiljens
+--   misslyckande, 339 gjorde ordern underkänd och lade en betald utredningsorder med en annan familj inom en
+--   stoppvaktsrunda, och uppdraget i felkön blev en incident hos zeus. Provet visar det läget med rättningen avslagen.
+--
+-- Ordningen mot molnet: molnet efter PR #1104 skickar p_pr och p_head i varje projektbygge (granskarfamiljer sätts i
+-- _projekt_forbered), inte bara i rökprovet. 365 ska därför vara i drift INNAN #1104 mergas; annars hittar PostgREST
+-- ingen funktion med de parametrarna och varje projektbygge stoppas vid inlämningen (runtime_fel). Av samma skäl ska
+-- #1104 återställas först om 365 någon gång återställs.
 --
 -- Källkontroll överst (md5 av pg_get_functiondef i en PG16-kedja i driftens ordning, scripts/isolerat_prov.bas_ordning;
 -- inte läst i drift av Claude, så drift-ja:ts kontroll-SELECT i STATUS.json ska visa samma värden):
@@ -46,10 +83,15 @@
 --   zeus_modellanslutning_kandidat(uuid,text,text,text,uuid)   7709f06b2742c69a8803afca9792adbc (273)
 --   zeus_byggorder_forsok_kostnad(uuid)                        3f085f4869eb7225e8013a135dd036b1 (249)
 --   zeus_request_role()                                        4d2dcb5228d8caa4dfe88777e03a882f
--- med ägare, ACL, security och search_path, och tabellerna zeus_byggorder (pr_nummer, head_sha från 209), zeus_arende
--- och zeus_rokprov. Driftordning: kräver 185, 188, 209, 249, 253, 261, 273, 276, 339 och 343 (i drift).
--- Nya: de två ovan och zeus_selftest_rokprov_inlamning_365() (7 delar, rullas tillbaka). Ägare postgres, security
--- definer, search_path public. Bara service_role kör de två RPC:erna; ingen API-roll kör självtestet.
+--   zeus_stopp_arende_339(uuid,text,text)                      9eeb427302cc39b3a81d453056285799 (339, anropas, oförändrad)
+-- med ägare, ACL, security och search_path, tabellerna zeus_byggorder (pr_nummer, head_sha från 209), zeus_arende,
+-- zeus_rokprov, zeus_forsok (felsignatur_fore från 261) och agent_tasks (felkön från 042), och att 339:s
+-- zeus_stopp_hantera_339, 261:s zeus_nasta_atgard_leverantorer och _niva och 245:s zeus_forsok_logga finns (deras
+-- beteende prövas av självtestet, inte med md5). Driftordning: kräver 185, 188, 209, 249, 253, 261, 273, 276, 339 och 343 (i drift).
+-- Nya: de två RPC:erna ovan (bara service_role), zeus_granskningshinder_365(uuid), triggerfunktionerna
+-- zeus_forsok_granskningshinder_365() och zeus_felko_granskningshinder_365() och självtestet
+-- zeus_selftest_rokprov_inlamning_365() (7 delar, rullas tillbaka); ingen API-roll kör de fyra sista. Ägare postgres,
+-- security definer, search_path public.
 -- Självtest: select * from zeus_selftest_rokprov_inlamning_365(); Prov: tests/db/rokprov_inlamning_365.sh (i
 -- tests/db/selftest.sh) och tests/test_migration_365.py. Återställning: supabase/rollback/365_rokprov_inlamning_sha.sql.
 
@@ -63,12 +105,24 @@ begin
      or to_regprocedure('public.zeus_stopp_svep_339()') is null or to_regprocedure('public.zeus_rokprov_svep(timestamptz)') is null
      or to_regprocedure('public.zeus_byggorder_uppdrag(uuid)') is null
      or to_regprocedure('public.zeus_byggorder_starta(uuid,uuid)') is null
-     or to_regprocedure('public.zeus_byggorder_granskad(uuid,boolean,text)') is null then
+     or to_regprocedure('public.zeus_byggorder_granskad(uuid,boolean,text)') is null
+     or to_regclass('public.zeus_forsok') is null or to_regclass('public.agent_tasks') is null
+     or to_regprocedure('public.zeus_forsok_logga(uuid,jsonb)') is null
+     or to_regprocedure('public.zeus_nasta_atgard_leverantorer(uuid)') is null
+     or to_regprocedure('public.zeus_nasta_atgard_niva(uuid)') is null
+     or to_regprocedure('public.zeus_stopp_hantera_339(uuid,boolean)') is null then
     raise exception '365 kräver 185, 188, 209, 249, 253, 261, 273, 276, 339 och 343. Ingenting ändrat.';
   end if;
   if (select count(*) from pg_attribute a where a.attrelid = 'public.zeus_byggorder'::regclass and not a.attisdropped
         and (a.attname, format_type(a.atttypid, a.atttypmod)) in (('pr_nummer', 'integer'), ('head_sha', 'text'))) <> 2 then
     raise exception '365: zeus_byggorder saknar pr_nummer eller head_sha (209). Ingenting ändrat.';
+  end if;
+  if (select count(*) from pg_attribute a where a.attrelid = 'public.zeus_forsok'::regclass and not a.attisdropped
+        and (a.attname, format_type(a.atttypid, a.atttypmod)) in (('felsignatur', 'text'), ('felsignatur_fore', 'text'),
+                                                                 ('testfall', 'boolean'))) <> 3
+     or (select count(*) from pg_attribute a where a.attrelid = 'public.agent_tasks'::regclass and not a.attisdropped
+           and (a.attname, format_type(a.atttypid, a.atttypmod)) in (('i_felko', 'boolean'), ('felko_orsak', 'text'))) <> 2 then
+    raise exception '365: zeus_forsok saknar felsignatur_fore (261) eller agent_tasks saknar felkön (042). Ingenting ändrat.';
   end if;
   for r in select * from (values
       ('public.zeus_byggorder_inlamnad(uuid,numeric)', 'c50088dfa5c6fd089043f77869633fc0',
@@ -80,7 +134,9 @@ begin
       ('public.zeus_byggorder_forsok_kostnad(uuid)', '3f085f4869eb7225e8013a135dd036b1',
        '{postgres=X/postgres}|postgres|false|search_path=public'),
       ('public.zeus_request_role()', '4d2dcb5228d8caa4dfe88777e03a882f',
-       '{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}|postgres|false|search_path=public')
+       '{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}|postgres|false|search_path=public'),
+      ('public.zeus_stopp_arende_339(uuid,text,text)', '9eeb427302cc39b3a81d453056285799',
+       '{postgres=X/postgres}|postgres|true|search_path=public')
     ) x(fn, md5, lage) loop
     if to_regprocedure(r.fn) is null
        or md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.md5 then
@@ -95,12 +151,23 @@ begin
   end loop;
   for r in select * from (values
       ('public.zeus_byggorder_inlamnad(uuid,numeric,integer,text)', 'f37084478774a6481c58af242cbe2476'),
-      ('public.zeus_byggorder_granskningshinder(uuid,text,text)', '2561f3286244aff7bc1347442402f745'),
-      ('public.zeus_selftest_rokprov_inlamning_365()', '3aefc038355724a2e0ea471130e1b4f1')) x(fn, efter) loop
+      ('public.zeus_byggorder_granskningshinder(uuid,text,text)', '536f119c7e73d0ffdee3b32b94d2b5b5'),
+      ('public.zeus_granskningshinder_365(uuid)', '63a7b6d96e41151f00171d23e09d201c'),
+      ('public.zeus_forsok_granskningshinder_365()', '9a10e16b6a5a4919d34025c7a8687992'),
+      ('public.zeus_felko_granskningshinder_365()', 'b8f665d7402aa5a5c58118651ea82e2b'),
+      ('public.zeus_selftest_rokprov_inlamning_365()', '24420e452c4bd1239ae0fe6654a484ef')) x(fn, efter) loop
     if to_regprocedure(r.fn) is not null and md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.efter then
       raise exception '365: % finns redan med en annan källa. Ingenting ändrat.', r.fn;
     end if;
   end loop;
+  -- Triggernamnen är 365:s egna: finns de redan på en annan funktion är läget okänt.
+  if exists (select 1 from pg_trigger t where not t.tgisinternal
+               and ((t.tgname = 'zeus_forsok_granskningshinder_365'
+                     and (t.tgrelid, t.tgfoid) is distinct from ('public.zeus_forsok'::regclass::oid, to_regprocedure('public.zeus_forsok_granskningshinder_365()')::oid))
+                    or (t.tgname = 'zeus_z_felko_granskningshinder_365'
+                        and (t.tgrelid, t.tgfoid) is distinct from ('public.agent_tasks'::regclass::oid, to_regprocedure('public.zeus_felko_granskningshinder_365()')::oid)))) then
+    raise exception '365: en trigger med 365:s namn finns redan på en annan tabell eller funktion. Ingenting ändrat.';
+  end if;
 end $kalla365$;
 
 -- ================================================================ 1. inlämningen med PR och SHA
@@ -158,6 +225,8 @@ declare
   v_flagga text := coalesce(current_setting('zeus.byggorder_fn', true), '');
   v_sig text;
   v_arende uuid;
+  v_stopp uuid;
+  v_projekt uuid;
   v_natt int;
 begin
   if zeus_request_role() not in ('service_role', '') then
@@ -169,6 +238,13 @@ begin
   if p_head is null or p_head !~ '^[0-9a-f]{40}$' then
     raise exception 'zeus_spärr: SHA:n ska vara exakt 40 hexadecimala tecken med gemener (365)';
   end if;
+  -- 343:s lås för projektet före orderns rad (samma ordning som rökprovets svep: låset, sedan raderna), så att
+  -- hindret och svepet inte kan låsa varandra.
+  select x.project_id into v_projekt from zeus_byggorder x where x.id = p_order;
+  if v_projekt is null then
+    raise exception 'zeus_spärr: ordern finns inte';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('zeus_rokprov'), hashtext(v_projekt::text));
   select * into o from zeus_byggorder where id = p_order for update;
   if o.id is null then
     raise exception 'zeus_spärr: ordern finns inte';
@@ -199,7 +275,8 @@ begin
     'beskrivning', left('Molnet kunde inte granska PR #' || coalesce(o.pr_nummer::text, '?') || ' (SHA ' || p_head || ') för del '
                         || o.del_nr || ' (' || o.titel || '): ' || v_motiv, 4000),
     'nasta_atgard', 'Codex utreder hindret i molnets reservgranskning. Ordern är stoppad utan underkänt bygge och utan '
-                    || 'rättning; stoppvakten (339) tar delen som ett stopp.',
+                    || 'rättning. Zeus gör inget betalt försök med en annan modellfamilj och frågar inte ägaren; ärendet '
+                    || 'om den stoppade delen ligger hos Claude (339).',
     'underlag', jsonb_build_object('typ', 'granskningshinder', 'order', o.id, 'head_sha', p_head, 'pr', o.pr_nummer,
                                    'motivering', left(v_motiv, 2000))));
   perform set_config('zeus.byggorder_fn', '1', true);
@@ -207,6 +284,16 @@ begin
          uppdaterad_at = now()
    where id = o.id and status = 'granskas';
   perform set_config('zeus.byggorder_fn', v_flagga, true);
+  -- Hindret är ett systemfel (ingen granskare fanns), inte byggarens: 339:s eget ärende för ett tekniskt fel (kalla
+  -- stoppad_del, hos Claude) öppnas i samma transaktion. Med det ärendet tar stoppvakten delen som redan hanterad
+  -- (zeus_stopp_hantera_339): inget försök med en annan modellfamilj och ingen fråga till ägaren, oavsett vad delens
+  -- kedja har för tidigare försök och oavsett när molnet loggar sitt försök. Går ärendet inte att öppna avbryts hela
+  -- anropet och ordern står kvar i granskas.
+  v_stopp := zeus_stopp_arende_339(o.id, 'tekniskt_fel',
+    left('Granskningshinder (365): ingen granskare kunde pröva PR #' || coalesce(o.pr_nummer::text, '?') || ' (SHA ' || left(p_head, 12)
+         || '). Det är ett systemfel, inte byggarens: Zeus gör inget betalt försök med en annan modellfamilj, lägger ingen '
+         || 'rättning och frågar inte ägaren. Codex utreder hindret (ärende ' || v_arende || ', kalla granskningshinder); delen '
+         || 'läggs om för hand när granskningen fungerar.', 1000));
   -- Rökprovets öppna natt för planen avslutas med hindret i stället för att vänta till sluttiden.
   update zeus_rokprov
      set avslut = 'hinder', avslutad_at = now(),
@@ -216,13 +303,86 @@ begin
   get diagnostics v_natt = row_count;
   insert into agent_events (task_id, event_type, data)
   values (o.task_id, 'granskningshinder', jsonb_build_object('order', o.id, 'project_id', o.project_id, 'pr', o.pr_nummer,
-          'head_sha', p_head, 'arende', v_arende, 'rokprov', v_natt > 0, 'motivering', left(v_motiv, 300)));
-  return jsonb_build_object('status', 'stoppad', 'arende', v_arende, 'ny', true, 'rokprov', v_natt > 0);
+          'head_sha', p_head, 'arende', v_arende, 'stoppad_del', v_stopp, 'rokprov', v_natt > 0,
+          'motivering', left(v_motiv, 300)));
+  return jsonb_build_object('status', 'stoppad', 'arende', v_arende, 'stoppad_del', v_stopp, 'ny', true, 'rokprov', v_natt > 0);
 end $$;
 revoke all on function public.zeus_byggorder_granskningshinder(uuid, text, text) from public, anon, authenticated;
 grant execute on function public.zeus_byggorder_granskningshinder(uuid, text, text) to service_role;
 
--- ================================================================ 3. självtestet (rullas tillbaka)
+-- ================================================================ 3. efter hindret: systemfel, inte byggarens
+-- Sant när ordern är stoppad av zeus_byggorder_granskningshinder: den står som stoppad och har hindrets ärende för
+-- just sin inlämnade SHA (vilken status ärendet än har; molnets avslut hör till samma körning).
+create or replace function public.zeus_granskningshinder_365(p_order uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from zeus_byggorder o
+                   join zeus_arende a on a.kalla = 'granskningshinder'
+                                     and a.signatur = 'granskningshinder365:' || o.id::text || ':' || o.head_sha
+                  where o.id = p_order and o.status = 'stoppad' and o.head_sha is not null)
+$$;
+revoke all on function public.zeus_granskningshinder_365(uuid) from public, anon, authenticated, service_role;
+
+-- Molnet loggar försöket när körningen slutar (cloud/projektpr.py, finally), alltså efter hindret: resultat stoppad med
+-- byggarens leverantör och modell, och 245:s zeus_felsignatur ger ovrigt. 261:s zeus_nasta_atgard_leverantorer och
+-- _niva räknar varje försök som inte är godkänt och inte har signaturen miljo eller system_ci som byggarfamiljens
+-- misslyckande. Försöket för en order som hindret har stoppat får därför signaturen system_ci (261:s värde för ett fel
+-- som är kedjans och inte byggarens); den ursprungliga sparas i felsignatur_fore. Inget annat försök rörs.
+create or replace function public.zeus_forsok_granskningshinder_365()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.order_id is null or coalesce(new.testfall, false) or new.resultat = 'godkand'
+     or coalesce(new.felsignatur, '') in ('miljo', 'system_ci') or not zeus_granskningshinder_365(new.order_id) then
+    return new;
+  end if;
+  new.felsignatur_fore := new.felsignatur;
+  new.felsignatur := 'system_ci';
+  return new;
+end $$;
+revoke all on function public.zeus_forsok_granskningshinder_365() from public, anon, authenticated, service_role;
+drop trigger if exists zeus_forsok_granskningshinder_365 on public.zeus_forsok;
+create trigger zeus_forsok_granskningshinder_365 before insert on public.zeus_forsok
+  for each row execute function public.zeus_forsok_granskningshinder_365();
+
+-- Molnet avslutar uppdraget som failed (reservgranskare_saknas) och 042 lägger det i felkön. Utan 365 frågar
+-- stoppvakten "Zeus har stannat", som 261 (regel 29) gör till ett incidentärende hos zeus med en betald
+-- modellutredning. Hindret har redan sina ärenden, så uppdraget för en order som hindret har stoppat avfärdas ur
+-- felkön direkt (som stoppvakten avfärdar uppdrag i en ersatt plan): ingen fråga, ingen incident, ingen utredning och
+-- ingen omkörning. 188:s zeus_byggorder_folj_uppdrag rör inte en stoppad order. Bara uppdrag som just gick in i felkön.
+-- Triggerns namn (zeus_z_...) lägger den efter de andra efter-triggrarna på agent_tasks (197:s självläkning och
+-- modellbyte, som bara rör en planerad order, har då redan gått) och före 356:s zeus_zz_byggplan_nekad_356, som ska gå sist.
+create or replace function public.zeus_felko_granskningshinder_365()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_order uuid;
+  v_flagga text := coalesce(current_setting('zeus.uppdrag_fn', true), '');
+  v_n int;
+begin
+  select o.id into v_order from zeus_byggorder o
+   where o.task_id = new.id and zeus_granskningshinder_365(o.id) order by o.created_at desc limit 1;
+  if v_order is null then
+    return null;
+  end if;
+  perform set_config('zeus.uppdrag_fn', '1', true);
+  update agent_tasks
+     set status = 'cancelled', i_felko = false,
+         felko_orsak = left(coalesce(felko_orsak, '') || ' Avfärdad av Zeus: granskningshindret (365) har ett ärende hos '
+                            || 'Codex; uppdraget körs inte igen och utreds inte av en modell.', 2000)
+   where id = new.id and i_felko and status = 'failed';
+  get diagnostics v_n = row_count;
+  perform set_config('zeus.uppdrag_fn', v_flagga, true);
+  if v_n > 0 then
+    insert into agent_events (task_id, event_type, data)
+    values (new.id, 'felko_avfarda', jsonb_build_object('aktor', 'zeus', 'orsak', 'granskningshinder', 'via', '365', 'order', v_order));
+  end if;
+  return null;
+end $$;
+revoke all on function public.zeus_felko_granskningshinder_365() from public, anon, authenticated, service_role;
+drop trigger if exists zeus_z_felko_granskningshinder_365 on public.agent_tasks;
+create trigger zeus_z_felko_granskningshinder_365 after update on public.agent_tasks
+  for each row when (new.i_felko and not coalesce(old.i_felko, false) and new.status = 'failed')
+  execute function public.zeus_felko_granskningshinder_365();
+
+-- ================================================================ 4. självtestet (rullas tillbaka)
 create or replace function public.zeus_selftest_rokprov_inlamning_365()
 returns table (test text, ok boolean, detalj text)
 language plpgsql security definer set search_path = public as $$
@@ -234,8 +394,8 @@ declare
     '2. driftens fel: den gamla inlämningen sparar ingen SHA, och 273:s kandidatgrind släpper ingen granskare för ordern',
     '3. inlämning med PR och SHA: ordern granskas med PR, SHA och 249:s kostnad i samma sats, och grinden släpper en granskare i en annan familj men inte i byggarens',
     '4. idempotent och nekad: samma PR och SHA ändrar inget; annan SHA eller PR, ogiltig SHA, PR eller kostnad, en order som inte byggs och en API-roll utan service_role nekas',
-    '5. granskningshindret: fel SHA, kort motivering och en order som inte granskas nekas; rätt anrop stoppar ordern med ett ärende hos codex (arbete, order och SHA), samma ärende igen, inget underkänt bygge, ingen rättning, nattens rad avslutad med hindret',
-    '6. efteråt: stoppvakten (339) lägger ingen ny order, rökprovets svep ersätter planen och natten står kvar med hindret och steget pr, granskningen nekar ordern',
+    '5. granskningshindret: fel SHA, en order utan inlämnad SHA, kort motivering och en order som inte granskas nekas; rätt anrop stoppar ordern med ett ärende hos codex (arbete, order och SHA) och 339:s ärende för ett tekniskt fel hos claude, samma ärende igen, inget underkänt bygge, ingen rättning, nattens rad avslutad med hindret och en annan plans natt orörd',
+    '6. efteråt: molnets försök (stoppad, byggarens leverantör) får signaturen system_ci och byggarens familj räknas inte som misslyckad, uppdraget avfärdas ur felkön utan fråga och utan incident, stoppvakten (339) tar delen som redan hanterad och lägger ingen ny order, rökprovets svep ersätter planen och natten står kvar med hindret och steget pr, granskningen nekar ordern',
     '7. hela kedjan: inlämnad med PR och SHA, en granskare finns, godkänd: natten når mergad och klar'];
   fel text[] := array_fill(null::text, array[7]);
   rulla constant text := 'zeus_selftest_365_del';
@@ -244,6 +404,9 @@ declare
   v_natt date := ((zeus_rokprov_sluttid((now() at time zone 'UTC')::date) - interval '2 hours') at time zone 'UTC')::date;
   sha1 constant text := repeat('a1', 20);
   sha2 constant text := repeat('b2', 20);
+  mot constant text := 'Reservgranskningen behöver hela ändringen som läsbar diff.';
+  plan2 uuid;
+  fo zeus_forsok;
   pid uuid;
   ide uuid;
   plan uuid;
@@ -384,6 +547,9 @@ begin
       elsif not coalesce((r ->> 'allowed')::boolean, false) then
         fel[3] := 'grinden släppte ingen granskare i en annan familj (' || gl || '/' || gm || ')';
       end if;
+      if fel[3] is null and coalesce(current_setting('zeus.byggorder_fn', true), '') <> '' then
+        fel[3] := 'inlämningen lämnade flaggan zeus.byggorder_fn satt';
+      end if;
       if fel[3] is null then
         perform set_config('zeus.byggorder_fn', '1', true);
         update zeus_byggorder set bygg_leverantor = gl, bygg_modell = gm where id = o1;
@@ -484,12 +650,35 @@ begin
     begin
       -- En order som byggs har inget att granska.
       begin
-        perform zeus_byggorder_granskningshinder(o1, sha1, 'Reservgranskningen behöver hela ändringen som läsbar diff.');
+        perform zeus_byggorder_granskningshinder(o1, sha1, mot);
         fel[5] := 'ett hinder för en order som byggs godtogs';
       exception when others then
         if fel[5] is null and sqlerrm <> 'zeus_spärr: ordern granskas inte (byggs)' then fel[5] := 'en order som byggs: ' || sqlerrm; end if;
       end;
+      -- En order som lämnats in med 249:s två parametrar har ingen inlämnad SHA: hindret nekas (och ordern rörs inte).
+      begin
+        perform zeus_byggorder_inlamnad(o1, 1.5);
+        begin
+          perform zeus_byggorder_granskningshinder(o1, sha1, mot);
+          fel[5] := coalesce(fel[5], 'ett hinder för en order utan inlämnad SHA godtogs');
+        exception when others then
+          if sqlerrm <> 'zeus_spärr: ordern har ingen inlämnad SHA (365)' then
+            fel[5] := coalesce(fel[5], 'en order utan inlämnad SHA: ' || sqlerrm);
+          end if;
+        end;
+        raise exception '%', rulla;
+      exception when others then
+        if sqlerrm <> rulla then fel[5] := coalesce(fel[5], sqlerrm); end if;
+      end;
       perform zeus_byggorder_inlamnad(o1, 1.5, 4851, sha1);
+      -- En öppen natt för en annan plan i samma projekt: hindret får inte röra den.
+      perform set_config('zeus.byggorder_fn', '1', true);
+      insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering, beslutad_at)
+      select pl.project_id, pl.version + 90, pl.delar, pl.total_sek, repeat('e', 64), 'ersatt', 'Självtest 365: en annan plan.', now()
+        from zeus_byggplaner pl where pl.id = plan
+      returning id into plan2;
+      perform set_config('zeus.byggorder_fn', '', true);
+      insert into zeus_rokprov (natt, project_id, plan_id, steg) values (v_natt - 1, pid, plan2, 'pr');
       for j in 1 .. 5 loop
         begin
           case j
@@ -499,7 +688,7 @@ begin
             when 4 then perform zeus_byggorder_granskningshinder(gen_random_uuid(), sha1, 'Reservgranskningen behöver hela ändringen som läsbar diff.');
             else
               perform set_config('request.jwt.claims', agare, true);
-              perform zeus_byggorder_granskningshinder(o1, sha1, 'Reservgranskningen behöver hela ändringen som läsbar diff.');
+              perform zeus_byggorder_granskningshinder(o1, sha1, mot);
           end case;
           fel[5] := coalesce(fel[5], 'fall ' || j || ' godtogs');
         exception when others then
@@ -514,8 +703,8 @@ begin
       end if;
       n := (select count(*) from zeus_byggorder x where x.plan_id = plan);
       perform set_config('request.jwt.claims', tjanst, true);
-      r := zeus_byggorder_granskningshinder(o1, sha1, 'Reservgranskningen behöver hela ändringen som läsbar diff.');
-      r2 := zeus_byggorder_granskningshinder(o1, sha1, 'Reservgranskningen behöver hela ändringen som läsbar diff.');
+      r := zeus_byggorder_granskningshinder(o1, sha1, mot);
+      r2 := zeus_byggorder_granskningshinder(o1, sha1, mot);
       perform set_config('request.jwt.claims', '', true);
       select * into o from zeus_byggorder where id = o1;
       select * into a from zeus_arende x where x.id = (r ->> 'arende')::uuid;
@@ -523,6 +712,8 @@ begin
       if fel[5] is null and (o.status <> 'stoppad' or o.utfall not like 'Granskningshinder (365): Reservgranskningen%'
                              or o.head_sha <> sha1 or o.pr_nummer <> 4851) then
         fel[5] := 'ordern efter hindret: ' || o.status || ' ' || coalesce(o.utfall, '');
+      elsif coalesce(current_setting('zeus.byggorder_fn', true), '') <> '' then
+        fel[5] := coalesce(fel[5], 'hindret lämnade flaggan zeus.byggorder_fn satt');
       elsif fel[5] is null and (a.id is null or a.klass <> 'arbete' or a.kalla <> 'granskningshinder' or a.ansvarig <> 'codex'
                                 or a.status <> 'oppen' or a.signatur <> 'granskningshinder365:' || o1 || ':' || sha1
                                 or a.order_id is distinct from o1 or a.task_id is distinct from tk
@@ -546,12 +737,59 @@ begin
       elsif fel[5] is null and not exists (select 1 from agent_events e where e.task_id = tk and e.event_type = 'granskningshinder'
                                              and e.data ->> 'head_sha' = sha1 and e.data ->> 'arende' = a.id::text) then
         fel[5] := 'händelsen granskningshinder saknas';
+      elsif fel[5] is null and not exists (select 1 from zeus_rokprov x where x.natt = v_natt - 1 and x.project_id = pid
+                                             and x.plan_id = plan2 and x.avslutad_at is null and x.avslut is null and x.hinder is null) then
+        fel[5] := 'en annan plans öppna natt avslutades av hindret';
+      elsif fel[5] is null and not exists (select 1 from zeus_arende x where x.id = (r ->> 'stoppad_del')::uuid
+                                             and x.kalla = 'stoppad_del' and x.klass = 'arbete' and x.ansvarig = 'claude'
+                                             and x.status = 'oppen' and x.order_id = o1 and x.underlag ->> 'typ' = 'tekniskt_fel'
+                                             and x.beskrivning like '%Granskningshinder (365): ingen granskare kunde pröva PR #4851%') then
+        fel[5] := '339:s ärende för den stoppade delen saknas: ' || r::text;
+      elsif fel[5] is null and r2 ->> 'stoppad_del' is not null then
+        fel[5] := 'samma hinder igen öppnade 339:s ärende på nytt: ' || r2::text;
       end if;
+      delete from zeus_rokprov x where x.natt = v_natt - 1 and x.project_id = pid and x.plan_id = plan2;
       -- 6: stoppvakten, sedan rökprovets svep, sedan granskningen.
       begin
+        -- Molnets avslut som i PR #1104: uppdraget failed (reservgranskare_saknas), sedan försöket i finally med
+        -- byggarens leverantör och modell och felet som text (245:s zeus_felsignatur ger ovrigt).
+        n := (select count(*) from zeus_agarbeslut);
+        update agent_tasks set status = 'failed', completed_at = now(),
+               error = 'PR #4851 byggd; leveransen är inte verifierad. ' || mot
+         where id = tk;
+        perform set_config('request.jwt.claims', tjanst, true);
+        perform zeus_forsok_logga(tk, jsonb_build_object('resultat', 'stoppad', 'leverantor', bl, 'modell', bm, 'fel', mot,
+                'sammanfattning', mot, 'minuter', 4, 'pr_nummer', 4851, 'head_sha', sha1));
+        perform set_config('request.jwt.claims', '', true);
+        select * into fo from zeus_forsok f where f.order_id = o1 order by f.id desc limit 1;
+        r := zeus_stopp_hantera_339(o1);
+        if (select count(*) from zeus_forsok f where f.order_id = o1) <> 1
+           or (fo.resultat, fo.provider, fo.model, fo.felsignatur, fo.felsignatur_fore) is distinct from ('stoppad', bl, bm, 'system_ci', 'ovrigt') then
+          fel[6] := 'molnets försök: ' || coalesce(fo.resultat, '-') || ' ' || coalesce(fo.provider, '-') || ' '
+                    || coalesce(fo.felsignatur, '-') || ' (före ' || coalesce(fo.felsignatur_fore, '-') || ')';
+        elsif cardinality(zeus_nasta_atgard_leverantorer(o1)) <> 0 or zeus_nasta_atgard_niva(o1) is not null then
+          fel[6] := 'byggarens familj räknas som misslyckad: ' || array_to_string(zeus_nasta_atgard_leverantorer(o1), ', ');
+        elsif (select x.status || ':' || x.i_felko from agent_tasks x where x.id = tk) <> 'cancelled:false'
+              or not exists (select 1 from agent_events e where e.task_id = tk and e.event_type = 'task_to_felko')
+              or not exists (select 1 from agent_events e where e.task_id = tk and e.event_type = 'felko_avfarda'
+                               and e.data ->> 'orsak' = 'granskningshinder' and e.data ->> 'order' = o1::text) then
+          fel[6] := 'uppdraget avfärdades inte ur felkön: ' || (select x.status || ':' || x.i_felko from agent_tasks x where x.id = tk);
+        elsif coalesce(current_setting('zeus.uppdrag_fn', true), '') <> '' then
+          fel[6] := 'avfärdandet lämnade flaggan zeus.uppdrag_fn satt';
+        elsif r ->> 'atgard' is distinct from 'inget' or r ->> 'orsak' is distinct from 'redan hanterat'
+              or not exists (select 1 from zeus_arende x where x.id = (r ->> 'arende')::uuid and x.kalla = 'stoppad_del'
+                               and x.order_id = o1 and x.underlag ->> 'typ' = 'tekniskt_fel') then
+          fel[6] := 'stoppvakten (339) tar inte delen som redan hanterad: ' || coalesce(r::text, '-');
+        elsif (select count(*) from zeus_agarbeslut) <> n
+              or exists (select 1 from zeus_arende x where x.kalla = 'stoppvakt' and x.project_id = pid)
+              or exists (select 1 from zeus_stoppvakt x where x.task_id = tk)
+              or exists (select 1 from agent_events e where e.event_type = 'stopp339_forsok' and e.data ->> 'order' = o1::text) then
+          fel[6] := 'hindret gav en fråga, en incident eller ett 339-försök';
+        end if;
         perform zeus_stopp_svep_339();
-        if exists (select 1 from zeus_byggorder x where x.plan_id = plan and x.id <> o1)
-           or exists (select 1 from zeus_byggorder x where x.project_id = pid and x.status in ('planerad', 'byggs', 'granskas')) then
+        if fel[6] is null and (exists (select 1 from zeus_byggorder x where x.plan_id = plan and x.id <> o1)
+           or exists (select 1 from zeus_byggorder x where x.project_id = pid and x.status in ('planerad', 'byggs', 'granskas'))
+           or (select status from zeus_byggorder where id = o1) <> 'stoppad') then
           fel[6] := 'stoppvakten lade en ny order för delen';
         end if;
         r := zeus_rokprov_svep(t_in);
@@ -629,8 +867,12 @@ begin
   for r in select * from (values
       ('public.zeus_byggorder_inlamnad(uuid,numeric)', 'c50088dfa5c6fd089043f77869633fc0', '{postgres=X/postgres,service_role=X/postgres}'),
       ('public.zeus_byggorder_inlamnad(uuid,numeric,integer,text)', 'f37084478774a6481c58af242cbe2476', '{postgres=X/postgres,service_role=X/postgres}'),
-      ('public.zeus_byggorder_granskningshinder(uuid,text,text)', '2561f3286244aff7bc1347442402f745', '{postgres=X/postgres,service_role=X/postgres}'),
-      ('public.zeus_selftest_rokprov_inlamning_365()', '3aefc038355724a2e0ea471130e1b4f1', '{postgres=X/postgres}')) x(fn, efter, acl) loop
+      ('public.zeus_byggorder_granskningshinder(uuid,text,text)', '536f119c7e73d0ffdee3b32b94d2b5b5', '{postgres=X/postgres,service_role=X/postgres}'),
+      ('public.zeus_granskningshinder_365(uuid)', '63a7b6d96e41151f00171d23e09d201c', '{postgres=X/postgres}'),
+      ('public.zeus_forsok_granskningshinder_365()', '9a10e16b6a5a4919d34025c7a8687992', '{postgres=X/postgres}'),
+      ('public.zeus_felko_granskningshinder_365()', 'b8f665d7402aa5a5c58118651ea82e2b', '{postgres=X/postgres}'),
+      ('public.zeus_stopp_arende_339(uuid,text,text)', '9eeb427302cc39b3a81d453056285799', '{postgres=X/postgres}'),
+      ('public.zeus_selftest_rokprov_inlamning_365()', '24420e452c4bd1239ae0fe6654a484ef', '{postgres=X/postgres}')) x(fn, efter, acl) loop
     if not exists (select 1 from pg_proc p where p.oid = to_regprocedure(r.fn)
                      and md5(pg_get_functiondef(p.oid)) = r.efter and p.prosecdef
                      and pg_get_userbyid(p.proowner) = 'postgres' and p.proacl::text = r.acl
@@ -641,6 +883,16 @@ begin
       raise exception '365: % kan köras av anon eller authenticated', r.fn;
     end if;
   end loop;
+  -- De två triggrarna: exakt en var, på rätt tabell, påslagna, med 365:s villkor.
+  if (select count(*) from pg_trigger t where not t.tgisinternal and t.tgenabled = 'O'
+        and ((t.tgname = 'zeus_forsok_granskningshinder_365' and t.tgrelid = 'public.zeus_forsok'::regclass
+              and t.tgfoid = 'public.zeus_forsok_granskningshinder_365()'::regprocedure
+              and pg_get_triggerdef(t.oid) = 'CREATE TRIGGER zeus_forsok_granskningshinder_365 BEFORE INSERT ON public.zeus_forsok FOR EACH ROW EXECUTE FUNCTION zeus_forsok_granskningshinder_365()')
+             or (t.tgname = 'zeus_z_felko_granskningshinder_365' and t.tgrelid = 'public.agent_tasks'::regclass
+                 and t.tgfoid = 'public.zeus_felko_granskningshinder_365()'::regprocedure
+                 and pg_get_triggerdef(t.oid) = 'CREATE TRIGGER zeus_z_felko_granskningshinder_365 AFTER UPDATE ON public.agent_tasks FOR EACH ROW WHEN ((new.i_felko AND (NOT COALESCE(old.i_felko, false)) AND (new.status = ''failed''::text))) EXECUTE FUNCTION zeus_felko_granskningshinder_365()'))) <> 2 then
+    raise exception '365: triggrarna på zeus_forsok och agent_tasks är inte 365:s';
+  end if;
   select count(*) filter (where s.ok is true) as gron, count(*) as alla,
          string_agg(s.test || ': ' || s.detalj, '; ') filter (where s.ok is not true) as roda
     into st from public.zeus_selftest_rokprov_inlamning_365() s;

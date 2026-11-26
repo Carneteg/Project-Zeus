@@ -1,14 +1,23 @@
 -- Återställning av 365 (rökprovets inlämning binder PR och SHA). Körs med psql -1.
+-- Ordningen mot molnet: molnet efter PR #1104 skickar p_pr och p_head i varje projektbygge (inte bara i rökprovet). Finns
+-- #1104 i drift ska #1104 därför återställas FÖRST och 365 sedan; annars hittar PostgREST ingen funktion med de
+-- parametrarna, molnet ger runtime_fel och varje projektbygge stoppas vid inlämningen. Av samma skäl ska 365 vara i
+-- drift innan #1104 mergas.
 -- Ger exakt före-läget: överlagringen zeus_byggorder_inlamnad(uuid, numeric, integer, text), granskningshindret
--- zeus_byggorder_granskningshinder(uuid, text, text) och självtestet zeus_selftest_rokprov_inlamning_365() tas bort.
+-- zeus_byggorder_granskningshinder(uuid, text, text), hjälparen zeus_granskningshinder_365(uuid), de två triggrarna
+-- (zeus_forsok_granskningshinder_365 på zeus_forsok, zeus_z_felko_granskningshinder_365 på agent_tasks) med sina
+-- funktioner och självtestet zeus_selftest_rokprov_inlamning_365() tas bort.
 -- 249:s zeus_byggorder_inlamnad(uuid, numeric) rörs inte (md5 c50088dfa5c6fd089043f77869633fc0 före och efter).
 --   zeus_byggorder_inlamnad(uuid,numeric,integer,text)   f37084478774a6481c58af242cbe2476 -> finns inte
---   zeus_byggorder_granskningshinder(uuid,text,text)     2561f3286244aff7bc1347442402f745 -> finns inte
---   zeus_selftest_rokprov_inlamning_365()                3aefc038355724a2e0ea471130e1b4f1 -> finns inte
--- Rader som 365 har skrivit (ordrarnas PR och SHA, stoppade ordrar, ärenden med kalla granskningshinder, nätter med
--- avslut hinder och händelser) står kvar: de är driftens historik och läses av befintlig kod som förut. Molnet efter
--- PR #1104 anropar de två RPC:erna; efter en återställning nekar PostgREST de anropen (ingen funktion med de
--- parametrarna), och 249:s inlämning gäller som före 365.
+--   zeus_byggorder_granskningshinder(uuid,text,text)     536f119c7e73d0ffdee3b32b94d2b5b5 -> finns inte
+--   zeus_granskningshinder_365(uuid)                     63a7b6d96e41151f00171d23e09d201c -> finns inte
+--   zeus_forsok_granskningshinder_365()                  9a10e16b6a5a4919d34025c7a8687992 -> finns inte
+--   zeus_felko_granskningshinder_365()                   b8f665d7402aa5a5c58118651ea82e2b -> finns inte
+--   zeus_selftest_rokprov_inlamning_365()                24420e452c4bd1239ae0fe6654a484ef -> finns inte
+-- Rader som 365 har skrivit (ordrarnas PR och SHA, stoppade ordrar, ärenden med kalla granskningshinder och 339:s
+-- ärenden med kalla stoppad_del, försök med signaturen system_ci och den ursprungliga i felsignatur_fore, avfärdade
+-- uppdrag, nätter med avslut hinder och händelser) står kvar: de är driftens historik och läses av befintlig kod som
+-- förut. 339:s ärende gör att stoppvakten låter en redan stoppad del vara också efter återställningen.
 
 -- ================================================================ kontroll överst
 do $kalla365r$
@@ -20,8 +29,11 @@ begin
   end if;
   for r in select * from (values
       ('public.zeus_byggorder_inlamnad(uuid,numeric,integer,text)', 'f37084478774a6481c58af242cbe2476'),
-      ('public.zeus_byggorder_granskningshinder(uuid,text,text)', '2561f3286244aff7bc1347442402f745'),
-      ('public.zeus_selftest_rokprov_inlamning_365()', '3aefc038355724a2e0ea471130e1b4f1')) x(fn, efter) loop
+      ('public.zeus_byggorder_granskningshinder(uuid,text,text)', '536f119c7e73d0ffdee3b32b94d2b5b5'),
+      ('public.zeus_granskningshinder_365(uuid)', '63a7b6d96e41151f00171d23e09d201c'),
+      ('public.zeus_forsok_granskningshinder_365()', '9a10e16b6a5a4919d34025c7a8687992'),
+      ('public.zeus_felko_granskningshinder_365()', 'b8f665d7402aa5a5c58118651ea82e2b'),
+      ('public.zeus_selftest_rokprov_inlamning_365()', '24420e452c4bd1239ae0fe6654a484ef')) x(fn, efter) loop
     if to_regprocedure(r.fn) is not null and md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.efter then
       raise exception '365 återställning: % har en okänd källa (md5 %). Ingenting ändrat.', r.fn,
         md5(pg_get_functiondef(to_regprocedure(r.fn)));
@@ -29,8 +41,13 @@ begin
   end loop;
 end $kalla365r$;
 
+drop trigger if exists zeus_z_felko_granskningshinder_365 on public.agent_tasks;
+drop trigger if exists zeus_forsok_granskningshinder_365 on public.zeus_forsok;
 drop function if exists public.zeus_selftest_rokprov_inlamning_365();
+drop function if exists public.zeus_felko_granskningshinder_365();
+drop function if exists public.zeus_forsok_granskningshinder_365();
 drop function if exists public.zeus_byggorder_granskningshinder(uuid, text, text);
+drop function if exists public.zeus_granskningshinder_365(uuid);
 drop function if exists public.zeus_byggorder_inlamnad(uuid, numeric, integer, text);
 
 -- ================================================================ kontroll efteråt
@@ -38,8 +55,13 @@ do $efter365r$
 begin
   if to_regprocedure('public.zeus_byggorder_inlamnad(uuid,numeric,integer,text)') is not null
      or to_regprocedure('public.zeus_byggorder_granskningshinder(uuid,text,text)') is not null
-     or to_regprocedure('public.zeus_selftest_rokprov_inlamning_365()') is not null then
-    raise exception '365 återställning: en av 365:s funktioner finns kvar';
+     or to_regprocedure('public.zeus_selftest_rokprov_inlamning_365()') is not null
+     or to_regprocedure('public.zeus_granskningshinder_365(uuid)') is not null
+     or to_regprocedure('public.zeus_forsok_granskningshinder_365()') is not null
+     or to_regprocedure('public.zeus_felko_granskningshinder_365()') is not null
+     or exists (select 1 from pg_trigger t where not t.tgisinternal
+                  and t.tgname in ('zeus_forsok_granskningshinder_365', 'zeus_z_felko_granskningshinder_365')) then
+    raise exception '365 återställning: en av 365:s funktioner eller triggrar finns kvar';
   end if;
   if not exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.zeus_byggorder_inlamnad(uuid,numeric)')
                    and md5(pg_get_functiondef(p.oid)) = 'c50088dfa5c6fd089043f77869633fc0'

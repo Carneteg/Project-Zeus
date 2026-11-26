@@ -14,7 +14,16 @@ Regeln: R4 i [planen Zeus ända till ända, version 2](../plan/ZEUS-ANDA-TILL-AN
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
-| 07:35 CET | "kolla 1096" | Claude läste ärende #1096 och Codex PR #1104 och bygger den databasdel Codex beställt: migration 365 med överlagringen `zeus_byggorder_inlamnad(p_order, p_kostnad_sek, p_pr, p_head)`, som sparar PR och SHA när ordern lämnas in så att 273:s kandidatgrind hittar en granskare, och `zeus_byggorder_granskningshinder(p_order, p_head, p_motivering)`, som stoppar ordern med ett ärende hos codex utan underkänt bygge och utan rättning. Uppdraget är inget merge- eller drift-ja. | Drift-ja för 365 bundet till sha256 (`DRIFT_JA.json`) och merge av PR:en och #1104, om inte "NNN du mergar". |
+| 07:35 CET | "kolla 1096" | Claude läste ärende #1096 och Codex PR #1104 och bygger den databasdel Codex beställt: migration 365 med överlagringen `zeus_byggorder_inlamnad(p_order, p_kostnad_sek, p_pr, p_head)`, som sparar PR och SHA när ordern lämnas in så att 273:s kandidatgrind hittar en granskare, och `zeus_byggorder_granskningshinder(p_order, p_head, p_motivering)`, som stoppar ordern med ett ärende hos codex utan underkänt bygge och utan rättning. Ett granskningshinder är ett systemfel (ingen granskare fanns), inte byggarens: efter hindret görs inget betalt försök, varken i rökprovets sandlåda eller i ett vanligt projekt (se rättelsen nedan). Uppdraget är inget merge- eller drift-ja. | Drift-ja för 365 bundet till sha256 (`DRIFT_JA.json`) och merge av PR:en och #1104, om inte "NNN du mergar". 365 ska vara i drift innan #1104 mergas. |
+
+Rättelse (Claude, efter den fristående granskningen av 52f1d427): den första versionen beskrev följden av ett hinder fel. Molnet i #1104 loggar försöket efter hindret, som stoppat och med byggarens leverantör och modell. Då räknade 261 byggarens modellfamilj som misslyckad, och 339:s stoppvakt gjorde ordern underkänd och lade en betald order med en annan familj inom tio minuter; uppdraget i felkön blev dessutom ett incidentärende med en betald modellutredning. Det är rättat i 365 och prövat i två vanliga projekt med två valbara modellfamiljer:
+
+- Hindret öppnar också 339:s eget ärende för den stoppade delen (hos Claude). Med det tar stoppvakten delen som redan hanterad: inget försök med en annan modellfamilj, ingen rättning och ingen fråga till Tobias.
+- Molnets försök får signaturen `system_ci`, så byggarens modellfamilj räknas inte som misslyckad.
+- Uppdraget avfärdas ur felkön direkt: inget incidentärende och ingen utredning av en modell.
+- Kvar efter ett hinder: ordern stoppad, ett ärende hos Codex (rätta granskningen) och ett hos Claude (lägg om delen för hand när granskningen fungerar).
+- Ordningen: molnet i #1104 skickar PR och SHA i varje projektbygge, inte bara i rökprovet. 365 ska därför vara i drift innan #1104 mergas, och om 365 någon gång återställs ska #1104 återställas först.
+- Numret: raden 19:45 i avsnittet 2026-11-25 och planen version 2 nämner 365 för projektmotorns framförhållning. 365 är nu rökprovets inlämning; framförhållningen får nästa lediga nummer när den byggs (`python3 scripts/reservationer.py`).
 
 ## 2026-11-25: Zeus ända till ända, mandat och piloter
 
