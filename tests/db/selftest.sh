@@ -2469,9 +2469,11 @@ elif ! sh "$DIR/arbetsfordelare_364.sh" "$DB"; then echo "prov 364 misslyckades"
 # inte sparade, så rökprovet stod i granskas utan granskare 23-26/11), och ett tekniskt granskningshinder stoppar ordern med
 # ett ärende hos codex utan underkänt bygge och utan rättning. På en egen driftlik bas i driftens ordning: driftens läge i
 # den riktiga sandlådan, stopp vid okänd källa, ACL, tabell och befintlig funktion, torrkörningens mönster två gånger, 365
-# två gånger med självtestet 7/7 och inga nya röda bland de berörda sviterna, det driftlika provet (inlämnad, granskare,
-# granskad, natten mergad) och hindret (stoppad, ärende, felkön, natten avslutad med hindret), mutationer, nattpasset,
-# återställningen, återställningen igen och 365 igen (tests/db/rokprov_inlamning_365.sh).
+# två gånger med självtestet 8/8 och inga nya röda bland de berörda sviterna, det driftlika provet (inlämnad, granskare,
+# granskad, natten mergad) och hindret (stoppad, ärende, felkön, natten avslutad med hindret, nästa natt samma ärende), i
+# två vanliga projekt i molnets ordning och i omvänd ordning, det negativa provet (andra uppdrag och försök orörda),
+# mutationer (också de breddande c1 och c2), felblocket, nattpasset, återställningen, återställningen igen och 365 igen
+# (tests/db/rokprov_inlamning_365.sh).
 if [ -z "$m365" ]; then echo "365 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/rokprov_inlamning_365.sh" "$DB"; then echo "prov 365 misslyckades" >&2; fail=1; fi
 exit $fail

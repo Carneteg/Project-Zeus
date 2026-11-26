@@ -8,7 +8,12 @@ granskningen. Rökprovet stannade därför i granskas utan granskare och slutade
 
 Efter granskningen av 52f1d427 (B1, M3): ett granskningshinder är ett systemfel, inte byggarens. Hindret öppnar 339:s
 ärende för den stoppade delen (inget försök med en annan modellfamilj, ingen fråga), molnets försök får signaturen
-system_ci (byggarens familj räknas inte som misslyckad) och uppdraget avfärdas ur felkön (ingen incident, ingen utredning)."""
+system_ci (byggarens familj räknas inte som misslyckad) och uppdraget avfärdas ur felkön (ingen incident, ingen utredning).
+
+Efter granskningen av cd3fde4f (M2, M3, L1, L3, L4): de två triggrarna träffar bara en order som hindret har stoppat
+(hindrets eget utfall krävs; negativt prov i självtestets del 8 och i databasprovet, med de breddande mutationerna c1
+och c2), hindret avfärdar ett uppdrag som redan ligger i felkön (omvänd ordning), felkötriggern har ett felblock som
+loggar felet som händelse, och sandlådans ärende hos codex har en signatur per projekt och del."""
 import hashlib
 import json
 import re
@@ -38,11 +43,11 @@ KALLOR = {"zeus_byggorder_inlamnad(uuid,numeric)": "c50088dfa5c6fd089043f7786963
           "zeus_request_role()": "4d2dcb5228d8caa4dfe88777e03a882f",
           "zeus_stopp_arende_339(uuid,text,text)": "9eeb427302cc39b3a81d453056285799"}
 NYA = {"zeus_byggorder_inlamnad(uuid,numeric,integer,text)": "f37084478774a6481c58af242cbe2476",
-       "zeus_byggorder_granskningshinder(uuid,text,text)": "536f119c7e73d0ffdee3b32b94d2b5b5",
-       "zeus_granskningshinder_365(uuid)": "63a7b6d96e41151f00171d23e09d201c",
+       "zeus_byggorder_granskningshinder(uuid,text,text)": "f5308cc736832311d94776056ad559bc",
+       "zeus_granskningshinder_365(uuid)": "248515bf83e1513d371171a6ef8de58e",
        "zeus_forsok_granskningshinder_365()": "9a10e16b6a5a4919d34025c7a8687992",
-       "zeus_felko_granskningshinder_365()": "b8f665d7402aa5a5c58118651ea82e2b",
-       "zeus_selftest_rokprov_inlamning_365()": "24420e452c4bd1239ae0fe6654a484ef"}
+       "zeus_felko_granskningshinder_365()": "28f249ebee21f2b6ecfeafd40c759760",
+       "zeus_selftest_rokprov_inlamning_365()": "6b5ddd9f7a5f5c8ac18b2385eb47f52c"}
 TRIGGRAR = ["create trigger zeus_forsok_granskningshinder_365 before insert on public.zeus_forsok",
             "create trigger zeus_z_felko_granskningshinder_365 after update on public.agent_tasks"]
 # Fraser som scripts/zeus_drift_godkand.py läser som hårda krav på en migration (M2): de får bara stå om det som är i drift.
@@ -106,7 +111,7 @@ class Migration365(unittest.TestCase):
             self.assertIn("('public.%s', '%s'" % (fn, d), efter, fn)
             self.assertIn("('public.%s', '%s')" % (fn, d), ATER, fn)
         self.assertIn("('public.zeus_byggorder_inlamnad(uuid,numeric)', 'c50088dfa5c6fd089043f77869633fc0', '{postgres=X/postgres,service_role=X/postgres}')", efter)
-        self.assertIn("if st.alla <> 7 or st.gron <> 7 then", efter)
+        self.assertIn("if st.alla <> 8 or st.gron <> 8 then", efter)
         self.assertIn("'365 kräver 185, 188, 209, 249, 253, 261, 273, 276, 339 och 343. Ingenting ändrat.'", kalla)
 
     def test_rattigheterna(self):
@@ -152,7 +157,16 @@ class Migration365(unittest.TestCase):
         k = kropp(MIG, "zeus_byggorder_granskningshinder")
         for rad in ("returns jsonb language plpgsql", "  if length(v_motiv) not between 10 and 2000 then",
                     "  if o.status <> 'granskas' then", "  if o.head_sha <> p_head then",
-                    "v_sig := 'granskningshinder365:' || o.id::text || ':' || p_head;",
+                    "  v_sig := case when o.project_id = zeus_rokprov_projekt()",
+                    "then 'granskningshinder365:rokprov:' || o.project_id::text || ':del' || o.del_nr",
+                    "else 'granskningshinder365:' || o.id::text || ':' || p_head end;",
+                    "  if o.status = 'stoppad' and o.head_sha is not distinct from p_head and zeus_granskningshinder_365(o.id) then",
+                    # M3: ett uppdrag som redan ligger i felkön avfärdas av hindret, med triggerns uppdatering och händelse.
+                    "     where id = o.task_id and i_felko and status = 'failed';",
+                    "values (o.task_id, 'felko_avfarda', jsonb_build_object('aktor', 'zeus', 'orsak', 'granskningshinder', 'via', '365', 'order', o.id));",
+                    "    perform set_config('zeus.uppdrag_fn', v_uflagga, true);",
+                    "values (o.task_id, 'granskningshinder_365_fel', jsonb_build_object('steg', 'hindret',",
+                    "'uppdrag_avfardat', v_avf > 0",
                     "'klass', 'arbete', 'kalla', 'granskningshinder', 'signatur', v_sig, 'ansvarig', 'codex',",
                     "update zeus_byggorder set status = 'stoppad', utfall = left('Granskningshinder (365): ' || v_motiv, 2000),",
                     "     set avslut = 'hinder', avslutad_at = now(),",
@@ -166,6 +180,12 @@ class Migration365(unittest.TestCase):
         # 343:s lås före orderns rad (samma ordning som svepet), och 339:s ärende efter att ordern har stoppats.
         self.assertLess(k.index("pg_advisory_xact_lock(hashtext('zeus_rokprov')"), k.index("for update;"))
         self.assertLess(k.index("update zeus_byggorder set status = 'stoppad'"), k.index("zeus_stopp_arende_339(o.id, 'tekniskt_fel',"))
+        # M3: uppdraget avfärdas först när ordern är stoppad och 339:s ärende finns.
+        self.assertLess(k.index("zeus_stopp_arende_339(o.id, 'tekniskt_fel',"), k.index("where id = o.task_id and i_felko and status = 'failed';"))
+        tk = kropp(MIG, "zeus_felko_granskningshinder_365")
+        avf = "set status = 'cancelled', i_felko = false,\n           felko_orsak = left(coalesce(felko_orsak, '') || ' Avfärdad av Zeus: granskningshindret (365) har ett ärende hos '"
+        self.assertIn(avf, k)
+        self.assertIn(avf, tk)
         self.assertIn("perform pg_advisory_xact_lock(hashtext('zeus_rokprov'), hashtext(v_projekt::text));",
                       (ROOT / "supabase/migrations/343_rokprov_natt.sql").read_text(encoding="utf-8"))
         # Inget underkänt bygge, ingen rättning, ingen ägarfråga.
@@ -178,8 +198,11 @@ class Migration365(unittest.TestCase):
         hj = MIG[MIG.index("create or replace function public.zeus_granskningshinder_365(p_order uuid)"):
                  MIG.index("create or replace function public.zeus_forsok_granskningshinder_365()")]
         for rad in ("returns boolean language sql stable security definer set search_path = public",
-                    "a.kalla = 'granskningshinder'", "a.signatur = 'granskningshinder365:' || o.id::text || ':' || o.head_sha",
-                    "where o.id = p_order and o.status = 'stoppad' and o.head_sha is not null"):
+                    "a.kalla = 'granskningshinder'", "a.signatur in ('granskningshinder365:' || o.id::text || ':' || o.head_sha,",
+                    "'granskningshinder365:rokprov:' || o.project_id::text || ':del' || o.del_nr",
+                    "where o.id = p_order and o.status = 'stoppad'", "and (o.head_sha is not null",
+                    # M2: hindrets eget utfall krävs, så en order som stoppats av annat aldrig träffas.
+                    "and o.utfall like 'Granskningshinder (365): %'"):
             self.assertIn(rad, hj)
         tf = kropp(MIG, "zeus_forsok_granskningshinder_365")
         for rad in ("returns trigger language plpgsql security definer set search_path = public",
@@ -190,8 +213,17 @@ class Migration365(unittest.TestCase):
         tk = kropp(MIG, "zeus_felko_granskningshinder_365")
         for rad in ("   where o.task_id = new.id and zeus_granskningshinder_365(o.id)", "     set status = 'cancelled', i_felko = false,",
                     "   where id = new.id and i_felko and status = 'failed';", "  perform set_config('zeus.uppdrag_fn', v_flagga, true);",
-                    "'felko_avfarda', jsonb_build_object('aktor', 'zeus', 'orsak', 'granskningshinder'"):
+                    "'felko_avfarda', jsonb_build_object('aktor', 'zeus', 'orsak', 'granskningshinder'",
+                    # L3: felblocket loggar felet som händelse och låter molnets uppdatering gå igenom.
+                    "  exception when others then\n    v_fel := sqlerrm;", "'granskningshinder_365_fel', jsonb_build_object('steg', 'felkon',",
+                    "      raise warning '365: uppdraget % kunde inte avfärdas ur felkön"):
             self.assertIn(rad, tk)
+        self.assertTrue(tk.rstrip().endswith("  end;\n  return null;\nend $$;"), tk[-80:])
+        # Hindrets utfall skrivs bara av hindret, och 188 och 343 skriver över utfallet när de ändrar orderns status.
+        self.assertEqual(MIG.count("utfall = left('Granskningshinder (365): ' || v_motiv, 2000)"), 1)
+        m188 = (ROOT / "supabase/migrations/188_moln_projektbygge.sql").read_text(encoding="utf-8")
+        self.assertIn("utfall = 'Ägaren avfärdade orderns uppdrag.'", m188)
+        self.assertIn("utfall = left('Körningen avbröts: '", m188)
         self.assertIn("create trigger zeus_z_felko_granskningshinder_365 after update on public.agent_tasks\n"
                       "  for each row when (new.i_felko and not coalesce(old.i_felko, false) and new.status = 'failed')\n"
                       "  execute function public.zeus_felko_granskningshinder_365();", MIG)
@@ -258,7 +290,7 @@ class Migration365(unittest.TestCase):
 
     def test_sjalvtestet(self):
         st = kropp(MIG, "zeus_selftest_rokprov_inlamning_365")
-        self.assertEqual(len(re.findall(r"^    '[0-9]\. ", st, re.M)), 7)
+        self.assertEqual(len(re.findall(r"^    '[0-9]\. ", st, re.M)), 8)
         self.assertIn("raise exception 'zeus_selftest_365';", st)
         for t in ("zeus_modellanslutning_kandidat(ws, gl, gm, 'granska', tk)", "perform zeus_byggorder_inlamnad(o1, 1.5);",
                   "perform zeus_stopp_svep_339();", "r := zeus_rokprov_svep(t_in);", "zeus_rokprov_starta(t_in)",
@@ -271,7 +303,14 @@ class Migration365(unittest.TestCase):
                   "perform zeus_forsok_logga(tk, jsonb_build_object('resultat', 'stoppad', 'leverantor', bl, 'modell', bm, 'fel', mot,",
                   "is distinct from ('stoppad', bl, bm, 'system_ci', 'ovrigt')", "r := zeus_stopp_hantera_339(o1);",
                   "r ->> 'orsak' is distinct from 'redan hanterat'", "e.data ->> 'orsak' = 'granskningshinder'",
-                  "cardinality(zeus_nasta_atgard_leverantorer(o1)) <> 0", "x.underlag ->> 'typ' = 'tekniskt_fel'"):
+                  "cardinality(zeus_nasta_atgard_leverantorer(o1)) <> 0", "x.underlag ->> 'typ' = 'tekniskt_fel'",
+                  # M2, del 8: ett äkta fel utan hinder, en order stoppad av annat, och samma order efter ett hinder.
+                  "    '8. negativt prov: ", "'ett äkta fel utan hinder avfärdades ur felkön av 365'",
+                  "'en order som stoppats utan hinder räknas som stoppad av hindret: '",
+                  "update zeus_byggorder set status = 'planerad', task_id = null, uppdaterad_at = now() where id = o1;",
+                  "t2 := zeus_byggorder_uppdrag(o1);", "'det äkta felet efter ett löst hinder avfärdades ur felkön av 365'",
+                  "'samma order, stoppad av annat efter ett löst hinder, räknas som stoppad av hindret: '",
+                  "for j in 2 .. 8 loop", "for j in 1 .. 8 loop"):
             self.assertIn(t, st)
         self.assertNotIn("net.", st)
         self.assertNotIn("vault", st)
@@ -326,10 +365,14 @@ class Migration365(unittest.TestCase):
         sql_sha = hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest()
         ater_sha = hashlib.sha256((ROOT / "supabase/rollback" / MIG_NAMN).read_bytes()).hexdigest()
         for ord_ in ("Kräver 185, 188, 209, 249, 253, 261, 273, 276, 339 och 343", "tests/db/rokprov_inlamning_365.sh",
-                     "supabase/rollback/365_rokprov_inlamning_sha.sql", "zeus_selftest_rokprov_inlamning_365 7/7",
+                     "supabase/rollback/365_rokprov_inlamning_sha.sql", "zeus_selftest_rokprov_inlamning_365 8/8",
                      "Kontroll före drift-ja", "Väntat efter drift", "#1104", sql_sha, ater_sha,
                      "365 ska vara i drift INNAN #1104 mergas", "ska #1104 återställas först",
                      "inget betalt försök", "stoppad_del", "system_ci", "avfärdas ur felkön",
+                     # Granskningen av cd3fde4f: det som är rättat och det som bara är dokumenterat (L2, L5, L6).
+                     "granskningshinder365:rokprov:<projekt>:del<nr>", "granskningshinder_365_fel", "omvänd ordning",
+                     "Negativt prov", "zeus_byggorder_trappsteg_aktuell", "Prestanda", "zeus_stopp_hantera_339 visas inte",
+                     "runtime_fel", "ger 8 och 8",
                      "pg_get_userbyid(p.proowner) as agare, p.prosecdef", "zeus_selftest_rokprov_inlamning_365'",
                      "to_regprocedure('public.zeus_stopp_svep_339()') is not null as svep339", "as avslut_check",
                      "tgname in ('zeus_forsok_granskningshinder_365', 'zeus_z_felko_granskningshinder_365')"):
@@ -350,13 +393,28 @@ class Migration365(unittest.TestCase):
 
     def test_dbprovet(self):
         self.assertEqual(len(re.findall(r"^stopp ", PROV, re.M)), 13)
-        self.assertGreaterEqual(len(re.findall(r"^mutera ", PROV, re.M)), 37)
+        self.assertGreaterEqual(len(re.findall(r"^mutera ", PROV, re.M)), 46)
+        # M2: de breddande mutationerna c1 och c2 står i listan, mot det negativa provet och mot självtestets del 8.
+        for t in ('C1A="where o.task_id = new.id and zeus_granskningshinder_365(o.id) order by"', 'C1B="where o.task_id = new.id order by"',
+                  'C2A="       and (o.head_sha is not null"', 'C2B="       and (true or o.head_sha is not null"',
+                  'mutera "$TK" "$C1A" "$C1B" neg \'c1: ', 'mutera "$TK" "$C1A" "$C1B" 8 \'c1: ',
+                  'mutera "$HJ" "$C2A" "$C2B" neg \'c2: ', 'mutera "$HJ" "$C2A" "$C2B" 8 \'c2: ',
+                  'mutera "$HJ" "$UTFALL" "" neg ', "NEG=5", "'neg felko '", "'neg stoppad '", "'neg omlagd '", "'neg omlagd_stoppad '",
+                  "select zeus_felko_atgard(t, 'avfarda') is null from n where namn = 'N';",
+                  "'fel:blockerad:- stoppad:ovrigt:-'", "'stoppad:system_ci:ovrigt fel:blockerad:- stoppad:ovrigt:-'",
+                  # M3: den omvända ordningen i ett vanligt projekt, med mutation.
+                  'ut=$(vanligt "${DB}_v" "" true)', "'K:failed:true:granskas V:failed:true:granskas'",
+                  """mutera "$GH" "     where id = o.task_id and i_felko and status = 'failed';" "     where false;" omvand """,
+                  # L3 och L4.
+                  "'vanligt felkon FEL K:failed:true V:failed:true'", "'vanligt felhandelse FEL 2 fel i avfärdandet: felkon: prov365: fel i avfärdandet'",
+                  "'hinder natt2 '", "is distinct from '1:1:2'"):
+            self.assertIn(t, PROV)
         self.assertGreaterEqual(len(re.findall(r"^mutera .* (repro|hinder) '", PROV, re.M)), 4)
         self.assertGreaterEqual(len(re.findall(r"^mutera .* vanligt '", PROV, re.M)), 5)
         # Fixturen är trogen molnet i PR #1104 (B1): uppdraget failed före försöket, och försöket bär byggarens
         # leverantör och modell. Provet i de vanliga projekten visar det betalda försöket när rättningen är avslagen.
         for t in ("'leverantor', 'openai', 'modell', 'gpt-6.1-sol',", "'leverantor', 'anthropic', 'modell', 'claude-sonnet-5-5',",
-                  "VANLIGT=8", "select zeus_stoppvakt() is null;", "select zeus_testhjalp_projekt_nycklar() is null;",
+                  "VANLIGT=9", "select zeus_stoppvakt() is null;", "select zeus_testhjalp_projekt_nycklar() is null;",
                   "'vanligt betalt FEL en ny order: '", "'V del 1 försök 1 planerad'", "zeus_rokprov_projekt() in (select id from p)",
                   "alter table zeus_forsok disable trigger zeus_forsok_granskningshinder_365",
                   "'openai:gpt-6.1-sol:system_ci:ovrigt'", "e.data ->> 'orsak' = 'granskningshinder'"):
@@ -367,9 +425,9 @@ class Migration365(unittest.TestCase):
             self.assertLess(k.index("zeus_byggorder_granskningshinder("), k.index("update agent_tasks set status = 'failed'"), namn)
             self.assertLess(k.index("update agent_tasks set status = 'failed'"), k.index("zeus_forsok_logga("), namn)
         for t in ("KALLOR_K='%s'" % " ".join(KALLOR.values()), "NYA_K='%s'" % " ".join(NYA.values()),
-                  "echo 'prov 365: ok'", '$Q -1 -d "$DB" -f "$A365"', 'test "$t" = " 7/7 7/7"', "REPRO=6", "HINDER=8",
-                  "ip.bas_ordning('.', 365)", 'r=$(monster "$DB"); test "$r" = 1111111',
-                  "zeus_selftest_rokprov_inlamning_365' and r.status = 'passed' and r.ok = 7 and r.totalt = 7",
+                  "echo 'prov 365: ok'", '$Q -1 -d "$DB" -f "$A365"', 'test "$t" = " 8/8 8/8"', "REPRO=6", "HINDER=9",
+                  "ip.bas_ordning('.', 365)", 'r=$(monster "$DB"); test "$r" = 11111111',
+                  "zeus_selftest_rokprov_inlamning_365' and r.status = 'passed' and r.ok = 8 and r.totalt = 8",
                   "'pr:sluttid'", "'mergad:klar'", "felko_avfarda"):
             self.assertIn(t, PROV)
 

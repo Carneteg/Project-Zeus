@@ -17,16 +17,24 @@
 #    stoppvakten: ordern står kvar som stoppad, ingen ny order, inget 339-försök, inget nytt uppdrag och ingen
 #    molnkörning (inget betalt), ingen fråga till ägaren, inget incidentärende och ingen utredning, uppdraget avfärdat
 #    ur felkön, och exakt två ärenden per projekt (granskningshinder hos codex, stoppad_del hos claude).
+#    Samma prov i omvänd ordning (uppdraget failed först, hindret sedan): samma följd, och hindret självt avfärdar
+#    uppdraget. Nästa natt i sandlådan: samma hinder räknar upp samma öppna ärende hos codex (inget nytt per natt).
+#    Det negativa provet, i två vanliga projekt: N, en annan order med ett äkta fel medan ett hinder finns i H
+#    (uppdraget står kvar i felkön, försöket märks inte om, och när ägaren avfärdar uppdraget och ordern blir stoppad
+#    av 188 märks ett sent försök inte om), och H, samma order efter ett löst hinder (ärendena stängda, delen omlagd
+#    för hand och byggd igen: det äkta felet står kvar i felkön och försöken märks inte om).
 # 3. Stopp innan något ändras: okänd källa för var och en av de sex källorna, ändrad ACL, en saknad tabell, en saknad
 #    kolumn, en trigger med 365:s namn på en annan funktion och en befintlig funktion med en annan källa.
-# 4. Torrkörningens mönster (begin, filen, självtestet två gånger, rollback): 7/7 två gånger, ingenting kvar.
-# 5. 365 två gånger: samma avtryck, ingen befintlig funktion ändrad, bara service_role kör de nya, självtestet 7/7 och
+# 4. Torrkörningens mönster (begin, filen, självtestet två gånger, rollback): 8/8 två gånger, ingenting kvar.
+# 5. 365 två gånger: samma avtryck, ingen befintlig funktion ändrad, bara service_role kör de nya, självtestet 8/8 och
 #    inga nya röda bland de berörda sviterna.
 # 6. Mutationer: varje försvagad del fångas av självtestet eller det driftlika provet, och utan rättningen (ingen
-#    markör för 339, inga triggrar) visar provet i det vanliga projektet 339:s betalda försök.
+#    markör för 339, inga triggrar) visar provet i det vanliga projektet 339:s betalda försök. Felblocket i
+#    felkötriggern: med ett fel i avfärdandet går molnets uppdatering igenom, uppdraget står i felkön och felet loggas
+#    som händelse; utan felblocket rullas molnets uppdatering tillbaka.
 # Nattpasset (322): sviten är med och grön, och 343:s svit är grön.
 # 7. Återställningen ger exakt före-lägets schema och källor (och driftens läge igen), en andra gång ändrar ingenting,
-#    och 365 igen ger 7/7.
+#    och 365 igen ger 8/8.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '365 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -52,7 +60,7 @@ KALLOR="'zeus_byggorder_inlamnad(uuid,numeric)', 'zeus_arende_oppna(jsonb)', 'ze
 NYA="'zeus_byggorder_inlamnad(uuid,numeric,integer,text)', 'zeus_byggorder_granskningshinder(uuid,text,text)',
      'zeus_granskningshinder_365(uuid)', 'zeus_forsok_granskningshinder_365()', 'zeus_felko_granskningshinder_365()', '$ST'"
 KALLOR_K='c50088dfa5c6fd089043f77869633fc0 edc154d151da430068e777f26ea865f9 7709f06b2742c69a8803afca9792adbc 3f085f4869eb7225e8013a135dd036b1 4d2dcb5228d8caa4dfe88777e03a882f 9eeb427302cc39b3a81d453056285799'
-NYA_K='f37084478774a6481c58af242cbe2476 536f119c7e73d0ffdee3b32b94d2b5b5 63a7b6d96e41151f00171d23e09d201c 9a10e16b6a5a4919d34025c7a8687992 b8f665d7402aa5a5c58118651ea82e2b 24420e452c4bd1239ae0fe6654a484ef'
+NYA_K='f37084478774a6481c58af242cbe2476 f5308cc736832311d94776056ad559bc 248515bf83e1513d371171a6ef8de58e 9a10e16b6a5a4919d34025c7a8687992 28f249ebee21f2b6ecfeafd40c759760 6b5ddd9f7a5f5c8ac18b2385eb47f52c'
 kallor() { $Q -At -d "$1" -c "select string_agg(coalesce(md5(pg_get_functiondef(to_regprocedure(s))), 'saknas'), ' ' order by o)
   from unnest(array[$2]) with ordinality u(s, o)"; }
 # Alla funktioner i public med källa och rättigheter.
@@ -191,7 +199,7 @@ SQL
 # (run_order), uppdraget failed (avsluta_uppdrag, reservgranskare_saknas), sedan försöket i finally (forsok_utfall:
 # resultat stoppad, byggarens leverantör och modell, felet som text, PR, SHA och proven). Sedan stoppvakten och
 # rökprovets svep. $2 en mutation efter installationen (eller tom).
-HINDER=8
+HINDER=9
 hinder() {
   [ -z "$2" ] || $Q -d "$1" -c "$2" >/dev/null || { echo 'hinder FEL mutationen gick inte att köra'; return; }
   { printf '%s\n' "$FIXTUR"; cat <<'SQL'; } | $Q -At -d "$1" 2>&1 | grep '^hinder ' || true
@@ -224,8 +232,9 @@ select 'hinder ordern ' || case when (select status || ':' || head_sha || ':' ||
   else 'FEL ' || (select status || ' ' || coalesce(utfall, '') from zeus_byggorder where id = (select id from o)) end;
 select 'hinder arendet ' || case when (select count(*) || ':' || min(a.klass) || ':' || min(a.ansvarig) || ':' || min(a.status) || ':' || max(a.antal)
                                          from zeus_arende a where a.kalla = 'granskningshinder' and a.order_id = (select id from o)
-                                          and a.signatur = 'granskningshinder365:' || (select id from o) || ':' || :SHA and a.head_sha = :SHA
-                                          and a.pr_nummer = 4851) = '1:arbete:codex:oppen:1'
+                                          and a.signatur = 'granskningshinder365:rokprov:' || zeus_rokprov_projekt() || ':del'
+                                                           || (select x.del_nr from zeus_byggorder x where x.id = (select id from o))
+                                          and a.head_sha = :SHA and a.pr_nummer = 4851) = '1:arbete:codex:oppen:1'
        and (select r ->> 'arende' from h) = (select r ->> 'arende' from h2) then 'ok'
   else 'FEL ' || coalesce((select string_agg(a.kalla || ':' || a.ansvarig || ':' || a.status, ',') from zeus_arende a where a.order_id = (select id from o)), 'inget ärende') end;
 select 'hinder underkant ' || case
@@ -260,6 +269,47 @@ select 'hinder fragor ' || case when (select count(*) from zeus_agarbeslut) = (s
 select 'hinder vyn ' || case when (select order_status || ':' || avslut || ':' || pr_nummer || ':' || head_sha from zeus_rokprov_lage
                                      where natt = (now() at time zone 'UTC')::date) = 'stoppad:hinder:4851:' || :SHA then 'ok'
   else 'FEL ' || coalesce((select order_status || ':' || coalesce(avslut, '-') from zeus_rokprov_lage where natt = (now() at time zone 'UTC')::date), 'ingen rad') end;
+-- Nästa natt: sandlådan får en ny plan och en ny order, och granskningen fungerar fortfarande inte. Samma hinder ska
+-- räkna upp samma öppna ärende hos codex (inget nytt öppet ärende per natt), och spärren ska hålla för den nya ordern:
+-- uppdraget avfärdat ur felkön, försöket system_ci och ingen ny order.
+\set SHA2 '\'6d2f1b4cae3058f79b1c2d3e4f5a6b7c8d9e0f1a\''
+create temp table s2 as select zeus_rokprov_starta(((now() at time zone 'UTC')::date + 1 + time '00:20') at time zone 'UTC') r;
+create temp table o2 as select ((select r from s2) ->> 'order')::uuid id, ((select r from s2) ->> 'plan')::uuid plan;
+select set_config('zeus.byggorder_fn', '1', false) is null;
+update zeus_byggorder set bygg_leverantor = 'openai', bygg_modell = 'gpt-6.1-sol', klass = 'koda-liten' where id = (select id from o2);
+select set_config('zeus.byggorder_fn', '', false) is null;
+create temp table t2 as select zeus_byggorder_uppdrag((select id from o2)) id;
+update agent_tasks set status = 'running', started_at = now() where id = (select id from t2);
+select zeus_byggorder_starta((select id from o2), (select id from t2)) is null;
+select set_config('request.jwt.claims', '{"role":"service_role"}', false) is null;
+select zeus_byggorder_inlamnad((select id from o2), 1.2, 4852, :SHA2) is null;
+create temp table h3 as select zeus_byggorder_granskningshinder((select id from o2), :SHA2, :MOT) r;
+create temp table tid2 as select id from t2;
+grant select on tid2 to service_role;
+set role service_role;
+update agent_tasks set status = 'failed', completed_at = now(),
+       error = 'PR #4852 byggd; leveransen är inte verifierad. ' || :MOT where id = (select id from tid2) and status = 'running';
+reset role;
+select zeus_forsok_logga((select id from t2), jsonb_build_object('resultat', 'stoppad', 'leverantor', 'openai', 'modell', 'gpt-6.1-sol',
+       'fel', :MOT, 'sammanfattning', :MOT, 'minuter', 4, 'pr_nummer', 4852, 'head_sha', :SHA2)) is null;
+select set_config('request.jwt.claims', '', false) is null;
+select zeus_stopp_svep_339() is null, zeus_stoppvakt() is null;
+select 'hinder natt2 ' || case
+  when (select id from o2) is null or (select id from o2) = (select id from o) then 'FEL nästa natt gav ingen ny order: ' || (select r::text from s2)
+  when (select count(*) || ':' || count(*) filter (where a.status in ('oppen', 'pagar')) || ':' || max(a.antal)
+          from zeus_arende a where a.kalla = 'granskningshinder' and a.project_id = zeus_rokprov_projekt()) is distinct from '1:1:2'
+    then 'FEL ärenden hos codex i sandlådan (alla:öppna:antal): ' || (select count(*) || ':' || count(*) filter (where a.status in ('oppen', 'pagar')) || ':' || max(a.antal)
+          from zeus_arende a where a.kalla = 'granskningshinder' and a.project_id = zeus_rokprov_projekt())
+  when (select r ->> 'arende' from h3) is distinct from (select r ->> 'arende' from h) or ((select r ->> 'ny' from h3))::boolean is not true
+    then 'FEL svaret natt två: ' || (select r::text from h3)
+  when (select a.beskrivning from zeus_arende a where a.id = (select (r ->> 'arende')::uuid from h3)) not like '%PR #4852%' then 'FEL ärendet visar inte den senaste natten'
+  when (select status || ':' || utfall from zeus_byggorder where id = (select id from o2)) is distinct from 'stoppad:Granskningshinder (365): ' || :MOT then 'FEL ordern natt två'
+  when (select status || ':' || i_felko from agent_tasks where id = (select id from t2)) is distinct from 'cancelled:false' then 'FEL uppdraget natt två avfärdades inte'
+  when (select string_agg(f.felsignatur || ':' || coalesce(f.felsignatur_fore, '-'), ',') from zeus_forsok f where f.order_id = (select id from o2)) is distinct from 'system_ci:ovrigt'
+    then 'FEL försöket natt två'
+  when (select count(*) from zeus_byggorder x where x.plan_id = (select plan from o2)) <> 1 then 'FEL en ny order natt två'
+  when (select count(*) from zeus_agarbeslut) <> (select n from fr) then 'FEL en fråga till ägaren natt två'
+  else 'ok' end;
 SQL
 }
 # Hindret i två vanliga projekt (inte sandlådan), i molnets ordning som ovan, med två valbara modellfamiljer (anthropic
@@ -269,10 +319,13 @@ SQL
 #   K: en rättning (försök 1, anthropic) efter ett underkänt bygge med ett räknat försök (anthropic, ci_rod) får hindret.
 #      Byggarens familj har alltså misslyckats på riktigt tidigare; hindret ska ändå inte ge något försök.
 # Sedan stoppvakten två gånger (339:s svep, felkön, regel 29 och 261:s utredningssvep ingår). $2 en mutation (eller tom).
-VANLIGT=8
+# $3 true för den omvända ordningen (uppdraget failed först, hindret sedan): följden ska vara densamma, och då är det
+# hindret självt som avfärdar uppdraget ur felkön.
+VANLIGT=9
 vanligt() {
   [ -z "$2" ] || $Q -d "$1" -c "$2" >/dev/null || { echo 'vanligt FEL mutationen gick inte att köra'; return; }
-  $Q -At -d "$1" 2>&1 <<'SQL' | grep '^vanligt ' || true
+  o=${3:-false}; [ "$o" = true ] && m=false || m=true
+  $Q -At -v omvand="$o" -v molnordning="$m" -d "$1" 2>&1 <<'SQL' | grep '^vanligt ' || true
 select set_config('request.jwt.claims', '', false) is null;
 update zeus_installningar set varde = '30' where nyckel in ('boardos.platser_max', 'boardos.platser_fran_start');
 update zeus_installningar set varde = '100000' where nyckel = 'budget.manadstak_totalt_sek';
@@ -358,13 +411,25 @@ create temp table fore as select (select count(*) from zeus_agarbeslut) fragor, 
 \set MOT '\'Ingen granskarfamilj skild från den faktiska byggaren är tillgänglig.\''
 select set_config('request.jwt.claims', '{"role":"service_role"}', false) is null;
 select zeus_byggorder_inlamnad(o, 1.2, 4851, :SHA) is null from p order by namn;
-create temp table h as select namn, zeus_byggorder_granskningshinder(o, :SHA, :MOT) r from p;
 -- Som molnet: en vanlig uppdatering av tabellen i rollen service_role (avsluta_uppdrag), så att triggern prövas i den rollen.
 grant select on p to service_role;
+\if :molnordning
+create temp table mellan as select null::text lage;
+create temp table h as select namn, zeus_byggorder_granskningshinder(o, :SHA, :MOT) r from p;
 set role service_role;
 update agent_tasks set status = 'failed', completed_at = now(),
        error = 'PR #4851 byggd; leveransen är inte verifierad. ' || :MOT where id in (select t from p) and status = 'running';
 reset role;
+\else
+-- Omvänd ordning: uppdraget failed först (det går in i felkön med ordern kvar i granskas), hindret sedan.
+set role service_role;
+update agent_tasks set status = 'failed', completed_at = now(),
+       error = 'PR #4851 byggd; leveransen är inte verifierad. ' || :MOT where id in (select t from p) and status = 'running';
+reset role;
+create temp table mellan as select string_agg(p.namn || ':' || x.status || ':' || x.i_felko || ':' || b.status, ' ' order by p.namn) lage
+  from p join agent_tasks x on x.id = p.t join zeus_byggorder b on b.id = p.o;
+create temp table h as select namn, zeus_byggorder_granskningshinder(o, :SHA, :MOT) r from p;
+\endif
 select zeus_forsok_logga(t, jsonb_build_object('resultat', 'stoppad', 'leverantor', 'anthropic', 'modell', 'claude-sonnet-5-5',
        'fel', :MOT, 'sammanfattning', :MOT, 'minuter', 4, 'steg', 12, 'verktyg', '{}'::jsonb, 'granskare', null, 'tak', null,
        'pr_nummer', 4851, 'head_sha', :SHA, 'tester', jsonb_build_object('grona', 3, 'roda', 0, 'ci_url', null, 'lage', 'gron'),
@@ -422,7 +487,14 @@ select 'vanligt felkon ' || case
   when (select count(*) from agent_events e join p on p.t = e.task_id where e.event_type = 'felko_avfarda' and e.data ->> 'orsak' = 'granskningshinder'
           and e.data ->> 'order' = p.o::text) <> 2 then 'FEL uppdragen avfärdades inte av 365'
   when (select count(*) from zeus_stoppvakt) <> (select vakt from fore) then 'FEL stoppvakten tog upp något'
+  -- I molnets ordning avfärdar triggern uppdraget; i den omvända ordningen låg det i felkön och hindret avfärdar det.
+  when exists (select 1 from h where ((r ->> 'uppdrag_avfardat')::boolean) is distinct from :omvand) then 'FEL hindrets svar om avfärdandet: ' || (select string_agg(namn || ':' || coalesce(r ->> 'uppdrag_avfardat', '-'), ' ' order by namn) from h)
+  when :omvand and (select lage from mellan) is distinct from 'K:failed:true:granskas V:failed:true:granskas' then 'FEL läget före hindret i den omvända ordningen: ' || coalesce((select lage from mellan), '-')
   else 'ok' end;
+-- Felblocket (L3): inget fel i avfärdandet ur felkön.
+select 'vanligt felhandelse ' || case when not exists (select 1 from agent_events e where e.event_type = 'granskningshinder_365_fel') then 'ok'
+  else 'FEL ' || (select count(*) || ' fel i avfärdandet: ' || string_agg(distinct (e.data ->> 'steg') || ': ' || left(e.data ->> 'fel', 80), '; ')
+                    from agent_events e where e.event_type = 'granskningshinder_365_fel') end;
 -- Regel 29 (261): ingen incident "Zeus har stannat" hos zeus och ingen utredning av en modell.
 select 'vanligt utredning ' || case
   when exists (select 1 from zeus_arende a join p on p.id = a.project_id where a.klass = 'incident' or a.ansvarig = 'zeus' or a.kalla = 'stoppvakt')
@@ -431,6 +503,174 @@ select 'vanligt utredning ' || case
   when (select count(*) from zeus_utredning) <> (select utredningar from fore) then 'FEL en utredning startades'
   when exists (select 1 from agent_events e where e.event_type in ('stopp339_fel', 'utredning_261_fel') and e.created_at >= (select min(x.created_at) from zeus_byggorder x join p on p.o = x.id))
     then 'FEL stoppvakten föll: ' || (select left(e.data::text, 200) from agent_events e where e.event_type in ('stopp339_fel', 'utredning_261_fel') order by e.id desc limit 1)
+  else 'ok' end;
+SQL
+}
+# Det negativa provet (granskningen av cd3fde4f, M2): de två triggrarna ska lämna andra uppdrag och försök orörda. Två
+# vanliga projekt med samma inställningar som ovan. H får hindret i molnets ordning. N har en annan order som får ett
+# äkta fel medan H:s hinder finns: uppdraget ska stå kvar i felkön och försöket behålla sin signatur; sedan avfärdar
+# ägaren uppdraget (188 gör ordern stoppad, utan hinder) och ett sent försök loggas som stoppat. H: hindret löses
+# (ärendena stängs), delen läggs om för hand (samma order planeras igen, med PR, SHA och utfall kvar), byggs igen och
+# får ett äkta fel; sedan avfärdar ägaren uppdraget och ett sent försök loggas. $2 en mutation (eller tom).
+NEG=5
+neg() {
+  [ -z "$2" ] || $Q -d "$1" -c "$2" >/dev/null || { echo 'neg FEL mutationen gick inte att köra'; return; }
+  $Q -At -d "$1" 2>&1 <<'SQL' | grep '^neg ' || true
+select set_config('request.jwt.claims', '', false) is null;
+update zeus_installningar set varde = '30' where nyckel in ('boardos.platser_max', 'boardos.platser_fran_start');
+update zeus_installningar set varde = '100000' where nyckel = 'budget.manadstak_totalt_sek';
+update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
+update zeus_installningar set varde = 'true' where nyckel in ('bygge.molnet', 'bygge.modellval_auto');
+update zeus_installningar set varde = '1' where nyckel = 'bygge.utredning_max';
+update zeus_installningar set varde = '100' where nyckel = 'bygge.order_max_sek';
+begin;
+select zeus_testhjalp_projekt_nycklar() is null;
+commit;
+create temp table n (namn text primary key, id uuid, plan uuid, o uuid, t uuid, t2 uuid);
+do $f$
+declare
+  agare text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
+  r record;
+  pid uuid; ide uuid; plan uuid; o uuid; t uuid;
+  delar jsonb := '[{"nr":1,"titel":"Del ett","mal":"Negativt prov för 365, del ett.","klart_nar":["provet går igenom"],"sokvagar":["ett/*"],"uppskattad_sek":15,"klass":"koda-liten"},
+                   {"nr":2,"titel":"Del två","mal":"Negativt prov för 365, del två.","klart_nar":["provet går igenom"],"sokvagar":["tva/*"],"uppskattad_sek":15,"klass":"koda-liten"}]';
+begin
+  for r in select * from (values ('H', 'Prov 365 negativt: samma order efter hindret'), ('N', 'Prov 365 negativt: en annan order')) x(namn, rubrik) loop
+    perform set_config('request.jwt.claims', agare, true);
+    insert into board_projects (name, thesis, status, phase, next_action)
+    values (r.rubrik, 'Fixtur för prov 365. Bara i en kastbar kopia.', 'aktiv', 'Validering', 'Prov för 365.')
+    returning id into pid;
+    perform set_config('zeus.ide_fn', '1', true);
+    insert into zeus_ideer (workspace_id, titel, kort, kalla, status, project_id)
+    values ((select id from zeus_workspaces where slug = 'zeus'), r.rubrik, '{"problem": "Prov för 365."}'::jsonb, 'import', 'godkand', pid)
+    returning id into ide;
+    insert into zeus_projektmandat (project_id, ide_id, ide_bedomning_id, board_sha, budget_bygge_sek, budget_verktyg_sek,
+                                    budget_annonser_sek, budget_utskick_sek, mandat, kommentar, kalla)
+    values (pid, ide, null, null, 5000, 0, 0, 0, '{}'::text[], 'Prov för 365.', 'import');
+    perform set_config('zeus.ide_fn', '', true);
+    perform set_config('request.jwt.claims', '', true);
+    perform set_config('zeus.modellbudget_prov', '1', true);
+    perform set_config('zeus.byggorder_fn', '1', true);
+    insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering, beslutad_at)
+    values (pid, 1, delar, 30, encode(sha256(convert_to(pid::text || 'neg365', 'UTF8')), 'hex'), 'godkand', 'Negativt prov för 365.', now())
+    returning id into plan;
+    perform set_config('zeus.byggorder_fn', '1', true);
+    insert into zeus_byggorder (plan_id, project_id, del_nr, forsok, titel, mal, klart_nar, sokvagar, budget_sek)
+    values (plan, pid, 1, 0, 'Del ett', 'Negativt prov för 365, del ett.', array['provet går igenom'], array['ett/*'], 15)
+    returning id into o;
+    perform set_config('zeus.byggorder_fn', '1', true);
+    update zeus_byggorder set bygg_leverantor = 'anthropic', bygg_modell = 'claude-sonnet-5-5', klass = 'koda-liten' where id = o;
+    perform set_config('zeus.byggorder_fn', '', true);
+    perform set_config('zeus.modellbudget_prov', '', true);
+    t := zeus_byggorder_uppdrag(o);
+    update agent_tasks set status = 'running', started_at = now() where id = t;
+    perform zeus_byggorder_starta(o, t);
+    insert into n values (r.namn, pid, plan, o, t, null);
+  end loop;
+  update zeus_agarbeslut set status = 'inaktuell', verkstalld_at = now(), resultat = 'Prov 365: fixturen.'
+   where project_id in (select id from n) and status = 'vantar';
+  for o in select x.id from zeus_arende x where x.project_id in (select id from n) and x.status in ('oppen', 'pagar') loop
+    perform zeus_arende_uppdatera(o, 'lost', 'Prov 365: fixturen.');
+  end loop;
+end $f$;
+\set SHA '\'5c1e0a3b9d2f47e68a0b1c2d3e4f5a6b7c8d9e0f\''
+\set MOT '\'Ingen granskarfamilj skild från den faktiska byggaren är tillgänglig.\''
+\set AKTA '\'Bygget stoppades: ordern går inte att bygga (prov)\''
+\set AGARE '\'{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}\''
+-- Försöken per order, i ordning: resultat:signatur:signaturen före.
+create function pg_temp.forsok(p uuid) returns text language sql as $$
+  select coalesce(string_agg(f.resultat || ':' || f.felsignatur || ':' || coalesce(f.felsignatur_fore, '-'), ' ' order by f.id), 'inga')
+    from zeus_forsok f where f.order_id = p $$;
+-- H: hindret i molnets ordning. N: ett äkta fel i en annan order medan H:s hinder finns.
+select set_config('request.jwt.claims', '{"role":"service_role"}', false) is null;
+select zeus_byggorder_inlamnad(o, 1.2, 4851, :SHA) is null from n where namn = 'H';
+create temp table h as select zeus_byggorder_granskningshinder(o, :SHA, :MOT) r from n where namn = 'H';
+grant select on n to service_role;
+set role service_role;
+update agent_tasks set status = 'failed', completed_at = now(),
+       error = 'PR #4851 byggd; leveransen är inte verifierad. ' || :MOT where id = (select t from n where namn = 'H') and status = 'running';
+update agent_tasks set status = 'failed', completed_at = now(), error = :AKTA where id = (select t from n where namn = 'N') and status = 'running';
+reset role;
+select zeus_forsok_logga(t, jsonb_build_object('resultat', 'stoppad', 'leverantor', 'anthropic', 'modell', 'claude-sonnet-5-5',
+       'fel', :MOT, 'sammanfattning', :MOT, 'minuter', 4, 'pr_nummer', 4851, 'head_sha', :SHA)) is null from n where namn = 'H';
+select zeus_forsok_logga(t, jsonb_build_object('resultat', 'fel', 'leverantor', 'anthropic', 'modell', 'claude-sonnet-5-5',
+       'fel', :AKTA, 'sammanfattning', :AKTA, 'minuter', 3)) is null from n where namn = 'N';
+select set_config('request.jwt.claims', '', false) is null;
+select 'neg hindret ' || case
+  when (select b.status || ':' || x.status || ':' || x.i_felko || ':' || pg_temp.forsok(n.o) from n join zeus_byggorder b on b.id = n.o join agent_tasks x on x.id = n.t where n.namn = 'H')
+       = 'stoppad:cancelled:false:stoppad:system_ci:ovrigt' and (select zeus_granskningshinder_365(o) from n where namn = 'H') then 'ok'
+  else 'FEL ' || (select b.status || ':' || x.status || ':' || x.i_felko || ':' || pg_temp.forsok(n.o) from n join zeus_byggorder b on b.id = n.o join agent_tasks x on x.id = n.t where n.namn = 'H') end;
+-- 1. Det äkta felet i N: uppdraget står kvar i felkön (inte avfärdat) och försöket behåller sin signatur.
+select 'neg felko ' || case
+  when (select x.status || ':' || x.i_felko from agent_tasks x join n on n.t = x.id where n.namn = 'N') is distinct from 'failed:true'
+    then 'FEL ' || (select x.status || ':' || x.i_felko from agent_tasks x join n on n.t = x.id where n.namn = 'N')
+  when exists (select 1 from agent_events e join n on n.t = e.task_id where n.namn = 'N' and e.event_type = 'felko_avfarda') then 'FEL det äkta felet avfärdades ur felkön'
+  when not exists (select 1 from agent_events e join n on n.t = e.task_id where n.namn = 'N' and e.event_type = 'task_to_felko') then 'FEL uppdraget gick inte till felkön'
+  when (select pg_temp.forsok(o) from n where namn = 'N') is distinct from 'fel:blockerad:-' then 'FEL försöket: ' || (select pg_temp.forsok(o) from n where namn = 'N')
+  when (select zeus_granskningshinder_365(o) from n where namn = 'N') then 'FEL ordern räknas som stoppad av hindret'
+  else 'ok' end;
+-- 2. Ägaren avfärdar uppdraget: 188 gör ordern stoppad, utan hinder. Ett sent försök loggas som stoppat.
+select set_config('request.jwt.claims', :AGARE, false) is null;
+select zeus_felko_atgard(t, 'avfarda') is null from n where namn = 'N';
+select set_config('request.jwt.claims', '{"role":"service_role"}', false) is null;
+select zeus_forsok_logga(t, jsonb_build_object('resultat', 'stoppad', 'leverantor', 'anthropic', 'modell', 'claude-sonnet-5-5',
+       'fel', 'Något annat stoppade ordern (prov)', 'sammanfattning', 'Stoppad av annat.', 'minuter', 3)) is null from n where namn = 'N';
+select set_config('request.jwt.claims', '', false) is null;
+select 'neg stoppad ' || case
+  when (select b.status || ':' || b.utfall from zeus_byggorder b join n on n.o = b.id where n.namn = 'N') is distinct from 'stoppad:Ägaren avfärdade orderns uppdrag.'
+    then 'FEL ordern: ' || (select b.status || ':' || coalesce(b.utfall, '-') from zeus_byggorder b join n on n.o = b.id where n.namn = 'N')
+  when (select zeus_granskningshinder_365(o) from n where namn = 'N') then 'FEL ordern räknas som stoppad av hindret'
+  when (select pg_temp.forsok(o) from n where namn = 'N') is distinct from 'fel:blockerad:- stoppad:ovrigt:-' then 'FEL försöken: ' || (select pg_temp.forsok(o) from n where namn = 'N')
+  when (select array_to_string(zeus_nasta_atgard_leverantorer(o), ',') from n where namn = 'N') is distinct from 'anthropic' then 'FEL byggarens familj räknas inte som misslyckad efter ett äkta fel'
+  else 'ok' end;
+-- 3. H: hindret är löst (ärendena stängs), delen läggs om för hand (samma order planeras igen; PR, SHA och utfall står
+--    kvar, och de senare försöken bär samma PR och SHA, som är det svåraste läget), byggs igen och får ett äkta fel.
+do $o$
+declare
+  a uuid; v_o uuid := (select o from n where namn = 'H'); v_t uuid;
+begin
+  for a in select x.id from zeus_arende x where x.project_id = (select id from n where namn = 'H') and x.status in ('oppen', 'pagar') loop
+    perform zeus_arende_uppdatera(a, 'lost', 'Prov 365: hindret är löst.');
+  end loop;
+  perform set_config('zeus.byggorder_fn', '1', true);
+  update zeus_byggorder set status = 'planerad', task_id = null, uppdaterad_at = now() where id = v_o;
+  perform set_config('zeus.byggorder_fn', '', true);
+  v_t := zeus_byggorder_uppdrag(v_o);
+  update agent_tasks set status = 'running', started_at = now() where id = v_t;
+  perform zeus_byggorder_starta(v_o, v_t);
+  update n set t2 = v_t where namn = 'H';
+end $o$;
+select set_config('request.jwt.claims', '{"role":"service_role"}', false) is null;
+set role service_role;
+update agent_tasks set status = 'failed', completed_at = now(), error = :AKTA where id = (select t2 from n where namn = 'H') and status = 'running';
+reset role;
+select zeus_forsok_logga(t2, jsonb_build_object('resultat', 'fel', 'leverantor', 'anthropic', 'modell', 'claude-sonnet-5-5',
+       'fel', :AKTA, 'sammanfattning', :AKTA, 'minuter', 3, 'pr_nummer', 4851, 'head_sha', :SHA)) is null from n where namn = 'H';
+select set_config('request.jwt.claims', '', false) is null;
+select 'neg omlagd ' || case
+  when (select t2 is null or t2 = t from n where namn = 'H') then 'FEL den omlagda ordern fick inget nytt uppdrag'
+  when (select x.status || ':' || x.i_felko from agent_tasks x join n on n.t2 = x.id where n.namn = 'H') is distinct from 'failed:true'
+    then 'FEL ' || (select x.status || ':' || x.i_felko from agent_tasks x join n on n.t2 = x.id where n.namn = 'H')
+  when exists (select 1 from agent_events e join n on n.t2 = e.task_id where n.namn = 'H' and e.event_type = 'felko_avfarda') then 'FEL det äkta felet efter hindret avfärdades ur felkön'
+  when (select pg_temp.forsok(o) from n where namn = 'H') is distinct from 'stoppad:system_ci:ovrigt fel:blockerad:-' then 'FEL försöken: ' || (select pg_temp.forsok(o) from n where namn = 'H')
+  when (select zeus_granskningshinder_365(o) from n where namn = 'H') then 'FEL den omlagda ordern räknas som stoppad av hindret'
+  else 'ok' end;
+select set_config('request.jwt.claims', :AGARE, false) is null;
+select zeus_felko_atgard(t2, 'avfarda') is null from n where namn = 'H';
+select set_config('request.jwt.claims', '{"role":"service_role"}', false) is null;
+select zeus_forsok_logga(t2, jsonb_build_object('resultat', 'stoppad', 'leverantor', 'anthropic', 'modell', 'claude-sonnet-5-5',
+       'fel', 'Något annat stoppade ordern (prov)', 'sammanfattning', 'Stoppad av annat.', 'minuter', 3, 'pr_nummer', 4851, 'head_sha', :SHA)) is null from n where namn = 'H';
+select set_config('request.jwt.claims', '', false) is null;
+-- Ordern är stoppad igen, nu av 188, med samma SHA som vid hindret och hindrets (stängda) ärende kvar.
+select 'neg omlagd_stoppad ' || case
+  when (select b.status || ':' || b.utfall || ':' || b.head_sha from zeus_byggorder b join n on n.o = b.id where n.namn = 'H')
+       is distinct from 'stoppad:Ägaren avfärdade orderns uppdrag.:' || :SHA
+    then 'FEL ordern: ' || (select b.status || ':' || coalesce(b.utfall, '-') from zeus_byggorder b join n on n.o = b.id where n.namn = 'H')
+  when not exists (select 1 from zeus_arende a join n on n.o = a.order_id where n.namn = 'H' and a.kalla = 'granskningshinder'
+                     and a.signatur = 'granskningshinder365:' || n.o || ':' || :SHA) then 'FEL hindrets ärende finns inte kvar'
+  when (select zeus_granskningshinder_365(o) from n where namn = 'H') then 'FEL ordern räknas som stoppad av hindret'
+  when (select pg_temp.forsok(o) from n where namn = 'H') is distinct from 'stoppad:system_ci:ovrigt fel:blockerad:- stoppad:ovrigt:-'
+    then 'FEL försöken: ' || (select pg_temp.forsok(o) from n where namn = 'H')
   else 'ok' end;
 SQL
 }
@@ -490,7 +730,7 @@ t=$( { printf 'begin;\n'; cat "$M365"
          printf "  r := r || ' ' || (select count(*) filter (where ok) || '/' || count(*) from public.$ST);\n"
        done
        printf "  raise exception 'TORR365:%%', r;\nend \$t\$;\nrollback;\n"; } | $Q -d "$DB" 2>&1 | sed -n 's/.*TORR365:\(.*\)/\1/p' || true)
-test "$t" = " 7/7 7/7" || fel "torrkörningen: '$t'"
+test "$t" = " 8/8 8/8" || fel "torrkörningen: '$t'"
 test "$(avtryck "$DB")" = "$FORE" || fel 'torrkörningen lämnade något kvar'
 echo "365 OK: torrkörningens mönster grönt två gånger i samma transaktion ($t), ingenting kvar"
 
@@ -523,13 +763,13 @@ done
 TRIGGRAR='zeus_forsok:CREATE TRIGGER zeus_forsok_granskningshinder_365 BEFORE INSERT ON public.zeus_forsok FOR EACH ROW EXECUTE FUNCTION zeus_forsok_granskningshinder_365()
 agent_tasks:CREATE TRIGGER zeus_z_felko_granskningshinder_365 AFTER UPDATE ON public.agent_tasks FOR EACH ROW WHEN ((new.i_felko AND (NOT COALESCE(old.i_felko, false)) AND (new.status = '"'failed'"'::text))) EXECUTE FUNCTION zeus_felko_granskningshinder_365()'
 test "$(triggrar "$DB")" = "$TRIGGRAR" || fel "triggrarna efter 365: $(triggrar "$DB")"
-r=$(monster "$DB"); test "$r" = 1111111 || fel "självtestet efter 365: $r $($Q -At -d "$DB" -c "select string_agg(detalj, ' | ') from $ST where not ok")"
+r=$(monster "$DB"); test "$r" = 11111111 || fel "självtestet efter 365: $r $($Q -At -d "$DB" -c "select string_agg(detalj, ' | ') from $ST where not ok")"
 R1=$(roda "$DB")
 test "$R1" = "$R0" || fel "berörda sviter ändrades: före '$R0', efter '$R1'"
 for s in rokprov_343 stopp_339 modellanslutning_273 byggorder; do
   r=$(svit "$DB" "zeus_selftest_$s"); [ "${r%/*}" = "${r#*/}" ] || fel "zeus_selftest_$s efter 365: $r"
 done
-echo "365 OK: 365 två gånger (samma avtryck och samma två triggrar, ingen befintlig funktion ändrad, bara service_role kör de två RPC:erna och ingen API-roll hjälparna), självtestet 7/7, 343, 339, 273 och 185 gröna, inga nya röda bland de berörda sviterna"
+echo "365 OK: 365 två gånger (samma avtryck och samma två triggrar, ingen befintlig funktion ändrad, bara service_role kör de två RPC:erna och ingen API-roll hjälparna), självtestet 8/8, 343, 339, 273 och 185 gröna, inga nya röda bland de berörda sviterna"
 
 # ---------------------------------------------------------------- det driftlika provet
 kopia "$DB" "${DB}_x"
@@ -543,35 +783,52 @@ ut=$(hinder "${DB}_h" "")
 slang "${DB}_h"
 n=$(printf '%s\n' "$ut" | grep -c ' ok$' || true)
 [ "$n" = "$HINDER" ] || fel "hindret ($n/$HINDER): $(printf '%s\n' "$ut" | grep -v ' ok$' | tr '\n' ' ')"
-echo "365 OK: hindret $n/$HINDER (ordern stoppad, ett ärende hos codex en gång, försöket stoppat med byggarens leverantör och signaturen system_ci, inte underkänt, ingen rättning, natten avslutad med hindret och steget pr, uppdraget avfärdat ur felkön, ingen fråga, vyn visar läget)"
+echo "365 OK: hindret $n/$HINDER (ordern stoppad, ett ärende hos codex en gång med sandlådans signatur, försöket stoppat med byggarens leverantör och signaturen system_ci, inte underkänt, ingen rättning, natten avslutad med hindret och steget pr, uppdraget avfärdat ur felkön, ingen fråga, vyn visar läget, och nästa natt räknar samma hinder upp samma öppna ärende med spärren kvar för den nya ordern)"
 kopia "$DB" "${DB}_v"
 ut=$(vanligt "${DB}_v" "")
 slang "${DB}_v"
 n=$(printf '%s\n' "$ut" | grep -c ' ok$' || true)
 [ "$n" = "$VANLIGT" ] || fel "hindret i ett vanligt projekt ($n/$VANLIGT): $(printf '%s\n' "$ut" | grep -v ' ok$' | tr '\n' ' ')"
 echo "365 OK: hindret i två vanliga projekt $n/$VANLIGT (delens första order och en rättning efter ett underkänt bygge, två valbara familjer): ordern stoppad, ingen ny order, inget 339-försök, inget nytt uppdrag och ingen molnkörning, försöket system_ci och byggarens familj inte misslyckad, två ärenden per projekt (codex och claude), ingen fråga, uppdraget avfärdat ur felkön, ingen incident och ingen utredning"
+kopia "$DB" "${DB}_v"
+ut=$(vanligt "${DB}_v" "" true)
+slang "${DB}_v"
+n=$(printf '%s\n' "$ut" | grep -c ' ok$' || true)
+[ "$n" = "$VANLIGT" ] || fel "hindret i omvänd ordning ($n/$VANLIGT): $(printf '%s\n' "$ut" | grep -v ' ok$' | tr '\n' ' ')"
+echo "365 OK: hindret i omvänd ordning i två vanliga projekt $n/$VANLIGT (uppdraget failed och i felkön med ordern i granskas, hindret sedan): hindret avfärdar uppdraget, och följden är densamma (inget betalt, ingen fråga, ingen incident, ingen utredning)"
+kopia "$DB" "${DB}_n"
+ut=$(neg "${DB}_n" "")
+slang "${DB}_n"
+n=$(printf '%s\n' "$ut" | grep -c ' ok$' || true)
+[ "$n" = "$NEG" ] || fel "det negativa provet ($n/$NEG): $(printf '%s\n' "$ut" | grep -v ' ok$' | tr '\n' ' ')"
+echo "365 OK: det negativa provet $n/$NEG (ett äkta fel i en annan order står kvar i felkön och försöket märks inte om; en order som 188 stoppat utan hinder räknas inte som stoppad av hindret; samma order omlagd och byggd igen efter ett löst hinder får sitt äkta fel och sitt stoppade försök behandlade som vanligt)"
 test "$(avtryck "$DB")" = "$EFTER" || fel 'det driftlika provet lämnade något kvar i mallen'
 
 # ---------------------------------------------------------------- 6. mutationer
 # $1 funktionen, $2 gammal text, $3 ny text, $4 del som ska bli röd ('repro' för det driftlika provet, 'hinder' för
-# hindret i sandlådan, 'vanligt' för hindret i de vanliga projekten), $5 namn.
+# hindret i sandlådan, 'vanligt' för hindret i de vanliga projekten, 'omvand' för samma prov i omvänd ordning, 'neg'
+# för det negativa provet), $5 namn.
 MUT=0
 andra() { printf "do \$m\$ declare d text := pg_get_functiondef(to_regprocedure('%s')); n text;
   begin n := replace(d, \$a\$%s\$a\$, \$b\$%s\$b\$); if n = d then raise exception 'mutationen ändrade inget'; end if; execute n; end \$m\$" "$1" "$2" "$3"; }
 mutera() {
   MUT=$((MUT + 1))
   sats=$(andra "$1" "$2" "$3")
-  if [ "$4" = repro ] || [ "$4" = hinder ] || [ "$4" = vanligt ]; then
+  if [ "$4" = repro ] || [ "$4" = hinder ] || [ "$4" = vanligt ] || [ "$4" = omvand ] || [ "$4" = neg ]; then
     kopia "$DB" "${DB}_mut"
     if [ "$4" = repro ]; then
       $Q -d "${DB}_mut" -c "$sats" >/dev/null || fel "mutationen $5 gick inte att köra"
       ut=$(repro "${DB}_mut" efter); m=$REPRO
     elif [ "$4" = vanligt ]; then
       ut=$(vanligt "${DB}_mut" "$sats"); m=$VANLIGT
-      case "$ut" in *'mutationen gick inte att köra'*) fel "mutationen $5 gick inte att köra" ;; esac
+    elif [ "$4" = omvand ]; then
+      ut=$(vanligt "${DB}_mut" "$sats" true); m=$VANLIGT
+    elif [ "$4" = neg ]; then
+      ut=$(neg "${DB}_mut" "$sats"); m=$NEG
     else
       ut=$(hinder "${DB}_mut" "$sats"); m=$HINDER
     fi
+    case "$ut" in *'mutationen gick inte att köra'*) fel "mutationen $5 gick inte att köra" ;; esac
     slang "${DB}_mut"
     n=$(printf '%s\n' "$ut" | grep -c ' ok$' || true)
     [ "$n" != "$m" ] || fel "mutationen $5 fångades inte av det driftlika provet ($4)"
@@ -608,8 +865,8 @@ mutera "$GH" "  perform set_config('zeus.byggorder_fn', '1', true);
   update zeus_byggorder set status = 'stoppad'" hinder 'hindret köar en rättning'
 mutera "$GH" "'ansvarig', 'codex'" "'ansvarig', 'zeus'" 5 'ärendet hos zeus (utreds av en modell)'
 mutera "$GH" "'klass', 'arbete'" "'klass', 'incident'" 5 'ärendet som incident'
-mutera "$GH" "v_sig := 'granskningshinder365:' || o.id::text || ':' || p_head;" "v_sig := 'granskningshinder365:' || o.id::text;" 5 'signaturen utan SHA'
-mutera "$GH" "  if o.status = 'stoppad' and o.head_sha is not distinct from p_head then" "  if false then" 5 'samma hinder igen nekas'
+mutera "$GH" "else 'granskningshinder365:' || o.id::text || ':' || p_head end;" "else 'granskningshinder365:' || o.id::text end;" 5 'signaturen utan SHA'
+mutera "$GH" "  if o.status = 'stoppad' and o.head_sha is not distinct from p_head and zeus_granskningshinder_365(o.id) then" "  if false then" 5 'samma hinder igen nekas'
 mutera "$GH" "   where project_id = o.project_id and plan_id = o.plan_id and avslutad_at is null;" "   where false;" 5 'natten väntar på sluttiden'
 mutera "$GH" "   where project_id = o.project_id and plan_id = o.plan_id and avslutad_at is null;" "   where false;" hinder 'natten väntar på sluttiden (driftlikt)'
 mutera "$GH" "  update zeus_byggorder set status = 'stoppad', utfall" "  update zeus_byggorder set status = 'granskas', utfall" hinder 'ordern blir hängande i granskas'
@@ -630,10 +887,50 @@ mutera "$TF" "  new.felsignatur := 'system_ci';" "  null;" 6 'försöket räknas
 mutera "$TF" "  new.felsignatur := 'system_ci';" "  null;" vanligt 'försöket räknas mot byggarens familj (vanligt projekt)'
 mutera "$TF" "or not zeus_granskningshinder_365(new.order_id) then" "or false then" vanligt 'varje stoppat försök blir system_ci (också det underkända före rättningen)'
 mutera "$HJ" "where o.id = p_order and o.status = 'stoppad'" "where false and o.status = 'stoppad'" 6 'ingen order räknas som stoppad av hindret'
-mutera "$TK" "  if v_order is null then" "  if true then" 6 'uppdraget står kvar i felkön'
-mutera "$TK" "  if v_order is null then" "  if true then" vanligt 'uppdraget står kvar i felkön: incident hos zeus (vanligt projekt)'
-mutera "$TK" "  perform set_config('zeus.uppdrag_fn', v_flagga, true);" "  null;" 6 'avfärdandet återställer inte flaggan'
+mutera "$TK" "    if v_order is null then" "    if true then" 6 'uppdraget står kvar i felkön'
+mutera "$TK" "    if v_order is null then" "    if true then" vanligt 'uppdraget står kvar i felkön: incident hos zeus (vanligt projekt)'
+mutera "$TK" "    perform set_config('zeus.uppdrag_fn', v_flagga, true);" "    null;" 6 'avfärdandet återställer inte flaggan'
+# Granskningen av cd3fde4f. M2, de breddande mutationerna: c1, felkötriggern avfärdar varje uppdrag som går in i felkön;
+# c2, hjälparen räknar varje stoppad order som stoppad av hindret; och hjälparen utan kravet på hindrets eget utfall
+# (då träffas samma order när den stoppats av annat efter ett löst hinder).
+C1A="where o.task_id = new.id and zeus_granskningshinder_365(o.id) order by"
+C1B="where o.task_id = new.id order by"
+C2A="       and (o.head_sha is not null"
+C2B="       and (true or o.head_sha is not null"
+UTFALL="            and o.utfall like 'Granskningshinder (365): %'"
+mutera "$TK" "$C1A" "$C1B" neg 'c1: felkötriggern avfärdar varje uppdrag som går in i felkön (negativt prov)'
+mutera "$TK" "$C1A" "$C1B" 8 'c1: felkötriggern avfärdar varje uppdrag som går in i felkön (självtestet)'
+mutera "$HJ" "$C2A" "$C2B" neg 'c2: hjälparen räknar varje stoppad order som stoppad av hindret (negativt prov)'
+mutera "$HJ" "$C2A" "$C2B" 8 'c2: hjälparen räknar varje stoppad order som stoppad av hindret (självtestet)'
+mutera "$HJ" "$UTFALL" "" neg 'hjälparen utan hindrets utfall: samma order efter ett löst hinder träffas (negativt prov)'
+mutera "$HJ" "$UTFALL" "" 8 'hjälparen utan hindrets utfall: samma order efter ett löst hinder träffas (självtestet)'
+# M3: hindret avfärdar ett uppdrag som redan ligger i felkön. L4: sandlådans signatur per projekt och del.
+mutera "$GH" "     where id = o.task_id and i_felko and status = 'failed';" "     where false;" omvand 'hindret avfärdar inte ett uppdrag som redan ligger i felkön: incident hos zeus (omvänd ordning)'
+mutera "$GH" "  v_sig := case when o.project_id = zeus_rokprov_projekt()" "  v_sig := case when false" hinder 'sandlådans ärende per order: ett nytt öppet ärende per natt'
+mutera "$HJ" "'granskningshinder365:rokprov:' || o.project_id::text || ':del' || o.del_nr" "'-'" hinder 'hjälparen känner inte sandlådans ärende: spärren släpper i sandlådan'
 echo "365 OK: $MUT mutationer fångas"
+# L3, felblocket i felkötriggern. Med ett fel i avfärdandet går molnets uppdatering igenom: uppdraget står i felkön
+# (failed) och felet loggas som händelsen granskningshinder_365_fel. Ordern är fortfarande stoppad med sina ärenden.
+# Utan felblocket rullas molnets uppdatering tillbaka och provet avbryts där.
+FELA="    perform set_config('zeus.uppdrag_fn', '1', true);"
+FELB="    raise exception 'prov365: fel i avfärdandet';"
+kopia "$DB" "${DB}_mut"
+ut=$(vanligt "${DB}_mut" "$(andra "$TK" "$FELA" "$FELB")")
+slang "${DB}_mut"
+for rad in 'vanligt fixturen ok' 'vanligt ordern ok' 'vanligt felkon FEL K:failed:true V:failed:true' \
+           'vanligt felhandelse FEL 2 fel i avfärdandet: felkon: prov365: fel i avfärdandet' 'vanligt forsoket ok'; do
+  case "$ut" in *"$rad"*) ;; *) fel "felblocket: provet visar inte '$rad': $(printf '%s\n' "$ut" | tr '\n' ' ')" ;; esac
+done
+kopia "$DB" "${DB}_mut"
+ut=$(vanligt "${DB}_mut" "$(andra "$TK" "$FELA" "$FELB"); $(andra "$TK" "    v_fel := sqlerrm;" "    raise;")")
+slang "${DB}_mut"
+case "$ut" in
+  *'mutationen gick inte att köra'*) fel 'felblocket: mutationen gick inte att köra' ;;
+  *'vanligt fixturen ok'*'vanligt ordern '*) fel "utan felblocket gick molnets uppdatering igenom: $(printf '%s\n' "$ut" | tr '\n' ' ')" ;;
+  *'vanligt fixturen ok'*) ;;
+  *) fel "utan felblocket: fixturen gick inte igenom: $(printf '%s\n' "$ut" | tr '\n' ' ')" ;;
+esac
+echo '365 OK: felblocket i felkötriggern: med ett fel i avfärdandet går molnets uppdatering igenom, uppdraget står i felkön, felet loggas som händelse och ordern är fortfarande stoppad; utan felblocket rullas molnets uppdatering tillbaka'
 # Utan rättningen efter granskningen (ingen markör för 339, inga triggrar) ska provet i de vanliga projekten visa det
 # betalda försöket: ordern blir underkänd och 339 lägger en ny order med en annan familj.
 kopia "$DB" "${DB}_mut"
@@ -651,12 +948,12 @@ if [ "$($Q -At -d "$DB" -c "select to_regprocedure('zeus_natt.command()') is not
   $Q -d "${DB}_natt" -c "alter database \"${DB}_natt\" set cron.use_background_workers = 'off'"
   cmd=$($Q -At -d "${DB}_natt" -c "select zeus_natt.command()")
   psql -X -q -d "${DB}_natt" -c "$cmd" >/dev/null 2>&1 || true
-  n=$($Q -At -d "${DB}_natt" -c "select count(*) from zeus_natt.result r where r.funktion = 'zeus_selftest_rokprov_inlamning_365' and r.status = 'passed' and r.ok = 7 and r.totalt = 7")
+  n=$($Q -At -d "${DB}_natt" -c "select count(*) from zeus_natt.result r where r.funktion = 'zeus_selftest_rokprov_inlamning_365' and r.status = 'passed' and r.ok = 8 and r.totalt = 8")
   n343=$($Q -At -d "${DB}_natt" -c "select count(*) from zeus_natt.result r where r.funktion = 'zeus_selftest_rokprov_343' and r.status = 'passed' and r.ok = r.totalt")
   slang "${DB}_natt"
   [ "$n" = 1 ] || fel "nattpasset: 365:s svit är inte med och grön ($n)"
   [ "$n343" = 1 ] || fel "nattpasset: 343:s svit är inte grön efter 365 ($n343)"
-  echo '365 OK: nattpasset har sviten med och grön (7/7), och 343:s svit är grön'
+  echo '365 OK: nattpasset har sviten med och grön (8/8), och 343:s svit är grön'
 else
   fel 'basen saknar 322 (zeus_natt)'
 fi
@@ -675,6 +972,6 @@ test "$(avtryck "$DB")" = "$FORE" || fel 'återställningen en andra gång ändr
 $Q -1 -d "$DB" -f "$M365" >/dev/null 2>&1 || fel '365 efter återställningen'
 test "$(avtryck "$DB")" = "$EFTER" || fel '365 efter återställningen gav inte efter-läget'
 test "$(triggrar "$DB")" = "$TRIGGRAR" || fel '365 efter återställningen gav inte de två triggrarna'
-r=$(monster "$DB"); test "$r" = 1111111 || fel "365 efter återställningen: $r"
-echo '365 OK: återställningen ger före-lägets schema och källor (och driftens läge), en andra gång ändrar ingenting, 365 igen ger 7/7'
+r=$(monster "$DB"); test "$r" = 11111111 || fel "365 efter återställningen: $r"
+echo '365 OK: återställningen ger före-lägets schema och källor (och driftens läge), en andra gång ändrar ingenting, 365 igen ger 8/8'
 echo 'prov 365: ok'

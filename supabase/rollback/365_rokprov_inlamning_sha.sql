@@ -9,15 +9,17 @@
 -- funktioner och självtestet zeus_selftest_rokprov_inlamning_365() tas bort.
 -- 249:s zeus_byggorder_inlamnad(uuid, numeric) rörs inte (md5 c50088dfa5c6fd089043f77869633fc0 före och efter).
 --   zeus_byggorder_inlamnad(uuid,numeric,integer,text)   f37084478774a6481c58af242cbe2476 -> finns inte
---   zeus_byggorder_granskningshinder(uuid,text,text)     536f119c7e73d0ffdee3b32b94d2b5b5 -> finns inte
---   zeus_granskningshinder_365(uuid)                     63a7b6d96e41151f00171d23e09d201c -> finns inte
+--   zeus_byggorder_granskningshinder(uuid,text,text)     f5308cc736832311d94776056ad559bc -> finns inte
+--   zeus_granskningshinder_365(uuid)                     248515bf83e1513d371171a6ef8de58e -> finns inte
 --   zeus_forsok_granskningshinder_365()                  9a10e16b6a5a4919d34025c7a8687992 -> finns inte
---   zeus_felko_granskningshinder_365()                   b8f665d7402aa5a5c58118651ea82e2b -> finns inte
---   zeus_selftest_rokprov_inlamning_365()                24420e452c4bd1239ae0fe6654a484ef -> finns inte
+--   zeus_felko_granskningshinder_365()                   28f249ebee21f2b6ecfeafd40c759760 -> finns inte
+--   zeus_selftest_rokprov_inlamning_365()                6b5ddd9f7a5f5c8ac18b2385eb47f52c -> finns inte
 -- Rader som 365 har skrivit (ordrarnas PR och SHA, stoppade ordrar, ärenden med kalla granskningshinder och 339:s
 -- ärenden med kalla stoppad_del, försök med signaturen system_ci och den ursprungliga i felsignatur_fore, avfärdade
--- uppdrag, nätter med avslut hinder och händelser) står kvar: de är driftens historik och läses av befintlig kod som
--- förut. 339:s ärende gör att stoppvakten låter en redan stoppad del vara också efter återställningen.
+-- uppdrag, nätter med avslut hinder och händelser, också granskningshinder_365_fel) står kvar: de är driftens historik
+-- och läses av befintlig kod som förut. 339:s ärende gör att stoppvakten låter en redan stoppad del vara också efter
+-- återställningen. Sandlådans ärende hos codex (signatur granskningshinder365:rokprov:<projekt>:del<nr>) står kvar som
+-- ett vanligt ärende.
 
 -- ================================================================ kontroll överst
 do $kalla365r$
@@ -29,11 +31,11 @@ begin
   end if;
   for r in select * from (values
       ('public.zeus_byggorder_inlamnad(uuid,numeric,integer,text)', 'f37084478774a6481c58af242cbe2476'),
-      ('public.zeus_byggorder_granskningshinder(uuid,text,text)', '536f119c7e73d0ffdee3b32b94d2b5b5'),
-      ('public.zeus_granskningshinder_365(uuid)', '63a7b6d96e41151f00171d23e09d201c'),
+      ('public.zeus_byggorder_granskningshinder(uuid,text,text)', 'f5308cc736832311d94776056ad559bc'),
+      ('public.zeus_granskningshinder_365(uuid)', '248515bf83e1513d371171a6ef8de58e'),
       ('public.zeus_forsok_granskningshinder_365()', '9a10e16b6a5a4919d34025c7a8687992'),
-      ('public.zeus_felko_granskningshinder_365()', 'b8f665d7402aa5a5c58118651ea82e2b'),
-      ('public.zeus_selftest_rokprov_inlamning_365()', '24420e452c4bd1239ae0fe6654a484ef')) x(fn, efter) loop
+      ('public.zeus_felko_granskningshinder_365()', '28f249ebee21f2b6ecfeafd40c759760'),
+      ('public.zeus_selftest_rokprov_inlamning_365()', '6b5ddd9f7a5f5c8ac18b2385eb47f52c')) x(fn, efter) loop
     if to_regprocedure(r.fn) is not null and md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.efter then
       raise exception '365 återställning: % har en okänd källa (md5 %). Ingenting ändrat.', r.fn,
         md5(pg_get_functiondef(to_regprocedure(r.fn)));
