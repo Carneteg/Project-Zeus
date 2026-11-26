@@ -1,5 +1,14 @@
 # Ägarbeslut
 
+
+## 2026-11-26: merge av tre Codex-PR:er i turordning
+
+Tobias skrev ”du mergar” efter Codex status för #1035, #1043 och #1053.
+Han följde upp med ”ok kör på” när Codex bekräftat ordningen #1035,
+#1043, #1053 och villkoren grön obligatorisk CI och fristående granskning
+på exakt head. Beskedet gäller merge av de tre PR:erna, inklusive de
+namngivna PR:ernas C-listade ändringar. Drift hanteras separat.
+
 ## 2026-11-26: 364 stoppad i torrkörningen, självtestet rättat
 
 Drift-ja för den rättade filen gavs 14:15 CET, efter rättningen och granskningen (översta raden). Raden 13:45 återger ägarens rapport av torrkörningen och vad rättningen gör. Uppdragsraden: `364-sjalvtest-drift-20261126` i [RESERVATIONER.json](RESERVATIONER.json).
