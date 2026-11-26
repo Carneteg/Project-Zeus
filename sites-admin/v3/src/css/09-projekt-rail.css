@@ -1,12 +1,15 @@
-/* Vänsterkolumn med projekt (#1091). Läggs bredvid innehållet; Zeus-vyerna ändras inte. */
+/* Vänsterkolumn med projekt (#1091). Zeus-vyer behåller full bredd (Tobias: ändra
+   inte zeus bilden; layoutkontrakten i test_bred_skarm / test_navigation_layout).
+   Rälen visas bara i projektnivån (body.pr-rail-visa). Rör aldrig .topp — forenklad
+   positionerar den absolut med margin:0; en margin-left här gav horisontell rullning. */
 :root{--railbredd:280px}
 .projekt-rail{
  position:fixed;inset:56px auto 0 var(--sidobredd);z-index:18;width:var(--railbredd);
  padding:14px 12px 24px;background:var(--yta);border-right:1px solid var(--kant);
- overflow-y:auto;scrollbar-width:thin;display:flex;flex-direction:column;gap:18px;
+ overflow-y:auto;scrollbar-width:thin;display:none;flex-direction:column;gap:18px;
 }
-.app{padding-left:calc(var(--sidobredd) + var(--railbredd))}
-.topp{margin-left:calc(var(--sidobredd) + var(--railbredd))}
+body.pr-rail-visa .projekt-rail{display:flex}
+body.pr-rail-visa .app{padding-left:calc(var(--sidobredd) + var(--railbredd))}
 .pr-rail-grupp{display:grid;gap:6px}
 .pr-rail-rubrik{margin:0 6px;font:700 10px var(--font);letter-spacing:1.5px;text-transform:uppercase;color:var(--dampad)}
 .pr-rail-rad{
@@ -76,16 +79,14 @@
 }
 @media(max-width:760px){
  :root{--railbredd:0px}
- .projekt-rail{
+ body.pr-rail-visa .projekt-rail{
   position:relative;inset:auto;width:100%;border-right:0;border-bottom:1px solid var(--kant);
-  max-height:none;padding:12px 16px
+  max-height:none;padding:12px 16px;display:flex
  }
- .app{padding-left:0}
- .topp{margin-left:0}
+ body.pr-rail-visa .app{padding-left:0}
  .pr-layout{grid-template-columns:1fr}
  .pr-rail-grupp{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
  .pr-rail-alla{margin-top:8px}
 }
 body:has(#app[hidden]) .projekt-rail{display:none}
-body:has(#app[hidden]) .app{padding-left:0}
-body:has(#app[hidden]) .topp{margin-left:0}
+body:has(#app[hidden]).pr-rail-visa .app{padding-left:0}

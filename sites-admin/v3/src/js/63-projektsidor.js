@@ -1,6 +1,7 @@
 // ---------- v3: vänsterkolumn och projektsidor (#1091) ----------
 // Tobias 2026-11-25: "cursor bygger" och "obs ändra inte zeus bilden utan lägg till detta som en vänster kolumn".
-// Dagens Zeus-vyer (Hem, Beslut, Drift, områdesflikar …) ritas oförändrade i #vy. Kolumnen ligger bredvid.
+// Dagens Zeus-vyer ritas oförändrade i #vy och behåller full bredd (ingen räl-padding). Kolumnen
+// visas i projektnivån (body.pr-rail-visa via 10-rutter.js) bredvid projektsidorna.
 // Ingen migration. Beslutskorten återanvänder beslutKort (41-beslut.js); ingen ny svarslogik.
 // Läsning: rälens data kommer ur samma underlag som fliken Väntar på dig (41c-vantar.js) via prRailFranVantar,
 // så att glesare läsning (#1083) inte får nya timers eller fler bakgrundskällor. Projektsidan läser bara när den är öppen.

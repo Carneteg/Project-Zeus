@@ -1245,3 +1245,7 @@ Tobias 2026-11-13-regeln (inget mer arbete efter okvitterat fel) hålls i `UNACK
 ## 2026-11-26 — Projektrail (#1091): återanvänd Väntar-på-dig-läsning
 
 Vänsterkolumnen för projekt fylls ur samma `vantarLas`-underlag som fliken Väntar på dig (hook i bakgrundsslingan och öppna fliken), inte via egen `lasSlinga` eller nya bakgrundskällor. Annars höjs `test-v3-glesare-lasning.cjs`-taket. Projektsidan (`#projektsida/<uuid>`) får egna läsningar bara när den är öppen. Beslutkort måste komma från `beslutKort` (41-beslut.js); ingen parallell svarslogik. Klientprov som anropar `BYGGDA.*` direkt måste sätta `aktuellRutt` till samma rutt, annars returnerar vyn tidigt och lämnar kvar HTML från uppstarten.
+
+## 2026-11-26 — Projektrail: ingen global padding, rör inte .topp
+
+Rälen får inte sätta `.app{padding-left:sidobredd+rail}` eller `.topp{margin-left:…}` globalt. Det bryter Zeus layoutkontrakt (`test_bred_skarm_som_mockupen` ≥1600 px efter sidomenyn) och forenklad topp (absolut, `margin:0`) → horisontell rullning vid 761 px. Visa rälen bara under `body.pr-rail-visa` (sätts i `visaRutt` när `rutt.niva==='projekt'`).

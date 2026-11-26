@@ -2,8 +2,8 @@
 
 - Mål: Vänsterkolumn med Zeus + projekt och en sida per projekt (#1091); dagens Zeus-vy oförändrad.
 - Ägare / reserv: cursor / claude
-- Gren och sha: cursor/projektsidor-vansterkolumn-4ba6 @ db959b92ebd674c557441b3ee6e53b5d8825de57, PR #1105
-- Gjort: Rail + projektsida + Alla projekt; Exact GODKÄNN på tip; lokala prov gröna.
-- Nästa steg: Grön CI; Claude mergar.
-- Hinder: inga (väntar CI)
-- Senast uppdaterad: 2026-11-26 06:10 CET av cursor
+- Gren och sha: cursor/projektsidor-vansterkolumn-4ba6 (tip uppdateras vid push), PR #1105
+- Gjort: Rail + projektsida + Alla projekt; Exact GODKÄNN på tidigare tip; CI klienttester föll på global räl-padding/.topp-marginal → rättat: räl bara under `body.pr-rail-visa` (projektnivå), ingen `.topp`-marginal.
+- Nästa steg: Exact GODKÄNN på nytt tip; grön CI; Claude mergar.
+- Hinder: Exact + CI kvar
+- Senast uppdaterad: 2026-11-26 av cursor

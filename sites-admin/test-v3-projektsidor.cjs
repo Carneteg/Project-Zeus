@@ -184,5 +184,13 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   assert(typeof ctx.BYGGDA.cockpit === 'function', 'cockpit-vyn finns kvar');
   assert(html.includes('id="projektRail"') && html.includes('id="vy"'), 'rail och vy är skilda element');
 
+  // ---- räl bara i projektnivån (Zeus behåller full bredd / layoutkontrakt) ----
+  const railCss = fs.readFileSync(path.join(__dirname, 'v3/src/css/09-projekt-rail.css'), 'utf8');
+  assert(html.includes('pr-rail-visa') && html.includes("rutt.niva==='projekt'"), 'visaRutt sätter pr-rail-visa i projektnivån');
+  assert(/body\.pr-rail-visa\s+\.app\s*\{\s*padding-left\s*:\s*calc/.test(railCss), 'räl-padding bara under pr-rail-visa');
+  assert(!/(^|\n)\.app\s*\{\s*padding-left\s*:\s*calc\(var\(--sidobredd\)\s*\+\s*var\(--railbredd\)\)/.test(railCss),
+    'ingen global .app-padding från rälen');
+  assert(!/\.topp\s*\{\s*margin-left\s*:\s*calc/.test(railCss), 'rälen rör inte .topp (forenklad absolut)');
+
   console.log('test-v3-projektsidor: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -1530,15 +1530,18 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,t
 @media(max-width:380px){.meny-primar .meny-val{padding-left:2px;padding-right:2px;font-size:10px;letter-spacing:-.01em}}
 .vantar-kommer{margin-top:24px}.vantar-kommer h2{font-size:15px;margin:0 0 4px}.vantar-kommer .vantar-rad{border-left-color:var(--kant)}
 </style>
-<style id="v3-projekt-rail">/* Vänsterkolumn med projekt (#1091). Läggs bredvid innehållet; Zeus-vyerna ändras inte. */
+<style id="v3-projekt-rail">/* Vänsterkolumn med projekt (#1091). Zeus-vyer behåller full bredd (Tobias: ändra
+   inte zeus bilden; layoutkontrakten i test_bred_skarm / test_navigation_layout).
+   Rälen visas bara i projektnivån (body.pr-rail-visa). Rör aldrig .topp — forenklad
+   positionerar den absolut med margin:0; en margin-left här gav horisontell rullning. */
 :root{--railbredd:280px}
 .projekt-rail{
  position:fixed;inset:56px auto 0 var(--sidobredd);z-index:18;width:var(--railbredd);
  padding:14px 12px 24px;background:var(--yta);border-right:1px solid var(--kant);
- overflow-y:auto;scrollbar-width:thin;display:flex;flex-direction:column;gap:18px;
+ overflow-y:auto;scrollbar-width:thin;display:none;flex-direction:column;gap:18px;
 }
-.app{padding-left:calc(var(--sidobredd) + var(--railbredd))}
-.topp{margin-left:calc(var(--sidobredd) + var(--railbredd))}
+body.pr-rail-visa .projekt-rail{display:flex}
+body.pr-rail-visa .app{padding-left:calc(var(--sidobredd) + var(--railbredd))}
 .pr-rail-grupp{display:grid;gap:6px}
 .pr-rail-rubrik{margin:0 6px;font:700 10px var(--font);letter-spacing:1.5px;text-transform:uppercase;color:var(--dampad)}
 .pr-rail-rad{
@@ -1608,19 +1611,17 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,t
 }
 @media(max-width:760px){
  :root{--railbredd:0px}
- .projekt-rail{
+ body.pr-rail-visa .projekt-rail{
   position:relative;inset:auto;width:100%;border-right:0;border-bottom:1px solid var(--kant);
-  max-height:none;padding:12px 16px
+  max-height:none;padding:12px 16px;display:flex
  }
- .app{padding-left:0}
- .topp{margin-left:0}
+ body.pr-rail-visa .app{padding-left:0}
  .pr-layout{grid-template-columns:1fr}
  .pr-rail-grupp{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
  .pr-rail-alla{margin-top:8px}
 }
 body:has(#app[hidden]) .projekt-rail{display:none}
-body:has(#app[hidden]) .app{padding-left:0}
-body:has(#app[hidden]) .topp{margin-left:0}
+body:has(#app[hidden]).pr-rail-visa .app{padding-left:0}
 </style>
 </head>
 <body>
@@ -1945,6 +1946,8 @@ async function visaRutt(hash,fokus=false){
  if(projekt)valtProjekt=projekt;
  ritaMeny(rutt);
  document.body?.setAttribute?.('data-vy',rutt.id);
+ // #1091: projekträlen syns i projektnivån; Zeus/cockpit behåller full bredd.
+ document.body?.classList?.toggle?.('pr-rail-visa',rutt.niva==='projekt');
  const n=$('vyNiva');n.textContent=rutt.id==='cockpit'?'Kommandobryggan':NIVAER[rutt.niva];n.className='vy-niva '+rutt.niva;
  $('vyRubrik').textContent=rutt.etikett;$('vyBeskrivning').textContent=rutt.beskrivning;
  document.title=rutt.etikett+' · Kommandobryggan';
@@ -13294,7 +13297,8 @@ BYGGDA['zeus/vaxeln']=ofWrapOmrade('zeus/vaxeln',BYGGDA['zeus/vaxeln']);
 BYGGDA.zeus=ofWrapOmrade('zeus',BYGGDA.zeus);
 // ---------- v3: vänsterkolumn och projektsidor (#1091) ----------
 // Tobias 2026-11-25: "cursor bygger" och "obs ändra inte zeus bilden utan lägg till detta som en vänster kolumn".
-// Dagens Zeus-vyer (Hem, Beslut, Drift, områdesflikar …) ritas oförändrade i #vy. Kolumnen ligger bredvid.
+// Dagens Zeus-vyer ritas oförändrade i #vy och behåller full bredd (ingen räl-padding). Kolumnen
+// visas i projektnivån (body.pr-rail-visa via 10-rutter.js) bredvid projektsidorna.
 // Ingen migration. Beslutskorten återanvänder beslutKort (41-beslut.js); ingen ny svarslogik.
 // Läsning: rälens data kommer ur samma underlag som fliken Väntar på dig (41c-vantar.js) via prRailFranVantar,
 // så att glesare läsning (#1083) inte får nya timers eller fler bakgrundskällor. Projektsidan läser bara när den är öppen.
