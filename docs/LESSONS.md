@@ -1262,6 +1262,10 @@ Läs `zeus_handelselogg` med `.eq('project_id', id)`. Client-filter `!h.project_
 
 `tests.test_cockpit_live` kräver `.innehall ≥1600` och `vanster≤1` på 1920 (Tobias 2026-11-24). All `.app`-padding utöver `--sidobredd` skapar `vanster > 1` och krymper bredden. Lösning: `pr-rail-visa` visar rälen överallt (fixed, utanför flödet); `pr-rail-skjut` (bara `rutt.niva==='projekt'`) skjuter innehållet. På Zeus: `pointer-events:none` på rälen och `auto` på länkar, annars fångar den forenklad `.fk-mer`. Rör aldrig `.topp`.
 
+## 2026-11-26 — Projektrail B3: smal ikonrad (Tobias)
+
+Overlay-räl på Zeus täckte innehållet (B3). Tobias: "Smal ikonrad (Rekommenderas)". Ihopfälld ~56 px (`--railikon`) med `padding-left` på `#innehall` (inte `.app`, inte `.topp`) ger överlapp 0 och behåller ≥1600/vanster≤1. Välj `#innehall`, inte `.innehall`: forenkladens `.innehall:has(#ckSkal…)` har ID-specificitet och vinner annars över class-selektorer. Utfälld: `pr-rail-opp` overlay som fångar klick (ingen `pointer-events:none`), stängs med Escape/klick utanför. Projektnivå: `pr-rail-skjut` alltid utfälld. Överlappsprov: `tests.test_projekt_rail_overlap` vid 1280/1440/1920.
+
 ## 2026-11-26 — Projektrail M2: vantarEfterLas
 
 Spegla rälen från Väntar-läsningen via `vantarEfterLas(d)` i `41c-vantar.js`, inte genom att skriva över `vantarBakgrund`/`BYGGDA.vantar` i `63-projektsidor.js`. Annars blir senare 41c-ändringar verkningslösa.

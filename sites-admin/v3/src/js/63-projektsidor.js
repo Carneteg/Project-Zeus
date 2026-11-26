@@ -1,8 +1,7 @@
 // ---------- v3: vänsterkolumn och projektsidor (#1091) ----------
-// Tobias 2026-11-25: "cursor bygger" och "obs ändra inte zeus bilden utan lägg till detta som en vänster kolumn".
-// Zeus-vyn i #vy oförändrad; kolumn synlig överallt (B1). På Zeus ligger rälen utanför flödet (B2);
-// i projektnivån skjuter pr-rail-skjut innehållet. Ingen migration. beslutKort återanvänds.
-// Rälens data ur vantarLas via vantarEfterLas (krok i 41c) — inga nya timers.
+// Tobias 2026-11-26: "Smal ikonrad (Rekommenderas)". Zeus: ~56 px ihopfälld i flödet, fälls ut till
+// full kolumn (overlay, Escape/klick utanför). Projektnivå: alltid utfälld (pr-rail-skjut).
+// Ingen migration. beslutKort återanvänds. Data ur vantarLas via vantarEfterLas (41c).
 const PR_ZEUS_FARG='#a58cf0';
 const PR_FARG_NAMN=[
  [/mingle/i,'#f0a24a'],
@@ -21,7 +20,7 @@ const PR_KEDJA=[
  {id:'besok',etikett:'Besök',station:null}
 ];
 const PR_STATION_IDX=Object.fromEntries(PR_KEDJA.map((s,i)=>[s.station,i]).filter(([k])=>k));
-let prRailModell=null,prRailAktiv=null;
+let prRailModell=null,prRailAktiv=null,prRailOpp=false;
 
 function prFarg(p,i=0){
  const namn=String(p?.name||p?.slug||'');
@@ -64,29 +63,56 @@ function prRailFranVantar(d){
  });
  return {zeusAntal:zeusN,projekt:rader,fel:projektFel||(projekt.length===0&&lageFel),lastAt:d.lastAt||Date.now()};
 }
+function prRailArProjekt(){return !!(aktuellRutt&&aktuellRutt.niva==='projekt');}
+function prRailSatKlasser(){
+ const b=document.body;if(!b?.classList)return;
+ b.classList.add('pr-rail-visa');
+ b.classList.toggle('pr-rail-skjut',prRailArProjekt());
+ // Projektnivå alltid utfälld; Zeus styrs av prRailOpp.
+ const opp=prRailArProjekt()||prRailOpp;
+ b.classList.toggle('pr-rail-opp',opp&&!prRailArProjekt());
+ const el=$('projektRail');
+ if(el){
+  el.setAttribute('aria-expanded',opp?'true':'false');
+  el.dataset.lage=prRailArProjekt()?'projekt':(prRailOpp?'opp':'ihop');
+ }
+}
+function prRailOppna(opp){
+ if(prRailArProjekt()){prRailOpp=false;prRailSatKlasser();return;}
+ prRailOpp=!!opp;
+ prRailSatKlasser();
+ prRailRita();
+}
 function prRailHtml(m,aktivId){
  if(!m)return '<p class="pr-rail-tom" role="status">Läser projekten…</p>';
  if(m.fel&&!(m.projekt&&m.projekt.length))return '<p class="pr-rail-tom" role="alert">Projekten kunde inte läsas.</p>';
  const zeusAktiv=aktivId==='zeus';
- let h='<div class="pr-rail-grupp"><p class="pr-rail-rubrik">Zeus</p>'
-  +'<a class="pr-rail-rad" href="#cockpit"'+(zeusAktiv?' aria-current="page"':'')+' style="--pr-farg:'+PR_ZEUS_FARG+'">'
+ const projektNiva=prRailArProjekt();
+ const utfalld=projektNiva||prRailOpp;
+ let h='';
+ if(!projektNiva){
+  h+='<button type="button" class="pr-rail-expand" data-pr-rail-toggle="1" aria-expanded="'+(utfalld?'true':'false')+'" aria-controls="projektRail" aria-label="'+(utfalld?'Fäll ihop projektkolumnen':'Fäll ut projektkolumnen')+'">'+(utfalld?'‹':'›')+'</button>';
+ }
+ h+='<div class="pr-rail-grupp"><p class="pr-rail-rubrik">Zeus</p>'
+  +'<a class="pr-rail-rad" href="#cockpit" aria-label="Zeus själv"'+(zeusAktiv?' aria-current="page"':'')+' style="--pr-farg:'+PR_ZEUS_FARG+'">'
   +'<span class="pr-rail-farg" aria-hidden="true"></span><span class="pr-rail-text"><strong>Zeus själv</strong><span>Systemet</span></span>'
   +prBadgeHtml(m.zeusAntal,'Öppna Zeus-beslut')+'</a></div>';
  h+='<div class="pr-rail-grupp"><p class="pr-rail-rubrik">Projekt</p>';
  if(!m.projekt.length)h+='<p class="pr-rail-tom">Inga aktiva projekt ännu.</p>';
  else for(const p of m.projekt){
   const vald=aktivId===p.id;
-  h+='<a class="pr-rail-rad" href="#projektsida/'+esc(p.id)+'"'+(vald?' aria-current="page"':'')+' style="--pr-farg:'+esc(p.farg)+'">'
+  h+='<a class="pr-rail-rad" href="#projektsida/'+esc(p.id)+'" aria-label="'+esc(p.name)+'"'+(vald?' aria-current="page"':'')+' style="--pr-farg:'+esc(p.farg)+'">'
    +'<span class="pr-rail-farg" aria-hidden="true"></span><span class="pr-rail-text"><strong>'+esc(p.name)+'</strong><span>'+esc(p.steg)+'</span></span>'
    +prBadgeHtml(p.antal)+'</a>';
  }
- h+='</div><a class="pr-rail-alla" href="#alla-projekt"'+(aktivId==='alla'?' aria-current="page"':'')+'>Alla projekt</a>';
+ h+='</div><a class="pr-rail-alla" href="#alla-projekt" aria-label="Alla projekt"'+(aktivId==='alla'?' aria-current="page"':'')+'>Alla projekt</a>';
  return h;
 }
 function prRailRita(m=prRailModell,aktivId=prRailAktiv){
  const el=$('projektRail');if(!el)return;
  if(m)prRailModell=m;
  if(aktivId!==undefined)prRailAktiv=aktivId;
+ prRailSatKlasser();
  el.innerHTML=prRailHtml(prRailModell,prRailAktiv);
 }
 function prRailAktivFranRutt(rutt,projekt){
@@ -96,8 +122,19 @@ function prRailAktivFranRutt(rutt,projekt){
  return null;
 }
 function prRailSynkaAktiv(){
+ if(prRailArProjekt())prRailOpp=false;
  prRailRita(prRailModell,prRailAktivFranRutt(aktuellRutt,valtProjekt));
 }
+document.addEventListener('click',e=>{
+ const t=e.target?.closest?.('[data-pr-rail-toggle]');
+ if(t){e.preventDefault();prRailOppna(!prRailOpp);return;}
+ if(!prRailOpp||prRailArProjekt())return;
+ const rail=$('projektRail');
+ if(rail&&!rail.contains(e.target))prRailOppna(false);
+});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&prRailOpp&&!prRailArProjekt())prRailOppna(false);
+});
 
 // ---- kedja och beslut under steg ----
 function prKedjaLage(stegIdx,lr,publicerad,besok){

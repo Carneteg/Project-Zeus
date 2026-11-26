@@ -1,20 +1,43 @@
-/* Vänsterkolumn (#1091). Syns på alla vyer (pr-rail-visa). Rör aldrig .topp.
-   Zeus-vy: rälen ligger utanför flödet (ingen .app-padding) så cockpit_live ≥1600 håller.
-   Projektnivå: pr-rail-skjut skjuter innehållet. Se docs/LESSONS.md. */
-:root{--railbredd:280px}
+/* Vänsterkolumn (#1091). Tobias 2026-11-26: "Smal ikonrad (Rekommenderas)".
+   Zeus: ihopfälld ~56 px i flödet via .innehall padding-left (ingen .app-offset, rör aldrig .topp)
+   så cockpit_live ≥1600 / vanster≤1 håller och överlapp=0. Utfälld: overlay som fångar klick.
+   Projektnivå: alltid utfälld med .app-padding (pr-rail-skjut). */
+:root{--railbredd:280px;--railikon:56px}
 .projekt-rail{
- position:fixed;inset:56px auto 0 var(--sidobredd);z-index:18;width:var(--railbredd);
- padding:14px 12px 24px;background:var(--yta);border-right:1px solid var(--kant);
- overflow-y:auto;scrollbar-width:thin;display:none;flex-direction:column;gap:18px;
+ position:fixed;inset:56px auto 0 var(--sidobredd);z-index:18;width:var(--railikon);
+ padding:10px 6px 24px;background:var(--yta);border-right:1px solid var(--kant);
+ overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;display:none;flex-direction:column;gap:10px;
 }
 body.pr-rail-visa .projekt-rail{display:flex}
-/* Zeus: rälen utanför flödet — låt klick passera tom yta (forenklad .fk-mer m.m.). */
-body.pr-rail-visa:not(.pr-rail-skjut) .projekt-rail{pointer-events:none}
-body.pr-rail-visa:not(.pr-rail-skjut) .projekt-rail a,
-body.pr-rail-visa:not(.pr-rail-skjut) .projekt-rail button{pointer-events:auto}
+/* Ihopfälld Zeus: rensa innehållet förbi ikonraden utan att flytta .innehall-boxen (vanster≈0).
+   #innehall slår forenkladens .innehall:has(#ckSkal…) (ID-specificitet). Rör aldrig .topp. */
+body.pr-rail-visa:not(.pr-rail-skjut):not(.pr-rail-opp) #innehall{
+ padding-left:calc(var(--railikon) + 40px)
+}
+/* Utfälld på Zeus: full bredd ovanpå innehållet och fångar alla klick själv. */
+body.pr-rail-opp:not(.pr-rail-skjut) .projekt-rail{
+ width:var(--railbredd);padding:14px 12px 24px;z-index:40;
+ box-shadow:8px 0 24px color-mix(in srgb,var(--text) 12%,transparent)
+}
+body.pr-rail-skjut .projekt-rail{width:var(--railbredd);padding:14px 12px 24px}
 body.pr-rail-skjut .app{padding-left:calc(var(--sidobredd) + var(--railbredd))}
+.pr-rail-expand{
+ flex:0 0 auto;align-self:center;width:40px;height:32px;border:1px solid var(--kant);border-radius:10px;
+ background:var(--yta-2);color:var(--text);cursor:pointer;font:700 14px var(--font);padding:0
+}
+.pr-rail-expand:hover{background:var(--kant)}
 .pr-rail-grupp{display:grid;gap:6px}
 .pr-rail-rubrik{margin:0 6px;font:700 10px var(--font);letter-spacing:1.5px;text-transform:uppercase;color:var(--dampad)}
+body.pr-rail-visa:not(.pr-rail-skjut):not(.pr-rail-opp) .pr-rail-rubrik,
+body.pr-rail-visa:not(.pr-rail-skjut):not(.pr-rail-opp) .pr-rail-text,
+body.pr-rail-visa:not(.pr-rail-skjut):not(.pr-rail-opp) .pr-rail-badge,
+body.pr-rail-visa:not(.pr-rail-skjut):not(.pr-rail-opp) .pr-rail-alla{display:none}
+body.pr-rail-visa:not(.pr-rail-skjut):not(.pr-rail-opp) .pr-rail-rad{
+ grid-template-columns:1fr;justify-items:center;min-height:40px;padding:6px;gap:0
+}
+body.pr-rail-visa:not(.pr-rail-skjut):not(.pr-rail-opp) .pr-rail-farg{
+ width:22px;height:22px;border-radius:8px;align-self:center
+}
 .pr-rail-rad{
  display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;
  min-height:48px;padding:8px 10px;border:1px solid transparent;border-radius:12px;
@@ -81,12 +104,13 @@ body.pr-rail-skjut .app{padding-left:calc(var(--sidobredd) + var(--railbredd))}
  :root{--railbredd:240px}
 }
 @media(max-width:760px){
- :root{--railbredd:0px}
+ :root{--railbredd:0px;--railikon:0px}
  body.pr-rail-visa .projekt-rail{
   position:relative;inset:auto;width:100%;border-right:0;border-bottom:1px solid var(--kant);
   max-height:none;padding:12px 16px;display:flex
  }
  body.pr-rail-skjut .app{padding-left:0}
+ body.pr-rail-visa:not(.pr-rail-skjut):not(.pr-rail-opp) #innehall{padding-left:revert}
  .pr-layout{grid-template-columns:1fr}
  .pr-rail-grupp{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
  .pr-rail-alla{margin-top:8px}

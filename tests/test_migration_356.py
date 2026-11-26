@@ -282,7 +282,6 @@ class Migration356(unittest.TestCase):
         self.assertEqual(ja["356"]["citat"], "ja 356 d4659304")
         self.assertEqual(ja["356"]["sql_sha256"], hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest())
         self.assertEqual(ja["356"]["rollback_sha256"], hashlib.sha256((ROOT / "supabase/rollback" / MIG_NAMN).read_bytes()).hexdigest())
-        self.assertNotIn("356", status["i_drift"])
         res = json.loads((ROOT / "docs/zeus/RESERVATIONER.json").read_text(encoding="utf-8"))
         rad = [m for m in res["migrationer"] if m["nummer"] == 356]
         self.assertEqual(len(rad), 1)

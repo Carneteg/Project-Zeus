@@ -1,5 +1,13 @@
 # Ägarbeslut
 
+## 2026-11-26: projekträlen som smal ikonrad (#1091 / #1105)
+
+Uppdragsraden: `cursor-projektsidor-vansterkolumn-20261126` i [RESERVATIONER.json](RESERVATIONER.json). Frågeformulär hos Claude efter B3 (rälen täckte Zeus-vyn).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 11:15 CET | "Smal ikonrad (Rekommenderas)" | Cursor bygger en smal rad på cirka 56 px med en ikon per projekt (och Zeus själv), bredvid Zeus-vyn på alla sidor, i flödet så att den täcker ingenting. Raden fälls ut till full bredd vid klick och fälls ihop igen; utfälld får den ligga över innehållet men ska fånga klicken själv (ingen `pointer-events:none` över dold yta) och stängas med Escape eller klick utanför. Layoutkontraktet (`tests.test_cockpit_live`, ≥1600 px på 1920) står orört. I projektområdet får kolumnen vara utfälld som i dag. Ikonerna har `aria-label` med projektnamnet; utfällningen har `aria-expanded`. Överlappsprov krävs: 0 px vid 1280/1440/1920 på cockpit, Väntar, Ekonomi och Inställningar. | Merge av #1105 efter Exact GODKÄNN och grön CI (Tobias: "1105 du mergar"). |
+
 ## 2026-11-26: fliken "Väntar på dig" visar bara beslut
 
 Regeln: R4 i [planen Zeus ända till ända, version 2](../plan/ZEUS-ANDA-TILL-ANDA-V2-2026-11-25.md) och [AUTONOMI.md](AUTONOMI.md), avsnittet "Ändring 2026-11-25". Uppdragsraden: `kommandobryggan-vantar-bara-beslut-20261126` i [RESERVATIONER.json](RESERVATIONER.json).
@@ -9,6 +17,21 @@ Regeln: R4 i [planen Zeus ända till ända, version 2](../plan/ZEUS-ANDA-TILL-AN
 | 06:00 CET | "så här står det i kommandebryggan nu, det är ju helt galet för många saker, vad beror detta på" | Ägaren såg 15 poster, varav två var affärsbeslut. | Inget |
 | 06:15 CET | "Ja, stäng de gamla ärendena" | Claude stängde tio gamla ärenden med ansvarig ägaren i drift (nio från stoppvakten 13–23/11, ett om en molnkörning utan kvitto) med angiven orsak, och gjorde frågan om den redan mergade #1100 inaktuell. | Inget |
 | 06:15 CET | "Du kan ta ombyggnaden själv" | Claude bygger om fliken i stället för Cursor (uppdraget låg i ärende #1097). | Inget |
+
+## 2026-11-26: mandatet och plan v2 mergade
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 05:52 CET | "1100 du mergar" | Merge-ja för #1100 (mandatet "går att ångra" i AUTONOMI.md, AGENTS.md och plan v2). GODKÄNN fanns på exakt 37455c0d och CI var grön. Claude mergade 05:55 CET (6b29b001). | Inget |
+| 06:50 CET | Frågeformulär om ny kontrollsumma för 364: "ja 364 048e04d5 (Rekommenderas)" | Drift-ja för migration 364, bundet till SQL-filens sha256 048e04d5ab26548c3dc14c9a6a2a58f41d8cf61a9ed26c9a289f222a7e41e91a. 364 driftsätts före 363. Ersätter ja:t för db1232bb, som gällde filen innan kommentaren "körs efter 363" togs bort. | Inget |
+| 06:30 CET | "ja 364" och "1103 du mergar"; i frågeformuläret: "ja 364 db1232bb (Rekommenderas)" | Merge-ja för #1103: Claude mergar vid GODKÄNN på exakt head och grön CI. Drift-ja:t för db1232bb ersattes 06:50, se raden ovan. | Inget |
+| 06:25 CET | "Svarat ja på elpriskollen" | Tobias har svarat Ja på frågan "Projektet har inget nästa steg: Elpriskollen" i Beslutskön. Zeus lägger ett planeringsuppdrag som föreslår nästa del. | Inget |
+
+## 2026-11-25: arbetsfördelaren och självständighetsmåttet (migration 364)
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 19:45 CET | "ja enig, kör på detta men glöm inte det andra du skall göra" | Bygg-ja för punkt 2 (en arbetsfördelare som håller platserna fyllda och gör ett omförsök med en annan modellfamilj när något fallerar) och punkt 4 (ett dagligt mått på självständighet i Kommandobryggan), i migration 364 och kortet överst på Hem. "Det andra" läses som uppföljningen till punkt 2: dispatchen 07:15 skapar inga nya [PROJEKT]-uppdrag så länge ingen exekverare kan ta dem (annars avbryts ett nytt uppdrag varje dygn). *Claudes tolkning, som Tobias kan ändra:* ett [PROJEKT]-uppdrag som ingen exekverare kan ta avbryts efter `fordelare.ko_max_min` (30 min) och blir ett ärende hos zeus, ett per projekt, i stället för en molnkörning (molnet tar bara arbetsytan zeus) eller en byggorder (kräver en godkänd plan); familjebytet gäller utredningar, eftersom byggordrar redan byter familj genom 199/203 och 339. Ja:t är inget drift-ja och inget mergebeslut. | Merge (C-listan: migrationen, `sites-admin/`, `contracts/`) och drift-ja för 364 bundet till SQL-filens sha256, efter 363. |
 
 ## 2026-11-25: Zeus ända till ända, mandat och piloter
 

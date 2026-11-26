@@ -112,7 +112,7 @@ const ctx = {
   createClient: () => sb,
 };
 vm.createContext(ctx);
-vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=prRailHtml;this.prRailRita=prRailRita;this.prFarg=prFarg;this.prKedjaLage=prKedjaLage;this.prHuvudHtml=prHuvudHtml;this.BYGGDA=BYGGDA;this.tolkaHash=tolkaHash;this.visaRutt=visaRutt;this.ritaMeny=ritaMeny;this.vantarLas=vantarLas;this.beslutKort=beslutKort;this.RUTT=RUTT;Object.defineProperty(this,"aktuellRutt",{get(){return aktuellRutt},set(v){aktuellRutt=v}});Object.defineProperty(this,"valtProjekt",{get(){return valtProjekt},set(v){valtProjekt=v}});', ctx);
+vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=prRailHtml;this.prRailRita=prRailRita;this.prRailOppna=prRailOppna;this.prFarg=prFarg;this.prKedjaLage=prKedjaLage;this.prHuvudHtml=prHuvudHtml;this.BYGGDA=BYGGDA;this.tolkaHash=tolkaHash;this.visaRutt=visaRutt;this.ritaMeny=ritaMeny;this.vantarLas=vantarLas;this.beslutKort=beslutKort;this.RUTT=RUTT;Object.defineProperty(this,"aktuellRutt",{get(){return aktuellRutt},set(v){aktuellRutt=v}});Object.defineProperty(this,"valtProjekt",{get(){return valtProjekt},set(v){valtProjekt=v}});Object.defineProperty(this,"prRailOpp",{get(){return prRailOpp},set(v){prRailOpp=!!v}});', ctx);
 
 (async () => {
   el('app').hidden = false;
@@ -208,20 +208,45 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   assert(typeof ctx.BYGGDA.cockpit === 'function', 'cockpit-vyn finns kvar');
   assert(html.includes('id="projektRail"') && html.includes('id="vy"'), 'rail och vy är skilda element');
 
-  // ---- B1/B2: räl synlig överallt; padding bara i projektnivå (pr-rail-skjut) ----
+  // ---- B1/ikonrad: räl synlig överallt; Zeus ~56 px i flödet; projektnivå utfälld ----
   const railCss = fs.readFileSync(path.join(__dirname, 'v3/src/css/09-projekt-rail.css'), 'utf8');
   const rutterSrc = fs.readFileSync(path.join(__dirname, 'v3/src/js/10-rutter.js'), 'utf8');
-  assert(rutterSrc.includes("classList?.add?.('pr-rail-visa')") || rutterSrc.includes("classList.add('pr-rail-visa')"),
+  const railJs = fs.readFileSync(path.join(__dirname, 'v3/src/js/63-projektsidor.js'), 'utf8');
+  assert(rutterSrc.includes('prRailSatKlasser') || rutterSrc.includes("classList.add('pr-rail-visa')") || rutterSrc.includes("classList?.add?.('pr-rail-visa')"),
     'visaRutt sätter pr-rail-visa på alla vyer (B1)');
-  assert(/toggle\?\.\('pr-rail-skjut',\s*rutt\.niva==='projekt'\)/.test(rutterSrc),
-    'pr-rail-skjut bara i projektnivån (B2)');
+  assert(/--railikon\s*:\s*56px/.test(railCss), 'ihopfälld räl ~56 px (Tobias ikonrad)');
+  assert(/body\.pr-rail-visa:not\(\.pr-rail-skjut\):not\(\.pr-rail-opp\)\s+#innehall\s*\{[^}]*padding-left\s*:\s*calc\(var\(--railikon\)/.test(railCss),
+    'ihopfälld Zeus: padding-left i #innehall (slår forenklad :has(#ckSkal), överlapp 0)');
   assert(/body\.pr-rail-skjut\s+\.app\s*\{\s*padding-left\s*:\s*calc/.test(railCss),
-    'räl-padding under pr-rail-skjut, inte på Zeus');
+    'räl-padding under pr-rail-skjut på projektnivå');
   assert(!/body\.pr-rail-visa\s+\.app\s*\{\s*padding-left\s*:\s*calc/.test(railCss),
-    'ingen .app-padding under enbart pr-rail-visa (B2)');
-  assert(/body\.pr-rail-visa:not\(\.pr-rail-skjut\)\s+\.projekt-rail\s*\{\s*pointer-events\s*:\s*none/.test(railCss),
-    'Zeus-räl släpper igenom klick i tom yta (B2)');
-  assert(!/\.topp\s*\{\s*margin-left\s*:\s*calc/.test(railCss), 'rälen rör inte .topp (forenklad absolut)');
+    'ingen .app-padding under enbart pr-rail-visa');
+  assert(!/pointer-events\s*:\s*none/.test(railCss.replace(/\/\*[\s\S]*?\*\//g, '')),
+    'utfälld räl fångar klick (ingen pointer-events:none i CSS-regler)');
+  assert(!/\.topp\s*\{[^}]*padding-left/.test(railCss) && !/\.topp\s*\{[^}]*margin-left\s*:\s*calc/.test(railCss),
+    'rälen rör inte .topp (forenklad absolut)');
+  assert(/aria-expanded/.test(railJs) && /data-pr-rail-toggle/.test(railJs),
+    'utfällning har aria-expanded och toggle-knapp');
+  assert(/aria-label="'\+\s*esc\(p\.name\)/.test(railJs) || railHtml.includes('aria-label="Mingle"'),
+    'projektikoner har aria-label med namnet');
+  assert(/Escape/.test(railJs) && /prRailOppna\(false\)/.test(railJs),
+    'Escape och klick utanför fäller ihop');
+
+  // ---- ihopfälld Zeus: aria-expanded false; utfälld true ----
+  ctx.aktuellRutt = ctx.RUTT.cockpit;
+  ctx.prRailOpp = false;
+  const ihop = ctx.prRailHtml(m, 'zeus');
+  assert(ihop.includes('aria-expanded="false"') && ihop.includes('data-pr-rail-toggle'),
+    'ihopfälld Zeus har expand-knapp med aria-expanded=false');
+  assert(ihop.includes('aria-label="Zeus själv"') && ihop.includes('aria-label="Mingle"'),
+    'Zeus och projekt har aria-label');
+  ctx.prRailOpp = true;
+  const opp = ctx.prRailHtml(m, 'zeus');
+  assert(opp.includes('aria-expanded="true"'), 'utfälld Zeus har aria-expanded=true');
+  ctx.prRailOpp = false;
+  ctx.aktuellRutt = ctx.RUTT.projektsida;
+  const projRail = ctx.prRailHtml(m, P1);
+  assert(!projRail.includes('data-pr-rail-toggle'), 'projektnivå har ingen expand-knapp (alltid utfälld)');
 
   console.log('test-v3-projektsidor: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
