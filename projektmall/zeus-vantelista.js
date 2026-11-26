@@ -6,10 +6,14 @@
   var status = document.getElementById("vantelista-status");
   form.addEventListener("submit", function (ev) {
     ev.preventDefault();
-    var email = (form.email && form.email.value) || "";
+    var email = ((form.email && form.email.value) || "").trim();
     var samtycke = !!(form.samtycke && form.samtycke.checked);
     if (!email || !samtycke) {
       if (status) status.textContent = "E-post och samtycke krävs.";
+      return;
+    }
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (status) status.textContent = "Ange en giltig e-postadress.";
       return;
     }
     if (!url || url.indexOf("example.invalid") !== -1) {
