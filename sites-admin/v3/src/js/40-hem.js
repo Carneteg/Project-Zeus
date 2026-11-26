@@ -152,7 +152,7 @@ async function vyHem(){
   const klart=hemBestallningslista(klaraData,r=>r.status==='levererad'&&Date.parse(r.updated_at)>=Date.parse(senaste)&&Date.parse(r.updated_at)<=nu,'Inga levererade beställningar de senaste sju dagarna.');
   const pengar=Number.isFinite(totKost)?kr(totKost)+(harTak?' av '+takText:' · '+takText):'Månadens kostnad kunde inte läsas';
   const varning=harTak&&totKost>=totTak?' · budgettaket är nått':'';
-  h='<div class="matrad">'
+  h=hemSjalvKort()+'<div class="matrad">'
    +hemBlock('Väntar på dig',vantar)
    +hemBlock('Pågår nu',pagar+'<p><a href="#cockpit">Öppna arbetsläget</a></p>')
    +hemBlock('Klart senaste 7 dagarna',klart)

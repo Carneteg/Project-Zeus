@@ -325,6 +325,7 @@ m356=""
 m357=""
 m358=""
 m363=""
+m364=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -450,6 +451,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # omplaneringsmål, 340:s utredningsmål och fyra följdkällor, som bara finns i kastbara kopior; den prövas sist, på en
   # egen driftlik bas i driftens ordning (tests/db/kritisk_planering_363.sh).
   if [ "$(basename "$f")" = "363_kritisk_planering.sql" ]; then m363="$f"; continue; fi
+  # 364 (arbetsfördelaren och självständighetsmåttet) ersätter 212:s fyllning, ändrar 081:s cron-kommando och kräver
+  # 339-357 som i drift; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/arbetsfordelare_364.sh).
+  if [ "$(basename "$f")" = "364_arbetsfordelare.sql" ]; then m364="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2462,4 +2466,12 @@ if ! sh "$DIR/kodhandelser_361.sh" "$DB"; then echo "prov 361 misslyckades" >&2;
 # återställningen, återställningen igen och 363 igen (tests/db/kritisk_planering_363.sh).
 if [ -z "$m363" ]; then echo "363 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/kritisk_planering_363.sh" "$DB"; then echo "prov 363 misslyckades" >&2; fail=1; fi
+# 364: arbetsfördelaren och självständighetsmåttet (Tobias 2026-11-25: "ja enig, kör på detta men glöm inte det andra du
+# skall göra"). På en egen driftlik bas i driftens ordning: källorna före 364, driftens läge (ett [PROJEKT]-uppdrag i
+# arbetsytan projekt ligger kvar i kö), stopp vid okänd källa och okänt cron-kommando, torrkörningens mönster, 364 två
+# gånger med självtestet 8/8 och inga nya röda, dispatchens cron-jobb med cron.job som i drift, det driftlika provet
+# (första svepet avbryter uppdraget och öppnar ärendet hos zeus, familjebytet och det andra misslyckandet), mutationer,
+# nattpasset, återställningen och 364 igen (tests/db/arbetsfordelare_364.sh).
+if [ -z "$m364" ]; then echo "364 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/arbetsfordelare_364.sh" "$DB"; then echo "prov 364 misslyckades" >&2; fail=1; fi
 exit $fail
