@@ -34,7 +34,8 @@ export type VaxelRequest = {
   exekverare: string;
   /** Valfri tillåten lista av modellfamiljer (provider-id). Saknas fältet = ingen begränsning; null avvisas (schema är array). */
   las_familjer?: string[];
-  /** true = svar måste innehålla ett tolkbart ```json```-block; false = ingen formkontroll; saknas = auto om prompten kräver ```json. */
+  /** true = svar måste innehålla ett tolkbart ```json```-block; false = ingen formkontroll.
+   *  Saknas: auto bara när prompten ber om blocket och klassen inte är en dokumentklass (se anropKraverJsonBlock). */
   kraver_json_block?: boolean;
   request: Record<string, unknown> & { messages: unknown[]; max_tokens: number };
 };
@@ -591,9 +592,11 @@ export function contentText(content: unknown): string {
   return parts.join("\n");
 }
 
-/** Tolka första fenced ```json```-blocket (eller ``` utan språk). Objekt/array krävs. */
+/** Tolka första fenced ```json```-blocket. Omärkt ``` … ``` eller ```python räknas som saknat
+ *  JSON-block (striktare medvetet: strukturerade klasser kräver språk-taggen `json`).
+ *  Objekt eller array krävs. Felsträngarna är fasta och får inte innehålla svarstext. */
 export function extractJsonBlock(text: string): { ok: true; value: unknown } | { ok: false; fel: string } {
-  const m = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const m = text.match(/```json\b\s*([\s\S]*?)```/i);
   if (!m) return { ok: false, fel: "saknar JSON-block" };
   try {
     const v = JSON.parse(m[1].trim());
@@ -602,6 +605,20 @@ export function extractJsonBlock(text: string): { ok: true; value: unknown } | {
   } catch {
     return { ok: false, fel: "JSON-blocket går inte att tolka" };
   }
+}
+
+/** Dokumentklasser där källtext kan innehålla ```json utan att svaret ska vara ett JSON-block.
+ *  Auto där skulle räkna ett giltigt prosa-svar som fel, kosta upp till två försök och spärras en timme (353). */
+const JSON_AUTO_AV = new Set(["las-stor", "sammanfatta", "granska"]);
+
+/** Smal auto: prompten ber om ett ```json-svar.
+ *  Inbäddade exempel (```json följt av { eller [ … ```) räknas bort först, så en
+ *  instruktion som bara visar ett exempel direkt efter/kring ett json-block inte tänder auto.
+ *  Ordgräns efter `json` så ```jsonc inte träffar. Kvarvarande ```json\b är instruktion
+ *  (t.ex. «mellan ```json och ```»). */
+export function promptBerOmJsonBlock(text: string): boolean {
+  const utanExempel = text.replace(/```json\b\s*[{\[][\s\S]*?```/gi, "");
+  return /```json\b/i.test(utanExempel);
 }
 
 /** Prompttext (system + messages) utan att mutera anropet. */
@@ -619,14 +636,49 @@ export function promptBlob(request: Record<string, unknown>): string {
   return blob;
 }
 
-/** true om anropet kräver ett tolkbart JSON-block i svaret.
- *  Explicit kraver_json_block vinner; saknas fältet: auto när prompten nämner ```json
- *  (byggplan/baslinje m.fl.). false stänger av kontrollen. typat_beslut har egen väg. */
+/** true om anropet kräver ett tolkbart ```json```-block i svaret.
+ *  Explicit kraver_json_block vinner. Saknas fältet: auto bara när prompten ber om blocket
+ *  (inte ett inbäddat exempel) och klassen inte är las-stor, sammanfatta eller granska.
+ *  false stänger av kontrollen. typat_beslut har egen väg. */
 export function anropKraverJsonBlock(b: Pick<VaxelRequest, "kraver_json_block" | "klass" | "request">): boolean {
   if (b.klass === "typat_beslut") return false;
   if (b.kraver_json_block === true) return true;
   if (b.kraver_json_block === false) return false;
-  return /```json/.test(promptBlob(b.request));
+  if (JSON_AUTO_AV.has(b.klass)) return false;
+  return promptBerOmJsonBlock(promptBlob(b.request));
+}
+
+/** Felväg för strukturerat svar. status är alltid "fel" (aldrig "klar") och nasta är
+ *  "fortsatt" (nästa kandidat) utom las-stor och kontrollprov, som avbryter. */
+export type StruktureratSvarBeslut =
+  | { krav: false }
+  | { krav: true; ok: true }
+  | {
+    krav: true;
+    ok: false;
+    status: "fel";
+    fel: string;
+    orsak: "ogiltigt_strukturerat_svar";
+    nasta: "fortsatt" | "avbryt";
+  };
+
+export function struktureratSvarBeslut(args: {
+  kraver: boolean;
+  text: string;
+  lasStor: boolean;
+  kontrollprov: boolean;
+}): StruktureratSvarBeslut {
+  if (!args.kraver) return { krav: false };
+  const form = extractJsonBlock(args.text);
+  if (form.ok) return { krav: true, ok: true };
+  return {
+    krav: true,
+    ok: false,
+    status: "fel",
+    fel: `ogiltigt strukturerat svar: ${form.fel}`,
+    orsak: "ogiltigt_strukturerat_svar",
+    nasta: args.lasStor || args.kontrollprov ? "avbryt" : "fortsatt",
+  };
 }
 
 /** 101: en reservation som budgeten stoppar för en toppmodell prövar nästa,

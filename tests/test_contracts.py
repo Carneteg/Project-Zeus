@@ -117,7 +117,7 @@ CHECKSUMS = {
     "fordelning/agenter/fordelaren.json": "3466c7c3ed8d928c98d4676cad23195e4292b5e9abd45b24955db536fe33733e",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "6865dec2ae7dba38713fbe63cf7ea1d95950983d6e7c77abf851263132757dbc",
+    "installningar.json": "137ee921b20f35393139f2ce5aa28dd9d15a18fb35daab33bf3693073a028df9",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -266,7 +266,7 @@ CHECKSUMS = {
     "rpc/zeus_modell_budget_satt.args.schema.json": "d3a8c08c4664d0478bd9e942e36b62cab618d10fd385f5e5b3403e325943fe71",
     "rpc/zeus_modell_budget_satt.response.schema.json": "9192c093c7eb1e4bb82e174c8b813bd7d265406d584b63faf0e8ded006774285",
     "views/zeus_modell_budget_status.row.schema.json": "0679c3141a2203a8c7613eb6b2494db54545d88c12796beca9b8a881d27ff5ad",
-    "sites-access.json": "42b5d2a449ab19deb009b293d5c91f821ebd5be7bf844dcee17d8f904715c50c",
+    "sites-access.json": "4fd9272dff865c3c6f153c7f532bac22afcc3302597300ab684780d5b6847a82",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
     "storage/zeus-projektfiler.json": "df3802be5792fe94066be8d6c6620912bed29bf483df65a9503be02fd0bd8140",
     "zeus-dialog/error.schema.json": "3f47102ec9b9c0444b8367e36939d8feed891ce46ca327bb546629b55beef2c2",
@@ -276,7 +276,7 @@ CHECKSUMS = {
     "zeus/governance.undantag.v1.json": "943af85485f481b13ce6c04b179e08af957e103c9c853d82fce8d51e99c5f4f9",
     "uppdrag/uppdrag.v1.schema.json": "e2a76a93fd4de605405c5122c22d8528f00ba1fec83d93ce594eed957cf0a10b",
     "vaxel/error.schema.json": "798bb217ef7d2cfca1395d35e5dfd211b4eb4e02138e07635c0bfd878a824e6f",
-    "vaxel/request.schema.json": "959e02148dbf146964423cd1f0080a429032c8a021faf3709d334c306e8fd16f",
+    "vaxel/request.schema.json": "6d66276246a49496845702e6fe2544b35c2d50f2cdf54eddfa3f573e90964b8c",
     "vaxel/response.schema.json": "4ca5723f66c3b7dc58de98ab1f5a5565d55c078ede49ad946217e082b2929034",
     "views/zeus_agartid_vecka.row.schema.json": "95dd493314111d17a6f84d9283304b1c05d1e1437e6ff0df9ab11195c32297a3",
     "views/zeus_bestallning_status.row.schema.json": "47d1ca5041373c49728392981d1db5d45758d718f4b8de050ef90e68a385c658",
@@ -294,6 +294,7 @@ CHECKSUMS = {
     "views/zeus_installningar.row.schema.json": "24ad05def1b50877a1dd0109138a4eac2f16edbcb91d8d7e8198962c5cbc89ac",
     "views/zeus_kodhandelse_dygn.row.schema.json": "006deeea9569c876348e7a3f91ae0eac0323a47831ae7037bc152ce66e895641",
     "views/zeus_kodhandelser.row.schema.json": "b162312590abcb282187148d61182e1139f9fd475f110c902f61a77272f67325",
+    "views/zeus_sjalvstandighet_dygn.row.schema.json": "dfa328d52699d638789f1ea56f1a20b6a8950243817256a77438cda37885ff25",
     "views/zeus_klasser.row.schema.json": "1e10da8f2e5df4d4049a911d2e15455e915507003260f25c7fa08c9945b9cebe",
     "views/zeus_leveranssteg_status.row.schema.json": "2a8ff2a5e10206b8878f7b28a808f79d5dc6c51503c0f516a67b8c80c96b5d9c",
     "views/zeus_manuell_tid.row.schema.json": "1cc19e7b22621c902bd4e85d005283b299bdaa195dba9030f55501ca89f9ebb4",
@@ -621,16 +622,32 @@ class Vaxeln(unittest.TestCase):
             self.assertEqual(sha(copy), sha(CONTRACTS / rel), f"Edge Functionens kopia av {rel} skiljer sig")
 
     def test_kraver_json_block_schema_and_finish_fel(self):
-        """Strukturerat svar: boolean-fält + finish status fel när JSON-block saknas."""
+        """Strukturerat svar: boolean-fält. Felvägen är struktureratSvarBeslut; index hårdkodar inte status."""
         schema = load("vaxel/request.schema.json")
         self.assertEqual(schema["properties"]["kraver_json_block"]["type"], "boolean")
         core = (VAXEL / "core.ts").read_text(encoding="utf-8")
         index = (VAXEL / "index.ts").read_text(encoding="utf-8")
-        self.assertIn("anropKraverJsonBlock", core)
-        self.assertIn("extractJsonBlock", core)
-        self.assertIn("anropKraverJsonBlock(r)", index)
-        self.assertIn("ogiltigt strukturerat svar", index)
-        self.assertIn("ogiltigt_strukturerat_svar", index)
+        prov = (VAXEL / "strukturerat_svar_test.ts").read_text(encoding="utf-8")
+        self.assertIn("export function struktureratSvarBeslut", core)
+        self.assertIn('status: "fel"', core)
+        self.assertIn('nasta: args.lasStor || args.kontrollprov ? "avbryt" : "fortsatt"', core)
+        self.assertIn('assertEquals(b.status, "fel")', prov)
+        self.assertIn('assertEquals(b.nasta, "fortsatt")', prov)
+        start = index.index("const formBeslut = struktureratSvarBeslut")
+        orsak = index.index("rejectCandidate(route, formBeslut.orsak)", start)
+        block = index[start:orsak]
+        self.assertIn("status: formBeslut.status", block)
+        self.assertNotRegex(block, r'status:\s*"(fel|klar)"')
+        # L-a (pengar): underkänt strukturerat svar bokför verklig kostnad, inte 0.
+        self.assertRegex(block, r"kostnad_sek:\s*cost\b")
+        self.assertNotRegex(block, r"kostnad_sek:\s*0\b")
+        self.assertIn("kostnad_sek: cost", prov)
+        efter = index[orsak:index.index('status: "klar"', orsak)]
+        self.assertIn('formBeslut.nasta === "avbryt"', efter)
+        self.assertIn("\n          continue;\n", efter)
+        # L-c: auto tar bort inbäddade exempel innan kvarvarande ```json\b söks.
+        self.assertIn("utanExempel", core)
+        self.assertIn("instruktion efter json-exempel tänder inte auto", prov)
 
     def test_las_familjer_schema_array_only_and_hoppade_once(self):
         """Planlås (#1059): schema avvisar null; filtrerade rutter får orsak en gång via assessment."""
@@ -1711,7 +1728,7 @@ class Installningar(unittest.TestCase):
                 "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224",
                 "migration 225", "migration 227", "migration 229", "migration 230", "migration 250", "migration 251",
                 "migration 252", "migration 240", "migration 261", "migration 262", "migration 286", "migration 306",
-                "migration 335", "migration 341", "migration 343",
+                "migration 335", "migration 341", "migration 343", "migration 364",
             ))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
