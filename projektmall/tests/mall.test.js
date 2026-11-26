@@ -68,8 +68,12 @@ test('index.html har väntelista med e-post, samtycke och avregistrering', () =>
   assert.match(html, /id="vantelista-avregistrera"/);
   assert.match(html, /zeus-vantelista\.js/);
   assert.match(html, /example\.invalid\/zeus-vantelista/);
-  assert.match(html, /får inte publiceras förrän riktig mottagare och avregistrering finns/);
-  assert.match(html, /Publicering kräver eget ja/);
+  const kommentarer = html.match(/<!--[\s\S]*?-->/g) || [];
+  assert.ok(kommentarer.some((k) =>
+    /får inte publiceras förrän riktig mottagare och avregistrering finns/.test(k)
+    && /Publicering kräver eget ja/.test(k)));
+  assert.doesNotMatch(html.replace(/<!--[\s\S]*?-->/g, ''), /får inte publiceras förrän/);
+  assert.doesNotMatch(html, /id="vantelista-publicering"/);
 });
 
 function oppnaVantelista(url) {
@@ -139,6 +143,19 @@ test('ogiltig e-post skickas inte', async () => {
   sida.box.checked = true;
   assert.equal(await sida.submit(), 'Ange en giltig e-postadress.');
   assert.equal(sida.anrop.length, 0);
+});
+
+test('e-post längre än 254 tecken skickas inte', async () => {
+  const sida = oppnaVantelista('https://example.test/zeus-vantelista');
+  sida.box.checked = true;
+  sida.falt.value = `${'a'.repeat(243)}@example.com`;
+  assert.equal(sida.falt.value.length, 255);
+  assert.equal(await sida.submit(), 'Ange en giltig e-postadress.');
+  assert.equal(sida.anrop.length, 0);
+  sida.falt.value = `${'a'.repeat(242)}@example.com`;
+  assert.equal(sida.falt.value.length, 254);
+  assert.equal(await sida.submit(), 'Du står på väntelistan.');
+  assert.equal(sida.anrop.length, 1);
 });
 
 test('låtsad adress anropas inte ens med giltig e-post och samtycke', async () => {

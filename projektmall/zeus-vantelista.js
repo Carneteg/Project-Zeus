@@ -12,7 +12,7 @@
       if (status) status.textContent = "E-post och samtycke krävs.";
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       if (status) status.textContent = "Ange en giltig e-postadress.";
       return;
     }

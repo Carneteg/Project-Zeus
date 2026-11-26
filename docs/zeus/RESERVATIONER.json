@@ -247,6 +247,14 @@
       "pr": null,
       "syfte": "Ägarbeslut Tobias 2026-11-25 (\"ja händelseloggen\", AGARBESLUT): händelser i koden. Tabellen zeus_kodhandelse (RLS: bara ägaren läser; ingen roll skriver direkt), zeus_kodhandelse_registrera (security definer, bara service_role, idempotent på GitHub-händelsens id), larmen (annan parts PR eller gren enligt AGARBESLUT 2026-11-25 (regeln i #1062) med reservens undantag efter 4 timmar; fler än en stängning inom 10 sekunder av samma aktör), vyerna zeus_kodhandelser och zeus_kodhandelse_dygn och zeus_selftest_kodhandelse_361. 351-360 är upptagna eller reserverade i öppna PR:er (358 utanför filen). Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
       "status": "reserverad"
+    },
+    {
+      "nummer": 364,
+      "agare": "claude",
+      "gren": "claude/zeus-arbetsfordelare-364",
+      "pr": null,
+      "syfte": "Ägarbeslut Tobias 2026-11-25 cirka 19:45 CET (\"ja enig, kör på detta men glöm inte det andra du skall göra\", AGARBESLUT): punkt 2 arbetsfördelaren och punkt 4 självständighetsmåttet. Ersätter zeus_parallelbygge_fyll (212: sista steget var tionde minut, zeus_fordelare_svep_364) och ger cron-jobben zeus-projekt-dispatch (081) och zeus-projekt-komponenter (097) villkoret zeus_projekt_exekverare_finns_364() med cron.alter_job. Nytt: [PROJEKT]-uppdrag från dispatcharna utan exekverare avbryts och blir ärende hos zeus (ett per projekt; ägarens uppdrag och uppdrag med V5-pilot avbryts inte), zeus_byggplan_planera en gång per ledig byggplats, familjebyte för utredningar vid modellfel (triggern zeus_uppdrag_zz_familj_364, zeus_familjebyte_364; andra misslyckandet blir ärende hos claude), köärenden hos claude efter fordelare.ko_max_min med orsaken från zeus_moln_hinder (inte igen när ärendet stängts medan uppdraget ligger kvar i kö), projekt- och familjeärenden stängs när orsaken försvinner, vyn zeus_sjalvstandighet_dygn (security_invoker, bara authenticated), zeus_fordelare_logg, fyra inställningar fordelare.* och zeus_selftest_arbetsfordelare_364. Kortet överst på Hem i Kommandobryggan v3. Rör inte 363:s filer (byggplanens mål, zeus_utredning_valj_modell anropas bara, worker_v1_2.py). Körs efter 363. Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -1250,10 +1258,9 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1046 rematch main #1079. Exact 739f4be6 VOID. Tip-freeze efter Exact. Claude mergar («1046 du mergar»).",
+      "lage": "Mergad #1046 (e7fb1521). Områdesflikar på main.",
       "gren": "cursor/kommandobryggan-flikar-e4c9",
-      "pr": 1046,
-      "status": "granskning"
+      "pr": 1046
     },
     {
       "id": "vaxel-planlas-familj-20261124",
@@ -1273,9 +1280,9 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "Köad 2026-11-24 av Claude, efter vaxel-planlas-familj-20261124 (#1059 mergad). Rättat 2026-11-25: supabase/functions/vaxel/ står inte på C-listan i AUTONOMI.md; merge enligt BK-A efter GODKÄNN och grön CI. Publicering av Växeln kräver ett nytt ja från Tobias.",
-      "gren": "cursor/vaxel-strukturerat-svar",
-      "pr": null,
+      "lage": "PR #1076 tip 2f5461c7. Exact GODKÄNN. Claude BK-A efter grön CI. Publicering Växeln kräver Tobias.",
+      "gren": "cursor/vaxel-strukturerat-svar-e4c9",
+      "pr": 1076,
       "status": "köad",
       "klart": "deno test supabase/functions/vaxel/ är grönt med ett giltigt och ett ogiltigt svar, och loggraden för det ogiltiga svaret står som misslyckad för modellen med kostnaden bokförd.",
       "beroenden": "#1059 (planlåset): ta in main efter #1059. Felspärren som läser loggraden kommer med 353 (#1050). Delade filer med cursor-vaxel-kvittering-20261125 och cursor-vaxel-hopporsak-20261125 (core.ts, index.ts): ta dem en i taget.",
@@ -1474,7 +1481,7 @@
       "klart": "npm test i projektmall/ är grönt, och ett negativt prov fäller en ändrad fil som inte står i ORDER.md.",
       "beroenden": "Kan börjas nu. #1030 (besöksmätning) ändrar också projektmall/tests/mall.test.js och projektmall/index.html: ta in main efter #1030.",
       "kraver_tobias": "Nej.",
-      "lage": "PR #1072 tip 1c6095aa. Exact startad. Merge BK-A efter GODKÄNN+CI.",
+      "lage": "Mergad #1072 (3da4e0b6).",
       "gren": "cursor/projektmall-orderfiler-ac0d",
       "pr": 1072
     },
@@ -1485,12 +1492,11 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "status": "pågår",
       "skrivomrade": "supabase/functions/vaxel/planklass_familjer.ts och planklass_familjer_test.ts (nya, samma mönster som koda_liten_familjer)",
       "klart": "deno test supabase/functions/vaxel/ är grönt, och provet fäller routningsdata med bara en familj.",
       "beroenden": "Inga för provet; ta in main efter #1059. Routningsdatan kommer med 353 (#1050, Claude).",
       "kraver_tobias": "Nej för merge: supabase/functions/vaxel/ står inte på C-listan i AUTONOMI.md: merge enligt BK-A efter GODKÄNN och grön CI. Publicering av Växeln kräver Tobias.",
-      "lage": "PR #1074. Exact startad. Merge BK-A efter GODKÄNN+CI; publicering Tobias.",
+      "lage": "Mergad #1074 (49233446). Publicering Växeln kräver Tobias.",
       "gren": "cursor/vaxel-planklass-familjer-ac0d",
       "pr": 1074
     },
@@ -1506,7 +1512,7 @@
       "klart": "npm test i projektmall/ är grönt med prov för formuläret, samtyckestexten och att inga hemligheter finns i mallen.",
       "beroenden": "Kan börjas nu mot en låtsad adress; den riktiga adressen kommer från claude-k5-vantelista-20261125. #1030 (besöksmätning) ändrar också projektmall/tests/mall.test.js och projektmall/index.html: ta in main efter #1030.",
       "kraver_tobias": "Nej för mallen. Tobias ja till e-post på väntelistan finns (2026-11-17, Mingle punkt 4). Publicering kräver ett eget ja.",
-      "lage": "PR #1077 @ 283887195114141052e7a53bc6b4580c0b8c7a4a: DOM-prov 0 anrop utan samtycke och 1 med; ogiltig e-post skickas inte. Sidan får inte publiceras förrän riktig mottagare och avregistrering finns (eget ja). Main 42392966 inne, v3 ombyggd. Claude mergar efter ny GODKÄNN + grön CI.",
+      "lage": "PR #1077: DOM-prov 0 anrop utan samtycke och 1 med; e-postformat och högst 254 tecken. Publiceringsvarning är HTML-kommentar. Sidan får inte publiceras förrän riktig mottagare och avregistrering finns (eget ja). Main #1087 inne. Claude mergar efter grön CI.",
       "gren": "cursor/projektmall-vantelista-ac0d",
       "pr": 1077
     },
@@ -1522,9 +1528,9 @@
       "klart": "deno test är grönt, och efter publicering ger SELECT orsak, count(*) FROM zeus_vaxel_log … GROUP BY 1 bara koder ur listan. Läs först om koden redan finns; finns den blir uppdraget bara provet.",
       "beroenden": "Efter #1059: ta in main efter #1059, vaxel-strukturerat-svar-20261124 och cursor-vaxel-kvittering-20261125. Delade filer: core.ts och index.ts ändras också av #1059, vaxel-strukturerat-svar och kvitteringen (selection.ts); ta dem en i taget.",
       "kraver_tobias": "Nej för merge: supabase/functions/vaxel/ står inte på C-listan i AUTONOMI.md: merge enligt BK-A efter GODKÄNN och grön CI. Publicering av Växeln kräver Tobias.",
-      "lage": "Köad 2026-11-25 av Claude på Tobias påpekande samma dag (se AGARBESLUT 2026-11-25 och docs/zeus/KO.md). Ta uppdraget genom att skriva överlämningsfilen docs/zeus/overlamning/<id>.md och öppna PR från grenen.",
-      "gren": "cursor/vaxel-hopporsak",
-      "pr": null
+      "lage": "PR #1084 tip d08109c4 (staplad på #1076). Exact GODKÄNN. Claude BK-A merge efter #1076. Publicering Växeln kräver Tobias.",
+      "gren": "cursor/vaxel-hopporsak-ac0d",
+      "pr": 1084
     },
     {
       "id": "cursor-projektmall-kontakt-20261125",
@@ -1538,9 +1544,9 @@
       "klart": "npm test i projektmall/ är grönt med prov för formuläret och felhanteringen.",
       "beroenden": "Den riktiga mottagaren kommer från claude-k7-meddelanden-20261125; kan byggas mot en låtsad adress. #1030 (besöksmätning) ändrar också projektmall/tests/mall.test.js och projektmall/index.html: ta in main efter #1030.",
       "kraver_tobias": "Nej för mallen. Första kundsvaret kräver Tobias.",
-      "lage": "Köad 2026-11-25 av Claude på Tobias påpekande samma dag (se AGARBESLUT 2026-11-25 och docs/zeus/KO.md). Ta uppdraget genom att skriva överlämningsfilen docs/zeus/overlamning/<id>.md och öppna PR från grenen.",
-      "gren": "cursor/projektmall-kontakt",
-      "pr": null
+      "lage": "PR #1080 tip ba24f8d3 (staplad på #1077). Exact GODKÄNN. Claude BK-A merge efter #1077.",
+      "gren": "cursor/projektmall-kontakt-ac0d",
+      "pr": 1080
     },
     {
       "id": "cursor-891-kodarbetare-plan-20261125",
@@ -1554,7 +1560,7 @@
       "klart": "Dokumentet listar behörigheter, gränser och ett prov som visar att arbetaren inte når nycklar; kommentar på #891 länkar dokumentet.",
       "beroenden": "Inga. Kan börjas när kön ovan är tom.",
       "kraver_tobias": "Ja för aktivering (konto och nycklar). Planen kräver inget ja.",
-      "lage": "PR #1086 tip 2aa500ee. Exact startas. Aktivering (§7) Tobias.",
+      "lage": "Mergad #1086 (74ceb0e1). Aktivering (#891 §7) kräver Tobias.",
       "gren": "cursor/891-kodarbetare-plan-ac0d",
       "pr": 1086
     },
@@ -1677,12 +1683,11 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "status": "pågår",
       "skrivomrade": "supabase/functions/vaxel/** (selection.ts och dess prov), Deno-prov för kvittering och avklingning",
       "klart": "deno test supabase/functions/vaxel/ är grönt med prov för kvittering och avklingning, och efter publicering visar zeus_vaxel_log färre än 5 hopp med orsaken unacknowledged_recent_failure per dygn och felkön 0 fel \"409 ingen_modell\" under 24 timmar (SELECT).",
       "beroenden": "Inga. Kan börjas nu. Delade filer med #1059, vaxel-strukturerat-svar-20261124 och cursor-vaxel-hopporsak-20261125: ta in main efter #1059 om den hinner mergas först.",
       "kraver_tobias": "Nej för merge: supabase/functions/vaxel/ står inte på C-listan i AUTONOMI.md: merge enligt BK-A efter GODKÄNN och grön CI. Publicering av Växeln kräver Tobias. Regeln kommer från Tobias beslut 2026-11-13 (kommentaren i selection.ts): att kvittera eller låta felet klinga av ändrar hans regel, så ändringen läggs fram för honom med publiceringsfrågan.",
-      "lage": "PR #1071 rematch main efter #1059. Exact ab1940ac VOID. Ny Exact.",
+      "lage": "Mergad #1071. Publicering Växeln kräver Tobias.",
       "gren": "cursor/vaxel-kvittering-ac0d",
       "pr": 1071
     },
@@ -1810,6 +1815,18 @@
       "lage": "Byggs",
       "gren": "claude/vantar-bara-beslut",
       "pr": null
+    },
+    {
+      "id": "cursor-kvitto-ko-pr-bokfor-20261125",
+      "vad": "Bokför Cursor KO-PR:er #1046/#1071/#1074/#1076/#1077/#1080/#1084/#1086 och Mergad #1072 i RESERVATIONER",
+      "byggare": "cursor",
+      "gren": "cursor/zeus-kvitto-ko-pr-bokfor-ac0d",
+      "pr": 1087,
+      "lage": "PR #1087. Rematch ovanpå main 9178c67f (#1102 efter #1106), utan merge-commit. #1077 head 752609b3. Väntar Exact på ny tip.",
+      "skrivomrade": "docs/zeus/RESERVATIONER.json, docs/zeus/overlamning/cursor-kvitto-ko-pr-bokfor-20261125.md",
+      "kedjesteg": "undantag (kö-sync / dokumentation)",
+      "granskare": "fristående Cursor-underagent",
+      "reserv": "claude"
     }
   ]
 }

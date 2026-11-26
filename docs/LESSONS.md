@@ -1248,4 +1248,4 @@ K5-mallen får väntelista med `data-url` på `https://example.invalid/...` till
 
 ## 2026-11-26 — Väntelista: kör samtycke och e-post, publicera inte låtsad adress
 
-Regex mot `zeus-vantelista.js` fäller inte att `!samtycke` tas bort. Kör skriptet i en attrapp-DOM: 0 fetch utan samtycke, 1 med giltig e-post. "abc" ska ge 0 anrop. Sidan får inte publiceras förrän riktig mottagare och avregistrering finns; publicering kräver eget ja.
+Regex mot `zeus-vantelista.js` fäller inte att `!samtycke` tas bort. Kör skriptet i en attrapp-DOM: 0 fetch utan samtycke, 1 med giltig e-post. "abc" ska ge 0 anrop. E-post får vara högst 254 tecken. Sidan får inte publiceras förrän riktig mottagare och avregistrering finns; publicering kräver eget ja. Varningen ska vara en HTML-kommentar, inte synlig text, eftersom mallen kopieras till projektsidor.
