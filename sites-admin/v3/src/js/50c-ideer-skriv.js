@@ -228,11 +228,53 @@ async function ideOmkor(taskId,hojTill=0){
 function ideFragaByt(text){if(!ideRedigerar)return true;if(!confirm(text))return false;ideRedigerar=false;return true;}
 async function ideValj(id){
  if(ideUpptagen||id===ideValdId||!ideRad(id)||!ideFragaByt('Byt idé och kasta osparade beslutsfält?'))return;
- ideValdId=id;ideFlik=ideFlikFor(ideRad(id));ideFlikVald=true;await ideVisa();
+ ideLankMeddelande='';ideValdId=id;ideFlik=ideFlikFor(ideRad(id));ideFlikVald=true;await ideVisa();
+}
+// Länken Öppna idén i ett beslutskort (41-beslut.js) och adressen #ideer/<ide_id> (10-rutter.js). Väljer idén i rätt
+// flik, rullar till beslutspanelen och sätter fokus på dess rubrik. Samma skydd som ett val i listan: inget byte
+// medan en skrivning pågår (ideUpptagen), och frågan om osparade beslutsfält ställs först. Finns idén inte i listan
+// läses listan om en gång; finns den inte då heller visas ett meddelande, så att klicket aldrig är utan verkan.
+const IDE_LANK_MS=15000;
+function ideLankVisa(id,text){
+ ideLankMeddelande=text;ideRullaMal={id,till:Date.now()+IDE_LANK_MS};
+ ideRita();
+ return !text;
+}
+async function ideOppnaLank(id){
+ id=String(id||'');
+ const giltig=IDE_UUID.test(id),mal=()=>({id,till:Date.now()+IDE_LANK_MS});
+ // Pågår en skrivning ändras inget val; vyn rullar till idén bara om det är den som redan visas.
+ if(ideUpptagen){const samma=giltig&&ideValdId===id;return ideLankVisa(samma?id:null,samma?'':'En åtgärd pågår. Vänta tills den är klar och tryck sedan Öppna idén igen.');}
+ const adress=()=>{try{if(typeof history!=='undefined'&&location.hash!=='#ideer/'+id)history.replaceState?.(null,'','#ideer/'+id);}catch{}};
+ const vald=giltig&&id===ideValdId?ideRad(id):null;
+ if(vald&&ideFlik===ideFlikFor(vald)){
+  // Idén visas redan: ingen omritning, så osparade beslutsfält står kvar. Bara rullning och fokus.
+  ideRullaMal=mal();
+  if(ideLankMeddelande&&!ideRedigerar){ideLankMeddelande='';ideRita();}else{ideRulla();ideRullaMal=null;}
+  adress();return true;
+ }
+ if(!ideFragaByt('Byt idé och kasta osparade beslutsfält?'))return false;
+ if(!giltig)return ideLankVisa(null,'Länken pekar inte på en idé. Välj idén i listan nedan.');
+ if(!ideRad(id)){
+  // Kortet i rutan kan vara nyare än idélistan: läs om den en gång innan idén sägs saknas.
+  await vyIdeer();
+  if(ideUpptagen)return false;
+ }
+ const r=ideRad(id);
+ if(!r){
+  if(!ideRaderna())return ideLankVisa(null,'Idéerna kunde inte läsas, så idén kan inte öppnas. Tryck Uppdatera och försök igen.');
+  if(ideKontraktFel.some(x=>x.ide_id===id))return ideLankVisa(null,'Idén kan inte visas: raden följer inte kontraktet. Den står under "Kunde inte visas som idé" nedan.');
+  return ideLankVisa(null,'Idén finns inte i idélistan. Den kan vara raderad eller redan avgjord. Tryck Uppdatera för att läsa listan på nytt.');
+ }
+ ideLankMeddelande='';ideValdId=id;ideFlik=ideFlikFor(r);ideFlikVald=true;ideRullaMal=mal();
+ // Adressen pekar på idén också efter ett klick på Idéer-sidan (replaceState ger ingen hashchange och ingen omläsning).
+ adress();
+ await ideVisa();
+ return true;
 }
 async function ideByFlik(k){
  if(ideUpptagen||!IDE_FLIKAR.some(([f])=>f===k)||!ideFragaByt('Byt flik och kasta osparade beslutsfält?'))return;
- ideFlik=k;ideFlikVald=true;ideValdId=null;await ideVisa();
+ ideLankMeddelande='';ideFlik=k;ideFlikVald=true;ideValdId=null;await ideVisa();
 }
 async function ideUppdatera(){
  if(ideUpptagen)return;
@@ -253,9 +295,12 @@ async function ideFormular(form){
 }
 document.addEventListener('submit',e=>{const f=e.target?.closest?.('[data-ide-form]');if(!f)return;e.preventDefault();ideFormular(f);});
 document.addEventListener('click',e=>{
- const t=e.target?.closest?.('[data-ide-atgard],[data-ide-valj],[data-ide-flik],[data-ide-uppdatera],[data-ide-visa],[data-ide-komp],[data-ide-komp-avbryt],[data-ide-kor-anda],[data-ide-omkor],[data-ide-hoj],[data-ide-karta-ide],[data-ide-karta-projekt]');
+ const t=e.target?.closest?.('[data-ide-atgard],[data-ide-valj],[data-ide-flik],[data-ide-uppdatera],[data-ide-visa],[data-ide-oppna],[data-ide-komp],[data-ide-komp-avbryt],[data-ide-kor-anda],[data-ide-omkor],[data-ide-hoj],[data-ide-karta-ide],[data-ide-karta-projekt]');
  if(!t)return;const d=t.dataset;
  if(d.ideAtgard)ideAtgard(d.ideAtgard,d.ideId);
+ // Öppna idén: på Idéer-sidan öppnas idén på plats (adressen ändras inte av en länk dit man redan står). På andra
+ // sidor, och vid klick som öppnar en ny flik, gäller länkens adress #ideer/<ide_id>.
+ else if(d.ideOppna){if(aktuellRutt?.id!=='ideer'||e.button>0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault?.();ideOppnaLank(d.ideOppna);}
  else if(d.ideValj)ideValj(d.ideValj);
  else if(d.ideFlik)ideByFlik(d.ideFlik);
  else if(t.hasAttribute('data-ide-uppdatera'))ideUppdatera();

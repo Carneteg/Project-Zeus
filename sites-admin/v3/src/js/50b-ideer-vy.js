@@ -66,7 +66,7 @@ function ideKortHtml(row){
  if(row.board_utlatande)h+='<section><h3>Styrelsens bedömning'+(row.board_sakerhet?' <span class="dampad">· säkerhet: '+esc(row.board_sakerhet)+'</span>':'')+'</h3>'+ideBedomningHtml(row.board_utlatande)+'</section>';
  if(row.status==='vantar_godkannande'){
   h+='<section aria-label="Systembehov"><h3>Systembehov</h3>'+(aux?ideKartaDel(aux.karta,dis):'<p class="dampad">Hämtar systemkartan…</p>')+'</section>';
-  h+='<section class="ide-panel" aria-label="Ditt beslut"><h3>Ditt beslut</h3>'+ideGodkannHtml(row,dis)+ideResearchHtml(row,dis)+'<div class="rad">'+avsla.replace('Avslå idén','Avslå')+'</div></section>';
+  h+='<section class="ide-panel" data-ide-beslutspanel aria-label="Ditt beslut"><h3 tabindex="-1">Ditt beslut</h3>'+ideGodkannHtml(row,dis)+ideResearchHtml(row,dis)+'<div class="rad">'+avsla.replace('Avslå idén','Avslå')+'</div></section>';
  }
  if(row.status==='godkand'){
   const ref=safeUrl(row.designreferens);
@@ -217,7 +217,8 @@ function ideTrattHtml(){
 function ideToppHtml(){
  const rader=ideRaderna(),n=rader?rader.filter(x=>x.status==='vantar_godkannande').length:null;
  return '<section class="kort ide-topp"><div class="rad"><span class="chip projekt">Projekt</span><p class="ide-sammanfattning">'+(n===null?'Idéerna kunde inte läsas. Inga beslut kan skickas.':esc(n+(n===1?' idé väntar':' idéer väntar')+' på ditt beslut. Expertgranskningar, Domaren och sist Styrelsen bedömer varje idé.'))+'</p><button type="button" data-ide-uppdatera>Uppdatera</button></div>'
-  +'<p role="status" aria-live="polite" id="ideStatus" class="'+(ideOsaker?'ide-fel':'dampad')+'">'+esc(ideMeddelande)+'</p>'+ideNyHtml()+'</section>';
+  +'<p role="status" aria-live="polite" id="ideStatus" class="'+(ideOsaker?'ide-fel':'dampad')+'">'+esc(ideMeddelande)+'</p>'
+  +(ideLankMeddelande?'<p class="ide-fel" role="alert" id="ideLankStatus" tabindex="-1">'+esc(ideLankMeddelande)+'</p>':'')+ideNyHtml()+'</section>';
 }
 function ideRita(){
  const vy=$('vy');
@@ -226,5 +227,24 @@ function ideRita(){
  const f=vy.querySelector?.('[data-ide-form="godkann"]'),r=f&&(ideRaderna()||[]).find(x=>x.ide_id===f.dataset.ideId);
  if(f&&r)ideSummering(f,r);
  // M2: områdesflikar/skal försvinner när vyn ritas om — lägg tillbaka utan att vänta på nästa navigering.
- if(typeof ofAterlaggOmrade==='function')void ofAterlaggOmrade('ideer');
+ // Länken Öppna idén: rulla direkt, och en gång till när skalet har lagts tillbaka. Skalet byter ut vyns noder och
+ // lägger områdessidan ovanför, så både läget och fokus måste sättas om. Bara den senaste ritningen släpper målet.
+ const nr=++ideRitNr;ideRulla();
+ if(typeof ofAterlaggOmrade==='function')Promise.resolve(ofAterlaggOmrade('ideer')).catch(()=>{}).then(()=>{if(nr!==ideRitNr)return;ideRulla();ideRullaMal=null;});
+ else ideRullaMal=null;
+}
+// Rullar till den valda idéns beslutspanel (eller till meddelandet när idén inte kunde öppnas) och sätter fokus på
+// rubriken, så att klicket alltid syns och skärmläsaren läser var ägaren hamnade. Målet gäller en kort stund.
+function ideRulla(){
+ const m=ideRullaMal;if(!m)return false;
+ if(Date.now()>m.till){ideRullaMal=null;return false;}
+ const vy=$('vy');let mal=null,rubrik=null;
+ if(m.id){
+  const kort=[...(vy?.querySelectorAll?.('[data-ide-kort]')||[])].find(k=>k.dataset?.ideKort===m.id);
+  mal=kort?.querySelector?.('[data-ide-beslutspanel]')||kort||null;rubrik=mal?.querySelector?.('h3,h2')||null;
+ }else mal=rubrik=vy?.querySelector?.('#ideLankStatus')||null;
+ if(!mal)return false;
+ mal.scrollIntoView?.({block:'start',behavior:'auto'});
+ if(rubrik){rubrik.setAttribute?.('tabindex','-1');rubrik.focus?.({preventScroll:true});}
+ return true;
 }
