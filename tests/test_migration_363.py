@@ -341,6 +341,25 @@ class Listor363(unittest.TestCase):
         if "363" in STATUS["ej_i_drift"]:
             self.assertEqual([k for k in krav if k not in STATUS["i_drift"]], [])
 
+    def test_ordningen_mot_364_ar_fri(self):
+        """363 och 364 är byggda var för sig och ingen av dem är i drift: ingen får kräva den andra, och provet kör
+        båda ordningarna (steg 10)."""
+        self.assertNotIn("364", z.forutsattningar("363", MIG, STATUS))
+        self.assertIn("Ordningen mot 364 (arbetsfördelaren, inte heller i drift) är fri", STATUS["driftordning"]["363"])
+        m364 = ROOT / "supabase/migrations/364_arbetsfordelare.sql"
+        if m364.exists():
+            self.assertNotIn("363", z.forutsattningar("364", m364.read_text(encoding="utf-8"), STATUS))
+            # 364 ersätter ingen av de fjorton funktioner som 363 ersätter och källkontrollerar.
+            ersatts = re.findall(r"create or replace function public\.([a-z0-9_]+)\(", m364.read_text(encoding="utf-8"))
+            self.assertEqual([f for f in ersatts + ["zeus_parallelbygge_fyll", "zeus_uppdrag_forsok_guard"] if f in FORE], [])
+            self.assertGreater(len(ersatts), 5)
+        for t in ("# ---------------------------------------------------------------- 10. ordningen mot 364 är fri",
+                  'mig "${DB}_a" "$M364"', 'mig "${DB}_b" "$M364"', 'mig "${DB}_b" "$M363"',
+                  "grona \"${DB}_a\" 'ordning A (363, 364)'", "grona \"${DB}_b\" 'ordning B (364, 363)'",
+                  'test "$(avtryck_u "${DB}_b")" = "$VA"', 'test "$(avtryck "${DB}_$o")" = "$VB0"',
+                  'test "$(svit "$1" "$ST364")" = 8/8', 'test "$(monster "$1")" = 11111111111111111'):
+            self.assertIn(t, PROV)
+
     def test_inget_drift_ja(self):
         """Före Tobias ja stoppar --forbered på att 363 saknas i DRIFT_JA. Med ett ja (kvittot) ska jat vara bundet till
         just dessa filer."""

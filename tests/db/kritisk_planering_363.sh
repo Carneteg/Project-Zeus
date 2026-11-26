@@ -33,6 +33,17 @@
 #    public med källa och ACL, triggrarna på zeus_vaxel_log, skrivas rader med id och ordning, inställningen borta och
 #    335:s beskrivning som 353:s); en
 #    andra gång ändrar ingenting; 363 igen ger efter-läget och 17/17.
+# 10. Ordningen mot 364 (arbetsfördelaren) är fri, eftersom ingen av dem är i drift och ordningen inte är bestämd. De
+#    delar ingen ersatt funktion: 364 ersätter zeus_parallelbygge_fyll och binder källan för 042:s
+#    zeus_uppdrag_forsok_guard, som 363 inte rör; 363 ersätter zeus_utredning_valj_modell, som 364 bara anropar (och
+#    kräver att den finns), och zeus_byggplan_planeringsmal, som 364 når genom zeus_byggplan_planera. Basen här har
+#    aldrig 364 (bas_ordning tar bara lägre nummer), så båda ordningarna prövas i kopior:
+#    A (363, sedan 364): 363 17/17, 364 8/8, 353 8/8, 335 18/18, inga nya röda; 364 en gång till ändrar ingenting.
+#    B (364, sedan 363): 364 8/8 före 363, 363:s källkontroll går igenom med 364 på plats (de fjorton källorna är
+#    driftens), sedan samma sviter gröna och exakt samma avtryck som i A.
+#    Återställningen av 363 ger i båda ordningarna före-läget med 364 (avtrycket från B före 363) och 364 8/8, en andra
+#    gång ingenting, och 363 igen ger samma avtryck som A; återställningen av 364 med 363 kvar ger 363:s efter-läge och
+#    17/17.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '363 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -41,6 +52,9 @@ DIR=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$DIR/../.." && pwd)
 M363="$REPO/supabase/migrations/363_kritisk_planering.sql"
 A363="$REPO/supabase/rollback/363_kritisk_planering.sql"
+M364="$REPO/supabase/migrations/364_arbetsfordelare.sql"
+A364="$REPO/supabase/rollback/364_arbetsfordelare.sql"
+ST364='zeus_selftest_arbetsfordelare_364'
 TMP=$(mktemp -d)
 KOPIOR=""
 cleanup() {
@@ -474,4 +488,77 @@ test "$(kallor "$DB")" = "$EFTER_K" || fel '363 efter återställningen gav andr
 test "$(modeller "$DB")" = "$SKRIVA_363" || fel "skriva efter ominstallationen: $(modeller "$DB")"
 test "$(monster "$DB")" = 11111111111111111 || fel "363:s självtest efter ominstallationen: $(monster "$DB")"
 echo '363 OK: återställningen stoppar vid okänd källa och fel läge i skriva, ger exakt före-läget (alla funktioner, triggrarna på zeus_vaxel_log, skrivas rader med id, ingen inställning) och inga nya röda, en andra gång ingenting, och 363 igen ger efter-läget och 17/17'
+# ---------------------------------------------------------------- 10. ordningen mot 364 är fri
+test -f "$M364" && test -f "$A364" || fel '364 saknas i repot'
+! grep -q '364_' "$TMP/ordning" || fel 'basen har redan 364'
+# Opus-raden i skriva får ett nytt id vid varje installation (363 lägger till den, återställningen tar bort den), så
+# avtryck från olika installationer jämförs utan just det id:t; allt annat (också de andra radernas id) jämförs exakt.
+utan_id() { sed 's|^\(r 3 anthropic/claude-opus-5-5\) .*$|\1|'; }
+avtryck_u() { avtryck "$1" | utan_id; }
+test "$(avtryck "$DB" | grep -c '^r 3 anthropic/claude-opus-5-5 ')" = 1 || fel 'Opus-raden i skriva saknas i avtrycket'
+V363=$(avtryck_u "$DB")
+grona() {  # $1 databas, $2 läge
+  test "$(monster "$1")" = 11111111111111111 || fel "$2: 363:s självtest: $(monster "$1") $($Q -At -d "$1" -c "select string_agg(detalj, ' | ') from $ST where not ok")"
+  test "$(svit "$1" "$ST364")" = 8/8 || fel "$2: 364:s självtest: $(svit "$1" "$ST364") $($Q -At -d "$1" -c "select string_agg(detalj, ' | ') from $ST364() where not ok")"
+  test "$(svit "$1" zeus_selftest_routning_skriva_353)" = 8/8 || fel "$2: 353:s självtest: $(svit "$1" zeus_selftest_routning_skriva_353)"
+  test "$(svit "$1" zeus_selftest_kontrollprov_335)" = 18/18 || fel "$2: 335:s självtest: $(svit "$1" zeus_selftest_kontrollprov_335)"
+  r=$(roda "$1")
+  for s in $r; do
+    case " $R0 " in *" $s "*) ;; *) fel "$2: en ny röd svit: $s (före '$R0', efter '$r')" ;; esac
+  done
+}
+ater() {  # $1 databas, $2 fil, $3 läge
+  $Q -1 -d "$1" -f "$2" >/dev/null 2>"$TMP/ater.err" || { cat "$TMP/ater.err" >&2; fel "$3: $(basename "$(dirname "$2")")/$(basename "$2") gick inte att köra"; }
+}
+# A: 363, sedan 364.
+kopia "$DB" "${DB}_a"
+mig "${DB}_a" "$M364" || { tail -5 "$TMP/mig.err" >&2; fel 'ordning A: 364 gick inte att köra efter 363'; }
+test "$(kallor "${DB}_a")" = "$EFTER_K" || fel "ordning A: 364 ändrade 363:s källor: $(kallor "${DB}_a")"
+test "$(modeller "${DB}_a")" = "$SKRIVA_363" || fel "ordning A: skriva: $(modeller "${DB}_a")"
+grona "${DB}_a" 'ordning A (363, 364)'
+VA=$(avtryck_u "${DB}_a")
+VA_ID=$(avtryck "${DB}_a")
+mig "${DB}_a" "$M364" || { tail -5 "$TMP/mig.err" >&2; fel 'ordning A: 364 gick inte att köra en andra gång'; }
+test "$(avtryck "${DB}_a")" = "$VA_ID" || fel 'ordning A: 364 en andra gång ändrade avtrycket'
+# B: 364, sedan 363. Före-läget är basens (återställningen i 9 gav exakt V0).
+kopia "$DB" "${DB}_b"
+ater "${DB}_b" "$A363" 'ordning B'
+test "$(avtryck "${DB}_b")" = "$V0" || fel 'ordning B: kopian har inte före-läget'
+mig "${DB}_b" "$M364" || { tail -5 "$TMP/mig.err" >&2; fel 'ordning B: 364 gick inte att köra före 363'; }
+test "$(svit "${DB}_b" "$ST364")" = 8/8 || fel "ordning B: 364:s självtest före 363: $(svit "${DB}_b" "$ST364")"
+test "$(kallor "${DB}_b")" = "$FORE_K" || fel "ordning B: 364 ändrade en källa som 363 kontrollerar: $(kallor "${DB}_b")"
+VB0=$(avtryck "${DB}_b")
+test "$VB0" != "$V0" || fel 'ordning B: 364 syns inte i avtrycket'
+mig "${DB}_b" "$M363" || { tail -5 "$TMP/mig.err" >&2; fel 'ordning B: 363 gick inte att köra efter 364'; }
+test "$(kallor "${DB}_b")" = "$EFTER_K" || fel "ordning B: källorna efter 363: $(kallor "${DB}_b")"
+test "$(modeller "${DB}_b")" = "$SKRIVA_363" || fel "ordning B: skriva: $(modeller "${DB}_b")"
+grona "${DB}_b" 'ordning B (364, 363)'
+test "$(avtryck_u "${DB}_b")" = "$VA" || fel 'ordning B gav ett annat avtryck än ordning A'
+VB_ID=$(avtryck "${DB}_b")
+mig "${DB}_b" "$M363" || { tail -5 "$TMP/mig.err" >&2; fel 'ordning B: 363 gick inte att köra en andra gång'; }
+test "$(avtryck "${DB}_b")" = "$VB_ID" || fel 'ordning B: 363 en andra gång ändrade avtrycket'
+# Återställningen av 363 i båda ordningarna: före-läget med 364.
+for o in a b; do
+  ater "${DB}_$o" "$A363" "ordning $o"
+  test "$(avtryck "${DB}_$o")" = "$VB0" || fel "ordning $o: återställningen av 363 gav inte före-läget med 364"
+  test "$(kallor "${DB}_$o")" = "$FORE_K" || fel "ordning $o: återställningen gav fel källor: $(kallor "${DB}_$o")"
+  test "$(modeller "${DB}_$o")" = "$SKRIVA_353" || fel "ordning $o: skriva efter återställningen: $(modeller "${DB}_$o")"
+  test "$(svit "${DB}_$o" "$ST364")" = 8/8 || fel "ordning $o: 364:s självtest efter återställningen av 363: $(svit "${DB}_$o" "$ST364")"
+  r=$(roda "${DB}_$o")
+  for s in $r; do
+    case " $R0 " in *" $s "*) ;; *) fel "ordning $o: en ny röd svit efter återställningen av 363: $s" ;; esac
+  done
+  ater "${DB}_$o" "$A363" "ordning $o, andra gången"
+  test "$(avtryck "${DB}_$o")" = "$VB0" || fel "ordning $o: en andra återställning ändrade något"
+  mig "${DB}_$o" "$M363" || { tail -5 "$TMP/mig.err" >&2; fel "ordning $o: 363 gick inte att köra efter återställningen"; }
+  test "$(avtryck_u "${DB}_$o")" = "$VA" || fel "ordning $o: 363 efter återställningen gav ett annat avtryck"
+  test "$(monster "${DB}_$o")" = 11111111111111111 || fel "ordning $o: 363:s självtest efter ominstallationen: $(monster "${DB}_$o")"
+  test "$(svit "${DB}_$o" "$ST364")" = 8/8 || fel "ordning $o: 364:s självtest efter ominstallationen av 363: $(svit "${DB}_$o" "$ST364")"
+done
+# Återställningen av 364 med 363 kvar: 363:s efter-läge.
+ater "${DB}_b" "$A364" '364 bort med 363 kvar'
+test "$(avtryck_u "${DB}_b")" = "$V363" || fel 'återställningen av 364 gav inte 363:s efter-läge'
+test "$(monster "${DB}_b")" = 11111111111111111 || fel "363:s självtest efter återställningen av 364: $(monster "${DB}_b")"
+slang "${DB}_a"; slang "${DB}_b"
+echo '363 OK: ordningen mot 364 är fri: A (363, 364) och B (364, 363) ger 363 17/17, 364 8/8, 353 8/8, 335 18/18, inga nya röda och samma avtryck (utom Opus-radens nya id); återställningen av 363 ger i båda före-läget med 364 (364 8/8), en andra gång ingenting, 363 igen samma avtryck; återställningen av 364 med 363 kvar ger 363:s efter-läge och 17/17'
 echo 'prov 363: ok'

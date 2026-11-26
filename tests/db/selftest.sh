@@ -2463,7 +2463,8 @@ if ! sh "$DIR/kodhandelser_361.sh" "$DB"; then echo "prov 361 misslyckades" >&2;
 # en främmande zeus_kritisk_kvar, spärrfunktion eller trigger, torrkörningens mönster två gånger, 363 två gånger med
 # självtestet 14/14 och inga nya röda i hela självtestkatalogen, det driftlika provet (databasens mål är kritiska enligt
 # arbetarens regel, en ogiltig inställning ger kvar 0), två samtidiga starter (en Opus), 35 mutationer, nattpasset,
-# återställningen, återställningen igen och 363 igen (tests/db/kritisk_planering_363.sh).
+# återställningen, återställningen igen och 363 igen, och ordningen mot 364 åt båda håll (363 före 364 och 364 före 363:
+# samma avtryck, 17/17 och 8/8, återställningen ger före-läget med 364) (tests/db/kritisk_planering_363.sh).
 if [ -z "$m363" ]; then echo "363 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/kritisk_planering_363.sh" "$DB"; then echo "prov 363 misslyckades" >&2; fail=1; fi
 # 364: arbetsfördelaren och självständighetsmåttet (Tobias 2026-11-25: "ja enig, kör på detta men glöm inte det andra du
