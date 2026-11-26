@@ -1273,7 +1273,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1076 rematch efter main 42392966 (#1106). Prior Exact+CI VOID. Exact+CI. Claude mergar efter GODKÄNN+grön CI; separat publiceringsja. Cursor mergar inte.",
+      "lage": "PR #1076 rematch efter main 9178c67f (#1102). Prior Exact+CI VOID. Exact+CI. Claude mergar efter GODKÄNN+grön CI; separat publiceringsja. Cursor mergar inte.",
       "gren": "cursor/vaxel-strukturerat-svar-e4c9",
       "pr": 1076,
       "status": "pågår",
