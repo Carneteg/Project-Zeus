@@ -3,6 +3,11 @@ on:
   pull_request:
   push:
     branches: [main]
+# Lägre kostnad (Tobias 2026-11-26): en ny push till samma PR avbryter PR:ens pågående körning, som i kontrakt.yml.
+# Pushar till main avbryts aldrig (en grupp per körning): en avbruten check run på en mergecommit vore inte grön.
+concurrency:
+  group: kvalitet-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:

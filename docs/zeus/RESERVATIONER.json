@@ -1796,6 +1796,20 @@
       "lage": "Byggd lokalt på grenen 2026-11-25, inte pushad och ingen PR. Återstår: fristående granskning på exakt slutversion, push, PR, grön CI och Tobias merge.",
       "gren": "claude/mandat-gar-att-angra",
       "pr": null
+    },
+    {
+      "id": "actions-kostnad-20261126",
+      "vad": "Lägre kostnad för GitHub Actions (Tobias 2026-11-26 cirka 07:45 CET: \"Bra, jag tycker att vi ändrar github workflows så kostnaden minskar för nu är dne hutlös. Köär punkt 1-2\"). Punkt 1: databasjobbet i Kontrakt kör sina dyra steg på en PR och vid push till main bara när ändringen rör det kedjan läser (scripts/ci_databas_behovs.py, listan DATABAS); natten kör alltid hela kedjan. Punkt 2: Zeus drift-lint (information) körs bara vid push till main som rör migrationerna och varje natt, inte på PR. Dessutom concurrency med avbrott bara för PR i Zeus riskbaserad kvalitet. Jobbnamnen och de obligatoriska kontrollerna är oförändrade.",
+      "kedjesteg": "undantag (drift: CI-kostnad)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "skrivomrade": ".github/workflows/kontrakt.yml, .github/workflows/zeus-drift-lint.yml, .github/workflows/zeus-quality.yml, scripts/ci_databas_behovs.py, tests/test_ci_databas_behovs.py, tests/test_agarbeslut.py, tests/test_drift_klassa.py, docs/zeus/CI.md (ny), docs/zeus/AGARBESLUT.md, sites-admin (ombyggd) och den här filen.",
+      "klart": "python3 -m unittest discover -s tests grönt (utom de tre docker-felen i tests.test_nightly_isolation som finns på main), YAML för de tre workflowerna läses, node sites-admin/build.mjs --check grönt, fristående GODKÄNN på exakt slutversion och Tobias merge.",
+      "beroenden": "Inga.",
+      "kraver_tobias": "Ja för merge: kontrakt.yml, zeus-quality.yml och tests/test_agarbeslut.py står på C-listan (merge_vakt.KONTROLL_WORKFLOWS). Skyddsreglerna för main i GitHub kan inte läsas härifrån.",
+      "lage": "Byggd lokalt på grenen 2026-11-26, inte pushad och ingen PR. Återstår: fristående granskning, push, PR, grön CI och Tobias merge.",
+      "gren": "claude/actions-kostnad",
+      "pr": null
     }
   ]
 }

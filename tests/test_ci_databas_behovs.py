@@ -1,4 +1,4 @@
-"""Snabbspåret i CI (scripts/ci_databas_behovs.py och jobbet databas i kontrakt.yml)."""
+"""Databaskedjans regel i CI (scripts/ci_databas_behovs.py och jobbet databas i kontrakt.yml)."""
 from __future__ import annotations
 
 import pathlib
@@ -14,35 +14,110 @@ import ci_databas_behovs as cdb  # noqa: E402
 
 
 class Beslut(unittest.TestCase):
-    def test_push_och_natt_kor_alltid_hela_kedjan(self):
-        for h in ("push", "schedule", "", "workflow_dispatch"):
+    """Regeln (Tobias 2026-11-26, punkt 1): kedjan körs på PR och push till main bara när ändringen rör det kedjan
+    läser; natten kör alltid hela kedjan."""
+
+    def test_natten_och_andra_handelser_kor_alltid_hela_kedjan(self):
+        for h in ("schedule", "", "workflow_dispatch", "merge_group"):
             with self.subTest(h=h):
                 self.assertTrue(cdb.beslut(h, ["docs/zeus/AGARBESLUT.md"])[0])
 
-    def test_oläsbar_eller_tom_diff_kor_hela_kedjan(self):
-        self.assertTrue(cdb.beslut("pull_request", None)[0])
-        self.assertTrue(cdb.beslut("pull_request", [])[0])
+    def test_tom_eller_olasbar_andringslista_kor_hela_kedjan(self):
+        for h in ("pull_request", "push"):
+            with self.subTest(h=h):
+                self.assertTrue(cdb.beslut(h, None)[0])
+                self.assertTrue(cdb.beslut(h, [])[0])
 
-    def test_bara_sakra_filer_hoppar_over(self):
+    def test_databasfil_kor_pa_pr_och_push(self):
+        for h in ("pull_request", "push"):
+            for f in ("supabase/migrations/351_egen_repo_produktionsurl.sql", "supabase/rollback/351_x.sql",
+                      "supabase/functions/vaxel/core.ts", "supabase/config.toml", "tests/db/selftest.sh",
+                      "tests/db/725/probe.py", "tests/db/supabase_stubs.sql"):
+                with self.subTest(h=h, f=f):
+                    kor, motiv = cdb.beslut(h, ["docs/zeus/AGARBESLUT.md", f])
+                    self.assertTrue(kor)
+                    self.assertIn(f, motiv)
+
+    def test_ren_webb_eller_dokumentandring_hoppar_over_pa_pr_och_push(self):
         filer = ["docs/zeus/RESERVATIONER.json", "docs/zeus/AGARBESLUT.md", "docs/zeus/overlamning/x.md",
-                 "docs/LESSONS.md", "docs/reviews/MIGRATION-337-DRIFT-2026-11-23.md",
-                 "supabase/migrations/STATUS.json", "supabase/migrations/DRIFT_JA.json",
-                 "sites-admin/v3/src/js/50a-ideer.js", "sites-admin/v3/index.html", "admin/index.html",
-                 "projektmall/index.html", "tests/vaxel-eval/cases.json"]
-        kor, motiv = cdb.beslut("pull_request", filer)
-        self.assertFalse(kor)
-        self.assertIn("hoppas över", motiv)
+                 "docs/LESSONS.md", "docs/reviews/MIGRATION-337-DRIFT-2026-11-23.md", "docs/plan/x.md",
+                 "docs/reviews/annan-granskning.md", "supabase/migrations/STATUS.json",
+                 "supabase/migrations/DRIFT_JA.json", "sites-admin/v3/src/js/50a-ideer.js", "sites-admin/v3/index.html",
+                 "sites-admin/test-v3-puls.cjs", "admin/index.html", "projektmall/index.html", "README.md", "AGENTS.md"]
+        for h in ("pull_request", "push"):
+            with self.subTest(h=h):
+                kor, motiv = cdb.beslut(h, filer)
+                self.assertFalse(kor)
+                self.assertIn("hoppas över", motiv)
 
-    def test_en_fil_som_kedjan_laser_kor_hela_kedjan(self):
-        for f in ("supabase/migrations/351_egen_repo_produktionsurl.sql", "supabase/rollback/351_x.sql",
-                  "tests/db/selftest.sh", "scripts/isolerat_prov.py", "cloud/provision.py",
-                  "docs/reviews/nightly-isolation-2026-11-15/a.sql", "docs/reviews/725-textlage-2026-11-13/candidate",
-                  ".github/workflows/kontrakt.yml", "tests/test_contracts.py", "supabase/functions/vaxel/core.ts",
-                  "scripts/ci_databas_behovs.py", "worker_v1_2.py", "docs/sql/x.sql"):
+    def test_moln_kontrakt_skript_och_python_prov_hoppar_over(self):
+        for f in ("cloud/provision.py", "cloud/molnbygge.py", "cloud/test_workflow_secret_boundary.py",
+                  "contracts/fordelning/agenter/x.json", "contracts/schema.json", "scripts/auto_merge.py",
+                  "scripts/merge_vakt.py", "tests/test_contracts.py", "tests/test_auto_merge.py",
+                  "tests/vaxel-eval/cases.json", "tests/uppdrag.test.mjs", "tests/fixtures/annan.json"):
+            with self.subTest(f=f):
+                self.assertFalse(cdb.beslut("pull_request", [f])[0], cdb.kategori(f))
+
+    def test_verkliga_beroenden_utanfor_supabase_och_tests_db_kor(self):
+        """Varje rad med fil:rad i DATABAS: det kedjan faktiskt läser."""
+        for f in ("scripts/isolerat_prov.py", "scripts/zeus_drift_godkand.py", "scripts/ci_databas_behovs.py",
+                  "tests/test_m3m4_scheduler_contract.py", "tests/fixtures/skyddade_sokvagar_237.json",
+                  "tests/test_board_os.py", "cloud/project_context.py",
+                  "docs/reviews/nightly-isolation-2026-11-15/midnight_probe.py",
+                  "docs/reviews/nightly-isolation-2026-11-15/runner.sql",
+                  "docs/reviews/725-textlage-2026-11-13/candidate",
+                  "docs/reviews/COCKPIT-A-PLAN-GRINDAR-LASPROV-2026-11-12.sql", "docs/sql/x.sql",
+                  "scripts/driftpaket/baslinjehinder_270.sql"):
+            with self.subTest(f=f):
+                kor, motiv = cdb.beslut("push", ["docs/zeus/AGARBESLUT.md", f])
+                self.assertTrue(kor)
+                self.assertIn(f, motiv)
+
+    def test_andring_av_workflowen_sjalv_kor(self):
+        for h in ("pull_request", "push"):
+            with self.subTest(h=h):
+                self.assertTrue(cdb.beslut(h, [".github/workflows/kontrakt.yml"])[0])
+
+    def test_okand_eller_ny_toppnivamapp_och_rotfiler_kor(self):
+        for f in ("nymapp/x.txt", "products/a.md", "vendor/axe/axe.min.js", ".github/workflows/zeus-quality.yml",
+                  ".github/CODEOWNERS", "worker_v1_2.py", "safety_v2.py", "requirements-worker.txt", ".mcp.json",
+                  "docsx/a.md", "Docs/a.md"):
             with self.subTest(f=f):
                 kor, motiv = cdb.beslut("pull_request", ["docs/zeus/AGARBESLUT.md", f])
                 self.assertTrue(kor)
-                self.assertIn(f, motiv)
+                self.assertIn("okänd sökväg", motiv)
+
+
+class Beroenden(unittest.TestCase):
+    """Vakt mot en lista som glider: det tests/db pekar ut i repot ska köra kedjan."""
+
+    def test_repo_sokvagar_i_tests_db_kor_kedjan(self):
+        import re
+        hittade = set()
+        for p in (REPO / "tests" / "db").rglob("*"):
+            if p.suffix not in (".sh", ".py") or not p.is_file():
+                continue
+            text = p.read_text(encoding="utf-8", errors="replace")
+            hittade |= set(re.findall(r'\$REPO/([A-Za-z0-9_./-]+\.[a-z]+)', text))
+            hittade |= {"scripts/%s.py" % m for m in re.findall(r"sys\.path\.insert\(0, 'scripts'\); import (\w+)", text)}
+            hittade |= {"tests/%s.py" % m for m in re.findall(r"^\s*import (test_\w+)", text, re.M)}
+            hittade |= set(re.findall(r"repo ?/ ?'(docs/[A-Za-z0-9_./-]+)'", text))
+        self.assertIn("scripts/isolerat_prov.py", hittade)
+        self.assertIn("tests/test_board_os.py", hittade)
+        for f in sorted(hittade):
+            with self.subTest(f=f):
+                self.assertTrue(cdb.kategori(f)[0], f)
+
+    def test_moduler_som_workern_laddar_kor_kedjan(self):
+        """tests/test_board_os.py laddar worker_v1_2.py, som importerar rotmoduler och cloud.* på modulnivå."""
+        import ast
+        for p in sorted(REPO.glob("*.py")):
+            self.assertTrue(cdb.kategori(p.name)[0], p.name)
+            for n in ast.parse(p.read_text(encoding="utf-8")).body:
+                if isinstance(n, ast.ImportFrom) and (n.module or "").startswith("cloud."):
+                    f = n.module.replace(".", "/") + ".py"
+                    with self.subTest(fil=p.name, modul=f):
+                        self.assertTrue(cdb.kategori(f)[0], f)
 
 
 class Workflow(unittest.TestCase):
@@ -80,7 +155,7 @@ class Skript(unittest.TestCase):
             env = dict(os.environ, GITHUB_EVENT_NAME="push", GITHUB_OUTPUT=ut)
             r = subprocess.run([sys.executable, "-I", str(REPO / "scripts/ci_databas_behovs.py")],
                                env=env, capture_output=True, text=True, check=True)
-            self.assertIn("hela databaskedjan körs", r.stdout)
+            self.assertIn("hela", r.stdout)
             self.assertEqual(pathlib.Path(ut).read_text(encoding="utf-8"), "databas=true\n")
         finally:
             os.unlink(ut)
@@ -141,6 +216,38 @@ class RiktigDiff(unittest.TestCase):
         r, ut = self.kor()
         self.assertEqual(ut, "databas=false\n")
         self.assertIn("::notice", r.stdout)
+
+    def test_push_med_before_som_foralder_laser_diffen(self):
+        pathlib.Path(self.repo, "docs/zeus/b.md").write_text("b\n", encoding="utf-8")
+        _git(self.repo, "add", "-A")
+        _git(self.repo, "commit", "-q", "-m", "doc")
+        fore = subprocess.run(["git", "rev-parse", "HEAD^1"], cwd=self.repo, capture_output=True, text=True,
+                              check=True).stdout.strip()
+        self.assertEqual(cdb.andrade_filer(self.repo, fore=fore), ["docs/zeus/b.md"])
+        r, ut = self.kor(GITHUB_EVENT_NAME="push", BEFORE=fore)
+        self.assertEqual(ut, "databas=false\n", r.stdout)
+
+    def test_push_med_flera_commits_eller_okand_before_kor_kedjan(self):
+        fore = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.repo, capture_output=True, text=True,
+                              check=True).stdout.strip()
+        for n in ("c", "d"):
+            pathlib.Path(self.repo, f"docs/zeus/{n}.md").write_text(n, encoding="utf-8")
+            _git(self.repo, "add", "-A")
+            _git(self.repo, "commit", "-q", "-m", n)
+        for before in (fore, "", "0" * 40, "inte-en-sha"):
+            with self.subTest(before=before):
+                self.assertIsNone(cdb.andrade_filer(self.repo, fore=before))
+                r, ut = self.kor(GITHUB_EVENT_NAME="push", BEFORE=before)
+                self.assertEqual(ut, "databas=true\n", r.stdout)
+
+    def test_push_med_migration_kor_kedjan(self):
+        pathlib.Path(self.repo, "supabase/migrations/352_y.sql").write_text("select 2;\n", encoding="utf-8")
+        _git(self.repo, "add", "-A")
+        _git(self.repo, "commit", "-q", "-m", "mig")
+        fore = subprocess.run(["git", "rev-parse", "HEAD^1"], cwd=self.repo, capture_output=True, text=True,
+                              check=True).stdout.strip()
+        r, ut = self.kor(GITHUB_EVENT_NAME="push", BEFORE=fore)
+        self.assertEqual(ut, "databas=true\n", r.stdout)
 
     def test_m2_saknad_bas_kor_kedjan(self):
         import tempfile

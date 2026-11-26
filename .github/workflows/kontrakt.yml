@@ -1,5 +1,7 @@
 # Kontraktstester mot båda sidor av gränssnittet (spec v4 avsnitt 0.3).
-# Körs på main-pushar och varje pull request. Ägare: Claude Code.
+# Körs på main-pushar, varje pull request och varje natt. Ägare: Claude Code.
+# Databaskedjan (jobbet databas) kör sina dyra steg bara när ändringen rör det kedjan läser; regeln och hur man
+# tvingar fram en full körning står i docs/zeus/CI.md.
 # Feature-brancher får samma kontroll via pull_request utan en blockerande dubblett.
 name: Kontrakt
 
@@ -22,7 +24,8 @@ on:
 # (scripts/auto_merge.py pausar efter två timmar utan CI på main). Jobben hoppas aldrig över per filväg, eftersom
 # kvalitetskvittot (#681, scripts/kvalitet.py) kräver att alla fyra jobben slutar med success.
 # Snabbspåret (2026-11-24) hoppar bara över stegen i databasjobbet på en pull request som inte rör kedjan;
-# jobbet körs och slutar med success ändå (scripts/ci_databas_behovs.py).
+# jobbet körs och slutar med success ändå (scripts/ci_databas_behovs.py). Lägre kostnad (Tobias 2026-11-26, punkt 1):
+# samma regel gäller nu också push till main; natten kör alltid hela kedjan.
 concurrency:
   group: kontrakt-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -194,13 +197,16 @@ jobs:
         with:
           # Qodo på #883: ingen token i git config medan PR-koden körs. Inget steg här använder git mot nätet.
           persist-credentials: false
-          # Två commits: snabbspåret nedan jämför PR:ens mergecommit (HEAD) med basen (HEAD^1).
+          # Två commits: snabbspåret nedan jämför PR:ens mergecommit, eller pushens commit på main, (HEAD) med
+          # basen (HEAD^1).
           fetch-depth: 2
-      # Snabbspår (Tobias 2026-11-24, Geminis plan fas 2): en pull request som bara ändrar filer som kedjan aldrig
-      # läser hoppar över de dyra stegen. Jobbet körs och slutar med success ändå, så kvalitetskvittot och
-      # auto-mergen ser samma kontroller. Push till main och natten kör alltid hela kedjan.
+      # Snabbspår (Tobias 2026-11-24, Geminis plan fas 2; 2026-11-26 punkt 1): en pull request eller en push till
+      # main som bara ändrar filer som kedjan aldrig läser hoppar över de dyra stegen. Jobbet körs och slutar med
+      # success ändå, så kvalitetskvittot och auto-mergen ser samma kontroller. Natten kör alltid hela kedjan.
       - name: Snabbspår, behövs databaskedjan
         id: vag
+        env:
+          BEFORE: ${{ github.event.before }}
         run: python3 -I scripts/ci_databas_behovs.py
       # Kastbar testdatabas: inga väntande diskskrivningar vid commit. Inget prov startar om servern, så
       # proven påverkas inte; checkpoints på upp till 270 s drog ut kedjan över tidsgränsen (#755).
