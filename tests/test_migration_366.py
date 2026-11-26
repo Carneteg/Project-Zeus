@@ -34,7 +34,7 @@ FORE = {"zeus_avsikt_tolka(text[],text)": "3adaf5592eefba457702a3ce7ac02377",
         "zeus_avsikt_svar()": "94241275eff241f73be7c07d20210167",
         "zeus_avsikt_fraga(uuid,text[])": "0dd87fa43d614a8c2b9dbe2ffa0a7c49",
         "zeus_selftest_avsikt_265()": "186d7759e21f38cc9e4db3ffe04ad900"}  # 332:s källa
-EFTER = {"zeus_avsikt_tolka(text[],text)": "422b5e78e6e97dfad66acb6fdcec5ccc",
+EFTER = {"zeus_avsikt_tolka(text[],text)": "b5768a79d044911c29937a4ef163e208",
          "zeus_avsikt_svar()": "5085e4566b87739d8dde10a5da1e9231",
          "zeus_avsikt_fraga(uuid,text[])": "990f2d56b4b510ae3b6fe37ee3ab153d",
          "zeus_selftest_avsikt_265()": "9660b83b5e46d2f5212c95283dc35b87"}
@@ -100,8 +100,12 @@ class Migration366(unittest.TestCase):
         # Granskningen av 366 (B2): ett svar får aldrig hamna på fel fråga.
         self.assertIn("continue when v_bart and v_antal = 0;", f)
         self.assertIn("continue when v_bart and not v_traff and v !~* '^(ja|nej)(?![a-zåäöA-ZÅÄÖ0-9_-])';", f)
-        # Runda tre (B1): en numrerad rad som börjar med en siffra eller ett gement ord är en fortsättningsrad.
-        self.assertIn("continue when v_nr and not v_traff and v ~ '^[0-9a-zåäö]' and v !~* '^(ja|nej|bekräfta)(?![a-zåäöA-ZÅÄÖ0-9_-])';", f)
+        # Runda fyra (M1): en vitlista. En numrerad rad läses som fritext bara när svaret börjar med en versal A–Ö;
+        # ja och nej bara på en fråga med alternativ, och bekräfta bara ensamt.
+        self.assertIn("continue when v_nr and not v_traff and v !~ '^[A-ZÅÄÖ]'\n"
+                      "                  and not (v_antal > 0 and v ~* '^(ja|nej)(?![a-zåäöA-ZÅÄÖ0-9_-])')\n"
+                      "                  and v !~* '^bekräfta\\s*[.!]?$';", f)
+        self.assertNotIn("'^[0-9a-zåäö]'", f)
         # Runda tre (L1): bokstäver utanför frågans alternativ läses inte.
         self.assertIn("        elsif m is not null then\n          continue;", f)
         self.assertIn("        else\n          continue;  -- bokstäver som inte alla finns bland frågans alternativ", f)
@@ -179,7 +183,7 @@ class Migration366(unittest.TestCase):
                   "if cardinality(v_olasta) = 0 then\n    return null;", "Olästa rader, ordagrant:", "Hela svaret, ordagrant:",
                   # runda tre (L2): ett öppet ärende skrivs inte över; ett nytt svar läggs till sist med datum
                   "if a.id is not null then", "where s - 'tid' = v_svar) then\n      return a.id;", "'beskrivning', left(a.beskrivning || E'\\n\\nYtterligare ett svar ' || v_tid",
-                  "(a.underlag -> 'svar') || (v_svar || jsonb_build_object('tid', v_tid))"):
+                  "coalesce(a.underlag -> 'svar', '[]'::jsonb) || (v_svar || jsonb_build_object('tid', v_tid))"):
             self.assertIn(s, f)
         v = funktion("zeus_avsikt_vilar_366")
         self.assertIn("a.kalla = 'avsikt' and a.signatur = 'avsikt:olast:' || p::text and a.status in ('oppen', 'pagar')", v)
@@ -200,9 +204,19 @@ class Migration366(unittest.TestCase):
         for text in (f, steg):
             for s in ("request.jwt", "set_config(", "session authorization", "svar_backfill", "session_replication_role"):
                 self.assertNotIn(s, text, s)
-        self.assertEqual(steg.count("zeus_avsikt_infor_366('%s')" % SVAR), 1)
+        self.assertIn("c_svar constant uuid := '%s';" % SVAR, steg)
+        self.assertEqual(steg.count("j := zeus_avsikt_infor_366(c_svar);"), 1)
         self.assertIn("raise notice '366: ägarens svar 2026-11-25 infört som ägarens avsikt (%): %.", steg)
-        self.assertIn("raise notice '366: ägarens svar fördes inte in (%): %'", steg)
+        # Runda fyra (M2): grön drift betyder att svaret är infört. Bara en saknad rad och ett redan infört svar går vidare.
+        self.assertLess(steg.index("if not exists (select 1 from zeus_agarbeslut where id = c_svar) then"), steg.index("j := zeus_avsikt_infor_366(c_svar);"))
+        self.assertIn("finns inte i den här databasen', c_svar;\n    return;", steg)
+        for s in ("if j ->> 'status' = 'hoppad' then\n    raise exception 'zeus_spärr: 366: ägarens svar (%) kan inte föras in: %.",
+                  "if cardinality(v_kvar) > 0 and v_arende is null then\n    raise exception 'zeus_spärr: 366: ägarens svar (%) gav inte alla frågans nycklar:",
+                  "if v_vantar is not null and v_arende is null then\n    raise exception 'zeus_spärr: 366: avsiktsfrågan % väntar fortfarande på ägaren efter införandet, utan öppet ärende.",
+                  "DELVIS infört: % nycklar införda nu (%), saknas: %. Resten av svaret ligger i ärende % hos claude",
+                  "redan infört; alla frågans nycklar gäller"):
+            self.assertIn(s, steg)
+        self.assertEqual(steg.count("raise exception"), 3)
         # Svaret står bara i självtestet (som provfall), aldrig i datasteget eller i de funktioner som skriver.
         utan_st = MIG.replace(funktion("zeus_selftest_avsikt_tolka_366"), "")
         for rad in SVAR25:
@@ -226,7 +240,12 @@ class Migration366(unittest.TestCase):
                     "'3.' || chr(160) || 'D'", "perform zeus_arende_uppdatera(ar, 'pagar', null);",
                     # runda tre: granskarens motexempel (B1, L1) och två olästa svar i rad (L2)
                     r"1. Vi lanserar under\n2. kvartalet nästa år\n3. D", r"1. Vi lanserar under\n2.kvartalet nästa år", "1. 5 miljoner", "(5, E'9 D', '')",
-                    "(5, E'4 A la carte', '')", "(5, E'9. D', '')", "(6, E'2: vuxna i Stockholm', '')", "'{svar,1,olasta}'"):
+                    "(5, E'4 A la carte', '')", "(5, E'9. D', '')", "(6, E'2: vuxna i Stockholm', '')", "'{svar,1,olasta}'",
+                    # runda fyra: granskarens motexempel mot svartlistan (M1) och luckorna i självtestet (L1)
+                    '2. "kvartalet" nästa år', "2. (kvartalet nästa år)", "2. [kvartalet]", "2. «kvartalet»", "2. ’kvartalet’", "2. …kvartalet",
+                    "2. – kvartalet nästa år", "2. 🙂 kvartalet", r"2. \u200Bkvartalet", "2. émigranter", "2. nej till reklam", "2. ja tack",
+                    "2. bekräfta senare", "2. åldersgruppen 20-30", "2. ö-bor", "2. även företag", "(6, E'2. Kvartalet nästa år', 'malgrupp=Kvartalet nästa år')",
+                    "3. a och där", r"1. Ett syfte\n3. D\n4: bekräfta\nresten vet jag inte"):
             self.assertIn(rad, st, rad)
         # Granskningen av 366 (B1): zeus_selftest_elpris_bort (071) kräver att ingen funktions källa nämner ordet.
         for namn in [n for n in FORE if n != "zeus_selftest_avsikt_265()"] + list(NYA):
@@ -284,13 +303,17 @@ class Migration366(unittest.TestCase):
 
     def test_dbprovet(self):
         self.assertGreaterEqual(len(re.findall(r"^stopp ", PROV, re.M)) + len(re.findall(r"^  stopp ", PROV, re.M)), 5)
-        self.assertGreaterEqual(len(re.findall(r"^mut '", PROV, re.M)), 40)
+        self.assertGreaterEqual(len(re.findall(r"^mut '", PROV, re.M)), 45)
         for rad in SVAR25:
             self.assertIn(rad + "\n", PROV, rad)
         for t in ('test "$t" = " 10/10 10/10"', "'^zeus_selftest_avsikt_tolka_366|passed|10|10$'", "set session authorization authenticator;",
                   "hemsida=Ja, för information", "adminsida=Ja, för att styra och följa projektet", "intaktsmodell=Annonser",
                   "exit_agande=Sälja till ett bolag när det har vuxit", "test \"$r\" = '9 9'", "fel '366 ställde en ny fråga'",
                   "avsikt_agare_265.sql", "ägarens väg 265: 13/13", "(inget_nytt)",
+                  # runda fyra (M2): datastegets grenar
+                  "finns inte i den här databasen", "kan inte föras in: raden är inte ägarens olästa ja med text på en avsiktsfråga",
+                  "gav inte alla frågans nycklar: hemsida, adminsida saknar gällande avsikt", "DELVIS infört: 8 nycklar införda nu (",
+                  """'LAGE 8 inaktuell ["2. privatkunder"] ingen'""",
                   # nattpasset med alla sviter före och efter (B1), och skriptet går med bash (L2: ingen $[ i dubbla citattecken)
                   'natt "${DB}_nf" "$TMP/natt.fore" &', 'natt "${DB}_ne" "$TMP/natt.efter" &', "fel \"sviter som var gröna före 366 är röda efter:$RODA\"",
                   "'^zeus_selftest_elpris_bort|passed|'", "fel 'återställningen ändrade rader (de införda avsikterna ska ligga kvar)'",
@@ -307,7 +330,8 @@ class Migration366(unittest.TestCase):
         text = status["driftordning"]["366"]
         for ord_ in ("Kräver 253, 265 och 332 (i drift)", SVAR, PROJEKT, "tests/db/avsikt_tolka_366.sh", "supabase/rollback/366_avsikt_tolka_punkt.sql",
                      "zeus_selftest_avsikt_tolka_366 10/10", "Kontroll-SELECT före drift-ja", "Inga claims sätts", "status pagar", "en nyckel som förekommer mer än en gång", "13/13 både i direkt SQL och i ägarens session",
-                     "börjar med en siffra eller ett gement ord", "PG17", "40 mutationer",
+                     "bara när svaret börjar med en versal A–Ö", "Den enda kvarvarande gränsen", "PG17", "45 mutationer",
+                     "9074ce1c00e4d7d1d45b0215cd9671d1", "Efterkontroll-SELECT", "torrkörningen i drift (PG17) är första riktiga provet",
                      "hemsida = Ja, för information", "adminsida = Ja, för att styra och följa projektet", "ingen post i DRIFT_JA.json",
                      "Denna har jag svarat på flera gånger Elpriskollens nio frågor i Beslutskön (en rad per fråga)."):
             self.assertIn(ord_, text)

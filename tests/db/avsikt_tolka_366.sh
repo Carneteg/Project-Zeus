@@ -8,8 +8,9 @@
 # 1. Basen har 265:s källor för zeus_avsikt_tolka, zeus_avsikt_svar och zeus_avsikt_fraga (md5 i en PG16-kedja).
 # 2. Driftens läge: Elpriskollen med fråga 94915ccc…, som ägaren (session_user authenticator) besvarar med sitt svar från
 #    2026-11-25 ordagrant. Före 366 blir resultatet "Inget svar kunde läsas …", ingenting sparas och frågan ställs igen.
-# 3. Stopp innan något ändras: okänd källa för var och en av de tre funktionerna, ändrad ACL, avstängd trigger och en
-#    främmande funktion med ett av 366:s namn.
+# 3. Stopp innan något ändras: okänd källa för var och en av de tre funktionerna och 265:s självtest, ändrad ACL, avstängd
+#    trigger och en främmande funktion med ett av 366:s namn. Datastegets grenar: utan ägarens rad en notis; raden i ett
+#    annat läge, eller ett svar som inte ger alla nycklar utan ärende, stoppar; ett delvis läst svar med ärende går igenom.
 # 4. Torrkörningens mönster (begin, filen, självtestet två gånger, rollback): 10/10 två gånger, ingenting kvar.
 # 5. 366 två gånger: första gången förs ägarens nio svar in (värdena prövas ordagrant, källa agaren, frågans id och raden i
 #    citatet), den väntande frågan blir inaktuell med förklaringen och ingen ny fråga ställs; andra gången ändras inget.
@@ -45,7 +46,7 @@ ST='zeus_selftest_avsikt_tolka_366()'
 FORE='3adaf5592eefba457702a3ce7ac02377 94241275eff241f73be7c07d20210167 0dd87fa43d614a8c2b9dbe2ffa0a7c49'
 FORE_265='186d7759e21f38cc9e4db3ffe04ad900'
 EFTER_265='9660b83b5e46d2f5212c95283dc35b87'
-EFTER='422b5e78e6e97dfad66acb6fdcec5ccc 5085e4566b87739d8dde10a5da1e9231 990f2d56b4b510ae3b6fe37ee3ab153d'
+EFTER='b5768a79d044911c29937a4ef163e208 5085e4566b87739d8dde10a5da1e9231 990f2d56b4b510ae3b6fe37ee3ab153d'
 P='34892b56-244f-4bb0-b2f0-b39827af8644'
 SVAR='94915ccc-8f85-475f-9d6c-4a6c026c0eda'
 AGARE='{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}'
@@ -124,6 +125,9 @@ done <"$TMP/ordning"
 test "$(kallor "$DB")" = "$FORE" || fel "källorna före 366 är inte 265:s: $(kallor "$DB")"
 test "$($Q -At -d "$DB" -c "select md5(pg_get_functiondef('public.zeus_selftest_avsikt_265()'::regprocedure))")" = "$FORE_265" || fel '265:s självtest är inte 332:s före 366'
 test "$($Q -At -d "$DB" -c "select to_regprocedure('$ST') is null")" = t || fel 'det nya självtestet finns redan'
+# Datasteget utan ägarens rad (CI, lokala kedjor): en notis, och installationen går igenom.
+ut=$( { printf 'begin;\n'; cat "$M366"; printf '\nrollback;\n'; } | $Q -d "$DB" 2>&1) || fel "366 gick inte att installera utan ägarens rad: $ut"
+case "$ut" in *"NOTICE:  366: ägarens svar fördes inte in: frågan $SVAR finns inte i den här databasen"*) ;; *) fel "366 utan ägarens rad: $ut" ;; esac
 echo "366 OK: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer i driftens ordning) med 265:s källor"
 
 # ---------------------------------------------------------------- 2. driftens läge: ägarens svar läses inte
@@ -184,6 +188,27 @@ stopp "drop function zeus_arende_oppna(jsonb) cascade;" 'zeus_spärr: 366 kräve
 test "$(avtryck "$DB")" = "$FORE_AVTRYCK" || fel 'något ändrades trots stoppen'
 test "$(rader "$DB")" = "$FORE_RADER" || fel 'rader ändrades trots stoppen'
 echo '366 OK: stopp vid okänd källa (tolka, svar, fraga, 265:s självtest), ändrad ACL, avstängd trigger, en främmande zeus_avsikt_infor_366 och saknade ärenden, innan något ändras'
+
+# Datasteget: en grön installation betyder att svaret är infört (granskningen av 366, runda tre, M2).
+stopp "update zeus_agarbeslut set resultat = 'Något annat hände med raden.' where id = '$SVAR';" \
+  "zeus_spärr: 366: ägarens svar ($SVAR) kan inte föras in: raden är inte ägarens olästa ja med text på en avsiktsfråga"
+stopp "update zeus_agarbeslut set kommentar = null where id = '$SVAR';" \
+  "zeus_spärr: 366: ägarens svar ($SVAR) kan inte föras in:"
+# Svaret saknar rader för två frågor, och inget är oläst: inget ärende, så frågorna skulle ställas igen.
+stopp "update zeus_agarbeslut set kommentar = split_part(kommentar, E'\\n8.', 1) where id = '$SVAR';" \
+  "zeus_spärr: 366: ägarens svar ($SVAR) gav inte alla frågans nycklar: hemsida, adminsida saknar gällande avsikt och inget ärende om olästa rader är öppet"
+test "$(avtryck "$DB")" = "$FORE_AVTRYCK" || fel 'något ändrades trots datastegets stopp'
+test "$(rader "$DB")" = "$FORE_RADER" || fel 'rader ändrades trots datastegets stopp'
+# Ett delvis läst svar (en rad med gemen början): giltigt. Åtta nycklar förs in, raden ligger i ett ärende, notisen säger
+# det, och den väntande frågan görs inaktuell (frågan vilar ändå), så att ägaren inte ser de nio frågorna igen.
+ut=$( { printf "begin;\nupdate zeus_agarbeslut set kommentar = replace(kommentar, '2. Privatkunder', '2. privatkunder') where id = '%s';\n" "$SVAR"; cat "$M366"
+        printf "\nselect 'LAGE ' || (select count(*) from zeus_projekt_avsikt where project_id = '%s' and status = 'gallande') || ' ' || (select status from zeus_agarbeslut where id = '%s') || ' ' || (select a.underlag ->> 'olasta' from zeus_arende a where a.project_id = '%s' and a.kalla = 'avsikt' and a.status = 'oppen') || ' ' || coalesce(zeus_avsikt_fraga('%s')::text, 'ingen');\nrollback;\n" "$P" "$VANTAR" "$P" "$P"; } | $Q -At -d "$DB" 2>&1) \
+  || fel "366 med ett delvis läst svar gick inte att installera: $ut"
+case "$ut" in *'NOTICE:  366: ägarens svar 2026-11-25 DELVIS infört: 8 nycklar införda nu ('*'saknas: malgrupp. Resten av svaret ligger i ärende '*' hos claude; frågan vilar.'*) ;;
+  *) fel "notisen för ett delvis läst svar: $ut" ;; esac
+case "$ut" in *'LAGE 8 inaktuell ["2. privatkunder"] ingen'*) ;; *) fel "läget efter ett delvis läst svar: $(printf '%s\n' "$ut" | grep LAGE || echo saknas)" ;; esac
+test "$(rader "$DB")" = "$FORE_RADER" || fel 'provet med ett delvis läst svar lämnade rader kvar'
+echo '366 OK: datasteget stoppar när raden är i ett annat läge än väntat eller när svaret inte ger alla frågans nycklar utan ärende; ett delvis läst svar med ärende går igenom med notis (8 nycklar, ärendets id) och den väntande frågan inaktuell; utan raden bara en notis'
 
 # ---------------------------------------------------------------- 4. torrkörningens mönster
 t=$( { printf 'begin;\n'; cat "$M366"
@@ -295,10 +320,13 @@ mut 'numret kräver kolon, likhetstecken eller parentes (som 265)' "$T" '[:=).�
 mut 'numret utan gräns på tre siffror' "$T" '^([0-9]{1,3})\s*[:=).' '^([0-9]+)\s*[:=).' '6'
 mut 'blanksteg efter numret läses för en fritextfråga' "$T" 'continue when v_bart and v_antal = 0;' '' '6'
 mut 'blanksteg efter numret läses fast svaret inte blev ett alternativ (4 A la carte)' "$T" "continue when v_bart and not v_traff and v !~* '^(ja|nej)(?![a-zåäöA-ZÅÄÖ0-9_-])';" '' '5'
-mut 'en numrerad rad som börjar med ett gement ord eller en siffra läses (2. kvartalet)' "$T" "continue when v_nr and not v_traff and v ~ '^[0-9a-zåäö]' and v !~* '^(ja|nej|bekräfta)(?![a-zåäöA-ZÅÄÖ0-9_-])';" '' '6'
-mut 'en numrerad rad som börjar med en siffra läses (1. 5 miljoner)' "$T" "and v ~ '^[0-9a-zåäö]' and" "and v ~ '^[a-zåäö]' and" '6'
-mut 'bekräfta läses inte efter numret' "$T" "'^(ja|nej|bekräfta)(?!" "'^(ja|nej)(?!" '5'
-mut 'en nyckel två gånger i samma svar sparas ändå' "$T" 'continue when (select count(*) from unnest(ks) x where x = ks[i]) > 1;' '' '6'
+mut 'en svartlista i stället för vitlistan (2. (kvartalet nästa år) läses)' "$T" "and v !~ '^[A-ZÅÄÖ]'" "and v ~ '^[0-9a-zåäö]'" '6'
+mut 'vitlistan utan Å, Ä och Ö' "$T" "and v !~ '^[A-ZÅÄÖ]'" "and v !~ '^[A-Z]'" '6'
+mut 'vitlistan borta (alla numrerade rader läses)' "$T" "continue when v_nr and not v_traff and v !~ '^[A-ZÅÄÖ]'" "continue when false and v_nr and not v_traff and v !~ '^[A-ZÅÄÖ]'" '6'
+mut 'ja och nej läses på en fritextfråga (2. ja tack)' "$T" "and not (v_antal > 0 and v ~* '^(ja|nej)(?![a-zåäöA-ZÅÄÖ0-9_-])')" "and v !~* '^(ja|nej)(?![a-zåäöA-ZÅÄÖ0-9_-])'" '6'
+mut 'bekräfta med fler ord läses (2. bekräfta senare)' "$T" "and v !~* '^bekräfta\s*[.!]?\$';" "and v !~* '^bekräfta';" '6'
+mut 'bekräfta läses inte efter numret' "$T" "and v !~* '^bekräfta\s*[.!]?\$';" ';' '5'
+mut 'å, ä och ö saknas i teckenklassen efter bokstäverna (3. a och där)' "$T" '+)(?![a-zåäöA-ZÅÄÖ0-9_-])' '+)(?![a-zA-Z0-9_-])' '6'
 mut 'radslut från Windows tas inte bort ur raden' 'zeus_avsikt_rader_366(text)' "select btrim(x, E' \\t\\r') from" 'select btrim(x) from' '9'
 mut 'hårda blanksteg blir inte vanliga' 'zeus_avsikt_rader_366(text)' "replace(coalesce(p_text, ''), chr(160), ' ')" "coalesce(p_text, '')" '2'
 mut 'en bokstav utanför alternativen sparas som fritext (9. D)' "$T" 'elsif m is not null then' 'elsif false then' '5'
@@ -329,8 +357,10 @@ mut 'en rad utan ägarens svar förs in' "$I" "or b.svar is distinct from 'ja' o
 mut 'en annan bunt förs in' "$I" "b.bunt is distinct from 'agarens_avsikt' or " '' '10'
 mut 'en fråga för ett annat projekt förs in' "$I" 'or b.project_id is distinct from fr.project_id' '' '10'
 mut 'ett redan läst svar förs in' "$I" "or (coalesce(b.resultat, '') not like 'Inget svar kunde läsas%'" 'or (true' '10'
+mut 'bekräfta förs in som ett värde' "$I" "continue when t.varde ~* '^\s*bekräfta';" '' '10'
+mut 'den väntande frågan står kvar när resten ligger i ärendet' "$I" "where q.id = v_oppen and q.svar is null and q.status = 'vantar' and v_arende is not null;" "where false and q.id = v_oppen;" '10'
 mut 'en känd nyckel skrivs över' "$I" 'continue when not (t.nyckel = any(v_okanda));' '' '9'
-mut 'den väntande frågan får ingen förklaring' "$I" 'where q.id = v_oppen and q.svar is null' 'where false and q.id = v_oppen and q.svar is null' '9'
+mut 'den väntande frågan får ingen förklaring' "$I" "where q.id = v_oppen and q.svar is null and q.status in ('vantar', 'inaktuell')" 'where false and q.id = v_oppen' '9'
 mut 'ärendet löses inte när svaret är infört' "$I" 'if v_arende is not null then' 'if false then' '9'
 mut 'ärendet löses fast rader är olästa' "$I" 'if not v_olost then' 'if true then' '10'
 mut 'olästa rader i ett infört svar ger inget ärende' "$I" 'if v_olost and not zeus_avsikt_vilar_366(fr.project_id) then' 'if false then' '10'

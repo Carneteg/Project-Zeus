@@ -18,15 +18,15 @@ declare
   v text;
 begin
   for r in select * from (values
-      ('public.zeus_avsikt_tolka(text[],text)', '3adaf5592eefba457702a3ce7ac02377', '422b5e78e6e97dfad66acb6fdcec5ccc', true),
+      ('public.zeus_avsikt_tolka(text[],text)', '3adaf5592eefba457702a3ce7ac02377', 'b5768a79d044911c29937a4ef163e208', true),
       ('public.zeus_avsikt_svar()', '94241275eff241f73be7c07d20210167', '5085e4566b87739d8dde10a5da1e9231', true),
       ('public.zeus_avsikt_fraga(uuid,text[])', '0dd87fa43d614a8c2b9dbe2ffa0a7c49', '990f2d56b4b510ae3b6fe37ee3ab153d', true),
       ('public.zeus_selftest_avsikt_265()', '186d7759e21f38cc9e4db3ffe04ad900', '9660b83b5e46d2f5212c95283dc35b87', true),
       ('public.zeus_avsikt_rader_366(text)', '8890440ad56afce7e9b56e9f99eb8125', '8890440ad56afce7e9b56e9f99eb8125', false),
       ('public.zeus_avsikt_vilar_366(uuid)', 'ddd46ba9216a49e1c5f5097a257e2f1d', 'ddd46ba9216a49e1c5f5097a257e2f1d', false),
-      ('public.zeus_avsikt_olast_366(uuid,text[])', '0313b95c6bd4aabd19150c66d1af686a', '0313b95c6bd4aabd19150c66d1af686a', false),
-      ('public.zeus_avsikt_infor_366(uuid)', 'eed92aa0a8b4cd2338672f60f12b65a5', 'eed92aa0a8b4cd2338672f60f12b65a5', false),
-      ('public.zeus_selftest_avsikt_tolka_366()', '01d32a974dc3eb9e5dbfbe53f2ae53a6', '01d32a974dc3eb9e5dbfbe53f2ae53a6', false)) x(fn, fore, efter, kravs) loop
+      ('public.zeus_avsikt_olast_366(uuid,text[])', 'cc5e6a29a94cdd16574c4edc14e8b769', 'cc5e6a29a94cdd16574c4edc14e8b769', false),
+      ('public.zeus_avsikt_infor_366(uuid)', '30eaa454f4e30d1b25dd617b43097f4e', '30eaa454f4e30d1b25dd617b43097f4e', false),
+      ('public.zeus_selftest_avsikt_tolka_366()', '3b1245ec8a7d29f1330a6b9e813ad091', '3b1245ec8a7d29f1330a6b9e813ad091', false)) x(fn, fore, efter, kravs) loop
     if to_regprocedure(r.fn) is null then
       if r.kravs then
         raise exception 'återställning 366: % saknas. Ingenting ändrat.', r.fn;
