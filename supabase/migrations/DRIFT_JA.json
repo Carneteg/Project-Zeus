@@ -11,6 +11,13 @@
     "kalla": "Tobias svar i planeringsdialogen i Claude Code 2026-11-11 på frågan hur ändringar ska godkännas. Alternativets hela text: \"Ditt beslut från 5 november gäller fullt ut: allt som inte står på listan över sådant som alltid kräver dig införs utan fråga, även efter den här planen.\" Gäller bara lågrisk (BK-A) enligt docs/zeus/ROLLER.md och docs/zeus/DRIFT.md: byggaren för då in posten under migrationer. C-listan, destruktiv SQL och kritisk kvalitetsrisk kräver Tobias eget ja per migration, som förut."
   },
   "migrationer": {
+    "364": {
+      "datum": "2026-11-26",
+      "citat": "ja 364 1605f38e",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-26 cirka 14:15 CET, i frågeformuläret: \"ja 364 1605f38e (Rekommenderas)\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-26: 364 stoppad i torrkörningen). Svar på Claudes fråga om nytt drift-ja för 364 efter att självtestet rättats och en fristående granskning gett GODKÄNN på exakt 2f0adb88. Ersätter \"ja 364 048e04d5\" (se ersatta_godkannanden): torrkörningen mot drift stoppade med självtestet 6/8, och bara självtestet är ändrat i den nya filen. Ägarens tidigare ord samma dag, \"drift ja för 364\", angav ingen kontrollsumma och användes inte. Avgränsat till SQL 364 med nedanstående SHA256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "1605f38e8d51c3daf5459c86ac120adb1aadbd3650bdb0f5a93c84adc4bec216",
+      "rollback_sha256": "39f4c5c987d17f31edf5c2527bdd191cb6434930b90239b73c398fa493d66b16"
+    },
     "358": {
       "datum": "2026-11-25",
       "citat": "ja 358 7712d656",
