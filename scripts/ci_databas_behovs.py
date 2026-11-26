@@ -1,13 +1,15 @@
-"""Behöver den här körningen databaskedjan (jobbet databas i kontrakt.yml)?
+"""Behöver den här körningen databaskedjan (jobben databasvag, databasdel och databas i kontrakt.yml)?
 
 Kedjan med alla migrationer och självtester tar 60–75 minuter och var två tredjedelar av Actions-minuterna
 (Tobias 2026-11-26: "Bra, jag tycker att vi ändrar github workflows så kostnaden minskar för nu är dne hutlös.
 Köär punkt 1-2"). Regeln: kedjan körs på en pull request och vid push till main bara när ändringen rör något som
 kedjan läser, och hela kedjan körs varje natt på main.
 
-Jobbet körs alltid och slutar med success; bara de dyra stegen hoppas över. Kvalitetskvittot (scripts/kvalitet.py,
-REQUIRED) kräver success, inte skipped, och auto-mergen (scripts/auto_merge.py, OBLIGATORISKA) kräver att jobbet
-finns på exakt sha. Ett villkor på jobbnivå eller ett paths-filter på workflowen skulle bryta båda.
+Det obligatoriska jobbet databas körs alltid och slutar med success; bara kedjans delar (matrisjobbet databasdel)
+hoppas över. Kvalitetskvittot (scripts/kvalitet.py, REQUIRED) kräver success, inte skipped, och auto-mergen
+(scripts/auto_merge.py, OBLIGATORISKA) kräver att jobbet finns på exakt sha. Ett villkor på det obligatoriska jobbet
+eller ett paths-filter på workflowen skulle bryta båda. Skriptet körs i jobbet databasvag, och dess utdata styr
+databasdel (if) och det samlande jobbet databas.
 
 Regler, i den här ordningen:
 1. Natten (schedule) och varje annan händelse än pull_request och push kör alltid hela kedjan.
@@ -40,8 +42,8 @@ DATABAS = (
     ("scripts/zeus_drift_godkand.py", "driftflödets torrkörning, samma kedja som isolerat_prov (vid tvekan: kör)"),
     ("scripts/ci_databas_behovs.py", "den här regeln"),
     (".github/workflows/kontrakt.yml", "workflowen själv"),
-    ("tests/test_m3m4_scheduler_contract.py", "körs av tests/db/selftest.sh:737"),
-    ("tests/fixtures/skyddade_sokvagar_237.json", "läses av tests/db/selftest.sh:660"),
+    ("tests/test_m3m4_scheduler_contract.py", "körs av tests/db/selftest.sh:781"),
+    ("tests/fixtures/skyddade_sokvagar_237.json", "läses av tests/db/selftest.sh:704"),
     ("tests/test_board_os.py", "importeras av tests/db/projektanalys_grind_319.py:17"),
     ("cloud/project_context.py", "importeras av worker_v1_2.py:105 och granskning.py:14, som "
                                  "tests/test_board_os.py:30 laddar"),

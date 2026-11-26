@@ -1,7 +1,7 @@
 # Kontraktstester mot båda sidor av gränssnittet (spec v4 avsnitt 0.3).
 # Körs på main-pushar, varje pull request och varje natt. Ägare: Claude Code.
-# Databaskedjan (jobbet databas) kör sina dyra steg bara när ändringen rör det kedjan läser; regeln och hur man
-# tvingar fram en full körning står i docs/zeus/CI.md.
+# Databaskedjan (jobben databasvag, databasdel och databas) körs bara när ändringen rör det kedjan läser, och då i
+# fem parallella delar; regeln, delarna och hur man tvingar fram en full körning står i docs/zeus/CI.md.
 # Feature-brancher får samma kontroll via pull_request utan en blockerande dubblett.
 name: Kontrakt
 
@@ -21,11 +21,11 @@ on:
 # Kostnad (Tobias 2026-11-16): en ny push till samma PR avbryter PR:ens pågående körning, eftersom resultatet på
 # den gamla headen inte längre används. 254 av 813 PR-körningar 6–16 nov ersattes medan de körde.
 # Pushar till main avbryts aldrig: auto-merge och mergevakten kräver en avslutad körning på varje mergecommit
-# (scripts/auto_merge.py pausar efter två timmar utan CI på main). Jobben hoppas aldrig över per filväg, eftersom
-# kvalitetskvittot (#681, scripts/kvalitet.py) kräver att alla fyra jobben slutar med success.
-# Snabbspåret (2026-11-24) hoppar bara över stegen i databasjobbet på en pull request som inte rör kedjan;
-# jobbet körs och slutar med success ändå (scripts/ci_databas_behovs.py). Lägre kostnad (Tobias 2026-11-26, punkt 1):
-# samma regel gäller nu också push till main; natten kör alltid hela kedjan.
+# (scripts/auto_merge.py pausar efter två timmar utan CI på main). De fyra obligatoriska jobben hoppas aldrig över per
+# filväg, eftersom kvalitetskvittot (#681, scripts/kvalitet.py) kräver att alla fyra slutar med success.
+# Snabbspåret (2026-11-24) hoppar bara över databaskedjans delar (jobbet databasdel) på en pull request som inte rör
+# kedjan; det obligatoriska jobbet databas körs och slutar med success ändå (scripts/ci_databas_behovs.py). Lägre kostnad
+# (Tobias 2026-11-26, punkt 1): samma regel gäller nu också push till main; natten kör alltid hela kedjan.
 concurrency:
   group: kontrakt-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -172,14 +172,46 @@ jobs:
           ZEUS_WEBBLASARKANAL: "chrome"
         run: python3 -m unittest tests.test_modellanslutningar_browser -v
 
-  databas:
-    name: Migrationer och självtester (Postgres 16 med Supabase-stubbar)
+  # Databaskedjan i delar (2026-11-26): kedjan i ett jobb tog 70–112 minuter och avbröts vid 120 utan att något prov föll.
+  # Tre jobb: databasvag avgör om kedjan behövs (snabbspåret), databasdel kör en del av kedjan per matrisrad, och databas
+  # samlar utfallet under det obligatoriska kontrollnamnet. Delarna och vilka prov som hör till vilken del står i
+  # tests/db/selftest.sh (SELFTEST_DEL, SLUTPROV); tests/test_ci_databas_behovs.py håller matrisen och skriptet lika.
+  # Snabbspår (Tobias 2026-11-24, Geminis plan fas 2; 2026-11-26 punkt 1): en pull request eller en push till main som
+  # bara ändrar filer som kedjan aldrig läser kör inga delar. Jobbet databas körs och slutar med success ändå, så
+  # kvalitetskvittot och auto-mergen ser samma obligatoriska kontroller. Natten kör alltid hela kedjan.
+  databasvag:
+    name: Databaskedjan, snabbspår
     runs-on: ubuntu-latest
-    # Kedjan tar 14–23 minuter; 25 gav ett avbrott mitt i proven på en långsam löpare (#755, 2026-11-12).
-    # 2026-11-17: kedjan tar nu 28–36 minuter och #870 avbröts vid 40; höjt till 60 (Tobias ja) tills jobbet delas i två.
-    # 2026-11-20: kedjan tar 38–52 minuter med 335, 339 och 340 (kvittot #918: 52); höjt till 90 (Tobias: "höj gränsen").
-    # 2026-11-24: kedjan tar över 90 minuter med 352, 354 och 355 (#1047 avbröts vid 90 mitt i mutationsproven); höjt till 120.
-    timeout-minutes: 120
+    timeout-minutes: 5
+    outputs:
+      databas: ${{ steps.vag.outputs.databas }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Qodo på #883: ingen token i git config medan PR-koden körs. Inget steg här använder git mot nätet.
+          persist-credentials: false
+          # Två commits: snabbspåret jämför PR:ens mergecommit, eller pushens commit på main, (HEAD) med basen (HEAD^1).
+          fetch-depth: 2
+      - name: Snabbspår, behövs databaskedjan
+        id: vag
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: python3 -I scripts/ci_databas_behovs.py
+
+  databasdel:
+    name: Databaskedjan, del ${{ matrix.del }}
+    needs: databasvag
+    # Det enda jobbet som kan hoppas över, och aldrig på natten. Kontrollen heter då inte som någon obligatorisk kontroll.
+    if: needs.databasvag.outputs.databas != 'false'
+    runs-on: ubuntu-latest
+    # Varje del bygger sin egen bas (14–24 minuter) och kör sedan sin del: bas 24–43 minuter, slutdelarna 27–45
+    # (räknat på körningarna 45810756462, 45791480465 och 45801565237). En del som når gränsen ger rött i jobbet databas.
+    timeout-minutes: 75
+    strategy:
+      # Alla delar körs klart, så att en röd körning visar varje prov som föll.
+      fail-fast: false
+      matrix:
+        del: [bas, slut-1, slut-2, slut-3, slut-4]
     services:
       postgres:
         image: postgres:16
@@ -198,38 +230,52 @@ jobs:
         with:
           # Qodo på #883: ingen token i git config medan PR-koden körs. Inget steg här använder git mot nätet.
           persist-credentials: false
-          # Två commits: snabbspåret nedan jämför PR:ens mergecommit, eller pushens commit på main, (HEAD) med
-          # basen (HEAD^1).
-          fetch-depth: 2
-      # Snabbspår (Tobias 2026-11-24, Geminis plan fas 2; 2026-11-26 punkt 1): en pull request eller en push till
-      # main som bara ändrar filer som kedjan aldrig läser hoppar över de dyra stegen. Jobbet körs och slutar med
-      # success ändå, så kvalitetskvittot och auto-mergen ser samma kontroller. Natten kör alltid hela kedjan.
-      - name: Snabbspår, behövs databaskedjan
-        id: vag
-        env:
-          BEFORE: ${{ github.event.before }}
-        run: python3 -I scripts/ci_databas_behovs.py
       # Kastbar testdatabas: inga väntande diskskrivningar vid commit. Inget prov startar om servern, så
       # proven påverkas inte; checkpoints på upp till 270 s drog ut kedjan över tidsgränsen (#755).
       - name: Testdatabasen utan fsync
-        if: steps.vag.outputs.databas != 'false'
         run: >-
           psql -v ON_ERROR_STOP=1 -c "alter system set fsync = off" -c "alter system set synchronous_commit = off"
           -c "alter system set full_page_writes = off" -c "select pg_reload_conf()"
-      - name: Alla migrationer och alla zeus_selftest_*
-        if: steps.vag.outputs.databas != 'false'
+      - name: Alla migrationer och zeus_selftest_*, del ${{ matrix.del }}
         env:
           ZEUS_M4A_CI_CONTAINER: ${{ job.services.postgres.id }}
+          SELFTEST_DEL: ${{ matrix.del }}
         run: sh tests/db/selftest.sh
+      # De tre samtidighetsproven körs mot kedjans databas i delen bas, som de gjorde efter hela selftest.sh.
       - name: Mandatreglernas lås med två samtidiga sessioner (099)
-        if: steps.vag.outputs.databas != 'false'
+        if: matrix.del == 'bas'
         run: sh tests/db/samtidighet_099.sh
       - name: Gemensamt budgettak med två samtidiga sessioner (146)
-        if: steps.vag.outputs.databas != 'false'
+        if: matrix.del == 'bas'
         run: sh tests/db/larande_kontroll.sh
       - name: Exakt 5000 kr med två samtidiga reservationer
-        if: steps.vag.outputs.databas != 'false'
+        if: matrix.del == 'bas'
         run: sh tests/db/budget_5000_parallel.sh
+
+  databas:
+    name: Migrationer och självtester (Postgres 16 med Supabase-stubbar)
+    needs: [databasvag, databasdel]
+    # always(): jobbet körs också när en del är röd, avbruten eller överhoppad. Utan det skulle kontrollen bli skipped,
+    # och en överhoppad obligatorisk kontroll räknas inte som röd av GitHub.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Databaskedjans utfall
+        env:
+          VAG: ${{ needs.databasvag.result }}
+          BEHOVS: ${{ needs.databasvag.outputs.databas }}
+          DELAR: ${{ needs.databasdel.result }}
+        run: |
+          echo "snabbspåret: $VAG (databas=$BEHOVS), delarna: $DELAR"
+          if [ "$VAG" = success ] && [ "$BEHOVS" = true ] && [ "$DELAR" = success ]; then
+            echo "Alla delar av databaskedjan är gröna."
+          elif [ "$VAG" = success ] && [ "$BEHOVS" = false ] && [ "$DELAR" = skipped ]; then
+            echo "Databaskedjan behövdes inte för den här ändringen (se jobbet Databaskedjan, snabbspår)."
+          else
+            echo "::error title=Databaskedjan::En del av databaskedjan är röd, avbruten eller saknas. Se jobben Databaskedjan, del ..."
+            exit 1
+          fi
 
   vaxel:
     name: Växeln (Edge Function)

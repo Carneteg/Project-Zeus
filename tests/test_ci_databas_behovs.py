@@ -120,29 +120,217 @@ class Beroenden(unittest.TestCase):
                         self.assertTrue(cdb.kategori(f)[0], f)
 
 
+NAMN = "Migrationer och självtester (Postgres 16 med Supabase-stubbar)"
+SELFTEST = REPO / "tests" / "db" / "selftest.sh"
+
+
+def _slutprov(text):
+    """SLUTPROV i tests/db/selftest.sh som [(prov, del)]."""
+    import re
+    rad = re.search(r'^SLUTPROV="([^"]*)"$', text, re.M).group(1)
+    return [tuple(p.split(":")) for p in rad.split()]
+
+
+def _utfall(steg, vag, behovs, delar):
+    """Kör det samlande jobbets steg som i Actions (bash -e) med givna utfall; ger slutstatus."""
+    import os
+    env = dict(os.environ, VAG=vag, BEHOVS=behovs, DELAR=delar)
+    return subprocess.run(["bash", "-e", "-c", steg["run"]], env=env, capture_output=True, text=True).returncode
+
+
 class Workflow(unittest.TestCase):
     def setUp(self):
         self.jobb = yaml.safe_load((REPO / ".github/workflows/kontrakt.yml").read_text(encoding="utf-8"))["jobs"]
 
     def test_databasjobbet_finns_kvar_med_samma_namn(self):
-        """Kvalitetskvittot och auto-mergen kräver jobbet med exakt detta namn."""
-        self.assertEqual(self.jobb["databas"]["name"], "Migrationer och självtester (Postgres 16 med Supabase-stubbar)")
-        self.assertNotIn("if", self.jobb["databas"])
+        """Kvalitetskvittot, auto-mergen och branch protection kräver jobbet med exakt detta namn. Det får aldrig
+        hoppas över: always() gör att det körs också när en del är röd, avbruten eller överhoppad."""
+        db = self.jobb["databas"]
+        self.assertEqual(db["name"], NAMN)
+        self.assertEqual(db["if"], "always()")
+        self.assertEqual(db["needs"], ["databasvag", "databasdel"])
+        self.assertNotIn("strategy", db)
+        self.assertEqual([k for k, j in self.jobb.items() if j["name"] == NAMN], ["databas"])
 
-    def test_alla_dyra_steg_styrs_av_snabbsparet(self):
-        steg = self.jobb["databas"]["steps"]
-        idx = next(i for i, s in enumerate(steg) if s.get("id") == "vag")
-        self.assertIn("ci_databas_behovs.py", steg[idx]["run"])
-        self.assertEqual(steg[0]["with"]["fetch-depth"], 2)
-        efter = [s for s in steg[idx + 1:]]
-        self.assertTrue(any("selftest.sh" in s.get("run", "") for s in efter))
-        for s in efter:
-            self.assertEqual(s.get("if"), "steps.vag.outputs.databas != 'false'", s.get("name"))
+    def test_samlande_jobbet_ar_gront_bara_nar_alla_delar_ar_grona_eller_kedjan_inte_behovs(self):
+        (steg,) = self.jobb["databas"]["steps"]
+        self.assertEqual(steg["env"], {"VAG": "${{ needs.databasvag.result }}",
+                                       "BEHOVS": "${{ needs.databasvag.outputs.databas }}",
+                                       "DELAR": "${{ needs.databasdel.result }}"})
+        self.assertNotIn("if", steg)
+        self.assertNotIn("continue-on-error", steg)
+        self.assertEqual(_utfall(steg, "success", "true", "success"), 0)
+        self.assertEqual(_utfall(steg, "success", "false", "skipped"), 0)
+        utfall = ("success", "failure", "cancelled", "skipped", "")
+        for vag in utfall:
+            for behovs in ("true", "false", "", "TRUE"):
+                for delar in utfall:
+                    if (vag, behovs, delar) in (("success", "true", "success"), ("success", "false", "skipped")):
+                        continue
+                    with self.subTest(vag=vag, behovs=behovs, delar=delar):
+                        self.assertEqual(_utfall(steg, vag, behovs, delar), 1)
+
+    def test_snabbsparet_avgor_om_delarna_kors(self):
+        vag = self.jobb["databasvag"]
+        self.assertNotIn("if", vag)
+        self.assertNotIn("needs", vag)
+        self.assertEqual(vag["outputs"], {"databas": "${{ steps.vag.outputs.databas }}"})
+        self.assertEqual(vag["steps"][0]["with"]["fetch-depth"], 2)
+        self.assertIs(vag["steps"][0]["with"]["persist-credentials"], False)
+        (steg,) = [s for s in vag["steps"] if s.get("id") == "vag"]
+        self.assertIn("ci_databas_behovs.py", steg["run"])
+        self.assertEqual(steg["env"], {"BEFORE": "${{ github.event.before }}"})
+        delar = self.jobb["databasdel"]
+        self.assertEqual(delar["needs"], "databasvag")
+        self.assertEqual(delar["if"], "needs.databasvag.outputs.databas != 'false'")
+
+    def test_varje_del_kor_selftest_med_sin_del_och_inget_steg_far_falla_tyst(self):
+        delar = self.jobb["databasdel"]
+        self.assertIs(delar["strategy"]["fail-fast"], False)
+        self.assertLessEqual(delar["timeout-minutes"], 75)
+        self.assertNotIn("continue-on-error", delar)
+        korningar = [(s["run"], s.get("if")) for s in delar["steps"] if s.get("run", "").startswith("sh ")]
+        self.assertEqual(korningar, [("sh tests/db/selftest.sh", None),
+                                     ("sh tests/db/samtidighet_099.sh", "matrix.del == 'bas'"),
+                                     ("sh tests/db/larande_kontroll.sh", "matrix.del == 'bas'"),
+                                     ("sh tests/db/budget_5000_parallel.sh", "matrix.del == 'bas'")])
+        (selftest,) = [s for s in delar["steps"] if s.get("run") == "sh tests/db/selftest.sh"]
+        self.assertEqual(selftest["env"]["SELFTEST_DEL"], "${{ matrix.del }}")
+        for s in delar["steps"]:
+            self.assertNotIn("continue-on-error", s, s.get("name"))
+            self.assertIn(s.get("if"), (None, "matrix.del == 'bas'"), s.get("name"))
+        checkout = [s for s in delar["steps"] if s.get("uses", "").startswith("actions/checkout@")]
+        self.assertEqual(len(checkout), 1)
+        self.assertIs(checkout[0]["with"]["persist-credentials"], False)
 
     def test_ovriga_jobb_ar_orörda(self):
         for namn in ("python", "sites", "vaxel"):
+            self.assertNotIn("needs", self.jobb[namn])
             for s in self.jobb[namn]["steps"]:
                 self.assertNotIn("vag", str(s.get("if", "")), (namn, s.get("name")))
+
+
+class Delning(unittest.TestCase):
+    """Matrisen i kontrakt.yml och delningen i tests/db/selftest.sh täcker tillsammans exakt samma prov som en hel
+    körning (SELFTEST_DEL osatt): basen och de parallella blocken i delen bas, varje slutprov i exakt en slutdel."""
+
+    def setUp(self):
+        self.text = SELFTEST.read_text(encoding="utf-8")
+        self.jobb = yaml.safe_load((REPO / ".github/workflows/kontrakt.yml").read_text(encoding="utf-8"))["jobs"]
+        self.slut = self.text[self.text.index("\nparallella_klara\n"):]
+
+    def test_matrisen_ar_bas_och_varje_slutdel_en_gang(self):
+        prov = _slutprov(self.text)
+        delar = sorted({d for _, d in prov})
+        self.assertEqual(delar, [str(i) for i in range(1, len(delar) + 1)])
+        matris = self.jobb["databasdel"]["strategy"]["matrix"]
+        self.assertEqual(list(matris), ["del"])
+        self.assertEqual(matris["del"], ["bas"] + ["slut-" + d for d in delar])
+
+    def test_varje_slutprov_star_i_exakt_en_del(self):
+        import re
+        prov = _slutprov(self.text)
+        namn = [n for n, _ in prov]
+        self.assertEqual(len(namn), len(set(namn)))
+        for n, d in prov:
+            self.assertRegex(n, r"^\d{3}$")
+            self.assertRegex(d, r"^[1-9]$")
+        block = re.findall(r"^if hoppa (\d{3}); then :; elif ", self.slut, re.M)
+        self.assertEqual(sorted(block), sorted(namn))
+        self.assertEqual(len(block), len(set(block)))
+        # hoppa används bara så, och aldrig före slutproven.
+        self.assertEqual(len(re.findall(r"\bhoppa \d", self.text)), len(block))
+
+    def test_varje_provskript_efter_de_parallella_blocken_hor_till_ett_slutprov(self):
+        """Ett nytt prov som läggs sist utan "if hoppa NNN" skulle köras i alla slutdelar, eller i ingen om det läggs
+        efter en exit. Varje sats som kör ett skript ska därför börja med hoppa, och numret ska vara skriptets."""
+        import re
+        satser = re.split(r"\n(?=if )", self.slut)
+        skript = 0
+        for s in satser:
+            kod = "\n".join(r for r in s.split("\n") if not r.lstrip().startswith("#"))
+            for fil in re.findall(r'sh "\$DIR/([A-Za-z0-9_]+)\.sh"', kod):
+                skript += 1
+                m = re.match(r"if hoppa (\d{3}); then :; elif ", kod)
+                self.assertIsNotNone(m, fil)
+                self.assertTrue(fil.endswith("_" + m.group(1)), fil)
+                self.assertEqual(len(re.findall(r'sh "\$DIR/', kod)), 1, fil)
+        self.assertEqual(skript, len(_slutprov(self.text)))
+        for rad in self.slut.split("\n"):
+            if not rad.lstrip().startswith("#"):
+                self.assertNotRegex(rad, r"\b(psql|\$Q|python3)\b.*\$DIR", rad)
+
+    def test_de_parallella_blocken_kors_i_alla_och_bas_och_bara_dar(self):
+        villkor = 'if [ "$DEL" = alla ] || [ "$DEL" = bas ]; then\nPAR=$(mktemp -d)\n'
+        self.assertEqual(self.text.count(villkor), 1)
+        mellan = self.text[self.text.index(villkor):self.text.index("\nparallella_klara\n")]
+        self.assertEqual(mellan.count(') >"$PAR/'), 5)
+        self.assertEqual(self.text.count(') >"$PAR/'), 5)
+        efter = self.slut.split("\n")[2:4]
+        self.assertEqual(efter[0], "fi")
+        self.assertTrue(efter[1].startswith('if [ "$DEL" = bas ]; then '), efter[1])
+        self.assertIn("exit $fail; fi", efter[1])
+        # Ingen annan kod väljs bort per del: DEL läses bara i huvudet, vid 271:s kopia, kring blocken och i slutet.
+        rader = [r for r in self.text.split("\n") if "$DEL" in r and not r.lstrip().startswith("#")]
+        self.assertEqual(len(rader), 10, rader)
+
+    def test_okand_del_och_dubbelt_prov_stoppar_fore_databasen(self):
+        import os
+        import tempfile
+        env = {k: v for k, v in os.environ.items() if not k.startswith("PG")}
+        env["PGHOST"] = "/finns-inte"
+        for d in ("slut-9", "slut-", "slut-1x", "allt", "Bas", "slut-0"):
+            with self.subTest(d=d):
+                r = subprocess.run(["sh", str(SELFTEST)], env=dict(env, SELFTEST_DEL=d), capture_output=True, text=True)
+                self.assertEqual(r.returncode, 2, r.stderr)
+                self.assertIn("okänd del", r.stderr)
+        with tempfile.TemporaryDirectory() as tmp:
+            kopia = pathlib.Path(tmp, "selftest.sh")
+            kopia.write_text(self.text.replace('SLUTPROV="332:4 ', 'SLUTPROV="332:4 332:1 ', 1), encoding="utf-8")
+            self.assertNotEqual(kopia.read_text(encoding="utf-8"), self.text)
+            r = subprocess.run(["sh", str(kopia)], env=dict(env, SELFTEST_DEL="bas"), capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2, r.stderr)
+            self.assertIn("står i mer än en del: 332", r.stderr)
+
+    def test_hoppa_valjer_ratt_prov_per_del_och_faller_pa_okant_prov(self):
+        """Funktionen hoppa och slutkontrollen, körda som de står i selftest.sh men utan databas: för varje del
+        räknas vilka slutprov som skulle köras. Unionen över slutdelarna är alla prov, utan överlapp, och lika med alla."""
+        import re
+        huvud = self.text[self.text.index("SLUTPROV="):self.text.index('parallella=""')]
+        slutkontroll = self.text[self.text.index("# Delning: varje slutprov i SLUTPROV ska ha ett block ovan"):]
+        block = re.findall(r"^if hoppa (\d{3}); then :; elif ", self.slut, re.M)
+
+        def kor(delnamn, hoppor, huvud=huvud):
+            skript = "set -eu\nfail=0\n" + huvud + "".join("if hoppa %s; then :; fi\n" % n for n in hoppor) \
+                + 'if [ "$DEL" = bas ]; then exit $fail; fi\n' + slutkontroll
+            import os
+            r = subprocess.run(["sh", "-c", skript], env=dict(os.environ, SELFTEST_DEL=delnamn), capture_output=True,
+                               text=True)
+            m = re.search(r"körde slutproven:((?: \d{3})*) \((\d+) av (\d+)\)", r.stdout)
+            return r, (m.group(1).split() if m else None)
+
+        alla = [n for n, _ in _slutprov(self.text)]
+        r, korda = kor("alla", block)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(korda, block)
+        union = []
+        for d in sorted({d for _, d in _slutprov(self.text)}):
+            r, korda = kor("slut-" + d, block)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(korda, [n for n in block if (n, d) in _slutprov(self.text)])
+            self.assertTrue(korda)
+            union += korda
+        self.assertEqual(sorted(union), sorted(alla))
+        self.assertEqual(len(union), len(set(union)))
+        # Ett block utan rad i SLUTPROV körs i varje del och ger rött; en rad utan block ger rött.
+        for d in ("alla", "slut-1", "slut-2"):
+            r, korda = kor(d, block + ["999"])
+            self.assertEqual(r.returncode, 1, d)
+            self.assertIn("999", korda)
+            self.assertIn("slutprov 999 står inte i SLUTPROV", r.stderr)
+            r, _ = kor(d, block[1:])
+            self.assertEqual(r.returncode, 1, d)
+            self.assertIn("slutprov %s står i SLUTPROV men har inget block" % block[0], r.stderr)
 
 
 class Skript(unittest.TestCase):

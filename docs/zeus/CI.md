@@ -4,9 +4,29 @@
 
 ## Kontrakt (`.github/workflows/kontrakt.yml`)
 
-De fyra jobben är de obligatoriska kontrollerna (`scripts/auto_merge.py` OBLIGATORISKA, `scripts/kvalitet.py` REQUIRED). Alla fyra körs alltid, på varje pull request, varje push till main och varje natt (02:41 UTC). Ingen kontroll hoppas över på jobbnivå: kvalitetskvittot kräver `success`, inte `skipped`.
+De fyra obligatoriska kontrollerna (`scripts/auto_merge.py` OBLIGATORISKA, `scripts/kvalitet.py` REQUIRED) är jobben `python`, `sites`, `databas` och `vaxel`. Alla fyra körs alltid, på varje pull request, varje push till main och varje natt (02:41 UTC). Ingen obligatorisk kontroll hoppas över på jobbnivå: kvalitetskvittot kräver `success`, inte `skipped`.
 
-Databasjobbet, "Migrationer och självtester (Postgres 16 med Supabase-stubbar)", tar 60–75 minuter. Steget "Snabbspår, behövs databaskedjan" (`scripts/ci_databas_behovs.py`) avgör om de dyra stegen körs. Hoppas de över slutar jobbet ändå med `success` och en notis i sammanfattningen.
+Databaskedjan är tre jobb (2026-11-26; i ett jobb tog kedjan 70–112 minuter och avbröts vid 120 utan att något prov föll):
+
+- `databasvag`, "Databaskedjan, snabbspår": steget "Snabbspår, behövs databaskedjan" (`scripts/ci_databas_behovs.py`) avgör om kedjan körs.
+- `databasdel`, "Databaskedjan, del bas" och "del slut-1" till "slut-4": fem parallella jobb som vart och ett bygger sin egen bas och kör en del av kedjan (`SELFTEST_DEL` i `tests/db/selftest.sh`). Hoppas över när snabbspåret säger nej. Inte obligatoriska var för sig.
+- `databas`, "Migrationer och självtester (Postgres 16 med Supabase-stubbar)": det obligatoriska kontrollnamnet. Jobbet samlar utfallet och körs alltid (`if: always()`). Det är grönt bara när snabbspåret är grönt och alla fem delar är gröna, eller när snabbspåret säger att kedjan inte behövs; en röd, avbruten eller saknad del ger rött. Vilket prov som föll står i den röda delens logg.
+
+### Delarna
+
+| Del | Innehåll | Tid (snabb till långsam löpare) |
+|---|---|---|
+| `bas` | Alla migrationer med proven i nummerloopen, alla `zeus_selftest_*`, de parallella blocken (271–318, 319, 320, 315–322, 328) och de tre samtidighetsproven (099, 146, 5000 kr) | 24–43 min |
+| `slut-1` | Basen, sedan slutproven 357, 358, 361 | 27–45 min |
+| `slut-2` | Basen, sedan 339, 341, 352, 356 | 27–45 min |
+| `slut-3` | Basen, sedan 343, 344, 348, 350, 353 | 27–45 min |
+| `slut-4` | Basen, sedan 332, 336, 337, 340, 342, 347, 349, 354, 355, 364 | 27–45 min |
+
+Basen (14–24 minuter) är densamma i varje del, så ett slutprov möter samma databas som i en hel körning. Slutproven är blocken efter `parallella_klara` i `selftest.sh`; vart och ett arbetar bara i egna kastbara kopior eller på en egen bas. Tiderna är räknade på körningarna 45810756462, 45791480465 och 45801565237 (slutproven tog tillsammans 52–85 minuter, det längsta är 358 med 9–12). Tidsgränsen per del är 75 minuter.
+
+Fem delar kostar fler Actions-minuter per full körning än ett jobb (ungefär 130–220 mot 76–120), eftersom basen byggs fem gånger. I gengäld går ingen körning förlorad vid tidsgränsen, och en körning där kedjan inte behövs kostar två korta jobb.
+
+Ett nytt slutprov: lägg blocket sist i `selftest.sh` med `if hoppa NNN; then :; elif …` som de andra, och lägg `NNN:del` i `SLUTPROV` i den del som har minst att göra. Provet `tests/test_ci_databas_behovs.py` (klassen Delning) fäller ett slutprov som saknas i `SLUTPROV`, står i två delar eller saknar block, ett provskript efter de parallella blocken utan `hoppa`, och en matris i `kontrakt.yml` som inte är `bas` plus varje slutdel. `selftest.sh` gör samma kontroll när den körs och skriver vilka slutprov delen körde. Utan `SELFTEST_DEL` kör skriptet allt, som förut.
 
 | Händelse | Databaskedjan |
 |---|---|
@@ -27,7 +47,7 @@ Provet `tests/test_ci_databas_behovs.py` (klassen Beroenden) läser `tests/db` o
 
 - Vänta på natten, eller kör om den senaste nattkörningen i GitHub (Actions, Kontrakt, körningen med händelsen schedule, "Re-run all jobs").
 - På en PR: ändra en fil som kedjan läser. Kontrakt har med flit ingen `workflow_dispatch` (granskningen av 61da4290, B1).
-- Lokalt: `sh tests/db/selftest.sh` mot en Postgres 16 med `PGHOST` och övriga `PG*` satta, som i jobbet.
+- Lokalt: `sh tests/db/selftest.sh` mot en Postgres 16 med `PGHOST` och övriga `PG*` satta, som i jobbet. Det kör hela kedjan i ett svep; `SELFTEST_DEL=bas` eller `SELFTEST_DEL=slut-2` kör en del som i CI.
 
 ## Övriga
 
