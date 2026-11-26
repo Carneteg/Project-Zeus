@@ -171,7 +171,8 @@ inte överlappar löper parallellt (SAMORDNING-1 och -2).
 Kandidaturvalet omfattar OpenAI/ChatGPT, Claude, Google Gemini, Mistral,
 Kimi/Moonshot, DeepSeek, Xiaomi MiMo och alla andra verifierat anslutna modeller.
 Ingen leverantör har en automatisk plats i körningen. När, hur och varför varje
-leverantör används (och testarbetaren Qodo) står i `docs/specs/MODELLROLLER.md`.
+leverantör används står i `docs/specs/MODELLROLLER.md`. Qodo är borttagen helt och är ingen part eller
+granskare (Tobias 2026-11-25, `docs/zeus/AGARBESLUT.md`); äldre loggposter nedan som nämner Qodo är historik.
 
 | ID | Bindande regel |
 |---|---|
@@ -407,7 +408,7 @@ bevaras. Begränsad historik kallas "Inga anrop visas", känd tomgång "Inget ak
 förblir okänd i texten. Ingen API-verifiering påstås, och aktivitetsregler, kartlayout/rörelse eller backend
 ändras inte. Samma klientprov var först rött och är nu grönt; 60 klienttestfiler och 14 verkliga Chromium-prov
 gröna. Inga betalda leverantörsanrop eller omstarter, inga schema-/budget-/produktionsinställningar ändrade.
-Ny exakt-head-CI, Qodo-omkontroll och faktisk oberoende Claude-ACK krävs; Claude läser, bygger/mergar/driftsätter
+(Historik; Qodo är borttaget 2026-11-25.) Ny exakt-head-CI, Qodo-omkontroll och faktisk oberoende Claude-ACK krävs; Claude läser, bygger/mergar/driftsätter
 inte. Codex ger ingen egen slut-ACK. C-listad passnotis följer ägarens mergegrind. Kostnad chatt/CI/Qodo okänd.
 ### 2026-11-08 — Codex: rotorsak 1, verktygskompatibla utredningsmodeller
 
