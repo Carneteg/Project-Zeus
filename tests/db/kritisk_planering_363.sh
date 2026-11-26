@@ -5,19 +5,23 @@
 # (scripts/isolerat_prov.bas_ordning), eftersom selftest.sh-kedjan har 335, 338, 348 och 353 bara i kastbara kopior.
 # 1. Basen har driftens källor (efter 353) för de nio funktioner som 363 ersätter och skriva = sonnet, mistral, deepseek,
 #    mimo, luna (353).
-# 2. Före 363: 363:s självtest med driftens planeringsmål ger del 3 röd och med driftens val del 5 röd.
+# 2. Före 363: 363:s självtest med driftens planeringsmål ger del 3 röd och med driftens val del 5 och 10-12 röda.
 # 3. Stopp innan något ändras: okänd källa i var och en av de nio, ändrad ACL, skriva i annat läge, Opus inte först i
-#    topp, Opus utan aktivt pris och inställningen med ett annat intervall.
-# 4. Torrkörningens mönster (begin, filen, självtestet, rollback) två gånger: 11/11, ingenting kvar.
-# 5. 363 två gånger: efter-källorna, Opus på plats 3 i skriva (övriga rader med samma id), inställningen, självtestet
-#    11/11 och inga nya röda i hela självtestkatalogen (353 8/8, 335 18/18 bland dem).
+#    topp, Opus utan aktivt pris, inställningen med ett annat intervall, en främmande zeus_kritisk_kvar, en främmande
+#    spärrfunktion och en trigger med spärrens namn på en annan funktion (19).
+# 4. Torrkörningens mönster (begin, filen, självtestet, rollback) två gånger: 14/14, ingenting kvar.
+# 5. 363 två gånger: efter-källorna, Opus på plats 3 i skriva (övriga rader med samma id), inställningen, spärrens
+#    trigger, självtestet 14/14 och inga nya röda i hela självtestkatalogen (353 8/8, 335 18/18 bland dem).
 # 6. Det driftlika provet: databasens byggplans- och utredningsmål är kritiska enligt arbetarens regel
-#    (worker_v1_2.kritiskt_mal), ett vanligt mål inte, och zeus_kritisk_kvar i arbetsytan zeus är tillåten med taket 15.
-# 7. Mutationer: varje försvagad eller borttagen del fångas av självtestet.
+#    (worker_v1_2.kritiskt_mal), ett vanligt mål inte, och zeus_kritisk_kvar i arbetsytan zeus är tillåten med taket 15;
+#    en ogiltig inställning (valideringen förbigången) ger kvar 0 utan fel (L1); två samtidiga starter i två sessioner
+#    med plats för en Opus-utredning ger en Opus och en annan modell, och utan valets budgetlås två Opus (B1).
+# 7. Mutationer: varje försvagad eller borttagen del, också var och en av rättningarna efter granskningen av ddb1b380
+#    (B1, M1, M4, L1), fångas av självtestet (35).
 # 8. Nattpasset (322): sviten är med och grön.
 # 9. Återställningen: en okänd källa och skriva i annat läge stoppar den; sedan exakt före-läget (alla funktioner i
-#    public med källa och ACL, skrivas rader med id och ordning, inställningen borta); en andra gång ändrar ingenting;
-#    363 igen ger efter-läget och 11/11.
+#    public med källa och ACL, triggrarna på zeus_vaxel_log, skrivas rader med id och ordning, inställningen borta); en
+#    andra gång ändrar ingenting; 363 igen ger efter-läget och 14/14.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '363 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -40,15 +44,17 @@ slang() { dropdb --if-exists -- "$1" >/dev/null 2>&1 || true; }
 ST='zeus_selftest_kritisk_planering_363()'
 FUNK="'zeus_byggplan_planeringsmal(uuid)', 'zeus_byggdel_omplaneringsmal(uuid)', 'zeus_utredning_mal(zeus_arende,integer,integer)', 'zeus_utredning_valj_modell(jsonb)', 'zeus_byggplan_kalla_327(jsonb)', 'zeus_selftest_byggplan_repo_327()', 'zeus_selftest_kallrepo_import_330()', 'zeus_selftest_utredning_markering_340()', 'zeus_selftest_kontrollprov_335()'"
 FORE_K='7d58d41e5f233302ccb7b3a6e96cdef2 64cff4a4e6d8a8e122af5372e1476765 b24725c284e773c21b70aae38fe04db3 40edda47aa8c62bde1ebf27d6b9f80d1 1f23e78aa56b73a3451fa2b8bef48c35 66f3229e3e5dad575803c970a32ad208 1834889a395aa0e3b6bd01e4c96f9983 b48c5d01cbe761279658598699e8af09 f2360777e7e864c24a3df4f3a4d88d5c'
-EFTER_K='c6cdb782b7b3cb1fb257071a4a6baeed 66d9e416aeffb3d9370e845ea5a758dd 748baafb8ea642d2a008f256e86d9b3b 9b311d544beb6b4fb75e1325baa489aa 293098611e9dcbee8b59138dc074cb4c 460d0528e408f8035ca11a79e97c56d9 a0e7c42dc732af613e8e132200460e73 90be1717b4c4b778ddc99cdbfea26071 084377af88a4ba400708b5760193e77c'
+EFTER_K='c6cdb782b7b3cb1fb257071a4a6baeed 66d9e416aeffb3d9370e845ea5a758dd 748baafb8ea642d2a008f256e86d9b3b 62c31541764604e236ce0aeefece3443 293098611e9dcbee8b59138dc074cb4c 460d0528e408f8035ca11a79e97c56d9 a0e7c42dc732af613e8e132200460e73 90be1717b4c4b778ddc99cdbfea26071 e9908ab4f8861659a9cf0c2a43b31379'
 SKRIVA_353='1:anthropic/claude-sonnet-5-5 2:mistral/mistral-small-2603 3:deepseek/deepseek-flash 4:xiaomi_mimo/mimo-v2.6-pro 5:openai/gpt-6-luna'
 SKRIVA_363='1:anthropic/claude-sonnet-5-5 2:mistral/mistral-small-2603 3:anthropic/claude-opus-5-5 4:deepseek/deepseek-flash 5:xiaomi_mimo/mimo-v2.6-pro 6:openai/gpt-6-luna'
 kallor() { $Q -At -d "$1" -c "select string_agg(coalesce(md5(pg_get_functiondef(to_regprocedure(s))), 'saknas'), ' ' order by o)
   from unnest(array[$FUNK]) with ordinality u(s, o)"; }
-# Alla funktioner i public (källa och ACL), skrivas rader (id och ordning) och inställningen.
+# Alla funktioner i public (källa och ACL), triggrarna på zeus_vaxel_log, skrivas rader (id och ordning) och inställningen.
 avtryck() { $Q -At -d "$1" -c "select string_agg(x, chr(10) order by x) from (
     select 'f ' || p.oid::regprocedure::text || ' ' || md5(pg_get_functiondef(p.oid)) || ' ' || coalesce(p.proacl::text, '') as x
       from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f'
+    union all select 't ' || t.tgname || ' ' || t.tgfoid::regprocedure::text || ' ' || t.tgenabled::text || ' ' || t.tgtype
+      from pg_trigger t where t.tgrelid = 'zeus_vaxel_log'::regclass and not t.tgisinternal
     union all select 'r ' || ordning || ' ' || provider || '/' || model || ' ' || id from zeus_routing where klass in ('skriva', 'topp')
     union all select 'i ' || nyckel || ' ' || varde::text || ' ' || coalesce(min::text, '') || '-' || coalesce(max::text, '')
       from zeus_installningar where nyckel = 'kritisk.kr_per_dygn') y"; }
@@ -83,7 +89,7 @@ while read -r f; do
 done <"$TMP/ordning"
 test "$(kallor "$DB")" = "$FORE_K" || fel "källorna är inte driftens: $(kallor "$DB")"
 test "$(modeller "$DB")" = "$SKRIVA_353" || fel "skriva är inte 353:s: $(modeller "$DB")"
-test "$($Q -At -d "$DB" -c "select to_regprocedure('$ST') is null and to_regprocedure('zeus_kritisk_kvar(text)') is null")" = t || fel '363:s objekt finns redan'
+test "$($Q -At -d "$DB" -c "select to_regprocedure('$ST') is null and to_regprocedure('zeus_kritisk_kvar(text)') is null and to_regprocedure('zeus_vaxel_kritisk_tak_guard_363()') is null")" = t || fel '363:s objekt finns redan'
 V0=$(avtryck "$DB")
 R0=$(roda "$DB")
 echo "363 OK: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer) med driftens källor efter 353; röda sviter före 363: ${R0:-inga}"
@@ -91,13 +97,13 @@ echo "363 OK: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer) med dr
 # ---------------------------------------------------------------- 2. före 363
 kopia "$DB" "${DB}_x"
 mig "${DB}_x" "$M363" || { tail -5 "$TMP/mig.err" >&2; fel '363 gick inte att köra i kopian'; }
-for s in 'zeus_byggplan_planeringsmal(uuid):11011111111' 'zeus_utredning_valj_modell(jsonb):11110111111'; do
+for s in 'zeus_byggplan_planeringsmal(uuid):11011111111111' 'zeus_utredning_valj_modell(jsonb):11110111100011'; do
   $Q -At -d "$DB" -c "select pg_get_functiondef('${s%:*}'::regprocedure)" >"$TMP/fore.sql"
   m=$($Q -At -d "${DB}_x" -c "begin" -f "$TMP/fore.sql" -c "select string_agg(case when ok then '1' else '0' end, '' order by n) from (select ok, row_number() over () n from $ST) x" -c "rollback" | tail -1)
   test "$m" = "${s##*:}" || fel "med driftens ${s%:*} väntades ${s##*:} ($m)"
 done
 slang "${DB}_x"
-echo '363 OK: före 363 ger driftens planeringsmål del 3 röd och driftens val del 5 röd'
+echo '363 OK: före 363 ger driftens planeringsmål del 3 röd och driftens val del 5, 10, 11 och 12 röda'
 
 # ---------------------------------------------------------------- 3. stopp innan något ändras
 stopp() {  # $1 databas, $2 fil, $3 väntad text
@@ -129,18 +135,20 @@ stopp_med "update zeus_routing set ordning = 9 where klass = 'topp' and model = 
 stopp_med "update zeus_model_prices set aktiv = false where provider = 'anthropic' and model = 'claude-opus-5-5'" 'Opus saknar aktivt pris, adapter eller verktyg'
 stopp_med "insert into zeus_installningar (nyckel, varde, standard, typ, min, max, enhet, beskrivning) values ('kritisk.kr_per_dygn', '50', '50', 'heltal', 0, 500, 'kr', 'x')" 'kritisk.kr_per_dygn finns med en annan standard'
 stopp_med "create function zeus_kritisk_kvar(p_workspace text default 'zeus') returns jsonb language sql as 'select ''{}''::jsonb'" 'public.zeus_kritisk_kvar(text) finns med en okänd definition'
-test "$n" = 17 || fel "stoppen: $n av 17"
-echo '363 OK: okänd källa i var och en av de nio, ändrad ACL (två), skriva i annat läge (två), Opus inte först i topp, Opus utan pris, inställningen med annat intervall och en främmande zeus_kritisk_kvar stoppar 363 innan något ändras (17/17)'
+stopp_med "create function zeus_vaxel_kritisk_tak_guard_363() returns trigger language plpgsql as 'begin return new; end'" 'public.zeus_vaxel_kritisk_tak_guard_363() finns med en okänd definition'
+stopp_med "create function zeus_x363() returns trigger language plpgsql as 'begin return new; end'; create trigger zeus_vaxel_zzz_kritisk_tak_363 before insert on zeus_vaxel_log for each row execute function zeus_x363()" 'triggern zeus_vaxel_zzz_kritisk_tak_363 finns med en annan funktion'
+test "$n" = 19 || fel "stoppen: $n av 19"
+echo '363 OK: okänd källa i var och en av de nio, ändrad ACL (två), skriva i annat läge (två), Opus inte först i topp, Opus utan pris, inställningen med annat intervall, en främmande zeus_kritisk_kvar, en främmande spärrfunktion och en främmande trigger med spärrens namn stoppar 363 innan något ändras (19/19)'
 
 # ---------------------------------------------------------------- 4. torrkörningens mönster
 for g in 1 2; do
   t=$({ echo 'begin;'; sed 's/^create extension if not exists pg_cron;/-- pg_cron (stubb)/' "$M363"
         echo "select string_agg(case when ok then '1' else '0' end, '' order by n) from (select ok, row_number() over () n from $ST) x;"
         echo 'rollback;'; } | PGOPTIONS="-c client_min_messages=warning" psql -X -v ON_ERROR_STOP=1 -q -At -d "$DB" 2>/dev/null | tail -1)
-  test "$t" = 11111111111 || fel "torrkörning $g: $t"
+  test "$t" = 11111111111111 || fel "torrkörning $g: $t"
   test "$(avtryck "$DB")" = "$V0" || fel "torrkörning $g lämnade kvar en ändring"
 done
-echo '363 OK: torrkörningens mönster två gånger: 11/11, ingenting kvar'
+echo '363 OK: torrkörningens mönster två gånger: 14/14, ingenting kvar'
 
 # ---------------------------------------------------------------- 5. 363 två gånger
 mig "$DB" "$M363" || { tail -5 "$TMP/mig.err" >&2; fel '363 gick inte att köra'; }
@@ -157,13 +165,15 @@ test "$fore_id" = "$efter_id" || fel 'en befintlig rad i skriva eller topp ändr
 test "$efter_opus" = 2 || fel "Opus står inte en gång i skriva och en i topp ($efter_opus)"
 test "$($Q -At -d "$DB" -c "select varde::text || ' ' || standard::text || ' ' || min || '-' || max from zeus_installningar where nyckel = 'kritisk.kr_per_dygn'")" = '15 15 0-100' \
   || fel 'inställningen kritisk.kr_per_dygn'
-test "$(monster "$DB")" = 11111111111 || fel "363:s självtest $(monster "$DB"): $($Q -At -d "$DB" -c "select test || ': ' || detalj from $ST where not ok")"
+test "$(printf '%s\n' "$V1" | grep -c '^t zeus_vaxel_zzz_kritisk_tak_363 zeus_vaxel_kritisk_tak_guard_363() O 7$')" = 1 || fel 'spärrens trigger saknas efter 363'
+test "$(printf '%s\n' "$V1" | grep '^t ' | grep -v ' zeus_vaxel_zzz_kritisk_tak_363 ')" = "$(printf '%s\n' "$V0" | grep '^t ')" || fel 'en annan trigger på zeus_vaxel_log ändrades'
+test "$(monster "$DB")" = 11111111111111 || fel "363:s självtest $(monster "$DB"): $($Q -At -d "$DB" -c "select test || ': ' || detalj from $ST where not ok")"
 for s in routning_skriva_353:8/8 kontrollprov_335:18/18 byggplan_repo_327:4/4 kallrepo_import_330:5/5 l_stadning_333:9/9 utredning_markering_340:6/6 routning_skriva_336:6/6; do
   test "$(svit "$DB" "zeus_selftest_${s%%:*}")" = "${s#*:}" || fel "zeus_selftest_${s%%:*}: $(svit "$DB" "zeus_selftest_${s%%:*}")"
 done
 R1=$(roda "$DB")
 test "$R1" = "$R0" || fel "röda efter 363: ${R1:-inga} (före: ${R0:-inga})"
-echo "363 OK: 363 två gånger: efter-källorna, Opus på plats 3 i skriva (övriga id orörda), inställningen 15 (0-100), 363 11/11, 353 8/8, 335 18/18, 327 4/4, 330 5/5, 333 9/9, 340 6/6, 336 6/6, inga nya röda"
+echo "363 OK: 363 två gånger: efter-källorna, Opus på plats 3 i skriva (övriga id orörda), inställningen 15 (0-100), spärrens trigger (övriga triggrar orörda), 363 14/14, 353 8/8, 335 18/18, 327 4/4, 330 5/5, 333 9/9, 340 6/6, 336 6/6, inga nya röda"
 
 # ---------------------------------------------------------------- 6. det driftlika provet
 kopia "$DB" "${DB}_x"
@@ -173,6 +183,14 @@ a=$($Q -At -d "${DB}_x" -c "select zeus_arende_oppna(jsonb_build_object('klass',
 $Q -At -d "${DB}_x" -c "select zeus_utredning_mal(a, 1, 2) from zeus_arende a where a.id = '$a'" >"$TMP/mal_utredning"
 test -s "$TMP/mal_utredning" || fel 'utredningens mål är tomt'
 k=$($Q -At -d "${DB}_x" -c "select (zeus_kritisk_kvar('zeus') ->> 'tillat') || ' ' || (zeus_kritisk_kvar('zeus') ->> 'tak')")
+# L1: en ogiltig inställning (valideringen förbigången, bara i transaktionen) ger kvar 0 och inget fel, i taket och i valet.
+for x in '"abc"' '"NaN"' '500' '-1'; do
+  l1=$($Q -At -d "${DB}_x" -c "begin" -c "alter table zeus_installningar disable trigger user" \
+        -c "update zeus_installningar set varde = '$x'::jsonb where nyckel = 'kritisk.kr_per_dygn'" \
+        -c "select (zeus_kritisk_kvar('zeus') ->> 'kvar') || ' ' || (zeus_kritisk_kvar('zeus') ->> 'tillat') || ' ' || (zeus_utredning_valj_modell('{\"leverantorer\": [], \"modeller\": []}'::jsonb) is null or true)" \
+        -c "rollback" 2>&1 | tail -1)
+  test "$l1" = '0 false true' || fel "inställningen $x gav $l1 (väntat kvar 0, inte tillåtet, valet utan fel)"
+done
 slang "${DB}_x"
 test "$k" = 'true 15' || fel "zeus_kritisk_kvar i arbetsytan zeus: $k"
 (cd "$REPO" && python3 - "$TMP/mal_byggplan" "$TMP/mal_utredning" <<'PY'
@@ -189,7 +207,76 @@ for f in filer:
 assert not ns['kritiskt_mal']('[TEXTLÄGE] [KRITISK] RESEARCH för projektet "x".')
 PY
 ) || fel 'arbetarens regel känner inte igen databasens mål'
-echo '363 OK: det driftlika provet: databasens byggplans- och utredningsmål är kritiska enligt arbetarens regel (också med [KRITISK] i ärendets rubrik, som citeras som ［KRITISK］), utan markering inte, och zeus_kritisk_kvar i zeus tillåter med taket 15'
+echo '363 OK: det driftlika provet: databasens byggplans- och utredningsmål är kritiska enligt arbetarens regel (också med [KRITISK] i ärendets rubrik, som citeras som ［KRITISK］), utan markering inte, zeus_kritisk_kvar i zeus tillåter med taket 15, och en ogiltig inställning ("abc", NaN, 500, -1) ger kvar 0 utan fel'
+
+# ---------------------------------------------------------------- 6b. två samtidiga starter (B1)
+# Två sessioner startar var sin utredning med plats för en Opus-utredning (dygnets tak 30, utredningens tak 20): den första
+# håller sin transaktion öppen i 3 sekunder, den andra startar under tiden. Valets budgetlås gör att den andra väntar och
+# ser den första: en Opus och en annan modell. Utan låset (mutation) blir båda Opus.
+cat >"$TMP/fixtur.sql" <<'SQL'
+begin;
+select set_config('zeus.moln_dispatch_av', '1', true);
+with w as (insert into zeus_workspaces (slug, name, mandate, monthly_budget_sek, status, is_test, vaxel_pa, tillatna_leverantorer)
+           values ('selftest-363-samtidig', '363 kort undan', 'autonom', 100, 'aktiv', true, false, '{}') returning id)
+update zeus_modellanslutningar set workspace_id = (select id from w) where workspace_id = (select id from zeus_workspaces where slug = 'zeus');
+update zeus_routing set klass = 'research', ordning = ordning + 100000 where klass = 'skriva';
+insert into zeus_routing (klass, ordning, provider, model)
+values ('skriva', 1, 'anthropic', 'claude-sonnet-5-5'), ('skriva', 2, 'mistral', 'mistral-small-2603'),
+       ('skriva', 3, 'anthropic', 'claude-opus-5-5'), ('skriva', 4, 'deepseek', 'deepseek-flash');
+update zeus_workspaces set status = 'aktiv', vaxel_pa = true,
+       tillatna_leverantorer = array(select distinct x from unnest(tillatna_leverantorer
+                                 || array(select q.provider from zeus_routing q where q.klass = 'skriva')) x)
+ where slug = 'zeus';
+update zeus_installningar set varde = '30' where nyckel = 'kritisk.kr_per_dygn';
+update zeus_installningar set varde = '20' where nyckel = 'utredning.tak_sek';
+select set_config('zeus.secret_fn', '1', true);
+insert into zeus_secrets (grupp_id, workspace_id, kind, label, vault_secret_id, last4, status)
+select gen_random_uuid(), (select id from zeus_workspaces where slug = 'zeus'), x.id, 'selftest 363', gen_random_uuid(), 'xxxx', 'fungerar' from zeus_providers x;
+select set_config('zeus.secret_fn', '', true);
+select set_config('zeus.modellbudget_prov', '1', true);
+update zeus_vaxel_log set workspace_id = (select id from zeus_workspaces where slug = 'selftest-363-samtidig')
+ where workspace_id = (select id from zeus_workspaces where slug = 'zeus') and klass = 'skriva' and model = 'claude-opus-5-5';
+do $f$
+declare r record; l uuid; gv record;
+begin
+  select version, sha256 into gv from zeus_styrkontrakt_aktiv();
+  for r in select * from (values ('anthropic', 'claude-sonnet-5-5'), ('mistral', 'mistral-small-2603'),
+                                 ('anthropic', 'claude-opus-5-5'), ('deepseek', 'deepseek-flash')) f(pv, m) loop
+    insert into zeus_vaxel_log (workspace_id, klass, provider, model, status, kostnad_sek, idempotency_key, exekverare,
+                                styrkontrakt_version, styrkontrakt_sha256)
+    values ((select id from zeus_workspaces where slug = 'zeus'), 'skriva', r.pv, r.m, 'reserverad', 0.0001,
+            gen_random_uuid()::text, 'selftest363', gv.version, gv.sha256)
+    returning id into l;
+    update zeus_vaxel_log set status = 'klar', kostnad_sek = 0.0001, tokens_in = 40, tokens_out = 12 where id = l;
+  end loop;
+end $f$;
+select set_config('zeus.modellbudget_prov', '', true);
+select zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'selftest', 'signatur', 'samtidig363:' || x,
+         'ansvarig', 'zeus', 'rubrik', 'Prov 363: samtidiga starter ' || x, 'beskrivning', 'Fixtur för prov 363.'))
+  from unnest(array['a', 'b']) x;
+commit;
+SQL
+samtidig() {  # $1 databas: "Opus-utredningar andra-modellen" efter två samtidiga starter
+  $Q -At -d "$1" -f "$TMP/fixtur.sql" >/dev/null
+  a1=$($Q -At -d "$1" -c "select id from zeus_arende where signatur = 'samtidig363:a'")
+  a2=$($Q -At -d "$1" -c "select id from zeus_arende where signatur = 'samtidig363:b'")
+  $Q -At -d "$1" -c "set zeus.moln_dispatch_av = '1'" -c "begin" -c "select zeus_utredning_starta('$a1', 'prov363')" \
+     -c "select pg_sleep(3)" -c "commit" >"$TMP/sessionA" 2>&1 &
+  pa=$!
+  sleep 1
+  $Q -At -d "$1" -c "set zeus.moln_dispatch_av = '1'" -c "select zeus_utredning_starta('$a2', 'prov363')" >"$TMP/sessionB" 2>&1 || true
+  wait "$pa" || true
+  $Q -At -d "$1" -c "select count(*) filter (where u.modell = 'claude-opus-5-5') || ' ' || count(*) filter (where u.modell <> 'claude-opus-5-5')
+    from zeus_utredning u join zeus_arende a on a.id = u.arende_id where a.signatur like 'samtidig363:%' and u.status = 'pagar'"
+}
+kopia "$DB" "${DB}_x"
+r=$(samtidig "${DB}_x"); slang "${DB}_x"
+test "$r" = '1 1' || fel "två samtidiga starter: $r (väntat en Opus och en annan modell); $(cat "$TMP/sessionA" "$TMP/sessionB" | head -5)"
+kopia "$DB" "${DB}_x"
+$Q -d "${DB}_x" -c "do \$m\$ begin execute replace(pg_get_functiondef('zeus_utredning_valj_modell(jsonb)'::regprocedure), 'perform zeus_budget_globalt_lasa();', ''); end \$m\$" >/dev/null
+r=$(samtidig "${DB}_x"); slang "${DB}_x"
+test "$r" = '2 0' || fel "utan valets budgetlås väntades två Opus ($r): provet visar inte låsets verkan"
+echo '363 OK: två samtidiga starter i två sessioner med plats för en Opus-utredning ger en Opus och en annan modell; utan valets budgetlås två Opus'
 
 # ---------------------------------------------------------------- 7. mutationer
 mutera() {  # $1 SQL, $2 väntat mönster, $3 namn
@@ -203,27 +290,47 @@ ersatt() {  # $1 funktion, $2 gammal text, $3 ny text: SQL som byter text i funk
     execute replace(d, \$t\$$2\$t\$, \$t\$$3\$t\$); end \$m\$"
 }
 n=0
-mutera "delete from zeus_routing where klass = 'skriva' and model = 'claude-opus-5-5'" 10111111111 'Opus ur skriva'; n=$((n + 1))
-mutera "$(ersatt 'zeus_byggplan_planeringsmal(uuid)' '[KLASS:skriva] [KRITISK] ' '')" 11011111111 'byggplanen utan markering'; n=$((n + 1))
-mutera "$(ersatt 'zeus_byggplan_planeringsmal(uuid)' '[KLASS:skriva] [KRITISK] ' '[KRITISK] ')" 11011111111 'byggplanen utan klass'; n=$((n + 1))
-mutera "$(ersatt 'zeus_byggdel_omplaneringsmal(uuid)' '] [KRITISK] Planera om' '] Planera om')" 11011111111 'omplaneringen utan markering'; n=$((n + 1))
-mutera "$(ersatt 'zeus_utredning_mal(zeus_arende,integer,integer)' '] [KRITISK] Utred' '] Utred')" 11011111111 'utredningen utan markering'; n=$((n + 1))
-mutera "$(ersatt 'zeus_utredning_valj_modell(jsonb)' 'g.relaxed,not g.kritisk_forst,' 'g.relaxed,')" 11110111111 'valet utan Opus först'; n=$((n + 1))
-mutera "$(ersatt 'zeus_utredning_valj_modell(jsonb)' 'least(v_utr_tak,v_kvar)' 'v_utr_tak')" 11111110111 'valet utan dygnets tak'; n=$((n + 1))
-mutera "$(ersatt 'zeus_utredning_valj_modell(jsonb)' 'least(v_utr_tak,v_kvar)' 'v_kvar')" 11111101111 'valet utan utredningens tak'; n=$((n + 1))
-mutera "$(ersatt 'zeus_utredning_valj_modell(jsonb)' "'kritisk','363'," '')" 11110111111 'händelsen utan kritisk 363'; n=$((n + 1))
-mutera "$(ersatt 'zeus_kritisk_kvar(text)' 'l.kritisk and ' '')" 11101111111 'taket räknar alla anrop'; n=$((n + 1))
-mutera "$(ersatt 'zeus_kritisk_kvar(text)' 'l.workspace_id = w.id and ' '')" 11101111111 'taket räknar andra arbetsytor'; n=$((n + 1))
-mutera "$(ersatt 'zeus_kritisk_kvar(text)' "interval '24 hours'" "interval '7 days'")" 11101111111 'fönstret sju dygn'; n=$((n + 1))
-mutera "$(ersatt 'zeus_kritisk_kvar(text)' 'a.id is not null and a.anvant < t.tak' 'a.anvant <= t.tak')" 11101111111 'taket nått tillåter ändå'; n=$((n + 1))
-mutera "grant execute on function zeus_kritisk_kvar(text) to authenticated" 01111111111 'taket körbart av authenticated'; n=$((n + 1))
-mutera "grant execute on function $ST to anon" 01111111111 'självtestet körbart av anon'; n=$((n + 1))
-mutera "update zeus_installningar set max = 1000 where nyckel = 'kritisk.kr_per_dygn'" 01111111111 'inställningens tak 1000 kr'; n=$((n + 1))
-mutera "update zeus_model_prices set sek_per_mtok_out = 400 where provider = 'anthropic' and model = 'claude-opus-5-5'" 10110000001 'Opus kontrollprov över 1,00 kr'; n=$((n + 1))
-mutera "$(ersatt 'zeus_kvitto_startvag_skriva_335(text)' 'nulls first' 'nulls last')" 11111111101 'startvägen provar aldrig provad sist'; n=$((n + 1))
-mutera "revoke execute on function zeus_byggplan_planeringsmal(uuid) from service_role" 11111111110 'planeringsmålet utan service_role'; n=$((n + 1))
-test "$n" = 19 || fel "mutationerna: $n av 19"
-echo '363 OK: mutationer: Opus ur skriva, målen utan markering eller klass (tre funktioner), valet utan Opus först, utan dygnets eller utredningens tak och utan händelsens märkning, taket som räknar alla anrop, andra arbetsytor eller sju dygn eller tillåter vid nått tak, rättigheterna, inställningens intervall, Opus kontrollprov över 1,00 kr, startvägens ordning och planeringsmålets ACL fångas av självtestet (19/19)'
+mutera "delete from zeus_routing where klass = 'skriva' and model = 'claude-opus-5-5'" 10111111111111 'Opus ur skriva'; n=$((n + 1))
+mutera "$(ersatt 'zeus_byggplan_planeringsmal(uuid)' '[KLASS:skriva] [KRITISK] ' '')" 11011111111111 'byggplanen utan markering'; n=$((n + 1))
+mutera "$(ersatt 'zeus_byggplan_planeringsmal(uuid)' '[KLASS:skriva] [KRITISK] ' '[KRITISK] ')" 11011111111111 'byggplanen utan klass'; n=$((n + 1))
+mutera "$(ersatt 'zeus_byggdel_omplaneringsmal(uuid)' '] [KRITISK] Planera om' '] Planera om')" 11011111111111 'omplaneringen utan markering'; n=$((n + 1))
+mutera "$(ersatt 'zeus_utredning_mal(zeus_arende,integer,integer)' '] [KRITISK] Utred' '] Utred')" 11011111111111 'utredningen utan markering'; n=$((n + 1))
+mutera "$(ersatt 'zeus_utredning_valj_modell(jsonb)' 'g.relaxed,not g.kritisk_forst,' 'g.relaxed,')" 11110111100111 'valet utan Opus först'; n=$((n + 1))
+mutera "$(ersatt 'zeus_utredning_valj_modell(jsonb)' ' and v_utr_tak<=v_kvar,false)' ',false)')" 11111110101011 'valet utan dygnets tak (B1)'; n=$((n + 1))
+mutera "$(ersatt 'zeus_utredning_valj_modell(jsonb)' "zeus_modell_prognos_sek(f.provider,f.model,'skriva')<=v_utr_tak and " '')" 11111101111111 'valet utan utredningens tak'; n=$((n + 1))
+mutera "$(ersatt 'zeus_utredning_valj_modell(jsonb)' 'v_utr_tak<=v_kvar,false)' "zeus_modell_prognos_sek(f.provider,f.model,'skriva')<=v_kvar,false)")" 11111110111111 'valet med bara ett anrops prognos mot dygnets tak (B1 före rättningen)'; n=$((n + 1))
+mutera "$(ersatt 'zeus_utredning_valj_modell(jsonb)' "'kritisk','363'," '')" 11110111111111 'händelsen utan kritisk 363'; n=$((n + 1))
+mutera "$(ersatt 'zeus_utredning_valj_modell(jsonb)' 'perform zeus_budget_globalt_lasa();' '')" 11111111101111 'valet utan budgetlåset'; n=$((n + 1))
+mutera "$(ersatt 'zeus_utredning_valj_modell(jsonb)' 'exception when others then
+    v_kvar:=0;
+  end;' 'end;')" 11111111111011 'valet utan felfångst (L1)'; n=$((n + 1))
+mutera "$(ersatt 'zeus_kritisk_kvar(text)' "l.klass = 'skriva' and" "l.kritisk and l.klass = 'skriva' and")" 11101110111111 'taket räknar bara kritiska anrop (M1)'; n=$((n + 1))
+mutera "$(ersatt 'zeus_kritisk_kvar(text)' " and l.provider = 'anthropic' and l.model = 'claude-opus-5-5'" '')" 11101111111111 'taket räknar alla modeller'; n=$((n + 1))
+mutera "$(ersatt 'zeus_kritisk_kvar(text)' 'l.workspace_id = v_ws and ' '')" 11101111111111 'taket räknar andra arbetsytor'; n=$((n + 1))
+mutera "$(ersatt 'zeus_kritisk_kvar(text)' 'l.created_at >= v_fran' "l.created_at > now() - interval '24 hours'")" 11101111111111 'dygnet rullande 24 timmar'; n=$((n + 1))
+mutera "$(ersatt 'zeus_kritisk_kvar(text)' "where u.status = 'pagar' and u.leverantor" "where false and u.leverantor")" 11111111100111 'taket utan pågående utredningar (B1)'; n=$((n + 1))
+mutera "$(ersatt 'zeus_kritisk_kvar(text)' 'greatest(u.tak_sek - coalesce(' 'greatest(u.tak_sek - 0 * coalesce(')" 11111111101111 'bundet utan det utredningen använt'; n=$((n + 1))
+mutera "$(ersatt 'zeus_kritisk_kvar(text)' "'tillat', v_ws is not null and v_anvant + v_bundet < v_tak" "'tillat', v_anvant + v_bundet <= v_tak")" 11101111111111 'taket nått eller okänd arbetsyta tillåter ändå'; n=$((n + 1))
+mutera "$(ersatt 'zeus_kritisk_kvar(text)' 'if v_tak is null or not (v_tak >= 0 and v_tak <= 100) then
+      v_tak := 0;' 'if v_tak is null then
+      v_tak := 15;')" 11111111111011 'saknad inställning ger 15 (L1)'; n=$((n + 1))
+mutera "drop trigger zeus_vaxel_zzz_kritisk_tak_363 on zeus_vaxel_log" 01111111110011 'spärren borta (M4)'; n=$((n + 1))
+mutera "alter table zeus_vaxel_log disable trigger zeus_vaxel_zzz_kritisk_tak_363" 01111111110011 'spärren avstängd'; n=$((n + 1))
+mutera "$(ersatt 'zeus_vaxel_kritisk_tak_guard_363()' ' or new.topp is not true then' ' then')" 11101111110111 'spärren nekar vanliga skriva-vägar (stoppar anropet)'; n=$((n + 1))
+mutera "$(ersatt 'zeus_vaxel_kritisk_tak_guard_363()' "u.task_id = new.task_id and u.status = 'pagar'" 'false')" 11111111110111 'spärren nekar utredningens egna anrop'; n=$((n + 1))
+mutera "$(ersatt 'zeus_vaxel_kritisk_tak_guard_363()' 'k.workspace_id = new.workspace_id and' 'false and')" 11111111110111 'spärren nekar under ett modellås'; n=$((n + 1))
+mutera "$(ersatt 'zeus_vaxel_kritisk_tak_guard_363()' "+ coalesce((v ->> 'bundet')::numeric, 0)" '')" 11111111110111 'spärren räknar inte bundet'; n=$((n + 1))
+mutera "$(ersatt 'zeus_vaxel_kritisk_tak_guard_363()' "raise exception 'budget_spärr: Opus" "raise exception 'vaxel_spärr: Opus")" 11111111110011 'spärren med en felkod som Växeln inte hoppar över'; n=$((n + 1))
+mutera "$(ersatt 'zeus_vaxel_kritisk_tak_guard_363()' "+ coalesce(new.kostnad_sek, 0) >" '>')" 11111111110111 'spärren utan anropets värsta fall'; n=$((n + 1))
+mutera "grant execute on function zeus_kritisk_kvar(text) to authenticated" 01111111111111 'taket körbart av authenticated'; n=$((n + 1))
+mutera "grant execute on function $ST to anon" 01111111111111 'självtestet körbart av anon'; n=$((n + 1))
+mutera "grant execute on function zeus_vaxel_kritisk_tak_guard_363() to service_role" 01111111111111 'spärrens funktion körbar av service_role'; n=$((n + 1))
+mutera "update zeus_installningar set max = 1000 where nyckel = 'kritisk.kr_per_dygn'" 01111111111111 'inställningens tak 1000 kr'; n=$((n + 1))
+mutera "update zeus_model_prices set sek_per_mtok_out = 400 where provider = 'anthropic' and model = 'claude-opus-5-5'" 10110000000001 'Opus kontrollprov över 1,00 kr'; n=$((n + 1))
+mutera "$(ersatt 'zeus_kvitto_startvag_skriva_335(text)' 'nulls first' 'nulls last')" 11111111111101 'startvägen provar aldrig provad sist'; n=$((n + 1))
+mutera "revoke execute on function zeus_byggplan_planeringsmal(uuid) from service_role" 11111111111110 'planeringsmålet utan service_role'; n=$((n + 1))
+test "$n" = 35 || fel "mutationerna: $n av 35"
+echo '363 OK: mutationer: Opus ur skriva, målen utan markering eller klass (tre funktioner), valet utan Opus först, utan dygnets tak, utan utredningens tak, med bara ett anrops prognos mot dygnets tak (B1 före rättningen), utan händelsens märkning, utan budgetlåset och utan felfångst (L1), taket som räknar bara kritiska anrop (M1), alla modeller, andra arbetsytor eller ett rullande dygn, utan pågående utredningar (B1), med bundet utan det använda eller som tillåter vid nått tak, saknad inställning som ger 15 (L1), spärren borta, avstängd, som nekar vanliga vägar, utredningens egna anrop eller under modellås, som inte räknar bundet eller anropets värsta fall eller ger en felkod som Växeln inte hoppar över (M4), rättigheterna (tre), inställningens intervall, Opus kontrollprov över 1,00 kr, startvägens ordning och planeringsmålets ACL fångas av självtestet (35/35)'
 
 # ---------------------------------------------------------------- 8. nattpasset (322): sviten är med och grön
 if [ "$($Q -At -d "$DB" -c "select to_regprocedure('zeus_natt.command()') is not null")" = t ]; then
@@ -231,12 +338,12 @@ if [ "$($Q -At -d "$DB" -c "select to_regprocedure('zeus_natt.command()') is not
   $Q -d "${DB}_natt" -c "alter database \"${DB}_natt\" set cron.use_background_workers = 'off'"
   cmd=$($Q -At -d "${DB}_natt" -c "select zeus_natt.command()")
   psql -X -q -d "${DB}_natt" -c "$cmd" >/dev/null 2>&1 || true
-  n=$($Q -At -d "${DB}_natt" -c "select count(*) from zeus_natt.result r where r.funktion = 'zeus_selftest_kritisk_planering_363' and r.status = 'passed' and r.ok = 11 and r.totalt = 11")
+  n=$($Q -At -d "${DB}_natt" -c "select count(*) from zeus_natt.result r where r.funktion = 'zeus_selftest_kritisk_planering_363' and r.status = 'passed' and r.ok = 14 and r.totalt = 14")
   n2=$($Q -At -d "${DB}_natt" -c "select count(*) from zeus_natt.result r where r.funktion in ('zeus_selftest_routning_skriva_353', 'zeus_selftest_kontrollprov_335', 'zeus_selftest_utredning_markering_340', 'zeus_selftest_byggplan_repo_327', 'zeus_selftest_kallrepo_import_330') and r.status = 'passed' and r.ok = r.totalt")
   slang "${DB}_natt"
   [ "$n" = 1 ] || fel "nattpasset: 363:s svit är inte med och grön ($n)"
   [ "$n2" = 5 ] || fel "nattpasset: 353:s, 335:s, 340:s, 327:s och 330:s sviter är inte gröna ($n2)"
-  echo '363 OK: nattpasset har sviten med och grön (11/11), och 353:s, 335:s, 340:s, 327:s och 330:s sviter är gröna'
+  echo '363 OK: nattpasset har sviten med och grön (14/14), och 353:s, 335:s, 340:s, 327:s och 330:s sviter är gröna'
 else
   fel 'basen saknar 322 (zeus_natt)'
 fi
@@ -260,6 +367,6 @@ test "$(avtryck "$DB")" = "$V0" || fel 'en andra återställning ändrade något
 mig "$DB" "$M363" || fel '363 gick inte att köra efter återställningen'
 test "$(kallor "$DB")" = "$EFTER_K" || fel '363 efter återställningen gav andra källor'
 test "$(modeller "$DB")" = "$SKRIVA_363" || fel "skriva efter ominstallationen: $(modeller "$DB")"
-test "$(monster "$DB")" = 11111111111 || fel "363:s självtest efter ominstallationen: $(monster "$DB")"
-echo '363 OK: återställningen stoppar vid okänd källa och fel läge i skriva, ger exakt före-läget (alla funktioner, skrivas rader med id, ingen inställning) och inga nya röda, en andra gång ingenting, och 363 igen ger efter-läget och 11/11'
+test "$(monster "$DB")" = 11111111111111 || fel "363:s självtest efter ominstallationen: $(monster "$DB")"
+echo '363 OK: återställningen stoppar vid okänd källa och fel läge i skriva, ger exakt före-läget (alla funktioner, triggrarna på zeus_vaxel_log, skrivas rader med id, ingen inställning) och inga nya röda, en andra gång ingenting, och 363 igen ger efter-läget och 14/14'
 echo 'prov 363: ok'

@@ -17,8 +17,9 @@
 --
 -- Ändringar:
 --   1. Källkontroll: md5(pg_get_functiondef), ägare, ACL, security, volatilitet och search_path för var och en av de nio
---      funktioner som ersätts (driftens efter 353 eller redan 363:s), skriva som 353:s eller 363:s, Opus först i topp och
---      med aktivt pris, adapter och verktyg. Okänd källa ger stopp innan något ändras.
+--      funktioner som ersätts (driftens efter 353 eller redan 363:s), de nya objekten (saknas eller är 363:s, också
+--      spärrens trigger), skriva som 353:s eller 363:s, Opus först i topp och med aktivt pris, adapter och verktyg.
+--      Okänd källa ger stopp innan något ändras.
 --   2. Inställningen kritisk.kr_per_dygn: standard 15 kr, 0-100 (0 stänger av).
 --   3. zeus_routing: anthropic/claude-opus-5-5 i skriva på plats 3 (efter sonnet och mistral); deepseek, mimo och luna ett
 --      steg ned. Inte sist: 225:s, 241:s, 244:s, 336:s och 353:s självtester kräver luna sist och mimo direkt före luna
@@ -26,37 +27,46 @@
 --      anthropic-vägar först i 335:s fixtur delar leverantörens stängda kort). Växelns rankning läser inte ordningen;
 --      335:s startväg använder den bara efter "aldrig provad först".
 --   4. zeus_kritisk_kvar(text) (ny, security definer, bara service_role): dygnets tak, använt (summan av kostnad_sek för
---      arbetsytans rader i zeus_vaxel_log med kritisk = true de senaste 24 timmarna, utom hoppade; reserverade räknas
---      med sitt värsta fall), kvar och tillat. Ingen ny kolumn: Växeln skriver redan kritisk på varje rad (033, index.ts).
+--      arbetsytans Opus-rader i skriva sedan Stockholmsdygnets början, kritiska eller inte, utom hoppade; reserverade
+--      räknas med sitt värsta fall), bundet (pågående utredningar låsta till Opus: utredningens tak minus det den redan
+--      har använt), kvar och tillat. En saknad, oläslig eller ogiltig inställning ger taket 0, aldrig ett fel. Ingen ny
+--      kolumn. (B1, M1 och L1 i granskningen av ddb1b380.)
+--   4b. Spärren vid Växelns reservation (M4): triggern zeus_vaxel_zzz_kritisk_tak_363 nekar med budget_spärr en
+--      toppreservation för Opus i skriva som går över taket (använt + bundet + anropets värsta fall), så att Växeln
+--      hoppar över Opus (budgetSkip) och tar nästa kandidat. Utredningarnas egna anrop, modellås och vanliga skriva-vägar
+--      nekas inte: Växeln gör ett nej för en väg som inte är topp till ett fel för hela anropet (index.ts), och Växelns
+--      kod ändras inte. Vanlig Opus i skriva räknas i stället mot taket.
 --   5. Målen: zeus_byggplan_planeringsmal (327) får [KLASS:skriva] [KRITISK], zeus_byggdel_omplaneringsmal (250) och
 --      zeus_utredning_mal (340) får [KRITISK], direkt efter huvudet. Varje läsare av huvudet (prefix, regex, molnets
 --      utredningsunderlag) är oförändrad. Riktningen (zeus_riktning_korrigera, 210) bygger sitt mål av planeringsmålet
 --      och blir kritisk utan ändring (Tobias: avsett).
 --   6. zeus_utredning_valj_modell (353): samma kandidater och ordning, med ett försteg. Opus går först när den är en
---      kandidat (färskt skriva-kvitto, anropbar, senaste anropet inte fallerat), inte är inblandad, och utredningens
---      prognos (zeus_modell_prognos_sek) ryms i utredning.tak_sek och i det som återstår av dygnets kritiska tak.
---      Annars 353:s val oförändrat. Händelsen modellval får 'kritisk': '363', kritisk_kvar_sek och utredning_tak_sek.
+--      kandidat (färskt skriva-kvitto, anropbar, senaste anropet inte fallerat), inte är inblandad, utredningens
+--      prognos (zeus_modell_prognos_sek) ryms i utredning.tak_sek och hela utredning.tak_sek ryms i det som återstår av
+--      dygnets tak (B1). Valet tar det gemensamma budgetlåset (146), så att två val i samma svep eller i två samtidiga
+--      svep inte båda blir Opus när bara en ryms. Annars 353:s val oförändrat. Händelsen modellval får 'kritisk': '363',
+--      kritisk_kvar_sek och utredning_tak_sek. Med standardvärdena (15 kr och 20 kr) väljs Opus inte för utredningar.
 --   7. Följdändringar som annars blir röda (bara de hårdkodade källorna): zeus_byggplan_kalla_327 och
 --      zeus_selftest_byggplan_repo_327 godtar 363:s planeringsmål, zeus_selftest_kallrepo_import_330 godtar 363:s
 --      källkontroll, zeus_selftest_utredning_markering_340 väntar [KRITISK] i huvudet, och zeus_selftest_kontrollprov_335
 --      (353:s version) godtar 363:s val. 333:s listor står kvar ordagrant (333:s självtest söker dem).
---   8. Nytt självtest zeus_selftest_kritisk_planering_363 (11 delar; skriver bara i block som rullas tillbaka).
+--   8. Nytt självtest zeus_selftest_kritisk_planering_363 (14 delar; skriver bara i block som rullas tillbaka).
 --
 -- Arbetaren (worker_v1_2.py, samma commit): ett mål som börjar med byggplanens, omplaneringens eller utredningens huvud
 -- och innehåller [KRITISK] är kritiskt. Före varje anrop läses zeus_kritisk_kvar; kritisk: true skickas bara när tillat är
 -- sant, och ett fel eller oläsligt svar ger ett vanligt anrop (aldrig dyrare). Molnets planering går genom samma arbetare
 -- (cloud_runtime.py); molnets byggare (cloud/projektbygge.py) är utförande och ändras inte. Växelns kod ändras inte.
 --
--- Kostnad i värsta fall per dygn (dagens priser; Opus 44/220 kr per Mtok, skriva max_tokens 16 000):
---   - Kritiska anrop: taket gäller före varje anrop, så högst 15 kr plus de anrop som redan pågår när taket nås (ett per
---     samtidig arbetare; ett Opus-anrop i skriva kostar i värsta fall cirka 3,5 kr ut plus inmatningen, med 50 000 tokens
---     in cirka 5,7 kr). Inställningens högsta värde 100 kr. Det gemensamma månadstaket (budget.manadstak_totalt_sek) är
---     den hårda spärren i databasen.
+-- Kostnad i värsta fall per dygn för Opus i skriva (dagens priser; Opus 44/220 kr per Mtok, skriva max_tokens 16 000):
+--   - Toppvägar (kritiska anrop och upptrappning) och utredningar låsta till Opus: tillsammans högst kritisk.kr_per_dygn
+--     (15 kr; inställningens högsta värde 100 kr), räknat med reservationernas värsta fall under budgetlåset.
+--   - Vanlig Opus i skriva (reserv när billigare modeller saknar kvitto, M1): räknas mot taket men har inget eget tak;
+--     det gemensamma månadstaket (budget.manadstak_totalt_sek) är den hårda spärren. Att neka den kräver en
+--     Växeln-ändring (budgetSkip också för 363:s tak).
 --   - 335:s startväg: oförändrat tak 1,00 kr per arbetsyta och dygn; Opus tar 0,792 kr av det när den provas.
---   - Utredningar: varje utredning har som förut sitt tak utredning.tak_sek (20 kr).
 --
--- Kräver: 353 (i drift), 210, 250, 279, 327, 333, 335, 338 och 340.
--- Självtest: zeus_selftest_kritisk_planering_363 (11/11), zeus_selftest_byggplan_repo_327, zeus_selftest_kallrepo_import_330,
+-- Kräver: 353 (i drift), 146, 210, 250, 261, 279, 327, 333, 335, 338 och 340.
+-- Självtest: zeus_selftest_kritisk_planering_363 (14/14), zeus_selftest_byggplan_repo_327, zeus_selftest_kallrepo_import_330,
 -- zeus_selftest_utredning_markering_340, zeus_selftest_kontrollprov_335 och zeus_selftest_routning_skriva_353 (8/8).
 -- Prov: tests/db/kritisk_planering_363.sh (i tests/db/selftest.sh), tests/test_migration_363.py och
 -- tests/test_kritisk_planering_363.py.
@@ -71,7 +81,9 @@ begin
      or to_regclass('public.zeus_installningar') is null or to_regprocedure('public.zeus_modell_prognos_sek(text,text,text)') is null
      or to_regprocedure('public.zeus_kvitto_startvag_kandidater_335(text)') is null
      or to_regprocedure('public.zeus_selftest_routning_skriva_353()') is null
-     or to_regprocedure('public.zeus_riktning_korrigera(uuid,text)') is null then
+     or to_regprocedure('public.zeus_riktning_korrigera(uuid,text)') is null
+     or to_regprocedure('public.zeus_budget_globalt_lasa()') is null or to_regclass('public.zeus_utredning') is null
+     or to_regclass('public.zeus_model_locks') is null then
     raise exception 'zeus_spärr: 363 kräver 210, 250, 279, 327, 333, 335, 338, 340 och 353; ingenting ändrat';
   end if;
   -- md5(pg_get_functiondef) är driftens efter 353 eller redan 363:s; ägare postgres, driftens ACL, search_path=public,
@@ -80,12 +92,12 @@ begin
       ('public.zeus_byggplan_planeringsmal(uuid)', array['7d58d41e5f233302ccb7b3a6e96cdef2', 'c6cdb782b7b3cb1fb257071a4a6baeed'], true, 's', '{postgres=X/postgres,service_role=X/postgres}'),
       ('public.zeus_byggdel_omplaneringsmal(uuid)', array['64cff4a4e6d8a8e122af5372e1476765', '66d9e416aeffb3d9370e845ea5a758dd'], true, 's', '{postgres=X/postgres}'),
       ('public.zeus_utredning_mal(zeus_arende,integer,integer)', array['b24725c284e773c21b70aae38fe04db3', '748baafb8ea642d2a008f256e86d9b3b'], false, 's', '{postgres=X/postgres}'),
-      ('public.zeus_utredning_valj_modell(jsonb)', array['40edda47aa8c62bde1ebf27d6b9f80d1', '9b311d544beb6b4fb75e1325baa489aa'], true, 'v', '{postgres=X/postgres}'),
+      ('public.zeus_utredning_valj_modell(jsonb)', array['40edda47aa8c62bde1ebf27d6b9f80d1', '62c31541764604e236ce0aeefece3443'], true, 'v', '{postgres=X/postgres}'),
       ('public.zeus_byggplan_kalla_327(jsonb)', array['1f23e78aa56b73a3451fa2b8bef48c35', '293098611e9dcbee8b59138dc074cb4c'], false, 's', '{postgres=X/postgres}'),
       ('public.zeus_selftest_byggplan_repo_327()', array['66f3229e3e5dad575803c970a32ad208', '460d0528e408f8035ca11a79e97c56d9'], false, 'v', '{postgres=X/postgres}'),
       ('public.zeus_selftest_kallrepo_import_330()', array['1834889a395aa0e3b6bd01e4c96f9983', 'a0e7c42dc732af613e8e132200460e73'], false, 'v', '{postgres=X/postgres}'),
       ('public.zeus_selftest_utredning_markering_340()', array['b48c5d01cbe761279658598699e8af09', '90be1717b4c4b778ddc99cdbfea26071'], false, 'v', '{postgres=X/postgres}'),
-      ('public.zeus_selftest_kontrollprov_335()', array['f2360777e7e864c24a3df4f3a4d88d5c', '084377af88a4ba400708b5760193e77c'], true, 'v', '{postgres=X/postgres}')
+      ('public.zeus_selftest_kontrollprov_335()', array['f2360777e7e864c24a3df4f3a4d88d5c', 'e9908ab4f8861659a9cf0c2a43b31379'], true, 'v', '{postgres=X/postgres}')
     ) as v(signatur, md5er, definer, vol, acl)
   loop
     if not exists (select 1 from pg_proc p
@@ -100,15 +112,26 @@ begin
   -- De nya objekten saknas eller är redan 363:s.
   if to_regprocedure('public.zeus_kritisk_kvar(text)') is not null
      and not exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.zeus_kritisk_kvar(text)')
-                       and md5(pg_get_functiondef(p.oid)) = '8f9f61408726e3ccae9d7a2ba1d45535'
+                       and md5(pg_get_functiondef(p.oid)) = 'afed3db6e1f4baa2e2fc42c11a5d7b93'
                        and p.proacl::text = '{postgres=X/postgres,service_role=X/postgres}') then
     raise exception 'zeus_spärr: 363: public.zeus_kritisk_kvar(text) finns med en okänd definition eller behörighet; ingenting ändrat';
   end if;
   if to_regprocedure('public.zeus_selftest_kritisk_planering_363()') is not null
      and not exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.zeus_selftest_kritisk_planering_363()')
-                       and md5(pg_get_functiondef(p.oid)) = '4ee8c2e6ad49c6f34deea8ae645033c6'
+                       and md5(pg_get_functiondef(p.oid)) = 'de216a44aba3b34b705c6cad4cd6f4e0'
                        and p.proacl::text = '{postgres=X/postgres}') then
     raise exception 'zeus_spärr: 363: public.zeus_selftest_kritisk_planering_363() finns med en okänd definition eller behörighet; ingenting ändrat';
+  end if;
+  if to_regprocedure('public.zeus_vaxel_kritisk_tak_guard_363()') is not null
+     and not exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.zeus_vaxel_kritisk_tak_guard_363()')
+                       and md5(pg_get_functiondef(p.oid)) = 'e0579fdb5c02d3797d75046f423d4f59'
+                       and p.proacl::text = '{postgres=X/postgres}') then
+    raise exception 'zeus_spärr: 363: public.zeus_vaxel_kritisk_tak_guard_363() finns med en okänd definition eller behörighet; ingenting ändrat';
+  end if;
+  if exists (select 1 from pg_trigger t where t.tgrelid = 'public.zeus_vaxel_log'::regclass and not t.tgisinternal
+               and t.tgname = 'zeus_vaxel_zzz_kritisk_tak_363'
+               and t.tgfoid is distinct from to_regprocedure('public.zeus_vaxel_kritisk_tak_guard_363()')) then
+    raise exception 'zeus_spärr: 363: triggern zeus_vaxel_zzz_kritisk_tak_363 finns med en annan funktion; ingenting ändrat';
   end if;
   if exists (select 1 from zeus_installningar where nyckel = 'kritisk.kr_per_dygn'
                and (standard <> '15'::jsonb or typ <> 'heltal' or min <> 0 or max <> 100)) then
@@ -135,7 +158,7 @@ end $kalla363$;
 -- ================================================================ 2. inställningen
 insert into zeus_installningar (nyckel, varde, standard, typ, min, max, monster, enhet, beskrivning) values
   ('kritisk.kr_per_dygn', '15', '15', 'heltal', 0, 100, null, 'kr',
-   'Kritisk planering (363): högst så många kronor per arbetsyta och rullande dygn för anrop märkta kritiska (planering, omplanering och utredningar; Växeln går då till toppmodellerna först). Räknas ur zeus_vaxel_log (kritisk = true). När taket är nått skickar arbetaren inte kritisk, och utredningarna väljer inte Opus. 0 stänger av.')
+   'Kritisk planering (363): högst så många kronor per arbetsyta och Stockholmsdygn för Opus i klassen skriva, kritisk eller inte (planering, omplanering och utredningar märks kritiska; Växeln går då till toppmodellerna först), räknat ur zeus_vaxel_log, plus det pågående utredningar låsta till Opus kan använda. När taket är nått skickar arbetaren inte kritisk, utredningarna väljer inte Opus och en toppreservation för Opus nekas (Växeln tar nästa modell). 0 stänger av; en oläslig inställning ger 0.')
 on conflict (nyckel) do nothing;
 
 -- ================================================================ 3. Opus i skriva, plats 3 (efter sonnet och mistral)
@@ -151,26 +174,97 @@ begin
   end if;
 end $routning363$;
 
--- ================================================================ 4. dygnets kritiska tak (ny)
+-- ================================================================ 4. dygnets tak för Opus i skriva (ny)
+-- B1/M1 (granskningen av ddb1b380): taket gäller all Opus-kostnad i skriva under Stockholmsdygnet, kritisk eller inte,
+-- och det som pågående utredningar låsta till Opus kan komma att använda (utredningens tak minus det den redan har
+-- använt) räknas som bundet. L1: en oläslig eller ogiltig inställning ger taket 0 (kvar 0), aldrig ett fel.
 create or replace function zeus_kritisk_kvar(p_workspace text default 'zeus')
-returns jsonb language sql stable security definer set search_path = public as $$
-  -- 363: dygnets tak för kritiska anrop (kritisk.kr_per_dygn, 0-100 kr) och vad som redan använts: summan av
-  -- kostnad_sek för arbetsytans rader i zeus_vaxel_log med kritisk = true de senaste 24 timmarna (reserverade räknas med
-  -- sitt värsta fall, hoppade räknas inte). Okänd arbetsyta eller oläslig inställning: tillat false.
-  with t as (
-    select least(greatest(coalesce((zeus_installning('kritisk.kr_per_dygn') #>> '{}')::numeric, 15), 0), 100) as tak
-  ), a as (
-    select w.id, coalesce((select sum(l.kostnad_sek) from zeus_vaxel_log l
-                            where l.workspace_id = w.id and l.kritisk and l.status <> 'hoppad'
-                              and l.created_at > now() - interval '24 hours'), 0) as anvant
-      from zeus_workspaces w where w.slug = p_workspace
-  )
-  select jsonb_build_object('tak', t.tak, 'anvant', a.anvant, 'kvar', greatest(t.tak - coalesce(a.anvant, t.tak), 0),
-                            'tillat', a.id is not null and a.anvant < t.tak)
-    from t left join a on true
-$$;
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  v_tak numeric;
+  v_ws uuid;
+  v_fran timestamptz := date_trunc('day', now() at time zone 'Europe/Stockholm') at time zone 'Europe/Stockholm';
+  v_anvant numeric := 0;
+  v_bundet numeric := 0;
+begin
+  -- 363: dygnets tak (kritisk.kr_per_dygn, 0-100 kr). Saknad, oläslig eller ogiltig inställning (inte ett tal i 0-100):
+  -- taket 0.
+  begin
+    v_tak := (zeus_installning('kritisk.kr_per_dygn') #>> '{}')::numeric;
+    if v_tak is null or not (v_tak >= 0 and v_tak <= 100) then
+      v_tak := 0;
+    end if;
+  exception when others then
+    v_tak := 0;
+  end;
+  select w.id into v_ws from zeus_workspaces w where w.slug = p_workspace;
+  if v_ws is not null then
+    -- Använt: arbetsytans Opus-rader i skriva sedan Stockholmsdygnets början, kritiska eller inte (reserverade med sitt
+    -- värsta fall; hoppade räknas inte).
+    select coalesce(sum(l.kostnad_sek), 0) into v_anvant from zeus_vaxel_log l
+     where l.workspace_id = v_ws and l.klass = 'skriva' and l.provider = 'anthropic' and l.model = 'claude-opus-5-5'
+       and l.status in ('reserverad', 'klar', 'fel', 'osaker') and l.created_at >= v_fran;
+    -- Bundet: pågående utredningar låsta till Opus i arbetsytan, utredningens tak minus det den redan har använt (261:s
+    -- räkning i zeus_vaxel_zz_utredning_guard).
+    select coalesce(sum(greatest(u.tak_sek - coalesce((select sum(x.kostnad_sek) from zeus_vaxel_log x
+                                                         where x.task_id = u.task_id
+                                                           and x.status in ('reserverad', 'klar', 'fel', 'osaker')), 0), 0)), 0)
+      into v_bundet
+      from zeus_utredning u left join agent_tasks t on t.id = u.task_id
+     where u.status = 'pagar' and u.leverantor = 'anthropic' and u.modell = 'claude-opus-5-5'
+       and (t.workspace_id = v_ws or (u.task_id is null and p_workspace = 'zeus'));
+  end if;
+  return jsonb_build_object('tak', v_tak, 'anvant', v_anvant, 'bundet', v_bundet,
+                            'kvar', case when v_ws is null then 0 else greatest(v_tak - v_anvant - v_bundet, 0) end,
+                            'tillat', v_ws is not null and v_anvant + v_bundet < v_tak, 'dygn_fran', v_fran);
+end $$;
 revoke all on function zeus_kritisk_kvar(text) from public, anon, authenticated, service_role;
 grant execute on function zeus_kritisk_kvar(text) to service_role;
+
+-- ================================================================ 4b. spärren vid Växelns reservation (M4)
+-- En reservation för Opus i skriva som går över dygnets tak nekas med budget_spärr, men bara när Opus är Växelns
+-- toppväg (raden har topp, och inget lås gäller: ingen pågående utredning för uppdraget och inget modellås för
+-- arbetsytan och klassen). Då hoppar Växeln över Opus och går vidare till nästa kandidat (budgetSkip i core.ts gäller
+-- bara toppvägar), så arbetet stoppas aldrig. En vanlig skriva-väg (topp saknas) nekas inte här: Växeln gör ett nej
+-- där till ett fel för hela anropet (index.ts, reservationens catch), och den kostnaden räknas i stället mot taket och
+-- stänger kritisk, utredningarnas Opus och toppvägen. Utredningar har redan sitt tak bundet i zeus_kritisk_kvar.
+-- Triggern går efter zeus_vaxel_z_modelbudget_guard (som tar det gemensamma budgetlåset) och före
+-- zeus_vaxel_zzz_rokprov_tak (343 och 355 kräver att den går sist); summan läses alltså under låset.
+create or replace function zeus_vaxel_kritisk_tak_guard_363()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v jsonb;
+  v_slug text;
+begin
+  if new.status is distinct from 'reserverad' or new.klass is distinct from 'skriva' or new.provider is distinct from 'anthropic'
+     or new.model is distinct from 'claude-opus-5-5' or new.topp is not true then
+    return new;
+  end if;
+  if new.task_id is not null and exists (select 1 from zeus_utredning u where u.task_id = new.task_id and u.status = 'pagar') then
+    return new;
+  end if;
+  if exists (select 1 from zeus_model_locks k where k.workspace_id = new.workspace_id and k.giltig_till > now()
+               and (k.klass = new.klass or k.klass is null)) then
+    return new;
+  end if;
+  perform zeus_budget_globalt_lasa();  -- redan taget av zeus_vaxel_z_modelbudget_guard; samma lås som utredningarnas val
+  begin
+    select w.slug into v_slug from zeus_workspaces w where w.id = new.workspace_id;
+    v := zeus_kritisk_kvar(v_slug);
+  exception when others then
+    v := null;
+  end;
+  if v is null or coalesce((v ->> 'anvant')::numeric, 0) + coalesce((v ->> 'bundet')::numeric, 0)
+                  + coalesce(new.kostnad_sek, 0) > coalesce((v ->> 'tak')::numeric, 0) then
+    raise exception 'budget_spärr: Opus i skriva har dygnets tak % kr (kritisk.kr_per_dygn, 363); använt % kr, bundet % kr, anropet upp till % kr',
+      coalesce(v ->> 'tak', '?'), coalesce(v ->> 'anvant', '?'), coalesce(v ->> 'bundet', '?'), round(coalesce(new.kostnad_sek, 0), 4);
+  end if;
+  return new;
+end $$;
+revoke all on function zeus_vaxel_kritisk_tak_guard_363() from public, anon, authenticated, service_role;
+drop trigger if exists zeus_vaxel_zzz_kritisk_tak_363 on zeus_vaxel_log;
+create trigger zeus_vaxel_zzz_kritisk_tak_363 before insert on zeus_vaxel_log
+  for each row execute function zeus_vaxel_kritisk_tak_guard_363();
 
 -- ================================================================ 5. målen
 -- Ägare, ACL, security och search_path bevaras av create or replace (efterkontrollen prövar dem).
@@ -336,10 +430,19 @@ declare
   v_lev text[]:=array(select jsonb_array_elements_text(coalesce(p_inblandade->'leverantorer','[]'::jsonb)));
   v_mod text[]:=array(select jsonb_array_elements_text(coalesce(p_inblandade->'modeller','[]'::jsonb)));
   candidates jsonb; chosen jsonb;
-  -- 363: utredningens tak (261:s gränser) och det som återstår av dygnets kritiska tak (zeus_kritisk_kvar).
+  -- 363: utredningens tak (261:s gränser) och det som återstår av dygnets tak för Opus i skriva (zeus_kritisk_kvar).
   v_utr_tak numeric:=least(greatest(coalesce((zeus_installning('utredning.tak_sek')#>>'{}')::numeric,20),1),500);
-  v_kvar numeric:=coalesce((zeus_kritisk_kvar('zeus')->>'kvar')::numeric,0);
+  v_kvar numeric;
 begin
+  -- 363 (B1): ett val i taget, under det gemensamma budgetlåset (146, samma lås som Växelns reservationer tar). Låset
+  -- hålls till transaktionens slut, så att nästa val (i samma svep eller ett annat) och nästa reservation ser en startad
+  -- utredning, vars hela tak zeus_kritisk_kvar räknar som bundet. Ett fel ger kvar 0 (L1), aldrig ett fel.
+  perform zeus_budget_globalt_lasa();
+  begin
+    v_kvar:=coalesce((zeus_kritisk_kvar('zeus')->>'kvar')::numeric,0);
+  exception when others then
+    v_kvar:=0;
+  end;
   -- 353: samma kandidater som 279 (279:s rankning, färskt skriva-kvitto i zeus under gällande nyckel, 266:s
   -- anropbarhet, ingen inblandad modell), utom en modell vars senaste skriva-anrop i zeus under gällande nyckel föll
   -- utan ett klart anrop efter (Växelns unacknowledged_recent_failure; ett fel före transporten räknas inte). Ett lås
@@ -385,11 +488,12 @@ begin
         f.expected_cost_sek<=3*first_value(f.expected_cost_sek) over w
           and f.acceptance_probability>=first_value(f.acceptance_probability) over w as fordelning,
         -- 363 (Tobias 2026-11-25): planering och beslut går till den starkaste modellen. Opus går först när den är
-        -- en kandidat (samma kvitto-, anropbarhets- och felkrav som alla), inte är inblandad och utredningens prognos
+        -- en kandidat (samma kvitto-, anropbarhets- och felkrav som alla), inte är inblandad, utredningens prognos
         -- (zeus_modell_prognos_sek, samma som rankningen; utan division med godkännandegraden, eftersom taken gäller
-        -- utgiften) ryms i utredningens tak och i det som återstår av dygnets kritiska tak. Annars 353:s ordning.
+        -- utgiften) ryms i utredningens tak och hela utredningens tak ryms i det som återstår av dygnets tak (B1: en
+        -- utredning låst till Opus kan använda hela sitt tak). Annars 353:s ordning.
         f.provider='anthropic' and f.model='claude-opus-5-5' and not f.relaxed
-          and coalesce(zeus_modell_prognos_sek(f.provider,f.model,'skriva')<=least(v_utr_tak,v_kvar),false) as kritisk_forst
+          and coalesce(zeus_modell_prognos_sek(f.provider,f.model,'skriva')<=v_utr_tak and v_utr_tak<=v_kvar,false) as kritisk_forst
       from f
     window w as (partition by f.relaxed order by f.expected_cost_sek,f.active,f.avgorare)
   )
@@ -1220,7 +1324,7 @@ begin
     m[1] := 'zeus_utredning_starta saknar 284:s tillägg, spärren för ägarens ärenden, grenen 335 eller ägarfrågan';
   elsif md5((select prosrc from pg_proc where oid = 'zeus_utredning_valj_modell(jsonb)'::regprocedure))
           not in ('20ebcdae546f1f882ed4d678313f0d92', 'd3c0ca28ba7010196efa768c446760d8')  -- 279, 353
-          and md5((select prosrc from pg_proc where oid = 'zeus_utredning_valj_modell(jsonb)'::regprocedure)) <> 'dca75d3b9fcbe00204ff4da2fcccf091'  -- 363
+          and md5((select prosrc from pg_proc where oid = 'zeus_utredning_valj_modell(jsonb)'::regprocedure)) <> '6b422c66aae59c6b44a576b710f5f249'  -- 363
         or md5((select prosrc from pg_proc where oid = 'zeus_utredning_agarfraga_269(uuid)'::regprocedure)) <> '51e8a2693029681173a395b99f5c5754'
         or md5((select prosrc from pg_proc where oid = 'zeus_modell_ranking(text,text,boolean)'::regprocedure)) <> 'ccbb8ebb3babd2005dfef84f98cfc0fd'
         or md5((select prosrc from pg_proc where oid = 'zeus_modellanslutning_gate(uuid,text,text,uuid)'::regprocedure)) <> '565fe95f4603278dbec3bac69d1f0a15' then
@@ -1871,6 +1975,8 @@ declare
   r record;
   a zeus_arende;
   v_slug text;
+  u1 uuid;
+  u2 uuid;
   opus constant text := 'claude-opus-5-5';
   mimo constant text := 'mimo-v2.6-pro';
 begin
@@ -1891,8 +1997,17 @@ begin
     when not exists (select 1 from zeus_installningar where nyckel = 'kritisk.kr_per_dygn' and standard = '15'::jsonb
                        and typ = 'heltal' and min = 0 and max = 100 and enhet = 'kr')
       then 'inställningen kritisk.kr_per_dygn saknas eller har fel standard eller intervall'
+    when to_regprocedure('public.zeus_vaxel_kritisk_tak_guard_363()') is null
+         or (select p.proacl::text <> '{postgres=X/postgres}' or not p.prosecdef or pg_get_userbyid(p.proowner) <> 'postgres'
+                    or p.proconfig is distinct from array['search_path=public']
+               from pg_proc p where p.oid = 'zeus_vaxel_kritisk_tak_guard_363()'::regprocedure)
+      then 'spärrens funktion saknas eller har fel ägare, ACL, security eller search_path'
+    when (select count(*) from pg_trigger t where t.tgrelid = 'zeus_vaxel_log'::regclass and not t.tgisinternal
+            and t.tgname = 'zeus_vaxel_zzz_kritisk_tak_363' and t.tgenabled = 'O' and t.tgtype = 7
+            and t.tgfoid = 'zeus_vaxel_kritisk_tak_guard_363()'::regprocedure) <> 1
+      then 'spärrens trigger på zeus_vaxel_log saknas eller är avstängd'
     else null end;
-  test := '1. zeus_kritisk_kvar bara för service_role, självtestet stängt, kritisk.kr_per_dygn standard 15 (0-100 kr)';
+  test := '1. zeus_kritisk_kvar bara för service_role, självtestet stängt, kritisk.kr_per_dygn standard 15 (0-100 kr), spärrens trigger på';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
   -- 2. Routningen: Opus står i skriva exakt en gång, efter sonnet och mistral och före deepseek, mimo och luna (som 225,
@@ -1951,10 +2066,11 @@ begin
   test := '3. målen: byggplanen [KLASS:skriva] [KRITISK], omplaneringen och utredningen [KRITISK] direkt efter huvudet; riktningen ärver';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
-  -- 4. Dygnets tak: zeus_kritisk_kvar summerar arbetsytans kritiska rader de senaste 24 timmarna (klar 4 kr och
-  --    reserverad 2 kr räknas; hoppad, ej kritisk och en annan arbetsyta räknas inte; fönstret är 24 timmar i källan,
-  --    eftersom loggens created_at sätts av databasen). Taket 15: 6 använt, 9 kvar, tillåtet; taket 6: 0 kvar, inte
-  --    tillåtet; taket 0: inte tillåtet; okänd arbetsyta: inte tillåtet.
+  -- 4. Dygnets tak: zeus_kritisk_kvar summerar arbetsytans Opus-rader i skriva sedan Stockholmsdygnets början, kritiska
+  --    eller inte (M1): kritisk klar 4 kr, kritisk reserverad 2 kr och vanlig klar 5 kr räknas; hoppad, sonnet i skriva och
+  --    en annan arbetsyta räknas inte (dygnets gräns prövas i källan, eftersom loggens created_at sätts av databasen).
+  --    Taket 15: 11 använt, 4 kvar, tillåtet; taket 6: 0 kvar, inte tillåtet; taket 0: inte tillåtet; okänd arbetsyta:
+  --    inte tillåtet och 0 kvar.
   msg := null;
   begin
     select version, sha256 into gv from zeus_styrkontrakt_aktiv();
@@ -1967,26 +2083,30 @@ begin
     returning id into wz;
     perform set_config('zeus.moln_dispatch_av', '1', true);
     perform set_config('zeus.modellbudget_prov', '1', true);
-    for r in select * from (values (w, true, 'klar', 4.0, 0), (w, true, 'reserverad', 2.0, 0), (w, true, 'hoppad', 0.0, 0),
-                                   (w, false, 'klar', 50.0, 0), (wz, true, 'klar', 40.0, 0))
-                          f(ws, krit, st, kr, h) loop
+    for r in select * from (values (w, true, 'klar', 4.0, opus), (w, true, 'reserverad', 2.0, opus), (w, true, 'hoppad', 0.0, opus),
+                                   (w, false, 'klar', 5.0, opus), (w, false, 'klar', 50.0, 'claude-sonnet-5-5'),
+                                   (wz, true, 'klar', 40.0, opus))
+                          f(ws, krit, st, kr, m) loop
       insert into zeus_vaxel_log (workspace_id, klass, provider, model, kritisk, status, kostnad_sek, idempotency_key, exekverare,
-                                  styrkontrakt_version, styrkontrakt_sha256, fel, created_at)
-      values (r.ws, 'skriva', 'anthropic', opus, r.krit, case when r.st = 'hoppad' then 'hoppad' else 'reserverad' end,
+                                  styrkontrakt_version, styrkontrakt_sha256, fel)
+      values (r.ws, 'skriva', 'anthropic', r.m, r.krit, case when r.st = 'hoppad' then 'hoppad' else 'reserverad' end,
               case when r.st = 'hoppad' then 0 else r.kr end, gen_random_uuid()::text, 'selftest363', gv.version, gv.sha256,
-              case when r.st = 'hoppad' then 'självtest 363' end, now() - make_interval(hours => r.h))
+              case when r.st = 'hoppad' then 'självtest 363' end)
       returning id into l;
       if r.st = 'klar' then
         update zeus_vaxel_log set status = 'klar', kostnad_sek = r.kr, tokens_in = 10, tokens_out = 10 where id = l;
       end if;
     end loop;
     perform set_config('zeus.modellbudget_prov', '', true);
-    if position('l.created_at > now() - interval ''24 hours''' in pg_get_functiondef('zeus_kritisk_kvar(text)'::regprocedure)) = 0 then
-      msg := 'fönstret är inte 24 timmar';
+    if position('date_trunc(''day'', now() at time zone ''Europe/Stockholm'') at time zone ''Europe/Stockholm'''
+                in pg_get_functiondef('zeus_kritisk_kvar(text)'::regprocedure)) = 0
+       or position('l.created_at >= v_fran' in pg_get_functiondef('zeus_kritisk_kvar(text)'::regprocedure)) = 0 then
+      msg := 'dygnet är inte Stockholmsdygnet';
     end if;
     update zeus_installningar set varde = '15' where nyckel = 'kritisk.kr_per_dygn';
     v := zeus_kritisk_kvar(v_slug);
-    if (v ->> 'tak')::numeric <> 15 or (v ->> 'anvant')::numeric <> 6 or (v ->> 'kvar')::numeric <> 9 or (v ->> 'tillat')::boolean is not true then
+    if (v ->> 'tak')::numeric <> 15 or (v ->> 'anvant')::numeric <> 11 or (v ->> 'bundet')::numeric <> 0
+       or (v ->> 'kvar')::numeric <> 4 or (v ->> 'tillat')::boolean is not true then
       msg := coalesce(msg || '; ', '') || 'taket 15: ' || v::text;
     end if;
     update zeus_installningar set varde = '6' where nyckel = 'kritisk.kr_per_dygn';
@@ -1994,25 +2114,40 @@ begin
     if (v ->> 'kvar')::numeric <> 0 or (v ->> 'tillat')::boolean is not false then
       msg := coalesce(msg || '; ', '') || 'taket 6: ' || v::text;
     end if;
-    update zeus_installningar set varde = '0' where nyckel = 'kritisk.kr_per_dygn';
+    update zeus_installningar set varde = '15' where nyckel = 'kritisk.kr_per_dygn';
     v := zeus_kritisk_kvar(v_slug || '-c');
-    if (v ->> 'tillat')::boolean is not false or (zeus_kritisk_kvar(v_slug) ->> 'tillat')::boolean is not false then
-      msg := coalesce(msg || '; ', '') || 'taket 0 eller okänd arbetsyta tillåter: ' || v::text;
+    if (v ->> 'tillat')::boolean is not false or (v ->> 'kvar')::numeric <> 0 then
+      msg := coalesce(msg || '; ', '') || 'okänd arbetsyta: ' || v::text;
+    end if;
+    update zeus_installningar set varde = '0' where nyckel = 'kritisk.kr_per_dygn';
+    if (zeus_kritisk_kvar(v_slug) ->> 'tillat')::boolean is not false then
+      msg := coalesce(msg || '; ', '') || 'taket 0 tillåter: ' || zeus_kritisk_kvar(v_slug)::text;
     end if;
     raise exception 'zeus_selftest_rollback';
   exception when others then
     if sqlerrm <> 'zeus_selftest_rollback' then msg := coalesce(msg || '; ', '') || sqlerrm; end if;
   end;
-  test := '4. zeus_kritisk_kvar: arbetsytans kritiska rader senaste dygnet (inte hoppade, ej kritiska eller andra arbetsytor); taket 15, 6 och 0';
+  test := '4. zeus_kritisk_kvar: arbetsytans Opus i skriva under Stockholmsdygnet, kritisk eller inte (inte hoppade, andra modeller eller arbetsytor); taket 15, 6 och 0';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
-  -- 5-9. Utredningarnas val i arbetsytan zeus med provets skrivvägar sonnet, mistral, Opus och deepseek, nya nycklar
-  --    (epok nu), driftens kort undan och ett klart skriva-kvitto för var och en (353:s fixtur; i del 9 inget för Opus).
-  --    Allt rullas tillbaka.
-  --    5: Opus väljs (kvitto, utredningens tak 20 kr och dygnets tak 15 kr rymmer prognosen); händelsen bär 'kritisk' '363'.
-  --    6-9: med anthropic inblandad, med utredningens tak under Opus prognos, med dygnets tak förbrukat (ett kritiskt anrop
-  --       för 15 kr) och utan Opus-kvitto väljs inte Opus; i 7-9 är valet 353:s (deepseek eller mistral).
-  for del in 5..9 loop
+  -- 5-12. Utredningarnas val och spärren i arbetsytan zeus med provets skrivvägar sonnet, mistral, Opus och deepseek, nya
+  --    nycklar (epok nu), driftens kort undan och ett klart skriva-kvitto för var och en (353:s fixtur; i del 9 inget för
+  --    Opus). Dygnets tak 40 kr och utredningens tak 20 kr om inget annat sägs. Allt rullas tillbaka.
+  --    5: Opus väljs (kvitto, prognosen ryms i utredningens tak och hela utredningens tak i dygnets); händelsen bär
+  --       'kritisk' '363'.
+  --    6-9: med anthropic inblandad, med utredningens tak under Opus prognos, med dygnets tak delvis förbrukat av vanlig
+  --       Opus i skriva (25 kr, ej kritisk: 15 kvar, prognosen ryms men inte utredningens tak) och utan Opus-kvitto väljs
+  --       inte Opus; i 7-9 är valet 353:s (deepseek eller mistral).
+  --    10 (B1): två starter i samma transaktion med dygnets tak 30: den första blir Opus och den andra inte; den startade
+  --       utredningen binder hela sitt tak (bundet 20), och det den använder (3 kr) flyttas från bundet till använt; valet
+  --       tar budgetlåset.
+  --    11 (M4): spärren vid reservationen. Med en Opus-utredning startad och dygnets tak sänkt till 10 nekas en toppreservation
+  --       för Opus i skriva med budget_spärr (Växeln hoppar då till nästa kandidat), medan utredningens egen, en vanlig
+  --       skriva-väg (topp saknas), sonnet som toppväg och Opus under ett modellås går igenom; under taket går Opus igenom
+  --       till exakt taket och nekas över det.
+  --    12 (L1): utan läsbar inställning är taket 0: zeus_kritisk_kvar ger kvar 0 utan fel, valet blir 353:s utan fel och en
+  --       toppreservation för Opus nekas.
+  for del in 5..12 loop
     msg := null;
     begin
       select version, sha256 into gv from zeus_styrkontrakt_aktiv();
@@ -2029,7 +2164,7 @@ begin
              tillatna_leverantorer = array(select distinct x from unnest(tillatna_leverantorer
                                        || array(select q.provider from zeus_routing q where q.klass = 'skriva')) x)
        where id = wz;
-      update zeus_installningar set varde = '15' where nyckel = 'kritisk.kr_per_dygn';
+      update zeus_installningar set varde = '40' where nyckel = 'kritisk.kr_per_dygn';
       update zeus_installningar set varde = '20' where nyckel = 'utredning.tak_sek';
       perform set_config('zeus.secret_fn', '1', true);
       insert into zeus_secrets (grupp_id, workspace_id, kind, label, vault_secret_id, last4, status)
@@ -2037,6 +2172,9 @@ begin
       perform set_config('zeus.secret_fn', '', true);
       perform set_config('zeus.moln_dispatch_av', '1', true);
       perform set_config('zeus.modellbudget_prov', '1', true);
+      -- Driftens egna Opus-rader i skriva i dag räknas inte i provet.
+      update zeus_vaxel_log set workspace_id = w
+       where workspace_id = wz and klass = 'skriva' and provider = 'anthropic' and model = opus;
       for r in select * from (values ('anthropic', 'claude-sonnet-5-5'), ('mistral', 'mistral-small-2603'),
                                      ('anthropic', opus), ('deepseek', 'deepseek-flash')) f(pv, m)
                  where del <> 9 or f.m <> opus loop
@@ -2052,16 +2190,20 @@ begin
       if del = 8 then
         insert into zeus_vaxel_log (workspace_id, klass, provider, model, kritisk, status, kostnad_sek, idempotency_key, exekverare,
                                     styrkontrakt_version, styrkontrakt_sha256)
-        values (wz, 'klassa', 'mistral', 'mistral-small-2603', true, 'reserverad', 15, gen_random_uuid()::text, 'selftest363',
+        values (wz, 'skriva', 'anthropic', opus, false, 'reserverad', 25, gen_random_uuid()::text, 'selftest363',
                 gv.version, gv.sha256)
         returning id into l;
-        update zeus_vaxel_log set status = 'klar', kostnad_sek = 15, tokens_in = 1, tokens_out = 1 where id = l;
+        update zeus_vaxel_log set status = 'klar', kostnad_sek = 25, tokens_in = 1, tokens_out = 1 where id = l;
       elsif del = 7 then
         update zeus_installningar set varde = floor(zeus_modell_prognos_sek('anthropic', opus, 'skriva') - 1)::text::jsonb
          where nyckel = 'utredning.tak_sek';
+      elsif del = 12 then
+        delete from zeus_installningar where nyckel = 'kritisk.kr_per_dygn';
       end if;
-      val := zeus_utredning_valj_modell(case when del = 6 then '{"leverantorer": ["anthropic"], "modeller": []}'
-                                             else '{"leverantorer": [], "modeller": []}' end::jsonb);
+      if del <= 9 or del = 12 then
+        val := zeus_utredning_valj_modell(case when del = 6 then '{"leverantorer": ["anthropic"], "modeller": []}'
+                                               else '{"leverantorer": [], "modeller": []}' end::jsonb);
+      end if;
       if del = 5 then
         if val ->> 'leverantor' is distinct from 'anthropic' or val ->> 'modell' is distinct from opus or (val ->> 'avslappad')::boolean then
           raise exception 'valet blev % (väntat Opus)', val;
@@ -2074,8 +2216,121 @@ begin
         if val is null or val ->> 'leverantor' = 'anthropic' then
           raise exception 'med anthropic inblandad blev valet %', val;
         end if;
-      elsif val is null or val ->> 'modell' = opus or val ->> 'leverantor' not in ('deepseek', 'mistral') then
+      elsif del in (7, 8, 9, 12) and (val is null or val ->> 'modell' = opus or val ->> 'leverantor' not in ('deepseek', 'mistral')) then
         raise exception 'del %: valet blev % (väntat 353:s val)', del, val;
+      end if;
+      if del = 12 then
+        v := zeus_kritisk_kvar('zeus');
+        if (v ->> 'tak')::numeric <> 0 or (v ->> 'kvar')::numeric <> 0 or (v ->> 'tillat')::boolean is not false then
+          raise exception 'utan inställning: %', v;
+        end if;
+        begin
+          insert into zeus_vaxel_log (workspace_id, klass, provider, model, kritisk, topp, status, kostnad_sek, idempotency_key,
+                                      exekverare, styrkontrakt_version, styrkontrakt_sha256)
+          values (wz, 'skriva', 'anthropic', opus, true, true, 'reserverad', 0.01, gen_random_uuid()::text, 'selftest363',
+                  gv.version, gv.sha256);
+          raise exception 'zeus_selftest_igenom';
+        exception when others then
+          if sqlerrm not like 'budget_spärr: Opus i skriva har dygnets tak%' then
+            raise exception 'utan inställning: toppreservationen för Opus gav %', sqlerrm;
+          end if;
+        end;
+        if position('exception when others then' in pg_get_functiondef('zeus_kritisk_kvar(text)'::regprocedure)) = 0
+           or position('exception when others then' in pg_get_functiondef('zeus_utredning_valj_modell(jsonb)'::regprocedure)) = 0 then
+          raise exception 'taket eller valet fångar inte ett fel i inställningen';
+        end if;
+      elsif del = 10 then
+        update zeus_installningar set varde = '30' where nyckel = 'kritisk.kr_per_dygn';
+        p := zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'selftest', 'signatur', 'selftest363:a',
+               'ansvarig', 'zeus', 'rubrik', 'Självtest 363: första ärendet', 'beskrivning', 'Fixtur för självtest 363. Rullas tillbaka.'));
+        a.id := zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'selftest', 'signatur', 'selftest363:b',
+               'ansvarig', 'zeus', 'rubrik', 'Självtest 363: andra ärendet', 'beskrivning', 'Fixtur för självtest 363. Rullas tillbaka.'));
+        perform set_config('zeus.modellbudget_prov', '', true);  -- annars är 261 avstängt (zeus_incident_261_av)
+        u1 := zeus_utredning_starta(p, 'selftest363');
+        u2 := zeus_utredning_starta(a.id, 'selftest363');
+        perform set_config('zeus.modellbudget_prov', '1', true);
+        if u1 is null or u2 is null then
+          raise exception 'starterna gav % och %', u1, u2;
+        end if;
+        if (select modell from zeus_utredning where id = u1) is distinct from opus
+           or (select modell from zeus_utredning where id = u2) = opus then
+          raise exception 'två starter i samma transaktion: % och % (väntat Opus och sedan inte Opus)',
+            (select leverantor || '/' || modell from zeus_utredning where id = u1), (select leverantor || '/' || modell from zeus_utredning where id = u2);
+        end if;
+        v := zeus_kritisk_kvar('zeus');
+        if (v ->> 'bundet')::numeric <> 20 or (v ->> 'kvar')::numeric <> greatest(30 - (v ->> 'anvant')::numeric - 20, 0) then
+          raise exception 'den startade Opus-utredningen binder inte sitt tak: %', v;
+        end if;
+        insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, kritisk, status, kostnad_sek, idempotency_key,
+                                    exekverare, styrkontrakt_version, styrkontrakt_sha256)
+        values (wz, (select task_id from zeus_utredning where id = u1), 'skriva', 'anthropic', opus, true, 'reserverad', 3,
+                gen_random_uuid()::text, 'selftest363', gv.version, gv.sha256)
+        returning id into l;
+        update zeus_vaxel_log set status = 'klar', kostnad_sek = 3, tokens_in = 1, tokens_out = 1 where id = l;
+        val := zeus_kritisk_kvar('zeus');
+        if (val ->> 'bundet')::numeric <> 17 or (val ->> 'anvant')::numeric <> (v ->> 'anvant')::numeric + 3
+           or (val ->> 'kvar')::numeric <> (v ->> 'kvar')::numeric then
+          raise exception 'det utredningen använt räknas inte rätt: % och sedan %', v, val;
+        end if;
+        if position('perform zeus_budget_globalt_lasa();' in pg_get_functiondef('zeus_utredning_valj_modell(jsonb)'::regprocedure)) = 0 then
+          raise exception 'valet tar inte budgetlåset';
+        end if;
+      elsif del = 11 then
+        p := zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'selftest', 'signatur', 'selftest363:c',
+               'ansvarig', 'zeus', 'rubrik', 'Självtest 363: spärren', 'beskrivning', 'Fixtur för självtest 363. Rullas tillbaka.'));
+        perform set_config('zeus.modellbudget_prov', '', true);
+        u1 := zeus_utredning_starta(p, 'selftest363');
+        perform set_config('zeus.modellbudget_prov', '1', true);
+        if (select modell from zeus_utredning where id = u1) is distinct from opus then
+          raise exception 'fixturen: utredningen blev inte Opus';
+        end if;
+        update zeus_installningar set varde = '10' where nyckel = 'kritisk.kr_per_dygn';
+        -- r: (fall, uppdrag, modell, topp, kronor, nekas)
+        for r in select * from (values
+            ('toppväg utan uppdrag', null::uuid, opus, true, 1.0, true),
+            ('utredningens eget anrop', (select task_id from zeus_utredning where id = u1), opus, true, 4.0, false),
+            ('vanlig skriva-väg', null::uuid, opus, false, 4.0, false),
+            ('sonnet som toppväg', null::uuid, 'claude-sonnet-5-5', true, 4.0, false),
+            ('hoppad', null::uuid, opus, true, 0.0, false)) f(fall, tid, m, tp, kr, nekas) loop
+          begin
+            insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, kritisk, topp, status, kostnad_sek,
+                                        idempotency_key, exekverare, styrkontrakt_version, styrkontrakt_sha256, fel)
+            values (wz, r.tid, 'skriva', 'anthropic', r.m, true, r.tp, case when r.fall = 'hoppad' then 'hoppad' else 'reserverad' end,
+                    r.kr, gen_random_uuid()::text, 'selftest363', gv.version, gv.sha256,
+                    case when r.fall = 'hoppad' then 'självtest 363' end);
+            if r.nekas then
+              raise exception 'spärren släppte igenom: %', r.fall;
+            end if;
+          exception when others then
+            if not r.nekas or sqlerrm not like 'budget_spärr: Opus i skriva har dygnets tak%' then
+              raise exception '%: %', r.fall, sqlerrm;
+            end if;
+          end;
+        end loop;
+        -- Under taket: Opus går igenom till exakt taket och nekas över det.
+        update zeus_installningar set varde = '100' where nyckel = 'kritisk.kr_per_dygn';
+        v := zeus_kritisk_kvar('zeus');
+        insert into zeus_vaxel_log (workspace_id, klass, provider, model, kritisk, topp, status, kostnad_sek, idempotency_key,
+                                    exekverare, styrkontrakt_version, styrkontrakt_sha256)
+        values (wz, 'skriva', 'anthropic', opus, true, true, 'reserverad', (v ->> 'kvar')::numeric, gen_random_uuid()::text,
+                'selftest363', gv.version, gv.sha256);
+        begin
+          insert into zeus_vaxel_log (workspace_id, klass, provider, model, kritisk, topp, status, kostnad_sek, idempotency_key,
+                                      exekverare, styrkontrakt_version, styrkontrakt_sha256)
+          values (wz, 'skriva', 'anthropic', opus, true, true, 'reserverad', 0.0001, gen_random_uuid()::text, 'selftest363',
+                  gv.version, gv.sha256);
+          raise exception 'spärren släppte igenom över taket';
+        exception when others then
+          if sqlerrm not like 'budget_spärr: Opus i skriva har dygnets tak%' then
+            raise exception 'över taket: %', sqlerrm;
+          end if;
+        end;
+        -- Ett modellås för arbetsytan och klassen: Opus är då ingen toppväg i Växeln, och spärren nekar inte.
+        insert into zeus_model_locks (workspace_id, klass, provider, model, orsak) values (wz, 'skriva', 'anthropic', opus, 'självtest 363');
+        insert into zeus_vaxel_log (workspace_id, klass, provider, model, kritisk, topp, status, kostnad_sek, idempotency_key,
+                                    exekverare, styrkontrakt_version, styrkontrakt_sha256)
+        values (wz, 'skriva', 'anthropic', opus, true, true, 'reserverad', 1, gen_random_uuid()::text, 'selftest363',
+                gv.version, gv.sha256);
       end if;
       perform set_config('zeus.modellbudget_prov', '', true);
       raise exception 'zeus_selftest_rollback';
@@ -2086,12 +2341,15 @@ begin
       when 5 then '5. utredningarnas val: Opus med giltigt skriva-kvitto inom utredningens och dygnets tak; händelsen bär kritisk 363'
       when 6 then '6. utredningarnas val: inte Opus när anthropic är inblandad (en annan leverantör än de inblandade, 261)'
       when 7 then '7. utredningarnas val: inte Opus när prognosen är över utredning.tak_sek; 353:s val'
-      when 8 then '8. utredningarnas val: inte Opus när dygnets kritiska tak är förbrukat; 353:s val'
-      else '9. utredningarnas val: inte Opus utan giltigt skriva-kvitto; 353:s val' end;
+      when 8 then '8. utredningarnas val: inte Opus när vanlig Opus i skriva har tagit så mycket av dygnets tak att utredningens tak inte ryms; 353:s val'
+      when 9 then '9. utredningarnas val: inte Opus utan giltigt skriva-kvitto; 353:s val'
+      when 10 then '10. två starter i samma transaktion: högst en Opus när en ryms; den startade binder sitt tak, det använda räknas en gång'
+      when 11 then '11. spärren: toppreservation för Opus i skriva nekas över dygnets tak (budget_spärr), utredningens egna, vanliga vägar, andra modeller och modellås går igenom'
+      else '12. utan läsbar inställning: taket 0, valet 353:s och spärren nekar, inget fel' end;
     ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
   end loop;
 
-  -- 10. 335:s startväg provar Opus: i en isolerad testyta med provets skrivvägar sonnet, mistral, Opus och deepseek, där
+  -- 13. 335:s startväg provar Opus: i en isolerad testyta med provets skrivvägar sonnet, mistral, Opus och deepseek, där
   --    alla utom Opus provades för 26-30 timmar sedan, provas Opus först (aldrig provad). Har sonnet provats inom dygnet
   --    (0,396 kr) ryms Opus inte (0,792 kr, summan över 1,00 kr) och provas inte. Allt rullas tillbaka.
   msg := null;
@@ -2139,11 +2397,11 @@ begin
       if sqlerrm <> 'zeus_selftest_rollback' then msg := coalesce(msg || '; ', '') || sqlerrm; end if;
     end;
   end loop;
-  test := '10. 335:s startväg provar Opus först när den aldrig provats; inte när sonnet provats inom dygnet (summan över 1,00 kr)';
+  test := '13. 335:s startväg provar Opus först när den aldrig provats; inte när sonnet provats inom dygnet (summan över 1,00 kr)';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
 
-  -- 11. Rättigheter för de ersatta funktionerna: samma ägare, ACL, security och search_path som före 363.
-  test := '11. de ersatta funktionerna har driftens ägare, rättigheter, security och search_path';
+  -- 14. Rättigheter för de ersatta funktionerna: samma ägare, ACL, security och search_path som före 363.
+  test := '14. de ersatta funktionerna har driftens ägare, rättigheter, security och search_path';
   ok := not exists (select 1 from (values
             ('zeus_byggplan_planeringsmal(uuid)', '{postgres=X/postgres,service_role=X/postgres}', true),
             ('zeus_byggdel_omplaneringsmal(uuid)', '{postgres=X/postgres}', true),
@@ -2174,14 +2432,15 @@ begin
       ('public.zeus_byggplan_planeringsmal(uuid)', array['c6cdb782b7b3cb1fb257071a4a6baeed'], true, 's', '{postgres=X/postgres,service_role=X/postgres}'),
       ('public.zeus_byggdel_omplaneringsmal(uuid)', array['66d9e416aeffb3d9370e845ea5a758dd'], true, 's', '{postgres=X/postgres}'),
       ('public.zeus_utredning_mal(zeus_arende,integer,integer)', array['748baafb8ea642d2a008f256e86d9b3b'], false, 's', '{postgres=X/postgres}'),
-      ('public.zeus_utredning_valj_modell(jsonb)', array['9b311d544beb6b4fb75e1325baa489aa'], true, 'v', '{postgres=X/postgres}'),
+      ('public.zeus_utredning_valj_modell(jsonb)', array['62c31541764604e236ce0aeefece3443'], true, 'v', '{postgres=X/postgres}'),
       ('public.zeus_byggplan_kalla_327(jsonb)', array['293098611e9dcbee8b59138dc074cb4c'], false, 's', '{postgres=X/postgres}'),
       ('public.zeus_selftest_byggplan_repo_327()', array['460d0528e408f8035ca11a79e97c56d9'], false, 'v', '{postgres=X/postgres}'),
       ('public.zeus_selftest_kallrepo_import_330()', array['a0e7c42dc732af613e8e132200460e73'], false, 'v', '{postgres=X/postgres}'),
       ('public.zeus_selftest_utredning_markering_340()', array['90be1717b4c4b778ddc99cdbfea26071'], false, 'v', '{postgres=X/postgres}'),
-      ('public.zeus_selftest_kontrollprov_335()', array['084377af88a4ba400708b5760193e77c'], true, 'v', '{postgres=X/postgres}'),
-      ('public.zeus_kritisk_kvar(text)', array['8f9f61408726e3ccae9d7a2ba1d45535'], true, 's', '{postgres=X/postgres,service_role=X/postgres}'),
-      ('public.zeus_selftest_kritisk_planering_363()', array['4ee8c2e6ad49c6f34deea8ae645033c6'], false, 'v', '{postgres=X/postgres}')
+      ('public.zeus_selftest_kontrollprov_335()', array['e9908ab4f8861659a9cf0c2a43b31379'], true, 'v', '{postgres=X/postgres}'),
+      ('public.zeus_kritisk_kvar(text)', array['afed3db6e1f4baa2e2fc42c11a5d7b93'], true, 's', '{postgres=X/postgres,service_role=X/postgres}'),
+      ('public.zeus_vaxel_kritisk_tak_guard_363()', array['e0579fdb5c02d3797d75046f423d4f59'], true, 'v', '{postgres=X/postgres}'),
+      ('public.zeus_selftest_kritisk_planering_363()', array['de216a44aba3b34b705c6cad4cd6f4e0'], false, 'v', '{postgres=X/postgres}')
     ) as v(signatur, md5er, definer, vol, acl)
   loop
     if not exists (select 1 from pg_proc p
@@ -2199,5 +2458,16 @@ begin
   end if;
   if not exists (select 1 from zeus_installningar where nyckel = 'kritisk.kr_per_dygn') then
     raise exception 'zeus_spärr: 363: efterkontrollen: kritisk.kr_per_dygn saknas';
+  end if;
+  -- Spärren: en påslagen radtrigger före insert, efter budgetlåset (zeus_vaxel_z_modelbudget_guard) och inte sist
+  -- (343:s och 355:s självtester kräver att zeus_vaxel_zzz_rokprov_tak går sist).
+  if (select count(*) from pg_trigger t where t.tgrelid = 'zeus_vaxel_log'::regclass and not t.tgisinternal
+        and t.tgname = 'zeus_vaxel_zzz_kritisk_tak_363' and t.tgenabled = 'O' and t.tgtype = 7
+        and t.tgfoid = 'zeus_vaxel_kritisk_tak_guard_363()'::regprocedure) <> 1
+     or not exists (select 1 from pg_trigger t where t.tgrelid = 'zeus_vaxel_log'::regclass and not t.tgisinternal
+                      and t.tgname = 'zeus_vaxel_z_modelbudget_guard' and t.tgname < 'zeus_vaxel_zzz_kritisk_tak_363')
+     or exists (select 1 from pg_trigger t where t.tgrelid = 'zeus_vaxel_log'::regclass and not t.tgisinternal
+                  and t.tgname = 'zeus_vaxel_zzz_rokprov_tak' and t.tgname < 'zeus_vaxel_zzz_kritisk_tak_363') then
+    raise exception 'zeus_spärr: 363: efterkontrollen: spärren vid reservationen saknas, är avstängd eller går i fel ordning';
   end if;
 end $efter363$;

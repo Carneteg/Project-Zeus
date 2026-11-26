@@ -2,7 +2,11 @@
 -- källkontrollen nedan), Opus ur skriva och deepseek, mimo och luna tillbaka på 353:s platser, zeus_kritisk_kvar och
 -- 363:s självtest borttagna och inställningen kritisk.kr_per_dygn borttagen. Inga andra rader ändras; zeus_vaxel_log
 -- (med kolumnen kritisk, som fanns före 363) och Opus anslutningskort och startprov som 335 har lagt står kvar (historik).
--- En andra återställning ändrar ingenting.
+-- En andra återställning ändrar ingenting. Spärren vid reservationen (triggern zeus_vaxel_zzz_kritisk_tak_363 och dess
+-- funktion) tas bort först, eftersom den läser zeus_kritisk_kvar.
+-- Arbetaren ska också återställas: worker_v1_2.py från samma commit som 363 skickar kritisk: true för mål med [KRITISK]
+-- (till exempel ett projektnamn med "[KRITISK]" i planeringsmålet), så återställ arbetarens ändring (kritiskt_mal,
+-- kritisk_tillaten och kritisk_kontroll) i samma steg som den här filen.
 
 do $kalla363a$
 declare f record; v_skriva text;
@@ -13,12 +17,12 @@ begin
       ('public.zeus_byggplan_planeringsmal(uuid)', array['c6cdb782b7b3cb1fb257071a4a6baeed', '7d58d41e5f233302ccb7b3a6e96cdef2'], true, 's', '{postgres=X/postgres,service_role=X/postgres}'),
       ('public.zeus_byggdel_omplaneringsmal(uuid)', array['66d9e416aeffb3d9370e845ea5a758dd', '64cff4a4e6d8a8e122af5372e1476765'], true, 's', '{postgres=X/postgres}'),
       ('public.zeus_utredning_mal(zeus_arende,integer,integer)', array['748baafb8ea642d2a008f256e86d9b3b', 'b24725c284e773c21b70aae38fe04db3'], false, 's', '{postgres=X/postgres}'),
-      ('public.zeus_utredning_valj_modell(jsonb)', array['9b311d544beb6b4fb75e1325baa489aa', '40edda47aa8c62bde1ebf27d6b9f80d1'], true, 'v', '{postgres=X/postgres}'),
+      ('public.zeus_utredning_valj_modell(jsonb)', array['62c31541764604e236ce0aeefece3443', '40edda47aa8c62bde1ebf27d6b9f80d1'], true, 'v', '{postgres=X/postgres}'),
       ('public.zeus_byggplan_kalla_327(jsonb)', array['293098611e9dcbee8b59138dc074cb4c', '1f23e78aa56b73a3451fa2b8bef48c35'], false, 's', '{postgres=X/postgres}'),
       ('public.zeus_selftest_byggplan_repo_327()', array['460d0528e408f8035ca11a79e97c56d9', '66f3229e3e5dad575803c970a32ad208'], false, 'v', '{postgres=X/postgres}'),
       ('public.zeus_selftest_kallrepo_import_330()', array['a0e7c42dc732af613e8e132200460e73', '1834889a395aa0e3b6bd01e4c96f9983'], false, 'v', '{postgres=X/postgres}'),
       ('public.zeus_selftest_utredning_markering_340()', array['90be1717b4c4b778ddc99cdbfea26071', 'b48c5d01cbe761279658598699e8af09'], false, 'v', '{postgres=X/postgres}'),
-      ('public.zeus_selftest_kontrollprov_335()', array['084377af88a4ba400708b5760193e77c', 'f2360777e7e864c24a3df4f3a4d88d5c'], true, 'v', '{postgres=X/postgres}')
+      ('public.zeus_selftest_kontrollprov_335()', array['e9908ab4f8861659a9cf0c2a43b31379', 'f2360777e7e864c24a3df4f3a4d88d5c'], true, 'v', '{postgres=X/postgres}')
     ) as v(signatur, md5er, definer, vol, acl)
   loop
     if not exists (select 1 from pg_proc p
@@ -49,6 +53,8 @@ begin
   end if;
 end $routning363a$;
 
+drop trigger if exists zeus_vaxel_zzz_kritisk_tak_363 on zeus_vaxel_log;
+drop function if exists zeus_vaxel_kritisk_tak_guard_363();
 drop function if exists zeus_selftest_kritisk_planering_363();
 
 CREATE OR REPLACE FUNCTION public.zeus_byggplan_planeringsmal(p_projekt uuid)
@@ -1736,6 +1742,8 @@ begin
   end loop;
   if to_regprocedure('public.zeus_kritisk_kvar(text)') is not null
      or to_regprocedure('public.zeus_selftest_kritisk_planering_363()') is not null
+     or to_regprocedure('public.zeus_vaxel_kritisk_tak_guard_363()') is not null
+     or exists (select 1 from pg_trigger t where t.tgrelid = 'zeus_vaxel_log'::regclass and t.tgname = 'zeus_vaxel_zzz_kritisk_tak_363')
      or exists (select 1 from zeus_installningar where nyckel = 'kritisk.kr_per_dygn')
      or exists (select 1 from zeus_routing where klass = 'skriva' and model = 'claude-opus-5-5') then
     raise exception 'zeus_spärr: återställning 363: efterkontrollen: 363:s objekt finns kvar';

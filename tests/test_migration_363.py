@@ -41,12 +41,12 @@ FORE = {"zeus_byggplan_planeringsmal": "7d58d41e5f233302ccb7b3a6e96cdef2",
 EFTER = {"zeus_byggplan_planeringsmal": "c6cdb782b7b3cb1fb257071a4a6baeed",
          "zeus_byggdel_omplaneringsmal": "66d9e416aeffb3d9370e845ea5a758dd",
          "zeus_utredning_mal": "748baafb8ea642d2a008f256e86d9b3b",
-         "zeus_utredning_valj_modell": "9b311d544beb6b4fb75e1325baa489aa",
+         "zeus_utredning_valj_modell": "62c31541764604e236ce0aeefece3443",
          "zeus_byggplan_kalla_327": "293098611e9dcbee8b59138dc074cb4c",
          "zeus_selftest_byggplan_repo_327": "460d0528e408f8035ca11a79e97c56d9",
          "zeus_selftest_kallrepo_import_330": "a0e7c42dc732af613e8e132200460e73",
          "zeus_selftest_utredning_markering_340": "90be1717b4c4b778ddc99cdbfea26071",
-         "zeus_selftest_kontrollprov_335": "084377af88a4ba400708b5760193e77c"}
+         "zeus_selftest_kontrollprov_335": "e9908ab4f8861659a9cf0c2a43b31379"}
 # Raderna som tas bort ur varje källa (allt annat i den är ordagrant kvar).
 BORTA = {
     "zeus_byggplan_planeringsmal": ["  return left('[TEXTLÄGE] [BYGGPLAN ' || p.id || '] '"],
@@ -112,9 +112,12 @@ class Migration363(unittest.TestCase):
                       diff("zeus_utredning_mal")[1])
         nya = "\n".join(diff("zeus_utredning_valj_modell")[1])
         for t in ("f.provider='anthropic' and f.model='claude-opus-5-5' and not f.relaxed",
-                  "coalesce(zeus_modell_prognos_sek(f.provider,f.model,'skriva')<=least(v_utr_tak,v_kvar),false) as kritisk_forst",
+                  # B1: hela utredningens tak ska rymmas i det som återstår av dygnets tak.
+                  "coalesce(zeus_modell_prognos_sek(f.provider,f.model,'skriva')<=v_utr_tak and v_utr_tak<=v_kvar,false) as kritisk_forst",
                   "order by g.relaxed,not g.kritisk_forst,not g.fordelning,", "'kritisk','363'",
-                  "v_kvar numeric:=coalesce((zeus_kritisk_kvar('zeus')->>'kvar')::numeric,0);"):
+                  # B1: ett val i taget under det gemensamma budgetlåset; L1: ett fel ger kvar 0.
+                  "  perform zeus_budget_globalt_lasa();\n  begin\n    v_kvar:=coalesce((zeus_kritisk_kvar('zeus')->>'kvar')::numeric,0);\n"
+                  "  exception when others then\n    v_kvar:=0;\n  end;"):
             self.assertIn(t, nya)
         # 333:s listor står kvar ordagrant (333:s självtest söker dem).
         for t in ("not in ('5fd4c8e9997537df45d8f2e9fa06b3f5', '1f23e78aa56b73a3451fa2b8bef48c35')  -- 333",):
@@ -132,8 +135,14 @@ class Migration363(unittest.TestCase):
         a = ATER[ATER.index("do $routning363a$"):ATER.index("end $routning363a$;")]
         self.assertIn("delete from zeus_routing where klass = 'skriva' and provider = 'anthropic' and model = 'claude-opus-5-5';", a)
         for t in ("drop function if exists zeus_selftest_kritisk_planering_363();", "drop function if exists zeus_kritisk_kvar(text);",
-                  "delete from zeus_installningar where nyckel = 'kritisk.kr_per_dygn';"):
+                  "delete from zeus_installningar where nyckel = 'kritisk.kr_per_dygn';",
+                  "drop trigger if exists zeus_vaxel_zzz_kritisk_tak_363 on zeus_vaxel_log;\ndrop function if exists zeus_vaxel_kritisk_tak_guard_363();"):
             self.assertIn(t, ATER)
+        # Spärren tas bort före zeus_kritisk_kvar, som den läser.
+        self.assertLess(ATER.index("drop trigger if exists zeus_vaxel_zzz_kritisk_tak_363"), ATER.index("drop function if exists zeus_kritisk_kvar(text);"))
+        # L2: återställningens huvud säger att arbetarens ändring också ska återställas.
+        huvud = ATER[:ATER.index("do $kalla363a$")]
+        self.assertIn("Arbetaren ska också återställas: worker_v1_2.py", huvud)
         # Inga andra tabeller skrivs.
         for sql in (MIG, ATER):
             yttre = re.sub(r"(?ms)^CREATE OR REPLACE FUNCTION .*?\$function\$\n;\n", "", sql)
@@ -149,11 +158,45 @@ class Migration363(unittest.TestCase):
         self.assertIn("revoke all on function zeus_selftest_kritisk_planering_363() from public, anon, authenticated, service_role;", MIG)
         kvar = MIG[MIG.index("create or replace function zeus_kritisk_kvar(p_workspace text default 'zeus')"):]
         kvar = kvar[:kvar.index("$$;\n") + 4]
-        for t in ("l.kritisk and l.status <> 'hoppad'", "l.created_at > now() - interval '24 hours'",
-                  "least(greatest(coalesce((zeus_installning('kritisk.kr_per_dygn') #>> '{}')::numeric, 15), 0), 100)",
-                  "'tillat', a.id is not null and a.anvant < t.tak"):
+        for t in (# M1: all Opus i skriva, kritisk eller inte, under Stockholmsdygnet (som 049, 081 och 247:s dygnstak).
+                  "where l.workspace_id = v_ws and l.klass = 'skriva' and l.provider = 'anthropic' and l.model = 'claude-opus-5-5'\n"
+                  "       and l.status in ('reserverad', 'klar', 'fel', 'osaker') and l.created_at >= v_fran;",
+                  "v_fran timestamptz := date_trunc('day', now() at time zone 'Europe/Stockholm') at time zone 'Europe/Stockholm';",
+                  # B1: pågående utredningar låsta till Opus binder sitt tak minus det de har använt.
+                  "where u.status = 'pagar' and u.leverantor = 'anthropic' and u.modell = 'claude-opus-5-5'",
+                  "greatest(u.tak_sek - coalesce((select sum(x.kostnad_sek) from zeus_vaxel_log x",
+                  # L1: oläslig eller ogiltig inställning ger taket 0.
+                  "    if v_tak is null or not (v_tak >= 0 and v_tak <= 100) then\n      v_tak := 0;\n    end if;\n"
+                  "  exception when others then\n    v_tak := 0;\n  end;",
+                  "'tillat', v_ws is not null and v_anvant + v_bundet < v_tak"):
             self.assertIn(t, kvar)
+        self.assertNotIn("l.kritisk", kvar)
         self.assertNotIn("alter table", MIG.lower())
+
+    def test_sparren_vid_reservationen(self):
+        """M4: en toppreservation för Opus i skriva över dygnets tak nekas med budget_spärr, så att Växeln hoppar över den
+        (budgetSkip gäller bara toppvägar); vanliga vägar, utredningar och modellås nekas inte (det skulle stoppa anropet)."""
+        g = MIG[MIG.index("create or replace function zeus_vaxel_kritisk_tak_guard_363()"):]
+        g = g[:g.index("end $$;\n") + 8]
+        for t in ("or new.model is distinct from 'claude-opus-5-5' or new.topp is not true then",
+                  "new.task_id is not null and exists (select 1 from zeus_utredning u where u.task_id = new.task_id and u.status = 'pagar')",
+                  "(k.klass = new.klass or k.klass is null)", "raise exception 'budget_spärr: Opus i skriva har dygnets tak",
+                  "+ coalesce(new.kostnad_sek, 0) > coalesce((v ->> 'tak')::numeric, 0)"):
+            self.assertIn(t, g)
+        self.assertIn("create trigger zeus_vaxel_zzz_kritisk_tak_363 before insert on zeus_vaxel_log\n"
+                      "  for each row execute function zeus_vaxel_kritisk_tak_guard_363();", MIG)
+        self.assertIn("revoke all on function zeus_vaxel_kritisk_tak_guard_363() from public, anon, authenticated, service_role;", MIG)
+        # Triggern går efter budgetlåset och före rökprovets tak (343 och 355 kräver att det går sist).
+        self.assertTrue("zeus_vaxel_z_modelbudget_guard" < "zeus_vaxel_zzz_kritisk_tak_363" < "zeus_vaxel_zzz_rokprov_tak")
+        # Växelns kontrakt som spärren bygger på (koden ändras inte): budget_spärr blir budget_sparr, och en toppväg hoppas
+        # över i stället för att anropet faller.
+        core = (ROOT / "supabase/functions/vaxel/core.ts").read_text(encoding="utf-8")
+        self.assertIn('return fel === "budget_sparr" && route.topp ? "budgeten räcker inte för toppmodellen" : null;', core)
+        self.assertIn('if (/budget_spärr/.test(message)) return "budget_sparr";', core)
+        index = (ROOT / "supabase/functions/vaxel/index.ts").read_text(encoding="utf-8")
+        self.assertIn("const orsak = research ? null : budgetSkip(fel, route);\n        if (orsak) { await skip(route, steg, orsak); continue; }", index)
+        self.assertIn("[...toppRoutes.map(x => ({...x, topp:true})), ...routes.filter(x =>", index)
+        self.assertIn("const base = { workspace_id: wsId, task_id: r.task_id ?? null, klass: r.klass, kritisk: r.kritisk ?? false, topp,", index)
 
     def test_transaktion_och_sjalvtester(self):
         self.assertEqual(z.transaktionskontroll(MIG), [])
@@ -185,6 +228,8 @@ class Listor363(unittest.TestCase):
         for f in ("supabase/migrations/" + MIG_NAMN, "supabase/rollback/" + MIG_NAMN):
             self.assertIn(hashlib.sha256((ROOT / f).read_bytes()).hexdigest(), text)
         self.assertIn("Växelns kod ändras inte", text)
+        for t in ("Körs efter 353, 356 och 358", "zeus_vaxel_zzz_kritisk_tak_363", "14/14"):
+            self.assertIn(t, text)
 
     def test_inget_drift_ja(self):
         self.assertNotIn("363", z.las_drift_ja(ROOT))
