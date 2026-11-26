@@ -1790,7 +1790,7 @@
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
       "reserv": "claude",
-      "lage": "PR #1095 tip 5ab4a048. Rättning efter Claude GODKÄNN EFTER RÄTTNING. Exact omkörs.",
+      "lage": "PR #1095. Rättning efter Claude GODKÄNN EFTER RÄTTNING (M/L + rematch). Exact på PR-head. Claude BK-A efter CI.",
       "gren": "cursor/agarbeslut-drift-891-ac0d",
       "pr": 1095,
       "status": "pågår",
