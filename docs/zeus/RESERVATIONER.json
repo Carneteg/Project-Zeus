@@ -255,6 +255,14 @@
       "pr": null,
       "syfte": "Ägarbeslut Tobias 2026-11-25 cirka 19:45 CET (\"ja enig, kör på detta men glöm inte det andra du skall göra\", AGARBESLUT): punkt 2 arbetsfördelaren och punkt 4 självständighetsmåttet. Ersätter zeus_parallelbygge_fyll (212: sista steget var tionde minut, zeus_fordelare_svep_364) och ger cron-jobben zeus-projekt-dispatch (081) och zeus-projekt-komponenter (097) villkoret zeus_projekt_exekverare_finns_364() med cron.alter_job. Nytt: [PROJEKT]-uppdrag från dispatcharna utan exekverare avbryts och blir ärende hos zeus (ett per projekt; ägarens uppdrag och uppdrag med V5-pilot avbryts inte), zeus_byggplan_planera en gång per ledig byggplats, familjebyte för utredningar vid modellfel (triggern zeus_uppdrag_zz_familj_364, zeus_familjebyte_364; andra misslyckandet blir ärende hos claude), köärenden hos claude efter fordelare.ko_max_min med orsaken från zeus_moln_hinder (inte igen när ärendet stängts medan uppdraget ligger kvar i kö), projekt- och familjeärenden stängs när orsaken försvinner, vyn zeus_sjalvstandighet_dygn (security_invoker, bara authenticated), zeus_fordelare_logg, fyra inställningar fordelare.* och zeus_selftest_arbetsfordelare_364. Kortet överst på Hem i Kommandobryggan v3. Rör inte 363:s filer (byggplanens mål, zeus_utredning_valj_modell anropas bara, worker_v1_2.py). Körs efter 363. Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
       "status": "reserverad"
+    },
+    {
+      "nummer": 367,
+      "agare": "claude",
+      "gren": "claude/stoppad-del-omplanering",
+      "pr": null,
+      "syfte": "Ägarbeslut Tobias 2026-11-26 (\"återigen fastnar zeus\", \"Ersätt v5, Zeus planerar om (Rekommenderas)\", AGARBESLUT): en stoppad del planeras om och fryser inte resten av planen (planen Zeus ända till ända v2, fas 2). När en del i en godkänd plan står stoppad, Zeus inte har något eget försök kvar (zeus_stopp_forsok_hinder_339), ingen fråga om delen väntar eller är besvarad och ett ja går att verkställa (zeus_stopp_ja_hinder_339), lägger Zeus ett planeringsuppdrag för en ny planversion genom den vanliga planeringsvägen (zeus_nasta_plan_lagg), högst ett per stoppad order, med det som stoppade delen som data i målet. Förslaget går till ägaren som vanligt; ingen byggorder startas av 367. Ersätter med exakt textersättning zeus_nasta_plan_hinder (356: undantaget för en låst plan, bara i 367:s eget anrop), zeus_stopp_svep_339 (339: omplaneringen efter Zeus egna försök och före frågorna), zeus_projektens_lage (313) och zeus_projekt_puls (230) (läget säger vad som händer), samt källvakterna i zeus_selftest_rokprov_343 och zeus_selftest_platstak_355 (nya md5) och zeus_selftest_projekt_lage_308 (en stoppad del som planeras om visas med 367:s läge). Nya funktioner zeus_stopp_*_367 och zeus_selftest_stoppad_omplanering_367. 363, 365 och 366 är tagna av andra grenar. Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -1840,6 +1848,20 @@
       "kraver_tobias": "Ja för merge (supabase/migrations/ står på C-listan) och ett nytt drift-ja bundet till den rättade filens sha256; det tidigare ja:t (048e04d5) gäller inte den nya filen.",
       "lage": "Byggd lokalt på grenen, ingen PR ännu.",
       "gren": "claude/364-sjalvtest-drift",
+      "pr": null
+    },
+    {
+      "id": "367-stoppad-del-omplanering-20261126",
+      "vad": "Migration 367: en stoppad del planeras om (Tobias 2026-11-26 cirka 20:30 CET om Polymorphic: \"återigen fastnar zeus\"; cirka 20:40 CET i frågeformuläret: \"Ersätt v5, Zeus planerar om (Rekommenderas)\"). Polymorphic står still sedan 7/11: plan v5 är godkänd, del 1 underkändes tre gånger, utreddes (251) och stoppades, och 339 öppnade 20/11 ett hinderärende hos claude eftersom ett ja då inte gick att verkställa (baslinjen var inte godkänd). Nu är baslinjen godkänd, men ingenting händer: en godkänd plan spärrar ny planering (zeus_nasta_plan_hinder), och 339 gör inget mer åt en del som redan har ett ärende. 367 låter Zeus själv lägga ett planeringsuppdrag för en ny planversion (högst ett per stoppad order, alla planeringens övriga spärrar gäller), uppdaterar ärendet hos claude, ställer ingen ny fråga och visar läget som det är i zeus_projektens_lage och zeus_projekt_puls. Planförslaget går till ägaren som vanligt; ingen byggorder startas av 367.",
+      "kedjesteg": "undantag (ägarens rapport 2026-11-26; planen Zeus ända till ända v2, fas 2)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "skrivomrade": "supabase/migrations/367_stoppad_omplanering.sql (ny), supabase/rollback/367_stoppad_omplanering.sql (ny), tests/db/stoppad_omplanering_367.sh (ny), tests/test_migration_367.py (ny), tests/test_migration_364.py (listvillkoret: 367 står efter 364), tests/db/selftest.sh, scripts/isolerat_prov.py, supabase/migrations/STATUS.json, docs/zeus/AGARBESLUT.md, den här filen och den byggda sites-admin/v3/index.html (node sites-admin/build.mjs: sidan bär uppdragslistan ur den här filen; ingen källa under sites-admin/ är ändrad).",
+      "klart": "sh och bash tests/db/stoppad_omplanering_367.sh gröna (driftlik bas, Polymorphic-läget före och efter, mutationer, nattpasset, återställning); tests.test_migration_367, tests.test_migration_364, tests.test_zeus_drift_godkand, tests.test_reservationer, tests.test_agarbeslut, tests.test_contracts och tests.test_isolerat_prov gröna; node sites-admin/build.mjs --check grön.",
+      "beroenden": "339 och 356 i drift. 363, 365 och 366 är inte på main; 367 är byggd på main utan dem.",
+      "kraver_tobias": "Ja för merge (supabase/migrations/ står på C-listan) och ett drift-ja bundet till SQL-filens sha256. Inget drift-ja är givet.",
+      "lage": "Byggd lokalt på grenen 2026-11-26, inte pushad och ingen PR.",
+      "gren": "claude/stoppad-del-omplanering",
       "pr": null
     }
   ]

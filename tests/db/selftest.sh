@@ -325,6 +325,7 @@ m356=""
 m357=""
 m358=""
 m364=""
+m367=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -449,6 +450,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 364 (arbetsfördelaren och självständighetsmåttet) ersätter 212:s fyllning, ändrar 081:s cron-kommando och kräver
   # 339-357 som i drift; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/arbetsfordelare_364.sh).
   if [ "$(basename "$f")" = "364_arbetsfordelare.sql" ]; then m364="$f"; continue; fi
+  # 367 (en stoppad del planeras om) ersätter 356:s planhinder, 339:s svep, 313:s projektläge, 230:s puls och källvakterna i
+  # 343:s, 355:s och 308:s självtest; den prövas sist, på en egen driftlik bas i driftens ordning
+  # (tests/db/stoppad_omplanering_367.sh).
+  if [ "$(basename "$f")" = "367_stoppad_omplanering.sql" ]; then m367="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2460,4 +2465,13 @@ if ! sh "$DIR/kodhandelser_361.sh" "$DB"; then echo "prov 361 misslyckades" >&2;
 # nattpasset, återställningen och 364 igen (tests/db/arbetsfordelare_364.sh).
 if [ -z "$m364" ]; then echo "364 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/arbetsfordelare_364.sh" "$DB"; then echo "prov 364 misslyckades" >&2; fail=1; fi
+# 367: en stoppad del planeras om (Tobias 2026-11-26: "återigen fastnar zeus", "Ersätt v5, Zeus planerar om (Rekommenderas)").
+# På en egen driftlik bas i driftens ordning: källorna före 367, driftens läge lagt före installationen (Polymorphic-läget:
+# godkänd plan, del 1 stoppad efter tre underkända, en utredning och ett avfärdat försök, 339:s öppna hinderärende, baslinjen
+# godkänd; andra projekt med egna stopp och frågor), stopp vid okänd källa, torrkörningens mönster, 367 två gånger med
+# självtestet 8/8 i direkt SQL och i ägarens session och inga nya röda, det driftlika provet (före 367 inget
+# planeringsuppdrag, efter exakt ett, andra svepet inget nytt, de andra projekten orörda, förslaget till ägaren och ägarens
+# ja), mutationer, nattpasset före och efter, återställningen och 367 igen (tests/db/stoppad_omplanering_367.sh).
+if [ -z "$m367" ]; then echo "367 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/stoppad_omplanering_367.sh" "$DB"; then echo "prov 367 misslyckades" >&2; fail=1; fi
 exit $fail

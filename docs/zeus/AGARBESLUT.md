@@ -1,5 +1,14 @@
 # Ägarbeslut
 
+## 2026-11-26: en stoppad del planeras om (migration 367)
+
+Regeln: planen [Zeus ända till ända, version 2](../plan/ZEUS-ANDA-TILL-ANDA-V2-2026-11-25.md), fas 2: en stoppad order planeras om och fryser inte resten av planen. Samma fråga ställs aldrig två gånger, och tekniska fel är ärenden, inte ägarfrågor. Uppdragsraden: `367-stoppad-del-omplanering-20261126` i [RESERVATIONER.json](RESERVATIONER.json).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 20:40 CET | Frågeformulär om Polymorphic: "Ersätt v5, Zeus planerar om (Rekommenderas)" | Ägaren vill att plan v5 ersätts och att Zeus planerar om. Samordnaren provade att markera v5 som ersatt i drift men stoppades av spärren i 185 ("byggplaner och byggorder ändras bara via Zeus funktioner") och kringgick den inte. Migration 367 ger Zeus vägen i stället: Zeus lägger självt ett planeringsuppdrag för en ny planversion när en del i en godkänd plan står stoppad och Zeus inte har något eget försök kvar. Förslaget (plan v6) går till ägaren som en vanlig fråga i beslutskön, och v5 ersätts först när han godkänner den. Svaret är ett bygg-ja för 367. Inget drift-ja är givet. | Merge-ja för PR:en med 367 (supabase/migrations/ står på C-listan) och ett drift-ja bundet till SQL-filens sha256. Därefter: godkänna eller avslå plan v6 när frågan kommer. |
+| 20:30 CET | "återigen fastnar zeus" | Ägarens rapport om Polymorphic, som har stått still sedan 7/11: plan v5 är godkänd, del 1 underkändes tre gånger, utreddes en gång och stoppades, och 339 öppnade 20/11 ett hinderärende hos claude, eftersom ett ja då inte gick att verkställa (baslinjen var inte godkänd). Sedan baslinjen godkändes har ingenting hänt: en godkänd plan spärrar ny planering, och 339 gör inget mer åt en del som redan har ett ärende. Pulsen visade "Står still" med orsaken "Nästa del har ingen byggorder än.". Ingen instruktion och inget ja: en felrapport. | Inget |
+
 ## 2026-11-26: 364 stoppad i torrkörningen, självtestet rättat
 
 Drift-ja för den rättade filen gavs 14:15 CET, efter rättningen och granskningen (översta raden). Raden 13:45 återger ägarens rapport av torrkörningen och vad rättningen gör. Uppdragsraden: `364-sjalvtest-drift-20261126` i [RESERVATIONER.json](RESERVATIONER.json).
