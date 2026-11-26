@@ -1,5 +1,15 @@
 # Ägarbeslut
 
+## 2026-11-26: fliken "Väntar på dig" visar bara beslut
+
+Regeln: R4 i [planen Zeus ända till ända, version 2](../plan/ZEUS-ANDA-TILL-ANDA-V2-2026-11-25.md) och [AUTONOMI.md](AUTONOMI.md), avsnittet "Ändring 2026-11-25". Uppdragsraden: `kommandobryggan-vantar-bara-beslut-20261126` i [RESERVATIONER.json](RESERVATIONER.json).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 06:00 CET | "så här står det i kommandebryggan nu, det är ju helt galet för många saker, vad beror detta på" | Ägaren såg 15 poster, varav två var affärsbeslut. | Inget |
+| 06:15 CET | "Ja, stäng de gamla ärendena" | Claude stängde tio gamla ärenden med ansvarig ägaren i drift (nio från stoppvakten 13–23/11, ett om en molnkörning utan kvitto) med angiven orsak, och gjorde frågan om den redan mergade #1100 inaktuell. | Inget |
+| 06:15 CET | "Du kan ta ombyggnaden själv" | Claude bygger om fliken i stället för Cursor (uppdraget låg i ärende #1097). | Inget |
+
 ## 2026-11-26: lägre kostnad för GitHub Actions
 
 Regeln och vad som körs när: [CI.md](CI.md). Mätt 26/11 (1 000 körningar på 16 timmar): Kontrakt 4 778 minuter (67 %, nästan allt i databasjobbet), Zeus riskbaserad kvalitet 1 062 (15 %), Zeus drift-lint (information) 1 047 (15 %). Kontot slog i utgiftsgränsen samma dag.
