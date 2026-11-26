@@ -10,7 +10,7 @@ Körs av .github/workflows/zeus-project-build.yml med en molnkörning (172/188):
              PR mot main. Aldrig direkt till main.
   CI         projektets egen CI körs utan Zeus nycklar. Flödet läser bara resultatet.
   verifiera  röd CI underkänns utan modellanrop. En vald AI-granskare kan läsa ordern och diffen.
-             Utan vald granskare krävs ännu kriteriebevis; byggstart ger aldrig automatiskt godkännande.
+             För egna projektrepon kan Växeln välja en granskare utanför byggarens familj.
   utfall     zeus_byggorder_inlamnad och zeus_byggorder_granskad (185, 189 lär av utfallet),
              uppdraget avslutas och zeus_moln_klar bokför runnern mot månadstaket.
 
@@ -113,6 +113,10 @@ class Databas:
         """227: uppdragets status (för förbedömningen när den inte gav något svar)."""
         rows = self._c.table('agent_tasks').select('status').eq('id', task_id).execute().data
         return rows[0]['status'] if rows else None
+
+    def granskarfamiljer(self):
+        rows = self._c.table('zeus_routing').select('provider').eq('klass', 'granska').order('ordning').execute().data
+        return list(dict.fromkeys(row['provider'] for row in rows))
 
     def installning(self, nyckel):
         rows = self._c.table('zeus_installningar').select('varde').eq('nyckel', nyckel).execute().data
@@ -365,7 +369,8 @@ GRANSKA_INGEN_CI = (
     'kod utan att ordern kräver det. ')
 
 
-def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis=None, ci_lage='gron'):
+def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis=None, ci_lage='gron',
+            familjer=None):
     """(godkand, motivering, utslag). 203 (F39): godkänt kräver att granskaren godkänner och att varje
     kriterium har ett utslag och är uppfyllt. Ett svar utan giltigt utlåtande underkänns.
 
@@ -380,7 +385,7 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
     system = GRANSKA_SYSTEM if ci_lage == 'gron' else GRANSKA_SYSTEM.replace('CI är grön. ', GRANSKA_INGEN_CI)
     svar = client.create(system=system, messages=[{'role': 'user', 'content': text}],
                          tools=[GRANSKA_TOOL], tool_choice={'type': 'auto'},
-                         max_tokens=2500)
+                         max_tokens=2500, **({'las_familjer': familjer} if familjer else {}))
     for b in svar['content']:
         if isinstance(b, dict) and b.get('type') == 'tool_use' and b.get('name') == 'utlatande':
             inp = b.get('input') if isinstance(b.get('input'), dict) else {}
@@ -440,7 +445,8 @@ def standardtak_sek(order, kontext):
 def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=https_request,
               sandbox=pb.run_in_sandbox, run=subprocess.run, sleep=time.sleep, forbedom=None,
               bevis=bv.skarmdumpar, automerge=True, branch=None, github=None, vakt=None, orderfil_i_pr=True,
-              ws_factory=pb.Arbetskatalog, tak_max_min=None, ci_timeout=CI_VANTA_S, prov=None, importkontext=None):
+              ws_factory=pb.Arbetskatalog, tak_max_min=None, ci_timeout=CI_VANTA_S, prov=None, importkontext=None,
+              granskarfamiljer=None):
     """Hela ordern. Returnerar ett utfall {'steg', 'ok', 'text', ...}. Kastar ByggFel när ordern
     inte kunde lämnas in (då lämnas den tillbaka som planerad via uppdragets fel).
 
@@ -643,29 +649,47 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 db.rpc('zeus_bevis_logga', {'p_task': order['task_id'], 'p_bevis': bevisrader})
         except Exception as e:  # noqa: BLE001  bevisen får inte stoppa granskningen; det syns i loggen
             print(f'Skärmdumparna kunde inte tas eller loggas ({type(e).__name__})', file=sys.stderr)
-        if order.get('granskare') is None:
-            # #681/276: build admission is separate from final acceptance.
-            # Never buy an unrequested AI review, and never turn its absence
-            # into a successful delivery. A concrete test plan must fill this
-            # evidence gap through the internal verification path first.
-            ok, mot = False, ('Verifieringsarbete återstår: låsta kriterier saknar betrodda provbevis '
-                             'för denna kodversion. Ingen AI-granskare krävs för byggstart.')
-            historik.update({'granskare': None, 'kriterier': [], 'verifieringsarbete': 'kriteriebevis_saknas'})
-            # Keep the order in its existing `granskas` state. A negative
-            # review RPC would create paid correction orders for a missing
-            # verifier, although no code defect has been established.
-            return {'ok': False, 'pr': pr, 'url': url, 'branch': branch, 'head': head,
-                    'kostnad_sek': kostnad, 'motivering': mot, 'verifieringsarbete': 'kriteriebevis_saknas',
-                    'text': f'PR #{pr} byggd; leveransen är inte verifierad. {mot}'}
-        else:
+        vald = order.get('granskare')
+        familjer = None
+        fel = None
+        if vald is None and granskarfamiljer is not None:
+            byggmodeller = utfall['modeller']
+            byggfamiljer = {modell.partition('/')[0] for modell in byggmodeller}
+            if byggfamiljer and '?' not in byggfamiljer:
+                # Samma familjegräns som zeus_modellanslutning_familj (273).
+                google = {'google', 'gemini_aistudio', 'gemini_vertex_eu'}
+                if byggfamiljer & google:
+                    byggfamiljer |= google
+                familjer = [familj for familj in granskarfamiljer() if familj not in byggfamiljer][:20]
+            if not familjer:
+                fel = 'Ingen granskarfamilj skild från den faktiska byggaren är tillgänglig.'
+        if vald is not None or familjer:
             granskare = vaxel_factory('granska', 'zeus_projektgranskning_v1')
-            ok, mot, utslag = granska(order, granskare, diff, rader, utfall['sammanfattning'],
-                                      kontext.get('kriterier'), bevistext, ci_lage=lage)
-            if not ok:
-                mot = (GRANSKARE_PREFIX + mot)[:2000]  # 249: fri modelltext är aldrig molnets miljöfel
-            historik.update({'granskare': f"{order['granskare']['leverantor']}/{order['granskare']['modell']}",
-                             'kriterier': utslag})
+            try:
+                ok, mot, utslag = granska(order, granskare, diff, rader, utfall['sammanfattning'],
+                                          kontext.get('kriterier'), bevistext, ci_lage=lage, familjer=familjer)
+            except pb.ByggFel:
+                if vald is not None:
+                    raise
+                fel = 'Växeln kunde inte genomföra reservgranskningen i en annan familj.'
             kostnad = round(kostnad + granskare.total_sek, 4)
+            if familjer and not fel:
+                modeller = granskare.modeller
+                if len(modeller) != 1 or next(iter(modeller)).partition('/')[0] not in familjer:
+                    fel = 'Reservgranskningens faktiska modellfamilj kunde inte verifieras.'
+            if not fel:
+                if not ok:
+                    mot = (GRANSKARE_PREFIX + mot)[:2000]  # 249: fri modelltext är aldrig molnets miljöfel
+                granskarnamn = next(iter(granskare.modeller)) if familjer else f"{vald['leverantor']}/{vald['modell']}"
+                historik.update({'granskare': granskarnamn, 'kriterier': utslag})
+        if fel or (vald is None and not familjer):
+            mot = fel or ('Verifieringsarbete återstår: låsta kriterier saknar betrodda provbevis '
+                          'för denna kodversion. Ingen AI-granskare krävs för byggstart.')
+            kod = 'reservgranskare_saknas' if fel else 'kriteriebevis_saknas'
+            historik.update({'granskare': None, 'kriterier': [], 'verifieringsarbete': kod})
+            return {'ok': False, 'pr': pr, 'url': url, 'branch': branch, 'head': head,
+                    'kostnad_sek': kostnad, 'motivering': mot, 'verifieringsarbete': kod,
+                    'text': f'PR #{pr} byggd; leveransen är inte verifierad. {mot}'}
     if ok and imp is not None:
         # 240: ett importerat repo mergas aldrig av Zeus. Ordern står kvar som granskas och ägaren får frågan; databasen
         # prövar själv de ändrade filerna mot de skyddade sökvägarna.
@@ -732,7 +756,7 @@ def _projekt_forbered(order, db, env):
     def tokens(perms):
         return github_app.installation_token(org, app_id, key, permissions=perms,
                                              repositories=[order['slug']])
-    return {'tokens': tokens}
+    return {'tokens': tokens, 'granskarfamiljer': db.granskarfamiljer}
 
 
 def main(env=None, *, make_client=None):
@@ -780,7 +804,9 @@ def kor_korning(env=None, *, make_client=None, forbered, version):
             with tempfile.TemporaryDirectory(prefix='zeus-bygg-') as tmp:
                 res = run_order(order, db=db, vaxel_factory=vaxel_factory, workroot=tmp,
                                 run_id=run_id, forbedom=forbedom, **extra)
-            db.avsluta_uppdrag(order['task_id'], True, res['text'])
+            if res.get('verifieringsarbete') == 'reservgranskare_saknas':
+                utfall, orsak, code = 'misslyckad', 'reservgranskare_saknas', 1
+            db.avsluta_uppdrag(order['task_id'], code == 0, res['text'])
             # The build attempt has ended; an open verification order is not
             # a successful delivery or a negative verdict about the builder.
             resultat = 'stoppad' if res.get('verifieringsarbete') else ('godkand' if res['ok'] else 'underkand')
