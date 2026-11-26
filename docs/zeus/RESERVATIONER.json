@@ -1835,6 +1835,20 @@
       "kedjesteg": "undantag (kö-sync / dokumentation)",
       "granskare": "fristående Cursor-underagent",
       "reserv": "claude"
+    },
+    {
+      "id": "364-sjalvtest-drift-20261126",
+      "vad": "Rätta självtestet i migration 364 så att det är 8/8 också mot driftens data, och fånga felet i CI. Ägaren körde torrkörningen i Supabase SQL Editor 2026-11-26 cirka 13:45 CET och fick 6/8 (i CI 8/8); ingenting installerades. Del 5: självtestets sats \"= any ((select uteslutna ...))\" är underfrågeformen och ger \"malformed array literal\"; grenen går bara när en annan modellfamilj är valbar (i drift, inte i en tom databas). Del 6: molnexekveraren är på i drift, så fixturuppdraget fick en begärd molnkörning av triggern zeus_moln_uppdrag_vantar (172) och var inte i kö. Bara självtestet zeus_selftest_arbetsfordelare_364 ändras: molnet av i blocken för del 5 och del 6 (efter att del 6 har prövat att ett uppdrag med en begärd molnkörning inte blir ett köärende), zeus.moln_dispatch_av under självtestet, och stängningar, ärenden och loggrader prövas och räknas på självtestets egna rader. Ingen driftfunktion får ändrad kropp. tests/db/arbetsfordelare_364.sh får en variant med driftens läge lagt före installationen (molnet på, valbara modellfamiljer, ägarens uppdrag i kö, aktiva projekt med planhinder, öppna ärenden, cron-jobben) med mutationer för grenarna som bara går med driftens data.",
+      "kedjesteg": "undantag (stoppad torrkörning av 364, ägarens rapport 2026-11-26)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "skrivomrade": "supabase/migrations/364_arbetsfordelare.sql (självtestet och dess md5 i källkontrollen och efterkontrollen), supabase/rollback/364_arbetsfordelare.sql (självtestets md5), tests/db/arbetsfordelare_364.sh, tests/test_migration_364.py, tests/test_zeus_drift_godkand.py (listan över nummer med ja), supabase/migrations/STATUS.json (driftordning 364), supabase/migrations/DRIFT_JA.json (posten 364 flyttad till ersatta_godkannanden; ingen ny post), docs/zeus/AGARBESLUT.md och den här filen.",
+      "klart": "bash tests/db/arbetsfordelare_364.sh grön, med varianten för driftens läge röd på den gamla filen (6/8, del 5 och del 6) och grön på den rättade; tests.test_migration_364, tests.test_zeus_drift_godkand, tests.test_reservationer, tests.test_agarbeslut och tests.test_contracts gröna; node sites-admin/build.mjs --check grön.",
+      "beroenden": "Inga. 364 är mergad till main men inte i drift.",
+      "kraver_tobias": "Ja för merge (supabase/migrations/ står på C-listan) och ett nytt drift-ja bundet till den rättade filens sha256; det tidigare ja:t (048e04d5) gäller inte den nya filen.",
+      "lage": "Byggd lokalt på grenen, ingen PR ännu.",
+      "gren": "claude/364-sjalvtest-drift",
+      "pr": null
     }
   ]
 }
