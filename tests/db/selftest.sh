@@ -26,6 +26,46 @@ createdb() {
     command createdb "$@"
   fi
 }
+# Delning (2026-11-26, kedjan nådde tidsgränsen 120 minuter utan att något prov föll): SELFTEST_DEL väljer vilken del av
+# kedjan som körs. Varje del bygger samma bas (alla migrationer med proven i nummerloopen och självtesterna, fram till "4b").
+#   alla (standard, och lokalt): allt, som förut.
+#   bas: basen, de parallella blocken (4b) och inget slutprov. De tre samtidighetsproven efter selftest.sh körs mot den.
+#   slut-N: basen utan de parallella blocken, och sedan de slutprov som står med N i SLUTPROV.
+# Slutproven är blocken efter parallella_klara. Vart och ett arbetar bara i egna kastbara kopior av kedjan eller på en egen
+# bas, så de är oberoende av varandra och av de parallella blocken. kontrakt.yml kör en del per jobb (matrisen
+# databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
+# SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
+# "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 364:4"
+DEL=${SELFTEST_DEL:-alla}
+slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
+dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
+if [ -n "$dubbla" ]; then echo "SLUTPROV: står i mer än en del: $dubbla" >&2; exit 2; fi
+case "$DEL" in
+  alla|bas) ;;
+  slut-*[!0-9]*|slut-) echo "SELFTEST_DEL=$DEL: okänd del (alla, bas eller slut-N)" >&2; exit 2 ;;
+  slut-*) case " $slutdelar" in *" ${DEL#slut-} "*) ;; *) echo "SELFTEST_DEL=$DEL: okänd del (slutdelarna är: $slutdelar)" >&2; exit 2 ;; esac ;;
+  *) echo "SELFTEST_DEL=$DEL: okänd del (alla, bas eller slut-N)" >&2; exit 2 ;;
+esac
+echo "selftest.sh: del $DEL (slutprov: $SLUTPROV)"
+slutsedda=""
+slutkorda=""
+# hoppa NNN: sant när slutprovet NNN hör till en annan del än den som körs. Ett prov som inte står i SLUTPROV körs och ger rött.
+hoppa() {
+  hoppa_del=""
+  for hoppa_p in $SLUTPROV; do
+    if [ "${hoppa_p%%:*}" = "$1" ]; then hoppa_del=${hoppa_p#*:}; fi
+  done
+  slutsedda="$slutsedda $1"
+  if [ -z "$hoppa_del" ]; then
+    echo "slutprov $1 står inte i SLUTPROV (tests/db/selftest.sh): lägg det i en del" >&2; fail=1
+  elif [ "$DEL" != alla ] && [ "$DEL" != "slut-$hoppa_del" ]; then
+    return 0
+  fi
+  slutkorda="$slutkorda $1"
+  echo "== slutprov $1 (del ${hoppa_del:+slut-}${hoppa_del:-saknas}) =="
+  return 1
+}
 parallella=""
 parallella_klara() {
   for blk in $parallella; do
@@ -861,7 +901,7 @@ fi
 # Den committed uppställningen stannar i en separat kopia och påverkar inga senare prov. Kopian tas här, före
 # nattsviterna; proven i den körs i den parallella delen (4b, block 271-318).
 db271="${DB}_271_$$"
-createdb --template="$DB" -- "$db271"
+if [ "$DEL" = alla ] || [ "$DEL" = bas ]; then createdb --template="$DB" -- "$db271"; fi
 
 $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
 # 282: samma22fall i olika verkliga budgetpopulationer, båda sessionstyper,
@@ -899,6 +939,8 @@ fi
 # 4b: härifrån till slutet arbetar varje block bara i egna kastbara kopior. Fyra grupper körs parallellt: 271-318
 # (271:s kopia ovan och 300–318), 319, 320 och 315-322; parallella_klara (överst) väntar in dem sist. 328 är en femte
 # grupp av samma slag (en egen kastbar kopia med 319).
+# Delning: blocken körs i delarna alla och bas, inte i slut-N (if-satsen slutar efter parallella_klara).
+if [ "$DEL" = alla ] || [ "$DEL" = bas ]; then
 PAR=$(mktemp -d)
 ( fail=0
 if $Q -d "$db271" -f "$DIR/sjalvtest_isolering_271.sql" && $Q -d "$db271" -f "$DIR/larande_populationer_271.sql" \
@@ -2311,9 +2353,11 @@ elif ! sh "$DIR/l_stadning_333.sh" "$DB" "$m303" "$m319" "$m325" "$m326" "$m328"
 exit $fail ) >"$PAR/328.log" 2>&1 &
 parallella="$parallella 328:$!"
 parallella_klara
-if [ -z "$m332" ]; then echo "332 saknas i kedjan" >&2; fail=1
+fi
+if [ "$DEL" = bas ]; then echo "selftest.sh: del bas klar (slutproven körs i delarna slut-N)"; exit $fail; fi
+if hoppa 332; then :; elif [ -z "$m332" ]; then echo "332 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/kort_startunderlag_332.sh" "$DB" "$m345" "$m346"; then echo "prov 332 misslyckades" >&2; fail=1; fi
-if [ -z "$m337" ]; then echo "337 saknas i kedjan" >&2; fail=1
+if hoppa 337; then :; elif [ -z "$m337" ]; then echo "337 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/baslinjehinder_337.sh" "$DB"; then echo "prov 337 misslyckades" >&2; fail=1; fi
 # 339: en stoppad del stoppar aldrig ett projekt tyst. I en kastbar kopia med 303, 319, 325, 326, 328, 330, 332 och 333 som i
 # drift: driftens fyra källor, en fixtur som efterliknar driftens stopp (före 339: ingen order och ingen ny fråga), stopp
@@ -2321,7 +2365,7 @@ elif ! sh "$DIR/baslinjehinder_337.sh" "$DB"; then echo "prov 337 misslyckades" 
 # projektläget, hinder, tillfälligt hinder, ärendevägen, ägarens svar, tekniskt fel, försök med en annan modellfamilj,
 # frågor, idempotens, oberoende del, stillastående och nödstopp), två svep samtidigt, mutationer (fyra åt gången, med de
 # berörda sviterna), återställningen med psql -1 på data, återställningen igen och 339 igen (tests/db/stopp_339.sh).
-if [ -z "$m339" ] || [ -z "$m303" ] || [ -z "$m319" ] || [ -z "$m325" ] || [ -z "$m326" ] || [ -z "$m328" ] || [ -z "$m333" ]; then
+if hoppa 339; then :; elif [ -z "$m339" ] || [ -z "$m303" ] || [ -z "$m319" ] || [ -z "$m325" ] || [ -z "$m326" ] || [ -z "$m328" ] || [ -z "$m333" ]; then
   echo "339, 303, 319, 325, 326, 328 eller 333 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/stopp_339.sh" "$DB" "$m303" "$m319" "$m325" "$m326" "$m328" "$m333"; then echo "prov 339 misslyckades" >&2; fail=1; fi
 # 340: utredningens mål citerar ärendet utan hakparentesmärkningar, och ett ärende som felar stoppar inte svepet (rött i
@@ -2330,21 +2374,21 @@ elif ! sh "$DIR/stopp_339.sh" "$DB" "$m303" "$m319" "$m325" "$m326" "$m328" "$m3
 # och inga nya röda bland de berörda sviterna, reproduktionen efter 340 (306 10/10), målen före och efter, ordningen,
 # mutationer, 335 före och efter 340 (och 339 när den finns i kedjan), nattpasset om 322 finns, återställningen,
 # återställningen igen och 340 igen (tests/db/utredning_markering_340.sh).
-if [ -z "$m340" ]; then echo "340 saknas i kedjan" >&2; fail=1
+if hoppa 340; then :; elif [ -z "$m340" ]; then echo "340 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/utredning_markering_340.sh" "$DB"; then echo "prov 340 misslyckades" >&2; fail=1; fi
 # 336: routningsdata i skriva (M1, utredningen 2026-11-20): gpt-6.1-sol ut (tar inte verktyg i Chat Completions), gpt-6-luna
 # sist. I en kastbar kopia av den färdiga kedjan med 303 och 335 som i drift: stopp utan 335, vid okänd källa, med sol två
 # gånger och med luna redan i skriva; mutation före 336 (225:s självtest); 336 två gånger med självtestet 6/6 och inga nya
 # röda bland de berörda sviterna, mutationer, återställningen, återställningen igen och 336 igen
 # (tests/db/routning_skriva_336.sh).
-if [ -z "$m336" ] || [ -z "$m303" ] || [ -z "$m335" ]; then echo "336, 303 eller 335 saknas i kedjan" >&2; fail=1
+if hoppa 336; then :; elif [ -z "$m336" ] || [ -z "$m303" ] || [ -z "$m335" ]; then echo "336, 303 eller 335 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/routning_skriva_336.sh" "$DB" "$m303" "$m335"; then echo "prov 336 misslyckades" >&2; fail=1; fi
 # 341: hälsa utan modell (planens steg 1, 2026-11-20). I en kastbar kopia av den färdiga kedjan: 341 två gånger med
 # självtestet 15/15 och inga befintliga funktioner ändrade, reproduktionen (152 deadlock ger ett ärende som stängs när de
 # upphör, ett jobb som slutat köra ger rött, Cockpits fråga för en mergad PR blir inaktuell, inga ägarfrågor),
 # mutationer, 339 och 340 före och efter när de finns, nattpasset om 322 finns, återställningen, återställningen igen och
 # 341 igen (tests/db/halsa_341.sh). Kedjans databas har 322 bara i kopior, så 299, 319, 320 och 322 läggs på provets kopia.
-if [ -z "$m341" ]; then echo "341 saknas i kedjan" >&2; fail=1
+if hoppa 341; then :; elif [ -z "$m341" ]; then echo "341 saknas i kedjan" >&2; fail=1
 elif [ -z "$m299" ] || [ -z "$m319" ] || [ -z "$m320" ] || [ -z "$m322" ]; then echo "299, 319, 320 eller 322 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/halsa_341.sh" "$DB" "$m299" "$m319" "$m320" "$m322"; then echo "prov 341 misslyckades" >&2; fail=1; fi
 # 342: molnsvepet och avslutet tar begäranslåset före budgetlåset (planens steg 3b, 2026-11-20; deadlock 40P01 i drift
@@ -2352,7 +2396,7 @@ elif ! sh "$DIR/halsa_341.sh" "$DB" "$m299" "$m319" "$m320" "$m322"; then echo "
 # sessioner (deadlock), stopp vid okänd källa och ändrad ACL, 342 två gånger med självtestet 5/5 och inga nya röda bland
 # de berörda sviterna, två sessioner efter 342 (A före B på alla vägar, ingen deadlock), ett driftlikt läge, mutationer,
 # nattpasset om 322 finns, återställningen, återställningen igen och 342 igen (tests/db/moln_lasordning_342.sh).
-if [ -z "$m342" ]; then echo "342 saknas i kedjan" >&2; fail=1
+if hoppa 342; then :; elif [ -z "$m342" ]; then echo "342 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/moln_lasordning_342.sh" "$DB"; then echo "prov 342 misslyckades" >&2; fail=1; fi
 # 343: nattligt rökprov R1 (Tobias 2026-11-20: sandlåda, 20 kr per natt). I en kastbar kopia av den färdiga kedjan, med
 # driftens 299, 303, 319, 320, 322, 328, 325, 326, 330, 332, 333, 339 och 341 lagda först: fixturen (Mingle, ett
@@ -2360,7 +2404,7 @@ elif ! sh "$DIR/moln_lasordning_342.sh" "$DB"; then echo "prov 342 misslyckades"
 # natt, provisioneringen, molnet, inga ägarfrågor och ingen köpt plan, taket, sluttiden, hälsans ärende), självtestet mot
 # en pågående natt, torrkörningens mönster, mutationer, nattpasset, och återställningen av en använd och en oanvänd
 # sandlåda (tests/db/rokprov_343.sh).
-if [ -z "$m343" ]; then echo "343 saknas i kedjan" >&2; fail=1
+if hoppa 343; then :; elif [ -z "$m343" ]; then echo "343 saknas i kedjan" >&2; fail=1
 elif [ -z "$m299" ] || [ -z "$m303" ] || [ -z "$m319" ] || [ -z "$m320" ] || [ -z "$m322" ] || [ -z "$m325" ] || [ -z "$m326" ] \
      || [ -z "$m328" ] || [ -z "$m332" ] || [ -z "$m333" ] || [ -z "$m339" ] || [ -z "$m341" ]; then
   echo "299, 303, 319, 320, 322, 325, 326, 328, 332, 333, 339 eller 341 saknas i kedjan" >&2; fail=1
@@ -2370,7 +2414,7 @@ elif ! sh "$DIR/rokprov_343.sh" "$DB" "$m299" "$m303" "$m319" "$m320" "$m322" "$
 # 344: registret zeus_fraga_giltighet med text i stället för regprocedure (advisors unsupported_reg_types efter 341). I
 # en kastbar kopia med 341: självtesten 5/5 och 15/15, inga reg*-kolumner, 344 två gånger, svepet, torrkörningens
 # mönster, mutationer, nattpasset och återställningen till exakt 341:s läge (tests/db/giltighet_344.sh).
-if [ -z "$m344" ]; then echo "344 saknas i kedjan" >&2; fail=1
+if hoppa 344; then :; elif [ -z "$m344" ]; then echo "344 saknas i kedjan" >&2; fail=1
 elif [ -z "$m299" ] || [ -z "$m319" ] || [ -z "$m320" ] || [ -z "$m322" ]; then echo "299, 319, 320 eller 322 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/giltighet_344.sh" "$DB" "$m299" "$m319" "$m320" "$m322"; then echo "prov 344 misslyckades" >&2; fail=1; fi
 # 347: vaktärenden med belägg stängs av ett svep utan modell (följd av 341, 2026-11-21). I en kastbar kopia av den färdiga
@@ -2378,7 +2422,7 @@ elif ! sh "$DIR/giltighet_344.sh" "$DB" "$m299" "$m319" "$m320" "$m322"; then ec
 # ändrade, reproduktionen av driftens läge (#811 och migration 312 stängs med belägg; #901, #955, en push och en session
 # utan markör står kvar), mutationer, torrkörningens mönster, ett låst ärende, nattpasset, återställningen,
 # återställningen igen och 347 igen (tests/db/vaktarenden_347.sh).
-if [ -z "$m347" ]; then echo "347 saknas i kedjan" >&2; fail=1
+if hoppa 347; then :; elif [ -z "$m347" ]; then echo "347 saknas i kedjan" >&2; fail=1
 elif [ -z "$m299" ] || [ -z "$m319" ] || [ -z "$m320" ] || [ -z "$m322" ]; then echo "347 kräver 299, 319, 320 och 322 i kedjan" >&2; fail=1
 elif ! sh "$DIR/vaktarenden_347.sh" "$DB" "$m299" "$m319" "$m320" "$m322"; then echo "prov 347 misslyckades" >&2; fail=1; fi
 # 348: nattprovens fixturer för 335 och 261 (rött i drift 2026-11-21). I en kastbar kopia av den färdiga kedjan med 303,
@@ -2386,55 +2430,55 @@ elif ! sh "$DIR/vaktarenden_347.sh" "$DB" "$m299" "$m319" "$m320" "$m322"; then 
 # röda före 348), stopp vid okänd källa och ändrad ACL, torrkörningens mönster två gånger, 348 två gånger med 335 18/18,
 # 261 16/16 och 269 5/5 med och utan driftens läge, mutationer, återställningen, återställningen igen och 348 igen
 # (tests/db/nattprov_348.sh).
-if [ -z "$m348" ]; then echo "348 saknas i kedjan" >&2; fail=1
+if hoppa 348; then :; elif [ -z "$m348" ]; then echo "348 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/nattprov_348.sh" "$DB"; then echo "prov 348 misslyckades" >&2; fail=1; fi
 # 349: molnets dispatch skickar körningens tidsgräns (timeout_min) till zeus-project-build.yml (uppföljning av #1002). I en
 # kastbar kopia av den färdiga kedjan: 188:s källa, stopp vid okänd källa och ändrad ACL, torrkörningens mönster två
 # gånger, 349 två gånger med självtestet 5/5, hela vägen genom dispatch med en stubb av net.http_post (projektbygget får
 # korning_id och timeout_min, zeus-cloud-run.yml bara korning_id), mutationer, återställningen, återställningen igen och
 # 349 igen (tests/db/moln_dispatch_timeout_349.sh).
-if [ -z "$m349" ]; then echo "349 saknas i kedjan" >&2; fail=1
+if hoppa 349; then :; elif [ -z "$m349" ]; then echo "349 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/moln_dispatch_timeout_349.sh" "$DB"; then echo "prov 349 misslyckades" >&2; fail=1; fi
 # 350: rökprovets sandlåda (343) utanför baslinjen (rött i drift 2026-11-22: drivaren nekades av 332:s byggplansgrind). På
 # en egen driftlik bas i driftens ordning (scripts/isolerat_prov.bas_ordning): driftens fel återskapat, stopp vid okänd
 # källa och ändrad ACL, torrkörningens mönster två gånger, 350 två gånger med självtestet 5/5 och inga nya röda bland de
 # berörda sviterna, det driftlika provet (natten når molnet, inget underlag och inga frågor, ett vanligt projekt nekas),
 # mutationer, nattpasset, återställningen, återställningen igen och 350 igen (tests/db/rokprov_baslinje_350.sh).
-if [ -z "$m350" ]; then echo "350 saknas i kedjan" >&2; fail=1
+if hoppa 350; then :; elif [ -z "$m350" ]; then echo "350 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/rokprov_baslinje_350.sh" "$DB"; then echo "prov 350 misslyckades" >&2; fail=1; fi
 # 352: underlag från godkänd idé (ett idéprojekt utan repo och filer fastnade på frågan om ägarfil). På en egen driftlik
 # bas i driftens ordning: driftens läge återskapat, stopp vid okänd källa, ACL och kontroll, torrkörningens mönster två
 # gånger, 352 två gånger med självtestet 7/7 och inga nya röda bland de berörda sviterna, det driftlika provet (omgången
 # ide/kort och analysen, ingen fråga, molnet tar aldrig idéprojektet), mutationer, nattpasset, återställningen (också med
 # idéutdrag kvar) och 352 igen (tests/db/underlag_ide_352.sh).
-if [ -z "$m352" ]; then echo "352 saknas i kedjan" >&2; fail=1
+if hoppa 352; then :; elif [ -z "$m352" ]; then echo "352 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/underlag_ide_352.sh" "$DB"; then echo "prov 352 misslyckades" >&2; fail=1; fi
 # 353: fler modellfamiljer i skriva (Tobias 2026-11-24). På en egen driftlik bas i driftens ordning: driftens källor och
 # skriva, före 353 (225 och 241 röda med mimo i skriva; driftens val och startväg ger röda delar), stopp vid okänd källa,
 # ändrad ACL och fel läge i skriva, torrkörningens mönster två gånger, 353 två gånger med självtestet 7/7 och inga nya röda
 # i hela självtestkatalogen, mutationer, återställningen, återställningen igen och 353 igen (tests/db/routning_skriva_353.sh).
-if [ -z "$m353" ]; then echo "353 saknas i kedjan" >&2; fail=1
+if hoppa 353; then :; elif [ -z "$m353" ]; then echo "353 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/routning_skriva_353.sh" "$DB"; then echo "prov 353 misslyckades" >&2; fail=1; fi
 # 354: Tobias tidigare ja räcker (Mingle stod still på baslinjen trots ägarens ja). På en egen driftlik bas i driftens
 # ordning: driftens läge återskapat med ägarens verkliga ja, stopp vid okänd källa och ACL, torrkörningens mönster två
 # gånger, 354 två gånger med självtestet 8/8, det driftlika provet (ett nytt försök en gång, ingen ny fråga, nekat
 # försök blir ärende hos Claude, Proceed ges inte), mutationer, nattpasset, återställningen och 354 igen
 # (tests/db/baslinje_omprov_354.sh).
-if [ -z "$m354" ]; then echo "354 saknas i kedjan" >&2; fail=1
+if hoppa 354; then :; elif [ -z "$m354" ]; then echo "354 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/baslinje_omprov_354.sh" "$DB"; then echo "prov 354 misslyckades" >&2; fail=1; fi
 # 355: självtesternas fixturer oberoende av driftens platstak (rött i drift 2026-11-24: 7 av 8 platser upptagna, 350:s
 # självtest 2/5 och 352 stoppat av sin installationsvakt). På en egen driftlik bas i driftens ordning utan 352: driftens
 # fel med riktiga projekt, stopp vid okänd källa, torrkörningens mönster, 355 två gånger med självtestet 5/5 och 350 5/5,
 # riktiga projekt nekas fortfarande (också vid commit), 352 efter 355, mutationer, nattpasset, återställningen och 355
 # igen (tests/db/sjalvtest_platstak_355.sh).
-if [ -z "$m355" ]; then echo "355 saknas i kedjan" >&2; fail=1
+if hoppa 355; then :; elif [ -z "$m355" ]; then echo "355 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/sjalvtest_platstak_355.sh" "$DB"; then echo "prov 355 misslyckades" >&2; fail=1; fi
 # 356: ett nekat planförslag stannar aldrig tyst (Elpriskollen 24/11: förslaget nekades, uppdraget stod som completed och
 # dygnsspärren höll nästa försök ett dygn). På en egen driftlik bas i driftens ordning: driftens läge återskapat, stopp vid
 # okänd källa, ACL, hjälpare och trigger, torrkörningens mönster två gånger, 356 två gånger med självtestet 11/11 och inga
 # nya röda bland de berörda sviterna, det driftlika provet och Elpriskollens läge (nekat före 356), mutationer,
 # nattpasset, återställningen, återställningen igen och 356 igen (tests/db/plan_omforsok_356.sh).
-if [ -z "$m356" ]; then echo "356 saknas i kedjan" >&2; fail=1
+if hoppa 356; then :; elif [ -z "$m356" ]; then echo "356 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/plan_omforsok_356.sh" "$DB"; then echo "prov 356 misslyckades" >&2; fail=1; fi
 # 357: fasgrinden utan standardkraven efterfragebevis och milstolpe_satt (Tobias 2026-11-24: ägaren avgör, inte Zeus), Zeus
 # höjer själv bara Idé -> Validering och stoppförslagen frågar inte om efterfrågebevis (Tobias 2026-11-25). På en egen driftlik
@@ -2442,26 +2486,31 @@ elif ! sh "$DIR/plan_omforsok_356.sh" "$DB"; then echo "prov 356 misslyckades" >
 # gånger med självtestet 11/11 och 195:s, 262:s, 230:s och 045:s självtester gröna, första svepet rör inte sandlådan, det
 # driftlika provet (begäran och Bygge ger en fråga och höjer inget före ägarens ja, köpspärren nekar), väntande stoppförslag
 # inaktuella, mutationer, nattpasset, återställningen och 357 igen (tests/db/fasgrind_357.sh).
-if [ -z "$m357" ]; then echo "357 saknas i kedjan" >&2; fail=1
+if hoppa 357; then :; elif [ -z "$m357" ]; then echo "357 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/fasgrind_357.sh" "$DB"; then echo "prov 357 misslyckades" >&2; fail=1; fi
 # 358: zeus_drift_dygn billig (CPU 96 % i drift 2026-11-25). På en egen driftlik bas i driftens ordning med driftlika data och
 # rader på gränserna: stopp vid okänd källa, torrkörningens mönster, 358 två gånger med självtestet 5/5, samma rader som 218:s
 # (tre tidszoner) och samma svar från läsarna, EXPLAIN före och efter, mutationer, nattpasset, återställningen och 358 igen
 # (tests/db/drift_dygn_358.sh).
-if [ -z "$m358" ]; then echo "358 saknas i kedjan" >&2; fail=1
+if hoppa 358; then :; elif [ -z "$m358" ]; then echo "358 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/drift_dygn_358.sh" "$DB"; then echo "prov 358 misslyckades" >&2; fail=1; fi
 # 361: händelser i koden (Tobias 2026-11-25: "ja händelseloggen"). 361 körs i nummerloopen och dess självtest med de andra;
 # här på en egen driftlik bas i driftens ordning: källorna, stopp vid okänd källa och främmande objekt, torrkörningens
 # mönster, 361 två gånger med självtestet 8/8 och inget befintligt ändrat, det driftlika provet som de riktiga rollerna
 # (13 stängningar på 5 sekunder, push till en annan parts gren, reserven), mutationer av RLS, rättigheter och larmen,
 # nattpasset och återställningen, också med händelser kvar (tests/db/kodhandelser_361.sh).
-if ! sh "$DIR/kodhandelser_361.sh" "$DB"; then echo "prov 361 misslyckades" >&2; fail=1; fi
+if hoppa 361; then :; elif ! sh "$DIR/kodhandelser_361.sh" "$DB"; then echo "prov 361 misslyckades" >&2; fail=1; fi
 # 364: arbetsfördelaren och självständighetsmåttet (Tobias 2026-11-25: "ja enig, kör på detta men glöm inte det andra du
 # skall göra"). På en egen driftlik bas i driftens ordning: källorna före 364, driftens läge (ett [PROJEKT]-uppdrag i
 # arbetsytan projekt ligger kvar i kö), stopp vid okänd källa och okänt cron-kommando, torrkörningens mönster, 364 två
 # gånger med självtestet 8/8 och inga nya röda, dispatchens cron-jobb med cron.job som i drift, det driftlika provet
 # (första svepet avbryter uppdraget och öppnar ärendet hos zeus, familjebytet och det andra misslyckandet), mutationer,
 # nattpasset, återställningen och 364 igen (tests/db/arbetsfordelare_364.sh).
-if [ -z "$m364" ]; then echo "364 saknas i kedjan" >&2; fail=1
+if hoppa 364; then :; elif [ -z "$m364" ]; then echo "364 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/arbetsfordelare_364.sh" "$DB"; then echo "prov 364 misslyckades" >&2; fail=1; fi
+# Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
+for slut_p in $SLUTPROV; do
+  case " $slutsedda " in *" ${slut_p%%:*} "*) ;; *) echo "slutprov ${slut_p%%:*} står i SLUTPROV men har inget block i selftest.sh" >&2; fail=1 ;; esac
+done
+echo "selftest.sh: del $DEL körde slutproven:$slutkorda ($(printf '%s\n' $slutkorda | grep -c .) av $(printf '%s\n' $SLUTPROV | grep -c .))"
 exit $fail
