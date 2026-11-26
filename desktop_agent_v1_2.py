@@ -82,15 +82,33 @@ def _output_config():
     return None
 
 
+_INTERNAL_SCOUT_REVIEW_TOOL = {
+    "type": "function",
+    "name": "idea_review_internal",
+    "description": "Daily GitHub scouting only. Queue a read-only review of a sourced internal Zeus finding.",
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "slot": {"type": "integer", "minimum": 1, "maximum": 3},
+            "repo": {"type": "string"},
+            "finding": {"type": "string"}
+        },
+        "required": ["slot", "repo", "finding"],
+        "additionalProperties": False
+    }
+}
+
+
 def _anthropic_tools():
     """Our TOOLS list is written in the OpenAI function shape. Convert once:
     name/description carry over, `parameters` becomes `input_schema`."""
     converted = []
     allowed = RUN_CONFIG.get("allowed_tool_names")
-    for tool in TOOLS:
+    tools = TOOLS
+    if "idea_review_internal" in BOARD_OPS:
+        tools = [*TOOLS, _INTERNAL_SCOUT_REVIEW_TOOL]
+    for tool in tools:
         if allowed is not None and tool["name"] not in allowed:
-            continue
-        if tool["name"] == "idea_review_internal" and tool["name"] not in BOARD_OPS:
             continue
         converted.append({
             "name": tool["name"],
@@ -481,21 +499,6 @@ TOOLS = [
             },
             "required": ["idea_id", "name", "thesis", "score", "motivation",
                          "effort", "status"],
-            "additionalProperties": False
-        }
-    },
-    {
-        "type": "function",
-        "name": "idea_review_internal",
-        "description": "Daily GitHub scouting only. Queue a read-only review of a sourced internal Zeus finding.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "slot": {"type": "integer", "minimum": 1, "maximum": 3},
-                "repo": {"type": "string"},
-                "finding": {"type": "string"}
-            },
-            "required": ["slot", "repo", "finding"],
             "additionalProperties": False
         }
     },
@@ -1478,7 +1481,7 @@ def execute_tool(name, args, approval_handler):
         except Exception as e:
             return {"success": False, "message": f"{type(e).__name__}"}
 
-    if name.startswith("board_") or name in ("idea_submit", "idea_review_internal", "idea_incomplete", "systemkarta_spara", "leveranssteg_foresla", "fordelning_spara", "fordelning_besluta", "budget_begar") or name.startswith(("utskick_", "projekt_")):
+    if name.startswith("board_") or name in ("idea_submit", "idea_incomplete", "systemkarta_spara", "leveranssteg_foresla", "fordelning_spara", "fordelning_besluta", "budget_begar") or name.startswith(("utskick_", "projekt_")) or name == "idea_review_internal":
         op = BOARD_OPS.get(name)
         if not op:
             return {

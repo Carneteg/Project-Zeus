@@ -1,6 +1,7 @@
-"""Information i CI: klassar nya och ändrade migrationsfiler i en PR med scripts/drift_klassa.py.
+"""Information i CI: klassar nya och ändrade migrationsfiler med scripts/drift_klassa.py.
 
-Körs av .github/workflows/zeus-drift-lint.yml. Skriptet visar för varje fil om en lågriskpost i DRIFT_JA.json
+Körs av .github/workflows/zeus-drift-lint.yml (sedan 2026-11-26 vid push till main och varje natt, inte på PR;
+före merge körs den lokalt med --bas origin/main). Skriptet visar för varje fil om en lågriskpost i DRIFT_JA.json
 skulle godtas av driftflödet zeus-drift-godkand (klassaren säger BK-A) eller om Tobias eget ja krävs (BK-C), varför,
 och hur filen kan skrivas om för att bli BK-A. Det stoppar aldrig en merge (avslutar alltid med 0).
 
