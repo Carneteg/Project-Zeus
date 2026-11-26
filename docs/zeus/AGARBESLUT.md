@@ -1,5 +1,12 @@
 # Ägarbeslut
 
+## 2026-11-26 kväll: merge- och publiceringsbeslut för Växeln och projektmallen
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 21:25 CET | "publicera växeln när 1084 är inne" | Publiceringsja för Växeln från main, villkorat av att #1084 är mergad. Claude publicerar och kontrollerar att de publicerade filerna är lika med main. Inget merge-ja för #1084, som står på särskilda listan. | Merga #1084 eller säg "1084 du mergar" |
+| 21:20 CET | "1076 du mergar" och "1077 du mergar efter 1076" | Merge-ja för #1076 (Växeln, särskilda listan) och därefter #1077: Claude mergar vid GODKÄNN på exakt head och grön CI, i den ordningen. Gäller bara de två PR:erna. | Inget |
+
 ## 2026-11-26: 364 stoppad i torrkörningen, självtestet rättat
 
 Drift-ja för den rättade filen gavs 14:15 CET, efter rättningen och granskningen (översta raden). Raden 13:45 återger ägarens rapport av torrkörningen och vad rättningen gör. Uppdragsraden: `364-sjalvtest-drift-20261126` i [RESERVATIONER.json](RESERVATIONER.json).
@@ -9,6 +16,17 @@ Drift-ja för den rättade filen gavs 14:15 CET, efter rättningen och gransknin
 | 14:15 CET | Frågeformulär om nytt drift-ja och om merge: "ja 364 1605f38e (Rekommenderas)" och "Du mergar (Rekommenderas)" | Drift-ja för migration 364, bundet till SQL-filens sha256 1605f38e8d51c3daf5459c86ac120adb1aadbd3650bdb0f5a93c84adc4bec216 (återställning 39f4c5c9…). Det ersätter "ja 364 048e04d5". Merge-ja för rättnings-PR:en: Claude mergar vid GODKÄNN på exakt head och grön CI och startar sedan driften. Gäller bara den PR:en. | Inget |
 | 13:50 CET | "drift ja för 364" | Användes inte: orden angav ingen kontrollsumma, och den rättade filen var då inte granskad. Claude frågade i formuläret med kontrollsumman (raden ovan). | Inget |
 | 13:45 CET | Ägarens rapport av torrkörningen, som han körde själv i Supabase SQL Editor (svaret från databasen, ordagrant som han återgav det): "364: självtestet är 6/8 efter installationen: 5. (c) ett modellfel i en utredning byter familj en gång (…): fixturen föll: malformed array literal: "sjalvtest364a"; 6. (d) ett uppdrag i kö längre än fordelare.ko_max_min blir ett ärende hos claude (…): inget ärende för uppdraget i kö ({"nya": 1, "losta": 0, "vantar": 0, "uppdaterade": 0})" | Ingen instruktion och inget ja: en felrapport. Torrkörningen av migration 364 (SQL 048e04d5…) stoppade i efterkontrollen, eftersom självtestet gav 6/8 mot driftens data (i CI 8/8). Ingenting installerades. Båda felen låg i självtestet, inte i driftfunktionerna. Del 5: satsen `= any ((select uteslutna …))` är underfrågeformen och jämför en text med en `text[]`; grenen går bara när en annan modellfamilj är valbar, vilket den är i drift men inte i en tom databas. Del 6: molnexekveraren är på i drift, så fixturuppdraget fick en begärd molnkörning av triggern `zeus_moln_uppdrag_vantar` och var därmed inte i kö. Rättningen ändrar bara självtestet (det prövar och räknar sina egna rader och slår av molnet i sina block) och lägger en variant med driftens läge i `tests/db/arbetsfordelare_364.sh`, som är röd på den gamla filen och grön på den rättade. Filen får därmed ny sha256 `1605f38e8d51c3daf5459c86ac120adb1aadbd3650bdb0f5a93c84adc4bec216` (återställningen `39f4c5c987d17f31edf5c2527bdd191cb6434930b90239b73c398fa493d66b16`). Ja:t 06:50 för 048e04d5… gäller inte den nya filen och är flyttat till `ersatta_godkannanden` i `supabase/migrations/DRIFT_JA.json`; ingen ny post är införd. | Nytt drift-ja bundet till den nya filens sha256, efter fristående granskning och grön CI. Merge-ja för rättnings-PR:en (`supabase/migrations/` står på C-listan). |
+
+## 2026-11-26: lägre kostnad för GitHub Actions
+
+Regeln och vad som körs när: [CI.md](CI.md). Mätt 26/11 (1 000 körningar på 16 timmar): Kontrakt 4 778 minuter (67 %, nästan allt i databasjobbet), Zeus riskbaserad kvalitet 1 062 (15 %), Zeus drift-lint (information) 1 047 (15 %). Kontot slog i utgiftsgränsen samma dag.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 18:25 CET | Frågeformulär om databasjobbet i CI: "Ja, dela jobbet (Rekommenderas)" | Databasjobbet "Migrationer och självtester" får delas i fem parallella delar (bas och fyra slutdelar) med ett samlande jobb som behåller namnet. Det ersätter beslutet 2026-11-17 om att jobbet inte delas ("Bara natt och paus"). Bakgrund som stod i frågan: jobbet avbröts vid tidsgränsen 120 minuter tre gånger 2026-11-26 (två gånger på #1107, en gång på #1108) utan att något prov föll, och delningen kostar uppskattat 130–220 Actions-minuter per full körning mot 76–120 i dag. Delningen läggs i #1107 efter fristående granskning, och "1107 du mergar" gäller då även den. Inga prov tas bort eller ändras. | Inget |
+| 07:35 CET | "varför är mitt githubactions så dyrt?" | Frågan. Claude svarade med mätningen ovan och förslag i punkter, där punkt 1 var att databasjobbet körs bara när `supabase/` eller `tests/db/` ändras och hela kedjan en gång per natt, och punkt 2 att drift-lint körs bara på main och nattligt, inte på varje PR. | – |
+| 07:45 CET | "Bra, jag tycker att vi ändrar github workflows så kostnaden minskar för nu är dne hutlös. Köär punkt 1-2" | Uppdrag till Claude att bygga punkt 1 och 2 (`actions-kostnad-20261126`, gren `claude/actions-kostnad`). Databasjobbet hoppar över sina dyra steg på PR och push till main när ändringen inte rör det kedjan läser, och slutar med success, så de obligatoriska kontrollerna och kvalitetskvittot är oförändrade. Natten kör hela kedjan och pausar auto-mergen vid rött som förut. Uppdraget är inget merge-ja. | Merge (kontrakt.yml och tests/test_agarbeslut.py står på C-listan) |
+| 11:15 CET | Frågeformulär om vem som mergar #1107: "1107 du mergar (Rekommenderas)" | Merge-ja för #1107: Claude mergar vid GODKÄNN på exakt head och grön CI. Gäller bara den PR:en. | Inget |
 
 ## 2026-11-26: fliken "Väntar på dig" visar bara beslut
 
