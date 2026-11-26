@@ -1822,8 +1822,8 @@
       "skrivomrade": "sites-admin/v3/src/js/63-projektsidor.js (ny), sites-admin/v3/src/css/09-projekt-rail.css (ny), sites-admin/v3/src/js/10-rutter.js, sites-admin/v3/src/js/41c-vantar.js (vantarEfterLas-krok + phase i projektsselect), sites-admin/v3/src/layout.html, sites-admin/v3/PARITET.json, sites-admin/v3/index.html (build), sites-admin/test-v3-projektsidor.cjs (ny), sites-admin/test-v3-nav.cjs, .github/workflows/kontrakt.yml (ny testrad), docs/zeus/overlamning/cursor-projektsidor-vansterkolumn-20261126.md, docs/LESSONS.md, docs/zeus/RESERVATIONER.json",
       "klart": "Klientprov gröna, build --check, Exact GODKÄNN, B1 räl överallt, B2 utan .app-padding på Zeus (cockpit_live ≥1600), M2 via vantarEfterLas, M3–M6.",
       "beroenden": "#1046 mergad (områdesflikar). #1068 (vantar) på main. #1106 mergad (M2-krok).",
-      "kraver_tobias": "Ja: PR:en ändrar .github/workflows/kontrakt.yml (Tobias särskilda lista / C-listan). Tobias har sagt \"1105 du mergar\" — Claude mergar efter GODKÄNN på exakt head och grön CI.",
-      "lage": "PR #1105. Claude Sonnet UNDERKÄNN (B2). B2/M6 + main #1106 + M2 rättas; Exact omkörs.",
+      "kraver_tobias": "Ja: (1) merge — kontrakt.yml; Tobias har sagt \"1105 du mergar\". (2) B3 layoutval: smal ikonrad (~56 px) som fälls ut, kolumn bara i projektområdet, eller ändrat cockpit_live-kontrakt (≥1600). Svara på #1105 innan Cursor bygger om.",
+      "lage": "PR #1105 tip 1ae21c76. Exact GODKÄNN + CI grön. Claude Sonnet UNDERKÄNN B3: räl täcker Zeus-vyn (overlay). Ägarbeslut väntar hos Tobias (ikonrad ~56 px / bara projektnivå / ändrat kontrakt). Cursor bygger inte om förrän svaret står på PR:en.",
       "gren": "cursor/projektsidor-vansterkolumn-4ba6",
       "pr": 1105,
       "arende": 1091
