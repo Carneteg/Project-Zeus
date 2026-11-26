@@ -1,6 +1,6 @@
 -- Återställning 366: zeus_avsikt_tolka, zeus_avsikt_svar och zeus_avsikt_fraga får tillbaka 265:s källa ordagrant
 -- (pg_get_functiondef från före 366; ägare och ACL står kvar genom create or replace), och 366:s nya funktioner
--- (zeus_avsikt_vilar_366, zeus_avsikt_olast_366, zeus_avsikt_infor_366 och självtestet) tas bort. Triggern zeus_avsikt_svar
+-- (zeus_avsikt_rader_366, zeus_avsikt_vilar_366, zeus_avsikt_olast_366, zeus_avsikt_infor_366 och självtestet) tas bort. Triggern zeus_avsikt_svar
 -- (265) rörs inte.
 -- Före allt: varje funktion som finns ska ha 366:s källa (eller redan källan från före 366), annars stoppar
 -- återställningen innan något ändras. Körs med psql -1 (en transaktion). Idempotent: en andra körning ändrar ingenting.
@@ -17,13 +17,14 @@ declare
   v text;
 begin
   for r in select * from (values
-      ('public.zeus_avsikt_tolka(text[],text)', '3adaf5592eefba457702a3ce7ac02377', '536f66b25f8c4a15d3245dd37e8c920a', true),
-      ('public.zeus_avsikt_svar()', '94241275eff241f73be7c07d20210167', '54779af17f8c31769c42eaaf7a0f3fa7', true),
+      ('public.zeus_avsikt_tolka(text[],text)', '3adaf5592eefba457702a3ce7ac02377', '112cb29f36429d6f39acfd1d2daeb0f1', true),
+      ('public.zeus_avsikt_svar()', '94241275eff241f73be7c07d20210167', '5085e4566b87739d8dde10a5da1e9231', true),
       ('public.zeus_avsikt_fraga(uuid,text[])', '0dd87fa43d614a8c2b9dbe2ffa0a7c49', '990f2d56b4b510ae3b6fe37ee3ab153d', true),
+      ('public.zeus_avsikt_rader_366(text)', '8890440ad56afce7e9b56e9f99eb8125', '8890440ad56afce7e9b56e9f99eb8125', false),
       ('public.zeus_avsikt_vilar_366(uuid)', 'ddd46ba9216a49e1c5f5097a257e2f1d', 'ddd46ba9216a49e1c5f5097a257e2f1d', false),
-      ('public.zeus_avsikt_olast_366(uuid)', 'ceed230c78bc1f42893fcce1c5ec0f99', 'ceed230c78bc1f42893fcce1c5ec0f99', false),
-      ('public.zeus_avsikt_infor_366(uuid)', '19cc70769085d20f499dc8668c049a59', '19cc70769085d20f499dc8668c049a59', false),
-      ('public.zeus_selftest_avsikt_tolka_366()', '146a7097f2a355f41cc6934d2b82b7c8', '146a7097f2a355f41cc6934d2b82b7c8', false)) x(fn, fore, efter, kravs) loop
+      ('public.zeus_avsikt_olast_366(uuid,text[])', 'e8b6f2118e874f74c2e9edd3e6224369', 'e8b6f2118e874f74c2e9edd3e6224369', false),
+      ('public.zeus_avsikt_infor_366(uuid)', 'eed92aa0a8b4cd2338672f60f12b65a5', 'eed92aa0a8b4cd2338672f60f12b65a5', false),
+      ('public.zeus_selftest_avsikt_tolka_366()', '3e66fcd9e588e6bfe3e075fa512b7819', '3e66fcd9e588e6bfe3e075fa512b7819', false)) x(fn, fore, efter, kravs) loop
     if to_regprocedure(r.fn) is null then
       if r.kravs then
         raise exception 'återställning 366: % saknas. Ingenting ändrat.', r.fn;
@@ -221,8 +222,9 @@ end $function$;
 
 drop function if exists public.zeus_selftest_avsikt_tolka_366();
 drop function if exists public.zeus_avsikt_infor_366(uuid);
-drop function if exists public.zeus_avsikt_olast_366(uuid);
+drop function if exists public.zeus_avsikt_olast_366(uuid,text[]);
 drop function if exists public.zeus_avsikt_vilar_366(uuid);
+drop function if exists public.zeus_avsikt_rader_366(text);
 
 do $slut366$
 declare

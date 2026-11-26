@@ -13,12 +13,16 @@
 # 4. Torrkörningens mönster (begin, filen, självtestet två gånger, rollback): 10/10 två gånger, ingenting kvar.
 # 5. 366 två gånger: första gången förs ägarens nio svar in (värdena prövas ordagrant, källa agaren, frågans id och raden i
 #    citatet), den väntande frågan blir inaktuell med förklaringen och ingen ny fråga ställs; andra gången ändras inget.
-#    Bara 366:s funktioner ändras. Självtestet 10/10 i direkt SQL och i ägarens session; 265:s självtest i ägarens session
-#    är fortfarande grönt (tests/db/avsikt_agare_265.sql).
+#    Bara 366:s funktioner ändras. Självtestet 10/10 i direkt SQL och i ägarens session. 265:s självtest är 13/13 i
+#    direkt SQL; i ägarens session är dess del 12 och 13 röda med 366 (de svarar med rader som nu går till ärendet och
+#    väntar sig att frågan ställs igen direkt), och bara de.
 # 6. Mutationer: varje borttagen del av rättningen fångas av självtestet (i direkt SQL eller i ägarens session).
-# 7. Nattpassets körning (322) har sviten med och grön (i en kopia med bara 366:s svit, för tidens skull).
+# 7. Nattpasset (322) med ALLA sviter, i en kopia före 366 och en efter (samtidigt): ingen svit som var grön före 366 är
+#    röd efter (en röd prövas en gång till direkt, så att en timgräns i en annan svit inte fäller provet), och 366:s svit
+#    är med och grön. Granskningen av 366 (B1): självtestets källa fällde zeus_selftest_elpris_bort.
 # 8. Återställningen ger 265:s funktioner (före-lägets avtryck), de införda avsikterna ligger kvar, en andra gång ändrar
 #    ingenting och 366 igen ger 10/10 utan att föra in något nytt.
+# Går med både sh och bash.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '366 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -40,7 +44,7 @@ kopia() { $Q -d postgres -c "create database \"$2\" template \"$1\" strategy fil
 slang() { dropdb --if-exists -- "$1" >/dev/null 2>&1 || true; }
 ST='zeus_selftest_avsikt_tolka_366()'
 FORE='3adaf5592eefba457702a3ce7ac02377 94241275eff241f73be7c07d20210167 0dd87fa43d614a8c2b9dbe2ffa0a7c49'
-EFTER='536f66b25f8c4a15d3245dd37e8c920a 54779af17f8c31769c42eaaf7a0f3fa7 990f2d56b4b510ae3b6fe37ee3ab153d'
+EFTER='112cb29f36429d6f39acfd1d2daeb0f1 5085e4566b87739d8dde10a5da1e9231 990f2d56b4b510ae3b6fe37ee3ab153d'
 P='34892b56-244f-4bb0-b2f0-b39827af8644'
 SVAR='94915ccc-8f85-475f-9d6c-4a6c026c0eda'
 AGARE='{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}'
@@ -191,6 +195,9 @@ test "$(avtryck "$DB")" = "$FORE_AVTRYCK" || fel 'torrkörningen lämnade något
 test "$(rader "$DB")" = "$FORE_RADER" || fel 'torrkörningen lämnade rader kvar'
 echo "366 OK: torrkörningens mönster grönt två gånger i samma transaktion ($t), ingenting kvar"
 
+# Nattpassets före-läge (del 7): en kopia innan 366 installeras.
+kopia "$DB" "${DB}_nf"
+
 # ---------------------------------------------------------------- 5. 366 två gånger
 $Q -1 -d "$DB" -f "$M366" >"$TMP/i1" 2>&1 || { cat "$TMP/i1" >&2; fel '366 gick inte att installera'; }
 grep -q 'NOTICE:  366: ägarens svar 2026-11-25 infört som ägarens avsikt (9): syfte = Att pröva ända till ända' "$TMP/i1" \
@@ -224,16 +231,30 @@ grep -q 'NOTICE:  366: ägarens svar fördes inte in (inget_nytt)' "$TMP/i2" || 
 test "$(avtryck "$DB")" = "$EFTER_AVTRYCK" || fel 'den andra installationen ändrade avtrycket'
 test "$(rader "$DB")" = "$EFTER_RADER" || fel 'den andra installationen ändrade rader'
 diff "$TMP/fore.avtryck" "$TMP/efter.avtryck" | sed -n 's/^[<>] \([fvt]\) \([^ ]*\) .*$/\1 \2/p' | sort -u >"$TMP/andrat"
-printf 'f zeus_avsikt_fraga(uuid,text[])\nf zeus_avsikt_infor_366(uuid)\nf zeus_avsikt_olast_366(uuid)\nf zeus_avsikt_svar()\nf zeus_avsikt_tolka(text[],text)\nf zeus_avsikt_vilar_366(uuid)\nf zeus_selftest_avsikt_tolka_366()\n' \
-  | diff - "$TMP/andrat" >"$TMP/diff" || { cat "$TMP/diff" >&2; fel 'fler eller färre objekt ändrades än 366:s sju funktioner'; }
+printf 'f zeus_avsikt_fraga(uuid,text[])\nf zeus_avsikt_infor_366(uuid)\nf zeus_avsikt_olast_366(uuid,text[])\nf zeus_avsikt_rader_366(text)\nf zeus_avsikt_svar()\nf zeus_avsikt_tolka(text[],text)\nf zeus_avsikt_vilar_366(uuid)\nf zeus_selftest_avsikt_tolka_366()\n' \
+  | diff - "$TMP/andrat" >"$TMP/diff" || { cat "$TMP/diff" >&2; fel 'fler eller färre objekt ändrades än 366:s åtta funktioner'; }
 r=$(monster "$DB"); test "$r" = 1111111111 || fel "självtestet efter 366: $r $($Q -At -d "$DB" -c "select string_agg(detalj, ' | ') from $ST where not ok")"
 r=$(monster_agare "$DB"); test "$r" = 1111111111 || fel "självtestet i ägarens session: $r"
 test "$(rader "$DB")" = "$EFTER_RADER" || fel 'självtestet lämnade rader kvar'
-# 265:s självtest i ägarens session (svaret i beslutskön med kolon, bekräfta och semikolon) är fortfarande grönt.
-$Q -d "$DB" -f "$DIR/avsikt_agare_265.sql" >"$TMP/a265" 2>&1 || { tail -5 "$TMP/a265" >&2; fel '265:s självtest i ägarens session är rött efter 366'; }
-grep -q 'ägarens väg 265: 13/13' "$TMP/a265" || fel "265:s självtest i ägarens session: $(tail -2 "$TMP/a265")"
-echo '366 OK: 366 två gånger: ägarens nio svar införda ordagrant (källa agaren, frågans id, raden i citatet), den väntande frågan inaktuell, ingen ny fråga; andra gången inget nytt; bara 366:s sju funktioner ändrade'
-echo '366 OK: självtestet 10/10 i direkt SQL och i ägarens session; 265:s självtest i ägarens session 13/13'
+# 265:s självtest: 13/13 i direkt SQL (som natten kör det). I ägarens session svarar dess del 12 med raderna "4: bekräfta"
+# (utan underlag) och "okänd: x" och väntar sig att frågan ställs igen direkt; med 366 går de raderna till ärendet och
+# frågan vilar. Del 12 och 13 är därför röda där, och bara de (kolon, semikolon, bokstav och bekräfta läses som förut).
+test "$($Q -At -d "$DB" -c "select count(*) filter (where ok) || '/' || count(*) from zeus_selftest_avsikt_265()")" = 13/13 \
+  || fel '265:s självtest i direkt SQL är rött efter 366'
+r=$($Q -At -d "$DB" <<'SQL'
+begin;
+grant execute on function zeus_selftest_avsikt_265() to authenticator;
+set local session authorization authenticator;
+create temp table a265 on commit drop as select row_number() over () n, ok, detalj from zeus_selftest_avsikt_265();
+reset session authorization;
+select string_agg(case when ok then '1' else '0' end, '' order by n) || ' ' || (select left(detalj, 67) from a265 where n = 12) from a265;
+rollback;
+SQL
+)
+case "$r" in '1111111111100 efter svaret frågas inte bara det som fortfarande är okänt:'*) ;;
+  *) fel "265:s självtest i ägarens session efter 366: $r" ;; esac
+echo '366 OK: 366 två gånger: ägarens nio svar införda ordagrant (källa agaren, frågans id, raden i citatet), den väntande frågan inaktuell, ingen ny fråga; andra gången inget nytt; bara 366:s åtta funktioner ändrade'
+echo '366 OK: självtestet 10/10 i direkt SQL och i ägarens session; 265:s självtest 13/13 i direkt SQL, och i ägarens session är bara del 12 och 13 röda (raderna går till ärendet och frågan vilar)'
 
 # ---------------------------------------------------------------- 6. mutationer
 # Varje mutation görs i en transaktion som rullas tillbaka: funktionens källa ändras (exakt en förekomst), självtestet körs
@@ -276,59 +297,79 @@ SQL
   echo "366 OK: mutationen $1 fångas (direkt $d, ägaren $a)"
 }
 T='zeus_avsikt_tolka(text[],text)'
-mut 'numret kräver kolon, likhetstecken eller parentes (som 265)' "$T" '(?:\s*[:=).–—-]+\s*|\s+)(\S.*)$' '\s*[:=)]\s*(\S.*)$' '2 3 4'
-mut 'numret utan gräns på tre siffror' "$T" '^([0-9]{1,3})' '^([0-9]+)' '6'
-mut 'radslut från Windows tas inte bort ur raden' "$T" "select btrim(x, E' \\t\\r') from" 'select btrim(x) from' '9'
+I='zeus_avsikt_infor_366(uuid)'
+O='zeus_avsikt_olast_366(uuid,text[])'
+mut 'numret kräver kolon, likhetstecken eller parentes (som 265)' "$T" '[:=).–—-]+\s*(\S.*)$' '[:=)]\s*(\S.*)$' '2 3 4'
+mut 'numret utan gräns på tre siffror' "$T" '^([0-9]{1,3})\s*[:=).' '^([0-9]+)\s*[:=).' '6'
+mut 'ett decimaltal eller intervall läses som nummer' "$T" "if m is not null and r ~ '^[0-9]+[.–—-]+[0-9]' then" 'if false then' '6'
+mut 'blanksteg efter numret läses alltid (fortsättningsraden 2 år)' "$T" "continue when v_bart and (v_antal = 0 or v !~* '^([a-f]|ja|nej)(?![a-zåäöA-ZÅÄÖ0-9_-])');" '' '6'
+mut 'en nyckel två gånger i samma svar sparas ändå' "$T" 'continue when (select count(*) from unnest(ks) x where x = ks[i]) > 1;' '' '6'
+mut 'radslut från Windows tas inte bort ur raden' 'zeus_avsikt_rader_366(text)' "select btrim(x, E' \\t\\r') from" 'select btrim(x) from' '9'
+mut 'hårda blanksteg blir inte vanliga' 'zeus_avsikt_rader_366(text)' "replace(coalesce(p_text, ''), chr(160), ' ')" "coalesce(p_text, '')" '2'
 mut 'en bokstav utanför alternativen läses ändå' "$T" 'if m is not null and ascii(lower(m[1])) - 96 <= v_antal then' 'if m is not null then' '5'
+mut 'en bokstav följd av blanksteg och fler ord blir alternativet' "$T" '(?:[),.:]\s*|\s+[–—-]\s+|$)(.*)$' '(?:[),.:]\s*|\s+[–—-]\s+|\s+|$)(.*)$' '6'
 mut 'flera bokstäver läses inte' "$T" 'if m is not null then
         -- Flera bokstäver' 'if false then
         -- Flera bokstäver' '4 5'
 mut 'flera bokstäver utan kontroll mot frågans alternativ' "$T" 'if (select bool_and(ascii(x) - 96 <= v_antal) and count(distinct x) = count(*) from unnest(b) x) then' 'if true then' '5'
-mut 'bindestreck efter den sista bokstaven godtas' "$T" '(?![a-zåäöA-ZÅÄÖ0-9_-])' '(?![a-zåäöA-ZÅÄÖ0-9_])' '6'
+mut 'bindestreck efter den sista bokstaven godtas' "$T" '+)(?![a-zåäöA-ZÅÄÖ0-9_-])' '+)(?![a-zåäöA-ZÅÄÖ0-9_])' '6'
 mut 'Ja med bokstav utan att alternativet börjar med Ja' "$T" "and n.alternativ[ascii(lower(m[3])) - 96] ~* ('^' || m[1] || '(?![a-zåäöA-ZÅÄÖ0-9_])')" '' '5'
 mut 'Ja med bokstav och vilket ord som helst emellan' "$T" "and (m[2] is null or lower(n.nyckel) like lower(m[2]) || '%' or lower(n.etikett) like lower(m[2]) || '%')" '' '5'
 mut 'Ja med bokstav läses inte' "$T" 'if m is not null and ascii(lower(m[3])) - 96 <= v_antal' 'if false and ascii(lower(m[3])) - 96 <= v_antal' '3 5'
-mut 'ett oläst svar ger inget ärende' 'zeus_avsikt_svar()' 'v_arende := zeus_avsikt_olast_366(new.id);' 'v_arende := null;' '8'
+mut 'ett oläst svar ger inget ärende' 'zeus_avsikt_svar()' 'v_arende := zeus_avsikt_olast_366(new.id, v_lasta);' 'v_arende := null;' '8'
+mut 'ett delvis läst svar ger inget ärende (raden tappas tyst)' 'zeus_avsikt_svar()' 'v_arende := zeus_avsikt_olast_366(new.id, v_lasta);' 'if cardinality(v_sparade) = 0 then v_arende := zeus_avsikt_olast_366(new.id, v_lasta); end if;' '8'
 mut 'svaret utan ägarens session' 'zeus_avsikt_svar()' 'if not zeus_agarens_session() then' 'if false then' '8'
 mut 'frågan vilar inte medan ärendet är öppet' 'zeus_avsikt_fraga(uuid,text[])' 'if zeus_avsikt_vilar_366(p) then' 'if false then' '7'
 mut 'ärendet räknas bara när det pågår' 'zeus_avsikt_vilar_366(uuid)' "a.status in ('oppen', 'pagar')" "a.status in ('pagar')" '7'
-mut 'ärendet hos zeus i stället för claude' 'zeus_avsikt_olast_366(uuid)' "'ansvarig', 'claude'," "'ansvarig', 'zeus'," '7'
-mut 'ett tomt svar ger ett ärende' 'zeus_avsikt_olast_366(uuid)' "or btrim(coalesce(b.kommentar, ''), E' \\t\\r\\n') = '' then" 'then' '7 8'
-mut 'en rad utan ägarens svar förs in' 'zeus_avsikt_infor_366(uuid)' "or b.svar is distinct from 'ja' or b.besvarad_at is null" '' '10'
-mut 'ett redan läst svar förs in' 'zeus_avsikt_infor_366(uuid)' "or coalesce(b.resultat, '') not like 'Inget svar kunde läsas%'" '' '10'
-mut 'en känd nyckel skrivs över' 'zeus_avsikt_infor_366(uuid)' 'continue when not (t.nyckel = any(v_okanda)) or' 'continue when' '9'
-mut 'den väntande frågan får ingen förklaring' 'zeus_avsikt_infor_366(uuid)' 'where q.id = v_oppen and q.svar is null' 'where false and q.id = v_oppen and q.svar is null' '9'
-mut 'ärendet löses inte när svaret är infört' 'zeus_avsikt_infor_366(uuid)' 'if v_arende is not null then' 'if false then' '9'
+mut 'ett ärende som pågår räknas inte som öppet' 'zeus_avsikt_vilar_366(uuid)' "a.status in ('oppen', 'pagar')" "a.status in ('oppen')" '7'
+mut 'ärendet hos zeus i stället för claude' "$O" "'ansvarig', 'claude'," "'ansvarig', 'zeus'," '7'
+mut 'ett svar utan olästa rader ger ett ärende' "$O" 'if cardinality(v_olasta) = 0 then' 'if false then' '7 8'
+mut 'lästa rader står som olästa i ärendet' "$O" "where not (x = any(coalesce(p_lasta, '{}'))) order by o" 'order by o' '7'
+mut 'en rad utan ägarens svar förs in' "$I" "or b.svar is distinct from 'ja' or b.besvarad_at is null" '' '10'
+mut 'en annan bunt förs in' "$I" "b.bunt is distinct from 'agarens_avsikt' or " '' '10'
+mut 'en fråga för ett annat projekt förs in' "$I" 'or b.project_id is distinct from fr.project_id' '' '10'
+mut 'ett redan läst svar förs in' "$I" "or (coalesce(b.resultat, '') not like 'Inget svar kunde läsas%'" 'or (true' '10'
+mut 'en känd nyckel skrivs över' "$I" 'continue when not (t.nyckel = any(v_okanda));' '' '9'
+mut 'den väntande frågan får ingen förklaring' "$I" 'where q.id = v_oppen and q.svar is null' 'where false and q.id = v_oppen and q.svar is null' '9'
+mut 'ärendet löses inte när svaret är infört' "$I" 'if v_arende is not null then' 'if false then' '9'
+mut 'ärendet löses fast rader är olästa' "$I" 'if not v_olost then' 'if true then' '10'
+mut 'olästa rader i ett infört svar ger inget ärende' "$I" 'if v_olost and not zeus_avsikt_vilar_366(fr.project_id) then' 'if false then' '10'
 mut 'service_role kör införandet' '' 'grant execute on function zeus_avsikt_infor_366(uuid) to service_role;' '' '1'
 test "$(avtryck "$DB")" = "$EFTER_AVTRYCK" || fel 'mutationerna lämnade något kvar'
 echo "366 OK: $MUT mutationer fångas"
 
-# ---------------------------------------------------------------- 7. nattpasset (322) kör sviten grön
-# För tidens skull (hela nattpasset tar över en minut) tas de andra sviterna bort i kopian: nattpassets egen körning
-# (zeus_natt.command) kör då bara 366:s svit. Passet som helhet blir inte godkänt utan de andra; det prövas inte här.
-if [ "$($Q -At -d "$DB" -c "select to_regprocedure('zeus_natt.command()') is not null")" = t ]; then
-  kopia "$DB" "${DB}_natt"
-  $Q -d "${DB}_natt" -c "alter database \"${DB}_natt\" set cron.use_background_workers = 'off'"
-  $Q -d "${DB}_natt" >/dev/null 2>&1 <<'SQL'
-do $$ declare r record; begin
-  for r in select p.oid::regprocedure::text f from pg_proc p
-            where p.pronamespace = 'public'::regnamespace and p.proname like 'zeus\_selftest\_%' and p.pronargs = 0 and p.prokind = 'f'
-              and p.proname <> 'zeus_selftest_avsikt_tolka_366' loop
-    begin execute 'drop function ' || r.f; exception when others then null; end;
-  end loop;
-end $$;
-SQL
-  test "$($Q -At -d "${DB}_natt" -c "select jsonb_path_query_array(zeus_natt.catalog(), '$[*].name')")" = '["zeus_selftest_avsikt_tolka_366"]' \
-    || fel 'nattpassets katalog i kopian är inte bara 366:s svit'
-  cmd=$($Q -At -d "${DB}_natt" -c "select zeus_natt.command()")
-  psql -X -q -d "${DB}_natt" -c "$cmd" >/dev/null 2>&1 || true
-  n=$($Q -At -d "${DB}_natt" -c "select count(*) from zeus_natt.result r where r.funktion = 'zeus_selftest_avsikt_tolka_366' and r.status = 'passed' and r.ok = 10 and r.totalt = 10")
-  slang "${DB}_natt"
-  [ "$n" = 1 ] || fel "nattpasset: 366:s svit är inte med och grön ($n)"
-  echo '366 OK: nattpassets körning har sviten med och grön (10/10)'
-else
-  fel 'basen saknar 322 (zeus_natt)'
-fi
+# ---------------------------------------------------------------- 7. nattpasset (322) med alla sviter, före och efter 366
+# Två kopior, samtidigt: före-läget (innan 366) och efter-läget (366 installerad). Ingen svit som var grön före får vara
+# röd efter. 364:s lärdom och granskningen av 366 (B1): en ny svit kan fälla en annan (zeus_selftest_elpris_bort läser
+# alla funktioners källa), och det syns bara när alla sviter körs med migrationen installerad.
+test "$($Q -At -d "$DB" -c "select to_regprocedure('zeus_natt.command()') is not null")" = t || fel 'basen saknar 322 (zeus_natt)'
+kopia "$DB" "${DB}_ne"
+natt() { # $1 databas, $2 fil för resultatet (funktion|status|ok|totalt)
+  $Q -d "$1" -c "alter database \"$1\" set cron.use_background_workers = 'off'"
+  cmd=$($Q -At -d "$1" -c "select zeus_natt.command()")
+  psql -X -q -d "$1" -c "$cmd" >/dev/null 2>&1 || true
+  $Q -At -d "$1" -c "select r.funktion || '|' || r.status || '|' || r.ok || '|' || r.totalt from zeus_natt.result r order by r.funktion" >"$2"
+}
+natt "${DB}_nf" "$TMP/natt.fore" &
+p1=$!
+natt "${DB}_ne" "$TMP/natt.efter" &
+p2=$!
+wait "$p1" || fel 'nattpasset före 366 gick inte att köra'
+wait "$p2" || fel 'nattpasset efter 366 gick inte att köra'
+NF=$(wc -l <"$TMP/natt.fore"); NE=$(wc -l <"$TMP/natt.efter")
+[ "$NF" -ge 200 ] && [ "$NE" = "$((NF + 1))" ] || fel "nattpasset körde inte alla sviter (före $NF, efter $NE)"
+grep -q '^zeus_selftest_avsikt_tolka_366|passed|10|10$' "$TMP/natt.efter" || fel "nattpasset: 366:s svit är inte med och grön: $(grep avsikt_tolka_366 "$TMP/natt.efter" || echo saknas)"
+grep -q '^zeus_selftest_elpris_bort|passed|' "$TMP/natt.efter" || fel "nattpasset efter 366: $(grep elpris_bort "$TMP/natt.efter" || echo 'zeus_selftest_elpris_bort saknas')"
+RODA=""
+for s in $(sed -n 's/^\([a-z0-9_]*\)|passed|.*$/\1/p' "$TMP/natt.fore"); do
+  grep -q "^$s|passed|" "$TMP/natt.efter" && continue
+  # En gång till, direkt: en svit som beror på klockan (en timgräns) ska inte fälla provet.
+  d=$($Q -At -d "${DB}_ne" -c "select count(*) > 0 and count(*) = count(*) filter (where ok is true) from public.$s()" 2>/dev/null || echo f)
+  [ "$d" = t ] || RODA="$RODA $(grep "^$s|" "$TMP/natt.efter" || echo "$s|saknas")"
+done
+slang "${DB}_nf"; slang "${DB}_ne"
+[ -z "$RODA" ] || fel "sviter som var gröna före 366 är röda efter:$RODA"
+echo "366 OK: nattpasset med alla sviter före ($NF) och efter ($NE) 366: ingen svit som var grön före är röd efter, 366:s svit grön (10/10), zeus_selftest_elpris_bort grön"
 
 # ---------------------------------------------------------------- 8. återställningen
 $Q -1 -d "$DB" -f "$A366" >"$TMP/a1" 2>&1 || { cat "$TMP/a1" >&2; fel 'återställningen gick inte att köra'; }
