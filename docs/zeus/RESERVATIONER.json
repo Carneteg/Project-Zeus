@@ -1819,6 +1819,20 @@
       "lage": "Byggd lokalt på grenen 2026-11-26, inte pushad och ingen PR. Återstår: fristående granskning på exakt slutversion, push, PR, grön CI, merge och drift-ja.",
       "gren": "claude/rokprov-inlamning-sha",
       "pr": null
+    },
+    {
+      "id": "kommandobryggan-vantar-bara-beslut-20261126",
+      "vad": "Fliken \"Väntar på dig\" i Kommandobryggan v3 visar bara riktiga beslut (Tobias 2026-11-26 cirka 06:00 CET: \"det är ju helt galet för många saker\"; regeln R4 i planen Zeus ända till ända, version 2, och AUTONOMI.md \"Ändring 2026-11-25\"). Överst \"Beslut för dig\": ägarfrågor utom procedurfrågor och spärrar som bara ägaren kan häva. Under, hopfällt, \"Zeus och assistenterna hanterar (n)\": tydligt tekniska ärenden, igenkända bara på serverns fasta text, aldrig på modellens fria text (den fasta falska nyckelfrågan i början, utredningens fasta slut \"ÅTGÄRD: AVFÄRDA ORSAK: RIKTNING\", orsaken teknisk, vänta eller kör_igen i prefixet \"Behöver ägaren (261, …)\", och vakter som molnkörning utan kvitto; stoppvaktens riktiga budget-, riktnings-, konto- och nyckelfrågor står kvar som beslut), \"Skyddad merge\"-frågor (bunt cockpit272:) och steg i arbetsläget vars \"väntar på\" är exakt \"Ditt ja att starta\". Klassningen är den rena funktionen vantarKlass; okänd källa blir ett beslut. Fliketiketten och den stora siffran räknar bara besluten, utan \"minst\"; en inaktuell synk av arbetsläget står som en dämpad rad i den hopfällda gruppen. En Skyddad merge-fråga vars PR enligt arbetsläget redan är mergad eller stängd visas inte. Inga nya läsningar och ingen SQL.",
+      "kedjesteg": "undantag (ägarens klagomål 2026-11-26; uppdraget låg i ärende #1097)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "skrivomrade": "sites-admin/v3/src/js/41c-vantar.js, sites-admin/v3/src/css/08-vantar.css, den byggda sites-admin/v3/index.html (node sites-admin/build.mjs), provet sites-admin/test-v3-vantar.cjs, docs/zeus/AGARBESLUT.md och den här filen.",
+      "klart": "node sites-admin/build.mjs --check och alla sites-admin/test-v3-*.cjs gröna; test-v3-vantar.cjs visar ägarens exempel med 15 poster som 3 beslut och 12 i den hopfällda gruppen; tests.test_contracts, tests.test_reservationer och tests.test_agarbeslut gröna.",
+      "beroenden": "Inga.",
+      "kraver_tobias": "Ja för merge: sites-admin/ står på C-listan.",
+      "lage": "Byggs",
+      "gren": "claude/vantar-bara-beslut",
+      "pr": null
     }
   ]
 }
