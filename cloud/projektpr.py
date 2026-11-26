@@ -87,7 +87,7 @@ class Avbruten(Exception):
 RPC = ('zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_granskad', 'zeus_moln_klar',
        'zeus_byggorder_forbedomning_underlag', 'zeus_byggorder_forbedomning_spara', 'zeus_forsok_logga',
        'zeus_byggorder_kontext', 'zeus_skyddsbrott_logga', 'zeus_bevis_logga', 'zeus_sjalv_granskad',
-       'zeus_import_granskad')
+       'zeus_import_granskad', 'zeus_byggorder_granskningshinder')
 BEVIS_SOKVAG = re.compile(r'^[0-9a-f-]{36}/[0-9a-f-]{36}/(fore|efter)-(desktop|mobil)-(ljus|mork)\.png$')
 
 
@@ -604,7 +604,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     if vakt is not None:
         # 211: den slutliga diffen, exakt det som pushas, prövas igen.
         vakt([x for x in git(gitdir, wt, 'diff', '--name-only', '--no-renames', '-z', base, head, run=run).split('\0') if x])
-    if len(diff) > MAX_DIFF:
+    diff_kortad = len(diff) > MAX_DIFF
+    if diff_kortad:
         diff = diff[:MAX_DIFF] + '\n… (diffen kortad)'
 
     # 240: de ändrade filer som rör projektets skyddade sökvägar. Planen och ordern nekas redan i databasen (237),
@@ -634,7 +635,11 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     pr, url = gh.open_pr(branch, f"Del {order['del_nr']}: {order['titel']}", body, base=bas_gren)
     # 209: PR och exakt head till försöksloggen; databasen sätter verifierad_sha när delen godkänns.
     historik.update({'pr_nummer': pr, 'head_sha': head if SHA.match(head) else None})
-    db.rpc('zeus_byggorder_inlamnad', {'p_order': order['order_id'], 'p_kostnad_sek': kostnad})
+    inlamning = {'p_order': order['order_id'], 'p_kostnad_sek': kostnad}
+    if granskarfamiljer is not None:
+        # Växelns kandidatgrind kräver den inlämnade versionen innan den får välja granskare.
+        inlamning.update({'p_pr': pr, 'p_head': head})
+    db.rpc('zeus_byggorder_inlamnad', inlamning)
 
     lage, rader = wait_ci(gh, head, sleep=sleep, timeout=ci_timeout, ingen_ar_rod=imp is None)
     historik['tester'] = {**(getattr(gh, 'tester', None) or {'grona': 0, 'roda': 0, 'ci_url': None}), 'lage': lage}
@@ -655,13 +660,15 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         if vald is None and granskarfamiljer is not None:
             byggmodeller = utfall['modeller']
             byggfamiljer = {modell.partition('/')[0] for modell in byggmodeller}
-            if byggfamiljer and '?' not in byggfamiljer:
+            if diff_kortad or re.search(r'^Binary files .* differ$', diff, flags=re.MULTILINE):
+                fel = 'Reservgranskningen behöver hela ändringen som läsbar diff.'
+            elif byggfamiljer and '?' not in byggfamiljer:
                 # Samma familjegräns som zeus_modellanslutning_familj (273).
                 google = {'google', 'gemini_aistudio', 'gemini_vertex_eu'}
                 if byggfamiljer & google:
                     byggfamiljer |= google
                 familjer = [familj for familj in granskarfamiljer() if familj not in byggfamiljer][:20]
-            if not familjer:
+            if not familjer and not fel:
                 fel = 'Ingen granskarfamilj skild från den faktiska byggaren är tillgänglig.'
         if vald is not None or familjer:
             granskare = vaxel_factory('granska', 'zeus_projektgranskning_v1')
@@ -677,6 +684,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 modeller = granskare.modeller
                 if len(modeller) != 1 or next(iter(modeller)).partition('/')[0] not in familjer:
                     fel = 'Reservgranskningens faktiska modellfamilj kunde inte verifieras.'
+                elif utslag is None:
+                    fel = 'Reservgranskaren gav inget giltigt utlåtande.'
             if not fel:
                 if not ok:
                     mot = (GRANSKARE_PREFIX + mot)[:2000]  # 249: fri modelltext är aldrig molnets miljöfel
@@ -687,6 +696,9 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                           'för denna kodversion. Ingen AI-granskare krävs för byggstart.')
             kod = 'reservgranskare_saknas' if fel else 'kriteriebevis_saknas'
             historik.update({'granskare': None, 'kriterier': [], 'verifieringsarbete': kod})
+            if fel:
+                db.rpc('zeus_byggorder_granskningshinder', {
+                    'p_order': order['order_id'], 'p_head': head, 'p_motivering': mot})
             return {'ok': False, 'pr': pr, 'url': url, 'branch': branch, 'head': head,
                     'kostnad_sek': kostnad, 'motivering': mot, 'verifieringsarbete': kod,
                     'text': f'PR #{pr} byggd; leveransen är inte verifierad. {mot}'}
