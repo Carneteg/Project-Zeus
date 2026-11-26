@@ -1,0 +1,275 @@
+"""366: ägarens svar om avsikten läses också med punkt eller blanksteg efter frågans nummer, ett oläst svar blir ett
+ärende i stället för en ny fråga, och ägarens redan givna svar för Elpriskollen förs in (Tobias 2026-11-26 cirka 14:15
+CET: "Denna har jag svarat på flera gånger Elpriskollens nio frågor i Beslutskön (en rad per fråga)."). Statiska prov av
+migrationen, återställningen, kedjan, listorna, driftordningen, reservationen och ägarbeslutet; databasprovet är
+tests/db/avsikt_tolka_366.sh.
+
+Läget i drift 2026-11-26: frågan "Elpriskollen: ägarens avsikt (9 frågor)" besvarad fyra gånger sedan 23/11, varje gång
+med resultatet "Inget svar kunde läsas", eftersom zeus_avsikt_tolka (265) krävde kolon, likhetstecken eller parentes
+efter frågans nummer."""
+import hashlib
+import json
+import re
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+from scripts import zeus_drift_godkand as z  # noqa: E402
+import drift_klassa as klassa  # noqa: E402
+import isolerat_prov as ip  # noqa: E402
+
+MIG_NAMN = "366_avsikt_tolka_punkt.sql"
+MIG = (ROOT / "supabase/migrations" / MIG_NAMN).read_text(encoding="utf-8")
+ATER = (ROOT / "supabase/rollback" / MIG_NAMN).read_text(encoding="utf-8")
+M265 = (ROOT / "supabase/migrations/265_agarens_avsikt.sql").read_text(encoding="utf-8")
+KEDJA = (ROOT / "tests/db/selftest.sh").read_text(encoding="utf-8")
+PROV = (ROOT / "tests/db/avsikt_tolka_366.sh").read_text(encoding="utf-8")
+
+# md5 av pg_get_functiondef i en PG16-kedja i driftens ordning (scripts/isolerat_prov.bas_ordning); driften är inte läst.
+FORE = {"zeus_avsikt_tolka(text[],text)": "3adaf5592eefba457702a3ce7ac02377",
+        "zeus_avsikt_svar()": "94241275eff241f73be7c07d20210167",
+        "zeus_avsikt_fraga(uuid,text[])": "0dd87fa43d614a8c2b9dbe2ffa0a7c49"}
+EFTER = {"zeus_avsikt_tolka(text[],text)": "536f66b25f8c4a15d3245dd37e8c920a",
+         "zeus_avsikt_svar()": "54779af17f8c31769c42eaaf7a0f3fa7",
+         "zeus_avsikt_fraga(uuid,text[])": "990f2d56b4b510ae3b6fe37ee3ab153d"}
+NYA = ("zeus_avsikt_vilar_366(uuid)", "zeus_avsikt_olast_366(uuid)", "zeus_avsikt_infor_366(uuid)",
+       "zeus_selftest_avsikt_tolka_366()")
+SVAR = "94915ccc-8f85-475f-9d6c-4a6c026c0eda"
+PROJEKT = "34892b56-244f-4bb0-b2f0-b39827af8644"
+# Ägarens svar 2026-11-25, rad för rad. Raderna får stå i självtestet och i provet, men aldrig i migrationens datasteg.
+SVAR25 = ("1. Att pröva ända till ända, det vill säga från ide till produktion och sedan försäljning", "2. Privatkunder",
+          "3. D", "4. A", "5. B", "6. A", "7. Att jag tjänar minst 1 krona på det", "8. Ja  - C", "9. Ja Admin A")
+
+
+def funktion(namn, text=MIG):
+    i = text.index("create or replace function " + namn + "(")
+    return text[i:text.index("$$;", i) + 3]
+
+
+def kropp265(namn):
+    """Funktionens kropp i 265, utan huvudet."""
+    f = funktion(namn, M265)
+    return f[f.index("declare"):]
+
+
+class Migration366(unittest.TestCase):
+    def test_kallkontroll_fore_allt(self):
+        forsta = MIG.index("do $kalla366$")
+        self.assertLess(forsta, MIG.index("create or replace function"))
+        kalla = MIG[forsta:MIG.index("end $kalla366$;")]
+        for namn in FORE:
+            self.assertIn("('public.%s', '%s', '%s'," % (namn, FORE[namn], EFTER[namn]), kalla)
+        for namn in NYA:
+            self.assertRegex(kalla, re.escape("('public.%s', '" % namn) + "[0-9a-f]{32}'")
+        self.assertIn("okänd källa för % (md5 %); ingenting ändrat", kalla)
+        self.assertIn("oväntad ägare, ACL, security, volatilitet eller search_path för %; ingenting ändrat", kalla)
+        self.assertIn("265:s trigger zeus_avsikt_svar på zeus_agarbeslut saknas eller är avstängd; ingenting ändrat", kalla)
+        self.assertIn("to_regprocedure('public.zeus_arende_oppna(jsonb)') is null", kalla)
+        # Slutkontrollen: alla sju funktioner har 366:s källa och ingen API-roll.
+        slut = MIG[MIG.index("do $slut366$"):MIG.index("end $slut366$;")]
+        for namn in list(FORE) + list(NYA):
+            self.assertIn("('public.%s', '" % namn, slut)
+        for md5 in EFTER.values():
+            self.assertIn(md5, slut)
+        self.assertNotRegex(MIG, r"@[A-Z]+@")
+
+    def test_inga_andra_funktioner_ersatts(self):
+        namn = re.findall(r"^create or replace function (\w+)\(", MIG, re.M)
+        self.assertEqual(namn, ["zeus_avsikt_tolka", "zeus_avsikt_vilar_366", "zeus_avsikt_olast_366", "zeus_avsikt_fraga",
+                                "zeus_avsikt_svar", "zeus_avsikt_infor_366", "zeus_selftest_avsikt_tolka_366"])
+        for s in ("create table", "alter table", "create trigger", "drop trigger", "cron.", "insert into zeus_installningar",
+                  "create or replace view", "create policy"):
+            self.assertNotIn(s, MIG, s)
+        # 265 är fortfarande den senaste källan för de tre funktionerna (ingen migration mellan 265 och 366 ersätter dem).
+        for f in sorted((ROOT / "supabase/migrations").glob("[0-9][0-9][0-9]_*.sql")):
+            if f.name in ("265_agarens_avsikt.sql", MIG_NAMN):
+                continue
+            t = f.read_text(encoding="utf-8")
+            for n in ("zeus_avsikt_tolka", "zeus_avsikt_svar", "zeus_avsikt_fraga"):
+                self.assertNotRegex(t, r"(?i)create or replace function (public\.)?%s\(" % n, f.name)
+
+    def test_tolkningen(self):
+        f = funktion("zeus_avsikt_tolka")
+        self.assertIn(r"'^([0-9]{1,3})(?:\s*[:=).–—-]+\s*|\s+)(\S.*)$'", f)
+        self.assertIn(r"'^([a-zåäö_]+)\s*[:=)]\s*(.+)$', 'i'", f)  # nyckelnamn som i 265
+        self.assertIn("if i between 1 and cardinality(p_nycklar) then k := p_nycklar[i]; end if;", f)
+        self.assertIn("if v_antal > 0 then", f)
+        # Bokstäverna prövas bara inom frågans alternativ, och bara med avgränsare efter bokstaven.
+        self.assertIn(r"'^([a-f])\s*(?:[),.:]\s*|\s+[–—-]\s+|\s+|$)(.*)$', 'i'", f)
+        self.assertIn("if m is not null and ascii(lower(m[1])) - 96 <= v_antal then", f)
+        self.assertIn("string_agg(n.alternativ[ascii(x) - 96], ' och ' order by o)", f)
+        self.assertIn("bool_and(ascii(x) - 96 <= v_antal) and count(distinct x) = count(*)", f)
+        self.assertIn("~* ('^' || m[1] || '(?![a-zåäöA-ZÅÄÖ0-9_])')", f)
+        self.assertIn("lower(n.nyckel) like lower(m[2]) || '%' or lower(n.etikett) like lower(m[2]) || '%'", f)
+        self.assertIn("language plpgsql stable set search_path = public", f)
+        self.assertNotIn("security definer", f)
+
+    def test_svaret_och_fragan_ar_265_med_markta_andringar(self):
+        # Kopiorna är 265:s funktioner rad för rad; bara rader märkta 366 (och det som hör till dem) har tillkommit.
+        for namn, nya in (("zeus_avsikt_fraga", 6), ("zeus_avsikt_svar", 12)):
+            gammal = kropp265(namn).splitlines()
+            ny = funktion(namn)
+            ny = ny[ny.index("declare"):].splitlines()
+            kvar = list(ny)
+            saknas = []
+            for rad in gammal:
+                if rad in kvar:
+                    kvar.remove(rad)
+                else:
+                    saknas.append(rad)
+            self.assertLessEqual(len(kvar), nya, (namn, kvar))
+            # 265:s rader finns kvar, utom dem som 366 skriver om (resultatets första gren i svaret).
+            self.assertLessEqual(len(saknas), 1 if namn == "zeus_avsikt_svar" else 0, (namn, saknas))
+        fraga = funktion("zeus_avsikt_fraga")
+        self.assertIn("  if zeus_avsikt_vilar_366(p) then\n    return v_id;\n  end if;", fraga)
+        self.assertLess(fraga.index("select id into v_id from zeus_agarbeslut"), fraga.index("if zeus_avsikt_vilar_366(p) then"))
+        self.assertLess(fraga.index("if zeus_avsikt_vilar_366(p) then"), fraga.index("insert into zeus_agarbeslut"))
+        svar = funktion("zeus_avsikt_svar")
+        self.assertIn("if not zeus_agarens_session() then", svar)
+        self.assertIn("    if cardinality(v_sparade) = 0 then\n      v_arende := zeus_avsikt_olast_366(new.id);\n    end if;", svar)
+        # Ett tomt ja ger 265:s meddelande ordagrant.
+        gammalt = "'Inget svar kunde läsas (skriv en rad per fråga, till exempel \"3: a\"). Frågan ställs igen när något beror på den.'"
+        self.assertIn(gammalt, svar)
+        self.assertIn(gammalt, M265)
+        self.assertIn("'Inget svar kunde läsas automatiskt. Ditt svar ligger ordagrant i ett ärende hos Claude", svar)
+        self.assertNotIn("drop trigger", MIG)
+
+    def test_arendet(self):
+        f = funktion("zeus_avsikt_olast_366")
+        for s in ("'klass', 'arbete'", "'kalla', 'avsikt'", "'signatur', 'avsikt:olast:' || fr.project_id::text", "'ansvarig', 'claude'",
+                  "zeus_arende_oppna(jsonb_build_object(", "'kommentar', b.kommentar", "Fråga inte ägaren igen.",
+                  "btrim(coalesce(b.kommentar, ''), E' \\t\\r\\n') = '' then\n    return null;"):
+            self.assertIn(s, f)
+        v = funktion("zeus_avsikt_vilar_366")
+        self.assertIn("a.kalla = 'avsikt' and a.signatur = 'avsikt:olast:' || p::text and a.status in ('oppen', 'pagar')", v)
+
+    def test_inforandet_hardkodar_inte_svaret(self):
+        f = funktion("zeus_avsikt_infor_366")
+        for s in ("b.bunt is distinct from 'agarens_avsikt' or b.svar is distinct from 'ja' or b.besvarad_at is null",
+                  "b.status is distinct from 'verkstalld'", "coalesce(b.resultat, '') not like 'Inget svar kunde läsas%'",
+                  "for t in select * from zeus_avsikt_tolka(fr.nycklar, b.kommentar) loop",
+                  "continue when not (t.nyckel = any(v_okanda)) or t.varde ~* '^\\s*bekräfta';",
+                  "perform zeus_avsikt_spara(fr.project_id, t.nyckel, t.varde, 'agaren',",
+                  "Infört av migration 366 '", "'efter rättad tolkning, med ägarens drift-ja.]', null, p_svar);",
+                  "set status = 'inaktuell'", "Du behöver inte svara igen.", "perform zeus_arende_uppdatera(v_arende, 'lost',"):
+            self.assertIn(s, f)
+        # Inga claims och ingen ägarsession i införandet eller i migrationens datasteg.
+        steg = MIG[MIG.index("do $infor366$"):MIG.index("end $infor366$;")]
+        for text in (f, steg):
+            for s in ("request.jwt", "set_config(", "session authorization", "svar_backfill", "session_replication_role"):
+                self.assertNotIn(s, text, s)
+        self.assertEqual(steg.count("zeus_avsikt_infor_366('%s')" % SVAR), 1)
+        self.assertIn("raise notice '366: ägarens svar 2026-11-25 infört som ägarens avsikt (%): %.", steg)
+        self.assertIn("raise notice '366: ägarens svar fördes inte in (%): %'", steg)
+        # Svaret står bara i självtestet (som provfall), aldrig i datasteget eller i de funktioner som skriver.
+        utan_st = MIG.replace(funktion("zeus_selftest_avsikt_tolka_366"), "")
+        for rad in SVAR25:
+            if len(rad) > 6:
+                self.assertNotIn(rad, utan_st, rad)
+        self.assertNotIn(PROJEKT, MIG)  # den väntande frågan hittas på projektet i raden, inte på ett id i filen
+        self.assertNotIn("4f531837-9794-4090-94e3-576d36532ce9", utan_st.split("-- ====", 1)[1])
+
+    def test_sjalvtestet_och_rattigheter(self):
+        st = funktion("zeus_selftest_avsikt_tolka_366")
+        self.assertEqual(st.count("raise exception 'zeus_selftest_rollback';"), 1)
+        self.assertIn("exception when others then\n    if sqlerrm <> 'zeus_selftest_rollback' then", st)
+        self.assertEqual(len(re.findall(r"^    '\d+\. ", st, re.M)), 10)
+        for rad in SVAR25:
+            self.assertIn(rad, st, rad)
+        for rad in ("3. A och D", "8 Ja, för att se elpriserna och reklamföring", "9 A", "2026 ska vi vara klara", "10 kronor per månad",
+                    "1. Att pröva ända till ända", "3. e-handel med provision", "99999999999: långt tal"):
+            self.assertIn(rad, st, rad)
+        # Egna rader: provets projekt skapas i självtestet, och ingen fråga, avsikt eller ärende läses utan projektets id.
+        self.assertEqual(st.count("insert into board_projects (name, thesis, status) values ('Avsikt 366 "), 6)
+        for m in re.finditer(r"from (zeus_arende|zeus_projekt_avsikt)\b[^;]*?;", st):
+            self.assertRegex(m.group(0), r"project_id = p[a-f]\b|\bid = (ar|q)\b", m.group(0)[:120])
+        for namn in list(FORE) + list(NYA):
+            self.assertIn("revoke all on function %s from public, anon, authenticated, service_role;"
+                          % namn.replace(",", ", ").replace("uuid, text[]", "uuid, text[]"), MIG)
+        self.assertNotRegex(MIG, r"(?m)^grant ")
+        r = klassa.klassa_text(MIG, MIG_NAMN)
+        self.assertEqual(r.klass, "BK-C")
+        self.assertEqual(z.transaktionskontroll(MIG), [])
+        self.assertEqual(z.transaktionskontroll(ATER), [])
+        self.assertEqual(z.sjalvtester(MIG), ["zeus_selftest_avsikt_tolka_366"])
+
+    def test_aterstallningen(self):
+        for md5 in list(FORE.values()) + list(EFTER.values()):
+            self.assertIn(md5, ATER)
+        self.assertIn("har en okänd källa (md5 %). Ingenting ändrat.", ATER)
+        self.assertLess(ATER.index("do $kalla366$"), ATER.index("CREATE OR REPLACE FUNCTION public.zeus_avsikt_tolka("))
+        for namn in NYA:
+            self.assertIn("drop function if exists public.%s;" % namn, ATER)
+        # 265:s kroppar ordagrant.
+        for namn in ("zeus_avsikt_tolka", "zeus_avsikt_svar", "zeus_avsikt_fraga"):
+            k = kropp265(namn)
+            self.assertIn(k[:k.rindex("end $$;")], ATER, namn)
+        for s in ("delete from", "update ", "drop trigger", "truncate"):
+            self.assertNotIn(s, ATER.split("-- 265:s källor, ordagrant.")[0].split("end $kalla366$;")[1] + ATER.split("drop function if exists")[1], s)
+        self.assertIn("ligger kvar som ägarens avsikt", ATER)
+
+    def test_kedjan_och_listorna(self):
+        u = ip.SELFTEST_UPPSKJUTNA
+        self.assertEqual([f for f in u if f <= "366_~"][-1], MIG_NAMN)
+        self.assertIn('if [ "$(basename "$f")" = "366_avsikt_tolka_punkt.sql" ]; then m366="$f"; continue; fi', KEDJA)
+        self.assertIn('elif ! sh "$DIR/avsikt_tolka_366.sh" "$DB"; then echo "prov 366 misslyckades" >&2; fail=1; fi', KEDJA)
+        self.assertTrue(KEDJA.endswith("\nexit $fail\n"))
+        self.assertFalse(MIG.startswith("-- körs efter:"))
+        bas = [f for f in ip.bas_ordning(str(ROOT), 366) if f]
+        self.assertIn("supabase/migrations/253_beslutsrouting.sql", bas)
+        self.assertIn("supabase/migrations/265_agarens_avsikt.sql", bas)
+        self.assertNotIn("supabase/migrations/" + MIG_NAMN, bas)
+        self.assertIn("ip.bas_ordning('.', 366)", PROV)
+        for f in ("legacy_pass_probe.py", "real_suite_probe.py"):
+            t = (ROOT / "docs/reviews/nightly-isolation-2026-11-15" / f).read_text(encoding="utf-8")
+            self.assertRegex(t, r"364, ?366(?:, ?3[6-9][0-9])*[)}]", f)
+
+    def test_dbprovet(self):
+        self.assertGreaterEqual(len(re.findall(r"^stopp ", PROV, re.M)) + len(re.findall(r"^  stopp ", PROV, re.M)), 5)
+        self.assertGreaterEqual(len(re.findall(r"^mut '", PROV, re.M)), 22)
+        for rad in SVAR25:
+            self.assertIn(rad + "\n", PROV, rad)
+        for t in ('test "$t" = " 10/10 10/10"', "r.funktion = 'zeus_selftest_avsikt_tolka_366'", "set session authorization authenticator;",
+                  "hemsida=Ja, för information", "adminsida=Ja, för att styra och följa projektet", "intaktsmodell=Annonser",
+                  "exit_agande=Sälja till ett bolag när det har vuxit", "test \"$r\" = '9 9'", "fel '366 ställde en ny fråga'",
+                  "avsikt_agare_265.sql", "ägarens väg 265: 13/13", "(inget_nytt)", "fel 'återställningen ändrade rader (de införda avsikterna ska ligga kvar)'",
+                  FORE["zeus_avsikt_tolka(text[],text)"], EFTER["zeus_avsikt_tolka(text[],text)"], SVAR, PROJEKT):
+            self.assertIn(t, PROV)
+
+    def test_status_reservation_och_agarbeslut(self):
+        status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
+        self.assertNotEqual("366" in status["ej_i_drift"], "366" in status["i_drift"])
+        text = status["driftordning"]["366"]
+        for ord_ in ("Kräver 253 och 265 (i drift)", SVAR, PROJEKT, "tests/db/avsikt_tolka_366.sh", "supabase/rollback/366_avsikt_tolka_punkt.sql",
+                     "zeus_selftest_avsikt_tolka_366 10/10", "Kontroll-SELECT före drift-ja", "Inga claims sätts",
+                     "hemsida = Ja, för information", "adminsida = Ja, för att styra och följa projektet", "ingen post i DRIFT_JA.json",
+                     "Denna har jag svarat på flera gånger Elpriskollens nio frågor i Beslutskön (en rad per fråga)."):
+            self.assertIn(ord_, text)
+        for d in list(FORE.values()) + list(EFTER.values()):
+            self.assertIn(d, text)
+        self.assertIn(hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest(), text)
+        self.assertIn(hashlib.sha256((ROOT / "supabase/rollback" / MIG_NAMN).read_bytes()).hexdigest(), text)
+        # 366 beror inte på något som inte är i drift (inte 363, 364 eller 365).
+        krav = z.forutsattningar("366", MIG, status)
+        self.assertEqual(krav, ["253", "265"])
+        for nr in krav:
+            self.assertIn(nr, status["i_drift"])
+        for nr in ("363", "364", "365"):
+            self.assertNotRegex(text, r"(?i)(kräver|körs? efter|kör efter)[^.]*\b%s\b" % nr)
+        ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))["migrationer"]
+        if "366" in ja:  # drift-ja:t är bundet till exakt SQL-filen och återställningen
+            self.assertEqual(ja["366"]["sql_sha256"], hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest())
+            self.assertEqual(ja["366"]["rollback_sha256"], hashlib.sha256((ROOT / "supabase/rollback" / MIG_NAMN).read_bytes()).hexdigest())
+        res = json.loads((ROOT / "docs/zeus/RESERVATIONER.json").read_text(encoding="utf-8"))
+        rad = [m for m in res["migrationer"] if m["nummer"] == 366]
+        self.assertEqual(len(rad), 1)
+        self.assertEqual((rad[0]["agare"], rad[0]["gren"]), ("claude", "claude/avsikt-tolka-punkt"))
+        agar = (ROOT / "docs/zeus/AGARBESLUT.md").read_text(encoding="utf-8")
+        self.assertIn('| 14:15 CET | "Denna har jag svarat på flera gånger Elpriskollens nio frågor i Beslutskön (en rad per fråga)." |', agar)
+
+
+if __name__ == "__main__":
+    unittest.main()

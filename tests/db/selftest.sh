@@ -325,6 +325,7 @@ m356=""
 m357=""
 m358=""
 m364=""
+m366=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -449,6 +450,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 364 (arbetsfördelaren och självständighetsmåttet) ersätter 212:s fyllning, ändrar 081:s cron-kommando och kräver
   # 339-357 som i drift; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/arbetsfordelare_364.sh).
   if [ "$(basename "$f")" = "364_arbetsfordelare.sql" ]; then m364="$f"; continue; fi
+  # 366 (ägarens svar om avsikten läses med punkt eller blanksteg efter numret, ett oläst svar blir ett ärende) ersätter
+  # 265:s zeus_avsikt_tolka, zeus_avsikt_svar och zeus_avsikt_fraga, som 265:s och 332:s prov i kedjan muterar i sin
+  # ursprungliga form; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/avsikt_tolka_366.sh).
+  if [ "$(basename "$f")" = "366_avsikt_tolka_punkt.sql" ]; then m366="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2460,4 +2465,12 @@ if ! sh "$DIR/kodhandelser_361.sh" "$DB"; then echo "prov 361 misslyckades" >&2;
 # nattpasset, återställningen och 364 igen (tests/db/arbetsfordelare_364.sh).
 if [ -z "$m364" ]; then echo "364 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/arbetsfordelare_364.sh" "$DB"; then echo "prov 364 misslyckades" >&2; fail=1; fi
+# 366: ägarens svar om avsikten (Tobias 2026-11-26: "Denna har jag svarat på flera gånger Elpriskollens nio frågor i
+# Beslutskön (en rad per fråga)."). På en egen driftlik bas i driftens ordning: 265:s källor, driftens läge (ägarens svar
+# 2026-11-25 i ägarens session ger "Inget svar kunde läsas" och frågan ställs igen), stopp vid okänd källa, torrkörningens
+# mönster, 366 två gånger (de nio svaren införda ordagrant, den väntande frågan inaktuell, andra gången inget nytt),
+# självtestet 10/10 i direkt SQL och i ägarens session, mutationer, nattpassets körning och återställningen
+# (tests/db/avsikt_tolka_366.sh).
+if [ -z "$m366" ]; then echo "366 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/avsikt_tolka_366.sh" "$DB"; then echo "prov 366 misslyckades" >&2; fail=1; fi
 exit $fail

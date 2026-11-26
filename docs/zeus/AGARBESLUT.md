@@ -1,5 +1,13 @@
 # Ägarbeslut
 
+## 2026-11-26: ägarens svar om avsikten läses (migration 366)
+
+Regeln: R4 i [planen Zeus ända till ända, version 2](../plan/ZEUS-ANDA-TILL-ANDA-V2-2026-11-25.md): samma fråga ställs aldrig igen efter ett ja. Migrationsraden: 366 i [RESERVATIONER.json](RESERVATIONER.json).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 14:15 CET | "Denna har jag svarat på flera gånger Elpriskollens nio frågor i Beslutskön (en rad per fråga)." | Ägaren har svarat på "Elpriskollen: ägarens avsikt (9 frågor)" fyra gånger sedan 23/11, två gånger med fullständiga svar i formen "1. text", och varje gång blev resultatet "Inget svar kunde läsas" och frågan ställdes igen. Claude rättar tolkningen (punkt eller blanksteg efter frågans nummer läses) och för in det redan givna svaret från 2026-11-25 ur beslutsköns rad, i migration 366. Ett svar som inte kan läsas blir framöver ett ärende hos Claude i stället för en ny fråga. *Claudes tolkning, som Tobias kan ändra:* "3. A och D" sparas som båda alternativens texter, och "Ja - C" och "Ja Admin A" som alternativets text (C respektive A); raden står ordagrant i avsiktens källa. | Drift-ja för migration 366, bundet till SQL-filens sha256 (ingen post i DRIFT_JA.json ännu). Ingen ny fråga att svara på. |
+
 ## 2026-11-26: fliken "Väntar på dig" visar bara beslut
 
 Regeln: R4 i [planen Zeus ända till ända, version 2](../plan/ZEUS-ANDA-TILL-ANDA-V2-2026-11-25.md) och [AUTONOMI.md](AUTONOMI.md), avsnittet "Ändring 2026-11-25". Uppdragsraden: `kommandobryggan-vantar-bara-beslut-20261126` i [RESERVATIONER.json](RESERVATIONER.json).
