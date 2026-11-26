@@ -50,12 +50,12 @@ EFTER = {"zeus_byggplan_planeringsmal": "c6cdb782b7b3cb1fb257071a4a6baeed",
          "zeus_byggplan_kalla_327": "293098611e9dcbee8b59138dc074cb4c",
          "zeus_selftest_byggplan_repo_327": "460d0528e408f8035ca11a79e97c56d9",
          "zeus_selftest_kallrepo_import_330": "a0e7c42dc732af613e8e132200460e73",
-         "zeus_selftest_utredning_markering_340": "90be1717b4c4b778ddc99cdbfea26071",
-         "zeus_selftest_kontrollprov_335": "f41bd30b52cc8329eea33b08f480b09f",
+         "zeus_selftest_utredning_markering_340": "182c9b7b407fcbf2dae29d7410c7f55a",
+         "zeus_selftest_kontrollprov_335": "5880217d7a8cc198c6830ccb1e38d874",
          "zeus_kvitto_startvag_skriva_335": "a3bace39d1b136c36daf6abcad4f7cfc",
          "zeus_kvitto_startvag_kandidater_335": "182a7f2c0ea7f4d0f6c42e4d5b7a7692",
          "zeus_utredning_kontrollprov_hinder_335": "d3d0441394f4cf92aa4f323331433b79",
-         "zeus_selftest_routning_skriva_353": "261dd8a1fe57f1df405ce66bc52b03a9",
+         "zeus_selftest_routning_skriva_353": "e2db7d99eade49b13d1fb49e2dd56e15",
          "zeus_modellanslutning_reserv": "ff20347929279ab601579df11677e3c0"}
 # Raderna som tas bort ur varje källa (allt annat i den är ordagrant kvar).
 BORTA = {
@@ -357,8 +357,54 @@ class Listor363(unittest.TestCase):
                   'mig "${DB}_a" "$M364"', 'mig "${DB}_b" "$M364"', 'mig "${DB}_b" "$M363"',
                   "grona \"${DB}_a\" 'ordning A (363, 364)'", "grona \"${DB}_b\" 'ordning B (364, 363)'",
                   'test "$(avtryck_u "${DB}_b")" = "$VA"', 'test "$(avtryck "${DB}_$o")" = "$VB0"',
-                  'test "$(svit "$1" "$ST364")" = 8/8', 'test "$(monster "$1")" = 11111111111111111'):
+                  'allgron "$1" "$ST364"', 'test "$(monster "$1")" = 11111111111111111'):
             self.assertIn(t, PROV)
+        # L15 (granskningen av 8bbe5be4): 364:s självtest ska vara helt grönt; antalet delar är 364:s sak.
+        steg10 = PROV[PROV.index("10. ordningen mot 364 är fri"):]
+        self.assertNotIn('"$ST364")" = 8/8', steg10)
+        self.assertNotIn("364 8/8", STATUS["driftordning"]["363"])
+
+    def test_sjalvtesterna_tal_driftens_tillstand(self):
+        """Granskningen av 8bbe5be4 (B4, M5, M6, L14, L16): den lokala basen saknar driftdata. Självtesterna flyttar
+        inga loggrader, räknar taket ovanpå driftens använt och bundet, sätter Opus prognos själva och håller
+        driftens nycklar, kort och modellås undan; provet har ett driftlikt steg före installationen."""
+        def kropp(namn):
+            m = re.search(r"(?im)^create or replace function (?:public\.)?%s\(\)" % namn, MIG)
+            return MIG[m.start():MIG.index("\nend $", m.start())]
+        s363, s353 = kropp("zeus_selftest_kritisk_planering_363"), kropp("zeus_selftest_routning_skriva_353")
+        s335, s340 = kropp("zeus_selftest_kontrollprov_335"), kropp("zeus_selftest_utredning_markering_340")
+        for s in (s363, s353, s335, s340):
+            # B4: zeus_vaxel_update_guard nekar att en loggrad flyttas mellan arbetsytor.
+            self.assertIsNone(re.search(r"update zeus_vaxel_log\s+set workspace_id", s))
+            self.assertIn("update zeus_model_locks set workspace_id = ", s)
+        self.assertEqual(s363.count("bas := ceil((v ->> 'anvant')::numeric + bb);"), 2)
+        self.assertEqual(s363.count("if bas is null or bas > 60 then"), 2)
+        for t in ("to_jsonb(40 + bas)", "to_jsonb(30 + bas)", "to_jsonb(10 + bas)", "to_jsonb(25 + bas)", "to_jsonb(15 + bas)",
+                  "to_jsonb(case del when 1 then 40 when 2 then 15 else 20 end + bas)", "<> bb + 20", "<> bb + 17",
+                  "delete from zeus_model_price_schedule where provider = 'anthropic' and model = opus;",
+                  "to_jsonb(greatest(floor(pr - 1), 1))", "if pr is null or pr < 5 or pr > 15 then"):
+            self.assertIn(t, s363)
+        # Inget fast tak utan baslinjen i del 5-14 och 17 (taket 0 i del 13 och i del 4 är avsiktligt fast).
+        self.assertIsNone(re.search(r"set varde = '(?:10|15|20|25|30|40|100)'(?:::jsonb)? where nyckel = 'kritisk\.kr_per_dygn'",
+                                    s363[s363.index("for del in 5..14 loop"):]))
+        for s, n in ((s363, 2), (s353, 2), (s335, 1)):
+            self.assertEqual(s.count("update zeus_secrets set aktiv = false where workspace_id = wz and aktiv;"), n)
+        fixtur = (ROOT / "tests/db/kritisk_planering_363_driftlik.sql").read_text(encoding="utf-8")
+        for t in ("'claude-opus-5-5', r.kr, r.tp, 'reserverad'", "driftfixtur-aldre", "'pagar'", "'zeus_projektbygge_v1'",
+                  "'unavailable', 'credits'", "insert into zeus_model_locks", "'pending'", "'failed'"):
+            self.assertIn(t, fixtur)
+        steg = PROV[PROV.index("4b. driftlikt läge, före installationen"):PROV.index("5. 363 två gånger\nmig")]
+        for t in ('kopia "$DB" "${DB}_d"', "kritisk_planering_363 17/17\nrouting_skriva_353 8/8".replace("routing", "routning"),
+                  "kontrollprov_335 18/18\nutredning_markering_340 6/6\nbyggplan_repo_327 4/4\nkallrepo_import_330 5/5",
+                  "routning_skriva_353 5/8 kontrollprov_335 7/18 utredning_markering_340 1/6",
+                  "|kritisk_planering_363 6/17|vaxel_spärr: ett loggat anrop kan inte flyttas eller skrivas om|",
+                  "torr_d '' 'hög prognos'", "torr_d '' 'låg prognos'", 'test "$md" = 4'):
+            self.assertIn(t, steg)
+        self.assertLess(PROV.index("4b. driftlikt läge, före installationen"), PROV.index('mig "$DB" "$M363" || { tail -5 "$TMP/mig.err" >&2; fel \'363 gick inte att köra\'; }'))
+        # Tiden: hela självtestkatalogen körs tre gånger (steg 1, 5 och 10 A), inte sju.
+        self.assertEqual(re.findall(r"(?m)^roda_start \"\$\{?DB\}?(?:_a)?\" (\w+)", PROV), ["0", "1", "a"])
+        self.assertEqual(len(re.findall(r"(?m)^roda_vanta ", PROV)), 3)
+        self.assertEqual(len(re.findall(r"\$\(roda \"", PROV)), 0)
 
     def test_inget_drift_ja(self):
         """Före Tobias ja stoppar --forbered på att 363 saknas i DRIFT_JA. Med ett ja (kvittot) ska jat vara bundet till

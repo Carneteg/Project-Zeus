@@ -70,6 +70,15 @@
 --      ryms), och zeus_selftest_routning_skriva_353 (353, del 2, 3 och 8) prövar taket 2,00 kr. 333:s listor står kvar
 --      ordagrant (333:s självtest söker dem).
 --   8. Nytt självtest zeus_selftest_kritisk_planering_363 (17 delar; skriver bara i block som rullas tillbaka).
+--   Självtesterna och driftens tillstånd (granskningen av 8bbe5be4: B4, M5, M6, L14, L16). Den lokala basen saknar
+--   driftdata, så delarna prövas också i ett driftlikt läge (tests/db/kritisk_planering_363.sh steg 4b). 363:s del 5-14
+--   och 17 flyttar inga loggrader (zeus_vaxel_update_guard nekar det): provets tak räknas ovanpå det driften har använt
+--   och bundet i dag enligt zeus_kritisk_kvar('zeus'), uppåt till hela kronor; ryms inte provets högsta tak (40 kr
+--   till) inom inställningens 0-100 kr, alltså vid mer än 60 kr använt och bundet, blir delarna röda med den texten.
+--   Opus pris sätts i del 5-14 så att prognosen är 10 kr (driftens projektbyggen styr annars prognosen genom
+--   zeus_bygg_tokenunderlag). Driftens nycklar i zeus är inte aktiva i proven och driftens kort och modellås i zeus
+--   flyttas till en testyta (363 del 5-14 och 17, 353 del 4-6 och 8 c, 335 del 7-17; 340 flyttar modellåsen), så att
+--   ett kort utan krediter eller ett ägarlås inte gör självtesterna röda. Ingen driftfunktion ändras av detta.
 --
 -- Arbetaren (worker_v1_2.py, samma commit): ett mål som börjar med byggplanens, omplaneringens eller utredningens huvud
 -- och innehåller [KRITISK] är kritiskt. Före varje anrop läses zeus_kritisk_kvar; kritisk: true skickas bara när tillat är
@@ -126,12 +135,12 @@ begin
       ('public.zeus_byggplan_kalla_327(jsonb)', array['1f23e78aa56b73a3451fa2b8bef48c35', '293098611e9dcbee8b59138dc074cb4c'], false, 's', '{postgres=X/postgres}'),
       ('public.zeus_selftest_byggplan_repo_327()', array['66f3229e3e5dad575803c970a32ad208', '460d0528e408f8035ca11a79e97c56d9'], false, 'v', '{postgres=X/postgres}'),
       ('public.zeus_selftest_kallrepo_import_330()', array['1834889a395aa0e3b6bd01e4c96f9983', 'a0e7c42dc732af613e8e132200460e73'], false, 'v', '{postgres=X/postgres}'),
-      ('public.zeus_selftest_utredning_markering_340()', array['b48c5d01cbe761279658598699e8af09', '90be1717b4c4b778ddc99cdbfea26071'], false, 'v', '{postgres=X/postgres}'),
-      ('public.zeus_selftest_kontrollprov_335()', array['f2360777e7e864c24a3df4f3a4d88d5c', 'f41bd30b52cc8329eea33b08f480b09f'], true, 'v', '{postgres=X/postgres}'),
+      ('public.zeus_selftest_utredning_markering_340()', array['b48c5d01cbe761279658598699e8af09', '182c9b7b407fcbf2dae29d7410c7f55a'], false, 'v', '{postgres=X/postgres}'),
+      ('public.zeus_selftest_kontrollprov_335()', array['f2360777e7e864c24a3df4f3a4d88d5c', '5880217d7a8cc198c6830ccb1e38d874'], true, 'v', '{postgres=X/postgres}'),
       ('public.zeus_kvitto_startvag_skriva_335(text)', array['2751a54cfc286a9d91fbc9bcd0551f9d', 'a3bace39d1b136c36daf6abcad4f7cfc'], true, 'v', '{postgres=X/postgres}'),
       ('public.zeus_kvitto_startvag_kandidater_335(text)', array['f2eb120a49d7db56046993c70e3fb841', '182a7f2c0ea7f4d0f6c42e4d5b7a7692'], true, 's', '{postgres=X/postgres}'),
       ('public.zeus_utredning_kontrollprov_hinder_335(jsonb)', array['eb61004a2594eeeab8d9897b57439da5', 'd3d0441394f4cf92aa4f323331433b79'], true, 's', '{postgres=X/postgres}'),
-      ('public.zeus_selftest_routning_skriva_353()', array['85bbd96d90d5552487cb621f93203705', '261dd8a1fe57f1df405ce66bc52b03a9'], false, 'v', '{postgres=X/postgres}'),
+      ('public.zeus_selftest_routning_skriva_353()', array['85bbd96d90d5552487cb621f93203705', 'e2db7d99eade49b13d1fb49e2dd56e15'], false, 'v', '{postgres=X/postgres}'),
       ('public.zeus_modellanslutning_reserv(uuid,text,uuid)', array['3b32825e09652570ba4f1ca666ccc193', 'ff20347929279ab601579df11677e3c0'], true, 'v', '{postgres=X/postgres,service_role=X/postgres}')
     ) as v(signatur, md5er, definer, vol, acl)
   loop
@@ -153,7 +162,7 @@ begin
   end if;
   if to_regprocedure('public.zeus_selftest_kritisk_planering_363()') is not null
      and not exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.zeus_selftest_kritisk_planering_363()')
-                       and md5(pg_get_functiondef(p.oid)) = '51f1b9730f71511c36686c33a69870a8'
+                       and md5(pg_get_functiondef(p.oid)) = 'bbc658103558ab4198e6450442147898'
                        and p.proacl::text = '{postgres=X/postgres}') then
     raise exception 'zeus_spärr: 363: public.zeus_selftest_kritisk_planering_363() finns med en okänd definition eller behörighet; ingenting ändrat';
   end if;
@@ -1447,6 +1456,7 @@ declare
   m text[] := array_fill(null::text, array[6]);
   del int;
   wsz uuid;
+  w_undan uuid;
   a zeus_arende;
   x1 uuid;
   x2 uuid;
@@ -1493,6 +1503,12 @@ begin
     update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
     update zeus_installningar set varde = standard where nyckel in ('utredning.tak_sek', 'utredning.max_forsok');
     wsz := (select id from zeus_workspaces where slug = 'zeus');
+    -- 363 (granskningen av 8bbe5be4): driftens modellås i zeus flyttas till en testyta i provet, så att ett ägarlås
+    -- inte stoppar fixturens anrop (som L13 i 363:s självtest).
+    insert into zeus_workspaces (slug, name, mandate, monthly_budget_sek, status, is_test, vaxel_pa, tillatna_leverantorer)
+    values ('selftest-340-' || left(gen_random_uuid()::text, 20), '340 lås undan', 'autonom', 100, 'aktiv', true, false, '{}')
+    returning id into w_undan;
+    update zeus_model_locks set workspace_id = w_undan where workspace_id = wsz;
     update zeus_workspaces set status = 'aktiv', vaxel_pa = true,
            tillatna_leverantorer = array(select distinct y from unnest(tillatna_leverantorer || array['anthropic', 'openai']) y)
      where id = wsz;
@@ -1701,6 +1717,7 @@ declare
   v_slug text;
   w uuid;
   wz uuid;
+  w_undan uuid;
   q record;
   c zeus_modellanslutningar;
   k_prov text[];
@@ -1985,11 +2002,20 @@ begin
        where f.n <> 2 or del = 8;
       update zeus_model_prices set sek_per_mtok_out = 600 where provider = 'anthropic' and model = 'claude-fable-5-1';
       wz := (select id from zeus_workspaces where slug = 'zeus');
+      -- 363 (L14 och ägarlåset i granskningen av 8bbe5be4): driftens modellås och kort i zeus flyttas till en testyta,
+      -- och driftens nycklar i zeus är inte aktiva i provet (ett kort med samma nyckelgrupp, pausat eller utan krediter,
+      -- stoppar annars provets vägar).
+      insert into zeus_workspaces (slug, name, mandate, monthly_budget_sek, status, is_test, vaxel_pa, tillatna_leverantorer)
+      values ('selftest-335-' || left(gen_random_uuid()::text, 20), '335 lås och kort undan', 'autonom', 100, 'aktiv', true, false, '{}')
+      returning id into w_undan;
+      update zeus_model_locks set workspace_id = w_undan where workspace_id = wz;
+      update zeus_modellanslutningar set workspace_id = w_undan where workspace_id = wz;
       update zeus_workspaces set status = 'aktiv', vaxel_pa = true,
              tillatna_leverantorer = array(select distinct x from unnest(tillatna_leverantorer
                                        || array(select r.provider from zeus_routing r where r.klass = 'skriva')) x)
        where id = wz;
       perform set_config('zeus.secret_fn', '1', true);
+      update zeus_secrets set aktiv = false where workspace_id = wz and aktiv;
       insert into zeus_secrets (grupp_id, workspace_id, kind, label, vault_secret_id, last4, status)
       select gen_random_uuid(), wz, r.provider, 'selftest 335', gen_random_uuid(), 'xxxx',
              case when del = 8 then 'okontrollerad' else 'fungerar' end
@@ -2510,6 +2536,9 @@ begin
       values ('selftest-353-' || left(gen_random_uuid()::text, 20), '353 kort undan', 'autonom', 100, 'aktiv', true, false, '{}')
       returning id into w;
       update zeus_modellanslutningar set workspace_id = w where workspace_id = wz;
+      -- 363 (L14, L16 i granskningen av 8bbe5be4): driftens modellås i zeus flyttas också undan, och driftens nycklar
+      -- är inte aktiva i provet (ett kort med samma nyckelgrupp, pausat eller utan krediter, stoppar annars kvittona).
+      update zeus_model_locks set workspace_id = w where workspace_id = wz;
       update zeus_routing set klass = 'research', ordning = ordning + 100000 where klass = 'skriva';
       insert into zeus_routing (klass, ordning, provider, model)
       values ('skriva', 1, 'anthropic', 'claude-sonnet-5-5'), ('skriva', 2, 'mistral', 'mistral-small-2603'),
@@ -2519,6 +2548,7 @@ begin
                                        || array(select q.provider from zeus_routing q where q.klass = 'skriva')) x)
        where id = wz;
       perform set_config('zeus.secret_fn', '1', true);
+      update zeus_secrets set aktiv = false where workspace_id = wz and aktiv;
       insert into zeus_secrets (grupp_id, workspace_id, kind, label, vault_secret_id, last4, status)
       select gen_random_uuid(), wz, p.id, 'selftest 353', gen_random_uuid(), 'xxxx', 'fungerar' from zeus_providers p;
       perform set_config('zeus.secret_fn', '', true);
@@ -2691,10 +2721,12 @@ begin
         values ('selftest-353-' || left(gen_random_uuid()::text, 20), '353 kort undan', 'autonom', 100, 'aktiv', true, false, '{}')
         returning id into w;
         update zeus_modellanslutningar set workspace_id = w where workspace_id = wz;
+        update zeus_model_locks set workspace_id = w where workspace_id = wz;  -- 363 (L16): som i del 4-6
         update zeus_workspaces set status = 'aktiv', vaxel_pa = true,
                tillatna_leverantorer = array(select distinct x from unnest(tillatna_leverantorer || array['anthropic']) x)
          where id = wz;
         perform set_config('zeus.secret_fn', '1', true);
+        update zeus_secrets set aktiv = false where workspace_id = wz and aktiv;
         insert into zeus_secrets (grupp_id, workspace_id, kind, label, vault_secret_id, last4, status)
         values (gen_random_uuid(), wz, 'anthropic', 'selftest 353', gen_random_uuid(), 'xxxx', 'fungerar');
         perform set_config('zeus.secret_fn', '', true);
@@ -2746,6 +2778,9 @@ language plpgsql set search_path = public as $$
 declare
   msg text;
   del int;
+  bas numeric;
+  bb numeric;
+  pr numeric;
   w uuid;
   wz uuid;
   l uuid;
@@ -2916,7 +2951,9 @@ begin
 
   -- 5-14. Utredningarnas val och spärren i arbetsytan zeus med provets skrivvägar sonnet, mistral, Opus och deepseek, nya
   --    nycklar (epok nu), driftens kort undan och ett klart skriva-kvitto för var och en (353:s fixtur; i del 9 inget för
-  --    Opus). Dygnets tak 40 kr och utredningens tak 20 kr om inget annat sägs. Allt rullas tillbaka.
+  --    Opus). Dygnets tak 40 kr och utredningens tak 20 kr om inget annat sägs. Dygnets tak räknas i alla delar
+  --    ovanpå det driften redan har använt och bundet i dag (bas; B4 och M5 i granskningen av 8bbe5be4), och Opus pris
+  --    sätts så att prognosen är 10 kr (M6). Allt rullas tillbaka.
   --    5: Opus väljs (kvitto, prognosen ryms i utredningens tak och hela utredningens tak i dygnets); händelsen bär
   --       'kritisk' '363'.
   --    6-9: med anthropic inblandad (också med alla inblandade), med utredningens tak under Opus prognos, med dygnets
@@ -2937,7 +2974,8 @@ begin
   --    14: standardvärdena (Tobias 2026-11-26: "Ja höj till 25kr"): dygnets tak 25 och utredningens tak 20 ger Opus; med
   --       dygnets tak 15 (före beslutet, under utredningens tak) aldrig Opus.
   --    I 5 håller valet sitt eget lås (B2), i 6-9 (utan Opus) inte. Driftens kort och modellås i zeus flyttas till
-  --    testytan (L13 i granskningen av 5b2fcb1d), så att ett ägarlås inte stoppar fixturens anrop.
+  --    testytan (L13 i granskningen av 5b2fcb1d), så att ett ägarlås inte stoppar fixturens anrop, och driftens nycklar
+  --    i zeus är inte aktiva (L14 i granskningen av 8bbe5be4). Driftens loggrader rörs inte.
   for del in 5..14 loop
     msg := null;
     begin
@@ -2956,17 +2994,43 @@ begin
              tillatna_leverantorer = array(select distinct x from unnest(tillatna_leverantorer
                                        || array(select q.provider from zeus_routing q where q.klass = 'skriva')) x)
        where id = wz;
-      update zeus_installningar set varde = '40' where nyckel = 'kritisk.kr_per_dygn';
       update zeus_installningar set varde = '20' where nyckel = 'utredning.tak_sek';
       perform set_config('zeus.secret_fn', '1', true);
+      -- L14 (granskningen av 8bbe5be4): driftens nycklar i zeus är inte aktiva i provet, så att ett kort i en annan
+      -- arbetsyta med samma nyckelgrupp (pausat eller utan krediter) inte stoppar fixturens kvitton.
+      update zeus_secrets set aktiv = false where workspace_id = wz and aktiv;
       insert into zeus_secrets (grupp_id, workspace_id, kind, label, vault_secret_id, last4, status)
       select gen_random_uuid(), wz, x.id, 'selftest 363', gen_random_uuid(), 'xxxx', 'fungerar' from zeus_providers x;
       perform set_config('zeus.secret_fn', '', true);
       perform set_config('zeus.moln_dispatch_av', '1', true);
       perform set_config('zeus.modellbudget_prov', '1', true);
-      -- Driftens egna Opus-rader i skriva i dag räknas inte i provet.
-      update zeus_vaxel_log set workspace_id = w
-       where workspace_id = wz and klass = 'skriva' and provider = 'anthropic' and model = opus;
+      -- B4, M5 (granskningen av 8bbe5be4): driftens loggrader flyttas inte (zeus_vaxel_update_guard nekar det) och
+      -- driftens pågående Opus-utredningar står kvar. Provets tak räknas i stället ovanpå det driften redan har använt
+      -- och bundet i dag (bas, uppåt till hela kronor eftersom inställningen är ett heltal; bb är driftens bundet).
+      v := zeus_kritisk_kvar('zeus');
+      bb := (v ->> 'bundet')::numeric;
+      bas := ceil((v ->> 'anvant')::numeric + bb);
+      if bas is null or bas > 60 then
+        raise exception 'driftens Opus i skriva i dag (använt % kr, bundet % kr) lämnar inte plats för provets tak (högst 40 kr till) inom inställningens 0-100 kr',
+          v ->> 'anvant', v ->> 'bundet';
+      end if;
+      -- M6: Opus prognos följer driftens tokenunderlag (zeus_bygg_tokenunderlag) och pris. I provet sätts priset så att
+      -- prognosen är 10 kr (prisplanen bort, som för fable i 353 del 8), så att driftens projektbyggen inte styr delarna.
+      delete from zeus_model_price_schedule where provider = 'anthropic' and model = opus;
+      pr := zeus_modell_prognos_sek('anthropic', opus, 'skriva');
+      if pr is null or pr <= 0 then
+        raise exception 'Opus saknar pris eller prognos i skriva (%)', pr;
+      end if;
+      update zeus_model_prices
+         set sek_per_mtok_in = greatest(round(sek_per_mtok_in * 10 / pr, 2), 0.01),
+             sek_per_mtok_out = greatest(round(sek_per_mtok_out * 10 / pr, 2), 0.01),
+             sek_per_mtok_cache_las = greatest(round(sek_per_mtok_cache_las * 10 / pr, 2), 0.01)
+       where provider = 'anthropic' and model = opus;
+      pr := zeus_modell_prognos_sek('anthropic', opus, 'skriva');
+      if pr is null or pr < 5 or pr > 15 then
+        raise exception 'Opus prognos % kr gick inte att sätta till 10 kr i provet (underlag %)', pr, zeus_bygg_tokenunderlag('skriva');
+      end if;
+      update zeus_installningar set varde = to_jsonb(40 + bas) where nyckel = 'kritisk.kr_per_dygn';
       for r in select * from (values ('anthropic', 'claude-sonnet-5-5'), ('mistral', 'mistral-small-2603'),
                                      ('anthropic', opus), ('deepseek', 'deepseek-flash')) f(pv, m)
                  where del <> 9 or f.m <> opus loop
@@ -2976,9 +3040,6 @@ begin
         returning id into l;
         update zeus_vaxel_log set status = 'klar', kostnad_sek = 0.0001, tokens_in = 40, tokens_out = 12 where id = l;
       end loop;
-      if (select zeus_modell_prognos_sek('anthropic', opus, 'skriva')) > 15 then
-        raise exception 'Opus prognos % kr ryms inte i provets tak 15 kr', zeus_modell_prognos_sek('anthropic', opus, 'skriva');
-      end if;
       if del = 8 then
         insert into zeus_vaxel_log (workspace_id, klass, provider, model, kritisk, status, kostnad_sek, idempotency_key, exekverare,
                                     styrkontrakt_version, styrkontrakt_sha256)
@@ -2987,8 +3048,7 @@ begin
         returning id into l;
         update zeus_vaxel_log set status = 'klar', kostnad_sek = 25, tokens_in = 1, tokens_out = 1 where id = l;
       elsif del = 7 then
-        update zeus_installningar set varde = floor(zeus_modell_prognos_sek('anthropic', opus, 'skriva') - 1)::text::jsonb
-         where nyckel = 'utredning.tak_sek';
+        update zeus_installningar set varde = to_jsonb(greatest(floor(pr - 1), 1)) where nyckel = 'utredning.tak_sek';
       elsif del = 12 then
         delete from zeus_installningar where nyckel = 'kritisk.kr_per_dygn';
       end if;
@@ -3044,7 +3104,7 @@ begin
           raise exception 'taket eller valet fångar inte ett fel i inställningen';
         end if;
       elsif del = 10 then
-        update zeus_installningar set varde = '30' where nyckel = 'kritisk.kr_per_dygn';
+        update zeus_installningar set varde = to_jsonb(30 + bas) where nyckel = 'kritisk.kr_per_dygn';
         p := zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'selftest', 'signatur', 'selftest363:a',
                'ansvarig', 'zeus', 'rubrik', 'Självtest 363: första ärendet', 'beskrivning', 'Fixtur för självtest 363. Rullas tillbaka.'));
         a.id := zeus_arende_oppna(jsonb_build_object('klass', 'incident', 'kalla', 'selftest', 'signatur', 'selftest363:b',
@@ -3062,7 +3122,8 @@ begin
             (select leverantor || '/' || modell from zeus_utredning where id = u1), (select leverantor || '/' || modell from zeus_utredning where id = u2);
         end if;
         v := zeus_kritisk_kvar('zeus');
-        if (v ->> 'bundet')::numeric <> 20 or (v ->> 'kvar')::numeric <> greatest(30 - (v ->> 'anvant')::numeric - 20, 0) then
+        if (v ->> 'bundet')::numeric <> bb + 20 or (v ->> 'tak')::numeric <> 30 + bas
+           or (v ->> 'kvar')::numeric <> greatest(30 + bas - (v ->> 'anvant')::numeric - bb - 20, 0) then
           raise exception 'den startade Opus-utredningen binder inte sitt tak: %', v;
         end if;
         insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, kritisk, status, kostnad_sek, idempotency_key,
@@ -3072,7 +3133,7 @@ begin
         returning id into l;
         update zeus_vaxel_log set status = 'klar', kostnad_sek = 3, tokens_in = 1, tokens_out = 1 where id = l;
         val := zeus_kritisk_kvar('zeus');
-        if (val ->> 'bundet')::numeric <> 17 or (val ->> 'anvant')::numeric <> (v ->> 'anvant')::numeric + 3
+        if (val ->> 'bundet')::numeric <> bb + 17 or (val ->> 'anvant')::numeric <> (v ->> 'anvant')::numeric + 3
            or (val ->> 'kvar')::numeric <> (v ->> 'kvar')::numeric then
           raise exception 'det utredningen använt räknas inte rätt: % och sedan %', v, val;
         end if;
@@ -3082,7 +3143,7 @@ begin
         values (wz, (select task_id from zeus_utredning where id = u1), 'granska', 'anthropic', opus, true, 'reserverad', 2,
                 gen_random_uuid()::text, 'selftest363', gv.version, gv.sha256);
         v := zeus_kritisk_kvar('zeus');
-        if (v ->> 'bundet')::numeric <> 17 or (v ->> 'anvant')::numeric <> (val ->> 'anvant')::numeric then
+        if (v ->> 'bundet')::numeric <> bb + 17 or (v ->> 'anvant')::numeric <> (val ->> 'anvant')::numeric then
           raise exception 'L5: en annan klass ändrar bundet eller använt: % och sedan %', val, v;
         end if;
         -- B2: valet tar inte budgetlåset (omvänd ordning mot molnets begäranslås, 342) utan bara sitt eget lås utan väntan.
@@ -3106,11 +3167,13 @@ begin
         if (zeus_installning('kritisk.kr_per_dygn') #>> '{}')::numeric <> 25 or (zeus_installning('utredning.tak_sek') #>> '{}')::numeric <> 20 then
           raise exception 'standardvärdena är inte 25 och 20 (% och %)', zeus_installning('kritisk.kr_per_dygn'), zeus_installning('utredning.tak_sek');
         end if;
+        -- Ovanpå det driften har använt och bundet i dag (bas): 25 kr till ger Opus, 15 kr till aldrig.
+        update zeus_installningar set varde = to_jsonb(25 + bas) where nyckel = 'kritisk.kr_per_dygn';
         val := zeus_utredning_valj_modell('{"leverantorer": [], "modeller": []}'::jsonb);
         if val ->> 'modell' is distinct from opus then
           raise exception 'standardvärdena 25/20: valet blev % (väntat Opus)', val;
         end if;
-        update zeus_installningar set varde = '15' where nyckel = 'kritisk.kr_per_dygn';
+        update zeus_installningar set varde = to_jsonb(15 + bas) where nyckel = 'kritisk.kr_per_dygn';
         val := zeus_utredning_valj_modell('{"leverantorer": [], "modeller": []}'::jsonb);
         if val is null or val ->> 'modell' = opus then
           raise exception 'dygnets tak 15 och utredningens 20: valet blev % (väntat aldrig Opus)', val;
@@ -3124,7 +3187,7 @@ begin
         if (select modell from zeus_utredning where id = u1) is distinct from opus then
           raise exception 'fixturen: utredningen blev inte Opus';
         end if;
-        update zeus_installningar set varde = '10' where nyckel = 'kritisk.kr_per_dygn';
+        update zeus_installningar set varde = to_jsonb(10 + bas) where nyckel = 'kritisk.kr_per_dygn';
         -- r: (fall, uppdrag, modell, topp, kronor, nekas)
         for r in select * from (values
             ('toppväg utan uppdrag', null::uuid, opus, true, 1.0, true),
@@ -3148,8 +3211,11 @@ begin
           end;
         end loop;
         -- Under taket: Opus går igenom till exakt taket och nekas över det.
-        update zeus_installningar set varde = '100' where nyckel = 'kritisk.kr_per_dygn';
+        update zeus_installningar set varde = to_jsonb(40 + bas) where nyckel = 'kritisk.kr_per_dygn';
         v := zeus_kritisk_kvar('zeus');
+        if (v ->> 'kvar')::numeric <= 0 then
+          raise exception 'under taket: kvar % (väntat över 0)', v;
+        end if;
         insert into zeus_vaxel_log (workspace_id, klass, provider, model, kritisk, topp, status, kostnad_sek, idempotency_key,
                                     exekverare, styrkontrakt_version, styrkontrakt_sha256)
         values (wz, 'skriva', 'anthropic', opus, true, true, 'reserverad', (v ->> 'kvar')::numeric, gen_random_uuid()::text,
@@ -3289,7 +3355,8 @@ begin
   --    sitt tak. 2) Med dygnets tak 15 (utredningens tak ryms inte) blir Opus ingen reserv; utredningen står kvar på
   --    sonnet. 3) Gränsen (L12 i granskningen av 5b2fcb1d): med dygnets tak 20 och utredningens tak exakt lika med det
   --    som är kvar blir Opus reserv. Driftens kort och aktiva modellås i zeus flyttas till testytan (L13), så att ett
-  --    ägarlås inte utesluter reserven. Allt rullas tillbaka.
+  --    ägarlås inte utesluter reserven. Taken räknas ovanpå det driften har använt och bundet i dag, som i del 5-14,
+  --    och driftens loggrader rörs inte (B4 i granskningen av 8bbe5be4). Allt rullas tillbaka.
   msg := null;
   foreach del in array array[1, 2, 3] loop
     begin
@@ -3306,18 +3373,27 @@ begin
       update zeus_workspaces set status = 'aktiv', vaxel_pa = true,
              tillatna_leverantorer = array(select distinct x from unnest(tillatna_leverantorer || array['anthropic']) x)
        where id = wz;
-      update zeus_installningar set varde = case del when 1 then '40'::jsonb when 2 then '15'::jsonb else '20'::jsonb end
-       where nyckel = 'kritisk.kr_per_dygn';
       update zeus_installningar set varde = '20' where nyckel = 'utredning.tak_sek';
       update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
       perform set_config('zeus.secret_fn', '1', true);
+      update zeus_secrets set aktiv = false where workspace_id = wz and aktiv;  -- L14, som i del 5-14
       insert into zeus_secrets (grupp_id, workspace_id, kind, label, vault_secret_id, last4, status)
       values (gen_random_uuid(), wz, 'anthropic', 'selftest 363', gen_random_uuid(), 'xxxx', 'fungerar');
       perform set_config('zeus.secret_fn', '', true);
       perform set_config('zeus.moln_dispatch_av', '1', true);
       perform set_config('zeus.modellbudget_prov', '1', true);
-      update zeus_vaxel_log set workspace_id = w
-       where workspace_id = wz and klass = 'skriva' and provider = 'anthropic' and model = opus;
+      -- B4, M5 (granskningen av 8bbe5be4): driftens loggrader flyttas inte (zeus_vaxel_update_guard nekar det) och
+      -- driftens pågående Opus-utredningar står kvar. Provets tak räknas i stället ovanpå det driften redan har använt
+      -- och bundet i dag (bas, uppåt till hela kronor eftersom inställningen är ett heltal; bb är driftens bundet).
+      v := zeus_kritisk_kvar('zeus');
+      bb := (v ->> 'bundet')::numeric;
+      bas := ceil((v ->> 'anvant')::numeric + bb);
+      if bas is null or bas > 60 then
+        raise exception 'driftens Opus i skriva i dag (använt % kr, bundet % kr) lämnar inte plats för provets tak (högst 40 kr till) inom inställningens 0-100 kr',
+          v ->> 'anvant', v ->> 'bundet';
+      end if;
+      update zeus_installningar set varde = to_jsonb(case del when 1 then 40 when 2 then 15 else 20 end + bas)
+       where nyckel = 'kritisk.kr_per_dygn';
       for r in select * from (values ('claude-sonnet-5-5'), (opus)) f(m) loop
         insert into zeus_vaxel_log (workspace_id, klass, provider, model, status, kostnad_sek, idempotency_key, exekverare,
                                     styrkontrakt_version, styrkontrakt_sha256)
@@ -3328,10 +3404,11 @@ begin
       insert into zeus_modell_godkannande (klass, provider, model, godkand, klarade, totalt)
       values ('skriva', 'anthropic', opus, true, 1, 1)
       on conflict (klass, provider, model) do update set godkand = true, klarade = 1, totalt = 1;
-      -- Del 3: utredningens tak är exakt det som är kvar av dygnets tak (20 kr minus fixturens Opus-kvitto).
+      -- Del 3: utredningens tak är exakt det som är kvar av dygnets tak (20 kr ovanpå bas, minus fixturens Opus-kvitto;
+      -- bas är avrundat uppåt, så kvar kan vara upp till en krona över 20).
       kr := case when del = 3 then (zeus_kritisk_kvar('zeus') ->> 'kvar')::numeric else 20 end;
-      if kr is null or kr <= 0 or kr > 20 then
-        raise exception 'del %: fixturen ger kvar % (väntat över 0 och högst 20)', del, kr;
+      if kr is null or kr <= 19 or kr > 21 then
+        raise exception 'del %: fixturen ger kvar % (väntat över 19 och högst 21)', del, kr;
       end if;
       insert into agent_tasks (goal, workspace_id, status, styrkontrakt_version, styrkontrakt_sha256)
       values ('[TEXTLÄGE] Självtest 363: reservbytet', wz, 'running', gv.version, gv.sha256) returning id into p;
@@ -3362,7 +3439,7 @@ begin
       perform set_config('request.jwt.claims', '', true);
       if del = 1 and (v ->> 'model' is distinct from opus
                       or (select modell from zeus_utredning where id = u1) is distinct from opus
-                      or (zeus_kritisk_kvar('zeus') ->> 'bundet')::numeric < 20) then
+                      or (zeus_kritisk_kvar('zeus') ->> 'bundet')::numeric < bb + 20) then
         raise exception 'del 1: dygnets tak 40 gav reserven % (väntat Opus, bundet 20)', v;
       elsif del = 2 and (v is not null or (select modell from zeus_utredning where id = u1) is distinct from 'claude-sonnet-5-5') then
         raise exception 'del 2: dygnets tak 15 gav reserven % (väntat ingen, eftersom utredningens tak inte ryms)', v;
@@ -3392,16 +3469,16 @@ begin
       ('public.zeus_byggplan_kalla_327(jsonb)', array['293098611e9dcbee8b59138dc074cb4c'], false, 's', '{postgres=X/postgres}'),
       ('public.zeus_selftest_byggplan_repo_327()', array['460d0528e408f8035ca11a79e97c56d9'], false, 'v', '{postgres=X/postgres}'),
       ('public.zeus_selftest_kallrepo_import_330()', array['a0e7c42dc732af613e8e132200460e73'], false, 'v', '{postgres=X/postgres}'),
-      ('public.zeus_selftest_utredning_markering_340()', array['90be1717b4c4b778ddc99cdbfea26071'], false, 'v', '{postgres=X/postgres}'),
-      ('public.zeus_selftest_kontrollprov_335()', array['f41bd30b52cc8329eea33b08f480b09f'], true, 'v', '{postgres=X/postgres}'),
+      ('public.zeus_selftest_utredning_markering_340()', array['182c9b7b407fcbf2dae29d7410c7f55a'], false, 'v', '{postgres=X/postgres}'),
+      ('public.zeus_selftest_kontrollprov_335()', array['5880217d7a8cc198c6830ccb1e38d874'], true, 'v', '{postgres=X/postgres}'),
       ('public.zeus_kvitto_startvag_skriva_335(text)', array['a3bace39d1b136c36daf6abcad4f7cfc'], true, 'v', '{postgres=X/postgres}'),
       ('public.zeus_kvitto_startvag_kandidater_335(text)', array['182a7f2c0ea7f4d0f6c42e4d5b7a7692'], true, 's', '{postgres=X/postgres}'),
       ('public.zeus_utredning_kontrollprov_hinder_335(jsonb)', array['d3d0441394f4cf92aa4f323331433b79'], true, 's', '{postgres=X/postgres}'),
-      ('public.zeus_selftest_routning_skriva_353()', array['261dd8a1fe57f1df405ce66bc52b03a9'], false, 'v', '{postgres=X/postgres}'),
+      ('public.zeus_selftest_routning_skriva_353()', array['e2db7d99eade49b13d1fb49e2dd56e15'], false, 'v', '{postgres=X/postgres}'),
       ('public.zeus_modellanslutning_reserv(uuid,text,uuid)', array['ff20347929279ab601579df11677e3c0'], true, 'v', '{postgres=X/postgres,service_role=X/postgres}'),
       ('public.zeus_kritisk_kvar(text)', array['487119dcead3d848b63ab051395943af'], true, 's', '{postgres=X/postgres,service_role=X/postgres}'),
       ('public.zeus_vaxel_kritisk_tak_guard_363()', array['c53d0548a32146ec9b312702519d3637'], true, 'v', '{postgres=X/postgres}'),
-      ('public.zeus_selftest_kritisk_planering_363()', array['51f1b9730f71511c36686c33a69870a8'], false, 'v', '{postgres=X/postgres}')
+      ('public.zeus_selftest_kritisk_planering_363()', array['bbc658103558ab4198e6450442147898'], false, 'v', '{postgres=X/postgres}')
     ) as v(signatur, md5er, definer, vol, acl)
   loop
     if not exists (select 1 from pg_proc p

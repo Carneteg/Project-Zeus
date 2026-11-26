@@ -12,6 +12,16 @@
 #    kvitto.startvag_335_per_dygn, en främmande zeus_kritisk_kvar, en främmande spärrfunktion och en trigger med spärrens
 #    namn på en annan funktion (26).
 # 4. Torrkörningens mönster (begin, filen, självtestet, rollback) två gånger: 17/17, ingenting kvar.
+# 4b. Driftlikt läge (granskningen av 8bbe5be4: B4, M5, M6, L14, L16). Basen saknar driftdata, så självtesternas
+#    grenar mot driftens rader körs annars aldrig. I en kopia av basen, FÖRE 363, committas
+#    tests/db/kritisk_planering_363_driftlik.sql: Opus-rader i skriva i zeus (i dag och äldre), en pågående
+#    Opus-utredning, projektbyggen som ger Opus prognos över 20 kr, ett kort utan krediter för mistral, ägarens
+#    modellås på skriva, flera modellfamiljer med kvitton, uppdrag i kö och i felkön. Före 363 är 353, 335 och 340
+#    röda i det läget (kortet och låset). Torrkörningens mönster med alla sex självtester som filen skapar (som
+#    scripts/zeus_drift_godkand.py): 363 17/17, 353 8/8, 335 18/18, 340 6/6, 327 4/4, 330 5/5. Sedan committas 20
+#    små projektbyggen (Opus prognos under 2 kr) och mönstret körs igen: samma. Fyra mutationer i samma läge visar
+#    att steget fångar felen: loggflytten tillbaka (6/17, zeus_vaxel_update_guard), taket utan driftens använt och
+#    bundet, driftens nycklar aktiva (delad anslutning) och 353 del 8 c utan låsflytten.
 # 5. 363 två gånger: efter-källorna, Opus på plats 3 i skriva (övriga rader med samma id), inställningen, spärrens
 #    trigger, självtestet 17/17 och inga nya röda i hela självtestkatalogen (353 8/8, 335 18/18 bland dem).
 # 6. Det driftlika provet: databasens byggplans- och utredningsmål är kritiska enligt arbetarens regel
@@ -38,12 +48,18 @@
 #    zeus_uppdrag_forsok_guard, som 363 inte rör; 363 ersätter zeus_utredning_valj_modell, som 364 bara anropar (och
 #    kräver att den finns), och zeus_byggplan_planeringsmal, som 364 når genom zeus_byggplan_planera. Basen här har
 #    aldrig 364 (bas_ordning tar bara lägre nummer), så båda ordningarna prövas i kopior:
-#    A (363, sedan 364): 363 17/17, 364 8/8, 353 8/8, 335 18/18, inga nya röda; 364 en gång till ändrar ingenting.
-#    B (364, sedan 363): 364 8/8 före 363, 363:s källkontroll går igenom med 364 på plats (de fjorton källorna är
-#    driftens), sedan samma sviter gröna och exakt samma avtryck som i A.
-#    Återställningen av 363 ger i båda ordningarna före-läget med 364 (avtrycket från B före 363) och 364 8/8, en andra
-#    gång ingenting, och 363 igen ger samma avtryck som A; återställningen av 364 med 363 kvar ger 363:s efter-läge och
-#    17/17.
+#    A (363, sedan 364): 363 17/17, 364 alla gröna, 353 8/8, 335 18/18 och inga nya röda i hela självtestkatalogen; 364
+#    en gång till ändrar ingenting.
+#    B (364, sedan 363): 364 grön före 363, 363:s källkontroll går igenom med 364 på plats (de fjorton källorna är
+#    driftens), sedan de berörda sviterna gröna och exakt samma avtryck som i A (avtrycket är alla funktioner med
+#    källa och ACL, så hela katalogen behöver inte köras en gång till).
+#    Återställningen av 363 ger i båda ordningarna före-läget med 364 (avtrycket från B före 363) och 364 grön, en
+#    andra gång ingenting, och 363 igen ger samma avtryck som A; återställningen av 364 med 363 kvar ger 363:s
+#    efter-läge och 17/17. 364:s självtest ska vara helt grönt; antalet delar är 364:s sak (L15).
+# Tid: hela självtestkatalogen (roda, cirka 100 s) körs tre gånger: före 363 (1), efter 363 (5) och med båda (10 A),
+# var gång i bakgrunden på en egen kopia av databasen medan provet går vidare (inte under de samtidiga sessionerna i
+# 6b och 6c); resultatet hämtas och jämförs före steg 5:s slut, före steg 9 och i slutet av steg 10. Där avtrycket
+# redan bevisar läget (9, 10 B och återställningarna i 10) körs bara de berörda sviterna.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '363 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -58,6 +74,8 @@ ST364='zeus_selftest_arbetsfordelare_364'
 TMP=$(mktemp -d)
 KOPIOR=""
 cleanup() {
+  for j in $(jobs -p 2>/dev/null); do kill "$j" 2>/dev/null || true; done
+  wait 2>/dev/null || true
   for d in "$DB" $KOPIOR; do dropdb --if-exists -- "$d" >/dev/null 2>&1 || true; done
   rm -rf "$TMP"
 }
@@ -69,7 +87,7 @@ slang() { dropdb --if-exists -- "$1" >/dev/null 2>&1 || true; }
 ST='zeus_selftest_kritisk_planering_363()'
 FUNK="'zeus_byggplan_planeringsmal(uuid)', 'zeus_byggdel_omplaneringsmal(uuid)', 'zeus_utredning_mal(zeus_arende,integer,integer)', 'zeus_utredning_valj_modell(jsonb)', 'zeus_byggplan_kalla_327(jsonb)', 'zeus_selftest_byggplan_repo_327()', 'zeus_selftest_kallrepo_import_330()', 'zeus_selftest_utredning_markering_340()', 'zeus_selftest_kontrollprov_335()', 'zeus_kvitto_startvag_skriva_335(text)', 'zeus_kvitto_startvag_kandidater_335(text)', 'zeus_utredning_kontrollprov_hinder_335(jsonb)', 'zeus_selftest_routning_skriva_353()', 'zeus_modellanslutning_reserv(uuid,text,uuid)'"
 FORE_K='7d58d41e5f233302ccb7b3a6e96cdef2 64cff4a4e6d8a8e122af5372e1476765 b24725c284e773c21b70aae38fe04db3 40edda47aa8c62bde1ebf27d6b9f80d1 1f23e78aa56b73a3451fa2b8bef48c35 66f3229e3e5dad575803c970a32ad208 1834889a395aa0e3b6bd01e4c96f9983 b48c5d01cbe761279658598699e8af09 f2360777e7e864c24a3df4f3a4d88d5c 2751a54cfc286a9d91fbc9bcd0551f9d f2eb120a49d7db56046993c70e3fb841 eb61004a2594eeeab8d9897b57439da5 85bbd96d90d5552487cb621f93203705 3b32825e09652570ba4f1ca666ccc193'
-EFTER_K='c6cdb782b7b3cb1fb257071a4a6baeed 66d9e416aeffb3d9370e845ea5a758dd 748baafb8ea642d2a008f256e86d9b3b 72cf3a6a6bf917c8dc274ca19e49615b 293098611e9dcbee8b59138dc074cb4c 460d0528e408f8035ca11a79e97c56d9 a0e7c42dc732af613e8e132200460e73 90be1717b4c4b778ddc99cdbfea26071 f41bd30b52cc8329eea33b08f480b09f a3bace39d1b136c36daf6abcad4f7cfc 182a7f2c0ea7f4d0f6c42e4d5b7a7692 d3d0441394f4cf92aa4f323331433b79 261dd8a1fe57f1df405ce66bc52b03a9 ff20347929279ab601579df11677e3c0'
+EFTER_K='c6cdb782b7b3cb1fb257071a4a6baeed 66d9e416aeffb3d9370e845ea5a758dd 748baafb8ea642d2a008f256e86d9b3b 72cf3a6a6bf917c8dc274ca19e49615b 293098611e9dcbee8b59138dc074cb4c 460d0528e408f8035ca11a79e97c56d9 a0e7c42dc732af613e8e132200460e73 182c9b7b407fcbf2dae29d7410c7f55a 5880217d7a8cc198c6830ccb1e38d874 a3bace39d1b136c36daf6abcad4f7cfc 182a7f2c0ea7f4d0f6c42e4d5b7a7692 d3d0441394f4cf92aa4f323331433b79 e2db7d99eade49b13d1fb49e2dd56e15 ff20347929279ab601579df11677e3c0'
 SKRIVA_353='1:anthropic/claude-sonnet-5-5 2:mistral/mistral-small-2603 3:deepseek/deepseek-flash 4:xiaomi_mimo/mimo-v2.6-pro 5:openai/gpt-6-luna'
 SKRIVA_363='1:anthropic/claude-sonnet-5-5 2:mistral/mistral-small-2603 3:anthropic/claude-opus-5-5 4:deepseek/deepseek-flash 5:xiaomi_mimo/mimo-v2.6-pro 6:openai/gpt-6-luna'
 kallor() { $Q -At -d "$1" -c "select string_agg(coalesce(md5(pg_get_functiondef(to_regprocedure(s))), 'saknas'), ' ' order by o)
@@ -95,6 +113,25 @@ roda() {
     case "$r" in fel|0/0) printf '%s ' "$s" ;; *) [ "${r%/*}" = "${r#*/}" ] || printf '%s ' "$s" ;; esac
   done
 }
+# Hela självtestkatalogen i bakgrunden på en egen kopia (samma databas, byte för byte), medan provet går vidare.
+roda_start() {  # $1 databas, $2 namn
+  kopia "$1" "${1}_r$2"
+  ( roda "${1}_r$2" >"$TMP/roda_$2" 2>/dev/null && : >"$TMP/roda_$2.klar" ) &
+  eval "RODA_PID_$2=\$!"
+}
+roda_vanta() {  # $1 databas, $2 namn: väntar; listan står sedan i RODA
+  eval "wait \"\$RODA_PID_$2\"" || true
+  test -f "$TMP/roda_$2.klar" || fel "hela självtestkatalogen ($2) gick inte att köra"
+  slang "${1}_r$2"
+  RODA=$(cat "$TMP/roda_$2")
+}
+# Helt grön svit, vilket antal delar den än har (L15).
+allgron() { r=$(svit "$1" "$2"); case "$r" in fel|0/0) return 1 ;; esac; [ "${r%/*}" = "${r#*/}" ]; }
+ersatt() {  # $1 funktion, $2 gammal text, $3 ny text: SQL som byter text i funktionens källa (bara i transaktionen)
+  echo "do \$m\$ declare d text := pg_get_functiondef('$1'::regprocedure); begin
+    if position(\$t\$$2\$t\$ in d) = 0 then raise exception 'mutationens text saknas'; end if;
+    execute replace(d, \$t\$$2\$t\$, \$t\$$3\$t\$); end \$m\$"
+}
 mig() { sed 's/^create extension if not exists pg_cron;/-- pg_cron (stubb)/' "$2" | PGOPTIONS="-c client_min_messages=warning" $Q -1 -d "$1" -f - >/dev/null 2>"$TMP/mig.err"; }
 
 # ---------------------------------------------------------------- 1. en driftlik bas, i driftens ordning
@@ -117,8 +154,8 @@ test "$(kallor "$DB")" = "$FORE_K" || fel "källorna är inte driftens: $(kallor
 test "$(modeller "$DB")" = "$SKRIVA_353" || fel "skriva är inte 353:s: $(modeller "$DB")"
 test "$($Q -At -d "$DB" -c "select to_regprocedure('$ST') is null and to_regprocedure('zeus_kritisk_kvar(text)') is null and to_regprocedure('zeus_vaxel_kritisk_tak_guard_363()') is null")" = t || fel '363:s objekt finns redan'
 V0=$(avtryck "$DB")
-R0=$(roda "$DB")
-echo "363 OK: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer) med driftens källor efter 353; röda sviter före 363: ${R0:-inga}"
+roda_start "$DB" 0
+echo "363 OK: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer) med driftens källor efter 353 (hela självtestkatalogen före 363 körs i bakgrunden)"
 
 # ---------------------------------------------------------------- 2. före 363
 kopia "$DB" "${DB}_x"
@@ -182,6 +219,88 @@ for g in 1 2; do
 done
 echo '363 OK: torrkörningens mönster två gånger: 17/17, ingenting kvar'
 
+# ---------------------------------------------------------------- 4b. driftlikt läge, före installationen
+FIX="$DIR/kritisk_planering_363_driftlik.sql"
+SEX='kritisk_planering_363 routning_skriva_353 kontrollprov_335 utredning_markering_340 byggplan_repo_327 kallrepo_import_330'
+kopia "$DB" "${DB}_d"
+PGOPTIONS="-c client_min_messages=warning" $Q -d "${DB}_d" -f "$FIX" >/dev/null 2>"$TMP/fix.err" || { tail -5 "$TMP/fix.err" >&2; fel 'den driftlika fixturen gick inte att lägga'; }
+t=$($Q -At -d "${DB}_d" -c "select
+    (select count(*) from zeus_vaxel_log l join zeus_workspaces w on w.id = l.workspace_id where w.slug = 'zeus' and l.klass = 'skriva'
+        and l.provider = 'anthropic' and l.model = 'claude-opus-5-5' and l.created_at > now() - interval '1 hour')
+    || ' ' || (select count(*) from zeus_vaxel_log l join zeus_workspaces w on w.id = l.workspace_id where w.slug = 'zeus' and l.klass = 'skriva'
+        and l.provider = 'anthropic' and l.model = 'claude-opus-5-5' and l.created_at < now() - interval '2 days')
+    || ' ' || (select count(*) from zeus_utredning where status = 'pagar' and modell = 'claude-opus-5-5')
+    || ' ' || (zeus_bygg_tokenunderlag('skriva') ->> 'kalla') || ' ' || (zeus_modell_prognos_sek('anthropic', 'claude-opus-5-5', 'skriva') > 20)
+    || ' ' || (select count(*) from zeus_modellanslutningar c join zeus_workspaces w on w.id = c.workspace_id where w.slug = 'zeus' and c.reason = 'credits')
+    || ' ' || (select count(*) from zeus_model_locks k join zeus_workspaces w on w.id = k.workspace_id where w.slug = 'zeus' and k.giltig_till > now())
+    || ' ' || (select count(distinct l.provider) from zeus_vaxel_log l where l.klass = 'skriva' and l.status = 'klar')
+    || ' ' || (select count(*) from agent_tasks where status = 'pending' and goal like '%driftfixtur%')
+    || ' ' || (select count(*) from agent_tasks where status = 'failed' and goal like '%driftfixtur%')")
+test "$t" = '3 1 1 logg true 1 1 4 1 1' || fel "den driftlika fixturen har inte det väntade läget: $t"
+sleep 1  # fixturens rader ska vara äldre än självtesternas now()
+FORE_D=""
+for s in routning_skriva_353 kontrollprov_335 utredning_markering_340 byggplan_repo_327 kallrepo_import_330; do
+  FORE_D="$FORE_D $s $(svit "${DB}_d" "zeus_selftest_$s")"
+done
+test "$FORE_D" = ' routning_skriva_353 5/8 kontrollprov_335 7/18 utredning_markering_340 1/6 byggplan_repo_327 4/4 kallrepo_import_330 5/5' \
+  || fel "före 363 väntades 353 5/8, 335 7/18 och 340 1/6 i det driftlika läget (kortet utan krediter och ägarlåset):$FORE_D"
+# Torrkörningens mönster med alla sex självtester som filen skapar. $1 extra SQL efter filen (en mutation), $2 läge.
+torr_d() {
+  { echo 'begin;'; sed 's/^create extension if not exists pg_cron;/-- pg_cron (stubb)/' "$M363"; echo ';'
+    [ -z "$1" ] || echo "$1;"
+    for s in $SEX; do
+      echo "savepoint s; select 'SVIT $s ' || count(*) filter (where ok) || '/' || count(*) || coalesce(' ' || string_agg(left(test, 3) || left(detalj, 70), ' | ') filter (where not ok), '') from zeus_selftest_$s(); rollback to savepoint s;"
+    done
+    echo 'rollback;'; } | PGOPTIONS="-c client_min_messages=warning" psql -X -v ON_ERROR_STOP=1 -q -At -d "${DB}_d" 2>"$TMP/torr_d.err" | sed -n 's/^SVIT //p' >"$TMP/torr_d" \
+    || { tail -5 "$TMP/torr_d.err" >&2; fel "$2: torrkörningen i det driftlika läget gick inte att köra"; }
+}
+GRONA_D='kritisk_planering_363 17/17
+routning_skriva_353 8/8
+kontrollprov_335 18/18
+utredning_markering_340 6/6
+byggplan_repo_327 4/4
+kallrepo_import_330 5/5'
+VD=$(avtryck "${DB}_d")
+torr_d '' 'hög prognos'
+test "$(cat "$TMP/torr_d")" = "$GRONA_D" || fel "det driftlika läget (Opus-rader, pågående Opus-utredning, prognos över 20 kr, kort utan krediter, ägarlås): $(tr '\n' ';' <"$TMP/torr_d")"
+test "$(avtryck "${DB}_d")" = "$VD" || fel 'torrkörningen i det driftlika läget lämnade kvar en ändring'
+# Mutationer i samma läge: varje rättning efter granskningen av 8bbe5be4 behövs.
+md=0
+for x in "$(ersatt "$ST" "      v := zeus_kritisk_kvar('zeus');
+      bb := (v ->> 'bundet')::numeric;
+      bas := ceil((v ->> 'anvant')::numeric + bb);
+      if bas is null or bas > 60 then" "      update zeus_vaxel_log set workspace_id = w where workspace_id = wz and klass = 'skriva' and provider = 'anthropic' and model = opus;
+      v := zeus_kritisk_kvar('zeus');
+      bb := (v ->> 'bundet')::numeric;
+      bas := ceil((v ->> 'anvant')::numeric + bb);
+      if bas is null or bas > 60 then")|kritisk_planering_363 6/17|vaxel_spärr: ett loggat anrop kan inte flyttas eller skrivas om|loggflytten tillbaka (B4)" \
+         "$(ersatt "$ST" "bas := ceil((v ->> 'anvant')::numeric + bb);" "bas := 0;")|kritisk_planering_363 12/17|valets lås (zeus_kritisk_utredning_363) togs inte|taket utan driftens använt och bundet (B4, M5)" \
+         "$(ersatt "$ST" "update zeus_secrets set aktiv = false where workspace_id = wz and aktiv;" "")|kritisk_planering_363 7/17|zeus_spärr: delad anslutning är pausad eller saknar krediter|driftens nycklar aktiva (L14)" \
+         "$(ersatt 'zeus_selftest_routning_skriva_353()' "update zeus_model_locks set workspace_id = w where workspace_id = wz;  -- 363 (L16): som i del 4-6" "")|routning_skriva_353 7/8|vaxel_spärr: arbetsytan zeus är låst till|353 del 8 c utan låsflytten (L16)"; do
+  sql=${x%%|*}; y=${x#*|}; vant=${y%%|*}; y=${y#*|}; text=${y%%|*}; namn=${y#*|}
+  torr_d "$sql" "$namn"
+  grep -q "^$vant " "$TMP/torr_d" || fel "mutationen '$namn' fångades inte som väntat ($vant): $(tr '\n' ';' <"$TMP/torr_d")"
+  grep "^$vant " "$TMP/torr_d" | grep -qF "$text" || fel "mutationen '$namn' gav inte texten '$text': $(grep "^$vant " "$TMP/torr_d")"
+  md=$((md + 1))
+done
+test "$md" = 4 || fel "driftlika mutationer: $md av 4"
+# Låg prognos: 20 små projektbyggen blir underlagets senaste 20 (Opus prognos under 2 kr).
+$Q -d "${DB}_d" >/dev/null <<'SQL'
+select set_config('zeus.moln_dispatch_av', '1', false); select set_config('zeus.modellbudget_prov', '1', false);
+do $$ declare gv record; l uuid; i int; begin select version, sha256 into gv from zeus_styrkontrakt_aktiv();
+for i in 1..20 loop
+  insert into zeus_vaxel_log (workspace_id, klass, provider, model, status, kostnad_sek, idempotency_key, exekverare, prompt_version, styrkontrakt_version, styrkontrakt_sha256)
+  values ((select id from zeus_workspaces where slug = 'projekt'), 'skriva', 'deepseek', 'deepseek-flash', 'reserverad', 0.5, 'a:b:c:liten' || i || ':' || gen_random_uuid(), 'worker', 'zeus_projektbygge_v1', gv.version, gv.sha256) returning id into l;
+  update zeus_vaxel_log set status = 'klar', kostnad_sek = 0.5, tokens_in = 8000, tokens_out = 800 where id = l;
+end loop; end $$;
+SQL
+test "$($Q -At -d "${DB}_d" -c "select zeus_modell_prognos_sek('anthropic', 'claude-opus-5-5', 'skriva') < 2")" = t || fel 'fixturens låga prognos är inte under 2 kr'
+sleep 1
+torr_d '' 'låg prognos'
+test "$(cat "$TMP/torr_d")" = "$GRONA_D" || fel "det driftlika läget med låg prognos (under 2 kr): $(tr '\n' ';' <"$TMP/torr_d")"
+slang "${DB}_d"
+echo "363 OK: driftlikt läge före installationen (committade Opus-rader i skriva i zeus i dag och äldre, en pågående Opus-utredning, projektbyggen med Opus prognos över 20 kr och sedan under 2 kr, ett kort utan krediter för mistral, ägarens modellås, kvitton för flera familjer, uppdrag i kö och i felkön): före 363 är 353 5/8, 335 7/18 och 340 1/6; torrkörningens mönster ger 363 17/17, 353 8/8, 335 18/18, 340 6/6, 327 4/4 och 330 5/5 i båda prognoslägena, ingenting kvar; $md mutationer fångas (loggflytten 6/17, taket utan driftens använt och bundet, driftens nycklar aktiva, 353 utan låsflytten)"
+
 # ---------------------------------------------------------------- 5. 363 två gånger
 mig "$DB" "$M363" || { tail -5 "$TMP/mig.err" >&2; fel '363 gick inte att köra'; }
 V1=$(avtryck "$DB")
@@ -203,9 +322,8 @@ test "$(monster "$DB")" = 11111111111111111 || fel "363:s självtest $(monster "
 for s in routning_skriva_353:8/8 kontrollprov_335:18/18 byggplan_repo_327:4/4 kallrepo_import_330:5/5 l_stadning_333:9/9 utredning_markering_340:6/6 routning_skriva_336:6/6; do
   test "$(svit "$DB" "zeus_selftest_${s%%:*}")" = "${s#*:}" || fel "zeus_selftest_${s%%:*}: $(svit "$DB" "zeus_selftest_${s%%:*}")"
 done
-R1=$(roda "$DB")
-test "$R1" = "$R0" || fel "röda efter 363: ${R1:-inga} (före: ${R0:-inga})"
-echo "363 OK: 363 två gånger: efter-källorna, Opus på plats 3 i skriva (övriga id orörda), inställningen 25 (0-100), spärrens trigger (övriga triggrar orörda), 363 17/17, 353 8/8, 335 18/18, 327 4/4, 330 5/5, 333 9/9, 340 6/6, 336 6/6, inga nya röda"
+roda_vanta "$DB" 0; R0=$RODA
+echo "363 OK: 363 två gånger: efter-källorna, Opus på plats 3 i skriva (övriga id orörda), inställningen 25 (0-100), spärrens trigger (övriga triggrar orörda), 363 17/17, 353 8/8, 335 18/18, 327 4/4, 330 5/5, 333 9/9, 340 6/6, 336 6/6; röda sviter före 363: ${R0:-inga}"
 
 # ---------------------------------------------------------------- 6. det driftlika provet
 kopia "$DB" "${DB}_x"
@@ -356,6 +474,8 @@ set -- $r
 echo '363 OK: låsordningen: begäranslåset före budgetlåset i en session medan en Opus-utredning startas i en annan ger inget deadlock (starten väntar på begäranslåset och blir Opus); med valets budgetlås före (87a9f9c7) deadlock detected'
 
 # ---------------------------------------------------------------- 7. mutationer
+# Hela självtestkatalogen efter 363, i bakgrunden under mutationerna och nattpasset (jämförs före steg 9).
+roda_start "$DB" 1
 mutera() {  # $1 SQL, $2 väntat mönster, $3 namn
   m=$($Q -At -d "$DB" -c "begin" -c "$1" -c "select string_agg(case when ok then '1' else '0' end, '' order by n) from (select ok, row_number() over () n from $ST) x" \
        -c "rollback" 2>/dev/null | tail -1)
@@ -365,11 +485,6 @@ mutera_svit() {  # $1 SQL, $2 självtest, $3 väntat resultat (ok/totalt), $4 na
   m=$($Q -At -d "$DB" -c "begin" -c "$1" -c "select count(*) filter (where ok is true) || '/' || count(*) from $2()" \
        -c "rollback" 2>/dev/null | tail -1)
   test "$m" = "$3" || fel "$4 fångades inte av $2 som väntat ($m, väntat $3)"
-}
-ersatt() {  # $1 funktion, $2 gammal text, $3 ny text: SQL som byter text i funktionens källa (bara i transaktionen)
-  echo "do \$m\$ declare d text := pg_get_functiondef('$1'::regprocedure); begin
-    if position(\$t\$$2\$t\$ in d) = 0 then raise exception 'mutationens text saknas'; end if;
-    execute replace(d, \$t\$$2\$t\$, \$t\$$3\$t\$); end \$m\$"
 }
 n=0
 mutera "delete from zeus_routing where klass = 'skriva' and model = 'claude-opus-5-5'" 10111111111111111 'Opus ur skriva'; n=$((n + 1))
@@ -417,7 +532,7 @@ mutera "grant execute on function zeus_kritisk_kvar(text) to authenticated" 0111
 mutera "grant execute on function $ST to anon" 01111111111111111 'självtestet körbart av anon'; n=$((n + 1))
 mutera "grant execute on function zeus_vaxel_kritisk_tak_guard_363() to service_role" 01111111111111111 'spärrens funktion körbar av service_role'; n=$((n + 1))
 mutera "update zeus_installningar set max = 1000 where nyckel = 'kritisk.kr_per_dygn'" 01111111111111111 'inställningens tak 1000 kr'; n=$((n + 1))
-mutera "update zeus_model_prices set sek_per_mtok_out = 700 where provider = 'anthropic' and model = 'claude-opus-5-5'" 10110000000000011 'Opus kontrollprov över 2,00 kr'; n=$((n + 1))
+mutera "update zeus_model_prices set sek_per_mtok_out = 700 where provider = 'anthropic' and model = 'claude-opus-5-5'" 10111111111111011 'Opus kontrollprov över 2,00 kr'; n=$((n + 1))
 # 335:s tak 2,00 kr (Tobias 2026-11-26): dygnets summa, urvalet och ägarens hindertext; 363:s del 15 och 353:s del 8.
 mutera "$(ersatt 'zeus_kvitto_startvag_skriva_335(text)' 'continue when v_kr + r.varsta_kr > 2.00;' 'continue when v_kr + r.varsta_kr > 1.00;')" 11111111111111011 'startvägens summa tillbaka till 1,00 kr'; n=$((n + 1))
 mutera "$(ersatt 'zeus_kvitto_startvag_skriva_335(text)' 'continue when v_kr + r.varsta_kr > 2.00;' 'continue when v_kr + r.varsta_kr > 2.01;')" 11111111111111011 'startvägens summa 2,01 kr'; n=$((n + 1))
@@ -467,6 +582,10 @@ else
   fel 'basen saknar 322 (zeus_natt)'
 fi
 
+roda_vanta "$DB" 1; R1=$RODA
+test "$R1" = "$R0" || fel "röda efter 363: ${R1:-inga} (före: ${R0:-inga})"
+echo "363 OK: hela självtestkatalogen efter 363: inga nya röda (röda: ${R1:-inga})"
+
 # ---------------------------------------------------------------- 9. återställningen
 kopia "$DB" "${DB}_x"
 $Q -d "${DB}_x" -c "do \$m\$ begin execute replace(pg_get_functiondef('zeus_utredning_valj_modell(jsonb)'::regprocedure), 'AS \$function\$', 'AS \$function\$ '); end \$m\$" >/dev/null
@@ -479,15 +598,15 @@ slang "${DB}_x"
 $Q -1 -d "$DB" -f "$A363" >/dev/null 2>"$TMP/ater.err" || { cat "$TMP/ater.err" >&2; fel 'återställningen gick inte att köra'; }
 test "$(avtryck "$DB")" = "$V0" || fel "återställningen gav inte före-läget"
 test "$(kallor "$DB")" = "$FORE_K" || fel "återställningen gav fel källor: $(kallor "$DB")"
-R2=$(roda "$DB")
-test "$R2" = "$R0" || fel "röda efter återställningen: ${R2:-inga} (före: ${R0:-inga})"
+# Avtrycket är alla funktioner i public med källa och ACL: läget är exakt det där hela självtestkatalogen kördes i
+# steg 1, så katalogen körs inte en gång till här.
 $Q -1 -d "$DB" -f "$A363" >/dev/null 2>&1 || fel 'en andra återställning gick inte att köra'
 test "$(avtryck "$DB")" = "$V0" || fel 'en andra återställning ändrade något'
 mig "$DB" "$M363" || fel '363 gick inte att köra efter återställningen'
 test "$(kallor "$DB")" = "$EFTER_K" || fel '363 efter återställningen gav andra källor'
 test "$(modeller "$DB")" = "$SKRIVA_363" || fel "skriva efter ominstallationen: $(modeller "$DB")"
 test "$(monster "$DB")" = 11111111111111111 || fel "363:s självtest efter ominstallationen: $(monster "$DB")"
-echo '363 OK: återställningen stoppar vid okänd källa och fel läge i skriva, ger exakt före-läget (alla funktioner, triggrarna på zeus_vaxel_log, skrivas rader med id, ingen inställning) och inga nya röda, en andra gång ingenting, och 363 igen ger efter-läget och 17/17'
+echo '363 OK: återställningen stoppar vid okänd källa och fel läge i skriva, ger exakt före-läget (alla funktioner, triggrarna på zeus_vaxel_log, skrivas rader med id, ingen inställning), en andra gång ingenting, och 363 igen ger efter-läget och 17/17'
 # ---------------------------------------------------------------- 10. ordningen mot 364 är fri
 test -f "$M364" && test -f "$A364" || fel '364 saknas i repot'
 ! grep -q '364_' "$TMP/ordning" || fel 'basen har redan 364'
@@ -497,14 +616,11 @@ utan_id() { sed 's|^\(r 3 anthropic/claude-opus-5-5\) .*$|\1|'; }
 avtryck_u() { avtryck "$1" | utan_id; }
 test "$(avtryck "$DB" | grep -c '^r 3 anthropic/claude-opus-5-5 ')" = 1 || fel 'Opus-raden i skriva saknas i avtrycket'
 V363=$(avtryck_u "$DB")
-grona() {  # $1 databas, $2 läge
+grona() {  # $1 databas, $2 läge: de berörda sviterna
   test "$(monster "$1")" = 11111111111111111 || fel "$2: 363:s självtest: $(monster "$1") $($Q -At -d "$1" -c "select string_agg(detalj, ' | ') from $ST where not ok")"
-  test "$(svit "$1" "$ST364")" = 8/8 || fel "$2: 364:s självtest: $(svit "$1" "$ST364") $($Q -At -d "$1" -c "select string_agg(detalj, ' | ') from $ST364() where not ok")"
-  test "$(svit "$1" zeus_selftest_routning_skriva_353)" = 8/8 || fel "$2: 353:s självtest: $(svit "$1" zeus_selftest_routning_skriva_353)"
-  test "$(svit "$1" zeus_selftest_kontrollprov_335)" = 18/18 || fel "$2: 335:s självtest: $(svit "$1" zeus_selftest_kontrollprov_335)"
-  r=$(roda "$1")
-  for s in $r; do
-    case " $R0 " in *" $s "*) ;; *) fel "$2: en ny röd svit: $s (före '$R0', efter '$r')" ;; esac
+  allgron "$1" "$ST364" || fel "$2: 364:s självtest: $(svit "$1" "$ST364") $($Q -At -d "$1" -c "select string_agg(detalj, ' | ') from $ST364() where not ok")"
+  for s in routning_skriva_353:8/8 kontrollprov_335:18/18 byggplan_repo_327:4/4 kallrepo_import_330:5/5 l_stadning_333:9/9 utredning_markering_340:6/6 routning_skriva_336:6/6; do
+    test "$(svit "$1" "zeus_selftest_${s%%:*}")" = "${s#*:}" || fel "$2: zeus_selftest_${s%%:*}: $(svit "$1" "zeus_selftest_${s%%:*}")"
   done
 }
 ater() {  # $1 databas, $2 fil, $3 läge
@@ -516,6 +632,7 @@ mig "${DB}_a" "$M364" || { tail -5 "$TMP/mig.err" >&2; fel 'ordning A: 364 gick 
 test "$(kallor "${DB}_a")" = "$EFTER_K" || fel "ordning A: 364 ändrade 363:s källor: $(kallor "${DB}_a")"
 test "$(modeller "${DB}_a")" = "$SKRIVA_363" || fel "ordning A: skriva: $(modeller "${DB}_a")"
 grona "${DB}_a" 'ordning A (363, 364)'
+roda_start "${DB}_a" a  # hela självtestkatalogen med båda, i bakgrunden; jämförs i slutet av steget
 VA=$(avtryck_u "${DB}_a")
 VA_ID=$(avtryck "${DB}_a")
 mig "${DB}_a" "$M364" || { tail -5 "$TMP/mig.err" >&2; fel 'ordning A: 364 gick inte att köra en andra gång'; }
@@ -525,7 +642,7 @@ kopia "$DB" "${DB}_b"
 ater "${DB}_b" "$A363" 'ordning B'
 test "$(avtryck "${DB}_b")" = "$V0" || fel 'ordning B: kopian har inte före-läget'
 mig "${DB}_b" "$M364" || { tail -5 "$TMP/mig.err" >&2; fel 'ordning B: 364 gick inte att köra före 363'; }
-test "$(svit "${DB}_b" "$ST364")" = 8/8 || fel "ordning B: 364:s självtest före 363: $(svit "${DB}_b" "$ST364")"
+allgron "${DB}_b" "$ST364" || fel "ordning B: 364:s självtest före 363: $(svit "${DB}_b" "$ST364")"
 test "$(kallor "${DB}_b")" = "$FORE_K" || fel "ordning B: 364 ändrade en källa som 363 kontrollerar: $(kallor "${DB}_b")"
 VB0=$(avtryck "${DB}_b")
 test "$VB0" != "$V0" || fel 'ordning B: 364 syns inte i avtrycket'
@@ -543,22 +660,25 @@ for o in a b; do
   test "$(avtryck "${DB}_$o")" = "$VB0" || fel "ordning $o: återställningen av 363 gav inte före-läget med 364"
   test "$(kallor "${DB}_$o")" = "$FORE_K" || fel "ordning $o: återställningen gav fel källor: $(kallor "${DB}_$o")"
   test "$(modeller "${DB}_$o")" = "$SKRIVA_353" || fel "ordning $o: skriva efter återställningen: $(modeller "${DB}_$o")"
-  test "$(svit "${DB}_$o" "$ST364")" = 8/8 || fel "ordning $o: 364:s självtest efter återställningen av 363: $(svit "${DB}_$o" "$ST364")"
-  r=$(roda "${DB}_$o")
-  for s in $r; do
-    case " $R0 " in *" $s "*) ;; *) fel "ordning $o: en ny röd svit efter återställningen av 363: $s" ;; esac
+  allgron "${DB}_$o" "$ST364" || fel "ordning $o: 364:s självtest efter återställningen av 363: $(svit "${DB}_$o" "$ST364")"
+  for s in routning_skriva_353:8/8 kontrollprov_335:18/18 utredning_markering_340:6/6; do
+    test "$(svit "${DB}_$o" "zeus_selftest_${s%%:*}")" = "${s#*:}" || fel "ordning $o: zeus_selftest_${s%%:*} efter återställningen av 363: $(svit "${DB}_$o" "zeus_selftest_${s%%:*}")"
   done
   ater "${DB}_$o" "$A363" "ordning $o, andra gången"
   test "$(avtryck "${DB}_$o")" = "$VB0" || fel "ordning $o: en andra återställning ändrade något"
   mig "${DB}_$o" "$M363" || { tail -5 "$TMP/mig.err" >&2; fel "ordning $o: 363 gick inte att köra efter återställningen"; }
   test "$(avtryck_u "${DB}_$o")" = "$VA" || fel "ordning $o: 363 efter återställningen gav ett annat avtryck"
   test "$(monster "${DB}_$o")" = 11111111111111111 || fel "ordning $o: 363:s självtest efter ominstallationen: $(monster "${DB}_$o")"
-  test "$(svit "${DB}_$o" "$ST364")" = 8/8 || fel "ordning $o: 364:s självtest efter ominstallationen av 363: $(svit "${DB}_$o" "$ST364")"
+  allgron "${DB}_$o" "$ST364" || fel "ordning $o: 364:s självtest efter ominstallationen av 363: $(svit "${DB}_$o" "$ST364")"
 done
 # Återställningen av 364 med 363 kvar: 363:s efter-läge.
 ater "${DB}_b" "$A364" '364 bort med 363 kvar'
 test "$(avtryck_u "${DB}_b")" = "$V363" || fel 'återställningen av 364 gav inte 363:s efter-läge'
 test "$(monster "${DB}_b")" = 11111111111111111 || fel "363:s självtest efter återställningen av 364: $(monster "${DB}_b")"
+roda_vanta "${DB}_a" a
+for s in $RODA; do
+  case " $R0 " in *" $s "*) ;; *) fel "ordning A (363, 364): en ny röd svit i hela självtestkatalogen: $s (före '$R0', efter '$RODA')" ;; esac
+done
 slang "${DB}_a"; slang "${DB}_b"
-echo '363 OK: ordningen mot 364 är fri: A (363, 364) och B (364, 363) ger 363 17/17, 364 8/8, 353 8/8, 335 18/18, inga nya röda och samma avtryck (utom Opus-radens nya id); återställningen av 363 ger i båda före-läget med 364 (364 8/8), en andra gång ingenting, 363 igen samma avtryck; återställningen av 364 med 363 kvar ger 363:s efter-läge och 17/17'
+echo '363 OK: ordningen mot 364 är fri: A (363, 364) och B (364, 363) ger 363 17/17, 364 grön, 353 8/8, 335 18/18, 340, 327, 330, 333 och 336 gröna och samma avtryck (utom Opus-radens nya id), i A också inga nya röda i hela självtestkatalogen; återställningen av 363 ger i båda före-läget med 364 (364 grön), en andra gång ingenting, 363 igen samma avtryck; återställningen av 364 med 363 kvar ger 363:s efter-läge och 17/17'
 echo 'prov 363: ok'
