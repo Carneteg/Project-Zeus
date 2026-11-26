@@ -20,10 +20,10 @@
     },
     "364": {
       "datum": "2026-11-26",
-      "citat": "ja 364 048e04d5",
-      "kalla": "Tobias i Claude Code-sessionen 2026-11-26 cirka 06:50 CET, i frågeformuläret: \"ja 364 048e04d5 (Rekommenderas)\". Före det samma morgon, ordagrant: \"ja 364\" och \"1103 du mergar\", och i ett första frågeformulär \"ja 364 db1232bb (Rekommenderas)\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-26). Ja:t för db1232bb gäller inte längre: driftskriptet läste kommentaren \"körs efter 363\" i SQL-filens huvud som ett krav på 363, och raden ändrades till att 363 inte är ett krav (ingen kod ändrad), vilket gav en ny sha256. Svar på Claudes fråga efter GODKÄNN från fristående Opus-granskning på 8d88461f (PR #1103). Ja:t omfattar att 364 driftsätts före 363, att dispatchens [PROJEKT]-uppdrag som ingen kan köra avbryts vid första svepet och inte startas igen av återställningen, att den dagliga dispatchen inte skapar nya förrän en exekverare för projekt finns, och att självtestet arbetar mot driftens rader i block som rullas tillbaka. Avgränsat till SQL 364 med nedanstående SHA256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
-      "sql_sha256": "048e04d5ab26548c3dc14c9a6a2a58f41d8cf61a9ed26c9a289f222a7e41e91a",
-      "rollback_sha256": "f5c43299876fc58f88b6db329b0792a2eee50c7e5128745bca8dee9cb7b3edea"
+      "citat": "ja 364 1605f38e",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-26 cirka 14:15 CET, i frågeformuläret: \"ja 364 1605f38e (Rekommenderas)\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-26: 364 stoppad i torrkörningen). Svar på Claudes fråga om nytt drift-ja för 364 efter att självtestet rättats och en fristående granskning gett GODKÄNN på exakt 2f0adb88. Ersätter \"ja 364 048e04d5\" (se ersatta_godkannanden): torrkörningen mot drift stoppade med självtestet 6/8, och bara självtestet är ändrat i den nya filen. Ägarens tidigare ord samma dag, \"drift ja för 364\", angav ingen kontrollsumma och användes inte. Avgränsat till SQL 364 med nedanstående SHA256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "1605f38e8d51c3daf5459c86ac120adb1aadbd3650bdb0f5a93c84adc4bec216",
+      "rollback_sha256": "39f4c5c987d17f31edf5c2527bdd191cb6434930b90239b73c398fa493d66b16"
     },
     "358": {
       "datum": "2026-11-25",
@@ -759,6 +759,16 @@
         "pr": 1049
       },
       "orsak": "Bunden till 83a77a32 (återställningen bc4443e5, gren-head 5ed8cde5), ersatt av ombyggnaden 2026-11-25 efter granskningens B1/M1/M2 (ny SQL d4659304383c0cbd12dcd331cad0bb2ee62818cecb5204127f3722a4d9bba045, återställningen f1ee386907ba3bf46bfe8eb97dbe47165094971f0c5bae9a9c23216edc5bae3a). Ja:t bevaras som historik för den gamla hashen och gäller inte nya bytes; nytt drift-ja krävs."
+    },
+    "364_2026_11_26_048e04d5": {
+      "tidigare_beslut": {
+        "datum": "2026-11-26",
+        "citat": "ja 364 048e04d5",
+        "kalla": "Tobias i Claude Code-sessionen 2026-11-26 cirka 06:50 CET, i frågeformuläret: \"ja 364 048e04d5 (Rekommenderas)\". Före det samma morgon, ordagrant: \"ja 364\" och \"1103 du mergar\", och i ett första frågeformulär \"ja 364 db1232bb (Rekommenderas)\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-26). Ja:t för db1232bb gäller inte längre: driftskriptet läste kommentaren \"körs efter 363\" i SQL-filens huvud som ett krav på 363, och raden ändrades till att 363 inte är ett krav (ingen kod ändrad), vilket gav en ny sha256. Svar på Claudes fråga efter GODKÄNN från fristående Opus-granskning på 8d88461f (PR #1103). Ja:t omfattar att 364 driftsätts före 363, att dispatchens [PROJEKT]-uppdrag som ingen kan köra avbryts vid första svepet och inte startas igen av återställningen, att den dagliga dispatchen inte skapar nya förrän en exekverare för projekt finns, och att självtestet arbetar mot driftens rader i block som rullas tillbaka. Avgränsat till SQL 364 med nedanstående SHA256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+        "sql_sha256": "048e04d5ab26548c3dc14c9a6a2a58f41d8cf61a9ed26c9a289f222a7e41e91a",
+        "rollback_sha256": "f5c43299876fc58f88b6db329b0792a2eee50c7e5128745bca8dee9cb7b3edea"
+      },
+      "orsak": "Bunden till SQL 048e04d5ab26548c3dc14c9a6a2a58f41d8cf61a9ed26c9a289f222a7e41e91a (återställningen f5c43299876fc58f88b6db329b0792a2eee50c7e5128745bca8dee9cb7b3edea). Torrkörningen mot drift stoppade: ägaren körde den i Supabase SQL Editor 2026-11-26 cirka 13:45 CET och rapporterade ordagrant: \"364: självtestet är 6/8 efter installationen: 5. (c) ett modellfel i en utredning byter familj en gång (…): fixturen föll: malformed array literal: \"sjalvtest364a\"; 6. (d) ett uppdrag i kö längre än fordelare.ko_max_min blir ett ärende hos claude (…): inget ärende för uppdraget i kö ({\"nya\": 1, \"losta\": 0, \"vantar\": 0, \"uppdaterade\": 0})\". Ingenting installerades. Båda felen låg i självtestets egna satser och fixturer (del 5: \"= any ((select uteslutna ...))\" är underfrågeformen och jämför en text med en text[]; grenen körs bara när en annan modellfamilj är valbar, vilket den är i drift men inte i en tom databas. Del 6: molnexekveraren är på i drift, så fixturuppdraget fick en begärd molnkörning av triggern zeus_moln_uppdrag_vantar och var därmed inte i kö). Rättat självtest ger ny SQL 1605f38e8d51c3daf5459c86ac120adb1aadbd3650bdb0f5a93c84adc4bec216 och ny återställning 39f4c5c987d17f31edf5c2527bdd191cb6434930b90239b73c398fa493d66b16 (återställningen binder självtestets md5); ingen driftfunktion har ändrad kropp. Ja:t gäller inte den nya filen: nytt drift-ja bundet till den nya sha256 behövs och är inte givet."
     }
   },
   "foreslag_drift_ja": {
