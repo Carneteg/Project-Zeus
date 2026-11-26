@@ -110,6 +110,7 @@ SELFTEST_UPPSKJUTNA = (
     "357_fasgrind_agaren_avgor.sql",
     "358_drift_dygn_billig.sql",
     "364_arbetsfordelare.sql",
+    "366_avsikt_tolka_punkt.sql",
     "367_stoppad_omplanering.sql",
 )
 KORS_EFTER = re.compile(r"^-- körs efter: ([0-9]{3})$")

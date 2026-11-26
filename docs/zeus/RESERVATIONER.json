@@ -263,6 +263,14 @@
       "pr": null,
       "syfte": "Ägarbeslut Tobias 2026-11-26 (\"återigen fastnar zeus\", \"Ersätt v5, Zeus planerar om (Rekommenderas)\", AGARBESLUT): en stoppad del planeras om och fryser inte resten av planen (planen Zeus ända till ända v2, fas 2). När en del i en godkänd plan står stoppad, Zeus inte har något eget försök kvar (zeus_stopp_forsok_hinder_339), ingen fråga om delen väntar eller är besvarad och ett ja går att verkställa (zeus_stopp_ja_hinder_339), lägger Zeus ett planeringsuppdrag för en ny planversion genom den vanliga planeringsvägen (zeus_nasta_plan_lagg), högst ett per stoppad order, med det som stoppade delen som data i målet. Förslaget går till ägaren som vanligt; ingen byggorder startas av 367. Ersätter med exakt textersättning zeus_nasta_plan_hinder (356: undantaget för en låst plan, bara i 367:s eget anrop), zeus_stopp_svep_339 (339: omplaneringen efter Zeus egna försök och före frågorna), zeus_projektens_lage (313) och zeus_projekt_puls (230) (läget säger vad som händer), samt källvakterna i zeus_selftest_rokprov_343 och zeus_selftest_platstak_355 (nya md5) och zeus_selftest_projekt_lage_308 (en stoppad del som planeras om visas med 367:s läge). Nya funktioner zeus_stopp_*_367 och zeus_selftest_stoppad_omplanering_367. 363, 365 och 366 är tagna av andra grenar. Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
       "status": "reserverad"
+    },
+    {
+      "nummer": 366,
+      "agare": "claude",
+      "gren": "claude/avsikt-tolka-punkt",
+      "pr": null,
+      "syfte": "Ägarens ord 2026-11-26 cirka 14:15 CET (AGARBESLUT): \"Denna har jag svarat på flera gånger Elpriskollens nio frågor i Beslutskön (en rad per fråga).\" Rättar zeus_avsikt_tolka (265): efter frågans nummer godtas också punkt och bindestreck (\"1. text\"), flera bokstäver (\"A och D\") ger alternativens texter och \"Ja - C\" ger alternativet. Ett svar får aldrig hamna på fel fråga: en nyckel som förekommer mer än en gång i samma svar sparas inte, och nummer följt av enbart blanksteg läses bara före en bokstav eller Ja/Nej. zeus_avsikt_svar: rader med text som inte kan läsas (alla eller några) blir ett ärende hos claude (zeus_avsikt_olast_366) i stället för att frågan ställs igen, och zeus_avsikt_fraga ställer ingen ny fråga medan ärendet är öppet eller pågår. För in ägarens redan givna svar för Elpriskollen ur beslutsköns rad (zeus_avsikt_infor_366; svaret är inte hårdkodat). En numrerad rad som börjar med en siffra eller ett gement ord läses inte (fortsättningsrader). Ersätter också zeus_selftest_avsikt_265 (332:s version) med tre textersättningar så att det följer det nya beteendet. Lägger zeus_selftest_avsikt_tolka_366. 363 och 365 används av andra grenar; 366 beror inte på dem eller på 364. Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -1268,7 +1276,8 @@
       "reserv": "claude",
       "lage": "Mergad #1046 (e7fb1521). Områdesflikar på main.",
       "gren": "cursor/kommandobryggan-flikar-e4c9",
-      "pr": 1046
+      "pr": 1046,
+      "status": "mergad"
     },
     {
       "id": "vaxel-planlas-familj-20261124",
@@ -1334,7 +1343,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1030. Rematch origin/main (merge); gemensam RESERVATIONER-block med #1031/#1034/#1036. Claude mergar efter Exact GODKÄNN+CI.",
+      "lage": "Mergad #1030 (2026-11-25). Besöksmätning på main.",
       "gren": "cursor/projektmall-besok-26e9",
       "pr": 1030
     },
@@ -1345,7 +1354,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1031. Rematch origin/main (merge); gemensam RESERVATIONER-block med #1030/#1034/#1036. Claude mergar efter Exact GODKÄNN+CI.",
+      "lage": "Mergad #1031 (2026-11-25). klassa-evals på main.",
       "gren": "cursor/vaxeln-eval-klassa-26e9",
       "pr": 1031
     },
@@ -1356,7 +1365,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1034. Rematch origin/main (merge); gemensam RESERVATIONER-block med #1030/#1031/#1036. Claude mergar efter Exact GODKÄNN+CI.",
+      "lage": "Mergad #1034 (2026-11-25). Ladda upp underlag på main.",
       "gren": "cursor/ladda-upp-underlag-26e9",
       "pr": 1034
     },
@@ -1753,7 +1762,7 @@
       "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "PR #1061. Anmält: docs/zeus/RESERVATIONER.json. Väntar Exact GODKÄNN + grön CI.",
+      "lage": "Mergad #1061 (743fedb1). #1060 bokförd Mergad på main.",
       "gren": "cursor/zeus-kvitto-1060-mergad-092a",
       "pr": 1061
     },
@@ -1783,6 +1792,16 @@
       "pr": null
     },
     {
+      "id": "cursor-kvitto-1061-mergad-20261125",
+      "vad": "Bokför Mergad #1061, #1030/#1031/#1034, #1059 och #1046 i RESERVATIONER efter merge.",
+      "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "lage": "PR #1067 rematch efter #1046 (e7fb1521). Väntar Exact GODKÄNN + grön CI. Claude BK-A merge.",
+      "gren": "cursor/zeus-kvitto-1061-mergad-092a",
+      "pr": 1067
+    },
+    {
       "id": "kommandobryggan-audit-cache-20261125",
       "vad": "Kommandobryggan v3 läser vyn zeus_audit högst en gång per 10 minuter per flik (Tobias 2026-11-25: \"ja glesare läsning\"; ägarens rådgivare: \"pausa pollingen mot zeus_audit\"). Bakgrund 2026-11-25 ~12:20 CET: databasen på ~96 % CPU, zeus_audit över 5 s per läsning och ~620 av ~730 5xx-svar under dygnet; Hem läste den var 30:e sekund även efter #1075. lasAudit i 30-data.js blir en delad cache för Hem, Roadmap och Karta: samtidiga anrop delar en pågående läsning, vid fel visas senast lästa data och nästa försök görs först 10 minuter efter felet. Ingen SQL ändras; vyns egen rättning görs separat som migration.",
       "kedjesteg": "undantag (drift: databasens CPU 2026-11-25)",
@@ -1809,6 +1828,20 @@
       "lage": "Byggd lokalt på grenen 2026-11-25, inte pushad och ingen PR. Återstår: fristående granskning på exakt slutversion, push, PR, grön CI och Tobias merge.",
       "gren": "claude/mandat-gar-att-angra",
       "pr": null
+    },
+    {
+      "id": "actions-kostnad-20261126",
+      "vad": "Lägre kostnad för GitHub Actions (Tobias 2026-11-26 cirka 07:45 CET: \"Bra, jag tycker att vi ändrar github workflows så kostnaden minskar för nu är dne hutlös. Köär punkt 1-2\"). Punkt 1: databasjobbet i Kontrakt kör sina dyra steg på en PR och vid push till main bara när ändringen rör det kedjan läser (scripts/ci_databas_behovs.py, listan DATABAS); natten kör alltid hela kedjan. Punkt 2: Zeus drift-lint (information) körs bara vid push till main som rör migrationerna och varje natt, inte på PR. Zeus riskbaserad kvalitet (zeus-quality.yml) är oförändrad: den låg utanför punkt 1-2. Jobbnamnen och de obligatoriska kontrollerna är oförändrade.",
+      "kedjesteg": "undantag (drift: CI-kostnad)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "skrivomrade": ".github/workflows/kontrakt.yml, .github/workflows/zeus-drift-lint.yml, scripts/ci_databas_behovs.py, scripts/drift_lint.py (bara docstring), docs/zeus/DRIFT.md, tests/test_ci_databas_behovs.py, tests/test_agarbeslut.py, tests/test_drift_klassa.py, docs/zeus/CI.md (ny), docs/zeus/AGARBESLUT.md, sites-admin (ombyggd) och den här filen.",
+      "klart": "python3 -m unittest discover -s tests grönt (utom de tre docker-felen i tests.test_nightly_isolation som finns på main), YAML för de två workflowerna läses, node sites-admin/build.mjs --check grönt, fristående GODKÄNN på exakt slutversion och Tobias merge.",
+      "beroenden": "Inga.",
+      "kraver_tobias": "Ja för merge: kontrakt.yml och tests/test_agarbeslut.py står på C-listan (merge_vakt.KONTROLL_WORKFLOWS). Skyddsreglerna för main i GitHub kan inte läsas härifrån.",
+      "lage": "PR #1107. GODKÄNN av fristående granskare på 9ca15796; därefter main intagen (364, #1087) och teckenkodningen angiven uttryckligen (Geminis synpunkt). Tobias 2026-11-26: \"1107 du mergar\". Återstår: deltagranskning, grön CI och merge.",
+      "gren": "claude/actions-kostnad",
+      "pr": 1107
     },
     {
       "id": "kommandobryggan-vantar-bara-beslut-20261126",
