@@ -4,7 +4,8 @@
 // all text escapas; fliken läser bara och skriver aldrig.
 // Tobias 2026-11-26 ("det är ju helt galet för många saker"): bara beslut räknas. Posterna klassas av vantarKlass som
 // "Beslut för dig" eller "Zeus och assistenterna hanterar" (hopfälld, räknas inte); ägarens exempel med 15 poster
-// ger 2 beslut och 13 i den hopfällda gruppen.
+// ger 3 beslut och 12 i den hopfällda gruppen (bara serverns fasta text får gömma något: Mingle omgång 1:s långa utredningstext,
+// som bara säger "avfärda uppdraget" i löptext, står som beslut).
 const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
 const html = fs.readFileSync(path.join(__dirname, 'v3/index.html'), 'utf8');
 const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastIndexOf('</script>'))
@@ -213,7 +214,8 @@ const { api } = ctx;
   assert(h5.indexOf('vantar-inaktuell') > h5.indexOf('<details class="kort vantar-hanteras">') && !h5.slice(0, h5.indexOf('</section>')).includes('inaktuell'), 'gammal synk står i den hopfällda gruppen');
   D = data();
 
-  // 2b. Ägarens exempel 2026-11-26: 15 poster, varav två är beslut. En post per fall, med orsak.
+  // 2b. Ägarens exempel 2026-11-26: 15 poster. Ägaren såg två affärsbeslut; fliken visar tre, eftersom den långa
+  // riktningsutredningen (Mingle omgång 1) bara säger "avfärda uppdraget" i fri text och därför hellre syns än göms.
   const EL = U(20), POLY = U(21), E1 = U(50), M1 = U(51), M2 = U(52), SHA = 'a'.repeat(40);
   const nyckel = 'Behöver ägaren (261, nyckel): ingen modell kan anropas för utredningen i arbetsytan zeus. Lägg till en nyckel.';
   const stopp = (i, nasta) => ({ id: U(300 + i), kalla: 'stoppvakt', ansvarig: 'agaren', status: 'oppen', rubrik: 'Zeus har stannat: uppdrag ' + i + ' ligger i felkön',
@@ -248,27 +250,27 @@ const { api } = ctx;
   D = agaren();
   const e = api.bild(await api.las(), nu), eh = api.html(e), etopp = eh.slice(0, eh.indexOf('</section>'));
   assert.equal(e.rader.length, 15, 'alla 15 posterna läses');
-  assert.deepEqual(e.beslut.map((r) => r.id).sort(), ['ko-' + E1, 'lage-' + POLY + '-nasta'].sort(), 'två beslut: Elpriskollens fråga och Polymorphics spärr');
-  assert.equal(e.hanteras.length, 13, 'tretton i den hopfällda gruppen');
+  assert.deepEqual(e.beslut.map((r) => r.id).sort(), ['ko-' + E1, 'lage-' + POLY + '-nasta', 'arende-' + U(308)].sort(), 'tre beslut: Elpriskollens fråga, Polymorphics spärr och den fria riktningstexten');
+  assert.equal(e.hanteras.length, 12, 'tolv i den hopfällda gruppen');
   const förv = { ['ko-' + M1]: 'Skyddad merge', ['ko-' + M2]: 'Skyddad merge', 'arbete-g0-kontrakt': 'startsignal', ['arende-' + U(320)]: 'Molnkörning utan kvitto' };
   for (let i = 0; i < 7; i++) förv['arende-' + U(300 + i)] = 'saknar en modell';
-  förv['arende-' + U(307)] = 'avfärda'; förv['arende-' + U(308)] = 'avfärda';
+  förv['arende-' + U(307)] = 'avfärda';
   for (const [id, ord] of Object.entries(förv)) {
     const r = e.hanteras.find((x) => x.id === id);
     assert(r && r.klass === 'hanteras' && r.orsak.includes(ord), id + ' hanteras: ' + (r && r.orsak));
   }
   assert(e.beslut.find((r) => r.id === 'ko-' + E1).orsak.includes('Ägarfråga'), 'aterupptagning är ägarens fråga');
   assert(e.beslut.find((r) => r.id === 'lage-' + POLY + '-nasta').orsak.includes('Spärr'), 'spärren kan bara ägaren häva');
-  assert.equal(e.antal, 2); assert.equal(e.komplett, true, e.fel.join('; '));
-  assert(etopp.includes('<span class="num">2</span> beslut väntar på dig'), 'den stora siffran är 2');
+  assert.equal(e.antal, 3); assert.equal(e.komplett, true, e.fel.join('; '));
+  assert(etopp.includes('<span class="num">3</span> beslut väntar på dig'), 'den stora siffran är 3');
   assert(!/minst/i.test(etopp) && !etopp.includes('Arbetsläget') && !etopp.includes('vantar-inaktuell'), 'inget "minst" och ingen synkvarning i rubriken');
-  assert(eh.includes('<summary>Zeus och assistenterna hanterar (13)</summary>'));
+  assert(eh.includes('<summary>Zeus och assistenterna hanterar (12)</summary>'));
   assert(eh.includes('Det här är procedur och teknik. Du behöver inte göra något; de visas för insyn.'));
   const ed = eh.slice(eh.indexOf('<details class="kort vantar-hanteras">'));
   assert(ed.includes('vantar-inaktuell') && ed.includes('Arbetsläget är inaktuellt'), 'gammal synk står som dämpad rad i den hopfällda gruppen');
   assert(!ed.slice(0, ed.indexOf('</details>')).includes('bk-knapp ja'), 'inga uppmaningsknappar i den hopfällda gruppen');
   api.satAntal(e);
-  assert.equal(api.menyAntal().match(/>([^<]*)<\/span>$/)[1], '2', 'fliketiketten räknar bara beslut');
+  assert.equal(api.menyAntal().match(/>([^<]*)<\/span>$/)[1], '3', 'fliketiketten räknar bara beslut');
 
   // Redan mergad PR: en "Skyddad merge"-fråga visas inte alls när arbetsläget säger mergad eller stängd.
   D = agaren();
@@ -276,7 +278,7 @@ const { api } = ctx;
     { nyckel: 'pr-1101', typ: 'pr', lage: 'klar', sak: 'Stängd', ansvarig: 'tobias', vantar_pa: null, nasta: null, pr: 1101, pr_lage: 'stangd', lank: 'https://github.com/Carneteg/Project-Zeus/pull/1101', ordning: 3, kalla: 'github', andrad_at: min(60), synkad_at: min(400) });
   const em = api.bild(await api.las(), nu);
   assert(!em.rader.some((r) => r.id === 'ko-' + M1 || r.id === 'ko-' + M2), 'mergad och stängd PR: frågan visas inte');
-  assert.equal(em.avgjorda, 2); assert.equal(em.hanteras.length, 11); assert.equal(em.antal, 2);
+  assert.equal(em.avgjorda, 2); assert.equal(em.hanteras.length, 10); assert.equal(em.antal, 3);
   assert(api.html(em).includes('som redan är mergad eller stängd och visas inte'), 'Källor säger varför');
   assert.equal(api.mergePr({ pr_nummer: null, bunt: 'cockpit272:1101:' + SHA }), 1101, 'PR-numret ur bunten');
   // Saknas data om PR:en visas frågan i den hopfällda gruppen, inte överst (fallet ovan, utan rad för #1100).
@@ -299,7 +301,20 @@ const { api } = ctx;
   assert.equal(sv('Behöver ägaren (261, riktning): vilken målgrupp gäller?'), 'beslut', 'stoppvakt med riktningsfråga utan avfärda: beslut');
   assert.equal(sv(null), 'beslut', 'stoppvakt utan nästa åtgärd: beslut');
   assert.equal(sv('Behöver ägaren (261, riktning): Klart. ÅTGÄRD: AVFÄRDA ORSAK: RIKTNING'), 'hanteras', 'stoppvakt med AVFÄRDA: hanteras');
-  assert.equal(sv('Behöver ägaren (261, riktning): ## Utredning. Uppdraget är fel; avfärda uppdraget.'), 'hanteras', 'riktning med "avfärda uppdraget": hanteras');
+  assert.equal(sv('Behöver ägaren (261, riktning): ## Utredning. Uppdraget är fel; avfärda uppdraget.'), 'beslut', 'riktning med "avfärda uppdraget" i fri text: beslut');
+  // Bara serverns fasta text gömmer (granskningen av eae91df5, M1, M2 och L1).
+  assert.equal(sv('Behöver ägaren (261, riktning): Klart. ÅTGÄRD: AVFÄRDA ORSAK: RIKTNING.  '), 'hanteras', 'fast svans med punkt och blanksteg: hanteras');
+  assert.equal(sv('Behöver ägaren (261, riktning): Alternativ A: ÅTGÄRD: AVFÄRDA ORSAK: RIKTNING. Alternativ B: byt målgrupp. Välj.'), 'beslut', 'svansen mitt i texten: beslut');
+  assert.equal(sv('Behöver ägaren (261, riktning): Ska vi avfärda uppdraget eller byta målgrupp? Ditt val.'), 'beslut');
+  assert.equal(sv('Behöver ägaren (261, riktning): Rekommendation: Nej – avfärda.'), 'beslut', 'riktning med "avfärda" i fri text: beslut');
+  assert.equal(sv('Sammanfattning först. Behöver ägaren (261, riktning): Klart. ÅTGÄRD: AVFÄRDA ORSAK: RIKTNING'), 'beslut', 'prefix mitt i texten: beslut');
+  assert.equal(sv('Kort: ' + nyckel), 'beslut', 'fast nyckeltext mitt i texten: beslut');
+  assert.equal(sv('  ' + nyckel + '  '), 'hanteras', 'fast nyckeltext med blanksteg runt: hanteras');
+  assert.equal(sv('Behöver ägaren (261, nyckel): nyckeln är spärrad, så ingen modell kan anropas hos OpenAI. Byt nyckel.'), 'beslut', 'verklig nyckelbrist i fri text: beslut');
+  assert.equal(sv('Behöver ägaren (261, budget): Månadstaket är nått, så ingen modell kan anropas förrän taket höjs.'), 'beslut', 'budget med samma ord: beslut');
+  // Ett ärende utan ansvarig är ett beslut (L3).
+  for (const rad of [null, {}, { kalla: 'arende' }, { kalla: 'stoppvakt', ansvarig: null, nasta_atgard: nyckel }, { kalla: 'moln_okvitterad', ansvarig: '' }, { kalla: 'arende', ansvarig: '  ' }])
+    assert.equal(api.klass({ kalla: 'arende', rad }).klass, 'beslut', 'utan ansvarig: ' + JSON.stringify(rad));
   assert.equal(sv(nyckel), 'hanteras', 'stoppvakt med falsk nyckeltext: hanteras');
   // Orsaken läses ur serverns prefix, aldrig ur modellens fria text (granskningen B1, sondfallen).
   assert.equal(sv('Behöver ägaren (261, budget): uppdraget kostar mer. Rekommendation: Nej – avfärda uppdraget om taket inte höjs.'), 'beslut', 'budget med "avfärda" i fri text: beslut');
@@ -317,7 +332,10 @@ const { api } = ctx;
   assert.equal(api.klass({ kalla: 'arbete', rad: { typ: 'steg', vantar_pa: 'Ditt beslut om att starta betalning via Stripe' } }).klass, 'beslut', 'Stripe: beslut');
   assert.equal(api.klass({ kalla: 'arbete', rad: { typ: 'steg', nasta: 'Godkänn startkapital 20 000 kr' } }).klass, 'beslut', 'startkapital: beslut');
   assert.equal(api.klass({ kalla: 'arbete', rad: { typ: 'steg', vantar_pa: 'Ditt ja att starta' } }).klass, 'hanteras', 'startsignal: hanteras');
-  assert.equal(api.klass({ kalla: 'arbete', rad: { typ: 'steg', nasta: 'Väntar på startsignal' } }).klass, 'hanteras');
+  assert.equal(api.klass({ kalla: 'arbete', rad: { typ: 'steg', vantar_pa: '  Ditt ja att starta ' } }).klass, 'hanteras', 'hela fältet efter trim');
+  assert.equal(api.klass({ kalla: 'arbete', rad: { typ: 'steg', vantar_pa: 'Ditt ja att starta betalning via Stripe' } }).klass, 'beslut', 'frasen som delsträng: beslut');
+  assert.equal(api.klass({ kalla: 'arbete', rad: { typ: 'steg', vantar_pa: 'Godkänn startsignal för kampanj för 20 000 kr' } }).klass, 'beslut', 'startsignal för pengar: beslut');
+  assert.equal(api.klass({ kalla: 'arbete', rad: { typ: 'steg', nasta: 'Ditt ja att starta' } }).klass, 'beslut', 'bara fältet "väntar på" räknas');
   // Källnamn som råkar vara egenskaper på Object (granskningen L1).
   for (const kn of ['constructor', 'toString', '__proto__', 'hasOwnProperty'])
     assert.equal(api.klass({ kalla: 'arende', rad: { kalla: kn, ansvarig: 'agaren', rubrik: 'x' } }).klass, 'beslut', kn + ': beslut');
@@ -340,10 +358,11 @@ const { api } = ctx;
   D = agaren();
   D.zeus_beslutsko = D.zeus_beslutsko.filter((r) => r.id !== E1);
   D.lage = [lr(EL, 'Elpriskollen'), lr(POLY, 'Polymorphic')];
+  D.zeus_arende = D.zeus_arende.filter((a) => a.id !== U(308));
   const et = api.bild(await api.las(), nu), eth = api.html(et);
   assert.equal(et.beslut.length, 0); assert.equal(et.komplett, true);
   assert(eth.includes('<p class="tom vantar-tom">Inget väntar på dig just nu.</p>'), 'lugn rad');
-  assert(eth.indexOf('vantar-tom') < eth.indexOf('<summary>Zeus och assistenterna hanterar (13)</summary>'), 'den hopfällda gruppen under');
+  assert(eth.indexOf('vantar-tom') < eth.indexOf('<summary>Zeus och assistenterna hanterar (12)</summary>'), 'den hopfällda gruppen under');
   assert(eth.includes('<span class="num">0</span> beslut väntar på dig'));
   api.satAntal(et);
   assert(api.menyAntal().includes(' hidden'), 'noll beslut döljer fliketiketten');

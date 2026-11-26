@@ -37,6 +37,13 @@ let vantarAntalGen=0; // ökar vid varje nytt antal, så att ett sent bakgrundss
 const vantarUUID=v=>typeof v==='string'&&UUID_RE.test(v);
 // Ärendekällor som är rent tekniska (molnkörning utan kvitto, CI och vakterna): Zeus och assistenterna. Stoppvakten
 // står inte här: den kan ställa riktiga ägarfrågor (budget, riktning, konto), så dess ärenden avgörs av nästa åtgärd.
+// Bara serverns fasta text får gömma något; modellens fria text gör det aldrig (granskningen av eae91df5).
+// Den falska nyckelfrågan (261/269): nästa åtgärd börjar med exakt den här texten.
+const VANTAR_FALSK_NYCKEL='Behöver ägaren (261, nyckel): ingen modell kan anropas för utredningen i arbetsytan zeus.';
+// Utredningens fasta slut när den avfärdar ett uppdrag med orsaken riktning.
+const VANTAR_AVFARDA_SVANS='ÅTGÄRD: AVFÄRDA ORSAK: RIKTNING';
+// Arbetslägets fasta fras för startsignal (docs/arbetslage.json, fältet "väntar på"); hela fältet jämförs.
+const VANTAR_STARTSIGNAL=['Ditt ja att starta'];
 const VANTAR_TEKNISKA_ARENDEN={moln_okvitterad:'Molnkörning utan kvitto',samma_fel:'Samma fel två gånger',
  system_ci:'Röd CI i byggkedjan',merge_vakt:'Mergevaktens ärende',ddl_vakt:'Installationsvaktens ärende',selftest:'Självtest'};
 // Ren funktion: en post in, {klass:'beslut'|'hanteras', orsak} ut. post är {kalla, rad}: kalla är källan i vantarBild
@@ -55,20 +62,22 @@ function vantarKlass(post){
   case 'drift':return beslut('Drift-ja för en migration.');
   case 'arbete':
    if(r.typ==='pr')return beslut('PR som väntar på ditt ja.');
-   if(/ja att starta|startsignal/i.test(t(r.vantar_pa)+' '+t(r.nasta)))return hanteras('Steg i arbetsläget som väntar på startsignal: procedur, inte ett beslut.');
+   if(VANTAR_STARTSIGNAL.includes(t(r.vantar_pa).trim()))return hanteras('Steg i arbetsläget som väntar på startsignal: procedur, inte ett beslut.');
    return beslut('Steg i arbetsläget med dig som ansvarig.');
   case 'arende':{
    // Med ägaren som ansvarig hanteras ärendet bara när det är tydligt tekniskt. Rubriken "Zeus har stannat:" eller
    // källan stoppvakt räcker inte ensam. Orsaken läses ur serverns prefix "Behöver ägaren (261|335, <orsak>)", aldrig
-   // ur modellens fria text: budget, nyckel och konto är alltid beslut, utom den fasta falska texten "ingen modell kan
-   // anropas"; riktning hanteras bara när utredningen uttryckligen avfärdar uppdraget (ägarens val 2026-11-26);
-   // teknisk, vänta och kör_igen i prefixet hanteras; annan eller okänd orsak är ett beslut.
-   const n=t(r.nasta_atgard),pre=/^Behöver ägaren \((?:261|335), ([^)]+)\)/i.exec(n),orsak=pre?pre[1].trim().toLowerCase():null;
+   // ur modellens fria text: budget, nyckel och konto är alltid beslut, utom när texten börjar med den fasta falska
+   // nyckelfrågan; riktning hanteras bara när texten slutar med utredningens fasta "ÅTGÄRD: AVFÄRDA ORSAK: RIKTNING"
+   // (ägarens val 2026-11-26); teknisk, vänta och kör_igen i prefixet hanteras; annan eller okänd orsak är ett beslut.
+   // Saknas ansvarig är det ett beslut (hellre synligt än gömt).
+   const n=t(r.nasta_atgard).trim(),pre=/^Behöver ägaren \((?:261|335), ([^)]+)\)/i.exec(n),orsak=pre?pre[1].trim().toLowerCase():null;
+   if(typeof r.ansvarig!=='string'||!r.ansvarig.trim())return beslut('Ärendet saknar ansvarig: visas hellre än göms.');
    if(r.ansvarig!=='agaren')return hanteras('Zeus är ansvarig för ärendet.');
    if(pre){
-    if(['budget','nyckel','konto'].includes(orsak))return /ingen modell kan anropas/i.test(n)
+    if(['budget','nyckel','konto'].includes(orsak))return n.startsWith(VANTAR_FALSK_NYCKEL)
      ?hanteras('Utredningen saknar en modell att anropa: det löser Zeus i Växeln.'):beslut('Fråga om '+orsak+': den är din.');
-    if(orsak==='riktning')return /ÅTGÄRD:\s*AVFÄRDA|avfärda uppdraget/i.test(n)
+    if(orsak==='riktning')return n.replace(/\.$/,'').trimEnd().endsWith(VANTAR_AVFARDA_SVANS)
      ?hanteras('Utredningen avfärdar uppdraget: Zeus städar, inget beslut.'):beslut('Fråga om riktning: den är din.');
     if(['teknisk','vänta','kör_igen'].includes(orsak))return hanteras('Utredningen anger en teknisk orsak: Zeus och assistenterna felsöker.');
     return beslut('Ärende med dig som ansvarig.');
