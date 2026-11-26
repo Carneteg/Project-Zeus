@@ -61,7 +61,7 @@ function setup({ rutt = 'cockpit', hidden = false, notis = false } = {}) {
     console: { log() {}, warn() {}, error() {} }, createClient: () => sb,
   };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.BYGGDA=BYGGDA;this.LASRYTM=LASRYTM;this.VY_SLINGA=VY_SLINGA;', ctx);
+  vm.runInContext(kod + ';this.BYGGDA=BYGGDA;this.LASRYTM=LASRYTM;this.VY_SLINGA=VY_SLINGA;this.VANTAR_SLINGA=VANTAR_SLINGA;', ctx);
   const flush = async () => { for (let i = 0; i < 40; i++) await new Promise((r) => setImmediate(r)); };
   // Kör den simulerade klockan ms framåt: varje timer i tidsordning, och väntar in löftena efter varje läsning.
   const kor = async (ms) => {
@@ -92,9 +92,22 @@ const sek = (ms) => Math.round(ms / 1000);
   // ---- 1. Anrop per öppen flik och 10 minuter, med de riktiga vyerna ----
   // N: den öppna vyn läses högst var 30:e sekund, alltså högst 20 gånger på 10 minuter, gånger det vyn läser per
   // gång (Cockpit, den tyngsta, ~35 källor), plus notiskön i bakgrunden högst var 5:e minut (2 läsningar).
-  // För Cockpit blir det högst 20 × 35 + 2 = 702; taket N = 720 (72 per minut) lämnar lite plats för en källa till
-  // men inte för en enda extra omläsning. Före ändringen läste samma flik 525 gånger per minut (var 4:e sekund).
-  const N_COCKPIT = 720;
+  // Väntar på dig (#1068, Tobias 2026-11-25 "Ja väntar fliken") lägger menyns antal till: dess VANTAR_LAS källor
+  // läses när menyn ritas första gången (räknas i den första läsningen nedan) och sedan genom läsrytmen högst var
+  // 5:e minut, alltså 2 gånger till på 10 minuter. För Cockpit blir det högst 20 × 35 + 2 + 2 × 9 = 720; taket
+  // N = 740 (74 per minut) lämnar plats för en källa till men inte för en enda extra omläsning (en omläsning av
+  // Cockpit är 35, av menyns antal 9 utöver de två). Före glesare läsning läste samma flik 525 gånger per minut.
+  const VANTAR_LAS = 9;
+  const N_COCKPIT = 740;
+  {
+    // Menyns antal läser VANTAR_LAS källor, direkt efter inloggningen och genom läsrytmen (ingen egen timer).
+    const s = setup({ rutt: 'hem' });
+    provvy(s);
+    await s.flush(); await s.kor(1000);
+    const meny = s.anrop.filter((a) => a.k !== 'rpc:is_admin' && a.k !== 'from:provkalla');
+    assert.equal(meny.length, VANTAR_LAS, 'menyns antal läser ' + meny.length + ' källor: ' + meny.map((a) => a.k));
+    assert(s.ctx.VANTAR_SLINGA && s.ctx.VANTAR_SLINGA.intervall >= s.ctx.LASRYTM.BAKGRUND_MS, 'menyns antal läses genom läsrytmen, högst var 5:e minut');
+  }
   const matt = {};
   for (const rutt of ['cockpit', 'hem', 'beslut', 'portfolj', 'karta', 'ekonomi', 'zeus']) {
     const s = setup({ rutt, notis: true });
@@ -107,7 +120,7 @@ const sek = (ms) => Math.round(ms / 1000);
     matt[rutt] = { perLasning: forsta, tioMin: n, perMin: n / 10 };
     assert(n <= 20 * forsta + 2, rutt + ': högst 20 omläsningar och 2 bakgrundsläsningar på 10 min (' + n + ' anrop, ' + forsta + ' per läsning)');
     if (rutt === 'cockpit') {
-      assert(forsta * 20 + 2 <= N_COCKPIT, 'Cockpit läser ' + forsta + ' källor per gång; justera N om den växt');
+      assert((forsta - VANTAR_LAS) * 20 + 2 + 2 * VANTAR_LAS <= N_COCKPIT, 'Cockpit läser ' + (forsta - VANTAR_LAS) + ' källor per gång (och menyns antal ' + VANTAR_LAS + '); justera N om den växt');
       assert(n <= N_COCKPIT, 'Cockpit: högst ' + N_COCKPIT + ' anrop per 10 min, fick ' + n);
     }
   }
@@ -124,7 +137,9 @@ const sek = (ms) => Math.round(ms / 1000);
     assert.equal(s.anrop.length - fore, 0, 'ingen läsning alls (vy, notiskö) när fliken är dold i 10 min');
     await s.synlighet(false);
     assert.equal(tider.length, 2, 'fliken syns igen: vyn läses en gång direkt');
-    assert.equal(s.anrop.filter((a) => a.t === s.nu() && a.k === 'from:zeus_beslutsko').length, 1, 'notiskön (äldre än 5 min) läses en gång');
+    // Notiskön och menyns antal (Väntar på dig) läser båda beslutskön; byggplanerna läses bara av menyns antal.
+    assert.equal(s.anrop.filter((a) => a.t === s.nu() && a.k === 'from:zeus_byggplaner').length, 1, 'menyns antal (äldre än 5 min) läses en gång');
+    assert.equal(s.anrop.filter((a) => a.t === s.nu() && a.k === 'from:zeus_beslutsko').length, 2, 'notiskön (äldre än 5 min) läses en gång, plus menyns antal');
     await s.synlighet(true); await s.kor(10000); await s.synlighet(false);
     assert.equal(tider.length, 2, 'dold i 10 s: ingen omläsning, senaste läsningen är inte äldre än 30 s');
     await s.kor(25000);
@@ -174,7 +189,9 @@ const sek = (ms) => Math.round(ms / 1000);
     s.db.lage = 'hang';
     await s.kor(5 * MIN);
     assert.equal(tider.length, 2, 'medan läsningen hänger startar ingen ny läsning av samma vy');
-    assert.equal(s.db.hangande.length, 1, 'exakt en begäran väntar');
+    // Vyns begäran är den första som hänger. Menyns antal (Väntar på dig) är en egen slinga och läser sina
+    // VANTAR_LAS källor en gång när 5 minuter gått; de hänger också, men ingen källa läses två gånger.
+    assert.equal(s.db.hangande.length, 1 + VANTAR_LAS, 'exakt en begäran från vyn väntar, plus menyns antal en gång');
     s.db.lage = 'ok';
     s.db.hangande.shift()({ status: 200, ok: true });
     await s.flush();
@@ -207,10 +224,13 @@ const sek = (ms) => Math.round(ms / 1000);
     const s = setup({ rutt: 'hem', notis: true });
     provvy(s);
     await s.flush(); await s.kor(1000);
-    const ko = () => s.anrop.filter((a) => a.k === 'from:zeus_beslutsko').length;
-    const fore = ko();
+    // Beslutskön läses av notiskön och av menyns antal (Väntar på dig); byggplanerna bara av menyns antal.
+    const meny = () => s.anrop.filter((a) => a.k === 'from:zeus_byggplaner').length;
+    const ko = () => s.anrop.filter((a) => a.k === 'from:zeus_beslutsko').length - meny();
+    const fore = ko(), menyFore = meny();
     await s.kor(30 * MIN);
     assert(ko() - fore <= 6 && ko() - fore >= 5, 'notiskön läses högst var 5:e minut: ' + (ko() - fore) + ' gånger på 30 min');
+    assert(meny() - menyFore <= 6 && meny() - menyFore >= 5, 'menyns antal läses högst var 5:e minut: ' + (meny() - menyFore) + ' gånger på 30 min');
   }
 
   console.log('test-v3-glesare-lasning: ok', JSON.stringify(matt));
