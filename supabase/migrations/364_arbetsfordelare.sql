@@ -185,7 +185,7 @@ begin
       ('public.zeus_fordelare_stang_364()', '41a334df1fbbd90961f2eed52e072969'),
       ('public.zeus_fordelare_svep_364()', '0410e5fa8a3bab7fd4d9959b1e545f42'),
       ('public.zeus_uppdrag_familj_364()', '648a365d94315909222862d5f28f1888'),
-      ('public.zeus_selftest_arbetsfordelare_364()', '647af86525ad8371d2fb2d9ebb0a5602')) x(fn, efter) loop
+      ('public.zeus_selftest_arbetsfordelare_364()', '9430033273e70e3634cdfb45eef0d032')) x(fn, efter) loop
     if to_regprocedure(r.fn) is not null and md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.efter then
       raise exception 'zeus_spärr: 364: okänd källa för %; ingenting ändrat', r.fn;
     end if;
@@ -867,6 +867,16 @@ end $cron364$;
 -- ================================================================ 11. självtest
 -- Varje del arbetar med egna fixturer i ett block som rullas tillbaka (raise med rulla). Fixturerna är äldre än alla
 -- riktiga uppdrag, så att de kommer först i svepens ordning; riktiga rader kan också påverkas i blocket men rullas tillbaka.
+-- Självtestet prövar och räknar bara sina egna rader, så att riktiga uppdrag, projekt, modellfamiljer, molnkörningar,
+-- ärenden och cron-jobb får finnas samtidigt (rättat 2026-11-26 efter den stoppade torrkörningen mot drift, 6/8):
+--   * Molnet: i drift är molnexekveraren på (exekverare.molnet, exekverare.via_vaxel, zeus-cloud), så varje väntande
+--     uppdrag i arbetsytan zeus begär en molnkörning (172:s trigger zeus_moln_uppdrag_vantar). Ett uppdrag med en begärd
+--     körning är inte i kö för (d). Del 6 prövar först just det (bara när körningen finns) och slår sedan av
+--     exekverare.molnet i blocket, som 174:s, 237:s och 252:s självtest; delarna 5 gör detsamma. Inget anrop till GitHub
+--     görs från självtestet (zeus.moln_dispatch_av, som 349).
+--   * Modellfamiljer: med en annan valbar familj (färska kvitton i drift) byter del 5 familj; utan (tom databas) lämnas
+--     omförsöket åt 042. Båda grenarna körs i tests/db/arbetsfordelare_364.sh (det driftlika provet).
+--   * Räkningar: stängningar, ärenden och loggrader räknas på självtestets egna rader, inte på alla rader i tabellen.
 create or replace function public.zeus_selftest_arbetsfordelare_364()
 returns table (test text, ok boolean, detalj text)
 language plpgsql set search_path = public as $$
@@ -877,7 +887,7 @@ declare
     '3. (a) dispatchen 07:15 (cron-jobbets kommando) skapar inget [PROJEKT]-uppdrag utan exekverare, men gör det med en; ägarens uppdrag från godkännandet avbryts aldrig',
     '4. (b) planeringen anropas högst en gång per ledig byggplats, med planeringens egna spärrar',
     '5. (c) ett modellfel i en utredning byter familj en gång (utan annan familj lämnas 042:s omförsök vid ett tillfälligt fel åt 042, och i felkön blir det ett ärende); efter bytet lämnas en omstart åt 042, och det andra misslyckandet (failed) blir ett ärende hos claude som stängs när uppdraget lämnar felkön; andra fel lämnas åt 042',
-    '6. (d) ett uppdrag i kö längre än fordelare.ko_max_min blir ett ärende hos claude (också i ett projekt) med orsaken från zeus_moln_hinder, en gång; stängt medan uppdraget ligger kvar i kö öppnas inget nytt, och ärendet blir löst när uppdraget inte längre ligger i kö; ett uppdrag som togs och kom i kö igen får ett nytt efter fordelare.ko_max_min, och över 24 timmar i kö får det alltid ett, högst ett per dygn',
+    '6. (d) ett uppdrag i kö längre än fordelare.ko_max_min blir ett ärende hos claude (också i ett projekt) med orsaken från zeus_moln_hinder, en gång; stängt medan uppdraget ligger kvar i kö öppnas inget nytt, och ärendet blir löst när uppdraget inte längre ligger i kö; ett uppdrag som togs och kom i kö igen får ett nytt efter fordelare.ko_max_min, och över 24 timmar i kö får det alltid ett, högst ett per dygn; ett uppdrag som molnet har begärt en körning för är inte i kö',
     '7. (e) vyn har 14 dygn i svensk tid med dagens uppdrag och 364:s avbrutna, räknar inte ärenden som Zeus beslut och läser varje tabell en gång; svepet loggar, respekterar nödstoppet och avstängningen',
     '8. inget blir kvar: inga fixturer, ärenden eller loggrader, och inställningarna är oförändrade'];
   m text[] := array[null, null, null, null, null, null, null, null];
@@ -914,14 +924,24 @@ declare
   rel text;
   tid_agare uuid;
   t3 uuid;
+  v_dispatch constant text := coalesce(current_setting('zeus.moln_dispatch_av', true), '');
 begin
+  -- Inget anrop till GitHub från självtestet (349:s spärr); värdet återställs sist.
+  perform set_config('zeus.moln_dispatch_av', '1', true);
   if to_regclass('cron.job') is not null then
     execute $q$select string_agg(command, ' | ') from cron.job where jobname = 'zeus-projekt-dispatch'$q$ into v_cmd;
     execute $q$select coalesce(string_agg(command, ' | '), 'saknas') from cron.job where jobname = 'zeus-projekt-komponenter'$q$ into v_kcmd;
   end if;
   select md5(string_agg(x.nyckel || '=' || x.varde::text, '|' order by x.nyckel)) into fore_inst from zeus_installningar x;
-  select count(*) into fore_arende from zeus_arende;
-  select count(*) into fore_logg from zeus_fordelare_logg;
+  -- Självtestets egna spår: fixturärenden (kalla selftest_fordelare), 364:s ärenden vars uppdrag eller projekt inte finns
+  -- (fixturerna rullas tillbaka; ett riktigt ärende pekar på ett uppdrag eller projekt som finns) och loggrader från den
+  -- här transaktionen (at = now()). Andra vakters ärenden och ett svep i en annan transaktion räknas inte.
+  select count(*) into fore_arende from zeus_arende z
+   where z.kalla = 'selftest_fordelare'
+      or (z.kalla = 'fordelare' and z.signatur like 'fordelare364:%'
+          and not exists (select 1 from agent_tasks x where x.id::text = split_part(z.signatur, ':', 3))
+          and not exists (select 1 from board_projects b where b.id::text = split_part(z.signatur, ':', 3)));
+  select count(*) into fore_logg from zeus_fordelare_logg l where l.at = now();
 
   -- 1 (läser bara)
   if md5(pg_get_functiondef('public.zeus_parallelbygge_fyll()'::regprocedure)) <> 'ed529829fce0d932640d8c7bab41cf57' then
@@ -1016,10 +1036,10 @@ begin
       -- En påslagen arbetare utan förmågan projekt (som en kodarbetare utan zeus-produkter) är ingen exekverare.
       insert into agent_workers (name, enabled, capabilities) values ('sjalvtest-364-kod', true, array['board', 'bygge']);
       k := zeus_fordelare_stang_364();  -- egen sats: villkoret nedan ska se stängningen
+      -- Bara det egna ärendet prövas: stängningen får samtidigt stänga riktiga ärenden vars orsak har försvunnit.
       if zeus_projekt_exekverare_finns_364() then
         m[2] := 'en arbetare utan förmågan projekt räknas som exekverare';
-      elsif k <> 0
-            or (select status from zeus_arende a where a.kalla = 'fordelare' and a.signatur = 'fordelare364:projekt:' || pid) <> 'oppen' then
+      elsif (select status from zeus_arende a where a.kalla = 'fordelare' and a.signatur = 'fordelare364:projekt:' || pid) is distinct from 'oppen' then
         m[2] := 'projektärendet stängdes fast ingen exekverare finns';
       end if;
     end if;
@@ -1031,7 +1051,7 @@ begin
          or (select status from agent_tasks where id = tid) <> 'pending' then
         m[2] := 'ett uppdrag avbröts fast en exekverare kan ta arbetsytan projekt';
       elsif k < 1
-            or (select status from zeus_arende a where a.kalla = 'fordelare' and a.signatur = 'fordelare364:projekt:' || pid) <> 'lost' then
+            or (select status from zeus_arende a where a.kalla = 'fordelare' and a.signatur = 'fordelare364:projekt:' || pid) is distinct from 'lost' then
         m[2] := 'projektärendet stängdes inte när en exekverare finns';
       end if;
     end if;
@@ -1133,6 +1153,8 @@ begin
 
   -- 5 (c) familjebyte
   begin
+    -- Molnet av i blocket: annars begär varje fixturuppdrag i arbetsytan zeus en molnkörning i drift (172:s trigger).
+    update zeus_installningar set varde = 'false' where nyckel = 'exekverare.molnet';
     insert into agent_workers (name, enabled) values ('sjalvtest-364-familj', false) returning id into wid;
     aid := zeus_arende_oppna(jsonb_build_object('klass', 'arbete', 'kalla', 'selftest_fordelare', 'signatur', 'prov364:familj',
                                                 'ansvarig', 'claude', 'rubrik', 'Självtest 364', 'beskrivning', 'Fixtur för självtest 364.'));
@@ -1148,10 +1170,28 @@ begin
     if v_val ->> 'leverantor' is not null and v_val ->> 'leverantor' <> 'sjalvtest364a' then
       if (select status || '/' || coalesce(i_felko, false)::text from agent_tasks where id = tid) <> 'pending/false' then
         m[5] := 'uppdraget fick inget nytt försök efter bytet';
-      elsif (select leverantor from zeus_utredning where id = uid) <> v_val ->> 'leverantor'
-            or not ('sjalvtest364a' = any ((select uteslutna from zeus_utredning where id = uid)))
-            or (select count(*) from zeus_familjebyte_364 where task_id = tid and fran_familj = 'sjalvtest364a') <> 1 then
+      -- (uteslutna är text[]: "x = any ((select ...))" är underfrågeformen och jämför x med hela arrayen; därför exists.)
+      elsif (select leverantor from zeus_utredning where id = uid) is distinct from v_val ->> 'leverantor'
+            or (select modell from zeus_utredning where id = uid) is distinct from v_val ->> 'modell'
+            or not exists (select 1 from zeus_utredning u where u.id = uid and 'sjalvtest364a' = any (u.uteslutna))
+            or (select count(*) from zeus_familjebyte_364 f where f.task_id = tid and f.fran_familj = 'sjalvtest364a'
+                  and f.fran_modell = 'modell-a' and f.till_familj = v_val ->> 'leverantor' and f.till_modell = v_val ->> 'modell') <> 1 then
         m[5] := 'låset bytte inte till en annan familj';
+      elsif exists (select 1 from zeus_arende a where a.kalla = 'fordelare' and a.signatur = 'fordelare364:familj:' || tid) then
+        m[5] := 'familjebytet gav ett ärende redan vid det första misslyckandet';
+      elsif not exists (select 1 from agent_events e where e.task_id = tid and e.event_type = 'fordelare364_familjebyte') then
+        m[5] := 'händelsen för familjebytet saknas';
+      else
+        -- Det andra misslyckandet efter det riktiga bytet (status failed, vilket fel som helst): felkön och ett ärende hos claude.
+        update agent_tasks set status = 'running', claimed_by = wid, claimed_at = now(), started_at = now() where id = tid;
+        update agent_tasks set status = 'failed', error = 'ValueError: ogiltigt svar från verktyget' where id = tid;
+        if (select status || '/' || coalesce(i_felko, false)::text from agent_tasks where id = tid) <> 'failed/true'
+           or not exists (select 1 from zeus_arende a where a.kalla = 'fordelare' and a.signatur = 'fordelare364:familj:' || tid
+                            and a.ansvarig = 'claude' and a.status = 'oppen' and a.beskrivning like '%Andra misslyckandet%') then
+          m[5] := 'det andra misslyckandet efter det riktiga bytet blev inte ett ärende hos claude i felkön';
+        elsif (select count(*) from zeus_familjebyte_364 f where f.task_id = tid) <> 1 then
+          m[5] := 'familjen byttes mer än en gång för samma uppdrag';
+        end if;
       end if;
     elsif zeus_tillfalligt_fel('modell-a: HTTP 529 overloaded_error') and coalesce((zeus_installning('exekverare.omforsok') #>> '{}')::int, 0) >= 1 then
       -- N-M2: ingen annan familj och ett tillfälligt fel som 042 har lagt för omförsök (status pending): 042 avgör. (Förväntan
@@ -1194,8 +1234,9 @@ begin
         m[5] := 'en omstart efter familjebytet räknades som det andra misslyckandet';
       end if;
     end if;
-    if m[5] is null then
-      -- 042:s omförsök vid ett tillfälligt fel (failed blir pending igen) lämnas också åt 042.
+    if m[5] is null and zeus_tillfalligt_fel('timeout') and coalesce((zeus_installning('exekverare.omforsok') #>> '{}')::int, 0) >= 1 then
+      -- 042:s omförsök vid ett tillfälligt fel (failed blir pending igen) lämnas också åt 042. (Förväntan från 042:s egna
+      -- regler och inställningar, som för uppdrag 1.)
       update agent_tasks set status = 'running', claimed_by = wid, claimed_at = now(), started_at = now() where id = t2;
       update agent_tasks set status = 'failed', error = 'timeout' where id = t2;
       if (select status || '/' || coalesce(i_felko, false)::text from agent_tasks where id = t2) <> 'pending/false'
@@ -1210,8 +1251,12 @@ begin
          or not exists (select 1 from zeus_arende a where a.kalla = 'fordelare' and a.signatur = 'fordelare364:familj:' || t2
                           and a.ansvarig = 'claude' and a.beskrivning like '%Andra misslyckandet%') then
         m[5] := 'det andra misslyckandet blev inte ett ärende hos claude i felkön';
-      elsif zeus_fordelare_stang_364() <> 0 then  -- inget annat i villkoret läser det stängningen ändrar
-        m[5] := 'familjeärendet stängdes medan uppdraget ligger i felkön';
+      else
+        -- Bara det egna ärendet prövas: stängningen får samtidigt stänga riktiga ärenden vars orsak har försvunnit.
+        perform zeus_fordelare_stang_364();
+        if (select status from zeus_arende a where a.kalla = 'fordelare' and a.signatur = 'fordelare364:familj:' || t2) is distinct from 'oppen' then
+          m[5] := 'familjeärendet stängdes medan uppdraget ligger i felkön';
+        end if;
       end if;
     end if;
     if m[5] is null then
@@ -1220,7 +1265,7 @@ begin
       perform set_config('zeus.uppdrag_fn', '', true);
       k := zeus_fordelare_stang_364();
       if k < 1
-         or (select status from zeus_arende a where a.kalla = 'fordelare' and a.signatur = 'fordelare364:familj:' || t2) <> 'lost' then
+         or (select status from zeus_arende a where a.kalla = 'fordelare' and a.signatur = 'fordelare364:familj:' || t2) is distinct from 'lost' then
         m[5] := 'familjeärendet stängdes inte när uppdraget lämnade felkön';
       end if;
     end if;
@@ -1230,6 +1275,7 @@ begin
   end;
   -- Uppdrag 3: ett fel som inte är modellens lämnas åt 042 (ingen åtgärd, inget ärende).
   begin
+    update zeus_installningar set varde = 'false' where nyckel = 'exekverare.molnet';
     insert into agent_workers (name, enabled) values ('sjalvtest-364-familj', false) returning id into wid;
     aid := zeus_arende_oppna(jsonb_build_object('klass', 'arbete', 'kalla', 'selftest_fordelare', 'signatur', 'prov364:familj3',
                                                 'ansvarig', 'claude', 'rubrik', 'Självtest 364', 'beskrivning', 'Fixtur för självtest 364.'));
@@ -1248,12 +1294,36 @@ begin
   end;
 
   -- 6 (d) kön
+  -- Först med molnet som det är. I drift är molnexekveraren på, och fixturuppdraget (äldst i arbetsytan zeus) får då en
+  -- begärd molnkörning i samma sats (172:s trigger zeus_moln_uppdrag_vantar). Ett uppdrag som molnet har begärt en körning
+  -- för är inte i kö: (d) ger inget ärende för det. Utan körning (molnet av, ett hinder eller en annan körning först)
+  -- finns inget att pröva här.
   begin
+    insert into agent_tasks (goal, workspace_id, created_at) values ('[TEXTLÄGE] Självtest 364 kö med molnkörning', ws_zeus, gammal) returning id into tid;
+    if exists (select 1 from zeus_moln_korningar mk where mk.task_id = tid and mk.status in ('begard', 'startad')) then
+      r := zeus_fordelare_ko_364();
+      if exists (select 1 from zeus_arende a where a.kalla = 'fordelare' and a.signatur = 'fordelare364:ko:' || tid) then
+        m[6] := 'ett uppdrag med en begärd molnkörning blev ett köärende';
+      end if;
+    end if;
+    raise exception 'zeus_selftest_rollback';
+  exception when others then
+    if sqlerrm <> rulla then m[6] := coalesce(m[6], 'fixturen (molnkörning) föll: ' || sqlerrm); end if;
+  end;
+  begin
+    -- Resten med molnet av i blocket: fixturuppdragen får ingen molnkörning och ligger i kö, och orsaken i ärendet är
+    -- zeus_moln_hinder (molnet_av).
+    update zeus_installningar set varde = 'false' where nyckel = 'exekverare.molnet';
     insert into agent_tasks (goal, workspace_id, created_at) values ('[TEXTLÄGE] Självtest 364 kö', ws_zeus, gammal) returning id into tid;
+    if exists (select 1 from zeus_moln_korningar mk where mk.task_id = tid) then
+      m[6] := 'fixturuppdraget fick en molnkörning fast exekverare.molnet är av (fixturen prövar inte kön)';
+    end if;
     r := zeus_fordelare_ko_364();
     v := (select a.ansvarig || '|' || a.status || '|' || a.antal || '|' || a.beskrivning from zeus_arende a
            where a.kalla = 'fordelare' and a.signatur = 'fordelare364:ko:' || tid);
-    if v is null then
+    if m[6] is not null then
+      null;
+    elsif v is null then
       m[6] := 'inget ärende för uppdraget i kö (' || r::text || ')';
     elsif v not like 'claude|oppen|1|%' then
       m[6] := 'ärendet har fel ansvarig, status eller antal: ' || left(v, 40);
@@ -1405,7 +1475,7 @@ begin
       r := zeus_fordelare_svep_364();
       if r is distinct from '{"av": true}'::jsonb then
         m[7] := coalesce(m[7], 'svepet arbetade fast fordelare.pa är av: ' || r::text);
-      elsif (select count(*) from zeus_fordelare_logg) <> fore_logg + 2 then
+      elsif (select count(*) from zeus_fordelare_logg l where l.at = now()) <> fore_logg + 2 then
         m[7] := 'svepet loggade inte';
       end if;
     end if;
@@ -1419,12 +1489,18 @@ begin
      or exists (select 1 from board_projects where name like 'Självtest 364%')
      or exists (select 1 from agent_workers where name like 'sjalvtest-364%') then
     m[8] := 'en fixtur blev kvar';
-  elsif (select count(*) from zeus_arende) <> fore_arende or (select count(*) from zeus_fordelare_logg) <> fore_logg then
+  elsif (select count(*) from zeus_arende z
+          where z.kalla = 'selftest_fordelare'
+             or (z.kalla = 'fordelare' and z.signatur like 'fordelare364:%'
+                 and not exists (select 1 from agent_tasks x where x.id::text = split_part(z.signatur, ':', 3))
+                 and not exists (select 1 from board_projects b where b.id::text = split_part(z.signatur, ':', 3)))) <> fore_arende
+        or (select count(*) from zeus_fordelare_logg l where l.at = now()) <> fore_logg then
     m[8] := 'ett ärende eller en loggrad blev kvar';
   elsif (select md5(string_agg(x.nyckel || '=' || x.varde::text, '|' order by x.nyckel)) from zeus_installningar x) is distinct from fore_inst then
     m[8] := 'inställningarna ändrades';
   end if;
 
+  perform set_config('zeus.moln_dispatch_av', v_dispatch, true);
   for k in 1..8 loop
     test := rubriker[k]; ok := m[k] is null; detalj := coalesce(m[k], 'ok'); return next;
   end loop;
@@ -1449,7 +1525,7 @@ begin
       ('public.zeus_fordelare_stang_364()', '41a334df1fbbd90961f2eed52e072969', true, 'v'),
       ('public.zeus_fordelare_svep_364()', '0410e5fa8a3bab7fd4d9959b1e545f42', true, 'v'),
       ('public.zeus_uppdrag_familj_364()', '648a365d94315909222862d5f28f1888', true, 'v'),
-      ('public.zeus_selftest_arbetsfordelare_364()', '647af86525ad8371d2fb2d9ebb0a5602', false, 'v')) x(fn, efter, secdef, vol) loop
+      ('public.zeus_selftest_arbetsfordelare_364()', '9430033273e70e3634cdfb45eef0d032', false, 'v')) x(fn, efter, secdef, vol) loop
     if not exists (select 1 from pg_proc p where p.oid = to_regprocedure(r.fn)
                      and md5(pg_get_functiondef(p.oid)) = r.efter
                      and pg_get_userbyid(p.proowner) = 'postgres' and p.proacl::text = '{postgres=X/postgres}'
