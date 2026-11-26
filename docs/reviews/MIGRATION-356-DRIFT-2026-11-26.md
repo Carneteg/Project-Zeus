@@ -96,3 +96,12 @@ select set_config('zeus.drift_ja', '356 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Avläsning efter drift (Claude, 2026-11-26 03:55 CET)
+
+Läst i drift i ett DO-block som slutar med `raise`, så att ingenting sparas:
+
+- `supabase_migrations.schema_migrations`: `20261126024802 / 356_plan_omforsok`.
+- `zeus_selftest_plan_omforsok_356()`: 11/11.
+
+Driften startades 03:46 CET, efter nattpassets fönster (03:00–03:45).
