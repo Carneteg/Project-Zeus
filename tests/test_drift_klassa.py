@@ -1360,7 +1360,12 @@ class DriftLint(unittest.TestCase):
         self.assertIn('git show "$BAS:scripts/drift_lint.py" > "$GRIND/scripts/drift_lint.py"', wf)
         self.assertIn('python3 -I "$GRIND/scripts/drift_lint.py" --rot "$GITHUB_WORKSPACE" --bas "$BAS" || true\n', wf)
         self.assertNotIn("python3 scripts/", wf)
-        self.assertIn("on:\n  pull_request:\n    paths:\n      - 'supabase/migrations/**'\n", wf)
+        # Lägre kostnad (Tobias 2026-11-26, punkt 2): bara push till main som rör migrationerna och natten.
+        self.assertIn("on:\n  push:\n    branches: [main]\n    paths:\n      - 'supabase/migrations/**'\n"
+                      "  schedule:\n", wf)
+        self.assertNotIn("pull_request", wf)
+        self.assertIn("BAS: ${{ github.event.before }}", wf)
+        self.assertIn('if [ -z "$BAS" ]; then BAS=$(git rev-list -1 --before="24 hours ago" HEAD); fi', wf)
         self.assertNotIn("secrets", wf)
         self.assertNotIn("environment", wf)
         self.assertIn("permissions:\n  contents: read\n", wf)
