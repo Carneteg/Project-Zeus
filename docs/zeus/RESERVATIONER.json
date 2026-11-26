@@ -1809,9 +1809,9 @@
       "klart": "Klientprov för kolumn och projektsida grönt, build.mjs --check grönt, paritet byggd, kontrakt.yml inkluderar provet, Exact GODKÄNN på tip.",
       "beroenden": "#1046 mergad (områdesflikar). #1068 (vantar) på main.",
       "kraver_tobias": "Nej för merge: sites-admin/ står inte på C-listan i AUTONOMI.md; BK-A efter GODKÄNN och grön CI. Claude mergar.",
-      "lage": "Byggd på cursor/projektsidor-vansterkolumn-4ba6. Klientprov + build --check + glesare-lasning gröna. Exact pending. Anmält: sites-admin/**, .github/workflows/kontrakt.yml, docs/LESSONS.md, docs/zeus/overlamning/, denna fil.",
+      "lage": "PR #1105 tip 7365cbd4. Exact underagent körs. Anmält: sites-admin/**, .github/workflows/kontrakt.yml, docs/LESSONS.md, docs/zeus/overlamning/, denna fil. Claude mergar efter GODKÄNN+CI.",
       "gren": "cursor/projektsidor-vansterkolumn-4ba6",
-      "pr": null,
+      "pr": 1105,
       "arende": 1091
     }
   ]
