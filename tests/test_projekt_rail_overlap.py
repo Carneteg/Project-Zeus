@@ -2,7 +2,8 @@
 
 Ihopfälld räl (~56 px) får inte överlappa första innehållselementet vid
 1280, 1440 och 1920 på cockpit, Väntar på dig, Ekonomi och Inställningar.
-Ändrar inte tests.test_cockpit_live (layoutkontraktet ≥1600 står orört).
+På 1920 ska `#vy` vara minst 1600 px (ägarkrav; `.innehall`-lådan räcker inte).
+Ändrar inte tests.test_cockpit_live (layoutkontraktfilen orörd).
 """
 from __future__ import annotations
 
@@ -18,7 +19,6 @@ PARITET = ROOT / "sites-admin" / "v3" / "PARITET.json"
 HAR_PLAYWRIGHT = importlib.util.find_spec("playwright") is not None
 KRAV = os.environ.get("ZEUS_KRAV_WEBBLASARE", "").strip() in {"1", "true", "yes"}
 
-# Minimal stub — samma auth-form som cockpit_live så sidan når #app.
 STUB = b"""export function createClient(){
  return {auth:{getSession:async()=>({data:{session:{user:{email:'agare@example.se',id:'1'},access_token:'x'}}}),onAuthStateChange(){},signOut:async()=>({})},
   rpc:async(n)=>{if(n==='is_admin')return {data:true,error:null};if(n==='zeus_projektens_lage')return {data:[],error:null};return {data:null,error:null}},
@@ -79,22 +79,23 @@ class ProjektRailOverlap(unittest.TestCase):
                 for h in HASHAR:
                     with self.subTest(hash=h, bredd=bredd):
                         page.evaluate(f"() => {{ location.hash = {h!r}; }}")
-                        page.wait_for_timeout(80)
-                        # Tvinga ihopfälld Zeus-läge (inga projektnivå-klasser).
-                        page.evaluate(
-                            """() => {
-                              document.body.classList.add('pr-rail-visa');
-                              document.body.classList.remove('pr-rail-skjut','pr-rail-opp');
-                            }"""
+                        # Standardläge från JS: pr-rail-visa, ihopfälld (inte skjut/opp) på Zeus.
+                        page.wait_for_function(
+                            """() => document.body.classList.contains('pr-rail-visa')
+                              && !document.body.classList.contains('pr-rail-skjut')
+                              && !document.body.classList.contains('pr-rail-opp')""",
+                            timeout=5000,
                         )
                         res = page.evaluate(
                             """() => {
                               const rail = document.querySelector('#projektRail');
-                              const innehall = document.querySelector('.innehall');
+                              const innehall = document.querySelector('#innehall');
+                              const vy = document.querySelector('#vy');
                               if (!rail || !innehall) return {fel: 'saknar element'};
                               const rr = rail.getBoundingClientRect();
+                              const vyR = vy ? vy.getBoundingClientRect() : null;
                               const kandidater = [
-                                '#vyRubrik', '#vyBeskrivning', '#vy', '#ckSkal',
+                                '#vy', '#vyRubrik', '#vyBeskrivning', '#ckSkal',
                                 '.vantar-topp', 'h1', 'section'
                               ];
                               let first = null, firstSel = null;
@@ -106,15 +107,6 @@ class ProjektRailOverlap(unittest.TestCase):
                                 const r = n.getBoundingClientRect();
                                 if (r.width < 2 || r.height < 2) continue;
                                 first = r; firstSel = sel; break;
-                              }
-                              if (!first) {
-                                for (const n of innehall.children) {
-                                  const s = getComputedStyle(n);
-                                  if (s.display === 'none' || s.visibility === 'hidden') continue;
-                                  const r = n.getBoundingClientRect();
-                                  if (r.width < 2 || r.height < 2) continue;
-                                  first = r; firstSel = n.id ? '#' + n.id : n.tagName; break;
-                                }
                               }
                               if (!first) return {fel: 'saknar innehallsbarn'};
                               const xOverlap = Math.max(0, rr.right - first.left);
@@ -132,11 +124,17 @@ class ProjektRailOverlap(unittest.TestCase):
                               }
                               return {
                                 railRight: rr.right, firstLeft: first.left, firstSel,
-                                xOverlap, covered: covered.slice(0, 8), railWidth: rr.width
+                                xOverlap, covered: covered.slice(0, 8), railWidth: rr.width,
+                                vyWidth: vyR ? vyR.width : null,
+                                bodyKlass: [...document.body.classList].filter(c => c.startsWith('pr-rail')).sort()
                               };
                             }"""
                         )
                         self.assertNotIn("fel", res, msg=str(res))
+                        self.assertEqual(
+                            res["bodyKlass"], ["pr-rail-visa"],
+                            msg=f"JS-standardläge ska vara ihopfälld Zeus, fick {res['bodyKlass']} @ {bredd} {h}",
+                        )
                         self.assertLessEqual(
                             res["railWidth"], 64,
                             msg=f"ihopfälld räl ska vara ~56 px, fick {res['railWidth']} @ {bredd} {h}",
@@ -149,6 +147,11 @@ class ProjektRailOverlap(unittest.TestCase):
                             res["covered"], [],
                             msg=f"täckta element vid {bredd} {h}: {res['covered']}",
                         )
+                        if bredd == 1920 and res["vyWidth"] is not None:
+                            self.assertGreaterEqual(
+                                res["vyWidth"], 1600 - 1,
+                                msg=f"#vy ska vara ≥1600 px på 1920, fick {res['vyWidth']} @ {h}",
+                            )
                 page.close()
 
 

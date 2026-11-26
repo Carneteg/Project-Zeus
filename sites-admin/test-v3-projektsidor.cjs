@@ -215,8 +215,8 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   assert(rutterSrc.includes('prRailSatKlasser') || rutterSrc.includes("classList.add('pr-rail-visa')") || rutterSrc.includes("classList?.add?.('pr-rail-visa')"),
     'visaRutt sätter pr-rail-visa på alla vyer (B1)');
   assert(/--railikon\s*:\s*56px/.test(railCss), 'ihopfälld räl ~56 px (Tobias ikonrad)');
-  assert(/body\.pr-rail-visa:not\(\.pr-rail-skjut\):not\(\.pr-rail-opp\)\s+#innehall\s*\{[^}]*padding-left\s*:\s*calc\(var\(--railikon\)/.test(railCss),
-    'ihopfälld Zeus: padding-left i #innehall (slår forenklad :has(#ckSkal), överlapp 0)');
+  assert(/body\.pr-rail-visa:not\(\.pr-rail-skjut\):not\(\.pr-rail-opp\)\s+#innehall\s*\{[^}]*padding-left\s*:\s*var\(--railikon\)/.test(railCss),
+    'ihopfälld Zeus: padding-left = --railikon i #innehall (#vy ≥1600 på 1920)');
   assert(/body\.pr-rail-skjut\s+\.app\s*\{\s*padding-left\s*:\s*calc/.test(railCss),
     'räl-padding under pr-rail-skjut på projektnivå');
   assert(!/body\.pr-rail-visa\s+\.app\s*\{\s*padding-left\s*:\s*calc/.test(railCss),

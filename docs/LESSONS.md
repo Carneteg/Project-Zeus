@@ -1264,7 +1264,7 @@ Läs `zeus_handelselogg` med `.eq('project_id', id)`. Client-filter `!h.project_
 
 ## 2026-11-26 — Projektrail B3: smal ikonrad (Tobias)
 
-Overlay-räl på Zeus täckte innehållet (B3). Tobias: "Smal ikonrad (Rekommenderas)". Ihopfälld ~56 px (`--railikon`) med `padding-left` på `#innehall` (inte `.app`, inte `.topp`) ger överlapp 0 och behåller ≥1600/vanster≤1. Välj `#innehall`, inte `.innehall`: forenkladens `.innehall:has(#ckSkal…)` har ID-specificitet och vinner annars över class-selektorer. Utfälld: `pr-rail-opp` overlay som fångar klick (ingen `pointer-events:none`), stängs med Escape/klick utanför. Projektnivå: `pr-rail-skjut` alltid utfälld. Överlappsprov: `tests.test_projekt_rail_overlap` vid 1280/1440/1920.
+Overlay-räl på Zeus täckte innehållet (B3). Tobias: "Smal ikonrad (Rekommenderas)". Ihopfälld ~56 px (`--railikon`) med `padding-left: var(--railikon)` på `#innehall` (inte `.app`, inte `.topp`, inte `railikon+40`) ger överlapp 0 och `#vy ≥1600` på 1920 (1700−56−40 forenklad-höger). Välj `#innehall`: forenkladens `.innehall:has(#ckSkal…)` har ID-specificitet. Mät `#vy`, inte bara `.innehall`-lådan. Utfälld: `pr-rail-opp` overlay som fångar klick; Escape/klick utanför. Projektnivå: `pr-rail-skjut`. Överlappsprov: `tests.test_projekt_rail_overlap`.
 
 ## 2026-11-26 — Projektrail M2: vantarEfterLas
 

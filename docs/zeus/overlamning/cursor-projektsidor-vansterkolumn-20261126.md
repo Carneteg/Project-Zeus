@@ -2,8 +2,8 @@
 
 - Mål: Vänsterkolumn med Zeus + projekt och en sida per projekt (#1091). Tobias 2026-11-26: smal ikonrad.
 - Ägare / reserv: cursor / claude
-- Gren och sha: `cursor/projektsidor-vansterkolumn-4ba6` (pushas efter Exact)
-- Gjort: Main `5a5693b1` inmergad. Smal ikonrad ~56 px i flödet (padding i `.innehall`); utfällning med Escape/klick utanför; projektnivå alltid utfälld; `aria-label`/`aria-expanded`; AGARBESLUT ordagrant; överlappsprov `tests.test_projekt_rail_overlap`; B1–M6 kvar.
-- Nästa steg: Exact GODKÄNN på tip → Claude mergar efter grön CI (Tobias: "1105 du mergar").
-- Hinder: Inget bygge. Merge väntar Exact + CI.
-- Senast uppdaterad: 2026-11-26 av cursor (ikonrad efter Tobias ja)
+- Gren och sha: `cursor/projektsidor-vansterkolumn-4ba6` (ny tip efter M1/M2)
+- Gjort: Claude GODKÄNN EFTER RÄTTNING på `476d2dc7` — M1 `#vy≥1600` (padding = `--railikon`), M2 RESERVATIONER återställd från main + egen rad, överlappsprov mäter `#vy` och JS-standardläge.
+- Nästa steg: Exact GODKÄNN på ny tip → Claude mergar efter grön CI (Tobias: "1105 du mergar").
+- Hinder: Inget.
+- Senast uppdaterad: 2026-11-26 av cursor (M1/M2)

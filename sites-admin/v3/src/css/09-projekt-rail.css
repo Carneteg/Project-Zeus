@@ -12,7 +12,8 @@ body.pr-rail-visa .projekt-rail{display:flex}
 /* Ihopfälld Zeus: rensa innehållet förbi ikonraden utan att flytta .innehall-boxen (vanster≈0).
    #innehall slår forenkladens .innehall:has(#ckSkal…) (ID-specificitet). Rör aldrig .topp. */
 body.pr-rail-visa:not(.pr-rail-skjut):not(.pr-rail-opp) #innehall{
- padding-left:calc(var(--railikon) + 40px)
+ /* Bara rälen: forenklad högerpadding 40 ger #vy = 1700−56−40 = 1604 ≥ 1600 på 1920. */
+ padding-left:var(--railikon)
 }
 /* Utfälld på Zeus: full bredd ovanpå innehållet och fångar alla klick själv. */
 body.pr-rail-opp:not(.pr-rail-skjut) .projekt-rail{
