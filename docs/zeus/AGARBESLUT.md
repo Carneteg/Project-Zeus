@@ -1,5 +1,15 @@
 # Ägarbeslut
 
+## 2026-11-26: fliken "Väntar på dig" visar bara beslut
+
+Regeln: R4 i [planen Zeus ända till ända, version 2](../plan/ZEUS-ANDA-TILL-ANDA-V2-2026-11-25.md) och [AUTONOMI.md](AUTONOMI.md), avsnittet "Ändring 2026-11-25". Uppdragsraden: `kommandobryggan-vantar-bara-beslut-20261126` i [RESERVATIONER.json](RESERVATIONER.json).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 06:00 CET | "så här står det i kommandebryggan nu, det är ju helt galet för många saker, vad beror detta på" | Ägaren såg 15 poster, varav två var affärsbeslut. | Inget |
+| 06:15 CET | "Ja, stäng de gamla ärendena" | Claude stängde tio gamla ärenden med ansvarig ägaren i drift (nio från stoppvakten 13–23/11, ett om en molnkörning utan kvitto) med angiven orsak, och gjorde frågan om den redan mergade #1100 inaktuell. | Inget |
+| 06:15 CET | "Du kan ta ombyggnaden själv" | Claude bygger om fliken i stället för Cursor (uppdraget låg i ärende #1097). | Inget |
+
 ## 2026-11-25: Zeus ända till ända, mandat och piloter
 
 Planen: [Zeus ända till ända, version 2](../plan/ZEUS-ANDA-TILL-ANDA-V2-2026-11-25.md). Mandatet: [AUTONOMI.md](AUTONOMI.md), avsnittet "Ändring 2026-11-25: Zeus beslutar själv det som går att ångra".
@@ -23,7 +33,7 @@ Planen: [Zeus ända till ända, version 2](../plan/ZEUS-ANDA-TILL-ANDA-V2-2026-1
 
 ## 2026-11-25: drift-ja 351/354/356/359/360, RLS-väntelista, #891, CODEOWNERS
 
-Tobias i Cursor-chatten 2026-11-25 (svar på backlogg-listan). Ordagrant i tre block:
+**Källa:** Tobias i Cursor Cloud Agent-chatten för Project Zeus, cirka **2026-11-25 19:10 CET** (UTC 18:10), som svar på backlogg-listan samma pass. Orden finns bara i den chatten tills detta protokoll; ingen annan fil citerar dem. Ordagrant i tre block:
 
 1. Drift-ja: *"Dessa är godkända / Drift-ja (hashbundet) på KO-raderna 354, 356, 359, 360 och 351, plus Claudes RLS-rad (väntelistan). Det här blockerar mest just nu. 353 har du redan godkänt."*
 2. #891: *"#891, aktivering: planen ligger i PR #1086. Det enda som saknas är ditt ja. / Ja"*
@@ -31,9 +41,9 @@ Tobias i Cursor-chatten 2026-11-25 (svar på backlogg-listan). Ordagrant i tre b
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
-| 2026-11-25, Cursor-chatten | "Dessa är godkända" + "Drift-ja (hashbundet) på KO-raderna 354, 356, 359, 360 och 351, plus Claudes RLS-rad (väntelistan). … 353 har du redan godkänt." | Drift-ja, läst snävt och **bundet till SQL-filernas sha256 nedan** (och motsvarande rollback). Ändras en fil gäller ja:t inte den nya filen. **354** fanns redan i `DRIFT_JA.json` och i drift (kvitto 2026-11-25). **351** (#1035), **356** (#1049), **359** (#1043), **360** (#1056): Claude/Codex för in posterna i `DRIFT_JA.json` och kör `zeus-drift-godkand` efter merge när CI+Exact gäller. **Claudes RLS-rad (väntelistan)** (`claude-k5-vantelista-20261125`): ingen migrationsfil ännu — ja:t gäller den SQL Claude tar fram; Claude binder sha256 i `DRIFT_JA` när filen finns (nytt ja behövs om filen ändras efter bindningen). | Inget mer för dessa nummer om SQL oförändrad; RLS-väntelistan: sha när SQL finns. |
-| 2026-11-25, Cursor-chatten | "Ja" (på "#891, aktivering … Det enda som saknas är ditt ja.") | Aktivering av Cursor Cloud Agent som isolerad kodarbetare (#891 / `docs/specs/CURSOR-KODARBETARE.md` §7) är godkänd. Plan-PR #1086 får mergas som BK-A efter GODKÄNN+CI. Cursor får köra §7 punkt 1–2 (anslutning till rätt repo/miljö, läs-/test-only pilot redovisad i #143) inom befintligt mandat. | §7 punkt 3: konton, krediter eller behörigheter utanför repot om de behövs. |
-| 2026-11-25, Cursor-chatten | "Godkänt" (på CODEOWNERS-grinden: merge där bara Tobias får godkänna, t.ex. `cloud/` och styrdokument, löpande) | Snävt: när en PR som träffar CODEOWNERS/`cloud/` eller C-listade styrdokument redan har fristående GODKÄNN på exakt tip och grön obligatorisk CI, får behörig part (Tobias, eller den Tobias uttryckligen delegerat för just den PR:en) merga utan nytt ja-pass för just den grinden. Ger **inte** Cursor stående merge av C-listan, **inte** blankt ja till nya C-listeändringar utan granskning, och **inte** drift-ja. | Enskilda PR:er som fortfarande kräver namngivet "NNN du mergar" enligt kanon. |
+| 2026-11-25 cirka 19:10 CET, Cursor Cloud Agent-chatten | "Dessa är godkända" + "Drift-ja (hashbundet) på KO-raderna 354, 356, 359, 360 och 351, plus Claudes RLS-rad (väntelistan). … 353 har du redan godkänt." | Drift-ja, läst snävt och **bundet till SQL-filernas sha256 nedan** (och motsvarande rollback). Ändras en fil gäller ja:t inte den nya filen. **354** fanns redan i `DRIFT_JA.json` och i drift (kvitto 2026-11-25). **356** fanns redan i `DRIFT_JA.json` (citat "ja 356 d4659304") och är i drift. **351** (#1035), **359** (#1043), **360** (#1056): Claude/Codex för in posterna i `DRIFT_JA.json` med sha nedan och kör `zeus-drift-godkand` efter merge när CI+Exact gäller — bara om SQL fortfarande matchar tabellen. **Claudes RLS-rad (väntelistan)** (`claude-k5-vantelista-20261125`): ingen migrationsfil ännu. Citatet kräver hashbundet ja: det här svaret är **inte** drift-ja för en framtida SQL-fil. Ingen drift och ingen `DRIFT_JA`-post för väntelistan förrän Tobias har sett den färdiga filens sha256 och bekräftat den (t.ex. `ja NNN` plus de första åtta tecknen i sha256). | Bekräfta sha när RLS-SQL finns; 351/359/360 om tip/SQL flyttat. |
+| 2026-11-25 cirka 19:10 CET, Cursor Cloud Agent-chatten | "Ja" (på "#891, aktivering … Det enda som saknas är ditt ja.") | Aktivering av Cursor Cloud Agent som isolerad kodarbetare (#891 / `docs/specs/CURSOR-KODARBETARE.md` §7) är godkänd. Plan-PR #1086 får mergas som BK-A efter GODKÄNN+CI (mergad). Cursor får köra §7 punkt 1–2 (anslutning till rätt repo/miljö, läs-/test-only pilot redovisad i #143) inom befintligt mandat. | §7 punkt 3: konton, krediter eller behörigheter utanför repot om de behövs. |
+| 2026-11-25 cirka 19:10 CET, Cursor Cloud Agent-chatten | "Godkänt" (på CODEOWNERS-grinden: merge där bara Tobias får godkänna, t.ex. `cloud/` och styrdokument, löpande) | Snävt: **inte** ett stående blankt ja till alla framtida CODEOWNERS-/C-liste-PR:er. Det bekräftar bara att den grinden finns och att Tobias tar den när den dyker upp. Varje sådan PR kräver fortfarande fristående GODKÄNN på exakt tip, grön obligatorisk CI, och antingen Tobias egen merge eller ett **namngivet** "NNN du mergar" (eller motsvarande) för just den PR:en. Ger **inte** Cursor merge av C-listan och **inte** drift-ja. | Namngivet merge-ja per PR som träffar CODEOWNERS/C-listan. |
 
 **Sha256 vid protokolltillfället** (git-objekt på angiven gren; kontrollera före drift om tip flyttat):
 

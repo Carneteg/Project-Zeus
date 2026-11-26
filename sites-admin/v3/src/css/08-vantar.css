@@ -22,3 +22,6 @@
 /* Fem primärval på smala skärmar (360 px): mindre luft och text, så att Inställningar ryms. */
 @media(max-width:380px){.meny-primar .meny-val{padding-left:2px;padding-right:2px;font-size:10px;letter-spacing:-.01em}}
 .vantar-kommer{margin-top:24px}.vantar-kommer h2{font-size:15px;margin:0 0 4px}.vantar-kommer .vantar-rad{border-left-color:var(--kant)}
+.vantar-agarfel{margin:10px 0 0;padding:10px 12px;border:1px solid var(--fel);border-radius:var(--radie-s);color:var(--fel);font-size:14px}
+.vantar-beslut{margin-top:20px}.vantar-beslut h2{font-size:15px;margin:0 0 4px}.vantar-tom{margin:8px 0 0}
+.vantar-hanteras{margin-top:24px}.vantar-hanteras summary{cursor:pointer;font-weight:600}.vantar-hanteras .vantar-rad{border-left-color:var(--kant)}
