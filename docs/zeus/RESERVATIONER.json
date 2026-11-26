@@ -1268,7 +1268,8 @@
       "reserv": "claude",
       "lage": "Mergad #1046 (e7fb1521). Områdesflikar på main.",
       "gren": "cursor/kommandobryggan-flikar-e4c9",
-      "pr": 1046
+      "pr": 1046,
+      "status": "mergad"
     },
     {
       "id": "vaxel-planlas-familj-20261124",
@@ -1334,7 +1335,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1030. Rematch origin/main (merge); gemensam RESERVATIONER-block med #1031/#1034/#1036. Claude mergar efter Exact GODKÄNN+CI.",
+      "lage": "Mergad #1030 (2026-11-25). Besöksmätning på main.",
       "gren": "cursor/projektmall-besok-26e9",
       "pr": 1030
     },
@@ -1345,7 +1346,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1031. Rematch origin/main (merge); gemensam RESERVATIONER-block med #1030/#1034/#1036. Claude mergar efter Exact GODKÄNN+CI.",
+      "lage": "Mergad #1031 (2026-11-25). klassa-evals på main.",
       "gren": "cursor/vaxeln-eval-klassa-26e9",
       "pr": 1031
     },
@@ -1356,7 +1357,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1034. Rematch origin/main (merge); gemensam RESERVATIONER-block med #1030/#1031/#1036. Claude mergar efter Exact GODKÄNN+CI.",
+      "lage": "Mergad #1034 (2026-11-25). Ladda upp underlag på main.",
       "gren": "cursor/ladda-upp-underlag-26e9",
       "pr": 1034
     },
@@ -1753,7 +1754,7 @@
       "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "PR #1061. Anmält: docs/zeus/RESERVATIONER.json. Väntar Exact GODKÄNN + grön CI.",
+      "lage": "Mergad #1061 (743fedb1). #1060 bokförd Mergad på main.",
       "gren": "cursor/zeus-kvitto-1060-mergad-092a",
       "pr": 1061
     },
@@ -1781,6 +1782,16 @@
       "lage": "Byggd lokalt på grenen 2026-11-25, inte pushad och ingen PR. Återstår: fristående granskning på exakt slutversion, push, PR, grön CI, merge.",
       "gren": "claude/glesare-lasning",
       "pr": null
+    },
+    {
+      "id": "cursor-kvitto-1061-mergad-20261125",
+      "vad": "Bokför Mergad #1061, #1030/#1031/#1034, #1059 och #1046 i RESERVATIONER efter merge.",
+      "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "lage": "PR #1067 rematch efter #1046 (e7fb1521). Väntar Exact GODKÄNN + grön CI. Claude BK-A merge.",
+      "gren": "cursor/zeus-kvitto-1061-mergad-092a",
+      "pr": 1067
     },
     {
       "id": "kommandobryggan-audit-cache-20261125",
