@@ -1803,6 +1803,20 @@
       "pr": null
     },
     {
+      "id": "actions-kostnad-20261126",
+      "vad": "Lägre kostnad för GitHub Actions (Tobias 2026-11-26 cirka 07:45 CET: \"Bra, jag tycker att vi ändrar github workflows så kostnaden minskar för nu är dne hutlös. Köär punkt 1-2\"). Punkt 1: databasjobbet i Kontrakt kör sina dyra steg på en PR och vid push till main bara när ändringen rör det kedjan läser (scripts/ci_databas_behovs.py, listan DATABAS); natten kör alltid hela kedjan. Punkt 2: Zeus drift-lint (information) körs bara vid push till main som rör migrationerna och varje natt, inte på PR. Zeus riskbaserad kvalitet (zeus-quality.yml) är oförändrad: den låg utanför punkt 1-2. Jobbnamnen och de obligatoriska kontrollerna är oförändrade.",
+      "kedjesteg": "undantag (drift: CI-kostnad)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "skrivomrade": ".github/workflows/kontrakt.yml, .github/workflows/zeus-drift-lint.yml, scripts/ci_databas_behovs.py, scripts/drift_lint.py (bara docstring), docs/zeus/DRIFT.md, tests/test_ci_databas_behovs.py, tests/test_agarbeslut.py, tests/test_drift_klassa.py, docs/zeus/CI.md (ny), docs/zeus/AGARBESLUT.md, sites-admin (ombyggd) och den här filen.",
+      "klart": "python3 -m unittest discover -s tests grönt (utom de tre docker-felen i tests.test_nightly_isolation som finns på main), YAML för de två workflowerna läses, node sites-admin/build.mjs --check grönt, fristående GODKÄNN på exakt slutversion och Tobias merge.",
+      "beroenden": "Inga.",
+      "kraver_tobias": "Ja för merge: kontrakt.yml och tests/test_agarbeslut.py står på C-listan (merge_vakt.KONTROLL_WORKFLOWS). Skyddsreglerna för main i GitHub kan inte läsas härifrån.",
+      "lage": "PR #1107. GODKÄNN av fristående granskare på 9ca15796; därefter main intagen (364, #1087) och teckenkodningen angiven uttryckligen (Geminis synpunkt). Tobias 2026-11-26: \"1107 du mergar\". Återstår: deltagranskning, grön CI och merge.",
+      "gren": "claude/actions-kostnad",
+      "pr": 1107
+    },
+    {
       "id": "kommandobryggan-vantar-bara-beslut-20261126",
       "vad": "Fliken \"Väntar på dig\" i Kommandobryggan v3 visar bara riktiga beslut (Tobias 2026-11-26 cirka 06:00 CET: \"det är ju helt galet för många saker\"; regeln R4 i planen Zeus ända till ända, version 2, och AUTONOMI.md \"Ändring 2026-11-25\"). Överst \"Beslut för dig\": ägarfrågor utom procedurfrågor och spärrar som bara ägaren kan häva. Under, hopfällt, \"Zeus och assistenterna hanterar (n)\": tydligt tekniska ärenden, igenkända bara på serverns fasta text, aldrig på modellens fria text (den fasta falska nyckelfrågan i början, utredningens fasta slut \"ÅTGÄRD: AVFÄRDA ORSAK: RIKTNING\", orsaken teknisk, vänta eller kör_igen i prefixet \"Behöver ägaren (261, …)\", och vakter som molnkörning utan kvitto; stoppvaktens riktiga budget-, riktnings-, konto- och nyckelfrågor står kvar som beslut), \"Skyddad merge\"-frågor (bunt cockpit272:) och steg i arbetsläget vars \"väntar på\" är exakt \"Ditt ja att starta\". Klassningen är den rena funktionen vantarKlass; okänd källa blir ett beslut. Fliketiketten och den stora siffran räknar bara besluten, utan \"minst\"; en inaktuell synk av arbetsläget står som en dämpad rad i den hopfällda gruppen. En Skyddad merge-fråga vars PR enligt arbetsläget redan är mergad eller stängd visas inte. Inga nya läsningar och ingen SQL.",
       "kedjesteg": "undantag (ägarens klagomål 2026-11-26; uppdraget låg i ärende #1097)",
@@ -1827,6 +1841,20 @@
       "kedjesteg": "undantag (kö-sync / dokumentation)",
       "granskare": "fristående Cursor-underagent",
       "reserv": "claude"
+    },
+    {
+      "id": "364-sjalvtest-drift-20261126",
+      "vad": "Rätta självtestet i migration 364 så att det är 8/8 också mot driftens data, och fånga felet i CI. Ägaren körde torrkörningen i Supabase SQL Editor 2026-11-26 cirka 13:45 CET och fick 6/8 (i CI 8/8); ingenting installerades. Del 5: självtestets sats \"= any ((select uteslutna ...))\" är underfrågeformen och ger \"malformed array literal\"; grenen går bara när en annan modellfamilj är valbar (i drift, inte i en tom databas). Del 6: molnexekveraren är på i drift, så fixturuppdraget fick en begärd molnkörning av triggern zeus_moln_uppdrag_vantar (172) och var inte i kö. Bara självtestet zeus_selftest_arbetsfordelare_364 ändras: molnet av i blocken för del 5 och del 6 (efter att del 6 har prövat att ett uppdrag med en begärd molnkörning inte blir ett köärende), zeus.moln_dispatch_av under självtestet, och stängningar, ärenden och loggrader prövas och räknas på självtestets egna rader. Ingen driftfunktion får ändrad kropp. tests/db/arbetsfordelare_364.sh får en variant med driftens läge lagt före installationen (molnet på, valbara modellfamiljer, ägarens uppdrag i kö, aktiva projekt med planhinder, öppna ärenden, cron-jobben) med mutationer för grenarna som bara går med driftens data.",
+      "kedjesteg": "undantag (stoppad torrkörning av 364, ägarens rapport 2026-11-26)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "skrivomrade": "supabase/migrations/364_arbetsfordelare.sql (självtestet och dess md5 i källkontrollen och efterkontrollen), supabase/rollback/364_arbetsfordelare.sql (självtestets md5), tests/db/arbetsfordelare_364.sh, tests/test_migration_364.py, tests/test_zeus_drift_godkand.py (listan över nummer med ja), supabase/migrations/STATUS.json (driftordning 364), supabase/migrations/DRIFT_JA.json (posten 364 flyttad till ersatta_godkannanden; ingen ny post), docs/zeus/AGARBESLUT.md och den här filen.",
+      "klart": "bash tests/db/arbetsfordelare_364.sh grön, med varianten för driftens läge röd på den gamla filen (6/8, del 5 och del 6) och grön på den rättade; tests.test_migration_364, tests.test_zeus_drift_godkand, tests.test_reservationer, tests.test_agarbeslut och tests.test_contracts gröna; node sites-admin/build.mjs --check grön.",
+      "beroenden": "Inga. 364 är mergad till main men inte i drift.",
+      "kraver_tobias": "Ja för merge (supabase/migrations/ står på C-listan) och ett nytt drift-ja bundet till den rättade filens sha256; det tidigare ja:t (048e04d5) gäller inte den nya filen.",
+      "lage": "Byggd lokalt på grenen, ingen PR ännu.",
+      "gren": "claude/364-sjalvtest-drift",
+      "pr": null
     }
   ]
 }
