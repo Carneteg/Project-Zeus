@@ -23,7 +23,8 @@
 #    Köärendet för ett projektuppdrag är hos claude, och stängt medan uppdraget ligger kvar i kö öppnas det inte igen.
 # 6b. Vyn mot den gamla formen (13b2dc25) på driftlika data: samma tal i de oförändrade kolumnerna, varje tabell läses en
 #    gång, och den beräknade kostnaden (EXPLAIN) är lägre.
-# 7. Mutationer: varje försvagad eller borttagen del fångas av självtestet.
+# 7. Mutationer: varje försvagad eller borttagen del fångas av självtestet (V5-pilotvillkoret och 042:s omförsök utan annan
+#    familj också av det driftlika provet i 6).
 # 8. Nattpasset (322): sviten är med och grön.
 # 9. Återställningen: en okänd källa stoppar den; sedan exakt före-lägets schema, källor och inställningar; en andra
 #    gång ändrar ingenting; 364 igen ger 8/8.
@@ -175,11 +176,15 @@ stopp "$(cronstubbe "('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projek
   'zeus_spärr: 364: cron-jobbet zeus-projekt-dispatch är avstängt eller ägs av en annan roll än postgres'
 stopp "$(cronstubbe "('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch()', 'postgres', true), ('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch()', 'supabase_admin', true)")" \
   'zeus_spärr: 364: cron-jobbet zeus-projekt-dispatch finns 2 gånger'
+stopp "$(cronstubbe "('zeus-projekt-komponenter', '15 12 * * 3', 'select zeus_projekt_komponent_dispatch()', 'postgres', true)")" \
+  'zeus_spärr: 364: cron-jobbet zeus-projekt-dispatch finns 0 gånger (rollen postgres ser alla jobb i cron.job)'
+stopp "$(cronstubbe "('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch()', 'postgres', true), ('zeus-projekt-komponenter', '15 12 * * 3', 'select zeus_projekt_komponent_dispatch()', 'supabase_admin', true)")" \
+  'zeus_spärr: 364: cron-jobbet zeus-projekt-komponenter är avstängt eller ägs av en annan roll än postgres'
 stopp "$(cronstubbe "('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch()', 'postgres', true), ('zeus-projekt-komponenter', '15 12 * * 3', 'select 1', 'postgres', true)")" \
   'zeus_spärr: 364: cron-jobbet zeus-projekt-komponenter har inte sitt schema och kommando (081/097)'
 test "$(avtryck "$DB")" = "$FORE" || fel 'något ändrades trots stoppen'
 test "$(triggrar "$DB")" = "$FORE_T" || fel 'triggrarna ändrades trots stoppen'
-echo '364 OK: stopp vid okänd källa i fyllningen och 042:s vakt, ändrad ACL, en okänd ny funktion, en annan trigger med samma namn, ett okänt kommando i dispatcharnas cron-jobb, ett avstängt jobb, ett jobb som en annan roll äger och två jobb med samma namn, innan något ändras'
+echo '364 OK: stopp vid okänd källa i fyllningen och 042:s vakt, ändrad ACL, en okänd ny funktion, en annan trigger med samma namn, ett okänt kommando i dispatcharnas cron-jobb, ett avstängt jobb, ett jobb som en annan roll äger (också komponentjobbet), två jobb med samma namn och ett saknat dispatchjobb (rollen ser alla jobb), innan något ändras'
 kopia "$DB" "${DB}_cron"
 
 # ---------------------------------------------------------------- 4. torrkörningens mönster
@@ -342,11 +347,46 @@ SQL
 )
 test "$(printf '%s\n' "$r" | grep '|' | tail -1)" = 'pending|false|0' || fel "omstarten efter familjebytet: $(printf '%s\n' "$r" | grep '|' | tail -1)"
 slang "${DB}_omstart"
+# N-M2: ingen annan familj (växelns val ersatt av en stubbe som aldrig ger någon). Ett tillfälligt modellfel som 042 lägger
+# för omförsök lämnas åt 042 (inget ärende, inget byte); när det sedan fallerar till felkön blir det ett ärende hos claude.
+# Mutationen som tvingar felkön också vid 042:s omförsök fångas.
+ensam_prov() { $Q -At -d "$1" <<'SQL'
+create or replace function zeus_utredning_valj_modell(p_inblandade jsonb) returns jsonb language sql stable as $f$ select null::jsonb $f$;
+insert into agent_workers (name, enabled) values ('prov-364', false);
+select set_config('prov.arende', (select zeus_arende_oppna(jsonb_build_object('klass', 'arbete', 'kalla', 'prov_fordelare', 'signatur', 'prov364:ensam',
+  'ansvarig', 'claude', 'rubrik', 'Prov 364', 'beskrivning', 'Prov 364.')))::text, false);
+insert into agent_tasks (goal, workspace_id) values ('[TEXTLÄGE] Prov 364 ensam', (select id from zeus_workspaces where slug = 'zeus'));
+select set_config('prov.task', (select id from agent_tasks where goal = '[TEXTLÄGE] Prov 364 ensam')::text, false);
+insert into zeus_utredning (arende_id, forsok, task_id, leverantor, modell, tak_sek)
+values (current_setting('prov.arende')::uuid, 1, current_setting('prov.task')::uuid, 'anthropic', 'claude-sonnet-5-5', 20);
+update agent_tasks set status = 'running', claimed_by = (select id from agent_workers where name = 'prov-364'), claimed_at = now(), started_at = now()
+ where id = current_setting('prov.task')::uuid;
+update agent_tasks set status = 'failed', error = 'claude-sonnet-5-5: HTTP 529 overloaded_error' where id = current_setting('prov.task')::uuid;
+select 'ett|' || t.status || '|' || t.i_felko || '|' || (select count(*) from zeus_arende a where a.kalla = 'fordelare' and a.signatur = 'fordelare364:familj:' || t.id)
+       || '|' || (select count(*) from zeus_familjebyte_364 f where f.task_id = t.id)
+  from agent_tasks t where t.id = current_setting('prov.task')::uuid;
+update agent_tasks set status = 'running', claimed_by = (select id from agent_workers where name = 'prov-364'), claimed_at = now(), started_at = now()
+ where id = current_setting('prov.task')::uuid;
+update agent_tasks set status = 'failed', error = 'claude-sonnet-5-5: model_invalid' where id = current_setting('prov.task')::uuid;
+select 'tva|' || t.status || '|' || t.i_felko || '|' || (select a.ansvarig || '/' || a.status from zeus_arende a where a.kalla = 'fordelare'
+       and a.signatur = 'fordelare364:familj:' || t.id) from agent_tasks t where t.id = current_setting('prov.task')::uuid;
+SQL
+}
+kopia "$DB" "${DB}_ensam"
+r=$(ensam_prov "${DB}_ensam")
+test "$(printf '%s\n' "$r" | grep '^ett|')" = 'ett|pending|false|0|0' || fel "utan annan familj tog 364 över 042:s omförsök: $(printf '%s\n' "$r" | grep '^ett|')"
+test "$(printf '%s\n' "$r" | grep '^tva|')" = 'tva|failed|true|claude/oppen' || fel "utan annan familj i felkön: $(printf '%s\n' "$r" | grep '^tva|')"
+slang "${DB}_ensam"
+kopia "$DB" "${DB}_ensam_mut"
+$Q -d "${DB}_ensam_mut" -c "do \$m\$ begin execute replace(pg_get_functiondef('zeus_uppdrag_familj_364()'::regprocedure), 'elsif new.status = ''pending'' then', 'elsif false then'); end \$m\$" >/dev/null
+r=$(ensam_prov "${DB}_ensam_mut")
+test "$(printf '%s\n' "$r" | grep '^ett|')" = 'ett|failed|true|1|0' || fel "mutationen som tvingar felkön vid 042:s omförsök fångades inte: $(printf '%s\n' "$r" | grep '^ett|')"
+slang "${DB}_ensam_mut"
+echo "364 OK: utan annan familj lämnas 042:s omförsök åt 042 och felkön blir ett ärende hos claude; mutationen som tvingar felkön fångas"
 # Ägarens uppdrag från godkännandet (mandatet och uppdraget i samma transaktion, båda gamla) och ett uppdrag som en
 # riktad körning väntar på (V5-pilot) avbryts inte; dispatchens uppdrag gör det. 073:s zeus_ide_guard stängs av i den
 # kastbara kopian för att åldra mandatet; piloten läggs utan FK-triggrar (session_replication_role, bara i kopian).
-kopia "$DB" "${DB}_agare"
-r=$($Q -At -d "${DB}_agare" <<'SQL'
+agare_prov() { $Q -At -d "$1" <<'SQL'
 update agent_workers set enabled = false where name <> 'zeus-cloud';
 update zeus_installningar set varde = '5' where nyckel = 'projekt.uppdrag_per_dygn';
 select set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}', false);
@@ -390,10 +430,19 @@ select 'agare|' || (select status from agent_tasks where id = current_setting('p
   || '|' || (select status from agent_tasks where goal = '[TEXTLÄGE] [PROJEKT] Bygg vidare på projektet prov-364-v5')
   || '|' || (select status from agent_tasks where goal = '[TEXTLÄGE] [PROJEKT] Organisk marknadsföring för prov-364-v5');
 SQL
-)
+}
+kopia "$DB" "${DB}_agare"
+r=$(agare_prov "${DB}_agare")
 test "$(printf '%s\n' "$r" | grep '^samma|')" = 'samma|1' || fel "godkännandet lade inte uppdraget i samma transaktion som mandatet: $(printf '%s\n' "$r" | grep '^samma|')"
 test "$(printf '%s\n' "$r" | grep '^agare|')" = 'agare|pending|pending|cancelled' || fel "ägarens uppdrag, V5-piloten och dispatchens uppdrag: $(printf '%s\n' "$r" | grep '^agare|')"
 slang "${DB}_agare"
+# N-L2: utan V5-pilotvillkoret avbryts uppdraget som en riktad körning väntar på.
+kopia "$DB" "${DB}_agare_mut"
+$Q -d "${DB}_agare_mut" -c "do \$m\$ begin execute replace(pg_get_functiondef('zeus_fordelare_avbrytbart_364(uuid)'::regprocedure), 'where vp.bygg_task_id = p_task', 'where false and vp.bygg_task_id = p_task'); end \$m\$" >/dev/null
+r=$(agare_prov "${DB}_agare_mut")
+test "$(printf '%s\n' "$r" | grep '^agare|')" = 'agare|pending|cancelled|cancelled' || fel "mutationen utan V5-pilotvillkoret fångades inte: $(printf '%s\n' "$r" | grep '^agare|')"
+slang "${DB}_agare_mut"
+echo "364 OK: mutationen 'utan V5-pilotvillkoret' fångas (uppdraget med V5-pilot avbryts)"
 # Köärendet för ett projektuppdrag (som en byggorder som väntar på en plats) är hos claude, och när en utredning har
 # stängt det medan uppdraget ligger kvar i kö öppnar fyllningens svep inget nytt (inget nytt ärende, ingen ny utredning).
 kopia "$DB" "${DB}_ko"
@@ -420,6 +469,38 @@ SQL
 test "$(printf '%s\n' "$r" | grep '^ett|')" = 'ett|claude/oppen' || fel "köärendet för projektuppdraget: $(printf '%s\n' "$r" | grep '^ett|')"
 test "$(printf '%s\n' "$r" | grep '^tva|')" = 'tva|1|stangd|3' || fel "ett stängt köärende öppnades igen: $(printf '%s\n' "$r" | grep '^tva|')"
 slang "${DB}_ko"
+# N-M1: kö -> ärende -> taget och i felkön (364 löser ärendet) -> ägarens "kör igen" (042:281, nasta_forsok_at null) ->
+# inget nytt ärende förrän fordelare.ko_max_min efter 364:s stängning, sedan ett nytt.
+kopia "$DB" "${DB}_koigen"
+r=$($Q -At -d "${DB}_koigen" <<'SQL'
+insert into agent_workers (name, enabled) values ('prov-364-ko', false);
+insert into agent_tasks (goal, workspace_id, created_at) values ('[TEXTLÄGE] Prov 364 kö igen', (select id from zeus_workspaces where slug = 'zeus'), now() - interval '2 hours');
+select set_config('prov.task', (select id from agent_tasks where goal = '[TEXTLÄGE] Prov 364 kö igen')::text, false);
+select zeus_parallelbygge_fyll();
+select 'ett|' || string_agg(a.status, ',' order by a.skapad_at) from zeus_arende a where a.kalla = 'fordelare' and a.signatur = 'fordelare364:ko:' || current_setting('prov.task');
+update agent_tasks set status = 'running', claimed_by = (select id from agent_workers where name = 'prov-364-ko'), claimed_at = now(), started_at = now()
+ where id = current_setting('prov.task')::uuid;
+update agent_tasks set status = 'failed', error = 'ValueError: prov 364' where id = current_setting('prov.task')::uuid;
+update zeus_fordelare_logg set at = at - interval '10 minutes';
+select zeus_parallelbygge_fyll();
+select set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}', false);
+select zeus_felko_atgard(current_setting('prov.task')::uuid, 'kor_igen');
+select set_config('request.jwt.claims', '', false);
+update zeus_fordelare_logg set at = at - interval '10 minutes';
+select zeus_parallelbygge_fyll();
+select 'tva|' || t.status || '|' || coalesce(t.nasta_forsok_at::text, 'null') || '|' || (select string_agg(a.status, ',' order by a.skapad_at) from zeus_arende a
+       where a.kalla = 'fordelare' and a.signatur = 'fordelare364:ko:' || t.id) from agent_tasks t where t.id = current_setting('prov.task')::uuid;
+update zeus_arende set stangd_at = stangd_at - interval '31 minutes' where kalla = 'fordelare' and signatur = 'fordelare364:ko:' || current_setting('prov.task');
+update zeus_fordelare_logg set at = at - interval '10 minutes';
+select zeus_parallelbygge_fyll();
+select 'tre|' || string_agg(a.ansvarig || '/' || a.status, ',' order by a.skapad_at) from zeus_arende a where a.kalla = 'fordelare' and a.signatur = 'fordelare364:ko:' || current_setting('prov.task');
+SQL
+)
+test "$(printf '%s\n' "$r" | grep '^ett|')" = 'ett|oppen' || fel "köärendet i kedjan: $(printf '%s\n' "$r" | grep '^ett|')"
+test "$(printf '%s\n' "$r" | grep '^tva|')" = 'tva|pending|null|lost' || fel "kör igen före fordelare.ko_max_min: $(printf '%s\n' "$r" | grep '^tva|')"
+test "$(printf '%s\n' "$r" | grep '^tre|')" = 'tre|claude/lost,claude/oppen' || fel "kör igen gav inget nytt köärende efter fordelare.ko_max_min: $(printf '%s\n' "$r" | grep '^tre|')"
+slang "${DB}_koigen"
+echo "364 OK: ett uppdrag som togs, föll i felkön och kördes igen av ägaren får ett nytt köärende 30 minuter efter 364:s stängning, inte förr"
 echo '364 OK: det driftlika provet: första svepet avbryter [PROJEKT]-uppdraget och öppnar ärendet hos zeus, fyllningen sveper var tionde minut, dispatchen skapar inget nytt; modellfelet byter familj (anthropic -> stubfamilj) och det andra misslyckandet blir ett ärende hos claude i felkön, en omstart efter bytet lämnas åt 042; ägarens uppdrag från godkännandet och ett uppdrag med V5-pilot avbryts inte, dispatchens gör det; köärendet för ett projektuppdrag är hos claude och öppnas inte igen efter att det stängts medan uppdraget ligger i kö'
 
 # ---------------------------------------------------------------- 6b. vyn mot den gamla formen (13b2dc25)
@@ -534,7 +615,12 @@ mutera 'omstart efter bytet blir ärende' "$(ers zeus_uppdrag_familj_364\(\) "'v
 mutera 'triggern av' 'alter table agent_tasks disable trigger zeus_uppdrag_zz_familj_364;' 1
 mutera 'kön utan ärende' "$(ers zeus_fordelare_ko_364\(\) "'perform zeus_arende_oppna('" "'perform jsonb_typeof('")" 6
 mutera 'köärendet hos zeus' "$(ers zeus_fordelare_ko_364\(\) "'''ansvarig'', ''claude'', ''signatur'', ''fordelare364:ko:'''" "'''ansvarig'', ''zeus'', ''signatur'', ''fordelare364:ko:'''")" 6
-mutera 'stängt köärende öppnas igen' "$(ers zeus_fordelare_ko_364\(\) "'z.status in (''lost'', ''stangd'') and z.stangd_at >='" "'false and z.stangd_at >='")" 6
+mutera 'stängt köärende öppnas igen' "$(ers zeus_fordelare_ko_364\(\) "'and z.stangd_at >= s.sedan)'" "'and false)'")" 6
+mutera '364:s egen stängning undertrycker' "$(ers zeus_fordelare_ko_364\(\) "'and coalesce(z.utfall, '''') not in (v_auto, v_ater)'" "''")" 6
+mutera 'i kö igen utan väntetid' "$(ers zeus_fordelare_ko_364\(\) "'and z.status = ''lost'' and z.utfall = v_auto)) as sedan'" "'and false)) as sedan'")" 6
+mutera 'ingen bortre gräns' "$(ers zeus_fordelare_ko_364\(\) "'or (coalesce(x.nasta_forsok_at, x.created_at) < now() - interval ''24 hours'''" "'or (false'")" 6
+mutera 'bortre gränsen mer än en gång per dygn' "$(ers zeus_fordelare_ko_364\(\) "'and z.skapad_at > now() - interval ''24 hours'''" "'and false'")" 6
+mutera 'utan annan familj tvingas felkön' "$(ers zeus_uppdrag_familj_364\(\) "'elsif new.status = ''pending'' then'" "'elsif false then'")" 5
 mutera 'köärendet löses aldrig' "$(ers zeus_fordelare_ko_364\(\) "'perform zeus_arende_uppdatera(a.id, ''lost'''" "'perform zeus_arende_uppdatera(a.id, ''oppen'''")" 6
 mutera 'svepet under nödstopp' "$(ers zeus_fordelare_svep_364\(\) "'''nodstopp'') #>> ''{}'')::boolean, false)'" "'''nodstopp'') #>> ''{}'')::boolean, false) and false'")" 7
 mutera 'vyn med 7 dygn' "$(vyers "'generate_series(0, 13)'" "'generate_series(0, 6)'")" 7

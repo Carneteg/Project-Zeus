@@ -43,8 +43,9 @@
 --     (zeus_fordelare_modellfel_364: fordelare.modellfel, utan spärrar) läggs den fallerade familjen till de inblandade
 --     och 279/353:s zeus_utredning_valj_modell väljer (anropas bara; 363 äger den). Ger valet en annan familj skrivs
 --     låset om (zeus_utredning.leverantor/modell, uteslutna), låset per uppdrag sparas i zeus_familjebyte_364 och
---     uppdraget får ett nytt försök om en minut, också om 042 lade det i felkön. Finns ingen annan familj, eller
---     fallerar uppdraget igen efter bytet, ligger det i felkön och ett ärende öppnas hos claude (signatur
+--     uppdraget får ett nytt försök om en minut, också om 042 lade det i felkön. Finns ingen annan familj och har 042 lagt
+--     uppdraget för omförsök (tillfälligt fel, status pending), avgör 042 (N-M2). Finns ingen annan familj och ligger
+--     uppdraget i felkön, eller fallerar det igen efter bytet, ligger det i felkön och ett ärende öppnas hos claude (signatur
 --     fordelare364:familj:<uppdrag>). Efter bytet räknas bara status failed eller ett nytt modellfel som det andra
 --     misslyckandet; en omstart eller annan återköning avgör 042 som förut. Byggordrar har redan familjebyte genom
 --     199/203 och 339 och omfattas inte.
@@ -53,9 +54,12 @@
 --     fordelare364:ko:<uppdrag>) med orsaken från zeus_moln_hinder (byggorder: zeus_moln_bygghinder), eller köläget.
 --     Ansvarig claude, alltid: ett köärende startar ingen betald utredning (261/269 utreder ärenden hos zeus). Samma
 --     mönster som 341: zeus_arende_oppna är idempotent på källa och signatur (ett öppet ärende räknas upp), högst
---     fordelare.max_nya_per_svep nya per svep, och ärendet blir löst när uppdraget inte längre ligger i kö. Har ett
---     ärende för uppdraget stängts medan uppdraget låg kvar i kö öppnas inget nytt (356:s mönster); kommer uppdraget i kö
---     på nytt (042:s nasta_forsok_at efter stängningen) får det ett nytt.
+--     fordelare.max_nya_per_svep nya per svep, och ärendet blir löst när uppdraget inte längre ligger i kö. Har en
+--     människa eller en utredning stängt ett ärende för uppdraget medan uppdraget låg kvar i kö öppnas inget nytt (356:s
+--     mönster). 364:s egna stängningar räknas inte: ett uppdrag som togs (ärendet löst av 364) och kom i kö igen genom en
+--     omstart eller ägarens "kör igen" (042:281) får ett nytt ärende fordelare.ko_max_min efter stängningen (N-M1).
+--     Bortre gräns: ett uppdrag i kö över 24 timmar får alltid ett öppet ärende, oavsett tidigare stängningar, högst ett
+--     nytt per dygn.
 --     Projekt- och familjeärenden stängs (lost) när orsaken försvinner (309:s mönster, zeus_fordelare_stang_364): en
 --     exekverare finns eller projektet är inte aktivt, respektive uppdraget har lämnat felkön.
 -- (e) Vyn zeus_sjalvstandighet_dygn (security_invoker, bara authenticated läser; RLS släpper bara ägaren): de senaste
@@ -119,7 +123,22 @@ begin
         ('zeus-projekt-dispatch', '15 7 * * *', 'select zeus_projekt_dispatch()', true),
         ('zeus-projekt-komponenter', '15 12 * * 3', 'select zeus_projekt_komponent_dispatch()', false)) j(namn, tid, kommando, kravs) loop
       execute 'select count(*) from cron.job where jobname = $1' into v using r.namn;
-      continue when v = '0' and not r.kravs;
+      -- pg_cron:s RLS på cron.job visar bara rollens egna jobb för en roll utan BYPASSRLS (superuser, BYPASSRLS eller
+      -- tabellens ägare utan FORCE ser alla). Ser rollen alla jobb är "finns 0 gånger" säkert; annars kan jobbet ägas av en
+      -- annan roll och vara dolt.
+      if v = '0' then
+        if (select r2.rolsuper or r2.rolbypassrls or (c.relowner = r2.oid and not c.relforcerowsecurity) or not c.relrowsecurity
+              from pg_roles r2, pg_class c where r2.rolname = current_user and c.oid = 'cron.job'::regclass) then
+          continue when not r.kravs;
+          raise exception 'zeus_spärr: 364: cron-jobbet % finns 0 gånger (rollen % ser alla jobb i cron.job); ingenting ändrat', r.namn, current_user;
+        elsif r.kravs then
+          raise exception 'zeus_spärr: 364: cron-jobbet % finns 0 gånger för rollen %: rollen har inte BYPASSRLS, så pg_cron:s RLS döljer jobb som en annan roll äger; jobbet kan finnas och ägas av en annan roll. Läs select jobid, jobname, username, active from cron.job som en roll som ser alla jobb; ingenting ändrat', r.namn, current_user;
+        else
+          -- Komponentjobbet får saknas, men här går det inte att avgöra om det saknas eller ägs av en annan roll.
+          raise warning '364: cron-jobbet % syns inte för rollen % (ingen BYPASSRLS, pg_cron:s RLS): det saknas eller ägs av en annan roll och ändras inte; kontrollera cron.job före drift', r.namn, current_user;
+          continue;
+        end if;
+      end if;
       if v <> '1' then
         raise exception 'zeus_spärr: 364: cron-jobbet % finns % gånger; ingenting ändrat', r.namn, v;
       end if;
@@ -162,11 +181,11 @@ begin
       ('public.zeus_fordelare_avbrytbart_364(uuid)', 'f2185be5fc6c29d55fd93f9aee6d4ad8'),
       ('public.zeus_fordelare_projekt_364()', '3170ca213845fe1a7b2dcdf304e049ae'),
       ('public.zeus_fordelare_planera_364()', '2ff878f94cb1bd5dca3f9165c5cfd6b3'),
-      ('public.zeus_fordelare_ko_364()', 'a7599d5495545a52017ae4019c8ea207'),
+      ('public.zeus_fordelare_ko_364()', '14d32b16b9ea9c1ca067b53c9cbc262c'),
       ('public.zeus_fordelare_stang_364()', '41a334df1fbbd90961f2eed52e072969'),
       ('public.zeus_fordelare_svep_364()', '0410e5fa8a3bab7fd4d9959b1e545f42'),
-      ('public.zeus_uppdrag_familj_364()', '92043221e3274b934967f8fcdcae3638'),
-      ('public.zeus_selftest_arbetsfordelare_364()', 'bcaa0350912870ddc80c918b2c6962d8')) x(fn, efter) loop
+      ('public.zeus_uppdrag_familj_364()', '648a365d94315909222862d5f28f1888'),
+      ('public.zeus_selftest_arbetsfordelare_364()', '647af86525ad8371d2fb2d9ebb0a5602')) x(fn, efter) loop
     if to_regprocedure(r.fn) is not null and md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.efter then
       raise exception 'zeus_spärr: 364: okänd källa för %; ingenting ändrat', r.fn;
     end if;
@@ -381,22 +400,40 @@ declare
   uppd int := 0;
   losta int := 0;
   vantar int := 0;
+  -- 364:s egna stängningar (löst när uppdraget togs, och återställningens): de undertrycker aldrig ett nytt ärende.
+  v_auto constant text := 'Uppdraget togs, avslutades eller ligger inte längre i kö (364).';
+  v_ater constant text := 'Arbetsfördelaren (364) återställdes; köärendet följs inte längre.';
 begin
-  for t in select x.id, x.goal, x.projekt_id, x.created_at, x.nasta_forsok_at, w.slug,
+  for t in select x.id, x.goal, x.projekt_id, x.created_at, x.nasta_forsok_at, w.slug, s.sedan,
                   exists (select 1 from zeus_byggorder o where o.task_id = x.id) as bygge
              from agent_tasks x join zeus_workspaces w on w.id = x.workspace_id
+             -- I kö sedan: 042:s nasta_forsok_at eller skapandet, men tidigast när 364 senast stängde ärendet själv (uppdraget
+             -- togs och kom i kö igen genom en omstart eller ägarens "kör igen", som inte alltid flyttar nasta_forsok_at).
+             cross join lateral (select greatest(coalesce(x.nasta_forsok_at, x.created_at),
+                                                 (select max(z.stangd_at) from zeus_arende z
+                                                   where z.kalla = 'fordelare' and z.signatur = 'fordelare364:ko:' || x.id
+                                                     and z.status = 'lost' and z.utfall = v_auto)) as sedan) s
             where x.status = 'pending' and x.claimed_by is null and not coalesce(x.i_felko, false)
-              and coalesce(x.nasta_forsok_at, x.created_at) < now() - make_interval(mins => v_min)
+              and s.sedan < now() - make_interval(mins => v_min)
               and not (x.vantar_pa is not null and zeus_uppdrag_vantar(x.id))
               and not (x.rad_roll is not distinct from 'domare' and zeus_rad_domaren_vantar(x.rad_id))
               and not (x.rad_roll is not distinct from 'board' and zeus_rad_board_vantar(x.rad_id))
               and not (x.projekt_id is not null and zeus_projekt_pausar(x.projekt_id))
               and not exists (select 1 from zeus_moln_korningar m where m.task_id = x.id and m.status in ('begard', 'startad'))
-              -- Inget nytt ärende för samma uppdrag när ett ärende med samma signatur redan har stängts medan uppdraget låg
-              -- kvar i kö (stängt efter att uppdraget kom i kö), som 356 ("inte igen för samma nekade uppdrag"). Kommer
-              -- uppdraget i kö på nytt (042:s omförsök sätter nasta_forsok_at) får det ett nytt ärende.
-              and not exists (select 1 from zeus_arende z where z.kalla = 'fordelare' and z.signatur = 'fordelare364:ko:' || x.id
-                                and z.status in ('lost', 'stangd') and z.stangd_at >= coalesce(x.nasta_forsok_at, x.created_at))
+              and (
+                -- Ett öppet ärende räknas alltid upp.
+                exists (select 1 from zeus_arende z where z.kalla = 'fordelare' and z.signatur = 'fordelare364:ko:' || x.id
+                          and z.status in ('oppen', 'pagar'))
+                -- Inget nytt ärende när en människa eller en utredning har stängt ett ärende med samma signatur medan
+                -- uppdraget låg kvar i kö, som 356 ("inte igen för samma nekade uppdrag"). 364:s egna stängningar räknas inte.
+                or not exists (select 1 from zeus_arende z where z.kalla = 'fordelare' and z.signatur = 'fordelare364:ko:' || x.id
+                                 and z.status in ('lost', 'stangd') and coalesce(z.utfall, '') not in (v_auto, v_ater)
+                                 and z.stangd_at >= s.sedan)
+                -- Bortre gräns: i kö över 24 timmar ger alltid ett öppet ärende, oavsett tidigare stängningar, högst ett nytt
+                -- per dygn (inget avslutat ärende med samma signatur skapat de senaste 24 timmarna).
+                or (coalesce(x.nasta_forsok_at, x.created_at) < now() - interval '24 hours'
+                    and not exists (select 1 from zeus_arende z where z.kalla = 'fordelare' and z.signatur = 'fordelare364:ko:' || x.id
+                                      and z.status in ('lost', 'stangd') and z.skapad_at > now() - interval '24 hours')))
             order by coalesce(x.nasta_forsok_at, x.created_at) loop
     v_ny := not exists (select 1 from zeus_arende z where z.kalla = 'fordelare' and z.signatur = 'fordelare364:ko:' || t.id
                                                      and z.status in ('oppen', 'pagar'));
@@ -429,7 +466,8 @@ begin
                             || to_char(coalesce(t.nasta_forsok_at, t.created_at) at time zone 'Europe/Stockholm', 'YYYY-MM-DD HH24:MI')
                             || ' (svensk tid) utan att någon har tagit det.' || chr(10) || 'Orsak: ' || v_orsak || chr(10)
                             || 'Regeln: fordelare.ko_max_min = ' || v_min || ' minuter (364). Ärendet blir löst när uppdraget tas eller avslutas. '
-                            || 'Stängs det medan uppdraget ligger kvar i kö öppnas inget nytt för samma uppdrag.', 4000),
+                            || 'Stängs det medan uppdraget ligger kvar i kö öppnas inget nytt för samma uppdrag, utom när uppdraget har legat i kö '
+                            || 'över 24 timmar: då öppnas ett nytt, högst ett per dygn. Kommer uppdraget i kö igen efter att det tagits får det ett nytt.', 4000),
         'nasta_atgard', left('Undanröj orsaken (' || v_orsak || ') eller avbryt uppdraget.', 1000),
         'underlag', jsonb_build_object('task', t.id, 'arbetsyta', t.slug, 'orsak', v_orsak, 'sedan', coalesce(t.nasta_forsok_at, t.created_at),
                                        'vakt', 364)));
@@ -444,7 +482,7 @@ begin
             where z.kalla = 'fordelare' and z.signatur like 'fordelare364:ko:%' and z.status in ('oppen', 'pagar')
               and not exists (select 1 from agent_tasks x where x.id = z.task_id and x.status = 'pending' and x.claimed_by is null
                                 and not coalesce(x.i_felko, false)) loop
-    perform zeus_arende_uppdatera(a.id, 'lost', 'Uppdraget togs, avslutades eller ligger inte längre i kö (364).');
+    perform zeus_arende_uppdatera(a.id, 'lost', v_auto);
     losta := losta + 1;
   end loop;
   return jsonb_build_object('nya', nya, 'uppdaterade', uppd, 'losta', losta, 'vantar', vantar);
@@ -583,6 +621,13 @@ begin
                 jsonb_build_object('utredning', u.id, 'fran', u.leverantor || '/' || u.modell,
                                    'till', (v_val ->> 'leverantor') || '/' || (v_val ->> 'modell'), 'fel', v_fel, 'forsok', new.forsok));
         v_atgard := 'byte';
+      elsif new.status = 'pending' then
+        -- Ingen annan familj, men 042 har redan lagt uppdraget för omförsök (tillfälligt fel): 042 avgör. Faller det till
+        -- slut i felkön prövas bytet igen, och blir det ändå ingen annan familj blir det ett ärende.
+        insert into agent_events (task_id, worker_id, event_type, data)
+        values (new.id, old.claimed_by, 'fordelare364_ingen_familj',
+                jsonb_build_object('utredning', u.id, 'familj', u.leverantor || '/' || u.modell, 'fel', v_fel, 'forsok', new.forsok,
+                                   'beslut', '042: omförsök'));
       else
         v_orsak := 'Utredningens modell ' || u.leverantor || '/' || u.modell || ' fallerade på modellen, och ingen annan modellfamilj kan anropas (zeus_utredning_valj_modell gav '
                    || coalesce(v_val ->> 'leverantor', 'ingen') || ').';
@@ -831,8 +876,8 @@ declare
     '2. (a) ett [PROJEKT]-uppdrag från dispatchen (inte ägarens) som ingen exekverare kan ta avbryts efter fordelare.ko_max_min och blir ett ärende hos zeus, ett per projekt; ett nytt uppdrag eller en arbetare med förmågan projekt ändrar det inte (en utan förmågan räknas inte), och ärendet stängs när exekveraren finns',
     '3. (a) dispatchen 07:15 (cron-jobbets kommando) skapar inget [PROJEKT]-uppdrag utan exekverare, men gör det med en; ägarens uppdrag från godkännandet avbryts aldrig',
     '4. (b) planeringen anropas högst en gång per ledig byggplats, med planeringens egna spärrar',
-    '5. (c) ett modellfel i en utredning byter familj en gång (eller blir ett ärende när ingen annan familj finns); efter bytet lämnas en omstart åt 042, och det andra misslyckandet (failed) blir ett ärende hos claude som stängs när uppdraget lämnar felkön; andra fel lämnas åt 042',
-    '6. (d) ett uppdrag i kö längre än fordelare.ko_max_min blir ett ärende hos claude (också i ett projekt) med orsaken från zeus_moln_hinder, en gång; stängt medan uppdraget ligger kvar i kö öppnas inget nytt, och ärendet blir löst när uppdraget inte längre ligger i kö',
+    '5. (c) ett modellfel i en utredning byter familj en gång (utan annan familj lämnas 042:s omförsök vid ett tillfälligt fel åt 042, och i felkön blir det ett ärende); efter bytet lämnas en omstart åt 042, och det andra misslyckandet (failed) blir ett ärende hos claude som stängs när uppdraget lämnar felkön; andra fel lämnas åt 042',
+    '6. (d) ett uppdrag i kö längre än fordelare.ko_max_min blir ett ärende hos claude (också i ett projekt) med orsaken från zeus_moln_hinder, en gång; stängt medan uppdraget ligger kvar i kö öppnas inget nytt, och ärendet blir löst när uppdraget inte längre ligger i kö; ett uppdrag som togs och kom i kö igen får ett nytt efter fordelare.ko_max_min, och över 24 timmar i kö får det alltid ett, högst ett per dygn',
     '7. (e) vyn har 14 dygn i svensk tid med dagens uppdrag och 364:s avbrutna, räknar inte ärenden som Zeus beslut och läser varje tabell en gång; svepet loggar, respekterar nödstoppet och avstängningen',
     '8. inget blir kvar: inga fixturer, ärenden eller loggrader, och inställningarna är oförändrade'];
   m text[] := array[null, null, null, null, null, null, null, null];
@@ -868,6 +913,7 @@ declare
   v_plan text;
   rel text;
   tid_agare uuid;
+  t3 uuid;
 begin
   if to_regclass('cron.job') is not null then
     execute $q$select string_agg(command, ' | ') from cron.job where jobname = 'zeus-projekt-dispatch'$q$ into v_cmd;
@@ -1107,6 +1153,23 @@ begin
             or (select count(*) from zeus_familjebyte_364 where task_id = tid and fran_familj = 'sjalvtest364a') <> 1 then
         m[5] := 'låset bytte inte till en annan familj';
       end if;
+    elsif zeus_tillfalligt_fel('modell-a: HTTP 529 overloaded_error') and coalesce((zeus_installning('exekverare.omforsok') #>> '{}')::int, 0) >= 1 then
+      -- N-M2: ingen annan familj och ett tillfälligt fel som 042 har lagt för omförsök (status pending): 042 avgör. (Förväntan
+      -- från 042:s egna regler och inställningar.)
+      if (select status || '/' || coalesce(i_felko, false)::text from agent_tasks where id = tid) <> 'pending/false'
+         or exists (select 1 from zeus_arende a where a.kalla = 'fordelare' and a.signatur = 'fordelare364:familj:' || tid)
+         or exists (select 1 from zeus_familjebyte_364 where task_id = tid) then
+        m[5] := 'utan annan familj tog 364 över 042:s omförsök vid ett tillfälligt fel';
+      elsif not zeus_tillfalligt_fel('modell-a: model_invalid') then
+        -- Ett modellfel som 042 inte kör igen (felkön): utan annan familj blir det ett ärende hos claude.
+        update agent_tasks set status = 'running', claimed_by = wid, claimed_at = now(), started_at = now() where id = tid;
+        update agent_tasks set status = 'failed', error = 'modell-a: model_invalid' where id = tid;
+        if (select status || '/' || coalesce(i_felko, false)::text from agent_tasks where id = tid) <> 'failed/true'
+           or not exists (select 1 from zeus_arende a where a.kalla = 'fordelare' and a.signatur = 'fordelare364:familj:' || tid
+                            and a.ansvarig = 'claude' and a.beskrivning like '%ingen annan modellfamilj%') then
+          m[5] := 'utan annan familj blev uppdraget i felkön inte ett ärende hos claude';
+        end if;
+      end if;
     else
       if (select status || '/' || coalesce(i_felko, false)::text from agent_tasks where id = tid) <> 'failed/true'
          or not exists (select 1 from zeus_arende a where a.kalla = 'fordelare' and a.signatur = 'fordelare364:familj:' || tid
@@ -1232,6 +1295,47 @@ begin
         m[6] := 'ärendet blev inte löst när uppdraget lämnade kön';
       end if;
     end if;
+    -- N-M1: kö -> ärende -> taget -> löst av 364 -> i kö igen (omstart; 042 behåller nasta_forsok_at) -> ett nytt ärende
+    -- fordelare.ko_max_min efter 364:s stängning, inte förr.
+    if m[6] is null then
+      insert into agent_workers (name, enabled) values ('sjalvtest-364-ko', false) returning id into wid;
+      insert into agent_tasks (goal, workspace_id, created_at) values ('[TEXTLÄGE] Självtest 364 kö igen', ws_zeus, gammal) returning id into t3;
+      r := zeus_fordelare_ko_364();
+      update agent_tasks set status = 'claimed', claimed_by = wid, claimed_at = now() where id = t3;
+      r := zeus_fordelare_ko_364();
+      update agent_tasks set status = 'pending', claimed_by = null, claimed_at = null, error = '[avbrutet av omstart]' where id = t3;
+      r := zeus_fordelare_ko_364();
+      if (select string_agg(a.status, ',' order by a.skapad_at, a.status) from zeus_arende a
+           where a.kalla = 'fordelare' and a.signatur = 'fordelare364:ko:' || t3) is distinct from 'lost' then
+        m[6] := 'kedjan före fordelare.ko_max_min: ' || coalesce((select string_agg(a.status, ',') from zeus_arende a
+                                                                where a.kalla = 'fordelare' and a.signatur = 'fordelare364:ko:' || t3), 'inget ärende');
+      end if;
+    end if;
+    if m[6] is null then
+      update zeus_arende a set stangd_at = now() - make_interval(mins => coalesce((zeus_installning('fordelare.ko_max_min') #>> '{}')::int, 30) + 1)
+       where a.kalla = 'fordelare' and a.signatur = 'fordelare364:ko:' || t3;
+      r := zeus_fordelare_ko_364();
+      if (select count(*) from zeus_arende a where a.kalla = 'fordelare' and a.signatur = 'fordelare364:ko:' || t3 and a.status = 'oppen') <> 1 then
+        m[6] := 'ett uppdrag som togs och kom i kö igen fick inget nytt ärende efter fordelare.ko_max_min (364:s egen stängning undertryckte det)';
+      end if;
+    end if;
+    -- Bortre gräns: i kö över 24 timmar ger alltid ett öppet ärende, också när en människa har stängt det, högst ett per dygn.
+    if m[6] is null then
+      perform zeus_arende_uppdatera((select a.id from zeus_arende a where a.kalla = 'fordelare' and a.signatur = 'fordelare364:ko:' || t3
+                                       and a.status = 'oppen'), 'stangd', 'Självtest 364: stängt av ägaren.');
+      r := zeus_fordelare_ko_364();
+      if exists (select 1 from zeus_arende a where a.kalla = 'fordelare' and a.signatur = 'fordelare364:ko:' || t3 and a.status = 'oppen') then
+        m[6] := 'ett ärende som stängts i dag öppnades igen samma dygn';
+      else
+        update zeus_arende a set skapad_at = now() - interval '25 hours'
+         where a.kalla = 'fordelare' and a.signatur = 'fordelare364:ko:' || t3;
+        r := zeus_fordelare_ko_364();
+        if (select count(*) from zeus_arende a where a.kalla = 'fordelare' and a.signatur = 'fordelare364:ko:' || t3 and a.status = 'oppen'
+              and a.ansvarig = 'claude') <> 1 then
+          m[6] := 'ett uppdrag i kö över 24 timmar fick inget öppet ärende efter en stängning för mer än ett dygn sedan';
+        end if;
+      end if;
+    end if;
     -- Ett projektuppdrag i kö får också ett ärende hos claude (inget hos zeus, som skulle starta en betald utredning).
     if m[6] is null then
       insert into board_projects (name, thesis, status) values ('Självtest 364 kö', 'Fixtur för självtest 364. Rullas tillbaka.', 'aktiv')
@@ -1341,11 +1445,11 @@ begin
       ('public.zeus_fordelare_avbrytbart_364(uuid)', 'f2185be5fc6c29d55fd93f9aee6d4ad8', true, 's'),
       ('public.zeus_fordelare_projekt_364()', '3170ca213845fe1a7b2dcdf304e049ae', true, 'v'),
       ('public.zeus_fordelare_planera_364()', '2ff878f94cb1bd5dca3f9165c5cfd6b3', true, 'v'),
-      ('public.zeus_fordelare_ko_364()', 'a7599d5495545a52017ae4019c8ea207', true, 'v'),
+      ('public.zeus_fordelare_ko_364()', '14d32b16b9ea9c1ca067b53c9cbc262c', true, 'v'),
       ('public.zeus_fordelare_stang_364()', '41a334df1fbbd90961f2eed52e072969', true, 'v'),
       ('public.zeus_fordelare_svep_364()', '0410e5fa8a3bab7fd4d9959b1e545f42', true, 'v'),
-      ('public.zeus_uppdrag_familj_364()', '92043221e3274b934967f8fcdcae3638', true, 'v'),
-      ('public.zeus_selftest_arbetsfordelare_364()', 'bcaa0350912870ddc80c918b2c6962d8', false, 'v')) x(fn, efter, secdef, vol) loop
+      ('public.zeus_uppdrag_familj_364()', '648a365d94315909222862d5f28f1888', true, 'v'),
+      ('public.zeus_selftest_arbetsfordelare_364()', '647af86525ad8371d2fb2d9ebb0a5602', false, 'v')) x(fn, efter, secdef, vol) loop
     if not exists (select 1 from pg_proc p where p.oid = to_regprocedure(r.fn)
                      and md5(pg_get_functiondef(p.oid)) = r.efter
                      and pg_get_userbyid(p.proowner) = 'postgres' and p.proacl::text = '{postgres=X/postgres}'

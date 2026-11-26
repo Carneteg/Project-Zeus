@@ -68,6 +68,10 @@ class Migration364(unittest.TestCase):
         self.assertIn("cron-jobbet % har inte sitt schema och kommando (081/097); ingenting ändrat", kalla)
         self.assertIn("cron-jobbet % är avstängt eller ägs av en annan roll än %; ingenting ändrat", kalla)
         self.assertIn("cron-jobbet % finns % gånger; ingenting ändrat", kalla)
+        # N-L1: 0 gånger förklaras (RLS på cron.job döljer andra rollers jobb för en roll utan BYPASSRLS).
+        self.assertIn("r2.rolsuper or r2.rolbypassrls", kalla)
+        self.assertIn("pg_cron:s RLS döljer jobb som en annan roll äger", kalla)
+        self.assertIn("raise warning '364: cron-jobbet % syns inte för rollen %", kalla)
         self.assertIn("and active and username = current_user", kalla)
         self.assertIn("en annan trigger heter zeus_uppdrag_zz_familj_364", kalla)
         for namn in NYA:
@@ -144,6 +148,11 @@ class Migration364(unittest.TestCase):
         self.assertIn("if v_byten = 0 and not zeus_fordelare_modellfel_364(new.error) then", f)
         # M1: efter bytet är bara failed eller ett modellfel det andra misslyckandet.
         self.assertIn("if v_byten > 0 and new.status is distinct from 'failed' and not zeus_fordelare_modellfel_364(new.error) then", f)
+        # N-M2: ingen annan familj och 042 har lagt uppdraget för omförsök: 042 avgör (ingen felkö, inget ärende).
+        i = f.index("elsif new.status = 'pending' then")
+        self.assertLess(f.index("v_atgard := 'byte';"), i)
+        self.assertLess(i, f.index("v_atgard := 'felko';"))
+        self.assertNotIn("v_atgard", f[i:f.index("else", i + 30)])
         self.assertIn("'signatur', 'fordelare364:familj:' || new.id", f)
         self.assertIn("'ansvarig', 'claude'", f)
         self.assertIn("insert into zeus_familjebyte_364", f)
@@ -158,9 +167,19 @@ class Migration364(unittest.TestCase):
         f = funktion("zeus_fordelare_ko_364")
         for s in ("zeus_moln_hinder()", "zeus_moln_bygghinder()", "'fordelare364:ko:' || t.id", "fordelare.max_nya_per_svep",
                   "zeus_arende_uppdatera(a.id, 'lost'", "'ansvarig', 'claude', 'signatur', 'fordelare364:ko:' || t.id",
-                  # B1: inte igen för samma uppdrag när ärendet stängts medan uppdraget låg kvar i kö.
-                  "z.status in ('lost', 'stangd') and z.stangd_at >= coalesce(x.nasta_forsok_at, x.created_at)"):
+                  # B1: inte igen för samma uppdrag när en människa eller utredning stängt ärendet medan uppdraget låg kvar i kö.
+                  "and z.status in ('lost', 'stangd') and coalesce(z.utfall, '') not in (v_auto, v_ater)",
+                  "and z.stangd_at >= s.sedan)",
+                  # N-M1: 364:s egen stängning (uppdraget togs) räknas inte, och i kö igen räknas från den stängningen.
+                  "and z.status = 'lost' and z.utfall = v_auto)) as sedan",
+                  "perform zeus_arende_uppdatera(a.id, 'lost', v_auto);",
+                  # N-M1: bortre gräns, över 24 timmar i kö, högst ett nytt per dygn.
+                  "or (coalesce(x.nasta_forsok_at, x.created_at) < now() - interval '24 hours'",
+                  "and z.skapad_at > now() - interval '24 hours'"):
             self.assertIn(s, f)
+        # Återställningens stängning är samma text som v_ater.
+        self.assertIn("'Arbetsfördelaren (364) återställdes; köärendet följs inte längre.'", f)
+        self.assertIn("'Arbetsfördelaren (364) återställdes; köärendet följs inte längre.'", ATER)
         self.assertNotIn("'ansvarig', 'zeus'", f)
         st = funktion("zeus_fordelare_stang_364")
         for s in ("z.status = 'oppen'", "'fordelare364:projekt:%'", "'fordelare364:familj:%'", "bunt = 'utredning269:' || a.id"):
@@ -226,13 +245,16 @@ class Migration364(unittest.TestCase):
         self.assertIn("ip.bas_ordning('.', 364)", PROV)
 
     def test_dbprovet(self):
-        self.assertGreaterEqual(len(re.findall(r"^stopp ", PROV, re.M)), 10)
-        self.assertGreaterEqual(len(re.findall(r"^mutera ", PROV, re.M)), 26)
+        self.assertGreaterEqual(len(re.findall(r"^stopp ", PROV, re.M)), 12)
+        self.assertGreaterEqual(len(re.findall(r"^mutera ", PROV, re.M)), 31)
         for t in ('test "$t" = " 8/8 8/8"', "r.funktion = 'zeus_selftest_arbetsfordelare_364'", "'pending|false|stubfamilj/stub-1|anthropic|1'",
                   "'failed|true|claude/oppen'", "test \"$a\" = 'zeus|arbete|oppen|1'", "fel 'fyllningen svepte igen inom tio minuter'",
                   "fel 'dispatchen skapade ett [PROJEKT]-uppdrag utan exekverare'", 'diff "$TMP/fore.sql" "$TMP/efter.sql"',
                   "unique (jobname, username)", "finns 2 gånger efter ändringen", "'agare|pending|pending|cancelled'",
-                  "'tva|1|stangd|3'", "'pending|false|0'", "zeus_sjalvstandighet_gammal_364", "n * 4 < g"):
+                  "'tva|1|stangd|3'", "'pending|false|0'", "zeus_sjalvstandighet_gammal_364", "n * 4 < g",
+                  # N-M1, N-M2, N-L2
+                  "'tva|pending|null|lost'", "'tre|claude/lost,claude/oppen'", "'ett|pending|false|0|0'", "'ett|failed|true|1|0'",
+                  "'agare|pending|cancelled|cancelled'", "finns 0 gånger (rollen postgres ser alla jobb i cron.job)"):
             self.assertIn(t, PROV)
 
     def test_klienten(self):

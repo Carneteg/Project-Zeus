@@ -30,11 +30,11 @@ begin
       ('public.zeus_fordelare_avbrytbart_364(uuid)', 'f2185be5fc6c29d55fd93f9aee6d4ad8', 'f2185be5fc6c29d55fd93f9aee6d4ad8'),
       ('public.zeus_fordelare_projekt_364()', '3170ca213845fe1a7b2dcdf304e049ae', '3170ca213845fe1a7b2dcdf304e049ae'),
       ('public.zeus_fordelare_planera_364()', '2ff878f94cb1bd5dca3f9165c5cfd6b3', '2ff878f94cb1bd5dca3f9165c5cfd6b3'),
-      ('public.zeus_fordelare_ko_364()', 'a7599d5495545a52017ae4019c8ea207', 'a7599d5495545a52017ae4019c8ea207'),
+      ('public.zeus_fordelare_ko_364()', '14d32b16b9ea9c1ca067b53c9cbc262c', '14d32b16b9ea9c1ca067b53c9cbc262c'),
       ('public.zeus_fordelare_stang_364()', '41a334df1fbbd90961f2eed52e072969', '41a334df1fbbd90961f2eed52e072969'),
       ('public.zeus_fordelare_svep_364()', '0410e5fa8a3bab7fd4d9959b1e545f42', '0410e5fa8a3bab7fd4d9959b1e545f42'),
-      ('public.zeus_uppdrag_familj_364()', '92043221e3274b934967f8fcdcae3638', '92043221e3274b934967f8fcdcae3638'),
-      ('public.zeus_selftest_arbetsfordelare_364()', 'bcaa0350912870ddc80c918b2c6962d8', 'bcaa0350912870ddc80c918b2c6962d8')) x(fn, fore, efter) loop
+      ('public.zeus_uppdrag_familj_364()', '648a365d94315909222862d5f28f1888', '648a365d94315909222862d5f28f1888'),
+      ('public.zeus_selftest_arbetsfordelare_364()', '647af86525ad8371d2fb2d9ebb0a5602', '647af86525ad8371d2fb2d9ebb0a5602')) x(fn, fore, efter) loop
     if to_regprocedure(r.fn) is null then
       if r.fn = 'public.zeus_parallelbygge_fyll()' then
         raise exception 'återställning 364: % saknas. Ingenting ändrat.', r.fn;
