@@ -217,11 +217,27 @@
       "status": "reserverad"
     },
     {
+      "nummer": 356,
+      "agare": "claude",
+      "gren": "claude/plan-omforsok-356",
+      "pr": 1049,
+      "syfte": "Projektmotorn steg 1 (Tobias 2026-11-24: \"zeus måste ta kommandot här\", \"Ja motor\"): ett planeringsuppdrag vars förslag nekas efter ett modellsvar blir failed med orsaken, räknas inte mot dygnsspärren och får ett nytt försök i timplaneringen bara med en annan modellfamilj som har ett godtaget planförslag (högst 3 per dygn); annars ett ärende hos claude, aldrig tystnad. Ersätter zeus_nasta_plan_hinder (343), zeus_nasta_plan_lagg och zeus_byggplan_planera (230) och källvakten i 343:s självtest. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "oppen"
+    },
+    {
       "nummer": 357,
       "agare": "claude",
       "gren": "claude/fasgrind-agaren-357",
       "pr": null,
       "syfte": "Ägarbeslut Tobias 2026-11-24 (AGARBESLUT): fasgrinden utan standardkraven efterfragebevis (steg 2) och milstolpe_satt (steg 1); ägaren avgör, inte Zeus. Tar bort standardraderna i zeus_fasgrind, ersätter vyerna zeus_fasgrind_status och zeus_cell_styrning och två självtester (195, 262) och lägger zeus_selftest_fasgrind_357. Tabellerna för bevis, initiativ och milstolpar och funktionen för att lägga in bevis finns kvar som frivilliga. Kräver drift-ja. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "reserverad"
+    },
+    {
+      "nummer": 358,
+      "agare": "claude",
+      "gren": "claude/drift-dygn-billig",
+      "pr": null,
+      "syfte": "CPU 96 % i drift 2026-11-25: zeus_drift_dygn (218) billig, utan att kolumner eller rader ändras. Dagarna ur en generate_series med konstanta argument (60 rader i planen i stället för 1000), zeus_vaxel_log läst en gång från fönstrets första månadsstart (budgeten som löpande summa per arbetsyta och månad i stället för en summering av arbetsytans hela historik per dag och arbetsyta), självtester, felkö och puls bara från fönstrets första dag. Fönstret är kvar 60 dagar (zeus_dygn_i_rad och zeus_leveransrapport räknar i hela vyn). Lägger zeus_selftest_drift_dygn_358. Kräver drift-ja. Delad fil: supabase/migrations/STATUS.json.",
       "status": "reserverad"
     },
     {
@@ -1135,6 +1151,16 @@
       "pr": 1041
     },
     {
+      "id": "vantar-pa-dig-20261125",
+      "vad": "Fliken Väntar på dig i Kommandobryggan v3 (Tobias 2026-11-25: \"Ja väntar fliken\"): antal överst och en rad per sak med vad, sedan när, vad Tobias gör och länk, ur beslutskön, projektens läge (308/313), drift-ja (zeus_pagar_nu), arbetsläget och ägarens ärenden; byggplaner i förslag utan fråga visas som kommer. Bara läsning, inga nya skrivvägar, ingen migration, ingen token i sidan. PR:er på C-listan utanför arbetsläget visas som källa saknas.",
+      "kedjesteg": "R6 (det som kräver Tobias samlat på ett ställe)",
+      "byggare": "claude",
+      "granskare": "egen underagent (samma leverantör)",
+      "lage": "Byggd lokalt på grenen, ingen PR än. Skrivområde: nya sites-admin/v3/src/js/41c-vantar.js, sites-admin/v3/src/css/08-vantar.css och sites-admin/test-v3-vantar.cjs; registrering i sites-admin/v3/src/js/10-rutter.js (rutten och primärmenyn), sites-admin/v3/src/layout.html (stilen), sites-admin/v3/PARITET.json (raden global.vantar-pa-dig) och den byggda sites-admin/v3/index.html; proven sites-admin/test-v3-nav.cjs, sites-admin/test-v3-designskal.cjs, sites-admin/test-v3-beslut-larm.cjs (kör test-v3-vantar.cjs) och tests/test_forenklad_brygga.py; docs/zeus/AGARBESLUT.md och den här filen; kontraktet contracts/sites-access.json (tabellerna zeus_byggplaner och zeus_pagar_nu, som v3 redan läste) med kontrollsumman i den delade tests/test_contracts.py. Läser också zeus_projektens_lage (redan kontrakterad). Överlappar #1046 (Cursor) i 10-rutter.js, test-v3-nav.cjs och test-v3-designskal.cjs med små, skilda ändringar. C-lista (sites-admin/): Tobias mergar.",
+      "gren": "claude/vantar-pa-dig",
+      "pr": null
+    },
+    {
       "id": "byggplan-jsonblock-20261123",
       "vad": "Zeus egen byggplan nekas med 'svaret saknar ett JSON-block med planen' (agent_events byggplan_forslag_nekat 19/11). Enligt R3: tolka planen robust (kodstaket med eller utan språk, ren JSON), ge modellen exakt format i prompten och neka bara när innehållet är fel. Prov med de nekade svaren. Klart när ett nytt byggplanförslag sparas.",
       "kedjesteg": "K2/K4",
@@ -1528,9 +1554,9 @@
       "klart": "Dokumentet listar behörigheter, gränser och ett prov som visar att arbetaren inte når nycklar; kommentar på #891 länkar dokumentet.",
       "beroenden": "Inga. Kan börjas när kön ovan är tom.",
       "kraver_tobias": "Ja för aktivering (konto och nycklar). Planen kräver inget ja.",
-      "lage": "Köad 2026-11-25 av Claude på Tobias påpekande samma dag (se AGARBESLUT 2026-11-25 och docs/zeus/KO.md). Ta uppdraget genom att skriva överlämningsfilen docs/zeus/overlamning/<id>.md och öppna PR från grenen.",
-      "gren": "cursor/891-kodarbetare-plan",
-      "pr": null
+      "lage": "PR #1086 tip 2aa500ee. Exact startas. Aktivering (§7) Tobias.",
+      "gren": "cursor/891-kodarbetare-plan-ac0d",
+      "pr": 1086
     },
     {
       "id": "claude-natt-moln-722-20261125",
@@ -1755,6 +1781,20 @@
       "kraver_tobias": "Ja för merge: .github/workflows/kontrakt.yml står på C-listan.",
       "lage": "Byggd lokalt på grenen 2026-11-25, inte pushad och ingen PR. Återstår: fristående granskning på exakt slutversion, push, PR, grön CI, merge.",
       "gren": "claude/audit-cache",
+      "pr": null
+    },
+    {
+      "id": "claude-mandat-gar-att-angra-20261125",
+      "vad": "Mandatet \"Zeus beslutar själv det som går att ångra\" (Tobias 2026-11-25 cirka 20:10 CET: \"Allt som går att ångra inklusive radering av data och första publicering\") införs som ett nytt avsnitt överst i docs/zeus/AUTONOMI.md, med markering av de äldre stycken som ändras, en hänvisning i AGENTS.md, ägarbesluten i docs/zeus/AGARBESLUT.md och planen Zeus ända till ända, version 2, i docs/plan/ZEUS-ANDA-TILL-ANDA-V2-2026-11-25.md. Ingen kod och inga inställningar ändras; mekanismerna byggs i egna PR:er enligt planen.",
+      "kedjesteg": "undantag (styrning: mandat, planens åtgärd 1.1)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "skrivomrade": "docs/plan/ZEUS-ANDA-TILL-ANDA-V2-2026-11-25.md (ny), docs/zeus/AUTONOMI.md, AGENTS.md, docs/zeus/AGARBESLUT.md och den här filen.",
+      "klart": "Proven tests.test_agarbeslut, tests.test_contracts, tests.test_reservationer och tests.test_merge_vakt är gröna, fristående GODKÄNN på exakt slutversion och Tobias merge.",
+      "beroenden": "Inga.",
+      "kraver_tobias": "Ja för merge: docs/zeus/AUTONOMI.md och AGENTS.md står på C-listan.",
+      "lage": "Byggd lokalt på grenen 2026-11-25, inte pushad och ingen PR. Återstår: fristående granskning på exakt slutversion, push, PR, grön CI och Tobias merge.",
+      "gren": "claude/mandat-gar-att-angra",
       "pr": null
     }
   ]
