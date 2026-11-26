@@ -70,7 +70,8 @@ function ritaMeny(aktiv){
  const sekundar=$('sekunderMeny');
  if(sekundar){
   let rader=[];
-  if(omrade==='portfolj')rader=RUTTER.filter(r=>r.niva==='projekt'&&(!r.cell||valtProjekt));
+  // Projektsida kräver valt projekt (#1091 M5): utan id blir fliken bara "Projekt-id saknas".
+  if(omrade==='portfolj')rader=RUTTER.filter(r=>r.niva==='projekt'&&(!r.cell||valtProjekt)&&(r.id!=='projektsida'||valtProjekt));
   else if(omrade==='zeus/installningar'&&aktiv.id!=='zeus/installningar')rader=RUTTER.filter(r=>r.niva==='zeus');
   else if(omrade==='cockpit'&&aktiv.id!=='cockpit')rader=RUTTER.filter(r=>['cockpit','beslut','hem','karta','arkiv'].includes(r.id));
   sekundar.innerHTML=rader.map(r=>'<a class="niva-'+r.niva+'" href="'+ruttHref(r,valtProjekt)+'"'+(r===aktiv?' aria-current="page"':'')+'>'+esc(r.etikett)+'</a>').join('');
@@ -99,8 +100,11 @@ async function visaRutt(hash,fokus=false){
  if(projekt)valtProjekt=projekt;
  ritaMeny(rutt);
  document.body?.setAttribute?.('data-vy',rutt.id);
- // #1091: projekträlen syns i projektnivån; Zeus/cockpit behåller full bredd.
- document.body?.classList?.toggle?.('pr-rail-visa',rutt.niva==='projekt');
+ // #1091 B1: kolumnen syns på alla vyer (PARITET: "Kolumnen syns på alla vyer").
+ // Layoutkontraktet tests.test_cockpit_live kräver .innehall ≥1600 px och vanster≤1 på
+ // 1920 px (Tobias 2026-11-24). Räl-padding (~280 px) gör innehållet ~1420 px — krock.
+ // Ändra inte layoutkontraktet utan Tobias ja; Claude tar frågan till honom.
+ document.body?.classList?.add?.('pr-rail-visa');
  const n=$('vyNiva');n.textContent=rutt.id==='cockpit'?'Kommandobryggan':NIVAER[rutt.niva];n.className='vy-niva '+rutt.niva;
  $('vyRubrik').textContent=rutt.etikett;$('vyBeskrivning').textContent=rutt.beskrivning;
  document.title=rutt.etikett+' · Kommandobryggan';

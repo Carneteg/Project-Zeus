@@ -1248,4 +1248,12 @@ Vänsterkolumnen för projekt fylls ur samma `vantarLas`-underlag som fliken Vä
 
 ## 2026-11-26 — Projektrail: ingen global padding, rör inte .topp
 
-Rälen får inte sätta `.app{padding-left:sidobredd+rail}` eller `.topp{margin-left:…}` globalt. Det bryter Zeus layoutkontrakt (`test_bred_skarm_som_mockupen` ≥1600 px efter sidomenyn) och forenklad topp (absolut, `margin:0`) → horisontell rullning vid 761 px. Visa rälen bara under `body.pr-rail-visa` (sätts i `visaRutt` när `rutt.niva==='projekt'`).
+Rälen får inte sätta `.app{padding-left:sidobredd+rail}` eller `.topp{margin-left:…}` globalt. Det bryter Zeus layoutkontrakt (`test_bred_skarm_som_mockupen` ≥1600 px efter sidomenyn) och forenklad topp (absolut, `margin:0`) → horisontell rullning vid 761 px. Padding ska ligga under `body.pr-rail-visa`, aldrig på `.topp`.
+
+## 2026-11-26 — Projektrail B1 vs cockpit_live
+
+Beställningen (#1091 / PARITET) kräver kolumnen på alla vyer. `tests.test_cockpit_live` kräver samtidigt `.innehall ≥1600` och `vanster≤1` på 1920 (Tobias 2026-11-24). Räl-padding (~280 px) ger ~1420. Visa kolumnen enligt beställningen; ändra inte layoutkontraktet utan Tobias ja — eskalera krocken.
+
+## 2026-11-26 — Projektsidans Senast hänt
+
+Läs `zeus_handelselogg` med `.eq('project_id', id)`. Client-filter `!h.project_id||…` räcker inte: globala rader bland de N senaste kan tränga undan projektets egna. Fixture-rader måste följa `zeus_handelselogg.row.schema.json` (niva/aktor/kalla_id/typ-enum), annars ger `lasVy` tom lista via catch.

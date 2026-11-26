@@ -1,7 +1,8 @@
-/* Vänsterkolumn med projekt (#1091). Zeus-vyer behåller full bredd (Tobias: ändra
-   inte zeus bilden; layoutkontrakten i test_bred_skarm / test_navigation_layout).
-   Rälen visas bara i projektnivån (body.pr-rail-visa). Rör aldrig .topp — forenklad
-   positionerar den absolut med margin:0; en margin-left här gav horisontell rullning. */
+/* Vänsterkolumn med projekt (#1091). Kolumnen syns på alla vyer (B1 / PARITET).
+   body.pr-rail-visa sätts alltid i visaRutt. Rör aldrig .topp — forenklad
+   positionerar den absolut med margin:0; en margin-left här gav horisontell rullning.
+   Känd krock: tests.test_cockpit_live kräver .innehall ≥1600 px på 1920; räl-padding
+   ger ~1420. Layoutkontraktet ändras inte utan Tobias ja. */
 :root{--railbredd:280px}
 .projekt-rail{
  position:fixed;inset:56px auto 0 var(--sidobredd);z-index:18;width:var(--railbredd);

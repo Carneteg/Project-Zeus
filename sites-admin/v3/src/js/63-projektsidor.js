@@ -1,10 +1,11 @@
 // ---------- v3: vänsterkolumn och projektsidor (#1091) ----------
 // Tobias 2026-11-25: "cursor bygger" och "obs ändra inte zeus bilden utan lägg till detta som en vänster kolumn".
-// Dagens Zeus-vyer ritas oförändrade i #vy och behåller full bredd (ingen räl-padding). Kolumnen
-// visas i projektnivån (body.pr-rail-visa via 10-rutter.js) bredvid projektsidorna.
+// Zeus-vyn i #vy ritas oförändrad; kolumnen står bredvid på alla vyer (B1 / PARITET).
+// Layoutkontrakt test_cockpit_live (≥1600 px) krockar med räl-padding — rapporteras, ändras inte utan Tobias.
 // Ingen migration. Beslutskorten återanvänder beslutKort (41-beslut.js); ingen ny svarslogik.
 // Läsning: rälens data kommer ur samma underlag som fliken Väntar på dig (41c-vantar.js) via prRailFranVantar,
 // så att glesare läsning (#1083) inte får nya timers eller fler bakgrundskällor. Projektsidan läser bara när den är öppen.
+// M2 (krok i 41c i stället för vantarBakgrund-kopia) väntar tills #1106 är mergad.
 const PR_ZEUS_FARG='#a58cf0';
 const PR_FARG_NAMN=[
  [/mingle/i,'#f0a24a'],
@@ -64,7 +65,7 @@ function prRailFranVantar(d){
   }else n=lageKant(lr)?lageAntalVantar(lr):null;
   return {id:p.id,name:p.name,slug:p.slug||null,farg:prFarg(p,i),steg:prStegText(lr),antal:n,lr};
  });
- return {zeusAntal:zeusN,projekt:rader,fel:projektFel||(projekt.length===0&&(projektFel||lageFel)),lastAt:d.lastAt||Date.now()};
+ return {zeusAntal:zeusN,projekt:rader,fel:projektFel||(projekt.length===0&&lageFel),lastAt:d.lastAt||Date.now()};
 }
 function prRailHtml(m,aktivId){
  if(!m)return '<p class="pr-rail-tom" role="status">Läser projekten…</p>';
@@ -186,22 +187,24 @@ async function prLasSida(pid){
    try{return await lasVy('zeus_projekt_forlopp',PF_V3.forlopp,q=>q.eq('project_id',pid).limit(1));}
    catch{return null;}
   }),
-  // Senast hänt: misslyckad händelselogg ger tom lista, aldrig hela sidans fel.
-  las(async()=>{try{return await lasHandelser(8);}catch{return [];}})
+  // Senast hänt: bara detta projekt (M4). Misslyckad logg → tom lista, aldrig hela sidans fel.
+  las(async()=>{try{return await lasVy('zeus_handelselogg',V3_SCHEMAS.handelse,q=>q.eq('project_id',pid).order('tid',{ascending:false}).limit(8));}catch{return [];}})
  ]);
  return {projekt,ko,lage,forlopp,hand};
 }
 async function vyProjektsida(pid){
  const id=String(pid||valtProjekt||'');
  const nr=sekvNy('projektsida'),aktuell=()=>sekvAktuell('projektsida',nr)&&!(aktuellRutt&&aktuellRutt.id!=='projektsida');
- if(!UUID_RE.test(id)){$('vy').innerHTML=felRuta(new Error('Projekt-id saknas'));return;}
+ if(!UUID_RE.test(id)){$('vy').innerHTML=felRuta(new Error('Välj ett projekt i kolumnen till vänster.'));return;}
  prRailRita(prRailModell,id);
  try{
   const d=await prLasSida(id);
   if(!aktuell())return;
   if(d.projekt.fel)throw new Error(d.projekt.fel);
   if(d.ko.fel)throw new Error(d.ko.fel);
-  const p=d.projekt.data,ko=d.ko.data||[],lr=lageRad(id,d.lage),farg=prFarg(p,0);
+  const p=d.projekt.data,ko=d.ko.data||[],lr=lageRad(id,d.lage);
+  const railIdx=prRailModell?.projekt?.findIndex(x=>x.id===id)??-1;
+  const farg=(railIdx>=0&&prRailModell.projekt[railIdx].farg)||prFarg(p,railIdx>=0?railIdx:0);
   const info=await lasStannaIds(ko.filter(r=>r.project_id===id||r.niva==='zeus'));
   if(!aktuell())return;
   beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutBaslinje=info.baslinje;beslutOlast=info.olast;beslutRader=ko;
@@ -221,7 +224,7 @@ async function vyProjektsida(pid){
   const besok=false; // besöksräkning saknas i förloppsraden; noden visas som senare tills kedjesteg 8 finns
   const antal=lageKant(lr)?lageAntalVantar(lr):mina.length;
   const nuText=lageKant(lr)?(lr.lage==='zeus_arbetar'?lr.nasta_steg:(lr.lage==='pausad'?'Projektet är pausat':null)):null;
-  const senast=(d.hand.data||[]).filter(h=>!h.project_id||h.project_id===id).slice(0,5)
+  const senast=(d.hand.data||[]).slice(0,5)
    .map(h=>({tid:tid(h.tid||h.skapad_at),text:h.rubrik||h.handelse||h.typ||'Händelse'}));
   farskStampla('projektsida');
   $('vyRubrik').textContent=p.name;

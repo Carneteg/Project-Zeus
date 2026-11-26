@@ -1806,10 +1806,10 @@
       "reserv": "claude",
       "status": "pågår",
       "skrivomrade": "sites-admin/v3/src/js/63-projektsidor.js (ny), sites-admin/v3/src/css/09-projekt-rail.css (ny), sites-admin/v3/src/js/10-rutter.js, sites-admin/v3/src/layout.html, sites-admin/v3/PARITET.json, sites-admin/v3/index.html (build), sites-admin/test-v3-projektsidor.cjs (ny), sites-admin/test-v3-nav.cjs, .github/workflows/kontrakt.yml (ny testrad), docs/zeus/overlamning/cursor-projektsidor-vansterkolumn-20261126.md, docs/LESSONS.md, docs/zeus/RESERVATIONER.json",
-      "klart": "Klientprov för kolumn och projektsida grönt, build.mjs --check grönt, paritet byggd, kontrakt.yml inkluderar provet, Exact GODKÄNN på tip, Zeus layoutkontrakt återställda (räl bara i projektnivå).",
+      "klart": "Klientprov för kolumn och projektsida grönt, build.mjs --check grönt, paritet byggd, kontrakt.yml inkluderar provet, Exact GODKÄNN på tip, B1 räl på alla vyer, M3–M5 rättade; M2 efter #1106.",
       "beroenden": "#1046 mergad (områdesflikar). #1068 (vantar) på main.",
-      "kraver_tobias": "Nej för merge: sites-admin/ står inte på C-listan i AUTONOMI.md; BK-A efter GODKÄNN och grön CI. Claude mergar.",
-      "lage": "PR #1105. CI klienttester föll på global räl-padding/.topp; rättat lokalt (pr-rail-visa). Väntar Exact GODKÄNN på nytt tip + grön CI; Claude mergar.",
+      "kraver_tobias": "Ja för merge: PR:en ändrar .github/workflows/kontrakt.yml (C-listan). Tobias har sagt \"1105 du mergar\" — Claude mergar när fynden är rättade och Exact GODKÄNN + grön CI finns på oförändrat tip. Dessutom: B1 (räl på Zeus-vy) krockar med tests.test_cockpit_live (.innehall ≥1600 px, vanster≤1 på 1920). Layoutkontraktet ändras inte utan Tobias ja; Claude tar frågan.",
+      "lage": "PR #1105. Claude Opus GODKÄNN EFTER RÄTTNING: B1/M1/M3/M4/M5 gjorda; M2 uppskjuten till efter #1106. Väntar Exact GODKÄNN på nytt tip. Merge: Claude efter Tobias \"1105 du mergar\" när CI/Exact gröna; layoutkrock B1 vs cockpit_live kräver Tobias beslut om kontraktet.",
       "gren": "cursor/projektsidor-vansterkolumn-4ba6",
       "pr": 1105,
       "arende": 1091

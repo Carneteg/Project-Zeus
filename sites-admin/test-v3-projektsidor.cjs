@@ -44,7 +44,9 @@ function data() {
       { project_id: P1, projekt: 'Mingle', bygg_status: 'pagaar', url: null, budget_bygge_sek: 1000, hojningar_sek: 0, forbrukat_bygge_sek: 100, bygg_uppdrag: 1, bygg_klara: 0, bygg_misslyckade: 0, pagaende: 1, snitt_per_bygg_sek: null, senast: null, karta_ritad_at: null, komponenter_finns: 0, komponenter_delvis: 0, komponenter_saknas: 0, kvar: [], uppdrag_tak_sek: 50, utanfor_scope: [], scope_instruktion: null, senaste_fel: null, stoppad_av_kostnad: false, uppdrag_kvar_uppskattning: 1, kostnad_per_uppdrag_uppskattning: 10, budget_kvar_sek: 900, trolig_total_sek: 200, kraver_atgard: null, kravversion: null, levererad_kravversion: null, tillagg_vantar: 0, vantar_pa: null },
     ],
     zeus_handelselogg: [
-      { tid: min(5), rubrik: 'Bygg startad', project_id: P1, typ: 'bygge' },
+      { tid: min(5), niva: 'projekt', project_id: P1, typ: 'byggorder', rubrik: 'Bygg startad', detalj: null, kostnad_sek: null, aktor: 'zeus', kalla_id: U(50) },
+      { tid: min(4), niva: 'zeus', project_id: null, typ: 'installning', rubrik: 'Zeus-global händelse', detalj: null, kostnad_sek: null, aktor: 'zeus', kalla_id: U(51) },
+      { tid: min(3), niva: 'projekt', project_id: P2, typ: 'byggorder', rubrik: 'Polymorphic bygg', detalj: null, kostnad_sek: null, aktor: 'zeus', kalla_id: U(52) },
     ],
     zeus_byggplaner: [],
     zeus_pagar_nu: [],
@@ -110,7 +112,7 @@ const ctx = {
   createClient: () => sb,
 };
 vm.createContext(ctx);
-vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=prRailHtml;this.prRailRita=prRailRita;this.prFarg=prFarg;this.prKedjaLage=prKedjaLage;this.BYGGDA=BYGGDA;this.tolkaHash=tolkaHash;this.visaRutt=visaRutt;this.vantarLas=vantarLas;this.beslutKort=beslutKort;this.RUTT=RUTT;Object.defineProperty(this,"aktuellRutt",{get(){return aktuellRutt},set(v){aktuellRutt=v}});', ctx);
+vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=prRailHtml;this.prRailRita=prRailRita;this.prFarg=prFarg;this.prKedjaLage=prKedjaLage;this.prHuvudHtml=prHuvudHtml;this.BYGGDA=BYGGDA;this.tolkaHash=tolkaHash;this.visaRutt=visaRutt;this.ritaMeny=ritaMeny;this.vantarLas=vantarLas;this.beslutKort=beslutKort;this.RUTT=RUTT;Object.defineProperty(this,"aktuellRutt",{get(){return aktuellRutt},set(v){aktuellRutt=v}});Object.defineProperty(this,"valtProjekt",{get(){return valtProjekt},set(v){valtProjekt=v}});', ctx);
 
 (async () => {
   el('app').hidden = false;
@@ -156,13 +158,35 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   const sida = el('vy').innerHTML;
   assert(sida.includes('pr-sida') && sida.includes('pr-kedja'), 'projektsida med kedja');
   assert(sida.includes('Idé') && sida.includes('Baslinje') && sida.includes('Besök'), 'sex kedjesteg');
-  assert(sida.includes('Baslinje Proceed') || sida.includes('beslut'), 'beslutkort syns');
+  assert(sida.includes('Baslinje Proceed'), 'P1-beslut syns');
+  assert(!sida.includes('Godkänn idé'), 'P2-beslut saknas på P1 (M3)');
+  assert(/data-steg="baslinje"[\s\S]*Baslinje Proceed/.test(sida), 'kort under baslinje-block (M3)');
   assert(sida.includes('Behöver dig') && sida.includes('Zeus gör nu') && sida.includes('Senast hänt'), 'sidopanel');
   assert(sida.includes('data-lage="vantar"') || sida.includes('Väntar på dig'), 'baslinjesteg väntar');
+  assert(sida.includes('Bygg startad'), 'projektets händelse syns');
+  assert(!sida.includes('Zeus-global händelse'), 'Zeus-global händelse filtreras bort (M4)');
+  assert(!sida.includes('Polymorphic bygg'), 'annat projekts händelse filtreras bort (M4)');
 
-  // ---- beslutKort återanvänds (samma klassnamn som Beslutskön) ----
+  // ---- beslutKort återanvänds: exakt HTML från beslutKort ska finnas under steget ----
   assert(typeof ctx.beslutKort === 'function', 'beslutKort finns');
-  assert(sida.includes('class="beslut') || sida.includes("class='beslut") || /class="beslut /.test(sida) || sida.includes('beslut niva-'), 'kort från beslutKort');
+  const p1Rad = D.zeus_beslutsko.find((r) => r.id === ZB);
+  const kortHtml = ctx.beslutKort(p1Rad);
+  assert(kortHtml && /class="[^"]*beslut/.test(kortHtml), 'beslutKort ger beslut-klass');
+  assert(sida.includes(kortHtml), 'projektsidan bäddar in beslutKort-HTML oförändrad (M3)');
+
+  // ---- esc runt projektnamn (M3) ----
+  const xss = ctx.prHuvudHtml({ name: 'A <b>X</b>' }, '#f00', null, null, null, 0);
+  assert(xss.includes('A &lt;b&gt;X&lt;/b&gt;'), 'projektnamn escapas');
+  assert(!xss.includes('<b>X</b>'), 'rå <b> i namn syns inte');
+
+  // ---- M5: fliken Projektsida dold utan valt projekt ----
+  ctx.valtProjekt = null;
+  ctx.ritaMeny(ctx.RUTT.portfolj);
+  assert(!/Projektsida/.test(el('sekunderMeny').innerHTML), 'Projektsida dold utan valt projekt');
+  ctx.valtProjekt = P1;
+  ctx.ritaMeny(ctx.RUTT.portfolj);
+  assert(/Projektsida/.test(el('sekunderMeny').innerHTML) && el('sekunderMeny').innerHTML.includes('#projektsida'),
+    'Projektsida syns med valt projekt');
 
   // ---- alla projekt ----
   ctx.aktuellRutt = ctx.RUTT['alla-projekt'];
@@ -184,12 +208,15 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   assert(typeof ctx.BYGGDA.cockpit === 'function', 'cockpit-vyn finns kvar');
   assert(html.includes('id="projektRail"') && html.includes('id="vy"'), 'rail och vy är skilda element');
 
-  // ---- räl bara i projektnivån (Zeus behåller full bredd / layoutkontrakt) ----
+  // ---- B1: räl på alla vyer (pr-rail-visa alltid) ----
   const railCss = fs.readFileSync(path.join(__dirname, 'v3/src/css/09-projekt-rail.css'), 'utf8');
-  assert(html.includes('pr-rail-visa') && html.includes("rutt.niva==='projekt'"), 'visaRutt sätter pr-rail-visa i projektnivån');
-  assert(/body\.pr-rail-visa\s+\.app\s*\{\s*padding-left\s*:\s*calc/.test(railCss), 'räl-padding bara under pr-rail-visa');
+  const rutterSrc = fs.readFileSync(path.join(__dirname, 'v3/src/js/10-rutter.js'), 'utf8');
+  assert(rutterSrc.includes("classList?.add?.('pr-rail-visa')") || rutterSrc.includes("classList.add('pr-rail-visa')"),
+    'visaRutt sätter pr-rail-visa på alla vyer (B1)');
+  assert(!/toggle\?\.\('pr-rail-visa',\s*rutt\.niva===/.test(rutterSrc), 'rälen är inte längre bara projektnivå');
+  assert(/body\.pr-rail-visa\s+\.app\s*\{\s*padding-left\s*:\s*calc/.test(railCss), 'räl-padding under pr-rail-visa');
   assert(!/(^|\n)\.app\s*\{\s*padding-left\s*:\s*calc\(var\(--sidobredd\)\s*\+\s*var\(--railbredd\)\)/.test(railCss),
-    'ingen global .app-padding från rälen');
+    'ingen global .app-padding utan pr-rail-visa');
   assert(!/\.topp\s*\{\s*margin-left\s*:\s*calc/.test(railCss), 'rälen rör inte .topp (forenklad absolut)');
 
   console.log('test-v3-projektsidor: ok');
