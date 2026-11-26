@@ -35,8 +35,9 @@ const VANTAR_ARBETE_SCHEMA=@contract("views/zeus_arbetslage.row.schema.json");
 let vantarSenast=null; // senaste beräknade antal: {n, kant}
 let vantarAntalGen=0; // ökar vid varje nytt antal, så att ett sent bakgrundssvar inte skriver över ett nyare
 const vantarUUID=v=>typeof v==='string'&&UUID_RE.test(v);
-// Ärendekällor som är teknik (stoppvaktens felkö, molnkörning utan kvitto, CI och vakterna): Zeus och assistenterna.
-const VANTAR_TEKNISKA_ARENDEN={stoppvakt:'Stoppvaktens ärende',moln_okvitterad:'Molnkörning utan kvitto',samma_fel:'Samma fel två gånger',
+// Ärendekällor som är rent tekniska (molnkörning utan kvitto, CI och vakterna): Zeus och assistenterna. Stoppvakten
+// står inte här: den kan ställa riktiga ägarfrågor (budget, riktning, konto), så dess ärenden avgörs av nästa åtgärd.
+const VANTAR_TEKNISKA_ARENDEN={moln_okvitterad:'Molnkörning utan kvitto',samma_fel:'Samma fel två gånger',
  system_ci:'Röd CI i byggkedjan',merge_vakt:'Mergevaktens ärende',ddl_vakt:'Installationsvaktens ärende',selftest:'Självtest'};
 // Ren funktion: en post in, {klass:'beslut'|'hanteras', orsak} ut. post är {kalla, rad}: kalla är källan i vantarBild
 // (agarbeslut, ko, lage, drift, arbete, arende) och rad är källans rad (för agarbeslut: zeus_agarbeslut-raden eller
@@ -57,12 +58,14 @@ function vantarKlass(post){
    if(/start/i.test(t(r.vantar_pa)+' '+t(r.nasta)))return hanteras('Steg i arbetsläget som väntar på startsignal: procedur, inte ett beslut.');
    return beslut('Steg i arbetsläget med dig som ansvarig.');
   case 'arende':{
-   const namn=VANTAR_TEKNISKA_ARENDEN[r.kalla];
-   if(namn)return hanteras(namn+': teknik, inte en fråga till dig.');
-   if(t(r.rubrik).startsWith('Zeus har stannat:'))return hanteras('Zeus har stannat: teknik, inte en fråga till dig.');
-   if(/teknisk/i.test(t(r.nasta_atgard)))return hanteras('Tekniskt ärende: Zeus och assistenterna felsöker.');
-   if(t(r.nasta_atgard).startsWith('Behöver ägaren (261, nyckel)'))return hanteras('Utredningen saknar en modell att anropa: det löser Zeus i Växeln.');
+   // Med ägaren som ansvarig hanteras ärendet bara när det är tydligt tekniskt. Rubriken "Zeus har stannat:" eller
+   // källan stoppvakt räcker inte ensam; en verklig nyckelbrist, budget- eller riktningsfråga är ett beslut.
+   const namn=VANTAR_TEKNISKA_ARENDEN[r.kalla],n=t(r.nasta_atgard);
    if(r.ansvarig!=='agaren')return hanteras('Zeus är ansvarig för ärendet.');
+   if(namn)return hanteras(namn+': teknik, inte en fråga till dig.');
+   if(/ingen modell kan anropas/i.test(n))return hanteras('Utredningen saknar en modell att anropa: det löser Zeus i Växeln.');
+   if(/ÅTGÄRD:\s*AVFÄRDA/i.test(n)||(/avfärda/i.test(n)&&n.includes('261')))return hanteras('Utredningen säger avfärda uppdraget: Zeus städar, inget beslut.');
+   if(/ORSAK:\s*TEKNISK/i.test(n)||/ÅTGÄRD:\s*(VÄNTA|KÖR_IGEN)/i.test(n))return hanteras('Utredningen anger en teknisk orsak: Zeus och assistenterna felsöker.');
    return beslut('Ärende med dig som ansvarig.');
   }
   default:return beslut('Okänd källa: visas hellre än göms.');

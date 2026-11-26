@@ -239,7 +239,9 @@ const { api } = ctx;
     // Arbetsläget är äldre än tre timmar och har ingen rad för PR #1100 eller #1101.
     zeus_arbetslage: [{ nyckel: 'g0-kontrakt', typ: 'steg', lage: 'stoppad', sak: 'G0-kontrakt', ansvarig: 'tobias', vantar_pa: 'Ditt ja att starta', nasta: 'Egen draft-PR', pr: null, pr_lage: null, lank: null, ordning: 1, kalla: 'arbetslage.json', andrad_at: null, synkad_at: min(400) }],
     zeus_arende: [
-      ...[0, 1, 2, 3, 4, 5, 6].map((i) => stopp(i, nyckel)), stopp(7, 'Teknisk orsak: uppdraget kör igen när felet är rättat.'), stopp(8, null),
+      // Som i drift: sju falska nyckelfrågor, en "ÅTGÄRD: AVFÄRDA ORSAK: RIKTNING" och en lång utredningstext som säger avfärda.
+      ...[0, 1, 2, 3, 4, 5, 6].map((i) => stopp(i, nyckel)), stopp(7, 'Utredningen är klar. ÅTGÄRD: AVFÄRDA ORSAK: RIKTNING'),
+      stopp(8, 'Behöver ägaren (261, riktning): ## Utredning ärende x. Uppdraget är fel; avfärda uppdraget. Orsaken är teknisk i uppdraget (ej BUDGET, NYCKEL eller RIKTNING).'),
       { id: U(320), kalla: 'moln_okvitterad', ansvarig: 'agaren', status: 'oppen', rubrik: 'Molnkörning utan GitHub-kvitto bokförd på sitt tak', nasta_atgard: 'Kontrollera i GitHub Actions om körningen startade och vad den kostade.', project_id: null, skapad_at: min(3000), senast_sedd_at: min(5) },
     ],
   });
@@ -249,7 +251,8 @@ const { api } = ctx;
   assert.deepEqual(e.beslut.map((r) => r.id).sort(), ['ko-' + E1, 'lage-' + POLY + '-nasta'].sort(), 'två beslut: Elpriskollens fråga och Polymorphics spärr');
   assert.equal(e.hanteras.length, 13, 'tretton i den hopfällda gruppen');
   const förv = { ['ko-' + M1]: 'Skyddad merge', ['ko-' + M2]: 'Skyddad merge', 'arbete-g0-kontrakt': 'startsignal', ['arende-' + U(320)]: 'Molnkörning utan kvitto' };
-  for (let i = 0; i < 9; i++) förv['arende-' + U(300 + i)] = 'Stoppvaktens ärende';
+  for (let i = 0; i < 7; i++) förv['arende-' + U(300 + i)] = 'saknar en modell';
+  förv['arende-' + U(307)] = 'avfärda'; förv['arende-' + U(308)] = 'avfärda';
   for (const [id, ord] of Object.entries(förv)) {
     const r = e.hanteras.find((x) => x.id === id);
     assert(r && r.klass === 'hanteras' && r.orsak.includes(ord), id + ' hanteras: ' + (r && r.orsak));
@@ -289,6 +292,15 @@ const { api } = ctx;
   assert.equal(api.klass({ kalla: 'arbete', rad: { typ: 'pr' } }).klass, 'beslut');
   assert.equal(api.klass({ kalla: 'agarbeslut', rad: { beslutsklass: 'teknisk' } }).klass, 'hanteras');
   assert.equal(api.klass({ kalla: 'arende', rad: { kalla: 'arende', ansvarig: 'agaren', nasta_atgard: nyckel } }).klass, 'hanteras', 'falsk nyckelfråga ur utredningen');
+  // Stoppvakten kan ställa riktiga ägarfrågor: källan eller rubriken räcker inte för att gömma ärendet.
+  const sv = (nasta) => api.klass({ kalla: 'arende', rad: { kalla: 'stoppvakt', ansvarig: 'agaren', rubrik: 'Zeus har stannat: uppdrag', nasta_atgard: nasta } }).klass;
+  assert.equal(sv('Behöver ägaren (261, nyckel): nyckeln till leverantören saknas. Lägg till nyckeln i Växeln.'), 'beslut', 'verklig nyckelbrist: beslut');
+  assert.equal(sv('Behöver ägaren (261, budget): uppdraget ryms inte i månadstaket. ÅTGÄRD: ÄGAREN ORSAK: BUDGET'), 'beslut', 'stoppvakt med budgetfråga: beslut');
+  assert.equal(sv('Behöver ägaren (261, riktning): vilken målgrupp gäller?'), 'beslut', 'stoppvakt med riktningsfråga utan avfärda: beslut');
+  assert.equal(sv(null), 'beslut', 'stoppvakt utan nästa åtgärd: beslut');
+  assert.equal(sv('Klart. ÅTGÄRD: AVFÄRDA ORSAK: RIKTNING'), 'hanteras', 'stoppvakt med AVFÄRDA: hanteras');
+  assert.equal(sv(nyckel), 'hanteras', 'stoppvakt med falsk nyckeltext: hanteras');
+  assert.equal(sv('Kör igen. ÅTGÄRD: KÖR_IGEN ORSAK: TEKNISK'), 'hanteras', 'teknisk orsak: hanteras');
   D = agaren();
   D.zeus_arende.push({ id: U(330), kalla: 'helt_ny', ansvarig: 'agaren', status: 'oppen', rubrik: 'Ny sorts ärende', nasta_atgard: null, project_id: null, skapad_at: min(5), senast_sedd_at: min(5) });
   assert(api.bild(await api.las(), nu).beslut.some((r) => r.id === 'arende-' + U(330)), 'okänd ärendekälla står bland besluten');
