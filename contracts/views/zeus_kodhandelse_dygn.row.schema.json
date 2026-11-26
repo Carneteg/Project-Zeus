@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_kodhandelse_dygn.row.v1.json",
+  "title": "Vy zeus_kodhandelse_dygn: händelser i koden per dygn (361)",
+  "description": "Bara läsning, bara ägaren (RLS på zeus_kodhandelse, vyn är security invoker). Ett dygn i svensk tid (Europe/Stockholm) per rad: antal händelser per typ, antal rader med larm och per larm, och vem som gjorde det (av_okand: parten gick inte att avgöra).",
+  "type": "object",
+  "required": [
+    "dag",
+    "handelser",
+    "oppnade",
+    "stangda",
+    "oppnade_igen",
+    "mergade",
+    "pushar",
+    "uppdaterade",
+    "larm",
+    "larm_annan_parts_pr",
+    "larm_annan_parts_gren",
+    "larm_massstangning",
+    "av_claude",
+    "av_codex",
+    "av_cursor",
+    "av_kimi",
+    "av_okand"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "dag": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "handelser": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "oppnade": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "stangda": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "oppnade_igen": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "mergade": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "pushar": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "uppdaterade": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "larm": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "larm_annan_parts_pr": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "larm_annan_parts_gren": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "larm_massstangning": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "av_claude": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "av_codex": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "av_cursor": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "av_kimi": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "av_okand": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

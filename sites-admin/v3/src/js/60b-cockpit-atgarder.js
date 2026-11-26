@@ -60,7 +60,12 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
  const arbete=snapshot?.arbete?.data||[],arenden=snapshot?.arenden?.data||[],svar=snapshot?.svar?.data||[];
  const koIds=new Set((ko||[]).map(b=>b.id)),brukade=new Set(),perPr=new Map();
  for(const a of arenden){const m=a.underlag;if(!ckAtgardMeta(m))continue;const old=perPr.get(m.pr);if(!old||Date.parse(m.kontrollerad_at)>Date.parse(old.kontrollerad_at))perPr.set(m.pr,m);}
- for(const r of arbete.filter(x=>x.typ==='pr'&&(x.pr_lage!=='mergad'||perPr.has(x.pr)))){
+ for(const r of arbete.filter(x=>x.typ==='pr')){
+  // Mergade och stängda PR:er visas inte i triage (Tobias 2026-11-24 flikar-överlämning).
+  // Beslut_id måste ändå markeras brukat, annars dyker köposten upp igen (Gemini #1046).
+  if(r.pr_lage==='mergad'||r.pr_lage==='stangd'){
+   const mSkip=perPr.get(r.pr);if(mSkip?.beslut_id)brukade.add(mSkip.beslut_id);continue;
+  }
   const m=perPr.get(r.pr),q=svar.find(a=>a.id===m?.beslut_id);
   const fresh=!!m&&m.head_sha===r.head_sha&&Date.parse(m.kontrollerad_at)<=now
    &&now-Date.parse(m.kontrollerad_at)<=CK_ATGARD_FARSK_MS;
@@ -68,15 +73,16 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
   let ansvarig=m?.ansvarig||'Zeus',nasta=m?.nasta||'Zeus säkerställer versionsbundet underlag och stämmer av beslutskön.';
   let knapp=null,saknas=false;
   if(!fresh||fel.length){
-   // Mergade PR utan färskt underlag är historikbrus — inte triage (Tobias 2026-11-19).
-   if(r.pr_lage==='mergad')continue;
    const kändVäntan=!m&&!fel.length&&r.lage==='vantar'&&/granskning/i.test(r.vantar_pa||'');
    // Öppna PR med inaktuellt underlag hör till Zeus-väntan, inte "kommande beslut".
+   // Rader som bara säger att underlaget saknas döljs i HTML (Tobias 2026-11-24).
    grupp='vantar';
    blockerare=kändVäntan?r.vantar_pa+' · detaljerat underlag saknas':!fresh?'Underlaget saknas, är inaktuellt eller gäller en annan kodversion':'Källor kunde inte läsas fullständigt';
    ansvarig='Zeus';nasta='Läs om och verifiera källorna. Inget nytt svar krävs innan underlaget är klart.';
   }else if(grupp==='lost'){
-   if(!(m.kallor_ok&&m.pr_lage==='mergad'&&m.resultat_verifierat&&m.merge_ci==='gron'&&ckAtgardSha(m.merge_sha))){grupp='vantar';blockerare='Verifierat resultatkvitto saknas';}
+   // lost = verifierad merge — döljs (mergade PR:er visas inte).
+   if(m?.beslut_id)brukade.add(m.beslut_id);
+   continue;
   }else if(grupp==='nu'){
    const exact=q?.bunt==='cockpit272:'+r.pr+':'+r.head_sha&&q.fragat_av==='cockpit_atgard'&&q.typ==='ovrigt';
    const approved=exact&&q.status==='ja'&&m.giltigt_ja;
@@ -134,6 +140,9 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
    utanKnapp:'Åtgärden görs i projektets Arbetsrum eller Styrning',saknas:false,
    bevis:[{text:'Ärende · '+a.id,url:'#projekt/'+a.project_id+'/arbetsrum'}],tid:a.senast_sedd_at||a.skapad_at});
  }
+ // Rader vars enda budskap är saknat underlag är brus för Tobias (2026-11-24).
+ const underlagBrus=r=>/^Underlaget saknas, är inaktuellt eller gäller en annan kodversion$/.test(String(r.blockerare||''));
+ for(const k of Object.keys(grupper))grupper[k]=grupper[k].filter(r=>!underlagBrus(r));
  const count=k=>fel.length?null:grupper[k].length;
  return {grupper,fel,antal:{nu:count('nu'),vantar:count('vantar'),kommande:count('kommande')},saknade:fel.length?null:Object.values(grupper).flat().filter(x=>x.saknas).length};
 }
@@ -148,13 +157,21 @@ function ckAtgardKort(r){
    :'<span class="dampad">'+esc(r.utanKnapp||'Ingen åtgärd från dig ännu')+'</span>')+'</details>';
 }
 function ckAtgardHtml(d){
- const b=ckAtgardsbild(d,ckAtgardData),namn={nu:'Behöver min åtgärd nu',vantar:'Väntar på Zeus eller extern part',kommande:'Kommande beslut · underlag saknas'};
+ const b=ckAtgardsbild(d,ckAtgardData);
+ // Det Tobias kan göra syns först och öppet; Zeus-väntan är hopfälld (Tobias 2026-11-24).
+ const nuNamn='Behöver min åtgärd nu',vantarNamn='Väntar på Zeus eller extern part',kommandeNamn='Kommande beslut · underlag saknas';
+ const antal=k=>b.antal[k]===null?'okänt':String(b.antal[k]);
+ const tom=k=>'<p class="dampad">'+(b.fel.length?'Antalet är okänt.':'Inget i denna grupp i lästa källor.')+'</p>';
  return '<section class="ck-atgarder ck-beslut-stack" id="ckAtgarder" data-ck-k="atgarder" aria-live="polite"><h2>Åtgärder och väntan</h2>'
   +(b.fel.length?'<p role="alert">Okänt: '+esc(b.fel.join('. '))+'. Läsfel räknas aldrig som noll.</p>':'')
   +(b.saknade?'<p role="status">'+esc(b.saknade)+' saknade eller osynkade kö-/arbetsärenden. Zeus ansvarar för avstämningen.</p>':'')
-  +Object.entries(namn).map(([k,namn])=>'<section class="ck-atgard-grupp" aria-label="'+esc(namn)+'"><h3>'+esc(namn)+' · '+esc(b.antal[k]===null?'okänt':String(b.antal[k]))+'</h3>'
-   +(b.grupper[k].length?b.grupper[k].map(ckAtgardKort).join(''):'<p class="dampad">'+(b.fel.length?'Antalet är okänt.':'Inget i denna grupp i lästa källor.')+'</p>')+'</section>').join('')
-  +(b.grupper.lost.length?'<details><summary>Verifierade mergeresultat · '+b.grupper.lost.length+'</summary>'+b.grupper.lost.map(ckAtgardKort).join('')+'</details>':'')+'</section>';
+  +'<section class="ck-atgard-grupp" aria-label="'+esc(nuNamn)+'"><h3>'+esc(nuNamn)+' · '+esc(antal('nu'))+'</h3>'
+   +(b.grupper.nu.length?b.grupper.nu.map(ckAtgardKort).join(''):tom('nu'))+'</section>'
+  +'<section class="ck-atgard-grupp" aria-label="'+esc(kommandeNamn)+'"><h3>'+esc(kommandeNamn)+' · '+esc(antal('kommande'))+'</h3>'
+   +(b.grupper.kommande.length?b.grupper.kommande.map(ckAtgardKort).join(''):tom('kommande'))+'</section>'
+  +'<details class="ck-atgard-grupp ck-atgard-vantar" aria-label="'+esc(vantarNamn)+'"><summary><h3>'+esc(vantarNamn)+' · '+esc(antal('vantar'))+'</h3></summary>'
+   +(b.grupper.vantar.length?b.grupper.vantar.map(ckAtgardKort).join(''):tom('vantar'))+'</details>'
+  +'</section>';
 }
 // Tilläggsmodulen återanvänder samma karta, läsloop och komponentplats som
 // tidigare beslutsstack. Befintliga källfiler har en annan skrivägare (#665).

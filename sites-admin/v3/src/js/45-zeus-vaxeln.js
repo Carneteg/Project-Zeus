@@ -53,7 +53,7 @@ let nyckelLage=null,nyckelUpptagen=false,vaxelData=null;
 const NYCKEL_TIDSGRANS_MS=30000;
 const NYCKEL_KONTROLLTEXT={fungerar:'Fungerar',fel_nyckel:'Fel nyckel',saldo_slut:'Saldo slut',okant:'Okänd status'};
 const nyckelSvar={};
-// Kontroller som pågår, per nyckel-id ('alla' för Kontrollera alla). Omritningen var 20:e sekund (10-rutter.js)
+// Kontroller som pågår, per nyckel-id ('alla' för Kontrollera alla). Omritningen var 30:e sekund (10-rutter.js)
 // kan landa mitt i ett anrop; då ritas knappen spärrad med Kontrollerar…, inte som en klickbar knapp som ignoreras.
 const nyckelPagar=new Set();
 // 248: Kopiera till arbetsyta. Valet (nyckel, arbetsytor, begärans id) ligger utanför vyn så att omritningen inte
@@ -358,6 +358,8 @@ async function vyZeusVaxeln(){
  const [nycklar,vaxel]=await Promise.all([las(lasNycklar),lasVaxeln()]);
  nyckelLage=nycklar.data||null;vaxelData=vaxel;
  $('vy').innerHTML=(nycklar.fel?kortFel('Nycklar och kopplingar',nycklar.fel+'; inga nycklar kan sparas härifrån just nu','nycklar'):ritaNycklar(nyckelLage))+ritaVaxeln(vaxel);
+ // M2: återlägg områdesflikar efter nyckel-/växel-omritning.
+ if(typeof ofAterlaggOmrade==='function')await ofAterlaggOmrade('zeus/vaxeln');
 }
 document.addEventListener('click',e=>{
  const k=e.target.closest?.('[data-nyckel-kontroll]');if(k){kontrolleraNycklar(k.dataset.nyckelKontroll==='alla'?null:k.dataset.nyckelKontroll).then(ok=>{if(ok)vyZeusVaxeln();});return;}

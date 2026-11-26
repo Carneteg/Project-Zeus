@@ -6,4 +6,5 @@
 - Gjort: gemensamt rapportformat i arbets- och verifieringsprompten, lokala regressionstest.
 - Nästa steg: oberoende granskning och CI, sedan kontroll av två ordinarie körningar.
 - Hinder: driftens svar 21–23 november är lästa. Testet återger fallen i sammandrag med simulerat modellsvar. Faktiska morgonpass återstår.
-- Senast uppdaterad: 2026-11-24 av Codex.
+- Synk 2026-11-26: tog in `main` på `5a5693b1` och byggde om Kommandobryggan. `tests.test_reservationer` och `tests.test_contracts`: 180 godkända, ett överhoppat.
+- Senast uppdaterad: 2026-11-26 av Codex.
