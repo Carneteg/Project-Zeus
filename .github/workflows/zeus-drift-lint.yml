@@ -1,12 +1,20 @@
 name: Zeus drift-lint (information)
 
-# Fas 2, steg 6: klassar nya och ändrade migrationsfiler i en PR med scripts/drift_klassa.py och visar orsaken och
+# Fas 2, steg 6: klassar nya och ändrade migrationsfiler med scripts/drift_klassa.py och visar orsaken och
 # hur filen kan skrivas för att en lågriskpost ska godtas av zeus-drift-godkand (BK-A, #555). Bara information:
 # steget stoppar aldrig en merge, och det är inte en obligatorisk kontroll. Inga hemligheter och ingen miljö.
+# Lägre kostnad (Tobias 2026-11-26, punkt 2): körs bara vid push till main som rör migrationerna (bas: pushens
+# before-sha) och varje natt (bas: mains commit för 24 timmar sedan), aldrig på en PR. paths-filtret på
+# workflownivå lämnar ingen hängande kontroll, eftersom jobbet inte är obligatoriskt (scripts/auto_merge.py
+# OBLIGATORISKA, scripts/kvalitet.py REQUIRED). Klassningen före merge kan köras lokalt med scripts/drift_lint.py
+# och --bas origin/main (docs/zeus/CI.md).
 on:
-  pull_request:
+  push:
+    branches: [main]
     paths:
       - 'supabase/migrations/**'
+  schedule:
+    - cron: "17 3 * * *"
 
 permissions:
   contents: read
@@ -25,10 +33,13 @@ jobs:
           python-version: '3.12'
       - name: Klassa nya och ändrade migrationer med grinden från bas (stoppar inte)
         # Granskningen av d847635 (P3-7): klassaren och lint-skriptet tas från bas-sha, inte från PR:en, och körs
-        # isolerat (python3 -I) från en tempkatalog. PR:ens utcheckning läses bara som data (--rot).
+        # isolerat (python3 -I) från en tempkatalog. Utcheckningen läses bara som data (--rot).
         env:
-          BAS: ${{ github.event.pull_request.base.sha }}
+          BAS: ${{ github.event.before }}
         run: |
+          # Natten har ingen before-sha: basen är mains senaste commit som är äldre än 24 timmar.
+          if [ -z "$BAS" ]; then BAS=$(git rev-list -1 --before="24 hours ago" HEAD); fi
+          if [ -z "$BAS" ]; then echo "Ingen bas att jämföra med; inget klassades."; exit 0; fi
           GRIND="$RUNNER_TEMP/zeus-grind"
           mkdir -p "$GRIND/scripts"
           if ! git show "$BAS:scripts/drift_klassa.py" > "$GRIND/scripts/drift_klassa.py" 2>/dev/null \

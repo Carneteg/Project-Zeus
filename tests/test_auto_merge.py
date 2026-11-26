@@ -628,7 +628,12 @@ class CLista(unittest.TestCase):
     def test_obligatoriska_ar_jobben_i_kontrakt(self):
         wf = (REPO / ".github" / "workflows" / "kontrakt.yml").read_text(encoding="utf-8")
         jobb = re.findall(r"^  [a-z_-]+:\n    name: (.+)$", wf, re.M)
-        self.assertEqual(set(jobb), set(am.OBLIGATORISKA))
+        # Databaskedjans hjälpjobb (snabbspåret och matrisens delar) är inte obligatoriska: jobbet databas samlar dem
+        # under det obligatoriska namnet (tests/test_ci_databas_behovs.py, Workflow).
+        hjalp = {"Databaskedjan, snabbspår", "Databaskedjan, del ${{ matrix.del }}"}
+        self.assertEqual(len(jobb), len(am.OBLIGATORISKA) + len(hjalp))
+        self.assertEqual(set(jobb) - hjalp, set(am.OBLIGATORISKA))
+        self.assertTrue(hjalp <= set(jobb))
 
 
 class EfterMerge(unittest.TestCase):
@@ -1405,7 +1410,7 @@ class PausVidRodNatt(unittest.TestCase):
 
     def test_l3_raden_vid_rod_natt_namnger_jobben_och_korningen(self):
         ut = self.assert_pausad({"schedule": [natt(7, "failure")]})
-        self.assertIn("en röd natt i vilket jobb som helst i Kontrakt (python, sites, databas, vaxel) pausar", ut)
+        self.assertIn("en röd natt i vilket jobb som helst i Kontrakt (python, sites, databasvag, databasdel, databas, vaxel) pausar", ut)
         self.assertIn("https://github.com/Carneteg/Project-Zeus/actions/runs/7", ut)
         for text in ("manuell", "workflow_dispatch"):
             self.assertNotIn(text, ut)
