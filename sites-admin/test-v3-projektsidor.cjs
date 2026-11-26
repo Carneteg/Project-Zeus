@@ -208,15 +208,19 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   assert(typeof ctx.BYGGDA.cockpit === 'function', 'cockpit-vyn finns kvar');
   assert(html.includes('id="projektRail"') && html.includes('id="vy"'), 'rail och vy är skilda element');
 
-  // ---- B1: räl på alla vyer (pr-rail-visa alltid) ----
+  // ---- B1/B2: räl synlig överallt; padding bara i projektnivå (pr-rail-skjut) ----
   const railCss = fs.readFileSync(path.join(__dirname, 'v3/src/css/09-projekt-rail.css'), 'utf8');
   const rutterSrc = fs.readFileSync(path.join(__dirname, 'v3/src/js/10-rutter.js'), 'utf8');
   assert(rutterSrc.includes("classList?.add?.('pr-rail-visa')") || rutterSrc.includes("classList.add('pr-rail-visa')"),
     'visaRutt sätter pr-rail-visa på alla vyer (B1)');
-  assert(!/toggle\?\.\('pr-rail-visa',\s*rutt\.niva===/.test(rutterSrc), 'rälen är inte längre bara projektnivå');
-  assert(/body\.pr-rail-visa\s+\.app\s*\{\s*padding-left\s*:\s*calc/.test(railCss), 'räl-padding under pr-rail-visa');
-  assert(!/(^|\n)\.app\s*\{\s*padding-left\s*:\s*calc\(var\(--sidobredd\)\s*\+\s*var\(--railbredd\)\)/.test(railCss),
-    'ingen global .app-padding utan pr-rail-visa');
+  assert(/toggle\?\.\('pr-rail-skjut',\s*rutt\.niva==='projekt'\)/.test(rutterSrc),
+    'pr-rail-skjut bara i projektnivån (B2)');
+  assert(/body\.pr-rail-skjut\s+\.app\s*\{\s*padding-left\s*:\s*calc/.test(railCss),
+    'räl-padding under pr-rail-skjut, inte på Zeus');
+  assert(!/body\.pr-rail-visa\s+\.app\s*\{\s*padding-left\s*:\s*calc/.test(railCss),
+    'ingen .app-padding under enbart pr-rail-visa (B2)');
+  assert(/body\.pr-rail-visa:not\(\.pr-rail-skjut\)\s+\.projekt-rail\s*\{\s*pointer-events\s*:\s*none/.test(railCss),
+    'Zeus-räl släpper igenom klick i tom yta (B2)');
   assert(!/\.topp\s*\{\s*margin-left\s*:\s*calc/.test(railCss), 'rälen rör inte .topp (forenklad absolut)');
 
   console.log('test-v3-projektsidor: ok');

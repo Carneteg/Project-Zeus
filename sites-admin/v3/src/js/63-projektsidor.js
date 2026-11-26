@@ -1,11 +1,8 @@
 // ---------- v3: vänsterkolumn och projektsidor (#1091) ----------
 // Tobias 2026-11-25: "cursor bygger" och "obs ändra inte zeus bilden utan lägg till detta som en vänster kolumn".
-// Zeus-vyn i #vy ritas oförändrad; kolumnen står bredvid på alla vyer (B1 / PARITET).
-// Layoutkontrakt test_cockpit_live (≥1600 px) krockar med räl-padding — rapporteras, ändras inte utan Tobias.
-// Ingen migration. Beslutskorten återanvänder beslutKort (41-beslut.js); ingen ny svarslogik.
-// Läsning: rälens data kommer ur samma underlag som fliken Väntar på dig (41c-vantar.js) via prRailFranVantar,
-// så att glesare läsning (#1083) inte får nya timers eller fler bakgrundskällor. Projektsidan läser bara när den är öppen.
-// M2 (krok i 41c i stället för vantarBakgrund-kopia) väntar tills #1106 är mergad.
+// Zeus-vyn i #vy oförändrad; kolumn synlig överallt (B1). På Zeus ligger rälen utanför flödet (B2);
+// i projektnivån skjuter pr-rail-skjut innehållet. Ingen migration. beslutKort återanvänds.
+// Rälens data ur vantarLas via vantarEfterLas (krok i 41c) — inga nya timers.
 const PR_ZEUS_FARG='#a58cf0';
 const PR_FARG_NAMN=[
  [/mingle/i,'#f0a24a'],
@@ -285,40 +282,13 @@ async function vyAllaProjekt(){
 BYGGDA.projektsida=(projekt)=>vyProjektsida(projekt);
 BYGGDA['alla-projekt']=()=>vyAllaProjekt();
 
-// Hook från Väntar på dig: samma läsning fyller rälen (inga nya bakgrundskällor).
+// Hook från Väntar på dig (41c vantarEfterLas): samma läsning fyller rälen (inga nya bakgrundskällor).
 function prRailFranVantarHook(d){
  const m=prRailFranVantar(d);
  if(m)prRailRita(m,prRailAktivFranRutt(aktuellRutt,valtProjekt));
+ else prRailRita({zeusAntal:null,projekt:[],fel:true},prRailAktiv);
 }
-// Spegla rälen när bakgrundsslingan för Väntar läser (samma anrop, inga nya källor).
-vantarBakgrund=async function(){
- if(vantarBakgrundAvstar())return;
- vantarBakgrundPagar=true;
- const gen=vantarAntalGen;
- let b=null;
- try{
-  const d=await vantarLasMedGrans();
-  b=vantarBild(d);
-  prRailFranVantarHook(d);
- }catch{b=null;prRailRita({zeusAntal:null,projekt:[],fel:true},prRailAktiv);}
- finally{vantarBakgrundPagar=false;}
- if(gen===vantarAntalGen)vantarSatAntal(b);
-};
-// Öppen flik Väntar: spegla rälen när vyn lästs (ersätter 41c:s BYGGDA.vantar).
-BYGGDA.vantar=async function(){
- const nr=sekvNy('vantar'),aktuell=()=>sekvAktuell('vantar',nr)&&!(aktuellRutt&&aktuellRutt.id!=='vantar');
- try{
-  const d=await vantarLasMedGrans();
-  const b=vantarBild(d);
-  if(!sekvAktuell('vantar',nr))return;
-  vantarSatAntal(b);
-  prRailFranVantarHook(d);
-  if(VANTAR_SLINGA)lasStampla(VANTAR_SLINGA);
-  if(!aktuell())return;
-  farskStampla('vantar');
-  $('vy').innerHTML=vantarHtml(b);
- }catch(e){if(!aktuell())return;vantarSatAntal(null);prRailRita({zeusAntal:null,projekt:[],fel:true},prRailAktiv);$('vy').innerHTML=felRuta(e);}
-};
+vantarEfterLas=function(d){prRailFranVantarHook(d);};
 // Håll aktiv rad i rälen synkad vid varje ruttbyte.
 const _prVisaRutt=visaRutt;
 visaRutt=async function(hash,fokus=false){

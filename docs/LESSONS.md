@@ -1257,3 +1257,11 @@ Beställningen (#1091 / PARITET) kräver kolumnen på alla vyer. `tests.test_coc
 ## 2026-11-26 — Projektsidans Senast hänt
 
 Läs `zeus_handelselogg` med `.eq('project_id', id)`. Client-filter `!h.project_id||…` räcker inte: globala rader bland de N senaste kan tränga undan projektets egna. Fixture-rader måste följa `zeus_handelselogg.row.schema.json` (niva/aktor/kalla_id/typ-enum), annars ger `lasVy` tom lista via catch.
+
+## 2026-11-26 — Projektrail B2: utanför flödet på Zeus
+
+`tests.test_cockpit_live` kräver `.innehall ≥1600` och `vanster≤1` på 1920 (Tobias 2026-11-24). All `.app`-padding utöver `--sidobredd` skapar `vanster > 1` och krymper bredden. Lösning: `pr-rail-visa` visar rälen överallt (fixed, utanför flödet); `pr-rail-skjut` (bara `rutt.niva==='projekt'`) skjuter innehållet. På Zeus: `pointer-events:none` på rälen och `auto` på länkar, annars fångar den forenklad `.fk-mer`. Rör aldrig `.topp`.
+
+## 2026-11-26 — Projektrail M2: vantarEfterLas
+
+Spegla rälen från Väntar-läsningen via `vantarEfterLas(d)` i `41c-vantar.js`, inte genom att skriva över `vantarBakgrund`/`BYGGDA.vantar` i `63-projektsidor.js`. Annars blir senare 41c-ändringar verkningslösa.

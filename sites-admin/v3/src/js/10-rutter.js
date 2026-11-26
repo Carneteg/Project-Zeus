@@ -100,11 +100,9 @@ async function visaRutt(hash,fokus=false){
  if(projekt)valtProjekt=projekt;
  ritaMeny(rutt);
  document.body?.setAttribute?.('data-vy',rutt.id);
- // #1091 B1: kolumnen syns på alla vyer (PARITET: "Kolumnen syns på alla vyer").
- // Layoutkontraktet tests.test_cockpit_live kräver .innehall ≥1600 px och vanster≤1 på
- // 1920 px (Tobias 2026-11-24). Räl-padding (~280 px) gör innehållet ~1420 px — krock.
- // Ändra inte layoutkontraktet utan Tobias ja; Claude tar frågan till honom.
+ // #1091: kolumn synlig överallt; innehållet skjuts bara i projektnivån (B2 / cockpit_live).
  document.body?.classList?.add?.('pr-rail-visa');
+ document.body?.classList?.toggle?.('pr-rail-skjut',rutt.niva==='projekt');
  const n=$('vyNiva');n.textContent=rutt.id==='cockpit'?'Kommandobryggan':NIVAER[rutt.niva];n.className='vy-niva '+rutt.niva;
  $('vyRubrik').textContent=rutt.etikett;$('vyBeskrivning').textContent=rutt.beskrivning;
  document.title=rutt.etikett+' · Kommandobryggan';
