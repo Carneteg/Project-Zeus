@@ -324,6 +324,7 @@ m355=""
 m356=""
 m357=""
 m358=""
+m365=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -445,6 +446,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 218:s vy och lägger ett självtest; den prövas sist, på en egen driftlik bas i driftens ordning med driftlika data och rader
   # på gränserna (tests/db/drift_dygn_358.sh).
   if [ "$(basename "$f")" = "358_drift_dygn_billig.sql" ]; then m358="$f"; continue; fi
+  # 365 (rökprovets inlämning binder PR och SHA; ett tekniskt granskningshinder stoppar ordern med ett ärende) skriver i
+  # 343:s zeus_rokprov och prövar 339:s stoppvakt och 273:s kandidatgrind; 343 finns bara i kastbara kopior, så 365 prövas
+  # sist, på en egen driftlik bas i driftens ordning (tests/db/rokprov_inlamning_365.sh).
+  if [ "$(basename "$f")" = "365_rokprov_inlamning_sha.sql" ]; then m365="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2448,4 +2453,13 @@ elif ! sh "$DIR/drift_dygn_358.sh" "$DB"; then echo "prov 358 misslyckades" >&2;
 # (13 stängningar på 5 sekunder, push till en annan parts gren, reserven), mutationer av RLS, rättigheter och larmen,
 # nattpasset och återställningen, också med händelser kvar (tests/db/kodhandelser_361.sh).
 if ! sh "$DIR/kodhandelser_361.sh" "$DB"; then echo "prov 361 misslyckades" >&2; fail=1; fi
+# 365: rökprovets inlämning binder PR och SHA (Codex PR #1104: 273:s kandidatgrind kräver orderns SHA, som 249:s inlämning
+# inte sparade, så rökprovet stod i granskas utan granskare 23-26/11), och ett tekniskt granskningshinder stoppar ordern med
+# ett ärende hos codex utan underkänt bygge och utan rättning. På en egen driftlik bas i driftens ordning: driftens läge i
+# den riktiga sandlådan, stopp vid okänd källa, ACL, tabell och befintlig funktion, torrkörningens mönster två gånger, 365
+# två gånger med självtestet 7/7 och inga nya röda bland de berörda sviterna, det driftlika provet (inlämnad, granskare,
+# granskad, natten mergad) och hindret (stoppad, ärende, felkön, natten avslutad med hindret), mutationer, nattpasset,
+# återställningen, återställningen igen och 365 igen (tests/db/rokprov_inlamning_365.sh).
+if [ -z "$m365" ]; then echo "365 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/rokprov_inlamning_365.sh" "$DB"; then echo "prov 365 misslyckades" >&2; fail=1; fi
 exit $fail

@@ -1,5 +1,11 @@
 # Ägarbeslut
 
+## 2026-11-26: rökprovets inlämning binder PR och SHA
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 07:35 CET | "kolla 1096" | Claude läste ärende #1096 och Codex PR #1104 och bygger den databasdel Codex beställt: migration 365 med överlagringen `zeus_byggorder_inlamnad(p_order, p_kostnad_sek, p_pr, p_head)`, som sparar PR och SHA när ordern lämnas in så att 273:s kandidatgrind hittar en granskare, och `zeus_byggorder_granskningshinder(p_order, p_head, p_motivering)`, som stoppar ordern med ett ärende hos codex utan underkänt bygge och utan rättning. Uppdraget är inget merge- eller drift-ja. | Drift-ja för 365 bundet till sha256 (`DRIFT_JA.json`) och merge av PR:en och #1104, om inte "NNN du mergar". |
+
 ## 2026-11-25: Zeus ända till ända, mandat och piloter
 
 Planen: [Zeus ända till ända, version 2](../plan/ZEUS-ANDA-TILL-ANDA-V2-2026-11-25.md). Mandatet: [AUTONOMI.md](AUTONOMI.md), avsnittet "Ändring 2026-11-25: Zeus beslutar själv det som går att ångra".

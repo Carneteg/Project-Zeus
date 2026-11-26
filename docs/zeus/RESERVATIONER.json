@@ -247,6 +247,14 @@
       "pr": null,
       "syfte": "Ägarbeslut Tobias 2026-11-25 (\"ja händelseloggen\", AGARBESLUT): händelser i koden. Tabellen zeus_kodhandelse (RLS: bara ägaren läser; ingen roll skriver direkt), zeus_kodhandelse_registrera (security definer, bara service_role, idempotent på GitHub-händelsens id), larmen (annan parts PR eller gren enligt AGARBESLUT 2026-11-25 (regeln i #1062) med reservens undantag efter 4 timmar; fler än en stängning inom 10 sekunder av samma aktör), vyerna zeus_kodhandelser och zeus_kodhandelse_dygn och zeus_selftest_kodhandelse_361. 351-360 är upptagna eller reserverade i öppna PR:er (358 utanför filen). Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
       "status": "reserverad"
+    },
+    {
+      "nummer": 365,
+      "agare": "claude",
+      "gren": "claude/rokprov-inlamning-sha",
+      "pr": null,
+      "syfte": "Codex beställning i PR #1104 (ärende #1096, Tobias 2026-11-26: \"kolla 1096\", AGARBESLUT): rökprovets inlämning binder PR och SHA. Överlagringen zeus_byggorder_inlamnad(uuid, numeric, integer, text) sätter pr_nummer och head_sha i samma sats som byggs -> granskas (249:s behörighet, kostnadsregel och radlås; idempotent för samma PR och SHA, en annan nekas), så att 273:s kandidatgrind hittar en granskare. zeus_byggorder_granskningshinder(uuid, text, text) för molnet: ordern i granskas med exakt inlämnad SHA stoppas med ett ärende hos codex (klass arbete, signatur order och SHA), utan underkänt bygge och utan rättning, och rökprovets natt avslutas med hindret. 249:s två-parameterversion orörd. Lägger zeus_selftest_rokprov_inlamning_365. 351-364 är upptagna eller reserverade i öppna PR:er (359, 360, 362 Codex; 363, 364 Claude). Planen v2 (docs/plan, fas 2) nämnde 365 för framförhållningen, som då behöver ett eget nummer. Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -1795,6 +1803,21 @@
       "kraver_tobias": "Ja för merge: docs/zeus/AUTONOMI.md och AGENTS.md står på C-listan.",
       "lage": "Byggd lokalt på grenen 2026-11-25, inte pushad och ingen PR. Återstår: fristående granskning på exakt slutversion, push, PR, grön CI och Tobias merge.",
       "gren": "claude/mandat-gar-att-angra",
+      "pr": null
+    },
+    {
+      "id": "claude-rokprov-inlamning-sha-20261126",
+      "vad": "Databasdelen som Codex beställt i PR #1104 (ärende #1096, steg 1), migration 365: inlämning med PR och SHA och RPC:n för ett tekniskt granskningshinder, så att rökprovet kan gå förbi steget pr till merge.",
+      "kedjesteg": "K4",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "reserv": "codex",
+      "skrivomrade": "supabase/migrations/365_rokprov_inlamning_sha.sql, supabase/rollback/365_rokprov_inlamning_sha.sql, tests/db/rokprov_inlamning_365.sh, tests/test_migration_365.py, supabase/migrations/STATUS.json (delad), listorna i tests/db/selftest.sh (delad), scripts/isolerat_prov.py och docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py, mönstret i tests/test_migration_339.py, docs/zeus/AGARBESLUT.md, den här filen och den byggda sites-admin/v3/index.html. cloud/ och Växeln rörs inte.",
+      "klart": "tests/db/rokprov_inlamning_365.sh grönt (driftens läge återskapat, det driftlika provet och hindret, mutationer, nattpasset, återställningen), tests.test_migration_365 och kontraktsproven gröna, fristående GODKÄNN på exakt slutversion, merge och Tobias drift-ja; efter #1104 når nattens rad i zeus_rokprov mergad eller avslutas med ett begripligt hinder.",
+      "beroenden": "PR #1104 (Codex) anropar RPC:erna; 365 kan driftsättas före #1104 utan ändrat beteende.",
+      "kraver_tobias": "Ja: drift-ja för 365 bundet till sha256 i DRIFT_JA.json.",
+      "lage": "Byggd lokalt på grenen 2026-11-26, inte pushad och ingen PR. Återstår: fristående granskning på exakt slutversion, push, PR, grön CI, merge och drift-ja.",
+      "gren": "claude/rokprov-inlamning-sha",
       "pr": null
     }
   ]
