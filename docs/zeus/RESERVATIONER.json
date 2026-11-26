@@ -1281,13 +1281,13 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1076 rematch efter main 60ad06f5 (#1103). Prior Exact+CI VOID. Exact+CI. Claude mergar efter GODKÄNN+grön CI; separat publiceringsja. Cursor mergar inte.",
+      "lage": "PR #1076. M1–M3 rättade (fanns kvar på 4f6268a9). Tobias mergar: supabase/functions/ står i mergevaktens C_MAPPAR. Cursor mergar inte. Publicering kräver Tobias; ingen klient skickar kraver_json_block före den.",
       "gren": "cursor/vaxel-strukturerat-svar-e4c9",
       "pr": 1076,
       "status": "pågår",
       "klart": "deno test supabase/functions/vaxel/ är grönt med ett giltigt och ett ogiltigt svar, och loggraden för det ogiltiga svaret står som misslyckad för modellen med kostnaden bokförd.",
       "beroenden": "#1059 (planlåset): ta in main efter #1059. Felspärren som läser loggraden kommer med 353 (#1050). Delade filer med cursor-vaxel-kvittering-20261125 och cursor-vaxel-hopporsak-20261125 (core.ts, index.ts): ta dem en i taget.",
-      "kraver_tobias": "Nej för merge: supabase/functions/vaxel/ står inte på C-listan i AUTONOMI.md: merge enligt BK-A efter GODKÄNN och grön CI. Publicering av Växeln kräver Tobias."
+      "kraver_tobias": "Ja för merge: supabase/functions/ står i mergevaktens C_MAPPAR (varje edge-ändring ger fråga, test_varje_migration_och_edge_function_ger_fraga), så det är inte BK-A. Publicering av Växeln kräver Tobias eget ja. Ingen klient får skicka kraver_json_block före den publiceringen: den publicerade Växeln avvisar fältet."
     },
     {
       "id": "cursor-kvitto-1024-mergad-20261123",

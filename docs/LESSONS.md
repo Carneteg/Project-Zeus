@@ -1240,7 +1240,11 @@ När main och en `cursor/`-gren båda ändrat `docs/zeus/RESERVATIONER.json`: ta
 
 ## 2026-11-25 — Växeln: ogiltigt strukturerat svar är fel, inte klar
 
-När prompten kräver ett ```json```-block (eller anropet sätter `kraver_json_block: true`) och svaret saknar/trasigt block: `zeus_vaxel_log.status=fel` med kostnad bokförd, sedan nästa kandidat. Annars räknas MiMo m.fl. som lyckade och 353:s felspärr hoppar aldrig över dem. `typat_beslut` har egen väg; `kraver_json_block: false` stänger av auto.
+Ersatt 2026-11-26: auto på varje förekomst av ```json är för brett (se raden samma datum). Det som består: saknas eller trasigt block när kravet gäller → `status=fel` med kostnad, sedan nästa kandidat. `typat_beslut` har egen väg.
+
+## 2026-11-26 — Växeln: smal JSON-kontroll, ren felväg, Tobias mergar
+
+Auto på ```json var som helst i prompten räknar ett giltigt prosa-svar i `las-stor`, `sammanfatta` och `granska` som fel, kostar upp till två försök och spärrar modellen en timme (353). Auto bara när prompten ber om blocket (```json som inte följs av { eller [) och klassen inte är en av de tre. Explicit `kraver_json_block: true` vinner; `false` stänger av. Tolka första ```json-blocket, inte första kodblocket. Beslutet (`status: "fel"`, `nasta: "fortsatt"`, avbryt för las-stor och kontrollprov) ligger i `struktureratSvarBeslut` med egna prov; strängsökning i `index.ts` räcker inte. Feltexten är en av tre fasta strängar plus modellnamn. `supabase/functions/` står i mergevaktens `C_MAPPAR`: Tobias mergar, Cursor mergar inte. Ingen klient skickar `kraver_json_block` före publicering.
 
 ## 2026-11-25 — Växeln: unacknowledged_recent_failure avklingar
 
