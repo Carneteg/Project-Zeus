@@ -109,6 +109,7 @@ SELFTEST_UPPSKJUTNA = (
     "356_plan_omforsok.sql",
     "357_fasgrind_agaren_avgor.sql",
     "358_drift_dygn_billig.sql",
+    "363_kritisk_planering.sql",
     "364_arbetsfordelare.sql",
     "366_avsikt_tolka_punkt.sql",
 )

@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 364:4 366:2"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 366:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -364,6 +364,7 @@ m355=""
 m356=""
 m357=""
 m358=""
+m363=""
 m364=""
 m366=""
 m345=""
@@ -487,6 +488,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 218:s vy och lägger ett självtest; den prövas sist, på en egen driftlik bas i driftens ordning med driftlika data och rader
   # på gränserna (tests/db/drift_dygn_358.sh).
   if [ "$(basename "$f")" = "358_drift_dygn_billig.sql" ]; then m358="$f"; continue; fi
+  # 363 (kritisk planering) ersätter 353:s val och 335:s självtest (353:s version), 327:s planeringsmål, 250:s
+  # omplaneringsmål, 340:s utredningsmål och fyra följdkällor, som bara finns i kastbara kopior; den prövas sist, på en
+  # egen driftlik bas i driftens ordning (tests/db/kritisk_planering_363.sh).
+  if [ "$(basename "$f")" = "363_kritisk_planering.sql" ]; then m363="$f"; continue; fi
   # 364 (arbetsfördelaren och självständighetsmåttet) ersätter 212:s fyllning, ändrar 081:s cron-kommando och kräver
   # 339-357 som i drift; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/arbetsfordelare_364.sh).
   if [ "$(basename "$f")" = "364_arbetsfordelare.sql" ]; then m364="$f"; continue; fi
@@ -2501,6 +2506,18 @@ elif ! sh "$DIR/drift_dygn_358.sh" "$DB"; then echo "prov 358 misslyckades" >&2;
 # (13 stängningar på 5 sekunder, push till en annan parts gren, reserven), mutationer av RLS, rättigheter och larmen,
 # nattpasset och återställningen, också med händelser kvar (tests/db/kodhandelser_361.sh).
 if hoppa 361; then :; elif ! sh "$DIR/kodhandelser_361.sh" "$DB"; then echo "prov 361 misslyckades" >&2; fail=1; fi
+# 363: planering och beslut går till den starkaste modellen (Tobias 2026-11-25: "ja enig, kör på detta men glöm inte det
+# andra du skall göra"). På en egen driftlik bas i driftens ordning (med 353, 356 och 358): driftens källor, före 363
+# (driftens mål, val, startväg och reservbyte ger röda delar), stopp vid okänd källa i var och en av de fjorton, ACL,
+# skriva, topp, pris, inställningen, en främmande zeus_kritisk_kvar, spärrfunktion eller trigger, torrkörningens mönster
+# två gånger, det driftlika läget före installationen (committade Opus-rader, en pågående Opus-utredning, hög och låg
+# prognos, ett kort utan krediter, ägarlås: alla sex självtester gröna, fyra mutationer), 363 två gånger med självtestet
+# 17/17 och inga nya röda i hela självtestkatalogen, det driftlika provet (databasens mål är kritiska enligt arbetarens
+# regel, en ogiltig inställning ger kvar 0), två samtidiga starter (en Opus), låsordningen, 54 mutationer, nattpasset,
+# återställningen, återställningen igen och 363 igen, och ordningen mot 364 åt båda håll (363 före 364 och 364 före 363:
+# samma avtryck, 363 17/17 och 364 grön, återställningen ger före-läget med 364) (tests/db/kritisk_planering_363.sh).
+if hoppa 363; then :; elif [ -z "$m363" ]; then echo "363 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/kritisk_planering_363.sh" "$DB"; then echo "prov 363 misslyckades" >&2; fail=1; fi
 # 364: arbetsfördelaren och självständighetsmåttet (Tobias 2026-11-25: "ja enig, kör på detta men glöm inte det andra du
 # skall göra"). På en egen driftlik bas i driftens ordning: källorna före 364, driftens läge (ett [PROJEKT]-uppdrag i
 # arbetsytan projekt ligger kvar i kö), stopp vid okänd källa och okänt cron-kommando, torrkörningens mönster, 364 två
