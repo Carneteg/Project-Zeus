@@ -309,6 +309,7 @@ const { api } = ctx;
   assert.equal(sv('Behöver ägaren (261, riktning): Utredningen är klar. ÅTGÄRD: ÄGAREN ORSAK: RIKTNING'), 'beslut', 'ÄGAREN som åtgärd: beslut');
   assert.equal(sv('Behöver ägaren (261, nyckel): ingen modell kan anropas hos OpenAI; nyckeln har gått ut.'), 'beslut', 'början av den fasta texten räcker inte: beslut');
   assert.equal(sv('Behöver ägaren (261, nyckel): Kontot är spärrat. Loggen säger: ingen modell kan anropas för utredningen i arbetsytan zeus.'), 'beslut', 'fast nyckeltext efter annan inledning: beslut');
+  assert.equal(sv('Behöver ägaren (261, nyckel): Kontot är spärrat. Behöver ägaren (261, nyckel): ingen modell kan anropas för utredningen i arbetsytan zeus.'), 'beslut', 'hela den fasta nyckeltexten mitt i en annan text: beslut');
   assert.equal(sv('Behöver ägaren (999, teknisk): okänt regelnummer'), 'beslut', 'okänt regelnummer i prefixet: beslut');
   assert.equal(sv('Behöver ägaren (261, riktning): Rekommendation: Nej – avfärda.'), 'beslut', 'riktning med "avfärda" i fri text: beslut');
   assert.equal(sv('Sammanfattning först. Behöver ägaren (261, riktning): Klart. ÅTGÄRD: AVFÄRDA ORSAK: RIKTNING'), 'beslut', 'prefix mitt i texten: beslut');
