@@ -1821,7 +1821,7 @@
       "klart": "tests/db/rokprov_inlamning_365.sh grönt (driftens läge återskapat, det driftlika provet, hindret i sandlådan och i två vanliga projekt utan betalt försök, mutationer, nattpasset, återställningen), tests.test_migration_365 och kontraktsproven gröna, fristående GODKÄNN på exakt slutversion, merge och Tobias drift-ja; efter #1104 når nattens rad i zeus_rokprov mergad eller avslutas med ett begripligt hinder.",
       "beroenden": "PR #1104 (Codex) anropar RPC:erna och skickar PR och SHA i varje projektbygge. 365 ska vara i drift innan #1104 mergas; 365 ensam ändrar inget beteende. Vid en återställning av 365 ska #1104 återställas först.",
       "kraver_tobias": "Ja: drift-ja för 365 bundet till sha256 i DRIFT_JA.json.",
-      "lage": "Rättad efter de fristående granskningarna av 52f1d427 (B1, M1-M4, L1, L3, L4) och cd3fde4f (M1-M3, L1, L3, L4; L2, L5 och L6 dokumenterade i STATUS) och sammanslagen med main (364, #1103 och #1087); inte pushad och ingen PR. Återstår: fristående granskning på exakt slutversion, push, PR, grön CI, merge och drift-ja.",
+      "lage": "Rättad efter de fristående granskningarna av 52f1d427 (B1, M1-M4, L1, L3, L4) cd3fde4f (M1-M3, L1, L3, L4; L2, L5 och L6 dokumenterade i STATUS) och be1c5128 (M1, L1-L5: självtestets lås och positiva kontroller, omvänd ordning i självtestet, och 339:s väntande fråga stängd av hindret) och sammanslagen med main (364, #1103 och #1087); inte pushad och ingen PR. Återstår: fristående granskning på exakt slutversion, push, PR, grön CI, merge och drift-ja.",
       "gren": "claude/rokprov-inlamning-sha",
       "pr": null
     },
