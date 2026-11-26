@@ -23,15 +23,20 @@
 --      decimaltal eller ett intervall är inget nummer: "1.5 miljoner", "1,5 miljoner" och "1-2 år" läses inte.
 --    - Nummer följt av enbart blanksteg läses bara för en fråga med alternativ, och bara när svaret börjar med en
 --      ensam bokstav a–f eller med Ja eller Nej ("9 A", "8 Ja, för att …"). "2 år", "2 personer" och "10 kronor" är
---      inga svar: en fortsättningsrad som råkar börja med ett tal får inte bli svaret på en annan fråga.
+--      inga svar: en fortsättningsrad som råkar börja med ett tal får inte bli svaret på en annan fråga. Blir svaret
+--      inte ett alternativ och börjar det inte med Ja eller Nej ("9 D" när frågan har tre alternativ, "4 A la carte")
+--      läses raden inte.
+--    - En numrerad rad vars svar börjar med en siffra eller ett gement ord läses inte, vilket skiljetecken som än
+--      följer numret: "2. kvartalet nästa år", "2.kvartalet" och "1. 5 miljoner" är fortsättningsrader av svaret
+--      före, inte svar på fråga 2 och 1. Undantag: raden blev ett alternativ ("3. d", "8: a, med väntelista") eller
+--      börjar med ja, nej eller bekräfta. Raden går till ärendet (punkt 2). Ett svar med nyckelns namn ("malgrupp:
+--      vuxna i Stockholm") läses som förut. Följd: "2: vuxna i Stockholm" (gement efter numret), som 265 läste, går
+--      nu till ärendet; "2: Vuxna i Stockholm" läses.
 --    - En nyckel som förekommer mer än en gång i samma svar sparas inte alls från det svaret ("1. ett" och "1. två",
 --      eller "2. Villaägare" följt av en fortsättningsrad "2. kvartalet"): ingen av raderna läses, och de går till
 --      ärendet (punkt 2).
 --    - Nyckelnamn följt av kolon, likhetstecken eller parentes som förut. Radslut från Windows (CR), tabbar och hårda
 --      blanksteg (som blir vanliga blanksteg, också i raden som sparas i källan) tas bort.
---      Kvar som känd gräns: en ensam fortsättningsrad som börjar med ett tal inom 1..antalet frågor följt av punkt,
---      kolon, parentes, likhetstecken eller bindestreck och sedan text ("2. kvartalet nästa år") läses som svaret på
---      den frågan, om frågan inte har ett annat svar i samma text. Raden står ordagrant i avsiktens källa.
 --    - En fritextfråga (utan alternativ) får aldrig sitt svar omtolkat: bokstäverna prövas bara för en fråga med
 --      alternativ.
 --    - En bokstav (a–f) följd av skiljetecken, bindestreck med blanksteg omkring eller radslut blir alternativets
@@ -40,7 +45,8 @@
 --      alternativ A.
 --    - Flera bokstäver ("A och D", "a, d", "a + d") blir alternativens texter med "och" emellan ("Gratis för
 --      användarna och Annonser"). Före 366 blev "A och D" alternativ A följt av ", och D". Ägaren har bekräftat valet
---      (AGARBESLUT 2026-11-26 14:40). Pekar någon bokstav utanför frågans alternativ sparas raden som fritext.
+--      (AGARBESLUT 2026-11-26 14:40). Pekar någon bokstav utanför frågans alternativ ("9. D", "4. A och D" när frågan
+--      har tre alternativ) läses raden inte; den går till ärendet. Före runda tre sparades den som fritext ("D").
 --    - "Ja" eller "Nej" följt av en ensam bokstav sist på raden ("Ja - C", "Ja Admin A") blir alternativets text, men
 --      bara när alternativet självt börjar med samma ord (Ja eller Nej) och det enda ordet emellan är början på
 --      frågans namn ("Admin" för Adminsida). Annars är raden fritext ("Ja, för att se el-priserna" är fritext). "Ja"
@@ -48,14 +54,17 @@
 -- 2. zeus_avsikt_svar() (265), kopierad i sin helhet med ändringarna märkta 366: när ägaren har svarat Ja och någon
 --    rad med text inte kunde läsas (ingen alls, eller bara några) öppnas ett ärende (zeus_avsikt_olast_366: klass
 --    arbete, ansvarig claude, källa avsikt, signatur avsikt:olast:<projekt>, de olästa raderna och hela svaret
---    ordagrant i beskrivningen och underlaget) genom zeus_arende_oppna (253). De rader som kunde läsas sparas som
+--    ordagrant i beskrivningen och underlaget) genom zeus_arende_oppna (253). Är ärendet redan öppet läggs det nya
+--    svarets olästa rader till sist med datum (beskrivningen och underlagets lista "svar"); det som redan står i
+--    ärendet skrivs aldrig över, och samma svar en gång till ändrar inget. De rader som kunde läsas sparas som
 --    förut. Resultatet säger det. Inget svar tappas tyst. Ett tomt svar (Ja utan text) ger samma meddelande som förut.
 --    Olästa rader räknas med zeus_avsikt_rader_366 (samma delning i rader som tolkningen). Också "bekräfta" utan
 --    underlag och en rad med en okänd nyckel är olästa rader.
---    Följd för 265:s självtest: dess del 12 och 13 svarar i ägarens session med raderna "4: bekräfta" (utan underlag)
---    och "okänd: x" och väntar sig att frågan ställs igen direkt. Med 366 går de raderna till ärendet och frågan
---    vilar, så de två delarna är röda när 265:s självtest körs i ägarens session efter 366. I direkt SQL (natten)
---    prövar de bara att falska ägarclaims nekas och är gröna. tests/db/avsikt_agare_265.sql körs i kedjan före 366.
+--    265:s självtest (zeus_selftest_avsikt_265, 332:s version) svarade i ägarens session med raderna "2: vuxna i
+--    Stockholm", "4: bekräfta" (utan underlag) och "okänd: x" och väntade sig att frågan ställs igen direkt. 366
+--    ersätter det med tre exakta textersättningar (avsnitt 5b) så att del 12 följer det nya beteendet: målgruppens
+--    rad börjar med versal, de två olästa raderna ska ligga i ärendet och frågan vila, och ärendet löses innan
+--    resten av del 12 och del 13 går som förut. 13/13 både i direkt SQL och i ägarens session.
 -- 3. zeus_avsikt_fraga(uuid, text[]) (265), kopierad i sin helhet med ändringen märkt 366: ingen ny fråga ställs för
 --    projektet så länge ärendet är öppet eller pågår (zeus_avsikt_vilar_366; status oppen eller pagar). När ärendet
 --    är löst eller stängt ställs frågan igen för det som fortfarande är okänt. Hälsan (341, regeln arende) larmar om
@@ -88,9 +97,10 @@
 --
 -- Ersätter (md5 av pg_get_functiondef i en PG16-kedja i driftens ordning; driftens värden läses med kontroll-SELECT
 -- i STATUS.json före drift-ja):
---   zeus_avsikt_tolka(text[],text)   3adaf5592eefba457702a3ce7ac02377 -> 112cb29f36429d6f39acfd1d2daeb0f1
+--   zeus_avsikt_tolka(text[],text)   3adaf5592eefba457702a3ce7ac02377 -> 422b5e78e6e97dfad66acb6fdcec5ccc
 --   zeus_avsikt_svar()               94241275eff241f73be7c07d20210167 -> 5085e4566b87739d8dde10a5da1e9231
 --   zeus_avsikt_fraga(uuid,text[])   0dd87fa43d614a8c2b9dbe2ffa0a7c49 -> 990f2d56b4b510ae3b6fe37ee3ab153d
+--   zeus_selftest_avsikt_265()       186d7759e21f38cc9e4db3ffe04ad900 -> 9660b83b5e46d2f5212c95283dc35b87 (332:s källa, tre textersättningar)
 -- Okänd källa, ägare, ACL eller en saknad trigger stoppar allt innan något ändras. Ägare, ACL, security definer,
 -- volatilitet och search_path står kvar (create or replace).
 -- Nya: zeus_avsikt_rader_366(text), zeus_avsikt_vilar_366(uuid), zeus_avsikt_olast_366(uuid,text[]),
@@ -99,7 +109,8 @@
 -- Självtest: zeus_selftest_avsikt_tolka_366() (rullas tillbaka, prövar bara sina egna rader). Prov:
 -- tests/db/avsikt_tolka_366.sh (i tests/db/selftest.sh) och tests/test_migration_366.py.
 -- Återställning: supabase/rollback/366_avsikt_tolka_punkt.sql (funktionerna; införda avsikter ligger kvar).
--- Driftordning: kräver 253 och 265 (ärendena och ägarens avsikt, båda i drift). Oberoende av 363, 364 och 365.
+-- Driftordning: kräver 253, 265 och 332 (ärendena, ägarens avsikt och 332:s version av 265:s självtest, alla i drift).
+-- Oberoende av 363, 364 och 365.
 
 -- ================================================================ 1. källkontroll (före allt; inget ändras vid ett stopp)
 do $kalla366$
@@ -108,12 +119,13 @@ declare
   v text;
 begin
   for r in select * from (values
-      ('public.zeus_avsikt_tolka(text[],text)', '3adaf5592eefba457702a3ce7ac02377', '112cb29f36429d6f39acfd1d2daeb0f1', false, 's'),
+      ('public.zeus_avsikt_tolka(text[],text)', '3adaf5592eefba457702a3ce7ac02377', '422b5e78e6e97dfad66acb6fdcec5ccc', false, 's'),
       ('public.zeus_avsikt_svar()', '94241275eff241f73be7c07d20210167', '5085e4566b87739d8dde10a5da1e9231', true, 'v'),
-      ('public.zeus_avsikt_fraga(uuid,text[])', '0dd87fa43d614a8c2b9dbe2ffa0a7c49', '990f2d56b4b510ae3b6fe37ee3ab153d', true, 'v')
+      ('public.zeus_avsikt_fraga(uuid,text[])', '0dd87fa43d614a8c2b9dbe2ffa0a7c49', '990f2d56b4b510ae3b6fe37ee3ab153d', true, 'v'),
+      ('public.zeus_selftest_avsikt_265()', '186d7759e21f38cc9e4db3ffe04ad900', '9660b83b5e46d2f5212c95283dc35b87', true, 'v')
     ) x(fn, fore, efter, secdef, vol) loop
     if to_regprocedure(r.fn) is null then
-      raise exception 'zeus_spärr: 366: % saknas (kräver 265); ingenting ändrat', r.fn;
+      raise exception 'zeus_spärr: 366: % saknas (265 och 332 ska vara körda); ingenting ändrat', r.fn;
     end if;
     v := md5(pg_get_functiondef(to_regprocedure(r.fn)));
     if v is distinct from r.fore and v is distinct from r.efter then
@@ -138,15 +150,15 @@ begin
      or to_regprocedure('public.zeus_avsikt_nycklar()') is null
      or to_regprocedure('public.zeus_agarens_session()') is null
      or to_regclass('public.zeus_avsikt_fraga_rad') is null or to_regclass('public.zeus_projekt_avsikt') is null then
-    raise exception 'zeus_spärr: 366 kräver 253 och 265 (ärendena och ägarens avsikt); ingenting ändrat';
+    raise exception 'zeus_spärr: 366 kräver 253, 265 och 332 (ärendena, ägarens avsikt och 265:s självtest); ingenting ändrat';
   end if;
   -- Nya objekt: saknas, eller har exakt 366:s källa.
   for r in select * from (values
       ('public.zeus_avsikt_rader_366(text)', '8890440ad56afce7e9b56e9f99eb8125'),
       ('public.zeus_avsikt_vilar_366(uuid)', 'ddd46ba9216a49e1c5f5097a257e2f1d'),
-      ('public.zeus_avsikt_olast_366(uuid,text[])', 'e8b6f2118e874f74c2e9edd3e6224369'),
+      ('public.zeus_avsikt_olast_366(uuid,text[])', '0313b95c6bd4aabd19150c66d1af686a'),
       ('public.zeus_avsikt_infor_366(uuid)', 'eed92aa0a8b4cd2338672f60f12b65a5'),
-      ('public.zeus_selftest_avsikt_tolka_366()', '3e66fcd9e588e6bfe3e075fa512b7819')) x(fn, efter) loop
+      ('public.zeus_selftest_avsikt_tolka_366()', '01d32a974dc3eb9e5dbfbe53f2ae53a6')) x(fn, efter) loop
     if to_regprocedure(r.fn) is not null and md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.efter then
       raise exception 'zeus_spärr: 366: okänd källa för %; ingenting ändrat', r.fn;
     end if;
@@ -182,6 +194,8 @@ declare
   b text[];
   v_antal int;
   v_bart boolean;
+  v_nr boolean;
+  v_traff boolean;
   ks text[] := '{}';
   vs text[] := '{}';
   rs text[] := '{}';
@@ -189,18 +203,18 @@ begin
   for r in select x from zeus_avsikt_rader_366(p_text) x loop
     k := null;
     v_bart := false;
-    -- 366: efter numret också punkt eller bindestreck. Högst tre siffror: ett årtal är inget nummer. Ett decimaltal
-    -- eller ett intervall ("1.5", "1-2") är inget nummer.
+    v_nr := false;
+    v_traff := false;
+    -- 366: efter numret också punkt eller bindestreck. Högst tre siffror: ett årtal är inget nummer. (Ett decimaltal
+    -- eller ett intervall, "1.5" eller "1-2", ger ett svar som börjar med en siffra och läses därför inte, längre ned.)
     m := regexp_match(r, '^([0-9]{1,3})\s*[:=).–—-]+\s*(\S.*)$');
-    if m is not null and r ~ '^[0-9]+[.–—-]+[0-9]' then
-      continue;
-    end if;
     if m is null then
       -- 366: nummer följt av enbart blanksteg ("9 A", "8 Ja, …"); prövas mot frågans alternativ längre ned.
       m := regexp_match(r, '^([0-9]{1,3})\s+(\S.*)$');
       v_bart := m is not null;
     end if;
     if m is not null then
+      v_nr := true;
       i := m[1]::int;
       if i between 1 and cardinality(p_nycklar) then k := p_nycklar[i]; end if;
     else
@@ -211,24 +225,30 @@ begin
     select * into n from zeus_avsikt_nycklar() z where z.nyckel = k;
     v := btrim(m[2], E' \t\r');
     v_antal := coalesce(cardinality(n.alternativ), 0);
-    -- 366: utan skiljetecken efter numret läses raden bara när frågan har alternativ och svaret börjar med en ensam
-    -- bokstav eller med Ja eller Nej. "2 år" är en fortsättningsrad, inte svaret på fråga 2.
-    continue when v_bart and (v_antal = 0 or v !~* '^([a-f]|ja|nej)(?![a-zåäöA-ZÅÄÖ0-9_-])');
+    -- 366: utan skiljetecken efter numret läses raden bara för en fråga med alternativ (och då bara när den blir ett
+    -- alternativ eller börjar med Ja eller Nej, längre ned). "2 år" är en fortsättningsrad, inte svaret på fråga 2.
+    continue when v_bart and v_antal = 0;
     -- 366: bara en fråga med alternativ prövas mot bokstäverna; en fritextfråga omtolkas aldrig.
     if v_antal > 0 then
       m := regexp_match(v, '^([a-f](?:(?:\s*[,+&/]\s*|\s+och\s+)[a-f])+)(?![a-zåäöA-ZÅÄÖ0-9_-])\s*(?:[),.:]\s*|\s+[–—-]\s+)?(.*)$', 'i');
       if m is not null then
-        -- Flera bokstäver: alternativens texter, om alla finns och ingen står två gånger. Annars fritext.
+        -- Flera bokstäver: alternativens texter, om alla finns och ingen står två gånger.
         b := regexp_split_to_array(lower(m[1]), '\s*[,+&/]\s*|\s+och\s+');
         if (select bool_and(ascii(x) - 96 <= v_antal) and count(distinct x) = count(*) from unnest(b) x) then
           v := (select string_agg(n.alternativ[ascii(x) - 96], ' och ' order by o) from unnest(b) with ordinality u(x, o))
                || coalesce(nullif(', ' || btrim(m[2]), ', '), '');
+          v_traff := true;
+        else
+          continue;  -- bokstäver som inte alla finns bland frågans alternativ: raden läses inte (till ärendet)
         end if;
       else
         -- En bokstav: skiljetecken, bindestreck med blanksteg omkring eller radslut efter den. "A la carte" är fritext.
         m := regexp_match(v, '^([a-f])\s*(?:[),.:]\s*|\s+[–—-]\s+|$)(.*)$', 'i');
         if m is not null and ascii(lower(m[1])) - 96 <= v_antal then
           v := n.alternativ[ascii(lower(m[1])) - 96] || coalesce(nullif(', ' || btrim(m[2]), ', '), '');
+          v_traff := true;
+        elsif m is not null then
+          continue;  -- en bokstav som inte finns bland frågans alternativ ("9. D"): raden läses inte (till ärendet)
         else
           -- "Ja - C", "Ja Admin A": Ja eller Nej, högst ett ord som är början på frågans namn, och en ensam bokstav sist.
           m := regexp_match(v, '^(ja|nej)(?![a-zåäöA-ZÅÄÖ0-9_])[\s,.:–—-]*(?:([a-zåäöA-ZÅÄÖ]{3,})[\s,.:–—-]+)?([a-f])\s*[).]?$', 'i');
@@ -236,10 +256,18 @@ begin
              and n.alternativ[ascii(lower(m[3])) - 96] ~* ('^' || m[1] || '(?![a-zåäöA-ZÅÄÖ0-9_])')
              and (m[2] is null or lower(n.nyckel) like lower(m[2]) || '%' or lower(n.etikett) like lower(m[2]) || '%') then
             v := n.alternativ[ascii(lower(m[3])) - 96];
+            v_traff := true;
           end if;
         end if;
       end if;
     end if;
+    -- 366: utan skiljetecken efter numret läses raden bara när den blev ett alternativ eller börjar med Ja eller Nej
+    -- ("4 A la carte" läses inte).
+    continue when v_bart and not v_traff and v !~* '^(ja|nej)(?![a-zåäöA-ZÅÄÖ0-9_-])';
+    -- 366: en numrerad rad vars svar börjar med en siffra eller ett gement ord är oftast en fortsättningsrad
+    -- ("2. kvartalet nästa år", "1. 5 miljoner") och läses inte, om den inte blev ett alternativ eller börjar med ja,
+    -- nej eller bekräfta. Ett svar får aldrig hamna på fel fråga; raden går till ärendet.
+    continue when v_nr and not v_traff and v ~ '^[0-9a-zåäö]' and v !~* '^(ja|nej|bekräfta)(?![a-zåäöA-ZÅÄÖ0-9_-])';
     continue when length(v) not between 1 and 1000;
     ks := ks || k; vs := vs || v; rs := rs || r;
   end loop;
@@ -264,8 +292,8 @@ $$;
 revoke all on function zeus_avsikt_vilar_366(uuid) from public, anon, authenticated, service_role;
 
 -- Ägaren har svarat Ja, men någon rad med text kunde inte läsas (p_lasta är de rader som lästes och sparades): ett
--- ärende hos claude med de olästa raderna och hela svaret ordagrant. Ett per projekt (253:s zeus_arende_oppna
--- uppdaterar det öppna). Returnerar ärendets id, eller null när ingen rad är oläst (också när svaret saknar text).
+-- ärende hos claude med de olästa raderna och hela svaret ordagrant. Ett per projekt: är ärendet redan öppet läggs ett
+-- nytt svar till sist med datum (beskrivningen och underlaget "svar"), och det som står där skrivs aldrig över. Returnerar ärendets id, eller null när ingen rad är oläst (också när svaret saknar text).
 create or replace function zeus_avsikt_olast_366(p_beslut uuid, p_lasta text[] default '{}')
 returns uuid language plpgsql security definer set search_path = public as $$
 declare
@@ -274,6 +302,9 @@ declare
   v_namn text;
   v_id uuid;
   v_olasta text[];
+  v_svar jsonb;
+  v_tid text;
+  a zeus_arende;
 begin
   select * into b from zeus_agarbeslut where id = p_beslut;
   select * into fr from zeus_avsikt_fraga_rad where agarbeslut_id = p_beslut;
@@ -285,6 +316,24 @@ begin
   if cardinality(v_olasta) = 0 then
     return null;
   end if;
+  v_svar := jsonb_build_object('agarbeslut_id', p_beslut, 'olasta', to_jsonb(v_olasta), 'kommentar', b.kommentar);
+  select * into a from zeus_arende z
+   where z.kalla = 'avsikt' and z.signatur = 'avsikt:olast:' || fr.project_id::text and z.status in ('oppen', 'pagar');
+  if a.id is not null then
+    -- Ärendet är redan öppet. Samma svar med samma olästa rader ändrar inget; ett nytt svar läggs till sist, med datum.
+    -- Det som redan står i ärendet skrivs aldrig över (253:s zeus_arende_oppna ersätter annars texten).
+    if exists (select 1 from jsonb_array_elements(a.underlag -> 'svar') s where s - 'tid' = v_svar) then
+      return a.id;
+    end if;
+    v_tid := to_char(now() at time zone 'Europe/Stockholm', 'YYYY-MM-DD HH24:MI');
+    return zeus_arende_oppna(jsonb_build_object(
+      'klass', a.klass, 'kalla', a.kalla, 'signatur', a.signatur, 'rubrik', a.rubrik, 'ansvarig', a.ansvarig,
+      'nasta_atgard', a.nasta_atgard, 'project_id', fr.project_id,
+      'beskrivning', left(a.beskrivning || E'\n\nYtterligare ett svar ' || v_tid || ' (zeus_agarbeslut ' || p_beslut::text
+                          || E'). Olästa rader, ordagrant:\n' || array_to_string(v_olasta, E'\n'), 4000),
+      'underlag', a.underlag || jsonb_build_object('svar', (a.underlag -> 'svar') || (v_svar || jsonb_build_object('tid', v_tid)))));
+  end if;
+  v_tid := to_char(now() at time zone 'Europe/Stockholm', 'YYYY-MM-DD HH24:MI');
   select name into v_namn from board_projects where id = fr.project_id;
   v_id := zeus_arende_oppna(jsonb_build_object(
     'klass', 'arbete', 'kalla', 'avsikt', 'signatur', 'avsikt:olast:' || fr.project_id::text,
@@ -300,7 +349,8 @@ begin
                     || 'projektet så länge ärendet är öppet eller pågår.',
     'project_id', fr.project_id,
     'underlag', jsonb_build_object('agarbeslut_id', p_beslut, 'kommentar', b.kommentar, 'olasta', to_jsonb(v_olasta),
-                                   'nycklar', to_jsonb(fr.nycklar))));
+                                   'nycklar', to_jsonb(fr.nycklar),
+                                   'svar', jsonb_build_array(v_svar || jsonb_build_object('tid', v_tid)))));
   insert into agent_events (event_type, data)
   values ('avsikt_olast', jsonb_build_object('project_id', fr.project_id, 'agarbeslut_id', p_beslut, 'arende_id', v_id,
                                              'olasta', cardinality(v_olasta)));
@@ -564,9 +614,9 @@ declare
     '2. efter frågans nummer godtas kolon, likhetstecken, parentes, punkt och bindestreck, och enbart blanksteg bara före en bokstav eller Ja/Nej; nyckelnamn och semikolon som förut',
     '3. ägarens svar 2026-11-25 läses ordagrant: nio nycklar med rätt värden',
     '4. ägarens svar 2026-11-23 läses ordagrant: nio nycklar med rätt värden',
-    '5. bokstäver: en bokstav, flera bokstäver, Ja eller Nej med en bokstav; en bokstav utanför alternativen är fritext',
-    '6. inget svar på fel fråga: tal utanför frågorna, decimaltal, fortsättningsrader som börjar med ett tal, en nyckel två gånger, ord som börjar på a–f, och en fritextfråga blir aldrig ett alternativ',
-    '7. olästa rader blir ett ärende hos claude med raderna ordagrant, frågan vilar medan ärendet är öppet eller pågår, och ställs igen när det är löst',
+    '5. bokstäver: en bokstav, flera bokstäver, Ja eller Nej med en bokstav; en bokstav utanför frågans alternativ läses inte',
+    '6. inget svar på fel fråga: tal utanför frågorna, decimaltal, fortsättningsrader (numrerade rader som börjar med ett gement ord eller en siffra), en nyckel två gånger, ord som börjar på a–f, och en fritextfråga blir aldrig ett alternativ',
+    '7. olästa rader blir ett ärende hos claude med raderna ordagrant, ett andra oläst svar läggs till utan att skriva över det första, frågan vilar medan ärendet är öppet eller pågår, och ställs igen när det är löst',
     '8. svaret i beslutskön: i ägarens session ger oläst text ärendet (också när bara några rader är olästa), ett tomt ja dagens meddelande, de nya formerna sparas och en fortsättningsrad skriver inte över ett svar; i direkt SQL nekas falska ägarclaims',
     '9. ett redan givet svar förs in ur beslutsköns rad: källa agaren, citatet med raden och 366, den öppna frågan inaktuell, en känd nyckel skrivs inte över, en andra gång ändrar inget',
     '10. en rad som inte är ägarens olästa ja på en avsiktsfråga för samma projekt förs aldrig in, och ett ofullständigt svar lämnar resten i ärendet'];
@@ -606,20 +656,20 @@ begin
 
     -- 2-6. Tolkningen: en rad per fall (text, väntat "nyckel=värde|…", tomt när ingen rad ska läsas).
     for r in select * from (values
-        (2, E'1: kolon', 'syfte=kolon'),
-        (2, E'1=lika', 'syfte=lika'),
-        (2, E'1) parentes', 'syfte=parentes'),
-        (2, E'1. punkt', 'syfte=punkt'),
-        (2, E'1.utan blanksteg', 'syfte=utan blanksteg'),
-        (2, E'1 - bindestreck', 'syfte=bindestreck'),
-        (2, E'1 – tankstreck', 'syfte=tankstreck'),
+        (2, E'1: Kolon', 'syfte=Kolon'),
+        (2, E'1=Lika', 'syfte=Lika'),
+        (2, E'1) Parentes', 'syfte=Parentes'),
+        (2, E'1. Punkt', 'syfte=Punkt'),
+        (2, E'1.Utan blanksteg', 'syfte=Utan blanksteg'),
+        (2, E'1 - Bindestreck', 'syfte=Bindestreck'),
+        (2, E'1 – Tankstreck', 'syfte=Tankstreck'),
         (2, E'9 A', 'adminsida=Ja, för att styra och följa projektet'),
         (2, E'8 Ja, för en sida', 'hemsida=Ja, för en sida'),
         (2, E'3 d. och lite annat', 'intaktsmodell=Annonser, och lite annat'),
-        (2, E'  7.\tmed tabb\r', 'framgang=med tabb'),
+        (2, E'  7.\tMed tabb\r', 'framgang=Med tabb'),
         (2, E'syfte: med nyckel\nexit_agande = sälja till ett bolag\nMALGRUPP) versaler', 'syfte=med nyckel|exit_agande=sälja till ett bolag|malgrupp=versaler'),
-        (2, E'1. ett; 2) två;9: c', 'syfte=ett|malgrupp=två|adminsida=Nej'),
-        (2, E'1. ett\r\n2. två\r\n', 'syfte=ett|malgrupp=två'),
+        (2, E'1. Ett; 2) Två;9: c', 'syfte=Ett|malgrupp=Två|adminsida=Nej'),
+        (2, E'1. Ett\r\n2. Två\r\n', 'syfte=Ett|malgrupp=Två'),
         (2, '3.' || chr(160) || 'D' || chr(160), 'intaktsmodell=Annonser'),
         (3, s25, v25),
         (3, replace(s25, E'\n', E'\r\n'), v25),
@@ -632,8 +682,8 @@ begin
         (5, E'3. a, d', 'intaktsmodell=Gratis för användarna och Annonser'),
         (5, E'3 B + D & F. mest B', 'intaktsmodell=Abonnemang och Annonser och Donationer, mest B'),
         (5, E'3. A/D', 'intaktsmodell=Gratis för användarna och Annonser'),
-        (5, E'4. A och D', 'tillvaxtmal=A och D'),
-        (5, E'3. A och A', 'intaktsmodell=A och A'),
+        (5, E'4. A och D', ''),
+        (5, E'3. A och A', ''),
         (5, E'8. Ja - C', 'hemsida=Ja, för information'),
         (5, E'8. Ja  - C', 'hemsida=Ja, för information'),
         (5, E'9. Ja Admin A', 'adminsida=Ja, för att styra och följa projektet'),
@@ -642,13 +692,17 @@ begin
         (5, E'9. Nej b', 'adminsida=Nej b'),
         (5, E'9. Ja kanske a', 'adminsida=Ja kanske a'),
         (5, E'8. Ja', 'hemsida=Ja'),
-        (5, E'9. D', 'adminsida=D'),
+        (5, E'9. D', ''),
+        (5, E'9 D', ''),
+        (5, E'4 A la carte', ''),
+        (5, E'8 ja', 'hemsida=ja'),
         (5, E'3: bekräfta', 'intaktsmodell=bekräfta'),
         (6, E'2026 ska vi vara klara', ''),
         (6, E'10 kronor per månad', ''),
         (6, E'0. noll', ''),
         (6, E'1 bara blanksteg', ''),
         (6, E'2 år', ''),
+        (6, E'7. Tjäna pengar\n2 Ja det tror jag', 'framgang=Tjäna pengar'),
         (6, E'2 personer i varje hushåll', ''),
         (6, E'8 år framåt', ''),
         (6, E'3 annonser', ''),
@@ -656,10 +710,18 @@ begin
         (6, E'1,5 miljoner användare', ''),
         (6, E'1-2 år', ''),
         (6, E'2. Privatkunder\n7. Att jag tjänar pengar inom\n2 år', 'malgrupp=Privatkunder|framgang=Att jag tjänar pengar inom'),
-        (6, E'7. minst 100 kr; 2 år', 'framgang=minst 100 kr'),
-        (6, E'1. ett\n1. två', ''),
-        (6, E'2. Privatkunder\n7. pengar inom\n2. kvartalet\n3. D', 'framgang=pengar inom|intaktsmodell=Annonser'),
-        (6, E'syfte: ett\n1. två\n9 A', 'adminsida=Ja, för att styra och följa projektet'),
+        (6, E'7. minst 100 kr; 2 år', ''),
+        (6, E'7. Minst 100 kr; 2 år', 'framgang=Minst 100 kr'),
+        (6, E'1. Ett\n1. Två', ''),
+        (6, E'2. Privatkunder\n7. pengar inom\n2. kvartalet\n3. D', 'malgrupp=Privatkunder|intaktsmodell=Annonser'),
+        (6, E'2. Privatkunder\n2. Villaägare\n3. D', 'intaktsmodell=Annonser'),
+        (6, E'1. Vi lanserar under\n2. kvartalet nästa år\n3. D', 'syfte=Vi lanserar under|intaktsmodell=Annonser'),
+        (6, E'1. Vi lanserar under\n2.kvartalet nästa år', 'syfte=Vi lanserar under'),
+        (6, E'1. 5 miljoner', ''),
+        (6, E'1: 5 miljoner', ''),
+        (6, E'2: vuxna i Stockholm', ''),
+        (6, E'malgrupp: vuxna i Stockholm', 'malgrupp=vuxna i Stockholm'),
+        (6, E'syfte: ett\n1. Två\n9 A', 'adminsida=Ja, för att styra och följa projektet'),
         (6, E'1. Syfte är att testa\nMålgrupp är privatpersoner\n3. D', 'syfte=Syfte är att testa|intaktsmodell=Annonser'),
         (6, E'6. A la carte', 'marknadsposition=A la carte'),
         (6, E'3. a, b, z', 'intaktsmodell=Gratis för användarna och Abonnemang, z'),
@@ -668,12 +730,13 @@ begin
         (6, E'okänd: x\nja\n3:\n3', ''),
         (6, E'1. A', 'syfte=A'),
         (6, E'1. Att pröva ända till ända', 'syfte=Att pröva ända till ända'),
-        (6, E'7. b, minst 100 kunder', 'framgang=b, minst 100 kunder'),
+        (6, E'7. b, minst 100 kunder', ''),
         (6, E'2. A och D', 'malgrupp=A och D'),
         (6, E'7. Ja - C', 'framgang=Ja - C'),
         (6, E'3. Att ta betalt per månad', 'intaktsmodell=Att ta betalt per månad'),
         (6, E'3. Abonnemang', 'intaktsmodell=Abonnemang'),
-        (6, E'3. e-handel med provision', 'intaktsmodell=e-handel med provision'),
+        (6, E'3. e-handel med provision', ''),
+        (6, E'3. E-handel med provision', 'intaktsmodell=E-handel med provision'),
         (6, E'3. a, e-handel', 'intaktsmodell=Gratis för användarna, e-handel'),
         (6, E'8. Ja, för att se priserna och reklamföring', 'hemsida=Ja, för att se priserna och reklamföring'),
         (6, E'8. Jaa', 'hemsida=Jaa')) x(del, txt, vantat) loop
@@ -726,10 +789,21 @@ begin
         -- Anropet i en egen sats: en sats ser inte sina egna nya rader i en underfråga.
         q3 := zeus_avsikt_olast_366(q, array['1. Ett syfte', '3. D']);
         if q3 is distinct from ar
-           or (select a.underlag -> 'olasta' from zeus_arende a where a.id = ar) is distinct from '["Målgrupp är privatpersoner", "resten vet jag inte"]'::jsonb
-           or (select position(E'Olästa rader, ordagrant:\nMålgrupp är privatpersoner\nresten vet jag inte\nHela svaret, ordagrant:\n1. Ett syfte' in a.beskrivning) from zeus_arende a where a.id = ar) = 0
+           -- Det första svaret står kvar, och det andra är tillagt sist (granskningen av 366, L2).
+           or (select a.underlag -> 'olasta' from zeus_arende a where a.id = ar) is distinct from '["Jag har redan svarat på detta flera gånger"]'::jsonb
+           or (select jsonb_array_length(a.underlag -> 'svar') from zeus_arende a where a.id = ar) is distinct from 2
+           or (select a.underlag #> '{svar,0,olasta}' from zeus_arende a where a.id = ar) is distinct from '["Jag har redan svarat på detta flera gånger"]'::jsonb
+           or (select a.underlag #> '{svar,1,olasta}' from zeus_arende a where a.id = ar) is distinct from '["Målgrupp är privatpersoner", "resten vet jag inte"]'::jsonb
+           or (select a.underlag #>> '{svar,1,tid}' from zeus_arende a where a.id = ar) !~ '^20[0-9]{2}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}$'
+           or (select position(E'Hela svaret, ordagrant:\nJag har redan svarat på detta flera gånger\n\nYtterligare ett svar 20' in a.beskrivning) from zeus_arende a where a.id = ar) = 0
+           or (select position(E'). Olästa rader, ordagrant:\nMålgrupp är privatpersoner\nresten vet jag inte' in a.beskrivning) from zeus_arende a where a.id = ar) = 0 then
+          fel[7] := coalesce(fel[7], 'ett andra oläst svar skrev över det första, eller de olästa raderna står inte ordagrant i ärendet');
+        end if;
+        -- Samma svar en gång till ändrar inget, och ett helt läst svar lägger inte till något.
+        q3 := zeus_avsikt_olast_366(q, array['1. Ett syfte', '3. D']);
+        if (select jsonb_array_length(a.underlag -> 'svar') || ' ' || a.antal from zeus_arende a where a.id = ar) is distinct from '2 2'
            or zeus_avsikt_olast_366(q, array['1. Ett syfte', 'Målgrupp är privatpersoner', 'resten vet jag inte', '3. D']) is not null then
-          fel[7] := coalesce(fel[7], 'de olästa raderna står inte ordagrant i ärendet, eller ett helt läst svar gav ett ärende');
+          fel[7] := coalesce(fel[7], 'samma olästa svar lades till en gång till, eller ett helt läst svar gav ett ärende');
         end if;
         update zeus_agarbeslut set kommentar = E' \r\n ' where id = q;
         if zeus_avsikt_olast_366(q) is not null or zeus_avsikt_olast_366(gen_random_uuid()) is not null then
@@ -953,6 +1027,48 @@ begin
 end $$;
 revoke all on function zeus_selftest_avsikt_tolka_366() from public, anon, authenticated, service_role;
 
+-- ================================================================ 5b. 265:s självtest följer det nya beteendet
+-- zeus_selftest_avsikt_265 (332:s version, källkontrollen överst) svarar i ägarens session (del 12) med raderna
+-- "2: vuxna i Stockholm", "4: bekräfta" (utan underlag) och "okänd: x" och väntade sig att frågan ställs igen direkt.
+-- Med 366 läses en numrerad rad som börjar med ett gement ord inte, olästa rader går till ärendet och frågan vilar.
+-- Tre exakta textersättningar (var och en ska träffa exakt en gång; ägare, ACL, security och search_path står kvar):
+-- målgruppens rad börjar med versal, och före frågan efter svaret prövas ärendet med de två olästa raderna och att
+-- frågan vilar, varefter ärendet löses så att resten av del 12 och del 13 går som förut. Inget annat ändras.
+do $st265$
+declare
+  d text := pg_get_functiondef('public.zeus_selftest_avsikt_265()'::regprocedure);
+  r record;
+  n int;
+begin
+  if md5(d) = '9660b83b5e46d2f5212c95283dc35b87' then
+    return;
+  end if;
+  for r in select * from (values
+      (1, $f$2: vuxna i Stockholm; 8: a, med väntelista$f$, $e$2: Vuxna i Stockholm; 8: a, med väntelista$e$),
+      (2, $f$and status = 'gallande') <> 'vuxna i Stockholm'$f$, $e$and status = 'gallande') <> 'Vuxna i Stockholm'$e$),
+      (3, $f$        -- Frågan ställs i en egen sats: en sats ser inte sina egna nya rader i en underfråga.
+        t := zeus_avsikt_fraga(pm);$f$,
+          $e$        -- 366: raderna "4: bekräfta" (utan underlag) och "okänd: x" kunde inte läsas. De ligger ordagrant i ett ärende
+        -- hos claude, och frågan ställs inte igen förrän ärendet är löst.
+        t := zeus_avsikt_fraga(pm);
+        if m[12] is null and (t is not null
+            or (select z.underlag -> 'olasta' from zeus_arende z where z.kalla = 'avsikt' and z.signatur = 'avsikt:olast:' || pm::text
+                   and z.status = 'oppen' and z.ansvarig = 'claude') is distinct from '["4: bekräfta", "okänd: x"]'::jsonb) then
+          m[12] := '366: de olästa raderna gav inget ärende hos claude, eller frågan ställdes igen medan ärendet var öppet';
+        end if;
+        perform zeus_arende_uppdatera(z.id, 'lost', 'Prov 265: raderna är lästa.') from zeus_arende z
+          where z.kalla = 'avsikt' and z.signatur = 'avsikt:olast:' || pm::text and z.status in ('oppen', 'pagar');
+        -- Frågan ställs i en egen sats: en sats ser inte sina egna nya rader i en underfråga.
+        t := zeus_avsikt_fraga(pm);$e$)) x(nr, fore, efter) order by nr loop
+    n := (length(d) - length(replace(d, r.fore, ''))) / length(r.fore);
+    if n <> 1 then
+      raise exception 'zeus_spärr: 366: ersättning % i zeus_selftest_avsikt_265 träffar % ställen (väntat 1)', r.nr, n;
+    end if;
+    d := replace(d, r.fore, r.efter);
+  end loop;
+  execute d;
+end $st265$;
+
 -- ================================================================ 6. ägarens redan givna svar för Elpriskollen
 -- Svaret läses ur beslutsköns rad (besvarad 2026-11-25 08:03 CET); det står inte här. Saknas raden hoppas steget över.
 do $infor366$
@@ -979,14 +1095,15 @@ declare
   r record;
 begin
   for r in select * from (values
-      ('public.zeus_avsikt_tolka(text[],text)', '112cb29f36429d6f39acfd1d2daeb0f1'),
+      ('public.zeus_avsikt_tolka(text[],text)', '422b5e78e6e97dfad66acb6fdcec5ccc'),
       ('public.zeus_avsikt_svar()', '5085e4566b87739d8dde10a5da1e9231'),
       ('public.zeus_avsikt_fraga(uuid,text[])', '990f2d56b4b510ae3b6fe37ee3ab153d'),
+      ('public.zeus_selftest_avsikt_265()', '9660b83b5e46d2f5212c95283dc35b87'),
       ('public.zeus_avsikt_rader_366(text)', '8890440ad56afce7e9b56e9f99eb8125'),
       ('public.zeus_avsikt_vilar_366(uuid)', 'ddd46ba9216a49e1c5f5097a257e2f1d'),
-      ('public.zeus_avsikt_olast_366(uuid,text[])', 'e8b6f2118e874f74c2e9edd3e6224369'),
+      ('public.zeus_avsikt_olast_366(uuid,text[])', '0313b95c6bd4aabd19150c66d1af686a'),
       ('public.zeus_avsikt_infor_366(uuid)', 'eed92aa0a8b4cd2338672f60f12b65a5'),
-      ('public.zeus_selftest_avsikt_tolka_366()', '3e66fcd9e588e6bfe3e075fa512b7819')) x(fn, efter) loop
+      ('public.zeus_selftest_avsikt_tolka_366()', '01d32a974dc3eb9e5dbfbe53f2ae53a6')) x(fn, efter) loop
     if md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.efter then
       raise exception 'zeus_spärr: 366: % fick inte väntad källa (md5 %)', r.fn, md5(pg_get_functiondef(to_regprocedure(r.fn)));
     end if;
