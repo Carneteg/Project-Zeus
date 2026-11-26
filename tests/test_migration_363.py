@@ -55,7 +55,7 @@ EFTER = {"zeus_byggplan_planeringsmal": "c6cdb782b7b3cb1fb257071a4a6baeed",
          "zeus_kvitto_startvag_skriva_335": "a3bace39d1b136c36daf6abcad4f7cfc",
          "zeus_kvitto_startvag_kandidater_335": "182a7f2c0ea7f4d0f6c42e4d5b7a7692",
          "zeus_utredning_kontrollprov_hinder_335": "d3d0441394f4cf92aa4f323331433b79",
-         "zeus_selftest_routning_skriva_353": "804707287f5bde88ceb34b863a1aa679",
+         "zeus_selftest_routning_skriva_353": "261dd8a1fe57f1df405ce66bc52b03a9",
          "zeus_modellanslutning_reserv": "ff20347929279ab601579df11677e3c0"}
 # Raderna som tas bort ur varje källa (allt annat i den är ordagrant kvar).
 BORTA = {

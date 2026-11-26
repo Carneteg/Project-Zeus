@@ -27,7 +27,7 @@ begin
       ('public.zeus_kvitto_startvag_skriva_335(text)', array['a3bace39d1b136c36daf6abcad4f7cfc', '2751a54cfc286a9d91fbc9bcd0551f9d'], true, 'v', '{postgres=X/postgres}'),
       ('public.zeus_kvitto_startvag_kandidater_335(text)', array['182a7f2c0ea7f4d0f6c42e4d5b7a7692', 'f2eb120a49d7db56046993c70e3fb841'], true, 's', '{postgres=X/postgres}'),
       ('public.zeus_utredning_kontrollprov_hinder_335(jsonb)', array['d3d0441394f4cf92aa4f323331433b79', 'eb61004a2594eeeab8d9897b57439da5'], true, 's', '{postgres=X/postgres}'),
-      ('public.zeus_selftest_routning_skriva_353()', array['804707287f5bde88ceb34b863a1aa679', '85bbd96d90d5552487cb621f93203705'], false, 'v', '{postgres=X/postgres}'),
+      ('public.zeus_selftest_routning_skriva_353()', array['261dd8a1fe57f1df405ce66bc52b03a9', '85bbd96d90d5552487cb621f93203705'], false, 'v', '{postgres=X/postgres}'),
       ('public.zeus_modellanslutning_reserv(uuid,text,uuid)', array['ff20347929279ab601579df11677e3c0', '3b32825e09652570ba4f1ca666ccc193'], true, 'v', '{postgres=X/postgres,service_role=X/postgres}')
     ) as v(signatur, md5er, definer, vol, acl)
   loop

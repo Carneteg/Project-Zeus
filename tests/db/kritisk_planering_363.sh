@@ -23,8 +23,11 @@
 #    annan startar en Opus-utredning: inget deadlock, och starten väntar på begäranslåset; med valets budgetlås före
 #    (87a9f9c7) deadlock.
 # 7. Mutationer: varje försvagad eller borttagen del, också var och en av rättningarna efter granskningarna av ddb1b380
-#    (B1, M1, M4, L1), 87a9f9c7 (B2, B3, L5) och cbf5dd1e (L6), och 335:s tak 2,00 kr (Tobias 2026-11-26), fångas av
-#    självtesterna (48: 363:s och för urvalet och hindret 353:s) och i två sessioner (3: 6b och 6c), 51 i allt.
+#    (B1, M1, M4, L1), 87a9f9c7 (B2, B3, L5), cbf5dd1e (L6) och 5b2fcb1d (L12: hindret för en väg mellan 1,00 och
+#    2,00 kr och reservbytet när kvar är exakt utredningens tak), och 335:s tak 2,00 kr (Tobias 2026-11-26), fångas av
+#    självtesterna (51: 363:s och för urvalet och hindret 353:s) och i två sessioner (3: 6b och 6c), 54 i allt.
+# 7b. Driftens tillstånd styr inte självtesterna (L9, L13 i granskningen av 5b2fcb1d): med ett annat pris eller en
+#    prisplan för claude-fable-5-1 är 353 8/8, och med ett ägarlås i zeus (på skriva eller på alla klasser) 363 17/17.
 # 8. Nattpasset (322): sviten är med och grön.
 # 9. Återställningen: en okänd källa och skriva i annat läge stoppar den; sedan exakt före-läget (alla funktioner i
 #    public med källa och ACL, triggrarna på zeus_vaxel_log, skrivas rader med id och ordning, inställningen borta och
@@ -52,7 +55,7 @@ slang() { dropdb --if-exists -- "$1" >/dev/null 2>&1 || true; }
 ST='zeus_selftest_kritisk_planering_363()'
 FUNK="'zeus_byggplan_planeringsmal(uuid)', 'zeus_byggdel_omplaneringsmal(uuid)', 'zeus_utredning_mal(zeus_arende,integer,integer)', 'zeus_utredning_valj_modell(jsonb)', 'zeus_byggplan_kalla_327(jsonb)', 'zeus_selftest_byggplan_repo_327()', 'zeus_selftest_kallrepo_import_330()', 'zeus_selftest_utredning_markering_340()', 'zeus_selftest_kontrollprov_335()', 'zeus_kvitto_startvag_skriva_335(text)', 'zeus_kvitto_startvag_kandidater_335(text)', 'zeus_utredning_kontrollprov_hinder_335(jsonb)', 'zeus_selftest_routning_skriva_353()', 'zeus_modellanslutning_reserv(uuid,text,uuid)'"
 FORE_K='7d58d41e5f233302ccb7b3a6e96cdef2 64cff4a4e6d8a8e122af5372e1476765 b24725c284e773c21b70aae38fe04db3 40edda47aa8c62bde1ebf27d6b9f80d1 1f23e78aa56b73a3451fa2b8bef48c35 66f3229e3e5dad575803c970a32ad208 1834889a395aa0e3b6bd01e4c96f9983 b48c5d01cbe761279658598699e8af09 f2360777e7e864c24a3df4f3a4d88d5c 2751a54cfc286a9d91fbc9bcd0551f9d f2eb120a49d7db56046993c70e3fb841 eb61004a2594eeeab8d9897b57439da5 85bbd96d90d5552487cb621f93203705 3b32825e09652570ba4f1ca666ccc193'
-EFTER_K='c6cdb782b7b3cb1fb257071a4a6baeed 66d9e416aeffb3d9370e845ea5a758dd 748baafb8ea642d2a008f256e86d9b3b 72cf3a6a6bf917c8dc274ca19e49615b 293098611e9dcbee8b59138dc074cb4c 460d0528e408f8035ca11a79e97c56d9 a0e7c42dc732af613e8e132200460e73 90be1717b4c4b778ddc99cdbfea26071 f41bd30b52cc8329eea33b08f480b09f a3bace39d1b136c36daf6abcad4f7cfc 182a7f2c0ea7f4d0f6c42e4d5b7a7692 d3d0441394f4cf92aa4f323331433b79 804707287f5bde88ceb34b863a1aa679 ff20347929279ab601579df11677e3c0'
+EFTER_K='c6cdb782b7b3cb1fb257071a4a6baeed 66d9e416aeffb3d9370e845ea5a758dd 748baafb8ea642d2a008f256e86d9b3b 72cf3a6a6bf917c8dc274ca19e49615b 293098611e9dcbee8b59138dc074cb4c 460d0528e408f8035ca11a79e97c56d9 a0e7c42dc732af613e8e132200460e73 90be1717b4c4b778ddc99cdbfea26071 f41bd30b52cc8329eea33b08f480b09f a3bace39d1b136c36daf6abcad4f7cfc 182a7f2c0ea7f4d0f6c42e4d5b7a7692 d3d0441394f4cf92aa4f323331433b79 261dd8a1fe57f1df405ce66bc52b03a9 ff20347929279ab601579df11677e3c0'
 SKRIVA_353='1:anthropic/claude-sonnet-5-5 2:mistral/mistral-small-2603 3:deepseek/deepseek-flash 4:xiaomi_mimo/mimo-v2.6-pro 5:openai/gpt-6-luna'
 SKRIVA_363='1:anthropic/claude-sonnet-5-5 2:mistral/mistral-small-2603 3:anthropic/claude-opus-5-5 4:deepseek/deepseek-flash 5:xiaomi_mimo/mimo-v2.6-pro 6:openai/gpt-6-luna'
 kallor() { $Q -At -d "$1" -c "select string_agg(coalesce(md5(pg_get_functiondef(to_regprocedure(s))), 'saknas'), ' ' order by o)
@@ -411,10 +414,28 @@ mutera_svit "$(ersatt 'zeus_utredning_kontrollprov_hinder_335(jsonb)' "m.varsta 
 # L6: reservbytet ger en utredning Opus bara när utredningens tak ryms i dygnets tak.
 mutera "$(ersatt 'zeus_modellanslutning_reserv(uuid,text,uuid)' "or coalesce((zeus_kritisk_kvar((select slug from zeus_workspaces where id=l.workspace_id))->>'kvar')::numeric,0)>=u.tak_sek" 'or true')" 11111111111111110 'reservbytet utan dygnets tak (L6)'; n=$((n + 1))
 mutera "$(ersatt 'zeus_modellanslutning_reserv(uuid,text,uuid)' "->>'kvar')::numeric,0)>=u.tak_sek" "->>'kvar')::numeric,0)>=1")" 11111111111111110 'reservbytet mot ett anrop i stället för utredningens tak (L6)'; n=$((n + 1))
+# L12 i granskningen av 5b2fcb1d: hindret för en väg mellan 1,00 och 2,00 kr (353:s del 8 c) och reservbytet när kvar
+# är exakt utredningens tak (del 17, fall 3).
+mutera_svit "$(ersatt 'zeus_utredning_kontrollprov_hinder_335(jsonb)' "m.varsta > 2.00
+          then 'saknar" "m.varsta > 1.00
+          then 'saknar")" zeus_selftest_routning_skriva_353 7/8 'hindertextens gräns tillbaka till 1,00 kr (L12)'; n=$((n + 1))
+mutera_svit "$(ersatt 'zeus_utredning_kontrollprov_hinder_335(jsonb)' "m.varsta > 2.00 then 'manuellt'" "m.varsta > 1.00 then 'manuellt'")" zeus_selftest_routning_skriva_353 7/8 'hindrets åtgärd med gränsen 1,00 kr (L12)'; n=$((n + 1))
+mutera "$(ersatt 'zeus_modellanslutning_reserv(uuid,text,uuid)' "->>'kvar')::numeric,0)>=u.tak_sek" "->>'kvar')::numeric,0)>u.tak_sek")" 11111111111111110 'reservbytet nekar när kvar är exakt utredningens tak (L12)'; n=$((n + 1))
 mutera "$(ersatt 'zeus_kvitto_startvag_skriva_335(text)' 'nulls first' 'nulls last')" 11111111111111011 'startvägen provar aldrig provad sist'; n=$((n + 1))
 mutera "revoke execute on function zeus_byggplan_planeringsmal(uuid) from service_role" 11111111111111101 'planeringsmålet utan service_role'; n=$((n + 1))
-test "$n" = 48 || fel "mutationerna: $n av 48"
-echo '363 OK: mutationer: Opus ur skriva, målen utan markering eller klass (tre funktioner), valet utan Opus först, utan dygnets tak, utan utredningens tak, med bara ett anrops prognos mot dygnets tak (B1 före rättningen), utan händelsens märkning och utan felfångst (L1), valet utan sitt eget lås, med budgetlåset igen eller med låset också när Opus inte väljs (B2), Opus som vanlig kandidat eller först fast anthropic är inblandad (B3), taket som räknar bara kritiska anrop (M1), alla modeller, andra arbetsytor eller ett rullande dygn, utan pågående utredningar (B1), med bundet utan det använda eller med andra klasser (L5) eller som tillåter vid nått tak, saknad inställning som ger 15 (L1), spärren borta, avstängd, som nekar vanliga vägar, utredningens egna anrop eller under modellås, som inte räknar bundet eller anropets värsta fall eller ger en felkod som Växeln inte hoppar över (M4), rättigheterna (tre), inställningens intervall, Opus kontrollprov över 2,00 kr, startvägens ordning och planeringsmålets ACL, 335:s tak 2,00 kr i startvägens summa (två), urvalet (två) och ägarens hinder (två), och reservbytet utan dygnets tak eller mot ett anrops kostnad (L6, två) fångas av självtesterna (48/48); i 6b två till och i 6c en med två sessioner (51)'
+test "$n" = 51 || fel "mutationerna: $n av 51"
+echo '363 OK: mutationer: Opus ur skriva, målen utan markering eller klass (tre funktioner), valet utan Opus först, utan dygnets tak, utan utredningens tak, med bara ett anrops prognos mot dygnets tak (B1 före rättningen), utan händelsens märkning och utan felfångst (L1), valet utan sitt eget lås, med budgetlåset igen eller med låset också när Opus inte väljs (B2), Opus som vanlig kandidat eller först fast anthropic är inblandad (B3), taket som räknar bara kritiska anrop (M1), alla modeller, andra arbetsytor eller ett rullande dygn, utan pågående utredningar (B1), med bundet utan det använda eller med andra klasser (L5) eller som tillåter vid nått tak, saknad inställning som ger 15 (L1), spärren borta, avstängd, som nekar vanliga vägar, utredningens egna anrop eller under modellås, som inte räknar bundet eller anropets värsta fall eller ger en felkod som Växeln inte hoppar över (M4), rättigheterna (tre), inställningens intervall, Opus kontrollprov över 2,00 kr, startvägens ordning och planeringsmålets ACL, 335:s tak 2,00 kr i startvägens summa (två), urvalet (två) och ägarens hinder (två), reservbytet utan dygnets tak eller mot ett anrops kostnad (L6, två), och hindrets gräns 1,00 kr i texten eller åtgärden och reservbytet som nekar när kvar är exakt utredningens tak (L12, tre) fångas av självtesterna (51/51); i 6b två till och i 6c en med två sessioner (54)'
+
+# ---------------------------------------------------------------- 7b. driftens tillstånd styr inte självtesterna (L9, L13)
+for x in "update zeus_model_prices set sek_per_mtok_in = 130, sek_per_mtok_out = 650 where provider = 'anthropic' and model = 'claude-fable-5-1'|ett höjt pris för fable (2,34 kr)" \
+         "update zeus_model_prices set sek_per_mtok_in = 30, sek_per_mtok_out = 150 where provider = 'anthropic' and model = 'claude-fable-5-1'|ett sänkt pris för fable (0,54 kr)" \
+         "insert into zeus_model_price_schedule (provider, model, giltig_fran, sek_per_mtok_in, sek_per_mtok_out, kalla) values ('anthropic', 'claude-fable-5-1', current_date - 1, 200, 900, 'prov 363')|en prisplan för fable (3,30 kr)"; do
+  mutera_svit "${x%%|*}" zeus_selftest_routning_skriva_353 8/8 "${x##*|}"
+done
+for x in "'skriva'" null; do
+  mutera "insert into zeus_model_locks (workspace_id, klass, provider, model, orsak) select id, $x, 'anthropic', 'claude-sonnet-5-5', 'prov 363: ägarlås' from zeus_workspaces where slug = 'zeus'" 11111111111111111 "ett ägarlås i zeus (klass $x)"
+done
+echo '363 OK: driftens tillstånd styr inte självtesterna: med ett höjt eller sänkt pris eller en prisplan för claude-fable-5-1 är 353 8/8 (L9), och med ett ägarlås i zeus på skriva eller på alla klasser är 363 17/17 (L13)'
 
 # ---------------------------------------------------------------- 8. nattpasset (322): sviten är med och grön
 if [ "$($Q -At -d "$DB" -c "select to_regprocedure('zeus_natt.command()') is not null")" = t ]; then
