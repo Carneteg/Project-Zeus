@@ -69,16 +69,36 @@ class VerdictTest(unittest.TestCase):
                 "zeus_formaga | https://github.com/obra/superpowers | Utvärdera arbetsflöden.",
             ):
                 with self.subTest(report=report):
-                    agent.verify_completion(goal, report, [], {})
+                    history = []
+                    for line in report.splitlines():
+                        if line.startswith("zeus_formaga |"):
+                            _, repo, observation = line.split(" | ")
+                            history.append({"action": "idea_review_internal", "execution_result": {
+                                "success": True, "repo": repo, "finding": observation, "review_task_id": "review",
+                            }})
+                    result = agent.verify_completion(goal, report, history, {})
+                    self.assertTrue(result["verified"])
                     request = client.messages.create.call_args.kwargs
                     self.assertIn(producer[-1]["text"], request["system"])
                     self.assertIn("must be supported by recorded evidence", request["system"])
-                    self.assertIn("classification and review-handoff requirements", request["system"])
+                    self.assertIn("successful idea_review_internal receipt", request["system"])
                     self.assertIn(goal, request["messages"][0]["content"])
                     self.assertIn(report, request["messages"][0]["content"])
 
             agent.verify_completion("[TEXTLÄGE] [IDÉBEVAKNING] Leta idéer", "rapport", [], {})
             self.assertNotIn("Inga idéer", client.messages.create.call_args.kwargs["system"])
+
+    def test_daglig_spaning_nekar_fynd_utan_matchande_kvitto(self):
+        goal = "[TEXTLÄGE] [IDÉBEVAKNING] [GITHUB] Undersök källorna."
+        repo = "https://github.com/owner/project"
+        finding = "Metod för intern granskning."
+        report = f"zeus_formaga | {repo} | {finding}"
+        with mock.patch.object(agent, "_model_client") as client:
+            for receipt in ({}, {"success": False, "review_task_id": "review", "repo": repo, "finding": finding},
+                            {"success": True, "review_task_id": "review", "repo": repo, "finding": "Ett annat fynd."}):
+                history = [{"action": "idea_review_internal", "execution_result": receipt}]
+                self.assertFalse(agent.verify_completion(goal, report, history, {})["verified"])
+            client.assert_not_called()
 
 
 if __name__ == "__main__":

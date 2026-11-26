@@ -90,6 +90,8 @@ def _anthropic_tools():
     for tool in TOOLS:
         if allowed is not None and tool["name"] not in allowed:
             continue
+        if tool["name"] == "idea_review_internal" and tool["name"] not in BOARD_OPS:
+            continue
         converted.append({
             "name": tool["name"],
             "description": tool["description"],
@@ -479,6 +481,21 @@ TOOLS = [
             },
             "required": ["idea_id", "name", "thesis", "score", "motivation",
                          "effort", "status"],
+            "additionalProperties": False
+        }
+    },
+    {
+        "type": "function",
+        "name": "idea_review_internal",
+        "description": "Daily GitHub scouting only. Queue a read-only review of a sourced internal Zeus finding.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "slot": {"type": "integer", "minimum": 1, "maximum": 3},
+                "repo": {"type": "string"},
+                "finding": {"type": "string"}
+            },
+            "required": ["slot", "repo", "finding"],
             "additionalProperties": False
         }
     },
@@ -1461,7 +1478,7 @@ def execute_tool(name, args, approval_handler):
         except Exception as e:
             return {"success": False, "message": f"{type(e).__name__}"}
 
-    if name.startswith("board_") or name in ("idea_submit", "idea_incomplete", "systemkarta_spara", "leveranssteg_foresla", "fordelning_spara", "fordelning_besluta", "budget_begar") or name.startswith(("utskick_", "projekt_")):
+    if name.startswith("board_") or name in ("idea_submit", "idea_review_internal", "idea_incomplete", "systemkarta_spara", "leveranssteg_foresla", "fordelning_spara", "fordelning_besluta", "budget_begar") or name.startswith(("utskick_", "projekt_")):
         op = BOARD_OPS.get(name)
         if not op:
             return {
@@ -1724,15 +1741,33 @@ def _request_output_config(goal):
 
 _GITHUB_SCOUTING_PREFIX = "[TEXTLÄGE] [IDÉBEVAKNING] [GITHUB] "
 _GITHUB_SCOUTING_REPORT = (
-    "For daily GitHub scouting, classify each reported internal improvement in the final "
-    "summary on its own line: zeus_formaga | source URL | what was observed and how it "
-    "could improve Zeus. In this scheduled task, the final report line is the handoff for "
-    "learning/component review. It requires no idea_submit "
-    "or claim that an idea was saved. If no business idea qualifies, state 'Inga idéer' "
-    "and explain which sources were checked and why the candidates failed the criteria. "
-    "A source you could not access is a limitation and is not proof of a completed search. "
+    "For daily GitHub scouting, classify internal findings as zeus_formaga. "
+    "For each concrete internal finding, call idea_review_internal with a GitHub repository "
+    "you inspected, the observation, and a slot from 1 to 3. In the final summary use "
+    "one line per finding: zeus_formaga | source URL | same observation as submitted. "
+    "Each line requires a successful review-queue receipt for the same URL. "
+    "If no business idea qualifies, state 'Inga idéer' and explain which sources were "
+    "checked and why the candidates failed. An inaccessible source is a limitation. "
     "The existing requirements for submitting qualifying business ideas still apply."
 )
+
+
+def _scouting_review_missing(summary, history):
+    reported = set()
+    for line in summary.splitlines():
+        if line.strip().lower().startswith("zeus_formaga"):
+            fields = line.split("|", 2)
+            if len(fields) != 3 or not fields[2].strip():
+                return True
+            reported.add((fields[1].strip().lower(), " ".join(fields[2].split())))
+    queued = set()
+    for entry in history:
+        if entry.get("action") != "idea_review_internal":
+            continue
+        result = entry.get("execution_result") or {}
+        if result.get("success") is True and result.get("review_task_id"):
+            queued.add((result.get("repo"), result.get("finding")))
+    return bool(reported - queued)
 
 
 def ask_agent(goal, history, task_state):
@@ -1873,6 +1908,8 @@ def verdict_verified(verdict):
 
 
 def verify_completion(goal, summary, history, task_state, external_evidence=None):
+    if goal.startswith(_GITHUB_SCOUTING_PREFIX) and _scouting_review_missing(summary, history):
+        return {"verified": False, "feedback": "Internt fynd saknar kvitto från idea_review_internal."}
     recent_history = json.dumps(
         [_compact_entry(x, _VERIFY_TRIM_LIMIT) for x in history[-12:]],
         ensure_ascii=False,
@@ -1946,9 +1983,7 @@ def verify_completion(goal, summary, history, task_state, external_evidence=None
             "does change state."
             + (
                 " " + _GITHUB_SCOUTING_REPORT
-                + " A sourced zeus_formaga report line satisfies the "
-                "classification and review-handoff requirements without a saved business idea "
-                "or a separate tool call. "
+                + " Require a successful idea_review_internal receipt for each concrete internal finding. "
                 "The observations and source checks must be supported by recorded evidence. "
                 "If that evidence supports a reasoned 'Inga idéer' result, accept it as "
                 "a valid scouting outcome when the evidence does not identify a concrete internal "

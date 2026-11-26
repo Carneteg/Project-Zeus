@@ -100,6 +100,34 @@ class TheBoard(unittest.TestCase):
 
 
 class IdeaScouting(unittest.TestCase):
+    def test_internal_finding_creates_one_read_only_review_per_slot(self):
+        db = FakeDB()
+        task_id = "c0a80343-7f3b-4d2e-9b1a-343000000001"
+
+        def check(table, row):
+            if any(existing["id"] == row["id"] for existing in db.rows.get(table, [])):
+                raise ValueError("duplicate")
+            row["status"] = "pending"
+
+        db.check = check
+        self.assertNotIn("idea_review_internal", worker.make_idea_ops(db, task_id))
+        review = worker.make_idea_ops(db, task_id, github_scouting=True)["idea_review_internal"]
+        args = {"slot": 1, "repo": "https://github.com/Owner/Project", "finding": "Metod för intern granskning."}
+        first = review(args)
+        self.assertTrue(first["success"])
+        self.assertEqual(first, review(args))
+        self.assertFalse(review(dict(args, finding="Ett annat konkret fynd."))["success"])
+        self.assertFalse(review(dict(args, slot=4))["success"])
+        self.assertFalse(review(dict(args, repo="https://github.com/owner/.."))["success"])
+        row, = db.rows["agent_tasks"]
+        self.assertEqual(row["id"], first["review_task_id"])
+        self.assertEqual(row["source"], "board")
+        self.assertTrue(row["goal"].startswith(worker.GITHUB_REVIEW_GOAL))
+        self.assertIn(task_id, row["goal"])
+        self.assertIn("https://github.com/owner/project", row["goal"])
+        row["status"] = "failed"
+        self.assertFalse(review(args)["success"])
+
     def setUp(self):
         self.saved = worker.idempotent
         worker.idempotent = lambda client, task_id, name, fn, **kw: fn
@@ -203,7 +231,7 @@ class IdeaScouting(unittest.TestCase):
         names = [t["name"] for t in agent.TOOLS]
         self.assertIn("idea_submit", names)
         src = Path(agent.__file__).read_text(encoding="utf-8")
-        self.assertIn('name.startswith("board_") or name in ("idea_submit", "idea_incomplete", "systemkarta_spara", "leveranssteg_foresla", "fordelning_spara", "fordelning_besluta", "budget_begar") or name.startswith(("utskick_", "projekt_"))', src)
+        self.assertIn('name.startswith("board_") or name in ("idea_submit", "idea_review_internal", "idea_incomplete", "systemkarta_spara", "leveranssteg_foresla", "fordelning_spara", "fordelning_besluta", "budget_begar") or name.startswith(("utskick_", "projekt_"))', src)
 
     def test_only_a_scheduled_scouting_task_gets_the_tool(self):
         src = Path(worker.__file__).read_text(encoding="utf-8")
