@@ -15,6 +15,7 @@
 const BL_AKTIVA=['pending','queued','claimed','running','waiting_approval'];
 const BL_STATUS={vantar_svar:'väntar på ditt svar i beslutskön',godkand:'godkänd',justeras:'justeras',ersatt:'ersatt',inaktuell:'inaktuell'};
 const BL_OBEKRAFTAT='Svaret kunde inte bekräftas. En ny baslinje kan ha beställts. Uppdatera och kontrollera läget före ett nytt försök.';
+const BL_MALPROFIL_OBEKRAFTAT='Svaret kunde inte bekräftas. Målprofilen kan ha sparats. Uppdatera och kontrollera läget före ett nytt försök.';
 const BL_DELAT_REPO='Carneteg/zeus-produkter';
 const blUpptagna=new Set(),blMeddelanden=new Map();
 const blArKo=(k,pid)=>!!k&&k.project_id===pid&&typeof k.behovs==='boolean'&&(k.pagaende_omgang===null||Number.isInteger(k.pagaende_omgang))
@@ -210,18 +211,19 @@ async function blMalprofilSpara(pid,form){
    if(/zeus_spärr/.test(t))blSatt(pid,'Nekades: '+uhSparr(e));
    else if(e.code==='42501'||/permission denied/i.test(t))blSatt(pid,'Nekades: bara ägaren sätter målprofilen.');
    else if(e.code==='PGRST202'||/could not find the function/i.test(t))blSatt(pid,'Funktionen finns inte i databasen än (migration 237).');
-   else blSatt(pid,BL_OBEKRAFTAT);
+   else blSatt(pid,BL_MALPROFIL_OBEKRAFTAT);
    return false;
   }
   const rad=blMalprofilRad(res.data);
-  if(!rad){blSatt(pid,BL_OBEKRAFTAT);return false;}
+  if(!rad){blSatt(pid,BL_MALPROFIL_OBEKRAFTAT);return false;}
   ok=true;
   blSatt(pid,'Målprofil version '+rad.version+' är sparad.');
   toast('Målprofilen är sparad.');
   return true;
  }finally{
   blUpptagna.delete(pid);
-  if(blVisas(pid)){if(ok)await vyProjektUnderhuven(pid);else uhRita();}
+  // Vid fel: rita inte om (uhRita nollställer formuläret). Status uppdateras via blSatt.
+  if(ok&&blVisas(pid))await vyProjektUnderhuven(pid);
  }
 }
 document.addEventListener('click',e=>{

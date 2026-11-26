@@ -1222,6 +1222,10 @@ När Tobias mergar C-lista-PR:er (#1008/#1014): uppdatera `RESERVATIONER.json` t
 
 `zeus_malprofil_satt` (237, i drift) är `returns jsonb` och lämnar ett objekt `{malprofil_id, version}`. PostgREST ger en lista bara för `RETURNS TABLE`/`SETOF`. Klienten ska ändå läsa båda formerna (`blMalprofilRad`) och provet ska täcka båda, så ett list-svar inte visas som misslyckad sparning. När två PR:er lägger uppdragsrader sist i `RESERVATIONER.json`: merga main och behåll varje uppdrags-id exakt en gång. Kopiera inte en annan PR:s rad in i den egna.
 
+## 2026-11-26 — Målprofilsprovet måste anropa sparningen
+
+`test-v3-satt-malprofil.cjs` ska köra `blMalprofilSpara` mot stubbad `sb.rpc` med riktig `esc`. Kräv `p_projekt` (inte `p_project`), escapad HTML och att `blUpptagna` ger bara ett rpc-anrop vid dubbelklick. Enbart form/HTML-asserts lämnar mutationer gröna.
+
 ## 2026-11-24 — Självtest 343 är rött mellan 00:00 och 00:20 UTC
 
 `zeus_selftest_rokprov_343` sätter `t_ut` till dagens 04:31 UTC. Sandlådans `created_at` är `now()`. Mellan 00:00 och 00:20 UTC blir första natten samma dygn, så hälsoregeln vid `t_ut` säger att natten inte startade, och prov 9 väntar grönt. Ändra inte migration 343. Kör om jobbet när 343 appliceras efter 00:20 UTC.
