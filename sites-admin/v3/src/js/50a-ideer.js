@@ -263,6 +263,8 @@ async function ideLasKostnad(id){
 // ---- tillstånd ----
 let ideData=null,ideAux=null,ideFlik=null,ideFlikVald=false,ideValdId=null,ideRedigerar=false;
 let ideUpptagen=false,ideOsaker=false,ideMeddelande='';
+// Länken Öppna idén (50c ideOppnaLank): meddelandet när idén inte kan öppnas, och vart vyn ska rulla efter ritningen.
+let ideLankMeddelande='',ideRullaMal=null,ideRitNr=0;
 let ideUppUpptagen=false,ideUppOsaker=false,ideOmUpptagen=false,ideOmOsaker=false,ideUppMeddelande='',ideUppKontrollerad=0;
 let ideKomp=null,ideKompLage='val',ideKompText='',ideKompNot='',ideKompVal={},ideKompFel='',ideUppKalla='fil';
 const ideRaderna=()=>ideData?.rader?.data||null;

@@ -11,6 +11,34 @@
     "kalla": "Tobias svar i planeringsdialogen i Claude Code 2026-11-11 på frågan hur ändringar ska godkännas. Alternativets hela text: \"Ditt beslut från 5 november gäller fullt ut: allt som inte står på listan över sådant som alltid kräver dig införs utan fråga, även efter den här planen.\" Gäller bara lågrisk (BK-A) enligt docs/zeus/ROLLER.md och docs/zeus/DRIFT.md: byggaren för då in posten under migrationer. C-listan, destruktiv SQL och kritisk kvalitetsrisk kräver Tobias eget ja per migration, som förut."
   },
   "migrationer": {
+    "367": {
+      "datum": "2026-11-27",
+      "citat": "ja 367 7063046c",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-27 cirka 12:50 CET, i frågeformuläret: \"ja 367 7063046c (Rekommenderas)\" och \"1123 du mergar (Rekommenderas)\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-27). Svar på Claudes fråga om drift-ja för 367 efter GODKÄNN från fristående Opus-granskning på exakt e5b248a3 och deltagranskning på d678bcaa, med grön CI på d678bcaa. Frågan angav kostnaden: högst 40 kr per projekt och dygn utan ägarens ja. Avgränsat till SQL 367 med nedanstående SHA256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "7063046cc33d81739d67ccb51c64e6bd008795eb3b5e3519049b4a30a9443732",
+      "rollback_sha256": "662e2e4a30114bc49923863c43895096139fff4988f16765fcf92bdc0a085b6b"
+    },
+    "363": {
+      "datum": "2026-11-26",
+      "citat": "ja 363 c41e320e",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-26 cirka 20:00 CET, i frågeformuläret: \"ja 363 c41e320e (Rekommenderas)\" och \"363 du mergar (Rekommenderas)\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-26: tak för 363). Svar på Claudes fråga om drift-ja för 363 efter GODKÄNN från fristående Opus-granskning på exakt 2d4c384a. Frågan angav att byggplaner, omplanering och utredningar efter drift går först till Opus inom taket per dygn, och att nästa modell väljs över taket. Avgränsat till SQL 363 med nedanstående SHA256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "c41e320e5db0fd877f72b1a5bf3d92c8eedca1da2f9f60d9e413d475e0d3966d",
+      "rollback_sha256": "d7955694fb2940441cc69819806bad2c9e6e26c8d769e86e88822fb59e096797"
+    },
+    "366": {
+      "datum": "2026-11-26",
+      "citat": "ja 366 17d9f664",
+      "kalla": "Tobias i frågeformulär 2026-11-26 cirka 20:40 CET, ordagrant: 'ja 366 17d9f664 (Rekommenderas)'. Merge-ja samma formulär: '366 du mergar (Rekommenderas)'.",
+      "sql_sha256": "17d9f664cdfbf93743af3cdcc26273d40c2391294d28c52f8071bd1438fc34f0",
+      "rollback_sha256": "1f5cc28976810a7f88b4019e9ce7f5a200bb3234c03a568a3ca4a655c7920810"
+    },
+    "365": {
+      "datum": "2026-11-26",
+      "citat": "ja 365 432770c2",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-26 cirka 19:45 CET, i frågeformuläret: \"ja 365 432770c2 (Rekommenderas)\" och \"365 du mergar (Rekommenderas)\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-26: rökprovets inlämning binder PR och SHA). Svar på Claudes fråga om drift-ja för 365 efter GODKÄNN från fristående Opus-granskning på exakt edd972ef. Avgränsat till SQL 365 med nedanstående SHA256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "432770c2f599e83d228643a661aa70dee53364e2c53e0703521f8ede25160022",
+      "rollback_sha256": "3edea37a4e656642ef121e2ffecdd6f0777b65382a9d4ddd8ee3a5c87b5e79ff"
+    },
     "364": {
       "datum": "2026-11-26",
       "citat": "ja 364 1605f38e",
