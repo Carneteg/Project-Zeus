@@ -1550,7 +1550,7 @@
       "klart": "npm test i projektmall/ är grönt med prov för formuläret, samtyckestexten och att inga hemligheter finns i mallen.",
       "beroenden": "Kan börjas nu mot en låtsad adress; den riktiga adressen kommer från claude-k5-vantelista-20261125. #1030 (besöksmätning) ändrar också projektmall/tests/mall.test.js och projektmall/index.html: ta in main efter #1030.",
       "kraver_tobias": "Nej för mallen. Tobias ja till e-post på väntelistan finns (2026-11-17, Mingle punkt 4). Publicering kräver ett eget ja.",
-      "lage": "PR #1077. Rematch main bdad74fe (#1104). method=post + action=example.invalid; npm test 14/14. Exact binder till PR-head. Claude mergar efter #1076.",
+      "lage": "PR #1077. Rematch main 83881a90 (#1076). method=post + action=example.invalid; npm test 14/14. Exact binder till PR-head. Claude mergar (1077 du mergar efter 1076).",
       "gren": "cursor/projektmall-vantelista-ac0d",
       "pr": 1077
     },
