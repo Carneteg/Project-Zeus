@@ -1931,9 +1931,9 @@
       "klart": "node sites-admin/build.mjs --check och alla sites-admin/test-v3-*.cjs gröna; test-v3-ide-oppna-lank.cjs blir rött när länken sätts tillbaka till #ideer och när klickhanteraren tas bort; tests.test_contracts, tests.test_reservationer och tests.test_cockpit_live gröna; prövat i Chromium mot den byggda sidan med stubbad data.",
       "beroenden": "Inga.",
       "kraver_tobias": "Ja för merge: sites-admin/ står på C-listan.",
-      "lage": "Byggd lokalt på grenen, ingen PR ännu.",
+      "lage": "PR #1111 öppen. Rättningar efter granskningen (L1–L2, Geminis fynd om synkront fel) och provet i kontrakt.yml ligger i grenen; väntar på granskning av exakt head, grön CI och ägarens merge.",
       "gren": "claude/ide-oppna-lank",
-      "pr": null
+      "pr": 1111
     }
   ]
 }
