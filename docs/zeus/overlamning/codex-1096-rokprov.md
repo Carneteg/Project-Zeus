@@ -10,3 +10,4 @@
 - Nästa steg: Verifiera molnets anrop ihop med RPC:erna, granska exakt PR-head och följ nattens steg i `zeus_rokprov` efter merge.
 - Fristående granskning av mergecommitten hittade att ett misslyckat uppslag av granskarfamiljer gick till generellt körfel. Nu registreras samma tekniska granskningshinder även när uppslaget misslyckas. Ett regressionstest täcker timeout.
 - Integrationsprov mot lokal PostgreSQL 16 med migration 365 och Supabase-stubbar: molnet skrev PR och SHA som service_role, och mergeanropet i GitHub-dubbeln bar samma SHA. Simulerad timeout stoppade ordern, behöll PR och SHA, skapade ett tekniskt ärende och gav inget mergeanrop. 365:s databassjälvtest gav 8/8.
+- Efter att #1111 mergades: tog in main `5cb1d8d4` med en merge och byggde om Kommandobryggan från de sammanslagna källorna.
