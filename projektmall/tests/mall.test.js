@@ -193,12 +193,111 @@ test('index.html har kontaktformulär med e-post och meddelande', () => {
   assert.match(html, /example\.invalid\/zeus-kontakt/);
 });
 
+test('kontaktformuläret postar till låtsad adress utan skript', () => {
+  const html = readFileSync(join(mall, 'index.html'), 'utf8');
+  const form = html.match(/<form\b[^>]*\bid="kontakt"[^>]*>/);
+  assert.ok(form, 'formuläret saknas');
+  assert.match(form[0], /\bmethod="post"/i);
+  assert.match(form[0], /\baction="https:\/\/example\.invalid\/zeus-kontakt"/);
+});
+
+function oppnaKontakt(url) {
+  const statusEl = { textContent: '' };
+  const email = { value: '' };
+  const meddelande = { value: '' };
+  let lyssnare = null;
+  const form = {
+    email,
+    meddelande,
+    getAttribute(namn) {
+      if (namn === 'data-url') return url;
+      if (namn === 'data-projekt') return 'prov';
+      return '';
+    },
+    addEventListener(typ, fn) {
+      if (typ === 'submit') lyssnare = fn;
+    },
+  };
+  const anrop = [];
+  vm.runInNewContext(readFileSync(join(mall, 'zeus-kontakt.js'), 'utf8'), {
+    document: {
+      getElementById(id) {
+        if (id === 'kontakt') return form;
+        if (id === 'kontakt-status') return statusEl;
+        return null;
+      },
+    },
+    fetch(adress, opts) {
+      anrop.push({ adress, opts });
+      return Promise.resolve({ ok: true });
+    },
+  });
+  assert.equal(typeof lyssnare, 'function');
+  return {
+    anrop,
+    email,
+    meddelande,
+    submit() {
+      lyssnare({ preventDefault() {} });
+      return Promise.resolve().then(() => statusEl.textContent);
+    },
+  };
+}
+
+test('kontakt gör 0 anrop utan meddelande och 1 med giltig e-post', async () => {
+  const sida = oppnaKontakt('https://example.test/zeus-kontakt');
+  sida.email.value = 'a@b.co';
+  sida.meddelande.value = '';
+  assert.equal(await sida.submit(), 'E-post och meddelande krävs.');
+  assert.equal(sida.anrop.length, 0);
+  sida.meddelande.value = 'Hej';
+  assert.equal(await sida.submit(), 'Meddelandet är skickat.');
+  assert.equal(sida.anrop.length, 1);
+  const opts = sida.anrop[0].opts;
+  assert.equal(opts.credentials, 'omit');
+  assert.equal(opts.headers['content-type'], 'text/plain');
+  const kropp = JSON.parse(opts.body);
+  assert.equal(kropp.email, 'a@b.co');
+  assert.equal(kropp.meddelande, 'Hej');
+  assert.equal(kropp.typ, 'kontakt');
+});
+
+test('kontakt: ogiltig e-post skickas inte', async () => {
+  const sida = oppnaKontakt('https://example.test/zeus-kontakt');
+  sida.email.value = 'abc';
+  sida.meddelande.value = 'Hej';
+  assert.equal(await sida.submit(), 'Ange en giltig e-postadress.');
+  assert.equal(sida.anrop.length, 0);
+});
+
+test('kontakt: e-post längre än 254 tecken skickas inte', async () => {
+  const sida = oppnaKontakt('https://example.test/zeus-kontakt');
+  sida.meddelande.value = 'Hej';
+  sida.email.value = `${'a'.repeat(243)}@example.com`;
+  assert.equal(sida.email.value.length, 255);
+  assert.equal(await sida.submit(), 'Ange en giltig e-postadress.');
+  assert.equal(sida.anrop.length, 0);
+  sida.email.value = `${'a'.repeat(242)}@example.com`;
+  assert.equal(sida.email.value.length, 254);
+  assert.equal(await sida.submit(), 'Meddelandet är skickat.');
+  assert.equal(sida.anrop.length, 1);
+});
+
+test('kontakt: låtsad adress anropas inte ens med giltig e-post och meddelande', async () => {
+  const sida = oppnaKontakt('https://example.invalid/zeus-kontakt');
+  sida.email.value = 'a@b.co';
+  sida.meddelande.value = 'Hej';
+  assert.equal(await sida.submit(), 'Kontaktformuläret är inte kopplat än.');
+  assert.equal(sida.anrop.length, 0);
+});
+
 test('zeus-kontakt.js skickar text/plain utan cookies eller nycklar', () => {
   const js = readFileSync(join(mall, 'zeus-kontakt.js'), 'utf8');
   assert.match(js, /content-type.*text\/plain/);
   assert.match(js, /credentials:\s*"omit"/);
   assert.match(js, /typ:\s*"kontakt"/);
   assert.match(js, /E-post och meddelande krävs/);
+  assert.match(js, /Ange en giltig e-postadress/);
   assert.doesNotMatch(js, /service_role|SUPABASE_SERVICE|api[_-]?key|sk-[a-zA-Z0-9]/i);
   assert.doesNotMatch(js, /document\.cookie|localStorage|sessionStorage/);
 });
@@ -214,7 +313,7 @@ test('mallen med insatt slug ryms under MALL_MAX i cloud/provision.py', () => {
       + 'total = sum(len(t.encode()) for _, t in files)\n'
       + 'assert any(r == "zeus-besok.js" for r, _ in files)\n'
       + 'assert any(r == "zeus-vantelista.js" for r, _ in files)\n'
-+ 'assert any(r == "zeus-kontakt.js" for r, _ in files)\n'
+      + 'assert any(r == "zeus-kontakt.js" for r, _ in files)\n'
       + 'assert any("data-projekt=\\"elpriskollen\\"" in t for r, t in files if r == "index.html")\n'
       + 'print(MALL_MAX, total)\n'
       + 'assert total <= MALL_MAX, (total, MALL_MAX)\n',

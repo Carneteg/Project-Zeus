@@ -6,10 +6,14 @@
   var status = document.getElementById("kontakt-status");
   form.addEventListener("submit", function (ev) {
     ev.preventDefault();
-    var email = (form.email && form.email.value) || "";
-    var meddelande = (form.meddelande && form.meddelande.value) || "";
-    if (!email || !meddelande.trim()) {
+    var email = ((form.email && form.email.value) || "").trim();
+    var meddelande = ((form.meddelande && form.meddelande.value) || "").trim();
+    if (!email || !meddelande) {
       if (status) status.textContent = "E-post och meddelande krävs.";
+      return;
+    }
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (status) status.textContent = "Ange en giltig e-postadress.";
       return;
     }
     if (!url || url.indexOf("example.invalid") !== -1) {
