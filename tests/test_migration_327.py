@@ -132,9 +132,11 @@ class Migration327(unittest.TestCase):
         # 338 ersätter 333:s självtest ordagrant utom fixturen i test 8. Dess test 6 läser zeus_byggplan_ur_uppdrag i
         # självtestet, inte i en spärr före ändring (tests/db/nattprov_338.sql). Undantaget gäller bara den funktionen:
         # resten av 338 prövas som alla andra filer.
+        # 363 ersätter 327:s källkontroll och 327:s självtest (333:s version) ordagrant utom att de godtar 363:s
+        # planeringsmål (tests/test_migration_363.py); läsningen står i källkontrollen och självtestet, inte i en spärr.
         sjalvtest_338 = re.compile(r"(?s)CREATE OR REPLACE FUNCTION public\.zeus_selftest_l_stadning_333\(\)\n.*?\nend \$function\$;\n")
         for f in sorted((ROOT / "supabase/migrations").glob("[0-9][0-9][0-9]_*.sql")):
-            if int(f.name[:3]) > 230 and f != MIG_FIL and f.name not in ("330_kallrepo_import_las.sql", "333_l_stadning.sql"):
+            if int(f.name[:3]) > 230 and f != MIG_FIL and f.name not in ("330_kallrepo_import_las.sql", "333_l_stadning.sql", "363_kritisk_planering.sql"):
                 t = f.read_text(encoding="utf-8")
                 if f.name == "338_nattprov_fixturer.sql":
                     t, n = sjalvtest_338.subn("", t)
