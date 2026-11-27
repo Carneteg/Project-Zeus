@@ -9,11 +9,11 @@ declare
   h text;
 begin
   for r in select * from (values
-    ('public.zeus_byggplan_planeringsmal(uuid)', 'c6cdb782b7b3cb1fb257071a4a6baeed', '500a898f1c0cf809f1d0df7acf2e6412', true, 's', '{postgres=X/postgres,service_role=X/postgres}'),
+    ('public.zeus_byggplan_planeringsmal(uuid)', 'c6cdb782b7b3cb1fb257071a4a6baeed', 'fb1648cd7a593e911ea7ec20514d72bc', true, 's', '{postgres=X/postgres,service_role=X/postgres}'),
     ('public.zeus_byggplan_ur_uppdrag()', 'e0840888adf1aa66a3ba70c1cbfde64f', '979ad3232eb4c4d5c9be4727246171e7', true, 'v', '{postgres=X/postgres}'),
-    ('public.zeus_byggplan_kalla_327(jsonb)', '293098611e9dcbee8b59138dc074cb4c', '3b69b7e5f789076370f680007aec2424', false, 's', '{postgres=X/postgres}'),
-    ('public.zeus_selftest_byggplan_repo_327()', '460d0528e408f8035ca11a79e97c56d9', '7c41f3c558c265e68442384a5f839128', false, 'v', '{postgres=X/postgres}'),
-    ('public.zeus_selftest_kallrepo_import_330()', 'a0e7c42dc732af613e8e132200460e73', '869ba0e7c7ed450dca1a88ba95d7cb47', false, 'v', '{postgres=X/postgres}')
+    ('public.zeus_byggplan_kalla_327(jsonb)', '293098611e9dcbee8b59138dc074cb4c', 'cc043304c45851da8d195e9bf4bb83f0', false, 's', '{postgres=X/postgres}'),
+    ('public.zeus_selftest_byggplan_repo_327()', '460d0528e408f8035ca11a79e97c56d9', '81b893650be1ade157ec3dc598d2ab3d', false, 'v', '{postgres=X/postgres}'),
+    ('public.zeus_selftest_kallrepo_import_330()', 'a0e7c42dc732af613e8e132200460e73', 'ad372d1e66d63d29568927f45156b4c4', false, 'v', '{postgres=X/postgres}')
   ) src(fn, fore, efter, sec, vol, acl) loop
     select * into p from pg_catalog.pg_proc where oid = to_regprocedure(r.fn);
     h := md5(pg_get_functiondef(p.oid));
@@ -101,7 +101,7 @@ begin
                    || pl.version || ' är klar, alla ' || jsonb_array_length(pl.delar) || ' delar är godkända.'
               else 'Föreslå en byggplan för projektet "' || p.name || '".' end
       || E'\n\nI finish_task.summary ska du lämna hela byggplanen som ett enda JSON-objekt, utan inledning, kodstaket eller eftertext. '
-      || E'En kort sammanfattning av planen räcker inte. Lägg motiveringen i fältet "motivering". Format:\n'
+      || E'Svara med en kort motivering i JSON-fältet "motivering" och alla delar i "delar". Format:\n'
       || '{"motivering": "...", "delar": [{"nr": 1, "titel": "...", "mal": "...", "klart_nar": ["..."],'
       || ' "sokvagar": ["..."], "uppskattad_sek": 50, "klass": "koda-liten"}]}'
       || coalesce(E'\n\nTes: ' || left(p.thesis, 600), '')
@@ -147,7 +147,7 @@ begin
               else E'\n\nRegler: 1–20 delar i ordning. Del 1 är alltid ett skelett: minsta sida från början till slut med'
                    || ' CI och förhandsvisning. Varje del har titel, mål, 1–10 prov för när den är klar, 1–20 tillåtna' end
       || ' sökvägar (relativa, utan .. och utan .github), en uppskattad kostnad i kronor och klassen koda-liten'
-      || ' eller koda-stor. Ingenting publiceras.', 8000);  -- 229: 50 kr
+      || ' eller koda-stor. Ingenting publiceras. Använd inga ```json-kodstaket i finish_task.summary.', 8000);  -- 229: 50 kr
 end $function$;
 
 CREATE OR REPLACE FUNCTION public.zeus_byggplan_ur_uppdrag()
@@ -230,7 +230,7 @@ begin
   return case
     when v ->> 'md5' is distinct from '1b3666d86815e6f31a63d78d4e16c9a4' and v ->> 'md5' is distinct from '7d58d41e5f233302ccb7b3a6e96cdef2'
          and v ->> 'md5' is distinct from 'c6cdb782b7b3cb1fb257071a4a6baeed'  -- 363
-         and v ->> 'md5' is distinct from '500a898f1c0cf809f1d0df7acf2e6412'
+         and v ->> 'md5' is distinct from 'fb1648cd7a593e911ea7ec20514d72bc'
       then 'okänd källa för zeus_byggplan_planeringsmal (md5 ' || coalesce(v ->> 'md5', '?') || ')'
     when v ->> 'agare' is distinct from 'postgres' or v ->> 'acl' is distinct from '{postgres=X/postgres,service_role=X/postgres}'
       then 'oväntad ägare eller ACL för zeus_byggplan_planeringsmal (' || coalesce(v ->> 'agare', '?') || ', ' || coalesce(v ->> 'acl', '?') || ')'
@@ -380,7 +380,7 @@ begin
   msg := case
     when zeus_byggplan_kalla_327() is not null then 'läget nu underkänns: ' || zeus_byggplan_kalla_327()
     when md5(pg_get_functiondef('zeus_byggplan_planeringsmal(uuid)'::regprocedure)) not in ('7d58d41e5f233302ccb7b3a6e96cdef2', 'c6cdb782b7b3cb1fb257071a4a6baeed')
-         and md5(pg_get_functiondef('zeus_byggplan_planeringsmal(uuid)'::regprocedure)) <> '500a898f1c0cf809f1d0df7acf2e6412'
+         and md5(pg_get_functiondef('zeus_byggplan_planeringsmal(uuid)'::regprocedure)) <> 'fb1648cd7a593e911ea7ec20514d72bc'
       then 'planeringsmålet är inte 327:s'
     when md5(pg_get_functiondef('zeus_byggplan_ur_uppdrag()'::regprocedure)) not in ('ac7c51febdbd5e3c1392e09658250047', 'e0840888adf1aa66a3ba70c1cbfde64f')  -- 333
          and md5(pg_get_functiondef('zeus_byggplan_ur_uppdrag()'::regprocedure)) <> '979ad3232eb4c4d5c9be4727246171e7'
@@ -667,8 +667,9 @@ begin
       then 'zeus_repo_for_uppdrag är inte 330:s'
     when md5(pg_get_functiondef('zeus_projekt_kallrepo_import(uuid)'::regprocedure)) <> '4cf0cb78348da74a7a1e476a5ed81cd3'
       then 'zeus_projekt_kallrepo_import är inte 330:s'
-    when md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) not in ('5fd4c8e9997537df45d8f2e9fa06b3f5', '1f23e78aa56b73a3451fa2b8bef48c35', '293098611e9dcbee8b59138dc074cb4c')  -- 333/363
-         and md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) <> '3b69b7e5f789076370f680007aec2424'
+    when md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) not in ('5fd4c8e9997537df45d8f2e9fa06b3f5', '1f23e78aa56b73a3451fa2b8bef48c35')  -- 333
+         and md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) <> '293098611e9dcbee8b59138dc074cb4c'  -- 363
+         and md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) <> 'cc043304c45851da8d195e9bf4bb83f0'
       then 'zeus_byggplan_kalla_327 är inte 330:s eller 333:s'
     when (select coalesce(p.proacl::text, '') from pg_proc p where p.oid = 'zeus_projekt_kallrepo(uuid)'::regprocedure) <> '{postgres=X/postgres}'
       or (select coalesce(p.proacl::text, '') from pg_proc p where p.oid = 'zeus_repo_for_uppdrag(uuid,uuid)'::regprocedure)

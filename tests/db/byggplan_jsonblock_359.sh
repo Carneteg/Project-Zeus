@@ -33,7 +33,8 @@ fore=$(source_hashes)
 for pass in 1 2; do
   $Q -1 -d "$DB" -f "$REPO/supabase/migrations/359_byggplan_jsonblock.sql"
 done
-for entry in byggplan_jsonblock_353:9 byggplan_repo_327: kallrepo_import_330: kritisk_planering_363:17; do
+for entry in byggplan_jsonblock_353:9 byggplan_repo_327: kallrepo_import_330: kritisk_planering_363:17 \
+  arbetsrum: beslutsloop: l_stadning_333: styrkontroller:; do
   [ "$entry" != ] || continue
   suite=${entry%:*}
   expected=${entry#*:}

@@ -8,11 +8,11 @@ declare
   h text;
 begin
   for r in select * from (values
-    ('public.zeus_byggplan_planeringsmal(uuid)', 'c6cdb782b7b3cb1fb257071a4a6baeed', '500a898f1c0cf809f1d0df7acf2e6412', true, 's', '{postgres=X/postgres,service_role=X/postgres}'),
+    ('public.zeus_byggplan_planeringsmal(uuid)', 'c6cdb782b7b3cb1fb257071a4a6baeed', 'fb1648cd7a593e911ea7ec20514d72bc', true, 's', '{postgres=X/postgres,service_role=X/postgres}'),
     ('public.zeus_byggplan_ur_uppdrag()', 'e0840888adf1aa66a3ba70c1cbfde64f', '979ad3232eb4c4d5c9be4727246171e7', true, 'v', '{postgres=X/postgres}'),
-    ('public.zeus_byggplan_kalla_327(jsonb)', '293098611e9dcbee8b59138dc074cb4c', '3b69b7e5f789076370f680007aec2424', false, 's', '{postgres=X/postgres}'),
-    ('public.zeus_selftest_byggplan_repo_327()', '460d0528e408f8035ca11a79e97c56d9', '7c41f3c558c265e68442384a5f839128', false, 'v', '{postgres=X/postgres}'),
-    ('public.zeus_selftest_kallrepo_import_330()', 'a0e7c42dc732af613e8e132200460e73', '869ba0e7c7ed450dca1a88ba95d7cb47', false, 'v', '{postgres=X/postgres}')
+    ('public.zeus_byggplan_kalla_327(jsonb)', '293098611e9dcbee8b59138dc074cb4c', 'cc043304c45851da8d195e9bf4bb83f0', false, 's', '{postgres=X/postgres}'),
+    ('public.zeus_selftest_byggplan_repo_327()', '460d0528e408f8035ca11a79e97c56d9', '81b893650be1ade157ec3dc598d2ab3d', false, 'v', '{postgres=X/postgres}'),
+    ('public.zeus_selftest_kallrepo_import_330()', 'a0e7c42dc732af613e8e132200460e73', 'ad372d1e66d63d29568927f45156b4c4', false, 'v', '{postgres=X/postgres}')
   ) src(fn, fore, efter, sec, vol, acl) loop
     select * into p from pg_catalog.pg_proc where oid = to_regprocedure(r.fn);
     h := md5(pg_get_functiondef(p.oid));
