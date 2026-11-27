@@ -28,6 +28,13 @@ async function basAnrop(): Promise<Record<string, unknown>> {
   return structuredClone(await readJson("../../../contracts/vaxel/examples/request.ok.json"));
 }
 
+/** Samma anrop utan verktyg: auto gäller bara anrop utan agentloop (2026-11-27). */
+async function basAnropUtanVerktyg(): Promise<Record<string, unknown>> {
+  const b = await basAnrop();
+  const { tools: _t, tool_choice: _c, ...rq } = b.request as Record<string, unknown>;
+  return { ...b, request: rq };
+}
+
 Deno.test("extractJsonBlock: giltigt objekt", () => {
   const r = extractJsonBlock("motivering\n```json\n{\"steg\":[1]}\n```\n");
   assert(r.ok);
@@ -70,7 +77,7 @@ Deno.test("contentText: blocklista", () => {
 });
 
 Deno.test("anropKraverJsonBlock: auto när prompten ber om ```json", async () => {
-  const ok = await basAnrop() as unknown as VaxelRequest;
+  const ok = await basAnropUtanVerktyg() as unknown as VaxelRequest;
   assert(!anropKraverJsonBlock(ok), "request.ok har inget ```json");
   const med = {
     ...ok,
@@ -81,6 +88,25 @@ Deno.test("anropKraverJsonBlock: auto när prompten ber om ```json", async () =>
     },
   };
   assert(anropKraverJsonBlock(med));
+});
+
+Deno.test("anropKraverJsonBlock: agentloop med verktyg tänder inte auto", async () => {
+  const ok = await basAnropUtanVerktyg() as unknown as VaxelRequest;
+  const prompt = "[TEXTLÄGE] [OMPLANERA x] [KRITISK] Svara med motivering och planen mellan ```json och ```.";
+  const utan = { ...ok, klass: "skriva", request: { ...ok.request, messages: [{ role: "user", content: prompt }] } };
+  assert(anropKraverJsonBlock(utan), "utan verktyg: auto som förut");
+  const med = {
+    ...utan,
+    request: {
+      ...utan.request,
+      tools: [{ name: "finish_task", description: "Avsluta", input_schema: { type: "object", properties: {} } }],
+    },
+  } as unknown as VaxelRequest;
+  assert(!anropKraverJsonBlock(med), "med verktyg: svaret kan vara tool_use, inget krav");
+  const tomLista = { ...utan, request: { ...utan.request, tools: [] } } as unknown as VaxelRequest;
+  assert(anropKraverJsonBlock(tomLista), "tom verktygslista räknas som utan verktyg");
+  const explicit = { ...med, kraver_json_block: true } as unknown as VaxelRequest;
+  assert(anropKraverJsonBlock(explicit), "explicit true vinner även med verktyg");
 });
 
 Deno.test("anropKraverJsonBlock: inbäddat exempel är inte auto", async () => {
