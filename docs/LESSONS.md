@@ -1260,6 +1260,14 @@ Planeringsuppdrag som ska gå till familjer med godtagna planer skickar `las_fam
 
 När main och en `cursor/`-gren båda ändrat `docs/zeus/RESERVATIONER.json`: ta main:s kö (nya rader och Mergad-kvitton) och behåll grenens egen uppdragsrad med exakt `gren` (samma sträng som grenen) och `pr`. `fel_i_uppdragspart` kräver den exakta grenen. Main kan ha nollställt raden till köad med ett kortare grennamn. Bygg om `sites-admin/v3/index.html` bara om `node sites-admin/build.mjs --check` faller, eller om en PR som bäddar in RESERVATIONER (som #1046) redan ligger på main.
 
+## 2026-11-25 — Växeln: ogiltigt strukturerat svar är fel, inte klar
+
+Ersatt 2026-11-26: auto på varje förekomst av ```json är för brett (se raden samma datum). Det som består: saknas eller trasigt block när kravet gäller → `status=fel` med kostnad, sedan nästa kandidat. `typat_beslut` har egen väg.
+
+## 2026-11-26 — Växeln: smal JSON-kontroll, ren felväg, Tobias mergar
+
+Auto på ```json var som helst i prompten räknar ett giltigt prosa-svar i `las-stor`, `sammanfatta` och `granska` som fel, kostar upp till två försök och spärrar modellen en timme (353). Auto: ta bort inbäddade exempel-staket (` ```json` + `{`/`[` … ` ``` `) först; kvarvarande ` ```json\b` är instruktion. Ordgräns så ` ```jsonc` inte träffar. Explicit `kraver_json_block: true` vinner; `false` stänger av. Omärkt ` ``` ` = saknar JSON-block (medvetet strikt). Beslutet (`status: "fel"`, `nasta: "fortsatt"`, avbryt för las-stor och kontrollprov) ligger i `struktureratSvarBeslut`. Felvägen i `index.ts` måste bokföra `kostnad_sek: cost` (inte 0) — prov i `strukturerat_svar_test.ts` och `test_contracts.py`. `supabase/functions/` står i mergevaktens `C_MAPPAR`: Tobias mergar, Cursor mergar inte. Ingen klient skickar `kraver_json_block` före publicering.
+
 ## 2026-11-25 — Växeln: unacknowledged_recent_failure avklingar
 
 Tobias 2026-11-13-regeln (inget mer arbete efter okvitterat fel) hålls i `UNACKNOWLEDGED_HOLD_MS` (1 h). Efter hold blir familjen åter valbar som obekräftad eller med äldre kvitto; annars stänger den ute permanent (mistral-small/gpt-6-luna). Klar efter fel = omedelbar kvittering. Publicering av ändringen kräver Tobias.

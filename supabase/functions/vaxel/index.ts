@@ -47,6 +47,7 @@ import {
   keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, openAIResponsesUrl, type Price, providerUnavailable, responseBody, type Route,
   avvisatOversattAnrop, kaskadSkip, serviceRoleCaller, settingInt, shouldFallBack,
   GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type PrisSnapshot, filterLasFamiljer, planRoutes, researchAvrakning,
+  anropKraverJsonBlock, contentText, struktureratSvarBeslut,
   type ResearchUsage, type Skipped, toOpenAIChat, toOpenAIResponses, needsOpenAIResponses, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
@@ -979,6 +980,34 @@ Deno.serve(async (req: Request) => {
             ...cacheFields(usage),
           });
           return json(409, errorBody("internt_fel", escalation, trace, anropId, hoppade));
+        }
+        // Strukturerat svar: beslutet (fel, inte klar; nästa kandidat, inte tyst return)
+        // ligger i struktureratSvarBeslut. Kostnaden bokförs så 353:s felspärr hoppar över modellen.
+        const formBeslut = struktureratSvarBeslut({
+          kraver: anropKraverJsonBlock(r),
+          text: contentText(svar.content),
+          lasStor,
+          kontrollprov: recoveryProbe != null,
+        });
+        if (formBeslut.krav && !formBeslut.ok) {
+          lastError = `${route.model}: ${formBeslut.fel}`;
+          await finish(anropId, {
+            status: formBeslut.status, kostnad_sek: cost, latency_ms: Date.now() - started,
+            tokens_in: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
+            tokens_out: usage.output_tokens ?? 0,
+            fel: lastError.slice(0, 500),
+            ...cacheFields(usage),
+          });
+          rejectCandidate(route, formBeslut.orsak);
+          if (recoveryProbe) {
+            await db("rpc/zeus_modellanslutning_slutfor", {method: "POST", body: JSON.stringify({
+              p_probe: recoveryProbe.probe_id, p_anrop_id: anropId, p_capability_ok: false,
+            })});
+          }
+          if (formBeslut.nasta === "avbryt") {
+            return json(502, errorBody("leverantor_fel", lastError, trace, anropId, hoppade));
+          }
+          continue;
         }
         await finish(anropId, {
           status: "klar", kostnad_sek: cost, latency_ms: Date.now() - started,
