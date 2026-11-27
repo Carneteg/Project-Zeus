@@ -74,7 +74,7 @@ function pulsBeslutHtml(koRader,pid){
  const sorterade=[...koRader].sort((a,b)=>String(a.skapad_at||'').localeCompare(String(b.skapad_at||'')));
  const forsta=sorterade[0],rest=sorterade.length-1;
  let h='<div class="jn-beslut" data-jn="beslut">'+beslutKort(forsta);
- if(rest>0)h+='<p class="dampad"><a href="#beslut">+'+rest+' till i beslutskön</a> (filtrerat på projektet när du öppnar kön).</p>';
+ if(rest>0)h+='<p class="dampad"><a href="#beslut">+'+rest+' till i beslutskön</a></p>';
  else h+='<p class="dampad"><a href="#beslut">Öppna beslutskön →</a></p>';
  return h+'</div>';
 }

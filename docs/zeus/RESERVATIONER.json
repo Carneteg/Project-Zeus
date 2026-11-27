@@ -2010,7 +2010,7 @@
       "klart": "Tre lägen i klientprov + Portfölj beslutKort + icke-tom fallback; build --check; Exact GODKÄNN.",
       "beroenden": "#1105 mergad. Migration 367 förbättrar läget men krävs inte.",
       "kraver_tobias": "Ja: PR:en ändrar .github/workflows/kontrakt.yml (C-listan).",
-      "lage": "PR #1128. Rematch main 8368cc01 (#1117). Just nu beslutKort på Arbetsrum/Styrning/Portfölj. Exact binder till PR-head. kontrakt.yml C-lista → Tobias mergebeslut. Cursor mergar inte.",
+      "lage": "PR #1128. Rematch 8368cc01. Fix: Just nu följer pfFilter (Aktiva döljer pausad). Exact binder till PR-head. kontrakt.yml C-lista → Tobias. Cursor mergar inte.",
       "gren": "cursor/projektsidor-just-nu-1110-4ba6",
       "pr": 1128,
       "arende": 1110

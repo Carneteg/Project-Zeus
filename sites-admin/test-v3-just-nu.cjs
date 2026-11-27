@@ -158,7 +158,7 @@ function setup({ lageRader = null, ko = [], puls = [] } = {}) {
   assert(src.includes('lasProjektLage'), 'mutation: Just nu läser läget');
   assert(src.includes('pulsBeslutFranKo') && src.includes('pulsLista(lageKarta,ko)'), 'mutation: Portfölj får ko');
   const pf = fs.readFileSync(path.join(__dirname, 'v3/src/js/49-portfolj.js'), 'utf8');
-  assert(pf.includes('pulsLista(undefined,pfPulsKo)'), 'mutation: Portfölj skickar beslutsko');
+  assert(pf.includes('pulsLista(pfLageKartaForFilter(),pfPulsKo)') && pf.includes('function pfLageKartaForFilter'), 'mutation: Portfölj skickar beslutsko filtrerad på pfFilter');
 
   console.log('test-v3-just-nu: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
