@@ -1593,12 +1593,12 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "status": "köad",
+      "status": "granskning",
       "skrivomrade": "projektmall/index.html, projektmall/*.js, projektmall/tests/**",
       "klart": "npm test i projektmall/ är grönt med prov för formuläret och felhanteringen.",
       "beroenden": "Den riktiga mottagaren kommer från claude-k7-meddelanden-20261125; kan byggas mot en låtsad adress. #1030 (besöksmätning) ändrar också projektmall/tests/mall.test.js och projektmall/index.html: ta in main efter #1030.",
       "kraver_tobias": "Nej för mallen. Första kundsvaret kräver Tobias.",
-      "lage": "PR #1080. Bas main. Rematch efter #1084. Exact binder till PR-head. Claude BK-A merge efter #1084.",
+      "lage": "PR #1080. Rematch main b16e184b (#1123). method=post + action=example.invalid; e-posttrim/format/254; DOM-prov. Exact binder till PR-head. Claude BK-A merge.",
       "gren": "cursor/projektmall-kontakt-ac0d",
       "pr": 1080
     },
@@ -1834,7 +1834,7 @@
       "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "PR #1067 rematch efter #1046 (e7fb1521). Väntar Exact GODKÄNN + grön CI. Claude BK-A merge.",
+      "lage": "Mergad #1067 (48a5a522). #1061/#1030/#1031/#1034/#1059/#1046 bokförda Mergad på main.",
       "gren": "cursor/zeus-kvitto-1061-mergad-092a",
       "pr": 1067
     },
@@ -1991,6 +1991,45 @@
       "lage": "Byggd lokalt på grenen 2026-11-27 från main b16e184b. Inte granskad, inte pushad, ingen PR.",
       "gren": "claude/omplanering-baslinje-369",
       "pr": null
+    },
+    {
+      "id": "cursor-projektsidor-vansterkolumn-20261126",
+      "vad": "Kommandobryggan: vänsterkolumn med Zeus+projekt och en sida per projekt (#1091 / #1097 punkt 1). Dagens Zeus-vy oförändrad; kolumnen bredvid. Mockup godkänd av Tobias. Ingen migration. Läsning via lasSlinga/befintlig Väntar-på-dig-data; beslutKort återanvänds.",
+      "kedjesteg": "R6 (projekt synliga bredvid Zeus; beslut per projekt)",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "claude",
+      "status": "pågår",
+      "skrivomrade": "sites-admin/v3/src/js/63-projektsidor.js (ny), sites-admin/v3/src/css/09-projekt-rail.css (ny), sites-admin/v3/src/js/10-rutter.js, sites-admin/v3/src/js/41c-vantar.js (vantarEfterLas-krok + phase), sites-admin/v3/src/layout.html, sites-admin/v3/PARITET.json, sites-admin/v3/index.html (build), sites-admin/test-v3-projektsidor.cjs (ny), sites-admin/test-v3-nav.cjs, tests/test_projekt_rail_overlap.py (ny), .github/workflows/kontrakt.yml, docs/zeus/overlamning/cursor-projektsidor-vansterkolumn-20261126.md, docs/LESSONS.md, docs/zeus/AGARBESLUT.md, docs/zeus/RESERVATIONER.json",
+      "klart": "Smal ikonrad ~56 px (Tobias), #vy≥1600 på 1920, utfälld på projektnivå, överlappsprov 0 px, Exact GODKÄNN, cockpit_live orörd.",
+      "beroenden": "#1046, #1068, #1106, #1087 mergade. Main fa63fe0b (#1107).",
+      "kraver_tobias": "Ja: PR:en ändrar .github/workflows/kontrakt.yml. Tobias har sagt \"1105 du mergar\" — Claude mergar efter GODKÄNN på exakt head och grön CI.",
+      "lage": "PR #1105. Rematch main e36b85e2 (#1124). Exact binder till PR-head. Claude mergar (Tobias «1105 du mergar»). Cursor mergar inte.",
+      "gren": "cursor/projektsidor-vansterkolumn-4ba6",
+      "pr": 1105,
+      "arende": 1091
+    },
+    {
+      "id": "cursor-kvitto-1067-mergad-20261126",
+      "vad": "Bokför Mergad #1067 i RESERVATIONER efter Claude merge.",
+      "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "lage": "Mergad #1117 (8368cc01). #1067 bokförd Mergad på main.",
+      "gren": "cursor/zeus-kvitto-1067-mergad-092a",
+      "pr": 1117,
+      "status": "mergad"
+    },
+    {
+      "id": "cursor-kvitto-1117-mergad-20261127",
+      "vad": "Bokför Mergad #1117 i RESERVATIONER efter Claude merge.",
+      "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "lage": "PR #1129. Anmält: docs/zeus/RESERVATIONER.json + v3-ombyggnad. Väntar Exact GODKÄNN + grön CI. Cursor mergar inte.",
+      "gren": "cursor/zeus-kvitto-1117-mergad-092a",
+      "pr": 1129,
+      "status": "pågår"
     }
   ]
 }

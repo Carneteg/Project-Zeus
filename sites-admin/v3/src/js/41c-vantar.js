@@ -112,7 +112,7 @@ async function vantarLas(){
   (async()=>{const m=await lasProjektLage();return m?{data:m}:{fel:LAGE_OKAND};})(),
   vantarLasTabell('Byggplanerna',()=>sb.from('zeus_byggplaner').select('id,project_id,version,status,total_sek,created_at').order('created_at',{ascending:false}).limit(VANTAR_MAX+1),
    r=>vantarUUID(r.id)&&vantarUUID(r.project_id)&&Number.isInteger(r.version)&&typeof r.status==='string'),
-  vantarLasTabell('Projekten',()=>sb.from('board_projects').select('id,name,status').limit(VANTAR_MAX+1),r=>vantarUUID(r.id)),
+  vantarLasTabell('Projekten',()=>sb.from('board_projects').select('id,name,status,phase').limit(VANTAR_MAX+1),r=>vantarUUID(r.id)),
   vantarLasTabell('Driftläget',()=>sb.from('zeus_pagar_nu').select('*').eq('typ','drift').limit(VANTAR_MAX+1),r=>schemaCheck(HEM_PAGAR_SCHEMA,r)),
   vantarLasTabell('Arbetsläget',()=>sb.from('zeus_arbetslage').select('*').eq('ansvarig','tobias').order('ordning').limit(VANTAR_MAX+1),r=>schemaCheck(VANTAR_ARBETE_SCHEMA,r)),
   vantarLasTabell('Ärendena',()=>sb.from('zeus_arende').select('id,kalla,ansvarig,status,rubrik,nasta_atgard,project_id,skapad_at,senast_sedd_at').eq('ansvarig','agaren').in('status',['oppen','pagar']).order('skapad_at',{ascending:true}).limit(VANTAR_MAX+1),
@@ -351,9 +351,11 @@ function vantarSatAntal(b){
 async function vyVantar(){
  const nr=sekvNy('vantar'),aktuell=()=>sekvAktuell('vantar',nr)&&!(aktuellRutt&&aktuellRutt.id!=='vantar');
  try{
-  const b=vantarBild(await vantarLasMedGrans());
+  const d=await vantarLasMedGrans();
+  const b=vantarBild(d);
   if(!sekvAktuell('vantar',nr))return;
   vantarSatAntal(b);
+  try{vantarEfterLas?.(d);}catch{}
   if(VANTAR_SLINGA)lasStampla(VANTAR_SLINGA); // den öppna flikens läsning räknas som bakgrundens senaste
   if(!aktuell())return;
   farskStampla('vantar');
@@ -365,6 +367,8 @@ BYGGDA.vantar=()=>vyVantar();
 // 2026-11-25 "ja glesare läsning"): direkt när menyn första gången ritas och sedan högst var 5:e minut
 // (LASRYTM.BAKGRUND_MS), inget medan fliken är dold, aldrig parallellt och med läsrytmens väntan efter fel.
 // Den öppna fliken läses om av rutterna. Ett bakgrundssvar som kommer efter ett nyare antal skriver inte över det.
+// vantarEfterLas: valfri krok (#1091) — 63-projektsidor sätter den så rälen speglas utan att kopiera vyVantar.
+let vantarEfterLas=null;
 let vantarBakgrundPagar=false;
 function vantarBakgrundAvstar(){return vantarBakgrundPagar||document.hidden||!$('app')||$('app').hidden||aktuellRutt?.id==='vantar';}
 async function vantarBakgrund(){
@@ -372,7 +376,11 @@ async function vantarBakgrund(){
  vantarBakgrundPagar=true;
  const gen=vantarAntalGen;
  let b=null;
- try{b=vantarBild(await vantarLasMedGrans());}catch{b=null;}
+ try{
+  const d=await vantarLasMedGrans();
+  b=vantarBild(d);
+  try{vantarEfterLas?.(d);}catch{}
+ }catch{b=null;}
  finally{vantarBakgrundPagar=false;}
  if(gen===vantarAntalGen)vantarSatAntal(b);
 }

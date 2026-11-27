@@ -20,6 +20,9 @@ assert.equal(tolkaHash('#roadmap-byggare').rutt.id, 'roadmap-byggare');
 assert.equal(tolkaHash('#bygge-moln').rutt.id, 'bygge-moln');
 assert.equal(tolkaHash('#granskning-pr').rutt.id, 'granskning-pr');
 assert.equal(tolkaHash('#vakter').rutt.id, 'vakter');
+assert.equal(tolkaHash('#alla-projekt').rutt.id, 'alla-projekt');
+assert.equal(tolkaHash('#projektsida/' + id).rutt.id, 'projektsida');
+assert.equal(tolkaHash('#projektsida/' + id).projekt, id);
 
 // Rutter: okänt leder till Hem; cellvyer kräver ett projekt-id.
 assert.equal(tolkaHash('').rutt.id, 'cockpit', 'roten öppnar Zeus startsida enligt referensen från 12 november');
@@ -41,7 +44,7 @@ assert(html.includes("sb.rpc('is_admin')"), 'åtkomst kontrolleras med is_admin'
 assert(html.includes("new URL('/v3/',location.href)"), 'inloggningslänken leder till /v3/');
 assert(html.includes(read('src/js/00-start.js')), '00-start.js delas med nuvarande sida');
 assert(!/service_role|sb_secret_/.test(html), 'ingen hemlig nyckel i sidan');
-for (const idn of ['toast', 'meny', 'vy', 'inloggning', 'epost', 'losenord', 'loggaIn', 'skickaLank', 'loggaUt'])
+for (const idn of ['toast', 'meny', 'vy', 'inloggning', 'epost', 'losenord', 'loggaIn', 'skickaLank', 'loggaUt', 'projektRail'])
   assert(html.includes('id="' + idn + '"'), `#${idn} finns`);
 const layout = read('v3/src/layout.html');
 assert(!/style="/.test(layout), 'inga stilattribut i layouten');

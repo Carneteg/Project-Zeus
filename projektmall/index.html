@@ -38,9 +38,32 @@
            href="https://example.invalid/zeus-vantelista/avregistrera">Avregistrera dig från väntelistan</a>
       </p>
     </section>
+
+    <section id="kontakt-sektion" aria-labelledby="kontakt-rubrik">
+      <h2 id="kontakt-rubrik">Kontakta oss</h2>
+      <p>Skriv till projektet. Meddelandet blir ett ärende hos Zeus.</p>
+      <form id="kontakt"
+            method="post"
+            action="https://example.invalid/zeus-kontakt"
+            data-projekt="{{slug}}"
+            data-url="https://example.invalid/zeus-kontakt"
+            novalidate>
+        <p>
+          <label for="kontakt-email">E-post</label>
+          <input id="kontakt-email" name="email" type="email" required autocomplete="email">
+        </p>
+        <p>
+          <label for="kontakt-meddelande">Meddelande</label>
+          <textarea id="kontakt-meddelande" name="meddelande" required rows="4" maxlength="4000"></textarea>
+        </p>
+        <button type="submit">Skicka meddelande</button>
+      </form>
+      <p id="kontakt-status" role="status"></p>
+    </section>
   </main>
   <script src="zeus-besok.js" data-projekt="{{slug}}"
           data-url="https://zxxxmxrhvhxpvgqebqhb.supabase.co/functions/v1/besok" defer></script>
   <script src="zeus-vantelista.js" defer></script>
+  <script src="zeus-kontakt.js" defer></script>
 </body>
 </html>
