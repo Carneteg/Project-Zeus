@@ -43,6 +43,13 @@ Uppdragsraden: `kommandobryggan-ide-oppna-lank-20261126` i [RESERVATIONER.json](
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
 | 20:25 CET | "denna går inte att fatta beslut kring då det inte händer något när man trycker öppna ideen" | Felrapport, ingen instruktion utöver att felet ska rättas. Ägaren stod på fliken Idéer och tryckte på "Öppna idén" i beslutskortet för idén "Lokal pantinsamling" i rutan "Behöver dig i Idéer"; länken gick till #ideer, där han redan stod, så ingenting hände. Rättningen: länken pekar på idén (#ideer/<ide_id>), väljer den och rullar till panelen "Ditt beslut". | Inget |
+## 2026-11-26: projekträlen som smal ikonrad (#1091 / #1105)
+
+Uppdragsraden: `cursor-projektsidor-vansterkolumn-20261126` i [RESERVATIONER.json](RESERVATIONER.json). Frågeformulär hos Claude efter B3 (rälen täckte Zeus-vyn).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 11:15 CET | "Smal ikonrad (Rekommenderas)" | Cursor bygger en smal rad på cirka 56 px med en ikon per projekt (och Zeus själv), bredvid Zeus-vyn på alla sidor, i flödet så att den täcker ingenting. Raden fälls ut till full bredd vid klick och fälls ihop igen; utfälld får den ligga över innehållet men ska fånga klicken själv (ingen `pointer-events:none` över dold yta) och stängas med Escape eller klick utanför. Layoutkontraktet (`tests.test_cockpit_live`, ≥1600 px på 1920) står orört. I projektområdet får kolumnen vara utfälld som i dag. Ikonerna har `aria-label` med projektnamnet; utfällningen har `aria-expanded`. Överlappsprov krävs: 0 px vid 1280/1440/1920 på cockpit, Väntar, Ekonomi och Inställningar. | Merge av #1105 efter Exact GODKÄNN och grön CI (Tobias: "1105 du mergar"). |
 
 ## 2026-11-26: 364 stoppad i torrkörningen, självtestet rättat
 

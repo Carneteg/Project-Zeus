@@ -1272,6 +1272,33 @@ Auto på ```json var som helst i prompten räknar ett giltigt prosa-svar i `las-
 
 Tobias 2026-11-13-regeln (inget mer arbete efter okvitterat fel) hålls i `UNACKNOWLEDGED_HOLD_MS` (1 h). Efter hold blir familjen åter valbar som obekräftad eller med äldre kvitto; annars stänger den ute permanent (mistral-small/gpt-6-luna). Klar efter fel = omedelbar kvittering. Publicering av ändringen kräver Tobias.
 
+## 2026-11-26 — Projektrail (#1091): återanvänd Väntar-på-dig-läsning
+
+Vänsterkolumnen för projekt fylls ur samma `vantarLas`-underlag som fliken Väntar på dig (hook i bakgrundsslingan och öppna fliken), inte via egen `lasSlinga` eller nya bakgrundskällor. Annars höjs `test-v3-glesare-lasning.cjs`-taket. Projektsidan (`#projektsida/<uuid>`) får egna läsningar bara när den är öppen. Beslutkort måste komma från `beslutKort` (41-beslut.js); ingen parallell svarslogik. Klientprov som anropar `BYGGDA.*` direkt måste sätta `aktuellRutt` till samma rutt, annars returnerar vyn tidigt och lämnar kvar HTML från uppstarten.
+
+## 2026-11-26 — Projektrail: ingen global padding, rör inte .topp
+
+Rälen får inte sätta `.app{padding-left:sidobredd+rail}` eller `.topp{margin-left:…}` globalt. Det bryter Zeus layoutkontrakt (`test_bred_skarm_som_mockupen` ≥1600 px efter sidomenyn) och forenklad topp (absolut, `margin:0`) → horisontell rullning vid 761 px. Padding ska ligga under `body.pr-rail-visa`, aldrig på `.topp`.
+
+## 2026-11-26 — Projektrail B1 vs cockpit_live
+
+Beställningen (#1091 / PARITET) kräver kolumnen på alla vyer. `tests.test_cockpit_live` kräver samtidigt `.innehall ≥1600` och `vanster≤1` på 1920 (Tobias 2026-11-24). Räl-padding (~280 px) ger ~1420. Visa kolumnen enligt beställningen; ändra inte layoutkontraktet utan Tobias ja — eskalera krocken.
+
+## 2026-11-26 — Projektsidans Senast hänt
+
+Läs `zeus_handelselogg` med `.eq('project_id', id)`. Client-filter `!h.project_id||…` räcker inte: globala rader bland de N senaste kan tränga undan projektets egna. Fixture-rader måste följa `zeus_handelselogg.row.schema.json` (niva/aktor/kalla_id/typ-enum), annars ger `lasVy` tom lista via catch.
+
+## 2026-11-26 — Projektrail B2: utanför flödet på Zeus
+
+`tests.test_cockpit_live` kräver `.innehall ≥1600` och `vanster≤1` på 1920 (Tobias 2026-11-24). All `.app`-padding utöver `--sidobredd` skapar `vanster > 1` och krymper bredden. Lösning: `pr-rail-visa` visar rälen överallt (fixed, utanför flödet); `pr-rail-skjut` (bara `rutt.niva==='projekt'`) skjuter innehållet. På Zeus: `pointer-events:none` på rälen och `auto` på länkar, annars fångar den forenklad `.fk-mer`. Rör aldrig `.topp`.
+
+## 2026-11-26 — Projektrail B3: smal ikonrad (Tobias)
+
+Overlay-räl på Zeus täckte innehållet (B3). Tobias: "Smal ikonrad (Rekommenderas)". Ihopfälld ~56 px (`--railikon`) med `padding-left: var(--railikon)` på `#innehall` (inte `.app`, inte `.topp`, inte `railikon+40`) ger överlapp 0 och `#vy ≥1600` på 1920 (1700−56−40 forenklad-höger). Välj `#innehall`: forenkladens `.innehall:has(#ckSkal…)` har ID-specificitet. Mät `#vy`, inte bara `.innehall`-lådan. Utfälld: `pr-rail-opp` overlay som fångar klick; Escape/klick utanför. Projektnivå: `pr-rail-skjut`. Överlappsprov: `tests.test_projekt_rail_overlap`.
+
+## 2026-11-26 — Projektrail M2: vantarEfterLas
+
+Spegla rälen från Väntar-läsningen via `vantarEfterLas(d)` i `41c-vantar.js`, inte genom att skriva över `vantarBakgrund`/`BYGGDA.vantar` i `63-projektsidor.js`. Annars blir senare 41c-ändringar verkningslösa.
 ## 2026-11-25 — Växeln hopporsakskoder
 
 Hoppad rad i `zeus_vaxel_log.fel` ska vara en av `HOPP_ORSAKER` (verktyg, format, policy, anslutning, kvot). Fri text mappar via `hoppOrsakKod` i `skip()`; okänd text → `policy`. Publicering av Växeln krävs innan SELECT i drift visar bara koderna.
