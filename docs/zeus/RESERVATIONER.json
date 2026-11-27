@@ -249,11 +249,27 @@
       "status": "reserverad"
     },
     {
+      "nummer": 363,
+      "agare": "claude",
+      "gren": "claude/zeus-kritisk-planering-363",
+      "pr": null,
+      "syfte": "Ägarbeslut Tobias 2026-11-25 cirka 19:45 CET (\"ja enig, kör på detta men glöm inte det andra du skall göra\", AGARBESLUT): planering och beslut går till den starkaste modellen. Byggplanens, omplaneringens och utredningarnas mål märks [KRITISK] (byggplanen också [KLASS:skriva]); anthropic/claude-opus-5-5 som rad i skriva (plats 3) så att 335:s startväg ger den ett skriva-kvitto; zeus_kritisk_kvar och inställningen kritisk.kr_per_dygn (standard 25 kr, 0-100; Tobias 2026-11-26 \"Ja höj till 25kr\"); utredningarnas val och reservbytet (L6) föredrar respektive tillåter Opus inom utredning.tak_sek och dygnstaket; 335:s tak för kontrollprov 2,00 kr (Tobias 2026-11-26 \"Vi höjer till 2kr så att det inte är ett problem\"); arbetaren (worker_v1_2.py) skickar kritisk: true bara för de märkta målen inom taket. Växelns kod ändras inte. Kräver 353 i drift och Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json och tests/db/selftest.sh.",
+      "status": "reserverad"
+    },
+    {
       "nummer": 364,
       "agare": "claude",
       "gren": "claude/zeus-arbetsfordelare-364",
       "pr": null,
       "syfte": "Ägarbeslut Tobias 2026-11-25 cirka 19:45 CET (\"ja enig, kör på detta men glöm inte det andra du skall göra\", AGARBESLUT): punkt 2 arbetsfördelaren och punkt 4 självständighetsmåttet. Ersätter zeus_parallelbygge_fyll (212: sista steget var tionde minut, zeus_fordelare_svep_364) och ger cron-jobben zeus-projekt-dispatch (081) och zeus-projekt-komponenter (097) villkoret zeus_projekt_exekverare_finns_364() med cron.alter_job. Nytt: [PROJEKT]-uppdrag från dispatcharna utan exekverare avbryts och blir ärende hos zeus (ett per projekt; ägarens uppdrag och uppdrag med V5-pilot avbryts inte), zeus_byggplan_planera en gång per ledig byggplats, familjebyte för utredningar vid modellfel (triggern zeus_uppdrag_zz_familj_364, zeus_familjebyte_364; andra misslyckandet blir ärende hos claude), köärenden hos claude efter fordelare.ko_max_min med orsaken från zeus_moln_hinder (inte igen när ärendet stängts medan uppdraget ligger kvar i kö), projekt- och familjeärenden stängs när orsaken försvinner, vyn zeus_sjalvstandighet_dygn (security_invoker, bara authenticated), zeus_fordelare_logg, fyra inställningar fordelare.* och zeus_selftest_arbetsfordelare_364. Kortet överst på Hem i Kommandobryggan v3. Rör inte 363:s filer (byggplanens mål, zeus_utredning_valj_modell anropas bara, worker_v1_2.py). Körs efter 363. Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "reserverad"
+    },
+    {
+      "nummer": 366,
+      "agare": "claude",
+      "gren": "claude/avsikt-tolka-punkt",
+      "pr": null,
+      "syfte": "Ägarens ord 2026-11-26 cirka 14:15 CET (AGARBESLUT): \"Denna har jag svarat på flera gånger Elpriskollens nio frågor i Beslutskön (en rad per fråga).\" Rättar zeus_avsikt_tolka (265): efter frågans nummer godtas också punkt och bindestreck (\"1. text\"), flera bokstäver (\"A och D\") ger alternativens texter och \"Ja - C\" ger alternativet. Ett svar får aldrig hamna på fel fråga: en nyckel som förekommer mer än en gång i samma svar sparas inte, och nummer följt av enbart blanksteg läses bara före en bokstav eller Ja/Nej. zeus_avsikt_svar: rader med text som inte kan läsas (alla eller några) blir ett ärende hos claude (zeus_avsikt_olast_366) i stället för att frågan ställs igen, och zeus_avsikt_fraga ställer ingen ny fråga medan ärendet är öppet eller pågår. För in ägarens redan givna svar för Elpriskollen ur beslutsköns rad (zeus_avsikt_infor_366; svaret är inte hårdkodat). En numrerad rad som börjar med en siffra eller ett gement ord läses inte (fortsättningsrader). Ersätter också zeus_selftest_avsikt_265 (332:s version) med tre textersättningar så att det följer det nya beteendet. Lägger zeus_selftest_avsikt_tolka_366. 363 och 365 används av andra grenar; 366 beror inte på dem eller på 364. Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
       "status": "reserverad"
     }
   ],
@@ -1360,7 +1376,7 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "lage": "PR #1036. Rematch origin/main (merge); gemensam RESERVATIONER-block med #1030/#1031/#1034. Claude mergar efter Exact GODKÄNN+CI.",
+      "lage": "PR #1036 L-a/L-b efter Claude GODKÄNN EFTER RÄTTNING (esc ur 00-start; 343-lärdom bort). Exact+CI. Claude mergar. Cursor mergar inte.",
       "gren": "cursor/satt-malprofil-26e9",
       "pr": 1036
     },
@@ -1798,6 +1814,21 @@
       "lage": "Byggd lokalt på grenen 2026-11-25, inte pushad och ingen PR. Återstår: fristående granskning på exakt slutversion, push, PR, grön CI, merge.",
       "gren": "claude/audit-cache",
       "pr": null
+    },
+    {
+      "id": "cursor-agarbeslut-drift-891-20261125",
+      "vad": "Protokollföra Tobias ja 2026-11-25: drift-ja 351/354/356/359/360 (hashbundet), RLS-väntelista kräver Tobias egen sha256-bekräftelse, #891 aktivering, CODEOWNERS utan stående ja. Cursor skriver inte DRIFT_JA.json. Claude/Codex för in poster som saknas, inte 356.",
+      "kedjesteg": "undantag (ägarbeslut / protokoll)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "reserv": "claude",
+      "lage": "PR #1095. Rematch main efter #1108 (2ff1368e). Exact/CI → Claude merge.",
+      "gren": "cursor/agarbeslut-drift-891-ac0d",
+      "pr": 1095,
+      "status": "pågår",
+      "skrivomrade": "docs/zeus/AGARBESLUT.md, docs/LESSONS.md, docs/zeus/overlamning/cursor-agarbeslut-drift-891-20261125.md, docs/zeus/RESERVATIONER.json (egen rad)",
+      "klart": "Tobias ord står i AGARBESLUT med källa och sha256 för filer som fanns. RLS väntar på att Tobias sett sha256 och bekräftat den. 356 förs inte in i DRIFT_JA.json igen.",
+      "kraver_tobias": "Nej för protokoll-PR (BK-A dokument). Drift och C-lista: Claude/Tobias."
     },
     {
       "id": "claude-mandat-gar-att-angra-20261125",

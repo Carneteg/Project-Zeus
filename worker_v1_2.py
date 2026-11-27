@@ -2664,6 +2664,31 @@ def prepare_rad_task(client, task, root=None, snapshot=None):
 VAXEL_KLASSER = ("klassa", "sammanfatta", "skriva", "koda-liten", "research", "granska")
 VAXEL_TIMEOUT_S = 420
 KLASS_MARKER = "[KLASS:"
+# Migration 363 (Tobias 2026-11-25): planering och beslut går till den starkaste modellen. Byggplanens, omplaneringens
+# och utredningarnas mål märks [KRITISK] direkt efter sitt huvud; bara de målen räknas, så att en markering i annan text
+# (modellens eller ett ärendes) aldrig gör ett anrop dyrare. Växeln lägger då toppmodellerna först (useTopp i core.ts).
+KRITISK_MARKER = "[KRITISK]"
+KRITISKA_HUVUDEN = re.compile(
+    r"^\[TEXTLÄGE\] (?:\[BYGGPLAN [0-9a-f-]{36}\]|\[OMPLANERA [0-9a-f-]{36}\]|\[KLASS:skriva\] \[UTREDNING [0-9a-f-]{36}\]) ")
+
+
+def kritiskt_mal(goal):
+    """363: målet är kritiskt när det börjar med byggplanens, omplaneringens eller utredningens huvud (databasen skriver
+    dem) och innehåller [KRITISK]."""
+    return isinstance(goal, str) and KRITISK_MARKER in goal and KRITISKA_HUVUDEN.match(goal) is not None
+
+
+def kritisk_tillaten(client, workspace):
+    """363: dygnets tak för kritiska anrop (kritisk.kr_per_dygn) är inte nått. Läses före varje anrop med
+    zeus_kritisk_kvar. Ett fel eller ett oläsligt svar ger False: anropet går som vanligt, aldrig dyrare."""
+    try:
+        data = (client.rpc("zeus_kritisk_kvar", {"p_workspace": workspace}).execute()).data
+    except Exception as e:
+        print(f"[warn] dygnets kritiska tak kunde inte läsas; anropet går utan kritisk: {e}")
+        return False
+    if isinstance(data, list) and len(data) == 1:
+        data = data[0]
+    return isinstance(data, dict) and data.get("tillat") is True
 
 
 def _ns(value):
@@ -2747,6 +2772,8 @@ class VaxelClient:
         self.calls = 0
         self.underkannanden = 0
         self.kostnadsvag = None   # 146: satt av make_vaxel_client
+        self.kritisk_kontroll = None  # 363: satt av make_vaxel_client för ett kritiskt mål; anropas före varje anrop
+        self.kritiska_anrop = 0
         self.messages = self
 
     def body(self, request):
@@ -2754,6 +2781,14 @@ class VaxelClient:
         if self.max_tokens_tak:
             req["max_tokens"] = min(int(req.get("max_tokens") or self.max_tokens_tak), self.max_tokens_tak)
         self.calls += 1
+        kritisk = False
+        if self.kritisk_kontroll is not None:
+            try:
+                kritisk = self.kritisk_kontroll() is True
+            except Exception:
+                kritisk = False
+        if kritisk:
+            self.kritiska_anrop += 1
         return {
             "contract_version": 2, "workspace": self.workspace, "task_id": self.task_id,
             "klass": self.klass, "trace_id": f"{self.task_id or 'utan-uppdrag'}:{self.calls}",
@@ -2761,6 +2796,8 @@ class VaxelClient:
             "request": req,
             # 101: växeln trappar upp efter kaskad.underkannanden_fore_topp.
             **({"underkannanden": min(int(self.underkannanden), 10)} if self.underkannanden else {}),
+            # 363: kritisk bara för ett kritiskt mål inom dygnets tak.
+            **({"kritisk": True} if kritisk else {}),
         }
 
     def create(self, **request):
@@ -2904,6 +2941,9 @@ def make_vaxel_client(client, task, exekverare=None):
                         int(tak[0]["max_tokens_tak"]) if tak and tak[0].get("max_tokens_tak") else None)
     vaxel.underkannanden = uppdrag_underkannanden(client, task)
     vaxel.kostnadsvag = vag
+    if kritiskt_mal(task.get("goal")):
+        slug = ws_rows[0]["slug"]
+        vaxel.kritisk_kontroll = lambda: kritisk_tillaten(client, slug)
     return vaxel
 
 
