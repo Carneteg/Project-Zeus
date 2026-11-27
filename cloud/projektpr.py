@@ -674,7 +674,12 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 google = {'google', 'gemini_aistudio', 'gemini_vertex_eu'}
                 if byggfamiljer & google:
                     byggfamiljer |= google
-                familjer = [familj for familj in granskarfamiljer() if familj not in byggfamiljer][:20]
+                try:
+                    tillgangliga = granskarfamiljer()
+                except Exception as exc:  # Databas- och transportfel från klientens uppslag.
+                    fel = f'Granskarfamiljerna kunde inte hämtas ({type(exc).__name__}).'
+                else:
+                    familjer = [familj for familj in tillgangliga if familj not in byggfamiljer][:20]
             if not familjer and not fel:
                 fel = 'Ingen granskarfamilj skild från den faktiska byggaren är tillgänglig.'
         if vald is not None or familjer:

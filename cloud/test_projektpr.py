@@ -202,6 +202,22 @@ class Flodet(unittest.TestCase):
                     hinder = next(a for n, a in db.rpcs if n == 'zeus_byggorder_granskningshinder')
                     self.assertEqual(hinder['p_head'], res['head'])
 
+    def test_fel_vid_uppslag_av_granskarfamiljer_ar_ett_tekniskt_hinder(self):
+        def familjer():
+            raise TimeoutError('Databasen svarade inte')
+
+        gh = FakeGitHub()
+        res, db, reviewer = self.kor([
+            [tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
+            [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]], gh,
+            granskare=None, familjer=familjer)
+        self.assertEqual(res['verifieringsarbete'], 'reservgranskare_saknas')
+        self.assertIn('Granskarfamiljerna kunde inte hämtas', res['motivering'])
+        self.assertEqual(db.namn(), ['zeus_byggorder_inlamnad', 'zeus_byggorder_granskningshinder'])
+        self.assertEqual(db.rpcs[-1][1]['p_head'], res['head'])
+        self.assertEqual(reviewer.anrop, [])
+        self.assertFalse(any(method == 'PUT' and path.endswith('/merge') for method, path, _ in gh.anrop))
+
     def test_reservgranskaren_far_inte_godkanna_en_kortad_diff(self):
         gh = FakeGitHub()
         with mock.patch.object(pp, 'MAX_DIFF', 1):
