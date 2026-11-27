@@ -1976,7 +1976,7 @@
       "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "PR #1117. Rematch main e36b85e2 (#1124). Exact binder till PR-head. Claude BK-A merge. Cursor mergar inte.",
+      "lage": "PR #1117 tip efter ÄNDRA-fix (kvitto-1061 Mergad #1067). Väntar Exact GODKÄNN + grön CI. Claude BK-A merge. Cursor mergar inte.",
       "gren": "cursor/zeus-kvitto-1067-mergad-092a",
       "pr": 1117,
       "status": "pågår"
