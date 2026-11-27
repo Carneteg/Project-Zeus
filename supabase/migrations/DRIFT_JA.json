@@ -11,6 +11,13 @@
     "kalla": "Tobias svar i planeringsdialogen i Claude Code 2026-11-11 på frågan hur ändringar ska godkännas. Alternativets hela text: \"Ditt beslut från 5 november gäller fullt ut: allt som inte står på listan över sådant som alltid kräver dig införs utan fråga, även efter den här planen.\" Gäller bara lågrisk (BK-A) enligt docs/zeus/ROLLER.md och docs/zeus/DRIFT.md: byggaren för då in posten under migrationer. C-listan, destruktiv SQL och kritisk kvalitetsrisk kräver Tobias eget ja per migration, som förut."
   },
   "migrationer": {
+    "369": {
+      "datum": "2026-11-27",
+      "citat": "ja 369 ad310317",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-27 cirka 18:45 CET, i frågeformuläret: \"ja 369 ad310317, 1133 du mergar (Rekommenderas)\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-27). Svar på Claudes fråga om drift-ja för 369 efter GODKÄNN EFTER RÄTTNING från fristående Opus-granskning på exakt 3b057935 (rättningarna bara text, i 48d232ee). Frågan angav effekten: ett planeringsuppdrag för Polymorphic till Opus (10 kr; högst 40 kr per projekt och dygn om svaren nekas), och att inget bygge startar utan ägarens ja. Avgränsat till SQL 369 med nedanstående SHA256. Ändras SQL-filen gäller ja:t inte den nya filen. Driftordning: Växeln med #1127 publicerad före (v37 18:22 CET). Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "ad310317139ec530f9651b0ade5b593873ea08a4ae62b95d7fc1db5ba4607884",
+      "rollback_sha256": "2ff4b34a10e5ad3a00de824b9c9b95967e35463542ee4bafa8e70ada9de1a20b"
+    },
     "367": {
       "datum": "2026-11-27",
       "citat": "ja 367 7063046c",

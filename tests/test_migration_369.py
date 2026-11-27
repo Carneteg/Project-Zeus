@@ -357,9 +357,12 @@ class Migration369(unittest.TestCase):
         self.assertIn(hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest(), text)
         self.assertIn(hashlib.sha256((ROOT / "supabase/rollback" / MIG_NAMN).read_bytes()).hexdigest(), text)
         self.assertEqual(z.forutsattningar("369", MIG, status), ["367"])
-        # Inget drift-ja är givet för 369.
+        # Ägarens drift-ja 2026-11-27 18:45 CET, bundet till SQL-filens och återställningens sha256.
         ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))["migrationer"]
-        self.assertNotIn("369", ja)
+        self.assertEqual(ja["369"]["citat"], "ja 369 ad310317")
+        self.assertIn("ja 369 ad310317, 1133 du mergar", ja["369"]["kalla"])
+        self.assertEqual(ja["369"]["sql_sha256"], hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest())
+        self.assertEqual(ja["369"]["rollback_sha256"], hashlib.sha256((ROOT / "supabase/rollback" / MIG_NAMN).read_bytes()).hexdigest())
         res = json.loads((ROOT / "docs/zeus/RESERVATIONER.json").read_text(encoding="utf-8"))
         rad = [m for m in res["migrationer"] if m["nummer"] == 369]
         self.assertEqual(len(rad), 1)
