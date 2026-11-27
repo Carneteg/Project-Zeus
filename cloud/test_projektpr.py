@@ -120,16 +120,19 @@ class Flodet(unittest.TestCase):
         self.tokens.append(dict(perms))
         return 'tok-' + str(len(self.tokens))
 
-    def kor(self, svar, gh, granskning=None, db=None, **kw):
+    def kor(self, svar, gh, granskning=None, db=None, *, familjer=None, granskarens_modell='anthropic/x',
+            run_id=123, **kw):
         db = db or FakeDb()
         granskare = FakeVaxel(granskning or [[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',
-                                               'input': {'godkand': True, 'motivering': 'Ordern är uppfylld och CI är grön.'}}]])
+                                               'input': {'godkand': True, 'motivering': 'Ordern är uppfylld och CI är grön.',
+                                                         'kriterier': []}}]])
+        granskare.modeller = {granskarens_modell}
         byggare = FakeVaxel(svar)
         fabrik = {'koda-liten': byggare, 'granska': granskare}
         res = pp.run_order(order(**kw), db=db, tokens=self.token,
                            vaxel_factory=lambda klass, pv: fabrik[klass], workroot=self.work / 'r',
-                           run_id=123, request=gh, sandbox=lambda root, cmd, **k: (0, 'ok'),
-                           run=self.run_git, sleep=lambda s: None)
+                           run_id=run_id, request=gh, sandbox=lambda root, cmd, **k: (0, 'ok'),
+                           run=self.run_git, sleep=lambda s: None, granskarfamiljer=familjer)
         return res, db, granskare
 
     def test_godkand_order_blir_mergad_pr(self):
@@ -171,6 +174,75 @@ class Flodet(unittest.TestCase):
         self.assertFalse(any(method == 'PUT' and path.endswith('/merge') for method, path, _ in gh.anrop))
         self.assertEqual(res['verifieringsarbete'], 'kriteriebevis_saknas')
         self.assertEqual(db.namn(), ['zeus_byggorder_inlamnad'])
+
+    def test_reservgranskaren_maste_komma_fran_annan_familj(self):
+        svar = [[tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
+                [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]]
+        fall = [('openai/reviewer', True), ('anthropic/unexpected', False)]
+        for run_id, (modell, godkand) in enumerate(fall, 1):
+            with self.subTest(modell=modell):
+                gh = FakeGitHub()
+                self.work = self.work.parent / modell.split('/')[0]
+                self.work.mkdir()
+                res, db, reviewer = self.kor(svar, gh, granskare=None,
+                                             familjer=lambda: ['anthropic', 'openai'],
+                                             granskarens_modell=modell, run_id=run_id)
+                self.assertEqual(reviewer.anrop[0]['las_familjer'], ['openai'])
+                self.assertIs(res['ok'], godkand)
+                inlamning = next(a for n, a in db.rpcs if n == 'zeus_byggorder_inlamnad')
+                self.assertEqual((inlamning['p_pr'], inlamning['p_head']), (res['pr'], res['head']))
+                merges = [payload for method, path, payload in gh.anrop if method == 'PUT' and path.endswith('/merge')]
+                if godkand:
+                    self.assertEqual(merges[0]['sha'], res['head'])
+                    self.assertIn('zeus_byggorder_granskad', db.namn())
+                else:
+                    self.assertEqual(merges, [])
+                    self.assertEqual(res['verifieringsarbete'], 'reservgranskare_saknas')
+                    self.assertNotIn('zeus_byggorder_granskad', db.namn())
+                    hinder = next(a for n, a in db.rpcs if n == 'zeus_byggorder_granskningshinder')
+                    self.assertEqual(hinder['p_head'], res['head'])
+
+    def test_fel_vid_uppslag_av_granskarfamiljer_ar_ett_tekniskt_hinder(self):
+        def familjer():
+            raise TimeoutError('Databasen svarade inte')
+
+        gh = FakeGitHub()
+        res, db, reviewer = self.kor([
+            [tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
+            [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]], gh,
+            granskare=None, familjer=familjer)
+        self.assertEqual(res['verifieringsarbete'], 'reservgranskare_saknas')
+        self.assertIn('Granskarfamiljerna kunde inte hämtas', res['motivering'])
+        self.assertEqual(db.namn(), ['zeus_byggorder_inlamnad', 'zeus_byggorder_granskningshinder'])
+        self.assertEqual(db.rpcs[-1][1]['p_head'], res['head'])
+        self.assertEqual(reviewer.anrop, [])
+        self.assertFalse(any(method == 'PUT' and path.endswith('/merge') for method, path, _ in gh.anrop))
+
+    def test_reservgranskaren_far_inte_godkanna_en_kortad_diff(self):
+        gh = FakeGitHub()
+        with mock.patch.object(pp, 'MAX_DIFF', 1):
+            res, db, reviewer = self.kor([
+                [tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
+                [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]], gh,
+                granskare=None, familjer=lambda: ['openai'], granskarens_modell='openai/reviewer')
+        self.assertEqual(res['verifieringsarbete'], 'reservgranskare_saknas')
+        self.assertIn('hela ändringen', res['motivering'])
+        self.assertEqual(reviewer.anrop, [])
+        self.assertNotIn('zeus_byggorder_granskad', db.namn())
+        self.assertFalse(any(method == 'PUT' and path.endswith('/merge') for method, path, _ in gh.anrop))
+
+    def test_reservgranskarens_ofullstandiga_utlatande_ar_ett_tekniskt_hinder(self):
+        gh = FakeGitHub()
+        kontext = {**FakeDb().kontext, 'kriterier': [{'nr': 1, 'text': 'Sidan går att läsa.'}]}
+        res, db, reviewer = self.kor([
+            [tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
+            [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]], gh,
+            db=FakeDb(kontext), granskare=None, familjer=lambda: ['openai'], granskarens_modell='openai/reviewer')
+        self.assertEqual(res['verifieringsarbete'], 'reservgranskare_saknas')
+        self.assertIn('giltigt utlåtande', res['motivering'])
+        self.assertIn('zeus_byggorder_granskningshinder', db.namn())
+        self.assertNotIn('zeus_byggorder_granskad', db.namn())
+        self.assertFalse(any(method == 'PUT' and path.endswith('/merge') for method, path, _ in gh.anrop))
 
     def test_sql_nullpar_ar_ingen_ai_granskare(self):
         gh = FakeGitHub()
@@ -736,6 +808,20 @@ class Main(unittest.TestCase):
         self.assertIn('saknar provbevis', attempt['fel'])
         update = [x for x in log if x[0] == 'update'][0][2]
         self.assertIn('inte verifierad', update['result'])
+
+    def test_saknad_reservgranskare_ger_synligt_korningsfel(self):
+        c, log = self.client(order())
+        res = {'ok': False, 'verifieringsarbete': 'reservgranskare_saknas',
+               'motivering': 'Ingen annan granskarfamilj är tillgänglig.',
+               'text': 'PR 7 väntar på en annan granskarfamilj.'}
+        with mock.patch.object(pp, 'run_order', return_value=res), \
+                mock.patch.object(pp, '_projekt_forbered', return_value={}):
+            self.assertEqual(pp.main(self.env(), make_client=lambda: c), 1)
+        update = next(x[2] for x in log if x[0] == 'update')
+        self.assertEqual(update['status'], 'failed')
+        self.assertEqual(update['error'], res['text'])
+        avslut = next(x[2] for x in log if x[1] == 'zeus_moln_klar')
+        self.assertEqual((avslut['p_utfall'], avslut['p_orsak']), ('misslyckad', 'reservgranskare_saknas'))
 
     def test_ersatt_avslutar_korningen_med_egen_orsak(self):
         # 251: ett uppdrag som ersattes av en utredningsorder avslutas som avbruten med orsaken ersatt_utredning,
