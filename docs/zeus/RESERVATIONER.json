@@ -1826,7 +1826,7 @@
       "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "PR #1067 rematch efter #1046 (e7fb1521). Väntar Exact GODKÄNN + grön CI. Claude BK-A merge.",
+      "lage": "Mergad #1067 (48a5a522). #1061/#1030/#1031/#1034/#1059/#1046 bokförda Mergad på main.",
       "gren": "cursor/zeus-kvitto-1061-mergad-092a",
       "pr": 1067
     },
