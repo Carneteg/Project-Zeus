@@ -2036,8 +2036,8 @@
       "beroenden": "Ägarbeslut 27/11: förhandsvisning är aldrig krav; 1128 efter Elpriskollen. Inte #1128.",
       "kraver_tobias": "Nej för merge (BK-A projektmall). Cursor mergar inte.",
       "gren": "cursor/projektmall-ci-preview-709f",
-      "pr": null,
-      "lage": "Byggs. Tip-frys: Exact GODKÄNN + grön CI → klar-för-merge; Claude mergar."
+      "pr": 1136,
+      "lage": "PR #1136. Tip-frys: Exact GODKÄNN + grön CI → klar-för-merge; Claude mergar. Cursor mergar inte."
     }
   ]
 }
