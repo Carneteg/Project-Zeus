@@ -48,7 +48,7 @@ import {
   avvisatOversattAnrop, kaskadSkip, serviceRoleCaller, settingInt, shouldFallBack,
   GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type PrisSnapshot, filterLasFamiljer, planRoutes, researchAvrakning,
   anropKraverJsonBlock, contentText, struktureratSvarBeslut,
-  type ResearchUsage, type Skipped, toOpenAIChat, toOpenAIResponses, needsOpenAIResponses, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
+  type ResearchUsage, hoppOrsakKod, type Skipped, toOpenAIChat, toOpenAIResponses, needsOpenAIResponses, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
 import { assess, evidence, rank, SELECTION_VERSION, freshCapability, timestampMicros, PROVBANK_REASON, UNVERIFIED_REASON, type Assessment } from "./selection.ts";
@@ -403,9 +403,11 @@ Deno.serve(async (req: Request) => {
       if(x){x.assessment.eligible=false;x.assessment.reason=reason;}
     };
     const skip = async (route: Route, steg: number, orsak: string) => {
-      rejectCandidate(route,orsak);
+      const kod = hoppOrsakKod(orsak);
+      // Assessment, recovery och API-hoppade behåller fri text; DB-fel får fast kod (M1).
+      rejectCandidate(route, orsak);
       hoppade.push({ provider: route.provider, model: route.model, orsak });
-      await insertLog({ ...base, ...styr(route), provider: route.provider, model: route.model, steg, status: "hoppad", kostnad_sek: 0, fel: orsak });
+      await insertLog({ ...base, ...styr(route), provider: route.provider, model: route.model, steg, status: "hoppad", kostnad_sek: 0, fel: kod });
     };
     if (lasStor) {
       for (const x of lasStorPlan) {
