@@ -1,0 +1,594 @@
+<meta charset="utf-8">
+<title>Kommandobryggan ägarvy</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: en spalt med tre frågor i fast ordning (väntar på mig, projekten, Zeus just nu);
+   allt övrigt ett klick bort under "Under huven". Mörkt först, som dagens Kommandobrygga. */
+:root{
+  color-scheme:dark;
+  --bg:#10141f; --yta:#1b2231; --yta-2:#242d40; --kant:#354157; --kant-2:#596780;
+  --text:#edf1fb; --dampad:#a0aec5; --lank:#a0bdff; --pa-lank:#101a33;
+  --du:#f0a64e; --du-bg:#2b2430; --du-kant:#8a6a45;
+  --ok:#8fe0c8; --ok-bg:#173a34;
+  --fel:#f59a9a; --fel-bg:#3a1c22;
+  --zeus:#b3b6ff; --moln:#7cb8e2; --projekt:#6fd3bf; --varning:#f2b277;
+  --skugga:rgba(0,0,0,.28);
+  --font:"DM Sans","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  --display:"Manrope","Segoe UI",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --radie:12px; --radie-s:8px;
+}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){
+  color-scheme:light;
+  --bg:#f4f6fb; --yta:#ffffff; --yta-2:#f0f3f9; --kant:#dce2ed; --kant-2:#bcc8dc;
+  --text:#19243a; --dampad:#566680; --lank:#315fb3; --pa-lank:#ffffff;
+  --du:#9e5206; --du-bg:#fff6e8; --du-kant:#e3c39c;
+  --ok:#0b5246; --ok-bg:#e1f3ea;
+  --fel:#9b1c1c; --fel-bg:#fdecec;
+  --zeus:#3b3f99; --moln:#24628d; --projekt:#0f6b5c; --varning:#8a3f07;
+  --skugga:rgba(25,36,58,.10);
+}}
+:root[data-theme="light"]{
+  color-scheme:light;
+  --bg:#f4f6fb; --yta:#ffffff; --yta-2:#f0f3f9; --kant:#dce2ed; --kant-2:#bcc8dc;
+  --text:#19243a; --dampad:#566680; --lank:#315fb3; --pa-lank:#ffffff;
+  --du:#9e5206; --du-bg:#fff6e8; --du-kant:#e3c39c;
+  --ok:#0b5246; --ok-bg:#e1f3ea;
+  --fel:#9b1c1c; --fel-bg:#fdecec;
+  --zeus:#3b3f99; --moln:#24628d; --projekt:#0f6b5c; --varning:#8a3f07;
+  --skugga:rgba(25,36,58,.10);
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:15px;line-height:1.5}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.2;margin:0}
+p{margin:0}
+a{color:var(--lank)}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--lank);outline-offset:2px;border-radius:6px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.dampad{color:var(--dampad)}
+.sida{max-width:1180px;margin:0 auto;padding-block:0 56px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;gap:28px}
+
+/* Mockupraden: säger att det är exempeldata och bär lägesväxlaren */
+.mockrad{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;
+  padding:10px 0;border-bottom:1px dashed var(--kant);font-size:13px;color:var(--dampad)}
+.vaxlare{display:inline-flex;border:1px solid var(--kant);border-radius:99px;padding:3px;gap:2px;background:var(--yta)}
+.vaxlare button{border:0;background:transparent;border-radius:99px;min-height:32px;padding:0 12px;font-size:13px;color:var(--dampad)}
+.vaxlare button[aria-pressed="true"]{background:var(--yta-2);color:var(--text);font-weight:600}
+
+/* Topp: bara två ställen att gå till */
+.topp{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}
+.marke{font-family:var(--display);font-weight:800;letter-spacing:3px;font-size:17px;color:var(--text);text-decoration:none}
+.marke small{display:block;font:500 11px var(--font);letter-spacing:.4px;color:var(--dampad)}
+.nav{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+.nav a{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid transparent;
+  color:var(--dampad);text-decoration:none;font-weight:600;font-size:14px}
+.nav a:hover{color:var(--text);background:var(--yta)}
+.nav a[aria-current="page"]{color:var(--text);background:var(--yta);border-color:var(--kant)}
+.antal{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:99px;
+  background:var(--du);color:var(--bg);font:700 12px/1 var(--mono)}
+.antal.noll{background:var(--yta-2);color:var(--dampad)}
+
+.vy{display:flex;flex-direction:column;gap:36px}
+.vy:focus{outline:none}
+.halsning h1{font-size:clamp(24px,3.4vw,32px);font-weight:800;letter-spacing:-.4px}
+.halsning p{color:var(--dampad);margin-top:6px;max-width:65ch}
+
+/* Sektioner: frågan är rubriken */
+.fraga{display:flex;flex-direction:column;gap:14px}
+.fraga-huvud{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
+.fraga-huvud h2{font-size:20px;font-weight:700}
+.fraga-huvud .svar{color:var(--dampad);font-size:14px}
+
+/* 1. Beslut */
+.beslutlista{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px;align-items:start}
+.beslut{background:var(--du-bg);border:1px solid var(--du-kant);border-radius:var(--radie);padding:18px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.beslut .fran{font-size:12.5px;color:var(--du);font-weight:600;letter-spacing:.2px}
+.beslut h3{font-size:17px;font-weight:700}
+.beslut .bakgrund{color:var(--dampad);font-size:14px}
+.betyder{display:grid;gap:8px;margin:0}
+.betyder div{display:grid;grid-template-columns:44px 1fr;gap:8px;font-size:14px}
+.betyder dt{font-weight:700}
+.betyder dd{margin:0;color:var(--text)}
+.betyder .nej dt,.betyder .nej dd{color:var(--dampad)}
+.knapprad{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.knapp{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--kant-2);background:transparent;font-weight:600;font-size:14.5px}
+.knapp:hover{background:var(--yta-2)}
+.knapp.primar{background:var(--lank);border-color:var(--lank);color:var(--pa-lank)}
+.knapp.primar:hover{filter:brightness(1.08);background:var(--lank)}
+.knapp.tyst{border-color:transparent;color:var(--lank);padding:0 8px}
+details.mer{font-size:14px}
+details.mer summary{cursor:pointer;color:var(--lank);font-weight:600;min-height:32px;display:inline-flex;align-items:center;list-style:none;gap:6px}
+details.mer summary::-webkit-details-marker{display:none}
+details.mer summary::before{content:"+";font-family:var(--mono);width:14px;display:inline-block}
+details.mer[open] summary::before{content:"–"}
+details.mer .inne{padding:8px 0 2px;color:var(--dampad);display:grid;gap:6px}
+details.mer .inne ul{margin:0;padding-left:18px;display:grid;gap:4px}
+.kvitto{background:var(--yta);border:1px solid var(--kant);border-radius:var(--radie);padding:16px 18px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;min-width:0}
+.kvitto .bock{width:26px;height:26px;border-radius:50%;background:var(--ok-bg);color:var(--ok);display:grid;place-items:center;font-weight:700;flex-shrink:0}
+.kvitto p{flex:1 1 200px;min-width:0}
+.kvitto.ut{animation:tonaUt .5s ease forwards}
+@keyframes tonaUt{to{opacity:0;transform:translateY(-4px)}}
+.tomt{border:1px dashed var(--kant-2);border-radius:var(--radie);padding:22px 20px;display:grid;gap:6px}
+.tomt h3{font-size:18px;font-weight:700}
+.tomt p{color:var(--dampad);max-width:65ch}
+.kommer{font-size:14px;color:var(--dampad)}
+.kommer b{color:var(--text);font-weight:600}
+
+/* 2. Projekt */
+.projlista{display:flex;flex-direction:column;border:1px solid var(--kant);border-radius:var(--radie);background:var(--yta);overflow:hidden}
+.proj{display:grid;grid-template-columns:minmax(0,1fr) 170px 170px 130px 16px;gap:6px 20px;align-items:center;
+  padding:14px 18px;text-decoration:none;color:var(--text);border-top:1px solid var(--kant)}
+.proj:first-child{border-top:0}
+.proj:hover{background:var(--yta-2)}
+.proj .vad{min-width:0;display:grid;gap:3px}
+.proj .rad1{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.proj .namn{font-family:var(--display);font-weight:700;font-size:15.5px}
+.proj .varfor{color:var(--dampad);font-size:14px}
+.proj .pil{color:var(--dampad)}
+.proj .budget{font-size:12.5px;color:var(--dampad);text-align:right}
+.lage{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;padding:2px 9px 2px 8px;border-radius:99px;border:1px solid var(--kant);color:var(--dampad);white-space:nowrap}
+.lage i{width:8px;height:8px;border-radius:50%;background:currentColor;position:relative;flex-shrink:0}
+.lage.du{color:var(--du);border-color:var(--du-kant)}
+.lage.arbetar{color:var(--ok);border-color:var(--ok)}
+.lage.fastnat{color:var(--fel);border-color:var(--fel)}
+.lage.arbetar i::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1.5px solid currentColor;animation:ring 1.8s ease-out infinite}
+@keyframes ring{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.9);opacity:0}}
+.kedja{display:grid;gap:5px;min-width:0}
+.kedja ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.kedja li{height:6px;border-radius:99px;background:var(--yta-2);border:1px solid var(--kant)}
+.kedja li.klar{background:var(--dampad);border-color:var(--dampad)}
+.kedja li.nu{background:var(--dampad);border-color:var(--text)}
+.kedja.du li.nu{background:var(--du);border-color:var(--du)}
+.kedja.arbetar li.nu{background:var(--ok);border-color:var(--ok)}
+.kedja.fastnat li.nu{background:var(--fel);border-color:var(--fel)}
+.kedja span{font-size:12.5px;color:var(--dampad)}
+.kedja span b{color:var(--text);font-weight:600}
+.vem{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;min-width:0}
+.vem i{font-style:normal;width:24px;height:24px;border-radius:50%;border:1px solid var(--kant-2);display:grid;place-items:center;font:600 11px var(--mono);color:var(--dampad);flex-shrink:0}
+.vem.du i{border-color:var(--du);color:var(--du)}
+.vem small{display:block;font-size:11.5px;color:var(--dampad);line-height:1.2}
+.forklaring{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--dampad)}
+
+/* 3. Zeus-vyn, inbäddad som den är */
+.zeusram{border:1px solid var(--kant);border-radius:18px;background:var(--yta);padding:14px;display:grid;gap:10px;min-width:0}
+.zeusram-topp{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.zflikar{display:inline-flex;border:1px solid var(--kant);border-radius:10px;padding:3px;background:var(--bg);font-size:13.5px;font-weight:600}
+.zflikar span{padding:6px 14px;border-radius:7px;color:var(--dampad)}
+.zflikar span.vald{background:var(--yta-2);color:var(--text)}
+.zrorelse{min-height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--ok);background:var(--ok-bg);color:var(--ok);font-size:12.5px}
+.zrorelse[aria-pressed="false"]{border-color:var(--kant);background:transparent;color:var(--dampad)}
+.zzoom{font:12px var(--mono);color:var(--dampad);border:1px solid var(--kant);border-radius:9px;padding:6px 12px;display:inline-flex;gap:14px}
+.zrulla{overflow-x:auto;min-width:0}
+.zrulla svg{display:block;width:100%;min-width:700px;height:auto}
+.zsvg text{font-family:var(--mono)}
+.zsvg .lank{stroke:var(--kant-2);stroke-width:1.2;stroke-dasharray:4 7;fill:none}
+.zsvg .lank.aktiv{stroke:var(--ok);stroke-width:1.8;animation:flyt 1.2s linear infinite}
+@keyframes flyt{to{stroke-dashoffset:-22}}
+.zsvg .kropp{fill:var(--yta-2);stroke-width:1.8}
+.zsvg .inre{fill:var(--bg);opacity:.35}
+.zsvg .ytter{fill:none;stroke-width:1.3;stroke-dasharray:4 6;opacity:.75}
+.zsvg .tecken{font-family:var(--display);font-size:30px;font-weight:500}
+.zsvg .nnamn{font-family:var(--display);font-size:16.5px;font-weight:700;fill:var(--text)}
+.zsvg .nsub{font-size:10.5px;letter-spacing:1.4px;fill:var(--dampad)}
+.zsvg .nsub.arb{fill:var(--ok)}
+.zsvg .puls{fill:none;stroke:var(--ok);animation:nodpuls 1.4s ease-out infinite}
+@keyframes nodpuls{0%{opacity:.9;stroke-width:2}100%{opacity:0;stroke-width:14}}
+.zsvg .hubhalo{fill:none;stroke:var(--zeus);stroke-width:1;opacity:.3}
+.zsvg .hubnamn{font-family:var(--display);font-size:25px;font-weight:800;letter-spacing:4px;fill:#ffffff}
+.zsvg .hubsub{font-size:9.5px;letter-spacing:1.6px;fill:#e4dcf7}
+.zsvg .hubtext{font-size:12.5px;font-weight:600;letter-spacing:2px;fill:var(--zeus)}
+.stilla .lank.aktiv,.stilla .puls{animation:none}
+.stilla .puls{opacity:0}
+.zfot{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between;border-top:1px solid var(--kant);padding-top:10px;font-size:12.5px;color:var(--dampad)}
+.zfot span i{display:inline-block;width:8px;height:8px;border-radius:50%;border:1.5px solid var(--dampad);margin-right:6px}
+.zfot span i.a{background:var(--ok);border-color:var(--ok)}
+.zfot span i.d{background:var(--du);border-color:var(--du)}
+.oforandrad{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;
+  color:var(--zeus);border:1px solid var(--zeus);border-radius:6px;padding:2px 8px}
+
+/* Under huven */
+.huvgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;align-items:start}
+.huv{border:1px solid var(--kant);border-radius:var(--radie);background:var(--yta);padding:14px 16px}
+.huv summary{cursor:pointer;list-style:none;display:grid;gap:3px}
+.huv summary::-webkit-details-marker{display:none}
+.huv summary b{font-family:var(--display);font-size:15.5px;display:flex;justify-content:space-between;gap:10px}
+.huv summary b::after{content:"+";font-family:var(--mono);color:var(--dampad)}
+.huv[open] summary b::after{content:"–"}
+.huv summary span{color:var(--dampad);font-size:14px}
+.huv ul{margin:12px 0 0;padding:12px 0 0 18px;border-top:1px solid var(--kant);display:grid;gap:6px;font-size:14px;color:var(--dampad)}
+
+/* Projektsida */
+.tillbaka{font-weight:600;text-decoration:none;font-size:14px}
+.projhuvud{display:grid;gap:8px}
+.projhuvud h1{font-size:clamp(22px,3vw,28px);font-weight:800}
+.justnu{border:1px solid var(--kant);border-radius:var(--radie);background:var(--yta);padding:18px;display:grid;gap:12px;max-width:760px}
+.justnu.du{background:var(--du-bg);border-color:var(--du-kant)}
+.justnu h2{font-size:13px;letter-spacing:1.4px;text-transform:uppercase;color:var(--dampad);font-family:var(--font);font-weight:700}
+.justnu h3{font-size:18px}
+.block{display:grid;gap:12px;max-width:760px}
+.block>h2{font-size:17px}
+.steg{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.steg li{display:grid;gap:6px;font-size:12.5px;color:var(--dampad);min-width:0}
+.steg li::before{content:"";height:6px;border-radius:99px;background:var(--yta-2);border:1px solid var(--kant)}
+.steg li.klar::before{background:var(--dampad);border-color:var(--dampad)}
+.steg li.nu{color:var(--text);font-weight:700}
+.steg li.nu::before{background:var(--dampad);border-color:var(--text)}
+.steg.du li.nu::before{background:var(--du);border-color:var(--du)}
+.steg.arbetar li.nu::before{background:var(--ok);border-color:var(--ok)}
+.steg.fastnat li.nu::before{background:var(--fel);border-color:var(--fel)}
+.stegrad{font-size:15px}
+.stegrad b{font-family:var(--display)}
+.handelser{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.handelser li{display:grid;grid-template-columns:86px 1fr;gap:12px;font-size:14.5px}
+.handelser time{color:var(--dampad);font:12.5px/1.7 var(--mono)}
+.infallt{border-top:1px solid var(--kant);padding-top:4px;display:grid}
+.infallt details.mer{border-bottom:1px solid var(--kant);padding:6px 0}
+.infallt details.mer summary{color:var(--text);min-height:40px}
+
+/* Före och efter */
+.fe{border-top:1px dashed var(--kant-2);padding-top:28px;display:grid;gap:16px}
+.fe>h2{font-size:20px}
+.fe>p{color:var(--dampad);max-width:65ch}
+.fe-rad{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
+.fe-kort{border:1px solid var(--kant);border-radius:var(--radie);padding:16px;display:grid;gap:12px;align-content:start;background:var(--yta)}
+.fe-kort h3{font-size:15.5px}
+.fe-par{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fe-par figure{margin:0;display:grid;gap:6px;align-content:start}
+.fe-par figcaption{font-size:11.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--dampad);font-weight:700}
+.skiss{border:1px solid var(--kant);border-radius:8px;background:var(--bg);padding:8px;display:grid;gap:5px;min-height:112px;align-content:start;font:600 8px/1.3 var(--mono);color:var(--dampad)}
+.skiss .l{height:5px;border-radius:3px;background:var(--kant)}
+.skiss .l.k{width:55%}.skiss .l.m{width:80%}
+.skiss .r{display:flex;gap:4px;align-items:center}
+.skiss .c{border:1px solid var(--kant-2);border-radius:3px;padding:1px 4px;white-space:nowrap}
+.skiss .c.du{border-color:var(--du);color:var(--du)}
+.skiss .c.ok{border-color:var(--ok);color:var(--ok)}
+.skiss .c.fel{border-color:var(--fel);color:var(--fel)}
+.skiss .b{background:var(--lank);color:var(--pa-lank);border-radius:3px;padding:2px 6px}
+.skiss .u{text-decoration:underline;color:var(--lank)}
+.skiss .kol{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.skiss .kol div{display:grid;gap:3px}
+.fe-kort p{font-size:14px;color:var(--dampad)}
+.fe-kort p b{color:var(--text)}
+
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--yta-2);border:1px solid var(--kant-2);
+  border-radius:10px;padding:10px 16px;font-size:14px;box-shadow:0 8px 28px var(--skugga);max-width:calc(100vw - 32px)}
+
+@media (max-width:860px){
+  .proj{grid-template-columns:minmax(0,1fr) auto;gap:10px 14px;padding:14px}
+  .proj .vad{grid-column:1/-1}
+  .proj .kedja{grid-column:1/-1}
+  .proj .budget{text-align:left;grid-column:2;grid-row:3;align-self:center}
+  .proj .vem{grid-column:1;grid-row:3}
+  .proj .pil{display:none}
+  .nav{margin-left:0;width:100%}
+  .handelser li{grid-template-columns:72px 1fr}
+  .steg li{font-size:10.5px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .zsvg .puls{opacity:0}
+}
+</style>
+
+<div class="sida">
+  <div class="mockrad">
+    <span>Mockup med exempeldata från läget 26 november. Inget här ändrar något i Zeus.</span>
+    <span class="vaxlare" role="group" aria-label="Visa läge">
+      <button type="button" id="lage-vantar" aria-pressed="true">Beslut väntar</button>
+      <button type="button" id="lage-tomt" aria-pressed="false">Inget väntar</button>
+    </span>
+  </div>
+
+  <header class="topp">
+    <a class="marke" href="#oversikt">ZEUS<small>Kommandobryggan</small></a>
+    <nav class="nav" aria-label="Huvudmeny">
+      <a href="#oversikt" id="nav-oversikt">Översikt <span class="antal" id="nav-antal">3</span></a>
+      <a href="#under-huven" id="nav-huven">Under huven</a>
+    </nav>
+  </header>
+
+  <main class="vy" id="vy" tabindex="-1"></main>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(function(){
+'use strict';
+var KEDJA=['Idé','Baslinje','Plan','Bygge','Publicerad','Besök'];
+var LAGE={du:'Väntar på dig',arbetar:'Arbetar',vantar:'Väntar',fastnat:'Fastnat'};
+var ORDNING={du:0,fastnat:1,arbetar:2,vantar:3};
+
+// Exempeldata: läget i drift kvällen 26 november, förenklat. Besluten är typexempel.
+var BESLUT=[
+ {id:'plan-v6',projekt:'polymorphic',fran:'Polymorphic AI Engine · byggplan',
+  fraga:'Godkänn plan v6?',
+  bakgrund:'Del 1 stoppades efter 4 försök. Zeus har delat upp arbetet i mindre delar.',
+  ja:'Zeus börjar bygga del 1 enligt plan v6. Det ryms i taket: 2 551,33 kr kvar av 3 000 kr.',
+  nej:'Projektet står kvar utan plan tills du ber Zeus om en ny.',
+  jaKnapp:'Godkänn plan v6',nejKnapp:'Neka',
+  underlagRubrik:'Visa planen',
+  underlag:['Fem delar i stället för tre. Del 1 är bara skelettet.','Varje del granskas innan nästa börjar.','Zeus stannar och frågar dig om en del misslyckas två gånger.'],
+  jaKvitto:'Plan v6 godkänd. Zeus börjar bygga del 1.',nejKvitto:'Plan v6 nekad. Projektet väntar på ny plan.'},
+ {id:'drift-353',projekt:null,fran:'Zeus · drift · från Claude',
+  fraga:'Ge drift-ja till migration 353?',
+  bakgrund:'Växeln ska hoppa över en modell som svarar i fel form i stället för att försöka igen.',
+  ja:'Migration 353 körs i driftdatabasen i kväll. Går att återställa.',
+  nej:'Migrationen väntar. Växeln fungerar som i dag.',
+  jaKnapp:'Ge drift-ja',nejKnapp:'Inte nu',
+  underlagRubrik:'Visa underlaget',
+  underlag:['Granskad och godkänd av Claude, testerna är gröna.','Återställning finns förberedd.'],
+  jaKvitto:'Drift-ja givet. Migration 353 körs i kväll.',nejKvitto:'Migration 353 väntar.'},
+ {id:'publicera-vaxeln',projekt:null,fran:'Zeus · Växeln · från Cursor',
+  fraga:'Publicera nya Växeln?',
+  bakgrund:'Den nya versionen är byggd och granskad. Bara du får publicera.',
+  ja:'Nya Växeln går i drift. Zeus egna modeller använder den direkt.',
+  nej:'Dagens version ligger kvar.',
+  jaKnapp:'Publicera',nejKnapp:'Vänta',
+  underlagRubrik:'Visa underlaget',
+  underlag:['Ändringen gäller hur svar i fel form bokförs.','Kostnaden bokförs som vanligt.'],
+  jaKvitto:'Växeln publiceras nu.',nejKvitto:'Växeln ligger kvar som i dag.'}
+];
+var PROJEKT=[
+ {id:'polymorphic',namn:'Polymorphic AI Engine',steg:3,lage:'du',
+  varfor:'Del 1 stoppades efter 4 försök. Plan v6 väntar på ditt ja.',
+  vem:'Du',vemGor:'godkänner plan v6',budget:'448,67 / 3 000 kr',beslut:'plan-v6',
+  efter:{lage:'arbetar',varfor:'Zeus bygger del 1 enligt plan v6.',vem:'Zeus',vemGor:'bygger del 1'},
+  fas:'Fasgrind: steg 2 av 6 · Bygge',
+  fasKrav:'Steg 3 (Lansering) kräver en byggplan där alla delar är godkända. Plan v5: 0 av 5 delar klara. Plan v6 väntar på ditt ja.',
+  fasKravEfter:'Steg 3 (Lansering) kräver en byggplan där alla delar är godkända. Zeus bygger plan v6, 0 av 5 delar klara.',
+  krav:['Saknas: godkänd byggplan där varje del är godkänd av granskaren (0 av 5 delar).','Uppfyllt: inget stoppkriterium har löst ut.'],
+  historik:99,handelser:[['I dag','Del 1 stoppades efter 4 försök. Zeus tog fram plan v6 med mindre delar.'],['25 nov','Du godkände steg 2 (Bygge) samma dag som Zeus bad om det.'],['13–25 nov','Baslinjen behövde fyra försök. Godkänd 25 nov.']]},
+ {id:'zeus-cell',namn:'Zeus egen cell',steg:3,lage:'fastnat',
+  varfor:'Del 2 är stoppad och del 3 ligger i felkön.',
+  vem:'Zeus',vemGor:'tar om del 3 ur felkön',budget:'Delar totaltaket',
+  fas:'Fasgrind: steg 2 av 6 · Bygge',fasKrav:'Nästa steg kräver att del 2 och 3 blir klara. Zeus tar om del 3 först.',
+  krav:['Saknas: del 2 och del 3 godkända.','Uppfyllt: inget stoppkriterium har löst ut.'],
+  handelser:[['I dag','Del 3 hamnade i felkön.'],['I dag','Del 2 stoppades.']]},
+ {id:'firecrawl',namn:'Firecrawl-inspirerad AI-knowledge',steg:3,lage:'fastnat',
+  varfor:'Uppdraget har legat i kö sedan 24 november. Ingen byggare är utsedd.',
+  vem:'Claude',vemGor:'utser en byggare',budget:'0 / 500 kr',
+  fas:'Fasgrind: steg 2 av 6 · Bygge',fasKrav:'Bygget kan inte börja förrän någon tar uppdraget. Claude löser det.',
+  krav:['Saknas: en byggare som kör uppdraget.'],
+  handelser:[['24 nov','Uppdraget lades i kö.']]},
+ {id:'bughunter',namn:'Claude-BugHunter',steg:1,lage:'fastnat',
+  varfor:'Baslinjen sparades inte. Tekniskt fel som Claude rättar.',
+  vem:'Claude',vemGor:'rättar felet och kör om baslinjen',budget:'0 / 500 kr',
+  fas:'Fasgrind: steg 1 av 6 · Validering',fasKrav:'Nästa steg kräver en sparad baslinje. Du får en baslinjerapport att svara på när den finns.',
+  krav:['Saknas: sparad baslinje.'],
+  handelser:[['I dag','Baslinjen kördes men sparades inte.']]},
+ {id:'mingle',namn:'Mingle',steg:2,lage:'arbetar',
+  varfor:'Förra planförslaget nekades. En starkare modell planerar om.',
+  vem:'Zeus',vemGor:'tar fram ny byggplan',budget:'0 / 500 kr',
+  fas:'Fasgrind: steg 1 av 6 · Validering',fasKrav:'Nästa steg kräver en byggplan som du godkänner. Zeus tar fram den nu.',
+  krav:['Saknas: godkänd byggplan.'],
+  handelser:[['I dag','Zeus började planera om med en starkare modell.'],['I dag','Planförslaget nekades i granskningen.']]},
+ {id:'pant',namn:'Lokal pantinsamling',steg:2,lage:'arbetar',
+  varfor:'Du godkände idén i dag. Zeus tar fram byggplanen.',
+  vem:'Zeus',vemGor:'tar fram byggplan',budget:'0 / 500 kr',
+  fas:'Fasgrind: steg 1 av 6 · Validering',fasKrav:'Nästa steg kräver en byggplan som du godkänner. Den kommer som ett beslut hit.',
+  krav:['Saknas: godkänd byggplan.'],
+  handelser:[['I dag 15:05','Du godkände idén.']]},
+ {id:'elpriskollen',namn:'Elpriskollen',steg:2,lage:'vantar',
+  varfor:'Planeringen misslyckades. Zeus försöker igen i morgon.',
+  vem:'Zeus',vemGor:'nytt planeringsförsök 27 nov',budget:'0 / 300 kr',
+  fas:'Fasgrind: steg 1 av 6 · Validering',fasKrav:'Nästa steg kräver en byggplan. Zeus väntar ett dygn mellan försöken.',
+  krav:['Saknas: godkänd byggplan.'],
+  handelser:[['I dag','Planeringsförsöket misslyckades. Nytt försök om ett dygn.']]},
+ {id:'rokprov',namn:'Rökprovets sandlåda',steg:3,lage:'vantar',
+  varfor:'Provprojekt som bara körs nattetid.',
+  vem:'Zeus',vemGor:'kör nästa prov i natt',budget:'1,55 / 600 kr',
+  fas:'Provprojekt',fasKrav:'Projektet ska inte vidare i kedjan. Det finns för att prova att bygget fungerar.',
+  krav:['Inga krav. Provprojekt.'],
+  handelser:[['I natt','Senaste rökprovet gick igenom.']]}
+];
+var HUV=[
+ ['Byggare och reservationer','Claude 22 uppdrag, Codex 9, Cursor 10.',['Vem som har reserverat vilka filer.','Varje uppdrag som en rad, med detaljer infällda.','Zeus egna modeller visas under Växeln.']],
+ ['Granskning och PR','3 väntar på granskning. Inget kräver dig.',['Öppna PR:er, vem som granskar, CI-läge.','Det som kräver ditt ja visas i Översikt, inte här.']],
+ ['Bygge och moln','Inga körningar just nu. Rökprovet går i natt.',['Byggordrar, molnkörningar och tak.']],
+ ['Vakter','Alla vakter gröna.',['Hälsa, stoppvakt, merge- och migrationsvakt, nattpass.']],
+ ['Drift','1 jobb i felkön (Zeus egen cell, del 3).',['Körstatus, felkö, scheman.','Nödstopp ligger kvar här och i sidhuvudet.']],
+ ['Växeln','Ny version väntar på publicering.',['Leverantörer, modellval, routning och priser.','Publiceringen är ett beslut i Översikt.']],
+ ['Ekonomi','450,22 kr av 2 500 kr i modellkostnad denna månad.',['Kostnad per projekt och per leverantör.','Intäkt och netto.']],
+ ['Idéer och arkiv','Idétratten och avslagna idéer.',['Nya idéer som behöver ditt ja visas i Översikt.','1 avvecklat projekt.']],
+ ['Inställningar','Inställningsregistret och ändringsloggen.',['Agentens modell, instruktioner och verktyg per projekt.']]
+];
+
+var svar={};            // beslut-id -> 'ja' | 'nej'
+var kvitton={};         // beslut-id -> timer
+var tomtLage=false;
+var rorelse=true;
+
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function $(id){return document.getElementById(id);}
+function oppna(){return tomtLage?[]:BESLUT.filter(function(b){return !svar[b.id];});}
+function synliga(){return tomtLage?[]:BESLUT.filter(function(b){return !svar[b.id]||kvitton[b.id];});}
+function proj(p){
+ var avgjort=tomtLage||(p.beslut&&svar[p.beslut]);
+ if(p.efter&&avgjort){
+  if(svar[p.beslut]==='nej')return Object.assign({},p,{lage:'vantar',varfor:'Du nekade plan v6. Projektet väntar tills du ber om en ny plan.',vem:'Du',vemGor:'ber om ny plan när du vill',fasKrav:'Steg 3 (Lansering) kräver en godkänd byggplan. Ingen plan är på väg.'});
+  return Object.assign({},p,p.efter,{fasKrav:p.fasKravEfter});
+ }
+ return p;
+}
+function projekten(){return PROJEKT.map(proj).sort(function(a,b){return ORDNING[a.lage]-ORDNING[b.lage];});}
+
+function beslutKort(b,iProjekt){
+ if(svar[b.id]){
+  return '<div class="kvitto" role="status" data-kvitto="'+b.id+'"><span class="bock" aria-hidden="true">✓</span><p><b>'+esc(svar[b.id]==='ja'?b.jaKvitto:b.nejKvitto)+'</b></p>'
+   +'<button type="button" class="knapp tyst" data-angra="'+b.id+'">Ångra</button></div>';
+ }
+ return '<article class="beslut" aria-labelledby="b-'+b.id+(iProjekt?'-p':'')+'">'
+  +(iProjekt?'':'<p class="fran">'+esc(b.fran)+'</p>')
+  +'<h3 id="b-'+b.id+(iProjekt?'-p':'')+'">'+esc(b.fraga)+'</h3>'
+  +'<p class="bakgrund">'+esc(b.bakgrund)+'</p>'
+  +'<dl class="betyder"><div><dt>Ja</dt><dd>'+esc(b.ja)+'</dd></div><div class="nej"><dt>Nej</dt><dd>'+esc(b.nej)+'</dd></div></dl>'
+  +'<div class="knapprad"><button type="button" class="knapp primar" data-svar="ja" data-id="'+b.id+'">'+esc(b.jaKnapp)+'</button>'
+  +'<button type="button" class="knapp" data-svar="nej" data-id="'+b.id+'">'+esc(b.nejKnapp)+'</button></div>'
+  +'<details class="mer"><summary>'+esc(b.underlagRubrik)+'</summary><div class="inne"><ul>'+b.underlag.map(function(u){return '<li>'+esc(u)+'</li>';}).join('')+'</ul>'
+  +(b.projekt&&!iProjekt?'<a href="#projekt-'+b.projekt+'">Öppna projektet</a>':'')+'</div></details>'
+  +'</article>';
+}
+function kedjaMini(p){
+ return '<span class="kedja '+p.lage+'"><ol aria-hidden="true">'+KEDJA.map(function(_,i){return '<li class="'+(i<p.steg?'klar':i===p.steg?'nu':'')+'"></li>';}).join('')+'</ol>'
+  +'<span><b>'+KEDJA[p.steg]+'</b></span></span>';
+}
+function vemChip(p){return '<span class="vem'+(p.vem==='Du'?' du':'')+'"><i aria-hidden="true">'+p.vem.charAt(0)+'</i><span>'+esc(p.vem)+'<small>'+esc(p.vemGor)+'</small></span></span>';}
+function lageChip(p){return '<span class="lage '+p.lage+'"><i aria-hidden="true"></i>'+LAGE[p.lage]+'</span>';}
+function projRad(p){
+ return '<a class="proj" href="#projekt-'+p.id+'"><span class="vad"><span class="rad1"><span class="namn">'+esc(p.namn)+'</span>'+lageChip(p)+'</span>'
+  +'<span class="varfor">'+esc(p.varfor)+'</span></span>'+kedjaMini(p)+vemChip(p)
+  +'<span class="budget num">'+esc(p.budget)+'</span><span class="pil" aria-hidden="true">›</span></a>';
+}
+
+// Zeus-vyn: förenklad kopia av dagens nodkarta (bild 35). Samma placering, namn och texter.
+function zeusSvg(){
+ var H={x:550,y:372};
+ var N=[
+  {x:338,y:118,t:'K',f:'--moln',n:'Moonshot (Kimi K3)',s:'ARBETAR · JUST NU',ring:'--ok',arb:true},
+  {x:550,y:118,t:'M',f:'--zeus',n:'Mistral (EU)',s:'VILAR · JUST NU'},
+  {x:762,y:118,t:'◎',f:'--lank',n:'OpenAI (GPT)',s:'VILAR · JUST NU'},
+  {x:126,y:280,t:'A',f:'--varning',n:'Anthropic (Claude)',s:'VILAR · 4 H SEDAN'},
+  {x:974,y:280,t:'D',f:'--moln',n:'DeepSeek (Flash)',s:'VILAR · 4 H SEDAN'},
+  {x:126,y:440,t:'✧',f:'--projekt',n:'Gemini (AI Studio)',s:'VILAR · ÄLDRE ÄN LOGGEN',ring:'--projekt'},
+  {x:974,y:440,t:'V',f:'--projekt',n:'Gemini (Vertex EU)',s:'VILAR · ÄLDRE ÄN LOGGEN',ring:'--projekt'},
+  {x:338,y:600,t:'m',f:'--zeus',n:'Xiaomi MiMo (Pro)',s:'VILAR · 4 H SEDAN'},
+  {x:550,y:612,t:'≋',f:'--dampad',n:'Händelseloggen',s:'BESLUT & RESULTAT',r:38},
+  {x:762,y:600,t:'J',f:'--du',n:'Jev (TypeSafe AI)',s:'INGA ANROP VISAS',ring:'--du'}
+ ];
+ var h='<svg class="zsvg" viewBox="0 0 1100 720" role="img" aria-label="Zeus-vyn: ZEUS i mitten med tio noder runt om. Moonshot arbetar, övriga vilar."><defs><radialGradient id="hubg" cx="38%" cy="28%" r="80%"><stop offset="0" stop-color="#a18cce"/><stop offset=".55" stop-color="#63528d"/><stop offset="1" stop-color="#29273e"/></radialGradient></defs>';
+ N.forEach(function(n){var dx=H.x-n.x,dy=H.y-n.y,d=Math.sqrt(dx*dx+dy*dy),a=(n.y<H.y?(n.r||46)+(Math.abs(dx)<10?62:Math.abs(dx)>300?8:70):(n.r||46)+8),b=d-(n.y>H.y&&Math.abs(dx)<10?158:98);
+  h+='<line class="lank'+(n.arb?' aktiv':'')+'" x1="'+(n.x+dx*a/d).toFixed(1)+'" y1="'+(n.y+dy*a/d).toFixed(1)+'" x2="'+(n.x+dx*b/d).toFixed(1)+'" y2="'+(n.y+dy*b/d).toFixed(1)+'"/>';});
+ N.forEach(function(n){
+  var r=n.r||46;
+  h+='<g>'+(n.arb?'<circle class="puls" cx="'+n.x+'" cy="'+n.y+'" r="'+(r+8)+'"/>':'')
+   +(n.ring?'<circle class="ytter" cx="'+n.x+'" cy="'+n.y+'" r="'+(r+7)+'" style="stroke:var('+n.ring+')"/>':'')
+   +'<circle class="kropp" cx="'+n.x+'" cy="'+n.y+'" r="'+r+'" style="stroke:var('+(n.arb?'--ok':'--kant-2')+')"/>'
+   +'<circle class="inre" cx="'+n.x+'" cy="'+n.y+'" r="'+(r-12)+'"/>'
+   +'<text class="tecken" x="'+n.x+'" y="'+(n.y+10)+'" text-anchor="middle" style="fill:var('+n.f+')">'+n.t+'</text>'
+   +'<text class="nnamn" x="'+n.x+'" y="'+(n.y+r+26)+'" text-anchor="middle">'+esc(n.n)+'</text>'
+   +'<text class="nsub'+(n.arb?' arb':'')+'" x="'+n.x+'" y="'+(n.y+r+45)+'" text-anchor="middle">'+esc(n.s)+'</text></g>';
+ });
+ h+='<circle class="hubhalo" cx="'+H.x+'" cy="'+H.y+'" r="92"/><circle cx="'+H.x+'" cy="'+H.y+'" r="72" fill="url(#hubg)" style="stroke:var(--zeus);stroke-width:2"/>'
+  +'<text class="hubnamn" x="'+H.x+'" y="'+(H.y+4)+'" text-anchor="middle">ZEUS</text><text class="hubsub" x="'+H.x+'" y="'+(H.y+24)+'" text-anchor="middle">KONTROLLPLAN</text>'
+  +'<text class="hubtext" x="'+H.x+'" y="'+(H.y+122)+'" text-anchor="middle">PLANERAR OM MINGLE</text>'
+  +'<text class="nsub" x="'+H.x+'" y="'+(H.y+142)+'" text-anchor="middle" style="letter-spacing:.4px;font-size:11px">Klicka för att följa arbetet</text></svg>';
+ return h;
+}
+
+function vyOversikt(){
+ var ko=oppna(),visas=synliga(),pr=projekten();
+ var n={du:0,arbetar:0,vantar:0,fastnat:0};pr.forEach(function(p){n[p.lage]++;});
+ var h='<div class="halsning"><h1>'+(ko.length?(ko.length===1?'Ett beslut väntar på dig':ko.length+' beslut väntar på dig'):'Inget väntar på dig')+'</h1>'
+  +'<p>'+(ko.length?'Svara direkt på korten. Resten sköter Zeus och assistenterna.':'Zeus och assistenterna arbetar vidare. Nästa beslut dyker upp här.')+'</p></div>';
+
+ h+='<section class="fraga" aria-labelledby="f1"><div class="fraga-huvud"><h2 id="f1">Vad väntar på mig?</h2><span class="antal'+(ko.length?'':' noll')+'" aria-label="'+ko.length+' beslut">'+ko.length+'</span></div>';
+ if(visas.length)h+='<div class="beslutlista">'+visas.map(function(b){return beslutKort(b);}).join('')+'</div>';
+ else h+='<div class="tomt"><h3>Inget väntar på dig</h3><p>Alla beslut är besvarade. Du behöver inte göra något just nu.</p></div>';
+ h+='<p class="kommer"><b>På väg till dig:</b> byggplan för Mingle och för Lokal pantinsamling, baslinjerapport för Claude-BugHunter.</p></section>';
+
+ h+='<section class="fraga" aria-labelledby="f2"><div class="fraga-huvud"><h2 id="f2">Hur går projekten?</h2><span class="svar">8 projekt: '
+  +[n.du?n.du+' väntar på dig':'',n.fastnat?n.fastnat+' har fastnat':'',n.arbetar?n.arbetar+' arbetar':'',n.vantar?n.vantar+' väntar':''].filter(Boolean).join(', ')+'</span></div>'
+  +'<div class="projlista">'+pr.map(projRad).join('')+'</div>'
+  +'<p class="forklaring"><span>Kedjan: '+KEDJA.join(' → ')+'</span><span>Kolumnen till höger om kedjan visar vem som äger nästa steg.</span></p></section>';
+
+ h+='<section class="fraga" aria-labelledby="f3"><div class="fraga-huvud"><h2 id="f3">Vad gör Zeus just nu?</h2><span class="svar">Planerar om Mingle. Ett jobb körs.</span><span class="oforandrad">Oförändrad vy</span></div>'
+  +'<div class="zeusram'+(rorelse?'':' stilla')+'" id="zeusram"><div class="zeusram-topp"><span class="zflikar" aria-hidden="true"><span class="vald">◎ Agenter</span><span>▦ Projekt</span></span>'
+  +'<button type="button" class="zrorelse" id="zrorelse" aria-pressed="'+rorelse+'">≋ Rörelse: '+(rorelse?'på':'av')+'</button><span class="zzoom" aria-hidden="true"><span>-</span><span>100%</span><span>+</span></span></div>'
+  +'<div class="zrulla" tabindex="0" role="group" aria-label="Zeus-vyn, rulla i sidled på smal skärm">'+zeusSvg()+'</div>'
+  +'<div class="zfot"><span><span><i class="a"></i>Arbetar</span> &nbsp; <span><i></i>Vilar</span> &nbsp; <span><i class="d"></i>Behöver dig</span></span><span>Noder = leverantörer · exakt modell och uppdrag vid klick</span></div></div>'
+  +'<p class="kommer">Zeus-vyn är dagens vy, inritad här som en förenklad kopia. Den ändras inte. Den ligger sist eftersom den svarar på frågan vad som händer, inte vad du ska göra.</p></section>';
+
+ h+=foreEfter();
+ return h;
+}
+
+function foreEfter(){
+ function l(k){return '<div class="l '+(k||'')+'"></div>';}
+ var k1f='<div class="skiss"><div class="r"><span class="c ok">PROJEKT</span><span class="c">IDÉ ATT GODKÄNNA</span></div><div>Lokal pantinsamling</div><div class="r"><span class="c fel">STOPPA</span><span>medel säkerhet</span></div><div class="r"><span class="u">Öppna idén →</span><span class="c">Detaljer →</span></div></div>';
+ var k1e='<div class="skiss"><div>Godkänn idén?</div>'+l('m')+'<div>Ja: Zeus tar fram byggplan</div><div>Nej: idén arkiveras</div><div class="r"><span class="b">Godkänn</span><span class="c">Neka</span></div></div>';
+ var k2f='<div class="skiss">'+['Polymorphic','BugHunter','Elpriskollen','Firecrawl','Mingle'].map(function(x){return '<div class="r"><span>'+x+'</span><span class="c du">STÅR STILL</span></div>';}).join('')+'</div>';
+ var k2e='<div class="skiss"><div class="r"><span>Polymorphic</span><span class="c du">Väntar på dig</span></div>'+l('m')+'<div class="r"><span>BugHunter</span><span class="c fel">Fastnat</span><span>Claude</span></div>'+l('k')+'<div class="r"><span>Mingle</span><span class="c ok">Arbetar</span><span>Zeus</span></div>'+l('m')+'</div>';
+ var kol='<div>'+l()+l('m')+l()+l('k')+l()+l('m')+l()+l()+l('k')+'</div>';
+ var k3f='<div class="skiss"><div>Byggare</div><div class="kol">'+kol+kol+kol+'<div>'+l('k')+'</div></div></div>';
+ var k3e='<div class="skiss"><div>Under huven</div><div class="r"><span class="c">Claude 22</span><span class="c">Codex 9</span><span class="c">Cursor 10</span></div>'+l('m')+'<div>+ visa uppdragen</div></div>';
+ var k4f='<div class="skiss"><div class="r" style="flex-wrap:wrap">'+['Portfölj','Idéer','Kunder','Byggkarta','Arbetsrum','Styrning','Roadmap','Agent','Under huven','Drift'].map(function(x){return '<span class="c">'+x+'</span>';}).join('')+'</div><div>Just nu (samma ruta på alla)</div><div>Tidslinje · 99 steg</div>'+l('m')+'</div>';
+ var k4e='<div class="skiss"><div>Polymorphic AI Engine</div><div class="r"><span class="c du">Just nu: beslut</span></div><div>Kedjan: Bygge</div><div>3 senaste händelser</div><div class="u">Under huven (för felsökning)</div></div>';
+ function kort(rub,f,e,text){return '<article class="fe-kort"><h3>'+rub+'</h3><div class="fe-par"><figure><figcaption>Före</figcaption>'+f+'</figure><figure><figcaption>Efter</figcaption>'+e+'</figure></div><p>'+text+'</p></article>';}
+ return '<section class="fe" aria-labelledby="fe"><h2 id="fe">Före och efter</h2><p>Fyra ställen i dagens Kommandobrygga och hur samma sak ser ut här.</p><div class="fe-rad">'
+  +kort('Beslutskortet',k1f,k1e,'<b>Före:</b> etiketter och en länk (Öppna idén) som inte leder till något svar. <b>Efter:</b> frågan, vad ja och nej betyder, och knapparna på kortet.')
+  +kort('Projektlistan',k2f,k2e,'<b>Före:</b> alla åtta projekt säger Står still, utan orsak. <b>Efter:</b> var i kedjan, en mening om varför och vem som har nästa steg.')
+  +kort('Roadmap och byggare',k3f,k3e,'<b>Före:</b> assistenternas arbetsanteckningar i fyra spalter, mitt i din vy. <b>Efter:</b> en rad per part under Under huven, detaljer infällda.')
+  +kort('Projektsidan',k4f,k4e,'<b>Före:</b> tio flikar. Flera är tomma, alla upprepar samma ruta, och tidslinjen visar 99 steg, ett per försök. <b>Efter:</b> en vy med beslutet, kedjan och tre händelser, plus en länk för felsökning.')
+  +'</div></section>';
+}
+
+function vyHuven(){
+ return '<div class="halsning"><h1>Under huven</h1><p>Här ligger verktygen som Zeus och assistenterna arbetar med. Du behöver inte gå hit för att fatta beslut. Allt som kräver dig visas i Översikt.</p></div>'
+  +'<div class="huvgrid">'+HUV.map(function(x){return '<details class="huv"><summary><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></summary><ul>'+x[2].map(function(r){return '<li>'+esc(r)+'</li>';}).join('')+'</ul></details>';}).join('')+'</div>';
+}
+
+function vyProjekt(id){
+ var rad=PROJEKT.filter(function(x){return x.id===id;})[0];
+ if(!rad)return vyOversikt();
+ var p=proj(rad),b=p.beslut&&!tomtLage?BESLUT.filter(function(x){return x.id===p.beslut;})[0]:null;
+ var visaBeslut=b&&(!svar[b.id]||kvitton[b.id]);
+ var h='<a class="tillbaka" href="#oversikt">← Översikt</a><div class="projhuvud"><h1>'+esc(p.namn)+'</h1><div>'+lageChip(p)+'</div></div>';
+ if(visaBeslut){
+  h+=svar[b.id]?beslutKort(b,true):'<section class="justnu du" aria-labelledby="jn"><h2 id="jn">Just nu · väntar på dig</h2>'+beslutKort(b,true).replace('<article class="beslut"','<div class="beslut" style="border:0;padding:0;background:transparent"').replace('</article>','</div>')+'</section>';
+ }else{
+  h+='<section class="justnu" aria-labelledby="jn"><h2 id="jn">Just nu</h2><h3>'+esc(p.varfor)+'</h3><p>'+vemChip(p)+'</p><p class="dampad">Du behöver inte göra något här.</p></section>';
+ }
+ h+='<section class="block" aria-labelledby="kd"><h2 id="kd">Var i kedjan</h2><ol class="steg '+p.lage+'">'+KEDJA.map(function(s,i){return '<li class="'+(i<p.steg?'klar':i===p.steg?'nu':'')+'">'+s+'</li>';}).join('')+'</ol>'
+  +'<p class="stegrad"><b>'+esc(p.fas)+'.</b> '+esc(p.fasKrav)+'</p>'
+  +'<details class="mer"><summary>Visa detaljer</summary><div class="inne"><ul>'+p.krav.map(function(k){return '<li>'+esc(k)+'</li>';}).join('')+'</ul><p>Initiativ, milstolpar och efterfrågebevis läggs till av Zeus. Knapparna för att lägga till egna finns under Under huven.</p></div></details></section>';
+ h+='<section class="block" aria-labelledby="sh"><h2 id="sh">Senaste händelser</h2><ul class="handelser">'+p.handelser.slice(0,3).map(function(e){return '<li><time>'+esc(e[0])+'</time><span>'+esc(e[1])+'</span></li>';}).join('')+'</ul><p class="kommer">Upprepade försök är hopslagna till en rad. Varje försök för sig finns under Under huven.</p></section>';
+ h+='<section class="block infallt" aria-label="Mer om projektet">'
+  +'<details class="mer"><summary>Budget</summary><div class="inne"><p><span class="num">'+esc(p.budget)+'</span> i byggbudget. Zeus stannar och frågar dig innan taket nås.</p></div></details>'
+  +'<details class="mer"><summary>Under huven (för felsökning)</summary><div class="inne"><p>Inget här behövs för att fatta beslut.</p><ul><li>Hela historiken, varje försök för sig'+(p.historik?' ('+p.historik+' steg)':'')+'</li><li>Repo, versioner och återställningar</li><li>Baslinjens mall och läsdjup, starta ny baslinje</li><li>Byggplanen del för del, initiativ, milstolpar och krav i grinden</li><li>Agentens modell och verktyg (visas när det finns något att visa)</li></ul></div></details></section>';
+ return h;
+}
+
+function rita(fokus){
+ var hash=(location.hash||'').replace(/^#/,''),vy=$('vy');
+ var huven=hash==='under-huven',projekt=hash.indexOf('projekt-')===0?hash.slice(8):null;
+ vy.innerHTML=huven?vyHuven():projekt?vyProjekt(projekt):vyOversikt();
+ var n=oppna().length,a=$('nav-antal');
+ a.textContent=n;a.className='antal'+(n?'':' noll');a.setAttribute('aria-label',n+' beslut väntar');
+ if(huven){$('nav-huven').setAttribute('aria-current','page');$('nav-oversikt').removeAttribute('aria-current');}
+ else{$('nav-oversikt').setAttribute('aria-current','page');$('nav-huven').removeAttribute('aria-current');}
+ $('lage-vantar').setAttribute('aria-pressed',String(!tomtLage));$('lage-tomt').setAttribute('aria-pressed',String(tomtLage));
+ if(fokus){window.scrollTo(0,0);vy.focus({preventScroll:true});}
+}
+var toastTimer;
+function toast(t){var el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(function(){el.hidden=true;},2600);}
+function slapp(id){
+ clearTimeout(kvitton[id]);delete kvitton[id];
+ var el=document.querySelector('[data-kvitto="'+id+'"]');
+ if(el&&!matchMedia('(prefers-reduced-motion:reduce)').matches){el.classList.add('ut');setTimeout(function(){rita(false);},480);}
+ else rita(false);
+}
+document.addEventListener('click',function(e){
+ var t=e.target.closest('button');if(!t)return;
+ if(t.dataset.svar){
+  var id=t.dataset.id;svar[id]=t.dataset.svar;
+  kvitton[id]=setTimeout(function(){slapp(id);},4000);
+  rita(false);
+  var k=document.querySelector('[data-kvitto="'+id+'"] [data-angra]');if(k)k.focus();
+ }else if(t.dataset.angra){
+  var a=t.dataset.angra;clearTimeout(kvitton[a]);delete kvitton[a];delete svar[a];rita(false);toast('Ångrat. Beslutet väntar igen.');
+ }else if(t.id==='lage-vantar'||t.id==='lage-tomt'){
+  tomtLage=t.id==='lage-tomt';
+  if(!tomtLage){Object.keys(kvitton).forEach(function(k){clearTimeout(kvitton[k]);});kvitton={};svar={};}
+  rita(false);
+ }else if(t.id==='zrorelse'){
+  rorelse=!rorelse;$('zeusram').classList.toggle('stilla',!rorelse);t.setAttribute('aria-pressed',String(rorelse));t.textContent='≋ Rörelse: '+(rorelse?'på':'av');
+ }
+});
+window.addEventListener('hashchange',function(){rita(true);});
+rita(false);
+})();
+</script>

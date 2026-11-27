@@ -166,16 +166,19 @@ end $f$;
 SQL
 cat > "$TMP/las.sql" <<'SQL'
 do $l$
-declare x record; t uuid; g text; mf text;
+declare x record; t uuid; g text; mf text; forts text;
 begin
   for x in select * from prov328 order by namn loop
     t := zeus_projektanalys_begar(x.p, null);
-    -- Uppdragens och avsnittens id skiljer mellan körningarna (sekvenserna rullas inte tillbaka): de blir N.
+    -- Id och sparminut kan skilja mellan fixturtransaktionerna. Jämför resten ordagrant.
     g := regexp_replace(replace((select goal from agent_tasks where id = t), x.p::text, 'P'), '#[0-9]+', '#N', 'g');
     mf := regexp_replace((select avsnitt from zeus_projektanalys_fortsattning where task_id = t)::text, '"id": [0-9]+', '"id": N', 'g');
+    forts := coalesce(zeus_projektanalys_fortsattning_319(x.p, (zeus_promptmall('projekt_baseline')).version, 16000)::text, 'null');
+    forts := regexp_replace(regexp_replace(forts, '#[0-9]+', '#N', 'g'), '"id": [0-9]+', '"id": N', 'g');
+    forts := regexp_replace(forts, '[(]sparat [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}', '(sparat TID', 'g');
+    g := regexp_replace(g, '[(]sparat [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}', '(sparat TID', 'g');
     raise notice 'las:%:%:%:%:%', x.namn,
-      md5(regexp_replace(regexp_replace(coalesce(zeus_projektanalys_fortsattning_319(x.p, (zeus_promptmall('projekt_baseline')).version, 16000)::text, 'null'),
-                                        '#[0-9]+', '#N', 'g'), '"id": [0-9]+', '"id": N', 'g')),
+      md5(forts),
       md5(g), coalesce(mf, 'inget'), coalesce(substring(g from 'Förra försöket nekades av databasen[^\n]*'), 'ingen rad');
     update agent_tasks set status = 'cancelled' where id = t;
   end loop;

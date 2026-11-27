@@ -10,3 +10,6 @@
 - 2026-11-26: Synkad med main på `2ff1368e`. Kommandobryggan ombyggd och lokala prov passerade. Ny granskning och CI gäller den pushade versionen.
 
 - CI fångade att 358 och 359 listades i olika ordning i självtestets två startvägar. Listorna matchar nu. SQL och återställning för 359 är oförändrade.
+
+- 27 november: CI i #1043 föll i 328-provet när `sparat` skiftade från 20:02 till 20:03 UTC mellan fixturtransaktionerna. Båda MD5-paren från Actions reproducerades med enbart minutskillnaden i PostgreSQL 16. Provet jämför nu innehållet efter normalisering av sparminuten.
+- Installationsstopp: 359:s källvakt avvisar `zeus_byggplan_planeringsmal(uuid)` eftersom 363 har satt källhash `c6cdb782b7b3cb1fb257071a4a6baeed`. Verifierat i en lokal driftlik PG16-bas med 363 och 365. Anpassa installation, självtest och återställning till 363 och verifiera att kritisk planering bevaras. Begär nytt drift-ja med de nya kontrollsummorna först efter grön CI och granskning av exakt head.
