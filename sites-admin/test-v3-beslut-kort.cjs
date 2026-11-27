@@ -32,7 +32,7 @@ const rad = { kalla: 'ide', id: U(1), niva: 'projekt', project_id: null, projekt
 const k = ctx.kort(rad);
 assert.ok(k.includes('<span class="chip dom hog" title="Rekommendation">VÄNTA</span>'), 'etiketten visas');
 assert.ok(!k.includes('Rådets röster') && !k.includes('Stoppvillkor') && !k.includes('Affärspotential'), 'kortet har bara sammanfattningen');
-assert.ok(k.includes('Belopp:') && k.includes('data-beslut-detalj') && k.includes('href="#ideer"'), 'belopp, Detaljer och länken finns kvar');
+assert.ok(k.includes('Belopp:') && k.includes('data-beslut-detalj') && k.includes('href="#ideer/' + U(1) + '" data-ide-oppna="' + U(1) + '"') && !k.includes('href="#ideer"'), 'belopp, Detaljer och länken finns kvar; länken pekar på idén');
 const d = ctx.detalj(rad);
 for (const t of ['VÄNTA (WAIT).', 'Rådets röster', 'Stoppvillkor', 'Licens: MIT', 'Affärspotential: Osäker']) assert.ok(d.includes(t), 'Detaljer har hela texten: ' + t);
 assert.ok(d.includes('beslut-fulltext'), 'hela texten behåller radbrytningarna');
