@@ -1569,12 +1569,12 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "status": "klart",
+      "status": "granskning",
       "skrivomrade": "supabase/functions/vaxel/core.ts, index.ts och ett nytt prov hopporsak_test.ts",
       "klart": "deno test är grönt, och efter publicering ger SELECT orsak, count(*) FROM zeus_vaxel_log … GROUP BY 1 bara koder ur listan. Läs först om koden redan finns; finns den blir uppdraget bara provet.",
       "beroenden": "Efter #1059: ta in main efter #1059, vaxel-strukturerat-svar-20261124 och cursor-vaxel-kvittering-20261125. Delade filer: core.ts och index.ts ändras också av #1059, vaxel-strukturerat-svar och kvitteringen (selection.ts); ta dem en i taget.",
       "kraver_tobias": "Nej för merge: supabase/functions/vaxel/ står inte på C-listan i AUTONOMI.md: merge enligt BK-A efter GODKÄNN och grön CI. Publicering av Växeln kräver Tobias.",
-      "lage": "Mergad #1084 (main bb74c9b6). Växeln publicerad v36 byte-identisk med main.",
+      "lage": "PR #1084. Rematch main fb386c5e. hoppOrsakKod: connection→anslutning, kredit→kvot, format snävare. Exact binder till PR-head. Claude BK-A; publicering Tobias.",
       "gren": "cursor/vaxel-hopporsak-ac0d",
       "pr": 1084
     },
@@ -1585,12 +1585,12 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "status": "klart",
+      "status": "granskning",
       "skrivomrade": "projektmall/index.html, projektmall/*.js, projektmall/tests/**",
       "klart": "npm test i projektmall/ är grönt med prov för formuläret och felhanteringen.",
       "beroenden": "Den riktiga mottagaren kommer från claude-k7-meddelanden-20261125; kan byggas mot en låtsad adress. #1030 (besöksmätning) ändrar också projektmall/tests/mall.test.js och projektmall/index.html: ta in main efter #1030.",
       "kraver_tobias": "Nej för mallen. Första kundsvaret kräver Tobias.",
-      "lage": "Mergad #1080 (main 7c51f26b).",
+      "lage": "PR #1080. Rematch main b16e184b (#1123). method=post + action=example.invalid; e-posttrim/format/254; DOM-prov. Exact binder till PR-head. Claude BK-A merge.",
       "gren": "cursor/projektmall-kontakt-ac0d",
       "pr": 1080
     },
@@ -1929,23 +1929,6 @@
       "reserv": "claude"
     },
     {
-      "id": "cursor-projektsidor-vansterkolumn-20261126",
-      "vad": "Kommandobryggan: vänsterkolumn med Zeus+projekt och en sida per projekt (#1091 / #1097 punkt 1). Dagens Zeus-vy oförändrad; kolumnen bredvid. Mockup godkänd av Tobias. Ingen migration. Läsning via lasSlinga/befintlig Väntar-på-dig-data; beslutKort återanvänds.",
-      "kedjesteg": "R6 (projekt synliga bredvid Zeus; beslut per projekt)",
-      "byggare": "cursor",
-      "granskare": "egen underagent (samma leverantör)",
-      "reserv": "claude",
-      "status": "pågår",
-      "skrivomrade": "sites-admin/v3/src/js/63-projektsidor.js (ny), sites-admin/v3/src/css/09-projekt-rail.css (ny), sites-admin/v3/src/js/10-rutter.js, sites-admin/v3/src/js/41c-vantar.js (vantarEfterLas-krok + phase), sites-admin/v3/src/layout.html, sites-admin/v3/PARITET.json, sites-admin/v3/index.html (build), sites-admin/test-v3-projektsidor.cjs (ny), sites-admin/test-v3-nav.cjs, tests/test_projekt_rail_overlap.py (ny), .github/workflows/kontrakt.yml, docs/zeus/overlamning/cursor-projektsidor-vansterkolumn-20261126.md, docs/LESSONS.md, docs/zeus/AGARBESLUT.md, docs/zeus/RESERVATIONER.json",
-      "klart": "Smal ikonrad ~56 px (Tobias), #vy≥1600 på 1920, utfälld på projektnivå, överlappsprov 0 px, Exact GODKÄNN, cockpit_live orörd.",
-      "beroenden": "#1046, #1068, #1106, #1087 mergade. Main fa63fe0b (#1107).",
-      "kraver_tobias": "Ja: PR:en ändrar .github/workflows/kontrakt.yml. Tobias har sagt \"1105 du mergar\" — Claude mergar efter GODKÄNN på exakt head och grön CI.",
-      "lage": "PR #1105. Rematch main e36b85e2 (#1124). Prior Exact VOID. Exact+CI → klar-for-merge. Claude mergar (Tobias «1105 du mergar»). Cursor mergar inte.",
-      "gren": "cursor/projektsidor-vansterkolumn-4ba6",
-      "pr": 1105,
-      "arende": 1091
-    },
-    {
       "id": "364-sjalvtest-drift-20261126",
       "vad": "Rätta självtestet i migration 364 så att det är 8/8 också mot driftens data, och fånga felet i CI. Ägaren körde torrkörningen i Supabase SQL Editor 2026-11-26 cirka 13:45 CET och fick 6/8 (i CI 8/8); ingenting installerades. Del 5: självtestets sats \"= any ((select uteslutna ...))\" är underfrågeformen och ger \"malformed array literal\"; grenen går bara när en annan modellfamilj är valbar (i drift, inte i en tom databas). Del 6: molnexekveraren är på i drift, så fixturuppdraget fick en begärd molnkörning av triggern zeus_moln_uppdrag_vantar (172) och var inte i kö. Bara självtestet zeus_selftest_arbetsfordelare_364 ändras: molnet av i blocken för del 5 och del 6 (efter att del 6 har prövat att ett uppdrag med en begärd molnkörning inte blir ett köärende), zeus.moln_dispatch_av under självtestet, och stängningar, ärenden och loggrader prövas och räknas på självtestets egna rader. Ingen driftfunktion får ändrad kropp. tests/db/arbetsfordelare_364.sh får en variant med driftens läge lagt före installationen (molnet på, valbara modellfamiljer, ägarens uppdrag i kö, aktiva projekt med planhinder, öppna ärenden, cron-jobben) med mutationer för grenarna som bara går med driftens data.",
       "kedjesteg": "undantag (stoppad torrkörning av 364, ägarens rapport 2026-11-26)",
@@ -1955,7 +1938,7 @@
       "klart": "bash tests/db/arbetsfordelare_364.sh grön, med varianten för driftens läge röd på den gamla filen (6/8, del 5 och del 6) och grön på den rättade; tests.test_migration_364, tests.test_zeus_drift_godkand, tests.test_reservationer, tests.test_agarbeslut och tests.test_contracts gröna; node sites-admin/build.mjs --check grön.",
       "beroenden": "Inga. 364 är mergad till main men inte i drift.",
       "kraver_tobias": "Ja för merge (supabase/migrations/ står på C-listan) och ett nytt drift-ja bundet till den rättade filens sha256; det tidigare ja:t (048e04d5) gäller inte den nya filen.",
-      "lage": "Mergad #1108 (main fa63fe0b före #1107).",
+      "lage": "Byggd lokalt på grenen, ingen PR ännu.",
       "gren": "claude/364-sjalvtest-drift",
       "pr": null
     },
@@ -1986,6 +1969,23 @@
       "lage": "PR #1111 öppen. Rättningar efter granskningen (L1–L2, Geminis fynd om synkront fel) och provet i kontrakt.yml ligger i grenen; väntar på granskning av exakt head, grön CI och ägarens merge.",
       "gren": "claude/ide-oppna-lank",
       "pr": 1111
+    },
+    {
+      "id": "cursor-projektsidor-vansterkolumn-20261126",
+      "vad": "Kommandobryggan: vänsterkolumn med Zeus+projekt och en sida per projekt (#1091 / #1097 punkt 1). Dagens Zeus-vy oförändrad; kolumnen bredvid. Mockup godkänd av Tobias. Ingen migration. Läsning via lasSlinga/befintlig Väntar-på-dig-data; beslutKort återanvänds.",
+      "kedjesteg": "R6 (projekt synliga bredvid Zeus; beslut per projekt)",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "claude",
+      "status": "pågår",
+      "skrivomrade": "sites-admin/v3/src/js/63-projektsidor.js (ny), sites-admin/v3/src/css/09-projekt-rail.css (ny), sites-admin/v3/src/js/10-rutter.js, sites-admin/v3/src/js/41c-vantar.js (vantarEfterLas-krok + phase), sites-admin/v3/src/layout.html, sites-admin/v3/PARITET.json, sites-admin/v3/index.html (build), sites-admin/test-v3-projektsidor.cjs (ny), sites-admin/test-v3-nav.cjs, tests/test_projekt_rail_overlap.py (ny), .github/workflows/kontrakt.yml, docs/zeus/overlamning/cursor-projektsidor-vansterkolumn-20261126.md, docs/LESSONS.md, docs/zeus/AGARBESLUT.md, docs/zeus/RESERVATIONER.json",
+      "klart": "Smal ikonrad ~56 px (Tobias), #vy≥1600 på 1920, utfälld på projektnivå, överlappsprov 0 px, Exact GODKÄNN, cockpit_live orörd.",
+      "beroenden": "#1046, #1068, #1106, #1087 mergade. Main fa63fe0b (#1107).",
+      "kraver_tobias": "Ja: PR:en ändrar .github/workflows/kontrakt.yml. Tobias har sagt \"1105 du mergar\" — Claude mergar efter GODKÄNN på exakt head och grön CI.",
+      "lage": "PR #1105. Rematch main e36b85e2 (#1124). Exact binder till PR-head. Claude mergar (Tobias «1105 du mergar»). Cursor mergar inte.",
+      "gren": "cursor/projektsidor-vansterkolumn-4ba6",
+      "pr": 1105,
+      "arende": 1091
     }
   ]
 }
