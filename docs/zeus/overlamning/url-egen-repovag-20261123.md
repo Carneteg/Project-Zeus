@@ -8,3 +8,5 @@
 - Hinder: `rokprov-sandlada` saknar avsiktligt publiceringsmandat enligt 343. Använd Elpriskollen om dess mandat och driftsättning kvalificerar.
 
 - 2026-11-26: Synkad med main på `2ff1368e`. Kommandobryggan ombyggd och lokala prov passerade. Ny granskning och CI gäller den pushade versionen.
+
+- Lokal synk mot main `23856ea2`: behåller kvittona för 363–366 och 351 som ej i drift. Produktionstest, kontrakt och reservationsprov gav 185 godkända och ett överhoppat. I lokal PostgreSQL 16 med driftlik bas gick installationen, självtestet 1/1 och återställningen.

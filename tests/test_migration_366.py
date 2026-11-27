@@ -299,7 +299,7 @@ class Migration366(unittest.TestCase):
         self.assertIn("ip.bas_ordning('.', 366)", PROV)
         for f in ("legacy_pass_probe.py", "real_suite_probe.py"):
             t = (ROOT / "docs/reviews/nightly-isolation-2026-11-15" / f).read_text(encoding="utf-8")
-            self.assertRegex(t, r"364, ?366(?:, ?3[6-9][0-9])*[)}]", f)
+            self.assertRegex(t, r"364, ?(?:365, ?)?366(?:, ?3[6-9][0-9])*[)}]", f)
 
     def test_dbprovet(self):
         self.assertGreaterEqual(len(re.findall(r"^stopp ", PROV, re.M)) + len(re.findall(r"^  stopp ", PROV, re.M)), 5)
