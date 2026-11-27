@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 364:4"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -364,7 +364,11 @@ m355=""
 m356=""
 m357=""
 m358=""
+m363=""
 m364=""
+m365=""
+m366=""
+m367=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -486,9 +490,25 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 218:s vy och lägger ett självtest; den prövas sist, på en egen driftlik bas i driftens ordning med driftlika data och rader
   # på gränserna (tests/db/drift_dygn_358.sh).
   if [ "$(basename "$f")" = "358_drift_dygn_billig.sql" ]; then m358="$f"; continue; fi
+  # 363 (kritisk planering) ersätter 353:s val och 335:s självtest (353:s version), 327:s planeringsmål, 250:s
+  # omplaneringsmål, 340:s utredningsmål och fyra följdkällor, som bara finns i kastbara kopior; den prövas sist, på en
+  # egen driftlik bas i driftens ordning (tests/db/kritisk_planering_363.sh).
+  if [ "$(basename "$f")" = "363_kritisk_planering.sql" ]; then m363="$f"; continue; fi
   # 364 (arbetsfördelaren och självständighetsmåttet) ersätter 212:s fyllning, ändrar 081:s cron-kommando och kräver
   # 339-357 som i drift; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/arbetsfordelare_364.sh).
   if [ "$(basename "$f")" = "364_arbetsfordelare.sql" ]; then m364="$f"; continue; fi
+  # 365 (rökprovets inlämning binder PR och SHA; ett tekniskt granskningshinder stoppar ordern med ett ärende) skriver i
+  # 343:s zeus_rokprov och prövar 339:s stoppvakt och 273:s kandidatgrind; 343 finns bara i kastbara kopior, så 365 prövas
+  # sist, på en egen driftlik bas i driftens ordning (tests/db/rokprov_inlamning_365.sh).
+  if [ "$(basename "$f")" = "365_rokprov_inlamning_sha.sql" ]; then m365="$f"; continue; fi
+  # 366 (ägarens svar om avsikten läses med punkt eller blanksteg efter numret, ett oläst svar blir ett ärende) ersätter
+  # 265:s zeus_avsikt_tolka, zeus_avsikt_svar och zeus_avsikt_fraga, som 265:s och 332:s prov i kedjan muterar i sin
+  # ursprungliga form; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/avsikt_tolka_366.sh).
+  if [ "$(basename "$f")" = "366_avsikt_tolka_punkt.sql" ]; then m366="$f"; continue; fi
+  # 367 (en stoppad del planeras om) ersätter 356:s planhinder, 339:s svep, 313:s projektläge, 230:s puls och källvakterna i
+  # 343:s, 355:s och 308:s självtest; den prövas sist, på en egen driftlik bas i driftens ordning
+  # (tests/db/stoppad_omplanering_367.sh).
+  if [ "$(basename "$f")" = "367_stoppad_omplanering.sql" ]; then m367="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2496,6 +2516,18 @@ elif ! sh "$DIR/drift_dygn_358.sh" "$DB"; then echo "prov 358 misslyckades" >&2;
 # (13 stängningar på 5 sekunder, push till en annan parts gren, reserven), mutationer av RLS, rättigheter och larmen,
 # nattpasset och återställningen, också med händelser kvar (tests/db/kodhandelser_361.sh).
 if hoppa 361; then :; elif ! sh "$DIR/kodhandelser_361.sh" "$DB"; then echo "prov 361 misslyckades" >&2; fail=1; fi
+# 363: planering och beslut går till den starkaste modellen (Tobias 2026-11-25: "ja enig, kör på detta men glöm inte det
+# andra du skall göra"). På en egen driftlik bas i driftens ordning (med 353, 356 och 358): driftens källor, före 363
+# (driftens mål, val, startväg och reservbyte ger röda delar), stopp vid okänd källa i var och en av de fjorton, ACL,
+# skriva, topp, pris, inställningen, en främmande zeus_kritisk_kvar, spärrfunktion eller trigger, torrkörningens mönster
+# två gånger, det driftlika läget före installationen (committade Opus-rader, en pågående Opus-utredning, hög och låg
+# prognos, ett kort utan krediter, ägarlås: alla sex självtester gröna, fyra mutationer), 363 två gånger med självtestet
+# 17/17 och inga nya röda i hela självtestkatalogen, det driftlika provet (databasens mål är kritiska enligt arbetarens
+# regel, en ogiltig inställning ger kvar 0), två samtidiga starter (en Opus), låsordningen, 54 mutationer, nattpasset,
+# återställningen, återställningen igen och 363 igen, och ordningen mot 364 åt båda håll (363 före 364 och 364 före 363:
+# samma avtryck, 363 17/17 och 364 grön, återställningen ger före-läget med 364) (tests/db/kritisk_planering_363.sh).
+if hoppa 363; then :; elif [ -z "$m363" ]; then echo "363 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/kritisk_planering_363.sh" "$DB"; then echo "prov 363 misslyckades" >&2; fail=1; fi
 # 364: arbetsfördelaren och självständighetsmåttet (Tobias 2026-11-25: "ja enig, kör på detta men glöm inte det andra du
 # skall göra"). På en egen driftlik bas i driftens ordning: källorna före 364, driftens läge (ett [PROJEKT]-uppdrag i
 # arbetsytan projekt ligger kvar i kö), stopp vid okänd källa och okänt cron-kommando, torrkörningens mönster, 364 två
@@ -2504,6 +2536,36 @@ if hoppa 361; then :; elif ! sh "$DIR/kodhandelser_361.sh" "$DB"; then echo "pro
 # nattpasset, återställningen och 364 igen (tests/db/arbetsfordelare_364.sh).
 if hoppa 364; then :; elif [ -z "$m364" ]; then echo "364 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/arbetsfordelare_364.sh" "$DB"; then echo "prov 364 misslyckades" >&2; fail=1; fi
+# 365: rökprovets inlämning binder PR och SHA (Codex PR #1104: 273:s kandidatgrind kräver orderns SHA, som 249:s inlämning
+# inte sparade, så rökprovet stod i granskas utan granskare 23-26/11), och ett tekniskt granskningshinder stoppar ordern med
+# ett ärende hos codex utan underkänt bygge och utan rättning. På en egen driftlik bas i driftens ordning: driftens läge i
+# den riktiga sandlådan, stopp vid okänd källa, ACL, tabell och befintlig funktion, torrkörningens mönster två gånger, 365
+# två gånger med självtestet 8/8 och inga nya röda bland de berörda sviterna, det driftlika provet (inlämnad, granskare,
+# granskad, natten mergad) och hindret (stoppad, ärende, felkön, natten avslutad med hindret, nästa natt samma ärende), i
+# två vanliga projekt i molnets ordning och i omvänd ordning, det negativa provet (andra uppdrag och försök orörda), en
+# del som 339 redan har tagit upp (ingen väg till 339:s betalda försök), självtestet med ägarens inställning för
+# tillfälliga fel ändrad, mutationer (också de breddande c1 och c2), felblocket, nattpasset, återställningen,
+# återställningen igen och 365 igen
+# (tests/db/rokprov_inlamning_365.sh).
+if hoppa 365; then :; elif [ -z "$m365" ]; then echo "365 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/rokprov_inlamning_365.sh" "$DB"; then echo "prov 365 misslyckades" >&2; fail=1; fi
+# 366: ägarens svar om avsikten (Tobias 2026-11-26: "Denna har jag svarat på flera gånger Elpriskollens nio frågor i
+# Beslutskön (en rad per fråga)."). På en egen driftlik bas i driftens ordning: 265:s källor, driftens läge (ägarens svar
+# 2026-11-25 i ägarens session ger "Inget svar kunde läsas" och frågan ställs igen), stopp vid okänd källa, torrkörningens
+# mönster, 366 två gånger (de nio svaren införda ordagrant, den väntande frågan inaktuell, andra gången inget nytt),
+# självtestet 10/10 i direkt SQL och i ägarens session, mutationer, nattpassets körning och återställningen
+# (tests/db/avsikt_tolka_366.sh).
+if hoppa 366; then :; elif [ -z "$m366" ]; then echo "366 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/avsikt_tolka_366.sh" "$DB"; then echo "prov 366 misslyckades" >&2; fail=1; fi
+# 367: en stoppad del planeras om (Tobias 2026-11-26: "återigen fastnar zeus", "Ersätt v5, Zeus planerar om (Rekommenderas)").
+# På en egen driftlik bas i driftens ordning: källorna före 367, driftens läge lagt före installationen (Polymorphic-läget:
+# godkänd plan, del 1 stoppad efter tre underkända, en utredning och ett avfärdat försök, 339:s öppna hinderärende, baslinjen
+# godkänd; andra projekt med egna stopp och frågor), stopp vid okänd källa, torrkörningens mönster, 367 två gånger med
+# självtestet 8/8 i direkt SQL och i ägarens session och inga nya röda, det driftlika provet (före 367 inget
+# planeringsuppdrag, efter exakt ett, andra svepet inget nytt, de andra projekten orörda, förslaget till ägaren och ägarens
+# ja), mutationer, nattpasset före och efter, återställningen och 367 igen (tests/db/stoppad_omplanering_367.sh).
+if hoppa 367; then :; elif [ -z "$m367" ]; then echo "367 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/stoppad_omplanering_367.sh" "$DB"; then echo "prov 367 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do
   case " $slutsedda " in *" ${slut_p%%:*} "*) ;; *) echo "slutprov ${slut_p%%:*} står i SLUTPROV men har inget block i selftest.sh" >&2; fail=1 ;; esac

@@ -17,7 +17,7 @@ Databaskedjan är tre jobb (2026-11-26; i ett jobb tog kedjan 70–112 minuter o
 | Del | Innehåll | Tid (snabb till långsam löpare) |
 |---|---|---|
 | `bas` | Alla migrationer med proven i nummerloopen, alla `zeus_selftest_*`, de parallella blocken (271–318, 319, 320, 315–322, 328) och de tre samtidighetsproven (099, 146, 5000 kr) | 24–43 min |
-| `slut-1` | Basen, sedan slutproven 357, 358, 361 | 27–45 min |
+| `slut-1` | Basen, sedan slutproven 357, 358, 361, 367 | 27–45 min |
 | `slut-2` | Basen, sedan 339, 341, 352, 356 | 27–45 min |
 | `slut-3` | Basen, sedan 343, 344, 348, 350, 353 | 27–45 min |
 | `slut-4` | Basen, sedan 332, 336, 337, 340, 342, 347, 349, 354, 355, 364 | 27–45 min |

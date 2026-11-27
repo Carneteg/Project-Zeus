@@ -5,7 +5,8 @@ const SLUG = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TRACE = /^[A-Za-z0-9._:-]+$/;
 const TOP = ["contract_version", "workspace", "task_id", "klass", "kritisk", "underkannanden", "trace_id",
-  "prompt_version", "idempotency_key", "exekverare", "request", "recovery_probe_id", "las_familjer"];
+  "prompt_version", "idempotency_key", "exekverare", "request", "recovery_probe_id", "las_familjer",
+  "kraver_json_block"];
 // 247: beslutsschema (JSON Schema) finns bara i klassen typat_beslut och krävs där (jev.ts).
 const REQ = ["system", "messages", "tools", "tool_choice", "max_tokens", "output_config", "beslutsschema"];
 /** Leverantörs-id i las_familjer (zeus_providers.id), t.ex. anthropic, gemini_aistudio. */
@@ -33,6 +34,9 @@ export type VaxelRequest = {
   exekverare: string;
   /** Valfri tillåten lista av modellfamiljer (provider-id). Saknas fältet = ingen begränsning; null avvisas (schema är array). */
   las_familjer?: string[];
+  /** true = svar måste innehålla ett tolkbart ```json```-block; false = ingen formkontroll.
+   *  Saknas: auto bara när prompten ber om blocket och klassen inte är en dokumentklass (se anropKraverJsonBlock). */
+  kraver_json_block?: boolean;
   request: Record<string, unknown> & { messages: unknown[]; max_tokens: number };
 };
 
@@ -130,6 +134,9 @@ export function validateRequest(body: unknown): string[] {
         seen.add(x);
       }
     }
+  }
+  if ("kraver_json_block" in b && typeof b.kraver_json_block !== "boolean") {
+    e.push("kraver_json_block ska vara true/false");
   }
   const r = b.request as Record<string, unknown> | undefined;
   if ("request" in b) {
@@ -572,6 +579,108 @@ export function filterLasFamiljer(
   return { kept, hoppade };
 }
 
+/** Text ur content-block eller sträng (Anthropic/OpenAI-form). */
+export function contentText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  const parts: string[] = [];
+  for (const b of content) {
+    if (!b || typeof b !== "object") continue;
+    const o = b as Record<string, unknown>;
+    if (typeof o.text === "string") parts.push(o.text);
+  }
+  return parts.join("\n");
+}
+
+/** Tolka första fenced ```json```-blocket. Omärkt ``` … ``` eller ```python räknas som saknat
+ *  JSON-block (striktare medvetet: strukturerade klasser kräver språk-taggen `json`).
+ *  Objekt eller array krävs. Felsträngarna är fasta och får inte innehålla svarstext. */
+export function extractJsonBlock(text: string): { ok: true; value: unknown } | { ok: false; fel: string } {
+  const m = text.match(/```json\b\s*([\s\S]*?)```/i);
+  if (!m) return { ok: false, fel: "saknar JSON-block" };
+  try {
+    const v = JSON.parse(m[1].trim());
+    if (v === null || typeof v !== "object") return { ok: false, fel: "JSON-blocket är inte ett objekt" };
+    return { ok: true, value: v };
+  } catch {
+    return { ok: false, fel: "JSON-blocket går inte att tolka" };
+  }
+}
+
+/** Dokumentklasser där källtext kan innehålla ```json utan att svaret ska vara ett JSON-block.
+ *  Auto där skulle räkna ett giltigt prosa-svar som fel, kosta upp till två försök och spärras en timme (353). */
+const JSON_AUTO_AV = new Set(["las-stor", "sammanfatta", "granska"]);
+
+/** Smal auto: prompten ber om ett ```json-svar.
+ *  Inbäddade exempel (```json följt av { eller [ … ```) räknas bort först, så en
+ *  instruktion som bara visar ett exempel direkt efter/kring ett json-block inte tänder auto.
+ *  Ordgräns efter `json` så ```jsonc inte träffar. Kvarvarande ```json\b är instruktion
+ *  (t.ex. «mellan ```json och ```»). */
+export function promptBerOmJsonBlock(text: string): boolean {
+  const utanExempel = text.replace(/```json\b\s*[{\[][\s\S]*?```/gi, "");
+  return /```json\b/i.test(utanExempel);
+}
+
+/** Prompttext (system + messages) utan att mutera anropet. */
+export function promptBlob(request: Record<string, unknown>): string {
+  let blob = "";
+  if (typeof request.system === "string") blob += request.system;
+  else if (Array.isArray(request.system)) blob += contentText(request.system);
+  if (Array.isArray(request.messages)) {
+    for (const msg of request.messages) {
+      if (msg && typeof msg === "object" && "content" in (msg as object)) {
+        blob += "\n" + contentText((msg as { content: unknown }).content);
+      }
+    }
+  }
+  return blob;
+}
+
+/** true om anropet kräver ett tolkbart ```json```-block i svaret.
+ *  Explicit kraver_json_block vinner. Saknas fältet: auto bara när prompten ber om blocket
+ *  (inte ett inbäddat exempel) och klassen inte är las-stor, sammanfatta eller granska.
+ *  false stänger av kontrollen. typat_beslut har egen väg. */
+export function anropKraverJsonBlock(b: Pick<VaxelRequest, "kraver_json_block" | "klass" | "request">): boolean {
+  if (b.klass === "typat_beslut") return false;
+  if (b.kraver_json_block === true) return true;
+  if (b.kraver_json_block === false) return false;
+  if (JSON_AUTO_AV.has(b.klass)) return false;
+  return promptBerOmJsonBlock(promptBlob(b.request));
+}
+
+/** Felväg för strukturerat svar. status är alltid "fel" (aldrig "klar") och nasta är
+ *  "fortsatt" (nästa kandidat) utom las-stor och kontrollprov, som avbryter. */
+export type StruktureratSvarBeslut =
+  | { krav: false }
+  | { krav: true; ok: true }
+  | {
+    krav: true;
+    ok: false;
+    status: "fel";
+    fel: string;
+    orsak: "ogiltigt_strukturerat_svar";
+    nasta: "fortsatt" | "avbryt";
+  };
+
+export function struktureratSvarBeslut(args: {
+  kraver: boolean;
+  text: string;
+  lasStor: boolean;
+  kontrollprov: boolean;
+}): StruktureratSvarBeslut {
+  if (!args.kraver) return { krav: false };
+  const form = extractJsonBlock(args.text);
+  if (form.ok) return { krav: true, ok: true };
+  return {
+    krav: true,
+    ok: false,
+    status: "fel",
+    fel: `ogiltigt strukturerat svar: ${form.fel}`,
+    orsak: "ogiltigt_strukturerat_svar",
+    nasta: args.lasStor || args.kontrollprov ? "avbryt" : "fortsatt",
+  };
+}
+
 /** 101: en reservation som budgeten stoppar för en toppmodell prövar nästa,
  *  billigare modell; för klassens egna modeller är budgetspärren svaret. */
 export function budgetSkip(fel: Fel, route: Route): string | null {
@@ -607,6 +716,34 @@ export function settingInt(settings: Record<string, unknown>, key: string, stand
 }
 
 export type Skipped = { provider: string; model: string; orsak: string };
+
+/** Fast lista över hopporsaker (M1). Loggens fel-fält för status=hoppad ska vara en av dessa. */
+export const HOPP_ORSAKER = ["verktyg", "format", "policy", "anslutning", "kvot"] as const;
+export type HoppOrsak = typeof HOPP_ORSAKER[number];
+
+export function arKandHoppOrsak(s: string): s is HoppOrsak {
+  return (HOPP_ORSAKER as readonly string[]).includes(s);
+}
+
+/** Mappar fri hopptext till en kod ur HOPP_ORSAKER. Okänd text blir policy (säker restklass). */
+export function hoppOrsakKod(text: string): HoppOrsak {
+  const t = String(text || "").toLowerCase();
+  // kvot: saldo/krediter (sv+en), budgettak, takträns — "credit" ensamt missar "krediter"
+  if (/\bkvot\b|quota|saldo|billing|kredit|credit|taktgrans|budgeten räcker|insufficient/.test(t)) return "kvot";
+  // anslutning: connection_unavailable (assessment.reason) + nätverks-/transportfel
+  if (/anslut|connection|timeout|nätverk|network|econn|fetch failed|överbelast|529|eai_again|tillgänglighetsbeslut|kunde inte anropas/.test(t)) {
+    return "anslutning";
+  }
+  if (/verktyg|tool_choice|serververktyg|chat completions|responses-väg|responses api|openai_responses_item/.test(t)) {
+    return "verktyg";
+  }
+  // format: bara anrops-/svarformat — inte "har fel format" i nyckeltext (→ policy)
+  if (/output_config|innehållet |systemprompt|stöds inte i openai|annat än text|openai-format|formatet\b/.test(t)) {
+    return "format";
+  }
+  return "policy";
+}
+
 
 /** Databasens spärrar (triggers) blir kontraktets felkoder. */
 export function mapDbError(message: string): Fel {

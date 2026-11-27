@@ -140,7 +140,7 @@ const { api } = ctx;
   assert.equal(ids[2], 'arende-' + U(80), 'sedan äldst först');
   const rad = (id) => b.rader.find((r) => r.id === id);
   assert.deepEqual(rad('ko-' + U(40)).lankar.map((l) => l.url), ['#beslut', 'https://github.com/Carneteg/Project-Zeus/pull/1050'], 'ägarfråga: svara i Beslutskön, länk till PR:en');
-  assert.equal(rad('ko-' + U(42)).lankar[0].url, '#ideer', 'idé: godkänns under Idéer');
+  assert.equal(rad('ko-' + U(42)).lankar[0].url, '#ideer/' + U(42), 'idé: godkänns under Idéer, och länken pekar på idén');
   assert.equal(rad('lage-' + P3 + '-nasta').rubrik, 'Sätt ett mätbart mål');
   assert.equal(rad('lage-' + P3 + '-nasta').lankar[0].url, '#projekt/' + P3 + '/arbetsrum', 'nästa steg: Arbetsrum');
   assert.equal(rad('lage-' + P2 + '-nasta').kalla, 'Spärr');

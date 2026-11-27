@@ -117,7 +117,7 @@ CHECKSUMS = {
     "fordelning/agenter/fordelaren.json": "3466c7c3ed8d928c98d4676cad23195e4292b5e9abd45b24955db536fe33733e",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "137ee921b20f35393139f2ce5aa28dd9d15a18fb35daab33bf3693073a028df9",
+    "installningar.json": "67d3bd37b3cd92b1e45967a765bbe513ee26d645baf00b71e7f684407d0ae3e4",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -276,7 +276,7 @@ CHECKSUMS = {
     "zeus/governance.undantag.v1.json": "943af85485f481b13ce6c04b179e08af957e103c9c853d82fce8d51e99c5f4f9",
     "uppdrag/uppdrag.v1.schema.json": "e2a76a93fd4de605405c5122c22d8528f00ba1fec83d93ce594eed957cf0a10b",
     "vaxel/error.schema.json": "798bb217ef7d2cfca1395d35e5dfd211b4eb4e02138e07635c0bfd878a824e6f",
-    "vaxel/request.schema.json": "bd104bf7aae6c637719422af8b762e6b61a98a0ccef393526b21a6770665c303",
+    "vaxel/request.schema.json": "6d66276246a49496845702e6fe2544b35c2d50f2cdf54eddfa3f573e90964b8c",
     "vaxel/response.schema.json": "4ca5723f66c3b7dc58de98ab1f5a5565d55c078ede49ad946217e082b2929034",
     "views/zeus_agartid_vecka.row.schema.json": "95dd493314111d17a6f84d9283304b1c05d1e1437e6ff0df9ab11195c32297a3",
     "views/zeus_bestallning_status.row.schema.json": "47d1ca5041373c49728392981d1db5d45758d718f4b8de050ef90e68a385c658",
@@ -620,6 +620,34 @@ class Vaxeln(unittest.TestCase):
             copy = VAXEL / "schemas" / Path(rel).name
             self.assertTrue(copy.exists(), f"{copy} saknas")
             self.assertEqual(sha(copy), sha(CONTRACTS / rel), f"Edge Functionens kopia av {rel} skiljer sig")
+
+    def test_kraver_json_block_schema_and_finish_fel(self):
+        """Strukturerat svar: boolean-fält. Felvägen är struktureratSvarBeslut; index hårdkodar inte status."""
+        schema = load("vaxel/request.schema.json")
+        self.assertEqual(schema["properties"]["kraver_json_block"]["type"], "boolean")
+        core = (VAXEL / "core.ts").read_text(encoding="utf-8")
+        index = (VAXEL / "index.ts").read_text(encoding="utf-8")
+        prov = (VAXEL / "strukturerat_svar_test.ts").read_text(encoding="utf-8")
+        self.assertIn("export function struktureratSvarBeslut", core)
+        self.assertIn('status: "fel"', core)
+        self.assertIn('nasta: args.lasStor || args.kontrollprov ? "avbryt" : "fortsatt"', core)
+        self.assertIn('assertEquals(b.status, "fel")', prov)
+        self.assertIn('assertEquals(b.nasta, "fortsatt")', prov)
+        start = index.index("const formBeslut = struktureratSvarBeslut")
+        orsak = index.index("rejectCandidate(route, formBeslut.orsak)", start)
+        block = index[start:orsak]
+        self.assertIn("status: formBeslut.status", block)
+        self.assertNotRegex(block, r'status:\s*"(fel|klar)"')
+        # L-a (pengar): underkänt strukturerat svar bokför verklig kostnad, inte 0.
+        self.assertRegex(block, r"kostnad_sek:\s*cost\b")
+        self.assertNotRegex(block, r"kostnad_sek:\s*0\b")
+        self.assertIn("kostnad_sek: cost", prov)
+        efter = index[orsak:index.index('status: "klar"', orsak)]
+        self.assertIn('formBeslut.nasta === "avbryt"', efter)
+        self.assertIn("\n          continue;\n", efter)
+        # L-c: auto tar bort inbäddade exempel innan kvarvarande ```json\b söks.
+        self.assertIn("utanExempel", core)
+        self.assertIn("instruktion efter json-exempel tänder inte auto", prov)
 
     def test_las_familjer_schema_array_only_and_hoppade_once(self):
         """Planlås (#1059): schema avvisar null; filtrerade rutter får orsak en gång via assessment."""
@@ -1700,7 +1728,7 @@ class Installningar(unittest.TestCase):
                 "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224",
                 "migration 225", "migration 227", "migration 229", "migration 230", "migration 250", "migration 251",
                 "migration 252", "migration 240", "migration 261", "migration 262", "migration 286", "migration 306",
-                "migration 335", "migration 341", "migration 343", "migration 364",
+                "migration 335", "migration 341", "migration 343", "migration 363", "migration 364",
             ))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]

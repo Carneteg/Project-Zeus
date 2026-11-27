@@ -472,6 +472,20 @@ class Vaxelanropet(unittest.TestCase):
         self.assertLessEqual(pb.MAX_TOKENS['koda-liten'], 16000)
         self.assertLessEqual(pb.MAX_TOKENS['koda-stor'], 32000)
 
+    def test_familjelas_tillhor_anropets_kuvert(self):
+        import io
+
+        def opener(req, timeout):
+            body = json.loads(req.data)
+            self.assertEqual(body['las_familjer'], ['openai'])
+            self.assertNotIn('las_familjer', body['request'])
+            return io.BytesIO(b'{"provider":"openai","model":"reviewer"}')
+
+        v = pb.Vaxel('https://x.supabase.co', 'k', workspace='projekt', task_id=U, klass='granska',
+                     prompt_version='p', opener=opener)
+        v.create(las_familjer=['openai'], messages=[], max_tokens=1)
+        self.assertEqual(v.modeller, {'openai/reviewer'})
+
     def test_http_fel_ger_byggfel_utan_nyckel(self):
         import io
         import urllib.error
