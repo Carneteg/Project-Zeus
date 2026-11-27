@@ -1993,9 +1993,20 @@
       "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "PR #1117. Rematch main da5bda24 (#1105). kvitto-1061 Mergad #1067. Exact binder till PR-head. Claude BK-A. Cursor mergar inte.",
+      "lage": "Mergad #1117 (8368cc01). #1067 bokförd Mergad på main.",
       "gren": "cursor/zeus-kvitto-1067-mergad-092a",
       "pr": 1117,
+      "status": "pågår"
+    },
+    {
+      "id": "cursor-kvitto-1117-mergad-20261127",
+      "vad": "Bokför Mergad #1117 i RESERVATIONER efter Claude merge.",
+      "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "lage": "PR öppnas. Anmält: docs/zeus/RESERVATIONER.json (+ v3-ombyggnad).",
+      "gren": "cursor/zeus-kvitto-1117-mergad-092a",
+      "pr": null,
       "status": "pågår"
     }
   ]
