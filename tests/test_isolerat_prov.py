@@ -551,6 +551,16 @@ class Basordning(unittest.TestCase):
         o = [os.path.basename(f) for f in ip.bas_ordning(rot, 103) if f]
         self.assertEqual(o, ["100_a.sql"])
 
+    def test_359_provas_efter_363_och_tidigare_drift(self):
+        migration = "supabase/migrations/359_byggplan_jsonblock.sql"
+        self.assertNotIn(migration, ip.bas_ordning(ROT, 363))
+        self.assertNotIn(migration, ip.bas_ordning(ROT, 366))
+        bas = ip.bas_ordning(ROT, 359)
+        self.assertNotIn(migration, bas)
+        self.assertIn("supabase/migrations/363_kritisk_planering.sql", bas)
+        self.assertEqual(bas[-1], "supabase/migrations/366_avsikt_tolka_punkt.sql")
+        self.assertEqual(ip.bas_ordning(ROT, 367)[-1], migration)
+
     def test_repots_bas_for_318(self):
         o = [f for f in ip.bas_ordning(ROT, 318, "318_rapport_loppande.sql") if f]
         self.assertNotIn("supabase/migrations/318_rapport_loppande.sql", o)

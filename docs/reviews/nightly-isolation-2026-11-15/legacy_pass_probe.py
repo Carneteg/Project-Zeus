@@ -89,7 +89,7 @@ def main():
             database='postgres')
         sql('create database zeus_selftest_legacy;', database='postgres')
         sql((ROOT / 'tests/db/supabase_stubs.sql').read_text())
-        deferred = (276, 279, 280, 281, 285, 287, 294, 295, 297, 299, 302, 303, 325, 326, 332, 333, 335, 336, 338, 339, 337, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 352, 353, 354, 355, 356, 357, 358, 359, 363, 364, 365, 366)
+        deferred = (276, 279, 280, 281, 285, 287, 294, 295, 297, 299, 302, 303, 325, 326, 332, 333, 335, 336, 338, 339, 337, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 352, 353, 354, 355, 356, 357, 358, 363, 364, 365, 366)
         later, pending, done = {}, [], set()
 
         def apply(path):
@@ -146,6 +146,9 @@ def main():
                 # 357 checks the md5 of 262's, 230's, 195's and 045's self-tests, the two grind views, zeus_steg_auto_max
                 # and zeus_stoppforslag, which this probe's chain does not reproduce. 357 only changes the phase gate, the
                 # automatic step limit and the stop proposals, not the three legacy consumers measured here.
+                continue
+            if number == 359:
+                # 359 requires 363. Its JSON contract does not affect the legacy consumers below.
                 continue
             if number == 363:
                 # 363 requires 353 and checks the md5 of the plan goal and of 353's model choice, which this probe only

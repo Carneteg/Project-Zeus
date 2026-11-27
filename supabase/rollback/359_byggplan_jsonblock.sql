@@ -1,4 +1,4 @@
--- Återställ byggplanens svarskontrakt och källkontroller till 327/333/338. Sparade planer och beslut lämnas kvar.
+-- Återställ byggplanens svarskontrakt och källkontroller till läget efter 363. Sparade planer och beslut lämnas kvar.
 
 -- Kontrollera alla källor och privilegier före första ersättningen.
 do $kalla353$
@@ -8,11 +8,11 @@ declare
   h text;
 begin
   for r in select * from (values
-    ('public.zeus_byggplan_planeringsmal(uuid)', '7d58d41e5f233302ccb7b3a6e96cdef2', '9086214a984ba77d2d56f3d8ef23cd82', true, 's', '{postgres=X/postgres,service_role=X/postgres}'),
+    ('public.zeus_byggplan_planeringsmal(uuid)', 'c6cdb782b7b3cb1fb257071a4a6baeed', '500a898f1c0cf809f1d0df7acf2e6412', true, 's', '{postgres=X/postgres,service_role=X/postgres}'),
     ('public.zeus_byggplan_ur_uppdrag()', 'e0840888adf1aa66a3ba70c1cbfde64f', '979ad3232eb4c4d5c9be4727246171e7', true, 'v', '{postgres=X/postgres}'),
-    ('public.zeus_byggplan_kalla_327(jsonb)', '1f23e78aa56b73a3451fa2b8bef48c35', '271e48eaedb13663066e6670738486ae', false, 's', '{postgres=X/postgres}'),
-    ('public.zeus_selftest_byggplan_repo_327()', '66f3229e3e5dad575803c970a32ad208', '2c955a41c961a8716adb7f6b812b678d', false, 'v', '{postgres=X/postgres}'),
-    ('public.zeus_selftest_kallrepo_import_330()', '1834889a395aa0e3b6bd01e4c96f9983', 'c0efa6f5e634ffbc36109c5cd21d460f', false, 'v', '{postgres=X/postgres}')
+    ('public.zeus_byggplan_kalla_327(jsonb)', '293098611e9dcbee8b59138dc074cb4c', '3b69b7e5f789076370f680007aec2424', false, 's', '{postgres=X/postgres}'),
+    ('public.zeus_selftest_byggplan_repo_327()', '460d0528e408f8035ca11a79e97c56d9', '7c41f3c558c265e68442384a5f839128', false, 'v', '{postgres=X/postgres}'),
+    ('public.zeus_selftest_kallrepo_import_330()', 'a0e7c42dc732af613e8e132200460e73', '869ba0e7c7ed450dca1a88ba95d7cb47', false, 'v', '{postgres=X/postgres}')
   ) src(fn, fore, efter, sec, vol, acl) loop
     select * into p from pg_catalog.pg_proc where oid = to_regprocedure(r.fn);
     h := md5(pg_get_functiondef(p.oid));
@@ -65,7 +65,9 @@ begin
                           where x.plan_id = pl.id and x.del_nr = (d ->> 'nr')::int and x.status = 'godkand'
                           order by x.uppdaterad_at desc limit 1) o on true;
   end if;
-  return left('[TEXTLÄGE] [BYGGPLAN ' || p.id || '] '
+  -- 363 (Tobias 2026-11-25): planeringen är kritisk och skrivs i klassen skriva; markeringarna står direkt efter
+  -- huvudet, så att varje läsare av huvudet (prefix och regex) är oförändrad.
+  return left('[TEXTLÄGE] [BYGGPLAN ' || p.id || '] [KLASS:skriva] [KRITISK] '
       || case when v_uppfoljning
               then 'Föreslå nästa byggplan för projektet "' || p.name || '". Det är en uppföljande plan: plan v'
                    || pl.version || ' är klar, alla ' || jsonb_array_length(pl.delar) || ' delar är godkända.'
@@ -117,7 +119,8 @@ begin
       || E'\n\nSvara med en kort motivering och sist ett enda JSON-block mellan ```json och ```:\n'
       || '{"motivering": "...", "delar": [{"nr": 1, "titel": "...", "mal": "...", "klart_nar": ["..."],'
       || ' "sokvagar": ["..."], "uppskattad_sek": 50, "klass": "koda-liten"}]}', 8000);  -- 229: 50 kr
-end $function$;
+end $function$
+;
 
 CREATE OR REPLACE FUNCTION public.zeus_byggplan_ur_uppdrag()
  RETURNS trigger
@@ -197,6 +200,7 @@ begin
   v := v || coalesce(p_ers, '{}'::jsonb);
   return case
     when v ->> 'md5' is distinct from '1b3666d86815e6f31a63d78d4e16c9a4' and v ->> 'md5' is distinct from '7d58d41e5f233302ccb7b3a6e96cdef2'
+         and v ->> 'md5' is distinct from 'c6cdb782b7b3cb1fb257071a4a6baeed'  -- 363
       then 'okänd källa för zeus_byggplan_planeringsmal (md5 ' || coalesce(v ->> 'md5', '?') || ')'
     when v ->> 'agare' is distinct from 'postgres' or v ->> 'acl' is distinct from '{postgres=X/postgres,service_role=X/postgres}'
       then 'oväntad ägare eller ACL för zeus_byggplan_planeringsmal (' || coalesce(v ->> 'agare', '?') || ', ' || coalesce(v ->> 'acl', '?') || ')'
@@ -213,7 +217,8 @@ begin
     when v ->> 'kall_md5' is distinct from 'f0fd69b549dac2f285f6e280f7dd8215' and v ->> 'kall_md5' is distinct from '43d873ed4eebb1575adfe22750d59f5e'
       then 'okänd källa för zeus_projekt_kallrepo (md5 ' || coalesce(v ->> 'kall_md5', '?') || ')'
     else null end;
-end $function$;
+end $function$
+;
 
 CREATE OR REPLACE FUNCTION public.zeus_selftest_byggplan_repo_327()
  RETURNS TABLE(test text, ok boolean, detalj text)
@@ -344,8 +349,8 @@ begin
   --    security och en annan zeus_projekt_kallrepo. Självtestet och hjälparna är stängda för API-rollerna.
   msg := case
     when zeus_byggplan_kalla_327() is not null then 'läget nu underkänns: ' || zeus_byggplan_kalla_327()
-    when md5(pg_get_functiondef('zeus_byggplan_planeringsmal(uuid)'::regprocedure)) <> '7d58d41e5f233302ccb7b3a6e96cdef2'
-      then 'planeringsmålet är inte 327:s'
+    when md5(pg_get_functiondef('zeus_byggplan_planeringsmal(uuid)'::regprocedure)) not in ('7d58d41e5f233302ccb7b3a6e96cdef2', 'c6cdb782b7b3cb1fb257071a4a6baeed')  -- 363
+      then 'planeringsmålet är inte 327:s eller 363:s'
     when md5(pg_get_functiondef('zeus_byggplan_ur_uppdrag()'::regprocedure)) not in ('ac7c51febdbd5e3c1392e09658250047', 'e0840888adf1aa66a3ba70c1cbfde64f')  -- 333
       then 'ägarfrågans funktion är inte 327:s eller 333:s'
     when zeus_byggplan_kalla_327('{"md5": "1b3666d86815e6f31a63d78d4e16c9a4", "u_md5": "349be111eb156a98d5e7b5efaffe808a"}') is not null
@@ -375,7 +380,8 @@ begin
     else null end;
   test := 'källkontrollen godtar 230:s och 327:s källor och stoppar okänd källa, ACL, ägare, security och kallrepo';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
-end $function$;
+end $function$
+;
 
 CREATE OR REPLACE FUNCTION public.zeus_selftest_kallrepo_import_330()
  RETURNS TABLE(test text, ok boolean, detalj text)
@@ -631,7 +637,8 @@ begin
     when md5(pg_get_functiondef('zeus_projekt_kallrepo_import(uuid)'::regprocedure)) <> '4cf0cb78348da74a7a1e476a5ed81cd3'
       then 'zeus_projekt_kallrepo_import är inte 330:s'
     when md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) not in ('5fd4c8e9997537df45d8f2e9fa06b3f5', '1f23e78aa56b73a3451fa2b8bef48c35')  -- 333
-      then 'zeus_byggplan_kalla_327 är inte 330:s eller 333:s'
+         and md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) <> '293098611e9dcbee8b59138dc074cb4c'  -- 363
+      then 'zeus_byggplan_kalla_327 är inte 330:s, 333:s eller 363:s'
     when (select coalesce(p.proacl::text, '') from pg_proc p where p.oid = 'zeus_projekt_kallrepo(uuid)'::regprocedure) <> '{postgres=X/postgres}'
       or (select coalesce(p.proacl::text, '') from pg_proc p where p.oid = 'zeus_repo_for_uppdrag(uuid,uuid)'::regprocedure)
          <> '{postgres=X/postgres,service_role=X/postgres}'
@@ -652,7 +659,8 @@ begin
     else null end;
   test := 'källorna är 330:s med driftens ägare och ACL; 327:s källkontroll godtar 250 och 330 men ingen annan; inga API-rättigheter';
   ok := msg is null; detalj := coalesce(msg, 'ok'); return next;
-end $function$;
+end $function$
+;
 
 drop function if exists public.zeus_selftest_byggplan_jsonblock_353();
 drop function if exists public.zeus_byggplan_json_353(text);

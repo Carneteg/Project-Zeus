@@ -56,6 +56,13 @@ begin
     raise exception '359: Proceed gjorde inte baslinjen till gällande målprofil';
   end if;
   select id into strict t from agent_tasks where goal like '[TEXTLÄGE] [BYGGPLAN ' || f.projekt || ']%';
+  if not exists (
+    select 1 from agent_tasks where id = t
+      and goal like '[TEXTLÄGE] [BYGGPLAN ' || f.projekt || '] [KLASS:skriva] [KRITISK] %'
+      and goal like '%finish_task.summary%'
+  ) then
+    raise exception '359: målet saknar 363:s kritiska markeringar eller formatet för finish_task.summary';
+  end if;
   perform set_config('zeus.uppdrag_fn', '1', true);
   update agent_tasks set status = 'completed', completed_at = now(),
     result = jsonb_build_object('motivering', '[BASELINE ' || f.analys || '] Första byggbara delen.',

@@ -1,4 +1,4 @@
--- 353 (K2/K4): precisera svarskontraktet och tolka ren JSON och kodstaket.
+-- 359 (K2/K4): precisera svarskontraktet och tolka ren JSON och kodstaket.
 -- Ta bara emot ett JSON-objekt. Validering, beslut och planens repomarkering går genom samma funktioner.
 
 -- Kontrollera alla källor och privilegier före första ersättningen.
@@ -9,11 +9,11 @@ declare
   h text;
 begin
   for r in select * from (values
-    ('public.zeus_byggplan_planeringsmal(uuid)', '7d58d41e5f233302ccb7b3a6e96cdef2', '9086214a984ba77d2d56f3d8ef23cd82', true, 's', '{postgres=X/postgres,service_role=X/postgres}'),
+    ('public.zeus_byggplan_planeringsmal(uuid)', 'c6cdb782b7b3cb1fb257071a4a6baeed', '500a898f1c0cf809f1d0df7acf2e6412', true, 's', '{postgres=X/postgres,service_role=X/postgres}'),
     ('public.zeus_byggplan_ur_uppdrag()', 'e0840888adf1aa66a3ba70c1cbfde64f', '979ad3232eb4c4d5c9be4727246171e7', true, 'v', '{postgres=X/postgres}'),
-    ('public.zeus_byggplan_kalla_327(jsonb)', '1f23e78aa56b73a3451fa2b8bef48c35', '271e48eaedb13663066e6670738486ae', false, 's', '{postgres=X/postgres}'),
-    ('public.zeus_selftest_byggplan_repo_327()', '66f3229e3e5dad575803c970a32ad208', '2c955a41c961a8716adb7f6b812b678d', false, 'v', '{postgres=X/postgres}'),
-    ('public.zeus_selftest_kallrepo_import_330()', '1834889a395aa0e3b6bd01e4c96f9983', 'c0efa6f5e634ffbc36109c5cd21d460f', false, 'v', '{postgres=X/postgres}')
+    ('public.zeus_byggplan_kalla_327(jsonb)', '293098611e9dcbee8b59138dc074cb4c', '3b69b7e5f789076370f680007aec2424', false, 's', '{postgres=X/postgres}'),
+    ('public.zeus_selftest_byggplan_repo_327()', '460d0528e408f8035ca11a79e97c56d9', '7c41f3c558c265e68442384a5f839128', false, 'v', '{postgres=X/postgres}'),
+    ('public.zeus_selftest_kallrepo_import_330()', 'a0e7c42dc732af613e8e132200460e73', '869ba0e7c7ed450dca1a88ba95d7cb47', false, 'v', '{postgres=X/postgres}')
   ) src(fn, fore, efter, sec, vol, acl) loop
     select * into p from pg_catalog.pg_proc where oid = to_regprocedure(r.fn);
     h := md5(pg_get_functiondef(p.oid));
@@ -93,7 +93,9 @@ begin
                           where x.plan_id = pl.id and x.del_nr = (d ->> 'nr')::int and x.status = 'godkand'
                           order by x.uppdaterad_at desc limit 1) o on true;
   end if;
-  return left('[TEXTLÄGE] [BYGGPLAN ' || p.id || '] '
+  -- 363 (Tobias 2026-11-25): planeringen är kritisk och skrivs i klassen skriva; markeringarna står direkt efter
+  -- huvudet, så att varje läsare av huvudet (prefix och regex) är oförändrad.
+  return left('[TEXTLÄGE] [BYGGPLAN ' || p.id || '] [KLASS:skriva] [KRITISK] '
       || case when v_uppfoljning
               then 'Föreslå nästa byggplan för projektet "' || p.name || '". Det är en uppföljande plan: plan v'
                    || pl.version || ' är klar, alla ' || jsonb_array_length(pl.delar) || ' delar är godkända.'
@@ -227,7 +229,8 @@ begin
   v := v || coalesce(p_ers, '{}'::jsonb);
   return case
     when v ->> 'md5' is distinct from '1b3666d86815e6f31a63d78d4e16c9a4' and v ->> 'md5' is distinct from '7d58d41e5f233302ccb7b3a6e96cdef2'
-         and v ->> 'md5' is distinct from '9086214a984ba77d2d56f3d8ef23cd82'
+         and v ->> 'md5' is distinct from 'c6cdb782b7b3cb1fb257071a4a6baeed'  -- 363
+         and v ->> 'md5' is distinct from '500a898f1c0cf809f1d0df7acf2e6412'
       then 'okänd källa för zeus_byggplan_planeringsmal (md5 ' || coalesce(v ->> 'md5', '?') || ')'
     when v ->> 'agare' is distinct from 'postgres' or v ->> 'acl' is distinct from '{postgres=X/postgres,service_role=X/postgres}'
       then 'oväntad ägare eller ACL för zeus_byggplan_planeringsmal (' || coalesce(v ->> 'agare', '?') || ', ' || coalesce(v ->> 'acl', '?') || ')'
@@ -376,8 +379,8 @@ begin
   --    security och en annan zeus_projekt_kallrepo. Självtestet och hjälparna är stängda för API-rollerna.
   msg := case
     when zeus_byggplan_kalla_327() is not null then 'läget nu underkänns: ' || zeus_byggplan_kalla_327()
-    when md5(pg_get_functiondef('zeus_byggplan_planeringsmal(uuid)'::regprocedure)) <> '7d58d41e5f233302ccb7b3a6e96cdef2'
-         and md5(pg_get_functiondef('zeus_byggplan_planeringsmal(uuid)'::regprocedure)) <> '9086214a984ba77d2d56f3d8ef23cd82'
+    when md5(pg_get_functiondef('zeus_byggplan_planeringsmal(uuid)'::regprocedure)) not in ('7d58d41e5f233302ccb7b3a6e96cdef2', 'c6cdb782b7b3cb1fb257071a4a6baeed')
+         and md5(pg_get_functiondef('zeus_byggplan_planeringsmal(uuid)'::regprocedure)) <> '500a898f1c0cf809f1d0df7acf2e6412'
       then 'planeringsmålet är inte 327:s'
     when md5(pg_get_functiondef('zeus_byggplan_ur_uppdrag()'::regprocedure)) not in ('ac7c51febdbd5e3c1392e09658250047', 'e0840888adf1aa66a3ba70c1cbfde64f')  -- 333
          and md5(pg_get_functiondef('zeus_byggplan_ur_uppdrag()'::regprocedure)) <> '979ad3232eb4c4d5c9be4727246171e7'
@@ -664,8 +667,8 @@ begin
       then 'zeus_repo_for_uppdrag är inte 330:s'
     when md5(pg_get_functiondef('zeus_projekt_kallrepo_import(uuid)'::regprocedure)) <> '4cf0cb78348da74a7a1e476a5ed81cd3'
       then 'zeus_projekt_kallrepo_import är inte 330:s'
-    when md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) not in ('5fd4c8e9997537df45d8f2e9fa06b3f5', '1f23e78aa56b73a3451fa2b8bef48c35')  -- 333
-         and md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) <> '271e48eaedb13663066e6670738486ae'
+    when md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) not in ('5fd4c8e9997537df45d8f2e9fa06b3f5', '1f23e78aa56b73a3451fa2b8bef48c35', '293098611e9dcbee8b59138dc074cb4c')  -- 333/363
+         and md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) <> '3b69b7e5f789076370f680007aec2424'
       then 'zeus_byggplan_kalla_327 är inte 330:s eller 333:s'
     when (select coalesce(p.proacl::text, '') from pg_proc p where p.oid = 'zeus_projekt_kallrepo(uuid)'::regprocedure) <> '{postgres=X/postgres}'
       or (select coalesce(p.proacl::text, '') from pg_proc p where p.oid = 'zeus_repo_for_uppdrag(uuid,uuid)'::regprocedure)

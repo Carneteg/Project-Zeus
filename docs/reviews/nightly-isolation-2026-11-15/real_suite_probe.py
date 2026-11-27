@@ -53,7 +53,7 @@ try:
   if nr in deferred:later[nr]=p
   elif match and int(match[1])not in done:pending.append((int(match[1]),p))
   else:apply(p)
- for nr in (276,279,280,281,285,287,294,295,297,299,302,303,325,326,332,333,335,336,338,339,337,340,341,342,343,344,345,346,347,348,349,350,352,353,354,355,356,357,358,359,365):
+ for nr in (276,279,280,281,285,287,294,295,297,299,302,303,325,326,332,333,335,336,338,339,337,340,341,342,343,344,345,346,347,348,349,350,352,353,354,355,356,357,358,365):
   if nr in later:apply(later[nr])
  assert not pending,pending
  sql("update zeus_installningar set varde='5000' where nyckel='budget.manadstak_totalt_sek';")
