@@ -89,7 +89,7 @@ def main():
             database='postgres')
         sql('create database zeus_selftest_legacy;', database='postgres')
         sql((ROOT / 'tests/db/supabase_stubs.sql').read_text())
-        deferred = (276, 279, 280, 281, 285, 287, 294, 295, 297, 299, 302, 303, 325, 326, 332, 333, 335, 336, 338, 339, 337, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 352, 353, 354, 355, 356, 357, 358, 363, 364, 366)
+        deferred = (276, 279, 280, 281, 285, 287, 294, 295, 297, 299, 302, 303, 325, 326, 332, 333, 335, 336, 338, 339, 337, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 352, 353, 354, 355, 356, 357, 358, 363, 364, 365, 366)
         later, pending, done = {}, [], set()
 
         def apply(path):
@@ -136,6 +136,11 @@ def main():
                 # 356 requires 343 (zeus_selftest_rokprov_343, zeus_rokprov_projekt) and 355, which this probe never
                 # installs (see above). 356 changes the planning retry after a rejected plan format, not the three
                 # legacy consumers here.
+                continue
+            if number == 365:
+                # 365 requires 343 (zeus_rokprov), 339 and 273's candidate gate, which this probe never installs (343, see
+                # above). 365 only adds the build order's PR/SHA submission overload and the review blocker RPC, not the
+                # three legacy consumers measured here.
                 continue
             if number == 357:
                 # 357 checks the md5 of 262's, 230's, 195's and 045's self-tests, the two grind views, zeus_steg_auto_max
