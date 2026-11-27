@@ -728,14 +728,19 @@ export function arKandHoppOrsak(s: string): s is HoppOrsak {
 /** Mappar fri hopptext till en kod ur HOPP_ORSAKER. Okänd text blir policy (säker restklass). */
 export function hoppOrsakKod(text: string): HoppOrsak {
   const t = String(text || "").toLowerCase();
-  if (/\bkvot\b|quota|saldo|billing|credit|taktgrans|budgeten räcker|insufficient/.test(t)) return "kvot";
-  if (/anslut|timeout|nätverk|network|econn|fetch failed|överbelast|529|eai_again|tillgänglighetsbeslut|kunde inte anropas/.test(t)) {
+  // kvot: saldo/krediter (sv+en), budgettak, takträns — "credit" ensamt missar "krediter"
+  if (/\bkvot\b|quota|saldo|billing|kredit|credit|taktgrans|budgeten räcker|insufficient/.test(t)) return "kvot";
+  // anslutning: connection_unavailable (assessment.reason) + nätverks-/transportfel
+  if (/anslut|connection|timeout|nätverk|network|econn|fetch failed|överbelast|529|eai_again|tillgänglighetsbeslut|kunde inte anropas/.test(t)) {
     return "anslutning";
   }
   if (/verktyg|tool_choice|serververktyg|chat completions|responses-väg|responses api|openai_responses_item/.test(t)) {
     return "verktyg";
   }
-  if (/format|output_config|innehållet |systemprompt|stöds inte i openai|annat än text/.test(t)) return "format";
+  // format: bara anrops-/svarformat — inte "har fel format" i nyckeltext (→ policy)
+  if (/output_config|innehållet |systemprompt|stöds inte i openai|annat än text|openai-format|formatet\b/.test(t)) {
+    return "format";
+  }
   return "policy";
 }
 

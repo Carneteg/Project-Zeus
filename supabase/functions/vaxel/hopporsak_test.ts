@@ -19,9 +19,12 @@ Deno.test("hoppOrsakKod mappar kända fri-textorsaker till listan", () => {
   assert.equal(hoppOrsakKod("budgeten räcker inte för toppmodellen"), "kvot");
   assert.equal(hoppOrsakKod("saldo_slut"), "kvot");
   assert.equal(hoppOrsakKod("taktgrans"), "kvot");
+  assert.equal(hoppOrsakKod("anthropic saknar krediter; prövas igen efter 60 min eller vid Kontrollera igen"), "kvot");
   assert.equal(hoppOrsakKod("tillgänglighetsbeslutet återkallades eller löpte ut före transport"), "anslutning");
   assert.equal(hoppOrsakKod("anthropic kunde inte anropas (se hoppade)"), "anslutning");
+  assert.equal(hoppOrsakKod("connection_unavailable"), "anslutning");
   assert.equal(hoppOrsakKod("reservmodellen saknar verifierad behörighet för arbetsrollen"), "policy");
+  assert.equal(hoppOrsakKod("Vertex-nyckelns private_key saknas eller har fel format"), "policy");
 });
 
 Deno.test("hoppOrsakKod ger alltid en känd kod (även okänd text → policy)", () => {

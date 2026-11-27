@@ -1566,7 +1566,7 @@
       "klart": "deno test är grönt, och efter publicering ger SELECT orsak, count(*) FROM zeus_vaxel_log … GROUP BY 1 bara koder ur listan. Läs först om koden redan finns; finns den blir uppdraget bara provet.",
       "beroenden": "Efter #1059: ta in main efter #1059, vaxel-strukturerat-svar-20261124 och cursor-vaxel-kvittering-20261125. Delade filer: core.ts och index.ts ändras också av #1059, vaxel-strukturerat-svar och kvitteringen (selection.ts); ta dem en i taget.",
       "kraver_tobias": "Nej för merge: supabase/functions/vaxel/ står inte på C-listan i AUTONOMI.md: merge enligt BK-A efter GODKÄNN och grön CI. Publicering av Växeln kräver Tobias.",
-      "lage": "PR #1084. Rematch main fb386c5e (#1077/#1076). Exact binder till PR-head. Claude BK-A merge; publicering Växeln kräver Tobias.",
+      "lage": "PR #1084. Rematch main fb386c5e. hoppOrsakKod: connection→anslutning, kredit→kvot, format snävare. Exact binder till PR-head. Claude BK-A; publicering Tobias.",
       "gren": "cursor/vaxel-hopporsak-ac0d",
       "pr": 1084
     },
