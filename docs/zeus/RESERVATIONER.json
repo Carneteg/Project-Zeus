@@ -265,11 +265,11 @@
       "status": "reserverad"
     },
     {
-      "nummer": 367,
+      "nummer": 365,
       "agare": "claude",
-      "gren": "claude/stoppad-del-omplanering",
+      "gren": "claude/rokprov-inlamning-sha",
       "pr": null,
-      "syfte": "Ägarbeslut Tobias 2026-11-26 (\"återigen fastnar zeus\", \"Ersätt v5, Zeus planerar om (Rekommenderas)\", AGARBESLUT): en stoppad del planeras om och fryser inte resten av planen (planen Zeus ända till ända v2, fas 2). När en del i en godkänd plan står stoppad, Zeus inte har något eget försök kvar (zeus_stopp_forsok_hinder_339), ingen fråga om delen väntar eller är besvarad och ett ja går att verkställa (zeus_stopp_ja_hinder_339), lägger Zeus ett planeringsuppdrag för en ny planversion genom den vanliga planeringsvägen (zeus_nasta_plan_lagg), ett per stoppad order (plus 356:s omförsök vid ett nekat format), med det som stoppade delen som rensad data i målet. Ägarens beslut 2026-11-26 cirka 22:20 CET (\"Alla stopp planeras om (Rekommenderas)\"): omplaneringen ersätter 339:s Ja/Nej-fråga för alla stopp. Förslaget går till ägaren som vanligt; ingen byggorder startas av 367. Ersätter med exakt textersättning zeus_nasta_plan_hinder (356: undantaget för en låst plan, bara i 367:s eget anrop), zeus_stopp_svep_339 (339: omplaneringen efter Zeus egna försök och före frågorna), zeus_projektens_lage (313) och zeus_projekt_puls (230) (läget säger vad som händer), samt källvakterna i zeus_selftest_rokprov_343 och zeus_selftest_platstak_355 (nya md5) och zeus_selftest_projekt_lage_308 (en stoppad del som planeras om visas med 367:s läge). Nya funktioner zeus_stopp_*_367 och zeus_selftest_stoppad_omplanering_367. Kräver 363 i drift före 367. Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
+      "syfte": "Codex beställning i PR #1104 (ärende #1096, Tobias 2026-11-26: \"kolla 1096\", AGARBESLUT): rökprovets inlämning binder PR och SHA. Överlagringen zeus_byggorder_inlamnad(uuid, numeric, integer, text) sätter pr_nummer och head_sha i samma sats som byggs -> granskas (249:s behörighet, kostnadsregel och radlås; idempotent för samma PR och SHA, en annan nekas), så att 273:s kandidatgrind hittar en granskare. zeus_byggorder_granskningshinder(uuid, text, text) för molnet: ordern i granskas med exakt inlämnad SHA stoppas med ett ärende hos codex (klass arbete, signatur order och SHA; i rökprovets sandlåda projekt och del, så samma hinder räknar upp ett öppet ärende i stället för ett nytt per natt), utan underkänt bygge och utan rättning, och rökprovets natt avslutas med hindret. Ett granskningshinder är ett systemfel, inte byggarens, och ger aldrig ett betalt försök (rättat efter granskningen av 52f1d427): hindret öppnar 339:s ärende för den stoppade delen hos claude (stoppvakten gör inget försök med en annan modellfamilj och frågar inte), molnets försök får signaturen system_ci (triggern zeus_forsok_granskningshinder_365 på zeus_forsok; byggarens familj räknas inte som misslyckad) och uppdraget avfärdas ur felkön (triggern zeus_z_felko_granskningshinder_365 på agent_tasks; ingen incident och ingen modellutredning). Efter granskningen av cd3fde4f: triggrarna träffar bara en order som hindret har stoppat (hindrets eget utfall krävs; negativt prov), hindret avfärdar ett uppdrag som redan ligger i felkön (omvänd ordning), och felkötriggern har ett felblock som loggar felet som händelse. 249:s två-parameterversion och 261:s och 339:s funktioner är orörda. Lägger zeus_selftest_rokprov_inlamning_365. 365 ska vara i drift innan #1104 mergas (molnet skickar PR och SHA i varje projektbygge); vid en återställning av 365 ska #1104 återställas först. 351-364 är upptagna eller reserverade i öppna PR:er (359, 360, 362 Codex; 363, 364 Claude). Planen v2 (docs/plan, fas 2) nämnde 365 för framförhållningen, som får nästa lediga nummer när den byggs (noterat i planen och i AGARBESLUT). Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
       "status": "reserverad"
     },
     {
@@ -278,6 +278,14 @@
       "gren": "claude/avsikt-tolka-punkt",
       "pr": null,
       "syfte": "Ägarens ord 2026-11-26 cirka 14:15 CET (AGARBESLUT): \"Denna har jag svarat på flera gånger Elpriskollens nio frågor i Beslutskön (en rad per fråga).\" Rättar zeus_avsikt_tolka (265): efter frågans nummer godtas också punkt och bindestreck (\"1. text\"), flera bokstäver (\"A och D\") ger alternativens texter och \"Ja - C\" ger alternativet. Ett svar får aldrig hamna på fel fråga: en nyckel som förekommer mer än en gång i samma svar sparas inte, och nummer följt av enbart blanksteg läses bara före en bokstav eller Ja/Nej. zeus_avsikt_svar: rader med text som inte kan läsas (alla eller några) blir ett ärende hos claude (zeus_avsikt_olast_366) i stället för att frågan ställs igen, och zeus_avsikt_fraga ställer ingen ny fråga medan ärendet är öppet eller pågår. För in ägarens redan givna svar för Elpriskollen ur beslutsköns rad (zeus_avsikt_infor_366; svaret är inte hårdkodat). En numrerad rad som börjar med en siffra eller ett gement ord läses inte (fortsättningsrader). Ersätter också zeus_selftest_avsikt_265 (332:s version) med tre textersättningar så att det följer det nya beteendet. Lägger zeus_selftest_avsikt_tolka_366. 363 och 365 används av andra grenar; 366 beror inte på dem eller på 364. Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "reserverad"
+    },
+    {
+      "nummer": 367,
+      "agare": "claude",
+      "gren": "claude/stoppad-del-omplanering",
+      "pr": null,
+      "syfte": "Ägarbeslut Tobias 2026-11-26 (\"återigen fastnar zeus\", \"Ersätt v5, Zeus planerar om (Rekommenderas)\", AGARBESLUT): en stoppad del planeras om och fryser inte resten av planen (planen Zeus ända till ända v2, fas 2). När en del i en godkänd plan står stoppad, Zeus inte har något eget försök kvar (zeus_stopp_forsok_hinder_339), ingen fråga om delen väntar eller är besvarad och ett ja går att verkställa (zeus_stopp_ja_hinder_339), lägger Zeus ett planeringsuppdrag för en ny planversion genom den vanliga planeringsvägen (zeus_nasta_plan_lagg), ett per stoppad order (plus 356:s omförsök vid ett nekat format), med det som stoppade delen som rensad data i målet. Ägarens beslut 2026-11-26 cirka 22:20 CET (\"Alla stopp planeras om (Rekommenderas)\"): omplaneringen ersätter 339:s Ja/Nej-fråga för alla stopp. Förslaget går till ägaren som vanligt; ingen byggorder startas av 367. Ersätter med exakt textersättning zeus_nasta_plan_hinder (356: undantaget för en låst plan, bara i 367:s eget anrop), zeus_stopp_svep_339 (339: omplaneringen efter Zeus egna försök och före frågorna), zeus_projektens_lage (313) och zeus_projekt_puls (230) (läget säger vad som händer), samt källvakterna i zeus_selftest_rokprov_343 och zeus_selftest_platstak_355 (nya md5) och zeus_selftest_projekt_lage_308 (en stoppad del som planeras om visas med 367:s läge). Nya funktioner zeus_stopp_*_367 och zeus_selftest_stoppad_omplanering_367. Kräver 363 i drift före 367. Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
       "status": "reserverad"
     }
   ],
@@ -1431,6 +1439,19 @@
       "pr": null
     },
     {
+      "id": "codex-1096-rokprov",
+      "vad": "Gör en byggorders reservgranskning versionsbunden och synlig när vald granskare saknas (#1096 steg 1).",
+      "kedjesteg": "K4",
+      "byggare": "codex",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "cursor",
+      "status": "pagar",
+      "skrivomrade": "cloud/projektpr.py, cloud/projektbygge.py, cloud/test_projektpr.py, cloud/test_projektbygge.py samt genererad sites-admin/v3/index.html efter reservationsändringen",
+      "lage": "Rökprovets PR 1–4 stannade med verifieringsarbete och saknad granskare enligt driftdata.",
+      "gren": "codex/1096-rokprov",
+      "pr": null
+    },
+    {
       "id": "codex-moln-rokprov-publicering-20261125",
       "vad": "Molnets leveranssteg publicerar rökprovets sandlåda (en tom sida ur projektmallen) som förhandsvisning och registrerar adressen, så att K4 provas utan ett riktigt projekt.",
       "kedjesteg": "K4 (rökprov av publiceringen)",
@@ -1853,6 +1874,21 @@
       "pr": null
     },
     {
+      "id": "claude-rokprov-inlamning-sha-20261126",
+      "vad": "Databasdelen som Codex beställt i PR #1104 (ärende #1096, steg 1), migration 365: inlämning med PR och SHA och RPC:n för ett tekniskt granskningshinder, så att rökprovet kan gå förbi steget pr till merge. Ett hinder är ett systemfel och ger aldrig ett betalt försök: 339:s ärende för den stoppade delen, försöket som system_ci och uppdraget avfärdat ur felkön.",
+      "kedjesteg": "K4",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "reserv": "codex",
+      "skrivomrade": "supabase/migrations/365_rokprov_inlamning_sha.sql, supabase/rollback/365_rokprov_inlamning_sha.sql, tests/db/rokprov_inlamning_365.sh, tests/test_migration_365.py, supabase/migrations/STATUS.json (delad), listorna i tests/db/selftest.sh (delad), scripts/isolerat_prov.py och docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py, mönstret i tests/test_migration_339.py, docs/zeus/AGARBESLUT.md, raden om framförhållningens nummer i docs/plan/ZEUS-ANDA-TILL-ANDA-V2-2026-11-25.md, den här filen och den byggda sites-admin/v3/index.html. cloud/ och Växeln rörs inte.",
+      "klart": "tests/db/rokprov_inlamning_365.sh grönt (driftens läge återskapat, det driftlika provet, hindret i sandlådan och i två vanliga projekt utan betalt försök, mutationer, nattpasset, återställningen), tests.test_migration_365 och kontraktsproven gröna, fristående GODKÄNN på exakt slutversion, merge och Tobias drift-ja; efter #1104 når nattens rad i zeus_rokprov mergad eller avslutas med ett begripligt hinder.",
+      "beroenden": "PR #1104 (Codex) anropar RPC:erna och skickar PR och SHA i varje projektbygge. 365 ska vara i drift innan #1104 mergas; 365 ensam ändrar inget beteende. Vid en återställning av 365 ska #1104 återställas först.",
+      "kraver_tobias": "Ja: drift-ja för 365 bundet till sha256 i DRIFT_JA.json.",
+      "lage": "Rättad efter de fristående granskningarna av 52f1d427 (B1, M1-M4, L1, L3, L4) cd3fde4f (M1-M3, L1, L3, L4; L2, L5 och L6 dokumenterade i STATUS) och be1c5128 (M1, L1-L5: självtestets lås och positiva kontroller, omvänd ordning i självtestet, och 339:s väntande fråga stängd av hindret) och 23fc8cbc (M1 i provet: främmande 339-rader orörda; L1-L4) och sammanslagen med main (364, #1103 och #1087); inte pushad och ingen PR. Återstår: fristående granskning på exakt slutversion, push, PR, grön CI, merge och drift-ja.",
+      "gren": "claude/rokprov-inlamning-sha",
+      "pr": null
+    },
+    {
       "id": "actions-kostnad-20261126",
       "vad": "Lägre kostnad för GitHub Actions (Tobias 2026-11-26 cirka 07:45 CET: \"Bra, jag tycker att vi ändrar github workflows så kostnaden minskar för nu är dne hutlös. Köär punkt 1-2\"). Punkt 1: databasjobbet i Kontrakt kör sina dyra steg på en PR och vid push till main bara när ändringen rör det kedjan läser (scripts/ci_databas_behovs.py, listan DATABAS); natten kör alltid hela kedjan. Punkt 2: Zeus drift-lint (information) körs bara vid push till main som rör migrationerna och varje natt, inte på PR. Zeus riskbaserad kvalitet (zeus-quality.yml) är oförändrad: den låg utanför punkt 1-2. Jobbnamnen och de obligatoriska kontrollerna är oförändrade.",
       "kedjesteg": "undantag (drift: CI-kostnad)",
@@ -1914,11 +1950,25 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "skrivomrade": "supabase/migrations/367_stoppad_omplanering.sql (ny), supabase/rollback/367_stoppad_omplanering.sql (ny), tests/db/stoppad_omplanering_367.sh (ny), tests/test_migration_367.py (ny), tests/db/selftest.sh (SLUTPROV del 1), scripts/isolerat_prov.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (deferred), docs/zeus/CI.md (tabellen över delar), supabase/migrations/STATUS.json, docs/zeus/AGARBESLUT.md, den här filen och den byggda sites-admin/v3/index.html (node sites-admin/build.mjs: sidan bär uppdragslistan ur den här filen; ingen källa under sites-admin/ är ändrad).",
       "klart": "sh och bash tests/db/stoppad_omplanering_367.sh gröna (driftlik bas, Polymorphic-läget före och efter, mutationer, nattpasset, återställning); tests.test_migration_367, tests.test_migration_364, tests.test_zeus_drift_godkand, tests.test_reservationer, tests.test_agarbeslut, tests.test_contracts och tests.test_isolerat_prov gröna; node sites-admin/build.mjs --check grön.",
-      "beroenden": "339 och 356 i drift, och 363 (kritisk planering) före 367: källkontrollen kräver 363:s planeringsmål. 363 är på main och i drift (2026-11-26 cirka 22:49 CET), och grenen har den genom main ad923c68. 366 är i drift (2026-11-26 cirka 21:35 CET). 365 är mergad (#1113, main 08e2c9a1) och i drift (2026-11-27 cirka 06:26 CET), men grenen har inte tagit in 08e2c9a1, så provets bas har inte 365; 365 är inget krav för 367.",
+      "beroenden": "339 och 356 i drift, och 363 (kritisk planering) före 367: källkontrollen kräver 363:s planeringsmål. 363 är på main och i drift (2026-11-26 cirka 22:49 CET), och grenen har den genom main ad923c68. 366 är i drift (2026-11-26 cirka 21:35 CET). 365 är mergad (#1113, main 08e2c9a1) och i drift (2026-11-27 cirka 06:26 CET); grenen har main bdad74fe intagen, och provet med 365 i basen körs i CI på PR:en (den lokala körningen 2026-11-27 gjordes utan 365); 365 är inget krav för 367.",
       "kraver_tobias": "Ja för merge (supabase/migrations/ står på C-listan) och ett drift-ja bundet till SQL-filens sha256. Inget drift-ja är givet.",
       "lage": "Byggd lokalt på grenen 2026-11-26 och rättad efter två fristående granskningar (GODKÄNN EFTER RÄTTNING på 86baaa9b: M1 räckvidden, M2 rensad text i målet, M3 356:s omförsök och krav på 363; GODKÄNN EFTER RÄTTNING på bc3cabf9: M1 självtestets fixturer, stycket förankrat vid 363:s regler och lärdomarna rensade, L1 läget, L2 taket med standardvärdet, L3 dokumenterad). main ad923c68 är intagen. Inte pushad och ingen PR.",
       "gren": "claude/stoppad-del-omplanering",
       "pr": null
+    },
+    {
+      "id": "kommandobryggan-ide-oppna-lank-20261126",
+      "vad": "Länken \"Öppna idén\" i beslutskortet för en idé leder till just den idén med beslutsknapparna synliga (Tobias 2026-11-26 cirka 20:25 CET: \"denna går inte att fatta beslut kring då det inte händer något när man trycker öppna ideen\"). Kortet i rutan \"Behöver dig i Idéer\" länkade till #ideer; på Idéer-sidan ändrar en sådan länk inte adressen, så klicket gjorde ingenting. Köraden för en idé har idéns id som id (zeus_beslutsko, 192), så länken blir #ideer/<ide_id> med data-ide-oppna; id:t prövas mot UUID-mönstret. tolkaHash tolkar adressen, och ideOppnaLank väljer idén i rätt flik, rullar till panelen \"Ditt beslut\" och sätter fokus på dess rubrik, också efter att områdessidans skal lagts tillbaka. På Idéer-sidan sker det utan sidbyte. Skydden från val i listan gäller (ideUpptagen, frågan om osparade beslutsfält). Finns idén inte i listan läses listan om en gång och sedan visas ett meddelande. \"Väntar på dig\" länkar till samma adress. Ingen SQL och inga nya källor.",
+      "kedjesteg": "undantag (ägarens felrapport 2026-11-26)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "skrivomrade": "sites-admin/v3/src/js/10-rutter.js (tolkaHash och visaRutt), 41-beslut.js (länken i beslutKort), 41c-vantar.js (länken för idéer), 50a-ideer.js, 50b-ideer-vy.js och 50c-ideer-skriv.js, sites-admin/v3/src/css/02-komponenter.css, den byggda sites-admin/v3/index.html (node sites-admin/build.mjs), proven sites-admin/test-v3-ide-oppna-lank.cjs (nytt), test-v3-beslut-kort.cjs och test-v3-vantar.cjs (en rad var: länkens adress), docs/zeus/AGARBESLUT.md och den här filen.",
+      "klart": "node sites-admin/build.mjs --check och alla sites-admin/test-v3-*.cjs gröna; test-v3-ide-oppna-lank.cjs blir rött när länken sätts tillbaka till #ideer och när klickhanteraren tas bort; tests.test_contracts, tests.test_reservationer och tests.test_cockpit_live gröna; prövat i Chromium mot den byggda sidan med stubbad data.",
+      "beroenden": "Inga.",
+      "kraver_tobias": "Ja för merge: sites-admin/ står på C-listan.",
+      "lage": "PR #1111 öppen. Rättningar efter granskningen (L1–L2, Geminis fynd om synkront fel) och provet i kontrakt.yml ligger i grenen; väntar på granskning av exakt head, grön CI och ägarens merge.",
+      "gren": "claude/ide-oppna-lank",
+      "pr": 1111
     }
   ]
 }

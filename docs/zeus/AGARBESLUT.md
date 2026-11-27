@@ -1,5 +1,16 @@
 # Ägarbeslut
 
+## 2026-11-27: beslutskorten ska skötas av Zeus, och merge av #1111
+
+Underlag: utredningen av ägarfrågorna 2026-11-27 (171 kort på 14 dygn, varav 73 "Skyddad merge", 35 "Utredning behöver ditt beslut", 18 "Projektet har inget nästa steg", 13 "Baslinjerapport saknas", 12 "ägarens avsikt"). Lösningen byggs som egna migrationer, var och en med eget drift-ja bundet till sha256.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 07:50 CET | Frågeformulär: "Ja, bygg före modellspåret (Rekommenderas)", "Ett ja per PR, gäller tills mergad (Rekommenderas)" och "Bara första planen och ändrad budget (Rekommenderas)" | (1) En samlad lösning för ägarfrågorna byggs före modellspåret: register över tillåtna frågor, spärrar i databasen, Zeus gör själv det som går att ångra, och ett dagligt mått. (2) Merge-frågor för särskilda listan: ett kort per PR, inte per commit; ett ja gäller PR:ens egen ändring tills den är mergad, och särskilda listan ligger kvar hos ägaren. (3) Ägaren godkänner projektets första byggplan och varje plan som höjer budgeten; övriga planversioner granskas av en modell från en annan familj och startar inom godkänd budget. Inget drift-ja. | Drift-ja per migration, bundet till sha256. |
+| 07:30 CET | "Zeus sköter steget till bygge." och "Detta är fjärde gången jag säger detta och det verkar inte ske eller att Zeus faktiskt klarar av detta och det måste analyseras djupare och hanteras mer sakligt så att det faktiskt löser sig." | Steget till Bygge höjs av Zeus utan ägarfråga; det ersätter valet 2026-11-25 att Zeus frågar (357). Ägaren begär en djupare analys av varför beslutskorten fortsätter; den gjordes samma morgon. Inget drift-ja. | Inget |
+| 07:15 CET | Om beslutskorten i Kommandobryggan: "Zeus skall hantera dessa", "Jag förstår inte vad de handlar om, det är kryptiskt skrivet", "Det skall finnas en baslinje att gå på", "Det står att det skall nå människor och därför frågar den men det står itne hur", "Denna har jag svarat på flera gånger och det bara återupprepas" och "vill ha ett godkännande men jag ser inte vad jag godkänner och hur road mappen ser ut" | Felrapport om fem kort: filskrivning från en molnagent, saknad baslinjerapport, steg upp till Bygge, ägarens avsikt för Mingle (ställd sex gånger) och byggplanen för Elpriskollen. Zeus ska sköta sådant själv, och kort som ändå når ägaren ska säga vad som godkänns och vad som händer sedan. | Inget |
+| 06:50 CET | "1111 du mergar" | Merge-ja för #1111 (länken Öppna idén; rör sites-admin och ett workflow). Claude mergade vid GODKÄNN på exakt head b0da851f och grön CI (main 5cb1d8d4). Gäller bara #1111. | Inget |
+
 ## 2026-11-26: stegplanen för modellspåret
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
@@ -23,6 +34,14 @@ Regeln: planen [Zeus ända till ända, version 2](../plan/ZEUS-ANDA-TILL-ANDA-V2
 |---|---|---|---|
 | 21:25 CET | "publicera växeln när 1084 är inne" | Publiceringsja för Växeln från main, villkorat av att #1084 är mergad. Claude publicerar och kontrollerar att de publicerade filerna är lika med main. Inget merge-ja för #1084, som står på särskilda listan. | Merga #1084 eller säg "1084 du mergar" |
 | 21:20 CET | "1076 du mergar" och "1077 du mergar efter 1076" | Merge-ja för #1076 (Växeln, särskilda listan) och därefter #1077: Claude mergar vid GODKÄNN på exakt head och grön CI, i den ordningen. Gäller bara de två PR:erna. | Inget |
+
+## 2026-11-26: länken Öppna idén gör inget
+
+Uppdragsraden: `kommandobryggan-ide-oppna-lank-20261126` i [RESERVATIONER.json](RESERVATIONER.json).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 20:25 CET | "denna går inte att fatta beslut kring då det inte händer något när man trycker öppna ideen" | Felrapport, ingen instruktion utöver att felet ska rättas. Ägaren stod på fliken Idéer och tryckte på "Öppna idén" i beslutskortet för idén "Lokal pantinsamling" i rutan "Behöver dig i Idéer"; länken gick till #ideer, där han redan stod, så ingenting hände. Rättningen: länken pekar på idén (#ideer/<ide_id>), väljer den och rullar till panelen "Ditt beslut". | Inget |
 
 ## 2026-11-26: 364 stoppad i torrkörningen, självtestet rättat
 
@@ -75,6 +94,22 @@ Svar på tre numrerade frågor om taken i migration 363 (kritisk planering). Ing
 | 07:15 | "1. Ja höj till 25kr" | Fråga 1: ska utredningar kunna få Opus? Rekommendationen var att höja `kritisk.kr_per_dygn` från 15 till 25 kr. Standardvärdet blir 25 kr (inställningens intervall 0–100 står kvar). Med 25 kr och `utredning.tak_sek` 20 kr kan en utredning få Opus, eftersom hela utredningens tak ryms; taket gäller planering, omplanering och utredningar tillsammans. | Drift-ja för 363 bundet till sha256. |
 | 07:15 | "2. Godtaget" | Fråga 2: Opus kan väljas för vanligt skrivarbete när högst en billigare modell har färskt kvitto, cirka 5,70 kr per anrop, utan eget tak utöver månadstaket. Rekommendationen var att godta det med daglig avläsning första veckan. Ingen kodändring; Opus-kostnaden i skriva per dygn (kritisk och inte kritisk) läses av dagligen första veckan efter driften med SELECT:en i 363:s driftordning (STATUS.json). | – |
 | 07:15 | "3. Vi höjer till 2kr så att det inte är ett problem" | Fråga 3: 335:s tak för kontrollprov, 1,00 kr per arbetsyta och rullande dygn, räcker inte till både Opus (0,792 kr) och Sonnet (0,396 kr) samma dygn. Rekommendationen var 1,20 kr; Tobias valde 2,00 kr. 363 höjer taket till 2,00 kr i urvalet, dygnets summa och ägarens hindertext (som 353 gjorde 0,05 → 1,00). Bara vägar i klassen skriva provas; fable och astra (1,98 kr) står bara i topp och provas inte. | – |
+
+## 2026-11-26: rökprovets inlämning binder PR och SHA
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 19:45 CET | Frågeformulär om drift-ja och merge för 365: "ja 365 432770c2 (Rekommenderas)" och "365 du mergar (Rekommenderas)" | Drift-ja för migration 365, bundet till SQL-filens sha256 432770c2f599e83d228643a661aa70dee53364e2c53e0703521f8ede25160022 (återställning 3edea37a…), efter GODKÄNN från fristående Opus-granskning på edd972ef. Merge-ja: Claude mergar PR:en för 365 vid GODKÄNN på exakt head och grön CI och startar sedan driften. Gäller bara den PR:en. | Inget |
+| 07:35 CET | "kolla 1096" | Claude läste ärende #1096 och Codex PR #1104 och bygger den databasdel Codex beställt: migration 365 med överlagringen `zeus_byggorder_inlamnad(p_order, p_kostnad_sek, p_pr, p_head)`, som sparar PR och SHA när ordern lämnas in så att 273:s kandidatgrind hittar en granskare, och `zeus_byggorder_granskningshinder(p_order, p_head, p_motivering)`, som stoppar ordern med ett ärende hos codex utan underkänt bygge och utan rättning. Ett granskningshinder är ett systemfel (ingen granskare fanns), inte byggarens: efter hindret görs inget betalt försök, varken i rökprovets sandlåda eller i ett vanligt projekt (se rättelsen nedan). Uppdraget är inget merge- eller drift-ja. | Drift-ja för 365 bundet till sha256 (`DRIFT_JA.json`) och merge av PR:en och #1104, om inte "NNN du mergar". 365 ska vara i drift innan #1104 mergas. |
+
+Rättelse (Claude, efter den fristående granskningen av 52f1d427): den första versionen beskrev följden av ett hinder fel. Molnet i #1104 loggar försöket efter hindret, som stoppat och med byggarens leverantör och modell. Då räknade 261 byggarens modellfamilj som misslyckad, och 339:s stoppvakt gjorde ordern underkänd och lade en betald order med en annan familj inom tio minuter; uppdraget i felkön blev dessutom ett incidentärende med en betald modellutredning. Det är rättat i 365 och prövat i två vanliga projekt med två valbara modellfamiljer:
+
+- Hindret öppnar också 339:s eget ärende för den stoppade delen (hos Claude). Med det tar stoppvakten delen som redan hanterad: inget försök med en annan modellfamilj, ingen rättning och ingen fråga till Tobias.
+- Molnets försök får signaturen `system_ci`, så byggarens modellfamilj räknas inte som misslyckad.
+- Uppdraget avfärdas ur felkön direkt: inget incidentärende och ingen utredning av en modell.
+- Kvar efter ett hinder: ordern stoppad, ett ärende hos Codex (rätta granskningen) och ett hos Claude (lägg om delen för hand när granskningen fungerar).
+- Ordningen: molnet i #1104 skickar PR och SHA i varje projektbygge, inte bara i rökprovet. 365 ska därför vara i drift innan #1104 mergas, och om 365 någon gång återställs ska #1104 återställas först.
+- Numret: raden 19:45 i avsnittet 2026-11-25 och planen version 2 nämner 365 för projektmotorns framförhållning. 365 är nu rökprovets inlämning; framförhållningen får nästa lediga nummer när den byggs (`python3 scripts/reservationer.py`).
 
 ## 2026-11-26: mandatet och plan v2 mergade
 
