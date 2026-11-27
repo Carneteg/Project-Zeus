@@ -25,14 +25,14 @@ begin
       ('public.zeus_selftest_platstak_355()', 'c0a0a679ad7c2741b37df3f9d86e5741', '41f8b58657f591bfeaa51bc21a1c08d0'),
       ('public.zeus_selftest_projekt_lage_308()', '1c476493d13fa93263fcea33fed70c90', '13ded3d819fa3c46625731fa40478d79'),
       ('public.zeus_stopp_rensa_367(text,integer)', '243abf4f71606fba0ad9394d13a43dc3', '243abf4f71606fba0ad9394d13a43dc3'),
-      ('public.zeus_stopp_omplanerbar_367(uuid)', 'b161b311cebcc16732526526e9cdfa31', 'b161b311cebcc16732526526e9cdfa31'),
+      ('public.zeus_stopp_omplanerbar_367(uuid)', '3d00dc17cde8bb7d0f24d6f2d40a75bd', '3d00dc17cde8bb7d0f24d6f2d40a75bd'),
       ('public.zeus_stopp_omplanera_ordrar_367(uuid)', 'a7c4c6531c19a0b4ebb28f1cd8721416', 'a7c4c6531c19a0b4ebb28f1cd8721416'),
       ('public.zeus_stopp_omplaneringsnot_367(uuid)', '4e6c76851871162d8cd8611e89b7e796', '4e6c76851871162d8cd8611e89b7e796'),
       ('public.zeus_stopp_arende_367(uuid,text,text,text,jsonb)', '308bb8fb4ee4bb2ac70787564672168f', '308bb8fb4ee4bb2ac70787564672168f'),
-      ('public.zeus_stopp_omplanera_367(uuid)', '04c36de9a103a2848a99b4e88f56cfaf', '04c36de9a103a2848a99b4e88f56cfaf'),
+      ('public.zeus_stopp_omplanera_367(uuid)', 'be81d5cd76012b2dacbfbbaae6ec97a2', 'be81d5cd76012b2dacbfbbaae6ec97a2'),
       ('public.zeus_stopp_omplanera_svep_367()', '7835abdb01e025e3e2420db32baa9187', '7835abdb01e025e3e2420db32baa9187'),
       ('public.zeus_stopp_lage_367(uuid)', '865544d4b8758c167a1659719ccceb44', '865544d4b8758c167a1659719ccceb44'),
-      ('public.zeus_selftest_stoppad_omplanering_367()', 'd85a8fb70f72fc9aae2172101abed88d', 'd85a8fb70f72fc9aae2172101abed88d')) x(fn, fore, efter) loop
+      ('public.zeus_selftest_stoppad_omplanering_367()', 'd2dde4927ca8da5d5ea121cc4887f5a1', 'd2dde4927ca8da5d5ea121cc4887f5a1')) x(fn, fore, efter) loop
     if to_regprocedure(r.fn) is null then
       if r.fn not like '%\_367(%' then
         raise exception 'återställning 367: % saknas. Ingenting ändrat.', r.fn;

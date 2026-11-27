@@ -48,14 +48,14 @@ EFTER = {"zeus_nasta_plan_hinder(uuid)": "3d187ee74c1fbe2d0ff2c0ddff64fbd4",
 PLANMAL_363 = "c6cdb782b7b3cb1fb257071a4a6baeed"  # zeus_byggplan_planeringsmal med 363 installerad; 367 kräver 363
 HANTERA_339 = "f644178f27f9365aff9aa990f8c84773"  # ersätts inte; 367 bygger på dess beslut
 NYA = {"zeus_stopp_rensa_367(text,integer)": "243abf4f71606fba0ad9394d13a43dc3",
-       "zeus_stopp_omplanerbar_367(uuid)": "b161b311cebcc16732526526e9cdfa31",
+       "zeus_stopp_omplanerbar_367(uuid)": "3d00dc17cde8bb7d0f24d6f2d40a75bd",
        "zeus_stopp_omplanera_ordrar_367(uuid)": "a7c4c6531c19a0b4ebb28f1cd8721416",
        "zeus_stopp_omplaneringsnot_367(uuid)": "4e6c76851871162d8cd8611e89b7e796",
        "zeus_stopp_arende_367(uuid,text,text,text,jsonb)": "308bb8fb4ee4bb2ac70787564672168f",
-       "zeus_stopp_omplanera_367(uuid)": "04c36de9a103a2848a99b4e88f56cfaf",
+       "zeus_stopp_omplanera_367(uuid)": "be81d5cd76012b2dacbfbbaae6ec97a2",
        "zeus_stopp_omplanera_svep_367()": "7835abdb01e025e3e2420db32baa9187",
        "zeus_stopp_lage_367(uuid)": "865544d4b8758c167a1659719ccceb44",
-       "zeus_selftest_stoppad_omplanering_367()": "d85a8fb70f72fc9aae2172101abed88d"}
+       "zeus_selftest_stoppad_omplanering_367()": "d2dde4927ca8da5d5ea121cc4887f5a1"}
 # 363 (en annan gren) äger planeringsvägens kroppar; 367 anropar dem bara.
 ANDRAS = ("zeus_nasta_plan_lagg", "zeus_byggplan_planeringsmal", "zeus_stopp_hantera_339", "zeus_stopp_fraga_339",
           "zeus_stopp_arende_339", "zeus_stopp_forsok_hinder_339", "zeus_stopp_ja_hinder_339", "zeus_byggplan_godkann_intern",
@@ -154,6 +154,25 @@ class Migration367(unittest.TestCase):
         self.assertIn("zeus_bygg_lardomar(null, 5)", PLAN_363)
         self.assertIn("string_agg(zeus_stopp_rensa_367(x.s, 310), E'\\n- ' order by x.n)", f)
         self.assertIn("raise exception 'lärdomarna i planeringsmålet är inte de väntade';", f)
+        # Granskningen av 19ccc7de (M1): ett kapat mål byggs om, med 363:s text efter kraven ordagrant.
+        self.assertNotIn("'planeringsmålet saknar 363:s svarsformat (kapat eller okänt mål)'", f)
+        for bit in ("E'\\n\\nKrav (senaste versionen):\\n'", "' CI och förhandsvisning. Varje del har titel, mål, 1–10 prov för när den är klar, 1–20 tillåtna'",
+                    "' sökvägar (relativa, utan .. och utan .github), en uppskattad kostnad i kronor och klassen koda-liten'",
+                    "' eller koda-stor. Ingenting publiceras.'", "E'\\n\\nByggbudget kvar: ' || round(zeus_byggplan_kvar(",
+                    "' kr. Summan av delarna får inte vara högre.'", "E'\\n\\nÄgarens kommentar till förra förslaget: '",
+                    "left(b.kommentar, 600) from zeus_agarbeslut b join zeus_byggplaner x on x.id = b.byggplan_id",
+                    "b.kommentar is not null order by b.besvarad_at desc nulls last limit 1), '')",
+                    "string_agg('- ' || left(k.bar_text, 400), E'\\n')",
+                    "E'\\n\\nRegler: 1–20 delar i ordning. Del 1 är alltid ett skelett: minsta sida från början till slut med'"):
+            self.assertIn(bit, f, bit)
+            self.assertIn(bit.replace("o.project_id", "p.id"), PLAN_363, bit)
+        n356 = (ROOT / "supabase/migrations/356_plan_omforsok.sql").read_text(encoding="utf-8")
+        for bit in ("E'\\n\\nOmförsök (356): förra planförslaget för projektet nekades ('", "'). Avsluta svaret med planen i ett enda JSON-block '",
+                    "'mellan ```json och ``` enligt formatet ovan. En sammanfattning utan blocket nekas igen.'"):
+            self.assertIn(bit, f, bit)
+            self.assertIn(bit, n356, bit)
+        self.assertIn("length(v_mal) <> 8000", f)
+        self.assertIn(", 8000);", PLAN_363)
 
     def test_omplanerbar(self):
         f = funktion("zeus_stopp_omplanerbar_367")
@@ -172,6 +191,10 @@ class Migration367(unittest.TestCase):
         # M3: ett nekat format får 356:s omförsök, med tak per order (uppdraget plus högst 356:s antal omförsök).
         self.assertIn("if p2.id is null and zeus_plan_formatfel_356(e.task_id)", f)
         self.assertIn("<= least(greatest(coalesce((zeus_installning('bygge.plan_omforsok_max') #>> '{}')::int, 3), 0), 5) then", f)
+        # L1 (granskningen av 19ccc7de): felen räknas i rad, efter det senaste lagda uppdraget.
+        self.assertIn("and x.id > coalesce((select max(y.id) from agent_events y where y.event_type = 'stopp367_omplanering'", f)
+        self.assertIn("and e.id > coalesce((select max(y.id) from agent_events y where y.event_type = 'stopp367_omplanering'",
+                      funktion("zeus_stopp_omplanera_367"))
 
     def test_rensningen_av_modellskriven_text(self):
         """M2: text ur ordrar, underkännanden och utredningar kan inte bli styrtext i planeringsmålet."""
@@ -266,7 +289,7 @@ class Migration367(unittest.TestCase):
     def test_sjalvtestet_och_rattigheter(self):
         st = funktion("zeus_selftest_stoppad_omplanering_367")
         self.assertEqual(st.count("raise exception 'zeus_selftest_rollback';"), 1)
-        self.assertEqual(st.count("raise exception 'zeus_selftest_367_inre';"), 17)
+        self.assertEqual(st.count("raise exception 'zeus_selftest_367_inre';"), 19)
         self.assertEqual(len(re.findall(r"^    '[1-8]\. ", st, re.M)), 8)
         # Lärdomen från 364 (8/8 i CI, 6/8 i drift): inställningarna låses i fixturen, molnet stängs i blocket, inget
         # anrop görs utåt, ägarens session ersätts av databasens roll och återställs, och bara egna rader räknas.
@@ -335,7 +358,11 @@ class Migration367(unittest.TestCase):
     def test_dbprovet(self):
         self.assertGreaterEqual(len(re.findall(r"^stopp ", PROV, re.M)), 11)
         self.assertGreaterEqual(len(re.findall(r"^mutera ", PROV, re.M)), 15)
-        self.assertEqual(len(re.findall(r"^mutera ", PROV, re.M)), 54)
+        self.assertEqual(len(re.findall(r"^mutera ", PROV, re.M)), 58)
+        # Granskningen av 19ccc7de: kapat mål (M1) och fel i rad (L1).
+        for namn in ("kapat mål ger tekniskt fel (som i 19ccc7de)", "kraven kapas inte", "kraven kapas mitt i en rad",
+                     "felen räknas inte i rad"):
+            self.assertIn("mutera '%s'" % namn, PROV, namn)
         # Granskningen av bc3cabf9 (M1): förankringen, lärdomarna och fixturens lärdom har var sin mutation.
         for namn in ("stycket vid första regelraden", "stycket vid första Regler: (som i bc3cabf9)", "lärdomarna rensas inte",
                      "fixturens lärdom är inte nyast"):

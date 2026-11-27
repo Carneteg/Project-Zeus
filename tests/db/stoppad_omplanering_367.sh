@@ -521,8 +521,8 @@ mutera 'omplanering trots ett senare försök' "$(ers 'zeus_stopp_omplanerbar_36
 mutera 'omplanering fast ett ja inte kan verkställas' "$(ers 'zeus_stopp_omplanerbar_367(uuid)' "'  if v is not null then'" "'  if false then'")" 4
 mutera 'omplanering trots ägarens fråga om delen' "$(ers 'zeus_stopp_omplanerbar_367(uuid)' "'g ->> ''beslut'' in (''vantar'', ''ja'')'" "'false'")" 4
 mutera 'ett andra planförslag medan ett väntar' "$(ers 'zeus_stopp_omplanerbar_367(uuid)' "'pl.project_id = o.project_id and pl.status = ''forslag'') then'" "'pl.project_id = o.project_id and false) then'")" 4
-mutera 'tekniska fel stoppar aldrig' "$(ers 'zeus_stopp_omplanerbar_367(uuid)' "'and x.data ->> ''order'' = o.id::text) >= 2 then'" "'and x.data ->> ''order'' = o.id::text) >= 99 then'")" 4
-mutera 'ett enda tekniskt fel stoppar för gott' "$(ers 'zeus_stopp_omplanerbar_367(uuid)' "'and x.data ->> ''order'' = o.id::text) >= 2 then'" "'and x.data ->> ''order'' = o.id::text) >= 1 then'")" 4
+mutera 'tekniska fel stoppar aldrig' "$(ers 'zeus_stopp_omplanerbar_367(uuid)' "'and y.data -> ''ordrar'' ? o.id::text), 0)) >= 2 then'" "'and y.data -> ''ordrar'' ? o.id::text), 0)) >= 99 then'")" 4
+mutera 'ett enda tekniskt fel stoppar för gott' "$(ers 'zeus_stopp_omplanerbar_367(uuid)' "'and y.data -> ''ordrar'' ? o.id::text), 0)) >= 2 then'" "'and y.data -> ''ordrar'' ? o.id::text), 0)) >= 1 then'")" 4
 mutera 'stycket utan längdtak' "$(ers 'zeus_stopp_omplaneringsnot_367(uuid)' "'left(v_rader, 980)'" "'v_rader'")" 2
 mutera 'stycket med fler än tre delar' "$(ers 'zeus_stopp_omplaneringsnot_367(uuid)' "'order by x.del_nr limit 3) o;'" "'order by x.del_nr limit 9) o;'")" 2
 mutera 'fälten utan längdtak' "$(ers 'zeus_stopp_rensa_367(text,integer)' "'greatest(coalesce(p_max, 0), 0))'" "'100000)'")" 2
@@ -540,6 +540,11 @@ mutera 'en väntetid visas som arbete' "$(ers 'zeus_stopp_lage_367(uuid)' "'if v
 mutera 'stycket vid första regelraden' "$(ers 'zeus_stopp_omplanera_367(uuid)' "'v_pos := length(v_mal) - v_pos - length(v_regler) + 2;'" "'v_pos := strpos(v_mal, v_regler);'")" 4
 mutera 'stycket vid första Regler: (som i bc3cabf9)' "$(ers 'zeus_stopp_omplanera_367(uuid)' "'v_pos := length(v_mal) - v_pos - length(v_regler) + 2;'" "'v_pos := strpos(v_mal, E''\\n\\nRegler:'');'")" 4
 mutera 'lärdomarna rensas inte' "$(ers 'zeus_stopp_omplanera_367(uuid)' "'zeus_stopp_rensa_367(x.s, 310)'" "'x.s'")" 4
+# Granskningen av 19ccc7de: ett kapat planeringsmål (M1) och fel i rad (L1).
+mutera 'kapat mål ger tekniskt fel (som i 19ccc7de)' "$(ers 'zeus_stopp_omplanera_367(uuid)' "'      if v_pos > 0 then'" "'      if true then'")" 2
+mutera 'kraven kapas inte' "$(ers 'zeus_stopp_omplanera_367(uuid)' "'v_krav := left(v_krav, greatest(v_q, 0));'" "'null;'")" 2
+mutera 'kraven kapas mitt i en rad' "$(ers 'zeus_stopp_omplanera_367(uuid)' "'v_krav := left(v_krav, length(v_krav) - strpos(reverse(v_krav), E''\\n''));'" "'null;'")" 2
+mutera 'felen räknas inte i rad' "$(ers 'zeus_stopp_omplanerbar_367(uuid)' "'and x.id > coalesce('" "'and 0 <= coalesce('")" 4
 mutera 'fixturens lärdom är inte nyast' "$(ers "$ST" "'nyast constant timestamptz := now();'" "'nyast constant timestamptz := now() - interval ''500 days'';'")" 4
 # Grenarna som bara syns med driftens inställningar och data (364:s lärdom): självtestet utan sina låsta inställningar
 # faller när databasen har andra värden, och fixturerna får inte bero på driftens rader.
