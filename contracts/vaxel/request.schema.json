@@ -87,7 +87,7 @@
     },
     "kraver_json_block": {
       "type": "boolean",
-      "description": "true = svaret måste innehålla ett tolkbart ```json-block; saknas eller är ogiltigt loggas anropet som fel (kostnad bokförd) så felspärren kan hoppa över modellen. false = ingen formkontroll. Saknas fältet: auto bara när prompten ber om ett ```json-block (inte ett inbäddat exempel som börjar med { eller [) och klassen inte är las-stor, sammanfatta eller granska. typat_beslut har egen väg."
+      "description": "true = svaret måste innehålla ett tolkbart ```json-block; saknas eller är ogiltigt loggas anropet som fel (kostnad bokförd) så felspärren kan hoppa över modellen. false = ingen formkontroll. Saknas fältet: auto bara när prompten ber om ett ```json-block (inte ett inbäddat exempel som börjar med { eller [) och klassen inte är las-stor, sammanfatta eller granska, och anropet saknar verktyg (en agentloop med tools kan svara med tool_use). typat_beslut har egen väg."
     },
     "request": {
       "type": "object",

@@ -35,7 +35,8 @@ export type VaxelRequest = {
   /** Valfri tillåten lista av modellfamiljer (provider-id). Saknas fältet = ingen begränsning; null avvisas (schema är array). */
   las_familjer?: string[];
   /** true = svar måste innehålla ett tolkbart ```json```-block; false = ingen formkontroll.
-   *  Saknas: auto bara när prompten ber om blocket och klassen inte är en dokumentklass (se anropKraverJsonBlock). */
+   *  Saknas: auto bara när prompten ber om blocket, klassen inte är en dokumentklass och anropet saknar
+   *  verktyg (se anropKraverJsonBlock). */
   kraver_json_block?: boolean;
   request: Record<string, unknown> & { messages: unknown[]; max_tokens: number };
 };
@@ -645,6 +646,12 @@ export function anropKraverJsonBlock(b: Pick<VaxelRequest, "kraver_json_block" |
   if (b.kraver_json_block === true) return true;
   if (b.kraver_json_block === false) return false;
   if (JSON_AUTO_AV.has(b.klass)) return false;
+  // Agentloop med verktyg: svaret kan vara ett verktygsanrop (tool_use, slutsvaret i finish_task),
+  // så ett saknat ```json-block i textdelen är inget fel. Auto tändes här för [OMPLANERA]/[BYGGPLAN]
+  // 2026-11-27 och fällde alla modeller. Planens form prövas i stället av databasens mottagare.
+  // Explicit kraver_json_block=true vinner fortfarande.
+  const rq = b.request as Record<string, unknown> | undefined;
+  if (rq && Array.isArray(rq.tools) && rq.tools.length > 0) return false;
   return promptBerOmJsonBlock(promptBlob(b.request));
 }
 
