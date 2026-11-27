@@ -338,7 +338,7 @@ INGEN_CI = 'ingen CI: projektet har ingen CI som kördes på PR:en; det räknas 
 PUBLICERING_VANTA_S = 4 * 60
 PUBLICERING_INTERVALL_S = 20
 VERCEL_STATUS = re.compile(r'Vercel(?: [\u2013-] (.{1,100}))?')
-PRODUKTIONSADRESS = re.compile(r'https://(zeus-[a-z0-9][a-z0-9-]{1,28}[a-z0-9]\.vercel\.app)')
+PRODUKTIONSADRESS = re.compile(r'https://(zeus-[a-z0-9][a-z0-9-]{1,28}[a-z0-9]\.vercel\.app)/?')
 
 
 def produktionsadress(slug):
@@ -377,7 +377,7 @@ def adress_svarar(url, *, timeout=20):
         res = conn.getresponse()
         res.read(65536)
         return res.status == 200
-    except OSError:
+    except (OSError, http.client.HTTPException):
         return False
     finally:
         conn.close()

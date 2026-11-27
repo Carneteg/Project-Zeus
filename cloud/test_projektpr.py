@@ -738,6 +738,23 @@ class Publiceringen(Flodet):
                 self.assertEqual(conn.request.call_args[0][:2], ('GET', '/'))
                 conn.close.assert_called_once()
 
+    def test_trasigt_http_svar_ger_false(self):
+        import http.client
+        for fel in (http.client.IncompleteRead(b''), http.client.BadStatusLine('x'), OSError('nät')):
+            with self.subTest(fel=type(fel).__name__):
+                conn = mock.MagicMock()
+                conn.getresponse.side_effect = fel
+                with mock.patch('http.client.HTTPSConnection', return_value=conn):
+                    self.assertIs(pp.adress_svarar(ADRESS), False)
+                conn.close.assert_called_once()
+
+    def test_avslutande_snedstreck_godtas(self):
+        conn = mock.MagicMock()
+        conn.getresponse.return_value.status = 200
+        with mock.patch('http.client.HTTPSConnection', return_value=conn) as ctor:
+            self.assertIs(pp.adress_svarar(ADRESS + '/'), True)
+        ctor.assert_called_once_with('zeus-polymorphic.vercel.app', timeout=20)
+
     def test_projektvagen_registrerar_men_inte_import_eller_sjalvbygget(self):
         class Db:
             granskarfamiljer = None
