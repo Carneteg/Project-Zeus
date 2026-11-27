@@ -29,10 +29,10 @@ begin
       ('public.zeus_stopp_omplanera_ordrar_367(uuid)', 'a7c4c6531c19a0b4ebb28f1cd8721416', 'a7c4c6531c19a0b4ebb28f1cd8721416'),
       ('public.zeus_stopp_omplaneringsnot_367(uuid)', '4e6c76851871162d8cd8611e89b7e796', '4e6c76851871162d8cd8611e89b7e796'),
       ('public.zeus_stopp_arende_367(uuid,text,text,text,jsonb)', '308bb8fb4ee4bb2ac70787564672168f', '308bb8fb4ee4bb2ac70787564672168f'),
-      ('public.zeus_stopp_omplanera_367(uuid)', '7f5ff36f083eb0dea914561f3557ae5a', '7f5ff36f083eb0dea914561f3557ae5a'),
+      ('public.zeus_stopp_omplanera_367(uuid)', '04c36de9a103a2848a99b4e88f56cfaf', '04c36de9a103a2848a99b4e88f56cfaf'),
       ('public.zeus_stopp_omplanera_svep_367()', '7835abdb01e025e3e2420db32baa9187', '7835abdb01e025e3e2420db32baa9187'),
       ('public.zeus_stopp_lage_367(uuid)', '865544d4b8758c167a1659719ccceb44', '865544d4b8758c167a1659719ccceb44'),
-      ('public.zeus_selftest_stoppad_omplanering_367()', '0e09c7df5d8e1913d8de84ab72aa2ad0', '0e09c7df5d8e1913d8de84ab72aa2ad0')) x(fn, fore, efter) loop
+      ('public.zeus_selftest_stoppad_omplanering_367()', 'd85a8fb70f72fc9aae2172101abed88d', 'd85a8fb70f72fc9aae2172101abed88d')) x(fn, fore, efter) loop
     if to_regprocedure(r.fn) is null then
       if r.fn not like '%\_367(%' then
         raise exception 'återställning 367: % saknas. Ingenting ändrat.', r.fn;

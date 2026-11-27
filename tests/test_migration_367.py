@@ -28,6 +28,7 @@ M339 = (ROOT / "supabase/migrations/339_stopp_aldrig_tyst.sql").read_text(encodi
 M356 = (ROOT / "supabase/migrations/356_plan_omforsok.sql").read_text(encoding="utf-8")
 KEDJA = (ROOT / "tests/db/selftest.sh").read_text(encoding="utf-8")
 PROV = (ROOT / "tests/db/stoppad_omplanering_367.sh").read_text(encoding="utf-8")
+PLAN_363 = (ROOT / "supabase/migrations/363_kritisk_planering.sql").read_text(encoding="utf-8")
 
 # md5 av pg_get_functiondef i en PG16-kedja i driftens ordning (scripts/isolerat_prov.bas_ordning); driften är inte läst.
 FORE = {"zeus_nasta_plan_hinder(uuid)": "fd2e44124654014171ddd6420d9bba91",
@@ -51,10 +52,10 @@ NYA = {"zeus_stopp_rensa_367(text,integer)": "243abf4f71606fba0ad9394d13a43dc3",
        "zeus_stopp_omplanera_ordrar_367(uuid)": "a7c4c6531c19a0b4ebb28f1cd8721416",
        "zeus_stopp_omplaneringsnot_367(uuid)": "4e6c76851871162d8cd8611e89b7e796",
        "zeus_stopp_arende_367(uuid,text,text,text,jsonb)": "308bb8fb4ee4bb2ac70787564672168f",
-       "zeus_stopp_omplanera_367(uuid)": "7f5ff36f083eb0dea914561f3557ae5a",
+       "zeus_stopp_omplanera_367(uuid)": "04c36de9a103a2848a99b4e88f56cfaf",
        "zeus_stopp_omplanera_svep_367()": "7835abdb01e025e3e2420db32baa9187",
        "zeus_stopp_lage_367(uuid)": "865544d4b8758c167a1659719ccceb44",
-       "zeus_selftest_stoppad_omplanering_367()": "0e09c7df5d8e1913d8de84ab72aa2ad0"}
+       "zeus_selftest_stoppad_omplanering_367()": "d85a8fb70f72fc9aae2172101abed88d"}
 # 363 (en annan gren) äger planeringsvägens kroppar; 367 anropar dem bara.
 ANDRAS = ("zeus_nasta_plan_lagg", "zeus_byggplan_planeringsmal", "zeus_stopp_hantera_339", "zeus_stopp_fraga_339",
           "zeus_stopp_arende_339", "zeus_stopp_forsok_hinder_339", "zeus_stopp_ja_hinder_339", "zeus_byggplan_godkann_intern",
@@ -131,7 +132,28 @@ class Migration367(unittest.TestCase):
         self.assertIn("if v_hinder is null then", f[i:j])
         # Uppdraget läggs genom planeringsvägen, aldrig med en egen insert.
         self.assertNotIn("insert into agent_tasks", MIG[:MIG.index("-- ================================================================ 9. självtest")])
-        self.assertIn("overlay(v_mal placing v_not || E'\\n\\nRegler:' from v_pos for 9)", f)
+        # Granskningen av bc3cabf9 (M1 b): stycket förankras vid 363:s svarsformat och den SISTA regelraden före det,
+        # aldrig vid den första raden som börjar med "Regler:" (den kan stå i tesen eller i lärdomarna).
+        self.assertNotIn("strpos(v_mal, E'\\n\\nRegler:')", f)
+        self.assertNotIn("overlay(", f)
+        self.assertIn("v_regler constant text := E'\\n\\nRegler: 1–20 delar i ordning.';", f)
+        self.assertIn("v_pos := strpos(reverse(v_mal), reverse(v_format));", f)
+        self.assertIn("v_pos := strpos(reverse(v_mal), reverse(v_regler));", f)
+        self.assertIn("not like E'\\n\\nOmförsök (356): %' then", f)
+        self.assertIn("update agent_tasks t set goal = v_mal || v_not || v_svans where t.id = v_task;", f)
+        # Svarsformatet är längre än 356:s orsak (högst 200 tecken), så den sista förekomsten är 363:s.
+        fmt = re.search(r"v_format constant text := (.*?);\n", f, re.S).group(1)
+        delar = re.findall(r"E?'((?:[^']|'')*)'", fmt)
+        self.assertEqual(len(delar), 3)
+        for d in delar:  # samma bitar som i 363:s planeringsmål
+            self.assertIn("'" + d + "'", PLAN_363, d)
+        self.assertGreater(len("".join(d.replace("''", "'").replace("\\n", "\n") for d in delar)), 200)
+        self.assertIn("left(coalesce(v_nekat, 'okänd orsak'), 200)", (ROOT / "supabase/migrations/356_plan_omforsok.sql").read_text(encoding="utf-8"))
+        # M1 c: lärdomarna (189) i 363:s mål rensas i 367:s anrop, en lärdom per rad, och kontrolleras exakt.
+        self.assertIn("v_lar := zeus_bygg_lardomar(null, 5);", f)
+        self.assertIn("zeus_bygg_lardomar(null, 5)", PLAN_363)
+        self.assertIn("string_agg(zeus_stopp_rensa_367(x.s, 310), E'\\n- ' order by x.n)", f)
+        self.assertIn("raise exception 'lärdomarna i planeringsmålet är inte de väntade';", f)
 
     def test_omplanerbar(self):
         f = funktion("zeus_stopp_omplanerbar_367")
@@ -313,7 +335,11 @@ class Migration367(unittest.TestCase):
     def test_dbprovet(self):
         self.assertGreaterEqual(len(re.findall(r"^stopp ", PROV, re.M)), 11)
         self.assertGreaterEqual(len(re.findall(r"^mutera ", PROV, re.M)), 15)
-        self.assertEqual(len(re.findall(r"^mutera ", PROV, re.M)), 50)
+        self.assertEqual(len(re.findall(r"^mutera ", PROV, re.M)), 54)
+        # Granskningen av bc3cabf9 (M1): förankringen, lärdomarna och fixturens lärdom har var sin mutation.
+        for namn in ("stycket vid första regelraden", "stycket vid första Regler: (som i bc3cabf9)", "lärdomarna rensas inte",
+                     "fixturens lärdom är inte nyast"):
+            self.assertIn("mutera '%s'" % namn, PROV, namn)
         # L1: låset prövas med två samtidiga sessioner och Zeus eget försök med en stubbe, båda med sin mutation.
         for s in ("samtidigt() {", 'n=$(samtidigt "${DB}_lasmut"); test "$n" = 2', "'perform pg_advisory_xact_lock(367367, hashtext(o.project_id::text));'",
                   "'if zeus_stopp_forsok_hinder_339(o.id) is null then'", "'forsta|1|hinder/-|null'", "ZEUS_367_FORE"):

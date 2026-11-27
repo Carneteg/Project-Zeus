@@ -492,7 +492,7 @@ mutera 'undantaget utan villkoret om stoppad del' "$(ers 'zeus_nasta_plan_hinder
 mutera 'svepet utan omplanering' "$(ers 'zeus_stopp_svep_339()' "'perform zeus_stopp_omplanera_svep_367();'" "'null;'")" 2
 mutera 'undantaget står kvar efter anropet' "$(ers 'zeus_stopp_omplanera_367(uuid)' "'perform set_config(''zeus.omplanering_367'', '''', true);'" "'null;'")" 2
 mutera 'målet utan stycket om den stoppade delen' "$(ers 'zeus_stopp_omplanera_367(uuid)' "' where t.id = v_task;'" "' where false;'")" 2
-mutera 'stycket efter reglerna' "$(ers 'zeus_stopp_omplanera_367(uuid)' "'case when v_pos > 0 then'" "'case when false then'")" 2
+mutera 'stycket efter reglerna' "$(ers 'zeus_stopp_omplanera_367(uuid)' "'set goal = v_mal || v_not || v_svans'" "'set goal = v_mal || v_svans || v_not'")" 2
 mutera 'stycket utan utredningens slutsats' "$(ers 'zeus_stopp_omplaneringsnot_367(uuid)' "''' Utredningens slutsats (251): '''" "''' Utredning: '''")" 2
 mutera 'stycket utan senaste underkännande' "$(ers 'zeus_stopp_omplaneringsnot_367(uuid)' "'and x.status = ''underkand'' and x.utfall is not null'" "'and false'")" 2
 mutera 'händelsen utan ordrarna' "$(ers 'zeus_stopp_omplanera_367(uuid)' "'''ordrar'', to_jsonb(v_ordrar), ''uppdrag'', v_task));'" "'''ordrar'', ''[]''::jsonb, ''uppdrag'', v_task));'")" 2
@@ -535,6 +535,12 @@ mutera 'pulsen står still medan Zeus planerar om' "$(ers 'zeus_projekt_puls()' 
 mutera 'läget säger inte vad ägaren ska göra' "$(ers 'zeus_stopp_lage_367(uuid)' "'''Slå på Zeus egen planering; sedan tar Zeus fram en ny plan'''" "'''Zeus tar fram en ny plan när hindret är borta'''")" 7
 mutera 'läget visar inställningens namn' "$(ers 'zeus_stopp_lage_367(uuid)' "'''^[a-z_]+: '', ''''), '" "'''^[a-z_]+: '', ''''), ''zzzz'' || '")" 7
 mutera 'en väntetid visas som arbete' "$(ers 'zeus_stopp_lage_367(uuid)' "'if v_vantan like ''vantar: högst ett planeringsuppdrag%'' then'" "'if false then'")" 7
+# Granskningen av bc3cabf9 (M1): förankringen vid den sista regelraden (b), lärdomarna rensade (c) och fixturens lärdom
+# nyast av alla ordrar, så att självtestet inte beror på radernas ordning (a).
+mutera 'stycket vid första regelraden' "$(ers 'zeus_stopp_omplanera_367(uuid)' "'v_pos := length(v_mal) - v_pos - length(v_regler) + 2;'" "'v_pos := strpos(v_mal, v_regler);'")" 4
+mutera 'stycket vid första Regler: (som i bc3cabf9)' "$(ers 'zeus_stopp_omplanera_367(uuid)' "'v_pos := length(v_mal) - v_pos - length(v_regler) + 2;'" "'v_pos := strpos(v_mal, E''\\n\\nRegler:'');'")" 4
+mutera 'lärdomarna rensas inte' "$(ers 'zeus_stopp_omplanera_367(uuid)' "'zeus_stopp_rensa_367(x.s, 310)'" "'x.s'")" 4
+mutera 'fixturens lärdom är inte nyast' "$(ers "$ST" "'nyast constant timestamptz := now();'" "'nyast constant timestamptz := now() - interval ''500 days'';'")" 4
 # Grenarna som bara syns med driftens inställningar och data (364:s lärdom): självtestet utan sina låsta inställningar
 # faller när databasen har andra värden, och fixturerna får inte bero på driftens rader.
 MDB="${DB}_mutlage"
