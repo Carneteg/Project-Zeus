@@ -3,6 +3,7 @@ create function public.zeus_produktionsurl_ta(p_run_id bigint) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   jobb zeus_projekt_infra;
+  granskad zeus_byggorder;
 begin
   if zeus_request_role() is distinct from 'service_role' or coalesce(p_run_id, 0) <= 0 then
     raise exception 'zeus_spärr: bara betrodd provisionering';
@@ -21,6 +22,8 @@ begin
     and m.projekt_id = q.project_id and m.root_directory is null
     and (m.team_id, m.project_id, m.repo_id) = (q.team_id, q.vercel_project, q.repo_id)
     and b.vercel_projekt = q.vercel_project
+    and exists (select 1 from zeus_byggorder o where o.project_id = q.project_id
+      and o.status = 'godkand' and o.pr_nummer > 0 and o.head_sha ~ '^[0-9a-f]{40}$')
     and q.owner_run is distinct from p_run_id
     and (q.lease_until is null or q.lease_until <= clock_timestamp())
     and zeus_projekt_mandat_tillater(q.project_id, 'publicera')
@@ -28,12 +31,19 @@ begin
   limit 1 for update of q skip locked;
   if not found then return null; end if;
 
+  select * into granskad from zeus_byggorder o
+    where o.project_id = jobb.project_id and o.status = 'godkand'
+      and o.pr_nummer > 0 and o.head_sha ~ '^[0-9a-f]{40}$'
+    order by o.uppdaterad_at desc, o.id desc limit 1;
+  if not found then return null; end if;
+
   update zeus_projekt_infra
   set lease = gen_random_uuid(), owner_run = p_run_id, checked_at = clock_timestamp(),
       lease_until = clock_timestamp() + interval '5 minutes'
   where project_id = jobb.project_id returning * into jobb;
 
-  return jsonb_build_object('project_id', jobb.project_id, 'lease', jobb.lease,
+  return jsonb_build_object('repo', jobb.repo, 'pr_nummer', granskad.pr_nummer,
+    'head_sha', granskad.head_sha, 'project_id', jobb.project_id, 'lease', jobb.lease,
     'slug', jobb.slug, 'team_id', jobb.team_id, 'repo_id', jobb.repo_id,
     'vercel_project', jobb.vercel_project, 'token', zeus_edge_read_secret('zeus', 'vercel'));
 end $$;

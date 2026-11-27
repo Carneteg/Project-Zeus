@@ -13,3 +13,5 @@
 - #1104 är inmergad på main `bdad74fe`. Synken tog in detta main innan push av #1035.
 
 - 2026-11-27: Synkad med main `e36b85e2`. Båda ägarbesluten behölls. Produktionsadress, provisionering, svarsstorlekar, kontrakt och reservationer: 216 godkända, ett överhoppat.
+
+- #1096: 351 väljer en godkänd byggorder med PR och head. Molnet läser merge-SHA från projekt-PR:n med läsbehörighet och sparar först när Vercels produktionsalias pekar på den committen. Fel SHA och omergad PR provas lokalt. Ändrad SQL behöver hashbundet drift-ja.
