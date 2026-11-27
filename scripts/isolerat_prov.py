@@ -109,11 +109,11 @@ SELFTEST_UPPSKJUTNA = (
     "356_plan_omforsok.sql",
     "357_fasgrind_agaren_avgor.sql",
     "358_drift_dygn_billig.sql",
+    "359_byggplan_jsonblock.sql",
     "363_kritisk_planering.sql",
     "364_arbetsfordelare.sql",
     "365_rokprov_inlamning_sha.sql",
     "366_avsikt_tolka_punkt.sql",
-    "359_byggplan_jsonblock.sql",
 )
 KORS_EFTER = re.compile(r"^-- körs efter: ([0-9]{3})$")
 # selftest.sh: pg_cron finns inte i en vanlig Postgres; stubben i supabase_stubs.sql räcker.
@@ -642,14 +642,16 @@ def _nr(namn):
 def bas_ordning(repo, nr, mal_namn=None):
     """Migrationerna före nr, i den ordning selftest.sh och driften har dem. En fil med '-- körs efter: MMM' där
     MMM >= nr kördes efter målet i drift och ingår inte. Returnerar sökvägar relativt repo."""
-    # 359 was reserved before 363 but must install after the migrations already deployed through 366.
-    grans = 367 if nr == 359 else nr
+    # 359 reserverades före 363 men provas och installeras efter driftens 366.
+    byggplan = "359_byggplan_jsonblock.sql"
+    efter_byggplansbasen = 367
+    grans = efter_byggplansbasen if nr == 359 else nr
     katalog = os.path.join(repo, MIGRATIONER)
     filer = sorted(f for f in os.listdir(katalog) if re.match(r"^[0-9]{3}_.*\.sql$", f))
     ordning, uppskjutna, specialer = [], [], {}
     for f in filer:
         n = _nr(f)
-        if n >= grans or n == nr or f == mal_namn or (n == 359 and grans <= 366):
+        if n >= grans or n == nr or f == mal_namn or (f == byggplan and grans < efter_byggplansbasen):
             continue
         if f in SELFTEST_UPPSKJUTNA:
             specialer[f] = True
@@ -672,7 +674,9 @@ def bas_ordning(repo, nr, mal_namn=None):
     if saknas:
         raise ProvFel("indata_fel", "migrationen som ska köras efter saknas: %s" % ", ".join(saknas))
     ordning.append(None)  # plats för 268-fixturen, som i selftest.sh
-    ordning.extend(f for f in SELFTEST_UPPSKJUTNA if f in specialer)
+    ordning.extend(f for f in SELFTEST_UPPSKJUTNA if f in specialer and f != byggplan)
+    if byggplan in specialer:
+        ordning.append(byggplan)
     return [None if f is None else MIGRATIONER + "/" + f for f in ordning]
 
 

@@ -490,6 +490,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 218:s vy och lägger ett självtest; den prövas sist, på en egen driftlik bas i driftens ordning med driftlika data och rader
   # på gränserna (tests/db/drift_dygn_358.sh).
   if [ "$(basename "$f")" = "358_drift_dygn_billig.sql" ]; then m358="$f"; continue; fi
+  # 359 installeras efter 363 och provas på en driftlik bas efter 366.
+  if [ "$(basename "$f")" = "359_byggplan_jsonblock.sql" ]; then m359="$f"; continue; fi
   # 363 (kritisk planering) ersätter 353:s val och 335:s självtest (353:s version), 327:s planeringsmål, 250:s
   # omplaneringsmål, 340:s utredningsmål och fyra följdkällor, som bara finns i kastbara kopior; den prövas sist, på en
   # egen driftlik bas i driftens ordning (tests/db/kritisk_planering_363.sh).
@@ -505,8 +507,6 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 265:s zeus_avsikt_tolka, zeus_avsikt_svar och zeus_avsikt_fraga, som 265:s och 332:s prov i kedjan muterar i sin
   # ursprungliga form; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/avsikt_tolka_366.sh).
   if [ "$(basename "$f")" = "366_avsikt_tolka_punkt.sql" ]; then m366="$f"; continue; fi
-  # 359 installeras efter 363 och provas på en driftlik bas efter 366.
-  if [ "$(basename "$f")" = "359_byggplan_jsonblock.sql" ]; then m359="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
