@@ -90,7 +90,7 @@ function setup(data, { confirmSvar = true } = {}) {
   };
   const tom = async () => { for (let i = 0; i < 40; i++) await new Promise((r) => setImmediate(r)); };
   const las = (t) => anrop.filter((a) => a[0] === 'las' && a[1] === t).length;
-  return { ctx, nod, anrop, fragor, rullat, fokus, adresser, klick, tom, las, h: () => nod('vy').innerHTML };
+  return { ctx, lyssnare, nod, anrop, fragor, rullat, fokus, adresser, klick, tom, las, h: () => nod('vy').innerHTML };
 }
 
 (async () => {
@@ -217,6 +217,61 @@ function setup(data, { confirmSvar = true } = {}) {
   await s.ctx.visaRutt('#ideer/<img src=x onerror=alert(1)>', true); await s.tom();
   assert(s.h().includes('Länken pekar inte på en idé.') && !s.h().includes('<img src=x'), 'trasig adress: meddelande, inget av adressen i sidan');
   assert.equal(s.ctx.tillstand().valdId, U(1));
+
+  // ---- (d) fel i områdesskalet avbryter inte ritningen ----
+  // ofAterlaggOmrade kan kasta synkront; Promise.resolve(f()) hade låtit felet avbryta ideRita() efter att vyn skrivits.
+  s = setup(bas());
+  s.ctx.satt({ rutt: s.ctx.RUTT.ideer });
+  await s.ctx.BYGGDA.ideer(); await s.tom();
+  vm.runInContext('ofAterlaggOmrade=function(){throw new Error("synkront fel")}', s.ctx);
+  assert.equal(vm.runInContext('typeof ofAterlaggOmrade', s.ctx), 'function');
+  const rad = await s.ctx.oppna(U(6)).then((r) => ['ok', r], (er) => ['kastade', er.message]); await s.tom();
+  assert.deepEqual(rad, ['ok', true], 'synkront fel i ofAterlaggOmrade avbryter inte öppnandet: ' + JSON.stringify(rad));
+  assert.equal(s.ctx.tillstand().valdId, U(6));
+  assert.equal(s.ctx.tillstand().mal, null, 'ideRita fullföljs: målet släpps efter den sista rullningen');
+  assert(s.rullat.some((r) => r[0] === 'panel' && r[1] === U(6)), 'och vyn rullar till panelen');
+
+  // ---- (e) adressen följer valet ----
+  s = setup(bas());
+  s.ctx.satt({ rutt: s.ctx.RUTT.ideer });
+  await s.ctx.BYGGDA.ideer(); await s.tom();
+  s.klick({ ideOppna: U(6) }); await s.tom();
+  assert.equal(s.ctx.location.hash, '#ideer/' + U(6));
+  const dataset = (d) => ({ dataset: d, hasAttribute: () => false });
+  const klickaLista = (sel, d) => { const t = dataset(d), e = { preventDefault() {}, button: 0, target: { closest: (x) => x.includes(sel) ? t : null } }; for (const [typ, f] of s.lyssnare) if (typ === 'click') f(e); };
+  const lyssnare0 = s.adresser.length, ruttanrop = s.anrop.length;
+  // Väljer en annan idé i listan.
+  klickaLista('[data-ide-valj]', { ideValj: U(1) }); await s.tom();
+  assert.equal(s.ctx.tillstand().valdId, U(1));
+  assert.equal(s.ctx.location.hash, '#ideer/' + U(1), 'adressen följer en annan vald idé');
+  assert.deepEqual(s.adresser.slice(lyssnare0), ['#ideer/' + U(1)], 'replaceState, ingen ny ruttning');
+  // Byter flik: ingen idé vald, adressen är #ideer.
+  klickaLista('[data-ide-flik]', { ideFlik: 'godkand' }); await s.tom();
+  assert.equal(s.ctx.tillstand().flik, 'godkand');
+  assert.equal(s.ctx.location.hash, '#ideer', 'flikbyte utan vald idé: adressen är #ideer');
+  // Omladdning med den adressen öppnar ingen gammal idé.
+  assert.equal(s.ctx.parse(s.ctx.location.hash).ide, undefined);
+  // Ingen ny ruttning: replaceState är det enda som rör adressen (ingen hashchange i provet, och inga skrivande anrop).
+  assert(!s.anrop.slice(ruttanrop).some((a) => a[0] === 'rpc'), 'inga skrivande anrop');
+  // På en annan sida rörs adressen inte.
+  s = setup(bas());
+  s.ctx.satt({ rutt: s.ctx.RUTT.ideer });
+  await s.ctx.BYGGDA.ideer(); await s.tom();
+  s.ctx.location.hash = '#beslut';
+  const fore2 = s.adresser.length;
+  vm.runInContext('ideValj("' + U(6) + '")', s.ctx); await s.tom();
+  assert.equal(s.adresser.length, fore2, 'utanför #ideer ändras inte adressen');
+  assert.equal(s.ctx.location.hash, '#beslut');
+
+  // ---- (f) tom adress #ideer/ ----
+  s = setup(bas());
+  s.ctx.location.hash = '#ideer/';
+  await s.ctx.visaRutt('#ideer/', true); await s.tom();
+  h = s.h();
+  assert(!h.includes('Länken pekar inte på en idé') && !h.includes('id="ideLankStatus"'), 'tom adress: inget länkmeddelande');
+  assert(h.includes('Behöver dig i Idéer') && h.includes('data-ide-flik'), 'tom adress visar vanliga Idéer');
+  assert.equal(s.ctx.tillstand().valdId, U(1), 'som #ideer: första väntande idén');
+  assert.equal(s.ctx.tillstand().lank, '');
 
   console.log('test-v3-ide-oppna-lank: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

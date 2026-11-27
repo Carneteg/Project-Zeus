@@ -226,9 +226,12 @@ async function ideOmkor(taskId,hojTill=0){
 }
 // ---- val i tratten ----
 function ideFragaByt(text){if(!ideRedigerar)return true;if(!confirm(text))return false;ideRedigerar=false;return true;}
+// Adressen följer valet på Idéer-sidan, så att en omladdning öppnar den idé som visas och inte en gammal länk.
+// replaceState ger varken hashchange eller ny ruttning. Rör aldrig adressen på en annan sida.
+function ideAdress(hash){try{if(typeof history!=='undefined'&&/^#ideer(\/|$)/.test(location.hash)&&location.hash!==hash)history.replaceState?.(null,'',hash);}catch{}}
 async function ideValj(id){
  if(ideUpptagen||id===ideValdId||!ideRad(id)||!ideFragaByt('Byt idé och kasta osparade beslutsfält?'))return;
- ideLankMeddelande='';ideValdId=id;ideFlik=ideFlikFor(ideRad(id));ideFlikVald=true;await ideVisa();
+ ideLankMeddelande='';ideValdId=id;ideFlik=ideFlikFor(ideRad(id));ideFlikVald=true;ideAdress('#ideer/'+id);await ideVisa();
 }
 // Länken Öppna idén i ett beslutskort (41-beslut.js) och adressen #ideer/<ide_id> (10-rutter.js). Väljer idén i rätt
 // flik, rullar till beslutspanelen och sätter fokus på dess rubrik. Samma skydd som ett val i listan: inget byte
@@ -242,6 +245,8 @@ function ideLankVisa(id,text){
 }
 async function ideOppnaLank(id){
  id=String(id||'');
+ // En tom adress (#ideer/) är vanliga Idéer: ingen idé att öppna och inget meddelande.
+ if(!id)return true;
  const giltig=IDE_UUID.test(id),mal=()=>({id,till:Date.now()+IDE_LANK_MS});
  // Pågår en skrivning ändras inget val; vyn rullar till idén bara om det är den som redan visas.
  if(ideUpptagen){const samma=giltig&&ideValdId===id;return ideLankVisa(samma?id:null,samma?'':'En åtgärd pågår. Vänta tills den är klar och tryck sedan Öppna idén igen.');}
@@ -274,7 +279,7 @@ async function ideOppnaLank(id){
 }
 async function ideByFlik(k){
  if(ideUpptagen||!IDE_FLIKAR.some(([f])=>f===k)||!ideFragaByt('Byt flik och kasta osparade beslutsfält?'))return;
- ideLankMeddelande='';ideFlik=k;ideFlikVald=true;ideValdId=null;await ideVisa();
+ ideLankMeddelande='';ideFlik=k;ideFlikVald=true;ideValdId=null;ideAdress('#ideer');await ideVisa();
 }
 async function ideUppdatera(){
  if(ideUpptagen)return;

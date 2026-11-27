@@ -230,7 +230,7 @@ function ideRita(){
  // Länken Öppna idén: rulla direkt, och en gång till när skalet har lagts tillbaka. Skalet byter ut vyns noder och
  // lägger områdessidan ovanför, så både läget och fokus måste sättas om. Bara den senaste ritningen släpper målet.
  const nr=++ideRitNr;ideRulla();
- if(typeof ofAterlaggOmrade==='function')Promise.resolve(ofAterlaggOmrade('ideer')).catch(()=>{}).then(()=>{if(nr!==ideRitNr)return;ideRulla();ideRullaMal=null;});
+ if(typeof ofAterlaggOmrade==='function')Promise.resolve().then(()=>ofAterlaggOmrade('ideer')).catch(()=>{}).then(()=>{if(nr!==ideRitNr)return;ideRulla();ideRullaMal=null;});
  else ideRullaMal=null;
 }
 // Rullar till den valda idéns beslutspanel (eller till meddelandet när idén inte kunde öppnas) och sätter fokus på
