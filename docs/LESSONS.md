@@ -1264,6 +1264,10 @@ När main och en `cursor/`-gren båda ändrat `docs/zeus/RESERVATIONER.json`: ta
 
 Ersatt 2026-11-26: auto på varje förekomst av ```json är för brett (se raden samma datum). Det som består: saknas eller trasigt block när kravet gäller → `status=fel` med kostnad, sedan nästa kandidat. `typat_beslut` har egen väg.
 
+## 2026-11-27 — Växeln: JSON-kontrollen gäller inte en agentloop med verktyg
+
+Auto-kravet på ` ```json`-block (2026-11-26 nedan) läser bara textdelen av svaret. Agentloopen skickar alltid verktyg, och svaret kan då vara `tool_use` med slutsvaret i `finish_task`. Följd i drift 27/11: Elpriskollens `[OMPLANERA]` fälldes på alla sex modeller med "saknar JSON-block" och modellerna spärrades en timme. Regel: auto är av när `request.tools` är en icke-tom lista; explicit `kraver_json_block: true` vinner. En ny formkontroll i Växeln ska provas mot den verkliga anropsformen från arbetaren (med verktyg), inte bara mot ett textsvar.
+
 ## 2026-11-26 — Växeln: smal JSON-kontroll, ren felväg, Tobias mergar
 
 Auto på ```json var som helst i prompten räknar ett giltigt prosa-svar i `las-stor`, `sammanfatta` och `granska` som fel, kostar upp till två försök och spärrar modellen en timme (353). Auto: ta bort inbäddade exempel-staket (` ```json` + `{`/`[` … ` ``` `) först; kvarvarande ` ```json\b` är instruktion. Ordgräns så ` ```jsonc` inte träffar. Explicit `kraver_json_block: true` vinner; `false` stänger av. Omärkt ` ``` ` = saknar JSON-block (medvetet strikt). Beslutet (`status: "fel"`, `nasta: "fortsatt"`, avbryt för las-stor och kontrollprov) ligger i `struktureratSvarBeslut`. Felvägen i `index.ts` måste bokföra `kostnad_sek: cost` (inte 0) — prov i `strukturerat_svar_test.ts` och `test_contracts.py`. `supabase/functions/` står i mergevaktens `C_MAPPAR`: Tobias mergar, Cursor mergar inte. Ingen klient skickar `kraver_json_block` före publicering.
