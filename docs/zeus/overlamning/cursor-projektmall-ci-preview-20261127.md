@@ -2,7 +2,7 @@
 
 - Mål: Mallens CI/`npm test` gröna (Elpriskollen som prov); dokumentera obligatoriska mergekontroller; Vercel Preview får visas men aldrig blockera (#1134 Cursor-skiva).
 - Ägare / reserv: cursor / claude
-- Gren och sha: `cursor/projektmall-ci-preview-709f` @ (uppdateras vid push)
+- Gren och sha: `cursor/projektmall-ci-preview-709f` @ (PR-tip; Exact binder till head)
 - Gjort:
   - README + AGENTS: obligatorisk check = `test`/`npm test`; Preview aldrig krav
   - `tests/mergekrav.js` + proven i `mall.test.js` (inkl. negativt exempel)
