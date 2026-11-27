@@ -137,7 +137,7 @@ function vantarKoAtgard(r,a){
    lankar:[{text:'Svara i Beslutskön',url:'#beslut',knapp:true}].concat(pr?[{text:'PR #'+pr,url:'https://github.com/Carneteg/Project-Zeus/pull/'+pr}]:[])};
  }
  if(r.kalla==='leveranssteg'&&vantarUUID(r.project_id))return {text:'Godkänn eller ändra steget i projektets Styrning.',lankar:[{text:'Öppna Styrning',url:'#projekt/'+r.project_id+'/styrning',knapp:true}]};
- if(r.kalla==='ide')return {text:'Godkänn eller avslå idén under Idéer.',lankar:[{text:'Öppna Idéer',url:'#ideer',knapp:true}]};
+ if(r.kalla==='ide')return {text:'Godkänn eller avslå idén under Idéer.',lankar:[{text:'Öppna idén',url:vantarUUID(r.id)?'#ideer/'+String(r.id).toLowerCase():'#ideer',knapp:true}]};
  const plats=GAMMAL_PLATS[r.kalla];
  if(plats)return {text:'Svara där frågan besvaras i dag.',lankar:[{text:plats.startsWith('/')?'Svara i nuvarande sida':'Öppna',url:plats,knapp:true}]};
  return {text:'Läs underlaget och svara i Beslutskön.',lankar:[{text:'Svara i Beslutskön',url:'#beslut',knapp:true}]};

@@ -36,10 +36,16 @@ const RUTTER=[
 const RUTT=Object.fromEntries(RUTTER.map(r=>[r.id,r]));
 const UUID='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const CELL_HASH=new RegExp('^projekt/('+UUID+')(?:/(arbetsrum|styrning|roadmap|agent|underhuven|drift))?$');
-// Hash -> {rutt, projekt}. Tom adress öppnar Zeus startsida; äldre djupadresser bevaras.
+// #ideer/<ide_id> öppnar Idéer med just den idén vald (länken Öppna idén i beslutskorten, 41-beslut.js). Det som står
+// efter snedstrecket lämnas oprövat i ide; ideOppnaLank (50c) prövar det mot UUID-mönstret och säger till om det inte
+// är en idé i listan, i stället för att adressen tyst hamnar på Hem.
+const IDE_HASH=/^ideer\/(.*)$/;
+// Hash -> {rutt, projekt}, och ide för #ideer/<ide_id>. Tom adress öppnar Zeus startsida; äldre djupadresser bevaras.
 function tolkaHash(hash){
  const id=String(hash||'').replace(/^#/,'');
  if(!id)return {rutt:RUTT.cockpit,projekt:null};
+ const ide=IDE_HASH.exec(id);
+ if(ide)return {rutt:RUTT.ideer,projekt:null,ide:ide[1]};
  const cell=CELL_HASH.exec(id);
  if(cell)return {rutt:RUTT['projekt/'+(cell[2]||'arbetsrum')],projekt:cell[1]};
  if(Object.hasOwn(RUTT,id)&&!RUTT[id].cell)return {rutt:RUTT[id],projekt:null};
@@ -89,7 +95,7 @@ async function ritaVy(r){
 }
 async function visaRutt(hash,fokus=false){
  omritning?.slutaFolj?.();
- const {rutt,projekt}=tolkaHash(hash);
+ const {rutt,projekt,ide}=tolkaHash(hash);
  if(projekt)valtProjekt=projekt;
  ritaMeny(rutt);
  document.body?.setAttribute?.('data-vy',rutt.id);
@@ -116,6 +122,8 @@ async function visaRutt(hash,fokus=false){
  if(mitt===vyNummer){if($('vy'))VY_MINNE.set(nyckel,$('vy').innerHTML);if(rutt.cell)await pulsYtaRita(projekt||valtProjekt);}
  else if(VY_MINNE.has(aktuellNyckel)&&$('vy'))$('vy').innerHTML=VY_MINNE.get(aktuellNyckel);
  if(fokus&&mitt===vyNummer)$('innehall').focus?.();
+ // Sist, så att fokus hamnar på idéns beslutspanel och inte på sidans innehåll.
+ if(ide!==undefined&&mitt===vyNummer&&typeof ideOppnaLank==='function')await ideOppnaLank(ide);
 }
 const VY_MINNE=new Map();let vyNummer=0,aktuellNyckel=null;
 // Laddningsindikatorn: aria-busy på #vy och en statusrad (#vyStatus) som läggs före #vy. Layouten har ingen
