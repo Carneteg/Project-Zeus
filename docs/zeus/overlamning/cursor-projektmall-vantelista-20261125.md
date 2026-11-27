@@ -2,7 +2,7 @@
 
 - Mål: K5 stödsida väntelista med samtycke, avregistrering och besöksräknare (låtsad adress). Databasen kopplas av Claude K5.
 - Ägare / reserv: cursor / claude
-- Gren och sha: `cursor/projektmall-vantelista-ac0d`, PR #1077, tip `TIP_SHA`.
+- Gren och sha: `cursor/projektmall-vantelista-ac0d`, PR #1077, tip `605f957d975e83eaf5db7889a4efc131734d23d0`.
 - Gjort: Rematch main `5cb1d8d4` (#1111). Formulär har `method="post"` och `action="https://example.invalid/zeus-vantelista"`. `npm test` 14/14. `v3/index.html` ombyggd efter RESERVATIONER-lage.
 - Nästa steg: Exact GODKÄNN + grön CI → `klar-for-merge`. Mergas efter #1076.
 - Hinder: Riktig mottagare/avregistrering (claude-k5-vantelista) och Tobias drift-ja för RLS. Publicering kräver eget ja.
