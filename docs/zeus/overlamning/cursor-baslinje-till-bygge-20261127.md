@@ -2,7 +2,7 @@
 
 **Ärende:** [#1131](https://github.com/Carneteg/Project-Zeus/issues/1131)  
 **Datum:** 2026-11-27  
-**Byggare:** Cursor (fristående under agent; utan Claudes parallella analys)  
+**Byggare:** Cursor (fristående underagent; utan Claudes parallella analys)  
 **Metod:** kod, styrdokument, GitHub Actions/`gh` och incheckade avläsningar. **Ingen** produktion-SELECT i detta pass (Supabase MCP avböjd). Driftbelägg nedan är därför märkta *dokumenterad avläsning* (datum/källa), inte om-lästa i denna PR.
 
 Tobias (ordagrant i #1131): Zeus tar inte vidare från baslinje till byggnad; övriga modeller klarar inte att bygga — kan det vara brist på GitHub-access?
@@ -22,7 +22,7 @@ Tobias (ordagrant i #1131): Zeus tar inte vidare från baslinje till byggnad; ö
 | G. Källgrind på plan/del | Utan lyckad läsning: `repo_olast`; ogiltiga mönster: `ogiltig_sokvag` | `zeus_byggdel_kallhinder` i `250_kallatkomst.sql` rad 366–447 (särskilt 407–427, 403–404) |
 | H. Byggorder | Godkänd plan → `zeus_byggorder_nasta` → molnkörning | 185/250/357-familjen; dispatch `zeus_moln_*` |
 | I. Bygg → PR i projektrepo | Workflow `zeus-project-build.yml` → `cloud/projektpr.py` klonar med app-token, öppnar PR | `.github/workflows/zeus-project-build.yml`; `cloud/projektpr.py` (`installation_token` / `_import`); `cloud/github_app.py` |
-| J. CI + granskning + merge | Projekt-CI; granskare; importväg **mergar aldrig** Zeus | `projektpr.py` ca 478, 727 (`automerge=False` för import); `PUBLISH_PERMISSIONS` utan administration |
+| J. CI + granskning + merge | Projekt-CI; granskare; importväg **mergar aldrig** Zeus | `projektpr.py` rad 478 och `_import_forbered` rad 767 (`automerge=False`); import återvänder vid 717–726 (`zeus_import_granskad`); rad 727 är självbygget (`zeus_sjalv_granskad`); `PUBLISH_PERMISSIONS` utan administration |
 
 ---
 
@@ -37,7 +37,7 @@ Projekt-id från ärendet/styrdokument: Elpriskollen `34892b56…`, Polymorphic 
 | Baslinje godkänd (Proceed) | Migration 356:s driftläsning 2026-11-24: godkänd baslinje `8edf723a`, Proceed 23/11 (`356_plan_omforsok.sql` rad 4) |
 | Plan utan läst repo → källgrind | #1131 + `zeus_byggdel_kallhinder`: `repo_olast` när `zeus_repo_lasningar` saknas/inte `ok` (250 rad 407–427); `ogiltig_sokvag` vid ogiltiga sökvägar (403–404) |
 | Omplanering föll i Växeln på «saknar JSON-block» | `docs/LESSONS.md` 2026-11-27: agentloop med verktyg + auto-`kraver_json_block`; alla sex modeller fälldes, spärr 1 h. **Rättat** i [#1127](https://github.com/Carneteg/Project-Zeus/pull/1127) mergad `bed00760` 16:15 UTC («JSON-blockkravet tänds inte i agentloop med verktyg») |
-| Första order i kö men efter plattformsfixar | `docs/zeus/KO.md` rad 7: `codex-elpriskollen-forsta-order` kräver 359 i drift |
+| Första order i kö men efter plattformsfixar | `docs/zeus/KO.md` köpost 7 (filrad 31): `codex-elpriskollen-forsta-order` kräver 359 i drift |
 
 **Brott i kedjan:** efter Proceed → plan/omplanering (F–G, och tillfälligt Växeln E). Inte «saknad GitHub-app i molnworkflow» som enda orsak; läsning kräver lyckad `repo_lasning` *och* giltiga sökvägar. JSON-blocket blockerade omplaneringen tills #1127.
 
@@ -45,24 +45,25 @@ Projekt-id från ärendet/styrdokument: Elpriskollen `34892b56…`, Polymorphic 
 
 | Observation | Belägg |
 |---|---|
-| Kedjeläge 17/11: steg 4 = 17 ordrar, ingen efter 7/11 | `docs/zeus/KEDJELAGE.md` tabell rad 4 |
-| Plan v5 godkänd; del 1 underkänd/stoppad; «Nästa del har ingen byggorder» | `docs/zeus/AGARBESLUT.md` 20:30 CET «återigen fastnar zeus»; 367 ska planera om stoppad del |
+| Kedjeläge 17/11: steg 4 = 17 ordrar, ingen efter 7/11 | `docs/zeus/KEDJELAGE.md` kedjesteg 4 (filrad 16) |
+| Plan v5 godkänd; del 1 underkänd/stoppad; «Nästa del har ingen byggorder» | `docs/zeus/AGARBESLUT.md` 20:30 CET «återigen fastnar zeus»; 367 skulle planera om stoppad del |
+| 367 installerad 27/11 men omplanering faller på baslinjetrigger | `STATUS.json` `driftordning`/`367` (avläst ~14:15 CET): `stopp367_fel` order `cb4dab96`; orsak `zeus_237_uppdrag_baslinje`; nästa rättning **369** (`claude/omplanering-baslinje-369`). Drift-ja för 367 redan givet («ja 367 7063046c») |
 | Cursor bygger Polymorphic i *detta* repo under `docs/projekt/polymorphic/**` | `AGENTS.md` / `ROLLER.md`; separat från molnets projektbygge i `zeus-projekt/<slug>` |
 | Inga ordrar «klar» i portföljen 25/11 | `docs/plan/ZEUS-ANDA-TILL-ANDA-V2-2026-11-25.md` rad 120: 31 ordrar, 0 klara |
 
-**Brott:** efter godkänd plan → nästa byggbar del (H). Stoppad del + `zeus_nasta_plan_hinder` som spärrar ny plan medan v5 lever; 367 är plattformsrättningen (Claude/Codex, C-lista). Cursor-bygg i monorepot ersätter inte molnets `zeus_byggorder`→PR-väg.
+**Brott:** efter godkänd plan → nästa byggbara del (H). Stoppad del + `zeus_nasta_plan_hinder` som spärrar ny plan medan v5 lever; **367 är installerad** men faller på baslinjetriggern — nästa plattformsrättning är **369** (Claude, C-lista). Inget nytt Tobias drift-ja för 367. Cursor-bygg i monorepot ersätter inte molnets `zeus_byggorder`→PR-väg.
 
 ### Mingle (`492f5cfd…` / `Carneteg/Mingle`)
 
 | Observation | Belägg |
 |---|---|
-| Steg 3: 0 sparade baslinjer, många försök (17/11) | `KEDJELAGE.md` rad 3 |
-| 0 byggordrar | `KEDJELAGE.md` rad 4 |
+| Steg 3: 0 sparade baslinjer, många försök (17/11) | `KEDJELAGE.md` kedjesteg 3 (filrad 15): `0 sparade, 325 försök` |
+| 0 byggordrar | `KEDJELAGE.md` kedjesteg 4 (filrad 16) |
 | Importväg: endast `Carneteg/Mingle` i app-urvalet | `cloud/repo_las.py` `IMPORT_URVAL` rad 94; migration `330_kallrepo_import_las.sql` |
 | Läsnyckel via `installation_token_import`, aldrig `installation_token('Carneteg',…)` | `github_app.py` rad 87–91 (nekar org Carneteg), rad 177+ import |
 | 354: omprov efter tidigare ja | `RESERVATIONER` / KO; Tobias drift-ja dokumenterat |
 
-**Brott:** främst C–D (sparad baslinje / Proceed-loop historiskt). Utan steg 3 startar inte plan/bygge. Repo-*access*-koden för Mingle finns; belägg att läsningen lyckats i drift efter 330/333 saknas i denna pass (KEDJELAGE: «inte avläst än» 18/11).
+**Brott:** främst C–D (sparad baslinje / Proceed-loop historiskt). Utan steg 3 startar inte plan/bygge. Repo-åtkomstkoden för Mingle finns; belägg att läsningen lyckats i drift efter 330/333 saknas i detta pass (KEDJELAGE: «inte avläst än» 18/11).
 
 ---
 
@@ -105,7 +106,7 @@ Alltså: delen kräver (eller påstår sig kräva) källkod, men det finns ingen
 | Senaste tydliga **failure**-våg på projektbygge | t.ex. [42350331536](https://github.com/Carneteg/Project-Zeus/actions/runs/42350331536) 2026-11-07 07:13 UTC | Samtidigt med Polymorphic-byggstoppet 7/11 (KEDJELAGE: inga ordrar efter 7/11). |
 | Cloud executor | Senaste success [46027800941](https://github.com/Carneteg/Project-Zeus/actions/runs/46027800941) 15:46 UTC; flera **failure** tidigare samma dag (t.ex. 46009500554) | Planerings-/worker-väg; bär `ZEUS_BYGGARE_APP_*` för repoläsning |
 
-**Slutsats åtkomst:** Molnet *har* en konstruerad väg till GitHub via GitHub App. Modellerna når privat kod **bara** om arbetaren bundit `repo_lista`/`repo_las`. Utan bindning bygger de på gissning/`fetch_url` → källgrind eller dålig plan. Separat: Cursor/Codex/Claude som *GitHub-användare* på Project-Zeus är inte samma credential som Zeus byggare på `zeus-projekt` / `Carneteg/Mingle`.
+**Slutsats åtkomst:** Molnet *har* en konstruerad väg till GitHub via GitHub App. Modellerna når privat kod **bara** om arbetaren bundit `repo_lista`/`repo_las`. Utan bindning bygger de på gissning/`fetch_url` → källgrind eller dålig plan. Separat: Cursor/Codex/Claude som *GitHub-användare* på Project-Zeus är inte samma behörighet som Zeus byggare på `zeus-projekt` / `Carneteg/Mingle`.
 
 ---
 
@@ -122,7 +123,7 @@ Alltså: delen kräver (eller påstår sig kräva) källkod, men det finns ingen
 |---|---|
 | Om-SELECT: `zeus_repo_lasningar`, `zeus_byggorder` statusfördelning, `agent_events` (`repo_lasning_*`, `byggplan_forslag_nekat`) för de tre projekt-id; uppdatera `KEDJELAGE.md` | Claude (databasläsning / koordinator) |
 | Verifiera Växeln v37 (#1127) i drift för Elpriskollens `[OMPLANERA]`; ny plan efter JSON-fix | Claude (Växeln) |
-| 367 i drift + Proceed på ny plan när stoppad del ska omplaneras (Polymorphic) | Claude (migration C-lista) + Tobias drift-ja |
+| 369: omplanering trots baslinjetrigger (Polymorphic `stopp367_fel`; 367 redan i drift med drift-ja) | Claude (migration C-lista). Inget nytt Tobias-ja för 367 |
 | Bekräfta App-installation på varje projektrepo (`zeus-projekt/<slug>`, `Carneteg/Mingle`); utöka `IMPORT_URVAL` bara med Tobias ja + migration | Codex/`cloud/` (CODEOWNERS) + Tobias |
 | Visa i Kommandobryggan: «repo oläst / felklass» och «byggorder ej klar» per projekt (inte bara «Står still») | Cursor (v3), eget uppdrag |
 | Tom-kö vs riktig PR: logga tydligt när `zeus_moln_bygge_start` returnerar tomt (undvik att tolka Actions success som leverans) | Codex (`cloud/projektpr.py`) |
@@ -132,7 +133,7 @@ Alltså: delen kräver (eller påstår sig kräva) källkod, men det finns ingen
 ## 6. Begränsningar i denna leverans
 
 - Ingen produktion-SQL (Supabase MCP avböjd).
-- Inga kod- eller driftändringar i PR:en (bara denna rapport + reservationsrad).
+- Inga kod- eller driftändringar i PR:en. Diffen mot main: denna rapport, egen rad i `RESERVATIONER.json`, och en rad i `sites-admin/v3/index.html` (inbäddad `OF_RESERV` för samma uppdrag). Ingen featurekod.
 - Claudes parallella analys är **oläst** enligt #1131.
 - Privata projektrepon syns inte med Cursor-agentens `gh` (404); org `zeus-projekt` syns.
 
