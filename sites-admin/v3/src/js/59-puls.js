@@ -130,7 +130,9 @@ function pulsLista(lageKarta,ko){
      else rad='<b>Väntar på dig:</b> '+esc(lageVantarText(dig[0]))+(dig.length>1?' · +'+(dig.length-1)+' till':'')
       +' <a href="'+lageVantarHref(dig[0],r.project_id)+'">Öppna →</a>';
     }else if(r.lage==='zeus_arbetar')rad='<b>Zeus arbetar:</b> '+esc(r.nasta_steg||'Zeus arbetar');
-    else rad='<b>Fastnat:</b> '+esc(r.varfor||r.nasta_steg||'orsak okänd')+' · '+esc(LAGE_VEM[r.vem]||r.vem||'okänt');
+    else if(r.lage==='pausad')rad='<span data-jn="pausad"><b>Pausad.</b>'+(r.nasta_steg?' '+esc(r.nasta_steg):'')+'</span>';
+    else if(r.lage==='klar')rad='<span data-jn="klar"><b>Klar.</b>'+(r.nasta_steg?' '+esc(r.nasta_steg):'')+'</span>';
+    else rad='<span data-jn="fastnat"><b>Fastnat:</b> '+esc(r.varfor||r.nasta_steg||'orsak okänd')+' · '+esc(LAGE_VEM[r.vem]||r.vem||'okänt')+'</span>';
     return '<li><a class="chip projekt" href="#projekt/'+esc(r.project_id)+'/arbetsrum">'+esc(String(r.projekt||'Projekt').split(':')[0])+'</a><div class="puls-rad" data-jn="portfolj">'+rad+'</div></li>';
    }).join('')+'</ul></section>';
  }

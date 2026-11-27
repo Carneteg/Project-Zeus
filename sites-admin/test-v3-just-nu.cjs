@@ -142,6 +142,18 @@ function setup({ lageRader = null, ko = [], puls = [] } = {}) {
   assert(lista.includes('data-svar="ja"') || lista.includes('class="ja"'), 'Portfölj: svarsknappar via beslutKort');
   assert(lista.includes('#projekt/' + PID + '/arbetsrum'), 'länk till arbetsrum');
 
+  // ---- Mutation 2b: pausad/klar i Portfölj Just nu = Pausad./Klar., aldrig Fastnat (#1128 Exact) ----
+  const gamma = lage({ project_id: U(3), projekt: 'Gamma', lage: 'klar', nasta_steg: 'Levererat', vem: 'ingen', vantar_pa_dig: [] });
+  const delta = lage({ project_id: U(4), projekt: 'Delta', lage: 'pausad', nasta_steg: 'Vilande', vem: 'ingen', vantar_pa_dig: [] });
+  const block = lage({ project_id: U(5), projekt: 'Epsilon', lage: 'blockerad', nasta_steg: 'Stopp', varfor: 'Del 1 stoppades', vem: 'claude', vantar_pa_dig: [] });
+  s.ctx.lageDataRef = new Map([[U(3), gamma], [U(4), delta], [U(5), block]]);
+  const listaEtikett = s.ctx.pulsLista(s.ctx.lageDataRef, []);
+  assert(listaEtikett.includes('data-jn="klar"') && listaEtikett.includes('<b>Klar.</b>'), 'klar → Klar.: ' + listaEtikett.slice(0, 400));
+  assert(listaEtikett.includes('data-jn="pausad"') && listaEtikett.includes('<b>Pausad.</b>'), 'pausad → Pausad.: ' + listaEtikett.slice(0, 400));
+  assert(listaEtikett.includes('data-jn="fastnat"') && listaEtikett.includes('Fastnat'), 'blockerad → Fastnat: ' + listaEtikett.slice(0, 400));
+  assert(!/Gamma[\s\S]{0,200}Fastnat/i.test(listaEtikett), 'klar får inte bli Fastnat');
+  assert(!/Delta[\s\S]{0,200}Fastnat/i.test(listaEtikett), 'pausad får inte bli Fastnat');
+
   // ---- Mutation 3: tom pulsData → okänt, aldrig tom sträng ----
   s = setup({ puls: [] });
   s.ctx.lageDataRef = null;
