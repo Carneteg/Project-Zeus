@@ -63,6 +63,11 @@ function pulsLageRadHtml(lr){
  return '<p role="status" data-jn="fastnat"><b>Fastnat:</b> '+esc(orsak)
   +' · ligger hos '+esc(vem)+(sedan?' sedan '+esc(sedan):'')+'</p>';
 }
+// Beslutskällor som får Ja/Nej via beslutKort (samma som beslutskön).
+const PULS_BESLUT_KALLOR=new Set(['agarbeslut','ide','bestallning','eskalering','budget','leveranssteg','styrelse','godkannande']);
+function pulsBeslutFranKo(ko,projektId){
+ return (ko||[]).filter(r=>r&&(!projektId||r.project_id===projektId)&&PULS_BESLUT_KALLOR.has(r.kalla));
+}
 // Beslut i Just nu: äldsta först, knappar via beslutKort (samma svarsväg som beslutskön).
 function pulsBeslutHtml(koRader,pid){
  if(!koRader.length)return '';
@@ -85,8 +90,7 @@ function pulsLang(projektId,opts){
    h+='<p class="dampad" role="status" data-jn="okand">'+esc(lageOkandText(lr))+'</p>';
   }else if(dig.length){
    // Beslutsposter från kön (agarbeslut/ide/…) med knappar; övriga (ärende/nasta_steg) som länkad rad.
-   const koRader=(ko||[]).filter(r=>r&&r.project_id===projektId);
-   const beslutFranKo=koRader.filter(r=>r.kalla==='agarbeslut'||r.kalla==='ide'||r.kalla==='bestallning'||r.kalla==='eskalering'||r.kalla==='budget'||r.kalla==='leveranssteg'||r.kalla==='styrelse'||r.kalla==='godkannande');
+   const beslutFranKo=pulsBeslutFranKo(ko,projektId);
    if(beslutFranKo.length&&typeof beslutKort==='function'){
     h+=pulsBeslutHtml(beslutFranKo,projektId);
    }else{
@@ -109,9 +113,10 @@ function pulsLang(projektId,opts){
   +(s.detalj?' <span class="dampad">· '+esc(s.detalj)+'</span>':'')+(s.kostnad_sek!==null&&Number(s.kostnad_sek)>0?' <span class="dampad">· '+esc(kr(s.kostnad_sek))+'</span>':'')+'</li>').join('')+'</ul>';
  return h+'</section>';
 }
-// Överst i Portföljen: en rad per projekt, styrt av läget (#1110) när det finns.
-function pulsLista(lageKarta){
+// Överst i Portföljen: en rad per projekt, styrt av läget (#1110) när det finns. ko = beslutsko för knappar.
+function pulsLista(lageKarta,ko){
  const karta=lageKarta!==undefined?lageKarta:lageData;
+ const koRader=Array.isArray(ko)?ko:[];
  if(karta){
   const rader=[...karta.values()].filter(r=>lageKant(r));
   if(!rader.length)return '<section class="kort puls-kort" aria-label="Just nu"><h2>Just nu</h2><p class="dampad" role="status" data-jn="okand">okänt</p></section>';
@@ -119,16 +124,20 @@ function pulsLista(lageKarta){
    +rader.map(r=>{
     const dig=lageDig(r)||[];
     let rad;
-    if(dig.length)rad='<b>Väntar på dig:</b> '+esc(lageVantarText(dig[0]))+(dig.length>1?' · +'+(dig.length-1)+' till':'')
-     +' <a href="'+lageVantarHref(dig[0],r.project_id)+'">Öppna →</a>';
-    else if(r.lage==='zeus_arbetar')rad='<b>Zeus arbetar:</b> '+esc(r.nasta_steg||'Zeus arbetar');
+    if(dig.length){
+     const beslutFranKo=pulsBeslutFranKo(koRader,r.project_id);
+     if(beslutFranKo.length&&typeof beslutKort==='function')rad=pulsBeslutHtml(beslutFranKo,r.project_id);
+     else rad='<b>Väntar på dig:</b> '+esc(lageVantarText(dig[0]))+(dig.length>1?' · +'+(dig.length-1)+' till':'')
+      +' <a href="'+lageVantarHref(dig[0],r.project_id)+'">Öppna →</a>';
+    }else if(r.lage==='zeus_arbetar')rad='<b>Zeus arbetar:</b> '+esc(r.nasta_steg||'Zeus arbetar');
     else rad='<b>Fastnat:</b> '+esc(r.varfor||r.nasta_steg||'orsak okänd')+' · '+esc(LAGE_VEM[r.vem]||r.vem||'okänt');
     return '<li><a class="chip projekt" href="#projekt/'+esc(r.project_id)+'/arbetsrum">'+esc(String(r.projekt||'Projekt').split(':')[0])+'</a><div class="puls-rad" data-jn="portfolj">'+rad+'</div></li>';
    }).join('')+'</ul></section>';
  }
- if(!pulsData)return '<section class="kort puls-kort" aria-label="Just nu"><h2>Just nu</h2><p class="dampad" role="status">'+esc(pulsFel||'Okänt – pulsen är inte läst')+'</p></section>';
+ if(!pulsData)return '<section class="kort puls-kort" aria-label="Just nu"><h2>Just nu</h2><p class="dampad" role="status" data-jn="okand">'+esc(pulsFel||'Okänt – pulsen är inte läst')+'</p></section>';
  const rader=[...pulsData.values()];
- if(!rader.length)return '';
+ // Aldrig tomt: saknas rader → okänt (samma som när läget saknas).
+ if(!rader.length)return '<section class="kort puls-kort" aria-label="Just nu"><h2>Just nu</h2><p class="dampad" role="status" data-jn="okand">okänt</p></section>';
  return '<section class="kort puls-kort" aria-label="Just nu"><h2>Just nu</h2><ul class="puls-lista">'
   +rader.map(r=>'<li><a class="chip projekt" href="#projekt/'+esc(r.project_id)+'">'+esc(String(r.projekt).split(':')[0])+'</a><div class="puls-rad">'+pulsKort(r.project_id)+'</div></li>').join('')+'</ul></section>';
 }

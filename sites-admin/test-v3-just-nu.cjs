@@ -132,19 +132,33 @@ function setup({ lageRader = null, ko = [], puls = [] } = {}) {
   const bakat = s.ctx.pulsLang(PID);
   assert(bakat.includes('puls-rad') || bakat.includes('Står still'), 'utan opts: äldre pulsform');
 
-  // ---- Mutation 2: Portföljlista styrs av läget ----
+  // ---- Mutation 2: Portföljlista styrs av läget + beslutKort (#1110 Exact) ----
   s = setup({});
   const beta = lage({ project_id: U(2), projekt: 'Beta', lage: 'zeus_arbetar', nasta_steg: 'Ritar karta' });
   s.ctx.lageDataRef = new Map([[PID, lrVantar], [U(2), beta]]);
-  const lista = s.ctx.pulsLista(s.ctx.lageDataRef);
-  assert(lista.includes('Väntar på dig') && lista.includes('Zeus arbetar'), lista);
+  const lista = s.ctx.pulsLista(s.ctx.lageDataRef, ko);
+  assert(lista.includes('Zeus arbetar'), lista);
+  assert(lista.includes('data-jn="beslut"') || lista.includes('Godkänn plan v6'), 'Portfölj: beslut syns: ' + lista.slice(0, 500));
+  assert(lista.includes('data-svar="ja"') || lista.includes('class="ja"'), 'Portfölj: svarsknappar via beslutKort');
   assert(lista.includes('#projekt/' + PID + '/arbetsrum'), 'länk till arbetsrum');
+
+  // ---- Mutation 3: tom pulsData → okänt, aldrig tom sträng ----
+  s = setup({ puls: [] });
+  s.ctx.lageDataRef = null;
+  // Töm pulsData explicit (lasPuls sätter Map).
+  await s.ctx.lasPuls();
+  const tom = s.ctx.pulsLista(null);
+  assert(tom.length > 0 && /okänt|Okänt|okand/i.test(tom), 'aldrig tom Portfölj Just nu: ' + tom);
+  assert(!/inget att göra/i.test(tom));
 
   // ---- Mutationer som blir röda om #1110-ordningen tas bort ----
   const src = fs.readFileSync(path.join(__dirname, 'v3/src/js/59-puls.js'), 'utf8');
   assert(src.includes('data-jn="beslut"') || src.includes("data-jn=\"beslut\""), 'mutation: beslut-gren finns');
   assert(/pulsLageRadHtml|data-jn="fastnat"|data-jn='fastnat'/.test(src), 'mutation: fastnat-gren finns');
   assert(src.includes('lasProjektLage'), 'mutation: Just nu läser läget');
+  assert(src.includes('pulsBeslutFranKo') && src.includes('pulsLista(lageKarta,ko)'), 'mutation: Portfölj får ko');
+  const pf = fs.readFileSync(path.join(__dirname, 'v3/src/js/49-portfolj.js'), 'utf8');
+  assert(pf.includes('pulsLista(undefined,pfPulsKo)'), 'mutation: Portfölj skickar beslutsko');
 
   console.log('test-v3-just-nu: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

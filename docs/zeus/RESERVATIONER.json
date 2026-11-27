@@ -1995,13 +1995,13 @@
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
       "status": "pågår",
-      "skrivomrade": "sites-admin/v3/src/js/59-puls.js, sites-admin/v3/index.html (build), sites-admin/test-v3-just-nu.cjs (ny), sites-admin/test-v3-puls.cjs, .github/workflows/kontrakt.yml, docs/zeus/AGARBESLUT.md, docs/zeus/overlamning/cursor-just-nu-projektsidor-20261127.md, docs/LESSONS.md, docs/zeus/RESERVATIONER.json",
-      "klart": "Tre lägen i klientprov + två mutationer; build --check; Exact GODKÄNN.",
+      "skrivomrade": "sites-admin/v3/src/js/59-puls.js, sites-admin/v3/src/js/49-portfolj.js, sites-admin/v3/index.html (build), sites-admin/test-v3-just-nu.cjs (ny), sites-admin/test-v3-puls.cjs, sites-admin/test-v3-o9.cjs, .github/workflows/kontrakt.yml, docs/zeus/AGARBESLUT.md, docs/zeus/overlamning/cursor-just-nu-projektsidor-20261127.md, docs/LESSONS.md, docs/zeus/RESERVATIONER.json",
+      "klart": "Tre lägen i klientprov + Portfölj beslutKort + icke-tom fallback; build --check; Exact GODKÄNN.",
       "beroenden": "#1105 mergad. Migration 367 förbättrar läget men krävs inte.",
       "kraver_tobias": "Ja: PR:en ändrar .github/workflows/kontrakt.yml (C-listan).",
-      "lage": "Bygger Just nu (#1110) på cursor/projektsidor-just-nu-1110-4ba6.",
+      "lage": "Exact UNDERKÄNN på 432ba72f (Portfölj saknade beslutKort). Rättar Portfölj Just nu; PR #1128.",
       "gren": "cursor/projektsidor-just-nu-1110-4ba6",
-      "pr": null,
+      "pr": 1128,
       "arende": 1110
     }
   ]

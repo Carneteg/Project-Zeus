@@ -275,13 +275,22 @@ function pfVisa(html){
  // L-B: filterklick ritar om utan områdesflikar — återlägg skalet.
  if(typeof ofAterlaggOmrade==='function')void ofAterlaggOmrade('portfolj');
 }
+// #1110: beslutsko till Portföljens Just nu (svarsknappar via beslutKort i pulsLista).
+let pfPulsKo=[];
 async function vyPortfolj(){
  const nr=sekvNy('portfolj');
- const [d,,mottaget]=await Promise.all([lasPortfolj(),lasPuls(),lasMottaget().catch(()=>null)]);
+ const [d,,mottaget,ko]=await Promise.all([
+  lasPortfolj(),lasPuls(),lasMottaget().catch(()=>null),
+  lasBeslutsko().catch(()=>[]),
+ ]);
  if(!sekvAktuell('portfolj',nr))return;
  pfData=d;
+ pfPulsKo=Array.isArray(ko)?ko:[];
+ if(pfPulsKo.length&&typeof lasStannaIds==='function'){
+  try{await lasStannaIds(pfPulsKo);}catch{/* Ja-texter saknas → beslutKort visar vad den kan */}
+ }
  // Mottaget (Cockpit A): underlag och idéer som inte är projekt än, bredvid de registrerade projekten.
- pfVisa(ritaPortfolj(pfData,pulsLista())+mottagetHtml(mottaget));
+ pfVisa(ritaPortfolj(pfData,pulsLista(undefined,pfPulsKo))+mottagetHtml(mottaget));
  mcRaknaUpp($('vy'));
 }
 
@@ -335,7 +344,7 @@ async function vyByggkarta(){$('vy').innerHTML=ritaByggkarta(await lasByggkarta(
 
 document.addEventListener('click',e=>{
  const f=e.target?.closest?.('[data-pf-filter]');
- if(f){if(Object.hasOwn(PF_FILTER,f.dataset.pfFilter)&&pfData){pfFilter=f.dataset.pfFilter;pfVisa(ritaPortfolj(pfData,pulsLista()));}return;}
+ if(f){if(Object.hasOwn(PF_FILTER,f.dataset.pfFilter)&&pfData){pfFilter=f.dataset.pfFilter;pfVisa(ritaPortfolj(pfData,pulsLista(undefined,pfPulsKo)));}return;}
  // Länken i namnet navigerar själv; resten av raden öppnar samma projektcell.
  if(e.target?.closest?.('a[href]'))return;
  const rad=e.target?.closest?.('tr[data-pf-projekt]');
