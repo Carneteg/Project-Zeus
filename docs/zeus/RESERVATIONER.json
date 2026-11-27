@@ -1977,15 +1977,32 @@
       "byggare": "cursor",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "status": "pågår",
+      "status": "mergad",
       "skrivomrade": "sites-admin/v3/src/js/63-projektsidor.js (ny), sites-admin/v3/src/css/09-projekt-rail.css (ny), sites-admin/v3/src/js/10-rutter.js, sites-admin/v3/src/js/41c-vantar.js (vantarEfterLas-krok + phase), sites-admin/v3/src/layout.html, sites-admin/v3/PARITET.json, sites-admin/v3/index.html (build), sites-admin/test-v3-projektsidor.cjs (ny), sites-admin/test-v3-nav.cjs, tests/test_projekt_rail_overlap.py (ny), .github/workflows/kontrakt.yml, docs/zeus/overlamning/cursor-projektsidor-vansterkolumn-20261126.md, docs/LESSONS.md, docs/zeus/AGARBESLUT.md, docs/zeus/RESERVATIONER.json",
       "klart": "Smal ikonrad ~56 px (Tobias), #vy≥1600 på 1920, utfälld på projektnivå, överlappsprov 0 px, Exact GODKÄNN, cockpit_live orörd.",
       "beroenden": "#1046, #1068, #1106, #1087 mergade. Main fa63fe0b (#1107).",
       "kraver_tobias": "Ja: PR:en ändrar .github/workflows/kontrakt.yml. Tobias har sagt \"1105 du mergar\" — Claude mergar efter GODKÄNN på exakt head och grön CI.",
-      "lage": "PR #1105. Rematch main e36b85e2 (#1124). Exact binder till PR-head. Claude mergar (Tobias «1105 du mergar»). Cursor mergar inte.",
+      "lage": "Mergad #1105 (da5bda24).",
       "gren": "cursor/projektsidor-vansterkolumn-4ba6",
       "pr": 1105,
       "arende": 1091
+    },
+    {
+      "id": "cursor-just-nu-projektsidor-20261127",
+      "vad": "Kommandobryggan: Just nu på Arbetsrum/Styrning/Portfölj visar beslut med knappar, annars ägare ur zeus_projektens_lage, annars okänt (#1110). Inga nya skrivvägar; Zeus-vy orörd.",
+      "kedjesteg": "R4 (ägarbeslut synliga där ägaren tittar)",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "claude",
+      "status": "pågår",
+      "skrivomrade": "sites-admin/v3/src/js/59-puls.js, sites-admin/v3/index.html (build), sites-admin/test-v3-just-nu.cjs (ny), sites-admin/test-v3-puls.cjs, .github/workflows/kontrakt.yml, docs/zeus/AGARBESLUT.md, docs/zeus/overlamning/cursor-just-nu-projektsidor-20261127.md, docs/LESSONS.md, docs/zeus/RESERVATIONER.json",
+      "klart": "Tre lägen i klientprov + två mutationer; build --check; Exact GODKÄNN.",
+      "beroenden": "#1105 mergad. Migration 367 förbättrar läget men krävs inte.",
+      "kraver_tobias": "Ja: PR:en ändrar .github/workflows/kontrakt.yml (C-listan).",
+      "lage": "Bygger Just nu (#1110) på cursor/projektsidor-just-nu-1110-4ba6.",
+      "gren": "cursor/projektsidor-just-nu-1110-4ba6",
+      "pr": null,
+      "arende": 1110
     }
   ]
 }

@@ -100,6 +100,7 @@ jobs:
           node sites-admin/test-v3-karta.cjs
           node sites-admin/test-v3-fraga.cjs
           node sites-admin/test-v3-puls.cjs
+          node sites-admin/test-v3-just-nu.cjs
           node sites-admin/test-v3-styrning.cjs
           node sites-admin/test-v3-styrkontroller.cjs
           node sites-admin/test-v3-ideer.cjs

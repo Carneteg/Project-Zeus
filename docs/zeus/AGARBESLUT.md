@@ -1,5 +1,13 @@
 # Ägarbeslut
 
+## 2026-11-26: beslutet ska stå överst på varje projektsida (#1110)
+
+Uppdragsraden: `cursor-just-nu-projektsidor-20261127` i [RESERVATIONER.json](RESERVATIONER.json). Felrapport i Arbetsrummets ruta Just nu.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 20:45 CET | "det är otroligt svårt att hitta i kommandobryggan vad som skall göras och var man skall trycka. Beslut som behöver tas bör ju ligga här exempelvis" | Rutan Just nu på Arbetsrum, Styrning och Portföljen visar först väntande beslut med svarsknappar, annars vem som äger nästa steg ur `zeus_projektens_lage`, annars "okänt". Aldrig tomt och aldrig "inget att göra". | Merge av #1110 efter Exact GODKÄNN och grön CI (C-lista: `kontrakt.yml`). |
+
 ## 2026-11-27: beslutskorten ska skötas av Zeus, och merge av #1111
 
 Underlag: utredningen av ägarfrågorna 2026-11-27 (171 kort på 14 dygn, varav 73 "Skyddad merge", 35 "Utredning behöver ditt beslut", 18 "Projektet har inget nästa steg", 13 "Baslinjerapport saknas", 12 "ägarens avsikt"). Lösningen byggs som egna migrationer, var och en med eget drift-ja bundet till sha256.
