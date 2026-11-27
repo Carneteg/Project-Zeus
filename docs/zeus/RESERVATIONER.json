@@ -2008,6 +2008,19 @@
       "gren": "cursor/zeus-kvitto-1117-mergad-092a",
       "pr": 1129,
       "status": "pågår"
+    },
+    {
+      "id": "cursor-baslinje-till-bygge-20261127",
+      "vad": "Utredning #1131: varför Zeus inte tar projekt från baslinje till bygge; om modell/moln når GitHub. Bara rapport.",
+      "kedjesteg": "undantag (rött i drift / utredning)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "arende": 1131,
+      "status": "pågår",
+      "skrivomrade": "docs/zeus/overlamning/cursor-baslinje-till-bygge-20261127.md, docs/zeus/RESERVATIONER.json (egen rad)",
+      "gren": "cursor/baslinje-till-bygge-1131-e4c9",
+      "pr": null,
+      "lage": "PR öppnas. Rapport-only #1131. Exact binder till PR-head. Claude BK-A. Cursor mergar inte."
     }
   ]
 }
