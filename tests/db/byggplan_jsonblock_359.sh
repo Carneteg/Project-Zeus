@@ -1,5 +1,5 @@
 #!/bin/sh
-# 359: installera på samma källor som efter 363 och verifiera återställning.
+# 359: installera på driftbasen efter 367 och verifiera återställning.
 set -eu
 BASE=${1:-zeus_selftest}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) exit 2 ;; esac
@@ -33,7 +33,7 @@ fore=$(source_hashes)
 for pass in 1 2; do
   $Q -1 -d "$DB" -f "$REPO/supabase/migrations/359_byggplan_jsonblock.sql"
 done
-for entry in byggplan_jsonblock_353:9 byggplan_repo_327: kallrepo_import_330: kritisk_planering_363:17 \
+for entry in byggplan_jsonblock_353:9 byggplan_repo_327: kallrepo_import_330: kritisk_planering_363:17 stoppad_omplanering_367:8 \
   arbetsrum: beslutsloop: l_stadning_333: styrkontroller:; do
   [ "$entry" != ] || continue
   suite=${entry%:*}

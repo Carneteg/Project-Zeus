@@ -50,7 +50,7 @@ begin
       perform set_config('zeus.ide_fn', '', true);
 
       prompt := zeus_byggplan_planeringsmal(p);
-      if position('I finish_task.summary ska du lämna hela byggplanen som ett enda JSON-objekt' in coalesce(prompt, '')) = 0 then
+      if position('Svara med en kort motivering och sist ett enda JSON-block' in coalesce(prompt, '')) = 0 then
         raise exception 'prompten saknar byggplanens svarsformat';
       end if;
 

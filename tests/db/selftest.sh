@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 359:3"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1 359:3"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -369,6 +369,7 @@ m363=""
 m364=""
 m365=""
 m366=""
+m367=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -507,6 +508,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 265:s zeus_avsikt_tolka, zeus_avsikt_svar och zeus_avsikt_fraga, som 265:s och 332:s prov i kedjan muterar i sin
   # ursprungliga form; den prövas sist, på en egen driftlik bas i driftens ordning (tests/db/avsikt_tolka_366.sh).
   if [ "$(basename "$f")" = "366_avsikt_tolka_punkt.sql" ]; then m366="$f"; continue; fi
+  # 367 (en stoppad del planeras om) ersätter 356:s planhinder, 339:s svep, 313:s projektläge, 230:s puls och källvakterna i
+  # 343:s, 355:s och 308:s självtest; den prövas sist, på en egen driftlik bas i driftens ordning
+  # (tests/db/stoppad_omplanering_367.sh).
+  if [ "$(basename "$f")" = "367_stoppad_omplanering.sql" ]; then m367="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2555,6 +2560,15 @@ elif ! sh "$DIR/rokprov_inlamning_365.sh" "$DB"; then echo "prov 365 misslyckade
 # (tests/db/avsikt_tolka_366.sh).
 if hoppa 366; then :; elif [ -z "$m366" ]; then echo "366 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/avsikt_tolka_366.sh" "$DB"; then echo "prov 366 misslyckades" >&2; fail=1; fi
+# 367: en stoppad del planeras om (Tobias 2026-11-26: "återigen fastnar zeus", "Ersätt v5, Zeus planerar om (Rekommenderas)").
+# På en egen driftlik bas i driftens ordning: källorna före 367, driftens läge lagt före installationen (Polymorphic-läget:
+# godkänd plan, del 1 stoppad efter tre underkända, en utredning och ett avfärdat försök, 339:s öppna hinderärende, baslinjen
+# godkänd; andra projekt med egna stopp och frågor), stopp vid okänd källa, torrkörningens mönster, 367 två gånger med
+# självtestet 8/8 i direkt SQL och i ägarens session och inga nya röda, det driftlika provet (före 367 inget
+# planeringsuppdrag, efter exakt ett, andra svepet inget nytt, de andra projekten orörda, förslaget till ägaren och ägarens
+# ja), mutationer, nattpasset före och efter, återställningen och 367 igen (tests/db/stoppad_omplanering_367.sh).
+if hoppa 367; then :; elif [ -z "$m367" ]; then echo "367 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/stoppad_omplanering_367.sh" "$DB"; then echo "prov 367 misslyckades" >&2; fail=1; fi
 # 359: byggplanssvaret och 363:s kritiska planering på samma driftlika bas.
 if hoppa 359; then :; elif [ -z "$m359" ]; then echo "359 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/byggplan_jsonblock_359.sh" "$DB"; then echo "prov 359 misslyckades" >&2; fail=1; fi

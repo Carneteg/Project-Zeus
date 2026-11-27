@@ -89,7 +89,7 @@ def main():
             database='postgres')
         sql('create database zeus_selftest_legacy;', database='postgres')
         sql((ROOT / 'tests/db/supabase_stubs.sql').read_text())
-        deferred = (276, 279, 280, 281, 285, 287, 294, 295, 297, 299, 302, 303, 325, 326, 332, 333, 335, 336, 338, 339, 337, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 352, 353, 354, 355, 356, 357, 358, 363, 364, 365, 366)
+        deferred = (276, 279, 280, 281, 285, 287, 294, 295, 297, 299, 302, 303, 325, 326, 332, 333, 335, 336, 338, 339, 337, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 352, 353, 354, 355, 356, 357, 358, 363, 364, 365, 366, 367)
         later, pending, done = {}, [], set()
 
         def apply(path):
@@ -165,6 +165,11 @@ def main():
                 # 366 checks the md5 of 265's zeus_avsikt_tolka, zeus_avsikt_svar and zeus_avsikt_fraga and replaces them
                 # (how the owner's answer about intent is read). It does not touch the three legacy consumers measured
                 # here.
+                continue
+            if number == 367:
+                # 367 checks the md5 of the plan gate, the stop sweep, the project state, the pulse and three self-tests
+                # and runs its own self-test, which needs the full production chain. It replans a stopped build part
+                # and does not touch the three legacy consumers measured here.
                 continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:

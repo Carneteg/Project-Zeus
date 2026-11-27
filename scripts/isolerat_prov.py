@@ -114,6 +114,7 @@ SELFTEST_UPPSKJUTNA = (
     "364_arbetsfordelare.sql",
     "365_rokprov_inlamning_sha.sql",
     "366_avsikt_tolka_punkt.sql",
+    "367_stoppad_omplanering.sql",
 )
 KORS_EFTER = re.compile(r"^-- körs efter: ([0-9]{3})$")
 # selftest.sh: pg_cron finns inte i en vanlig Postgres; stubben i supabase_stubs.sql räcker.
@@ -642,9 +643,9 @@ def _nr(namn):
 def bas_ordning(repo, nr, mal_namn=None):
     """Migrationerna före nr, i den ordning selftest.sh och driften har dem. En fil med '-- körs efter: MMM' där
     MMM >= nr kördes efter målet i drift och ingår inte. Returnerar sökvägar relativt repo."""
-    # 359 reserverades före 363 men provas och installeras efter driftens 366.
+    # 359 reserverades före 363 men provas och installeras efter driftens 367.
     byggplan = "359_byggplan_jsonblock.sql"
-    efter_byggplansbasen = 367
+    efter_byggplansbasen = 368
     grans = efter_byggplansbasen if nr == 359 else nr
     katalog = os.path.join(repo, MIGRATIONER)
     filer = sorted(f for f in os.listdir(katalog) if re.match(r"^[0-9]{3}_.*\.sql$", f))

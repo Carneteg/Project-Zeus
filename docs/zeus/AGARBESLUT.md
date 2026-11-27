@@ -1,10 +1,33 @@
 # Ägarbeslut
 
+## 2026-11-27: beslutskorten ska skötas av Zeus, och merge av #1111
+
+Underlag: utredningen av ägarfrågorna 2026-11-27 (171 kort på 14 dygn, varav 73 "Skyddad merge", 35 "Utredning behöver ditt beslut", 18 "Projektet har inget nästa steg", 13 "Baslinjerapport saknas", 12 "ägarens avsikt"). Lösningen byggs som egna migrationer, var och en med eget drift-ja bundet till sha256.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 12:50 CET | Frågeformulär: "ja 367 7063046c (Rekommenderas)" och "1123 du mergar (Rekommenderas)" | Drift-ja för migration 367 (en stoppad del planeras om), bundet till SQL-filens sha256 7063046cc33d81739d67ccb51c64e6bd008795eb3b5e3519049b4a30a9443732, och merge-ja för PR #1123: Claude mergar vid GODKÄNN på exakt head och grön CI. Frågan angav kostnaden: högst 40 kr per projekt och dygn utan ägarens ja. Gäller bara 367 och #1123. | Inget |
+| 07:50 CET | Frågeformulär: "Ja, bygg före modellspåret (Rekommenderas)", "Ett ja per PR, gäller tills mergad (Rekommenderas)" och "Bara första planen och ändrad budget (Rekommenderas)" | (1) En samlad lösning för ägarfrågorna byggs före modellspåret: register över tillåtna frågor, spärrar i databasen, Zeus gör själv det som går att ångra, och ett dagligt mått. (2) Merge-frågor för särskilda listan: ett kort per PR, inte per commit; ett ja gäller PR:ens egen ändring tills den är mergad, och särskilda listan ligger kvar hos ägaren. (3) Ägaren godkänner projektets första byggplan och varje plan som höjer budgeten; övriga planversioner granskas av en modell från en annan familj och startar inom godkänd budget. Inget drift-ja. | Drift-ja per migration, bundet till sha256. |
+| 07:30 CET | "Zeus sköter steget till bygge." och "Detta är fjärde gången jag säger detta och det verkar inte ske eller att Zeus faktiskt klarar av detta och det måste analyseras djupare och hanteras mer sakligt så att det faktiskt löser sig." | Steget till Bygge höjs av Zeus utan ägarfråga; det ersätter valet 2026-11-25 att Zeus frågar (357). Ägaren begär en djupare analys av varför beslutskorten fortsätter; den gjordes samma morgon. Inget drift-ja. | Inget |
+| 07:15 CET | Om beslutskorten i Kommandobryggan: "Zeus skall hantera dessa", "Jag förstår inte vad de handlar om, det är kryptiskt skrivet", "Det skall finnas en baslinje att gå på", "Det står att det skall nå människor och därför frågar den men det står itne hur", "Denna har jag svarat på flera gånger och det bara återupprepas" och "vill ha ett godkännande men jag ser inte vad jag godkänner och hur road mappen ser ut" | Felrapport om fem kort: filskrivning från en molnagent, saknad baslinjerapport, steg upp till Bygge, ägarens avsikt för Mingle (ställd sex gånger) och byggplanen för Elpriskollen. Zeus ska sköta sådant själv, och kort som ändå når ägaren ska säga vad som godkänns och vad som händer sedan. | Inget |
+| 06:50 CET | "1111 du mergar" | Merge-ja för #1111 (länken Öppna idén; rör sites-admin och ett workflow). Claude mergade vid GODKÄNN på exakt head b0da851f och grön CI (main 5cb1d8d4). Gäller bara #1111. | Inget |
+
 ## 2026-11-26: stegplanen för modellspåret
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
 | 20:40 CET | "Ja, bygg 1–4 i den ordningen (Rekommenderas)" | Stegplanen för modellspåret: 1 flera uppdrag samtidigt i olika projekt, 2 ingen plats står still, 3 fördelning mellan modellfamiljer med tak per leverantör, 4 Jev, AI Studio, Vertex och OpenAI får riktiga uppdrag. Varje steg får egen migration med eget drift-ja. | Drift-ja per steg |
+
+## 2026-11-26: en stoppad del planeras om (migration 367)
+
+Regeln: planen [Zeus ända till ända, version 2](../plan/ZEUS-ANDA-TILL-ANDA-V2-2026-11-25.md), fas 2: en stoppad order planeras om och fryser inte resten av planen. Samma fråga ställs aldrig två gånger, och tekniska fel är ärenden, inte ägarfrågor. Uppdragsraden: `367-stoppad-del-omplanering-20261126` i [RESERVATIONER.json](RESERVATIONER.json).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 2026-11-27 05:40 CET | "367 behåll" | Svar på samordnarens fråga om 356:s omförsök i 367 ("behåll" eller "stryk"): omförsöken med en annan modellfamilj behålls också för omplaneringen. En stoppad order kan alltså kosta upp till 40 kr utan ägarens ja (10 kr för planeringsuppdraget och högst tre omförsök à 10 kr), inte 10. De 40 kronorna gäller med standardvärdet bygge.plan_omforsok_max = 3; inställningen tillåter upp till 5 omförsök, och då är taket 60 kr per stoppad order. Avvikelsen i raden 22:20 är därmed ägarens beslut. Inget drift-ja och inget merge-ja. | Drift-ja bundet till SQL-filens sha256, och merge-ja. |
+| 22:20 CET | Frågeformulär om räckvidden: "Alla stopp planeras om (Rekommenderas)". Frågan löd: som 367 är byggd gäller omplaneringen alla framtida stopp i alla projekt, Zeus tar fram en ny plan direkt i stället för att först fråga ja eller nej; ägaren godkänner fortfarande varje ny plan innan något byggs; varje omplanering kostar högst 10 kr. | 367 ersätter 339:s Ja/Nej-fråga om en stoppad del ("ska Zeus föreslå en ny plan?") med omplanering för alla stopp i alla projekt, också framtida. Ägaren godkänner varje ny plan innan något byggs; 367 startar inget bygge, och hans nej finns kvar som ett nej på planförslaget. Det som kan kosta utan hans ja är planeringsuppdraget: ett per stoppad order med budgeten 10 kr, och högst ett planeringsuppdrag per projekt och dygn. *Avvikelse som Tobias ska känna till när han ger drift-ja:* granskningen krävde att ett nekat planformat inte får bli en återvändsgränd, så 356:s omförsök med en annan modellfamilj gäller också omplaneringen (högst tre per stoppad order, à 10 kr, utanför dygnsspärren som i 356). I det fallet kan en stoppad order alltså kosta upp till 40 kr utan hans ja, inte 10. | Drift-ja med kännedom om avvikelsen, eller besked att omförsöken ska bort. |
+| 20:40 CET | Frågeformulär om Polymorphic: "Ersätt v5, Zeus planerar om (Rekommenderas)" | Ägaren vill att plan v5 ersätts och att Zeus planerar om. Samordnaren provade att markera v5 som ersatt i drift men stoppades av spärren i 185 ("byggplaner och byggorder ändras bara via Zeus funktioner") och kringgick den inte. Migration 367 ger Zeus vägen i stället: Zeus lägger självt ett planeringsuppdrag för en ny planversion när en del i en godkänd plan står stoppad och Zeus inte har något eget försök kvar. Förslaget (plan v6) går till ägaren som en vanlig fråga i beslutskön, och v5 ersätts först när han godkänner den. Svaret gäller Polymorphic; att regeln gäller alla stopp besvarades för sig 22:20 (raden ovan). Inget drift-ja är givet. | Merge-ja för PR:en med 367 (supabase/migrations/ står på C-listan) och ett drift-ja bundet till SQL-filens sha256. Därefter: godkänna eller avslå plan v6 när frågan kommer. |
+| 20:30 CET | "återigen fastnar zeus" | Ägarens rapport om Polymorphic, som har stått still sedan 7/11: plan v5 är godkänd, del 1 underkändes tre gånger, utreddes en gång och stoppades, och 339 öppnade 20/11 ett hinderärende hos claude, eftersom ett ja då inte gick att verkställa (baslinjen var inte godkänd). Sedan baslinjen godkändes har ingenting hänt: en godkänd plan spärrar ny planering, och 339 gör inget mer åt en del som redan har ett ärende. Pulsen visade "Står still" med orsaken "Nästa del har ingen byggorder än.". Ingen instruktion och inget ja: en felrapport. | Inget |
 
 ## 2026-11-26 kväll: merge- och publiceringsbeslut för Växeln och projektmallen
 
@@ -20,6 +43,13 @@ Uppdragsraden: `kommandobryggan-ide-oppna-lank-20261126` i [RESERVATIONER.json](
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
 | 20:25 CET | "denna går inte att fatta beslut kring då det inte händer något när man trycker öppna ideen" | Felrapport, ingen instruktion utöver att felet ska rättas. Ägaren stod på fliken Idéer och tryckte på "Öppna idén" i beslutskortet för idén "Lokal pantinsamling" i rutan "Behöver dig i Idéer"; länken gick till #ideer, där han redan stod, så ingenting hände. Rättningen: länken pekar på idén (#ideer/<ide_id>), väljer den och rullar till panelen "Ditt beslut". | Inget |
+## 2026-11-26: projekträlen som smal ikonrad (#1091 / #1105)
+
+Uppdragsraden: `cursor-projektsidor-vansterkolumn-20261126` i [RESERVATIONER.json](RESERVATIONER.json). Frågeformulär hos Claude efter B3 (rälen täckte Zeus-vyn).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 11:15 CET | "Smal ikonrad (Rekommenderas)" | Cursor bygger en smal rad på cirka 56 px med en ikon per projekt (och Zeus själv), bredvid Zeus-vyn på alla sidor, i flödet så att den täcker ingenting. Raden fälls ut till full bredd vid klick och fälls ihop igen; utfälld får den ligga över innehållet men ska fånga klicken själv (ingen `pointer-events:none` över dold yta) och stängas med Escape eller klick utanför. Layoutkontraktet (`tests.test_cockpit_live`, ≥1600 px på 1920) står orört. I projektområdet får kolumnen vara utfälld som i dag. Ikonerna har `aria-label` med projektnamnet; utfällningen har `aria-expanded`. Överlappsprov krävs: 0 px vid 1280/1440/1920 på cockpit, Väntar, Ekonomi och Inställningar. | Merge av #1105 efter Exact GODKÄNN och grön CI (Tobias: "1105 du mergar"). |
 
 ## 2026-11-26: 364 stoppad i torrkörningen, självtestet rättat
 

@@ -8,7 +8,7 @@ declare
   h text;
 begin
   for r in select * from (values
-    ('public.zeus_byggplan_planeringsmal(uuid)', 'c6cdb782b7b3cb1fb257071a4a6baeed', 'fb1648cd7a593e911ea7ec20514d72bc', true, 's', '{postgres=X/postgres,service_role=X/postgres}'),
+    ('public.zeus_byggplan_planeringsmal(uuid)', 'c6cdb782b7b3cb1fb257071a4a6baeed', 'c6cdb782b7b3cb1fb257071a4a6baeed', true, 's', '{postgres=X/postgres,service_role=X/postgres}'),
     ('public.zeus_byggplan_ur_uppdrag()', 'e0840888adf1aa66a3ba70c1cbfde64f', '979ad3232eb4c4d5c9be4727246171e7', true, 'v', '{postgres=X/postgres}'),
     ('public.zeus_byggplan_kalla_327(jsonb)', '293098611e9dcbee8b59138dc074cb4c', 'cc043304c45851da8d195e9bf4bb83f0', false, 's', '{postgres=X/postgres}'),
     ('public.zeus_selftest_byggplan_repo_327()', '460d0528e408f8035ca11a79e97c56d9', '81b893650be1ade157ec3dc598d2ab3d', false, 'v', '{postgres=X/postgres}'),
@@ -30,97 +30,6 @@ begin
     raise exception 'zeus_spärr: 353: okänd källa för zeus_byggplan_json_353(text)';
   end if;
 end $kalla353$;
-
-CREATE OR REPLACE FUNCTION public.zeus_byggplan_planeringsmal(p_projekt uuid)
- RETURNS text
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-declare
-  p board_projects;
-  pl zeus_byggplaner;
-  v_repo text;
-  v_uppfoljning boolean;
-  v_foregaende text;
-  v_orsak text;
-begin
-  select * into p from board_projects where id = p_projekt;
-  if p.id is null then
-    return null;
-  end if;
-  select * into pl from zeus_byggplaner where project_id = p_projekt order by version desc limit 1;
-  v_uppfoljning := coalesce(pl.status = 'klar', false);
-  -- 327: repot hämtas med samma villkor som bindningen (250). Kan det inte läsas står orsaken i v_orsak.
-  v_repo := zeus_projekt_kallrepo(p_projekt);
-  v_orsak := case when v_repo is null then coalesce(zeus_byggplan_repo_orsak(p_projekt), 'repo_saknas') end;
-  if v_uppfoljning then
-    select string_agg((d ->> 'nr') || '. ' || left(d ->> 'titel', 200) || ': '
-                      || coalesce(left(regexp_replace(o.utfall, '\s+', ' ', 'g'), 300), 'godkänd utan utfallstext')
-                      || coalesce(' (' || round(o.kostnad_sek, 2) || ' kr)', '')
-                      || coalesce(' PR #' || o.pr_nummer, ''), E'\n' order by (d ->> 'nr')::int)
-      into v_foregaende
-      from jsonb_array_elements(pl.delar) d
-      left join lateral (select x.utfall, x.kostnad_sek, x.pr_nummer from zeus_byggorder x
-                          where x.plan_id = pl.id and x.del_nr = (d ->> 'nr')::int and x.status = 'godkand'
-                          order by x.uppdaterad_at desc limit 1) o on true;
-  end if;
-  -- 363 (Tobias 2026-11-25): planeringen är kritisk och skrivs i klassen skriva; markeringarna står direkt efter
-  -- huvudet, så att varje läsare av huvudet (prefix och regex) är oförändrad.
-  return left('[TEXTLÄGE] [BYGGPLAN ' || p.id || '] [KLASS:skriva] [KRITISK] '
-      || case when v_uppfoljning
-              then 'Föreslå nästa byggplan för projektet "' || p.name || '". Det är en uppföljande plan: plan v'
-                   || pl.version || ' är klar, alla ' || jsonb_array_length(pl.delar) || ' delar är godkända.'
-              else 'Föreslå en byggplan för projektet "' || p.name || '".' end
-      || coalesce(E'\n\nTes: ' || left(p.thesis, 600), '')
-      || coalesce(E'\nMål: ' || left(p.goal_metric, 300), '')
-      || coalesce(E'\nStoppvillkor: ' || left(p.stop_criteria, 300), '')
-      || coalesce(E'\nFas: ' || p.phase, '')
-      || case when v_uppfoljning then
-           E'\n\nFöregående plan v' || pl.version || ' (klar ' || coalesce(to_char(pl.klar_at at time zone 'Europe/Stockholm', 'YYYY-MM-DD'), '') || '): '
-           || left(pl.motivering, 600)
-           || coalesce(E'\nUtfall per del:\n' || v_foregaende, '')
-         else '' end
-      || case when v_repo is not null then
-           E'\n\nUnderlag: läs projektets underlag i repot ' || v_repo || ' innan du föreslår delarna: '
-           || 'docs/*/UNDERLAG.md (för Polymorphic docs/poly/UNDERLAG.md) om filen finns, och README.md. '
-           || 'Planen ska bygga vidare på det som redan finns i repot.'
-         else  -- 327: repot kan inte läsas; ingen läsning begärs, och planen ska säga det uttryckligen
-           E'\n\nRepot kan inte läsas i det här uppdraget (repo_orsak ' || v_orsak || ': '
-           || case v_orsak
-                when 'zeus_egen_cell' then 'Zeus egen kod läses inte av planeringens läsare'
-                when 'repo_saknas' then 'projektet har inget registrerat repo'
-                when 'repo_ej_klart' then 'repot är inte färdigt provisionerat'
-                when 'organisation_utesluten' then 'repot ligger i en organisation som planeringens läsare inte når'
-                else 'repot stämmer inte med projektets organisation och namn' end
-           || '). Försök inte läsa repot: repo_lista och repo_las är inte bundna, och fetch_url når inte ett privat repo. '
-           || 'Gissa inga sökvägar. Skriv i JSON-blocket, före "delar": "repo_last": false, "repo_orsak": "' || v_orsak || '". '
-           || 'Ge varje del som bygger på befintlig kod "kraver_kod": true och lista det du antar i "antaganden"; '
-           || 'en del som bara skapar nya filer får "kraver_kod": false och anger dem i "nya".'
-         end
-      || coalesce(E'\n\nKrav (senaste versionen):\n' || (
-           select string_agg('- ' || left(k.bar_text, 400), E'\n')
-             from zeus_projekt_krav_innehall k
-            where k.project_id = p.id
-              and k.version = (select max(version) from zeus_projekt_krav_innehall where project_id = p.id)), '')
-      || E'\n\nByggbudget kvar: ' || round(zeus_byggplan_kvar(p.id), 2) || ' kr. Summan av delarna får inte vara högre.'
-      || coalesce(E'\n\nÄgarens kommentar till förra förslaget: ' || (
-           select left(b.kommentar, 600) from zeus_agarbeslut b join zeus_byggplaner x on x.id = b.byggplan_id
-            where x.project_id = p.id and b.kommentar is not null order by b.besvarad_at desc nulls last limit 1), '')
-      || coalesce(E'\n\nLärdomar från tidigare byggordrar (alla projekt):\n' || zeus_bygg_lardomar(null, 5), '')
-      || case when v_uppfoljning
-              then E'\n\nRegler: 1–20 delar i ordning. Skelettet finns redan: bygg vidare på det som är klart och'
-                   || ' upprepa inte delar som redan är godkända. Varje del har titel, mål, 1–10 prov för när den är'
-                   || ' klar, 1–20 tillåtna'
-              else E'\n\nRegler: 1–20 delar i ordning. Del 1 är alltid ett skelett: minsta sida från början till slut med'
-                   || ' CI och förhandsvisning. Varje del har titel, mål, 1–10 prov för när den är klar, 1–20 tillåtna' end
-      || ' sökvägar (relativa, utan .. och utan .github), en uppskattad kostnad i kronor och klassen koda-liten'
-      || ' eller koda-stor. Ingenting publiceras.'
-      || E'\n\nSvara med en kort motivering och sist ett enda JSON-block mellan ```json och ```:\n'
-      || '{"motivering": "...", "delar": [{"nr": 1, "titel": "...", "mal": "...", "klart_nar": ["..."],'
-      || ' "sokvagar": ["..."], "uppskattad_sek": 50, "klass": "koda-liten"}]}', 8000);  -- 229: 50 kr
-end $function$
-;
 
 CREATE OR REPLACE FUNCTION public.zeus_byggplan_ur_uppdrag()
  RETURNS trigger

@@ -59,9 +59,9 @@ begin
   if not exists (
     select 1 from agent_tasks where id = t
       and goal like '[TEXTLÄGE] [BYGGPLAN ' || f.projekt || '] [KLASS:skriva] [KRITISK] %'
-      and goal like '%finish_task.summary%'
+      and goal like '%sist ett enda JSON-block%'
   ) then
-    raise exception '359: målet saknar 363:s kritiska markeringar eller formatet för finish_task.summary';
+    raise exception '359: målet saknar 363:s kritiska markeringar eller svarsformatet från 363';
   end if;
   perform set_config('zeus.uppdrag_fn', '1', true);
   update agent_tasks set status = 'completed', completed_at = now(),
