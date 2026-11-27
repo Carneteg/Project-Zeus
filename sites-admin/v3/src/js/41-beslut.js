@@ -107,8 +107,12 @@ function beslutKort(r){
   h+=levBeslutKropp(r)+(r.beskrivning&&beslutSammanfattning(r.beskrivning).kortad?'<div class="rad"><button type="button" class="detalj-knapp" data-beslut-detalj>Detaljer →</button></div>':'');
  }else{
   const cellStyr=r.kalla==='leveranssteg'&&UUID_RE.test(r.project_id||'');
-  const plats=cellStyr?'#projekt/'+r.project_id+'/styrning':GAMMAL_PLATS[r.kalla];
-  h+='<div class="rad"><a href="'+esc(plats)+'">'+(cellStyr?'Öppna projektets styrning':plats.startsWith('/')?'Svara i nuvarande sida':'Öppna idén')+' →</a>'+'<button type="button" class="detalj-knapp" data-beslut-detalj>Detaljer →</button>'+'</div>';
+  // En idé i kön har idéns id som radens id (zeus_beslutsko, 192: select 'ide', i.ide_id). Länken pekar på just den
+  // idén, och data-ide-oppna låter Idéer-sidan öppna den utan sidbyte: där ändras inte adressen av en ren #ideer,
+  // så klicket gjorde ingenting (Tobias 2026-11-26).
+  const ideId=r.kalla==='ide'&&UUID_RE.test(r.id||'')?String(r.id).toLowerCase():'';
+  const plats=cellStyr?'#projekt/'+r.project_id+'/styrning':ideId?'#ideer/'+ideId:GAMMAL_PLATS[r.kalla];
+  h+='<div class="rad"><a href="'+esc(plats)+'"'+(ideId?' data-ide-oppna="'+esc(ideId)+'"':'')+'>'+(cellStyr?'Öppna projektets styrning':plats.startsWith('/')?'Svara i nuvarande sida':'Öppna idén')+' →</a>'+'<button type="button" class="detalj-knapp" data-beslut-detalj>Detaljer →</button>'+'</div>';
  }
  return h+'</div></article>';
 }

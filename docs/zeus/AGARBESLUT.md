@@ -21,6 +21,14 @@ namngivna PR:ernas C-listade ändringar. Drift hanteras separat.
 | 21:25 CET | "publicera växeln när 1084 är inne" | Publiceringsja för Växeln från main, villkorat av att #1084 är mergad. Claude publicerar och kontrollerar att de publicerade filerna är lika med main. Inget merge-ja för #1084, som står på särskilda listan. | Merga #1084 eller säg "1084 du mergar" |
 | 21:20 CET | "1076 du mergar" och "1077 du mergar efter 1076" | Merge-ja för #1076 (Växeln, särskilda listan) och därefter #1077: Claude mergar vid GODKÄNN på exakt head och grön CI, i den ordningen. Gäller bara de två PR:erna. | Inget |
 
+## 2026-11-26: länken Öppna idén gör inget
+
+Uppdragsraden: `kommandobryggan-ide-oppna-lank-20261126` i [RESERVATIONER.json](RESERVATIONER.json).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 20:25 CET | "denna går inte att fatta beslut kring då det inte händer något när man trycker öppna ideen" | Felrapport, ingen instruktion utöver att felet ska rättas. Ägaren stod på fliken Idéer och tryckte på "Öppna idén" i beslutskortet för idén "Lokal pantinsamling" i rutan "Behöver dig i Idéer"; länken gick till #ideer, där han redan stod, så ingenting hände. Rättningen: länken pekar på idén (#ideer/<ide_id>), väljer den och rullar till panelen "Ditt beslut". | Inget |
+
 ## 2026-11-26: 364 stoppad i torrkörningen, självtestet rättat
 
 Drift-ja för den rättade filen gavs 14:15 CET, efter rättningen och granskningen (översta raden). Raden 13:45 återger ägarens rapport av torrkörningen och vad rättningen gör. Uppdragsraden: `364-sjalvtest-drift-20261126` i [RESERVATIONER.json](RESERVATIONER.json).
