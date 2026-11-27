@@ -1118,6 +1118,36 @@
    "niva": "zeus",
    "skiva": 9,
    "status": "byggd"
+  },
+  {
+   "id": "global.projekt-rail",
+   "funktion": "Vänsterkolumn med Zeus själv och aktiva projekt (färgrand, steg, antal beslut) plus knappen Alla projekt; dagens Zeus-vy oförändrad (#1091)",
+   "idag": null,
+   "ny": "#cockpit",
+   "niva": "global",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Tobias 2026-11-25: lägg till som vänsterkolumn, ändra inte Zeus-bilden. Kolumnen syns på alla vyer."
+  },
+  {
+   "id": "projekt.projektsida",
+   "funktion": "Projektsida per projekt: färgrand, mandat/budget, kedjan Idé→Besök, beslutkort under steg (samma 41-beslut.js), sidopanel Behöver dig / Zeus gör nu / Senast hänt",
+   "idag": null,
+   "ny": "#projektsida",
+   "niva": "projekt",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Tobias 2026-11-25 (#1091): en sida per projekt bredvid Zeus-vyn."
+  },
+  {
+   "id": "projekt.alla-projekt",
+   "funktion": "Alla projekt: en ruta per aktivt projekt med stegstapel (6 delar) och antal beslut",
+   "idag": null,
+   "ny": "#alla-projekt",
+   "niva": "projekt",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Tobias 2026-11-25 (#1091)."
   }
  ]
 }
