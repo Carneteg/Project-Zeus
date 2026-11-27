@@ -11,3 +11,5 @@
 
 - Lokal synk mot main `23856ea2`: behåller kvittona för 363–366 och 351 som ej i drift. Produktionstest, kontrakt och reservationsprov gav 185 godkända och ett överhoppat. I lokal PostgreSQL 16 med driftlik bas gick installationen, självtestet 1/1 och återställningen.
 - #1104 är inmergad på main `bdad74fe`. Synken tog in detta main innan push av #1035.
+
+- 2026-11-27: Synkad med main `e36b85e2`. Båda ägarbesluten behölls. Produktionsadress, provisionering, svarsstorlekar, kontrakt och reservationer: 216 godkända, ett överhoppat.
