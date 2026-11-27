@@ -2004,9 +2004,20 @@
       "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
       "byggare": "cursor",
       "granskare": "fristående Cursor-underagent",
-      "lage": "PR #1129. Anmält: docs/zeus/RESERVATIONER.json + v3-ombyggnad. Väntar Exact GODKÄNN + grön CI. Cursor mergar inte.",
+      "lage": "Mergad #1129 (02cc7c07). #1117 bokförd Mergad på main.",
       "gren": "cursor/zeus-kvitto-1117-mergad-092a",
       "pr": 1129,
+      "status": "mergad"
+    },
+    {
+      "id": "cursor-kvitto-1129-mergad-20261127",
+      "vad": "Bokför Mergad #1129 i RESERVATIONER efter Claude merge.",
+      "kedjesteg": "undantag (kö-sync / dokumentation efter merge)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "lage": "PR öppnas. Anmält: docs/zeus/RESERVATIONER.json (+ v3-ombyggnad).",
+      "gren": "cursor/zeus-kvitto-1129-mergad-092a",
+      "pr": null,
       "status": "pågår"
     }
   ]
