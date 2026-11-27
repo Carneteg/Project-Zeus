@@ -365,8 +365,11 @@ class Vaxel:
                 'idempotency_key': f'{self.task_id}:{self.klass}:{self.calls}:{os.environ.get("GITHUB_RUN_ID", "0")}',
                 'request': request}
 
-    def create(self, **request):
-        data = json.dumps(self.body(request)).encode('utf-8')
+    def create(self, *, las_familjer=None, **request):
+        body = self.body(request)
+        if las_familjer is not None:
+            body['las_familjer'] = las_familjer
+        data = json.dumps(body).encode('utf-8')
         req = urllib.request.Request(self.url, data=data, method='POST', headers={
             'Authorization': f'Bearer {self._key}', 'apikey': self._key, 'Content-Type': 'application/json'})
         try:
