@@ -2023,6 +2023,23 @@
       "lage": "PR #1132. Rapport-only #1131. Exact binder till PR-head. Claude BK-A. Cursor mergar inte."
     },
     {
+      "id": "claude-elpris-url-registrering-20261127",
+      "vad": "Ärende #1134 (Codex-delen punkt 2, flyttad till Claude av ägaren): efter en lyckad merge till main i ett projektrepo i zeus-projekt (först Elpriskollen) registrerar molnets projektbygge (cloud/projektpr.py) den publicerade adressen https://zeus-<slug>.vercel.app med den befintliga zeus_projekt_publicerad (081), när Vercels commit-status på merge-commiten är success, eller, om Vercel inte ger någon status under väntetiden, när adressen svarar 200. Har projektet redan en adress (zeus_projektbyggen.url, läst med molnets befintliga service_role-select) registreras ingenting, eftersom zeus_projekt_publicerad skriver över url ovillkorligt. Utfallet anger bevis vercel_success eller det svagare adress_svarar. Förhandsvisningen är aldrig ett krav, och ett uteblivet eller nekat svar stoppar inte kedjan. Ingen migration; status klar kräver en ny databasfunktion, som bara beskrivs i rapporten.",
+      "kedjesteg": "K4 (leverans: publicerad adress efter merge)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "reserv": "codex",
+      "arende": 1134,
+      "status": "pågår",
+      "skrivomrade": "cloud/projektpr.py, cloud/test_projektpr.py, docs/zeus/RESERVATIONER.json (egen rad) och den byggda sites-admin/v3/index.html (node sites-admin/build.mjs: sidan bär uppdragslistan ur den här filen). cloud/** är Codex område; ägaren flyttade uppdraget till Claude.",
+      "klart": "cloud-sviten (python3 -m unittest discover -s cloud) och tests (discover -s tests) gröna utom kända miljöfel; zeus_projekt_publicerad anropas i provet efter lyckad merge och klar deploy, men inte när deployen pågår eller misslyckas, och förhandsvisningen påverkar inte.",
+      "beroenden": "081 (zeus_projekt_publicerad) i drift; Elpriskollens mandat måste innehålla publicera, annars nekar funktionen och det står i uppdragets text.",
+      "kraver_tobias": "Ja för merge: cloud/ har CODEOWNERS (Tobias). Ingen migration och inget drift-ja.",
+      "lage": "Byggd lokalt på grenen från main 48a07742 (653dc170), rättad efter fristående granskning (GODKÄNN EFTER RÄTTNING: M1 Avbruten propagerar, M2 befintlig adress skrivs inte över, M3 bevis i utfallet, L2 slug prövas, L3 omdirigering godtas inte). Inte pushad och ingen PR.",
+      "gren": "claude/elpris-url-registrering",
+      "pr": null
+    },
+    {
       "id": "cursor-projektmall-ci-preview-20261127",
       "vad": "#1134 Cursor-skiva: mallens CI och npm test gröna (Elpriskollen som prov); dokumentera obligatoriska mergekontroller; ingen kontroll eller kriterium i mallen får kräva Vercel Preview.",
       "kedjesteg": "K4 (projektmallen; Elpriskollen till publicerad sida)",
@@ -2037,7 +2054,7 @@
       "kraver_tobias": "Nej för merge (BK-A projektmall). Cursor mergar inte.",
       "gren": "cursor/projektmall-ci-preview-709f",
       "pr": 1136,
-      "lage": "PR #1136. Tip-frys: Exact GODKÄNN + grön CI → klar-för-merge; Claude mergar. Cursor mergar inte."
+      "lage": "PR #1136. Rematch origin/main 8a098286 (#1135/#1137). Väntar Exact på ny tip + grön CI; Claude mergar. Cursor mergar inte."
     }
   ]
 }
