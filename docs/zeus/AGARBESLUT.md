@@ -12,9 +12,17 @@ Regeln: planen [Zeus ända till ända, version 2](../plan/ZEUS-ANDA-TILL-ANDA-V2
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
+| 2026-11-27 05:40 CET | "367 behåll" | Svar på samordnarens fråga om 356:s omförsök i 367 ("behåll" eller "stryk"): omförsöken med en annan modellfamilj behålls också för omplaneringen. En stoppad order kan alltså kosta upp till 40 kr utan ägarens ja (10 kr för planeringsuppdraget och högst tre omförsök à 10 kr), inte 10. Avvikelsen i raden 22:20 är därmed ägarens beslut. Inget drift-ja och inget merge-ja. | Drift-ja bundet till SQL-filens sha256, och merge-ja. |
 | 22:20 CET | Frågeformulär om räckvidden: "Alla stopp planeras om (Rekommenderas)". Frågan löd: som 367 är byggd gäller omplaneringen alla framtida stopp i alla projekt, Zeus tar fram en ny plan direkt i stället för att först fråga ja eller nej; ägaren godkänner fortfarande varje ny plan innan något byggs; varje omplanering kostar högst 10 kr. | 367 ersätter 339:s Ja/Nej-fråga om en stoppad del ("ska Zeus föreslå en ny plan?") med omplanering för alla stopp i alla projekt, också framtida. Ägaren godkänner varje ny plan innan något byggs; 367 startar inget bygge, och hans nej finns kvar som ett nej på planförslaget. Det som kan kosta utan hans ja är planeringsuppdraget: ett per stoppad order med budgeten 10 kr, och högst ett planeringsuppdrag per projekt och dygn. *Avvikelse som Tobias ska känna till när han ger drift-ja:* granskningen krävde att ett nekat planformat inte får bli en återvändsgränd, så 356:s omförsök med en annan modellfamilj gäller också omplaneringen (högst tre per stoppad order, à 10 kr, utanför dygnsspärren som i 356). I det fallet kan en stoppad order alltså kosta upp till 40 kr utan hans ja, inte 10. | Drift-ja med kännedom om avvikelsen, eller besked att omförsöken ska bort. |
 | 20:40 CET | Frågeformulär om Polymorphic: "Ersätt v5, Zeus planerar om (Rekommenderas)" | Ägaren vill att plan v5 ersätts och att Zeus planerar om. Samordnaren provade att markera v5 som ersatt i drift men stoppades av spärren i 185 ("byggplaner och byggorder ändras bara via Zeus funktioner") och kringgick den inte. Migration 367 ger Zeus vägen i stället: Zeus lägger självt ett planeringsuppdrag för en ny planversion när en del i en godkänd plan står stoppad och Zeus inte har något eget försök kvar. Förslaget (plan v6) går till ägaren som en vanlig fråga i beslutskön, och v5 ersätts först när han godkänner den. Svaret gäller Polymorphic; att regeln gäller alla stopp besvarades för sig 22:20 (raden ovan). Inget drift-ja är givet. | Merge-ja för PR:en med 367 (supabase/migrations/ står på C-listan) och ett drift-ja bundet till SQL-filens sha256. Därefter: godkänna eller avslå plan v6 när frågan kommer. |
 | 20:30 CET | "återigen fastnar zeus" | Ägarens rapport om Polymorphic, som har stått still sedan 7/11: plan v5 är godkänd, del 1 underkändes tre gånger, utreddes en gång och stoppades, och 339 öppnade 20/11 ett hinderärende hos claude, eftersom ett ja då inte gick att verkställa (baslinjen var inte godkänd). Sedan baslinjen godkändes har ingenting hänt: en godkänd plan spärrar ny planering, och 339 gör inget mer åt en del som redan har ett ärende. Pulsen visade "Står still" med orsaken "Nästa del har ingen byggorder än.". Ingen instruktion och inget ja: en felrapport. | Inget |
+
+## 2026-11-26 kväll: merge- och publiceringsbeslut för Växeln och projektmallen
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 21:25 CET | "publicera växeln när 1084 är inne" | Publiceringsja för Växeln från main, villkorat av att #1084 är mergad. Claude publicerar och kontrollerar att de publicerade filerna är lika med main. Inget merge-ja för #1084, som står på särskilda listan. | Merga #1084 eller säg "1084 du mergar" |
+| 21:20 CET | "1076 du mergar" och "1077 du mergar efter 1076" | Merge-ja för #1076 (Växeln, särskilda listan) och därefter #1077: Claude mergar vid GODKÄNN på exakt head och grön CI, i den ordningen. Gäller bara de två PR:erna. | Inget |
 
 ## 2026-11-26: 364 stoppad i torrkörningen, självtestet rättat
 
@@ -57,6 +65,17 @@ Regeln: R4 i [planen Zeus ända till ända, version 2](../plan/ZEUS-ANDA-TILL-AN
 | 06:15 CET | "Ja, stäng de gamla ärendena" | Claude stängde tio gamla ärenden med ansvarig ägaren i drift (nio från stoppvakten 13–23/11, ett om en molnkörning utan kvitto) med angiven orsak, och gjorde frågan om den redan mergade #1100 inaktuell. | Inget |
 | 06:15 CET | "Du kan ta ombyggnaden själv" | Claude bygger om fliken i stället för Cursor (uppdraget låg i ärende #1097). | Inget |
 
+## 2026-11-26: tak för 363
+
+Svar på tre numrerade frågor om taken i migration 363 (kritisk planering). Inget drift-ja: det ges för sig, bundet till filernas sha256.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 20:00 CET | Frågeformulär om drift-ja och merge för 363: "ja 363 c41e320e (Rekommenderas)" och "363 du mergar (Rekommenderas)" | Drift-ja för migration 363, bundet till SQL-filens sha256 c41e320e5db0fd877f72b1a5bf3d92c8eedca1da2f9f60d9e413d475e0d3966d (återställning d7955694…), efter GODKÄNN från fristående Opus-granskning på 2d4c384a. Frågan angav att byggplaner, omplanering och utredningar efter drift går först till Opus inom taket per dygn, och att nästa modell väljs över taket. Merge-ja: Claude mergar PR:en för 363 vid GODKÄNN på exakt head och grön CI och startar sedan driften. Gäller bara den PR:en. | Inget |
+| 07:15 | "1. Ja höj till 25kr" | Fråga 1: ska utredningar kunna få Opus? Rekommendationen var att höja `kritisk.kr_per_dygn` från 15 till 25 kr. Standardvärdet blir 25 kr (inställningens intervall 0–100 står kvar). Med 25 kr och `utredning.tak_sek` 20 kr kan en utredning få Opus, eftersom hela utredningens tak ryms; taket gäller planering, omplanering och utredningar tillsammans. | Drift-ja för 363 bundet till sha256. |
+| 07:15 | "2. Godtaget" | Fråga 2: Opus kan väljas för vanligt skrivarbete när högst en billigare modell har färskt kvitto, cirka 5,70 kr per anrop, utan eget tak utöver månadstaket. Rekommendationen var att godta det med daglig avläsning första veckan. Ingen kodändring; Opus-kostnaden i skriva per dygn (kritisk och inte kritisk) läses av dagligen första veckan efter driften med SELECT:en i 363:s driftordning (STATUS.json). | – |
+| 07:15 | "3. Vi höjer till 2kr så att det inte är ett problem" | Fråga 3: 335:s tak för kontrollprov, 1,00 kr per arbetsyta och rullande dygn, räcker inte till både Opus (0,792 kr) och Sonnet (0,396 kr) samma dygn. Rekommendationen var 1,20 kr; Tobias valde 2,00 kr. 363 höjer taket till 2,00 kr i urvalet, dygnets summa och ägarens hindertext (som 353 gjorde 0,05 → 1,00). Bara vägar i klassen skriva provas; fable och astra (1,98 kr) står bara i topp och provas inte. | – |
+
 ## 2026-11-26: mandatet och plan v2 mergade
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
@@ -65,6 +84,12 @@ Regeln: R4 i [planen Zeus ända till ända, version 2](../plan/ZEUS-ANDA-TILL-AN
 | 06:50 CET | Frågeformulär om ny kontrollsumma för 364: "ja 364 048e04d5 (Rekommenderas)" | Drift-ja för migration 364, bundet till SQL-filens sha256 048e04d5ab26548c3dc14c9a6a2a58f41d8cf61a9ed26c9a289f222a7e41e91a. 364 driftsätts före 363. Ersätter ja:t för db1232bb, som gällde filen innan kommentaren "körs efter 363" togs bort. | Inget |
 | 06:30 CET | "ja 364" och "1103 du mergar"; i frågeformuläret: "ja 364 db1232bb (Rekommenderas)" | Merge-ja för #1103: Claude mergar vid GODKÄNN på exakt head och grön CI. Drift-ja:t för db1232bb ersattes 06:50, se raden ovan. | Inget |
 | 06:25 CET | "Svarat ja på elpriskollen" | Tobias har svarat Ja på frågan "Projektet har inget nästa steg: Elpriskollen" i Beslutskön. Zeus lägger ett planeringsuppdrag som föreslår nästa del. | Inget |
+
+## 2026-11-25: starkaste modellen planerar (migration 363)
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 19:45 | "ja enig, kör på detta men glöm inte det andra du skall göra" | Ja till förslagets punkt 1 "starkaste modellen planerar" (planering och beslut går alltid till den starkaste modellen, Opus eller Fable; de billiga modellerna gör bara utförandet), punkt 2 "arbetsfördelare", punkt 4 "mått på självständighet" och punkt 5 "framförhållning". Bygg-ja för punkt 1 som migration 363: byggplanens, omplaneringens och utredningarnas mål märks `[KRITISK]`, arbetaren skickar `kritisk: true` till Växeln inom dygnstaket `kritisk.kr_per_dygn` (standard 15 kr), Opus får en rad i `skriva` så att den kan få ett skriva-kvitto, och utredningarnas val föredrar Opus inom taken. "Det andra" är punkterna 2, 4 och 5, som byggs separat. Inget drift-ja: det ges senare, bundet till filernas sha256. | Drift-ja för 363 bundet till sha256, och merge av PR:en (C-listan: modellroutning). |
 
 ## 2026-11-25: arbetsfördelaren och självständighetsmåttet (migration 364)
 
@@ -92,6 +117,30 @@ Planen: [Zeus ända till ända, version 2](../plan/ZEUS-ANDA-TILL-ANDA-V2-2026-1
 |---|---|---|---|
 | 18:05 CET | "ja 358, du mergar samt för 1066" | Merge-ja: Claude mergar #1093 (358) och #1066 efter fristående GODKÄNN på exakt head och grön CI. Drift-ja lästes snävt (utan sha256) och bekräftades i frågeformuläret nedan. | – |
 | 18:10 CET | "ja 358 7712d656 (Rekommenderas)" (valt alternativ i Claudes frågeformulär, som nämnde villkoret B1: efter-md5 för vyn i PG17 är inte verifierad, och en avvikelse stoppar torrkörningen utan ändring) | Drift-ja för 358 bundet till SQL 7712d656… och återställningen 75d99ee5… i `supabase/migrations/DRIFT_JA.json`. Ändras filerna krävs nytt ja. | – |
+
+## 2026-11-25: drift-ja 351/354/356/359/360, RLS-väntelista, #891, CODEOWNERS
+
+**Källa:** Tobias, ett meddelande i Cursor Cloud Agent-chatten för Project Zeus (`bc-9914cd8c-d69c-44f4-80da-2f335ed2ac0d`, titel "Zeus backlogg, pr, roadmap"), svar på backlogg-listan samma pass. Datum 2026-11-25. Klockslag saknas på själva meddelandet; det ligger efter verktygsanropet som slutade 19:08:50 CET och före nästa som började 19:11:48 CET. Orden står inte i någon annan fil i repot. Ordagrant i tre block:
+
+1. Drift-ja: *"Dessa är godkända / Drift-ja (hashbundet) på KO-raderna 354, 356, 359, 360 och 351, plus Claudes RLS-rad (väntelistan). Det här blockerar mest just nu. 353 har du redan godkänt."*
+2. #891: *"#891, aktivering: planen ligger i PR #1086. Det enda som saknas är ditt ja. / Ja"*
+3. CODEOWNERS: *"CODEOWNERS-grinden: merge där bara du får godkänna, till exempel delar av cloud/ och styrdokumenten. Det dyker upp löpande. / Godkänt"*
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 2026-11-25, efter 19:08:50 CET och före 19:11:48 CET, Cursor Cloud Agent-chatten (bc-9914cd8c) | "Dessa är godkända" + "Drift-ja (hashbundet) på KO-raderna 354, 356, 359, 360 och 351, plus Claudes RLS-rad (väntelistan). … 353 har du redan godkänt." | Drift-ja, läst snävt och **bundet till SQL-filernas sha256 nedan** (och motsvarande rollback). Ändras en fil gäller ja:t inte den nya filen. **354** fanns redan i `DRIFT_JA.json` och i drift (kvitto 2026-11-25). **356** fanns redan i `DRIFT_JA.json` (citat "ja 356 d4659304", samma sha256 som tabellen) och är i drift (kvitto 2026-11-26, #1102, `9178c67f`, zeus-drift-godkand run 45744616929). **356** förs inte in igen. **351** (#1035), **359** (#1043) och **360** (#1056): Claude/Codex för in posterna i `DRIFT_JA.json` med sha256 nedan och kör `zeus-drift-godkand` efter merge när CI och Exact gäller, bara om SQL fortfarande matchar tabellen. **Claudes RLS-rad (väntelistan)** (`claude-k5-vantelista-20261125`): ingen migrationsfil fanns. Citatet kräver hashbundet ja: det här svaret är inte drift-ja för en framtida SQL-fil. Ingen drift och ingen `DRIFT_JA.json`-post för väntelistan förrän Tobias har sett den färdiga filens sha256 och själv bekräftat den. | 351, 359 och 360: inget mer om SQL-filen är oförändrad mot tabellen. RLS-väntelistan: Tobias ska se filens sha256 och bekräfta den innan drift. |
+| 2026-11-25, efter 19:08:50 CET och före 19:11:48 CET, Cursor Cloud Agent-chatten (bc-9914cd8c) | "Ja" (på "#891, aktivering … Det enda som saknas är ditt ja.") | Aktivering av Cursor Cloud Agent som isolerad kodarbetare (#891 / `docs/specs/CURSOR-KODARBETARE.md` §7) är godkänd. Plan-PR #1086 är mergad (`74ceb0e1`). Cursor får köra §7 punkt 1–2 (anslutning till rätt repo/miljö, läs-/test-only pilot redovisad i #143) inom befintligt mandat. | §7 punkt 3: konton, krediter eller behörigheter utanför repot om de behövs. |
+| 2026-11-25, efter 19:08:50 CET och före 19:11:48 CET, Cursor Cloud Agent-chatten (bc-9914cd8c) | "Godkänt" (på CODEOWNERS-grinden: merge där bara Tobias får godkänna, t.ex. `cloud/` och styrdokument, löpande) | Snävt: inte ett stående ja till framtida CODEOWNERS- eller C-liste-PR:er. Det bekräftar att grinden finns och att Tobias tar den när den dyker upp. Varje sådan PR kräver fortfarande fristående GODKÄNN på exakt tip, grön obligatorisk CI, och antingen Tobias egen merge eller ett namngivet "NNN du mergar" för just den PR:en. Ger inte Cursor merge av C-listan och inte drift-ja. | Namngivet merge-ja per PR som träffar CODEOWNERS eller C-listan. |
+
+**Sha256 vid protokolltillfället** (git-objekt på angiven gren; kontrollera före drift om tip flyttat):
+
+| Nr | SQL-fil (gren) | sql_sha256 | rollback_sha256 |
+|---|---|---|---|
+| 351 | `351_egen_repo_produktionsurl.sql` (`codex/url-egen-repovag` / #1035) | `85878977ba7c68cef3e7719d00200c686ec77dbaec8268bf0494985e04317961` | `ebe830498a55dfbb6e0f857f921bd855d317efa00a0a5a3018752fb1b7aefabe` |
+| 354 | `354_baslinje_tidigare_ja.sql` (`main`, redan i drift) | `0a4bbc60f5a81e1a215b9ad96ff9cb929706c9a8c63d14919a6cbb276534b7d9` | `89fd78eacbb5de3f27509f70573d8ba3bc8ea769b6599975184ba9a828badbbf` |
+| 356 | `356_plan_omforsok.sql` (`claude/plan-omforsok-356` / #1049) | `d4659304383c0cbd12dcd331cad0bb2ee62818cecb5204127f3722a4d9bba045` | `f1ee386907ba3bf46bfe8eb97dbe47165094971f0c5bae9a9c23216edc5bae3a` |
+| 359 | `359_byggplan_jsonblock.sql` (`codex/byggplan-jsonblock` / #1043) | `91855831e0295086c6aad2b22be431f45fdd2435d5c245d95e215d143d0ff452` | `8132257202c80aa2f8f204d013fff7b5998d344cddaa164f0a7d84af83c12d77` |
+| 360 | `360_rokprov_lagevy.sql` (`codex/rokprov-lagevy` / #1056) | `2575cfb2ba3fbf410334129102f8e14c01565b0548e151c7ea3e7f9337fb2950` | `8803daa7547d27ad476afd2ce4e00871620698e47496df710237227284d779bd` |
 
 ## 2026-11-25: 357 och 353, nya drift-ja efter rättningar
 
