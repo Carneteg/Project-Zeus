@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_sjalvstandighet_dygn.row.v1.json",
+  "title": "Vy zeus_sjalvstandighet_dygn: självständighet per dygn (364)",
+  "description": "Bara läsning, bara ägaren (vyn är security invoker; RLS på källtabellerna släpper bara ägaren). De 14 senaste dygnen i svensk tid (Europe/Stockholm), ett per rad: uppdrag skapade, klara, fallerade (lagda i felkön) och avbrutna av arbetsfördelaren (364), andel fel (fallerade plus avbrutna av klara plus fallerade plus avbrutna, null utan avslutade), tomma byggplatsminuter (dagens tak bygge.max_parallel_globalt gånger dygnets förflutna minuter minus byggkörningarnas minuter; taket är dagens värde), ägarbeslut (besvarade frågor) mot Zeus egna beslut (zeus_sjalvandring utom ärenden), och kostnad i kronor (växelns logg och molnkörningarna).",
+  "type": "object",
+  "required": [
+    "dag",
+    "skapade",
+    "klara",
+    "fallerade",
+    "avbrutna",
+    "andel_fel",
+    "tomma_platsminuter",
+    "platser",
+    "agarbeslut",
+    "zeus_beslut",
+    "andel_zeus_beslut",
+    "kostnad_modeller_sek",
+    "kostnad_moln_sek",
+    "kostnad_sek"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "dag": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "skapade": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "klara": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "fallerade": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "avbrutna": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "andel_fel": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "tomma_platsminuter": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "platser": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "agarbeslut": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "zeus_beslut": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "andel_zeus_beslut": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "kostnad_modeller_sek": {
+      "type": "number",
+      "minimum": 0
+    },
+    "kostnad_moln_sek": {
+      "type": "number",
+      "minimum": 0
+    },
+    "kostnad_sek": {
+      "type": "number",
+      "minimum": 0
+    }
+  }
+}

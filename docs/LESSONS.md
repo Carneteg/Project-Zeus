@@ -2,6 +2,20 @@
 
 # Lessons ledger
 
+2026-11-26, protokoll #1095 (Claude GODKÄNN EFTER RÄTTNING på c3608147): ett
+"hashbundet" ja utan SQL-fil är inte drift-ja. RLS-väntelistan får ingen
+`DRIFT_JA.json`-post förrän Tobias har sett filens sha256 och själv bekräftat
+den; byggaren binder inte hashen. 356 låg redan i `DRIFT_JA.json` och i drift
+(#1102) — för inte in den igen. CODEOWNERS "Godkänt" är inte ett stående
+merge-ja. Skriv citatets källa (datum, tid, kanal) i raden. Saknar meddelandet
+klockslag: ange den verifierade tidsgränsen, hitta inte på en tid.
+
+2026-11-25, Tobias ja i Cursor-chatten (drift 351/354/356/359/360 + RLS-väntelista,
+#891 aktivering, CODEOWNERS): för in orden i `AGARBESLUT.md` med sha256-tabell;
+Cursor skriver inte `DRIFT_JA.json` själv (Claude/Codex + driftflöde). #891 "Ja"
+aktiverar §7 punkt 1–2, inte blanka nycklar. Ersatt 2026-11-26 för RLS-bindning,
+356 och CODEOWNERS (se raden ovan).
+
 2026-11-21, Växeln Responses (Cursor, steg 3a): OpenAI gpt-6.1-sol/astra/terra
 med verktyg går via /v1/responses (toOpenAIResponses), inte Chat Completions.
 OPENAI_CHAT_VERKTYG och zeus_utredning_verktygskompatibel (266) hålls synkade och
@@ -1217,6 +1231,14 @@ Mandattilläggets `data-styr-projekt` + jämförelse mot `styrVisat()` räcker i
 ## 2026-11-23 — Cursor kvitto efter C-lista-merge
 
 När Tobias mergar C-lista-PR:er (#1008/#1014): uppdatera `RESERVATIONER.json` till Mergad och parkera stängda kvitto-PR:er (t.ex. #996) i IDEKO i samma pass. Ta nästa rad med byggare cursor; ta inte `kimi-styrning-projektvakt` om ROLLER/kanon pekar om den till Claude.
+
+## 2026-11-23 — Målprofilens RPC-svar och unika uppdrags-id
+
+`zeus_malprofil_satt` (237, i drift) är `returns jsonb` och lämnar ett objekt `{malprofil_id, version}`. PostgREST ger en lista bara för `RETURNS TABLE`/`SETOF`. Klienten ska ändå läsa båda formerna (`blMalprofilRad`) och provet ska täcka båda, så ett list-svar inte visas som misslyckad sparning. När två PR:er lägger uppdragsrader sist i `RESERVATIONER.json`: merga main och behåll varje uppdrags-id exakt en gång. Kopiera inte en annan PR:s rad in i den egna.
+
+## 2026-11-26 — Målprofilsprovet måste anropa sparningen
+
+`test-v3-satt-malprofil.cjs` ska köra `blMalprofilSpara` mot stubbad `sb.rpc` och `esc` ur `sites-admin/src/js/00-start.js` (ingen lokal kopia). Kräv `p_projekt` (inte `p_project`), escapad HTML och att `blUpptagna` ger bara ett rpc-anrop vid dubbelklick. Enbart form/HTML-asserts lämnar mutationer gröna.
 
 ## 2026-11-24 — Kommandobryggan 1800 px: fyll, centrera inte
 
