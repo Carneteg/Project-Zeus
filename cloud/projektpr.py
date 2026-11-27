@@ -121,6 +121,11 @@ class Databas:
         rows = self._c.table('zeus_routing').select('provider').eq('klass', 'granska').order('ordning').execute().data
         return list(dict.fromkeys(row['provider'] for row in rows))
 
+    def projekt_url(self, project_id):
+        """#1134: projektets registrerade adress (zeus_projektbyggen.url), eller None."""
+        rows = self._c.table('zeus_projektbyggen').select('url').eq('project_id', project_id).execute().data
+        return rows[0]['url'] if rows else None
+
     def installning(self, nyckel):
         rows = self._c.table('zeus_installningar').select('varde').eq('nyckel', nyckel).execute().data
         return rows[0]['varde'] if rows else None
@@ -380,33 +385,51 @@ def adress_svarar(url, *, timeout=20):
 
 def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, adress_get=adress_svarar,
                            vanta_s=PUBLICERING_VANTA_S, intervall_s=PUBLICERING_INTERVALL_S):
-    """#1134: efter en lyckad merge till main. Returnerar (registrerad, text).
+    """#1134: efter en lyckad merge till main. Returnerar {'registrerad', 'utfall', 'bevis', 'text'}.
 
-    Vercels produktionsdeploy av merge-commiten ska vara klar (commit-statusen success). Säger Vercel ingenting om
-    commiten under väntetiden räcker att adressen svarar 200. En pågående eller misslyckad deploy registrerar ingenting.
-    Förhandsvisningen (PR:ens head) läses aldrig här. Adressen och publicerad_at sätts av zeus_projekt_publicerad (081),
-    som kräver publicera i projektets mandat; ett nej därifrån kastas vidare till anroparen, som bara loggar det."""
-    url = produktionsadress(order['slug'])
+    Har projektet redan en adress (zeus_projektbyggen.url) registreras ingenting: zeus_projekt_publicerad (081) skriver
+    över url ovillkorligt, och en adress som ägaren eller en tidigare väg satt (egen domän) ska stå kvar.
+    Vercels produktionsdeploy av merge-commiten ska vara klar (commit-statusen success, bevis 'vercel_success'). Säger
+    Vercel ingenting om commiten under väntetiden räcker att adressen svarar 200 (bevis 'adress_svarar', ett svagare
+    bevis: sajten svarar, inte att just commiten är live). En pågående eller misslyckad deploy registrerar ingenting.
+    Förhandsvisningen (PR:ens head) läses aldrig här. zeus_projekt_publicerad kräver publicera i projektets mandat; ett
+    nej därifrån kastas vidare till anroparen, som bara loggar det."""
+    def utfall(kod, text, bevis=None):
+        return {'registrerad': kod == 'registrerad', 'utfall': kod, 'bevis': bevis, 'text': text}
+    slug = order.get('slug')
+    if not isinstance(slug, str) or not pb.SLUG.fullmatch(slug):
+        return utfall('ogiltig_slug', 'projektets slug är ogiltig; adressen registreras inte')
+    url = produktionsadress(slug)
     if not SHA.fullmatch(str(sha)):
-        return False, 'merge-commiten är okänd; adressen registreras inte'
+        return utfall('okand_sha', 'merge-commiten är okänd; adressen registreras inte')
+    befintlig = db.projekt_url(order['project_id'])
+    if befintlig:
+        return utfall('har_redan_adress', f'projektet har redan adressen {str(befintlig)[:200]}; den skrivs inte över')
     sett = None
+    bevis = 'vercel_success'
     varv = max(1, int(vanta_s // max(1, intervall_s)) + 1)
     for i in range(varv):
-        lage = vercel_lage(gh, sha, order['slug'])
+        lage = vercel_lage(gh, sha, slug)
         if lage == 'klar':
             break
         if lage == 'fel':
-            return False, f'Vercels produktionsdeploy av {sha[:12]} misslyckades; {url} registreras inte'
+            return utfall('deploy_misslyckad',
+                          f'Vercels produktionsdeploy av {sha[:12]} misslyckades; {url} registreras inte')
         sett = sett or lage
         if i < varv - 1:
             sleep(intervall_s)
     else:
         if sett == 'vantar':
-            return False, f'Vercels produktionsdeploy av {sha[:12]} är inte klar; {url} registreras inte än'
+            return utfall('deploy_ej_klar',
+                          f'Vercels produktionsdeploy av {sha[:12]} är inte klar; {url} registreras inte än')
         if not adress_get(url):
-            return False, f'Vercel gav ingen status för {sha[:12]} och {url} svarar inte 200; registreras inte'
+            return utfall('ingen_status',
+                          f'Vercel gav ingen status för {sha[:12]} och {url} svarar inte 200; registreras inte')
+        bevis = 'adress_svarar'
     db.rpc('zeus_projekt_publicerad', {'p_projekt': order['project_id'], 'p_vercel': None, 'p_url': url})
-    return True, f'publicerad adress registrerad: {url}'
+    grund = ('Vercels produktionsdeploy klar' if bevis == 'vercel_success'
+             else 'bara reservprovet: adressen svarar 200, Vercel gav ingen status')
+    return utfall('registrerad', f'publicerad adress registrerad: {url} ({grund})', bevis)
 
 
 def wait_ci(gh, sha, *, timeout=CI_VANTA_S, interval=CI_INTERVALL_S, sleep=time.sleep, now=None,
@@ -835,15 +858,16 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     if ok and publicering is not None:
         # #1134: adressen registreras efter merge; inget här får ändra orderns utfall eller stoppa körningen.
         try:
-            registrerad, ptext = publicering(order, db, gh, merge_sha, sleep=sleep)
+            publicerad = publicering(order, db, gh, merge_sha, sleep=sleep)
+        except Avbruten:
+            raise  # GitHub avbröt jobbet; kor_korning avslutar körningen som avbruten
         except Exception as e:  # noqa: BLE001  databasens nej (till exempel mandatet) eller ett transportfel
             felrad = str(e)
-            registrerad = False
-            ptext = ('adressen kunde inte registreras: ' + felrad[felrad.index('zeus_spärr'):][:200]
-                     if 'zeus_spärr' in felrad else f'adressen kunde inte registreras ({type(e).__name__})')
-        publicerad = {'registrerad': registrerad, 'text': ptext}
-        print(f'Publicering: {ptext}', file=sys.stderr)
-        text += f' Publicering: {ptext}.'
+            publicerad = {'registrerad': False, 'utfall': 'fel', 'bevis': None, 'text':
+                          ('adressen kunde inte registreras: ' + felrad[felrad.index('zeus_spärr'):][:200]
+                           if 'zeus_spärr' in felrad else f'adressen kunde inte registreras ({type(e).__name__})')}
+        print('Publicering: ' + publicerad['text'], file=sys.stderr)
+        text += ' Publicering: ' + publicerad['text'] + '.'
     return {'ok': ok, 'pr': pr, 'url': url, 'branch': branch, 'head': head, 'kostnad_sek': kostnad,
             'motivering': mot, 'granskad': res, 'publicering': publicerad, 'text': text}
 

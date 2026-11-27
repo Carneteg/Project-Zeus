@@ -92,7 +92,13 @@ class FakeDb:
     def ladda_upp_bevis(self, sokvag, data):
         self.bilder.append((sokvag, data))
 
-    def namn(self, utan=('zeus_byggorder_kontext', 'zeus_bevis_logga', 'zeus_skyddsbrott_logga')):
+    projekt_adress = None  # #1134: zeus_projektbyggen.url
+
+    def projekt_url(self, project_id):
+        self.rpcs.append(('projekt_url', project_id))
+        return self.projekt_adress
+
+    def namn(self, utan=('zeus_byggorder_kontext', 'zeus_bevis_logga', 'zeus_skyddsbrott_logga', 'projekt_url')):
         return [n for n, _ in self.rpcs if n not in utan]
 
     def avsluta_uppdrag(self, task_id, ok, text):
@@ -547,6 +553,7 @@ class Publiceringen(Flodet):
         self.assertEqual(self.publicerade(db), [{'p_projekt': order()['project_id'], 'p_vercel': None,
                                                  'p_url': ADRESS}])
         self.assertIs(res['publicering']['registrerad'], True)
+        self.assertEqual(res['publicering']['bevis'], 'vercel_success')
         self.assertIn(ADRESS, res['text'])
         self.assertEqual(self.adressanrop, [])  # Vercel sa READY; adressen behöver inte provas
         # Statusen lästes på merge-commiten, inte på PR:ens head.
@@ -593,6 +600,9 @@ class Publiceringen(Flodet):
                 res, db = self.kor_pub(gh, adress=lambda url: svarar, vanta_s=40, intervall_s=20)
                 self.assertTrue(res['ok'])
                 self.assertEqual(len(self.publicerade(db)), antal)
+                self.assertEqual(res['publicering']['bevis'], 'adress_svarar' if svarar else None)
+                if svarar:
+                    self.assertIn('bara reservprovet', res['text'])
                 self.assertEqual(self.adressanrop, [ADRESS])
                 self.assertEqual(self.sovningar, [20, 20])
 
@@ -649,7 +659,84 @@ class Publiceringen(Flodet):
         gh = FakeGitHub()
         res = pp.registrera_publicering(order(), FakeDb(), pp.GitHub('zeus-projekt/polymorphic', 'tok-1', gh), None,
                                         sleep=lambda s: None, adress_get=lambda url: True)
-        self.assertEqual(res[0], False)
+        self.assertEqual((res['registrerad'], res['utfall']), (False, 'okand_sha'))
+
+    def test_ogiltig_slug_bygger_ingen_adress(self):
+        for slug in ('x.evil.se/', 'A', 'elpris/../x', None, 'ab' * 20):
+            with self.subTest(slug=slug):
+                db = FakeDb()
+                res = pp.registrera_publicering(order(slug=slug), db, None, MERGE_SHA, sleep=lambda s: None,
+                                                adress_get=lambda url: self.fail('adressen provades'))
+                self.assertEqual(res['utfall'], 'ogiltig_slug')
+                self.assertEqual(db.rpcs, [])
+
+    def test_befintlig_adress_skrivs_inte_over(self):
+        db = FakeDb()
+        db.projekt_adress = 'https://elpriskollen.se/'
+        gh = FakeGitHub()
+        gh.sha_statuses[MERGE_SHA] = [vercel('success')]
+        res, db = self.kor_pub(gh, db=db, adress=lambda url: True)
+        self.assertTrue(res['ok'])
+        self.assertEqual(self.publicerade(db), [])
+        self.assertEqual(res['publicering']['utfall'], 'har_redan_adress')
+        self.assertIn('skrivs inte över', res['text'])
+        self.assertEqual(self.sovningar, [])
+        self.assertNotIn(('GET', f'/repos/zeus-projekt/polymorphic/commits/{MERGE_SHA}/status'),
+                         [(m, x) for m, x, _ in gh.anrop])
+
+    def test_databasens_adress_lases_ur_projektbyggen(self):
+        anrop = []
+
+        class Kedja:
+            def __init__(self, data):
+                self.data = data
+
+            def __getattr__(self, namn):
+                def steg(*a):
+                    anrop.append((namn, a))
+                    return self
+                return steg
+
+        class Klient:
+            def __init__(self, rader):
+                self.rader = rader
+
+            def table(self, namn):
+                anrop.append(('table', (namn,)))
+                return Kedja(self.rader)
+        self.assertEqual(pp.Databas(Klient([{'url': 'https://a.se'}]), None).projekt_url('p1'), 'https://a.se')
+        self.assertIn(('table', ('zeus_projektbyggen',)), anrop)
+        self.assertIn(('select', ('url',)), anrop)
+        self.assertIn(('eq', ('project_id', 'p1')), anrop)
+        self.assertIsNone(pp.Databas(Klient([]), None).projekt_url('p1'))
+
+    def test_avbrott_under_publiceringen_propagerar(self):
+        def publicering(order, db, gh, sha, *, sleep):
+            raise pp.Avbruten()
+        byggare = FakeVaxel([[tool('write_file', 1, sokvag='index.html', innehall='x')],
+                             [journal_anrop(2), tool('klar', 12, sammanfattning='klart')]])
+        granskare = FakeVaxel([[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',
+                                 'input': {'godkand': True, 'motivering': 'Ordern är uppfylld och CI är grön.',
+                                           'kriterier': []}}]])
+        granskare.modeller = {'anthropic/x'}
+        fabrik = {'koda-liten': byggare, 'granska': granskare}
+        with self.assertRaises(pp.Avbruten):
+            pp.run_order(order(), db=FakeDb(), tokens=self.token, vaxel_factory=lambda k, pv: fabrik[k],
+                         workroot=self.work / 'r', run_id=123, request=FakeGitHub(),
+                         sandbox=lambda root, cmd, **k: (0, 'ok'), run=self.run_git, sleep=lambda s: None,
+                         publicering=publicering)
+
+    def test_omdirigering_godtas_inte(self):
+        for status, svar in ((200, True), (301, False), (302, False), (308, False), (404, False)):
+            with self.subTest(status=status):
+                conn = mock.MagicMock()
+                conn.getresponse.return_value.status = status
+                with mock.patch('http.client.HTTPSConnection', return_value=conn) as ctor:
+                    self.assertIs(pp.adress_svarar(ADRESS), svar)
+                ctor.assert_called_once_with('zeus-polymorphic.vercel.app', timeout=20)
+                conn.request.assert_called_once()
+                self.assertEqual(conn.request.call_args[0][:2], ('GET', '/'))
+                conn.close.assert_called_once()
 
     def test_projektvagen_registrerar_men_inte_import_eller_sjalvbygget(self):
         class Db:
