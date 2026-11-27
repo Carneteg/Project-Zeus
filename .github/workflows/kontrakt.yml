@@ -115,6 +115,7 @@ jobs:
           node sites-admin/test-v3-projektimport.cjs
           node sites-admin/test-v3-glesare-lasning.cjs
           node sites-admin/test-v3-audit-cache.cjs
+          node sites-admin/test-v3-projektsidor.cjs
           node sites-admin/test-v3-ide-oppna-lank.cjs
           node sites-admin/test-mandat-research.cjs
           node sites-admin/test-leveranssteg.cjs
@@ -162,6 +163,11 @@ jobs:
           ZEUS_KRAV_WEBBLASARE: "1"
           ZEUS_WEBBLASARKANAL: "chrome"
         run: python3 -m unittest tests.test_cockpit_live -v
+      - name: Projektrail överlapp 0 px (ihopfälld ikonrad, Supabase fejkad)
+        env:
+          ZEUS_KRAV_WEBBLASARE: "1"
+          ZEUS_WEBBLASARKANAL: "chrome"
+        run: python3 -m unittest tests.test_projekt_rail_overlap -v
       - name: Mission Control-skinnet i webbläsare (Supabase fejkad)
         env:
           ZEUS_KRAV_WEBBLASARE: "1"
