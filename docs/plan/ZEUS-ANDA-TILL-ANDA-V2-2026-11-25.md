@@ -55,7 +55,7 @@ En enda slinga som äger varje projekts nästa steg.
 - **I motorn ingår:**
   - 363: byggplan, omplanering och utredning går till Opus, med tak 15 kr per dygn.
   - 364: platserna hålls fulla, omförsök sker med en annan modellfamilj, och uppdrag som legat i kö över 30 minuter blir ärende.
-  - 365, framförhållning: motorn prövar de tre kommande stegens förutsättningar (baslinje, repo, mandat, nycklar, budget) och frågar Tobias i förväg med datum för när projektet annars stannar.
+  - Framförhållning (nästa lediga migrationsnummer när den byggs; planen skrev först 365, som sedan 2026-11-26 är rökprovets inlämning med PR och SHA, ärende #1096): motorn prövar de tre kommande stegens förutsättningar (baslinje, repo, mandat, nycklar, budget) och frågar Tobias i förväg med datum för när projektet annars stannar.
 - **Regler som ändras i samma fas:**
   - `bygge.planera_auto` är redan på. Det som ändras är godkännandet: ägaren godkänner bara projektets första plan och ändrad budget. Övriga planversioner granskas av en modell från en annan familj.
   - En order utan granskare får en automatiskt. En stoppad order hoppas över eller planeras om, och fryser inte resten av planen.
