@@ -279,6 +279,14 @@
       "pr": null,
       "syfte": "Ägarens ord 2026-11-26 cirka 14:15 CET (AGARBESLUT): \"Denna har jag svarat på flera gånger Elpriskollens nio frågor i Beslutskön (en rad per fråga).\" Rättar zeus_avsikt_tolka (265): efter frågans nummer godtas också punkt och bindestreck (\"1. text\"), flera bokstäver (\"A och D\") ger alternativens texter och \"Ja - C\" ger alternativet. Ett svar får aldrig hamna på fel fråga: en nyckel som förekommer mer än en gång i samma svar sparas inte, och nummer följt av enbart blanksteg läses bara före en bokstav eller Ja/Nej. zeus_avsikt_svar: rader med text som inte kan läsas (alla eller några) blir ett ärende hos claude (zeus_avsikt_olast_366) i stället för att frågan ställs igen, och zeus_avsikt_fraga ställer ingen ny fråga medan ärendet är öppet eller pågår. För in ägarens redan givna svar för Elpriskollen ur beslutsköns rad (zeus_avsikt_infor_366; svaret är inte hårdkodat). En numrerad rad som börjar med en siffra eller ett gement ord läses inte (fortsättningsrader). Ersätter också zeus_selftest_avsikt_265 (332:s version) med tre textersättningar så att det följer det nya beteendet. Lägger zeus_selftest_avsikt_tolka_366. 363 och 365 används av andra grenar; 366 beror inte på dem eller på 364. Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
       "status": "reserverad"
+    },
+    {
+      "nummer": 367,
+      "agare": "claude",
+      "gren": "claude/stoppad-del-omplanering",
+      "pr": null,
+      "syfte": "Ägarbeslut Tobias 2026-11-26 (\"återigen fastnar zeus\", \"Ersätt v5, Zeus planerar om (Rekommenderas)\", AGARBESLUT): en stoppad del planeras om och fryser inte resten av planen (planen Zeus ända till ända v2, fas 2). När en del i en godkänd plan står stoppad, Zeus inte har något eget försök kvar (zeus_stopp_forsok_hinder_339), ingen fråga om delen väntar eller är besvarad och ett ja går att verkställa (zeus_stopp_ja_hinder_339), lägger Zeus ett planeringsuppdrag för en ny planversion genom den vanliga planeringsvägen (zeus_nasta_plan_lagg), ett per stoppad order (plus 356:s omförsök vid ett nekat format), med det som stoppade delen som rensad data i målet. Ägarens beslut 2026-11-26 cirka 22:20 CET (\"Alla stopp planeras om (Rekommenderas)\"): omplaneringen ersätter 339:s Ja/Nej-fråga för alla stopp. Förslaget går till ägaren som vanligt; ingen byggorder startas av 367. Ersätter med exakt textersättning zeus_nasta_plan_hinder (356: undantaget för en låst plan, bara i 367:s eget anrop), zeus_stopp_svep_339 (339: omplaneringen efter Zeus egna försök och före frågorna), zeus_projektens_lage (313) och zeus_projekt_puls (230) (läget säger vad som händer), samt källvakterna i zeus_selftest_rokprov_343 och zeus_selftest_platstak_355 (nya md5) och zeus_selftest_projekt_lage_308 (en stoppad del som planeras om visas med 367:s läge). Nya funktioner zeus_stopp_*_367 och zeus_selftest_stoppad_omplanering_367. Kräver 363 i drift före 367. Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -1932,6 +1940,20 @@
       "kraver_tobias": "Ja för merge (supabase/migrations/ står på C-listan) och ett nytt drift-ja bundet till den rättade filens sha256; det tidigare ja:t (048e04d5) gäller inte den nya filen.",
       "lage": "Byggd lokalt på grenen, ingen PR ännu.",
       "gren": "claude/364-sjalvtest-drift",
+      "pr": null
+    },
+    {
+      "id": "367-stoppad-del-omplanering-20261126",
+      "vad": "Migration 367: en stoppad del planeras om (Tobias 2026-11-26 cirka 20:30 CET om Polymorphic: \"återigen fastnar zeus\"; cirka 20:40 CET i frågeformuläret: \"Ersätt v5, Zeus planerar om (Rekommenderas)\"). Polymorphic står still sedan 7/11: plan v5 är godkänd, del 1 underkändes tre gånger, utreddes (251) och stoppades, och 339 öppnade 20/11 ett hinderärende hos claude eftersom ett ja då inte gick att verkställa (baslinjen var inte godkänd). Nu är baslinjen godkänd, men ingenting händer: en godkänd plan spärrar ny planering (zeus_nasta_plan_hinder), och 339 gör inget mer åt en del som redan har ett ärende. 367 låter Zeus själv lägga ett planeringsuppdrag för en ny planversion (ett per stoppad order plus 356:s omförsök vid ett nekat format, alla planeringens övriga spärrar gäller), uppdaterar ärendet hos claude, ställer ingen ny fråga och visar läget som det är i zeus_projektens_lage och zeus_projekt_puls. Planförslaget går till ägaren som vanligt; ingen byggorder startas av 367.",
+      "kedjesteg": "undantag (ägarens rapport 2026-11-26; planen Zeus ända till ända v2, fas 2)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "skrivomrade": "supabase/migrations/367_stoppad_omplanering.sql (ny), supabase/rollback/367_stoppad_omplanering.sql (ny), tests/db/stoppad_omplanering_367.sh (ny), tests/test_migration_367.py (ny), tests/db/selftest.sh (SLUTPROV del 1), scripts/isolerat_prov.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (deferred), docs/zeus/CI.md (tabellen över delar), supabase/migrations/STATUS.json, docs/zeus/AGARBESLUT.md, den här filen och den byggda sites-admin/v3/index.html (node sites-admin/build.mjs: sidan bär uppdragslistan ur den här filen; ingen källa under sites-admin/ är ändrad).",
+      "klart": "sh och bash tests/db/stoppad_omplanering_367.sh gröna (driftlik bas, Polymorphic-läget före och efter, mutationer, nattpasset, återställning); tests.test_migration_367, tests.test_migration_364, tests.test_zeus_drift_godkand, tests.test_reservationer, tests.test_agarbeslut, tests.test_contracts och tests.test_isolerat_prov gröna; node sites-admin/build.mjs --check grön.",
+      "beroenden": "339 och 356 i drift, och 363 (kritisk planering) före 367: källkontrollen kräver 363:s planeringsmål. 363 är på main och i drift (2026-11-26 cirka 22:49 CET), och grenen har den genom main ad923c68. 366 är i drift (2026-11-26 cirka 21:35 CET). 365 är mergad (#1113, main 08e2c9a1) och i drift (2026-11-27 cirka 06:26 CET); grenen har main bb74c9b6 intagen, och provet med 365 i basen körs i CI på PR:en (den lokala körningen 2026-11-27 gjordes utan 365); 365 är inget krav för 367.",
+      "kraver_tobias": "Ja för merge (supabase/migrations/ står på C-listan) och ett drift-ja bundet till SQL-filens sha256. Drift-ja givet 2026-11-27 cirka 12:50 CET: \"ja 367 7063046c\", och merge-ja \"1123 du mergar\" (DRIFT_JA.json, AGARBESLUT.md).",
+      "lage": "Byggd lokalt på grenen 2026-11-26 och rättad efter tre fristående granskningar (GODKÄNN EFTER RÄTTNING på 86baaa9b: M1 räckvidden, M2 rensad text i målet, M3 356:s omförsök och krav på 363; GODKÄNN EFTER RÄTTNING på bc3cabf9: M1 självtestets fixturer, stycket förankrat vid 363:s regler och lärdomarna rensade, L1 läget, L2 taket med standardvärdet, L3 dokumenterad; GODKÄNN EFTER RÄTTNING på 19ccc7de: M1 ett kapat planeringsmål byggs om i stället för att stoppa, L1 tekniska fel räknas i rad). main bb74c9b6 är intagen. Inte pushad och ingen PR.",
+      "gren": "claude/stoppad-del-omplanering",
       "pr": null
     },
     {
