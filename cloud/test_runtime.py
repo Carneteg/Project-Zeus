@@ -27,6 +27,7 @@ class Query:
     def eq(self, k, v): self.filters.append((k, v)); return self
     def in_(self, k, v): return self
     def gt(self, k, v): self.after = v; return self
+    def insert(self, x): self.action = 'insert'; self.payload = x; return self
     def update(self, x): self.action = 'update'; self.payload = x; return self
     def upsert(self, x, **kw): self.action = 'upsert'; self.payload = x; return self
 
@@ -114,6 +115,45 @@ class RuntimeTests(unittest.TestCase):
 
     def worker(self):
         db = DB(); return FakeWorker(self.root, db), db
+
+    def test_text_and_build_keep_distinct_approval_paths(self):
+        from safety_v2 import RED, safety_check_v2
+
+        cases = (
+            ('[TEXTLÄGE] [BYGGPLAN p] Planera', 'p', True),
+            ('Skriv en rapport', None, True),
+            ('Bygg sajten', 'p', False),
+        )
+        args = {'path': 'docs/cloud/note.md'}
+        for goal, project, text_only in cases:
+            with self.subTest(goal=goal):
+                worker, db = self.worker()
+                worker.task.update(goal=goal, projekt_id=project)
+                def approval(action, description, reason):
+                    db.table('agent_approvals').insert({'action': action}).execute()
+                    return False
+
+                def run_task(client, wid, task, timeout, runner):
+                    runner(goal, approval_handler=approval, tool_policy=lambda *_: None)
+
+                def run_agent(goal, **kwargs):
+                    denied = kwargs['tool_policy']('write_file', args)
+                    if text_only:
+                        self.assertFalse(denied['success'])
+                    else:
+                        self.assertIsNone(denied)
+                    # Probe the approval channel even if the tool policy stops
+                    # this write before safety runs.
+                    result = safety_check_v2('write_file', args, approval_handler=kwargs['approval_handler'])
+                    self.assertEqual(result['level'], RED)
+                    self.assertFalse(result['allowed'])
+
+                worker.run_task = run_task
+                worker.agent.run_agent = run_agent
+                with patch.object(m, 'can_park', return_value=True), patch.dict(os.environ, {'WRITE_ALLOWLIST': ''}):
+                    m.run_once(worker, db, self.root)
+                inserts = [c for c in db.calls if c[:2] == ('agent_approvals', 'insert')]
+                self.assertEqual(len(inserts), 0 if text_only else 1)
 
     def test_cloud_refuses_disabled_switchboard_before_claim(self):
         worker, db = self.worker()
@@ -589,6 +629,11 @@ class RuntimeTests(unittest.TestCase):
         exec(compile(ast.Module(body=hinder + [fn], type_ignores=[]), '<worker>', 'exec'), scope)
         scope['run_task'](None, 'wid', {'id': 'tid', 'goal': 'work'}, 180, runner=lambda *a, **kw: {'status': 'completed', 'summary': 'done'})
         self.assertEqual(statuses, [('running', 'wid'), ('completed', 'wid')])
+        statuses.clear()
+        runner = Mock(side_effect=AssertionError('Projectless plan reached the model'))
+        scope['run_task'](None, 'wid', {'id': 'plan', 'goal': '[TEXTLÄGE] [BYGGPLAN p] Planera'}, 180, runner=runner)
+        runner.assert_not_called()
+        self.assertEqual(statuses, [('failed', 'wid')])
 
 
 class CloudBuildMode(unittest.TestCase):
@@ -623,12 +668,12 @@ class CloudBuildMode(unittest.TestCase):
         self.assertFalse(policy('write_file', {'path': 'a.py'})['success'])
         self.assertFalse(policy('run_shell', {'cmd': 'ls'})['success'])
 
-    def test_project_text_task_writes_nothing_and_zeus_text_keeps_its_scope(self):
+    def test_project_and_zeus_text_tasks_write_nothing(self):
         policy = m.task_tool_policy(self.root, 'projekt_text', None)
         self.assertFalse(policy('write_file', {'path': 'docs/cloud/note.md'})['success'])
         self.assertFalse(policy('read_file', {'path': 'docs/LESSONS.md'})['success'])
         text = m.task_tool_policy(self.root, 'text', None)
-        self.assertIsNone(text('write_file', {'path': 'docs/cloud/note.md'}))
+        self.assertFalse(text('write_file', {'path': 'docs/cloud/note.md'})['success'])
         self.assertFalse(text('write_file', {'path': 'worker_v1_2.py'})['success'])
 
     def test_council_cloud_write_and_checkpoint_share_scope(self):

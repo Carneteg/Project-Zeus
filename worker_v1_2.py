@@ -3709,6 +3709,16 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
     klar_begaran = {}      # 143: agentens projekt_klar, verkställs efter leveransen
     leverans_utfall = {}   # 143: den frysta tupeln från leveransen
 
+    planering = not task.get("rad_id") and goal.startswith(
+        ("[TEXTLÄGE] [BYGGPLAN ", "[TEXTLÄGE] [OMPLANERA "))
+    if planering and not task.get("projekt_id"):
+        reason = "Planeringsuppdraget saknar projekt_id. Inget modellanrop gjordes."
+        set_task_status(client, task_id, {
+            "status": "failed", "error": reason, "completed_at": now_iso(),
+        }, owner=worker_id)
+        log_db_event(client, "task_failed", {"error": reason}, task_id=task_id, worker_id=worker_id)
+        return
+
     incident_goal = goal.startswith("[TEXTLÄGE] [KLASS:skriva] [UTREDNING ")
     stale = [p for p in STALE_PLACEHOLDERS if p in goal]
     stale += [t for t in REMOVED_TOOLS if t in goal]
@@ -3862,7 +3872,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
     # B7: a build runs only on a valid owner approval; every other run that
     # is not a council (which has its own, stricter policy) is text-only.
     if not task.get("rad_id"):
-        if utredning_underlag is not None:
+        if utredning_underlag is not None or planering:
             extra["tool_policy"] = make_text_policy(Path(__file__).resolve().parent)
         elif task.get("bygg_godkannande_id"):
             try:
@@ -4034,10 +4044,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
 
     # 250: ett planeringsuppdrag läser projektets repo innan modellen anropas.
     repo_lasare, repo_ops, repo_block = None, None, ""
-    repo_utfall, planering = {}, False
-    # (Markörerna skrivs ut här: cloud/test_runtime.py kör run_task i en egen namnrymd.)
-    if not task.get("rad_id") and goal.startswith(("[TEXTLÄGE] [BYGGPLAN ", "[TEXTLÄGE] [OMPLANERA ")):
-        planering = True
+    repo_utfall = {}
+    if planering:
         try:
             repo_lasare, repo_block, kor_modell = forbered_repo_lasning(client, task_id, worker_id, utfall=repo_utfall)
         except Exception as e:
@@ -4073,13 +4081,16 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                        "Skriv ingen fil och begär inget filgodkännande. "
                        "Saknat underlag redovisas som VÄNTA; gissa inte att leveransmålet är verifierat.")
 
-    if planering and repo_ops is None and utredning_underlag is None and extra.get("allowed_tool_names") is None:
+    if planering and extra.get("allowed_tool_names") is None:
         # 327: ingen läsare är bunden, så repo_lista och repo_las kan bara nekas. De döljs för modellen (och nekas vid
-        # anrop) i stället för att annonseras; alla andra verktyg finns kvar. Orsaken loggas.
-        extra["allowed_tool_names"] = tuple(t["name"] for t in agent.TOOLS if t["name"] not in REPOVERKTYG)
-        log_db_event(client, "repo_lasning_ej_bunden",
-                     {**repo_utfall, "orsak": repo_utfall.get("orsak") or "repo_ej_last", "dolda": list(REPOVERKTYG)},
-                     task_id=task_id, worker_id=worker_id)
+        # anrop) i stället för att annonseras. Planen lämnas som text.
+        hidden = {"write_file"}
+        if repo_ops is None:
+            hidden.update(REPOVERKTYG)
+            log_db_event(client, "repo_lasning_ej_bunden",
+                         {**repo_utfall, "orsak": repo_utfall.get("orsak") or "repo_ej_last", "dolda": list(REPOVERKTYG)},
+                         task_id=task_id, worker_id=worker_id)
+        extra["allowed_tool_names"] = tuple(t["name"] for t in agent.TOOLS if t["name"] not in hidden)
 
     import contextlib  # local: cloud/test_runtime.py runs run_task in its own scope
     # 101: a build or project task resumes from its last verified step.
@@ -4133,7 +4144,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                 outcome = {"status": "completed", "summary": avstamd} if avstamd is not None else {
                     "status": "completed", "summary": resumed.get("summary")} if resumed else (runner or agent.run_agent)(
                     run_goal,
-                    approval_handler=make_approval_handler(
+                    approval_handler=(lambda *_: False) if planering else make_approval_handler(
                         client, worker_id, task_id, timeout_seconds,
                         getattr(lev, "dir", None) if lev else None
                     ),

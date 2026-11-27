@@ -188,7 +188,10 @@ def tool_policy(root, name, args):
 def task_mode(task, slug):
     """'bygge' for a build or project build (the worker confines it to its own
     worktree), 'projekt_text' for any other task in the projekt workspace, and
-    'text' for a Zeus text task (docs/cloud/ only)."""
+    'text' for a Zeus text task."""
+    if not task.get('rad_id') and str(task.get('goal', '')).startswith(
+            ('[TEXTLÄGE] [BYGGPLAN ', '[TEXTLÄGE] [OMPLANERA ')):
+        return 'projekt_text'
     if not task.get('rad_id') and (task.get('bygg_godkannande_id') or task.get('projekt_id')):
         return 'bygge'
     if task.get('rad_id') and slug == 'zeus':
@@ -212,7 +215,7 @@ def task_tool_policy(root, mode, worker_policy):
     """Shell is always denied. A build reads and writes only where the worker's
     own build policy allows (its worktree); without that policy it touches no
     files. A project text task writes nothing, so no project content can end up
-    in Zeus checkpoints. A Zeus text task keeps the docs/cloud/ scope."""
+    in Zeus checkpoints. Zeus text tasks report through finish_task.summary."""
     def policy(name, args):
         if name == 'run_shell':
             return ({**SHELL_DENIED, 'terminal': True}
@@ -233,10 +236,8 @@ def task_tool_policy(root, mode, worker_policy):
                 if result is None:
                     return {'success': False, 'terminal': True, 'message': 'Council write was not explicitly authorized.'}
                 return {**result, 'terminal': True} if result.get('success') is False else result
-            if mode == 'text' and name == 'write_file' and not str(args.get('path', '')).startswith('docs/cloud/'):
-                return {'success': False, 'message': 'Zeus text writes stay in docs/cloud/.'}
-            if mode == 'projekt_text' and name == 'write_file':
-                return {'success': False, 'message': 'A project text task writes no files in the cloud.'}
+            if name == 'write_file':
+                return {'success': False, 'message': 'Return the report through finish_task.summary.'}
             denied = tool_policy(root, name, args)
             if denied:
                 return denied
@@ -575,6 +576,10 @@ def run_once(w, c, root):
             # The worker's own policy (B7 text-only, the council's, or the
             # build's worktree) still applies after the cloud adapter's.
             kwargs['tool_policy'] = task_tool_policy(root, mode, kwargs.get('tool_policy'))
+            # A denied safety action in a text run must never reach either
+            # the durable approval RPC or the worker's legacy insert.
+            if mode != 'bygge':
+                kwargs['approval_handler'] = lambda *_: False
             # Zeus's curated context belongs to Zeus tasks only.
             if slug == 'zeus':
                 goal = goal + '\n\n=== ZEUS CONTEXT ===\n' + context

@@ -1969,6 +1969,20 @@
       "lage": "PR #1111 öppen. Rättningar efter granskningen (L1–L2, Geminis fynd om synkront fel) och provet i kontrakt.yml ligger i grenen; väntar på granskning av exakt head, grön CI och ägarens merge.",
       "gren": "claude/ide-oppna-lank",
       "pr": 1111
+    },
+    {
+      "id": "codex-moln-inga-agarkort",
+      "vad": "Ärende #1125: molnets planerings- och textuppdrag lämnar rapporten via finish_task och skapar inga agent_approvals.",
+      "kedjesteg": "K3",
+      "byggare": "codex",
+      "reserv": "cursor",
+      "granskare": "fristående Codex-underagent",
+      "skrivomrade": "cloud_runtime.py, worker_v1_2.py, cloud/test_runtime.py, överlämningen, reservationen och genererad sites-admin/v3/index.html.",
+      "klart": "Noll nya filgodkännanden i drift under 48 timmar efter merge. En RED-åtgärd i byggjobb ger fortfarande ett godkännandeärende.",
+      "beroenden": "Claude binder planeringsuppdragen till projekt_id och behåller deras klass som textjobb före gemensamt införande. Se #1125.",
+      "lage": "Byggd och provad lokalt. Väntar på granskning, CI och databasbindning.",
+      "gren": "codex/moln-inga-agarkort",
+      "pr": null
     }
   ]
 }
