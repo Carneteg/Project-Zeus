@@ -2021,6 +2021,23 @@
       "gren": "cursor/baslinje-till-bygge-1131-e4c9",
       "pr": 1132,
       "lage": "PR #1132. Rapport-only #1131. Exact binder till PR-head. Claude BK-A. Cursor mergar inte."
+    },
+    {
+      "id": "cursor-projektmall-ci-preview-20261127",
+      "vad": "#1134 Cursor-skiva: mallens CI och npm test gröna (Elpriskollen som prov); dokumentera obligatoriska mergekontroller; ingen kontroll eller kriterium i mallen får kräva Vercel Preview.",
+      "kedjesteg": "K4 (projektmallen; Elpriskollen till publicerad sida)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent (Exact)",
+      "reserv": "claude",
+      "arende": 1134,
+      "status": "pågår",
+      "skrivomrade": "projektmall/**, docs/zeus/RESERVATIONER.json (egen rad), docs/zeus/overlamning/cursor-projektmall-ci-preview-20261127.md, docs/zeus/AGARBESLUT.md (Tobias ja om förhandsvisning), docs/LESSONS.md, sites-admin/v3/index.html (build från reservationsändring)",
+      "klart": "npm test i projektmall/ grönt; proven fäller om mallen kräver Vercel Preview eller saknar dokumenterade mergekontroller; Exact GODKÄNN på tip; Claude mergar.",
+      "beroenden": "Ägarbeslut 27/11: förhandsvisning är aldrig krav; 1128 efter Elpriskollen. Inte #1128.",
+      "kraver_tobias": "Nej för merge (BK-A projektmall). Cursor mergar inte.",
+      "gren": "cursor/projektmall-ci-preview-709f",
+      "pr": null,
+      "lage": "Byggs. Tip-frys: Exact GODKÄNN + grön CI → klar-för-merge; Claude mergar."
     }
   ]
 }

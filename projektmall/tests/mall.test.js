@@ -324,3 +324,66 @@ test('mallen med insatt slug ryms under MALL_MAX i cloud/provision.py', () => {
   assert.ok(Number.isFinite(max) && Number.isFinite(total));
   assert.ok(total <= max, `mall ${total} > MALL_MAX ${max}`);
 });
+
+test('CI har bara jobbet test som kör npm test (Elpriskollen-prov)', async () => {
+  const { lasCi, OBLIGATORISK_CHECK } = await import('./mergekrav.js');
+  const yml = readFileSync(join(mall, '.github/workflows/ci.yml'), 'utf8');
+  const { jobs, harNpmTest } = lasCi(yml);
+  assert.deepEqual(jobs, [OBLIGATORISK_CHECK]);
+  assert.equal(harNpmTest, true);
+  // Inga deploy-/Vercel-steg; kommentaren får nämna att Preview aldrig krävs.
+  assert.doesNotMatch(yml, /^\s+run:.*vercel/im);
+  assert.doesNotMatch(yml, /uses:.*vercel/i);
+  assert.match(yml, /aldrig läggas till som required check|Enda obligatoriska mergekontrollen/i);
+});
+
+test('README dokumenterar obligatoriska mergekontroller utan Preview-krav', async () => {
+  const { readmeMergeBrister } = await import('./mergekrav.js');
+  const md = readFileSync(join(mall, 'README.md'), 'utf8');
+  assert.deepEqual(readmeMergeBrister(md), []);
+});
+
+test('AGENTS.md förbjuder Vercel Preview som klart-/mergekriterium', () => {
+  const md = readFileSync(join(mall, 'AGENTS.md'), 'utf8');
+  assert.match(md, /Vercel Preview/);
+  assert.match(md, /får aldrig krävas|aldrig.*blockera/i);
+  assert.match(md, /npm test/);
+});
+
+test('ingen mallfil kräver Vercel Preview eller förhandsvisning', async () => {
+  const { mallTextfiler, previewKravIText, exempelSomKravPreview } = await import('./mergekrav.js');
+  // Negativt: exempeltexten fälls.
+  assert.ok(previewKravIText(exempelSomKravPreview()).length > 0);
+  const fel = [];
+  for (const fil of mallTextfiler(mall)) {
+    // Proven nämner förbjudna formuleringar medvetet; kriterierna finns i övriga mallfiler.
+    if (fil.includes(`${mall}/tests/`)) continue;
+    const text = readFileSync(fil, 'utf8');
+    const hit = previewKravIText(text);
+    if (hit.length) fel.push(`${fil}: ${hit.join(' | ')}`);
+  }
+  assert.deepEqual(fel, []);
+});
+
+test('Elpriskollen-slug: liten ändring i mallen behåller grön npm test-yta', () => {
+  // Prov: mallen med elpriskollen innehåller CI + testskript (det en ny zeus-projekt-cell får).
+  const out = execFileSync(
+    'python3',
+    [
+      '-c',
+      'from cloud.provision import template_files\n'
+      + 'files = dict(template_files("elpriskollen"))\n'
+      +       'ci = files[".github/workflows/ci.yml"]\n'
+      + 'assert "npm test" in ci\n'
+      + 'assert not any("vercel" in l.lower() and (l.strip().startswith("run:") or "uses:" in l) for l in ci.splitlines())\n'
+      + 'readme = files["README.md"]\n'
+      + 'assert "Obligatoriska kontroller för merge" in readme\n'
+      + 'assert "aldrig blockera" in readme or "får aldrig blockera" in readme\n'
+      + 'pkg = __import__("json").loads(files["package.json"])\n'
+      + 'assert pkg["scripts"]["test"]\n'
+      + 'print("elpriskollen-ok")\n',
+    ],
+    { cwd: repo, encoding: 'utf8' },
+  );
+  assert.match(out, /elpriskollen-ok/);
+});
