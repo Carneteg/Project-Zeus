@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1 369:3"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -369,6 +369,7 @@ m364=""
 m365=""
 m366=""
 m367=""
+m369=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -509,6 +510,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 343:s, 355:s och 308:s självtest; den prövas sist, på en egen driftlik bas i driftens ordning
   # (tests/db/stoppad_omplanering_367.sh).
   if [ "$(basename "$f")" = "367_stoppad_omplanering.sql" ]; then m367="$f"; continue; fi
+  # 369 (omplaneringen fungerar också för projekt med baslinje) ersätter 367:s zeus_stopp_omplanera_367 och
+  # zeus_stopp_omplanerbar_367 och kräver 367, som bara finns i kastbara kopior; den prövas sist, på en egen driftlik bas
+  # i driftens ordning (tests/db/omplanering_baslinje_369.sh).
+  if [ "$(basename "$f")" = "369_omplanering_baslinje.sql" ]; then m369="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2566,6 +2571,17 @@ elif ! sh "$DIR/avsikt_tolka_366.sh" "$DB"; then echo "prov 366 misslyckades" >&
 # ja), mutationer, nattpasset före och efter, återställningen och 367 igen (tests/db/stoppad_omplanering_367.sh).
 if hoppa 367; then :; elif [ -z "$m367" ]; then echo "367 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/stoppad_omplanering_367.sh" "$DB"; then echo "prov 367 misslyckades" >&2; fail=1; fi
+# 369: omplaneringen av en stoppad del fungerar också för projekt med baslinje (rättning av 367, som i drift 2026-11-27
+# gav "planeringsmålet har okänd text efter 363:s svarsformat" för Polymorphic). På en egen driftlik bas i driftens ordning,
+# med 367: driftens läge lagt före installationen (ett projekt med rad i zeus_projekt_forstaelse och ägarens gällande
+# målprofil, ett med kapat mål och baslinje, ett utan baslinje och ett med fel av annat slag), provet som hade fångat
+# felet (med 367: två tekniska fel och ett ärende, inget uppdrag), stopp vid okänd källa, torrkörningens mönster, 369 två
+# gånger med självtestet 9/9 och 367:s 8/8, det driftlika provet (nollställningen, nästa svep lägger uppdragen med
+# blocket, stycket, reglerna, formatet och baslinjens krav i ordning, hela vägen till plan v6 och ägarens ja, omförsök
+# med baslinje, okänd text och en trigger som ändrar målet), tio installationer, mutationer, nattpasset före och efter,
+# återställningen och 369 igen (tests/db/omplanering_baslinje_369.sh).
+if hoppa 369; then :; elif [ -z "$m369" ]; then echo "369 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/omplanering_baslinje_369.sh" "$DB"; then echo "prov 369 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do
   case " $slutsedda " in *" ${slut_p%%:*} "*) ;; *) echo "slutprov ${slut_p%%:*} står i SLUTPROV men har inget block i selftest.sh" >&2; fail=1 ;; esac

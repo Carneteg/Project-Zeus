@@ -287,6 +287,14 @@
       "pr": null,
       "syfte": "Ägarbeslut Tobias 2026-11-26 (\"återigen fastnar zeus\", \"Ersätt v5, Zeus planerar om (Rekommenderas)\", AGARBESLUT): en stoppad del planeras om och fryser inte resten av planen (planen Zeus ända till ända v2, fas 2). När en del i en godkänd plan står stoppad, Zeus inte har något eget försök kvar (zeus_stopp_forsok_hinder_339), ingen fråga om delen väntar eller är besvarad och ett ja går att verkställa (zeus_stopp_ja_hinder_339), lägger Zeus ett planeringsuppdrag för en ny planversion genom den vanliga planeringsvägen (zeus_nasta_plan_lagg), ett per stoppad order (plus 356:s omförsök vid ett nekat format), med det som stoppade delen som rensad data i målet. Ägarens beslut 2026-11-26 cirka 22:20 CET (\"Alla stopp planeras om (Rekommenderas)\"): omplaneringen ersätter 339:s Ja/Nej-fråga för alla stopp. Förslaget går till ägaren som vanligt; ingen byggorder startas av 367. Ersätter med exakt textersättning zeus_nasta_plan_hinder (356: undantaget för en låst plan, bara i 367:s eget anrop), zeus_stopp_svep_339 (339: omplaneringen efter Zeus egna försök och före frågorna), zeus_projektens_lage (313) och zeus_projekt_puls (230) (läget säger vad som händer), samt källvakterna i zeus_selftest_rokprov_343 och zeus_selftest_platstak_355 (nya md5) och zeus_selftest_projekt_lage_308 (en stoppad del som planeras om visas med 367:s läge). Nya funktioner zeus_stopp_*_367 och zeus_selftest_stoppad_omplanering_367. Kräver 363 i drift före 367. Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
       "status": "reserverad"
+    },
+    {
+      "nummer": 369,
+      "agare": "claude",
+      "gren": "claude/omplanering-baslinje-369",
+      "pr": null,
+      "syfte": "Rättning av 367, som gick i drift 2026-11-27 13:55 CET (run 46002370304) och inte fungerar för projekt med baslinje: stoppvaktens svep gav för Polymorphic \"planeringsmålet har okänd text efter 363:s svarsformat\" två gånger och sedan ett ärende (fas tekniskt_fel), inget planeringsuppdrag. Rotorsak: triggern zeus_237_uppdrag_baslinje skriver om planeringsmålet för projekt med en rad i zeus_projekt_forstaelse (ett block före den första regelraden och baslinjens krav sist), och 367 läste målet efter triggern. 369 lägger zeus_stopp_baslinje_dela_369 (delar det insatta målet i grunden, grindens block och baslinjens krav; kravet känns igen på 237:s fasta text och delningen prövas mot zeus_planeringsmal_baslinje) och ersätter med exakt textersättning zeus_stopp_omplanera_367 (367:s logik arbetar på grunden; målet sätts ihop som lärdomarna, blocket, 367:s stycke, reglerna, svarsformatet, 356:s stycke och baslinjens krav, och läses tillbaka) och zeus_stopp_omplanerbar_367 (räknaren 'två tekniska fel i rad' börjar om efter händelsen stopp369_nollstallning, som installationen lägger en gång för ordrarna med baslinjefelet). Källkontrollerar baslinjegrinden, baslinjemålet, planeringsvägen, 363:s mål och 367:s övriga funktioner. Lägger zeus_selftest_omplanering_baslinje_369. Nummer 368 används av en annan pågående gren (claude/agarfragor-zeus-gor-sjalv), som inte är på main. Kräver 367 i drift och Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -1969,6 +1977,20 @@
       "lage": "PR #1111 öppen. Rättningar efter granskningen (L1–L2, Geminis fynd om synkront fel) och provet i kontrakt.yml ligger i grenen; väntar på granskning av exakt head, grön CI och ägarens merge.",
       "gren": "claude/ide-oppna-lank",
       "pr": 1111
+    },
+    {
+      "id": "369-omplanering-baslinje-20261127",
+      "vad": "Migration 369: omplaneringen av en stoppad del fungerar också för projekt med baslinje. 367 gick i drift 2026-11-27 13:55 CET (run 46002370304); 14:00 och 14:10 CET gav svepet \"planeringsmålet har okänd text efter 363:s svarsformat\" för Polymorphic, och 14:10 öppnades ett ärende hos claude (fas tekniskt_fel). Inget planeringsuppdrag lades. Triggern zeus_237_uppdrag_baslinje lägger baslinjens block före reglerna och baslinjens krav efter svarsformatet i planeringsmålet för projekt med en rad i zeus_projekt_forstaelse; 367 läste målet efter triggern, och dess fixturer hade ingen sådan rad. 369 gör omplaneringen riktig med och utan baslinje, med och utan kapat mål och med och utan 356:s omförsöksstycke, nollställer räknaren för de ordrar som fick baslinjefelet och gör fixturerna driftlika (rad i zeus_projekt_forstaelse, ägarens gällande målprofil, importerat repo).",
+      "kedjesteg": "undantag (rättning av 367 efter driftfel 2026-11-27; planen Zeus ända till ända v2, fas 2)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "skrivomrade": "supabase/migrations/369_omplanering_baslinje.sql (ny), supabase/rollback/369_omplanering_baslinje.sql (ny), tests/db/omplanering_baslinje_369.sh (ny), tests/test_migration_369.py (ny), tests/db/selftest.sh (SLUTPROV del 3), scripts/isolerat_prov.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (deferred), docs/zeus/CI.md (tabellen över delar), supabase/migrations/STATUS.json, den här filen och den byggda sites-admin/v3/index.html (node sites-admin/build.mjs: sidan bär uppdragslistan ur den här filen; ingen källa under sites-admin/ är ändrad).",
+      "klart": "sh tests/db/omplanering_baslinje_369.sh grön (driftlik bas med 367, driftens läge före och efter, provet som hade fångat felet, mutationer, tio installationer, nattpasset, återställning); SELFTEST_DEL=slut-3 sh tests/db/selftest.sh grön; tests.test_migration_369, tests.test_migration_367, tests.test_reservationer, tests.test_contracts, tests.test_zeus_drift_godkand, tests.test_isolerat_prov, tests.test_migration_327, tests.test_migration_330 och tests.test_agarbeslut gröna; node sites-admin/build.mjs --check grön.",
+      "beroenden": "367 i drift (2026-11-27 13:55 CET, run 46002370304; STATUS-raden står kvar under ej_i_drift tills kvittot är mergat). 369 källkontrollerar 367:s funktioner, baslinjegrinden (332), planeringsvägen (356) och planeringsmålet (363). Nummer 368 hör till grenen claude/agarfragor-zeus-gor-sjalv, som inte är på main; 369 beror inte på den.",
+      "kraver_tobias": "Ja för merge (supabase/migrations/ står på C-listan) och ett drift-ja bundet till SQL-filens sha256. Inget drift-ja är givet; ingen post i DRIFT_JA.json.",
+      "lage": "Byggd lokalt på grenen 2026-11-27 från main b16e184b. Inte granskad, inte pushad, ingen PR.",
+      "gren": "claude/omplanering-baslinje-369",
+      "pr": null
     }
   ]
 }
