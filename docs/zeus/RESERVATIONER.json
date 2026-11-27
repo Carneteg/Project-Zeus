@@ -1920,6 +1920,20 @@
       "lage": "Byggd lokalt på grenen, ingen PR ännu.",
       "gren": "claude/364-sjalvtest-drift",
       "pr": null
+    },
+    {
+      "id": "kommandobryggan-ide-oppna-lank-20261126",
+      "vad": "Länken \"Öppna idén\" i beslutskortet för en idé leder till just den idén med beslutsknapparna synliga (Tobias 2026-11-26 cirka 20:25 CET: \"denna går inte att fatta beslut kring då det inte händer något när man trycker öppna ideen\"). Kortet i rutan \"Behöver dig i Idéer\" länkade till #ideer; på Idéer-sidan ändrar en sådan länk inte adressen, så klicket gjorde ingenting. Köraden för en idé har idéns id som id (zeus_beslutsko, 192), så länken blir #ideer/<ide_id> med data-ide-oppna; id:t prövas mot UUID-mönstret. tolkaHash tolkar adressen, och ideOppnaLank väljer idén i rätt flik, rullar till panelen \"Ditt beslut\" och sätter fokus på dess rubrik, också efter att områdessidans skal lagts tillbaka. På Idéer-sidan sker det utan sidbyte. Skydden från val i listan gäller (ideUpptagen, frågan om osparade beslutsfält). Finns idén inte i listan läses listan om en gång och sedan visas ett meddelande. \"Väntar på dig\" länkar till samma adress. Ingen SQL och inga nya källor.",
+      "kedjesteg": "undantag (ägarens felrapport 2026-11-26)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "skrivomrade": "sites-admin/v3/src/js/10-rutter.js (tolkaHash och visaRutt), 41-beslut.js (länken i beslutKort), 41c-vantar.js (länken för idéer), 50a-ideer.js, 50b-ideer-vy.js och 50c-ideer-skriv.js, sites-admin/v3/src/css/02-komponenter.css, den byggda sites-admin/v3/index.html (node sites-admin/build.mjs), proven sites-admin/test-v3-ide-oppna-lank.cjs (nytt), test-v3-beslut-kort.cjs och test-v3-vantar.cjs (en rad var: länkens adress), docs/zeus/AGARBESLUT.md och den här filen.",
+      "klart": "node sites-admin/build.mjs --check och alla sites-admin/test-v3-*.cjs gröna; test-v3-ide-oppna-lank.cjs blir rött när länken sätts tillbaka till #ideer och när klickhanteraren tas bort; tests.test_contracts, tests.test_reservationer och tests.test_cockpit_live gröna; prövat i Chromium mot den byggda sidan med stubbad data.",
+      "beroenden": "Inga.",
+      "kraver_tobias": "Ja för merge: sites-admin/ står på C-listan.",
+      "lage": "PR #1111 öppen. Rättningar efter granskningen (L1–L2, Geminis fynd om synkront fel) och provet i kontrakt.yml ligger i grenen; väntar på granskning av exakt head, grön CI och ägarens merge.",
+      "gren": "claude/ide-oppna-lank",
+      "pr": 1111
     }
   ]
 }
