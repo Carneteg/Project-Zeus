@@ -76,6 +76,14 @@ test('index.html har väntelista med e-post, samtycke och avregistrering', () =>
   assert.doesNotMatch(html, /id="vantelista-publicering"/);
 });
 
+test('väntelisteformuläret postar till låtsad adress utan skript', () => {
+  const html = readFileSync(join(mall, 'index.html'), 'utf8');
+  const form = html.match(/<form\b[^>]*\bid="vantelista"[^>]*>/);
+  assert.ok(form, 'formuläret saknas');
+  assert.match(form[0], /\bmethod="post"/i);
+  assert.match(form[0], /\baction="https:\/\/example\.invalid\/zeus-vantelista"/);
+});
+
 function oppnaVantelista(url) {
   const statusEl = { textContent: '' };
   const box = { checked: false };
