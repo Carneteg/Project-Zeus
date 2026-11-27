@@ -35,7 +35,8 @@ export type VaxelRequest = {
   /** Valfri tillåten lista av modellfamiljer (provider-id). Saknas fältet = ingen begränsning; null avvisas (schema är array). */
   las_familjer?: string[];
   /** true = svar måste innehålla ett tolkbart ```json```-block; false = ingen formkontroll.
-   *  Saknas: auto bara när prompten ber om blocket och klassen inte är en dokumentklass (se anropKraverJsonBlock). */
+   *  Saknas: auto bara när prompten ber om blocket, klassen inte är en dokumentklass och anropet saknar
+   *  verktyg (se anropKraverJsonBlock). */
   kraver_json_block?: boolean;
   request: Record<string, unknown> & { messages: unknown[]; max_tokens: number };
 };
