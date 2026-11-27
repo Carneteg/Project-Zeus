@@ -1271,3 +1271,11 @@ Auto på ```json var som helst i prompten räknar ett giltigt prosa-svar i `las-
 ## 2026-11-25 — Växeln: unacknowledged_recent_failure avklingar
 
 Tobias 2026-11-13-regeln (inget mer arbete efter okvitterat fel) hålls i `UNACKNOWLEDGED_HOLD_MS` (1 h). Efter hold blir familjen åter valbar som obekräftad eller med äldre kvitto; annars stänger den ute permanent (mistral-small/gpt-6-luna). Klar efter fel = omedelbar kvittering. Publicering av ändringen kräver Tobias.
+
+## 2026-11-25 — Projektmall väntelista mot låtsad adress
+
+K5-mallen får väntelista med `data-url` på `https://example.invalid/...` tills Claude K5 (databas/RLS) är i drift. Skriptet ska använda `content-type: text/plain`, `credentials: "omit"` och aldrig nycklar/cookies. Prov ska fälla hemligheter och kräva samtyckestext + avregistreringslänk.
+
+## 2026-11-26 — Väntelista: kör samtycke och e-post, publicera inte låtsad adress
+
+Regex mot `zeus-vantelista.js` fäller inte att `!samtycke` tas bort. Kör skriptet i en attrapp-DOM: 0 fetch utan samtycke, 1 med giltig e-post. "abc" ska ge 0 anrop. E-post får vara högst 254 tecken. Sidan får inte publiceras förrän riktig mottagare och avregistrering finns; publicering kräver eget ja. Varningen ska vara en HTML-kommentar, inte synlig text, eftersom mallen kopieras till projektsidor.

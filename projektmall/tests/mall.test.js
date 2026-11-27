@@ -5,6 +5,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import vm from 'node:vm';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const mall = join(here, '..');
@@ -58,6 +59,130 @@ test('zeus-besok.js skickar sidvisning med sendBeacon text/plain utan cookies', 
   assert.doesNotMatch(js, /sessionStorage/);
 });
 
+test('index.html har väntelista med e-post, samtycke och avregistrering', () => {
+  const html = readFileSync(join(mall, 'index.html'), 'utf8');
+  assert.match(html, /id="vantelista"/);
+  assert.match(html, /type="email"/);
+  assert.match(html, /name="samtycke"/);
+  assert.match(html, /samtycker till att ni sparar min e-post/i);
+  assert.match(html, /id="vantelista-avregistrera"/);
+  assert.match(html, /zeus-vantelista\.js/);
+  assert.match(html, /example\.invalid\/zeus-vantelista/);
+  const kommentarer = html.match(/<!--[\s\S]*?-->/g) || [];
+  assert.ok(kommentarer.some((k) =>
+    /får inte publiceras förrän riktig mottagare och avregistrering finns/.test(k)
+    && /Publicering kräver eget ja/.test(k)));
+  assert.doesNotMatch(html.replace(/<!--[\s\S]*?-->/g, ''), /får inte publiceras förrän/);
+  assert.doesNotMatch(html, /id="vantelista-publicering"/);
+});
+
+test('väntelisteformuläret postar till låtsad adress utan skript', () => {
+  const html = readFileSync(join(mall, 'index.html'), 'utf8');
+  const form = html.match(/<form\b[^>]*\bid="vantelista"[^>]*>/);
+  assert.ok(form, 'formuläret saknas');
+  assert.match(form[0], /\bmethod="post"/i);
+  assert.match(form[0], /\baction="https:\/\/example\.invalid\/zeus-vantelista"/);
+});
+
+function oppnaVantelista(url) {
+  const statusEl = { textContent: '' };
+  const box = { checked: false };
+  const falt = { value: '' };
+  let lyssnare = null;
+  const form = {
+    email: falt,
+    samtycke: box,
+    getAttribute(namn) {
+      if (namn === 'data-url') return url;
+      if (namn === 'data-projekt') return 'prov';
+      return '';
+    },
+    addEventListener(typ, fn) {
+      if (typ === 'submit') lyssnare = fn;
+    },
+  };
+  const anrop = [];
+  vm.runInNewContext(readFileSync(join(mall, 'zeus-vantelista.js'), 'utf8'), {
+    document: {
+      getElementById(id) {
+        if (id === 'vantelista') return form;
+        if (id === 'vantelista-status') return statusEl;
+        return null;
+      },
+    },
+    fetch(adress, opts) {
+      anrop.push({ adress, opts });
+      return Promise.resolve({ ok: true });
+    },
+  });
+  assert.equal(typeof lyssnare, 'function');
+  return {
+    anrop,
+    falt,
+    box,
+    submit() {
+      lyssnare({ preventDefault() {} });
+      return Promise.resolve().then(() => statusEl.textContent);
+    },
+  };
+}
+
+test('väntelistan gör 0 anrop utan samtycke och 1 med', async () => {
+  const sida = oppnaVantelista('https://example.test/zeus-vantelista');
+  sida.falt.value = 'a@b.co';
+  sida.box.checked = false;
+  assert.equal(await sida.submit(), 'E-post och samtycke krävs.');
+  assert.equal(sida.anrop.length, 0);
+  sida.box.checked = true;
+  assert.equal(await sida.submit(), 'Du står på väntelistan.');
+  assert.equal(sida.anrop.length, 1);
+  const opts = sida.anrop[0].opts;
+  assert.equal(opts.credentials, 'omit');
+  assert.equal(opts.headers['content-type'], 'text/plain');
+  const kropp = JSON.parse(opts.body);
+  assert.equal(kropp.email, 'a@b.co');
+  assert.equal(kropp.samtycke, true);
+  assert.equal(kropp.typ, 'vantelista');
+});
+
+test('ogiltig e-post skickas inte', async () => {
+  const sida = oppnaVantelista('https://example.test/zeus-vantelista');
+  sida.falt.value = 'abc';
+  sida.box.checked = true;
+  assert.equal(await sida.submit(), 'Ange en giltig e-postadress.');
+  assert.equal(sida.anrop.length, 0);
+});
+
+test('e-post längre än 254 tecken skickas inte', async () => {
+  const sida = oppnaVantelista('https://example.test/zeus-vantelista');
+  sida.box.checked = true;
+  sida.falt.value = `${'a'.repeat(243)}@example.com`;
+  assert.equal(sida.falt.value.length, 255);
+  assert.equal(await sida.submit(), 'Ange en giltig e-postadress.');
+  assert.equal(sida.anrop.length, 0);
+  sida.falt.value = `${'a'.repeat(242)}@example.com`;
+  assert.equal(sida.falt.value.length, 254);
+  assert.equal(await sida.submit(), 'Du står på väntelistan.');
+  assert.equal(sida.anrop.length, 1);
+});
+
+test('låtsad adress anropas inte ens med giltig e-post och samtycke', async () => {
+  const sida = oppnaVantelista('https://example.invalid/zeus-vantelista');
+  sida.falt.value = 'a@b.co';
+  sida.box.checked = true;
+  assert.equal(await sida.submit(), 'Väntelistan är inte kopplad än.');
+  assert.equal(sida.anrop.length, 0);
+});
+
+test('zeus-vantelista.js skickar text/plain utan cookies eller nycklar', () => {
+  const js = readFileSync(join(mall, 'zeus-vantelista.js'), 'utf8');
+  assert.match(js, /content-type.*text\/plain/);
+  assert.match(js, /credentials:\s*"omit"/);
+  assert.match(js, /typ:\s*"vantelista"/);
+  assert.doesNotMatch(js, /service_role|SUPABASE_SERVICE|api[_-]?key|sk-[a-zA-Z0-9]/i);
+  assert.doesNotMatch(js, /document\.cookie|localStorage|sessionStorage/);
+});
+
 test('mallen med insatt slug ryms under MALL_MAX i cloud/provision.py', () => {
   // Läser bara MALL_MAX / template_files; ändrar inte provisioneringen.
   const out = execFileSync(
@@ -68,6 +193,7 @@ test('mallen med insatt slug ryms under MALL_MAX i cloud/provision.py', () => {
       + 'files = template_files("elpriskollen")\n'
       + 'total = sum(len(t.encode()) for _, t in files)\n'
       + 'assert any(r == "zeus-besok.js" for r, _ in files)\n'
+      + 'assert any(r == "zeus-vantelista.js" for r, _ in files)\n'
       + 'assert any("data-projekt=\\"elpriskollen\\"" in t for r, t in files if r == "index.html")\n'
       + 'print(MALL_MAX, total)\n'
       + 'assert total <= MALL_MAX, (total, MALL_MAX)\n',
