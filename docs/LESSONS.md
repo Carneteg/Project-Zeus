@@ -1272,6 +1272,10 @@ Auto på ```json var som helst i prompten räknar ett giltigt prosa-svar i `las-
 
 Tobias 2026-11-13-regeln (inget mer arbete efter okvitterat fel) hålls i `UNACKNOWLEDGED_HOLD_MS` (1 h). Efter hold blir familjen åter valbar som obekräftad eller med äldre kvitto; annars stänger den ute permanent (mistral-small/gpt-6-luna). Klar efter fel = omedelbar kvittering. Publicering av ändringen kräver Tobias.
 
+## 2026-11-25 — Växeln hopporsakskoder
+
+Hoppad rad i `zeus_vaxel_log.fel` ska vara en av `HOPP_ORSAKER` (verktyg, format, policy, anslutning, kvot). Fri text mappar via `hoppOrsakKod` i `skip()`; okänd text → `policy`. Publicering av Växeln krävs innan SELECT i drift visar bara koderna.
+
 ## 2026-11-25 — Projektmall väntelista mot låtsad adress
 
 K5-mallen får väntelista med `data-url` på `https://example.invalid/...` tills Claude K5 (databas/RLS) är i drift. Skriptet ska använda `content-type: text/plain`, `credentials: "omit"` och aldrig nycklar/cookies. Prov ska fälla hemligheter och kräva samtyckestext + avregistreringslänk.

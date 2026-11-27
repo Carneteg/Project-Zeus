@@ -400,7 +400,7 @@ class Migration367(unittest.TestCase):
                      "Alla stopp planeras om (Rekommenderas)", "ersätter alltså 339:s Ja/Nej-fråga", "som mest 40 kr per stoppad order",
                      "godkänner fortfarande varje ny plan innan något byggs", "Kända begränsningar: (L3)", "bunt = 'agarens_avsikt'", "tests/db/stoppad_omplanering_367.sh",
                      "supabase/rollback/367_stoppad_omplanering.sql", "(väntat 8/8)", "Läs i drift FÖRE", "Läs i drift EFTER",
-                     "Väntad effekt för Polymorphic", "inget drift-ja är givet", "ingen grant till någon API-roll",
+                     "Väntad effekt för Polymorphic", 'Drift-ja givet 2026-11-27 cirka 12:50 CET: "ja 367 7063046c"', "ingen grant till någon API-roll",
                      "zeus.omplanering_367", "Ingen byggorder startas av 367", "återigen fastnar zeus",
                      "Ersätt v5, Zeus planerar om (Rekommenderas)"):
             self.assertIn(ord_, text, ord_)
@@ -413,9 +413,11 @@ class Migration367(unittest.TestCase):
         for nr in krav:
             if nr != "363":  # 363 driftsätts före 367; tills dess står den inte under i_drift
                 self.assertIn(nr, status["i_drift"])
-        # Inget drift-ja är givet: 367 står inte i DRIFT_JA.json. När ja:t ges är det bundet till exakt de här filerna.
+        # Ägarens drift-ja 2026-11-27 ("ja 367 7063046c") är bundet till exakt de här filerna.
         ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))["migrationer"]
-        if "367" in ja:
+        self.assertIn("367", ja)
+        self.assertEqual(ja["367"]["citat"], "ja 367 7063046c")
+        if True:
             self.assertEqual(ja["367"]["sql_sha256"], hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest())
             self.assertEqual(ja["367"]["rollback_sha256"], hashlib.sha256((ROOT / "supabase/rollback" / MIG_NAMN).read_bytes()).hexdigest())
         res = json.loads((ROOT / "docs/zeus/RESERVATIONER.json").read_text(encoding="utf-8"))
