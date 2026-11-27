@@ -2010,6 +2010,19 @@
       "status": "pågår"
     },
     {
+      "id": "cursor-baslinje-till-bygge-20261127",
+      "vad": "Utredning #1131: varför Zeus inte tar projekt från baslinje till bygge; om modell/moln når GitHub. Bara rapport.",
+      "kedjesteg": "undantag (rött i drift / utredning)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "arende": 1131,
+      "status": "pågår",
+      "skrivomrade": "docs/zeus/overlamning/cursor-baslinje-till-bygge-20261127.md, docs/zeus/RESERVATIONER.json (egen rad)",
+      "gren": "cursor/baslinje-till-bygge-1131-e4c9",
+      "pr": 1132,
+      "lage": "PR #1132. Rapport-only #1131. Exact binder till PR-head. Claude BK-A. Cursor mergar inte."
+    },
+    {
       "id": "cursor-just-nu-projektsidor-20261127",
       "vad": "Kommandobryggan: Just nu på Arbetsrum/Styrning/Portfölj visar beslut med knappar, annars ägare ur zeus_projektens_lage, annars okänt (#1110). Inga nya skrivvägar; Zeus-vy orörd.",
       "kedjesteg": "R4 (ägarbeslut synliga där ägaren tittar)",
@@ -2021,7 +2034,7 @@
       "klart": "Tre lägen i klientprov + Portfölj beslutKort + icke-tom fallback; build --check; Exact GODKÄNN.",
       "beroenden": "#1105 mergad. Migration 367 förbättrar läget men krävs inte.",
       "kraver_tobias": "Ja: PR:en ändrar .github/workflows/kontrakt.yml (C-listan).",
-      "lage": "PR #1128. Rematch main bed00760 (#1127). pfLageKartaForFilter + Just nu beslutKort. Exact binder till PR-head. kontrakt.yml C-lista → Tobias. Cursor mergar inte.",
+      "lage": "PR #1128. Rematch main 48a07742 (#1132). pfLageKartaForFilter + Just nu beslutKort. Exact binder till PR-head. kontrakt.yml C-lista → Tobias. Cursor mergar inte.",
       "gren": "cursor/projektsidor-just-nu-1110-4ba6",
       "pr": 1128,
       "arende": 1110
