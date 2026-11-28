@@ -36,6 +36,10 @@ Granskning, CI, C-listan och drift följer `AGENTS.md`, `AUTONOMI.md` och `DRIFT
 | C8 | Provet 1.6 med jämförelse, andra ändring och återställning | C1, C2, C3, C4, C7, K1, X2, X3 | – |
 | C9 | Kartlägg gamla körvägar | C8 | – |
 | C10 | Driftansvarigs första uppdrag | C8 | – |
+| C11 | Roll-loggen: vad, varför, status och belägg per roll och projekt | C1 | drift-ja |
+| C12 | Rådslag mellan modeller före en ägarfråga | C1, C11 | drift-ja |
+| C13 | QA-rollen | C3, C11 | drift-ja |
+| C14 | Zeus driftbudget 2000 kr (klar 28/11) | – | ändrar inställningen |
 
 ## Codex
 
@@ -58,6 +62,8 @@ Granskning, CI, C-listan och drift följer `AGENTS.md`, `AUTONOMI.md` och `DRIFT
 | K3 | Projektläget i Kommandobryggan | K1, C3 | – |
 | K4 | Projektledarens beslut i Kommandobryggan | C7, K3 | – |
 | K5 | PR-mallen med hinder, möjliggör och bevisande körning | – | merge (C-listan) |
+| K6 | Rollpaneler per projekt i Kommandobryggan | C11 | – |
+| K7 | Kortet Pengar och sökningen bland inställningarna (#1149) | – | – |
 
 ## Andra produkter
 
