@@ -121,12 +121,30 @@ function instVisaVarde(rad){
  return (v===true?'Ja':v===false?'Nej':v===null||v===''?'tomt':typeof v==='object'?JSON.stringify(v):String(v))+(rad.enhet&&v!==null&&typeof v!=='boolean'?' '+rad.enhet:'');
 }
 function instEtikett(item,rader){return INST_ETIKETT[item.id]||(item.kalla.nyckel&&rader?.[0]?.beskrivning)||item.id;}
+// Ett värde på själva raden: nyckelns varde, eller en tabellrad med en enda kolumn (arbetsyta.budget).
+// Flera kolumner eller flera rader har inget enda värde och ska visa Öppna, inte se ut som en rubrik.
+function instKortVarde(item,rader){
+ if(!rader||rader.length!==1)return null;
+ if(item.kalla.nyckel)return instVisaVarde(rader[0]);
+ const kol=item.kalla.kolumner||[];
+ if(kol.length!==1)return null;
+ const v=rader[0][kol[0]];
+ if(v!==null&&typeof v==='object')return null;
+ if(typeof v==='boolean')return v?'Ja':'Nej';
+ if(v===null||v==='')return 'tomt';
+ if(kol[0]==='monthly_budget_sek'||/_sek$/.test(kol[0]))return fkBelopp(v);
+ return String(v);
+}
+function instSammanfattning(item,rader,kanAndra){
+ const kort=instKortVarde(item,rader),namn='<span class="inst-namn">'+esc(instEtikett(item,rader))+'</span>';
+ if(kort==null)return namn+'<span class="inst-oppna">Öppna <span aria-hidden="true">→</span></span>';
+ return namn+'<span class="num inst-varde">'+esc(kort)+'</span>'+(kanAndra?'<button type="button" class="fk-lankknapp inst-andra" data-inst-andra="'+esc(item.id)+'">Ändra</button>':'');
+}
 function instPost(item,d){
- if(['sjalvbygge.budget_sek','sjalvbygge.pilot_budget_sek'].includes(item.id))return '<details class="inst" data-inst="'+esc(item.id)+'"><summary>Historisk cellbudget</summary><p>Detta tak används inte sedan migration 252. Zeus egen cell delar det gemensamma månadstaket. Aktuellt belopp finns under Ekonomi.</p></details>';
+ if(['sjalvbygge.budget_sek','sjalvbygge.pilot_budget_sek'].includes(item.id))return '<details class="inst" data-inst="'+esc(item.id)+'"><summary><span class="inst-namn">Historisk cellbudget</span><span class="inst-oppna">Öppna <span aria-hidden="true">→</span></span></summary><p>Detta tak används inte sedan migration 252. Zeus egen cell delar det gemensamma månadstaket. Aktuellt belopp finns under Ekonomi.</p></details>';
  const tabell=item.kalla.tabell,annan=INST_ANNANSTANS[item.id],rader=annan&&item.id!=='nodstopp'?null:instRader(item,d);
  const lasbar=!annan&&INST_PK[tabell]&&(item.kalla.nyckel||item.sites==='byggd');
- const varde=item.kalla.nyckel&&rader?.length===1?'<span class="num inst-varde">'+esc(instVisaVarde(rader[0]))+'</span>':'';
- let h='<details class="inst" data-inst="'+esc(item.id)+'"><summary><span class="inst-namn">'+esc(instEtikett(item,rader))+'</span>'+varde
+ let h='<details class="inst" data-inst="'+esc(item.id)+'"><summary>'+instSammanfattning(item,rader,!!(lasbar&&rader?.length))
   +(item.sites==='att_bygga'?'<span class="chip zeus">Ny här</span>':'')+'</summary><div class="inst-kropp">';
  const beskr=[item.kalla.nyckel&&rader?.[0]?.beskrivning&&INST_ETIKETT[item.id]?rader[0].beskrivning:'',item.anmarkning||''].filter(Boolean);
  h+=beskr.map(t=>'<p>'+esc(t)+'</p>').join('');
@@ -171,6 +189,7 @@ async function vyZeusInstallningar(fokuserad=document.activeElement){
  const fokus=rad?{id:rad.dataset.inst,rad:form?.dataset.instRad,kol:fokuserad.dataset?.column,submit:fokuserad.matches?.('button[type="submit"]')}:null;
  const loggFokus=fokuserad?.closest?.('#instLogg')?fokuserad.dataset?.instAngra:null;
  instData=await lasInstallningar();
+ instData.pengar=await fkLasPengar();
  $('vy').innerHTML=ritaInstallningar(instData);
  fkInstFiltrera(fkInstSokOrd);
  for(const detalj of $('vy').querySelectorAll?.('[data-inst]')||[])if(oppna.includes(detalj.dataset.inst))detalj.open=true;

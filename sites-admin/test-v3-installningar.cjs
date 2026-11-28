@@ -45,10 +45,20 @@ const bas = () => ({
   zeus_model_prices: [{ provider: 'anthropic', model: 'm1', tier: 'mellan', sek_per_mtok_in: 30, sek_per_mtok_out: 150, sek_per_mtok_cache_las: null, sek_per_mtok_cache_skriv: null, lang_kontext_troskel: null, lang_kontext_faktor: null, aktiv: true, kalla: null, kontrollerad_den: null, kontext_tak_tokens: null, updated_at: T }],
   zeus_model_price_schedule: [],
   zeus_klasser: [{ klass: 'skriva', beskrivning: 'Skriva', max_tokens_tak: 4000, aktiv: true, updated_at: T }],
-  zeus_installningar: [inst('nodstopp', false, 'bool'), inst('vaxel.max_forsok', 3), inst('modellas.max_dagar', 30), inst('utskick.instantly_konton', 'a@utskick.se', 'text'), inst('granskning.bygge', true, 'bool'), inst('fordelning.lage', '<b>skugga</b>', 'text')],
+  zeus_installningar: [inst('nodstopp', false, 'bool'), inst('vaxel.max_forsok', 3), inst('modellas.max_dagar', 30), inst('utskick.instantly_konton', 'a@utskick.se', 'text'), inst('granskning.bygge', true, 'bool'), inst('fordelning.lage', '<b>skugga</b>', 'text'), inst('budget.manadstak_totalt_sek', 5000, 'heltal', { enhet: 'kr' }), inst('vaxel.manadstak_sek', 2000, 'heltal', { enhet: 'kr' })],
   agent_schedules: [
     { id: U(6), workspace_id: ZEUS, name: 'Morgon', goal: 'Rapport', run_at: '07:30:00', run_dow: null, run_dom: null, enabled: true, budget_gated: false, requires_capability: null },
     { id: U(7), workspace_id: PROJ, name: 'Projektets schema', goal: 'x', run_at: '08:00:00', run_dow: null, run_dom: null, enabled: true, budget_gated: false, requires_capability: null },
+  ],
+  zeus_cell_ekonomi: [
+    { niva: 'totalt', namn: 'Hela Zeus', forbrukat_manad_sek: 120, github_manad_sek: 0, forbrukat_totalt_sek: 400, intakt_verifierad_sek: 0, intakt_antagen_sek: 0, netto_sek: -400, manad_start: '2026-11-01T00:00:00+01:00' },
+    { niva: 'zeus', namn: 'Zeus', forbrukat_manad_sek: 40, github_manad_sek: 0, forbrukat_totalt_sek: 80, intakt_verifierad_sek: 0, intakt_antagen_sek: 0, netto_sek: -80, manad_start: '2026-11-01T00:00:00+01:00' },
+  ],
+  zeus_vaxel_log: [
+    { kostnad_sek: 12.5, status: 'klar', created_at: '2026-11-02T00:00:00+01:00' },
+    { kostnad_sek: 7.5, status: 'reserverad', created_at: '2026-11-03T00:00:00+01:00' },
+    { kostnad_sek: 99, status: 'hoppad', created_at: '2026-11-03T00:00:00+01:00' },
+    { kostnad_sek: 50, status: 'klar', created_at: '2026-10-01T00:00:00+01:00' },
   ],
   zeus_installning_logg: [
     { id: U(8), tabell: 'zeus_installningar', nyckel: { nyckel: 'vaxel.max_forsok' }, handling: 'update', fore: { varde: 2 }, efter: { varde: 3 }, andrade_falt: ['varde'], aktor: 'Ägaren', transaktion: 11, angrar: null, created_at: T },
@@ -65,11 +75,13 @@ function setup({ data = bas(), version = { nycklar: 2, arbetsytor: 2, vaxel: 2, 
     const k = {
       select: () => k, order: () => k, limit: () => k,
       eq: (c, v) => { st.filter.push(['eq', c, v]); return k; }, is: (c, v) => { st.filter.push(['is', c, v]); return k; },
+      gte: (c, v) => { st.filter.push(['gte', c, v]); return k; }, lt: (c, v) => { st.filter.push(['lt', c, v]); return k; },
+      in: (c, v) => { st.filter.push(['in', c, v]); return k; },
       update: (p) => { st.op = 'update'; st.patch = p; return k; }, insert: (p) => { st.op = 'insert'; st.patch = p; return k; }, delete: () => { st.op = 'delete'; return k; },
       maybeSingle: async () => ({ data: (data[t] || []).find((r) => st.filter.every(([, c, v]) => r[c] === v)) || null, error: null }),
       then: (f, r) => {
         let res;
-        if (st.op === 'select') { fragor.push(t); res = fel[t] ? { data: null, error: fel[t] } : { data: (data[t] || []).filter((r) => st.filter.every(([op, c, v]) => op === 'is' ? r[c] === null : r[c] === v)), error: null }; }
+        if (st.op === 'select') { fragor.push(t); res = fel[t] ? { data: null, error: fel[t] } : { data: (data[t] || []).filter((r) => st.filter.every(([op, c, v]) => op === 'is' ? r[c] === null : op === 'gte' ? r[c] >= v : op === 'lt' ? r[c] < v : op === 'in' ? v.includes(r[c]) : r[c] === v)), error: null }; }
         else { anrop.push([st.op, t, st.patch, st.filter]); res = svar[st.op + ':' + t] ? svar[st.op + ':' + t](st) : { data: [], error: null }; }
         return Promise.resolve(res).then(f, r);
       },
@@ -84,7 +96,7 @@ function setup({ data = bas(), version = { nycklar: 2, arbetsytor: 2, vaxel: 2, 
   const bekraftelser = [];
   const ctx = { createClient: () => sb, crypto: { randomUUID: () => U(99) }, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { bekraftelser.push(t); return bekrafta; }, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vy=vyZeusInstallningar;this.spara=instSpara;this.taBort=instTaBortLas;this.angra=instAngra;this.saFunkar=vySaFunkar;this.reg=INST_REGISTER;this.angraPa=INST_ANGRA_PA;this.BYGGDA=BYGGDA;this.instFalt=instFalt;', ctx);
+  vm.runInContext(kod + ';this.vy=vyZeusInstallningar;this.spara=instSpara;this.taBort=instTaBortLas;this.angra=instAngra;this.saFunkar=vySaFunkar;this.reg=INST_REGISTER;this.angraPa=INST_ANGRA_PA;this.BYGGDA=BYGGDA;this.instFalt=instFalt;this.oppna=fkOppnaInstallning;', ctx);
   const skrivningar = () => anrop.filter((a) => a[0] !== 'rpc' || a[1] !== 'zeus_contract_version');
   return { ctx, nod, anrop, skrivningar, fragor, bekraftelser };
 }
@@ -125,6 +137,35 @@ function formular(itemId, rad, falt) {
                      && !h.includes('data-inst-angra="' + U(9) + '"') && h.includes('Ångra återställer hela transaktionen'), 'loggen avgränsas och Ångra finns för Zeus rad');
   else assert(h.includes('Ändringslogg · 1') && h.includes('Avstängd') && !h.includes('data-inst-angra'), 'loggen avgränsas och Ångra är avstängt');
   assert(h.includes('✓ Ansluten') && !h.includes(' disabled>Spara'), 'redigering är på');
+  // K7: kortet Pengar visar de tre taken med värde, förbrukat och Ändra. Zeus egen drift kommer från arbetsytan.
+  const pengar = h.slice(h.indexOf('id="fkPengar"'), h.indexOf('Vad Zeus får göra själv'));
+  assert(pengar.includes('Zeus egen drift') && pengar.includes('500 kr') && pengar.includes('Förbrukat denna månad: 40 kr'), 'Zeus egen drift syns med värde och förbrukat');
+  assert(pengar.includes('Gemensamt månadstak') && pengar.includes('5') && pengar.includes('Förbrukat denna månad: 120 kr'), 'gemensamt tak syns med förbrukat');
+  assert(pengar.includes('Modelltrafik genom Växeln') && pengar.includes('Förbrukat denna månad: 20 kr'), 'modelltrafiken räknar reserverad och klar, inte hoppad eller förra månaden');
+  assert(pengar.includes('data-fk-installning="arbetsyta.budget"') && pengar.includes('data-fk-installning="budget.manadstak_totalt_sek"') && pengar.includes('data-fk-installning="vaxel.manadstak_sek"'), 'varje tak har Ändra');
+  assert(pengar.includes('slår först') && pengar.includes('stoppar inte'), 'ordningen mellan taken står under dem');
+  const budgetRad = h.slice(h.indexOf('data-inst="arbetsyta.budget"'), h.indexOf('data-inst="arbetsyta.budget"') + 700);
+  assert(budgetRad.includes('500 kr') && budgetRad.includes('data-inst-andra="arbetsyta.budget"'), 'söklistan visar driftbudgetens värde och Ändra direkt');
+  const beskrivning = h.slice(h.indexOf('data-inst="arbetsyta.beskrivning"'), h.indexOf('data-inst="arbetsyta.beskrivning"') + 450);
+  assert(beskrivning.includes('Öppna') && beskrivning.includes('→') && !beskrivning.includes('data-inst-andra'), 'en rad utan ett enda värde visar Öppna, inte Ändra');
+  // Ändra öppnar formuläret i ett steg, också när det ligger i en inre utfällning.
+  {
+    const input = { tagName: 'INPUT', focus() { input.fokuserad = true; } };
+    const form = { querySelector: (sel) => String(sel).includes('input') ? input : null };
+    const inre = { open: false, querySelector: (sel) => sel === 'form' ? form : null };
+    const post = { dataset: { inst: 'arbetsyta.budget' }, open: false, scrollIntoView() {}, querySelector: (sel) => sel === 'form' ? form : null, querySelectorAll: (sel) => sel === 'details.inst-rad' ? [inre] : [] };
+    const vy = { querySelectorAll: (sel) => sel === '[data-inst]' ? [post] : sel === '.inst-omrade' ? [] : [] };
+    const avancerat = { open: false }, sok = { value: 'budget' }, antal = { textContent: '' };
+    const gammal = s.ctx.document.getElementById;
+    s.ctx.document.getElementById = (id) => id === 'vy' ? vy : id === 'fkAvancerat' ? avancerat : id === 'fkInstSok' ? sok : id === 'fkInstAntal' ? antal : gammal(id);
+    post.hidden = false;
+    s.ctx.oppna('arbetsyta.budget', false);
+    assert(avancerat.open && post.open && inre.open && input.fokuserad && sok.value === 'budget', 'Ändra på raden öppnar formuläret utan att tömma sökningen');
+    input.fokuserad = false; inre.open = false; post.open = false;
+    s.ctx.oppna('arbetsyta.budget', true);
+    assert(sok.value === '' && inre.open && input.fokuserad, 'Ändra i kortet öppnar samma formulär och visar hela listan');
+    s.ctx.document.getElementById = gammal;
+  }
 
   // Spara en inställning: bekräftelse, bara värdet, rätt nyckel och optimistisk låsning.
   s.skrivningar().length = 0;
