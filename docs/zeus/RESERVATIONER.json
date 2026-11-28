@@ -2069,7 +2069,7 @@
       "kraver_tobias": "Nej för merge av denna PR (sites-admin BK-A per AUTONOMI.md). Claude mergar efter GODKÄNN på exakt tip + grön CI.",
       "gren": "cursor/projektlage-kommandobryggan-b451",
       "pr": 1144,
-      "lage": "PR #1144. Rättning pushad efter GODKÄNN EFTER RÄTTNING. Väntar fristående Cursor-GODKÄNN + Claude omgranskning. Cursor mergar inte."
+      "lage": "PR #1144. Rättning tip 1c5cee6a Exact GODKÄNN. Väntar Claude omgranskning + merge (sites-admin BK-A). Cursor mergar inte."
     }
   ]
 }
