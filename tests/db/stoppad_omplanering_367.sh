@@ -646,6 +646,13 @@ for extra in "$@"; do
   test -n "$fn" || fel "$nr saknar självtest efter installation"
   r=$($Q -At -F'|' -d "$DB" -c "select count(*) filter (where ok), count(*) from $fn")
   test "${r%%|*}" = "${r#*|}" || fel "$nr självtest: $r"
+  if [ "$nr" = 370 ]; then
+    PROV370="${DB}_prov370"
+    kopia "$DB" "$PROV370"
+    fixtur_lage "$PROV370" >/dev/null
+    $Q -d "$PROV370" -f "$DIR/omplanering_370.sql" >/dev/null
+    slang "$PROV370"
+  fi
   echo "$nr OK: installerad efter 367 i driftlik kedja; självtest $r"
 done
 echo '367 OK: alla prov gröna'

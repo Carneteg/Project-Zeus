@@ -8,7 +8,7 @@ SQL = (ROOT / "supabase/migrations/370_omplanering_utan_syskonlas.sql").read_tex
 class Migration370(unittest.TestCase):
     def test_tre_las_ersatts_snava(self):
         self.assertIn("zeus_tekniskt_omforsok_370", SQL)
-        self.assertIn("zeus.tekniskt_omforsok_370", SQL)
+        self.assertIn("if not zeus_tekniskt_omforsok_370(x) then", SQL)
         self.assertIn("24 hours", SQL)
         self.assertIn("zeus_byggplan_kvar", SQL)
         self.assertIn("ett stoppat syskon blockerar inte", SQL)
@@ -21,7 +21,8 @@ class Migration370(unittest.TestCase):
 
     def test_produktionskallorna_kontrolleras(self):
         for fn in ("zeus_moln_nasta_bygge", "zeus_stopp_omplanerbar_367",
-                   "zeus_nasta_plan_hinder", "zeus_stopp_omplanera_367"):
+                   "zeus_stopp_omplanera_367", "zeus_byggplan_godkann_intern",
+                   "zeus_byggplan_fran_beslutsko"):
             self.assertIn("pg_get_functiondef('public.%s" % fn, SQL)
         self.assertIn("har okänd källa", SQL)
 
