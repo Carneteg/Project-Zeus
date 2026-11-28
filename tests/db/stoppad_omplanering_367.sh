@@ -651,6 +651,10 @@ for extra in "$@"; do
     kopia "$DB" "$PROV371"
     fixtur_lage "$PROV371" >/dev/null
     $Q -d "$PROV371" -f "$DIR/granskas_371.sql" >/dev/null
+    inst "$PROV371" "$REPO/supabase/rollback/371_granskas_aterhamtning.sql" '371 gick inte att återställa'
+    test "$($Q -At -d "$PROV371" -c "select md5(pg_get_functiondef('zeus_stopp_svep_339()'::regprocedure))")" = a51329f2bcb1bb39077c0ccdb8eeb012 \
+      || fel '371 återställde inte stoppvaktens källa'
+    test "$(monster "$PROV371")" = 11111111 || fel '367:s självtest efter återställning av 371'
     slang "$PROV371"
   fi
   echo "$nr OK: installerad efter 367 i driftlik kedja; självtest $r"

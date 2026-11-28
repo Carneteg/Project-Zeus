@@ -40,7 +40,8 @@ begin
   if (select count(*) from zeus_arende where order_id = target and status in ('oppen', 'pagar')) <> 1
      or exists (select 1 from zeus_agarbeslut b join zeus_byggorder o on o.id = target
                 where b.bunt = zeus_stopp_bunt_339(o.plan_id, o.del_nr) and b.status = 'vantar')
-     or exists (select 1 from zeus_byggorder o where o.foregaende = target) then
+     or exists (select 1 from zeus_byggorder o where o.foregaende = target)
+     or exists (select 1 from agent_tasks t where t.goal like '[TEXTLÄGE] [BYGGPLAN ' || project || ']%') then
     raise exception '371: efterföljande svep skapade ett extra ärende, en fråga eller ett byggförsök';
   end if;
   raise notice '371: en ny incident får ett öppet ärende och senare svep skapar inget dubblettarbete';
@@ -83,5 +84,22 @@ begin
     raise exception '371: väntande uppdrag återställdes inte';
   end if;
   raise notice '371: aktiv körning skyddades; utan körning återställdes den väntande ordern';
+end $$;
+rollback;
+
+-- Prov av stoppvaktens isolering. Den ersatta definitionen återställs av ROLLBACK.
+begin;
+create or replace function public.zeus_granskas_aterhamta_371(p_order uuid default null)
+returns integer language plpgsql security definer set search_path = public as $$
+begin
+  raise exception 'Framkallat fel i 371';
+end $$;
+select zeus_stopp_svep_339();
+do $$
+begin
+  if not exists (select 1 from agent_events e join board_projects p on p.id::text = e.data ->> 'project_id'
+                 where p.name = 'Polymorphic 367' and e.event_type = 'stopp367_omplanering') then
+    raise exception '371: fel i återhämtningen rullade tillbaka 367:s arbete';
+  end if;
 end $$;
 rollback;
