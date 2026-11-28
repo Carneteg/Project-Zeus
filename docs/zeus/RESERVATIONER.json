@@ -287,6 +287,14 @@
       "pr": null,
       "syfte": "Ägarbeslut Tobias 2026-11-26 (\"återigen fastnar zeus\", \"Ersätt v5, Zeus planerar om (Rekommenderas)\", AGARBESLUT): en stoppad del planeras om och fryser inte resten av planen (planen Zeus ända till ända v2, fas 2). När en del i en godkänd plan står stoppad, Zeus inte har något eget försök kvar (zeus_stopp_forsok_hinder_339), ingen fråga om delen väntar eller är besvarad och ett ja går att verkställa (zeus_stopp_ja_hinder_339), lägger Zeus ett planeringsuppdrag för en ny planversion genom den vanliga planeringsvägen (zeus_nasta_plan_lagg), ett per stoppad order (plus 356:s omförsök vid ett nekat format), med det som stoppade delen som rensad data i målet. Ägarens beslut 2026-11-26 cirka 22:20 CET (\"Alla stopp planeras om (Rekommenderas)\"): omplaneringen ersätter 339:s Ja/Nej-fråga för alla stopp. Förslaget går till ägaren som vanligt; ingen byggorder startas av 367. Ersätter med exakt textersättning zeus_nasta_plan_hinder (356: undantaget för en låst plan, bara i 367:s eget anrop), zeus_stopp_svep_339 (339: omplaneringen efter Zeus egna försök och före frågorna), zeus_projektens_lage (313) och zeus_projekt_puls (230) (läget säger vad som händer), samt källvakterna i zeus_selftest_rokprov_343 och zeus_selftest_platstak_355 (nya md5) och zeus_selftest_projekt_lage_308 (en stoppad del som planeras om visas med 367:s läge). Nya funktioner zeus_stopp_*_367 och zeus_selftest_stoppad_omplanering_367. Kräver 363 i drift före 367. Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
       "status": "reserverad"
+    },
+    {
+      "nummer": 371,
+      "agare": "codex",
+      "gren": "codex/1140-371-granskas",
+      "pr": null,
+      "syfte": "#1140 punkt 2: tidsgräns och deterministisk återhämtning för byggorder som fastnat i granskas",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -2053,6 +2061,23 @@
       "lage": "Byggd lokalt på grenen från main 8a098286. Inte pushad och ingen PR.",
       "gren": "claude/projekt-granskning-ci",
       "pr": null
+    },
+    {
+      "id": "codex-1140-371-granskas",
+      "vad": "#1140 punkt 2: en order som fastnat i granskas återställs säkert eller stoppas med ett ansvarigt tekniskt ärende.",
+      "kedjesteg": "undantag (rött i drift / etapp 2)",
+      "byggare": "codex",
+      "granskare": "fristående Codex-granskare",
+      "reserv": "claude",
+      "status": "pågår",
+      "skrivomrade": "supabase/migrations/371_granskas_aterhamtning.sql, tests/test_migration_371.py, docs/zeus/overlamning/codex-1140-371-granskas.md, docs/zeus/RESERVATIONER.json",
+      "klart": "Produktionstroget PG16-prov, exakt-head-granskning, grön CI och Tobias drift-ja bundet till SQL sha256.",
+      "beroenden": "367 i drift. Installationsordning efter 370.",
+      "kraver_tobias": "Ja för merge och drift-ja; supabase/migrations står på C-listan.",
+      "lage": "Byggs",
+      "gren": "codex/1140-371-granskas",
+      "pr": null,
+      "arende": 1140
     }
   ]
 }
