@@ -1,5 +1,14 @@
 # Ägarbeslut
 
+## 2026-11-28: etapp 2 parallellt och en gemensam byggplan
+
+Underlag: planen 28/11 (etapp 1 och 2), uppdragen #1140 (Codex) och #1141 (Cursor). Uppdragsraden: `claude-byggplan-20261128` i [RESERVATIONER.json](RESERVATIONER.json).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 10:10 CET | "Ok kör" (svar på förslaget att etapp 2 startar parallellt: Codex tar låsen i databasen och de två statusarna, Cursor tar mallen och Kommandobryggan, Claude tar 368, leveranskvittot och projektledaren) | För uppgifterna i [BYGGPLAN.json](BYGGPLAN.json) bygger Codex migrationerna X2–X6, fast databasen enligt `ROLLER.md` annars är Claudes område. Claude bygger i `cloud/` för C2, C3 och C7, fast det annars är Codex område. Övriga roller är oförändrade. | Inget |
+| 10:20 CET | "Kan du ta fram en byggplan för er och fördela uppgifterna mellan er som ni följer automatiskt" | [BYGGPLAN.md](BYGGPLAN.md) och [BYGGPLAN.json](BYGGPLAN.json) fördelar uppgifterna till 11/12. Varje part kör `scripts/byggplan.py` före varje pass och tar den uppgift den anger. Planering och fördelning ligger för den här perioden i planen, fast Codex annars äger dem enligt kanon 2026-11-23 punkt 2. Nya eller borttagna uppgifter och byte av part kräver Tobias ord. *Det sista är Claudes tolkning, som Tobias kan ändra.* | Merge av PR:en, eftersom `AGENTS.md` står på C-listan |
+
 ## 2026-11-28: grön CI räcker för projektrepon
 
 Underlag: byggordern a2d6c2f3 för Elpriskollen (PR #2 i zeus-projekt/elpriskollen, 27/11 23:31 CET) och rökprovet 28/11 01:20 stannade båda på "Växeln kunde inte genomföra reservgranskningen i en annan familj." (granskningshinder 365). Växeln kunde inte välja någon granskare. Uppdragsraden: `claude-projekt-granskning-ci-20261128` i [RESERVATIONER.json](RESERVATIONER.json).

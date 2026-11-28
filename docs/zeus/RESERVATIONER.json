@@ -2053,6 +2053,22 @@
       "lage": "Byggd lokalt på grenen från main 8a098286. Inte pushad och ingen PR.",
       "gren": "claude/projekt-granskning-ci",
       "pr": null
+    },
+    {
+      "id": "claude-byggplan-20261128",
+      "vad": "Byggplan till 11/12 2026 med uppgifter per part, beroenden och status (docs/zeus/BYGGPLAN.json), regeln för att följa den (BYGGPLAN.md), skriptet scripts/byggplan.py som anger nästa uppgift, prov och en rad i AGENTS.md:s läsordning. Tobias 2026-11-28: \"Kan du ta fram en byggplan för er och fördela uppgifterna mellan er som ni följer automatiskt\".",
+      "kedjesteg": "K4 (Elpriskollen genom Zeus; samordning av etapp 1 och 2)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "reserv": "codex",
+      "arende": 1134,
+      "status": "pågår",
+      "skrivomrade": "docs/zeus/BYGGPLAN.md (ny), docs/zeus/BYGGPLAN.json (ny; därefter skriver varje part bara sina egna rader), scripts/byggplan.py (ny), tests/test_byggplan.py (ny), AGENTS.md (en rad i läsordningen), docs/zeus/AGARBESLUT.md, den här filen (egen rad) och den byggda sites-admin/v3/index.html.",
+      "klart": "tests.test_byggplan, tests.test_reservationer, tests.test_contracts och tests.test_agarbeslut gröna; scripts/byggplan.py --prova utan fel.",
+      "kraver_tobias": "Ja för merge: AGENTS.md står på C-listan.",
+      "lage": "Byggd lokalt på grenen från main 935ed200.",
+      "gren": "claude/byggplan-20261128",
+      "pr": null
     }
   ]
 }

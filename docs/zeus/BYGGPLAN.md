@@ -1,0 +1,61 @@
+# Byggplan till 11/12 2026
+
+Tobias 2026-11-28, ordagrant: "Kan du ta fram en byggplan för er och fördela uppgifterna mellan er som ni följer automatiskt". Planen bygger på [Elpriskollens leveransuppdrag #1134](https://github.com/Carneteg/Project-Zeus/issues/1134), Codex uppdrag [#1140](https://github.com/Carneteg/Project-Zeus/issues/1140) och Cursors uppdrag [#1141](https://github.com/Carneteg/Project-Zeus/issues/1141).
+
+**Mål:** Zeus tar själv en ändring i Elpriskollen från byggorder till verifierad drift två gånger, och gör en återställning, utan att någon tar över ett steg. Avstämning sker fredag 11/12 2026.
+
+Uppgifterna, med beroenden och status, finns i [`BYGGPLAN.json`](BYGGPLAN.json). Den filen gäller. Tabellerna nedan är en översikt.
+
+## Så följs planen
+
+1. **Före varje pass** kör parten `python3 scripts/byggplan.py <part>` och tar den uppgift som skriptet anger. En pågående uppgift går först. Annars tas den första redo uppgiften vars beroenden alla är klara.
+2. **När uppgiften startar** sätts status `pågår` i `BYGGPLAN.json`. Uppdragsraden läggs i `RESERVATIONER.json` och överlämningsfilen skapas i första commit, som förut.
+3. **En uppgift är en PR.** När den är mergad, och i drift om den har en migration, sätter parten status `klar` i samma eller nästa PR och skriver PR-numret i `lank`.
+4. **Hinder:** parten sätter `hinder`, skriver orsaken och vem som äger hindret i `lank`, och tar nästa redo uppgift. Ingen väntar.
+5. **En skrivare per rad:** varje part ändrar bara status och länk på sina egna rader. Reserven tar över en rad efter 4 timmar utan push, enligt kanon 2026-11-23 punkt 3, och för in bytet.
+6. **Ändringar i planen:** en part får dela upp en egen uppgift i flera. Nya uppgifter, borttagna uppgifter och byte av part kräver Tobias ord i `AGARBESLUT.md`.
+7. **Tobias** behövs bara där kolumnen *Tobias* säger det. Det gäller drift-ja med sha256, merge av C-listan och facit i skuggläget. Allt annat fortsätter utan honom.
+8. **Uppföljning:** Claudes timkontroll läser planen och skriver i ärende #1134 när en uppgift har stått i `hinder` mer än ett dygn.
+
+Granskning, CI, C-listan och drift följer `AGENTS.md`, `AUTONOMI.md` och `DRIFT.md` som förut. Planen ändrar inga grindar.
+
+## Claude
+
+| Id | Uppgift | Beror på | Tobias |
+|---|---|---|---|
+| C1 | 368 granskarprov: merge, drift, Växeln, prov för OpenAI | – | drift-ja |
+| C2 | Två låga fynd från #1138 | – | – |
+| C3 | Leveranskvitto med tio värden per order | – | drift-ja |
+| C4 | Elpriskollens order läggs om från main | C1 | drift-ja vid engångsåtgärd |
+| C5 | `PROJEKT.md` i Elpriskollens repo | – | – |
+| C6 | Skuggläge med facit | C5 | läser facit |
+| C7 | Projektledaren | C3, C6 | drift-ja |
+| C8 | Provet 1.6 med jämförelse, andra ändring och återställning | C1, C3, C4, C7, K1 | – |
+| C9 | Kartlägg gamla körvägar | C8 | – |
+| C10 | Driftansvarigs första uppdrag | C8 | – |
+
+## Codex
+
+| Id | Uppgift | Beror på | Tobias |
+|---|---|---|---|
+| X1 | Design för två statusar per steg | – | – |
+| X2 | Lås: tekniska fel planeras om, syskon fryser inte | – | drift-ja |
+| X3 | Lås: order som fastnat i `granskas` | – | drift-ja |
+| X4 | Två statusar per steg, byggt | X1 | drift-ja |
+| X5 | Mandatfällan | – | – |
+| X6 | Ingen plan utan läst repo | X2 | drift-ja |
+| X7 | Tre incidenter som nattliga prov | X2, X3, X4 | – |
+
+## Cursor
+
+| Id | Uppgift | Beror på | Tobias |
+|---|---|---|---|
+| K1 | #1136: mallens prov i ett fristående repo | – | – |
+| K2 | `PROJEKT.md` i projektmallen | K1, C5 | – |
+| K3 | Projektläget i Kommandobryggan | K1 | – |
+| K4 | Projektledarens beslut i Kommandobryggan | C7, K3 | – |
+| K5 | PR-mallen med hinder, möjliggör och bevisande körning | – | merge (C-listan) |
+
+## Fryst till avstämningen
+
+Polymorphic, Mingle, 369 (#1133), #1128 och affiliate för Elpriskollen ligger utanför planen.
