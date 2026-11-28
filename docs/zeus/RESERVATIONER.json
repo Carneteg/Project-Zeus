@@ -2065,9 +2065,9 @@
       "skrivomrade": ".github/pull_request_template.md, docs/zeus/RESERVATIONER.json (egen rad), docs/zeus/overlamning/cursor-pr-mall-hinder-bevis-20261128.md, docs/LESSONS.md, sites-admin/v3/index.html (build efter RESERVATIONER)",
       "klart": "Mallen har fälten Projekt som sitter fast, Vad ändringen gör möjligt och Bevisande körning; Exact GODKÄNN på tip; grön CI.",
       "kraver_tobias": "Ja för merge: .github/ står på C-listan (eller Tobias «NNN du mergar»).",
-      "lage": "Byggs på cursor/pr-mall-hinder-bevis-b268. K1/K3 väntar merge — K5 utan beroenden.",
+      "lage": "PR #1148. Exact GODKÄNN tip 322b79e2. Väntar grön CI → Tobias merge (C-lista). Cursor mergar inte.",
       "gren": "cursor/pr-mall-hinder-bevis-b268",
-      "pr": null
+      "pr": 1148
     }
   ]
 }
