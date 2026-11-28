@@ -2069,7 +2069,7 @@
       "kraver_tobias": "Ja för merge: sites-admin/ står på C-listan (eller Tobias «NNN du mergar» till Claude).",
       "gren": "cursor/projektlage-kommandobryggan-b451",
       "pr": 1144,
-      "lage": "PR #1144. Tip f6951879. Punkt 1 = #1136. Väntar Exact GODKÄNN + grön CI. Cursor mergar inte (sites-admin C-lista)."
+      "lage": "PR #1144. Tip 990ae12e. Punkt 1 = #1136. Exact omgranskning efter kompakt Senaste-rad. Cursor mergar inte."
     }
   ]
 }
