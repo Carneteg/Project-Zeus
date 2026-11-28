@@ -1,5 +1,18 @@
 # Ägarbeslut
 
+## 2026-11-28: etapp 2 parallellt och en gemensam byggplan
+
+Underlag: planen 28/11 (etapp 1 och 2), uppdragen #1140 (Codex) och #1141 (Cursor). Uppdragsraden: `claude-byggplan-20261128` i [RESERVATIONER.json](RESERVATIONER.json).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 10:10 CET | "Ok kör" (svar på förslaget att etapp 2 startar parallellt: Codex tar låsen i databasen och de två statusarna, Cursor tar mallen och Kommandobryggan, Claude tar 368, leveranskvittot och projektledaren) | Codex bygger låsen och de två statusarna i databasen (X1–X4 i [BYGGPLAN.json](BYGGPLAN.json)). Cursor bygger mallen och Kommandobryggan (K1–K4). Claude bygger 368, leveranskvittot och projektledaren (C1, C3, C7), också där de rör `cloud/`. *Claudes tolkning, som Tobias kan ändra: för just dessa uppgifter går planens part före områdestabellen i `ROLLER.md`. Övriga roller är oförändrade. X5, X6 och C2 följer områdestabellen eller är små följdrättningar.* | Drift-ja med sha256 för varje migration (C1, C3, C7, X2, X3, X4, X6) |
+| 10:20 CET | "Kan du ta fram en byggplan för er och fördela uppgifterna mellan er som ni följer automatiskt" | *Claudes tolkning, som Tobias kan ändra:* [BYGGPLAN.md](BYGGPLAN.md) och [BYGGPLAN.json](BYGGPLAN.json) fördelar uppgifterna fram till avstämningen 11/12, ett datum som kommer från #1134. Varje part kör `scripts/byggplan.py --main` före varje pass och tar den uppgift skriptet anger. Under perioden ligger planering och fördelning för dessa uppgifter i planen, fast Codex annars äger dem enligt kanon 2026-11-23 punkt 2. Nya, borttagna eller strukna uppgifter och byte av part kräver Tobias ord. | Merge av PR:en (`AGENTS.md` står på C-listan) |
+| 10:45 CET | "1142 godkänt." (svar på "merga efter granskningen, eller säg '1142 du mergar'") | *Claudes tolkning, som Tobias kan ändra:* Tobias godkänner byggplanen i PR #1142. Om ordet också betyder "du mergar" är oklart. Tills Tobias säger det mergar han själv, eftersom `AGENTS.md` står på C-listan. Fristående GODKÄNN och grön CI krävs på den slutliga headen. | Besvarat 11:00 CET ("1142 du mergar") |
+| 11:00 CET | "1142 du mergar" | Merge-ja för PR #1142. Claude mergar efter fristående GODKÄNN på exakt slutlig head och grön CI. | Inget |
+| 10:45 CET | "Om det inte behlvs till den 11/12 så skall vi inte frysa de andra produkternas utveckling" (svar på att 11/12 är en bortre gräns och att första leveransen kan gå tidigare) | *Claudes tolkning, som Tobias kan ändra:* utveckling som inte behövs för byggplanens mål fram till 11/12 fryses inte. Det gäller Polymorphic och Mingle med 369 (#1133), och #1128 (projektsidorna i Kommandobryggan), som väntade på Elpriskollen. Planens uppgifter går före när parterna väljer arbete. | Inget |
+| 28/11, tidigare samma morgon (tiden är inte antecknad) | "jag förstår men vänta med detta, här behöver reda ut varför Zeus inte klarar att hantera detta själv, det är ju väldigt basal uppgift i jämförelse med andra saker vilket oroar mig" (svar på affiliate för Elpriskollen, efter valet "eon och skellefteå kraft") | Affiliate för Elpriskollen väntar tills Zeus klarar leveranskedjan. Det beslutet påverkas inte av raden om de andra produkterna. | Inget |
+
 ## 2026-11-28: grön CI räcker för projektrepon
 
 Underlag: byggordern a2d6c2f3 för Elpriskollen (PR #2 i zeus-projekt/elpriskollen, 27/11 23:31 CET) och rökprovet 28/11 01:20 stannade båda på "Växeln kunde inte genomföra reservgranskningen i en annan familj." (granskningshinder 365). Växeln kunde inte välja någon granskare. Uppdragsraden: `claude-projekt-granskning-ci-20261128` i [RESERVATIONER.json](RESERVATIONER.json).
@@ -7,6 +20,16 @@ Underlag: byggordern a2d6c2f3 för Elpriskollen (PR #2 i zeus-projekt/elpriskoll
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
 | 09:30 CET | Frågeformulär: "Grön CI räcker för projektrepon (Rekommenderas)" | På projektvägen (eget repo i zeus-projekt) mergar Zeus när repots CI är grön. Granskningen från en annan modellfamilj blir ett råd: kan den inte genomföras eller underkänner den, sparas rådet i uppdragets text och som kommentar på PR:en, men mergen stoppas inte. Röd CI eller ingen CI stoppar som förut. Zeus egen kod (självbygget) och importerade repon behåller dagens regel. Inget drift-ja. | Merge-ja för PR:en (cloud/ har CODEOWNERS). |
+
+## 2026-11-27 kväll: Elpriskollen före #1128; förhandsvisning är aldrig krav
+
+Underlag: ärende [#1134](https://github.com/Carneteg/Project-Zeus/issues/1134) (Etapp 3, tiden skiva). Cursor bygger bara projektmall-skivan; Claude tar övriga delar efter ägarens ändring i kommentaren cirka 20:00 CET.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 20:30 CET | "1128 efter Elpriskollen" | Polymorphic/Mingle pausas tills Elpriskollen har publicerad sida. Cursor-PR #1128 väntar; nästa Cursor-PR-slot går till #1134 projektmall. Inget merge-ja för #1128 här. | Inget för #1134-mallskivan |
+| 19:00 CET | Frågeformulär: "Ja, frys och driv bara Elpriskollen (Rekommenderas)" och "Mandat att publicera + förhandsvisning är aldrig krav (Rekommenderas)" | Allt arbete till Elpriskollen; inget nytt maskineri förrän sidan är publicerad. Elpriskollen har mandatet `publicera`. Ingen kontroll och inget kriterium får kräva Vercels förhandsvisning (`Vercel Preview` och liknande); den får visas men aldrig blockera. Sidan provas efter publicering. | Inget för mallskivan |
+
 
 ## 2026-11-27: beslutskorten ska skötas av Zeus, och merge av #1111
 
