@@ -293,7 +293,15 @@
       "agare": "claude",
       "gren": "claude/granskarprov-368",
       "pr": null,
-      "syfte": "Granskarprov i återprovskedjan (273): zeus_modell_godkannande är tom i drift, så 273:s kandidatgrind släpper ingen granskare i en annan familj än anthropic. Ägaren har sagt ja till ett kontrollprov. För klassen granska blir kontrollprovet i Växeln (recovery.ts) ett granskningsprov med en känd felaktig diff och verktyget utlatande; 368 ersätter zeus_modellanslutning_slutfor (ett klarat granskarprov skriver ett godkännande med provets version och pris, ett underkänt ett underkännande; anslutningen följer anropet) och zeus_modellanslutning_kandidat (för granska bara aktuell provversion och pris), och lägger zeus_granskarprov_bestall(provider, model), som köar ett prov för en granskarmodell i arbetsytan zeus.",
+      "syfte": "Granskarprov i återprovskedjan (273): zeus_modell_godkannande är tom i drift, så 273:s kandidatgrind släpper ingen granskare i en annan familj än anthropic. Ägaren har sagt ja till ett kontrollprov. För klassen granska blir kontrollprovet i Växeln (recovery.ts) ett granskningsprov med en känd felaktig diff och verktyget utlatande; 368 ersätter zeus_modellanslutning_slutfor (ett klarat granskarprov skriver ett godkännande med provets version och pris, ett underkänt ett underkännande; anslutningen följer anropet) och zeus_modellanslutning_kandidat (för granska bara aktuell provversion och pris), och lägger zeus_granskarprov_bestall(provider, model), som köar ett prov för en granskarmodell i arbetsytan zeus. Struken 2026-11-28 (Tobias: \"Stryk 368\", AGARBESLUT): driftens torrkörning stoppade vid självtestet med 7/9 (fixturen i del 6 krockade med en befintlig anslutning med prov för openai/gpt-6-luna i arbetsytan zeus). Filen ligger i supabase/migrations/strukna/; ersatt av 373.",
+      "status": "struken"
+    },
+    {
+      "nummer": 373,
+      "agare": "claude",
+      "gren": "claude/granskarprov-373",
+      "pr": null,
+      "syfte": "Ersätter den strukna 368 (granskarprov i återprovskedjan) med samma funktioner. Driftens torrkörning av 368 stoppade vid zeus_selftest_granskarprov_368 med 7/9: del 6 valde openai/gpt-6-luna (klassa) som andra modell, men den har redan en anslutning med prov i arbetsytan zeus, så inserten krockade med den unika nyckeln och del 9 föll som följd. 373 väljer modellen bara bland modeller utan en anslutning med prov; självtestets md5 är ny. Prov i driftens form (tests/db/granskarprov_373.sh). Kräver 038 och 273 i drift och Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json och tests/db/selftest.sh.",
       "status": "reserverad"
     }
   ],
@@ -2077,6 +2085,23 @@
       "kraver_tobias": "Ja för merge (supabase/migrations/ och Växeln står på C-listan), drift-ja bundet till SQL-filens sha256, publiceringsja för Växeln, och ägarens ordagranna ja till kontrollprovet införs i AGARBESLUT.md.",
       "lage": "Byggd lokalt på grenen; inte pushad, ingen PR.",
       "gren": "claude/granskarprov-368",
+      "pr": null
+    },
+    {
+      "id": "373-granskarprov-20261128",
+      "vad": "Migration 373 ersätter den strukna 368: samma funktioner, självtestets del 6 rättad så att den håller i en databas med driftens form (en anslutning med prov för klassa-modellen hos granskarens leverantör i arbetsytan zeus). Driftens torrkörning av 368 gav 7/9.",
+      "kedjesteg": "undantag (rött i drift: ingen granskare i en annan familj kan väljas, så byggorder i granskas får ingen granskare)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "reserv": "codex",
+      "arende": null,
+      "status": "pågår",
+      "skrivomrade": "supabase/migrations/373_granskarprov.sql (ny), supabase/migrations/strukna/368_granskarprov.sql (flyttad) och strukna/README.md, supabase/rollback/373_granskarprov.sql (flyttad från 368), tests/db/granskarprov_373.sh (från 368), tests/test_migration_373.py (från 368), tests/db/selftest.sh (SLUTPROV del 2), scripts/isolerat_prov.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (deferred), docs/zeus/CI.md (tabellen över delar), supabase/migrations/STATUS.json, docs/zeus/AGARBESLUT.md (strykningen), den här filen och den byggda sites-admin/v3/index.html.",
+      "klart": "sh tests/db/granskarprov_373.sh grön (driftens form, 373 9/9, 368:s gamla del 6 7/9, stopp, torrkörning, ägarens väg, mutationer, nattpasset före och efter, återställning); tests.test_migration_373, tests.test_reservationer, tests.test_contracts och tests.test_isolerat_prov gröna.",
+      "beroenden": "038 och 273 i drift. Ett godkännande kräver Växeln med granskarprovets recovery.ts publicerad; utan den ändrar 373 inget beteende.",
+      "kraver_tobias": "Ja för merge (supabase/migrations/ står på C-listan), drift-ja bundet till 373:s sha256; 368:s drift-ja gäller inte 373. Strykningen av 368: Tobias 2026-11-28 \"Stryk 368\" (AGARBESLUT).",
+      "lage": "Byggd lokalt på grenen från main f219958f; inte pushad, ingen PR.",
+      "gren": "claude/granskarprov-373",
       "pr": null
     },
     {
