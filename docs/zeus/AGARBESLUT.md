@@ -97,8 +97,16 @@ som inte blev klart. Inga påståenden utan körning som belägg.
 **Claudes tolkning, inte Tobias ord:**
 - Stegen ligger som Z0–Z5 i [BYGGPLAN.json](BYGGPLAN.json). Claudes övriga uppgifter, C2–C13, väntar på Z5. Detsamma gäller C15 (simuleringen hela vägen), som också väntar på C1.
 - C1 (373) fullföljs först, eftersom den redan har drift-ja. Detsamma gäller Codex pågående 370–372 och 374 (X5).
-- "Inga nya vyer": Cursors K2, K3, K4 och K6 väntar på Z5. K9 (#1154, Beställ funktion) står i hinder tills Tobias har sagt om den räknas som en ny vy. K7 (#1156) ändrar ett befintligt kort och fullföljs.
-- "Prov 11/12": Claude vet inte vilket prov som avses och frågar Tobias.
+- "Inga nya vyer": Cursors K2, K3, K4 och K6 väntar på Z5. K7 (#1156) ändrar ett befintligt kort och fullföljs.
+
+Tobias svar i frågeformuläret samma dag cirka 18:15 CET, ordagrant de valda alternativen:
+
+| Fråga | Tobias val, ordagrant | Betyder i praktiken (Claudes tolkning) |
+|---|---|---|
+| Vad går först, 373 eller steg 0? | "373 först (Recommended)" | #1155 mergas, DRIFT_JA förs in, 373 driftas och provet för OpenAI beställs. Sedan startar Z0 |
+| K9 (#1154), en ny vy med merge-ja | "Vänta till efter steg 5 (Recommended)" | PR:en ligger öppen. Varken klienten eller migrationen byggs vidare före Z5 |
+| Vad är "prov 11/12"? | "Tidsgränsen 11 december" | Provet i planen: en hel Elpriskollen-leverans genom Zeus och en upprepning senast 11/12. Det går före steg 3–5 vid krock |
+| Cursor och Codex under ordern | "Slutför pågående, sedan hjälp med ordern (Recommended)" | De gör klart sina öppna PR:er. Sedan får Codex analysen i Z1 och Cursor K8 |
 
 ## 2026-11-28 eftermiddag: övriga beslut i Claude Code-sessionen
 
