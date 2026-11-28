@@ -14,6 +14,21 @@ vm saknar det) och får bara måla när rutten är `beslut` och beslutsvyn fakti
 ritats (`[data-filter]`/`#beslutStatus`), annars kraschar `test-v3-beslut-larm`
 m.fl. i `kontrakt.yml`.
 
+2026-11-28, Kommandobryggan #1144 (Claude GODKÄNN EFTER RÄTTNING): UI-etiketter får
+bara säga det datan bär. `puls.senaste[0]` / händelseloggen = "Senaste händelse",
+inte "verifierat resultat". "När Zeus agerar igen" visar bara `lage` + `sedan`
+(eller "Okänt") — inga hårdkodade intervall ("var 10:e minut") eller gissade scheman.
+Preliminär plan: bara status `forslag`/`godkand` med `repo_orsak`; mänsklig orsakstext,
+inte rå kod; visa en gång (inte både hinder och banner). Alla projekt: fråga plan per
+projekt, inte global `limit(200)`. sites-admin Vercel-bygge är BK-A (AUTONOMI.md),
+inte C-lista — Claude mergar efter GODKÄNN.
+
+2026-11-28, Kommandobryggan #1141 (Cursor): projektläget läses ur
+`zeus_projektens_lage` + `zeus_projekt_puls` + `zeus_byggplaner.repo_orsak`.
+`zeus_nasta_plan_hinder` är revoked för authenticated (237) — lägg inte klientanrop
+utan grant-migration. Plan med `repo_orsak` visas som preliminär. Reservera plats för
+projektledarens beslut innan Claudes migration finns.
+
 2026-11-28, BYGGPLAN K5 / «ingen väntar»: när Cursor-uppdrag väntar
 CI/merge (#1136, #1144) ta nästa redo BYGGPLAN-rad utan beroenden (K5
 PR-mall), reservera egen `cursor/`-gren och rör inte andras öppna PR:er.
