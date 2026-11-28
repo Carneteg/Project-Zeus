@@ -151,19 +151,20 @@ function formular(itemId, rad, falt) {
   // Ändra öppnar formuläret i ett steg, också när det ligger i en inre utfällning.
   {
     const input = { tagName: 'INPUT', focus() { input.fokuserad = true; } };
+    const summary = { tagName: 'SUMMARY', focus() { summary.fokuserad = true; } };
     const form = { querySelector: (sel) => String(sel).includes('input') ? input : null };
     const inre = { open: false, querySelector: (sel) => sel === 'form' ? form : null };
-    const post = { dataset: { inst: 'arbetsyta.budget' }, open: false, scrollIntoView() {}, querySelector: (sel) => sel === 'form' ? form : null, querySelectorAll: (sel) => sel === 'details.inst-rad' ? [inre] : [] };
+    const post = { dataset: { inst: 'arbetsyta.budget' }, open: false, scrollIntoView() {}, querySelector: (sel) => sel === 'form' ? form : String(sel).includes('summary') ? summary : null, querySelectorAll: (sel) => sel === 'details.inst-rad' ? [inre] : [] };
     const vy = { querySelectorAll: (sel) => sel === '[data-inst]' ? [post] : sel === '.inst-omrade' ? [] : [] };
     const avancerat = { open: false }, sok = { value: 'budget' }, antal = { textContent: '' };
     const gammal = s.ctx.document.getElementById;
     s.ctx.document.getElementById = (id) => id === 'vy' ? vy : id === 'fkAvancerat' ? avancerat : id === 'fkInstSok' ? sok : id === 'fkInstAntal' ? antal : gammal(id);
     post.hidden = false;
     s.ctx.oppna('arbetsyta.budget', false);
-    assert(avancerat.open && post.open && inre.open && input.fokuserad && sok.value === 'budget', 'Ändra på raden öppnar formuläret utan att tömma sökningen');
-    input.fokuserad = false; inre.open = false; post.open = false;
+    assert(avancerat.open && post.open && inre.open && summary.fokuserad && !input.fokuserad && sok.value === 'budget', 'Ändra öppnar formuläret och lämnar fokus på summary');
+    summary.fokuserad = false; inre.open = false; post.open = false;
     s.ctx.oppna('arbetsyta.budget', true);
-    assert(sok.value === '' && inre.open && input.fokuserad, 'Ändra i kortet öppnar samma formulär och visar hela listan');
+    assert(sok.value === '' && inre.open && summary.fokuserad && !input.fokuserad, 'Ändra i kortet öppnar samma formulär och visar hela listan');
     s.ctx.document.getElementById = gammal;
   }
   assert.equal(s.ctx.kort({ kalla: { kolumner: ['namn'] } }, [{ namn: undefined }]), 'tomt', 'saknad kolumn visas inte som undefined');

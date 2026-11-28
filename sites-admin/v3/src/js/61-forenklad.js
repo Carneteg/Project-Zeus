@@ -120,8 +120,7 @@ function fkOppnaInstallning(id,rensaSok){
   if(inre.length===1)inre[0].open=true;
  }
  mal.scrollIntoView?.({block:'start',behavior:'instant'});
- const form=id?mal.querySelector('form'):null;
- const fokus=form?.querySelector?.('input:not([type="hidden"]),select,textarea')||mal.querySelector?.('summary,h2');
+ const fokus=mal.querySelector?.('summary,h2');
  if(fokus){if(fokus.tagName==='H2')fokus.setAttribute('tabindex','-1');fokus.focus();}
 }
 document.addEventListener('click',e=>{
