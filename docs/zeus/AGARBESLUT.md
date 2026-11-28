@@ -7,6 +7,8 @@ Underlag: avläsning i drift 28/11 (SELECT). `zeus_modell_godkannande` är tom, 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
 | 09:15 CET | "ja, bygg kontrollprovet och drift ja" | Claude bygger ett kontrollprov för granskare: modellen får en liten diff med ett känt fel och ska underkänna den. Klarar den provet skrivs godkännandet, och kandidatgrinden kan släppa den. Ja:et till drift gäller avsikten. Driften kräver ändå ett drift-ja bundet till exakt SQL-filens sha256 efter fristående granskning (regeln om drift-ja). | Merge-ja (migrationer och Växeln står på C-listan), drift-ja med sha256, publicering av Växeln efter driften. |
+| 10:00 CET | "Du mergar 368 och drift med sha256" | Merge-ja för PR #1147 (368): Claude mergar efter fristående GODKÄNN på exakt head och grön CI. Drift kräver ett ja bundet till SQL-filens sha256. | Drift-ja med sha256 |
+| 10:45 CET | "drift-ja f4b3579d45c1fb80e96acd7210a02b70cf411b49ad29d475349abe363ae50c7e" och "Godkönt" | Drift-ja för `supabase/migrations/368_granskarprov.sql` med exakt den sha256-summan, infört i `DRIFT_JA.json`. Ett ändrat SQL ger ett nytt ja. Driften går genom `zeus-drift-godkand`, och Växeln publiceras efter driften. | Inget |
 
 ## 2026-11-28: grön CI räcker för projektrepon
 
