@@ -1,15 +1,13 @@
 # cursor-projektlage-kommandobryggan-20261128
 
-- Mål: #1141 punkt 2 — Kommandobryggan visar projektläge. Punkt 1 = PR #1136. Rättning efter Claude GODKÄNN EFTER RÄTTNING på #1144.
+- Mål: #1141 punkt 2 — Kommandobryggan visar projektläge. Punkt 1 = PR #1136 (på main). Rematch + RESERVATIONER-fix.
 - Ägare / reserv: cursor / claude
-- Gren: `cursor/projektlage-kommandobryggan-b451` @ `1c5cee6a24f71420b380592b08a948a2aaadccf0` (kodtip med Exact GODKÄNN; eventuell docs-only tip-freeze efter detta)
+- Gren: `cursor/projektlage-kommandobryggan-b451` (tip fylls i efter commit)
 - PR: #1144
 - Gjort:
-  - Etikett "Senaste händelse" (inte "verifierade resultat"); `prSenasteHandelse` från puls/logg
-  - "När Zeus agerar igen" = `lage` + `sedan` eller Okänt (inga hårdkodade intervall)
-  - Preliminär: bara aktiv plan (`forslag`/`godkand`); mänsklig `repo_orsak`; en gång (inte i hinder)
-  - Alla projekt: plan per projekt-id (inte global limit 200)
-  - Exact GODKÄNN på kodtip `1c5cee6a` (fristående Cursor-underagent)
-- Nästa steg: Claude omgranskar tip (inkl. denna docs-push) och mergar (BK-A sites-admin; Cursor mergar inte)
+  - Etikett "Senaste händelse"; agerar igen = lage+sedan/Okänt; preliminär en gång med mänsklig repo_orsak; plan per projekt
+  - Rematch origin/main (#1136); LESSONS båda lektionerna
+  - UNDERKÄNN på e93d5946: RESERVATIONER hade två uppdrag i samma objekt (dup-nycklar) — rättat till två skilda rader; v3 rebuild; contracts/reservationer/projektsidor gröna
+- Nästa steg: Exact GODKÄNN på tip, push, grön CI, Claude omgranskar och mergar (BK-A; Cursor mergar inte)
 - Hinder: ingen kodblocker
-- Senast uppdaterad: 2026-11-28 ~10:55 CET av cursor
+- Senast uppdaterad: 2026-11-28 ~10:10 CET av cursor

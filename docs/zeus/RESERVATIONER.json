@@ -2064,12 +2064,14 @@
       "arende": 1141,
       "status": "pågår",
       "skrivomrade": "sites-admin/v3/src/js/63-projektsidor.js, sites-admin/v3/src/css/09-projekt-rail.css, sites-admin/v3/index.html (build), sites-admin/test-v3-projektsidor.cjs, docs/zeus/RESERVATIONER.json (egen rad), docs/zeus/overlamning/cursor-projektlage-kommandobryggan-20261128.md, docs/LESSONS.md",
-      "klart": "Rättat överclaim efter Claude GODKÄNN EFTER RÄTTNING (#1144): Senaste händelse; agerar igen = lage+sedan; preliminär en gång med mänsklig orsak; plan per projekt. Claude omgranskar och mergar (sites-admin BK-A).",
+      "klart": "Rematch main (#1136). Rättning efter Claude GODKÄNN EFTER RÄTTNING kvar: Senaste händelse; agerar igen=lage+sedan; preliminär en gång; plan per projekt.",
       "beroenden": "Punkt 1 (#1136) klar separat. Ingen cloud/supabase. zeus_nasta_plan_hinder saknar klient-grant; hinder speglas via lage/puls/förlopp/repo_orsak.",
       "kraver_tobias": "Nej för merge av denna PR (sites-admin BK-A per AUTONOMI.md). Claude mergar efter GODKÄNN på exakt tip + grön CI.",
       "gren": "cursor/projektlage-kommandobryggan-b451",
       "pr": 1144,
-      "lage": "PR #1144. Rättning tip 1c5cee6a Exact GODKÄNN. Väntar Claude omgranskning + merge (sites-admin BK-A). Cursor mergar inte.",
+      "lage": "PR #1144: rematch main + RESERVATIONER-split (dup-nycklar efter konflikt). Exact omgranskar tip. Claude mergar efter GODKÄNN + grön CI."
+    },
+    {
       "id": "cursor-projektmall-ci-preview-20261127",
       "vad": "#1134 Cursor-skiva: mallens CI och npm test gröna (Elpriskollen som prov); dokumentera obligatoriska mergekontroller; ingen kontroll eller kriterium i mallen får kräva Vercel Preview.",
       "kedjesteg": "K4 (projektmallen; Elpriskollen till publicerad sida)",
