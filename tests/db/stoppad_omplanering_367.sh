@@ -640,8 +640,11 @@ echo '367 OK: återställningen stoppar vid okänd källa, ger exakt före-läge
 # 370–372: kör tillägg på exakt den driftlika databasformen efter 367.
 shift || true
 for extra in "$@"; do
-  inst "$DB" "$extra" "$(basename "$extra") gick inte att installera efter 367"
   nr=$(basename "$extra" | cut -c1-3)
+  if [ "$nr" = 372 ]; then
+    schema "$DB" >"$TMP/fore372.sql"
+  fi
+  inst "$DB" "$extra" "$(basename "$extra") gick inte att installera efter 367"
   fn=$($Q -At -d "$DB" -c "select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'zeus_selftest_%_' || '$nr' order by p.proname limit 1")
   test -n "$fn" || fel "$nr saknar självtest efter installation"
   r=$($Q -At -F'|' -d "$DB" -c "select count(*) filter (where ok), count(*) from $fn")
@@ -652,6 +655,12 @@ for extra in "$@"; do
     fixtur_lage "$PROV372" >/dev/null
     $Q -d "$PROV372" -f "$DIR/statuspar_372.sql" >/dev/null
     slang "$PROV372"
+    inst "$DB" "$REPO/supabase/rollback/372_tva_statusar_per_steg.sql" '372 gick inte att återställa'
+    schema "$DB" >"$TMP/ater372.sql"
+    cmp -s "$TMP/fore372.sql" "$TMP/ater372.sql" || fel '372:s återställning ändrade det tidigare schemat'
+    inst "$DB" "$extra" '372 gick inte att installera efter återställning'
+    test "$($Q -At -F'|' -d "$DB" -c "select count(*) filter (where ok), count(*) from $fn")" = "$r" \
+      || fel '372:s självtest ändrades efter återinstallation'
   fi
   echo "$nr OK: installerad efter 367 i driftlik kedja; självtest $r"
 done

@@ -19,6 +19,17 @@ class Migration372(unittest.TestCase):
         self.assertNotIn("update public.", SQL.lower())
         self.assertNotIn("zeus_stopp_svep_339", SQL)
 
+    def test_aterstallningen_tar_bara_bort_372_objekten(self):
+        rollback = ROOT / "supabase/rollback/372_tva_statusar_per_steg.sql"
+        statements = [
+            line for line in rollback.read_text(encoding="utf-8").splitlines()
+            if line and not line.startswith("--")
+        ]
+        self.assertEqual(statements, [
+            "drop function if exists public.zeus_selftest_tva_statusar_372();",
+            "drop view if exists public.zeus_stegstatus_372;",
+        ])
+
     def test_vyn_hojer_inte_skrivmandat(self):
         self.assertIn("security_invoker=true", SQL)
         grants = [line for line in SQL.splitlines() if line.startswith("grant ")]

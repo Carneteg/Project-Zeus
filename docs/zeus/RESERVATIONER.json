@@ -2103,7 +2103,7 @@
       "granskare": "fristående Codex-granskare",
       "reserv": "claude",
       "status": "pågår",
-      "skrivomrade": "supabase/migrations/372_tva_statusar_per_steg.sql, tests/test_migration_372.py, docs/zeus/overlamning/codex-1140-372-statuspar.md, docs/zeus/RESERVATIONER.json, tests/db/statuspar_372.sql, tests/db/stoppad_omplanering_367.sh",
+      "skrivomrade": "supabase/migrations/372_tva_statusar_per_steg.sql, supabase/rollback/372_tva_statusar_per_steg.sql, tests/test_migration_372.py, docs/zeus/overlamning/codex-1140-372-statuspar.md, docs/zeus/RESERVATIONER.json, tests/db/statuspar_372.sql, tests/db/stoppad_omplanering_367.sh",
       "klart": "Produktionstroget PG16-prov med baslinjerad och produktionstriggers, exakt-head-granskning, grön CI och Tobias drift-ja bundet till SQL sha256.",
       "beroenden": "Installationsordning efter 370 och 371.",
       "kraver_tobias": "Ja för merge och drift-ja; supabase/migrations står på C-listan.",
