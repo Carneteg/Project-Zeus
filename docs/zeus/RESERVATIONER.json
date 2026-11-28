@@ -2086,6 +2086,22 @@
       "lage": "PR #1142. Fristående GODKÄNN på dd411d6b; main 8f021411 inmergad (konflikt bara i reservationsfilen och den byggda sidan).",
       "gren": "claude/byggplan-20261128",
       "pr": 1142
+    },
+    {
+      "id": "claude-agarbeslut-roller-20261128",
+      "vad": "För in Tobias beslut 2026-11-28 om rollagenter, rådslag, kostnadstak, delad pool, MiMo, driftbudget 2000 kr, #1148, stängning av tre PR:er och sökbarheten i Kommandobryggan i AGARBESLUT.md, och lägg in C11–C14, K6 och K7 i byggplanen.",
+      "kedjesteg": "K4 (samordning; roller för etapp 2)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "reserv": "codex",
+      "arende": 1134,
+      "status": "pågår",
+      "skrivomrade": "docs/zeus/AGARBESLUT.md, docs/zeus/BYGGPLAN.json (nya rader och Claudes rad C7), docs/zeus/BYGGPLAN.md, docs/zeus/overlamning/claude-agarbeslut-roller-20261128.md (ny), den här filen (egen rad) och den byggda sites-admin/v3/index.html.",
+      "klart": "tests.test_byggplan, tests.test_reservationer, tests.test_contracts och tests.test_agarbeslut gröna; scripts/byggplan.py --prova utan fel.",
+      "kraver_tobias": "Ja för merge: AGARBESLUT.md står på C-listan.",
+      "lage": "Gren skapad från main 2c1e81cc.",
+      "gren": "claude/agarbeslut-roller-20261128",
+      "pr": null
     }
   ]
 }

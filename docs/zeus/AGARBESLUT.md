@@ -1,5 +1,21 @@
 # Ägarbeslut
 
+## 2026-11-28: rollagenter, driftbudget och mergebeslut
+
+Underlag: Tobias meddelande i chatten med Claude cirka 10:50 CET, ordagrant: "vi bygger nu underagenter för zeus i form av pm,em, utvecklare och q/a testare med mera samt andra agenter för andra roller. I varje projekt så skall dessa vara visuella i kommandobryggan och tydligt visa vad respektive jobbar med och vad som är gjort eller kommrr göras och varför, skrivet och förklarat på ett kort, konsist och mänskligh vis så jag förstår men också viktigt att de kan ställa affärrelaterade frågor om de är osäkra. Här tänker jag att vi behöver både llm och olika ai modeller som gör crossreferences med och mot varandra för bästa beslut innan de faktiskt påkallar min uppmärksamhet." Uppgifterna står i [`BYGGPLAN.json`](BYGGPLAN.json) som C11–C14, K6 och K7. Tiderna är ungefärliga (svensk tid).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 10:30 | Frågeformulär: "1148 du mergar (Rekommenderas)" | Merge-ja till Claude för just [#1148](https://github.com/Carneteg/Project-Zeus/pull/1148) (K5, PR-mallen i `.github/`, C-listan), efter fristående GODKÄNN och grön obligatorisk CI på exakt head. Gäller bara #1148. | – |
+| 10:30 | Frågeformulär: "Stäng alla tre (Rekommenderas)" | Claude stänger [#1035](https://github.com/Carneteg/Project-Zeus/pull/1035), [#1043](https://github.com/Carneteg/Project-Zeus/pull/1043) och [#1130](https://github.com/Carneteg/Project-Zeus/pull/1130) med en kommentar. Gjort 28/11. | – |
+| 10:55 | Frågeformulär om rollerna: "Q/A och projektledare först men tänk på att alla projekt skall ja antingen sin egen arbetsgrupp eller så klarar samma arbetsgrupper av att styra flera projekt." | QA-rollen (C13) och projektledaren (C7) byggs först. Varje rolluppdrag och varje rad i roll-loggen bär projektet, och en roll läser bara det projektets underlag. Ett hinder i ett projekt får inte stoppa rollerna för de andra. | – |
+| 10:55 | Frågeformulär om oeniga modeller: "Frågan går till dig (Rekommenderas)" | I rådslaget (C12) verkställs eniga svar inom mandatet. Oeniga svar, och alla frågor om pris, kanal, kund eller pengar, blir en ägarfråga med båda linjerna och en rekommendation. | – |
+| 10:55 | Frågeformulär om kostnad: "25 kr per projekt och dygn" | Tak för rollernas och rådslagets modellanrop: 25 kr per projekt och dygn, på Zeus driftbudget. *Claudes tolkning:* det ersätter förslaget 5 kr per projekt och dygn för projektledaren i C7; projektledaren ryms i samma tak. | – |
+| 11:05 | Frågeformulär om driftbudgeten: "Höj till 2000 kr" | Zeus egen månadsbudget (`zeus_workspaces.monthly_budget_sek` för zeus) går från 1500 till 2000 kr. Det är en inställning, ingen migration. Tobias ändrade den själv i Kommandobryggan cirka 11:35 ("ändrat."); Claude läste 2000.00 med SELECT. Det gemensamma taket för hela Zeus (5000 kr) är oförändrat. | – |
+| 11:05 | Frågeformulär om arbetsgrupp: "Delad pool från start (Rekommenderas)" | Elpriskollen och kommande projekt delar rollerna PM, EM, utvecklare, QA, granskare och drift. Projektledaren är egen per projekt. | – |
+| 11:05 | Frågeformulär om MiMo: "OpenAI räcker nu (Rekommenderas)" | Bara openai/gpt-6.1-sol prövas som granskare i en annan familj (368). MiMo prövas inte nu och tas upp senare. | – |
+| 11:40 | "Men det måste bli lättare att hitta saker än så här" (efter att ha letat efter driftbudgeten bland 180 inställningar) | Uppdrag till Cursor, ärende [#1149](https://github.com/Carneteg/Project-Zeus/issues/1149) och K7: kortet Pengar visar alla månadstak med värde och Ändra, och sökningen visar värde och Ändra direkt på raden. | – |
+
 ## 2026-11-28: etapp 2 parallellt och en gemensam byggplan
 
 Underlag: planen 28/11 (etapp 1 och 2), uppdragen #1140 (Codex) och #1141 (Cursor). Uppdragsraden: `claude-byggplan-20261128` i [RESERVATIONER.json](RESERVATIONER.json).
