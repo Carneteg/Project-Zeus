@@ -2083,10 +2083,26 @@
       "klart": "Tre lägen i klientprov + Portfölj beslutKort + icke-tom fallback; build --check; Exact GODKÄNN.",
       "beroenden": "#1105 mergad. Migration 367 förbättrar läget men krävs inte.",
       "kraver_tobias": "Ja: PR:en ändrar .github/workflows/kontrakt.yml (C-listan). Tobias 28/11 «1128 du mergar».",
-      "lage": "PR #1128. Rematch main 8f021411 (#1136). Tobias «Fortsätt, 1128 du mergar». Exact binder till PR-head. Cursor mergar inte.",
+      "lage": "PR #1128. Rematch main 2c1e81cc (#1142). Tobias «Fortsätt, 1128 du mergar». Exact binder till PR-head. Cursor mergar inte.",
       "gren": "cursor/projektsidor-just-nu-1110-4ba6",
       "pr": 1128,
       "arende": 1110
+    },
+    {
+      "id": "claude-byggplan-20261128",
+      "vad": "Byggplan till 11/12 2026 med uppgifter per part, beroenden och status (docs/zeus/BYGGPLAN.json), regeln för att följa den (BYGGPLAN.md), skriptet scripts/byggplan.py som anger nästa uppgift, prov och en rad i AGENTS.md:s läsordning. Tobias 2026-11-28: \"Kan du ta fram en byggplan för er och fördela uppgifterna mellan er som ni följer automatiskt\".",
+      "kedjesteg": "K4 (Elpriskollen genom Zeus; samordning av etapp 1 och 2)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "reserv": "codex",
+      "arende": 1134,
+      "status": "mergad",
+      "skrivomrade": "docs/zeus/BYGGPLAN.md (ny), docs/zeus/BYGGPLAN.json (ny; därefter skriver varje part bara sina egna rader), scripts/byggplan.py (ny), tests/test_byggplan.py (ny), AGENTS.md (en rad i läsordningen), docs/zeus/AGARBESLUT.md, den här filen (egen rad) och den byggda sites-admin/v3/index.html.",
+      "klart": "tests.test_byggplan, tests.test_reservationer, tests.test_contracts och tests.test_agarbeslut gröna; scripts/byggplan.py --prova utan fel.",
+      "kraver_tobias": "Ja för merge: AGENTS.md står på C-listan.",
+      "lage": "PR #1142 mergad till main 2c1e81cc.",
+      "gren": "claude/byggplan-20261128",
+      "pr": 1142
     }
   ]
 }
