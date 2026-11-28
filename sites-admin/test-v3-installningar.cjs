@@ -140,7 +140,7 @@ function formular(itemId, rad, falt) {
   // K7: kortet Pengar visar de tre taken med värde, förbrukat och Ändra. Zeus egen drift kommer från arbetsytan.
   const pengar = h.slice(h.indexOf('id="fkPengar"'), h.indexOf('Vad Zeus får göra själv'));
   assert(pengar.includes('Zeus egen drift') && pengar.includes('500 kr') && pengar.includes('Förbrukat denna månad: 40 kr'), 'Zeus egen drift syns med värde och förbrukat');
-  assert(pengar.includes('Gemensamt månadstak') && pengar.includes('5') && pengar.includes('Förbrukat denna månad: 120 kr'), 'gemensamt tak syns med förbrukat');
+  assert(pengar.includes('Gemensamt månadstak') && /5[\u00a0\u202f ]?000 kr/.test(pengar) && pengar.includes('Förbrukat denna månad: 120 kr'), 'gemensamt tak syns med 5 000 kr och förbrukat');
   assert(pengar.includes('Modelltrafik genom Växeln') && pengar.includes('Förbrukat denna månad: 20 kr'), 'modelltrafiken räknar reserverad och klar, inte hoppad eller förra månaden');
   assert(pengar.includes('data-fk-installning="arbetsyta.budget"') && pengar.includes('data-fk-installning="budget.manadstak_totalt_sek"') && pengar.includes('data-fk-installning="vaxel.manadstak_sek"'), 'varje tak har Ändra');
   assert(pengar.includes('slår först') && pengar.includes('stoppar inte'), 'ordningen mellan taken står under dem');
