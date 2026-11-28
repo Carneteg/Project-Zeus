@@ -292,9 +292,9 @@
       "nummer": 370,
       "agare": "codex",
       "gren": "codex/1140-370-omplanering",
-      "pr": null,
+      "pr": 1143,
       "syfte": "#1140 punkt 1: tekniska planeringsfel provas om inom budget och dygnstak; ett stoppat syskon fryser inte oberoende delar",
-      "status": "reserverad"
+      "status": "pågår"
     }
   ],
   "omraden": {
@@ -2074,9 +2074,9 @@
       "klart": "Produktionstroget PG16-prov, exakt-head-granskning, grön CI och Tobias drift-ja bundet till SQL sha256.",
       "beroenden": "367 i drift. 368 tillhör Claude; 369 är fryst i #1133.",
       "kraver_tobias": "Ja för merge och drift-ja; supabase/migrations står på C-listan.",
-      "lage": "Byggs",
+      "lage": "PR #1143 utkast. Produktionsformens CI körs på head aeca6601; drift-ja saknas tills exakt sluthead är grön.",
       "gren": "codex/1140-370-omplanering",
-      "pr": null,
+      "pr": 1143,
       "arende": 1140
     }
   ]
