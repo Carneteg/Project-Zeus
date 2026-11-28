@@ -160,6 +160,13 @@ class Flodet(unittest.TestCase):
         self.vakter.append(list(paths))
         return sv.provad(paths)
 
+    def tom_fjarrgren(self):
+        # Delprov som bygger samma order två gånger pushar till samma gren. Commitens tid skiljer på en sekund
+        # ibland, och då nekas den andra pushen (ej fast-forward). Varje delprov får därför en tom fjärrgren.
+        for ref in subprocess.run(['git', '--git-dir', str(self.bare), 'for-each-ref', '--format=%(refname)',
+                                   'refs/heads/zeus/'], capture_output=True, text=True, check=True).stdout.split():
+            subprocess.run(['git', '--git-dir', str(self.bare), 'update-ref', '-d', ref], check=True)
+
     def kor(self, svar, gh, granskning=None, db=None, sandbox=None, prov=None, o=None, **tillval):
         db = db or FakeDb()
         granskare = FakeVaxel(granskning or [[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',
@@ -181,6 +188,7 @@ class Flodet(unittest.TestCase):
         # som i dag (granskningshinder, ingen merge och ingen fråga till ägaren), även om rådet skickas med.
         for tillval in ({}, {'granskning_rad': True}):
             with self.subTest(tillval=tillval):
+                self.tom_fjarrgren()
                 gh = FakeGitHub()
                 self.work = self.work.parent / ('w' + str(len(tillval)))
                 self.work.mkdir()
@@ -197,6 +205,7 @@ class Flodet(unittest.TestCase):
         # Som i dag: en vald granskare som växeln inte kan köra stoppar bygget; ingen merge, ingen fråga om merge.
         for tillval in ({}, {'granskning_rad': True}):
             with self.subTest(tillval=tillval):
+                self.tom_fjarrgren()
                 gh, db = FakeGitHub(), FakeDb()
                 self.work = self.work.parent / ('v' + str(len(tillval)))
                 self.work.mkdir()
