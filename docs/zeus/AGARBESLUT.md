@@ -1,5 +1,18 @@
 # Ägarbeslut
 
+## 2026-11-28: etapp 2 parallellt och en gemensam byggplan
+
+Underlag: planen 28/11 (etapp 1 och 2), uppdragen #1140 (Codex) och #1141 (Cursor). Uppdragsraden: `claude-byggplan-20261128` i [RESERVATIONER.json](RESERVATIONER.json).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 10:10 CET | "Ok kör" (svar på förslaget att etapp 2 startar parallellt: Codex tar låsen i databasen och de två statusarna, Cursor tar mallen och Kommandobryggan, Claude tar 368, leveranskvittot och projektledaren) | Codex bygger låsen och de två statusarna i databasen (X1–X4 i [BYGGPLAN.json](BYGGPLAN.json)). Cursor bygger mallen och Kommandobryggan (K1–K4). Claude bygger 368, leveranskvittot och projektledaren (C1, C3, C7), också där de rör `cloud/`. *Claudes tolkning, som Tobias kan ändra: för just dessa uppgifter går planens part före områdestabellen i `ROLLER.md`. Övriga roller är oförändrade. X5, X6 och C2 följer områdestabellen eller är små följdrättningar.* | Drift-ja med sha256 för varje migration (C1, C3, C7, X2, X3, X4, X6) |
+| 10:20 CET | "Kan du ta fram en byggplan för er och fördela uppgifterna mellan er som ni följer automatiskt" | *Claudes tolkning, som Tobias kan ändra:* [BYGGPLAN.md](BYGGPLAN.md) och [BYGGPLAN.json](BYGGPLAN.json) fördelar uppgifterna fram till avstämningen 11/12, ett datum som kommer från #1134. Varje part kör `scripts/byggplan.py --main` före varje pass och tar den uppgift skriptet anger. Under perioden ligger planering och fördelning för dessa uppgifter i planen, fast Codex annars äger dem enligt kanon 2026-11-23 punkt 2. Nya, borttagna eller strukna uppgifter och byte av part kräver Tobias ord. | Merge av PR:en (`AGENTS.md` står på C-listan) |
+| 10:45 CET | "1142 godkänt." (svar på "merga efter granskningen, eller säg '1142 du mergar'") | *Claudes tolkning, som Tobias kan ändra:* Tobias godkänner byggplanen i PR #1142. Om ordet också betyder "du mergar" är oklart. Tills Tobias säger det mergar han själv, eftersom `AGENTS.md` står på C-listan. Fristående GODKÄNN och grön CI krävs på den slutliga headen. | Besvarat 11:00 CET ("1142 du mergar") |
+| 11:00 CET | "1142 du mergar" | Merge-ja för PR #1142. Claude mergar efter fristående GODKÄNN på exakt slutlig head och grön CI. | Inget |
+| 10:45 CET | "Om det inte behlvs till den 11/12 så skall vi inte frysa de andra produkternas utveckling" (svar på att 11/12 är en bortre gräns och att första leveransen kan gå tidigare) | *Claudes tolkning, som Tobias kan ändra:* utveckling som inte behövs för byggplanens mål fram till 11/12 fryses inte. Det gäller Polymorphic och Mingle med 369 (#1133), och #1128 (projektsidorna i Kommandobryggan), som väntade på Elpriskollen. Planens uppgifter går före när parterna väljer arbete. | Inget |
+| 28/11, tidigare samma morgon (tiden är inte antecknad) | "jag förstår men vänta med detta, här behöver reda ut varför Zeus inte klarar att hantera detta själv, det är ju väldigt basal uppgift i jämförelse med andra saker vilket oroar mig" (svar på affiliate för Elpriskollen, efter valet "eon och skellefteå kraft") | Affiliate för Elpriskollen väntar tills Zeus klarar leveranskedjan. Det beslutet påverkas inte av raden om de andra produkterna. | Inget |
+
 ## 2026-11-28: kontrollprov för granskare (368)
 
 Underlag: avläsning i drift 28/11 (SELECT). `zeus_modell_godkannande` är tom, och ingen process skriver dit. Kandidatgrinden i 273 släpper därför ingen granskare i en annan familj än byggarens. OpenAI och MiMo har dessutom ingen klar granskning i loggen, så de kan aldrig få en. Uppdragsraden: `368-granskarprov-20261128` i [RESERVATIONER.json](RESERVATIONER.json).
