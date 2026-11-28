@@ -1,5 +1,13 @@
 # Ägarbeslut
 
+## 2026-11-28: grön CI räcker för projektrepon
+
+Underlag: byggordern a2d6c2f3 för Elpriskollen (PR #2 i zeus-projekt/elpriskollen, 27/11 23:31 CET) och rökprovet 28/11 01:20 stannade båda på "Växeln kunde inte genomföra reservgranskningen i en annan familj." (granskningshinder 365). Växeln kunde inte välja någon granskare. Uppdragsraden: `claude-projekt-granskning-ci-20261128` i [RESERVATIONER.json](RESERVATIONER.json).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 09:30 CET | Frågeformulär: "Grön CI räcker för projektrepon (Rekommenderas)" | På projektvägen (eget repo i zeus-projekt) mergar Zeus när repots CI är grön. Granskningen från en annan modellfamilj blir ett råd: kan den inte genomföras eller underkänner den, sparas rådet i uppdragets text och som kommentar på PR:en, men mergen stoppas inte. Röd CI eller ingen CI stoppar som förut. Zeus egen kod (självbygget) och importerade repon behåller dagens regel. Inget drift-ja. | Merge-ja för PR:en (cloud/ har CODEOWNERS). |
+
 ## 2026-11-27: beslutskorten ska skötas av Zeus, och merge av #1111
 
 Underlag: utredningen av ägarfrågorna 2026-11-27 (171 kort på 14 dygn, varav 73 "Skyddad merge", 35 "Utredning behöver ditt beslut", 18 "Projektet har inget nästa steg", 13 "Baslinjerapport saknas", 12 "ägarens avsikt"). Lösningen byggs som egna migrationer, var och en med eget drift-ja bundet till sha256.
