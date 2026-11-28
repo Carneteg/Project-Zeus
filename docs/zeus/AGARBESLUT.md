@@ -1,5 +1,13 @@
 # Ägarbeslut
 
+## 2026-11-28: grön CI räcker för projektrepon
+
+Underlag: byggordern a2d6c2f3 för Elpriskollen (PR #2 i zeus-projekt/elpriskollen, 27/11 23:31 CET) och rökprovet 28/11 01:20 stannade båda på "Växeln kunde inte genomföra reservgranskningen i en annan familj." (granskningshinder 365). Växeln kunde inte välja någon granskare. Uppdragsraden: `claude-projekt-granskning-ci-20261128` i [RESERVATIONER.json](RESERVATIONER.json).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 09:30 CET | Frågeformulär: "Grön CI räcker för projektrepon (Rekommenderas)" | På projektvägen (eget repo i zeus-projekt) mergar Zeus när repots CI är grön. Granskningen från en annan modellfamilj blir ett råd: kan den inte genomföras eller underkänner den, sparas rådet i uppdragets text och som kommentar på PR:en, men mergen stoppas inte. Röd CI eller ingen CI stoppar som förut. Zeus egen kod (självbygget) och importerade repon behåller dagens regel. Inget drift-ja. | Merge-ja för PR:en (cloud/ har CODEOWNERS). |
+
 ## 2026-11-27 kväll: Elpriskollen före #1128; förhandsvisning är aldrig krav
 
 Underlag: ärende [#1134](https://github.com/Carneteg/Project-Zeus/issues/1134) (Etapp 3, tiden skiva). Cursor bygger bara projektmall-skivan; Claude tar övriga delar efter ägarens ändring i kommentaren cirka 20:00 CET.
@@ -8,6 +16,7 @@ Underlag: ärende [#1134](https://github.com/Carneteg/Project-Zeus/issues/1134) 
 |---|---|---|---|
 | 20:30 CET | "1128 efter Elpriskollen" | Polymorphic/Mingle pausas tills Elpriskollen har publicerad sida. Cursor-PR #1128 väntar; nästa Cursor-PR-slot går till #1134 projektmall. Inget merge-ja för #1128 här. | Inget för #1134-mallskivan |
 | 19:00 CET | Frågeformulär: "Ja, frys och driv bara Elpriskollen (Rekommenderas)" och "Mandat att publicera + förhandsvisning är aldrig krav (Rekommenderas)" | Allt arbete till Elpriskollen; inget nytt maskineri förrän sidan är publicerad. Elpriskollen har mandatet `publicera`. Ingen kontroll och inget kriterium får kräva Vercels förhandsvisning (`Vercel Preview` och liknande); den får visas men aldrig blockera. Sidan provas efter publicering. | Inget för mallskivan |
+
 
 ## 2026-11-27: beslutskorten ska skötas av Zeus, och merge av #1111
 

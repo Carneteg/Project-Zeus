@@ -136,7 +136,7 @@ class Flodet(unittest.TestCase):
         return 'tok-' + str(len(self.tokens))
 
     def kor(self, svar, gh, granskning=None, db=None, *, familjer=None, granskarens_modell='anthropic/x',
-            run_id=123, **kw):
+            run_id=123, rad=False, **kw):
         db = db or FakeDb()
         granskare = FakeVaxel(granskning or [[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',
                                                'input': {'godkand': True, 'motivering': 'Ordern är uppfylld och CI är grön.',
@@ -147,8 +147,144 @@ class Flodet(unittest.TestCase):
         res = pp.run_order(order(**kw), db=db, tokens=self.token,
                            vaxel_factory=lambda klass, pv: fabrik[klass], workroot=self.work / 'r',
                            run_id=run_id, request=gh, sandbox=lambda root, cmd, **k: (0, 'ok'),
-                           run=self.run_git, sleep=lambda s: None, granskarfamiljer=familjer)
+                           run=self.run_git, sleep=lambda s: None, granskarfamiljer=familjer,
+                           **({'granskning_rad': True} if rad else {}))
         return res, db, granskare
+
+    # Ägarbeslutet 2026-11-28: på projektvägen räcker grön CI; granskningen från en annan familj är ett råd.
+    BYGG = [[tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
+            [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]]
+
+    def merges(self, gh):
+        return [b for m, p, b in gh.anrop if m == 'PUT' and p.endswith('/merge')]
+
+    def kommentarer(self, gh):
+        return [b['body'] for m, p, b in gh.anrop if m == 'POST' and p.endswith('/issues/7/comments')]
+
+    def test_projektvagen_mergar_vid_gron_ci_nar_granskningen_inte_kan_goras(self):
+        gh = FakeGitHub()
+        # Växelns läge i drift: byggaren och den enda andra familjen är samma (ingen granskare kan väljas).
+        res, db, reviewer = self.kor(self.BYGG, gh, granskare=None, familjer=lambda: ['anthropic'], rad=True)
+        self.assertIs(res['ok'], True)
+        self.assertEqual(res['granskning'], 'rad_ej_genomford')
+        self.assertNotIn('verifieringsarbete', res)
+        self.assertEqual(reviewer.anrop, [])
+        self.assertEqual(self.merges(gh)[0]['sha'], res['head'])
+        self.assertEqual(db.namn(), ['zeus_byggorder_inlamnad', 'zeus_byggorder_granskad'])
+        args = next(a for n, a in db.rpcs if n == 'zeus_byggorder_granskad')
+        self.assertIs(args['p_godkand'], True)
+        self.assertIn('råd', args['p_motivering'])
+        self.assertLessEqual(len(args['p_motivering']), 2000)
+        self.assertIn('Ingen granskarfamilj', res['granskningsrad']['motivering'])
+        self.assertIn('kunde inte genomföras', res['text'])
+        self.assertEqual(len(self.kommentarer(gh)), 1)
+
+    def test_projektvagen_mergar_nar_vaxeln_inte_kan_granska(self):
+        gh = FakeGitHub()
+        db = FakeDb()
+        with mock.patch.object(pp, 'granska', side_effect=pb.ByggFel('växeln: ingen granskare')):
+            res, db, _ = self.kor(self.BYGG, gh, db=db, granskare=None, familjer=lambda: ['anthropic', 'openai'], rad=True)
+        self.assertEqual((res['ok'], res['granskning']), (True, 'rad_ej_genomford'))
+        self.assertIn('reservgranskningen', res['granskningsrad']['motivering'])
+        self.assertNotIn('zeus_byggorder_granskningshinder', db.namn())
+        self.assertEqual(len(self.merges(gh)), 1)
+
+    def test_projektvagen_underkant_rad_mergas_och_sparas(self):
+        gh = FakeGitHub()
+        kontext = {**FakeDb().kontext, 'kriterier': [{'nr': 1, 'text': 'Sidan går att läsa.'}]}
+        underkant = [[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande', 'input': {
+            'godkand': False, 'motivering': 'Rubriken saknar kontrast mot bakgrunden.',
+            'kriterier': [{'nr': 1, 'uppfyllt': False, 'motivering': 'Kontrasten är för låg.'}]}}]]
+        res, db, reviewer = self.kor(self.BYGG, gh, underkant, db=FakeDb(kontext), granskare=None,
+                                     familjer=lambda: ['anthropic', 'openai'], granskarens_modell='openai/reviewer',
+                                     rad=True)
+        self.assertEqual(reviewer.anrop[0]['las_familjer'], ['openai'])
+        self.assertEqual((res['ok'], res['granskning']), (True, 'underkand'))
+        self.assertEqual(len(self.merges(gh)), 1)
+        rad = res['granskningsrad']
+        self.assertIn('kontrast', rad['motivering'])
+        self.assertEqual(rad['fynd'], [{'nr': 1, 'uppfyllt': False, 'motivering': 'Kontrasten är för låg.'}])
+        self.assertEqual(rad['granskare'], 'openai/reviewer')
+        self.assertIn('underkände', res['text'])
+        self.assertIs(next(a for n, a in db.rpcs if n == 'zeus_byggorder_granskad')['p_godkand'], True)
+        self.assertIn('Kontrasten är för låg.', self.kommentarer(gh)[0])
+        self.assertNotIn('zeus_byggorder_granskningshinder', db.namn())
+
+    def test_projektvagen_godkant_rad_mergas_utan_kommentar(self):
+        gh = FakeGitHub()
+        res, db, _ = self.kor(self.BYGG, gh, granskare=None, familjer=lambda: ['anthropic', 'openai'],
+                              granskarens_modell='openai/reviewer', rad=True)
+        self.assertEqual((res['ok'], res['granskning']), (True, 'godkand'))
+        self.assertEqual((len(self.merges(gh)), self.kommentarer(gh)), (1, []))
+
+    def test_projektvagen_rod_ci_mergas_inte(self):
+        gh = FakeGitHub(ci='failure')
+        res, db, reviewer = self.kor(self.BYGG, gh, granskare=None, familjer=lambda: ['anthropic'], rad=True)
+        self.assertIs(res['ok'], False)
+        self.assertNotIn('granskning', res)
+        self.assertEqual(self.merges(gh), [])
+        self.assertIs(next(a for n, a in db.rpcs if n == 'zeus_byggorder_granskad')['p_godkand'], False)
+        self.assertEqual(reviewer.anrop, [])
+
+    def test_projektvagen_utan_ci_mergas_inte(self):
+        gh = FakeGitHub(ci=None)
+        klocka = iter(range(0, 10 ** 6, 200))
+        orig = pp.wait_ci
+        with mock.patch.object(pp, 'wait_ci', lambda *a, **k: orig(*a, now=lambda: next(klocka), **k)):
+            res, db, reviewer = self.kor(self.BYGG, gh, granskare=None, familjer=lambda: ['anthropic'], rad=True)
+        self.assertIs(res['ok'], False)
+        self.assertNotIn('granskning', res)
+        self.assertEqual(self.merges(gh), [])
+        args = next(a for n, a in db.rpcs if n == 'zeus_byggorder_granskad')
+        self.assertIs(args['p_godkand'], False)
+        self.assertIn('ingen CI', args['p_motivering'])
+        self.assertEqual(reviewer.anrop, [])
+
+    def test_projektvagen_vald_granskare_som_inte_kan_koras_mergas(self):
+        gh, db = FakeGitHub(), FakeDb()
+        with mock.patch.object(pp, 'granska', side_effect=pb.ByggFel('växeln: ingen granskare')):
+            res, db, _ = self.kor(self.BYGG, gh, db=db, rad=True)  # ordern har en vald granskare
+        self.assertEqual((res['ok'], res['granskning']), (True, 'rad_ej_genomford'))
+        self.assertEqual(len(self.merges(gh)), 1)
+        self.assertNotIn('zeus_byggorder_granskningshinder', db.namn())
+
+    def test_projektvagen_langt_rad_haller_motiveringens_granser(self):
+        gh = FakeGitHub()
+        lang = 'Rubriken saknar kontrast. ' * 200
+        with mock.patch.object(pp, 'granska', return_value=(False, lang, [])):
+            res, db, _ = self.kor(self.BYGG, gh, rad=True)
+        args = next(a for n, a in db.rpcs if n == 'zeus_byggorder_granskad')
+        self.assertTrue(10 <= len(args['p_motivering']) <= 2000, len(args['p_motivering']))
+        self.assertIs(args['p_godkand'], True)
+        self.assertEqual(res['granskning'], 'underkand')
+
+    def test_projektvagen_avbruten_under_kommentaren_propagerar(self):
+        gh = FakeGitHub()
+        with mock.patch.object(pp.GitHub, 'kommentera', side_effect=pp.Avbruten()), self.assertRaises(pp.Avbruten):
+            self.kor(self.BYGG, gh, granskare=None, familjer=lambda: ['anthropic'], rad=True)
+        self.assertEqual(self.merges(gh), [])
+
+    def test_kommentaren_doljer_skyddsreglernas_monster(self):
+        gh = FakeGitHub()
+        hemlig = 'sk-ant-' + 'a' * 40
+        with mock.patch.object(pp, 'granska', return_value=(False, f'Nyckeln {hemlig} står i koden.', [])):
+            self.kor(self.BYGG, gh, rad=True)
+        kommentar = self.kommentarer(gh)[0]
+        self.assertNotIn(hemlig, kommentar)
+        self.assertIn('[dolt]', kommentar)
+
+    def test_bara_projektvagen_har_radet(self):
+        class Db:
+            granskarfamiljer = None
+
+            def installning(self, nyckel):
+                return 'zeus-projekt'
+        env = {'ZEUS_BYGGARE_APP_ID': '1', 'ZEUS_BYGGARE_APP_KEY': 'k', 'GITHUB_RUN_ID': '77'}
+        self.assertIs(pp._projekt_forbered(order(), Db(), env)['granskning_rad'], True)
+        src = (ROOT / 'cloud' / 'sjalvbygge.py').read_text(encoding='utf-8')
+        self.assertNotIn('granskning_rad', src)
+        imp = (ROOT / 'cloud' / 'projektpr.py').read_text(encoding='utf-8').split('def _import_forbered')[1]
+        self.assertNotIn('granskning_rad', imp.split('def _projekt_forbered')[0])
 
     def test_godkand_order_blir_mergad_pr(self):
         gh = FakeGitHub()

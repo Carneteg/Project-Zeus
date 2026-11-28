@@ -2040,6 +2040,21 @@
       "pr": null
     },
     {
+      "id": "claude-projekt-granskning-ci-20261128",
+      "vad": "Ägarbeslut 2026-11-28 cirka 09:30 CET (\"Grön CI räcker för projektrepon (Rekommenderas)\"): på projektvägen (cloud/projektpr.py, _projekt_forbered, eget repo i zeus-projekt) mergar molnet när repots CI är grön även om granskningen från en annan familj inte kunde genomföras eller underkänner. Utfallet sparas som råd (granskning: rad_ej_genomford, godkand eller underkand, med fynd) i uppdragets text och som PR-kommentar, och anmäls inte som granskningshinder (365). Självbygget och importerade repon oförändrade. Ingen migration.",
+      "kedjesteg": "undantag (rött i drift: granskningshinder 365 för Elpriskollen)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "reserv": "codex",
+      "status": "pågår",
+      "skrivomrade": "cloud/projektpr.py, cloud/test_projektpr.py, cloud/test_sjalvbygge.py, docs/zeus/RESERVATIONER.json (egen rad), docs/zeus/AGARBESLUT.md och den byggda sites-admin/v3/index.html. cloud/** är Codex område; ägarens beslut gavs till Claude.",
+      "klart": "cloud-proven (test_projektpr, test_sjalvbygge, test_importbygge) gröna: projektväg utan möjlig granskning och grön CI mergas, underkänt råd mergas och sparas, röd CI mergas inte, självbygget stannar som i dag.",
+      "kraver_tobias": "Ja för merge: cloud/ har CODEOWNERS (Tobias). Ingen migration och inget drift-ja.",
+      "lage": "Byggd lokalt på grenen från main 8a098286. Inte pushad och ingen PR.",
+      "gren": "claude/projekt-granskning-ci",
+      "pr": null
+    },
+    {
       "id": "cursor-projektmall-ci-preview-20261127",
       "vad": "#1134 Cursor-skiva: mallens CI och npm test gröna (Elpriskollen som prov); dokumentera obligatoriska mergekontroller; ingen kontroll eller kriterium i mallen får kräva Vercel Preview.",
       "kedjesteg": "K4 (projektmallen; Elpriskollen till publicerad sida)",
@@ -2054,7 +2069,7 @@
       "kraver_tobias": "Nej för merge (BK-A projektmall). Cursor mergar inte.",
       "gren": "cursor/projektmall-ci-preview-709f",
       "pr": 1136,
-      "lage": "PR #1136. Rematch origin/main 8a098286 (#1135/#1137). Väntar Exact på ny tip + grön CI; Claude mergar. Cursor mergar inte."
+      "lage": "PR #1136. Rematch origin/main 935ed200 (#1138). Tip-freeze på 76db446d void. Väntar Exact + grön CI; Claude mergar. Cursor mergar inte."
     }
   ]
 }
