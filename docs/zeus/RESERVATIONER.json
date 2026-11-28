@@ -2089,12 +2089,12 @@
       "arende": 1141,
       "status": "pågår",
       "skrivomrade": "sites-admin/v3/src/js/63-projektsidor.js, sites-admin/v3/src/css/09-projekt-rail.css, sites-admin/v3/index.html (build), sites-admin/test-v3-projektsidor.cjs, docs/zeus/RESERVATIONER.json (egen rad), docs/zeus/overlamning/cursor-projektlage-kommandobryggan-20261128.md, docs/LESSONS.md",
-      "klart": "Rematch main (merge). Överclaim-rättning kvar: Senaste händelse; agerar igen=lage+sedan; preliminär en gång; plan per projekt. Tip sha synkad med överlämning.",
+      "klart": "Rematch main. Överclaim kvar. Tip-sha: se PR-head (synkad med överlämning).",
       "beroenden": "Punkt 1 (#1136) klar separat. Ingen cloud/supabase. zeus_nasta_plan_hinder saknar klient-grant; hinder speglas via lage/puls/förlopp/repo_orsak.",
       "kraver_tobias": "Nej för merge av denna PR (sites-admin BK-A per AUTONOMI.md). Claude mergar efter GODKÄNN på exakt tip + grön CI.",
       "gren": "cursor/projektlage-kommandobryggan-b451",
       "pr": 1144,
-      "lage": "PR #1144 tip c66fcfd5: rematch origin/main + överclaim kvar. Exact omgranskar tip. Claude mergar efter GODKÄNN + grön CI."
+      "lage": "PR #1144: rematch origin/main + överclaim kvar. Tip se PR-head. Exact omgranskar tip. Claude mergar efter GODKÄNN + grön CI."
     },
     {
       "id": "cursor-projektmall-ci-preview-20261127",
