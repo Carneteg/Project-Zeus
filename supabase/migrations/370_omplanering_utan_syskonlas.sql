@@ -24,11 +24,40 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 revoke all on function public.zeus_tekniskt_omforsok_370(uuid) from public, anon, authenticated, service_role;
 
+create function public.zeus_verkstall_plan_370()
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  b record;
+  r jsonb;
+begin
+  for b in
+    select a.id, a.byggplan_id, a.resultat, p.version
+      from zeus_agarbeslut a join zeus_byggplaner p on p.id = a.byggplan_id
+     where a.status = 'ja' and a.resultat like '370: väntar på pågående delar. Planens SHA-256: %'
+     order by a.besvarad_at, a.id for update of a skip locked
+  loop
+    begin
+      r := zeus_byggplan_godkann_intern(b.byggplan_id, right(b.resultat, 64));
+      update zeus_agarbeslut set status = 'verkstalld', verkstalld_at = now(),
+        resultat = left('Byggplanen version ' || b.version || ' godkänd. Första ordern: '
+                        || coalesce(r ->> 'forsta_order', 'ingen'), 2000)
+       where id = b.id;
+    exception
+      when sqlstate 'P0370' then null;
+      when others then
+        update zeus_agarbeslut set status = 'misslyckad', verkstalld_at = now(),
+          resultat = left('Ja sparat. Planen kunde inte verkställas: ' || sqlerrm, 2000) where id = b.id;
+    end;
+  end loop;
+end $$;
+revoke all on function public.zeus_verkstall_plan_370() from public, anon, authenticated, service_role;
+
 do $migration370$
 declare
   v text;
   original text;
   dispatch_hash text;
+  stoppvakt_hash text;
   rokprov_hash text;
   platstak_hash text;
 begin
@@ -46,7 +75,12 @@ begin
          or zeus_byggplan_beroenden_angivna_339(pl.delar)
          or exists (select 1 from jsonb_array_elements(pl.delar) d
                      where (d ->> 'nr')::int = o.del_nr
-                       and zeus_byggdel_beroenden_klara(pl.id, d)))$anchor$);
+                       and zeus_byggdel_beroenden_klara(pl.id, d)))
+    and not exists (
+      select 1 from zeus_agarbeslut a join zeus_byggplaner ersattning on ersattning.id = a.byggplan_id
+       where ersattning.project_id = o.project_id and a.status = 'ja'
+         and a.resultat like '370: väntar på pågående delar. Planens SHA-256: %'
+    )$anchor$);
   execute v;
 
   dispatch_hash := md5(pg_get_functiondef('public.zeus_moln_nasta_bygge()'::regprocedure));
@@ -73,6 +107,14 @@ $anchor$;
   end if;
   v := replace(v, original, $anchor$>= 1 and not zeus_tekniskt_omforsok_370(o.id) then
     return 'Planeringsuppdraget kunde inte läggas (tekniskt fel); ärendet hos claude bär orsaken.';$anchor$);
+  original := $anchor$and x.data ->> 'order' = o.id::text
+        and x.id >$anchor$;
+  if length(v) - length(replace(v, original, '')) <> length(original) then
+    raise exception '370: omförsökets tidsfönster har okänd källa';
+  end if;
+  v := replace(v, original, $anchor$and x.data ->> 'order' = o.id::text
+        and x.created_at > now() - interval '24 hours'
+        and x.id >$anchor$);
   execute v;
 
   -- Misslyckad köläggning rullas tillbaka i 367. Ordinarie dygnsspärr för lagda uppdrag gäller fortfarande.
@@ -113,7 +155,7 @@ $anchor$;
   end if;
 $anchor$ || original);
   execute v;
-  -- Det tillfälliga stoppet får inte förbruka ägarens väntande beslut.
+  -- Spara ägarens ja och den godkända planens SHA även om planen ännu inte får ersättas.
   v := pg_get_functiondef('public.zeus_byggplan_fran_beslutsko()'::regprocedure);
   original := $anchor$  exception when others then
     update zeus_agarbeslut set status = 'misslyckad'$anchor$;
@@ -121,15 +163,31 @@ $anchor$ || original);
     raise exception '370: zeus_byggplan_fran_beslutsko har okänd källa';
   end if;
   v := replace(v, original, $anchor$  exception when sqlstate 'P0370' then
-    raise;
+    update zeus_agarbeslut set resultat = '370: väntar på pågående delar. Planens SHA-256: ' || pl.sha256
+     where id = new.id;
   when others then
     update zeus_agarbeslut set status = 'misslyckad'$anchor$);
   execute v;
+  v := pg_get_functiondef('public.zeus_stoppvakt()'::regprocedure);
+  original := $anchor$  return v_n;
+end $anchor$;
+  if length(v) - length(replace(v, original, '')) <> length(original) then
+    raise exception '370: zeus_stoppvakt har okänd källa';
+  end if;
+  v := replace(v, original, $anchor$  begin
+    perform zeus_verkstall_plan_370();
+  exception when others then
+    raise warning '370: verkställning av sparade beslut avbröts (SQLSTATE %)', sqlstate;
+  end;
+$anchor$ || original);
+  execute v;
+  stoppvakt_hash := md5(pg_get_functiondef('public.zeus_stoppvakt()'::regprocedure));
   -- Källvakterna ska fortsätta upptäcka ändringar efter 370.
   v := pg_get_functiondef('public.zeus_selftest_rokprov_343()'::regprocedure);
   if md5(v) <> 'ed8133d894351b40f7158d5901c34c6f' then
     raise exception '370: zeus_selftest_rokprov_343 har okänd källa';
   end if;
+  v := replace(v, '4f51ddb75fd6ef58a50aeaa20a9934b4', stoppvakt_hash);
   execute replace(v, '6a8c7d05d062e8435ca45123d1c559d7', dispatch_hash);
   rokprov_hash := md5(pg_get_functiondef('public.zeus_selftest_rokprov_343()'::regprocedure));
 

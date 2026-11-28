@@ -2103,7 +2103,7 @@
       "granskare": "fristående Codex-granskare",
       "reserv": "claude",
       "status": "pågår",
-      "skrivomrade": "supabase/migrations/370_omplanering_utan_syskonlas.sql, tests/test_migration_370.py, tests/db/omplanering_370.sql, tests/db/stoppad_omplanering_367.sh, docs/zeus/overlamning/codex-1140-370-omplanering.md, docs/zeus/RESERVATIONER.json",
+      "skrivomrade": "supabase/migrations/370_omplanering_utan_syskonlas.sql, supabase/rollback/370_omplanering_utan_syskonlas.sql, tests/test_migration_370.py, tests/db/omplanering_370.sql, tests/db/stoppad_omplanering_367.sh, docs/zeus/overlamning/codex-1140-370-omplanering.md, docs/zeus/RESERVATIONER.json",
       "klart": "Produktionstroget PG16-prov, exakt-head-granskning, grön CI och Tobias drift-ja bundet till SQL sha256.",
       "beroenden": "367 i drift. 368 tillhör Claude; 369 är fryst i #1133.",
       "kraver_tobias": "Ja för merge och drift-ja; supabase/migrations står på C-listan.",
