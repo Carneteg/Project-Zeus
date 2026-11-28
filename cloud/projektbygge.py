@@ -71,6 +71,10 @@ class ByggFel(RuntimeError):
     """Bygget kan inte fortsätta; ordern lämnas tillbaka med orsaken."""
 
 
+class IngenModell(ByggFel):
+    """Växeln kunde inte välja en modell för anropet."""
+
+
 # ---------------------------------------------------------------- ordern
 
 def _text(value, lo, hi):
@@ -380,6 +384,10 @@ class Vaxel:
                 fel = json.loads(e.read(65536).decode('utf-8'))
             except Exception:
                 fel = {}
+            if not isinstance(fel, dict):
+                fel = {}
+            if self.klass == 'granska' and e.code == 409 and fel.get('fel') == 'ingen_modell':
+                raise IngenModell('växeln HTTP 409 ingen_modell') from None
             raise ByggFel(f"växeln HTTP {e.code} {fel.get('fel', '')}: {str(fel.get('meddelande', ''))[:300]}") from None
         except (OSError, ValueError):
             raise ByggFel('växeln svarade inte') from None

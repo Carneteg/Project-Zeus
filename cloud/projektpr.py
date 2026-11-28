@@ -800,6 +800,11 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             try:
                 ok, mot, utslag = granska(order, granskare, diff, rader, utfall['sammanfattning'],
                                           kontext.get('kriterier'), bevistext, ci_lage=lage, familjer=familjer)
+            except pb.IngenModell:
+                if vald is not None:
+                    raise
+                fel = ('Växeln valde ingen reservgranskare i en annan familj (HTTP 409 ingen_modell). '
+                       'Kontrollera klassens godkännanden och granskningskvitton i Växeln.')
             except pb.ByggFel:
                 if vald is not None:
                     raise

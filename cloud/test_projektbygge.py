@@ -486,6 +486,21 @@ class Vaxelanropet(unittest.TestCase):
         v.create(las_familjer=['openai'], messages=[], max_tokens=1)
         self.assertEqual(v.modeller, {'openai/reviewer'})
 
+    def test_ingen_modell_har_typ_och_sparar_ingen_fri_feltext(self):
+        import io
+        import urllib.error
+
+        def opener(req, timeout):
+            body = b'{"fel":"ingen_modell","meddelande":"leverantorstext"}'
+            raise urllib.error.HTTPError(req.full_url, 409, 'Conflict', {}, io.BytesIO(body))
+
+        v = pb.Vaxel('https://x.supabase.co', 'test', workspace='projekt', task_id=U,
+                     klass='granska', prompt_version='p', opener=opener)
+        with self.assertRaisesRegex(pb.IngenModell, '^växeln HTTP 409 ingen_modell$'):
+            v.create(messages=[], max_tokens=1)
+        self.assertEqual(v.modeller, set())
+        self.assertEqual(v.total_sek, 0)
+
     def test_http_fel_ger_byggfel_utan_nyckel(self):
         import io
         import urllib.error

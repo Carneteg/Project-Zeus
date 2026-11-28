@@ -11,3 +11,6 @@
 - Fristående granskning av mergecommitten hittade att ett misslyckat uppslag av granskarfamiljer gick till generellt körfel. Nu registreras samma tekniska granskningshinder även när uppslaget misslyckas. Ett regressionstest täcker timeout.
 - Integrationsprov mot lokal PostgreSQL 16 med migration 365 och Supabase-stubbar: molnet skrev PR och SHA som service_role, och mergeanropet i GitHub-dubbeln bar samma SHA. Simulerad timeout stoppade ordern, behöll PR och SHA, skapade ett tekniskt ärende och gav inget mergeanrop. 365:s databassjälvtest gav 8/8.
 - Efter att #1111 mergades: tog in main `5cb1d8d4` med en merge och byggde om Kommandobryggan från de sammanslagna källorna.
+
+- Nattprovet 2026-11-28 nådde PR #6 på `9ac1f95798b4329181a07fd757e980033cab69b2` och avslutades med tekniskt hinder enligt 365. Ordern saknar verifierad SHA och både förhandskvitto och publicerad adress saknas.
+- Växeln hoppade över tre kandidater som policy. Anthropic byggde PR:n. MiMo och OpenAI saknade båda godkännande för granskningsrollen och tidigare debiterat, lyckat granskningskvitto. Nästa steg för Claude och Cursor är att få en behörig oberoende granskarfamilj i `granska` genom befintliga kontrollvägar. Molnet särskiljer nu 409 `ingen_modell` i stopporsaken utan att släppa igenom merge.

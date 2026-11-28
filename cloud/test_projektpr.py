@@ -233,6 +233,21 @@ class Flodet(unittest.TestCase):
         self.assertEqual(reviewer.anrop, [])
         self.assertFalse(any(method == 'PUT' and path.endswith('/merge') for method, path, _ in gh.anrop))
 
+    def test_ingen_reservmodell_ger_tydligt_hinder_bundet_till_pr_versionen(self):
+        gh = FakeGitHub()
+        with mock.patch.object(pp, 'granska', side_effect=pb.IngenModell('växeln HTTP 409 ingen_modell')):
+            res, db, _ = self.kor([
+                [tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
+                [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]], gh,
+                granskare=None, familjer=lambda: ['openai'])
+        self.assertEqual(res['verifieringsarbete'], 'reservgranskare_saknas')
+        self.assertIn('HTTP 409 ingen_modell', res['motivering'])
+        inlamning = next(args for name, args in db.rpcs if name == 'zeus_byggorder_inlamnad')
+        self.assertEqual(db.rpcs[-1], ('zeus_byggorder_granskningshinder', {
+            'p_order': inlamning['p_order'], 'p_head': res['head'], 'p_motivering': res['motivering'],
+        }))
+        self.assertFalse(any(method == 'PUT' and path.endswith('/merge') for method, path, _ in gh.anrop))
+
     def test_reservgranskaren_far_inte_godkanna_en_kortad_diff(self):
         gh = FakeGitHub()
         with mock.patch.object(pp, 'MAX_DIFF', 1):
