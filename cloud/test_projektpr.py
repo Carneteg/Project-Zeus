@@ -226,6 +226,53 @@ class Flodet(unittest.TestCase):
         self.assertIs(next(a for n, a in db.rpcs if n == 'zeus_byggorder_granskad')['p_godkand'], False)
         self.assertEqual(reviewer.anrop, [])
 
+    def test_projektvagen_utan_ci_mergas_inte(self):
+        gh = FakeGitHub(ci=None)
+        klocka = iter(range(0, 10 ** 6, 200))
+        orig = pp.wait_ci
+        with mock.patch.object(pp, 'wait_ci', lambda *a, **k: orig(*a, now=lambda: next(klocka), **k)):
+            res, db, reviewer = self.kor(self.BYGG, gh, granskare=None, familjer=lambda: ['anthropic'], rad=True)
+        self.assertIs(res['ok'], False)
+        self.assertNotIn('granskning', res)
+        self.assertEqual(self.merges(gh), [])
+        args = next(a for n, a in db.rpcs if n == 'zeus_byggorder_granskad')
+        self.assertIs(args['p_godkand'], False)
+        self.assertIn('ingen CI', args['p_motivering'])
+        self.assertEqual(reviewer.anrop, [])
+
+    def test_projektvagen_vald_granskare_som_inte_kan_koras_mergas(self):
+        gh, db = FakeGitHub(), FakeDb()
+        with mock.patch.object(pp, 'granska', side_effect=pb.ByggFel('växeln: ingen granskare')):
+            res, db, _ = self.kor(self.BYGG, gh, db=db, rad=True)  # ordern har en vald granskare
+        self.assertEqual((res['ok'], res['granskning']), (True, 'rad_ej_genomford'))
+        self.assertEqual(len(self.merges(gh)), 1)
+        self.assertNotIn('zeus_byggorder_granskningshinder', db.namn())
+
+    def test_projektvagen_langt_rad_haller_motiveringens_granser(self):
+        gh = FakeGitHub()
+        lang = 'Rubriken saknar kontrast. ' * 200
+        with mock.patch.object(pp, 'granska', return_value=(False, lang, [])):
+            res, db, _ = self.kor(self.BYGG, gh, rad=True)
+        args = next(a for n, a in db.rpcs if n == 'zeus_byggorder_granskad')
+        self.assertTrue(10 <= len(args['p_motivering']) <= 2000, len(args['p_motivering']))
+        self.assertIs(args['p_godkand'], True)
+        self.assertEqual(res['granskning'], 'underkand')
+
+    def test_projektvagen_avbruten_under_kommentaren_propagerar(self):
+        gh = FakeGitHub()
+        with mock.patch.object(pp.GitHub, 'kommentera', side_effect=pp.Avbruten()), self.assertRaises(pp.Avbruten):
+            self.kor(self.BYGG, gh, granskare=None, familjer=lambda: ['anthropic'], rad=True)
+        self.assertEqual(self.merges(gh), [])
+
+    def test_kommentaren_doljer_skyddsreglernas_monster(self):
+        gh = FakeGitHub()
+        hemlig = 'sk-ant-' + 'a' * 40
+        with mock.patch.object(pp, 'granska', return_value=(False, f'Nyckeln {hemlig} står i koden.', [])):
+            self.kor(self.BYGG, gh, rad=True)
+        kommentar = self.kommentarer(gh)[0]
+        self.assertNotIn(hemlig, kommentar)
+        self.assertIn('[dolt]', kommentar)
+
     def test_bara_projektvagen_har_radet(self):
         class Db:
             granskarfamiljer = None

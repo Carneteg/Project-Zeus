@@ -830,8 +830,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                     mot = (GRANSKARE_PREFIX + mot)[:2000]  # 249: fri modelltext är aldrig molnets miljöfel
                 granskarnamn = next(iter(granskare.modeller)) if familjer else f"{vald['leverantor']}/{vald['modell']}"
                 historik.update({'granskare': granskarnamn, 'kriterier': utslag})
-        if rad:
-            # Ägarbeslutet 2026-11-28: CI är grön (projektvägen räknar aldrig "ingen CI" som grönt). Granskningen är ett råd.
+        if rad and lage == 'gron':
+            # Ägarbeslutet 2026-11-28: bara grön CI (projektvägen räknar aldrig "ingen CI" som grönt). Granskningen är ett råd.
             if fel or (vald is None and not familjer):
                 granskning = 'rad_ej_genomford'
                 granskningsrad = {'utfall': granskning, 'motivering': fel or 'Ingen granskare var vald.', 'fynd': []}
@@ -851,7 +851,10 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                     f"\n- Kriterium {u['nr']}: {u['motivering']}" for u in granskningsrad['fynd'])
                     + '\n\nGrön CI räcker för merge i projektrepon (ägarbeslut 2026-11-28).')
                 try:
-                    granskningsrad['kommentar'] = bool(gh.kommentera(pr, kommentar))
+                    # Skyddsreglernas mönster döljs, så att en hemlighet i granskarens text aldrig hamnar på PR:en.
+                    granskningsrad['kommentar'] = bool(gh.kommentera(pr, skydd.dolj(kommentar)))
+                except Avbruten:
+                    raise  # GitHub avbröt jobbet; kor_korning avslutar körningen som avbruten
                 except Exception as e:  # noqa: BLE001  rådet får aldrig stoppa leveransen
                     granskningsrad['kommentar'] = False
                     print(f'Granskningens råd kunde inte kommenteras ({type(e).__name__})', file=sys.stderr)
