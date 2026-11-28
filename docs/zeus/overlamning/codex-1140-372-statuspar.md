@@ -1,0 +1,8 @@
+# Överlämning: #1140 / migration 372
+
+- Mål: skilda fakta för teknisk körstatus och accepterat resultat i fyra steg-tabeller.
+- Gren: `codex/1140-372-statuspar`
+- Bas: `935ed200c786a9e1ba079d21802383b8d2ed59b9`
+- Gjort: schema, sammanställare, läsvy och statiska prov för de fyra falskt gröna fallen.
+- Nästa: PG16 med produktionens baslinjerad/triggers, fristående granskning, CI, drift-ja med sha256.
+- Beroende: installeras efter 370 och 371.
