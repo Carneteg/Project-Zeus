@@ -2,6 +2,12 @@
 
 # Lessons ledger
 
+2026-11-28, BYGGPLAN K5 / «ingen väntar»: när Cursor-uppdrag väntar
+CI/merge (#1136, #1144) ta nästa redo BYGGPLAN-rad utan beroenden (K5
+PR-mall), reservera egen `cursor/`-gren och rör inte andras öppna PR:er.
+`.github/pull_request_template.md` är C-lista — Cursor öppnar PR, Tobias
+mergar. BYGGPLAN.json-status uppdateras när #1142 är på main.
+
 2026-11-26, protokoll #1095 (Claude GODKÄNN EFTER RÄTTNING på c3608147): ett
 "hashbundet" ja utan SQL-fil är inte drift-ja. RLS-väntelistan får ingen
 `DRIFT_JA.json`-post förrän Tobias har sett filens sha256 och själv bekräftat

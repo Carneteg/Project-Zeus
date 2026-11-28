@@ -2053,6 +2053,21 @@
       "lage": "Byggd lokalt på grenen från main 8a098286. Inte pushad och ingen PR.",
       "gren": "claude/projekt-granskning-ci",
       "pr": null
+    },
+    {
+      "id": "cursor-pr-mall-hinder-bevis-20261128",
+      "vad": "BYGGPLAN K5: PR-mallen ska ange vilket projekt som sitter fast, vad ändringen gör möjligt, och vilken körning som bevisar det. Ingen migration.",
+      "kedjesteg": "undantag (styrdokument / PR-mall; BYGGPLAN K5)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "reserv": "claude",
+      "status": "pågår",
+      "skrivomrade": ".github/pull_request_template.md, docs/zeus/RESERVATIONER.json (egen rad), docs/zeus/overlamning/cursor-pr-mall-hinder-bevis-20261128.md, docs/LESSONS.md, sites-admin/v3/index.html (build efter RESERVATIONER)",
+      "klart": "Mallen har fälten Projekt som sitter fast, Vad ändringen gör möjligt och Bevisande körning; Exact GODKÄNN på tip; grön CI.",
+      "kraver_tobias": "Ja för merge: .github/ står på C-listan (eller Tobias «NNN du mergar»).",
+      "lage": "Byggs på cursor/pr-mall-hinder-bevis-b268. K1/K3 väntar merge — K5 utan beroenden.",
+      "gren": "cursor/pr-mall-hinder-bevis-b268",
+      "pr": null
     }
   ]
 }

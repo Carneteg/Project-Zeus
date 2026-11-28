@@ -8,11 +8,23 @@ Kedjesteg: K_/M_ eller undantag (säkerhet, pengar, dataförlust, rött i drift)
 
 ## Varför
 
-<!-- Vilket problem eller vilket steg i kedjan. -->
+<!-- Vilket projekt som sitter fast, och vilket problem eller steg i kedjan. -->
+
+Projekt som sitter fast:
+
+<!-- Namn på projektet (eller Zeus) som blockeras innan den här ändringen. -->
+
+Vad ändringen gör möjligt:
+
+<!-- En mening: vad som blir möjligt efter merge (inte bara vad som ändras i filerna). -->
 
 ## Vad
 
 <!-- Vad ändras, och vilken effekt går att läsa efteråt (R5). -->
+
+## Bevisande körning
+
+<!-- Exakt kommando, prov eller körning som bevisar effekten. Utfall (exitkod/grönt) ska stå under Verifiering. -->
 
 ## Granskning
 
