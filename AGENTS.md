@@ -33,7 +33,7 @@ Kanon den 25 och 23 november ovan styr aktiv bemanning, granskning och samordnin
 3. [`docs/zeus/KEDJELAGE.md`](docs/zeus/KEDJELAGE.md): läget och nästa steg, med ägare. Rött i drift går före allt annat.
 4. [`docs/zeus/RESERVATIONER.json`](docs/zeus/RESERVATIONER.json): vem som skriver var.
 5. [`docs/zeus/AGARBESLUT.md`](docs/zeus/AGARBESLUT.md): Tobias beslut, med hans egna ord.
-6. [`docs/zeus/BYGGPLAN.md`](docs/zeus/BYGGPLAN.md) till 11/12 2026: kör `python3 scripts/byggplan.py <part>` och ta den uppgift den anger (Tobias 2026-11-28). Planen ändrar inga grindar.
+6. [`docs/zeus/BYGGPLAN.md`](docs/zeus/BYGGPLAN.md) till 11/12 2026: kör `python3 scripts/byggplan.py --main <part>` och ta den uppgift den anger (Tobias 2026-11-28). För uppgifterna i planen går planens part före områdena i "Vem gör vad". Planen ändrar inga grindar.
 
 **Styrreglerna** (R1–R6 i planen):
 

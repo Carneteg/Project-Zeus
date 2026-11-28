@@ -4,12 +4,14 @@
     python3 scripts/byggplan.py            # nästa uppgift per part
     python3 scripts/byggplan.py claude     # nästa uppgift för en part
     python3 scripts/byggplan.py --prova    # prövar filen, utfall 0 eller 1
+    python3 scripts/byggplan.py --main     # läser planen på origin/main (efter git fetch), inte den lokala grenen
 
 Regeln står i docs/zeus/BYGGPLAN.md. Bara standardbiblioteket.
 """
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -44,10 +46,10 @@ def fel(plan: dict) -> list[str]:
         for b in u.get("beror_pa", []):
             if b not in kanda:
                 ut.append(f"{i}: beror på okänd uppgift {b}")
-        if u.get("status") == "klar" and any(
+        if u.get("status") in ("pågår", "klar") and any(
             status_per_id.get(b) not in ("klar", "struken") for b in u.get("beror_pa", []) if b in status_per_id
         ):
-            ut.append(f"{i}: klar fast ett beroende inte är klart")
+            ut.append(f"{i}: {u.get('status')} fast ett beroende inte är klart")
     # Inga cykler.
     beror = {u["id"]: set(u.get("beror_pa", [])) for u in uppg if u.get("id") is not None}
     besokt: dict[str, int] = {}
@@ -79,10 +81,16 @@ def nasta(plan: dict, part: str) -> dict | None:
     return None
 
 
+def las_main() -> dict:
+    ut = subprocess.run(["git", "-C", str(FIL.parents[2]), "show", "origin/main:docs/zeus/BYGGPLAN.json"],
+                        capture_output=True, text=True, check=True).stdout
+    return json.loads(ut)
+
+
 def main(argv: list[str]) -> int:
-    plan = las()
-    if "--prova" in argv:
-        f = fel(plan)
+    plan = las_main() if "--main" in argv else las()
+    f = fel(plan)
+    if f or "--prova" in argv:
         for r in f:
             print(r)
         return 1 if f else 0

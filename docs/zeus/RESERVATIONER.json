@@ -2066,9 +2066,9 @@
       "skrivomrade": "docs/zeus/BYGGPLAN.md (ny), docs/zeus/BYGGPLAN.json (ny; därefter skriver varje part bara sina egna rader), scripts/byggplan.py (ny), tests/test_byggplan.py (ny), AGENTS.md (en rad i läsordningen), docs/zeus/AGARBESLUT.md, den här filen (egen rad) och den byggda sites-admin/v3/index.html.",
       "klart": "tests.test_byggplan, tests.test_reservationer, tests.test_contracts och tests.test_agarbeslut gröna; scripts/byggplan.py --prova utan fel.",
       "kraver_tobias": "Ja för merge: AGENTS.md står på C-listan.",
-      "lage": "Byggd lokalt på grenen från main 935ed200.",
+      "lage": "PR #1142 (utkast), pushad. Fristående granskning: GODKÄNN EFTER RÄTTNING på 7513d25d, rättat i nästa commit.",
       "gren": "claude/byggplan-20261128",
-      "pr": null
+      "pr": 1142
     }
   ]
 }

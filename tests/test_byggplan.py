@@ -54,6 +54,21 @@ class Byggplan(unittest.TestCase):
         p = plan({"id": "A", "part": "claude", "status": "redo"}, {"id": "B", "part": "claude", "status": "klar", "beror_pa": ["A"]})
         self.assertIn("B: klar fast ett beroende inte är klart", bp.fel(p))
 
+    def test_pagar_med_oklart_beroende_nekas(self):
+        p = plan({"id": "A", "part": "claude", "status": "redo"}, {"id": "B", "part": "claude", "status": "pågår", "beror_pa": ["A"]})
+        self.assertIn("B: pågår fast ett beroende inte är klart", bp.fel(p))
+
+    def test_main_avbryter_vid_trasig_plan(self):
+        import io, contextlib
+        orig = bp.las
+        bp.las = lambda: plan({"id": "A", "part": "claude", "status": "okänd"})
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as ut:
+                self.assertEqual(bp.main(["claude"]), 1)
+            self.assertIn("okänd status", ut.getvalue())
+        finally:
+            bp.las = orig
+
     def test_uppgift_utan_id_kraschar_inte(self):
         p = plan({"part": "claude", "status": "klar", "beror_pa": ["A"]}, {"id": "A", "part": "claude", "status": "redo"})
         self.assertIn("None: saknar id", bp.fel(p))
