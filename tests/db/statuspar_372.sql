@@ -26,6 +26,13 @@ begin
     raise exception '372: tekniskt klart uppdrag med nekad baslinje fick fel status';
   end if;
 
+  insert into agent_events (task_id, event_type, data)
+    values (uppdrag, 'projektanalys_sparad', jsonb_build_object('project_id', projekt));
+  if not exists (select 1 from zeus_stegstatus_372 s where s.stegtyp = 'uppdrag' and s.id = uppdrag
+                 and (s.teknisk_status, s.acceptans_status) = ('klar', 'ej_bedomd')) then
+    raise exception '372: sparad baslinje räknades som godtagen före beslut';
+  end if;
+
   perform set_config('zeus.modellbudget_prov', '1', true);
   perform set_config('zeus.moln_dispatch_av', '1', true);
   perform set_config('zeus.byggorder_fn', '1', true);
@@ -42,6 +49,16 @@ begin
      or not exists (select 1 from zeus_stegstatus_372 s where s.stegtyp = 'order' and s.id = tidigare
                  and (s.teknisk_status, s.acceptans_status) = ('klar', 'godkand')) then
     raise exception '372: slutorder utan adress eller föregående order fick fel acceptans';
+  end if;
+
+  perform set_config('zeus.projekt_fn', '1', true);
+  insert into zeus_projektbyggen (project_id, slug, url, publicerad_at)
+    values (projekt, 'prov-372', 'https://prov-372.example.org', now() - interval '1 day')
+    on conflict (project_id) do update set url = excluded.url, publicerad_at = excluded.publicerad_at;
+  perform set_config('zeus.projekt_fn', '', true);
+  if not exists (select 1 from zeus_stegstatus_372 s where s.stegtyp = 'order' and s.id = sista
+                 and s.acceptans_status = 'ej_bedomd') then
+    raise exception '372: en äldre projektadress fick bevisa aktuell order';
   end if;
 
   perform set_config('zeus.moln_korning_fn', '1', true);

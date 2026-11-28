@@ -9,9 +9,9 @@ select 'uppdrag'::text as stegtyp, t.id, t.projekt_id as project_id,
          when t.status in ('claimed', 'running', 'waiting_approval') then 'pagar'
          else 'ej_kord'
        end as teknisk_status,
-       case baslinje.event_type
-         when 'projektanalys_nekad' then 'underkand'
-         when 'projektanalys_sparad' then 'godkand'
+       case
+         when baslinje.event_type = 'projektanalys_nekad' or analys.status = 'justeras' then 'underkand'
+         when analys.status = 'godkand' then 'godkand'
          else 'ej_bedomd'
        end as acceptans_status
   from public.agent_tasks t
@@ -21,10 +21,15 @@ select 'uppdrag'::text as stegtyp, t.id, t.projekt_id as project_id,
      where e.task_id = t.id and e.event_type in ('projektanalys_nekad', 'projektanalys_sparad')
      order by e.id desc limit 1
   ) baslinje on true
+  left join lateral (
+    select a.status from public.zeus_projektanalys a
+     where a.task_id = t.id
+     order by a.version desc, a.id limit 1
+  ) analys on true
 union all
 select 'plan', p.id, p.project_id, 'klar',
        case
-         when p.status in ('avslagen', 'ersatt') then 'underkand'
+         when p.status = 'avslagen' then 'underkand'
          -- 250 knyter läsningen till planen. 327 sparar orsaken om läsningen inte kunde användas.
          when p.status in ('godkand', 'klar') and (p.repo_lasning_id is null or p.repo_orsak is not null)
            then 'underkand'
@@ -51,11 +56,14 @@ select 'order', o.id, o.project_id,
                        slut.uppdaterad_at desc, slut.del_nr desc, slut.id
               limit 1
            )
-           and not exists (
-             select 1 from public.zeus_projektbyggen b
-              where b.project_id = o.project_id and b.status = 'klar'
-                and b.publicerad_at is not null and nullif(btrim(b.url), '') is not null
-           ) then 'underkand'
+           then case
+             when not exists (select 1 from public.zeus_projektbyggen b
+                        where b.project_id = o.project_id
+                          and b.publicerad_at is not null and nullif(btrim(b.url), '') is not null)
+               then 'underkand'
+             -- 081 registrerar projektets adress men binder den inte till aktuell order.
+             else 'ej_bedomd'
+           end
          when o.status = 'godkand' then 'godkand'
          else 'ej_bedomd'
        end
