@@ -87,7 +87,29 @@ begin
     ('zeus_selftest_projekt_tillagg()', '35cb1cd2de06cb557eb30ee6e583c55f', $kod$             else pr := (svar ->> 'project_id')::uuid; end case;$kod$, $kod$             else pr := (svar ->> 'project_id')::uuid; end case;
     perform zeus_selftest_delat_projekt_fixtur_374((svar ->> 'project_id')::uuid);$kod$),
     ('zeus_selftest_projektbygge()', '4dddf92c36fce73a584b57aecffece97', $kod$    pid := (svar ->> 'project_id')::uuid;$kod$, $kod$    pid := (svar ->> 'project_id')::uuid;
-    perform zeus_selftest_delat_projekt_fixtur_374(pid);$kod$)
+    perform zeus_selftest_delat_projekt_fixtur_374(pid);$kod$),
+    ('zeus_selftest_arbetsfordelare_364()', '9430033273e70e3634cdfb45eef0d032', $kod$    pid := (svar ->> 'project_id')::uuid;$kod$, $kod$    pid := (svar ->> 'project_id')::uuid;
+    perform zeus_selftest_delat_projekt_fixtur_374(pid);$kod$),
+    ('zeus_selftest_besok()', '2bb6c5950f3b003742ec95ccc17644f0', $kod$    pid := (svar ->> 'project_id')::uuid;$kod$, $kod$    pid := (svar ->> 'project_id')::uuid;
+    perform zeus_selftest_delat_projekt_fixtur_374(pid);$kod$),
+    ('zeus_selftest_forsaljning()', 'ca64daf8de07d95aab9ed0f91593c6e9', $kod$    pid := (svar ->> 'project_id')::uuid;$kod$, $kod$    pid := (svar ->> 'project_id')::uuid;
+    perform zeus_selftest_delat_projekt_fixtur_374(pid);$kod$),
+    ('zeus_selftest_granskning()', 'ea374ddb0302e56faeee4130e3403d96', $kod$    pid := (svar ->> 'project_id')::uuid;$kod$, $kod$    pid := (svar ->> 'project_id')::uuid;
+    perform zeus_selftest_delat_projekt_fixtur_374(pid);$kod$),
+    ('zeus_selftest_stripe_rattelser()', 'dcbf8ecbaa5bf44f6c2c231d3609bccb', $kod$    pid := (svar ->> 'project_id')::uuid;$kod$, $kod$    pid := (svar ->> 'project_id')::uuid;
+    perform zeus_selftest_delat_projekt_fixtur_374(pid);$kod$),
+    ('zeus_at_test_projekt(text)', '8beedabe5e678f9ea57ea1bd4095ce22', $kod$  pid := (zeus_ide_godkann(ide, v_sha, 60, 0, 0, array['publicera', 'organiskt'], null, 0) ->> 'project_id')::uuid;$kod$, $kod$  pid := (zeus_ide_godkann(ide, v_sha, 60, 0, 0, array['publicera', 'organiskt'], null, 0) ->> 'project_id')::uuid;
+    perform zeus_selftest_delat_projekt_fixtur_374(pid);$kod$),
+    ('zeus_selftest_intern_verifiering_275()', 'a563225fc57038341ab15318d63f15c3', $kod$    pid:=(r->>'project_id')::uuid;$kod$, $kod$    pid:=(r->>'project_id')::uuid;
+    perform zeus_selftest_delat_projekt_fixtur_374(pid);$kod$),
+    ('zeus_selftest_moln_deployment_checkpoint()', 'f8bf5458dbcb5b9ccfa98cec59e69719', $kod$    project:=(zeus_ide_godkann(ide,sha,60,0,0,array['publicera','organiskt'],null,0)->>'project_id')::uuid;$kod$, $kod$    project:=(zeus_ide_godkann(ide,sha,60,0,0,array['publicera','organiskt'],null,0)->>'project_id')::uuid;
+    perform zeus_selftest_delat_projekt_fixtur_374(project);$kod$),
+    ('zeus_selftest_styrkontroller()', '29715f15ed0377770b3665864e09ab1f', $kod$      q := (r ->> 'project_id')::uuid;$kod$, $kod$      q := (r ->> 'project_id')::uuid;
+    perform zeus_selftest_delat_projekt_fixtur_374(q);$kod$),
+    ('zeus_selftest_moln_betrodd_lasning()', '074c049071ab237c258a69653ae4016f', $kod$    project := (zeus_ide_godkann(ide,sha,60,0,0,array['publicera','organiskt'],null,0)->>'project_id')::uuid;$kod$, $kod$    project := (zeus_ide_godkann(ide,sha,60,0,0,array['publicera','organiskt'],null,0)->>'project_id')::uuid;
+    perform zeus_selftest_delat_projekt_fixtur_374(project);$kod$),
+    ('zeus_selftest_moln_vercel_nyckel()', '4147cb13569d2abfc781347e89a298cf', $kod$    project := (zeus_ide_godkann(ide,sha,60,0,0,array['publicera','organiskt'],null,0)->>'project_id')::uuid;$kod$, $kod$    project := (zeus_ide_godkann(ide,sha,60,0,0,array['publicera','organiskt'],null,0)->>'project_id')::uuid;
+    perform zeus_selftest_delat_projekt_fixtur_374(project);$kod$)
   ) p(namn, md5_fore, fore, efter)
   loop
     v := pg_get_functiondef(('public.' || r.namn)::regprocedure);

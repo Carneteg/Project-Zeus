@@ -300,9 +300,9 @@
       "nummer": 374,
       "agare": "codex",
       "gren": "codex/x5-mandat-374",
-      "pr": null,
+      "pr": 1157,
       "syfte": "X5: tidigt publiceringsmandat får inte styra projekt till det delade repot.",
-      "status": "reserverad"
+      "status": "oppen"
     }
   ],
   "omraden": {
@@ -2214,7 +2214,7 @@
       "kraver_tobias": "C-listan och drift-ja med två SHA-256.",
       "lage": "X5 godkänd för bygge; nästa lediga nummer 374 efter 373.",
       "gren": "codex/x5-mandat-374",
-      "pr": null,
+      "pr": 1157,
       "arende": 1140
     }
   ]

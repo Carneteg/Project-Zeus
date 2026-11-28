@@ -118,6 +118,127 @@ $source$ from 158 for 0);
     raise exception '374 rollback: okänd källa för zeus_selftest_projektbygge()';
   end if;
 
+  v := pg_get_functiondef('public.zeus_selftest_arbetsfordelare_364()'::regprocedure);
+  if md5(v) = 'f93151fee46dbabe7d52b448eb463763' then
+    v := overlay(v placing $source$$source$ from 14565 for 57);
+    if md5(v) <> '9430033273e70e3634cdfb45eef0d032' then
+      raise exception '374 rollback: återställd källa stämmer inte för zeus_selftest_arbetsfordelare_364()';
+    end if;
+    execute v;
+  elsif md5(v) <> '9430033273e70e3634cdfb45eef0d032' then
+    raise exception '374 rollback: okänd källa för zeus_selftest_arbetsfordelare_364()';
+  end if;
+
+  v := pg_get_functiondef('public.zeus_selftest_besok()'::regprocedure);
+  if md5(v) = '56c848c871716fa0ca9f3b828aff49f2' then
+    v := overlay(v placing $source$$source$ from 1577 for 57);
+    if md5(v) <> '2bb6c5950f3b003742ec95ccc17644f0' then
+      raise exception '374 rollback: återställd källa stämmer inte för zeus_selftest_besok()';
+    end if;
+    execute v;
+  elsif md5(v) <> '2bb6c5950f3b003742ec95ccc17644f0' then
+    raise exception '374 rollback: okänd källa för zeus_selftest_besok()';
+  end if;
+
+  v := pg_get_functiondef('public.zeus_selftest_forsaljning()'::regprocedure);
+  if md5(v) = '204adb0796db31137461726c179de0c8' then
+    v := overlay(v placing $source$$source$ from 1689 for 57);
+    if md5(v) <> 'ca64daf8de07d95aab9ed0f91593c6e9' then
+      raise exception '374 rollback: återställd källa stämmer inte för zeus_selftest_forsaljning()';
+    end if;
+    execute v;
+  elsif md5(v) <> 'ca64daf8de07d95aab9ed0f91593c6e9' then
+    raise exception '374 rollback: okänd källa för zeus_selftest_forsaljning()';
+  end if;
+
+  v := pg_get_functiondef('public.zeus_selftest_granskning()'::regprocedure);
+  if md5(v) = '3c1e942ca3877b8515a027e52651aedf' then
+    v := overlay(v placing $source$$source$ from 11233 for 57);
+    if md5(v) <> 'ea374ddb0302e56faeee4130e3403d96' then
+      raise exception '374 rollback: återställd källa stämmer inte för zeus_selftest_granskning()';
+    end if;
+    execute v;
+  elsif md5(v) <> 'ea374ddb0302e56faeee4130e3403d96' then
+    raise exception '374 rollback: okänd källa för zeus_selftest_granskning()';
+  end if;
+
+  v := pg_get_functiondef('public.zeus_selftest_stripe_rattelser()'::regprocedure);
+  if md5(v) = 'fba53b0a63a901cf672abe873e699fdd' then
+    v := overlay(v placing $source$$source$ from 1591 for 57);
+    if md5(v) <> 'dcbf8ecbaa5bf44f6c2c231d3609bccb' then
+      raise exception '374 rollback: återställd källa stämmer inte för zeus_selftest_stripe_rattelser()';
+    end if;
+    execute v;
+  elsif md5(v) <> 'dcbf8ecbaa5bf44f6c2c231d3609bccb' then
+    raise exception '374 rollback: okänd källa för zeus_selftest_stripe_rattelser()';
+  end if;
+
+  v := pg_get_functiondef('public.zeus_at_test_projekt(text)'::regprocedure);
+  if md5(v) = '4f490f2b17a7a1821ad88a2edbe66b84' then
+    v := overlay(v placing $source$$source$ from 1638 for 57);
+    if md5(v) <> '8beedabe5e678f9ea57ea1bd4095ce22' then
+      raise exception '374 rollback: återställd källa stämmer inte för zeus_at_test_projekt(text)';
+    end if;
+    execute v;
+  elsif md5(v) <> '8beedabe5e678f9ea57ea1bd4095ce22' then
+    raise exception '374 rollback: okänd källa för zeus_at_test_projekt(text)';
+  end if;
+
+  v := pg_get_functiondef('public.zeus_selftest_intern_verifiering_275()'::regprocedure);
+  if md5(v) = 'af98ed2cbd60011e98629ab8c2c78f7f' then
+    v := overlay(v placing $source$$source$ from 9102 for 57);
+    if md5(v) <> 'a563225fc57038341ab15318d63f15c3' then
+      raise exception '374 rollback: återställd källa stämmer inte för zeus_selftest_intern_verifiering_275()';
+    end if;
+    execute v;
+  elsif md5(v) <> 'a563225fc57038341ab15318d63f15c3' then
+    raise exception '374 rollback: okänd källa för zeus_selftest_intern_verifiering_275()';
+  end if;
+
+  v := pg_get_functiondef('public.zeus_selftest_moln_deployment_checkpoint()'::regprocedure);
+  if md5(v) = 'f429c7eae01bf93d9184ddbd300a5a10' then
+    v := overlay(v placing $source$$source$ from 3617 for 61);
+    if md5(v) <> 'f8bf5458dbcb5b9ccfa98cec59e69719' then
+      raise exception '374 rollback: återställd källa stämmer inte för zeus_selftest_moln_deployment_checkpoint()';
+    end if;
+    execute v;
+  elsif md5(v) <> 'f8bf5458dbcb5b9ccfa98cec59e69719' then
+    raise exception '374 rollback: okänd källa för zeus_selftest_moln_deployment_checkpoint()';
+  end if;
+
+  v := pg_get_functiondef('public.zeus_selftest_styrkontroller()'::regprocedure);
+  if md5(v) = '546bba5fa685d1abd154d7f65c392564' then
+    v := overlay(v placing $source$$source$ from 19378 for 55);
+    if md5(v) <> '29715f15ed0377770b3665864e09ab1f' then
+      raise exception '374 rollback: återställd källa stämmer inte för zeus_selftest_styrkontroller()';
+    end if;
+    execute v;
+  elsif md5(v) <> '29715f15ed0377770b3665864e09ab1f' then
+    raise exception '374 rollback: okänd källa för zeus_selftest_styrkontroller()';
+  end if;
+
+  v := pg_get_functiondef('public.zeus_selftest_moln_betrodd_lasning()'::regprocedure);
+  if md5(v) = '23a6f7b664215624563372dc3c565e94' then
+    v := overlay(v placing $source$$source$ from 4106 for 61);
+    if md5(v) <> '074c049071ab237c258a69653ae4016f' then
+      raise exception '374 rollback: återställd källa stämmer inte för zeus_selftest_moln_betrodd_lasning()';
+    end if;
+    execute v;
+  elsif md5(v) <> '074c049071ab237c258a69653ae4016f' then
+    raise exception '374 rollback: okänd källa för zeus_selftest_moln_betrodd_lasning()';
+  end if;
+
+  v := pg_get_functiondef('public.zeus_selftest_moln_vercel_nyckel()'::regprocedure);
+  if md5(v) = 'a2e42b8d80460ee097b0ec86c0a8e449' then
+    v := overlay(v placing $source$$source$ from 7559 for 61);
+    if md5(v) <> '4147cb13569d2abfc781347e89a298cf' then
+      raise exception '374 rollback: återställd källa stämmer inte för zeus_selftest_moln_vercel_nyckel()';
+    end if;
+    execute v;
+  elsif md5(v) <> '4147cb13569d2abfc781347e89a298cf' then
+    raise exception '374 rollback: okänd källa för zeus_selftest_moln_vercel_nyckel()';
+  end if;
+
 end
 $rollback374$;
 drop function if exists public.zeus_selftest_mandat_utan_delat_repo_374();
