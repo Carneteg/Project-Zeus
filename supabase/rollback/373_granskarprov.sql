@@ -1,13 +1,13 @@
--- Återställning av 368 (granskarprov i återprovskedjan). Körs med psql -1.
+-- Återställning av 373 (granskarprov i återprovskedjan). Körs med psql -1.
 -- Ger exakt före-läget för funktionerna: 273:s zeus_modellanslutning_slutfor och zeus_modellanslutning_kandidat (källan
--- ordagrant ur 273, samma ägare, ACL och search_path), och 368:s zeus_granskarprov_version, zeus_granskarprov_bestall och
+-- ordagrant ur 273, samma ägare, ACL och search_path), och 373:s zeus_granskarprov_version, zeus_granskarprov_bestall och
 -- zeus_selftest_granskarprov_368 tas bort.
 --   zeus_modellanslutning_slutfor(uuid,uuid,boolean)           a6e715dcecf86d8e011b9e34770890cb -> 918de89c4bc3ea5635dc53da4cb6249f
 --   zeus_modellanslutning_kandidat(uuid,text,text,text,uuid)   31099423ff07119f5320d3477c9a141e -> 7709f06b2742c69a8803afca9792adbc
 --   zeus_granskarprov_version(text,text)                       8decb6b6a6769d2df99c0c1d18d413e6 -> finns inte
 --   zeus_granskarprov_bestall(text,text)                       3e39cba41057168564acac36803e5138 -> finns inte
---   zeus_selftest_granskarprov_368()                           e6c536848f736d3df9eb8997a3b3fbcb -> finns inte
--- Rader som 368 har skrivit eller ändrat står kvar och ändras inte tillbaka:
+--   zeus_selftest_granskarprov_368()                           00da5663bed1c8fdb6caaf423ca8196a -> finns inte
+-- Rader som 373 har skrivit eller ändrat står kvar och ändras inte tillbaka:
 --   - godkännandena i zeus_modell_godkannande (klass granska, promptversion 'granskarprov-v1 pris ...'), godkända och
 --     underkända, med klarade och totalt;
 --   - anslutningsraderna i arbetsytan zeus som beställningen har skapat (klass granska, förmåga tools) eller gjort redo
@@ -17,12 +17,12 @@
 -- En rad som står som ready_to_probe provas av 273:s kedja också efter återställningen; ska den inte det pausas den av
 -- ägaren i Kommandobryggan. Efter återställningen
 -- godtar 273:s kandidatgrind ett godkänt granskarprov utan att pröva provets version eller priset; ska det inte gälla
--- sätts godkand = false för de raderna för hand. Växeln med 368:s recovery.ts fortsätter att skicka granskningsprovet för
+-- sätts godkand = false för de raderna för hand. Växeln med provets recovery.ts fortsätter att skicka granskningsprovet för
 -- klassen granska; med 273:s slutfor avgör då granskningens utfall anslutningens status (ett underkänt granskarprov gör
--- anslutningen otillgänglig), så Växeln återställs också om 368 återställs.
+-- anslutningen otillgänglig), så Växeln återställs också om 373 återställs.
 
 -- ================================================================ kontroll överst
-do $kalla368r$
+do $kalla373r$
 declare
   r record;
 begin
@@ -31,19 +31,19 @@ begin
       ('public.zeus_modellanslutning_kandidat(uuid,text,text,text,uuid)', '31099423ff07119f5320d3477c9a141e', '7709f06b2742c69a8803afca9792adbc')) x(fn, efter, fore) loop
     if md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.efter
        and md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.fore then
-      raise exception 'zeus_spärr: återställning 368: okänd källa för % (md5 %). Ingenting ändrat.', r.fn,
+      raise exception 'zeus_spärr: återställning 373: okänd källa för % (md5 %). Ingenting ändrat.', r.fn,
         coalesce(md5(pg_get_functiondef(to_regprocedure(r.fn))), 'saknas');
     end if;
   end loop;
   for r in select * from (values
       ('public.zeus_granskarprov_version(text,text)', '8decb6b6a6769d2df99c0c1d18d413e6'),
       ('public.zeus_granskarprov_bestall(text,text)', '3e39cba41057168564acac36803e5138'),
-      ('public.zeus_selftest_granskarprov_368()', 'e6c536848f736d3df9eb8997a3b3fbcb')) x(fn, efter) loop
+      ('public.zeus_selftest_granskarprov_368()', '00da5663bed1c8fdb6caaf423ca8196a')) x(fn, efter) loop
     if to_regprocedure(r.fn) is not null and md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.efter then
-      raise exception 'zeus_spärr: återställning 368: % har en annan källa än 368:s. Ingenting ändrat.', r.fn;
+      raise exception 'zeus_spärr: återställning 373: % har en annan källa än 373:s. Ingenting ändrat.', r.fn;
     end if;
   end loop;
-end $kalla368r$;
+end $kalla373r$;
 
 -- ================================================================ 273:s källa, ordagrant
 create or replace function zeus_modellanslutning_slutfor(p_probe uuid,p_anrop_id uuid,p_capability_ok boolean default false)
@@ -104,13 +104,13 @@ end $$;
 revoke all on function zeus_modellanslutning_kandidat(uuid,text,text,text,uuid) from public,anon,authenticated;
 grant execute on function zeus_modellanslutning_kandidat(uuid,text,text,text,uuid) to service_role;
 
--- ================================================================ 368:s nya funktioner
+-- ================================================================ 373:s nya funktioner
 drop function if exists public.zeus_selftest_granskarprov_368();
 drop function if exists public.zeus_granskarprov_bestall(text, text);
 drop function if exists public.zeus_granskarprov_version(text, text);
 
 -- ================================================================ kontroll efteråt
-do $efter368r$
+do $efter373r$
 declare
   r record;
 begin
@@ -121,12 +121,12 @@ begin
                      and md5(pg_get_functiondef(p.oid)) = r.fore and p.prosecdef and pg_get_userbyid(p.proowner) = 'postgres'
                      and p.proacl::text = '{postgres=X/postgres,service_role=X/postgres}'
                      and p.proconfig = array['search_path=public']) then
-      raise exception 'zeus_spärr: återställning 368: % har inte 273:s källa, ägare, ACL och search_path', r.fn;
+      raise exception 'zeus_spärr: återställning 373: % har inte 273:s källa, ägare, ACL och search_path', r.fn;
     end if;
   end loop;
   if to_regprocedure('public.zeus_granskarprov_version(text,text)') is not null
      or to_regprocedure('public.zeus_granskarprov_bestall(text,text)') is not null
      or to_regprocedure('public.zeus_selftest_granskarprov_368()') is not null then
-    raise exception 'zeus_spärr: återställning 368: en av 368:s funktioner finns kvar';
+    raise exception 'zeus_spärr: återställning 373: en av 373:s funktioner finns kvar';
   end if;
-end $efter368r$;
+end $efter373r$;
