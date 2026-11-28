@@ -61,4 +61,4 @@ Granskning, CI, C-listan och drift följer `AGENTS.md`, `AUTONOMI.md` och `DRIFT
 
 ## Andra produkter
 
-Tobias 2026-11-28: de andra produkterna fryses inte. Polymorphic, Mingle, 369 (#1133) och #1128 utvecklas vid sidan av planen, men de får inte ta en uppgift i planen ur sin ordning. Affiliate för Elpriskollen väntar enligt Tobias tidigare beslut.
+Tobias 2026-11-28, ordagrant: "Om det inte behlvs till den 11/12 så skall vi inte frysa de andra produkternas utveckling". *Claudes tolkning, som står i `AGARBESLUT.md`:* Polymorphic, Mingle, 369 (#1133) och #1128 utvecklas vid sidan av planen, och planens uppgifter går före när parterna väljer arbete. Affiliate för Elpriskollen väntar enligt Tobias beslut samma dag ("vänta med detta"), som också står i `AGARBESLUT.md`.
