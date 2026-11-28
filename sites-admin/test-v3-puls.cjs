@@ -65,12 +65,14 @@ function setup(svar) {
   assert(s.ctx.pulsKort(U(1)).includes('Okänt – migration 206 är inte i drift'));
   assert(s.ctx.pulsLista().includes('migration 206 är inte i drift'));
 
-  // Cellen får pulsen överst; utanför cellerna är ytan tom och dold.
+  // Cellen får Just nu överst (#1110: läge/okänt); utanför cellerna är ytan tom och dold.
   s = setup(() => ({ data: rader, error: null }));
   s.ctx.BYGGDA['projekt/arbetsrum'] = async () => { s.nod('vy').innerHTML = 'ARB'; };
   s.ctx.BYGGDA.hem = async () => { s.nod('vy').innerHTML = 'HEM'; };
   await s.ctx.visaRutt('#projekt/' + U(1) + '/arbetsrum');
-  assert(!s.nod('pulsYta').hidden && s.nod('pulsYta').innerHTML.includes('Bygger del 4 av 5'), 'cellen visar pulsen');
+  assert(!s.nod('pulsYta').hidden && s.nod('pulsYta').innerHTML.includes('Just nu'), 'cellen visar Just nu');
+  // Utan 308 i stubben: okänt (aldrig tomt / "inget att göra").
+  assert(/okänt|Okänt|okand/i.test(s.nod('pulsYta').innerHTML), 'utan läge: okänt i Just nu');
   await s.ctx.visaRutt('#hem');
   assert(s.nod('pulsYta').hidden && s.nod('pulsYta').innerHTML === '', 'Hem visar inte cellens yta');
   console.log('test-v3-puls: ok');

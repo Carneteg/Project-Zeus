@@ -17,6 +17,12 @@ inte C-lista — Claude mergar efter GODKÄNN.
 utan grant-migration. Plan med `repo_orsak` visas som preliminär. Reservera plats för
 projektledarens beslut innan Claudes migration finns.
 
+2026-11-28, BYGGPLAN K5 / «ingen väntar»: när Cursor-uppdrag väntar
+CI/merge (#1136, #1144) ta nästa redo BYGGPLAN-rad utan beroenden (K5
+PR-mall), reservera egen `cursor/`-gren och rör inte andras öppna PR:er.
+`.github/pull_request_template.md` är C-lista — Cursor öppnar PR, Tobias
+mergar. BYGGPLAN.json-status uppdateras när #1142 är på main.
+
 2026-11-28, projektmall #1134 (Cursor, Claude-block): `projektmall/tests/` kopieras
 in i varje zeus-projekt-cell — inga prov får kräva `cloud.provision` eller
 Project-Zeus som cwd. Zeus-prov (MALL_MAX, provisionerad `npm test`) hör hemma i
@@ -1323,6 +1329,10 @@ Läs `zeus_handelselogg` med `.eq('project_id', id)`. Client-filter `!h.project_
 ## 2026-11-26 — Projektrail B2: utanför flödet på Zeus
 
 `tests.test_cockpit_live` kräver `.innehall ≥1600` och `vanster≤1` på 1920 (Tobias 2026-11-24). All `.app`-padding utöver `--sidobredd` skapar `vanster > 1` och krymper bredden. Lösning: `pr-rail-visa` visar rälen överallt (fixed, utanför flödet); `pr-rail-skjut` (bara `rutt.niva==='projekt'`) skjuter innehållet. På Zeus: `pointer-events:none` på rälen och `auto` på länkar, annars fångar den forenklad `.fk-mer`. Rör aldrig `.topp`.
+
+## 2026-11-27 — Just nu (#1110): läget före pulsen
+
+Rutan Just nu på cellvyerna ska svara beslut → ägare ur `zeus_projektens_lage` → okänt. Pulsens `orsak` ("Nästa del har ingen byggorder än") får aldrig styra när läget finns. Svarsknappar via `beslutKort` (samma `data-svar` → `svaraBeslut`). Portföljens Just nu-lista läser samma läge.
 
 ## 2026-11-26 — Projektrail B3: smal ikonrad (Tobias)
 
