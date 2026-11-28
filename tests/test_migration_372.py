@@ -19,7 +19,7 @@ class Migration372(unittest.TestCase):
     def test_statusfakta_hojer_inte_mandat(self):
         low = SQL.lower()
         self.assertNotIn("grant execute", low)
-        self.assertNotIn("service_role;\n+grant", low)
+        self.assertNotRegex(low, r"\bgrant\s")
         self.assertIn("security_invoker=true", low)
         self.assertIn("revoke all on public.zeus_stegstatus_372", low)
 
