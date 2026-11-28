@@ -8,15 +8,17 @@ Datumet och målet kommer från #1134 och planen 28/11. Uppgifterna, med beroend
 
 ## Så följs planen
 
-1. **Före varje pass** kör parten `python3 scripts/byggplan.py --main <part>` (skriptet läser planen på main) och tar den uppgift som skriptet anger. En pågående uppgift går först. Annars tas den första redo uppgiften vars beroenden alla är klara.
+1. **Före varje pass** kör parten `git fetch origin main` och sedan `python3 scripts/byggplan.py --main <part>`. Skriptet läser planen på main, och parten tar den uppgift som skriptet anger. En pågående uppgift går först. Annars tas den första redo uppgiften vars beroenden alla är klara. Har parten redan en gren för en uppgift som ännu inte står som `pågår` på main, fortsätter parten där.
 2. **När uppgiften startar** sätts status `pågår` i `BYGGPLAN.json`. Uppdragsraden läggs i `RESERVATIONER.json` och överlämningsfilen skapas i första commit, som förut.
 3. **En uppgift är en PR.** När den är mergad, och i drift om den har en migration, sätter parten status `klar` i nästa PR och skriver PR-numret i `lank`.
 4. **Hinder:** parten sätter `hinder`, skriver orsaken och vem som äger hindret i `lank`, och tar nästa redo uppgift. Ingen väntar.
 5. **En skrivare per rad:** varje part ändrar bara status och länk på sina egna rader. Reserven tar över en rad efter 4 timmar utan push, enligt kanon 2026-11-23 punkt 3, och för in bytet.
-6. **Roller:** för uppgifterna i planen går raden i `BYGGPLAN.json` före områdestabellen i `ROLLER.md` och AGENTS.md. Codex bygger X2–X4 i databasen, och Claude bygger C3 och C7 i `cloud/`.
+6. **Roller:** för de uppgifter som `AGARBESLUT.md` 2026-11-28 räknar upp (C1, C3, C7, X1–X4 och K1–K4) går raden i `BYGGPLAN.json` före områdestabellen i `ROLLER.md` och AGENTS.md. Codex bygger alltså X2–X4 i databasen, och Claude bygger C3 och C7, också där de rör `cloud/`. Övriga uppgifter följer områdestabellen.
 7. **Ändringar i planen:** en part får dela upp en egen uppgift i flera. Nya uppgifter, borttagna eller strukna uppgifter och byte av part kräver Tobias ord i `AGARBESLUT.md`. En struken uppgift räknas som klar för beroenden.
 8. **Tobias** behövs bara där kolumnen *Tobias* säger det. Det gäller drift-ja med sha256, merge av C-listan och facit i skuggläget. Allt annat fortsätter utan honom.
 9. **Uppföljning:** Claudes timkontroll läser planen och skriver i ärende #1134 när en uppgift har stått i `hinder` mer än ett dygn.
+
+C8 beror medvetet inte på X5 och X6. Provet ska gå så snart leveransvägen finns, och fastnar det där blir det ett hinder i planen.
 
 Granskning, CI, C-listan och drift följer `AGENTS.md`, `AUTONOMI.md` och `DRIFT.md` som förut. Planen ändrar inga grindar.
 

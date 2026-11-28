@@ -81,14 +81,18 @@ def nasta(plan: dict, part: str) -> dict | None:
     return None
 
 
-def las_main() -> dict:
-    ut = subprocess.run(["git", "-C", str(FIL.parents[2]), "show", "origin/main:docs/zeus/BYGGPLAN.json"],
-                        capture_output=True, text=True, check=True).stdout
-    return json.loads(ut)
+def las_main() -> dict | None:
+    """Planen på origin/main, eller None om den inte finns där. Kör git fetch origin main först."""
+    r = subprocess.run(["git", "-C", str(FIL.parents[2]), "show", "origin/main:docs/zeus/BYGGPLAN.json"],
+                       capture_output=True, text=True)
+    return json.loads(r.stdout) if r.returncode == 0 else None
 
 
 def main(argv: list[str]) -> int:
     plan = las_main() if "--main" in argv else las()
+    if plan is None:
+        print("planen finns inte på origin/main än (kör git fetch origin main, eller utan --main)")
+        return 1
     f = fel(plan)
     if f or "--prova" in argv:
         for r in f:

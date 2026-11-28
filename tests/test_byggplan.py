@@ -69,6 +69,17 @@ class Byggplan(unittest.TestCase):
         finally:
             bp.las = orig
 
+    def test_main_utan_plan_pa_main_ger_meddelande(self):
+        import io, contextlib
+        orig = bp.las_main
+        bp.las_main = lambda: None
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as ut:
+                self.assertEqual(bp.main(["--main", "claude"]), 1)
+            self.assertIn("finns inte på origin/main", ut.getvalue())
+        finally:
+            bp.las_main = orig
+
     def test_uppgift_utan_id_kraschar_inte(self):
         p = plan({"part": "claude", "status": "klar", "beror_pa": ["A"]}, {"id": "A", "part": "claude", "status": "redo"})
         self.assertIn("None: saknar id", bp.fel(p))
