@@ -685,6 +685,13 @@
       "kalla": "Tobias i Claude Code-sessionen 2026-11-25 cirka 09:25 CET, ordagrant: \"ja 356 d4659304, 1049 du mergar\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-25). Svar på Claudes fråga om nytt drift-ja för 356 (#1049) efter ombyggnaden på main och GODKÄNN från fristående Opus-granskning på exakt 77a163d8. Ersätter \"1049 Ja\" (bundet till 83a77a32, se ersatta_godkannanden). Avgränsat till SQL 356 med nedanstående SHA256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "d4659304383c0cbd12dcd331cad0bb2ee62818cecb5204127f3722a4d9bba045",
       "rollback_sha256": "f1ee386907ba3bf46bfe8eb97dbe47165094971f0c5bae9a9c23216edc5bae3a"
+    },
+    "373": {
+      "datum": "2026-11-28",
+      "citat": "drift-ja 02251183dfd18bf8a9ea4555f46747d4548da552643c5c3fec61060f16e5e692",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-28 cirka 17:20 CET, ordagrant: \"drift-ja 02251183dfd18bf8a9ea4555f46747d4548da552643c5c3fec61060f16e5e692\". Svar på Claudes fråga om drift-ja efter fristående GODKÄNN på exakt ec60264f (PR #1155). Samma dag cirka 17:45 CET: \"du mergar DRIFT_JA för 373\". Avgränsat till SQL 373 med nedanstående SHA256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består. Driftordning: 373 före publicering av Växeln. 373 ersätter den strukna 368 (ersatta_godkannanden 368_2026_11_28_f4b3579d).",
+      "sql_sha256": "02251183dfd18bf8a9ea4555f46747d4548da552643c5c3fec61060f16e5e692",
+      "rollback_sha256": "8a5fb51a509f32195b24b031032a762d6bd474143739338a910769ab52dcd473"
     }
   },
   "readback_environment_audit": {
