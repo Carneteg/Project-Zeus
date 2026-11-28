@@ -369,6 +369,7 @@ m364=""
 m365=""
 m366=""
 m367=""
+m370plus=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -509,6 +510,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 343:s, 355:s och 308:s självtest; den prövas sist, på en egen driftlik bas i driftens ordning
   # (tests/db/stoppad_omplanering_367.sh).
   if [ "$(basename "$f")" = "367_stoppad_omplanering.sql" ]; then m367="$f"; continue; fi
+  # 370–372 bygger på 367:s produktionsform och provas därför i samma driftlika kedja.
+  case "$(basename "$f")" in 370_*.sql|371_*.sql|372_*.sql) m370plus="$m370plus $f"; continue;; esac
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2565,7 +2568,7 @@ elif ! sh "$DIR/avsikt_tolka_366.sh" "$DB"; then echo "prov 366 misslyckades" >&
 # planeringsuppdrag, efter exakt ett, andra svepet inget nytt, de andra projekten orörda, förslaget till ägaren och ägarens
 # ja), mutationer, nattpasset före och efter, återställningen och 367 igen (tests/db/stoppad_omplanering_367.sh).
 if hoppa 367; then :; elif [ -z "$m367" ]; then echo "367 saknas i kedjan" >&2; fail=1
-elif ! sh "$DIR/stoppad_omplanering_367.sh" "$DB"; then echo "prov 367 misslyckades" >&2; fail=1; fi
+elif ! sh "$DIR/stoppad_omplanering_367.sh" "$DB" $m370plus; then echo "prov 367/370–372 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do
   case " $slutsedda " in *" ${slut_p%%:*} "*) ;; *) echo "slutprov ${slut_p%%:*} står i SLUTPROV men har inget block i selftest.sh" >&2; fail=1 ;; esac
