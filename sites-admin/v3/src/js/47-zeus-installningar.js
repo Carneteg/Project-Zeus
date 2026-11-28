@@ -125,13 +125,13 @@ function instEtikett(item,rader){return INST_ETIKETT[item.id]||(item.kalla.nycke
 // Flera kolumner eller flera rader har inget enda värde och ska visa Öppna, inte se ut som en rubrik.
 function instKortVarde(item,rader){
  if(!rader||rader.length!==1)return null;
- if(item.kalla.nyckel)return instVisaVarde(rader[0]);
+ if(item.kalla.nyckel)return rader[0].varde===undefined?'tomt':instVisaVarde(rader[0]);
  const kol=item.kalla.kolumner||[];
  if(kol.length!==1)return null;
  const v=rader[0][kol[0]];
  if(v!==null&&typeof v==='object')return null;
  if(typeof v==='boolean')return v?'Ja':'Nej';
- if(v===null||v==='')return 'tomt';
+ if(v===null||v===undefined||v==='')return 'tomt';
  if(kol[0]==='monthly_budget_sek'||/_sek$/.test(kol[0]))return fkBelopp(v);
  return String(v);
 }

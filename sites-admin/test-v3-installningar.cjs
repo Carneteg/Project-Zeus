@@ -96,7 +96,7 @@ function setup({ data = bas(), version = { nycklar: 2, arbetsytor: 2, vaxel: 2, 
   const bekraftelser = [];
   const ctx = { createClient: () => sb, crypto: { randomUUID: () => U(99) }, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { bekraftelser.push(t); return bekrafta; }, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vy=vyZeusInstallningar;this.spara=instSpara;this.taBort=instTaBortLas;this.angra=instAngra;this.saFunkar=vySaFunkar;this.reg=INST_REGISTER;this.angraPa=INST_ANGRA_PA;this.BYGGDA=BYGGDA;this.instFalt=instFalt;this.oppna=fkOppnaInstallning;', ctx);
+  vm.runInContext(kod + ';this.vy=vyZeusInstallningar;this.spara=instSpara;this.taBort=instTaBortLas;this.angra=instAngra;this.saFunkar=vySaFunkar;this.reg=INST_REGISTER;this.angraPa=INST_ANGRA_PA;this.BYGGDA=BYGGDA;this.instFalt=instFalt;this.oppna=fkOppnaInstallning;this.kort=instKortVarde;', ctx);
   const skrivningar = () => anrop.filter((a) => a[0] !== 'rpc' || a[1] !== 'zeus_contract_version');
   return { ctx, nod, anrop, skrivningar, fragor, bekraftelser };
 }
@@ -164,6 +164,26 @@ function formular(itemId, rad, falt) {
     input.fokuserad = false; inre.open = false; post.open = false;
     s.ctx.oppna('arbetsyta.budget', true);
     assert(sok.value === '' && inre.open && input.fokuserad, 'Ändra i kortet öppnar samma formulär och visar hela listan');
+    s.ctx.document.getElementById = gammal;
+  }
+  assert.equal(s.ctx.kort({ kalla: { kolumner: ['namn'] } }, [{ namn: undefined }]), 'tomt', 'saknad kolumn visas inte som undefined');
+  assert.equal(s.ctx.kort({ kalla: { kolumner: ['monthly_budget_sek'] } }, [{}]), 'tomt', 'saknat belopp visas inte som Okänt på raden');
+  assert.equal(s.ctx.kort({ kalla: { nyckel: 'x' } }, [{ varde: undefined }]), 'tomt', 'saknat nyckelvärde visas som tomt');
+  {
+    const satt = [];
+    const summary = { tagName: 'SUMMARY', setAttribute: (n, v) => satt.push([n, v]), focus() { summary.fokuserad = true; } };
+    const post = { dataset: { inst: 'utan-form' }, open: false, scrollIntoView() {}, querySelector: (sel) => sel === 'form' ? null : String(sel).includes('summary') ? summary : null, querySelectorAll: () => [] };
+    const vy = { querySelectorAll: (sel) => sel === '[data-inst]' ? [post] : [] };
+    const avancerat = { open: false };
+    const gammal = s.ctx.document.getElementById;
+    s.ctx.document.getElementById = (id) => id === 'vy' ? vy : id === 'fkAvancerat' ? avancerat : id === 'fkInstSok' ? null : gammal(id);
+    s.ctx.oppna('utan-form', false);
+    assert(summary.fokuserad && satt.length === 0, 'summary behåller sin tabbordning');
+    const h2 = { tagName: 'H2', setAttribute(n, v) { h2.satt = [n, v]; }, focus() { h2.fokuserad = true; } };
+    const logg = { scrollIntoView() {}, querySelector: (sel) => String(sel).includes('h2') ? h2 : null };
+    s.ctx.document.getElementById = (id) => id === 'vy' ? vy : id === 'fkAvancerat' ? avancerat : id === 'instLogg' ? logg : gammal(id);
+    s.ctx.oppna(null, false);
+    assert(h2.fokuserad && h2.satt[0] === 'tabindex' && h2.satt[1] === '-1', 'rubriken i loggen kan fokuseras');
     s.ctx.document.getElementById = gammal;
   }
 

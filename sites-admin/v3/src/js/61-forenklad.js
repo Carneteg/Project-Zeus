@@ -122,7 +122,7 @@ function fkOppnaInstallning(id,rensaSok){
  mal.scrollIntoView?.({block:'start',behavior:'instant'});
  const form=id?mal.querySelector('form'):null;
  const fokus=form?.querySelector?.('input:not([type="hidden"]),select,textarea')||mal.querySelector?.('summary,h2');
- if(fokus){if(fokus.tagName==='SUMMARY'||fokus.tagName==='H2')fokus.setAttribute('tabindex','-1');fokus.focus();}
+ if(fokus){if(fokus.tagName==='H2')fokus.setAttribute('tabindex','-1');fokus.focus();}
 }
 document.addEventListener('click',e=>{
  const andra=e.target?.closest?.('[data-inst-andra]');
