@@ -1,5 +1,13 @@
 # Ägarbeslut
 
+## 2026-11-28: kontrollprov för granskare (368)
+
+Underlag: avläsning i drift 28/11 (SELECT). `zeus_modell_godkannande` är tom, och ingen process skriver dit. Kandidatgrinden i 273 släpper därför ingen granskare i en annan familj än byggarens. OpenAI och MiMo har dessutom ingen klar granskning i loggen, så de kan aldrig få en. Uppdragsraden: `368-granskarprov-20261128` i [RESERVATIONER.json](RESERVATIONER.json).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 09:15 CET | "ja, bygg kontrollprovet och drift ja" | Claude bygger ett kontrollprov för granskare: modellen får en liten diff med ett känt fel och ska underkänna den. Klarar den provet skrivs godkännandet, och kandidatgrinden kan släppa den. Ja:et till drift gäller avsikten. Driften kräver ändå ett drift-ja bundet till exakt SQL-filens sha256 efter fristående granskning (regeln om drift-ja). | Merge-ja (migrationer och Växeln står på C-listan), drift-ja med sha256, publicering av Växeln efter driften. |
+
 ## 2026-11-28: grön CI räcker för projektrepon
 
 Underlag: byggordern a2d6c2f3 för Elpriskollen (PR #2 i zeus-projekt/elpriskollen, 27/11 23:31 CET) och rökprovet 28/11 01:20 stannade båda på "Växeln kunde inte genomföra reservgranskningen i en annan familj." (granskningshinder 365). Växeln kunde inte välja någon granskare. Uppdragsraden: `claude-projekt-granskning-ci-20261128` i [RESERVATIONER.json](RESERVATIONER.json).
