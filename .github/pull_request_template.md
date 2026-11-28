@@ -8,11 +8,11 @@ Kedjesteg: K_/M_ eller undantag (säkerhet, pengar, dataförlust, rött i drift)
 
 ## Varför
 
-<!-- Vilket projekt som sitter fast, och vilket problem eller steg i kedjan. -->
+<!-- Vilket problem eller vilket steg i kedjan. -->
 
-Projekt som sitter fast:
+Aktivt projekt som sitter fast:
 
-<!-- Namn på projektet (eller Zeus) som blockeras innan den här ändringen. -->
+<!-- Namn på projektet (eller Zeus) som blockeras innan den här ändringen — inte samma rad som "Projekt:" ovan. -->
 
 Vad ändringen gör möjligt:
 

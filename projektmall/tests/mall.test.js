@@ -1,15 +1,14 @@
-// Mallens prov: repot har det som byggflödet förutsätter. Byggaren lägger sina egna prov här.
+// Mallens prov: det som finns i ett fristående projektrepo.
+// Zeus-prov som kräver Zeus-provision ligger i Project-Zeus tests/test_projektmall.py.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import vm from 'node:vm';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const mall = join(here, '..');
-const repo = join(mall, '..');
 
 test('package.json har ett testskript', () => {
   const pkg = JSON.parse(readFileSync(join(mall, 'package.json'), 'utf8'));
@@ -40,7 +39,11 @@ test('ändring utanför ORDER.md fälls; tillåtna sökvägar går igenom', asyn
 
 test('index.html laddar besöksräknaren med slug och Zeus besok-adress', () => {
   const html = readFileSync(join(mall, 'index.html'), 'utf8');
-  assert.match(html, /<script src="zeus-besok\.js" data-projekt="\{\{slug\}\}"/);
+  // I Zeus-mallen står {{slug}}; i ett provisionerat projektrepo är sluggen redan insatt.
+  assert.match(
+    html,
+    /<script src="zeus-besok\.js" data-projekt="(?:\{\{slug\}\}|[a-z0-9][a-z0-9-]{0,30})"/,
+  );
   assert.match(
     html,
     /data-url="https:\/\/zxxxmxrhvhxpvgqebqhb\.supabase\.co\/functions\/v1\/besok"/,
@@ -302,25 +305,57 @@ test('zeus-kontakt.js skickar text/plain utan cookies eller nycklar', () => {
   assert.doesNotMatch(js, /document\.cookie|localStorage|sessionStorage/);
 });
 
-test('mallen med insatt slug ryms under MALL_MAX i cloud/provision.py', () => {
-  // Läser bara MALL_MAX / template_files; ändrar inte provisioneringen.
-  const out = execFileSync(
-    'python3',
-    [
-      '-c',
-      'from cloud.provision import MALL_MAX, template_files\n'
-      + 'files = template_files("elpriskollen")\n'
-      + 'total = sum(len(t.encode()) for _, t in files)\n'
-      + 'assert any(r == "zeus-besok.js" for r, _ in files)\n'
-      + 'assert any(r == "zeus-vantelista.js" for r, _ in files)\n'
-      + 'assert any(r == "zeus-kontakt.js" for r, _ in files)\n'
-      + 'assert any("data-projekt=\\"elpriskollen\\"" in t for r, t in files if r == "index.html")\n'
-      + 'print(MALL_MAX, total)\n'
-      + 'assert total <= MALL_MAX, (total, MALL_MAX)\n',
-    ],
-    { cwd: repo, encoding: 'utf8' },
-  );
-  const [max, total] = out.trim().split(/\s+/).map(Number);
-  assert.ok(Number.isFinite(max) && Number.isFinite(total));
-  assert.ok(total <= max, `mall ${total} > MALL_MAX ${max}`);
+test('CI har bara jobbet test som kör npm test (Elpriskollen-prov)', async () => {
+  const { lasCi, OBLIGATORISK_CHECK } = await import('./mergekrav.js');
+  const yml = readFileSync(join(mall, '.github/workflows/ci.yml'), 'utf8');
+  const { jobs, harNpmTest } = lasCi(yml);
+  assert.deepEqual(jobs, [OBLIGATORISK_CHECK]);
+  assert.equal(harNpmTest, true);
+  // Inga deploy-/Vercel-steg; kommentaren får nämna att Preview aldrig krävs.
+  assert.doesNotMatch(yml, /^\s+run:.*vercel/im);
+  assert.doesNotMatch(yml, /uses:.*vercel/i);
+  assert.match(yml, /aldrig läggas till som required check|Enda obligatoriska mergekontrollen/i);
+});
+
+test('README dokumenterar obligatoriska mergekontroller utan Preview-krav', async () => {
+  const { readmeMergeBrister } = await import('./mergekrav.js');
+  const md = readFileSync(join(mall, 'README.md'), 'utf8');
+  assert.deepEqual(readmeMergeBrister(md), []);
+});
+
+test('AGENTS.md förbjuder Vercel Preview som klart-/mergekriterium', () => {
+  const md = readFileSync(join(mall, 'AGENTS.md'), 'utf8');
+  assert.match(md, /Vercel Preview/);
+  assert.match(md, /får aldrig krävas|aldrig.*blockera/i);
+  assert.match(md, /npm test/);
+});
+
+test('ingen mallfil kräver Vercel Preview eller förhandsvisning', async () => {
+  const { mallTextfiler, previewKravIText, exempelSomKravPreview } = await import('./mergekrav.js');
+  // Negativt: exempeltexten fälls.
+  assert.ok(previewKravIText(exempelSomKravPreview()).length > 0);
+  const fel = [];
+  for (const fil of mallTextfiler(mall)) {
+    // Proven nämner förbjudna formuleringar medvetet; kriterierna finns i övriga mallfiler.
+    if (fil.includes(`${mall}/tests/`)) continue;
+    const text = readFileSync(fil, 'utf8');
+    const hit = previewKravIText(text);
+    if (hit.length) fel.push(`${fil}: ${hit.join(' | ')}`);
+  }
+  assert.deepEqual(fel, []);
+});
+
+test('mallens proven importerar inte Zeus-provision eller Project-Zeus cwd', async () => {
+  const { mallTextfiler } = await import('./mergekrav.js');
+  const fel = [];
+  // Bara körbar import/cwd — inte kommentarer om att det är förbjudet.
+  const forbjudet = /(?:^|[^\w/])from\s+cloud\.|require\(['"]cloud\.|cwd:\s*repo\b/m;
+  for (const fil of mallTextfiler(join(mall, 'tests'))) {
+    const text = readFileSync(fil, 'utf8')
+      .split('\n')
+      .filter((r) => !/^\s*\/\//.test(r) && !/^\s*\*/.test(r))
+      .join('\n');
+    if (forbjudet.test(text)) fel.push(fil);
+  }
+  assert.deepEqual(fel, []);
 });

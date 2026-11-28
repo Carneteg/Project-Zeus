@@ -1,6 +1,8 @@
 name: CI
 # Projektets egen CI (Zeus projektmall). Körs utan nycklar från Zeus. Zeus byggare kan inte
 # ändra den här filen: byggets nycklar saknar behörigheten Workflows.
+# Enda obligatoriska mergekontrollen: jobbet test → npm test.
+# Vercel Preview / Vercel Preview Comments får aldrig läggas till som required check här.
 on:
   pull_request:
   push:
