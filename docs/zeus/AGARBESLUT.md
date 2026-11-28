@@ -39,6 +39,16 @@ Underlag: planen 28/11 (etapp 1 och 2), uppdragen #1140 (Codex) och #1141 (Curso
 | 10:45 CET | "Om det inte behlvs till den 11/12 så skall vi inte frysa de andra produkternas utveckling" (svar på att 11/12 är en bortre gräns och att första leveransen kan gå tidigare) | *Claudes tolkning, som Tobias kan ändra:* utveckling som inte behövs för byggplanens mål fram till 11/12 fryses inte. Det gäller Polymorphic och Mingle med 369 (#1133), och #1128 (projektsidorna i Kommandobryggan), som väntade på Elpriskollen. Planens uppgifter går före när parterna väljer arbete. | Inget |
 | 28/11, tidigare samma morgon (tiden är inte antecknad) | "jag förstår men vänta med detta, här behöver reda ut varför Zeus inte klarar att hantera detta själv, det är ju väldigt basal uppgift i jämförelse med andra saker vilket oroar mig" (svar på affiliate för Elpriskollen, efter valet "eon och skellefteå kraft") | Affiliate för Elpriskollen väntar tills Zeus klarar leveranskedjan. Det beslutet påverkas inte av raden om de andra produkterna. | Inget |
 
+## 2026-11-28: kontrollprov för granskare (368)
+
+Underlag: avläsning i drift 28/11 (SELECT). `zeus_modell_godkannande` är tom, och ingen process skriver dit. Kandidatgrinden i 273 släpper därför ingen granskare i en annan familj än byggarens. OpenAI och MiMo har dessutom ingen klar granskning i loggen, så de kan aldrig få en. Uppdragsraden: `368-granskarprov-20261128` i [RESERVATIONER.json](RESERVATIONER.json).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 09:15 CET | "ja, bygg kontrollprovet och drift ja" | Claude bygger ett kontrollprov för granskare: modellen får en liten diff med ett känt fel och ska underkänna den. Klarar den provet skrivs godkännandet, och kandidatgrinden kan släppa den. Ja:et till drift gäller avsikten. Driften kräver ändå ett drift-ja bundet till exakt SQL-filens sha256 efter fristående granskning (regeln om drift-ja). | Merge-ja (migrationer och Växeln står på C-listan), drift-ja med sha256, publicering av Växeln efter driften. |
+| 10:00 CET | "Du mergar 368 och drift med sha256" | Merge-ja för PR #1147 (368): Claude mergar efter fristående GODKÄNN på exakt head och grön CI. Drift kräver ett ja bundet till SQL-filens sha256. | Drift-ja med sha256 |
+| 10:45 CET | "drift-ja f4b3579d45c1fb80e96acd7210a02b70cf411b49ad29d475349abe363ae50c7e" och "Godkönt" | Drift-ja för `supabase/migrations/368_granskarprov.sql` med exakt den sha256-summan, infört i `DRIFT_JA.json`. Ett ändrat SQL ger ett nytt ja. Driften går genom `zeus-drift-godkand`, och Växeln publiceras efter driften. | Inget |
+
 ## 2026-11-28: grön CI räcker för projektrepon
 
 Underlag: byggordern a2d6c2f3 för Elpriskollen (PR #2 i zeus-projekt/elpriskollen, 27/11 23:31 CET) och rökprovet 28/11 01:20 stannade båda på "Växeln kunde inte genomföra reservgranskningen i en annan familj." (granskningshinder 365). Växeln kunde inte välja någon granskare. Uppdragsraden: `claude-projekt-granskning-ci-20261128` i [RESERVATIONER.json](RESERVATIONER.json).
