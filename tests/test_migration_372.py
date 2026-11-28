@@ -23,7 +23,7 @@ class Migration372(unittest.TestCase):
         self.assertIn("security_invoker=true", SQL)
         grants = [line for line in SQL.splitlines() if line.startswith("grant ")]
         self.assertEqual(grants, [
-            "grant select on public.zeus_stegstatus_372 to authenticated, service_role;"
+            "grant select on public.zeus_stegstatus_372 to authenticated;"
         ])
 
 

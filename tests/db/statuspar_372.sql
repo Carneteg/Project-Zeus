@@ -75,4 +75,21 @@ begin
     raise exception '372: workflow utan startat arbete fick fel status';
   end if;
 end $$;
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com"}', true);
+do $$
+begin
+  if not exists (select 1 from zeus_stegstatus_372 where stegtyp = 'plan') then
+    raise exception '372: ägaren kan inte läsa statusvyn';
+  end if;
+end $$;
+select set_config('request.jwt.claims', '{"role":"authenticated","email":"prov-372@example.org"}', true);
+do $$
+begin
+  if exists (select 1 from zeus_stegstatus_372 where stegtyp in ('plan', 'order')) then
+    raise exception '372: vyn kringgår planernas eller ordrarnas läsbehörighet';
+  end if;
+end $$;
+reset role;
 rollback;

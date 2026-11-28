@@ -93,7 +93,7 @@ select 'molnkorning', k.id, o.project_id,
   ) utfall;
 
 revoke all on public.zeus_stegstatus_372 from public, anon, authenticated, service_role;
-grant select on public.zeus_stegstatus_372 to authenticated, service_role;
+grant select on public.zeus_stegstatus_372 to authenticated;
 
 create function public.zeus_selftest_tva_statusar_372()
 returns table(test text, ok boolean, detalj text)
@@ -109,6 +109,7 @@ language sql stable set search_path = public as $$
          (select 'security_invoker=true' = any(reloptions) from pg_class
            where oid = 'public.zeus_stegstatus_372'::regclass)
            and not has_table_privilege('anon', 'public.zeus_stegstatus_372', 'SELECT')
+           and not has_table_privilege('service_role', 'public.zeus_stegstatus_372', 'SELECT')
            and not has_table_privilege('authenticated', 'public.zeus_stegstatus_372', 'UPDATE'),
          null::text;
 $$;
