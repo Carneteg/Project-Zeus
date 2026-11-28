@@ -292,9 +292,9 @@
       "nummer": 372,
       "agare": "codex",
       "gren": "codex/1140-372-statuspar",
-      "pr": null,
+      "pr": 1146,
       "syfte": "#1140 punkt 3: separat teknisk status och acceptansstatus för uppdrag, plan, order och molnkörning",
-      "status": "reserverad"
+      "status": "pågår"
     }
   ],
   "omraden": {
@@ -2074,9 +2074,9 @@
       "klart": "Produktionstroget PG16-prov med baslinjerad och produktionstriggers, exakt-head-granskning, grön CI och Tobias drift-ja bundet till SQL sha256.",
       "beroenden": "Installationsordning efter 370 och 371.",
       "kraver_tobias": "Ja för merge och drift-ja; supabase/migrations står på C-listan.",
-      "lage": "Byggs",
+      "lage": "PR #1146 utkast. Produktionsformens CI körs på head f6d29db8; drift-ja saknas tills exakt sluthead är grön.",
       "gren": "codex/1140-372-statuspar",
-      "pr": null,
+      "pr": 1146,
       "arende": 1140
     }
   ]
