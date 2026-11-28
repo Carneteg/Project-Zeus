@@ -107,11 +107,11 @@ do $migration372$
 declare v text;
 begin
   v := pg_get_functiondef('public.zeus_stopp_svep_339()'::regprocedure);
-  if position('zeus_stopp_omplanera_svep_367' in v) = 0 or position('RETURN n;' in v) = 0 then
+  if position('zeus_stopp_omplanera_svep_367' in v) = 0 or length(v) - length(replace(v, 'return n;', '')) <> length('return n;') then
     raise exception '372: zeus_stopp_svep_339 har inte produktionens form efter 367';
   end if;
   if position('zeus_statuspar_sammanstall_372' in v) = 0 then
-    v := replace(v, 'RETURN n;', E'n := n + zeus_statuspar_sammanstall_372();\n  RETURN n;');
+    v := replace(v, 'return n;', E'n := n + zeus_statuspar_sammanstall_372();\n  return n;');
     execute v;
   end if;
 end
@@ -137,7 +137,7 @@ begin
   ok := position('projektanalys_nekad' in pg_get_functiondef('public.zeus_statuspar_sammanstall_372()'::regprocedure)) > 0;
   detalj := null; return next;
   test := 'tom grön workflow är noop';
-  ok := position("then 'noop'" in pg_get_functiondef('public.zeus_statuspar_sammanstall_372()'::regprocedure)) > 0;
+  ok := position($needle$then 'noop'$needle$ in pg_get_functiondef('public.zeus_statuspar_sammanstall_372()'::regprocedure)) > 0;
   detalj := null; return next;
   test := 'plan kräver repo och klar leverans kräver adress';
   ok := position('zeus_repo_lasningar' in pg_get_functiondef('public.zeus_statuspar_sammanstall_372()'::regprocedure)) > 0
@@ -145,4 +145,3 @@ begin
   detalj := null; return next;
 end $$;
 revoke all on function public.zeus_selftest_tva_statusar_372() from public, anon, authenticated, service_role;
-
