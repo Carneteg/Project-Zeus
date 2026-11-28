@@ -114,6 +114,7 @@ SELFTEST_UPPSKJUTNA = (
     "365_rokprov_inlamning_sha.sql",
     "366_avsikt_tolka_punkt.sql",
     "367_stoppad_omplanering.sql",
+    "368_granskarprov.sql",
 )
 KORS_EFTER = re.compile(r"^-- körs efter: ([0-9]{3})$")
 # selftest.sh: pg_cron finns inte i en vanlig Postgres; stubben i supabase_stubs.sql räcker.
