@@ -2119,6 +2119,22 @@
       "lage": "Gren skapad från main 2c1e81cc.",
       "gren": "claude/agarbeslut-roller-20261128",
       "pr": null
+    },
+    {
+      "id": "claude-sjalvbygge-test-fjarr-20261128",
+      "vad": "Rättar ett slumpvis fel i cloud/test_sjalvbygge.py från #1138: två delprov byggde samma order och pushade till samma fjärrgren, så den andra pushen nekades när commitens tid skilde en sekund (föll i CI för #1148 och 1 av 5 lokalt). Varje delprov får nu en tom fjärrgren.",
+      "kedjesteg": "K4 (CI för alla PR:er)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "reserv": "codex",
+      "arende": 1134,
+      "status": "pågår",
+      "skrivomrade": "cloud/test_sjalvbygge.py, docs/zeus/overlamning/claude-sjalvbygge-test-fjarr-20261128.md (ny), den här filen (egen rad) och den byggda sites-admin/v3/index.html.",
+      "klart": "cloud.test_sjalvbygge grön 25 gånger i rad lokalt och grön CI.",
+      "kraver_tobias": "Ja för merge: cloud/ står på C-listan.",
+      "lage": "Gren skapad från main 6ffc68f4.",
+      "gren": "claude/sjalvbygge-test-fjarr",
+      "pr": null
     }
   ]
 }
