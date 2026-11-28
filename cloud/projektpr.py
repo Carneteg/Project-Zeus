@@ -283,6 +283,12 @@ class GitHub:
             raise pb.ByggFel(f'PR #{number} kunde inte mergas (HTTP {status})')
         return v.get('sha')
 
+    def kommentera(self, number, text):
+        """Ägarbeslutet 2026-11-28: en kommentar på PR:en (granskningens råd på projektvägen). Sant när GitHub tog emot den; kastar aldrig
+        för ett nej, eftersom rådet aldrig får stoppa leveransen."""
+        status, _ = self.call('POST', f'/issues/{int(number)}/comments', {'body': str(text)[:60000]})
+        return status == 201
+
 
 # 240: ett importerat repo. Zeus egna repon byggs aldrig här (självbygget har sin egen väg).
 IMPORT_REPO = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}')
@@ -563,7 +569,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
               sandbox=pb.run_in_sandbox, run=subprocess.run, sleep=time.sleep, forbedom=None,
               bevis=bv.skarmdumpar, automerge=True, branch=None, github=None, vakt=None, orderfil_i_pr=True,
               ws_factory=pb.Arbetskatalog, tak_max_min=None, ci_timeout=CI_VANTA_S, prov=None, importkontext=None,
-              granskarfamiljer=None, publicering=None):
+              granskarfamiljer=None, publicering=None, granskning_rad=False):
     """Hela ordern. Returnerar ett utfall {'steg', 'ok', 'text', ...}. Kastar ByggFel när ordern
     inte kunde lämnas in (då lämnas den tillbaka som planerad via uppdragets fel).
 
@@ -577,7 +583,12 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     har docs/zeus/orders/, ingen CI blir "ingen CI" (aldrig grönt) och granskarens ja blir zeus_import_granskad.
 
     #1134: publicering(order, db, gh, merge_sha, sleep=...) körs efter en lyckad merge och zeus_byggorder_granskad
-    (projektvägen ger registrera_publicering). Utfallet ändrar aldrig ordern; det står i 'publicering' och i texten."""
+    (projektvägen ger registrera_publicering). Utfallet ändrar aldrig ordern; det står i 'publicering' och i texten.
+
+    Ägarbeslutet 2026-11-28: granskning_rad=True (bara _projekt_forbered) gör granskningen från en annan familj till
+    ett råd. Grön CI räcker för merge; granskningen som inte kunde genomföras eller underkände står i 'granskning' och
+    'granskningsrad', i texten och som kommentar på PR:en, och anmäls aldrig som granskningshinder (365). Gäller bara
+    när Zeus själv mergar (automerge) i ett projektrepo, aldrig självbygget eller ett importerat repo."""
     pb.normalisera_granskare(order)
     repo, slug = order['repo'], order['slug']
     journal = pb.journal_path(order)
@@ -589,6 +600,9 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     imp = importkontext if isinstance(importkontext, dict) else None
     if imp is not None:
         automerge = False  # 240: ett importerat repo mergas aldrig av Zeus, oavsett anroparen
+    # Ägarbeslutet 2026-11-28: rådet gäller bara projektvägen; självbygget (automerge=False) och importen behåller dagens regel.
+    rad = granskning_rad is True and automerge is True and imp is None
+    granskning = granskningsrad = None
     read_token = tokens(github_app.BUILD_READ_PERMISSIONS)
     bas_gren, privat = github(repo, read_token, request).repo_info() if imp is not None else ('main', True)
     # 240: i ett importerat repo står bara orderns mål, delen och gapsteget i det som hamnar i repot eller PR:en,
@@ -801,7 +815,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 ok, mot, utslag = granska(order, granskare, diff, rader, utfall['sammanfattning'],
                                           kontext.get('kriterier'), bevistext, ci_lage=lage, familjer=familjer)
             except pb.ByggFel:
-                if vald is not None:
+                if vald is not None and not rad:
                     raise
                 fel = 'Växeln kunde inte genomföra reservgranskningen i en annan familj.'
             kostnad = round(kostnad + granskare.total_sek, 4)
@@ -816,7 +830,35 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                     mot = (GRANSKARE_PREFIX + mot)[:2000]  # 249: fri modelltext är aldrig molnets miljöfel
                 granskarnamn = next(iter(granskare.modeller)) if familjer else f"{vald['leverantor']}/{vald['modell']}"
                 historik.update({'granskare': granskarnamn, 'kriterier': utslag})
-        if fel or (vald is None and not familjer):
+        if rad and lage == 'gron':
+            # Ägarbeslutet 2026-11-28: bara grön CI (projektvägen räknar aldrig "ingen CI" som grönt). Granskningen är ett råd.
+            if fel or (vald is None and not familjer):
+                granskning = 'rad_ej_genomford'
+                granskningsrad = {'utfall': granskning, 'motivering': fel or 'Ingen granskare var vald.', 'fynd': []}
+                historik.update({'granskare': None, 'kriterier': []})
+                radtext = 'granskningen kunde inte genomföras: ' + granskningsrad['motivering']
+            else:
+                granskning = 'godkand' if ok else 'underkand'
+                fynd = [u for u in (utslag or []) if not u['uppfyllt']]
+                granskningsrad = {'utfall': granskning, 'motivering': mot, 'fynd': fynd,
+                                  'granskare': historik.get('granskare')}
+                radtext = ('granskaren godkände: ' if ok else 'granskaren underkände: ') + mot
+            mot = ('CI grön; Zeus mergar efter grön CI (ägarbeslut 2026-11-28). Granskningen från en annan familj '
+                   'är ett råd och stoppar inte: ' + radtext)[:2000]
+            ok = True
+            if granskning != 'godkand':
+                kommentar = ('## Granskningens råd (stoppar inte)\n\n' + radtext + ''.join(
+                    f"\n- Kriterium {u['nr']}: {u['motivering']}" for u in granskningsrad['fynd'])
+                    + '\n\nGrön CI räcker för merge i projektrepon (ägarbeslut 2026-11-28).')
+                try:
+                    # Skyddsreglernas mönster döljs, så att en hemlighet i granskarens text aldrig hamnar på PR:en.
+                    granskningsrad['kommentar'] = bool(gh.kommentera(pr, skydd.dolj(kommentar)))
+                except Avbruten:
+                    raise  # GitHub avbröt jobbet; kor_korning avslutar körningen som avbruten
+                except Exception as e:  # noqa: BLE001  rådet får aldrig stoppa leveransen
+                    granskningsrad['kommentar'] = False
+                    print(f'Granskningens råd kunde inte kommenteras ({type(e).__name__})', file=sys.stderr)
+        elif fel or (vald is None and not familjer):
             mot = fel or ('Verifieringsarbete återstår: låsta kriterier saknar betrodda provbevis '
                           'för denna kodversion. Ingen AI-granskare krävs för byggstart.')
             kod = 'reservgranskare_saknas' if fel else 'kriteriebevis_saknas'
@@ -868,8 +910,9 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                            if 'zeus_spärr' in felrad else f'adressen kunde inte registreras ({type(e).__name__})')}
         print('Publicering: ' + publicerad['text'], file=sys.stderr)
         text += ' Publicering: ' + publicerad['text'] + '.'
+    utfall_rad = {'granskning': granskning, 'granskningsrad': granskningsrad} if granskning else {}
     return {'ok': ok, 'pr': pr, 'url': url, 'branch': branch, 'head': head, 'kostnad_sek': kostnad,
-            'motivering': mot, 'granskad': res, 'publicering': publicerad, 'text': text}
+            'motivering': mot, 'granskad': res, 'publicering': publicerad, 'text': text, **utfall_rad}
 
 
 def _import_forbered(order, db, env, org):
@@ -908,7 +951,8 @@ def _projekt_forbered(order, db, env):
     def tokens(perms):
         return github_app.installation_token(org, app_id, key, permissions=perms,
                                              repositories=[order['slug']])
-    return {'tokens': tokens, 'granskarfamiljer': db.granskarfamiljer, 'publicering': registrera_publicering}
+    return {'tokens': tokens, 'granskarfamiljer': db.granskarfamiljer, 'publicering': registrera_publicering,
+            'granskning_rad': True}  # ägarbeslutet 2026-11-28: grön CI räcker; granskningen är ett råd
 
 
 def main(env=None, *, make_client=None):

@@ -2048,6 +2048,21 @@
       "pr": null
     },
     {
+      "id": "claude-projekt-granskning-ci-20261128",
+      "vad": "Ägarbeslut 2026-11-28 cirka 09:30 CET (\"Grön CI räcker för projektrepon (Rekommenderas)\"): på projektvägen (cloud/projektpr.py, _projekt_forbered, eget repo i zeus-projekt) mergar molnet när repots CI är grön även om granskningen från en annan familj inte kunde genomföras eller underkänner. Utfallet sparas som råd (granskning: rad_ej_genomford, godkand eller underkand, med fynd) i uppdragets text och som PR-kommentar, och anmäls inte som granskningshinder (365). Självbygget och importerade repon oförändrade. Ingen migration.",
+      "kedjesteg": "undantag (rött i drift: granskningshinder 365 för Elpriskollen)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "reserv": "codex",
+      "status": "mergad",
+      "skrivomrade": "cloud/projektpr.py, cloud/test_projektpr.py, cloud/test_sjalvbygge.py, docs/zeus/RESERVATIONER.json (egen rad), docs/zeus/AGARBESLUT.md och den byggda sites-admin/v3/index.html. cloud/** är Codex område; ägarens beslut gavs till Claude.",
+      "klart": "cloud-proven (test_projektpr, test_sjalvbygge, test_importbygge) gröna: projektväg utan möjlig granskning och grön CI mergas, underkänt råd mergas och sparas, röd CI mergas inte, självbygget stannar som i dag.",
+      "kraver_tobias": "Ja för merge: cloud/ har CODEOWNERS (Tobias). Ingen migration och inget drift-ja.",
+      "lage": "Mergad 2026-11-28 09:16 CET som #1138 (squash 935ed200) efter fristående GODKÄNN på b75d1b43 och grön CI.",
+      "gren": "claude/projekt-granskning-ci",
+      "pr": 1138
+    },
+    {
       "id": "368-granskarprov-20261128",
       "vad": "Migration 368 och Växelns kontrollprov för klassen granska: ett klarat granskarprov blir ett godkännande i zeus_modell_godkannande, så att kandidatgrinden (273) kan släppa en granskare i en annan familj än byggarens. Beställningen zeus_granskarprov_bestall köar provet genom den befintliga återprovskedjan (pg_cron, zeus_modellanslutning_koa, molnets kontrolluppdrag, Växeln).",
       "kedjesteg": "undantag (rött i drift: ingen granskare i en annan familj kan väljas, så byggorder i granskas får ingen granskare)",
