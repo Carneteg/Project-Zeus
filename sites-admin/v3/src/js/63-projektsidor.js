@@ -208,8 +208,129 @@ function prHuvudHtml(p,farg,lr,budgetText,mandatText,antal){
   +'</div></div></header>';
 }
 
+// ---- Projektläge (#1141): nästa åtgärd, ansvarig, hinder, när Zeus agerar igen ----
+// Källor som Kommandobryggan får läsa: zeus_projektens_lage + zeus_projekt_puls + zeus_byggplaner.repo_orsak
+// + förlopp. zeus_nasta_plan_hinder är inte granted till authenticated (237); hindertexten speglas i
+// lage.varfor / puls.orsak / förlopp.vantar_pa. Plats för projektledarens beslut när Claudes migration finns.
+// Etiketter får bara säga det datan bär (Claude GODKÄNN EFTER RÄTTNING på #1144).
+const PR_LEDARBESLUT_PLATS='Väntar på Claudes projektledare (migration).';
+const PR_PLAN_AKTIV=new Set(['forslag','godkand']);
+const PR_REPO_ORSAK={
+ zeus_egen_cell:'Zeus egen kod läses inte av planeringens läsare',
+ repo_saknas:'projektet har inget registrerat repo',
+ repo_ej_klart:'repot är inte färdigt provisionerat',
+ organisation_utesluten:'repot ligger i en organisation som planeringens läsare inte når',
+ repo_ogiltigt:'repot stämmer inte med projektets organisation och namn',
+ repo_lasfel:'läsningen av repot misslyckades',
+ repo_ej_last:'ingen läsning av repot registrerades',
+};
+function prRepoOrsakText(kod){
+ if(typeof kod!=='string'||!kod.trim())return null;
+ return PR_REPO_ORSAK[kod.trim()]||null;
+}
+function prPlanPreliminar(plan){
+ if(!plan||typeof plan.status!=='string'||!PR_PLAN_AKTIV.has(plan.status))return false;
+ return typeof plan.repo_orsak==='string'&&!!plan.repo_orsak.trim();
+}
+function prPreliminarText(plan){
+ if(!prPlanPreliminar(plan))return null;
+ const orsak=prRepoOrsakText(plan.repo_orsak);
+ return 'Plan v'+plan.version+' är preliminär: repot lästes inte'+(orsak?': '+orsak:'')+'.';
+}
+// Senaste raden i puls.senaste / händelseloggen — inte ett verifierat resultat.
+function prSenasteHandelse(puls,hand){
+ if(puls&&Array.isArray(puls.senaste)&&puls.senaste.length){
+  const s=puls.senaste[0];
+  if(s&&typeof s==='object'){
+   const t=pulsKlocka(s.tid)||tid(s.tid)||'';
+   return (t?t+' · ':'')+(s.rubrik||s.detalj||'Händelse');
+  }
+ }
+ if(Array.isArray(hand)&&hand.length){
+  const h=hand[0];
+  if(h&&typeof h==='object'){
+   return (tid(h.tid||h.skapad_at)||'')+' · '+(h.rubrik||h.handelse||h.typ||'Händelse');
+  }
+ }
+ return null;
+}
+function prAnsvarigText(lr){
+ if(!lageKant(lr))return null;
+ return LAGE_VEM[lr.vem]||lr.vem||null;
+}
+function prHinderText(lr,puls,forl,plan){
+ const delar=[];
+ if(lageKant(lr)&&lr.lage==='blockerad'&&typeof lr.varfor==='string'&&lr.varfor.trim())delar.push(lr.varfor.trim());
+ else if(lageKant(lr)&&typeof lr.varfor==='string'&&lr.varfor.trim()&&lr.lage!=='klar')delar.push(lr.varfor.trim());
+ if(puls&&typeof puls.orsak==='string'&&puls.orsak.trim())delar.push(puls.orsak.trim());
+ if(forl&&typeof forl.vantar_pa==='string'&&forl.vantar_pa.trim())delar.push(forl.vantar_pa.trim());
+ if(forl&&typeof forl.senaste_fel==='string'&&forl.senaste_fel.trim())delar.push(forl.senaste_fel.trim());
+ if(forl&&typeof forl.kraver_atgard==='string'&&forl.kraver_atgard.trim())delar.push(forl.kraver_atgard.trim());
+ // Preliminär plan visas en gång (banner/badge), inte igen som hinder.
+ // Unika, behåll ordning.
+ const sedda=new Set(),ut=[];
+ for(const d of delar){if(!sedda.has(d)){sedda.add(d);ut.push(d);}}
+ return ut.length?ut.join(' · '):null;
+}
+// Bara lage + sedan ur datan. Inga hårdkodade intervall eller gissade scheman (#1144).
+function prAgerarIgenText(lr,puls){
+ if(!lageKant(lr))return null;
+ const delar=[];
+ const lageEtikett=LAGE_LAGEN[lr.lage]?LAGE_LAGEN[lr.lage][0]:null;
+ if(lageEtikett)delar.push(lageEtikett);
+ const sedanRaw=(typeof lr.sedan==='string'&&lr.sedan)||(puls&&typeof puls.sedan==='string'&&puls.sedan)||null;
+ const sedan=sedanRaw?(pulsKlocka(sedanRaw)||tid(sedanRaw)):null;
+ if(sedan)delar.push('sedan '+sedan);
+ return delar.length?delar.join(' · '):'Okänt';
+}
+function prLageRad(etikett,varde,opts={}){
+ const tom=varde==null||varde==='';
+ const text=tom?(opts.tom||'Okänt'):String(varde);
+ const klass=tom?'dampad':(opts.klass||'');
+ return '<div class="pr-lage-rad"><dt>'+esc(etikett)+'</dt><dd'+(klass?' class="'+klass+'"':'')+'>'+esc(text)+'</dd></div>';
+}
+function prLageKort(lr,puls,plan,forl,hand,ledarbeslut){
+ const prelimText=prPreliminarText(plan);
+ const handelse=prSenasteHandelse(puls,hand);
+ const nasta=lageKant(lr)?lr.nasta_steg:null;
+ const ansvarig=prAnsvarigText(lr);
+ const hinder=prHinderText(lr,puls,forl,plan);
+ const agerar=prAgerarIgenText(lr,puls);
+ const ledare=ledarbeslut&&String(ledarbeslut).trim()?String(ledarbeslut).trim():null;
+ let h='<section class="pr-lage" aria-label="Projektläge">'
+  +'<h3>Projektläge</h3>'
+  +'<dl class="pr-lage-lista">'
+  +prLageRad('Senaste händelse',handelse,{tom:'Ingen händelse i det lästa underlaget.'})
+  +prLageRad('Nästa åtgärd',nasta,{tom:lageKant(lr)?'—':LAGE_OKAND})
+  +prLageRad('Ansvarig',ansvarig,{tom:lageKant(lr)?'—':LAGE_OKAND})
+  +prLageRad('Hinder',hinder,{tom:'Inget hinder i det lästa underlaget.',klass:hinder?'pr-lage-hinder':''})
+  +prLageRad('När Zeus agerar igen',agerar,{tom:lageKant(lr)?'Okänt':LAGE_OKAND})
+  +prLageRad('Projektledarens senaste beslut',ledare,{tom:PR_LEDARBESLUT_PLATS,klass:ledare?'':'dampad'})
+  +'</dl>';
+ if(prelimText){
+  h+='<p class="pr-lage-preliminar" role="status">'+esc(prelimText)+'</p>';
+ }
+ return h+'</section>';
+}
+function prLageKortKort(lr,puls,plan,forl){
+ const handelse=prSenasteHandelse(puls,null);
+ const nasta=lageKant(lr)?lr.nasta_steg:'Läge okänt';
+ const ansvarig=prAnsvarigText(lr)||'—';
+ const hinder=prHinderText(lr,puls,forl,plan);
+ const agerar=prAgerarIgenText(lr,puls)||'Okänt';
+ const prelim=prPlanPreliminar(plan);
+ return '<p class="pr-lage-kort">'
+  +(handelse?'<span><b>Senaste:</b> '+esc(handelse)+'</span>':'')
+  +'<span><b>Nästa:</b> '+esc(nasta)+'</span>'
+  +'<span><b>Ansvarig:</b> '+esc(ansvarig)+'</span>'
+  +(hinder?'<span class="pr-lage-hinder"><b>Hinder:</b> '+esc(hinder)+'</span>':'')
+  +'<span><b>Zeus igen:</b> '+esc(agerar)+'</span>'
+  +(prelim?'<span class="pr-lage-preliminar">Preliminär plan</span>':'')
+  +'</p>';
+}
+
 async function prLasSida(pid){
- const [projekt,ko,lage,forlopp,hand]=await Promise.all([
+ const [projekt,ko,lage,forlopp,hand,puls,plan]=await Promise.all([
   las(async()=>{
    const d=await lasTabell(sb.from('board_projects').select('*').eq('id',pid).limit(1),'Projektet');
    if(!d.length)throw new Error('Projektet hittades inte');
@@ -222,9 +343,27 @@ async function prLasSida(pid){
    catch{return null;}
   }),
   // Senast hänt: bara detta projekt (M4). Misslyckad logg → tom lista, aldrig hela sidans fel.
-  las(async()=>{try{return await lasVy('zeus_handelselogg',V3_SCHEMAS.handelse,q=>q.eq('project_id',pid).order('tid',{ascending:false}).limit(8));}catch{return [];}})
+  las(async()=>{try{return await lasVy('zeus_handelselogg',V3_SCHEMAS.handelse,q=>q.eq('project_id',pid).order('tid',{ascending:false}).limit(8));}catch{return [];}}),
+  las(async()=>{
+   const {data,fel}=await lasPulsResultat();
+   if(fel||!data)return null;
+   return data.get(pid)||null;
+  }),
+  // Senaste aktiva planen (forslag/godkand): repo_orsak satt = oläst repo → preliminär (#1141/#1144).
+  las(async()=>{
+   try{
+    const d=await lasTabell(
+     sb.from('zeus_byggplaner').select('id,project_id,version,status,repo_orsak,created_at')
+      .eq('project_id',pid).in('status',['forslag','godkand']).order('version',{ascending:false}).limit(1),
+     'Byggplanen'
+    );
+    const r=d[0];
+    if(!r||r.project_id!==pid||!Number.isInteger(r.version)||typeof r.status!=='string')return null;
+    return r;
+   }catch{return null;}
+  })
  ]);
- return {projekt,ko,lage,forlopp,hand};
+ return {projekt,ko,lage,forlopp,hand,puls,plan};
 }
 async function vyProjektsida(pid){
  const id=String(pid||valtProjekt||'');
@@ -260,10 +399,14 @@ async function vyProjektsida(pid){
   const nuText=lageKant(lr)?(lr.lage==='zeus_arbetar'?lr.nasta_steg:(lr.lage==='pausad'?'Projektet är pausat':null)):null;
   const senast=(d.hand.data||[]).slice(0,5)
    .map(h=>({tid:tid(h.tid||h.skapad_at),text:h.rubrik||h.handelse||h.typ||'Händelse'}));
+  const puls=d.puls?.fel?null:d.puls?.data;
+  const plan=d.plan?.fel?null:d.plan?.data;
+  const handRader=d.hand?.fel?[]:(d.hand.data||[]);
   farskStampla('projektsida');
   $('vyRubrik').textContent=p.name;
-  $('vyBeskrivning').textContent='Projektets kedja och de beslut som väntar på dig.';
+  $('vyBeskrivning').textContent='Projektets läge, kedja och de beslut som väntar på dig.';
   $('vy').innerHTML='<div class="pr-sida">'+prHuvudHtml(p,farg,lr,budgetText,mandatText,antal)
+   +prLageKort(lr,puls,plan,forl,handRader,null)
    +'<div class="pr-layout"><div>'+prKedjaHtml(lr,per,publicerad,besok)
    +(mina.length?'':'<p class="dampad">Inga öppna beslut för projektet i kön.</p>')+'</div>'
    +prPanelHtml(lr,nuText,senast)+'</div></div>';
@@ -278,33 +421,55 @@ async function vyAllaProjekt(){
  const nr=sekvNy('alla-projekt'),aktuell=()=>sekvAktuell('alla-projekt',nr)&&!(aktuellRutt&&aktuellRutt.id!=='alla-projekt');
  prRailRita(prRailModell,'alla');
  try{
-  const [projekt,lage]=await Promise.all([
+  const [projekt,lage,pulsMap]=await Promise.all([
    las(async()=>{
     const d=await lasTabell(sb.from('board_projects').select('*').order('created_at',{ascending:false}),'Projekten');
     return d.filter(p=>p&&typeof p.id==='string'&&typeof p.name==='string'&&!arArkiverad(p)&&p.status!=='dödad');
    }),
-   lasProjektLage()
+   lasProjektLage(),
+   las(async()=>{
+    const {data}=await lasPulsResultat();
+    return data;
+   })
   ]);
   if(!aktuell())return;
   if(projekt.fel)throw new Error(projekt.fel);
   const lista=projekt.data||[];
+  // En fråga per projekt (inte global limit 200) så att preliminär-markering inte faller bort tyst (#1144).
+  const planMap=new Map();
+  await Promise.all(lista.map(async(p)=>{
+   try{
+    const d=await lasTabell(
+     sb.from('zeus_byggplaner').select('id,project_id,version,status,repo_orsak,created_at')
+      .eq('project_id',p.id).in('status',['forslag','godkand']).order('version',{ascending:false}).limit(1),
+     'Byggplanen'
+    );
+    const r=d[0];
+    if(r&&r.project_id===p.id&&Number.isInteger(r.version)&&typeof r.status==='string')planMap.set(p.id,r);
+   }catch{/* saknad plan → ingen preliminär-markering, inte "okänt" på hela kortet */}
+  }));
+  if(!aktuell())return;
+  const pulsKarta=pulsMap?.fel?null:(pulsMap?.data instanceof Map?pulsMap.data:null);
   let h='<div class="pr-alla-rutnat">';
   if(!lista.length)h+='<p class="dampad">Inga aktiva projekt ännu. Godkänn en idé så dyker det upp här.</p>';
   else lista.forEach((p,i)=>{
    const lr=lageRad(p.id,lage),farg=prFarg(p,i),antal=lageKant(lr)?lageAntalVantar(lr):null;
    const nu=lageKant(lr)?PR_STATION_IDX[lr.station]:-1;
+   const puls=pulsKarta?pulsKarta.get(p.id):null;
+   const plan=planMap.get(p.id)||null;
    h+='<a class="pr-alla-kort" href="#projektsida/'+esc(p.id)+'" style="--pr-farg:'+esc(farg)+'">'
     +'<h3>'+esc(p.name)+'</h3>'
     +'<div class="pr-stegstapel" role="img" aria-label="'+esc(prStegText(lr))+'">'
     +PR_KEDJA.map((_,idx)=>'<i data-klar="'+(nu>=idx?'1':'0')+'"></i>').join('')
     +'</div>'
     +'<p class="dampad">'+esc(prStegText(lr))+' · '+(antal===null?'beslut okänt':(antal===0?'inga beslut':antal+' beslut'))+'</p>'
+    +prLageKortKort(lr,puls,plan,null)
     +'</a>';
   });
   h+='</div>';
   farskStampla('alla-projekt');
   $('vyRubrik').textContent='Alla projekt';
-  $('vyBeskrivning').textContent='En ruta per aktivt projekt med kedjans steg och öppna beslut.';
+  $('vyBeskrivning').textContent='En ruta per aktivt projekt med läge, kedjans steg och öppna beslut.';
   $('vy').innerHTML=h;
   // Spegla listan i rälen utan extra källor.
   prRailModell={zeusAntal:prRailModell?.zeusAntal??null,projekt:lista.map((p,i)=>{

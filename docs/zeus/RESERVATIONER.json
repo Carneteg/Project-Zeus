@@ -2105,6 +2105,23 @@
       "pr": null
     },
     {
+      "id": "cursor-projektlage-kommandobryggan-20261128",
+      "vad": "#1141: projektläget i Kommandobryggan (nästa åtgärd, ansvarig, hinder, när Zeus agerar igen, plats för projektledarens beslut). Punkt 1 (mallens fristående prov) är redan i PR #1136.",
+      "kedjesteg": "K4 / R6 (projekt synliga; läge per projekt)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "reserv": "claude",
+      "arende": 1141,
+      "status": "pågår",
+      "skrivomrade": "sites-admin/v3/src/js/63-projektsidor.js, sites-admin/v3/src/css/09-projekt-rail.css, sites-admin/v3/index.html (build), sites-admin/test-v3-projektsidor.cjs, docs/zeus/RESERVATIONER.json (egen rad), docs/zeus/overlamning/cursor-projektlage-kommandobryggan-20261128.md, docs/LESSONS.md",
+      "klart": "Rematch main. Överclaim kvar. Tip-sha synkad (se PR-head). Exact GODKÄNN på ab80889d.",
+      "beroenden": "Punkt 1 (#1136) klar separat. Ingen cloud/supabase. zeus_nasta_plan_hinder saknar klient-grant; hinder speglas via lage/puls/förlopp/repo_orsak.",
+      "kraver_tobias": "Nej för merge av denna PR (sites-admin BK-A per AUTONOMI.md). Claude mergar efter GODKÄNN på exakt tip + grön CI.",
+      "gren": "cursor/projektlage-kommandobryggan-b451",
+      "pr": 1144,
+      "lage": "PR #1144: Exact GODKÄNN på tip ab80889d (rematch main + överclaim + tip se PR-head). Claude omgranskar tip efter tip-freeze. Cursor mergar inte."
+    },
+    {
       "id": "cursor-projektmall-ci-preview-20261127",
       "vad": "#1134 Cursor-skiva: mallens CI och npm test gröna (Elpriskollen som prov); dokumentera obligatoriska mergekontroller; ingen kontroll eller kriterium i mallen får kräva Vercel Preview.",
       "kedjesteg": "K4 (projektmallen; Elpriskollen till publicerad sida)",
