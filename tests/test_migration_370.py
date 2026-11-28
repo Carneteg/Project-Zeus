@@ -10,7 +10,7 @@ class Migration370(unittest.TestCase):
         self.assertIn("zeus_tekniskt_omforsok_370", SQL)
         self.assertIn("if not zeus_tekniskt_omforsok_370(x) then", SQL)
         self.assertIn("24 hours", SQL)
-        self.assertIn("zeus_byggplan_kvar", SQL)
+        self.assertIn("zeus_nasta_plan_hinder(o.project_id)", SQL)
         self.assertIn("ett stoppat syskon blockerar inte", SQL)
 
     def test_inga_mandat_eller_rattigheter_hojs(self):

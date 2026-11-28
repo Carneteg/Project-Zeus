@@ -104,6 +104,14 @@ begin
      or not exists (select 1 from zeus_byggorder where id = sibling and status = 'byggs') then
     raise exception 'Beslutet eller det aktiva syskonet ändrades';
   end if;
-  raise notice '370: omplanering lades, syskonet byggde vidare, beslutet stod kvar';
+  perform set_config('zeus.byggorder_fn', '1', true);
+  update zeus_byggorder set status = 'underkand' where id = sibling;
+  perform set_config('zeus.byggorder_fn', '', true);
+  update zeus_agarbeslut set status = 'ja', besvarad_at = now() where id = decision;
+  if not exists (select 1 from zeus_agarbeslut where id = decision and status = 'verkstalld')
+     or not exists (select 1 from zeus_byggplaner where id = proposal and status = 'godkand') then
+    raise exception 'Samma beslut kunde inte verkställas efter att syskonet avslutats';
+  end if;
+  raise notice '370: syskonet byggde vidare och samma beslut verkställdes efter avslutat bygge';
 end $$;
 rollback;

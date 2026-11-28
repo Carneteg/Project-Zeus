@@ -7,7 +7,6 @@ returns boolean language sql stable security definer set search_path = public as
     select 1
       from zeus_byggorder o
      where o.id = p_order and o.status = 'stoppad'
-       and zeus_byggplan_kvar(o.project_id) >= greatest(o.budget_sek, 5)
        and (select count(*) from agent_events e
              where e.event_type = 'stopp367_fel'
                and e.data ->> 'order' = o.id::text
@@ -181,8 +180,8 @@ begin
   v := pg_get_functiondef('public.zeus_stopp_omplanera_367(uuid)'::regprocedure);
   test := 'ärende öppnas när inga automatiska omförsök återstår';
   ok := position('if not zeus_tekniskt_omforsok_370(x) then' in v) > 0; detalj := null; return next;
-  test := 'omförsöket har budget- och dygnstak';
-  ok := position('zeus_byggplan_kvar' in pg_get_functiondef('public.zeus_tekniskt_omforsok_370(uuid)'::regprocedure)) > 0
+  test := 'omförsöket använder ordinarie planeringsgrind och har ett dygnstak';
+  ok := position('zeus_nasta_plan_hinder(o.project_id)' in v) > 0
     and position('24 hours' in pg_get_functiondef('public.zeus_tekniskt_omforsok_370(uuid)'::regprocedure)) > 0;
   detalj := null; return next;
 end $$;
