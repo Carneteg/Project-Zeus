@@ -637,4 +637,15 @@ inst "$DB" "$M367" '367 gick inte att installera efter återställningen'
 test "$(avtryck "$DB")" = "$EFTER" || fel '367 igen gav inte samma avtryck'
 r=$(monster "$DB"); test "$r" = 11111111 || fel "självtestet efter 367 igen: $r"
 echo '367 OK: återställningen stoppar vid okänd källa, ger exakt före-lägets schema, källor och inställningar (de sju funktionerna ordagrant), ändrar ingenting en andra gång, ger öppna ärenden typen från före 367 och lämnar det lagda planeringsuppdraget, och 367 igen ger 8/8'
+# 370–372: kör tillägg på exakt den driftlika databasformen efter 367.
+shift || true
+for extra in "$@"; do
+  inst "$DB" "$extra" "$(basename "$extra") gick inte att installera efter 367"
+  nr=$(basename "$extra" | cut -c1-3)
+  fn=$($Q -At -d "$DB" -c "select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'zeus_selftest_%_' || '$nr' order by p.proname limit 1")
+  test -n "$fn" || fel "$nr saknar självtest efter installation"
+  r=$($Q -At -F'|' -d "$DB" -c "select count(*) filter (where ok), count(*) from $fn")
+  test "${r%%|*}" = "${r#*|}" || fel "$nr självtest: $r"
+  echo "$nr OK: installerad efter 367 i driftlik kedja; självtest $r"
+done
 echo '367 OK: alla prov gröna'
