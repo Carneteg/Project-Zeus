@@ -20,6 +20,9 @@ begin
      limit 50
      for update of o skip locked
   loop
+    -- En reservation kan ha hunnit skrivas efter urvalsfrågans snapshot.
+    continue when exists (select 1 from zeus_moln_korningar k
+                          where k.byggorder_id = r.id and k.status in ('begard', 'startad'));
     perform set_config('zeus.byggorder_fn', '1', true);
     if r.task_status = 'pending' and not coalesce(r.i_felko, false) then
       update zeus_byggorder
@@ -63,7 +66,10 @@ end $$;
 revoke all on function public.zeus_granskas_aterhamta_371() from public, anon, authenticated, service_role;
 
 do $migration371$
-declare v text;
+declare
+  v text;
+  fore constant text := 'a51329f2bcb1bb39077c0ccdb8eeb012';
+  efter text;
 begin
   v := pg_get_functiondef('public.zeus_stopp_svep_339()'::regprocedure);
   if position('zeus_stopp_omplanera_svep_367' in v) = 0
@@ -71,8 +77,17 @@ begin
     raise exception '371: zeus_stopp_svep_339 har inte produktionens form efter 367';
   end if;
   if position('zeus_granskas_aterhamta_371' in v) = 0 then
+    if md5(v) <> fore then
+      raise exception '371: zeus_stopp_svep_339 har okänd källa';
+    end if;
     v := replace(v, 'return n;', E'n := n + zeus_granskas_aterhamta_371();\n  return n;');
     execute v;
+    efter := md5(pg_get_functiondef('public.zeus_stopp_svep_339()'::regprocedure));
+    v := pg_get_functiondef('public.zeus_selftest_stoppad_omplanering_367()'::regprocedure);
+    if length(v) - length(replace(v, fore, '')) <> length(fore) then
+      raise exception '371: källvakten i zeus_selftest_stoppad_omplanering_367 har okänd källa';
+    end if;
+    execute replace(v, fore, efter);
   end if;
 end
 $migration371$;
