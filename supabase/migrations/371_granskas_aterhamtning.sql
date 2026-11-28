@@ -7,11 +7,12 @@ declare
   r record;
   n integer := 0;
   v_sig text;
+  v_task_status text;
+  v_i_felko boolean;
 begin
   for r in
-    select o.*, t.status as task_status, t.i_felko
+    select o.*
       from zeus_byggorder o
-      left join agent_tasks t on t.id = o.task_id
      where o.status = 'granskas'
        and o.uppdaterad_at < now() - interval '60 minutes'
        and not exists (select 1 from zeus_moln_korningar k
@@ -23,8 +24,15 @@ begin
     -- En reservation kan ha hunnit skrivas efter urvalsfrågans snapshot.
     continue when exists (select 1 from zeus_moln_korningar k
                           where k.byggorder_id = r.id and k.status in ('begard', 'startad'));
+    v_task_status := null;
+    v_i_felko := null;
+    if r.task_id is not null then
+      select t.status, t.i_felko into v_task_status, v_i_felko
+      from agent_tasks t where t.id = r.task_id for update skip locked;
+      continue when not found;
+    end if;
     perform set_config('zeus.byggorder_fn', '1', true);
-    if r.task_status = 'pending' and not coalesce(r.i_felko, false) then
+    if v_task_status = 'pending' and not coalesce(v_i_felko, false) then
       update zeus_byggorder
          set status = 'planerad', uppdaterad_at = now(),
              utfall = left('371: granskningen avbröts; ordern återställdes till planerad med samma uppdrag.', 2000)
@@ -40,17 +48,15 @@ begin
              utfall = left('371: granskningen passerade 60 minuter utan aktiv körning; ärende hos codex.', 2000)
        where id = r.id and status = 'granskas';
       if found then
-        v_sig := 'granskas371:' || r.id::text;
-        if not exists (select 1 from zeus_arende a where a.kalla = 'granskas_timeout' and a.signatur = v_sig) then
-          perform zeus_arende_oppna(jsonb_build_object(
-            'klass', 'arbete', 'kalla', 'granskas_timeout', 'signatur', v_sig, 'ansvarig', 'codex',
-            'rubrik', left('Order fastnade i granskning: ' || r.titel, 200),
-            'beskrivning', left('Ordern stod i granskas sedan ' || r.uppdaterad_at::text
-              || ' utan aktiv körning. Uppdragsstatus: ' || coalesce(r.task_status, 'saknas') || '.', 4000),
-            'nasta_atgard', 'Codex: kontrollera inlämnad SHA och granskningskvitto. Återställ ordern först när exakt version är känd.',
-            'project_id', r.project_id, 'order_id', r.id,
-            'underlag', jsonb_build_object('migration', '371', 'task_id', r.task_id, 'task_status', r.task_status)));
-        end if;
+        v_sig := zeus_stopp_bunt_339(r.plan_id, r.del_nr) || ':' || r.id::text;
+        perform zeus_arende_oppna(jsonb_build_object(
+          'klass', 'arbete', 'kalla', 'stoppad_del', 'signatur', v_sig, 'ansvarig', 'codex',
+          'rubrik', left('Order fastnade i granskning: ' || r.titel, 200),
+          'beskrivning', left('Ordern stod i granskas sedan ' || r.uppdaterad_at::text
+              || ' utan aktiv körning. Uppdragsstatus: ' || coalesce(v_task_status, 'saknas') || '.', 4000),
+          'nasta_atgard', 'Codex: kontrollera inlämnad SHA och granskningskvitto. Återställ ordern först när exakt version är känd.',
+          'project_id', r.project_id, 'order_id', r.id,
+          'underlag', jsonb_build_object('typ', 'granskas_timeout', 'migration', '371', 'task_id', r.task_id, 'task_status', v_task_status)));
         insert into agent_events (task_id, event_type, data)
         values (r.task_id, 'granskas371_stoppad', jsonb_build_object('order', r.id, 'ansvarig', 'codex', 'signatur', v_sig));
         n := n + 1;

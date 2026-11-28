@@ -18,13 +18,32 @@ begin
   if not exists (select 1 from zeus_byggorder where id = target and status = 'stoppad') then
     raise exception '371: ordern stoppades inte';
   end if;
-  if (select count(*) from zeus_arende where order_id = target and kalla='granskas_timeout' and ansvarig='codex') <> 1 then
+  if (select count(*) from zeus_arende where order_id = target and kalla='stoppad_del' and underlag ->> 'typ' = 'granskas_timeout' and ansvarig='codex') <> 1 then
     raise exception '371: tekniskt ärende hos Codex saknas';
   end if;
   if zeus_granskas_aterhamta_371() <> 0 then
     raise exception '371: andra svepet behandlade samma order igen';
   end if;
-  raise notice '371: åldrad order stoppades med ett ärende';
+  perform zeus_arende_uppdatera(id, 'lost', 'Prov 371.') from zeus_arende
+    where order_id = target and kalla = 'stoppad_del' and underlag ->> 'typ' = 'granskas_timeout';
+  perform set_config('zeus.byggorder_fn', '1', true);
+  update zeus_byggorder set status = 'granskas', uppdaterad_at = now() - interval '61 minutes' where id = target;
+  perform set_config('zeus.byggorder_fn', '', true);
+  if zeus_granskas_aterhamta_371() <> 1 then
+    raise exception '371: ny granskningsincident behandlades inte';
+  end if;
+  if (select count(*) from zeus_arende where order_id = target and kalla = 'stoppad_del' and underlag ->> 'typ' = 'granskas_timeout' and status = 'oppen') <> 1 then
+    raise exception '371: ny granskningsincident saknar öppet ärende';
+  end if;
+  perform zeus_stopp_svep_339();
+  perform zeus_stopp_svep_339();
+  if (select count(*) from zeus_arende where order_id = target and status in ('oppen', 'pagar')) <> 1
+     or exists (select 1 from zeus_agarbeslut b join zeus_byggorder o on o.id = target
+                where b.bunt = zeus_stopp_bunt_339(o.plan_id, o.del_nr) and b.status = 'vantar')
+     or exists (select 1 from zeus_byggorder o where o.foregaende = target) then
+    raise exception '371: efterföljande svep skapade ett extra ärende, en fråga eller ett byggförsök';
+  end if;
+  raise notice '371: en ny incident får ett öppet ärende och senare svep skapar inget dubblettarbete';
 end $$;
 rollback;
 
