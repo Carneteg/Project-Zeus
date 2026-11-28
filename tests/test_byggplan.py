@@ -54,6 +54,10 @@ class Byggplan(unittest.TestCase):
         p = plan({"id": "A", "part": "claude", "status": "redo"}, {"id": "B", "part": "claude", "status": "klar", "beror_pa": ["A"]})
         self.assertIn("B: klar fast ett beroende inte är klart", bp.fel(p))
 
+    def test_uppgift_utan_id_kraschar_inte(self):
+        p = plan({"part": "claude", "status": "klar", "beror_pa": ["A"]}, {"id": "A", "part": "claude", "status": "redo"})
+        self.assertIn("None: saknar id", bp.fel(p))
+
 
 if __name__ == "__main__":
     unittest.main()

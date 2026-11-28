@@ -29,6 +29,7 @@ def fel(plan: dict) -> list[str]:
     if len(ids) != len(set(ids)):
         ut.append("dubbla id")
     kanda = set(ids)
+    status_per_id = {u.get("id"): u.get("status") for u in uppg if u.get("id") is not None}
     for u in uppg:
         i = u.get("id")
         for f in ("id", "part", "reserv", "uppgift", "beror_pa", "klart_nar", "status"):
@@ -43,13 +44,12 @@ def fel(plan: dict) -> list[str]:
         for b in u.get("beror_pa", []):
             if b not in kanda:
                 ut.append(f"{i}: beror på okänd uppgift {b}")
-        if u.get("status") in ("pågår", "klar") and any(
-            next(x for x in uppg if x["id"] == b)["status"] not in ("klar", "struken")
-            for b in u.get("beror_pa", []) if b in kanda
-        ) and u.get("status") == "klar":
+        if u.get("status") == "klar" and any(
+            status_per_id.get(b) not in ("klar", "struken") for b in u.get("beror_pa", []) if b in status_per_id
+        ):
             ut.append(f"{i}: klar fast ett beroende inte är klart")
     # Inga cykler.
-    beror = {u["id"]: set(u.get("beror_pa", [])) for u in uppg if "id" in u}
+    beror = {u["id"]: set(u.get("beror_pa", [])) for u in uppg if u.get("id") is not None}
     besokt: dict[str, int] = {}
 
     def dfs(n: str) -> bool:
