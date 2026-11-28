@@ -67,11 +67,11 @@ declare v text;
 begin
   v := pg_get_functiondef('public.zeus_stopp_svep_339()'::regprocedure);
   if position('zeus_stopp_omplanera_svep_367' in v) = 0
-     or position('RETURN n;' in v) = 0 then
+     or length(v) - length(replace(v, 'return n;', '')) <> length('return n;') then
     raise exception '371: zeus_stopp_svep_339 har inte produktionens form efter 367';
   end if;
   if position('zeus_granskas_aterhamta_371' in v) = 0 then
-    v := replace(v, 'RETURN n;', E'n := n + zeus_granskas_aterhamta_371();\n  RETURN n;');
+    v := replace(v, 'return n;', E'n := n + zeus_granskas_aterhamta_371();\n  return n;');
     execute v;
   end if;
 end
@@ -84,16 +84,15 @@ declare v text;
 begin
   v := pg_get_functiondef('public.zeus_granskas_aterhamta_371()'::regprocedure);
   test := 'bara granskas äldre än 60 minuter utan aktiv körning';
-  ok := position("o.status = 'granskas'" in v) > 0 and position('60 minutes' in v) > 0
-        and position("k.status = ANY (ARRAY['begard'" in v) > 0;
+  ok := position($needle$o.status = 'granskas'$needle$ in v) > 0 and position('60 minutes' in v) > 0
+        and position($needle$k.status in ('begard','startad')$needle$ in v) > 0;
   detalj := null; return next;
   test := 'återställning eller stopp med ansvarigt ärende';
-  ok := position("status = 'planerad'" in v) > 0 and position("status = 'stoppad'" in v) > 0
-        and position("'ansvarig', 'codex'" in v) > 0;
+  ok := position($needle$status = 'planerad'$needle$ in v) > 0 and position($needle$status = 'stoppad'$needle$ in v) > 0
+        and position($needle$'ansvarig', 'codex'$needle$ in v) > 0;
   detalj := null; return next;
   test := 'befintligt svep anropar återhämtningen';
   ok := position('zeus_granskas_aterhamta_371' in pg_get_functiondef('public.zeus_stopp_svep_339()'::regprocedure)) > 0;
   detalj := null; return next;
 end $$;
 revoke all on function public.zeus_selftest_granskas_aterhamtning_371() from public, anon, authenticated, service_role;
-
