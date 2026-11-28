@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1 368:2"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1 373:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -369,7 +369,7 @@ m364=""
 m365=""
 m366=""
 m367=""
-m368=""
+m373=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -510,10 +510,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 343:s, 355:s och 308:s självtest; den prövas sist, på en egen driftlik bas i driftens ordning
   # (tests/db/stoppad_omplanering_367.sh).
   if [ "$(basename "$f")" = "367_stoppad_omplanering.sql" ]; then m367="$f"; continue; fi
-  # 368 (granskarprov i återprovskedjan) ersätter 273:s zeus_modellanslutning_slutfor och zeus_modellanslutning_kandidat,
-  # som 365:s prov kräver i 273:s form; den prövas sist, på en egen driftlik bas i driftens ordning
-  # (tests/db/granskarprov_368.sh).
-  if [ "$(basename "$f")" = "368_granskarprov.sql" ]; then m368="$f"; continue; fi
+  # 373 (granskarprov i återprovskedjan; ersätter den strukna 368) ersätter 273:s zeus_modellanslutning_slutfor och
+  # zeus_modellanslutning_kandidat, som 365:s prov kräver i 273:s form; den prövas sist, på en egen driftlik bas i driftens
+  # ordning (tests/db/granskarprov_373.sh).
+  if [ "$(basename "$f")" = "373_granskarprov.sql" ]; then m373="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2571,12 +2571,13 @@ elif ! sh "$DIR/avsikt_tolka_366.sh" "$DB"; then echo "prov 366 misslyckades" >&
 # ja), mutationer, nattpasset före och efter, återställningen och 367 igen (tests/db/stoppad_omplanering_367.sh).
 if hoppa 367; then :; elif [ -z "$m367" ]; then echo "367 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/stoppad_omplanering_367.sh" "$DB"; then echo "prov 367 misslyckades" >&2; fail=1; fi
-# 368: granskarprov i återprovskedjan (ägaren har sagt ja till ett kontrollprov). På en egen driftlik bas i driftens ordning:
-# 273:s källor före 368, stopp vid okänd källa, torrkörningens mönster, 368 två gånger med självtestet 9/9, ägarens väg
-# (beställningen i ägarens session), mutationer, nattpasset före och efter, återställningen och 368 igen
-# (tests/db/granskarprov_368.sh).
-if hoppa 368; then :; elif [ -z "$m368" ]; then echo "368 saknas i kedjan" >&2; fail=1
-elif ! sh "$DIR/granskarprov_368.sh" "$DB"; then echo "prov 368 misslyckades" >&2; fail=1; fi
+# 373: granskarprov i återprovskedjan (ägaren har sagt ja till ett kontrollprov; ersätter den strukna 368). På en egen
+# driftlik bas i driftens ordning: 273:s källor före 373, stopp vid okänd källa, driftens form (en anslutning med prov för
+# klassa-modellen hos granskarens leverantör), torrkörningens mönster, 373 två gånger med självtestet 9/9, ägarens väg
+# (beställningen i ägarens session), mutationer, nattpasset före och efter, återställningen och 373 igen
+# (tests/db/granskarprov_373.sh).
+if hoppa 373; then :; elif [ -z "$m373" ]; then echo "373 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/granskarprov_373.sh" "$DB"; then echo "prov 373 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do
   case " $slutsedda " in *" ${slut_p%%:*} "*) ;; *) echo "slutprov ${slut_p%%:*} står i SLUTPROV men har inget block i selftest.sh" >&2; fail=1 ;; esac
