@@ -1,12 +1,12 @@
 # cursor-projektmall-ci-preview-20261127
 
-- Mål: Mallens CI/`npm test` gröna (Elpriskollen som prov); dokumentera obligatoriska mergekontroller; Vercel Preview får visas men aldrig blockera (#1134 Cursor-skiva).
+- Mål: Mallens CI/`npm test` gröna i fristående zeus-projekt-cell (Elpriskollen); mergekrav dokumenterade; Vercel Preview aldrig block (#1134).
 - Ägare / reserv: cursor / claude
 - PR: #1136
-- Gren och sha: `cursor/projektmall-ci-preview-709f` @ (ny tip efter rematch main 935ed200 / #1138)
+- Gren: `cursor/projektmall-ci-preview-709f` @ (push tip)
 - Gjort:
-  - Projektmall mergekrav + proven (Elpriskollen-slug)
-  - Rematch: `origin/main` 935ed200 inmergad (#1138); konflikter AGARBESLUT + RESERVATIONER + v3 lösta; v3 ombyggd
-- Nästa steg: Exact GODKÄNN på tip + grön CI; återställ klar-for-merge; Claude mergar. Cursor mergar inte.
-- Hinder: Inga. #1128 orörd. Tip-freeze på 76db446d void.
-- Senast uppdaterad: 2026-11-28 09:20 CET av cursor
+  - Rematch main 935ed200 (#1138)
+  - Claude-block: flyttat Zeus-provision-prov till `tests/test_projektmall.py`; malltester utan cloud.provision; slug-test tål provisionerad kopia; README: grön CI räcker, granskning är råd
+- Nästa steg: Exact GODKÄNN + grön CI; återställ klar-for-merge; Claude mergar. Cursor mergar inte.
+- Hinder: Inga.
+- Senast uppdaterad: 2026-11-28 09:30 CET av cursor

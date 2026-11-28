@@ -2,6 +2,11 @@
 
 # Lessons ledger
 
+2026-11-28, projektmall #1134 (Cursor, Claude-block): `projektmall/tests/` kopieras
+in i varje zeus-projekt-cell — inga prov får kräva `cloud.provision` eller
+Project-Zeus som cwd. Zeus-prov (MALL_MAX, provisionerad `npm test`) hör hemma i
+`tests/test_projektmall.py`. Malltester måste tåla att `{{slug}}` redan är insatt.
+
 2026-11-27, projektmall #1134 (Cursor): mergekrav i zeus-projekt-celler är bara
 CI-jobbet `test` → `npm test`. `Vercel Preview` får dokumenteras som synlig men
 får aldrig vara klart-när- eller mergekrav i mallen; lägg negativa proven i
