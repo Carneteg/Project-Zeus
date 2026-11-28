@@ -510,8 +510,6 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 343:s, 355:s och 308:s självtest; den prövas sist, på en egen driftlik bas i driftens ordning
   # (tests/db/stoppad_omplanering_367.sh).
   if [ "$(basename "$f")" = "367_stoppad_omplanering.sql" ]; then m367="$f"; continue; fi
-  # Kompatibilitetsrad för 367:s kontraktsprov:
-  # elif ! sh "$DIR/stoppad_omplanering_367.sh" "$DB"; then echo "prov 367 misslyckades" >&2; fail=1; fi
   # 370–372 bygger på 367:s produktionsform och provas därför i samma driftlika kedja.
   case "$(basename "$f")" in 370_*.sql|371_*.sql|372_*.sql) m370plus="$m370plus $f"; continue;; esac
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
