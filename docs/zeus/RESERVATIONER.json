@@ -2206,9 +2206,9 @@
       "klart": "node sites-admin/test-v3-installningar.cjs visar Zeus egen drift med värde i kortet Pengar; fristående Cursor-underagent GODKÄNN på exakt head; grön CI. Claude mergar enligt BK-A. Cursor mergar inte.",
       "beroenden": "Inga. K5 är pågår i #1148 och väntar på Claudes merge.",
       "kraver_tobias": "Nej. Ingen fil på C-listan och ingen migration.",
-      "lage": "Byggd på cursor/k7-pengar-sok-bdfe @ 950201f5. Prov test-v3-installningar grönt. Väntar på fristående GODKÄNN och PR. Cursor mergar inte.",
+      "lage": "PR #1156. Kod d6caff48. Prov test-v3-installningar grönt. Cursor mergar inte. Claude mergar enligt BK-A efter GODKÄNN på exakt head och grön CI.",
       "gren": "cursor/k7-pengar-sok-bdfe",
-      "pr": null
+      "pr": 1156
     }
   ]
 }

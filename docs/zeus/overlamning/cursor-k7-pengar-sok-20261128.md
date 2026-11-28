@@ -2,8 +2,8 @@
 
 - Mål: K7 (#1149). Kortet Pengar visar gemensamt månadstak, Zeus egen drift och modelltrafik med värde, förbrukat och Ändra. Sökningen visar värde och Ändra direkt. Effekten läses i Kommandobryggan, ingen ny databasrad.
 - Ägare / reserv: cursor / claude
-- Gren och sha: cursor/k7-pengar-sok-bdfe @ 950201f50b2ae2c68149558cbe8170ea0d3ce00c, PR ingen ännu
+- Gren och sha: cursor/k7-pengar-sok-bdfe, PR #1156. Kod och prov: d6caff4853b63f9cab1ad4eabc262e2a28cf1afa. GODKÄNN där från composer-2.5. Docs-raden med PR-numret ligger ovanpå och ska ha egen GODKÄNN på tip.
 - Gjort: Kortet och söklistan är byggda. `node sites-admin/test-v3-installningar.cjs` grönt. `python3 -m unittest tests.test_contracts tests.test_reservationer tests.test_byggplan` grönt.
-- Nästa steg: Fristående granskning på exakt head, sedan Claude mergar enligt BK-A när CI är grön. Cursor mergar inte.
+- Nästa steg: Claude mergar enligt BK-A när CI är grön och GODKÄNN gäller exakt tip. Cursor mergar inte.
 - Hinder: inga
 - Senast uppdaterad: 2026-11-28 17:10 CET av cursor
