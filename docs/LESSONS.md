@@ -7,6 +7,8 @@ funktionsbeställning (`zeus_agarbeslut_skapa*` är service_role). Bygg klient +
 kontrakt (`zeus_funktion_bestall`, `zeus_funktion_bestallning`); skapa inte
 migration — dokumentera fälten i överlämningen så Claude landar datalagret.
 Text i vad/varför visas med `esc`, aldrig omskriven; saknat värde = "Inget just nu".
+Formulärutkast i JS-state (`fbUtkast`) så omritning av Beslutskön inte raderar
+inmatning; dölj öppna-knappen när formuläret syns; disable fält under sparning.
 
 2026-11-28, projektmall #1134 (Cursor, Claude-block): `projektmall/tests/` kopieras
 in i varje zeus-projekt-cell — inga prov får kräva `cloud.provision` eller

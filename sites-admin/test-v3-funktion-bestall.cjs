@@ -7,7 +7,7 @@ const html=fs.readFileSync(path.join(__dirname,'v3/index.html'),'utf8');
 assert(html.includes('Beställ funktion'),'byggd sida har knappen');
 assert(html.includes('zeus_funktion_bestall'),'byggd sida har RPC-namnet');
 assert(html.includes('zeus_funktion_bestallning'),'byggd sida har tabellnamnet');
-for(const n of ['fbSektionHtml','fbSkicka','fbKort','fbArgsFranForm','Inget just nu','p_vad','p_varfor','p_prioritet','data-fb-oppna','data-inst']){
+for(const n of ['fbSektionHtml','fbSkicka','fbKort','fbArgsFranForm','Inget just nu','p_vad','p_varfor','p_prioritet','data-fb-oppna','data-inst','fbUtkast','fbSenasteHtml']){
  assert(src.includes(n),'64 saknar '+n);
 }
 assert.match(src,/sb\.rpc\(\s*'zeus_funktion_bestall'/);
@@ -89,7 +89,9 @@ vm.runInContext(
  +kod
  +'\nthis.fbSektionHtml=fbSektionHtml;this.fbKort=fbKort;this.fbArgsFranForm=fbArgsFranForm;'
  +'this.fbSkicka=fbSkicka;this.fbText=fbText;this.fbLageHtml=fbLageHtml;this.FB_TOM=FB_TOM;'
- +'this.fbRader=()=>fbRader;this.fbSetRader=r=>{fbRader=r;fbFel=null;};this.ritaBeslut=ritaBeslut;',
+ +'this.fbRader=()=>fbRader;this.fbSetRader=r=>{fbRader=r;fbFel=null;};this.ritaBeslut=ritaBeslut;'
+ +'this.fbSetForm=(o,u)=>{fbFormOppet=!!o;fbUpptagen=!!u;};this.fbSetUtkast=u=>{fbUtkast=u;};'
+ +'this.fbGetUtkast=()=>({...fbUtkast});this.fbFormOppet=()=>fbFormOppet;',
  ctx
 );
 
@@ -128,12 +130,26 @@ assert(schemaCheck(svarSchema,{
  byggplan_uppgift:null,pr_url:null,skapad_at:'2026-11-28T14:00:00Z',uppdaterad_at:null
 }),'rad mot kontrakt');
 
-// Sektion har knapp och sök (för #1149)
+// Sektion har knapp och sök (för #1149); knappen döljs när formuläret är öppet
+ctx.fbSetForm(false,false);
 const sektion=ctx.fbSektionHtml();
 assert.match(sektion,/data-fb-oppna/);
 assert.match(sektion,/>Beställ funktion</);
 assert.match(sektion,/data-fb-sok/);
 assert.match(sektion,/Sök beställningar/);
+ctx.fbSetForm(true,false);
+ctx.fbSetUtkast({vad:'Utkast vad',varfor:'Utkast varför',prioritet:'hog'});
+const oppen=ctx.fbSektionHtml();
+assert.doesNotMatch(oppen,/data-fb-oppna/);
+assert.match(oppen,/value="Utkast vad"/);
+assert.match(oppen,/>Utkast varför</);
+assert.match(oppen,/value="hog"[^>]* selected|selected[^>]*value="hog"/);
+ctx.fbSetForm(true,true);
+const sparar=ctx.fbSektionHtml();
+assert.match(sparar,/id="fbVad"[^>]* disabled/);
+assert.match(sparar,/id="fbVarfor"[^>]* disabled|required disabled/);
+assert.match(sparar,/id="fbPrio"[^>]* disabled/);
+ctx.fbSetForm(false,false);ctx.fbSetUtkast({vad:'',varfor:'',prioritet:'normal'});
 
 (async()=>{
  // Skicka anropar rätt RPC en gång

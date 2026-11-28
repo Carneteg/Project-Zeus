@@ -2174,7 +2174,7 @@
       "klart": "Klientprov gröna; Exact GODKÄNN på tip; Claude kan bygga migrationen mot kontrakten; Cursor mergar inte.",
       "beroenden": "Inga för klienten. Effekt i databasen kräver Claudes migration + drift.",
       "kraver_tobias": "Nej för klient-PR (BK-A sites-admin). Claude migration: drift-ja om klassaren kräver. C-lista: kontrakt.yml mergas av Tobias om den räknas in.",
-      "lage": "PR #1154. Exact binder till PR-head. Claude mergar efter grön CI. Cursor mergar inte. Migration: Claude.",
+      "lage": "PR #1154. CI grön på c108eff1; UX-rättning efter Gemini. Exact binder till PR-head. Claude mergar. Cursor mergar inte.",
       "gren": "cursor/k9-bestall-funktion-366e",
       "pr": 1154
     }
