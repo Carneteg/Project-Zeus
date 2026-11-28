@@ -2,7 +2,7 @@
 
 - Mål: #1141 punkt 2 — Kommandobryggan visar projektläge. Punkt 1 = PR #1136 (på main). Rematch + RESERVATIONER-fix.
 - Ägare / reserv: cursor / claude
-- Gren: `cursor/projektlage-kommandobryggan-b451` (tip fylls i efter commit)
+- Gren: `cursor/projektlage-kommandobryggan-b451` @ `c2ff37987fed1545162505d5f0e62410e0d672cd`
 - PR: #1144
 - Gjort:
   - Etikett "Senaste händelse"; agerar igen = lage+sedan/Okänt; preliminär en gång med mänsklig repo_orsak; plan per projekt
