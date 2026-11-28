@@ -2078,6 +2078,23 @@
       "lage": "Byggd lokalt på grenen; inte pushad, ingen PR.",
       "gren": "claude/granskarprov-368",
       "pr": null
+    },
+    {
+      "id": "cursor-projektmall-ci-preview-20261127",
+      "vad": "#1134 Cursor-skiva: mallens CI och npm test gröna (Elpriskollen som prov); dokumentera obligatoriska mergekontroller; ingen kontroll eller kriterium i mallen får kräva Vercel Preview.",
+      "kedjesteg": "K4 (projektmallen; Elpriskollen till publicerad sida)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent (Exact)",
+      "reserv": "claude",
+      "arende": 1134,
+      "status": "pågår",
+      "skrivomrade": "projektmall/**, tests/test_projektmall.py (ny), docs/zeus/RESERVATIONER.json (egen rad), docs/zeus/overlamning/cursor-projektmall-ci-preview-20261127.md, docs/zeus/AGARBESLUT.md (Tobias ja om förhandsvisning), docs/LESSONS.md, sites-admin/v3/index.html (build)",
+      "klart": "npm test i projektmall/ grönt utan cloud.provision; tests.test_projektmall grönt (inkl. provisionerad Elpriskollen-katalog); Exact GODKÄNN på tip; Claude mergar.",
+      "beroenden": "Ägarbeslut 27/11: förhandsvisning är aldrig krav; 1128 efter Elpriskollen. Inte #1128.",
+      "kraver_tobias": "Nej för merge (BK-A projektmall). Cursor mergar inte.",
+      "gren": "cursor/projektmall-ci-preview-709f",
+      "pr": 1136,
+      "lage": "PR #1136. Claude-block (cloud.provision i malltester + README granskning). Rättat: Zeus-prov till tests/test_projektmall.py; malltester fristående; README CI-råd. Rematch main 935ed200. Väntar Exact + grön CI; Claude mergar. Cursor mergar inte."
     }
   ]
 }
