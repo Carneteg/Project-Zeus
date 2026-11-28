@@ -2,12 +2,13 @@
 
 - Mål: #1141 punkt 2 — Kommandobryggan visar projektläge. Punkt 1 = PR #1136 (på main).
 - Ägare / reserv: cursor / claude
-- Gren: `cursor/projektlage-kommandobryggan-b451` (tip: se PR-head)
+- Gren: `cursor/projektlage-kommandobryggan-b451` @ `ab80889dc6ed2d21e27496594a2446a98465ff62` (Exact GODKÄNN; docs tip-freeze efter detta)
 - PR: #1144
 - Gjort:
   - Överclaim-rättningar kvar (Senaste händelse; agerar igen = lage+sedan/Okänt; preliminär en gång; plan per projekt)
-  - Rematch origin/main (#1148/#1147/#1151/#1128/#1150); konflikter i LESSONS.md och v3/index.html lösta; build.mjs
-  - Tip-sha synkad: RESERVATIONER och överlämning säger båda "se PR-head" (Claude GODKÄNN EFTER RÄTTNING punkt 2)
-- Nästa steg: Exact GODKÄNN på tip, push; Claude omgranskar och mergar (BK-A; Cursor mergar inte)
+  - Rematch origin/main; konflikter lösta; build.mjs
+  - Tip-sha synkad: RESERVATIONER och överlämning säger båda "se PR-head" / Exact tip ab80889d
+  - Exact GODKÄNN på ab80889d (fristående Cursor-underagent)
+- Nästa steg: push; Claude omgranskar tip och mergar (BK-A; Cursor mergar inte)
 - Hinder: ingen kodblocker
-- Senast uppdaterad: 2026-11-28 ~16:47 CET av cursor
+- Senast uppdaterad: 2026-11-28 ~16:50 CET av cursor
