@@ -59,6 +59,6 @@ Granskning, CI, C-listan och drift följer `AGENTS.md`, `AUTONOMI.md` och `DRIFT
 | K4 | Projektledarens beslut i Kommandobryggan | C7, K3 | – |
 | K5 | PR-mallen med hinder, möjliggör och bevisande körning | – | merge (C-listan) |
 
-## Fryst till avstämningen
+## Andra produkter
 
-Polymorphic, Mingle, 369 (#1133), #1128 och affiliate för Elpriskollen ligger utanför planen.
+Tobias 2026-11-28: de andra produkterna fryses inte. Polymorphic, Mingle, 369 (#1133) och #1128 utvecklas vid sidan av planen, men de får inte ta en uppgift i planen ur sin ordning. Affiliate för Elpriskollen väntar enligt Tobias tidigare beslut.
