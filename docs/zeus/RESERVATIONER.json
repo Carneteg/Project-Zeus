@@ -2160,6 +2160,23 @@
       "lage": "Gren skapad från main 6ffc68f4.",
       "gren": "claude/sjalvbygge-test-fjarr",
       "pr": null
+    },
+    {
+      "id": "cursor-k9-bestall-funktion-20261128",
+      "vad": "K9 (#1153): knappen Beställ funktion i Kommandobryggan (Beslut). Formulär vad/varför/prioritet sparar via zeus_funktion_bestall; listan visar läge inkommen→byggplan→pågår→levererad. Ingen migration — kontrakt + klient; Claude bygger datalagret.",
+      "kedjesteg": "K9 (Kommandobryggan; undantag styrning / ägarbeställning)",
+      "byggare": "cursor",
+      "granskare": "egen underagent (samma leverantör)",
+      "reserv": "claude",
+      "arende": 1153,
+      "status": "pågår",
+      "skrivomrade": "sites-admin/v3/src/js/64-funktion-bestall.js (ny), sites-admin/test-v3-funktion-bestall.cjs (ny), contracts/rpc/zeus_funktion_bestall.args.schema.json (ny), contracts/rpc/zeus_funktion_bestall.response.schema.json (ny), contracts/views/zeus_funktion_bestallning.row.schema.json (ny), sites-admin/v3/PARITET.json (ny rad), .github/workflows/kontrakt.yml (en testrad), sites-admin/v3/index.html (build), docs/zeus/overlamning/cursor-k9-bestall-funktion-20261128.md (ny), tests/test_contracts.py (CHECKSUMS för nya kontrakt), docs/LESSONS.md, docs/zeus/RESERVATIONER.json (egen rad)",
+      "klart": "Klientprov gröna; Exact GODKÄNN på tip; Claude kan bygga migrationen mot kontrakten; Cursor mergar inte.",
+      "beroenden": "Inga för klienten. Effekt i databasen kräver Claudes migration + drift.",
+      "kraver_tobias": "Nej för klient-PR (BK-A sites-admin). Claude migration: drift-ja om klassaren kräver. C-lista: kontrakt.yml mergas av Tobias om den räknas in.",
+      "lage": "Byggs nu på cursor/k9-bestall-funktion-366e. Väntar inte på #1148/#1144.",
+      "gren": "cursor/k9-bestall-funktion-366e",
+      "pr": null
     }
   ]
 }

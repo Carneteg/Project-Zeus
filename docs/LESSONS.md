@@ -2,6 +2,12 @@
 
 # Lessons ledger
 
+2026-11-28, K9 Beställ funktion (#1153, Cursor): ingen ägar-RPC finns för
+funktionsbeställning (`zeus_agarbeslut_skapa*` är service_role). Bygg klient +
+kontrakt (`zeus_funktion_bestall`, `zeus_funktion_bestallning`); skapa inte
+migration — dokumentera fälten i överlämningen så Claude landar datalagret.
+Text i vad/varför visas med `esc`, aldrig omskriven; saknat värde = "Inget just nu".
+
 2026-11-28, projektmall #1134 (Cursor, Claude-block): `projektmall/tests/` kopieras
 in i varje zeus-projekt-cell — inga prov får kräva `cloud.provision` eller
 Project-Zeus som cwd. Zeus-prov (MALL_MAX, provisionerad `npm test`) hör hemma i

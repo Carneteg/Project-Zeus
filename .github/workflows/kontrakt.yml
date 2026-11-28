@@ -118,6 +118,7 @@ jobs:
           node sites-admin/test-v3-audit-cache.cjs
           node sites-admin/test-v3-projektsidor.cjs
           node sites-admin/test-v3-ide-oppna-lank.cjs
+          node sites-admin/test-v3-funktion-bestall.cjs
           node sites-admin/test-mandat-research.cjs
           node sites-admin/test-leveranssteg.cjs
           node sites-admin/test-idekostnad.cjs

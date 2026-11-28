@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_funktion_bestallning.row.v1.json",
+  "title": "Tabell/vy zeus_funktion_bestallning: ägarens Zeus-funktionsbeställningar (K9 / #1153)",
+  "description": "Bara ägaren (RLS + is_admin). Texten i vad och varfor visas ordagrant i klienten. Null-fält visas som Inget just nu. Finns inte i drift förrän Claudes migration är installerad.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "vad",
+    "varfor",
+    "prioritet",
+    "lage",
+    "skapad_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "vad": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "varfor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "prioritet": {
+      "enum": [
+        "hog",
+        "normal",
+        "lag"
+      ]
+    },
+    "lage": {
+      "enum": [
+        "inkommen",
+        "byggplan",
+        "pagar",
+        "levererad"
+      ]
+    },
+    "byggplan_uppgift": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 64
+    },
+    "pr_url": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 500
+    },
+    "skapad_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "uppdaterad_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    }
+  }
+}
