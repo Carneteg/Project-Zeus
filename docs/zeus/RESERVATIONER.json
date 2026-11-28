@@ -2053,6 +2053,23 @@
       "lage": "Byggd lokalt på grenen från main 8a098286. Inte pushad och ingen PR.",
       "gren": "claude/projekt-granskning-ci",
       "pr": null
+    },
+    {
+      "id": "cursor-projektlage-kommandobryggan-20261128",
+      "vad": "#1141: projektläget i Kommandobryggan (nästa åtgärd, ansvarig, hinder, när Zeus agerar igen, plats för projektledarens beslut). Punkt 1 (mallens fristående prov) är redan i PR #1136.",
+      "kedjesteg": "K4 / R6 (projekt synliga; läge per projekt)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "reserv": "claude",
+      "arende": 1141,
+      "status": "pågår",
+      "skrivomrade": "sites-admin/v3/src/js/63-projektsidor.js, sites-admin/v3/src/css/09-projekt-rail.css, sites-admin/v3/index.html (build), sites-admin/test-v3-projektsidor.cjs, docs/zeus/RESERVATIONER.json (egen rad), docs/zeus/overlamning/cursor-projektlage-kommandobryggan-20261128.md, docs/LESSONS.md",
+      "klart": "Projektsida och Alla projekt visar projektläge; preliminär plan vid repo_orsak; Exact GODKÄNN på tip; Claude mergar (sites-admin C-lista).",
+      "beroenden": "Punkt 1 (#1136) klar separat. Ingen cloud/supabase. zeus_nasta_plan_hinder saknar klient-grant; hinder speglas via lage/puls/förlopp/repo_orsak.",
+      "kraver_tobias": "Ja för merge: sites-admin/ står på C-listan (eller Tobias «NNN du mergar» till Claude).",
+      "gren": "cursor/projektlage-kommandobryggan-b451",
+      "pr": null,
+      "lage": "Byggs: projektlägeskort i 63-projektsidor (#1141 punkt 2). Punkt 1 = #1136."
     }
   ]
 }

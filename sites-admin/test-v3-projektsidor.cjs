@@ -48,7 +48,10 @@ function data() {
       { tid: min(4), niva: 'zeus', project_id: null, typ: 'installning', rubrik: 'Zeus-global händelse', detalj: null, kostnad_sek: null, aktor: 'zeus', kalla_id: U(51) },
       { tid: min(3), niva: 'projekt', project_id: P2, typ: 'byggorder', rubrik: 'Polymorphic bygg', detalj: null, kostnad_sek: null, aktor: 'zeus', kalla_id: U(52) },
     ],
-    zeus_byggplaner: [],
+    zeus_byggplaner: [
+      { id: U(70), project_id: P1, version: 3, status: 'godkand', repo_orsak: 'repo_ej_last', created_at: min(100) },
+      { id: U(71), project_id: P2, version: 1, status: 'godkand', repo_orsak: null, created_at: min(90) },
+    ],
     zeus_pagar_nu: [],
     zeus_arbetslage: [],
     zeus_arende: [],
@@ -92,6 +95,17 @@ const sb = {
   rpc: async (namn) => {
     if (namn === 'is_admin') return { data: true, error: null };
     if (namn === 'zeus_projektens_lage') return fel.lage ? { data: null, error: { message: 'nej' } } : { data: D.lage, error: null };
+    if (namn === 'zeus_projekt_puls') {
+      if (fel.puls) return { data: null, error: { message: 'nej' } };
+      // Minimal pulsrad per projekt (kontraktets required-fält).
+      const rader = (D.lage || []).map((r) => ({
+        project_id: r.project_id, projekt: r.projekt, lage: r.lage === 'zeus_arbetar' ? 'arbetar' : (r.lage === 'vantar_dig' ? 'vantar' : (r.lage === 'pausad' ? 'pausad' : (r.lage === 'klar' ? 'klar' : 'star_still'))),
+        rubrik: r.nasta_steg || 'Puls', del_nr: null, titel: null, delar: 0, klara: 0, sedan: r.sedan,
+        kostnad_sek: null, vantande_beslut: r.antal_vantar || 0, orsak: r.lage === 'blockerad' ? (r.varfor || 'hinder') : null,
+        senaste: [],
+      }));
+      return { data: rader, error: null };
+    }
     return { data: null, error: null };
   },
   functions: { invoke: async () => ({ data: null, error: null }) },
@@ -112,7 +126,7 @@ const ctx = {
   createClient: () => sb,
 };
 vm.createContext(ctx);
-vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=prRailHtml;this.prRailRita=prRailRita;this.prRailOppna=prRailOppna;this.prFarg=prFarg;this.prKedjaLage=prKedjaLage;this.prHuvudHtml=prHuvudHtml;this.BYGGDA=BYGGDA;this.tolkaHash=tolkaHash;this.visaRutt=visaRutt;this.ritaMeny=ritaMeny;this.vantarLas=vantarLas;this.beslutKort=beslutKort;this.RUTT=RUTT;Object.defineProperty(this,"aktuellRutt",{get(){return aktuellRutt},set(v){aktuellRutt=v}});Object.defineProperty(this,"valtProjekt",{get(){return valtProjekt},set(v){valtProjekt=v}});Object.defineProperty(this,"prRailOpp",{get(){return prRailOpp},set(v){prRailOpp=!!v}});', ctx);
+vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=prRailHtml;this.prRailRita=prRailRita;this.prRailOppna=prRailOppna;this.prFarg=prFarg;this.prKedjaLage=prKedjaLage;this.prHuvudHtml=prHuvudHtml;this.prLageKort=prLageKort;this.prLageKortKort=prLageKortKort;this.prPlanPreliminar=prPlanPreliminar;this.prHinderText=prHinderText;this.prAgerarIgenText=prAgerarIgenText;this.PR_LEDARBESLUT_PLATS=PR_LEDARBESLUT_PLATS;this.BYGGDA=BYGGDA;this.tolkaHash=tolkaHash;this.visaRutt=visaRutt;this.ritaMeny=ritaMeny;this.vantarLas=vantarLas;this.beslutKort=beslutKort;this.RUTT=RUTT;Object.defineProperty(this,"aktuellRutt",{get(){return aktuellRutt},set(v){aktuellRutt=v}});Object.defineProperty(this,"valtProjekt",{get(){return valtProjekt},set(v){valtProjekt=v}});Object.defineProperty(this,"prRailOpp",{get(){return prRailOpp},set(v){prRailOpp=!!v}});', ctx);
 
 (async () => {
   el('app').hidden = false;
@@ -152,11 +166,26 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   ctx.prRailRita(m, null);
   assert(el('projektRail').innerHTML.includes('Zeus själv'), 'rail ritas i DOM');
 
+  // ---- projektläge (#1141): enhetliga fält + preliminär plan ----
+  assert(typeof ctx.prLageKort === 'function', 'prLageKort finns');
+  assert(ctx.prPlanPreliminar({ version: 3, repo_orsak: 'repo_ej_last' }), 'repo_orsak → preliminär');
+  assert(!ctx.prPlanPreliminar({ version: 1, repo_orsak: null }), 'null repo_orsak → inte preliminär');
+  const lrP1 = D.lage.find((r) => r.project_id === P1);
+  const lageHtml = ctx.prLageKort(lrP1, null, D.zeus_byggplaner[0], null, [], null);
+  assert(lageHtml.includes('Projektläge') && lageHtml.includes('Nästa åtgärd') && lageHtml.includes('Ansvarig'), 'läge-rubriker');
+  assert(lageHtml.includes('Hinder') && lageHtml.includes('När Zeus agerar igen'), 'hinder och agerar igen');
+  assert(lageHtml.includes('Projektledarens senaste beslut') && lageHtml.includes(ctx.PR_LEDARBESLUT_PLATS), 'plats för projektledare');
+  assert(lageHtml.includes('preliminär') && lageHtml.includes('repo_ej_last'), 'preliminär plan visas');
+  assert(/Efter ditt beslut/.test(ctx.prAgerarIgenText(lrP1, null)), 'vantar_dig → efter ditt beslut');
+
   // ---- projektsida ----
   ctx.aktuellRutt = ctx.RUTT.projektsida;
   await ctx.BYGGDA.projektsida(P1);
   const sida = el('vy').innerHTML;
   assert(sida.includes('pr-sida') && sida.includes('pr-kedja'), 'projektsida med kedja');
+  assert(sida.includes('pr-lage') && sida.includes('Svara Proceed eller Adjust'), 'projektläge med nästa åtgärd');
+  assert(sida.includes('preliminär') || sida.includes('Preliminär'), 'preliminär plan på projektsida');
+  assert(sida.includes('Projektledarens senaste beslut'), 'projektledar-rad på sida');
   assert(sida.includes('Idé') && sida.includes('Baslinje') && sida.includes('Besök'), 'sex kedjesteg');
   assert(sida.includes('Baslinje Proceed'), 'P1-beslut syns');
   assert(!sida.includes('Godkänn idé'), 'P2-beslut saknas på P1 (M3)');
@@ -195,6 +224,8 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   assert(alla.includes('pr-alla-rutnat') && alla.includes('pr-alla-kort'), 'rutnät');
   assert(alla.includes('Mingle') && alla.includes('Polymorphic'), 'båda projekten');
   assert(alla.includes('pr-stegstapel'), 'stegstapel');
+  assert(alla.includes('pr-lage-kort') && alla.includes('Nästa:'), 'kompakt projektläge på Alla projekt');
+  assert(alla.includes('Preliminär plan') || alla.includes('preliminär'), 'preliminär markering på Alla projekt');
   assert(!alla.includes('Avvecklat'), 'avvecklade visas inte');
 
   // ---- Alla projekt: läsfel ska synas, inte tom lista (Gemini på #1105) ----

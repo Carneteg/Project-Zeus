@@ -2,6 +2,12 @@
 
 # Lessons ledger
 
+2026-11-28, Kommandobryggan #1141 (Cursor): projektläget läses ur
+`zeus_projektens_lage` + `zeus_projekt_puls` + `zeus_byggplaner.repo_orsak`.
+`zeus_nasta_plan_hinder` är revoked för authenticated (237) — lägg inte klientanrop
+utan grant-migration. Plan med `repo_orsak` visas som preliminär. Reservera plats för
+projektledarens beslut innan Claudes migration finns.
+
 2026-11-26, protokoll #1095 (Claude GODKÄNN EFTER RÄTTNING på c3608147): ett
 "hashbundet" ja utan SQL-fil är inte drift-ja. RLS-väntelistan får ingen
 `DRIFT_JA.json`-post förrän Tobias har sett filens sha256 och själv bekräftat
