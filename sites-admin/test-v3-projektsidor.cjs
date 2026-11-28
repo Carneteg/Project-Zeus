@@ -126,7 +126,7 @@ const ctx = {
   createClient: () => sb,
 };
 vm.createContext(ctx);
-vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=prRailHtml;this.prRailRita=prRailRita;this.prRailOppna=prRailOppna;this.prFarg=prFarg;this.prKedjaLage=prKedjaLage;this.prHuvudHtml=prHuvudHtml;this.prLageKort=prLageKort;this.prLageKortKort=prLageKortKort;this.prPlanPreliminar=prPlanPreliminar;this.prHinderText=prHinderText;this.prAgerarIgenText=prAgerarIgenText;this.PR_LEDARBESLUT_PLATS=PR_LEDARBESLUT_PLATS;this.BYGGDA=BYGGDA;this.tolkaHash=tolkaHash;this.visaRutt=visaRutt;this.ritaMeny=ritaMeny;this.vantarLas=vantarLas;this.beslutKort=beslutKort;this.RUTT=RUTT;Object.defineProperty(this,"aktuellRutt",{get(){return aktuellRutt},set(v){aktuellRutt=v}});Object.defineProperty(this,"valtProjekt",{get(){return valtProjekt},set(v){valtProjekt=v}});Object.defineProperty(this,"prRailOpp",{get(){return prRailOpp},set(v){prRailOpp=!!v}});', ctx);
+vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=prRailHtml;this.prRailRita=prRailRita;this.prRailOppna=prRailOppna;this.prFarg=prFarg;this.prKedjaLage=prKedjaLage;this.prHuvudHtml=prHuvudHtml;this.prLageKort=prLageKort;this.prLageKortKort=prLageKortKort;this.prPlanPreliminar=prPlanPreliminar;this.prPreliminarText=prPreliminarText;this.prSenasteHandelse=prSenasteHandelse;this.prHinderText=prHinderText;this.prAgerarIgenText=prAgerarIgenText;this.PR_LEDARBESLUT_PLATS=PR_LEDARBESLUT_PLATS;this.BYGGDA=BYGGDA;this.tolkaHash=tolkaHash;this.visaRutt=visaRutt;this.ritaMeny=ritaMeny;this.vantarLas=vantarLas;this.beslutKort=beslutKort;this.RUTT=RUTT;Object.defineProperty(this,"aktuellRutt",{get(){return aktuellRutt},set(v){aktuellRutt=v}});Object.defineProperty(this,"valtProjekt",{get(){return valtProjekt},set(v){valtProjekt=v}});Object.defineProperty(this,"prRailOpp",{get(){return prRailOpp},set(v){prRailOpp=!!v}});', ctx);
 
 (async () => {
   el('app').hidden = false;
@@ -166,17 +166,28 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   ctx.prRailRita(m, null);
   assert(el('projektRail').innerHTML.includes('Zeus själv'), 'rail ritas i DOM');
 
-  // ---- projektläge (#1141): enhetliga fält + preliminär plan ----
+  // ---- projektläge (#1141/#1144): etiketter matchar data; ingen överclaim ----
   assert(typeof ctx.prLageKort === 'function', 'prLageKort finns');
-  assert(ctx.prPlanPreliminar({ version: 3, repo_orsak: 'repo_ej_last' }), 'repo_orsak → preliminär');
-  assert(!ctx.prPlanPreliminar({ version: 1, repo_orsak: null }), 'null repo_orsak → inte preliminär');
+  assert(ctx.prPlanPreliminar({ version: 3, status: 'godkand', repo_orsak: 'repo_ej_last' }), 'aktiv + repo_orsak → preliminär');
+  assert(!ctx.prPlanPreliminar({ version: 1, status: 'godkand', repo_orsak: null }), 'null repo_orsak → inte preliminär');
+  assert(!ctx.prPlanPreliminar({ version: 9, status: 'avslagen', repo_orsak: 'repo_ej_last' }), 'avslagen plan → inte preliminär');
+  assert(!ctx.prPlanPreliminar({ version: 3, repo_orsak: 'repo_ej_last' }), 'utan status → inte preliminär');
   const lrP1 = D.lage.find((r) => r.project_id === P1);
-  const lageHtml = ctx.prLageKort(lrP1, null, D.zeus_byggplaner[0], null, [], null);
+  const lageHtml = ctx.prLageKort(lrP1, null, D.zeus_byggplaner[0], null, [{ tid: min(2), rubrik: 'Loggrad' }], null);
   assert(lageHtml.includes('Projektläge') && lageHtml.includes('Nästa åtgärd') && lageHtml.includes('Ansvarig'), 'läge-rubriker');
+  assert(lageHtml.includes('Senaste händelse') && lageHtml.includes('Loggrad'), 'Senaste händelse = loggrad, inte verifierat');
+  assert(!lageHtml.includes('Senaste verifierade resultat'), 'ingen överclaim-etikett');
   assert(lageHtml.includes('Hinder') && lageHtml.includes('När Zeus agerar igen'), 'hinder och agerar igen');
   assert(lageHtml.includes('Projektledarens senaste beslut') && lageHtml.includes(ctx.PR_LEDARBESLUT_PLATS), 'plats för projektledare');
-  assert(lageHtml.includes('preliminär') && lageHtml.includes('repo_ej_last'), 'preliminär plan visas');
-  assert(/Efter ditt beslut/.test(ctx.prAgerarIgenText(lrP1, null)), 'vantar_dig → efter ditt beslut');
+  assert(lageHtml.includes('preliminär') && lageHtml.includes('ingen läsning av repot registrerades'), 'preliminär med mänsklig orsak');
+  assert(!lageHtml.includes('repo_ej_last'), 'rå repo_orsak-kod visas inte');
+  assert((lageHtml.match(/preliminär/gi) || []).length === 1, 'preliminär bara en gång (inte i hinder)');
+  const agerar = ctx.prAgerarIgenText(lrP1, null);
+  assert(/Väntar på dig/.test(agerar) && /sedan /.test(agerar), 'agerar igen = lage + sedan ur datan');
+  assert(!/var 10:e minut|När plats finns|stillaståendet|målet är nått/.test(agerar), 'inga hårdkodade schematexter');
+  const agerarKlar = ctx.prAgerarIgenText({ ...lrP1, lage: 'klar', vem: 'ingen', vantar_pa_dig: [], antal_vantar: 0 }, null);
+  assert(/^Klar · sedan /.test(agerarKlar), 'klar visar lage+sedan, inte mål-påstående');
+  assert(!/målet är nått|Inget mer just nu/.test(agerarKlar), 'klar överclaimar inte');
 
   // ---- projektsida ----
   ctx.aktuellRutt = ctx.RUTT.projektsida;

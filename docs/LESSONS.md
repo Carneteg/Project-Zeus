@@ -2,6 +2,15 @@
 
 # Lessons ledger
 
+2026-11-28, Kommandobryggan #1144 (Claude GODKÄNN EFTER RÄTTNING): UI-etiketter får
+bara säga det datan bär. `puls.senaste[0]` / händelseloggen = "Senaste händelse",
+inte "verifierat resultat". "När Zeus agerar igen" visar bara `lage` + `sedan`
+(eller "Okänt") — inga hårdkodade intervall ("var 10:e minut") eller gissade scheman.
+Preliminär plan: bara status `forslag`/`godkand` med `repo_orsak`; mänsklig orsakstext,
+inte rå kod; visa en gång (inte både hinder och banner). Alla projekt: fråga plan per
+projekt, inte global `limit(200)`. sites-admin Vercel-bygge är BK-A (AUTONOMI.md),
+inte C-lista — Claude mergar efter GODKÄNN.
+
 2026-11-28, Kommandobryggan #1141 (Cursor): projektläget läses ur
 `zeus_projektens_lage` + `zeus_projekt_puls` + `zeus_byggplaner.repo_orsak`.
 `zeus_nasta_plan_hinder` är revoked för authenticated (237) — lägg inte klientanrop

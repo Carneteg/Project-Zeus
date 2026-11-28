@@ -2064,12 +2064,12 @@
       "arende": 1141,
       "status": "pågår",
       "skrivomrade": "sites-admin/v3/src/js/63-projektsidor.js, sites-admin/v3/src/css/09-projekt-rail.css, sites-admin/v3/index.html (build), sites-admin/test-v3-projektsidor.cjs, docs/zeus/RESERVATIONER.json (egen rad), docs/zeus/overlamning/cursor-projektlage-kommandobryggan-20261128.md, docs/LESSONS.md",
-      "klart": "Projektsida och Alla projekt visar projektläge; preliminär plan vid repo_orsak; Exact GODKÄNN på tip; Claude mergar (sites-admin C-lista).",
+      "klart": "Rättat överclaim efter Claude GODKÄNN EFTER RÄTTNING (#1144): Senaste händelse; agerar igen = lage+sedan; preliminär en gång med mänsklig orsak; plan per projekt. Claude omgranskar och mergar (sites-admin BK-A).",
       "beroenden": "Punkt 1 (#1136) klar separat. Ingen cloud/supabase. zeus_nasta_plan_hinder saknar klient-grant; hinder speglas via lage/puls/förlopp/repo_orsak.",
-      "kraver_tobias": "Ja för merge: sites-admin/ står på C-listan (eller Tobias «NNN du mergar» till Claude).",
+      "kraver_tobias": "Nej för merge av denna PR (sites-admin BK-A per AUTONOMI.md). Claude mergar efter GODKÄNN på exakt tip + grön CI.",
       "gren": "cursor/projektlage-kommandobryggan-b451",
       "pr": 1144,
-      "lage": "PR #1144. Exact GODKÄNN tip 9dd212a2. Punkt 1 = #1136. Väntar grön CI → klar-for-merge. Cursor mergar inte (C-lista)."
+      "lage": "PR #1144. Rättning pushad efter GODKÄNN EFTER RÄTTNING. Väntar fristående Cursor-GODKÄNN + Claude omgranskning. Cursor mergar inte."
     }
   ]
 }
