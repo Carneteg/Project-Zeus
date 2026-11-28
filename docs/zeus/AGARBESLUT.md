@@ -1,12 +1,37 @@
 # Ägarbeslut
 
+## 2026-11-28: #1128 fortsätter (merge-ja)
+
+Uppdragsraden: `cursor-just-nu-projektsidor-20261127` i [RESERVATIONER.json](RESERVATIONER.json). PR #1128.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 10:30 CET | Frågeformulär: "Fortsätt, 1128 du mergar (Rekommenderas)" | Väntan «1128 efter Elpriskollen» gäller inte längre. Cursor tar in main (merge-commit), Exact godkänner ny head, Claude mergar vid grön CI. Gäller bara #1128. | C-lista: `kontrakt.yml` i samma PR (Tobias mergebeslut eller Claude efter det). |
+
+## 2026-11-28: grön CI räcker för projektrepon
+
+Underlag: byggordern a2d6c2f3 för Elpriskollen (PR #2 i zeus-projekt/elpriskollen, 27/11 23:31 CET) och rökprovet 28/11 01:20 stannade båda på "Växeln kunde inte genomföra reservgranskningen i en annan familj." (granskningshinder 365). Växeln kunde inte välja någon granskare. Uppdragsraden: `claude-projekt-granskning-ci-20261128` i [RESERVATIONER.json](RESERVATIONER.json).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 09:30 CET | Frågeformulär: "Grön CI räcker för projektrepon (Rekommenderas)" | På projektvägen (eget repo i zeus-projekt) mergar Zeus när repots CI är grön. Granskningen från en annan modellfamilj blir ett råd: kan den inte genomföras eller underkänner den, sparas rådet i uppdragets text och som kommentar på PR:en, men mergen stoppas inte. Röd CI eller ingen CI stoppar som förut. Zeus egen kod (självbygget) och importerade repon behåller dagens regel. Inget drift-ja. | Merge-ja för PR:en (cloud/ har CODEOWNERS). |
+
+## 2026-11-27 kväll: Elpriskollen före #1128; förhandsvisning är aldrig krav
+
+Underlag: ärende [#1134](https://github.com/Carneteg/Project-Zeus/issues/1134) (Etapp 3, tiden skiva). Cursor bygger bara projektmall-skivan; Claude tar övriga delar efter ägarens ändring i kommentaren cirka 20:00 CET. *Uppdaterat 28/11:* «1128 efter Elpriskollen» upphävt av «Fortsätt, 1128 du mergar» (se avsnitt 2026-11-28 ovan).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 20:30 CET | "1128 efter Elpriskollen" | Polymorphic/Mingle pausas tills Elpriskollen har publicerad sida. Cursor-PR #1128 väntade; nästa Cursor-PR-slot gick till #1134 projektmall. Upphävt 28/11 för #1128. | Inget för #1134-mallskivan |
+| 19:00 CET | Frågeformulär: "Ja, frys och driv bara Elpriskollen (Rekommenderas)" och "Mandat att publicera + förhandsvisning är aldrig krav (Rekommenderas)" | Allt arbete till Elpriskollen; inget nytt maskineri förrän sidan är publicerad. Elpriskollen har mandatet `publicera`. Ingen kontroll och inget kriterium får kräva Vercels förhandsvisning (`Vercel Preview` och liknande); den får visas men aldrig blockera. Sidan provas efter publicering. | Inget för mallskivan |
+
 ## 2026-11-26: beslutet ska stå överst på varje projektsida (#1110)
 
 Uppdragsraden: `cursor-just-nu-projektsidor-20261127` i [RESERVATIONER.json](RESERVATIONER.json). Felrapport i Arbetsrummets ruta Just nu.
 
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
-| 20:45 CET | "det är otroligt svårt att hitta i kommandobryggan vad som skall göras och var man skall trycka. Beslut som behöver tas bör ju ligga här exempelvis" | Rutan Just nu på Arbetsrum, Styrning och Portföljen visar först väntande beslut med svarsknappar, annars vem som äger nästa steg ur `zeus_projektens_lage`, annars "okänt". Aldrig tomt och aldrig "inget att göra". | Merge av #1110 efter Exact GODKÄNN och grön CI (C-lista: `kontrakt.yml`). |
+| 20:45 CET | "det är otroligt svårt att hitta i kommandobryggan vad som skall göras och var man skall trycka. Beslut som behöver tas bör ju ligga här exempelvis" | Rutan Just nu på Arbetsrum, Styrning och Portföljen visar först väntande beslut med svarsknappar, annars vem som äger nästa steg ur `zeus_projektens_lage`, annars "okänt". Aldrig tomt och aldrig "inget att göra". | Merge av #1110/#1128 efter Exact GODKÄNN och grön CI (C-lista: `kontrakt.yml`); Tobias 28/11 «1128 du mergar». |
 
 ## 2026-11-27: beslutskorten ska skötas av Zeus, och merge av #1111
 
