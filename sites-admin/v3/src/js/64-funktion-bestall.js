@@ -97,14 +97,24 @@ function fbSektionHtml(){
   +'</section>';
 }
 
+function fbPaBeslut(){
+ return typeof aktuellRutt==='undefined'||!aktuellRutt||aktuellRutt.id==='beslut';
+}
+// Rita bara i en faktiskt målad Beslut-vy (filter/#beslutStatus), aldrig över felRuta eller annan rutt.
+// Tål klientprov utan insertAdjacentHTML/querySelector (kontrakt.yml).
 function fbRitaSektion(){
- const vy=$('vy');if(!vy)return;
- const html=fbSektionHtml();
- if(html===fbSenasteHtml&&vy.querySelector('#fbSektion'))return;
+ if(!fbPaBeslut())return;
+ const vy=$('vy');
+ if(!vy||typeof vy.querySelector!=='function')return;
  const old=vy.querySelector('#fbSektion');
- if(old)old.outerHTML=html;
- else vy.insertAdjacentHTML('beforeend',html);
- fbSenasteHtml=html;
+ if(!old&&!vy.querySelector('[data-filter],#beslutStatus,.beslut-lista,#larmAlla'))return;
+ const html=fbSektionHtml();
+ if(html===fbSenasteHtml&&old)return;
+ if(old){
+  try{old.outerHTML=html;fbSenasteHtml=html;return;}catch{/* mock utan outerHTML */}
+ }
+ if(typeof vy.insertAdjacentHTML==='function'){vy.insertAdjacentHTML('beforeend',html);fbSenasteHtml=html;return;}
+ if(typeof vy.innerHTML==='string'){vy.innerHTML+=html;fbSenasteHtml=html;}
 }
 
 async function fbLas(){
@@ -164,7 +174,7 @@ async function fbSkicka(form){
   fbFormOppet=false;fbNollstallUtkast();fbMeddelande='Beställningen är inkommen.';
   await fbLas();
   return true;
- }finally{fbUpptagen=false;fbSenasteHtml='';fbRitaSektion();}
+ }finally{fbUpptagen=false;fbSenasteHtml='';if(fbPaBeslut())fbRitaSektion();}
 }
 
 // Krok: ritaBeslut och vyBeslut utan att ändra 41-beslut.js skrivägare mer än nödvändigt.
@@ -185,6 +195,8 @@ async function fbSkicka(form){
    const las=fbLas();
    await origVy();
    await las.catch(()=>{});
+   // origVy anropar redan ritaBeslut (som målar sektionen). Uppdatera listan bara kvar på Beslut.
+   if(!fbPaBeslut())return;
    fbSenasteHtml='';
    fbRitaSektion();
   };
