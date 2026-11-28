@@ -1315,6 +1315,10 @@ Läs `zeus_handelselogg` med `.eq('project_id', id)`. Client-filter `!h.project_
 
 `tests.test_cockpit_live` kräver `.innehall ≥1600` och `vanster≤1` på 1920 (Tobias 2026-11-24). All `.app`-padding utöver `--sidobredd` skapar `vanster > 1` och krymper bredden. Lösning: `pr-rail-visa` visar rälen överallt (fixed, utanför flödet); `pr-rail-skjut` (bara `rutt.niva==='projekt'`) skjuter innehållet. På Zeus: `pointer-events:none` på rälen och `auto` på länkar, annars fångar den forenklad `.fk-mer`. Rör aldrig `.topp`.
 
+## 2026-11-27 — Just nu (#1110): läget före pulsen
+
+Rutan Just nu på cellvyerna ska svara beslut → ägare ur `zeus_projektens_lage` → okänt. Pulsens `orsak` ("Nästa del har ingen byggorder än") får aldrig styra när läget finns. Svarsknappar via `beslutKort` (samma `data-svar` → `svaraBeslut`). Portföljens Just nu-lista läser samma läge.
+
 ## 2026-11-26 — Projektrail B3: smal ikonrad (Tobias)
 
 Overlay-räl på Zeus täckte innehållet (B3). Tobias: "Smal ikonrad (Rekommenderas)". Ihopfälld ~56 px (`--railikon`) med `padding-left: var(--railikon)` på `#innehall` (inte `.app`, inte `.topp`, inte `railikon+40`) ger överlapp 0 och `#vy ≥1600` på 1920 (1700−56−40 forenklad-höger). Välj `#innehall`: forenkladens `.innehall:has(#ckSkal…)` har ID-specificitet. Mät `#vy`, inte bara `.innehall`-lådan. Utfälld: `pr-rail-opp` overlay som fångar klick; Escape/klick utanför. Projektnivå: `pr-rail-skjut`. Överlappsprov: `tests.test_projekt_rail_overlap`.

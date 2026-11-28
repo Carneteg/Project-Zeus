@@ -2065,11 +2065,28 @@
       "status": "mergad",
       "skrivomrade": "projektmall/**, tests/test_projektmall.py (ny), docs/zeus/RESERVATIONER.json (egen rad), docs/zeus/overlamning/cursor-projektmall-ci-preview-20261127.md, docs/zeus/AGARBESLUT.md (Tobias ja om förhandsvisning), docs/LESSONS.md, sites-admin/v3/index.html (build)",
       "klart": "npm test i projektmall/ grönt utan cloud.provision; tests.test_projektmall grönt (inkl. provisionerad Elpriskollen-katalog); Exact GODKÄNN på tip; Claude mergar.",
-      "beroenden": "Ägarbeslut 27/11: förhandsvisning är aldrig krav; 1128 efter Elpriskollen. Inte #1128.",
+      "beroenden": "Ägarbeslut 27/11: förhandsvisning är aldrig krav. #1128 fortsätter parallellt efter Tobias «1128 du mergar» 28/11.",
       "kraver_tobias": "Nej för merge (BK-A projektmall). Cursor mergar inte.",
       "gren": "cursor/projektmall-ci-preview-709f",
       "pr": 1136,
       "lage": "Mergad #1136 (8f021411)."
+    },
+    {
+      "id": "cursor-just-nu-projektsidor-20261127",
+      "vad": "Kommandobryggan: Just nu på Arbetsrum/Styrning/Portfölj visar beslut med knappar, annars ägare ur zeus_projektens_lage, annars okänt (#1110). Inga nya skrivvägar; Zeus-vy orörd.",
+      "kedjesteg": "R4 (ägarbeslut synliga där ägaren tittar)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "reserv": "claude",
+      "status": "pågår",
+      "skrivomrade": "sites-admin/v3/src/js/59-puls.js, sites-admin/v3/src/js/49-portfolj.js, sites-admin/v3/index.html (build), sites-admin/test-v3-just-nu.cjs (ny), sites-admin/test-v3-puls.cjs, sites-admin/test-v3-o9.cjs, .github/workflows/kontrakt.yml, docs/zeus/AGARBESLUT.md, docs/zeus/overlamning/cursor-just-nu-projektsidor-20261127.md, docs/LESSONS.md, docs/zeus/RESERVATIONER.json",
+      "klart": "Tre lägen i klientprov + Portfölj beslutKort + icke-tom fallback; build --check; Exact GODKÄNN.",
+      "beroenden": "#1105 mergad. Migration 367 förbättrar läget men krävs inte.",
+      "kraver_tobias": "Ja: PR:en ändrar .github/workflows/kontrakt.yml (C-listan). Tobias 28/11 «1128 du mergar».",
+      "lage": "PR #1128. Rematch main b9c7a9f7 (#1150). Tobias «Fortsätt, 1128 du mergar». Exact binder till PR-head. Cursor mergar inte.",
+      "gren": "cursor/projektsidor-just-nu-1110-4ba6",
+      "pr": 1128,
+      "arende": 1110
     },
     {
       "id": "claude-byggplan-20261128",
@@ -2083,7 +2100,7 @@
       "skrivomrade": "docs/zeus/BYGGPLAN.md (ny), docs/zeus/BYGGPLAN.json (ny; därefter skriver varje part bara sina egna rader), scripts/byggplan.py (ny), tests/test_byggplan.py (ny), AGENTS.md (en rad i läsordningen), docs/zeus/AGARBESLUT.md, den här filen (egen rad) och den byggda sites-admin/v3/index.html.",
       "klart": "tests.test_byggplan, tests.test_reservationer, tests.test_contracts och tests.test_agarbeslut gröna; scripts/byggplan.py --prova utan fel.",
       "kraver_tobias": "Ja för merge: AGENTS.md står på C-listan.",
-      "lage": "Mergad #1142 (2c1e81cc).",
+      "lage": "PR #1142 mergad till main 2c1e81cc.",
       "gren": "claude/byggplan-20261128",
       "pr": 1142
     },
@@ -2104,6 +2121,22 @@
       "pr": 1150
     },
     {
+      "id": "claude-sjalvbygge-test-fjarr-20261128",
+      "vad": "Rättar ett slumpvis fel i cloud/test_sjalvbygge.py från #1138: två delprov byggde samma order och pushade till samma fjärrgren, så den andra pushen nekades när commitens tid skilde en sekund (föll i CI för #1148 och 1 av 5 lokalt). Varje delprov får nu en tom fjärrgren.",
+      "kedjesteg": "K4 (CI för alla PR:er)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "reserv": "codex",
+      "arende": 1134,
+      "status": "mergad",
+      "skrivomrade": "cloud/test_sjalvbygge.py, docs/zeus/overlamning/claude-sjalvbygge-test-fjarr-20261128.md (ny), den här filen (egen rad) och den byggda sites-admin/v3/index.html.",
+      "klart": "cloud.test_sjalvbygge grön 25 gånger i rad lokalt och grön CI.",
+      "kraver_tobias": "Ja för merge: cloud/ står på C-listan.",
+      "lage": "Mergad #1151 (5470574f).",
+      "gren": "claude/sjalvbygge-test-fjarr",
+      "pr": 1151
+    },
+    {
       "id": "cursor-pr-mall-hinder-bevis-20261128",
       "vad": "BYGGPLAN K5: PR-mallen ska ange vilket projekt som sitter fast, vad ändringen gör möjligt, och vilken körning som bevisar det. Ingen migration.",
       "kedjesteg": "undantag (styrdokument / PR-mall; BYGGPLAN K5)",
@@ -2114,7 +2147,7 @@
       "skrivomrade": ".github/pull_request_template.md, docs/zeus/RESERVATIONER.json (egen rad), docs/zeus/overlamning/cursor-pr-mall-hinder-bevis-20261128.md, docs/LESSONS.md, docs/zeus/BYGGPLAN.json (egna rader K1/K5), sites-admin/v3/index.html (build efter RESERVATIONER)",
       "klart": "Mallen har fälten Aktivt projekt som sitter fast, Vad ändringen gör möjligt och Bevisande körning; Exact GODKÄNN på tip; grön CI.",
       "kraver_tobias": "Ja för merge: .github/ står på C-listan. Tobias «1148 du mergar» 28/11 — Claude mergar efter rematch + Exact GODKÄNN + grön CI.",
-      "lage": "PR #1148. Rematch main b9c7a9f7 (#1150). BYGGPLAN: main-format + C11–C14/K6/K7; endast K1/K5 ändrade. Exact GODKÄNN binder till tip. Cursor mergar inte.",
+      "lage": "PR #1148. Rematch main 5470574f (#1151 flake-fix). Exact GODKÄNN binder till tip. Cursor mergar inte — Claude mergar vid grön CI (Tobias «1148 du mergar»).",
       "gren": "cursor/pr-mall-hinder-bevis-b268",
       "pr": 1148
     }
