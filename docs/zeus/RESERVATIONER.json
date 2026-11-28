@@ -292,9 +292,9 @@
       "nummer": 371,
       "agare": "codex",
       "gren": "codex/1140-371-granskas",
-      "pr": null,
+      "pr": 1145,
       "syfte": "#1140 punkt 2: tidsgräns och deterministisk återhämtning för byggorder som fastnat i granskas",
-      "status": "reserverad"
+      "status": "pågår"
     }
   ],
   "omraden": {
@@ -2074,9 +2074,9 @@
       "klart": "Produktionstroget PG16-prov, exakt-head-granskning, grön CI och Tobias drift-ja bundet till SQL sha256.",
       "beroenden": "367 i drift. Installationsordning efter 370.",
       "kraver_tobias": "Ja för merge och drift-ja; supabase/migrations står på C-listan.",
-      "lage": "Byggs",
+      "lage": "PR #1145 utkast. Produktionsformens CI körs på head 8d89431a; drift-ja saknas tills exakt sluthead är grön.",
       "gren": "codex/1140-371-granskas",
-      "pr": null,
+      "pr": 1145,
       "arende": 1140
     }
   ]
