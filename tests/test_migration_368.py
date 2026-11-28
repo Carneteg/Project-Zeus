@@ -55,7 +55,7 @@ class Migration368(unittest.TestCase):
             self.assertIn("('public.%s', '" % namn, efter)
         for md5 in EFTER.values():
             self.assertIn(md5, efter)
-        self.assertIn("st.alla <> 7 or st.gron <> 7", efter)
+        self.assertIn("st.alla <> 9 or st.gron <> 9", efter)
         self.assertNotRegex(MIG + ATER, r"EFTER_[A-Z]")  # inga platshållare för md5 kvar
 
     def test_slutfor_ar_273_med_tillagg(self):
@@ -134,7 +134,7 @@ class Migration368(unittest.TestCase):
         self.assertNotEqual("368" in status["ej_i_drift"], "368" in status["i_drift"])
         text = status["driftordning"]["368"]
         for ord_ in ("Kräver 038 och 273 (i drift)", "tests/db/granskarprov_368.sh", "supabase/rollback/368_granskarprov.sql",
-                     "zeus_selftest_granskarprov_368 7/7", "Kontroll-SELECT före drift-ja", "Växeln"):
+                     "zeus_selftest_granskarprov_368 9/9", "Kontroll-SELECT före drift-ja", "Växeln"):
             self.assertIn(ord_, text)
         for d in list(FORE.values()) + list(EFTER.values()):
             self.assertIn(d, text)

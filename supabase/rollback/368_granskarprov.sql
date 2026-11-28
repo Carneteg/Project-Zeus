@@ -5,10 +5,17 @@
 --   zeus_modellanslutning_slutfor(uuid,uuid,boolean)           a6e715dcecf86d8e011b9e34770890cb -> 918de89c4bc3ea5635dc53da4cb6249f
 --   zeus_modellanslutning_kandidat(uuid,text,text,text,uuid)   31099423ff07119f5320d3477c9a141e -> 7709f06b2742c69a8803afca9792adbc
 --   zeus_granskarprov_version(text,text)                       8decb6b6a6769d2df99c0c1d18d413e6 -> finns inte
---   zeus_granskarprov_bestall(text,text)                       fe4b561647415cc89696154d2e5f5a1d -> finns inte
---   zeus_selftest_granskarprov_368()                           3eeee128a206325e3345a2ff8007947c -> finns inte
--- Rader som 368 har skrivit står kvar: godkännandena i zeus_modell_godkannande (klass granska, promptversion
--- 'granskarprov-v1 pris ...') och anslutningsraderna som beställningen har skapat eller gjort redo. Efter återställningen
+--   zeus_granskarprov_bestall(text,text)                       3e39cba41057168564acac36803e5138 -> finns inte
+--   zeus_selftest_granskarprov_368()                           e6c536848f736d3df9eb8997a3b3fbcb -> finns inte
+-- Rader som 368 har skrivit eller ändrat står kvar och ändras inte tillbaka:
+--   - godkännandena i zeus_modell_godkannande (klass granska, promptversion 'granskarprov-v1 pris ...'), godkända och
+--     underkända, med klarade och totalt;
+--   - anslutningsraderna i arbetsytan zeus som beställningen har skapat (klass granska, förmåga tools) eller gjort redo
+--     (status ready_to_probe, manual_probe, next_probe_at, signal_at, den aktuella nyckeln bunden, blocked_step), och
+--     de prov och statusbyten som 273:s kedja har gjort med dem (available, unavailable eller reconcile);
+--   - kvittona i zeus_vaxel_log med prompt_version granskarprov-v1.
+-- En rad som står som ready_to_probe provas av 273:s kedja också efter återställningen; ska den inte det pausas den av
+-- ägaren i Kommandobryggan. Efter återställningen
 -- godtar 273:s kandidatgrind ett godkänt granskarprov utan att pröva provets version eller priset; ska det inte gälla
 -- sätts godkand = false för de raderna för hand. Växeln med 368:s recovery.ts fortsätter att skicka granskningsprovet för
 -- klassen granska; med 273:s slutfor avgör då granskningens utfall anslutningens status (ett underkänt granskarprov gör
@@ -30,8 +37,8 @@ begin
   end loop;
   for r in select * from (values
       ('public.zeus_granskarprov_version(text,text)', '8decb6b6a6769d2df99c0c1d18d413e6'),
-      ('public.zeus_granskarprov_bestall(text,text)', 'fe4b561647415cc89696154d2e5f5a1d'),
-      ('public.zeus_selftest_granskarprov_368()', '3eeee128a206325e3345a2ff8007947c')) x(fn, efter) loop
+      ('public.zeus_granskarprov_bestall(text,text)', '3e39cba41057168564acac36803e5138'),
+      ('public.zeus_selftest_granskarprov_368()', 'e6c536848f736d3df9eb8997a3b3fbcb')) x(fn, efter) loop
     if to_regprocedure(r.fn) is not null and md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.efter then
       raise exception 'zeus_spärr: återställning 368: % har en annan källa än 368:s. Ingenting ändrat.', r.fn;
     end if;

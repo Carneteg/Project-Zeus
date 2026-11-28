@@ -1,6 +1,6 @@
 // 368: granskarprovet i kontrollprovet för klassen granska (recovery.ts). Inga anrop utåt.
 import { assert, assertEquals } from "jsr:@std/assert@1.0.13";
-import { GRANSKARPROV_VERSION, probeCapabilityOK, probeForm, probeRequest, type RecoveryClaim } from "./recovery.ts";
+import { GRANSKARPROV_MAX_TOKENS, GRANSKARPROV_VERSION, PROBE_MAX_TOKENS, probeCapabilityOK, probeForm, probeRequest, type RecoveryClaim } from "./recovery.ts";
 
 const id = "6f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a0b";
 const granska: RecoveryClaim = { probe_id: id, connection_id: id, workspace: "zeus", workspace_id: "ws",
@@ -19,7 +19,8 @@ Deno.test("granskarprovet: fast diff med känt fel, verktyget utlatande och nonc
   assertEquals(r.idempotency_key, `connection-probe:${id}`);
   assertEquals(r.task_id, undefined);
   const req = r.request as Record<string, unknown> & { messages: { content: string }[] };
-  assertEquals(req.max_tokens, 1000);
+  assertEquals(GRANSKARPROV_MAX_TOKENS, 2000);
+  assertEquals(req.max_tokens, 2000);
   const text = req.messages[0].content;
   assert(text.includes("range(1, len(tal))") && text.includes("summa([0, 2, 3]) == 5"));
   assert(text.includes("1. Funktionen returnerar rätt summa för alla listor."));
@@ -76,6 +77,8 @@ Deno.test("andra klasser har kvar nonce-ekot", () => {
     const text: RecoveryClaim = { ...granska, klass, capability: "text" };
     const tools: RecoveryClaim = { ...granska, klass, capability: "tools" };
     assertEquals(probeRequest(text).prompt_version, "connection-probe-v1");
+    assertEquals(probeRequest(text).request.max_tokens, PROBE_MAX_TOKENS);
+    assertEquals(PROBE_MAX_TOKENS, 1000);
     assertEquals(probeRequest(text).request.messages, [{ role: "user",
       content: `Reply with exactly RECOVERY_OK:${id}. This is a synthetic connectivity test.` }]);
     assertEquals(probeRequest(text).request.tools, undefined);

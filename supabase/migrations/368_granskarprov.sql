@@ -44,11 +44,26 @@
 --      görs redo för prov som ägarens probe_now i 273 (status ready_to_probe, manual_probe, next_probe_at = now(), den
 --      aktuella nyckeln bunden), så att zeus_modellanslutning_koa köar ett kontrolluppdrag. Idempotent: pågår ett prov
 --      (status probing eller ett prov i claimed, transport eller reconcile) eller är raden redan beställd, ändras
---      ingenting. En pausad anslutning eller en som väntar på avstämning nekas, liksom en modell med osäkra anrop.
---      En befintlig rad med en annan klass byter klass till granska (raden är unik per arbetsyta och modell, inte per
---      klass); en tillgänglig rad är inte tillgänglig för vanliga anrop medan provet pågår (minuter), och blir det igen
---      när anropet gick igenom, oavsett utfall.
---   5. zeus_selftest_granskarprov_368(): 7 delar, rullas tillbaka; ingen API-roll kör den.
+--      ingenting. Nekas (inget ändras): återproven avstängda (vaxel.connection_recovery.v1 inte true, aterprov_av),
+--      nödstoppet på (nodstopp), ingen påslagen molnarbetare zeus-cloud med förmågan modellanslutning_aterprov
+--      (molnet_saknar_formaga; samma villkor som 273:s zeus_modellanslutning_koa, läst ur agent_workers, som molnet
+--      håller aktuell; att arbetaren faktiskt kör prövas inte), en befintlig rad i en annan klass än granska
+--      (annan_klass: beställningen skapar bara en ny rad eller återanvänder en granska-rad), en pausad rad eller en som
+--      väntar på avstämning, en otillgänglig rad med orsaken credits, en nyckelgrupp som 273:s grind håller stängd (en rad
+--      i gruppen pausad, i avstämning eller utan krediter: nyckelgruppen_blockerad) och en modell med osäkra anrop.
+--      Följder som är 273:s logik och inte ändras av 368:
+--        - Medan raden väntar (ready_to_probe) eller provas (probing) är modellen inte tillgänglig för vanliga anrop i
+--          arbetsytan zeus, i alla klasser (273:s grind kräver status available för en spårad rad). Före beställningen är
+--          en modell utan rad ospårad och tillgänglig. Väntetiden är normalt någon minut (koa varje minut, en
+--          molnkörning); kör molnet inte, står raden kvar som ready_to_probe utan tidsgräns tills ägaren pausar den eller
+--          ett prov körs.
+--        - Fallerar transporten i provet (HTTP-fel, kvot, krediter) blir raden unavailable, och modellen är då inte
+--          tillgänglig i arbetsytan zeus i någon klass tills ett nytt prov lyckas (orsaken avgör om och när, 273:s
+--          zeus_modellanslutning_nasta; credits väntar på ägaren och stänger dessutom nyckelgruppen). Enligt
+--          migrationerna (zeus_routing i en PG16-kedja i driftens ordning) gäller det för openai/gpt-6.1-sol klasserna
+--          granska, koda-liten och koda-stor, och för xiaomi_mimo/mimo-v2.6-pro granska, koda-stor och skriva.
+--        - Ett lyckat anrop gör raden available igen, oavsett granskningens utfall.
+--   5. zeus_selftest_granskarprov_368(): 9 delar, rullas tillbaka; ingen API-roll kör den.
 -- Inga nya tabeller, kolumner, inställningar, triggrar eller cron. Ägare postgres, security definer, search_path public.
 -- Källkontroll (md5 av pg_get_functiondef i en PG16-kedja i driftens ordning, scripts/isolerat_prov.bas_ordning; inte
 -- läst i drift av Claude):
@@ -105,8 +120,8 @@ begin
   end loop;
   for r in select * from (values
       ('public.zeus_granskarprov_version(text,text)', '8decb6b6a6769d2df99c0c1d18d413e6'),
-      ('public.zeus_granskarprov_bestall(text,text)', 'fe4b561647415cc89696154d2e5f5a1d'),
-      ('public.zeus_selftest_granskarprov_368()', '3eeee128a206325e3345a2ff8007947c')) x(fn, efter) loop
+      ('public.zeus_granskarprov_bestall(text,text)', '3e39cba41057168564acac36803e5138'),
+      ('public.zeus_selftest_granskarprov_368()', 'e6c536848f736d3df9eb8997a3b3fbcb')) x(fn, efter) loop
     if to_regprocedure(r.fn) is not null and md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.efter then
       raise exception 'zeus_spärr: 368: % finns redan med en annan källa. Ingenting ändrat.', r.fn;
     end if;
@@ -213,6 +228,16 @@ begin
     if not zeus_agarens_session() then raise exception 'zeus_spärr: bara ägaren med giltig session'; end if;
   end if;
   svar := jsonb_build_object('provider', p_provider, 'model', p_model, 'klass', 'granska');
+  -- Samma förutsättningar som 273:s schema (koa och claim): utan dem köas inget prov, och raden skulle bara stå och vänta.
+  if not coalesce((zeus_installning('vaxel.connection_recovery.v1') #>> '{}')::boolean, false) then
+    return svar || jsonb_build_object('accepted', false, 'reason', 'aterprov_av');
+  end if;
+  if coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) then
+    return svar || jsonb_build_object('accepted', false, 'reason', 'nodstopp');
+  end if;
+  if not exists (select 1 from agent_workers where name = 'zeus-cloud' and enabled and 'modellanslutning_aterprov' = any (capabilities)) then
+    return svar || jsonb_build_object('accepted', false, 'reason', 'molnet_saknar_formaga');
+  end if;
   if p_provider is null or p_model is null
      or not exists (select 1 from zeus_routing where klass = 'granska' and provider = p_provider and model = p_model) then
     return svar || jsonb_build_object('accepted', false, 'reason', 'saknar_routing');
@@ -238,6 +263,10 @@ begin
    where workspace_id = ws.id and provider = p_provider and model = p_model and access_path = 'vaxel' for update;
   if c.id is not null then
     svar := svar || jsonb_build_object('id', c.id);
+    -- Bara en ny rad eller en befintlig granska-rad: en rad i en annan klass bär en annan arbetsrolls återprov.
+    if c.klass <> 'granska' then
+      return svar || jsonb_build_object('accepted', false, 'reason', 'annan_klass', 'nuvarande_klass', c.klass);
+    end if;
     if c.status = 'probing' or exists (select 1 from zeus_modellanslutning_prov
          where connection_id = c.id and status in ('claimed', 'transport', 'reconcile')) then
       return svar || jsonb_build_object('accepted', true, 'reason', 'prov_pagar', 'version', c.version);
@@ -248,6 +277,14 @@ begin
     if c.status in ('paused', 'reconcile') then
       return svar || jsonb_build_object('accepted', false, 'reason', c.status);
     end if;
+    if c.status <> 'available' and c.reason = 'credits' then
+      return svar || jsonb_build_object('accepted', false, 'reason', 'credits');
+    end if;
+  end if;
+  -- Som 273:s grind: en pausad rad, en avstämning eller slut på krediter i nyckelgruppen stänger hela gruppen; då nekas.
+  if exists (select 1 from zeus_modellanslutningar x where x.secret_group = k.grupp_id and x.access_path = 'vaxel'
+               and (x.status in ('paused', 'reconcile') or x.status <> 'available' and x.reason = 'credits')) then
+    return svar || jsonb_build_object('accepted', false, 'reason', 'nyckelgruppen_blockerad');
   end if;
   if exists (select 1 from zeus_vaxel_log l where l.workspace_id = ws.id and l.provider = p_provider and l.model = p_model
                and l.status in ('reserverad', 'osaker')) then
@@ -263,7 +300,7 @@ begin
     return svar || jsonb_build_object('id', c.id, 'accepted', true, 'reason', 'ny', 'version', c.version);
   end if;
   -- Som ägarens probe_now i 273: beredskap för prov, aldrig bevis på tillgänglighet; den aktuella nyckeln binds.
-  update zeus_modellanslutningar set klass = 'granska', status = 'ready_to_probe', next_probe_at = now(), signal_at = now(),
+  update zeus_modellanslutningar set status = 'ready_to_probe', next_probe_at = now(), signal_at = now(),
     manual_probe = true, secret_id = k.id, secret_group = k.grupp_id, secret_set_at = k.nyckel_satt_den,
     blocked_step = 'Granskarprov väntar på kontrolluppdraget', version = version + 1, updated_at = now()
    where id = c.id returning * into c;
@@ -286,8 +323,11 @@ declare
     '4. kandidatgrinden: släpper granskaren i en annan familj när godkännandet, ett klart kvitto och en order i granskas finns; inte i byggarens familj, inte med en annan provversion eller ett ändrat pris; ett godkännande utan provversion gäller som förut',
     '5. underkänt prov: anslutningen är tillgänglig, godkännandet blir underkänt (1 av 2) och grinden släpper inte granskaren; med en äldre provversion i raden börjar räkningen om (1 av 1)',
     '6. andra klasser och äldre prov: ett prov i en annan klass och ett nonce-eko för granska (äldre Växel) skriver inget godkännande och följer 273',
-    '7. transportfel: ett granskarprov med ett fel från leverantören skriver inget godkännande och anslutningen blir otillgänglig som i 273'];
-  fel text[] := array_fill(null::text, array[7]);
+    '7. transportfel: ett granskarprov med ett fel från leverantören skriver inget godkännande och anslutningen blir otillgänglig som i 273',
+    '8. annan klass: en befintlig anslutning i en annan klass än granska nekas med annan_klass och ändras inte',
+    '9. förutsättningar: avstängda återprov, nödstoppet, ett moln utan förmågan modellanslutning_aterprov, slut på krediter i raden och en blockerad nyckelgrupp nekas var för sig, och ingen anslutning ändras'];
+  fel text[] := array_fill(null::text, array[9]);
+  fp text;
   rulla constant text := 'zeus_selftest_368_del';
   ws uuid; gv record; gl text; gm text; c uuid; p uuid; l uuid; r jsonb; n int; tk uuid; pid uuid; plan uuid; o1 uuid;
   g zeus_modell_godkannande; cr zeus_modellanslutningar; m2 text; c2 uuid; j int;
@@ -337,6 +377,11 @@ begin
     update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
     update zeus_installningar set varde = 'true' where nyckel = 'vaxel.connection_recovery.v1';
     update zeus_installningar set varde = '100000' where nyckel = 'budget.manadstak_totalt_sek';
+    -- Molnets kontrollarbetare med förmågan, som 273:s schema kräver (rullas tillbaka).
+    insert into agent_workers (name, enabled, capabilities) values ('zeus-cloud', true, array['modellanslutning_aterprov'])
+    on conflict (name) do update set enabled = true,
+      capabilities = case when 'modellanslutning_aterprov' = any (agent_workers.capabilities) then agent_workers.capabilities
+                          else array_append(agent_workers.capabilities, 'modellanslutning_aterprov') end;
     select version, sha256 into gv from zeus_styrkontrakt_aktiv();
     select * into cr from zeus_modellanslutningar where false;
     ws := (select id from zeus_workspaces where slug = 'zeus');
@@ -632,16 +677,59 @@ begin
     exception when others then fel[7] := coalesce(fel[7], sqlerrm);
     end;
     perform set_config('request.jwt.claims', '', true);
+    -- 8: en befintlig rad i en annan klass.
+    begin
+      update zeus_modellanslutningar set klass = 'skriva' where id = c;
+      fp := (select md5(string_agg(x::text, ',' order by x.id)) from zeus_modellanslutningar x where x.workspace_id = ws);
+      perform set_config('request.jwt.claims', tjanst, true);
+      r := zeus_granskarprov_bestall(gl, gm);
+      perform set_config('request.jwt.claims', '', true);
+      if (r ->> 'accepted')::boolean or r ->> 'reason' is distinct from 'annan_klass' then
+        fel[8] := 'en rad i en annan klass nekades inte: ' || r::text;
+      elsif (select md5(string_agg(x::text, ',' order by x.id)) from zeus_modellanslutningar x where x.workspace_id = ws) <> fp then
+        fel[8] := 'en nekad beställning ändrade en anslutning';
+      end if;
+      raise exception 'zeus_368_del';
+    exception when others then
+      if sqlerrm <> 'zeus_368_del' then fel[8] := coalesce(fel[8], sqlerrm); end if;
+    end;
+    perform set_config('request.jwt.claims', '', true);
+
+    -- 9: förutsättningarna, en i taget.
+    for j in 1 .. 5 loop
+      begin
+        if j = 1 then update zeus_installningar set varde = 'false' where nyckel = 'vaxel.connection_recovery.v1';
+        elsif j = 2 then update zeus_installningar set varde = 'true' where nyckel = 'nodstopp';
+        elsif j = 3 then update agent_workers set capabilities = array_remove(capabilities, 'modellanslutning_aterprov') where name = 'zeus-cloud';
+        elsif j = 4 then update zeus_modellanslutningar set status = 'unavailable', reason = 'credits' where id = c;
+        else update zeus_modellanslutningar set status = 'paused' where id = c2;
+        end if;
+        fp := (select md5(string_agg(x::text, ',' order by x.id)) from zeus_modellanslutningar x where x.workspace_id = ws);
+        perform set_config('request.jwt.claims', tjanst, true);
+        r := zeus_granskarprov_bestall(gl, gm);
+        perform set_config('request.jwt.claims', '', true);
+        if (r ->> 'accepted')::boolean or r ->> 'reason' is distinct from
+             (array['aterprov_av', 'nodstopp', 'molnet_saknar_formaga', 'credits', 'nyckelgruppen_blockerad'])[j] then
+          fel[9] := coalesce(fel[9] || '; ', '') || 'fall ' || j || ' nekades inte rätt: ' || r::text;
+        elsif (select md5(string_agg(x::text, ',' order by x.id)) from zeus_modellanslutningar x where x.workspace_id = ws) <> fp then
+          fel[9] := coalesce(fel[9] || '; ', '') || 'fall ' || j || ' ändrade en anslutning';
+        end if;
+        raise exception 'zeus_368_del';
+      exception when others then
+        if sqlerrm <> 'zeus_368_del' then fel[9] := coalesce(fel[9] || '; ', '') || sqlerrm; end if;
+      end;
+      perform set_config('request.jwt.claims', '', true);
+    end loop;
     raise exception '%', rulla;
   exception when others then
     if sqlerrm <> rulla then
-      for j in 2 .. 7 loop fel[j] := coalesce(fel[j], 'fixturen: ' || sqlerrm); end loop;
+      for j in 2 .. 9 loop fel[j] := coalesce(fel[j], 'fixturen: ' || sqlerrm); end loop;
     end if;
   end;
   perform set_config('request.jwt.claims', '', true);
   perform set_config('zeus.byggorder_fn', '', true);
   perform set_config('zeus.secret_fn', '', true);
-  for j in 1 .. 7 loop
+  for j in 1 .. 9 loop
     test := namn[j]; ok := fel[j] is null; detalj := coalesce(fel[j], 'ok'); return next;
   end loop;
 end $$;
@@ -657,8 +745,8 @@ begin
       ('public.zeus_modellanslutning_slutfor(uuid,uuid,boolean)', 'a6e715dcecf86d8e011b9e34770890cb', '{postgres=X/postgres,service_role=X/postgres}'),
       ('public.zeus_modellanslutning_kandidat(uuid,text,text,text,uuid)', '31099423ff07119f5320d3477c9a141e', '{postgres=X/postgres,service_role=X/postgres}'),
       ('public.zeus_granskarprov_version(text,text)', '8decb6b6a6769d2df99c0c1d18d413e6', '{postgres=X/postgres}'),
-      ('public.zeus_granskarprov_bestall(text,text)', 'fe4b561647415cc89696154d2e5f5a1d', '{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}'),
-      ('public.zeus_selftest_granskarprov_368()', '3eeee128a206325e3345a2ff8007947c', '{postgres=X/postgres}')) x(fn, efter, acl) loop
+      ('public.zeus_granskarprov_bestall(text,text)', '3e39cba41057168564acac36803e5138', '{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}'),
+      ('public.zeus_selftest_granskarprov_368()', 'e6c536848f736d3df9eb8997a3b3fbcb', '{postgres=X/postgres}')) x(fn, efter, acl) loop
     if not exists (select 1 from pg_proc p where p.oid = to_regprocedure(r.fn)
                      and md5(pg_get_functiondef(p.oid)) = r.efter and p.prosecdef
                      and pg_get_userbyid(p.proowner) = 'postgres' and p.proacl::text = r.acl
@@ -670,7 +758,7 @@ begin
   select count(*) filter (where s.ok is true) as gron, count(*) as alla,
          string_agg(s.test || ': ' || s.detalj, '; ') filter (where s.ok is not true) as roda
     into st from public.zeus_selftest_granskarprov_368() s;
-  if st.alla <> 7 or st.gron <> 7 then
-    raise exception 'zeus_spärr: 368: självtestet är inte 7/7 (%/%): %', st.gron, st.alla, coalesce(st.roda, '');
+  if st.alla <> 9 or st.gron <> 9 then
+    raise exception 'zeus_spärr: 368: självtestet är inte 9/9 (%/%): %', st.gron, st.alla, coalesce(st.roda, '');
   end if;
 end $efter368$;

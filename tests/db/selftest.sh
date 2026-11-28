@@ -2572,7 +2572,7 @@ elif ! sh "$DIR/avsikt_tolka_366.sh" "$DB"; then echo "prov 366 misslyckades" >&
 if hoppa 367; then :; elif [ -z "$m367" ]; then echo "367 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/stoppad_omplanering_367.sh" "$DB"; then echo "prov 367 misslyckades" >&2; fail=1; fi
 # 368: granskarprov i återprovskedjan (ägaren har sagt ja till ett kontrollprov). På en egen driftlik bas i driftens ordning:
-# 273:s källor före 368, stopp vid okänd källa, torrkörningens mönster, 368 två gånger med självtestet 7/7, ägarens väg
+# 273:s källor före 368, stopp vid okänd källa, torrkörningens mönster, 368 två gånger med självtestet 9/9, ägarens väg
 # (beställningen i ägarens session), mutationer, nattpasset före och efter, återställningen och 368 igen
 # (tests/db/granskarprov_368.sh).
 if hoppa 368; then :; elif [ -z "$m368" ]; then echo "368 saknas i kedjan" >&2; fail=1

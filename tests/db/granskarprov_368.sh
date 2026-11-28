@@ -7,15 +7,15 @@
 # 1. Basen har 273:s källor för zeus_modellanslutning_slutfor och zeus_modellanslutning_kandidat (md5 i en PG16-kedja).
 # 2. Stopp innan något ändras: okänd källa för var och en av de två, ändrad ACL och en främmande funktion med ett av
 #    368:s namn.
-# 3. Torrkörningens mönster (begin, filen, självtestet två gånger, rollback): 7/7 två gånger, ingenting kvar.
-# 4. 368 två gånger: bara 368:s fem funktioner ändras; självtestet 7/7 i direkt SQL.
+# 3. Torrkörningens mönster (begin, filen, självtestet två gånger, rollback): 9/9 två gånger, ingenting kvar.
+# 4. 368 två gånger: bara 368:s fem funktioner ändras; självtestet 9/9 i direkt SQL.
 # 5. Ägarens väg (session_user authenticator, rollen authenticated, ägarens claims): beställningen går igenom för en
 #    granskarmodell och nekas för en modell utan routing; samma beställning igen ändrar inget. En inloggad som inte är
 #    ägaren nekas. Allt rullas tillbaka.
 # 6. Mutationer: varje borttagen del av rättningen fångas av självtestet.
 # 7. Nattpasset (322) med ALLA sviter, i en kopia före 368 och en efter (samtidigt): ingen svit som var grön före 368 är
 #    röd efter, och 368:s svit är med och grön.
-# 8. Återställningen ger 273:s funktioner (före-lägets avtryck), en andra gång ändrar ingenting och 368 igen ger 7/7.
+# 8. Återställningen ger 273:s funktioner (före-lägets avtryck), en andra gång ändrar ingenting och 368 igen ger 9/9.
 # Går med både sh och bash.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
@@ -105,10 +105,10 @@ t=$( { printf 'begin;\n'; cat "$M368"
        printf "\nselect ' ' || count(*) filter (where ok) || '/' || count(*) from %s;\n" "$ST"
        printf "select ' ' || count(*) filter (where ok) || '/' || count(*) from %s;\nrollback;\n" "$ST"; } \
      | $Q -At -d "$DB" 2>"$TMP/torr.err" | tr -d '\n') || { cat "$TMP/torr.err" >&2; fel 'torrkörningen gick inte'; }
-test "$t" = " 7/7 7/7" || fel "torrkörningen: '$t'"
+test "$t" = " 9/9 9/9" || fel "torrkörningen: '$t'"
 test "$(avtryck "$DB")" = "$FORE_AVTRYCK" || fel 'torrkörningen lämnade något kvar'
 test "$(rader "$DB")" = "$FORE_RADER" || fel 'torrkörningen lämnade rader kvar'
-echo '368 OK: torrkörningens mönster ger 7/7 två gånger och lämnar ingenting kvar'
+echo '368 OK: torrkörningens mönster ger 9/9 två gånger och lämnar ingenting kvar'
 
 # ---------------------------------------------------------------- 4. 368 två gånger
 kopia "$DB" "${DB}_nf"
@@ -123,8 +123,8 @@ diff "$TMP/fore.avtryck" "$TMP/efter.avtryck" | grep -q '^[<>] v ' && fel '368 �
 test "$(rader "$DB")" = "$FORE_RADER" || fel '368 ändrade rader vid installationen'
 $Q -1 -d "$DB" -f "$M368" >/dev/null 2>"$TMP/i2" || { cat "$TMP/i2" >&2; fel '368 en andra gång'; }
 test "$(avtryck "$DB")" = "$EFTER_AVTRYCK" || fel '368 en andra gång ändrade något'
-r=$(monster "$DB"); test "$r" = 1111111 || fel "självtestet efter 368: $r ($($Q -At -d "$DB" -c "select string_agg(detalj, '; ') from $ST where not ok"))"
-echo '368 OK: 368 två gånger: bara 368:s fem funktioner ändras, inga rader, självtestet 7/7'
+r=$(monster "$DB"); test "$r" = 111111111 || fel "självtestet efter 368: $r ($($Q -At -d "$DB" -c "select string_agg(detalj, '; ') from $ST where not ok"))"
+echo '368 OK: 368 två gånger: bara 368:s fem funktioner ändras, inga rader, självtestet 9/9'
 
 # ---------------------------------------------------------------- 5. ägarens väg
 agare() { # $1 claims, $2 SQL; i ägarens session (som PostgREST), rullas tillbaka
@@ -139,7 +139,9 @@ SQL
 }
 # Arbetsytan zeus behöver en aktiv nyckel hos leverantören (som zeus_testhjalp_projekt_nycklar, rullas tillbaka).
 NYCKEL="select set_config('zeus.secret_fn', '1', true); insert into zeus_secrets (grupp_id, workspace_id, kind, label, vault_secret_id, last4, status)
-  select gen_random_uuid(), id, 'openai', 'prov 368', gen_random_uuid(), 'xxxx', 'fungerar' from zeus_workspaces where slug = 'zeus';"
+  select gen_random_uuid(), id, 'openai', 'prov 368', gen_random_uuid(), 'xxxx', 'fungerar' from zeus_workspaces where slug = 'zeus';
+  insert into agent_workers (name, enabled, capabilities) values ('zeus-cloud', true, array['modellanslutning_aterprov'])
+  on conflict (name) do update set enabled = true, capabilities = array['modellanslutning_aterprov'];"
 r=$($Q -At -d "$DB" 2>&1 <<SQL
 begin;
 $NYCKEL
@@ -188,7 +190,7 @@ select string_agg(case when ok then '1' else '0' end, '' order by n) from (selec
 rollback;
 SQL
 ) || { cat "$TMP/mut.err" >&2; fel "mutationen '$1' gick inte att köra"; }
-  [ "$r" != 1111111 ] || fel "mutationen '$1' fångas inte"
+  [ "$r" != 111111111 ] || fel "mutationen '$1' fångas inte"
 }
 S='zeus_modellanslutning_slutfor(uuid,uuid,boolean)'
 K='zeus_modellanslutning_kandidat(uuid,text,text,text,uuid)'
@@ -205,6 +207,13 @@ mut 'grinden prövar inte familjen' "$K" 'and zeus_modellanslutning_familj(o.byg
 mut 'beställningen kräver ingen routing' "$B" "or not exists (select 1 from zeus_routing where klass = 'granska' and provider = p_provider and model = p_model)" ''
 mut 'beställningen är inte idempotent' "$B" "if c.status = 'ready_to_probe' and c.manual_probe and c.klass = 'granska' and c.secret_id = k.id then" 'if false then'
 mut 'beställningen under ett pågående prov' "$B" "if c.status = 'probing' or exists" 'if false and exists'
+mut 'en rad i en annan klass byter klass' "$B" "if c.klass <> 'granska' then" 'if false then'
+mut 'avstängda återprov nekas inte' "$B" "if not coalesce((zeus_installning('vaxel.connection_recovery.v1') #>> '{}')::boolean, false) then" 'if false then'
+mut 'nödstoppet nekas inte' "$B" "if coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) then" 'if false then'
+mut 'molnets förmåga prövas inte' "$B" "if not exists (select 1 from agent_workers where name = 'zeus-cloud' and enabled and 'modellanslutning_aterprov' = any (capabilities)) then" 'if false then'
+mut 'krediter i raden nekas inte' "$B" "if c.status <> 'available' and c.reason = 'credits' then" 'if false then'
+mut 'en blockerad nyckelgrupp nekas inte' "$B" "x.status in ('paused', 'reconcile') or x.status <> 'available' and x.reason = 'credits')) then" "false)) then"
+mut 'granskarprovet kräver inte ett genomfört anrop' "$S" 'if granskarprov then good:=coalesce(transport_ok,false) and not coalesce(uncertain,false);end if;' 'if granskarprov then good:=not coalesce(uncertain,false);end if;'
 mut 'versionen följer inte priset' 'zeus_granskarprov_version(text,text)' "coalesce(mp.sek_per_mtok_in::text, '-') || '/' || coalesce(mp.sek_per_mtok_out::text, '-')" "'x'"
 test "$(avtryck "$DB")" = "$EFTER_AVTRYCK" || fel 'mutationerna lämnade något kvar'
 echo "368 OK: $MUT mutationer fångas"
@@ -226,14 +235,14 @@ wait "$p1" || fel 'nattpasset före 368 gick inte att köra'
 wait "$p2" || fel 'nattpasset efter 368 gick inte att köra'
 NF=$(wc -l <"$TMP/natt.fore"); NE=$(wc -l <"$TMP/natt.efter")
 [ "$NF" -ge 200 ] && [ "$NE" = "$((NF + 1))" ] || fel "nattpasset körde inte alla sviter (före $NF, efter $NE)"
-grep -q '^zeus_selftest_granskarprov_368|passed|7|7$' "$TMP/natt.efter" || fel "nattpasset: 368:s svit är inte med och grön: $(grep granskarprov_368 "$TMP/natt.efter" || echo saknas)"
+grep -q '^zeus_selftest_granskarprov_368|passed|9|9$' "$TMP/natt.efter" || fel "nattpasset: 368:s svit är inte med och grön: $(grep granskarprov_368 "$TMP/natt.efter" || echo saknas)"
 RODA=""
 for s in $(sed -n 's/^\([a-z0-9_]*\)|passed|.*$/\1/p' "$TMP/natt.fore"); do
   grep -q "^$s|passed|" "$TMP/natt.efter" || RODA="$RODA $(grep "^$s|" "$TMP/natt.efter" || echo "$s|saknas")"
 done
 slang "${DB}_nf"; slang "${DB}_ne"
 [ -z "$RODA" ] || fel "sviter som var gröna före 368 är röda efter:$RODA"
-echo "368 OK: nattpasset med alla sviter före ($NF) och efter ($NE) 368: ingen svit som var grön före är röd efter, 368:s svit grön (7/7)"
+echo "368 OK: nattpasset med alla sviter före ($NF) och efter ($NE) 368: ingen svit som var grön före är röd efter, 368:s svit grön (9/9)"
 
 # ---------------------------------------------------------------- 8. återställningen
 $Q -1 -d "$DB" -f "$A368" >"$TMP/a1" 2>&1 || { cat "$TMP/a1" >&2; fel 'återställningen gick inte att köra'; }
@@ -243,6 +252,6 @@ $Q -1 -d "$DB" -f "$A368" >/dev/null 2>&1 || fel 'återställningen en andra gå
 avtryck "$DB" | diff "$TMP/fore.avtryck" - >/dev/null || fel 'återställningen en andra gång ändrade något'
 $Q -1 -d "$DB" -f "$M368" >/dev/null 2>"$TMP/i3" || { cat "$TMP/i3" >&2; fel '368 efter återställningen'; }
 avtryck "$DB" | diff "$TMP/efter.avtryck" - >/dev/null || fel '368 efter återställningen gav inte efter-läget'
-r=$(monster "$DB"); test "$r" = 1111111 || fel "368 efter återställningen: $r"
-echo '368 OK: återställningen ger 273:s funktioner (före-lägets avtryck), en andra gång ändrar ingenting, 368 igen ger 7/7'
+r=$(monster "$DB"); test "$r" = 111111111 || fel "368 efter återställningen: $r"
+echo '368 OK: återställningen ger 273:s funktioner (före-lägets avtryck), en andra gång ändrar ingenting, 368 igen ger 9/9'
 echo 'prov 368: ok'
