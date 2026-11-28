@@ -16,7 +16,7 @@ class Migration370(unittest.TestCase):
     def test_inga_mandat_eller_rattigheter_hojs(self):
         low = SQL.lower()
         self.assertNotIn("grant execute", low)
-        self.assertNotIn("service_role;\n+grant", low)
+        self.assertNotRegex(low, r"\bgrant\s")
         self.assertNotIn("drop table", low)
 
     def test_produktionskallorna_kontrolleras(self):
