@@ -2069,7 +2069,7 @@
       "kraver_tobias": "Nej för merge av denna PR (sites-admin BK-A per AUTONOMI.md). Claude mergar efter GODKÄNN på exakt tip + grön CI.",
       "gren": "cursor/projektlage-kommandobryggan-b451",
       "pr": 1144,
-      "lage": "PR #1144: rematch main + RESERVATIONER-split (dup-nycklar efter konflikt). Exact omgranskar tip. Claude mergar efter GODKÄNN + grön CI."
+      "lage": "PR #1144 kodtip c2ff3798: rematch main + RESERVATIONER-split. Exact omgranskar. Claude mergar efter GODKÄNN + grön CI."
     },
     {
       "id": "cursor-projektmall-ci-preview-20261127",
