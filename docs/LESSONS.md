@@ -14,6 +14,12 @@ vm saknar det) och får bara måla när rutten är `beslut` och beslutsvyn fakti
 ritats (`[data-filter]`/`#beslutStatus`), annars kraschar `test-v3-beslut-larm`
 m.fl. i `kontrakt.yml`.
 
+2026-11-28, BYGGPLAN K5 / «ingen väntar»: när Cursor-uppdrag väntar
+CI/merge (#1136, #1144) ta nästa redo BYGGPLAN-rad utan beroenden (K5
+PR-mall), reservera egen `cursor/`-gren och rör inte andras öppna PR:er.
+`.github/pull_request_template.md` är C-lista — Cursor öppnar PR, Tobias
+mergar. BYGGPLAN.json-status uppdateras när #1142 är på main.
+
 2026-11-28, projektmall #1134 (Cursor, Claude-block): `projektmall/tests/` kopieras
 in i varje zeus-projekt-cell — inga prov får kräva `cloud.provision` eller
 Project-Zeus som cwd. Zeus-prov (MALL_MAX, provisionerad `npm test`) hör hemma i
@@ -25,6 +31,7 @@ får aldrig vara klart-när- eller mergekrav i mallen; lägg negativa proven i
 `projektmall/tests/`. Ändring i `RESERVATIONER.json` kräver ombyggnad av
 `sites-admin/v3/index.html` (`node sites-admin/build.mjs`) annars faller
 `tests.test_contracts`.
+
 
 2026-11-26, protokoll #1095 (Claude GODKÄNN EFTER RÄTTNING på c3608147): ett
 "hashbundet" ja utan SQL-fil är inte drift-ja. RLS-väntelistan får ingen
