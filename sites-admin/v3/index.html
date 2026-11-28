@@ -13976,12 +13976,14 @@ function prLageKort(lr,puls,plan,forl,hand,ledarbeslut){
  return h+'</section>';
 }
 function prLageKortKort(lr,puls,plan,forl){
+ const resultat=prVerifieratResultat(puls,forl,null);
  const nasta=lageKant(lr)?lr.nasta_steg:'Läge okänt';
  const ansvarig=prAnsvarigText(lr)||'—';
  const hinder=prHinderText(lr,puls,forl,plan);
  const agerar=prAgerarIgenText(lr,puls)||'—';
  const prelim=prPlanPreliminar(plan);
  return '<p class="pr-lage-kort">'
+  +(resultat?'<span><b>Senaste:</b> '+esc(resultat)+'</span>':'')
   +'<span><b>Nästa:</b> '+esc(nasta)+'</span>'
   +'<span><b>Ansvarig:</b> '+esc(ansvarig)+'</span>'
   +(hinder?'<span class="pr-lage-hinder"><b>Hinder:</b> '+esc(hinder)+'</span>':'')
