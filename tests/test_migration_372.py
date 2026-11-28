@@ -1,27 +1,30 @@
 from pathlib import Path
 import unittest
 
+
 ROOT = Path(__file__).resolve().parents[1]
-SQL = (ROOT / "supabase/migrations/372_tva_statusar_per_steg.sql").read_text(encoding="utf-8")
+SQL = (
+    ROOT / "supabase/migrations/372_tva_statusar_per_steg.sql"
+).read_text(encoding="utf-8")
 
 
 class Migration372(unittest.TestCase):
-    def test_tva_statusar_i_fyra_stegtabeller(self):
+    def test_tva_statusar_for_fyra_steg(self):
         for table in ("agent_tasks", "zeus_byggplaner", "zeus_byggorder", "zeus_moln_korningar"):
-            block = SQL[SQL.index("alter table public." + table):]
-            self.assertIn("teknisk_status", block[:700])
-            self.assertIn("acceptans_status", block[:700])
+            self.assertIn("from public." + table, SQL)
+        self.assertIn("as teknisk_status", SQL)
+        self.assertIn("as acceptans_status", SQL)
 
-    def test_fyra_belagda_falskt_grona_fall(self):
-        for marker in ("projektanalys_nekad", "then 'noop'", "zeus_repo_lasningar", "zeus_projektbyggen"):
-            self.assertIn(marker, SQL)
+    def test_statusfakta_andrar_inte_kallrader_eller_stoppvakt(self):
+        self.assertNotIn("update public.", SQL.lower())
+        self.assertNotIn("zeus_stopp_svep_339", SQL)
 
-    def test_statusfakta_hojer_inte_mandat(self):
-        low = SQL.lower()
-        self.assertNotIn("grant execute", low)
-        self.assertNotRegex(low, r"\bgrant\s")
-        self.assertIn("security_invoker=true", low)
-        self.assertIn("revoke all on public.zeus_stegstatus_372", low)
+    def test_vyn_hojer_inte_skrivmandat(self):
+        self.assertIn("security_invoker=true", SQL)
+        grants = [line for line in SQL.splitlines() if line.startswith("grant ")]
+        self.assertEqual(grants, [
+            "grant select on public.zeus_stegstatus_372 to authenticated, service_role;"
+        ])
 
 
 if __name__ == "__main__":
