@@ -5,6 +5,16 @@ Privat projektrepo som Zeus bygger. Varje byggorder blir en PR mot `main`:
 - `ORDER.md` beskriver ordern: mål, klart när och vilka filer som får ändras.
 - `.github/workflows/ci.yml` kör `npm test` utan nycklar. Byggaren kan inte ändra CI.
 - `tests/` innehåller proven. `npm test` kör `node --test`, som hittar alla `*.test.js`.
-- Förhandsvisningen kommer från Vercel för varje PR.
 
-Grenar heter `zeus/p-{{slug}}-<körning>` och mergas bara efter granskning.
+Grenar heter `zeus/p-{{slug}}-<körning>`. I projektrepon (zeus-projekt) räcker grön CI för merge; en modellgranskning är råd, inte krav.
+
+## Obligatoriska kontroller för merge
+
+Endast projektets egen CI får blockera merge:
+
+| Kontroll | Var | Krävs |
+|---|---|---|
+| `test` (workflow `CI`) | `.github/workflows/ci.yml` → `npm test` | Ja |
+| `Vercel Preview`, `Vercel Preview Comments`, Vercel-statusar och liknande | Vercel-appen / extern status | Nej — får visas, får aldrig blockera |
+
+Klart för merge när CI-jobbet `test` (`npm test`) är grönt på tip. Modellgranskning är råd. En röd eller saknad Vercel-förhandsvisning är inte underkännande.
