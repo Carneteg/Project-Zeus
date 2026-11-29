@@ -2,6 +2,8 @@
 # Körs på main-pushar, varje pull request och varje natt. Ägare: Claude Code.
 # Databaskedjan (jobben databasvag, databasdel och databas) körs bara när ändringen rör det kedjan läser, och då i
 # fem parallella delar; regeln, delarna och hur man tvingar fram en full körning står i docs/zeus/CI.md.
+# Z0 (Tobias 28/11 och 29/11): på en pull request körs kedjan dessutom bara med etiketten klar-for-merge, och aldrig om
+# när exakt samma träd redan har varit grönt med alla delar (scripts/ci_databas_behovs.py, vag och bevis).
 # Feature-brancher får samma kontroll via pull_request utan en blockerande dubblett.
 name: Kontrakt
 
@@ -9,6 +11,10 @@ on:
   push:
     branches: [main]
   pull_request:
+    # labeled (Z0): när etiketten klar-for-merge sätts startar kedjan utan en ny push. Andra etiketter startar också en
+    # körning (GitHub kan inte filtrera på etikettens namn); den köar bakom en pågående körning i stället för att avbryta
+    # den (concurrency nedan) och kör inte om kedjan när trädet redan är grönt.
+    types: [opened, synchronize, reopened, labeled]
   # Natt och paus (Tobias 2026-11-17): hela Kontrakt varje natt, med samma jobb som en push till main, alltså hela
   # DB-kedjan. schedule körs bara på standardgrenens senaste commit (main), aldrig på en PR-gren. En röd natt pausar
   # auto-mergen (scripts/agarbeslut_verkstall.nattlage) tills nästa gröna natt eller en grön omkörning av den röda
@@ -26,9 +32,11 @@ on:
 # Snabbspåret (2026-11-24) hoppar bara över databaskedjans delar (jobbet databasdel) på en pull request som inte rör
 # kedjan; det obligatoriska jobbet databas körs och slutar med success ändå (scripts/ci_databas_behovs.py). Lägre kostnad
 # (Tobias 2026-11-26, punkt 1): samma regel gäller nu också push till main; natten kör alltid hela kedjan.
+# Z0: en etikett som inte är klar-for-merge avbryter inget; körningen väntar i gruppen tills den pågående är klar och
+# finner då beviset för samma träd. En ny push och etiketten klar-for-merge avbryter som förut.
 concurrency:
   group: kontrakt-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (github.event.action != 'labeled' || github.event.label.name == 'klar-for-merge') }}
 
 permissions:
   contents: read
@@ -118,6 +126,7 @@ jobs:
           node sites-admin/test-v3-audit-cache.cjs
           node sites-admin/test-v3-projektsidor.cjs
           node sites-admin/test-v3-ide-oppna-lank.cjs
+          node sites-admin/test-v3-omradesflikar-m1.cjs
           node sites-admin/test-mandat-research.cjs
           node sites-admin/test-leveranssteg.cjs
           node sites-admin/test-idekostnad.cjs
@@ -187,12 +196,21 @@ jobs:
   # Snabbspår (Tobias 2026-11-24, Geminis plan fas 2; 2026-11-26 punkt 1): en pull request eller en push till main som
   # bara ändrar filer som kedjan aldrig läser kör inga delar. Jobbet databas körs och slutar med success ändå, så
   # kvalitetskvittot och auto-mergen ser samma obligatoriska kontroller. Natten kör alltid hela kedjan.
+  # Z0: utdata databas är true (kör delarna), false (behövs inte), redan (samma träd redan grönt med alla delar, beviset
+  # i bevis) eller vantar (PR utan klar-for-merge: jobbet databas blir rött med den orsaken, aldrig grönt).
   databasvag:
     name: Databaskedjan, snabbspår
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Bara läsrätt: beviset läses ur check runs, annotationer och körningar (scripts/ci_databas_behovs.bevis).
+    permissions:
+      contents: read
+      actions: read
+      checks: read
     outputs:
       databas: ${{ steps.vag.outputs.databas }}
+      trad: ${{ steps.vag.outputs.trad }}
+      bevis: ${{ steps.vag.outputs.bevis }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -204,13 +222,17 @@ jobs:
         id: vag
         env:
           BEFORE: ${{ github.event.before }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          ETIKETTER: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          GH_TOKEN: ${{ github.token }}
         run: python3 -I scripts/ci_databas_behovs.py
 
   databasdel:
     name: Databaskedjan, del ${{ matrix.del }}
     needs: databasvag
     # Det enda jobbet som kan hoppas över, och aldrig på natten. Kontrollen heter då inte som någon obligatorisk kontroll.
-    if: needs.databasvag.outputs.databas != 'false'
+    # Bara true kör delarna; ett saknat beslut kör dem inte, men då är snabbspåret rött och jobbet databas rött.
+    if: needs.databasvag.outputs.databas == 'true'
     runs-on: ubuntu-latest
     # Varje del bygger sin egen bas (14–24 minuter) och kör sedan sin del: bas 24–43 minuter, slutdelarna 27–45
     # (räknat på körningarna 45810756462, 45791480465 och 45801565237). En del som når gränsen ger rött i jobbet databas.
@@ -273,15 +295,33 @@ jobs:
         env:
           VAG: ${{ needs.databasvag.result }}
           BEHOVS: ${{ needs.databasvag.outputs.databas }}
+          TRAD: ${{ needs.databasvag.outputs.trad }}
+          BEVIS: ${{ needs.databasvag.outputs.bevis }}
           DELAR: ${{ needs.databasdel.result }}
+          KORNING: ${{ github.run_id }}
+        # Grönt bara i tre fall: alla delar kördes och är gröna; kedjan behövdes inte; eller samma träd var redan grönt
+        # med alla delar i körningen BEVIS. Notisen "Databaskedjan grön" skrivs bara i det första fallet: den är beviset
+        # som en senare körning på samma träd läser (scripts/ci_databas_behovs.bevis), så ett bevis pekar alltid på en
+        # körning där delarna faktiskt kördes.
         run: |
           echo "snabbspåret: $VAG (databas=$BEHOVS), delarna: $DELAR"
           if [ "$VAG" = success ] && [ "$BEHOVS" = true ] && [ "$DELAR" = success ]; then
             echo "Alla delar av databaskedjan är gröna."
+            if [[ "$TRAD" =~ ^[0-9a-f]{40}$ ]] && [[ "$KORNING" =~ ^[0-9]+$ ]]; then
+              echo "::notice title=Databaskedjan grön::träd $TRAD, körning $KORNING"
+            fi
           elif [ "$VAG" = success ] && [ "$BEHOVS" = false ] && [ "$DELAR" = skipped ]; then
             echo "Databaskedjan behövdes inte för den här ändringen (se jobbet Databaskedjan, snabbspår)."
+          elif [ "$VAG" = success ] && [ "$BEHOVS" = redan ] && [ "$DELAR" = skipped ] && [[ "$BEVIS" =~ ^[0-9]+$ ]]; then
+            echo "Samma träd var redan grönt med alla delar i körning $BEVIS; delarna kördes inte om (se jobbet Databaskedjan, snabbspår)."
+          elif [ "$VAG" = success ] && [ "$BEHOVS" = vantar ] && [ "$DELAR" = skipped ]; then
+            echo "::error title=Databaskedjan väntar på klar-for-merge::Ändringen kräver databaskedjan, och den körs på en pull request först när PR:en har etiketten klar-for-merge. Inget prov har körts eller fallit. Sätt etiketten när PR:en är klar, så körs kedjan på den här headen."
+            exit 1
+          elif [ "$DELAR" = cancelled ] || [ "$VAG" = cancelled ]; then
+            echo "::error title=Databaskedjan avbruten::Körningen avbröts innan kedjan var klar, vanligen för att en nyare push till PR:en ersatte den (cancel-in-progress). Det säger inget om proven; kedjan är bara inte grön på den här headen. Se körningen för den nya headen, och delarnas loggar om någon del hann bli röd före avbrottet."
+            exit 1
           else
-            echo "::error title=Databaskedjan::En del av databaskedjan är röd, avbruten eller saknas. Se jobben Databaskedjan, del ..."
+            echo "::error title=Databaskedjan::En del av databaskedjan är röd eller saknas. Se jobben Databaskedjan, del ..."
             exit 1
           fi
 

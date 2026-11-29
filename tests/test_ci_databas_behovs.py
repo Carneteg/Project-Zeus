@@ -43,7 +43,8 @@ class Beslut(unittest.TestCase):
                  "docs/LESSONS.md", "docs/reviews/MIGRATION-337-DRIFT-2026-11-23.md", "docs/plan/x.md",
                  "docs/reviews/annan-granskning.md", "supabase/migrations/STATUS.json",
                  "supabase/migrations/DRIFT_JA.json", "sites-admin/v3/src/js/50a-ideer.js", "sites-admin/v3/index.html",
-                 "sites-admin/test-v3-puls.cjs", "admin/index.html", "projektmall/index.html", "README.md", "AGENTS.md"]
+                 "sites-admin/test-v3-puls.cjs", "admin/index.html", "projektmall/index.html", "README.md", "AGENTS.md",
+                 ".gitignore", "sites-admin/.gitignore"]
         for h in ("pull_request", "push"):
             with self.subTest(h=h):
                 kor, motiv = cdb.beslut(h, filer)
@@ -81,7 +82,7 @@ class Beslut(unittest.TestCase):
     def test_okand_eller_ny_toppnivamapp_och_rotfiler_kor(self):
         for f in ("nymapp/x.txt", "products/a.md", "vendor/axe/axe.min.js", ".github/workflows/zeus-quality.yml",
                   ".github/CODEOWNERS", "worker_v1_2.py", "safety_v2.py", "requirements-worker.txt", ".mcp.json",
-                  "docsx/a.md", "Docs/a.md"):
+                  "docsx/a.md", "Docs/a.md", ".gitattributes", ".gitignore.bak", "x/.gitignore", ".gitignorex"):
             with self.subTest(f=f):
                 kor, motiv = cdb.beslut("pull_request", ["docs/zeus/AGARBESLUT.md", f])
                 self.assertTrue(kor)
@@ -131,11 +132,18 @@ def _slutprov(text):
     return [tuple(p.split(":")) for p in rad.split()]
 
 
-def _utfall(steg, vag, behovs, delar):
-    """Kör det samlande jobbets steg som i Actions (bash -e) med givna utfall; ger slutstatus."""
+TRAD = "a" * 40
+
+
+def _kor_steg(steg, vag, behovs, delar, trad=TRAD, bevis="", korning="4711"):
+    """Kör det samlande jobbets steg som i Actions (bash -e) med givna utfall."""
     import os
-    env = dict(os.environ, VAG=vag, BEHOVS=behovs, DELAR=delar)
-    return subprocess.run(["bash", "-e", "-c", steg["run"]], env=env, capture_output=True, text=True).returncode
+    env = dict(os.environ, VAG=vag, BEHOVS=behovs, DELAR=delar, TRAD=trad, BEVIS=bevis, KORNING=korning)
+    return subprocess.run(["bash", "-e", "-c", steg["run"]], env=env, capture_output=True, text=True)
+
+
+def _utfall(steg, vag, behovs, delar, **kw):
+    return _kor_steg(steg, vag, behovs, delar, **kw).returncode
 
 
 class Workflow(unittest.TestCase):
@@ -153,36 +161,85 @@ class Workflow(unittest.TestCase):
         self.assertEqual([k for k, j in self.jobb.items() if j["name"] == NAMN], ["databas"])
 
     def test_samlande_jobbet_ar_gront_bara_nar_alla_delar_ar_grona_eller_kedjan_inte_behovs(self):
+        """Invarianten (Z0 punkt 2): grönt bara när alla delar kördes och är gröna, när kedjan inte behövdes, eller när
+        samma träd redan var grönt (redan med ett körnings-id). vantar, avbrutet och allt annat är rött."""
         (steg,) = self.jobb["databas"]["steps"]
         self.assertEqual(steg["env"], {"VAG": "${{ needs.databasvag.result }}",
                                        "BEHOVS": "${{ needs.databasvag.outputs.databas }}",
-                                       "DELAR": "${{ needs.databasdel.result }}"})
+                                       "TRAD": "${{ needs.databasvag.outputs.trad }}",
+                                       "BEVIS": "${{ needs.databasvag.outputs.bevis }}",
+                                       "DELAR": "${{ needs.databasdel.result }}",
+                                       "KORNING": "${{ github.run_id }}"})
         self.assertNotIn("if", steg)
         self.assertNotIn("continue-on-error", steg)
         self.assertEqual(_utfall(steg, "success", "true", "success"), 0)
         self.assertEqual(_utfall(steg, "success", "false", "skipped"), 0)
+        self.assertEqual(_utfall(steg, "success", "redan", "skipped", bevis="123"), 0)
         utfall = ("success", "failure", "cancelled", "skipped", "")
         for vag in utfall:
-            for behovs in ("true", "false", "", "TRUE"):
+            for behovs in ("true", "false", "redan", "vantar", "", "TRUE", "Redan"):
                 for delar in utfall:
-                    if (vag, behovs, delar) in (("success", "true", "success"), ("success", "false", "skipped")):
-                        continue
-                    with self.subTest(vag=vag, behovs=behovs, delar=delar):
-                        self.assertEqual(_utfall(steg, vag, behovs, delar), 1)
+                    for bevis in ("123", "", "12a", "1\n2"):
+                        gron = (vag, behovs, delar) in (("success", "true", "success"), ("success", "false", "skipped")) \
+                            or ((vag, behovs, delar) == ("success", "redan", "skipped") and bevis == "123")
+                        with self.subTest(vag=vag, behovs=behovs, delar=delar, bevis=bevis):
+                            self.assertEqual(_utfall(steg, vag, behovs, delar, bevis=bevis), 0 if gron else 1)
+
+    def test_vantar_och_avbrutet_ar_roda_med_lasbar_orsak(self):
+        (steg,) = self.jobb["databas"]["steps"]
+        r = _kor_steg(steg, "success", "vantar", "skipped")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("::error title=Databaskedjan väntar på klar-for-merge::", r.stdout)
+        self.assertIn("Inget prov har körts eller fallit", r.stdout)
+        for vag, delar in (("success", "cancelled"), ("cancelled", "skipped"), ("cancelled", "cancelled")):
+            r = _kor_steg(steg, vag, "true", delar)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("::error title=Databaskedjan avbruten::", r.stdout)
+            self.assertIn("nyare push", r.stdout)
+        r = _kor_steg(steg, "success", "true", "failure")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("::error title=Databaskedjan::En del av databaskedjan är röd", r.stdout)
+
+    def test_gron_notis_bara_nar_delarna_kordes(self):
+        """Notisen är beviset som en senare körning läser; den får bara finnas när alla delar kördes gröna."""
+        (steg,) = self.jobb["databas"]["steps"]
+        r = _kor_steg(steg, "success", "true", "success")
+        self.assertEqual(r.returncode, 0)
+        rader = [x for x in r.stdout.splitlines() if x.startswith("::notice title=Databaskedjan grön::")]
+        self.assertEqual(rader, ["::notice title=Databaskedjan grön::träd %s, körning 4711" % TRAD])
+        m = cdb.GRON_TEXT.fullmatch(rader[0].split("::", 2)[2])
+        self.assertEqual(m.groups(), (TRAD, "4711"))
+        for args, kw in ((("success", "false", "skipped"), {}), (("success", "redan", "skipped"), {"bevis": "9"}),
+                         (("success", "vantar", "skipped"), {}), (("success", "true", "failure"), {}),
+                         (("success", "true", "cancelled"), {})):
+            with self.subTest(args=args):
+                self.assertNotIn("Databaskedjan grön", _kor_steg(steg, *args, **kw).stdout)
+        for trad in ("", "A" * 40, "a" * 39, TRAD + "\n::notice title=Databaskedjan grön::träd " + "b" * 40):
+            with self.subTest(trad=trad):
+                r = _kor_steg(steg, "success", "true", "success", trad=trad)
+                self.assertEqual(r.returncode, 0)
+                self.assertNotIn("Databaskedjan grön", r.stdout)
 
     def test_snabbsparet_avgor_om_delarna_kors(self):
         vag = self.jobb["databasvag"]
         self.assertNotIn("if", vag)
         self.assertNotIn("needs", vag)
-        self.assertEqual(vag["outputs"], {"databas": "${{ steps.vag.outputs.databas }}"})
+        self.assertEqual(vag["outputs"], {"databas": "${{ steps.vag.outputs.databas }}",
+                                          "trad": "${{ steps.vag.outputs.trad }}",
+                                          "bevis": "${{ steps.vag.outputs.bevis }}"})
         self.assertEqual(vag["steps"][0]["with"]["fetch-depth"], 2)
         self.assertIs(vag["steps"][0]["with"]["persist-credentials"], False)
         (steg,) = [s for s in vag["steps"] if s.get("id") == "vag"]
         self.assertIn("ci_databas_behovs.py", steg["run"])
-        self.assertEqual(steg["env"], {"BEFORE": "${{ github.event.before }}"})
+        self.assertEqual(steg["env"], {"BEFORE": "${{ github.event.before }}",
+                                       "PR_HEAD": "${{ github.event.pull_request.head.sha }}",
+                                       "ETIKETTER": "${{ toJSON(github.event.pull_request.labels.*.name) }}",
+                                       "GH_TOKEN": "${{ github.token }}"})
+        self.assertEqual(vag["permissions"], {"contents": "read", "actions": "read", "checks": "read"})
+        self.assertEqual(set(vag["outputs"]), {"databas", "trad", "bevis"})
         delar = self.jobb["databasdel"]
         self.assertEqual(delar["needs"], "databasvag")
-        self.assertEqual(delar["if"], "needs.databasvag.outputs.databas != 'false'")
+        self.assertEqual(delar["if"], "needs.databasvag.outputs.databas == 'true'")
 
     def test_varje_del_kor_selftest_med_sin_del_och_inget_steg_far_falla_tyst(self):
         delar = self.jobb["databasdel"]
@@ -202,6 +259,38 @@ class Workflow(unittest.TestCase):
         checkout = [s for s in delar["steps"] if s.get("uses", "").startswith("actions/checkout@")]
         self.assertEqual(len(checkout), 1)
         self.assertIs(checkout[0]["with"]["persist-credentials"], False)
+
+    def test_namnen_i_skriptet_ar_workflowens(self):
+        self.assertEqual(cdb.NAMN, self.jobb["databas"]["name"])
+        self.assertEqual(cdb.NAMN, NAMN)
+        self.assertEqual(list(cdb.DELAR), self.jobb["databasdel"]["strategy"]["matrix"]["del"])
+        self.assertEqual(cdb.DELNAMN.replace("%s", "${{ matrix.del }}"), self.jobb["databasdel"]["name"])
+        self.assertTrue((REPO / cdb.WORKFLOW).is_file())
+        self.assertIn("title=%s::" % cdb.GRON_TITEL, self.jobb["databas"]["steps"][0]["run"])
+
+    def test_pull_request_med_labeled_och_ko_for_andra_etiketter(self):
+        wf = yaml.safe_load((REPO / ".github/workflows/kontrakt.yml").read_text(encoding="utf-8"))
+        on = wf[True]  # PyYAML läser nyckeln on som True
+        self.assertEqual(on["pull_request"], {"types": ["opened", "synchronize", "reopened", "labeled"]})
+        self.assertEqual(on["push"], {"branches": ["main"]})
+        self.assertEqual(wf["concurrency"]["cancel-in-progress"],
+                         "${{ github.event_name == 'pull_request' && (github.event.action != 'labeled' || "
+                         "github.event.label.name == 'klar-for-merge') }}")
+        self.assertEqual(cdb.ETIKETT, "klar-for-merge")
+        # Bara databasvag får mer än läsrätt till innehållet, och bara läsrätt.
+        self.assertEqual(wf["permissions"], {"contents": "read"})
+        for namn, j in wf["jobs"].items():
+            if namn != "databasvag":
+                self.assertNotIn("permissions", j, namn)
+        text = (REPO / ".github/workflows/kontrakt.yml").read_text(encoding="utf-8")
+        self.assertEqual(text.count("github.token"), 1)
+        self.assertNotIn("secrets.", text)
+
+    def test_m1_provet_star_i_klientlistan(self):
+        """Det enda provet som renderar Roadmap-fliken med uppdragsrader (Z0 punkt 5)."""
+        (steg,) = [s for s in self.jobb["sites"]["steps"] if s.get("name") == "Kommandobryggans klienttester"]
+        self.assertIn("node sites-admin/test-v3-omradesflikar-m1.cjs\n", steg["run"])
+        self.assertTrue((REPO / "sites-admin/test-v3-omradesflikar-m1.cjs").is_file())
 
     def test_ovriga_jobb_ar_orörda(self):
         for namn in ("python", "sites", "vaxel"):
@@ -344,7 +433,10 @@ class Skript(unittest.TestCase):
             r = subprocess.run([sys.executable, "-I", str(REPO / "scripts/ci_databas_behovs.py")],
                                env=env, capture_output=True, text=True, check=True)
             self.assertIn("hela", r.stdout)
-            self.assertEqual(pathlib.Path(ut).read_text(encoding="utf-8"), "databas=true\n")
+            rader = pathlib.Path(ut).read_text(encoding="utf-8").splitlines()
+            self.assertEqual(rader[0], "databas=true")
+            self.assertRegex(rader[1], r"^trad=[0-9a-f]{40}$")
+            self.assertEqual(rader[2:], ["bevis="])
         finally:
             os.unlink(ut)
 
@@ -384,7 +476,8 @@ class RiktigDiff(unittest.TestCase):
         r = subprocess.run([sys.executable, "-I", str(REPO / "scripts/ci_databas_behovs.py")], env=env, cwd=self.repo,
                            capture_output=True, text=True)
         try:
-            return r, pathlib.Path(ut).read_text(encoding="utf-8")
+            # Z0: utdata har också trad och bevis; de här proven läser beslutet, första raden.
+            return r, pathlib.Path(ut).read_text(encoding="utf-8").split("\n", 1)[0] + "\n"
         finally:
             os.unlink(ut)
 
@@ -392,9 +485,12 @@ class RiktigDiff(unittest.TestCase):
         _git(self.repo, "mv", "supabase/migrations/351_x.sql", "docs/zeus/351_x.sql")
         _git(self.repo, "commit", "-q", "-m", "flytt")
         self.assertIn("supabase/migrations/351_x.sql", cdb.andrade_filer(self.repo))
-        r, ut = self.kor()
+        r, ut = self.kor(ETIKETTER='["klar-for-merge"]')
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(ut, "databas=true\n")
+        # Z0: utan etiketten väntar kedjan (rött), den hoppas aldrig över.
+        r, ut = self.kor()
+        self.assertEqual(ut, "databas=vantar\n")
 
     def test_bara_sakra_filer_ger_false_och_en_notis(self):
         pathlib.Path(self.repo, "docs/zeus/ö.md").write_text("ö\n", encoding="utf-8")
@@ -462,6 +558,338 @@ class RiktigDiff(unittest.TestCase):
         spec.loader.exec_module(mv)
         self.assertIn("scripts/ci_databas_behovs.py", mv.C_FILER)
         self.assertIn("scripts/ci_databas_behovs.py", mv.EGEN_KOD_FILER)
+
+
+# ---------------------------------------------------------------- Z0: etiketten, beviset och invarianten
+
+REPO_NAMN = "Carneteg/Project-Zeus"
+HEAD_SHA = "b" * 40
+MERGE_SHA = "c" * 40
+KORNING = 46245986900
+JOBB = 141311154580
+
+
+class FalskGitHub:
+    """GitHubs svar för en grön körning av Kontrakt på HEAD_SHA där alla delar kördes, i den form API:et har
+    (kontrollerat 2026-11-29 mot körning 46262765959: check run-id = jobb-id, notisen blir en annotation med
+    annotation_level notice, title och message; körningens path är .github/workflows/kontrakt.yml)."""
+
+    def __init__(self, trad=TRAD):
+        self.anrop = []
+        self.check_runs = [{"id": JOBB, "name": NAMN, "app": {"slug": "github-actions"}, "status": "completed",
+                            "conclusion": "success", "head_sha": HEAD_SHA}]
+        self.annotationer = {JOBB: [
+            {"annotation_level": "warning", "title": "", "message": "Node.js 20 is deprecated."},
+            {"annotation_level": "notice", "title": "Databaskedjan grön",
+             "message": "träd %s, körning %d" % (trad, KORNING)}]}
+        self.jobb = {JOBB: {"id": JOBB, "name": NAMN, "conclusion": "success", "head_sha": HEAD_SHA,
+                            "run_id": KORNING, "run_attempt": 1}}
+        self.korningar = {KORNING: {"id": KORNING, "path": ".github/workflows/kontrakt.yml", "event": "pull_request",
+                                    "head_sha": HEAD_SHA, "repository": {"full_name": REPO_NAMN}}}
+        self.forsok = {(KORNING, 1): [{"id": 1000 + i, "name": "Databaskedjan, del " + d, "conclusion": "success"}
+                                      for i, d in enumerate(cdb.DELAR)]
+                       + [{"id": JOBB, "name": NAMN, "conclusion": "success"},
+                          {"id": 999, "name": "Databaskedjan, snabbspår", "conclusion": "success"}]}
+        self.pulls = {MERGE_SHA: [{"number": 1163, "merge_commit_sha": MERGE_SHA, "merged_at": "2026-11-29T13:07:52Z",
+                                   "base": {"ref": "main"}, "head": {"sha": HEAD_SHA}}]}
+        self.fel = None
+
+    def __call__(self, path):
+        import re
+        self.anrop.append(path)
+        if self.fel:
+            raise self.fel
+        pre = "/repos/%s" % REPO_NAMN
+        assert path.startswith(pre + "/"), path
+        path = path[len(pre):]
+        m = re.fullmatch(r"/commits/([0-9a-f]{40})/check-runs\?check_name=([^&]+)&filter=all&per_page=100&page=1", path)
+        if m:
+            import urllib.parse
+            assert urllib.parse.unquote(m.group(2)) == NAMN
+            return {"total_count": 1, "check_runs": [r for r in self.check_runs if r.get("head_sha") == m.group(1)]}
+        m = re.fullmatch(r"/check-runs/(\d+)/annotations\?per_page=100", path)
+        if m:
+            return self.annotationer.get(int(m.group(1)), [])
+        m = re.fullmatch(r"/actions/jobs/(\d+)", path)
+        if m:
+            return self.jobb[int(m.group(1))]
+        m = re.fullmatch(r"/actions/runs/(\d+)", path)
+        if m:
+            return self.korningar[int(m.group(1))]
+        m = re.fullmatch(r"/actions/runs/(\d+)/attempts/(\d+)/jobs\?per_page=100", path)
+        if m:
+            return {"jobs": self.forsok[(int(m.group(1)), int(m.group(2)))]}
+        m = re.fullmatch(r"/commits/([0-9a-f]{40})/pulls", path)
+        if m:
+            return self.pulls.get(m.group(1), [])
+        raise AssertionError("oväntat anrop " + path)
+
+
+class Vag(unittest.TestCase):
+    """Z0 punkt 1–3: etiketten på PR, beviset för samma träd, natten alltid hel."""
+
+    def test_tabellen(self):
+        E = ["klar-for-merge"]
+        fall = [
+            # (händelse, behövs, etiketter, bevis) -> utfall
+            (("pull_request", False, [], False), "false"),
+            (("pull_request", False, E, True), "false"),
+            (("pull_request", True, [], False), "vantar"),
+            (("pull_request", True, ["annan", "Klar-for-merge", "klar-for-merge "], False), "vantar"),
+            (("pull_request", True, E, False), "true"),
+            (("pull_request", True, ["annan"] + E, False), "true"),
+            (("pull_request", True, [], True), "redan"),
+            (("pull_request", True, E, True), "redan"),
+            (("push", True, [], False), "true"),
+            (("push", True, [], True), "redan"),
+            (("push", False, [], False), "false"),
+            (("schedule", True, [], False), "true"),
+            (("schedule", True, E, True), "true"),
+            (("workflow_dispatch", True, E, True), "true"),
+            (("", True, [], True), "true"),
+        ]
+        for args, ut in fall:
+            with self.subTest(args=args):
+                self.assertEqual(cdb.vag(*args), ut)
+
+    def test_invarianten_over_alla_kombinationer(self):
+        """När kedjan behövs blir utfallet aldrig false, och redan bara med ett bevis; utan bevis och utan etikett på
+        en PR blir det vantar, aldrig något som kan bli grönt utan att delarna körs."""
+        for h in ("pull_request", "push", "schedule", "", "merge_group"):
+            for et in ([], ["klar-for-merge"], ["x"]):
+                for b in (False, True):
+                    with self.subTest(h=h, et=et, b=b):
+                        ut = cdb.vag(h, True, et, b)
+                        self.assertNotEqual(ut, "false")
+                        if ut == "redan":
+                            self.assertTrue(b)
+                        if not b and h == "pull_request":
+                            self.assertEqual(ut, "true" if "klar-for-merge" in et else "vantar")
+
+    def test_etiketter_las_fail_closed(self):
+        self.assertEqual(cdb.etiketter('[\n  "klar-for-merge",\n  "x"\n]'), ["klar-for-merge", "x"])
+        for text in (None, "", "null", "{}", '"klar-for-merge"', '[1]', '[["klar-for-merge"]]', "[", "klar-for-merge"):
+            with self.subTest(text=text):
+                self.assertEqual(cdb.etiketter(text), [])
+
+
+class Bevis(unittest.TestCase):
+    """Z0 punkt 3: "bevisa hur du vet att det var grönt". Varje led läses, och varje avvikelse ger inget bevis."""
+
+    def test_gron_korning_med_alla_delar_ar_bevis(self):
+        gh = FalskGitHub()
+        korning, motiv = cdb.bevis(gh, REPO_NAMN, HEAD_SHA, TRAD)
+        self.assertEqual(korning, KORNING)
+        self.assertIn("redan grönt med alla 5 delar i körning %d" % KORNING, motiv)
+        self.assertIn("filter=all", gh.anrop[0])
+
+    def test_varje_avvikelse_ger_inget_bevis(self):
+        def satt(f):
+            gh = FalskGitHub()
+            f(gh)
+            return gh
+        fall = {
+            "annat träd": lambda gh: gh.annotationer[JOBB][1].update(message="träd %s, körning %d" % ("d" * 40, KORNING)),
+            "notis med annan titel": lambda gh: gh.annotationer[JOBB][1].update(title="Databaskedjan"),
+            "varning i stället för notis": lambda gh: gh.annotationer[JOBB][1].update(annotation_level="warning"),
+            "text med tillägg": lambda gh: gh.annotationer[JOBB][1].update(
+                message="träd %s, körning %d extra" % (TRAD, KORNING)),
+            "ingen notis": lambda gh: gh.annotationer.update({JOBB: []}),
+            "check run röd": lambda gh: gh.check_runs[0].update(conclusion="failure"),
+            "check run skipped": lambda gh: gh.check_runs[0].update(conclusion="skipped"),
+            "check run pågår": lambda gh: gh.check_runs[0].update(status="in_progress"),
+            "annan app": lambda gh: gh.check_runs[0].update(app={"slug": "annan"}),
+            "annat namn": lambda gh: gh.check_runs[0].update(name="Databaskedjan, snabbspår"),
+            "jobb på annan körning": lambda gh: gh.jobb[JOBB].update(run_id=KORNING + 1),
+            "jobb rött": lambda gh: gh.jobb[JOBB].update(conclusion="failure"),
+            "jobb på annan head": lambda gh: gh.jobb[JOBB].update(head_sha="e" * 40),
+            "annan workflow": lambda gh: gh.korningar[KORNING].update(path=".github/workflows/x.yml"),
+            "push i stället för pull_request": lambda gh: gh.korningar[KORNING].update(event="push"),
+            "körning på annan head": lambda gh: gh.korningar[KORNING].update(head_sha="e" * 40),
+            "annat repo": lambda gh: gh.korningar[KORNING].update(repository={"full_name": "x/Project-Zeus"}),
+            "en del överhoppad": lambda gh: gh.forsok[(KORNING, 1)][0].update(conclusion="skipped"),
+            "en del avbruten": lambda gh: gh.forsok[(KORNING, 1)][4].update(conclusion="cancelled"),
+            "en del saknas": lambda gh: gh.forsok[(KORNING, 1)].pop(2),
+            "en del två gånger": lambda gh: gh.forsok[(KORNING, 1)].append(dict(gh.forsok[(KORNING, 1)][1])),
+            "snabbspårets överhoppade matris": lambda gh: gh.forsok.update({(KORNING, 1): [
+                {"id": 1, "name": "Databaskedjan, del ${{ matrix.del }}", "conclusion": "skipped"},
+                {"id": JOBB, "name": NAMN, "conclusion": "success"}]}),
+            "jobbet saknas i försöket": lambda gh: gh.forsok[(KORNING, 1)].pop(5),
+            "API-fel": lambda gh: setattr(gh, "fel", OSError("nät")),
+            "konstigt svar": lambda gh: setattr(gh, "check_runs", "inte en lista"),
+        }
+        for vad, f in fall.items():
+            with self.subTest(vad=vad):
+                korning, motiv = cdb.bevis(satt(f), REPO_NAMN, HEAD_SHA, TRAD)
+                self.assertIsNone(korning, vad)
+                self.assertTrue(motiv.startswith("inget bevis"), motiv)
+
+    def test_fel_indata_fragar_inte_github(self):
+        for repo, head, trad in ((REPO_NAMN, "", TRAD), (REPO_NAMN, HEAD_SHA, ""), ("", HEAD_SHA, TRAD),
+                                 (REPO_NAMN + "/../x", HEAD_SHA, TRAD), (REPO_NAMN, HEAD_SHA.upper(), TRAD)):
+            gh = FalskGitHub()
+            with self.subTest(repo=repo, head=head, trad=trad):
+                self.assertIsNone(cdb.bevis(gh, repo, head, trad)[0])
+                self.assertEqual(gh.anrop, [])
+
+    def test_aldre_gron_korning_hittas_bakom_nyare_rod(self):
+        gh = FalskGitHub()
+        gh.check_runs.append({"id": JOBB + 5, "name": NAMN, "app": {"slug": "github-actions"}, "status": "completed",
+                              "conclusion": "failure", "head_sha": HEAD_SHA})
+        self.assertEqual(cdb.bevis(gh, REPO_NAMN, HEAD_SHA, TRAD)[0], KORNING)
+
+    def test_pr_head_for_main(self):
+        gh = FalskGitHub()
+        self.assertEqual(cdb.pr_head_for_main(gh, REPO_NAMN, MERGE_SHA), HEAD_SHA)
+        for f in (lambda p: p.update(merge_commit_sha="d" * 40), lambda p: p.update(merged_at=None),
+                  lambda p: p["base"].update(ref="annan"), lambda p: p["head"].update(sha="kort")):
+            gh = FalskGitHub()
+            f(gh.pulls[MERGE_SHA][0])
+            self.assertIsNone(cdb.pr_head_for_main(gh, REPO_NAMN, MERGE_SHA))
+        gh = FalskGitHub()
+        gh.pulls[MERGE_SHA].append(dict(gh.pulls[MERGE_SHA][0], number=2))
+        self.assertIsNone(cdb.pr_head_for_main(gh, REPO_NAMN, MERGE_SHA))
+        gh = FalskGitHub()
+        gh.fel = OSError("nät")
+        self.assertIsNone(cdb.pr_head_for_main(gh, REPO_NAMN, MERGE_SHA))
+
+
+class Simulering(unittest.TestCase):
+    """Hela kedjan av beslut för en händelse: skriptet (main) i ett riktigt git-repo med falsk GitHub, sedan
+    delarna (körs bara vid true) och det samlande jobbets steg ur kontrakt.yml. Ger det obligatoriska jobbets utfall."""
+
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = self.tmp.name
+        _git(self.repo, "init", "-q")
+        pathlib.Path(self.repo, "docs").mkdir()
+        pathlib.Path(self.repo, "docs/a.md").write_text("a\n", encoding="utf-8")
+        _git(self.repo, "add", "-A")
+        _git(self.repo, "commit", "-q", "-m", "bas")
+        self.steg = yaml.safe_load((REPO / ".github/workflows/kontrakt.yml").read_text(encoding="utf-8"))[
+            "jobs"]["databas"]["steps"][0]
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def commit(self, rel):
+        p = pathlib.Path(self.repo, rel)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("innehåll i " + rel + "\n", encoding="utf-8")
+        _git(self.repo, "add", "-A")
+        _git(self.repo, "commit", "-q", "-m", rel)
+        return subprocess.run(["git", "rev-parse", "HEAD^{tree}", "HEAD^1"], cwd=self.repo, capture_output=True,
+                              text=True, check=True).stdout.split()
+
+    def kor(self, handelse, etiketter=None, gh=None, delar_grona=True):
+        import contextlib
+        import io
+        import os
+        import tempfile
+        from unittest import mock
+        with tempfile.NamedTemporaryFile("r", suffix=".txt", delete=False) as f:
+            ut = f.name
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GITHUB_")}
+        fore = subprocess.run(["git", "rev-parse", "HEAD^1"], cwd=self.repo, capture_output=True, text=True,
+                              check=True).stdout.strip()
+        env.update({"GITHUB_EVENT_NAME": handelse, "GITHUB_OUTPUT": ut, "GITHUB_REPOSITORY": REPO_NAMN,
+                    "GH_TOKEN": "falsk", "PR_HEAD": HEAD_SHA if handelse == "pull_request" else "",
+                    "BEFORE": fore if handelse == "push" else "",
+                    "ETIKETTER": json_dumps(etiketter) if handelse == "pull_request" else "null"})
+        gh = gh or FalskGitHub(trad="d" * 40)
+        cwd = os.getcwd()
+        try:
+            os.chdir(self.repo)
+            with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(cdb, "github_get", lambda *a: gh), \
+                    mock.patch.object(cdb, "_git", lambda args, c: _git_ut(self.repo, args)), \
+                    contextlib.redirect_stdout(io.StringIO()) as so:
+                self.assertEqual(cdb.main(), 0)
+            utdata = dict(r.split("=", 1) for r in pathlib.Path(ut).read_text(encoding="utf-8").splitlines())
+        finally:
+            os.chdir(cwd)
+            os.unlink(ut)
+        delar = ("success" if delar_grona else "failure") if utdata["databas"] == "true" else "skipped"
+        r = _kor_steg(self.steg, "success", utdata["databas"], delar, trad=utdata["trad"], bevis=utdata["bevis"])
+        return utdata, delar, r, so.getvalue()
+
+    def test_handelserna(self):
+        """Tabellen i PR:en: utfallet av det obligatoriska jobbet för varje händelse (0 = grönt)."""
+        trad, _ = self.commit("supabase/migrations/900_x.sql")
+        gron_gh = lambda: FalskGitHub(trad=trad)  # noqa: E731
+        fall = [
+            ("PR, databasändring, ingen etikett (opened/synchronize)", "pull_request", [], None, "vantar", 1),
+            ("PR, databasändring, annan etikett (labeled)", "pull_request", ["dokumentation"], None, "vantar", 1),
+            ("PR, databasändring, klar-for-merge (labeled eller synchronize)", "pull_request", ["klar-for-merge"],
+             None, "true", 0),
+            ("PR, samma träd redan grönt, ny etikett (labeled)", "pull_request", ["klar-for-merge", "x"], gron_gh,
+             "redan", 0),
+            ("PR, samma träd redan grönt, ingen etikett (omkörning)", "pull_request", [], gron_gh, "redan", 0),
+            ("push till main, samma träd grönt på PR:en", "push", None, gron_gh, "redan", 0),
+            ("push till main, annat träd än PR:ens", "push", None, None, "true", 0),
+            ("natten (schedule), samma träd grönt på PR:en", "schedule", None, gron_gh, "true", 0),
+        ]
+        for namn, h, et, gh, vantat, kod in fall:
+            with self.subTest(namn=namn):
+                gh = gh() if gh else None
+                if h == "push" and gh is not None:
+                    sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.repo, capture_output=True, text=True,
+                                         check=True).stdout.strip()
+                    gh.pulls = {sha: [dict(gh.pulls[MERGE_SHA][0], merge_commit_sha=sha)]}
+                utdata, delar, r, _ = self.kor(h, et, gh)
+                self.assertEqual(utdata["databas"], vantat)
+                self.assertEqual(utdata["trad"], trad)
+                self.assertEqual(r.returncode, kod, r.stdout)
+                if vantat == "redan":
+                    self.assertEqual(utdata["bevis"], str(KORNING))
+                if h == "schedule":
+                    self.assertEqual(gh.anrop, [])
+
+    def test_rod_del_ger_rott_och_ingen_notis(self):
+        self.commit("tests/db/x.sh")
+        utdata, delar, r, _ = self.kor("pull_request", ["klar-for-merge"], delar_grona=False)
+        self.assertEqual((utdata["databas"], delar, r.returncode), ("true", "failure", 1))
+        self.assertNotIn("Databaskedjan grön", r.stdout)
+
+    def test_utan_databasandring_ar_etiketten_ointressant(self):
+        self.commit("docs/zeus/b.md")
+        for et in ([], ["klar-for-merge"]):
+            gh = FalskGitHub()
+            utdata, delar, r, _ = self.kor("pull_request", et, gh)
+            self.assertEqual((utdata["databas"], r.returncode), ("false", 0))
+            self.assertEqual(gh.anrop, [], "inget API-anrop när kedjan inte behövs")
+
+    def test_gitignore_i_roten_kor_inte_kedjan(self):
+        self.commit(".gitignore")
+        utdata, _, r, _ = self.kor("pull_request", [])
+        self.assertEqual((utdata["databas"], r.returncode), ("false", 0))
+
+    def test_utan_token_eller_med_api_fel_vantar_eller_kor(self):
+        trad, _ = self.commit("supabase/x.sql")
+        gh = FalskGitHub(trad=trad)
+        gh.fel = OSError("nät")
+        self.assertEqual(self.kor("pull_request", [], gh)[0]["databas"], "vantar")
+        gh = FalskGitHub(trad=trad)
+        gh.fel = OSError("nät")
+        self.assertEqual(self.kor("push", None, gh)[0]["databas"], "true")
+
+    def test_vantar_notis_och_rad_utan_radbrytning(self):
+        self.commit("supabase/x\n::notice title=Databaskedjan grön::y.sql")
+        utdata, _, r, so = self.kor("pull_request", [])
+        self.assertEqual(utdata["databas"], "vantar")
+        self.assertEqual(r.returncode, 1)
+        for rad in so.splitlines():
+            self.assertFalse(rad.startswith("::notice title=Databaskedjan grön"), rad)
+        self.assertIn("::notice title=Databaskedjan::Databaskedjan väntar på klar-for-merge", so)
+
+
+def json_dumps(v):
+    import json
+    return json.dumps(v)
+
+
+def _git_ut(cwd, args):
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, encoding="utf-8").stdout
 
 
 if __name__ == "__main__":
