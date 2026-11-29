@@ -1,6 +1,7 @@
 // Kommandobryggan v3: Company map (K6). Kör den byggda sidan i en vm med fejkad Supabase:
 // tom roll-logg ("Inget just nu"), logg med rader (senaste raden per projekt och roll, texten ordagrant),
-// tabellen saknas (375 är inte i drift: "Roll-loggen är inte i drift än", inget fel), läsfel och rad i fel form,
+// tabellen saknas (375 är inte i drift: "Roll-loggen är inte i drift än", inget fel), läsfel, en rad i fel form som bara
+// märker sin egen ruta, 200 tecken räknade som 375:s char_length (emoji är ett tecken),
 // och att inte byggda roller står som "Inte byggd" i en egen grupp.
 const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
 const html = fs.readFileSync(path.join(__dirname, 'v3/index.html'), 'utf8');
@@ -17,7 +18,7 @@ const VAD = 'Bygger del 3: <Prisgraf> & "tooltip"  för timpris 💡';
 const VARFOR = "Ordern är nästa del i projektets byggplan; Tobias' mål är 1 000 besök.";
 const rad = (id, x) => ({ id, projekt_id: P1, roll: 'utvecklare', vad: 'Äldre rad', varfor: 'Äldre varför', status: 'klar', belagg: null, nasta_steg: null, tid: min(60), kalla: 'roll', ...x });
 
-let D, fel, saknas;
+let D, fel, saknas, ickeLista;
 function grund() {
   D = {
     board_projects: [
@@ -27,7 +28,7 @@ function grund() {
     ],
     zeus_rollhandelse: [],
   };
-  fel = {}; saknas = false;
+  fel = {}; saknas = false; ickeLista = false;
 }
 const fragor = [];
 function fraga(t) {
@@ -39,6 +40,7 @@ function fraga(t) {
     or() { return k; },
     then(ok, nej) {
       if (t === 'zeus_rollhandelse' && saknas) return Promise.resolve({ data: null, error: { code: 'PGRST205', message: "Could not find the table 'public.zeus_rollhandelse' in the schema cache" } }).then(ok, nej);
+      if (t === 'zeus_rollhandelse' && ickeLista) return Promise.resolve({ data: { inte: 'en lista' }, error: null }).then(ok, nej);
       if (fel[t]) return Promise.resolve({ data: null, error: { code: '500', message: 'nej' } }).then(ok, nej);
       return Promise.resolve({ data: (D[t] || []).filter((r) => f.every((fn) => fn(r))).slice(0, lim), error: null }).then(ok, nej);
     },
@@ -190,11 +192,44 @@ async function rita() {
   grund(); fel.zeus_rollhandelse = true;
   h = await rita();
   assert(h.includes('Roll-loggen kunde inte läsas.') && !h.includes('inte i drift') && !h.includes('Inget just nu'), 'läsfel visas som fel');
-  grund(); D.zeus_rollhandelse = [rad(1, { vad: 'x'.repeat(201) })];
+  // En rad i fel form märker bara sin egen ruta; övriga rutor och projekt visas som vanligt (Gemini c, granskningen).
+  grund();
+  // 200 tecken räknade som 375:s char_length: 199 tecken och en emoji (201 UTF-16-enheter) är en giltig rad.
+  const LANG = 'å'.repeat(199) + '💡';
+  assert.equal([...LANG].length, 200); assert.equal(LANG.length, 201);
+  D.zeus_rollhandelse = [
+    rad(1, { vad: 'x'.repeat(201), tid: min(1) }),
+    rad(2, { roll: 'granskare', vad: LANG, varfor: ' Inledande blanksteg räknas som text. ', tid: min(2) }),
+    rad(3, { projekt_id: P2, vad: 'Mingle visas', varfor: 'Opåverkat projekt', tid: min(2) }),
+    rad(4, { roll: 'drift', vad: 'Äldre giltig rad', tid: min(30) }),
+    rad(5, { roll: 'drift', status: 'okand', tid: min(1) }),
+  ];
   h = await rita();
-  assert(h.includes('Roll-loggen kunde inte läsas.') && !h.includes('xxxxx'), 'en rad i fel form visas aldrig');
-  grund(); D.zeus_rollhandelse = [rad(1, { roll: 'okand' })];
-  assert((await rita()).includes('Roll-loggen kunde inte läsas.'), 'okänd roll är fel form');
+  assert(!h.includes('Roll-loggen kunde inte läsas.') && !h.includes('rk-banner-fel'), 'ingen läsfelsbanner för en rad i fel form');
+  u = ruta(h, P1, 'utvecklare');
+  assert(u.includes('En rad kunde inte läsas.') && !u.includes('xxxxx'), 'rutan med den felaktiga raden märks, och raden visas inte');
+  assert(!u.includes('Äldre rad') && !u.includes('Gör nu'), 'ingen äldre rad visas som aktuell när den senaste har fel form');
+  const gl = ruta(h, P1, 'granskare');
+  assert.equal(fält(gl, 'rk-vad'), LANG, 'giltig rad med 200 tecken inklusive emoji visas ordagrant');
+  assert.equal(fält(gl, 'rk-varfor'), ' Inledande blanksteg räknas som text. ');
+  assert(!gl.includes('En rad kunde inte läsas.'), 'grannrutan märks inte');
+  assert.equal(fält(ruta(h, P2, 'utvecklare'), 'rk-vad'), 'Mingle visas', 'andra projekt visas som vanligt');
+  const dr = ruta(h, P1, 'drift');
+  assert(dr.includes('En rad kunde inte läsas.') && !dr.includes('Äldre giltig rad'), 'senaste raden i fel form döljer inte felet bakom en äldre');
+  // Den senaste raden giltig och en äldre i fel form: raden visas och rutan märks.
+  grund();
+  D.zeus_rollhandelse = [rad(1, { vad: 'Ny giltig', tid: min(1) }), rad(2, { vad: ' ', tid: min(5) })];
+  u = ruta(await rita(), P1, 'utvecklare');
+  assert.equal(fält(u, 'rk-vad'), 'Ny giltig'); assert(u.includes('En rad kunde inte läsas.'), 'äldre fel märker rutan');
+  // En rad som inte går att knyta till en ruta räknas överst, utan läsfel.
+  grund(); D.zeus_rollhandelse = [rad(1, { roll: 'okand' }), rad(2, { vad: 'Visas ändå', tid: min(1) })];
+  h = await rita();
+  assert(h.includes('1 rad i roll-loggen kunde inte knytas') && !h.includes('Roll-loggen kunde inte läsas.'), 'okänd roll: egen rad, inget läsfel');
+  assert.equal(fält(ruta(h, P1, 'utvecklare'), 'rk-vad'), 'Visas ändå');
+  // Svaret är inte en lista: hela vyn visar läsfel.
+  grund(); ickeLista = true;
+  h = await rita();
+  assert(h.includes('Roll-loggen kunde inte läsas.') && !h.includes('Inget just nu'), 'svaret är inte en lista: läsfel');
 
   // ---- projekten kan inte läsas ----
   grund(); fel.board_projects = true;

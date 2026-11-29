@@ -34,6 +34,7 @@
 .rk-belagg{overflow-wrap:anywhere;min-width:0}
 a.rk-belagg{color:var(--lank)}
 .rk-uppgift,.rk-lage,.rk-kalla{margin:0;font-size:12px}
+.rk-radfel{color:var(--varning)}
 @media(max-width:760px){
  .rk-projekt{grid-template-columns:minmax(0,1fr)}
  .rk-falt div{grid-template-columns:minmax(0,1fr);gap:0}
