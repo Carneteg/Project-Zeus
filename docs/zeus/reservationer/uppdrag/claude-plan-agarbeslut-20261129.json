@@ -7,11 +7,11 @@
   "reserv": "codex",
   "arende": 1134,
   "status": "pågår",
-  "skrivomrade": "docs/zeus/AGARBESLUT.md, docs/zeus/BYGGPLAN.json, docs/zeus/reservationer/uppdrag/claude-plan-agarbeslut-20261129.json (egen rad)",
+  "skrivomrade": "docs/zeus/AGARBESLUT.md, docs/zeus/BYGGPLAN.json, docs/zeus/BYGGPLAN.md (raderna C1 och K9), docs/zeus/reservationer/uppdrag/claude-plan-agarbeslut-20261129.json (egen rad)",
   "klart": "AGARBESLUT och BYGGPLAN mergade; python3 scripts/byggplan.py ger rätt nästa uppgift per part",
   "beroenden": [],
   "kraver_tobias": "Nej: Tobias 2026-11-29: \"du mergar plan-PR:en\" (AGARBESLUT.md och BYGGPLAN.json står på C-listan). Fristående GODKÄNN på exakt head och grön CI krävs.",
-  "lage": "Pushad till claude/plan-agarbeslut-20261129; ingen PR. C7, C12, C13 och X4 står kvar som redo med migrationen i lank, eftersom byggplan.py nekar pågår medan C6, C11 respektive X1–X3 inte är klara.",
+  "lage": "Pushad till claude/plan-agarbeslut-20261129; ingen PR. C7, C12, C13 och X4 står kvar som redo med migrationen i lank, eftersom byggplan.py nekar pågår medan C6, C11 respektive X1–X3 inte är klara. K2 (#1166) och K6 (#1168) är mergade men står kvar som redo med PR:en i lank, eftersom byggplan.py nekar klar medan C5 respektive C11 inte är klara.",
   "gren": "claude/plan-agarbeslut-20261129",
   "pr": null
 }
