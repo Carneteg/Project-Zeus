@@ -697,8 +697,9 @@ if ! $Q -d "$DB" -f "$DIR/baslinjehinder_270.sql"; then fail=1; fi
 if ! $Q -d "$DB" -f "$DIR/driftdata_270.sql"; then fail=1; fi
 # 269: terminal utredning måste synas i beslutskön, utan nya modellförsök.
 if ! $Q -d "$DB" -f "$DIR/utredning_beslut_269.sql"; then fail=1; fi
+# Samma urval som nattkörningen: självtester som returnerar rader och kan anropas utan argument.
 for t in $(psql -X -A -t -d "$DB" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-                                      where n.nspname = 'public' and proname like 'zeus\_selftest\_%' order by 1"); do
+                                      where n.nspname = 'public' and p.pronargs = 0 and p.proretset and proname like 'zeus\_selftest\_%' order by 1"); do
   res=$(psql -X -A -t -d "$DB" -c "select count(*) filter (where ok) || '/' || count(*) from $t()")
   bad=$(psql -X -A -t -F ' | ' -d "$DB" -c "select * from $t() where ok is not true")
   echo "$t: $res"
@@ -1921,7 +1922,7 @@ roda319() {
   # listfrågans eget fel (inte ett nytt "select 1").
   lf319=$(mktemp)
   if ! le319=$(psql -X -q -v ON_ERROR_STOP=1 -A -t -d "$1" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-                                           where n.nspname = 'public' and proname like '${2:-zeus\_selftest\_%}' order by 1" 2>&1 >"$lf319"); then
+                                           where n.nspname = 'public' and p.pronargs = 0 and p.proretset and proname like '${2:-zeus\_selftest\_%}' order by 1" 2>&1 >"$lf319"); then
     rm -f "$lf319"
     echo "!lista: kunde inte läsas: $(printf '%s' "$le319" | tr '\n' ' ')"; return 0
   fi

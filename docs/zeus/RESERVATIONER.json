@@ -2268,7 +2268,7 @@
       "granskare": "fristående Codex-granskare",
       "reserv": "claude",
       "status": "pågår",
-      "skrivomrade": "supabase/migrations/374_mandat_utan_delat_repo.sql, supabase/rollback/374_mandat_utan_delat_repo.sql, docs/zeus/overlamning/codex-x5-mandat-374.md, docs/zeus/RESERVATIONER.json, supabase/migrations/STATUS.json, sites-admin/v3/index.html",
+      "skrivomrade": "supabase/migrations/374_mandat_utan_delat_repo.sql, supabase/rollback/374_mandat_utan_delat_repo.sql, tests/db/selftest.sh, docs/zeus/overlamning/codex-x5-mandat-374.md, docs/zeus/RESERVATIONER.json, supabase/migrations/STATUS.json, sites-admin/v3/index.html",
       "klart": "Tre beteendeprov, återställning, fristående granskning, CI och verifierad drift.",
       "kraver_tobias": "C-listan och drift-ja med två SHA-256.",
       "lage": "X5 godkänd för bygge; nästa lediga nummer 374 efter 373.",
