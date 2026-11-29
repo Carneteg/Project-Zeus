@@ -2607,7 +2607,7 @@ elif ! sh "$DIR/stoppad_omplanering_367.sh" "$DB"; then echo "prov 367 misslycka
 # (tests/db/granskarprov_373.sh).
 if hoppa 373; then :; elif [ -z "$m373" ]; then echo "373 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/granskarprov_373.sh" "$DB"; then echo "prov 373 misslyckades" >&2; fail=1; fi
-# 376: leveranskvittot (byggplanen C3). I nummerloopen med självtestet 9/9 och återställningsprovet direkt efter 376 (ovan).
+# 376: leveranskvittot (byggplanen C3). I nummerloopen med självtestet 10/10 och återställningsprovet direkt efter 376 (ovan).
 # Här, i kastbara kopior av den färdiga kedjan: självtestet, det driftlika provet i Elpriskollens form (ett lyckat
 # webbläsarprov utan ny besöksrad ger inte klar), torrkörningens mönster, mutationer och återställningen igen
 # (tests/db/leveranskvitto_376.sh).

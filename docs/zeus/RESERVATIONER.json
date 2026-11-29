@@ -308,7 +308,7 @@
       "nummer": 376,
       "agare": "claude",
       "gren": "claude/leveranskvitto-376",
-      "pr": null,
+      "pr": 1167,
       "syfte": "Leveranskvittot (BYGGPLAN C3, planens 1.5): en ny tabell zeus_projekt_leveranskvitton med tio värden per byggorder (läst commit, PR, head, granskad sha, mergad sha, Vercels produktionsstatus på merge-commiten, adress, webbläsarprov med priser, zeus_projektbyggen.url och en besöksrad), en teknisk status (korning) och en godtagen (status); klar först när alla tio finns. Molnet skriver bara genom tre smala funktioner för service_role (zeus_projekt_publicerad_moln, zeus_projekt_webblasarprov_moln, zeus_projekt_leveranskvitto_prova); ett 200-svar ger aldrig adressen eller klar. Ersätter ingen funktion. Kräver 081, 091, 209 och 365 i drift och Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json och tests/db/selftest.sh.",
       "status": "reserverad"
     }
@@ -2300,9 +2300,9 @@
       "klart": "Migration i drift; en order utan besöksrad står inte som klar i provet. Fristående GODKÄNN på exakt head, grön CI, Tobias drift-ja med sha256.",
       "beroenden": [],
       "kraver_tobias": "Ja: merge (supabase/migrations och cloud/ står på C-listan) och drift-ja med sha256",
-      "lage": "Utkast-PR; inte i drift",
+      "lage": "Utkast-PR #1167. Fristående granskning av cb2b2236: GODKÄNN EFTER RÄTTNING; rättningen (Chromes user-agent mot besöks robotfilter, besöket bara under webbläsarprovet, ordern som lämnar godkänd, 328:s prov utan minutberoende) står i nästa head. Inte i drift.",
       "gren": "claude/leveranskvitto-376",
-      "pr": null
+      "pr": 1167
     }
   ]
 }

@@ -1002,7 +1002,31 @@ class Webblasarprovet(unittest.TestCase):
         self.assertIn('--dump-dom', args)
         self.assertIn('--headless=new', args)
         self.assertEqual(sorted(kw['env']), ['HOME', 'PATH'])  # inga nycklar till webbläsaren
+        self.assertIn('--user-agent=' + pp.WEBBLASARE_UA, args)
         self.assertEqual(kw['timeout'], pp.WEBBLASARE_S)
+
+    def test_user_agent_ar_ingen_robot_for_besok(self):
+        """Edge Function besok (supabase/functions/besok/logik.ts) kastar robotar; webbläsarprovets besök ska räknas."""
+        ts = (ROOT / 'supabase/functions/besok/logik.ts').read_text(encoding='utf-8')
+        m = re.search(r'^const ROBOT = /(.+)/([a-z]*);$', ts, re.MULTILINE)
+        self.assertIsNotNone(m, 'ROBOT-mönstret i logik.ts har ändrat form')
+        robot = re.compile(m.group(1).replace('\\/', '/'), re.IGNORECASE if 'i' in m.group(2) else 0)
+        kort = re.search(r'webblasare\.length < (\d+)', ts)
+        self.assertIsNotNone(kort)
+        self.assertIsNone(robot.search(pp.WEBBLASARE_UA), pp.WEBBLASARE_UA)
+        self.assertGreaterEqual(len(pp.WEBBLASARE_UA), int(kort.group(1)))
+        # Kontroll av provet: Chromes egen headless-sträng fångas av samma mönster.
+        self.assertIsNotNone(robot.search('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) '
+                                          'HeadlessChrome/131.0.0.0 Safari/537.36'))
+
+    def test_prov_som_inte_ger_ett_svar(self):
+        gh = FakeGitHub()
+        gh.sha_statuses[MERGE_SHA] = [vercel('success')]
+        db = KvittoDb()
+        res = pp.registrera_publicering(order(), db, pp.GitHub('zeus-projekt/polymorphic', 'tok-1', gh), MERGE_SHA,
+                                        sleep=lambda s: None, prov=lambda url: None)
+        self.assertIs(res['klar'], False)
+        self.assertEqual([a['p_gick'] for n, a in db.rpcs if n == 'zeus_projekt_webblasarprov_moln'], [False])
 
     def test_sida_utan_priser(self):
         res = self.kor('<html><body><p class="tom">Hämtar priser…</p><p>Spotpris i öre/kWh</p></body></html>')

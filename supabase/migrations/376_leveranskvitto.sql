@@ -20,7 +20,9 @@
 --    2. pr_nummer      databasen: zeus_byggorder.pr_nummer, som zeus_byggorder_inlamnad (365) skrev vid inlämningen.
 --    3. head_sha       databasen: zeus_byggorder.head_sha (365).
 --    4. granskad_sha   databasen: zeus_byggorder.verifierad_sha, som triggern zeus_byggorder_verifierad (209) sätter
---                      till head när ordern godkänns; den ska vara lika med head och ordern ska stå som godkand.
+--                      till head när ordern godkänns för merge; den ska vara lika med head och ordern ska stå som
+--                      godkand. Namnet betyder "godkänd för merge": i projektrepon är granskningen från en annan familj
+--                      ett råd (ägarbeslutet 2026-11-28), så värdet säger inte att en granskare godkände ändringen.
 --    5. mergad_sha     molnet: GitHubs svar på mergen (40 hex). Ett kvitto binds till en merge-commit och byter aldrig.
 --    6. vercel_status  molnet: Vercels commit-status för projektet zeus-<slug> på merge-commiten (klar, vantar, fel).
 --                      Bara klar räknas. Ett 200-svar ersätter den aldrig.
@@ -29,9 +31,13 @@
 --                      utm_content=<kvittots nyckel>) och räknar priserna på den färdiga sidan. Räknas när provet gick
 --                      och minst ett pris syntes. Får bara lämnas när vercel_status är klar.
 --    9. projekt_url    databasen: zeus_projektbyggen.url när kvittot bedöms; ska vara lika med adressen.
---   10. besok_id       databasen: en sidvisning i zeus_projekt_besok (091) för projektet, efter att kvittot skapades,
---                      med markören och kvittots nyckel. Den kommer från sajtens egen zeus-besok.js under webbläsarprovet,
---                      via Edge Function besok och zeus_besok_registrera; molnet kan inte skriva den.
+--   10. besok_id       databasen: en sidvisning i zeus_projekt_besok (091) för projektet med markören och kvittots
+--                      nyckel, sparad under webbläsarprovet: från prov_start_at (satt när molnet lämnar Vercels klar,
+--                      just före provet) till två minuter efter webblasarprov_at. Den ska komma från sajtens egen
+--                      zeus-besok.js under provet, via Edge Function besok och zeus_besok_registrera. Molnet har
+--                      nyckeln och skulle kunna skicka en sidvisning till besok utan att sajten laddas; databasen kan
+--                      inte skilja den från en riktig, men fönstret gör att bara ett besök under just det här provet
+--                      räknas, inte ett äldre eller ett som kommer långt efteråt. Molnet kan inte skriva raden direkt.
 --
 -- Molnet skriver bara genom tre smala funktioner (security definer, bara service_role, inga andra rättigheter):
 --   zeus_projekt_publicerad_moln(p_order, p_last_commit, p_mergad_sha, p_vercel, p_adress)
@@ -54,7 +60,7 @@
 -- Kräver 081, 091, 209 och 365 (i drift). Ersätter ingen funktion. Advisors väntas bli 26/0/163/1 från 26/0/163/1:
 -- tabellen har RLS med en policy för ägaren (ingen ny rls_enabled_no_policy), och ingen ny security definer-funktion
 -- får EXECUTE åt anon eller authenticated (ingen ny authenticated_security_definer_function_executable).
--- Självtest: zeus_selftest_leveranskvitto_376() (9 delar, rullas tillbaka; ingen API-roll kör det). Det körs också
+-- Självtest: zeus_selftest_leveranskvitto_376() (10 delar, rullas tillbaka; ingen API-roll kör det). Det körs också
 -- sist i den här filen. Prov: tests/db/leveranskvitto_376.sh (slutprov i tests/db/selftest.sh) och
 -- tests/test_migration_376.py. Återställning: supabase/rollback/376_leveranskvitto.sql.
 
@@ -99,6 +105,7 @@ create table public.zeus_projekt_leveranskvitton (
   adress text not null check (adress ~ '^https://zeus-[a-z0-9][a-z0-9-]*[a-z0-9]\.vercel\.app$'),
   webblasarprov jsonb check (webblasarprov is null or jsonb_typeof(webblasarprov) = 'object'),
   webblasarprov_at timestamptz,
+  prov_start_at timestamptz,
   projekt_url text,
   besok_id bigint references public.zeus_projekt_besok (id),
   url_registrerad boolean not null default false,
@@ -164,7 +171,9 @@ begin
     select * into o from zeus_byggorder where id = p_order;
     select b.url into v_url from zeus_projektbyggen b where b.project_id = k.project_id;
     select x.id into v_besok from zeus_projekt_besok x
-     where x.project_id = k.project_id and x.typ = 'sidvisning' and x.created_at >= k.created_at
+     where x.project_id = k.project_id and x.typ = 'sidvisning'
+       and k.prov_start_at is not null and k.webblasarprov_at is not null
+       and x.created_at >= k.prov_start_at and x.created_at <= k.webblasarprov_at + interval '2 minutes'
        and x.utm ->> 'source' = 'zeus-leveranskvitto' and x.utm ->> 'content' = k.nyckel
      order by x.id limit 1;
     v_granskad := case when o.status = 'godkand' and o.verifierad_sha = o.head_sha then o.verifierad_sha end;
@@ -248,11 +257,15 @@ begin
   end if;
   perform set_config('zeus.leveranskvitto_fn', '1', true);
   if k.order_id is null then
-    insert into zeus_projekt_leveranskvitton (order_id, project_id, nyckel, last_commit, mergad_sha, vercel_status, adress)
+    insert into zeus_projekt_leveranskvitton (order_id, project_id, nyckel, last_commit, mergad_sha, vercel_status, adress,
+                                              prov_start_at)
     values (o.id, o.project_id, 'lk-' || left(replace(gen_random_uuid()::text, '-', ''), 16), p_last_commit,
-            p_mergad_sha, p_vercel, v_adress);
+            p_mergad_sha, p_vercel, v_adress, case when p_vercel = 'klar' then now() end);
   else
-    update zeus_projekt_leveranskvitton set last_commit = coalesce(p_last_commit, last_commit), vercel_status = p_vercel
+    -- Vercels klar startar ett nytt webbläsarprov: ett tidigare prov och dess fönster för besöksraden gäller inte längre.
+    update zeus_projekt_leveranskvitton set last_commit = coalesce(p_last_commit, last_commit), vercel_status = p_vercel,
+           prov_start_at = case when p_vercel = 'klar' then now() end,
+           webblasarprov = null, webblasarprov_at = null
      where order_id = o.id;
   end if;
   -- Adressen skrivs bara när Vercel har publicerat merge-commiten och projektet saknar en adress.
@@ -335,11 +348,12 @@ declare
     '3. kontroller: en order som inte är godkänd, en annan adress, en ogiltig merge-commit, läst commit eller Vercel-status, och ett webbläsarprov före registreringen eller före Vercels klar nekas',
     '4. ett 200-svar utan Vercel: kvittot skapas men står ofullständigt, adressen registreras inte och vercel_status, webbläsarprovet, url och besöksraden saknas',
     '5. utan besöksrad: Vercel klar registrerar adressen, webbläsarprovet med priser gick, men kvittot står ofullständigt med bara besöksraden saknad, också när det bedöms igen',
-    '6. fel besök och inga priser: ett besök utan markören, med en annan nyckel eller i ett annat projekt räknas inte, och ett prov utan priser räknas inte',
+    '6. fel besök och inga priser: ett besök utan markören, med en annan nyckel, i ett annat projekt, före provets start eller mer än två minuter efter provet räknas inte, och ett prov utan priser räknas inte',
     '7. alla tio värden: med en sidvisning som bär markören och kvittots nyckel blir kvittot klart med alla tio värden',
     '8. klart är slutgiltigt: en annan merge-commit nekas, samma merge, ett nytt prov och en ny bedömning ändrar inget, och spärren nekar en ändring också med flaggan',
-    '9. befintlig adress och misslyckad deploy: en annan url skrivs inte över och kvittot blir inte klart; Vercels fel ger korning fel'];
-  fel text[] := array_fill(null::text, array[9]);
+    '9. befintlig adress och misslyckad deploy: en annan url skrivs inte över och kvittot blir inte klart; Vercels fel ger korning fel',
+    '10. ordern lämnar godkänd: när ordern inte längre står som godkand efter att kvittot skapats saknas granskad_sha och kvittot blir inte klart, också med besöksraden'];
+  fel text[] := array_fill(null::text, array[10]);
   rulla constant text := 'zeus_selftest_376_del';
   ws uuid; pid uuid; pid2 uuid; ide uuid; plan uuid; o1 uuid; o2 uuid; v_slug text; v_slug2 text; v_adress text;
   sha_head constant text := repeat('a1', 20);
@@ -560,6 +574,12 @@ begin
              (pid, 'sidvisning', '/', jsonb_build_object('source', 'zeus-leveranskvitto', 'content', 'lk-ffffffffffffffff'), repeat('2', 64)),
              (pid2, 'sidvisning', '/', jsonb_build_object('source', 'zeus-leveranskvitto', 'content', nyckel), repeat('3', 64)),
              (pid, 'sidvisning', '/', jsonb_build_object('source', 'annan', 'content', nyckel), repeat('4', 64));
+      -- Rätt markör och nyckel men utanför provets fönster: före prov_start_at och mer än två minuter efter provet.
+      insert into zeus_projekt_besok (project_id, typ, sokvag, utm, besokare, created_at)
+      values (pid, 'sidvisning', '/', jsonb_build_object('source', 'zeus-leveranskvitto', 'content', nyckel), repeat('8', 64),
+              now() - interval '1 minute'),
+             (pid, 'sidvisning', '/', jsonb_build_object('source', 'zeus-leveranskvitto', 'content', nyckel), repeat('9', 64),
+              now() + interval '3 minutes');
       perform set_config('zeus.besok_fn', '', true);
       perform set_config('request.jwt.claims', tjanst, true);
       r := zeus_projekt_webblasarprov_moln(o1, v_adress, true, 3, '{}');
@@ -702,10 +722,42 @@ begin
       if sqlerrm <> rulla then fel[9] := coalesce(fel[9] || '; ', '') || sqlerrm; end if;
     end;
     perform set_config('request.jwt.claims', '', true);
+
+    -- 10
+    begin
+      perform set_config('request.jwt.claims', tjanst, true);
+      r := zeus_projekt_publicerad_moln(o1, sha_last, sha_merge, 'klar', v_adress);
+      nyckel := r ->> 'nyckel';
+      r := zeus_projekt_webblasarprov_moln(o1, v_adress, true, 24, '{}');
+      perform set_config('request.jwt.claims', '', true);
+      perform set_config('zeus.besok_fn', '1', true);
+      insert into zeus_projekt_besok (project_id, typ, sokvag, utm, besokare)
+      values (pid, 'sidvisning', '/', jsonb_build_object('source', 'zeus-leveranskvitto', 'content', nyckel), repeat('a', 64));
+      perform set_config('zeus.besok_fn', '', true);
+      perform set_config('zeus.byggorder_fn', '1', true);
+      update zeus_byggorder set status = 'underkand', uppdaterad_at = now() where id = o1;
+      perform set_config('zeus.byggorder_fn', '', true);
+      if (select verifierad_sha from zeus_byggorder where id = o1) is distinct from sha_head then
+        raise exception 'fixturen: verifierad_sha står inte kvar när ordern lämnar godkänd';
+      end if;
+      perform set_config('request.jwt.claims', tjanst, true);
+      r := zeus_projekt_leveranskvitto_prova(o1);
+      perform set_config('request.jwt.claims', '', true);
+      if r ->> 'status' <> 'ofullstandig' or r -> 'saknas' <> '["granskad_sha"]'::jsonb
+         or r #>> '{varden,granskad_sha}' is not null then
+        fel[10] := 'en order som lämnat godkänd gav ' || r::text;
+      end if;
+      raise exception '%', rulla;
+    exception when others then
+      if sqlerrm <> rulla then fel[10] := coalesce(fel[10], sqlerrm); end if;
+    end;
+    perform set_config('request.jwt.claims', '', true);
+    perform set_config('zeus.besok_fn', '', true);
+    perform set_config('zeus.byggorder_fn', '', true);
     raise exception '%', rulla;
   exception when others then
     if sqlerrm <> rulla then
-      for j in 2 .. 9 loop fel[j] := coalesce(fel[j], 'fixturen: ' || sqlerrm); end loop;
+      for j in 2 .. 10 loop fel[j] := coalesce(fel[j], 'fixturen: ' || sqlerrm); end loop;
     end if;
   end;
   perform set_config('request.jwt.claims', '', true);
@@ -713,7 +765,7 @@ begin
   perform set_config('zeus.projekt_fn', '', true);
   perform set_config('zeus.besok_fn', '', true);
   perform set_config('zeus.leveranskvitto_fn', '', true);
-  for j in 1 .. 9 loop
+  for j in 1 .. 10 loop
     test := namn[j]; ok := fel[j] is null; detalj := coalesce(fel[j], 'ok'); return next;
   end loop;
 end $$;
@@ -743,11 +795,11 @@ declare
 begin
   for r in select * from (values
       ('public.zeus_projekt_leveranskvitto_guard()', 'd332dcd4650a3ccda69c5dcf3fef54aa', '{postgres=X/postgres}', false),
-      ('public.zeus_projekt_leveranskvitto_bedom(uuid)', '67c4b9a1dc643770166fa086c156b749', '{postgres=X/postgres}', true),
-      ('public.zeus_projekt_publicerad_moln(uuid,text,text,text,text)', 'fb9899932d24ee800978ff7ce3fba0cc', '{postgres=X/postgres,service_role=X/postgres}', true),
+      ('public.zeus_projekt_leveranskvitto_bedom(uuid)', '350b477923b97dd789dc1d9e5b7b7f9b', '{postgres=X/postgres}', true),
+      ('public.zeus_projekt_publicerad_moln(uuid,text,text,text,text)', '7050fc87159bb029a7205b51c1b66696', '{postgres=X/postgres,service_role=X/postgres}', true),
       ('public.zeus_projekt_webblasarprov_moln(uuid,text,boolean,integer,text[])', '71b8b270758d40e768aac9b5cefed94c', '{postgres=X/postgres,service_role=X/postgres}', true),
       ('public.zeus_projekt_leveranskvitto_prova(uuid)', 'e156f0cf78c86470a76aabc2124f1826', '{postgres=X/postgres,service_role=X/postgres}', true),
-      ('public.zeus_selftest_leveranskvitto_376()', '30548708dff6b2e849cb5f2ce435f8b2', '{postgres=X/postgres}', true)) x(fn, efter, acl, secdef) loop
+      ('public.zeus_selftest_leveranskvitto_376()', '0656f57c2670ea38f56cde40e84b116c', '{postgres=X/postgres}', true)) x(fn, efter, acl, secdef) loop
     if not exists (select 1 from pg_proc p where p.oid = to_regprocedure(r.fn)
                      and md5(pg_get_functiondef(p.oid)) = r.efter and p.prosecdef = r.secdef
                      and pg_get_userbyid(p.proowner) = 'postgres' and p.proacl::text = r.acl
@@ -759,7 +811,7 @@ begin
   select count(*) filter (where s.ok is true) as gron, count(*) as alla,
          string_agg(s.test || ': ' || s.detalj, '; ') filter (where s.ok is not true) as roda
     into st from public.zeus_selftest_leveranskvitto_376() s;
-  if st.alla <> 9 or st.gron <> 9 then
-    raise exception 'zeus_spärr: 376: självtestet är inte 9/9 (%/%): %', st.gron, st.alla, coalesce(st.roda, '');
+  if st.alla <> 10 or st.gron <> 10 then
+    raise exception 'zeus_spärr: 376: självtestet är inte 10/10 (%/%): %', st.gron, st.alla, coalesce(st.roda, '');
   end if;
 end $efter376$;

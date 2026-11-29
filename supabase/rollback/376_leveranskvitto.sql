@@ -4,11 +4,11 @@
 -- inget återskapas. Bevis: tests/db/leveranskvitto_376.sh jämför schemaavtrycket (pg_dump --schema-only) före 376 och
 -- efter återställningen.
 --   zeus_projekt_leveranskvitto_guard()                                     d332dcd4650a3ccda69c5dcf3fef54aa -> finns inte
---   zeus_projekt_leveranskvitto_bedom(uuid)                                 67c4b9a1dc643770166fa086c156b749 -> finns inte
---   zeus_projekt_publicerad_moln(uuid,text,text,text,text)                  fb9899932d24ee800978ff7ce3fba0cc -> finns inte
+--   zeus_projekt_leveranskvitto_bedom(uuid)                                 350b477923b97dd789dc1d9e5b7b7f9b -> finns inte
+--   zeus_projekt_publicerad_moln(uuid,text,text,text,text)                  7050fc87159bb029a7205b51c1b66696 -> finns inte
 --   zeus_projekt_webblasarprov_moln(uuid,text,boolean,integer,text[])       71b8b270758d40e768aac9b5cefed94c -> finns inte
 --   zeus_projekt_leveranskvitto_prova(uuid)                                 e156f0cf78c86470a76aabc2124f1826 -> finns inte
---   zeus_selftest_leveranskvitto_376()                                      30548708dff6b2e849cb5f2ce435f8b2 -> finns inte
+--   zeus_selftest_leveranskvitto_376()                                      0656f57c2670ea38f56cde40e84b116c -> finns inte
 -- Data: kvittona i zeus_projekt_leveranskvitton försvinner med tabellen (de är bevis, inte driftläge; läs ut dem med
 -- SELECT före återställningen om de ska sparas). Det som 376:s funktioner har skrivit i andra tabeller står kvar och
 -- ändras inte tillbaka: en adress i zeus_projektbyggen.url (med publicerad_at) som zeus_projekt_publicerad_moln har
@@ -23,11 +23,11 @@ declare
 begin
   for r in select * from (values
       ('public.zeus_projekt_leveranskvitto_guard()', 'd332dcd4650a3ccda69c5dcf3fef54aa'),
-      ('public.zeus_projekt_leveranskvitto_bedom(uuid)', '67c4b9a1dc643770166fa086c156b749'),
-      ('public.zeus_projekt_publicerad_moln(uuid,text,text,text,text)', 'fb9899932d24ee800978ff7ce3fba0cc'),
+      ('public.zeus_projekt_leveranskvitto_bedom(uuid)', '350b477923b97dd789dc1d9e5b7b7f9b'),
+      ('public.zeus_projekt_publicerad_moln(uuid,text,text,text,text)', '7050fc87159bb029a7205b51c1b66696'),
       ('public.zeus_projekt_webblasarprov_moln(uuid,text,boolean,integer,text[])', '71b8b270758d40e768aac9b5cefed94c'),
       ('public.zeus_projekt_leveranskvitto_prova(uuid)', 'e156f0cf78c86470a76aabc2124f1826'),
-      ('public.zeus_selftest_leveranskvitto_376()', '30548708dff6b2e849cb5f2ce435f8b2')) x(fn, efter) loop
+      ('public.zeus_selftest_leveranskvitto_376()', '0656f57c2670ea38f56cde40e84b116c')) x(fn, efter) loop
     if to_regprocedure(r.fn) is not null and md5(pg_get_functiondef(to_regprocedure(r.fn))) <> r.efter then
       raise exception 'zeus_spärr: återställning 376: okänd källa för % (md5 %). Ingenting ändrat.', r.fn,
         md5(pg_get_functiondef(to_regprocedure(r.fn)));

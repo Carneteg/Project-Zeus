@@ -349,6 +349,10 @@ PRODUKTIONSADRESS = re.compile(r'https://(zeus-[a-z0-9][a-z0-9-]{1,28}[a-z0-9]\.
 LEVERANS_MARKOR = 'zeus-leveranskvitto'
 KVITTO_NYCKEL = re.compile(r'lk-[0-9a-f]{16}')
 WEBBLASARE_S = 60
+# Chrome med --headless=new säger annars "HeadlessChrome", och Edge Function besok kastar sådana anrop som robotar
+# (supabase/functions/besok/logik.ts, ROBOT); då sparas ingen besöksrad. En fast skrivbordswebbläsare, som bevis.MOBIL_UA.
+WEBBLASARE_UA = ('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 '
+                 'Safari/537.36')
 WEBBLASARE_BUDGET_MS = 15000
 # Besöksraden går via Edge Function besok och kommer en stund efter provet.
 BESOK_VANTA_S = 60
@@ -402,9 +406,9 @@ def webblasarprov(url, *, run=subprocess.run, binar=None):
     binar = binar or bv.chrome()
     if not binar:
         return nej('ingen webbläsare i körningen')
-    with tempfile.TemporaryDirectory(prefix='zeus-leverans-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='zeus-leverans-', ignore_cleanup_errors=True) as tmp:
         args = [binar, '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-                '--disable-extensions', f'--user-data-dir={tmp}/profil',
+                '--disable-extensions', f'--user-data-dir={tmp}/profil', f'--user-agent={WEBBLASARE_UA}',
                 f'--virtual-time-budget={WEBBLASARE_BUDGET_MS}', '--dump-dom', url]
         try:
             p = run(args, capture_output=True, timeout=WEBBLASARE_S,
@@ -465,6 +469,8 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
         return utfall('ofullstandig', 'databasen gav inget leveranskvitto med nyckel; webbläsarprovet görs inte',
                       'vercel_success', kvitto)
     resultat = prov(f'{url}/?utm_source={LEVERANS_MARKOR}&utm_content={nyckel}')
+    if not isinstance(resultat, dict):
+        resultat = {'gick': False, 'orsak': 'webbläsarprovet gav inget svar'}
     gick = resultat.get('gick') is True
     priser = resultat.get('priser') if gick and type(resultat.get('priser')) is int else 0
     exempel = [str(e)[:80] for e in (resultat.get('exempel') or []) if str(e).strip()][:5] if gick else []

@@ -28,11 +28,11 @@ MOLN = (ROOT / "cloud/projektpr.py").read_text(encoding="utf-8")
 
 # md5 av pg_get_functiondef i en PG16-kedja (tests/db/selftest.sh). 376 ersätter ingen funktion.
 NYA = {"zeus_projekt_leveranskvitto_guard()": "d332dcd4650a3ccda69c5dcf3fef54aa",
-       "zeus_projekt_leveranskvitto_bedom(uuid)": "67c4b9a1dc643770166fa086c156b749",
-       "zeus_projekt_publicerad_moln(uuid,text,text,text,text)": "fb9899932d24ee800978ff7ce3fba0cc",
+       "zeus_projekt_leveranskvitto_bedom(uuid)": "350b477923b97dd789dc1d9e5b7b7f9b",
+       "zeus_projekt_publicerad_moln(uuid,text,text,text,text)": "7050fc87159bb029a7205b51c1b66696",
        "zeus_projekt_webblasarprov_moln(uuid,text,boolean,integer,text[])": "71b8b270758d40e768aac9b5cefed94c",
        "zeus_projekt_leveranskvitto_prova(uuid)": "e156f0cf78c86470a76aabc2124f1826",
-       "zeus_selftest_leveranskvitto_376()": "30548708dff6b2e849cb5f2ce435f8b2"}
+       "zeus_selftest_leveranskvitto_376()": "0656f57c2670ea38f56cde40e84b116c"}
 MOLNET = ("zeus_projekt_publicerad_moln(uuid,text,text,text,text)",
           "zeus_projekt_webblasarprov_moln(uuid,text,boolean,integer,text[])", "zeus_projekt_leveranskvitto_prova(uuid)")
 TIO = ("last_commit", "pr_nummer", "head_sha", "granskad_sha", "mergad_sha", "vercel_status", "adress",
@@ -56,7 +56,7 @@ class Migration376(unittest.TestCase):
         efter = MIG[MIG.index("do $efter376$"):MIG.index("end $efter376$;")]
         for namn, md5 in NYA.items():
             self.assertIn("('public.%s', '%s'" % (namn, md5), efter)
-        self.assertIn("st.alla <> 9 or st.gron <> 9", efter)
+        self.assertIn("st.alla <> 10 or st.gron <> 10", efter)
         self.assertNotRegex(MIG + ATER, r"EFTER_[A-Z]")
 
     def test_tio_varden_och_tva_statusar(self):
@@ -71,7 +71,7 @@ class Migration376(unittest.TestCase):
                        "projekt_url", "besoksrad"):
             self.assertIn("array_append(v_saknas, '%s')" % saknas, bedom)
         self.assertIn("x.utm ->> 'source' = 'zeus-leveranskvitto' and x.utm ->> 'content' = k.nyckel", bedom)
-        self.assertIn("x.created_at >= k.created_at", bedom)
+        self.assertIn("x.created_at >= k.prov_start_at and x.created_at <= k.webblasarprov_at + interval '2 minutes'", bedom)
         self.assertIn("if k.status <> 'klar' then", bedom)
 
     def test_ett_200_svar_racker_aldrig(self):
@@ -127,7 +127,7 @@ class Migration376(unittest.TestCase):
         self.assertIn('elif ! sh "$DIR/leveranskvitto_376.sh" "$DB"; then echo "prov 376 misslyckades" >&2; fail=1; fi', KEDJA)
         self.assertFalse(MIG.startswith("-- körs efter:"))
         self.assertIn('mutationsprov 376: $n/$v', PROV)
-        self.assertEqual(len(re.findall(r"(?m)^mutera [a-z_]+ ", PROV)), 7)
+        self.assertEqual(len(re.findall(r"(?m)^mutera [a-z_]+ ", PROV)), 10)
         self.assertIn("utan besöksrad: status ofullstandig korning gick saknas", PROV)
         self.assertIn("rollback;", DRIFTLIK.splitlines()[-1])
 
@@ -137,7 +137,7 @@ class Migration376(unittest.TestCase):
         self.assertNotIn("376", status["i_drift"])
         text = status["driftordning"]["376"]
         for ord_ in ("Kräver 081, 091, 209 och 365 (i drift)", "tests/db/leveranskvitto_376.sh",
-                     "supabase/rollback/376_leveranskvitto.sql", "zeus_selftest_leveranskvitto_376 9/9",
+                     "supabase/rollback/376_leveranskvitto.sql", "zeus_selftest_leveranskvitto_376 10/10",
                      "Kontroll-SELECT före drift-ja", "Advisors väntas bli 26/0/163/1 från 26/0/163/1"):
             self.assertIn(ord_, text)
         for md5 in NYA.values():

@@ -2,16 +2,16 @@
 # 376: leveranskvittot. Bara kastbara lokala databaser (zeus_selftest*). Inga nycklar, inga anrop utåt.
 # $1 kedjans databas, med 376 installerad i nummerloopen (tests/db/selftest.sh). Allt görs i egna kopior av den.
 # $2 (valfri) schemaavtrycket före 376, som kedjan skrev i nummerloopen just före 376.
-# 1. Självtestet 9/9 i kedjan.
+# 1. Självtestet 10/10 i kedjan.
 # 2. Driftlikt: Elpriskollens form (adressen redan registrerad av 081, status vantar, äldre besök utan markör). Ett
 #    lyckat webbläsarprov utan ny besöksrad ger inte klar; med sidvisningen som bär kvittots nyckel blir kvittot klart
 #    (tests/db/leveranskvitto_376_driftlik.sql).
-# 3. Torrkörningens mönster i en kopia före 376 (begin, filen, självtestet, rollback): 9/9 och ingenting kvar.
+# 3. Torrkörningens mönster i en kopia före 376 (begin, filen, självtestet, rollback): 10/10 och ingenting kvar.
 # 4. Mutationer: utan besöksradens krav, med adressen skriven utan Vercels klar, med ett prov utan priser som räknas och
-#    utan slutgiltigheten för ett klart kvitto är självtestet inte 9/9.
+#    utan slutgiltigheten för ett klart kvitto är självtestet inte 10/10.
 # 5. Återställningen är en exakt invers: schemaavtrycket (pg_dump --schema-only) efter återställningen är lika med
 #    avtrycket före 376 (i kedjan, $2), en andra återställning ändrar ingenting, 376 igen ger samma avtryck som
-#    kedjan efter 376 och självtestet 9/9.
+#    kedjan efter 376 och självtestet 10/10.
 # Går med både sh och bash.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
@@ -40,8 +40,8 @@ ID=$$
 
 # 1
 m=$(monster "$BASE")
-[ "$m" = 111111111 ] || fel "självtestet i kedjan är $m"
-echo "376 ok: självtestet 9/9 i kedjan"
+[ "$m" = 1111111111 ] || fel "självtestet i kedjan är $m"
+echo "376 ok: självtestet 10/10 i kedjan"
 
 # 2
 kopia "$BASE" "${BASE}_lk376d_$ID"
@@ -84,17 +84,17 @@ avtryck "$T" "$TMP/torr_fore.sql"
 { echo 'begin;'; cat "$M376"; echo "select string_agg(case when ok then '1' else '0' end, '') from $ST;"; \
   echo "select string_agg(case when ok then '1' else '0' end, '') from $ST;"; echo 'rollback;'; } > "$TMP/torr.sql"
 torr=$(PGOPTIONS="-c client_min_messages=warning" $Q -At -d "$T" -f "$TMP/torr.sql" 2>"$TMP/torr.err") || { cat "$TMP/torr.err" >&2; fel "torrkörningen föll"; }
-[ "$(printf '%s\n' "$torr" | grep -c '^111111111$')" = 2 ] || fel "torrkörningen gav $torr"
+[ "$(printf '%s\n' "$torr" | grep -c '^1111111111$')" = 2 ] || fel "torrkörningen gav $torr"
 avtryck "$T" "$TMP/torr_efter.sql"
 cmp -s "$TMP/torr_fore.sql" "$TMP/torr_efter.sql" || fel "torrkörningen lämnade något kvar"
-echo "376 ok: torrkörningen 9/9 två gånger, ingenting kvar"
+echo "376 ok: torrkörningen 10/10 två gånger, ingenting kvar"
 
 # 5 (forts.): 376 igen på den återställda kopian
 mig "$A" "$M376" || { cat "$TMP/mig.err" >&2; fel "376 igen efter återställningen föll"; }
 avtryck "$A" "$TMP/igen.sql"
 diff -u "$EFTER" "$TMP/igen.sql" >"$TMP/diff2" || { head -40 "$TMP/diff2" >&2; fel "376 igen gav ett annat avtryck än kedjan efter 376"; }
-[ "$(monster "$A")" = 111111111 ] || fel "självtestet efter 376 igen är $(monster "$A")"
-echo "376 ok: 376 igen ger samma avtryck som kedjan och självtestet 9/9"
+[ "$(monster "$A")" = 1111111111 ] || fel "självtestet efter 376 igen är $(monster "$A")"
+echo "376 ok: 376 igen ger samma avtryck som kedjan och självtestet 10/10"
 
 # 4: mutationer (i en kopia av kedjan; varje mutation ersätter en funktion med en försvagad källa och provar självtestet)
 kopia "$BASE" "${BASE}_lk376m_$ID"
@@ -112,7 +112,7 @@ select string_agg(case when ok then '1' else '0' end, '') from zeus_selftest_lev
 rollback;
 SQL
 )
-  if [ "$ut" = 111111111 ] || printf '%s\n' "$ut" | grep -q 'mutationen ändrade ingenting'; then
+  if [ "$ut" = 1111111111 ] || printf '%s\n' "$ut" | grep -q 'mutationen ändrade ingenting'; then
     echo "  mutationen $1 fångas INTE ($ut)" >&2
   else
     n=$((n + 1)); echo "  mutationen $1 fångas av självtestet ($ut)"
@@ -130,6 +130,12 @@ mutera klar_inte_slutgiltig 'public.zeus_projekt_leveranskvitto_bedom(uuid)' \
   "if k.status <> 'klar' then" 'if true then'
 mutera annan_adress 'public.zeus_projekt_publicerad_moln(uuid,text,text,text,text)' \
   "if p_adress is null or rtrim(p_adress, '/') <> v_adress then" 'if p_adress is null then'
+mutera granskad_utan_godkand 'public.zeus_projekt_leveranskvitto_bedom(uuid)' \
+  "case when o.status = 'godkand' and o.verifierad_sha = o.head_sha then" 'case when true then'
+mutera besok_fore_provet 'public.zeus_projekt_leveranskvitto_bedom(uuid)' \
+  "and x.created_at >= k.prov_start_at" ''
+mutera besok_langt_efter 'public.zeus_projekt_leveranskvitto_bedom(uuid)' \
+  "and x.created_at <= k.webblasarprov_at + interval '2 minutes'" ''
 mutera vem_som_helst 'public.zeus_projekt_publicerad_moln(uuid,text,text,text,text)' \
   "if zeus_request_role() not in ('service_role', '') then" 'if false then'
 echo "mutationsprov 376: $n/$v"
