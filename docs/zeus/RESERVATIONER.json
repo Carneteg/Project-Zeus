@@ -2244,11 +2244,11 @@
       "reserv": "codex",
       "arende": 1134,
       "status": "pågår",
-      "skrivomrade": "docs/zeus/AGARBESLUT.md, docs/zeus/BYGGPLAN.json, docs/zeus/BYGGPLAN.md, docs/zeus/RESERVATIONER.json",
+      "skrivomrade": "docs/zeus/AGARBESLUT.md, docs/zeus/BYGGPLAN.json, docs/zeus/BYGGPLAN.md, docs/zeus/RESERVATIONER.json, sites-admin/v3/index.html (build)",
       "klart": "AGARBESLUT och BYGGPLAN mergade; byggplan.py ger rätt nästa uppgift per part",
       "beroenden": [],
       "kraver_tobias": "Ja: merge (AGARBESLUT.md och BYGGPLAN.json står på C-listan)",
-      "lage": "Kod 2c0a57d9 plus rättningar efter fristående granskning; PR #1161 öppen",
+      "lage": "Kod c2b86b5c plus andra rättningsrundan efter fristående granskning; PR #1161 öppen",
       "gren": "claude/order-zeus-klarar-uppdrag",
       "pr": 1161
     }
