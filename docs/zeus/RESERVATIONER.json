@@ -2234,6 +2234,23 @@
       "lage": "PR #1156. Kod d6caff48. Prov test-v3-installningar grönt. Cursor mergar inte. Claude mergar enligt BK-A efter GODKÄNN på exakt head och grön CI.",
       "gren": "cursor/k7-pengar-sok-bdfe",
       "pr": 1156
+    },
+    {
+      "id": "claude-order-zeus-klarar-uppdrag-20261128",
+      "vad": "Ägarbeslutet 28/11: ordern \"Zeus klarar sina uppdrag\" ordagrant i AGARBESLUT.md, stegen Z0–Z5 samt K8, K9 och C15 i BYGGPLAN.json, och översikten i BYGGPLAN.md. Företrädet står i ordern: steg 0 först, och 11/12-provet före steg 3–5. Bokför också status och länk på andra parters mergade rader (K5, K7 och X5), enligt BYGGPLAN.md punkt 5:s undantag. Ingen migration, ingen kod.",
+      "kedjesteg": "styrning (ägarbeslut och byggplan)",
+      "byggare": "claude",
+      "granskare": "fristående underagent (Anthropic)",
+      "reserv": "codex",
+      "arende": 1134,
+      "status": "pågår",
+      "skrivomrade": "docs/zeus/AGARBESLUT.md, docs/zeus/BYGGPLAN.json, docs/zeus/BYGGPLAN.md, docs/zeus/RESERVATIONER.json, sites-admin/v3/index.html (build)",
+      "klart": "AGARBESLUT och BYGGPLAN mergade; byggplan.py ger rätt nästa uppgift per part",
+      "beroenden": [],
+      "kraver_tobias": "Ja: merge (AGARBESLUT.md och BYGGPLAN.json står på C-listan)",
+      "lage": "Kod c2b86b5c plus andra rättningsrundan efter fristående granskning; PR #1161 öppen",
+      "gren": "claude/order-zeus-klarar-uppdrag",
+      "pr": 1161
     }
   ]
 }
