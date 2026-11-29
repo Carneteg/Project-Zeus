@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1 373:2 376:3"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1 373:2 376:3 380:1"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -392,6 +392,7 @@ m365=""
 m366=""
 m367=""
 m373=""
+m380=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -536,6 +537,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # zeus_modellanslutning_kandidat, som 365:s prov kräver i 273:s form; den prövas sist, på en egen driftlik bas i driftens
   # ordning (tests/db/granskarprov_373.sh).
   if [ "$(basename "$f")" = "373_granskarprov.sql" ]; then m373="$f"; continue; fi
+  # 380 (leveranskvittots besöksfönster) ersätter 376:s zeus_projekt_leveranskvitto_bedom, som 376:s slutprov muterar och
+  # återställer i 376:s form; den prövas sist, i kastbara kopior av den färdiga kedjan (tests/db/leveranskvitto_380.sh).
+  if [ "$(basename "$f")" = "380_leveranskvitto_provfonster.sql" ]; then m380="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2614,6 +2618,11 @@ elif ! sh "$DIR/granskarprov_373.sh" "$DB"; then echo "prov 373 misslyckades" >&
 if hoppa 376; then :; elif ! $Q -d "$DB" -At -c "select to_regprocedure('public.zeus_selftest_leveranskvitto_376()') is not null" | grep -qx t; then
   echo "376 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/leveranskvitto_376.sh" "$DB"; then echo "prov 376 misslyckades" >&2; fail=1; fi
+# 380: leveranskvittots besöksfönster (uppföljning av 376). Hoppas över i nummerloopen; här, i kastbara kopior av den
+# färdiga kedjan med 376: före-läget, stoppen överst, torrkörningens mönster, 380 två gånger med självtestet 4/4 och
+# 376:s 10/10, mutationerna W1-W4 (W2-W4 överlever 376:s självtest) och återställningen (tests/db/leveranskvitto_380.sh).
+if hoppa 380; then :; elif [ -z "$m380" ]; then echo "380 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/leveranskvitto_380.sh" "$DB"; then echo "prov 380 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do
   case " $slutsedda " in *" ${slut_p%%:*} "*) ;; *) echo "slutprov ${slut_p%%:*} står i SLUTPROV men har inget block i selftest.sh" >&2; fail=1 ;; esac

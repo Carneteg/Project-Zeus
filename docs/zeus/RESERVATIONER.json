@@ -311,6 +311,14 @@
       "pr": 1167,
       "syfte": "Leveranskvittot (BYGGPLAN C3, planens 1.5): en ny tabell zeus_projekt_leveranskvitton med tio värden per byggorder (läst commit, PR, head, granskad sha, mergad sha, Vercels produktionsstatus på merge-commiten, adress, webbläsarprov med priser, zeus_projektbyggen.url och en besöksrad), en teknisk status (korning) och en godtagen (status); klar först när alla tio finns. Molnet skriver bara genom tre smala funktioner för service_role (zeus_projekt_publicerad_moln, zeus_projekt_webblasarprov_moln, zeus_projekt_leveranskvitto_prova); ett 200-svar ger aldrig adressen eller klar. Ersätter ingen funktion. Kräver 081, 091, 209 och 365 i drift och Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json och tests/db/selftest.sh.",
       "status": "reserverad"
+    },
+    {
+      "nummer": 380,
+      "agare": "claude",
+      "gren": "claude/leveranskvitto-380",
+      "pr": null,
+      "syfte": "Uppföljning av 376 (BYGGPLAN C3, två låga fynd i granskningen av #1167): zeus_projekt_leveranskvitto_bedom ersätts så att besöksfönstrets övre gräns mäts från prov_start_at (aldrig senare än fem minuter efter Vercels klar; ett nytt prov flyttar inte fönstret), och zeus_selftest_leveranskvitto_380 provar att klar kommer två gånger och att ett besök från det första provet inte räknas (W2-W4 fälls). 376 ändras inte. Kräver 376 i drift och Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json och tests/db/selftest.sh.",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -2322,6 +2330,22 @@
       "lage": "Utkast-PR #1167. Fristående granskning av cb2b2236: GODKÄNN EFTER RÄTTNING; rättningen (Chromes user-agent mot besöks robotfilter, besöket bara under webbläsarprovet, ordern som lämnar godkänd, 328:s prov utan minutberoende) står i nästa head. Inte i drift.",
       "gren": "claude/leveranskvitto-376",
       "pr": 1167
+    },
+    {
+      "id": "claude-c3-leveranskvitto-380-20261129",
+      "vad": "Uppföljning av C3 (376): två låga fynd i granskningen av #1167. Besöksfönstrets övre gräns från prov_start_at i stället för från det senaste webbläsarprovet, och ett självtest där klar kommer två gånger så att mutationerna W2-W4 fälls. Migration 380; 376 ändras inte.",
+      "kedjesteg": "C3 (leverans: bevispaket per order)",
+      "byggare": "claude",
+      "granskare": "fristående granskare (ordnas av samordnaren)",
+      "reserv": "codex",
+      "status": "pågår",
+      "skrivomrade": "supabase/migrations/380_leveranskvitto_provfonster.sql, supabase/rollback/380_leveranskvitto_provfonster.sql, supabase/migrations/STATUS.json (egen post), tests/db/leveranskvitto_380.sh, tests/db/selftest.sh, scripts/isolerat_prov.py (SELFTEST_UPPSKJUTNA), tests/test_migration_380.py, docs/zeus/CI.md, docs/zeus/RESERVATIONER.json (egna rader), docs/zeus/overlamning/claude-c3-leveranskvitto-380-20261129.md",
+      "klart": "Migration i drift efter 376; ett nytt prov flyttar inte besöksfönstret och ett besök från ett tidigare prov räknas inte efter ett nytt klar. Fristående GODKÄNN på exakt head, grön CI, Tobias drift-ja med sha256.",
+      "beroenden": ["claude-c3-leveranskvitto-376-20261129"],
+      "kraver_tobias": "Ja: merge (supabase/migrations står på C-listan) och drift-ja med sha256",
+      "lage": "Lokalt committad på claude/leveranskvitto-380 (grenad från claude/leveranskvitto-376 a7cd6cdf); inte pushad. Inte i drift.",
+      "gren": "claude/leveranskvitto-380",
+      "pr": null
     }
   ]
 }
