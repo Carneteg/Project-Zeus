@@ -8,3 +8,5 @@
 - Beroende: installeras efter 370.
 
 - Rättat efter extern granskning av #1145: skydd för merge-beslut, isolerat fel i stoppvakten, återställningsfil och beteendeprov under PostgreSQL 16. Ny extern omgranskning krävs.
+
+- Senaste main intagen. Provkedjan behåller 373 och kör 371 med driftlik bas efter 367.
