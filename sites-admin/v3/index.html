@@ -1678,6 +1678,47 @@ body.pr-rail-visa:not(.pr-rail-skjut):not(.pr-rail-opp) .pr-rail-farg{
 body:has(#app[hidden]) .projekt-rail{display:none}
 body:has(#app[hidden]).pr-rail-skjut .app{padding-left:0}
 </style>
+<style id="v3-company-map">/* Company map (K6): organisationsschema över Zeus roller per projekt. Bara tokens ur 00-tokens.css, så att ljust och
+   mörkt tema följer resten av v3. Inte byggda roller är streckade och dämpade, så att de skiljer sig tydligt. */
+.rk-schema{display:grid;gap:18px;min-width:0}
+.rk-topp{display:flex;justify-content:center;position:relative;padding-bottom:18px}
+.rk-topp::after{content:"";position:absolute;left:50%;bottom:0;width:2px;height:18px;background:var(--kant)}
+.rk-agare{display:grid;justify-items:center;gap:2px;min-width:180px;padding:12px 22px;border:1px solid var(--du-kant);
+ border-radius:var(--radie);background:var(--du-bg);color:var(--du)}
+.rk-agare strong{font:700 18px var(--display)}
+.rk-agare span{font-size:12px;color:var(--text)}
+.rk-banner{margin:0;padding:10px 14px;border:1px solid var(--kant);border-radius:var(--radie-s);background:var(--yta-2);color:var(--text)}
+.rk-banner-fel{border-color:var(--fel);background:var(--fel-bg);color:var(--fel)}
+.rk-projekt{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));border-top:2px solid var(--kant);padding-top:16px}
+.rk-gren{display:grid;gap:10px;align-content:start;min-width:0;padding:12px;border:1px solid var(--kant);border-radius:var(--radie);background:var(--yta)}
+.rk-gren>h3{margin:0;font:700 16px var(--display)}
+.rk-gren>h3 a{color:var(--projekt);text-decoration:none}
+.rk-gren>h3 a:hover{text-decoration:underline}
+.rk-ledare,.rk-delade,.rk-ej-byggda{display:grid;gap:8px;position:relative}
+.rk-delade,.rk-ej-byggda{padding-left:14px;border-left:2px solid var(--kant)}
+.rk-ej-byggda{margin-top:4px;padding-top:8px;border-top:1px dashed var(--kant)}
+.rk-grupp{margin:0;font:700 10px var(--font);letter-spacing:1.5px;text-transform:uppercase;color:var(--dampad)}
+.rk-ruta{display:grid;gap:6px;min-width:0;padding:10px 12px;border:1px solid var(--kant);border-radius:var(--radie-s);background:var(--yta-2)}
+.rk-ruta header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 8px}
+.rk-ruta h4{margin:0;font:700 14px var(--font)}
+.rk-projektnamn{font-size:12px;color:var(--dampad)}
+.rk-inte-byggd{border-style:dashed;background:transparent}
+.rk-inte-byggd h4{color:var(--dampad)}
+.rk-inte-chip{margin-left:auto;background:var(--yta-2);color:var(--dampad);border:1px dashed var(--kant)}
+.rk-falt{display:grid;gap:4px;margin:0}
+.rk-falt div{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px}
+.rk-falt dt{font-size:12px;font-weight:600;color:var(--dampad)}
+.rk-falt dd{margin:0;font-size:13px;overflow-wrap:anywhere}
+.rk-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0;font-size:12px;color:var(--dampad)}
+.rk-meta time{font-family:var(--mono)}
+.rk-belagg{overflow-wrap:anywhere;min-width:0}
+a.rk-belagg{color:var(--lank)}
+.rk-uppgift,.rk-lage,.rk-kalla{margin:0;font-size:12px}
+@media(max-width:760px){
+ .rk-projekt{grid-template-columns:minmax(0,1fr)}
+ .rk-falt div{grid-template-columns:minmax(0,1fr);gap:0}
+}
+</style>
 </head>
 <body>
 <a class="hoppa" href="#innehall">Hoppa till innehållet</a>
@@ -1919,6 +1960,7 @@ const RUTTER=[
  {id:'vakter',niva:'global',etikett:'Vakter',beskrivning:'Hälsa, stoppvakt, merge- och DDL-vakt och nattpass.'},
  {id:'portfolj',niva:'projekt',etikett:'Portfölj',beskrivning:'Alla projekt, deras steg, budget och netto.'},
  {id:'alla-projekt',niva:'projekt',etikett:'Alla projekt',beskrivning:'Översikt över aktiva projekt med steg och beslut.'},
+ {id:'company-map',niva:'projekt',etikett:'Company map',beskrivning:'Vad Zeus roller gör nu och varför, per projekt, ordagrant ur roll-loggen.'},
  {id:'projektsida',niva:'projekt',etikett:'Projektsida',beskrivning:'Kedjan, besluten och läget för ett projekt.'},
  {id:'ideer',niva:'projekt',etikett:'Idéer',beskrivning:'Idétratten från underlag till godkänd version.'},
  {id:'kunder',niva:'projekt',etikett:'Kunder',beskrivning:'Utskick, målgrupper och svar.'},
@@ -14341,6 +14383,140 @@ visaRutt=async function(hash,fokus=false){
  await _prVisaRutt(hash,fokus);
  prRailSynkaAktiv();
 };
+// ---------- v3: Company map (K6, Zeus roller per projekt) ----------
+// Tobias 2026-11-29: "jag vill ha en company map med vad all mina agenter gör". Organisationsschema: Tobias överst,
+// en ruta per projekt med projektledaren (C7), under den de delade rollerna (utvecklare, QA, granskare, drift, PM, EM).
+// Bara Zeus egna roller, inte Claude, Cursor eller Codex.
+// Källan är roll-loggen zeus_rollhandelse (migration 375, byggplanen C11). Kommandobryggan läser den som authenticated
+// med ägarens läspolicy (zeus_rollhandelse_agare). vad och varfor visas ordagrant: klienten skriver aldrig om, kortar
+// eller gissar text. Ingen rad = "Inget just nu". Finns tabellen inte (375 är inte i drift) visas
+// "Roll-loggen är inte i drift än" i stället för ett fel. Projektlistan är densamma som Alla projekt läser
+// (board_projects utan arkiverade och avvecklade). Ingen ny databaskod.
+const RK_TABELL='zeus_rollhandelse';
+const RK_KOLUMNER='id,projekt_id,roll,vad,varfor,status,belagg,nasta_steg,tid,kalla';
+const RK_GRANS=1000;
+const RK_INTE_I_DRIFT='Roll-loggen är inte i drift än';
+const RK_LASFEL='Roll-loggen kunde inte läsas.';
+const RK_TOM='Inget just nu';
+const RK_INTE_BYGGD='Inte byggd';
+// roll är värdet i zeus_rollhandelse.roll (375). Projektledaren har ingen roll i loggen än (C7).
+// byggd följer byggplanen 29/11: utvecklaren är molnbygget (cloud/projektpr.py) och granskaren är 373 i drift.
+// Projektledaren (C7), QA (C13), drift (C10), PM och EM är inte byggda. Ändras när rollerna byggs.
+const RK_LEDARE={id:'projektledare',roll:null,namn:'Projektledare',byggd:false,uppgift:'Byggplanen C7'};
+const RK_ROLLER=[
+ {id:'utvecklare',roll:'utvecklare',namn:'Utvecklare',byggd:true},
+ {id:'qa',roll:'qa',namn:'QA',byggd:false,uppgift:'Byggplanen C13'},
+ {id:'granskare',roll:'granskare',namn:'Granskare',byggd:true},
+ {id:'drift',roll:'drift',namn:'Drift',byggd:false,uppgift:'Byggplanen C10'},
+ {id:'pm',roll:'pm',namn:'PM',byggd:false,uppgift:'Efter C13 i planen'},
+ {id:'em',roll:'em',namn:'EM',byggd:false,uppgift:'Efter C13 i planen'}
+];
+// Tabellens tillåtna värden (375), så att en rad i fel form aldrig visas som om den vore rätt.
+const RK_ROLLVARDEN=new Set(['pm','em','utvecklare','qa','granskare','drift','ekonomi']);
+const RK_STATUS={planerad:['Planerad',''],pagar:['Pågår','moln'],klar:['Klar','projekt'],hinder:['Hinder','fel']};
+const RK_KALLA={roll:'rollen',byggorder:'byggordern',granskning:'granskningen',rokprov:'rökprovet'};
+// Var belägget går att se när det inte är en adress: vyn som visar källan (kalla är ett fast värde, inte text).
+const RK_BELAGG_VY={byggorder:'#bygge-moln',rokprov:'#bygge-moln',granskning:'#granskning-pr'};
+
+// Tabellen saknas (375 är inte i drift): PostgRESTs "finns inte i schemat" eller Postgres "relation finns inte".
+function rkSaknas(error){
+ const kod=String(error?.code||'');
+ if(kod==='PGRST205'||kod==='42P01')return true;
+ const txt=String(error?.message||'');
+ return txt.includes(RK_TABELL)&&/does not exist|schema cache|could not find/i.test(txt);
+}
+const rkText=(v,krav)=>typeof v==='string'?v.length<=200&&v.trim()!=='':(!krav&&v===null);
+function rkRadOk(r){
+ return !!r&&typeof r==='object'&&Number.isInteger(r.id)&&typeof r.projekt_id==='string'&&RK_ROLLVARDEN.has(r.roll)
+  &&rkText(r.vad,true)&&rkText(r.varfor,true)&&Object.hasOwn(RK_STATUS,r.status)&&rkText(r.belagg,false)
+  &&rkText(r.nasta_steg,false)&&typeof r.tid==='string'&&!Number.isNaN(Date.parse(r.tid))&&Object.hasOwn(RK_KALLA,r.kalla);
+}
+// {lage:'ok'|'saknas'|'fel', rader, fullt}. fullt: gränsen nåddes, så äldre rader kan saknas i urvalet.
+async function rkLasLogg(ids){
+ if(!ids.length)return {lage:'ok',rader:[],fullt:false};
+ try{
+  const {data,error}=await sb.from(RK_TABELL).select(RK_KOLUMNER).in('projekt_id',ids)
+   .order('tid',{ascending:false}).order('id',{ascending:false}).limit(RK_GRANS);
+  if(error)return {lage:rkSaknas(error)?'saknas':'fel',rader:[],fullt:false};
+  if(!Array.isArray(data)||!data.every(rkRadOk))return {lage:'fel',rader:[],fullt:false};
+  return {lage:'ok',rader:data,fullt:data.length>=RK_GRANS};
+ }catch{return {lage:'fel',rader:[],fullt:false};}
+}
+// Senaste raden per projekt och roll (tid, sedan id, fallande).
+function rkSenaste(rader){
+ const m=new Map();
+ const sorterade=[...rader].sort((a,b)=>(Date.parse(b.tid)-Date.parse(a.tid))||(b.id-a.id));
+ for(const r of sorterade){const k=r.projekt_id+'|'+r.roll;if(!m.has(k))m.set(k,r);}
+ return m;
+}
+function rkBelaggHref(r){
+ const b=r.belagg;
+ if(/^https:\/\/[^\s]+$/.test(b)){try{const u=new URL(b);if(u.protocol==='https:')return u.href;}catch{/* ingen adress */}}
+ return RK_BELAGG_VY[r.kalla]||'#projekt/'+r.projekt_id+'/arbetsrum';
+}
+function rkBelaggHtml(r){
+ if(r.belagg===null)return '<span class="rk-belagg dampad">Belägg: '+RK_TOM+'</span>';
+ const href=rkBelaggHref(r),extern=/^https:/.test(href);
+ return '<a class="rk-belagg" href="'+esc(href)+'"'+(extern?' target="_blank" rel="noopener noreferrer"':'')+'>'+esc(r.belagg)+'</a>';
+}
+function rkFalt(etikett,klass,text){
+ return '<div><dt>'+esc(etikett)+'</dt><dd class="'+klass+(text===null?' dampad':'')+'">'+esc(text===null?RK_TOM:text)+'</dd></div>';
+}
+function rkRutaHtml(def,p,rad,logg){
+ const inte=!def.byggd;
+ let h='<article class="rk-ruta'+(inte?' rk-inte-byggd':'')+'" data-roll="'+esc(def.id)+'" aria-label="'+esc(def.namn+' · '+p.name)+'">'
+  +'<header><h4>'+esc(def.namn)+'</h4><span class="rk-projektnamn">'+esc(p.name)+'</span>'
+  +(inte?'<span class="chip rk-inte-chip">'+RK_INTE_BYGGD+'</span>':'')+'</header>';
+ if(inte&&def.uppgift)h+='<p class="rk-uppgift dampad">'+esc(def.uppgift)+'</p>';
+ if(!def.roll)return h+'</article>';
+ if(logg.lage==='saknas')return h+'<p class="rk-lage dampad">'+RK_INTE_I_DRIFT+'</p></article>';
+ if(logg.lage==='fel')return h+'<p class="rk-lage dampad" role="alert">'+RK_LASFEL+'</p></article>';
+ // En roll som inte är byggd och saknar rader visar bara att den inte är byggd.
+ if(inte&&!rad)return h+'</article>';
+ h+='<dl class="rk-falt">'+rkFalt('Gör nu','rk-vad',rad?rad.vad:null)+rkFalt('Varför','rk-varfor',rad?rad.varfor:null)+'</dl>';
+ if(rad){
+  const [st,chip]=RK_STATUS[rad.status];
+  h+='<p class="rk-meta"><span class="chip '+chip+'">'+esc(st)+'</span><time datetime="'+esc(rad.tid)+'">'+esc(tid(rad.tid))+'</time>'
+   +rkBelaggHtml(rad)+'</p>';
+  if(inte)h+='<p class="rk-kalla dampad">Raden skrevs av '+esc(RK_KALLA[rad.kalla])+', inte av en byggd roll.</p>';
+ }
+ return h+'</article>';
+}
+function rkProjektHtml(p,senaste,logg){
+ const rad=d=>d.roll?senaste.get(p.id+'|'+d.roll)||null:null;
+ const byggda=RK_ROLLER.filter(d=>d.byggd),inte=RK_ROLLER.filter(d=>!d.byggd);
+ return '<section class="rk-gren" data-projekt="'+esc(p.id)+'" aria-label="'+esc(p.name)+'">'
+  +'<h3><a href="#projektsida/'+esc(p.id)+'">'+esc(p.name)+'</a></h3>'
+  +'<div class="rk-ledare">'+rkRutaHtml(RK_LEDARE,p,null,logg)+'</div>'
+  +'<div class="rk-delade" aria-label="Delade roller"><p class="rk-grupp">Delade roller</p>'
+  +byggda.map(d=>rkRutaHtml(d,p,rad(d),logg)).join('')+'</div>'
+  +'<div class="rk-ej-byggda" aria-label="Inte byggda roller"><p class="rk-grupp">Inte byggda</p>'
+  +inte.map(d=>rkRutaHtml(d,p,rad(d),logg)).join('')+'</div>'
+  +'</section>';
+}
+function rkSchemaHtml(projekt,logg){
+ const senaste=logg.lage==='ok'?rkSenaste(logg.rader):new Map();
+ let h='<div class="rk-schema">'
+  +'<div class="rk-topp"><div class="rk-agare"><strong>Tobias</strong><span>Ägare</span></div></div>';
+ if(logg.lage==='saknas')h+='<p class="rk-banner" role="status">'+RK_INTE_I_DRIFT+' (migration 375, byggplanen C11).</p>';
+ else if(logg.lage==='fel')h+='<p class="rk-banner rk-banner-fel" role="alert">'+RK_LASFEL+'</p>';
+ else if(logg.fullt)h+='<p class="rk-banner" role="status">Ofullständigt urval: de senaste '+RK_GRANS+' raderna lästes. En roll utan rad kan ha äldre rader.</p>';
+ if(!projekt.length)h+='<p class="dampad">Inga aktiva projekt ännu.</p>';
+ else h+='<div class="rk-projekt">'+projekt.map(p=>rkProjektHtml(p,senaste,logg)).join('')+'</div>';
+ return h+'</div>';
+}
+async function vyCompanyMap(){
+ const nr=sekvNy('company-map'),aktuell=()=>sekvAktuell('company-map',nr)&&!(aktuellRutt&&aktuellRutt.id!=='company-map');
+ try{
+  const projekt=await lasTabell(sb.from('board_projects').select('*').order('created_at',{ascending:false}),'Projekten');
+  const lista=projekt.filter(p=>p&&typeof p.id==='string'&&typeof p.name==='string'&&!arArkiverad(p)&&p.status!=='dödad');
+  const logg=await rkLasLogg(lista.map(p=>p.id));
+  if(!aktuell())return;
+  farskStampla('company-map');
+  $('vy').innerHTML=rkSchemaHtml(lista,logg);
+ }catch(e){if(!aktuell())return;$('vy').innerHTML=felRuta(e);}
+}
+BYGGDA['company-map']=()=>vyCompanyMap();
 // ---------- v3: start ----------
 starta();
 
