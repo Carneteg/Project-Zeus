@@ -1,7 +1,9 @@
-# Tillåtelselista: utan den serverar Vercel hela repots rot, styrfilerna också.
-# /* först, sedan !/fil för varje fil i roten som sidan laddar. tests/vercelignore.test.js
-# fäller saknad lista, en laddad fil som saknas här, en rad som inte är en laddad rotfil,
-# en publicerad styrfil och en sökväg som provet inte kan avgöra.
+# Tillåtelselista: utan den serverar Vercel hela repots rot. /* först, sedan en
+# utsläppsrad per fil eller mapp som sidan laddar. tests/vercelignore.test.js fäller
+# (rött) saknad lista, saknad /* först, en rad (även bortkommenterad) som släpper ut en
+# styrfil, docs, tests, package*.json, en dold fil eller ett jokertecken, och en literal
+# sökväg i sidan till en lokal fil som inte släpps ut. Dynamiska sökvägar, innerHTML
+# och setAttribute ger bara en varning.
 /*
 !/index.html
 !/zeus-besok.js
