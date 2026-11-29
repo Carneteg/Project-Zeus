@@ -9,4 +9,5 @@
 - SHA-256 för den rättade migrationen är `945366d83b6557a458d6b2a033f76e92f5e4748c357b22970efeac2323215626` och för återställningen `f9dc77aa8a1e5c8050ea3560d8e33ff2d97af2cb7e689cecc922c9d8dcab9836`.
 - Main `ef25ef2e` intagen. Reservationerna för K7 och ägarordern finns kvar, 373 står kvar i drift, och v3 är ombyggd.
 - CI efter main-merge: både databaskedjans katalog och det äldre nattprovet valde 374:s fixturhjälpare på namn. Hjälparen har nu prefixet `zeus_testdata_` och återställningen kontrollerar de nya källfingeravtrycken. Självtestets namn är oförändrat.
+- Databaskedjan provar installation, självtest och återställning av 374 i samma transaktion. Den rullas sedan tillbaka så att äldre prov, inklusive 275:s källjämförelse, får sin ursprungliga bas.
 - Nästa steg: fristående granskning av PR-versionen, grön CI, Tobias mergebeslut och versionsbundet drift-ja.
