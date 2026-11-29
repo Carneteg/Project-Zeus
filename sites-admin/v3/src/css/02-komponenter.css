@@ -69,8 +69,9 @@ details>summary{cursor:pointer;min-height:40px;display:flex;align-items:center;f
 .arbetsytor label{display:flex;gap:8px;align-items:center}.arbetsytor input{width:auto;min-height:0}
 #nyckelVarde{font-family:var(--mono);padding:10px 12px}
 /* Inställningar: en post per inställning, formulär i <details> så att 20-sekundersomritningen väntar. */
-.inst{border-top:1px solid var(--kant)}.inst>summary{flex-wrap:wrap;gap:6px 10px;padding:6px 0}
-.inst-namn{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}.inst-varde{font-size:13px;font-weight:500;color:var(--dampad);overflow-wrap:anywhere;max-width:100%}
+.inst{border-top:1px solid var(--kant)}.inst>summary{flex-wrap:wrap;gap:6px 10px;padding:6px 0;font-weight:500}
+.inst-namn{flex:1 1 220px;min-width:0;overflow-wrap:anywhere;font-weight:500}.inst-varde{font-size:13px;font-weight:500;color:var(--dampad);overflow-wrap:anywhere;max-width:100%}
+.inst-oppna{color:var(--lank);white-space:nowrap;font-weight:500}.inst-andra{margin-left:4px}
 .inst-kropp{padding:0 0 14px;font-size:14px;min-width:0}.inst-kropp p{margin:6px 0}
 .inst-kalla{font-size:13px;overflow-wrap:anywhere}.inst-kalla code{font-family:var(--mono)}
 .inst-rad{margin-top:8px;border:1px solid var(--kant);border-radius:var(--radie-s);padding:0 12px}.inst-rad>summary{font-weight:500;overflow-wrap:anywhere}
