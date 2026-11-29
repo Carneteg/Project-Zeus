@@ -46,6 +46,7 @@ import json
 import os
 import posixpath
 import re
+import urllib.parse
 import secrets
 import subprocess
 import sys
@@ -209,15 +210,73 @@ def dela_multipart(rubriker, kropp):
         if b'\r\n\r\n' not in del_:
             continue
         huvud, innehall = del_.split(b'\r\n\r\n', 1)
-        sokvag = re.search(rb'(?im)^supabase-path:[ \t]*([^\r\n]+)', huvud)
-        namn = sokvag or re.search(rb'filename="([^"]*)"', huvud)
-        if not namn or not namn.group(1).strip():
-            continue
         rad = innehall[:-2] if innehall.endswith(b'\r\n') else innehall
-        ut.append((namn.group(1).strip().decode('utf-8', 'replace'), rad))
+        namn = delens_namn(huvud)
+        if namn:
+            ut.append((namn, rad))
     if not ut:
         raise Stopp('multipart-svaret innehåller inga filer')
     return ut
+
+
+def delens_namn(huvud):
+    """Delens sökväg: supabase-path, annars filename* (RFC 5987), annars filename.
+
+    Samma ordning som getPartPath och readContentDispositionFilename i CLI
+    (download.ts:483 och :470). En del utan något av dem är metadata, inte en fil.
+    """
+    sokvag = re.search(rb'(?im)^supabase-path:[ \t]*([^\r\n]+)', huvud)
+    if sokvag and sokvag.group(1).strip():
+        return sokvag.group(1).strip().decode('utf-8', 'replace')
+    kodad = re.search(rb"filename\*=([^;\r\n]+)", huvud)
+    if kodad:
+        varde = kodad.group(1).strip().strip(b'"').decode('utf-8', 'replace')
+        # teckenuppsättning'språk'procentkodad text
+        delar = varde.split("'", 2)
+        text = delar[2] if len(delar) == 3 else varde
+        teckenuppsattning = delar[0] or 'utf-8' if len(delar) == 3 else 'utf-8'
+        try:
+            return urllib.parse.unquote(text, encoding=teckenuppsattning, errors='replace')
+        except LookupError:
+            return urllib.parse.unquote(text, errors='replace')
+    vanligt = re.search(rb'filename="([^"]*)"', huvud)
+    if vanligt and vanligt.group(1).strip():
+        return vanligt.group(1).strip().decode('utf-8', 'replace')
+    return None
+
+
+def jamfor_avlasning(filer, ny):
+    """(fel, hur) för avläsningen mot det som skickades.
+
+    Servern namnger delarna själv, så sökvägarna kan vara andra. Är filnamnen entydiga på
+    båda sidor paras varje fil för sig, så att innehållet binds till sin sökväg. Annars
+    jämförs bara mängden sha256-summor, och kvittot säger att det var den svagare kontrollen.
+    """
+    if len(ny) != len(filer):
+        return (['avläsningen stämmer inte: %d delar i drift mot %d skickade'
+                 % (len(ny), len(filer))], 'antal delar')
+    bas_skickat, bas_ny = {}, {}
+    for karta, rader in ((bas_skickat, filer), (bas_ny, ny)):
+        for namn, innehall in rader:
+            karta.setdefault(posixpath.basename(namn), []).append((namn, innehall))
+    entydiga = all(len(v) == 1 for v in bas_skickat.values()) and \
+        all(len(v) == 1 for v in bas_ny.values())
+    if entydiga and set(bas_ny) == set(bas_skickat):
+        fel = []
+        for bas, ((namn, innehall),) in sorted(bas_skickat.items()):
+            (i_drift, rad) = bas_ny[bas][0]
+            if rad != innehall:
+                fel.append('filen skiljer sig i drift: %s (som %s)' % (namn, i_drift))
+        return fel, 'per fil, parade på filnamn'
+    skickade = sorted(sha256(innehall) for _, innehall in filer)
+    i_drift = sorted(sha256(innehall) for _, innehall in ny)
+    if skickade != i_drift:
+        saknas = sorted(set(skickade) - set(i_drift))
+        extra = sorted(set(i_drift) - set(skickade))
+        return (['avläsningen stämmer inte: summor som saknas i drift %s, summor i drift som '
+                 'inte skickades %s' % (saknas or 'inga', extra or 'inga')],
+                'mängden sha256-summor')
+    return [], 'mängden sha256-summor (filnamnen gick inte att para entydigt)'
 
 
 def las_tillbaka(send, token, projekt, slug):
@@ -229,7 +288,11 @@ def las_tillbaka(send, token, projekt, slug):
 
 
 def spara(katalog, filer):
+    sedda = set()
     for namn, innehall in filer:
+        if namn in sedda:
+            raise Stopp('två delar i svaret har samma sökväg: ' + namn)
+        sedda.add(namn)
         if (Path(namn).is_absolute() or '..' in Path(namn).parts or '\\' in namn
                 or not namn or namn.startswith('/')):
             raise Stopp('otillåten sökväg i svaret: ' + namn)
@@ -248,13 +311,26 @@ def sammanfatta(rader):
 
 
 def kraver_importkarta(las, slug):
-    """Stöds inte: metadata skickar tom importkarta och inga statiska filer (som CLI gör för en
-    funktion utan deno.json). En funktion med deno.json skulle publiceras utan sin importkarta."""
+    """Stöds inte: metadata skickar tom importkarta och inga statiska filer, som CLI gör för en
+    funktion utan importkarta. Hade funktionen en skulle den publiceras utan den.
+
+    Sökvägarna är CLI:s: funktionens egen deno.json eller deno.jsonc, och den delade
+    reservkartan supabase/functions/import_map.json (deploy.ts:2101 och :2169). Dessutom
+    prövas nyckeln import_map under [functions.<slug>] i supabase/config.toml.
+    """
     for rel in (FUNKTIONSROT + '/' + slug + '/deno.json',
                 FUNKTIONSROT + '/' + slug + '/deno.jsonc',
-                FUNKTIONSROT + '/deno.json'):
+                FUNKTIONSROT + '/import_map.json'):
         if las(rel) is not None:
             raise Stopp('funktionen har en importkarta (' + rel + '); det stöder skriptet inte')
+    rad = las('supabase/config.toml')
+    if rad is None:
+        return
+    avsnitt = re.search(r'(?ms)^\[functions\.' + re.escape(slug) + r'\](.*?)(?=^\[|\Z)',
+                        rad.decode('utf-8', 'replace'))
+    if avsnitt and re.search(r'(?m)^\s*import_map\s*=', avsnitt.group(1)):
+        raise Stopp('supabase/config.toml sätter import_map för ' + slug
+                    + '; det stöder skriptet inte')
 
 
 def forbered(slug, rot=ROT, las=None, fran_sha=None):
@@ -273,8 +349,16 @@ def forbered(slug, rot=ROT, las=None, fran_sha=None):
     return filer
 
 
+def las_funktion_tyst(send, token, projekt, slug):
+    """Läser funktionen men låter ett nytt fel passera, så att det första felet står kvar."""
+    try:
+        return las_funktion(send, token, projekt, slug)
+    except Stopp:
+        return {}
+
+
 def grundkvitto(slug, projekt, kalla, fore, verify_jwt, sparad, summor, efter=None, fel=(),
-                utfall='okant', nu=None, avlast=None, svar_version=None):
+                utfall='okant', nu=None, avlast=None, svar_version=None, hur=None):
     efter = efter or {}
     return {
         'verified_at': (nu or dt.datetime.now(dt.timezone.utc)).strftime('%Y-%m-%dT%H:%M:%SZ'),
@@ -297,7 +381,8 @@ def grundkvitto(slug, projekt, kalla, fore, verify_jwt, sparad, summor, efter=No
             'foregaende_kalla_sparad': len(sparad),
             'version_upp': not any('versionen gick inte upp' in f for f in fel),
             'avlasning_byte_for_byte': avlast is not None and not any(
-                'avläsningen stämmer inte' in f for f in fel),
+                'avläsningen' in f or 'skiljer sig i drift' in f for f in fel),
+            'avlasningen_jamfordes': hur,
             'fel': list(fel),
         },
         'utfall': utfall,
@@ -363,10 +448,7 @@ def publicera(slug, projekt, token, send=http, rot=ROT, fran_sha=None, spara_til
         kod, _, rad = send(API + projekt + '/functions/deploy?slug=' + slug, 'POST', token,
                            data=kropp, content_type=content_type)
     except Stopp as fel:
-        try:
-            efter = las_funktion(send, token, projekt, slug)
-        except Stopp:
-            efter = {}
+        efter = las_funktion_tyst(send, token, projekt, slug)
         andrad = efter.get('version') != fore['version']
         skriv_kvitto(kvitto, grundkvitto(
             slug, projekt, kalla, fore, verify_jwt, sparad, summor,
@@ -376,7 +458,14 @@ def publicera(slug, projekt, token, send=http, rot=ROT, fran_sha=None, spara_til
                                          'LÄGET ÄR ÄNDRAT, läs kvittot' if andrad
                                          else 'oförändrad')) from None
     if kod != 201:
-        raise Stopp('publiceringen gav HTTP ' + str(kod) + ' (ingen ny version)')
+        # En 502 eller 504 från något mellanled kan komma efter en lyckad publicering, så
+        # läget läses om och skrivs i stället för att antas oförändrat.
+        efter_oklart = las_funktion_tyst(send, token, projekt, slug)
+        skriv_kvitto(kvitto, grundkvitto(
+            slug, projekt, kalla, fore, verify_jwt, sparad, summor, efter=efter_oklart,
+            fel=['publiceringen gav HTTP ' + str(kod)], utfall='okant', nu=nu))
+        raise Stopp('publiceringen gav HTTP %s; funktionen står nu på version %r (före: %r)'
+                    % (kod, efter_oklart.get('version'), fore['version']))
     try:
         svar = json.loads(rad)
     except Exception:
@@ -393,28 +482,25 @@ def publicera(slug, projekt, token, send=http, rot=ROT, fran_sha=None, spara_til
     if efter.get('verify_jwt') != verify_jwt:
         fel.append('verify_jwt ändrades: %r → %r' % (verify_jwt, efter.get('verify_jwt')))
     # Servern lagrar entrypointen i sin egen form (CLI hanterar både en prefixad sökväg och
-    # file:///src/index.ts, download.ts:545-564), så bara filnamnet jämförs.
+    # file:///src/index.ts, download.ts:545-564), så bara filnamnet jämförs. Varje funktions
+    # ingång heter index.ts, så kontrollen fångar en tom eller helt annan sökväg – inte en
+    # annan funktions ingång. Den grinden är i stället slug i URL:en och name i metadata.
     lagrad_ingang = str(efter.get('entrypoint_path') or '')
     if posixpath.basename(lagrad_ingang) != posixpath.basename(ingang):
         fel.append('entrypoint_path pekar inte på %s: %r'
                    % (posixpath.basename(ingang), lagrad_ingang))
 
-    # 6. Läs tillbaka och jämför byte för byte. Namnen som kommer tillbaka är serverns egna
-    # (supabase-path eller filename, och CLI:s fixtur visar source/index.ts), så kontrollen
-    # görs på innehållet: samma antal delar och samma mängd sha256-summor.
+    # 6. Läs tillbaka och jämför. Namnen som kommer tillbaka är serverns egna (supabase-path,
+    # filename* eller filename, och CLI:s fixtur visar source/index.ts), så jamfor_avlasning
+    # parar filerna på filnamn när det går och faller tillbaka på mängden summor annars.
     ny = las_tillbaka(send, token, projekt, slug)
-    ny_summor = sorted(sha256(innehall) for _, innehall in ny)
-    if ny_summor != sorted(summor.values()):
-        saknas = sorted(set(summor.values()) - set(ny_summor))
-        extra = sorted(set(ny_summor) - set(summor.values()))
-        fel.append('avläsningen stämmer inte: %d delar i drift mot %d skickade; summor som '
-                   'saknas i drift %s, summor i drift som inte skickades %s'
-                   % (len(ny), len(filer), saknas, extra))
+    avlasningsfel, hur = jamfor_avlasning(filer, ny)
+    fel += avlasningsfel
 
     kvittot = grundkvitto(slug, projekt, kalla, fore, verify_jwt, sparad, summor, efter=efter,
                           fel=fel, utfall='klart' if not fel else 'stopp', nu=nu,
                           avlast=[(namn, sha256(innehall)) for namn, innehall in ny],
-                          svar_version=svar.get('version'))
+                          svar_version=svar.get('version'), hur=hur)
     skriv_kvitto(kvitto, kvittot)
     rader = ['## Växeln publicerad' if not fel else '## Växeln: STOPP efter publicering', '',
              '| Bevis | Värde |', '|---|---|',
@@ -423,7 +509,7 @@ def publicera(slug, projekt, token, send=http, rot=ROT, fran_sha=None, spara_til
              % (fore.get('version'), fore.get('ezbr_sha256')),
              '| Ny version | %s (ezbr_sha256 `%s`) |'
              % (efter.get('version'), efter.get('ezbr_sha256')),
-             '| Filer | %d, avlästa byte för byte i drift |' % len(filer),
+             '| Filer | %d, avlästa i drift (%s) |' % (len(filer), hur),
              '| verify_jwt | %s (oförändrad) |' % verify_jwt,
              '| Föregående källa sparad | %d filer |' % len(sparad)]
     if fel:

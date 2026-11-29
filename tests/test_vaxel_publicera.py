@@ -7,6 +7,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -170,6 +171,22 @@ class Multiparten(unittest.TestCase):
         # Delen metadata är inte en fil och kommer inte med.
         self.assertEqual(len(delar), 2)
 
+    def test_filename_stjarna_lases_som_i_cli(self):
+        # Granskarens nya fynd 5: CLI läser filename* före filename (download.ts:470).
+        kropp = (b"--g\r\nContent-Disposition: form-data; name=\"file\"; "
+                 b"filename=\"fallback.ts\"; filename*=UTF-8''k%C3%A4lla%2Fa.ts\r\n\r\nx\r\n"
+                 b'--g--\r\n')
+        self.assertEqual(
+            V.dela_multipart({'Content-Type': 'multipart/form-data; boundary=g'}, kropp),
+            [('källa/a.ts', b'x')])
+
+    def test_tva_delar_med_samma_sokvag_stoppar(self):
+        # Granskarens nya fynd 7: de får inte skriva över varandra tyst.
+        import tempfile
+        with tempfile.TemporaryDirectory() as katalog:
+            with self.assertRaisesRegex(V.Stopp, 'samma sökväg'):
+                V.spara(Path(katalog), [('a.ts', b'x'), ('a.ts', b'y')])
+
     def test_supabase_path_har_foretrade_over_filename(self):
         # Granskarens fynd 1: getPartPath i CLI (download.ts:483) läser supabase-path först.
         kropp = (b'--g\r\nsupabase-path: supabase/functions/vaxel/core.ts\r\n'
@@ -302,14 +319,49 @@ class Publiceringen(unittest.TestCase):
 
     def test_avlasning_som_skiljer_sig_ar_stopp(self):
         annat = dict(self.byte, **{INGANG: b'nagot annat\n'})
-        for kropp_efter, vad in ((annat, 'ändrat innehåll'),
-                                 ({**self.byte, 'extra.ts': b'x'}, 'en fil för mycket'),
-                                 ({INGANG: self.byte[INGANG]}, 'en fil för lite')):
+        for kropp_efter, vad, fel in (
+                (annat, 'ändrat innehåll', 'filen skiljer sig i drift'),
+                ({**self.byte, 'extra.ts': b'x'}, 'en fil för mycket', 'delar i drift mot'),
+                ({INGANG: self.byte[INGANG]}, 'en fil för lite', 'delar i drift mot')):
             with self.subTest(vad=vad):
                 send = Avsandare(self.fore, self.efter, kropp=self.byte,
                                  kropp_efter=kropp_efter)
-                with self.assertRaisesRegex(V.Stopp, 'avläsningen stämmer inte'):
+                with self.assertRaisesRegex(V.Stopp, fel):
                     self.kor(send)
+
+    def test_omkastade_sokvagar_i_drift_ar_stopp(self):
+        # Granskarens nya fynd 3: rätt mängd summor på fel sökvägar ska inte passera.
+        kastat = {INGANG: self.byte['supabase/functions/vaxel/core.ts'],
+                  'supabase/functions/vaxel/core.ts': self.byte[INGANG]}
+        send = Avsandare(self.fore, self.efter, kropp=self.byte, kropp_efter=kastat)
+        with self.assertRaisesRegex(V.Stopp, 'filen skiljer sig i drift'):
+            self.kor(send)
+
+    def test_kvittot_sager_vilken_jamforelse_som_gjordes(self):
+        send = Avsandare(self.fore, self.efter, kropp=self.byte)
+        self.assertEqual(self.kor(send)['kontroller']['avlasningen_jamfordes'],
+                         'per fil, parade på filnamn')
+        # Två filer med samma filnamn i olika kataloger går inte att para entydigt.
+        filer = {INGANG: 'import "../_shared/index.ts";\n',
+                 'supabase/functions/_shared/index.ts': 'export const a = 1;\n'}
+        byte = {namn: rad.encode() for namn, rad in filer.items()}
+        send = Avsandare(self.fore, self.efter, kropp=byte)
+        kvitto = V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=send, rot=ROT,
+                             las=kalla(filer))
+        self.assertEqual(kvitto['utfall'], 'klart')
+        self.assertIn('mängden sha256-summor', kvitto['kontroller']['avlasningen_jamfordes'])
+
+    def test_ovantat_http_svar_ger_kvitto_med_okant_utfall(self):
+        # Granskarens nya fynd 4: en 502 efter en lyckad publicering får inte lämna läget oskrivet.
+        import tempfile
+        with tempfile.TemporaryDirectory() as katalog:
+            fil = Path(katalog) / 'kvitto.json'
+            send = Avsandare(self.fore, self.efter, kropp=self.byte, deploy_kod=502)
+            with self.assertRaisesRegex(V.Stopp, 'publiceringen gav HTTP 502'):
+                self.kor(send, kvitto=str(fil))
+            kvitto = json.loads(fil.read_text(encoding='utf-8'))
+            self.assertEqual(kvitto['utfall'], 'okant')
+            self.assertEqual(len(kvitto['foregaende']['filer']), 2)
 
     def test_serverns_egna_namn_i_avlasningen_ar_inget_fel(self):
         # Granskarens fynd 1: CLI:s fixtur visar filename="source/index.ts", alltså inte
@@ -339,15 +391,39 @@ class Publiceringen(unittest.TestCase):
 
     def test_importkarta_stoppar_innan_publicering(self):
         # Granskarens fynd 6 och 10: en funktion med deno.json skulle publiceras utan den.
+        # Sökvägarna är CLI:s: funktionens egen karta och den delade reservkartan.
         for extra in ('supabase/functions/vaxel/deno.json',
                       'supabase/functions/vaxel/deno.jsonc',
-                      'supabase/functions/deno.json'):
+                      'supabase/functions/import_map.json'):
             with self.subTest(fil=extra):
                 send = Avsandare(self.fore, self.efter, kropp=self.byte)
                 las = kalla({**self.filer, extra: '{}'})
                 with self.assertRaisesRegex(V.Stopp, 'har en importkarta'):
                     V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=send, rot=ROT, las=las)
                 self.assertFalse(send.publicerat)
+        # supabase/functions/deno.json använder CLI inte, så den stoppar ingenting.
+        send = Avsandare(self.fore, self.efter, kropp=self.byte)
+        las = kalla({**self.filer, 'supabase/functions/deno.json': '{}'})
+        self.assertEqual(V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=send, rot=ROT,
+                                     las=las)['utfall'], 'klart')
+
+    def test_import_map_i_config_toml_stoppar(self):
+        # Granskarens nya fynd 2.
+        config = ('[functions.drift-lasare]\nverify_jwt = false\n\n'
+                  '[functions.vaxel]\nimport_map = "./karta.json"\n')
+        send = Avsandare(self.fore, self.efter, kropp=self.byte)
+        las = kalla({**self.filer, 'supabase/config.toml': config})
+        with self.assertRaisesRegex(V.Stopp, 'config.toml sätter import_map'):
+            V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=send, rot=ROT, las=las)
+        self.assertFalse(send.publicerat)
+        # En config.toml utan import_map för funktionen stoppar inget.
+        las = kalla({**self.filer,
+                     'supabase/config.toml': '[functions.vaxel]\nverify_jwt = false\n'})
+        send = Avsandare(self.fore, self.efter, kropp=self.byte)
+        self.assertEqual(V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=send, rot=ROT,
+                                     las=las)['utfall'], 'klart')
+        # Riktiga repots config.toml nämner inte vaxel, så den stoppar inte heller.
+        V.kraver_importkarta(V.las_fran_arbetstrad(ROT), 'vaxel')
 
     def test_tappat_svar_pa_publiceringen_ger_kvitto_med_okant_utfall(self):
         # Granskarens fynd 7: läget får aldrig vara oskrivet.
@@ -404,8 +480,11 @@ class Aterstallningen(unittest.TestCase):
     """Granskarens fynd 11: publiceringsvägen med --fran-sha var aldrig prövad.
 
     Proven bygger ett eget litet git-repo i stället för att luta sig mot den här
-    arbetskopians historik. CI checkar ut grunt (fetch-depth 1), så HEAD~3 finns inte där
+    arbetskopians historik. CI checkar ut grunt (fetch-depth 2), så HEAD~3 finns inte där
     och proven skulle bli överhoppade just på den väg som behöver prövas.
+
+    Grafen här är syntetisk (två filer). Att Växelns verkliga elva filer hänger ihop prövas
+    av Importgrafen.test_vaxelns_elva_filer genom arbetsträdsläsaren.
     """
 
     def repo(self):
@@ -413,11 +492,13 @@ class Aterstallningen(unittest.TestCase):
         import subprocess
         import tempfile
         rot = Path(tempfile.mkdtemp())
-        self.addCleanup(__import__('shutil').rmtree, rot, True)
+        self.addCleanup(shutil.rmtree, rot, True)
 
         def git(*args):
-            return subprocess.run(['git', '-C', str(rot), *args], check=True,
-                                  capture_output=True, encoding='utf-8').stdout
+            # -c commit.gpgsign=false: ett globalt gpgsign fäller annars varje commit här.
+            return subprocess.run(['git', '-c', 'commit.gpgsign=false', '-C', str(rot), *args],
+                                  check=True, capture_output=True, encoding='utf-8',
+                                  timeout=60).stdout
 
         git('init', '-q', '-b', 'main')
         git('config', 'user.email', 'prov@example.invalid')
@@ -487,7 +568,7 @@ class Aterstallningen(unittest.TestCase):
         self.assertIsNone(V.las_fran_arbetstrad(rot)('supabase/functions/vaxel/schemas'))
         self.assertEqual(subprocess.run(['git', '-C', str(rot), 'show',
                                          gammal + ':supabase/functions/vaxel/schemas'],
-                                        capture_output=True).returncode, 0)
+                                        capture_output=True, timeout=60).returncode, 0)
 
     def test_forbered_visar_commitens_filer(self):
         rot, gammal = self.repo()
@@ -499,11 +580,11 @@ class Aterstallningen(unittest.TestCase):
         import subprocess
         rot, _ = self.repo()
         (rot / 'supabase/functions/vaxel/deno.json').write_text('{}', encoding='utf-8')
-        subprocess.run(['git', '-C', str(rot), 'add', '-A'], check=True, capture_output=True)
-        subprocess.run(['git', '-C', str(rot), 'commit', '-q', '-m', 'karta'], check=True,
-                       capture_output=True)
+        for args in (['add', '-A'], ['-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'karta']):
+            subprocess.run(['git', '-C', str(rot), *args], check=True, capture_output=True,
+                           timeout=60)
         sha = subprocess.run(['git', '-C', str(rot), 'rev-parse', 'HEAD'], check=True,
-                             capture_output=True, encoding='utf-8').stdout.strip()
+                             capture_output=True, encoding='utf-8', timeout=60).stdout.strip()
         fore = {'status': 'ACTIVE', 'version': 38, 'verify_jwt': False, 'ezbr_sha256': 'f' * 64}
         send = Avsandare(fore, kropp={INGANG: b'x'})
         with self.assertRaisesRegex(V.Stopp, 'har en importkarta'):
