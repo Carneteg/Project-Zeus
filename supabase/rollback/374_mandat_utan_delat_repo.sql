@@ -118,15 +118,17 @@ $source$ from 158 for 0);
     raise exception '374 rollback: okänd källa för zeus_selftest_projektbygge()';
   end if;
 
-  v := pg_get_functiondef('public.zeus_selftest_arbetsfordelare_364()'::regprocedure);
-  if md5(v) = 'f93151fee46dbabe7d52b448eb463763' then
-    v := overlay(v placing $source$$source$ from 14565 for 57);
-    if md5(v) <> '9430033273e70e3634cdfb45eef0d032' then
-      raise exception '374 rollback: återställd källa stämmer inte för zeus_selftest_arbetsfordelare_364()';
+  if to_regprocedure('public.zeus_selftest_arbetsfordelare_364()') is not null then
+    v := pg_get_functiondef('public.zeus_selftest_arbetsfordelare_364()'::regprocedure);
+    if md5(v) = 'f93151fee46dbabe7d52b448eb463763' then
+      v := overlay(v placing $source$$source$ from 14565 for 57);
+      if md5(v) <> '9430033273e70e3634cdfb45eef0d032' then
+        raise exception '374 rollback: återställd källa stämmer inte för zeus_selftest_arbetsfordelare_364()';
+      end if;
+      execute v;
+    elsif md5(v) <> '9430033273e70e3634cdfb45eef0d032' then
+      raise exception '374 rollback: okänd källa för zeus_selftest_arbetsfordelare_364()';
     end if;
-    execute v;
-  elsif md5(v) <> '9430033273e70e3634cdfb45eef0d032' then
-    raise exception '374 rollback: okänd källa för zeus_selftest_arbetsfordelare_364()';
   end if;
 
   v := pg_get_functiondef('public.zeus_selftest_besok()'::regprocedure);

@@ -112,6 +112,11 @@ begin
     perform zeus_selftest_delat_projekt_fixtur_374(project);$kod$)
   ) p(namn, md5_fore, fore, efter)
   loop
+    if r.namn = 'zeus_selftest_arbetsfordelare_364()'
+       and to_regprocedure('public.' || r.namn) is null then
+      -- Databaskedjan provar 364 separat på en egen bas.
+      continue;
+    end if;
     v := pg_get_functiondef(('public.' || r.namn)::regprocedure);
     if md5(v) <> r.md5_fore then
       raise exception '374: självtestet % har okänd källa', r.namn;
