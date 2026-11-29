@@ -20,6 +20,9 @@
 # 6. Ett fel i loggskrivningen fäller aldrig ändringen: med en zeus_rollhandelse_lagg som alltid fallerar går en ny order,
 #    varje statusbyte, en granskning och ett rökprov igenom, med en varning och utan rad. Utan triggerns felfångst fäller
 #    samma fel byggordern (provet prövar sig självt).
+# 6b. Projektets lås: när en annan session håller projektraden FOR UPDATE går ett statusbyte på zeus_byggorder igenom
+#    utan att vänta (varning, ingen rad), och inget dödläge uppstår när den sessionen sedan vill ändra samma order. Utan
+#    nowait väntar statusbytet och samma fall ger ett dödläge (provet prövar sig självt).
 # 7. Mutationer: varje borttagen del av spärrarna och triggrarna fångas av självtestet.
 # 8. Nattpasset (322) med ALLA sviter, i en kopia före 375 och en efter (samtidigt): ingen svit som var grön före 375 är
 #    röd efter, och 375:s svit är med och grön.
@@ -422,6 +425,99 @@ test "$(avtryck "$DB")" = "$EFTER_AVTRYCK" || fel 'felprovet lämnade något kva
 test "$(rader "$DB")" = "$FORE_RADER" || fel 'felprovet lämnade rader kvar'
 echo '375 OK: när loggskrivningen fallerar går två statusbyten, en ny order, en granskning och ett rökprov igenom med 6 varningar och ingen rad; utan felfångsten fäller samma fel byggordern'
 
+# ---------------------------------------------------------------- 6b. projektets lås: triggern väntar aldrig, inget dödläge
+# Inserten i roll-loggen tar FOR KEY SHARE på projektraden (främmande nyckel). En annan session som håller
+# board_projects ... FOR UPDATE (som zeus_sjalvandring_angra) får aldrig bromsa ett statusbyte på zeus_byggorder: triggern
+# tar låset med nowait, och ett upptaget lås ger en varning och ingen rad. Två fall i en kopia, med två riktiga sessioner:
+#   V: A håller projektet FOR UPDATE i 4 s; B (lock_timeout 1500ms) byter orderns status och mäter tiden.
+#   D: A håller projektet FOR UPDATE och vill efter 2 s ändra samma order; B byter status och håller ordern i 3 s.
+# Provet prövar sig självt: utan nowait väntar B i V tills lock_timeout, och D ger ett dödläge.
+L="${DB}_las"
+kopia "$DB" "$L"
+LAS_PID=$($Q -At -d "$L" -c "select id from board_projects where slug = 'elpriskollen'")
+LAS_ORDER=$($Q -At -d "$L" -c "select id from zeus_byggorder where project_id = '$LAS_PID' and status = 'planerad'")
+vanta_pa() { # $1 databas, $2 application_name: tills sessionen står i pg_sleep (högst 10 s)
+  i=0
+  until [ "$($Q -At -d "$1" -c "select count(*) from pg_stat_activity where datname = '$1' and application_name = '$2' and state = 'active' and query like '%pg_sleep%'")" = 1 ]; do
+    i=$((i + 1)); [ "$i" -le 100 ] || fel "sessionen $2 kom aldrig fram till låset"; sleep 0.1
+  done
+}
+las_prov() { # $1 databas, $2 märke (med eller utan); skriver $TMP/las.$2.*
+  # V
+  $Q -At -d "$1" >"$TMP/las.$2.va" 2>&1 <<SQL &
+set application_name = 'rl375_va';
+begin;
+select 1 from board_projects where id = '$LAS_PID' for update;
+select pg_sleep(4);
+rollback;
+SQL
+  pa=$!
+  vanta_pa "$1" rl375_va
+  $Q -At -d "$1" >"$TMP/las.$2.vb" 2>"$TMP/las.$2.vb.err" <<SQL || { wait "$pa" || true; cat "$TMP/las.$2.vb.err" >&2; fel "låsprovet V ($2): statusbytet föll"; }
+set lock_timeout = '1500ms';
+begin;
+create temp table t0 as select clock_timestamp() t;
+select set_config('zeus.byggorder_fn', '1', true);
+update zeus_byggorder set status = 'byggs' where id = '$LAS_ORDER';
+select 'T ' || (extract(epoch from clock_timestamp() - t) * 1000)::int from t0;
+select 'S ' || status from zeus_byggorder where id = '$LAS_ORDER';
+select 'N ' || count(*) from zeus_rollhandelse where projekt_id = '$LAS_PID';
+rollback;
+SQL
+  wait "$pa" || { cat "$TMP/las.$2.va" >&2; fel "låsprovet V ($2): sessionen med FOR UPDATE föll"; }
+  # D
+  $Q -At -d "$1" >"$TMP/las.$2.da" 2>&1 <<SQL &
+set application_name = 'rl375_da';
+set statement_timeout = '20s';
+begin;
+select 1 from board_projects where id = '$LAS_PID' for update;
+select pg_sleep(2);
+select set_config('zeus.byggorder_fn', '1', true);
+update zeus_byggorder set utfall = 'A ändrar samma order.' where id = '$LAS_ORDER';
+select 'A klar';
+rollback;
+SQL
+  pa=$!
+  vanta_pa "$1" rl375_da
+  db_ut=0
+  $Q -At -d "$1" >"$TMP/las.$2.db" 2>&1 <<SQL || db_ut=$?
+set statement_timeout = '20s';
+begin;
+select set_config('zeus.byggorder_fn', '1', true);
+update zeus_byggorder set status = 'byggs' where id = '$LAS_ORDER';
+select 'B klar';
+select pg_sleep(3);
+rollback;
+SQL
+  da_ut=0; wait "$pa" || da_ut=$?
+  echo "$da_ut $db_ut" >"$TMP/las.$2.dut"
+}
+las_prov "$L" med
+VT=$(sed -n 's/^T //p' "$TMP/las.med.vb")
+[ -n "$VT" ] && [ "$VT" -lt 1000 ] || fel "statusbytet väntade på projektets lås (${VT:-?} ms)"
+grep -qx 'S byggs' "$TMP/las.med.vb" || fel "statusbytet gick inte igenom: $(cat "$TMP/las.med.vb")"
+grep -qx 'N 0' "$TMP/las.med.vb" || fel "en rad skrevs trots upptaget lås: $(cat "$TMP/las.med.vb")"
+grep -q 'zeus_rollhandelse (375): ingen rad för byggorder .*could not obtain lock' "$TMP/las.med.vb.err" \
+  || fel "varningen för upptaget lås saknas: $(cat "$TMP/las.med.vb.err")"
+test "$(cat "$TMP/las.med.dut")" = "0 0" || fel "låsprovet D: en session föll ($(cat "$TMP/las.med.dut")): $(cat "$TMP/las.med.da" "$TMP/las.med.db")"
+grep -qx 'A klar' "$TMP/las.med.da" && grep -qx 'B klar' "$TMP/las.med.db" || fel "låsprovet D: $(cat "$TMP/las.med.da" "$TMP/las.med.db")"
+! grep -qi deadlock "$TMP/las.med.da" "$TMP/las.med.db" || fel "låsprovet D gav ett dödläge: $(cat "$TMP/las.med.da" "$TMP/las.med.db")"
+# Utan nowait (före rättningen): samma två fall i samma kopia.
+UTAN_NOWAIT=$(python3 - <<'PY'
+print("do $x$ declare d text := pg_get_functiondef('public.zeus_rollhandelse_fran_byggorder()'::regprocedure); m text := "
+      "$m$    perform 1 from board_projects where id = new.project_id for key share nowait;\n$m$; begin "
+      "if position(m in d) = 0 then raise exception 'låset saknas'; end if; execute replace(d, m, ''); end $x$;")
+PY
+)
+$Q -d "$L" -c "$UTAN_NOWAIT" >/dev/null
+las_prov "$L" utan
+UT=$(sed -n 's/^T //p' "$TMP/las.utan.vb")
+[ -n "$UT" ] && [ "$UT" -ge 1400 ] || fel "utan nowait väntade statusbytet inte (${UT:-?} ms; provet prövar inget)"
+grep -q 'lock timeout' "$TMP/las.utan.vb.err" || fel "utan nowait: väntade lock timeout: $(cat "$TMP/las.utan.vb.err")"
+grep -qi 'deadlock detected' "$TMP/las.utan.da" "$TMP/las.utan.db" || fel "utan nowait gav D inget dödläge (provet prövar inget): $(cat "$TMP/las.utan.da" "$TMP/las.utan.db")"
+slang "$L"
+echo "375 OK: projektets lås: med en annan session som håller projektet FOR UPDATE går statusbytet igenom på $VT ms (varning, ingen rad) och utan dödläge; utan nowait väntade det $UT ms och gav ett dödläge"
+
 # ---------------------------------------------------------------- 7. mutationer
 MUT=0
 mut() {
@@ -486,6 +582,12 @@ mut 'en granskning utan projekt ger en rad' "$GR" "    if v_projekt is null then
     end if;" "    v_projekt := coalesce(v_projekt, (select id from board_projects order by created_at desc limit 1));"
 mut 'rökprovets avslut blir inte hinder' "$R" "when new.avslut = 'klar' then 'klar' else 'hinder' end," "else 'klar' end,"
 mut 'rökprovets steg ger ingen rad' "$R" "if tg_op = 'UPDATE' and not slut and old.steg is not distinct from new.steg then" "if tg_op = 'UPDATE' and not slut then"
+for f in "$B|byggorder %: %', new.id" "$GR|granskning %: %', new.id" "$R|rökprovet % %: %', new.natt, new.project_id"; do
+  mut "felfångsten borta i ${f%%|*}" "${f%%|*}" "  exception when others then
+    raise warning 'zeus_rollhandelse (375): ingen rad för ${f#*|}, sqlerrm;
+" ''
+  mut "låset väntar i ${f%%|*}" "${f%%|*}" 'for key share nowait;' 'for key share;'
+done
 mut 'lång text kortas inte' 'zeus_rollhandelse_kort(text)' "else left(t, 199) || '…' end" "else left(t, 200) end"
 mutsql 'tabellen utan RLS' 'alter table zeus_rollhandelse disable row level security;'
 mutsql 'authenticated får skriva' 'grant insert on zeus_rollhandelse to authenticated;'

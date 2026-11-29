@@ -29,10 +29,10 @@ EFTER = {
     "zeus_rollhandelse_lagg(uuid,text,text,text,text,text,text,text)": "a7408f5710ea4f18cb210b21741f4656",
     "zeus_rollhandelse_skriv(uuid,text,text,text,text,text,text)": "86cf6bc66c518ba1a5fc8fa995437fdc",
     "zeus_rollhandelse_guard()": "05dff56e2c16c1366e4bf9d1b048f17a",
-    "zeus_rollhandelse_fran_byggorder()": "a9c839598584067c71602724a37757db",
-    "zeus_rollhandelse_fran_granskning()": "2425553910a8ada7cdffe3d1d7695c40",
-    "zeus_rollhandelse_fran_rokprov()": "332e543455f26c63b27c344ce328d7ea",
-    "zeus_selftest_rollhandelse_375()": "5ebc0d3bf969b2846c4fc85808887308",
+    "zeus_rollhandelse_fran_byggorder()": "5f7aeb2487e53db62a6c6f9646853a5b",
+    "zeus_rollhandelse_fran_granskning()": "d7471023401daba92597e37e2411c65c",
+    "zeus_rollhandelse_fran_rokprov()": "0acf330033614a34e6ce8be20ee76c82",
+    "zeus_selftest_rollhandelse_375()": "69734f541e95de73e388fbc3e551c8e1",
 }
 TRIGGRAR = (("zeus_rollhandelse", "zeus_rollhandelse_guard"), ("zeus_rollhandelse", "zeus_rollhandelse_guard_truncate"),
             ("zeus_byggorder", "zeus_rollhandelse_byggorder_ny"), ("zeus_byggorder", "zeus_rollhandelse_byggorder_status"),
@@ -122,6 +122,10 @@ class Migration375(unittest.TestCase):
             self.assertEqual(f.count("perform zeus_rollhandelse_lagg("), 1, namn)
             self.assertLess(f.index("  begin\n"), f.index("perform zeus_rollhandelse_lagg("), namn)
             self.assertLess(f.index("perform zeus_rollhandelse_lagg("), f.index("exception when others then"), namn)
+            # Projektets lås utan väntan, inne i felfångsten och före inserten (aldrig dödläge med board_projects FOR UPDATE).
+            self.assertEqual(f.count(" for key share nowait;"), 1, namn)
+            self.assertLess(f.index("  begin\n"), f.index(" for key share nowait;"), namn)
+            self.assertLess(f.index(" for key share nowait;"), f.index("perform zeus_rollhandelse_lagg("), namn)
             self.assertIn("raise warning 'zeus_rollhandelse (375): ingen rad för", f, namn)
             self.assertTrue(f.rstrip().endswith("return null;\nend $$;"), namn)
             # Inga modellanrop: inget anrop utåt och ingen kö till Växeln eller molnet.
@@ -174,7 +178,8 @@ class Migration375(unittest.TestCase):
 
     def test_dbprovet(self):
         for s in ("stopp ", "torrkörningens mönster", "nattpasset", "återställningen", "mutationer", "zeus_vaxel_log",
-                  "session authorization authenticator", "prov 375: loggen fallerar", "board_slot_cap()", "$TOM"):
+                  "session authorization authenticator", "prov 375: loggen fallerar", "board_slot_cap()", "$TOM",
+                  "for update", "lock_timeout", "deadlock detected", "felfångsten borta i", "låset väntar i"):
             self.assertIn(s, PROV, s)
         self.assertGreaterEqual(len(re.findall(r"(?m)^mut(sql)? '", PROV)), 25)
         self.assertGreaterEqual(len(re.findall(r"(?m)^stopp ", PROV)), 5)
@@ -186,7 +191,8 @@ class Migration375(unittest.TestCase):
         self.assertNotIn("375", status["i_drift"])
         text = status["driftordning"]["375"]
         for ord_ in ("Kräver 081, 085, 185 och 343 (i drift)", "tests/db/rollogg_375.sh", "supabase/rollback/375_rollhandelse.sql",
-                     "zeus_selftest_rollhandelse_375 7/7", "Kontroll-SELECT före drift-ja", "Advisors väntas bli 26/0/163/1 från 26/0/163/1"):
+                     "zeus_selftest_rollhandelse_375 7/7", "Kontroll-SELECT före drift-ja", "Advisors väntas bli 26/0/163/1 från 26/0/163/1",
+                     "for key share nowait", "Rensning:", "låsprovet"):
             self.assertIn(ord_, text)
         for d in EFTER.values():
             self.assertIn(d, text)

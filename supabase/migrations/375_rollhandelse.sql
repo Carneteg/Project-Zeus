@@ -22,6 +22,15 @@
 --      Text ur raderna (titel, mål, utfall, sammanfattning, hinder) skrivs med blanksteg hopslagna och kortas till 200
 --      tecken (med …). Ett fel i loggskrivningen fäller aldrig ändringen som utlöste den: triggern fångar felet,
 --      skriver en varning och släpper ändringen (samma mönster som 189:s zeus_byggorder_ny_valj).
+--      Låset på projektet: inserten tar FOR KEY SHARE på board_projects-raden via den främmande nyckeln, och 19 funktioner
+--      (bland dem zeus_sjalvandring_angra) tar board_projects ... FOR UPDATE. Inne i felfångsten, före inserten, tar triggern
+--      därför låset själv med NOWAIT: håller en annan session projektraden FOR UPDATE blir det en varning och ingen rad,
+--      och triggern väntar aldrig (inget dödläge med en session som håller projektet och väntar på ordern).
+--   Rensning: en rad i zeus_rollhandelse ändras aldrig och tas bort bara med sitt projekt. Fritext som har kommit in från
+--      en granskning eller ett rökprov (sammanfattning, hinder, utfall) och som inte får stå kvar rensas inte av 375; det
+--      görs för hand av postgres i en egen transaktion: spärrtriggern (zeus_rollhandelse_guard) stängs av för den raden
+--      (alter table public.zeus_rollhandelse disable trigger zeus_rollhandelse_guard; delete ... where id = ...; enable
+--      trigger), med ägarens beslut. Källraden i zeus_granskningar eller zeus_rokprov rensas för sig. 375 bygger ingen rensning.
 --   4. zeus_selftest_rollhandelse_375(): 7 delar på egna fixturer, rullas tillbaka; ingen API-roll kör den. Det beror
 --      inte på vad som redan finns i basen (egna projekt, och bara egna rader räknas). Ingen funktionskälla nämner
 --      projektets namn: 071:s zeus_selftest_elpris_bort kräver att ordet inte står i någon funktion i public.
@@ -75,10 +84,10 @@ begin
       ('public.zeus_rollhandelse_lagg(uuid,text,text,text,text,text,text,text)', 'a7408f5710ea4f18cb210b21741f4656'),
       ('public.zeus_rollhandelse_skriv(uuid,text,text,text,text,text,text)', '86cf6bc66c518ba1a5fc8fa995437fdc'),
       ('public.zeus_rollhandelse_guard()', '05dff56e2c16c1366e4bf9d1b048f17a'),
-      ('public.zeus_rollhandelse_fran_byggorder()', 'a9c839598584067c71602724a37757db'),
-      ('public.zeus_rollhandelse_fran_granskning()', '2425553910a8ada7cdffe3d1d7695c40'),
-      ('public.zeus_rollhandelse_fran_rokprov()', '332e543455f26c63b27c344ce328d7ea'),
-      ('public.zeus_selftest_rollhandelse_375()', '5ebc0d3bf969b2846c4fc85808887308')) x(fn, efter) loop
+      ('public.zeus_rollhandelse_fran_byggorder()', '5f7aeb2487e53db62a6c6f9646853a5b'),
+      ('public.zeus_rollhandelse_fran_granskning()', 'd7471023401daba92597e37e2411c65c'),
+      ('public.zeus_rollhandelse_fran_rokprov()', '0acf330033614a34e6ce8be20ee76c82'),
+      ('public.zeus_selftest_rollhandelse_375()', '69734f541e95de73e388fbc3e551c8e1')) x(fn, efter) loop
     if to_regprocedure(r.fn) is not null and md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.efter then
       raise exception 'zeus_spärr: 375: % finns redan med en annan källa. Ingenting ändrat.', r.fn;
     end if;
@@ -216,6 +225,7 @@ begin
     return null;
   end if;
   begin
+    perform 1 from board_projects where id = new.project_id for key share nowait;
     perform zeus_rollhandelse_lagg(new.project_id,
       case when s in ('byggs', 'granskas') then 'utvecklare' else 'em' end,
       zeus_rollhandelse_kort(case s
@@ -273,6 +283,7 @@ begin
     if v_projekt is null then
       return null;
     end if;
+    perform 1 from board_projects where id = v_projekt for key share nowait;
     perform zeus_rollhandelse_lagg(v_projekt, 'granskare',
       zeus_rollhandelse_kort('Granskade ' || case new.typ when 'bygge' then 'bygget' else 'projektet' end
         || ' vid commit ' || left(new.commit_sha, 12) || ': '
@@ -305,6 +316,7 @@ begin
     return null;
   end if;
   begin
+    perform 1 from board_projects where id = new.project_id for key share nowait;
     perform zeus_rollhandelse_lagg(new.project_id, 'qa',
       zeus_rollhandelse_kort(case
         when slut then 'Rökprovet för natten ' || new.natt || ' avslutades i steget ' || new.steg || ' (' || new.avslut || ').'
@@ -342,7 +354,7 @@ declare
   agare constant text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
   annan constant text := '{"role":"authenticated","email":"annan@example.com","sub":"00000000-0000-0000-0000-000000000001"}';
   namn text[] := array[
-    '1. form och rättigheter: tabellen har RLS och ägarens läspolicy; ingen API-roll skriver i tabellen; skriv körs bara av service_role; övriga funktioner av ingen API-roll; alla security definer med search_path public, pg_temp; triggrarna finns och är på',
+    '1. form och rättigheter: tabellen har RLS och ägarens läspolicy; ingen API-roll skriver i tabellen; skriv körs bara av service_role; övriga funktioner av ingen API-roll; alla security definer med search_path public, pg_temp; triggrarna finns och är på; varje triggerfunktion tar projektets lås med nowait och skriver inne i felfångsten',
     '2. skriv: en rad med vad och varför sparas ordagrant (200 tecken går); utan vad eller varför, över 200 tecken i något fält, okänd roll, status eller projekt nekas och inget skrivs',
     '3. bara tillägg: en insert utan skriv, en ändring och en borttagning av en rad nekas; raden tas bort med sitt projekt',
     '4. byggorder: ny order och varje status ger en rad för projektet (em planerad, utvecklare pagar och klar med PR som belägg, em klar; underkänd em hinder med utfallet), utan modellanrop',
@@ -399,6 +411,18 @@ begin
           ('zeus_granskningar', 'zeus_rollhandelse_granskning'), ('zeus_rokprov', 'zeus_rollhandelse_rokprov'))) <> 6 then
       fel[1] := coalesce(fel[1] || '; ', '') || 'en trigger saknas eller är avstängd';
     end if;
+    -- Felfångsten och låset utan väntan: låset före inserten, båda före exception when others.
+    foreach fn in array array['public.zeus_rollhandelse_fran_byggorder()', 'public.zeus_rollhandelse_fran_granskning()',
+                              'public.zeus_rollhandelse_fran_rokprov()'] loop
+      if not (select position('for key share nowait;' in d) > 0
+                     and position('perform zeus_rollhandelse_lagg(' in d) > position('for key share nowait;' in d)
+                     and position('exception when others then' in d) > position('perform zeus_rollhandelse_lagg(' in d)
+                     and position('raise warning ''zeus_rollhandelse (375): ingen rad för' in d)
+                         > position('exception when others then' in d)
+                from (select pg_get_functiondef(to_regprocedure(fn)) as d) x) then
+        fel[1] := coalesce(fel[1] || '; ', '') || fn || ' saknar felfångsten eller låset med nowait';
+      end if;
+    end loop;
   exception when others then
     fel[1] := coalesce(fel[1] || '; ', '') || sqlerrm;
   end;
@@ -654,10 +678,10 @@ begin
       ('public.zeus_rollhandelse_lagg(uuid,text,text,text,text,text,text,text)', 'a7408f5710ea4f18cb210b21741f4656', '{postgres=X/postgres}', true),
       ('public.zeus_rollhandelse_skriv(uuid,text,text,text,text,text,text)', '86cf6bc66c518ba1a5fc8fa995437fdc', '{postgres=X/postgres,service_role=X/postgres}', true),
       ('public.zeus_rollhandelse_guard()', '05dff56e2c16c1366e4bf9d1b048f17a', '{postgres=X/postgres}', true),
-      ('public.zeus_rollhandelse_fran_byggorder()', 'a9c839598584067c71602724a37757db', '{postgres=X/postgres}', true),
-      ('public.zeus_rollhandelse_fran_granskning()', '2425553910a8ada7cdffe3d1d7695c40', '{postgres=X/postgres}', true),
-      ('public.zeus_rollhandelse_fran_rokprov()', '332e543455f26c63b27c344ce328d7ea', '{postgres=X/postgres}', true),
-      ('public.zeus_selftest_rollhandelse_375()', '5ebc0d3bf969b2846c4fc85808887308', '{postgres=X/postgres}', false)) x(fn, efter, acl, secdef) loop
+      ('public.zeus_rollhandelse_fran_byggorder()', '5f7aeb2487e53db62a6c6f9646853a5b', '{postgres=X/postgres}', true),
+      ('public.zeus_rollhandelse_fran_granskning()', 'd7471023401daba92597e37e2411c65c', '{postgres=X/postgres}', true),
+      ('public.zeus_rollhandelse_fran_rokprov()', '0acf330033614a34e6ce8be20ee76c82', '{postgres=X/postgres}', true),
+      ('public.zeus_selftest_rollhandelse_375()', '69734f541e95de73e388fbc3e551c8e1', '{postgres=X/postgres}', false)) x(fn, efter, acl, secdef) loop
     if not exists (select 1 from pg_proc p where p.oid = to_regprocedure(r.fn)
                      and md5(pg_get_functiondef(p.oid)) = r.efter and p.prosecdef = r.secdef
                      and pg_get_userbyid(p.proowner) = 'postgres' and p.proacl::text = r.acl

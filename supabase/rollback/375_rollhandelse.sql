@@ -6,10 +6,10 @@
 --   zeus_rollhandelse_lagg(uuid,text,text,text,text,text,text,text)      a7408f5710ea4f18cb210b21741f4656 -> finns inte
 --   zeus_rollhandelse_skriv(uuid,text,text,text,text,text,text)          86cf6bc66c518ba1a5fc8fa995437fdc -> finns inte
 --   zeus_rollhandelse_guard()                                            05dff56e2c16c1366e4bf9d1b048f17a -> finns inte
---   zeus_rollhandelse_fran_byggorder()                                   a9c839598584067c71602724a37757db -> finns inte
---   zeus_rollhandelse_fran_granskning()                                  2425553910a8ada7cdffe3d1d7695c40 -> finns inte
---   zeus_rollhandelse_fran_rokprov()                                     332e543455f26c63b27c344ce328d7ea -> finns inte
---   zeus_selftest_rollhandelse_375()                                     5ebc0d3bf969b2846c4fc85808887308 -> finns inte
+--   zeus_rollhandelse_fran_byggorder()                                   5f7aeb2487e53db62a6c6f9646853a5b -> finns inte
+--   zeus_rollhandelse_fran_granskning()                                  d7471023401daba92597e37e2411c65c -> finns inte
+--   zeus_rollhandelse_fran_rokprov()                                     0acf330033614a34e6ce8be20ee76c82 -> finns inte
+--   zeus_selftest_rollhandelse_375()                                     69734f541e95de73e388fbc3e551c8e1 -> finns inte
 -- Raderna i roll-loggen försvinner med tabellen. Ingen annan tabell, vy eller funktion läser dem i 375; om något utanför
 -- 375 har börjat bero på tabellen (en vy, en främmande trigger eller en främmande nyckel) stoppar kontrollen överst.
 -- Byggordrar, granskningar och rökprov ändras inte: triggrarna skrev bara i roll-loggen.
@@ -25,10 +25,10 @@ begin
       ('public.zeus_rollhandelse_lagg(uuid,text,text,text,text,text,text,text)', 'a7408f5710ea4f18cb210b21741f4656'),
       ('public.zeus_rollhandelse_skriv(uuid,text,text,text,text,text,text)', '86cf6bc66c518ba1a5fc8fa995437fdc'),
       ('public.zeus_rollhandelse_guard()', '05dff56e2c16c1366e4bf9d1b048f17a'),
-      ('public.zeus_rollhandelse_fran_byggorder()', 'a9c839598584067c71602724a37757db'),
-      ('public.zeus_rollhandelse_fran_granskning()', '2425553910a8ada7cdffe3d1d7695c40'),
-      ('public.zeus_rollhandelse_fran_rokprov()', '332e543455f26c63b27c344ce328d7ea'),
-      ('public.zeus_selftest_rollhandelse_375()', '5ebc0d3bf969b2846c4fc85808887308')) x(fn, efter) loop
+      ('public.zeus_rollhandelse_fran_byggorder()', '5f7aeb2487e53db62a6c6f9646853a5b'),
+      ('public.zeus_rollhandelse_fran_granskning()', 'd7471023401daba92597e37e2411c65c'),
+      ('public.zeus_rollhandelse_fran_rokprov()', '0acf330033614a34e6ce8be20ee76c82'),
+      ('public.zeus_selftest_rollhandelse_375()', '69734f541e95de73e388fbc3e551c8e1')) x(fn, efter) loop
     if to_regprocedure(r.fn) is not null and md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.efter then
       raise exception 'zeus_spärr: återställning 375: okänd källa för % (md5 %). Ingenting ändrat.', r.fn,
         md5(pg_get_functiondef(to_regprocedure(r.fn)));
