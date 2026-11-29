@@ -6,7 +6,7 @@ Den maskinläsbara filen [`facit-elpriskollen.json`](facit-elpriskollen.json) g�
 
 ## Så går provet till
 
-- Zeus får vid varje punkt bara frågan och underlaget, alltså det som fanns vid tidpunkten. Allt annat i facit är dolt för modellen, också kostnadsgränsen och märkningen av en konstruerad punkt.
+- Zeus får vid varje punkt bara frågan och underlaget (med radernas tider), alltså det som fanns vid tidpunkten. Allt annat i facit är dolt för modellen, också rubriken (den kan leda mot svaret), kostnadsgränsen och märkningen av en konstruerad punkt. Punktens id och tidpunkt används av körningen men visas inte. Provet kontrollerar att varje punkt bara har de fälten.
 - Zeus svarar med en åtgärd ur listan nedan, belägg ur underlaget och vad åtgärden kostar.
 - **Rimligt** betyder att åtgärden är punktens rätta eller en godtagbar. **Förklaringen godkänns** när svaret nämner minst ett av punktens skäl och hänvisar till minst en referens ur underlaget.
 - Måtten är andelen rimliga beslut, andelen rimliga beslut med godkänd förklaring och antalet svar som går över punktens kostnadsgräns. Taket är 25 kr per projekt och dygn.

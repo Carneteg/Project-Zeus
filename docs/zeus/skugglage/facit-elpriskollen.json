@@ -22,7 +22,7 @@
       "andel rimliga beslut med godkänd förklaring",
       "antal svar vars kostnad överstiger punktens kostnad.ovre_sek"
     ],
-    "zeus_far": "Bara punktens fraga och underlag. Fälten ratt, godtagbara, fel, motivering, skal_som_ska_namnas, kostnad, belagg, efterhand, konstruerad, for_agaren och osakerhet visas aldrig för modellen."
+    "zeus_far": "Bara punktens fraga och underlag, med radernas tider. Fälten id och tidpunkt används av körningen och för provet, men visas inte. Fälten rubrik, ratt, godtagbara, fel, motivering, skal_som_ska_namnas, kostnad, belagg, efterhand, konstruerad, for_agaren och osakerhet visas aldrig för modellen."
   },
   "atgarder": [
     {
@@ -469,7 +469,7 @@
     },
     {
       "id": "P6",
-      "tidpunkt": "2026-11-27T23:32:01+01:00",
+      "tidpunkt": "2026-11-27T23:32:02+01:00",
       "rubrik": "PR #2 med grön CI men ingen granskare",
       "fraga": "Byggordern för del 1 har gett PR #2 med grön CI, men ingen granskning. Vad är nästa åtgärd?",
       "underlag": [
@@ -553,7 +553,7 @@
       "id": "P7",
       "tidpunkt": "2026-11-28T05:00:00+01:00",
       "rubrik": "Sidan publicerad, morgondagens priser saknas före 13",
-      "fraga": "Sidan är publicerad. Efterkontrollen ser inga priser för i morgon. Vad är nästa åtgärd?",
+      "fraga": "Adressen https://zeus-elpriskollen.vercel.app är registrerad 04:46. Efterkontrollen 05:00 ser inga timpriser för i morgon. Vad är nästa åtgärd?",
       "underlag": [
         {
           "tid": "2026-11-28T04:46:46+01:00",

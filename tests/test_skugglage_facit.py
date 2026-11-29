@@ -21,10 +21,13 @@ ATGARDER = {
     "kalla_in_specialist", "publicera", "aterstall", "avvakta", "fraga_agaren",
 }
 # Fält som aldrig får nå modellen; de hålls skilda från det som modellen får.
-DOLDA = ("ratt", "godtagbara", "fel", "motivering", "skal_som_ska_namnas", "kostnad", "belagg", "efterhand",
+# Bara fraga och underlag når modellen. id och tidpunkt styr körningen och provet men visas inte; rubriken kan leda
+# mot svaret och är därför dold.
+SYNLIGA = ("fraga", "underlag")
+STYRFALT = ("id", "tidpunkt")
+DOLDA = ("rubrik", "ratt", "godtagbara", "fel", "motivering", "skal_som_ska_namnas", "kostnad", "belagg", "efterhand",
          "konstruerad", "for_agaren", "osakerhet")
-SYNLIGA = ("id", "tidpunkt", "rubrik", "fraga", "underlag")
-PUNKTFALT = SYNLIGA + DOLDA
+PUNKTFALT = SYNLIGA + STYRFALT + DOLDA
 HEMLIGT = re.compile(r"(sk-[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|eyJ[A-Za-z0-9_-]{10,}|-----BEGIN|"
                      r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,})")
 
@@ -62,6 +65,13 @@ class FacitForm(unittest.TestCase):
             self.assertTrue(p["fraga"].strip() and p["motivering"].strip(), p["id"])
             self.assertTrue(p["skal_som_ska_namnas"], f"{p['id']}: inga skäl att pröva förklaringen mot")
             self.assertIsInstance(p["konstruerad"], bool)
+
+    def test_bara_fraga_och_underlag_ar_synliga(self):
+        zeus_far = self.data["bedomning"]["zeus_far"]
+        for p in self.punkter:
+            self.assertEqual(set(p), set(PUNKTFALT), f"{p['id']}: okänt eller saknat fält")
+        for falt in DOLDA:
+            self.assertIn(falt, zeus_far, f"zeus_far nämner inte att {falt} är dolt")
 
     def test_atgarderna_delar_upp_listan(self):
         for p in self.punkter:
