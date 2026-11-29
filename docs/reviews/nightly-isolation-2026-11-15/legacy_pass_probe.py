@@ -163,6 +163,9 @@ def main():
                 # (how the owner's answer about intent is read). It does not touch the three legacy consumers measured
                 # here.
                 continue
+            if number in (370, 371, 372):
+                # 370–372 require 367's isolated production-shaped chain and do not touch these legacy readers.
+                continue
             if number == 367:
                 # 367 checks the md5 of the plan gate, the stop sweep, the project state, the pulse and three self-tests
                 # and runs its own self-test, which needs the full production chain. It replans a stopped build part

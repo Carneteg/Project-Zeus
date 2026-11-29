@@ -340,14 +340,14 @@ class Migration367(unittest.TestCase):
         u = ip.SELFTEST_UPPSKJUTNA
         self.assertEqual(u[u.index(MIG_NAMN) - 1], "366_avsikt_tolka_punkt.sql")
         self.assertIn('if [ "$(basename "$f")" = "367_stoppad_omplanering.sql" ]; then m367="$f"; continue; fi', KEDJA)
-        self.assertIn('elif ! sh "$DIR/stoppad_omplanering_367.sh" "$DB"; then echo "prov 367 misslyckades" >&2; fail=1; fi', KEDJA)
+        self.assertIn('elif ! sh "$DIR/stoppad_omplanering_367.sh" "$DB" $m370plus; then echo "prov 367/370–372 misslyckades" >&2; fail=1; fi', KEDJA)
         self.assertIn('if hoppa 367; then :; elif [ -z "$m367" ]; then echo "367 saknas i kedjan" >&2; fail=1', KEDJA)
         self.assertRegex(KEDJA, r'SLUTPROV="[^"]*\b367:[0-9]\b')
         for prob in ("legacy_pass_probe.py", "real_suite_probe.py"):
             self.assertRegex((ROOT / "docs/reviews/nightly-isolation-2026-11-15" / prob).read_text(encoding="utf-8"), r"366, ?367")
         self.assertIn("if number == 367:", (ROOT / "docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py").read_text(encoding="utf-8"))
         self.assertTrue(KEDJA.endswith("\nexit $fail\n"))
-        self.assertLess(KEDJA.index('sh "$DIR/arbetsfordelare_364.sh" "$DB"'), KEDJA.index('sh "$DIR/stoppad_omplanering_367.sh" "$DB"'))
+        self.assertLess(KEDJA.index('sh "$DIR/arbetsfordelare_364.sh" "$DB"'), KEDJA.index('sh "$DIR/stoppad_omplanering_367.sh" "$DB" $m370plus'))
         self.assertFalse(MIG.startswith("-- körs efter:"))
         bas = [f for f in ip.bas_ordning(str(ROOT), 367) if f]
         for nr in ("339_stopp_aldrig_tyst.sql", "356_plan_omforsok.sql", "364_arbetsfordelare.sql"):

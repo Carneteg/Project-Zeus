@@ -125,10 +125,10 @@ class Migration373(unittest.TestCase):
         self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]*\b373:2\b')
         self.assertNotRegex(KEDJA, r"\b368:[0-9]|granskarprov_368\.sh|368_granskarprov")
         self.assertFalse(MIG.startswith("-- körs efter:"))
-        bas = [f for f in ip.bas_ordning(str(ROOT), 373) if f]
+        bas = [f for f in ip.bas_ordning(str(ROOT), 370) if f]
         self.assertIn("supabase/migrations/273_modellanslutning_aterprov.sql", bas)
-        self.assertNotIn("supabase/migrations/" + MIG_NAMN, bas)
-        self.assertIn("ip.bas_ordning('.', 373)", PROV)
+        self.assertFalse(any(Path(f).name.startswith("37") for f in bas))
+        self.assertIn("ip.bas_ordning('.', 370)", PROV)
         for f in ("legacy_pass_probe.py", "real_suite_probe.py"):
             text = (ROOT / "docs/reviews/nightly-isolation-2026-11-15" / f).read_text(encoding="utf-8")
             self.assertRegex(text, r"367, ?373(?:, ?3[7-9][0-9])*[)}]")
