@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1 373:2 375:3"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1 373:2 375:3 376:3"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -90,6 +90,28 @@ applicera() {
   # pg_cron finns inte i en vanlig Postgres; stubben i supabase_stubs.sql räcker.
   sed 's/^create extension if not exists pg_cron;/-- pg_cron (stubb)/' "$1" | $Q -d "$DB" -f - >/dev/null
   echo "migration ok: $(basename "$1")"
+}
+# 376: schemaavtrycket (pg_dump --schema-only utan kommentarsrader och pg_dumps slumpade \restrict-rader).
+avtryck376() { pg_dump --schema-only -d "$1" | grep -v -e '^--' -e '^\\restrict' -e '^\\unrestrict' -e '^$'; }
+# 376: återställningen är en exakt invers. I en kastbar kopia direkt efter 376: avtrycket efter
+# supabase/rollback/376_leveranskvitto.sql är lika med avtrycket före 376, och 376 igen ger avtrycket efter 376.
+prov376_ater() {
+  db376="${DB}_376_ater_$$"
+  createdb --template="$DB" -- "$db376"
+  efter376="$(mktemp)"; ater376="$(mktemp)"; igen376="$(mktemp)"
+  avtryck376 "$DB" > "$efter376"
+  st376=0
+  if $Q -1 -d "$db376" -f "$REPO/supabase/rollback/376_leveranskvitto.sql" >/dev/null \
+     && avtryck376 "$db376" > "$ater376" && diff -u "$fore376" "$ater376" >&2 \
+     && $Q -1 -d "$db376" -f "$REPO/supabase/migrations/376_leveranskvitto.sql" >/dev/null \
+     && avtryck376 "$db376" > "$igen376" && diff -u "$efter376" "$igen376" >&2; then
+    echo "prov 376: återställningen ger avtrycket före 376 ($(wc -l < "$fore376") rader), och 376 igen avtrycket efter"
+  else
+    st376=1
+  fi
+  dropdb --if-exists -- "$db376"
+  rm -f "$fore376" "$efter376" "$ater376" "$igen376"
+  if [ "$st376" != 0 ]; then echo "prov 376: återställningen är inte en exakt invers" >&2; exit 1; fi
 }
 # 228: personuppgiftsspärren borttagen för alla leverantörer (Tobias 2026-11-05), med mutationsprov. Körs direkt efter
 # migration 228, innan 241 (Tobias 2026-11-06) tar bort kunddataspärren som provet visar: det prövar 228 som den skrevs.
@@ -542,7 +564,14 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
                     where c.conrelid = 'zeus_agent_pr'::regclass and c.contype = 'c' and pg_get_constraintdef(c.oid) like '%agent%')
         from pg_proc p where p.oid = 'zeus_agent_pr_rapportera(jsonb)'::regprocedure")
   fi
+  if [ "$(basename "$f")" = "376_leveranskvitto.sql" ]; then
+    # 376 (leveranskvittot) går i nummerloopen. Schemaavtrycket före 376 läses här, och direkt efter 376 prövas
+    # återställningen mot det i en kastbar kopia, innan en senare migration ändrar schemat (prov376_ater nedan).
+    fore376="$(mktemp)"
+    avtryck376 "$DB" > "$fore376"
+  fi
   applicera "$f"
+  if [ "$(basename "$f")" = "376_leveranskvitto.sql" ]; then prov376_ater; fi
   if [ "$(basename "$f")" = "274_riskbaserad_kvalitet.sql" ]; then
     $Q -d "$DB" -f "$DIR/kvitto_motsagt_274.sql"
   fi
@@ -582,6 +611,17 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   uppskjutna=$kvar
 done
 if [ -n "$uppskjutna" ]; then echo "migrationen som ska köras efter saknas:$uppskjutna" >&2; exit 1; fi
+
+# Prova återställning och återinstallation utan att ta bort 374 från basen
+# som används av de historiska självtesterna och de parallella proven.
+m374="$REPO/supabase/migrations/374_mandat_utan_delat_repo.sql"
+if [ -f "$m374" ]; then
+  $Q -d "$DB" -c 'begin' -f "$REPO/supabase/rollback/374_mandat_utan_delat_repo.sql" -f "$m374" -c "do \$prov\$ begin
+    if (select count(*) = 4 and bool_and(ok is true) from public.zeus_selftest_mandat_utan_delat_repo_374()) is not true
+    then raise exception '374: självtestet gav inte 4/4'; end if;
+  end \$prov\$" -c 'rollback'
+  echo '374: återställning, återinstallation och självtest 4/4 OK'
+fi
 
 # 268: driftens tak är 5000 (ägarbeslut); replayen av 255 lämnar 10000 i testdatabasen,
 # så värdet pinnas direkt efter replayen före alla självtester.
@@ -952,8 +992,9 @@ if ! ZEUS_TEST_DB="$DB" sh "$DIR/reservation_las_264.sh"; then fail=1; fi
 $Q -d "$DB" -f "$DIR/kontrollkvitto_267.sql"
 # 274: riskbaserade kvalitetsbevis, ägarspärr, fynd, versionsbindning och återspelning.
 $Q -d "$DB" -f "$DIR/riskbaserad_kvalitet_274.sql"
-# 275: intern verifiering behåller FK, claim, kravbindning och immutable utfall.
-$Q -d "$DB" -f "$DIR/intern_verifiering_275.sql"
+# Prova 275:s beteende med senare ändringar installerade. Återinstallation
+# av 275:s originaldefinitioner provas vid 275 i nummerloopen.
+$Q -v enbart_beteende_275=1 -d "$DB" -f "$DIR/intern_verifiering_275.sql"
 # 268 skriver bara en testdefinition; inget budgetvärde ändras av migrationsfilen. Körs sist så
 # takvärdet inte påverkar senare prov.
 $Q -d "$DB" -c "update public.zeus_installningar set varde='5000'::jsonb where nyckel='budget.manadstak_totalt_sek'"
@@ -2590,6 +2631,13 @@ elif ! sh "$DIR/granskarprov_373.sh" "$DB"; then echo "prov 373 misslyckades" >&
 # efter, återställningen och 375 igen (tests/db/rollogg_375.sh).
 if hoppa 375; then :; elif [ -z "$m375" ]; then echo "375 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/rollogg_375.sh" "$DB"; then echo "prov 375 misslyckades" >&2; fail=1; fi
+# 376: leveranskvittot (byggplanen C3). I nummerloopen med självtestet 10/10 och återställningsprovet direkt efter 376 (ovan).
+# Här, i kastbara kopior av den färdiga kedjan: självtestet, det driftlika provet i Elpriskollens form (ett lyckat
+# webbläsarprov utan ny besöksrad ger inte klar), torrkörningens mönster, mutationer och återställningen igen
+# (tests/db/leveranskvitto_376.sh).
+if hoppa 376; then :; elif ! $Q -d "$DB" -At -c "select to_regprocedure('public.zeus_selftest_leveranskvitto_376()') is not null" | grep -qx t; then
+  echo "376 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/leveranskvitto_376.sh" "$DB"; then echo "prov 376 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do
   case " $slutsedda " in *" ${slut_p%%:*} "*) ;; *) echo "slutprov ${slut_p%%:*} står i SLUTPROV men har inget block i selftest.sh" >&2; fail=1 ;; esac

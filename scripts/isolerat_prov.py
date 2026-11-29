@@ -117,6 +117,9 @@ SELFTEST_UPPSKJUTNA = (
     "373_granskarprov.sql",
     "375_rollhandelse.sql",
 )
+# Den driftlika basen har 364 installerad. Lägg 374 sist så att även
+# 364:s självtest får rätt fixtur; den enklare CI-basen saknar 364.
+DRIFTLIKA_SIST = ("374_mandat_utan_delat_repo.sql",)
 KORS_EFTER = re.compile(r"^-- körs efter: ([0-9]{3})$")
 # selftest.sh: pg_cron finns inte i en vanlig Postgres; stubben i supabase_stubs.sql räcker.
 PG_CRON = re.compile(r"^create extension if not exists pg_cron;", re.M | re.I)
@@ -647,11 +650,12 @@ def bas_ordning(repo, nr, mal_namn=None):
     katalog = os.path.join(repo, MIGRATIONER)
     filer = sorted(f for f in os.listdir(katalog) if re.match(r"^[0-9]{3}_.*\.sql$", f))
     ordning, uppskjutna, specialer = [], [], {}
+    sist = SELFTEST_UPPSKJUTNA + DRIFTLIKA_SIST
     for f in filer:
         n = _nr(f)
         if n >= nr or f == mal_namn:
             continue
-        if f in SELFTEST_UPPSKJUTNA:
+        if f in sist:
             specialer[f] = True
             continue
         with open(os.path.join(katalog, f), encoding="utf-8") as fh:
@@ -672,7 +676,7 @@ def bas_ordning(repo, nr, mal_namn=None):
     if saknas:
         raise ProvFel("indata_fel", "migrationen som ska köras efter saknas: %s" % ", ".join(saknas))
     ordning.append(None)  # plats för 268-fixturen, som i selftest.sh
-    ordning.extend(f for f in SELFTEST_UPPSKJUTNA if f in specialer)
+    ordning.extend(f for f in sist if f in specialer)
     return [None if f is None else MIGRATIONER + "/" + f for f in ordning]
 
 

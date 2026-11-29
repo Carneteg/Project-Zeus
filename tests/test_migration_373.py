@@ -122,6 +122,7 @@ class Migration373(unittest.TestCase):
         self.assertIn('if [ "$(basename "$f")" = "373_granskarprov.sql" ]; then m373="$f"; continue; fi', KEDJA)
         self.assertIn('elif ! sh "$DIR/granskarprov_373.sh" "$DB"; then echo "prov 373 misslyckades" >&2; fail=1; fi', KEDJA)
         self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 373:2(?: [0-9]{3}:[0-9])*"$')
+        self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]*\b373:2\b')
         self.assertNotRegex(KEDJA, r"\b368:[0-9]|granskarprov_368\.sh|368_granskarprov")
         self.assertFalse(MIG.startswith("-- körs efter:"))
         bas = [f for f in ip.bas_ordning(str(ROOT), 373) if f]

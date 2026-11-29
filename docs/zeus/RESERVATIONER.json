@@ -12,6 +12,7 @@
     "Varje pass börjar med att läsa den här filen, i den ordning som AGENTS.md anger (avsnittet \"Arbetsregler och läsordning\").",
     "Vad provet är och inte är: grenens prefix (claude/, codex/, cursor/, kimi/) är en samordningsuppgift, inte en identitet. Claude och Codex arbetar i samma repo under samma konto och Cursor genom sin GitHub-app, så provet hindrar misstag, inte uppsåt. En ändring av en befintlig migration eller en strykning kräver därför alltid granskning på exakt slutversion, och migrationer kräver ägarens drift-ja enligt DRIFT.md. En PR från en fork räknas aldrig som en part, och i CI räknas en PR vars händelse (GITHUB_EVENT_PATH) inte går att läsa inte heller som en part. Reponamnen i händelsen jämförs utan hänsyn till skiftläge.",
     "Ett migrationsnummer reserveras här, på main eller i samma PR som migrationen, innan filen skapas. Nästa lediga nummer: python3 scripts/reservationer.py.",
+    "En ny rad skrivs som egen fil, inte i den här filens listor (Tobias 2026-11-29: \"ja, bygg delningen av RESERVATIONER.json\"): ett uppdrag som docs/zeus/reservationer/uppdrag/<id>.json och en migration som docs/zeus/reservationer/migrationer/<nummer>.json, med radobjektet som innehåll. Filnamnet är exakt radens id respektive nummer. Befintliga rader står kvar här och uppdateras här; samma id eller nummer i båda källorna är ett fel. scripts/reservationer.py slår ihop källorna, så alla regler ovan och nedan gäller helheten, och en borttagen radfil räknas som en borttagen rad. En ny rad i den här filen ger en varning i PR-provet, inte ett fel.",
     "Codex ansvarar för reservationsfilen och får överta och redigera Claudes planering. Cursor begär nummer hos Codex eller för in numret i sin PR. Claude begär nummer hos Codex eller för in numret i sin PR på samma sätt. Varje byggare använder en fristående underagent från samma leverantör på exakt head. Gemini-granskningen är pausad.",
     "Ingen rad som finns på main får tas bort, oavsett ägare; ett nummer som inte ska användas står kvar med status struken. En PR får inte ändra agare eller gren på en rad som den andra parten äger; status, pr och syfte får ändras. En gren utan claude/, codex/, cursor/ eller kimi/ äger inga rader. Testet jämför filen i basen (HEAD^1) med PR:ens.",
     "En krock fälls av testet när PR:en är uppdaterad mot main, vilket krävs före merge enligt grenskyddet på main (strikta obligatoriska kontroller, avläst 2026-11-17). En mergekonflikt i den här filen är ett extra skydd men inte garanterad.",
@@ -32,6 +33,14 @@
     "Ingen väntar: under CI, granskning, merge eller drift tar parten nästa reserverade Zeus-uppdrag inom sitt PR-utrymme. Codex håller kön fylld för alla aktiva parter."
   ],
   "migrationer": [
+    {
+      "nummer": 374,
+      "agare": "codex",
+      "gren": "codex/x5-mandat-374",
+      "pr": 1157,
+      "syfte": "X5: tidigt publiceringsmandat får inte styra projekt till det delade repot.",
+      "status": "oppen"
+    },
     {
       "nummer": 346,
       "agare": "codex",
@@ -305,11 +314,11 @@
       "status": "reserverad"
     },
     {
-      "nummer": 375,
+      "nummer": 376,
       "agare": "claude",
-      "gren": "claude/rollogg-375",
-      "pr": 1169,
-      "syfte": "Roll-loggen (byggplanen C11): tabellen zeus_rollhandelse (projekt, roll, vad, varför, status, belägg, nästa steg, tid), skrivfunktionen zeus_rollhandelse_skriv (kräver vad och varför, högst 200 tecken per fält, bara service_role) och triggrar på zeus_byggorder, zeus_granskningar och zeus_rokprov som skriver rollernas rader utan modellanrop; ett fel i loggen fäller aldrig ändringen. Prov i driftens form (tests/db/rollogg_375.sh). Kräver 081, 085, 185 och 343 i drift och Tobias drift-ja. 370, 371, 372 och 374 är Codex på öppna grenar; 376 tas av en annan agent. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh och scripts/isolerat_prov.py.",
+      "gren": "claude/leveranskvitto-376",
+      "pr": 1167,
+      "syfte": "Leveranskvittot (BYGGPLAN C3, planens 1.5): en ny tabell zeus_projekt_leveranskvitton med tio värden per byggorder (läst commit, PR, head, granskad sha, mergad sha, Vercels produktionsstatus på merge-commiten, adress, webbläsarprov med priser, zeus_projektbyggen.url och en besöksrad), en teknisk status (korning) och en godtagen (status); klar först när alla tio finns. Molnet skriver bara genom tre smala funktioner för service_role (zeus_projekt_publicerad_moln, zeus_projekt_webblasarprov_moln, zeus_projekt_leveranskvitto_prova); ett 200-svar ger aldrig adressen eller klar. Ersätter ingen funktion. Kräver 081, 091, 209 och 365 i drift och Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json och tests/db/selftest.sh.",
       "status": "reserverad"
     }
   ],
@@ -2275,6 +2284,22 @@
       "pr": 1163
     },
     {
+      "id": "codex-x5-mandat-374",
+      "vad": "X5: skydda projektets repoval när ett publiceringsmandat kommer först.",
+      "kedjesteg": "Plan 2.1, rättning av fel i drift",
+      "byggare": "codex",
+      "granskare": "fristående Codex-granskare",
+      "reserv": "claude",
+      "status": "pågår",
+      "skrivomrade": "supabase/migrations/374_mandat_utan_delat_repo.sql, supabase/rollback/374_mandat_utan_delat_repo.sql, tests/db/selftest.sh, scripts/isolerat_prov.py, docs/zeus/overlamning/codex-x5-mandat-374.md, docs/zeus/RESERVATIONER.json, supabase/migrations/STATUS.json, sites-admin/v3/index.html",
+      "klart": "Tre beteendeprov, återställning, fristående granskning, CI och verifierad drift.",
+      "kraver_tobias": "C-listan och drift-ja med två SHA-256.",
+      "lage": "X5 godkänd för bygge; nästa lediga nummer 374 efter 373.",
+      "gren": "codex/x5-mandat-374",
+      "pr": 1157,
+      "arende": 1140
+    },
+    {
       "id": "c6-skugglage-facit-20261129",
       "vad": "C6, första halvan: facit för skuggläget med åtta verkliga beslutspunkter ur Elpriskollens historik 23–28/11 (SELECT mot agent_tasks, agent_events, zeus_byggplaner, zeus_byggorder, zeus_repo_lasningar, zeus_projektbyggen, zeus_arende och läsning av zeus-projekt/elpriskollen). Sluten lista med tio åtgärdstyper efter projektledarens beslutsrätt, och ett prov utan modellanrop. Körningen genom Växeln kommer efter ägarens granskning, i en egen PR. Ingen migration, ingen kod i drift.",
       "kedjesteg": "C6",
@@ -2308,21 +2333,20 @@
       "pr": 1166
     },
     {
-      "id": "claude-c11-rollogg-375-20261129",
-      "vad": "Byggplanen C11: roll-loggen som migration 375. Tabellen zeus_rollhandelse med projekt_id på varje rad, skrivfunktionen som kräver vad och varför (högst 200 tecken per fält), och triggrar så att byggordrar, granskningar och rökprov skriver sina rader själva, utan modellanrop. Kommandobryggan (K6) läser raderna som authenticated.",
-      "kedjesteg": "C11 (rollagenter per projekt; roll-loggen före rollerna)",
+      "id": "claude-c3-leveranskvitto-376-20261129",
+      "vad": "BYGGPLAN C3: leveranskvittot som migration 376 och den minsta ändringen i cloud/projektpr.py (registrera_publicering lämnar kvittots värden; webbläsarprovet med priser; inget 200-svar som reserv). Rör inte de två låga fynden från #1138 (C2).",
+      "kedjesteg": "C3 (leverans: bevispaket per order)",
       "byggare": "claude",
-      "granskare": "fristående granskare utan byggarens kontext",
+      "granskare": "fristående granskare (ordnas av samordnaren)",
       "reserv": "codex",
-      "arende": null,
       "status": "pågår",
-      "skrivomrade": "supabase/migrations/375_rollhandelse.sql (ny), supabase/rollback/375_rollhandelse.sql (ny), tests/db/rollogg_375.sh (ny), tests/test_migration_375.py (ny), tests/db/selftest.sh (SLUTPROV del 3), scripts/isolerat_prov.py (uppskjutna), docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (deferred), tests/test_migration_373.py (listan får fortsätta efter 373), docs/zeus/CI.md (tabellen över delar), supabase/migrations/STATUS.json och den här filen (egna rader).",
-      "klart": "sh tests/db/rollogg_375.sh grön (driftens form och tom bas, 375 7/7, stopp, torrkörning, klart när för Elpriskollen, felprovet, mutationer, nattpasset före och efter, återställning); tests.test_migration_375, tests.test_reservationer, tests.test_ci_databas_behovs och tests.test_isolerat_prov gröna.",
-      "beroenden": "081, 085, 185 och 343 i drift. K6 (Kommandobryggan) läser loggen; rollerna (C7 med flera) skriver med zeus_rollhandelse_skriv.",
-      "kraver_tobias": "Ja för merge (supabase/migrations/ står på C-listan) och drift-ja bundet till 375:s sha256.",
-      "lage": "Byggd och provad lokalt på grenen från main 21b97f34; PR som utkast.",
-      "gren": "claude/rollogg-375",
-      "pr": 1169
+      "skrivomrade": "supabase/migrations/376_leveranskvitto.sql, supabase/rollback/376_leveranskvitto.sql, supabase/migrations/STATUS.json (egen post), cloud/projektpr.py, cloud/test_projektpr.py, tests/db/leveranskvitto_376.sh, tests/db/leveranskvitto_376_driftlik.sql, tests/db/selftest.sh, tests/test_migration_376.py, docs/zeus/CI.md, docs/zeus/RESERVATIONER.json (egna rader)",
+      "klart": "Migration i drift; en order utan besöksrad står inte som klar i provet. Fristående GODKÄNN på exakt head, grön CI, Tobias drift-ja med sha256.",
+      "beroenden": [],
+      "kraver_tobias": "Ja: merge (supabase/migrations och cloud/ står på C-listan) och drift-ja med sha256",
+      "lage": "Utkast-PR #1167. Fristående granskning av cb2b2236: GODKÄNN EFTER RÄTTNING; rättningen (Chromes user-agent mot besöks robotfilter, besöket bara under webbläsarprovet, ordern som lämnar godkänd, 328:s prov utan minutberoende) står i nästa head. Inte i drift.",
+      "gren": "claude/leveranskvitto-376",
+      "pr": 1167
     },
     {
       "id": "claude-k6-company-map-20261129",

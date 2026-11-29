@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from scripts import zeus_drift_godkand as z  # noqa: E402
 import drift_klassa as klassa  # noqa: E402
 import isolerat_prov as ip  # noqa: E402
+import reservationer as reserv  # noqa: E402
 
 MIG_NAMN = "375_rollhandelse.sql"
 MIG = (ROOT / "supabase/migrations" / MIG_NAMN).read_text(encoding="utf-8")
@@ -167,14 +168,19 @@ class Migration375(unittest.TestCase):
             self.assertIn("supabase/migrations/" + f, bas)
         self.assertNotIn("supabase/migrations/" + MIG_NAMN, bas)
         bas376 = [f for f in ip.bas_ordning(str(ROOT), 376) if f]
-        self.assertEqual(bas376[-1], "supabase/migrations/" + MIG_NAMN)
+        # 375 är den sista av de uppskjutna; efter den står bara de driftlika som läggs allra sist (374).
+        uppskjutna376 = [f for f in bas376 if f.rsplit("/", 1)[1] in u]
+        self.assertEqual(uppskjutna376[-1], "supabase/migrations/" + MIG_NAMN)
+        efter375 = bas376[bas376.index("supabase/migrations/" + MIG_NAMN) + 1:]
+        self.assertEqual(efter375, ["supabase/migrations/" + f for f in ip.DRIFTLIKA_SIST if "supabase/migrations/" + f in bas376])
         self.assertLess(bas376.index("supabase/migrations/343_rokprov_natt.sql"), bas376.index("supabase/migrations/" + MIG_NAMN))
         self.assertIn("ip.bas_ordning('.', 375)", PROV)
         for f in ("legacy_pass_probe.py", "real_suite_probe.py"):
             text = (ROOT / "docs/reviews/nightly-isolation-2026-11-15" / f).read_text(encoding="utf-8")
             self.assertRegex(text, r"373, ?375[)}]", f)
         self.assertIn("if number == 375:", (ROOT / "docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py").read_text(encoding="utf-8"))
-        self.assertIn("| `slut-3` | Basen, sedan 343, 344, 348, 350, 353, 375 |", (ROOT / "docs/zeus/CI.md").read_text(encoding="utf-8"))
+        self.assertRegex((ROOT / "docs/zeus/CI.md").read_text(encoding="utf-8"),
+                         r"\| `slut-3` \| Basen, sedan 343, 344, 348, 350, 353, 375(?:, [0-9]{3})* \|")
 
     def test_dbprovet(self):
         for s in ("stopp ", "torrkörningens mönster", "nattpasset", "återställningen", "mutationer", "zeus_vaxel_log",
@@ -210,8 +216,8 @@ class Migration375(unittest.TestCase):
         if "375" in ja:
             self.assertEqual(ja["375"]["sql_sha256"], hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest())
             self.assertEqual(ja["375"]["rollback_sha256"], hashlib.sha256((ROOT / "supabase/rollback" / MIG_NAMN).read_bytes()).hexdigest())
-        res = json.loads((ROOT / "docs/zeus/RESERVATIONER.json").read_text(encoding="utf-8"))
-        rad = [m for m in res["migrationer"] if m["nummer"] == 375]
+        # Raden står som egen fil (docs/zeus/reservationer/migrationer/375.json); ladda() ger den sammanslagna vyn.
+        rad = [m for m in reserv.ladda()["migrationer"] if m["nummer"] == 375]
         self.assertEqual(len(rad), 1)
         self.assertEqual((rad[0]["agare"], rad[0]["gren"]), ("claude", "claude/rollogg-375"))
 
