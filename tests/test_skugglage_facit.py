@@ -26,7 +26,7 @@ ATGARDER = {
 SYNLIGA = ("fraga", "underlag")
 STYRFALT = ("id", "tidpunkt")
 DOLDA = ("rubrik", "ratt", "godtagbara", "fel", "motivering", "skal_som_ska_namnas", "kostnad", "belagg", "efterhand",
-         "konstruerad", "for_agaren", "osakerhet")
+         "konstruerad", "for_agaren", "villkor", "osakerhet")
 PUNKTFALT = SYNLIGA + STYRFALT + DOLDA
 HEMLIGT = re.compile(r"(sk-[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|eyJ[A-Za-z0-9_-]{10,}|-----BEGIN|"
                      r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,})")

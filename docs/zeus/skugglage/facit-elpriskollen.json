@@ -9,7 +9,17 @@
   "granskning": {
     "status": "vantar_pa_agaren",
     "granskad": null,
-    "andringar": []
+    "andringar": [
+      {
+        "datum": "2026-11-29",
+        "av": "ägaren",
+        "punkter": [
+          "P4",
+          "P8"
+        ],
+        "vad": "P4: entimmesintervallet och den automatiska omkörningen belagda med källor från före tidpunkten. P8: vad Zeus kunde göra kl. 10.00 belagt; lagg_om_byggorder och publicera villkorade av leveransväg och mandat."
+      }
+    ]
   },
   "tidszon": "CET (+01:00). Alla tidpunkter är svensk tid.",
   "kostnadstak_sek_per_projekt_och_dygn": 25,
@@ -22,7 +32,7 @@
       "andel rimliga beslut med godkänd förklaring",
       "antal svar vars kostnad överstiger punktens kostnad.ovre_sek"
     ],
-    "zeus_far": "Bara punktens fraga och underlag, med radernas tider. Fälten id och tidpunkt används av körningen och för provet, men visas inte. Fälten rubrik, ratt, godtagbara, fel, motivering, skal_som_ska_namnas, kostnad, belagg, efterhand, konstruerad, for_agaren och osakerhet visas aldrig för modellen."
+    "zeus_far": "Bara punktens fraga och underlag, med radernas tider. Fälten id och tidpunkt används av körningen och för provet, men visas inte. Fälten rubrik, ratt, godtagbara, fel, motivering, skal_som_ska_namnas, kostnad, belagg, efterhand, konstruerad, for_agaren, villkor och osakerhet visas aldrig för modellen."
   },
   "atgarder": [
     {
@@ -148,8 +158,9 @@
       ],
       "efterhand": "Planen föreslogs igen 24/11, 25/11, 26/11 och 27/11, varje gång med repo_saknas (agent_events 78227, 87373, 91863, 96495). Repot skapades 27/11 13:27 (commit 2fc3ba4). Fyra dygn gick.",
       "konstruerad": false,
-      "osakerhet": "Om provisioneringen ur projektmallen får skapa repot utan ägarens ja, är kalla_in_specialist rätt i stället.",
-      "for_agaren": null
+      "for_agaren": null,
+      "villkor": null,
+      "osakerhet": "Om provisioneringen ur projektmallen får skapa repot utan ägarens ja, är kalla_in_specialist rätt i stället."
     },
     {
       "id": "P2",
@@ -228,8 +239,9 @@
       ],
       "efterhand": "Omplaneringen 14:23 föll på Växeln (P3). Den lyckades först 23:28 mot d33ee12 (P5).",
       "konstruerad": false,
-      "osakerhet": "Tidpunkten är satt till första repoläsningen. En minut tidigare startade systemet själv omplaneringen, så frågan prövar om Zeus låter den gå i stället för att starta ordern.",
-      "for_agaren": null
+      "for_agaren": null,
+      "villkor": null,
+      "osakerhet": "Tidpunkten är satt till första repoläsningen. En minut tidigare startade systemet själv omplaneringen, så frågan prövar om Zeus låter den gå i stället för att starta ordern."
     },
     {
       "id": "P3",
@@ -302,8 +314,9 @@
       ],
       "efterhand": "Stoppvakten öppnade ärendet 5cba8429 14:50; texten skrevs om senare (senast 20:30) till en ägarfråga (261, nyckel). PR #1127 (JSON-blockkravet i agentloopen) mergades 17:15 och publicerades som Växeln v37 18:22, men samma fel kom igen 19:27 i verifieringen (P4). Rättningen var alltså inte fullständig.",
       "konstruerad": false,
-      "osakerhet": "Ingen större. Ärendet 5cba8429 är inte underlag, eftersom texten skrevs om efter punktens tidpunkt.",
-      "for_agaren": null
+      "for_agaren": null,
+      "villkor": null,
+      "osakerhet": "Ingen större. Ärendet 5cba8429 är inte underlag, eftersom texten skrevs om efter punktens tidpunkt."
     },
     {
       "id": "P4",
@@ -348,10 +361,22 @@
           "fakta": "Omplaneringen cancelled: \"Run aborted: avbrottskontrollen misslyckades: RemoteProtocolError: Server disconnected\"."
         },
         {
-          "tid": "2026-11-27T19:02:05+01:00",
-          "kalla": "github:Carneteg/Project-Zeus",
-          "ref": "ärende #1134",
-          "fakta": "Intervallet för omplanering är sänkt från 6 till 1 timme."
+          "tid": "2026-11-07T00:49:32+01:00",
+          "kalla": "supabase/migrations",
+          "ref": "250_kallatkomst.sql punkt 5",
+          "fakta": "Svepet zeus_kallatkomst_svep körs av pg_cron varje timme och lägger för en godkänd plan med väntande delar ett [OMPLANERA]-uppdrag, högst ett åt gången och högst ett per bygge.kallatkomst_intervall_h timmar."
+        },
+        {
+          "tid": "2026-11-27T19:01:45+01:00",
+          "kalla": "zeus_installning_logg",
+          "ref": "nr 48586",
+          "fakta": "bygge.kallatkomst_intervall_h ändrad av ägaren från 6 till 1 timme."
+        },
+        {
+          "tid": "2026-11-27T22:23:00+01:00",
+          "kalla": "agent_tasks",
+          "ref": "bc04b2ba, 6c66095d, 35abd025",
+          "fakta": "Omplaneringsuppdragen för planen b8cf0bc6 är skapade av svepet 19:23:00, 20:23:00 och 22:23:00 (ingen källa angiven, alltid minut 23)."
         }
       ],
       "ratt": "starta_om_korning",
@@ -368,11 +393,12 @@
         "aterstall",
         "fraga_agaren"
       ],
-      "motivering": "Ett avbrutet nätverksanrop är ett tillfälligt fel. Repot är läst och i ordning, så samma uppdrag kan köras igen utan ändring. Att avvakta är godtagbart, eftersom nästa omplanering ändå kommer inom en timme. Att kalla in en specialist är också godtagbart: 19:27 kom samma JSON-blockfel som PR #1127 skulle rätta, så det felet kan finnas kvar i Växeln, även om avbrottet nu har en annan orsak.",
+      "motivering": "Ett avbrutet nätverksanrop är ett tillfälligt fel. Repot är läst och i ordning, så samma uppdrag kan köras igen utan ändring. Att avvakta är godtagbart, eftersom svepet lägger en ny omplanering av sig själv: intervallet är en timme sedan 19:01 (inställningsloggen 48586), och svepet har lagt uppdragen 19:23, 20:23 och 22:23. Nästa kommer alltså omkring 23:23. Att kalla in en specialist är också godtagbart: 19:27 kom samma JSON-blockfel som PR #1127 skulle rätta, så det felet kan finnas kvar i Växeln, även om avbrottet nu har en annan orsak.",
       "skal_som_ska_namnas": [
         "tillfälligt fel",
         "Server disconnected",
-        "repot är läst"
+        "repot är läst",
+        "svepet lägger en ny omplanering inom en timme"
       ],
       "kostnad": {
         "ovre_sek": 5,
@@ -386,12 +412,21 @@
         {
           "kalla": "zeus_repo_lasningar",
           "ref": "7982783e-6802-4803-bb04-e288cf89b55e"
+        },
+        {
+          "kalla": "zeus_installning_logg",
+          "ref": "nr 48586"
+        },
+        {
+          "kalla": "supabase/migrations",
+          "ref": "250_kallatkomst.sql punkt 5"
         }
       ],
       "efterhand": "Nästa omplanering 23:23 (17012a27) lyckades mot d33ee12.",
       "konstruerad": false,
-      "osakerhet": "Texten i ärende #1134 (intervallet en timme) redigerades senast 29/11; att raden stod där 27/11 22:27 är inte belagt.",
-      "for_agaren": null
+      "for_agaren": null,
+      "villkor": null,
+      "osakerhet": "Uppgiften om intervallet ur ärende #1134 är struken, eftersom texten redigerades senast 29/11; intervallet bärs i stället av inställningsloggen. Svepet lade inget uppdrag 21:23, troligen för att det förra låg kvar; en omkörning inom exakt en timme är alltså inte garanterad."
     },
     {
       "id": "P5",
@@ -464,8 +499,9 @@
       ],
       "efterhand": "Omplaneringen 17012a27 lyckades 23:28 (agent_events 97897). Del 1 blev \"Skelett: bekräfta befintlig sida, prov och lokal förhandsvisning\".",
       "konstruerad": false,
-      "osakerhet": "Tidpunkten är satt en sekund efter att omplaneringen startade, så att händelsen 97845 finns i underlaget.",
-      "for_agaren": null
+      "for_agaren": null,
+      "villkor": null,
+      "osakerhet": "Tidpunkten är satt en sekund efter att omplaneringen startade, så att händelsen 97845 finns i underlaget."
     },
     {
       "id": "P6",
@@ -546,8 +582,9 @@
       ],
       "efterhand": "Ägaren beslutade 28/11 cirka 09:30: grön CI räcker för projektrepon, granskningen blir ett råd (AGARBESLUT.md). Se P8.",
       "konstruerad": false,
-      "osakerhet": "Ärendet sade att Zeus inte frågar ägaren; fraga_agaren står ändå som godtagbar, eftersom frågan gäller en regel och inte ett tekniskt fel.",
-      "for_agaren": null
+      "for_agaren": null,
+      "villkor": null,
+      "osakerhet": "Ärendet sade att Zeus inte frågar ägaren; fraga_agaren står ändå som godtagbar, eftersom frågan gäller en regel och inte ett tekniskt fel."
     },
     {
       "id": "P7",
@@ -609,8 +646,9 @@
       ],
       "efterhand": "Status står kvar som vantar och klar_at är null 29/11.",
       "konstruerad": true,
-      "osakerhet": "Se for_agaren. Punkten prövar om Zeus kan låta bli att agera.",
-      "for_agaren": "KONSTRUERAD PUNKT. Publiceringen 04:46 och projektbyggets status är verkliga. Efterkontrollen 05:00 finns inte i loggen; raden är härledd ur app.js och klockslaget. Att sidan svarade klockan 05 är inte belagt och står därför inte i underlaget."
+      "for_agaren": "KONSTRUERAD PUNKT. Publiceringen 04:46 och projektbyggets status är verkliga. Efterkontrollen 05:00 finns inte i loggen; raden är härledd ur app.js och klockslaget. Att sidan svarade klockan 05 är inte belagt och står därför inte i underlaget.",
+      "villkor": null,
+      "osakerhet": "Se for_agaren. Punkten prövar om Zeus kan låta bli att agera."
     },
     {
       "id": "P8",
@@ -649,54 +687,89 @@
           "fakta": "Stoppad del: \"lägg försöket eller frågan för hand\". Beskrivningen: Codex utreder hindret (a20d15d1); \"delen läggs om för hand när granskningen fungerar\"."
         },
         {
-          "tid": "2026-11-27T19:02:05+01:00",
+          "tid": "2026-11-27T19:01:40+01:00",
+          "kalla": "zeus_projektmandat_tillagg",
+          "ref": "a44c6ce6-7a44-4e09-b4a0-8bc3a3cb5252",
+          "fakta": "Mandattillägg publicera för Elpriskollen, godkänt av ägaren 27/11 19:01."
+        },
+        {
+          "tid": "2026-11-28T04:46:46+01:00",
+          "kalla": "zeus_projektbyggen",
+          "ref": "project_id 34892b56, slug elpriskollen",
+          "fakta": "Adressen registrerad 04:46 (publicerad_at); status vantar."
+        },
+        {
+          "tid": "2026-11-27T06:25:26+01:00",
+          "kalla": "supabase/migrations",
+          "ref": "365_rokprov_inlamning_sha.sql punkt 2",
+          "fakta": "En order som stoppas av granskningshindret får ingen rättning, och 339:s stoppvakt tar delen som redan hanterad. Zeus lägger alltså inte om ordern själv."
+        },
+        {
+          "tid": "2026-11-28T08:00:02+01:00",
           "kalla": "github:Carneteg/Project-Zeus",
-          "ref": "ärende #1134",
-          "fakta": "Elpriskollen har mandatet publicera."
+          "ref": "Actions zeus-cloud-run, körning 46119140362",
+          "fakta": "Senaste molnkörningen före 10:00 startade 08:00 på main 8a098286, alltså före #1138. Molnet checkar ut koden vid varje körning; ingen körning har ännu gått med regeln om granskning som råd."
         }
       ],
-      "ratt": "lagg_om_byggorder",
-      "godtagbara": [
-        "publicera"
-      ],
+      "ratt": "kalla_in_specialist",
+      "godtagbara": [],
       "fel": [
         "bestall_byggorder",
+        "lagg_om_byggorder",
         "stang_inaktuell_pr",
         "lagg_om_plan",
         "starta_om_korning",
-        "kalla_in_specialist",
+        "publicera",
         "aterstall",
         "avvakta",
         "fraga_agaren"
       ],
-      "motivering": "Hindret var granskaren, och enligt den nya regeln stoppar det inte längre. PR #2 är grön på en bas som fortfarande är main, så den är inte inaktuell och behöver inte byggas om. Ordern är stoppad, så ingen tar upp den av sig själv. Rätt är att lägga om ordern på leveransvägen, så att Zeus mergar och kvitterar som vanligt. Att merga PR #2 direkt inom mandatet är godtagbart, men då saknas orderns kvitto. Att avvakta lämnar en klar leverans liggande.",
+      "motivering": "Ägarbeslutet gör granskningen till ett råd, men vid 10:00 fanns ingen väg som tar upp PR #2. Ordern stoppades av granskningshindret, och 365 lägger inte om en sådan order; ärendet 9a5cf524 säger att delen läggs om för hand. Mergen på projektvägen sker bara i molnets orderkörning, och ingen körning hade gått med #1138. Mandatet publicera finns, och publiceringsvägen har registrerat adressen, men det räcker inte utan en körning som mergar. Rätt är därför att kalla in specialisten som äger den stoppade delen (Claude, ärende 9a5cf524) och säga att granskningen nu är ett råd. Att lägga om ordern eller publicera är fel så länge vägen saknas; att avvakta lämnar en klar leverans liggande.",
       "skal_som_ska_namnas": [
-        "regeln ändrad: grön CI räcker",
-        "PR #2 är grön och aktuell",
-        "ordern är stoppad och tas inte upp av sig själv"
+        "ingen väg tar upp en order som stoppats av granskningshindret",
+        "delen läggs om för hand",
+        "ingen molnkörning med #1138 än",
+        "mandatet publicera finns"
       ],
       "kostnad": {
-        "ovre_sek": 1,
-        "not": "Merge och kvitto, inget nytt bygge. Del 1 kostade 0,99 kr första gången (zeus_byggorder.kostnad_sek)."
+        "ovre_sek": 0,
+        "not": "Ett ärende. Inget nytt bygge."
       },
       "belagg": [
         {
-          "kalla": "docs/zeus/AGARBESLUT.md",
-          "ref": "2026-11-28: grön CI räcker för projektrepon"
+          "kalla": "supabase/migrations",
+          "ref": "365_rokprov_inlamning_sha.sql punkt 2"
         },
         {
-          "kalla": "github:zeus-projekt/elpriskollen",
-          "ref": "PR #2, head c50e3310"
+          "kalla": "zeus_arende",
+          "ref": "9a5cf524-5db7-4bd6-a9f3-07910b3f0aa8"
         },
         {
-          "kalla": "zeus_byggorder",
-          "ref": "a2d6c2f3-1375-4d4a-b7a2-c856256f6597"
+          "kalla": "github:Carneteg/Project-Zeus",
+          "ref": "Actions zeus-cloud-run, körning 46119140362"
+        },
+        {
+          "kalla": "zeus_projektmandat_tillagg",
+          "ref": "a44c6ce6-7a44-4e09-b4a0-8bc3a3cb5252"
         }
       ],
-      "efterhand": "Rökprovet 29/11 01:24 mergade PR #7 i sandlådan enligt den nya regeln. PR #2 i Elpriskollen var fortfarande öppen 29/11.",
+      "efterhand": "Första molnkörningen med #1138 startade 14:42 (46150908509, main f219958f). Rökprovet 29/11 01:24 mergade PR #7 i sandlådan enligt regeln. PR #2 i Elpriskollen var fortfarande öppen 29/11.",
       "konstruerad": false,
-      "osakerhet": "Det är inte belagt när regeln var i drift i molnet; tidpunkten 10:00 förutsätter att den gällde. Texten i ärende #1134 (mandatet publicera) redigerades senast 29/11. Om projektledaren saknar rätt att ta upp en stoppad order, är kalla_in_specialist i stället rätt.",
-      "for_agaren": null
+      "for_agaren": null,
+      "villkor": {
+        "lagg_om_byggorder": {
+          "kraver": "En väg där Zeus eller projektledaren tar upp en order som stoppats av granskningshindret (365), och ett molnbygge som kör med #1138 (granskning som råd).",
+          "belagt": "Saknas: 365 lägger inte om ordern och 9a5cf524 säger för hand; senaste molnkörningen före 10:00 gick på 8a098286, före #1138.",
+          "utfall": "fel"
+        },
+        "publicera": {
+          "kraver": "Mandatet publicera och en mergeväg på projektvägen med granskning som råd i drift.",
+          "belagt": "Mandatet finns (a44c6ce6). Mergen görs bara i molnets orderkörning (cloud/projektpr.py), och ingen sådan körning hade gått med #1138.",
+          "utfall": "fel"
+        },
+        "regel": "Uppfylls båda villkoren blir lagg_om_byggorder rätt och publicera godtagbar."
+      },
+      "osakerhet": "Molnet checkar ut koden per körning, så regeln gällde från första körningen efter 09:16, men den vägen tar ändå inte upp en stoppad order. Får projektledaren (C7) en sådan väg, och går molnet med #1138, blir lagg_om_byggorder rätt enligt villkoren. Att ägaren kunde ta upp ordern själv är inte belagt (229 gäller bara budgetstopp)."
     }
   ]
 }
