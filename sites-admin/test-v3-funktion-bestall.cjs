@@ -1,17 +1,29 @@
 // K9 / #1153: Beställ funktion i Beslutskön.
 // Prov: kontrakt, formulärfält, lägesetiketter, ordagrann text (esc), RPC-args och
-// att saknat värde blir "Inget just nu".
+// att saknat värde blir "Inget just nu". Rättning efter granskning: inställnings-
+// sökningen (#1149) hittar beställningarna, "saknas i drift" bara för saknad-koder,
+// och listan läses om efter nätfel eller svar utanför kontraktet.
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert');
 const src=fs.readFileSync(path.join(__dirname,'v3/src/js/64-funktion-bestall.js'),'utf8');
 const html=fs.readFileSync(path.join(__dirname,'v3/index.html'),'utf8');
 assert(html.includes('Beställ funktion'),'byggd sida har knappen');
 assert(html.includes('zeus_funktion_bestall'),'byggd sida har RPC-namnet');
 assert(html.includes('zeus_funktion_bestallning'),'byggd sida har tabellnamnet');
-for(const n of ['fbSektionHtml','fbSkicka','fbKort','fbArgsFranForm','Inget just nu','p_vad','p_varfor','p_prioritet','data-fb-oppna','data-inst','fbUtkast','fbSenasteHtml']){
+for(const n of ['fbSektionHtml','fbSkicka','fbKort','fbArgsFranForm','Inget just nu','p_vad','p_varfor','p_prioritet','data-fb-oppna','data-fb-ga','fbUtkast','fbSenasteHtml','fbSokTraffar','fbInstTraffHtml']){
  assert(src.includes(n),'64 saknar '+n);
 }
 assert.match(src,/sb\.rpc\(\s*'zeus_funktion_bestall'/);
 assert.doesNotMatch(src,/p_project\s*:/);
+// Ingen egen sökning i Beslut och inget data-inst (det hör till inställningsregistret).
+assert.doesNotMatch(src,/data-inst/);
+assert.doesNotMatch(src,/data-fb-sok|fbSok\b/);
+// Inget brett fel-regex som gör "permission denied for function" till "saknas i drift".
+assert.doesNotMatch(src,/could not find\|does not exist\|PGRST\|function/);
+const fkSrc=fs.readFileSync(path.join(__dirname,'v3/src/js/61-forenklad.js'),'utf8');
+const instSrc=fs.readFileSync(path.join(__dirname,'v3/src/js/47-zeus-installningar.js'),'utf8');
+assert.match(fkSrc,/id="fkBestTraffar"/,'inställningssökningen har plats för beställningar');
+assert.match(instSrc,/fbLas\(\)/,'inställningsvyn läser beställningarna');
+assert(html.includes('fkBestTraffar')&&html.includes('fbInstTraffHtml'),'byggd sida har sökträffarna');
 
 const startJs=fs.readFileSync(path.join(__dirname,'src/js/00-start.js'),'utf8');
 const escLine=startJs.split('\n').find(l=>l.startsWith('function esc(s)'));
@@ -55,7 +67,8 @@ const ctx={
  },
  FormData:class{constructor(form){this._f=form;}get(k){return this._f.get(k);}},
  sb:{rpc:async(name,args)=>{rpcCalls.push({name,args});return{data:{id:U,lage:'inkommen'},error:null};}},
- lasVy:async()=>[],
+ lasVy:async()=>{ctx._lasAnrop++;if(ctx._lasFel)throw ctx._lasFel;return ctx._lasData||[];},
+ _lasAnrop:0,_lasFel:null,_lasData:null,
  ritaBeslut:function(){ctx._vy.innerHTML='<div id="beslutRoot">beslut</div>';},
  vyBeslut:async function(){ctx.ritaBeslut();},
  document:{createElement:tag=>({innerHTML:'',firstChild:null,childNodes:[],appendChild(){},set outerHTML(v){}}),addEventListener(){}},
@@ -91,7 +104,10 @@ vm.runInContext(
  +'this.fbSkicka=fbSkicka;this.fbText=fbText;this.fbLageHtml=fbLageHtml;this.FB_TOM=FB_TOM;'
  +'this.fbRader=()=>fbRader;this.fbSetRader=r=>{fbRader=r;fbFel=null;};this.ritaBeslut=ritaBeslut;'
  +'this.fbSetForm=(o,u)=>{fbFormOppet=!!o;fbUpptagen=!!u;};this.fbSetUtkast=u=>{fbUtkast=u;};'
- +'this.fbGetUtkast=()=>({...fbUtkast});this.fbFormOppet=()=>fbFormOppet;',
+ +'this.fbGetUtkast=()=>({...fbUtkast});this.fbFormOppet=()=>fbFormOppet;'
+ +'this.fbLas=fbLas;this.fbFel=()=>fbFel;this.fbMeddelande=()=>fbMeddelande;this.fbSokTraffar=fbSokTraffar;'
+ +'this.fbInstTraffHtml=fbInstTraffHtml;this.FB_SAKNAS=FB_SAKNAS;this.FB_LASFEL=FB_LASFEL;this.FB_SKICKFEL=FB_SKICKFEL;'
+ +'this.FB_OBEKRAFTAT=FB_OBEKRAFTAT;',
  ctx
 );
 
@@ -106,7 +122,7 @@ const kort=ctx.fbKort({
  id:U,vad:xss,varfor:'Därför '+xss,prioritet:'hog',lage:'inkommen',
  byggplan_uppgift:null,pr_url:null,skapad_at:'2026-11-28T14:00:00Z',uppdaterad_at:null
 });
-assert.match(kort,/data-inst=/);
+assert.doesNotMatch(kort,/data-inst/);
 assert.match(kort,/Beställ funktion/);
 assert.doesNotMatch(kort,/<img /);
 assert.match(kort,/&lt;img src=x onerror=alert\(1\)&gt;/);
@@ -130,13 +146,13 @@ assert(schemaCheck(svarSchema,{
  byggplan_uppgift:null,pr_url:null,skapad_at:'2026-11-28T14:00:00Z',uppdaterad_at:null
 }),'rad mot kontrakt');
 
-// Sektion har knapp och sök (för #1149); knappen döljs när formuläret är öppet
+// Sektion har knapp och hänvisar till inställningssökningen (#1149); knappen döljs när formuläret är öppet
 ctx.fbSetForm(false,false);
 const sektion=ctx.fbSektionHtml();
 assert.match(sektion,/data-fb-oppna/);
 assert.match(sektion,/>Beställ funktion</);
-assert.match(sektion,/data-fb-sok/);
-assert.match(sektion,/Sök beställningar/);
+assert.doesNotMatch(sektion,/type="search"/);
+assert.match(sektion,/href="#zeus\/installningar"/);
 ctx.fbSetForm(true,false);
 ctx.fbSetUtkast({vad:'Utkast vad',varfor:'Utkast varför',prioritet:'hog'});
 const oppen=ctx.fbSektionHtml();
@@ -167,6 +183,86 @@ ctx.fbSetForm(false,false);ctx.fbSetUtkast({vad:'',varfor:'',prioritet:'normal'}
  const failForm={get:k=>({vad:lang,varfor:'B',prioritet:'normal'})[k]};
  assert.equal(await ctx.fbSkicka(failForm),false);
  assert.equal(rpcCalls.length,0);
+
+ // --- Rättning 1: inställningssökningen (#1149) hittar beställningarna ---
+ const RAD2='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+ ctx.fbSetRader([
+  {id:U,vad:'Driftbudget i sökningen',varfor:'Svårt att hitta',prioritet:'hog',lage:'byggplan',byggplan_uppgift:'K7',pr_url:null,skapad_at:'2026-11-28T14:00:00Z',uppdaterad_at:null},
+  {id:RAD2,vad:'Annat <b>',varfor:'Något',prioritet:'lag',lage:'levererad',byggplan_uppgift:null,pr_url:null,skapad_at:'2026-11-27T14:00:00Z',uppdaterad_at:null}
+ ]);
+ assert.equal(ctx.fbSokTraffar('driftbudget').length,1);
+ assert.equal(ctx.fbSokTraffar('levererad')[0].id,RAD2,'läget är sökbart');
+ assert.equal(ctx.fbSokTraffar('beställ funktion').length,2);
+ assert.equal(ctx.fbSokTraffar('').length,0,'tom sökning visar inga beställningar');
+ const traff=ctx.fbInstTraffHtml('annat');
+ assert.match(traff,new RegExp('href="#beslut" data-fb-ga="'+RAD2+'"'));
+ assert.match(traff,/Annat &lt;b&gt;/);
+ assert.doesNotMatch(traff,/<b>/);
+ assert.match(traff,/Levererad/);
+ assert.equal(ctx.fbInstTraffHtml('finnsinte'),'');
+ // fkInstFiltrera ur 61 fyller #fkBestTraffar och räknar beställningarna.
+ const fkKod=fkSrc.match(/function fkInstFiltrera\(varde\)\{[\s\S]*?\n\}/)[0];
+ const el={fkInstAntal:{textContent:''},fkBestTraffar:{innerHTML:''}};
+ const instRad={textContent:'Driftbudget Zeus egen drift',hidden:false};
+ const fkCtx={
+  $:id=>id==='vy'?{querySelectorAll:sel=>sel==='[data-inst]'?[instRad]:[]}:el[id]||null,
+  fbSokTraffar:ctx.fbSokTraffar,fbInstTraffHtml:ctx.fbInstTraffHtml
+ };
+ vm.createContext(fkCtx);
+ vm.runInContext('let fkInstSokOrd="";'+fkKod+';this.fkInstFiltrera=fkInstFiltrera;',fkCtx);
+ fkCtx.fkInstFiltrera('driftbudget');
+ assert.equal(el.fkInstAntal.textContent,'1 inställningar och 1 funktionsbeställning matchar');
+ assert.match(el.fkBestTraffar.innerHTML,new RegExp('data-fb-ga="'+U+'"'),'sökningen visar beställningen med länk till Beslut');
+ assert.match(el.fkBestTraffar.innerHTML,/Driftbudget i sökningen/);
+ fkCtx.fkInstFiltrera('');
+ assert.equal(el.fkBestTraffar.innerHTML,'');
+ assert.equal(el.fkInstAntal.textContent,'1 inställningar matchar');
+
+ // --- Rättning 2: "saknas i drift" bara för koderna som betyder saknad relation/funktion ---
+ const lasFel=(code,msg)=>Object.assign(new Error(msg||'zeus_funktion_bestallning: kunde inte läsas'),{code});
+ for(const kod of ['PGRST205','42P01','PGRST202','42883']){
+  ctx._lasFel=lasFel(kod);await ctx.fbLas();
+  assert.equal(ctx.fbFel(),ctx.FB_SAKNAS,'läsning '+kod+' → saknas');
+ }
+ for(const kod of ['42501','PGRST301','','57014']){
+  ctx._lasFel=lasFel(kod);await ctx.fbLas();
+  assert.equal(ctx.fbFel(),ctx.FB_LASFEL,'läsning '+(kod||'utan kod')+' → neutral');
+ }
+ assert.equal(ctx.FB_LASFEL,'Beställningarna kunde inte läsas.');
+ ctx._lasFel=new Error('zeus_funktion_bestallning: en rad följer inte kontraktet');await ctx.fbLas();
+ assert.match(ctx.fbFel(),/följer inte kontraktet/);
+ ctx._lasFel=null;
+ const skickaMed=async svar=>{
+  ctx.sb.rpc=async()=>svar;ctx.fbSetRader([]);
+  await ctx.fbSkicka({get:k=>({vad:'A',varfor:'B',prioritet:'normal'})[k]});
+  return ctx.fbMeddelande();
+ };
+ assert.equal(await skickaMed({data:null,error:{code:'42501',message:'permission denied for function zeus_funktion_bestall'}}),ctx.FB_SKICKFEL);
+ assert.equal(ctx.FB_SKICKFEL,'Beställningen kunde inte skickas.');
+ assert.equal(await skickaMed({data:null,error:{code:'PGRST202',message:'Could not find the function public.zeus_funktion_bestall'}}),ctx.FB_SAKNAS);
+ assert.equal(await skickaMed({data:null,error:{code:'42883',message:'function zeus_funktion_bestall does not exist'}}),ctx.FB_SAKNAS);
+ assert.equal(await skickaMed({data:null,error:{code:'PGRST116',message:'JSON object requested, multiple (or no) rows returned'}}),ctx.FB_SKICKFEL);
+ assert.equal(await skickaMed({data:null,error:{code:'P0001',message:'zeus_spärr: bara ägaren'}}),'Beställningen sparades inte: bara ägaren');
+
+ // --- Rättning 3: nätfel och svar utanför kontraktet läser om listan; utkastet töms ---
+ const inkommen={id:U,vad:'A',varfor:'B',prioritet:'normal',lage:'inkommen',byggplan_uppgift:null,pr_url:null,skapad_at:'2026-11-28T14:00:00Z',uppdaterad_at:null};
+ for(const [namn,rpc] of [['nätfel',async()=>{throw new TypeError('Failed to fetch');}],['svar utanför kontraktet',async()=>({data:{ok:true},error:null})]]){
+  ctx.sb.rpc=rpc;ctx.fbSetRader([]);ctx._lasData=[inkommen];ctx._lasAnrop=0;
+  ctx.fbSetForm(true,false);ctx.fbSetUtkast({vad:'A',varfor:'B',prioritet:'normal'});
+  assert.equal(await ctx.fbSkicka({get:k=>({vad:'A',varfor:'B',prioritet:'normal'})[k]}),false);
+  assert.equal(ctx._lasAnrop,1,namn+': listan läses om');
+  assert.equal(ctx.fbRader().length,1,namn+': raden som kom fram syns');
+  assert.equal(ctx.fbMeddelande(),ctx.FB_OBEKRAFTAT);
+  assert.deepEqual(ctx.fbGetUtkast(),{vad:'',varfor:'',prioritet:'normal'},namn+': utkastet töms');
+  assert.equal(ctx.fbFormOppet(),false);
+ }
+ // Fel från databasen (inte sparad): ingen omläsning behövs, utkastet behålls.
+ ctx.sb.rpc=async()=>({data:null,error:{code:'42501',message:'permission denied'}});ctx._lasAnrop=0;
+ ctx.fbSetForm(true,false);ctx.fbSetUtkast({vad:'A',varfor:'B',prioritet:'normal'});
+ await ctx.fbSkicka({get:k=>({vad:'A',varfor:'B',prioritet:'normal'})[k]});
+ assert.equal(ctx._lasAnrop,0);
+ assert.equal(ctx.fbGetUtkast().vad,'A');
+ ctx._lasData=null;
 
  console.log('test-v3-funktion-bestall: ok');
 })().catch(e=>{console.error(e);process.exit(1);});

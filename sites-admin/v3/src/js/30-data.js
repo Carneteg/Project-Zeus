@@ -17,7 +17,7 @@ function krHel(v){const n=Number(v);return Number.isFinite(n)?KR0.format(n)+' kr
 function tid(v){if(!v)return '';const d=new Date(v);return Number.isNaN(d.getTime())?'':d.toLocaleString('sv-SE',{timeZone:'Europe/Stockholm',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}
 async function lasVy(namn,schema,bygg){
  const {data,error}=await bygg(sb.from(namn).select('*'));
- if(error||!Array.isArray(data))throw new Error(namn+': kunde inte läsas');
+ if(error||!Array.isArray(data)){const e=new Error(namn+': kunde inte läsas');e.code=String(error?.code||'');throw e;}
  const fel=data.find(r=>!schemaCheck(schema,r));
  if(fel)throw new Error(namn+': en rad följer inte kontraktet');
  return data;

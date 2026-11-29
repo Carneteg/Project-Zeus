@@ -4,21 +4,29 @@
 // och varfor visas ordagrant (esc), aldrig omskriven. Saknat värde → "Inget just nu".
 // Datalagret byggs av Claude (migration); klienten är klar mot kontrakten.
 // Utkast (fbUtkast) behålls över omritning så filter/vyBeslut inte raderar inmatning.
+// Sökningen är inställningssökningen (#1149, fkInstFiltrera): den visar matchande
+// beställningar med länk till raden här i Beslut. Beslut har ingen egen sökning.
+// "Saknas i drift" visas bara för koderna som betyder att relationen eller funktionen
+// saknas (FB_SAKNAS_KODER); allt annat får en neutral text (LESSONS #1144).
 const FB_ARGS=@contract("rpc/zeus_funktion_bestall.args.schema.json");
 const FB_SVAR=@contract("rpc/zeus_funktion_bestall.response.schema.json");
 const FB_RAD=@contract("views/zeus_funktion_bestallning.row.schema.json");
 const FB_PRIO={hog:'Hög',normal:'Normal',lag:'Låg'};
 const FB_LAGE={inkommen:'Inkommen',byggplan:'I byggplanen',pagar:'Pågår',levererad:'Levererad'};
 const FB_TOM='Inget just nu';
-const FB_OBEKRAFTAT='Beställningen kunde inte bekräftas. Uppdatera listan innan du försöker igen.';
-const FB_SAKNAS='Datalagret för funktionsbeställningar finns inte i drift ännu. Claude bygger migrationen (#1153).';
-let fbRader=[],fbFel=null,fbFormOppet=false,fbUpptagen=false,fbMeddelande='',fbSok='',fbSenasteHtml='';
+const FB_OBEKRAFTAT='Beställningen kunde inte bekräftas. Listan har lästs om: se efter om raden finns innan du försöker igen.';
+const FB_SAKNAS='Datalagret för funktionsbeställningar saknas i drift. Claude bygger migrationen (#1153).';
+const FB_LASFEL='Beställningarna kunde inte läsas.';
+const FB_SKICKFEL='Beställningen kunde inte skickas.';
+const FB_SAKNAS_KODER=['PGRST202','PGRST205','42P01','42883'];
+let fbRader=[],fbFel=null,fbFormOppet=false,fbUpptagen=false,fbMeddelande='',fbSenasteHtml='',fbFokusId='';
 let fbUtkast={vad:'',varfor:'',prioritet:'normal'};
 
 function fbText(v){return typeof v==='string'&&v.trim()?v:FB_TOM;}
 function fbLangd(s){return [...String(s||'')].length;}
 function fbTrim(s){return String(s||'').trim();}
 function fbNollstallUtkast(){fbUtkast={vad:'',varfor:'',prioritet:'normal'};}
+function fbSaknas(e){return FB_SAKNAS_KODER.includes(String(e?.code||''));}
 
 function fbLageHtml(r){
  const etikett=FB_LAGE[r.lage]||fbText(r.lage);
@@ -41,7 +49,7 @@ function fbSokText(r){
 
 function fbKort(r){
  const prio=FB_PRIO[r.prioritet]||fbText(r.prioritet);
- return '<article class="beslut niva-zeus" data-fb-rad="'+esc(r.id)+'" data-inst="'+esc(fbSokText(r))+'">'
+ return '<article class="beslut niva-zeus" data-fb-rad="'+esc(r.id)+'">'
   +'<div class="huvud"><span class="chip zeus">Zeus · systemet</span>'
   +'<span class="chip">Beställ funktion</span>'
   +(r.prioritet==='hog'?'<span class="chip hog">Prioritet hög</span>':'<span class="chip">Prioritet '+esc(prio)+'</span>')
@@ -74,14 +82,24 @@ function fbFormHtml(){
 
 function fbListaHtml(){
  if(fbFel)return '<p role="alert">'+esc(fbFel)+'</p>';
- const sok=fbSok.trim().toLocaleLowerCase('sv');
- const rader=fbRader.filter(r=>{
-  if(!sok)return true;
-  return fbSokText(r).toLocaleLowerCase('sv').includes(sok);
- });
  if(!fbRader.length)return '<p class="dampad">Inga funktionsbeställningar ännu.</p>';
- if(!rader.length)return '<p class="dampad">Ingen träff på «'+esc(fbSok)+'».</p>';
- return '<div class="beslut-lista" aria-label="Funktionsbeställningar">'+rader.map(fbKort).join('')+'</div>';
+ return '<div class="beslut-lista" aria-label="Funktionsbeställningar">'+fbRader.map(fbKort).join('')+'</div>';
+}
+
+// Träffar i inställningssökningen (#1149). Tom sökning visar inget; läsfel visas neutralt.
+function fbSokTraffar(sok){
+ const s=String(sok||'').trim().toLocaleLowerCase('sv');
+ if(!s)return [];
+ return fbRader.filter(r=>fbSokText(r).toLocaleLowerCase('sv').includes(s));
+}
+function fbInstTraffHtml(sok){
+ if(!String(sok||'').trim())return '';
+ if(fbFel)return '<p class="dampad" role="alert">Beställ funktion: '+esc(fbFel)+'</p>';
+ const t=fbSokTraffar(sok);
+ if(!t.length)return '';
+ return '<section class="fk-bestall-traffar" aria-label="Funktionsbeställningar som matchar"><h3>Funktionsbeställningar · '+t.length+'</h3><ul>'
+  +t.map(r=>'<li><a href="#beslut" data-fb-ga="'+esc(r.id)+'">'+esc(fbText(r.vad))+'</a> <span class="dampad">· '+esc(FB_LAGE[r.lage]||fbText(r.lage))+' · Öppna i Beslut →</span></li>').join('')
+  +'</ul></section>';
 }
 
 function fbSektionHtml(){
@@ -91,8 +109,7 @@ function fbSektionHtml(){
   +'<div class="rad">'+(fbFormOppet?'':'<button type="button" class="primar" data-fb-oppna'+(fbUpptagen?' disabled':'')+'>Beställ funktion</button>')+'</div>'
   +fbFormHtml()
   +(fbMeddelande?'<p role="status">'+esc(fbMeddelande)+'</p>':'')
-  +'<div class="fk-sokfalt" style="margin-top:16px"><label for="fbSok">Sök beställningar</label>'
-  +'<input type="search" id="fbSok" value="'+esc(fbSok)+'" placeholder="Vad, varför eller läge…" maxlength="200" data-fb-sok></div>'
+  +'<p class="dampad">Sök bland beställningarna i <a href="#zeus/installningar">sökningen under Inställningar</a>.</p>'
   +fbListaHtml()
   +'</section>';
 }
@@ -116,6 +133,17 @@ function fbRitaSektion(){
  if(typeof vy.insertAdjacentHTML==='function'){vy.insertAdjacentHTML('beforeend',html);fbSenasteHtml=html;return;}
  if(typeof vy.innerHTML==='string'){vy.innerHTML+=html;fbSenasteHtml=html;}
 }
+// Länken från sökträffen: visa just den raden i Beslut. Körs efter att rutten flyttat fokus
+// till innehållet (10-rutter.js), annars tar ruttens fokus över.
+function fbVisaFokus(id){
+ const vy=$('vy');
+ if(!id||!fbPaBeslut()||typeof vy?.querySelectorAll!=='function')return;
+ const mal=[...vy.querySelectorAll('[data-fb-rad]')].find(x=>x.getAttribute('data-fb-rad')===id);
+ if(!mal)return;
+ mal.setAttribute('tabindex','-1');
+ mal.scrollIntoView?.({block:'center'});
+ mal.focus?.({preventScroll:true});
+}
 
 async function fbLas(){
  fbFel=null;
@@ -125,7 +153,8 @@ async function fbLas(){
  }catch(e){
   const m=String(e?.message||e||'');
   if(/följer inte kontraktet/.test(m))fbFel='En rad följer inte kontraktet. Inga beställningar visas.';
-  else fbFel=FB_SAKNAS;
+  else if(fbSaknas(e))fbFel=FB_SAKNAS;
+  else fbFel=FB_LASFEL;
   fbRader=[];
  }
 }
@@ -163,13 +192,16 @@ async function fbSkicka(form){
  try{
   let data,error;
   try{({data,error}=await sb.rpc('zeus_funktion_bestall',args));}
-  catch{fbMeddelande=FB_OBEKRAFTAT;fbFormOppet=false;fbNollstallUtkast();return false;}
+  // Nätfel eller svar utanför kontraktet: raden kan ha kommit fram. Töm utkastet (ingen
+  // dubbelbeställning) och läs om listan så ägaren ser om raden finns.
+  catch{fbMeddelande=FB_OBEKRAFTAT;fbFormOppet=false;fbNollstallUtkast();await fbLas();return false;}
   if(error){
    const msg=String(error.message||'');
-   fbMeddelande=/could not find|does not exist|PGRST|function/i.test(msg)?FB_SAKNAS:('Beställningen sparades inte: '+msg.replace(/^zeus_spärr:\s*/,''));
+   // zeus_spärr: är databasens egen orsakstext till ägaren; övriga fel visas neutralt.
+   fbMeddelande=fbSaknas(error)?FB_SAKNAS:/^zeus_spärr:\s*/.test(msg)?'Beställningen sparades inte: '+msg.replace(/^zeus_spärr:\s*/,''):FB_SKICKFEL;
    return false;
   }
-  if(!schemaCheck(FB_SVAR,data)){fbMeddelande=FB_OBEKRAFTAT;fbFormOppet=false;fbNollstallUtkast();return false;}
+  if(!schemaCheck(FB_SVAR,data)){fbMeddelande=FB_OBEKRAFTAT;fbFormOppet=false;fbNollstallUtkast();await fbLas();return false;}
   toast('Beställningen är sparad.');
   fbFormOppet=false;fbNollstallUtkast();fbMeddelande='Beställningen är inkommen.';
   await fbLas();
@@ -199,11 +231,15 @@ async function fbSkicka(form){
    if(!fbPaBeslut())return;
    fbSenasteHtml='';
    fbRitaSektion();
+   const id=fbFokusId;fbFokusId='';
+   if(id)setTimeout(()=>fbVisaFokus(id),0);
   };
  }
 })();
 
 document.addEventListener('click',e=>{
+ const ga=e.target?.closest?.('[data-fb-ga]');
+ if(ga){fbFokusId=String(ga.getAttribute('data-fb-ga')||'');return;}
  if(e.target?.closest?.('[data-fb-oppna]')){
   if(fbFormOppet||fbUpptagen)return;
   fbFormOppet=true;fbMeddelande='';fbNollstallUtkast();fbSenasteHtml='';fbRitaSektion();
@@ -222,18 +258,6 @@ document.addEventListener('submit',e=>{
 });
 document.addEventListener('input',e=>{
  const t=e.target;
- if(t?.matches?.('[data-fb-sok]')){
-  fbSok=String(t.value||'');
-  const sektion=$('fbSektion');
-  if(!sektion)return;
-  let n=sektion.querySelector('.fk-sokfalt')?.nextSibling;
-  while(n){const nest=n.nextSibling;if(n.nodeType===1)n.remove();n=nest;}
-  const wrap=document.createElement('div');
-  wrap.innerHTML=fbListaHtml();
-  while(wrap.firstChild)sektion.appendChild(wrap.firstChild);
-  fbSenasteHtml=fbSektionHtml();
-  return;
- }
  if(t?.closest?.('[data-fb-form]'))fbLasUtkastFranForm(t.closest('[data-fb-form]'));
 });
 document.addEventListener('change',e=>{

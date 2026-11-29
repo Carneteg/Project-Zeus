@@ -188,8 +188,11 @@ async function vyZeusInstallningar(fokuserad=document.activeElement){
  const oppna=[...($('vy').querySelectorAll?.('details[open][data-inst]')||[])].map(x=>x.dataset.inst);
  const fokus=rad?{id:rad.dataset.inst,rad:form?.dataset.instRad,kol:fokuserad.dataset?.column,submit:fokuserad.matches?.('button[type="submit"]')}:null;
  const loggFokus=fokuserad?.closest?.('#instLogg')?fokuserad.dataset?.instAngra:null;
+ // K9: funktionsbeställningarna läses parallellt så sökningen (#1149) hittar dem.
+ const fbLasning=typeof fbLas==='function'?fbLas().catch(()=>{}):null;
  instData=await lasInstallningar();
  instData.pengar=await fkLasPengar();
+ await fbLasning;
  $('vy').innerHTML=ritaInstallningar(instData);
  fkInstFiltrera(fkInstSokOrd);
  for(const detalj of $('vy').querySelectorAll?.('[data-inst]')||[])if(oppna.includes(detalj.dataset.inst))detalj.open=true;
