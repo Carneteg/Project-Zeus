@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1 373:2 375:3 376:3"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1 373:2 375:3 376:3 378:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -393,6 +393,7 @@ m366=""
 m367=""
 m373=""
 m375=""
+m378=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -541,6 +542,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # prövas sist, på en egen driftlik bas i driftens ordning, med nattpasset för alla sviter före och efter
   # (tests/db/rollogg_375.sh).
   if [ "$(basename "$f")" = "375_rollhandelse.sql" ]; then m375="$f"; continue; fi
+  # 378 (QA-rollen) kräver 375 och prövas därför också sist, på en egen driftlik bas (tests/db/qa_roll_378.sh).
+  if [ "$(basename "$f")" = "378_qa_roll.sql" ]; then m378="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2626,6 +2629,12 @@ elif ! sh "$DIR/rollogg_375.sh" "$DB"; then echo "prov 375 misslyckades" >&2; fa
 if hoppa 376; then :; elif ! $Q -d "$DB" -At -c "select to_regprocedure('public.zeus_selftest_leveranskvitto_376()') is not null" | grep -qx t; then
   echo "376 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/leveranskvitto_376.sh" "$DB"; then echo "prov 376 misslyckades" >&2; fail=1; fi
+# 378: QA-rollen (byggplanen C13). På en egen driftlik bas i driftens ordning med 375 och 376: stopp vid okänd källa och
+# okänd typlista, torrkörningens mönster, 378 två gånger med självtestet 8/8 och bara 378:s objekt nya, klart när (QA
+# godkänner en leverans med alla tio värden och underkänner en utan priser med ett fel som går att återskapa, i
+# Elpriskollens form), mutationer, alla sviter före och efter, återställningen och 378 igen (tests/db/qa_roll_378.sh).
+if hoppa 378; then :; elif [ -z "$m378" ]; then echo "378 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/qa_roll_378.sh" "$DB"; then echo "prov 378 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do
   case " $slutsedda " in *" ${slut_p%%:*} "*) ;; *) echo "slutprov ${slut_p%%:*} står i SLUTPROV men har inget block i selftest.sh" >&2; fail=1 ;; esac

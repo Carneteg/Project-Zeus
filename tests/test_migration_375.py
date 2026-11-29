@@ -150,8 +150,9 @@ class Migration375(unittest.TestCase):
 
     def test_kedjan_och_listorna(self):
         u = ip.SELFTEST_UPPSKJUTNA
-        self.assertEqual(u[-1], MIG_NAMN)
-        self.assertEqual(u[-2], "373_granskarprov.sql")
+        # Senare uppskjutna (378) kommer efter 375.
+        self.assertEqual(u[u.index(MIG_NAMN) - 1], "373_granskarprov.sql")
+        self.assertTrue(all(f > MIG_NAMN for f in u[u.index(MIG_NAMN) + 1:]))
         self.assertIn('if [ "$(basename "$f")" = "375_rollhandelse.sql" ]; then m375="$f"; continue; fi', KEDJA)
         self.assertIn('elif ! sh "$DIR/rollogg_375.sh" "$DB"; then echo "prov 375 misslyckades" >&2; fail=1; fi', KEDJA)
         self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 375:3(?: [0-9]{3}:[0-9])*"$')
@@ -163,14 +164,15 @@ class Migration375(unittest.TestCase):
             self.assertIn("supabase/migrations/" + f, bas)
         self.assertNotIn("supabase/migrations/" + MIG_NAMN, bas)
         bas376 = [f for f in ip.bas_ordning(str(ROOT), 376) if f]
-        self.assertEqual(bas376[-1], "supabase/migrations/" + MIG_NAMN)
+        self.assertEqual(bas376[-1], "supabase/migrations/" + MIG_NAMN)  # 375 sist i basen för 376 och senare
         self.assertLess(bas376.index("supabase/migrations/343_rokprov_natt.sql"), bas376.index("supabase/migrations/" + MIG_NAMN))
         self.assertIn("ip.bas_ordning('.', 375)", PROV)
         for f in ("legacy_pass_probe.py", "real_suite_probe.py"):
             text = (ROOT / "docs/reviews/nightly-isolation-2026-11-15" / f).read_text(encoding="utf-8")
-            self.assertRegex(text, r"373, ?375[)}]", f)
+            self.assertRegex(text, r"373, ?375(?:, ?3[7-9][0-9])*[)}]", f)
         self.assertIn("if number == 375:", (ROOT / "docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py").read_text(encoding="utf-8"))
-        self.assertIn("| `slut-3` | Basen, sedan 343, 344, 348, 350, 353, 375 |", (ROOT / "docs/zeus/CI.md").read_text(encoding="utf-8"))
+        self.assertRegex((ROOT / "docs/zeus/CI.md").read_text(encoding="utf-8"),
+                         r"\| `slut-3` \| Basen, sedan 343, 344, 348, 350, 353, 375(?:, 3[7-9][0-9])* \|")
 
     def test_dbprovet(self):
         for s in ("stopp ", "torrkörningens mönster", "nattpasset", "återställningen", "mutationer", "zeus_vaxel_log",

@@ -319,6 +319,14 @@
       "pr": 1167,
       "syfte": "Leveranskvittot (BYGGPLAN C3, planens 1.5): en ny tabell zeus_projekt_leveranskvitton med tio värden per byggorder (läst commit, PR, head, granskad sha, mergad sha, Vercels produktionsstatus på merge-commiten, adress, webbläsarprov med priser, zeus_projektbyggen.url och en besöksrad), en teknisk status (korning) och en godtagen (status); klar först när alla tio finns. Molnet skriver bara genom tre smala funktioner för service_role (zeus_projekt_publicerad_moln, zeus_projekt_webblasarprov_moln, zeus_projekt_leveranskvitto_prova); ett 200-svar ger aldrig adressen eller klar. Ersätter ingen funktion. Kräver 081, 091, 209 och 365 i drift och Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json och tests/db/selftest.sh.",
       "status": "reserverad"
+    },
+    {
+      "nummer": 378,
+      "agare": "claude",
+      "gren": "claude/qa-roll-378",
+      "pr": null,
+      "syfte": "QA-rollen (BYGGPLAN C13): uppdragstypen qa i agent_tasks (föds completed av zeus_qa_bedom, hämtas aldrig), rollernas mandat i zeus_rollmandat (ingen roll mer än projektledaren, utvecklaren avgör aldrig en leverans), QA:s bedömning av leveranskvittot 376 med utfallet i roll-loggen 375 (zeus_rollhandelse_skriv), triggern på zeus_projekt_leveranskvitton och zeus_qa_prova för service_role. Ersätter ingen funktion; ändrar bara agent_tasks_projekt_typ_check. Kräver 375 och 376 i drift och Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, scripts/isolerat_prov.py.",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -2346,6 +2354,23 @@
       "kraver_tobias": "Ja för merge (supabase/migrations/ står på C-listan) och drift-ja bundet till 375:s sha256.",
       "lage": "Byggd och provad lokalt på grenen från main 21b97f34; PR som utkast.",
       "gren": "claude/rollogg-375",
+      "pr": null
+    },
+    {
+      "id": "claude-c13-qa-roll-378-20261129",
+      "vad": "BYGGPLAN C13: QA-rollen som migration 378. Uppdragstyp qa i den befintliga kön, mandat i databasen (QA får inte mer än projektledaren, byggaren godkänner aldrig sin egen leverans), och QA:s utfall (godkänt eller ett fel som går att återskapa) i roll-loggen, byggt på leveranskvittot 376 i stället för en ny mätning. Rör inte cloud/ eller Växeln.",
+      "kedjesteg": "C13 (rollagenter per projekt; QA före projektledaren)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "reserv": "codex",
+      "arende": null,
+      "status": "pågår",
+      "skrivomrade": "supabase/migrations/378_qa_roll.sql (ny), supabase/rollback/378_qa_roll.sql (ny), tests/db/qa_roll_378.sh (ny), tests/db/qa_roll_378_driftlik.sql (ny), tests/test_migration_378.py (ny), tests/db/selftest.sh (uppskjuten, SLUTPROV del 2), scripts/isolerat_prov.py (uppskjutna), docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (deferred), docs/zeus/CI.md, supabase/migrations/STATUS.json (egen post), docs/zeus/RESERVATIONER.json (egna rader), docs/zeus/overlamning/claude-c13-20261129.md",
+      "klart": "Migration i drift; QA godkänner eller underkänner Elpriskollens leverans med belägg i roll-loggen. Fristående GODKÄNN på exakt head, grön CI, Tobias drift-ja med sha256.",
+      "beroenden": "375 (roll-loggen, #1169) och 376 (leveranskvittot, #1167) i drift före 378. Grenen har båda inmergade tills de är på main.",
+      "kraver_tobias": "Ja för merge (supabase/migrations/ står på C-listan) och drift-ja bundet till 378:s sha256.",
+      "lage": "Byggd och provad lokalt; inte pushad.",
+      "gren": "claude/qa-roll-378",
       "pr": null
     }
   ]
