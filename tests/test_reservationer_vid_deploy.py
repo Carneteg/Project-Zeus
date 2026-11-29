@@ -179,12 +179,14 @@ class Deploybygget_med_riktig_data(unittest.TestCase):
         publiceras — den nollkonfigurerade statiska deployen hoppade över dem (404)."""
         self.assertFalse((self.dist / "vercel.json").exists())
         self.assertFalse((self.dist / "README.md").exists())
+        # Granskningens N11: .gitignore hör till samma klass, och filen fanns inte före K8.
+        self.assertFalse((self.dist / ".gitignore").exists())
         for kvar in ("KEYS_CONTRACT.md", "version.json", "src/layout.html", "v3/index.html",
                      "index.html", "dashboard-contracts.js"):
             self.assertTrue((self.dist / kvar).exists(), kvar)
         # UTE_UR_DEPLOY ur build.mjs, plus utkatalogen själv: en utvecklares egen
         # sites-admin/node_modules/ ska inte göra provet falskt rött.
-        utanfor = {self.UT, "vercel.json", "README.md", "node_modules", ".vercel"}
+        utanfor = {self.UT, "vercel.json", "README.md", ".gitignore", "node_modules", ".vercel"}
         i_repot = {rel.as_posix()
                    for rel in (p.relative_to(ROOT / "sites-admin")
                                for p in (ROOT / "sites-admin").rglob("*") if p.is_file())
@@ -252,18 +254,33 @@ class Deploykonfigurationen(unittest.TestCase):
 
     def test_funktionsvakten_i_skrivdeploy_haller_ocksa(self):
         """Granskningens N7: CLI-provet ovan går bara via kommandoraden, så en framtida
-        importerande anropare skyddas bara av vakten i funktionen. Den prövas här."""
-        kod = ("import('./sites-admin/build.mjs').then(m=>{"
-               "for (const n of ['src','v3','../utanfor']) {"
-               "try { m.skrivDeploy(n, []); console.log('SLAPPTE IGENOM ' + n); }"
-               "catch (e) { console.log('nekat ' + n); } }"
-               "console.log('DEPLOYKATALOG=' + m.DEPLOYKATALOG); })")
-        r = subprocess.run(["node", "-e", kod], cwd=ROOT, capture_output=True, text=True, timeout=120)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertNotIn("SLAPPTE IGENOM", r.stdout)
-        self.assertEqual(r.stdout.count("nekat"), 3, r.stdout)
-        self.assertIn("DEPLOYKATALOG=dist", r.stdout)
-        self.assertTrue((ROOT / "sites-admin/src/layout.html").exists())
+        importerande anropare skyddas bara av vakten i funktionen. Den prövas här.
+
+        Granskningens N10: anropet går förbi CLI-vakten, så om funktionsvakten någon gång
+        tas bort skriver och raderar det på riktigt. Därför en kopia, aldrig arbetsträdet:
+        annars sopar sviten rent i checkouten den dag koden går sönder.
+        """
+        with tempfile.TemporaryDirectory() as katalog:
+            rot = Path(katalog) / "repo"
+            for d in ("sites-admin", "contracts", "docs/projekt/import"):
+                shutil.copytree(ROOT / d, rot / d)
+            (rot / "docs/zeus").mkdir(parents=True)
+            shutil.copy2(ROOT / RESERVATIONER, rot / RESERVATIONER)
+            kod = ("import('./sites-admin/build.mjs').then(m=>{"
+                   "for (const n of ['src','v3','../utanfor']) {"
+                   "try { m.skrivDeploy(n, []); console.log('SLAPPTE IGENOM ' + n); }"
+                   "catch (e) { console.log('nekat ' + n); } }"
+                   "console.log('DEPLOYKATALOG=' + m.DEPLOYKATALOG); })")
+            r = subprocess.run(["node", "-e", kod], cwd=rot, capture_output=True, text=True,
+                               timeout=120)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertNotIn("SLAPPTE IGENOM", r.stdout)
+            self.assertEqual(r.stdout.count("nekat"), 3, r.stdout)
+            self.assertIn("DEPLOYKATALOG=dist", r.stdout)
+            # Kopian, inte arbetsträdet: hade vakten släppt igenom hade de här varit borta.
+            self.assertTrue((rot / "sites-admin/src/layout.html").exists())
+            self.assertTrue((rot / "sites-admin/v3/src/js/62-omradesflikar.js").exists())
+            self.assertFalse((Path(katalog) / "utanfor").exists())
 
     def test_ut_och_check_gar_inte_ihop(self):
         r = kor(ROOT, "--check", "--ut", "dist")

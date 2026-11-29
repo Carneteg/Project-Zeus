@@ -331,10 +331,11 @@ def tryggt(varde, langd=200):
     ::error:: eller ::stop-commands::) och "|" skrivs av så att tabellen inte går sönder.
     """
     text = STYRTECKEN.sub(' ', str(varde)).replace('\n', ' ')
-    # "<" skrivs om: GITHUB_STEP_SUMMARY renderar en delmängd av HTML, bland annat <img>, så ett
-    # värde ur svaret kunde annars hämta en bild från en främmande värd när ägaren öppnar
-    # körningen. Samma skäl som sites-admin/build.mjs har för att skriva "<" som <.
-    text = text.replace('::', ': :').replace('|', r'\|').replace('<', '\\u003c')
+    # "<" och "[" skrivs av: GITHUB_STEP_SUMMARY renderar markdown och en delmängd av HTML, så
+    # både <img> och ![](...) hämtar en bild från en främmande värd när ägaren öppnar körningen.
+    # Samma skäl som sites-admin/build.mjs har för att skriva "<" som <.
+    text = (text.replace('::', ': :').replace('|', r'\|')
+            .replace('<', '\\u003c').replace('[', r'\['))
     # Ett ensamt surrogat är giltig JSON men går inte att koda: print och skrivningen till
     # GITHUB_STEP_SUMMARY hade kastat UnicodeEncodeError. 'replace' gör det till ett frågetecken.
     text = text.encode('utf-8', 'replace').decode('utf-8')

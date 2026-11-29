@@ -672,6 +672,8 @@ class Sammanfattningen(unittest.TestCase):
         self.assertEqual(V.tryggt('a|b'), r'a\|b')
         # GITHUB_STEP_SUMMARY renderar en delmängd av HTML, bland annat <img>.
         self.assertEqual(V.tryggt('<img src=x>'), '\\u003cimg src=x>')
+        # Markdown-bilden hämtas också när ägaren öppnar körningen (granskningens N5).
+        self.assertEqual(V.tryggt('![](https://x/y.png)'), r'!\[](https://x/y.png)')
         self.assertEqual(V.tryggt('x' * 250)[-1], '…')
         self.assertEqual(len(V.tryggt('x' * 250)), 201)
 

@@ -39,7 +39,7 @@ och nyckelformer blir `[env]`.
 - `node sites-admin/build.mjs --check` grön efter att en ny uppdragsrad lagts till i reservationsfilen –
   det är hela poängen med K8.
 - Klientproven i `kontrakt.yml` (62 kommandon) gröna, `node --test sites-admin/test-kontrollkvitto.cjs` 10/10.
-- `tests.test_reservationer_vid_deploy` 17/17, `tests.test_vercel_ignore` 10/10,
+- `tests.test_reservationer_vid_deploy` 16/16, `tests.test_vercel_ignore` 10/10,
   `tests.test_vaxel_publicera` 63/63, `tests.test_reservationer` 65 OK, `cloud` 1060 OK.
 - Förhandsvisningen i Vercel (`claude/*` har förhandsvisning kvar för Kommandobryggan). Deployen av
   `--ut dist` är `dpl_F2KGpKyxqM9TjUcW5L3RjBWM9zHw`, READY: byggloggen visar att `ignoreCommand` byggde
