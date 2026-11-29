@@ -123,13 +123,16 @@ Tobias svar i frågeformuläret samma dag cirka 18:15 CET, ordagrant de valda al
 | 15:25 | "gör denna" | Ärende #1153 till Cursor, knappen Beställ funktion (K9) |
 | 16:10 | "Ja C15" och "Acceptera dina förslag 1-2" | C15: rökprovet hela vägen i sandlådan, och tre nätter i rad som grind före det riktiga provet på Elpriskollen |
 | 16:35 | "du mergar 1154" | Merge-ja till Claude för #1154 efter fristående GODKÄNN och grön CI |
-| 16:50 | "ja väckning" och "viktigt här är ju att du också fyller ppå med uppgifter för dem att göra hela tiden" | Timkontrollen väcker Cursor och Codex på GitHub och fyller på byggplanen ur planen. Codex kan inte väckas förrän repot har en Codex Cloud-miljö |
+| 14:05 | "Lägg in som uppgift i cursor utefter din rekommendation" (om att reservationerna byggs vid deploy i stället för att checkas in) | Ärende [#1152](https://github.com/Carneteg/Project-Zeus/issues/1152) till Cursor och uppgiften K8 i byggplanen: `OF_RESERV` byggs vid deploy, så att två PR:er som båda ändrar RESERVATIONER.json inte krockar i den incheckade `sites-admin/v3/index.html`. *Claudes förslag, som Tobias godkände:* att det är just den vägen |
+| 16:50 | "ja väckning" och "viktigt här är ju att du också fyller på med uppgifter för dem att göra hela tiden" | Timkontrollen väcker Cursor och Codex på GitHub och fyller på byggplanen ur planen. Codex kan inte väckas förrän repot har en Codex Cloud-miljö |
 | 17:20 | "drift-ja 02251183dfd18bf8a9ea4555f46747d4548da552643c5c3fec61060f16e5e692" | Drift-ja för 373, bundet till den SQL-summan (återställningen `8a5fb51a…`). Förs in i DRIFT_JA.json i en egen PR |
 | 17:45 | "du mergar DRIFT_JA för 373" | Merge-ja till Claude för den PR:en |
-| 17:55 | "Ja, fyra till." | Kostnadsplanen godkänd. Ingår nu i Z0 |
+| 17:55 | "Ja, fyra till. Inget av dem ersätter att göra databaskedjan billigare, men de tar det som blir kvar." Därtill de fyra: egen VPS-runner, schemajobb till Supabase, agenterna provar före push, en push per uppgift. Och: "Rekommendation: nummer 2 först" | Kostnadsplanen godkänd och utökad med Tobias fyra punkter. Ordningen följer hans rekommendation: arbetsregeln om prov före push, sedan schemajobben till Supabase, sedan ögonblicksbilden och kedjan vid klar för merge, och egen runner sist och bara om det behövs. Ingår nu i Z0. *Claudes tolkning:* att "Ja" också godkänner Claudes egna sex steg i kostnadsplanen |
 | 17:58 | "Ja, koppla bort admin och ship i Vercel" | Byggena är avstängda med Ignored Build Step `exit 0` i project-zeus-admin och project-zeus-ship. En fullständig frånkoppling gör Tobias i Vercel |
 
-LiteLLM-beställningen (17:30) och Actions-beställningen (17:40) ingår i ordern ovan som steg 3 och steg 0.
+**Claudes tolkning, inte Tobias ord:** LiteLLM-beställningen (17:30) och Actions-beställningen (17:40) förs in som steg 3 och steg 0 i ordern ovan, i stället för som egna uppgifter C16 och C17. Tobias har inte sagt att de ska slås samman med ordern.
+
+**Företrädesordningen, med ordens egna ord:** ordern säger under UTANFÖR ORDERN att "Byggplanens prov 11/12 på Elpriskollen står kvar och går före steg 3–5 om de krockar". Därför är stegen Z0–Z5 inget beroende för leveranskedjan i byggplanen: C2–C15 och K2–K9 har kvar sina tekniska beroenden, och företrädet står här och i [BYGGPLAN.md](BYGGPLAN.md) i stället. *Claudes rättelse 29/11:* en tidigare version av den här PR:en lade Z5 som beroende på de uppgifterna, vilket hade satt 11/12-provet efter steg 5 och därmed efter planens egen tidsgräns. Det var fel mot orderns text och är borta.
 
 ## 2026-11-28: 368 stryks och ersätts av 373
 
