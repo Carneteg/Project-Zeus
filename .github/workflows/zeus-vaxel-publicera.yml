@@ -1,0 +1,106 @@
+name: Växeln publicera
+
+# Ägarens beställning 2026-11-29: "Du bygger" – ett publiceringsworkflow med dispatch som sparar
+# föregående version och kan återställa. AGARBESLUT 2026-11-23 kräver en mekanism för publicering
+# av Växeln innan mandatet gäller. Handpublicering genom ett verktygsanrop går inte: de elva filerna
+# är 216 kB och ryms inte i ett svar (två försök 2026-11-29 04:40, ingenting ändrades).
+#
+# - forbered: ingen miljö, ingen hemlighet, ingen token. Räknar ut filuppsättningen ur importgrafen
+#   och visar sha256 och storlek per fil i jobbsammanfattningen. Kräver att bekrafta = funktionens namn.
+#   Vid en återställning visar den commitens filer, inte mains, så att siffrorna går att jämföra med kvittot.
+# - publicera: miljön zeus-drift (bara main) och den enda hemligheten SUPABASE_ACCESS_TOKEN, bara i
+#   körsteget. Ordningen är: läs den driftsatta versionen, läs tillbaka och spara den gamla källan,
+#   publicera, läs av version och status, läs tillbaka och jämför byte för byte, skriv kvittot.
+#   En körning åt gången (concurrency zeus-vaxel). Stannar den före publiceringen är inget ändrat.
+# - Den sparade föregående källan laddas upp som artefakt, och sha256 per fil står i kvittot, så att
+#   en återställning går att pröva mot det som verkligen körde.
+# - Återställning: kör workflowet igen med aterstall_sha = en commit som är förfader till main.
+#   Då skickas Växelns filer som de såg ut där. Versionsnumret går bara uppåt; innehållet går tillbaka.
+# - Indata går in via miljövariabler, aldrig interpolerade i skalet. Hemligheten maskeras och skrivs
+#   aldrig ut, och kvittot prövas mot miljöns hemligheter innan det skrivs.
+on:
+  workflow_dispatch:
+    inputs:
+      funktion:
+        description: 'Edge Function att publicera'
+        required: true
+        default: 'vaxel'
+        type: string
+      bekrafta:
+        description: 'Skriv funktionens namn igen för att bekräfta publiceringen i drift'
+        required: true
+        type: string
+      aterstall_sha:
+        description: 'Bara för återställning: 40 hexsiffror, en commit som är förfader till main. Tomt = publicera main'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  forbered:
+    if: github.ref == 'refs/heads/main' && inputs.bekrafta == inputs.funktion
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          # Hela historiken: vid en återställning prövas att commiten är en förfader till main.
+          fetch-depth: 0
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Visa filuppsättningen ur importgrafen med sha256 per fil
+        env:
+          ZEUS_VAXEL_FUNKTION: ${{ inputs.funktion }}
+          ZEUS_VAXEL_ATERSTALL: ${{ inputs.aterstall_sha }}
+        run: python3 -I scripts/vaxel_publicera.py --forbered --funktion "$ZEUS_VAXEL_FUNKTION"
+
+  publicera:
+    needs: forbered
+    if: github.ref == 'refs/heads/main' && inputs.bekrafta == inputs.funktion
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: zeus-drift
+    concurrency:
+      group: zeus-vaxel
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          # Hela historiken: återställningen prövar att commiten är en förfader till main.
+          fetch-depth: 0
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
+        with:
+          python-version: '3.12'
+      - name: Publicera, läs tillbaka byte för byte och skriv kvittot
+        env:
+          SUPABASE_PROJECT_REF: zxxxmxrhvhxpvgqebqhb
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          ZEUS_VAXEL_FUNKTION: ${{ inputs.funktion }}
+          ZEUS_VAXEL_ATERSTALL: ${{ inputs.aterstall_sha }}
+        run: |
+          echo "::add-mask::${SUPABASE_ACCESS_TOKEN}"
+          mkdir -p "$RUNNER_TEMP/vaxel-kvitto/foregaende"
+          python3 -I scripts/vaxel_publicera.py --publicera \
+            --funktion "$ZEUS_VAXEL_FUNKTION" \
+            --spara "$RUNNER_TEMP/vaxel-kvitto/foregaende" \
+            --kvitto "$RUNNER_TEMP/vaxel-kvitto/kvitto.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: vaxel-kvitto-och-foregaende
+          path: ${{ runner.temp }}/vaxel-kvitto/
+          if-no-files-found: warn
+          # Längre än de sju dagar som gäller loggartefakter: det här är återställningsmaterialet.
+          retention-days: 30
