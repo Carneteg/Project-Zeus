@@ -2299,6 +2299,22 @@
       "lage": "Claude tar K2 som reserv i projektmallen (Cursors område). PR #1166 (utkast); rättad efter fristående granskning och Gemini. Nästa steg i cloud/ (Codex område), egna PR:er: Zeus läser PROJEKT.md vid repoläsningen, och planeringen tar med .vercelignore i Får ändras när ordern rör rotfiler, medan tests/vercelignore.js aldrig får ändras av en order; MALL_MAX bör höjas. Provet fäller bara läckor och literala referenser som inte släpps ut; det oavgjorda varnar (samordnarens beslut efter granskningen av 55438829).",
       "gren": "claude/k2-projektmall",
       "pr": 1166
+    },
+    {
+      "id": "claude-k6-company-map-20261129",
+      "vad": "Byggplanen K6: Company map i Kommandobryggan (#company-map). Organisationsschema med Tobias överst, projektledaren per projekt (C7, Inte byggd) och de delade rollerna utvecklare, QA, granskare, drift, PM och EM. Gör nu och Varför ordagrant ur roll-loggen zeus_rollhandelse (375, C11); tomt visas som Inget just nu, saknad tabell som Roll-loggen är inte i drift än. Ingen databaskod.",
+      "kedjesteg": "K6 (rollagenter per projekt; bygger på C11)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "reserv": "cursor",
+      "status": "oppen",
+      "skrivomrade": "sites-admin/v3/src/js/63b-company-map.js (ny), sites-admin/v3/src/css/09b-company-map.css (ny), sites-admin/v3/src/layout.html, sites-admin/v3/src/js/10-rutter.js (en rutt), sites-admin/v3/PARITET.json (en rad), sites-admin/v3/index.html (byggd), sites-admin/test-v3-company-map.cjs (ny), tests/test_company_map_browser.py (ny), .github/workflows/kontrakt.yml (två provrader), docs/zeus/RESERVATIONER.json (egen rad)",
+      "klart": "Mergad och synlig på Kommandobryggan för Elpriskollen; levande först när 375 är i drift. build.mjs --check, test-v3-company-map.cjs och tests.test_company_map_browser gröna.",
+      "beroenden": "C11 (375, grenen claude/rollogg-375) för innehållet. Utan 375 visar vyn Roll-loggen är inte i drift än.",
+      "kraver_tobias": "Nej (ingen migration).",
+      "lage": "Tobias 2026-11-29: \"jag vill ha en company map med vad all mina agenter gör\". K6 är Cursors rad i byggplanen med Claude som reserv; Claude bygger på Tobias begäran. Status i BYGGPLAN.json lämnas åt Cursor. PR #1168 (utkast); rättad efter granskningen av 8efcf78b (GODKÄNN EFTER RÄTTNING): 200 tecken räknas som char_length, och en rad i fel form märker bara sin egen ruta.",
+      "gren": "claude/k6-company-map",
+      "pr": 1168
     }
   ]
 }
