@@ -8,8 +8,8 @@
     }
   },
   "ignoreCommand": "base=\"${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}\"; if git cat-file -e \"$base^{commit}\" 2>/dev/null && git diff --quiet \"$base\" HEAD -- . ../contracts ../docs/zeus/RESERVATIONER.json; then exit 0; else exit 1; fi",
-  "buildCommand": "node build.mjs --reservationer",
-  "outputDirectory": ".",
+  "buildCommand": "node build.mjs --reservationer --ut dist",
+  "outputDirectory": "dist",
   "headers": [
     {
       "source": "/(.*)",

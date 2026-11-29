@@ -332,12 +332,16 @@ def tryggt(varde, langd=200):
     """
     text = STYRTECKEN.sub(' ', str(varde)).replace('\n', ' ')
     text = text.replace('::', ': :').replace('|', r'\|')
+    # Ett ensamt surrogat är giltig JSON men går inte att koda: print och skrivningen till
+    # GITHUB_STEP_SUMMARY hade kastat UnicodeEncodeError. 'replace' gör det till ett frågetecken.
+    text = text.encode('utf-8', 'replace').decode('utf-8')
     return text if len(text) <= langd else text[:langd] + '…'
 
 
 def sammanfatta(rader):
     väg = os.environ.get('GITHUB_STEP_SUMMARY')
     text = STYRTECKEN.sub(' ', '\n'.join(rader)) + '\n'
+    text = text.encode('utf-8', 'replace').decode('utf-8')
     print(text, end='')
     if not väg:
         return
@@ -455,7 +459,10 @@ def skriv_kvitto(vag, kvittot):
             # Felen bär värden ur svaret, så de går igenom tryggt() innan de hamnar i loggen.
             raise Stopp('kvittot innehåller %s och skrevs inte; felet som skulle skrivas var: %s'
                         % (namn, tryggt((kvittot.get('kontroller') or {}).get('fel'))))
-    Path(vag).write_text(text, encoding='utf-8')
+    # Byte, inte write_text: ett svar kan bära ett ensamt surrogat (giltig JSON), och då kastar
+    # kodningen UnicodeEncodeError mitt i skrivningen. Kvittot blev tomt, och felet kastades
+    # igen inifrån hanteraren. 'replace' gör i stället tecknet till ett frågetecken.
+    Path(vag).write_bytes(text.encode('utf-8', 'replace'))
 
 
 def publicera(slug, projekt, token, send=http, rot=ROT, fran_sha=None, spara_till=None,
@@ -582,6 +589,22 @@ def efter_publicering(slug, projekt, token, send, ingang, kalla, fore, verify_jw
                           avlast=[(namn, sha256(innehall)) for namn, innehall in ny],
                           svar_version=svar.get('version'), hur=hur)
     skriv_kvitto(kvitto, kvittot)
+    # Allt härefter är invarianten: kvittot beskriver driften, och inget får skriva över det.
+    # Utan den här inramningen fastnade varje undantag som inte är OSError i det breda except i
+    # publicera(), som då skrev ett nytt kvitto med utfall okant över det riktiga.
+    try:
+        return sammanfatta_publiceringen(fel, kalla, fore, efter, filer, verify_jwt, sparad, hur,
+                                         kvittot)
+    except KvittoSkrivet:
+        raise
+    except Exception as annat:
+        raise KvittoSkrivet(Stopp(
+            'kvittot är skrivet, men steget efter publiceringen föll: %s%s'
+            % (type(annat).__name__,
+               ('; felen i kvittot: ' + '; '.join(tryggt(f) for f in fel)) if fel else ''))) from None
+
+
+def sammanfatta_publiceringen(fel, kalla, fore, efter, filer, verify_jwt, sparad, hur, kvittot):
     rader = ['## Växeln publicerad' if not fel else '## Växeln: STOPP efter publicering', '',
              '| Bevis | Värde |', '|---|---|',
              '| Källa | %s |' % tryggt(kalla),

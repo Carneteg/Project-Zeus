@@ -18,12 +18,18 @@ på ett dygn 28/11 (#1147, #1148, #1156 och Cursors rematch-rader i den här kat
 | Fil | Ändring |
 |---|---|
 | `sites-admin/build.mjs` | `@reservationer()` blir `null` som standard. Nya flaggan `--reservationer` bäddar in raderna; `--check` bygger alltid utan dem och är därför oberoende av reservationsfilen. `--check --reservationer` avslutas med 2. |
-| `sites-admin/vercel.json` | `buildCommand: node build.mjs --reservationer`, `outputDirectory: "."`. `ignoreCommand` bygger nu också om när bara `../docs/zeus/RESERVATIONER.json` ändrats, eftersom filen ligger utanför `sites-admin/`. |
+| `sites-admin/vercel.json` | `buildCommand: node build.mjs --reservationer --ut dist`, `outputDirectory: "dist"`. `ignoreCommand` bygger nu också om när bara `../docs/zeus/RESERVATIONER.json` ändrats, eftersom filen ligger utanför `sites-admin/`. |
 | `sites-admin/v3/index.html` | Byggd om: raden är `const OF_RESERV=null;`. |
 | `tests/test_reservationer_vid_deploy.py` | Nytt. Håller tre saker: den incheckade sidan bär inget uppdrags-id, `--check` är oberoende av reservationsfilen, och deploybygget är både komplett och sanerat. |
 
 Sidan behövde ingen ändring: `62-omradesflikar.js` läser redan `Array.isArray(OF_RESERV?.uppdrag) ? … : []`,
 så Roadmap-fliken visar tom lista när datan saknas (lokalt och i proven) och raderna i drift.
+
+Deployen skrivs i en egen katalog (`--ut dist`, ignorerad i git). Med `outputDirectory: "."` hade Vercel
+kopierat hela mappen, och då hade `vercel.json` och `README.md` börjat publiceras — den nollkonfigurerade
+statiska deployen hoppade över dem. `dist` har exakt den filyta som serverades före K8: 216 filer mot 218 i
+`sites-admin/`, och skillnaden är just de två. Saneringen går nu också ned i listor och objekt, eftersom
+`kedjesteg` är det enda fält som `scripts/reservationer.py` inte typkräver som sträng.
 
 Saneringen är oförändrad och prövas nu även i deploybygget: skyddade sökvägar ur importfilerna blir `[fil]`
 och nyckelformer blir `[env]`.
@@ -32,11 +38,15 @@ och nyckelformer blir `[env]`.
 
 - `node sites-admin/build.mjs --check` grön efter att en ny uppdragsrad lagts till i reservationsfilen –
   det är hela poängen med K8.
-- Klientproven i `kontrakt.yml` (56 filer) gröna, `node --test sites-admin/test-kontrollkvitto.cjs` 10/10.
-- `tests.test_reservationer_vid_deploy` 7/7, `tests.test_vercel_ignore` 10/10,
-  `tests.test_vaxel_publicera` 61/61, `tests.test_reservationer` 65 OK, `cloud` 1060 OK.
-- Förhandsvisningen i Vercel (`claude/*` har förhandsvisning kvar för Kommandobryggan) ska servera sidan
-  **med** uppdragsraderna. Det är kontrollen av deploysteget och den redovisas på PR:en.
+- Klientproven i `kontrakt.yml` (62 kommandon) gröna, `node --test sites-admin/test-kontrollkvitto.cjs` 10/10.
+- `tests.test_reservationer_vid_deploy` 14/14, `tests.test_vercel_ignore` 10/10,
+  `tests.test_vaxel_publicera` 63/63, `tests.test_reservationer` 65 OK, `cloud` 1060 OK.
+- Förhandsvisningen i Vercel (`claude/*` har förhandsvisning kvar för Kommandobryggan): byggloggen för
+  `dpl_6qLeHuorKvsnuM6m82bhxDfMU6jL` visar att `ignoreCommand` byggde om och att `v3/index.html` blev
+  1 654 575 tecken mot 1 548 057 incheckat, hela bygget 317 ms. Den hämtade sidan gav 200 med 161
+  uppdragsrader och noll nyckelformer. Deployen av `--ut dist` redovisas på PR:en på nästa head.
+- `tests.test_vaxel_publicera` täcker nu också de två vägarna efter en lyckad 201 som kunde skriva över
+  kvittot: ett undantag som inte är OSError, och ett ensamt surrogat i svaret.
 
 ## Två noteringar ur fjärde granskningsrundan av #1162, tagna här
 

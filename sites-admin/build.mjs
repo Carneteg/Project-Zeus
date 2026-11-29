@@ -31,7 +31,7 @@
 //
 // v3 delar kod med den nuvarande sidan utan kopior: raden // @shared("js/00-start.js")
 // i v3/src/js ersätts med filen ur src/js, så klient, nycklar och scheman finns på ett ställe.
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -107,7 +107,14 @@ const RESERVATIONER_NYCKELFORMER = [
   "sb_secret_",
   "infrastruktur_env",
 ];
+// Saneringen går ned i listor och objekt. Ett fält som inte är en sträng (kedjesteg är det enda
+// som scripts/reservationer.py inte typkräver) bar annars förbjuden text orört in i deploybygget,
+// och sedan K8 finns ingen incheckad sida som skulle ha fällt det i CI.
 function scrubReservationerText(v, forb) {
+  if (Array.isArray(v)) return v.map((x) => scrubReservationerText(x, forb));
+  if (v && typeof v === "object") {
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scrubReservationerText(x, forb)]));
+  }
   if (typeof v !== "string") return v;
   let s = v;
   for (const t of forb) if (t && s.includes(t)) s = s.split(t).join("[fil]");
@@ -131,6 +138,26 @@ export function reservationerPublic() {
 // så sidan behöver ingen egen gren: 62-omradesflikar.js läser OF_RESERV?.uppdrag.
 export const RESERVATIONER_TOM = "null";
 
+// Deployens utkatalog. Vercel serverade förut sites-admin/ utan byggsteg, och hoppade då över sina
+// egna konfigurationsfiler: vercel.json och README.md gav 404. Med ett buildCommand och
+// outputDirectory "." hade hela katalogen kopierats, och de två filerna hade börjat publiceras.
+// Bygget skriver därför deployen i en egen katalog med exakt den filyta som serverades före K8.
+export const UTE_UR_DEPLOY = ["vercel.json", "README.md", "node_modules", ".vercel"];
+
+export function skrivDeploy(ut, sidor) {
+  if (!/^[\w-]+$/.test(ut)) throw new Error(`ogiltig utkatalog: ${ut}`);
+  const mal = join(DIR, ut);
+  rmSync(mal, { recursive: true, force: true });
+  mkdirSync(mal, { recursive: true });
+  // En post i taget: cpSync vägrar kopiera en katalog till sin egen underkatalog.
+  for (const post of readdirSync(DIR)) {
+    if (post === ut || UTE_UR_DEPLOY.includes(post)) continue;
+    cpSync(join(DIR, post), join(mal, post), { recursive: true });
+  }
+  for (const [namn, html] of sidor) writeFileSync(join(mal, namn), html);
+  return mal;
+}
+
 export function build(src = SRC, { reservationer = false } = {}) {
   const files = readdirSync(join(src, "js")).filter((f) => f.endsWith(".js")).sort();
   const js = files
@@ -151,11 +178,18 @@ export function build(src = SRC, { reservationer = false } = {}) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const check = process.argv.includes("--check");
   const reservationer = process.argv.includes("--reservationer");
+  const i = process.argv.indexOf("--ut");
+  const ut = i === -1 ? null : process.argv[i + 1];
   if (check && reservationer) {
     console.error("--check och --reservationer går inte ihop: den incheckade sidan byggs utan uppdragsrader");
     process.exit(2);
   }
+  if (i !== -1 && (check || !ut)) {
+    console.error("--ut <katalog> skriver deployen och går inte ihop med --check");
+    process.exit(2);
+  }
   let fel = false;
+  const sidor = [];
   for (const t of TARGETS) {
     const html = build(t.src, { reservationer });
     if (check) {
@@ -163,10 +197,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         console.error(`sites-admin/${t.name} är inte byggd från sin src/ och contracts/. Kör: node sites-admin/build.mjs`);
         fel = true;
       } else console.log(`${t.name} är aktuell`);
+    } else if (ut) {
+      sidor.push([t.name, html]);
     } else {
       writeFileSync(t.out, html);
       console.log(`${t.name} byggd (${html.length} tecken)`);
     }
+  }
+  if (ut) {
+    skrivDeploy(ut, sidor);
+    for (const [namn, html] of sidor) console.log(`${ut}/${namn} byggd (${html.length} tecken)`);
   }
   if (fel) process.exit(1);
 }

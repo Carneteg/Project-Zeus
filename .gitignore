@@ -24,3 +24,6 @@ worker.lock
 .pandaos/
 .claude/rules/
 
+
+# Deployens utkatalog (K8): node sites-admin/build.mjs --reservationer --ut dist
+sites-admin/dist/

@@ -35,8 +35,9 @@ class IncheckadSida(unittest.TestCase):
         uppdrag = fil["uppdrag"]
         self.assertGreater(len(uppdrag), 20, "reservationsfilen ska ha uppdrag att hålla utanför sidan")
         for u in uppdrag:
-            self.assertNotIn(u["id"], html, "uppdragets id får inte ligga i den incheckade sidan")
-        self.assertNotIn('"uppdrag":[{', html)
+            self.assertTrue(u["id"] not in html,
+                            "uppdragets id ligger i den incheckade sidan: " + u["id"])
+        self.assertTrue('"uppdrag":[{' not in html, "uppdragsdata i den incheckade sidan")
 
     def test_bygget_utan_flagga_ar_det_incheckade(self):
         r = kor(ROOT, "--check")
@@ -100,12 +101,130 @@ class Deploybygget(unittest.TestCase):
         kor(self.rot)
 
 
+class Deploybygget_med_riktig_data(unittest.TestCase):
+    """Granskningens M2: efter K8 läser test-v3-installningar.cjs, test-v3-paritet-a.cjs och
+    test-v3-projektimport.cjs en sida där OF_RESERV är null, alltså noll uppdragsrader. Det
+    staketet ska stå kvar någonstans, och det enda bygget som når drift är deploybygget med
+    repots riktiga reservationsfil. Provet bygger det och gör samma uttömmande påståenden."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.temp = tempfile.TemporaryDirectory()
+        cls.ut = Path(cls.temp.name) / "dist"
+        r = subprocess.run(BYGG + ["--reservationer", "--ut", cls.ut.name],
+                           cwd=ROOT, capture_output=True, text=True, timeout=300)
+        if r.returncode != 0:  # pragma: no cover
+            raise AssertionError(r.stdout + r.stderr)
+        cls.dist = ROOT / "sites-admin" / cls.ut.name
+        cls.html = (cls.dist / "v3/index.html").read_text(encoding="utf-8")
+        cls.html2 = (cls.dist / "index.html").read_text(encoding="utf-8")
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.dist, ignore_errors=True)
+        cls.temp.cleanup()
+
+    def forbjudna(self):
+        """Samma mängd som sites-admin/test-v3-projektimport.cjs räknar fram: varje sträng ur
+        mingle och aurefold (mandat, las_forst, bkb_kategorier) minus undantagen."""
+        undantag = {"README.md", "docs/"}
+        kat = json.loads((ROOT / "contracts/rpc/zeus_projekt_importera.args.schema.json")
+                         .read_text(encoding="utf-8"))
+        for x in (kat.get("properties", {}).get("p", {}).get("properties", {})
+                  .get("bkb_kategorier", {}).get("items", {}).get("enum", [])):
+            undantag.add(x)
+        filer = [json.loads((ROOT / "docs/projekt/import" / (namn + ".import.json"))
+                            .read_text(encoding="utf-8")) for namn in ("mingle", "aurefold")]
+        # Skydden ur BÅDA filerna först: en sträng kan vara läs-först i den ena och skyddad
+        # sökväg i den andra (CLAUDE.md), och då finns den i sidan som skydd. Samma mängd som
+        # SKYDD i sites-admin/test-v3-projektimport.cjs.
+        for f in filer:
+            undantag.update(f.get("skyddade_sokvagar", []))
+        forb = []
+        for f in filer:
+            for t in [f.get("mandat"), *f.get("las_forst", []), *f.get("bkb_kategorier", [])]:
+                if t and t not in undantag:
+                    forb.append(t)
+        return sorted(set(forb))
+
+    def test_uppdragsraderna_finns_i_deploybygget(self):
+        fil = json.loads((ROOT / RESERVATIONER).read_text(encoding="utf-8"))
+        self.assertIn('"uppdrag":[{', self.html)
+        self.assertIn(fil["uppdrag"][0]["id"], self.html)
+
+    def test_inga_nyckelformer_i_deploybygget(self):
+        # Samma mängd som RESERVATIONER_NYCKELFORMER i build.mjs och som
+        # test-v3-installningar.cjs och test-v3-paritet-a.cjs kräver av v3-sidan. Bara v3 prövas:
+        # den gamla sidan (index.html) bär "service_role" i kontraktens egen prosa sedan tidigare,
+        # och den har ingen @reservationer() — dess bygge är byte-identiskt med main.
+        for form in ("SUPABASE_SERVICE_ROLE_KEY", "SERVICE_ROLE", "service_role",
+                     "sb_secret_", "infrastruktur_env"):
+            self.assertTrue(form not in self.html, "nyckelformen %s finns i v3-sidan" % form)
+
+    def test_inga_skyddade_strangar_i_deploybygget(self):
+        forb = self.forbjudna()
+        self.assertGreater(len(forb), 5, "undantagen ska inte äta upp hela listan")
+        for t in forb:
+            self.assertTrue(t not in self.html, "skyddad sträng i deploybygget: " + t)
+
+    def test_deployens_filyta_ar_den_som_serverades_fore_k8(self):
+        """Granskningens M1: med outputDirectory "." hade vercel.json och README.md börjat
+        publiceras — den nollkonfigurerade statiska deployen hoppade över dem (404)."""
+        self.assertFalse((self.dist / "vercel.json").exists())
+        self.assertFalse((self.dist / "README.md").exists())
+        for kvar in ("KEYS_CONTRACT.md", "version.json", "src/layout.html", "v3/index.html",
+                     "index.html", "dashboard-contracts.js"):
+            self.assertTrue((self.dist / kvar).exists(), kvar)
+        i_repot = {p.relative_to(ROOT / "sites-admin").as_posix()
+                   for p in (ROOT / "sites-admin").rglob("*")
+                   if p.is_file() and p.parts[:1] != (self.ut.name,)
+                   and self.ut.name not in p.relative_to(ROOT / "sites-admin").parts}
+        i_dist = {p.relative_to(self.dist).as_posix() for p in self.dist.rglob("*") if p.is_file()}
+        self.assertEqual(i_repot - i_dist, {"vercel.json", "README.md"})
+        self.assertEqual(i_dist - i_repot, set())
+
+
+class Saneringen(unittest.TestCase):
+    """Granskningens L1: scrubReservationerText sanerade bara strängar. kedjesteg är det enda
+    fält som scripts/reservationer.py inte typkräver, och före K8 hade den incheckade sidan
+    fällt en förbjuden sträng där i CI."""
+
+    def test_falt_som_inte_ar_strang_saneras_ocksa(self):
+        with tempfile.TemporaryDirectory() as katalog:
+            rot = Path(katalog) / "repo"
+            for d in ("sites-admin", "contracts", "docs/projekt/import"):
+                shutil.copytree(ROOT / d, rot / d)
+            (rot / "docs/zeus").mkdir(parents=True)
+            fil = json.loads((ROOT / RESERVATIONER).read_text(encoding="utf-8"))
+            fil["uppdrag"] = [{"id": "prov-l1", "vad": "ok",
+                               "kedjesteg": ["docs/IMPLEMENTATION_STATUS.md",
+                                             {"x": "SUPABASE_SERVICE_ROLE_KEY"}]}]
+            (rot / RESERVATIONER).write_text(json.dumps(fil, ensure_ascii=False), encoding="utf-8")
+            r = kor(rot, "--reservationer")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            html = (rot / SIDA).read_text(encoding="utf-8")
+            self.assertIn("prov-l1", html)
+            self.assertTrue("docs/IMPLEMENTATION_STATUS.md" not in html, "sökvägen sanerades inte")
+            self.assertTrue("SUPABASE_SERVICE_ROLE_KEY" not in html, "nyckelformen sanerades inte")
+            self.assertIn("[fil]", html)
+            self.assertIn("[env]", html)
+
+
 class Deploykonfigurationen(unittest.TestCase):
     def test_vercel_bygger_sidan_med_uppdragsraderna(self):
         conf = json.loads((ROOT / "sites-admin/vercel.json").read_text(encoding="utf-8"))
-        self.assertEqual(conf["buildCommand"], "node build.mjs --reservationer")
-        self.assertEqual(conf["outputDirectory"], ".")
+        self.assertEqual(conf["buildCommand"], "node build.mjs --reservationer --ut dist")
+        self.assertEqual(conf["outputDirectory"], "dist")
         self.assertIn(RESERVATIONER, conf["ignoreCommand"])
+
+    def test_utkatalogen_ar_ignorerad_i_git(self):
+        self.assertIn("sites-admin/dist/", (ROOT / ".gitignore").read_text(encoding="utf-8"))
+
+    def test_ut_och_check_gar_inte_ihop(self):
+        r = kor(ROOT, "--check", "--ut", "dist")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        r = kor(ROOT, "--reservationer", "--ut")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
 
 
 if __name__ == "__main__":
