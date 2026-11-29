@@ -28,7 +28,7 @@ Granskning, CI, C-listan och drift följer `AGENTS.md`, `AUTONOMI.md` och `DRIFT
 
 | Id | Uppgift | Beror på | Tobias |
 |---|---|---|---|
-| C1 | 373 granskarprov (ersätter den strukna 368): i drift 28/11, kvar Växeln och provet för OpenAI | – | drift-ja (gett) |
+| C1 | 373 granskarprov (ersätter den strukna 368): i drift 28/11; Växeln v39 publicerad och granskarprovet godkänt (#1162) | – | drift-ja (gett) |
 | C2 | Två låga fynd från #1138 | – | – |
 | C3 | Leveranskvitto med tio värden per order | – | drift-ja |
 | C4 | Elpriskollens order läggs om från main | C1 | drift-ja vid engångsåtgärd |
@@ -74,7 +74,7 @@ Granskning, CI, C-listan och drift följer `AGENTS.md`, `AUTONOMI.md` och `DRIFT
 | K6 | Rollpaneler per projekt i Kommandobryggan | C11 | – |
 | K7 | Kortet Pengar och sökningen bland inställningarna (#1149) – klar, #1156 | – | – |
 | K8 | Reservationerna byggs vid deploy i stället för att checkas in (#1152) | – | – |
-| K9 | Knappen Beställ funktion (#1153) – Tobias 28/11: vänta till efter steg 5 | – | merge-ja gett |
+| K9 | Knappen Beställ funktion (#1153) – väntan till efter steg 5 hävd av Tobias 29/11 "K9 nu"; Claude bygger den | – | merge-ja gett |
 
 ## Andra produkter
 
