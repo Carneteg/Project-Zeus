@@ -130,7 +130,7 @@ class Flodet(unittest.TestCase):
         return 'tok-' + str(len(self.tokens))
 
     def kor(self, svar, gh, granskning=None, db=None, *, familjer=None, granskarens_modell='anthropic/x',
-            run_id=123, rad=False, **kw):
+            run_id=123, rad=False, bevis=None, **kw):
         db = db or FakeDb()
         granskare = FakeVaxel(granskning or [[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',
                                                'input': {'godkand': True, 'motivering': 'Ordern är uppfylld och CI är grön.',
@@ -142,7 +142,7 @@ class Flodet(unittest.TestCase):
                            vaxel_factory=lambda klass, pv: fabrik[klass], workroot=self.work / 'r',
                            run_id=run_id, request=gh, sandbox=lambda root, cmd, **k: (0, 'ok'),
                            run=self.run_git, sleep=lambda s: None, granskarfamiljer=familjer,
-                           **({'granskning_rad': True} if rad else {}))
+                           **({'granskning_rad': True} if rad else {}), **({'bevis': bevis} if bevis else {}))
         return res, db, granskare
 
     # Ägarbeslutet 2026-11-28: på projektvägen räcker grön CI; granskningen från en annan familj är ett råd.
@@ -266,6 +266,80 @@ class Flodet(unittest.TestCase):
         kommentar = self.kommentarer(gh)[0]
         self.assertNotIn(hemlig, kommentar)
         self.assertIn('[dolt]', kommentar)
+
+    # C2 (#1138): granskarens text är fri modelltext och döljs innan den når databasen, inte bara PR:en.
+    def test_granskarens_hemlighet_doljs_i_databasens_motivering(self):
+        hemlig = 'sk-ant-' + 'a' * 40
+        utslag = [{'nr': 1, 'uppfyllt': False, 'motivering': f'Raden innehåller {hemlig}.'}]
+        for rad in (True, False):
+            with self.subTest(rad=rad):
+                gh = FakeGitHub()
+                self.work = self.work.parent / f'hemlig-{rad}'
+                self.work.mkdir()
+                with mock.patch.object(pp, 'granska', return_value=(False, f'Nyckeln {hemlig} står i koden.', utslag)):
+                    res, db, _ = self.kor(self.BYGG, gh, rad=rad, run_id=200 + rad)
+                args = next(a for n, a in db.rpcs if n == 'zeus_byggorder_granskad')
+                self.assertNotIn(hemlig, args['p_motivering'])
+                self.assertIn('[dolt]', args['p_motivering'])
+                self.assertNotIn(hemlig, json.dumps(db.rpcs, ensure_ascii=False))
+                self.assertNotIn(hemlig, json.dumps(res, ensure_ascii=False, default=str))
+                if rad:
+                    self.assertIn('[dolt]', res['granskningsrad']['fynd'][0]['motivering'])
+
+    def test_granskarens_hemlighet_doljs_nar_granskaren_godkanner(self):
+        gh = FakeGitHub()
+        hemlig = 'ghp_' + 'b' * 36
+        with mock.patch.object(pp, 'granska', return_value=(True, f'Godkänt, men {hemlig} syns i loggen.', [])):
+            res, db, _ = self.kor(self.BYGG, gh)
+        args = next(a for n, a in db.rpcs if n == 'zeus_byggorder_granskad')
+        self.assertIs(args['p_godkand'], True)
+        self.assertNotIn(hemlig, args['p_motivering'])
+        self.assertNotIn(hemlig, res['text'])
+
+    # C2 (#1138): GitHubs avbrott får inte sväljas av bevisen eller av uppslaget av granskarfamiljer.
+    def test_avbruten_under_bevisen_propagerar(self):
+        for nr, fel in enumerate((pp.Avbruten(), KeyboardInterrupt()), 210):
+            with self.subTest(fel=type(fel).__name__):
+                gh = FakeGitHub()
+                self.work = self.work.parent / f'bevis-{type(fel).__name__}'
+                self.work.mkdir()
+
+                def bevis(*a, fel=fel):
+                    raise fel
+                with self.assertRaises(type(fel)):
+                    self.kor(self.BYGG, gh, rad=True, bevis=bevis, run_id=nr)
+                self.assertEqual(self.merges(gh), [])
+
+    def test_vanligt_fel_i_bevisen_stoppar_inte_granskningen(self):
+        gh = FakeGitHub()
+
+        def bevis(*a):
+            raise RuntimeError('ingen webbläsare')
+        res, db, _ = self.kor(self.BYGG, gh, bevis=bevis)
+        self.assertIs(res['ok'], True)
+        self.assertEqual(len(self.merges(gh)), 1)
+
+    def test_avbruten_under_granskarfamiljer_propagerar(self):
+        for nr, fel in enumerate((pp.Avbruten(), SystemExit(1)), 220):
+            with self.subTest(fel=type(fel).__name__):
+                gh = FakeGitHub()
+                self.work = self.work.parent / f'familjer-{type(fel).__name__}'
+                self.work.mkdir()
+
+                def familjer(fel=fel):
+                    raise fel
+                with self.assertRaises(type(fel)):
+                    self.kor(self.BYGG, gh, granskare=None, familjer=familjer, rad=True, run_id=nr)
+                self.assertEqual(self.merges(gh), [])
+
+    def test_databasfel_i_granskarfamiljer_blir_rad_ej_genomford(self):
+        gh = FakeGitHub()
+
+        def familjer():
+            raise ConnectionError('nätet')
+        res, db, _ = self.kor(self.BYGG, gh, granskare=None, familjer=familjer, rad=True)
+        self.assertEqual((res['ok'], res['granskning']), (True, 'rad_ej_genomford'))
+        self.assertIn('ConnectionError', res['granskningsrad']['motivering'])
 
     def test_bara_projektvagen_har_radet(self):
         class Db:

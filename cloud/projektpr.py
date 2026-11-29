@@ -841,6 +841,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             if bevis is not None:
                 bevisrader, bevistext = bevis(order, kontext.get('webbadress'), gh.forhandsvisning(head), db.ladda_upp_bevis)
                 db.rpc('zeus_bevis_logga', {'p_task': order['task_id'], 'p_bevis': bevisrader})
+        except Avbruten:
+            raise  # GitHub avbröt jobbet; kor_korning avslutar körningen som avbruten
         except Exception as e:  # noqa: BLE001  bevisen får inte stoppa granskningen; det syns i loggen
             print(f'Skärmdumparna kunde inte tas eller loggas ({type(e).__name__})', file=sys.stderr)
         vald = order.get('granskare')
@@ -858,6 +860,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                     byggfamiljer |= google
                 try:
                     tillgangliga = granskarfamiljer()
+                except Avbruten:
+                    raise  # GitHub avbröt jobbet; kor_korning avslutar körningen som avbruten
                 except Exception as exc:  # Databas- och transportfel från klientens uppslag.
                     fel = f'Granskarfamiljerna kunde inte hämtas ({type(exc).__name__}).'
                 else:
@@ -873,6 +877,13 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 if vald is not None and not rad:
                     raise
                 fel = 'Växeln kunde inte genomföra reservgranskningen i en annan familj.'
+            else:
+                # Granskarens text är fri modelltext och går till databasen (p_motivering, försöksloggen, rådet) och
+                # PR:en: skyddsreglernas mönster döljs här, som i kommentaren, så att en hemlighet aldrig sparas.
+                mot = skydd.dolj(mot)
+                utslag = None if utslag is None else [
+                    {**u, 'motivering': skydd.dolj(u['motivering'])} if isinstance(u.get('motivering'), str) else u
+                    for u in utslag]
             kostnad = round(kostnad + granskare.total_sek, 4)
             if familjer and not fel:
                 modeller = granskare.modeller

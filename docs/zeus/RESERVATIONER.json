@@ -2322,6 +2322,24 @@
       "lage": "Utkast-PR #1167. Fristående granskning av cb2b2236: GODKÄNN EFTER RÄTTNING; rättningen (Chromes user-agent mot besöks robotfilter, besöket bara under webbläsarprovet, ordern som lämnar godkänd, 328:s prov utan minutberoende) står i nästa head. Inte i drift.",
       "gren": "claude/leveranskvitto-376",
       "pr": 1167
+    },
+    {
+      "id": "claude-c2-projektpr-fynd-20261129",
+      "vad": "BYGGPLAN C2: de två låga fynden från granskningen av #1138 i cloud/projektpr.py. (1) Avbruten (GitHubs SIGTERM) sväljs inte längre av except Exception kring bevisen och uppslaget av granskarfamiljer; vanliga fel fångas som förut. (2) Granskarens motivering och kriteriernas motiveringar döljs med skyddsreglernas mönster (Skydd.dolj, samma som PR-kommentaren) innan de når p_motivering, försöksloggen och rådet. Ingen migration.",
+      "kedjesteg": "C2 (låga fynd från #1138)",
+      "byggare": "claude",
+      "granskare": "fristående granskare (ordnas av samordnaren)",
+      "reserv": "codex",
+      "status": "pågår",
+      "skrivomrade": "cloud/projektpr.py, cloud/test_projektpr.py, docs/zeus/RESERVATIONER.json (egen rad), docs/zeus/overlamning/claude-c2-20261129.md",
+      "klart": "Mergad PR med prov som fäller båda fynden (Avbruten under bevisen och granskarfamiljer propagerar; en nyckel i granskarens text står aldrig i databasens motivering).",
+      "beroenden": [
+        "C3 (#1167) ändrar samma fil; grenen står på claude/leveranskvitto-376 och tar in main när C3 är mergad"
+      ],
+      "kraver_tobias": "Ja för merge: cloud/ har CODEOWNERS (Tobias). Ingen migration och inget drift-ja.",
+      "lage": "Byggd lokalt på grenen claude/c2-projektpr-fynd från C3:s head a7cd6cdf. Inte pushad och ingen PR.",
+      "gren": "claude/c2-projektpr-fynd",
+      "pr": null
     }
   ]
 }
