@@ -69,6 +69,14 @@ class Stopp(Exception):
     pass
 
 
+class KvittoSkrivet(Exception):
+    """Ett fel vars kvitto redan är skrivet, så att ingen skriver över det med ett magrare."""
+
+    def __init__(self, fel):
+        super().__init__(str(fel))
+        self.fel = fel
+
+
 class UtanOmdirigering(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
@@ -105,9 +113,12 @@ def las_funktion(send, token, projekt, slug):
     if kod != 200:
         raise Stopp('kunde inte läsa funktionen ' + slug + ': HTTP ' + str(kod))
     try:
-        return json.loads(rad)
+        svar = json.loads(rad)
     except Exception:
         raise Stopp('svaret för ' + slug + ' är inte JSON') from None
+    if not isinstance(svar, dict):
+        raise Stopp('svaret för %s är inte ett objekt: %s' % (slug, type(svar).__name__))
+    return svar
 
 
 def las_fran_arbetstrad(rot):
@@ -418,7 +429,8 @@ def skriv_kvitto(vag, kvittot):
     for namn in ('SUPABASE_ACCESS_TOKEN', 'GITHUB_TOKEN'):
         varde = os.environ.get(namn, '')
         if len(varde) > 7 and varde in text:
-            raise Stopp('kvittot innehåller ' + namn + '; skriver inte')
+            raise Stopp('kvittot innehåller %s och skrevs inte; felet som skulle skrivas var: '
+                        '%s' % (namn, (kvittot.get('kontroller') or {}).get('fel')))
     Path(vag).write_text(text, encoding='utf-8')
 
 
@@ -491,11 +503,16 @@ def publicera(slug, projekt, token, send=http, rot=ROT, fran_sha=None, spara_til
     try:
         return efter_publicering(slug, projekt, token, send, ingang, kalla, fore, verify_jwt,
                                  sparad, summor, filer, rad, kvitto, nu)
-    except Stopp as fel:
+    except KvittoSkrivet as inslaget:
+        # Nytt fynd 2: steg 7 har redan skrivit ett rikare kvitto. Skriv inte över det.
+        raise inslaget.fel from None
+    except Exception as fel:
+        # except Exception, inte except Stopp: ett oväntat undantag (t.ex. ett 201-svar som är
+        # giltig JSON men inte ett objekt) får inte lämna driften ändrad utan kvitto.
         skriv_kvitto(kvitto, grundkvitto(
             slug, projekt, kalla, fore, verify_jwt, sparad, summor,
-            efter=las_funktion_tyst(send, token, projekt, slug), fel=[str(fel)],
-            utfall='okant', nu=nu))
+            efter=las_funktion_tyst(send, token, projekt, slug),
+            fel=['%s: %s' % (type(fel).__name__, fel)], utfall='okant', nu=nu))
         raise
 
 
@@ -506,8 +523,11 @@ def efter_publicering(slug, projekt, token, send, ingang, kalla, fore, verify_jw
         svar = json.loads(rad)
     except Exception:
         raise Stopp('publiceringen gav HTTP 201 men inte JSON') from None
+    if not isinstance(svar, dict):
+        raise Stopp('publiceringen gav HTTP 201 men svaret är inte ett objekt: %s'
+                    % type(svar).__name__)
 
-    # 5. Läs av igen.
+    # 5. Läs av igen. las_funktion kräver själv att svaret är ett objekt.
     efter = las_funktion(send, token, projekt, slug)
     fel = []
     if not (isinstance(efter.get('version'), int) and isinstance(fore.get('version'), int)
@@ -554,7 +574,7 @@ def efter_publicering(slug, projekt, token, send, ingang, kalla, fore, verify_jw
                   'Växeln-filer har sha256-summorna under `foregaende` i kvittot.']
     sammanfatta(rader)
     if fel:
-        raise Stopp('; '.join(fel))
+        raise KvittoSkrivet(Stopp('; '.join(fel)))
     return kvittot
 
 

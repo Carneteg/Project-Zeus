@@ -357,6 +357,87 @@ class Publiceringen(unittest.TestCase):
         with self.assertRaisesRegex(V.Stopp, 'filen skiljer sig i drift'):
             self.kor(send)
 
+    def test_json_som_inte_ar_objekt_ger_kvitto_inte_traceback(self):
+        # Granskarens nya fynd 1: except Stopp fångade inte AttributeError, så ett 201-svar
+        # som är giltig JSON men inte ett objekt lämnade driften ändrad utan kvitto.
+        import tempfile
+        for kropp, var in ((b'"ok"', 'publiceringen'), (b'[1,2]', 'publiceringen'),
+                           (None, 'avläsningen')):
+            with self.subTest(kropp=kropp, var=var), tempfile.TemporaryDirectory() as katalog:
+                fil = Path(katalog) / 'kvitto.json'
+                send = Avsandare(self.fore, self.efter, kropp=self.byte)
+                riktig = send.__call__
+
+                def avsandare(url, metod, token, data=None, content_type=None,
+                              accept='application/json', _k=kropp, _v=var, _s=send, _r=riktig):
+                    if metod == 'POST':
+                        _s.publicerat = True
+                        return 201, {}, _k if _k is not None else json.dumps(_s.efter).encode()
+                    if _v == 'avläsningen' and _s.publicerat and not url.endswith('/body'):
+                        return 200, {}, b'[1,2]'
+                    return _r(url, metod, token, data, content_type, accept)
+
+                with self.assertRaisesRegex(V.Stopp, 'är inte ett objekt'):
+                    V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=avsandare, rot=ROT,
+                                las=self.las, kvitto=str(fil))
+                self.assertTrue(fil.exists())
+                self.assertEqual(json.loads(fil.read_text(encoding='utf-8'))['utfall'], 'okant')
+
+    def test_ovantat_undantag_efter_publiceringen_ger_kvitto(self):
+        # Samma fynd, men med ett undantag som inte är Stopp alls.
+        import tempfile
+        with tempfile.TemporaryDirectory() as katalog:
+            fil = Path(katalog) / 'kvitto.json'
+            send = Avsandare(self.fore, self.efter, kropp=self.byte)
+            riktig = send.__call__
+
+            def avsandare(url, metod, token, data=None, content_type=None,
+                          accept='application/json'):
+                if send.publicerat and url.endswith('/body'):
+                    raise RuntimeError('något oväntat')
+                return riktig(url, metod, token, data, content_type, accept)
+
+            with self.assertRaises(RuntimeError):
+                V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=avsandare, rot=ROT,
+                            las=self.las, kvitto=str(fil))
+            kvitto = json.loads(fil.read_text(encoding='utf-8'))
+            self.assertEqual(kvitto['utfall'], 'okant')
+            self.assertIn('RuntimeError', ' '.join(kvitto['kontroller']['fel']))
+
+    def test_steg_sju_kvitto_skrivs_inte_over(self):
+        # Granskarens nya fynd 2: det rikare kvittot från steg 7 fick inte ersättas av ett
+        # magrare okant-kvitto när publiceringen lyckades men en kontroll föll.
+        import tempfile
+        with tempfile.TemporaryDirectory() as katalog:
+            fil = Path(katalog) / 'kvitto.json'
+            annat = dict(self.byte, **{INGANG: b'nagot annat\n'})
+            send = Avsandare(self.fore, self.efter, kropp=self.byte, kropp_efter=annat)
+            with self.assertRaisesRegex(V.Stopp, 'filen skiljer sig i drift'):
+                self.kor(send, kvitto=str(fil))
+            kvitto = json.loads(fil.read_text(encoding='utf-8'))
+            self.assertEqual(kvitto['utfall'], 'stopp')
+            self.assertEqual(kvitto['ny']['version'], 39)
+            self.assertEqual(kvitto['avlasningen_jamfordes']
+                             if 'avlasningen_jamfordes' in kvitto
+                             else kvitto['kontroller']['avlasningen_jamfordes'],
+                             'per fil, parade på filnamn')
+            self.assertEqual(len(kvitto['avlast_i_drift']), 2)
+
+    def test_kvittovakten_doljer_inte_ursprungsfelet(self):
+        # Granskarens nya fynd 3.
+        import os
+        import tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as katalog:
+            fil = Path(katalog) / 'kvitto.json'
+            annat = dict(self.byte, **{INGANG: b'nagot annat\n'})
+            send = Avsandare(self.fore, dict(self.efter, ezbr_sha256='sbp_mycket_hemlig'),
+                             kropp=self.byte, kropp_efter=annat)
+            with mock.patch.dict(os.environ, {'SUPABASE_ACCESS_TOKEN': 'sbp_mycket_hemlig'}):
+                with self.assertRaisesRegex(V.Stopp, 'skiljer sig i drift'):
+                    self.kor(send, kvitto=str(fil))
+            self.assertFalse(fil.exists())
+
     def test_svag_jamforelse_ar_inte_byte_for_byte(self):
         # Granskarens fynd 4: booleanen fick inte läsa true när parningen föll tillbaka.
         filer = {INGANG: 'import "../_shared/index.ts";\n',
