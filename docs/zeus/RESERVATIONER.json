@@ -2251,6 +2251,20 @@
       "lage": "Kod c2b86b5c plus andra rättningsrundan efter fristående granskning; PR #1161 öppen",
       "gren": "claude/order-zeus-klarar-uppdrag",
       "pr": 1161
+    },
+    {
+      "id": "k8-reservationer-ur-byggd-sida-20261129",
+      "vad": "K8: uppdragsraderna ur den incheckade sites-admin/v3/index.html. build.mjs bygger OF_RESERV=null, och deployen (sites-admin/vercel.json buildCommand) kör build.mjs --reservationer, så att varje PR krockar en gång i källan i stället för två gånger. Tar också de två noteringarna ur fjärde granskningsrundan av #1162 i scripts/vaxel_publicera.py.",
+      "kedjesteg": "K8",
+      "byggare": "claude",
+      "granskare": "fristående underagent",
+      "reserv": "cursor",
+      "status": "oppen",
+      "skrivomrade": "sites-admin/build.mjs, sites-admin/vercel.json, sites-admin/v3/index.html, .gitignore, scripts/vaxel_publicera.py, docs/cloud/VERCEL-FORHANDSVISNING.md, tests/test_reservationer_vid_deploy.py (ny), tests/test_vercel_ignore.py, tests/test_vaxel_publicera.py, cloud/test_vercel_forhandsvisning.py",
+      "klart": "Den incheckade sidan har const OF_RESERV=null och inget uppdrags-id; --check är oberoende av reservationsfilen; förhandsvisningen i Vercel serverar sidan med uppdragsraderna.",
+      "lage": "Tobias 2026-11-29: \"K8, du kan ta den då Cursor är limiterad till nästa vecka.\" Engångsundantag i sites-admin/ (Cursors område), reserv kvar hos Cursor. Undantaget omfattar också en rad i cloud/test_vercel_forhandsvisning.py (Codex område), som låser ignoreCommand-strängen och därför måste följa vercel.json. PR #1163.",
+      "gren": "claude/k8-reservationer-vid-deploy",
+      "pr": 1163
     }
   ]
 }
