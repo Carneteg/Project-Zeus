@@ -1,0 +1,41 @@
+/* Company map (K6): organisationsschema över Zeus roller per projekt. Bara tokens ur 00-tokens.css, så att ljust och
+   mörkt tema följer resten av v3. Inte byggda roller är streckade och dämpade, så att de skiljer sig tydligt. */
+.rk-schema{display:grid;gap:18px;min-width:0}
+.rk-topp{display:flex;justify-content:center;position:relative;padding-bottom:18px}
+.rk-topp::after{content:"";position:absolute;left:50%;bottom:0;width:2px;height:18px;background:var(--kant)}
+.rk-agare{display:grid;justify-items:center;gap:2px;min-width:180px;padding:12px 22px;border:1px solid var(--du-kant);
+ border-radius:var(--radie);background:var(--du-bg);color:var(--du)}
+.rk-agare strong{font:700 18px var(--display)}
+.rk-agare span{font-size:12px;color:var(--text)}
+.rk-banner{margin:0;padding:10px 14px;border:1px solid var(--kant);border-radius:var(--radie-s);background:var(--yta-2);color:var(--text)}
+.rk-banner-fel{border-color:var(--fel);background:var(--fel-bg);color:var(--fel)}
+.rk-projekt{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));border-top:2px solid var(--kant);padding-top:16px}
+.rk-gren{display:grid;gap:10px;align-content:start;min-width:0;padding:12px;border:1px solid var(--kant);border-radius:var(--radie);background:var(--yta)}
+.rk-gren>h3{margin:0;font:700 16px var(--display)}
+.rk-gren>h3 a{color:var(--projekt);text-decoration:none}
+.rk-gren>h3 a:hover{text-decoration:underline}
+.rk-ledare,.rk-delade,.rk-ej-byggda{display:grid;gap:8px;position:relative}
+.rk-delade,.rk-ej-byggda{padding-left:14px;border-left:2px solid var(--kant)}
+.rk-ej-byggda{margin-top:4px;padding-top:8px;border-top:1px dashed var(--kant)}
+.rk-grupp{margin:0;font:700 10px var(--font);letter-spacing:1.5px;text-transform:uppercase;color:var(--dampad)}
+.rk-ruta{display:grid;gap:6px;min-width:0;padding:10px 12px;border:1px solid var(--kant);border-radius:var(--radie-s);background:var(--yta-2)}
+.rk-ruta header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 8px}
+.rk-ruta h4{margin:0;font:700 14px var(--font)}
+.rk-projektnamn{font-size:12px;color:var(--dampad)}
+.rk-inte-byggd{border-style:dashed;background:transparent}
+.rk-inte-byggd h4{color:var(--dampad)}
+.rk-inte-chip{margin-left:auto;background:var(--yta-2);color:var(--dampad);border:1px dashed var(--kant)}
+.rk-falt{display:grid;gap:4px;margin:0}
+.rk-falt div{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px}
+.rk-falt dt{font-size:12px;font-weight:600;color:var(--dampad)}
+.rk-falt dd{margin:0;font-size:13px;overflow-wrap:anywhere}
+.rk-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0;font-size:12px;color:var(--dampad)}
+.rk-meta time{font-family:var(--mono)}
+.rk-belagg{overflow-wrap:anywhere;min-width:0}
+a.rk-belagg{color:var(--lank)}
+.rk-uppgift,.rk-lage,.rk-kalla{margin:0;font-size:12px}
+.rk-radfel{color:var(--varning)}
+@media(max-width:760px){
+ .rk-projekt{grid-template-columns:minmax(0,1fr)}
+ .rk-falt div{grid-template-columns:minmax(0,1fr);gap:0}
+}
