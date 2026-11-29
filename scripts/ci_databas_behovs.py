@@ -266,11 +266,12 @@ def pr_head_for_main(get, repo: str, sha: str) -> str | None:
         return None
     if not isinstance(svar, list):
         return None
+    # Varje led typkontrolleras: ett udda svar (base eller head som inte är ett objekt) ger None, inget undantag.
     traffar = [p for p in svar if isinstance(p, dict) and p.get("merge_commit_sha") == sha and p.get("merged_at")
-               and (p.get("base") or {}).get("ref") == "main"]
-    if len(traffar) != 1:
+               and isinstance(p.get("base"), dict) and p["base"].get("ref") == "main"]
+    if len(traffar) != 1 or not isinstance(traffar[0].get("head"), dict):
         return None
-    head = (traffar[0].get("head") or {}).get("sha")
+    head = traffar[0]["head"].get("sha")
     return head if isinstance(head, str) and SHA.fullmatch(head) else None
 
 

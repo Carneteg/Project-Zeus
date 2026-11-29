@@ -742,7 +742,10 @@ class Bevis(unittest.TestCase):
         gh = FalskGitHub()
         self.assertEqual(cdb.pr_head_for_main(gh, REPO_NAMN, MERGE_SHA), HEAD_SHA)
         for f in (lambda p: p.update(merge_commit_sha="d" * 40), lambda p: p.update(merged_at=None),
-                  lambda p: p["base"].update(ref="annan"), lambda p: p["head"].update(sha="kort")):
+                  lambda p: p["base"].update(ref="annan"), lambda p: p["head"].update(sha="kort"),
+                  # Granskningen av a308c9f2: udda API-svar ger inget bevis, inget undantag.
+                  lambda p: p.update(base="main"), lambda p: p.update(base=None), lambda p: p.update(base=["main"]),
+                  lambda p: p.update(head=HEAD_SHA), lambda p: p.update(head=None), lambda p: p.update(head=[HEAD_SHA])):
             gh = FalskGitHub()
             f(gh.pulls[MERGE_SHA][0])
             self.assertIsNone(cdb.pr_head_for_main(gh, REPO_NAMN, MERGE_SHA))
