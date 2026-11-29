@@ -1430,7 +1430,8 @@ class KontraktNatten(unittest.TestCase):
         # Snabbspåret (2026-11-24, 2026-11-26 punkt 1) och delningen (2026-11-26): databaskedjans delar (matrisjobbet
         # databasdel) styrs av jobbet databasvag, som kan säga nej på en pull request och vid push till main. Natten kör
         # alltid hela kedjan (scripts/ci_databas_behovs.beslut). Det obligatoriska jobbet databas körs alltid (always()).
-        self.assertEqual(jobbvillkor, {"databasdel": "needs.databasvag.outputs.databas != 'false'", "databas": "always()"})
+        # Z0: bara utfallet true kör delarna; på natten är det alltid true (cdb.vag nedan).
+        self.assertEqual(jobbvillkor, {"databasdel": "needs.databasvag.outputs.databas == 'true'", "databas": "always()"})
         for v_ in jobbvillkor.values():
             self.assertNotIn("event", v_)
         bas = [v for v in villkor if v == ("databasdel", "matrix.del == 'bas'")]
@@ -1444,6 +1445,10 @@ class KontraktNatten(unittest.TestCase):
         self.assertTrue(cdb.beslut("push", ["supabase/migrations/351_x.sql"])[0])
         self.assertTrue(cdb.beslut("push", None)[0])
         self.assertFalse(cdb.beslut("push", ["docs/zeus/AGARBESLUT.md"])[0])
+        # Natten frågar aldrig efter etikett eller bevis: hela kedjan, också med ett bevis för samma träd.
+        for etiketter in ([], ["klar-for-merge"]):
+            for har_bevis in (False, True):
+                self.assertEqual(cdb.vag("schedule", True, etiketter, har_bevis), "true")
 
     def test_db_kontrollen_samlar_hela_kedjan(self):
         """Delningen 2026-11-26 (kedjan nådde 120 minuter): kontrollen med det obligatoriska namnet är ett samlande jobb.

@@ -1,0 +1,18 @@
+{
+  "id": "claude-c3-leveranskvitto-380-20261129",
+  "vad": "Uppföljning av C3 (376): två låga fynd i granskningen av #1167. Besöksfönstrets övre gräns från prov_start_at i stället för från det senaste webbläsarprovet, och ett självtest där klar kommer två gånger så att mutationerna W2-W4 fälls. Migration 380; 376 ändras inte.",
+  "kedjesteg": "C3 (leverans: bevispaket per order)",
+  "byggare": "claude",
+  "granskare": "fristående granskare (ordnas av samordnaren)",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/380_leveranskvitto_provfonster.sql, supabase/rollback/380_leveranskvitto_provfonster.sql, supabase/migrations/STATUS.json (egen post), tests/db/leveranskvitto_380.sh, tests/db/selftest.sh, scripts/isolerat_prov.py (SELFTEST_UPPSKJUTNA), tests/test_migration_380.py, docs/zeus/CI.md, docs/zeus/RESERVATIONER.json (egna rader), docs/zeus/overlamning/claude-c3-leveranskvitto-380-20261129.md",
+  "klart": "Migration i drift efter 376; ett nytt prov flyttar inte besöksfönstret och ett besök från ett tidigare prov räknas inte efter ett nytt klar. Fristående GODKÄNN på exakt head, grön CI, Tobias drift-ja med sha256.",
+  "beroenden": [
+    "claude-c3-leveranskvitto-376-20261129"
+  ],
+  "kraver_tobias": "Ja: merge (supabase/migrations står på C-listan) och drift-ja med sha256",
+  "lage": "Grenad från claude/leveranskvitto-376; main (med 376, #1167) inmergad. Pushad till claude/leveranskvitto-380, ingen PR. 376 är inte i drift än (DRIFT_JA #1173). Inte i drift.",
+  "gren": "claude/leveranskvitto-380",
+  "pr": null
+}

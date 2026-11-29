@@ -1,0 +1,8 @@
+{
+  "nummer": 380,
+  "agare": "claude",
+  "gren": "claude/leveranskvitto-380",
+  "pr": null,
+  "syfte": "Uppföljning av 376 (BYGGPLAN C3, två låga fynd i granskningen av #1167): zeus_projekt_leveranskvitto_bedom ersätts så att besöksfönstrets övre gräns mäts från prov_start_at (aldrig senare än fem minuter efter Vercels klar; ett nytt prov flyttar inte fönstret), och zeus_selftest_leveranskvitto_380 provar att klar kommer två gånger och att ett besök från det första provet inte räknas (W2-W4 fälls). 376 ändras inte. Kräver 376 i drift och Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json och tests/db/selftest.sh.",
+  "status": "reserverad"
+}

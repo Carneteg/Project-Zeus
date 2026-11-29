@@ -611,6 +611,17 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
 done
 if [ -n "$uppskjutna" ]; then echo "migrationen som ska köras efter saknas:$uppskjutna" >&2; exit 1; fi
 
+# Prova återställning och återinstallation utan att ta bort 374 från basen
+# som används av de historiska självtesterna och de parallella proven.
+m374="$REPO/supabase/migrations/374_mandat_utan_delat_repo.sql"
+if [ -f "$m374" ]; then
+  $Q -d "$DB" -c 'begin' -f "$REPO/supabase/rollback/374_mandat_utan_delat_repo.sql" -f "$m374" -c "do \$prov\$ begin
+    if (select count(*) = 4 and bool_and(ok is true) from public.zeus_selftest_mandat_utan_delat_repo_374()) is not true
+    then raise exception '374: självtestet gav inte 4/4'; end if;
+  end \$prov\$" -c 'rollback'
+  echo '374: återställning, återinstallation och självtest 4/4 OK'
+fi
+
 # 268: driftens tak är 5000 (ägarbeslut); replayen av 255 lämnar 10000 i testdatabasen,
 # så värdet pinnas direkt efter replayen före alla självtester.
 $Q -d "$DB" -c "update public.zeus_installningar set varde='5000'::jsonb where nyckel='budget.manadstak_totalt_sek'"
@@ -980,8 +991,9 @@ if ! ZEUS_TEST_DB="$DB" sh "$DIR/reservation_las_264.sh"; then fail=1; fi
 $Q -d "$DB" -f "$DIR/kontrollkvitto_267.sql"
 # 274: riskbaserade kvalitetsbevis, ägarspärr, fynd, versionsbindning och återspelning.
 $Q -d "$DB" -f "$DIR/riskbaserad_kvalitet_274.sql"
-# 275: intern verifiering behåller FK, claim, kravbindning och immutable utfall.
-$Q -d "$DB" -f "$DIR/intern_verifiering_275.sql"
+# Prova 275:s beteende med senare ändringar installerade. Återinstallation
+# av 275:s originaldefinitioner provas vid 275 i nummerloopen.
+$Q -v enbart_beteende_275=1 -d "$DB" -f "$DIR/intern_verifiering_275.sql"
 # 268 skriver bara en testdefinition; inget budgetvärde ändras av migrationsfilen. Körs sist så
 # takvärdet inte påverkar senare prov.
 $Q -d "$DB" -c "update public.zeus_installningar set varde='5000'::jsonb where nyckel='budget.manadstak_totalt_sek'"
