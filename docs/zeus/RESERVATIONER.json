@@ -2289,6 +2289,20 @@
       "gren": "codex/x5-mandat-374",
       "pr": 1157,
       "arende": 1140
+    },
+    {
+      "id": "claude-k2-projektmall-20261129",
+      "vad": "K2: projektmall/PROJEKT.md (arbetsunderlaget i Elpriskollens fem rubriker, med platshållare) och projektmall/.vercelignore (tillåtelselista: index.html, zeus-besok.js, zeus-vantelista.js, zeus-kontakt.js), så att ett nytt projekt får båda från start och styrfilerna aldrig serveras publikt. Prov i mallen (tests/vercelignore.test.js) och i tests/test_projektmall.py. Ingen migration, ingen ändring i cloud/.",
+      "kedjesteg": "K2",
+      "byggare": "claude",
+      "granskare": "fristående underagent (Anthropic)",
+      "reserv": "cursor",
+      "status": "oppen",
+      "skrivomrade": "projektmall/PROJEKT.md (ny), projektmall/.vercelignore (ny), projektmall/README.md, projektmall/tests/vercelignore.js (ny), projektmall/tests/vercelignore.test.js (ny), tests/test_projektmall.py, docs/zeus/RESERVATIONER.json (egen rad)",
+      "klart": "Mergad; template_files ger PROJEKT.md och .vercelignore; mallens npm test är grön i en provisionerad tom katalog och fäller saknad .vercelignore, en laddad fil som saknas i listan och publicerade styrfiler.",
+      "lage": "Claude tar K2 som reserv i projektmallen (Cursors område). PR #1166 (utkast); rättad efter fristående granskning och Gemini. Nästa steg i cloud/ (Codex område), egna PR:er: Zeus läser PROJEKT.md vid repoläsningen, och planeringen tar med .vercelignore i Får ändras när ordern rör rotfiler, medan tests/vercelignore.js aldrig får ändras av en order; MALL_MAX bör höjas. Provet fäller bara läckor och literala referenser som inte släpps ut; det oavgjorda varnar (samordnarens beslut efter granskningen av 55438829).",
+      "gren": "claude/k2-projektmall",
+      "pr": 1166
     }
   ]
 }

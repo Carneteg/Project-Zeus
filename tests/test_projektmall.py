@@ -47,6 +47,17 @@ class ProjektmallProvision(unittest.TestCase):
         pkg = json.loads(files['package.json'])
         self.assertTrue(pkg.get('scripts', {}).get('test'))
 
+    def test_provisionen_kopierar_projekt_md_och_vercelignore(self):
+        """K2: ett nytt projekt får PROJEKT.md och tillåtelselistan från start (punktfilen filtreras inte bort)."""
+        files = dict(template_files('elpriskollen'))
+        self.assertIn('.vercelignore', files)
+        self.assertIn('PROJEKT.md', files)
+        self.assertTrue(files['PROJEKT.md'].startswith('# elpriskollen – arbetsunderlag\n'))
+        regler = [r.strip() for r in files['.vercelignore'].splitlines() if r.strip() and not r.startswith('#')]
+        self.assertEqual(regler[0], '/*')
+        for styrfil in ('AGENTS.md', 'ORDER.md', 'ZEUS-PROJECT.json', 'PROJEKT.md', 'README.md', 'package.json'):
+            self.assertNotIn('!/' + styrfil, regler)
+
     @unittest.skipUnless(shutil.which('npm') and shutil.which('node'), 'npm/node krävs')
     def test_provisionerad_elpriskollen_npm_test_gron(self):
         """Acceptans: mallen som ett fristående repo får grön npm test (Elpriskollen-prov)."""
@@ -57,6 +68,8 @@ class ProjektmallProvision(unittest.TestCase):
                 path = root / rel
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text, encoding='utf-8')
+            # Som seed_template: projektmarkören ligger bredvid mallen (och får aldrig publiceras).
+            (root / 'ZEUS-PROJECT.json').write_text('{"schema": 1}\n', encoding='utf-8')
             # Mallens proven får inte kräva Project-Zeus (körbara import/cwd).
             forbjudet = re.compile(
                 r"(?:^|[^\w/])from\s+cloud\.|require\(['\"]cloud\.|cwd:\s*repo\b",
