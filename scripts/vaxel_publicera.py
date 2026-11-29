@@ -15,8 +15,12 @@ inte gissat:
   och filnamnet är sökvägen relativt arbetskatalogen (supabase/functions/...)
 - apps/cli/src/shared/functions/deploy.ts:1205 verify_jwt tas från den driftsatta funktionen
   när konfigurationen inte säger något; det här skriptet gör likadant och ändrar den aldrig
-- apps/cli/src/shared/functions/download.ts:754 GET .../functions/{slug}/body med
+- apps/cli/src/shared/functions/download.ts:755 GET .../functions/{slug}/body med
   Accept: multipart/form-data ger källfilerna tillbaka
+- apps/cli/src/shared/functions/download.ts:483 getPartPath: varje dels sökväg står i rubriken
+  supabase-path, annars i filename. CLI:s egen fixtur (download.integration.test.ts:177) har
+  filename="source/index.ts", alltså INTE uppladdningens sökväg. Därför görs den hårda
+  kontrollen på innehållet (sha256 per del) och inte på namnen
 
 Ordningen i --publicera:
   1. läs den driftsatta funktionen (version, ezbr_sha256, verify_jwt, entrypoint_path)
@@ -24,7 +28,9 @@ Ordningen i --publicera:
   3. räkna ut filuppsättningen ur importgrafen från main och visa sha256 per fil
   4. publicera
   5. läs av igen: versionen ska ha ökat, status ACTIVE, verify_jwt oförändrad
-  6. läs tillbaka källan och jämför byte för byte med det som skickades
+  6. läs tillbaka källan och jämför byte för byte med det som skickades: samma antal delar
+     och samma mängd sha256-summor. Namnen som kommer tillbaka skrivs i kvittot men styr
+     ingen kontroll, eftersom servern inte lovar uppladdningens sökvägar
   7. skriv kvittot
 
 Återställning: --publicera --fran-sha <commit>, där commiten är en förfader till den
@@ -38,6 +44,7 @@ import datetime as dt
 import hashlib
 import json
 import os
+import posixpath
 import re
 import secrets
 import subprocess
@@ -118,7 +125,11 @@ def las_fran_sha(sha, rot=ROT):
         raise Stopp('commiten ' + sha[:12] + ' är inte en förfader till den utcheckade main')
 
     def las(rel):
-        kort = subprocess.run(git + ['show', sha + ':' + rel], capture_output=True)
+        # git show på en katalog ger returkod 0 och en trädlistning, så typen prövas först.
+        typ = subprocess.run(git + ['cat-file', '-t', sha + ':' + rel], capture_output=True)
+        if typ.returncode != 0 or typ.stdout.strip() != b'blob':
+            return None
+        kort = subprocess.run(git + ['cat-file', '-p', sha + ':' + rel], capture_output=True)
         return kort.stdout if kort.returncode == 0 else None
     return las
 
@@ -143,7 +154,11 @@ def importgraf(las, ingang):
             raise Stopp('filen finns inte: ' + rel)
         sedda[rel] = rad
         bas = Path('/' + rel).parent
-        for spec in IMPORT.findall(rad.decode('utf-8')):
+        try:
+            text = rad.decode('utf-8')
+        except UnicodeDecodeError:
+            raise Stopp('filen är inte giltig UTF-8: ' + rel) from None
+        for spec in IMPORT.findall(text):
             if not spec.startswith('./') and not spec.startswith('../'):
                 continue
             # Sökvägen normaliseras mot repots rot (prefixet /), så en import med ../ som
@@ -176,7 +191,11 @@ def multipart(metadata, filer):
 
 
 def dela_multipart(rubriker, kropp):
-    """Delar upp ett multipart-svar i {filnamn: byte}. Höjer Stopp om formen är en annan."""
+    """Delar upp ett multipart-svar i [(namn, byte)]. Höjer Stopp om formen är en annan.
+
+    Namnet tas ur rubriken supabase-path om den finns, annars ur filename, precis som
+    getPartPath i CLI (download.ts:483). Delen metadata (inget av dem) hoppas över.
+    """
     ct = ''
     for namn, varde in rubriker.items():
         if namn.lower() == 'content-type':
@@ -185,15 +204,17 @@ def dela_multipart(rubriker, kropp):
     if 'multipart/' not in ct.lower() or not trad:
         raise Stopp('svaret är inte multipart (Content-Type: ' + (ct or 'saknas') + ')')
     grans = ('--' + trad.group(1)).encode()
-    ut = {}
+    ut = []
     for del_ in kropp.split(grans):
         if b'\r\n\r\n' not in del_:
             continue
         huvud, innehall = del_.split(b'\r\n\r\n', 1)
-        namn = re.search(rb'filename="([^"]*)"', huvud)
-        if not namn:
+        sokvag = re.search(rb'(?im)^supabase-path:[ \t]*([^\r\n]+)', huvud)
+        namn = sokvag or re.search(rb'filename="([^"]*)"', huvud)
+        if not namn or not namn.group(1).strip():
             continue
-        ut[namn.group(1).decode()] = innehall[:-2] if innehall.endswith(b'\r\n') else innehall
+        rad = innehall[:-2] if innehall.endswith(b'\r\n') else innehall
+        ut.append((namn.group(1).strip().decode('utf-8', 'replace'), rad))
     if not ut:
         raise Stopp('multipart-svaret innehåller inga filer')
     return ut
@@ -208,8 +229,9 @@ def las_tillbaka(send, token, projekt, slug):
 
 
 def spara(katalog, filer):
-    for namn, innehall in filer.items():
-        if namn.startswith('/') or '..' in Path(namn).parts:
+    for namn, innehall in filer:
+        if (Path(namn).is_absolute() or '..' in Path(namn).parts or '\\' in namn
+                or not namn or namn.startswith('/')):
             raise Stopp('otillåten sökväg i svaret: ' + namn)
         mal = katalog / namn
         mal.parent.mkdir(parents=True, exist_ok=True)
@@ -225,17 +247,74 @@ def sammanfatta(rader):
             fil.write(text + '\n')
 
 
-def forbered(slug, rot=ROT, las=None):
+def kraver_importkarta(las, slug):
+    """Stöds inte: metadata skickar tom importkarta och inga statiska filer (som CLI gör för en
+    funktion utan deno.json). En funktion med deno.json skulle publiceras utan sin importkarta."""
+    for rel in (FUNKTIONSROT + '/' + slug + '/deno.json',
+                FUNKTIONSROT + '/' + slug + '/deno.jsonc',
+                FUNKTIONSROT + '/deno.json'):
+        if las(rel) is not None:
+            raise Stopp('funktionen har en importkarta (' + rel + '); det stöder skriptet inte')
+
+
+def forbered(slug, rot=ROT, las=None, fran_sha=None):
     ingang = FUNKTIONSROT + '/' + slug + '/index.ts'
-    filer = importgraf(las or las_fran_arbetstrad(rot), ingang)
+    las = las or (las_fran_sha(fran_sha, rot) if fran_sha else las_fran_arbetstrad(rot))
+    kraver_importkarta(las, slug)
+    filer = importgraf(las, ingang)
     rader = ['## Växeln: vad som skulle publiceras', '',
              '| Fil | Byte | sha256 |', '|---|---|---|']
     for rel, rad in filer:
         rader.append('| `%s` | %d | `%s` |' % (rel, len(rad), sha256(rad)))
     rader += ['', 'Ingång: `%s`. Antal filer: **%d**. Ingen importkarta, inga statiska filer.'
-              % (ingang, len(filer))]
+              % (ingang, len(filer)),
+              'Källa: %s.' % ('commit ' + fran_sha if fran_sha else 'arbetsträdet (main)')]
     sammanfatta(rader)
     return filer
+
+
+def grundkvitto(slug, projekt, kalla, fore, verify_jwt, sparad, summor, efter=None, fel=(),
+                utfall='okant', nu=None, avlast=None, svar_version=None):
+    efter = efter or {}
+    return {
+        'verified_at': (nu or dt.datetime.now(dt.timezone.utc)).strftime('%Y-%m-%dT%H:%M:%SZ'),
+        'funktion': slug,
+        'projekt': projekt,
+        'kalla': kalla,
+        'run_id': os.environ.get('GITHUB_RUN_ID', ''),
+        'foregaende': {'version': fore.get('version'), 'ezbr_sha256': fore.get('ezbr_sha256'),
+                       'verify_jwt': verify_jwt,
+                       'filer': [{'namn_i_drift': namn, 'sha256': sha256(innehall)}
+                                 for namn, innehall in sparad]},
+        'ny': {'version': efter.get('version'), 'ezbr_sha256': efter.get('ezbr_sha256'),
+               'status': efter.get('status'), 'verify_jwt': efter.get('verify_jwt'),
+               'entrypoint_path': efter.get('entrypoint_path')},
+        'filer': summor,
+        'avlast_i_drift': [{'namn_i_drift': namn, 'sha256': summa}
+                           for namn, summa in (avlast or [])],
+        'svar_version': svar_version,
+        'kontroller': {
+            'foregaende_kalla_sparad': len(sparad),
+            'version_upp': not any('versionen gick inte upp' in f for f in fel),
+            'avlasning_byte_for_byte': avlast is not None and not any(
+                'avläsningen stämmer inte' in f for f in fel),
+            'fel': list(fel),
+        },
+        'utfall': utfall,
+    }
+
+
+def skriv_kvitto(vag, kvittot):
+    if not vag:
+        return
+    text = json.dumps(kvittot, ensure_ascii=False, indent=2) + '\n'
+    # Kvittot skrivs i samma process som har nyckeln, så formen prövas innan den skrivs:
+    # ingen hemlighet ur miljön får finnas i texten.
+    for namn in ('SUPABASE_ACCESS_TOKEN', 'GITHUB_TOKEN'):
+        varde = os.environ.get(namn, '')
+        if len(varde) > 7 and varde in text:
+            raise Stopp('kvittot innehåller ' + namn + '; skriver inte')
+    Path(vag).write_text(text, encoding='utf-8')
 
 
 def publicera(slug, projekt, token, send=http, rot=ROT, fran_sha=None, spara_till=None,
@@ -249,6 +328,9 @@ def publicera(slug, projekt, token, send=http, rot=ROT, fran_sha=None, spara_til
     verify_jwt = fore.get('verify_jwt')
     if type(verify_jwt) is not bool:
         raise Stopp('verify_jwt går inte att läsa i drift; publicerar inte')
+    if not isinstance(fore.get('version'), int):
+        raise Stopp('versionen går inte att läsa i drift (%r); publicerar inte'
+                    % (fore.get('version'),))
 
     # 2. Spara föregående version. Lyckas den inte är det ett stopp: utan sparad källa finns
     # ingen återställningsväg, och ingenting har ändrats ännu.
@@ -258,22 +340,41 @@ def publicera(slug, projekt, token, send=http, rot=ROT, fran_sha=None, spara_til
 
     # 3. Filuppsättningen.
     if fran_sha:
-        filer = importgraf(las or las_fran_sha(fran_sha, rot), ingang)
+        kallas_las = las or las_fran_sha(fran_sha, rot)
         kalla = 'återställning till commit ' + fran_sha
     else:
-        filer = importgraf(las or las_fran_arbetstrad(rot), ingang)
+        kallas_las = las or las_fran_arbetstrad(rot)
         kalla = 'main ' + os.environ.get('GITHUB_SHA', 'okänd')
+    kraver_importkarta(kallas_las, slug)
+    filer = importgraf(kallas_las, ingang)
     if not any(namn == ingang for namn, _ in filer):
         raise Stopp('ingången ' + ingang + ' finns inte i filuppsättningen')
     summor = {namn: sha256(innehall) for namn, innehall in filer}
 
+    # import_map_path skickas alltid, som CLI gör (deploy.ts:1204-1214), så att en tidigare
+    # lagrad importkarta inte kan leva vidare för att fältet saknas.
     metadata = {'name': slug, 'verify_jwt': verify_jwt, 'entrypoint_path': ingang,
-                'static_patterns': []}
+                'import_map_path': '', 'static_patterns': []}
     kropp, content_type = multipart(metadata, filer)
 
-    # 4. Publicera.
-    kod, _, rad = send(API + projekt + '/functions/deploy?slug=' + slug, 'POST', token,
-                       data=kropp, content_type=content_type)
+    # 4. Publicera. Ett tappat svar betyder inte att ingenting hände: då läses funktionen om,
+    # och kvittot skrivs med utfallet okant så att läget aldrig är oskrivet.
+    try:
+        kod, _, rad = send(API + projekt + '/functions/deploy?slug=' + slug, 'POST', token,
+                           data=kropp, content_type=content_type)
+    except Stopp as fel:
+        try:
+            efter = las_funktion(send, token, projekt, slug)
+        except Stopp:
+            efter = {}
+        andrad = efter.get('version') != fore['version']
+        skriv_kvitto(kvitto, grundkvitto(
+            slug, projekt, kalla, fore, verify_jwt, sparad, summor,
+            efter=efter, fel=[str(fel)], utfall='okant', nu=nu))
+        raise Stopp('publiceringen svarade inte (%s); funktionen står nu på version %r '
+                    '(före: %r) – %s' % (fel, efter.get('version'), fore['version'],
+                                         'LÄGET ÄR ÄNDRAT, läs kvittot' if andrad
+                                         else 'oförändrad')) from None
     if kod != 201:
         raise Stopp('publiceringen gav HTTP ' + str(kod) + ' (ingen ny version)')
     try:
@@ -284,57 +385,37 @@ def publicera(slug, projekt, token, send=http, rot=ROT, fran_sha=None, spara_til
     # 5. Läs av igen.
     efter = las_funktion(send, token, projekt, slug)
     fel = []
-    if not (isinstance(efter.get('version'), int) and efter['version'] > fore['version']):
+    if not (isinstance(efter.get('version'), int) and isinstance(fore.get('version'), int)
+            and efter['version'] > fore['version']):
         fel.append('versionen gick inte upp: %r → %r' % (fore.get('version'), efter.get('version')))
     if efter.get('status') != 'ACTIVE':
         fel.append('status är ' + str(efter.get('status')))
     if efter.get('verify_jwt') != verify_jwt:
         fel.append('verify_jwt ändrades: %r → %r' % (verify_jwt, efter.get('verify_jwt')))
-    if not str(efter.get('entrypoint_path', '')).endswith(ingang):
-        fel.append('entrypoint_path är ' + str(efter.get('entrypoint_path')))
+    # Servern lagrar entrypointen i sin egen form (CLI hanterar både en prefixad sökväg och
+    # file:///src/index.ts, download.ts:545-564), så bara filnamnet jämförs.
+    lagrad_ingang = str(efter.get('entrypoint_path') or '')
+    if posixpath.basename(lagrad_ingang) != posixpath.basename(ingang):
+        fel.append('entrypoint_path pekar inte på %s: %r'
+                   % (posixpath.basename(ingang), lagrad_ingang))
 
-    # 6. Läs tillbaka och jämför byte för byte.
+    # 6. Läs tillbaka och jämför byte för byte. Namnen som kommer tillbaka är serverns egna
+    # (supabase-path eller filename, och CLI:s fixtur visar source/index.ts), så kontrollen
+    # görs på innehållet: samma antal delar och samma mängd sha256-summor.
     ny = las_tillbaka(send, token, projekt, slug)
-    if set(ny) != set(summor):
-        fel.append('filuppsättningen i drift är en annan: bara i drift %s, bara i källan %s'
-                   % (sorted(set(ny) - set(summor)), sorted(set(summor) - set(ny))))
-    else:
-        for namn, innehall in filer:
-            if ny[namn] != innehall:
-                fel.append('filen skiljer sig i drift: ' + namn)
+    ny_summor = sorted(sha256(innehall) for _, innehall in ny)
+    if ny_summor != sorted(summor.values()):
+        saknas = sorted(set(summor.values()) - set(ny_summor))
+        extra = sorted(set(ny_summor) - set(summor.values()))
+        fel.append('avläsningen stämmer inte: %d delar i drift mot %d skickade; summor som '
+                   'saknas i drift %s, summor i drift som inte skickades %s'
+                   % (len(ny), len(filer), saknas, extra))
 
-    kvittot = {
-        'verified_at': (nu or dt.datetime.now(dt.timezone.utc)).strftime('%Y-%m-%dT%H:%M:%SZ'),
-        'funktion': slug,
-        'projekt': projekt,
-        'kalla': kalla,
-        'run_id': os.environ.get('GITHUB_RUN_ID', ''),
-        'foregaende': {'version': fore.get('version'), 'ezbr_sha256': fore.get('ezbr_sha256'),
-                       'verify_jwt': verify_jwt,
-                       'filer': {namn: sha256(innehall) for namn, innehall in sparad.items()}},
-        'ny': {'version': efter.get('version'), 'ezbr_sha256': efter.get('ezbr_sha256'),
-               'status': efter.get('status'), 'verify_jwt': efter.get('verify_jwt'),
-               'entrypoint_path': efter.get('entrypoint_path')},
-        'filer': summor,
-        'svar_version': svar.get('version'),
-        'kontroller': {
-            'foregaende_version_sparad': True,
-            'version_upp': 'versionen gick inte upp' not in ' '.join(fel),
-            'avlasning_byte_for_byte': not any('skiljer sig' in f or 'filuppsättningen' in f
-                                               for f in fel),
-            'fel': fel,
-        },
-        'utfall': 'klart' if not fel else 'stopp',
-    }
-    if kvitto:
-        text = json.dumps(kvittot, ensure_ascii=False, indent=2) + '\n'
-        # Kvittot skrivs i samma process som har nyckeln, så formen prövas innan den skrivs:
-        # ingen hemlighet ur miljön får finnas i texten.
-        for namn in ('SUPABASE_ACCESS_TOKEN', 'GITHUB_TOKEN'):
-            varde = os.environ.get(namn, '')
-            if len(varde) > 7 and varde in text:
-                raise Stopp('kvittot innehåller ' + namn + '; skriver inte')
-        Path(kvitto).write_text(text, encoding='utf-8')
+    kvittot = grundkvitto(slug, projekt, kalla, fore, verify_jwt, sparad, summor, efter=efter,
+                          fel=fel, utfall='klart' if not fel else 'stopp', nu=nu,
+                          avlast=[(namn, sha256(innehall)) for namn, innehall in ny],
+                          svar_version=svar.get('version'))
+    skriv_kvitto(kvitto, kvittot)
     rader = ['## Växeln publicerad' if not fel else '## Växeln: STOPP efter publicering', '',
              '| Bevis | Värde |', '|---|---|',
              '| Källa | %s |' % kalla,
@@ -377,7 +458,7 @@ def main(argv=None):
         return 2
     try:
         if arg.forbered:
-            forbered(arg.funktion)
+            forbered(arg.funktion, fran_sha=arg.fran_sha)
         elif arg.publicera:
             publicera(arg.funktion, os.environ.get('SUPABASE_PROJECT_REF', ''),
                       os.environ.get('SUPABASE_ACCESS_TOKEN', ''),

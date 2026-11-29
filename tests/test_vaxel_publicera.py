@@ -46,17 +46,46 @@ def kalla(filer):
 class Avsandare:
     """Avsändare i provet. Svarar på GET och POST och minns varje anrop."""
 
-    def __init__(self, fore, efter=None, kropp=None, kropp_efter=None, deploy_kod=201):
+    def __init__(self, fore, efter=None, kropp=None, kropp_efter=None, deploy_kod=201,
+                 post_fel=None, namnmall=None, supabase_path=False):
         self.fore, self.efter = fore, efter if efter is not None else fore
         self.kropp, self.kropp_efter = kropp, kropp_efter
         self.deploy_kod = deploy_kod
+        self.post_fel = post_fel
+        # namnmall: hur servern namnger delarna tillbaka. None = samma namn som skickades.
+        self.namnmall = namnmall
+        self.supabase_path = supabase_path
         self.anrop = []
         self.publicerat = False
+
+    def _kropp(self, filer):
+        delar = []
+        for namn, innehall in sorted(filer.items()):
+            ut = self.namnmall(namn) if self.namnmall else namn
+            delar.append((ut, innehall))
+        grans = 'provgrans'
+        rader = []
+        for namn, innehall in delar:
+            huvud = b'--provgrans\r\n'
+            if self.supabase_path:
+                huvud += ('supabase-path: %s\r\n' % namn).encode()
+                huvud += b'Content-Disposition: form-data; name="file"\r\n'
+            else:
+                huvud += ('Content-Disposition: form-data; name="file"; filename="%s"\r\n'
+                          % namn).encode()
+            rader.append(huvud + b'\r\n' + innehall + b'\r\n')
+        rader.append(b'--provgrans\r\nContent-Disposition: form-data; name="metadata"\r\n\r\n'
+                     b'{"x":1}\r\n')
+        rader.append(b'--provgrans--\r\n')
+        return b''.join(rader), 'multipart/form-data; boundary=' + grans
 
     def __call__(self, url, metod, token, data=None, content_type=None,
                  accept='application/json'):
         self.anrop.append((metod, url, content_type, accept, data))
         if metod == 'POST':
+            if self.post_fel:
+                self.publicerat = self.post_fel == 'tappat_svar_men_publicerat'
+                raise V.Stopp('anropet misslyckades: TimeoutError')
             self.publicerat = True
             if self.deploy_kod != 201:
                 return self.deploy_kod, {}, b'{"message":"nej"}'
@@ -66,7 +95,7 @@ class Avsandare:
                      else self.kropp)
             if filer is None:
                 return 500, {}, b''
-            kropp, ct = V.multipart({'x': 1}, sorted(filer.items()))
+            kropp, ct = self._kropp(filer)
             return 200, {'Content-Type': ct}, kropp
         return 200, {}, json.dumps(self.efter if self.publicerat else self.fore).encode()
 
@@ -109,6 +138,13 @@ class Importgrafen(unittest.TestCase):
         with self.assertRaisesRegex(V.Stopp, 'utanför supabase/functions: etc/passwd'):
             V.importgraf(kalla({INGANG: 'import "../../../../etc/passwd";\n'}), INGANG)
 
+    def test_fil_som_inte_ar_utf8_ger_stopp_inte_traceback(self):
+        # Geminis fynd 1 på 9fab420e6.
+        def las(rel):
+            return b'\xff\xfe import "./core.ts";'
+        with self.assertRaisesRegex(V.Stopp, 'inte giltig UTF-8'):
+            V.importgraf(las, INGANG)
+
     def test_fran_sha_kraver_hexsiffror_och_forfader(self):
         with self.assertRaisesRegex(V.Stopp, '40 hexsiffror'):
             V.las_fran_sha('main')
@@ -129,7 +165,23 @@ class Multiparten(unittest.TestCase):
                       .encode(), kropp)
         self.assertEqual(kropp.count(b'name="file"'), 2)
         delar = V.dela_multipart({'Content-Type': ct}, kropp)
-        self.assertEqual(delar, {INGANG: b'hej\n', 'supabase/functions/vaxel/core.ts': b'x'})
+        self.assertEqual(sorted(delar), [('supabase/functions/vaxel/core.ts', b'x'),
+                                         (INGANG, b'hej\n')])
+        # Delen metadata är inte en fil och kommer inte med.
+        self.assertEqual(len(delar), 2)
+
+    def test_supabase_path_har_foretrade_over_filename(self):
+        # Granskarens fynd 1: getPartPath i CLI (download.ts:483) läser supabase-path först.
+        kropp = (b'--g\r\nsupabase-path: supabase/functions/vaxel/core.ts\r\n'
+                 b'Content-Disposition: form-data; name="file"; filename="source/core.ts"\r\n'
+                 b'\r\nx\r\n'
+                 b'--g\r\nContent-Disposition: form-data; name="file"; filename="source/a.ts"'
+                 b'\r\n\r\ny\r\n'
+                 b'--g\r\nContent-Disposition: form-data; name="metadata"\r\n\r\n{}\r\n'
+                 b'--g--\r\n')
+        self.assertEqual(
+            sorted(V.dela_multipart({'Content-Type': 'multipart/form-data; boundary=g'}, kropp)),
+            [('source/a.ts', b'y'), ('supabase/functions/vaxel/core.ts', b'x')])
 
     def test_filnamn_med_citattecken_stoppar(self):
         with self.assertRaisesRegex(V.Stopp, 'otillåtet filnamn'):
@@ -140,6 +192,24 @@ class Multiparten(unittest.TestCase):
             V.dela_multipart({'Content-Type': 'application/json'}, b'{}')
         with self.assertRaisesRegex(V.Stopp, 'inga filer'):
             V.dela_multipart({'Content-Type': 'multipart/form-data; boundary=b'}, b'--b--\r\n')
+
+
+class Sparandet(unittest.TestCase):
+    # Geminis fynd 2 på 9fab420e6: sökvägarna kommer ur API-svaret och är data.
+    def test_otillatna_sokvagar_i_svaret_stoppar(self):
+        import tempfile
+        for namn in ('/etc/passwd', '../ut.ts', 'a/../../ut.ts', 'C:\\ut.ts', 'a\\b.ts', ''):
+            with self.subTest(namn=namn), tempfile.TemporaryDirectory() as katalog:
+                with self.assertRaisesRegex(V.Stopp, 'otillåten sökväg'):
+                    V.spara(Path(katalog), [(namn, b'x')])
+                self.assertEqual(list(Path(katalog).rglob('*')), [])
+
+    def test_vanliga_sokvagar_sparas(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as katalog:
+            V.spara(Path(katalog), [(INGANG, b'x'), ('source/index.ts', b'y')])
+            self.assertEqual((Path(katalog) / INGANG).read_bytes(), b'x')
+            self.assertEqual((Path(katalog) / 'source/index.ts').read_bytes(), b'y')
 
 
 class Publiceringen(unittest.TestCase):
@@ -171,11 +241,12 @@ class Publiceringen(unittest.TestCase):
         self.assertTrue(post[0][1].endswith('/functions/deploy?slug=vaxel'))
         self.assertTrue(post[0][2].startswith('multipart/form-data; boundary='))
         skickat = V.dela_multipart({'Content-Type': post[0][2]}, post[0][4])
-        self.assertEqual(skickat, self.byte)
+        self.assertEqual(dict(skickat), self.byte)
         metadata = json.loads(re.search(
             rb'name="metadata"\r\n\r\n(.*?)\r\n--', post[0][4], re.S).group(1).decode())
         self.assertEqual(metadata, {'name': 'vaxel', 'verify_jwt': False,
-                                    'entrypoint_path': INGANG, 'static_patterns': []})
+                                    'entrypoint_path': INGANG, 'import_map_path': '',
+                                    'static_patterns': []})
         # Avläsningen av den gamla källan sker före publiceringen.
         ordning = [(a[0], a[1].rsplit('/', 1)[-1]) for a in send.anrop]
         self.assertEqual(ordning[:3], [('GET', 'vaxel'), ('GET', 'body'), ('POST', 'deploy?slug=vaxel')])
@@ -212,19 +283,88 @@ class Publiceringen(unittest.TestCase):
         self.assertEqual(send.anrop, [])
 
     def test_version_som_inte_gar_upp_ar_stopp(self):
-        send = Avsandare(self.fore, dict(self.fore, version=38), kropp=self.byte)
-        with self.assertRaisesRegex(V.Stopp, 'versionen gick inte upp'):
-            self.kor(send)
+        # Geminis fynd 3 på 9fab420e6: en version som inte är heltal får inte ge TypeError.
+        for efter_version in (38, None, '39'):
+            with self.subTest(efter=efter_version):
+                send = Avsandare(self.fore, dict(self.fore, version=efter_version),
+                                 kropp=self.byte)
+                with self.assertRaisesRegex(V.Stopp, 'versionen gick inte upp'):
+                    self.kor(send)
+
+    def test_olasbar_version_fore_stoppar_innan_publicering(self):
+        # Granskarens fynd 8: den enda fältläsningen som inte var prövad före publiceringen.
+        for fore_version in ('38', None):
+            with self.subTest(fore=fore_version):
+                send = Avsandare(dict(self.fore, version=fore_version), kropp=self.byte)
+                with self.assertRaisesRegex(V.Stopp, 'versionen går inte att läsa i drift'):
+                    self.kor(send)
+                self.assertFalse(send.publicerat)
 
     def test_avlasning_som_skiljer_sig_ar_stopp(self):
         annat = dict(self.byte, **{INGANG: b'nagot annat\n'})
-        send = Avsandare(self.fore, self.efter, kropp=self.byte, kropp_efter=annat)
-        with self.assertRaisesRegex(V.Stopp, 'skiljer sig i drift'):
+        for kropp_efter, vad in ((annat, 'ändrat innehåll'),
+                                 ({**self.byte, 'extra.ts': b'x'}, 'en fil för mycket'),
+                                 ({INGANG: self.byte[INGANG]}, 'en fil för lite')):
+            with self.subTest(vad=vad):
+                send = Avsandare(self.fore, self.efter, kropp=self.byte,
+                                 kropp_efter=kropp_efter)
+                with self.assertRaisesRegex(V.Stopp, 'avläsningen stämmer inte'):
+                    self.kor(send)
+
+    def test_serverns_egna_namn_i_avlasningen_ar_inget_fel(self):
+        # Granskarens fynd 1: CLI:s fixtur visar filename="source/index.ts", alltså inte
+        # uppladdningens sökväg. Kontrollen görs på innehållet, så det här ska gå igenom.
+        for supabase_path in (False, True):
+            with self.subTest(supabase_path=supabase_path):
+                send = Avsandare(self.fore, self.efter, kropp=self.byte,
+                                 namnmall=lambda n: 'source/' + n.rsplit('/', 1)[-1],
+                                 supabase_path=supabase_path)
+                kvitto = self.kor(send)
+                self.assertEqual(kvitto['utfall'], 'klart')
+                self.assertTrue(kvitto['kontroller']['avlasning_byte_for_byte'])
+                self.assertEqual(sorted(p['namn_i_drift'] for p in kvitto['avlast_i_drift']),
+                                 ['source/core.ts', 'source/index.ts'])
+
+    def test_entrypoint_i_annan_form_ar_inget_fel(self):
+        # Granskarens fynd 2: servern lagrar entrypointen i sin egen form.
+        for lagrad in ('/x/source/' + INGANG, 'source/index.ts', 'file:///src/index.ts'):
+            with self.subTest(lagrad=lagrad):
+                send = Avsandare(self.fore, dict(self.efter, entrypoint_path=lagrad),
+                                 kropp=self.byte)
+                self.assertEqual(self.kor(send)['utfall'], 'klart')
+        send = Avsandare(self.fore, dict(self.efter, entrypoint_path='source/annat.ts'),
+                         kropp=self.byte)
+        with self.assertRaisesRegex(V.Stopp, 'entrypoint_path pekar inte på index.ts'):
             self.kor(send)
-        send = Avsandare(self.fore, self.efter, kropp=self.byte,
-                         kropp_efter={**self.byte, 'supabase/functions/vaxel/extra.ts': b'x'})
-        with self.assertRaisesRegex(V.Stopp, 'filuppsättningen i drift är en annan'):
-            self.kor(send)
+
+    def test_importkarta_stoppar_innan_publicering(self):
+        # Granskarens fynd 6 och 10: en funktion med deno.json skulle publiceras utan den.
+        for extra in ('supabase/functions/vaxel/deno.json',
+                      'supabase/functions/vaxel/deno.jsonc',
+                      'supabase/functions/deno.json'):
+            with self.subTest(fil=extra):
+                send = Avsandare(self.fore, self.efter, kropp=self.byte)
+                las = kalla({**self.filer, extra: '{}'})
+                with self.assertRaisesRegex(V.Stopp, 'har en importkarta'):
+                    V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=send, rot=ROT, las=las)
+                self.assertFalse(send.publicerat)
+
+    def test_tappat_svar_pa_publiceringen_ger_kvitto_med_okant_utfall(self):
+        # Granskarens fynd 7: läget får aldrig vara oskrivet.
+        import tempfile
+        for lage, vantat, andrad in (('tappat_svar_men_publicerat', 39, True),
+                                     ('tappat_svar', 38, False)):
+            with self.subTest(lage=lage), tempfile.TemporaryDirectory() as katalog:
+                fil = Path(katalog) / 'kvitto.json'
+                send = Avsandare(self.fore, self.efter, kropp=self.byte, post_fel=lage)
+                with self.assertRaisesRegex(V.Stopp, 'publiceringen svarade inte'):
+                    self.kor(send, kvitto=str(fil))
+                kvitto = json.loads(fil.read_text(encoding='utf-8'))
+                self.assertEqual(kvitto['utfall'], 'okant')
+                self.assertEqual(kvitto['ny']['version'], vantat)
+                self.assertFalse(kvitto['kontroller']['avlasning_byte_for_byte'])
+                self.assertEqual(kvitto['foregaende']['version'], 38)
+                self.assertEqual(len(kvitto['foregaende']['filer']), 2)
 
     def test_misslyckad_publicering_ger_stopp_utan_kvitto(self):
         send = Avsandare(self.fore, self.efter, kropp=self.byte, deploy_kod=403)
@@ -238,10 +378,9 @@ class Publiceringen(unittest.TestCase):
             spar, kvittofil = Path(katalog) / 'f', Path(katalog) / 'kvitto.json'
             self.kor(send, spara_till=str(spar), kvitto=str(kvittofil))
             pa_disk = json.loads(kvittofil.read_text(encoding='utf-8'))
-            self.assertEqual(pa_disk['filer'][INGANG],
-                             V.sha256(self.byte[INGANG]))
-            self.assertEqual(pa_disk['foregaende']['filer'][INGANG],
-                             V.sha256(self.byte[INGANG]))
+            self.assertEqual(pa_disk['filer'][INGANG], V.sha256(self.byte[INGANG]))
+            self.assertEqual(sorted(p['sha256'] for p in pa_disk['foregaende']['filer']),
+                             sorted(V.sha256(r) for r in self.byte.values()))
             self.assertNotIn('sbp_hemlig', kvittofil.read_text(encoding='utf-8'))
             self.assertEqual(sorted(p.relative_to(spar).as_posix()
                                     for p in spar.rglob('*') if p.is_file()),
@@ -259,6 +398,75 @@ class Publiceringen(unittest.TestCase):
                 with self.assertRaisesRegex(V.Stopp, 'innehåller SUPABASE_ACCESS_TOKEN'):
                     self.kor(send, kvitto=str(fil))
             self.assertFalse(fil.exists())
+
+
+class Aterstallningen(unittest.TestCase):
+    """Granskarens fynd 11: publiceringsvägen med --fran-sha var aldrig prövad."""
+
+    def test_publicering_fran_en_forfadercommit_gar_genom_git(self):
+        import subprocess
+        sha = subprocess.run(['git', '-C', str(ROT), 'rev-parse', 'HEAD~3'],
+                             capture_output=True, encoding='utf-8').stdout.strip()
+        if not sha:
+            self.skipTest('ingen historik i den här arbetskopian')
+        fore = {'status': 'ACTIVE', 'version': 38, 'verify_jwt': False, 'ezbr_sha256': 'f' * 64,
+                'entrypoint_path': '/x/source/' + INGANG}
+        gamla = {INGANG: b'gammalt'}
+        send = Avsandare(fore, dict(fore, version=39), kropp=gamla)
+        # Avsändaren svarar med det som skickades, så avläsningen stämmer.
+        skickade = {}
+
+        def kropp_efter_publicering(url, metod, token, data=None, content_type=None,
+                                   accept='application/json'):
+            if metod == 'POST':
+                skickade.update(dict(V.dela_multipart({'Content-Type': content_type}, data)))
+                send.kropp_efter = skickade
+            return Avsandare.__call__(send, url, metod, token, data, content_type, accept)
+
+        kvitto = V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=kropp_efter_publicering,
+                             rot=ROT, fran_sha=sha)
+        self.assertEqual(kvitto['utfall'], 'klart')
+        self.assertEqual(kvitto['kalla'], 'återställning till commit ' + sha)
+        self.assertEqual(sorted(kvitto['filer']), VANTADE)
+
+    def test_publicering_fran_en_commit_som_inte_ar_forfader_stoppar(self):
+        fore = {'status': 'ACTIVE', 'version': 38, 'verify_jwt': False, 'ezbr_sha256': 'f' * 64}
+        send = Avsandare(fore, kropp={INGANG: b'x'})
+        with self.assertRaisesRegex(V.Stopp, 'inte en förfader'):
+            V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=send, rot=ROT, fran_sha='b' * 40)
+        self.assertFalse(send.publicerat)
+
+    def test_katalog_raknas_inte_som_fil(self):
+        # Granskarens fynd 9: git show på en katalog ger returkod 0 och en trädlistning.
+        import subprocess
+        sha = subprocess.run(['git', '-C', str(ROT), 'rev-parse', 'HEAD'],
+                             capture_output=True, encoding='utf-8').stdout.strip()
+        las = V.las_fran_sha(sha, ROT)
+        self.assertIsNone(las('supabase/functions/vaxel/schemas'))
+        self.assertIsNotNone(las(INGANG))
+
+    def test_forbered_kan_visa_en_annan_commit(self):
+        import subprocess
+        sha = subprocess.run(['git', '-C', str(ROT), 'rev-parse', 'HEAD~3'],
+                             capture_output=True, encoding='utf-8').stdout.strip()
+        if not sha:
+            self.skipTest('ingen historik i den här arbetskopian')
+        filer = V.forbered('vaxel', rot=ROT, fran_sha=sha)
+        self.assertEqual([namn for namn, _ in filer], VANTADE)
+
+
+class Kommandoraden(unittest.TestCase):
+    def test_otillatet_funktionsnamn_avvisas(self):
+        for namn in ('../hemligt', 'a/b', 'VAXEL', 'vaxel.ts', '', 'a' * 49, 'vaxel/../annat'):
+            with self.subTest(namn=namn):
+                self.assertEqual(V.main(['--publicera', '--funktion', namn]), 2)
+        # Ett namn som börjar med bindestreck fångas redan av argparse.
+        with self.assertRaises(SystemExit):
+            V.main(['--publicera', '--funktion', '-x'])
+
+    def test_utan_lage_ar_det_fel(self):
+        with self.assertRaises(SystemExit):
+            V.main([])
 
 
 class Workflowet(unittest.TestCase):

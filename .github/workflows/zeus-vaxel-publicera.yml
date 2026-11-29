@@ -7,6 +7,7 @@ name: Växeln publicera
 #
 # - forbered: ingen miljö, ingen hemlighet, ingen token. Räknar ut filuppsättningen ur importgrafen
 #   och visar sha256 och storlek per fil i jobbsammanfattningen. Kräver att bekrafta = funktionens namn.
+#   Vid en återställning visar den commitens filer, inte mains, så att siffrorna går att jämföra med kvittot.
 # - publicera: miljön zeus-drift (bara main) och den enda hemligheten SUPABASE_ACCESS_TOKEN, bara i
 #   körsteget. Ordningen är: läs den driftsatta versionen, läs tillbaka och spara den gamla källan,
 #   publicera, läs av version och status, läs tillbaka och jämför byte för byte, skriv kvittot.
@@ -50,12 +51,15 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+          # Hela historiken: vid en återställning prövas att commiten är en förfader till main.
+          fetch-depth: 0
       - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c
         with:
           python-version: '3.12'
       - name: Visa filuppsättningen ur importgrafen med sha256 per fil
         env:
           ZEUS_VAXEL_FUNKTION: ${{ inputs.funktion }}
+          ZEUS_VAXEL_ATERSTALL: ${{ inputs.aterstall_sha }}
         run: python3 -I scripts/vaxel_publicera.py --forbered --funktion "$ZEUS_VAXEL_FUNKTION"
 
   publicera:
