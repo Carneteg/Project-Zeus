@@ -1,5 +1,13 @@
 # Ägarbeslut
 
+## 2026-11-28: 373 godtas i drift med advisors 26/0/163/1
+
+Underlag: `zeus-drift-godkand` run 46171720668 installerade 373 i drift 17:41:16 UTC (version `20261128174115`), men stoppade efter apply på advisorskontrollen: 26/0/163/1 mot väntat 26/0/162/1. Deltat är +1 security definer-WARN för `zeus_granskarprov_bestall(text,text)`, som har `grant execute` till `authenticated` därför att den är ägarens beställningsväg. Claude hade inte skrivit in något väntat delta i driftordningen för 373 (bristen ärvd från 368). Kvitto: [`docs/reviews/MIGRATION-373-DRIFT-2026-11-28.md`](../reviews/MIGRATION-373-DRIFT-2026-11-28.md). STOPP-utkastet var PR #1159.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 19:35 CET | "godta 373 med advisors 26/0/163/1, du mergar kvitto-PR:en" | Ingen återställning. 373 står kvar i drift, och 26/0/163/1 är den nya baslinjen i `supabase/migrations/STATUS.json` (annars stoppar nästa driftkörning på baslinjen). Merge-ja till Claude för kvitto-PR:en, trots att `supabase/migrations/` står på C-listan. *Claudes tolkning, som Tobias kan ändra:* godtagandet gäller just det här deltat och den här funktionen, inte en allmän rätt att godta nya advisorsvarningar. | – |
+
 ## 2026-11-28: bygg- och justeringsorder "Zeus klarar sina uppdrag"
 
 Tobias i Claude Code-sessionen 2026-11-28 cirka 18:05 CET, ordagrant:
@@ -122,6 +130,14 @@ Tobias svar i frågeformuläret samma dag cirka 18:15 CET, ordagrant de valda al
 | 17:58 | "Ja, koppla bort admin och ship i Vercel" | Byggena är avstängda med Ignored Build Step `exit 0` i project-zeus-admin och project-zeus-ship. En fullständig frånkoppling gör Tobias i Vercel |
 
 LiteLLM-beställningen (17:30) och Actions-beställningen (17:40) ingår i ordern ovan som steg 3 och steg 0.
+
+## 2026-11-28: 368 stryks och ersätts av 373
+
+Underlag: driftens torrkörning av 368 (rullades tillbaka) stoppade vid självtestet `zeus_selftest_granskarprov_368()` med 7/9. Del 6 krockade med den unika nyckeln `zeus_modellanslutningar_workspace_id_provider_model_access__key`, eftersom openai/gpt-6-luna redan har en anslutning med prov i arbetsytan zeus; del 9 föll som följd. Driftskriptet stoppar en migrationsfil som ändrats efter att den kom in på main, så 368 kan inte rättas på plats. Uppdragsraden: `373-granskarprov-20261128` i [RESERVATIONER.json](RESERVATIONER.json).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 28/11 (tiden är inte antecknad) | "Stryk 368" | *Claudes tolkning, som Tobias kan ändra:* strykningen gäller filen `supabase/migrations/368_granskarprov.sql`, som aldrig kördes i drift. Den flyttas till `supabase/migrations/strukna/` och ersätts av `373_granskarprov.sql` (samma funktioner, självtestets del 6 rättad). 368:s drift-ja gäller inte 373. | Drift-ja för 373, bundet till den nya filens sha256; posten för 368 i `DRIFT_JA.json` (C-listad) |
 
 ## 2026-11-28: #1128 fortsätter (merge-ja)
 
