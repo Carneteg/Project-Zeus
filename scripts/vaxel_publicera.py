@@ -319,13 +319,36 @@ def spara(katalog, filer):
         mal.write_bytes(innehall)
 
 
+STYRTECKEN = re.compile(r'[\x00-\x09\x0b-\x1f\x7f]')
+
+
+def tryggt(varde, langd=200):
+    """Ett värde ur svaret, gjort ofarligt för loggen och stegsammanfattningen.
+
+    Servern bestämmer versioner, summor, status och felens inbakade värden. Texten går både till
+    stdout i körningen och till GITHUB_STEP_SUMMARY, så kontrolltecken tas bort, radbrytningar blir
+    mellanslag, "::" bryts (annars kan ett svar skriva en workflow-kommandorad, till exempel
+    ::error:: eller ::stop-commands::) och "|" skrivs av så att tabellen inte går sönder.
+    """
+    text = STYRTECKEN.sub(' ', str(varde)).replace('\n', ' ')
+    text = text.replace('::', ': :').replace('|', r'\|')
+    return text if len(text) <= langd else text[:langd] + '…'
+
+
 def sammanfatta(rader):
     väg = os.environ.get('GITHUB_STEP_SUMMARY')
-    text = '\n'.join(rader) + '\n'
+    text = STYRTECKEN.sub(' ', '\n'.join(rader)) + '\n'
     print(text, end='')
-    if väg:
+    if not väg:
+        return
+    # Sammanfattningen är ett tillägg, aldrig ett villkor. Skrivfel får inte fälla steget efter en
+    # lyckad publicering: då skulle den som anropar skriva ett nytt kvitto med utfall okant över det
+    # kvitto som redan beskriver driften.
+    try:
         with open(väg, 'a', encoding='utf-8') as fil:
             fil.write(text + '\n')
+    except OSError as fel:
+        print('kunde inte skriva GITHUB_STEP_SUMMARY: ' + type(fel).__name__, file=sys.stderr)
 
 
 def kraver_importkarta(las, slug):
@@ -429,8 +452,9 @@ def skriv_kvitto(vag, kvittot):
     for namn in ('SUPABASE_ACCESS_TOKEN', 'GITHUB_TOKEN'):
         varde = os.environ.get(namn, '')
         if len(varde) > 7 and varde in text:
-            raise Stopp('kvittot innehåller %s och skrevs inte; felet som skulle skrivas var: '
-                        '%s' % (namn, (kvittot.get('kontroller') or {}).get('fel')))
+            # Felen bär värden ur svaret, så de går igenom tryggt() innan de hamnar i loggen.
+            raise Stopp('kvittot innehåller %s och skrevs inte; felet som skulle skrivas var: %s'
+                        % (namn, tryggt((kvittot.get('kontroller') or {}).get('fel'))))
     Path(vag).write_text(text, encoding='utf-8')
 
 
@@ -560,21 +584,21 @@ def efter_publicering(slug, projekt, token, send, ingang, kalla, fore, verify_jw
     skriv_kvitto(kvitto, kvittot)
     rader = ['## Växeln publicerad' if not fel else '## Växeln: STOPP efter publicering', '',
              '| Bevis | Värde |', '|---|---|',
-             '| Källa | %s |' % kalla,
+             '| Källa | %s |' % tryggt(kalla),
              '| Föregående version | %s (ezbr_sha256 `%s`) |'
-             % (fore.get('version'), fore.get('ezbr_sha256')),
+             % (tryggt(fore.get('version')), tryggt(fore.get('ezbr_sha256'))),
              '| Ny version | %s (ezbr_sha256 `%s`) |'
-             % (efter.get('version'), efter.get('ezbr_sha256')),
-             '| Filer | %d, avlästa i drift (%s) |' % (len(filer), hur),
-             '| verify_jwt | %s (oförändrad) |' % verify_jwt,
+             % (tryggt(efter.get('version')), tryggt(efter.get('ezbr_sha256'))),
+             '| Filer | %d, avlästa i drift (%s) |' % (len(filer), tryggt(hur)),
+             '| verify_jwt | %s (oförändrad) |' % tryggt(verify_jwt),
              '| Föregående källa sparad | %d filer |' % len(sparad)]
     if fel:
-        rader += ['', '**Fel:**'] + ['- ' + f for f in fel]
+        rader += ['', '**Fel:**'] + ['- ' + tryggt(f) for f in fel]
         rader += ['', 'Återställ med samma workflow: indata `aterstall_sha` = commiten vars '
                   'Växeln-filer har sha256-summorna under `foregaende` i kvittot.']
     sammanfatta(rader)
     if fel:
-        raise KvittoSkrivet(Stopp('; '.join(fel)))
+        raise KvittoSkrivet(Stopp('; '.join(tryggt(f) for f in fel)))
     return kvittot
 
 

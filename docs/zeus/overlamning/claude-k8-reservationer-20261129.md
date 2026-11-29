@@ -1,0 +1,53 @@
+# K8: uppdragsraderna ur den incheckade sidan (Claude, 2026-11-29)
+
+- **Ordet:** Tobias 2026-11-29: "K8, du kan ta den då Cursor är limiterad till nästa vecka." Engångsundantag
+  i `sites-admin/`, som annars är Cursors område. Reserv kvar hos Cursor.
+- **Gren och PR:** `claude/k8-reservationer-vid-deploy`. Uppdragsrad i `docs/zeus/RESERVATIONER.json`:
+  `k8-reservationer-ur-byggd-sida-20261129`.
+
+## Orsaken, belagd
+
+`sites-admin/build.mjs` bäddade in hela `docs/zeus/RESERVATIONER.json` i den incheckade
+`sites-admin/v3/index.html` som en enda rad på 108 006 tecken. Varje part som tar ett uppdrag skriver i
+reservationsfilen, så varannan PR krockade **två** gånger: en gång i källan, där konflikten går att lösa rad
+för rad, och en gång i den genererade sidan, där den bara går att bygga om. Konflikten slog till fyra gånger
+på ett dygn 28/11 (#1147, #1148, #1156 och Cursors rematch-rader i den här katalogen).
+
+## Vad som ändrades
+
+| Fil | Ändring |
+|---|---|
+| `sites-admin/build.mjs` | `@reservationer()` blir `null` som standard. Nya flaggan `--reservationer` bäddar in raderna; `--check` bygger alltid utan dem och är därför oberoende av reservationsfilen. `--check --reservationer` avslutas med 2. |
+| `sites-admin/vercel.json` | `buildCommand: node build.mjs --reservationer`, `outputDirectory: "."`. `ignoreCommand` bygger nu också om när bara `../docs/zeus/RESERVATIONER.json` ändrats, eftersom filen ligger utanför `sites-admin/`. |
+| `sites-admin/v3/index.html` | Byggd om: raden är `const OF_RESERV=null;`. |
+| `tests/test_reservationer_vid_deploy.py` | Nytt. Håller tre saker: den incheckade sidan bär inget uppdrags-id, `--check` är oberoende av reservationsfilen, och deploybygget är både komplett och sanerat. |
+
+Sidan behövde ingen ändring: `62-omradesflikar.js` läser redan `Array.isArray(OF_RESERV?.uppdrag) ? … : []`,
+så Roadmap-fliken visar tom lista när datan saknas (lokalt och i proven) och raderna i drift.
+
+Saneringen är oförändrad och prövas nu även i deploybygget: skyddade sökvägar ur importfilerna blir `[fil]`
+och nyckelformer blir `[env]`.
+
+## Bevis
+
+- `node sites-admin/build.mjs --check` grön efter att en ny uppdragsrad lagts till i reservationsfilen –
+  det är hela poängen med K8.
+- Klientproven i `kontrakt.yml` (56 filer) gröna, `node --test sites-admin/test-kontrollkvitto.cjs` 10/10.
+- `tests.test_reservationer_vid_deploy` 7/7, `tests.test_vercel_ignore` 10/10,
+  `tests.test_vaxel_publicera` 61/61, `tests.test_reservationer` 65 OK, `cloud` 1060 OK.
+- Förhandsvisningen i Vercel (`claude/*` har förhandsvisning kvar för Kommandobryggan) ska servera sidan
+  **med** uppdragsraderna. Det är kontrollen av deploysteget och den redovisas på PR:en.
+
+## Två noteringar ur fjärde granskningsrundan av #1162, tagna här
+
+1. `sammanfatta()` skrev till `GITHUB_STEP_SUMMARY` utan skydd. Ett skrivfel efter en lyckad publicering
+   fångades av det breda `except` i `publicera()`, som då skrev ett nytt kvitto med `utfall: okant` över det
+   kvitto som redan beskrev driften. Nu kan skrivningen inte fälla steget.
+2. Kvittovaktens meddelande bar `kontroller.fel`, och felen bär värden ur svaret. Ny `tryggt()` tar bort
+   kontrolltecken, bryter `::` (annars kan ett svar skriva en workflow-kommandorad i loggen) och skriver av
+   `|` så att tabellen håller. Den används på alla värden ur svaret i sammanfattningen och i stoppmeddelandet.
+
+## Till Cursor
+
+Ändra bara källfilerna under `v3/src` och bygg om med `node sites-admin/build.mjs` (utan flagga). Kör
+**aldrig** `--reservationer` före en commit: då hamnar uppdragsraderna i sidan igen, och `--check` faller.

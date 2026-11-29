@@ -1,9 +1,11 @@
 // Bygger Kommandobryggan: sites-admin/src/ -> sites-admin/index.html och
 // Kommandobryggan v3: sites-admin/v3/src/ -> sites-admin/v3/index.html.
 //
-//   node sites-admin/build.mjs          skriver båda sidorna
-//   node sites-admin/build.mjs --check  avslutar med fel om någon sida inte
-//                                       är byggd från aktuell src/ och contracts/
+//   node sites-admin/build.mjs                  skriver båda sidorna
+//   node sites-admin/build.mjs --check          avslutar med fel om någon sida inte
+//                                               är byggd från aktuell src/ och contracts/
+//   node sites-admin/build.mjs --reservationer  samma sidor, men med Roadmap-flikens
+//                                               uppdragsrader inbäddade. Bara för deploy.
 //
 // Inga beroenden. Sidan är fortfarande en enda fil med ett enda
 // modulskript: src/js/*.js sätts ihop i namnordning till samma scope, och
@@ -17,6 +19,15 @@
 // Portföljens förberedda importer följer filerna i repot (inget hämtas när sidan körs). Bara fälten i
 // PROJEKTIMPORT_FALT (namn, repo och skyddade sökvägar) bäddas in: sidan är en statisk fil som kan hämtas före
 // inloggningen, så inget annat om projektens innehåll följer med (baslinje, mandat, läs-först). Zeus skriver baslinjen ur repot.
+//
+// @reservationer() bäddar in Roadmap-flikens uppdragsrader ur docs/zeus/RESERVATIONER.json. Den
+// incheckade sidan får ALDRIG den datan (K8, Tobias 2026-11-29): raden blev 108 000 tecken på en enda
+// rad, och eftersom varje part som tar ett uppdrag skriver i reservationsfilen krockade varannan PR
+// två gånger i stället för en – en gång i källan, som går att lösa, och en gång i den genererade sidan,
+// som bara går att bygga om. Utan flaggan blir platshållaren null, och Roadmap-fliken visar tom lista
+// (62-omradesflikar.js läser OF_RESERV?.uppdrag). Deployen (sites-admin/vercel.json buildCommand) kör
+// build.mjs --reservationer, så den publicerade sidan har raderna. --check bygger alltid utan dem och
+// är därför oberoende av reservationsfilen.
 //
 // v3 delar kod med den nuvarande sidan utan kopior: raden // @shared("js/00-start.js")
 // i v3/src/js ersätts med filen ur src/js, så klient, nycklar och scheman finns på ett ställe.
@@ -116,7 +127,11 @@ export function reservationerPublic() {
   return JSON.stringify({ uppdrag }).replace(/</g, "\\u003c");
 }
 
-export function build(src = SRC) {
+// Platshållaren när uppdragsraderna inte bäddas in. Samma form som reservationerPublic() ger,
+// så sidan behöver ingen egen gren: 62-omradesflikar.js läser OF_RESERV?.uppdrag.
+export const RESERVATIONER_TOM = "null";
+
+export function build(src = SRC, { reservationer = false } = {}) {
   const files = readdirSync(join(src, "js")).filter((f) => f.endsWith(".js")).sort();
   const js = files
     .map((f) => read(join(src, "js", f)))
@@ -124,7 +139,7 @@ export function build(src = SRC) {
     .replace(/^\/\/ @shared\("([^"]+)"\)$/gm, (_, rel) => sharedJs(rel))
     .replace(/@contract\("([^"]+)"\)/g, (_, rel) => contractJson(rel))
     .replace(/@projektimport\("([^"]+)"\)/g, (_, namn) => projektImport(namn))
-    .replace(/@reservationer\(\)/g, () => reservationerPublic());
+    .replace(/@reservationer\(\)/g, () => (reservationer ? reservationerPublic() : RESERVATIONER_TOM));
   let html = read(join(src, "layout.html"));
   html = html.replace(/\/\*@include css\/([\w.-]+\.css)\*\//g, (_, f) => read(join(src, "css", f)));
   if (!html.includes("/*@include js*/")) throw new Error("layout.html saknar /*@include js*/");
@@ -135,9 +150,14 @@ export function build(src = SRC) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const check = process.argv.includes("--check");
+  const reservationer = process.argv.includes("--reservationer");
+  if (check && reservationer) {
+    console.error("--check och --reservationer går inte ihop: den incheckade sidan byggs utan uppdragsrader");
+    process.exit(2);
+  }
   let fel = false;
   for (const t of TARGETS) {
-    const html = build(t.src);
+    const html = build(t.src, { reservationer });
     if (check) {
       if (read(t.out) !== html) {
         console.error(`sites-admin/${t.name} är inte byggd från sin src/ och contracts/. Kör: node sites-admin/build.mjs`);
