@@ -18,12 +18,11 @@
 --      zeus_qa_bedom (inställningen zeus.qa_fn), föds som completed (utfallet är bestämt av kvittot, inga modellanrop,
 --      budget 0) och ändras aldrig. Det blir alltså aldrig pending: exekveraren (claim_next_task_ws) och molnet hämtar
 --      det aldrig, och zeus_projekt_uppdrag (en aktiv uppgift per projekt) ser det inte som pågående.
---   2. Rollernas mandat i databasen, tabellen zeus_rollmandat (roll, handling). Projektledarens befogenheter enligt
---      planen (byggordrar, omläggning, specialister, publicering, återställning, och att avgöra en leverans) och QA:s
---      enda: bedom_leverans. Spärren (zeus_rollmandat_guard) nekar att en annan roll får en handling som projektledaren
---      inte har, att utvecklaren någonsin får bedom_leverans (byggaren godkänner aldrig sin egen leverans), att en
---      handling som en annan roll har tas från projektledaren, och varje ändring utanför en migration. C7 (projektledaren)
---      bygger vidare på samma tabell.
+--   2. QA:s mandat: raden ('qa', 'bedom_leverans') i 377:s zeus_rollmandat, och inget annat. 377 äger tabellen,
+--      zeus_rollmandat_tillater och spärren zeus_rollmandat_guard, och ger projektledaren facits tio åtgärder och
+--      bedom_leverans. Spärren nekar att en annan roll får en handling som projektledaren inte har (QA får alltså aldrig
+--      mer än projektledaren), att utvecklaren får bedom_leverans (byggaren godkänner aldrig sin egen leverans), att
+--      projektledaren förlorar en handling som en annan roll har, och varje ändring utanför en migration.
 --   3. zeus_qa_bedom(p_order) (ingen API-roll): läser kvittot för ordern och, när det inte väntar, skapar QA-uppdraget med
 --      hela utfallet i result och skriver rollens rad i roll-loggen med zeus_rollhandelse_skriv (375): roll qa, status
 --      klar eller hinder, belägg PR, merge-commit och kvittots nyckel, nästa steg till projektledaren. Kräver qa:s mandat
@@ -38,9 +37,9 @@
 -- den orderns kvitto, och ett fel för en order stoppar inget annat projekt.
 -- Ägare postgres, security definer med search_path public, pg_temp. Inga nya inställningar, ingen cron, inga
 -- modellanrop. Ersätter ingen funktion; ändrar bara agent_tasks_projekt_typ_check (qa läggs till).
--- Advisors väntas bli 26/0/163/1 från 26/0/163/1: zeus_rollmandat har RLS med en policy för ägaren, och ingen ny
--- security definer-funktion kan köras av anon eller authenticated.
--- Kräver 375 och 376 (roll-loggen och leveranskvittot) och basens agent_tasks.
+-- Advisors väntas bli 26/0/163/1 från 26/0/163/1: ingen ny tabell, och ingen ny security definer-funktion kan köras av
+-- anon eller authenticated.
+-- Kräver 375, 376 och 377 (roll-loggen, leveranskvittot och rollernas mandat) och basens agent_tasks.
 -- Självtest: select * from zeus_selftest_qa_378(); Prov: tests/db/qa_roll_378.sh och tests/test_migration_378.py.
 -- Återställning: supabase/rollback/378_qa_roll.sql.
 
@@ -58,6 +57,25 @@ begin
      or to_regprocedure('public.zeus_request_role()') is null or to_regprocedure('public.is_admin()') is null then
     raise exception 'zeus_spärr: 378 kräver 375 och 376 (roll-loggen och leveranskvittot). Ingenting ändrat.';
   end if;
+  -- 377:s rollmandat: tabellen, mandatprovet och spärren i 377:s form, och projektledaren har bedom_leverans.
+  if to_regclass('public.zeus_rollmandat') is null
+     or to_regprocedure('public.zeus_rollmandat_tillater(text,text)') is null
+     or to_regprocedure('public.zeus_rollmandat_guard()') is null then
+    raise exception 'zeus_spärr: 378 kräver 377 (rollernas mandat, zeus_rollmandat). Ingenting ändrat.';
+  end if;
+  if md5(pg_get_functiondef('public.zeus_rollmandat_tillater(text,text)'::regprocedure)) <> '38fa66ba235d9b9d14e3ba26805a7825'
+     or md5(pg_get_functiondef('public.zeus_rollmandat_guard()'::regprocedure)) <> 'e3c4be85ca5a9103dba2094e02e844e6'
+     or (select count(*) from pg_trigger t where not t.tgisinternal and t.tgenabled = 'O'
+           and t.tgrelid = 'public.zeus_rollmandat'::regclass
+           and t.tgname in ('zeus_rollmandat_guard', 'zeus_rollmandat_guard_truncate')) <> 2
+     or (select string_agg(a.attname || ' ' || format_type(a.atttypid, a.atttypmod), ',' order by a.attnum)
+           from pg_attribute a where a.attrelid = 'public.zeus_rollmandat'::regclass and a.attnum > 0 and not a.attisdropped)
+        is distinct from 'roll text,handling text' then
+    raise exception 'zeus_spärr: 378: zeus_rollmandat, zeus_rollmandat_tillater eller spärren har inte 377:s form. Ingenting ändrat.';
+  end if;
+  if not exists (select 1 from public.zeus_rollmandat where roll = 'projektledare' and handling = 'bedom_leverans') then
+    raise exception 'zeus_spärr: 378: projektledaren saknar bedom_leverans i zeus_rollmandat (377). Ingenting ändrat.';
+  end if;
   if (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'zeus_projekt_leveranskvitton'
         and column_name in ('order_id', 'project_id', 'nyckel', 'mergad_sha', 'adress', 'vercel_status', 'webblasarprov',
                             'webblasarprov_at', 'korning', 'status', 'saknas', 'pr_nummer')) <> 12 then
@@ -69,20 +87,12 @@ begin
      and v_check is distinct from 'CHECK (((projekt_typ IS NULL) OR (projekt_typ = ANY (ARRAY[''bygg''::text, ''marknad''::text, ''komponent''::text, ''qa''::text]))))' then
     raise exception 'zeus_spärr: 378: agent_tasks_projekt_typ_check har en okänd form (%). Ingenting ändrat.', coalesce(v_check, 'saknas');
   end if;
-  if to_regclass('public.zeus_rollmandat') is not null
-     and (select string_agg(a.attname || ' ' || format_type(a.atttypid, a.atttypmod), ',' order by a.attnum)
-            from pg_attribute a where a.attrelid = to_regclass('public.zeus_rollmandat') and a.attnum > 0 and not a.attisdropped)
-        is distinct from 'roll text,handling text' then
-    raise exception 'zeus_spärr: 378: zeus_rollmandat finns redan med en annan form. Ingenting ändrat.';
-  end if;
   for r in select * from (values
-      ('public.zeus_rollmandat_guard()', '9ce113013a0fcf9d7064fbc89799c2c6'),
-      ('public.zeus_rollmandat_tillater(text,text)', '38fa66ba235d9b9d14e3ba26805a7825'),
       ('public.zeus_uppdrag_qa_guard()', 'a9bb165d1293219691eb2102690e5625'),
       ('public.zeus_qa_bedom(uuid)', '609f3f12f97b8683573ad1e298af9eae'),
       ('public.zeus_qa_efter_kvitto()', '031f647693ed354f0aafe516ab14ce98'),
       ('public.zeus_qa_prova(uuid)', '318bc6ed0232200360493679d2acee68'),
-      ('public.zeus_selftest_qa_378()', 'cea8dcf1f541139c4fe79a36a5c39de3')) x(fn, efter) loop
+      ('public.zeus_selftest_qa_378()', '56136ed36a672f2890a9e7abc849dfb9')) x(fn, efter) loop
     if to_regprocedure(r.fn) is not null and md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.efter then
       raise exception 'zeus_spärr: 378: % finns redan med en annan källa. Ingenting ändrat.', r.fn;
     end if;
@@ -120,73 +130,10 @@ create or replace trigger zeus_uppdrag_qa_guard before insert on public.agent_ta
 create or replace trigger zeus_uppdrag_qa_guard_andra before update on public.agent_tasks
   for each row when (old.projekt_typ = 'qa') execute function public.zeus_uppdrag_qa_guard();
 
--- ================================================================ 2. rollernas mandat
-create table if not exists public.zeus_rollmandat (
-  roll text not null check (roll in ('projektledare', 'pm', 'em', 'utvecklare', 'qa', 'granskare', 'drift', 'ekonomi')),
-  handling text not null check (handling ~ '^[a-z][a-z_]{2,39}$'),
-  primary key (roll, handling)
-);
-comment on table public.zeus_rollmandat is
-  '378: vad varje roll får göra. Ingen roll får en handling som projektledaren inte har, och utvecklaren avgör aldrig en leverans. Ändras bara av en migration.';
-alter table public.zeus_rollmandat enable row level security;
-revoke all on table public.zeus_rollmandat from public, anon, authenticated, service_role;
-grant select on table public.zeus_rollmandat to authenticated;
-do $pol378$
-begin
-  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'zeus_rollmandat'
-                   and policyname = 'zeus_rollmandat_agare') then
-    create policy zeus_rollmandat_agare on public.zeus_rollmandat for select to authenticated using (public.is_admin());
-  end if;
-end $pol378$;
-
-create or replace function public.zeus_rollmandat_guard()
-returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
-begin
-  if coalesce(current_setting('zeus.rollmandat_fn', true), '') <> '1' then
-    raise exception 'zeus_spärr: 378: rollernas mandat ändras bara av en migration';
-  end if;
-  if tg_op = 'TRUNCATE' then
-    raise exception 'zeus_spärr: 378: rollernas mandat töms aldrig';
-  end if;
-  if tg_op = 'UPDATE' then
-    raise exception 'zeus_spärr: 378: en rad i rollernas mandat ändras inte; ta bort och lägg till';
-  end if;
-  if tg_op = 'INSERT' then
-    if new.roll = 'utvecklare' and new.handling = 'bedom_leverans' then
-      raise exception 'zeus_spärr: 378: utvecklaren avgör aldrig en leverans (byggaren godkänner aldrig sin egen)';
-    end if;
-    if new.roll <> 'projektledare' and not exists (select 1 from zeus_rollmandat m
-                                                     where m.roll = 'projektledare' and m.handling = new.handling) then
-      raise exception 'zeus_spärr: 378: % får inte % när projektledaren inte har det', new.roll, new.handling;
-    end if;
-    return new;
-  end if;
-  if old.roll = 'projektledare' and exists (select 1 from zeus_rollmandat m
-                                              where m.roll <> 'projektledare' and m.handling = old.handling) then
-    raise exception 'zeus_spärr: 378: projektledaren behåller % så länge en annan roll har det', old.handling;
-  end if;
-  return old;
-end $$;
-revoke all on function public.zeus_rollmandat_guard() from public, anon, authenticated, service_role;
-create or replace trigger zeus_rollmandat_guard before insert or update or delete on public.zeus_rollmandat
-  for each row execute function public.zeus_rollmandat_guard();
-create or replace trigger zeus_rollmandat_guard_truncate before truncate on public.zeus_rollmandat
-  for each statement execute function public.zeus_rollmandat_guard();
-
-create or replace function public.zeus_rollmandat_tillater(p_roll text, p_handling text)
-returns boolean language sql stable security definer set search_path = public, pg_temp as $$
-  select exists (select 1 from zeus_rollmandat m where m.roll = p_roll and m.handling = p_handling)
-$$;
-revoke all on function public.zeus_rollmandat_tillater(text, text) from public, anon, authenticated, service_role;
-
--- Projektledarens befogenheter enligt planen (rollagenter, punkt 2) och QA:s enda.
+-- ================================================================ 2. QA:s mandat (377:s tabell)
 do $mandat378$
 begin
   perform set_config('zeus.rollmandat_fn', '1', true);
-  insert into public.zeus_rollmandat (roll, handling) values
-    ('projektledare', 'bestall_bygge'), ('projektledare', 'planera_om'), ('projektledare', 'bestall_specialist'),
-    ('projektledare', 'publicera'), ('projektledare', 'aterstall'), ('projektledare', 'bedom_leverans')
-  on conflict do nothing;
   insert into public.zeus_rollmandat (roll, handling) values ('qa', 'bedom_leverans') on conflict do nothing;
   perform set_config('zeus.rollmandat_fn', '', true);
 end $mandat378$;
@@ -346,8 +293,8 @@ declare
   inloggad constant text := '{"role":"authenticated","email":"annan@example.com","sub":"00000000-0000-0000-0000-000000000001"}';
   tjanst constant text := '{"role":"service_role"}';
   namn text[] := array[
-    '1. rättigheter: zeus_qa_prova kör bara service_role; bedömningen, spärrarna, mandatprovet och självtestet ingen API-roll; zeus_rollmandat har RLS med ägarens policy; kön har typen qa; triggrarna finns',
-    '2. mandat: QA har bara bedom_leverans och inget som projektledaren saknar; en handling utanför projektledarens, bedom_leverans för utvecklaren, en ändring utan migration och att ta projektledarens handling nekas',
+    '1. rättigheter: zeus_qa_prova kör bara service_role; bedömningen, spärren och självtestet ingen API-roll; kön har typen qa; 378:s triggrar och 377:s spärr på zeus_rollmandat finns',
+    '2. mandat (377:s tabell och spärr): QA har bara bedom_leverans och inget som projektledaren saknar; en handling utanför projektledarens, bedom_leverans för utvecklaren, en ändring utan migration och att ta projektledarens handling nekas',
     '3. kön: ett QA-uppdrag skapas inte utanför zeus_qa_bedom eller som pending, och dess status och utfall ändras aldrig; anon, en inloggad och ägaren nekas zeus_qa_prova',
     '4. godkänt: ett klart kvitto ger ett QA-uppdrag (completed, eget, inte bygguppdraget) och en rad qa klar med PR, merge och nyckel som belägg; samma läge igen ger inget nytt',
     '5. underkänt utan priser: ett prov utan priser ger qa hinder med felet i ord och stegen att återskapa (adressen med kvittots nyckel); samma läge igen ger inget nytt',
@@ -371,7 +318,6 @@ begin
       fel[1] := 'zeus_qa_prova har fel rättigheter';
     end if;
     foreach v in array array['public.zeus_qa_bedom(uuid)', 'public.zeus_qa_efter_kvitto()', 'public.zeus_uppdrag_qa_guard()',
-                             'public.zeus_rollmandat_guard()', 'public.zeus_rollmandat_tillater(text,text)',
                              'public.zeus_selftest_qa_378()'] loop
       if (select coalesce(p.proacl::text, '') from pg_proc p where p.oid = to_regprocedure(v)) is distinct from '{postgres=X/postgres}' then
         fel[1] := coalesce(fel[1] || '; ', '') || v || ' kan köras av en API-roll';
@@ -379,19 +325,10 @@ begin
     end loop;
     if exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace
                  and p.proname in ('zeus_qa_bedom', 'zeus_qa_efter_kvitto', 'zeus_qa_prova', 'zeus_uppdrag_qa_guard',
-                                   'zeus_rollmandat_guard', 'zeus_rollmandat_tillater', 'zeus_selftest_qa_378')
+                                   'zeus_selftest_qa_378')
                  and (pg_get_userbyid(p.proowner) <> 'postgres' or not p.prosecdef
                       or p.proconfig is distinct from array['search_path=public, pg_temp'])) then
       fel[1] := coalesce(fel[1] || '; ', '') || 'en funktion har fel ägare, security eller search_path';
-    end if;
-    if not (select c.relrowsecurity from pg_class c where c.oid = 'public.zeus_rollmandat'::regclass)
-       or (select count(*) from pg_policies where schemaname = 'public' and tablename = 'zeus_rollmandat') <> 1
-       or not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'zeus_rollmandat'
-                        and cmd = 'SELECT' and roles = '{authenticated}' and qual = 'is_admin()')
-       or has_table_privilege('anon', 'public.zeus_rollmandat', 'select')
-       or has_table_privilege('authenticated', 'public.zeus_rollmandat', 'insert,update,delete,truncate')
-       or has_table_privilege('service_role', 'public.zeus_rollmandat', 'select,insert,update,delete,truncate') then
-      fel[1] := coalesce(fel[1] || '; ', '') || 'zeus_rollmandat har fel RLS, policy eller rättigheter';
     end if;
     if (select pg_get_constraintdef(c.oid) from pg_constraint c where c.conrelid = 'public.agent_tasks'::regclass
           and c.conname = 'agent_tasks_projekt_typ_check') not like '%''qa''::text%' then
@@ -429,7 +366,7 @@ begin
         end case;
         fel[2] := coalesce(fel[2] || '; ', '') || 'fall ' || j || ' nekades inte';
       exception when others then
-        if sqlerrm not like 'zeus_spärr: 378:%' then fel[2] := coalesce(fel[2] || '; ', '') || 'fall ' || j || ': ' || sqlerrm; end if;
+        if sqlerrm not like 'zeus_spärr: %' then fel[2] := coalesce(fel[2] || '; ', '') || 'fall ' || j || ': ' || sqlerrm; end if;
       end;
     end loop;
     perform set_config('zeus.rollmandat_fn', '', true);
@@ -704,13 +641,11 @@ declare
   st record;
 begin
   for r in select * from (values
-      ('public.zeus_rollmandat_guard()', '9ce113013a0fcf9d7064fbc89799c2c6', '{postgres=X/postgres}'),
-      ('public.zeus_rollmandat_tillater(text,text)', '38fa66ba235d9b9d14e3ba26805a7825', '{postgres=X/postgres}'),
       ('public.zeus_uppdrag_qa_guard()', 'a9bb165d1293219691eb2102690e5625', '{postgres=X/postgres}'),
       ('public.zeus_qa_bedom(uuid)', '609f3f12f97b8683573ad1e298af9eae', '{postgres=X/postgres}'),
       ('public.zeus_qa_efter_kvitto()', '031f647693ed354f0aafe516ab14ce98', '{postgres=X/postgres}'),
       ('public.zeus_qa_prova(uuid)', '318bc6ed0232200360493679d2acee68', '{postgres=X/postgres,service_role=X/postgres}'),
-      ('public.zeus_selftest_qa_378()', 'cea8dcf1f541139c4fe79a36a5c39de3', '{postgres=X/postgres}')) x(fn, efter, acl) loop
+      ('public.zeus_selftest_qa_378()', '56136ed36a672f2890a9e7abc849dfb9', '{postgres=X/postgres}')) x(fn, efter, acl) loop
     if not exists (select 1 from pg_proc p where p.oid = to_regprocedure(r.fn)
                      and md5(pg_get_functiondef(p.oid)) = r.efter and p.prosecdef
                      and pg_get_userbyid(p.proowner) = 'postgres' and p.proacl::text = r.acl
@@ -719,11 +654,8 @@ begin
         coalesce(md5(pg_get_functiondef(to_regprocedure(r.fn))), 'saknas');
     end if;
   end loop;
-  if (select array_agg(a::text order by a::text) from pg_class c, unnest(c.relacl) a
-       where c.oid = 'public.zeus_rollmandat'::regclass and a::text not like 'postgres=%')
-       is distinct from array['authenticated=r/postgres']
-     or not (select c.relrowsecurity from pg_class c where c.oid = 'public.zeus_rollmandat'::regclass) then
-    raise exception 'zeus_spärr: 378: zeus_rollmandat har inte 378:s rättigheter och RLS';
+  if not exists (select 1 from public.zeus_rollmandat where roll = 'qa' and handling = 'bedom_leverans') then
+    raise exception 'zeus_spärr: 378: QA:s rad bedom_leverans saknas i zeus_rollmandat';
   end if;
   select count(*) filter (where s.ok is true) as gron, count(*) as alla,
          string_agg(s.test || ': ' || s.detalj, '; ') filter (where s.ok is not true) as roda

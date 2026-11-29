@@ -25,14 +25,14 @@ KEDJA = (ROOT / "tests/db/selftest.sh").read_text(encoding="utf-8")
 PROV = (ROOT / "tests/db/qa_roll_378.sh").read_text(encoding="utf-8")
 DRIFTLIK = (ROOT / "tests/db/qa_roll_378_driftlik.sql").read_text(encoding="utf-8")
 
-# md5 av pg_get_functiondef i PG16. 378 ersätter ingen funktion.
-NYA = {"zeus_rollmandat_guard()": "9ce113013a0fcf9d7064fbc89799c2c6",
-       "zeus_rollmandat_tillater(text,text)": "38fa66ba235d9b9d14e3ba26805a7825",
-       "zeus_uppdrag_qa_guard()": "a9bb165d1293219691eb2102690e5625",
+# md5 av pg_get_functiondef i PG16. 378 ersätter ingen funktion. 377:s rollmandat, som 378 förutsätter:
+ROLLMANDAT_377 = {"zeus_rollmandat_tillater(text,text)": "38fa66ba235d9b9d14e3ba26805a7825",
+                  "zeus_rollmandat_guard()": "e3c4be85ca5a9103dba2094e02e844e6"}
+NYA = {"zeus_uppdrag_qa_guard()": "a9bb165d1293219691eb2102690e5625",
        "zeus_qa_bedom(uuid)": "609f3f12f97b8683573ad1e298af9eae",
        "zeus_qa_efter_kvitto()": "031f647693ed354f0aafe516ab14ce98",
        "zeus_qa_prova(uuid)": "318bc6ed0232200360493679d2acee68",
-       "zeus_selftest_qa_378()": "cea8dcf1f541139c4fe79a36a5c39de3"}
+       "zeus_selftest_qa_378()": "56136ed36a672f2890a9e7abc849dfb9"}
 
 
 def funktion(namn):
@@ -53,6 +53,10 @@ class Migration378(unittest.TestCase):
         for krav in ("zeus_rollhandelse_skriv(uuid,text,text,text,text,text,text)", "zeus_projekt_leveranskvitto_bedom(uuid)"):
             self.assertIn("to_regprocedure('public.%s') is null" % krav, kalla)
         self.assertIn("agent_tasks_projekt_typ_check har en okänd form", kalla)
+        for namn, md5 in ROLLMANDAT_377.items():
+            self.assertIn("md5(pg_get_functiondef('public.%s'::regprocedure)) <> '%s'" % (namn, md5), kalla)
+        self.assertIn("to_regclass('public.zeus_rollmandat') is null", kalla)
+        self.assertIn("projektledaren saknar bedom_leverans", kalla)
         self.assertIn("st.alla <> 8 or st.gron <> 8", efter)
 
     def test_uppdragstypen_i_kon(self):
@@ -70,13 +74,14 @@ class Migration378(unittest.TestCase):
         self.assertNotRegex(MIG, r"zeus_vaxel|net\.http|http_post")
 
     def test_mandat(self):
-        vakt = funktion("zeus_rollmandat_guard")
-        self.assertIn("if new.roll = 'utvecklare' and new.handling = 'bedom_leverans' then", vakt)
-        self.assertIn("if new.roll <> 'projektledare' and not exists", vakt)
-        self.assertIn("projektledaren behåller % så länge en annan roll har det", vakt)
-        self.assertIn("('qa', 'bedom_leverans')", MIG)
-        for h in ("bestall_bygge", "planera_om", "bestall_specialist", "publicera", "aterstall", "bedom_leverans"):
-            self.assertIn("('projektledare', '%s')" % h, MIG)
+        # 377 äger tabellen, mandatprovet och spärren; 378 lägger bara till QA:s rad.
+        self.assertNotIn("create table", MIG)
+        self.assertNotIn("create or replace function public.zeus_rollmandat", MIG)
+        self.assertNotIn("create policy", MIG)
+        self.assertEqual(re.findall(r"insert into public\.zeus_rollmandat[^;]*;", MIG),
+                         ["insert into public.zeus_rollmandat (roll, handling) values ('qa', 'bedom_leverans') on conflict do nothing;"])
+        for gammalt in ("bestall_bygge'", "planera_om", "bestall_specialist"):
+            self.assertNotIn(gammalt, MIG + ATER)
         bedom = funktion("zeus_qa_bedom")
         self.assertIn("if not zeus_rollmandat_tillater('qa', 'bedom_leverans') then", bedom)
         self.assertIn("if v_task is null or v_task = o.task_id then", bedom)
@@ -99,11 +104,8 @@ class Migration378(unittest.TestCase):
             sig = namn.replace(",", ", ")
             self.assertIn("revoke all on function public.%s from public, anon, authenticated, service_role;" % sig, MIG)
         grants = re.findall(r"(?m)^grant .*$", MIG)
-        self.assertEqual(sorted(grants), sorted(["grant select on table public.zeus_rollmandat to authenticated;",
-                                                 "grant execute on function public.zeus_qa_prova(uuid) to service_role;"]))
-        self.assertIn("alter table public.zeus_rollmandat enable row level security;", MIG)
-        self.assertIn("for select to authenticated using (public.is_admin());", MIG)
-        self.assertEqual(MIG.count("security definer set search_path = public, pg_temp as $$"), 7)
+        self.assertEqual(grants, ["grant execute on function public.zeus_qa_prova(uuid) to service_role;"])
+        self.assertEqual(MIG.count("security definer set search_path = public, pg_temp as $$"), 5)
         self.assertEqual(klassa.klassa_text(MIG, MIG_NAMN).klass, "BK-C")
         self.assertEqual(z.transaktionskontroll(MIG), [])
         self.assertEqual(z.transaktionskontroll(ATER), [])
@@ -116,7 +118,9 @@ class Migration378(unittest.TestCase):
         self.assertLess(ATER.index("do $kalla378r$"), ATER.index("drop "))
         for namn in NYA:
             self.assertIn("drop function if exists public.%s;" % namn.replace(",", ", "), ATER)
-        self.assertIn("drop table if exists public.zeus_rollmandat;", ATER)
+        self.assertNotIn("drop table", ATER)
+        self.assertIn("delete from public.zeus_rollmandat where roll = 'qa' and handling = 'bedom_leverans';", ATER)
+        self.assertEqual(ATER.count("delete from public.zeus_rollmandat"), 1)
         self.assertIn("delete from public.agent_tasks where projekt_typ = 'qa';", ATER)
         self.assertIn("check (projekt_typ is null or projekt_typ in ('bygg', 'marknad', 'komponent'));", ATER)
         self.assertNotIn("zeus_rollhandelse", ATER.split("-- ================================================================ bort")[1])
@@ -128,12 +132,12 @@ class Migration378(unittest.TestCase):
         self.assertIn('elif ! sh "$DIR/qa_roll_378.sh" "$DB"; then echo "prov 378 misslyckades" >&2; fail=1; fi', KEDJA)
         self.assertFalse(MIG.startswith("-- körs efter:"))
         bas = [f for f in ip.bas_ordning(str(ROOT), 378) if f]
-        for n in ("375_rollhandelse.sql", "376_leveranskvitto.sql"):
+        for n in ("375_rollhandelse.sql", "376_leveranskvitto.sql", "377_projektledare.sql"):
             self.assertIn("supabase/migrations/" + n, bas)
         self.assertNotIn("supabase/migrations/" + MIG_NAMN, bas)
         self.assertIn("ip.bas_ordning('.', 378)", PROV)
         self.assertIn("mutationsprov 378: $n/$v", PROV)
-        self.assertEqual(len(re.findall(r"(?m)^mutera [a-z_]+ ", PROV)), 12)
+        self.assertEqual(len(re.findall(r"(?m)^mutera [a-z_]+ ", PROV)), 10)
         self.assertIn("rollback;", DRIFTLIK.splitlines()[-1])
         for f in ("legacy_pass_probe.py", "real_suite_probe.py"):
             text = (ROOT / "docs/reviews/nightly-isolation-2026-11-15" / f).read_text(encoding="utf-8")
@@ -144,7 +148,7 @@ class Migration378(unittest.TestCase):
         self.assertIn("378", status["ej_i_drift"])
         self.assertNotIn("378", status["i_drift"])
         text = status["driftordning"]["378"]
-        for ord_ in ("Kräver 375 och 376", "tests/db/qa_roll_378.sh", "supabase/rollback/378_qa_roll.sql",
+        for ord_ in ("Kräver 375, 376 och 377", "tests/db/qa_roll_378.sh", "supabase/rollback/378_qa_roll.sql",
                      "zeus_selftest_qa_378 8/8", "Kontroll-SELECT före drift-ja",
                      "Advisors väntas bli 26/0/163/1 från 26/0/163/1."):
             self.assertIn(ord_, text)
@@ -152,7 +156,7 @@ class Migration378(unittest.TestCase):
             self.assertIn(md5, text)
         self.assertIn(hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest(), text)
         self.assertIn(hashlib.sha256((ROOT / "supabase/rollback" / MIG_NAMN).read_bytes()).hexdigest(), text)
-        self.assertEqual(sorted(z.forutsattningar("378", MIG, status)), ["375", "376"])
+        self.assertEqual(sorted(z.forutsattningar("378", MIG, status)), ["375", "376", "377"])
         self.assertEqual(z.forvantat_fore("378", status), (26, 0, 163, 1))
         rad = [r for r in res.ladda()["migrationer"] if r["nummer"] == 378]
         self.assertEqual(len(rad), 1)
