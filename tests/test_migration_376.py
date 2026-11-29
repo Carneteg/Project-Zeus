@@ -133,8 +133,8 @@ class Migration376(unittest.TestCase):
 
     def test_status_och_reservation(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("376", status["ej_i_drift"])
-        self.assertNotIn("376", status["i_drift"])
+        # Före drift står 376 i ej_i_drift, efter drift i i_drift (kvittot flyttar raden).
+        self.assertIn("376", status["ej_i_drift"] + status["i_drift"])
         text = status["driftordning"]["376"]
         for ord_ in ("Kräver 081, 091, 209 och 365 (i drift)", "tests/db/leveranskvitto_376.sh",
                      "supabase/rollback/376_leveranskvitto.sql", "zeus_selftest_leveranskvitto_376 10/10",
