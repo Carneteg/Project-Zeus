@@ -958,8 +958,9 @@ if ! ZEUS_TEST_DB="$DB" sh "$DIR/reservation_las_264.sh"; then fail=1; fi
 $Q -d "$DB" -f "$DIR/kontrollkvitto_267.sql"
 # 274: riskbaserade kvalitetsbevis, ägarspärr, fynd, versionsbindning och återspelning.
 $Q -d "$DB" -f "$DIR/riskbaserad_kvalitet_274.sql"
-# 275: intern verifiering behåller FK, claim, kravbindning och immutable utfall.
-$Q -d "$DB" -f "$DIR/intern_verifiering_275.sql"
+# Prova 275:s beteende med senare ändringar installerade. Återinstallation
+# av 275:s originaldefinitioner provas vid 275 i nummerloopen.
+$Q -v enbart_beteende_275=1 -d "$DB" -f "$DIR/intern_verifiering_275.sql"
 # 268 skriver bara en testdefinition; inget budgetvärde ändras av migrationsfilen. Körs sist så
 # takvärdet inte påverkar senare prov.
 $Q -d "$DB" -c "update public.zeus_installningar set varde='5000'::jsonb where nyckel='budget.manadstak_totalt_sek'"

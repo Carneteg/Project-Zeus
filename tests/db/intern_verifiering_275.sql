@@ -40,6 +40,8 @@ begin
 end $prov$;
 rollback;
 
+\if :{?enbart_beteende_275}
+\else
 -- Återinstallation ändrar inte definitioner, metodvillkor, rättigheter eller historiska utfall.
 begin;
 create temp table ddl_fore_intern_275 as
@@ -71,3 +73,4 @@ begin
     raise exception '275: återinstallation ändrade definitioner, rättigheter eller historik';end if;
 end $prov$;
 rollback;
+\endif
