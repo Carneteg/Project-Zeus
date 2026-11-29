@@ -1158,6 +1158,16 @@
    "skiva": 9,
    "status": "byggd",
    "motivering": "Tobias 2026-11-29: \"jag vill ha en company map med vad all mina agenter gör\" (byggplanen K6)."
+  },
+  {
+   "id": "projekt.projektlage",
+   "funktion": "Projektläge per projekt: senaste verifierade resultat (senaste klara leveranskvittot i zeus_projekt_leveranskvitton, 376), nästa åtgärd, ansvarig, hinder och när Zeus agerar igen, på projektsidan och i Alla projekt",
+   "idag": null,
+   "ny": "#projektsida",
+   "niva": "projekt",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "#1141 punkt 2 (#1144) och byggplanens K3. Läsfel visas som Kunde inte läsas, inget klart kvitto som Inget verifierat resultat ännu."
   }
  ]
 }
