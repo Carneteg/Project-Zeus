@@ -2267,6 +2267,25 @@
       "pr": 1163
     },
     {
+      "id": "c6-skugglage-facit-20261129",
+      "vad": "C6, första halvan: facit för skuggläget med åtta verkliga beslutspunkter ur Elpriskollens historik 23–28/11 (SELECT mot agent_tasks, agent_events, zeus_byggplaner, zeus_byggorder, zeus_repo_lasningar, zeus_projektbyggen, zeus_arende och läsning av zeus-projekt/elpriskollen). Sluten lista med tio åtgärdstyper efter projektledarens beslutsrätt, och ett prov utan modellanrop. Körningen genom Växeln kommer efter ägarens granskning, i en egen PR. Ingen migration, ingen kod i drift.",
+      "kedjesteg": "C6",
+      "byggare": "claude",
+      "granskare": "fristående underagent (Anthropic)",
+      "reserv": "codex",
+      "arende": 1134,
+      "status": "oppen",
+      "skrivomrade": "docs/zeus/skugglage/** (ny), tests/test_skugglage_facit.py (ny), docs/zeus/overlamning/c6-skugglage-facit-20261129.md (ny), docs/zeus/RESERVATIONER.json",
+      "klart": "Facit mergat och granskat av ägaren; därefter körning genom Växeln och andel rimliga beslut redovisad i docs/zeus/skugglage/",
+      "beroenden": [
+        "C5"
+      ],
+      "kraver_tobias": "Ja: läser facit före körningen (BYGGPLAN C6)",
+      "lage": "Facit skrivet 29/11 och rättat efter faktagranskningen (GODKÄNN EFTER RÄTTNING på 94688718); väntar på ägarens granskning. C5 är mergad i zeus-projekt/elpriskollen (PR #3, f62191c) men står ännu som redo i BYGGPLAN.json. PR #1165.",
+      "gren": "claude/c6-skugglage-facit",
+      "pr": 1165
+    },
+    {
       "id": "claude-k2-projektmall-20261129",
       "vad": "K2: projektmall/PROJEKT.md (arbetsunderlaget i Elpriskollens fem rubriker, med platshållare) och projektmall/.vercelignore (tillåtelselista: index.html, zeus-besok.js, zeus-vantelista.js, zeus-kontakt.js), så att ett nytt projekt får båda från start och styrfilerna aldrig serveras publikt. Prov i mallen (tests/vercelignore.test.js) och i tests/test_projektmall.py. Ingen migration, ingen ändring i cloud/.",
       "kedjesteg": "K2",
