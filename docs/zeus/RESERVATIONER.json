@@ -293,16 +293,16 @@
       "agare": "claude",
       "gren": "claude/granskarprov-368",
       "pr": null,
-      "syfte": "Granskarprov i återprovskedjan (273): zeus_modell_godkannande är tom i drift, så 273:s kandidatgrind släpper ingen granskare i en annan familj än anthropic. Ägaren har sagt ja till ett kontrollprov. För klassen granska blir kontrollprovet i Växeln (recovery.ts) ett granskningsprov med en känd felaktig diff och verktyget utlatande; 368 ersätter zeus_modellanslutning_slutfor (ett klarat granskarprov skriver ett godkännande med provets version och pris, ett underkänt ett underkännande; anslutningen följer anropet) och zeus_modellanslutning_kandidat (för granska bara aktuell provversion och pris), och lägger zeus_granskarprov_bestall(provider, model), som köar ett prov för en granskarmodell i arbetsytan zeus.",
-      "status": "reserverad"
+      "syfte": "Granskarprov i återprovskedjan (273): zeus_modell_godkannande är tom i drift, så 273:s kandidatgrind släpper ingen granskare i en annan familj än anthropic. Ägaren har sagt ja till ett kontrollprov. För klassen granska blir kontrollprovet i Växeln (recovery.ts) ett granskningsprov med en känd felaktig diff och verktyget utlatande; 368 ersätter zeus_modellanslutning_slutfor (ett klarat granskarprov skriver ett godkännande med provets version och pris, ett underkänt ett underkännande; anslutningen följer anropet) och zeus_modellanslutning_kandidat (för granska bara aktuell provversion och pris), och lägger zeus_granskarprov_bestall(provider, model), som köar ett prov för en granskarmodell i arbetsytan zeus. Struken 2026-11-28 (Tobias: \"Stryk 368\", AGARBESLUT): driftens torrkörning stoppade vid självtestet med 7/9 (fixturen i del 6 krockade med en befintlig anslutning med prov för openai/gpt-6-luna i arbetsytan zeus). Filen ligger i supabase/migrations/strukna/; ersatt av 373.",
+      "status": "struken"
     },
     {
-      "nummer": 370,
-      "agare": "codex",
-      "gren": "codex/1140-370-omplanering",
-      "pr": 1143,
-      "syfte": "#1140 punkt 1: tekniska planeringsfel provas om inom budget och dygnstak; ett stoppat syskon fryser inte oberoende delar",
-      "status": "oppen"
+      "nummer": 373,
+      "agare": "claude",
+      "gren": "claude/granskarprov-373",
+      "pr": null,
+      "syfte": "Ersätter den strukna 368 (granskarprov i återprovskedjan) med samma funktioner. Driftens torrkörning av 368 stoppade vid zeus_selftest_granskarprov_368 med 7/9: del 6 valde openai/gpt-6-luna (klassa) som andra modell, men den har redan en anslutning med prov i arbetsytan zeus, så inserten krockade med den unika nyckeln och del 9 föll som följd. 373 väljer modellen bara bland modeller utan en anslutning med prov; självtestets md5 är ny. Prov i driftens form (tests/db/granskarprov_373.sh). Kräver 038 och 273 i drift och Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json och tests/db/selftest.sh.",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -2088,6 +2088,40 @@
       "pr": null
     },
     {
+      "id": "373-granskarprov-20261128",
+      "vad": "Migration 373 ersätter den strukna 368: samma funktioner, självtestets del 6 rättad så att den håller i en databas med driftens form (en anslutning med prov för klassa-modellen hos granskarens leverantör i arbetsytan zeus). Driftens torrkörning av 368 gav 7/9.",
+      "kedjesteg": "undantag (rött i drift: ingen granskare i en annan familj kan väljas, så byggorder i granskas får ingen granskare)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "reserv": "codex",
+      "arende": null,
+      "status": "pågår",
+      "skrivomrade": "supabase/migrations/373_granskarprov.sql (ny), supabase/migrations/strukna/368_granskarprov.sql (flyttad) och strukna/README.md, supabase/rollback/373_granskarprov.sql (flyttad från 368), tests/db/granskarprov_373.sh (från 368), tests/test_migration_373.py (från 368), tests/db/selftest.sh (SLUTPROV del 2), scripts/isolerat_prov.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (deferred), docs/zeus/CI.md (tabellen över delar), supabase/migrations/STATUS.json, docs/zeus/AGARBESLUT.md (strykningen), den här filen och den byggda sites-admin/v3/index.html.",
+      "klart": "sh tests/db/granskarprov_373.sh grön (driftens form, 373 9/9, 368:s gamla del 6 7/9, stopp, torrkörning, ägarens väg, mutationer, nattpasset före och efter, återställning); tests.test_migration_373, tests.test_reservationer, tests.test_contracts och tests.test_isolerat_prov gröna.",
+      "beroenden": "038 och 273 i drift. Ett godkännande kräver Växeln med granskarprovets recovery.ts publicerad; utan den ändrar 373 inget beteende.",
+      "kraver_tobias": "Ja för merge (supabase/migrations/ står på C-listan), drift-ja bundet till 373:s sha256; 368:s drift-ja gäller inte 373. Strykningen av 368: Tobias 2026-11-28 \"Stryk 368\" (AGARBESLUT).",
+      "lage": "Byggd lokalt på grenen från main f219958f; inte pushad, ingen PR.",
+      "gren": "claude/granskarprov-373",
+      "pr": null
+    },
+    {
+      "id": "cursor-projektlage-kommandobryggan-20261128",
+      "vad": "#1141: projektläget i Kommandobryggan (nästa åtgärd, ansvarig, hinder, när Zeus agerar igen, plats för projektledarens beslut). Punkt 1 (mallens fristående prov) är redan i PR #1136.",
+      "kedjesteg": "K4 / R6 (projekt synliga; läge per projekt)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "reserv": "claude",
+      "arende": 1141,
+      "status": "pågår",
+      "skrivomrade": "sites-admin/v3/src/js/63-projektsidor.js, sites-admin/v3/src/css/09-projekt-rail.css, sites-admin/v3/index.html (build), sites-admin/test-v3-projektsidor.cjs, docs/zeus/RESERVATIONER.json (egen rad), docs/zeus/overlamning/cursor-projektlage-kommandobryggan-20261128.md, docs/LESSONS.md",
+      "klart": "Rematch main. Överclaim kvar. Tip-sha synkad (se PR-head). Exact GODKÄNN på ab80889d.",
+      "beroenden": "Punkt 1 (#1136) klar separat. Ingen cloud/supabase. zeus_nasta_plan_hinder saknar klient-grant; hinder speglas via lage/puls/förlopp/repo_orsak.",
+      "kraver_tobias": "Nej för merge av denna PR (sites-admin BK-A per AUTONOMI.md). Claude mergar efter GODKÄNN på exakt tip + grön CI.",
+      "gren": "cursor/projektlage-kommandobryggan-b451",
+      "pr": 1144,
+      "lage": "PR #1144: Exact GODKÄNN på tip ab80889d (rematch main + överclaim + tip se PR-head). Claude omgranskar tip efter tip-freeze. Cursor mergar inte."
+    },
+    {
       "id": "cursor-projektmall-ci-preview-20261127",
       "vad": "#1134 Cursor-skiva: mallens CI och npm test gröna (Elpriskollen som prov); dokumentera obligatoriska mergekontroller; ingen kontroll eller kriterium i mallen får kräva Vercel Preview.",
       "kedjesteg": "K4 (projektmallen; Elpriskollen till publicerad sida)",
@@ -2183,6 +2217,40 @@
       "lage": "PR #1148. Rematch main 5470574f (#1151 flake-fix). Exact GODKÄNN binder till tip. Cursor mergar inte — Claude mergar vid grön CI (Tobias «1148 du mergar»).",
       "gren": "cursor/pr-mall-hinder-bevis-b268",
       "pr": 1148
+    },
+    {
+      "id": "cursor-k7-pengar-sok-20261128",
+      "vad": "BYGGPLAN K7 (#1149): kortet Pengar visar gemensamt månadstak, Zeus egen drift och modelltrafik genom Växeln med värde, förbrukat denna månad och Ändra. Sökningen visar värdet på raden, också från zeus_workspaces, och Ändra öppnar formuläret direkt. En rad utan värde visar Öppna. Ingen migration.",
+      "kedjesteg": "K7 (Kommandobryggan, hitta inställningar)",
+      "byggare": "cursor",
+      "granskare": "fristående Cursor-underagent",
+      "reserv": "claude",
+      "arende": 1149,
+      "status": "pågår",
+      "skrivomrade": "sites-admin/v3/src/js/61-forenklad.js, sites-admin/v3/src/js/47-zeus-installningar.js, sites-admin/v3/src/css/02-komponenter.css, sites-admin/v3/src/css/07-forenklad.css, sites-admin/v3/index.html (build), sites-admin/test-v3-installningar.cjs, docs/zeus/RESERVATIONER.json (egen rad), docs/zeus/overlamning/cursor-k7-pengar-sok-20261128.md, docs/zeus/BYGGPLAN.json (egen rad K7), docs/LESSONS.md",
+      "klart": "node sites-admin/test-v3-installningar.cjs visar Zeus egen drift med värde i kortet Pengar; fristående Cursor-underagent GODKÄNN på exakt head; grön CI. Claude mergar enligt BK-A. Cursor mergar inte.",
+      "beroenden": "Inga. K5 är pågår i #1148 och väntar på Claudes merge.",
+      "kraver_tobias": "Nej. Ingen fil på C-listan och ingen migration.",
+      "lage": "PR #1156. Kod d6caff48. Prov test-v3-installningar grönt. Cursor mergar inte. Claude mergar enligt BK-A efter GODKÄNN på exakt head och grön CI.",
+      "gren": "cursor/k7-pengar-sok-bdfe",
+      "pr": 1156
+    },
+    {
+      "id": "claude-order-zeus-klarar-uppdrag-20261128",
+      "vad": "Ägarbeslutet 28/11: ordern \"Zeus klarar sina uppdrag\" ordagrant i AGARBESLUT.md, stegen Z0–Z5 samt K8, K9 och C15 i BYGGPLAN.json, och översikten i BYGGPLAN.md. Företrädet står i ordern: steg 0 först, och 11/12-provet före steg 3–5. Bokför också status och länk på andra parters mergade rader (K5, K7 och X5), enligt BYGGPLAN.md punkt 5:s undantag. Ingen migration, ingen kod.",
+      "kedjesteg": "styrning (ägarbeslut och byggplan)",
+      "byggare": "claude",
+      "granskare": "fristående underagent (Anthropic)",
+      "reserv": "codex",
+      "arende": 1134,
+      "status": "pågår",
+      "skrivomrade": "docs/zeus/AGARBESLUT.md, docs/zeus/BYGGPLAN.json, docs/zeus/BYGGPLAN.md, docs/zeus/RESERVATIONER.json, sites-admin/v3/index.html (build)",
+      "klart": "AGARBESLUT och BYGGPLAN mergade; byggplan.py ger rätt nästa uppgift per part",
+      "beroenden": [],
+      "kraver_tobias": "Ja: merge (AGARBESLUT.md och BYGGPLAN.json står på C-listan)",
+      "lage": "Kod c2b86b5c plus andra rättningsrundan efter fristående granskning; PR #1161 öppen",
+      "gren": "claude/order-zeus-klarar-uppdrag",
+      "pr": 1161
     },
     {
       "id": "codex-1140-370-omplanering",
