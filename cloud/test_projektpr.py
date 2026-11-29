@@ -92,13 +92,7 @@ class FakeDb:
     def ladda_upp_bevis(self, sokvag, data):
         self.bilder.append((sokvag, data))
 
-    projekt_adress = None  # #1134: zeus_projektbyggen.url
-
-    def projekt_url(self, project_id):
-        self.rpcs.append(('projekt_url', project_id))
-        return self.projekt_adress
-
-    def namn(self, utan=('zeus_byggorder_kontext', 'zeus_bevis_logga', 'zeus_skyddsbrott_logga', 'projekt_url')):
+    def namn(self, utan=('zeus_byggorder_kontext', 'zeus_bevis_logga', 'zeus_skyddsbrott_logga')):
         return [n for n, _ in self.rpcs if n not in utan]
 
     def avsluta_uppdrag(self, task_id, ok, text):
@@ -647,23 +641,85 @@ def vercel(state, context='Vercel'):
     return {'context': context, 'state': state, 'target_url': 'https://vercel.com/zeus/zeus-polymorphic/x'}
 
 
+class KvittoDb(FakeDb):
+    """376: databasens leveranskvitto i liten skala. De fem värden databasen själv läser (PR, head, granskad sha,
+    zeus_projektbyggen.url och besöksraden) står här som fält; klar bara när alla tio finns, som
+    zeus_projekt_leveranskvitto_bedom."""
+    NYCKEL = 'lk-0123456789abcdef'
+
+    def __init__(self, *, url=None, besok_efter=0, **kw):
+        super().__init__(**kw)
+        self.url, self.besok_efter, self.besok = url, besok_efter, False
+        self.kv = None
+
+    def bedom(self):
+        k = self.kv
+        if k['status'] == 'klar':
+            return dict(k)
+        saknas = []
+        if not k['last_commit']:
+            saknas.append('last_commit')
+        if k['vercel_status'] != 'klar':
+            saknas.append('vercel_status')
+        w = k['webblasarprov']
+        if not w or not w['gick'] or w['priser'] < 1:
+            saknas.append('webblasarprov')
+        if (self.url or '').rstrip('/') != k['adress']:
+            saknas.append('projekt_url')
+        if not self.besok:
+            saknas.append('besoksrad')
+        k['saknas'] = saknas
+        k['korning'] = 'fel' if k['vercel_status'] == 'fel' or (w and not w['gick']) else 'gick' if w else 'pagar'
+        k['status'] = 'klar' if not saknas else 'ofullstandig'
+        return dict(k)
+
+    def rpc(self, name, args):
+        if name == 'zeus_projekt_publicerad_moln':
+            self.rpcs.append((name, args))
+            if self.kv is None:
+                self.kv = {'nyckel': self.NYCKEL, 'status': 'ofullstandig', 'webblasarprov': None,
+                           'url_registrerad': False, 'adress': args['p_adress'].rstrip('/')}
+            self.kv.update(last_commit=args['p_last_commit'], vercel_status=args['p_vercel'])
+            if args['p_vercel'] == 'klar' and self.url is None:
+                self.url, self.kv['url_registrerad'] = args['p_adress'], True
+            return self.bedom()
+        if name == 'zeus_projekt_webblasarprov_moln':
+            self.rpcs.append((name, args))
+            self.kv['webblasarprov'] = {'gick': args['p_gick'], 'priser': args['p_priser']}
+            return self.bedom()
+        if name == 'zeus_projekt_leveranskvitto_prova':
+            self.rpcs.append((name, args))
+            self.besok_efter -= 1
+            self.besok = self.besok or self.besok_efter <= 0
+            return self.bedom()
+        return super().rpc(name, args)
+
+
+def pris_prov(priser=24, gick=True):
+    anrop = []
+
+    def prov(url):
+        anrop.append(url)
+        return {'gick': gick, 'priser': priser if gick else 0, 'exempel': ['31,5 öre'] if gick and priser else [],
+                'orsak': None if gick else 'webbläsaren blev inte klar'}
+    prov.anrop = anrop
+    return prov
+
+
 class Publiceringen(Flodet):
-    """#1134: efter en lyckad merge till main registreras https://zeus-<slug>.vercel.app med zeus_projekt_publicerad
-    när Vercels produktionsdeploy av merge-commiten är klar. Förhandsvisningen är aldrig ett krav."""
+    """376 (#1134): efter en lyckad merge till main lämnas leveranskvittot. Vercels produktionsstatus på merge-commiten,
+    adressen och ett webbläsarprov med priser kommer från molnet; databasen sätter klar först när också besöksraden
+    finns. Ett 200-svar räcker aldrig, och förhandsvisningen är aldrig ett krav."""
 
-    def kor_pub(self, gh, *, adress=lambda url: False, db=None, **kw):
-        self.adressanrop = []
-
-        def adress_get(url):
-            self.adressanrop.append(url)
-            return adress(url)
+    def kor_pub(self, gh, *, prov=None, db=None, **kw):
+        self.prov = prov or pris_prov()
         self.sovningar = []
 
         def publicering(order, db, gh, sha, *, sleep):
             def sov(s):
                 self.sovningar.append(s)
-            return pp.registrera_publicering(order, db, gh, sha, sleep=sov, adress_get=adress_get, **kw)
-        db = db or FakeDb()
+            return pp.registrera_publicering(order, db, gh, sha, sleep=sov, prov=self.prov, **kw)
+        db = db or KvittoDb()
         granskare = FakeVaxel([[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',
                                  'input': {'godkand': True, 'motivering': 'Ordern är uppfylld och CI är grön.',
                                            'kriterier': []}}]])
@@ -671,76 +727,123 @@ class Publiceringen(Flodet):
         byggare = FakeVaxel([[tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
                              [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]])
         fabrik = {'koda-liten': byggare, 'granska': granskare}
-        res = pp.run_order(order(), db=db, tokens=self.token, vaxel_factory=lambda klass, pv: fabrik[klass],
+        self.order = order()
+        res = pp.run_order(self.order, db=db, tokens=self.token, vaxel_factory=lambda klass, pv: fabrik[klass],
                            workroot=self.work / 'r', run_id=123, request=gh,
                            sandbox=lambda root, cmd, **k: (0, 'ok'), run=self.run_git, sleep=lambda s: None,
                            publicering=publicering)
         return res, db
 
-    def publicerade(self, db):
-        return [a for n, a in db.rpcs if n == 'zeus_projekt_publicerad']
+    def anrop(self, db, namn):
+        return [a for n, a in db.rpcs if n == namn]
 
-    def test_lyckad_merge_och_klar_deploy_registrerar_adressen(self):
+    def bas(self):
+        return subprocess.run(['git', '--git-dir', str(self.bare), 'rev-parse', 'main'], check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    def test_alla_tio_varden_ger_klar(self):
         gh = FakeGitHub()
         gh.sha_statuses[MERGE_SHA] = [vercel('success')]
-        res, db = self.kor_pub(gh)
+        res, db = self.kor_pub(gh, db=KvittoDb(besok_efter=2))
         self.assertTrue(res['ok'])
-        self.assertEqual(db.namn(), ['zeus_byggorder_inlamnad', 'zeus_byggorder_granskad', 'zeus_projekt_publicerad'])
-        self.assertEqual(self.publicerade(db), [{'p_projekt': order()['project_id'], 'p_vercel': None,
-                                                 'p_url': ADRESS}])
+        self.assertEqual(db.namn(), ['zeus_byggorder_inlamnad', 'zeus_byggorder_granskad', 'zeus_projekt_publicerad_moln',
+                                     'zeus_projekt_webblasarprov_moln', 'zeus_projekt_leveranskvitto_prova',
+                                     'zeus_projekt_leveranskvitto_prova'])
+        self.assertEqual(self.anrop(db, 'zeus_projekt_publicerad_moln'), [{
+            'p_order': self.order['order_id'], 'p_last_commit': self.bas(), 'p_mergad_sha': MERGE_SHA,
+            'p_vercel': 'klar', 'p_adress': ADRESS}])
+        self.assertEqual(self.anrop(db, 'zeus_projekt_webblasarprov_moln'), [{
+            'p_order': self.order['order_id'], 'p_adress': ADRESS, 'p_gick': True, 'p_priser': 24,
+            'p_exempel': ['31,5 öre']}])
+        # Webbläsaren öppnar adressen med markören och kvittots nyckel, så att besöksraden kan knytas till kvittot.
+        self.assertEqual(self.prov.anrop, [ADRESS + '/?utm_source=zeus-leveranskvitto&utm_content=' + KvittoDb.NYCKEL])
+        self.assertIs(res['publicering']['klar'], True)
         self.assertIs(res['publicering']['registrerad'], True)
+        self.assertEqual(res['publicering']['utfall'], 'klar')
         self.assertEqual(res['publicering']['bevis'], 'vercel_success')
-        self.assertIn(ADRESS, res['text'])
-        self.assertEqual(self.adressanrop, [])  # Vercel sa READY; adressen behöver inte provas
+        self.assertIn('alla tio värden', res['text'])
+        self.assertEqual(self.sovningar, [pp.BESOK_INTERVALL_S] * 2)
         # Statusen lästes på merge-commiten, inte på PR:ens head.
         self.assertIn(('GET', f'/repos/zeus-projekt/polymorphic/commits/{MERGE_SHA}/status'),
                       [(m, x) for m, x, _ in gh.anrop])
+        self.assertNotIn('zeus_projekt_publicerad', pp.RPC)
+
+    def test_200_svar_utan_besoksrad_ger_inte_klar(self):
+        """Det granskaren annars skulle hitta: sidan svarar och priserna syns, men ingen besöksrad sparas."""
+        gh = FakeGitHub()
+        gh.sha_statuses[MERGE_SHA] = [vercel('success')]
+        res, db = self.kor_pub(gh, db=KvittoDb(besok_efter=10 ** 6))
+        self.assertTrue(res['ok'])
+        self.assertIs(res['publicering']['klar'], False)
+        self.assertEqual(res['publicering']['utfall'], 'ofullstandig')
+        self.assertEqual(res['publicering']['kvitto']['saknas'], ['besoksrad'])
+        self.assertIn('saknas: besoksrad', res['text'])
+        self.assertNotIn('alla tio', res['text'])
+        # Väntan på besöksraden är begränsad.
+        self.assertEqual(self.sovningar, [pp.BESOK_INTERVALL_S] * (pp.BESOK_VANTA_S // pp.BESOK_INTERVALL_S))
+        self.assertIs(self.anrop(db, 'zeus_byggorder_granskad')[0]['p_godkand'], True)
+
+    def test_utan_vercelstatus_racker_inget_200_svar(self):
+        gh = FakeGitHub()
+        gh.sha_statuses[MERGE_SHA] = []
+        res, db = self.kor_pub(gh, vanta_s=40, intervall_s=20)
+        self.assertTrue(res['ok'])
+        self.assertEqual(self.anrop(db, 'zeus_projekt_publicerad_moln')[0]['p_vercel'], None)
+        self.assertEqual(self.anrop(db, 'zeus_projekt_webblasarprov_moln'), [])
+        self.assertEqual(self.prov.anrop, [])  # inget webbläsarprov utan Vercels klar
+        self.assertIs(res['publicering']['registrerad'], False)
+        self.assertIs(res['publicering']['klar'], False)
+        self.assertEqual(res['publicering']['utfall'], 'ingen_status')
+        self.assertIsNone(db.url)
+        self.assertEqual(self.sovningar, [20, 20])
+        self.assertFalse(hasattr(pp, 'adress_svarar'))
 
     def test_deploy_som_blir_klar_under_vantan(self):
         gh = FakeGitHub()
         gh.sha_statuses[MERGE_SHA] = [[], [vercel('pending')], [vercel('success')]]
         res, db = self.kor_pub(gh)
-        self.assertEqual(len(self.publicerade(db)), 1)
-        self.assertEqual(self.sovningar, [pp.PUBLICERING_INTERVALL_S] * 2)
+        self.assertEqual(self.anrop(db, 'zeus_projekt_publicerad_moln')[0]['p_vercel'], 'klar')
+        # Två varv på Vercel, sedan ett varv tills besöksraden finns.
+        self.assertEqual(self.sovningar, [pp.PUBLICERING_INTERVALL_S] * 2 + [pp.BESOK_INTERVALL_S])
+        self.assertIs(res['publicering']['klar'], True)
 
-    def test_deploy_ej_klar_registrerar_inget_och_stoppar_inget(self):
+    def test_deploy_ej_klar_ger_ofullstandigt_kvitto_och_stoppar_inget(self):
         gh = FakeGitHub()
         gh.sha_statuses[MERGE_SHA] = [vercel('pending')]
-        res, db = self.kor_pub(gh, adress=lambda url: True)
+        res, db = self.kor_pub(gh)
         self.assertTrue(res['ok'])
-        self.assertEqual(self.publicerade(db), [])
+        self.assertEqual(self.anrop(db, 'zeus_projekt_publicerad_moln')[0]['p_vercel'], 'vantar')
+        self.assertEqual(self.prov.anrop, [])
         self.assertIs(res['publicering']['registrerad'], False)
         self.assertIn('inte klar', res['text'])
         self.assertIn('godkänd och mergad', res['text'])
-        self.assertEqual(self.adressanrop, [])  # en pågående deploy ersätts aldrig av adressprovet
-        # Väntan är begränsad.
         self.assertEqual(len(self.sovningar), pp.PUBLICERING_VANTA_S // pp.PUBLICERING_INTERVALL_S)
-        self.assertIs([a for n, a in db.rpcs if n == 'zeus_byggorder_granskad'][0]['p_godkand'], True)
+        self.assertIs(self.anrop(db, 'zeus_byggorder_granskad')[0]['p_godkand'], True)
 
-    def test_misslyckad_deploy_registrerar_inget(self):
+    def test_misslyckad_deploy_ger_korning_fel(self):
         gh = FakeGitHub()
         gh.sha_statuses[MERGE_SHA] = [vercel('failure')]
-        res, db = self.kor_pub(gh, adress=lambda url: True)
+        res, db = self.kor_pub(gh)
         self.assertTrue(res['ok'])
-        self.assertEqual(self.publicerade(db), [])
+        self.assertEqual(self.anrop(db, 'zeus_projekt_publicerad_moln')[0]['p_vercel'], 'fel')
+        self.assertEqual(res['publicering']['kvitto']['korning'], 'fel')
         self.assertIn('misslyckades', res['publicering']['text'])
         self.assertEqual(self.sovningar, [])
+        self.assertEqual(self.prov.anrop, [])
 
-    def test_utan_vercelstatus_avgor_adressen(self):
-        for svarar, antal in ((True, 1), (False, 0)):
-            with self.subTest(svarar=svarar):
+    def test_webblasarprov_utan_priser_eller_som_inte_gick(self):
+        for prov, saknas in ((pris_prov(priser=0), 'webblasarprov'), (pris_prov(gick=False), 'webblasarprov')):
+            with self.subTest(prov=prov):
                 self.tearDown()
                 self.setUp()
                 gh = FakeGitHub()
-                gh.sha_statuses[MERGE_SHA] = []
-                res, db = self.kor_pub(gh, adress=lambda url: svarar, vanta_s=40, intervall_s=20)
-                self.assertTrue(res['ok'])
-                self.assertEqual(len(self.publicerade(db)), antal)
-                self.assertEqual(res['publicering']['bevis'], 'adress_svarar' if svarar else None)
-                if svarar:
-                    self.assertIn('bara reservprovet', res['text'])
-                self.assertEqual(self.adressanrop, [ADRESS])
-                self.assertEqual(self.sovningar, [20, 20])
+                gh.sha_statuses[MERGE_SHA] = [vercel('success')]
+                res, db = self.kor_pub(gh, prov=prov)
+                self.assertIs(res['publicering']['klar'], False)
+                self.assertIn(saknas, res['publicering']['kvitto']['saknas'])
+        # Ett prov som inte gick: ingen väntan på besöksraden.
+        self.assertEqual(self.sovningar, [])
+        self.assertIn('webbläsarprovet: webbläsaren blev inte klar', res['text'])
 
     def test_forhandsvisning_saknas_eller_blockerad_paverkar_inte(self):
         for pr_status in ([], [vercel('failure')], [vercel('error', 'Vercel – zeus-polymorphic')]):
@@ -752,25 +855,25 @@ class Publiceringen(Flodet):
                 gh.sha_statuses[MERGE_SHA] = [vercel('success')]
                 res, db = self.kor_pub(gh)
                 self.assertTrue(res['ok'])
-                self.assertEqual(len(self.publicerade(db)), 1)
+                self.assertIs(res['publicering']['klar'], True)
 
     def test_annat_vercelprojekt_raknas_inte(self):
         gh = FakeGitHub()
         gh.sha_statuses[MERGE_SHA] = [vercel('success', 'Vercel – zeus-annat'), vercel('success', 'Vercel Preview')]
         res, db = self.kor_pub(gh, vanta_s=0)
-        self.assertEqual(self.publicerade(db), [])
-        self.assertEqual(self.adressanrop, [ADRESS])  # ingen status för just zeus-polymorphic
+        self.assertEqual(self.anrop(db, 'zeus_projekt_publicerad_moln')[0]['p_vercel'], None)
+        self.assertEqual(self.prov.anrop, [])
 
     def test_eget_projekts_namngivna_status_raknas(self):
         gh = FakeGitHub()
         gh.sha_statuses[MERGE_SHA] = [vercel('success', 'Vercel – zeus-polymorphic')]
         res, db = self.kor_pub(gh)
-        self.assertEqual(len(self.publicerade(db)), 1)
+        self.assertEqual(self.anrop(db, 'zeus_projekt_publicerad_moln')[0]['p_vercel'], 'klar')
 
     def test_databasens_nej_stoppar_inte_kedjan(self):
-        class NejDb(FakeDb):
+        class NejDb(KvittoDb):
             def rpc(self, name, args):
-                if name == 'zeus_projekt_publicerad':
+                if name == 'zeus_projekt_publicerad_moln':
                     self.rpcs.append((name, args))
                     raise RuntimeError("{'message': 'zeus_spärr: projektet saknar publicera i mandatet eller är inte aktivt'}")
                 return super().rpc(name, args)
@@ -779,72 +882,58 @@ class Publiceringen(Flodet):
         res, db = self.kor_pub(gh, db=NejDb())
         self.assertTrue(res['ok'])
         self.assertIs(res['publicering']['registrerad'], False)
+        self.assertIs(res['publicering']['klar'], False)
         self.assertIn('saknar publicera', res['publicering']['text'])
-        self.assertIs([a for n, a in db.rpcs if n == 'zeus_byggorder_granskad'][0]['p_godkand'], True)
+        self.assertIs(self.anrop(db, 'zeus_byggorder_granskad')[0]['p_godkand'], True)
 
     def test_ingen_publicering_utan_merge(self):
         gh = FakeGitHub(merge=409)
         gh.sha_statuses[MERGE_SHA] = [vercel('success')]
-        res, db = self.kor_pub(gh, adress=lambda url: True)
+        res, db = self.kor_pub(gh)
         self.assertFalse(res['ok'])
-        self.assertEqual(self.publicerade(db), [])
+        self.assertEqual(self.anrop(db, 'zeus_projekt_publicerad_moln'), [])
         self.assertIsNone(res['publicering'])
-        self.assertEqual(self.adressanrop, [])
+        self.assertEqual(self.prov.anrop, [])
 
-    def test_okand_merge_sha_registrerar_inget(self):
+    def test_okand_merge_sha_ger_inget_kvitto(self):
         gh = FakeGitHub()
-        res = pp.registrera_publicering(order(), FakeDb(), pp.GitHub('zeus-projekt/polymorphic', 'tok-1', gh), None,
-                                        sleep=lambda s: None, adress_get=lambda url: True)
-        self.assertEqual((res['registrerad'], res['utfall']), (False, 'okand_sha'))
+        db = KvittoDb()
+        res = pp.registrera_publicering(order(), db, pp.GitHub('zeus-projekt/polymorphic', 'tok-1', gh), None,
+                                        sleep=lambda s: None, prov=pris_prov())
+        self.assertEqual((res['registrerad'], res['klar'], res['utfall']), (False, False, 'okand_sha'))
+        self.assertEqual(db.rpcs, [])
 
     def test_ogiltig_slug_bygger_ingen_adress(self):
         for slug in ('x.evil.se/', 'A', 'elpris/../x', None, 'ab' * 20):
             with self.subTest(slug=slug):
-                db = FakeDb()
+                db = KvittoDb()
                 res = pp.registrera_publicering(order(slug=slug), db, None, MERGE_SHA, sleep=lambda s: None,
-                                                adress_get=lambda url: self.fail('adressen provades'))
+                                                prov=lambda url: self.fail('webbläsaren startades'))
                 self.assertEqual(res['utfall'], 'ogiltig_slug')
                 self.assertEqual(db.rpcs, [])
 
-    def test_befintlig_adress_skrivs_inte_over(self):
-        db = FakeDb()
-        db.projekt_adress = 'https://elpriskollen.se/'
+    def test_ogiltig_last_commit_skickas_som_saknad(self):
+        o = order()
+        o['_last_commit'] = 'main'
         gh = FakeGitHub()
         gh.sha_statuses[MERGE_SHA] = [vercel('success')]
-        res, db = self.kor_pub(gh, db=db, adress=lambda url: True)
+        db = KvittoDb(besok_efter=0)
+        res = pp.registrera_publicering(o, db, pp.GitHub('zeus-projekt/polymorphic', 'tok-1', gh), MERGE_SHA,
+                                        sleep=lambda s: None, prov=pris_prov())
+        self.assertIsNone(self.anrop(db, 'zeus_projekt_publicerad_moln')[0]['p_last_commit'])
+        self.assertIs(res['klar'], False)
+        self.assertIn('last_commit', res['kvitto']['saknas'])
+
+    def test_befintlig_adress_skrivs_inte_over(self):
+        db = KvittoDb(url='https://elpriskollen.se/', besok_efter=0)
+        gh = FakeGitHub()
+        gh.sha_statuses[MERGE_SHA] = [vercel('success')]
+        res, db = self.kor_pub(gh, db=db)
         self.assertTrue(res['ok'])
-        self.assertEqual(self.publicerade(db), [])
-        self.assertEqual(res['publicering']['utfall'], 'har_redan_adress')
-        self.assertIn('skrivs inte över', res['text'])
-        self.assertEqual(self.sovningar, [])
-        self.assertNotIn(('GET', f'/repos/zeus-projekt/polymorphic/commits/{MERGE_SHA}/status'),
-                         [(m, x) for m, x, _ in gh.anrop])
-
-    def test_databasens_adress_lases_ur_projektbyggen(self):
-        anrop = []
-
-        class Kedja:
-            def __init__(self, data):
-                self.data = data
-
-            def __getattr__(self, namn):
-                def steg(*a):
-                    anrop.append((namn, a))
-                    return self
-                return steg
-
-        class Klient:
-            def __init__(self, rader):
-                self.rader = rader
-
-            def table(self, namn):
-                anrop.append(('table', (namn,)))
-                return Kedja(self.rader)
-        self.assertEqual(pp.Databas(Klient([{'url': 'https://a.se'}]), None).projekt_url('p1'), 'https://a.se')
-        self.assertIn(('table', ('zeus_projektbyggen',)), anrop)
-        self.assertIn(('select', ('url',)), anrop)
-        self.assertIn(('eq', ('project_id', 'p1')), anrop)
-        self.assertIsNone(pp.Databas(Klient([]), None).projekt_url('p1'))
+        self.assertEqual(db.url, 'https://elpriskollen.se/')
+        self.assertIs(res['publicering']['registrerad'], False)
+        self.assertIs(res['publicering']['klar'], False)
+        self.assertEqual(res['publicering']['kvitto']['saknas'], ['projekt_url'])
 
     def test_avbrott_under_publiceringen_propagerar(self):
         def publicering(order, db, gh, sha, *, sleep):
@@ -862,36 +951,7 @@ class Publiceringen(Flodet):
                          sandbox=lambda root, cmd, **k: (0, 'ok'), run=self.run_git, sleep=lambda s: None,
                          publicering=publicering)
 
-    def test_omdirigering_godtas_inte(self):
-        for status, svar in ((200, True), (301, False), (302, False), (308, False), (404, False)):
-            with self.subTest(status=status):
-                conn = mock.MagicMock()
-                conn.getresponse.return_value.status = status
-                with mock.patch('http.client.HTTPSConnection', return_value=conn) as ctor:
-                    self.assertIs(pp.adress_svarar(ADRESS), svar)
-                ctor.assert_called_once_with('zeus-polymorphic.vercel.app', timeout=20)
-                conn.request.assert_called_once()
-                self.assertEqual(conn.request.call_args[0][:2], ('GET', '/'))
-                conn.close.assert_called_once()
-
-    def test_trasigt_http_svar_ger_false(self):
-        import http.client
-        for fel in (http.client.IncompleteRead(b''), http.client.BadStatusLine('x'), OSError('nät')):
-            with self.subTest(fel=type(fel).__name__):
-                conn = mock.MagicMock()
-                conn.getresponse.side_effect = fel
-                with mock.patch('http.client.HTTPSConnection', return_value=conn):
-                    self.assertIs(pp.adress_svarar(ADRESS), False)
-                conn.close.assert_called_once()
-
-    def test_avslutande_snedstreck_godtas(self):
-        conn = mock.MagicMock()
-        conn.getresponse.return_value.status = 200
-        with mock.patch('http.client.HTTPSConnection', return_value=conn) as ctor:
-            self.assertIs(pp.adress_svarar(ADRESS + '/'), True)
-        ctor.assert_called_once_with('zeus-polymorphic.vercel.app', timeout=20)
-
-    def test_projektvagen_registrerar_men_inte_import_eller_sjalvbygget(self):
+    def test_projektvagen_lamnar_kvitto_men_inte_import_eller_sjalvbygget(self):
         class Db:
             granskarfamiljer = None
 
@@ -899,7 +959,8 @@ class Publiceringen(Flodet):
                 return 'zeus-projekt'
         extra = pp._projekt_forbered(order(), Db(), {'ZEUS_BYGGARE_APP_ID': '1', 'ZEUS_BYGGARE_APP_KEY': 'k'})
         self.assertIs(extra['publicering'], pp.registrera_publicering)
-        self.assertIn('zeus_projekt_publicerad', pp.RPC)
+        for namn in ('zeus_projekt_publicerad_moln', 'zeus_projekt_webblasarprov_moln', 'zeus_projekt_leveranskvitto_prova'):
+            self.assertIn(namn, pp.RPC)
         # Självbygget och ett importerat repo mergas aldrig av Zeus; deras förberedelser ger ingen publicering.
         src = (ROOT / 'cloud' / 'sjalvbygge.py').read_text(encoding='utf-8')
         self.assertNotIn('publicering', src)
@@ -911,7 +972,76 @@ class Publiceringen(Flodet):
         for url in ('https://zeus-x.vercel.app.evil.se', 'http://zeus-elpriskollen.vercel.app',
                     'https://elpriskollen.vercel.app', 'https://zeus-elpriskollen.vercel.app/x', None):
             with self.subTest(url=url):
-                self.assertFalse(pp.adress_svarar(url))
+                res = pp.webblasarprov(url, run=lambda *a, **k: self.fail('webbläsaren startades'), binar='/bin/chrome')
+                self.assertEqual((res['gick'], res['priser']), (False, 0))
+
+
+class Webblasarprovet(unittest.TestCase):
+    """376: webbläsarprovet startar Chrome med en tom miljö mot projektets Vercel-adress och räknar priserna i den
+    färdiga DOM:en (skript och stilar räknas inte)."""
+    URL = ADRESS + '/?utm_source=zeus-leveranskvitto&utm_content=lk-0123456789abcdef'
+
+    def kor(self, dom, kod=0):
+        self.args = []
+
+        def run(args, **kw):
+            self.args.append((args, kw))
+            return subprocess.CompletedProcess(args, kod, dom.encode('utf-8'), b'')
+        return pp.webblasarprov(self.URL, run=run, binar='/usr/bin/chrome')
+
+    def test_priserna_raknas_i_den_fardiga_sidan(self):
+        dom = ('<html><head><style>.x{content:"9 kr"}</style><script>var p = "5 öre";</script></head><body>'
+               '<p>Snitt 45,3 öre/kWh.</p><ol><li><span>00:00</span><span>31,5 öre</span></li>'
+               '<li><span>01:00</span><span>-2,1 öre</span></li><li>1 234 kr</li></ol>'
+               '<footer>Spotpris i öre/kWh</footer></body></html>')
+        res = self.kor(dom)
+        self.assertEqual(res, {'gick': True, 'priser': 4, 'exempel': ['45,3 öre', '31,5 öre', '-2,1 öre', '1 234 kr'],
+                               'orsak': None})
+        args, kw = self.args[0]
+        self.assertEqual(args[-1], self.URL)
+        self.assertIn('--dump-dom', args)
+        self.assertIn('--headless=new', args)
+        self.assertEqual(sorted(kw['env']), ['HOME', 'PATH'])  # inga nycklar till webbläsaren
+        self.assertIn('--user-agent=' + pp.WEBBLASARE_UA, args)
+        self.assertEqual(kw['timeout'], pp.WEBBLASARE_S)
+
+    def test_user_agent_ar_ingen_robot_for_besok(self):
+        """Edge Function besok (supabase/functions/besok/logik.ts) kastar robotar; webbläsarprovets besök ska räknas."""
+        ts = (ROOT / 'supabase/functions/besok/logik.ts').read_text(encoding='utf-8')
+        m = re.search(r'^const ROBOT = /(.+)/([a-z]*);$', ts, re.MULTILINE)
+        self.assertIsNotNone(m, 'ROBOT-mönstret i logik.ts har ändrat form')
+        robot = re.compile(m.group(1).replace('\\/', '/'), re.IGNORECASE if 'i' in m.group(2) else 0)
+        kort = re.search(r'webblasare\.length < (\d+)', ts)
+        self.assertIsNotNone(kort)
+        self.assertIsNone(robot.search(pp.WEBBLASARE_UA), pp.WEBBLASARE_UA)
+        self.assertGreaterEqual(len(pp.WEBBLASARE_UA), int(kort.group(1)))
+        # Kontroll av provet: Chromes egen headless-sträng fångas av samma mönster.
+        self.assertIsNotNone(robot.search('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) '
+                                          'HeadlessChrome/131.0.0.0 Safari/537.36'))
+
+    def test_prov_som_inte_ger_ett_svar(self):
+        gh = FakeGitHub()
+        gh.sha_statuses[MERGE_SHA] = [vercel('success')]
+        db = KvittoDb()
+        res = pp.registrera_publicering(order(), db, pp.GitHub('zeus-projekt/polymorphic', 'tok-1', gh), MERGE_SHA,
+                                        sleep=lambda s: None, prov=lambda url: None)
+        self.assertIs(res['klar'], False)
+        self.assertEqual([a['p_gick'] for n, a in db.rpcs if n == 'zeus_projekt_webblasarprov_moln'], [False])
+
+    def test_sida_utan_priser(self):
+        res = self.kor('<html><body><p class="tom">Hämtar priser…</p><p>Spotpris i öre/kWh</p></body></html>')
+        self.assertEqual((res['gick'], res['priser'], res['orsak']), (True, 0, 'inga priser på sidan'))
+
+    def test_webblasaren_som_inte_gick(self):
+        self.assertEqual(self.kor('', kod=0)['gick'], False)
+        self.assertEqual(self.kor('<html>31 öre</html>', kod=1)['gick'], False)
+
+        def tid(args, **kw):
+            raise subprocess.TimeoutExpired(args, 1)
+        self.assertEqual(pp.webblasarprov(self.URL, run=tid, binar='/usr/bin/chrome')['orsak'], 'webbläsaren blev inte klar')
+        with mock.patch.object(pp.bv, 'chrome', return_value=None):
+            self.assertEqual(pp.webblasarprov(self.URL, run=lambda *a, **k: self.fail('start'))['orsak'],
+                             'ingen webbläsare i körningen')
 
 
 BED = {'typ': 'kod', 'svarighet': 'medel', 'min_niva': 2, 'tokens_in': 900000, 'tokens_out': 40000, 'minuter': 8, 'risk_tid': 'medel',

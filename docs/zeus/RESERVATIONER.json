@@ -312,6 +312,14 @@
       "pr": null,
       "syfte": "Ersätter den strukna 368 (granskarprov i återprovskedjan) med samma funktioner. Driftens torrkörning av 368 stoppade vid zeus_selftest_granskarprov_368 med 7/9: del 6 valde openai/gpt-6-luna (klassa) som andra modell, men den har redan en anslutning med prov i arbetsytan zeus, så inserten krockade med den unika nyckeln och del 9 föll som följd. 373 väljer modellen bara bland modeller utan en anslutning med prov; självtestets md5 är ny. Prov i driftens form (tests/db/granskarprov_373.sh). Kräver 038 och 273 i drift och Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json och tests/db/selftest.sh.",
       "status": "reserverad"
+    },
+    {
+      "nummer": 376,
+      "agare": "claude",
+      "gren": "claude/leveranskvitto-376",
+      "pr": 1167,
+      "syfte": "Leveranskvittot (BYGGPLAN C3, planens 1.5): en ny tabell zeus_projekt_leveranskvitton med tio värden per byggorder (läst commit, PR, head, granskad sha, mergad sha, Vercels produktionsstatus på merge-commiten, adress, webbläsarprov med priser, zeus_projektbyggen.url och en besöksrad), en teknisk status (korning) och en godtagen (status); klar först när alla tio finns. Molnet skriver bara genom tre smala funktioner för service_role (zeus_projekt_publicerad_moln, zeus_projekt_webblasarprov_moln, zeus_projekt_leveranskvitto_prova); ett 200-svar ger aldrig adressen eller klar. Ersätter ingen funktion. Kräver 081, 091, 209 och 365 i drift och Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json och tests/db/selftest.sh.",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -2323,6 +2331,22 @@
       "lage": "Claude tar K2 som reserv i projektmallen (Cursors område). PR #1166 (utkast); rättad efter fristående granskning och Gemini. Nästa steg i cloud/ (Codex område), egna PR:er: Zeus läser PROJEKT.md vid repoläsningen, och planeringen tar med .vercelignore i Får ändras när ordern rör rotfiler, medan tests/vercelignore.js aldrig får ändras av en order; MALL_MAX bör höjas. Provet fäller bara läckor och literala referenser som inte släpps ut; det oavgjorda varnar (samordnarens beslut efter granskningen av 55438829).",
       "gren": "claude/k2-projektmall",
       "pr": 1166
+    },
+    {
+      "id": "claude-c3-leveranskvitto-376-20261129",
+      "vad": "BYGGPLAN C3: leveranskvittot som migration 376 och den minsta ändringen i cloud/projektpr.py (registrera_publicering lämnar kvittots värden; webbläsarprovet med priser; inget 200-svar som reserv). Rör inte de två låga fynden från #1138 (C2).",
+      "kedjesteg": "C3 (leverans: bevispaket per order)",
+      "byggare": "claude",
+      "granskare": "fristående granskare (ordnas av samordnaren)",
+      "reserv": "codex",
+      "status": "pågår",
+      "skrivomrade": "supabase/migrations/376_leveranskvitto.sql, supabase/rollback/376_leveranskvitto.sql, supabase/migrations/STATUS.json (egen post), cloud/projektpr.py, cloud/test_projektpr.py, tests/db/leveranskvitto_376.sh, tests/db/leveranskvitto_376_driftlik.sql, tests/db/selftest.sh, tests/test_migration_376.py, docs/zeus/CI.md, docs/zeus/RESERVATIONER.json (egna rader)",
+      "klart": "Migration i drift; en order utan besöksrad står inte som klar i provet. Fristående GODKÄNN på exakt head, grön CI, Tobias drift-ja med sha256.",
+      "beroenden": [],
+      "kraver_tobias": "Ja: merge (supabase/migrations och cloud/ står på C-listan) och drift-ja med sha256",
+      "lage": "Utkast-PR #1167. Fristående granskning av cb2b2236: GODKÄNN EFTER RÄTTNING; rättningen (Chromes user-agent mot besöks robotfilter, besöket bara under webbläsarprovet, ordern som lämnar godkänd, 328:s prov utan minutberoende) står i nästa head. Inte i drift.",
+      "gren": "claude/leveranskvitto-376",
+      "pr": 1167
     },
     {
       "id": "claude-k6-company-map-20261129",
