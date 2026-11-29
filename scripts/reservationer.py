@@ -78,6 +78,9 @@ KATALOG = FIL.parent / "reservationer"
 RELKATALOG = "docs/zeus/reservationer"
 # Lista i huvudfilen -> underkatalog och nyckeln som filnamnet är.
 KALLOR = {"uppdrag": "id", "migrationer": "nummer"}
+# Tillåtna filnamn i katalogen: samma mönster som RADFIL i scripts/kodhandelser.py, så att ingen läsare tyst hoppar
+# över en fil som provet godtar (inga mellanslag, inga å/ä/ö).
+RADFILNAMN = re.compile(r"^[A-Za-z0-9._-]{1,200}\.json$")
 
 
 def _radnyckel(lista: str, rad) -> str | None:
@@ -101,6 +104,10 @@ def _las_radfiler(filer) -> tuple[dict, list[str]]:
             fel.append(f"{RELKATALOG}/{rel}: bara uppdrag/<id>.json och migrationer/<nummer>.json hör hemma här")
             continue
         lista, namn = delar[0], delar[1][:-len(".json")]
+        if not RADFILNAMN.match(delar[1]):
+            fel.append(f"{RELKATALOG}/{rel}: filnamnet får bara ha A–Z, a–z, 0–9, punkt, understreck och bindestreck"
+                       f" ({RADFILNAMN.pattern})")
+            continue
         try:
             rad = json.loads(text) if text is not None else None
         except ValueError:
@@ -142,28 +149,38 @@ def sla_ihop(huvud, radfiler: dict) -> tuple[dict, list[str]]:
     return data, fel
 
 
-def _filer_i_katalog(katalog: Path) -> list[tuple[str, str | None]]:
+def _filer_i_katalog(katalog: Path) -> tuple[list[tuple[str, str | None]], list[str]]:
+    """(filer, fel) i katalogen på disk. En symbolisk länk, till en fil eller en katalog, följs aldrig och är ett
+    källfel: git lagrar den som en länk (mode 120000), så innehållet i arbetskopian är inte det som checkas in."""
+    if katalog.is_symlink():
+        return [], [f"{RELKATALOG}: katalogen är en symbolisk länk; radfilerna ska ligga i repot som vanliga filer"]
     if not katalog.is_dir():
-        return []
-    ut = []
-    for p in sorted(katalog.rglob("*")):
-        if p.is_file():
-            try:
-                text = p.read_text(encoding="utf-8")
-            except (OSError, ValueError):
-                text = None
-            ut.append((p.relative_to(katalog).as_posix(), text))
-    return ut
+        return [], []
+    ut, fel = [], []
+    for mapp, kataloger, filer in os.walk(katalog, followlinks=False):
+        for namn in sorted(kataloger + filer):
+            p = Path(mapp) / namn
+            rel = p.relative_to(katalog).as_posix()
+            if p.is_symlink():
+                fel.append(f"{RELKATALOG}/{rel}: en symbolisk länk är ingen radfil; skriv raden som en vanlig fil")
+            elif namn in filer:
+                try:
+                    text = p.read_text(encoding="utf-8")
+                except (OSError, ValueError):
+                    text = None
+                ut.append((rel, text))
+    return sorted(ut), sorted(fel)
 
 
 def ladda_med_fel(sokvag: Path = FIL, katalog: Path | None = None) -> tuple[dict, list[str]]:
     """(sammanslagen vy, källfel): huvudfilen plus en fil per rad i katalogen (standard: reservationer/ bredvid
-    huvudfilen). Källfelen är filnamn som inte är radens id/nummer, filer som inte är JSON-objekt, okända filer och
-    samma id eller nummer i båda källorna."""
+    huvudfilen). Källfelen är symboliska länkar, ogiltiga filnamn, filnamn som inte är radens id/nummer, filer som
+    inte är JSON-objekt, okända filer och samma id eller nummer i båda källorna."""
     huvud = json.loads(sokvag.read_text(encoding="utf-8"))
-    rader, fel = _las_radfiler(_filer_i_katalog(sokvag.parent / "reservationer" if katalog is None else katalog))
+    filer, lankfel = _filer_i_katalog(sokvag.parent / "reservationer" if katalog is None else katalog)
+    rader, fel = _las_radfiler(filer)
     data, fel2 = sla_ihop(huvud, rader)
-    return data, fel + fel2
+    return data, lankfel + fel + fel2
 
 
 def ladda(sokvag: Path = FIL, katalog: Path | None = None) -> dict:
@@ -530,7 +547,9 @@ def tillagda_migrationer(rot: Path = REPO, rev: str = "HEAD^1..HEAD") -> list[in
 
 def _radfiler_i_rev(rot: Path, rev: str) -> list[tuple[str, str | None]] | None:
     """Katalogens filer i en revision som [(relativ sökväg, text)], eller None vid git-fel. ls-tree listar dem och
-    ett enda cat-file --batch läser alla, så antalet git-anrop beror inte på antalet rader."""
+    ett enda cat-file --batch läser alla, så antalet git-anrop beror inte på antalet rader. Bara vanliga filer (mode
+    100644/100755) läses: en symbolisk länk (120000) och en undermodul (commit) är inga rader i basen och hoppas
+    över, så att en bas som redan har en sådan inte låser PR-provet; på grenen fäller --prova dem."""
     lista = _git(rot, "ls-tree", "-r", "-z", "--full-tree", rev, "--", RELKATALOG + "/")
     if lista is None or lista.returncode != 0:
         return None
@@ -540,7 +559,8 @@ def _radfiler_i_rev(rot: Path, rev: str) -> list[tuple[str, str | None]] | None:
             continue
         meta, _, sokvag = post.partition("\t")
         delar = meta.split()
-        if len(delar) == 3 and delar[1] == "blob" and sokvag.startswith(RELKATALOG + "/"):
+        if (len(delar) == 3 and delar[0] in ("100644", "100755") and delar[1] == "blob"
+                and sokvag.startswith(RELKATALOG + "/")):
             poster.append((sokvag[len(RELKATALOG) + 1:], delar[2]))
     if not poster:
         return []
@@ -554,8 +574,10 @@ def _radfiler_i_rev(rot: Path, rev: str) -> list[tuple[str, str | None]] | None:
     data, pos, filer = ut.stdout, 0, []
     for rel, _ in poster:
         slut = data.find(b"\n", pos)
+        if slut < 0:
+            return None
         huvud = data[pos:slut].split()
-        if slut < 0 or len(huvud) != 3 or huvud[1] != b"blob":
+        if len(huvud) != 3 or huvud[1] != b"blob":
             return None
         storlek = int(huvud[2])
         innehall = data[slut + 1:slut + 1 + storlek]
@@ -588,8 +610,9 @@ def _huvudfil_i_rev(rot: Path, rev: str) -> tuple[bool, dict | None]:
 def reservationer_i_rev(rot: Path = REPO, rev: str = "HEAD^1") -> tuple[bool, dict | None]:
     """(gick_att_lasa, sammanslagen vy) i en revision: huvudfilen plus katalogens radfiler, så att en borttagen
     radfil räknas som en borttagen rad. (True, None) bara när revisionen finns och inte har huvudfilen (första gången
-    filen införs). Ett git-fel eller en fil som inte är giltig JSON ger (False, None). Källfel i basen (filnamn som
-    inte är radens id) fälls inte här: de fälls på grenen som införde dem."""
+    filen införs). Ett git-fel eller en huvudfil som inte är giltig JSON ger (False, None). En radfil i basen som
+    inte är en rad (inte ett JSON-objekt, ogiltigt namn, länk, undermodul) är ingen rad i basens vy: den låser inte
+    PR-provet, och en PR som tar bort den blir grön. Sådana källfel fälls av --prova på grenen som inför dem."""
     last, huvud = _huvudfil_i_rev(rot, rev)
     if not last or huvud is None:
         return last, None
@@ -597,16 +620,7 @@ def reservationer_i_rev(rot: Path = REPO, rev: str = "HEAD^1") -> tuple[bool, di
     if filer is None:
         return False, None
     rader, _ = _las_radfiler(filer)
-    if any(text is None or not _ar_objekt(text) for _, text in filer):
-        return False, None
     return True, sla_ihop(huvud, rader)[0]
-
-
-def _ar_objekt(text: str) -> bool:
-    try:
-        return isinstance(json.loads(text), dict)
-    except ValueError:
-        return False
 
 
 def extern_orsak(ci: bool, miljo) -> str | None:

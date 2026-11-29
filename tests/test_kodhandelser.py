@@ -189,7 +189,8 @@ class RadfilerPerUppdrag(unittest.TestCase):
             data = kh.las_reservationer(rot)
             self.assertEqual(kh.uppdrag_for_gren(data, "cursor/ny"), ("cursor", "claude"))
             self.assertEqual(kh.uppdrag_for_gren(data, "codex/byggplan-jsonblock"), ("codex", "claude"))
-            self.assertEqual(kh.radfiler_pa_main(rot), ["ny.json", "trasig.json"])
+            (rot / kh.RADKATALOG / "lank.json").symlink_to(rot / kh.RADKATALOG / "ny.json")
+            self.assertEqual(kh.radfiler_pa_main(rot), ["ny.json", "trasig.json"], "länken läses inte")
             (rot / "docs/zeus/RESERVATIONER.json").unlink()
             self.assertIsNone(kh.las_reservationer(rot))
         # Repots egen katalog läses också (den här PR:ens rad är den första radfilen).
@@ -212,8 +213,10 @@ class RadfilerPerUppdrag(unittest.TestCase):
             if m:
                 return 200, {"id": m.group(1), "gren": "claude/" + m.group(1), "byggare": "claude"}
             return 404, None
-        with mock.patch.object(kh, "_req", falsk):
+        ut = io.StringIO()
+        with mock.patch.object(kh, "_req", falsk), redirect_stdout(ut):
             data = kh.hamta_reservationer("t", "Carneteg/Project-Zeus", SHA, ["kand.json"])
+        self.assertIn("VARNING: 20 nya radfiler", ut.getvalue())
         self.assertEqual(len(anrop), 2 + kh.MAX_RADFILER)
         self.assertFalse(any("kand.json" in a or "undermapp" in a or "../" in a for a in anrop))
         self.assertEqual(kh.uppdrag_for_gren(data, "claude/ny-00"), ("claude", None))

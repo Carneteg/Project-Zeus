@@ -26,6 +26,22 @@ byggda sidan). Den här PR:en tar bort den första.
 `scripts/ci_databas_behovs.py` behövde ingen ändring: `docs/*` är redan ett känt område, och inget i `tests/db`
 läser reservationsfilen.
 
+## Rättat efter fristående granskning av #1170 (head 4fb3c877)
+
+1. **Symlänkar (MEDEL).** `_filer_i_katalog` följer inga länkar (`os.walk(followlinks=False)`): en länkad fil, en
+   länkad underkatalog och en länkad `reservationer/` är källfel. `_radfiler_i_rev` läser bara mode 100644/100755;
+   länkar (120000) och undermoduler (160000, `commit`) hoppas över i basen. En radfil i basen som inte är en rad
+   (trasig JSON, ogiltigt namn) gör inte längre basen oläsbar, så en sådan bas låser inte PR-provet med
+   "grund klon": en PR som tar bort länken blir grön (prövat i ett tillfälligt git-repo, även med undermodul).
+2. **Filnamn (LÅG).** `RADFILNAMN` i `reservationer.py` är samma mönster som `RADFIL` i `kodhandelser.py`
+   (`^[A-Za-z0-9._-]{1,200}\.json$`, provet jämför dem): `a b.json` och `åtgärd.json` är källfel. Alla 164 id i
+   huvudfilen matchar. `kodhandelser.py` läser inte heller länkar lokalt.
+3. **Kapningen (LÅG).** `hamta_reservationer` skriver `VARNING:` när fler än `MAX_RADFILER` nya radfiler finns.
+4. **`slut < 0`** prövas före utsnittet i `cat-file --batch`-läsningen.
+5. **`build.mjs`.** En radfil som inte är giltig JSON, inte är ett objekt eller är en länk stoppar deploybygget med
+   filens namn. `--check` läser fortfarande inte katalogen (prövat).
+6. **Provet på dagens katalog** låser inte längre ett visst id: varje radfil ska finnas i vyn och inte i huvudfilen.
+
 ## Hur en part gör nu
 
 1. Nytt uppdrag: skriv `docs/zeus/reservationer/uppdrag/<id>.json` med samma fält som en uppdragsrad.
@@ -58,9 +74,9 @@ samma befintliga rad i huvudfilen, vilket är sällsynt.
 ## Bevis
 
 - `python3 scripts/reservationer.py` ger 374; `--prova` godkänd.
-- `tests.test_reservationer` 77 OK (1 överhoppat: PR-provet utan `GITHUB_HEAD_REF`), och tillsammans med
-  `tests.test_kodhandelser tests.test_ci_databas_behovs tests.test_reservationer_vid_deploy tests.test_vercel_ignore`
-  158 OK.
+- `tests.test_reservationer` (1 överhoppat: PR-provet utan `GITHUB_HEAD_REF`) tillsammans med
+  `tests.test_kodhandelser tests.test_ci_databas_behovs tests.test_reservationer_vid_deploy tests.test_vercel_ignore`:
+  161 OK efter rättningen (158 före).
 - `tests.test_migration_3*`: 491 prov, bara den kända `test_migration_363.test_vaxeln_och_molnet_rors_inte` röd.
 - `node sites-admin/build.mjs --check` grön. Klientproven i `kontrakt.yml` (64 `node sites-admin/...` plus
   Jev, nyckelkontrollen, Växeln, uppdragsformatet och portföljvyn) gröna.

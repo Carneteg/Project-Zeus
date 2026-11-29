@@ -32,7 +32,7 @@
 //
 // v3 delar kod med den nuvarande sidan utan kopior: raden // @shared("js/00-start.js")
 // i v3/src/js ersätts med filen ur src/js, så klient, nycklar och scheman finns på ett ställe.
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -90,9 +90,21 @@ function uppdragsraderna(fil) {
   try {
     namn = readdirSync(RESERVATIONER_RADER).filter((f) => f.endsWith(".json")).sort();
   } catch { /* katalogen saknas (isolerad körning eller före första radfilen) */ }
+  // En trasig radfil stoppar deploybygget med filens namn i stället för att raden tyst saknas. Bara
+  // --reservationer läser katalogen, så --check är fortfarande oberoende av radfilerna.
   for (const f of namn) {
-    const rad = JSON.parse(read(join(RESERVATIONER_RADER, f)));
-    if (rad && typeof rad === "object" && !Array.isArray(rad)) rader.push(rad);
+    const sokvag = join(RESERVATIONER_RADER, f);
+    if (lstatSync(sokvag).isSymbolicLink()) throw new Error(`radfilen docs/zeus/reservationer/uppdrag/${f} är en symbolisk länk`);
+    let rad;
+    try {
+      rad = JSON.parse(read(sokvag));
+    } catch (e) {
+      throw new Error(`radfilen docs/zeus/reservationer/uppdrag/${f} är inte giltig JSON: ${e.message}`);
+    }
+    if (!rad || typeof rad !== "object" || Array.isArray(rad)) {
+      throw new Error(`radfilen docs/zeus/reservationer/uppdrag/${f} är inte ett JSON-objekt`);
+    }
+    rader.push(rad);
   }
   return rader;
 }

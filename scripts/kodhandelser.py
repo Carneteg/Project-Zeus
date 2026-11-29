@@ -40,7 +40,7 @@ CURSOR_EPOST = "cursoragent@cursor.com"
 MAX_HANDELSESIDOR = 5
 # En fil per ny uppdragsrad (Tobias 2026-11-29), utöver huvudfilen. Högst så många nya radfiler läses per händelse.
 RADKATALOG = "docs/zeus/reservationer/uppdrag"
-RADFIL = re.compile(r"^[A-Za-z0-9._-]{1,200}\.json$")
+RADFIL = re.compile(r"^[A-Za-z0-9._-]{1,200}\.json$")  # samma som RADFILNAMN i scripts/reservationer.py
 MAX_RADFILER = 5
 
 
@@ -258,7 +258,11 @@ def hamta_reservationer(token, repo, sha, kanda=None):
     kanda = set(kanda or ())
     nya = sorted(str(p.get("name")) for p in (lista if code == 200 and isinstance(lista, list) else [])
                  if isinstance(p, dict) and p.get("type") == "file" and RADFIL.match(str(p.get("name") or ""))
-                 and p.get("name") not in kanda)[:MAX_RADFILER]
+                 and p.get("name") not in kanda)
+    if len(nya) > MAX_RADFILER:
+        print("VARNING: %d nya radfiler i %s vid %s; bara de %d första i namnordning läses"
+              % (len(nya), RADKATALOG, sha[:12], MAX_RADFILER))
+        nya = nya[:MAX_RADFILER]
     rader = []
     for namn in nya:
         code, rad = _req(bas + RADKATALOG + "/" + namn + "?ref=" + sha, headers=h)
@@ -274,7 +278,8 @@ def hamta_reservationer(token, repo, sha, kanda=None):
 def radfiler_pa_main(rot=ROT):
     """Filnamnen i main:s docs/zeus/reservationer/uppdrag/ (utcheckad lokalt)."""
     try:
-        return sorted(p.name for p in (rot / RADKATALOG).iterdir() if p.is_file() and RADFIL.match(p.name))
+        return sorted(p.name for p in (rot / RADKATALOG).iterdir()
+                      if not p.is_symlink() and p.is_file() and RADFIL.match(p.name))
     except OSError:
         return []
 

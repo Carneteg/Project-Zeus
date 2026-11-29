@@ -104,6 +104,16 @@ class Deploybygget(unittest.TestCase):
             self.assertLess(html.index("prov-huvudfil"), html.index("prov-radfil"), "huvudfilens rader först")
             self.assertIn("kräver [env]", html)
             self.assertNotIn("hemligt_falt", html)
+            # En trasig radfil stoppar deploybygget med filens namn; --check bryr sig inte.
+            (kat / "trasig.json").write_text("{ inte json", encoding="utf-8")
+            r = kor(self.rot, "--reservationer")
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("docs/zeus/reservationer/uppdrag/trasig.json är inte giltig JSON", r.stderr)
+            (kat / "trasig.json").write_text("[]", encoding="utf-8")
+            r = kor(self.rot, "--reservationer")
+            self.assertIn("trasig.json är inte ett JSON-objekt", r.stderr)
+            kor(self.rot)
+            self.assertEqual(kor(self.rot, "--check").returncode, 0, "--check läser inte radfilerna")
         finally:
             shutil.rmtree(self.rot / "docs/zeus/reservationer", ignore_errors=True)
             kor(self.rot)

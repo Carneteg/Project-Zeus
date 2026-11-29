@@ -10,5 +10,5 @@
   "klart": "Mergad; en ny rad som egen fil syns i ladda(), i PR-provet, i deploybygget och i kodhändelserna; filnamn som inte är radens id och dubbletter mellan källorna fälls; en ny rad i huvudfilen ger bara en varning.",
   "lage": "Tobias 2026-11-29: \"ja, bygg delningen av RESERVATIONER.json\". Den här raden är själv den första radfilen. Uppföljning i C-listan: sites-admin/vercel.json ignoreCommand och cloud/test_vercel_forhandsvisning.py (se överlämningen).",
   "gren": "claude/reservationer-per-fil",
-  "pr": null
+  "pr": 1170
 }
