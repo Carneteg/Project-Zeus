@@ -63,10 +63,11 @@ $Q -d postgres -c "create database \"$DB\""
 $Q -d "$DB" -f "$DIR/supabase_stubs.sql" >/dev/null
 (cd "$REPO" && python3 -c "
 import sys; sys.path.insert(0, 'scripts'); import isolerat_prov as ip
-for f in ip.bas_ordning('.', 373): print(f or '-')") >"$TMP/ordning"
+# 370–372 var ännu inte i drift vid installationen av 373.
+for f in ip.bas_ordning('.', 370): print(f or '-')") >"$TMP/ordning"
 grep -q '^supabase/migrations/273_modellanslutning_aterprov.sql$' "$TMP/ordning" || fel 'basen saknar 273'
 grep -q '^supabase/migrations/367_stoppad_omplanering.sql$' "$TMP/ordning" || fel 'basen saknar 367'
-! grep -q 'granskarprov\|/37[3-9]_' "$TMP/ordning" || fel 'basen har redan 368, 373 eller senare'
+! grep -q 'granskarprov\|/37[0-9]_' "$TMP/ordning" || fel 'basen har migrationer som inte föregick 373'
 while read -r f; do
   if [ "$f" = - ]; then
     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
