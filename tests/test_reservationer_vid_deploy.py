@@ -1,7 +1,7 @@
 """K8 (Tobias 2026-11-29): uppdragsraderna bäddas in vid deploy, inte i den incheckade sidan.
 
 Före K8 bäddade build.mjs in hela docs/zeus/RESERVATIONER.json i sites-admin/v3/index.html som en enda
-rad på 108 000 tecken. Varje part som tar ett uppdrag skriver i reservationsfilen, så varannan PR
+rad på 105 829 tecken (108 006 byte). Varje part som tar ett uppdrag skriver i reservationsfilen, så varannan PR
 krockade två gånger: en gång i källan, där konflikten går att lösa rad för rad, och en gång i den
 genererade sidan, där den bara går att bygga om. Konflikten slog till fyra gånger på ett dygn 28/11.
 
@@ -107,22 +107,23 @@ class Deploybygget_med_riktig_data(unittest.TestCase):
     staketet ska stå kvar någonstans, och det enda bygget som når drift är deploybygget med
     repots riktiga reservationsfil. Provet bygger det och gör samma uttömmande påståenden."""
 
+    UT = "dist"
+
     @classmethod
     def setUpClass(cls):
-        cls.temp = tempfile.TemporaryDirectory()
-        cls.ut = Path(cls.temp.name) / "dist"
-        r = subprocess.run(BYGG + ["--reservationer", "--ut", cls.ut.name],
+        # Bygget sker i arbetsträdet, för det är repots riktiga reservationsfil som ska prövas.
+        # Katalogen är gitignorerad och städas i tearDownClass.
+        r = subprocess.run(BYGG + ["--reservationer", "--ut", cls.UT],
                            cwd=ROOT, capture_output=True, text=True, timeout=300)
         if r.returncode != 0:  # pragma: no cover
             raise AssertionError(r.stdout + r.stderr)
-        cls.dist = ROOT / "sites-admin" / cls.ut.name
+        cls.dist = ROOT / "sites-admin" / cls.UT
         cls.html = (cls.dist / "v3/index.html").read_text(encoding="utf-8")
         cls.html2 = (cls.dist / "index.html").read_text(encoding="utf-8")
 
     @classmethod
     def tearDownClass(cls):
         shutil.rmtree(cls.dist, ignore_errors=True)
-        cls.temp.cleanup()
 
     def forbjudna(self):
         """Samma mängd som sites-admin/test-v3-projektimport.cjs räknar fram: varje sträng ur
@@ -166,6 +167,12 @@ class Deploybygget_med_riktig_data(unittest.TestCase):
         self.assertGreater(len(forb), 5, "undantagen ska inte äta upp hela listan")
         for t in forb:
             self.assertTrue(t not in self.html, "skyddad sträng i deploybygget: " + t)
+            # Samma andra form som test-v3-projektimport.cjs prövar: reservationerPublic()
+            # JSON-kodar texten och skriver dessutom om "<" till \u003c, så ett citattecken,
+            # ett snedstreck eller ett "<" i en framtida importfil ska inte glida förbi.
+            eskapad = json.dumps(t, ensure_ascii=False)[1:-1].replace("<", "\\u003c")
+            self.assertTrue(eskapad not in self.html,
+                            "skyddad sträng (eskapad) i deploybygget: " + t)
 
     def test_deployens_filyta_ar_den_som_serverades_fore_k8(self):
         """Granskningens M1: med outputDirectory "." hade vercel.json och README.md börjat
@@ -175,13 +182,17 @@ class Deploybygget_med_riktig_data(unittest.TestCase):
         for kvar in ("KEYS_CONTRACT.md", "version.json", "src/layout.html", "v3/index.html",
                      "index.html", "dashboard-contracts.js"):
             self.assertTrue((self.dist / kvar).exists(), kvar)
-        i_repot = {p.relative_to(ROOT / "sites-admin").as_posix()
-                   for p in (ROOT / "sites-admin").rglob("*")
-                   if p.is_file() and p.parts[:1] != (self.ut.name,)
-                   and self.ut.name not in p.relative_to(ROOT / "sites-admin").parts}
+        # UTE_UR_DEPLOY ur build.mjs, plus utkatalogen själv: en utvecklares egen
+        # sites-admin/node_modules/ ska inte göra provet falskt rött.
+        utanfor = {self.UT, "vercel.json", "README.md", "node_modules", ".vercel"}
+        i_repot = {rel.as_posix()
+                   for rel in (p.relative_to(ROOT / "sites-admin")
+                               for p in (ROOT / "sites-admin").rglob("*") if p.is_file())
+                   if not (set(rel.parts) & utanfor)}
         i_dist = {p.relative_to(self.dist).as_posix() for p in self.dist.rglob("*") if p.is_file()}
-        self.assertEqual(i_repot - i_dist, {"vercel.json", "README.md"})
-        self.assertEqual(i_dist - i_repot, set())
+        self.assertEqual(i_repot - i_dist, set(), "filer som serverades före K8 saknas i deployen")
+        self.assertEqual(i_dist - i_repot, set(), "deployen bär filer som inte serverades före K8")
+        self.assertGreater(len(i_dist), 200)
 
 
 class Saneringen(unittest.TestCase):
@@ -219,6 +230,16 @@ class Deploykonfigurationen(unittest.TestCase):
 
     def test_utkatalogen_ar_ignorerad_i_git(self):
         self.assertIn("sites-admin/dist/", (ROOT / ".gitignore").read_text(encoding="utf-8"))
+
+    def test_ut_tar_bara_dist_och_rader_inget_annat(self):
+        """Granskningens N1: raden efter namnkontrollen är rmSync med force. Med vilket ettledat
+        namn som helst raderade `--ut src` hela sites-admin/src/ utan en varning."""
+        kvar = sorted(p.name for p in (ROOT / "sites-admin/src").iterdir())
+        for namn in ("src", "v3", "contracts", "..", ".", "../utanfor", "dist/sub", "dist;rm"):
+            r = kor(ROOT, "--reservationer", "--ut", namn)
+            self.assertEqual(r.returncode, 2, "--ut %s nekades inte: %s" % (namn, r.stdout))
+        self.assertEqual(sorted(p.name for p in (ROOT / "sites-admin/src").iterdir()), kvar)
+        self.assertTrue((ROOT / "sites-admin/v3/src/js/62-omradesflikar.js").exists())
 
     def test_ut_och_check_gar_inte_ihop(self):
         r = kor(ROOT, "--check", "--ut", "dist")

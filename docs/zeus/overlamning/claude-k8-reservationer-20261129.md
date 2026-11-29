@@ -8,7 +8,7 @@
 ## Orsaken, belagd
 
 `sites-admin/build.mjs` bäddade in hela `docs/zeus/RESERVATIONER.json` i den incheckade
-`sites-admin/v3/index.html` som en enda rad på 108 006 tecken. Varje part som tar ett uppdrag skriver i
+`sites-admin/v3/index.html` som en enda rad på 105 829 tecken (108 006 byte). Varje part som tar ett uppdrag skriver i
 reservationsfilen, så varannan PR krockade **två** gånger: en gång i källan, där konflikten går att lösa rad
 för rad, och en gång i den genererade sidan, där den bara går att bygga om. Konflikten slog till fyra gånger
 på ett dygn 28/11 (#1147, #1148, #1156 och Cursors rematch-rader i den här katalogen).
@@ -41,10 +41,13 @@ och nyckelformer blir `[env]`.
 - Klientproven i `kontrakt.yml` (62 kommandon) gröna, `node --test sites-admin/test-kontrollkvitto.cjs` 10/10.
 - `tests.test_reservationer_vid_deploy` 14/14, `tests.test_vercel_ignore` 10/10,
   `tests.test_vaxel_publicera` 63/63, `tests.test_reservationer` 65 OK, `cloud` 1060 OK.
-- Förhandsvisningen i Vercel (`claude/*` har förhandsvisning kvar för Kommandobryggan): byggloggen för
-  `dpl_6qLeHuorKvsnuM6m82bhxDfMU6jL` visar att `ignoreCommand` byggde om och att `v3/index.html` blev
-  1 654 575 tecken mot 1 548 057 incheckat, hela bygget 317 ms. Den hämtade sidan gav 200 med 161
-  uppdragsrader och noll nyckelformer. Deployen av `--ut dist` redovisas på PR:en på nästa head.
+- Förhandsvisningen i Vercel (`claude/*` har förhandsvisning kvar för Kommandobryggan). Deployen av
+  `--ut dist` är `dpl_F2KGpKyxqM9TjUcW5L3RjBWM9zHw`, READY: byggloggen visar att `ignoreCommand` byggde
+  om, `dist/v3/index.html byggd (1654742 tecken)` mot 1 548 057 incheckat, hela bygget 303 ms. Den
+  hämtade sidan gav 200 med uppdragsraderna och noll nyckelformer, och `/vercel.json` och `/README.md`
+  ger 404 som före K8 medan allt annat som serverades ger 200.
+- `--ut` tar bara `dist`. Raden efter namnkontrollen är `rmSync` med `force`, och med vilket ettledat
+  namn som helst raderade `--ut src` hela `sites-admin/src/` utan varning (granskningens N1).
 - `tests.test_vaxel_publicera` täcker nu också de två vägarna efter en lyckad 201 som kunde skriva över
   kvittot: ett undantag som inte är OSError, och ett ensamt surrogat i svaret.
 

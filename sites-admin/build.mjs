@@ -21,7 +21,7 @@
 // inloggningen, så inget annat om projektens innehåll följer med (baslinje, mandat, läs-först). Zeus skriver baslinjen ur repot.
 //
 // @reservationer() bäddar in Roadmap-flikens uppdragsrader ur docs/zeus/RESERVATIONER.json. Den
-// incheckade sidan får ALDRIG den datan (K8, Tobias 2026-11-29): raden blev 108 000 tecken på en enda
+// incheckade sidan får ALDRIG den datan (K8, Tobias 2026-11-29): raden blev 105 829 tecken (108 006 byte) på en enda
 // rad, och eftersom varje part som tar ett uppdrag skriver i reservationsfilen krockade varannan PR
 // två gånger i stället för en – en gång i källan, som går att lösa, och en gång i den genererade sidan,
 // som bara går att bygga om. Utan flaggan blir platshållaren null, och Roadmap-fliken visar tom lista
@@ -144,8 +144,13 @@ export const RESERVATIONER_TOM = "null";
 // Bygget skriver därför deployen i en egen katalog med exakt den filyta som serverades före K8.
 export const UTE_UR_DEPLOY = ["vercel.json", "README.md", "node_modules", ".vercel"];
 
+// Bara ett namn tillåts. Raden efter kontrollen är rmSync med force, och med vilket ettledat namn
+// som helst raderade "--ut src" hela sites-admin/src/ utan en varning (granskningens N1). Namnet är
+// ändå hårdkodat i vercel.json och i provet, så en vitlista kostar inget.
+export const DEPLOYKATALOG = "dist";
+
 export function skrivDeploy(ut, sidor) {
-  if (!/^[\w-]+$/.test(ut)) throw new Error(`ogiltig utkatalog: ${ut}`);
+  if (ut !== DEPLOYKATALOG) throw new Error(`utkatalogen måste vara ${DEPLOYKATALOG}, inte ${ut}`);
   const mal = join(DIR, ut);
   rmSync(mal, { recursive: true, force: true });
   mkdirSync(mal, { recursive: true });
@@ -186,6 +191,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   if (i !== -1 && (check || !ut)) {
     console.error("--ut <katalog> skriver deployen och går inte ihop med --check");
+    process.exit(2);
+  }
+  if (ut && ut !== DEPLOYKATALOG) {
+    console.error(`--ut tar bara ${DEPLOYKATALOG}: katalogen töms innan deployen skrivs`);
     process.exit(2);
   }
   let fel = false;
