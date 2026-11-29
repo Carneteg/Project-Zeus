@@ -4,8 +4,8 @@ Privat projektrepo som Zeus bygger. Varje byggorder blir en PR mot `main`:
 
 - `ORDER.md` beskriver ordern: mål, klart när och vilka filer som får ändras.
 - `.github/workflows/ci.yml` kör `npm test` utan nycklar. Byggaren kan inte ändra CI.
-- `PROJEKT.md` är arbetsunderlaget: vad kunden behöver, ägarens beslut med datum, vad som kör i produktion, antaganden som återstår och nästa resultat.
-- `.vercelignore` är en tillåtelselista: bara filerna som sidan laddar publiceras. En ny fil som sidan laddar ska stå där, annars fäller `tests/vercelignore.test.js` bygget.
+- `PROJEKT.md` är arbetsunderlaget i fem rubriker.
+- `.vercelignore` släpper bara ut filer som sidan laddar; en ny sådan fil ska stå där.
 - `tests/` innehåller proven. `npm test` kör `node --test`, som hittar alla `*.test.js`.
 
 Grenar heter `zeus/p-{{slug}}-<körning>`. I projektrepon (zeus-projekt) räcker grön CI för merge; en modellgranskning är råd, inte krav.

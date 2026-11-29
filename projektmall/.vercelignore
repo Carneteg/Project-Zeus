@@ -1,12 +1,7 @@
-# Sajten är publik, men repot är privat. Utan den här filen serverar Vercel repots rot
-# rakt av: arbetsunderlaget (PROJEKT.md), byggarens regler (AGENTS.md), ordern (ORDER.md),
-# projektmarkören (ZEUS-PROJECT.json), README.md och package.json blir då läsbara för vem
-# som helst på den publika adressen (så hände i Elpriskollen 2026-11-29).
-#
-# Därför en tillåtelselista: bara det sidan själv laddar publiceras, och en fil som läggs
-# till senare är privat tills den uttryckligen står här. Zeus läser de övriga filerna ur
-# repot via GitHub, aldrig från sajten. tests/vercelignore.test.js fäller en sida som
-# laddar en fil som saknas här, och en rad här som sidan inte laddar.
+# Tillåtelselista: utan den serverar Vercel hela repots rot, styrfilerna också.
+# /* först, sedan !/fil för varje fil i roten som sidan laddar. tests/vercelignore.test.js
+# fäller saknad lista, en laddad fil som saknas här, en rad som inte är en laddad rotfil,
+# en publicerad styrfil och en sökväg som provet inte kan avgöra.
 /*
 !/index.html
 !/zeus-besok.js
