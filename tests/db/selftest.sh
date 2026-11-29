@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1 373:2 376:3"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1 373:2 375:3 376:3"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -392,6 +392,7 @@ m365=""
 m366=""
 m367=""
 m373=""
+m375=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -536,6 +537,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # zeus_modellanslutning_kandidat, som 365:s prov kräver i 273:s form; den prövas sist, på en egen driftlik bas i driftens
   # ordning (tests/db/granskarprov_373.sh).
   if [ "$(basename "$f")" = "373_granskarprov.sql" ]; then m373="$f"; continue; fi
+  # 375 (roll-loggen) lägger triggrar på 343:s zeus_rokprov, som bara finns i kastbara kopior och i driftlika baser; den
+  # prövas sist, på en egen driftlik bas i driftens ordning, med nattpasset för alla sviter före och efter
+  # (tests/db/rollogg_375.sh).
+  if [ "$(basename "$f")" = "375_rollhandelse.sql" ]; then m375="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2607,6 +2612,13 @@ elif ! sh "$DIR/stoppad_omplanering_367.sh" "$DB"; then echo "prov 367 misslycka
 # (tests/db/granskarprov_373.sh).
 if hoppa 373; then :; elif [ -z "$m373" ]; then echo "373 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/granskarprov_373.sh" "$DB"; then echo "prov 373 misslyckades" >&2; fail=1; fi
+# 375: roll-loggen (byggplanen C11). På en egen driftlik bas i driftens ordning, med driftens form (Elpriskollen med
+# historik, alla platser upptagna) och en tom bas: stopp vid okänd källa, torrkörningens mönster, 375 två gånger med
+# självtestet 7/7 och bara 375:s objekt nya, klart när (en byggorder och ett rökprov för Elpriskollen ger raderna utan
+# modellanrop, ägarens session läser dem), ett fel i loggen fäller aldrig ändringen, mutationer, nattpasset före och
+# efter, återställningen och 375 igen (tests/db/rollogg_375.sh).
+if hoppa 375; then :; elif [ -z "$m375" ]; then echo "375 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/rollogg_375.sh" "$DB"; then echo "prov 375 misslyckades" >&2; fail=1; fi
 # 376: leveranskvittot (byggplanen C3). I nummerloopen med självtestet 10/10 och återställningsprovet direkt efter 376 (ovan).
 # Här, i kastbara kopior av den färdiga kedjan: självtestet, det driftlika provet i Elpriskollens form (ett lyckat
 # webbläsarprov utan ny besöksrad ger inte klar), torrkörningens mönster, mutationer och återställningen igen
