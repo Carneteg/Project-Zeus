@@ -33,6 +33,14 @@
   ],
   "migrationer": [
     {
+      "nummer": 374,
+      "agare": "codex",
+      "gren": "codex/x5-mandat-374",
+      "pr": 1157,
+      "syfte": "X5: tidigt publiceringsmandat får inte styra projekt till det delade repot.",
+      "status": "oppen"
+    },
+    {
       "nummer": 346,
       "agare": "codex",
       "gren": "codex/k2-validerade-startsteg",
@@ -303,14 +311,6 @@
       "pr": null,
       "syfte": "Ersätter den strukna 368 (granskarprov i återprovskedjan) med samma funktioner. Driftens torrkörning av 368 stoppade vid zeus_selftest_granskarprov_368 med 7/9: del 6 valde openai/gpt-6-luna (klassa) som andra modell, men den har redan en anslutning med prov i arbetsytan zeus, så inserten krockade med den unika nyckeln och del 9 föll som följd. 373 väljer modellen bara bland modeller utan en anslutning med prov; självtestets md5 är ny. Prov i driftens form (tests/db/granskarprov_373.sh). Kräver 038 och 273 i drift och Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json och tests/db/selftest.sh.",
       "status": "reserverad"
-    },
-    {
-      "nummer": 374,
-      "agare": "codex",
-      "gren": "codex/x5-mandat-374",
-      "pr": 1157,
-      "syfte": "X5: tidigt publiceringsmandat får inte styra projekt till det delade repot.",
-      "status": "oppen"
     }
   ],
   "omraden": {
@@ -2259,6 +2259,20 @@
       "lage": "Kod c2b86b5c plus andra rättningsrundan efter fristående granskning; PR #1161 öppen",
       "gren": "claude/order-zeus-klarar-uppdrag",
       "pr": 1161
+    },
+    {
+      "id": "k8-reservationer-ur-byggd-sida-20261129",
+      "vad": "K8: uppdragsraderna ur den incheckade sites-admin/v3/index.html. build.mjs bygger OF_RESERV=null, och deployen (sites-admin/vercel.json buildCommand) kör build.mjs --reservationer, så att varje PR krockar en gång i källan i stället för två gånger. Tar också de två noteringarna ur fjärde granskningsrundan av #1162 i scripts/vaxel_publicera.py.",
+      "kedjesteg": "K8",
+      "byggare": "claude",
+      "granskare": "fristående underagent",
+      "reserv": "cursor",
+      "status": "oppen",
+      "skrivomrade": "sites-admin/build.mjs, sites-admin/vercel.json, sites-admin/v3/index.html, .gitignore, scripts/vaxel_publicera.py, docs/cloud/VERCEL-FORHANDSVISNING.md, tests/test_reservationer_vid_deploy.py (ny), tests/test_vercel_ignore.py, tests/test_vaxel_publicera.py, cloud/test_vercel_forhandsvisning.py",
+      "klart": "Den incheckade sidan har const OF_RESERV=null och inget uppdrags-id; --check är oberoende av reservationsfilen; förhandsvisningen i Vercel serverar sidan med uppdragsraderna.",
+      "lage": "Tobias 2026-11-29: \"K8, du kan ta den då Cursor är limiterad till nästa vecka.\" Engångsundantag i sites-admin/ (Cursors område), reserv kvar hos Cursor. Undantaget omfattar också en rad i cloud/test_vercel_forhandsvisning.py (Codex område), som låser ignoreCommand-strängen och därför måste följa vercel.json. PR #1163.",
+      "gren": "claude/k8-reservationer-vid-deploy",
+      "pr": 1163
     },
     {
       "id": "codex-x5-mandat-374",
