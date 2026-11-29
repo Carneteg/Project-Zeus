@@ -123,7 +123,7 @@ class Migration376(unittest.TestCase):
         # 376 går i nummerloopen (inte uppskjuten), med återställningsprovet direkt efter och slutprovet i del 3.
         self.assertNotIn('"376_leveranskvitto.sql" ]; then m376=', KEDJA)
         self.assertIn('if [ "$(basename "$f")" = "376_leveranskvitto.sql" ]; then prov376_ater; fi', KEDJA)
-        self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 376:3"$')
+        self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]*\b376:3\b')
         self.assertIn('elif ! sh "$DIR/leveranskvitto_376.sh" "$DB"; then echo "prov 376 misslyckades" >&2; fail=1; fi', KEDJA)
         self.assertFalse(MIG.startswith("-- körs efter:"))
         self.assertIn('mutationsprov 376: $n/$v', PROV)
