@@ -2275,6 +2275,25 @@
       "pr": 1163
     },
     {
+      "id": "c6-skugglage-facit-20261129",
+      "vad": "C6, första halvan: facit för skuggläget med åtta verkliga beslutspunkter ur Elpriskollens historik 23–28/11 (SELECT mot agent_tasks, agent_events, zeus_byggplaner, zeus_byggorder, zeus_repo_lasningar, zeus_projektbyggen, zeus_arende och läsning av zeus-projekt/elpriskollen). Sluten lista med tio åtgärdstyper efter projektledarens beslutsrätt, och ett prov utan modellanrop. Körningen genom Växeln kommer efter ägarens granskning, i en egen PR. Ingen migration, ingen kod i drift.",
+      "kedjesteg": "C6",
+      "byggare": "claude",
+      "granskare": "fristående underagent (Anthropic)",
+      "reserv": "codex",
+      "arende": 1134,
+      "status": "oppen",
+      "skrivomrade": "docs/zeus/skugglage/** (ny), tests/test_skugglage_facit.py (ny), docs/zeus/overlamning/c6-skugglage-facit-20261129.md (ny), docs/zeus/RESERVATIONER.json",
+      "klart": "Facit mergat och granskat av ägaren; därefter körning genom Växeln och andel rimliga beslut redovisad i docs/zeus/skugglage/",
+      "beroenden": [
+        "C5"
+      ],
+      "kraver_tobias": "Ja: läser facit före körningen (BYGGPLAN C6)",
+      "lage": "Facit skrivet 29/11 och rättat efter faktagranskningen (GODKÄNN EFTER RÄTTNING på 94688718); väntar på ägarens granskning. C5 är mergad i zeus-projekt/elpriskollen (PR #3, f62191c) men står ännu som redo i BYGGPLAN.json. PR #1165.",
+      "gren": "claude/c6-skugglage-facit",
+      "pr": 1165
+    },
+    {
       "id": "claude-k2-projektmall-20261129",
       "vad": "K2: projektmall/PROJEKT.md (arbetsunderlaget i Elpriskollens fem rubriker, med platshållare) och projektmall/.vercelignore (tillåtelselista: index.html, zeus-besok.js, zeus-vantelista.js, zeus-kontakt.js), så att ett nytt projekt får båda från start och styrfilerna aldrig serveras publikt. Prov i mallen (tests/vercelignore.test.js) och i tests/test_projektmall.py. Ingen migration, ingen ändring i cloud/.",
       "kedjesteg": "K2",
@@ -2304,6 +2323,22 @@
       "gren": "codex/1140-370-omplanering",
       "pr": 1143,
       "arende": 1140
+    },
+    {
+      "id": "claude-k6-company-map-20261129",
+      "vad": "Byggplanen K6: Company map i Kommandobryggan (#company-map). Organisationsschema med Tobias överst, projektledaren per projekt (C7, Inte byggd) och de delade rollerna utvecklare, QA, granskare, drift, PM och EM. Gör nu och Varför ordagrant ur roll-loggen zeus_rollhandelse (375, C11); tomt visas som Inget just nu, saknad tabell som Roll-loggen är inte i drift än. Ingen databaskod.",
+      "kedjesteg": "K6 (rollagenter per projekt; bygger på C11)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "reserv": "cursor",
+      "status": "oppen",
+      "skrivomrade": "sites-admin/v3/src/js/63b-company-map.js (ny), sites-admin/v3/src/css/09b-company-map.css (ny), sites-admin/v3/src/layout.html, sites-admin/v3/src/js/10-rutter.js (en rutt), sites-admin/v3/PARITET.json (en rad), sites-admin/v3/index.html (byggd), sites-admin/test-v3-company-map.cjs (ny), tests/test_company_map_browser.py (ny), .github/workflows/kontrakt.yml (två provrader), docs/zeus/RESERVATIONER.json (egen rad)",
+      "klart": "Mergad och synlig på Kommandobryggan för Elpriskollen; levande först när 375 är i drift. build.mjs --check, test-v3-company-map.cjs och tests.test_company_map_browser gröna.",
+      "beroenden": "C11 (375, grenen claude/rollogg-375) för innehållet. Utan 375 visar vyn Roll-loggen är inte i drift än.",
+      "kraver_tobias": "Nej (ingen migration).",
+      "lage": "Tobias 2026-11-29: \"jag vill ha en company map med vad all mina agenter gör\". K6 är Cursors rad i byggplanen med Claude som reserv; Claude bygger på Tobias begäran. Status i BYGGPLAN.json lämnas åt Cursor. PR #1168 (utkast); rättad efter granskningen av 8efcf78b (GODKÄNN EFTER RÄTTNING): 200 tecken räknas som char_length, och en rad i fel form märker bara sin egen ruta.",
+      "gren": "claude/k6-company-map",
+      "pr": 1168
     }
   ]
 }
