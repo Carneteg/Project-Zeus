@@ -1,8 +1,9 @@
-// .vercelignore som tillåtelselista (Elpriskollen 2026-11-29). Rött: läckor och literala referenser
-// till lokala filer som inte släpps ut. Det provet inte kan avgöra blir varningar.
-export const STYRFILER = ['AGENTS.md', 'ORDER.md', 'ZEUS-PROJECT.json', 'PROJEKT.md', 'README.md', 'docs', 'tests', 'node_modules'];
+// .vercelignore som tillåtelselista. Rött: läckor och literala referenser till filer som inte släpps
+// ut; det oavgjorda varnar. Vercel (ignore 4) jämför skiftlägesokänsligt, därav gemener.
+export const STYRFILER = ['agents.md', 'order.md', 'zeus-project.json', 'projekt.md', 'readme.md', 'docs', 'tests', 'node_modules'];
 export const KATALOG = Symbol('katalog');
-const lacker = (namn) => /^\.|^package.*\.json$|[*?[\\]/.test(namn) || STYRFILER.includes(namn);
+export const LANK = Symbol('länk');
+const lacker = (namn) => /^\.|^package.*\.json$|[*?[\\]/i.test(namn) || STYRFILER.includes(namn.toLowerCase());
 
 const lokal = (ref) => {
   const r = ref.trim().split(/[#?]/)[0];
@@ -40,20 +41,40 @@ function lasHtml(html, refs, varn, fil) {
   }
 }
 
-// { fel, varningar }; fel är tomt när inget läcker och allt sidan laddar med en literal sökväg släpps ut.
-export function granska(lasFil) {
+// En utsläppt mapp får inte innehålla styrfiler, dolda filer eller symlänkar, på något djup.
+function mapp(repo, dir, fel) {
+  for (const namn of repo.lista(dir)) {
+    const p = `${dir}/${namn}`;
+    const t = repo.las(p);
+    if (lacker(namn) || t === LANK) fel.push(`släpper ut ${p}`);
+    else if (t === KATALOG) mapp(repo, p, fel);
+  }
+}
+
+// repo: { las(p) ger text, null, KATALOG eller LANK; lista(mapp) ger namnen }.
+export function granska(repo) {
+  const lasFil = repo.las;
   const text = lasFil('.vercelignore');
-  if (typeof text !== 'string') return { fel: ['.vercelignore saknas: Vercel serverar då hela repots rot'], varningar: [] };
+  if (typeof text !== 'string') return { fel: ['.vercelignore saknas'], varningar: [] };
   const fel = [];
   const ut = [];
+  if (text[0] === '\uFEFF') fel.push('BOM först');
+  for (const r of text.split('\n')) if (r !== r.trim()) fel.push(`blanktecken i ${JSON.stringify(r)}`);
   const rader = text.split('\n').map((r) => r.trim()).filter(Boolean);
-  if (rader.filter((r) => r[0] !== '#')[0] !== '/*') fel.push('.vercelignore börjar inte med /*');
+  if (rader.filter((r) => r[0] !== '#')[0] !== '/*') fel.push('/* står inte först');
   for (const rad of rader) {
-    // Också en bortkommenterad rad: Vercel kan läsa den annorlunda än provet.
+    // Också bortkommenterat: Vercel kan läsa raden annorlunda.
     for (const [, namn] of rad.matchAll(/!\s*\/?([^\s#]+)/g)) {
       const n = namn.replace(/\/+$/, '');
-      if (lacker(n.split('/')[0]) || lacker(n)) fel.push(`.vercelignore släpper ut ${n}`);
-      else if (rad[0] === '!') ut.push(n);
+      if (lacker(n.split('/')[0]) || lacker(n)) fel.push(`släpper ut ${n}`);
+      else if (rad[0] === '!') {
+        ut.push(n.toLowerCase());
+        for (const e of repo.lista('').filter((e) => e.toLowerCase() === n.toLowerCase())) {
+          const t = lasFil(e);
+          if (t === LANK) fel.push(`släpper ut ${e}`);
+          if (t === KATALOG) mapp(repo, e, fel);
+        }
+      }
     }
   }
   const varningar = [];
@@ -64,7 +85,8 @@ export function granska(lasFil) {
       if (!r || sedda.has(r)) continue;
       sedda.add(r);
       ko.push(r);
-      if (!ut.includes(r) && !ut.includes(r.split('/')[0])) fel.push(`sidan laddar ${r}, som inte släpps ut`);
+      const l = r.toLowerCase();
+      if (!ut.includes(l) && !ut.includes(l.split('/')[0])) fel.push(`sidan laddar ${r}, som inte släpps ut`);
     }
   };
   for (ny(['index.html']); ko.length;) {

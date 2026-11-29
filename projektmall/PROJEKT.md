@@ -2,14 +2,13 @@
 
 Läget i fem rubriker, uppdaterat i samma PR som ändrar läget. Allt har en källa; det obelagda står under 4 eller som "okänt".
 
-Senast avläst: <databasen och produktionen, ÅÅÅÅ-MM-DD HH:MM UTC>. Ägarbesluten ur `docs/zeus/AGARBESLUT.md`
-i Carneteg/Project-Zeus på main `<commit>`. Projekt-id `<project_id>` (`ZEUS-PROJECT.json`).
+Senast avläst: <ÅÅÅÅ-MM-DD HH:MM UTC>; AGARBESLUT.md på main `<commit>`; projekt-id `<id>`.
 
 ## 1. Vad kunden behöver
 
 - Tesen i `board_projects`: "<ordagrant>"
 - Acceptanskriterierna i `zeus_projektmandat` (godkända <datum>): <i sammandrag>
-- Ägarens avsikt (`zeus_projekt_avsikt`) och målprofil (`zeus_malprofil`): <med källa, eller "okänt">
+- Avsikt och målprofil: <med källa, eller "okänt">
 
 ## 2. Ägarens beslut, med datum
 
