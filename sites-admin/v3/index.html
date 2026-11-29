@@ -9691,8 +9691,8 @@ document.addEventListener('submit',e=>{const f=e.target;if(f?.dataset?.tradForm)
 //    Codex läser och svarar på den. Skrivningen kräver bekräftelse, args och svar prövas mot
 //    kontrakten, och ett obekräftat svar låser fältet tills sidan har laddats om.
 const KARTA={
- migration:'367',
- datum:'2026-11-27',
+ migration:'373',
+ datum:'2026-11-28',
  // Varje kort: k (nyckel), rubrik, text (vad kortet är), atgarder (vad du kan göra: t text, h länk, n räknare
  // 'ko' eller 'felko'), kalla (vilken data som avgör läget, se kartaKortLage), exempel (för Säg till Codex)
  // och mig (migrationen som införde kortet).
@@ -9720,7 +9720,7 @@ const KARTA={
     atgarder:[{t:'Öppna Portföljen och välj en cell',h:'#portfolj'}],exempel:'Låt Zeus sammanfatta varje tråd när den stängs.'}],
    pilar:['pg_cron väcker molnet varje minut','varje modellanrop går genom Växeln']},
   {niva:'moln',namn:'Molnet',text:'GitHub Actions och Växeln. Gör jobbet och loggar varje krona.',delar:[
-   {k:'vaxeln',rubrik:'Växeln',text:'Väljer leverantör och modell per uppgiftsklass, reserverar budget och loggar kostnaden per anrop.',kalla:'audit:nycklar',
+   {k:'vaxeln',rubrik:'Växeln',text:'Väljer leverantör och modell per uppgiftsklass, reserverar budget och loggar kostnaden per anrop. En modell får granska först när den har klarat ett granskarprov: Växeln ger den en liten ändring med ett känt fel, och ett klarat prov skrivs som godkännande (373).',kalla:'audit:nycklar',
     atgarder:[{t:'Öppna Växeln och nycklarna',h:'#zeus/vaxeln'}],exempel:'Använd en billigare modell för idébevakningen.'},
    {k:'cloud-run',rubrik:'zeus-cloud-run',text:'Zeus egna uppdrag: idébevakning, Rådet, The board och planering.',kalla:'audit:molnet',
     atgarder:[{t:'Öppna Läge och drift',h:'#zeus'},{t:'Öppna Utveckling av Zeus',h:'#zeus/utveckling'}],exempel:'Kör idébevakningen en gång om dagen i stället för varje timme.'},
