@@ -1,6 +1,6 @@
 # CI: vad som körs när
 
-Ägarbeslut: [AGARBESLUT.md](AGARBESLUT.md), 2026-11-26 ("lägre kostnad för GitHub Actions"). Tidigare lärdom: `docs/LESSONS.md`, 2026-11-16 (Actions-kostnad).
+Ägarbeslut: [AGARBESLUT.md](AGARBESLUT.md), 2026-11-26 ("lägre kostnad för GitHub Actions"), och Z0 (C17): 28/11 ("sänk Actions-förbrukningen, bara .github/workflows") och 29/11 ("vi kör på din rekommendation"). Tidigare lärdom: `docs/LESSONS.md`, 2026-11-16 (Actions-kostnad).
 
 ## Kontrakt (`.github/workflows/kontrakt.yml`)
 
@@ -10,7 +10,26 @@ Databaskedjan är tre jobb (2026-11-26; i ett jobb tog kedjan 70–112 minuter o
 
 - `databasvag`, "Databaskedjan, snabbspår": steget "Snabbspår, behövs databaskedjan" (`scripts/ci_databas_behovs.py`) avgör om kedjan körs.
 - `databasdel`, "Databaskedjan, del bas" och "del slut-1" till "slut-4": fem parallella jobb som vart och ett bygger sin egen bas och kör en del av kedjan (`SELFTEST_DEL` i `tests/db/selftest.sh`). Hoppas över när snabbspåret säger nej. Inte obligatoriska var för sig.
-- `databas`, "Migrationer och självtester (Postgres 16 med Supabase-stubbar)": det obligatoriska kontrollnamnet. Jobbet samlar utfallet och körs alltid (`if: always()`). Det är grönt bara när snabbspåret är grönt och alla fem delar är gröna, eller när snabbspåret säger att kedjan inte behövs; en röd, avbruten eller saknad del ger rött. Vilket prov som föll står i den röda delens logg.
+- `databas`, "Migrationer och självtester (Postgres 16 med Supabase-stubbar)": det obligatoriska kontrollnamnet. Jobbet samlar utfallet och körs alltid (`if: always()`). Det är grönt i exakt tre fall: alla fem delar kördes och är gröna; snabbspåret säger att kedjan inte behövs; eller samma träd var redan grönt med alla delar i en tidigare körning (beviset nedan). Allt annat är rött med en läsbar orsak: "väntar på klar-for-merge", "avbruten" (körningen ersattes, inget prov föll) eller "en del är röd eller saknas". Vilket prov som föll står i den röda delens logg.
+
+### Etiketten klar-for-merge och beviset för samma träd (Z0)
+
+Snabbspårets utfall `databas` är ett av fyra:
+
+| Utfall | När | Delarna | Jobbet `databas` |
+|---|---|---|---|
+| `false` | Ändringen rör inget kedjan läser | hoppas över | grönt |
+| `redan` | Kedjan behövs, och exakt samma träd (`git rev-parse HEAD^{tree}`) har redan varit grönt med alla delar | hoppas över | grönt, med körningen som bevis |
+| `true` | Kedjan behövs: natten, push till main utan bevis, eller PR med etiketten `klar-for-merge` | körs | grönt bara om alla delar är gröna |
+| `vantar` | Kedjan behövs på en PR utan etiketten och utan bevis | hoppas över | **rött**: "Databaskedjan väntar på klar-for-merge" |
+
+Invarianten: jobbet `databas` blir aldrig grönt för en ändring som kräver kedjan om inte kedjan har körts grön på exakt det trädet. En PR med databasändring är alltså röd tills etiketten sätts och kedjan har gått igenom; det är avsiktligt (en falsk grön är värre än en röd). Arbetsgången blir: granskning klar, sätt `klar-for-merge`, kedjan körs en gång (händelsen `labeled` startar den utan ny push), grönt, merge. En ny push efter etiketten kör kedjan igen på den nya headen.
+
+Beviset läses ur GitHub, aldrig antas (`scripts/ci_databas_behovs.bevis`): jobbet `databas` skriver notisen "Databaskedjan grön" med trädet och körningens id, men bara när alla delar kördes och är gröna. En senare körning på samma commit (PR-headen; på main PR:en som mergades in som exakt den commiten, `/commits/{sha}/pulls`) läser check runs med det obligatoriska namnet (`filter=all`), notisen (annotationerna), jobbet, körningen (`kontrakt.yml`, `pull_request`, samma head och repo) och körningens försök, där alla fem delar ska finnas en gång och vara gröna. Varje avvikelse eller fel ger inget bevis, och då körs kedjan (main) eller väntar på etiketten (PR). Natten frågar aldrig efter bevis och kör alltid hela kedjan. En squash-merge på main ger samma träd som PR:ens mergecommit när main inte har flyttat sig (kontrollerat för #1163: båda `3519b7fb`); har main flyttat sig är trädet ett annat och kedjan körs.
+
+Snabbspårets jobb har därför läsrätt till Actions och check runs (`actions: read`, `checks: read`) och jobbets token i steget som kör skriptet; inget annat jobb har mer än `contents: read`.
+
+En etikett som inte är `klar-for-merge` startar också en körning (GitHub kan inte filtrera på etikettens namn). Den avbryter inte en pågående körning utan köar bakom den (`concurrency`), och hittar då beviset om den pågående blev grön. En ny push och etiketten `klar-for-merge` avbryter som förut. När en push avbryter en körning blir den gamla headens `databas` rött med orsaken "avbruten", inte som ett fallet prov; grått (cancelled) eller överhoppat går inte utan att försvaga invarianten, eftersom auto-mergen (`merge_vakt.GRON`) och branch protection räknar `skipped` som grönt.
 
 ### Delarna
 
@@ -18,8 +37,8 @@ Databaskedjan är tre jobb (2026-11-26; i ett jobb tog kedjan 70–112 minuter o
 |---|---|---|
 | `bas` | Alla migrationer med proven i nummerloopen, alla `zeus_selftest_*`, de parallella blocken (271–318, 319, 320, 315–322, 328) och de tre samtidighetsproven (099, 146, 5000 kr) | 24–43 min |
 | `slut-1` | Basen, sedan slutproven 357, 358, 361, 367 | 27–45 min |
-| `slut-2` | Basen, sedan 339, 341, 352, 356, 368 | 27–45 min |
-| `slut-3` | Basen, sedan 343, 344, 348, 350, 353 | 27–45 min |
+| `slut-2` | Basen, sedan 339, 341, 352, 356, 373 | 27–45 min |
+| `slut-3` | Basen, sedan 343, 344, 348, 350, 353, 376 | 27–45 min |
 | `slut-4` | Basen, sedan 332, 336, 337, 340, 342, 347, 349, 354, 355, 364 | 27–45 min |
 
 Basen (14–24 minuter) är densamma i varje del, så ett slutprov möter samma databas som i en hel körning. Slutproven är blocken efter `parallella_klara` i `selftest.sh`; vart och ett arbetar bara i egna kastbara kopior eller på en egen bas. Tiderna är räknade på körningarna 45810756462, 45791480465 och 45801565237 (slutproven tog tillsammans 52–85 minuter, det längsta är 358 med 9–12). Tidsgränsen per del är 75 minuter.
@@ -31,22 +50,24 @@ Ett nytt slutprov: lägg blocket sist i `selftest.sh` med `if hoppa NNN; then :;
 | Händelse | Databaskedjan |
 |---|---|
 | Natten (schedule på main) | Alltid hela kedjan. Röd natt pausar auto-mergen (`scripts/agarbeslut_verkstall.nattlage`) tills nästa gröna natt eller en grön omkörning. |
-| Pull request | Bara när PR:ens ändring (`HEAD^1..HEAD`) rör det kedjan läser. |
-| Push till main | Samma regel, för pushens commit. En push med flera commits, en force-push eller en okänd before-sha kör hela kedjan. |
+| Pull request | Bara när PR:ens ändring (`HEAD^1..HEAD`) rör det kedjan läser, och då bara med etiketten `klar-for-merge` (annars rött, "väntar"), och inte om samma träd redan är grönt. |
+| Push till main | Samma regel för vad som rör kedjan, för pushens commit; ingen etikett krävs. Inte om när samma träd var grönt på PR:en. En push med flera commits, en force-push eller en okänd before-sha räknas som att kedjan behövs. |
 
 Regeln, i ordning (listan `DATABAS` i skriptet, med fil:rad för varje beroende):
 
 1. Tom eller oläsbar ändringslista: kör.
 2. Kör om en fil matchar: `supabase/**` (utom `supabase/migrations/STATUS.json` och `DRIFT_JA.json`), `tests/db/**`, `*.sql` var som helst, `scripts/isolerat_prov.py`, `scripts/zeus_drift_godkand.py`, `scripts/ci_databas_behovs.py`, `.github/workflows/kontrakt.yml`, `tests/test_m3m4_scheduler_contract.py`, `tests/fixtures/skyddade_sokvagar_237.json`, `tests/test_board_os.py`, `cloud/project_context.py`, `docs/reviews/nightly-isolation-2026-11-15/**`, `docs/reviews/725-textlage-2026-11-13/**`.
-3. Räknas inte (kända områden som kedjan inte läser): `docs/**`, `sites-admin/**`, `admin/**`, `projektmall/**`, `cloud/**`, `contracts/**`, `scripts/**`, `tests/**` och Markdown i roten.
+3. Räknas inte (kända områden som kedjan inte läser): `.gitignore` i roten (exakt den filen), `docs/**`, `sites-admin/**`, `admin/**`, `projektmall/**`, `cloud/**`, `contracts/**`, `scripts/**`, `tests/**` och Markdown i roten.
 4. Allt annat kör: nya eller okända toppnivåmappar, rotfiler som `worker_v1_2.py` (den laddas av `tests/test_board_os.py`), andra workflows.
 
 Provet `tests/test_ci_databas_behovs.py` (klassen Beroenden) läser `tests/db` och de moduler workern laddar och fäller de vanligaste formerna av ett nytt beroende som inte står i listan (`$REPO/…` i skalskript och `from cloud.x import` på modulnivå). Vakten är inte heltäckande: andra skrivsätt, till exempel `ROOT / "…"`, `"$REPO"/…` eller `from cloud import x`, fångas inte. Ett nytt beroende utanför `supabase/` och `tests/db/` ska därför läggas i listan för hand i samma PR, och nattkörningen är det sista skyddet.
 
+Nästa steg, en ögonblicksbild av basen som PR:er återställer, är beskrivet men inte byggt: [CI-BASBILD.md](CI-BASBILD.md).
+
 ## Tvinga fram en full körning
 
 - Vänta på natten, eller kör om den senaste nattkörningen i GitHub (Actions, Kontrakt, körningen med händelsen schedule, "Re-run all jobs").
-- På en PR: ändra en fil som kedjan läser. Kontrakt har med flit ingen `workflow_dispatch` (granskningen av 61da4290, B1).
+- På en PR: ändra en fil som kedjan läser och sätt etiketten `klar-for-merge`. En omkörning ("Re-run") av en grön PR-körning kör inte om delarna, eftersom trädet redan är grönt; en ny commit gör det. Kontrakt har med flit ingen `workflow_dispatch` (granskningen av 61da4290, B1).
 - Lokalt: `sh tests/db/selftest.sh` mot en Postgres 16 med `PGHOST` och övriga `PG*` satta, som i jobbet. Det kör hela kedjan i ett svep; `SELFTEST_DEL=bas` eller `SELFTEST_DEL=slut-2` kör en del som i CI.
 
 ## Övriga

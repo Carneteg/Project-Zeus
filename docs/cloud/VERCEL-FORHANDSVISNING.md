@@ -163,7 +163,8 @@ Varje push till en `claude/*`-gren byggde förhandsvisningar för alla tre proje
 - `admin/vercel.json` och `ship/vercel.json` har också `"claude/*": false`. Kommandobryggan (`sites-admin`)
   behåller förhandsvisningen för `claude/*`, eftersom den används i granskningen.
 - Alla tre har `ignoreCommand` som jämför `HEAD` med senast deployade commit (`VERCEL_GIT_PREVIOUS_SHA`, annars
-  `HEAD^`) inom projektets mapp (för `sites-admin` även `../contracts`, som `build.mjs` läser). Vercel hoppar
+  `HEAD^`) inom projektets mapp (för `sites-admin` även `../contracts`, som `build.mjs` läser, och
+  `../docs/zeus/RESERVATIONER.json`, se nedan). Vercel hoppar
   över bygget när kommandot avslutas med 0, alltså när inget i projektet ändrats sedan förra deployen. En push
   med flera commits tappar därför inte en tidigare ändring (Qodo på #601). Saknas commiten i Vercels klon
   returnerar kommandot uttryckligen **1**, så Vercel bygger. Även andra Git-fel normaliseras till 1;
@@ -178,3 +179,25 @@ Varje push till en `claude/*`-gren byggde förhandsvisningar för alla tre proje
   `zeus-drift@users.noreply.github.com`, som inte är med i Vercel-teamet. Vercel blockerade därför varje
   förhandsbygge och mejlade ägaren. Produktionen påverkas inte: kvittona squash-mergas och commiten på main står
   då på ägarens konto.
+
+## Kommandobryggans byggsteg (K8, 2026-11-29)
+
+`sites-admin` var länge en statisk deploy utan byggsteg. Sedan K8 har den ett:
+
+```json
+"buildCommand": "node build.mjs --reservationer --ut dist",
+"outputDirectory": "dist"
+```
+
+- `--reservationer` bäddar in Roadmap-flikens uppdragsrader ur `docs/zeus/RESERVATIONER.json`. Den incheckade
+  `v3/index.html` har i stället `const OF_RESERV=null`, så en PR som tar ett uppdrag krockar bara i källan och
+  inte också i den genererade sidan. `build.mjs --check` bygger alltid utan raderna och är därför oberoende av
+  reservationsfilen; `--check --reservationer` avslutas med 2.
+- `--ut dist` skriver deployen i en egen katalog (ignorerad i git). Med `outputDirectory: "."` hade Vercel
+  kopierat hela mappen, och då hade `vercel.json` och `README.md` börjat publiceras — den nollkonfigurerade
+  statiska deployen hoppade över dem. `dist` har därför exakt den filyta som serverades före K8, prövat i
+  `tests/test_reservationer_vid_deploy.py`.
+- Bygget läser `../contracts` och `../docs/zeus/RESERVATIONER.json`, alltså utanför rotkatalogen. Att Vercel
+  tar med dem är verifierat i byggloggen för `dpl_6qLeHuorKvsnuM6m82bhxDfMU6jL` (317 ms totalt). Stängs
+  projektinställningen "Include source files outside of the Root Directory" faller bygget; ingen kontroll
+  läser den inställningen i dag.

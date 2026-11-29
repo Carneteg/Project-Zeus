@@ -36,6 +36,9 @@ CREDENTIAL_WORKFLOWS = frozenset({
     ".github/workflows/zeus-kodhandelser.yml",
     ".github/workflows/zeus-forhandsvisning.yml",
     ".github/workflows/zeus-drift-godkand.yml",
+    # Växeln publicera (ägarens beställning 2026-11-29): bara handstart från main, miljön zeus-drift och
+    # SUPABASE_ACCESS_TOKEN bara i det enda körsteget. Formen prövas i tests/test_vaxel_publicera.py.
+    ".github/workflows/zeus-vaxel-publicera.yml",
     # K4: provbänken. Bara handstart från main; nyckeln i anrops- och bokföringssteget, aldrig där modellkod körs.
     ".github/workflows/zeus-provbank.yml",
     # Separate protected environment and short-lived OIDC, with no database secrets.

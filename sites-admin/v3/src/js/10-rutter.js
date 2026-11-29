@@ -17,6 +17,7 @@ const RUTTER=[
  {id:'vakter',niva:'global',etikett:'Vakter',beskrivning:'Hälsa, stoppvakt, merge- och DDL-vakt och nattpass.'},
  {id:'portfolj',niva:'projekt',etikett:'Portfölj',beskrivning:'Alla projekt, deras steg, budget och netto.'},
  {id:'alla-projekt',niva:'projekt',etikett:'Alla projekt',beskrivning:'Översikt över aktiva projekt med steg och beslut.'},
+ {id:'company-map',niva:'projekt',etikett:'Company map',beskrivning:'Vad Zeus roller gör nu och varför, per projekt, ordagrant ur roll-loggen.'},
  {id:'projektsida',niva:'projekt',etikett:'Projektsida',beskrivning:'Kedjan, besluten och läget för ett projekt.'},
  {id:'ideer',niva:'projekt',etikett:'Idéer',beskrivning:'Idétratten från underlag till godkänd version.'},
  {id:'kunder',niva:'projekt',etikett:'Kunder',beskrivning:'Utskick, målgrupper och svar.'},

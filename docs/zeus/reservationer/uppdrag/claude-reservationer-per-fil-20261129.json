@@ -1,0 +1,14 @@
+{
+  "id": "claude-reservationer-per-fil-20261129",
+  "vad": "RES: RESERVATIONER.json delas i en fil per ny rad (docs/zeus/reservationer/uppdrag/<id>.json och migrationer/<nummer>.json), så att PR:er inte längre krockar sist i huvudfilens listor. scripts/reservationer.py slår ihop källorna i ladda() och reservationer_i_rev(); build.mjs (--reservationer) och scripts/kodhandelser.py läser katalogen. Befintliga rader stannar i huvudfilen. Ingen migration.",
+  "kedjesteg": "RES",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic)",
+  "reserv": "codex",
+  "status": "oppen",
+  "skrivomrade": "scripts/reservationer.py, scripts/kodhandelser.py, sites-admin/build.mjs, docs/zeus/RESERVATIONER.json (bara en ny regel), docs/zeus/reservationer/** (ny), tests/test_reservationer.py, tests/test_kodhandelser.py, tests/test_ci_databas_behovs.py, tests/test_reservationer_vid_deploy.py, docs/zeus/overlamning/claude-reservationer-per-fil-20261129.md (ny)",
+  "klart": "Mergad; en ny rad som egen fil syns i ladda(), i PR-provet, i deploybygget och i kodhändelserna; filnamn som inte är radens id och dubbletter mellan källorna fälls; en ny rad i huvudfilen ger bara en varning.",
+  "lage": "Tobias 2026-11-29: \"ja, bygg delningen av RESERVATIONER.json\". Den här raden är själv den första radfilen. Uppföljning i C-listan: sites-admin/vercel.json ignoreCommand och cloud/test_vercel_forhandsvisning.py (se överlämningen).",
+  "gren": "claude/reservationer-per-fil",
+  "pr": 1170
+}

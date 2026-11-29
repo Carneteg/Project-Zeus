@@ -8,7 +8,8 @@ SEED = r"""
 const D=window.__ckD,T=new Date().toISOString();
 const setting=(nyckel,varde,typ='heltal')=>({nyckel,varde,standard:varde,typ,min:null,max:null,monster:null,enhet:null,beskrivning:nyckel,updated_at:T});
 D.zeus_installningar=[setting('budget.manadstak_totalt_sek',5000),setting('automerge.max_risk','lag','text'),setting('nodstopp',false,'bool')];
-D.zeus_workspaces=[{id:U(1),slug:'zeus',name:'Zeus',mandate:'autonom',status:'aktiv',monthly_budget_sek:5000,tillatna_leverantorer:['anthropic'],vaxel_pa:true,is_test:false,purpose:'Zeus',phase:null,rules:null,repo_url:null,database_ref:null,site_url:null,updated_at:T}];
+// 1 500 är Zeus egen drift. 5 000 är bara det gemensamma taket, så ett oläsligt tak inte kan dölja sig bakom driftbudgeten.
+D.zeus_workspaces=[{id:U(1),slug:'zeus',name:'Zeus',mandate:'autonom',status:'aktiv',monthly_budget_sek:1500,tillatna_leverantorer:['anthropic'],vaxel_pa:true,is_test:false,purpose:'Zeus',phase:null,rules:null,repo_url:null,database_ref:null,site_url:null,updated_at:T}];
 D.zeus_providers=[{id:'anthropic',namn:'Anthropic',region:'us',nyckelformat:'api_nyckel',personuppgifter_ok:true,aktiv:true,anteckning:null,updated_at:T},
 {id:'openai',namn:'OpenAI',region:'us',nyckelformat:'api_nyckel',personuppgifter_ok:true,aktiv:false,anteckning:null,updated_at:T}];
 D.zeus_rad_katalog=[{id:'ekonom',namn:'Ekonom',roll:'expert',beskrivning:'Granskar ekonomin',aktiv:true,tillatna_arbetsytor:['zeus']}];
