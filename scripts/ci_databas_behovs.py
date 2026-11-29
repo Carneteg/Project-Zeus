@@ -5,32 +5,49 @@ Kedjan med alla migrationer och självtester tar 60–75 minuter och var två tr
 Köär punkt 1-2"). Regeln: kedjan körs på en pull request och vid push till main bara när ändringen rör något som
 kedjan läser, och hela kedjan körs varje natt på main.
 
-Det obligatoriska jobbet databas körs alltid och slutar med success; bara kedjans delar (matrisjobbet databasdel)
-hoppas över. Kvalitetskvittot (scripts/kvalitet.py, REQUIRED) kräver success, inte skipped, och auto-mergen
+Z0 (C17, Tobias 28/11 och 29/11, "vi kör på din rekommendation"): på en pull request körs kedjan bara när
+ändringen kräver den och PR:en har etiketten klar-for-merge. Och kedjan körs inte om, varken på PR:en eller på
+main, när exakt samma träd (git rev-parse HEAD^{tree}) redan har varit grönt i en körning av Kontrakt där alla
+delar kördes; det beviset läses ur GitHub (funktionen bevis), det antas aldrig.
+
+Det obligatoriska jobbet databas körs alltid; bara kedjans delar (matrisjobbet databasdel) hoppas över.
+Kvalitetskvittot (scripts/kvalitet.py, REQUIRED) kräver success, inte skipped, och auto-mergen
 (scripts/auto_merge.py, OBLIGATORISKA) kräver att jobbet finns på exakt sha. Ett villkor på det obligatoriska jobbet
 eller ett paths-filter på workflowen skulle bryta båda. Skriptet körs i jobbet databasvag, och dess utdata styr
 databasdel (if) och det samlande jobbet databas.
 
-Regler, i den här ordningen:
+Regler för om kedjan behövs (funktionen beslut), i den här ordningen:
 1. Natten (schedule) och varje annan händelse än pull_request och push kör alltid hela kedjan.
 2. Går ändringslistan inte att läsa, eller är den tom, körs hela kedjan.
 3. En fil som matchar DATABAS (det kedjan läser) kör hela kedjan.
 4. En fil som matchar KANDA (kända områden som kedjan inte läser) räknas inte.
 5. Allt annat (ny eller okänd toppnivåmapp, filer i roten, andra workflows) kör hela kedjan.
 
+Vägen när kedjan behövs (funktionen vag):
+- schedule och andra händelser: "true", hela kedjan, utan att fråga efter bevis (natten kör hela historiken).
+- pull_request och push: finns bevis för exakt det här trädet blir det "redan" (inga delar, jobbet databas grönt
+  med körningen som bevis). Annars push: "true". Annars pull_request: "true" med etiketten klar-for-merge, och
+  "vantar" utan den. "vantar" gör jobbet databas rött med en läsbar orsak: kedjan väntar på klar-for-merge.
+  Invarianten: jobbet databas blir aldrig grönt för en ändring som kräver kedjan om inte kedjan har körts grön på
+  exakt det trädet.
+
 Ändringslistan: på en pull request HEAD^1..HEAD (mergecommiten mot basen, checkout med fetch-depth 2). Vid push
 till main samma intervall, men bara när HEAD^1 är pushens before-sha (BEFORE); en push med flera commits, en
 force-push eller en ny gren kör hela kedjan.
 
-Skriver "databas=true" eller "databas=false" till GITHUB_OUTPUT och en förklarande rad till stdout.
+Skriver databas=true|false|redan|vantar, trad=<trädets sha> och bevis=<körningens id> till GITHUB_OUTPUT och en
+förklarande rad till stdout.
 """
 from __future__ import annotations
 
 import fnmatch
+import json
 import os
 import re
 import subprocess
 import sys
+import urllib.parse
+import urllib.request
 
 # Det databaskedjan läser (kontrollerat 2026-11-26 i tests/db/*.sh, *.py och selftest.sh). fnmatch låter * matcha
 # snedstreck, så "supabase/*" täcker alla nivåer under mappen. Varje rad: (mönster, varför).
@@ -61,6 +78,10 @@ UNDANTAG = (
 
 # Kända områden som kedjan inte läser, utöver raderna i DATABAS ovan.
 KANDA = (
+    # Repots .gitignore: ingen del av kedjan läser den (kontrollerat 2026-11-29 med git grep i tests/db, supabase och
+    # filerna i DATABAS; zeus_drift_godkand.andrade_kvittofiler läser git status, men bara i driftflödet, aldrig i
+    # kedjan). Exakt sökväg: andra rotfiler kör fortfarande kedjan (regel 5).
+    ".gitignore",
     "docs/*",
     "sites-admin/*",
     "admin/*",
@@ -118,6 +139,158 @@ def andrade_filer(cwd: str | None = None, fore: str | None = None) -> list[str] 
     return [r for r in ut.split("\0") if r]
 
 
+# ---------------------------------------------------------------- etiketten och beviset (Z0)
+
+ETIKETT = "klar-for-merge"
+# Namnen i kontrakt.yml (tests/test_ci_databas_behovs.py håller dem lika med workflowen).
+NAMN = "Migrationer och självtester (Postgres 16 med Supabase-stubbar)"
+DELNAMN = "Databaskedjan, del %s"
+DELAR = ("bas", "slut-1", "slut-2", "slut-3", "slut-4")
+WORKFLOW = ".github/workflows/kontrakt.yml"
+# Notisen som jobbet databas skriver bara när alla delar kördes och var gröna (kontrakt.yml). Den blir en annotation på
+# jobbets check run, som GitHub lämnar ut via /check-runs/{id}/annotations.
+GRON_TITEL = "Databaskedjan grön"
+GRON_TEXT = re.compile(r"träd ([0-9a-f]{40}), körning ([0-9]{1,20})")
+SHA = re.compile(r"[0-9a-f]{40}")
+REPO_NAMN = re.compile(r"[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}")
+MAX_KANDIDATER = 10
+
+
+def etiketter(text: str | None) -> list[str]:
+    """PR:ens etiketter ur toJSON(github.event.pull_request.labels.*.name). Allt annat än en lista med strängar ger
+    en tom lista, alltså ingen etikett: det leder till "vantar" (rött), aldrig till en överhoppad kedja."""
+    try:
+        v = json.loads(text or "")
+    except ValueError:
+        return []
+    if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
+        return []
+    return v
+
+
+def vag(handelse: str, behovs: bool, etiketter_: list[str], har_bevis: bool) -> str:
+    """true (kör delarna), false (behövs inte), redan (samma träd redan grönt) eller vantar (väntar på etiketten)."""
+    if not behovs:
+        return "false"
+    if handelse not in ("pull_request", "push"):
+        return "true"
+    if har_bevis:
+        return "redan"
+    if handelse == "push":
+        return "true"
+    return "true" if ETIKETT in etiketter_ else "vantar"
+
+
+def _gron_korning(get, repo: str, cr: dict, head: str, trad: str) -> int | None:
+    """Körningens id om check run cr är beviset att kedjan var grön på exakt trädet trad, annars None.
+
+    Allt läses ur GitHub, inget antas: (1) check run med det obligatoriska namnet från GitHub Actions, avslutad med
+    success på head; (2) notisen GRON_TITEL med exakt trädet, som jobbet databas bara skriver när alla delar är gröna;
+    (3) jobbet med samma id i en körning av kontrakt.yml (pull_request) på head; (4) i den körningens försök finns
+    varje del i DELAR, var och en en gång och grön. En överhoppad del (snabbspår, "redan") räknas aldrig."""
+    if not (isinstance(cr, dict) and cr.get("name") == NAMN and (cr.get("app") or {}).get("slug") == "github-actions"
+            and cr.get("status") == "completed" and cr.get("conclusion") == "success" and cr.get("head_sha") == head
+            and type(cr.get("id")) is int):
+        return None
+    cid = cr["id"]
+    korning = None
+    for a in get("/repos/%s/check-runs/%d/annotations?per_page=100" % (repo, cid)) or []:
+        if not isinstance(a, dict) or a.get("annotation_level") != "notice" or a.get("title") != GRON_TITEL:
+            continue
+        m = GRON_TEXT.fullmatch(a.get("message") or "")
+        if m and m.group(1) == trad:
+            korning = int(m.group(2))
+            break
+    if korning is None:
+        return None
+    jobb = get("/repos/%s/actions/jobs/%d" % (repo, cid))
+    if not (isinstance(jobb, dict) and jobb.get("id") == cid and jobb.get("name") == NAMN
+            and jobb.get("conclusion") == "success" and jobb.get("head_sha") == head and jobb.get("run_id") == korning
+            and type(jobb.get("run_attempt")) is int):
+        return None
+    run = get("/repos/%s/actions/runs/%d" % (repo, korning))
+    if not (isinstance(run, dict) and run.get("id") == korning and run.get("path") == WORKFLOW
+            and run.get("event") == "pull_request" and run.get("head_sha") == head
+            and (run.get("repository") or {}).get("full_name") == repo):
+        return None
+    svar = get("/repos/%s/actions/runs/%d/attempts/%d/jobs?per_page=100" % (repo, korning, jobb["run_attempt"]))
+    alla = (svar or {}).get("jobs") if isinstance(svar, dict) else None
+    if not isinstance(alla, list):
+        return None
+    for d in DELAR:
+        delar = [j for j in alla if isinstance(j, dict) and j.get("name") == DELNAMN % d]
+        if len(delar) != 1 or delar[0].get("conclusion") != "success":
+            return None
+    if not any(isinstance(j, dict) and j.get("id") == cid and j.get("name") == NAMN for j in alla):
+        return None
+    return korning
+
+
+def bevis(get, repo: str, head: str, trad: str) -> tuple[int | None, str]:
+    """(körningens id, motiv) om kedjan redan har varit grön på exakt trädet trad i en körning på commiten head.
+
+    get(path) gör ett GET mot GitHubs API och ger tolkad JSON eller kastar. Varje fel, varje oväntad form och varje
+    saknat led ger (None, motiv): då körs kedjan, eller väntar på etiketten. Ett fel kan bara kosta minuter."""
+    if not (isinstance(repo, str) and REPO_NAMN.fullmatch(repo) and isinstance(head, str) and SHA.fullmatch(head)
+            and isinstance(trad, str) and SHA.fullmatch(trad)):
+        return None, "inget bevis: commit, träd eller repo saknas"
+    try:
+        kandidater, sida = [], 1
+        while sida <= 3:
+            svar = get("/repos/%s/commits/%s/check-runs?check_name=%s&filter=all&per_page=100&page=%d"
+                       % (repo, head, urllib.parse.quote(NAMN), sida))
+            runs = svar.get("check_runs") if isinstance(svar, dict) else None
+            if not isinstance(runs, list):
+                return None, "inget bevis: kontrollerna på %s kunde inte läsas" % head[:7]
+            kandidater += [r for r in runs if isinstance(r, dict) and type(r.get("id")) is int]
+            if len(runs) < 100:
+                break
+            sida += 1
+        for cr in sorted(kandidater, key=lambda r: r["id"], reverse=True)[:MAX_KANDIDATER]:
+            korning = _gron_korning(get, repo, cr, head, trad)
+            if korning is not None:
+                return korning, ("träd %s var redan grönt med alla %d delar i körning %d (commit %s)"
+                                 % (trad[:12], len(DELAR), korning, head[:7]))
+    except Exception as e:  # noqa: BLE001 — varje fel betyder bara "inget bevis"
+        return None, "inget bevis: GitHub kunde inte läsas (%s)" % type(e).__name__
+    return None, "inget bevis: träd %s har inte varit grönt med alla delar på %s" % (trad[:12], head[:7])
+
+
+def pr_head_for_main(get, repo: str, sha: str) -> str | None:
+    """Head-sha:n för den PR som mergades in som exakt commiten sha på main (squash eller merge), annars None."""
+    if not (REPO_NAMN.fullmatch(repo or "") and SHA.fullmatch(sha or "")):
+        return None
+    try:
+        svar = get("/repos/%s/commits/%s/pulls" % (repo, sha))
+    except Exception:  # noqa: BLE001
+        return None
+    if not isinstance(svar, list):
+        return None
+    # Varje led typkontrolleras: ett udda svar (base eller head som inte är ett objekt) ger None, inget undantag.
+    traffar = [p for p in svar if isinstance(p, dict) and p.get("merge_commit_sha") == sha and p.get("merged_at")
+               and isinstance(p.get("base"), dict) and p["base"].get("ref") == "main"]
+    if len(traffar) != 1 or not isinstance(traffar[0].get("head"), dict):
+        return None
+    head = traffar[0]["head"].get("sha")
+    return head if isinstance(head, str) and SHA.fullmatch(head) else None
+
+
+def github_get(token: str, bas: str = "https://api.github.com"):
+    """get(path) mot GitHubs API med jobbets token (bara läsrätt: contents, actions, checks)."""
+    def get(path):
+        req = urllib.request.Request(bas.rstrip("/") + path, headers={
+            "Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "zeus-ci-databas"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return json.load(r)
+    return get
+
+
+def _rad(text: str) -> str:
+    """En rad utan radbrytningar, så att ett filnamn inte kan bli ett eget arbetsflödeskommando."""
+    return re.sub(r"[\r\n]+", " ", text)
+
+
 def main() -> int:
     handelse = os.environ.get("GITHUB_EVENT_NAME", "")
     if handelse == "pull_request":
@@ -126,21 +299,52 @@ def main() -> int:
         filer = andrade_filer(fore=os.environ.get("BEFORE", ""))
     else:
         filer = None
-    kor, motiv = beslut(handelse, filer)
+    behovs, motiv = beslut(handelse, filer)
+    try:
+        trad = _git(["rev-parse", "HEAD^{tree}"], None).strip()
+    except (subprocess.SubprocessError, OSError, ValueError):
+        trad = ""
+    trad = trad if SHA.fullmatch(trad) else ""
+    korning, bevismotiv = None, ""
+    if behovs and handelse in ("pull_request", "push"):
+        token, repo = os.environ.get("GH_TOKEN", ""), os.environ.get("GITHUB_REPOSITORY", "")
+        if token and trad:
+            get = github_get(token, os.environ.get("GITHUB_API_URL") or "https://api.github.com")
+            if handelse == "pull_request":
+                head = os.environ.get("PR_HEAD", "")
+            else:
+                try:
+                    head = pr_head_for_main(get, repo, _git(["rev-parse", "HEAD"], None).strip()) or ""
+                except (subprocess.SubprocessError, OSError, ValueError):
+                    head = ""
+            korning, bevismotiv = bevis(get, repo, head, trad)
+        else:
+            bevismotiv = "inget bevis: token eller träd saknas"
+    utfall = vag(handelse, behovs, etiketter(os.environ.get("ETIKETTER")), korning is not None)
+    if utfall == "redan":
+        motiv = "%s; %s: delarna körs inte om" % (motiv, bevismotiv)
+    elif utfall == "vantar":
+        motiv = ("%s; ingen körning med etiketten %s ännu (%s): kedjan väntar, och det obligatoriska jobbet är rött "
+                 "tills etiketten sätts" % (motiv, ETIKETT, bevismotiv))
+    elif bevismotiv and utfall == "true":
+        motiv = "%s (%s)" % (motiv, bevismotiv)
+    motiv = _rad(motiv)
     print(motiv)
     utfil = os.environ.get("GITHUB_OUTPUT")
     if not utfil:
         # I Actions måste beslutet skrivas; annars ska jobbet falla synligt, inte hoppa över tyst.
         return 1 if os.environ.get("GITHUB_ACTIONS") == "true" else 0
     with open(utfil, "a", encoding="utf-8") as f:
-        f.write(f"databas={'true' if kor else 'false'}\n")
-    if not kor:
-        print(f"::notice title=Databaskedjan::Databaskedjan kördes inte: {motiv}")
+        f.write("databas=%s\ntrad=%s\nbevis=%s\n" % (utfall, trad, korning if korning is not None else ""))
+    rubrik = {"false": "Databaskedjan kördes inte", "redan": "Databaskedjan kördes inte om",
+              "vantar": "Databaskedjan väntar på klar-for-merge"}.get(utfall)
+    if rubrik:
+        print("::notice title=%s::%s: %s" % ("Databaskedjan", rubrik, motiv))
         sammanfattning = os.environ.get("GITHUB_STEP_SUMMARY")
         if sammanfattning:
             with open(sammanfattning, "a", encoding="utf-8") as f:
-                f.write(f"**Databaskedjan kördes inte** på den här commiten ({handelse}). {motiv}. "
-                        "Hela kedjan körs varje natt på main (02:41 UTC).\n")
+                f.write("**%s** på den här commiten (%s). %s. Hela kedjan körs varje natt på main (02:41 UTC).\n"
+                        % (rubrik, handelse, motiv))
     return 0
 
 
