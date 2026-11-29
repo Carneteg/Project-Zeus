@@ -401,58 +401,114 @@ class Publiceringen(unittest.TestCase):
 
 
 class Aterstallningen(unittest.TestCase):
-    """Granskarens fynd 11: publiceringsvägen med --fran-sha var aldrig prövad."""
+    """Granskarens fynd 11: publiceringsvägen med --fran-sha var aldrig prövad.
 
-    def test_publicering_fran_en_forfadercommit_gar_genom_git(self):
+    Proven bygger ett eget litet git-repo i stället för att luta sig mot den här
+    arbetskopians historik. CI checkar ut grunt (fetch-depth 1), så HEAD~3 finns inte där
+    och proven skulle bli överhoppade just på den väg som behöver prövas.
+    """
+
+    def repo(self):
+        """Ett tvåcommitsrepo med Växelns två filer. Returnerar (rot, gammal_sha)."""
         import subprocess
-        sha = subprocess.run(['git', '-C', str(ROT), 'rev-parse', 'HEAD~3'],
-                             capture_output=True, encoding='utf-8').stdout.strip()
-        if not sha:
-            self.skipTest('ingen historik i den här arbetskopian')
+        import tempfile
+        rot = Path(tempfile.mkdtemp())
+        self.addCleanup(__import__('shutil').rmtree, rot, True)
+
+        def git(*args):
+            return subprocess.run(['git', '-C', str(rot), *args], check=True,
+                                  capture_output=True, encoding='utf-8').stdout
+
+        git('init', '-q', '-b', 'main')
+        git('config', 'user.email', 'prov@example.invalid')
+        git('config', 'user.name', 'Prov')
+        (rot / 'supabase/functions/vaxel').mkdir(parents=True)
+        (rot / INGANG).write_text('import "./core.ts";\n', encoding='utf-8')
+        (rot / 'supabase/functions/vaxel/core.ts').write_text('export const a = 1;\n',
+                                                              encoding='utf-8')
+        (rot / 'supabase/functions/vaxel/schemas').mkdir()
+        (rot / 'supabase/functions/vaxel/schemas/a.json').write_text('{}', encoding='utf-8')
+        git('add', '-A')
+        git('commit', '-q', '-m', 'gammal')
+        gammal = git('rev-parse', 'HEAD').strip()
+        (rot / INGANG).write_text('import "./core.ts";\n// ny rad\n', encoding='utf-8')
+        git('add', '-A')
+        git('commit', '-q', '-m', 'ny')
+        return rot, gammal
+
+    def test_publicering_fran_en_forfadercommit_skickar_commitens_byte(self):
+        rot, gammal = self.repo()
         fore = {'status': 'ACTIVE', 'version': 38, 'verify_jwt': False, 'ezbr_sha256': 'f' * 64,
                 'entrypoint_path': '/x/source/' + INGANG}
-        gamla = {INGANG: b'gammalt'}
-        send = Avsandare(fore, dict(fore, version=39), kropp=gamla)
-        # Avsändaren svarar med det som skickades, så avläsningen stämmer.
-        skickade = {}
+        send = Avsandare(fore, dict(fore, version=39), kropp={INGANG: b'det som kor nu'})
+        skickat = {}
+        riktig = send.__call__
 
-        def kropp_efter_publicering(url, metod, token, data=None, content_type=None,
-                                   accept='application/json'):
+        def avsandare(url, metod, token, data=None, content_type=None,
+                      accept='application/json'):
             if metod == 'POST':
-                skickade.update(dict(V.dela_multipart({'Content-Type': content_type}, data)))
-                send.kropp_efter = skickade
-            return Avsandare.__call__(send, url, metod, token, data, content_type, accept)
+                skickat.update(dict(V.dela_multipart({'Content-Type': content_type}, data)))
+                send.kropp_efter = dict(skickat)
+            return riktig(url, metod, token, data, content_type, accept)
 
-        kvitto = V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=kropp_efter_publicering,
-                             rot=ROT, fran_sha=sha)
+        kvitto = V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=avsandare, rot=rot,
+                             fran_sha=gammal)
         self.assertEqual(kvitto['utfall'], 'klart')
-        self.assertEqual(kvitto['kalla'], 'återställning till commit ' + sha)
-        self.assertEqual(sorted(kvitto['filer']), VANTADE)
+        self.assertEqual(kvitto['kalla'], 'återställning till commit ' + gammal)
+        # Commitens byte, inte arbetsträdets: raden "// ny rad" ska inte vara med.
+        self.assertEqual(skickat[INGANG], b'import "./core.ts";\n')
+        self.assertEqual(sorted(skickat), ['supabase/functions/vaxel/core.ts', INGANG])
+        # schemas/ ligger inte i importgrafen och ska inte skickas.
+        self.assertNotIn('supabase/functions/vaxel/schemas/a.json', skickat)
+
+    def test_arbetstradet_skickar_den_nya_raden(self):
+        rot, _ = self.repo()
+        filer = dict(V.importgraf(V.las_fran_arbetstrad(rot), INGANG))
+        self.assertEqual(filer[INGANG], b'import "./core.ts";\n// ny rad\n')
 
     def test_publicering_fran_en_commit_som_inte_ar_forfader_stoppar(self):
+        rot, _ = self.repo()
         fore = {'status': 'ACTIVE', 'version': 38, 'verify_jwt': False, 'ezbr_sha256': 'f' * 64}
-        send = Avsandare(fore, kropp={INGANG: b'x'})
-        with self.assertRaisesRegex(V.Stopp, 'inte en förfader'):
-            V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=send, rot=ROT, fran_sha='b' * 40)
-        self.assertFalse(send.publicerat)
+        for sha, fel in (('b' * 40, 'inte en förfader'), ('HEAD~1', '40 hexsiffror')):
+            with self.subTest(sha=sha):
+                send = Avsandare(fore, kropp={INGANG: b'x'})
+                with self.assertRaisesRegex(V.Stopp, fel):
+                    V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=send, rot=rot, fran_sha=sha)
+                self.assertFalse(send.publicerat)
 
     def test_katalog_raknas_inte_som_fil(self):
         # Granskarens fynd 9: git show på en katalog ger returkod 0 och en trädlistning.
         import subprocess
-        sha = subprocess.run(['git', '-C', str(ROT), 'rev-parse', 'HEAD'],
-                             capture_output=True, encoding='utf-8').stdout.strip()
-        las = V.las_fran_sha(sha, ROT)
+        rot, gammal = self.repo()
+        las = V.las_fran_sha(gammal, rot)
         self.assertIsNone(las('supabase/functions/vaxel/schemas'))
         self.assertIsNotNone(las(INGANG))
+        # Samma svar som arbetsträdets läsare ger.
+        self.assertIsNone(V.las_fran_arbetstrad(rot)('supabase/functions/vaxel/schemas'))
+        self.assertEqual(subprocess.run(['git', '-C', str(rot), 'show',
+                                         gammal + ':supabase/functions/vaxel/schemas'],
+                                        capture_output=True).returncode, 0)
 
-    def test_forbered_kan_visa_en_annan_commit(self):
+    def test_forbered_visar_commitens_filer(self):
+        rot, gammal = self.repo()
+        filer = dict(V.forbered('vaxel', rot=rot, fran_sha=gammal))
+        self.assertEqual(filer[INGANG], b'import "./core.ts";\n')
+        self.assertEqual(sorted(filer), ['supabase/functions/vaxel/core.ts', INGANG])
+
+    def test_importkartan_provas_ocksa_i_aterstallningslage(self):
         import subprocess
-        sha = subprocess.run(['git', '-C', str(ROT), 'rev-parse', 'HEAD~3'],
+        rot, _ = self.repo()
+        (rot / 'supabase/functions/vaxel/deno.json').write_text('{}', encoding='utf-8')
+        subprocess.run(['git', '-C', str(rot), 'add', '-A'], check=True, capture_output=True)
+        subprocess.run(['git', '-C', str(rot), 'commit', '-q', '-m', 'karta'], check=True,
+                       capture_output=True)
+        sha = subprocess.run(['git', '-C', str(rot), 'rev-parse', 'HEAD'], check=True,
                              capture_output=True, encoding='utf-8').stdout.strip()
-        if not sha:
-            self.skipTest('ingen historik i den här arbetskopian')
-        filer = V.forbered('vaxel', rot=ROT, fran_sha=sha)
-        self.assertEqual([namn for namn, _ in filer], VANTADE)
+        fore = {'status': 'ACTIVE', 'version': 38, 'verify_jwt': False, 'ezbr_sha256': 'f' * 64}
+        send = Avsandare(fore, kropp={INGANG: b'x'})
+        with self.assertRaisesRegex(V.Stopp, 'har en importkarta'):
+            V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=send, rot=rot, fran_sha=sha)
+        self.assertFalse(send.publicerat)
 
 
 class Kommandoraden(unittest.TestCase):
