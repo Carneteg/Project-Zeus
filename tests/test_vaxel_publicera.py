@@ -656,6 +656,119 @@ class Publiceringen(unittest.TestCase):
             self.assertFalse(fil.exists())
 
 
+class Sammanfattningen(unittest.TestCase):
+    """De två noteringarna från fjärde granskningsrundan av #1162, tagna i K8-pushen.
+
+    1. sammanfatta() skrev till GITHUB_STEP_SUMMARY utan skydd. Ett skrivfel efter en lyckad
+       publicering fångades av det breda except i publicera(), som då skrev ett nytt kvitto med
+       utfall okant över det kvitto som redan beskrev driften.
+    2. Kvittovaktens meddelande bar kontroller.fel, och felen bär värden ur svaret. Texten går till
+       loggen och stegsammanfattningen, där en rad som börjar med :: är ett workflow-kommando.
+    """
+
+    def test_tryggt_bryter_kommandorader_och_tabellen(self):
+        self.assertEqual(V.tryggt('a\n::error::x'), 'a : :error: :x')
+        self.assertEqual(V.tryggt('a\x00b\x1fc'), 'a b c')
+        self.assertEqual(V.tryggt('a|b'), r'a\|b')
+        # GITHUB_STEP_SUMMARY renderar en delmängd av HTML, bland annat <img>.
+        self.assertEqual(V.tryggt('<img src=x>'), '\\u003cimg src=x>')
+        # Markdown-bilden hämtas också när ägaren öppnar körningen (granskningens N5).
+        self.assertEqual(V.tryggt('![](https://x/y.png)'), r'!\[](https://x/y.png)')
+        self.assertEqual(V.tryggt('x' * 250)[-1], '…')
+        self.assertEqual(len(V.tryggt('x' * 250)), 201)
+
+    def test_sammanfattningen_har_ingen_kommandorad_fran_svaret(self):
+        import os
+        import tempfile
+        from unittest import mock
+        send = Avsandare({'status': 'ACTIVE', 'version': 38, 'verify_jwt': False,
+                          'ezbr_sha256': '\n::stop-commands::hej', 'entrypoint_path': INGANG},
+                         {'status': 'ACTIVE', 'version': 39, 'verify_jwt': False,
+                          'ezbr_sha256': 'e' * 64, 'entrypoint_path': INGANG},
+                         kropp={INGANG: b'import "./core.ts";\n',
+                                'supabase/functions/vaxel/core.ts': b'export const a = 1;\n'})
+        with tempfile.TemporaryDirectory() as katalog:
+            steg = Path(katalog) / 'summary.md'
+            steg.write_text('', encoding='utf-8')
+            with mock.patch.dict(os.environ, {'GITHUB_STEP_SUMMARY': str(steg)}):
+                V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=send, rot=ROT,
+                            las=kalla({INGANG: 'import "./core.ts";\n',
+                                       'supabase/functions/vaxel/core.ts': 'export const a = 1;\n'}))
+            text = steg.read_text(encoding='utf-8')
+            self.assertIn('stop-commands', text)
+            for rad in text.splitlines():
+                self.assertFalse(rad.startswith('::'), rad)
+
+    def test_skrivfel_i_sammanfattningen_skriver_inte_over_kvittot(self):
+        import os
+        import tempfile
+        from unittest import mock
+        filer = {INGANG: 'import "./core.ts";\n',
+                 'supabase/functions/vaxel/core.ts': 'export const a = 1;\n'}
+        byte = {namn: rad.encode() for namn, rad in filer.items()}
+        fore = {'status': 'ACTIVE', 'version': 38, 'verify_jwt': False,
+                'ezbr_sha256': 'f' * 64, 'entrypoint_path': INGANG}
+        send = Avsandare(fore, dict(fore, version=39, ezbr_sha256='e' * 64), kropp=byte)
+        with tempfile.TemporaryDirectory() as katalog:
+            kvittofil = Path(katalog) / 'kvitto.json'
+            # En katalog går inte att skriva som fil: samma OSError som en full disk ger.
+            with mock.patch.dict(os.environ, {'GITHUB_STEP_SUMMARY': katalog}):
+                kvitto = V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=send, rot=ROT,
+                                     las=kalla(filer), kvitto=str(kvittofil))
+            self.assertEqual(kvitto['utfall'], 'klart')
+            self.assertEqual(json.loads(kvittofil.read_text(encoding='utf-8'))['utfall'], 'klart')
+
+
+class KvittotSkrivsAldrigOver(unittest.TestCase):
+    """Granskningen av #1163, M3: hålet var smalnat men inte stängt. Två vägar kvar efter en
+    lyckad 201 — ett undantag som inte är OSError efter att kvittot skrivits, och ett ensamt
+    surrogat i svaret som gjorde kvittofilen tom."""
+
+    def setUp(self):
+        self.filer = {INGANG: 'import "./core.ts";\n',
+                      'supabase/functions/vaxel/core.ts': 'export const a = 1;\n'}
+        self.byte = {namn: rad.encode() for namn, rad in self.filer.items()}
+        self.fore = {'status': 'ACTIVE', 'version': 38, 'verify_jwt': False,
+                     'ezbr_sha256': 'f' * 64, 'entrypoint_path': INGANG}
+
+    def kor(self, send, kvitto):
+        return V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=send, rot=ROT,
+                           las=kalla(self.filer), kvitto=str(kvitto))
+
+    def test_annat_undantag_an_oserror_skriver_inte_over_kvittot(self):
+        import tempfile
+        from unittest import mock
+        send = Avsandare(self.fore, dict(self.fore, version=39, ezbr_sha256='e' * 64),
+                         kropp=self.byte)
+        with tempfile.TemporaryDirectory() as katalog:
+            fil = Path(katalog) / 'kvitto.json'
+
+            def faller(rader):
+                raise ValueError('något annat gick fel')
+
+            with mock.patch.object(V, 'sammanfatta', faller):
+                with self.assertRaises(V.Stopp) as cm:
+                    self.kor(send, fil)
+            self.assertIn('kvittot är skrivet', str(cm.exception))
+            self.assertIn('ValueError', str(cm.exception))
+            pa_disk = json.loads(fil.read_text(encoding='utf-8'))
+            self.assertEqual(pa_disk['utfall'], 'klart')
+            self.assertEqual(pa_disk['ny']['version'], 39)
+            self.assertEqual(pa_disk['kontroller']['fel'], [])
+
+    def test_ensamt_surrogat_i_svaret_ger_ett_lasbart_kvitto(self):
+        import tempfile
+        send = Avsandare(self.fore, dict(self.fore, version=39, ezbr_sha256='e' * 60 + '\ud800'),
+                         kropp=self.byte)
+        with tempfile.TemporaryDirectory() as katalog:
+            fil = Path(katalog) / 'kvitto.json'
+            kvitto = self.kor(send, fil)
+            self.assertEqual(kvitto['utfall'], 'klart')
+            pa_disk = json.loads(fil.read_text(encoding='utf-8'))
+            self.assertEqual(pa_disk['utfall'], 'klart')
+            self.assertTrue(pa_disk['ny']['ezbr_sha256'].startswith('e' * 60))
+
+
 class Aterstallningen(unittest.TestCase):
     """Granskarens fynd 11: publiceringsvägen med --fran-sha var aldrig prövad.
 
