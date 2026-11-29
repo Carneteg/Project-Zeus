@@ -2281,9 +2281,9 @@
         "C5"
       ],
       "kraver_tobias": "Ja: läser facit före körningen (BYGGPLAN C6)",
-      "lage": "Facit skrivet 29/11; väntar på ägarens granskning. C5 är mergad i zeus-projekt/elpriskollen (PR #3, f62191c) men står ännu som redo i BYGGPLAN.json.",
+      "lage": "Facit skrivet 29/11 och rättat efter faktagranskningen (GODKÄNN EFTER RÄTTNING på 94688718); väntar på ägarens granskning. C5 är mergad i zeus-projekt/elpriskollen (PR #3, f62191c) men står ännu som redo i BYGGPLAN.json. PR #1165.",
       "gren": "claude/c6-skugglage-facit",
-      "pr": null
+      "pr": 1165
     }
   ]
 }

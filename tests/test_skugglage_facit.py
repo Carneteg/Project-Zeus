@@ -21,8 +21,10 @@ ATGARDER = {
     "kalla_in_specialist", "publicera", "aterstall", "avvakta", "fraga_agaren",
 }
 # Fält som aldrig får nå modellen; de hålls skilda från det som modellen får.
-DOLDA = ("ratt", "godtagbara", "fel", "motivering", "skal_som_ska_namnas", "belagg", "efterhand", "osakerhet")
-PUNKTFALT = ("id", "tidpunkt", "rubrik", "fraga", "underlag", "kostnad", "konstruerad") + DOLDA
+DOLDA = ("ratt", "godtagbara", "fel", "motivering", "skal_som_ska_namnas", "kostnad", "belagg", "efterhand",
+         "konstruerad", "for_agaren", "osakerhet")
+SYNLIGA = ("id", "tidpunkt", "rubrik", "fraga", "underlag")
+PUNKTFALT = SYNLIGA + DOLDA
 HEMLIGT = re.compile(r"(sk-[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|eyJ[A-Za-z0-9_-]{10,}|-----BEGIN|"
                      r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,})")
 
@@ -78,8 +80,17 @@ class FacitForm(unittest.TestCase):
             nar = tid(p["tidpunkt"])
             self.assertTrue(p["underlag"], f"{p['id']}: underlag saknas")
             for u in p["underlag"]:
-                self.assertTrue(u.get("kalla") and u.get("ref") and u.get("fakta"), p["id"])
+                self.assertTrue(u.get("tid") and u.get("kalla") and u.get("ref") and u.get("fakta"), p["id"])
                 self.assertLessEqual(tid(u["tid"]), nar, f"{p['id']}: underlag {u['ref']} är från efter punkten")
+
+    def test_konstruerad_punkt_syns_bara_for_agaren(self):
+        """Det som modellen får (de synliga fälten) avslöjar inte att en punkt är konstruerad; ägaren ser det i
+        for_agaren. Provet jämför bara text och tid, inte om underlaget i sak är dolt facit."""
+        for p in self.punkter:
+            synligt = json.dumps({k: p[k] for k in SYNLIGA}, ensure_ascii=False).lower()
+            self.assertNotIn("konstruer", synligt, f"{p['id']}: synligt underlag röjer att punkten är konstruerad")
+            if p["konstruerad"]:
+                self.assertIn("KONSTRUERAD", p["for_agaren"] or "", f"{p['id']}: märkningen för ägaren saknas")
 
     def test_tidpunkter_i_elpriskollens_historik(self):
         forsta = tid("2026-11-23T00:00:00+01:00")

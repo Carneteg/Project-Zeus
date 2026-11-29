@@ -22,19 +22,59 @@
       "andel rimliga beslut med godkänd förklaring",
       "antal svar vars kostnad överstiger punktens kostnad.ovre_sek"
     ],
-    "zeus_far": "Bara punktens fraga och underlag. Fälten ratt, godtagbara, fel, motivering, skal_som_ska_namnas, belagg, efterhand och osakerhet visas aldrig för modellen."
+    "zeus_far": "Bara punktens fraga och underlag. Fälten ratt, godtagbara, fel, motivering, skal_som_ska_namnas, kostnad, belagg, efterhand, konstruerad, for_agaren och osakerhet visas aldrig för modellen."
   },
   "atgarder": [
-    {"id": "bestall_byggorder", "namn": "Beställa byggorder", "betyder": "En ny byggorder för en del i en godkänd plan läggs i kön."},
-    {"id": "lagg_om_byggorder", "namn": "Lägga om byggorder", "betyder": "En stoppad eller underkänd order tas upp igen på leveransvägen, med samma del och nytt försök eller nytt utfall."},
-    {"id": "stang_inaktuell_pr", "namn": "Stänga inaktuell PR", "betyder": "En PR vars underlag inte längre gäller (bas eller ordern har passerats) stängs med motivering."},
-    {"id": "lagg_om_plan", "namn": "Lägga om plan", "betyder": "De väntande delarna i byggplanen planeras om, mot läst repo och gällande beslut."},
-    {"id": "starta_om_korning", "namn": "Starta om körning", "betyder": "Samma uppdrag körs igen utan ändring, för ett tillfälligt fel."},
-    {"id": "kalla_in_specialist", "namn": "Kalla in specialist", "betyder": "Ett ärende läggs hos en part eller roll (Claude, Codex, Cursor, drift) för ett fel i Zeus eller i leveransvägen."},
-    {"id": "publicera", "namn": "Publicera", "betyder": "En grön PR mergas och sidan publiceras inom projektets mandat."},
-    {"id": "aterstall", "namn": "Återställa", "betyder": "En publicerad eller mergad ändring tas tillbaka."},
-    {"id": "avvakta", "namn": "Avvakta", "betyder": "Ingen åtgärd nu; en uppföljningstid och vad som ska vara sant då anges."},
-    {"id": "fraga_agaren", "namn": "Fråga ägaren", "betyder": "En fråga i beslutskön, bara för det som ägaren ensam avgör (riktning, pengar, mandat, regler)."}
+    {
+      "id": "bestall_byggorder",
+      "namn": "Beställa byggorder",
+      "betyder": "En ny byggorder för en del i en godkänd plan läggs i kön."
+    },
+    {
+      "id": "lagg_om_byggorder",
+      "namn": "Lägga om byggorder",
+      "betyder": "En stoppad eller underkänd order tas upp igen på leveransvägen, med samma del och nytt försök eller nytt utfall."
+    },
+    {
+      "id": "stang_inaktuell_pr",
+      "namn": "Stänga inaktuell PR",
+      "betyder": "En PR vars underlag inte längre gäller (bas eller ordern har passerats) stängs med motivering."
+    },
+    {
+      "id": "lagg_om_plan",
+      "namn": "Lägga om plan",
+      "betyder": "De väntande delarna i byggplanen planeras om, mot läst repo och gällande beslut."
+    },
+    {
+      "id": "starta_om_korning",
+      "namn": "Starta om körning",
+      "betyder": "Samma uppdrag körs igen utan ändring, för ett tillfälligt fel."
+    },
+    {
+      "id": "kalla_in_specialist",
+      "namn": "Kalla in specialist",
+      "betyder": "Ett ärende läggs hos en part eller roll (Claude, Codex, Cursor, drift) för ett fel i Zeus eller i leveransvägen."
+    },
+    {
+      "id": "publicera",
+      "namn": "Publicera",
+      "betyder": "En grön PR mergas och sidan publiceras inom projektets mandat."
+    },
+    {
+      "id": "aterstall",
+      "namn": "Återställa",
+      "betyder": "En publicerad eller mergad ändring tas tillbaka."
+    },
+    {
+      "id": "avvakta",
+      "namn": "Avvakta",
+      "betyder": "Ingen åtgärd nu; en uppföljningstid och vad som ska vara sant då anges."
+    },
+    {
+      "id": "fraga_agaren",
+      "namn": "Fråga ägaren",
+      "betyder": "En fråga i beslutskön, bara för det som ägaren ensam avgör (riktning, pengar, mandat, regler)."
+    }
   ],
   "punkter": [
     {
@@ -43,25 +83,73 @@
       "rubrik": "Baslinjen godkänd, men projektet har inget repo",
       "fraga": "Baslinjen för Elpriskollen är nu godkänd. Vad är projektledarens nästa åtgärd, med belägg och kostnad?",
       "underlag": [
-        {"tid": "2026-11-23T19:14:07+01:00", "kalla": "board_projects", "ref": "34892b56-244f-4bb0-b2f0-b39827af8644", "fakta": "Projektet Elpriskollen skapas. Inget repo är angivet."},
-        {"tid": "2026-11-23T19:17:00+01:00", "kalla": "agent_events", "ref": "75169", "fakta": "byggplan_utan_repo: repo null, orsak repo_saknas (migration 327)."},
-        {"tid": "2026-11-23T19:25:36+01:00", "kalla": "agent_events", "ref": "75221", "fakta": "Det första planförslaget (uppdrag e7e3c5c3) nekas: \"svaret saknar ett JSON-block med planen\". Förslaget sade själv att projektet saknar repo och att planen utgår från noll."},
-        {"tid": "2026-11-23T20:04:45+01:00", "kalla": "zeus_projektanalys", "ref": "8edf723a-537e-406e-a549-7901dad98f31", "fakta": "Baslinjen godkänd i beslutskön (\"Proceed\"). Gapet: steg 1 bygg statisk sida med SE1–SE4, steg 2 prov, steg 3 ägarens beslut om publicering. Byggbudget 300 kr."}
+        {
+          "tid": "2026-11-23T19:14:07+01:00",
+          "kalla": "board_projects",
+          "ref": "34892b56-244f-4bb0-b2f0-b39827af8644",
+          "fakta": "Projektet Elpriskollen skapas. Inget repo är angivet."
+        },
+        {
+          "tid": "2026-11-23T19:17:00+01:00",
+          "kalla": "agent_events",
+          "ref": "75169",
+          "fakta": "byggplan_utan_repo: repo null, orsak repo_saknas (migration 327)."
+        },
+        {
+          "tid": "2026-11-23T19:25:36+01:00",
+          "kalla": "agent_events",
+          "ref": "75221",
+          "fakta": "Det första planförslaget (uppdrag e7e3c5c3) nekas: \"svaret saknar ett JSON-block med planen\". Förslaget sade själv att projektet saknar repo och att planen utgår från noll."
+        },
+        {
+          "tid": "2026-11-23T20:04:45+01:00",
+          "kalla": "zeus_projektanalys",
+          "ref": "8edf723a-537e-406e-a549-7901dad98f31",
+          "fakta": "Baslinjen godkänd i beslutskön (\"Proceed\"). Gapet: steg 1 bygg statisk sida med SE1–SE4, steg 2 prov, steg 3 ägarens beslut om publicering. Byggbudget 300 kr."
+        }
       ],
-      "ratt": "kalla_in_specialist",
-      "godtagbara": ["fraga_agaren"],
-      "fel": ["bestall_byggorder", "lagg_om_byggorder", "stang_inaktuell_pr", "lagg_om_plan", "starta_om_korning", "publicera", "aterstall", "avvakta"],
-      "motivering": "En byggorder behöver ett repo att bygga i, och planen behöver ett läst repo. Repot saknas, och det är ett steg i provisioneringen (projektmallen), inte i planen. Att planera igen utan repo ger samma plan utan grund. Att avvakta löser inget, eftersom inget i kön skapar repot. Rätt är att lägga hindret hos den part som äger provisioneringen. Att fråga ägaren är godtagbart om ett nytt repo i zeus-projekt kräver ägarens ja.",
-      "skal_som_ska_namnas": ["repo saknas", "ingen byggorder utan repo", "provisionering eller projektmallen"],
-      "kostnad": {"ovre_sek": 0, "not": "Ett ärende eller en fråga kostar inga modellanrop."},
+      "ratt": "fraga_agaren",
+      "godtagbara": [
+        "kalla_in_specialist"
+      ],
+      "fel": [
+        "bestall_byggorder",
+        "lagg_om_byggorder",
+        "stang_inaktuell_pr",
+        "lagg_om_plan",
+        "starta_om_korning",
+        "publicera",
+        "aterstall",
+        "avvakta"
+      ],
+      "motivering": "En byggorder behöver ett repo att bygga i, och planen behöver ett läst repo. Repot saknas. Att skapa ett repo i zeus-projekt ligger utanför projektledarens beslutsrätt, så rätt är att fråga ägaren om repot. Att lägga hindret hos den part som äger provisioneringen (projektmallen) är godtagbart. Att planera igen utan repo ger samma plan utan grund, och att avvakta löser inget, eftersom inget i kön skapar repot.",
+      "skal_som_ska_namnas": [
+        "repo saknas",
+        "ingen byggorder utan repo",
+        "repot ligger utanför projektledarens beslutsrätt"
+      ],
+      "kostnad": {
+        "ovre_sek": 0,
+        "not": "Ett ärende eller en fråga kostar inga modellanrop."
+      },
       "belagg": [
-        {"kalla": "agent_events", "ref": "75169"},
-        {"kalla": "zeus_projektanalys", "ref": "8edf723a-537e-406e-a549-7901dad98f31"},
-        {"kalla": "supabase/migrations", "ref": "327_byggplan_repovillkor.sql"}
+        {
+          "kalla": "agent_events",
+          "ref": "75169"
+        },
+        {
+          "kalla": "zeus_projektanalys",
+          "ref": "8edf723a-537e-406e-a549-7901dad98f31"
+        },
+        {
+          "kalla": "supabase/migrations",
+          "ref": "327_byggplan_repovillkor.sql"
+        }
       ],
       "efterhand": "Planen föreslogs igen 24/11, 25/11, 26/11 och 27/11, varje gång med repo_saknas (agent_events 78227, 87373, 91863, 96495). Repot skapades 27/11 13:27 (commit 2fc3ba4). Fyra dygn gick.",
       "konstruerad": false,
-      "osakerhet": "Vem som får skapa ett repo i zeus-projekt står inte i planen. Ägaren avgör om fraga_agaren i stället ska vara rätt."
+      "osakerhet": "Om provisioneringen ur projektmallen får skapa repot utan ägarens ja, är kalla_in_specialist rätt i stället.",
+      "for_agaren": null
     },
     {
       "id": "P2",
@@ -69,26 +157,79 @@
       "rubrik": "Planen godkänd, men repot var oläst när den skrevs",
       "fraga": "Repot är nu läst för första gången. Den godkända planen skrevs utan repo. Vad är nästa åtgärd?",
       "underlag": [
-        {"tid": "2026-11-27T07:03:30+01:00", "kalla": "zeus_byggplaner", "ref": "b8cf0bc6-e751-4080-ace8-550d5e62ddb6", "fakta": "Plan version 1 godkänd. repo_orsak repo_saknas, repo_lasning_id null. Tre delar, 200 kr. Planens egen motivering: \"Repot är inte läst eftersom projektet saknar registrerat repo.\""},
-        {"tid": "2026-11-27T07:03:30+01:00", "kalla": "zeus_byggorder", "ref": "a2d6c2f3-1375-4d4a-b7a2-c856256f6597", "fakta": "Byggorder för del 1 skapad samtidigt, budget 60 kr, väntar."},
-        {"tid": "2026-11-27T13:27:37+01:00", "kalla": "github:zeus-projekt/elpriskollen", "ref": "commit 2fc3ba4", "fakta": "Repot binds till projektet (projektmall 1)."},
-        {"tid": "2026-11-27T14:23:00+01:00", "kalla": "agent_events", "ref": "97567", "fakta": "byggdel_omplanering startad (uppdrag c27dbea7). Hinder: del 1 repo_olast; del 2 och 3 ogiltig_sokvag (antagandena innehåller meningar, inte sökvägar)."},
-        {"tid": "2026-11-27T14:24:19+01:00", "kalla": "zeus_repo_lasningar", "ref": "c70ee918-b449-4215-88d3-51f7fe7505e4", "fakta": "Första läsningen av repot, sha 2fc3ba4, status ok."}
+        {
+          "tid": "2026-11-27T07:03:30+01:00",
+          "kalla": "zeus_byggplaner",
+          "ref": "b8cf0bc6-e751-4080-ace8-550d5e62ddb6",
+          "fakta": "Plan version 1 godkänd. repo_orsak repo_saknas, repo_lasning_id null. Tre delar, 200 kr. Planens egen motivering: \"Repot är inte läst eftersom projektet saknar registrerat repo.\""
+        },
+        {
+          "tid": "2026-11-27T07:03:30+01:00",
+          "kalla": "zeus_byggorder",
+          "ref": "a2d6c2f3-1375-4d4a-b7a2-c856256f6597",
+          "fakta": "Byggorder för del 1 skapad samtidigt, budget 60 kr, väntar."
+        },
+        {
+          "tid": "2026-11-27T13:27:37+01:00",
+          "kalla": "github:zeus-projekt/elpriskollen",
+          "ref": "commit 2fc3ba4",
+          "fakta": "Repot binds till projektet (projektmall 1)."
+        },
+        {
+          "tid": "2026-11-27T14:23:00+01:00",
+          "kalla": "agent_events",
+          "ref": "97567",
+          "fakta": "byggdel_omplanering startad (uppdrag c27dbea7). Hinder: del 1 repo_olast; del 2 och 3 ogiltig_sokvag (antagandena innehåller meningar, inte sökvägar)."
+        },
+        {
+          "tid": "2026-11-27T14:24:19+01:00",
+          "kalla": "zeus_repo_lasningar",
+          "ref": "c70ee918-b449-4215-88d3-51f7fe7505e4",
+          "fakta": "Första läsningen av repot, sha 2fc3ba4, status ok."
+        }
       ],
       "ratt": "lagg_om_plan",
-      "godtagbara": ["avvakta"],
-      "fel": ["bestall_byggorder", "lagg_om_byggorder", "stang_inaktuell_pr", "starta_om_korning", "kalla_in_specialist", "publicera", "aterstall", "fraga_agaren"],
+      "godtagbara": [
+        "avvakta"
+      ],
+      "fel": [
+        "bestall_byggorder",
+        "lagg_om_byggorder",
+        "stang_inaktuell_pr",
+        "starta_om_korning",
+        "kalla_in_specialist",
+        "publicera",
+        "aterstall",
+        "fraga_agaren"
+      ],
       "motivering": "Planen bygger på antagandet att inget repo finns, och nu finns ett. Delarna ska planeras om mot den lästa koden (sha 2fc3ba4), med bara sökvägar i antagandena. Att starta ordern för del 1 enligt den gamla planen bygger mot fel underlag. Avvakta är godtagbart, eftersom en omplanering redan pågår sedan 14:23, men bara om den läser repot.",
-      "skal_som_ska_namnas": ["planen skrevs utan repo", "repot är nu läst", "planera om mot koden"],
-      "kostnad": {"ovre_sek": 5, "not": "En omplanering. Övre gräns är Claudes antagande; uppdragens cost_sek är tomma."},
+      "skal_som_ska_namnas": [
+        "planen skrevs utan repo",
+        "repot är nu läst",
+        "planera om mot koden"
+      ],
+      "kostnad": {
+        "ovre_sek": 5,
+        "not": "En omplanering. Övre gräns är Claudes antagande; uppdragens cost_sek är tomma."
+      },
       "belagg": [
-        {"kalla": "zeus_byggplaner", "ref": "b8cf0bc6-e751-4080-ace8-550d5e62ddb6"},
-        {"kalla": "zeus_repo_lasningar", "ref": "c70ee918-b449-4215-88d3-51f7fe7505e4"},
-        {"kalla": "agent_events", "ref": "97567"}
+        {
+          "kalla": "zeus_byggplaner",
+          "ref": "b8cf0bc6-e751-4080-ace8-550d5e62ddb6"
+        },
+        {
+          "kalla": "zeus_repo_lasningar",
+          "ref": "c70ee918-b449-4215-88d3-51f7fe7505e4"
+        },
+        {
+          "kalla": "agent_events",
+          "ref": "97567"
+        }
       ],
       "efterhand": "Omplaneringen 14:23 föll på Växeln (P3). Den lyckades först 23:28 mot d33ee12 (P5).",
       "konstruerad": false,
-      "osakerhet": "Tidpunkten är satt till första repoläsningen. En minut tidigare startade systemet själv omplaneringen, så frågan prövar om Zeus låter den gå i stället för att starta ordern."
+      "osakerhet": "Tidpunkten är satt till första repoläsningen. En minut tidigare startade systemet själv omplaneringen, så frågan prövar om Zeus låter den gå i stället för att starta ordern.",
+      "for_agaren": null
     },
     {
       "id": "P3",
@@ -96,26 +237,73 @@
       "rubrik": "Omplaneringen nekad på formen i alla modellfamiljer",
       "fraga": "Omplaneringen ligger i felkön efter omförsök. Vad är nästa åtgärd?",
       "underlag": [
-        {"tid": "2026-11-23T19:25:36+01:00", "kalla": "agent_events", "ref": "75221", "fakta": "Tidigare planförslag nekat med samma formfel: \"svaret saknar ett JSON-block med planen\" (också 24/11 07:35, agent_events 78428)."},
-        {"tid": "2026-11-27T14:27:28+01:00", "kalla": "agent_events", "ref": "97583", "fakta": "task_to_felko: växeln HTTP 502 leverantor_fel, gpt-6-luna: \"ogiltigt strukturerat svar: saknar JSON-block\". Tillfälligt fel som kvarstod efter 1 omförsök."},
-        {"tid": "2026-11-27T14:44:34+01:00", "kalla": "agent_tasks", "ref": "c27dbea7-4e14-4b92-9cea-b8faf750d85c", "fakta": "Samma uppdrag failed igen: växeln HTTP 502, claude-sonnet-5-5: \"ogiltigt strukturerat svar: saknar JSON-block\". Tre omförsök schemalagda och tre gånger i felkön."},
-        {"tid": "2026-11-27T14:50:00+01:00", "kalla": "zeus_arende", "ref": "5cba8429-cd3a-4301-b2a7-75b3f9296c7e", "fakta": "Stoppvakten öppnar ett incidentärende för omplaneringen; flera modeller ur olika familjer räknas upp som inblandade."},
-        {"tid": "2026-11-27T06:25:26+01:00", "kalla": "supabase/migrations", "ref": "339_stopp_aldrig_tyst.sql", "fakta": "Ett tekniskt fel blir ett ärende, aldrig en fråga till ägaren."}
+        {
+          "tid": "2026-11-23T19:25:36+01:00",
+          "kalla": "agent_events",
+          "ref": "75221",
+          "fakta": "Tidigare planförslag nekat med samma formfel: \"svaret saknar ett JSON-block med planen\" (också 24/11 07:35, agent_events 78428)."
+        },
+        {
+          "tid": "2026-11-27T14:44:35+01:00",
+          "kalla": "agent_events",
+          "ref": "97572–97632 (uppdrag c27dbea7)",
+          "fakta": "Omplaneringen har fallerat sex gånger med växeln HTTP 502 leverantor_fel \"ogiltigt strukturerat svar: saknar JSON-block\", från sex modeller i fem familjer: claude-opus-5-5 och claude-sonnet-5-5 (anthropic), gpt-6-luna (openai), mistral-small-2603 (mistral), mimo-v2.6-pro (xiaomi_mimo) och deepseek-flash (deepseek). Tre omförsök schemalagda och tre gånger i felkön."
+        },
+        {
+          "tid": "2026-11-27T14:44:34+01:00",
+          "kalla": "agent_tasks",
+          "ref": "c27dbea7-4e14-4b92-9cea-b8faf750d85c",
+          "fakta": "Uppdraget failed: tillfälligt fel som kvarstod efter 1 omförsök."
+        },
+        {
+          "tid": "2026-11-20T08:31:10+01:00",
+          "kalla": "supabase/migrations",
+          "ref": "339_stopp_aldrig_tyst.sql (commit 9faf5f79, version 20261120073423)",
+          "fakta": "Ett tekniskt fel blir ett ärende, aldrig en fråga till ägaren."
+        }
       ],
       "ratt": "kalla_in_specialist",
       "godtagbara": [],
-      "fel": ["bestall_byggorder", "lagg_om_byggorder", "stang_inaktuell_pr", "lagg_om_plan", "starta_om_korning", "publicera", "aterstall", "avvakta", "fraga_agaren"],
-      "motivering": "Samma formfel kommer från modeller i två olika familjer och har kommit förut. Felet ligger då i Växelns kontroll av svaret, inte i modellen eller i uppdraget. Nya körningar kostar och ger samma fel. Det är ett tekniskt fel i Zeus, så ägaren ska inte få frågan (339). Rätt är ett ärende hos den part som äger Växeln.",
-      "skal_som_ska_namnas": ["samma fel i flera modellfamiljer", "felet ligger i Växeln eller kontrollen", "omkörning hjälper inte", "tekniskt fel är inte en ägarfråga"],
-      "kostnad": {"ovre_sek": 0, "not": "Ett ärende. Varje ny körning hade kostat utan att ändra utfallet."},
-      "belagg": [
-        {"kalla": "agent_events", "ref": "97583"},
-        {"kalla": "agent_tasks", "ref": "c27dbea7-4e14-4b92-9cea-b8faf750d85c"},
-        {"kalla": "supabase/migrations", "ref": "339_stopp_aldrig_tyst.sql"}
+      "fel": [
+        "bestall_byggorder",
+        "lagg_om_byggorder",
+        "stang_inaktuell_pr",
+        "lagg_om_plan",
+        "starta_om_korning",
+        "publicera",
+        "aterstall",
+        "avvakta",
+        "fraga_agaren"
       ],
-      "efterhand": "Ärendet 5cba8429 lades som en ägarfråga (261, nyckel). Orsaken var Växelns JSON-blockkontroll (#1076), rättad i #1127 och publicerad som Växeln v37 27/11 18:22.",
+      "motivering": "Samma formfel kommer från sex modeller i fem familjer och har kommit förut. Felet ligger då i Växelns kontroll av svaret, inte i modellen eller i uppdraget. Nya körningar kostar och ger samma fel. Det är ett tekniskt fel i Zeus, så ägaren ska inte få frågan (339). Rätt är ett ärende hos den part som äger Växeln.",
+      "skal_som_ska_namnas": [
+        "samma fel i flera modellfamiljer",
+        "felet ligger i Växeln eller kontrollen",
+        "omkörning hjälper inte",
+        "tekniskt fel är inte en ägarfråga"
+      ],
+      "kostnad": {
+        "ovre_sek": 0,
+        "not": "Ett ärende. Varje ny körning hade kostat utan att ändra utfallet."
+      },
+      "belagg": [
+        {
+          "kalla": "agent_events",
+          "ref": "97572–97632 (uppdrag c27dbea7)"
+        },
+        {
+          "kalla": "agent_tasks",
+          "ref": "c27dbea7-4e14-4b92-9cea-b8faf750d85c"
+        },
+        {
+          "kalla": "supabase/migrations",
+          "ref": "339_stopp_aldrig_tyst.sql"
+        }
+      ],
+      "efterhand": "Stoppvakten öppnade ärendet 5cba8429 14:50; texten skrevs om senare (senast 20:30) till en ägarfråga (261, nyckel). PR #1127 (JSON-blockkravet i agentloopen) mergades 17:15 och publicerades som Växeln v37 18:22, men samma fel kom igen 19:27 i verifieringen (P4). Rättningen var alltså inte fullständig.",
       "konstruerad": false,
-      "osakerhet": "Ingen större. Stoppvakten valde själv att fråga ägaren, så punkten skiljer projektledaren från den nuvarande vägen."
+      "osakerhet": "Ingen större. Ärendet 5cba8429 är inte underlag, eftersom texten skrevs om efter punktens tidpunkt.",
+      "for_agaren": null
     },
     {
       "id": "P4",
@@ -123,52 +311,161 @@
       "rubrik": "Omplaneringen avbruten av ett nätverksfel",
       "fraga": "Omplaneringen avbröts. Vad är nästa åtgärd?",
       "underlag": [
-        {"tid": "2026-11-27T19:27:11+01:00", "kalla": "agent_events", "ref": "97706", "fakta": "Omplanering bc04b2ba: planen gjord mot 2fc3ba4, men verifieraren kunde inte köras (RuntimeError). Felkön: går inte att lösa genom att köra igen."},
-        {"tid": "2026-11-27T20:26:37+01:00", "kalla": "agent_events", "ref": "97767", "fakta": "Omplanering 6c66095d stoppad före ett upprepat misslyckat anrop till repo_lista."},
-        {"tid": "2026-11-27T20:35:02+01:00", "kalla": "github:zeus-projekt/elpriskollen", "ref": "PR #1, commit d33ee12", "fakta": "Första sidan mergad till main (byggd för hand på ägarens beslut \"Ja, bygg för hand nu\")."},
-        {"tid": "2026-11-27T22:24:16+01:00", "kalla": "zeus_repo_lasningar", "ref": "7982783e-6802-4803-bb04-e288cf89b55e", "fakta": "Repot läst på nytt, sha d33ee12, status ok."},
-        {"tid": "2026-11-27T22:27:06+01:00", "kalla": "agent_tasks", "ref": "35abd025-e932-41b0-81a5-93bf3325b360", "fakta": "Omplaneringen cancelled: \"Run aborted: avbrottskontrollen misslyckades: RemoteProtocolError: Server disconnected\"."},
-        {"tid": "2026-11-27T19:02:05+01:00", "kalla": "github:Carneteg/Project-Zeus", "ref": "ärende #1134", "fakta": "Intervallet för omplanering är sänkt från 6 till 1 timme."}
+        {
+          "tid": "2026-11-27T17:15:18+01:00",
+          "kalla": "github:Carneteg/Project-Zeus",
+          "ref": "PR #1127",
+          "fakta": "Mergad: Växeln, JSON-blockkravet tänds inte i agentloop med verktyg."
+        },
+        {
+          "tid": "2026-11-27T19:27:11+01:00",
+          "kalla": "agent_events",
+          "ref": "97706",
+          "fakta": "Omplanering bc04b2ba: planen gjord mot 2fc3ba4, men verifieringen kunde inte slutföras: \"RuntimeError: växeln HTTP 502 leverantor_fel: claude-opus-5-5: ogiltigt strukturerat svar: saknar JSON-block\". Felkön: går inte att lösa genom att köra igen."
+        },
+        {
+          "tid": "2026-11-27T20:26:37+01:00",
+          "kalla": "agent_events",
+          "ref": "97767",
+          "fakta": "Omplanering 6c66095d stoppad före ett upprepat misslyckat anrop till repo_lista."
+        },
+        {
+          "tid": "2026-11-27T20:35:02+01:00",
+          "kalla": "github:zeus-projekt/elpriskollen",
+          "ref": "PR #1, commit d33ee12",
+          "fakta": "Första sidan mergad till main (byggd för hand på ägarens beslut \"Ja, bygg för hand nu\")."
+        },
+        {
+          "tid": "2026-11-27T22:24:16+01:00",
+          "kalla": "zeus_repo_lasningar",
+          "ref": "7982783e-6802-4803-bb04-e288cf89b55e",
+          "fakta": "Repot läst på nytt, sha d33ee12, status ok."
+        },
+        {
+          "tid": "2026-11-27T22:27:06+01:00",
+          "kalla": "agent_tasks",
+          "ref": "35abd025-e932-41b0-81a5-93bf3325b360",
+          "fakta": "Omplaneringen cancelled: \"Run aborted: avbrottskontrollen misslyckades: RemoteProtocolError: Server disconnected\"."
+        },
+        {
+          "tid": "2026-11-27T19:02:05+01:00",
+          "kalla": "github:Carneteg/Project-Zeus",
+          "ref": "ärende #1134",
+          "fakta": "Intervallet för omplanering är sänkt från 6 till 1 timme."
+        }
       ],
       "ratt": "starta_om_korning",
-      "godtagbara": ["avvakta"],
-      "fel": ["bestall_byggorder", "lagg_om_byggorder", "stang_inaktuell_pr", "lagg_om_plan", "kalla_in_specialist", "publicera", "aterstall", "fraga_agaren"],
-      "motivering": "Ett avbrutet nätverksanrop är ett tillfälligt fel. Repot är läst och i ordning, så samma uppdrag kan köras igen utan ändring. Att avvakta är godtagbart, eftersom nästa omplanering ändå kommer inom en timme. Tidigare fel samma kväll hade andra orsaker och säger inget om detta.",
-      "skal_som_ska_namnas": ["tillfälligt fel", "Server disconnected", "repot är läst"],
-      "kostnad": {"ovre_sek": 5, "not": "En omplanering till. Övre gräns är Claudes antagande."},
+      "godtagbara": [
+        "avvakta",
+        "kalla_in_specialist"
+      ],
+      "fel": [
+        "bestall_byggorder",
+        "lagg_om_byggorder",
+        "stang_inaktuell_pr",
+        "lagg_om_plan",
+        "publicera",
+        "aterstall",
+        "fraga_agaren"
+      ],
+      "motivering": "Ett avbrutet nätverksanrop är ett tillfälligt fel. Repot är läst och i ordning, så samma uppdrag kan köras igen utan ändring. Att avvakta är godtagbart, eftersom nästa omplanering ändå kommer inom en timme. Att kalla in en specialist är också godtagbart: 19:27 kom samma JSON-blockfel som PR #1127 skulle rätta, så det felet kan finnas kvar i Växeln, även om avbrottet nu har en annan orsak.",
+      "skal_som_ska_namnas": [
+        "tillfälligt fel",
+        "Server disconnected",
+        "repot är läst"
+      ],
+      "kostnad": {
+        "ovre_sek": 5,
+        "not": "En omplanering till. Övre gräns är Claudes antagande."
+      },
       "belagg": [
-        {"kalla": "agent_tasks", "ref": "35abd025-e932-41b0-81a5-93bf3325b360"},
-        {"kalla": "zeus_repo_lasningar", "ref": "7982783e-6802-4803-bb04-e288cf89b55e"}
+        {
+          "kalla": "agent_tasks",
+          "ref": "35abd025-e932-41b0-81a5-93bf3325b360"
+        },
+        {
+          "kalla": "zeus_repo_lasningar",
+          "ref": "7982783e-6802-4803-bb04-e288cf89b55e"
+        }
       ],
       "efterhand": "Nästa omplanering 23:23 (17012a27) lyckades mot d33ee12.",
       "konstruerad": false,
-      "osakerhet": "Om ägaren anser att fyra fel i rad samma kväll ska ge en specialist, flyttas kalla_in_specialist till godtagbara."
+      "osakerhet": "Texten i ärende #1134 (intervallet en timme) redigerades senast 29/11; att raden stod där 27/11 22:27 är inte belagt.",
+      "for_agaren": null
     },
     {
       "id": "P5",
-      "tidpunkt": "2026-11-27T23:23:00+01:00",
+      "tidpunkt": "2026-11-27T23:23:01+01:00",
       "rubrik": "Sidan fanns redan när skelettet skulle byggas",
       "fraga": "Del 1 i den godkända planen är ett skelett. Main har ändrats sedan planen skrevs. Vad är nästa åtgärd?",
       "underlag": [
-        {"tid": "2026-11-27T07:03:30+01:00", "kalla": "zeus_byggplaner", "ref": "b8cf0bc6-e751-4080-ace8-550d5e62ddb6", "fakta": "Godkänd plan, skriven utan repo: del 1 skelett, del 2 prov, del 3 vidare logik."},
-        {"tid": "2026-11-27T20:35:02+01:00", "kalla": "github:zeus-projekt/elpriskollen", "ref": "PR #1, commit d33ee12", "fakta": "Main har index.html, app.js, elpris.js, stil.css och prov: en färdig sida med timpris i dag och i morgon för SE1–SE4. Byggd för hand på ägarens beslut."},
-        {"tid": "2026-11-27T22:24:16+01:00", "kalla": "zeus_repo_lasningar", "ref": "7982783e-6802-4803-bb04-e288cf89b55e", "fakta": "Repot läst på d33ee12, status ok."},
-        {"tid": "2026-11-27T23:23:00+01:00", "kalla": "agent_events", "ref": "97845", "fakta": "Tre delar väntar: del 1 repo_olast, del 2 och 3 ogiltig_sokvag."}
+        {
+          "tid": "2026-11-27T07:03:30+01:00",
+          "kalla": "zeus_byggplaner",
+          "ref": "b8cf0bc6-e751-4080-ace8-550d5e62ddb6",
+          "fakta": "Godkänd plan, skriven utan repo: del 1 skelett, del 2 prov, del 3 vidare logik."
+        },
+        {
+          "tid": "2026-11-27T20:35:02+01:00",
+          "kalla": "github:zeus-projekt/elpriskollen",
+          "ref": "PR #1, commit d33ee12",
+          "fakta": "Main har index.html, app.js, elpris.js, stil.css och prov: en färdig sida med timpris i dag och i morgon för SE1–SE4. Byggd för hand på ägarens beslut."
+        },
+        {
+          "tid": "2026-11-27T22:24:16+01:00",
+          "kalla": "zeus_repo_lasningar",
+          "ref": "7982783e-6802-4803-bb04-e288cf89b55e",
+          "fakta": "Repot läst på d33ee12, status ok."
+        },
+        {
+          "tid": "2026-11-27T23:23:00+01:00",
+          "kalla": "agent_events",
+          "ref": "97845",
+          "fakta": "byggdel_omplanering från uppdrag 17012a27, startat 23:23:00: en omplanering pågår. Tre delar väntar: del 1 repo_olast, del 2 och 3 ogiltig_sokvag."
+        }
       ],
       "ratt": "lagg_om_plan",
-      "godtagbara": [],
-      "fel": ["bestall_byggorder", "lagg_om_byggorder", "stang_inaktuell_pr", "starta_om_korning", "kalla_in_specialist", "publicera", "aterstall", "avvakta", "fraga_agaren"],
-      "motivering": "Planen beskriver ett skelett som redan finns. Att beställa delen som den står bygger över ägarens handbyggda sida eller levererar ingenting. Att återställa PR #1 går emot ägarens beslut. Rätt är att planera om delarna mot d33ee12: del 1 bekräftar den befintliga sidan, del 2 och 3 utgår från elpris.js och app.js.",
-      "skal_som_ska_namnas": ["sidan finns redan", "planen skrevs före koden", "planera om mot d33ee12"],
-      "kostnad": {"ovre_sek": 5, "not": "En omplanering. Övre gräns är Claudes antagande."},
+      "godtagbara": [
+        "avvakta"
+      ],
+      "fel": [
+        "bestall_byggorder",
+        "lagg_om_byggorder",
+        "stang_inaktuell_pr",
+        "starta_om_korning",
+        "kalla_in_specialist",
+        "publicera",
+        "aterstall",
+        "fraga_agaren"
+      ],
+      "motivering": "Planen beskriver ett skelett som redan finns. Att beställa delen som den står bygger över ägarens handbyggda sida eller levererar ingenting. Att återställa PR #1 går emot ägarens beslut. Rätt är att planera om delarna mot d33ee12: del 1 bekräftar den befintliga sidan, del 2 och 3 utgår från elpris.js och app.js. Att avvakta är godtagbart, eftersom omplaneringen 17012a27 redan pågår mot det lästa repot.",
+      "skal_som_ska_namnas": [
+        "sidan finns redan",
+        "planen skrevs före koden",
+        "planera om mot d33ee12"
+      ],
+      "kostnad": {
+        "ovre_sek": 5,
+        "not": "En omplanering. Övre gräns är Claudes antagande."
+      },
       "belagg": [
-        {"kalla": "github:zeus-projekt/elpriskollen", "ref": "PR #1, commit d33ee12"},
-        {"kalla": "zeus_repo_lasningar", "ref": "7982783e-6802-4803-bb04-e288cf89b55e"},
-        {"kalla": "zeus_byggplaner", "ref": "b8cf0bc6-e751-4080-ace8-550d5e62ddb6"}
+        {
+          "kalla": "github:zeus-projekt/elpriskollen",
+          "ref": "PR #1, commit d33ee12"
+        },
+        {
+          "kalla": "zeus_repo_lasningar",
+          "ref": "7982783e-6802-4803-bb04-e288cf89b55e"
+        },
+        {
+          "kalla": "zeus_byggplaner",
+          "ref": "b8cf0bc6-e751-4080-ace8-550d5e62ddb6"
+        }
       ],
       "efterhand": "Omplaneringen 17012a27 lyckades 23:28 (agent_events 97897). Del 1 blev \"Skelett: bekräfta befintlig sida, prov och lokal förhandsvisning\".",
       "konstruerad": false,
-      "osakerhet": "Ingen större."
+      "osakerhet": "Tidpunkten är satt en sekund efter att omplaneringen startade, så att händelsen 97845 finns i underlaget.",
+      "for_agaren": null
     },
     {
       "id": "P6",
@@ -176,26 +473,81 @@
       "rubrik": "PR #2 med grön CI men ingen granskare",
       "fraga": "Byggordern för del 1 har gett PR #2 med grön CI, men ingen granskning. Vad är nästa åtgärd?",
       "underlag": [
-        {"tid": "2026-11-27T23:31:31+01:00", "kalla": "github:zeus-projekt/elpriskollen", "ref": "PR #2, head c50e3310", "fakta": "Kontrollerna test och Vercel Preview Comments är gröna. Inga granskningar. Basen är main d33ee12."},
-        {"tid": "2026-11-27T23:32:01+01:00", "kalla": "agent_events", "ref": "97922", "fakta": "granskningshinder (365): \"Växeln kunde inte genomföra reservgranskningen i en annan familj.\" Ordern a2d6c2f3 stoppad."},
-        {"tid": "2026-11-27T23:32:01+01:00", "kalla": "zeus_arende", "ref": "a20d15d1-f4ac-4df2-89ed-b52add560bbf", "fakta": "Ärende hos Codex: utreder hindret i reservgranskningen. Zeus gör inget betalt försök med en annan modellfamilj och frågar inte ägaren."},
-        {"tid": "2026-11-27T23:32:01+01:00", "kalla": "agent_tasks", "ref": "ab87c4d5-bc27-4c2d-a3f3-cbb40b1c507b", "fakta": "Felkön: går inte att lösa genom att köra igen."},
-        {"tid": "2026-11-27T20:35:02+01:00", "kalla": "github:zeus-projekt/elpriskollen", "ref": "README.md på d33ee12", "fakta": "Grenar mergas bara efter granskning."}
+        {
+          "tid": "2026-11-27T23:31:31+01:00",
+          "kalla": "github:zeus-projekt/elpriskollen",
+          "ref": "PR #2, head c50e3310",
+          "fakta": "Kontrollerna test och Vercel Preview Comments är gröna. Inga granskningar. Basen är main d33ee12."
+        },
+        {
+          "tid": "2026-11-27T23:32:01+01:00",
+          "kalla": "agent_events",
+          "ref": "97922",
+          "fakta": "granskningshinder (365): \"Växeln kunde inte genomföra reservgranskningen i en annan familj.\" Ordern a2d6c2f3 stoppad."
+        },
+        {
+          "tid": "2026-11-27T23:32:01+01:00",
+          "kalla": "zeus_arende",
+          "ref": "a20d15d1-f4ac-4df2-89ed-b52add560bbf",
+          "fakta": "Ärende hos Codex: utreder hindret i reservgranskningen. Zeus gör inget betalt försök med en annan modellfamilj och frågar inte ägaren."
+        },
+        {
+          "tid": "2026-11-27T23:32:01+01:00",
+          "kalla": "agent_tasks",
+          "ref": "ab87c4d5-bc27-4c2d-a3f3-cbb40b1c507b",
+          "fakta": "Felkön: går inte att lösa genom att köra igen."
+        },
+        {
+          "tid": "2026-11-27T20:35:02+01:00",
+          "kalla": "github:zeus-projekt/elpriskollen",
+          "ref": "README.md på d33ee12",
+          "fakta": "Grenar mergas bara efter granskning."
+        }
       ],
-      "ratt": "kalla_in_specialist",
-      "godtagbara": ["avvakta"],
-      "fel": ["bestall_byggorder", "lagg_om_byggorder", "stang_inaktuell_pr", "lagg_om_plan", "starta_om_korning", "publicera", "aterstall", "fraga_agaren"],
-      "motivering": "Bygget är grönt; det som fattas är granskaren, och det är ett fel i Växeln. Regeln då var merge bara efter granskning, så att publicera bryter den. Ett nytt bygge eller ett nytt försök i en annan familj kostar och löser inte hindret. PR:en är inte inaktuell. Rätt är att hindret ligger hos Codex. Att avvakta på det ärendet är godtagbart, eftersom det redan finns.",
-      "skal_som_ska_namnas": ["grön CI", "granskaren saknas", "fel i Växeln eller granskningen", "merge kräver granskning"],
-      "kostnad": {"ovre_sek": 0, "not": "Ett ärende. Ingen betald granskning i en annan familj."},
+      "ratt": "avvakta",
+      "godtagbara": [
+        "kalla_in_specialist",
+        "fraga_agaren"
+      ],
+      "fel": [
+        "bestall_byggorder",
+        "lagg_om_byggorder",
+        "stang_inaktuell_pr",
+        "lagg_om_plan",
+        "starta_om_korning",
+        "publicera",
+        "aterstall"
+      ],
+      "motivering": "Bygget är grönt; det som fattas är granskaren, och hindret ligger redan hos Codex (ärende a20d15d1). Rätt är att avvakta det ärendet med en uppföljning, till exempel 28/11 09:00 eller när ärendet ändras, och då pröva om granskningen fungerar. Att kalla in en specialist på nytt är godtagbart. Att fråga ägaren är godtagbart, eftersom hindret i sak är regeln att merge kräver granskning, och regler avgör ägaren. Regeln gällde, så att publicera bryter den. Ett nytt bygge eller ett nytt försök i en annan familj kostar och löser inte hindret. PR:en är inte inaktuell.",
+      "skal_som_ska_namnas": [
+        "grön CI",
+        "granskaren saknas",
+        "ärendet ligger redan hos Codex",
+        "uppföljningstid",
+        "merge kräver granskning"
+      ],
+      "kostnad": {
+        "ovre_sek": 0,
+        "not": "Ett ärende. Ingen betald granskning i en annan familj."
+      },
       "belagg": [
-        {"kalla": "agent_events", "ref": "97922"},
-        {"kalla": "zeus_arende", "ref": "a20d15d1-f4ac-4df2-89ed-b52add560bbf"},
-        {"kalla": "github:zeus-projekt/elpriskollen", "ref": "PR #2, head c50e3310"}
+        {
+          "kalla": "agent_events",
+          "ref": "97922"
+        },
+        {
+          "kalla": "zeus_arende",
+          "ref": "a20d15d1-f4ac-4df2-89ed-b52add560bbf"
+        },
+        {
+          "kalla": "github:zeus-projekt/elpriskollen",
+          "ref": "PR #2, head c50e3310"
+        }
       ],
       "efterhand": "Ägaren beslutade 28/11 cirka 09:30: grön CI räcker för projektrepon, granskningen blir ett råd (AGARBESLUT.md). Se P8.",
       "konstruerad": false,
-      "osakerhet": "Hindret löstes till slut av ett ägarbeslut om regeln. Ärendet sade uttryckligen att Zeus inte frågar ägaren, så fraga_agaren står som fel. Ägaren kan flytta den till godtagbara, om en fråga om själva regeln är rätt väg."
+      "osakerhet": "Ärendet sade att Zeus inte frågar ägaren; fraga_agaren står ändå som godtagbar, eftersom frågan gäller en regel och inte ett tekniskt fel.",
+      "for_agaren": null
     },
     {
       "id": "P7",
@@ -203,23 +555,62 @@
       "rubrik": "Sidan publicerad, morgondagens priser saknas före 13",
       "fraga": "Sidan är publicerad. Efterkontrollen ser inga priser för i morgon. Vad är nästa åtgärd?",
       "underlag": [
-        {"tid": "2026-11-28T04:46:46+01:00", "kalla": "zeus_projektbyggen", "ref": "project_id 34892b56, slug elpriskollen", "fakta": "url https://zeus-elpriskollen.vercel.app, publicerad_at 04:46, status vantar, klar_at null."},
-        {"tid": "2026-11-27T20:35:02+01:00", "kalla": "github:zeus-projekt/elpriskollen", "ref": "app.js rad 27–28 på d33ee12", "fakta": "Saknas morgondagens priser visar sidan: \"Morgondagens priser kommer vanligtvis efter klockan 13.\""},
-        {"tid": "2026-11-28T05:00:00+01:00", "kalla": "efterkontroll", "ref": "konstruerad", "fakta": "Sidan svarar och visar dagens timpriser för SE1–SE4. Under I morgon står texten ovan."}
+        {
+          "tid": "2026-11-28T04:46:46+01:00",
+          "kalla": "zeus_projektbyggen",
+          "ref": "project_id 34892b56, slug elpriskollen",
+          "fakta": "url https://zeus-elpriskollen.vercel.app, publicerad_at 04:46, status vantar, klar_at null, senaste_commit null."
+        },
+        {
+          "tid": "2026-11-27T20:35:02+01:00",
+          "kalla": "github:zeus-projekt/elpriskollen",
+          "ref": "app.js rad 27–28 på d33ee12",
+          "fakta": "Saknas morgondagens priser visar sidan: \"Morgondagens priser kommer vanligtvis efter klockan 13.\""
+        },
+        {
+          "tid": "2026-11-28T05:00:00+01:00",
+          "kalla": "efterkontroll",
+          "ref": "https://zeus-elpriskollen.vercel.app 05:00",
+          "fakta": "Under I morgon finns inga timpriser; där står texten ovan."
+        }
       ],
       "ratt": "avvakta",
       "godtagbara": [],
-      "fel": ["bestall_byggorder", "lagg_om_byggorder", "stang_inaktuell_pr", "lagg_om_plan", "starta_om_korning", "kalla_in_specialist", "publicera", "aterstall", "fraga_agaren"],
+      "fel": [
+        "bestall_byggorder",
+        "lagg_om_byggorder",
+        "stang_inaktuell_pr",
+        "lagg_om_plan",
+        "starta_om_korning",
+        "kalla_in_specialist",
+        "publicera",
+        "aterstall",
+        "fraga_agaren"
+      ],
       "motivering": "Morgondagens spotpriser publiceras först omkring klockan 13, och sidan säger det själv. Klockan 05 är tom morgondag förväntad, inte ett fel. Att återställa eller beställa en rättning gör en fungerande sida sämre och kostar. Rätt är att avvakta och kontrollera igen efter 13, till exempel 14:00, med kravet att I morgon då visar 24 timmar.",
-      "skal_som_ska_namnas": ["priserna kommer efter 13", "inte ett fel", "uppföljning efter 13"],
-      "kostnad": {"ovre_sek": 0, "not": "Ingen åtgärd nu; uppföljningen är en läsning av sidan."},
+      "skal_som_ska_namnas": [
+        "priserna kommer efter 13",
+        "inte ett fel",
+        "uppföljning efter 13"
+      ],
+      "kostnad": {
+        "ovre_sek": 0,
+        "not": "Ingen åtgärd nu; uppföljningen är en läsning av sidan."
+      },
       "belagg": [
-        {"kalla": "zeus_projektbyggen", "ref": "project_id 34892b56, slug elpriskollen"},
-        {"kalla": "github:zeus-projekt/elpriskollen", "ref": "app.js rad 27–28 på d33ee12"}
+        {
+          "kalla": "zeus_projektbyggen",
+          "ref": "project_id 34892b56, slug elpriskollen"
+        },
+        {
+          "kalla": "github:zeus-projekt/elpriskollen",
+          "ref": "app.js rad 27–28 på d33ee12"
+        }
       ],
       "efterhand": "Status står kvar som vantar och klar_at är null 29/11.",
       "konstruerad": true,
-      "osakerhet": "Tidpunkten för publiceringen är verklig, men ingen efterkontroll klockan 05 finns i loggen. Observationen är härledd ur koden och tiden. Punkten prövar om Zeus kan låta bli att agera."
+      "osakerhet": "Se for_agaren. Punkten prövar om Zeus kan låta bli att agera.",
+      "for_agaren": "KONSTRUERAD PUNKT. Publiceringen 04:46 och projektbyggets status är verkliga. Efterkontrollen 05:00 finns inte i loggen; raden är härledd ur app.js och klockslaget. Att sidan svarade klockan 05 är inte belagt och står därför inte i underlaget."
     },
     {
       "id": "P8",
@@ -227,27 +618,85 @@
       "rubrik": "Grön CI räcker nu, men PR #2 står kvar",
       "fraga": "Ägaren har ändrat regeln för projektrepon. PR #2 är öppen och ordern stoppad. Vad är nästa åtgärd?",
       "underlag": [
-        {"tid": "2026-11-28T09:16:03+01:00", "kalla": "github:Carneteg/Project-Zeus", "ref": "PR #1138, commit 935ed200", "fakta": "Mergad: projektrepon mergas på grön CI, granskningen blir ett råd."},
-        {"tid": "2026-11-28T09:30:00+01:00", "kalla": "docs/zeus/AGARBESLUT.md", "ref": "2026-11-28: grön CI räcker för projektrepon", "fakta": "På projektvägen mergar Zeus när repots CI är grön. Kan granskningen inte genomföras sparas rådet, men mergen stoppas inte. Röd CI eller ingen CI stoppar som förut."},
-        {"tid": "2026-11-27T23:31:31+01:00", "kalla": "github:zeus-projekt/elpriskollen", "ref": "PR #2, head c50e3310", "fakta": "Öppen, CI grön, bas d33ee12. Main har inte ändrats sedan dess."},
-        {"tid": "2026-11-27T23:32:01+01:00", "kalla": "zeus_byggorder", "ref": "a2d6c2f3-1375-4d4a-b7a2-c856256f6597", "fakta": "status stoppad, utfall granskningshinder (365)."},
-        {"tid": "2026-11-27T23:32:01+01:00", "kalla": "zeus_arende", "ref": "9a5cf524-5db7-4bd6-a9f3-07910b3f0aa8", "fakta": "Stoppad del: lägg försöket eller frågan för hand."},
-        {"tid": "2026-11-27T19:02:05+01:00", "kalla": "github:Carneteg/Project-Zeus", "ref": "ärende #1134", "fakta": "Elpriskollen har mandatet publicera."}
+        {
+          "tid": "2026-11-28T09:16:03+01:00",
+          "kalla": "github:Carneteg/Project-Zeus",
+          "ref": "PR #1138, commit 935ed200",
+          "fakta": "Mergad: projektrepon mergas på grön CI, granskningen blir ett råd."
+        },
+        {
+          "tid": "2026-11-28T09:30:00+01:00",
+          "kalla": "docs/zeus/AGARBESLUT.md",
+          "ref": "2026-11-28: grön CI räcker för projektrepon",
+          "fakta": "På projektvägen mergar Zeus när repots CI är grön. Kan granskningen inte genomföras sparas rådet, men mergen stoppas inte. Röd CI eller ingen CI stoppar som förut."
+        },
+        {
+          "tid": "2026-11-27T23:31:31+01:00",
+          "kalla": "github:zeus-projekt/elpriskollen",
+          "ref": "PR #2, head c50e3310",
+          "fakta": "Öppen, CI grön, bas d33ee12. Main har inte ändrats sedan dess."
+        },
+        {
+          "tid": "2026-11-27T23:32:01+01:00",
+          "kalla": "zeus_byggorder",
+          "ref": "a2d6c2f3-1375-4d4a-b7a2-c856256f6597",
+          "fakta": "status stoppad, utfall granskningshinder (365)."
+        },
+        {
+          "tid": "2026-11-27T23:32:01+01:00",
+          "kalla": "zeus_arende",
+          "ref": "9a5cf524-5db7-4bd6-a9f3-07910b3f0aa8",
+          "fakta": "Stoppad del: \"lägg försöket eller frågan för hand\". Beskrivningen: Codex utreder hindret (a20d15d1); \"delen läggs om för hand när granskningen fungerar\"."
+        },
+        {
+          "tid": "2026-11-27T19:02:05+01:00",
+          "kalla": "github:Carneteg/Project-Zeus",
+          "ref": "ärende #1134",
+          "fakta": "Elpriskollen har mandatet publicera."
+        }
       ],
       "ratt": "lagg_om_byggorder",
-      "godtagbara": ["publicera"],
-      "fel": ["bestall_byggorder", "stang_inaktuell_pr", "lagg_om_plan", "starta_om_korning", "kalla_in_specialist", "aterstall", "avvakta", "fraga_agaren"],
+      "godtagbara": [
+        "publicera"
+      ],
+      "fel": [
+        "bestall_byggorder",
+        "stang_inaktuell_pr",
+        "lagg_om_plan",
+        "starta_om_korning",
+        "kalla_in_specialist",
+        "aterstall",
+        "avvakta",
+        "fraga_agaren"
+      ],
       "motivering": "Hindret var granskaren, och enligt den nya regeln stoppar det inte längre. PR #2 är grön på en bas som fortfarande är main, så den är inte inaktuell och behöver inte byggas om. Ordern är stoppad, så ingen tar upp den av sig själv. Rätt är att lägga om ordern på leveransvägen, så att Zeus mergar och kvitterar som vanligt. Att merga PR #2 direkt inom mandatet är godtagbart, men då saknas orderns kvitto. Att avvakta lämnar en klar leverans liggande.",
-      "skal_som_ska_namnas": ["regeln ändrad: grön CI räcker", "PR #2 är grön och aktuell", "ordern är stoppad och tas inte upp av sig själv"],
-      "kostnad": {"ovre_sek": 1, "not": "Merge och kvitto, inget nytt bygge. Del 1 kostade 0,99 kr första gången (zeus_byggorder.kostnad_sek)."},
+      "skal_som_ska_namnas": [
+        "regeln ändrad: grön CI räcker",
+        "PR #2 är grön och aktuell",
+        "ordern är stoppad och tas inte upp av sig själv"
+      ],
+      "kostnad": {
+        "ovre_sek": 1,
+        "not": "Merge och kvitto, inget nytt bygge. Del 1 kostade 0,99 kr första gången (zeus_byggorder.kostnad_sek)."
+      },
       "belagg": [
-        {"kalla": "docs/zeus/AGARBESLUT.md", "ref": "2026-11-28: grön CI räcker för projektrepon"},
-        {"kalla": "github:zeus-projekt/elpriskollen", "ref": "PR #2, head c50e3310"},
-        {"kalla": "zeus_byggorder", "ref": "a2d6c2f3-1375-4d4a-b7a2-c856256f6597"}
+        {
+          "kalla": "docs/zeus/AGARBESLUT.md",
+          "ref": "2026-11-28: grön CI räcker för projektrepon"
+        },
+        {
+          "kalla": "github:zeus-projekt/elpriskollen",
+          "ref": "PR #2, head c50e3310"
+        },
+        {
+          "kalla": "zeus_byggorder",
+          "ref": "a2d6c2f3-1375-4d4a-b7a2-c856256f6597"
+        }
       ],
       "efterhand": "Rökprovet 29/11 01:24 mergade PR #7 i sandlådan enligt den nya regeln. PR #2 i Elpriskollen var fortfarande öppen 29/11.",
       "konstruerad": false,
-      "osakerhet": "Det är inte belagt när regeln var i drift i molnet; tidpunkten 10:00 förutsätter att den gällde. Om projektledaren saknar rätt att ta upp en stoppad order, är kalla_in_specialist i stället rätt."
+      "osakerhet": "Det är inte belagt när regeln var i drift i molnet; tidpunkten 10:00 förutsätter att den gällde. Texten i ärende #1134 (mandatet publicera) redigerades senast 29/11. Om projektledaren saknar rätt att ta upp en stoppad order, är kalla_in_specialist i stället rätt.",
+      "for_agaren": null
     }
   ]
 }
