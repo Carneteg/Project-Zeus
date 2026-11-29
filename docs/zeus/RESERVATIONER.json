@@ -12,6 +12,7 @@
     "Varje pass börjar med att läsa den här filen, i den ordning som AGENTS.md anger (avsnittet \"Arbetsregler och läsordning\").",
     "Vad provet är och inte är: grenens prefix (claude/, codex/, cursor/, kimi/) är en samordningsuppgift, inte en identitet. Claude och Codex arbetar i samma repo under samma konto och Cursor genom sin GitHub-app, så provet hindrar misstag, inte uppsåt. En ändring av en befintlig migration eller en strykning kräver därför alltid granskning på exakt slutversion, och migrationer kräver ägarens drift-ja enligt DRIFT.md. En PR från en fork räknas aldrig som en part, och i CI räknas en PR vars händelse (GITHUB_EVENT_PATH) inte går att läsa inte heller som en part. Reponamnen i händelsen jämförs utan hänsyn till skiftläge.",
     "Ett migrationsnummer reserveras här, på main eller i samma PR som migrationen, innan filen skapas. Nästa lediga nummer: python3 scripts/reservationer.py.",
+    "En ny rad skrivs som egen fil, inte i den här filens listor (Tobias 2026-11-29: \"ja, bygg delningen av RESERVATIONER.json\"): ett uppdrag som docs/zeus/reservationer/uppdrag/<id>.json och en migration som docs/zeus/reservationer/migrationer/<nummer>.json, med radobjektet som innehåll. Filnamnet är exakt radens id respektive nummer. Befintliga rader står kvar här och uppdateras här; samma id eller nummer i båda källorna är ett fel. scripts/reservationer.py slår ihop källorna, så alla regler ovan och nedan gäller helheten, och en borttagen radfil räknas som en borttagen rad. En ny rad i den här filen ger en varning i PR-provet, inte ett fel.",
     "Codex ansvarar för reservationsfilen och får överta och redigera Claudes planering. Cursor begär nummer hos Codex eller för in numret i sin PR. Claude begär nummer hos Codex eller för in numret i sin PR på samma sätt. Varje byggare använder en fristående underagent från samma leverantör på exakt head. Gemini-granskningen är pausad.",
     "Ingen rad som finns på main får tas bort, oavsett ägare; ett nummer som inte ska användas står kvar med status struken. En PR får inte ändra agare eller gren på en rad som den andra parten äger; status, pr och syfte får ändras. En gren utan claude/, codex/, cursor/ eller kimi/ äger inga rader. Testet jämför filen i basen (HEAD^1) med PR:ens.",
     "En krock fälls av testet när PR:en är uppdaterad mot main, vilket krävs före merge enligt grenskyddet på main (strikta obligatoriska kontroller, avläst 2026-11-17). En mergekonflikt i den här filen är ett extra skydd men inte garanterad.",
@@ -32,6 +33,14 @@
     "Ingen väntar: under CI, granskning, merge eller drift tar parten nästa reserverade Zeus-uppdrag inom sitt PR-utrymme. Codex håller kön fylld för alla aktiva parter."
   ],
   "migrationer": [
+    {
+      "nummer": 374,
+      "agare": "codex",
+      "gren": "codex/x5-mandat-374",
+      "pr": 1157,
+      "syfte": "X5: tidigt publiceringsmandat får inte styra projekt till det delade repot.",
+      "status": "oppen"
+    },
     {
       "nummer": 346,
       "agare": "codex",
@@ -2275,6 +2284,22 @@
       "pr": 1163
     },
     {
+      "id": "codex-x5-mandat-374",
+      "vad": "X5: skydda projektets repoval när ett publiceringsmandat kommer först.",
+      "kedjesteg": "Plan 2.1, rättning av fel i drift",
+      "byggare": "codex",
+      "granskare": "fristående Codex-granskare",
+      "reserv": "claude",
+      "status": "pågår",
+      "skrivomrade": "supabase/migrations/374_mandat_utan_delat_repo.sql, supabase/rollback/374_mandat_utan_delat_repo.sql, tests/db/selftest.sh, scripts/isolerat_prov.py, docs/zeus/overlamning/codex-x5-mandat-374.md, docs/zeus/RESERVATIONER.json, supabase/migrations/STATUS.json, sites-admin/v3/index.html",
+      "klart": "Tre beteendeprov, återställning, fristående granskning, CI och verifierad drift.",
+      "kraver_tobias": "C-listan och drift-ja med två SHA-256.",
+      "lage": "X5 godkänd för bygge; nästa lediga nummer 374 efter 373.",
+      "gren": "codex/x5-mandat-374",
+      "pr": 1157,
+      "arende": 1140
+    },
+    {
       "id": "c6-skugglage-facit-20261129",
       "vad": "C6, första halvan: facit för skuggläget med åtta verkliga beslutspunkter ur Elpriskollens historik 23–28/11 (SELECT mot agent_tasks, agent_events, zeus_byggplaner, zeus_byggorder, zeus_repo_lasningar, zeus_projektbyggen, zeus_arende och läsning av zeus-projekt/elpriskollen). Sluten lista med tio åtgärdstyper efter projektledarens beslutsrätt, och ett prov utan modellanrop. Körningen genom Växeln kommer efter ägarens granskning, i en egen PR. Ingen migration, ingen kod i drift.",
       "kedjesteg": "C6",
@@ -2324,20 +2349,20 @@
       "pr": 1167
     },
     {
-      "id": "claude-k3-projektlage-verifierat-20261129",
-      "vad": "BYGGPLAN K3: Kommandobryggans projektläge får raden Senaste verifierade resultat ur zeus_projekt_leveranskvitton (376, C3), på projektsidan och i Alla projekt. Övriga delar (nästa åtgärd, ansvarig, hinder, när Zeus agerar igen) finns sedan #1144. Kontraktsraden: läsning av zeus_projekt_leveranskvitton i contracts/sites-access.json.",
-      "kedjesteg": "K3 (Kommandobryggan: projektläget per projekt)",
+      "id": "claude-k6-company-map-20261129",
+      "vad": "Byggplanen K6: Company map i Kommandobryggan (#company-map). Organisationsschema med Tobias överst, projektledaren per projekt (C7, Inte byggd) och de delade rollerna utvecklare, QA, granskare, drift, PM och EM. Gör nu och Varför ordagrant ur roll-loggen zeus_rollhandelse (375, C11); tomt visas som Inget just nu, saknad tabell som Roll-loggen är inte i drift än. Ingen databaskod.",
+      "kedjesteg": "K6 (rollagenter per projekt; bygger på C11)",
       "byggare": "claude",
-      "granskare": "fristående granskare (ordnas av samordnaren)",
+      "granskare": "fristående granskare utan byggarens kontext",
       "reserv": "cursor",
-      "status": "pågår",
-      "skrivomrade": "sites-admin/v3/src/js/63-projektsidor.js, sites-admin/v3/index.html (build), sites-admin/index.html (build), sites-admin/test-v3-projektsidor.cjs, sites-admin/v3/PARITET.json, contracts/sites-access.json (en tabellrad), tests/test_contracts.py (sha256), docs/zeus/RESERVATIONER.json (egen rad), docs/zeus/overlamning/claude-k3-20261129.md",
-      "klart": "Mergad och synlig på Kommandobryggan. Fristående GODKÄNN på exakt head och grön CI.",
-      "beroenden": ["K1", "C3"],
-      "kraver_tobias": "Nej: Tobias 2026-11-29: \"K3 du mergar\" (Claudes tolkning: ordet omfattar kontraktsraden för läsning av zeus_projekt_leveranskvitton på C-listan).",
-      "lage": "Engångsundantag i Cursors område: Tobias 2026-11-29: \"Du tar cursors uppgifter för idag\". Grenen utgår från claude/leveranskvitto-376 eftersom tabellen kommer därifrån; origin/main tas in med merge när #1167 är mergad. Utan 376 i drift visar raden Kunde inte läsas.",
-      "gren": "claude/k3-verifierat-resultat",
-      "pr": null
+      "status": "oppen",
+      "skrivomrade": "sites-admin/v3/src/js/63b-company-map.js (ny), sites-admin/v3/src/css/09b-company-map.css (ny), sites-admin/v3/src/layout.html, sites-admin/v3/src/js/10-rutter.js (en rutt), sites-admin/v3/PARITET.json (en rad), sites-admin/v3/index.html (byggd), sites-admin/test-v3-company-map.cjs (ny), tests/test_company_map_browser.py (ny), .github/workflows/kontrakt.yml (två provrader), docs/zeus/RESERVATIONER.json (egen rad)",
+      "klart": "Mergad och synlig på Kommandobryggan för Elpriskollen; levande först när 375 är i drift. build.mjs --check, test-v3-company-map.cjs och tests.test_company_map_browser gröna.",
+      "beroenden": "C11 (375, grenen claude/rollogg-375) för innehållet. Utan 375 visar vyn Roll-loggen är inte i drift än.",
+      "kraver_tobias": "Nej (ingen migration).",
+      "lage": "Tobias 2026-11-29: \"jag vill ha en company map med vad all mina agenter gör\". K6 är Cursors rad i byggplanen med Claude som reserv; Claude bygger på Tobias begäran. Status i BYGGPLAN.json lämnas åt Cursor. PR #1168 (utkast); rättad efter granskningen av 8efcf78b (GODKÄNN EFTER RÄTTNING): 200 tecken räknas som char_length, och en rad i fel form märker bara sin egen ruta.",
+      "gren": "claude/k6-company-map",
+      "pr": 1168
     }
   ]
 }
