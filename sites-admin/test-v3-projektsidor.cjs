@@ -176,7 +176,14 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   const lageHtml = ctx.prLageKort(lrP1, null, D.zeus_byggplaner[0], null, [{ tid: min(2), rubrik: 'Loggrad' }], null);
   assert(lageHtml.includes('Projektläge') && lageHtml.includes('Nästa åtgärd') && lageHtml.includes('Ansvarig'), 'läge-rubriker');
   assert(lageHtml.includes('Senaste händelse') && lageHtml.includes('Loggrad'), 'Senaste händelse = loggrad, inte verifierat');
-  assert(!lageHtml.includes('Senaste verifierade resultat'), 'ingen överclaim-etikett');
+  // K3: senaste verifierade resultat = senaste klara leveranskvittot (376); läsfel och inget kvitto syns olika.
+  assert(lageHtml.includes('Senaste verifierade resultat') && lageHtml.includes('Kunde inte läsas.'), 'utan kvittoläsning: Kunde inte läsas');
+  const SHA = 'a'.repeat(40);
+  const kvitto = { order_id: U(60), project_id: P1, pr_nummer: 7, mergad_sha: SHA, adress: 'https://zeus-mingle.vercel.app', status: 'klar', klar_at: min(20) };
+  const medKvitto = ctx.prLageKort(lrP1, null, null, null, [], null, { fel: false, rad: kvitto });
+  assert(medKvitto.includes('Levererad PR #7') && medKvitto.includes('merge aaaaaaa') && medKvitto.includes('https://zeus-mingle.vercel.app'), 'klart kvitto visas');
+  assert(ctx.prLageKort(lrP1, null, null, null, [], null, { fel: false, rad: null }).includes('Inget verifierat resultat ännu.'), 'inget kvitto');
+  assert(ctx.prLageKortKort(lrP1, null, null, null, { fel: true, rad: null }).includes('Verifierat:</b> Kunde inte läsas.'), 'kompakt läsfel');
   assert(lageHtml.includes('Hinder') && lageHtml.includes('När Zeus agerar igen'), 'hinder och agerar igen');
   assert(lageHtml.includes('Projektledarens senaste beslut') && lageHtml.includes(ctx.PR_LEDARBESLUT_PLATS), 'plats för projektledare');
   assert(lageHtml.includes('preliminär') && lageHtml.includes('ingen läsning av repot registrerades'), 'preliminär med mänsklig orsak');
@@ -189,10 +196,24 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   assert(/^Klar · sedan /.test(agerarKlar), 'klar visar lage+sedan, inte mål-påstående');
   assert(!/målet är nått|Inget mer just nu/.test(agerarKlar), 'klar överclaimar inte');
 
-  // ---- projektsida ----
+  // ---- projektsida: 376 inte i drift (tabellen saknas) → Kunde inte läsas, sidan i övrigt hel ----
+  fel.zeus_projekt_leveranskvitton = true;
+  ctx.aktuellRutt = ctx.RUTT.projektsida;
+  await ctx.BYGGDA.projektsida(P1);
+  assert(el('vy').innerHTML.includes('pr-kedja') && el('vy').innerHTML.includes('Senaste verifierade resultat</dt><dd class="dampad">Kunde inte läsas.'), 'läsfel på kvittot fäller inte sidan');
+  ctx.aktuellRutt = ctx.RUTT['alla-projekt'];
+  await ctx.BYGGDA['alla-projekt']();
+  assert(el('vy').innerHTML.includes('pr-alla-kort') && el('vy').innerHTML.includes('Verifierat:</b> Kunde inte läsas.'), 'läsfel på kvittot fäller inte Alla projekt');
+  delete fel.zeus_projekt_leveranskvitton;
+  // Ett ofullständigt kvitto räknas inte; ett klart gör det (filtret status=klar).
+  D.zeus_projekt_leveranskvitton = [
+    { order_id: U(61), project_id: P1, pr_nummer: 8, mergad_sha: 'b'.repeat(40), adress: 'https://zeus-mingle.vercel.app', status: 'ofullstandig', klar_at: null },
+    kvitto,
+  ];
   ctx.aktuellRutt = ctx.RUTT.projektsida;
   await ctx.BYGGDA.projektsida(P1);
   const sida = el('vy').innerHTML;
+  assert(sida.includes('Levererad PR #7') && !sida.includes('PR #8'), 'projektsidan visar klart kvitto, inte ofullständigt');
   assert(sida.includes('pr-sida') && sida.includes('pr-kedja'), 'projektsida med kedja');
   assert(sida.includes('pr-lage') && sida.includes('Svara Proceed eller Adjust'), 'projektläge med nästa åtgärd');
   assert(sida.includes('preliminär') || sida.includes('Preliminär'), 'preliminär plan på projektsida');
@@ -238,6 +259,7 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   assert(alla.includes('pr-lage-kort') && alla.includes('Nästa:'), 'kompakt projektläge på Alla projekt');
   assert(alla.includes('Preliminär plan') || alla.includes('preliminär'), 'preliminär markering på Alla projekt');
   assert(!alla.includes('Avvecklat'), 'avvecklade visas inte');
+  assert(alla.includes('Verifierat:</b> ') && alla.includes('Levererad PR #7') && alla.includes('Inget verifierat resultat ännu.'), 'Alla projekt: kvitto för Mingle, inget för Polymorphic');
 
   // ---- Alla projekt: läsfel ska synas, inte tom lista (Gemini på #1105) ----
   fel.board_projects = true;

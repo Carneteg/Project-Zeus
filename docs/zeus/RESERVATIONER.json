@@ -2322,6 +2322,22 @@
       "lage": "Utkast-PR #1167. Fristående granskning av cb2b2236: GODKÄNN EFTER RÄTTNING; rättningen (Chromes user-agent mot besöks robotfilter, besöket bara under webbläsarprovet, ordern som lämnar godkänd, 328:s prov utan minutberoende) står i nästa head. Inte i drift.",
       "gren": "claude/leveranskvitto-376",
       "pr": 1167
+    },
+    {
+      "id": "claude-k3-projektlage-verifierat-20261129",
+      "vad": "BYGGPLAN K3: Kommandobryggans projektläge får raden Senaste verifierade resultat ur zeus_projekt_leveranskvitton (376, C3), på projektsidan och i Alla projekt. Övriga delar (nästa åtgärd, ansvarig, hinder, när Zeus agerar igen) finns sedan #1144. Kontraktsraden: läsning av zeus_projekt_leveranskvitton i contracts/sites-access.json.",
+      "kedjesteg": "K3 (Kommandobryggan: projektläget per projekt)",
+      "byggare": "claude",
+      "granskare": "fristående granskare (ordnas av samordnaren)",
+      "reserv": "cursor",
+      "status": "pågår",
+      "skrivomrade": "sites-admin/v3/src/js/63-projektsidor.js, sites-admin/v3/index.html (build), sites-admin/index.html (build), sites-admin/test-v3-projektsidor.cjs, sites-admin/v3/PARITET.json, contracts/sites-access.json (en tabellrad), tests/test_contracts.py (sha256), docs/zeus/RESERVATIONER.json (egen rad), docs/zeus/overlamning/claude-k3-20261129.md",
+      "klart": "Mergad och synlig på Kommandobryggan. Fristående GODKÄNN på exakt head och grön CI.",
+      "beroenden": ["K1", "C3"],
+      "kraver_tobias": "Nej: Tobias 2026-11-29: \"K3 du mergar\" (Claudes tolkning: ordet omfattar kontraktsraden för läsning av zeus_projekt_leveranskvitton på C-listan).",
+      "lage": "Engångsundantag i Cursors område: Tobias 2026-11-29: \"Du tar cursors uppgifter för idag\". Grenen utgår från claude/leveranskvitto-376 eftersom tabellen kommer därifrån; origin/main tas in med merge när #1167 är mergad. Utan 376 i drift visar raden Kunde inte läsas.",
+      "gren": "claude/k3-verifierat-resultat",
+      "pr": null
     }
   ]
 }

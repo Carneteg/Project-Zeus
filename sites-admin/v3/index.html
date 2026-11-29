@@ -14054,7 +14054,7 @@ function prHuvudHtml(p,farg,lr,budgetText,mandatText,antal){
 
 // ---- Projektläge (#1141): nästa åtgärd, ansvarig, hinder, när Zeus agerar igen ----
 // Källor som Kommandobryggan får läsa: zeus_projektens_lage + zeus_projekt_puls + zeus_byggplaner.repo_orsak
-// + förlopp. zeus_nasta_plan_hinder är inte granted till authenticated (237); hindertexten speglas i
+// + förlopp + zeus_projekt_leveranskvitton (K3, 376). zeus_nasta_plan_hinder är inte granted till authenticated (237); hindertexten speglas i
 // lage.varfor / puls.orsak / förlopp.vantar_pa. Plats för projektledarens beslut när Claudes migration finns.
 // Etiketter får bara säga det datan bär (Claude GODKÄNN EFTER RÄTTNING på #1144).
 const PR_LEDARBESLUT_PLATS='Väntar på Claudes projektledare (migration).';
@@ -14098,6 +14098,30 @@ function prSenasteHandelse(puls,hand){
  }
  return null;
 }
+// Senaste verifierade resultat (K3): projektets senaste leveranskvitto med status klar (376, C3). Bara klar räknas;
+// ett ofullständigt kvitto är inget resultat. Läsfel (376 inte i drift) → "Kunde inte läsas", aldrig "inget".
+const PR_VERIFIERAT_FALT='order_id,project_id,pr_nummer,mergad_sha,adress,status,klar_at';
+const PR_VERIFIERAT_INGET='Inget verifierat resultat ännu.';
+const PR_VERIFIERAT_FEL='Kunde inte läsas.';
+async function prLasVerifierat(pid){
+ const {data,error}=await sb.from('zeus_projekt_leveranskvitton').select(PR_VERIFIERAT_FALT)
+  .eq('project_id',pid).eq('status','klar').order('klar_at',{ascending:false}).limit(1);
+ if(error||!Array.isArray(data))return {fel:true,rad:null};
+ const r=data[0];
+ if(!r)return {fel:false,rad:null};
+ if(r.project_id!==pid||r.status!=='klar'||typeof r.mergad_sha!=='string'||!/^[0-9a-f]{40}$/.test(r.mergad_sha)
+    ||typeof r.adress!=='string'||typeof r.klar_at!=='string')return {fel:true,rad:null};
+ return {fel:false,rad:r};
+}
+async function prLasVerifieratSakert(pid){try{return await prLasVerifierat(pid);}catch{return {fel:true,rad:null};}}
+function prVerifieratText(v){
+ if(!v||v.fel)return PR_VERIFIERAT_FEL;
+ const r=v.rad;
+ if(!r)return PR_VERIFIERAT_INGET;
+ const t=tid(r.klar_at)||'';
+ return (t?t+' · ':'')+'Levererad'+(Number.isInteger(r.pr_nummer)?' PR #'+r.pr_nummer:'')
+  +' · merge '+r.mergad_sha.slice(0,7)+' · '+r.adress;
+}
 function prAnsvarigText(lr){
  if(!lageKant(lr))return null;
  return LAGE_VEM[lr.vem]||lr.vem||null;
@@ -14133,7 +14157,7 @@ function prLageRad(etikett,varde,opts={}){
  const klass=tom?'dampad':(opts.klass||'');
  return '<div class="pr-lage-rad"><dt>'+esc(etikett)+'</dt><dd'+(klass?' class="'+klass+'"':'')+'>'+esc(text)+'</dd></div>';
 }
-function prLageKort(lr,puls,plan,forl,hand,ledarbeslut){
+function prLageKort(lr,puls,plan,forl,hand,ledarbeslut,verifierat){
  const prelimText=prPreliminarText(plan);
  const handelse=prSenasteHandelse(puls,hand);
  const nasta=lageKant(lr)?lr.nasta_steg:null;
@@ -14144,6 +14168,7 @@ function prLageKort(lr,puls,plan,forl,hand,ledarbeslut){
  let h='<section class="pr-lage" aria-label="Projektläge">'
   +'<h3>Projektläge</h3>'
   +'<dl class="pr-lage-lista">'
+  +prLageRad('Senaste verifierade resultat',prVerifieratText(verifierat),{klass:verifierat&&!verifierat.fel&&verifierat.rad?'':'dampad'})
   +prLageRad('Senaste händelse',handelse,{tom:'Ingen händelse i det lästa underlaget.'})
   +prLageRad('Nästa åtgärd',nasta,{tom:lageKant(lr)?'—':LAGE_OKAND})
   +prLageRad('Ansvarig',ansvarig,{tom:lageKant(lr)?'—':LAGE_OKAND})
@@ -14156,7 +14181,7 @@ function prLageKort(lr,puls,plan,forl,hand,ledarbeslut){
  }
  return h+'</section>';
 }
-function prLageKortKort(lr,puls,plan,forl){
+function prLageKortKort(lr,puls,plan,forl,verifierat){
  const handelse=prSenasteHandelse(puls,null);
  const nasta=lageKant(lr)?lr.nasta_steg:'Läge okänt';
  const ansvarig=prAnsvarigText(lr)||'—';
@@ -14164,6 +14189,7 @@ function prLageKortKort(lr,puls,plan,forl){
  const agerar=prAgerarIgenText(lr,puls)||'Okänt';
  const prelim=prPlanPreliminar(plan);
  return '<p class="pr-lage-kort">'
+  +'<span><b>Verifierat:</b> '+esc(prVerifieratText(verifierat))+'</span>'
   +(handelse?'<span><b>Senaste:</b> '+esc(handelse)+'</span>':'')
   +'<span><b>Nästa:</b> '+esc(nasta)+'</span>'
   +'<span><b>Ansvarig:</b> '+esc(ansvarig)+'</span>'
@@ -14174,7 +14200,7 @@ function prLageKortKort(lr,puls,plan,forl){
 }
 
 async function prLasSida(pid){
- const [projekt,ko,lage,forlopp,hand,puls,plan]=await Promise.all([
+ const [projekt,ko,lage,forlopp,hand,puls,plan,verifierat]=await Promise.all([
   las(async()=>{
    const d=await lasTabell(sb.from('board_projects').select('*').eq('id',pid).limit(1),'Projektet');
    if(!d.length)throw new Error('Projektet hittades inte');
@@ -14205,9 +14231,10 @@ async function prLasSida(pid){
     if(!r||r.project_id!==pid||!Number.isInteger(r.version)||typeof r.status!=='string')return null;
     return r;
    }catch{return null;}
-  })
+  }),
+  prLasVerifieratSakert(pid)
  ]);
- return {projekt,ko,lage,forlopp,hand,puls,plan};
+ return {projekt,ko,lage,forlopp,hand,puls,plan,verifierat};
 }
 async function vyProjektsida(pid){
  const id=String(pid||valtProjekt||'');
@@ -14250,7 +14277,7 @@ async function vyProjektsida(pid){
   $('vyRubrik').textContent=p.name;
   $('vyBeskrivning').textContent='Projektets läge, kedja och de beslut som väntar på dig.';
   $('vy').innerHTML='<div class="pr-sida">'+prHuvudHtml(p,farg,lr,budgetText,mandatText,antal)
-   +prLageKort(lr,puls,plan,forl,handRader,null)
+   +prLageKort(lr,puls,plan,forl,handRader,null,d.verifierat)
    +'<div class="pr-layout"><div>'+prKedjaHtml(lr,per,publicerad,besok)
    +(mina.length?'':'<p class="dampad">Inga öppna beslut för projektet i kön.</p>')+'</div>'
    +prPanelHtml(lr,nuText,senast)+'</div></div>';
@@ -14280,8 +14307,9 @@ async function vyAllaProjekt(){
   if(projekt.fel)throw new Error(projekt.fel);
   const lista=projekt.data||[];
   // En fråga per projekt (inte global limit 200) så att preliminär-markering inte faller bort tyst (#1144).
-  const planMap=new Map();
+  const planMap=new Map(),verifieratMap=new Map();
   await Promise.all(lista.map(async(p)=>{
+   const verifierat=prLasVerifieratSakert(p.id);
    try{
     const d=await lasTabell(
      sb.from('zeus_byggplaner').select('id,project_id,version,status,repo_orsak,created_at')
@@ -14291,6 +14319,7 @@ async function vyAllaProjekt(){
     const r=d[0];
     if(r&&r.project_id===p.id&&Number.isInteger(r.version)&&typeof r.status==='string')planMap.set(p.id,r);
    }catch{/* saknad plan → ingen preliminär-markering, inte "okänt" på hela kortet */}
+   verifieratMap.set(p.id,await verifierat);
   }));
   if(!aktuell())return;
   const pulsKarta=pulsMap?.fel?null:(pulsMap?.data instanceof Map?pulsMap.data:null);
@@ -14307,7 +14336,7 @@ async function vyAllaProjekt(){
     +PR_KEDJA.map((_,idx)=>'<i data-klar="'+(nu>=idx?'1':'0')+'"></i>').join('')
     +'</div>'
     +'<p class="dampad">'+esc(prStegText(lr))+' · '+(antal===null?'beslut okänt':(antal===0?'inga beslut':antal+' beslut'))+'</p>'
-    +prLageKortKort(lr,puls,plan,null)
+    +prLageKortKort(lr,puls,plan,null,verifieratMap.get(p.id))
     +'</a>';
   });
   h+='</div>';
