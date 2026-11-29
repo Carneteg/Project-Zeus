@@ -86,6 +86,28 @@ class Deploybygget(unittest.TestCase):
         self.assertEqual(kor(self.rot, "--check").returncode, 1)
         kor(self.rot)
 
+    def test_radfilerna_nar_deploybygget_och_saneras(self):
+        """En fil per ny uppdragsrad (docs/zeus/reservationer/uppdrag/<id>.json): build.mjs --reservationer slår
+        ihop dem efter huvudfilens rader, med samma sanering; --check förblir oberoende av dem."""
+        self.skriv_reservationer([{"id": "prov-huvudfil", "vad": "rad i huvudfilen"}])
+        kat = self.rot / "docs/zeus/reservationer/uppdrag"
+        kat.mkdir(parents=True, exist_ok=True)
+        try:
+            (kat / "prov-radfil.json").write_text(json.dumps(
+                {"id": "prov-radfil", "vad": "rad som egen fil", "lage": "kräver SUPABASE_SERVICE_ROLE_KEY",
+                 "hemligt_falt": "syns inte"}, ensure_ascii=False), encoding="utf-8")
+            self.assertEqual(kor(self.rot, "--check").returncode, 0)
+            r = kor(self.rot, "--reservationer")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            html = (self.rot / SIDA).read_text(encoding="utf-8")
+            self.assertIn("rad som egen fil", html)
+            self.assertLess(html.index("prov-huvudfil"), html.index("prov-radfil"), "huvudfilens rader först")
+            self.assertIn("kräver [env]", html)
+            self.assertNotIn("hemligt_falt", html)
+        finally:
+            shutil.rmtree(self.rot / "docs/zeus/reservationer", ignore_errors=True)
+            kor(self.rot)
+
     def test_deploybygget_saneras(self):
         self.skriv_reservationer([{"id": "prov-k8-sanering",
                                    "vad": "rör docs/IMPLEMENTATION_STATUS.md",
@@ -152,6 +174,9 @@ class Deploybygget_med_riktig_data(unittest.TestCase):
         fil = json.loads((ROOT / RESERVATIONER).read_text(encoding="utf-8"))
         self.assertIn('"uppdrag":[{', self.html)
         self.assertIn(fil["uppdrag"][0]["id"], self.html)
+        # Och raderna som egen fil i docs/zeus/reservationer/uppdrag/.
+        for f in sorted((ROOT / "docs/zeus/reservationer/uppdrag").glob("*.json")):
+            self.assertIn(json.loads(f.read_text(encoding="utf-8"))["id"], self.html)
 
     def test_inga_nyckelformer_i_deploybygget(self):
         # Samma mängd som RESERVATIONER_NYCKELFORMER i build.mjs och som

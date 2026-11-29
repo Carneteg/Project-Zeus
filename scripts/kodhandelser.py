@@ -7,7 +7,7 @@ alltid från main och aldrig med PR:ens kod:
 - workflow_run (requested) för "Zeus kodhändelser push", som körs vid varje push till en gren: händelsen pushad.
   Uppgifterna kommer ur workflow_run i GitHubs händelse, aldrig ur grenens utdata. Id: push:<workflow_run.id>.
 
-Vems grenen är avgörs av uppdragsraden i docs/zeus/RESERVATIONER.json på main (byggare och reserv för exakt den
+Vems grenen är avgörs av uppdragsraden i docs/zeus/RESERVATIONER.json eller docs/zeus/reservationer/uppdrag/ på main (byggare och reserv för exakt den
 grenen; saknar main raden läses grenens egen fil i head-commiten som data, se med_grenens_rad) och annars av
 prefixet, som databasen räknar fram (AGARBESLUT 2026-11-25, regeln i #1062). Vem som gjorde det: GitHub-kontot
 (aktor), appen om händelsen gjordes genom en GitHub-app (via_app) och, när det går att avgöra, parten (aktor_part):
@@ -38,6 +38,10 @@ CODEX_SLAP = re.compile(r"^co-authored-by:\s*(codex|chatgpt)\b", re.I | re.M)
 CURSOR_SLAP = re.compile(r"^co-authored-by:\s*cursor\b", re.I | re.M)
 CURSOR_EPOST = "cursoragent@cursor.com"
 MAX_HANDELSESIDOR = 5
+# En fil per ny uppdragsrad (Tobias 2026-11-29), utöver huvudfilen. Högst så många nya radfiler läses per händelse.
+RADKATALOG = "docs/zeus/reservationer/uppdrag"
+RADFIL = re.compile(r"^[A-Za-z0-9._-]{1,200}\.json$")
+MAX_RADFILER = 5
 
 
 def part_ur_namn(namn):
@@ -237,14 +241,65 @@ def hamta_via_app(token, repo, nummer, typ, aktor):
     return via_app_ur_handelser(handelser, typ, aktor)
 
 
-def hamta_reservationer(token, repo, sha):
-    """RESERVATIONER.json i en commit, via contents-API:t och bara som JSON-data; None om det inte går."""
+def hamta_reservationer(token, repo, sha, kanda=None):
+    """Reservationerna i en commit, via contents-API:t och bara som JSON-data; None om inget gick att läsa.
+
+    Huvudfilen RESERVATIONER.json plus de uppdragsrader i docs/zeus/reservationer/uppdrag/ som inte redan finns på
+    main (kanda: filnamnen i main:s katalog). Ett anrop för huvudfilen, ett för katalogens lista och högst
+    MAX_RADFILER för nya radfiler: grenens egen rad är en ny fil, och main:s rader läses lokalt."""
     if not token or not SHA.match(sha or ""):
         return None
     h = {"Authorization": "Bearer " + token, "Accept": "application/vnd.github.raw+json",
          "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "zeus-kodhandelser"}
-    code, svar = _req("https://api.github.com/repos/" + repo + "/contents/docs/zeus/RESERVATIONER.json?ref=" + sha, headers=h)
-    return svar if code == 200 and isinstance(svar, dict) else None
+    bas = "https://api.github.com/repos/" + repo + "/contents/"
+    code, svar = _req(bas + "docs/zeus/RESERVATIONER.json?ref=" + sha, headers=h)
+    huvud = svar if code == 200 and isinstance(svar, dict) else None
+    code, lista = _req(bas + RADKATALOG + "?ref=" + sha, headers=dict(h, Accept="application/vnd.github+json"))
+    kanda = set(kanda or ())
+    nya = sorted(str(p.get("name")) for p in (lista if code == 200 and isinstance(lista, list) else [])
+                 if isinstance(p, dict) and p.get("type") == "file" and RADFIL.match(str(p.get("name") or ""))
+                 and p.get("name") not in kanda)[:MAX_RADFILER]
+    rader = []
+    for namn in nya:
+        code, rad = _req(bas + RADKATALOG + "/" + namn + "?ref=" + sha, headers=h)
+        if code == 200 and isinstance(rad, dict):
+            rader.append(rad)
+    if huvud is None and not rader:
+        return None
+    ut = dict(huvud or {})
+    ut["uppdrag"] = list(ut.get("uppdrag") if isinstance(ut.get("uppdrag"), list) else []) + rader
+    return ut
+
+
+def radfiler_pa_main(rot=ROT):
+    """Filnamnen i main:s docs/zeus/reservationer/uppdrag/ (utcheckad lokalt)."""
+    try:
+        return sorted(p.name for p in (rot / RADKATALOG).iterdir() if p.is_file() and RADFIL.match(p.name))
+    except OSError:
+        return []
+
+
+def las_reservationer(rot=ROT):
+    """main:s reservationer: huvudfilen plus en fil per ny uppdragsrad, som scripts/reservationer.py ladda().
+    None när huvudfilen inte går att läsa; en trasig radfil hoppas över."""
+    try:
+        data = json.loads((rot / "docs" / "zeus" / "RESERVATIONER.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    rader = []
+    for namn in radfiler_pa_main(rot):
+        try:
+            rad = json.loads((rot / RADKATALOG / namn).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(rad, dict):
+            rader.append(rad)
+    if rader:
+        data = dict(data)
+        data["uppdrag"] = list(data.get("uppdrag") if isinstance(data.get("uppdrag"), list) else []) + rader
+    return data
 
 
 def registrera(url, nyckel, rad):
@@ -263,11 +318,8 @@ def main():
     with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
         handelse = json.load(f)
     token = os.environ.get("GITHUB_TOKEN", "")
-    res_fil = ROT / "docs" / "zeus" / "RESERVATIONER.json"
-    try:
-        reservationer = json.loads(res_fil.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        reservationer = None
+    reservationer = las_reservationer()
+    kanda = radfiler_pa_main()
     if namn == "pull_request_target":
         pr = handelse.get("pull_request") or {}
         repo = (handelse.get("repository") or {}).get("full_name") or ""
@@ -278,12 +330,12 @@ def main():
             via_app = hamta_via_app(token, repo, int(pr["number"]), action, (handelse.get("sender") or {}).get("login") or "")
         rad = rad_ur_pr(handelse, os.environ["GITHUB_RUN_ID"], reservationer, commit, via_app)
         if rad is not None and rad["gren"] and rad["uppdrag_part"] is None:
-            res = med_grenens_rad(reservationer, hamta_reservationer(token, repo, rad["head_sha"]), rad["gren"])
+            res = med_grenens_rad(reservationer, hamta_reservationer(token, repo, rad["head_sha"], kanda), rad["gren"])
             rad = rad_ur_pr(handelse, os.environ["GITHUB_RUN_ID"], res, commit, via_app)
     elif namn == "workflow_run":
         rad = rad_ur_push(handelse, reservationer)
         if rad is not None and rad["gren"] and rad["uppdrag_part"] is None:
-            res = med_grenens_rad(reservationer, hamta_reservationer(token, rad["repo"], rad["head_sha"]), rad["gren"])
+            res = med_grenens_rad(reservationer, hamta_reservationer(token, rad["repo"], rad["head_sha"], kanda), rad["gren"])
             rad = rad_ur_push(handelse, res)
     else:
         rad = None

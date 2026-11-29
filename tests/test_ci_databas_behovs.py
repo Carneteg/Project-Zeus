@@ -39,7 +39,8 @@ class Beslut(unittest.TestCase):
                     self.assertIn(f, motiv)
 
     def test_ren_webb_eller_dokumentandring_hoppar_over_pa_pr_och_push(self):
-        filer = ["docs/zeus/RESERVATIONER.json", "docs/zeus/AGARBESLUT.md", "docs/zeus/overlamning/x.md",
+        filer = ["docs/zeus/RESERVATIONER.json", "docs/zeus/reservationer/uppdrag/claude-x-20261129.json",
+                 "docs/zeus/reservationer/migrationer/374.json", "docs/zeus/AGARBESLUT.md", "docs/zeus/overlamning/x.md",
                  "docs/LESSONS.md", "docs/reviews/MIGRATION-337-DRIFT-2026-11-23.md", "docs/plan/x.md",
                  "docs/reviews/annan-granskning.md", "supabase/migrations/STATUS.json",
                  "supabase/migrations/DRIFT_JA.json", "sites-admin/v3/src/js/50a-ideer.js", "sites-admin/v3/index.html",

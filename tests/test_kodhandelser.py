@@ -175,6 +175,56 @@ class GrenensUppdragsrad(unittest.TestCase):
         self.assertTrue(all(a[1] == "GET" for a in anrop if "api.github.com" in a[0]), "GitHub läses bara")
 
 
+class RadfilerPerUppdrag(unittest.TestCase):
+    """En fil per ny uppdragsrad (docs/zeus/reservationer/uppdrag/<id>.json, Tobias 2026-11-29)."""
+
+    def test_main_laser_katalogens_rader_lokalt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rot = Path(tmp)
+            (rot / kh.RADKATALOG).mkdir(parents=True)
+            (rot / "docs/zeus/RESERVATIONER.json").write_text(json.dumps(RES), encoding="utf-8")
+            (rot / kh.RADKATALOG / "ny.json").write_text(json.dumps(
+                {"id": "ny", "gren": "cursor/ny", "byggare": "cursor", "reserv": "claude"}), encoding="utf-8")
+            (rot / kh.RADKATALOG / "trasig.json").write_text("{ inte json", encoding="utf-8")
+            data = kh.las_reservationer(rot)
+            self.assertEqual(kh.uppdrag_for_gren(data, "cursor/ny"), ("cursor", "claude"))
+            self.assertEqual(kh.uppdrag_for_gren(data, "codex/byggplan-jsonblock"), ("codex", "claude"))
+            self.assertEqual(kh.radfiler_pa_main(rot), ["ny.json", "trasig.json"])
+            (rot / "docs/zeus/RESERVATIONER.json").unlink()
+            self.assertIsNone(kh.las_reservationer(rot))
+        # Repots egen katalog läses också (den här PR:ens rad är den första radfilen).
+        self.assertEqual(kh.uppdrag_for_gren(kh.las_reservationer(), "claude/reservationer-per-fil"),
+                         ("claude", "codex"))
+
+    def test_grenens_nya_radfil_las_med_begransat_antal_anrop(self):
+        anrop = []
+        lista = [{"name": "kand.json", "type": "file"}, {"name": "undermapp", "type": "dir"},
+                 {"name": "../x.json", "type": "file"}]
+        lista += [{"name": "ny-%02d.json" % i, "type": "file"} for i in range(20)]
+
+        def falsk(url, method="GET", headers=None, body=None):
+            anrop.append(url)
+            if "/contents/docs/zeus/RESERVATIONER.json?ref=" + SHA in url:
+                return 200, {"uppdrag": []}
+            if url.endswith("/contents/" + kh.RADKATALOG + "?ref=" + SHA):
+                return 200, lista
+            m = re.search(r"/(ny-\d\d)\.json\?ref=", url)
+            if m:
+                return 200, {"id": m.group(1), "gren": "claude/" + m.group(1), "byggare": "claude"}
+            return 404, None
+        with mock.patch.object(kh, "_req", falsk):
+            data = kh.hamta_reservationer("t", "Carneteg/Project-Zeus", SHA, ["kand.json"])
+        self.assertEqual(len(anrop), 2 + kh.MAX_RADFILER)
+        self.assertFalse(any("kand.json" in a or "undermapp" in a or "../" in a for a in anrop))
+        self.assertEqual(kh.uppdrag_for_gren(data, "claude/ny-00"), ("claude", None))
+        self.assertEqual(len(data["uppdrag"]), kh.MAX_RADFILER)
+
+    def test_utan_huvudfil_och_radfiler_ar_det_none(self):
+        with mock.patch.object(kh, "_req", lambda *a, **k: (404, None)):
+            self.assertIsNone(kh.hamta_reservationer("t", "Carneteg/Project-Zeus", SHA))
+        self.assertIsNone(kh.hamta_reservationer("", "Carneteg/Project-Zeus", SHA))
+
+
 class FelForm(unittest.TestCase):
     """Gemini (c): fält som inte är objekt i GitHubs svar ger ingen krasch och ingen part."""
 
