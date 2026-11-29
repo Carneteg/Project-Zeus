@@ -303,6 +303,14 @@
       "pr": null,
       "syfte": "Ersätter den strukna 368 (granskarprov i återprovskedjan) med samma funktioner. Driftens torrkörning av 368 stoppade vid zeus_selftest_granskarprov_368 med 7/9: del 6 valde openai/gpt-6-luna (klassa) som andra modell, men den har redan en anslutning med prov i arbetsytan zeus, så inserten krockade med den unika nyckeln och del 9 föll som följd. 373 väljer modellen bara bland modeller utan en anslutning med prov; självtestets md5 är ny. Prov i driftens form (tests/db/granskarprov_373.sh). Kräver 038 och 273 i drift och Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json och tests/db/selftest.sh.",
       "status": "reserverad"
+    },
+    {
+      "nummer": 375,
+      "agare": "claude",
+      "gren": "claude/rollogg-375",
+      "pr": null,
+      "syfte": "Roll-loggen (byggplanen C11): tabellen zeus_rollhandelse (projekt, roll, vad, varför, status, belägg, nästa steg, tid), skrivfunktionen zeus_rollhandelse_skriv (kräver vad och varför, högst 200 tecken per fält, bara service_role) och triggrar på zeus_byggorder, zeus_granskningar och zeus_rokprov som skriver rollernas rader utan modellanrop; ett fel i loggen fäller aldrig ändringen. Prov i driftens form (tests/db/rollogg_375.sh). Kräver 081, 085, 185 och 343 i drift och Tobias drift-ja. 370, 371, 372 och 374 är Codex på öppna grenar; 376 tas av en annan agent. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh och scripts/isolerat_prov.py.",
+      "status": "reserverad"
     }
   ],
   "omraden": {
@@ -2251,6 +2259,23 @@
       "lage": "Kod c2b86b5c plus andra rättningsrundan efter fristående granskning; PR #1161 öppen",
       "gren": "claude/order-zeus-klarar-uppdrag",
       "pr": 1161
+    },
+    {
+      "id": "claude-c11-rollogg-375-20261129",
+      "vad": "Byggplanen C11: roll-loggen som migration 375. Tabellen zeus_rollhandelse med projekt_id på varje rad, skrivfunktionen som kräver vad och varför (högst 200 tecken per fält), och triggrar så att byggordrar, granskningar och rökprov skriver sina rader själva, utan modellanrop. Kommandobryggan (K6) läser raderna som authenticated.",
+      "kedjesteg": "C11 (rollagenter per projekt; roll-loggen före rollerna)",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "reserv": "codex",
+      "arende": null,
+      "status": "pågår",
+      "skrivomrade": "supabase/migrations/375_rollhandelse.sql (ny), supabase/rollback/375_rollhandelse.sql (ny), tests/db/rollogg_375.sh (ny), tests/test_migration_375.py (ny), tests/db/selftest.sh (SLUTPROV del 3), scripts/isolerat_prov.py (uppskjutna), docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (deferred), tests/test_migration_373.py (listan får fortsätta efter 373), docs/zeus/CI.md (tabellen över delar), supabase/migrations/STATUS.json och den här filen (egna rader).",
+      "klart": "sh tests/db/rollogg_375.sh grön (driftens form och tom bas, 375 7/7, stopp, torrkörning, klart när för Elpriskollen, felprovet, mutationer, nattpasset före och efter, återställning); tests.test_migration_375, tests.test_reservationer, tests.test_ci_databas_behovs och tests.test_isolerat_prov gröna.",
+      "beroenden": "081, 085, 185 och 343 i drift. K6 (Kommandobryggan) läser loggen; rollerna (C7 med flera) skriver med zeus_rollhandelse_skriv.",
+      "kraver_tobias": "Ja för merge (supabase/migrations/ står på C-listan) och drift-ja bundet till 375:s sha256.",
+      "lage": "Byggd och provad lokalt på grenen från main 21b97f34; PR som utkast.",
+      "gren": "claude/rollogg-375",
+      "pr": null
     }
   ]
 }
