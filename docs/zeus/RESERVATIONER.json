@@ -321,11 +321,19 @@
       "status": "reserverad"
     },
     {
+      "nummer": 377,
+      "agare": "claude",
+      "gren": "claude/projektledare-377",
+      "pr": null,
+      "syfte": "Projektledaren i skuggläge (BYGGPLAN C7, steg 1): uppdragstypen [PROJEKTLEDARE <projekt>] i den befintliga kön genom Växeln, tabellen zeus_projektledare_beslut med uppföljningstid och mandatkontrollens utfall, den slutna åtgärdslistan zeus_projektledare_atgarder med projektmandat, och rollernas gemensamma mandat zeus_rollmandat (roll, handling) med zeus_rollmandat_tillater och spärren (projektledarens elva rader; 378 lägger QA:s), så att kontrollen kräver både rollmandat och projektmandat (modellen föreslår, kontrollen godkänner), taket projektledare.kr_per_dygn 25 kr per projekt och dygn på driftbudgeten. Inget verkställs (lage skugga, verkstalld false). Ersätter ingen funktion. Kräver 055, 073, 334 och 376 i drift och Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json och tests/db/selftest.sh.",
+      "status": "reserverad"
+    },
+    {
       "nummer": 378,
       "agare": "claude",
       "gren": "claude/qa-roll-378",
       "pr": null,
-      "syfte": "QA-rollen (BYGGPLAN C13): uppdragstypen qa i agent_tasks (föds completed av zeus_qa_bedom, hämtas aldrig), rollernas mandat i zeus_rollmandat (ingen roll mer än projektledaren, utvecklaren avgör aldrig en leverans), QA:s bedömning av leveranskvittot 376 med utfallet i roll-loggen 375 (zeus_rollhandelse_skriv), triggern på zeus_projekt_leveranskvitton och zeus_qa_prova för service_role. Ersätter ingen funktion; ändrar bara agent_tasks_projekt_typ_check. Kräver 375 och 376 i drift och Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, scripts/isolerat_prov.py.",
+      "syfte": "QA-rollen (BYGGPLAN C13): uppdragstypen qa i agent_tasks (föds completed av zeus_qa_bedom, hämtas aldrig), QA:s enda rad ('qa', 'bedom_leverans') i 377:s zeus_rollmandat (377:s spärr: ingen roll mer än projektledaren, utvecklaren avgör aldrig en leverans), QA:s bedömning av leveranskvittot 376 med utfallet i roll-loggen 375 (zeus_rollhandelse_skriv), triggern på zeus_projekt_leveranskvitton och zeus_qa_prova för service_role. Ersätter ingen funktion; ändrar bara agent_tasks_projekt_typ_check. Kräver 375, 376 och 377 i drift och Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, scripts/isolerat_prov.py.",
       "status": "reserverad"
     }
   ],
@@ -2367,10 +2375,28 @@
       "status": "pågår",
       "skrivomrade": "supabase/migrations/378_qa_roll.sql (ny), supabase/rollback/378_qa_roll.sql (ny), tests/db/qa_roll_378.sh (ny), tests/db/qa_roll_378_driftlik.sql (ny), tests/test_migration_378.py (ny), tests/db/selftest.sh (uppskjuten, SLUTPROV del 2), scripts/isolerat_prov.py (uppskjutna), docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (deferred), docs/zeus/CI.md, supabase/migrations/STATUS.json (egen post), docs/zeus/RESERVATIONER.json (egna rader), docs/zeus/overlamning/claude-c13-20261129.md",
       "klart": "Migration i drift; QA godkänner eller underkänner Elpriskollens leverans med belägg i roll-loggen. Fristående GODKÄNN på exakt head, grön CI, Tobias drift-ja med sha256.",
-      "beroenden": "375 (roll-loggen, #1169) och 376 (leveranskvittot, #1167) i drift före 378. Grenen har båda inmergade tills de är på main.",
+      "beroenden": "375 (roll-loggen, #1169), 376 (leveranskvittot, #1167) och 377 (projektledaren och zeus_rollmandat, claude/projektledare-377) i drift före 378. Grenen har alla tre inmergade tills de är på main.",
       "kraver_tobias": "Ja för merge (supabase/migrations/ står på C-listan) och drift-ja bundet till 378:s sha256.",
-      "lage": "Byggd och provad lokalt; inte pushad.",
+      "lage": "Anpassad till 377:s zeus_rollmandat; byggd och provad lokalt; inte pushad.",
       "gren": "claude/qa-roll-378",
+      "pr": null
+    },
+    {
+      "id": "claude-c7-projektledare-377-20261129",
+      "vad": "BYGGPLAN C7, steg 1: projektledaren i skuggläge som migration 377 (uppdragstyp, beslutstabell med uppföljningstid, tillåtna åtgärder med mandatkontroll, tak 25 kr per projekt och dygn). Växelns kod och arbetaren ändras inte; det som behövs där står som uppföljning i överlämningen.",
+      "kedjesteg": "C7 (projektledaren: skuggläge före 1.6)",
+      "byggare": "claude",
+      "granskare": "fristående granskare (ordnas av samordnaren)",
+      "reserv": "codex",
+      "status": "pågår",
+      "skrivomrade": "supabase/migrations/377_projektledare.sql, supabase/rollback/377_projektledare.sql, supabase/migrations/STATUS.json (egen post), tests/db/projektledare_377.sh, tests/db/projektledare_377_driftlik.sql, tests/db/selftest.sh, tests/test_migration_377.py, docs/zeus/CI.md, scripts/ci_databas_behovs.py (en rad i DATABAS), contracts/installningar.json (inställningens rad), tests/test_contracts.py (status och kontrollsumma), sites-admin/v3/index.html (ombyggd, bara kontraktet), docs/zeus/overlamning/claude-c7-20261129.md, docs/zeus/RESERVATIONER.json (egna rader)",
+      "klart": "Steg 1: migration i drift och ett skuggprov på facitpunkterna genom Växeln. Hela C7: projektledaren beställer en byggorder för Elpriskollen utan handpåläggning (steg 2, egen migration). Fristående GODKÄNN på exakt head, grön CI, Tobias drift-ja med sha256.",
+      "beroenden": [
+        "claude-c3-leveranskvitto-376-20261129"
+      ],
+      "kraver_tobias": "Ja: merge (supabase/migrations står på C-listan) och drift-ja med sha256",
+      "lage": "Lokalt committad, inte pushad. Bygger på 376 (PR #1167) genom en merge av claude/leveranskvitto-376. Inte i drift.",
+      "gren": "claude/projektledare-377",
       "pr": null
     }
   ]
