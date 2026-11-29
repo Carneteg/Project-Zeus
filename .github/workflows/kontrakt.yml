@@ -127,6 +127,7 @@ jobs:
           node sites-admin/test-v3-projektsidor.cjs
           node sites-admin/test-v3-company-map.cjs
           node sites-admin/test-v3-ide-oppna-lank.cjs
+          node sites-admin/test-v3-funktion-bestall.cjs
           node sites-admin/test-v3-omradesflikar-m1.cjs
           node sites-admin/test-mandat-research.cjs
           node sites-admin/test-leveranssteg.cjs
