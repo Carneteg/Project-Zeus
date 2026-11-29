@@ -8,6 +8,9 @@ när de bara reserverades frivilligt i #143. Den här modulen prövar filen; tes
     python3 scripts/reservationer.py           # skriver ut nästa lediga migrationsnummer
     python3 scripts/reservationer.py --prova   # prövar filen mot supabase/migrations/, utfall 0 eller 1
 
+Raderna finns i två källor: huvudfilen (befintliga rader) och docs/zeus/reservationer/, en fil per ny rad
+(uppdrag/<id>.json, migrationer/<nummer>.json). ladda() och reservationer_i_rev() ger den sammanslagna vyn.
+
 Allt utom git-läsningen är rena funktioner, så att testerna kan pröva dem med syntetiska data.
 Bara standardbiblioteket.
 """
@@ -67,9 +70,141 @@ UPPDRAGSPARTER = ("cursor", "kimi")
 BOTPREFIX = "zeus-drift-godkand/"
 RELFIL = "docs/zeus/RESERVATIONER.json"
 
+# En rad per fil (Tobias 2026-11-29: "ja, bygg delningen av RESERVATIONER.json"). Varje PR lade till en rad sist i
+# huvudfilens listor, så varje merge gav konflikt i alla öppna PR:er och CI-kedjan kördes om. Nya rader skrivs nu
+# som egen fil: reservationer/uppdrag/<id>.json och reservationer/migrationer/<nummer>.json, med radobjektet som
+# innehåll. Befintliga rader står kvar i huvudfilen. ladda() ger den sammanslagna vyn, som alla prov arbetar på.
+KATALOG = FIL.parent / "reservationer"
+RELKATALOG = "docs/zeus/reservationer"
+# Lista i huvudfilen -> underkatalog och nyckeln som filnamnet är.
+KALLOR = {"uppdrag": "id", "migrationer": "nummer"}
+# Tillåtna filnamn i katalogen: samma mönster som RADFIL i scripts/kodhandelser.py, så att ingen läsare tyst hoppar
+# över en fil som provet godtar (inga mellanslag, inga å/ä/ö).
+RADFILNAMN = re.compile(r"^[A-Za-z0-9._-]{1,200}\.json$")
 
-def ladda(sokvag: Path = FIL) -> dict:
-    return json.loads(sokvag.read_text(encoding="utf-8"))
+
+def _radnyckel(lista: str, rad) -> str | None:
+    """Filnamnet (utan .json) som raden ska ha, eller None när nyckeln saknas eller har fel typ."""
+    if not isinstance(rad, dict):
+        return None
+    v = rad.get(KALLOR[lista])
+    if lista == "migrationer":
+        return str(v) if isinstance(v, int) and not isinstance(v, bool) else None
+    return v if isinstance(v, str) and v else None
+
+
+def _las_radfiler(filer) -> tuple[dict, list[str]]:
+    """Radfilerna som {lista: [(filnamn, rad)]} och felen. filer: [(relativ sökväg under katalogen, text)]; text är
+    None när filen inte gick att läsa. Filnamnet ska vara exakt radens id respektive nummer."""
+    rader: dict[str, list] = {k: [] for k in KALLOR}
+    fel = []
+    for rel, text in sorted(filer):
+        delar = rel.split("/")
+        if len(delar) != 2 or delar[0] not in KALLOR or not delar[1].endswith(".json"):
+            fel.append(f"{RELKATALOG}/{rel}: bara uppdrag/<id>.json och migrationer/<nummer>.json hör hemma här")
+            continue
+        lista, namn = delar[0], delar[1][:-len(".json")]
+        if not RADFILNAMN.match(delar[1]):
+            fel.append(f"{RELKATALOG}/{rel}: filnamnet får bara ha A–Z, a–z, 0–9, punkt, understreck och bindestreck"
+                       f" ({RADFILNAMN.pattern})")
+            continue
+        try:
+            rad = json.loads(text) if text is not None else None
+        except ValueError:
+            rad = None
+        if not isinstance(rad, dict):
+            fel.append(f"{RELKATALOG}/{rel}: filen är inte ett JSON-objekt")
+            continue
+        nyckel = _radnyckel(lista, rad)
+        if nyckel != namn:
+            fel.append(f"{RELKATALOG}/{rel}: filnamnet ska vara radens {KALLOR[lista]} ({nyckel!r}.json)")
+        rader[lista].append((namn, rad))
+    return rader, fel
+
+
+def sla_ihop(huvud, radfiler: dict) -> tuple[dict, list[str]]:
+    """Huvudfilen plus katalogens rader: (sammanslagen vy, fel). Huvudfilens rader kommer först i sin ordning,
+    därefter katalogens (migrationer i nummerordning, uppdrag i namnordning). Samma id eller nummer i båda källorna
+    är ett fel; huvudfilen ändras inte."""
+    if not isinstance(huvud, dict):
+        return huvud, []
+    data = dict(huvud)
+    fel = []
+    for lista, nyckel in KALLOR.items():
+        egna = radfiler.get(lista) or []
+        if not egna:
+            continue
+        bas = data.get(lista)
+        if not isinstance(bas, list):
+            fel.append(f"{lista} i huvudfilen är inte en lista; katalogens rader slås inte ihop")
+            continue
+        i_huvudfilen = {_radnyckel(lista, r) for r in bas} - {None}
+        if lista == "migrationer":
+            egna = sorted(egna, key=lambda x: (int(x[0]) if x[0].isdigit() else 0, x[0]))
+        for namn, rad in egna:
+            k = _radnyckel(lista, rad)
+            if k is not None and k in i_huvudfilen:
+                fel.append(f"{lista}: {nyckel} {k} finns både i {RELFIL} och i {RELKATALOG}/{lista}/{namn}.json")
+        data[lista] = list(bas) + [rad for _, rad in egna]
+    return data, fel
+
+
+def _filer_i_katalog(katalog: Path) -> tuple[list[tuple[str, str | None]], list[str]]:
+    """(filer, fel) i katalogen på disk. En symbolisk länk, till en fil eller en katalog, följs aldrig och är ett
+    källfel: git lagrar den som en länk (mode 120000), så innehållet i arbetskopian är inte det som checkas in."""
+    if katalog.is_symlink():
+        return [], [f"{RELKATALOG}: katalogen är en symbolisk länk; radfilerna ska ligga i repot som vanliga filer"]
+    if not katalog.is_dir():
+        return [], []
+    ut, fel = [], []
+    for mapp, kataloger, filer in os.walk(katalog, followlinks=False):
+        for namn in sorted(kataloger + filer):
+            p = Path(mapp) / namn
+            rel = p.relative_to(katalog).as_posix()
+            if p.is_symlink():
+                fel.append(f"{RELKATALOG}/{rel}: en symbolisk länk är ingen radfil; skriv raden som en vanlig fil")
+            elif namn in filer:
+                try:
+                    text = p.read_text(encoding="utf-8")
+                except (OSError, ValueError):
+                    text = None
+                ut.append((rel, text))
+    return sorted(ut), sorted(fel)
+
+
+def ladda_med_fel(sokvag: Path = FIL, katalog: Path | None = None) -> tuple[dict, list[str]]:
+    """(sammanslagen vy, källfel): huvudfilen plus en fil per rad i katalogen (standard: reservationer/ bredvid
+    huvudfilen). Källfelen är symboliska länkar, ogiltiga filnamn, filnamn som inte är radens id/nummer, filer som
+    inte är JSON-objekt, okända filer och samma id eller nummer i båda källorna."""
+    huvud = json.loads(sokvag.read_text(encoding="utf-8"))
+    filer, lankfel = _filer_i_katalog(sokvag.parent / "reservationer" if katalog is None else katalog)
+    rader, fel = _las_radfiler(filer)
+    data, fel2 = sla_ihop(huvud, rader)
+    return data, lankfel + fel + fel2
+
+
+def ladda(sokvag: Path = FIL, katalog: Path | None = None) -> dict:
+    """Den sammanslagna vyn (huvudfil + katalog). Källfelen ger ladda_med_fel och --prova."""
+    return ladda_med_fel(sokvag, katalog)[0]
+
+
+def nya_rader_i_huvudfilen(fore, efter) -> list[str]:
+    """Varningar (inte fel) för rader som PR:en lägger till i huvudfilens listor i stället för som egen fil. fore och
+    efter är huvudfilen ensam (inte den sammanslagna vyn), i basen respektive PR:en. Öppna PR:er från tiden före
+    delningen ska inte fällas, så det här är bara en utskrift."""
+    if not isinstance(efter, dict):
+        return []
+    ut = []
+    for lista, nyckel in KALLOR.items():
+        fore_lista = fore.get(lista) if isinstance(fore, dict) else None
+        fore_n = {_radnyckel(lista, r) for r in fore_lista} if isinstance(fore_lista, list) else set()
+        efter_lista = efter.get(lista)
+        for rad in efter_lista if isinstance(efter_lista, list) else []:
+            k = _radnyckel(lista, rad)
+            if k is not None and k not in fore_n:
+                ut.append(f"VARNING: {lista} {nyckel} {k} läggs till i {RELFIL}; nya rader skrivs som egen fil,"
+                          f" {RELKATALOG}/{lista}/{k}.json, så att PR:er inte krockar i huvudfilen")
+    return ut
 
 
 def migrationsnummer(filnamn: str) -> int | None:
@@ -410,9 +545,51 @@ def tillagda_migrationer(rot: Path = REPO, rev: str = "HEAD^1..HEAD") -> list[in
     return None if a is None else a["A"]
 
 
-def reservationer_i_rev(rot: Path = REPO, rev: str = "HEAD^1") -> tuple[bool, dict | None]:
-    """(gick_att_lasa, filen) i en revision. (True, None) bara när revisionen finns och inte har filen (första gången
-    filen införs). Ett git-fel eller en fil som inte är giltig JSON ger (False, None)."""
+def _radfiler_i_rev(rot: Path, rev: str) -> list[tuple[str, str | None]] | None:
+    """Katalogens filer i en revision som [(relativ sökväg, text)], eller None vid git-fel. ls-tree listar dem och
+    ett enda cat-file --batch läser alla, så antalet git-anrop beror inte på antalet rader. Bara vanliga filer (mode
+    100644/100755) läses: en symbolisk länk (120000) och en undermodul (commit) är inga rader i basen och hoppas
+    över, så att en bas som redan har en sådan inte låser PR-provet; på grenen fäller --prova dem."""
+    lista = _git(rot, "ls-tree", "-r", "-z", "--full-tree", rev, "--", RELKATALOG + "/")
+    if lista is None or lista.returncode != 0:
+        return None
+    poster = []
+    for post in lista.stdout.decode("utf-8", "surrogateescape").split("\0"):
+        if not post:
+            continue
+        meta, _, sokvag = post.partition("\t")
+        delar = meta.split()
+        if (len(delar) == 3 and delar[0] in ("100644", "100755") and delar[1] == "blob"
+                and sokvag.startswith(RELKATALOG + "/")):
+            poster.append((sokvag[len(RELKATALOG) + 1:], delar[2]))
+    if not poster:
+        return []
+    try:
+        ut = subprocess.run(["git", "-C", str(rot), "cat-file", "--batch"], capture_output=True, timeout=60,
+                            input="".join(sha + "\n" for _, sha in poster).encode())
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if ut.returncode != 0:
+        return None
+    data, pos, filer = ut.stdout, 0, []
+    for rel, _ in poster:
+        slut = data.find(b"\n", pos)
+        if slut < 0:
+            return None
+        huvud = data[pos:slut].split()
+        if len(huvud) != 3 or huvud[1] != b"blob":
+            return None
+        storlek = int(huvud[2])
+        innehall = data[slut + 1:slut + 1 + storlek]
+        pos = slut + 1 + storlek + 1
+        try:
+            filer.append((rel, innehall.decode("utf-8")))
+        except UnicodeDecodeError:
+            filer.append((rel, None))
+    return filer
+
+
+def _huvudfil_i_rev(rot: Path, rev: str) -> tuple[bool, dict | None]:
     finns = _git(rot, "rev-parse", "--verify", "-q", rev + "^{commit}")
     if finns is None or finns.returncode != 0:
         return False, None
@@ -428,6 +605,22 @@ def reservationer_i_rev(rot: Path = REPO, rev: str = "HEAD^1") -> tuple[bool, di
         return True, json.loads(ut.stdout.decode("utf-8"))
     except ValueError:
         return False, None
+
+
+def reservationer_i_rev(rot: Path = REPO, rev: str = "HEAD^1") -> tuple[bool, dict | None]:
+    """(gick_att_lasa, sammanslagen vy) i en revision: huvudfilen plus katalogens radfiler, så att en borttagen
+    radfil räknas som en borttagen rad. (True, None) bara när revisionen finns och inte har huvudfilen (första gången
+    filen införs). Ett git-fel eller en huvudfil som inte är giltig JSON ger (False, None). En radfil i basen som
+    inte är en rad (inte ett JSON-objekt, ogiltigt namn, länk, undermodul) är ingen rad i basens vy: den låser inte
+    PR-provet, och en PR som tar bort den blir grön. Sådana källfel fälls av --prova på grenen som inför dem."""
+    last, huvud = _huvudfil_i_rev(rot, rev)
+    if not last or huvud is None:
+        return last, None
+    filer = _radfiler_i_rev(rot, rev)
+    if filer is None:
+        return False, None
+    rader, _ = _las_radfiler(filer)
+    return True, sla_ihop(huvud, rader)[0]
 
 
 def extern_orsak(ci: bool, miljo) -> str | None:
@@ -470,9 +663,24 @@ def pr_prov(rot: Path, data: dict, gren: str, ci: bool, miljo=None) -> tuple[lis
                     " PR:ens migrationer och rader mot reservationsfilen"], None
         return [], orsak + "; PR-provet hoppas över utanför CI"
     extern = extern_orsak(ci, os.environ if miljo is None else miljo)
+    for varning in varningar_i_pr(rot):
+        print(varning)
     return (fel_i_pr(data, gren, andringar, fore, extern)
             + fel_i_andrade_rader(fore, data, gren, extern)
             + fel_i_uppdragspart(data, gren, extern)), None
+
+
+def varningar_i_pr(rot: Path, rev: str = "HEAD^1") -> list[str]:
+    """Nya rader i huvudfilen (basen rev mot arbetskopian i rot), som varningar. Går något inte att läsa, eller
+    saknar basen huvudfilen: inga."""
+    last, fore = _huvudfil_i_rev(rot, rev)
+    if not last or fore is None:
+        return []
+    try:
+        efter = json.loads((rot / RELFIL).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return nya_rader_i_huvudfilen(fore, efter)
 
 
 def fel_i_uppdragspart(data: dict, gren: str, extern: str | None = None) -> list[str]:
@@ -584,16 +792,17 @@ def fel_i_omraden(data: dict) -> list[str]:
 # --- Nästa nummer ---------------------------------------------------------------------------------------------
 
 def nasta_nummer(data: dict, pa_disk) -> int:
-    """Nästa lediga nummer: högre än varje reservation (även strukna, ett nummer används aldrig igen) och varje fil."""
+    """Nästa lediga nummer: högre än varje reservation (även strukna, ett nummer används aldrig igen) och varje fil.
+    data är den sammanslagna vyn, så katalogens migrationsrader räknas."""
     tagna = [r["nummer"] for r in data.get("migrationer", []) if isinstance(r, dict) and isinstance(r.get("nummer"), int)]
     return max([FORSTA - 1, *tagna, *pa_disk]) + 1
 
 
 def main(argv: list[str]) -> int:
-    data = ladda()
+    data, kallfel = ladda_med_fel()
     disk = nummer_pa_disk()
     if "--prova" in argv:
-        fel = fel_i_form(data)
+        fel = kallfel + fel_i_form(data)
         if not fel:
             fel = fel_mot_filer(data, disk) + fel_i_filnamn(migrationsfiler_pa_disk()) + fel_i_omraden(data)
         for f in fel:

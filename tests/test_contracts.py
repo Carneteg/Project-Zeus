@@ -266,7 +266,7 @@ CHECKSUMS = {
     "rpc/zeus_modell_budget_satt.args.schema.json": "d3a8c08c4664d0478bd9e942e36b62cab618d10fd385f5e5b3403e325943fe71",
     "rpc/zeus_modell_budget_satt.response.schema.json": "9192c093c7eb1e4bb82e174c8b813bd7d265406d584b63faf0e8ded006774285",
     "views/zeus_modell_budget_status.row.schema.json": "0679c3141a2203a8c7613eb6b2494db54545d88c12796beca9b8a881d27ff5ad",
-    "sites-access.json": "4fd9272dff865c3c6f153c7f532bac22afcc3302597300ab684780d5b6847a82",
+    "sites-access.json": "f0e4851a513b30c8f5d837b62fd64f9b5b2aa7dd38a6a31df5ce229747530059",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
     "storage/zeus-projektfiler.json": "df3802be5792fe94066be8d6c6620912bed29bf483df65a9503be02fd0bd8140",
     "zeus-dialog/error.schema.json": "3f47102ec9b9c0444b8367e36939d8feed891ce46ca327bb546629b55beef2c2",

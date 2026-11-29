@@ -20,7 +20,8 @@
 // PROJEKTIMPORT_FALT (namn, repo och skyddade sökvägar) bäddas in: sidan är en statisk fil som kan hämtas före
 // inloggningen, så inget annat om projektens innehåll följer med (baslinje, mandat, läs-först). Zeus skriver baslinjen ur repot.
 //
-// @reservationer() bäddar in Roadmap-flikens uppdragsrader ur docs/zeus/RESERVATIONER.json. Den
+// @reservationer() bäddar in Roadmap-flikens uppdragsrader ur docs/zeus/RESERVATIONER.json och
+// docs/zeus/reservationer/uppdrag/*.json (en fil per ny rad). Den
 // incheckade sidan får ALDRIG den datan (K8, Tobias 2026-11-29): raden blev 105 829 tecken (108 006 byte) på en enda
 // rad, och eftersom varje part som tar ett uppdrag skriver i reservationsfilen krockade varannan PR
 // två gånger i stället för en – en gång i källan, som går att lösa, och en gång i den genererade sidan,
@@ -31,7 +32,7 @@
 //
 // v3 delar kod med den nuvarande sidan utan kopior: raden // @shared("js/00-start.js")
 // i v3/src/js ersätts med filen ur src/js, så klient, nycklar och scheman finns på ett ställe.
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -79,6 +80,34 @@ export function sharedJs(rel) {
 // Roadmap-fliken (Tobias 2026-11-24): bara uppdragets synliga fält, ingen hemlighet.
 // Texten ska inte bära strängar ur Mingle/Aurefold-importfilerna (test-v3-projektimport.cjs).
 const RESERVATIONER_FIL = join(DIR, "..", "docs", "zeus", "RESERVATIONER.json");
+// Nya uppdragsrader ligger som en fil per rad (docs/zeus/reservationer/uppdrag/<id>.json, Tobias 2026-11-29),
+// så att PR:er inte krockar sist i huvudfilen. Samma sammanslagning som ladda() i scripts/reservationer.py:
+// huvudfilens rader först, sedan katalogens i namnordning. Proven där fäller filnamn som inte är radens id.
+const RESERVATIONER_RADER = join(DIR, "..", "docs", "zeus", "reservationer", "uppdrag");
+function uppdragsraderna(fil) {
+  const rader = Array.isArray(fil?.uppdrag) ? [...fil.uppdrag] : [];
+  let namn = [];
+  try {
+    namn = readdirSync(RESERVATIONER_RADER).filter((f) => f.endsWith(".json")).sort();
+  } catch { /* katalogen saknas (isolerad körning eller före första radfilen) */ }
+  // En trasig radfil stoppar deploybygget med filens namn i stället för att raden tyst saknas. Bara
+  // --reservationer läser katalogen, så --check är fortfarande oberoende av radfilerna.
+  for (const f of namn) {
+    const sokvag = join(RESERVATIONER_RADER, f);
+    if (lstatSync(sokvag).isSymbolicLink()) throw new Error(`radfilen docs/zeus/reservationer/uppdrag/${f} är en symbolisk länk`);
+    let rad;
+    try {
+      rad = JSON.parse(read(sokvag));
+    } catch (e) {
+      throw new Error(`radfilen docs/zeus/reservationer/uppdrag/${f} är inte giltig JSON: ${e.message}`);
+    }
+    if (!rad || typeof rad !== "object" || Array.isArray(rad)) {
+      throw new Error(`radfilen docs/zeus/reservationer/uppdrag/${f} är inte ett JSON-objekt`);
+    }
+    rader.push(rad);
+  }
+  return rader;
+}
 const RESERVATIONER_FALT = ["id", "vad", "byggare", "lage", "pr", "gren", "kedjesteg", "granskare", "reserv"];
 function reservationerForbjudna() {
   const undantag = new Set(["README.md", "docs/"]);
@@ -124,13 +153,11 @@ function scrubReservationerText(v, forb) {
 export function reservationerPublic() {
   const fil = JSON.parse(read(RESERVATIONER_FIL));
   const forb = reservationerForbjudna();
-  const uppdrag = Array.isArray(fil.uppdrag)
-    ? fil.uppdrag.map((u) =>
-        Object.fromEntries(
-          RESERVATIONER_FALT.filter((k) => Object.hasOwn(u, k)).map((k) => [k, scrubReservationerText(u[k], forb)]),
-        ),
-      )
-    : [];
+  const uppdrag = uppdragsraderna(fil).map((u) =>
+    Object.fromEntries(
+      RESERVATIONER_FALT.filter((k) => Object.hasOwn(u, k)).map((k) => [k, scrubReservationerText(u[k], forb)]),
+    ),
+  );
   return JSON.stringify({ uppdrag }).replace(/</g, "\\u003c");
 }
 

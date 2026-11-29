@@ -211,7 +211,8 @@
     "zeus_kodhandelse_dygn",
     "zeus_byggplaner",
     "zeus_pagar_nu",
-    "zeus_sjalvstandighet_dygn"
+    "zeus_sjalvstandighet_dygn",
+    "zeus_projekt_leveranskvitton"
   ],
   "forbidden": [
     "zeus_secrets",

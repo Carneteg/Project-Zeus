@@ -1,0 +1,8 @@
+{
+  "nummer": 378,
+  "agare": "claude",
+  "gren": "claude/qa-roll-378",
+  "pr": null,
+  "syfte": "QA-rollen (BYGGPLAN C13): uppdragstypen qa i agent_tasks (föds completed av zeus_qa_bedom, hämtas aldrig), QA:s enda rad ('qa', 'bedom_leverans') i 377:s zeus_rollmandat (377:s spärr: ingen roll mer än projektledaren, utvecklaren avgör aldrig en leverans), QA:s bedömning av leveranskvittot 376 med utfallet i roll-loggen 375 (zeus_rollhandelse_skriv), triggern på zeus_projekt_leveranskvitton och zeus_qa_prova för service_role. Ersätter ingen funktion; ändrar bara agent_tasks_projekt_typ_check. Kräver 375, 376 och 377 i drift och Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, scripts/isolerat_prov.py.",
+  "status": "reserverad"
+}

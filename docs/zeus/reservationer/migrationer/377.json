@@ -1,0 +1,8 @@
+{
+  "nummer": 377,
+  "agare": "claude",
+  "gren": "claude/projektledare-377",
+  "pr": null,
+  "syfte": "Projektledaren i skuggläge (BYGGPLAN C7, steg 1): uppdragstypen [PROJEKTLEDARE <projekt>] i den befintliga kön genom Växeln, tabellen zeus_projektledare_beslut med uppföljningstid och mandatkontrollens utfall, den slutna åtgärdslistan zeus_projektledare_atgarder med projektmandat, och rollernas gemensamma mandat zeus_rollmandat (roll, handling) med zeus_rollmandat_tillater och spärren (projektledarens elva rader; 378 lägger QA:s), så att kontrollen kräver både rollmandat och projektmandat (modellen föreslår, kontrollen godkänner), taket projektledare.kr_per_dygn 25 kr per projekt och dygn på driftbudgeten. Inget verkställs (lage skugga, verkstalld false). Ersätter ingen funktion. Kräver 055, 073, 334 och 376 i drift och Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json och tests/db/selftest.sh.",
+  "status": "reserverad"
+}
