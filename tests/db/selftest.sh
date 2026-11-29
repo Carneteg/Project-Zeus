@@ -370,7 +370,6 @@ m365=""
 m366=""
 m367=""
 m373=""
-m374=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -515,7 +514,6 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # zeus_modellanslutning_kandidat, som 365:s prov kräver i 273:s form; den prövas sist, på en egen driftlik bas i driftens
   # ordning (tests/db/granskarprov_373.sh).
   if [ "$(basename "$f")" = "373_granskarprov.sql" ]; then m373="$f"; continue; fi
-  if [ "$(basename "$f")" = "374_mandat_utan_delat_repo.sql" ]; then m374="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -580,14 +578,15 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
 done
 if [ -n "$uppskjutna" ]; then echo "migrationen som ska köras efter saknas:$uppskjutna" >&2; exit 1; fi
 
-# 374 ändrar historiska självtest, bland annat källan som 275:s återinstallationsprov jämför.
-# Prova därför installation och återställning i en egen transaktion på kedjans bas utan 364.
-if [ -n "$m374" ]; then
-  $Q -d "$DB" -c 'begin' -f "$m374" -c "do \$prov\$ begin
+# Prova återställning och återinstallation utan att ta bort 374 från basen
+# som används av de historiska självtesterna och de parallella proven.
+m374="$REPO/supabase/migrations/374_mandat_utan_delat_repo.sql"
+if [ -f "$m374" ]; then
+  $Q -d "$DB" -c 'begin' -f "$REPO/supabase/rollback/374_mandat_utan_delat_repo.sql" -f "$m374" -c "do \$prov\$ begin
     if (select count(*) = 4 and bool_and(ok is true) from public.zeus_selftest_mandat_utan_delat_repo_374()) is not true
     then raise exception '374: självtestet gav inte 4/4'; end if;
-  end \$prov\$" -f "$REPO/supabase/rollback/374_mandat_utan_delat_repo.sql" -c 'rollback'
-  echo '374: installation, självtest 4/4 och återställning OK'
+  end \$prov\$" -c 'rollback'
+  echo '374: återställning, återinstallation och självtest 4/4 OK'
 fi
 
 # 268: driftens tak är 5000 (ägarbeslut); replayen av 255 lämnar 10000 i testdatabasen,
