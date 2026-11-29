@@ -46,6 +46,19 @@ ID=$$
 m=$(monster "$BASE")
 [ "$m" = 1111111111 ] || fel "självtestet i kedjan är $m"
 echo "377 ok: självtestet 10/10 i kedjan"
+# 1b: självtestet står kvar 10/10 när en annan roll har en rad (som QA:s i 378), i en transaktion som rullas tillbaka.
+m=$($Q -At -d "$BASE" <<'SQL' | tail -1
+begin;
+select set_config('zeus.rollmandat_fn', '1', true);
+insert into zeus_rollmandat (roll, handling) select 'qa', 'bedom_leverans'
+ where not exists (select 1 from zeus_rollmandat where roll = 'qa' and handling = 'bedom_leverans');
+select set_config('zeus.rollmandat_fn', '', true);
+select string_agg(case when ok then '1' else '0' end, '' order by n) from (select ok, row_number() over () n from zeus_selftest_projektledare_377()) x;
+rollback;
+SQL
+)
+[ "$m" = 1111111111 ] || fel "självtestet med QA:s rad i zeus_rollmandat är $m"
+echo "377 ok: självtestet 10/10 också med en rad för en annan roll (qa, bedom_leverans)"
 
 # 2
 kopia "$BASE" "${BASE}_pl377d_$ID"
@@ -96,6 +109,9 @@ echo "377 ok: alla $np facitpunkter godtas som skuggprov utan dolda fält i mål
 EFTER="$TMP/efter.sql"; avtryck "$BASE" "$EFTER"
 kopia "$BASE" "${BASE}_pl377a_$ID"
 A="${BASE}_pl377a_$ID"
+# Står en senare roll (378:s QA) i zeus_rollmandat i kedjan tas de raderna bort i kopian först: 377:s återställning
+# stoppar annars, med rätta, tills den senare migrationen är återställd.
+$Q -d "$A" -c "begin; select set_config('zeus.rollmandat_fn', '1', true); delete from zeus_rollmandat where roll <> 'projektledare'; commit;" >/dev/null
 mig "$A" "$A377" || { cat "$TMP/mig.err" >&2; fel "återställningen föll"; }
 avtryck "$A" "$TMP/ater1.sql"
 if [ -n "$FORE" ]; then

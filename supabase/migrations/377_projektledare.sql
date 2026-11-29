@@ -610,13 +610,15 @@ begin
       fel[2] := 'åtgärdslistan är ' || (select string_agg(a.atgard || ':' || a.mandat, ',' order by a.atgard)
                                         from zeus_projektledare_atgarder a);
     end if;
-    if (select string_agg(m.roll || ':' || m.handling, ',' order by m.handling) from zeus_rollmandat m)
+    if (select string_agg(m.roll || ':' || m.handling, ',' order by m.handling) from zeus_rollmandat m
+         where m.roll = 'projektledare')
        is distinct from 'projektledare:aterstall,projektledare:avvakta,projektledare:bedom_leverans,'
                         'projektledare:bestall_byggorder,projektledare:fraga_agaren,projektledare:kalla_in_specialist,'
                         'projektledare:lagg_om_byggorder,projektledare:lagg_om_plan,projektledare:publicera,'
                         'projektledare:stang_inaktuell_pr,projektledare:starta_om_korning' then
-      fel[2] := coalesce(fel[2] || '; ', '') || 'rollmandatet är '
-                || (select string_agg(m.roll || ':' || m.handling, ',' order by m.handling) from zeus_rollmandat m);
+      fel[2] := coalesce(fel[2] || '; ', '') || 'projektledarens rollmandat är '
+                || (select string_agg(m.roll || ':' || m.handling, ',' order by m.handling) from zeus_rollmandat m
+                     where m.roll = 'projektledare');
     end if;
   exception when others then fel[2] := coalesce(fel[2], sqlerrm);
   end;
@@ -1005,8 +1007,12 @@ begin
             truncate zeus_rollmandat;
           elsif j = 6 then
             perform set_config('zeus.rollmandat_fn', '1', true);
-            insert into zeus_rollmandat (roll, handling) values ('qa', 'bedom_leverans');
-            delete from zeus_rollmandat where roll = 'projektledare' and handling = 'bedom_leverans';
+            -- En annan roll med samma handling som projektledaren (ekonomi har ingen rad i 377 eller 378; finns den
+            -- redan läggs den inte igen), sedan försöker projektledaren förlora handlingen.
+            if not exists (select 1 from zeus_rollmandat where roll = 'ekonomi' and handling = 'aterstall') then
+              insert into zeus_rollmandat (roll, handling) values ('ekonomi', 'aterstall');
+            end if;
+            delete from zeus_rollmandat where roll = 'projektledare' and handling = 'aterstall';
           else
             delete from zeus_rollmandat where roll = 'projektledare' and handling = 'avvakta';
           end if;
@@ -1017,7 +1023,7 @@ begin
                                      when 3 then 'zeus_spärr: utvecklaren avgör aldrig en leverans%'
                                      when 4 then 'zeus_spärr: en rad i rollernas mandat ändras inte%'
                                      when 5 then 'zeus_spärr: rollernas mandat töms aldrig%'
-                                     when 6 then 'zeus_spärr: projektledaren behåller bedom_leverans så länge en annan roll har det%'
+                                     when 6 then 'zeus_spärr: projektledaren behåller aterstall så länge en annan roll har det%'
                                      else 'zeus_spärr: rollernas mandat ändras bara av en migration%' end;
           if sqlerrm not like v then
             fel[10] := coalesce(fel[10] || '; ', '') || 'fall ' || j || ': ' || sqlerrm;
@@ -1100,7 +1106,7 @@ begin
       ('public.zeus_projektledare_vack(uuid,text,jsonb)', '8f0bc0b5a41bc9415b39889b1c76e01d', '{postgres=X/postgres,service_role=X/postgres}', true),
       ('public.zeus_projektledare_kontroll(uuid,jsonb,timestamptz)', '6f776002594708337ac52d7d7d1dcba8', '{postgres=X/postgres}', true),
       ('public.zeus_projektledare_ur_uppdrag()', '62ed8a55fa8e9a076ee0a3ea8244ad1c', '{postgres=X/postgres}', true),
-      ('public.zeus_selftest_projektledare_377()', '4746d04c889fe0b2a9a45186e031fb45', '{postgres=X/postgres}', true)) x(fn, efter, acl, secdef) loop
+      ('public.zeus_selftest_projektledare_377()', '05e877a8948968ca19de905b03898148', '{postgres=X/postgres}', true)) x(fn, efter, acl, secdef) loop
     if not exists (select 1 from pg_proc p where p.oid = to_regprocedure(r.fn)
                      and md5(pg_get_functiondef(p.oid)) = r.efter and p.prosecdef = r.secdef
                      and pg_get_userbyid(p.proowner) = 'postgres' and p.proacl::text = r.acl
@@ -1110,7 +1116,7 @@ begin
     end if;
   end loop;
   if (select count(*) from zeus_projektledare_atgarder) <> 10
-     or (select string_agg(roll || ':' || handling, ',' order by handling) from zeus_rollmandat)
+     or (select string_agg(roll || ':' || handling, ',' order by handling) from zeus_rollmandat where roll = 'projektledare')
         is distinct from (select string_agg('projektledare:' || h, ',' order by h)
                             from (select atgard h from zeus_projektledare_atgarder union all select 'bedom_leverans') x)
      or not exists (select 1 from zeus_installningar where nyckel = 'projektledare.kr_per_dygn' and standard = '25'::jsonb
