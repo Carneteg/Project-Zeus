@@ -172,13 +172,33 @@ class Multiparten(unittest.TestCase):
         self.assertEqual(len(delar), 2)
 
     def test_filename_stjarna_lases_som_i_cli(self):
-        # Granskarens nya fynd 5: CLI läser filename* före filename (download.ts:470).
-        kropp = (b"--g\r\nContent-Disposition: form-data; name=\"file\"; "
-                 b"filename=\"fallback.ts\"; filename*=UTF-8''k%C3%A4lla%2Fa.ts\r\n\r\nx\r\n"
-                 b'--g--\r\n')
+        # Granskarens fynd 5 och 3: filename* före filename, men ett trasigt filename* ska
+        # falla tillbaka på filename i stället för att ge ett påhittat namn.
+        fall = (
+            (b'filename="fallback.ts"; filename*=UTF-8\'\'k%C3%A4lla%2Fa.ts', 'källa/a.ts'),
+            (b'filename="bra.ts"; filename*=UTF-8', 'bra.ts'),
+            (b'filename="bra.ts"; filename*=kaka-7\'\'a.ts', 'bra.ts'),
+            (b'filename="bra.ts"; FILENAME*=UTF-8\'\'stjarna.ts', 'stjarna.ts'),
+            (b'filename="bra.ts"; filename*=UTF-8\'\'', 'bra.ts'),
+            (b'FileName="versal.ts"', 'versal.ts'),
+        )
+        for disposition, vantat in fall:
+            with self.subTest(disposition=disposition):
+                kropp = (b'--g\r\nContent-Disposition: form-data; name="file"; '
+                         + disposition + b'\r\n\r\nx\r\n--g--\r\n')
+                self.assertEqual(
+                    V.dela_multipart({'Content-Type': 'multipart/form-data; boundary=g'},
+                                     kropp), [(vantat, b'x')])
+
+    def test_filename_i_annan_rubrik_plockas_inte_upp(self):
+        # Granskarens fynd 3: sökningen ska bara gälla Content-Disposition-raden.
+        kropp = (b'--g\r\nX-Annat: filename*=UTF-8\'\'fel.ts\r\n'
+                 b'Content-Disposition: form-data; name="metadata"\r\n\r\n{}\r\n'
+                 b'--g\r\nContent-Disposition: form-data; name="file"; filename="a.ts"'
+                 b'\r\n\r\nx\r\n--g--\r\n')
         self.assertEqual(
             V.dela_multipart({'Content-Type': 'multipart/form-data; boundary=g'}, kropp),
-            [('källa/a.ts', b'x')])
+            [('a.ts', b'x')])
 
     def test_tva_delar_med_samma_sokvag_stoppar(self):
         # Granskarens nya fynd 7: de får inte skriva över varandra tyst.
@@ -337,6 +357,19 @@ class Publiceringen(unittest.TestCase):
         with self.assertRaisesRegex(V.Stopp, 'filen skiljer sig i drift'):
             self.kor(send)
 
+    def test_svag_jamforelse_ar_inte_byte_for_byte(self):
+        # Granskarens fynd 4: booleanen fick inte läsa true när parningen föll tillbaka.
+        filer = {INGANG: 'import "../_shared/index.ts";\n',
+                 'supabase/functions/_shared/index.ts': 'export const a = 1;\n'}
+        send = Avsandare(self.fore, self.efter,
+                         kropp={namn: rad.encode() for namn, rad in filer.items()})
+        kvitto = V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=send, rot=ROT,
+                             las=kalla(filer))
+        self.assertEqual(kvitto['utfall'], 'klart')
+        self.assertFalse(kvitto['kontroller']['avlasning_byte_for_byte'])
+        send = Avsandare(self.fore, self.efter, kropp=self.byte)
+        self.assertTrue(self.kor(send)['kontroller']['avlasning_byte_for_byte'])
+
     def test_kvittot_sager_vilken_jamforelse_som_gjordes(self):
         send = Avsandare(self.fore, self.efter, kropp=self.byte)
         self.assertEqual(self.kor(send)['kontroller']['avlasningen_jamfordes'],
@@ -407,23 +440,89 @@ class Publiceringen(unittest.TestCase):
         self.assertEqual(V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=send, rot=ROT,
                                      las=las)['utfall'], 'klart')
 
-    def test_import_map_i_config_toml_stoppar(self):
-        # Granskarens nya fynd 2.
-        config = ('[functions.drift-lasare]\nverify_jwt = false\n\n'
-                  '[functions.vaxel]\nimport_map = "./karta.json"\n')
+    def test_config_toml_i_alla_giltiga_former_stoppar(self):
+        # Granskarens fynd 2 i båda rundorna: en regex missade fyra giltiga TOML-former som
+        # CLI:s tolk läser. tomllib stänger alla, och entrypoint och static_files också.
+        stoppar = (
+            ('[functions.vaxel]\nimport_map = "./k.json"\n', 'import_map'),
+            ('[functions.vaxel]\n  import_map = "./k.json"\n', 'import_map'),
+            ('[functions."vaxel"]\nimport_map = "./k.json"\n', 'import_map'),
+            ('[ functions.vaxel ]\nimport_map = "./k.json"\n', 'import_map'),
+            ('[functions]\nvaxel = { import_map = "./k.json" }\n', 'import_map'),
+            ('functions.vaxel = { import_map = "./k.json" }\n', 'import_map'),
+            ('[functions.vaxel]\nentrypoint = "./annan.ts"\n', 'entrypoint'),
+            ('[functions.vaxel]\nstatic_files = ["./a.json"]\n', 'static_files'),
+        )
+        for config, nyckel in stoppar:
+            with self.subTest(config=config.replace('\n', ' ')):
+                send = Avsandare(self.fore, self.efter, kropp=self.byte)
+                las = kalla({**self.filer, 'supabase/config.toml': config})
+                with self.assertRaisesRegex(V.Stopp, 'config.toml sätter ' + nyckel):
+                    V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=send, rot=ROT, las=las)
+                self.assertFalse(send.publicerat)
+
+    def test_config_toml_utan_karta_for_funktionen_stoppar_inte(self):
+        slapper = ('[functions.vaxel]\nverify_jwt = false\n',
+                   '[functions.drift-lasare]\nimport_map = "./k.json"\n',
+                   '[functions.vaxel]\n# import_map = "./k.json"\n',
+                   '[functions.vaxel]\nimport_map = ""\n',
+                   '[functions.vaxel.under]\nimport_map = "./k.json"\n')
+        for config in slapper:
+            with self.subTest(config=config.replace('\n', ' ')):
+                send = Avsandare(self.fore, self.efter, kropp=self.byte)
+                las = kalla({**self.filer, 'supabase/config.toml': config})
+                self.assertEqual(V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=send,
+                                             rot=ROT, las=las)['utfall'], 'klart')
+
+    def test_otolkbar_config_toml_stoppar(self):
         send = Avsandare(self.fore, self.efter, kropp=self.byte)
-        las = kalla({**self.filer, 'supabase/config.toml': config})
-        with self.assertRaisesRegex(V.Stopp, 'config.toml sätter import_map'):
+        las = kalla({**self.filer, 'supabase/config.toml': '[functions.vaxel\nx = \n'})
+        with self.assertRaisesRegex(V.Stopp, 'går inte att tolka'):
             V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=send, rot=ROT, las=las)
         self.assertFalse(send.publicerat)
-        # En config.toml utan import_map för funktionen stoppar inget.
-        las = kalla({**self.filer,
-                     'supabase/config.toml': '[functions.vaxel]\nverify_jwt = false\n'})
-        send = Avsandare(self.fore, self.efter, kropp=self.byte)
-        self.assertEqual(V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=send, rot=ROT,
-                                     las=las)['utfall'], 'klart')
-        # Riktiga repots config.toml nämner inte vaxel, så den stoppar inte heller.
-        V.kraver_importkarta(V.las_fran_arbetstrad(ROT), 'vaxel')
+
+    def test_riktiga_repots_config_toml_avvisar_inte_vaxeln(self):
+        las = V.las_fran_arbetstrad(ROT)
+        self.assertIsNotNone(las('supabase/config.toml'), 'config.toml ska finnas i repot')
+        V.kraver_importkarta(las, 'vaxel')
+        # Funktioner som har deno.json ska däremot avvisas, så kontrollen är inte tandlös.
+        for annan in ('drift-lasare', 'pr-granskare'):
+            with self.subTest(funktion=annan):
+                with self.assertRaisesRegex(V.Stopp, 'har en importkarta'):
+                    V.kraver_importkarta(las, annan)
+
+    def test_fel_efter_publiceringen_ger_alltid_kvitto(self):
+        # Granskarens fynd 1 i sista rundan: tre vägar efter en lyckad 201 lämnade driften
+        # ändrad utan kvitto.
+        import tempfile
+        for lage in ('ickejson', 'las_funktion_fel', 'las_tillbaka_fel'):
+            with self.subTest(lage=lage), tempfile.TemporaryDirectory() as katalog:
+                fil = Path(katalog) / 'kvitto.json'
+                send = Avsandare(self.fore, self.efter, kropp=self.byte)
+                riktig = send.__call__
+
+                def avsandare(url, metod, token, data=None, content_type=None,
+                              accept='application/json', _l=lage, _s=send, _r=riktig):
+                    if metod == 'POST':
+                        _s.publicerat = True
+                        if _l == 'ickejson':
+                            return 201, {}, b'inte json'
+                        return 201, {}, json.dumps(_s.efter).encode()
+                    if _s.publicerat and _l == 'las_funktion_fel' and not url.endswith('/body'):
+                        return 503, {}, b''
+                    if _s.publicerat and _l == 'las_tillbaka_fel' and url.endswith('/body'):
+                        return 500, {}, b''
+                    return _r(url, metod, token, data, content_type, accept)
+
+                with self.assertRaises(V.Stopp):
+                    V.publicera('vaxel', 'ref1', 'sbp_hemlig', send=avsandare, rot=ROT,
+                                las=self.las, kvitto=str(fil))
+                self.assertTrue(fil.exists(), 'kvittot ska finnas även här')
+                kvitto = json.loads(fil.read_text(encoding='utf-8'))
+                self.assertEqual(kvitto['utfall'], 'okant')
+                self.assertEqual(kvitto['foregaende']['version'], 38)
+                self.assertEqual(len(kvitto['foregaende']['filer']), 2)
+                self.assertFalse(kvitto['kontroller']['avlasning_byte_for_byte'])
 
     def test_tappat_svar_pa_publiceringen_ger_kvitto_med_okant_utfall(self):
         # Granskarens fynd 7: läget får aldrig vara oskrivet.

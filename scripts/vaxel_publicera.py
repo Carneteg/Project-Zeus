@@ -46,11 +46,12 @@ import json
 import os
 import posixpath
 import re
-import urllib.parse
 import secrets
 import subprocess
 import sys
+import tomllib
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -228,18 +229,24 @@ def delens_namn(huvud):
     sokvag = re.search(rb'(?im)^supabase-path:[ \t]*([^\r\n]+)', huvud)
     if sokvag and sokvag.group(1).strip():
         return sokvag.group(1).strip().decode('utf-8', 'replace')
-    kodad = re.search(rb"filename\*=([^;\r\n]+)", huvud)
+    rad = re.search(rb'(?im)^content-disposition:[ \t]*([^\r\n]*)', huvud)
+    if not rad:
+        return None
+    disposition = rad.group(1)
+    kodad = re.search(rb'(?i)(?:^|;)[ \t]*filename\*[ \t]*=([^;]*)', disposition)
     if kodad:
         varde = kodad.group(1).strip().strip(b'"').decode('utf-8', 'replace')
-        # teckenuppsättning'språk'procentkodad text
+        # teckenuppsättning'språk'procentkodad text. Saknas de två apostroferna är värdet
+        # trasigt, och då faller vi tillbaka på filename i stället för att hitta på ett namn.
         delar = varde.split("'", 2)
-        text = delar[2] if len(delar) == 3 else varde
-        teckenuppsattning = delar[0] or 'utf-8' if len(delar) == 3 else 'utf-8'
-        try:
-            return urllib.parse.unquote(text, encoding=teckenuppsattning, errors='replace')
-        except LookupError:
-            return urllib.parse.unquote(text, errors='replace')
-    vanligt = re.search(rb'filename="([^"]*)"', huvud)
+        # RFC 5987 tillåter bara dessa teckenuppsättningar. En okänd är ett trasigt värde,
+        # och unquote skulle tiga om texten inte råkar innehålla någon procentkodning.
+        if len(delar) == 3 and delar[0].lower() in ('', 'utf-8', 'iso-8859-1'):
+            namn = urllib.parse.unquote(delar[2], encoding=delar[0] or 'utf-8',
+                                        errors='replace')
+            if namn:
+                return namn
+    vanligt = re.search(rb'(?i)(?:^|;)[ \t]*filename[ \t]*=[ \t]*"([^"]*)"', disposition)
     if vanligt and vanligt.group(1).strip():
         return vanligt.group(1).strip().decode('utf-8', 'replace')
     return None
@@ -326,11 +333,23 @@ def kraver_importkarta(las, slug):
     rad = las('supabase/config.toml')
     if rad is None:
         return
-    avsnitt = re.search(r'(?ms)^\[functions\.' + re.escape(slug) + r'\](.*?)(?=^\[|\Z)',
-                        rad.decode('utf-8', 'replace'))
-    if avsnitt and re.search(r'(?m)^\s*import_map\s*=', avsnitt.group(1)):
-        raise Stopp('supabase/config.toml sätter import_map för ' + slug
-                    + '; det stöder skriptet inte')
+    # tomllib i stället för en regex: fyra giltiga TOML-former (citerad nyckel, blanksteg i
+    # hakparentesen, inline-tabell och punktad nyckel) läses av CLI men fångas inte av en
+    # regex. Går filen inte att tolka stoppar vi, eftersom vi då inte vet vad den säger.
+    try:
+        config = tomllib.loads(rad.decode('utf-8'))
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as fel:
+        raise Stopp('supabase/config.toml går inte att tolka (%s); publicerar inte'
+                    % type(fel).__name__) from None
+    egen = (config.get('functions') or {}).get(slug) or {}
+    if not isinstance(egen, dict):
+        raise Stopp('supabase/config.toml har en oväntad form för functions.' + slug)
+    # entrypoint flyttar funktionens ingång, och static_files skickas inte av skriptet
+    # (metadata har alltid static_patterns: []), så båda skulle tappas tyst.
+    for nyckel in ('import_map', 'entrypoint', 'static_files'):
+        if egen.get(nyckel) not in (None, '', [], {}):
+            raise Stopp('supabase/config.toml sätter %s för %s; det stöder skriptet inte'
+                        % (nyckel, slug))
 
 
 def forbered(slug, rot=ROT, las=None, fran_sha=None):
@@ -380,8 +399,9 @@ def grundkvitto(slug, projekt, kalla, fore, verify_jwt, sparad, summor, efter=No
         'kontroller': {
             'foregaende_kalla_sparad': len(sparad),
             'version_upp': not any('versionen gick inte upp' in f for f in fel),
-            'avlasning_byte_for_byte': avlast is not None and not any(
-                'avläsningen' in f or 'skiljer sig i drift' in f for f in fel),
+            # Bara den starka jämförelsen (parad per fil) räknas som byte för byte.
+            'avlasning_byte_for_byte': avlast is not None and str(hur).startswith('per fil')
+            and not any('avläsningen' in f or 'skiljer sig i drift' in f for f in fel),
             'avlasningen_jamfordes': hur,
             'fel': list(fel),
         },
@@ -466,6 +486,22 @@ def publicera(slug, projekt, token, send=http, rot=ROT, fran_sha=None, spara_til
             fel=['publiceringen gav HTTP ' + str(kod)], utfall='okant', nu=nu))
         raise Stopp('publiceringen gav HTTP %s; funktionen står nu på version %r (före: %r)'
                     % (kod, efter_oklart.get('version'), fore['version']))
+    # Härifrån är funktionen publicerad. Varje fel i avläsningen lämnar alltså driften
+    # ändrad, så inget får ta ur funktionen utan att kvittot skrivs först.
+    try:
+        return efter_publicering(slug, projekt, token, send, ingang, kalla, fore, verify_jwt,
+                                 sparad, summor, filer, rad, kvitto, nu)
+    except Stopp as fel:
+        skriv_kvitto(kvitto, grundkvitto(
+            slug, projekt, kalla, fore, verify_jwt, sparad, summor,
+            efter=las_funktion_tyst(send, token, projekt, slug), fel=[str(fel)],
+            utfall='okant', nu=nu))
+        raise
+
+
+def efter_publicering(slug, projekt, token, send, ingang, kalla, fore, verify_jwt, sparad,
+                      summor, filer, rad, kvitto, nu):
+    """Steg 5 till 7, efter att publiceringen gett 201. Den som anropar skriver kvitto vid fel."""
     try:
         svar = json.loads(rad)
     except Exception:
