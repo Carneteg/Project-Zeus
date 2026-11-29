@@ -30,7 +30,7 @@ NYA = {"zeus_projektledare_beslut_guard()": "ea96ff044438e592a9a079a4368108d1",
        "zeus_projektledare_vack(uuid,text,jsonb)": "8f0bc0b5a41bc9415b39889b1c76e01d",
        "zeus_projektledare_kontroll(uuid,jsonb,timestamptz)": "6f776002594708337ac52d7d7d1dcba8",
        "zeus_projektledare_ur_uppdrag()": "62ed8a55fa8e9a076ee0a3ea8244ad1c",
-       "zeus_selftest_projektledare_377()": "4746d04c889fe0b2a9a45186e031fb45",
+       "zeus_selftest_projektledare_377()": "05e877a8948968ca19de905b03898148",
        "zeus_rollmandat_guard()": "e3c4be85ca5a9103dba2094e02e844e6",
        "zeus_rollmandat_tillater(text,text)": "38fa66ba235d9b9d14e3ba26805a7825"}
 HUVUD = "[TEXTLÄGE] [KLASS:skriva] [PROJEKTLEDARE "
