@@ -14,11 +14,13 @@ jobbet python) har fetch-depth: 2.
 """
 import copy
 import importlib.util
+import io
 import json
 import os
 import subprocess
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -65,6 +67,21 @@ class DagensFil(unittest.TestCase):
 
     def test_skrivomraden_overlappar_inte(self):
         self.assertEqual(res.fel_i_omraden(self.data), [])
+
+    def test_radfilerna_ar_utan_kallfel(self):
+        """Katalogens filer heter som sina rader, och inget id eller nummer står i båda källorna."""
+        data, fel = res.ladda_med_fel()
+        self.assertEqual(fel, [])
+        self.assertEqual(data, self.data)
+        # Varje radfil finns i vyn och inte i huvudfilen (gäller vilka rader som än ligger i katalogen).
+        huvud = json.loads(res.FIL.read_text(encoding="utf-8"))
+        i_huvudfilen = {u["id"] for u in huvud["uppdrag"]}
+        for f in sorted((res.KATALOG / "uppdrag").glob("*.json")):
+            rad = json.loads(f.read_text(encoding="utf-8"))
+            self.assertIn(rad, data["uppdrag"])
+            self.assertNotIn(rad["id"], i_huvudfilen)
+        self.assertTrue(any("docs/zeus/reservationer/uppdrag/<id>.json" in r for r in huvud["regler"]),
+                        "regeln om en fil per ny rad står i huvudfilen")
 
     def test_samordnaren_ar_codex(self):
         self.assertEqual(self.data["samordnare"], "codex")
@@ -488,6 +505,153 @@ class Negativa(unittest.TestCase):
         self.assertTrue(res.fel_mot_filer(d, res.nummer_pa_disk() + [n]))
 
 
+def kh_radfil_monster():
+    spec = importlib.util.spec_from_file_location("kodhandelser_for_reservationer",
+                                                  REPO / "scripts" / "kodhandelser.py")
+    modul = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modul)
+    return modul.RADFIL.pattern
+
+
+RAD_334 = {"nummer": 334, "agare": "claude", "gren": "claude/c", "pr": None, "syfte": "c", "status": "reserverad"}
+UPPDRAG_NY = {"id": "ny", "vad": "ny", "byggare": "claude", "granskare": "codex", "lage": "x", "gren": "claude/c",
+              "pr": None}
+
+
+class EnFilPerRad(unittest.TestCase):
+    """Nya rader som egen fil i docs/zeus/reservationer/ (Tobias 2026-11-29), med syntetiska kataloger."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.zeus = Path(self._tmp.name) / "docs" / "zeus"
+        self.kat = self.zeus / "reservationer"
+        (self.kat / "uppdrag").mkdir(parents=True)
+        (self.kat / "migrationer").mkdir()
+        self.huvud = self.zeus / "RESERVATIONER.json"
+        self.huvud.write_text(json.dumps(syntetisk(), ensure_ascii=False), encoding="utf-8")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def skriv(self, lista, namn, rad):
+        (self.kat / lista / f"{namn}.json").write_text(json.dumps(rad, ensure_ascii=False), encoding="utf-8")
+
+    def test_utan_katalog_ar_vyn_huvudfilen(self):
+        (self.kat / "uppdrag").rmdir()
+        (self.kat / "migrationer").rmdir()
+        self.assertEqual(res.ladda_med_fel(self.huvud), (syntetisk(), []))
+
+    def test_sammanslagning(self):
+        self.skriv("uppdrag", "ny", UPPDRAG_NY)
+        self.skriv("migrationer", "334", RAD_334)
+        self.skriv("migrationer", "1000", {**RAD_334, "nummer": 1000})
+        data, fel = res.ladda_med_fel(self.huvud)
+        self.assertEqual(fel, [])
+        self.assertEqual([u["id"] for u in data["uppdrag"]], ["x", "ny"])
+        self.assertEqual([r["nummer"] for r in data["migrationer"]], [332, 333, 334, 1000], "nummerordning")
+        self.assertEqual(res.fel_i_form(data), [])
+        self.assertEqual(res.fel_mot_filer(data, [332, 333]), [])
+        self.assertEqual(res.ladda(self.huvud), data)
+        self.assertEqual(json.loads(self.huvud.read_text(encoding="utf-8")), syntetisk(), "huvudfilen ändras inte")
+
+    def test_dubblett_mellan_kallorna_ar_fel(self):
+        self.skriv("uppdrag", "x", {**UPPDRAG_NY, "id": "x"})
+        self.skriv("migrationer", "333", {**RAD_334, "nummer": 333})
+        data, fel = res.ladda_med_fel(self.huvud)
+        text = " ".join(fel)
+        self.assertIn("uppdrag: id x finns både i docs/zeus/RESERVATIONER.json och i", text)
+        self.assertIn("migrationer: nummer 333 finns både i", text)
+        # Formprovet ser också dubbletterna i den sammanslagna vyn.
+        self.assertTrue(any("två gånger" in f for f in res.fel_i_form(data)))
+
+    def test_filnamnet_ska_vara_radens_id_eller_nummer(self):
+        self.skriv("uppdrag", "fel-namn", UPPDRAG_NY)
+        self.skriv("migrationer", "335", RAD_334)
+        self.skriv("migrationer", "0334", RAD_334)
+        _, fel = res.ladda_med_fel(self.huvud)
+        text = " ".join(fel)
+        self.assertIn("uppdrag/fel-namn.json: filnamnet ska vara radens id ('ny'.json)", text)
+        self.assertIn("migrationer/335.json: filnamnet ska vara radens nummer ('334'.json)", text)
+        self.assertIn("migrationer/0334.json", text)
+
+    def test_okanda_och_trasiga_filer_ar_fel(self):
+        (self.kat / "uppdrag" / "ny.json").write_text("{ inte json", encoding="utf-8")
+        (self.kat / "uppdrag" / "lista.json").write_text("[]", encoding="utf-8")
+        (self.kat / "README.md").write_text("x", encoding="utf-8")
+        (self.kat / "uppdrag" / "ny.txt").write_text("{}", encoding="utf-8")
+        (self.kat / "ovrigt").mkdir()
+        (self.kat / "ovrigt" / "a.json").write_text("{}", encoding="utf-8")
+        data, fel = res.ladda_med_fel(self.huvud)
+        text = " ".join(fel)
+        for namn in ("uppdrag/ny.json: filen är inte ett JSON-objekt", "uppdrag/lista.json: filen är inte",
+                     "reservationer/README.md: bara", "uppdrag/ny.txt: bara", "ovrigt/a.json: bara"):
+            self.assertIn(namn, text)
+        self.assertEqual(data, syntetisk(), "trasiga filer slås inte ihop")
+
+    def test_symlankad_fil_och_katalog_ar_kallfel(self):
+        """Granskningen av #1170: is_file() följer en länk, så en länkad fil eller katalog hade godtagits här men
+        lagrats som länk i git. Ingen av dem följs."""
+        utanfor = Path(self._tmp.name) / "utanfor"
+        utanfor.mkdir()
+        (utanfor / "ny.json").write_text(json.dumps(UPPDRAG_NY), encoding="utf-8")
+        (self.kat / "uppdrag" / "ny.json").symlink_to(utanfor / "ny.json")
+        (self.kat / "uppdrag" / "lankad").symlink_to(utanfor, target_is_directory=True)
+        data, fel = res.ladda_med_fel(self.huvud)
+        text = " ".join(fel)
+        self.assertIn("uppdrag/ny.json: en symbolisk länk är ingen radfil", text)
+        self.assertIn("uppdrag/lankad: en symbolisk länk är ingen radfil", text)
+        self.assertEqual(data, syntetisk(), "länkarna följs inte")
+        # Hela katalogen som länk.
+        (self.kat / "uppdrag" / "ny.json").unlink()
+        (self.kat / "uppdrag" / "lankad").unlink()
+        kat2 = Path(self._tmp.name) / "annan"
+        self.kat.rename(kat2)
+        self.kat.symlink_to(kat2, target_is_directory=True)
+        _, fel = res.ladda_med_fel(self.huvud)
+        self.assertIn("katalogen är en symbolisk länk", " ".join(fel))
+
+    def test_filnamnet_far_bara_ha_sakra_tecken(self):
+        """Samma mönster som RADFIL i scripts/kodhandelser.py, så att ingen läsare tyst hoppar över filen."""
+        self.skriv("uppdrag", "a b", {**UPPDRAG_NY, "id": "a b"})
+        self.skriv("uppdrag", "åtgärd", {**UPPDRAG_NY, "id": "åtgärd"})
+        data, fel = res.ladda_med_fel(self.huvud)
+        text = " ".join(fel)
+        self.assertIn("uppdrag/a b.json: filnamnet får bara ha", text)
+        self.assertIn("uppdrag/åtgärd.json: filnamnet får bara ha", text)
+        self.assertEqual(data, syntetisk())
+        self.assertEqual(res.RADFILNAMN.pattern, kh_radfil_monster())
+        # Varje befintligt id i huvudfilen hade kunnat bli ett giltigt filnamn.
+        for u in res.ladda()["uppdrag"]:
+            self.assertTrue(res.RADFILNAMN.match(u["id"] + ".json"), u["id"])
+
+    def test_nasta_nummer_raknar_katalogen(self):
+        self.assertEqual(res.nasta_nummer(res.ladda(self.huvud), [332]), 334)
+        self.skriv("migrationer", "340", {**RAD_334, "nummer": 340, "status": "struken"})
+        self.assertEqual(res.nasta_nummer(res.ladda(self.huvud), [332]), 341)
+
+    def test_radfilens_migration_provas_mot_filer_och_pr(self):
+        self.skriv("migrationer", "334", RAD_334)
+        data = res.ladda(self.huvud)
+        self.assertEqual(res.fel_i_pr(data, "claude/c", [334]), [])
+        self.assertIn("reserverad för claude/c", " ".join(res.fel_i_pr(data, "codex/a", [334])))
+        self.assertEqual(res.fel_mot_filer(data, [332, 333, 334]), [])
+
+    def test_varning_for_ny_rad_i_huvudfilen(self):
+        fore = syntetisk()
+        efter = syntetisk()
+        self.assertEqual(res.nya_rader_i_huvudfilen(fore, efter), [])
+        efter["uppdrag"].append(UPPDRAG_NY)
+        efter["migrationer"].append(RAD_334)
+        varningar = res.nya_rader_i_huvudfilen(fore, efter)
+        self.assertEqual(len(varningar), 2)
+        self.assertTrue(all(v.startswith("VARNING:") for v in varningar))
+        # Status på en befintlig rad i huvudfilen ändras: ingen varning.
+        efter = syntetisk()
+        efter["migrationer"][1]["status"] = "oppen"
+        self.assertEqual(res.nya_rader_i_huvudfilen(fore, efter), [])
+        self.assertEqual(len(res.nya_rader_i_huvudfilen(None, syntetisk())), 3)
+
+
 def _git(rot, *args):
     env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid", GIT_COMMITTER_NAME="t",
                GIT_COMMITTER_EMAIL="t@example.invalid", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
@@ -686,6 +850,106 @@ class GitLasning(unittest.TestCase):
         utan_bas = self._handelse(text=json.dumps({"pull_request": {"head": {"repo": {"full_name":
                                                                                        "carneteg/project-zeus"}}}}))
         self.assertIsNone(res.extern_orsak(True, utan_bas))
+
+    def _skriv_radfil(self, lista, namn, rad):
+        fil = self.rot / "docs" / "zeus" / "reservationer" / lista / f"{namn}.json"
+        fil.parent.mkdir(parents=True, exist_ok=True)
+        fil.write_text(json.dumps(rad, ensure_ascii=False))
+        return fil
+
+    def test_basens_sammanslagna_vy_laser_radfilerna(self):
+        self._skriv_reservationer(syntetisk())
+        self._skriv_radfil("migrationer", "334", RAD_334)
+        self._skriv_radfil("uppdrag", "ny", {**UPPDRAG_NY})
+        self._commit("bas med radfiler")
+        last, bas = res.reservationer_i_rev(self.rot, "HEAD")
+        self.assertTrue(last)
+        self.assertEqual([r["nummer"] for r in bas["migrationer"]], [332, 333, 334])
+        self.assertEqual([u["id"] for u in bas["uppdrag"]], ["x", "ny"])
+        self.assertEqual(bas, res.ladda(self.rot / res.RELFIL))
+        # En radfil som inte är JSON i basen är ingen rad i basens vy; basen går ändå att läsa.
+        (self.rot / "docs" / "zeus" / "reservationer" / "uppdrag" / "ny.json").write_text("{ inte json")
+        self._commit("trasig radfil")
+        last, bas = res.reservationer_i_rev(self.rot, "HEAD")
+        self.assertTrue(last)
+        self.assertEqual([u["id"] for u in bas["uppdrag"]], ["x"])
+
+    def test_symlank_och_undermodul_i_basen_laser_inte_pr_provet(self):
+        """Granskningen av #1170: en länk (mode 120000) eller undermodul (160000) i basens katalog är ingen rad.
+        Basen går att läsa, och en PR som tar bort länken blir grön i stället för att fälla med "grund klon"."""
+        self._skriv_reservationer(syntetisk())
+        mal = self._skriv_radfil("uppdrag", "mal", {**UPPDRAG_NY, "id": "mal"})
+        lank = mal.parent / "ny.json"
+        lank.symlink_to("mal.json")
+        self._commit("bas med länk")
+        sha = subprocess.run(["git", "-C", str(self.rot), "rev-parse", "HEAD"], capture_output=True,
+                             text=True, check=True).stdout.strip()
+        _git(self.rot, "update-index", "--add", "--cacheinfo",
+             f"160000,{sha},docs/zeus/reservationer/uppdrag/sub.json")
+        _git(self.rot, "commit", "-q", "-m", "bas med undermodul")
+        last, bas = res.reservationer_i_rev(self.rot, "HEAD")
+        self.assertTrue(last)
+        self.assertEqual([u["id"] for u in bas["uppdrag"]], ["x", "mal"], "länken och undermodulen är inga rader")
+        # På grenen fäller --prova länken som källfel.
+        _, fel = res.ladda_med_fel(self.rot / res.RELFIL)
+        self.assertIn("uppdrag/ny.json: en symbolisk länk är ingen radfil", " ".join(fel))
+        # En PR som tar bort länken och undermodulen är grön.
+        lank.unlink()
+        _git(self.rot, "rm", "-q", "--cached", "docs/zeus/reservationer/uppdrag/sub.json")
+        self._commit("pr tar bort länken")
+        data, fel = res.ladda_med_fel(self.rot / res.RELFIL)
+        self.assertEqual(fel, [])
+        self.assertEqual(res.pr_prov(self.rot, data, "claude/c", ci=True, miljo=self._handelse()), ([], None))
+
+    def test_borttagen_radfil_ar_en_borttagen_rad(self):
+        """PR-provet ser basens radfiler via git: en borttagen migrationsrad i katalogen fälls som i huvudfilen."""
+        self._skriv_reservationer(syntetisk())
+        fil = self._skriv_radfil("migrationer", "334", RAD_334)
+        self._commit("bas med 334 som radfil")
+        fil.unlink()
+        self._commit("pr tar bort radfilen")
+        efter = res.ladda(self.rot / res.RELFIL)
+        self.assertNotIn(334, [r["nummer"] for r in efter["migrationer"]])
+        fel, hoppa = res.pr_prov(self.rot, efter, "claude/c", ci=True, miljo=self._handelse())
+        self.assertIsNone(hoppa)
+        self.assertIn("tar bort raden för migration 334", " ".join(fel))
+        # Statusreglerna gäller också radfilens rad: struken av en annan part nekas.
+        self._skriv_radfil("migrationer", "334", {**RAD_334, "status": "struken"})
+        self._commit("codex stryker 334")
+        efter = res.ladda(self.rot / res.RELFIL)
+        _git(self.rot, "reset", "-q", "--soft", "HEAD~2")  # basen är bas med 334, PR:en har struken
+        self._commit("pr")
+        fel, _ = res.pr_prov(self.rot, efter, "codex/a", ci=True, miljo=self._handelse())
+        self.assertIn("stryker migration 334, som claude äger", " ".join(fel))
+        self.assertEqual(res.pr_prov(self.rot, efter, "claude/c", ci=True, miljo=self._handelse()), ([], None))
+
+    def test_ny_rad_i_huvudfilen_ger_varning_inte_fel(self):
+        self._skriv_reservationer(syntetisk())
+        self._commit("bas")
+        efter = syntetisk()
+        efter["uppdrag"].append({**UPPDRAG_NY})
+        efter["migrationer"].append(RAD_334)
+        self._skriv_reservationer(efter)
+        self._commit("pr lägger raderna i huvudfilen")
+        ut = io.StringIO()
+        with redirect_stdout(ut):
+            resultat = res.pr_prov(self.rot, efter, "claude/c", ci=True, miljo=self._handelse())
+        self.assertEqual(resultat, ([], None), "en öppen PR med rad i huvudfilen fälls inte")
+        text = ut.getvalue()
+        self.assertIn("VARNING: uppdrag id ny", text)
+        self.assertIn("docs/zeus/reservationer/uppdrag/ny.json", text)
+        self.assertIn("VARNING: migrationer nummer 334", text)
+        # Samma rader som egna filer: ingen varning.
+        self._skriv_reservationer(syntetisk())
+        self._skriv_radfil("uppdrag", "ny", {**UPPDRAG_NY})
+        self._skriv_radfil("migrationer", "334", RAD_334)
+        _git(self.rot, "reset", "-q", "--soft", "HEAD~1")
+        self._commit("pr med radfiler")
+        ut = io.StringIO()
+        with redirect_stdout(ut):
+            self.assertEqual(res.pr_prov(self.rot, res.ladda(self.rot / res.RELFIL), "claude/c", ci=True,
+                                         miljo=self._handelse()), ([], None))
+        self.assertNotIn("VARNING", ut.getvalue())
 
     def test_reservationsfilen_i_basen(self):
         self.assertEqual(res.reservationer_i_rev(self.rot, "HEAD^1"), (False, None))   # ingen förälder
