@@ -670,6 +670,8 @@ class Sammanfattningen(unittest.TestCase):
         self.assertEqual(V.tryggt('a\n::error::x'), 'a : :error: :x')
         self.assertEqual(V.tryggt('a\x00b\x1fc'), 'a b c')
         self.assertEqual(V.tryggt('a|b'), r'a\|b')
+        # GITHUB_STEP_SUMMARY renderar en delmängd av HTML, bland annat <img>.
+        self.assertEqual(V.tryggt('<img src=x>'), '\\u003cimg src=x>')
         self.assertEqual(V.tryggt('x' * 250)[-1], '…')
         self.assertEqual(len(V.tryggt('x' * 250)), 201)
 

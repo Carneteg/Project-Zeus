@@ -229,7 +229,16 @@ class Deploykonfigurationen(unittest.TestCase):
         self.assertIn(RESERVATIONER, conf["ignoreCommand"])
 
     def test_utkatalogen_ar_ignorerad_i_git(self):
-        self.assertIn("sites-admin/dist/", (ROOT / ".gitignore").read_text(encoding="utf-8"))
+        # Regeln ligger i sites-admin/.gitignore, inte i repots. En ändring av en okänd rotfil
+        # kör hela databaskedjan i CI (scripts/ci_databas_behovs.py, regel 5), medan
+        # sites-admin/ är ett känt område kedjan inte läser.
+        self.assertIn("dist/", (ROOT / "sites-admin/.gitignore").read_text(encoding="utf-8"))
+        self.assertNotIn("dist", (ROOT / ".gitignore").read_text(encoding="utf-8"))
+        # En fil under katalogen, inte katalogen själv: mönstret "dist/" matchar bara en sökväg
+        # som git vet är en katalog, och sites-admin/dist finns inte mellan körningarna.
+        r = subprocess.run(["git", "check-ignore", "-q", "sites-admin/dist/v3/index.html"],
+                           cwd=ROOT, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, "git ignorerar inte sites-admin/dist/")
 
     def test_ut_tar_bara_dist_och_rader_inget_annat(self):
         """Granskningens N1: raden efter namnkontrollen är rmSync med force. Med vilket ettledat
@@ -240,6 +249,21 @@ class Deploykonfigurationen(unittest.TestCase):
             self.assertEqual(r.returncode, 2, "--ut %s nekades inte: %s" % (namn, r.stdout))
         self.assertEqual(sorted(p.name for p in (ROOT / "sites-admin/src").iterdir()), kvar)
         self.assertTrue((ROOT / "sites-admin/v3/src/js/62-omradesflikar.js").exists())
+
+    def test_funktionsvakten_i_skrivdeploy_haller_ocksa(self):
+        """Granskningens N7: CLI-provet ovan går bara via kommandoraden, så en framtida
+        importerande anropare skyddas bara av vakten i funktionen. Den prövas här."""
+        kod = ("import('./sites-admin/build.mjs').then(m=>{"
+               "for (const n of ['src','v3','../utanfor']) {"
+               "try { m.skrivDeploy(n, []); console.log('SLAPPTE IGENOM ' + n); }"
+               "catch (e) { console.log('nekat ' + n); } }"
+               "console.log('DEPLOYKATALOG=' + m.DEPLOYKATALOG); })")
+        r = subprocess.run(["node", "-e", kod], cwd=ROOT, capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("SLAPPTE IGENOM", r.stdout)
+        self.assertEqual(r.stdout.count("nekat"), 3, r.stdout)
+        self.assertIn("DEPLOYKATALOG=dist", r.stdout)
+        self.assertTrue((ROOT / "sites-admin/src/layout.html").exists())
 
     def test_ut_och_check_gar_inte_ihop(self):
         r = kor(ROOT, "--check", "--ut", "dist")

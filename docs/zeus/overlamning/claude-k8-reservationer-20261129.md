@@ -25,7 +25,7 @@ på ett dygn 28/11 (#1147, #1148, #1156 och Cursors rematch-rader i den här kat
 Sidan behövde ingen ändring: `62-omradesflikar.js` läser redan `Array.isArray(OF_RESERV?.uppdrag) ? … : []`,
 så Roadmap-fliken visar tom lista när datan saknas (lokalt och i proven) och raderna i drift.
 
-Deployen skrivs i en egen katalog (`--ut dist`, ignorerad i git). Med `outputDirectory: "."` hade Vercel
+Deployen skrivs i en egen katalog (`--ut dist`, ignorerad i `sites-admin/.gitignore` — inte i repots, eftersom en ändring av en okänd rotfil kör hela databaskedjan i CI enligt regel 5 i `scripts/ci_databas_behovs.py`, medan `sites-admin/` är ett känt område). Med `outputDirectory: "."` hade Vercel
 kopierat hela mappen, och då hade `vercel.json` och `README.md` börjat publiceras — den nollkonfigurerade
 statiska deployen hoppade över dem. `dist` har exakt den filyta som serverades före K8: 216 filer mot 218 i
 `sites-admin/`, och skillnaden är just de två. Saneringen går nu också ned i listor och objekt, eftersom
@@ -39,7 +39,7 @@ och nyckelformer blir `[env]`.
 - `node sites-admin/build.mjs --check` grön efter att en ny uppdragsrad lagts till i reservationsfilen –
   det är hela poängen med K8.
 - Klientproven i `kontrakt.yml` (62 kommandon) gröna, `node --test sites-admin/test-kontrollkvitto.cjs` 10/10.
-- `tests.test_reservationer_vid_deploy` 14/14, `tests.test_vercel_ignore` 10/10,
+- `tests.test_reservationer_vid_deploy` 17/17, `tests.test_vercel_ignore` 10/10,
   `tests.test_vaxel_publicera` 63/63, `tests.test_reservationer` 65 OK, `cloud` 1060 OK.
 - Förhandsvisningen i Vercel (`claude/*` har förhandsvisning kvar för Kommandobryggan). Deployen av
   `--ut dist` är `dpl_F2KGpKyxqM9TjUcW5L3RjBWM9zHw`, READY: byggloggen visar att `ignoreCommand` byggde
