@@ -1,0 +1,5 @@
+# Deployens utkatalog (K8): node build.mjs --reservationer --ut dist skriver hit,
+# och Vercels outputDirectory pekar på den. Regeln ligger här och inte i repots
+# .gitignore, för att en ändring av en okänd rotfil drar igång hela databaskedjan
+# i CI (scripts/ci_databas_behovs.py, regel 5) medan sites-admin/ är ett känt område.
+dist/

@@ -23,6 +23,10 @@ class VercelIgnore(unittest.TestCase):
         for name in (*PROJECTS, 'contracts'):
             (self.repo / name).mkdir()
             (self.repo / name / 'file.txt').write_text('initial\n')
+        # K8: deployen bygger sidan med uppdragsraderna, så en ändring i reservationsfilen
+        # måste bygga om Kommandobryggan fast filen ligger utanför sites-admin/.
+        (self.repo / 'docs' / 'zeus').mkdir(parents=True)
+        (self.repo / 'docs/zeus/RESERVATIONER.json').write_text('{"uppdrag": []}\n')
         self.base = self.commit('initial')
 
     def git(self, *args):
@@ -67,6 +71,11 @@ class VercelIgnore(unittest.TestCase):
     def test_contract_change_builds_sites_admin(self):
         (self.repo / 'contracts/file.txt').write_text('changed')
         self.commit('contract')
+        self.run_commands({'admin': 0, 'ship': 0, 'sites-admin': 1}, self.base)
+
+    def test_reservationer_change_builds_sites_admin(self):
+        (self.repo / 'docs/zeus/RESERVATIONER.json').write_text('{"uppdrag": [{"id": "k8"}]}\n')
+        self.commit('reservationer')
         self.run_commands({'admin': 0, 'ship': 0, 'sites-admin': 1}, self.base)
 
     def test_parent_fallback(self):
