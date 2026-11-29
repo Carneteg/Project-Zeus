@@ -2,6 +2,21 @@
 
 # Lessons ledger
 
+2026-11-28, Kommandobryggan #1144 (Claude GODKÄNN EFTER RÄTTNING): UI-etiketter får
+bara säga det datan bär. `puls.senaste[0]` / händelseloggen = "Senaste händelse",
+inte "verifierat resultat". "När Zeus agerar igen" visar bara `lage` + `sedan`
+(eller "Okänt") — inga hårdkodade intervall ("var 10:e minut") eller gissade scheman.
+Preliminär plan: bara status `forslag`/`godkand` med `repo_orsak`; mänsklig orsakstext,
+inte rå kod; visa en gång (inte både hinder och banner). Alla projekt: fråga plan per
+projekt, inte global `limit(200)`. sites-admin Vercel-bygge är BK-A (AUTONOMI.md),
+inte C-lista — Claude mergar efter GODKÄNN.
+
+2026-11-28, Kommandobryggan #1141 (Cursor): projektläget läses ur
+`zeus_projektens_lage` + `zeus_projekt_puls` + `zeus_byggplaner.repo_orsak`.
+`zeus_nasta_plan_hinder` är revoked för authenticated (237) — lägg inte klientanrop
+utan grant-migration. Plan med `repo_orsak` visas som preliminär. Reservera plats för
+projektledarens beslut innan Claudes migration finns.
+
 2026-11-28, BYGGPLAN K5 / «ingen väntar»: när Cursor-uppdrag väntar
 CI/merge (#1136, #1144) ta nästa redo BYGGPLAN-rad utan beroenden (K5
 PR-mall), reservera egen `cursor/`-gren och rör inte andras öppna PR:er.
@@ -1341,3 +1356,7 @@ Regex mot `zeus-vantelista.js` fäller inte att `!samtycke` tas bort. Kör skrip
 ## 2026-11-25 — Projektmall kontakt mot låtsad adress
 
 K7-mallen får kontaktformulär med `data-url` på `https://example.invalid/zeus-kontakt` tills Claude K7 är i drift. Samma mönster som väntelistan: `text/plain`, `credentials: "omit"`, validera fält före låtsad URL, inga nycklar.
+
+## 2026-11-28 — Inställningssökningen måste visa tabellvärdet på raden
+
+`arbetsyta.budget` ligger i `zeus_workspaces.monthly_budget_sek`, inte i `zeus_installningar.varde`. Raden ska visa det värdet och en knapp Ändra som öppnar den inre `details.inst-rad` direkt. En rad utan ett enda värde ska visa Öppna, inte bara ett rubrikstarkt namn. Kortet Pengar läser förbrukning ur `zeus_cell_ekonomi` (gemensamt och Zeus utan projekt) och modelltrafik ur `zeus_vaxel_log` med status reserverad, klar, fel och osäker. Det gemensamma månadstaket är det enda som stoppar (252). Bygg om `sites-admin/v3/index.html` i samma commit, annars läser `test-v3-installningar.cjs` den gamla sidan. Genvägen Ändra fokuserar summary, inte fältet: `test_setting_shortcut_retains_keyboard_tab_stop` kräver att summary är `document.activeElement`. Stubben i `test_forenklad_brygga.py` får inte ge arbetsytan samma belopp som `budget.manadstak_totalt_sek`, för `test_unknown_summary_and_read_only_protected_routes` förbjuder `5 000` när inställningstabellen inte kan läsas.

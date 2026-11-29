@@ -105,6 +105,15 @@ WORKFLOWS = {
         "jobs": {"kor": {"SUPABASE_ACCESS_TOKEN"}},
         "placements": [("kor", 2, "SUPABASE_ACCESS_TOKEN")],
     },
+    # Växeln publicera (ägarens beställning 2026-11-29 "Du bygger"): bara handstart från main, miljön
+    # zeus-drift och SUPABASE_ACCESS_TOKEN bara i det enda körsteget. Jobbet forbered har varken miljö
+    # eller hemlighet. Formen i övrigt prövas i tests/test_vaxel_publicera.py.
+    ".github/workflows/zeus-vaxel-publicera.yml": {
+        "blob": "b86a7d76a23542f76373a03e9f1f5d9fa127812c",
+        "environment": "zeus-drift",
+        "jobs": {"publicera": {"SUPABASE_ACCESS_TOKEN"}},
+        "placements": [("publicera", 2, "SUPABASE_ACCESS_TOKEN")],
+    },
     ".github/workflows/zeus-provbank.yml": {
         # K4 (Tobias 2026-11-11): provbänken. Exekverarens nyckel bara i anropssteget (anropa, steg 4) och i
         # bokföringssteget (bokfor, steg 3). Jobbet ratta, som kör modellens kod i sandlådan, har ingen hemlighet
@@ -430,7 +439,8 @@ class WorkflowCredentialBoundary(unittest.TestCase):
                 CredentialBoundaryError, "without environment zeus-forhandsvisning"):
             validate_reviewed_semantics(path, changed)
         self.assertEqual(WORKFLOWS[path]["environment"], "zeus-forhandsvisning")
-        egna = {path: "zeus-forhandsvisning", ".github/workflows/zeus-drift-godkand.yml": "zeus-drift"}
+        egna = {path: "zeus-forhandsvisning", ".github/workflows/zeus-drift-godkand.yml": "zeus-drift",
+                ".github/workflows/zeus-vaxel-publicera.yml": "zeus-drift"}
         self.assertTrue(all(
             contract.get("environment", DEFAULT_ENVIRONMENT) == egna.get(other, DEFAULT_ENVIRONMENT)
             for other, contract in WORKFLOWS.items()

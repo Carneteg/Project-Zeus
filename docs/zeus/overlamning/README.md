@@ -16,6 +16,11 @@ Mall (håll den kort, högst cirka 20 rader):
 - Nästa steg: <det första konkreta steget för den som tar över>
 - Hinder: <vem eller vad som blockerar, eller inga>
 - Senast uppdaterad: <ÅÅÅÅ-MM-DD HH:MM CET> av <part>
+- Andel byggorder godkända på första försöket: <x av y> (<datum för avläsningen>)
 ```
+
+Den sista raden kommer ur ägarbeslutet 2026-11-28, ordern "Zeus klarar sina uppdrag": "Rapportera talet i varje
+överlämning. Inget annat mått räknas." Talet är andelen byggorder som godkänns på första försöket, utgångsläget
+8 av 35 och målet minst 70 %. Läs det med SELECT och skriv datumet för avläsningen.
 
 Inga hemligheter, nycklar eller personuppgifter i filerna.

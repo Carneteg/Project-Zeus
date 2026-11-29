@@ -6,3 +6,5 @@
 - Gjort: schema, sammanställare, läsvy och statiska prov för de fyra falskt gröna fallen.
 - Nästa: PG16 med produktionens baslinjerad/triggers, fristående granskning, CI, drift-ja med sha256.
 - Beroende: installeras efter 370 och 371.
+
+- Senaste main intagen. Provkedjan behåller 373 och kör 372 med driftlik bas efter 367.

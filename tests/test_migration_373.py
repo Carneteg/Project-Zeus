@@ -1,6 +1,6 @@
-"""368: granskarprov i återprovskedjan. Statiska prov av migrationen, återställningen, Växelns provversion, kedjan,
-listorna, driftordningen och reservationen; databasprovet är tests/db/granskarprov_368.sh och Växelns prov är
-supabase/functions/vaxel/granskarprov_test.ts.
+"""373: granskarprov i återprovskedjan (ersätter den strukna 368). Statiska prov av migrationen, återställningen,
+Växelns provversion, kedjan, listorna, driftordningen, strykningen av 368 och reservationen; databasprovet är
+tests/db/granskarprov_373.sh och Växelns prov är supabase/functions/vaxel/granskarprov_test.ts.
 
 Läget i drift (belagt i repot, inte läst i drift): zeus_modell_godkannande är tom, så 273:s kandidatgrind släpper ingen
 granskare i en annan familj än anthropic."""
@@ -18,12 +18,13 @@ from scripts import zeus_drift_godkand as z  # noqa: E402
 import drift_klassa as klassa  # noqa: E402
 import isolerat_prov as ip  # noqa: E402
 
-MIG_NAMN = "368_granskarprov.sql"
+MIG_NAMN = "373_granskarprov.sql"
 MIG = (ROOT / "supabase/migrations" / MIG_NAMN).read_text(encoding="utf-8")
 ATER = (ROOT / "supabase/rollback" / MIG_NAMN).read_text(encoding="utf-8")
+STRUKEN = (ROOT / "supabase/migrations/strukna/368_granskarprov.sql").read_text(encoding="utf-8")
 M273 = (ROOT / "supabase/migrations/273_modellanslutning_aterprov.sql").read_text(encoding="utf-8")
 KEDJA = (ROOT / "tests/db/selftest.sh").read_text(encoding="utf-8")
-PROV = (ROOT / "tests/db/granskarprov_368.sh").read_text(encoding="utf-8")
+PROV = (ROOT / "tests/db/granskarprov_373.sh").read_text(encoding="utf-8")
 RECOVERY = (ROOT / "supabase/functions/vaxel/recovery.ts").read_text(encoding="utf-8")
 
 # md5 av pg_get_functiondef i en PG16-kedja i driftens ordning (scripts/isolerat_prov.bas_ordning); driften är inte läst.
@@ -39,18 +40,18 @@ def funktion(text, namn, prefix="create or replace function "):
     return text[i:text.index("end $$;", i) + 7]
 
 
-class Migration368(unittest.TestCase):
+class Migration373(unittest.TestCase):
     def test_kallkontroll_fore_allt(self):
-        forsta = MIG.index("do $kalla368$")
+        forsta = MIG.index("do $kalla373$")
         self.assertLess(forsta, MIG.index("create or replace function"))
-        kalla = MIG[forsta:MIG.index("end $kalla368$;")]
+        kalla = MIG[forsta:MIG.index("end $kalla373$;")]
         for namn, md5 in FORE.items():
             self.assertIn("('public.%s', '%s')" % (namn, md5), kalla)
         for md5 in EFTER.values():
             self.assertIn(md5, kalla)
         for namn in NYA:
             self.assertRegex(kalla, re.escape("('public.%s', '" % namn) + "[0-9a-f]{32}'")
-        efter = MIG[MIG.index("do $efter368$"):MIG.index("end $efter368$;")]
+        efter = MIG[MIG.index("do $efter373$"):MIG.index("end $efter373$;")]
         for namn in list(FORE) + list(NYA):
             self.assertIn("('public.%s', '" % namn, efter)
         for md5 in EFTER.values():
@@ -102,7 +103,7 @@ class Migration368(unittest.TestCase):
     def test_aterstallningen(self):
         for md5 in list(FORE.values()) + list(EFTER.values()):
             self.assertIn(md5, ATER)
-        self.assertLess(ATER.index("do $kalla368r$"), ATER.index("create or replace function"))
+        self.assertLess(ATER.index("do $kalla373r$"), ATER.index("create or replace function"))
         for namn in ("zeus_modellanslutning_slutfor", "zeus_modellanslutning_kandidat"):
             self.assertIn(funktion(M273, namn), ATER, namn)
         for namn in NYA:
@@ -116,42 +117,68 @@ class Migration368(unittest.TestCase):
 
     def test_kedjan_och_listorna(self):
         u = ip.SELFTEST_UPPSKJUTNA
-        self.assertEqual([f for f in u if f <= "368_~"][-1], MIG_NAMN)
-        self.assertIn('if [ "$(basename "$f")" = "368_granskarprov.sql" ]; then m368="$f"; continue; fi', KEDJA)
-        self.assertIn('elif ! sh "$DIR/granskarprov_368.sh" "$DB"; then echo "prov 368 misslyckades" >&2; fail=1; fi', KEDJA)
-        self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 368:2"$')
+        self.assertEqual([f for f in u if f <= "373_~"][-1], MIG_NAMN)
+        self.assertNotIn("368_granskarprov.sql", u)
+        self.assertIn('if [ "$(basename "$f")" = "373_granskarprov.sql" ]; then m373="$f"; continue; fi', KEDJA)
+        self.assertIn('elif ! sh "$DIR/granskarprov_373.sh" "$DB"; then echo "prov 373 misslyckades" >&2; fail=1; fi', KEDJA)
+        self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 373:2"$')
+        self.assertNotRegex(KEDJA, r"\b368:[0-9]|granskarprov_368\.sh|368_granskarprov")
         self.assertFalse(MIG.startswith("-- körs efter:"))
-        bas = [f for f in ip.bas_ordning(str(ROOT), 368) if f]
+        bas = [f for f in ip.bas_ordning(str(ROOT), 373) if f]
         self.assertIn("supabase/migrations/273_modellanslutning_aterprov.sql", bas)
         self.assertNotIn("supabase/migrations/" + MIG_NAMN, bas)
-        self.assertIn("ip.bas_ordning('.', 368)", PROV)
+        self.assertIn("ip.bas_ordning('.', 373)", PROV)
         for f in ("legacy_pass_probe.py", "real_suite_probe.py"):
             text = (ROOT / "docs/reviews/nightly-isolation-2026-11-15" / f).read_text(encoding="utf-8")
-            self.assertRegex(text, r"367, ?368[)}]")
+            self.assertRegex(text, r"367, ?373[)}]")
 
     def test_status_och_reservation(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertNotEqual("368" in status["ej_i_drift"], "368" in status["i_drift"])
-        text = status["driftordning"]["368"]
-        for ord_ in ("Kräver 038 och 273 (i drift)", "tests/db/granskarprov_368.sh", "supabase/rollback/368_granskarprov.sql",
+        self.assertNotEqual("373" in status["ej_i_drift"], "373" in status["i_drift"])
+        text = status["driftordning"]["373"]
+        for ord_ in ("Kräver 038 och 273 (i drift)", "tests/db/granskarprov_373.sh", "supabase/rollback/373_granskarprov.sql",
                      "zeus_selftest_granskarprov_368 9/9", "Kontroll-SELECT före drift-ja", "Växeln"):
             self.assertIn(ord_, text)
         for d in list(FORE.values()) + list(EFTER.values()):
             self.assertIn(d, text)
         self.assertIn(hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest(), text)
         self.assertIn(hashlib.sha256((ROOT / "supabase/rollback" / MIG_NAMN).read_bytes()).hexdigest(), text)
-        krav = z.forutsattningar("368", MIG, status)
+        krav = z.forutsattningar("373", MIG, status)
         self.assertEqual(krav, ["038", "273"])
         for nr in krav:
             self.assertIn(nr, status["i_drift"])
         ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))["migrationer"]
-        if "368" in ja:
-            self.assertEqual(ja["368"]["sql_sha256"], hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest())
-            self.assertEqual(ja["368"]["rollback_sha256"], hashlib.sha256((ROOT / "supabase/rollback" / MIG_NAMN).read_bytes()).hexdigest())
+        if "373" in ja:
+            self.assertEqual(ja["373"]["sql_sha256"], hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest())
+            self.assertEqual(ja["373"]["rollback_sha256"], hashlib.sha256((ROOT / "supabase/rollback" / MIG_NAMN).read_bytes()).hexdigest())
         res = json.loads((ROOT / "docs/zeus/RESERVATIONER.json").read_text(encoding="utf-8"))
-        rad = [m for m in res["migrationer"] if m["nummer"] == 368]
+        rad = [m for m in res["migrationer"] if m["nummer"] == 373]
         self.assertEqual(len(rad), 1)
-        self.assertEqual((rad[0]["agare"], rad[0]["gren"]), ("claude", "claude/granskarprov-368"))
+        self.assertEqual((rad[0]["agare"], rad[0]["gren"]), ("claude", "claude/granskarprov-373"))
+        gammal = [m for m in res["migrationer"] if m["nummer"] == 368]
+        self.assertEqual([(m["agare"], m["status"]) for m in gammal], [("claude", "struken")])
+
+    def test_368_ar_struken(self):
+        """368 kördes aldrig i drift (driftens torrkörning: självtestet 7/9) och ligger kvar som historik under strukna/."""
+        self.assertFalse(list((ROOT / "supabase/migrations").glob("368_*.sql")))
+        self.assertFalse(list((ROOT / "supabase/rollback").glob("368_*.sql")))
+        status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
+        self.assertNotIn("368", status["i_drift"])
+        self.assertNotIn("368", status["ej_i_drift"])
+        self.assertTrue(status["driftordning"]["368"].startswith("Struken "))
+        self.assertIn("373", status["driftordning"]["368"])
+        readme = (ROOT / "supabase/migrations/strukna/README.md").read_text(encoding="utf-8")
+        self.assertIn("**368_granskarprov.sql:**", readme)
+        # Funktionerna i 373 är 368:s ordagrant, utom självtestets del 6.
+        for namn in ("public.zeus_modellanslutning_slutfor", "public.zeus_modellanslutning_kandidat",
+                     "public.zeus_granskarprov_version", "public.zeus_granskarprov_bestall"):
+            self.assertEqual(funktion(MIG, namn), funktion(STRUKEN, namn), namn)
+        ny = funktion(MIG, "public.zeus_selftest_granskarprov_368")
+        self.assertEqual(ny.count("and not exists (select 1 from zeus_modellanslutningar x join zeus_modellanslutning_prov y"), 2)
+        utan = re.sub(r"\n *and not exists \(select 1 from zeus_modellanslutningar x join zeus_modellanslutning_prov y on "
+                      r"y\.connection_id = x\.id\n *where x\.workspace_id = ws and x\.provider = gl and x\.model = q\.model\)\n *", " ", ny)
+        utan = re.sub(r"(?m)^    -- 373:.*\n^    --.*\n", "", utan)
+        self.assertEqual(utan, funktion(STRUKEN, "public.zeus_selftest_granskarprov_368"))
 
 
 if __name__ == "__main__":
