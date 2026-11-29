@@ -1,5 +1,223 @@
 # Ägarbeslut
 
+## 2026-11-28: 373 godtas i drift med advisors 26/0/163/1
+
+Underlag: `zeus-drift-godkand` run 46171720668 installerade 373 i drift 17:41:16 UTC (version `20261128174115`), men stoppade efter apply på advisorskontrollen: 26/0/163/1 mot väntat 26/0/162/1. Deltat är +1 security definer-WARN för `zeus_granskarprov_bestall(text,text)`, som har `grant execute` till `authenticated` därför att den är ägarens beställningsväg. Claude hade inte skrivit in något väntat delta i driftordningen för 373 (bristen ärvd från 368). Kvitto: [`docs/reviews/MIGRATION-373-DRIFT-2026-11-28.md`](../reviews/MIGRATION-373-DRIFT-2026-11-28.md). STOPP-utkastet var PR #1159.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 19:35 CET | "godta 373 med advisors 26/0/163/1, du mergar kvitto-PR:en" | Ingen återställning. 373 står kvar i drift, och 26/0/163/1 är den nya baslinjen i `supabase/migrations/STATUS.json` (annars stoppar nästa driftkörning på baslinjen). Merge-ja till Claude för kvitto-PR:en, trots att `supabase/migrations/` står på C-listan. *Claudes tolkning, som Tobias kan ändra:* godtagandet gäller just det här deltat och den här funktionen, inte en allmän rätt att godta nya advisorsvarningar. | – |
+
+## 2026-11-28: bygg- och justeringsorder "Zeus klarar sina uppdrag"
+
+Tobias i Claude Code-sessionen 2026-11-28 cirka 18:05 CET, ordagrant:
+
+```text
+ÄGARBESLUT 2026-11-28 – bygg- och justeringsorder "Zeus klarar sina uppdrag"
+
+För in ordagrant i AGARBESLUT.md och lägg stegen i BYGGPLAN.json. En uppgift
+i taget, i den här ordningen. Nästa steg startar först när föregående är
+mergat och, om det har en migration, i drift. Gällande grindar består:
+sandlådegren, torrkörning, drift-ja med sha256, fristående granskning.
+
+MÅL
+Andel byggorder godkända på första försöket ska upp från 8 av 35 till
+minst 70 %. Rapportera talet i varje överlämning. Inget annat mått räknas.
+
+UNDERLAG (produktion, november)
+- 281 av 599 molnkörningar misslyckades: 231 runtime_fel (snitt 120 s),
+  50 bygge_fel, 17 start_uteblev.
+- Växeln: 331 överhopp för att gpt-6.1-sol kräver Responses API,
+  över 500 unacknowledged_recent_failure, cirka 900
+  policy_lock_excludes_candidate.
+- Byggorder: Opus 3 av 4 godkända, Sonnet 5 av 26, Kimi 0 av 3.
+- Omförsök: 0 av 10 godkända.
+- 10 av 11 underkända order föll på röd CI eller Vercel i projektets repo.
+- En full databaskedja kostar 4 h 32 min runner-tid och kördes 28 gånger
+  den 27/11.
+
+STEG 0 – Actions-kostnad (före att spärren på kontot hävs)
+a) Databaskedjan byggs från en ögonblicksbild efter senast driftsatta
+   migration. PR kör bara nya migrationer och deras självtester. Hela
+   historiken körs i nattprovet, som också jämför ögonblicksbilden med
+   produktionens schema.
+b) Kedjan körs en gång per PR, när PR:en märks klar för merge.
+c) Kedjan körs inte om på main när samma innehåll är grönt på PR:en.
+d) Småjobben slås ihop till ett. zeus-agentaktivitet går en gång i timmen.
+   zeus-agarbeslut ligger kvar på tio minuter.
+e) Rör inte concurrency på driftvägen (agarbeslut, sjalvbygge, preflight).
+Klart när: en PR som rör supabase/ kostar under 30 runner-minuter.
+
+STEG 1 – Körmiljön
+Gruppera de 231 runtime_fel efter faktisk felrad i körloggarna. Redovisa
+de tre vanligaste orsakerna med antal innan något rättas. Rätta sedan den
+största. Samma för bygge_fel och start_uteblev.
+Klart när: under 10 % av molnkörningarna misslyckas under sju dygn.
+
+STEG 2 – Växelns spärrar
+a) Ett okvitterat fel släpper automatiskt efter en väntetid, men bara om
+   felet bevisligen inte gav någon debitering. Annars består spärren.
+b) Ett uppdrag som är låst till en modell som inte går att köra faller
+   tillbaka på nästa kandidat och loggar bytet. Det stoppas inte.
+c) "Ingen modell tillgänglig" blir en post i min beslutskö med orsak per
+   leverantör, inte ett misslyckat uppdrag.
+Klart när: inget uppdrag faller på modell_last eller ingen_modell under
+sju dygn utan att en ägarfråga finns.
+
+STEG 3 – LiteLLM som Växelns anropslager
+Fil: litellm-main (1).zip, version 1.113.0,
+sha256 3b23f08722aff2fe6fe7be0503740274d6ab07a54a105fa8c847e7841edf7551.
+Zip-filen är underlag för läsning. Bygg mot en pinnad image-digest.
+a) LiteLLM översätter anropen till varje leverantörs API, inklusive
+   OpenAI Responses. Växeln behåller urval, reservation, bokföring och
+   spärrar. Supabase är enda sanning för mandat, budget och tillstånd.
+b) Endast MIT-koden. Inget under litellm/enterprise/ aktiveras.
+   Import-kvitto i third_party/ med licens, version och digest.
+c) En virtuell nyckel per projektcell. Riktiga nycklar bara i Vault.
+d) Skuggkörning mot nuvarande väg innan växling, först bara zeus-workspace
+   med Anthropic och OpenAI.
+e) Värd är mitt beslut. Lägg fram högst två alternativ med månadskostnad
+   och en rekommendation. Jag svarar en gång.
+Klart när: OpenAI körs utan överhopp för API-format i skuggläget.
+
+STEG 4 – Byggmodell och omförsök
+a) Opus bygger alla byggorder tills målet 70 % är nått under två veckor.
+   Därefter prövas billigare modell på en orderklass i taget, med samma mått.
+b) Ett omförsök får föregående försöks felorsak, diff och CI-logg, och
+   körs på en starkare modell än det misslyckade. Går inte det, tas
+   omförsöket bort och ordern blir en ägarfråga.
+
+STEG 5 – Prov före inlämning
+a) Byggmiljön kör projektets egna tester innan PR öppnas.
+b) Ingen byggorder läggs i ett repo där CI är röd på main. Då skapas
+   först en order som gör main grön.
+
+UTANFÖR ORDERN
+Inga nya projekt, leverantörer, agenter eller vyer förrän steg 1–5 är
+klara. Nya idéer från mig går på todo-listan. Byggplanens prov 11/12 på
+Elpriskollen står kvar och går före steg 3–5 om de krockar.
+
+RAPPORT
+Efter varje steg: vad som ändrades, mätvärdet före och efter, och vad
+som inte blev klart. Inga påståenden utan körning som belägg.
+```
+
+**Claudes tolkning, inte Tobias ord:**
+- Stegen ligger som Z0–Z5 i [BYGGPLAN.json](BYGGPLAN.json). Claudes övriga uppgifter, C2–C13, väntar på Z5. Detsamma gäller C15 (simuleringen hela vägen), som också väntar på C1.
+- C1 (373) fullföljs först, eftersom den redan har drift-ja. Detsamma gäller Codex pågående 370–372 och 374 (X5).
+- "Inga nya vyer": Cursors K2, K3, K4 och K6 väntar på Z5. K7 (#1156) ändrar ett befintligt kort och fullföljs.
+
+Tobias svar i frågeformuläret samma dag cirka 18:15 CET, ordagrant de valda alternativen:
+
+| Fråga | Tobias val, ordagrant | Betyder i praktiken (Claudes tolkning) |
+|---|---|---|
+| Vad går först, 373 eller steg 0? | "373 först (Recommended)" | #1155 mergas, DRIFT_JA förs in, 373 driftas och provet för OpenAI beställs. Sedan startar Z0 |
+| K9 (#1154), en ny vy med merge-ja | "Vänta till efter steg 5 (Recommended)" | PR:en ligger öppen. Varken klienten eller migrationen byggs vidare före Z5 |
+| Vad är "prov 11/12"? | "Tidsgränsen 11 december" | Provet i planen: en hel Elpriskollen-leverans genom Zeus och en upprepning senast 11/12. Det går före steg 3–5 vid krock |
+| Cursor och Codex under ordern | "Slutför pågående, sedan hjälp med ordern (Recommended)" | De gör klart sina öppna PR:er. Sedan får Codex analysen i Z1 och Cursor K8 |
+
+## 2026-11-28 eftermiddag: övriga beslut i Claude Code-sessionen
+
+| Tid (cirka, CET) | Tobias ord, ordagrant | Betyder i praktiken (Claudes tolkning) |
+|---|---|---|
+| 14:05 | "Lägg in som uppgift i cursor utefter din rekommendation" (om att reservationerna byggs vid deploy i stället för att checkas in) | Ärende [#1152](https://github.com/Carneteg/Project-Zeus/issues/1152) till Cursor och uppgiften K8 i byggplanen: `OF_RESERV` byggs vid deploy, så att två PR:er som båda ändrar RESERVATIONER.json inte krockar i den incheckade `sites-admin/v3/index.html`. *Claudes förslag, som Tobias godkände:* att det är just den vägen |
+| 15:25 | "gör denna" | Ärende #1153 till Cursor, knappen Beställ funktion (K9) |
+| 16:10 | "Ja C15" och "Acceptera dina förslag 1-2" | C15: rökprovet hela vägen i sandlådan, och tre nätter i rad som grind före det riktiga provet på Elpriskollen |
+| 16:35 | "du mergar 1154" | Merge-ja till Claude för #1154 efter fristående GODKÄNN och grön CI |
+| 16:50 | "ja väckning" och "viktigt här är ju att du också fyller på med uppgifter för dem att göra hela tiden" | Timkontrollen väcker Cursor och Codex på GitHub och fyller på byggplanen ur planen. Codex kan inte väckas förrän repot har en Codex Cloud-miljö |
+| 17:20 | "drift-ja 02251183dfd18bf8a9ea4555f46747d4548da552643c5c3fec61060f16e5e692" | Drift-ja för 373, bundet till den SQL-summan (återställningen `8a5fb51a…`). Förs in i DRIFT_JA.json i en egen PR |
+| 17:45 | "du mergar DRIFT_JA för 373" | Merge-ja till Claude för den PR:en |
+| 17:55 | "Ja, fyra till. Inget av dem ersätter att göra databaskedjan billigare, men de tar det som blir kvar." Därtill de fyra, i referat: egen VPS-runner, schemajobb till Supabase, agenterna testar före push, en push per uppgift. Och: "Rekommendation: nummer 2 först" | Kostnadsplanen godkänd och utökad med Tobias fyra punkter. Ordningen följer hans rekommendation: arbetsregeln om prov före push, sedan schemajobben till Supabase, sedan ögonblicksbilden och kedjan vid klar för merge, och egen runner sist och bara om det behövs. Ingår nu i Z0. *Claudes tolkning:* att "Ja" också godkänner Claudes egna sex steg i kostnadsplanen |
+| 17:58 | "Ja, koppla bort admin och ship i Vercel" | Byggena är avstängda med Ignored Build Step `exit 0` i project-zeus-admin och project-zeus-ship. En fullständig frånkoppling gör Tobias i Vercel |
+
+**Claudes tolkning, inte Tobias ord:** LiteLLM-beställningen (17:30) och Actions-beställningen (17:40) förs in som steg 3 och steg 0 i ordern ovan, i stället för som egna uppgifter C16 och C17. Tobias har inte sagt att de ska slås samman med ordern.
+
+**Företrädesordningen, med ordens egna ord:** ordern säger under UTANFÖR ORDERN att "Byggplanens prov 11/12 på Elpriskollen står kvar och går före steg 3–5 om de krockar". Därför är stegen Z0–Z5 inget beroende för leveranskedjan i byggplanen: C2–C15 och K2–K9 har kvar sina tekniska beroenden, och företrädet står här och i [BYGGPLAN.md](BYGGPLAN.md) i stället. *Claudes rättelse 29/11:* en tidigare version av den här PR:en lade Z5 som beroende på de uppgifterna, vilket hade satt 11/12-provet efter steg 5 och därmed efter planens egen tidsgräns. Det var fel mot orderns text och är borta.
+
+**Ägarfråga som följer av ordern själv (Tobias avgör, inget är avgjort här):** ordern säger också under UTANFÖR ORDERN att "Inga nya projekt, leverantörer, agenter eller vyer förrän steg 1–5 är klara". Samtidigt kräver 11/12-provet (uppgift C8) projektledaren C7, som är en ny agent, och den läser leveranskvittot C3 och skuggläget C6. De två satserna kan alltså inte båda hållas: antingen viker frysningen för just det som 11/12-provet kräver, eller viker provet. Claude har inte avgjort det: frysningen bärs inte av något beroende i byggplanen, utan står här, och uppgifterna är tekniskt fria. Den enda uppgift som behållit en grind är K9, eftersom Tobias uttryckligen svarade "Vänta till efter steg 5" om just den; den har därför `beror_pa: ["Z5"]`.
+
+## 2026-11-28: 368 stryks och ersätts av 373
+
+Underlag: driftens torrkörning av 368 (rullades tillbaka) stoppade vid självtestet `zeus_selftest_granskarprov_368()` med 7/9. Del 6 krockade med den unika nyckeln `zeus_modellanslutningar_workspace_id_provider_model_access__key`, eftersom openai/gpt-6-luna redan har en anslutning med prov i arbetsytan zeus; del 9 föll som följd. Driftskriptet stoppar en migrationsfil som ändrats efter att den kom in på main, så 368 kan inte rättas på plats. Uppdragsraden: `373-granskarprov-20261128` i [RESERVATIONER.json](RESERVATIONER.json).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 28/11 (tiden är inte antecknad) | "Stryk 368" | *Claudes tolkning, som Tobias kan ändra:* strykningen gäller filen `supabase/migrations/368_granskarprov.sql`, som aldrig kördes i drift. Den flyttas till `supabase/migrations/strukna/` och ersätts av `373_granskarprov.sql` (samma funktioner, självtestets del 6 rättad). 368:s drift-ja gäller inte 373. | Drift-ja för 373, bundet till den nya filens sha256; posten för 368 i `DRIFT_JA.json` (C-listad) |
+
+## 2026-11-28: #1128 fortsätter (merge-ja)
+
+Uppdragsraden: `cursor-just-nu-projektsidor-20261127` i [RESERVATIONER.json](RESERVATIONER.json). PR #1128.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 10:30 CET | Frågeformulär: "Fortsätt, 1128 du mergar (Rekommenderas)" | Väntan «1128 efter Elpriskollen» gäller inte längre. Cursor tar in main (merge-commit), Exact godkänner ny head, Claude mergar vid grön CI. Gäller bara #1128. | C-lista: `kontrakt.yml` i samma PR (Tobias mergebeslut eller Claude efter det). |
+
+## 2026-11-28: rollagenter, driftbudget och mergebeslut
+
+Underlag: Tobias meddelande i chatten med Claude cirka 10:50 CET, ordagrant: "vi bygger nu underagenter för zeus i form av pm,em, utvecklare och q/a testare med mera samt andra agenter för andra roller. I varje projekt så skall dessa vara visuella i kommandobryggan och tydligt visa vad respektive jobbar med och vad som är gjort eller kommrr göras och varför, skrivet och förklarat på ett kort, konsist och mänskligh vis så jag förstår men också viktigt att de kan ställa affärrelaterade frågor om de är osäkra. Här tänker jag att vi behöver både llm och olika ai modeller som gör crossreferences med och mot varandra för bästa beslut innan de faktiskt påkallar min uppmärksamhet." Uppgifterna står i [`BYGGPLAN.json`](BYGGPLAN.json) som C11–C14, K6 och K7. Tiderna är ungefärliga (svensk tid). I kolumnen *Betyder i praktiken* är allt som inte står inom citattecken Claudes tolkning eller befintliga regler; Tobias har inte godkänt tolkningarna genom att merga.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 10:30 | Frågeformulär: "1148 du mergar (Rekommenderas)" | Merge-ja till Claude för just [#1148](https://github.com/Carneteg/Project-Zeus/pull/1148). *Befintliga regler:* #1148 rör `.github/` (C-listan), och merge sker efter fristående GODKÄNN och grön obligatorisk CI på exakt head. | – |
+| 11:35 | "1148 du mergar" (i chatten, samma ja upprepat) | Som raden ovan. | – |
+| 10:30 | Frågeformulär: "Stäng alla tre (Rekommenderas)" | Claude stänger [#1035](https://github.com/Carneteg/Project-Zeus/pull/1035), [#1043](https://github.com/Carneteg/Project-Zeus/pull/1043) och [#1130](https://github.com/Carneteg/Project-Zeus/pull/1130) (de tre PR:erna i frågan). Gjort 28/11, med en kommentar på varje (Claudes val). | – |
+| 10:55 | Frågeformulär om rollerna: "Q/A och projektledare först men tänk på att alla projekt skall ja antingen sin egen arbetsgrupp eller så klarar samma arbetsgrupper av att styra flera projekt." | QA-rollen (C13) och projektledaren (C7) byggs först. *Claudes tolkning (konstruktionskrav):* varje rolluppdrag och rad i roll-loggen bär projektet, en roll läser bara det projektets underlag, och ett hinder i ett projekt stoppar inte rollerna för de andra. | – |
+| 10:55 | Frågeformulär om oeniga modeller: "Frågan går till dig (Rekommenderas)" | När modellerna är oeniga blir det en ägarfråga. *Claudes förslag, inte Tobias ord:* rådslagets uppbyggnad (två familjer svarar var för sig, en tredje jämför), att eniga svar inom mandatet verkställs, och att frågor om pris, kanal, kund eller pengar alltid går till Tobias. Förslaget prövas i C12 och kräver drift-ja. | – |
+| 10:55 | Frågeformulär om kostnad: "25 kr per projekt och dygn" | Ett tak på 25 kr per projekt och dygn. *Claudes tolkning:* taket gäller rollernas och rådslagets modellanrop och belastar Zeus driftbudget. Tobias nämnde inte C7; att taket ersätter förslaget 5 kr per projekt och dygn för projektledaren i C7 är också Claudes tolkning. | – |
+| 11:05 | Frågeformulär om driftbudgeten: "Höj till 2000 kr" | Zeus egen månadsbudget (`zeus_workspaces.monthly_budget_sek` för zeus) går från 1500 till 2000 kr. Det är en inställning, ingen migration. | – |
+| 11:35 | "ändrat." | Tobias ändrade budgeten själv i Kommandobryggan. Claude läste därefter 2000.00 med SELECT (protokoll i chatten). Det gemensamma taket för hela Zeus (5000 kr) är oförändrat. | – |
+| 11:05 | Frågeformulär om arbetsgrupp: "Delad pool från start (Rekommenderas)" | Projekten delar rollerna från start. *Claudes tolkning, från formulärets alternativ:* vilka roller poolen har (PM, EM, utvecklare, QA, granskare, drift) och att projektledaren är egen per projekt. | – |
+| 11:05 | Frågeformulär om MiMo: "OpenAI räcker nu (Rekommenderas)" | MiMo prövas inte nu som granskare. *Ur formulärets alternativtext:* den OpenAI-modell som prövas är openai/gpt-6.1-sol, i kontrollprovet 368. | – |
+| 11:40 | "Men det måste bli lättare att hitta saker än så här" (efter att ha letat efter driftbudgeten bland 180 inställningar) | Kommandobryggan ska göra inställningar lättare att hitta. *Claudes förslag:* ärende [#1149](https://github.com/Carneteg/Project-Zeus/issues/1149) till Cursor och uppgift K7, där kortet Pengar visar alla månadstak med värde och Ändra, och sökningen visar värde och Ändra direkt på raden. | – |
+
+## 2026-11-28: etapp 2 parallellt och en gemensam byggplan
+
+Underlag: planen 28/11 (etapp 1 och 2), uppdragen #1140 (Codex) och #1141 (Cursor). Uppdragsraden: `claude-byggplan-20261128` i [RESERVATIONER.json](RESERVATIONER.json).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 10:10 CET | "Ok kör" (svar på förslaget att etapp 2 startar parallellt: Codex tar låsen i databasen och de två statusarna, Cursor tar mallen och Kommandobryggan, Claude tar 368, leveranskvittot och projektledaren) | Codex bygger låsen och de två statusarna i databasen (X1–X4 i [BYGGPLAN.json](BYGGPLAN.json)). Cursor bygger mallen och Kommandobryggan (K1–K4). Claude bygger 368, leveranskvittot och projektledaren (C1, C3, C7), också där de rör `cloud/`. *Claudes tolkning, som Tobias kan ändra: för just dessa uppgifter går planens part före områdestabellen i `ROLLER.md`. Övriga roller är oförändrade. X5, X6 och C2 följer områdestabellen eller är små följdrättningar.* | Drift-ja med sha256 för varje migration (C1, C3, C7, X2, X3, X4, X6) |
+| 10:20 CET | "Kan du ta fram en byggplan för er och fördela uppgifterna mellan er som ni följer automatiskt" | *Claudes tolkning, som Tobias kan ändra:* [BYGGPLAN.md](BYGGPLAN.md) och [BYGGPLAN.json](BYGGPLAN.json) fördelar uppgifterna fram till avstämningen 11/12, ett datum som kommer från #1134. Varje part kör `scripts/byggplan.py --main` före varje pass och tar den uppgift skriptet anger. Under perioden ligger planering och fördelning för dessa uppgifter i planen, fast Codex annars äger dem enligt kanon 2026-11-23 punkt 2. Nya, borttagna eller strukna uppgifter och byte av part kräver Tobias ord. | Merge av PR:en (`AGENTS.md` står på C-listan) |
+| 10:45 CET | "1142 godkänt." (svar på "merga efter granskningen, eller säg '1142 du mergar'") | *Claudes tolkning, som Tobias kan ändra:* Tobias godkänner byggplanen i PR #1142. Om ordet också betyder "du mergar" är oklart. Tills Tobias säger det mergar han själv, eftersom `AGENTS.md` står på C-listan. Fristående GODKÄNN och grön CI krävs på den slutliga headen. | Besvarat 11:00 CET ("1142 du mergar") |
+| 11:00 CET | "1142 du mergar" | Merge-ja för PR #1142. Claude mergar efter fristående GODKÄNN på exakt slutlig head och grön CI. | Inget |
+| 10:45 CET | "Om det inte behlvs till den 11/12 så skall vi inte frysa de andra produkternas utveckling" (svar på att 11/12 är en bortre gräns och att första leveransen kan gå tidigare) | *Claudes tolkning, som Tobias kan ändra:* utveckling som inte behövs för byggplanens mål fram till 11/12 fryses inte. Det gäller Polymorphic och Mingle med 369 (#1133), och #1128 (projektsidorna i Kommandobryggan), som väntade på Elpriskollen. Planens uppgifter går före när parterna väljer arbete. | Inget |
+| 28/11, tidigare samma morgon (tiden är inte antecknad) | "jag förstår men vänta med detta, här behöver reda ut varför Zeus inte klarar att hantera detta själv, det är ju väldigt basal uppgift i jämförelse med andra saker vilket oroar mig" (svar på affiliate för Elpriskollen, efter valet "eon och skellefteå kraft") | Affiliate för Elpriskollen väntar tills Zeus klarar leveranskedjan. Det beslutet påverkas inte av raden om de andra produkterna. | Inget |
+
+## 2026-11-28: kontrollprov för granskare (368)
+
+Underlag: avläsning i drift 28/11 (SELECT). `zeus_modell_godkannande` är tom, och ingen process skriver dit. Kandidatgrinden i 273 släpper därför ingen granskare i en annan familj än byggarens. OpenAI och MiMo har dessutom ingen klar granskning i loggen, så de kan aldrig få en. Uppdragsraden: `368-granskarprov-20261128` i [RESERVATIONER.json](RESERVATIONER.json).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 09:15 CET | "ja, bygg kontrollprovet och drift ja" | Claude bygger ett kontrollprov för granskare: modellen får en liten diff med ett känt fel och ska underkänna den. Klarar den provet skrivs godkännandet, och kandidatgrinden kan släppa den. Ja:et till drift gäller avsikten. Driften kräver ändå ett drift-ja bundet till exakt SQL-filens sha256 efter fristående granskning (regeln om drift-ja). | Merge-ja (migrationer och Växeln står på C-listan), drift-ja med sha256, publicering av Växeln efter driften. |
+| 10:00 CET | "Du mergar 368 och drift med sha256" | Merge-ja för PR #1147 (368): Claude mergar efter fristående GODKÄNN på exakt head och grön CI. Drift kräver ett ja bundet till SQL-filens sha256. | Drift-ja med sha256 |
+| 10:45 CET | "drift-ja f4b3579d45c1fb80e96acd7210a02b70cf411b49ad29d475349abe363ae50c7e" och "Godkönt" | Drift-ja för `supabase/migrations/368_granskarprov.sql` med exakt den sha256-summan, infört i `DRIFT_JA.json`. Ett ändrat SQL ger ett nytt ja. Driften går genom `zeus-drift-godkand`, och Växeln publiceras efter driften. | Inget |
+
+## 2026-11-28: grön CI räcker för projektrepon
+
+Underlag: byggordern a2d6c2f3 för Elpriskollen (PR #2 i zeus-projekt/elpriskollen, 27/11 23:31 CET) och rökprovet 28/11 01:20 stannade båda på "Växeln kunde inte genomföra reservgranskningen i en annan familj." (granskningshinder 365). Växeln kunde inte välja någon granskare. Uppdragsraden: `claude-projekt-granskning-ci-20261128` i [RESERVATIONER.json](RESERVATIONER.json).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 09:30 CET | Frågeformulär: "Grön CI räcker för projektrepon (Rekommenderas)" | På projektvägen (eget repo i zeus-projekt) mergar Zeus när repots CI är grön. Granskningen från en annan modellfamilj blir ett råd: kan den inte genomföras eller underkänner den, sparas rådet i uppdragets text och som kommentar på PR:en, men mergen stoppas inte. Röd CI eller ingen CI stoppar som förut. Zeus egen kod (självbygget) och importerade repon behåller dagens regel. Inget drift-ja. | Merge-ja för PR:en (cloud/ har CODEOWNERS). |
+
+## 2026-11-27 kväll: Elpriskollen före #1128; förhandsvisning är aldrig krav
+
+Underlag: ärende [#1134](https://github.com/Carneteg/Project-Zeus/issues/1134) (Etapp 3, tiden skiva). Cursor bygger bara projektmall-skivan; Claude tar övriga delar efter ägarens ändring i kommentaren cirka 20:00 CET. *Uppdaterat 28/11:* «1128 efter Elpriskollen» upphävt av «Fortsätt, 1128 du mergar» (se avsnitt 2026-11-28 ovan).
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 20:30 CET | "1128 efter Elpriskollen" | Polymorphic/Mingle pausas tills Elpriskollen har publicerad sida. Cursor-PR #1128 väntade; nästa Cursor-PR-slot gick till #1134 projektmall. Upphävt 28/11 för #1128. | Inget för #1134-mallskivan |
+| 19:00 CET | Frågeformulär: "Ja, frys och driv bara Elpriskollen (Rekommenderas)" och "Mandat att publicera + förhandsvisning är aldrig krav (Rekommenderas)" | Allt arbete till Elpriskollen; inget nytt maskineri förrän sidan är publicerad. Elpriskollen har mandatet `publicera`. Ingen kontroll och inget kriterium får kräva Vercels förhandsvisning (`Vercel Preview` och liknande); den får visas men aldrig blockera. Sidan provas efter publicering. | Inget för mallskivan |
+
+## 2026-11-26: beslutet ska stå överst på varje projektsida (#1110)
+
+Uppdragsraden: `cursor-just-nu-projektsidor-20261127` i [RESERVATIONER.json](RESERVATIONER.json). Felrapport i Arbetsrummets ruta Just nu.
+
+| Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
+|---|---|---|---|
+| 20:45 CET | "det är otroligt svårt att hitta i kommandobryggan vad som skall göras och var man skall trycka. Beslut som behöver tas bör ju ligga här exempelvis" | Rutan Just nu på Arbetsrum, Styrning och Portföljen visar först väntande beslut med svarsknappar, annars vem som äger nästa steg ur `zeus_projektens_lage`, annars "okänt". Aldrig tomt och aldrig "inget att göra". | Merge av #1110/#1128 efter Exact GODKÄNN och grön CI (C-lista: `kontrakt.yml`); Tobias 28/11 «1128 du mergar». |
+
 ## 2026-11-27: beslutskorten ska skötas av Zeus, och merge av #1111
 
 Underlag: utredningen av ägarfrågorna 2026-11-27 (171 kort på 14 dygn, varav 73 "Skyddad merge", 35 "Utredning behöver ditt beslut", 18 "Projektet har inget nästa steg", 13 "Baslinjerapport saknas", 12 "ägarens avsikt"). Lösningen byggs som egna migrationer, var och en med eget drift-ja bundet till sha256.

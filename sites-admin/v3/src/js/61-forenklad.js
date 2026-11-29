@@ -50,14 +50,27 @@ function fkInstVarde(d,id){
  return r?.length===1?r[0].varde:undefined;
 }
 let fkInstSokOrd='';
+function fkForbrukatText(v,minst){
+ const n=Number(v);
+ if(v===null||v===undefined||v===''||!Number.isFinite(n))return 'Förbrukat denna månad: okänt';
+ return (minst?'Förbrukat minst denna månad: ':'Förbrukat denna månad: ')+fkBelopp(n);
+}
+function fkDriftBudget(d){
+ const i=INST_REGISTER.find(x=>x.id==='arbetsyta.budget'),r=i&&instRader(i,d);
+ return r?.length===1?r[0].monthly_budget_sek:undefined;
+}
 function fkInstallningar(d){
- const budget=fkInstVarde(d,'budget.manadstak_totalt_sek'),risk=fkInstVarde(d,'automerge.max_risk');
+ const budget=fkInstVarde(d,'budget.manadstak_totalt_sek'),risk=fkInstVarde(d,'automerge.max_risk'),drift=fkDriftBudget(d),modell=fkInstVarde(d,'vaxel.manadstak_sek');
+ const celler=d.pengar?.celler||[],tot=celler.find(c=>c.niva==='totalt'),zeusCell=celler.find(c=>c.niva==='zeus');
  const providers=d.tabeller.zeus_providers,leverantorer=providers&&!providers.fel?providers.data:null;
  const rad=(titel,text,atgard)=>'<div class="fk-inst-rad"><span>'+titel+'</span><span>'+text+'</span>'+atgard+'</div>';
  const val=(id,text='Ändra')=>'<button type="button" class="fk-lankknapp" data-fk-installning="'+id+'">'+text+'</button>';
- return '<div class="fk-installningar">'+(!d.klar?'<p class="fk-lasfel" role="alert">Redigering är avstängd tills anslutningen och Zeus arbetsyta har verifierats. Tillgängliga värden visas nedan.</p>':'')+'<section class="kort"><h2>Pengar</h2>'
-  +rad('Gemensamt månadstak','<b>'+esc(fkBelopp(budget))+'</b>',val('budget.manadstak_totalt_sek'))
-  +'<p class="dampad">Gäller hela Zeus. Projektens budgetar hanteras i <a href="#portfolj">Projekt →</a></p></section>'
+ const pengar=(titel,belopp,forbrukat,kalla,id)=>'<div class="fk-inst-rad" data-fk-tak="'+esc(id)+'"><span>'+titel+'</span><span><b>'+esc(fkBelopp(belopp))+'</b><small title="'+esc(kalla)+'">'+esc(forbrukat)+'</small></span>'+val(id)+'</div>';
+ return '<div class="fk-installningar">'+(!d.klar?'<p class="fk-lasfel" role="alert">Redigering är avstängd tills anslutningen och Zeus arbetsyta har verifierats. Tillgängliga värden visas nedan.</p>':'')+'<section class="kort" id="fkPengar"><h2>Pengar</h2>'
+  +pengar('Gemensamt månadstak',budget,fkForbrukatText(d.pengar?.cellFel?null:tot?.forbrukat_manad_sek),'Källa: zeus_cell_ekonomi, hela månaden mot det gemensamma taket','budget.manadstak_totalt_sek')
+  +pengar('Zeus egen drift',drift,fkForbrukatText(d.pengar?.cellFel?null:zeusCell?.forbrukat_manad_sek),'Källa: zeus_cell_ekonomi, kostnader i Zeus arbetsyta utan projekt','arbetsyta.budget')
+  +pengar('Modelltrafik genom Växeln',modell,fkForbrukatText(d.pengar?.vaxelFel?null:d.pengar?.vaxel,!!d.pengar?.vaxelMinst),'Källa: zeus_vaxel_log denna månad, status reserverad, klar, fel och osäker','vaxel.manadstak_sek')
+  +'<p class="dampad">Ordning: det gemensamma månadstaket slår först och är det enda taket som stoppar utgifter. Zeus egen drift och modelltrafiken genom Växeln ligger under det och stoppar inte. Projektens budgetar finns i <a href="#portfolj">Projekt\u00a0→</a></p></section>'
   +'<section class="kort"><h2>Vad Zeus får göra själv</h2>'
   +rad('Mandat och automerge','<span class="dampad">Styrs av ditt giltiga mandat</span>','<a href="#zeus">Visa läge →</a>')
   +rad('Riskgräns för automerge','<b>'+esc(Object.hasOwn(AUTOMERGE_RISK,risk)?AUTOMERGE_RISK[risk]:'Okänt')+'</b>',val('automerge.max_risk'))
@@ -68,6 +81,20 @@ function fkInstallningar(d){
   +'<details class="fk-avancerat" id="fkAvancerat"><summary><strong>Avancerat</strong><span>'+INST_REGISTER.length+' inställningar och ändringslogg</span><span aria-hidden="true">⌄</span></summary>'
   +'<div class="fk-sokfalt"><label for="fkInstSok">Sök inställningar</label><input type="search" id="fkInstSok" value="'+esc(fkInstSokOrd)+'" placeholder="Sök namn, område eller beskrivning…"><p class="dampad" id="fkInstAntal" role="status"></p></div>'
   +ritaInstRegister(d)+'</details><p class="fk-fotnot">Alla ändringar bekräftas innan de sparas. <button type="button" class="fk-lankknapp" data-fk-logg>Öppna ändringsloggen →</button></p></div>';
+}
+const FK_VAXEL_STATUS=['reserverad','klar','fel','osaker'],FK_VAXEL_MAX=5000;
+async function fkLasPengar(){
+ const ut={celler:[],cellFel:null,vaxel:null,vaxelMinst:false,vaxelFel:null};
+ try{ut.celler=await lasVy('zeus_cell_ekonomi',V3_SCHEMAS.cell,q=>q);}
+ catch(e){ut.cellFel=e?.message||'Ekonomin kunde inte läsas';}
+ const start=ut.celler.find(c=>c.niva==='totalt')?.manad_start;
+ if(!start){ut.vaxelFel=ut.cellFel||'Månadens start saknas';return ut;}
+ try{
+  const {data,error}=await sb.from('zeus_vaxel_log').select('kostnad_sek,status').gte('created_at',start).in('status',FK_VAXEL_STATUS).limit(FK_VAXEL_MAX);
+  if(error||!Array.isArray(data))ut.vaxelFel='Modelltrafiken kunde inte läsas';
+  else{let s=0;for(const r of data){const n=Number(r?.kostnad_sek);if(Number.isFinite(n))s+=n;}ut.vaxel=s;ut.vaxelMinst=data.length>=FK_VAXEL_MAX;}
+ }catch(e){ut.vaxelFel=e?.message||'Modelltrafiken kunde inte läsas';}
+ return ut;
 }
 function fkInstFiltrera(varde){
  fkInstSokOrd=String(varde||'');const sok=fkInstSokOrd.trim().toLocaleLowerCase('sv'),vy=$('vy');let antal=0;
@@ -80,11 +107,25 @@ document.addEventListener('input',e=>{if(e.target?.id==='fkInstSok')fkInstFiltre
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target?.id==='hemBestallTitel'&&aktuellRutt?.id==='cockpit'){
  const details=$('hemBestallForm')?.querySelector?.('details');if(details&&!details.open){e.preventDefault();details.open=true;$('hemBestallFraga')?.focus?.();}
 }});
-document.addEventListener('click',e=>{
- const knapp=e.target?.closest?.('[data-fk-installning],[data-fk-logg]');if(!knapp)return;
- const avancerat=$('fkAvancerat'),vy=$('vy');if(!avancerat||!vy)return;avancerat.open=true;
- const sok=$('fkInstSok');if(sok){sok.value='';fkInstFiltrera('');}
- const id=knapp.getAttribute('data-fk-installning');
+// Ändra öppnar formuläret direkt: yttre posten och, när det bara finns en rad, den inre utfällningen.
+function fkOppnaInstallning(id,rensaSok){
+ const avancerat=$('fkAvancerat'),vy=$('vy');if(!avancerat||!vy)return;
+ avancerat.open=true;
+ if(rensaSok){const sok=$('fkInstSok');if(sok){sok.value='';fkInstFiltrera('');}}
  const mal=id?[...vy.querySelectorAll('[data-inst]')].find(r=>r.dataset.inst===id):$('instLogg');
- if(mal){if(id)mal.open=true;mal.scrollIntoView?.({block:'start',behavior:'instant'});const fokus=mal.querySelector?.('summary,h2');if(fokus){if(fokus.tagName!=='SUMMARY')fokus.setAttribute('tabindex','-1');fokus.focus();}}
+ if(!mal)return;
+ if(id){
+  mal.open=true;
+  const inre=[...mal.querySelectorAll('details.inst-rad')].filter(x=>x.querySelector('form'));
+  if(inre.length===1)inre[0].open=true;
+ }
+ mal.scrollIntoView?.({block:'start',behavior:'instant'});
+ const fokus=mal.querySelector?.('summary,h2');
+ if(fokus){if(fokus.tagName==='H2')fokus.setAttribute('tabindex','-1');fokus.focus();}
+}
+document.addEventListener('click',e=>{
+ const andra=e.target?.closest?.('[data-inst-andra]');
+ if(andra){e.preventDefault();e.stopPropagation();fkOppnaInstallning(andra.getAttribute('data-inst-andra'),false);return;}
+ const knapp=e.target?.closest?.('[data-fk-installning],[data-fk-logg]');if(!knapp)return;
+ fkOppnaInstallning(knapp.getAttribute('data-fk-installning'),true);
 });

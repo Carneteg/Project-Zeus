@@ -160,7 +160,14 @@ class Flodet(unittest.TestCase):
         self.vakter.append(list(paths))
         return sv.provad(paths)
 
-    def kor(self, svar, gh, granskning=None, db=None, sandbox=None, prov=None, o=None):
+    def tom_fjarrgren(self):
+        # Delprov som bygger samma order två gånger pushar till samma gren. Commitens tid skiljer på en sekund
+        # ibland, och då nekas den andra pushen (ej fast-forward). Varje delprov får därför en tom fjärrgren.
+        for ref in subprocess.run(['git', '--git-dir', str(self.bare), 'for-each-ref', '--format=%(refname)',
+                                   'refs/heads/zeus/'], capture_output=True, text=True, check=True).stdout.split():
+            subprocess.run(['git', '--git-dir', str(self.bare), 'update-ref', '-d', ref], check=True)
+
+    def kor(self, svar, gh, granskning=None, db=None, sandbox=None, prov=None, o=None, **tillval):
         db = db or FakeDb()
         granskare = FakeVaxel(granskning or [[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',
                                                'input': {'godkand': True, 'motivering': 'Ordern är uppfylld och CI är grön.'}}]])
@@ -173,8 +180,42 @@ class Flodet(unittest.TestCase):
         res = pp.run_order(o, db=db, tokens=self.token, vaxel_factory=lambda klass, pv: fabrik[klass],
                            workroot=self.work / 'r', run_id=123, request=gh,
                            sandbox=sandbox or (lambda root, cmd, **k: (0, 'ok')), run=self.run_git,
-                           sleep=lambda s: None, **extra)
+                           sleep=lambda s: None, **extra, **tillval)
         return res, db
+
+    def test_sjalvbygget_utan_granskare_behaller_dagens_regel(self):
+        # Ägarbeslutet 2026-11-28 gäller bara projektrepon. Självbygget utan granskare från en annan familj stannar
+        # som i dag (granskningshinder, ingen merge och ingen fråga till ägaren), även om rådet skickas med.
+        for tillval in ({}, {'granskning_rad': True}):
+            with self.subTest(tillval=tillval):
+                self.tom_fjarrgren()
+                gh = FakeGitHub()
+                self.work = self.work.parent / ('w' + str(len(tillval)))
+                self.work.mkdir()
+                res, db = self.kor([[tool('write_file', 1, sokvag='docs/plan/sjalv.md', innehall='# Prov\n')],
+                                    [journal_anrop(2), tool('klar', 12, sammanfattning='Filen finns.')]], gh,
+                                   o=order(granskare=None), granskarfamiljer=lambda: ['anthropic'], **tillval)
+                self.assertIs(res['ok'], False)
+                self.assertEqual(res['verifieringsarbete'], 'reservgranskare_saknas')
+                self.assertNotIn('granskning', res)
+                self.assertEqual(db.namn(), ['zeus_byggorder_inlamnad', 'zeus_byggorder_granskningshinder'])
+                self.assertNotIn('PUT', [m for m, _, _ in gh.anrop])
+
+    def test_sjalvbygget_stoppar_nar_vaxeln_inte_kan_granska(self):
+        # Som i dag: en vald granskare som växeln inte kan köra stoppar bygget; ingen merge, ingen fråga om merge.
+        for tillval in ({}, {'granskning_rad': True}):
+            with self.subTest(tillval=tillval):
+                self.tom_fjarrgren()
+                gh, db = FakeGitHub(), FakeDb()
+                self.work = self.work.parent / ('v' + str(len(tillval)))
+                self.work.mkdir()
+                with mock.patch.object(pp, 'granska', side_effect=pb.ByggFel('växeln: ingen granskare')), \
+                        self.assertRaises(pb.ByggFel):
+                    self.kor([[tool('write_file', 1, sokvag='docs/plan/sjalv.md', innehall='# Prov\n')],
+                              [journal_anrop(2), tool('klar', 12, sammanfattning='Filen finns.')]], gh, db=db,
+                             **tillval)
+                self.assertNotIn('zeus_sjalv_granskad', db.namn())
+                self.assertNotIn('PUT', [m for m, _, _ in gh.anrop])
 
     def branch_files(self, name='refs/heads/zeus/s-11111111-123'):
         return subprocess.run(['git', '--git-dir', str(self.bare), 'show', '--name-only', '--format=', name],

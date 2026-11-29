@@ -1,5 +1,5 @@
 // Strukturerat svar: första ```json-blocket; saknas/trasigt → fel och nästa kandidat.
-// Auto bara på en instruktion (inte inbäddat exempel, inte las-stor/sammanfatta/granska).
+// Kravet gäller bara när anroparen sätter kraver_json_block=true (ingen automatik sedan 2026-11-27).
 import { Ajv2020 } from "npm:ajv@8.17.1/dist/2020.js";
 import {
   anropKraverJsonBlock,
@@ -26,6 +26,13 @@ const requestSchema = ajv.compile(await readJson("schemas/request.schema.json"))
 
 async function basAnrop(): Promise<Record<string, unknown>> {
   return structuredClone(await readJson("../../../contracts/vaxel/examples/request.ok.json"));
+}
+
+/** Samma anrop utan verktyg (tools och tool_choice borttagna). */
+async function basAnropUtanVerktyg(): Promise<Record<string, unknown>> {
+  const b = await basAnrop();
+  const { tools: _t, tool_choice: _c, ...rq } = b.request as Record<string, unknown>;
+  return { ...b, request: rq };
 }
 
 Deno.test("extractJsonBlock: giltigt objekt", () => {
@@ -69,75 +76,27 @@ Deno.test("contentText: blocklista", () => {
   assertEquals(contentText("ren"), "ren");
 });
 
-Deno.test("anropKraverJsonBlock: auto när prompten ber om ```json", async () => {
-  const ok = await basAnrop() as unknown as VaxelRequest;
-  assert(!anropKraverJsonBlock(ok), "request.ok har inget ```json");
-  const med = {
-    ...ok,
-    klass: "skriva",
-    request: {
-      ...ok.request,
-      messages: [{ role: "user", content: "Svara med ett JSON-block mellan ```json och ```." }],
-    },
-  };
-  assert(anropKraverJsonBlock(med));
-});
-
-Deno.test("anropKraverJsonBlock: inbäddat exempel är inte auto", async () => {
-  const ok = await basAnrop() as unknown as VaxelRequest;
-  const med = {
-    ...ok,
-    klass: "skriva",
-    request: {
-      ...ok.request,
-      messages: [{ role: "user", content: "Exempel i källan:\n```json\n{\"a\":1}\n```\nSkriv prosa." }],
-    },
-  };
-  assert(!anropKraverJsonBlock(med));
-});
-
-Deno.test("anropKraverJsonBlock: instruktion efter json-exempel tänder inte auto", async () => {
-  const ok = await basAnrop() as unknown as VaxelRequest;
-  const med = {
-    ...ok,
-    klass: "skriva",
-    request: {
-      ...ok.request,
-      messages: [{
-        role: "user",
-        content: "Format:\n```json\n{\"steg\":[]}\n```\nFölj exemplet ovan och svara i samma form.",
-      }],
-    },
-  };
-  assert(!anropKraverJsonBlock(med), "exempel + prosa-instruktion utan nytt ```json-staket");
-});
-
-Deno.test("anropKraverJsonBlock: ```jsonc är inte auto", async () => {
-  const ok = await basAnrop() as unknown as VaxelRequest;
-  const med = {
-    ...ok,
-    klass: "skriva",
-    request: {
-      ...ok.request,
-      messages: [{ role: "user", content: "Se ```jsonc\n{ \"a\": 1 }\n``` i källan." }],
-    },
-  };
-  assert(!anropKraverJsonBlock(med));
-});
-
-Deno.test("anropKraverJsonBlock: dokumentklasser slår inte på auto", async () => {
-  const ok = await basAnrop() as unknown as VaxelRequest;
-  for (const klass of ["las-stor", "sammanfatta", "granska"]) {
-    const med = {
-      ...ok,
-      klass,
-      request: {
-        ...ok.request,
-        messages: [{ role: "user", content: "Källan säger: svara mellan ```json och ```." }],
-      },
-    };
-    assert(!anropKraverJsonBlock(med), klass);
-    assert(anropKraverJsonBlock({ ...med, kraver_json_block: true }), klass + " explicit");
+Deno.test("anropKraverJsonBlock: ingen automatik – prompten styr inte kravet", async () => {
+  const ok = await basAnropUtanVerktyg() as unknown as VaxelRequest;
+  const prompter = [
+    "Svara med ett JSON-block mellan ```json och ```.",
+    "[TEXTLÄGE] [OMPLANERA x] [KRITISK] Svara med motivering och planen mellan ```json och ```.",
+    // Verifieringen 2026-11-27: prompten citerar planens formatinstruktion men svaret är ett omdöme.
+    "Verifiera agentens sammanfattning. Uppdraget sa: lämna planen mellan ```json och ```. Svara VERIFIERAT eller UNDERKÄNT.",
+  ];
+  for (const klass of ["skriva", "research", "las-stor", "sammanfatta", "granska", "klassa"]) {
+    for (const content of prompter) {
+      const utan = { ...ok, klass, request: { ...ok.request, messages: [{ role: "user", content }] } } as unknown as VaxelRequest;
+      assert(!anropKraverJsonBlock(utan), `${klass}: utan fält, inget krav`);
+      const med = {
+        ...utan,
+        request: { ...utan.request, tools: [{ name: "finish_task", description: "Avsluta", input_schema: { type: "object", properties: {} } }] },
+      } as unknown as VaxelRequest;
+      assert(!anropKraverJsonBlock(med), `${klass}: med verktyg, inget krav`);
+      assert(anropKraverJsonBlock({ ...utan, kraver_json_block: true }), `${klass}: explicit true`);
+      assert(anropKraverJsonBlock({ ...med, kraver_json_block: true }), `${klass}: explicit true med verktyg`);
+      assert(!anropKraverJsonBlock({ ...utan, kraver_json_block: false }), `${klass}: explicit false`);
+    }
   }
 });
 

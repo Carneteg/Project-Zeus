@@ -685,6 +685,13 @@
       "kalla": "Tobias i Claude Code-sessionen 2026-11-25 cirka 09:25 CET, ordagrant: \"ja 356 d4659304, 1049 du mergar\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-25). Svar på Claudes fråga om nytt drift-ja för 356 (#1049) efter ombyggnaden på main och GODKÄNN från fristående Opus-granskning på exakt 77a163d8. Ersätter \"1049 Ja\" (bundet till 83a77a32, se ersatta_godkannanden). Avgränsat till SQL 356 med nedanstående SHA256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "d4659304383c0cbd12dcd331cad0bb2ee62818cecb5204127f3722a4d9bba045",
       "rollback_sha256": "f1ee386907ba3bf46bfe8eb97dbe47165094971f0c5bae9a9c23216edc5bae3a"
+    },
+    "373": {
+      "datum": "2026-11-28",
+      "citat": "drift-ja 02251183dfd18bf8a9ea4555f46747d4548da552643c5c3fec61060f16e5e692",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-28 cirka 17:20 CET, ordagrant: \"drift-ja 02251183dfd18bf8a9ea4555f46747d4548da552643c5c3fec61060f16e5e692\". Svar på Claudes fråga om drift-ja efter fristående GODKÄNN på exakt ec60264f (PR #1155). Samma dag cirka 17:45 CET: \"du mergar DRIFT_JA för 373\". Avgränsat till SQL 373 med nedanstående SHA256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består. Driftordning: 373 före publicering av Växeln. 373 ersätter den strukna 368 (ersatta_godkannanden 368_2026_11_28_f4b3579d).",
+      "sql_sha256": "02251183dfd18bf8a9ea4555f46747d4548da552643c5c3fec61060f16e5e692",
+      "rollback_sha256": "8a5fb51a509f32195b24b031032a762d6bd474143739338a910769ab52dcd473"
     }
   },
   "readback_environment_audit": {
@@ -790,6 +797,16 @@
         "rollback_sha256": "f5c43299876fc58f88b6db329b0792a2eee50c7e5128745bca8dee9cb7b3edea"
       },
       "orsak": "Bunden till SQL 048e04d5ab26548c3dc14c9a6a2a58f41d8cf61a9ed26c9a289f222a7e41e91a (återställningen f5c43299876fc58f88b6db329b0792a2eee50c7e5128745bca8dee9cb7b3edea). Torrkörningen mot drift stoppade: ägaren körde den i Supabase SQL Editor 2026-11-26 cirka 13:45 CET och rapporterade ordagrant: \"364: självtestet är 6/8 efter installationen: 5. (c) ett modellfel i en utredning byter familj en gång (…): fixturen föll: malformed array literal: \"sjalvtest364a\"; 6. (d) ett uppdrag i kö längre än fordelare.ko_max_min blir ett ärende hos claude (…): inget ärende för uppdraget i kö ({\"nya\": 1, \"losta\": 0, \"vantar\": 0, \"uppdaterade\": 0})\". Ingenting installerades. Båda felen låg i självtestets egna satser och fixturer (del 5: \"= any ((select uteslutna ...))\" är underfrågeformen och jämför en text med en text[]; grenen körs bara när en annan modellfamilj är valbar, vilket den är i drift men inte i en tom databas. Del 6: molnexekveraren är på i drift, så fixturuppdraget fick en begärd molnkörning av triggern zeus_moln_uppdrag_vantar och var därmed inte i kö). Rättat självtest ger ny SQL 1605f38e8d51c3daf5459c86ac120adb1aadbd3650bdb0f5a93c84adc4bec216 och ny återställning 39f4c5c987d17f31edf5c2527bdd191cb6434930b90239b73c398fa493d66b16 (återställningen binder självtestets md5); ingen driftfunktion har ändrad kropp. Ja:t gäller inte den nya filen: nytt drift-ja bundet till den nya sha256 behövs och är inte givet."
+    },
+    "368_2026_11_28_f4b3579d": {
+      "tidigare_beslut": {
+        "datum": "2026-11-28",
+        "citat": "drift-ja f4b3579d45c1fb80e96acd7210a02b70cf411b49ad29d475349abe363ae50c7e",
+        "kalla": "Tobias i Claude Code-sessionen 2026-11-28 cirka 10:45 CET, ordagrant: \"drift-ja f4b3579d45c1fb80e96acd7210a02b70cf411b49ad29d475349abe363ae50c7e\" och \"Godkönt\". Tidigare samma dag: \"ja, bygg kontrollprovet och drift ja\" och \"Du mergar 368 och drift med sha256\" (orden i docs/zeus/AGARBESLUT.md, avsnittet 2026-11-28: kontrollprov för granskare). Svar på Claudes fråga om drift-ja efter fristående GODKÄNN på exakt 65636148. Avgränsat till SQL 368 med nedanstående SHA256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består. Driftordning: 368 före publicering av Växeln.",
+        "sql_sha256": "f4b3579d45c1fb80e96acd7210a02b70cf411b49ad29d475349abe363ae50c7e",
+        "rollback_sha256": "9bf2a3eb73346bd85e5beb14192fc1bf33e01214a32f9efe66750b3475901698"
+      },
+      "orsak": "Bunden till SQL f4b3579d45c1fb80e96acd7210a02b70cf411b49ad29d475349abe363ae50c7e (återställningen 9bf2a3eb73346bd85e5beb14192fc1bf33e01214a32f9efe66750b3475901698). Torrkörningen i drift 2026-11-28 (run 46150497712) stoppade vid självtestet 7/9; inget installerades. Tobias 2026-11-28: \"Stryk 368\". Filen ligger i supabase/migrations/strukna/ och ersätts av 373, som kräver ett eget drift-ja med sin egen sha256 (Claudes tolkning: strykningen upphäver detta ja)."
     }
   },
   "foreslag_drift_ja": {

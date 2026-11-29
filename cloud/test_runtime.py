@@ -150,7 +150,11 @@ class RuntimeTests(unittest.TestCase):
 
                 worker.run_task = run_task
                 worker.agent.run_agent = run_agent
-                with patch.object(m, 'can_park', return_value=True), patch.dict(os.environ, {'WRITE_ALLOWLIST': ''}):
+                with (
+                    patch.object(m, 'can_park', return_value=True),
+                    patch.dict(os.environ, {'WRITE_ALLOWLIST': ''}),
+                    patch('safety_v2.log_event'),
+                ):
                     m.run_once(worker, db, self.root)
                 inserts = [c for c in db.calls if c[:2] == ('agent_approvals', 'insert')]
                 self.assertEqual(len(inserts), 0 if text_only else 1)

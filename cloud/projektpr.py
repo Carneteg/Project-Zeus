@@ -13,6 +13,9 @@ Körs av .github/workflows/zeus-project-build.yml med en molnkörning (172/188):
              För egna projektrepon kan Växeln välja en granskare utanför byggarens familj.
   utfall     zeus_byggorder_inlamnad och zeus_byggorder_granskad (185, 189 lär av utfallet),
              uppdraget avslutas och zeus_moln_klar bokför runnern mot månadstaket.
+  adressen   #1134: efter en lyckad merge till main registreras projektets publicerade adress
+             https://zeus-<slug>.vercel.app med zeus_projekt_publicerad (081) när Vercels produktionsdeploy av
+             merge-commiten är klar. Förhandsvisningen är aldrig ett krav, och ett uteblivet svar stoppar inget.
 
 240: ett importerat repo (237, till exempel Carneteg/Mingle) byggs på samma väg med fem skillnader: nycklarna
 kommer från appens installation på just det repot (github_app.installation_token_import), grenen heter
@@ -87,7 +90,7 @@ class Avbruten(Exception):
 RPC = ('zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_granskad', 'zeus_moln_klar',
        'zeus_byggorder_forbedomning_underlag', 'zeus_byggorder_forbedomning_spara', 'zeus_forsok_logga',
        'zeus_byggorder_kontext', 'zeus_skyddsbrott_logga', 'zeus_bevis_logga', 'zeus_sjalv_granskad',
-       'zeus_import_granskad', 'zeus_byggorder_granskningshinder')
+       'zeus_import_granskad', 'zeus_byggorder_granskningshinder', 'zeus_projekt_publicerad')
 BEVIS_SOKVAG = re.compile(r'^[0-9a-f-]{36}/[0-9a-f-]{36}/(fore|efter)-(desktop|mobil)-(ljus|mork)\.png$')
 
 
@@ -117,6 +120,11 @@ class Databas:
     def granskarfamiljer(self):
         rows = self._c.table('zeus_routing').select('provider').eq('klass', 'granska').order('ordning').execute().data
         return list(dict.fromkeys(row['provider'] for row in rows))
+
+    def projekt_url(self, project_id):
+        """#1134: projektets registrerade adress (zeus_projektbyggen.url), eller None."""
+        rows = self._c.table('zeus_projektbyggen').select('url').eq('project_id', project_id).execute().data
+        return rows[0]['url'] if rows else None
 
     def installning(self, nyckel):
         rows = self._c.table('zeus_installningar').select('varde').eq('nyckel', nyckel).execute().data
@@ -275,6 +283,12 @@ class GitHub:
             raise pb.ByggFel(f'PR #{number} kunde inte mergas (HTTP {status})')
         return v.get('sha')
 
+    def kommentera(self, number, text):
+        """Ägarbeslutet 2026-11-28: en kommentar på PR:en (granskningens råd på projektvägen). Sant när GitHub tog emot den; kastar aldrig
+        för ett nej, eftersom rådet aldrig får stoppa leveransen."""
+        status, _ = self.call('POST', f'/issues/{int(number)}/comments', {'body': str(text)[:60000]})
+        return status == 201
+
 
 # 240: ett importerat repo. Zeus egna repon byggs aldrig här (självbygget har sin egen väg).
 IMPORT_REPO = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}')
@@ -320,6 +334,108 @@ def https_request(method, path, headers, body, maximum):
 
 
 INGEN_CI = 'ingen CI: projektet har ingen CI som kördes på PR:en; det räknas inte som grönt'
+
+# ---------------------------------------------------------------- #1134: den publicerade adressen
+
+# Vercel-projektet för ett eget repo heter zeus-<slug> (cloud/provision.py, prepare_own), och dess
+# produktionsadress är https://zeus-<slug>.vercel.app. Vercels GitHub-koppling sätter en commit-status
+# "Vercel" (eller "Vercel – <projekt>" när repot har flera Vercel-projekt) på merge-commiten i main.
+# Den läses med publiceringens nyckel (statuses: read); ingen Vercel-nyckel behövs.
+PUBLICERING_VANTA_S = 4 * 60
+PUBLICERING_INTERVALL_S = 20
+VERCEL_STATUS = re.compile(r'Vercel(?: [\u2013-] (.{1,100}))?')
+PRODUKTIONSADRESS = re.compile(r'https://(zeus-[a-z0-9][a-z0-9-]{1,28}[a-z0-9]\.vercel\.app)/?')
+
+
+def produktionsadress(slug):
+    return f'https://zeus-{slug}.vercel.app'
+
+
+def vercel_lage(gh, sha, slug):
+    """Vercels deploy av sha enligt commit-statusen: 'klar' (READY), 'vantar', 'fel' eller None (ingen status
+    från Vercel för projektet zeus-<slug>, eller statusen kunde inte läsas)."""
+    status, comb = gh.call('GET', f'/commits/{sha}/status')
+    if status != 200 or not isinstance(comb, dict):
+        return None
+    lagen = set()
+    for s in comb.get('statuses') or []:
+        m = VERCEL_STATUS.fullmatch(str(s.get('context'))) if isinstance(s, dict) else None
+        if not m or (m.group(1) is not None and m.group(1) != f'zeus-{slug}'):
+            continue
+        st = s.get('state')
+        lagen.add('klar' if st == 'success' else 'vantar' if st == 'pending' else 'fel')
+    # Ett fel eller en pågående deploy väger tyngre än en lyckad, om flera statusar finns.
+    for lage in ('fel', 'vantar', 'klar'):
+        if lage in lagen:
+            return lage
+    return None
+
+
+def adress_svarar(url, *, timeout=20):
+    """True när https://zeus-<slug>.vercel.app/ svarar 200 direkt (inga omdirigeringar följs)."""
+    import http.client
+    m = PRODUKTIONSADRESS.fullmatch(url) if isinstance(url, str) else None
+    if not m:
+        return False
+    conn = http.client.HTTPSConnection(m.group(1), timeout=timeout)
+    try:
+        conn.request('GET', '/', headers={'User-Agent': 'Zeus-byggare', 'Accept-Encoding': 'identity'})
+        res = conn.getresponse()
+        res.read(65536)
+        return res.status == 200
+    except (OSError, http.client.HTTPException):
+        return False
+    finally:
+        conn.close()
+
+
+def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, adress_get=adress_svarar,
+                           vanta_s=PUBLICERING_VANTA_S, intervall_s=PUBLICERING_INTERVALL_S):
+    """#1134: efter en lyckad merge till main. Returnerar {'registrerad', 'utfall', 'bevis', 'text'}.
+
+    Har projektet redan en adress (zeus_projektbyggen.url) registreras ingenting: zeus_projekt_publicerad (081) skriver
+    över url ovillkorligt, och en adress som ägaren eller en tidigare väg satt (egen domän) ska stå kvar.
+    Vercels produktionsdeploy av merge-commiten ska vara klar (commit-statusen success, bevis 'vercel_success'). Säger
+    Vercel ingenting om commiten under väntetiden räcker att adressen svarar 200 (bevis 'adress_svarar', ett svagare
+    bevis: sajten svarar, inte att just commiten är live). En pågående eller misslyckad deploy registrerar ingenting.
+    Förhandsvisningen (PR:ens head) läses aldrig här. zeus_projekt_publicerad kräver publicera i projektets mandat; ett
+    nej därifrån kastas vidare till anroparen, som bara loggar det."""
+    def utfall(kod, text, bevis=None):
+        return {'registrerad': kod == 'registrerad', 'utfall': kod, 'bevis': bevis, 'text': text}
+    slug = order.get('slug')
+    if not isinstance(slug, str) or not pb.SLUG.fullmatch(slug):
+        return utfall('ogiltig_slug', 'projektets slug är ogiltig; adressen registreras inte')
+    url = produktionsadress(slug)
+    if not SHA.fullmatch(str(sha)):
+        return utfall('okand_sha', 'merge-commiten är okänd; adressen registreras inte')
+    befintlig = db.projekt_url(order['project_id'])
+    if befintlig:
+        return utfall('har_redan_adress', f'projektet har redan adressen {str(befintlig)[:200]}; den skrivs inte över')
+    sett = None
+    bevis = 'vercel_success'
+    varv = max(1, int(vanta_s // max(1, intervall_s)) + 1)
+    for i in range(varv):
+        lage = vercel_lage(gh, sha, slug)
+        if lage == 'klar':
+            break
+        if lage == 'fel':
+            return utfall('deploy_misslyckad',
+                          f'Vercels produktionsdeploy av {sha[:12]} misslyckades; {url} registreras inte')
+        sett = sett or lage
+        if i < varv - 1:
+            sleep(intervall_s)
+    else:
+        if sett == 'vantar':
+            return utfall('deploy_ej_klar',
+                          f'Vercels produktionsdeploy av {sha[:12]} är inte klar; {url} registreras inte än')
+        if not adress_get(url):
+            return utfall('ingen_status',
+                          f'Vercel gav ingen status för {sha[:12]} och {url} svarar inte 200; registreras inte')
+        bevis = 'adress_svarar'
+    db.rpc('zeus_projekt_publicerad', {'p_projekt': order['project_id'], 'p_vercel': None, 'p_url': url})
+    grund = ('Vercels produktionsdeploy klar' if bevis == 'vercel_success'
+             else 'bara reservprovet: adressen svarar 200, Vercel gav ingen status')
+    return utfall('registrerad', f'publicerad adress registrerad: {url} ({grund})', bevis)
 
 
 def wait_ci(gh, sha, *, timeout=CI_VANTA_S, interval=CI_INTERVALL_S, sleep=time.sleep, now=None,
@@ -453,7 +569,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
               sandbox=pb.run_in_sandbox, run=subprocess.run, sleep=time.sleep, forbedom=None,
               bevis=bv.skarmdumpar, automerge=True, branch=None, github=None, vakt=None, orderfil_i_pr=True,
               ws_factory=pb.Arbetskatalog, tak_max_min=None, ci_timeout=CI_VANTA_S, prov=None, importkontext=None,
-              granskarfamiljer=None):
+              granskarfamiljer=None, publicering=None, granskning_rad=False):
     """Hela ordern. Returnerar ett utfall {'steg', 'ok', 'text', ...}. Kastar ByggFel när ordern
     inte kunde lämnas in (då lämnas den tillbaka som planerad via uppdragets fel).
 
@@ -464,7 +580,15 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
 
     240: importkontext (zeus_moln_bygge_start, nyckeln import) gör ordern till ett bygge i ett importerat repo: PR mot
     repots standardgren, byggarens avsnitt för ett befintligt projekt, inga Zeus-filer i repot utom när projektet redan
-    har docs/zeus/orders/, ingen CI blir "ingen CI" (aldrig grönt) och granskarens ja blir zeus_import_granskad."""
+    har docs/zeus/orders/, ingen CI blir "ingen CI" (aldrig grönt) och granskarens ja blir zeus_import_granskad.
+
+    #1134: publicering(order, db, gh, merge_sha, sleep=...) körs efter en lyckad merge och zeus_byggorder_granskad
+    (projektvägen ger registrera_publicering). Utfallet ändrar aldrig ordern; det står i 'publicering' och i texten.
+
+    Ägarbeslutet 2026-11-28: granskning_rad=True (bara _projekt_forbered) gör granskningen från en annan familj till
+    ett råd. Grön CI räcker för merge; granskningen som inte kunde genomföras eller underkände står i 'granskning' och
+    'granskningsrad', i texten och som kommentar på PR:en, och anmäls aldrig som granskningshinder (365). Gäller bara
+    när Zeus själv mergar (automerge) i ett projektrepo, aldrig självbygget eller ett importerat repo."""
     pb.normalisera_granskare(order)
     repo, slug = order['repo'], order['slug']
     journal = pb.journal_path(order)
@@ -476,6 +600,9 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     imp = importkontext if isinstance(importkontext, dict) else None
     if imp is not None:
         automerge = False  # 240: ett importerat repo mergas aldrig av Zeus, oavsett anroparen
+    # Ägarbeslutet 2026-11-28: rådet gäller bara projektvägen; självbygget (automerge=False) och importen behåller dagens regel.
+    rad = granskning_rad is True and automerge is True and imp is None
+    granskning = granskningsrad = None
     read_token = tokens(github_app.BUILD_READ_PERMISSIONS)
     bas_gren, privat = github(repo, read_token, request).repo_info() if imp is not None else ('main', True)
     # 240: i ett importerat repo står bara orderns mål, delen och gapsteget i det som hamnar i repot eller PR:en,
@@ -688,7 +815,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 ok, mot, utslag = granska(order, granskare, diff, rader, utfall['sammanfattning'],
                                           kontext.get('kriterier'), bevistext, ci_lage=lage, familjer=familjer)
             except pb.ByggFel:
-                if vald is not None:
+                if vald is not None and not rad:
                     raise
                 fel = 'Växeln kunde inte genomföra reservgranskningen i en annan familj.'
             kostnad = round(kostnad + granskare.total_sek, 4)
@@ -703,7 +830,35 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                     mot = (GRANSKARE_PREFIX + mot)[:2000]  # 249: fri modelltext är aldrig molnets miljöfel
                 granskarnamn = next(iter(granskare.modeller)) if familjer else f"{vald['leverantor']}/{vald['modell']}"
                 historik.update({'granskare': granskarnamn, 'kriterier': utslag})
-        if fel or (vald is None and not familjer):
+        if rad and lage == 'gron':
+            # Ägarbeslutet 2026-11-28: bara grön CI (projektvägen räknar aldrig "ingen CI" som grönt). Granskningen är ett råd.
+            if fel or (vald is None and not familjer):
+                granskning = 'rad_ej_genomford'
+                granskningsrad = {'utfall': granskning, 'motivering': fel or 'Ingen granskare var vald.', 'fynd': []}
+                historik.update({'granskare': None, 'kriterier': []})
+                radtext = 'granskningen kunde inte genomföras: ' + granskningsrad['motivering']
+            else:
+                granskning = 'godkand' if ok else 'underkand'
+                fynd = [u for u in (utslag or []) if not u['uppfyllt']]
+                granskningsrad = {'utfall': granskning, 'motivering': mot, 'fynd': fynd,
+                                  'granskare': historik.get('granskare')}
+                radtext = ('granskaren godkände: ' if ok else 'granskaren underkände: ') + mot
+            mot = ('CI grön; Zeus mergar efter grön CI (ägarbeslut 2026-11-28). Granskningen från en annan familj '
+                   'är ett råd och stoppar inte: ' + radtext)[:2000]
+            ok = True
+            if granskning != 'godkand':
+                kommentar = ('## Granskningens råd (stoppar inte)\n\n' + radtext + ''.join(
+                    f"\n- Kriterium {u['nr']}: {u['motivering']}" for u in granskningsrad['fynd'])
+                    + '\n\nGrön CI räcker för merge i projektrepon (ägarbeslut 2026-11-28).')
+                try:
+                    # Skyddsreglernas mönster döljs, så att en hemlighet i granskarens text aldrig hamnar på PR:en.
+                    granskningsrad['kommentar'] = bool(gh.kommentera(pr, skydd.dolj(kommentar)))
+                except Avbruten:
+                    raise  # GitHub avbröt jobbet; kor_korning avslutar körningen som avbruten
+                except Exception as e:  # noqa: BLE001  rådet får aldrig stoppa leveransen
+                    granskningsrad['kommentar'] = False
+                    print(f'Granskningens råd kunde inte kommenteras ({type(e).__name__})', file=sys.stderr)
+        elif fel or (vald is None and not familjer):
             mot = fel or ('Verifieringsarbete återstår: låsta kriterier saknar betrodda provbevis '
                           'för denna kodversion. Ingen AI-granskare krävs för byggstart.')
             kod = 'reservgranskare_saknas' if fel else 'kriteriebevis_saknas'
@@ -732,16 +887,32 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         return {'ok': True, 'pr': pr, 'url': url, 'branch': branch, 'head': head, 'kostnad_sek': kostnad,
                 'motivering': mot, 'granskad': res, 'vantar_pa_agaren': True, 'text':
                 f'PR #{pr} godkänd av granskaren; väntar på ägarens merge i beslutskön: {mot}'}
+    merge_sha = None
     if ok:
         try:
-            gh.merge(pr, head, f"Del {order['del_nr']}: {order['titel']} (#{pr})")
+            merge_sha = gh.merge(pr, head, f"Del {order['del_nr']}: {order['titel']} (#{pr})")
         except pb.ByggFel as e:
             ok, mot = False, f'Godkänd men {e}; ordern görs om mot aktuell main.'
     res = db.rpc('zeus_byggorder_granskad', {'p_order': order['order_id'], 'p_godkand': ok,
                                              'p_motivering': mot if len(mot) >= 10 else mot + ' (granskning)'})
+    text = f"PR #{pr} {'godkänd och mergad' if ok else 'underkänd'}: {mot}"
+    publicerad = None
+    if ok and publicering is not None:
+        # #1134: adressen registreras efter merge; inget här får ändra orderns utfall eller stoppa körningen.
+        try:
+            publicerad = publicering(order, db, gh, merge_sha, sleep=sleep)
+        except Avbruten:
+            raise  # GitHub avbröt jobbet; kor_korning avslutar körningen som avbruten
+        except Exception as e:  # noqa: BLE001  databasens nej (till exempel mandatet) eller ett transportfel
+            felrad = str(e)
+            publicerad = {'registrerad': False, 'utfall': 'fel', 'bevis': None, 'text':
+                          ('adressen kunde inte registreras: ' + felrad[felrad.index('zeus_spärr'):][:200]
+                           if 'zeus_spärr' in felrad else f'adressen kunde inte registreras ({type(e).__name__})')}
+        print('Publicering: ' + publicerad['text'], file=sys.stderr)
+        text += ' Publicering: ' + publicerad['text'] + '.'
+    utfall_rad = {'granskning': granskning, 'granskningsrad': granskningsrad} if granskning else {}
     return {'ok': ok, 'pr': pr, 'url': url, 'branch': branch, 'head': head, 'kostnad_sek': kostnad,
-            'motivering': mot, 'granskad': res, 'text':
-            f"PR #{pr} {'godkänd och mergad' if ok else 'underkänd'}: {mot}"}
+            'motivering': mot, 'granskad': res, 'publicering': publicerad, 'text': text, **utfall_rad}
 
 
 def _import_forbered(order, db, env, org):
@@ -780,7 +951,8 @@ def _projekt_forbered(order, db, env):
     def tokens(perms):
         return github_app.installation_token(org, app_id, key, permissions=perms,
                                              repositories=[order['slug']])
-    return {'tokens': tokens, 'granskarfamiljer': db.granskarfamiljer}
+    return {'tokens': tokens, 'granskarfamiljer': db.granskarfamiljer, 'publicering': registrera_publicering,
+            'granskning_rad': True}  # ägarbeslutet 2026-11-28: grön CI räcker; granskningen är ett råd
 
 
 def main(env=None, *, make_client=None):

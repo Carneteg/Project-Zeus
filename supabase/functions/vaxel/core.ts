@@ -35,7 +35,7 @@ export type VaxelRequest = {
   /** Valfri tillåten lista av modellfamiljer (provider-id). Saknas fältet = ingen begränsning; null avvisas (schema är array). */
   las_familjer?: string[];
   /** true = svar måste innehålla ett tolkbart ```json```-block; false = ingen formkontroll.
-   *  Saknas: auto bara när prompten ber om blocket och klassen inte är en dokumentklass (se anropKraverJsonBlock). */
+   *  Saknas fältet: ingen formkontroll (ingen automatik, se anropKraverJsonBlock). */
   kraver_json_block?: boolean;
   request: Record<string, unknown> & { messages: unknown[]; max_tokens: number };
 };
@@ -607,10 +607,6 @@ export function extractJsonBlock(text: string): { ok: true; value: unknown } | {
   }
 }
 
-/** Dokumentklasser där källtext kan innehålla ```json utan att svaret ska vara ett JSON-block.
- *  Auto där skulle räkna ett giltigt prosa-svar som fel, kosta upp till två försök och spärras en timme (353). */
-const JSON_AUTO_AV = new Set(["las-stor", "sammanfatta", "granska"]);
-
 /** Smal auto: prompten ber om ett ```json-svar.
  *  Inbäddade exempel (```json följt av { eller [ … ```) räknas bort först, så en
  *  instruktion som bara visar ett exempel direkt efter/kring ett json-block inte tänder auto.
@@ -637,15 +633,13 @@ export function promptBlob(request: Record<string, unknown>): string {
 }
 
 /** true om anropet kräver ett tolkbart ```json```-block i svaret.
- *  Explicit kraver_json_block vinner. Saknas fältet: auto bara när prompten ber om blocket
- *  (inte ett inbäddat exempel) och klassen inte är las-stor, sammanfatta eller granska.
- *  false stänger av kontrollen. typat_beslut har egen väg. */
+ *  Bara när anroparen uttryckligen sätter kraver_json_block=true. Ingen automatik: den läste
+ *  promptens text och tändes 2026-11-27 både för agentloopen (svar som tool_use) och för
+ *  verifieringen (prompten citerar planens formatinstruktion), och fällde alla modeller.
+ *  Planens form prövas av databasens mottagare. typat_beslut har egen väg. */
 export function anropKraverJsonBlock(b: Pick<VaxelRequest, "kraver_json_block" | "klass" | "request">): boolean {
   if (b.klass === "typat_beslut") return false;
-  if (b.kraver_json_block === true) return true;
-  if (b.kraver_json_block === false) return false;
-  if (JSON_AUTO_AV.has(b.klass)) return false;
-  return promptBerOmJsonBlock(promptBlob(b.request));
+  return b.kraver_json_block === true;
 }
 
 /** Felväg för strukturerat svar. status är alltid "fel" (aldrig "klar") och nasta är

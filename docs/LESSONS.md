@@ -2,6 +2,40 @@
 
 # Lessons ledger
 
+2026-11-28, Kommandobryggan #1144 (Claude GODKÄNN EFTER RÄTTNING): UI-etiketter får
+bara säga det datan bär. `puls.senaste[0]` / händelseloggen = "Senaste händelse",
+inte "verifierat resultat". "När Zeus agerar igen" visar bara `lage` + `sedan`
+(eller "Okänt") — inga hårdkodade intervall ("var 10:e minut") eller gissade scheman.
+Preliminär plan: bara status `forslag`/`godkand` med `repo_orsak`; mänsklig orsakstext,
+inte rå kod; visa en gång (inte både hinder och banner). Alla projekt: fråga plan per
+projekt, inte global `limit(200)`. sites-admin Vercel-bygge är BK-A (AUTONOMI.md),
+inte C-lista — Claude mergar efter GODKÄNN.
+
+2026-11-28, Kommandobryggan #1141 (Cursor): projektläget läses ur
+`zeus_projektens_lage` + `zeus_projekt_puls` + `zeus_byggplaner.repo_orsak`.
+`zeus_nasta_plan_hinder` är revoked för authenticated (237) — lägg inte klientanrop
+utan grant-migration. Plan med `repo_orsak` visas som preliminär. Reservera plats för
+projektledarens beslut innan Claudes migration finns.
+
+2026-11-28, BYGGPLAN K5 / «ingen väntar»: när Cursor-uppdrag väntar
+CI/merge (#1136, #1144) ta nästa redo BYGGPLAN-rad utan beroenden (K5
+PR-mall), reservera egen `cursor/`-gren och rör inte andras öppna PR:er.
+`.github/pull_request_template.md` är C-lista — Cursor öppnar PR, Tobias
+mergar. BYGGPLAN.json-status uppdateras när #1142 är på main.
+
+2026-11-28, projektmall #1134 (Cursor, Claude-block): `projektmall/tests/` kopieras
+in i varje zeus-projekt-cell — inga prov får kräva `cloud.provision` eller
+Project-Zeus som cwd. Zeus-prov (MALL_MAX, provisionerad `npm test`) hör hemma i
+`tests/test_projektmall.py`. Malltester måste tåla att `{{slug}}` redan är insatt.
+
+2026-11-27, projektmall #1134 (Cursor): mergekrav i zeus-projekt-celler är bara
+CI-jobbet `test` → `npm test`. `Vercel Preview` får dokumenteras som synlig men
+får aldrig vara klart-när- eller mergekrav i mallen; lägg negativa proven i
+`projektmall/tests/`. Ändring i `RESERVATIONER.json` kräver ombyggnad av
+`sites-admin/v3/index.html` (`node sites-admin/build.mjs`) annars faller
+`tests.test_contracts`.
+
+
 2026-11-26, protokoll #1095 (Claude GODKÄNN EFTER RÄTTNING på c3608147): ett
 "hashbundet" ja utan SQL-fil är inte drift-ja. RLS-väntelistan får ingen
 `DRIFT_JA.json`-post förrän Tobias har sett filens sha256 och själv bekräftat
@@ -1264,6 +1298,10 @@ När main och en `cursor/`-gren båda ändrat `docs/zeus/RESERVATIONER.json`: ta
 
 Ersatt 2026-11-26: auto på varje förekomst av ```json är för brett (se raden samma datum). Det som består: saknas eller trasigt block när kravet gäller → `status=fel` med kostnad, sedan nästa kandidat. `typat_beslut` har egen väg.
 
+## 2026-11-27 — Växeln: JSON-kontrollen gäller inte en agentloop med verktyg
+
+Auto-kravet på ` ```json`-block (2026-11-26 nedan) läser bara textdelen av svaret. Agentloopen skickar alltid verktyg, och svaret kan då vara `tool_use` med slutsvaret i `finish_task`. Följd i drift 27/11: Elpriskollens `[OMPLANERA]` fälldes på alla sex modeller med "saknar JSON-block" och modellerna spärrades en timme. Regel: auto är av när `request.tools` är en icke-tom lista; explicit `kraver_json_block: true` vinner. En ny formkontroll i Växeln ska provas mot den verkliga anropsformen från arbetaren (med verktyg), inte bara mot ett textsvar.
+
 ## 2026-11-26 — Växeln: smal JSON-kontroll, ren felväg, Tobias mergar
 
 Auto på ```json var som helst i prompten räknar ett giltigt prosa-svar i `las-stor`, `sammanfatta` och `granska` som fel, kostar upp till två försök och spärrar modellen en timme (353). Auto: ta bort inbäddade exempel-staket (` ```json` + `{`/`[` … ` ``` `) först; kvarvarande ` ```json\b` är instruktion. Ordgräns så ` ```jsonc` inte träffar. Explicit `kraver_json_block: true` vinner; `false` stänger av. Omärkt ` ``` ` = saknar JSON-block (medvetet strikt). Beslutet (`status: "fel"`, `nasta: "fortsatt"`, avbryt för las-stor och kontrollprov) ligger i `struktureratSvarBeslut`. Felvägen i `index.ts` måste bokföra `kostnad_sek: cost` (inte 0) — prov i `strukturerat_svar_test.ts` och `test_contracts.py`. `supabase/functions/` står i mergevaktens `C_MAPPAR`: Tobias mergar, Cursor mergar inte. Ingen klient skickar `kraver_json_block` före publicering.
@@ -1292,6 +1330,10 @@ Läs `zeus_handelselogg` med `.eq('project_id', id)`. Client-filter `!h.project_
 
 `tests.test_cockpit_live` kräver `.innehall ≥1600` och `vanster≤1` på 1920 (Tobias 2026-11-24). All `.app`-padding utöver `--sidobredd` skapar `vanster > 1` och krymper bredden. Lösning: `pr-rail-visa` visar rälen överallt (fixed, utanför flödet); `pr-rail-skjut` (bara `rutt.niva==='projekt'`) skjuter innehållet. På Zeus: `pointer-events:none` på rälen och `auto` på länkar, annars fångar den forenklad `.fk-mer`. Rör aldrig `.topp`.
 
+## 2026-11-27 — Just nu (#1110): läget före pulsen
+
+Rutan Just nu på cellvyerna ska svara beslut → ägare ur `zeus_projektens_lage` → okänt. Pulsens `orsak` ("Nästa del har ingen byggorder än") får aldrig styra när läget finns. Svarsknappar via `beslutKort` (samma `data-svar` → `svaraBeslut`). Portföljens Just nu-lista läser samma läge.
+
 ## 2026-11-26 — Projektrail B3: smal ikonrad (Tobias)
 
 Overlay-räl på Zeus täckte innehållet (B3). Tobias: "Smal ikonrad (Rekommenderas)". Ihopfälld ~56 px (`--railikon`) med `padding-left: var(--railikon)` på `#innehall` (inte `.app`, inte `.topp`, inte `railikon+40`) ger överlapp 0 och `#vy ≥1600` på 1920 (1700−56−40 forenklad-höger). Välj `#innehall`: forenkladens `.innehall:has(#ckSkal…)` har ID-specificitet. Mät `#vy`, inte bara `.innehall`-lådan. Utfälld: `pr-rail-opp` overlay som fångar klick; Escape/klick utanför. Projektnivå: `pr-rail-skjut`. Överlappsprov: `tests.test_projekt_rail_overlap`.
@@ -1314,3 +1356,7 @@ Regex mot `zeus-vantelista.js` fäller inte att `!samtycke` tas bort. Kör skrip
 ## 2026-11-25 — Projektmall kontakt mot låtsad adress
 
 K7-mallen får kontaktformulär med `data-url` på `https://example.invalid/zeus-kontakt` tills Claude K7 är i drift. Samma mönster som väntelistan: `text/plain`, `credentials: "omit"`, validera fält före låtsad URL, inga nycklar.
+
+## 2026-11-28 — Inställningssökningen måste visa tabellvärdet på raden
+
+`arbetsyta.budget` ligger i `zeus_workspaces.monthly_budget_sek`, inte i `zeus_installningar.varde`. Raden ska visa det värdet och en knapp Ändra som öppnar den inre `details.inst-rad` direkt. En rad utan ett enda värde ska visa Öppna, inte bara ett rubrikstarkt namn. Kortet Pengar läser förbrukning ur `zeus_cell_ekonomi` (gemensamt och Zeus utan projekt) och modelltrafik ur `zeus_vaxel_log` med status reserverad, klar, fel och osäker. Det gemensamma månadstaket är det enda som stoppar (252). Bygg om `sites-admin/v3/index.html` i samma commit, annars läser `test-v3-installningar.cjs` den gamla sidan. Genvägen Ändra fokuserar summary, inte fältet: `test_setting_shortcut_retains_keyboard_tab_stop` kräver att summary är `document.activeElement`. Stubben i `test_forenklad_brygga.py` får inte ge arbetsytan samma belopp som `budget.manadstak_totalt_sek`, för `test_unknown_summary_and_read_only_protected_routes` förbjuder `5 000` när inställningstabellen inte kan läsas.
