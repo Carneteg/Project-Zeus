@@ -1,0 +1,8 @@
+# Annars serverar Vercel hela roten. tests/vercelignore.test.js fäller läckor (styrfiler,
+# dolda filer, symlänkar, jokertecken), blanktecken och literala sökvägar som inte släpps
+# ut; dynamiska sökvägar, innerHTML och setAttribute varnar bara.
+/*
+!/index.html
+!/zeus-besok.js
+!/zeus-vantelista.js
+!/zeus-kontakt.js
