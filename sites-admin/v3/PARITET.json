@@ -1150,6 +1150,16 @@
    "motivering": "Tobias 2026-11-25 (#1091)."
   },
   {
+   "id": "beslut.bestall-funktion",
+   "funktion": "Beställ funktion: formulär vad/varför/prioritet och lista med läge inkommen→levererad (zeus_funktion_bestall, #1153 K9)",
+   "idag": null,
+   "ny": "#beslut",
+   "niva": "global",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Tobias 2026-11-28: gör denna (#1153). Datalager via separat Claude-migration."
+  },
+  {
    "id": "projekt.company-map",
    "funktion": "Company map: organisationsschema med Tobias överst, projektledaren per projekt och de delade rollerna; Gör nu och Varför ordagrant ur roll-loggen (375), Inte byggd avskilt",
    "idag": null,

@@ -410,6 +410,7 @@ m364=""
 m365=""
 m366=""
 m367=""
+m370plus=""
 m373=""
 m345=""
 fore304=""
@@ -551,6 +552,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 343:s, 355:s och 308:s självtest; den prövas sist, på en egen driftlik bas i driftens ordning
   # (tests/db/stoppad_omplanering_367.sh).
   if [ "$(basename "$f")" = "367_stoppad_omplanering.sql" ]; then m367="$f"; continue; fi
+  # 370–372 provas i samma driftlika kedja som 367.
+  case "$(basename "$f")" in 370_*.sql|371_*.sql|372_*.sql) m370plus="$m370plus $f"; continue;; esac
   # 373 (granskarprov i återprovskedjan; ersätter den strukna 368) ersätter 273:s zeus_modellanslutning_slutfor och
   # zeus_modellanslutning_kandidat, som 365:s prov kräver i 273:s form; den prövas sist, på en egen driftlik bas i driftens
   # ordning (tests/db/granskarprov_373.sh).
@@ -2632,7 +2635,7 @@ elif ! sh "$DIR/avsikt_tolka_366.sh" "$DB"; then echo "prov 366 misslyckades" >&
 # planeringsuppdrag, efter exakt ett, andra svepet inget nytt, de andra projekten orörda, förslaget till ägaren och ägarens
 # ja), mutationer, nattpasset före och efter, återställningen och 367 igen (tests/db/stoppad_omplanering_367.sh).
 if hoppa 367; then :; elif [ -z "$m367" ]; then echo "367 saknas i kedjan" >&2; fail=1
-elif ! sh "$DIR/stoppad_omplanering_367.sh" "$DB"; then echo "prov 367 misslyckades" >&2; fail=1; fi
+elif ! sh "$DIR/stoppad_omplanering_367.sh" "$DB" $m370plus; then echo "prov 367/370–372 misslyckades" >&2; fail=1; fi
 # 373: granskarprov i återprovskedjan (ägaren har sagt ja till ett kontrollprov; ersätter den strukna 368). På en egen
 # driftlik bas i driftens ordning: 273:s källor före 373, stopp vid okänd källa, driftens form (en anslutning med prov för
 # klassa-modellen hos granskarens leverantör), torrkörningens mönster, 373 två gånger med självtestet 9/9, ägarens väg

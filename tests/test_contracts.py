@@ -36,6 +36,9 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # Ändrar du ett kontrakt måste du ändra raden här i samma commit. Det är
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
+    "rpc/zeus_funktion_bestall.args.schema.json": "0f8539577098a9ebb6f8a3472787200dd430a8835da413adcca329c5b744042c",
+    "rpc/zeus_funktion_bestall.response.schema.json": "18aa290c7ef640798bdf72c96d4909da1ad576b0d6807c0ed7313c073aea12ac",
+    "views/zeus_funktion_bestallning.row.schema.json": "51e2b18303f6a8ac4a1fc29e91fda6b2f47c86a4a74e7c678d5f57eaf788337a",
     "rpc/zeus_baslinje_kostnad_332.response.schema.json": "82586cd3a053f76078bb92f4735a8b9cac38e31cd4353603692062bfdc04dc34",
     "rpc/zeus_baslinje_kostnad_332.args.schema.json": "f65b7a534340002cdb7873f653252930924563b6a169ef29f54f65711ecf3634",
     "merge-identity.schema.json": "b05329a6a37dcb368fbc674deade2b6fa134ca1a5261ce87d8195d0fd83c8427",
