@@ -707,7 +707,7 @@
         {
           "tid": "2026-11-28T08:00:02+01:00",
           "kalla": "github:Carneteg/Project-Zeus",
-          "ref": "Actions zeus-cloud-run, körning 46119140362",
+          "ref": "Actions-arbetsflödet Zeus cloud executor (manual takeover test), .github/workflows/zeus-cloud-run.yml, körning 46119140362",
           "fakta": "Senaste molnkörningen före 10:00 startade 08:00 på main 8a098286, alltså före #1138. Molnet checkar ut koden vid varje körning; ingen körning har ännu gått med regeln om granskning som råd."
         }
       ],
@@ -746,7 +746,7 @@
         },
         {
           "kalla": "github:Carneteg/Project-Zeus",
-          "ref": "Actions zeus-cloud-run, körning 46119140362"
+          "ref": "Actions-arbetsflödet Zeus cloud executor (manual takeover test), .github/workflows/zeus-cloud-run.yml, körning 46119140362"
         },
         {
           "kalla": "zeus_projektmandat_tillagg",

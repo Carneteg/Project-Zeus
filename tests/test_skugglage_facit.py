@@ -122,10 +122,22 @@ class FacitForm(unittest.TestCase):
         self.assertIsNone(HEMLIGT.search(self.radtext))
         self.assertIsNone(HEMLIGT.search(TEXT.read_text(encoding="utf-8")))
 
-    def test_texten_tar_upp_varje_punkt(self):
-        text = TEXT.read_text(encoding="utf-8")
+    def test_tabellen_stammer_med_facit(self):
+        """Tabellen i FACIT-ELPRISKOLLEN.md: exakt en rad per punkt, med kolumnerna Punkt, Tid, Läget, Rätt och
+        Godtagbart. Rätt ska vara punktens ratt och Godtagbart (där – är tom) mängden godtagbara."""
+        rad = re.compile(r"^\| (P\d+) \| [^|]+ \| [^|]+ \| ([^|]+) \| ([^|]+) \|$")
+        rader = {}
+        for rad_text in TEXT.read_text(encoding="utf-8").splitlines():
+            m = rad.match(rad_text)
+            if m:
+                rader.setdefault(m.group(1), []).append((m.group(2).strip(), m.group(3).strip()))
+        self.assertEqual(set(rader), {p["id"] for p in self.punkter}, "tabellens punkter skiljer sig från facit")
         for p in self.punkter:
-            self.assertRegex(text, rf"\b{p['id']}\b.*`{p['ratt']}`", f"{p['id']}: saknas eller annan åtgärd i texten")
+            self.assertEqual(len(rader[p["id"]]), 1, f"{p['id']}: inte exakt en tabellrad")
+            ratt, godtagbart = rader[p["id"]][0]
+            self.assertEqual(ratt, f"`{p['ratt']}`", f"{p['id']}: rätt i tabellen är inte ratt")
+            mangd = set() if godtagbart == "–" else {g.strip().strip("`") for g in godtagbart.split(",")}
+            self.assertEqual(mangd, set(p["godtagbara"]), f"{p['id']}: godtagbart i tabellen är inte godtagbara")
 
 
 if __name__ == "__main__":

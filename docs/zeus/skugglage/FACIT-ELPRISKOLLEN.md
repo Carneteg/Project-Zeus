@@ -83,6 +83,6 @@ Vad beläggen visade:
 
 ## Hur underlaget togs fram
 
-Bara `SELECT` mot produktionsdatabasen och läsning av `zeus-projekt/elpriskollen` och ärende #1134 genom GitHubs REST-API. Tabellerna: `agent_tasks`, `agent_events`, `zeus_rokprov`, `zeus_byggplaner`, `zeus_byggorder`, `zeus_projektanalys`, `zeus_repo_lasningar`, `zeus_projektbyggen`, `zeus_arende`, `zeus_installning_logg` och `zeus_projektmandat_tillagg`, och körningarna av `zeus-cloud-run` i GitHub Actions. Rökprovets rader gäller sandlådan, inte Elpriskollen, och används inte som underlag; de bekräftar bara att regeln i P8 senare användes.
+Bara `SELECT` mot produktionsdatabasen och läsning av `zeus-projekt/elpriskollen` och ärende #1134 genom GitHubs REST-API. Tabellerna: `agent_tasks`, `agent_events`, `zeus_rokprov`, `zeus_byggplaner`, `zeus_byggorder`, `zeus_projektanalys`, `zeus_repo_lasningar`, `zeus_projektbyggen`, `zeus_arende`, `zeus_installning_logg` och `zeus_projektmandat_tillagg`, och körningarna av arbetsflödet "Zeus cloud executor (manual takeover test)" (`.github/workflows/zeus-cloud-run.yml`) i GitHub Actions. Rökprovets rader gäller sandlådan, inte Elpriskollen, och används inte som underlag; de bekräftar bara att regeln i P8 senare användes.
 
 Underlaget innehåller referenser, inga hemligheter och inga personuppgifter. Ägaren kallas ägaren. Fältet `efterhand` säger vad som hände sedan; det är till för granskningen och visas aldrig för modellen.
