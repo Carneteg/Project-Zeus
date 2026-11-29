@@ -1,0 +1,17 @@
+{
+  "id": "claude-plan-agarbeslut-20261129",
+  "vad": "Ägarbeslut 29/11: Tobias ord under dagen ordagrant i AGARBESLUT.md (avsnittet \"29/11 2026: ägarens ord under eftermiddag och kväll\", med Claudes tolkningar märkta), och statusar i BYGGPLAN.json: C1, C2, C3, K3, K8 och Z0 klara; C11, C15, K9, X2 och X3 pågår; K9:s grind på Z5 hävd (\"K9 nu\"). Bokför enligt BYGGPLAN.md punkt 5:s undantag också status och länk på andra parters rader (K3, K8 och K9 hos Cursor, X2, X3 och X4 hos Codex). Ingen migration, ingen kod.",
+  "kedjesteg": "styrning (ägarbeslut och byggplan)",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic)",
+  "reserv": "codex",
+  "arende": 1134,
+  "status": "pågår",
+  "skrivomrade": "docs/zeus/AGARBESLUT.md, docs/zeus/BYGGPLAN.json, docs/zeus/reservationer/uppdrag/claude-plan-agarbeslut-20261129.json (egen rad)",
+  "klart": "AGARBESLUT och BYGGPLAN mergade; python3 scripts/byggplan.py ger rätt nästa uppgift per part",
+  "beroenden": [],
+  "kraver_tobias": "Nej: Tobias 2026-11-29: \"du mergar plan-PR:en\" (AGARBESLUT.md och BYGGPLAN.json står på C-listan). Fristående GODKÄNN på exakt head och grön CI krävs.",
+  "lage": "Pushad till claude/plan-agarbeslut-20261129; ingen PR. C7, C12, C13 och X4 står kvar som redo med migrationen i lank, eftersom byggplan.py nekar pågår medan C6, C11 respektive X1–X3 inte är klara.",
+  "gren": "claude/plan-agarbeslut-20261129",
+  "pr": null
+}

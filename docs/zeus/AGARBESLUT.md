@@ -1,5 +1,82 @@
 # Ägarbeslut
 
+## 29/11 2026: ägarens ord under eftermiddag och kväll
+
+Underlag: Tobias i Claude Code-sessionen 2026-11-29. Orden står ordagrant inom citattecken, i den ordning de sades. Tiderna är inte antecknade. Flera av orden "NNN du mergar" sades mer än en gång (flera gånger); vilka och hur många gånger är inte antecknat. Allt i kolumnen *Betyder i praktiken* som inte står inom citattecken är Claudes beskrivning, och tolkningar är märkta *Claudes tolkning:*. Uppdragsraden: `claude-plan-agarbeslut-20261129` i [`reservationer/uppdrag/`](reservationer/uppdrag/claude-plan-agarbeslut-20261129.json).
+
+### Förmiddag och tidig eftermiddag (inte tidigare införda)
+
+| Tobias ord, ordagrant | Gäller | Betyder i praktiken |
+|---|---|---|
+| "1162 du mergar" | PR [#1162](https://github.com/Carneteg/Project-Zeus/pull/1162), Växelns publiceringsworkflow (C1) | Merge-ja till Claude för just #1162 efter fristående GODKÄNN och grön CI. Mergad 21b97f34. |
+| "säg till när den är mergad och publicerad" | #1162 och publiceringen av Växeln | Claude rapporterar när #1162 är mergad och Växeln är publicerad. |
+| "K8, du kan ta den då Cursor är limiterad till nästa vecka." | K8 ([#1152](https://github.com/Carneteg/Project-Zeus/issues/1152)), Cursors uppgift | Engångsundantag: Claude bygger K8 i Cursors område, med Cursor kvar som reserv. Mergad som #1163 (ab204351). |
+| "Strunta i frysklausulen" | Ägarfrågan i avsnittet 2026-11-28 om ordern "Zeus klarar sina uppdrag" (frysningen mot 11/12-provet) | *Claudes tolkning:* frysningen "Inga nya projekt, leverantörer, agenter eller vyer förrän steg 1–5 är klara" hindrar inte det som byggplanen kräver till 11/12, till exempel C7. Ägarfrågan är därmed besvarad. |
+| "vi kör på din rekommendation" | Claudes rekommendation i samma samtal | Ja till Claudes rekommendation i frågan just före. Vilken fråga det var är inte antecknat här. |
+| "bygg c17 efter k8" | C17, som i byggplanen är Z0 (Actions-kostnaden) | Claude bygger Z0 efter K8. Mergad som [#1164](https://github.com/Carneteg/Project-Zeus/pull/1164) (ee44e774). |
+| "Du tar cursors uppgifter för idag" | Cursors rader i byggplanen 29/11 | Engångsundantag för 29/11: Claude bygger Cursors uppgifter (bland dem K2, K3 och K6, på `claude/`-grenar), med Cursor kvar som reserv. |
+| "merga den när granskningen är klar" | PR:en i samma samtal | Merge-ja till Claude efter fristående GODKÄNN och grön CI. *Claudes tolkning:* ordet gäller den PR som samtalet just då gällde och ingen annan; vilken PR är inte antecknat här. |
+| "kan du tillse att flera subagenter påbörjar annat arbete som är i backlogg eller skalkl göras?" | Arbetssättet | Claude startar fler underagenter på uppgifter i byggplanen som är redo. |
+
+### Eftermiddag och kväll
+
+| Tobias ord, ordagrant | Gäller | Betyder i praktiken |
+|---|---|---|
+| "ja, bygg delningen av RESERVATIONER.json" | Uppdraget `claude-reservationer-per-fil-20261129` | Claude bygger delningen: nya rader som egen fil i `docs/zeus/reservationer/`. |
+| "reservationer du mergar" och "1170 du mergar" | PR [#1170](https://github.com/Carneteg/Project-Zeus/pull/1170) | Merge-ja till Claude för just #1170. Mergad 17c52ba4. |
+| "ANVÄND fler underagenter att bygga klart zeus" | Arbetssättet | Claude låter fler underagenter bygga byggplanens uppgifter parallellt. |
+| "Det är väldigt många underagenter i omlopp. Håller vi kvalite och koordination i detta med zeus´?" | Tobias fråga om arbetssättet | En fråga, inget beslut. Claude svarade med en fast mergeordning och ett tak för hur många nya byggare som startas. |
+| "377 du mergar" | Migration 377, projektledaren (C7) | Merge-ja till Claude för den PR:en. |
+| "378 du mergar" | Migration 378, QA-rollen (C13) | Merge-ja till Claude för den PR:en. |
+| "380 du mergar" | Migration 380 (grenen `claude/leveranskvitto-380`) | Merge-ja till Claude för den PR:en. |
+| "375 du mergar" | Migration 375, roll-loggen (C11), PR [#1169](https://github.com/Carneteg/Project-Zeus/pull/1169) | Merge-ja till Claude för #1169. |
+| "379 du mergar" | Migration 379, rökprovet hela vägen (C15) | Merge-ja till Claude för den PR:en. |
+| "381 du mergar" | Migration 381, rådslaget (C12) | Merge-ja till Claude för den PR:en. |
+| "370 du mergar" | Migration 370, Codex PR [#1143](https://github.com/Carneteg/Project-Zeus/pull/1143) (X2) | Merge-ja till Claude för #1143. |
+| "371 du mergar" | Migration 371, Codex PR [#1145](https://github.com/Carneteg/Project-Zeus/pull/1145) (X3) | Merge-ja till Claude för #1145. |
+| "372 du mergar" | Migration 372, Codex PR [#1146](https://github.com/Carneteg/Project-Zeus/pull/1146) (X4) | Merge-ja till Claude för #1146. |
+| "374 du mergar" | Migration 374, Codex PR [#1157](https://github.com/Carneteg/Project-Zeus/pull/1157) (X5) | Merge-ja till Claude för #1157. Mergad 7cc2545c. |
+| "K6 du mergar" | K6, PR [#1168](https://github.com/Carneteg/Project-Zeus/pull/1168) (Company map) | Merge-ja till Claude för #1168. Mergad 74e0b909. |
+| "C15 du mergar" | C15:s PR (migration 379) | Merge-ja till Claude för den PR:en. |
+| "Z0 du mergar" | Z0, PR [#1164](https://github.com/Carneteg/Project-Zeus/pull/1164) | Merge-ja till Claude för #1164 (`.github/` står på C-listan). Mergad ee44e774. |
+| "kartan du mergar" | Kartan | *Claudes tolkning:* kartan är Company map i K6 (#1168). |
+| "C12 du mergar" | C12:s PR (migration 381) | Merge-ja till Claude för den PR:en. |
+| "C13 du mergar" | C13:s PR (migration 378) | Merge-ja till Claude för den PR:en. |
+| "C2 du mergar" | C2, PR [#1175](https://github.com/Carneteg/Project-Zeus/pull/1175) | Merge-ja till Claude för #1175 (`cloud/` har CODEOWNERS). Mergad bf7d23e4. |
+| "K3 du mergar" | K3, PR [#1174](https://github.com/Carneteg/Project-Zeus/pull/1174) | Merge-ja till Claude för #1174. Mergad 1a2698a0. |
+| "K4 du mergar" | K4:s PR | Merge-ja till Claude för den PR:en. |
+| "Z1 du mergar" | Z1:s PR | Merge-ja till Claude för den PR:en. |
+| "Z2 du mergar" | Z2:s PR | Merge-ja till Claude för den PR:en. |
+| "Z3 du mergar" | Z3:s PR | Merge-ja till Claude för den PR:en. |
+| "Z4 du mergar" | Z4:s PR | Merge-ja till Claude för den PR:en. |
+| "Z5 du mergar" | Z5:s PR | Merge-ja till Claude för den PR:en. |
+| "K9 du mergar" och "K9 nu" | K9, Cursors PR [#1154](https://github.com/Carneteg/Project-Zeus/pull/1154) | Merge-ja till Claude för #1154 (fanns redan 28/11: "du mergar 1154"). "K9 nu" ersätter svaret 28/11 "Vänta till efter steg 5". |
+| "du får ta in main i 1154" | Cursors PR #1154 | Engångsundantag mot kanon 2026-11-25: Claude får merga in main (merge-commit) i Cursors gren för #1154. |
+| "du får pusha rättningar till 370–372" | Codex PR:er #1143, #1145 och #1146 | Engångsundantag mot kanon 2026-11-25: Claude får pusha rättningar till de tre grenarna. |
+| "Godkänt 1143, 1145, 1146, 1167, 1169, 1154" | PR #1143, #1145, #1146, #1167, #1169 och #1154 | Tobias godkänner de sex PR:erna. Det är inget drift-ja; drift kräver ett ja bundet till SQL-filens sha256. |
+| "375 drift-ja 6fd5c82c9ff98486b76ecbe47197497eefa9c80e933b73c2b95fd38387078f2b" | SQL-filen för migration 375 | Drift-ja bundet till exakt den sha256-summan. Ett ändrat SQL ger ett nytt ja. |
+| "376 drift-ja 2c58227af361b77091f6fa58887cfb41bcd701166dbfc9b909c3d40e988cbc90" | `supabase/migrations/376_leveranskvitto.sql` | Drift-ja bundet till exakt den sha256-summan. Infört i `DRIFT_JA.json` (#1173). 376 i drift, kvitto #1176. |
+| "370 drift-ja ec5931869e0fa9c75e8a50b5f4ecc464a42e9bbf2061079500680c29d6edf13d" | SQL-filen för migration 370 | Drift-ja bundet till exakt den sha256-summan. |
+| "371 drift-ja c26e5f9f1144f2dcbeb82e751026d0cd26c1a4acdff433953ca87658f4780006" | SQL-filen för migration 371 | Drift-ja bundet till exakt den sha256-summan. |
+| "372 drift-ja 45a2cb90b9f7d07fd582dbfb1874797ee411a611a9a19a0dffb46b3dc558ce4f" | SQL-filen för migration 372 | Drift-ja bundet till exakt den sha256-summan. |
+| "380 drift-ja 8bfc56f7611c343e1e4d2d8e5c780bfb022dc565841c4440f0cff3e5aeeb8037" | SQL-filen för migration 380 | Drift-ja bundet till exakt den sha256-summan. |
+| "377 drift-ja c6a7e1bcb3f99eba600d4b1152301a366649bb79c0c9591720251f7c66f87a42" | SQL-filen för migration 377 | Drift-ja bundet till exakt den sha256-summan. |
+| "378 drift-ja c802dca37118cffeba7b70163c3525ac8653f823bdf924a99ed548807fc12c9c" | SQL-filen för migration 378 | Drift-ja bundet till exakt den sha256-summan. |
+| "du mergar DRIFT_JA för 375" | PR:en som för in 375:s drift-ja i `DRIFT_JA.json` | Merge-ja till Claude för den PR:en (C-listan). |
+| "du mergar DRIFT_JA för 376" | PR [#1173](https://github.com/Carneteg/Project-Zeus/pull/1173) | Merge-ja till Claude för #1173. Mergad 18921d8c. |
+| "du mergar DRIFT_JA för 370 och 372" | PR:en eller PR:erna som för in 370:s och 372:s drift-ja | Merge-ja till Claude för dem. |
+| "du mergar DRIFT_JA för 371" | PR:en som för in 371:s drift-ja | Merge-ja till Claude för den PR:en. |
+| "du mergar DRIFT_JA för 380" | PR:en som för in 380:s drift-ja | Merge-ja till Claude för den PR:en. |
+| "du mergar DRIFT_JA för 377" | PR:en som för in 377:s drift-ja | Merge-ja till Claude för den PR:en. |
+| "du mergar DRIFT_JA för 378" | PR:en som för in 378:s drift-ja | Merge-ja till Claude för den PR:en. |
+| Frågeformulär om C15: "A: mandattillägg (Recommended)", sedan "du lägger mandattillägget" | C15, rökprovet hela vägen i sandlådan | Valet A, ett mandattillägg. Claude lade tillägget: raden för publicera skrevs i produktion 2026-11-29 18:07:44 UTC, id `a97a426a-0f64-4640-95ee-24449f7096f5`, `skapad_av` 'claude (ägarens ord 2026-11-29)'. |
+| "du mergar plan-PR:en" | Den här PR:en (AGARBESLUT och byggplanen) | Merge-ja till Claude för den här PR:en efter fristående GODKÄNN och grön CI (`AGARBESLUT.md` och `BYGGPLAN.json` står på C-listan). |
+
+**Claudes tolkning, inte Tobias ord:**
+- *Claudes tolkning:* "K3 du mergar" och "K6 du mergar" häver C-listan för den egna PR:ens kontraktsrad (`contracts/sites-access.json`) och dess rader i `kontrakt.yml`, och inte för något annat.
+- *Claudes tolkning:* "K9 nu" och "Du tar cursors uppgifter för idag" omfattar att Claude pushar rättningar till Cursors PR #1154 och att K9:s grind på Z5 är hävd. Därför har K9 inte längre `beror_pa: ["Z5"]` i [BYGGPLAN.json](BYGGPLAN.json).
+- *Claudes tolkning:* varje "NNN du mergar" gäller bara just den PR:en. Det är inget drift-ja, och det ger ingen rätt att merga en annan PR med samma nummer i titeln.
+
 ## 2026-11-28: 373 godtas i drift med advisors 26/0/163/1
 
 Underlag: `zeus-drift-godkand` run 46171720668 installerade 373 i drift 17:41:16 UTC (version `20261128174115`), men stoppade efter apply på advisorskontrollen: 26/0/163/1 mot väntat 26/0/162/1. Deltat är +1 security definer-WARN för `zeus_granskarprov_bestall(text,text)`, som har `grant execute` till `authenticated` därför att den är ägarens beställningsväg. Claude hade inte skrivit in något väntat delta i driftordningen för 373 (bristen ärvd från 368). Kvitto: [`docs/reviews/MIGRATION-373-DRIFT-2026-11-28.md`](../reviews/MIGRATION-373-DRIFT-2026-11-28.md). STOPP-utkastet var PR #1159.
