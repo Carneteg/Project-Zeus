@@ -1,6 +1,6 @@
 # Ägarbeslut
 
-## 29/11 2026: ägarens ord under eftermiddag och kväll
+## 29/11 2026: ägarens ord under dagen
 
 Underlag: Tobias i Claude Code-sessionen 2026-11-29. Orden står ordagrant inom citattecken, i den ordning de sades. Tiderna är inte antecknade. Flera av orden "NNN du mergar" sades mer än en gång (flera gånger); vilka och hur många gånger är inte antecknat. Allt i kolumnen *Betyder i praktiken* som inte står inom citattecken är Claudes beskrivning, och tolkningar är märkta *Claudes tolkning:*. Uppdragsraden: `claude-plan-agarbeslut-20261129` i [`reservationer/uppdrag/`](reservationer/uppdrag/claude-plan-agarbeslut-20261129.json).
 
@@ -10,13 +10,13 @@ Underlag: Tobias i Claude Code-sessionen 2026-11-29. Orden står ordagrant inom 
 |---|---|---|
 | "1162 du mergar" | PR [#1162](https://github.com/Carneteg/Project-Zeus/pull/1162), Växelns publiceringsworkflow (C1) | Merge-ja till Claude för just #1162 efter fristående GODKÄNN och grön CI. Mergad 21b97f34. |
 | "säg till när den är mergad och publicerad" | #1162 och publiceringen av Växeln | Claude rapporterar när #1162 är mergad och Växeln är publicerad. |
-| "K8, du kan ta den då Cursor är limiterad till nästa vecka." | K8 ([#1152](https://github.com/Carneteg/Project-Zeus/issues/1152)), Cursors uppgift | Engångsundantag: Claude bygger K8 i Cursors område, med Cursor kvar som reserv. Mergad som #1163 (ab204351). |
+| "K8, du kan ta den då Cursor är limiterad till nästa vecka." | K8 ([#1152](https://github.com/Carneteg/Project-Zeus/issues/1152)), Cursors uppgift | Engångsundantag: Claude bygger K8 i Cursors område. Mergad som #1163 (ab204351). |
 | "Strunta i frysklausulen" | Ägarfrågan i avsnittet 2026-11-28 om ordern "Zeus klarar sina uppdrag" (frysningen mot 11/12-provet) | *Claudes tolkning:* frysningen "Inga nya projekt, leverantörer, agenter eller vyer förrän steg 1–5 är klara" hindrar inte det som byggplanen kräver till 11/12, till exempel C7. Ägarfrågan är därmed besvarad. |
 | "vi kör på din rekommendation" | Claudes rekommendation i samma samtal | Ja till Claudes rekommendation i frågan just före. Vilken fråga det var är inte antecknat här. |
 | "bygg c17 efter k8" | C17, som i byggplanen är Z0 (Actions-kostnaden) | Claude bygger Z0 efter K8. Mergad som [#1164](https://github.com/Carneteg/Project-Zeus/pull/1164) (ee44e774). |
-| "Du tar cursors uppgifter för idag" | Cursors rader i byggplanen 29/11 | Engångsundantag för 29/11: Claude bygger Cursors uppgifter (bland dem K2, K3 och K6, på `claude/`-grenar), med Cursor kvar som reserv. |
+| "Du tar cursors uppgifter för idag" | Cursors rader i byggplanen 29/11 | Engångsundantag för 29/11: Claude bygger Cursors uppgifter (bland dem K2, K3 och K6, på `claude/`-grenar). |
 | "merga den när granskningen är klar" | PR:en i samma samtal | Merge-ja till Claude efter fristående GODKÄNN och grön CI. *Claudes tolkning:* ordet gäller den PR som samtalet just då gällde och ingen annan; vilken PR är inte antecknat här. |
-| "kan du tillse att flera subagenter påbörjar annat arbete som är i backlogg eller skalkl göras?" | Arbetssättet | Claude startar fler underagenter på uppgifter i byggplanen som är redo. |
+| "kan du tillse att flera subagenter påbörjar annat arbete som är i backlogg eller skalkl göras?" | Arbetssättet | Claude startar fler underagenter på annat arbete. *Claudes tolkning:* arbetet är uppgifter i byggplanen som är redo. |
 
 ### Eftermiddag och kväll
 
@@ -50,9 +50,9 @@ Underlag: Tobias i Claude Code-sessionen 2026-11-29. Orden står ordagrant inom 
 | "Z3 du mergar" | Z3:s PR | Merge-ja till Claude för den PR:en. |
 | "Z4 du mergar" | Z4:s PR | Merge-ja till Claude för den PR:en. |
 | "Z5 du mergar" | Z5:s PR | Merge-ja till Claude för den PR:en. |
-| "K9 du mergar" och "K9 nu" | K9, Cursors PR [#1154](https://github.com/Carneteg/Project-Zeus/pull/1154) | Merge-ja till Claude för #1154 (fanns redan 28/11: "du mergar 1154"). "K9 nu" ersätter svaret 28/11 "Vänta till efter steg 5". |
-| "du får ta in main i 1154" | Cursors PR #1154 | Engångsundantag mot kanon 2026-11-25: Claude får merga in main (merge-commit) i Cursors gren för #1154. |
-| "du får pusha rättningar till 370–372" | Codex PR:er #1143, #1145 och #1146 | Engångsundantag mot kanon 2026-11-25: Claude får pusha rättningar till de tre grenarna. |
+| "K9 du mergar" och "K9 nu" | K9, Cursors PR [#1154](https://github.com/Carneteg/Project-Zeus/pull/1154) | Merge-ja till Claude för #1154 (fanns redan 28/11: "du mergar 1154"). *Claudes tolkning:* "K9 nu" ersätter svaret 28/11 "Vänta till efter steg 5 (Recommended)". |
+| "du får ta in main i 1154" | Cursors PR #1154 | *Claudes tolkning:* engångsundantag mot kanon 2026-11-25. Claude får merga in main (merge-commit) i Cursors gren för #1154. |
+| "du får pusha rättningar till 370–372" | Codex PR:er #1143, #1145 och #1146 | *Claudes tolkning:* engångsundantag mot kanon 2026-11-25. Claude får pusha rättningar till de tre grenarna. |
 | "Godkänt 1143, 1145, 1146, 1167, 1169, 1154" | PR #1143, #1145, #1146, #1167, #1169 och #1154 | Tobias godkänner de sex PR:erna. Det är inget drift-ja; drift kräver ett ja bundet till SQL-filens sha256. |
 | "375 drift-ja 6fd5c82c9ff98486b76ecbe47197497eefa9c80e933b73c2b95fd38387078f2b" | SQL-filen för migration 375 | Drift-ja bundet till exakt den sha256-summan. Ett ändrat SQL ger ett nytt ja. |
 | "376 drift-ja 2c58227af361b77091f6fa58887cfb41bcd701166dbfc9b909c3d40e988cbc90" | `supabase/migrations/376_leveranskvitto.sql` | Drift-ja bundet till exakt den sha256-summan. Infört i `DRIFT_JA.json` (#1173). 376 i drift, kvitto #1176. |

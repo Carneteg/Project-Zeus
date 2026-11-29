@@ -1,6 +1,6 @@
 {
   "id": "claude-plan-agarbeslut-20261129",
-  "vad": "Ägarbeslut 29/11: Tobias ord under dagen ordagrant i AGARBESLUT.md (avsnittet \"29/11 2026: ägarens ord under eftermiddag och kväll\", med Claudes tolkningar märkta), och statusar i BYGGPLAN.json: C1, C2, C3, K3, K8 och Z0 klara; C11, C15, K9, X2 och X3 pågår; K9:s grind på Z5 hävd (\"K9 nu\"). Bokför enligt BYGGPLAN.md punkt 5:s undantag också status och länk på andra parters rader (K3, K8 och K9 hos Cursor, X2, X3 och X4 hos Codex). Ingen migration, ingen kod.",
+  "vad": "Ägarbeslut 29/11: Tobias ord under dagen ordagrant i AGARBESLUT.md (avsnittet \"29/11 2026: ägarens ord under dagen\", med Claudes tolkningar märkta), och statusar i BYGGPLAN.json: C1, C2, C3, K3 och K8 klara; C11, C15, K9, X2, X3 och Z0 pågår (Z0: mätningen ur usage-rapporten återstår); K9:s grind på Z5 hävd (\"K9 nu\"). Bokför enligt BYGGPLAN.md punkt 5:s undantag också status och länk på andra parters rader (K3, K8 och K9 hos Cursor, X2, X3 och X4 hos Codex). Ingen migration, ingen kod.",
   "kedjesteg": "styrning (ägarbeslut och byggplan)",
   "byggare": "claude",
   "granskare": "fristående underagent (Anthropic)",
