@@ -13,9 +13,12 @@ Körs av .github/workflows/zeus-project-build.yml med en molnkörning (172/188):
              För egna projektrepon kan Växeln välja en granskare utanför byggarens familj.
   utfall     zeus_byggorder_inlamnad och zeus_byggorder_granskad (185, 189 lär av utfallet),
              uppdraget avslutas och zeus_moln_klar bokför runnern mot månadstaket.
-  adressen   #1134: efter en lyckad merge till main registreras projektets publicerade adress
-             https://zeus-<slug>.vercel.app med zeus_projekt_publicerad (081) när Vercels produktionsdeploy av
-             merge-commiten är klar. Förhandsvisningen är aldrig ett krav, och ett uteblivet svar stoppar inget.
+  kvittot    376 (#1134): efter en lyckad merge till main lämnas leveranskvittot: läst commit, merge-commit och
+             Vercels produktionsstatus på merge-commiten (zeus_projekt_publicerad_moln, som också registrerar
+             https://zeus-<slug>.vercel.app när Vercel är klar och projektet saknar adress), sedan ett webbläsarprov
+             av adressen med priser (zeus_projekt_webblasarprov_moln). Databasen lägger till PR, head, granskad sha,
+             zeus_projektbyggen.url och besöksraden och sätter klar först när alla tio värden finns. Ett 200-svar
+             räcker aldrig. Förhandsvisningen är aldrig ett krav, och ett uteblivet svar stoppar inget.
 
 240: ett importerat repo (237, till exempel Carneteg/Mingle) byggs på samma väg med fem skillnader: nycklarna
 kommer från appens installation på just det repot (github_app.installation_token_import), grenen heter
@@ -90,7 +93,8 @@ class Avbruten(Exception):
 RPC = ('zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_granskad', 'zeus_moln_klar',
        'zeus_byggorder_forbedomning_underlag', 'zeus_byggorder_forbedomning_spara', 'zeus_forsok_logga',
        'zeus_byggorder_kontext', 'zeus_skyddsbrott_logga', 'zeus_bevis_logga', 'zeus_sjalv_granskad',
-       'zeus_import_granskad', 'zeus_byggorder_granskningshinder', 'zeus_projekt_publicerad')
+       'zeus_import_granskad', 'zeus_byggorder_granskningshinder', 'zeus_projekt_publicerad_moln',
+       'zeus_projekt_webblasarprov_moln', 'zeus_projekt_leveranskvitto_prova')
 BEVIS_SOKVAG = re.compile(r'^[0-9a-f-]{36}/[0-9a-f-]{36}/(fore|efter)-(desktop|mobil)-(ljus|mork)\.png$')
 
 
@@ -120,11 +124,6 @@ class Databas:
     def granskarfamiljer(self):
         rows = self._c.table('zeus_routing').select('provider').eq('klass', 'granska').order('ordning').execute().data
         return list(dict.fromkeys(row['provider'] for row in rows))
-
-    def projekt_url(self, project_id):
-        """#1134: projektets registrerade adress (zeus_projektbyggen.url), eller None."""
-        rows = self._c.table('zeus_projektbyggen').select('url').eq('project_id', project_id).execute().data
-        return rows[0]['url'] if rows else None
 
     def installning(self, nyckel):
         rows = self._c.table('zeus_installningar').select('varde').eq('nyckel', nyckel).execute().data
@@ -335,7 +334,7 @@ def https_request(method, path, headers, body, maximum):
 
 INGEN_CI = 'ingen CI: projektet har ingen CI som kördes på PR:en; det räknas inte som grönt'
 
-# ---------------------------------------------------------------- #1134: den publicerade adressen
+# ---------------------------------------------------------------- 376 (#1134): leveranskvittot
 
 # Vercel-projektet för ett eget repo heter zeus-<slug> (cloud/provision.py, prepare_own), och dess
 # produktionsadress är https://zeus-<slug>.vercel.app. Vercels GitHub-koppling sätter en commit-status
@@ -343,8 +342,20 @@ INGEN_CI = 'ingen CI: projektet har ingen CI som kördes på PR:en; det räknas 
 # Den läses med publiceringens nyckel (statuses: read); ingen Vercel-nyckel behövs.
 PUBLICERING_VANTA_S = 4 * 60
 PUBLICERING_INTERVALL_S = 20
-VERCEL_STATUS = re.compile(r'Vercel(?: [\u2013-] (.{1,100}))?')
+VERCEL_STATUS = re.compile(r'Vercel(?: [–-] (.{1,100}))?')
 PRODUKTIONSADRESS = re.compile(r'https://(zeus-[a-z0-9][a-z0-9-]{1,28}[a-z0-9]\.vercel\.app)/?')
+# 376: webbläsarprovet öppnar adressen med markören, så att sajtens zeus-besok.js (091) sparar en sidvisning som
+# databasen kan knyta till just det här kvittot (utm_source och utm_content sparas av zeus_besok_registrera).
+LEVERANS_MARKOR = 'zeus-leveranskvitto'
+KVITTO_NYCKEL = re.compile(r'lk-[0-9a-f]{16}')
+WEBBLASARE_S = 60
+WEBBLASARE_BUDGET_MS = 15000
+# Besöksraden går via Edge Function besok och kommer en stund efter provet.
+BESOK_VANTA_S = 60
+BESOK_INTERVALL_S = 10
+# Ett pris på sidan: ett tal (med tusental och decimaler som på svenska) följt av öre eller kr.
+PRIS = re.compile(r'(?<![\w.,])-?\d{1,6}(?:[   ]\d{3})*(?:,\d{1,2})?[   ]?(?:öre|kr)(?![\w])',
+                  re.IGNORECASE)
 
 
 def produktionsadress(slug):
@@ -371,71 +382,108 @@ def vercel_lage(gh, sha, slug):
     return None
 
 
-def adress_svarar(url, *, timeout=20):
-    """True när https://zeus-<slug>.vercel.app/ svarar 200 direkt (inga omdirigeringar följs)."""
-    import http.client
-    m = PRODUKTIONSADRESS.fullmatch(url) if isinstance(url, str) else None
-    if not m:
-        return False
-    conn = http.client.HTTPSConnection(m.group(1), timeout=timeout)
-    try:
-        conn.request('GET', '/', headers={'User-Agent': 'Zeus-byggare', 'Accept-Encoding': 'identity'})
-        res = conn.getresponse()
-        res.read(65536)
-        return res.status == 200
-    except (OSError, http.client.HTTPException):
-        return False
-    finally:
-        conn.close()
+def priser_i_dom(dom):
+    """Priserna i sidans färdiga DOM (skript och stilar borträknade): (antal, högst fem exempel på högst 80 tecken)."""
+    import html
+    text = re.sub(r'(?is)<(script|style)\b.*?</\1\s*>', ' ', dom)
+    text = html.unescape(re.sub(r'(?s)<[^>]*>', ' ', text))
+    traffar = [re.sub(r'\s+', ' ', m.group(0)).strip()[:80] for m in PRIS.finditer(text)]
+    return len(traffar), traffar[:5]
 
 
-def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, adress_get=adress_svarar,
-                           vanta_s=PUBLICERING_VANTA_S, intervall_s=PUBLICERING_INTERVALL_S):
-    """#1134: efter en lyckad merge till main. Returnerar {'registrerad', 'utfall', 'bevis', 'text'}.
+def webblasarprov(url, *, run=subprocess.run, binar=None):
+    """376: Chrome i körningen öppnar url, kör sidans skript (också zeus-besok.js) och läser den färdiga DOM:en.
+    Returnerar {'gick', 'priser', 'exempel', 'orsak'}. Tom miljö (inga nycklar), bara projektets Vercel-adress."""
+    def nej(orsak):
+        return {'gick': False, 'priser': 0, 'exempel': [], 'orsak': orsak}
+    bas = url.split('?', 1)[0] if isinstance(url, str) else None
+    if not bas or not PRODUKTIONSADRESS.fullmatch(bas) or len(url) > 500:
+        return nej('adressen är inte projektets Vercel-adress')
+    binar = binar or bv.chrome()
+    if not binar:
+        return nej('ingen webbläsare i körningen')
+    with tempfile.TemporaryDirectory(prefix='zeus-leverans-') as tmp:
+        args = [binar, '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+                '--disable-extensions', f'--user-data-dir={tmp}/profil',
+                f'--virtual-time-budget={WEBBLASARE_BUDGET_MS}', '--dump-dom', url]
+        try:
+            p = run(args, capture_output=True, timeout=WEBBLASARE_S,
+                    env={'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HOME': tmp})
+        except (subprocess.TimeoutExpired, OSError):
+            return nej('webbläsaren blev inte klar')
+    dom = p.stdout.decode('utf-8', 'replace') if isinstance(p.stdout, bytes) else str(p.stdout or '')
+    if p.returncode != 0 or not dom.strip():
+        return nej(f'webbläsaren gav ingen sida (kod {p.returncode})')
+    antal, exempel = priser_i_dom(dom[:2_000_000])
+    return {'gick': True, 'priser': antal, 'exempel': exempel, 'orsak': None if antal else 'inga priser på sidan'}
 
-    Har projektet redan en adress (zeus_projektbyggen.url) registreras ingenting: zeus_projekt_publicerad (081) skriver
-    över url ovillkorligt, och en adress som ägaren eller en tidigare väg satt (egen domän) ska stå kvar.
-    Vercels produktionsdeploy av merge-commiten ska vara klar (commit-statusen success, bevis 'vercel_success'). Säger
-    Vercel ingenting om commiten under väntetiden räcker att adressen svarar 200 (bevis 'adress_svarar', ett svagare
-    bevis: sajten svarar, inte att just commiten är live). En pågående eller misslyckad deploy registrerar ingenting.
-    Förhandsvisningen (PR:ens head) läses aldrig här. zeus_projekt_publicerad kräver publicera i projektets mandat; ett
-    nej därifrån kastas vidare till anroparen, som bara loggar det."""
-    def utfall(kod, text, bevis=None):
-        return {'registrerad': kod == 'registrerad', 'utfall': kod, 'bevis': bevis, 'text': text}
+
+def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblasarprov,
+                           vanta_s=PUBLICERING_VANTA_S, intervall_s=PUBLICERING_INTERVALL_S,
+                           besok_vanta_s=BESOK_VANTA_S, besok_intervall_s=BESOK_INTERVALL_S):
+    """376 (#1134): leveranskvittot efter en lyckad merge till main. Returnerar {'registrerad', 'utfall', 'bevis',
+    'klar', 'kvitto', 'text'}; klar är sant bara när databasen har satt kvittot till klar (alla tio värden).
+
+    1. Vercels produktionsstatus på merge-commiten väntas in (klar, vantar, fel eller ingen status).
+    2. zeus_projekt_publicerad_moln får läst commit (order['_last_commit'], run_order), merge-commiten, statusen och
+       adressen. Databasen skapar kvittot och skriver adressen i zeus_projektbyggen bara när Vercel är klar och
+       projektet saknar adress; en befintlig adress skrivs aldrig över. Ett 200-svar ersätter aldrig Vercels status.
+    3. Bara när Vercel är klar: webbläsarprovet av adressen med kvittots markör, till zeus_projekt_webblasarprov_moln.
+    4. Besöksraden kommer från sajtens eget skript under provet; zeus_projekt_leveranskvitto_prova frågas tills den
+       finns eller tiden är slut.
+    Förhandsvisningen (PR:ens head) läses aldrig här. Databasens nej (till exempel mandatet) kastas vidare till
+    anroparen, som bara loggar det."""
+    def utfall(kod, text, bevis=None, kvitto=None):
+        kv = kvitto if isinstance(kvitto, dict) else None
+        return {'registrerad': bool(kv and kv.get('url_registrerad') is True), 'utfall': kod, 'bevis': bevis,
+                'klar': bool(kv and kv.get('status') == 'klar'), 'kvitto': kv, 'text': text}
     slug = order.get('slug')
     if not isinstance(slug, str) or not pb.SLUG.fullmatch(slug):
-        return utfall('ogiltig_slug', 'projektets slug är ogiltig; adressen registreras inte')
+        return utfall('ogiltig_slug', 'projektets slug är ogiltig; inget leveranskvitto')
     url = produktionsadress(slug)
     if not SHA.fullmatch(str(sha)):
-        return utfall('okand_sha', 'merge-commiten är okänd; adressen registreras inte')
-    befintlig = db.projekt_url(order['project_id'])
-    if befintlig:
-        return utfall('har_redan_adress', f'projektet har redan adressen {str(befintlig)[:200]}; den skrivs inte över')
-    sett = None
-    bevis = 'vercel_success'
+        return utfall('okand_sha', 'merge-commiten är okänd; inget leveranskvitto')
+    last = order.get('_last_commit')
+    last = last if isinstance(last, str) and SHA.fullmatch(last) else None
+    lage = None
     varv = max(1, int(vanta_s // max(1, intervall_s)) + 1)
     for i in range(varv):
         lage = vercel_lage(gh, sha, slug)
-        if lage == 'klar':
+        if lage in ('klar', 'fel'):
             break
-        if lage == 'fel':
-            return utfall('deploy_misslyckad',
-                          f'Vercels produktionsdeploy av {sha[:12]} misslyckades; {url} registreras inte')
-        sett = sett or lage
         if i < varv - 1:
             sleep(intervall_s)
-    else:
-        if sett == 'vantar':
-            return utfall('deploy_ej_klar',
-                          f'Vercels produktionsdeploy av {sha[:12]} är inte klar; {url} registreras inte än')
-        if not adress_get(url):
-            return utfall('ingen_status',
-                          f'Vercel gav ingen status för {sha[:12]} och {url} svarar inte 200; registreras inte')
-        bevis = 'adress_svarar'
-    db.rpc('zeus_projekt_publicerad', {'p_projekt': order['project_id'], 'p_vercel': None, 'p_url': url})
-    grund = ('Vercels produktionsdeploy klar' if bevis == 'vercel_success'
-             else 'bara reservprovet: adressen svarar 200, Vercel gav ingen status')
-    return utfall('registrerad', f'publicerad adress registrerad: {url} ({grund})', bevis)
+    kvitto = db.rpc('zeus_projekt_publicerad_moln', {'p_order': order['order_id'], 'p_last_commit': last,
+                                                     'p_mergad_sha': sha, 'p_vercel': lage, 'p_adress': url})
+    if lage != 'klar':
+        kod, grund = {'fel': ('deploy_misslyckad', 'misslyckades'), 'vantar': ('deploy_ej_klar', 'är inte klar')}.get(
+            lage, ('ingen_status', 'gav ingen status'))
+        return utfall(kod, f'Vercels produktionsdeploy av {sha[:12]} {grund}; {url} registreras inte och '
+                           'leveranskvittot är ofullständigt', kvitto=kvitto)
+    nyckel = kvitto.get('nyckel') if isinstance(kvitto, dict) else None
+    if not isinstance(nyckel, str) or not KVITTO_NYCKEL.fullmatch(nyckel):
+        return utfall('ofullstandig', 'databasen gav inget leveranskvitto med nyckel; webbläsarprovet görs inte',
+                      'vercel_success', kvitto)
+    resultat = prov(f'{url}/?utm_source={LEVERANS_MARKOR}&utm_content={nyckel}')
+    gick = resultat.get('gick') is True
+    priser = resultat.get('priser') if gick and type(resultat.get('priser')) is int else 0
+    exempel = [str(e)[:80] for e in (resultat.get('exempel') or []) if str(e).strip()][:5] if gick else []
+    kvitto = db.rpc('zeus_projekt_webblasarprov_moln', {'p_order': order['order_id'], 'p_adress': url, 'p_gick': gick,
+                                                        'p_priser': max(0, min(100000, priser)), 'p_exempel': exempel})
+    varv = max(0, int(besok_vanta_s // max(1, besok_intervall_s)))
+    for _ in range(varv):
+        if not gick or not isinstance(kvitto, dict) or kvitto.get('status') == 'klar' \
+                or 'besoksrad' not in (kvitto.get('saknas') or []):
+            break
+        sleep(besok_intervall_s)
+        kvitto = db.rpc('zeus_projekt_leveranskvitto_prova', {'p_order': order['order_id']})
+    if isinstance(kvitto, dict) and kvitto.get('status') == 'klar':
+        return utfall('klar', f'leveransen är klar: alla tio värden finns för {sha[:12]} på {url}',
+                      'vercel_success', kvitto)
+    saknas = ', '.join(str(s) for s in (kvitto.get('saknas') if isinstance(kvitto, dict) else None) or ['okänt'])
+    orsak = '' if gick else f" (webbläsarprovet: {str(resultat.get('orsak') or 'gick inte')[:120]})"
+    return utfall('ofullstandig', f'leveranskvittot för {sha[:12]} på {url} är ofullständigt; saknas: {saknas}{orsak}',
+                  'vercel_success', kvitto)
 
 
 def wait_ci(gh, sha, *, timeout=CI_VANTA_S, interval=CI_INTERVALL_S, sleep=time.sleep, now=None,
@@ -582,8 +630,9 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     repots standardgren, byggarens avsnitt för ett befintligt projekt, inga Zeus-filer i repot utom när projektet redan
     har docs/zeus/orders/, ingen CI blir "ingen CI" (aldrig grönt) och granskarens ja blir zeus_import_granskad.
 
-    #1134: publicering(order, db, gh, merge_sha, sleep=...) körs efter en lyckad merge och zeus_byggorder_granskad
-    (projektvägen ger registrera_publicering). Utfallet ändrar aldrig ordern; det står i 'publicering' och i texten.
+    #1134, 376: publicering(order, db, gh, merge_sha, sleep=...) körs efter en lyckad merge och zeus_byggorder_granskad
+    (projektvägen ger registrera_publicering, leveranskvittot) med order['_last_commit'] = den lästa basen. Utfallet
+    ändrar aldrig ordern; det står i 'publicering' och i texten.
 
     Ägarbeslutet 2026-11-28: granskning_rad=True (bara _projekt_forbered) gör granskningen från en annan familj till
     ett råd. Grön CI räcker för merge; granskningen som inte kunde genomföras eller underkände står i 'granskning' och
@@ -898,16 +947,17 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     text = f"PR #{pr} {'godkänd och mergad' if ok else 'underkänd'}: {mot}"
     publicerad = None
     if ok and publicering is not None:
-        # #1134: adressen registreras efter merge; inget här får ändra orderns utfall eller stoppa körningen.
+        # #1134, 376: leveranskvittot efter merge; inget här får ändra orderns utfall eller stoppa körningen.
+        order['_last_commit'] = base  # 376: projektrepots main som bygget läste (kvittots första värde)
         try:
             publicerad = publicering(order, db, gh, merge_sha, sleep=sleep)
         except Avbruten:
             raise  # GitHub avbröt jobbet; kor_korning avslutar körningen som avbruten
         except Exception as e:  # noqa: BLE001  databasens nej (till exempel mandatet) eller ett transportfel
             felrad = str(e)
-            publicerad = {'registrerad': False, 'utfall': 'fel', 'bevis': None, 'text':
-                          ('adressen kunde inte registreras: ' + felrad[felrad.index('zeus_spärr'):][:200]
-                           if 'zeus_spärr' in felrad else f'adressen kunde inte registreras ({type(e).__name__})')}
+            publicerad = {'registrerad': False, 'utfall': 'fel', 'bevis': None, 'klar': False, 'kvitto': None, 'text':
+                          ('leveranskvittot kunde inte lämnas: ' + felrad[felrad.index('zeus_spärr'):][:200]
+                           if 'zeus_spärr' in felrad else f'leveranskvittot kunde inte lämnas ({type(e).__name__})')}
         print('Publicering: ' + publicerad['text'], file=sys.stderr)
         text += ' Publicering: ' + publicerad['text'] + '.'
     utfall_rad = {'granskning': granskning, 'granskningsrad': granskningsrad} if granskning else {}
