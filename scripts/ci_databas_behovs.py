@@ -50,6 +50,7 @@ DATABAS = (
     ("docs/reviews/nightly-isolation-2026-11-15/*", "nattproberna (tests/db/natt_isolering_322.sh, "
                                                     "tests/test_nightly_isolation.py)"),
     ("docs/reviews/725-textlage-2026-11-13/*", "läses av tests/db/725/probe.py och full_probe.py"),
+    ("docs/zeus/skugglage/facit-elpriskollen.json", "facitpunkterna som skuggprov i tests/db/projektledare_377.sh"),
 )
 
 # Undantag inom DATABAS som kedjan aldrig läser (kontrollerat 2026-11-24 och igen 2026-11-26 med git grep i tests/db:
