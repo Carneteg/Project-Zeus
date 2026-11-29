@@ -540,11 +540,15 @@ GRANSKA_INGEN_CI = (
 
 
 def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis=None, ci_lage='gron',
-            familjer=None):
+            familjer=None, dolj=None):
     """(godkand, motivering, utslag). 203 (F39): godkänt kräver att granskaren godkänner och att varje
     kriterium har ett utslag och är uppfyllt. Ett svar utan giltigt utlåtande underkänns.
 
-    240: ci_lage 'ingen' (ett importerat repo utan CI) byter meningen "CI är grön." mot GRANSKA_INGEN_CI."""
+    240: ci_lage 'ingen' (ett importerat repo utan CI) byter meningen "CI är grön." mot GRANSKA_INGEN_CI.
+
+    C2: dolj (Skydd.dolj) körs på granskarens motiveringar före klippningen, så att en nyckel vid gränsen aldrig
+    kortas under mönstrets minimilängd och sparas delvis."""
+    dolj = dolj or (lambda t: t)
     kriterier = [k for k in (kriterier or []) if isinstance(k, dict) and 'nr' in k and k.get('text')]
     text = (pb.order_md(order) + '\n## Byggarens sammanfattning\n' + (sammanfattning or '-')
             + '\n\n## CI\n' + '\n'.join(ci_rader)
@@ -574,12 +578,13 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
                 if isinstance(u, dict) and type(u.get('uppfyllt')) is bool:
                     try:
                         givna[int(u.get('nr'))] = {'nr': int(u.get('nr')), 'uppfyllt': u['uppfyllt'],
-                                                   'motivering': str(u.get('motivering') or '')[:500]}
+                                                   'motivering': dolj(str(u.get('motivering') or ''))[:500]}
                     except (TypeError, ValueError):
                         continue
             utslag = [givna.get(int(k['nr'])) or {'nr': int(k['nr']), 'uppfyllt': False,
                                                   'motivering': 'Granskaren gav inget utslag.'} for k in kriterier]
             brister = [u for u in utslag if not u['uppfyllt']]
+            mot = dolj(mot)
             if inp['godkand'] and brister:
                 return False, (mot + ' Underkänt: kriterium ' + ', '.join(str(u['nr']) for u in brister)
                                + ' är inte uppfyllt.')[:2000], utslag
@@ -694,6 +699,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         kontext = db.rpc('zeus_byggorder_kontext', {'p_task': order['task_id']}) or {}
         skydd = sk.Skydd(kontext.get('skyddsregler'), lambda brott: db.rpc(
             'zeus_skyddsbrott_logga', {'p_task': order['task_id'], 'p_brott': brott}))
+    except Avbruten:
+        raise  # GitHub avbröt jobbet; kor_korning avslutar körningen som avbruten
     except Exception as e:  # noqa: BLE001  utan skyddsreglerna byggs ingenting
         raise pb.ByggFel(f'skyddsreglerna kunde inte läsas ({type(e).__name__})') from None
     order['brief'] = kontext.get('brief')
@@ -841,6 +848,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             if bevis is not None:
                 bevisrader, bevistext = bevis(order, kontext.get('webbadress'), gh.forhandsvisning(head), db.ladda_upp_bevis)
                 db.rpc('zeus_bevis_logga', {'p_task': order['task_id'], 'p_bevis': bevisrader})
+        except Avbruten:
+            raise  # GitHub avbröt jobbet; kor_korning avslutar körningen som avbruten
         except Exception as e:  # noqa: BLE001  bevisen får inte stoppa granskningen; det syns i loggen
             print(f'Skärmdumparna kunde inte tas eller loggas ({type(e).__name__})', file=sys.stderr)
         vald = order.get('granskare')
@@ -858,6 +867,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                     byggfamiljer |= google
                 try:
                     tillgangliga = granskarfamiljer()
+                except Avbruten:
+                    raise  # GitHub avbröt jobbet; kor_korning avslutar körningen som avbruten
                 except Exception as exc:  # Databas- och transportfel från klientens uppslag.
                     fel = f'Granskarfamiljerna kunde inte hämtas ({type(exc).__name__}).'
                 else:
@@ -868,11 +879,19 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             granskare = vaxel_factory('granska', 'zeus_projektgranskning_v1')
             try:
                 ok, mot, utslag = granska(order, granskare, diff, rader, utfall['sammanfattning'],
-                                          kontext.get('kriterier'), bevistext, ci_lage=lage, familjer=familjer)
+                                          kontext.get('kriterier'), bevistext, ci_lage=lage, familjer=familjer,
+                                          dolj=skydd.dolj)
             except pb.ByggFel:
                 if vald is not None and not rad:
                     raise
                 fel = 'Växeln kunde inte genomföra reservgranskningen i en annan familj.'
+            else:
+                # Granskarens text är fri modelltext och går till databasen (p_motivering, försöksloggen, rådet) och
+                # PR:en: skyddsreglernas mönster döljs här, som i kommentaren, så att en hemlighet aldrig sparas.
+                mot = skydd.dolj(mot)
+                utslag = None if utslag is None else [
+                    {**u, 'motivering': skydd.dolj(u['motivering'])} if isinstance(u.get('motivering'), str) else u
+                    for u in utslag]
             kostnad = round(kostnad + granskare.total_sek, 4)
             if familjer and not fel:
                 modeller = granskare.modeller
