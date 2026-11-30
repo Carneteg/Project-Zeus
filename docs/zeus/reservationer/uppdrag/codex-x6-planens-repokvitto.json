@@ -1,0 +1,16 @@
+{
+  "id": "codex-x6-planens-repokvitto",
+  "vad": "X6: granska läskvittot mot den commit som planen fick vid förslaget.",
+  "kedjesteg": "X6",
+  "byggare": "codex",
+  "granskare": "fristående granskare",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/383_planens_repokvitto.sql, supabase/rollback/383_planens_repokvitto.sql, supabase/migrations/STATUS.json, tests/db/planens_repokvitto_383.sql, tests/db/selftest.sh, docs/zeus/overlamning/codex-x6-planens-repokvitto.md",
+  "klart": "Plan med saknat eller ändrat läskvitto nekas och exakt match godtas.",
+  "beroenden": "250, 330 och X2 (370).",
+  "kraver_tobias": "Hashbundet drift-ja.",
+  "lage": "Utkast för X6.",
+  "gren": "codex/x6-planens-repokvitto",
+  "pr": null
+}
