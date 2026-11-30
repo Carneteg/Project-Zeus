@@ -38,7 +38,7 @@ En etikett som inte är `klar-for-merge` startar också en körning (GitHub kan 
 | `bas` | Alla migrationer med proven i nummerloopen, alla `zeus_selftest_*`, de parallella blocken (271–318, 319, 320, 315–322, 328) och de tre samtidighetsproven (099, 146, 5000 kr) | 24–43 min |
 | `slut-1` | Basen, sedan slutproven 357, 358, 361, 367 | 27–45 min |
 | `slut-2` | Basen, sedan 339, 341, 352, 356, 373 | 27–45 min |
-| `slut-3` | Basen, sedan 343, 344, 348, 350, 353, 376 | 27–45 min |
+| `slut-3` | Basen, sedan 343, 344, 348, 350, 353, 375, 376 | 27–45 min |
 | `slut-4` | Basen, sedan 332, 336, 337, 340, 342, 347, 349, 354, 355, 364 | 27–45 min |
 
 Basen (14–24 minuter) är densamma i varje del, så ett slutprov möter samma databas som i en hel körning. Slutproven är blocken efter `parallella_klara` i `selftest.sh`; vart och ett arbetar bara i egna kastbara kopior eller på en egen bas. Tiderna är räknade på körningarna 45810756462, 45791480465 och 45801565237 (slutproven tog tillsammans 52–85 minuter, det längsta är 358 med 9–12). Tidsgränsen per del är 75 minuter.

@@ -121,6 +121,7 @@ class Migration373(unittest.TestCase):
         self.assertNotIn("368_granskarprov.sql", u)
         self.assertIn('if [ "$(basename "$f")" = "373_granskarprov.sql" ]; then m373="$f"; continue; fi', KEDJA)
         self.assertIn('elif ! sh "$DIR/granskarprov_373.sh" "$DB"; then echo "prov 373 misslyckades" >&2; fail=1; fi', KEDJA)
+        self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 373:2(?: [0-9]{3}:[0-9])*"$')
         self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]*\b373:2\b')
         self.assertNotRegex(KEDJA, r"\b368:[0-9]|granskarprov_368\.sh|368_granskarprov")
         self.assertFalse(MIG.startswith("-- körs efter:"))
@@ -130,7 +131,7 @@ class Migration373(unittest.TestCase):
         self.assertIn("ip.bas_ordning('.', 370)", PROV)
         for f in ("legacy_pass_probe.py", "real_suite_probe.py"):
             text = (ROOT / "docs/reviews/nightly-isolation-2026-11-15" / f).read_text(encoding="utf-8")
-            self.assertRegex(text, r"367, ?373[)}]")
+            self.assertRegex(text, r"367, ?373(?:, ?3[7-9][0-9])*[)}]")
 
     def test_status_och_reservation(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
