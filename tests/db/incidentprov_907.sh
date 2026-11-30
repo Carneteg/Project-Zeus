@@ -33,7 +33,7 @@ trap cleanup EXIT
 Q="psql -X -v ON_ERROR_STOP=1 -q"
 fel() { echo "X7 FEL: $1" >&2; exit 1; }
 kopia() { $Q -d postgres -c "create database \"$2\" template \"$1\" strategy file_copy"; KOPIOR="$KOPIOR $2"; }
-mig() { sed 's/^create extension if not exists pg_cron;/-- pg_cron (stubb)/' "$2" | PGOPTIONS="-c client_min_messages=warning" $Q -d "$1" -f - >/dev/null 2>"$TMP/mig.err"; }
+mig() { [ -r "$2" ] || { echo "migrationsfil saknas: $2" >"$TMP/mig.err"; return 1; }; sed 's/^create extension if not exists pg_cron;/-- pg_cron (stubb)/' "$2" | PGOPTIONS="-c client_min_messages=warning" $Q -d "$1" -f - >/dev/null 2>"$TMP/mig.err"; }
 # kor DB FALL: fixturen och fallet i en transaktion. Skriver fallets rader; en SQL som inte gick att köra ger raden
 # "x7 FALL sql FEL ...", så att utlåtandet blir rött och visar felet.
 kor() {

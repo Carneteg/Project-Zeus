@@ -41,6 +41,29 @@ def ordning(repo):
     for f in sorted(os.listdir(katalog)):
         if re.match(r"^[0-9]{3}_.*\.sql$", f) and int(f[:3]) >= SIST_FRAN:
             rader.append("supabase/migrations/" + f)
+    return _beroenden_efter(rader)
+
+
+# Migrationer som måste installeras efter en annan, högre numrerad migration.
+# 372:s vy läser zeus_projekt_leveranskvitton, som 376 skapar. Den läggs sist,
+# som i driften (STATUS.json i_drift).
+EFTER = {"372": "376"}
+
+
+def _nummer(rad):
+    namn = os.path.basename(rad)
+    return namn[:3] if re.match(r"^[0-9]{3}_", namn) else None
+
+
+def _beroenden_efter(rader):
+    """Flytta varje migration i EFTER sist, när den annars skulle komma före sitt beroende."""
+    rader = list(rader)
+    for nr, efter in EFTER.items():
+        i = next((k for k, r in enumerate(rader) if _nummer(r) == nr), None)
+        j = next((k for k, r in enumerate(rader) if _nummer(r) == efter), None)
+        if i is None or j is None or i > j:
+            continue
+        rader.append(rader.pop(i))
     return rader
 
 
@@ -53,7 +76,7 @@ def lage(repo):
         with open(os.path.join(repo, "docs", "zeus", "BYGGPLAN.json"), encoding="utf-8") as fh:
             plan = json.load(fh)
         x6 = next(u for u in plan["uppgifter"] if u.get("id") == "X6")
-    except (OSError, ValueError, KeyError, StopIteration):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, StopIteration):
         # Utan en läsbar plan finns inget belägg för att fall 1 får vänta.
         return "strikt", "BYGGPLAN.json saknar en läsbar rad för X6"
     if x6.get("status") in ("klar", "struken"):

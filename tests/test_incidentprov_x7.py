@@ -149,7 +149,7 @@ class Lagena(unittest.TestCase):
         self.assertIn(x7.lage(str(REPO))[0], ("strikt", "kan_vanta"))
 
     def test_ordningen_har_sandladan_och_slutar_i_nummerordning(self):
-        o = x7.ordning(str(REPO))
+        o = [f for f in x7.ordning(str(REPO)) if x7._nummer(f) not in x7.EFTER]
         self.assertIn("supabase/migrations/343_rokprov_natt.sql", o)
         self.assertIn("supabase/migrations/365_rokprov_inlamning_sha.sql", o)
         self.assertEqual(o.count("-"), 1)
@@ -159,6 +159,21 @@ class Lagena(unittest.TestCase):
         filer = sorted(f for f in os.listdir(REPO / "supabase" / "migrations") if re.match(r"^[0-9]{3}_.*\.sql$", f))
         self.assertEqual(len([f for f in o if f != "-"]), len(set(f for f in o if f != "-")))
         self.assertTrue(set("supabase/migrations/" + f for f in filer if int(f[:3]) >= x7.SIST_FRAN) <= set(o))
+
+    def test_372_installeras_efter_376(self):
+        # 372:s vy läser zeus_projekt_leveranskvitton (376); fel ordning fäller basbygget.
+        o = x7.ordning(str(REPO))
+        nr = [x7._nummer(f) for f in o]
+        if "372" in nr and "376" in nr:
+            self.assertGreater(nr.index("372"), nr.index("376"))
+
+    def test_beroende_flyttas_sist_bara_vid_fel_ordning(self):
+        rader = ["a/370_x.sql", "a/372_y.sql", "-", "a/376_z.sql", "a/377_w.sql"]
+        self.assertEqual(x7._beroenden_efter(rader),
+                         ["a/370_x.sql", "-", "a/376_z.sql", "a/377_w.sql", "a/372_y.sql"])
+        redan = ["a/376_z.sql", "a/372_y.sql"]
+        self.assertEqual(x7._beroenden_efter(redan), redan)
+        self.assertEqual(x7._beroenden_efter(["a/370_x.sql"]), ["a/370_x.sql"])
 
 
 class Natten(unittest.TestCase):
