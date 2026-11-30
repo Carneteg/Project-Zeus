@@ -13,6 +13,8 @@ D.zeus_workspaces=[{id:U(1),slug:'zeus',name:'Zeus',mandate:'autonom',status:'ak
 D.zeus_providers=[{id:'anthropic',namn:'Anthropic',region:'us',nyckelformat:'api_nyckel',personuppgifter_ok:true,aktiv:true,anteckning:null,updated_at:T},
 {id:'openai',namn:'OpenAI',region:'us',nyckelformat:'api_nyckel',personuppgifter_ok:true,aktiv:false,anteckning:null,updated_at:T}];
 D.zeus_rad_katalog=[{id:'ekonom',namn:'Ekonom',roll:'expert',beskrivning:'Granskar ekonomin',aktiv:true,tillatna_arbetsytor:['zeus']}];
+// K9 (#1153): en funktionsbeställning som inställningssökningen (#1149) ska hitta.
+D.zeus_funktion_bestallning=[{id:U(900),vad:'Sökbar funktionsbeställning',varfor:'Svårt att hitta',prioritet:'hog',lage:'byggplan',byggplan_uppgift:'K7',pr_url:null,skapad_at:T,uppdaterad_at:null}];
 """
 
 
@@ -31,6 +33,25 @@ class ForenkladBryggaResor:
             stub = stub.replace("rows.sort((a,b)=>", "if(write){window.__fkWrites=(window.__fkWrites||0)+1;window.__fkWriteTables=(window.__fkWriteTables||[]).concat([t]);if(write==='delete')window.__ckD[t]=(window.__ckD[t]||[]).filter(r=>!rows.includes(r));else rows.forEach(r=>Object.assign(r,write));}rows.sort((a,b)=>")
             return route.fulfill(content_type="application/javascript", body=stub)
         return fixture.CockpitLive._svara(self, route)
+
+    def test_settings_search_finds_function_orders_and_links_to_beslut(self):
+        # K9 (#1153) krav 4: sökningen (#1149) hittar beställningarna och leder till raden i Beslut.
+        p, errors = self._sida()
+        p.click('.meny-primar a[href="#zeus/installningar"]')
+        p.wait_for_selector('.fk-installningar')
+        p.click('#fkAvancerat > summary')
+        p.fill('#fkInstSok', 'sökbar funktionsbeställning')
+        lank = p.locator('#fkBestTraffar a[data-fb-ga]')
+        self.assertEqual(lank.count(), 1)
+        self.assertEqual(lank.inner_text(), 'Sökbar funktionsbeställning')
+        self.assertIn('I byggplanen', p.locator('#fkBestTraffar').inner_text())
+        self.assertIn('1 funktionsbeställning matchar', p.locator('#fkInstAntal').inner_text())
+        rad = p.evaluate('window.__ckU(900)')
+        lank.click()
+        p.wait_for_function("location.hash==='#beslut'")
+        p.wait_for_function("document.activeElement?.getAttribute('data-fb-rad')===" + repr(rad))
+        self.assertEqual(p.locator('#fbSektion input[type="search"]').count(), 0)
+        self.assertFalse(errors, errors)
 
     def test_navigation_layout_and_both_themes(self):
         for theme in ("dark", "light"):

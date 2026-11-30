@@ -115,6 +115,17 @@ SELFTEST_UPPSKJUTNA = (
     "366_avsikt_tolka_punkt.sql",
     "367_stoppad_omplanering.sql",
     "373_granskarprov.sql",
+    "375_rollhandelse.sql",
+)
+# Den driftlika basen har 364 installerad. Lägg 374 sist så att även
+# 364:s självtest får rätt fixtur; den enklare CI-basen saknar 364.
+# 370–372 bygger på 367 och rullas ut efter granskarprovet 373 och 374 (i drift),
+# så de står efter 374 i driftens ordning.
+DRIFTLIKA_SIST = (
+    "374_mandat_utan_delat_repo.sql",
+    "370_omplanering_utan_syskonlas.sql",
+    "371_granskas_aterhamtning.sql",
+    "372_tva_statusar_per_steg.sql",
 )
 # 370–372 bygger på 367 och rullas ut efter granskarprovet 373.
 DRIFTLIKA_SIST = (

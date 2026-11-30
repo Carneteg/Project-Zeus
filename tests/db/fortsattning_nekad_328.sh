@@ -171,11 +171,15 @@ begin
   for x in select * from prov328 order by namn loop
     t := zeus_projektanalys_begar(x.p, null);
     -- Uppdragens och avsnittens id skiljer mellan körningarna (sekvenserna rullas inte tillbaka): de blir N.
-    g := regexp_replace(replace((select goal from agent_tasks where id = t), x.p::text, 'P'), '#[0-9]+', '#N', 'g');
+    -- Avsnittens tid ("sparat YYYY-MM-DD HH24:MI UTC", 319) skiljer när de två körningarna hamnar på var sin sida om en
+    -- minutgräns (CI-körningen 46273105033 på #1167): den blir T.
+    g := regexp_replace(regexp_replace(replace((select goal from agent_tasks where id = t), x.p::text, 'P'), '#[0-9]+', '#N', 'g'),
+                        'sparat [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} UTC', 'sparat T UTC', 'g');
     mf := regexp_replace((select avsnitt from zeus_projektanalys_fortsattning where task_id = t)::text, '"id": [0-9]+', '"id": N', 'g');
     raise notice 'las:%:%:%:%:%', x.namn,
-      md5(regexp_replace(regexp_replace(coalesce(zeus_projektanalys_fortsattning_319(x.p, (zeus_promptmall('projekt_baseline')).version, 16000)::text, 'null'),
-                                        '#[0-9]+', '#N', 'g'), '"id": [0-9]+', '"id": N', 'g')),
+      md5(regexp_replace(regexp_replace(regexp_replace(coalesce(zeus_projektanalys_fortsattning_319(x.p, (zeus_promptmall('projekt_baseline')).version, 16000)::text, 'null'),
+                                        '#[0-9]+', '#N', 'g'), '"id": [0-9]+', '"id": N', 'g'),
+                         'sparat [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} UTC', 'sparat T UTC', 'g')),
       md5(g), coalesce(mf, 'inget'), coalesce(substring(g from 'Förra försöket nekades av databasen[^\n]*'), 'ingen rad');
     update agent_tasks set status = 'cancelled' where id = t;
   end loop;

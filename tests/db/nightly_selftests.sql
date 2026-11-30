@@ -32,7 +32,11 @@ begin
   r := public.zeus_ide_godkann(ide,sha,60,0,0,array['publicera'],null,0);
   pid := (r->>'project_id')::uuid;
   perform set_config('request.jwt.claims','',true);
+  perform public.zeus_testdata_delat_projekt_fixtur_374(pid);
   update public.agent_tasks set status='completed',created_at=now()-interval '2 days' where projekt_id=pid;
+  if not found then
+    raise exception 'Nightly dispatch fixture has no project tasks';
+  end if;
 end $seed$;
 
 create temp table nightly_before as select jsonb_build_object(

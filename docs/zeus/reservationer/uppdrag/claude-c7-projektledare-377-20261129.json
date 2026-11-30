@@ -1,0 +1,18 @@
+{
+  "id": "claude-c7-projektledare-377-20261129",
+  "vad": "BYGGPLAN C7, steg 1: projektledaren i skuggläge som migration 377 (uppdragstyp, beslutstabell med uppföljningstid, tillåtna åtgärder med mandatkontroll, tak 25 kr per projekt och dygn). Växelns kod och arbetaren ändras inte; det som behövs där står som uppföljning i överlämningen.",
+  "kedjesteg": "C7 (projektledaren: skuggläge före 1.6)",
+  "byggare": "claude",
+  "granskare": "fristående granskare (ordnas av samordnaren)",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/377_projektledare.sql, supabase/rollback/377_projektledare.sql, supabase/migrations/STATUS.json (egen post), tests/db/projektledare_377.sh, tests/db/projektledare_377_driftlik.sql, tests/db/selftest.sh, tests/test_migration_377.py, docs/zeus/CI.md, scripts/ci_databas_behovs.py (en rad i DATABAS), contracts/installningar.json (inställningens rad), tests/test_contracts.py (status och kontrollsumma), sites-admin/v3/index.html (ombyggd, bara kontraktet), docs/zeus/overlamning/claude-c7-20261129.md, docs/zeus/RESERVATIONER.json (egna rader)",
+  "klart": "Steg 1: migration i drift och ett skuggprov på facitpunkterna genom Växeln. Hela C7: projektledaren beställer en byggorder för Elpriskollen utan handpåläggning (steg 2, egen migration). Fristående GODKÄNN på exakt head, grön CI, Tobias drift-ja med sha256.",
+  "beroenden": [
+    "claude-c3-leveranskvitto-376-20261129"
+  ],
+  "kraver_tobias": "Ja: merge (supabase/migrations står på C-listan) och drift-ja med sha256",
+  "lage": "Lokalt committad, inte pushad. Bygger på 376 (PR #1167) genom en merge av claude/leveranskvitto-376. Inte i drift.",
+  "gren": "claude/projektledare-377",
+  "pr": null
+}

@@ -10,3 +10,5 @@
 - Rättat efter extern granskning av #1145: skydd för merge-beslut, isolerat fel i stoppvakten, återställningsfil och beteendeprov under PostgreSQL 16. Ny extern omgranskning krävs.
 
 - Senaste main intagen. Provkedjan behåller 373 och kör 371 med driftlik bas efter 367.
+
+- 30 november: `main` intagen med båda provvägarna för 370 och 371. 77 riktade Pythonprov, 371:s självtest 4/4, beteendeprovet och återställningen godkända lokalt på PostgreSQL 16. SQL-filen matchar ägarens hashbundna drift-ja. Granskning och CI på den nya merge-commiten återstår.
