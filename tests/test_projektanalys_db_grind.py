@@ -194,7 +194,7 @@ class VerifieringStdout(unittest.TestCase):
         self.assertIn("COMPLETION REJECTED (försök 1); verifierarens skäl står i agent_events.", ut)
         for bit in ("hemlig", "nycklar", "FAILED", skal):
             self.assertNotIn(bit, ut)
-        self.assertIn(("verification_failed", {"feedback": skal}), handelser)
+        self.assertIn(("verification_failed", {"feedback": skal, "attempt": 1}), handelser)
         self.assertEqual(utfall["feedback"], skal)
 
 

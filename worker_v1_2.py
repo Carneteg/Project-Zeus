@@ -3993,9 +3993,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         return
     if vaxel is not None:
         extra["model_client"] = vaxel
-        # A finish attempt already spends one independent verifier call. A
-        # rejected verifier must end a budgeted run with its summary preserved,
-        # not start another expensive research loop inside the same cap.
+        # Other Växel tasks get one finish attempt to limit spend.
         extra["max_verify_attempts"] = 1
         if vaxel.underkannanden:
             log_db_event(client, "task_escalated", {"underkannanden": vaxel.underkannanden},
@@ -4038,6 +4036,10 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
     # (Markörerna skrivs ut här: cloud/test_runtime.py kör run_task i en egen namnrymd.)
     if not task.get("rad_id") and goal.startswith(("[TEXTLÄGE] [BYGGPLAN ", "[TEXTLÄGE] [OMPLANERA ")):
         planering = True
+        if vaxel is not None:
+            # Reuse this task's Växel client for every correction and
+            # verification. Each call reserves against the same task budget.
+            extra["max_verify_attempts"] = 3
         try:
             repo_lasare, repo_block, kor_modell = forbered_repo_lasning(client, task_id, worker_id, utfall=repo_utfall)
         except Exception as e:
@@ -4199,14 +4201,20 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                 summary = (summary + "\n\n" + projekt_klar_efter_leverans(
                     client, task_id, worker_id, klar_begaran["sammanfattning"], leverans_utfall.get("kravbindning_id"))).strip()
 
+        failure_fields = {}
         if final_status == "failed":
             # 318/319: det avbrutna baslinjesvaret sparas före statusen (fel stoppar aldrig statusen).
             spara_baslinje_delsvar(client, task_id, worker_id, goal, outcome)
+            reason = agent_fel_orsak(outcome)
+            if planering and outcome.get("verification_exhausted") is True:
+                # Migration 382 handles this alongside the terminal status.
+                reason = "[planverifiering_uttomd] " + reason
+            failure_fields["error"] = reason[:500]
         final_fields = {
             "status": final_status,
             "result": summary,
             "completed_at": now_iso(),
-            **({"error": agent_fel_orsak(outcome)[:500]} if final_status == "failed" else {}),
+            **failure_fields,
             **vaxel_usage(usage_fields(run_model), vaxel),
         }
         # Freeze while the exact claim is active. Checking evidence after the

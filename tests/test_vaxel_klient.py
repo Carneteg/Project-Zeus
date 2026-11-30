@@ -9,6 +9,7 @@ import sys
 import unittest
 import urllib.error
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_board_os as base  # stubs mss/pyautogui/anthropic/supabase and loads the worker
@@ -535,6 +536,70 @@ class AgentLoop(unittest.TestCase):
 
     _VERIFIED = {"content": [{"type": "text", "text": "VERIFIED"}], "stop_reason": "end_turn",
                  "usage": {"input_tokens": 10, "output_tokens": 1}, "kostnad_sek": 0.002}
+
+    def _run_planner(self, marker):
+        db = FakeDB()
+        task = {"id": TASK, "goal": f"[TEXTLÄGE] [{marker} {WS}] Planera Elpriskollen.",
+                "workspace_id": WS, "status": "claimed", "claimed_by": "w1",
+                "budget_sek": 1, "kostnadsvag": "vaxel"}
+        db.rows["agent_tasks"] = [task]
+        db.rows["zeus_workspaces"] = [{"id": WS, "slug": "zeus"}]
+        db.rows["zeus_installningar"] = [{"nyckel": "exekverare.via_vaxel", "varde": True}]
+        events = []
+        with mock.patch.dict(os.environ, {"SUPABASE_URL": "https://x.supabase.co",
+                                          "SUPABASE_SERVICE_ROLE_KEY": "k"}), \
+             mock.patch.object(worker, "forbered_repo_lasning", return_value=(None, "", True)), \
+             mock.patch.object(worker, "make_abort_check", return_value=lambda: False), \
+             mock.patch.object(worker, "sync_reports"), \
+             mock.patch.object(worker, "log_db_event",
+                               side_effect=lambda _db, kind, data, **_: events.append((kind, data))):
+            worker.run_task(db, "w1", task, 5)
+        self.assertEqual({call["task_id"] for call in self.sent}, {TASK})
+        self.assertEqual([call["trace_id"] for call in self.sent],
+                         [f"{TASK}:{n}" for n in range(1, len(self.sent) + 1)])
+        return db.rows["agent_tasks"][0], events
+
+    @staticmethod
+    def _rejected(reason):
+        return {"content": [{"type": "text", "text": f"FAILED: {reason}"}],
+                "stop_reason": "end_turn", "usage": {"input_tokens": 10, "output_tokens": 3},
+                "kostnad_sek": 0.002}
+
+    def test_planner_corrects_a_rejected_plan_before_completing(self):
+        reason = "Ordningen 1 → 2 → 1 måste rättas."
+        self.replies[:] = [self._finish("Fel ordning"), self._rejected(reason),
+                          self._finish("Rättad plan"), self._VERIFIED]
+        task, events = self._run_planner("BYGGPLAN")
+        self.assertEqual((task["status"], task["result"]), ("completed", "Rättad plan"))
+        self.assertEqual(len(self.sent), 4)
+        self.assertIn(reason, json.dumps(self.sent[2]["request"]["messages"], ensure_ascii=False))
+        self.assertIn(("agent_verification_failed", {"attempt": 1, "feedback": f"FAILED: {reason}"}), events)
+        self.assertIn(("agent_completed", {"summary": "Rättad plan", "verification_attempt": 2}), events)
+
+    def test_replanning_exhausts_three_attempts_with_the_last_reason(self):
+        self.replies[:] = [reply for n in range(1, 4)
+                          for reply in (self._finish(f"Plan {n}"), self._rejected(f"Fel {n}"))]
+        task, events = self._run_planner("OMPLANERA")
+        self.assertEqual(task["status"], "failed")
+        self.assertTrue(task["error"].startswith("[planverifiering_uttomd] "))
+        self.assertNotIn("FAILED: Fel 3", task["error"])
+        self.assertEqual(len(self.sent), 6)
+        self.assertIn(("agent_verification_exhausted",
+                       {"attempts": 3, "feedback": "FAILED: Fel 3", "summary": "Plan 3"}), events)
+
+    def test_planner_stops_when_the_next_verification_exceeds_the_budget(self):
+        refusal = urllib.error.HTTPError(
+            "https://x.supabase.co/functions/v1/vaxel", 402, "Payment Required", {},
+            io.BytesIO(b'{"fel":"budget_sparr","meddelande":"Uppdragets tak ar natt"}'),
+        )
+        self.replies[:] = [self._finish("Plan 1"), self._rejected("Fel 1"), self._finish("Plan 2"), refusal]
+        task, events = self._run_planner("BYGGPLAN")
+        self.assertEqual((task["status"], task["result"]), ("failed", "Plan 2"))
+        self.assertFalse(task["error"].startswith("[planverifiering_uttomd] "))
+        self.assertEqual(len(self.sent), 4)
+        self.assertIn("402 budget_sparr", next(p["feedback"] for k, p in events
+                                              if k == "agent_verification_unavailable"))
+        self.assertFalse(any(k == "agent_verification_exhausted" for k, _ in events))
 
     def test_a_too_long_summary_is_sent_back_without_a_verifier_call(self):
         # Expert 634a9c72: 29 lines where 15 were asked for went straight to the
