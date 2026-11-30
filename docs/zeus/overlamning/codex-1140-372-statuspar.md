@@ -18,3 +18,5 @@
 - Omgranskningen fångade adress med avslutande snedstreck. Vyn jämför nu normaliserade adresser och PostgreSQL 16-provet prövar en sådan adress med 376:s faktiska kvittobedömning. Beteendeprovet, självtestet och återställningen gick igenom.
 
 - 371 är mergad. Synken med main behåller både 371:s beteendeprov och 372:s statusprov i samma driftlika kedja. 372:s migrations- och återställningsfiler är oförändrade vid synken.
+
+- 30 november: tog in main på `b524bbd7` med merge-commit. 375:s historiska bas hoppar över 372, som behöver 376. Hela `rollogg_375.sh` gick igenom lokalt på PostgreSQL 16, inklusive nattpass, 34 mutationer och återställning. Båda 372-filerna matchar fortfarande drift-ja:s SHA-256.
