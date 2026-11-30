@@ -1,0 +1,8 @@
+{
+  "nummer": 382,
+  "agare": "codex",
+  "gren": "codex/1185-planverifiering",
+  "pr": null,
+  "syfte": "Öppna ett ärende när planeringsuppdragets verifieringsförsök är uttömda (#1185).",
+  "status": "reserverad"
+}

@@ -10,3 +10,5 @@
 - Senaste main intagen. Provkedjan behåller 373 och kör 372 med driftlik bas efter 367.
 
 - 30 november: `main` intagen med båda provvägarna för 370 och 372. PostgreSQL 16 med 370 och 371 gav självtest 2/2 samt grönt beteende- och återställningsprov för 372. SQL-filen är oförändrad. Fristående granskning och GitHub CI återstår.
+
+- Efter att 382 mergades togs main in igen. Driftposterna för 382 och 372 finns kvar, och den isolerade provbasen använder main:s definition av migrationsordningen. 372 väntar på 371 för drift.

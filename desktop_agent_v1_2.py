@@ -2164,8 +2164,8 @@ def _run_agent(
     model / effort:
         Per-run overrides of AGENT_MODEL / AGENT_EFFORT.
     max_verify_attempts:
-        Optional per-run cap. Budgeted switchboard runs use one attempt so a
-        rejected verifier cannot consume the rest of the task budget.
+        Optional per-run cap. The switchboard can reserve each correction
+        and verification against the same task budget on planning runs.
     verification_evidence:
         Optional value or zero-argument callable supplied by the trusted
         worker. It is read once for the agent's initial task state and again
@@ -2520,7 +2520,8 @@ def _run_agent(
                 task_state["remaining_requirements"] = []
                 print("TASK COMPLETE")
                 print(args["summary"])
-                emit("completed", {"summary": args["summary"]})
+                emit("completed", {"summary": args["summary"],
+                                   "verification_attempt": task_state["verification_attempts"] + 1})
                 return {
                     "status": "completed",
                     "summary": args["summary"],
@@ -2535,7 +2536,8 @@ def _run_agent(
             # (Actions-loggen). Hela texten står i agent_events (verification_failed) och i utfallet.
             print("COMPLETION REJECTED (försök %d); verifierarens skäl står i agent_events."
                   % task_state["verification_attempts"])
-            emit("verification_failed", {"feedback": verification["feedback"]})
+            emit("verification_failed", {"feedback": verification["feedback"],
+                                         "attempt": task_state["verification_attempts"]})
 
             # Budget guard: stop looping once the verifier has rejected
             # completion MAX_VERIFY_ATTEMPTS times. Return the agent's summary
@@ -2553,6 +2555,7 @@ def _run_agent(
                     "status": "verification_failed",
                     "summary": args["summary"],
                     "feedback": verification["feedback"],
+                    "verification_exhausted": True,
                     "task_state": task_state,
                 }
 

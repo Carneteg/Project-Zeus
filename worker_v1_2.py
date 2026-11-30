@@ -3993,9 +3993,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         return
     if vaxel is not None:
         extra["model_client"] = vaxel
-        # A finish attempt already spends one independent verifier call. A
-        # rejected verifier must end a budgeted run with its summary preserved,
-        # not start another expensive research loop inside the same cap.
+        # Other Växel tasks get one finish attempt to limit spend.
         extra["max_verify_attempts"] = 1
         if vaxel.underkannanden:
             log_db_event(client, "task_escalated", {"underkannanden": vaxel.underkannanden},
@@ -4038,6 +4036,10 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
     # (Markörerna skrivs ut här: cloud/test_runtime.py kör run_task i en egen namnrymd.)
     if not task.get("rad_id") and goal.startswith(("[TEXTLÄGE] [BYGGPLAN ", "[TEXTLÄGE] [OMPLANERA ")):
         planering = True
+        if vaxel is not None:
+            # Reuse this task's Växel client for every correction and
+            # verification. Each call reserves against the same task budget.
+            extra["max_verify_attempts"] = 3
         try:
             repo_lasare, repo_block, kor_modell = forbered_repo_lasning(client, task_id, worker_id, utfall=repo_utfall)
         except Exception as e:
@@ -4209,6 +4211,9 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             **({"error": agent_fel_orsak(outcome)[:500]} if final_status == "failed" else {}),
             **vaxel_usage(usage_fields(run_model), vaxel),
         }
+        if planering and final_status == "failed" and outcome.get("verification_exhausted") is True:
+            # Migration 382 handles this alongside the terminal status.
+            final_fields["error"] = ("[planverifiering_uttomd] " + final_fields["error"])[:500]
         # Freeze while the exact claim is active. Checking evidence after the
         # terminal update would reject our own completion as a lost claim.
         terminal_evidence = utredning_underlag.evidence() if utredning_underlag is not None else None
