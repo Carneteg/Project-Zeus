@@ -730,9 +730,9 @@
     },
     "382": {
       "datum": "2026-11-30",
-      "citat": "382 drift-ja add4d3498e483f36903e8d407ef8538f25ec2866363ef6c0a44bec4e82a40a16",
-      "kalla": "Tobias i Claude Code-sessionen 2026-11-30, ordagrant: \"382 drift-ja add4d3498e483f36903e8d407ef8538f25ec2866363ef6c0a44bec4e82a40a16\". Avgränsat till SQL 382 med nedanstående SHA256, efter fristående GODKÄNN på 0c06d227 (PR #1186, squash de1fe48c, mergad av Tobias). Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
-      "sql_sha256": "add4d3498e483f36903e8d407ef8538f25ec2866363ef6c0a44bec4e82a40a16",
+      "citat": "382 drift-ja 5b950cf11573587b0d6a102259b5e29cc5286506dc036093d40db422cbc6b2d9",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-30, ordagrant: \"382 drift-ja 5b950cf11573587b0d6a102259b5e29cc5286506dc036093d40db422cbc6b2d9\" och \"du mergar 382\". Ersätter ja:t för add4d349: torrkörningen i drift (run 46430161273) stoppade innan något ändrades, eftersom självtestet returnerade kolumnen del i stället för test. Rättningen byter bara kolumnnamnet; uppdragsvakten är oförändrad (md5 cef07292). Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "5b950cf11573587b0d6a102259b5e29cc5286506dc036093d40db422cbc6b2d9",
       "rollback_sha256": "89b14d80b4e546df03c833e085a307d1a2a88b855865d0356268f071b5e4e6c8"
     }
   },
@@ -849,6 +849,16 @@
         "rollback_sha256": "9bf2a3eb73346bd85e5beb14192fc1bf33e01214a32f9efe66750b3475901698"
       },
       "orsak": "Bunden till SQL f4b3579d45c1fb80e96acd7210a02b70cf411b49ad29d475349abe363ae50c7e (återställningen 9bf2a3eb73346bd85e5beb14192fc1bf33e01214a32f9efe66750b3475901698). Torrkörningen i drift 2026-11-28 (run 46150497712) stoppade vid självtestet 7/9; inget installerades. Tobias 2026-11-28: \"Stryk 368\". Filen ligger i supabase/migrations/strukna/ och ersätts av 373, som kräver ett eget drift-ja med sin egen sha256 (Claudes tolkning: strykningen upphäver detta ja)."
+    },
+    "382_2026_11_30_add4d349": {
+      "tidigare_beslut": {
+        "datum": "2026-11-30",
+        "citat": "382 drift-ja add4d3498e483f36903e8d407ef8538f25ec2866363ef6c0a44bec4e82a40a16",
+        "kalla": "Tobias i Claude Code-sessionen 2026-11-30, ordagrant: \"382 drift-ja add4d3498e483f36903e8d407ef8538f25ec2866363ef6c0a44bec4e82a40a16\". Avgränsat till SQL 382 med nedanstående SHA256, efter fristående GODKÄNN på 0c06d227 (PR #1186, squash de1fe48c, mergad av Tobias). Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+        "sql_sha256": "add4d3498e483f36903e8d407ef8538f25ec2866363ef6c0a44bec4e82a40a16",
+        "rollback_sha256": "89b14d80b4e546df03c833e085a307d1a2a88b855865d0356268f071b5e4e6c8"
+      },
+      "orsak": "Bunden till SQL add4d3498e483f36903e8d407ef8538f25ec2866363ef6c0a44bec4e82a40a16 (återställningen 89b14d80b4e546df03c833e085a307d1a2a88b855865d0356268f071b5e4e6c8). Torrkörningen i drift (run 46430161273, 2026-11-30) stoppade: självtestet returnerade kolumnen del, driftflödet läser test. SQL ändrad till 5b950cf11573587b0d6a102259b5e29cc5286506dc036093d40db422cbc6b2d9; nytt ja \"382 drift-ja 5b950cf11573587b0d6a102259b5e29cc5286506dc036093d40db422cbc6b2d9\"."
     }
   },
   "foreslag_drift_ja": {
