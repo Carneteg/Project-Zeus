@@ -16,3 +16,5 @@
 - Fristående granskning av `e5ce6943`: baslinjen följer nu beslutsordningen från 331, slutordern kan godtas med komplett aktuellt 376-kvitto, och det isolerade provet kräver 371 först. PostgreSQL 16 med den rättade 371 och 376 gav 2/2, grönt beteendeprov och återställning. SQL ändrades och behöver nytt drift-ja efter granskning och CI.
 
 - Omgranskningen fångade adress med avslutande snedstreck. Vyn jämför nu normaliserade adresser och PostgreSQL 16-provet prövar en sådan adress med 376:s faktiska kvittobedömning. Beteendeprovet, självtestet och återställningen gick igenom.
+
+- 371 är mergad. Synken med main behåller både 371:s beteendeprov och 372:s statusprov i samma driftlika kedja. 372:s migrations- och återställningsfiler är oförändrade vid synken.
