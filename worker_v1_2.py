@@ -4201,22 +4201,19 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                 summary = (summary + "\n\n" + projekt_klar_efter_leverans(
                     client, task_id, worker_id, klar_begaran["sammanfattning"], leverans_utfall.get("kravbindning_id"))).strip()
 
-        failure_fields = {}
         if final_status == "failed":
             # 318/319: det avbrutna baslinjesvaret sparas före statusen (fel stoppar aldrig statusen).
             spara_baslinje_delsvar(client, task_id, worker_id, goal, outcome)
-            reason = agent_fel_orsak(outcome)
-            if planering and outcome.get("verification_exhausted") is True:
-                # Migration 382 handles this alongside the terminal status.
-                reason = "[planverifiering_uttomd] " + reason
-            failure_fields["error"] = reason[:500]
         final_fields = {
             "status": final_status,
             "result": summary,
             "completed_at": now_iso(),
-            **failure_fields,
+            **({"error": agent_fel_orsak(outcome)[:500]} if final_status == "failed" else {}),
             **vaxel_usage(usage_fields(run_model), vaxel),
         }
+        if planering and final_status == "failed" and outcome.get("verification_exhausted") is True:
+            # Migration 382 handles this alongside the terminal status.
+            final_fields["error"] = ("[planverifiering_uttomd] " + final_fields["error"])[:500]
         # Freeze while the exact claim is active. Checking evidence after the
         # terminal update would reject our own completion as a lost claim.
         terminal_evidence = utredning_underlag.evidence() if utredning_underlag is not None else None
