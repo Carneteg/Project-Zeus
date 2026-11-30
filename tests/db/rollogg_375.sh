@@ -94,6 +94,8 @@ grep -q '^supabase/migrations/343_rokprov_natt.sql$' "$TMP/ordning" || fel 'base
 grep -q '^supabase/migrations/373_granskarprov.sql$' "$TMP/ordning" || fel 'basen saknar 373'
 ! grep -q '/37[5-9]_' "$TMP/ordning" || fel 'basen har redan 375 eller senare'
 while read -r f; do
+  # 372 är beroende av 376 och hör inte till provbasen före 375.
+  if [ "$f" = supabase/migrations/372_tva_statusar_per_steg.sql ]; then continue; fi
   if [ "$f" = - ]; then
     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
     continue
