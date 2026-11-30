@@ -645,6 +645,10 @@ for extra in "$@"; do
     schema "$DB" >"$TMP/fore370.sql"
   fi
   if [ "$nr" = 372 ]; then
+    if [ "$($Q -At -d "$DB" -c "select to_regprocedure('zeus_selftest_granskas_aterhamtning_371()') is not null")" != t ]; then
+      fel '372 måste provas efter 371'
+    fi
+    inst "$DB" "$REPO/supabase/migrations/376_leveranskvitto.sql" '376:s leveranskvitto saknas i provbasen för 372'
     schema "$DB" >"$TMP/fore372.sql"
   fi
   inst "$DB" "$extra" "$(basename "$extra") gick inte att installera efter 367"

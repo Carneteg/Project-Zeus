@@ -18,12 +18,13 @@ select 'uppdrag'::text as stegtyp, t.id, t.projekt_id as project_id,
   left join lateral (
     select e.event_type
       from public.agent_events e
-     where e.task_id = t.id and e.event_type in ('projektanalys_nekad', 'projektanalys_sparad')
-     order by e.id desc limit 1
+     where t.goal like '[TEXTLÄGE] [PROJEKTANALYS %' and e.task_id = t.id
+       and e.event_type in ('projektanalys_nekad', 'projektanalys_sparad')
+     order by e.created_at desc, (e.event_type = 'projektanalys_nekad') desc limit 1
   ) baslinje on true
   left join lateral (
     select a.status from public.zeus_projektanalys a
-     where a.task_id = t.id
+     where t.goal like '[TEXTLÄGE] [PROJEKTANALYS %' and a.task_id = t.id
      order by a.version desc, a.id limit 1
   ) analys on true
 union all
@@ -57,6 +58,12 @@ select 'order', o.id, o.project_id,
               limit 1
            )
            then case
+             when exists (select 1 from public.zeus_projekt_leveranskvitton k
+                            join public.zeus_projektbyggen b on b.project_id = k.project_id
+                           where k.order_id = o.id and k.project_id = o.project_id
+                             and k.status = 'klar' and b.publicerad_at is not null
+                             and b.url = k.projekt_url and b.url = k.adress)
+               then 'godkand'
              when not exists (select 1 from public.zeus_projektbyggen b
                         where b.project_id = o.project_id
                           and b.publicerad_at is not null and nullif(btrim(b.url), '') is not null)

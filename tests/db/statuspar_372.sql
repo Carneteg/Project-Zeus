@@ -9,6 +9,7 @@ declare
   uppdrag uuid;
   korning uuid;
   resultat jsonb;
+  besok bigint;
 begin
   select id into strict projekt from board_projects where name = 'Annat 367 bygger';
   select id into strict plan from zeus_byggplaner where project_id = projekt and status = 'godkand';
@@ -16,11 +17,13 @@ begin
                  and (s.teknisk_status, s.acceptans_status) = ('klar', 'underkand')) then
     raise exception '372: godkänd plan utan repoläsning räknades som accepterad';
   end if;
-  insert into agent_tasks (goal, workspace_id, status)
-    select '[TEXTLÄGE] Prov 372 baslinje', id, 'completed' from zeus_workspaces where slug = 'zeus'
-    returning id into uppdrag;
-  insert into agent_events (task_id, event_type, data)
-    values (uppdrag, 'projektanalys_nekad', jsonb_build_object('project_id', projekt));
+  perform set_config('zeus.forstaelse_fn', '1', true);
+  insert into agent_tasks (goal, workspace_id)
+    select '[TEXTLÄGE] [PROJEKTANALYS ' || projekt || '] omgång 1 mall 3 Prov 372.', id
+    from zeus_workspaces where slug = 'zeus' returning id into uppdrag;
+  perform set_config('zeus.forstaelse_fn', '', true);
+  update agent_tasks set status = 'completed', result = 'Ingen rapport (prov 372).', completed_at = now()
+   where id = uppdrag;
   if not exists (select 1 from zeus_stegstatus_372 s where s.stegtyp = 'uppdrag' and s.id = uppdrag
                  and (s.teknisk_status, s.acceptans_status) = ('klar', 'underkand')) then
     raise exception '372: tekniskt klart uppdrag med nekad baslinje fick fel status';
@@ -28,6 +31,12 @@ begin
 
   insert into agent_events (task_id, event_type, data)
     values (uppdrag, 'projektanalys_sparad', jsonb_build_object('project_id', projekt));
+  if not exists (select 1 from zeus_stegstatus_372 s where s.stegtyp = 'uppdrag' and s.id = uppdrag
+                 and s.acceptans_status = 'underkand') then
+    raise exception '372: nekad baslinje måste väga tyngst vid samma tidpunkt';
+  end if;
+  insert into agent_events (task_id, event_type, data, created_at)
+    values (uppdrag, 'projektanalys_sparad', jsonb_build_object('project_id', projekt), now() + interval '1 second');
   if not exists (select 1 from zeus_stegstatus_372 s where s.stegtyp = 'uppdrag' and s.id = uppdrag
                  and (s.teknisk_status, s.acceptans_status) = ('klar', 'ej_bedomd')) then
     raise exception '372: sparad baslinje räknades som godtagen före beslut';
@@ -59,6 +68,28 @@ begin
   if not exists (select 1 from zeus_stegstatus_372 s where s.stegtyp = 'order' and s.id = sista
                  and s.acceptans_status = 'ej_bedomd') then
     raise exception '372: en äldre projektadress fick bevisa aktuell order';
+  end if;
+
+  -- Sätt upp ett komplett 376-kvitto med den adress som faktiskt registrerades för ordern.
+  perform set_config('zeus.projekt_fn', '1', true);
+  update zeus_projektbyggen set url = 'https://zeus-prov-372.vercel.app', publicerad_at = now()
+   where project_id = projekt;
+  perform set_config('zeus.projekt_fn', '', true);
+  perform set_config('zeus.besok_fn', '1', true);
+  insert into zeus_projekt_besok (project_id, typ, sokvag, besokare)
+    values (projekt, 'sidvisning', '/', repeat('a', 64)) returning id into besok;
+  perform set_config('zeus.besok_fn', '', true);
+  perform set_config('zeus.leveranskvitto_fn', '1', true);
+  insert into zeus_projekt_leveranskvitton
+    (order_id, project_id, nyckel, last_commit, pr_nummer, head_sha, granskad_sha, mergad_sha,
+     vercel_status, adress, webblasarprov, projekt_url, besok_id, korning, status, klar_at)
+  values (sista, projekt, 'lk-0000000000000372', repeat('a', 40), 372, repeat('b', 40),
+          repeat('b', 40), repeat('c', 40), 'klar', 'https://zeus-prov-372.vercel.app', '{}',
+          'https://zeus-prov-372.vercel.app', besok, 'gick', 'klar', now());
+  perform set_config('zeus.leveranskvitto_fn', '', true);
+  if not exists (select 1 from zeus_stegstatus_372 where stegtyp = 'order' and id = sista
+                 and (teknisk_status, acceptans_status) = ('klar', 'godkand')) then
+    raise exception '372: komplett och aktuellt leveranskvitto godtogs inte';
   end if;
 
   perform set_config('zeus.moln_korning_fn', '1', true);
