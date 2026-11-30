@@ -1,0 +1,97 @@
+#!/bin/sh
+# X7 (docs/zeus/BYGGPLAN.json): tre incidenter som nattliga prov i rökprovets sandlåda (343). Bara kastbara lokala
+# databaser (zeus_selftest*). Inga nycklar, inga anrop utåt. 907 är inget migrationsnummer: X7 har ingen migration, och
+# selftest.sh kräver ett tresiffrigt namn per slutprov. Natten kör alla slutprov (kontrakt.yml, schedule 02:41 UTC).
+# $1 kedjans databas: bara namnet används som prefix. Provet bygger en egen driftlik bas med alla migrationer i repot
+# (tests/db/x7_lage.py ordning: scripts/isolerat_prov.bas_ordning före 376, sedan 376 och senare i nummerordning),
+# eftersom sandlådan (343) bara finns i driftlika baser och kopior.
+# Varje fall körs i en egen kastbar kopia av basen, i en transaktion, och skriver raderna "x7 <fall> <del> <utfall>":
+#   fall1 plan godkänd utan läst repo (27/11 07:03)              tests/db/incidentprov_907_fall1.sql
+#   fall2 giltigt modellsvar avvisat av formkontrollen (27/11)    tests/db/incidentprov_907_fall2.sql
+#   fall3 grön PR utan behörig granskare (27/11 23:32, 28/11)    tests/db/incidentprov_907_fall3.sql
+# Varje fall kräver rätt status (status), en tillåten åtgärd ur facit för skuggläget (atgard, punkterna P2, P3 och P6
+# i docs/zeus/skugglage/facit-elpriskollen.json) och att arbetet återupptas när hindret är borta (ater).
+# Fall 1 rättas av X6 (#1187). Medan X6 varken är klar i BYGGPLAN.json eller har sin migration i repot visar fall 1 det
+# kända felet (DEFEKT) och står som "väntar på X6", aldrig som grönt; när X6 är klar är samma fel rött
+# (tests/db/x7_lage.py bedom). Utlåtandet skrivs sist, ett fall per rad.
+# Mutationer: varje fall prövas också med en försvagad källa och ska då inte vara ok (fall 1: ingen order efter läst
+# repo, och X6:s trigger avstängd när den finns; fall 2: mottagaren känner inte igen blocket; fall 3: hindrets ärende
+# hamnar hos zeus i stället för codex).
+set -eu
+BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
+case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo 'X7 kräver en kastbar testdatabas' >&2; exit 1;; esac
+DB="${BASE}_x7_$$"
+DIR=$(cd "$(dirname "$0")" && pwd)
+REPO=$(cd "$DIR/../.." && pwd)
+TMP=$(mktemp -d)
+KOPIOR=""
+cleanup() {
+  for d in "$DB" $KOPIOR; do dropdb --if-exists -- "$d" >/dev/null 2>&1 || true; done
+  rm -rf "$TMP"
+}
+trap cleanup EXIT
+Q="psql -X -v ON_ERROR_STOP=1 -q"
+fel() { echo "X7 FEL: $1" >&2; exit 1; }
+kopia() { $Q -d postgres -c "create database \"$2\" template \"$1\" strategy file_copy"; KOPIOR="$KOPIOR $2"; }
+mig() { sed 's/^create extension if not exists pg_cron;/-- pg_cron (stubb)/' "$2" | PGOPTIONS="-c client_min_messages=warning" $Q -d "$1" -f - >/dev/null 2>"$TMP/mig.err"; }
+# kor DB FALL: fixturen och fallet i en transaktion. Skriver fallets rader; en SQL som inte gick att köra ger raden
+# "x7 FALL sql FEL ...", så att utlåtandet blir rött och visar felet.
+kor() {
+  if cat "$DIR/incidentprov_907_fixtur.sql" "$DIR/incidentprov_907_$2.sql" \
+       | psql -X -At -v ON_ERROR_STOP=1 -1 -d "$1" -f - >"$TMP/$1.ut" 2>"$TMP/$1.err"; then :; else
+    echo "x7 $2 sql FEL $(grep -m1 -e 'ERROR' "$TMP/$1.err" | cut -c1-300)"
+  fi
+  grep '^x7 ' "$TMP/$1.ut" || true
+}
+# mutant DB FALL DEL SQL: SQL:en försvagar en källa i en egen kopia; fallets del ska då inte vara ok.
+mutant() {
+  kopia "$DB" "$1"
+  $Q -d "$1" -c "$4" >/dev/null || fel "mutationen för $2 $3 gick inte att köra"
+  rad=$(kor "$1" "$2" | grep "^x7 $2 $3 " || true)
+  case "$rad" in
+    "x7 $2 $3 ok"*|"") fel "mutationen fångades inte av $2 $3: ${rad:-ingen rad}" ;;
+  esac
+  echo "X7 OK: mutationen i $2 fångas ($rad)"
+}
+
+# ---------------------------------------------------------------- 1. en driftlik bas med alla migrationer
+$Q -d postgres -c "create database \"$DB\""
+$Q -d "$DB" -f "$DIR/supabase_stubs.sql" >/dev/null
+python3 -I "$DIR/x7_lage.py" ordning "$REPO" >"$TMP/ordning" || fel 'migrationsordningen gick inte att läsa'
+for m in 343_rokprov_natt 356_plan_omforsok 365_rokprov_inlamning_sha; do
+  grep -q "^supabase/migrations/$m.sql\$" "$TMP/ordning" || fel "basen saknar $m"
+done
+while read -r f; do
+  if [ "$f" = - ]; then
+    $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
+    continue
+  fi
+  mig "$DB" "$REPO/$f" || { tail -5 "$TMP/mig.err" >&2; fel "$f gick inte att köra i basen"; }
+done <"$TMP/ordning"
+echo "X7 OK: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, sist $(tail -1 "$TMP/ordning"))"
+LAGE=$(python3 -I "$DIR/x7_lage.py" lage "$REPO")
+echo "X7: fall 1 $LAGE"
+
+# ---------------------------------------------------------------- 2. de tre fallen, var i sin kopia
+: >"$TMP/rader"
+for f in fall1 fall2 fall3; do
+  kopia "$DB" "${DB}_$f"
+  kor "${DB}_$f" "$f" | tee -a "$TMP/rader"
+done
+
+# ---------------------------------------------------------------- 3. mutationer
+mutant "${DB}_m1" fall1 ater "do \$m\$ begin execute replace(pg_get_functiondef('public.zeus_byggorder_nasta(uuid)'::regprocedure),
+  'if d is null then return null; end if;', 'return null;'); end \$m\$"
+if $Q -At -d "$DB" -c "select 1 from pg_trigger where tgrelid = 'public.zeus_byggplaner'::regclass and tgname ~ 'repokvitto'" | grep -q 1; then
+  mutant "${DB}_m1x6" fall1 status "do \$m\$ declare t text; begin
+    for t in select tgname from pg_trigger where tgrelid = 'public.zeus_byggplaner'::regclass and tgname ~ 'repokvitto' loop
+      execute format('alter table public.zeus_byggplaner disable trigger %I', t);
+    end loop; end \$m\$"
+fi
+mutant "${DB}_m2" fall2 status "do \$m\$ begin execute replace(pg_get_functiondef('public.zeus_byggplan_ur_uppdrag()'::regprocedure),
+  'substring(new.result from ''\`\`\`json', 'substring(new.result from ''\`\`\`jsonx'); end \$m\$"
+mutant "${DB}_m3" fall3 atgard "do \$m\$ begin execute replace(pg_get_functiondef('public.zeus_byggorder_granskningshinder(uuid,text,text)'::regprocedure),
+  '''ansvarig'', ''codex''', '''ansvarig'', ''zeus'''); end \$m\$"
+
+# ---------------------------------------------------------------- 4. utlåtandet
+python3 -I "$DIR/x7_lage.py" bedom "$REPO" <"$TMP/rader"

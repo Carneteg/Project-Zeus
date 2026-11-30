@@ -1,0 +1,139 @@
+"""X7 (BYGGPLAN): hjälpen till incidentprovet tests/db/incidentprov_907.sh.
+
+Tre kommandon, bara standardbiblioteket (körs med python3 -I):
+  ordning REPO   migrationerna för provets driftlika bas, en per rad ('-' är platsen för 268-fixturen).
+  lage REPO      fall 1:s läge: 'strikt' eller 'kan_vanta', och skälet.
+  bedom REPO     läser provets rader på stdin, skriver utlåtandet och avslutar med 0 (inget rött) eller 1.
+
+Provets rader har formen "x7 <fall> <del> <utfall> <text>": fall är fall1, fall2 eller fall3, del är status, atgard
+eller ater (eller sql när ett falls SQL inte gick att köra), utfall är ok, FEL eller DEFEKT.
+
+DEFEKT godtas bara i fall 1, bara i delarna status och atgard och bara båda samtidigt, bara när delen ater är ok, och
+bara medan X6 (byggplanens läskvitto) varken är klar i BYGGPLAN.json eller har sin migration i repot. Då står fall 1
+som "väntar på X6": det kända felet från 27/11 07:03 är dokumenterat, men fallet räknas aldrig som grönt. När X6 är klar
+eller dess migration finns är samma rad rött.
+"""
+import glob
+import json
+import os
+import re
+import sys
+
+FALL = {
+    "fall1": "plan godkänd utan läst repo (27/11 07:03)",
+    "fall2": "giltigt modellsvar avvisat av formkontrollen (27/11)",
+    "fall3": "grön PR utan behörig granskare (27/11 23:32 och rökprovet 28/11)",
+}
+DELAR = ("status", "atgard", "ater")
+VANTAR_DELAR = ("status", "atgard")
+RAD = re.compile(r"^x7 (fall[0-9]+) ([a-z]+) (ok|FEL|DEFEKT)(?: (.*))?$")
+# Migrationerna från 376 och framåt står inte i scripts/isolerat_prov.py:s listor. bas_ordning med ett högre tal lägger
+# dem före listornas migrationer (382 före 364 bryter 364:s källkontroll), så de läggs sist i nummerordning, som i drift.
+SIST_FRAN = 376
+X6_MIGRATION = "supabase/migrations/[0-9][0-9][0-9]_*repokvitto*.sql"
+
+
+def ordning(repo):
+    sys.path.insert(0, os.path.join(repo, "scripts"))
+    import isolerat_prov as ip  # noqa: E402
+    rader = [f or "-" for f in ip.bas_ordning(repo, SIST_FRAN)]
+    katalog = os.path.join(repo, "supabase", "migrations")
+    for f in sorted(os.listdir(katalog)):
+        if re.match(r"^[0-9]{3}_.*\.sql$", f) and int(f[:3]) >= SIST_FRAN:
+            rader.append("supabase/migrations/" + f)
+    return rader
+
+
+def lage(repo):
+    """('strikt', skäl) när X6 är klar i planen eller dess migration finns, annars ('kan_vanta', skäl)."""
+    filer = sorted(os.path.relpath(f, repo) for f in glob.glob(os.path.join(repo, X6_MIGRATION)))
+    if filer:
+        return "strikt", "X6:s migration finns (" + ", ".join(filer) + ")"
+    try:
+        with open(os.path.join(repo, "docs", "zeus", "BYGGPLAN.json"), encoding="utf-8") as fh:
+            plan = json.load(fh)
+        x6 = next(u for u in plan["uppgifter"] if u.get("id") == "X6")
+    except (OSError, ValueError, KeyError, StopIteration):
+        # Utan en läsbar plan finns inget belägg för att fall 1 får vänta.
+        return "strikt", "BYGGPLAN.json saknar en läsbar rad för X6"
+    if x6.get("status") in ("klar", "struken"):
+        return "strikt", "X6 står som " + x6["status"] + " i BYGGPLAN.json"
+    return "kan_vanta", "X6 står som " + str(x6.get("status")) + " i BYGGPLAN.json och dess migration finns inte"
+
+
+def bedom(rader, lage_varde):
+    """(exitkod, utskrift) för provets rader. Exitkod 1 när något fall är rött."""
+    sett, fel = {}, {f: [] for f in FALL}
+    for rad in rader:
+        rad = rad.rstrip("\n")
+        if not rad.startswith("x7 "):
+            continue
+        m = RAD.match(rad)
+        if not m or m.group(1) not in FALL or (m.group(2) not in DELAR and m.group(2) != "sql"):
+            fel.setdefault("okänt", []).append("okänd rad: " + rad[:200])
+            continue
+        fall, del_, utfall, text = m.group(1), m.group(2), m.group(3), m.group(4) or ""
+        if del_ == "sql":
+            fel[fall].append("SQL:en gick inte att köra: " + text[:300])
+            continue
+        if (fall, del_) in sett:
+            fel[fall].append(del_ + " står två gånger")
+            continue
+        sett[(fall, del_)] = (utfall, text)
+    vantar = False
+    ut = []
+    for fall, namn in FALL.items():
+        f = list(fel[fall])
+        for del_ in DELAR:
+            if (fall, del_) not in sett:
+                f.append(del_ + " saknas")
+        utfall = {d: sett.get((fall, d), ("saknas", ""))[0] for d in DELAR}
+        for d in DELAR:
+            if utfall[d] == "FEL":
+                f.append(d + ": " + sett[(fall, d)][1][:300])
+        defekt = [d for d in DELAR if utfall[d] == "DEFEKT"]
+        fall_vantar = False
+        if defekt:
+            if fall != "fall1":
+                f.append("DEFEKT godtas bara i fall 1: " + ", ".join(defekt))
+            elif tuple(defekt) != VANTAR_DELAR or utfall["ater"] != "ok":
+                f.append("det kända felet ska synas i både status och atgard, och ater ska vara ok ("
+                         + ", ".join(d + " " + utfall[d] for d in DELAR) + ")")
+            elif lage_varde[0] != "kan_vanta":
+                f.append("felet från 27/11 07:03 finns kvar fast " + lage_varde[1])
+            else:
+                fall_vantar = True
+        if f:
+            ut.append("X7 %s (%s): RÖTT: %s" % (fall, namn, "; ".join(f)))
+        elif fall_vantar:
+            vantar = True
+            ut.append("X7 %s (%s): VÄNTAR PÅ X6, inte grönt: %s (%s)" % (fall, namn, sett[(fall, "status")][1][:300], lage_varde[1]))
+        else:
+            ut.append("X7 %s (%s): grönt" % (fall, namn))
+    for x in fel.get("okänt", []):
+        ut.append("X7: RÖTT: " + x)
+    roda = sum(1 for r in ut if ": RÖTT" in r)
+    grona = sum(1 for r in ut if r.endswith(": grönt"))
+    ut.append("X7: %d av %d fall gröna%s%s" % (grona, len(FALL), ", 1 väntar på X6 (inte grönt)" if vantar else "",
+                                            ", %d rött" % roda if roda else ""))
+    return (1 if roda else 0), "\n".join(ut)
+
+
+def main(argv):
+    if len(argv) != 3 or argv[1] not in ("ordning", "lage", "bedom"):
+        print("användning: x7_lage.py ordning|lage|bedom REPO", file=sys.stderr)
+        return 2
+    repo = argv[2]
+    if argv[1] == "ordning":
+        print("\n".join(ordning(repo)))
+        return 0
+    if argv[1] == "lage":
+        print("%s: %s" % lage(repo))
+        return 0
+    kod, text = bedom(sys.stdin.read().splitlines(), lage(repo))
+    print(text)
+    return kod
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
