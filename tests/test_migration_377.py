@@ -170,8 +170,8 @@ class Migration377(unittest.TestCase):
 
     def test_status_och_reservation(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("377", status["ej_i_drift"])
-        self.assertNotIn("377", status["i_drift"])
+        # Före drift står 377 i ej_i_drift, efter drift i i_drift (kvittot flyttar raden).
+        self.assertIn("377", status["ej_i_drift"] + status["i_drift"])
         text = status["driftordning"]["377"]
         for ord_ in ("Kräver 055, 073, 334 och 376", "tests/db/projektledare_377.sh",
                      "supabase/rollback/377_projektledare.sql", "zeus_selftest_projektledare_377 10/10", "zeus_rollmandat",
