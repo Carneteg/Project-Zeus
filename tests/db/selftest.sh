@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1 373:2 375:3 376:3"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1 373:2 375:3 376:3 377:1"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -112,6 +112,25 @@ prov376_ater() {
   dropdb --if-exists -- "$db376"
   rm -f "$fore376" "$efter376" "$ater376" "$igen376"
   if [ "$st376" != 0 ]; then echo "prov 376: återställningen är inte en exakt invers" >&2; exit 1; fi
+}
+# 377: samma prov för projektledaren (supabase/rollback/377_projektledare.sql), direkt efter 377 i nummerloopen.
+prov377_ater() {
+  db377="${DB}_377_ater_$$"
+  createdb --template="$DB" -- "$db377"
+  efter377="$(mktemp)"; ater377="$(mktemp)"; igen377="$(mktemp)"
+  avtryck376 "$DB" > "$efter377"
+  st377=0
+  if $Q -1 -d "$db377" -f "$REPO/supabase/rollback/377_projektledare.sql" >/dev/null \
+     && avtryck376 "$db377" > "$ater377" && diff -u "$fore377" "$ater377" >&2 \
+     && $Q -1 -d "$db377" -f "$REPO/supabase/migrations/377_projektledare.sql" >/dev/null \
+     && avtryck376 "$db377" > "$igen377" && diff -u "$efter377" "$igen377" >&2; then
+    echo "prov 377: återställningen ger avtrycket före 377 ($(wc -l < "$fore377") rader), och 377 igen avtrycket efter"
+  else
+    st377=1
+  fi
+  dropdb --if-exists -- "$db377"
+  rm -f "$fore377" "$efter377" "$ater377" "$igen377"
+  if [ "$st377" != 0 ]; then echo "prov 377: återställningen är inte en exakt invers" >&2; exit 1; fi
 }
 # 228: personuppgiftsspärren borttagen för alla leverantörer (Tobias 2026-11-05), med mutationsprov. Körs direkt efter
 # migration 228, innan 241 (Tobias 2026-11-06) tar bort kunddataspärren som provet visar: det prövar 228 som den skrevs.
@@ -573,8 +592,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
     fore376="$(mktemp)"
     avtryck376 "$DB" > "$fore376"
   fi
+  if [ "$(basename "$f")" = "377_projektledare.sql" ]; then fore377="$(mktemp)"; avtryck376 "$DB" > "$fore377"; fi
   applicera "$f"
   if [ "$(basename "$f")" = "376_leveranskvitto.sql" ]; then prov376_ater; fi
+  if [ "$(basename "$f")" = "377_projektledare.sql" ]; then prov377_ater; fi
   if [ "$(basename "$f")" = "274_riskbaserad_kvalitet.sql" ]; then
     $Q -d "$DB" -f "$DIR/kvitto_motsagt_274.sql"
   fi
@@ -2641,6 +2662,12 @@ elif ! sh "$DIR/rollogg_375.sh" "$DB"; then echo "prov 375 misslyckades" >&2; fa
 if hoppa 376; then :; elif ! $Q -d "$DB" -At -c "select to_regprocedure('public.zeus_selftest_leveranskvitto_376()') is not null" | grep -qx t; then
   echo "376 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/leveranskvitto_376.sh" "$DB"; then echo "prov 376 misslyckades" >&2; fail=1; fi
+# 377: projektledaren i skuggläge (byggplanen C7). I nummerloopen med självtestet 9/9 och återställningsprovet direkt
+# efter 377 (ovan). Här, i kastbara kopior av den färdiga kedjan: självtestet, det driftlika provet i Elpriskollens form,
+# facitpunkterna som skuggprov, torrkörningens mönster, mutationer och återställningen igen (tests/db/projektledare_377.sh).
+if hoppa 377; then :; elif ! $Q -d "$DB" -At -c "select to_regprocedure('public.zeus_selftest_projektledare_377()') is not null" | grep -qx t; then
+  echo "377 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/projektledare_377.sh" "$DB"; then echo "prov 377 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do
   case " $slutsedda " in *" ${slut_p%%:*} "*) ;; *) echo "slutprov ${slut_p%%:*} står i SLUTPROV men har inget block i selftest.sh" >&2; fail=1 ;; esac
