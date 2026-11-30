@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_vaxel_klient as vk  # laddar workern med stubbar och har planerarens testrigg
+import test_repo_lasning_250 as rl  # run_task för planeringsuppdrag, med repoläsningen stubbad
 
 import planregler
 
@@ -38,10 +39,19 @@ class Regel7(unittest.TestCase):
         self.assertIn(ELPRIS, text)
 
     def test_varianter_kanns_igen(self):
-        for krav in ("Vercel Preview är grön", "preview-deployen visar sidan", "Sidan publiceras på Vercel",
-                     "Förhandsgranskningen visar rutan"):
+        for krav in ("Vercel Preview är grön", "preview-deployen visar sidan", "Förhandsgranskningen visar rutan",
+                     ELPRIS, "Rutan syns i förhandsvisningen."):
             with self.subTest(krav=krav):
                 self.assertTrue(planregler.regel7_traff(krav))
+
+    def test_filnamn_och_paket_ar_inga_krav_pa_forhandsvisning(self):
+        # Granskningen (fynd 4): ordet vercel ensamt tog bort giltiga krav om filer och paket.
+        for krav in ("vercel.json har rätt rubriker", "@vercel/analytics är installerad och anropas en gång",
+                     "src/preview.js exporterar visa()", "PreviewCard.tsx renderar rutan", "@vercel/preview finns inte",
+                     "Sidan publiceras på Vercel", "npm test går igenom i CI"):
+            with self.subTest(krav=krav):
+                self.assertFalse(planregler.regel7_traff(krav))
+        self.assertIsNone(planregler.granska_plan(plan("vercel.json har rätt rubriker", "npm test går igenom i CI")))
 
     def test_rattad_plan_och_annat_gar_igenom(self):
         self.assertIsNone(planregler.granska_plan(plan("elpris.js exporterar extremer(timmar)", "npm test går igenom i CI")))
@@ -51,12 +61,11 @@ class Regel7(unittest.TestCase):
         self.assertIsNone(planregler.granska_plan(plan("npm test går igenom").replace(
             "Visa dagens", "Utan förhandsvisning: visa dagens")))
 
-    def test_samma_ord_som_databasen(self):
-        m = re.search(r"p ~\* '\((.*?)\)'", SQL)
+    def test_samma_monster_som_databasen(self):
+        m = re.search(r"p ~\* '(.*?)', false", SQL)
         self.assertIsNotNone(m)
-        self.assertEqual(m.group(1).split("|"), ["förhandsvis", "förhandsgransk", r"\mpreview", r"\mvercel\M"])
-        self.assertEqual(planregler.REGEL7.pattern,
-                         r"(förhandsvis|förhandsgransk|\bpreview|\bvercel\b)")
+        self.assertEqual(m.group(1), planregler.REGEL7.pattern)
+        self.assertNotIn("vercel", planregler.REGEL7.pattern.lower())
 
 
 class Planeraren(unittest.TestCase):
@@ -97,6 +106,31 @@ class Planeraren(unittest.TestCase):
         self.assertEqual(out["status"], "completed", out)
 
 
+class Workern(unittest.TestCase):
+    """Granskningen (fynd 6): villkoret i run_task. Bara planerings- och omplaneringsuppdrag får regelkontrollen."""
+    setUp, tearDown, kor = rl.Planeringen.setUp, rl.Planeringen.tearDown, rl.Planeringen.kor
+
+    def _kw(self, goal):
+        seen = {}
+        rl.repo_las.oppna = lambda *a: rl.FakeLasare()
+
+        def run_agent(_goal, **kw):
+            seen.update(kw)
+            return {"status": "completed", "summary": "```json\n{}\n```"}
+        self.kor(rl.DB(), run_agent, goal)
+        return seen
+
+    def test_planering_och_omplanering_far_regelkontrollen(self):
+        for goal in (rl.GOAL, rl.OMPLAN):
+            with self.subTest(goal=goal[:30]):
+                self.assertIs(self._kw(goal).get("plan_regelkontroll"), planregler.granska_plan)
+
+    def test_andra_uppdrag_far_ingen_regelkontroll(self):
+        for goal in ("[TEXTLÄGE] RESEARCH x", "[TEXTLÄGE] Skriv en text om [BYGGPLAN x]"):
+            with self.subTest(goal=goal):
+                self.assertNotIn("plan_regelkontroll", self._kw(goal))
+
+
 class Migration384(unittest.TestCase):
     def test_kalla_och_installation_kontrolleras(self):
         self.assertIn("to_regprocedure('public.zeus_byggorder_folj_uppdrag()')) is distinct from "
@@ -110,14 +144,31 @@ class Migration384(unittest.TestCase):
             self.assertNotIn(ord_, low)
         self.assertNotIn("zeus_agarbeslut", low)  # ingen ägarfråga
 
-    def test_svepet_ror_bara_stopp_efter_installationen(self):
+    def test_svepet_och_triggern_ror_bara_det_som_skapats_efter_installationen(self):
+        # Granskningen (fynd 2): Elpriskollens uppdrag 5a3a44cf och order d4e291e7 rörs inte, inte heller efter Kör igen.
         self.assertIn("migration_384_installerad", SQL)
-        self.assertIn("coalesce(t.completed_at, t.created_at) >= v_fran", SQL)
+        self.assertIn("clock_timestamp());", SQL)
+        self.assertIn("or t.created_at < zeus_styrstopp_fran_384() then", SQL)
+        self.assertIn("if o.id is null or o.created_at < zeus_styrstopp_fran_384() then", SQL)
+        self.assertIn("and t.created_at >= v_fran and o.created_at >= v_fran", SQL)
         self.assertIn("'29 * * * *'", SQL)
+
+    def test_omplanering_kraver_regel_7_och_saker_rattning(self):
+        # Granskningen (fynd 1 och 3).
+        self.assertIn("v_regel7 := v_skal ~* 'regel\\s*7\\M';", SQL)
+        self.assertIn("when not v_regel7 then 'stoppet gäller inte regel 7'", SQL)
+        self.assertIn("when v_nya is null then 'rättningen är osäker'", SQL)
+
+    def test_svepet_har_felskydd_per_rad_runt_arendet(self):
+        # Granskningen (fynd 5).
+        svep = SQL[SQL.index("create function public.zeus_styrstopp_svep_384()"):SQL.index("-- Markören bär")]
+        self.assertIn("'del', 'svep_arende'", svep)
+        self.assertEqual(svep.count("exception when others then"), 4)
 
     def test_aterstallningen_tar_bort_allt_384_skapar(self):
         for namn in ("zeus_byggorder_styrstopp_384", "zeus_styrstopp_svep_384()", "zeus_styrstopp_hantera_384(uuid)",
                      "zeus_regel7_ratta_384(text[])", "zeus_regel7_traff_384(text)", "zeus_selftest_styrstopp_384()",
+                     "zeus_regel7_ratta_krav_384(text)", "zeus_regel7_led_384(text)", "zeus_styrstopp_fran_384()",
                      "zeus-styrstopp-svep"):
             self.assertIn(namn, ROLLBACK)
 

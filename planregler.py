@@ -10,7 +10,9 @@ tests/test_migration_384.py). Kod först: ingen modell, ingen kostnad.
 import json
 import re
 
-REGEL7 = re.compile(r"(förhandsvis|förhandsgransk|\bpreview|\bvercel\b)", re.IGNORECASE)
+# Förhandsvisning eller preview (också Vercel Preview) som krav, men inte i filnamn eller paket: vercel.json,
+# @vercel/analytics, src/preview.js och PreviewCard.tsx träffar inte. Ordet Vercel ensamt är inget krav på förhandsvisning.
+REGEL7 = re.compile(r"((?<![@/.\w-])preview|(?<![@/.-])[fF][öÖ]rhands(?:vis|gransk))(?![\w-]*[./]\w)", re.IGNORECASE)
 _JSON_BLOCK = re.compile(r"```json\s*(.*?)```", re.DOTALL | re.IGNORECASE)
 
 
@@ -30,7 +32,7 @@ def _plan(summary):
 
 
 def regel7_brister(summary):
-    """Lista (delnummer, krav) där ett klart-när-krav kräver förhandsvisning, preview eller Vercel.
+    """Lista (delnummer, krav) där ett klart-när-krav kräver förhandsvisning eller preview (Vercel Preview).
     Ett svar utan tolkbar plan ger en tom lista: formatet prövas av databasen (230/356)."""
     plan = _plan(summary)
     if plan is None:

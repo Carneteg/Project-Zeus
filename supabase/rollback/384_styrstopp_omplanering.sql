@@ -26,4 +26,7 @@ drop function if exists public.zeus_styrstopp_svep_384();
 drop function if exists public.zeus_byggorder_styrstopp_384();
 drop function if exists public.zeus_styrstopp_hantera_384(uuid);
 drop function if exists public.zeus_regel7_ratta_384(text[]);
+drop function if exists public.zeus_regel7_ratta_krav_384(text);
+drop function if exists public.zeus_regel7_led_384(text);
 drop function if exists public.zeus_regel7_traff_384(text);
+drop function if exists public.zeus_styrstopp_fran_384();

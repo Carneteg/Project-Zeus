@@ -68,7 +68,9 @@ begin
    where status in ('begard','startad') and byggorder_id is null;
   perform set_config('zeus.moln_korning_fn','',true);
   perform set_config('zeus.byggorder_fn','1',true);
-  update zeus_byggorder set task_id=null, status='planerad', budget_sek=5, klass='koda-liten',
+  -- Provet går i en enda transaktion, där now() är detsamma före och efter installationen. I drift skrivs varje rad i
+  -- en egen transaktion; här får ordern och uppdraget klockans tid så att före och efter installationen skiljs åt.
+  update zeus_byggorder set task_id=null, status='planerad', budget_sek=5, klass='koda-liten', created_at=clock_timestamp(),
     bygg_leverantor='anthropic', bygg_modell='claude-sonnet-5-5', granskare_leverantor=null, granskare_modell=null
    where id=o;
   perform set_config('zeus.byggorder_fn','',true);
@@ -83,6 +85,7 @@ begin
   -- (molnets egen körplats och dispatch finns inte i provet; som providerparallelitet_280.sql).
   perform pg_temp.ok384(zeus_moln_nasta_bygge() = p_order, 'ordern väljs för ett bygge');
   t := zeus_byggorder_uppdrag(p_order);
+  update agent_tasks set created_at = clock_timestamp() where id = t;
   perform set_config('zeus.moln_korning_fn','1',true);
   insert into zeus_moln_korningar(task_id, forsok, byggorder_id)
   values (t, (select forsok from agent_tasks where id = t), p_order) returning id into k;
@@ -94,6 +97,14 @@ begin
     and exists (select 1 from zeus_byggorder where id=p_order and status='byggs' and task_id=(r->>'task_id')::uuid),
     'bygget startar och ordern byggs');
   return (r->>'task_id')::uuid;
+end $$;
+
+-- En omplanerad order står först i urvalet. Ett senare fall bygger den och stoppar bygget med en flagga om koden
+-- (som 384 inte rör), så att nästa fall får sin egen order vald.
+create function pg_temp.undan384(p_order uuid) returns void language plpgsql as $$
+begin
+  perform pg_temp.stoppa384(pg_temp.bygg384(p_order), 'Bygget stoppades: växeln HTTP 409 internt_fel: '
+    || 'governance_escalation: [GOVERNANCE_FLAG] Regel: isolering. Belägg: app.js (prov 384, undan).');
 end $$;
 
 -- Molnets slut på en körning som Växeln stoppade, som i drift (5a3a44cf).
@@ -141,14 +152,17 @@ declare
     'När dagens priser saknas visar rutan en text om att priserna saknas i stället för att vara tom eller visa fel',
     'Befintliga prov i tests/mall.test.js och tests/elpris.test.js går fortfarande igenom',
     'npm test går igenom i CI och förhandsvisningen visar rutan överst');
+  ELPRIS constant text := 'npm test går igenom i CI och förhandsvisningen visar rutan överst';
   fel_regel7 text := 'Bygget stoppades: växeln HTTP 409 internt_fel: governance_escalation: [GOVERNANCE_FLAG] Regel: Zeus '
     || 'byggregel 7 – den enda obligatoriska mergekontrollen är CI-jobbet `test` (npm test). Vercel Preview och liknande '
     || 'får aldrig krävas i ORDER.md eller i klart-när-kriterier. Belägg: ORDER.md, avsnittet "## Klart när", sista punkten.';
   o uuid; o2 uuid; t1 uuid; t2 uuid; t3 uuid; fragor bigint; ny text;
+  o5 uuid; t5 uuid; o6 uuid; t6 uuid; o7 uuid; t7 uuid; o8 uuid; t8 uuid; o9 uuid; t9 uuid;
+  def_ratta text; def_arende text; ft uuid; v_svep int;
   o_rad zeus_byggorder;
 begin
-  perform pg_temp.ok384((select count(*) = count(*) filter (where ok) and count(*) = 6 from zeus_selftest_styrstopp_384()),
-    'självtestet 6/6');
+  perform pg_temp.ok384((select count(*) = count(*) filter (where ok) and count(*) = 8 from zeus_selftest_styrstopp_384()),
+    'självtestet 8/8');
   fragor := (select count(*) from zeus_agarbeslut);
   o := pg_temp.projekt384('Styrstopp 384', krav);
   fragor := (select count(*) from zeus_agarbeslut);
@@ -195,10 +209,9 @@ begin
   perform set_config('zeus.byggorder_fn','1',true);
   update zeus_byggorder set klart_nar = array['npm test går igenom i CI och förhandsvisningen visar rutan'] where id = o2;
   perform set_config('zeus.byggorder_fn','',true);
-  update agent_tasks set completed_at = (select max(created_at) from agent_events where event_type = 'migration_384_installerad')
-                                        - interval '1 hour' where id = t3;
-  perform pg_temp.ok384(zeus_styrstopp_svep_384() = 0, 'svepet rör inte ett äldre missat stopp');
-  update agent_tasks set completed_at = clock_timestamp(), error = fel_regel7 where id = t3;
+  update agent_tasks set created_at = zeus_styrstopp_fran_384() - interval '1 hour', error = fel_regel7 where id = t3;
+  perform pg_temp.ok384(zeus_styrstopp_svep_384() = 0, 'svepet rör inte ett uppdrag från före installationen');
+  update agent_tasks set created_at = clock_timestamp() where id = t3;
   perform pg_temp.ok384(zeus_styrstopp_svep_384() = 1, 'svepet hanterar ett missat stopp');
   perform pg_temp.ok384((select task_id is null and klart_nar = array['npm test går igenom i CI'] from zeus_byggorder where id = o2),
     'svepet planerar om det missade stoppet');
@@ -206,6 +219,101 @@ begin
   perform pg_temp.ok384((select count(*) from zeus_agarbeslut) = fragor, 'ingen ägarfråga i något fall');
   perform pg_temp.ok384((select f_order from fore384) = (select to_jsonb(x) from zeus_byggorder x where x.id = current_setting('prov.fore')::uuid),
     'stoppet från före installationen är fortfarande orört');
+
+  -- Fall 5 (granskningen, fynd 3): flaggan gäller ordern och kraven träffar regel 7, men stoppet gäller en annan
+  -- regel. Kraven rättas inte; det blir ett ärende.
+  perform pg_temp.undan384(o2);
+  o5 := pg_temp.projekt384('Styrstopp 384 annan regel', jsonb_build_array(ELPRIS));
+  t5 := pg_temp.bygg384(o5);
+  perform pg_temp.stoppa384(t5, replace(fel_regel7, 'byggregel 7', 'byggregel 5'));
+  perform pg_temp.ok384((select klart_nar = array[ELPRIS] and task_id = t5 from zeus_byggorder where id = o5)
+    and exists (select 1 from zeus_arende a where a.order_id = o5 and a.kalla = 'styrstopp' and a.ansvarig = 'claude'
+                   and a.underlag ->> 'orsak' = 'stoppet gäller inte regel 7'),
+    'ett stopp om en annan regel rättar inte kraven utan blir ett ärende');
+
+  -- Fall 6 (fynd 1): en osäker rättning förstör inte kravet; det blir ett ärende.
+  o6 := pg_temp.projekt384('Styrstopp 384 osäker', jsonb_build_array(
+    'När förhandsvisningen laddas visar rutan dagens pris och klockslag', 'npm test går igenom i CI'));
+  t6 := pg_temp.bygg384(o6);
+  perform pg_temp.stoppa384(t6, fel_regel7);
+  perform pg_temp.ok384((select klart_nar = array['När förhandsvisningen laddas visar rutan dagens pris och klockslag',
+                                                  'npm test går igenom i CI'] and task_id = t6 from zeus_byggorder where id = o6)
+    and exists (select 1 from zeus_arende a where a.order_id = o6 and a.kalla = 'styrstopp'
+                   and a.underlag ->> 'orsak' = 'rättningen är osäker'),
+    'en osäker rättning ger ett ärende och kravet står kvar ordagrant');
+
+  -- Fall 7 (fynd 6): triggern via molnets roll (service_role, som workern i molnet skriver statusen), och klamrar
+  -- delas inte vid rättningen.
+  o7 := pg_temp.projekt384('Styrstopp 384 molnet', jsonb_build_array(
+    'elpris.js exporterar extremer(timmar) som ger {lagsta:{timme,ore}, hogsta:{timme,ore}} och förhandsvisningen visar rutan överst'));
+  t7 := pg_temp.bygg384(o7);
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  set local role service_role;
+  update agent_tasks set status='failed', error=fel_regel7, completed_at=now() where id=t7;
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('zeus.moln_korning_fn','1',true);
+  update zeus_moln_korningar set status='klar', klar_at=now(), sekunder=60, ore_per_minut=0, kostnad_sek=0, orsak='fel'
+   where task_id=t7 and status in ('begard','startad');
+  perform set_config('zeus.moln_korning_fn','',true);
+  perform pg_temp.ok384((select task_id is null and klart_nar = array[
+      'elpris.js exporterar extremer(timmar) som ger {lagsta:{timme,ore}, hogsta:{timme,ore}}'] from zeus_byggorder where id = o7)
+    and exists (select 1 from agent_events e where e.task_id = t7 and e.event_type = 'byggorder_omplanerad_384'),
+    'triggern planerar om när molnets roll skriver stoppet, och {timme,ore} står kvar');
+
+  perform pg_temp.undan384(o7);
+
+  -- Fall 8 (fynd 5 och 6): felgrenen. Hanteringen fallerar: statusen går ändå igenom och felet loggas. Svepet har
+  -- ett felskydd per rad, också när ärendet fallerar, och hanterar stoppen när felet är borta.
+  def_ratta := pg_get_functiondef('public.zeus_regel7_ratta_384(text[])'::regprocedure);
+  def_arende := pg_get_functiondef('public.zeus_arende_oppna(jsonb)'::regprocedure);
+  create or replace function public.zeus_regel7_ratta_384(p text[]) returns text[] language plpgsql
+    as $f$ begin raise exception 'prov 384: rättningen föll'; end $f$;
+  o8 := pg_temp.projekt384('Styrstopp 384 fel 1', jsonb_build_array(ELPRIS));
+  t8 := pg_temp.bygg384(o8);
+  o9 := pg_temp.projekt384('Styrstopp 384 fel 2', jsonb_build_array(ELPRIS));
+  t9 := pg_temp.bygg384(o9);
+  perform pg_temp.stoppa384(t8, fel_regel7);
+  perform pg_temp.stoppa384(t9, fel_regel7);
+  perform pg_temp.ok384((select count(*) from agent_tasks where id in (t8, t9) and status = 'failed') = 2
+    and (select count(*) from agent_events e where e.task_id in (t8, t9) and e.event_type = 'styrstopp384_fel'
+            and e.data ->> 'del' = 'trigger' and e.data ->> 'fel' like '%rättningen föll%') = 2
+    and (select count(*) from zeus_byggorder where id in (o8, o9) and task_id in (t8, t9) and klart_nar = array[ELPRIS]) = 2,
+    'ett fel i triggern stoppar inte statusen och loggas');
+  execute format('create or replace function public.zeus_arende_oppna(%s) returns %s language plpgsql '
+                 'as $f$ begin raise exception %L; end $f$',
+                 pg_get_function_arguments('public.zeus_arende_oppna(jsonb)'::regprocedure),
+                 pg_get_function_result('public.zeus_arende_oppna(jsonb)'::regprocedure), 'prov 384: ärendet föll');
+  -- Svepet körs i en egen sats: en fråga ser inte det som en funktion i samma fråga skriver.
+  v_svep := zeus_styrstopp_svep_384();
+  perform pg_temp.ok384(v_svep = 0
+    and (select count(*) from agent_events e where e.task_id in (t8, t9) and e.event_type = 'styrstopp384_fel'
+            and e.data ->> 'del' = 'svep') = 2
+    and (select count(*) from agent_events e where e.task_id in (t8, t9) and e.event_type = 'styrstopp384_fel'
+            and e.data ->> 'del' = 'svep_arende' and e.data ->> 'fel' like '%ärendet föll%') = 2,
+    'svepet går vidare till nästa rad när både hanteringen och ärendet fallerar');
+  execute def_ratta;
+  execute def_arende;
+  v_svep := zeus_styrstopp_svep_384();
+  perform pg_temp.ok384(v_svep = 2
+    and (select count(*) from zeus_byggorder where id in (o8, o9) and task_id is null
+            and klart_nar = array['npm test går igenom i CI']) = 2,
+    'svepet hanterar båda stoppen när felet är borta');
+
+  -- Fall 9 (fynd 2): uppdraget från före installationen körs igen (Kör igen i felkön) och stoppas på nytt av regel 7.
+  -- 384 rör varken ordern eller uppdraget.
+  ft := current_setting('prov.fore_t')::uuid;
+  update agent_tasks set status='running', error=null, completed_at=null where id=ft;
+  perform pg_temp.stoppa384(ft, fel_regel7);
+  perform pg_temp.ok384((select status = 'failed' from agent_tasks where id = ft)
+    and (select to_jsonb(klart_nar) = (select f_order -> 'klart_nar' from fore384)
+           from zeus_byggorder where id = current_setting('prov.fore')::uuid)
+    and (select task_id = ft from zeus_byggorder where id = current_setting('prov.fore')::uuid)
+    and not exists (select 1 from agent_events e where e.task_id = ft and e.event_type like '%384%')
+    and not exists (select 1 from zeus_arende a where a.order_id = current_setting('prov.fore')::uuid and a.kalla = 'styrstopp')
+    and zeus_styrstopp_svep_384() = 0,
+    'ett uppdrag från före installationen som körs igen och stoppas på nytt rörs inte av 384');
+  perform pg_temp.ok384((select count(*) from zeus_agarbeslut) = fragor, 'ingen ägarfråga i de nya fallen');
 end
 $prov$;
 rollback;

@@ -4,12 +4,12 @@
 # $1 kedjans databas: bara namnet används som prefix. Provet bygger en egen driftlik bas i driftens ordning
 # (scripts/isolerat_prov.bas_ordning till 384), med 367, 370–377 och 382 som i drift.
 # 1. Stopp innan något ändras vid en okänd källa i zeus_byggorder_folj_uppdrag.
-# 2. 384 installeras; självtestet 6/6; en andra installation stoppas (redan installerad).
+# 2. 384 installeras; självtestet 8/8; en andra installation stoppas (redan installerad).
 # 3. Beteendet (tests/db/styrstopp_384.sql): Elpriskollens stopp planeras om och får ett nytt bygge utan människa och
 #    utan ägarfråga; ett andra stopp blir ett ärende hos claude; en flagga om koden rör inte ordern; svepet tar ett
 #    missat stopp men inte ett från före installationen.
 # 4. Självtesterna för 382, 367 och 370 är fortsatt gröna efter 384, och inga sviter som var gröna före blir röda.
-# 5. Återställningen ger exakt före-lägets schema; 384 igen ger 6/6.
+# 5. Återställningen ger exakt före-lägets schema; 384 igen ger 8/8.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '384 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -72,7 +72,7 @@ grep -q 'oväntad källa för zeus_byggorder_folj_uppdrag' "$TMP/kalla" || fel "
 
 # ---------------------------------------------------------------- 2. installation
 inst "$DB" "$M384" '384 gick inte att installera'
-r=$(svit "$DB" zeus_selftest_styrstopp_384); test "$r" = 6/6 || fel "självtestet: $r"
+r=$(svit "$DB" zeus_selftest_styrstopp_384); test "$r" = 8/8 || fel "självtestet: $r"
 if $Q -1 -d "$DB" -f "$M384" >"$TMP/igen" 2>&1; then fel 'en andra installation gick igenom'; fi
 grep -q 'redan installerad' "$TMP/igen" || fel 'fel orsak vid andra installationen'
 
@@ -96,5 +96,5 @@ schema "$DB" >"$TMP/ater.sql"
 diff "$TMP/fore.sql" "$TMP/ater.sql" >"$TMP/diff" || { head -40 "$TMP/diff" >&2; fel 'återställningen gav inte före-lägets schema'; }
 inst "$DB" "$A384" 'den andra återställningen gick inte att köra'
 inst "$DB" "$M384" '384 gick inte att installera efter återställningen'
-r=$(svit "$DB" zeus_selftest_styrstopp_384); test "$r" = 6/6 || fel "självtestet efter ny installation: $r"
+r=$(svit "$DB" zeus_selftest_styrstopp_384); test "$r" = 8/8 || fel "självtestet efter ny installation: $r"
 echo '384 OK: alla prov gröna'
