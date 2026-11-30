@@ -9,7 +9,6 @@ declare
   uppdrag uuid;
   korning uuid;
   resultat jsonb;
-  besok bigint;
 begin
   select id into strict projekt from board_projects where name = 'Annat 367 bygger';
   select id into strict plan from zeus_byggplaner where project_id = projekt and status = 'godkand';
@@ -47,8 +46,8 @@ begin
   perform set_config('zeus.byggorder_fn', '1', true);
   update zeus_byggorder set status = 'godkand', uppdaterad_at = now() - interval '1 minute'
     where plan_id = plan and status = 'planerad' returning id into strict tidigare;
-  insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, status, klass)
-    values (plan, projekt, 2, 'Slutorder', 'Registrera resultat.', '{klart}', '{tva/a}', 10, 'planerad', 'koda-liten')
+  insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, status, klass, head_sha, pr_nummer)
+    values (plan, projekt, 2, 'Slutorder', 'Registrera resultat.', '{klart}', '{tva/a}', 10, 'planerad', 'koda-liten', repeat('b', 40), 372)
     returning id into sista;
   perform set_config('zeus.byggorder_fn', '1', true);
   update zeus_byggorder set status = 'godkand', uppdaterad_at = now() where id = sista;
@@ -72,21 +71,25 @@ begin
 
   -- Sätt upp ett komplett 376-kvitto med den adress som faktiskt registrerades för ordern.
   perform set_config('zeus.projekt_fn', '1', true);
-  update zeus_projektbyggen set url = 'https://zeus-prov-372.vercel.app', publicerad_at = now()
+  update zeus_projektbyggen set url = 'https://zeus-prov-372.vercel.app/', publicerad_at = now()
    where project_id = projekt;
   perform set_config('zeus.projekt_fn', '', true);
   perform set_config('zeus.besok_fn', '1', true);
-  insert into zeus_projekt_besok (project_id, typ, sokvag, besokare)
-    values (projekt, 'sidvisning', '/', repeat('a', 64)) returning id into besok;
+  insert into zeus_projekt_besok (project_id, typ, sokvag, besokare, utm)
+    values (projekt, 'sidvisning', '/', repeat('a', 64),
+            '{"source":"zeus-leveranskvitto","content":"lk-0000000000000372"}');
   perform set_config('zeus.besok_fn', '', true);
   perform set_config('zeus.leveranskvitto_fn', '1', true);
   insert into zeus_projekt_leveranskvitton
-    (order_id, project_id, nyckel, last_commit, pr_nummer, head_sha, granskad_sha, mergad_sha,
-     vercel_status, adress, webblasarprov, projekt_url, besok_id, korning, status, klar_at)
-  values (sista, projekt, 'lk-0000000000000372', repeat('a', 40), 372, repeat('b', 40),
-          repeat('b', 40), repeat('c', 40), 'klar', 'https://zeus-prov-372.vercel.app', '{}',
-          'https://zeus-prov-372.vercel.app', besok, 'gick', 'klar', now());
+    (order_id, project_id, nyckel, last_commit, mergad_sha, vercel_status, adress,
+     webblasarprov, prov_start_at, webblasarprov_at)
+  values (sista, projekt, 'lk-0000000000000372', repeat('a', 40), repeat('c', 40),
+          'klar', 'https://zeus-prov-372.vercel.app', '{"gick":true,"priser":3}', now(), now());
   perform set_config('zeus.leveranskvitto_fn', '', true);
+  resultat := zeus_projekt_leveranskvitto_bedom(sista);
+  if resultat ->> 'status' is distinct from 'klar' then
+    raise exception '372: fixturen uppfyllde inte leveranskvittot: %', resultat;
+  end if;
   if not exists (select 1 from zeus_stegstatus_372 where stegtyp = 'order' and id = sista
                  and (teknisk_status, acceptans_status) = ('klar', 'godkand')) then
     raise exception '372: komplett och aktuellt leveranskvitto godtogs inte';

@@ -62,7 +62,8 @@ select 'order', o.id, o.project_id,
                             join public.zeus_projektbyggen b on b.project_id = k.project_id
                            where k.order_id = o.id and k.project_id = o.project_id
                              and k.status = 'klar' and b.publicerad_at is not null
-                             and b.url = k.projekt_url and b.url = k.adress)
+                             and rtrim(b.url, '/') = rtrim(k.projekt_url, '/')
+                             and rtrim(b.url, '/') = k.adress)
                then 'godkand'
              when not exists (select 1 from public.zeus_projektbyggen b
                         where b.project_id = o.project_id

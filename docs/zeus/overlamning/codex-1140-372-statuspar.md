@@ -14,3 +14,5 @@
 - Efter att 382 mergades togs main in igen. Driftposterna för 382 och 372 finns kvar, och den isolerade provbasen använder main:s definition av migrationsordningen. 372 väntar på 371 för drift.
 
 - Fristående granskning av `e5ce6943`: baslinjen följer nu beslutsordningen från 331, slutordern kan godtas med komplett aktuellt 376-kvitto, och det isolerade provet kräver 371 först. PostgreSQL 16 med den rättade 371 och 376 gav 2/2, grönt beteendeprov och återställning. SQL ändrades och behöver nytt drift-ja efter granskning och CI.
+
+- Omgranskningen fångade adress med avslutande snedstreck. Vyn jämför nu normaliserade adresser och PostgreSQL 16-provet prövar en sådan adress med 376:s faktiska kvittobedömning. Beteendeprovet, självtestet och återställningen gick igenom.
