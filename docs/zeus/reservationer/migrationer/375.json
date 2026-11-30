@@ -1,0 +1,8 @@
+{
+  "nummer": 375,
+  "agare": "claude",
+  "gren": "claude/rollogg-375",
+  "pr": 1169,
+  "syfte": "Roll-loggen (byggplanen C11): tabellen zeus_rollhandelse (projekt, roll, vad, varför, status, belägg, nästa steg, tid), skrivfunktionen zeus_rollhandelse_skriv (kräver vad och varför, högst 200 tecken per fält, bara service_role) och triggrar på zeus_byggorder, zeus_granskningar och zeus_rokprov som skriver rollernas rader utan modellanrop; ett fel i loggen fäller aldrig ändringen. Prov i driftens form (tests/db/rollogg_375.sh). Kräver 081, 085, 185 och 343 i drift och Tobias drift-ja. 370, 371, 372 och 374 är Codex på öppna grenar; 376 tas av en annan agent. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh och scripts/isolerat_prov.py.",
+  "status": "reserverad"
+}
