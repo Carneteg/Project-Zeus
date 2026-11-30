@@ -644,6 +644,13 @@ for extra in "$@"; do
   if [ "$nr" = 370 ]; then
     schema "$DB" >"$TMP/fore370.sql"
   fi
+  if [ "$nr" = 372 ]; then
+    if [ "$($Q -At -d "$DB" -c "select to_regprocedure('zeus_selftest_granskas_aterhamtning_371()') is not null")" != t ]; then
+      fel '372 måste provas efter 371'
+    fi
+    inst "$DB" "$REPO/supabase/migrations/376_leveranskvitto.sql" '376:s leveranskvitto saknas i provbasen för 372'
+    schema "$DB" >"$TMP/fore372.sql"
+  fi
   inst "$DB" "$extra" "$(basename "$extra") gick inte att installera efter 367"
   fn=$($Q -At -d "$DB" -c "select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'zeus_selftest_%_' || '$nr' order by p.proname limit 1")
   test -n "$fn" || fel "$nr saknar självtest efter installation"
@@ -670,6 +677,30 @@ for extra in "$@"; do
     cmp -s "$TMP/ater370.sql" "$TMP/ater370-igen.sql" || fel '370:s andra återställning ändrade schemat'
     inst "$PROV370" "$A367" '367 gick inte att återställa efter 370'
     slang "$PROV370"
+  fi
+  if [ "$nr" = 371 ]; then
+    PROV371="${DB}_prov371"
+    kopia "$DB" "$PROV371"
+    fixtur_lage "$PROV371" >/dev/null
+    $Q -d "$PROV371" -f "$DIR/granskas_371.sql" >/dev/null
+    inst "$PROV371" "$REPO/supabase/rollback/371_granskas_aterhamtning.sql" '371 gick inte att återställa'
+    test "$($Q -At -d "$PROV371" -c "select md5(pg_get_functiondef('zeus_stopp_svep_339()'::regprocedure))")" = a51329f2bcb1bb39077c0ccdb8eeb012 \
+      || fel '371 återställde inte stoppvaktens källa'
+    test "$(monster "$PROV371")" = 11111111 || fel '367:s självtest efter återställning av 371'
+    slang "$PROV371"
+  fi
+  if [ "$nr" = 372 ]; then
+    PROV372="${DB}_prov372"
+    kopia "$DB" "$PROV372"
+    fixtur_lage "$PROV372" >/dev/null
+    $Q -d "$PROV372" -f "$DIR/statuspar_372.sql" >/dev/null
+    slang "$PROV372"
+    inst "$DB" "$REPO/supabase/rollback/372_tva_statusar_per_steg.sql" '372 gick inte att återställa'
+    schema "$DB" >"$TMP/ater372.sql"
+    cmp -s "$TMP/fore372.sql" "$TMP/ater372.sql" || fel '372:s återställning ändrade det tidigare schemat'
+    inst "$DB" "$extra" '372 gick inte att installera efter återställning'
+    test "$($Q -At -F'|' -d "$DB" -c "select count(*) filter (where ok), count(*) from $fn")" = "$r" \
+      || fel '372:s självtest ändrades efter återinstallation'
   fi
   if [ "$nr" = 383 ]; then
     $Q -d "$DB" -c 'begin' -f "$DIR/planens_repokvitto_383.sql" -c 'rollback'

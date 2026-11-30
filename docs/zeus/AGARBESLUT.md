@@ -1,5 +1,15 @@
 # Ägarbeslut
 
+## 30/11 2026: engångsundantag från ägarspärren för migration 382
+
+Underlag: Tobias i Claude Code-sessionen 2026-11-30, i ett formulärsvar. PR [#1190](https://github.com/Carneteg/Project-Zeus/pull/1190) rättade självtestets kolumn i 382 (`del` blev `test`, SQL sha256 `5b950cf11573587b0d6a102259b5e29cc5286506dc036093d40db422cbc6b2d9`). CI stoppade den, eftersom reservationsspärren (`scripts/reservationer.py`, `fel_i_pr`) bara låter codex-grenar ändra migration 382, som codex äger.
+
+Frågan var: "Hur går vi vidare?" Alternativen var att Codex tar över, ett undantag där Claude pushar, eller att vänta.
+
+| Tobias ord, ordagrant | Gäller | Betyder i praktiken |
+|---|---|---|
+| "Undantag: Claude pushar" | Rättningen av migration 382 (#1190) | *Claudes tolkning:* ett engångsundantag. Claude lägger samma rättning, med oförändrad SQL och summa, på grenen `codex/382-sjalvtest-kolumn`, eftersom 382 ägs av codex. Undantaget gäller bara den här rättningen och inte andra migrationer. Raden för 382 i reservationsfilen behåller `agare` codex, och spärren ändras inte. Drift-ja för `5b950cf1…` gäller som förut. |
+
 ## 2026-11-30 – X6, privat repo före plan-ja
 
 Tobias i Codex-chatten: ”japp då godkänner vi det att zeus får skapa projekt eget privata github repo”. Godkännandet följde förslaget att skapa projektets privata GitHub-repo efter godkänd baslinje. Vercel, byggstart och publicering ligger kvar bakom sina ordinarie grindar.

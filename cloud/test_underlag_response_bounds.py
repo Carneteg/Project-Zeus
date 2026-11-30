@@ -81,6 +81,7 @@ class UnderlagResponseBounds(unittest.TestCase):
         env = {'GITHUB_REPOSITORY': 'Carneteg/Project-Zeus', 'GITHUB_REF': 'refs/heads/main', 'GITHUB_RUN_ID': '9'}
         with patch.dict(os.environ, env), patch.object(provision, 'CloudRPC'), \
              patch.object(provision, 'run_one', return_value={'status': 'tom_ko'}), \
+             patch.object(provision, 'run_planrepo_one', return_value=None), \
              patch.object(provision, 'run_underlag_one', side_effect=[
                  {'status': 'blockerad', 'felklass': 'for_stort_svar'}, {'status': 'tom_ko'}]), \
              contextlib.redirect_stdout(output):
