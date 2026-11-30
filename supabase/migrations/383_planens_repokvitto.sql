@@ -116,6 +116,10 @@ declare
   v text := pg_get_functiondef(f);
   fore constant text := '43d873ed4eebb1575adfe22750d59f5e';
   efter text;
+  v_byggplan regprocedure := 'public.zeus_byggplan_kalla_327(jsonb)'::regprocedure;
+  v_test regprocedure := 'public.zeus_selftest_kallrepo_import_330()'::regprocedure;
+  v_test_kalla text := pg_get_functiondef(v_test);
+  fore_byggplan constant text := '293098611e9dcbee8b59138dc074cb4c';
   tillagg constant text := $kod$  -- 383: privat repo för läsning före första plan-ja.
   union all
   select k.repo from zeus_planrepo_383 k
@@ -130,8 +134,13 @@ begin
   if md5(v) <> fore then raise exception '383: oväntad version av källgrinden före installation'; end if;
   execute replace(v, '  limit 1', tillagg || '  limit 1');
   efter := md5(pg_get_functiondef(f));
-  execute replace(pg_get_functiondef('public.zeus_byggplan_kalla_327(jsonb)'::regprocedure), fore, efter);
-  execute replace(pg_get_functiondef('public.zeus_selftest_kallrepo_import_330()'::regprocedure), fore, efter);
+  if md5(pg_get_functiondef(v_byggplan)) <> fore_byggplan
+     or strpos(v_test_kalla, fore_byggplan) = 0
+     or strpos(v_test_kalla, fore) = 0 then
+    raise exception '383: oväntad version av planens källkontroll eller importens självtest';
+  end if;
+  execute replace(pg_get_functiondef(v_byggplan), fore, efter);
+  execute replace(replace(v_test_kalla, fore, efter), fore_byggplan, md5(pg_get_functiondef(v_byggplan)));
 end
 $kallrepo383$;
 
@@ -178,7 +187,7 @@ create trigger zeus_byggplaner_z_repokvitto_383
   for each row execute function public.zeus_byggplan_repokvitto_383();
 
 create function public.zeus_selftest_planens_repokvitto_383()
-returns table(del text, ok boolean, detalj text)
+returns table(test text, ok boolean, detalj text)
 language sql stable set search_path = public, pg_temp as $$
   select 'Källbindning', exists (
     select 1 from pg_attribute where attrelid = 'public.zeus_byggplaner'::regclass

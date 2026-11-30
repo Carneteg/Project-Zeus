@@ -1,4 +1,14 @@
 -- Ta bort X6:s grind och den tillhörande commitbindningen.
+-- Kör hela filen i en transaktion. Tappa aldrig token för ett repo som kan ha skapats men saknar kvitto.
+lock table public.zeus_planrepo_383 in access exclusive mode;
+do $kontroll$
+begin
+  if exists (select 1 from public.zeus_planrepo_383 where sha is null) then
+    raise exception '383: återställning stoppad eftersom ett privat repo saknar slutkvitto';
+  end if;
+end
+$kontroll$;
+
 drop function public.zeus_planrepo_forlagg_383();
 drop trigger zeus_byggplaner_z_repokvitto_383 on public.zeus_byggplaner;
 drop function public.zeus_byggplan_repokvitto_383();
@@ -11,6 +21,10 @@ declare
   v text := pg_get_functiondef(f);
   efter text := md5(v);
   fore constant text := '43d873ed4eebb1575adfe22750d59f5e';
+  v_byggplan regprocedure := 'public.zeus_byggplan_kalla_327(jsonb)'::regprocedure;
+  efter_byggplan text := md5(pg_get_functiondef(v_byggplan));
+  fore_byggplan constant text := '293098611e9dcbee8b59138dc074cb4c';
+  v_test regprocedure := 'public.zeus_selftest_kallrepo_import_330()'::regprocedure;
   startpos int := strpos(v, '  -- 383: privat repo');
   slutpos int := strpos(v, '  limit 1');
 begin
@@ -18,8 +32,12 @@ begin
   v := overlay(v placing '' from startpos for slutpos - startpos);
   if md5(v) <> fore then raise exception '383: okänd källa för återställning'; end if;
   execute v;
-  execute replace(pg_get_functiondef('public.zeus_byggplan_kalla_327(jsonb)'::regprocedure), efter, fore);
-  execute replace(pg_get_functiondef('public.zeus_selftest_kallrepo_import_330()'::regprocedure), efter, fore);
+  execute replace(pg_get_functiondef(v_byggplan), efter, fore);
+  if md5(pg_get_functiondef(v_byggplan)) <> fore_byggplan
+     or strpos(pg_get_functiondef(v_test), efter_byggplan) = 0 then
+    raise exception '383: okänd version av planens källkontroll eller importens självtest';
+  end if;
+  execute replace(replace(pg_get_functiondef(v_test), efter, fore), efter_byggplan, fore_byggplan);
 end
 $kallrepo383$;
 drop function public.zeus_planrepo_resultat_383(uuid,uuid,bigint,jsonb);

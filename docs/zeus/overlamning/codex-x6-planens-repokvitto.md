@@ -15,3 +15,5 @@
 - Fristående granskning av `0e64f786`: en UUID i GitHub-repots privata metadata gör att ett avbrott före projektmarkören kan plockas upp. Repojobbets mallcommit använder GitHubs dokumenterade `[skip ci]` för push; Vercel och byggjobb kan först startas på den ordinarie vägen. Omplaneringen tar låset på den väntande ägarfrågan före planraden. Ny SQL-hash i STATUS gäller för drift-ja.
 
 - 30 november: main intagen efter driften av 371 och 372. Det äldre nattprovet hoppar över 383 som kräver 333:s senare databasschema. Molnprovet simulerar att kön för privata planeringsrepon är tom. Ny granskning och CI återstår på #1187.
+
+- Fristående granskning av e09d24f5: importprovet behövde den uppdaterade hashen för 327:s källgrind, och återställningen kunde tappa ett ofullständigt repokvitto. Båda rättade med PG16-prov. Självtestets resultatkolumn heter nu test enligt driftflödet. SQL- och återställningssummorna är uppdaterade i STATUS.json.

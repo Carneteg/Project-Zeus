@@ -704,6 +704,12 @@ for extra in "$@"; do
   fi
   if [ "$nr" = 383 ]; then
     $Q -d "$DB" -c 'begin' -f "$DIR/planens_repokvitto_383.sql" -c 'rollback'
+    if $Q -1 -d "$DB" -c "insert into zeus_planrepo_383(project_id, repo, lease, run_id)
+      select id, 'zeus-projekt-prov/rollback-383', gen_random_uuid(), 1 from board_projects limit 1" \
+      -f "$REPO/supabase/rollback/383_planens_repokvitto.sql" >"$TMP/ater383-fel" 2>&1; then
+      fel '383:s återställning tappade ett ofullständigt repokvitto'
+    fi
+    grep -q 'privat repo saknar slutkvitto' "$TMP/ater383-fel" || fel 'fel orsak vid stopp i 383:s återställning'
     inst "$DB" "$REPO/supabase/rollback/383_planens_repokvitto.sql" '383 gick inte att återställa'
     inst "$DB" "$extra" '383 gick inte att installera igen'
   fi
